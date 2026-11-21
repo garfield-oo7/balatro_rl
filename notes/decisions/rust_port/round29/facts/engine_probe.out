@@ -1,0 +1,52 @@
+jackdaw jackdaw._core from /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/jackdaw/_core.abi3.so
+== Part 1: boss list per deal, engine chain vs replica vs snapshot vs records (deals 966000-966599)
+replica hashed_seed == snapshot: 600/600; replica 'boss' stream after pick 1 == snapshot: 600/600
+replica Ante 1 boss == snapshot blind_choices.Boss: 600/600; replica Antes 1-8 == engine chain: 600/600
+  966000: bl_hook bl_goad bl_window bl_needle bl_head bl_house bl_eye bl_final_acorn
+  966001: bl_window bl_wall bl_water bl_arm bl_goad bl_eye bl_psychic bl_final_heart
+  966002: bl_goad bl_house bl_eye bl_wheel bl_psychic bl_mark bl_head bl_final_heart
+  966003: bl_club bl_window bl_wheel bl_fish bl_arm bl_plant bl_water bl_final_leaf
+  966004: bl_window bl_pillar bl_mouth bl_head bl_house bl_tooth bl_arm bl_final_vessel
+per ante: distinct (deal, ante) Boss pairs recorded | agree with engine | disagree | pairs with >1 recorded key | Boss rows
+  ante 1:  599 |  599 |   0 |   0 | 3558
+  ante 2:  599 |  599 |   0 |   0 | 3468
+  ante 3:  595 |  595 |   0 |   0 | 3342
+  ante 4:  586 |  586 |   0 |   0 | 3188
+  ante 5:  557 |  557 |   0 |   0 | 2778
+  ante 6:  452 |  452 |   0 |   0 | 1854
+  ante 7:  262 |  262 |   0 |   0 | 887
+  ante 8:  135 |  135 |   0 |   0 | 375
+  total: 3785 pairs, 0 disagree
+
+== Part 2: escape events in recorded games (distinct played games only)
+  shop13c_s1+ov2+shopLH2RR78AOa4: played games 205, games with a slot gap (skip) 0, RedeemVoucher events 0
+  shop13c_s1+ov2+shopLH2RRAOa4: played games 600, games with a slot gap (skip) 0, RedeemVoucher events 0
+  shop13c_s2+ov2+shopLH2RR78AOa4: played games 187, games with a slot gap (skip) 0, RedeemVoucher events 0
+  shop13c_s2+ov2+shopLH2RRAOa4: played games 600, games with a slot gap (skip) 0, RedeemVoucher events 0
+  shop13c_s3+ov2+shopLH2RR78AOa4: played games 233, games with a slot gap (skip) 0, RedeemVoucher events 0
+  shop13c_s3+ov2+shopLH2RRAOa4: played games 600, games with a slot gap (skip) 0, RedeemVoucher events 0
+  total: 2425 distinct played games, 0 with a skipped blind or an ante change, 0 RedeemVoucher events 
+
+== Part 3: face-down-card bosses at Antes 4-7 on deals 966000-966599 (engine chain)
+  deals with >=1 face-down boss at Antes 4-7: 343/600; by count {0: 257, 1: 277, 2: 58, 3: 8}
+  ante 4: bl_wheel 28, bl_house 34, bl_mark 30, bl_fish 25
+  ante 5: bl_wheel 26, bl_house 32, bl_mark 28, bl_fish 31
+  ante 6: bl_wheel 38, bl_house 18, bl_mark 25, bl_fish 25
+  ante 7: bl_wheel 17, bl_house 20, bl_mark 30, bl_fish 10
+
+== Part 4: face-down mechanics in jackdaw (forced Ante 1 boss on spent deals; debug force_boss)
+  966000 bl_house first hand: AceH:b AceD:b KingC:b 10C:b 9S:b 8S:b 4S:b 2S:b
+    discarded 2 face-down cards; in snapshot discard: AceH:f AceD:f (facing written as front; no per-card flag: ability keys none with flip)
+    hand after the discard draw: AceC:f KingC:b 10C:b 9S:b 9H:f 8S:b 4S:b 2S:b
+    hand order is rank-descending across face-up and face-down cards: True; face-down kept: 6 of 6 remaining
+  966001 bl_mark first hand: AceD:f JackH:b 9C:f 8H:f 7C:f 6C:f 4D:f 3S:f
+    Mark: face-down are all J/Q/K: True; face-up contain no J/Q/K: True
+  966002 bl_house first hand: AceH:b QueenS:b QueenD:b JackH:b 7H:b 5S:b 5D:b 4C:b
+    discarded 2 face-down cards; in snapshot discard: AceH:f QueenS:f (facing written as front; no per-card flag: ability keys none with flip)
+    hand after the discard draw: QueenD:b JackS:f JackH:b 7H:b 5S:b 5D:b 4C:b 3D:f
+    hand order is rank-descending across face-up and face-down cards: True; face-down kept: 6 of 6 remaining
+
+== Part 5: SkipBlind and RedeemVoucher in the network's mask (panel env stack, Round 27 identity flags)
+  966000: blind_select (type, mask) [(2, True), (3, True)]; shop shop, vouchers ['v_paint_brush'], RedeemVoucher (target, mask) [(0, True)]
+  966001: blind_select (type, mask) [(2, True), (3, True)]; shop shop, vouchers ['v_directors_cut'], RedeemVoucher (target, mask) [(0, True)]
+  966002: blind_select (type, mask) [(2, True), (3, True)]; shop shop, vouchers ['v_blank'], RedeemVoucher (target, mask) [(0, True)]

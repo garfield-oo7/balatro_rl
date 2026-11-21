@@ -1,0 +1,459 @@
+Loading recorded cells (read-only) ...
+World checks: 964 eligible pairs 1148, Stage A games 1178; Ante <= 6 blind rows equal to shop25 on 1148 of 1148 eligible pairs; skip pairs equal end to end 30 of 30; 966 fills equal their control game (asserted); panel games 900
+  world 966: games 1800, sources {'played': 625, 'control_fill': 1175}, mean blinds 15.742, wins 66
+  world 964: games 3750, sources {'shop25_fill': 2572, 'stageA': 1178}, mean blinds 15.683, wins 135
+  world panel: games 900, sources {'panel': 900}, mean blinds 15.879, wins 28
+
+== Q1. F fights reached (baseline LH2RR78AOa4 worlds)
+Q1a. Boss fights at Antes 4-7 by group: fights, lost, loss share, plays+discards (hands, discards), LH rows
+  [966] games 1800
+    ante   grp fights  lost  loss%  hands   disc pl+d/fight LHrows LH/(pl+d)
+       4     F    305    40  13.1%    806    282       3.57      0     0.000
+       4 other   1035    45   4.3%   2367    532       2.80   2899     1.000
+       5     F    279    81  29.0%    934    397       4.77      0     0.000
+       5 other    936   145  15.5%   2744    818       3.81   3562     1.000
+       6     F    169    69  40.8%    590    263       5.05      0     0.000
+       6 other    650   207  31.8%   2199    759       4.55   2958     1.000
+       7     F     42    23  54.8%    157     93       5.95      0     0.000
+       7 other    334   141  42.2%   1182    362       4.62   1544     1.000
+     4-7     F    795   213  26.8%   2487   1035       4.43      0     0.000
+     4-7 other   2955   538  18.2%   8492   2471       3.71  10963     1.000
+     4-7  hard    610   250  41.0%   1495    426       3.15   1921     1.000
+     5-7     F    490   173  35.3%   1681    753       4.97      0     0.000
+     5-7 other   1920   493  25.7%   6125   1939       4.20   8064     1.000
+    all boss fights at Antes 4-7: 4360
+  [964] games 3750
+    ante   grp fights  lost  loss%  hands   disc pl+d/fight LHrows LH/(pl+d)
+       4     F    690    74  10.7%   1760    622       3.45      0     0.000
+       4 other   2109    88   4.2%   4838   1095       2.81   5933     1.000
+       5     F    618   184  29.8%   1970    839       4.55      0     0.000
+       5 other   1848   297  16.1%   5578   1668       3.92   7246     1.000
+       6     F    371   176  47.4%   1316    676       5.37      0     0.000
+       6 other   1254   394  31.4%   4223   1404       4.49   5627     1.000
+       7     F    156    90  57.7%    571    266       5.37      0     0.000
+       7 other    597   223  37.4%   2092    662       4.61   2754     1.000
+     4-7     F   1835   524  28.6%   5617   2403       4.37      0     0.000
+     4-7 other   5808  1002  17.3%  16731   4829       3.71  21560     1.000
+     4-7  hard   1341   572  42.7%   3416    980       3.28   4396     1.000
+     5-7     F   1145   450  39.3%   3857   1781       4.92      0     0.000
+     5-7 other   3699   914  24.7%  11893   3734       4.22  15627     1.000
+    all boss fights at Antes 4-7: 8984
+  [panel] games 900
+    ante   grp fights  lost  loss%  hands   disc pl+d/fight LHrows LH/(pl+d)
+       4     F    141    14   9.9%    364    137       3.55      0     0.000
+       4 other    552    25   4.5%   1291    309       2.90   1600     1.000
+       5     F    138    40  29.0%    459    213       4.87      0     0.000
+       5 other    478    64  13.4%   1433    439       3.92   1872     1.000
+       6     F     80    37  46.2%    278    132       5.12      0     0.000
+       6 other    339   110  32.4%   1163    414       4.65   1577     1.000
+       7     F     44    26  59.1%    169     84       5.75      0     0.000
+       7 other    134    46  34.3%    474    166       4.78    640     1.000
+     4-7     F    403   117  29.0%   1270    566       4.56      0     0.000
+     4-7 other   1503   245  16.3%   4361   1328       3.79   5689     1.000
+     4-7  hard    287   124  43.2%    752    209       3.35    961     1.000
+     5-7     F    262   103  39.3%    906    429       5.10      0     0.000
+     5-7 other    951   220  23.1%   3070   1019       4.30   4089     1.000
+    all boss fights at Antes 4-7: 2193
+  [pooled] games 6450
+    ante   grp fights  lost  loss%  hands   disc pl+d/fight LHrows LH/(pl+d)
+       4     F   1136   128  11.3%   2930   1041       3.50      0     0.000
+       4 other   3696   158   4.3%   8496   1936       2.82  10432     1.000
+       5     F   1035   305  29.5%   3363   1449       4.65      0     0.000
+       5 other   3262   506  15.5%   9755   2925       3.89  12680     1.000
+       6     F    620   282  45.5%   2184   1071       5.25      0     0.000
+       6 other   2243   711  31.7%   7585   2577       4.53  10162     1.000
+       7     F    242   139  57.4%    897    443       5.54      0     0.000
+       7 other   1065   410  38.5%   3748   1190       4.64   4938     1.000
+     4-7     F   3033   854  28.2%   9374   4004       4.41      0     0.000
+     4-7 other  10266  1785  17.4%  29584   8628       3.72  38212     1.000
+     4-7  hard   2238   946  42.3%   5663   1615       3.25   7278     1.000
+     5-7     F   1897   726  38.3%   6444   2963       4.96      0     0.000
+     5-7 other   6570  1627  24.8%  21088   6692       4.23  27780     1.000
+    all boss fights at Antes 4-7: 15537
+Q1b. F fights at Antes 4-7 by boss (pooled worlds and per world): fights, lost, loss share, plays+discards per fight
+  [966] wheel 211 / 43 (20.4%) 3.94; house 200 / 69 (34.5%) 4.88; mark 211 / 58 (27.5%) 4.37; fish 173 / 43 (24.9%) 4.57
+  [964] wheel 429 / 110 (25.6%) 4.00; house 448 / 142 (31.7%) 4.61; mark 471 / 128 (27.2%) 4.27; fish 487 / 144 (29.6%) 4.57
+  [panel] wheel 128 / 36 (28.1%) 4.21; house 97 / 32 (33.0%) 4.82; mark 93 / 23 (24.7%) 4.30; fish 85 / 26 (30.6%) 5.05
+  [pooled] wheel 768 / 189 (24.6%) 4.02; house 745 / 243 (32.6%) 4.71; mark 775 / 209 (27.0%) 4.30; fish 745 / 213 (28.6%) 4.63
+  by boss and ante (pooled): fights / loss share
+    bl_wheel: A4 263 / 8.4%; A5 277 / 23.5%; A6 169 / 40.8%; A7 59 / 55.9%
+    bl_house: A4 267 / 14.6%; A5 270 / 33.0%; A6 140 / 48.6%; A7 68 / 69.1%
+    bl_mark: A4 307 / 11.7%; A5 230 / 28.7%; A6 170 / 45.3%; A7 68 / 44.1%
+    bl_fish: A4 299 / 10.4%; A5 258 / 32.9%; A6 141 / 48.2%; A7 47 / 61.7%
+Q1c. F pairs (>= 1 F fight at Ante >= 4), deals with >= 1 F pair, first-F-fight ante per pair
+  [966] pairs 697 of 1800 (38.7%); deals 282 of 600 (47.0%); F pairs per deal 1.162; F fights per pair 1.141; first-F ante A4 305, A5 224, A6 136, A7 32
+      deals by number of F pairs (0-3 copies): 0: 318, 1: 39, 2: 71, 3: 172
+  [964] pairs 1581 of 3750 (42.2%); deals 645 of 1250 (51.6%); F pairs per deal 1.265; F fights per pair 1.161; first-F ante A4 690, A5 546, A6 246, A7 99
+      deals by number of F pairs (0-3 copies): 0: 605, 1: 99, 2: 156, 3: 390
+  [panel] pairs 360 of 900 (40.0%); deals 145 of 300 (48.3%); F pairs per deal 1.200; F fights per pair 1.119; first-F ante A4 141, A5 124, A6 59, A7 36
+      deals by number of F pairs (0-3 copies): 0: 155, 1: 22, 2: 31, 3: 92
+  [pooled] pairs 2638 of 6450 (40.9%); deals 1072 of 2150 (49.9%); F pairs per deal 1.227; F fights per pair 1.150; first-F ante A4 1136, A5 894, A6 441, A7 167
+      deals by number of F pairs (0-3 copies): 0: 1078, 1: 160, 2: 258, 3: 654
+Q1d. Council cross-checks on the raw cells (not the filled worlds)
+  shop25 LH2RRAOa4 (data/shop25_rr_964000) A4 F: 74/690
+  shop25 LH2RRAOa4 (data/shop25_rr_964000) A4 other: 88/2109
+  shop25 LH2RRAOa4 (data/shop25_rr_964000) A5-7 F: 451/1143
+  shop25 LH2RRAOa4 (data/shop25_rr_964000) A5-7 other: 925/3689
+  shop25 LH2RRAOa4 (data/shop25_rr_964000) F fights A4-7 plays+discards 7999, LH rows 0
+  shop25 LH2RAOa4 A4 F: 94/681
+  shop25 LH2RAOa4 A4 other: 111/2097
+  shop25 LH2RAOa4 A5-7 F: 434/1076
+  shop25 LH2RAOa4 A5-7 other: 865/3394
+  shop25 LH2RAOa4 F fights A4-7 plays+discards 7934, LH rows 0
+  966 world F fights by ante [305, 279, 169, 42] (Opus r1: 305/279/169/42, total 795 of 4,360)
+  [966] Acorn fights 43, plays+discards 322, LH rows 6
+  [964] Acorn fights 111, plays+discards 838, LH rows 9
+  [panel] Acorn fights 17, plays+discards 131, LH rows 3
+
+== Q2. Boss per deal and ante, over every recorded game of every arm and copy
+Q2a. games scanned per block and source: 964 r28_1a LH2RR78AOa4 262; 964 r28_1b LH2RR78B1AOa4 262; 964 shop25 LH2RAOa4 3750; 964 shop25 LH2RRAOa4 3750; 964 stageA LH2RR78AOa4 1178; 964 stageA_rerun LH2RRAOa4 48; 964 world LH2RR78AOa4 3750; 966 LH2RRAOa4 1800; 966 r28_1a LH2RR78AOa4 126; 966 r28_1b LH2RR78B1AOa4 126; 966 world LH2RR78AOa4 1800; panel LH2RRAOa4 900; panel world LH2RR78AOa4 900
+Q2b. conflicts (a (deal, ante) with more than one boss key): 0
+Q2c. per block: deals; deals with all of Antes 4-7 observed; F share among those; unobserved antes
+  [966] deals 600; all A4-7 observed 262; of those >= 1 F boss in A4-7 140 (53.4%); F bosses per fully observed deal 0: 122, 1: 115, 2: 23, 3: 2, 4: 0
+      deals by number of unobserved antes in 4-7: 0: 262, 1: 190, 2: 105, 3: 29, 4: 14; highest ante with a boss observed: A0: 1, A2: 4, A3: 9, A4: 29, A5: 105, A6: 190, A7: 127, A8: 135
+      F share of the observed boss, by ante: A1 0/599 (0.0%); A2 141/599 (23.5%); A3 122/595 (20.5%); A4 115/586 (19.6%); A5 113/557 (20.3%); A6 77/452 (17.0%); A7 28/262 (10.7%); A8 0/135 (0.0%)
+      inferred P(>= 1 F in A4-7) if antes were independent: 52.5%
+      deals with one boss key at two different antes (any observed ante): 0
+  [964] deals 1250; all A4-7 observed 596; of those >= 1 F boss in A4-7 371 (62.2%); F bosses per fully observed deal 0: 225, 1: 281, 2: 87, 3: 3, 4: 0
+      deals by number of unobserved antes in 4-7: 0: 596, 1: 388, 2: 197, 3: 47, 4: 22; highest ante with a boss observed: A1: 1, A2: 9, A3: 12, A4: 47, A5: 197, A6: 388, A7: 273, A8: 323
+      F share of the observed boss, by ante: A1 0/1250 (0.0%); A2 278/1249 (22.3%); A3 251/1240 (20.2%); A4 253/1228 (20.6%); A5 256/1181 (21.7%); A6 184/984 (18.7%); A7 109/596 (18.3%); A8 0/323 (0.0%)
+      inferred P(>= 1 F in A4-7) if antes were independent: 58.7%
+      deals with one boss key at two different antes (any observed ante): 0
+  [panel] deals 300; all A4-7 observed 123; of those >= 1 F boss in A4-7 76 (61.8%); F bosses per fully observed deal 0: 47, 1: 61, 2: 15, 3: 0, 4: 0
+      deals by number of unobserved antes in 4-7: 0: 123, 1: 109, 2: 54, 3: 10, 4: 4; highest ante with a boss observed: A2: 1, A3: 3, A4: 10, A5: 54, A6: 109, A7: 59, A8: 64
+      F share of the observed boss, by ante: A1 0/300 (0.0%); A2 58/300 (19.3%); A3 51/299 (17.1%); A4 53/296 (17.9%); A5 52/286 (18.2%); A6 38/232 (16.4%); A7 25/123 (20.3%); A8 0/64 (0.0%)
+      inferred P(>= 1 F in A4-7) if antes were independent: 55.2%
+      deals with one boss key at two different antes (any observed ante): 0
+  [pooled] deals 2150; all A4-7 observed 981; of those >= 1 F boss in A4-7 587 (59.8%); F bosses per fully observed deal 0: 394, 1: 457, 2: 125, 3: 5, 4: 0
+      deals by number of unobserved antes in 4-7: 0: 981, 1: 687, 2: 356, 3: 86, 4: 40; highest ante with a boss observed: A0: 1, A1: 1, A2: 14, A3: 24, A4: 86, A5: 356, A6: 687, A7: 459, A8: 522
+      F share of the observed boss, by ante: A1 0/2149 (0.0%); A2 477/2148 (22.2%); A3 424/2134 (19.9%); A4 421/2110 (20.0%); A5 421/2024 (20.8%); A6 299/1668 (17.9%); A7 162/981 (16.5%); A8 0/522 (0.0%)
+      inferred P(>= 1 F in A4-7) if antes were independent: 56.6%
+      deals with one boss key at two different antes (any observed ante): 0
+Q2d. F bosses observed at Antes 1-3 (context: LH v2 plays from Ante 4)
+  [966] A2-3: wheel 61, house 74, mark 61, fish 67 of 1194
+  [964] A2-3: wheel 155, house 126, mark 127, fish 121 of 2489
+  [panel] A2-3: wheel 37, house 21, mark 28, fish 23 of 599
+
+== Q3. Boss rerolls, vouchers, tags and skipped blinds in the records
+Recorded streams: events.csv / ckpt events hold shop and pack actions only; hand_events.csv is header-only here; runs.csv and ckpt rows carry no skip, tag or voucher field (checked by column name below).
+  runs.csv columns matching skip|tag|voucher|boss|reroll: rr_rerolls
+  source                        games voucher  tags non-contig beaten!=blinds outcomes                           actions
+  world 966 LH2RR78AOa4          1800       0     0          0              0 beaten 28336, lost 1734            PickPackCard 3066, SellJoker 43, SkipPack 265, BuyCard 15554, NextRound 28270, OpenBooster 3209, Reroll 23830, SellJoker 6516, UseConsumable 2177
+  world 964 LH2RR78AOa4          3750       0     0          0              0 beaten 58813, lost 3615            PickPackCard 6579, SellJoker 98, SkipPack 508, UseConsumable 4, BuyCard 32033, NextRound 58678, OpenBooster 6866, Reroll 49775, SellJoker 13065, UseConsumable 4565
+  world panel LH2RR78AOa4         900       0     0          0              0 beaten 14291, lost 872             PickPackCard 1554, SellJoker 21, SkipPack 143, BuyCard 7788, NextRound 14263, OpenBooster 1629, Reroll 12041, SellJoker 3208, UseConsumable 1104
+  966 LH2RRAOa4                  1800       0     0          0              0 beaten 28247, lost 1749            PickPackCard 3062, SellJoker 43, SkipPack 268, BuyCard 15480, NextRound 28196, OpenBooster 3209, Reroll 21921, SellJoker 6397, UseConsumable 2231
+  shop25 LH2RRAOa4               3750       0     0          0              0 beaten 58688, lost 3632            PickPackCard 6588, SellJoker 98, SkipPack 517, UseConsumable 4, BuyCard 31814, NextRound 58570, OpenBooster 6883, Reroll 45618, SellJoker 12828, UseConsumable 4582
+  shop25 LH2RAOa4                3750       0     0          0              0 beaten 57314, lost 3651            PickPackCard 6661, SellJoker 101, SkipPack 603, UseConsumable 7, BuyCard 31588, NextRound 57215, OpenBooster 7040, Reroll 21741, SellJoker 12118, UseConsumable 4985
+  panel LH2RRAOa4                 900       0     0          0              0 beaten 14259, lost 878             PickPackCard 1552, SellJoker 21, SkipPack 147, BuyCard 7705, NextRound 14237, OpenBooster 1631, Reroll 11097, SellJoker 3140, UseConsumable 1089
+  raw stageA                     1178       0     0          0              0 beaten 24627, lost 1043            PickPackCard 2108, SellJoker 32, SkipPack 182, BuyCard 12162, NextRound 24492, OpenBooster 2221, Reroll 22953, SellJoker 5521, UseConsumable 1860
+  raw stageA_rerun                 48       0     0          0              0 beaten 982, lost 46                PickPackCard 77, SellJoker 2, SkipPack 9, BuyCard 489, NextRound 980, OpenBooster 83, Reroll 758, SellJoker 219, UseConsumable 75
+  raw r28_1a                      388       0     0          0              0 beaten 9033, lost 279              PickPackCard 688, SellJoker 6, SkipPack 53, BuyCard 4218, NextRound 8924, OpenBooster 723, Reroll 10048, SellJoker 1992, UseConsumable 624
+  raw r28_1b                      388       0     0          0              0 beaten 9034, lost 278              PickPackCard 688, SellJoker 6, SkipPack 53, BuyCard 4239, NextRound 8924, OpenBooster 723, Reroll 11076, SellJoker 2013, UseConsumable 624
+  all data/jackdaw_0.2.3 panel cells, events.csv scan for voucher or tag keys and RedeemVoucher:
+    cells 184; hits 0
+  every data/*/shop_baseline/*/events.csv (all recorded datasets): RedeemVoucher rows, Director's Cut / Retcon keys, tag keys
+    jackdaw_0.2.3              cells 184: RedeemVoucher 0, Director's Cut / Retcon 0, tag keys 0
+    jackdaw_42404f6            cells  22: RedeemVoucher 0, Director's Cut / Retcon 0, tag keys 0
+    jackdaw_ca0c061            cells  70: RedeemVoucher 63, Director's Cut / Retcon 2, tag keys 0
+    round27_rr78_966000        cells   6: RedeemVoucher 0, Director's Cut / Retcon 0, tag keys 0
+    shop17_confirm910000       cells   6: RedeemVoucher 0, Director's Cut / Retcon 0, tag keys 0
+    shop18_fresh920000         cells   9: RedeemVoucher 0, Director's Cut / Retcon 0, tag keys 0
+    shop19_aov970000           cells   6: RedeemVoucher 3728, Director's Cut / Retcon 0, tag keys 0
+    shop19_fresh950000         cells  24: RedeemVoucher 2, Director's Cut / Retcon 0, tag keys 0
+    shop20_lh4_951000          cells   6: RedeemVoucher 0, Director's Cut / Retcon 0, tag keys 0
+    shop21_rao_952000          cells   6: RedeemVoucher 2, Director's Cut / Retcon 0, tag keys 0
+    shop25_rr_964000           cells   6: RedeemVoucher 0, Director's Cut / Retcon 0, tag keys 0
+  F fights with Chicot or Luchador on the entry board (boss effect disabled or disable-able):
+    [966] F fights 795, with Chicot 0, with Luchador 2
+    [panel] F fights 403, with Chicot 0, with Luchador 4
+    [964 shop25 A4-6] F fights 1679, with Chicot 0, with Luchador 8
+
+== Q4. After the first F fight (Ante >= 4): blinds beaten and wins, by fight outcome
+Q4a. assert: a lost first F fight at Ante a ends at 3a-1 blinds: violations 0
+  ante  outcome     n  mean bl    sd  q10  q25  q50  q75  q90  wins   win% gain vs 3a-1
+  [pooled]
+     4   beaten  1008    17.43  3.14   14   14   17   20   23    34   3.4%         6.43
+     4     lost   128    11.00  0.00   11   11   11   11   11     0   0.0%         0.00
+     5   beaten   628    19.09  2.52   16   17   19   20   23    44   7.0%         5.09
+     5     lost   266    14.00  0.00   14   14   14   14   14     0   0.0%         0.00
+     6   beaten   244    21.52  1.80   19   20   22   23   24    35  14.3%         4.52
+     6     lost   197    17.00  0.00   17   17   17   17   17     0   0.0%         0.00
+     7   beaten    70    23.26  0.63   23   23   23   24   24    24  34.3%         3.26
+     7     lost    97    20.00  0.00   20   20   20   20   20     0   0.0%         0.00
+  [966]
+     4   beaten   265    17.55  3.15   14   15   17   20   23    13   4.9%         6.55
+     4     lost    40    11.00  0.00   11   11   11   11   11     0   0.0%         0.00
+     5   beaten   158    18.66  2.33   16   17   18   20   23     5   3.2%         4.66
+     5     lost    66    14.00  0.00   14   14   14   14   14     0   0.0%         0.00
+     6   beaten    83    21.35  1.82   19   20   20   23   24    11  13.3%         4.35
+     6     lost    53    17.00  0.00   17   17   17   17   17     0   0.0%         0.00
+     7   beaten    13    23.08  0.86   22   23   23   24   24     4  30.8%         3.08
+     7     lost    19    20.00  0.00   20   20   20   20   20     0   0.0%         0.00
+  [964]
+     4   beaten   616    17.44  3.13   14   14   17   20   23    19   3.1%         6.44
+     4     lost    74    11.00  0.00   11   11   11   11   11     0   0.0%         0.00
+     5   beaten   384    19.24  2.60   17   17   19   20   23    34   8.9%         5.24
+     5     lost   162    14.00  0.00   14   14   14   14   14     0   0.0%         0.00
+     6   beaten   130    21.43  1.78   19   20   22   23   24    15  11.5%         4.43
+     6     lost   116    17.00  0.00   17   17   17   17   17     0   0.0%         0.00
+     7   beaten    42    23.33  0.48   23   23   23   24   24    14  33.3%         3.33
+     7     lost    57    20.00  0.00   20   20   20   20   20     0   0.0%         0.00
+  [panel]
+     4   beaten   127    17.13  3.13   14   14   17   19   23     2   1.6%         6.13
+     4     lost    14    11.00  0.00   11   11   11   11   11     0   0.0%         0.00
+     5   beaten    86    19.19  2.45   16   17   19   20   23     5   5.8%         5.19
+     5     lost    38    14.00  0.00   14   14   14   14   14     0   0.0%         0.00
+     6   beaten    31    22.32  1.68   20   21   23   24   24     9  29.0%         5.32
+     6     lost    28    17.00  0.00   17   17   17   17   17     0   0.0%         0.00
+     7   beaten    15    23.20  0.77   22   23   23   24   24     6  40.0%         3.20
+     7     lost    21    20.00  0.00   20   20   20   20   20     0   0.0%         0.00
+Q4b. Margin at the first F fight (pooled): chips/target. Narrow wins (< 1.25) and their continuation; losses within reach (>= 0.5, >= 0.75)
+  A4: won 1008 (narrow < 1.25: 557, their mean blinds 16.89, wins 12); lost 128 (>= 0.5: 110, >= 0.75: 83); median ratio won 1.21, lost 0.84
+  A5: won 628 (narrow < 1.25: 404, their mean blinds 18.48, wins 17); lost 266 (>= 0.5: 230, >= 0.75: 150); median ratio won 1.18, lost 0.79
+  A6: won 244 (narrow < 1.25: 176, their mean blinds 21.21, wins 17); lost 197 (>= 0.5: 166, >= 0.75: 99); median ratio won 1.15, lost 0.75
+  A7: won 70 (narrow < 1.25: 50, their mean blinds 23.16, wins 14); lost 97 (>= 0.5: 78, >= 0.75: 50); median ratio won 1.16, lost 0.75
+Q4c. Later F fights in games that won their first F fight (pooled): share with a second F fight at Antes 5-7
+  first F at A4 won 1008: with a later F fight 248 (24.6%)
+  first F at A5 won 628: with a later F fight 108 (17.2%)
+  first F at A6 won 244: with a later F fight 27 (11.1%)
+
+== Q5. Variance for sizing
+Q5a. Measured paired records (arm A minus arm B, blinds beaten; per deal the mean over 3 copies). 'Changed' = blinds, steps or dollars_at_shops differ (a lower bound on games that differ).
+  Round 27 Stage B, LH2RR78AOa4 - LH2RRAOa4 (diverges at the first Ante 7 shop): deals 600; mean P +0.0494 (95% half-width 0.0239); sd(deal mean) 0.2983; pairs changed 416 of 1800 (23.1%); sd(pair diff) all 0.500, changed only 1.025; corr of copy differences +0.061 / +0.081 / -0.058 (mean +0.028); var ratio sd(deal mean)^2 / (sd(pair)^2/3) 1.07; deals with a nonzero mean 72
+  Round 27 Stage A world, LH2RR78AOa4 - LH2RRAOa4 (964000-965249, same divergence): deals 1250; mean P +0.0333 (95% half-width 0.0150); sd(deal mean) 0.2712; pairs changed 855 of 3750 (22.8%); sd(pair diff) all 0.464, changed only 0.963; corr of copy differences +0.041 / -0.002 / -0.007 (mean +0.011); var ratio sd(deal mean)^2 / (sd(pair)^2/3) 1.02; deals with a nonzero mean 135
+  Panel, LH2RR78AOa4 - LH2RRAOa4: deals 300; mean P +0.0356 (95% half-width 0.0266); sd(deal mean) 0.2350; pairs changed 209 of 900 (23.2%); sd(pair diff) all 0.390, changed only 0.800; corr of copy differences +0.068 / +0.093 / -0.026 (mean +0.045); var ratio sd(deal mean)^2 / (sd(pair)^2/3) 1.09; deals with a nonzero mean 35
+  shop25, LH2RRAOa4 - LH2RAOa4 (RR replaces R at Antes 4-6 shops): deals 1250; mean P +0.3664 (95% half-width 0.0924); sd(deal mean) 1.6666; pairs changed 2778 of 3750 (74.1%); sd(pair diff) all 2.578, changed only 2.984; corr of copy differences +0.107 / +0.128 / +0.152 (mean +0.129); var ratio sd(deal mean)^2 / (sd(pair)^2/3) 1.25; deals with a nonzero mean 859
+  shop20, LH2AOa4 - LH2AO (LH extended to Ante 4: hand-play divergence at Ante 4): deals 800; mean P +0.1604 (95% half-width 0.0769); sd(deal mean) 1.1092; pairs changed 1912 of 2400 (79.7%); sd(pair diff) all 1.872, changed only 2.096; corr of copy differences +0.018 / -0.029 / +0.101 (mean +0.030); var ratio sd(deal mean)^2 / (sd(pair)^2/3) 1.05; deals with a nonzero mean 498
+Q5b. First-F-fight loss indicator (pairs with an F fight at Ante >= 4), by ante: n, p(lost), sd = sqrt(p(1-p)); cross-copy correlation of the indicator on the same deal when two copies' first F fight is the same ante (same boss)
+  first F at 4: n 1136, p(lost) 0.113, sd 0.316; same-deal copy pairs 1035, phi +0.257
+  first F at 5: n 894, p(lost) 0.298, sd 0.457; same-deal copy pairs 757, phi +0.277
+  first F at 6: n 441, p(lost) 0.447, sd 0.497; same-deal copy pairs 330, phi +0.273
+  first F at 7: n 167, p(lost) 0.581, sd 0.493; same-deal copy pairs 98, phi +0.235
+  first F at all: n 2638, p(lost) 0.261, sd 0.439; same-deal copy pairs 2220, phi +0.339
+  deal level (mean of the indicator over the copies that have a first F fight):
+   [966] deals with >= 1 F pair 282, copies per such deal 2.47, mean 0.281, sd(deal mean) 0.356
+   [964] deals with >= 1 F pair 645, copies per such deal 2.45, mean 0.293, sd(deal mean) 0.387
+   [panel] deals with >= 1 F pair 145, copies per such deal 2.48, mean 0.315, sd(deal mean) 0.380
+   [pooled] deals with >= 1 F pair 1072, copies per such deal 2.46, mean 0.292, sd(deal mean) 0.378
+Q5c. Inferred no-effect bound if an F fight fully decorrelates the rest of the game: each F pair's difference = two independent draws from blinds | first F at that ante (pooled worlds), copies independent; sd(deal mean) = sqrt(mean over deals of sum 2 var_a / 9). Not measured; a ceiling for a null LHF, not a forecast.
+  var(blinds | first F at a): A4 12.86 (sd 3.59), A5 9.89 (sd 3.14), A6 6.85 (sd 2.62), A7 2.76 (sd 1.66)
+   [966] bound sd(deal mean) 1.628 over 600 deals
+   [964] bound sd(deal mean) 1.699 over 1250 deals
+   [panel] bound sd(deal mean) 1.620 over 300 deals
+   [pooled] bound sd(deal mean) 1.668 over 2150 deals
+Q5d. Inferred scenario: F pairs differ like the changed pairs of a measured record (sd of the changed-pair difference s_c), other pairs 0, copies independent: sd(deal mean) = sqrt(k s_c^2 / 9), k = F pairs per deal
+   [966] k 1.162: s_c shop20 2.096 -> sd 0.753, s_c shop25 2.984 -> sd 1.072, s_c 966 RR78 1.025 -> sd 0.368
+   [964] k 1.265: s_c shop20 2.096 -> sd 0.786, s_c shop25 2.984 -> sd 1.119, s_c 966 RR78 1.025 -> sd 0.384
+   [panel] k 1.200: s_c shop20 2.096 -> sd 0.765, s_c shop25 2.984 -> sd 1.090, s_c 966 RR78 1.025 -> sd 0.374
+   [pooled] k 1.227: s_c shop20 2.096 -> sd 0.774, s_c shop25 2.984 -> sd 1.102, s_c 966 RR78 1.025 -> sd 0.378
+
+== Q6. Cost: worker-seconds per game (ckpt `seconds`)
+Q6a. Mac (Round 27 build 2342c2b9f, W=12, full load)
+  panel 100000-100299 LH2RR78AOa4 (900 full games, chunks 12)
+    all                                n   900 mean   98.5 median   92.3 p90  193.3 max    441 sum    88,622
+    reach an F fight at Ante >= 4      n   360 mean   98.1 median   88.0 p90  179.4 max    375 sum    35,304
+    no F fight at Ante >= 4            n   540 mean   98.7 median   94.0 p90  198.3 max    441 sum    53,318
+    final blinds <12                   n   158 mean   24.6 median    2.6 p90   71.4 max    115 sum     3,883
+    final blinds 12-14                 n   180 mean   82.7 median   78.8 p90  137.4 max    200 sum    14,882
+    final blinds 15-17                 n   277 mean  118.9 median  111.2 p90  197.2 max    265 sum    32,938
+    final blinds 18-20                 n   167 mean  126.0 median  129.3 p90  206.4 max    312 sum    21,046
+    final blinds 21-23                 n    90 mean  150.7 median  121.3 p90  260.3 max    441 sum    13,559
+    final blinds 24                    n    28 mean   82.6 median   76.1 p90  133.1 max    205 sum     2,314
+    final blinds 15-17, F pair         n   110 mean   99.3 median   95.8 p90  169.5 max    215 sum    10,924
+    final blinds 18-20, F pair         n    86 mean  106.8 median  102.4 p90  179.0 max    238 sum     9,187
+    final blinds 21-23, F pair         n    53 mean  144.5 median  110.4 p90  256.9 max    375 sum     7,660
+    final blinds 24, F pair            n    22 mean   87.3 median   86.4 p90  127.0 max    205 sum     1,921
+  966 world LH2RR78AOa4 (625 played + 1,175 fills timed by their control game, chunks 4)
+    all                                n  1800 mean   93.9 median   89.2 p90  177.3 max    363 sum   168,987
+    reach an F fight at Ante >= 4      n   697 mean   97.6 median   89.5 p90  170.5 max    341 sum    67,998
+    no F fight at Ante >= 4            n  1103 mean   91.6 median   87.6 p90  178.4 max    363 sum   100,989
+    final blinds <12                   n   336 mean   23.3 median    3.2 p90   67.6 max    126 sum     7,828
+    final blinds 12-14                 n   374 mean   87.9 median   79.9 p90  146.8 max    249 sum    32,886
+    final blinds 15-17                 n   513 mean  112.3 median  106.8 p90  182.3 max    290 sum    57,628
+    final blinds 18-20                 n   349 mean  127.1 median  124.0 p90  201.5 max    363 sum    44,366
+    final blinds 21-23                 n   162 mean  126.8 median  112.2 p90  208.8 max    363 sum    20,540
+    final blinds 24                    n    66 mean   87.0 median   80.2 p90  159.6 max    215 sum     5,739
+    final blinds 15-17, F pair         n   239 mean   99.9 median   95.3 p90  155.7 max    274 sum    23,879
+    final blinds 18-20, F pair         n   175 mean  123.6 median  116.7 p90  203.2 max    341 sum    21,628
+    final blinds 21-23, F pair         n    83 mean  122.0 median  109.5 p90  204.9 max    323 sum    10,122
+    final blinds 24, F pair            n    33 mean   88.2 median   89.2 p90  146.3 max    215 sum     2,910
+  Stage A LH2RR78AOa4 (1,178 late games; another owner job shared the Mac)
+    all                                n  1178 mean  136.0 median  127.5 p90  231.7 max    456 sum   160,252
+    reach an F fight at Ante >= 4      n   697 mean  125.0 median  119.9 p90  211.4 max    456 sum    87,149
+    no F fight at Ante >= 4            n   481 mean  152.0 median  144.8 p90  253.3 max    440 sum    73,103
+    final blinds <12: n 0
+    final blinds 12-14: n 0
+    final blinds 15-17                 n    30 mean  112.8 median  112.6 p90  155.3 max    201 sum     3,383
+    final blinds 18-20                 n   677 mean  142.9 median  137.8 p90  232.2 max    440 sum    96,764
+    final blinds 21-23                 n   336 mean  140.1 median  124.0 p90  246.5 max    456 sum    47,070
+    final blinds 24                    n   135 mean   96.6 median   79.7 p90  192.7 max    267 sum    13,036
+    final blinds 15-17, F pair         n    17 mean  108.0 median  112.5 p90  134.8 max    162 sum     1,836
+    final blinds 18-20, F pair         n   389 mean  131.8 median  126.8 p90  208.6 max    403 sum    51,264
+    final blinds 21-23, F pair         n   209 mean  127.4 median  110.8 p90  222.2 max    456 sum    26,630
+    final blinds 24, F pair            n    82 mean   90.5 median   74.3 p90  189.5 max    256 sum     7,418
+Q6b. Linux (8 cores, W=8, full load)
+  Round 28 stage 1a LH2RR78AOa4 reruns (388 late games, build 550cda510, chunks 8)
+    all                                n   388 mean  323.3 median  278.6 p90  598.4 max    978 sum   125,447
+    reach an F fight at Ante >= 4      n   237 mean  300.8 median  251.9 p90  559.6 max    953 sum    71,287
+    no F fight at Ante >= 4            n   151 mean  358.7 median  330.2 p90  620.4 max    978 sum    54,159
+    final blinds <12: n 0
+    final blinds 12-14: n 0
+    final blinds 15-17: n 0
+    final blinds 18-20: n 0
+    final blinds 21-23                 n   279 mean  341.4 median  291.5 p90  621.8 max    978 sum    95,241
+    final blinds 24                    n   109 mean  277.1 median  229.2 p90  544.9 max    650 sum    30,206
+    final blinds 15-17, F pair: n 0
+    final blinds 18-20, F pair: n 0
+    final blinds 21-23, F pair         n   171 mean  316.1 median  278.0 p90  579.4 max    953 sum    54,054
+    final blinds 24, F pair            n    66 mean  261.1 median  216.5 p90  541.3 max    641 sum    17,234
+  shop25 B23-B26 LH2RRAOa4 on 965050-965249 (600 full games, Linux, arm equal to the baseline before Ante 7)
+    all                                n   600 mean  258.6 median  247.8 p90  480.0 max    940 sum   155,139
+    reach an F fight at Ante >= 4      n   253 mean  278.6 median  264.4 p90  472.7 max    940 sum    70,482
+    no F fight at Ante >= 4            n   347 mean  244.0 median  242.2 p90  482.7 max    829 sum    84,657
+    final blinds <12                   n   124 mean   68.3 median    6.9 p90  213.2 max    324 sum     8,464
+    final blinds 12-14                 n   116 mean  246.7 median  240.8 p90  375.2 max    616 sum    28,618
+    final blinds 15-17                 n   181 mean  300.8 median  284.7 p90  468.6 max    767 sum    54,439
+    final blinds 18-20                 n   108 mean  350.4 median  351.2 p90  572.6 max    843 sum    37,846
+    final blinds 21-23                 n    56 mean  384.7 median  379.8 p90  638.9 max    940 sum    21,541
+    final blinds 24                    n    15 mean  282.1 median  207.6 p90  582.9 max    654 sum     4,231
+    final blinds 15-17, F pair         n    89 mean  260.7 median  249.5 p90  439.1 max    719 sum    23,199
+    final blinds 18-20, F pair         n    68 mean  340.5 median  356.4 p90  505.2 max    843 sum    23,155
+    final blinds 21-23, F pair         n    33 mean  353.0 median  354.6 p90  545.4 max    940 sum    11,651
+    final blinds 24, F pair            n    11 mean  190.1 median  143.8 p90  341.1 max    504 sum     2,091
+Q6c. Linux / Mac ratio on the same 388 games (Round 28 rerun seconds / recorded Mac seconds)
+    all    n  388: Linux sum  125,447 / Mac sum   48,672 = 2.58; median per-game ratio 2.53
+    21-23  n  279: Linux sum   95,241 / Mac sum   37,028 = 2.57; median per-game ratio 2.53
+    24     n  109: Linux sum   30,206 / Mac sum   11,644 = 2.59; median per-game ratio 2.51
+    Mac record source played: n 126, ratio 2.70
+    Mac record source stageA: n 262, ratio 2.52
+    Mac self-check, Stage B played games identical to their control (blind rows and run signature): n 209, treatment-half s / control-half s = 0.957; median per-game 0.986
+    Stage A Mac seconds vs the 966 world by bucket (same arm; Stage A ran beside another owner job):
+      15-17: Stage A mean 112.8 (n 30) / 966 world mean 112.3 (n 513) = 1.00
+      18-20: Stage A mean 142.9 (n 677) / 966 world mean 127.1 (n 349) = 1.12
+      21-23: Stage A mean 140.1 (n 336) / 966 world mean 126.8 (n 162) = 1.10
+      24: Stage A mean 96.6 (n 135) / 966 world mean 87.0 (n 66) = 1.11
+Q6d. Wall clock (status files and campaign log) vs game-seconds / W
+    Mac panel LH2RR78AOa4 (W=12)                       games   900, wall    137 min, game-s    88,622, game-s/W    123 min, wall factor 1.11, wall per 100 games 15 min
+    Mac Round 27 Stage B pipeline, both arms (W=12)    games  2425, wall    491 min, game-s   248,407, game-s/W    345 min, wall factor 1.42, wall per 100 games 20 min
+    Mac Round 27 Stage A treatment (W=12, shared Mac)  games  1178, wall    237 min, game-s   160,252, game-s/W    223 min, wall factor 1.06, wall per 100 games 20 min
+    Linux Round 28 stage 1a (W=8, late games)          games   388, wall    285 min, game-s   125,447, game-s/W    261 min, wall factor 1.09, wall per 100 games 73 min
+    shop25 Linux B23-B26 wall (logs/runner_linux_B*.log; B26 has no per-chunk log):
+      B23_linux_965050: games 300 (both arms), wall 178 min, game-s/8 171 min, factor 1.04, wall per 100 games 59 min
+      B24_linux_965100: games 300 (both arms), wall 182 min, game-s/8 170 min, factor 1.07, wall per 100 games 61 min
+      B25_linux2_965150: games 300 (both arms), wall 161 min, game-s/8 149 min, factor 1.09, wall per 100 games 54 min
+Q6e. LH time per decision and per game
+  Mac, 966 world LH2RR78AOa4 (fills: control game rows): LH seconds per decision row (n, mean, median, p90, max; 'seeds 1' = rows with seeds == 1, the no-sampling path, share and their mean s)
+    ante 4 Small/Big  n   6758 mean 2.4587 median 0.2415 p90 7.7282 max 25.065; seeds 1: 49.1%, mean 0.0066
+    ante 4 hard       n    739 mean 2.7840 median 0.0530 p90 8.8508 max 25.852; seeds 1: 48.8%, mean 0.0066
+    ante 4 other boss n   2899 mean 3.7457 median 2.3370 p90 10.1342 max 24.959; seeds 1: 36.8%, mean 0.0065
+    ante 5 Small/Big  n   8047 mean 3.5580 median 2.0600 p90 9.6352 max 25.254; seeds 1: 38.2%, mean 0.0067
+    ante 5 hard       n    573 mean 2.6899 median 0.0090 p90 9.0142 max 22.413; seeds 1: 50.4%, mean 0.0066
+    ante 5 other boss n   3562 mean 4.5530 median 3.3045 p90 11.6229 max 24.603; seeds 1: 28.6%, mean 0.0065
+    ante 6 Small/Big  n   7228 mean 4.1998 median 2.7970 p90 10.8069 max 26.555; seeds 1: 32.5%, mean 0.0066
+    ante 6 hard       n    357 mean 3.2994 median 1.9300 p90 9.3528 max 21.095; seeds 1: 36.4%, mean 0.0066
+    ante 6 other boss n   2958 mean 4.8927 median 3.8820 p90 11.2913 max 33.996; seeds 1: 21.8%, mean 0.0062
+    ante 7 Small/Big  n   4185 mean 4.2266 median 3.1980 p90 10.5266 max 30.781; seeds 1: 28.8%, mean 0.0063
+    ante 7 hard       n    252 mean 2.3871 median 0.0070 p90 8.1488 max 20.059; seeds 1: 56.3%, mean 0.0060
+    ante 7 other boss n   1544 mean 4.8737 median 3.7620 p90 11.3401 max 26.838; seeds 1: 19.0%, mean 0.0059
+    ante 8 Acorn      n      6 mean 0.0052 median 0.0050 p90 0.0065 max 0.007; seeds 1: 100.0%, mean 0.0052
+    ante 8 Small/Big  n   1518 mean 3.6190 median 2.6005 p90 9.0541 max 26.366; seeds 1: 30.6%, mean 0.0061
+    ante 8 other boss n    657 mean 4.7192 median 3.9390 p90 10.2044 max 19.617; seeds 1: 13.2%, mean 0.0055
+    ante all Acorn      n      6 mean 0.0052 median 0.0050 p90 0.0065 max 0.007; seeds 1: 100.0%, mean 0.0052
+    ante all Small/Big  n  27736 mean 3.5616 median 2.0340 p90 9.6465 max 30.781; seeds 1: 37.5%, mean 0.0066
+    ante all all        n  41283 mean 3.7870 median 2.3410 p90 10.0720 max 33.996; seeds 1: 35.0%, mean 0.0065
+    ante all hard       n   1921 mean 2.7997 median 0.0680 p90 8.9060 max 25.852; seeds 1: 48.0%, mean 0.0065
+    ante all other boss n  11620 mean 4.4901 median 3.3525 p90 11.0662 max 33.996; seeds 1: 26.8%, mean 0.0064
+  Linux, Round 28 stage 1a reruns (late games only): LH seconds per decision row (n, mean, median, p90, max; 'seeds 1' = rows with seeds == 1, the no-sampling path, share and their mean s)
+    ante 4 Small/Big  n   1216 mean 3.5637 median 0.0190 p90 12.8180 max 61.983; seeds 1: 64.4%, mean 0.0174
+    ante 4 hard       n    142 mean 5.9821 median 0.0190 p90 21.0125 max 62.785; seeds 1: 62.0%, mean 0.0173
+    ante 4 other boss n    474 mean 6.1543 median 0.0200 p90 20.7582 max 68.436; seeds 1: 53.4%, mean 0.0171
+    ante 5 Small/Big  n   1363 mean 5.4205 median 0.0200 p90 18.8962 max 59.715; seeds 1: 56.7%, mean 0.0169
+    ante 5 hard       n     94 mean 5.1428 median 0.0190 p90 16.8570 max 45.053; seeds 1: 68.1%, mean 0.0163
+    ante 5 other boss n    623 mean 7.6732 median 2.7710 p90 22.1786 max 53.560; seeds 1: 44.3%, mean 0.0167
+    ante 6 Small/Big  n   1637 mean 6.8595 median 0.7200 p90 21.1434 max 64.751; seeds 1: 49.2%, mean 0.0169
+    ante 6 hard       n    100 mean 7.5523 median 0.0185 p90 33.0394 max 66.150; seeds 1: 68.0%, mean 0.0165
+    ante 6 other boss n    789 mean 8.8298 median 5.7850 p90 22.6520 max 65.990; seeds 1: 37.4%, mean 0.0166
+    ante 7 Small/Big  n   2120 mean 8.7735 median 5.2640 p90 23.3947 max 64.853; seeds 1: 37.6%, mean 0.0168
+    ante 7 hard       n     85 mean 3.7519 median 0.0140 p90 16.3330 max 33.724; seeds 1: 75.3%, mean 0.0143
+    ante 7 other boss n   1180 mean 12.0030 median 9.6800 p90 29.1176 max 70.667; seeds 1: 27.4%, mean 0.0168
+    ante 8 Acorn      n     15 mean 0.0167 median 0.0160 p90 0.0196 max 0.021; seeds 1: 100.0%, mean 0.0167
+    ante 8 Small/Big  n   2469 mean 9.9526 median 6.9230 p90 25.2480 max 70.198; seeds 1: 33.5%, mean 0.0168
+    ante 8 other boss n   1260 mean 13.8752 median 11.3565 p90 29.6567 max 70.511; seeds 1: 11.9%, mean 0.0154
+    ante all Acorn      n     15 mean 0.0167 median 0.0160 p90 0.0196 max 0.021; seeds 1: 100.0%, mean 0.0167
+    ante all Small/Big  n   8805 mean 7.5097 median 2.6940 p90 21.9686 max 70.198; seeds 1: 45.3%, mean 0.0170
+    ante all all        n  13567 mean 8.4647 median 4.3390 p90 23.6018 max 70.667; seeds 1: 41.2%, mean 0.0169
+    ante all hard       n    421 mean 5.7174 median 0.0190 p90 19.3790 max 66.150; seeds 1: 67.5%, mean 0.0162
+    ante all other boss n   4326 mean 10.7051 median 7.8385 p90 26.6410 max 70.667; seeds 1: 30.0%, mean 0.0166
+  same LH rows, Linux rerun vs Mac Stage A record (262 games, rows matched in order): n 9007, Linux sum / Mac sum 2.53; medians 4.328 / 1.689 s
+  Mac panel: LH seconds per game mean 91.2, as share of game seconds: mean 0.813, median 0.917
+  Mac 966 world: LH seconds per game mean 86.9, as share of game seconds: mean 0.815, median 0.917
+  Linux stage 1a: LH seconds per game mean 296.0, as share of game seconds: mean 0.875, median 0.902
+Q6f. Inferred LH cost of the F fights: plays+discards in F fights at Antes 4-7 x mean LH s/decision at 'other' bosses of the same ante (LH v2 cost; an honest hidden-card LH may cost more per decision)
+  per-decision means from the Mac 966 world (all games); Linux = Mac x 2.70 (Q6c ratio against the Stage B records, the Mac timed without a second job; the Linux stage 1a rows are late games only, with a different mix of fast rows)
+  [966] Mac: added LH s per game 8.63 (per F pair 22.28); Mac mean game 93.9 s -> +9.19%
+  [966] Linux: added LH s per game 23.26 (per F pair 60.08)
+  [964] Mac: added LH s per game 9.48 (per F pair 22.48); no % (not every game timed on one machine)
+  [964] Linux: added LH s per game 25.56 (per F pair 60.62)
+  [panel] Mac: added LH s per game 9.08 (per F pair 22.71); Mac mean game 98.5 s -> +9.22%
+  [panel] Linux: added LH s per game 24.50 (per F pair 61.24)
+
+== Q7. Deal blocks at or above 950000
+Q7a. notes/decisions/jackdaw_rust_upgrade_campaign.tsv: ranges named 950000-950999(4), 951000-951799(2), 952000-952001(1), 952000-952149(3), 952000-952449(8), 961000-961009(2), 961010-961019(1), 961020-961023(1), 961020-961029(2), 961100-961249(3), 963000-963009(2), 963000-963019(7), 963010-963019(2), 963020-963022(3), 963020-963059(1), 963100-963249(3), 964000-964049(1), 964000-964419(1), 964000-964999(1), 964000-965249(4), 964250-964299(1), 965200-965249(2), 966000-966599(3), 966000-967999(3), 966000-969999(1), 968000-968019(3), 968000-968059(3), 970000-970999(3), 971000-971999(1), 971000-974999(1), 972000-972009(2), 972010-972029(2), 972012-972029(1), 973000-973999(1), 975000-975029(2), 976000-976009(1), 976000-976099(1), 976010-976019(1), 976020-976029(3), 976030-976039(2), 976200-976219(2), 976200-979999(1), 977000-979999(2)
+      distinct numbers 103; per 1000-block: 950xxx:2, 951xxx:2, 952xxx:6, 961xxx:9, 962xxx:1, 963xxx:11, 964xxx:23, 965xxx:11, 966xxx:3, 967xxx:1, 968xxx:3, 969xxx:1, 970xxx:2, 971xxx:2, 972xxx:7, 973xxx:2, 974xxx:2, 975xxx:2, 976xxx:11, 977xxx:1, 979xxx:1
+Q7a. notes/decisions/handoff.md: ranges named 950000-950999(4), 951000-951799(3), 951000-959999(1), 951800-951999(2), 951800-959999(1), 952000-952449(4), 952000-952999(1), 952450-959999(2), 960000-960009(2), 961000-961009(2), 961000-969999(3), 961010-961019(1), 961020-961023(1), 961100-961249(2), 961250-961999(1), 962000-962999(1), 963000-963009(1), 963000-963019(1), 963000-963059(1), 963000-969999(1), 963010-963019(1), 963020-963059(1), 963100-963249(2), 964000-964999(1), 964000-965249(3), 965200-965249(1), 966000-966599(3), 966000-967249(1), 970000-970999(3), 971000-971999(1), 971000-974999(4), 972000-972009(1), 972010-972029(1), 973000-973999(1), 975000-975029(2), 976000-976009(1), 976000-976099(1), 976010-976019(1), 976010-976029(1), 976020-976029(2), 976030-976039(2), 976200-976219(1), 977000-979999(1)
+      distinct numbers 69; per 1000-block: 950xxx:2, 951xxx:4, 952xxx:4, 959xxx:1, 960xxx:2, 961xxx:10, 962xxx:2, 963xxx:8, 964xxx:2, 965xxx:2, 966xxx:2, 967xxx:1, 969xxx:1, 970xxx:2, 971xxx:2, 972xxx:5, 973xxx:2, 974xxx:1, 975xxx:2, 976xxx:12, 977xxx:1, 979xxx:1
+Q7b. code guards (scripts/*.py: *_BLOCKS, *_RESERVED, RESERVED, ALLOW, STAGE_B_DEALS, ROUND28_* ranges)
+    lh_teacher.py:36: RESERVED = range(920000, 922000)                     # shop18: the reserved evaluation block, never recorded or loaded
+    round24_replay.py:29: ALLOW = (952000, 952449)
+    rust_scripted_shop.py:162: SHOP20_RESERVED = (951000, 951799)
+    rust_scripted_shop.py:188: SHOP21_BLOCKS = {"A": (933150, 933299), "B": (952000, 952999)}
+    rust_scripted_shop.py:221: SHOP22_BLOCKS = {"A": (961100, 961249), "B": (962000, 962999)}
+    rust_scripted_shop.py:254: SHOP25_BLOCKS = {"A": (963100, 963249), "B": (964000, 965249)}   # B extended by amendment A1 (N = 1250)
+    rust_scripted_shop.py:263: ROUND27_BLOCKS = {"A": (964000, 965249), "B": (966000, 967999), "I": (968000, 968059)}
+    rust_scripted_shop.py:331: ROUND28_RESERVED = (976200, 979999)
+    rust_scripted_shop.py:332: ROUND28_SMOKE2, ROUND28_EXPERIMENT = (976200, 976219), (977000, 979999)
+    rust_scripted_shop.py:333: ROUND28_ROUTES = {"stage1": ((964000, 965249), (966000, 966599)), "stage2": (ROUND28_SMOKE2, ROUND28_EXPERIMENT),
+    shop26_stage_b.py:59: STAGE_B_DEALS = ((922000, 929999), (972000, 972029))
+    voucher_rule.py:39: RESERVED = ((950000, 950999), (970000, 971999))
+Q7c. recorded games in data/*/per_seed.csv and data/*/pairs.csv with seed >= 950000
+    shop19_fresh950000: 950000-950999 (1000 seeds)
+    shop20_lh4_951000: 951000-951799 (800 seeds)
+    shop21_rao_952000: 952000-952449 (450 seeds)
+    shop25_rr_964000: 964000-965249 (1250 seeds)
+    round28_b1_stage1: 964004-966593 (281 seeds)
+    round27_rr78_966000: 966000-966599 (600 seeds)
+    shop19_aov970000: 970000-970999 (1000 seeds)
+Q7d. candidate blocks: numbers inside, in committed text of every local branch (git grep, all file types)
+    refs searched 36 (local heads and remote-tracking; csv, jsonl, json, gz, html, *.log, logs/ and training curves excluded)
+    976200-976219 (20 deals): numbers in text [976200, 976219]
+    977000-979999 (3000 deals): numbers in text [977000, 977001, 977003, 977010, 977030, 977049, 977050, 977100, 977600, 977650, 977999, 978000, 978087, 978944, 978950, 978990, 978999, 979000, 979999]
+        README.md: ['977600']
+        notes/decisions/rust_port/advisor/round28_code_review_sol.md: ['977001', '977049']
+        notes/decisions/rust_port/advisor/round28_result_opus_r1.md: ['977600']
+        notes/decisions/rust_port/round28/facts/data_facts.md: ['978087', '978944']
+        notes/decisions/rust_port/round28/facts/data_facts.out: ['977999', '978000', '978087', '978999', '979000']
+        tests/test_round28.py: ['977001', '977003', '977010', '977030', '977049', '977050', '977100', '977650', '978950', '978990', '979000']
+    953000-959999 (7000 deals): numbers in text [953000, 953999, 956000, 956999, 959000, 959999]
+        notes/decisions/rust_port/round27/facts/code_facts.md: ['956000']
+        notes/decisions/rust_port/round28/facts/data_facts.out: ['953999', '956000', '956999', '959000']
+    980000-986999 (7000 deals): numbers in text [980000, 980999, 982000, 982999, 986000, 986999]
+        notes/decisions/rust_port/round28/facts/data_facts.md: ['982999']
+        notes/decisions/rust_port/round28/facts/data_facts.out: ['980999', '982000', '982999', '986000']
+        notes/decisions/rust_port/round28/facts/data_facts.py: ['982999']
+    965250-965999 (750 deals): numbers in text [965250, 965990, 965999]
+        tests/test_round27.py: ['965990']
+    968060-969999 (1940 deals): numbers in text [968060, 968999, 969000, 969990, 969999]
+        notes/decisions/rust_port/round27/facts/data_facts.md: ['969990']
+        notes/decisions/rust_port/round28/facts/data_facts.md: ['969990']
+        notes/decisions/rust_port/round28/facts/data_facts.out: ['968999', '969000', '969990']
+        tests/test_shop19_voucher.py: ['969990']
+    974000-974999 (1000 deals): numbers in text [974000, 974195, 974970, 974999]
+        notes/decisions/jackdaw_rust_upgrade_campaign.tsv: ['974970']
+        notes/decisions/rust_port/advisor/round24_result_sol_r1.md: ['974970']
+        notes/decisions/rust_port/advisor/round24_result_sol_r2.md: ['974195', '974970']
+        notes/decisions/rust_port/advisor/round24_result_sol_r3.md: ['974195', '974970']
+        notes/decisions/rust_port/round28/facts/data_facts.md: ['974195', '974970']
+        notes/decisions/rust_port/round28/facts/data_facts.out: ['974195', '974970']
+    951800-951999 (200 deals): numbers in text [951800, 951999]
+    961250-961999 (750 deals): numbers in text [961250, 961999]
+    remote heads vs local origin/* (read-only ls-remote): jackdaw-rust-upgrade same, main same, round28 same, round29 absent
