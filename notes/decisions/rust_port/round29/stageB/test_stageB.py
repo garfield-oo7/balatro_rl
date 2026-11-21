@@ -128,6 +128,10 @@ echo " -InternalBattery-0 (id=1)	90%; charged"
 ''',
     "pgrep": "#!/bin/bash\nexit 1\n",
     "git": r'''#!/bin/bash
+if [ "$1" = -C ] && [ "$3" = commit ] && [ -n "${FAKE_COMMIT_FAIL:-}" ] && [[ "$5" == *"$FAKE_COMMIT_FAIL"* ]] \
+    && [ ! -e "$FAKE_STATE/commit_failed" ]; then
+  touch "$FAKE_STATE/commit_failed"; echo "fake commit failure" >&2; exit 1
+fi
 if [ "$1" != -C ] && [[ "$PWD" == */jobs/round29/run ]]; then
   case "$1" in rev-parse) echo "$FAKE_HEAD"; exit 0;; status) exit 0;; esac
 fi
@@ -366,6 +370,31 @@ def test_stop_file_and_power_gate(tmp_path):
     (w.lo / "STOP_stageB_linux").write_text("")
     assert w.linux_start().wait(timeout=60) == 0                  # the committer pulls nothing past its STOP file
     assert "STOP_stageB_linux before B00" in (w.ljob / "logs" / "stageB_linux_status.txt").read_text()
+
+
+def test_committer_restart_commits_a_row_left_by_a_stop(tmp_path):
+    """The B00 list commit fails once (staged, not committed): the committer stops before any token, its failure
+    reaches the Mac under its own name, and the restarted unit commits the pending row, pushes, writes the token and
+    finishes the chunk without a second lists-b."""
+    w = World(tmp_path, FAKE_COMMIT_FAIL="B00: control validated")
+    lin = w.linux_start()
+    mac = w.mac_run(wait=False)
+    assert lin.wait(timeout=60) == 1 and (w.lo / "STAGEB_FAILED").exists()
+    assert mac.wait(timeout=60) == 1 and (w.mo / "linux_committer_FAILED").exists()
+    assert not (w.mo / "B00_TOKEN").exists() and not (w.mo / "stageB_FAILED").exists()
+    (w.lo / "STAGEB_FAILED").unlink()
+    (w.mo / "linux_committer_FAILED").unlink()
+    lin = w.linux_start()
+    assert w.mac_run() == 0                                       # first-chunk mode, resumed at the token
+    until(lambda: w.origin_progress()[0]["status"] == "done", what="row 0 done")
+    (w.lo / "STOP_stageB_linux").write_text("")
+    assert lin.wait(timeout=60) == 0
+    c = w.calls()
+    assert len([x for x in c if x["script"] == "round29_check.py" and x["argv"][0] == "lists-b"]) == 1
+    assert len([x for x in c if x["script"] == "rust_shop_panel.py" and out_of(x) == "B00_control"]) == 1
+    assert "committed on restart" in git("log", "--format=%s", "jackdaw-rust-upgrade", cwd=w.origin)
+    row = w.origin_progress()[0]
+    assert row["list_sha256"] == sha(w.mo / "B00_list.txt") and row["receipt_sha256"] == sha(w.mo / "B00_list.receipt.json")
 
 
 class Reached(Exception):

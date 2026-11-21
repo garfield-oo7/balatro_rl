@@ -118,7 +118,7 @@ Chunk kk (00-19) is the schedule row kk, deals 980000 + 50 × kk to +49. Files o
 4. Wake: arm the heartbeat (a T3 scheduled task, about 2 h) and a background until-loop on the markers:
 
    ```bash
-   until ssh mac "cd $MJ/out && ls stageB_FAILED stageB_WAIT_AC stageB_STOPPED stageB_games_DONE STAGEB_FAILED 2>/dev/null | grep -q ." \
+   until ssh mac "cd $MJ/out && ls stageB_FAILED stageB_WAIT_AC stageB_STOPPED stageB_games_DONE linux_committer_FAILED 2>/dev/null | grep -q ." \
      || [ -e $J/out/STAGEB_FAILED ] || [ -e $J/out/STAGEB_ALL_DONE ]; do sleep 300; done
    ```
 
@@ -145,7 +145,7 @@ prints games and seconds only. Do not open any results before the readout (plan 
 | Mac `out/` | `stageB_STOPPED` | Clean stop: first chunk done, or `STOP_stageB`. Remove it when you rerun. |
 | Mac `out/` | `STOP_stageB` | Operator: stop before the next chunk or while waiting for a token. A running job finishes first. |
 | Mac `out/` | `stageB_games_DONE` | Every chunk is done on the Mac or moved. |
-| Linux `out/` (mirrored on the Mac) | `STAGEB_FAILED` | The committer stopped. A `lists-b` or `chunk` **gate failure** is evidence (an invalid chunk): report it to the council, do not rerun. An infrastructure failure (ssh, git, push): fix it, remove both copies, restart the unit, then rerun the Mac (it exits when it sees the marker while waiting for a token). |
+| Linux `out/`; on the Mac `linux_committer_FAILED` | `STAGEB_FAILED` | The committer stopped. (The Mac's APFS volume ignores case, so the mirror has its own name: `STAGEB_FAILED` there would be the Mac's `stageB_FAILED`.) A `lists-b` or `chunk` **gate failure** is evidence (an invalid chunk): report it to the council, do not rerun. An infrastructure failure (ssh, git, push): fix it, remove `STAGEB_FAILED` on Linux and `linux_committer_FAILED` on the Mac, restart the unit (it first commits a row a stop left uncommitted), then rerun the Mac (it exits when it sees the marker while waiting for a token). |
 | Linux `out/` | `STOP_stageB_linux` | Operator: stop the committer between steps. |
 | Linux `out/` | `STAGEB_ALL_DONE` | All 20 rows `done` and pushed: run the readout. |
 
@@ -219,7 +219,8 @@ nice -n 10 ~/.cache/jdvenvs/py-rust023/bin/python -m pytest -q notes/decisions/r
 
 It runs both scripts end to end against fakes. It covers the first-chunk stop, a treatment crash and its resume (same
 argv, same out), a finalize crash after results (no relaunch), the empty-list token, a chunk moved to Linux, the STOP
-files and the power gate. It then replays every recorded `rust_shop_panel.py` call through the real argparse and
+files, the power gate, and a committer restart after a failed list commit (the pending row is committed, no second
+`lists-b`, no token before the push). It then replays every recorded `rust_shop_panel.py` call through the real argparse and
 the whole Round 29 precheck, on the real sizing record, schedule and lists, stopping at the manifest before any
 worker. Every `lists-b` and `chunk` call, and the readout command above, go through `round29_check.main` up to the
 empty control folder. `stageB_mac.sh` also parses under the Mac's `/bin/bash` 3.2 (`bash -n`).

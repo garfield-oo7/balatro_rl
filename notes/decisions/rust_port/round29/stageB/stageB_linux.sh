@@ -18,7 +18,9 @@
 # --treatment -. Re-run safe: a done row is skipped; a row whose receipt exists skips lists-b (it refuses a second run);
 # a committed row skips to the token. A Mac stageB_FAILED is logged and waited out (the Mac rerun resumes). Stops:
 # out/STOP_stageB_linux (between steps). Markers in jobs/round29/out:
-# STAGEB_FAILED (also written on the Mac; remove both after the fix) and STAGEB_ALL_DONE.
+# STAGEB_FAILED (mirrored on the Mac as out/linux_committer_FAILED: the Mac volume ignores case, so STAGEB_FAILED there
+# would be the Mac's own stageB_FAILED; remove both after the fix) and STAGEB_ALL_DONE. A restart first commits a row
+# left uncommitted by a stop (each step writes its columns in one atomic setrow).
 #   usage: stageB_linux.sh
 set -u
 H=e1bb69cf9237f18d5076ab19dff3e8fbb542cb70
@@ -38,20 +40,20 @@ mkdir -p "$LO" "$J/logs"
 L=$J/logs/stageB_linux_status.txt
 st() { echo "$(date -u +%FT%TZ) $*" >> "$L"; }
 mac() { timeout 120 ssh -o BatchMode=yes -o ConnectTimeout=20 mac "$@"; }
-die() { st "FAILED $*"; touch "$LO/STAGEB_FAILED"; mac "touch $MO/STAGEB_FAILED" > /dev/null 2>&1; exit 1; }
+die() { st "FAILED $*"; touch "$LO/STAGEB_FAILED"; mac "touch $MO/linux_committer_FAILED" > /dev/null 2>&1; exit 1; }
 halt() { [ -e "$LO/STOP_stageB_linux" ] && { st "STOP_stageB_linux $*"; exit 0; }; return 0; }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 gitn() { git -C "$N" "$@"; }
 field() { awk -F'\t' -v k="$1" -v c="$2" 'NR==1{for(i=1;i<=NF;i++) h[$i]=i; next} $1==k{print $h[c]}' "$T"; }
-setrow() {  # setrow CHUNK COLUMN VALUE
-  python3 - "$T" "$1" "$2" "$3" << 'EOF' || die "setrow $1 $2"
+setrow() {  # setrow CHUNK COLUMN VALUE [COLUMN VALUE ...]: one atomic rewrite of the row
+  python3 - "$T" "$@" << 'EOF' || die "setrow $*"
 import sys
-p, k, c, v = sys.argv[1:]
+p, k, kv = sys.argv[1], sys.argv[2], sys.argv[3:]
 rows = [line.rstrip("\n").split("\t") for line in open(p)]
-i = rows[0].index(c)
 hit = [r for r in rows[1:] if r[0] == k]
-assert len(hit) == 1, (k, len(hit))
-hit[0][i] = v
+assert len(hit) == 1 and len(kv) % 2 == 0, (k, len(hit), kv)
+for c, v in zip(kv[::2], kv[1::2]):
+    hit[0][rows[0].index(c)] = v
 open(p + ".tmp", "w").write("".join("\t".join(r) + "\n" for r in rows))
 import os; os.replace(p + ".tmp", p)
 EOF
@@ -74,6 +76,11 @@ commit() {  # commit MESSAGE: progress.tsv and lists/, then pushed (sync) and ch
   sync
   pushed || die "not on origin/$BR after push: $1"
   st "committed and pushed: $1"
+}
+settle() {  # commit and push anything a stop left uncommitted in stageB/ (a row, lists, receipts)
+  [ -z "$(gitn status --porcelain --untracked-files=all -- "$SD")" ] && return 0
+  st "resume: uncommitted stageB changes found: $(gitn status --porcelain --untracked-files=all -- "$SD" | tr '\n' ' ')"
+  commit "Round 29 Stage B: changes left uncommitted by a stop, committed on restart"
 }
 pushed() { gitn fetch -q origin && [ -z "$(gitn status --porcelain --untracked-files=no)" ] && gitn merge-base --is-ancestor HEAD origin/$BR; }
 inputs() {  # the pinned inputs in the notes checkout
@@ -120,11 +127,11 @@ ljob() {  # ljob NAME LIST ARGS...: a moved chunk's job on Linux inside this uni
 }
 
 cd "$J/run" || die "no job copy $J/run"
-[ -e "$LO/STAGEB_FAILED" ] && { st "STAGEB_FAILED is present: fix the cause, remove it here and on the Mac, rerun"; exit 1; }
+[ -e "$LO/STAGEB_FAILED" ] && { st "STAGEB_FAILED is present: fix the cause, remove it and the Mac's linux_committer_FAILED, rerun"; exit 1; }
 [ "$(git rev-parse HEAD)" = "$H" ] || die "job copy HEAD $(git rev-parse HEAD) is not $H"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || die "job copy has tracked changes"
 [ -d "$N/.git" ] || [ -f "$N/.git" ] || die "no notes checkout $N"
-sync; inputs
+settle; sync; inputs
 mkdir -p "$N/$SD/lists"
 st "start: build head $H, notes checkout $(gitn rev-parse --short HEAD)"
 SZ="--sizing $SZP --sizing-sha256 $SIZING_SHA --schedule $SCH --schedule-sha256 $SCHED_SHA"
@@ -140,7 +147,7 @@ while [ $i -lt $NCHUNK ]; do
     [ -z "$(field $c list_sha256)" ] || die "$K: reassignment record for a chunk whose control was validated on the Mac"
     mac "test -e $MO/${K}_MOVED && ! test -e $MO/${K}_control && ! test -e $MO/${K}_control.log" \
       || die "$K: reassignment record but the Mac has no ${K}_MOVED or has started the chunk"
-    setrow $c machine linux; setrow $c reassignment "$REC"; setrow $c reassignment_sha256 "$(sha "$REC")"
+    setrow $c machine linux reassignment "$REC" reassignment_sha256 "$(sha "$REC")"
     commit "Round 29 Stage B $K: moved to Linux by its reassignment record (sha256 $(sha "$REC"))"
   fi
   M=$(field $c machine); RP=$(field $c reassignment); RS=$(field $c reassignment_sha256)
@@ -165,9 +172,9 @@ while [ $i -lt $NCHUNK ]; do
         --out "$LF" > "$N/$SD/lists/${K}_lists.txt" 2>&1 || die "$K lists-b (see lists/${K}_lists.txt)"
     fi
     [ -e "$LF" ] && [ -e "$RC" ] || die "$K: lists-b left no list or receipt"
-    setrow $c control_out "$CO"; setrow $c list_file "$LF"; setrow $c list_sha256 "$(sha "$LF")"
-    setrow $c receipt "$RC"; setrow $c receipt_sha256 "$(sha "$RC")"
-    if [ -s "$LF" ]; then setrow $c treatment_out "$TO"; else setrow $c treatment_out -; fi
+    TOUT=-; [ -s "$LF" ] && TOUT=$TO
+    setrow $c control_out "$CO" list_file "$LF" list_sha256 "$(sha "$LF")" receipt "$RC" receipt_sha256 "$(sha "$RC")" \
+      treatment_out "$TOUT"
     commit "Round 29 Stage B $K: control validated (lists-b PASS), treatment list committed ($(grep -c . "$LF") pairs)"
   fi
   sync; pushed || die "$K: the list commit is not on origin/$BR"                    # the token only after the push
@@ -202,4 +209,5 @@ while [ $i -lt $NCHUNK ]; do
   setrow $c status done
   commit "Round 29 Stage B $K: chunk check PASS (validity only)"
 done
+settle
 touch "$LO/STAGEB_ALL_DONE"; st "all $NCHUNK chunks checked and committed"

@@ -22,6 +22,7 @@
 # Stops: out/STOP_stageB (before each chunk and while waiting for a token). Without --all the dispatcher finishes at
 # most one chunk that needs work and stops (FIRST_CHUNK_ONLY): the operator checks it, then reruns with --all.
 # Markers: stageB_FAILED (remove it after the fix), stageB_WAIT_AC, stageB_STOPPED (clean stop), stageB_games_DONE.
+# The Linux committer's failure arrives as out/linux_committer_FAILED (this volume ignores case: no STAGEB_* names here).
 # Status lines give validity, counts and timing only (plan section 8: no interim looks).
 #   usage: stageB_mac.sh [--all]
 set -u
@@ -121,7 +122,7 @@ while [ $i -lt $NCHUNK ]; do
   [ -s "$T" ] || st "$K: waiting for ${K}_TOKEN"
   until [ -s "$T" ]; do
     [ -e "$O/STOP_stageB" ] && stop "STOP_stageB while waiting for ${K}_TOKEN"
-    [ -e "$O/STAGEB_FAILED" ] && { st "Linux committer STAGEB_FAILED while waiting for ${K}_TOKEN"; exit 1; }
+    [ -e "$O/linux_committer_FAILED" ] && { st "linux_committer_FAILED (Linux STAGEB_FAILED) while waiting for ${K}_TOKEN"; exit 1; }
     sleep "$SLEEP"
   done
   L1=$(sed -n 1p "$T"); L2=$(sed -n 2p "$T")
