@@ -2377,6 +2377,7 @@ def test_stage_b_chunk_provenance_binds_list_receipt_control_and_inputs(monkeypa
         m = {"round29": "B", "arms": [arm], "agents": list(AGENTS3), "git": H, "scorer_overrides": [], "deps": {},
              "identities": {}, "deals": {"lists": lists, "file_sha256": list_sha},
              "inputs": {**INP, "list_sha256": list_sha, "receipt_sha256": receipt_sha, "h2_check": "0"}}
+        m["deals"]["lists"] = over.pop("deals_lists", lists)
         m["admission_sha256"] = C.admission_sha256(m)
         for k, v in over.items():
             (m["inputs"] if k in m["inputs"] else m)[k] = v
@@ -2405,11 +2406,35 @@ def test_stage_b_chunk_provenance_binds_list_receipt_control_and_inputs(monkeypa
     assert chunk([(1, start)], row_receipt_sha="0" * 64)               # a stale receipt hash
     assert chunk([(1, start)], t_over={"schedule_sha256": "7" * 64})   # a job under an earlier schedule
     assert chunk([(1, start)], t_over={"admission_sha256": "0" * 64})  # an incorrect admission digest
+    assert chunk([(1, start)], t_over={"deals_lists": {S1: [start, start]}})   # review r2 E: a duplicated pair
     assert chunk([], treatment=False)                                  # the list file is not the rebuilt list
     world["ctrl"] = {x: plain for x in keys}                           # an empty chunk
     assert chunk([], treatment=False) == []
     assert chunk([(1, start)], treatment=False)                        # an unbound list for an empty chunk
     assert chunk([], treatment=False, receipt_ctl="e" * 64)            # its receipt names another control
+
+
+def test_parsed_list_digest_recomputed_and_manifest_lists_bound_to_the_file(monkeypatch, tmp_path):
+    """Review r2 E: the parsed-list digest is recomputed from the manifest's lists (matching wrong declarations in the
+    manifest and the results fail; Round 27's check compared only the two declarations), and the treatment manifest's
+    lists must be the committed file's parse with multiplicity (a duplicated pair fails through check_chunk)."""
+    import round29_check as C
+    lists = {S1: [964000, 965010], S2: [], AGENTS3[2]: [964500]}
+    o, _ = list_out(tmp_path / "a", lists, tag={"round29": "smoke"})
+    assert C.out_complete_failures(C.read_out(o)) == []
+    man, res = json.loads((o / "manifest.json").read_text()), json.loads((o / "results.json").read_text())
+    man["deals"]["list_sha256"] = res["deal_list_sha256"] = "f" * 64
+    (o / "manifest.json").write_text(json.dumps(man))
+    (o / "results.json").write_text(json.dumps(res))
+    assert C.rc.out_complete_failures(C.read_out(o)) == []              # declaration against declaration
+    assert any("lists hash" in x for x in C.out_complete_failures(C.read_out(o)))
+    lf = tmp_path / "l.txt"
+    lf.write_text(f"{S1} 964000\n{S1} 965010\n")
+    parsed, sha = C.parse_list(lf)
+    good = {"path": "o", "manifest": {"deals": {"file_sha256": sha, "lists": {S1: [964000, 965010]}}}}
+    dup = {"path": "o", "manifest": {"deals": {"file_sha256": sha, "lists": {S1: [964000, 965010, 965010]}}}}
+    assert C.list_binding_failures([good], {sha: parsed}, "list") == []
+    assert C.list_binding_failures([dup], {sha: parsed}, "list")
 
 
 def test_stage_a_prices_s5_from_complete_mac_checkpoints(monkeypatch, tmp_path):
@@ -2427,7 +2452,6 @@ def test_stage_a_prices_s5_from_complete_mac_checkpoints(monkeypatch, tmp_path):
     monkeypatch.setattr(C, "stage_a_world", lambda pins, archive: (world, prov, []))
     monkeypatch.setattr(C, "pairs_tsv_text", lambda w, p: C.PAIRS_TSV.read_text())
     monkeypatch.setattr(C, "stage_a_lists", lambda w: (lists(el | skip), lists(rer), el, skip))
-    monkeypatch.setattr(C.r28, "list_file_failures", lambda *a: [])
     monkeypatch.setattr(C, "pair_gates", lambda *a, **k: None)
     monkeypatch.setattr(C, "end_to_end_failures", lambda *a, **k: [])
     monkeypatch.setattr(C, "measures", lambda *a: {
@@ -2464,9 +2488,12 @@ def test_stage_a_prices_s5_from_complete_mac_checkpoints(monkeypatch, tmp_path):
             edit(lines)
         for k, v in lines.items():
             (ck / f"shop13c_s{k}+ov2_{C.TREAT}.jsonl").write_text("".join(json.dumps(x) + "\n" for x in v))
-        outs = {"t": {"path": "t", "sha256": "1" * 64, "plat": plat, "manifest": {}, "doc": {"results": []},
-                      "ckpt": sorted(ck.iterdir())},
-                "r": {"path": "r", "sha256": "2" * 64, "plat": plat, "manifest": {}, "doc": {"results": []}, "ckpt": []}}
+        man = lambda f, ks: {"deals": {"file_sha256": hashlib.sha256(f.read_bytes()).hexdigest(),  # noqa: E731
+                                        "lists": {f"shop13c_s{k}+ov2": v for k, v in lists(ks).items()}}}
+        outs = {"t": {"path": "t", "sha256": "1" * 64, "plat": plat, "manifest": man(lt, el | skip),
+                      "doc": {"results": []}, "ckpt": sorted(ck.iterdir())},
+                "r": {"path": "r", "sha256": "2" * 64, "plat": plat, "manifest": man(lr, rer), "doc": {"results": []},
+                      "ckpt": []}}
         monkeypatch.setattr(C, "read_out", lambda x: outs[x])
         szo = tmp_path / f"sizing{n[0]}.json"
         code = C.main(["stage-a", "--pins", str(tmp_path / "pins"), "--treatment-list", str(lt), "--rerun-list", str(lr),

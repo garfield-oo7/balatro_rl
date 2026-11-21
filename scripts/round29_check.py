@@ -666,6 +666,44 @@ def gate_lines(gates: dict, redact: bool = False) -> list[str]:
     return out + ["gates: " + ", ".join(f"{g} {'PASS' if not gates[g] else 'FAIL'}" for g in GATES)]
 
 
+def out_complete_failures(o: dict) -> list[str]:
+    """Round 27's per-out completeness, with the parsed-list digest recomputed from the manifest's own lists and equal
+    to both declarations (the manifest's list_sha256 and the results' deal_list_sha256; review r2 E)."""
+    bad = rc.out_complete_failures(o)
+    deals = o["manifest"].get("deals") or {}
+    if "lists" in deals:
+        try:
+            sha = rsp.deal_list_sha(deals["lists"])
+        except (TypeError, ValueError) as e:
+            return bad + [f"{o['path']}: manifest lists unreadable ({e})"]
+        if not sha == deals.get("list_sha256") == o["doc"].get("deal_list_sha256"):
+            bad.append(f"{o['path']}: the manifest lists hash {sha[:16]}, declared {str(deals.get('list_sha256'))[:16]}"
+                       f" (manifest) and {str(o['doc'].get('deal_list_sha256'))[:16]} (results)")
+    return bad
+
+
+def list_binding_failures(outs: list[dict], files: dict[str, dict[int, list[int]]], what: str) -> list[str]:
+    """Each out played one of the given list files (`files`: the sha256 of its bytes -> its parse) and its manifest's
+    lists are that file's parse exactly, pair multiplicity included (review r2 E)."""
+    bad = []
+    for o in outs:
+        deals = o["manifest"].get("deals") or {}
+        parsed = files.get(deals.get("file_sha256"))
+        if parsed is None:
+            bad.append(f"{o['path']}: played a list file other than the {what} ({str(deals.get('file_sha256'))[:16]})")
+            continue
+        mine = collections.defaultdict(list)
+        try:
+            for ag, v in (deals.get("lists") or {}).items():
+                mine[copy_of(ag)] += [int(x) for x in v]
+        except (Refused, TypeError, ValueError, AttributeError) as e:
+            bad.append(f"{o['path']}: manifest lists unreadable ({e})")
+            continue
+        if {k: sorted(v) for k, v in mine.items() if v} != {k: sorted(v) for k, v in parsed.items() if v}:
+            bad.append(f"{o['path']}: its manifest lists are not the {what}'s parse (pairs with multiplicity)")
+    return bad
+
+
 def games_of(jobs: list[tuple[str, dict]], arm: str) -> tuple[dict, list[str]]:
     """round28_check.games_of plus each game's `lhf_exec` records (an LHF job's own stream; stream_failures requires
     it in every treatment job)."""
@@ -690,7 +728,7 @@ def arm_checks(outs: list[dict], arm: str, want: set, head: str, route: str, gat
     games, dup = games_of(jobs, arm)
     gates["complete"] += dup + r28.other_arm_failures(outs, arm)
     for o in outs:
-        gates["complete"] += rc.out_complete_failures(o)
+        gates["complete"] += out_complete_failures(o)
         if platform is not None and out_platform(o) != platform:
             gates["pins"].append(f"{o['path']}: ran on {out_platform(o)}, scheduled on {platform}")
     gates["complete"] += set_failures(f"{arm} games played vs the expected pairs", want, set(games))
@@ -1257,9 +1295,10 @@ def cmd_smoke(a) -> int:
     ref, gates = smoke_world(a.pins, archive)[0], new_gates()
     gates["complete"] += smoke_world(a.pins, archive)[1]
     first, ext = smoke_lists(ref)
-    parsed, shas, kinds, seen = {k: [] for k in COPIES}, {}, [], collections.Counter()
+    parsed, shas, kinds, seen, files = {k: [] for k in COPIES}, {}, [], collections.Counter(), {}
     for f in a.list:                                   # each file: the whole initial list or the whole extension
         p, sha = parse_list(f)
+        files[sha] = p
         kind = "initial" if keyset(p) == keyset(first) else "extension" if keyset(p) == keyset(ext) else None
         kinds.append(kind)
         shas[kind or f"unmatched_{len(kinds)}"] = sha
@@ -1281,12 +1320,9 @@ def cmd_smoke(a) -> int:
                                                           played("extension"))
     elif a.extension_admission:
         gates["complete"].append("an extension admission without the extension list")
-    for side in (outs, others):
-        files = {(o["manifest"].get("deals") or {}).get("file_sha256") for o in side}
-        if files - set(shas.values()):
-            gates["complete"].append(f"outs played list files {sorted(files - set(shas.values()))} not given in --list")
-        for o in side:                                 # the production list route: finalized with its raw list
-            gates["complete"] += finalized_failures(o)
+    gates["complete"] += list_binding_failures(outs + others, files, "smoke lists given in --list")
+    for o in outs + others:                            # the production list route: finalized with its raw list
+        gates["complete"] += finalized_failures(o)
     treat = arm_checks(outs, TREAT, keyset(parsed), a.build_head, "smoke", gates)
     other = arm_checks(others, TREAT, keyset(parsed), a.build_head, "smoke", gates)
     if {out_platform(o) for o in outs} & {out_platform(o) for o in others} or \
@@ -1346,8 +1382,8 @@ def cmd_stage_a(a) -> int:
     gates["complete"] += set_failures("parsed treatment list vs the rebuilt set", keyset(want_t), keyset(parsed_t)) + \
         set_failures("parsed rerun list vs the rebuilt sample", keyset(want_r), keyset(parsed_r))
     touts, routs = [read_out(x) for x in a.treatment], [read_out(x) for x in a.rerun]
-    gates["complete"] += r28.list_file_failures(touts, sha_t, "treatment list") + \
-        r28.list_file_failures(routs, sha_r, "rerun list")
+    gates["complete"] += list_binding_failures(touts, {sha_t: parsed_t}, "treatment list") + \
+        list_binding_failures(routs, {sha_r: parsed_r}, "rerun list")
     treat = arm_checks(touts, TREAT, keyset(want_t), a.build_head, "A", gates, platform=STAGE_A_PLATFORM)
     rerun = arm_checks(routs, CTRL, keyset(want_r), a.build_head, "A", gates, platform=STAGE_A_PLATFORM)
     if len({canonical(o["manifest"].get("deps")) for o in touts + routs}) > 1:
@@ -1481,6 +1517,7 @@ def check_chunk(r: dict, head: str, inputs: dict, stats: collections.Counter) ->
     outs = [co]
     c = chunk_control(co, start, r["machine"], head, inputs, g)
     want = stage_b_list(c, COPIES, range(start, start + CHUNK)) if not g["complete"] else {k: [] for k in COPIES}
+    lst = None
     try:
         lst, sha = parse_list(r["list_file"])
         if sha != r["list_sha256"]:
@@ -1498,10 +1535,7 @@ def check_chunk(r: dict, head: str, inputs: dict, stats: collections.Counter) ->
         g["complete"].append("a treatment out for an empty list (an empty chunk launches no treatment job)")
     to = read_out(r["treatment_out"])
     outs.append(to)
-    if (to["manifest"].get("deals") or {}).get("file_sha256") != r["list_sha256"]:
-        g["complete"].append("the treatment out played a list other than the chunk's")
-    parsed = {copy_of(ag): [int(x) for x in v] for ag, v in ((to["manifest"].get("deals") or {}).get("lists") or {}).items()}
-    g["complete"] += set_failures("treatment manifest's list vs the rebuilt set", keyset(want), keyset(parsed))
+    g["complete"] += list_binding_failures([to], {r["list_sha256"]: lst} if lst is not None else {}, "chunk's list")
     t = arm_checks([to], TREAT, keyset(want), head, "B", g, {**inputs, "list_sha256": r["list_sha256"],
                                                             "receipt_sha256": r["receipt_sha256"]}, r["machine"])
     if canonical(to["manifest"].get("deps")) != canonical(co["manifest"].get("deps")):
