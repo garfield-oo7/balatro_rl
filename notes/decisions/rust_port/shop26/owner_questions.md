@@ -31,3 +31,24 @@ money, utility, growth or round-position joker (closed by 0g). C1 may end as "to
 The owner added: "start the [build] right up on the linux box and see what you can do for this" (dictated; my reading: start
 the build now, on the Linux box). Rule taken: the build-and-run thread starts at once on Linux; shop25 keeps priority
 on both machines, so games and training wait until its jobs leave room.
+
+## Owner decision, 22 Nov 2026, 00:00 SGT (relayed by Lab to the Stage C planning thread)
+
+Verbatim: "2. Approved: reorder-in-training is a REQUIRED arm in Stage C: AO runs at each shop exit from Ante 1, as a
+free scripted move (no step penalty, not counted toward the step cap, not in PPO's rollout), with no reward term.
+Judge it first on whether the agent buys and keeps Blueprint (mechanism readout), then on blinds. Also plan a dedicated
+AO2-vs-AO test on the current baseline (AO2 is NOT going into the baseline until that test passes). This thread stays
+planning-only: no runs until the plan is frozen and reviewed." Context: the read-only joker reordering audit thread
+found no training code on any branch that reorders jokers. Item 1 of the decision was not relayed to this thread.
+
+Rules taken (draft `shop26/stageC_prereg.md`, sections 0, 2, 3, 5.1, 5.4, 10): arm O is required and gets its own
+mechanism verdict against P; the owner's three properties become launch-blocking acceptance tests T1-T3 (plus T4 no
+reward term); O's blinds design is fixed by the council before any C1 readout; the AO2-vs-AO baseline test gets its
+own pre-registration and freeze; AO2 enters no baseline before that test passes.
+
+## Round 2: Stage C questions (asked 22 Nov 2026, about 00:45 SGT)
+
+| # | Question | Options | Recommendation | Blocking? | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| R2-1 | Which reorder runs inside training (and in C1's evaluation of every arm)? AO v1 works only at Antes 3-8 today; AO2 works at Antes 1-8 and was Stage B's chosen reorder | A. AO v1's rule extended to Antes 1-8 ("AO1"; new, about 1 ms a call, leaves more copiers idle: 158 vs 41 of 3,236). B. AO2 (Stage B's choice; about 0.6 s per copier board, lanes perhaps 40-150% slower; puts AO2 in training before its baseline test). C. Both, as two arms (+3 lanes, about +0.5-1 Mac h) | A: it is the decision's literal reading and keeps AO2 out of everything until its own test | yes (council round 1 waits) | | |
+| R2-2 | When you hold a Blueprint that copies a strong joker, do you ever sell it? | A. Almost never. B. Only when it copies nothing useful. C. Sometimes, to make room for a better joker (say when) | none: it is about your play; it sets how hard Stage C teaches keeping | no (refines council question K) | | |
