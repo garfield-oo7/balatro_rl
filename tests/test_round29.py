@@ -1383,6 +1383,19 @@ def test_cli_launch_pins_host_and_out_state_before_any_worker(cli, monkeypatch):
     (t / "ok1" / "ckpt").mkdir(exist_ok=True)
     (t / "ok1" / "ckpt" / f"{S1}_{TREAT}.jsonl").write_text("")
     assert A("ok1") == "ok"                                             # the matching manifest resumes
+    sz, sch = sizing(t), schedule(t)                                   # a Stage B control (the review's second case)
+    ctl = _list(t, "ctlB.txt", [(a, d) for a in AGENTS3 for d in range(980000, 980050)])
+    B = lambda o: cli("--round29-production", "B", "--round29-sizing", sz[0], "--round29-sizing-sha256", sz[1],  # noqa: E731
+                      "--round29-schedule", sch[0], "--round29-schedule-sha256", sch[1], "--lh-deal-list", ctl[0],
+                      "--list-sha256", ctl[1], "--arms", CTRL, "--out", t / o, "--round29-head", H, agents=AGENTS3)
+    assert B("bok") == "ok"
+    with monkeypatch.context() as m:
+        m.setattr(rsp, "round29_engine", lambda: {"version": "0.2.3", "wheel": "jackdaw-0.2.3-local.whl",
+                                                  "wheel_sha256": "0" * 64})
+        assert "pinned mac wheel" in B("bwheel")
+    with monkeypatch.context() as m:
+        m.setitem(s20.PINS, 3, "0" * 64)
+        assert "model sha256" in B("bmodel")
 
 
 # ------------------------------------------------------------------------------------------------ finalization (section 10)
@@ -1923,13 +1936,14 @@ def test_accounting_refuses_a_loss_before_the_last_blind_and_bad_intervals():
     blind number and the step intervals are integer, non-empty and increasing without overlap (round28's termination
     gate counted beaten rows only)."""
     import round29_check as C
-    g = {"row": {"won": 0, "blinds": 12}, "blinds": _blinds(5, n=13), "game_end": [{"outcome": "lost"}]}
+    g = {"row": {"won": 0, "blinds": 12, "steps": 139}, "blinds": _blinds(5, n=13), "game_end": [{"outcome": "lost"}]}
     assert C.blind_row_failures("g", g) == [] and C.r28.termination_failures("g", g) == []
     x = _copy.deepcopy(g)
     x["blinds"][11]["outcome"], x["row"]["blinds"] = "lost", 11      # lost the Ante 4 Boss, then played on
     assert C.r28.termination_failures("g", x) == [] and C.blind_row_failures("g", x)
     for edit in (lambda b: b[3].update(entry_step=b[2]["end_step"] - 1), lambda b: b[4].update(end_step=b[4]["entry_step"]),
-                 lambda b: b[5].update(entry_step="x"), lambda b: b[6].update(blind_index=99)):
+                 lambda b: b[5].update(entry_step="x"), lambda b: b[6].update(blind_index=99),
+                 lambda b: b[12].update(end_step=500)):                # past the run's recorded steps
         x = _copy.deepcopy(g)
         edit(x["blinds"])
         assert C.blind_row_failures("g", x)
@@ -2031,6 +2045,8 @@ def test_checker_reference_worlds_and_lists(tmp_path):
     world, prov, bad = C.stage_a_world(pins, C.ARCHIVE)                # includes the reference games' own gates
     ref, bad2 = C.smoke_world(pins, C.ARCHIVE)
     assert bad == [] and bad2 == [] and len(world) == 1800
+    for g in list(world.values()) + list(ref.values()):               # review r2 H and the sweep on every reference
+        assert C.step_field_failures("r", g) == [] and C.blind_row_failures("r", g) == []
     assert C.pairs_tsv_text(world, prov) == C.PAIRS_TSV.read_text()
     treat, rerun, el, skip = C.stage_a_lists(world)
     assert (len(el), sum(prov[x] == "played" for x in el), len(skip)) == (697, 310, 30)
@@ -2398,6 +2414,9 @@ def test_smoke_extension_needs_the_admission_of_the_uncovered_initial_outs(monke
     adm = run.last
     b = json.loads(adm.read_text())["binds"]
     assert b["extension_sha256"] == C.rsp.ROUND29_LISTS["smoke"]["smoke_ext.txt"] and len(b["initial_results"]) == 2
+    C.rsp.round29_receipt(str(adm), hashlib.sha256(adm.read_bytes()).hexdigest(), "smoke-extension", "a" * 40,
+                          ("initial_results",), list_sha256=b["list_sha256"],
+                          extension_sha256=b["extension_sha256"])      # what the extension launch reads
     assert run([p1, p2], need) == (1, None)                           # no admission
     assert run([p1, p2], need, admission=smoke_receipt) == (1, None)   # the smoke receipt is not the admission
     forged = tmp_path / "forged.json"
@@ -2486,6 +2505,9 @@ def test_stage_b_chunk_provenance_binds_list_receipt_control_and_inputs(monkeypa
     assert chunk([(1, start)], t_over={"schedule_sha256": "7" * 64})   # a job under an earlier schedule
     assert chunk([(1, start)], t_over={"admission_sha256": "0" * 64})  # an incorrect admission digest
     assert chunk([(1, start)], t_over={"deals_lists": {S1: [start, start]}})   # review r2 E: a duplicated pair
+    ctl_lists[S1] = ctl_lists[S1] + [start]                            # the sweep: a repeated pair in the control's
+    assert any("repeats pairs" in f for f in chunk([(1, start)]))
+    ctl_lists[S1] = ctl_lists[S1][:-1]
     assert chunk([], treatment=False)                                  # the list file is not the rebuilt list
     world["ctrl"] = {x: plain for x in keys}                           # an empty chunk
     assert chunk([], treatment=False) == []

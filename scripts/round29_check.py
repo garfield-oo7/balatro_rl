@@ -153,7 +153,7 @@ S1_POOLED, S1_COPY, S3_MAX, S4_MIN, S5_N, S5_HOURS, S5_OVERHEAD, S5_WORKERS = 0.
 TARGET, S_MARGIN, N_COEF = 0.06, 1.10, 7.85
 N_STEP, N_MIN, N_AUTO, N_MAX = rsp.ROUND29_N_STEP, rsp.ROUND29_N_MIN, rsp.ROUND29_N_AUTO, rsp.ROUND29_N_MAX
 SKIP_RATE_A = 0.10
-STAGE_A_PLATFORM = "mac"                               # S5 prices Mac-equivalent hours from Stage A's own seconds
+STAGE_A_PLATFORM = rsp.ROUND29_STAGE_A_MACHINE          # S5 prices Mac-equivalent hours from Stage A's own seconds
 Z95 = 1.96
 RECEIPT_TOOL, SIZING_TOOL, VERDICT_TOOL = rsp.ROUND29_RECEIPT_TOOL, rsp.ROUND29_SIZING_TOOL, rsp.ROUND29_VERDICT_TOOL
 APPROVAL_KEY, STOPS = rsp.ROUND29_APPROVAL_KEY, rsp.ROUND29_STOPS
@@ -502,17 +502,20 @@ def progression_failures(lab: str, game: dict) -> list[str]:
 
 
 def blind_row_failures(lab: str, game: dict) -> list[str]:
-    """Review r2 H: the blind rows support prefix accounting: blind_index equals blind_no, each [entry_step, end_step)
-    integer and non-empty, the intervals increasing without overlap, every blind before the last beaten, and the last
-    blind's outcome the run's (beaten on a win, lost otherwise)."""
+    """Review r2 H (and B's blind intervals against the game's steps): the blind rows support prefix accounting:
+    blind_index equals blind_no, each [entry_step, end_step) integer and non-empty, the intervals increasing without
+    overlap and inside the run's recorded steps, every blind before the last beaten, and the last blind's outcome the
+    run's (beaten on a win, lost otherwise)."""
     bl = sorted(game.get("blinds", []), key=lambda b: _i(b.get("blind_no"), 0))
     span = [(b.get("entry_step"), b.get("end_step")) for b in bl]
     bad = []
     if any(b.get("blind_index") != b.get("blind_no") for b in bl):
         bad.append(f"{lab}: a blind row's blind_index is not its blind_no")
-    if not all(is_int(e) and is_int(x) and 0 <= e < x for e, x in span) or \
+    steps = (game.get("row") or {}).get("steps")
+    if not is_int(steps) or not all(is_int(e) and is_int(x) and 0 <= e < x <= steps for e, x in span) or \
             any(a[1] > b[0] for a, b in zip(span, span[1:])):
-        bad.append(f"{lab}: blind step intervals are not integer, non-empty and increasing without overlap")
+        bad.append(f"{lab}: blind step intervals are not integer, non-empty, increasing without overlap and inside "
+                   f"the run's {steps!r} steps")
     if early := [b.get("blind_no") for b in bl[:-1] if b.get("outcome") != "beaten"]:
         bad.append(f"{lab}: blinds {early} end {[b.get('outcome') for b in bl[:-1] if b.get('outcome') != 'beaten']} "
                    f"before the last blind row")
@@ -1480,11 +1483,13 @@ def chunk_control(cout: dict, start: int, machine: str, head: str, inputs: dict,
     want = {(k, d) for k in COPIES for d in deals}
     lists = (cout["manifest"].get("deals") or {}).get("lists") or {}
     try:
-        got = {(copy_of(ag), int(d)) for ag, v in lists.items() for d in v}
-    except Refused as e:
-        got = set()
+        got = collections.Counter((copy_of(ag), int(d)) for ag, v in lists.items() for d in v)
+    except (Refused, TypeError, ValueError) as e:
+        got = collections.Counter()
         gates["complete"].append(str(e))
-    gates["complete"] += set_failures("the control manifest's list vs the whole chunk", want, got)
+    gates["complete"] += set_failures("the control manifest's list vs the whole chunk", want, set(got))
+    if dup := sorted(x for x, n in got.items() if n > 1):    # with multiplicity (sweep, class a: review r2 E's pattern)
+        gates["complete"].append(f"the control manifest's list repeats pairs {dup[:5]}")
     return arm_checks([cout], CTRL, want, head, "B", gates, inputs, machine)
 
 
