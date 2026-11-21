@@ -336,6 +336,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         ov.name_matches_provenance(agent, ident)
     done: dict[int, dict] = {}
     path = None
+    r29_steps = rss.round29_admission() is not None      # Round 29 routes: hand events carry their step (plan section 5)
     if ckpt:
         path = Path(ckpt) / f"{agent}_{arm}{tag}.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -357,6 +358,9 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                             raise SystemExit(f"{path}: cached games without the offer log; use a new --out")
                         if any(k not in d for k in arm_streams(arm, flags)):
                             raise SystemExit(f"{path}: cached games without the recorder streams; use a new --out")
+                        if r29_steps and (bad := round29_hand_step_failures(f"{path} deal {d['row']['seed']}", d)):
+                            raise SystemExit(f"{bad[0]}; a Round 29 route records every hand event's step; use a new "
+                                             f"--out")
                         done[d["row"]["seed"]] = d
                     elif d.get("thresholds") == th or rss.ARMS[arm].get("s26"):    # shop26: every line must match
                         raise SystemExit(f"{path}: cached games from another model, engine, flags or thresholds; use a new --out")
@@ -389,7 +393,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         base_env = exposure = ExposureWrapper(base_env)
     rec = BlindRecorder(CrashCaptureWrapper(base_env, source=f"rust_shop_panel {agent} {arm}"))
     env = HandEventWrapper(rec)
-    env.record_step = rss.round29_admission() is not None   # Round 29 (plan section 5): hand events carry their step
+    env.record_step = r29_steps                          # Round 29 (plan section 5): hand events carry their step
     ctrl = rss.ShopController(arm, rss.Thresholds(**th), agent=agent)
     rows, events, hand_events, offers = [], [], [], []
     extra: dict[str, list] = {k: [] for k in arm_streams(arm, flags)}
@@ -1203,6 +1207,27 @@ ROUND29_H2_ENV = "LHF_H2_CHECK"                        # = lhf_rule.H2_ENV (read
 
 def round29_h2() -> bool:
     return os.environ.get(ROUND29_H2_ENV) == "1"
+
+
+def round29_hand_step_failures(lab: str, game: dict) -> list[str]:
+    """Plan section 5's hand-event step on a Round 29 game (run_job on resume, round29_check on every new game): every
+    hand event carries an integer pre-action step, strictly increasing, inside the [entry_step, end_step) of exactly
+    one recorded blind row of its ante and Boss flag."""
+    def num(x):
+        return x if isinstance(x, int) and not isinstance(x, bool) else None
+    bad, prev = [], -1
+    blinds = game.get("blinds") or []
+    for i, e in enumerate(game.get("hand_events") or []):
+        s = num(e.get("step"))
+        if s is None or s <= prev:
+            return bad + [f"{lab}: hand event {i + 1} has step {e.get('step')!r} (an integer after {prev} is required)"]
+        prev = s
+        inside = [b for b in blinds if (num(b.get("entry_step")) or 0) <= s < (num(b.get("end_step")) or -1)
+                  and str(b.get("ante")) == str(e.get("ante")) and bool(b.get("boss")) == bool(e.get("boss"))]
+        if len(inside) != 1:
+            bad.append(f"{lab}: hand event {i + 1} at step {s} is not inside one recorded blind of Ante {e.get('ante')}"
+                       f" (Boss {bool(e.get('boss'))})")
+    return bad
 
 
 def round29_doc(path: str | None, sha: str | None, what: str) -> dict:

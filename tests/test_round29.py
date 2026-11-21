@@ -1530,6 +1530,8 @@ def pair_fixture(f_ante=4):
          "arm": C.CTRL, "identity": {"flags": {}}, "file": "c"}
     t = _copy.deepcopy(c)
     t["arm"] = C.TREAT
+    for e, st in zip(t["hand_events"], (B - 8, B + 1, B + 3)):        # a new game's pre-action steps (the Big blind, Boss)
+        e["step"] = st
     t["lh_log"] += [_lh(B + 1, f_ante, f_key, 0, True) for f_key in [boss["blind_key"]]] + \
         [_lh(B + 2, f_ante, boss["blind_key"], 1, True)]
     t["row"].update(lh_decisions=3, lh_replaced=3, lh_changed=1, lh_face_down=2, lh_stepped_aside=0,
@@ -1609,8 +1611,6 @@ def test_checker_no_change_pair_strips_only_the_named_fields():
     t["lh_log"].append({"row": "lhf_aside", "seed": 1, "step": B + 3, "k": 0, "ante": 4, "blind_key": "bl_house",
                         "reason": "gate_j", "n_face_down": 2, "n_hand": 8})
     t["row"].update(lh_changed=0, lh_draw_checked=5, lh_draw_back=4, lh_draw_front=1, seconds=9.9, lhf_asides=1)
-    for e in t["hand_events"]:
-        e["step"] = 3
     assert C.s_star(t) is None
     assert C.prefix_failures("p", c, t, True) == ([], False)
     assert C.prefix_failures("p", c, t, False)[0]                      # a fresh control keeps the step
@@ -1636,8 +1636,6 @@ def test_checker_shop_and_hand_event_prefix():
     t2["events"].append({"seed": 1, "ante": 7, "phase": "shop", "action": "BuyCard", "key": "j_late", "rule": ""})
     assert C.prefix_failures("p", c, t2, True)[0] == []                # the Boss's cash-out shop is the next ante
     t3 = _copy.deepcopy(t)                                             # archive: one Boss event before S*, changed
-    for e in t3["hand_events"]:
-        e["step"] = s - 1
     t3["hand_events"] = t3["hand_events"][:2]
     t3["hand_events"][1]["key"] = "c_sun"
     assert any("ordered partial" in x for x in C.prefix_failures("p", c, t3, True)[0])
@@ -1646,7 +1644,7 @@ def test_checker_shop_and_hand_event_prefix():
     c4, t4 = _copy.deepcopy(c), _copy.deepcopy(t)                      # fresh control: steps on both arms
     for g in (c4, t4):
         for i, e in enumerate(g["hand_events"]):
-            e["step"] = (s - 3, s - 1, s + 1)[i]
+            e["step"] = (s - 10, s - 1, s + 1)[i]
     t4["hand_events"][2]["key"] = "j_y"                                # after S*: free
     assert C.prefix_failures("p", c4, t4, False)[0] == []
     t4["hand_events"][1]["key"] = "c_sun"                              # before S*
@@ -1951,3 +1949,62 @@ def test_smoke_receipt_needs_live_h2_evidence_on_both_machines(monkeypatch, tmp_
     g = {**covered_games(pairs)[(1, 964001)], "arm": C.TREAT, "row": {}}
     assert not any("live H2" in x for x in C.honesty_failures("x", g, True))
     assert any("live H2" in x for x in C.honesty_failures("x", g, False))
+
+
+def test_hand_event_steps_are_required_before_any_step_cut():
+    """Must-fix 3: a hand-event mismatch before the cut with a missing or malformed step fails on either fresh side
+    and on the archival comparison's treatment side (it used to drop out of the cut); archived references keep no step;
+    a valid post-cut mismatch still passes."""
+    import round29_check as C
+    c, t, B = pair_fixture(6)
+    s = C.s_star(t)
+    fresh_c = _copy.deepcopy(c)
+    for e, st in zip(fresh_c["hand_events"], (B - 8, B + 1, B + 3)):
+        e["step"] = st
+    assert C.prefix_failures("p", fresh_c, t, False)[0] == [] and C.prefix_failures("p", c, t, True)[0] == []
+    for bad_step in (None, "x", True, -5, 10 ** 9):
+        for side in ("control", "treatment"):
+            cc, tt = _copy.deepcopy(fresh_c), _copy.deepcopy(t)
+            g = cc if side == "control" else tt
+            g["hand_events"][1]["key"] = "c_sun"                       # a Boss event before S* that differs
+            if bad_step is None:
+                del g["hand_events"][1]["step"]
+            else:
+                g["hand_events"][1]["step"] = bad_step
+            assert C.prefix_failures("p", cc, tt, False)[0], (bad_step, side)
+            if side == "treatment":
+                assert C.prefix_failures("p", c, tt, True)[0], (bad_step, "archive")
+        cc, tt = _copy.deepcopy(fresh_c), _copy.deepcopy(t)            # both fresh sides lose the step
+        cc["hand_events"][1]["key"] = "c_sun"
+        for g in (cc, tt):
+            g["hand_events"][1]["step"] = bad_step
+        assert C.prefix_failures("p", cc, tt, False)[0], (bad_step, "both")
+    t2 = _copy.deepcopy(t)
+    t2["hand_events"][2]["step"] = t2["hand_events"][1]["step"]        # out of order
+    assert any("hand event 3" in x for x in C.prefix_failures("p", c, t2, True)[0])
+    t3, c3 = _copy.deepcopy(t), _copy.deepcopy(fresh_c)               # a valid mismatch after S*: free
+    t3["hand_events"][2]["key"] = "j_after"
+    assert s < t3["hand_events"][2]["step"] and C.prefix_failures("p", c3, t3, False)[0] == []
+
+
+def test_resume_refuses_cached_hand_events_without_steps(monkeypatch, tmp_path):
+    """Must-fix 3 at the producer: on a Round 29 route a resumed cell refuses a cached game whose hand events lack a
+    valid step (it never reaches the merge)."""
+    import rust_scripted_shop as rss
+    import rust_shop_panel as rsp
+    from dataclasses import asdict
+    if not (ROOT / rsp.agent_row(S1)[0]).exists():
+        pytest.skip("model absent")
+    clear_env(monkeypatch)
+    admit_test_deals(monkeypatch, {TREAT: {S1: [963001]}})
+    th = asdict(rss.THRESHOLDS)
+    ident = rsp.identity(*rsp.agent_row(S1), TREAT)
+    b = {"seed": 963001, "blind_no": 1, "ante": 1, "slot": "Small", "boss": False, "entry_step": 1, "end_step": 9}
+    line = {"thresholds": th, "identity": ident, "row": {"seed": 963001}, "seconds": 1.0,
+            **{k: [] for k in rsp.arm_streams(TREAT)}, "events": [], "blinds": [b],
+            "hand_events": [{"seed": 963001, "ante": 1, "boss": False, "action": "UseConsumable", "key": "c_moon"}]}
+    ck = tmp_path / "ck"
+    ck.mkdir()
+    (ck / f"{S1}_{TREAT}.jsonl").write_text(json.dumps(line) + "\n")
+    with pytest.raises(SystemExit, match="step"):
+        rsp.run_job((S1, TREAT, 1, [963001], th), ckpt=str(ck))

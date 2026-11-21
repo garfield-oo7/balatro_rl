@@ -251,10 +251,19 @@ def f_row_failures(lab: str, t: dict) -> list[str]:
     return bad
 
 
+def is_int(x) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+hand_step_failures = rsp.round29_hand_step_failures
+
+
 def prefix_failures(lab: str, c: dict, t: dict, archive: bool) -> tuple[list[str], bool]:
     """Section 5 on one eligible pair (`c` the reference / control game, `t` the treatment's); (failures, exposed).
-    `archive`: the reference has no hand-event step (smoke and Stage A)."""
-    bad = f_row_failures(lab, t)
+    `archive`: the reference has no hand-event step (smoke and Stage A); the new games' steps are validated first
+    (hand_step_failures), so no event can drop out of a step-cut comparison."""
+    bad = f_row_failures(lab, t) + hand_step_failures(f"{lab} treatment", t) + \
+        ([] if archive else hand_step_failures(f"{lab} control", c))
     fc, ft = first_f(c), first_f(t)
     if fc is None or ft is None or canonical(entry_of(fc)) != canonical(entry_of(ft)):
         bad.append(f"{lab}: the first F fight's entry is not matched in both arms")
@@ -292,14 +301,15 @@ def prefix_failures(lab: str, c: dict, t: dict, archive: bool) -> tuple[list[str
     _same(lab, f"shop and pack events through Ante {ante}", [e for e in c.get("events", []) if _i(e.get("ante")) <= ante],
           [e for e in t.get("events", []) if _i(e.get("ante")) <= ante], bad)
     hc, ht = c.get("hand_events", []), t.get("hand_events", [])
+    if any(not is_int(e.get("step")) for e in ht + ([] if archive else hc)):
+        return bad, True                              # reported above; no step-cut comparison without valid steps
     if not archive:
-        _same(lab, f"hand events before S* {s}", [e for e in hc if _i(e.get("step"), s) < s],
-              [e for e in ht if _i(e.get("step"), s) < s], bad)
+        _same(lab, f"hand events before S* {s}", [e for e in hc if e["step"] < s], [e for e in ht if e["step"] < s], bad)
     else:
         early = lambda xs: no_step([e for e in xs if _i(e.get("ante")) < ante or  # noqa: E731
                                     (_i(e.get("ante")) == ante and not e.get("boss"))])
         _same(lab, f"hand events before the Ante {ante} Boss", early(hc), early(ht), bad)
-        tb = no_step([e for e in ht if _i(e.get("ante")) == ante and e.get("boss") and _i(e.get("step"), s) < s])
+        tb = no_step([e for e in ht if _i(e.get("ante")) == ante and e.get("boss") and e["step"] < s])
         cb = no_step([e for e in hc if _i(e.get("ante")) == ante and e.get("boss")])[:len(tb)]
         _same(lab, f"Ante {ante} Boss hand events before S* (ordered partial check)", cb, tb, bad)
     return bad, True
@@ -513,7 +523,7 @@ def arm_checks(outs: list[dict], arm: str, want: set, head: str, route: str, gat
     if not gates["streams"]:
         for (k, d) in sorted(want & set(games)):
             lab = f"copy {k} {arm} deal {d}"
-            gates["accounting"] += game_failures(lab, games[(k, d)], k, d)
+            gates["accounting"] += game_failures(lab, games[(k, d)], k, d) + hand_step_failures(lab, games[(k, d)])
             gates["honesty"] += honesty_failures(lab, games[(k, d)], h2)
     return games
 
