@@ -489,6 +489,27 @@ def progression_failures(lab: str, game: dict) -> list[str]:
     return bad
 
 
+def blind_row_failures(lab: str, game: dict) -> list[str]:
+    """Review r2 H: the blind rows support prefix accounting: blind_index equals blind_no, each [entry_step, end_step)
+    integer and non-empty, the intervals increasing without overlap, every blind before the last beaten, and the last
+    blind's outcome the run's (beaten on a win, lost otherwise)."""
+    bl = sorted(game.get("blinds", []), key=lambda b: _i(b.get("blind_no"), 0))
+    span = [(b.get("entry_step"), b.get("end_step")) for b in bl]
+    bad = []
+    if any(b.get("blind_index") != b.get("blind_no") for b in bl):
+        bad.append(f"{lab}: a blind row's blind_index is not its blind_no")
+    if not all(is_int(e) and is_int(x) and 0 <= e < x for e, x in span) or \
+            any(a[1] > b[0] for a, b in zip(span, span[1:])):
+        bad.append(f"{lab}: blind step intervals are not integer, non-empty and increasing without overlap")
+    if early := [b.get("blind_no") for b in bl[:-1] if b.get("outcome") != "beaten"]:
+        bad.append(f"{lab}: blinds {early} end {[b.get('outcome') for b in bl[:-1] if b.get('outcome') != 'beaten']} "
+                   f"before the last blind row")
+    won = bool(_i((game.get("row") or {}).get("won"), 0))
+    if bl and bl[-1].get("outcome") != ("beaten" if won else "lost"):
+        bad.append(f"{lab}: the last blind ends {bl[-1].get('outcome')!r}, the run row says won {int(won)}")
+    return bad
+
+
 def lh_scope_failures(lab: str, game: dict, treatment: bool) -> list[str]:
     """Round 27's LH scope check, adapted for the treatment (Sol r2 should-fix): aside rows are not decisions; the
     remaining rows reconcile to lh_decisions = lh_replaced and lh_changed; face-down decisions are F rows only and
@@ -527,7 +548,7 @@ def game_failures(lab: str, game: dict, k: int, d: int) -> list[str]:
         if ao != xs:
             bad.append(f"{lab}: agent exits at Antes 7-8 {dict(xs)}, AO firings there {dict(ao)}")
         bad += lh_scope_failures(lab, game, game.get("arm") == TREAT) + progression_failures(lab, game) + \
-            r28.termination_failures(lab, game)
+            r28.termination_failures(lab, game) + blind_row_failures(lab, game)
     except (KeyError, TypeError, ValueError, AttributeError, Refused) as e:
         bad = [f"{lab}: malformed game, a field the checks read is missing or wrong ({e!r})"]
     return bad
@@ -869,7 +890,8 @@ def reference_failures(label: str, jobs: list[tuple[str, dict]], games: dict) ->
         if g["arm"] == R27_CTRL:
             try:
                 ex, acc = rc.game_failures({(k, d): g}, k, rc.CTRL, [d])
-                bad += ex + acc + progression_failures(lab, g) + r28.termination_failures(lab, g)
+                bad += ex + acc + progression_failures(lab, g) + r28.termination_failures(lab, g) + \
+                    blind_row_failures(lab, g)
             except (KeyError, TypeError, ValueError, AttributeError, Refused) as e:
                 bad.append(f"{lab}: malformed game ({e!r})")
         else:

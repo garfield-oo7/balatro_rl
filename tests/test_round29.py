@@ -1563,6 +1563,16 @@ def test_whole_lhf_games_against_the_recorded_control(monkeypatch, tmp_path):
     assert C.f_log_failures("t", t) == [] and C.hand_step_failures("t", t) == []
     assert all(r["h2_boards"] == 0 for r in f_rows)                    # the live H2 check off
     assert C.game_failures("t", t, 1, s) == [] and C.game_failures("c", c, 1, s) == []
+    beaten = [b for b in t["blinds"] if b["outcome"] == "beaten"]      # review r2 H on the real game
+    for edit in ("loss_then_more", "overlap"):
+        x = _copy.deepcopy(t)
+        if edit == "loss_then_more":                                   # an earlier loss, the beaten count adjusted
+            next(b for b in x["blinds"] if b["blind_no"] == beaten[-1]["blind_no"])["outcome"] = "lost"
+            x["row"] = {**x["row"], "blinds": x["row"]["blinds"] - 1}
+            assert C.r28.termination_failures("t", x) == []           # the inherited gate alone accepts it
+        else:
+            x["blinds"][1] = {**x["blinds"][1], "entry_step": x["blinds"][0]["end_step"] - 1}
+        assert C.game_failures("t", x, 1, s), edit
     assert C.pin_failures({(1, s): t}, lambda f: "linux", lambda f: asdict(rss.THRESHOLDS)) == []
     first = min(r["step"] for r in f_rows)
     for k in ("lh_log", "hands", "ao_log", "rr_log"):
@@ -1894,6 +1904,23 @@ def test_checker_measures_sizing_stops_and_verdict():
     assert C.verdict(True, 0.01, 1, True) == C.HELPS and C.verdict(True, 0.01, 1, False) == C.NEX
     assert C.verdict(True, -0.1, 0.1, True) == C.NMR
     assert C.route_of(C.NMR, 0.05) == C.ROUTES["LOW"] and C.route_of(C.NMR, 0.07) == C.ROUTES[C.NMR]
+
+
+def test_accounting_refuses_a_loss_before_the_last_blind_and_bad_intervals():
+    """Review r2 H: every blind before the last is beaten, the last blind's outcome is the run's, blind_index is the
+    blind number and the step intervals are integer, non-empty and increasing without overlap (round28's termination
+    gate counted beaten rows only)."""
+    import round29_check as C
+    g = {"row": {"won": 0, "blinds": 12}, "blinds": _blinds(5, n=13), "game_end": [{"outcome": "lost"}]}
+    assert C.blind_row_failures("g", g) == [] and C.r28.termination_failures("g", g) == []
+    x = _copy.deepcopy(g)
+    x["blinds"][11]["outcome"], x["row"]["blinds"] = "lost", 11      # lost the Ante 4 Boss, then played on
+    assert C.r28.termination_failures("g", x) == [] and C.blind_row_failures("g", x)
+    for edit in (lambda b: b[3].update(entry_step=b[2]["end_step"] - 1), lambda b: b[4].update(end_step=b[4]["entry_step"]),
+                 lambda b: b[5].update(entry_step="x"), lambda b: b[6].update(blind_index=99)):
+        x = _copy.deepcopy(g)
+        edit(x["blinds"])
+        assert C.blind_row_failures("g", x)
 
 
 def test_checker_honesty_and_adapted_scope():
