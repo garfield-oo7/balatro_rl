@@ -555,6 +555,58 @@ def test_h1_plain_path_after_disable_ignores_m_and_hidden_order(scorer_inputs):
             assert got[part] == base[part], f"plain {kind}: {part} differs"
 
 
+PRIVATE_TARGETS = ({"idol_card": {"suit": "Clubs", "rank": "7", "id": 7}, "mail_card": {"rank": "King", "id": 13},
+                    "castle_card": {"suit": "Hearts"}, "ancient_card": {"suit": "Clubs"}},
+                   {"idol_card": {"suit": "Diamonds", "rank": "Queen", "id": 12}, "mail_card": {"rank": "2", "id": 2},
+                    "castle_card": {"suit": "Clubs"}, "ancient_card": {"suit": "Hearts"}})
+
+
+def plain_fixture():
+    """A disabled House with every hand card face up: the plain path."""
+    r = route_state("bl_house", chips=300)
+    s = short_round(r.snap())
+    s["blind"]["disabled"] = True
+    for c in s["areas"]["hand"]:
+        c["facing"] = "front"
+    r.inject(json.dumps(s))
+    return r
+
+
+@pytest.mark.parametrize("path", ["hidden", "plain"])
+def test_h1_private_round_targets_never_reach_the_boards(path, scorer_inputs):
+    """Must-fix 1: the engine picks The Idol's, Mail-In Rebate's and Castle's targets among the real cards by sort id
+    (Ancient Joker's from the RNG). With none of those jokers held, two states differing only in those targets give
+    byte-identical public inputs, scorer boards, action, decision row and seed count on both paths."""
+    r = h1_fixture("house_all_face_down")[0] if path == "hidden" else plain_fixture()
+    s0 = r.snap()
+    assert not s0["areas"]["jokers"]
+    got = []
+    for targets in PRIVATE_TARGETS:
+        s = copy.deepcopy(s0)
+        s["current_round"].update(copy.deepcopy(targets))
+        r.inject(json.dumps(s))
+        got.append(lhf_decide(r, boards=scorer_inputs))
+    assert got[0]["f"]["path"] == path and got[0]["boards"]
+    for part in ("pub", "action", "row", "boards", "k"):
+        assert got[1][part] == got[0][part], f"{path}: {part} depends on a private round target"
+    assert got[1]["player"].seeds_used == got[0]["player"].seeds_used
+    cr = json.loads(got[0]["pub"])["base"]["current_round"]
+    assert {f: cr[f] for f in L.ROUND_TARGETS} == {f: c for f, (_, c) in L.ROUND_TARGETS.items()}
+
+
+def test_held_idol_and_ancient_targets_stay_public_and_scored():
+    """The Idol's and Ancient Joker's targets are public while the joker is held (vanilla card.lua:840, :891, their
+    tooltips) and reach the boards; Mail-In Rebate's and Castle's never do (read on discards only)."""
+    r = route_state("bl_house", chips=300, edit=short_round,
+                    pre=[{"key": "j_idol"}, {"key": "j_ancient"}, {"key": "j_mail"}, {"key": "j_castle"}])
+    s = r.snap()
+    s["current_round"].update(copy.deepcopy(PRIVATE_TARGETS[0]))
+    r.inject(json.dumps(s))
+    cr = json.loads(lhf_decide(r)["pub"])["base"]["current_round"]
+    assert cr["idol_card"] == PRIVATE_TARGETS[0]["idol_card"] and cr["ancient_card"] == PRIVATE_TARGETS[0]["ancient_card"]
+    assert cr["mail_card"] == {"rank": "Ace", "id": 14} and cr["castle_card"] == {"suit": "Spades"}
+
+
 @pytest.mark.parametrize("name", ["house_all_face_down", "mark_m_nonempty"])
 def test_h2_provenance_of_every_scored_board(name, monkeypatch):
     """H2: on the root and every descendant, every card dict is a face-up card's own scrubbed dict or a factory

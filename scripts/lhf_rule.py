@@ -252,6 +252,26 @@ def stand_in(k: tuple, sid: int, forced: bool = False) -> dict[str, Any]:
 
 # ------------------------------------------------------------------------------------------------ projection (3.2)
 PLAYING = ("hand", "deck", "discard", "play")
+# The round targets in `current_round` (engine round.rs:226-319 at 0.2.3+scoreapi.597d581): The Idol's, Mail-In Rebate's
+# and Castle's are picked among the real playing cards in sort-id order, Ancient Joker's from the RNG. Each field ->
+# (the joker whose tooltip shows it in vanilla, None when no play-scoring path reads it; the engine's run-start value).
+# Vanilla card.lua:840 (The Idol's loc_vars show idol_card's rank and suit) and :891 (Ancient Joker's show ancient_card's
+# suit): public while that joker is held, and only The Idol (joker/batch_c.rs:206-213) and Ancient Joker (:324-328)
+# read them when a hand scores. Mail-In Rebate and Castle read theirs on a discard only (batch_d.rs:588-640), which no
+# board scores. Every other case gets the constant, so no hidden pick reaches a board.
+ROUND_TARGETS = {"idol_card": ("j_idol", {"suit": "Spades", "rank": "Ace", "id": 14}),
+                 "ancient_card": ("j_ancient", {"suit": "Spades"}),
+                 "mail_card": (None, {"rank": "Ace", "id": 14}),
+                 "castle_card": (None, {"suit": "Spades"})}
+
+
+def public_round(cr: dict[str, Any], jokers: set[str]) -> dict[str, Any]:
+    """`current_round` with every round target a held joker does not show replaced by its constant (ROUND_TARGETS)."""
+    out = copy.deepcopy(cr)
+    for field, (joker, const) in ROUND_TARGETS.items():
+        if joker is None or joker not in jokers:
+            out[field] = copy.deepcopy(const)
+    return out
 
 
 def project(d: dict[str, Any], m_ids, guard_mark: bool, guard_order: bool, forced: int | None) -> dict[str, Any]:
@@ -280,8 +300,11 @@ def project(d: dict[str, Any], m_ids, guard_mark: bool, guard_order: bool, force
     base["areas"] = {k: copy.deepcopy(v) for k, v in areas.items() if k not in PLAYING}
     base["rng"] = rs.fresh_rng("LHF29")                  # the live streams never leave the projection
     base["run"]["seed"] = "LHF29"
+    base["current_round"] = public_round(d["current_round"], {str(j.get("center")) for j in areas.get("jokers") or []})
     if base["sim"].get("pending_deck_bottom"):
         raise AssertionError("LHF: cards pending for the deck bottom at an F decision")
+    if base.get("pack") is not None:                     # its `dealt` holds hand sort ids; never set while a hand is played
+        raise AssertionError("LHF: an open pack at an F decision")
     up = [s["card"] for s in slots if not s["down"]]
     keys_up = [rank_key(public_key(c)) for c in up]
     cr = d["current_round"]
