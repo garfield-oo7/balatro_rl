@@ -13,7 +13,7 @@
   (net flips >= 10, >= 15 trades with trades in every copy, scorer failures <= 1%) opens a fresh Mac Stage 2 at
   N_run = min(N, 2,000); only Stage 2 HELPS adopts B1. Round 29 = LHF in every ending.
 - **Reserved deals:** 976200-976219 (Stage 2 smoke) and 977000-979999 (Stage 2 experiment), Round 28 arms only.
-- **Keep** `jobs/round27/run` (Linux) until Stage 1a passes (mismatch diagnosis at 2342c2b9f).
+- `jobs/round27/run` (Linux): no longer needed by Round 28 (identity-1a PASS 21 Nov 11:46 SGT); removal waits on the owner's path-list approval.
 - **Machines:** Linux for smokes and Stage 1 (about 10-12 h). The Mac only for Stage 2, under the power rule.
 - **Heartbeat:** none yet; armed before the first long unit.
 
@@ -44,7 +44,7 @@
 - **Open owner decisions:** (1) Round 27 close-out: remove three job copies with nothing unique (about 12 GB): Linux
   `jobs/round27/run` (git worktree, `git worktree remove`), Mac `jobs/round27/run` and `jobs/round27/panel` (APFS
   clones) — `rust_port/round27/retention.md`; asked in the Round 27 thread. (2) shop25's earlier list (about 15 GB,
-  `round25/retention.md`), asked in the shop25 thread. Whoever gets a yes removes and logs `scripts/disk_report.py`. **Exception (Round 28, 21 Nov): keep Linux `jobs/round27/run` until Round 28 Stage 1a passes**; the Round 27 thread was told.
+  `round25/retention.md`), asked in the shop25 thread. Whoever gets a yes removes and logs `scripts/disk_report.py`. Exception (Round 28, 21 Nov) for Linux `jobs/round27/run` ended: Round 28 Stage 1a passed its identity gate 21 Nov 03:46Z.
 - **Standing owner instructions:** AGENTS.md (council Sol + Opus decides moves; deletions only with the owner's
   path-list approval; MacBook power rule; times in SGT; new threads Opus 5.5 high; Fable sub-agents allowed in this
   project). Linux Python `~/.cache/jdvenvs/py-rust023/bin/python`; never edit a running script in place.
