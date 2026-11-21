@@ -149,6 +149,7 @@ S1_POOLED, S1_COPY, S3_MAX, S4_MIN, S5_N, S5_HOURS, S5_OVERHEAD, S5_WORKERS = 0.
 TARGET, S_MARGIN, N_COEF = 0.06, 1.10, 7.85
 N_STEP, N_MIN, N_AUTO, N_MAX = rsp.ROUND29_N_STEP, rsp.ROUND29_N_MIN, rsp.ROUND29_N_AUTO, rsp.ROUND29_N_MAX
 SKIP_RATE_A = 0.10
+STAGE_A_PLATFORM = "mac"                               # S5 prices Mac-equivalent hours from Stage A's own seconds
 Z95 = 1.96
 RECEIPT_TOOL, SIZING_TOOL, VERDICT_TOOL = rsp.ROUND29_RECEIPT_TOOL, rsp.ROUND29_SIZING_TOOL, rsp.ROUND29_VERDICT_TOOL
 APPROVAL_KEY, STOPS = rsp.ROUND29_APPROVAL_KEY, rsp.ROUND29_STOPS
@@ -693,6 +694,44 @@ def ckpt_seconds(files) -> dict[tuple[int, str, int], float]:
     return out
 
 
+def ckpt_timings(files, want: set, games: dict, only_want: bool) -> tuple[dict, list[str]]:
+    """S5's per-game worker seconds (section 7, review must-fix 7): {(copy, arm, deal): seconds} for exactly the
+    `want` games, from checkpoint lines named <agent>_<arm>[_partXofY].jsonl[.gz]. Each wanted game has one line, with
+    positive finite seconds, whose row and identity equal the checked merged game's (`games`, same key); with
+    `only_want`, a line for any other game fails too (new outs; an archive folder holds other arms)."""
+    import gzip
+    seen = collections.defaultdict(list)
+    for f in files:
+        f = Path(f)
+        k = copy_of(f.name.split("+ov2_")[0] + "+ov2")
+        arm = f.name.split("+ov2_")[1].split("_part")[0].split(".jsonl")[0]
+        op = gzip.open if f.suffix == ".gz" else open
+        with op(f, "rt") as fh:
+            for line in fh:
+                if line.strip():
+                    d = json.loads(line)
+                    seen[(k, arm, int(d["row"]["seed"]))].append(d)
+    out, bad = {}, []
+    for key in sorted(want):
+        lines = seen.get(key, [])
+        if len(lines) != 1:
+            bad.append(f"timing: copy {key[0]} {key[1]} deal {key[2]} has {len(lines)} checkpoint lines, not one")
+            continue
+        d, g = lines[0], games.get(key) or {}
+        sec = d.get("seconds")
+        if not (isinstance(sec, (int, float)) and not isinstance(sec, bool) and math.isfinite(sec) and sec > 0):
+            bad.append(f"timing: copy {key[0]} {key[1]} deal {key[2]} has seconds {sec!r}")
+            continue
+        if canonical(d.get("row")) != canonical(g.get("row")) or canonical(d.get("identity")) != canonical(
+                g.get("identity")):
+            bad.append(f"timing: copy {key[0]} {key[1]} deal {key[2]}: the checkpoint line is not the checked game")
+            continue
+        out[key] = float(sec)
+    if only_want and (extra := sorted(set(seen) - set(want))):
+        bad.append(f"timing: checkpoint lines for {len(extra)} games outside the expected set, e.g. {extra[:3]}")
+    return out, bad
+
+
 def archive_ckpt(archive: Path, folders) -> list[Path]:
     """The checkpoint files of archive `folders`, each hash checked against the archive's own sha256.txt."""
     known = r28.archive_list(archive)
@@ -1183,31 +1222,39 @@ def cmd_stage_a(a) -> int:
     touts, routs = [read_out(x) for x in a.treatment], [read_out(x) for x in a.rerun]
     gates["complete"] += r28.list_file_failures(touts, sha_t, "treatment list") + \
         r28.list_file_failures(routs, sha_r, "rerun list")
-    treat = arm_checks(touts, TREAT, keyset(want_t), a.build_head, "A", gates)
-    rerun = arm_checks(routs, CTRL, keyset(want_r), a.build_head, "A", gates)
+    treat = arm_checks(touts, TREAT, keyset(want_t), a.build_head, "A", gates, platform=STAGE_A_PLATFORM)
+    rerun = arm_checks(routs, CTRL, keyset(want_r), a.build_head, "A", gates, platform=STAGE_A_PLATFORM)
     if len({canonical(o["manifest"].get("deps")) for o in touts + routs}) > 1:
         gates["pins"].append("treatment and rerun outs carry different dependency sets")
     pair_gates(gates, world, treat, keyset(want_t) & set(treat), True, stats)
     for key in sorted(set(rerun) & keyset(want_r)):
         gates["end_to_end"] += end_to_end_failures(f"rerun copy {key[0]} deal {key[1]}", world[key], rerun[key], True)
+    ref_files = archive_ckpt(archive, [Path(p).parent.as_posix() for p in STAGE_A_FILES])   # S5's c, t and u
+    ref_arm = {(k, d): CTRL if prov[(k, d)] == "played" else R27_CTRL for k, d in world}
+    ref_secs, bad_c = ckpt_timings(ref_files, {(k, ref_arm[(k, d)], d) for k, d in world},
+                                   {(k, ref_arm[(k, d)], d): g for (k, d), g in world.items()}, False)
+    t_files = [f for o in touts for f in o["ckpt"]]
+    tsecs, bad_t = ckpt_timings(t_files, {(k, TREAT, d) for k, d in keyset(want_t)},
+                                {(k, TREAT, d): g for (k, d), g in treat.items()}, True)
+    gates["complete"] += bad_c + bad_t
     status = status_of(gates)
     R = {"tool": "round29_check stage-a", "status": status, "gates": {g: not v for g, v in gates.items()},
          "gate_failures": gates, "pair_stats": dict(stats), "lists": {"treatment": sha_t, "rerun": sha_r},
          "eligible": len(el), "skip_check": len(skip),
          "inputs": {"pins": sha256_file(resolve(a.pins)), "treatment": [o["sha256"] for o in touts],
-                    "rerun": [o["sha256"] for o in routs]}}
+                    "rerun": [o["sha256"] for o in routs], "platform": STAGE_A_PLATFORM,
+                    "timing_files": {str(f): sha256_file(f) for f in t_files + ref_files}}}
     lines = gate_lines(gates)
     if status == PASS:
         M = measures(world, treat, COPIES, list(STAGE_A))
         sz = sizing_n(M["P"]["sd"])
-        ref_secs = ckpt_seconds(archive_ckpt(archive, [Path(p).parent.as_posix() for p in STAGE_A_FILES]))
-        tsecs = ckpt_seconds([f for o in touts for f in o["ckpt"]])
-        c = [ref_secs[(k, CTRL if prov[(k, d)] == "played" else R27_CTRL, d)] for k in COPIES for d in STAGE_A]
+        c = [ref_secs[(k, ref_arm[(k, d)], d)] for k in COPIES for d in STAGE_A]
         t = [tsecs[(k, TREAT, d)] for k, d in sorted(el)]
         u = [tsecs[(k, TREAT, d)] for k, d in sorted(skip)]
         q_count = sum(1 for k in COPIES for d in STAGE_A if (k, d) not in el and
                       int(world[(k, d)]["row"]["blinds"]) >= SKIP_MIN_BLINDS)
-        secs = {"c": float(np.mean(c)), "t": float(np.mean(t)), "u": float(np.mean(u)) if u else 0.0}
+        secs = {"c": float(np.mean(c)), "t": float(np.mean(t)), "u": float(np.mean(u)) if u else 0.0,
+                "n_c": len(c), "n_t": len(t), "n_u": len(u), "q_count": q_count}
         e, q = len(el) / len(STAGE_A), SKIP_RATE_A * q_count / len(STAGE_A)
         rules = stop_rules(M, sz["N"], secs, e, q)
         rec = sizing_record(M, sz, rules, a.build_head, R["inputs"])

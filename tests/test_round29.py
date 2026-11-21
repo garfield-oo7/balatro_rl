@@ -1880,8 +1880,11 @@ def test_checker_reference_worlds_and_lists(tmp_path):
                         ("stageA_rerun.txt", rerun)):
         f = ROOT / rsp.ROUND29_LIST_DIR / name
         assert f.read_text() == C.list_text(lists) and hashlib.sha256(f.read_bytes()).hexdigest() == pinned[name]
-    secs = C.ckpt_seconds(C.archive_ckpt(C.ARCHIVE, [Path(p).parent.as_posix() for p in C.STAGE_A_FILES]))
-    assert all((k, C.CTRL if prov[(k, d)] == "played" else C.R27_CTRL, d) in secs for k, d in world)  # S5's c
+    arm = {(k, d): C.CTRL if prov[(k, d)] == "played" else C.R27_CTRL for k, d in world}       # S5's c, strictly
+    secs, bad = C.ckpt_timings(C.archive_ckpt(C.ARCHIVE, [Path(p).parent.as_posix() for p in C.STAGE_A_FILES]),
+                               {(k, arm[(k, d)], d) for k, d in world},
+                               {(k, arm[(k, d)], d): g for (k, d), g in world.items()}, False)
+    assert bad == [] and len(secs) == 1800
 
 
 def test_checker_stage_b_readout_opens_the_panel_route(tmp_path, monkeypatch):
@@ -2205,3 +2208,73 @@ def test_stage_b_chunk_provenance_binds_list_receipt_control_and_inputs(monkeypa
     assert chunk([], treatment=False) == []
     assert chunk([(1, start)], treatment=False)                        # an unbound list for an empty chunk
     assert chunk([], treatment=False, receipt_ctl="e" * 64)            # its receipt names another control
+
+
+def test_stage_a_prices_s5_from_complete_mac_checkpoints(monkeypatch, tmp_path):
+    """Must-fix 7: Stage A's sizing record comes only from Mac outs with exactly one positive finite checkpoint
+    timing per expected game, equal to the checked game; a Linux Stage A, a duplicate checkpoint line, and a missing,
+    zero or non-finite seconds value write no sizing record."""
+    import round29_check as C
+    H = "a" * 40
+    monkeypatch.setattr(C, "resolve", lambda p: Path(p))
+    monkeypatch.setattr(C, "rel", lambda p: str(p))
+    world = {(k, d): {"row": {"seed": d, "blinds": 10}, "identity": {"ref": k}} for k in C.COPIES for d in C.STAGE_A}
+    prov = {x: "played" for x in world}
+    el, skip, rer = {(1, 966000), (2, 966010)}, {(3, 966020)}, {(1, 966030)}
+    lists = lambda ks: {k: sorted(d for kk, d in ks if kk == k) for k in C.COPIES}  # noqa: E731
+    monkeypatch.setattr(C, "stage_a_world", lambda pins, archive: (world, prov, []))
+    monkeypatch.setattr(C, "pairs_tsv_text", lambda w, p: C.PAIRS_TSV.read_text())
+    monkeypatch.setattr(C, "stage_a_lists", lambda w: (lists(el | skip), lists(rer), el, skip))
+    monkeypatch.setattr(C.r28, "list_file_failures", lambda *a: [])
+    monkeypatch.setattr(C, "pair_gates", lambda *a, **k: None)
+    monkeypatch.setattr(C, "end_to_end_failures", lambda *a, **k: [])
+    monkeypatch.setattr(C, "measures", lambda *a: {
+        "P": {"P": 0.05, "sd": 0.7, "lower": 0.0, "upper": 0.1, "copies": []}, "delta1": {"delta1": -0.05,
+                                                                                         "half_width": 0.01},
+        "exposure": {str(k): {"eligible": 1, "exposed": 1} for k in C.COPIES}})
+    games = {C.TREAT: {x: {"row": {"seed": x[1], "blinds": 11}, "identity": {"t": x[0]}} for x in el | skip},
+             C.CTRL: {x: world[x] for x in rer}}
+
+    def arm_checks(outs, arm, want, head, route, gates, inputs=None, platform=None):
+        gates["pins"] += [f"{o['path']} ran on {o['plat']}" for o in outs if platform is not None and o["plat"] != platform]
+        return {x: games[arm][x] for x in want}
+    monkeypatch.setattr(C, "arm_checks", arm_checks)
+    ref = tmp_path / "ref"
+    ref.mkdir()
+    for k in C.COPIES:
+        (ref / f"shop13c_s{k}+ov2_{C.CTRL}.jsonl").write_text("".join(
+            json.dumps({"row": world[(k, d)]["row"], "identity": world[(k, d)]["identity"], "seconds": 100.0}) + "\n"
+            for d in C.STAGE_A))
+    monkeypatch.setattr(C, "archive_ckpt", lambda archive, folders: sorted(ref.iterdir()))
+    lt, lr = tmp_path / "t.txt", tmp_path / "r.txt"
+    lt.write_text(C.list_text(lists(el | skip)))
+    lr.write_text(C.list_text(lists(rer)))
+    (tmp_path / "pins").write_text("")
+    n = [0]
+
+    def run(plat="mac", edit=None):
+        n[0] += 1
+        ck = tmp_path / f"ck{n[0]}"
+        ck.mkdir()
+        lines = {k: [{"row": games[C.TREAT][(kk, d)]["row"], "identity": games[C.TREAT][(kk, d)]["identity"],
+                      "seconds": 150.0} for kk, d in sorted(el | skip) if kk == k] for k in C.COPIES}
+        if edit:
+            edit(lines)
+        for k, v in lines.items():
+            (ck / f"shop13c_s{k}+ov2_{C.TREAT}.jsonl").write_text("".join(json.dumps(x) + "\n" for x in v))
+        outs = {"t": {"path": "t", "sha256": "1" * 64, "plat": plat, "manifest": {}, "doc": {"results": []},
+                      "ckpt": sorted(ck.iterdir())},
+                "r": {"path": "r", "sha256": "2" * 64, "plat": plat, "manifest": {}, "doc": {"results": []}, "ckpt": []}}
+        monkeypatch.setattr(C, "read_out", lambda x: outs[x])
+        szo = tmp_path / f"sizing{n[0]}.json"
+        code = C.main(["stage-a", "--pins", str(tmp_path / "pins"), "--treatment-list", str(lt), "--rerun-list", str(lr),
+                       "--treatment", "t", "--rerun", "r", "--build-head", H, "--out", str(tmp_path / f"A{n[0]}.json"),
+                       "--sizing-out", str(szo)])
+        return code, szo.exists()
+    assert run() == (0, True)
+    assert json.loads((tmp_path / "sizing1.json").read_text())["s5_inputs"]["t"] == 150.0
+    assert run("linux") == (1, False)
+    assert run(edit=lambda ls: ls[1].append(ls[1][0])) == (1, False)                       # a duplicate pair
+    assert run(edit=lambda ls: ls[1].pop()) == (1, False)                                   # a missing game
+    assert run(edit=lambda ls: ls[1][0].update(seconds=0.0)) == (1, False)
+    assert run(edit=lambda ls: ls[1][0].update(seconds=float("nan"))) == (1, False)
