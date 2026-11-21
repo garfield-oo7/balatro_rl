@@ -5,6 +5,11 @@
   r3 Opus AGREE, Sol's last blocking text applied verbatim as the conservative option). **Reserved for Round 29:
   980000-982499** (Stage B, LH2RR78AOa4 and LHF2RR78AOa4 only, `--round29-production B`); smoke pairs on 964000-965249
   and Stage A on 966000-966599 under `--round29-production smoke|A` with committed lists. Next: build on branch round29.
+- **Owner, 23:25 SGT 21 Nov:** Round 29 smoke, Stage A and Stage B and any Stage C jobs run on the **Mac when idle and on
+  charge**, Linux only as identity-check partner or fallback (Round 29 amendment A1: all Stage B chunks on the Mac).
+  shop25/round24 job copies removed (approved list only); Round 27 and Round 28 cleanups NOT approved. shop26 Stage C
+  planning thread: mcp:launch:98f2476db24aad35acc8a44bc495b48adfbe99669ddf609851796f7e364edffa (planning only; no
+  deletion without Agam's approval; Sol on gpt-6.2-sol).
 - **Round 29 = LHF**, fixed by Round 28's plan section 8 (`rust_port/round28_plan.md`): LH v2 plays the face-down-card
   boss blinds (The Wheel / The House / The Mark / The Fish) from public information. Its own facts and plan council;
   **no new choice-of-lever council**. Baseline: **LH2RR78AOa4** (shop13c_s1-s3 finals +ov2, greedy). Arm name proposed
