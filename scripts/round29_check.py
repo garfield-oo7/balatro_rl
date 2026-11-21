@@ -11,10 +11,12 @@ calls git, not on the play path. Built on round27_check / round28_check / shop25
     round29_check.py stage-a     --pins PINS --treatment-list FILE --rerun-list FILE --treatment OUT [..] --rerun OUT [..]
                                  --build-head SHA --out READOUT.json --sizing-out SIZING.json [--archive DIR]
     round29_check.py lists-b     --control OUT --deals START 50 --machine mac|linux --sizing FILE --sizing-sha256 SHA
-                                 --build-head SHA --out LIST.txt
-    round29_check.py chunk       --control OUT --treatment OUT|- --deals START 50 --machine mac|linux --sizing FILE
-                                 --sizing-sha256 SHA --build-head SHA
-    round29_check.py stage-b     --chunks CHUNKS.tsv --schedule chunks.tsv --schedule-sha256 SHA --sizing FILE
+                                 --schedule-sha256 SHA [--approval-sha256 SHA] --build-head SHA --out LIST.txt
+    round29_check.py chunk       --control OUT --treatment OUT|- --list FILE --receipt FILE --receipt-sha256 SHA
+                                 --deals START 50 --machine mac|linux --sizing FILE --sizing-sha256 SHA
+                                 --schedule-sha256 SHA [--approval-sha256 SHA] --build-head SHA
+    round29_check.py stage-b     --chunks CHUNKS.tsv (chunk start machine control_out treatment_out list_file
+                                 list_sha256 receipt receipt_sha256 status) --schedule chunks.tsv --schedule-sha256 SHA --sizing FILE
                                  --sizing-sha256 SHA --build-head SHA --out READOUT.json
                                  [--approval FILE --approval-sha256 SHA]
     round29_check.py panel       --panel OUT --verdict FILE --verdict-sha256 SHA --build-head SHA --out PANEL.json
