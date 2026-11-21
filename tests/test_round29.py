@@ -1058,6 +1058,12 @@ def _doc(tmp_path, name, doc):
     return p, hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+def frozen(name: str):
+    """A committed Round 29 list (rust_shop_panel.ROUND29_LISTS) and its sha256."""
+    p = ROOT / "notes/decisions/rust_port/round29/lists" / name
+    return p, hashlib.sha256(p.read_bytes()).hexdigest()
+
+
 def receipt(tmp_path, gate, head="a" * 40, status="PASS", **binds):
     return _doc(tmp_path, f"r_{gate}_{len(list(tmp_path.iterdir()))}.json",
                 {"tool": "round29_check receipt", "gate": gate, "status": status, "build_head": head, "binds": binds})
@@ -1090,9 +1096,7 @@ def test_cli_permission_table_and_refusals(cli):
     head = ("--round29-head", H)
     rc = lambda r: ("--round29-receipt", r[0], "--round29-receipt-sha256", r[1])  # noqa: E731
     li = lambda p: ("--lh-deal-list", p[0], "--list-sha256", p[1])  # noqa: E731
-    sm = _list(t, "smoke.txt", [(S1, 964000), (S1, 965010)])
-    la = _list(t, "a.txt", [(S1, 966000), (S1, 966011)])
-    lr = _list(t, "rerun.txt", [(S1, 966002)])
+    sm, la, lr = (frozen(n) for n in ("smoke.txt", "stageA_treatment.txt", "stageA_rerun.txt"))
     ctl = _list(t, "ctl.txt", [(a, d) for a in AGENTS3 for d in range(980000, 980050)])
     trt = _list(t, "trt.txt", [(S1, 980003), (S1, 980040)])
     sz = sizing(t)
@@ -1107,9 +1111,11 @@ def test_cli_permission_table_and_refusals(cli):
     r_helps = receipt(t, "helps", verdict_sha256=v[1])
     pan = ("--round29-verdict", v[0], "--round29-verdict-sha256", v[1], *rc(r_helps), "--arms", TREAT,
            "--seed-offset", 100000, "--seeds", 300)
-    ok = [(("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "o1", *head), (S1,)),
-          (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "o2", *head, *rc(r_smoke)), (S1,)),
-          (("--round29-production", "A", *li(lr), "--arms", CTRL, "--out", t / "o3", *head, *rc(r_smoke)), (S1,)),
+    ok = [(("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "o1", *head), AGENTS3),
+          (("--round29-production", "smoke", *li(frozen("smoke_ext.txt")), "--arms", TREAT, "--out", t / "o1x",
+            *head), AGENTS3),
+          (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "o2", *head, *rc(r_smoke)), AGENTS3),
+          (("--round29-production", "A", *li(lr), "--arms", CTRL, "--out", t / "o3", *head, *rc(r_smoke)), AGENTS3),
           (("--round29-production", "B", *szc, *li(ctl), "--arms", CTRL, "--out", t / "o4", *head), AGENTS3),
           (("--round29-production", "B", *szc, *li(trt), "--arms", TREAT, "--out", t / "o5", *head, *rc(r_chunk)),
            (S1,)),
@@ -1120,17 +1126,24 @@ def test_cli_permission_table_and_refusals(cli):
         assert cli(*argv, agents=agents, env=env) == "ok", argv
     bad = {
         "lhf_without_route": (("--arms", TREAT, "--seed-offset", 963000, "--seeds", 2), (S1,), {}),
-        "smoke_control": (("--round29-production", "smoke", *li(_list(t, "smc.txt", [(S1, 964000)])), "--arms", CTRL,
-                           "--out", t / "b1", *head), (S1,), {}),
+        "smoke_control": (("--round29-production", "smoke", *li(sm), "--arms", CTRL, "--out", t / "b1", *head),
+                          AGENTS3, {}),
         "smoke_list_hash": (("--round29-production", "smoke", "--lh-deal-list", sm[0], "--list-sha256", "0" * 64,
                              "--arms", TREAT, "--out", t / "b2", *head), (S1,), {}),
-        "smoke_no_head": (("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "b3"), (S1,), {}),
+        "smoke_no_head": (("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "b3"), AGENTS3, {}),
         "A_without_smoke_receipt": (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "b4", *head),
-                                    (S1,), {}),
+                                    AGENTS3, {}),
         "A_stale_receipt": (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "b5", *head,
-                             *rc(receipt(t, "smoke", head="b" * 40))), (S1,), {}),
+                             *rc(receipt(t, "smoke", head="b" * 40, list_sha256=sm[1]))), AGENTS3, {}),
         "A_failed_receipt": (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "b6", *head,
-                              *rc(receipt(t, "smoke", status="FAIL"))), (S1,), {}),
+                              *rc(receipt(t, "smoke", status="FAIL", list_sha256=sm[1]))), AGENTS3, {}),
+        "A_receipt_of_another_list": (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "b24",
+                                       *head, *rc(receipt(t, "smoke", list_sha256="9" * 64))), AGENTS3, {}),
+        "smoke_wrong_list_own_hash": (("--round29-production", "smoke", *li(_list(t, "sm2.txt", [(S1, 964000),
+                                                                                                (S1, 965010)])),
+                                       "--arms", TREAT, "--out", t / "b25", *head), (S1,), {"env": {L.H2_ENV: "1"}}),
+        "A_rerun_list_for_the_treatment": (("--round29-production", "A", *li(lr), "--arms", TREAT, "--out", t / "b26",
+                                            *head, *rc(r_smoke)), AGENTS3, {}),
         "B_missing_sizing": (("--round29-production", "B", "--round29-schedule", sch[0], "--round29-schedule-sha256",
                               sch[1], *li(ctl), "--arms", CTRL, "--out", t / "b7", *head), AGENTS3, {}),
         "B_stopped_sizing": (("--round29-production", "B", "--round29-sizing", sizing(t, S3=True)[0],
@@ -1165,17 +1178,17 @@ def test_cli_permission_table_and_refusals(cli):
         "panel_no_receipt": (("--round29-verdict", v[0], "--round29-verdict-sha256", v[1], "--arms", TREAT,
                               "--seed-offset", 100000, "--seeds", 300, "--out", t / "b16", *head), AGENTS3, {}),
         "with_round27_flag": (("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "b17", *head,
-                               "--round27-production", "A"), (S1,), {}),
+                               "--round27-production", "A"), AGENTS3, {}),
         "with_round28_flag": (("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "b18", *head,
-                               "--round28-head", H), (S1,), {}),
+                               "--round28-head", H), AGENTS3, {}),
         "h2_off_smoke": (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "b19", *head,
-                          *rc(r_smoke)), (S1,), {"env": {L.H2_ENV: "1"}}),
+                          *rc(r_smoke)), AGENTS3, {"env": {L.H2_ENV: "1"}}),
         "empty_list": (("--round29-production", "B", *szc, *li(_list(t, "empty.txt", [])), "--arms", TREAT, "--out",
                         t / "b20", *head, *rc(r_chunk)), (S1,), {}),
         "unfrozen_copy": (("--round29-production", "smoke", *li(_list(t, "uf.txt", [("shop13c_s1", 964000)])),
                            "--arms", TREAT, "--out", t / "b21", *head), ("shop13c_s1",), {}),
         "smoke_without_h2": (("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "b23", *head),
-                             (S1,), {}),
+                             AGENTS3, {}),
     }
     WHY = {"lhf_without_route": "plays only on a Round 29 route", "smoke_control": "arms ('LHF2RR78AOa4',) only",
            "smoke_list_hash": "sha256", "smoke_no_head": "--round29-head", "A_without_smoke_receipt": "smoke receipt",
@@ -1186,11 +1199,13 @@ def test_cli_permission_table_and_refusals(cli):
            "B_wrong_machine": "not linux", "B_two_arms": "one arm per launch", "panel_not_helps": "verdict HELPS",
            "panel_no_receipt": "helps receipt", "with_round27_flag": "round27_production",
            "with_round28_flag": "round28_head", "h2_off_smoke": "runs in the smoke and only there",
-           "empty_list": "no deals", "unfrozen_copy": "frozen copies", "smoke_without_h2": "runs in the smoke and only there"}
+           "empty_list": "no deals", "unfrozen_copy": "frozen copies", "smoke_without_h2": "runs in the smoke and only there",
+           "A_receipt_of_another_list": "not a PASS smoke receipt", "smoke_wrong_list_own_hash": "not the frozen",
+           "A_rerun_list_for_the_treatment": "not the frozen stageA_treatment.txt"}
     for name, (argv, agents, kw) in bad.items():
         got = cli(*argv, agents=agents, **kw)
         assert WHY[name] in got, (name, got)
-    assert cli("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "o8", *head,
+    assert cli("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "o8", *head, agents=AGENTS3,
                env={rss.ROUND29_ADMISSION_ENV: "{}", L.H2_ENV: "1"}) != "ok"    # a pre-set admission
     big, sbig = sizing(t, n=1850)
     sch2 = schedule(t, n=1850)
@@ -1207,7 +1222,7 @@ def test_cli_manifest_admission_and_record_from_receipt(cli, monkeypatch):
     the listed (arm, copy, deal) set; --record-from needs the PASS panel receipt binding the results and verdict."""
     import rust_scripted_shop as rss
     t, H = cli.tmp, "a" * 40
-    sm = _list(t, "smoke.txt", [(S1, 964000), (S1, 965010)])
+    sm = frozen("smoke.txt")
     seen = {}
     import rust_shop_panel as rsp
     real = rsp.round29_manifest
@@ -1218,12 +1233,16 @@ def test_cli_manifest_admission_and_record_from_receipt(cli, monkeypatch):
     import os
     monkeypatch.setattr(rsp, "round29_manifest", spy)
     assert cli("--round29-production", "smoke", "--lh-deal-list", sm[0], "--list-sha256", sm[1], "--arms", TREAT,
-               "--out", t / "o1", "--round29-head", H, env={L.H2_ENV: "1"}) == "ok"
+               "--out", t / "o1", "--round29-head", H, env={L.H2_ENV: "1"}, agents=AGENTS3) == "ok"
     man = json.loads((t / "o1" / "manifest.json").read_text())
     assert man["round29"] == "smoke" and man["inputs"]["list_sha256"] == sm[1] and man["git"] == H
     assert man["inputs"]["h2_check"] == "1" and rsp.ROUND29_H2_ENV == L.H2_ENV
     assert man["admission_sha256"] == hashlib.sha256(json.dumps(seen["adm"], sort_keys=True).encode()).hexdigest()
-    assert seen["adm"] == {"route": "smoke", "pairs": {TREAT: {S1: [964000, 965010]}}}
+    want = {}
+    for line in sm[0].read_text().splitlines():
+        a, d = line.split()
+        want.setdefault(a, []).append(int(d))
+    assert seen["adm"] == {"route": "smoke", "pairs": {TREAT: want}}
     import round29_check as C                                          # the manifest the checker reads (the contract)
     o = {"path": "o1", "manifest": man, "doc": {"results": []}}
     assert C.manifest_failures([o], H, "smoke", {"list_sha256": sm[1]}) == []
@@ -1241,8 +1260,9 @@ def test_cli_manifest_admission_and_record_from_receipt(cli, monkeypatch):
 
 
 # ------------------------------------------------------------------------------------------------ finalization (section 10)
-def list_out(tmp_path, lists, rows=None, ck=None, arm=TREAT):
-    """A list output folder: pinned manifest, results.json and checkpoints (rows default to the lists)."""
+def list_out(tmp_path, lists, rows=None, ck=None, arm=TREAT, tag=None):
+    """A list output folder: pinned manifest (`tag`: e.g. {"round29": "smoke"}), results.json and checkpoints (rows
+    default to the lists)."""
     import rust_shop_panel as rsp
     out = tmp_path / "out"
     (out / "ckpt").mkdir(parents=True)
@@ -1251,7 +1271,7 @@ def list_out(tmp_path, lists, rows=None, ck=None, arm=TREAT):
     sha = rsp.deal_list_sha(lists)
     (out / "manifest.json").write_text(json.dumps({"deals": {"lists": lists, "list_sha256": sha, "file_sha256":
                                                              hashlib.sha256(lf.read_bytes()).hexdigest()},
-                                                   "arms": [arm]}))
+                                                   "arms": [arm], **(tag or {})}))
     rows = rows if rows is not None else {a: list(v) for a, v in lists.items() if v}
     ck = ck if ck is not None else rows
     (out / "results.json").write_text(json.dumps({"seed_offset": None, "n": sum(len(v) for v in lists.values()),
@@ -1268,7 +1288,7 @@ def test_list_finalization_checks_pairs_multiplicity_hash_and_reads_back(tmp_pat
     lists = {S1: [964000, 965010], S2: [], AGENTS3[2]: [964500]}           # an empty copy entry: no job
     out, lf = list_out(tmp_path / "a", lists)
     rec = fp.finalize(out, lf)
-    assert set(rec) == {"results.json", f"ckpt/{S1}_{TREAT}.jsonl", f"ckpt/{AGENTS3[2]}_{TREAT}.jsonl"}
+    assert set(rec) == {"results.json", f"ckpt/{S1}_{TREAT}.jsonl", f"ckpt/{AGENTS3[2]}_{TREAT}.jsonl", fp.LIST_KEY}
     assert not (out / "results.json").exists() and json.loads(read_bytes(out / "results.json"))["n"] == 3
     fp.finalize(out, lf)                                                    # idempotent on the compressed folder
     cases = {"missing": dict(rows={S1: [964000], AGENTS3[2]: [964500]}),
@@ -1844,6 +1864,12 @@ def test_checker_reference_worlds_and_lists(tmp_path):
     assert {k: len(v) for k, v in first.items()} == {k: n + sum(1 for kk, _ in sk if kk == k)
                                                       for k, n in C.SMOKE_SPLIT.items()}
     assert {k: len(v) for k, v in ext.items()} == C.SMOKE_SPLIT and not C.keyset(first) & C.keyset(ext)
+    import rust_shop_panel as rsp                                      # the committed frozen lists the CLI pins
+    pinned = {**rsp.ROUND29_LISTS["smoke"], **rsp.ROUND29_LISTS["A"]}
+    for name, lists in (("smoke.txt", first), ("smoke_ext.txt", ext), ("stageA_treatment.txt", treat),
+                        ("stageA_rerun.txt", rerun)):
+        f = ROOT / rsp.ROUND29_LIST_DIR / name
+        assert f.read_text() == C.list_text(lists) and hashlib.sha256(f.read_bytes()).hexdigest() == pinned[name]
     secs = C.ckpt_seconds(C.archive_ckpt(C.ARCHIVE, [Path(p).parent.as_posix() for p in C.STAGE_A_FILES]))
     assert all((k, C.CTRL if prov[(k, d)] == "played" else C.R27_CTRL, d) in secs for k, d in world)  # S5's c
 
@@ -1895,8 +1921,8 @@ def test_checker_stage_b_readout_opens_the_panel_route(tmp_path, monkeypatch):
 # ------------------------------------------------------------------------------------------------ review fixes (Sol, build 487a87596)
 def smoke_harness(monkeypatch, tmp_path, first, ext):
     """cmd_smoke with the archive, per-game gates and pair checks stubbed (each tested on its own above): the smoke's
-    own list, live H2 and receipt logic over two machines' fake outs. Returns run(lists, games, outs) -> (exit, receipt
-    written)."""
+    own list, finalization, live H2 and receipt logic over two machines' fake outs, one out per (machine, list file).
+    Returns run(lists, games, finalized=True) -> (exit code, receipt written)."""
     import round29_check as C
     monkeypatch.setattr(C, "resolve", lambda p: Path(p))
     monkeypatch.setattr(C, "rel", lambda p: str(p))
@@ -1913,21 +1939,32 @@ def smoke_harness(monkeypatch, tmp_path, first, ext):
                         {key: g for key, g in state["games"].items() if key in want})
     n = [0]
 
-    def run(lists, games, outs=None):
+    def run(lists, games, finalized=True):
         n[0] += 1
-        files = []
+        files, state["outs"], side = [], {}, {"mac": [], "linux": []}
         for i, ls in enumerate(lists):
             f = tmp_path / f"run{n[0]}_list{i}.txt"
             f.write_text("".join(f"shop13c_s{k}+ov2 {d}\n" for k, d in ls))
             files.append(f)
-        shas = [hashlib.sha256(f.read_bytes()).hexdigest() for f in files]
-        man = {"deals": {"file_sha256": shas[0]}, "inputs": {"h2_check": "1"}}
-        state["outs"] = outs or {m: {"path": m, "sha256": m[0] * 64, "plat": m, "manifest": man, "ckpt": [],
-                                     "doc": {"results": []}} for m in ("mac", "linux")}
+            sha = hashlib.sha256(f.read_bytes()).hexdigest()
+            per = {f"shop13c_s{k}+ov2": [d for kk, d in ls if kk == k] for k in (1, 2, 3)}
+            for m in side:
+                o = tmp_path / f"run{n[0]}_{m}_{i}"
+                o.mkdir()
+                (o / "results.json.gz").write_bytes(f"{m}{i}".encode())
+                gz = hashlib.sha256(f"{m}{i}".encode()).hexdigest()
+                man = {"deals": {"file_sha256": sha, "list_sha256": f"lists{i}", "lists": per}, "arms": [TREAT],
+                       "inputs": {"h2_check": "1"}}
+                if finalized:
+                    (o / "finalized.json").write_text(json.dumps({"results.json": {"gz_sha256": gz}, "list_file": {
+                        "file_sha256": sha, "list_sha256": f"lists{i}", "pairs": len(ls)}}))
+                state["outs"][str(o)] = {"path": str(o), "sha256": gz, "plat": m, "manifest": man, "ckpt": [],
+                                         "doc": {"results": []}}
+                side[m].append(str(o))
         state["games"] = games
         out = tmp_path / f"smoke{n[0]}.json"
-        code = C.main(["smoke", "--pins", str(pins), "--list", *map(str, files), "--treatment", "mac", "--other",
-                       "linux", "--build-head", "a" * 40, "--out", str(out)])
+        code = C.main(["smoke", "--pins", str(pins), "--list", *map(str, files), "--treatment", *side["mac"],
+                       "--other", *side["linux"], "--build-head", "a" * 40, "--out", str(out)])
         return code, C.receipt_path(out).exists()
     return run
 
@@ -2049,3 +2086,46 @@ def test_f_rows_are_bound_to_the_executed_actions():
     for edit in (late, slot99, type5, no_discard_left, collide, dropped):
         pre, hon = broken(edit)
         assert pre and hon, edit.__name__
+
+
+def test_round29_finalization_needs_the_raw_list_and_keeps_its_evidence(tmp_path):
+    """Must-fix 5: a Round 29 list output is finalized only with its committed list (missing or changed raw list
+    refused); finalized.json keeps the list evidence that round29_check reads back."""
+    import finalize_panel as fp
+    lists = {S1: [964000, 965010], S2: [], AGENTS3[2]: [964500]}
+    o, f = list_out(tmp_path / "none", lists, tag={"round29": "smoke"})
+    with pytest.raises(SystemExit, match="--list"):
+        fp.finalize(o)
+    o, f = list_out(tmp_path / "changed", lists, tag={"round29": "smoke"})
+    f.write_text(f.read_text() + f"{S2} 964001\n")
+    with pytest.raises(SystemExit):
+        fp.finalize(o, f)
+    o, f = list_out(tmp_path / "good", lists, tag={"round29": "smoke"})
+    rec = fp.finalize(o, f)
+    assert rec[fp.LIST_KEY] == {"file_sha256": hashlib.sha256(f.read_bytes()).hexdigest(),
+                                "list_sha256": json.loads((o / "manifest.json").read_text())["deals"]["list_sha256"],
+                                "pairs": 3}
+    assert json.loads((o / "finalized.json").read_text())[fp.LIST_KEY] == rec[fp.LIST_KEY]
+
+
+def test_smoke_lists_are_the_initial_list_or_initial_plus_the_whole_needed_extension(monkeypatch, tmp_path):
+    """Must-fix 5 in the checker: the smoke receipt needs exactly the initial list, or the initial list plus the
+    entire ranked extension when the initial games lacked coverage; an unsolicited or partial extension, a pair
+    repeated across list files and an unfinalized out (no raw-list evidence or read-back) get no receipt."""
+    first = {1: [964001, 964002], 2: [964003], 3: [964004]}
+    ext = {1: [964005], 2: [964006], 3: []}
+    run = smoke_harness(monkeypatch, tmp_path, first, ext)
+    p1 = [(k, d) for k, v in first.items() for d in v]
+    p2 = [(k, d) for k, v in ext.items() for d in v]
+    cov = {**covered_games(p2), **covered_games(p1)}                   # the initial games alone are covered
+    assert run([p1], cov) == (0, True)
+    assert run([p1], cov, finalized=False) == (1, False)
+    assert run([p1, p2], cov) == (1, False)                           # the initial games were covered: unsolicited
+    bosses = sorted(L.pv.GATED_BOSSES)                                 # coverage only with the extension (M non-empty)
+    need = {key: {"lh_log": [_lh(100, 4, bosses[i], 1, True, m_size=0, seeds=40, h2_boards=40)]}
+            for i, key in enumerate(p1)}
+    need.update({key: {"lh_log": [_lh(100, 4, "bl_mark", 1, True, m_size=1, seeds=40, h2_boards=40)]} for key in p2})
+    assert run([p1], need)[1] is False                                 # the initial games alone lack coverage
+    assert run([p1, p2], need) == (0, True)
+    assert run([p1, p2[:1]], need) == (1, False)                       # a partial extension
+    assert run([p1, p2 + [p1[0]]], need) == (1, False)                 # a pair in two list files

@@ -1202,6 +1202,16 @@ ROUND29_VERDICT_TOOL, ROUND29_APPROVAL_KEY = "round29_check stageB", "round29_st
 ROUND29_N_MIN, ROUND29_N_STEP, ROUND29_N_AUTO, ROUND29_N_MAX = 600, 50, 1800, 2500
 ROUND29_STOPS = ("S1", "S2", "S3", "S4", "S5")
 ROUND29_H2_ROUTES = ("smoke",)                         # the live H2 debug check runs in the smoke only
+# The frozen lists (plan section 7; round29_check.py lists on the pinned Round 27 archive, committed under
+# notes/decisions/rust_port/round29/lists/): a smoke or Stage A launch plays one of these exact files, whatever sha256
+# the operator logs with it (review must-fix 5). The smoke's extension is played only after the initial list lacked
+# coverage (round29_check smoke enforces it and the whole extension).
+ROUND29_LIST_DIR = "notes/decisions/rust_port/round29/lists"
+ROUND29_LISTS = {"smoke": {"smoke.txt": "65014d390944631ecfed4461ff9fea1750b357c19af7bc2009e450539a4d845b",
+                           "smoke_ext.txt": "c5d97325242e3794bd8a28d519e4e7526c78823810bf65e5ee381ea78ddd3946"},
+                 "A": {"stageA_treatment.txt": "ace8db0680423a44ea17191464049b70e644102b1b6b2a1e7faf45831d849892",
+                       "stageA_rerun.txt": "570f30a57e850676f27d78e5662af420ff9e30a55c80c2e36c07ad6edc119650"}}
+ROUND29_A_LIST = {"LHF2RR78AOa4": "stageA_treatment.txt", "LH2RR78AOa4": "stageA_rerun.txt"}
 ROUND29_H2_ENV = "LHF_H2_CHECK"                        # = lhf_rule.H2_ENV (read here without importing lhf_rule)
 
 
@@ -1358,6 +1368,12 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
         got = hashlib.sha256(raw).hexdigest()
         if got != args.list_sha256:
             raise SystemExit(f"--lh-deal-list {args.lh_deal_list}: sha256 {got} is not the logged {args.list_sha256}")
+        if route in ROUND29_LISTS:                     # smoke and A: one of the frozen lists, by its bytes
+            names = {sha: n for n, sha in ROUND29_LISTS[route].items()}
+            if got not in names or (route == "A" and names[got] != ROUND29_A_LIST[arm]):
+                raise SystemExit(f"Round 29 route {route}: --lh-deal-list is not the frozen "
+                                 f"{ROUND29_A_LIST[arm] if route == 'A' else 'smoke or smoke extension'} list "
+                                 f"({ROUND29_LIST_DIR}; sha256 {got})")
         lists = read_deal_list(args.lh_deal_list, args.agents, allow_empty=True, text=raw.decode())
     elif args.lh_deal_list or args.list_sha256:
         raise SystemExit("Round 29 panel: the 300-deal range, no list")
@@ -1370,8 +1386,8 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
         raise SystemExit(f"Round 29 route {route}: deals in {rss.ROUND29_ROUTES[route]} only")
     if arm not in rss.ROUND29_ROUTE_ARMS[route]:
         raise SystemExit(f"Round 29 route {route}: arms {rss.ROUND29_ROUTE_ARMS[route]} only")
-    if route == "A":
-        receipt("smoke")                               # Stage A requires the passed smoke receipt
+    if route == "A":                                   # Stage A requires the passed smoke receipt of the frozen list
+        receipt("smoke", list_sha256=ROUND29_LISTS["smoke"]["smoke.txt"])
     elif route == "B":
         sz = round29_doc(args.round29_sizing, args.round29_sizing_sha256, "Stage B (the Stage A sizing record)")
         n = round29_n(sz, head)

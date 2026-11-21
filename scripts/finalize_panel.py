@@ -9,7 +9,7 @@ Run this at close-out, after the panel finished and was recorded, never while it
 For each OUT it checks that results.json covers every job's deals once each (offset..offset+n-1; for a list output,
 Round 29 plan section 10, exactly the pinned manifest's (copy, arm, deal) pairs, counted with multiplicity, in the
 results and in the checkpoints, the manifest's list hashes checked, and with `--list FILE` that file's bytes and
-parse), then writes
+parse; a Round 29 output needs `--list` and keeps that evidence in finalized.json under `list_file`), then writes
 results.json.gz and ckpt/<job>.jsonl.gz (gzip level 9, mtime 0, so the same input gives the same bytes), reads each
 back and checks the sha256 of the decompressed bytes, records the original sha256 and size in OUT/finalized.json, and
 only then removes the uncompressed file. `rust_shop_panel.py --record-from` reads results.json.gz too.
@@ -26,6 +26,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from raw_files import gzip_verified, read_bytes  # noqa: E402
 
 
+LIST_KEY = "list_file"                                 # finalized.json: the raw-list evidence, not a compressed file
+
+
 def check_complete(data: dict, label: str) -> None:
     """Every job in results.json plays deals offset..offset+n-1 once each."""
     lo, n = data.get("seed_offset"), data.get("n")
@@ -37,11 +40,12 @@ def check_complete(data: dict, label: str) -> None:
             raise SystemExit(f"{label}: {r.get('agent')} {r.get('arm')} does not cover deals {lo}..{lo + n - 1} once each")
 
 
-def list_pairs(out: Path, data: dict, list_file: Path | None = None) -> None:
+def list_pairs(out: Path, data: dict, list_file: Path | None = None) -> dict | None:
     """A list output (results.json `seed_offset` None): the expected (copy, arm, deal) pairs from the pinned manifest's
     verified lists equal the results' pairs and the checkpoints' pairs exactly, multiplicity included; the manifest's
     list hash equals its lists and the results' `deal_list_sha256`; `list_file` (the committed list) hashes to the
-    manifest's `file_sha256` and parses to its lists."""
+    manifest's `file_sha256` and parses to its lists. A Round 29 output (manifest tag `round29`) needs `list_file`.
+    Returns the raw-list evidence finalized.json keeps ({file_sha256, list_sha256, pairs}), None without a file."""
     import hashlib
     from collections import Counter
     label = str(out)
@@ -57,6 +61,8 @@ def list_pairs(out: Path, data: dict, list_file: Path | None = None) -> None:
     if sha != deals.get("list_sha256") or sha != data.get("deal_list_sha256"):
         raise SystemExit(f"{label}: the lists hash {sha}, manifest {deals.get('list_sha256')}, results "
                          f"{data.get('deal_list_sha256')}")
+    if list_file is None and "round29" in man:
+        raise SystemExit(f"{label}: a Round 29 list output is finalized with its committed list (--list FILE)")
     if list_file is not None:
         raw = Path(list_file).read_bytes()
         if hashlib.sha256(raw).hexdigest() != deals.get("file_sha256"):
@@ -87,6 +93,8 @@ def list_pairs(out: Path, data: dict, list_file: Path | None = None) -> None:
     if ck != want:
         raise SystemExit(f"{label}: checkpoint pairs differ from the pinned list ({sum(ck.values())} vs "
                          f"{sum(want.values())}; missing {sorted(want - ck)[:3]}, extra {sorted(ck - want)[:3]})")
+    return None if list_file is None else {"file_sha256": deals.get("file_sha256"), "list_sha256": sha,
+                                           "pairs": sum(want.values())}
 
 
 def fsync_dir(d: Path) -> None:
@@ -119,11 +127,15 @@ def finalize(out: Path, list_file: Path | None = None) -> dict:
     if not res.exists() and not (out / "results.json.gz").exists():
         raise SystemExit(f"{out}: no results.json or results.json.gz (the panel did not finish)")
     data = json.loads(read_bytes(res))
+    evidence = None
     if data.get("seed_offset") is None and "deal_list_sha256" in data:
-        list_pairs(out, data, list_file)               # a list output (Round 27 / 28 / 29 lists)
+        evidence = list_pairs(out, data, list_file)    # a list output (Round 27 / 28 / 29 lists)
     else:
         check_complete(data, str(res))
     record = json.loads((out / "finalized.json").read_text()) if (out / "finalized.json").exists() else {}
+    if evidence is not None:                           # the raw list checked (round29_check reads it back)
+        record[LIST_KEY] = evidence
+        write_record(out, record)
     for f in [res] + sorted((out / "ckpt").glob("*.jsonl")):
         if not f.exists():
             continue
@@ -148,7 +160,7 @@ def main() -> None:
     if a.list is not None and len(a.out) != 1:
         raise SystemExit("--list names the list of one OUT")
     for out in a.out:
-        rec = finalize(out, a.list)
+        rec = {k: v for k, v in finalize(out, a.list).items() if k != LIST_KEY}
         raw = sum(v["bytes"] for v in rec.values())
         gz = sum(v["gz_bytes"] for v in rec.values())
         print(f"{out}: {len(rec)} files, {raw / 1e6:.1f} MB -> {gz / 1e6:.1f} MB")

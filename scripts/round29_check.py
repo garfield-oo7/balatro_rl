@@ -1050,6 +1050,30 @@ def h2_failures(label: str, outs: list[dict], games: dict) -> list[str]:
     return bad
 
 
+def finalized_failures(o: dict) -> list[str]:
+    """A smoke out's finalization (plan section 10, review must-fix 5): finalize_panel.py OUT --list FILE ran on it, so
+    finalized.json holds the raw-list evidence for the list its manifest pinned (file sha256, lists hash, pairs) and the
+    compressed read-back of results.json (the bytes read here) and of every checkpoint read here."""
+    import finalize_panel as fp
+    p = resolve(o["path"])
+    f = p / "finalized.json"
+    if not f.exists() or (p / "results.json").exists():
+        return [f"{o['path']}: not finalized (finalize_panel.py OUT --list FILE, then the compressed results)"]
+    rec, deals = json.loads(f.read_text()), o["manifest"].get("deals") or {}
+    bad, ev = [], rec.get(fp.LIST_KEY) or {}
+    n = sum(len(v) for v in (deals.get("lists") or {}).values()) * len(o["manifest"].get("arms") or [])
+    if (ev.get("file_sha256"), ev.get("list_sha256"), ev.get("pairs")) != (deals.get("file_sha256"),
+                                                                          deals.get("list_sha256"), n):
+        bad.append(f"{o['path']}: finalized.json lacks the raw-list evidence of its pinned list ({ev})")
+    if (rec.get("results.json") or {}).get("gz_sha256") != o["sha256"]:
+        bad.append(f"{o['path']}: the results read here are not the finalized, read-back results.json.gz")
+    for ck in o["ckpt"]:
+        name = Path(ck).name
+        if not name.endswith(".gz") or (rec.get(f"ckpt/{name[:-3]}") or {}).get("gz_sha256") != sha256_file(ck):
+            bad.append(f"{o['path']}: checkpoint {name} is not a finalized, read-back copy")
+    return bad
+
+
 def coverage(treat: dict) -> dict:
     """Section 7: a scored hidden-path decision (no shortcut) at each of the four bosses, and one with M non-empty."""
     rows = [x for g in treat.values() for x in f_rows(g) if x.get("path") == "hidden" and not x.get("shortcut")]
@@ -1067,23 +1091,27 @@ def cmd_smoke(a) -> int:
     ref, gates = smoke_world(a.pins, archive)[0], new_gates()
     gates["complete"] += smoke_world(a.pins, archive)[1]
     first, ext = smoke_lists(ref)
-    parsed, shas = {k: [] for k in COPIES}, []
-    for f in a.list:
+    parsed, shas, kinds, seen = {k: [] for k in COPIES}, {}, [], collections.Counter()
+    for f in a.list:                                   # each file: the whole initial list or the whole extension
         p, sha = parse_list(f)
-        shas.append(sha)
+        kind = "initial" if keyset(p) == keyset(first) else "extension" if keyset(p) == keyset(ext) else None
+        kinds.append(kind)
+        shas[kind or f"unmatched_{len(kinds)}"] = sha
+        seen.update(keyset(p))
         for k in COPIES:
             parsed[k] += p[k]
-    allowed = keyset(first) | keyset(ext)
-    if not keyset(first) <= keyset(parsed) or not keyset(parsed) <= allowed:
-        gates["complete"] += set_failures("smoke lists vs the hash rule (initial, optional extension)", keyset(first),
-                                          keyset(parsed) & keyset(first)) + \
-            [f"smoke lists hold pairs outside the hash rule: {sorted(keyset(parsed) - allowed)[:5]}"] * \
-            bool(keyset(parsed) - allowed)
+    if sorted(map(str, kinds)) not in (["initial"], ["extension", "initial"]):
+        gates["complete"].append(f"smoke lists {kinds}: the initial list alone, or it and the entire ranked extension "
+                                 f"(section 7's hash rule)")
+    if rep := sorted(x for x, m in seen.items() if m > 1):
+        gates["complete"].append(f"smoke list files repeat pairs {rep[:5]}")
     outs, others = [read_out(x) for x in a.treatment], [read_out(x) for x in a.other]
     for side in (outs, others):
         files = {(o["manifest"].get("deals") or {}).get("file_sha256") for o in side}
-        if files - set(shas):
-            gates["complete"].append(f"outs played list files {sorted(files - set(shas))} not given in --list")
+        if files - set(shas.values()):
+            gates["complete"].append(f"outs played list files {sorted(files - set(shas.values()))} not given in --list")
+        for o in side:                                 # the production list route: finalized with its raw list
+            gates["complete"] += finalized_failures(o)
     treat = arm_checks(outs, TREAT, keyset(parsed), a.build_head, "smoke", gates)
     other = arm_checks(others, TREAT, keyset(parsed), a.build_head, "smoke", gates)
     if {out_platform(o) for o in outs} & {out_platform(o) for o in others} or \
@@ -1097,11 +1125,13 @@ def cmd_smoke(a) -> int:
     gates["honesty"] += h2_failures(f"live H2 on {out_platform(outs[0]) if outs else '-'}", outs, treat) + \
         h2_failures(f"live H2 on {out_platform(others[0]) if others else '-'}", others, other)
     cov = coverage(treat)
+    if "extension" in kinds and coverage({x: g for x, g in treat.items() if x in keyset(first)})["covered"]:
+        gates["complete"].append("the ranked extension was played although the initial list's games were covered")
     status = status_of(gates)
     secs = ckpt_seconds([f for o in outs for f in o["ckpt"]])
     doc = {"tool": "round29_check smoke", "status": status, "gates": {g: not v for g, v in gates.items()},
            "gate_failures": gates, "pair_stats": dict(stats), "coverage": cov, "lists": shas,
-           "extension_needed": not cov["covered"] and keyset(parsed) == keyset(first),
+           "extension_needed": not cov["covered"] and kinds == ["initial"],
            "platforms": {"treatment": out_platform(outs[0]) if outs else None,
                          "other": out_platform(others[0]) if others else None},
            "measures": lhf_measures(treat) if status == PASS else None,
@@ -1111,7 +1141,8 @@ def cmd_smoke(a) -> int:
                                          f"smoke: {status}{'' if cov['covered'] else ' (coverage MISSING)'} -> {a.out}"]))
     if status != PASS or not cov["covered"]:
         return 1
-    write_receipt("smoke", a.out, a.build_head, {"list_sha256": shas[0]}, outs + others, {"pins": sha256_file(resolve(a.pins))})
+    write_receipt("smoke", a.out, a.build_head, {"list_sha256": shas["initial"], "extension_sha256": shas.get("extension", "")},
+                  outs + others, {"pins": sha256_file(resolve(a.pins))})
     return 0
 
 
