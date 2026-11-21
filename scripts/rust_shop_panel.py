@@ -1198,6 +1198,11 @@ ROUND29_VERDICT_TOOL, ROUND29_APPROVAL_KEY = "round29_check stageB", "round29_st
 ROUND29_N_MIN, ROUND29_N_STEP, ROUND29_N_AUTO, ROUND29_N_MAX = 600, 50, 1800, 2500
 ROUND29_STOPS = ("S1", "S2", "S3", "S4", "S5")
 ROUND29_H2_ROUTES = ("smoke",)                         # the live H2 debug check runs in the smoke only
+ROUND29_H2_ENV = "LHF_H2_CHECK"                        # = lhf_rule.H2_ENV (read here without importing lhf_rule)
+
+
+def round29_h2() -> bool:
+    return os.environ.get(ROUND29_H2_ENV) == "1"
 
 
 def round29_doc(path: str | None, sha: str | None, what: str) -> dict:
@@ -1285,7 +1290,6 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
     workers in rust_scripted_shop.ROUND29_ADMISSION_ENV. Returns the parsed list, or None for the panel's range."""
     import hashlib
 
-    import lhf_rule
     import rust_scripted_shop as rss
     from balatro_wrappers import engine_provenance
     if args.record_from:                               # the descriptive panel's export after HELPS (no game)
@@ -1314,8 +1318,6 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
     route = args.round29_production or ("panel" if (args.round29_verdict or args.round29_verdict_sha256) else None)
     if route is None:
         raise SystemExit("Round 29: name the route: --round29-production smoke|A|B, or the panel's HELPS verdict")
-    if lhf_rule.h2_check_enabled() and route not in ROUND29_H2_ROUTES:
-        raise SystemExit(f"Round 29: {lhf_rule.H2_ENV}=1 (the live H2 debug check) is for the smoke only, not {route}")
     stray = {"smoke": ("sizing", "schedule", "approval", "verdict", "receipt"), "A": ("sizing", "schedule", "approval",
                                                                                      "verdict"),
              "B": ("verdict",), "panel": ("sizing", "schedule", "approval")}[route]
@@ -1376,6 +1378,9 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
         receipt("helps", verdict_sha256=args.round29_verdict_sha256)
         if not lhf or sorted(args.agents) != list(ROUND29_AGENTS) or (args.seed_offset, args.seeds) != (100000, 300):
             raise SystemExit(f"Round 29 panel: {rss.ROUND29_ARMS[1]} x {ROUND29_AGENTS} on 100000 + 300 only")
+    if round29_h2() != (route in ROUND29_H2_ROUTES):
+        raise SystemExit(f"Round 29: the live H2 debug check ({ROUND29_H2_ENV}=1) runs in the smoke and only there "
+                         f"(route {route}, check {'on' if round29_h2() else 'off'})")
     adm = {"route": route, "pairs": {arm: {a: [int(x) for x in v] for a, v in per.items() if v}}}
     os.environ[rss.ROUND29_ADMISSION_ENV] = json.dumps(adm, sort_keys=True)
     return lists
@@ -1420,7 +1425,7 @@ def round29_manifest(out: Path, args, lists: dict | None) -> None:
     adm = os.environ.get(rss.ROUND29_ADMISSION_ENV, "")
     tag = {"round29": json.loads(adm)["route"] if adm else "",
            "admission_sha256": hashlib.sha256(adm.encode()).hexdigest() if adm else "",
-           "inputs": {"list_sha256": args.list_sha256 or "",
+           "inputs": {"list_sha256": args.list_sha256 or "", "h2_check": "1" if round29_h2() else "0",
                       **{f"{x}_sha256": getattr(args, f"round29_{x}_sha256") or ""
                          for x in ("receipt", "sizing", "schedule", "approval", "verdict")}}}
     round27_manifest(out, args, lists, want_head=args.round29_head, tag=tag, label="Round 29",

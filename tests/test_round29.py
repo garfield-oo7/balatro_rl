@@ -841,16 +841,42 @@ def test_h2_both_paths_import_synthetic_ids_above_the_live_counter(scorer_inputs
     assert int(snapshot(r2)["sim"]["next_sort_id"]) == nid2 and int(snapshot(r)["sim"]["next_sort_id"]) == nid
 
 
-def test_live_h2_check_on_and_off_play_the_same(monkeypatch):
-    """The smoke's live H2 check (LHF_H2_CHECK=1) checks every board and changes nothing in play."""
-    r = route_state("bl_mark", chips=300, edit=short_round)
+@pytest.mark.parametrize("path", ["hidden", "plain"])
+def test_live_h2_check_on_and_off_play_the_same(path, monkeypatch):
+    """The smoke's live H2 check (LHF_H2_CHECK=1) checks the final board of every Scorer build (the row's `h2_boards`
+    equals its `seeds`; 0 with the check off) and changes nothing else in play."""
+    r = route_state("bl_mark", chips=300, edit=short_round) if path == "hidden" else plain_fixture()
     off = lhf_decide(r)
     monkeypatch.setenv(L.H2_ENV, "1")
-    n0 = L._H2["checked"]
     on = lhf_decide(r)
-    assert L._H2["checked"] > n0 and L._H2["forbidden"] is None
-    for part in ("pub", "action", "row", "k"):
+    assert L._H2["forbidden"] is None and L._H2["active"] is None and on["f"]["path"] == path
+    assert off["row"]["h2_boards"] == 0 and on["row"]["h2_boards"] == on["row"]["seeds"] > 0
+    for part in ("pub", "action", "k"):
         assert on[part] == off[part]
+    assert {k: v for k, v in on["row"].items() if k != "h2_boards"} == {k: v for k, v in off["row"].items()
+                                                                         if k != "h2_boards"}
+
+
+def test_live_h2_check_catches_a_bad_plain_swap_descendant(monkeypatch):
+    """Must-fix 2: the plain path's root is valid but a later swap-model node carries a live draw-pile card (in its
+    discard pile; the board still imports); the live check on the scorer's own imports stops the decision."""
+    import rust_baselines as rb
+    r = plain_fixture()
+    raw = snapshot(r)["areas"]["deck"][0]                        # a live hidden card (its sort id is a live id)
+    orig, calls = rb.DecisionLive.node, []
+
+    def node(self, hand):
+        h = orig(self, hand)
+        calls.append(1)
+        if len(calls) > 1:
+            d = h.game._d
+            d["areas"]["discard"] = list(d["areas"]["discard"]) + [copy.deepcopy(raw)]
+        return h
+    monkeypatch.setattr(rb.DecisionLive, "node", node)
+    monkeypatch.setenv(L.H2_ENV, "1")
+    with pytest.raises(AssertionError, match="live H2"):
+        lhf_decide(r)
+    assert len(calls) > 1
 
 
 def test_tracker_fails_closed_when_the_hooks_did_not_observe_the_blind():
@@ -1090,7 +1116,8 @@ def test_cli_permission_table_and_refusals(cli):
           ((*pan, "--out", t / "o6", *head), AGENTS3),
           (("--arms", CTRL, "--seed-offset", 100000, "--seeds", 300), (S1,))]
     for argv, agents in ok:
-        assert cli(*argv, agents=agents) == "ok", argv
+        env = {L.H2_ENV: "1"} if "smoke" in argv else None              # the smoke runs with the live H2 check
+        assert cli(*argv, agents=agents, env=env) == "ok", argv
     bad = {
         "lhf_without_route": (("--arms", TREAT, "--seed-offset", 963000, "--seeds", 2), (S1,), {}),
         "smoke_control": (("--round29-production", "smoke", *li(_list(t, "smc.txt", [(S1, 964000)])), "--arms", CTRL,
@@ -1147,6 +1174,8 @@ def test_cli_permission_table_and_refusals(cli):
                         t / "b20", *head, *rc(r_chunk)), (S1,), {}),
         "unfrozen_copy": (("--round29-production", "smoke", *li(_list(t, "uf.txt", [("shop13c_s1", 964000)])),
                            "--arms", TREAT, "--out", t / "b21", *head), ("shop13c_s1",), {}),
+        "smoke_without_h2": (("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "b23", *head),
+                             (S1,), {}),
     }
     WHY = {"lhf_without_route": "plays only on a Round 29 route", "smoke_control": "arms ('LHF2RR78AOa4',) only",
            "smoke_list_hash": "sha256", "smoke_no_head": "--round29-head", "A_without_smoke_receipt": "smoke receipt",
@@ -1156,15 +1185,13 @@ def test_cli_permission_table_and_refusals(cli):
            "B_treatment_no_control_output": "chunk-control receipt", "B_beyond_N": "aligned 50-deal chunk",
            "B_wrong_machine": "not linux", "B_two_arms": "one arm per launch", "panel_not_helps": "verdict HELPS",
            "panel_no_receipt": "helps receipt", "with_round27_flag": "round27_production",
-           "with_round28_flag": "round28_head", "h2_off_smoke": "smoke only", "empty_list": "no deals",
-           "unfrozen_copy": "frozen copies"}
+           "with_round28_flag": "round28_head", "h2_off_smoke": "runs in the smoke and only there",
+           "empty_list": "no deals", "unfrozen_copy": "frozen copies", "smoke_without_h2": "runs in the smoke and only there"}
     for name, (argv, agents, kw) in bad.items():
         got = cli(*argv, agents=agents, **kw)
         assert WHY[name] in got, (name, got)
-    assert cli("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "o7", *head,
-               env={L.H2_ENV: "1"}) == "ok"                                    # the smoke's live H2 check
     assert cli("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "o8", *head,
-               env={rss.ROUND29_ADMISSION_ENV: "{}"}) != "ok"                   # a pre-set admission
+               env={rss.ROUND29_ADMISSION_ENV: "{}", L.H2_ENV: "1"}) != "ok"    # a pre-set admission
     big, sbig = sizing(t, n=1850)
     sch2 = schedule(t, n=1850)
     c2 = ("--round29-production", "B", "--round29-sizing", big, "--round29-sizing-sha256", sbig, "--round29-schedule",
@@ -1191,9 +1218,10 @@ def test_cli_manifest_admission_and_record_from_receipt(cli, monkeypatch):
     import os
     monkeypatch.setattr(rsp, "round29_manifest", spy)
     assert cli("--round29-production", "smoke", "--lh-deal-list", sm[0], "--list-sha256", sm[1], "--arms", TREAT,
-               "--out", t / "o1", "--round29-head", H) == "ok"
+               "--out", t / "o1", "--round29-head", H, env={L.H2_ENV: "1"}) == "ok"
     man = json.loads((t / "o1" / "manifest.json").read_text())
     assert man["round29"] == "smoke" and man["inputs"]["list_sha256"] == sm[1] and man["git"] == H
+    assert man["inputs"]["h2_check"] == "1" and rsp.ROUND29_H2_ENV == L.H2_ENV
     assert man["admission_sha256"] == hashlib.sha256(json.dumps(seen["adm"], sort_keys=True).encode()).hexdigest()
     assert seen["adm"] == {"route": "smoke", "pairs": {TREAT: {S1: [964000, 965010]}}}
     import round29_check as C                                          # the manifest the checker reads (the contract)
@@ -1474,7 +1502,7 @@ def _lh(step, ante, key, changed=0, f=False, **kw):
          "best_score": 10.0}
     if f:
         r.update(lhf=1, path="hidden", pool_size=40, m_size=0, n_cand=5, guard_mark=1, guard_order=1, mark=0,
-                 v_gap=0.1, shortcut="", n_face_down=3)
+                 v_gap=0.1, shortcut="", n_face_down=3, h2_boards=0)
     r.update(kw)
     return r
 
@@ -1858,3 +1886,68 @@ def test_checker_stage_b_readout_opens_the_panel_route(tmp_path, monkeypatch):
     assert (v["tool"], v["verdict"], v["build_head"]) == (rsp.ROUND29_VERDICT_TOOL, "HELPS", H)
     rp = C.receipt_path(out)
     rsp.round29_receipt(str(rp), sha(rp), "helps", H, verdict_sha256=sha(out))
+
+
+# ------------------------------------------------------------------------------------------------ review fixes (Sol, build 487a87596)
+def smoke_harness(monkeypatch, tmp_path, first, ext):
+    """cmd_smoke with the archive, per-game gates and pair checks stubbed (each tested on its own above): the smoke's
+    own list, live H2 and receipt logic over two machines' fake outs. Returns run(lists, games, outs) -> (exit, receipt
+    written)."""
+    import round29_check as C
+    monkeypatch.setattr(C, "resolve", lambda p: Path(p))
+    monkeypatch.setattr(C, "rel", lambda p: str(p))
+    monkeypatch.setattr(C, "smoke_world", lambda pins, archive: ({}, []))
+    monkeypatch.setattr(C, "smoke_lists", lambda ref: (first, ext))
+    monkeypatch.setattr(C, "pair_gates", lambda *a, **k: None)
+    monkeypatch.setattr(C, "end_to_end_failures", lambda *a, **k: [])
+    monkeypatch.setattr(C, "out_platform", lambda o: o["plat"])
+    pins = tmp_path / "pins.sha256"
+    pins.write_text("")
+    state = {}
+    monkeypatch.setattr(C, "read_out", lambda x: state["outs"][x])
+    monkeypatch.setattr(C, "arm_checks", lambda outs, arm, want, head, route, gates, inputs=None, platform=None:
+                        {key: g for key, g in state["games"].items() if key in want})
+    n = [0]
+
+    def run(lists, games, outs=None):
+        n[0] += 1
+        files = []
+        for i, ls in enumerate(lists):
+            f = tmp_path / f"run{n[0]}_list{i}.txt"
+            f.write_text("".join(f"shop13c_s{k}+ov2 {d}\n" for k, d in ls))
+            files.append(f)
+        shas = [hashlib.sha256(f.read_bytes()).hexdigest() for f in files]
+        man = {"deals": {"file_sha256": shas[0]}, "inputs": {"h2_check": "1"}}
+        state["outs"] = outs or {m: {"path": m, "sha256": m[0] * 64, "plat": m, "manifest": man, "ckpt": [],
+                                     "doc": {"results": []}} for m in ("mac", "linux")}
+        state["games"] = games
+        out = tmp_path / f"smoke{n[0]}.json"
+        code = C.main(["smoke", "--pins", str(pins), "--list", *map(str, files), "--treatment", "mac", "--other",
+                       "linux", "--build-head", "a" * 40, "--out", str(out)])
+        return code, C.receipt_path(out).exists()
+    return run
+
+
+def covered_games(keys, h2=True):
+    """Treatment games over `keys` whose scored hidden F rows cover the four bosses and M non-empty; `h2`: the rows
+    carry the live check's evidence (h2_boards = seeds)."""
+    bosses = sorted(L.pv.GATED_BOSSES)
+    out = {}
+    for i, key in enumerate(sorted(keys)):
+        b = bosses[i % len(bosses)]
+        out[key] = {"lh_log": [_lh(100, 4, b, 1, True, m_size=int(i == 0), seeds=40, h2_boards=40 if h2 else 0)]}
+    return out
+
+
+def test_smoke_receipt_needs_live_h2_evidence_on_both_machines(monkeypatch, tmp_path):
+    """Must-fix 2: otherwise matching, covered outs issue the smoke receipt only when both machines ran with the live
+    H2 check on (manifest) and their F rows checked every Scorer build."""
+    first = {1: [964001, 964002], 2: [964003], 3: [964004]}
+    run = smoke_harness(monkeypatch, tmp_path, first, {1: [964005], 2: [], 3: []})
+    pairs = [(k, d) for k, v in first.items() for d in v]
+    assert run([pairs], covered_games(pairs)) == (0, True)
+    assert run([pairs], covered_games(pairs, h2=False)) == (1, False)
+    import round29_check as C                                        # per row: on in the smoke, off elsewhere
+    g = {**covered_games(pairs)[(1, 964001)], "arm": C.TREAT, "row": {}}
+    assert not any("live H2" in x for x in C.honesty_failures("x", g, True))
+    assert any("live H2" in x for x in C.honesty_failures("x", g, False))

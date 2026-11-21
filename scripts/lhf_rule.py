@@ -27,7 +27,8 @@ of the public key) with synthetic ids allocated from the live `sim.next_sort_id`
 v2's procedure on a canonical public snapshot (deck from Pi in key order, synthetic ids), with the terminal rule.
 
 **Logging (3.7).** F decision rows carry `lhf`=1, `path`, `n_face_down`, `pool_size`, `m_size`, `n_cand`, `seeds`,
-`guard_mark`, `guard_order`, `v_gap`; step-asides are rows of kind `row`=`lhf_aside` with `reason`. LH v2's columns,
+`guard_mark`, `guard_order`, `v_gap`, `h2_boards` (boards the live H2 check verified: every Scorer build's import in the smoke, 0
+with the check off); step-asides are rows of kind `row`=`lhf_aside` with `reason`. LH v2's columns,
 counts keys and `lh_*` fields are unchanged; per-game `lhf_*` fields are added for this arm only.
 """
 from __future__ import annotations
@@ -489,6 +490,7 @@ class World:
             raise AssertionError(f"LHF: board card ids not unique or not below the preview counter {self.counter}")
         if _H2["forbidden"] is not None:
             h2_board_check([c.source for c in hand] + areas["deck"] + areas["discard"], self.registry, pub, d)
+            _H2["active"] = (self.registry, self.counter)  # what the scorer's import of this board is checked against
         if self.capture is not None:
             self.capture.append({"hand": [c.source for c in hand], "deck": list(areas["deck"]),
                                  "discard": list(areas["discard"]), "play": list(areas["play"]), "board": d})
@@ -677,6 +679,7 @@ def canonical_snapshot(pub: dict[str, Any]) -> tuple[dict[str, Any], dict[int, d
     if _H2["forbidden"] is not None:
         h2_board_check(hand + deck + known, {**{int(c["sort_id"]): c for c in hand}, **{int(c["sort_id"]): c
                                                                                        for c in deck + known}}, pub, v)
+        _H2["active"] = (reg, nid)                     # every board the plain path scores (root and swap descendants)
     return v, reg
 
 
@@ -762,15 +765,21 @@ class LHFHand(lhr.LookaheadHandV2Var):
         self.last_pub = pub
         play, disc = offered(table, mask, forced)
         hidden = pub["n_face_down"] > 0 or pub["m_size"] > 0
-        if h2_check_enabled():                         # the debug check alone reads the live ids it must not meet
+        h2 = h2_check_enabled()
+        if h2:                                         # the debug check alone reads the live ids it must not meet
             a = d["areas"]
             _H2["forbidden"] = {int(c["sort_id"]) for c in a["deck"] + (a.get("discard") or [])} | \
                 {int(c["sort_id"]) for c in a["hand"] if c.get("facing") == "back"}
+        n0 = _H2["checked"]
         try:
-            out, info, used = self._decide(pub, k, game, play, disc, hidden)
+            with h2_scorer_hook(h2):
+                out, info, used = self._decide(pub, k, game, play, disc, hidden)
         finally:
-            _H2["forbidden"] = None
+            _H2["forbidden"] = _H2["active"] = None
         assert used["used"] < lhr.SEED_SPAN, f"LHF: {used['used']} preview seeds in one decision (span {lhr.SEED_SPAN})"
+        info["h2_boards"] = _H2["checked"] - n0
+        if h2 and info["h2_boards"] != used["used"]:  # every Scorer build (one board import each) was checked
+            raise AssertionError(f"LHF live H2: {info['h2_boards']} boards checked, {used['used']} Scorer builds")
         self.seeds_used = used["used"]
         self.last_options = [(("f", ()), info["best_value"])] if info["best_value"] >= 0 else []
         self.last_best = ((), info.get("best_score", -1.0))
@@ -797,7 +806,7 @@ class LHFHand(lhr.LookaheadHandV2Var):
         self.lhf_counts[f["path"]] += 1
         self.log[-1].update(lhf=1, path=f["path"], pool_size=len(pub["pool"]), m_size=pub["m_size"],
                             n_cand=f["n_cand"], guard_mark=int(pub["guard_mark"]), guard_order=int(pub["guard_order"]),
-                            mark=int(pub["mark"]), v_gap=f["v_gap"], shortcut=f["shortcut"])
+                            mark=int(pub["mark"]), v_gap=f["v_gap"], shortcut=f["shortcut"], h2_boards=f["h2_boards"])
 
     def note_aside(self, seed: int, step: int, k: int, d: dict) -> None:
         """An `lhf_aside` row: a step-aside at an F decision (the network's choice stands)."""
@@ -814,7 +823,49 @@ def h2_check_enabled() -> bool:
     return os.environ.get(H2_ENV) == "1"
 
 
-_H2: dict[str, Any] = {"forbidden": None, "checked": 0}
+_H2: dict[str, Any] = {"forbidden": None, "active": None, "checked": 0}
+
+
+class h2_scorer_hook:
+    """With the live H2 check on, every board `rust_score.Scorer` imports during this F decision (its `_edited_dict`
+    result: the final areas after any swap) goes through `h2_scorer_check`; whatever method was there is restored."""
+
+    def __init__(self, on: bool) -> None:
+        self.on, self.orig = on, None
+
+    def __enter__(self) -> None:
+        if self.on:
+            import rust_score as rs
+            self.orig = orig = rs.Scorer._edited_dict
+
+            def checked(scorer, g, hand):
+                d = orig(scorer, g, hand)
+                h2_scorer_check(d)
+                return d
+            rs.Scorer._edited_dict = checked
+
+    def __exit__(self, *exc) -> None:
+        if self.on:
+            import rust_score as rs
+            rs.Scorer._edited_dict = self.orig
+
+
+def h2_scorer_check(d: dict[str, Any]) -> None:
+    """The live H2 check on a board the scorer imports: its playing cards are exactly the active board model's cards
+    (by id and by value: a face-up card's own scrubbed dict or a stand-in), ids unique, none a live hidden id, the
+    board's counter the model's and above every id. Counts the boards checked."""
+    if _H2["active"] is None:
+        raise AssertionError("LHF live H2: the scorer imported a board no F board model prepared")
+    reg, counter = _H2["active"]
+    cards = [c for a in PLAYING for c in d["areas"].get(a) or []]
+    got = [int(c["sort_id"]) for c in cards]
+    bad = [c for c in cards if int(c["sort_id"]) not in reg or
+           json.dumps(c, sort_keys=True) != json.dumps(reg[int(c["sort_id"])], sort_keys=True)]
+    if bad or len(got) != len(set(got)) or set(got) & _H2["forbidden"] or d["sim"]["next_sort_id"] != counter or \
+            counter <= max(got, default=-1):
+        raise AssertionError(f"LHF live H2: the scorer's board fails provenance ({len(bad)} foreign cards, ids "
+                             f"{sorted(set(got) & _H2['forbidden'])[:3]} live hidden)")
+    _H2["checked"] += 1
 
 
 def h2_board_check(cards: list[dict], registry: dict[int, dict], pub: dict[str, Any], board: dict[str, Any]) -> None:
@@ -830,4 +881,3 @@ def h2_board_check(cards: list[dict], registry: dict[int, dict], pub: dict[str, 
     if bad or len(got) != len(set(got)) or set(got) & _H2["forbidden"] or \
             board["sim"]["next_sort_id"] <= max(got, default=-1):
         raise AssertionError(f"LHF live H2: provenance failure on a board ({len(bad)} foreign cards)")
-    _H2["checked"] += 1

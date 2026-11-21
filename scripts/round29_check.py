@@ -123,7 +123,8 @@ SLOTS = ("Small", "Big", "Boss")
 LH_STRIP = ("lh_decisions", "lh_replaced", "lh_face_down", "lh_stepped_aside", "lh_draw_checked", "lh_draw_back",
             "lh_draw_front")
 LHF_FIELDS = ("lhf_decisions", "lhf_hidden", "lhf_plain", "lhf_asides", "lhf_live_checks")
-LHF_ROW_KEYS = ("lhf", "path", "pool_size", "m_size", "n_cand", "guard_mark", "guard_order", "mark", "v_gap", "shortcut")
+LHF_ROW_KEYS = ("lhf", "path", "pool_size", "m_size", "n_cand", "guard_mark", "guard_order", "mark", "v_gap", "shortcut",
+                "h2_boards")
 ASIDE_KEYS = ("row", "seed", "step", "k", "ante", "blind_key", "reason", "n_face_down", "n_hand")
 ASIDE_REASONS = ("gate_j", "suppressed")
 ENTRY = ("blind_no", "ante", "slot", "blind_index", "blind_key", "boss", "target", "entry_step", "entry_dollars",
@@ -375,10 +376,11 @@ def game_failures(lab: str, game: dict, k: int, d: int) -> list[str]:
     return bad
 
 
-def honesty_failures(lab: str, game: dict) -> list[str]:
+def honesty_failures(lab: str, game: dict, h2: bool = False) -> list[str]:
     """Gate `honesty` (3.7): the treatment's F rows and aside rows in scope with exactly the declared keys (no hidden
     identity can ride in another key), paths consistent, the lhf_* counters reconcile with the rows and the live checks
-    equal the F rows; the control carries no LHF trace."""
+    equal the F rows; the live H2 evidence: with `h2` (the smoke) every F row's `h2_boards` equals its Scorer builds
+    (`seeds`, at least one), else 0; the control carries no LHF trace."""
     r, bad = game["row"], []
     fr, ar = f_rows(game), aside_rows(game)
     if game.get("arm") != TREAT:
@@ -397,6 +399,10 @@ def honesty_failures(lab: str, game: dict) -> list[str]:
         if x.get("path") not in ("hidden", "plain") or (x.get("path") == "hidden") != hidden:
             bad.append(f"{lab}: F row at step {x.get('step')} path {x.get('path')!r} with {x.get('n_face_down')} face "
                        f"down and M {x.get('m_size')}")
+        want_h2 = _i(x.get("seeds"), -1) if h2 else 0
+        if _i(x.get("h2_boards"), -1) != want_h2 or (h2 and want_h2 < 1):
+            bad.append(f"{lab}: F row at step {x.get('step')} has live H2 boards {x.get('h2_boards')!r}, expected "
+                       f"{want_h2} ({'the smoke checks every Scorer build' if h2 else 'the check is off'})")
     for x in ar:
         if set(x) != set(ASIDE_KEYS) or x.get("reason") not in ASIDE_REASONS or x.get("blind_key") not in GATED or \
                 _i(x.get("ante")) not in F_ANTES:
@@ -490,6 +496,8 @@ def arm_checks(outs: list[dict], arm: str, want: set, head: str, route: str, gat
                inputs: dict | None = None, platform: str | None = None) -> dict:
     """complete, streams, pins and each game's accounting and honesty for one arm's outs against the expected
     (copy, deal) set `want`; returns {(copy, deal): game}. `platform`: the machine the outs must have run on."""
+    h2 = route == "smoke"                              # the live H2 check: on in the smoke only, recorded in the manifest
+    inputs = {**(inputs or {}), "h2_check": "1" if h2 else "0"}
     jobs = out_jobs(outs)
     games, dup = r28.games_of(jobs, arm)
     gates["complete"] += dup + r28.other_arm_failures(outs, arm)
@@ -506,7 +514,7 @@ def arm_checks(outs: list[dict], arm: str, want: set, head: str, route: str, gat
         for (k, d) in sorted(want & set(games)):
             lab = f"copy {k} {arm} deal {d}"
             gates["accounting"] += game_failures(lab, games[(k, d)], k, d)
-            gates["honesty"] += honesty_failures(lab, games[(k, d)])
+            gates["honesty"] += honesty_failures(lab, games[(k, d)], h2)
     return games
 
 
@@ -934,6 +942,18 @@ def cmd_lists(a) -> int:
     return 0
 
 
+def h2_failures(label: str, outs: list[dict], games: dict) -> list[str]:
+    """Section 7's live H2 gate for one smoke machine: every out ran with the check on (its manifest's `h2_check`), and
+    its F rows checked as many boards as their Scorer builds, at least one."""
+    bad = [f"{label}: {o['path']} ran with the live H2 check {((o['manifest'].get('inputs') or {}).get('h2_check'))!r}"
+           for o in outs if (o["manifest"].get("inputs") or {}).get("h2_check") != "1"]
+    rows = [x for g in games.values() for x in f_rows(g)]
+    checked, builds = sum(_i(x.get("h2_boards"), 0) for x in rows), sum(_i(x.get("seeds"), 0) for x in rows)
+    if not rows or checked < 1 or checked != builds:
+        bad.append(f"{label}: live H2 evidence {checked} boards on {len(rows)} F rows ({builds} Scorer builds)")
+    return bad
+
+
 def coverage(treat: dict) -> dict:
     """Section 7: a scored hidden-path decision (no shortcut) at each of the four bosses, and one with M non-empty."""
     rows = [x for g in treat.values() for x in f_rows(g) if x.get("path") == "hidden" and not x.get("shortcut")]
@@ -978,6 +998,8 @@ def cmd_smoke(a) -> int:
     for key in sorted(set(treat) & set(other)):
         gates["end_to_end"] += end_to_end_failures(f"copy {key[0]} deal {key[1]} (Linux vs Mac)", treat[key],
                                                    other[key], False)
+    gates["honesty"] += h2_failures(f"live H2 on {out_platform(outs[0]) if outs else '-'}", outs, treat) + \
+        h2_failures(f"live H2 on {out_platform(others[0]) if others else '-'}", others, other)
     cov = coverage(treat)
     status = status_of(gates)
     secs = ckpt_seconds([f for o in outs for f in o["ckpt"]])
