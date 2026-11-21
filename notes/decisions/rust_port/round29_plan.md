@@ -1,4 +1,4 @@
-# Round 29 plan: LHF, the reference hand player plays the face-down-card boss blinds from public information (fixed shop13c finals, obs v2, no training) — DRAFT r3
+# Round 29 plan: LHF, the reference hand player plays the face-down-card boss blinds from public information (fixed shop13c finals, obs v2, no training) — FROZEN 21 Nov 2026
 
 Round 29 = LHF, fixed by Round 28's plan section 8 (`round28_plan.md`); no choice-of-lever council. Council notes that
 chose and conditioned it: `advisor/next_after_round27_{sol,opus}_r{1,2}.md`. Facts (read these, not this summary):
@@ -9,7 +9,7 @@ change is as frozen in `round27_plan.md` sections 2-3 and, through it, `shop25_p
 Round 29 thread (Opus 5.5, high), 21 Nov 2026. Review: council of Sol (codex gpt-6.2-sol, xhigh, priority) + Opus
 (claude-opus-5-5, high); passes when both AGREE with no open objection, at most 3 rounds; after 3 rounds the more
 conservative option is taken and logged (AGENTS.md, Autonomy). Nothing is trained, so nothing can enter a reward.
-Council r1-r2 and what changed: section 15.
+Council r1-r3 and what changed: section 15.
 
 ## 0. The blocking conditions and where this plan meets them
 | Condition (Sol r2; Round 28 plan section 8; Opus r1/r2) | Where |
@@ -146,14 +146,15 @@ links. This is a loss of information, tested with a consumable-modified hidden c
   adjacent visible keys or the hand's ends. Both bounds are inclusive. Apply The Mark's rank constraint to hand and M
   places when active. Fill runs top to bottom, then M, one member at a time. At each pick, enumerate the remaining pool
   members in canonical order. Keep the members that fit the current place and whose removal leaves a complete matching
-  of the remaining constrained places to the remaining pool. Select uniformly among those members using sample s's
-  assignment stream. Members with equal public keys retain their multiplicity. Sort the completed run by descending
+  of the remaining constrained places to the remaining pool. Select uniformly among those members using sample s's assignment stream (`rng.integers(len(keep))` indexes the kept
+  members listed in canonical order, one call per place). Members with equal public keys retain their multiplicity. Sort the completed run by descending
   rank-sort key, then ascending public key on ties. With order off, visit unknown hand slots in slot order.
   Unconstrained places accept any key. Raise only if the public constraints admit no complete assignment. The unused
   members form D_s in public-key order. The complete-matching test is exact for these interval constraints: take the
   remaining places in order of increasing upper bound and give each the eligible remaining member with the smallest
-  key; a complete matching exists if and only if every place gets a member (M places and order-off places have the
-  unbounded interval).
+  key; a complete matching exists if and only if every place gets a member (M places and order-off places have the unbounded interval; "eligible" includes The Mark's filter when it applies).
+  The matching orders upper bounds and eligible members by **rank-sort key**; `public_key` enumerates candidates and
+  breaks equal rank-sort keys (Sol r3: the two orders differ for suits).
 - **Joker side channels** (Mail-In Rebate, Castle, Baron and the like, engine facts A3): not used.
 
 ### 3.4 The decision rule at an F decision with hidden information
@@ -175,9 +176,11 @@ links. This is a loss of information, tested with a consumable-modified hidden c
    reaches need, or 0 if this uses the last hand without reaching need. Otherwise remove its selected slots, use one
    hand and take one hypothetical replacement batch. A discard removes its selected slots, uses one discard and takes
    one hypothetical replacement batch. Use the prefix of the same sample-specific random permutation of D_s for each
-   action, up to the number of removed slots or cards remaining. Call the depth-one `value` of a separate
-   `LookaheadV2(1, 1)` instance on the resulting hand, the remaining draw pool, the counters and need. That instance runs
-   LH v2's value code with `draws` = 1, so every continuation option takes one draw. It is never the wrapped player's
+   action, up to the number of removed slots or cards remaining. Call the depth-one `value` of a separate instance, built with draws 1 and depth 1, of a `LookaheadV2` subclass in
+   `lhf_rule.py`, on the resulting hand, the remaining draw pool, the counters and need. The subclass keeps LH v2's
+   `value`, `options` and `greedy_playout` control flow and its `draw` calls unchanged. It adds only step 5's terminal
+   rule and builds each node's board as 3.6 requires, from the node's hand and pool. Every continuation option takes one
+   draw. It is never the wrapped player's
    `look`, whose `draws` stays 8. The remaining pool is D_s minus the batch, kept in public-key order. The instance's
    `rng` is the sample's continuation generator of 3.5, created afresh at the start of each (candidate, sample). Take the candidate with the highest mean of the eight
    values. Prefer play on ties, then the lower index.
@@ -188,8 +191,8 @@ links. This is a loss of information, tested with a consumable-modified hidden c
    greedy playout iteration, return 1 if need is met. With positive need, return 0 if the hand is empty or if no hands
    remain. Such a node consumes no scorer seed. Test a legal all-slot root play with an exhausted draw pile and another
    hand left, and a later greedy play that exhausts its hand.
-6. **The House's all-face-down first hand** needs no special case: the sampler sorts the sampled cards into slot order
-   (3.3), and every candidate is judged on every sample.
+6. **The House's all-face-down first hand** needs no special case: when the order guard is active the sampler sorts the sampled cards into slot order (3.3), otherwise slots are visited
+   in slot order, and every candidate is judged on every sample.
 7. **Rule tests.** A score fixture in which the samples favor different root moves; assert the selected table entry
    maximizes its own across-sample value. Include a masked keep-set complement, a last-hand play, no legal discards and
    a short draw pile.
@@ -201,16 +204,20 @@ links. This is a loss of information, tested with a consumable-modified hidden c
   `np.random.default_rng([LH_SEED, k, 29, s, 0])`; its replacement-batch permutation of D_s uses
   `default_rng([LH_SEED, k, 29, s, 1])` (one permutation per sample, shared by every candidate); the continuation uses
   `default_rng([LH_SEED, k, 29, s, 2])`, created afresh for each (candidate, sample), and serves every draw inside that
-  candidate's depth-one value on s. Zero-based s. One independent scorer context per F decision with
-  `seed_base(LH_SEED + 29, k)`; assert the existing `SEED_SPAN`. Evaluate roots in sample order and continuations in
+  candidate's depth-one value on s. Zero-based s. One independent scorer context per hidden-path F decision (the plain path: 3.1) with `seed_base(LH_SEED + 29, k)`; assert the existing `SEED_SPAN`. Evaluate roots in sample order and continuations in
   action-table order, then sample order. Count every routed decision, including every step-aside, in k. Keep the
   isolation check around the F decision; the global numpy, Python and torch generators are never touched; LH v2's
   non-F path is intact. Up to the first F decision both arms see the same `k` (code facts Q4).
 
 ### 3.6 Scoring boards (Sol r1 B1, verbatim, with Opus r1 B1's area rule)
-Construct every root and descendant board from the permitted public scoring state and that sample. Build fresh card
-dicts from canonical public data. Use deterministic synthetic ids for the anonymous hand, discard and deck cards, disjoint from every real sort id on
-the board and above the game's id counter (a card created during scoring must not reuse one). Keep
+On the hidden path (the plain path: 3.1), construct every root and descendant board from the permitted public scoring
+state and that sample. Build fresh card
+dicts from canonical public data. Use deterministic synthetic ids for the anonymous hand, discard and deck cards. **(Sol r3 R3-B1, verbatim:)** On both
+F paths, assign fresh deterministic synthetic ids to the reconstructed cards. Allocate them consecutively from the live
+snapshot's `sim.next_sort_id` in the board's canonical reconstruction order. Keep each id with its card as it moves
+between areas in simulated descendants. Before importing any F preview snapshot, set that snapshot's `sim.next_sort_id`
+to the first id after the allocated range. Check that all imported card ids are unique and below that counter. Use the
+live counter only as the allocation start and leave the live game untouched. Keep
 the public hand slot and forced flag and set stand-in hand cards face up. Keep each card exactly once. Use the sampled
 draw pile and sampled out-of-draw cards in their respective areas. At a descendant, move simulated removals out of the
 draw pile and remove hypothetical draws from it. Preserve the known draw count at the root and the modelled draw count
@@ -230,7 +237,7 @@ pairing of sort id and identity.
   live discard membership, and fails before writing a game as complete on disagreement. No hidden card identity enters
   any log or checker stream.
 - **Identity:** the treatment's identity is the control's plus one block `lhf` = {version 1, S 8, pool
-  "remaining_view_v1", mark_constraint "guarded", order_channel "guarded", streams 29, continuation draws 1, the sha256 of the LHF module's source bytes}. No existing identity covers LH's source (code facts Surprise 6);
+  "remaining_view_v1", mark_constraint "guarded", order_channel "guarded", streams 29, continuation draws 1 (hidden path; the plain path uses the wrapped `look`, draws 8, depth 2), the sha256 of the LHF module's source bytes}. No existing identity covers LH's source (code facts Surprise 6);
   the module hash is the binding.
 
 ## 4. Honesty tests (part of the minimum tests; any failure blocks the smoke)
@@ -243,8 +250,10 @@ pairing of sort id and identity.
 - **H2 Provenance.** Capture the scorer inputs on the root and descendants. Require canonical keys, synthetic ids and
   the assigned identities in each anonymous area, with correct counts and unique cards. Every card dict is a face-up
   card's own scrubbed dict or a stand-in from the factory (by object identity). Check the dict route and verify the
-  scorer sees no raw hidden card object, live hidden identity-to-slot binding or live pile order. A sampled key may
-  coincide with the true key.
+  scorer sees no raw hidden card object, live hidden identity-to-slot binding or live pile order. A sampled key may coincide with the true key. **(Sol r3 R3-B1, verbatim:)** On both F paths, import a root and a
+  descendant through the real dict scorer with at least one synthetic id at or above the live `sim.next_sort_id`.
+  Require successful import and a preview counter above the largest imported id. Verify that the live counter is
+  unchanged. Also (Opus r3): a depth-two node where a card drawn at the first level is discarded or played at the next.
 - **H3 Pool.** Membership and memory after a face-down draw, face-down discard, face-up discard, revealed play,
   removal, disable and new blind; a network-chosen discard; a valid F decision with no hidden hand slot but anonymous
   discards present; the consumable cases of 3.2.
@@ -276,8 +285,8 @@ pairing of sort id and identity.
   For new Round 29 games record a pre-action step on hand events in both arms, using the same engine-step count as LH.
   In Stage B compare hand events with step < S*. For smoke and Stage A compare the complete archived hand-event prefix
   through Boss entry using earlier antes and the same ante's non-Boss records. For the divergence Boss itself compare
-  treatment hand events with step < S* against the same-length leading sequence of archived Boss hand events. Strip
-  the new step field for archive comparisons. Report the archive check as an ordered partial check for that Boss, since
+  treatment hand events with step < S* against the same-length leading sequence of archived Boss hand events. Strip the new step field for archive comparisons (including section 7's end-to-end comparisons against archived games:
+  the smoke skip pairs, the Stage A control rerun and the Stage A skip check). Report the archive check as an ordered partial check for that Boss, since
   the old rows lack step. For no-change games compare the entire stream under the same schema normalization. Require a
   matched first-F entry on both arms before computing Δ1. Compare entry fields and the shop and hand-event prefix
   through that entry even if S* is in a later blind. Test an Ante 6 shop mismatch before an Ante 6 F Boss, a Boss hand
@@ -377,6 +386,8 @@ honesty and harm; it is never verdict evidence.
   pair (section 5) and a skip-check sample: ineligible pairs whose control ended at 15+ blinds and
   `int(sha256("r29skipB:<copy>:<deal>"), 16) % 10 == 0` (about 9 games per 100 deals). All other pairs are filled with
   difference 0.
+- **Checker inputs:** the raw checkpoint or merged JSON streams (they keep hand-event steps and LHF row fields; the
+  fixed CSV headers omit them).
 - **Lists:** after a chunk's control job ends, `round29_check.py lists-b` validates it and only then derives the
   treatment list; its sha256 goes into the chunk's manifest row, committed from the Linux notes checkout (never a job
   copy) before the treatment job. At readout the checker rebuilds the expected set from every chunk's controls and
@@ -498,7 +509,8 @@ before games.
 
 ## 12. Cost, disk, risks
 - **Cost (Mac-equivalent, W = 12, wall factors 1.11-1.42):** per 100 deals, 300 control games x 93.9 worker-s + about
-  123 treatment games x (97.6 + Δ) + about 9 skip games x 100. At Δ = 22-130 s: about 67-115 min per 100 deals.
+  123 treatment games x (97.6 + Δ) + about 9 skip games x 100. At Δ = 22-130 s: about 67-115 min per 100 deals (the upper end priced 8 continuation draws; the frozen rule uses 1,
+  so it is likely lower).
   N = 1,600: about 18-31 Mac h (about 0.8 of that with Linux's chunks); N = 2,500: about 28-48 Mac h, so S5's 40-hour
   cap can fire below the 2,500-deal cap. Smoke about 0.3-0.5 h Mac and 1-1.5 h Linux; Stage A about 2.3-4.5 h.
   Repriced from the smoke and then from Stage A (S5). A proved screen would have saved about a quarter (hypothetical).
@@ -549,3 +561,14 @@ N1 the sampler fails on feasible hands (applied, merged with Sol R2-B1; the exac
 the continuation draw count (applied: a separate `LookaheadV2(1, 1)`, 1 draw). Should-fix taken: the engine sort-key
 wording, guard events on every step, `lh_draw_*` wording, synthetic ids disjoint, the Q2 text moved. One tie order
 differed (Opus: descending `public_key`; Sol: ascending); Sol's verbatim text is used; either is honest (H1).
+
+Council r3 (21 Nov 2026, last round). Opus r3 AGREE (`advisor/round29_plan_opus_r3.md`): N1, N2, R2-B1..B4 resolved;
+6 should-fix, all applied as text (the continuation as a `LookaheadV2` subclass in `lhf_rule.py`, the numpy pick, the
+Mark filter in the matching test, hidden-path marks in 3.5-3.7, step stripping in section 7's archive comparisons, the
+cost note). Sol r3 DISAGREE (`advisor/round29_plan_sol_r3.md`): all six round-2 items resolved; one new blocking item,
+R3-B1 (a preview snapshot needs its own `sim.next_sort_id` above the synthetic ids: checked by this thread at jackdaw
+`snapshot.rs:1355-1360`, which rejects `next_sort_id <= max sort id`), with exact text. After 3 rounds the more
+conservative option is taken (AGENTS.md, Autonomy): Sol's R3-B1 text is applied verbatim to 3.6 and H2; Opus raised no
+objection to anything in it. Sol's should-fix also applied (rank-sort order in the matching, hidden-path wording, the
+House sort under the guard, checker inputs from raw streams). **FROZEN 21 Nov 2026** (sha256 in the campaign log row
+`freeze`).

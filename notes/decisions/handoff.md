@@ -1,6 +1,10 @@
 # Handoff (updated 21 Nov 2026 about 18:30 SGT, by the Round 28 thread)
 
 ## Current: Round 29 (LHF) to FACTS and PLAN; Round 28 (B1) CLOSED, PILOT STOP
+- **Round 29 plan FROZEN 21 Nov 2026** (`rust_port/round29_plan.md`, sha256 e7e6a836..., council Sol + Opus r1-r3;
+  r3 Opus AGREE, Sol's last blocking text applied verbatim as the conservative option). **Reserved for Round 29:
+  980000-982499** (Stage B, LH2RR78AOa4 and LHF2RR78AOa4 only, `--round29-production B`); smoke pairs on 964000-965249
+  and Stage A on 966000-966599 under `--round29-production smoke|A` with committed lists. Next: build on branch round29.
 - **Round 29 = LHF**, fixed by Round 28's plan section 8 (`rust_port/round28_plan.md`): LH v2 plays the face-down-card
   boss blinds (The Wheel / The House / The Mark / The Fish) from public information. Its own facts and plan council;
   **no new choice-of-lever council**. Baseline: **LH2RR78AOa4** (shop13c_s1-s3 finals +ov2, greedy). Arm name proposed
