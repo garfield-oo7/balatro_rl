@@ -1,0 +1,7 @@
+2026-11-21T16:14:15Z power: Now drawing from 'AC Power'
+2026-11-21T16:14:15Z uptime:  0:14  up 26 days, 12:03, 2 users, load averages: 1.95 1.39 1.49
+Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 7.2 GB available -> 7 workers
+2026-11-21T16:14:15Z treatment start W=7
+2026-11-21T16:22:52Z treatment done
+2026-11-21T16:22:52Z finalized
+2026-11-21T16:22:52Z sha256 list       15 files

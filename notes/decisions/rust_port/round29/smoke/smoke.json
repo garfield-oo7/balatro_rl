@@ -1,0 +1,274 @@
+{
+ "coverage": {
+  "covered": true,
+  "m_nonempty": 11,
+  "scored_hidden_by_boss": {
+   "bl_fish": 9,
+   "bl_house": 9,
+   "bl_mark": 12,
+   "bl_wheel": 17
+  }
+ },
+ "extension_needed": false,
+ "gate_failures": {
+  "accounting": [],
+  "complete": [],
+  "end_to_end": [],
+  "honesty": [],
+  "pins": [],
+  "prefix": [],
+  "streams": []
+ },
+ "gates": {
+  "accounting": true,
+  "complete": true,
+  "end_to_end": true,
+  "honesty": true,
+  "pins": true,
+  "prefix": true,
+  "streams": true
+ },
+ "lists": {
+  "initial": "65014d390944631ecfed4461ff9fea1750b357c19af7bc2009e450539a4d845b"
+ },
+ "measures": {
+  "asides": {},
+  "builds_per_decision": {
+   "max": 5415.0,
+   "mean": 940.28125,
+   "median": 661.5,
+   "n": 64,
+   "p90": 2455.5
+  },
+  "candidates": {
+   "max": 35.0,
+   "mean": 12.25,
+   "median": 10.0,
+   "n": 64,
+   "p90": 23.700000000000003
+  },
+  "changed": 69,
+  "f_rows": 77,
+  "guard_drops": {
+   "bl_fish": {
+    "mark": 0,
+    "order": 0,
+    "rows": 17
+   },
+   "bl_house": {
+    "mark": 0,
+    "order": 0,
+    "rows": 14
+   },
+   "bl_mark": {
+    "mark": 0,
+    "order": 0,
+    "rows": 18
+   },
+   "bl_wheel": {
+    "mark": 0,
+    "order": 0,
+    "rows": 28
+   }
+  },
+  "m_nonempty": 14,
+  "paths": {
+   "hidden": 64,
+   "plain": 13
+  },
+  "seconds_per_decision": {
+   "max": 8.894,
+   "mean": 1.568375,
+   "median": 1.0905,
+   "n": 64,
+   "p90": 4.1370000000000005
+  },
+  "shortcuts": {
+   "": 47,
+   "clear": 16,
+   "no_discard": 1
+  },
+  "v_gap": {
+   "max": 0.25,
+   "mean": 0.007978723404255319,
+   "median": 0.0,
+   "n": 47,
+   "p90": 0.0
+  }
+ },
+ "pair_stats": {
+  "exposed": 20,
+  "skip_checked": 4
+ },
+ "platforms": {
+  "other": "linux",
+  "treatment": "mac"
+ },
+ "reprice": {
+  "linux": {
+   "per_decision": {
+    "hidden": {
+     "builds": {
+      "max": 5415.0,
+      "mean": 940.28125,
+      "median": 661.5,
+      "n": 64,
+      "p90": 2455.5
+     },
+     "candidates": {
+      "max": 35.0,
+      "mean": 12.25,
+      "median": 10.0,
+      "n": 64,
+      "p90": 23.700000000000003
+     },
+     "seconds": {
+      "max": 37.448,
+      "mean": 9.291828124999999,
+      "median": 5.991,
+      "n": 64,
+      "p90": 24.142700000000005
+     }
+    },
+    "plain": {
+     "builds": {
+      "max": 8809.0,
+      "mean": 3700.153846153846,
+      "median": 3263.0,
+      "n": 13,
+      "p90": 6856.000000000001
+     },
+     "candidates": {
+      "max": 7.0,
+      "mean": 4.230769230769231,
+      "median": 4.0,
+      "n": 13,
+      "p90": 6.0
+     },
+     "seconds": {
+      "max": 82.933,
+      "mean": 30.496846153846146,
+      "median": 23.805,
+      "n": 13,
+      "p90": 66.00320000000002
+     }
+    }
+   },
+   "per_game": {
+    "builds": {
+     "max": 15183.0,
+     "mean": 4511.666666666667,
+     "median": 2390.0,
+     "n": 24,
+     "p90": 12069.6
+    },
+    "f_decisions": {
+     "max": 8.0,
+     "mean": 3.2083333333333335,
+     "median": 3.0,
+     "n": 24,
+     "p90": 6.0
+    },
+    "f_seconds": {
+     "max": 168.698,
+     "mean": 41.297333333333334,
+     "median": 27.408,
+     "n": 24,
+     "p90": 104.9981
+    },
+    "games": 24,
+    "seconds": {
+     "max": 1319.5192800740479,
+     "mean": 658.8523825402517,
+     "median": 503.02813630900346,
+     "n": 24,
+     "p90": 1165.1069484508887
+    }
+   }
+  },
+  "mac": {
+   "per_decision": {
+    "hidden": {
+     "builds": {
+      "max": 5415.0,
+      "mean": 940.28125,
+      "median": 661.5,
+      "n": 64,
+      "p90": 2455.5
+     },
+     "candidates": {
+      "max": 35.0,
+      "mean": 12.25,
+      "median": 10.0,
+      "n": 64,
+      "p90": 23.700000000000003
+     },
+     "seconds": {
+      "max": 8.894,
+      "mean": 1.568375,
+      "median": 1.0905,
+      "n": 64,
+      "p90": 4.1370000000000005
+     }
+    },
+    "plain": {
+     "builds": {
+      "max": 8809.0,
+      "mean": 3700.153846153846,
+      "median": 3263.0,
+      "n": 13,
+      "p90": 6856.000000000001
+     },
+     "candidates": {
+      "max": 7.0,
+      "mean": 4.230769230769231,
+      "median": 4.0,
+      "n": 13,
+      "p90": 6.0
+     },
+     "seconds": {
+      "max": 15.443,
+      "mean": 6.146461538461541,
+      "median": 5.086,
+      "n": 13,
+      "p90": 11.804400000000001
+     }
+    }
+   },
+   "per_game": {
+    "builds": {
+     "max": 15183.0,
+     "mean": 4511.666666666667,
+     "median": 2390.0,
+     "n": 24,
+     "p90": 12069.6
+    },
+    "f_decisions": {
+     "max": 8.0,
+     "mean": 3.2083333333333335,
+     "median": 3.0,
+     "n": 24,
+     "p90": 6.0
+    },
+    "f_seconds": {
+     "max": 26.454,
+     "mean": 7.511666666666666,
+     "median": 3.8924999999999996,
+     "n": 24,
+     "p90": 19.6009
+    },
+    "games": 24,
+    "seconds": {
+     "max": 195.88041662494652,
+     "mean": 113.32457504339011,
+     "median": 103.58044589590281,
+     "n": 24,
+     "p90": 162.0569321455201
+    }
+   }
+  }
+ },
+ "seconds_per_game": 113.32457504339011,
+ "status": "PASS",
+ "tool": "round29_check smoke"
+}

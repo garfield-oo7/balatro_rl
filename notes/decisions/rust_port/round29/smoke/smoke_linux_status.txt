@@ -1,0 +1,6 @@
+2026-11-21T16:14:15Z uptime:  00:14:15 up 5 days,  1:43,  2 users,  load average: 31.20, 21.34, 12.10
+Linux x86_64, 8 physical cores (16 threads), 14.5 GB total, 7.9 GB available -> 8 workers
+2026-11-21T16:14:15Z treatment start W=6
+2026-11-21T17:02:46Z treatment done
+2026-11-21T17:02:47Z finalized
+2026-11-21T17:02:47Z sha256 list 15 files

@@ -1,0 +1,23 @@
+{
+ "binds": {
+  "extension_sha256": "",
+  "list_sha256": "65014d390944631ecfed4461ff9fea1750b357c19af7bc2009e450539a4d845b"
+ },
+ "build_head": "e1bb69cf9237f18d5076ab19dff3e8fbb542cb70",
+ "gate": "smoke",
+ "inputs": {
+  "outs": [
+   "38ac360a3338638b56824a6b2819668ee9bf9b1fff5175b58ceec324b24b2f49",
+   "7d23f462355434f7fae3b68a01d0df98c41119d19c6d7ba0c4e88fcb6c2c78aa"
+  ],
+  "pins": "a07eb58948c4d4490ded7e74a40a15a29c2b8a1bf650790f54a5fb415f3570a3"
+ },
+ "outs": [
+  "/home/lostcase/personal_projects/balatro_rl/jobs/round29/out/smoke_mac",
+  "/home/lostcase/personal_projects/balatro_rl/jobs/round29/out/smoke_linux"
+ ],
+ "report": "/home/lostcase/personal_projects/balatro_rl/jobs/round29/out/smoke.json",
+ "report_sha256": "2982b94d11dede3349efea781e5cf878a97c2e4ccbb8e5f173ffbf8e9a31e681",
+ "status": "PASS",
+ "tool": "round29_check receipt"
+}
