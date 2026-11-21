@@ -1,0 +1,372 @@
+{
+ "gate_failures": {
+  "accounting": [],
+  "complete": [],
+  "exits": [],
+  "firing_match": [],
+  "identity": [],
+  "pins": [],
+  "prefix": [],
+  "streams": [],
+  "termination": []
+ },
+ "gates": {
+  "accounting": true,
+  "complete": true,
+  "exits": true,
+  "firing_match": true,
+  "identity": true,
+  "pins": true,
+  "prefix": true,
+  "streams": true,
+  "termination": true
+ },
+ "go": {
+  "conditions": {
+   "1_gates": true,
+   "2_net_flips": false,
+   "3_trades": false,
+   "4_scorer": true
+  },
+  "go": false,
+  "projected_trades_per_copy": {
+   "1": 2.27027027027027,
+   "2": 1.945945945945946,
+   "3": 2.5945945945945947
+  }
+ },
+ "inputs": {
+  "b1": [
+   "ae3c38edca589a2494594e87a9c513815aacb87ec2211ef49a124a95b0e2e744"
+  ],
+  "pins": "1280e8232e06f0ab911b22072a6029d84c22391234c850bcff52db4cdfc9bbf8",
+  "rerun": [
+   "082abb6d8dc4832a5ce8b16111faeaed229183c6ee6b67e47616d9bc24c27e0b"
+  ]
+ },
+ "list_sha256": "4e0ab668f2e1e38d89b31c8795493306b2b7f95ba1296763f1a57699dbc37184",
+ "measures": {
+  "mechanism": {
+   "bought": {
+    "j_blackboard": 1,
+    "j_blueprint": 1,
+    "j_brainstorm": 1,
+    "j_cavendish": 1,
+    "j_even_steven": 2,
+    "j_flower_pot": 1,
+    "j_half": 2,
+    "j_jolly": 1,
+    "j_misprint": 3,
+    "j_raised_fist": 1,
+    "j_scary_face": 1,
+    "j_seeing_double": 1,
+    "j_smiley": 1,
+    "j_supernova": 1,
+    "j_swashbuckler": 3
+   },
+   "cash_at_boss_entry": {
+    "b1": {
+     "mean": 3.991501416430595,
+     "median": 3.0,
+     "n": 353
+    },
+    "control": {
+     "mean": 26.623229461756374,
+     "median": 27.0,
+     "n": 353
+    }
+   },
+   "firings": 353,
+   "looks": {
+    "mean": 3.912181303116147,
+    "median": 4.0,
+    "n": 353
+   },
+   "scorer_failure": {
+    "attempts": 5200,
+    "failures": 0,
+    "rate": 0.0
+   },
+   "sold": {
+    "j_abstract": 2,
+    "j_banner": 1,
+    "j_blue_joker": 1,
+    "j_fibonacci": 2,
+    "j_gluttenous_joker": 1,
+    "j_half": 1,
+    "j_ice_cream": 1,
+    "j_jolly": 1,
+    "j_misprint": 2,
+    "j_raised_fist": 3,
+    "j_scary_face": 2,
+    "j_sly": 1,
+    "j_swashbuckler": 3
+   },
+   "spend": 7908,
+   "stops": {
+    "b1_swap": 21,
+    "cap5": 162,
+    "floor0": 170
+   },
+   "trades": 21,
+   "trades_by_look": {
+    "after_reroll": 16,
+    "first_look": 5
+   },
+   "trades_per_copy": {
+    "1": 7,
+    "2": 6,
+    "3": 8
+   }
+  },
+  "wins": {
+   "P": {
+    "P": 0.00018018018018018018,
+    "lower": -0.00043160928607196864,
+    "n": 1850,
+    "nonzero_deals": 3,
+    "sd": 0.013425540774620874,
+    "sign_flip": {
+     "S": 1,
+     "exact": true,
+     "m": 3,
+     "p": 1.0,
+     "sum": 1
+    },
+    "upper": 0.000791969646432329
+   },
+   "blocks": {
+    "A": {
+     "P": 0.0002666666666666666,
+     "flips": {
+      "gains": 2,
+      "losses": 1,
+      "net": 1
+     },
+     "lower": -0.000638860125866483,
+     "n": 1250,
+     "nonzero_deals": 3,
+     "sd": 0.01633428917209934,
+     "sign_flip": {
+      "S": 1,
+      "exact": true,
+      "m": 3,
+      "p": 1.0,
+      "sum": 1
+     },
+     "upper": 0.0011721934591998162
+    },
+    "B": {
+     "P": 0.0,
+     "flips": {
+      "gains": 0,
+      "losses": 0,
+      "net": 0
+     },
+     "lower": 0.0,
+     "n": 600,
+     "nonzero_deals": 0,
+     "sd": 0.0,
+     "sign_flip": {
+      "S": 0,
+      "exact": true,
+      "m": 0,
+      "p": 1.0,
+      "sum": 0
+     },
+     "upper": 0.0
+    }
+   },
+   "by_boss": {
+    "bl_final_acorn": {
+     "gains": 1,
+     "losses": 0,
+     "net": 1,
+     "pairs": 104
+    },
+    "bl_final_bell": {
+     "gains": 0,
+     "losses": 0,
+     "net": 0,
+     "pairs": 58
+    },
+    "bl_final_heart": {
+     "gains": 0,
+     "losses": 0,
+     "net": 0,
+     "pairs": 69
+    },
+    "bl_final_leaf": {
+     "gains": 1,
+     "losses": 1,
+     "net": 0,
+     "pairs": 85
+    },
+    "bl_final_vessel": {
+     "gains": 0,
+     "losses": 0,
+     "net": 0,
+     "pairs": 72
+    }
+   },
+   "by_kind": {
+    "exposed": {
+     "gains": 1,
+     "losses": 1,
+     "net": 0,
+     "pairs": 21
+    },
+    "no_step": {
+     "gains": 0,
+     "losses": 0,
+     "net": 0,
+     "pairs": 35
+    },
+    "reroll_only": {
+     "gains": 1,
+     "losses": 0,
+     "net": 1,
+     "pairs": 332
+    }
+   },
+   "copies": {
+    "1": {
+     "P": 0.0,
+     "flips": {
+      "gains": 1,
+      "losses": 1,
+      "net": 0
+     },
+     "lower": -0.0014987070470627918,
+     "n": 1850,
+     "nonzero_deals": 2,
+     "sd": 0.03288868749704872,
+     "sign_flip": {
+      "S": 0,
+      "exact": true,
+      "m": 2,
+      "p": 1.0,
+      "sum": 0
+     },
+     "upper": 0.0014987070470627918
+    },
+    "2": {
+     "P": 0.0005405405405405405,
+     "flips": {
+      "gains": 1,
+      "losses": 0,
+      "net": 1
+     },
+     "lower": -0.0005189189189189187,
+     "n": 1850,
+     "nonzero_deals": 1,
+     "sd": 0.023249527748763852,
+     "sign_flip": {
+      "S": 1,
+      "exact": true,
+      "m": 1,
+      "p": 1.0,
+      "sum": 1
+     },
+     "upper": 0.0015999999999999999
+    },
+    "3": {
+     "P": 0.0,
+     "flips": {
+      "gains": 0,
+      "losses": 0,
+      "net": 0
+     },
+     "lower": 0.0,
+     "n": 1850,
+     "nonzero_deals": 0,
+     "sd": 0.0,
+     "sign_flip": {
+      "S": 0,
+      "exact": true,
+      "m": 0,
+      "p": 1.0,
+      "sum": 0
+     },
+     "upper": 0.0
+    }
+   },
+   "flips": {
+    "gains": 2,
+    "losses": 1,
+    "net": 1
+   },
+   "reroll_only_flips": [
+    {
+     "b1": {
+      "board": "[{\"ability\":{\"bonus\":0,\"d_size\":0,\"extra\":{\"chips\":20,\"mult\":4},\"extra_value\":0,\"forced_selection\":null,\"h_dollars\":0,\"h_mult\":0,\"h_size\":0,\"h_x_mult\":0,\"hands_played_at_create\":31,\"mult\":0,\"p_dollars\":0,\"perma_bonus\":0,\"t_chips\":0,\"t_mult\":0,\"x_mult\":1},\"edition\":\"holo\",\"key\":\"j_scholar\",\"sell_cost\":3,\"stickers\":{\"eternal\":false,\"perish_tally\":null,\"perishable\":false,\"pinned\":false,\"rental\":false}},{\"ability\":{\"bonus\":0,\"d_size\":0,\"extra\":30,\"extra_value\":0,\"forced_selection\":null,\"h_dollars\":0,\"h_mult\":0,\"h_size\":0,\"h_x_mult\":0,\"hands_played_at_create\":34,\"mult\":0,\"p_dollars\":0,\"perma_bonus\":0,\"t_chips\":0,\"t_mult\":0,\"x_mult\":1},\"edition\":\"foil\",\"key\":\"j_banner\",\"sell_cost\":3,\"stickers\":{\"eternal\":false,\"perish_tally\":null,\"perishable\":false,\"pinned\":false,\"rental\":false}},{\"ability\":{\"bonus\":0,\"d_size\":0,\"extra\":3,\"extra_value\":0,\"forced_selection\":null,\"h_dollars\":0,\"h_mult\":0,\"h_size\":0,\"h_x_mult\":0,\"hands_played_at_create\":8,\"mult\":0,\"p_dollars\":0,\"perma_bonus\":0,\"t_chips\":0,\"t_mult\":0,\"x_mult\":1},\"edition\":\"\",\"key\":\"j_abstract\",\"sell_cost\":2,\"stickers\":{\"eternal\":false,\"perish_tally\":null,\"perishable\":false,\"pinned\":false,\"rental\":false}},{\"ability\":{\"bonus\":0,\"d_size\":0,\"extra\":{\"Xmult\":3,\"odds\":1000},\"extra_value\":0,\"forced_selection\":null,\"h_dollars\":0,\"h_mult\":0,\"h_size\":0,\"h_x_mult\":0,\"hands_played_at_create\":17,\"mult\":0,\"p_dollars\":0,\"perma_bonus\":0,\"t_chips\":0,\"t_mult\":0,\"x_mult\":1},\"edition\":\"\",\"key\":\"j_cavendish\",\"sell_cost\":2,\"stickers\":{\"eternal\":false,\"perish_tally\":null,\"perishable\":false,\"pinned\":false,\"rental\":false}},{\"ability\":{\"bonus\":0,\"d_size\":0,\"extra\":{\"chip_mod\":250,\"h_size\":2},\"extra_value\":0,\"forced_selection\":null,\"h_dollars\":0,\"h_mult\":0,\"h_size\":0,\"h_x_mult\":0,\"hands_played_at_create\":20,\"mult\":0,\"p_dollars\":0,\"perma_bonus\":0,\"t_chips\":0,\"t_mult\":0,\"x_mult\":1},\"edition\":\"\",\"key\":\"j_stuntman\",\"sell_cost\":3,\"stickers\":{\"eternal\":false,\"perish_tally\":null,\"perishable\":false,\"pinned\":false,\"rental\":false}}]",
+      "dollars": 0
+     },
+     "control": {
+      "board": "[{\"ability\":{\"bonus\":0,\"d_size\":0,\"extra\":{\"chips\":20,\"mult\":4},\"extra_value\":0,\"forced_selection\":null,\"h_dollars\":0,\"h_mult\":0,\"h_size\":0,\"h_x_mult\":0,\"hands_played_at_create\":31,\"mult\":0,\"p_dollars\":0,\"perma_bonus\":0,\"t_chips\":0,\"t_mult\":0,\"x_mult\":1},\"edition\":\"holo\",\"key\":\"j_scholar\",\"sell_cost\":3,\"stickers\":{\"eternal\":false,\"perish_tally\":null,\"perishable\":false,\"pinned\":false,\"rental\":false}},{\"ability\":{\"bonus\":0,\"d_size\":0,\"extra\":30,\"extra_value\":0,\"forced_selection\":null,\"h_dollars\":0,\"h_mult\":0,\"h_size\":0,\"h_x_mult\":0,\"hands_played_at_create\":34,\"mult\":0,\"p_dollars\":0,\"perma_bonus\":0,\"t_chips\":0,\"t_mult\":0,\"x_mult\":1},\"edition\":\"foil\",\"key\":\"j_banner\",\"sell_cost\":3,\"stickers\":{\"eternal\":false,\"perish_tally\":null,\"perishable\":false,\"pinned\":false,\"rental\":false}},{\"ability\":{\"bonus\":0,\"d_size\":0,\"extra\":3,\"extra_value\":0,\"forced_selection\":null,\"h_dollars\":0,\"h_mult\":0,\"h_size\":0,\"h_x_mult\":0,\"hands_played_at_create\":8,\"mult\":0,\"p_dollars\":0,\"perma_bonus\":0,\"t_chips\":0,\"t_mult\":0,\"x_mult\":1},\"edition\":\"\",\"key\":\"j_abstract\",\"sell_cost\":2,\"stickers\":{\"eternal\":false,\"perish_tally\":null,\"perishable\":false,\"pinned\":false,\"rental\":false}},{\"ability\":{\"bonus\":0,\"d_size\":0,\"extra\":{\"Xmult\":3,\"odds\":1000},\"extra_value\":0,\"forced_selection\":null,\"h_dollars\":0,\"h_mult\":0,\"h_size\":0,\"h_x_mult\":0,\"hands_played_at_create\":17,\"mult\":0,\"p_dollars\":0,\"perma_bonus\":0,\"t_chips\":0,\"t_mult\":0,\"x_mult\":1},\"edition\":\"\",\"key\":\"j_cavendish\",\"sell_cost\":2,\"stickers\":{\"eternal\":false,\"perish_tally\":null,\"perishable\":false,\"pinned\":false,\"rental\":false}},{\"ability\":{\"bonus\":0,\"d_size\":0,\"extra\":{\"chip_mod\":250,\"h_size\":2},\"extra_value\":0,\"forced_selection\":null,\"h_dollars\":0,\"h_mult\":0,\"h_size\":0,\"h_x_mult\":0,\"hands_played_at_create\":20,\"mult\":0,\"p_dollars\":0,\"perma_bonus\":0,\"t_chips\":0,\"t_mult\":0,\"x_mult\":1},\"edition\":\"\",\"key\":\"j_stuntman\",\"sell_cost\":3,\"stickers\":{\"eternal\":false,\"perish_tally\":null,\"perishable\":false,\"pinned\":false,\"rental\":false}}]",
+      "dollars": 30
+     },
+     "copy": 2,
+     "deal": 965163,
+     "diff": 1
+    }
+   ],
+   "s1": 0.013425540774620874
+  }
+ },
+ "sizing": {
+  "N": 600,
+  "N_run": 600,
+  "N_star": 428.0146276617341,
+  "conditions": {
+   "1_gates": true,
+   "2_net_flips": false,
+   "3_trades": false,
+   "4_scorer": true
+  },
+  "deals": [
+   977000,
+   977600
+  ],
+  "go": false,
+  "hours_note": "Round 27's Mac rate 0.83-1.07 h per 100 deals (plan sections 7 and 10); the frozen skip rule (trigger + illegal + 10% of other exit-23 firings) adds about 5% of control pairs to B1 jobs",
+  "linux_seconds_per_game": {
+   "LH2RR78AOa4": 323.31809368389406,
+   "LH2RR78B1AOa4": 345.4741101426079
+  },
+  "list_sha256": "4e0ab668f2e1e38d89b31c8795493306b2b7f95ba1296763f1a57699dbc37184",
+  "pilot_trades_per_copy": {
+   "1": 7,
+   "2": 6,
+   "3": 8
+  },
+  "power_at_2000": 0.9999790263087653,
+  "power_note": "nominal power at +0.20 points for 2,000 deals: Phi(sqrt(7.85 x 2000 / N*) - 1.96)",
+  "projected_trades_per_copy": {
+   "1": 2.27027027027027,
+   "2": 1.945945945945946,
+   "3": 2.5945945945945947
+  },
+  "provisional_mac_hours": [
+   4.98,
+   6.42
+  ],
+  "readout_inputs": {
+   "b1": [
+    "ae3c38edca589a2494594e87a9c513815aacb87ec2211ef49a124a95b0e2e744"
+   ],
+   "pins": "1280e8232e06f0ab911b22072a6029d84c22391234c850bcff52db4cdfc9bbf8",
+   "rerun": [
+    "082abb6d8dc4832a5ce8b16111faeaed229183c6ee6b67e47616d9bc24c27e0b"
+   ]
+  },
+  "s1": 0.013425540774620874,
+  "smoke": [
+   976200,
+   976220
+  ],
+  "tool": "round28_check sizing"
+ },
+ "status": "PASS",
+ "tool": "round28_check stage1"
+}

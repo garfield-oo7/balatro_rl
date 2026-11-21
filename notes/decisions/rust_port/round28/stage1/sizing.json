@@ -1,0 +1,53 @@
+{
+ "N": 600,
+ "N_run": 600,
+ "N_star": 428.0146276617341,
+ "conditions": {
+  "1_gates": true,
+  "2_net_flips": false,
+  "3_trades": false,
+  "4_scorer": true
+ },
+ "deals": [
+  977000,
+  977600
+ ],
+ "go": false,
+ "hours_note": "Round 27's Mac rate 0.83-1.07 h per 100 deals (plan sections 7 and 10); the frozen skip rule (trigger + illegal + 10% of other exit-23 firings) adds about 5% of control pairs to B1 jobs",
+ "linux_seconds_per_game": {
+  "LH2RR78AOa4": 323.31809368389406,
+  "LH2RR78B1AOa4": 345.4741101426079
+ },
+ "list_sha256": "4e0ab668f2e1e38d89b31c8795493306b2b7f95ba1296763f1a57699dbc37184",
+ "pilot_trades_per_copy": {
+  "1": 7,
+  "2": 6,
+  "3": 8
+ },
+ "power_at_2000": 0.9999790263087653,
+ "power_note": "nominal power at +0.20 points for 2,000 deals: Phi(sqrt(7.85 x 2000 / N*) - 1.96)",
+ "projected_trades_per_copy": {
+  "1": 2.27027027027027,
+  "2": 1.945945945945946,
+  "3": 2.5945945945945947
+ },
+ "provisional_mac_hours": [
+  4.98,
+  6.42
+ ],
+ "readout_inputs": {
+  "b1": [
+   "ae3c38edca589a2494594e87a9c513815aacb87ec2211ef49a124a95b0e2e744"
+  ],
+  "pins": "1280e8232e06f0ab911b22072a6029d84c22391234c850bcff52db4cdfc9bbf8",
+  "rerun": [
+   "082abb6d8dc4832a5ce8b16111faeaed229183c6ee6b67e47616d9bc24c27e0b"
+  ]
+ },
+ "s1": 0.013425540774620874,
+ "smoke": [
+  976200,
+  976220
+ ],
+ "tool": "round28_check sizing"
+}
