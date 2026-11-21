@@ -767,6 +767,8 @@ def main() -> None:
     for name, what in (("receipt", "a round29_check gate receipt"), ("sizing", "the Stage A sizing record"),
                        ("schedule", "the approved Stage B chunk schedule (chunks.tsv)"),
                        ("approval", "the council's logged approval of N above 1,800"),
+                       ("reassignment", "a Stage B chunk's logged reassignment record (plan section 9: one unstarted "
+                        "chunk moved to the other machine; the schedule and its sha256 stay the original)"),
                        ("verdict", "the Stage B readout with verdict HELPS (the panel route)")):
         p.add_argument(f"--round29-{name}", default=None, help=f"Round 29: {what}")
         p.add_argument(f"--round29-{name}-sha256", default=None, help=f"Round 29: the logged sha256 of --round29-{name}")
@@ -1198,10 +1200,12 @@ def round28_precheck(args) -> dict[str, list[int]] | None:
 
 ROUND29_FLAGS = ("round29_production", "round29_head", "round29_receipt", "round29_receipt_sha256", "round29_sizing",
                  "round29_sizing_sha256", "round29_schedule", "round29_schedule_sha256", "round29_approval",
-                 "round29_approval_sha256", "round29_verdict", "round29_verdict_sha256")
+                 "round29_approval_sha256", "round29_verdict", "round29_verdict_sha256", "round29_reassignment",
+                 "round29_reassignment_sha256")
 ROUND29_AGENTS = ROUND28_AGENTS                          # the frozen copies (plan section 2)
 ROUND29_RECEIPT_TOOL, ROUND29_SIZING_TOOL = "round29_check receipt", "round29_check sizing"
 ROUND29_VERDICT_TOOL, ROUND29_APPROVAL_KEY = "round29_check stageB", "round29_stageB_N"
+ROUND29_REASSIGN_TOOL = "round29 reassignment"
 ROUND29_N_MIN, ROUND29_N_STEP, ROUND29_N_AUTO, ROUND29_N_MAX = 600, 50, 1800, 2500
 ROUND29_STOPS = ("S1", "S2", "S3", "S4", "S5")
 ROUND29_H2_ROUTES = ("smoke",)                         # the live H2 debug check runs in the smoke only
@@ -1324,6 +1328,31 @@ def round29_schedule(path: str | None, sha: str | None, n: int) -> dict[int, str
     return out
 
 
+def round29_host(sched: dict[int, str], start: int, head: str | None, sizing_sha: str | None, schedule_sha: str | None,
+                 path, sha: str | None) -> tuple[str, str]:
+    """Stage B chunk `start`'s machine and the sha256 of its reassignment record ('' for none: the schedule's machine).
+    Plan section 9 (review r3 blocker 2): the schedule and its sha256 never change; moving one whole unstarted chunk
+    to the other machine is a logged JSON record whose bytes hash to `sha` and which binds the original schedule's
+    sha256, the build head, the sizing record's sha256, the chunk start, `from` (the schedule's machine) and `to` (the
+    other one), with `unstarted` true, `prior_launches` empty and a dated `logged` (YYYY-MM-DD...) from the campaign
+    log; else SystemExit. The launch, lists-b, chunk and the Stage B readout all resolve the chunk's host here."""
+    import re
+    if not (path or sha):
+        return sched[start], ""
+    doc = round29_doc(path, sha, f"chunk {start}'s reassignment record")
+    want = {"tool": ROUND29_REASSIGN_TOOL, "schedule_sha256": schedule_sha, "build_head": head,
+            "sizing_sha256": sizing_sha, "chunk_start": start, "from": sched.get(start), "prior_launches": []}
+    bad = sorted(k for k, v in want.items() if doc.get(k) != v or v in (None, ""))
+    bad += [k for k, ok in (("unstarted", doc.get("unstarted") is True),
+                            ("to", doc.get("to") in ("mac", "linux") and doc.get("to") != doc.get("from")),
+                            ("logged", bool(re.match(r"\d{4}-\d{2}-\d{2}", str(doc.get("logged") or ""))))) if not ok]
+    if bad:
+        raise SystemExit(f"Round 29: {path} is not a reassignment record of unstarted chunk {start} from "
+                         f"{sched.get(start)} under schedule {str(schedule_sha)[:16]}, build {head} and sizing "
+                         f"{str(sizing_sha)[:16]} (differs in {bad})")
+    return doc["to"], sha
+
+
 def round29_precheck(args) -> dict[str, list[int]] | None:
     """Round 29 (plan section 10, the frozen deal permissions and admission; Sol r1 B5): every Round 29 route fails
     closed before any game. Verifies the logged build head is named, the committed list and gate-artifact hashes (the
@@ -1363,8 +1392,9 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
     route = args.round29_production or ("panel" if (args.round29_verdict or args.round29_verdict_sha256) else None)
     if route is None:
         raise SystemExit("Round 29: name the route: --round29-production smoke|A|B, or the panel's HELPS verdict")
-    stray = {"smoke": ("sizing", "schedule", "approval", "verdict"), "A": ("sizing", "schedule", "approval", "verdict"),
-             "B": ("verdict",), "panel": ("sizing", "schedule", "approval")}[route]
+    stray = {"smoke": ("sizing", "schedule", "approval", "verdict", "reassignment"),
+             "A": ("sizing", "schedule", "approval", "verdict", "reassignment"),
+             "B": ("verdict",), "panel": ("sizing", "schedule", "approval", "reassignment")}[route]
     if bad := [x for x in stray if getattr(args, f"round29_{x}") or getattr(args, f"round29_{x}_sha256")]:
         raise SystemExit(f"Round 29 route {route}: {bad} do not belong to it")
     receipt = lambda gate, need=(), **b: round29_receipt(args.round29_receipt, args.round29_receipt_sha256,  # noqa: E731
@@ -1415,8 +1445,11 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
         if start is None:
             raise SystemExit(f"Round 29 Stage B: the deals are not inside one aligned {ROUND29_N_STEP}-deal chunk of "
                              f"the first N = {n} from {rss.ROUND29_RESERVED[0]}")
-        if sched[start] != round28_machine():
-            raise SystemExit(f"Round 29 Stage B: chunk {start} is scheduled on {sched[start]}, not {round28_machine()}")
+        host, moved = round29_host(sched, start, head, args.round29_sizing_sha256, args.round29_schedule_sha256,
+                                   args.round29_reassignment, args.round29_reassignment_sha256)
+        if host != round28_machine():
+            raise SystemExit(f"Round 29 Stage B: chunk {start} is scheduled on {host}"
+                             f"{' (reassigned)' if moved else ''}, not {round28_machine()}")
         if not lhf:                                    # the control: all three copies on the exact 50-deal chunk
             whole = list(range(start, start + ROUND29_N_STEP))
             if sorted(args.agents) != list(ROUND29_AGENTS) or any(sorted(per[a]) != whole for a in args.agents) or \
@@ -1427,7 +1460,7 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
             receipt("chunk-control", need=("control_results_sha256",), chunk_start=start, machine=round28_machine(),
                     wheel_sha256=round29_engine()["wheel_sha256"], sizing_sha256=args.round29_sizing_sha256,
                     schedule_sha256=args.round29_schedule_sha256, approval_sha256=args.round29_approval_sha256 or "",
-                    list_sha256=args.list_sha256)
+                    reassignment_sha256=moved, list_sha256=args.list_sha256)
     elif route == "panel":
         v = round29_doc(args.round29_verdict, args.round29_verdict_sha256, "LHF on the panel (the Stage B readout)")
         if v.get("tool") != ROUND29_VERDICT_TOOL or v.get("verdict") != "HELPS" or v.get("build_head") != head:
@@ -1520,7 +1553,7 @@ def round29_manifest(out: Path, args, lists: dict | None) -> None:
            "admission_sha256": hashlib.sha256(adm.encode()).hexdigest() if adm else "",
            "inputs": {"list_sha256": args.list_sha256 or "", "h2_check": "1" if round29_h2() else "0",
                       **{f"{x}_sha256": getattr(args, f"round29_{x}_sha256") or ""
-                         for x in ("receipt", "sizing", "schedule", "approval", "verdict")}}}
+                         for x in ("receipt", "sizing", "schedule", "approval", "verdict", "reassignment")}}}
     round27_manifest(out, args, lists, want_head=args.round29_head, tag=tag, label="Round 29",
                      file_sha256=args.list_sha256 if lists else None)
 

@@ -12,12 +12,15 @@ calls git, not on the play path. Built on round27_check / round28_check / shop25
     round29_check.py stage-a     --pins PINS --treatment-list FILE --rerun-list FILE --treatment OUT [..] --rerun OUT [..]
                                  --build-head SHA --out READOUT.json --sizing-out SIZING.json [--archive DIR]
     round29_check.py lists-b     --control OUT --deals START 50 --machine mac|linux --sizing FILE --sizing-sha256 SHA
-                                 --schedule-sha256 SHA [--approval-sha256 SHA] --build-head SHA --out LIST.txt
+                                 --schedule chunks.tsv --schedule-sha256 SHA [--approval-sha256 SHA]
+                                 [--reassignment FILE --reassignment-sha256 SHA] --build-head SHA --out LIST.txt
     round29_check.py chunk       --control OUT --treatment OUT|- --list FILE --receipt FILE --receipt-sha256 SHA
                                  --deals START 50 --machine mac|linux --sizing FILE --sizing-sha256 SHA
-                                 --schedule-sha256 SHA [--approval-sha256 SHA] --build-head SHA
+                                 --schedule chunks.tsv --schedule-sha256 SHA [--approval-sha256 SHA]
+                                 [--reassignment FILE --reassignment-sha256 SHA] --build-head SHA
     round29_check.py stage-b     --chunks CHUNKS.tsv (chunk start machine control_out treatment_out list_file
-                                 list_sha256 receipt receipt_sha256 status) --schedule chunks.tsv --schedule-sha256 SHA --sizing FILE
+                                 list_sha256 receipt receipt_sha256 status [reassignment reassignment_sha256])
+                                 --schedule chunks.tsv --schedule-sha256 SHA --sizing FILE
                                  --sizing-sha256 SHA --build-head SHA --out READOUT.json
                                  [--approval FILE --approval-sha256 SHA]
     round29_check.py panel       --panel OUT --verdict FILE --verdict-sha256 SHA --build-head SHA --out PANEL.json
@@ -66,6 +69,12 @@ mean and 1.96 sd(ddof 1) / sqrt(n). Δ1 (Sol r1 B6): Y_d = sum over the deal's e
 first-F-fight loss, m_d their count; Δ1 = sum Y / sum m; half-width 1.96 sqrt(n var(Y_d - Δ1 m_d, ddof 1)) / sum m over
 all n deals. Stops S1-S5 and the sizing record (sections 7-8): N = ceil(7.85 (1.10 s_A)^2 / 0.06^2) up to a multiple of
 50, at least 600; e_min the lowest copy's exposed pairs; the HELPS floor ceil(0.5 e_min N / 600).
+
+**Chunk hosts (plan section 9; review r3 blocker 2).** The schedule and its sha256 never change. A chunk moved to the
+other machine names its reassignment record (rust_shop_panel.round29_host: original schedule, build, sizing, chunk,
+from / to, unstarted, dated); `lists-b`, `chunk` and `stage-b` resolve the chunk's machine from it, and its sha256
+(else '') is bound in both jobs' manifests (`reassignment_sha256`) and the chunk-control receipt and sealed per chunk in
+the readout and the HELPS receipt. `stage-b` refuses a moved chunk with any chunks.tsv row on its original machine.
 
 **No interim looks.** `lists-b` and `chunk` print gates, counts and hashes only, failing games as (copy, deal).
 
@@ -1472,10 +1481,25 @@ def cmd_stage_a(a) -> int:
     return 0 if status == PASS else 1
 
 
-def b_inputs(sizing_sha: str, schedule_sha: str, approval_sha: str | None) -> dict:
-    """The Stage B input hashes every job's manifest must carry (the sizing record, the approved schedule, and the
-    council's approval of N above 1,800, else none)."""
-    return {"sizing_sha256": sizing_sha, "schedule_sha256": schedule_sha, "approval_sha256": approval_sha or ""}
+def b_inputs(sizing_sha: str, schedule_sha: str, approval_sha: str | None, reassignment_sha: str = "") -> dict:
+    """The Stage B input hashes every job's manifest must carry (the sizing record, the approved schedule, the
+    council's approval of N above 1,800, else none, and the chunk's reassignment record, else none)."""
+    return {"sizing_sha256": sizing_sha, "schedule_sha256": schedule_sha, "approval_sha256": approval_sha or "",
+            "reassignment_sha256": reassignment_sha}
+
+
+def chunk_host(a, n: int) -> str:
+    """lists-b and chunk: the chunk's machine from the original schedule and its reassignment record (round29_host)
+    must be --machine; returns the record's sha256 ('' for none)."""
+    try:
+        sched = rsp.round29_schedule(str(resolve(a.schedule)), a.schedule_sha256, n)
+        host, moved = rsp.round29_host(sched, a.deals[0], a.build_head, a.sizing_sha256, a.schedule_sha256,
+                                       resolve(a.reassignment) if a.reassignment else None, a.reassignment_sha256)
+    except SystemExit as e:
+        raise Refused(str(e)) from None
+    if host != a.machine:
+        raise Refused(f"chunk {a.deals[0]} runs on {host}{' (reassigned)' if moved else ''}, not --machine {a.machine}")
+    return moved
 
 
 def chunk_control(cout: dict, start: int, machine: str, head: str, inputs: dict, gates: dict) -> dict:
@@ -1501,12 +1525,12 @@ def chunk_start(start: int, n: int) -> None:
 def cmd_lists_b(a) -> int:
     """Validate a chunk's control, then write the treatment list and the chunk-control receipt beside it (no outcome)."""
     chunk_start(*a.deals)
-    passed_sizing(a.sizing, a.sizing_sha256, a.build_head)
+    moved = chunk_host(a, int(passed_sizing(a.sizing, a.sizing_sha256, a.build_head)["N"]))
     no_receipt_yet(a.out)
     co = read_out(a.control)
     gates = new_gates()
     ctrl = chunk_control(co, a.deals[0], a.machine, a.build_head, b_inputs(a.sizing_sha256, a.schedule_sha256,
-                                                                           a.approval_sha256), gates)
+                                                                           a.approval_sha256, moved), gates)
     if status_of(gates) != PASS:
         print("\n".join(gate_lines(gates, redact=True) + ["lists-b: INVALID control (no list written)"]))
         return 1
@@ -1521,7 +1545,7 @@ def cmd_lists_b(a) -> int:
                   {"chunk_start": a.deals[0], "machine": a.machine,
                    "wheel_sha256": PLATFORM_ENGINES[a.machine]["wheel_sha256"], "sizing_sha256": a.sizing_sha256,
                    "schedule_sha256": a.schedule_sha256, "approval_sha256": a.approval_sha256 or "",
-                   "list_sha256": sha, "control_results_sha256": co["sha256"]}, [co], {"sizing": a.sizing_sha256})
+                   "reassignment_sha256": moved, "list_sha256": sha, "control_results_sha256": co["sha256"]}, [co], {"sizing": a.sizing_sha256})
     return 0
 
 
@@ -1586,11 +1610,11 @@ def check_chunk(r: dict, head: str, inputs: dict, stats: collections.Counter) ->
 def cmd_chunk(a) -> int:
     """One finished Stage B chunk, validity only: gates and counts, failing games as (copy, deal)."""
     chunk_start(*a.deals)
-    passed_sizing(a.sizing, a.sizing_sha256, a.build_head)
+    moved = chunk_host(a, int(passed_sizing(a.sizing, a.sizing_sha256, a.build_head)["N"]))
     r = {"start": a.deals[0], "machine": a.machine, "control_out": a.control, "treatment_out": a.treatment,
          "list_file": a.list, "list_sha256": sha256_file(resolve(a.list)), "receipt": a.receipt,
          "receipt_sha256": a.receipt_sha256}
-    c, t, g, _ = check_chunk(r, a.build_head, b_inputs(a.sizing_sha256, a.schedule_sha256, a.approval_sha256),
+    c, t, g, _ = check_chunk(r, a.build_head, b_inputs(a.sizing_sha256, a.schedule_sha256, a.approval_sha256, moved),
                              collections.Counter())
     st = status_of(g)
     print("\n".join(gate_lines(g, redact=True) + [f"chunk {a.deals[0]}: control games {len(c)}, treatment games "
@@ -1599,6 +1623,7 @@ def cmd_chunk(a) -> int:
 
 
 def read_chunks(path) -> list[dict]:
+    """Every row of the chunks table (statuses checked); stage-b counts the COUNTED ones."""
     rows = list(csv.DictReader(open(resolve(path)), delimiter="\t"))
     cols = ("chunk", "start", "machine", "control_out", "treatment_out", "list_file", "list_sha256", "receipt",
             "receipt_sha256", "status")
@@ -1606,7 +1631,7 @@ def read_chunks(path) -> list[dict]:
         raise Refused(f"{path}: columns {cols} needed")
     if bad := [r["status"] for r in rows if r["status"] not in (*COUNTED, *NOT_COUNTED)]:
         raise Refused(f"{path}: unknown status words {bad}")
-    return [r for r in rows if r["status"] in COUNTED]
+    return rows
 
 
 def cmd_stage_b(a) -> int:
@@ -1625,17 +1650,30 @@ def cmd_stage_b(a) -> int:
         raise Refused(str(e)) from None
     no_receipt_yet(a.out)
     deals = range(STAGE_B.start, STAGE_B.start + n)
-    rows = sorted(read_chunks(a.chunks), key=lambda r: int(r["start"]))
+    every = read_chunks(a.chunks)
+    rows = sorted((r for r in every if r["status"] in COUNTED), key=lambda r: int(r["start"]))
     gates, stats = new_gates(), collections.Counter()
     tiles = [d for r in rows for d in range(int(r["start"]), int(r["start"]) + CHUNK)]
     if tiles != list(deals):
         gates["complete"].append(f"counted chunks tile {len(tiles)} deals, not {deals.start}+{n} once each")
-    ctrl, treat, outs, bound = {}, {}, [], []
+    ctrl, treat, outs, bound, moves = {}, {}, [], [], {}
     inputs = b_inputs(a.sizing_sha256, a.schedule_sha256, a.approval_sha256 if n > N_AUTO else None)
     for r in rows:
-        if sched.get(int(r["start"])) != r["machine"]:
-            gates["pins"].append(f"chunk {r['chunk']}: ran on {r['machine']}, scheduled on {sched.get(int(r['start']))}")
-        c, t, g, o = check_chunk(r, a.build_head, inputs, stats)
+        rp, moved = ("" if r.get(k) in (None, "", "-") else r[k] for k in ("reassignment", "reassignment_sha256"))
+        start, host = int(r["start"]), sched.get(int(r["start"]))
+        if start in sched and (rp or moved):
+            try:
+                host, moved = rsp.round29_host(sched, start, a.build_head, a.sizing_sha256, a.schedule_sha256,
+                                               resolve(rp) if rp else None, moved)
+            except SystemExit as e:
+                gates["pins"].append(f"chunk {r['chunk']}: {e}")
+            if prior := [x["status"] for x in every if int(x["start"]) == start and x["machine"] == sched[start]]:
+                gates["pins"].append(f"chunk {r['chunk']}: reassigned from {sched[start]}, where launches are "
+                                     f"recorded ({prior})")
+            moves[str(start)] = moved
+        if host != r["machine"]:
+            gates["pins"].append(f"chunk {r['chunk']}: ran on {r['machine']}, scheduled on {host}")
+        c, t, g, o = check_chunk(r, a.build_head, {**inputs, "reassignment_sha256": moved}, stats)
         for x in GATES:
             gates[x] += [f"chunk {r['chunk']}: {m}" for m in g[x]]
         ctrl.update(c)
@@ -1644,11 +1682,13 @@ def cmd_stage_b(a) -> int:
         bound.append({"chunk": r["chunk"], "start": int(r["start"]), "machine": r["machine"],
                       "control_results_sha256": o[0]["sha256"],
                       "treatment_results_sha256": o[1]["sha256"] if len(o) > 1 else "",
-                      "list_sha256": r["list_sha256"], "receipt_sha256": r["receipt_sha256"]})
+                      "list_sha256": r["list_sha256"], "receipt_sha256": r["receipt_sha256"],
+                      "reassignment_sha256": moved})
     status = status_of(gates)
     R = {"tool": VERDICT_TOOL, "status": status, "build_head": a.build_head, "gates": {g: not v for g, v in gates.items()},
          "gate_failures": gates, "pair_stats": dict(stats), "N": n, "sizing_sha256": a.sizing_sha256,
-         "inputs": {**inputs, "chunks_tsv_sha256": sha256_file(resolve(a.chunks))}, "chunks": bound}
+         "inputs": {**{k: v for k, v in inputs.items() if k != "reassignment_sha256"},
+                    "chunks_tsv_sha256": sha256_file(resolve(a.chunks))}, "reassignments": moves, "chunks": bound}
     lines = gate_lines(gates)
     if status == PASS:
         M = measures(ctrl, treat, COPIES, list(deals))
@@ -1733,9 +1773,10 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--archive", default=str(ARCHIVE))
     for name in ("lists-b", "chunk"):
         x = sub.add_parser(name)
-        for f in ("--control", "--sizing", "--sizing-sha256", "--schedule-sha256", "--build-head"):
+        for f in ("--control", "--sizing", "--sizing-sha256", "--schedule", "--schedule-sha256", "--build-head"):
             x.add_argument(f, required=True)
-        x.add_argument("--approval-sha256", default=None)
+        for f in ("--approval-sha256", "--reassignment", "--reassignment-sha256"):
+            x.add_argument(f, default=None)
         if name == "chunk":
             for f in ("--list", "--receipt", "--receipt-sha256"):
                 x.add_argument(f, required=True)

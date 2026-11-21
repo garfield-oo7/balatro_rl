@@ -1147,6 +1147,14 @@ def schedule(tmp_path, n=600, machines=None):
     return p, hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+def reassign(tmp_path, schedule_sha, start, head="a" * 40, sizing_sha="", frm="mac", to="linux", **over):
+    """A Stage B reassignment record (rust_shop_panel.round29_host) moving unstarted chunk `start` from `frm` to `to`."""
+    return _doc(tmp_path, f"re_{start}_{len(list(tmp_path.iterdir()))}.json",
+                {"tool": "round29 reassignment", "schedule_sha256": schedule_sha, "build_head": head,
+                 "sizing_sha256": sizing_sha, "chunk_start": start, "from": frm, "to": to, "unstarted": True,
+                 "prior_launches": [], "logged": "2026-11-22 03:10 SGT, Mac on battery, owner silent", **over})
+
+
 def test_cli_permission_table_and_refusals(cli):
     """Section 10 at the CLI: each route accepted with its hashes and receipts, and refused before any game for a
     missing or stopped sizing record, N above 1,800 without approval, a wrong arm or copy, a stale chunk receipt, a
@@ -1170,7 +1178,8 @@ def test_cli_permission_table_and_refusals(cli):
     r_ext = receipt(t, "smoke-extension", list_sha256=sm[1], extension_sha256=sx[1], initial_results=["1" * 64])
     wheel = c22.PLATFORM_ENGINES["mac"]["wheel_sha256"]                 # the mocked machine's pinned wheel
     r_chunk = receipt(t, "chunk-control", chunk_start=980000, machine="mac", wheel_sha256=wheel, sizing_sha256=sz[1],
-                      schedule_sha256=sch[1], approval_sha256="", list_sha256=trt[1], control_results_sha256="c" * 64)
+                      schedule_sha256=sch[1], approval_sha256="", reassignment_sha256="", list_sha256=trt[1],
+                      control_results_sha256="c" * 64)
     r_chunk_old_schedule = receipt(t, "chunk-control", chunk_start=980000, machine="mac", wheel_sha256=wheel,
                                    sizing_sha256=sz[1], schedule_sha256="7" * 64, approval_sha256="",
                                    list_sha256=trt[1], control_results_sha256="c" * 64)
@@ -1301,6 +1310,42 @@ def test_cli_permission_table_and_refusals(cli):
     ap = _doc(t, "ap.json", {"round29_stageB_N": 1850, "sizing_sha256": sbig})
     assert cli(*c2, "--round29-approval", ap[0], "--round29-approval-sha256", ap[1], "--out", t / "o9", *head,
                agents=AGENTS3) == "ok"
+    # review r3 blocker 2: chunk 1 (980050, scheduled on the Mac) moved to Linux by its reassignment record
+    lw = c22.PLATFORM_ENGINES["linux"]["wheel_sha256"]
+    ctl1 = _list(t, "ctl1.txt", [(a, d) for a in AGENTS3 for d in range(980050, 980100)])
+    trt1 = _list(t, "trt1.txt", [(S1, 980060)])
+    re1 = reassign(t, sch[1], 980050, sizing_sha=sz[1])
+    rea = lambda r: ("--round29-reassignment", r[0], "--round29-reassignment-sha256", r[1])  # noqa: E731
+    rc1 = lambda moved, **kw: rc(receipt(t, "chunk-control", **{  # noqa: E731
+        "chunk_start": 980050, "machine": "linux", "wheel_sha256": lw, "sizing_sha256": sz[1],
+        "schedule_sha256": sch[1], "approval_sha256": "", "reassignment_sha256": moved, "list_sha256": trt1[1],
+        "control_results_sha256": "c" * 64, **kw}))
+    B1 = lambda o, lst, arm, *x, on="linux", agents=AGENTS3: cli(  # noqa: E731
+        "--round29-production", "B", *szc, *li(lst), "--arms", arm, "--out", t / o, *head, *x, agents=agents, on=on)
+    assert B1("m1", ctl1, CTRL, *rea(re1)) == "ok"
+    assert B1("m2", trt1, TREAT, *rea(re1), *rc1(re1[1]), agents=(S1,)) == "ok"
+    man = json.loads((t / "m2" / "manifest.json").read_text())
+    assert man["inputs"]["reassignment_sha256"] == re1[1] and man["inputs"]["schedule_sha256"] == sch[1]
+    moved_bad = {
+        "linux_without_record": (B1("n1", ctl1, CTRL), "scheduled on mac, not linux"),
+        "mac_with_record": (B1("n2", ctl1, CTRL, *rea(re1), on="mac"), "(reassigned), not mac"),
+        "another_schedule": (B1("n3", ctl1, CTRL, *rea(reassign(t, "7" * 64, 980050, sizing_sha=sz[1]))), "schedule"),
+        "another_chunk": (B1("n4", ctl1, CTRL, *rea(reassign(t, sch[1], 980000, sizing_sha=sz[1]))), "chunk_start"),
+        "another_build": (B1("n5", ctl1, CTRL, *rea(reassign(t, sch[1], 980050, head="b" * 40, sizing_sha=sz[1]))),
+                          "build_head"),
+        "another_sizing": (B1("n6", ctl1, CTRL, *rea(reassign(t, sch[1], 980050, sizing_sha="5" * 64))),
+                           "sizing_sha256"),
+        "a_prior_launch": (B1("n7", ctl1, CTRL, *rea(reassign(t, sch[1], 980050, sizing_sha=sz[1],
+                                                              prior_launches=["control on mac"]))), "prior_launches"),
+        "record_hash": (B1("n8", ctl1, CTRL, "--round29-reassignment", re1[0], "--round29-reassignment-sha256",
+                           "0" * 64), "sha256"),
+        "treatment_receipt_unmoved": (B1("n9", trt1, TREAT, *rea(re1), *rc1(""), agents=(S1,)),
+                                      "chunk-control receipt"),
+        "smoke_with_record": (cli("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "n10",
+                                  *head, *rea(re1), agents=AGENTS3, env={L.H2_ENV: "1"}), "do not belong"),
+    }
+    for name, (got, why) in moved_bad.items():
+        assert why in got and not (t / f"n{list(moved_bad).index(name) + 1}" / "manifest.json").exists(), (name, got)
 
 
 def test_cli_manifest_admission_and_record_from_receipt(cli, monkeypatch):
@@ -2523,6 +2568,111 @@ def test_stage_b_chunk_provenance_binds_list_receipt_control_and_inputs(monkeypa
     assert chunk([], treatment=False) == []
     assert chunk([(1, start)], treatment=False)                        # an unbound list for an empty chunk
     assert chunk([], treatment=False, receipt_ctl="e" * 64)            # its receipt names another control
+
+
+def test_stage_b_readout_counts_an_unchanged_mac_chunk_and_a_reassigned_linux_chunk(monkeypatch, tmp_path):
+    """Review r3 blocker 2, through stage-b with the real chunk, list, manifest and receipt checks (only the per-game
+    gates, pair gates and measures stubbed): under the original schedule (all twelve chunks on the Mac) chunk 0 ran on
+    the Mac unchanged and chunk 1 ran on Linux under its reassignment record; both count, the schedule's sha256 stays
+    the original and the record's sha256 is sealed in the readout and the HELPS receipt. A moved chunk without its
+    record, with a stale record, with arms bound to different records, or with a recorded launch on its original
+    machine (a chunks.tsv row or the record's own prior_launches) makes the readout INVALID."""
+    import round29_check as C
+    H = "a" * 40
+    monkeypatch.setattr(C, "resolve", lambda p: Path(p))
+    monkeypatch.setattr(C, "rel", lambda p: str(p))
+    monkeypatch.setattr(C, "out_platform", lambda o: o["plat"])
+    monkeypatch.setattr(C, "pair_gates", lambda *a, **k: None)
+    M = {"P": {"P": 0.1, "lower": 0.05, "upper": 0.15, "sd": 0.3, "nonzero_deals": 12,
+               "copies": [{"copy": k, "P": 0.1} for k in C.COPIES]},
+         "exposure": {str(k): {"eligible": 600, "exposed": 600} for k in C.COPIES}, "delta1": {"delta1": -0.05}}
+    monkeypatch.setattr(C, "measures", lambda *a: M)
+    sz = C.sizing_n(0.3)
+    rec = C.sizing_record({**M, "exposure": {str(k): {"eligible": 230, "exposed": 150} for k in C.COPIES},
+                           "P": {"upper": 0.2}}, sz, C.stop_rules(M, sz["N"], {"c": 1.0, "t": 1.0, "u": 1.0}, 1.0, 0.0),
+                          H, {})
+    szp, szs = _doc(tmp_path, "sizing.json", rec)
+    sch, schs = schedule(tmp_path)                                     # the original schedule: every chunk on the Mac
+    elig = {"row": {"blinds": 12}, "blinds": _blinds(4, "bl_house")}
+    plain = {"row": {"blinds": 1}, "blinds": []}
+    starts = [980000 + 50 * i for i in range(12)]
+    world = {C.CTRL: {(k, d): elig if (k, d) in {(1, st) for st in starts} else plain
+                      for k in C.COPIES for d in range(980000, 980600)},
+             C.TREAT: {(1, st): elig for st in starts}}
+
+    def arm_checks(outs, arm, want, head, route, gates, inputs=None, platform=None):
+        gates["pins"] += C.manifest_failures(outs, head, route, {**(inputs or {}), "h2_check": "0"})
+        gates["pins"] += [f"{o['path']}: ran on {o['plat']}" for o in outs if platform and o["plat"] != platform]
+        return {x: world[arm][x] for x in want if x in world[arm]}
+    monkeypatch.setattr(C, "arm_checks", arm_checks)
+    outs = {}
+    monkeypatch.setattr(C, "read_out", lambda x: outs[x])
+
+    def out(name, arm, lists, plat, inputs, list_sha="", receipt_sha=""):
+        m = {"round29": "B", "arms": [arm], "agents": list(AGENTS3), "git": H, "scorer_overrides": [], "deps": {},
+             "identities": {}, "deals": {"lists": lists, "file_sha256": list_sha},
+             "inputs": {**inputs, "list_sha256": list_sha, "receipt_sha256": receipt_sha, "h2_check": "0"}}
+        m["admission_sha256"] = C.admission_sha256(m)
+        outs[name] = {"path": name, "sha256": hashlib.sha256(name.encode()).hexdigest(), "plat": plat, "manifest": m,
+                      "doc": {"results": []}, "ckpt": []}
+
+    def chunk_row(v, i, plat, moved="", ctl_moved=None, record=None):
+        st, tag = starts[i], f"{v}_{i}"
+        lf = tmp_path / f"list_{tag}.txt"
+        lf.write_text(f"{S1} {st}\n")
+        lsha = hashlib.sha256(lf.read_bytes()).hexdigest()
+        inp = {**C.b_inputs(szs, schs, None), "reassignment_sha256": moved}
+        out(f"c_{tag}", C.CTRL, {a: list(range(st, st + 50)) for a in AGENTS3}, plat,
+            {**inp, "reassignment_sha256": moved if ctl_moved is None else ctl_moved})
+        rp, rsha = receipt(tmp_path, "chunk-control", chunk_start=st, machine=plat,
+                           wheel_sha256=C.PLATFORM_ENGINES[plat]["wheel_sha256"], list_sha256=lsha,
+                           control_results_sha256=outs[f"c_{tag}"]["sha256"], **inp)
+        out(f"t_{tag}", C.TREAT, {S1: [st]}, plat, inp, lsha, rsha)
+        return [str(i), str(st), plat, f"c_{tag}", f"t_{tag}", str(lf), lsha, str(rp), rsha, "done",
+                str(record[0]) if record else "-", moved or "-"]
+    good = reassign(tmp_path, schs, 980050, sizing_sha=szs)
+
+    def readout(v, moved_row, extra=()):
+        rows = [chunk_row(v, i, "mac") for i in range(12) if i != 1] + [moved_row] + list(extra)
+        tsv = tmp_path / f"outs_{v}.tsv"
+        tsv.write_text("\t".join(("chunk", "start", "machine", "control_out", "treatment_out", "list_file",
+                                  "list_sha256", "receipt", "receipt_sha256", "status", "reassignment",
+                                  "reassignment_sha256")) + "\n" + "".join("\t".join(r) + "\n" for r in rows))
+        o = tmp_path / f"readout_{v}.json"
+        code = C.main(["stage-b", "--chunks", str(tsv), "--schedule", str(sch), "--schedule-sha256", schs,
+                       "--sizing", str(szp), "--sizing-sha256", szs, "--build-head", H, "--out", str(o)])
+        return code, json.loads(o.read_text())
+    code, v = readout("ok", chunk_row("ok", 1, "linux", good[1], record=good))
+    assert code == 0 and v["status"] == C.PASS and v["verdict"] == C.HELPS, v["gate_failures"]
+    assert v["inputs"]["schedule_sha256"] == schs and v["reassignments"] == {"980050": good[1]}
+    assert [(c["machine"], c["reassignment_sha256"]) for c in v["chunks"][:2]] == [("mac", ""), ("linux", good[1])]
+    rcpt = json.loads(C.receipt_path(tmp_path / "readout_ok.json").read_text())
+    assert rcpt["inputs"]["chunks"] == v["chunks"] and len(rcpt["outs"]) == 24
+    stale = reassign(tmp_path, "7" * 64, 980050, sizing_sha=szs)
+    launched = reassign(tmp_path, schs, 980050, sizing_sha=szs, prior_launches=["2026-11-22 control on mac"])
+    bad = {"missing": chunk_row("missing", 1, "linux"),
+           "stale": chunk_row("stale", 1, "linux", stale[1], record=stale),
+           "arms": chunk_row("arms", 1, "linux", good[1], ctl_moved="", record=good),
+           "record_launch": chunk_row("record_launch", 1, "linux", launched[1], record=launched)}
+    for name, row in bad.items():
+        code, v = readout(name, row)
+        assert code == 1 and v["status"] != C.PASS and v["gates"]["pins"] is False, (name, v["gate_failures"])
+    partial = chunk_row("prior", 1, "mac")[:9] + ["partial", "-", "-"]
+    code, v = readout("prior", chunk_row("prior", 1, "linux", good[1], record=good), [partial])
+    assert code == 1 and any("launches are recorded" in x for x in v["gate_failures"]["pins"]), v["gate_failures"]
+    import argparse                                                     # lists-b and chunk: the same host rule
+
+    def host(machine, start=980050, rec=None):
+        a = argparse.Namespace(schedule=str(sch), schedule_sha256=schs, deals=[start, 50], build_head=H,
+                               sizing_sha256=szs, machine=machine, reassignment=rec and str(rec[0]),
+                               reassignment_sha256=rec and rec[1])
+        try:
+            return C.chunk_host(a, 600)
+        except C.Refused as e:
+            return "REFUSED " + str(e)
+    assert host("linux", rec=good) == good[1] and host("mac", 980000) == ""
+    assert all(host(*x).startswith("REFUSED") for x in (("linux",), ("mac", 980050, good), ("linux", 980050, stale),
+                                                         ("linux", 980050, launched), ("linux", 980100, good)))
 
 
 def test_parsed_list_digest_recomputed_and_manifest_lists_bound_to_the_file(monkeypatch, tmp_path):
