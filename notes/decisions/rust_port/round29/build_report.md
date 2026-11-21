@@ -4,6 +4,99 @@
 `round29_plan.md` (FROZEN, sha256 e7e6a836..., not edited). Built and tested only: no smoke, no Stage A or B, no
 panel, no systemd unit.
 
+## Review fix round 3 (final Sol review of 1aa10cba1, `advisor/round29_code_review_sol_r3.md`: FIX REQUIRED)
+
+Builder: Claude Opus 5.5 implementation sub-agent, 21 Nov 2026. **Build head: 59c6e77fe** (the last code commit; this
+report is committed after it and changes no code). The review note is committed as ae036b071. Each blocker has one
+commit with its regression test. Two of the note's should-fix items were also taken, each with its own commit and
+test. File:line references are at 59c6e77fe.
+
+| Item | Commit | Fix (file:line) | Regression test (`tests/test_round29.py`) |
+|---|---|---|---|
+| 1. A repeated `--agents` copy scheduled pairs twice | d0421c937 | `rust_shop_panel.py:1367` `round29_precheck`: a copy named more than once refuses first, before the record-from branch, any list parse or the admission | `test_cli_launch_pins_host_and_out_state_before_any_worker` (`:1395`, case at `:1444`): the pinned `smoke.txt` on Linux with H2 and `s1 s2 s3 s1` refuses with no `--out`, manifest or admission; the unique three-copy launch reaches the pool |
+| 2. A Stage B reassignment invalidated checked chunks | 85d617d2a | `rust_shop_panel.py:1331` `round29_host`: the per-chunk reassignment record (below). It is resolved at launch (`:1448`) and bound in the treatment's chunk-control receipt (`:1463`) and in every manifest's `inputs.reassignment_sha256` (`:1556`). New flags `--round29-reassignment` / `--round29-reassignment-sha256` (`:770`), Stage B only. `round29_check.py:1507` `b_inputs` carries `reassignment_sha256` (else `''`), so `manifest_failures` binds both arms and `receipt_failures` binds the receipt. `:1514` `chunk_host` makes `lists-b` (`:1548`) and `chunk` (`:1633`) resolve the host through the same function; both now take `--schedule` and optional `--reassignment`. `:1660` `cmd_stage_b` keeps one schedule sha256, resolves each counted row's host from its optional `reassignment` / `reassignment_sha256` columns, refuses a moved chunk with any chunks.tsv row on its original machine (`:1694`), and seals the record sha256 per chunk (`:1709`) and as `reassignments` (`:1714`), which the HELPS receipt carries in `inputs.chunks` | `test_stage_b_readout_counts_an_unchanged_mac_chunk_and_a_reassigned_linux_chunk` (`:2594`). This runs `stage-b` through the real `check_chunk`, list, manifest and receipt checks; only the per-game gates, pair gates and measures are stubbed. An unchanged Mac chunk and a moved Linux chunk both count, the verdict is HELPS, and the hashes are sealed. A missing record, a stale record (another schedule), arms bound to different records, a record listing a prior launch, and a `partial` row on the Mac are each INVALID. `chunk_host` is checked for `lists-b` and `chunk`. CLI cases in `test_cli_permission_table_and_refusals` (`:1313`): the moved control and treatment launch on Linux. Refused: Linux without the record, the Mac with it, a record for another schedule, chunk, build or sizing, a listed prior launch, a wrong record hash, a treatment receipt without the record, and a record on the smoke |
+| Should-fix: archive diagnostics | 639bb361c | `round29_check.py:941` `stage_a_world` returns the recorded completeness failure when a listed Round 27 pair has no played game, before building the world | `test_stage_a_world_reports_a_missing_played_reference_instead_of_raising` (`:2699`) |
+| Should-fix: smoke repricing | 59c6e77fe | `round29_check.py:1075` `reprice`, written as `reprice` in the smoke readout (`:1418`). For each machine, each scoring path (hidden, plain) gets F-decision seconds, Scorer builds and \|C\|. Each game gets worker seconds, F decisions, builds and F seconds. These are descriptive only: no gate reads them and S5 does not use them | `test_smoke_reprices_both_machines_and_both_scoring_paths` (`:2275`) |
+
+**The reassignment record** (plan section 9: "a reassignment is a dated amendment"). It is a committed JSON file. Its
+sha256 is logged in the campaign log:
+
+```json
+{"tool": "round29 reassignment", "schedule_sha256": "<the original chunks.tsv sha256>", "build_head": "<build head>",
+ "sizing_sha256": "<sizing record sha256>", "chunk_start": 980050, "from": "mac", "to": "linux",
+ "unstarted": true, "prior_launches": [], "logged": "2026-11-22 03:10 SGT, Mac on battery, owner silent"}
+```
+
+`round29_host` accepts the record only when all of these hold:
+- its bytes hash to the logged sha256;
+- it binds the original schedule hash, the build head, the sizing record and this chunk;
+- `from` is the schedule's machine and `to` is the other machine;
+- `unstarted` is true, `prior_launches` is empty and `logged` starts with a date.
+
+The schedule file and its sha256 never change. Interpretation of "a recorded prior launch": the record's own
+`prior_launches`, and at the readout any chunks.tsv row, of any status, for that chunk on its original machine. A
+partial chunk keeps its machine and has no record.
+
+**How each test was checked against the old code.** Each fix's scripts were swapped back to 478a12210 (the should-fix
+items to the commit before them), the new test was run, and the files were restored.
+- Item 1: the duplicate launch reached the pool (`'ok'`).
+- Item 2:
+  - The readout test's positive case returned exit 1 (INVALID: "chunk 1: ran on linux, scheduled on mac").
+  - The CLI test failed at argparse, because the old CLI has no reassignment flag.
+  - Each negative readout case was printed at the new code and fails for its named reason: the host check, the
+    stale schedule, the `reassignment_sha256` mismatch between control and treatment, and `prior_launches`.
+- Archive diagnostics: `KeyError: (1, 966001)`.
+- Repricing: no `reprice` key.
+
+### What a Stage B operator does to move a chunk (plan section 9)
+
+1. Confirm that the chunk is unstarted: no control or treatment launch on its scheduled machine in the dated campaign
+   log or in chunks.tsv. A partial chunk is not moved.
+2. Write the record above, commit it in the notes checkout, and log its sha256 with the date (SGT) and the reason.
+   Leave `chunks.tsv` and its sha256 unchanged.
+3. Launch the chunk's control on the new machine as usual, adding `--round29-reassignment FILE
+   --round29-reassignment-sha256 SHA`. The launch refuses on any other machine.
+4. Derive the list with `round29_check.py lists-b ... --machine <new> --schedule chunks.tsv --schedule-sha256 SHA
+   --reassignment FILE --reassignment-sha256 SHA`. The chunk-control receipt binds the record.
+5. Launch the treatment with the same two record flags and that receipt. Check the chunk with `round29_check.py chunk`
+   and the same `--schedule` and record flags.
+6. In the Stage B chunks table (`--chunks`), add the `reassignment` and `reassignment_sha256` columns. Fill them on
+   the moved chunk's row and leave them `-` (or empty) on the other rows. Run `stage-b` with the original
+   `--schedule` / `--schedule-sha256`.
+
+Every `lists-b` and `chunk` call now takes `--schedule chunks.tsv`, moved or not.
+
+### Tests and baseline at 59c6e77fe
+
+The suites ran once at 59c6e77fe on Linux, using the same list as round 2: nice 10, three processes in parallel,
+BLAS threads 1. `rust_shop_panel.py` changed (argparse and the Round 29 precheck), so the Round 27/28 and shop suites
+were run again:
+
+```bash
+PY=~/.cache/jdvenvs/py-rust023/bin/python
+$PY -m pytest -q -rs tests/test_round29.py                                     # 82 passed (12 min 4 s)
+$PY -m pytest -q -rs tests/test_round27.py tests/test_round28.py               # 140 passed, 2 skipped (18 min 56 s)
+$PY -m pytest -q -rs tests/test_shop09_lh.py tests/test_shop20_arms.py tests/test_shop07_lh.py tests/test_shop11.py \
+    tests/test_shop25.py "tests/test_shop26.py::test_code_files_cover_a_played_game" tests/test_disk_retention.py
+                                                                               # 106 passed, 1 skipped (23 min 32 s)
+```
+
+**328 passed, 3 skipped, 0 failed at 59c6e77fe.** The skips are as before: `test_round28.py:1410` x2 (B1, smoke 2
+only) and `test_shop07_lh.py:332` (no shop04c_s1 model on Linux). Whole games were played only on the spent deals in
+963000-963059 (the whole-game test).
+
+Baseline integrity: `git diff 13d428923 59c6e77fe` over `scripts/lookahead_hand_rule.py`,
+`scripts/rust_baselines.py`, the 12 `V2_SOURCES` files and `native/` is empty (0 lines). No game was played on a
+reserved block or the panel. No smoke, panel or systemd unit was started.
+
+### Should-fix still deferred (the r3 note's list)
+
+- The panel HELPS receipt hash, and contiguous-range checkpoint counts: the note accepts both.
+- The other descriptive measures: plain-path decision summaries in the Stage A readout, Stage B seconds, boss-list
+  agreement, and Obelisk.
+- Panel flags, PASS and the artifact representation at export.
+- Provenance and retention: the notes/list commit, and keeping the hashed files.
+
 ## Review fix round 2 (fresh Sol review of 8646ea922, `advisor/round29_code_review_sol_r2.md`: FIX REQUIRED)
 
 Builder: Claude Opus 5.5 implementation sub-agent, 21 Nov 2026. **Build head: 1aa10cba1** (the last code commit; this
