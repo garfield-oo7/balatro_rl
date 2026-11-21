@@ -13,7 +13,7 @@
   (net flips >= 10, >= 15 trades with trades in every copy, scorer failures <= 1%) opens a fresh Mac Stage 2 at
   N_run = min(N, 2,000); only Stage 2 HELPS adopts B1. Round 29 = LHF in every ending.
 - **Reserved deals:** 976200-976219 (Stage 2 smoke) and 977000-979999 (Stage 2 experiment), Round 28 arms only.
-- `jobs/round27/run` (Linux): no longer needed by Round 28 (identity-1a PASS 21 Nov 11:46 SGT); removal waits on the owner's path-list approval.
+- `jobs/round27/run` (Linux): removed 21 Nov 16:20 SGT with the owner's yes (`git worktree remove --force`; empty `jobs/round27/` removed).
 - **Machines:** Linux for smokes and Stage 1 (about 10-12 h). The Mac only for Stage 2, under the power rule.
 - **Heartbeat:** none yet; armed before the first long unit.
 
