@@ -139,8 +139,9 @@ The scripted joker reorder at the shop exit (AO, flag `ao=True` in `scripts/rust
 +0.31 blinds per game (lab notebook entry 47). Every baseline, treatment and evaluation route keeps it, as AO or a
 better version such as AO2 (`ao2=True`). Rules:
 - A new arm sets `ao` or `ao2`. Only the owner can waive this for an arm, with explicit sign-off. The council cannot.
-- The arms without a reorder are the 16 legacy arms in `scripts/ao_check.py` `LEGACY_NO_REORDER_ARMS` (A, B, C, the
-  pre-AO shop arms). They exist only to re-check old results. Adding to that set needs the owner's sign-off.
+- The arms without a reorder are the 16 legacy arms in `scripts/ao_check.py` `LEGACY_NO_REORDER_ARMS`: A, B, C and
+  the other arms from before AO, plus LH, LH2 and OH, which tested a rule on its own. They exist only to re-check old
+  results. Adding to that set needs the owner's sign-off.
 - `tests/test_ao_rule.py` fails when an arm outside the legacy set lacks `ao` and `ao2`, when the legacy set changes,
   or when a route constant (`ROUND27_ARMS`, `ROUND28_ARMS`, `ROUND29_ARMS`, `ROUND29_ROUTE_ARMS` and the others it
   scans) names an arm without a reorder.

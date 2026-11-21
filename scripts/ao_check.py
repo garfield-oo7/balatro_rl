@@ -16,8 +16,8 @@ required on every job of a checked arm and `ao2_log` is counted when present.
 **Failure.** An arm fails when any of its jobs has no `ao_log` stream, when its jobs hold no firing rows, or when no
 row of any of its games changed the order. Counts are summed over the arm's jobs (every training copy).
 
-The CLI checks every arm. `finalize_panel.py` passes `LEGACY_NO_REORDER_ARMS`, the pinned arms that predate AO and
-exist only to re-check old results, as the exempt set (tests/test_ao_rule.py pins it).
+The CLI checks every arm. `finalize_panel.py` passes `LEGACY_NO_REORDER_ARMS`, the pinned arms without a reorder
+that exist only to re-check old results, as the exempt set (tests/test_ao_rule.py pins it).
 """
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from raw_files import read_bytes  # noqa: E402
 
-# The arms of rust_scripted_shop.ARMS with neither `ao` nor `ao2`, all from before AO (shop07) or AO-free by design in
-# their own experiment. Adding an arm here needs the owner's explicit sign-off (owner, 22 Nov 2026); the test pins
+# The arms of rust_scripted_shop.ARMS with neither `ao` nor `ao2`: the arms from before AO (shop07), plus LH (shop07),
+# LH2 (shop09) and OH (shop14), which tested a rule without AO. Adding an arm here needs the owner's explicit sign-off (owner, 22 Nov 2026); the test pins
 # this exact set.
 LEGACY_NO_REORDER_ARMS = frozenset({"A", "B", "C", "D", "C2", "D2", "E2", "C2s", "C3", "AS", "AM", "AR", "AF", "LH",
                                     "LH2", "OH"})

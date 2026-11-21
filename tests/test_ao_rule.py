@@ -13,8 +13,9 @@ import ao_check  # noqa: E402
 import finalize_panel as fp  # noqa: E402
 import rust_scripted_shop as rss  # noqa: E402
 
-# The pinned legacy no-reorder arms: they predate AO and exist only to re-check old results. Changing this set needs
-# the owner's explicit sign-off (owner, 22 Nov 2026). Do not edit it to make a new arm pass.
+# The pinned legacy no-reorder arms: arms from before AO (shop07), plus LH, LH2 and OH, which tested a rule without AO.
+# They exist only to re-check old results. Changing this set needs the owner's explicit sign-off (owner, 22 Nov 2026).
+# Do not edit it to make a new arm pass.
 LEGACY = {"A", "B", "C", "D", "C2", "D2", "E2", "C2s", "C3", "AS", "AM", "AR", "AF", "LH", "LH2", "OH"}
 
 # Route constants that must keep existing (a rename must not drop them from the scan below).
