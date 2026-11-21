@@ -1373,6 +1373,16 @@ def test_cli_launch_pins_host_and_out_state_before_any_worker(cli, monkeypatch):
         real = r28.recorded_identity
         m.setattr(r28, "recorded_identity", lambda k: {**real(k), "thresholds": {**real(k)["thresholds"], "x": 1}})
         assert "thresholds" in A("th")
+    (t / "orphan" / "ckpt").mkdir(parents=True)
+    (t / "orphan" / "ckpt" / f"{S1}_{TREAT}.jsonl").write_text("{}\n")
+    assert "no manifest" in A("orphan") and not (t / "orphan" / "manifest.json").exists()
+    m0 = json.loads((t / "ok1" / "manifest.json").read_text())
+    (t / "stale" / "ckpt").mkdir(parents=True)
+    (t / "stale" / "manifest.json").write_text(json.dumps({**m0, "inputs": {**m0["inputs"], "receipt_sha256": "0" * 64}}))
+    assert "differs from the pinned manifest" in A("stale")
+    (t / "ok1" / "ckpt").mkdir(exist_ok=True)
+    (t / "ok1" / "ckpt" / f"{S1}_{TREAT}.jsonl").write_text("")
+    assert A("ok1") == "ok"                                             # the matching manifest resumes
 
 
 # ------------------------------------------------------------------------------------------------ finalization (section 10)

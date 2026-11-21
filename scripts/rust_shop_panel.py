@@ -1472,6 +1472,9 @@ def round29_launch_check(out: Path, args, th: dict) -> None:
             raise SystemExit(f"Round 29: {agent}'s model sha256 {got[:16]} is not the pin {s20.PINS[k][:16]}")
         if th != r28.recorded_identity(k).get("thresholds"):
             raise SystemExit(f"Round 29: thresholds {th} are not Round 27's recorded thresholds of copy {k}")
+    if not (out / "manifest.json").exists() and ((out / "results.json").exists() or
+                                                 (out / "results.json.gz").exists() or any((out / "ckpt").glob("*"))):
+        raise SystemExit(f"Round 29: {out} holds checkpoints or results but no manifest; use a new --out")
 
 
 def round29_record_precheck(args) -> None:
