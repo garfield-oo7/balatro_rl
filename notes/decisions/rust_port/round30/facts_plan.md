@@ -1,4 +1,4 @@
-# Round 30 Stage F: facts plan and go-forward rule (DRAFT v2, not frozen)
+# Round 30 Stage F: facts plan and go-forward rule (DRAFT v3, not frozen)
 
 Written 23 Nov 2026 by the Round 30 thread, from the lever council PASS r2
 (`advisor/round30_lever_{sol,opus}_r2.md`). v2 applies the plan council r1 blocking items (Sol S1-S4 and Opus B1-B3,
@@ -10,7 +10,7 @@ read**. Every later change is a dated amendment row written before it takes effe
 
 **DC** is a scripted test-time rule. It buys the Director's Cut voucher ($10) when the shop offers it and the agent
 keeps $25 after paying, then uses the voucher's $10 boss reroll at the Ante 8 Boss blind select when the boss shown is
-on a frozen list of deadly bosses. The arm is LHF2RR78DCAOa4 against the baseline LHF2RR78AOa4 (the three shop13c
+on a frozen list of deadly bosses. It buys at shop visit entry, before the network and RR act. The arm is LHF2RR78DCAOa4 against the baseline LHF2RR78AOa4 (the three shop13c
 finals, obs v2, greedy). Everything else, AO included, is unchanged; the arm never buys Retcon. Stage F decides from
 records and engine probes whether DC is worth a spent-deal Stage A. It plays no agent game that counts as evidence.
 A short Track S traces the Ante 7-8 losses in parallel.
@@ -60,10 +60,13 @@ visit, where the recorder writes `visits[].dollars_in`.
      the voucher at visit entry equals the list for its (deal, ante). A missing or unreadable record, or any mismatch,
      is a failure. Report the cells checked per ante (the late antes rest on few cells: the probe games reached Ante
      7 on about 96 deals and Ante 8 on about 45).
-  3. In the 3,000 Round 29 Stage B control games and 1,282 LHF games: zero RedeemVoucher events and zero skipped
-     blinds (non-contiguous blind sequences). Whether a Voucher Tag fired cannot be read from those records; it is
-     reported as "not established" and becomes a live check in the Stage A plan (offers, skips, tags and redemptions
-     logged in both arms).
+  3. Round 29 Stage B records: exactly the expected 3,000 control and 1,282 played LHF game keys, each with complete,
+     readable blind and shop-event streams. Missing, duplicate, malformed or unverifiable records fail F1.3. Each
+     blind sequence is checked from Ante 1 Small through its recorded terminal fight and reconciled to the game
+     outcome; zero skipped blinds and zero RedeemVoucher events are required. Zero skipped blinds also rules out a
+     Voucher Tag: on the Red Deck a tag comes only from skipping a blind (`select.rs:79-89`; the Anaglyph Deck path,
+     `tags.rs:327-333`, does not apply, and Diet Cola's Double Tag only copies a later tag). Offers, skips, tags and
+     redemptions are still logged live in both arms in Stage A.
   After an F1 failure, DC resumes only through a dated amendment that explains the cause and an exact re-validation of
   the rebuilt list.
 - *Share.* The share of candidate-block deals where Director's Cut is offered at some Ante 1-8.
@@ -73,7 +76,8 @@ table drops action type 21 (`native/crates/balatro_native/src/table.rs:33-34, 14
 the scripted rules act only by table index. So items 1-5 run on a jackdaw `Game` for one probe deal outside every
 verdict and reserved block, put into state by a snapshot edit (as `boss_list.py`'s engine method does), with action
 type 21 checked against jackdaw-env's own mask and step:
-1. RerollBoss is refused without Director's Cut, and refused with Director's Cut but less than $10; it is legal with
+1. With no Retcon and `bankrupt_at = 0` (the engine compares cash above the bankruptcy floor, `select.rs:131`):
+   RerollBoss is refused without Director's Cut, and refused with Director's Cut but less than $10; it is legal with
    Director's Cut and at least $10 at blind select with the Boss on deck.
 2. A real offered Director's Cut is redeemed through RedeemVoucher: ownership set, $10 debited once.
 3. The reroll debits $10 exactly once, sets `boss_rerolled`, and a second reroll in the same ante is refused.
@@ -87,7 +91,9 @@ Any failure of items 1-5: DC stops at F2.
 Recorded for the DC plan, not F2 failures:
 6. **Build item: a scripted-only RerollBoss route** (never in the network's mask; the greedy policy's table and mask
    unchanged), with normal step accounting, cache refresh and recording. It changes `native/`, so it needs the
-   clean-clone regression. Its smoke checks, at Ante 8 with the Boss on deck: the shown boss changes at blind select;
+   clean-clone regression. RerollBoss is issued only with the Boss on deck (`action.rs:474-479` also allows it with
+   Small or Big on deck). Its smoke checks: a real Director's Cut bought by the scripted layer through its table
+   index (ownership bit set, $10 debited once, event logged); then, at Ante 8 with the Boss on deck: the shown boss changes at blind select;
    after selecting it the blind recorder has the new `blind_key` and its normal target; obs v2's blind-effect block
    (boss flag, mult, debuffs; `observation.rs:723-736`; obs v2 has no boss-key channel) matches the new boss.
 7. **Readers.** Every reader of the no-play boss list (LHF admission and screens, the round29 check gates,
@@ -109,11 +115,14 @@ select after the last Ante 8 shop.
 **F4. Headroom (the gate quantity), exact definition.**
 - *World.* The Round 29 Stage B LHF world on 980000-980999: the played LHF game where Round 29 played one, else the
   named control fill (`data/round29_lhf_980000/README.md`). 3,000 games, all in the denominator.
-- *Purchase.* A game buys DC at the entry of the first shop visit in an ante whose F1 voucher is Director's Cut with
-  `dollars_in` at least $35. A game with a missing visit or blind record counts as not buying (counted and reported).
+- *Purchase.* A game buys DC at the entry of its first shop visit, over all antes whose F1 voucher is Director's Cut,
+  whose `dollars_in` is at least $35 (a later visit in the same ante qualifies after an earlier visit below $35). The
+  live DC rule uses the same trigger: it buys at visit entry, before the network and RR act. A game with a missing visit or blind record counts as not buying (counted and reported).
 - *Reroll.* A buying game rerolls when it reaches the Ante 8 Boss, the boss is on the F3 list, and its recorded cash
   at that blind's entry (`blinds[].entry_dollars`) is at least $20 (the $10 reroll plus the $10 the purchase removed
   from the baseline path).
+- *Loss rate* of a boss: non-wins over arrivals at the Ante 8 Boss with that `blind_key`, a dead end or truncation
+  counted as a loss.
 - *Value per reroll.* The listed boss's loss rate minus the equal-weighted mean loss rate of the four other showdown
   bosses (the engine draws uniformly among the least used; at Ante 8 the current boss is the only one used).
 - *Two versions.* (a) in-sample: boss loss rates estimated in the same LHF world; (b) cross-block sensitivity: boss
@@ -135,16 +144,19 @@ Unknowns (no offer menu, no pre-action snapshot) are counted, not guessed. It is
 
 **Candidate rule (mechanical).** Track S names a Round 31 candidate only if all hold:
 1. one executable public trigger (a condition the rule can read at decision time) and one action, both defined in
-   writing;
-2. its observed opportunities counted per copy over all 3,000 games of the named world, with the count of games where
-   the records cannot tell stated separately; the trigger occurs in all three copies;
-3. a conservative estimate E (points of win rate) = 100 x (observed opportunities in losses x an assumed extra-clear
-   fraction f, stated with its basis, x the win rate observed downstream of the same blind's clears in the same world,
-   minus observed opportunities in clears x f x that same win rate) / 3,000;
-4. E is at least +0.3 points, and a 1,000-deal block would resolve E at 80% power by the sizing in
-   `advisor/round30_lever_sol_r1.md`.
-A Sol + Opus council judges the basis of f before the candidate advances. Otherwise Track S closes as a facts note for
-shop26 Stage C and the learning lane.
+   writing, for one named blind and one named world;
+2. each game counted once, at its first observed qualifying decision, per copy over all 3,000 games of the named
+   world; losses and clears counted separately; games where the records cannot tell stated separately; the trigger
+   occurs in all three copies;
+3. a conservative estimate E (points of win rate) = 100 x (qualifying losses x f_save x w - qualifying clears x
+   f_risk x w) / 3,000, where f_save is the assumed extra-clear fraction, f_risk the assumed fraction of baseline
+   clears put at risk (each justified separately, with its basis), and w the win rate observed downstream of the same
+   blind's clears in the same world. If the records cannot support f_save and f_risk, Track S closes as a facts note;
+4. E is at least +0.3 points and (2.8 x 0.041 / (E / 100))^2 <= 1,000 (0.041 is the Round 29 deal-level spread of the
+   win difference, a fixed, optimistic planning value); the 0.073 (Round 27) sensitivity is reported beside it. A
+   later pilot estimates the spread for its own design.
+A Sol + Opus council judges the basis of f_save and f_risk before the candidate advances. Otherwise Track S closes as
+a facts note for shop26 Stage C and the learning lane.
 
 ## 4. Go-forward rule (frozen with this plan)
 
@@ -207,3 +219,17 @@ arm or baseline file. Outputs under `notes/decisions/rust_port/round30/facts/`.
   the smaller of +0.5 and F4; Retcon masked; screen-negative sampling and the other carried items (Sol should-fix,
   Opus should-fix 8-11).
 - Track S: a mechanical candidate rule with a named estimate, judged by a council (Sol S4, Opus should-fix 12).
+
+## 8. Changes in v3 (plan council r2)
+
+- F1.3: exact game keys, complete streams, full blind-sequence reconciliation; missing or unverifiable records fail
+  (Sol r2 S1, text as proposed).
+- Track S: one blind and one world, each game counted once, f_save and f_risk separately, a fixed power check at the
+  0.041 spread with the 0.073 sensitivity (Sol r2 S4, text as proposed).
+- F4 and section 0: "first qualifying shop entry" for both the rule and the calculation; F2.1 no Retcon and
+  `bankrupt_at = 0` (Sol r2 clarifications).
+- Opus r2 K1 (the open spread in Track S rule 4) is closed by the fixed 0.041 check, which makes the binding floor
+  E >= +0.363 points at 1,000 deals.
+- Opus r2 should-fix: Voucher Tag established by zero skips (Red Deck); F4 purchase sentence and section 0 say the
+  arm buys at visit entry; item 6 smoke adds a scripted Director's Cut purchase and Boss-on-deck-only rerolls; F4
+  loss rate defined.
