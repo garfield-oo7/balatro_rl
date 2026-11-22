@@ -5,6 +5,10 @@ three shop13c finals, kept where they already were: Linux `~/balatro_backup/from
 jackdaw_0.2.3+scoreapi.597d581/shop13c_s{1,2,3}/` (`final.zip` and `manifest.json`), Mac `archive/jru/shop20_work/
 run/runs/...` (`final.zip`). Their sha256: `final.zip` 164f0d2c / e0a25f7e / 68de30e4, `manifest.json` 7a0bd584 /
 0ff1333a / 83a6cc52. The job copies hold copies of these only (checked below).
+`notes/decisions/disk/backup/` (checked 23 Nov): `mac_only.sha256` lists the three `final.zip` (the disk review's
+Mac-to-Linux copies, now in the Linux backup above), and the two hash tables hold 12-13 copies of each across both
+machines. The manifests are not in those lists; their copies are compared directly below. No list there names a
+Round 29 file (they predate it), so this round's lists are added in `disk/backup/round29/`.
 
 This step copied files and removed nothing. The job copies stay in place until the owner approves the list at the
 end of this note.

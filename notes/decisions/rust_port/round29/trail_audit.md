@@ -2,7 +2,7 @@
 
 Audited by the close-out child (Opus 5.5, high) on branch `round29-closeout`. Trail: the Round 29 rows of
 `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`, lines 991-1031 (2026-11-21T09:19:53Z to 2026-11-22T19:49:44Z),
-plus this run's four rows (lines 1032-1035). Lines 1008-1010 and 1028 belong to the shop26 Stage C planning thread
+plus this run's five rows (lines 1032-1036). Lines 1008-1010 and 1028 belong to the shop26 Stage C planning thread
 and 1024 to the external audit. They were checked for evidence only.
 
 Method: every evidence pointer was resolved against the committed files, the Linux and Mac job folders and the new
@@ -25,7 +25,7 @@ so this note checks the rows against files, not against what the thread did turn
 | 1026 | Verdict HELPS, P, wins, exposure, Delta1, first F by boss | `readoutB.json` sha256 d99bef1c…, receipt d6ac05f9…; `round29_record.py check` | matches to 1e-12; all 40 chunk checks PASS, none FAIL |
 | 1027 | Council PASS | `advisor/round29_verdict_{sol,opus}_r1.md`, both AGREE | resolves |
 | 1029-1031 | Panel launched, secondaries, panel row | `round29/stageB/secondaries.{md,json}`, `round29/panel/panel_check.json` (PASS, 900 games, results 57781a4d…), `data/jackdaw_0.2.3/eval_summary.csv` | matches, except one sum (below) |
-| 1032-1035 | This run: start, correction, write-up, close-out | commits 06adb286d, 401de4c45, 2bfb6e29f; `round29/retention.md`; archives' `sha256.txt` | resolves |
+| 1032-1036 | This run: start, two corrections, write-up, close-out | commits 06adb286d, 401de4c45, 2bfb6e29f; `round29/retention.md`; archives' `sha256.txt` | resolves |
 
 ## Corrections made (append-only)
 
@@ -44,7 +44,7 @@ so this note checks the rows against files, not against what the thread did turn
   `jobs/round29/out/*_status.txt` and `jobs/round29/logs/stageB_linux_status.txt`. Once the owner approves the
   removal list, those paths stop resolving. The same files are in `archive/round29/` on the machine that wrote them
   and in the other machine's `~/balatro_backup/from_*/round29/`. `retention.md` gives the mapping.
-- **This run's four rows share one timestamp (2026-11-22T20:06:23Z).** The log helper stamps the time of writing,
+- **This run's first four rows share one timestamp (2026-11-22T20:06:23Z).** The log helper stamps the time of writing,
   and all four were written together after the work (the run started at about 19:50Z; the first commits were at
   20:01Z). Commit times give the order.
 - **`progress.tsv` names the lists and receipts by their `round29-sched` worktree paths**, which are on the removal
@@ -72,6 +72,10 @@ the shared timestamp of this run's rows noted above. Not taken here: its medium 
 2. **The wrong win count reached the brief.** Line 1031's "27" came back in the brief as a fact. Entry 68 says the
    panel tie is 28 against 28, which reads differently from "one more win". Any reply already sent to the owner with
    "27" needs the same correction.
+   Entry 68 also had three claims that came from no source and were fixed after the final check: LH v2 reads hand
+   identities and the exact pile contents, not the pile order; the Stage B honesty gate is structural, and the leak
+   is ruled out by tests H1-H5 and the smoke's live check; "The House has the most uncertainty" is now labelled an
+   untraced reading.
 3. **Twelve workers on the Mac while `scripts/machine.py` printed 8 (Stage A), 9 (B00) and 10 (panel).** The plan and Round 27 used
    12. Swap stayed flat in Stage A. It changes wall time only, and entry 68 discloses it. AGENTS.md says to size
    `--workers` from `machine.py`, so a reader may expect 9 or 10.
