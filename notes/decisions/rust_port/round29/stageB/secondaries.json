@@ -54,7 +54,7 @@
   "treatment_world_P_reproduced": 0.15266666666666667
  },
  "seconds_per_game": {
-  "source": "checkpoint line `seconds` per game (perf_counter around one game in one worker, Mac, W=12); not job elapsed time",
+  "source": "checkpoint line `seconds` per game (perf_counter around one game in one worker, Mac, W=12 per stageB_mac.sh line 33); not job elapsed time",
   "p90": "numpy.percentile(x, 90), linear interpolation",
   "paused_chunks": [
    "B11",
@@ -63,6 +63,24 @@
   "paused_games": {
    "LH2RR78AOa4": 300,
    "LHF2RR78AOa4": 127
+  },
+  "paused_chunks_only": {
+   "LH2RR78AOa4": {
+    "n": 300,
+    "mean": 103.2658236832164,
+    "median": 93.18426258349791,
+    "p90": 185.00290382907264,
+    "min": 0.35363187501206994,
+    "max": 439.19091375009157
+   },
+   "LHF2RR78AOa4": {
+    "n": 127,
+    "mean": 130.46304076447475,
+    "median": 114.1109481670428,
+    "p90": 218.99955725865442,
+    "min": 18.35602108296007,
+    "max": 346.6469597921241
+   }
   },
   "headline": "excluding_paused_chunks",
   "excluding_paused_chunks": {

@@ -136,11 +136,12 @@ def seconds(L: dict) -> dict:
              == sol["control_mean_same_1282"],
              "paired_diff": round(full["paired_on_played_treatment"]["treatment_minus_control"]["mean"], 2)
              == sol["paired_diff"]}
-    return {"source": "checkpoint line `seconds` per game (perf_counter around one game in one worker, Mac, W=12); "
-                      "not job elapsed time",
+    return {"source": "checkpoint line `seconds` per game (perf_counter around one game in one worker, Mac, W=12 per "
+                      "stageB_mac.sh line 33); not job elapsed time",
             "p90": "numpy.percentile(x, 90), linear interpolation",
             "paused_chunks": sorted(f"B{c:0>2}" for c in PAUSED),
             "paused_games": {arm: len(v) for arm, v in paused.items()},
+            "paused_chunks_only": {arm: stats([secs[arm][kd] for kd in paused[arm]]) for arm in secs},
             "headline": "excluding_paused_chunks",
             "excluding_paused_chunks": clean, "all_chunks": full,
             "sol_check": {"sol": sol, "match": check}}

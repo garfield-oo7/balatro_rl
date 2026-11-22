@@ -13,11 +13,12 @@ verdict's world.
 ## 1. Seconds per game
 
 Each game's `seconds` comes from its checkpoint line: the worker's time for that one game on the Mac at W = 12, not
-the job's elapsed time. Every game has exactly one checkpoint line, and that line matches the checked game. p90 is
+the job's elapsed time (W = 12 is set in `stageB_mac.sh` line 33). Every game has exactly one checkpoint line, and that line matches the checked game. p90 is
 `numpy.percentile(x, 90)` with linear interpolation.
 
 Chunks B11 and B16 are left out of the headline. Their control jobs were stopped and resumed, so the games in flight
-at the stop were played again. The headline drops both arms of those two chunks: 300 control and 127 treatment games.
+at the stop were played again. The headline drops both arms of those two chunks, 300 control and 127 treatment games. The
+treatment jobs were not paused; they are dropped so that both arms cover the same deals.
 
 | Headline (no B11, B16) | Games | Mean | Median | p90 |
 |---|---|---|---|---|
@@ -32,7 +33,7 @@ difference is +14.0 s per game (median +5.7 s; by copy +15.2 / +14.3 / +12.4). T
 
 With all chunks included, the figures are close: control 97.04 s mean over 3,000 games, treatment 118.64 s over 1,282,
 and +13.98 s paired. These equal the Sol council note to the cent, which checks the reader. The 300 control games in
-the paused chunks average about 103 s, slightly above the rest.
+the paused chunks average 103.3 s (`paused_chunks_only` in the JSON), slightly above the rest.
 
 ## 2. Boss-list agreement (section 6)
 
@@ -70,10 +71,11 @@ games.
 | Board xMult, mean (readings) | 1.65 (462) | 1.58 (456) |
 
 The played-only treatment games hold Obelisk in 3 / 1 / 5 games by copy (41 / 193 top-hand while holding). Per-copy
-hand counts by ante band are in the JSON. The picture matches every earlier pass. The agent plays its most-played hand
-less often while holding Obelisk, which is the right direction. But it never builds the lead the owner aims for: no
-hand reaches a lead of 10, and only a handful reach 6, all in copy 3 at Antes 1-5. LHF changes the Boss play, not
-this.
+hand counts by ante band are in the JSON. The two "without" pools cover different antes: Antes 1-8 for the control,
+where some Obelisk hands came at Ante 8, and Antes 1-7 for the treatment, where none did. That is why the treatment's
+pool is about 1,900 hands smaller. While holding Obelisk, the agent plays its most-played hand less often than without
+(0.23 against 0.39). No hand reaches a lead of 10, and the 6 and 7 hands with a lead of 6 or more are all in copy 3 at
+Antes 1-5.
 
 **Match with Sol.** Every Obelisk figure in the Sol council note (`advisor/round29_verdict_sol_r1.md`) is reproduced
 exactly: holding counts in both arms and played-only, the four top-hand fractions, the lead counts and both xMult
