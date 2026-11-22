@@ -11,14 +11,15 @@ thread starts none of them.** It changed no code, ran no experiment, and did not
   on no card, never opened booster packs, and gave the Red Deck 3 discards instead of 4. The "search, not scale"
   conclusion rests on that game.
 - **The 5.5x scale-up does not test capacity.** It ran one training seed for 184 of 1,000 iterations, started from
-  scratch where the other runs started from V6 weights, and reached 0.16%: about 15 times lower than the run it was
-  said to match.
+  scratch (Runs 1, 3, 5 and 6 started from V6 weights; Run 4's start is not recorded), and reached 0.16%: about 15
+  times lower than the run it was said to match.
 - **The successor rebuilt the engine from the game's own random numbers.** The RNG matches LuaJIT bit for bit,
   including the shipped 2.0.5. The engine matches 126 seeds of shops, packs, vouchers, bosses and tags through Ante 8.
   Two findings matter for search. Their MCTS saw the true future until it was determinized. An analytic hand player
   then beat that MCTS 57 of 58, but the MCTS had been *trained* while it could see the future.
 - **jackdaw already has most of what they built**, and checks it against the running game rather than against seed
-  analyzers. We have also had three of their failures ourselves, and fixed them (section 4).
+  analyzers. We have also had three of their failures ourselves: two are fixed, and the third (joker order in training) is being
+  addressed by shop26 (section 4).
 - **Our remaining risk is in our own wrapper and scripted layers**, which no engine check covers. The council's
   top proposal is a one-off reachability readout over existing panel outputs (section 5, P1).
 - **Correction to the brief.** The current baseline LH2RR78AOa4 won 7, 8 and 13 of its 300 panel games, 28 of 900
@@ -68,7 +69,7 @@ One author, about 366 hours of compute on a Ryzen 9 7950X with an RTX 3080 Ti
 | V6 | One agent, random seeds, first joker audit (~30% wrong), 20 pre-ranked combos | 1.9% | The agent took combo 0 almost always; 80% of games ended at Ante 1 |
 | V7 | Intent head (play, discard, consumable) plus 8 per-card scores giving a softmax over 218 subsets; 2.48M-param residual MLP; heavy shaped reward | 2.35% peak (Run 4) | Training-time win rate over the last 50 iterations, one training seed per run, on the broken sim |
 | V8 | Same-deal self-play with lives | 0% | Warm start from V7 lost competence; self-play from scratch gave two weak players |
-| V7 Run 7 | 13.6M params (5.5x), 64k batch, half the learning rate, from scratch | 0.16% at iteration 184 of 1,000, stopped | One seed, 18% of the budget |
+| V7 Run 7 | 13.6M params (5.5x), 64k batch, half the learning rate, from scratch | 0.16% at iteration 184 of 1,000, stopped | One seed, 18% of the budget; Run 4, the comparator, does not record its start |
 
 Sources: balatro-rl `README.md` version table; `results/V1_RESULTS.md` to `results/V8_RUN_LOG.md`; Run 7 at
 `results/V7_RUN_LOG.md:451-512`; warm starts for Runs 1, 3, 5 and 6 at `V7_RUN_LOG.md:24`, `:71`, `:327`, `:410`,
@@ -87,7 +88,8 @@ concludes "the ceiling is search, not capacity" (`results/PROJECT_RETROSPECTIVE.
   both jokers carry only "universal" tags, so their synergy is exactly 0.5 and they never trip the `synergy < 0.5`
   penalty, while archetype jokers risk it on a deck that resets every blind. That is a strong argument from the code,
   not a measured cause (Sol).
-- **The scale-up.** Run 7 changed four things at once (size, batch, learning rate, warm start), ran one seed for 18% of
+- **The scale-up.** Run 7 changed at least three things at once (size, batch, learning rate), and possibly the start
+  as well (it began from scratch; Run 4's start is not recorded). It ran one seed for 18% of
   the budget, and was compared with Run 4's final number. It supports stopping that one run. It does not show that
   capacity cannot help.
 
@@ -164,10 +166,10 @@ compare with ours.
 | Their failure | What jackdaw already checks | Our layer | Status |
 |---|---|---|---|
 | Wrong economy, deck reset, missing held-card phase, wrong seals, 3 Red Deck discards | Lockstep against the live game compares money, deck and hand every step: 200 games, 11,446 steps, Red and Blue decks, White and Gold stakes, 0 unclassified divergences; 269 of 269 live scenarios (`docs/live.md:516-526`, `docs/validation.md`) | Not touched by the wrapper | Covered for the states lockstep reached. How deep those games went (antes reached) is not in the docs |
-| RNG not bit-exact | Exact bit-pattern fixtures under LuaJIT 2.1, about 10^6 draws over about 200 seeds, including seeds that contain `0` (`crates/jackdaw-core/tests/rng_luajit*.rs`). 2.0.5's number formatting and hand order are modelled (`src/lua.rs:15-18`, `scripts/luajit205_probe.py`); To Do List matched the game on 12 seeds | n/a | Covered. The 2.1-vs-2.0.5 question is answered by their own note: only `pairs` order differs, and jackdaw takes it from 2.0.5 |
+| RNG not bit-exact | Exact bit-pattern fixtures under LuaJIT 2.1, about 10^6 draws over 215 seed strings, including `00000000` and `0123456789` (`crates/jackdaw-core/tests/rng_luajit*.rs`, `tests/fixtures/rng_luajit_bulk.json`). 2.0.5's number formatting (ties to even, where 2.1 rounds ties away from zero) and its hand order are modelled (`src/lua.rs:15-18`, `scripts/luajit205_probe.py`); To Do List matched the game on 12 seeds | n/a | Mostly covered. Their note finds `pairs` order the only RNG-visible difference; `lua.rs` documents a formatting-tie difference too, and the fixtures were made under 2.1. Whether the tie cases are covered for 2.0.5 is open (section 8) |
 | `used_jokers` rule omitted | Modelled, including the clear on removal (`src/pools.rs:301-338`, `src/cards.rs:232-241`) | n/a | Covered |
 | Joker order ignored (C4) | Lockstep; AO's +0.31 blinds could not exist if order were free | **Our version happened:** joker moves were masked in training, so a bought Blueprint sat at the right end and copied nothing (`notes/decisions/rust_port/shop26_plan.md:17-19`) | Being addressed by shop26 |
-| Dry-run scorer writes into the live game | n/a | **Happened:** run05's hand summary wrote into the live game (`README.md:110`, notebook entry 19). LH now scores on a copy with fresh `NOPEEK` seeds and a state-hash guard (`scripts/lookahead_hand_rule.py:13-30`) | Fixed |
+| Dry-run scorer writes into the live game | n/a | **Happened:** run05's hand summary wrote into the live game (`README.md:110`, notebook entry 19). LH now scores on its own copy of the decision with fresh preview seeds, never the live streams (`scripts/lookahead_hand_rule.py:13-30`), and an isolation check compares the game's state hash, which covers the RNG streams, around each call (`notes/decisions/rust_port/round29/facts/code_facts.md:316-317`) | Fixed |
 | Search sees the true future | Snapshots carry the RNG streams | **Happened:** LH v1 read the exact draw pile and Amber Acorn's real joker order (`scripts/build_results_page.py:506`, entry 49). Fixed by obs v2, LH v2's scrubbed copy, the pile-permutation test (`tests/test_shop09_lh.py`) and LHF's H1-H5 | Fixed for LH and LHF. Any new scripted step or search must use the same pattern |
 | Tarots with no target (A1) | 22 live tarot scenarios | Card-targeted UseConsumable entries exist (`scripts/balatro_wrappers.py:83-118`); Aura was one untargeted entry and edit (c) expands it (`scripts/compat_env.py:12-13`). No measurement that the agent's tarots change cards | **Open** (P1) |
 | Actions that can never be taken | RerollBoss and BuyAndUse are vetoed in live lockstep as sim-only (`docs/live.md:261`) | `compat_env.py:11,57` skips types 21 (RerollBoss: Director's Cut, Retcon) and 22 (BuyAndUse) to match 42404f6. The scripted voucher rule excludes both vouchers (`scripts/voucher_rule.py:36-38`); whether the network ever redeems them is not measured | **Open** (P1) |
@@ -188,7 +190,7 @@ Benefit is to the win rate or to the honesty of our numbers. Effort: S (hours), 
 | # | Proposal | Workstream | Benefit | Effort | Seats | First concrete step |
 |---|---|---|---|---|---|---|
 | P1 | **One-off reachability readout through our own path.** Over existing finalized panel outputs of current arms, count: tarot and spectral uses that changed a card and whether the change lasts into the next blind; packs opened against picks; copy jokers with a copy target; Director's Cut or Retcon redemptions; how often each subsampler fires and what it drops; shop-head tables over 32 rows; steps with hand size above 8; LH preview shortfalls against lost blinds. One note listing every deliberate removal | jackdaw env and baseline LH2RR78AOa4; shop26 Stage C | High (honesty), possibly win rate | S-M | all three | Check whether finalized `ckpt/*.jsonl.gz` rows carry the hand and deck after `UseConsumable`; if not, a 10-deal non-panel smoke |
-| P2 | **Read shop26 Stage C per opportunity.** Affordable copier offers, buys, a live copy target after AO, later sales, and the bank's coverage of keep and decline examples, sized before C1 is seen | shop26 Stage C (planning thread; owner questions Q1 and Q2 open) | High diagnostic value; plausible win rate | S | Sol, Opus, Gemini | Tabulate those counts from Stage B's saved offer scans |
+| P2 | **Read shop26 Stage C per opportunity.** Affordable copier offers, buys, a live copy target after AO, later sales, and the bank's coverage of keep and decline examples, sized before C1 is seen | shop26 Stage C (planning thread; owner questions Q1 and Q2 open) | High diagnostic value; plausible win rate | S | Sol (Opus and Gemini raise the rare-offer problem behind it) | Tabulate those counts from Stage B's saved offer scans |
 | P3 | **Replay recorded panel games in the live game** through jackdaw's lockstep: every recorded win plus about 20 baseline losses. Does each step match, and does a win stay a win? Count reconciles per game | general; baseline | High (honesty): the first real-game check of our wins and of Ante 5-8 states | M; needs Agam at the game (`wizard`) | Opus, Sol | One live `start` with seed `100000`; compare the requested and the read-back seed |
 | P4 | **Paired buy-versus-skip rollouts at Blueprint-offer states** on shared futures, under the fixed policy plus AO, to measure what a copier is worth and to check teacher labels | shop26 Stage C follow-up | Medium-high | M | Opus, Gemini | Measure our own variance reduction on about 50 saved offer states first; their shop states gave only 1.42x |
 | P5 | **A faster LH using analytic draw odds**, with engine scoring for the top candidates only, plus a small value per unused hand (LH v2 values only P(clear), `scripts/lookahead_hand_rule.py:289-316`) | after the Round 29 verdict | Medium: LH2AO costs 73-77 worker-seconds per game against AO's 4.3, and 4 draws against 8 showed no measured difference (`notes/decisions/handoff.md:434`, `:455`) | M-L | all three | Profile one LH2AO game: sampling, scoring, cloning |
@@ -222,7 +224,10 @@ Benefit is to the win rate or to the honesty of our numbers. Effort: S (hours), 
 
 ## 7. The council
 
-**Who ran** (all three named members, confirmed with `orchestrator_capabilities`; no substitution):
+**Who ran.** All three named members were available in `orchestrator_capabilities` and were requested with no
+substitution. The task records confirm the executed model for Sol (`gpt-6.2-sol`) and Opus (`claude-opus-5-5`). The
+Antigravity provider returns no executed-model field, so Gemini's is the requested model and could not be confirmed
+independently.
 
 | Seat | Provider and model | Settings | Output (outside git) | sha256 |
 |---|---|---|---|---|
@@ -234,7 +239,7 @@ All three worked read-only from one brief (`/home/lostcase/refs/taggarttufte/cou
 `f632242e...`) that gave facts and open questions, not conclusions. One round, about 21:00-21:15 SGT: no disagreement
 changed the ranking, so no second round ran. No scores were asked for, since this is not a code review.
 
-**Where they agreed.** "Search, not scale" is not supported. The plateau is a measurement of a broken game. jackdaw's
+**Where they agreed.** Their top items differ in detail but point the same way. "Search, not scale" is not supported. The plateau is a measurement of a broken game. jackdaw's
 live lockstep covers most of what their oracle adds. Our risk is in the wrapper and scripted layers. Copy methods,
 never code.
 
@@ -245,8 +250,8 @@ never code.
   training distribution. Verified (`agent/DETERMINIZE_NOTES.md:3-7`) and adopted.
 - *Log-space features.* Gemini alone. Kept as P8, marked untested.
 
-**Claims checked before use.** Every claim above with a path was opened and read. Two council claims were dropped or
-corrected. Gemini's "LH v2 takes 45-74 s per game" was not found in the cited README lines; the figure used is
+**Claims checked before use.** The coordinator opened every path cited above before relying on it, including the
+ones first reported by a seat. Two council claims were dropped or corrected. Gemini's "LH v2 takes 45-74 s per game" was not found in the cited README lines; the figure used is
 73-77 worker-seconds for LH2AO (`handoff.md:455`). The brief's "about 1%" for the baseline was wrong; the panel CSVs
 give 28 of 900.
 
@@ -258,6 +263,8 @@ give 28 of 900.
 4. How many antes jackdaw's 200 live lockstep games reached (P9).
 5. Whether BalatroBot's real `start` keeps `"100000"` as given (P3).
 6. Why LH's preview of a clearing play overstated the real score in 2.3-3.6% of decisions (P1).
+7. Whether jackdaw's LuaJIT fixtures, generated under 2.1, cover the number-formatting tie cases where the shipped
+   2.0.5 rounds differently (`src/lua.rs:15-18`); Gemini's check (P9).
 
 ## 9. Sources read
 

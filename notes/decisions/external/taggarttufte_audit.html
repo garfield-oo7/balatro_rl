@@ -95,8 +95,8 @@ footer { margin-top: 44px; color: var(--muted); font-size: 0.85rem; }
   <li><b>Then the author audited the simulator.</b> Beating a blind paid no money. The deck reset to 52 plain cards
   every blind. Joker order did nothing. Tarots hit no card. Packs never opened. The Red Deck had 3 discards, not 4.
   The plateau was a measurement of the wrong game.</li>
-  <li><b>The scale-up never tested capacity.</b> One seed, 18% of the budget, a cold start where the others were warm,
-  and a win rate 15 times lower than the run it was said to match.</li>
+  <li><b>The scale-up never tested capacity.</b> One seed, 18% of the budget, a cold start,
+  and a win rate 15 times lower than the run it was said to match. Four of the other V7 runs started from V6 weights; Run 4's start is not recorded.</li>
   <li><b>The rebuild started from the game's own random numbers.</b> The RNG matches LuaJIT bit for bit. The engine
   matches 126 real seeds of shops, packs, vouchers, bosses and tags.</li>
   <li><b>Their search had been reading the future.</b> Once denied it, the MCTS agent's Ante 1 clears fell from 63% to
@@ -106,7 +106,7 @@ footer { margin-top: 44px; color: var(--muted); font-size: 0.85rem; }
 </div>
 
 <h2>We have had three of their failures already</h2>
-<p>Each one happened here too, and each was fixed. The lesson for new work is to keep the same guards.</p>
+<p>Each one happened here too. Two are fixed and the third is being addressed. The lesson for new work is to keep the same guards.</p>
 <div class="tablewrap"><table>
 <tr><th>Their failure</th><th>Ours</th><th>Now</th></tr>
 <tr><td>A dry-run scorer wrote into the live game</td><td>run05's hand summary wrote into the live game (entry 19)</td><td><span class="pill ok">fixed</span> LH scores on a copy with its own seeds</td></tr>
@@ -182,11 +182,11 @@ as benchmarks: different game rules and seeds.</div>
 <tr><th>Seat</th><th>Model</th><th>Settings</th></tr>
 <tr><td>Sol</td><td><code>gpt-6.2-sol</code></td><td>xhigh, priority</td></tr>
 <tr><td>Opus</td><td><code>claude-opus-5-5</code></td><td>high</td></tr>
-<tr><td>Gemini</td><td><code>gemini-4-neon</code></td><td>high</td></tr>
+<tr><td>Gemini</td><td><code>gemini-4-neon</code></td><td>high (executed model not reported by the provider)</td></tr>
 </table></div>
-<p>All three named members ran, read-only, one round (about 21:00-21:15 SGT). They agreed on the ranking. They differed
+<p>All three named members ran, read-only, one round (about 21:00-21:15 SGT). Their top items differ in detail but point the same way: our wrapper and scripted layers before any engine oracle. They differed
 on whether a seed-analyzer corpus is worth building (settled as conditional, proposal 9). Every claim in the report
-with a file path was opened and checked; one council figure that could not be found was left out.</p>
+with a file path was opened and checked by the coordinator; one council figure that could not be found was left out.</p>
 
 <footer>Sources: balatro-rl <code>636ae6e</code> (branches <code>mp/campaign</code> <code>e59e640</code>,
 <code>fix/sim-fidelity-2026-07</code> <code>4411dbf</code>), balatro-1v1 <code>1a6b147</code>, tstack <code>11e37a7</code>,
