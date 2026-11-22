@@ -151,7 +151,10 @@ def refs_scan(lo: int, hi: int) -> tuple[list[dict], list[str]]:
     refs = subprocess.run(["git", "-C", str(HOME), "for-each-ref", "--format=%(refname:short)", "refs/heads",
                            "refs/remotes"], capture_output=True, text=True, check=True).stdout.split()
     refs = [r for r in refs if not r.endswith("/HEAD") and r != "origin"]
-    pat_sets = ([r"98[345][0-9]{3}"],
+    prefixes = sorted({str(x)[:3] for x in range(lo, hi + 1)})
+    if len(str(lo)) != 6 or len(str(hi)) != 6:
+        raise SystemExit("refs_scan takes 6-digit bounds")
+    pat_sets = ([rf"({'|'.join(prefixes)})[0-9]{{3}}"],      # prefilter; scan_buf applies the exact bounds
                 [r"9[0-9]{5}[[:space:]]*(-|–|to|,|\.\.)[[:space:]]*9[0-9]{5}", r"seed[_-]offset"])
     agg: dict[tuple, dict] = {}
     for ref, pats in ((r, p) for r in refs for p in pat_sets):

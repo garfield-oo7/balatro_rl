@@ -40,7 +40,7 @@ What was read:
 - Mac: the home (67,810 files, 97.7 GB), `~/balatro_backup` (12,006 files, 4.1 GB), `~/jru` (6,087 files, 7.3 GB).
 
 Each file was searched for any 6-digit number in 983000-985999, any written range overlapping the block, any seed
-offset up to 20,000 below it, and block numbers in path names. 815 hits, every one explained by a written rule
+offset up to 20,000 below it, and block numbers in path names. 783 hits, every one explained by a written rule
 (`CLASSES` in the script): file byte counts in finalized.json and disk manifests (63), PPO step and timestep counts
 in training logs and curves (282), score lists in the stage0 deck-value outputs (90), older free-block scans and
 unseen-block lists that name 980000-986999 as free (44), seed offsets whose game count ends before 983000 (281),
@@ -101,8 +101,10 @@ Lists: `voucher_list_932000_932299.tsv`, `voucher_list_980000_980999.tsv`, `vouc
    `blind_row_failures`); beaten rows equal the row's blinds; a win ends on the Ante 8 Boss; the game-end record
    agrees (a win reads Ante 9, since the Boss win raises the ante); shop visits equal NextRound events. 74,742 blind
    rows, 70,460 visits, 0 skipped blinds, 0 RedeemVoucher events. PASS. The recorder does write a redemption when one
-   happens: the same `event()` stream logs 1,299 RedeemVoucher rows in `data/shop19_aov970000/.../shopAOV/events.csv`
-   (copy 1).
+   happens. Every shop-phase action, the network's (rule "") and a scripted rule's, goes through the one append at
+   `rust_scripted_shop.py:1856` (a rule's decision sets `a, rule` at :1626-1627 and falls through to it; read). In
+   `data/shop19_aov970000/` that append logged 1,299 / 1,263 / 1,166 RedeemVoucher rows by copy, all with rule AOV,
+   so the control exercises the same line a network redemption would take, under a rule label.
 
 **Share.** Director's Cut is offered at some Ante 1-8 on **1,220 of 3,000** candidate deals, **40.67%** (bar 25%).
 The independent reference for one voucher among 16 per ante over 8 antes is 1 - (15/16)^8 = 40.33%; Director's Cut
@@ -111,9 +113,11 @@ fills 6.32% of cells (1/16 = 6.25%). Cells by ante: 195, 188, 202, 188, 202, 189
 
 ## Step 3: F2, the RerollBoss path at engine level
 
-Probe deal **988006**: outside every verdict and reserved block. A scan of both machines for 988000-988999 (same
-roots) and a `git grep` of every ref found no file naming 988006 (`f2_probe_deal_check.json`; the only ranges that
-contain it are deck-value score lists and the shop26 Stage C search-space line "900000-999999"). Its own no-play list
+Probe deal **988006**: outside every verdict and reserved block. Before the probe, a scan of both machines for
+988000-988999 (same roots) and a `git grep` of every ref for any 988xxx number found no file naming 988006. After the
+probe, the full refs scan (numbers, ranges, offsets) over 64 refs found none outside Track D's own outputs
+(`f2_probe_deal_check.json`). The only ranges that contain 988006 are deck-value score lists and the shop26 Stage C
+search-space line "900000-999999". Its own no-play list
 offers Director's Cut at Ante 4, so item 2 redeems the engine's real offer.
 
 Command: `python scripts/round30_f2_probe.py --deal 988006 --lua <vanilla extraction>`; output `f2.json`. Each step
@@ -166,7 +170,8 @@ is checked against jackdaw-env's mask (`Game.action_mask`, type flag 21 and the 
      the chips of `round_resets.blind_choices.Boss`), read by the shop valuations at `:769` and `:807`. The Ante 8
      shops come before the reroll, so they value against the boss shown before it.
 
-8. Owned-voucher bit: **deferred to the DC plan**. The shop13c finals are on Linux
+8. Owned-voucher bit: **not done, a deviation from the brief** (descriptive, moves no gate; the thread decides).
+   The brief says to do it when the finals are on Linux, and they are
    (`jobs/round29/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s{1,2,3}/final.zip`, sha256 equal to the Round 29
    records' `model_sha256`), but no recorded obs-v2 decision state of these finals exists on Linux (the Round 29 and
    shop19 records hold no observations, and the observation fixtures are of older engines). Building states would
@@ -202,12 +207,16 @@ Counts:
 - Purchase-qualified (first DC-ante visit with `dollars_in` >= $35): **533** games, **17.77%** of 3,000 (they carry
   the purchase cost and the divergence noise). By copy 186 / 177 / 170. By purchase ante: Ante 2: 2, 3: 94, 4: 160,
   5: 144, 6: 75, 7: 48, 8: 10 (per copy in `f4.json`).
-- Of the buyers, 87 reach the Ante 8 Boss, 54 meet a listed boss, 3 of those have less than $20 at its entry.
+- Purchase-qualified by the game's Ante 8 Boss: Acorn 21, Bell 14, Heart 17, Leaf 19, Vessel 16, no Ante 8 Boss
+  reached 446. So 87 buyers reach the Ante 8 Boss, 54 meet a listed boss, 3 of those have less than $20 at its entry.
 - Reroll-qualified: **51** games. By copy 13 / 13 / 25. By boss: Vessel 16, Acorn 20, Heart 15. By copy and boss:
   copy 1 Vessel 2, Acorn 6, Heart 5; copy 2 Vessel 4, Acorn 7, Heart 2; copy 3 Vessel 10, Acorn 7, Heart 8. By
   purchase ante: 3: 6, 4: 12, 5: 8, 6: 7, 7: 12, 8: 6. 8 of the 51 won in the baseline anyway.
 - Gate: (a) 100 x 11.8666 / 3,000 = **+0.39555 points**; (b) 100 x 14.6482 / 3,000 = +0.48827 points. Gate value =
   the smaller = **+0.3955527** (bar +0.3). PASS.
+- Descriptive, sampling spread of (a): on 2,000 deal-level resamples of the world (loss rates and rerolling games
+  both re-estimated; seed 20261123) the value has median +0.391 and 2.5-97.5% range +0.228 to +0.587; 13.3% of
+  resamples fall below +0.3. The frozen gate is the point value; this only says how firmly it clears the bar.
 - Descriptive, the $10-buy version (first DC-ante visit with `dollars_in` >= $10, reroll rule unchanged): 783
   buyers (26.1%), 66 rerolls (19 / 18 / 29 by copy), +0.510 (a) and +0.631 (b) points.
 
@@ -225,9 +234,13 @@ The gate clears +0.3 by 0.096 points on 51 rerolling games; the loss rates behin
    the refs scan (same regexes and conditions). The script's sha256 at the scans is therefore not the committed one.
 3. F2 cash amounts and the F1 engine method's round score use jackdaw's `debug_set` (a direct field write, the
    snapshot edit the plan allows); no agent acts anywhere.
-4. Item 8 is deferred although the finals are on Linux: the plan's input, recorded decision states, does not exist
-   for obs v2.
-5. Reader fixes made during the run, before any result was used: shop19 rows with visit number 0 (probe rows outside
+4. **Deviation: F2 item 8 not done.** The brief's condition (finals on Linux, sha256 checked) holds, but the plan's
+   input, recorded obs-v2 decision states of these finals, does not exist; making it needs a replay of recorded
+   games, which this run did not do under "no games". Descriptive, no gate; the thread decides.
+5. The probe deal's refs check before the probe covered numbers only; the range and offset refs check ran after
+   the probe (clean). The prefilter of `refs_scan` now follows `--lo`/`--hi` (it was hard-coded to 983-985, the same
+   pattern for the candidate block, so `block_check.json` is unchanged).
+6. Reader fixes made during the run, before any result was used: shop19 rows with visit number 0 (probe rows outside
    the shop) and the per-game end row are not visit entries; a won game's game-end ante is 9.
 
 Tests: `tests/test_round30_trackD.py` (8 tests: engine = replica on validation deals, stream state against the

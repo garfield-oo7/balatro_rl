@@ -57,7 +57,7 @@ def main() -> int:
            "gates": gates, "track_d_gates_pass": track_d,
            "not_judged_here": ["the honesty ruling (recorded: Sol r2, Opus r2)", "the owner told in plain words"],
            "f2_item_8_owned_voucher_bit": {
-               "status": "deferred to the DC plan",
+               "status": "not done: a deviation from the brief (descriptive, no gate; the thread decides)",
                "reason": "the shop13c finals are on Linux (jobs/round29/run/runs/jackdaw_0.2.3+scoreapi.597d581/"
                          "shop13c_s{1,2,3}/final.zip, sha256 equal to the Round 29 records' model_sha256), but no "
                          "recorded obs-v2 decision state of these finals exists on Linux (the Round 29 and shop19 "

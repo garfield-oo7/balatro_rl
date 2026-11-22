@@ -133,6 +133,14 @@
     "8": 2
    }
   },
+  "purchase_by_ante8_boss": {
+   "bl_final_acorn": 21,
+   "bl_final_bell": 14,
+   "bl_final_heart": 17,
+   "bl_final_leaf": 19,
+   "bl_final_vessel": 16,
+   "no Ante 8 Boss": 446
+  },
   "buyers_reaching_ante8_boss": 87,
   "buyers_at_listed_boss": 54,
   "buyers_at_listed_boss_below_20": 3,
@@ -186,6 +194,15 @@
  "gate_points": 0.3955527192395819,
  "gate_threshold": 0.3,
  "gate_pass": true,
+ "descriptive_bootstrap_a": {
+  "resamples": 2000,
+  "valid": 2000,
+  "seed": 20261123,
+  "p2.5": 0.22807122777641645,
+  "median": 0.3914250044587123,
+  "p97.5": 0.5870629535038682,
+  "share_below_0.3": 0.133
+ },
  "descriptive_10_dollar_buy": {
   "missing_records": {},
   "games": 3000,
@@ -239,6 +256,14 @@
     "7": 16,
     "8": 2
    }
+  },
+  "purchase_by_ante8_boss": {
+   "bl_final_acorn": 24,
+   "bl_final_bell": 19,
+   "bl_final_heart": 23,
+   "bl_final_leaf": 29,
+   "bl_final_vessel": 22,
+   "no Ante 8 Boss": 666
   },
   "buyers_reaching_ante8_boss": 117,
   "buyers_at_listed_boss": 69,

@@ -1,8 +1,7 @@
 {
  "deal": 988006,
  "scan_block": "988000-988999",
- "method": "round30_block_scan.py on both machines (same roots as block_check), plus git grep of every ref for any 988xxx number",
- "refs_files_with_any_988xxx_number": 0,
+ "method": "round30_block_scan.py on both machines (same roots as block_check) before the probe, and refs_scan over every ref (numbers, ranges, offsets)",
  "linux": {
   "roots": {
    "/home/lostcase/personal_projects/balatro_rl": {
@@ -69,5 +68,21 @@
   "offsets_reaching_988006": []
  },
  "truncated_mac_files_988006_lines": 0,
- "verdict": "unused"
+ "verdict": "unused",
+ "refs": {
+  "command": "round30_block_check.refs_scan(988000, 988999) after the probe (prefilter 988[0-9]{3}; the range and offset greps)",
+  "refs_searched": 64,
+  "numbers_or_paths_988006_outside_track_d_outputs": 0,
+  "ranges_containing_988006_outside_track_d_outputs": [
+   "900000-999999 notes/decisions/rust_port/shop26/stageC/facts/process_facts.md",
+   "916292-997577 deckvalue score list",
+   "933239-996296 deckvalue score list",
+   "942697-991041 deckvalue score list",
+   "954783-991041 deckvalue score list",
+   "957673-989596 deckvalue score list",
+   "971073-994194 deckvalue score list",
+   "971073-996296 deckvalue score list"
+  ],
+  "note": "Track D's own outputs (f2.json, trackD.md, ...) name 988006 after the probe and repeat the ranges above"
+ }
 }

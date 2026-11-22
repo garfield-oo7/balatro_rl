@@ -147,6 +147,8 @@ def summary(recs: list[dict], va: dict, vb: dict) -> dict:
         "purchase_by_ante": dict(sorted(collections.Counter(r["buy_ante"] for r in buy).items())),
         "purchase_by_copy_ante": {k: dict(sorted(collections.Counter(r["buy_ante"] for r in buy
                                                                      if r["copy"] == k).items())) for k in COPIES},
+        "purchase_by_ante8_boss": dict(sorted(collections.Counter(r["boss"] or "no Ante 8 Boss"
+                                                                  for r in buy).items())),
         "buyers_reaching_ante8_boss": sum(1 for r in buy if r["boss"] is not None),
         "buyers_at_listed_boss": sum(1 for r in buy if r["boss"] in F3),
         "buyers_at_listed_boss_below_20": sum(1 for r in buy if r["boss"] in F3 and r["entry_dollars"] < REROLL_AT),
@@ -157,6 +159,34 @@ def summary(recs: list[dict], va: dict, vb: dict) -> dict:
         "reroll_by_buy_ante": dict(sorted(collections.Counter(r["buy_ante"] for r in rr).items())),
         "reroll_baseline_wins": sum(r["won"] for r in rr),
         "sum_value_a": sa, "sum_value_b": sb, "gate_a_points": ga, "gate_b_points": gb, "gate_points": min(ga, gb)}
+
+
+def bootstrap_a(recs: list[dict], n: int = 2000, seed: int = 20261123) -> dict:
+    """Descriptive only (the gate is the point value): version (a) recomputed on deal-level resamples of the world
+    (each resampled deal brings its three games; loss rates and rerolling games both re-estimated)."""
+    import random
+    by = collections.defaultdict(list)
+    for r in recs:
+        by[r["deal"]].append(r)
+    deals = sorted(by)
+
+    def gate(ds):
+        arr = collections.defaultdict(list)
+        rr = []
+        for d in ds:
+            for r in by[d]:
+                if r["boss"] is not None:
+                    arr[r["boss"]].append(r["won"])
+                if r["reroll"]:
+                    rr.append(r["boss"])
+        if any(not arr[b] for b in SHOWDOWN):
+            return None
+        v = values({b: {"loss": 1 - sum(arr[b]) / len(arr[b])} for b in SHOWDOWN})
+        return 100 * sum(v[b] for b in rr) / (len(COPIES) * len(ds))
+    rng = random.Random(seed)
+    g = sorted(x for x in (gate([rng.choice(deals) for _ in deals]) for _ in range(n)) if x is not None)
+    return {"resamples": n, "valid": len(g), "seed": seed, "p2.5": g[int(0.025 * len(g))],
+            "median": g[len(g) // 2], "p97.5": g[int(0.975 * len(g))], "share_below_0.3": sum(x < 0.3 for x in g) / len(g)}
 
 
 def main() -> int:
@@ -192,6 +222,7 @@ def main() -> int:
            "missing_records": dict(miss), "main": main_s,
            "predicted_rerolls_per_copy": main_s["reroll_by_copy"],
            "gate_points": main_s["gate_points"], "gate_threshold": 0.3, "gate_pass": main_s["gate_points"] >= 0.3,
+           "descriptive_bootstrap_a": bootstrap_a(recs),
            "descriptive_10_dollar_buy": {"missing_records": dict(miss10), **s10}}
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "f4.json").write_text(json.dumps(res, indent=1) + "\n")
