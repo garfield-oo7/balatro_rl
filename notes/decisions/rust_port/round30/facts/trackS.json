@@ -1,0 +1,3688 @@
+{
+ "tool": "round30_tracks.py readout",
+ "plan_sha256": "a3a4c773171c66f6fa008964a60876a0dd85e781b456b2f0004378c0b5d7b545",
+ "inputs": {
+  "readoutB_sha256": "d99bef1c4e95df8baaf93343b2233f1ddc2964935b025fd83351fcff89ba7e8f",
+  "pairs_sha256": "3dd18b896bdea2e4253a5b5f4c574381485676934ff31686971e89f23af732a2",
+  "outs": [
+   {
+    "out": "B00_control",
+    "results_sha256": "afabb72e4cf2267dd72538013db1034612b0a6c5cf7bdf23d4ecadc30c5f300d",
+    "games": 150
+   },
+   {
+    "out": "B00_treatment",
+    "results_sha256": "5dd2aed67fa564154a19f2e19c93f762e4a6700f708abd9581fbe43528b7dee6",
+    "games": 70
+   },
+   {
+    "out": "B01_control",
+    "results_sha256": "7a1bbdc05c505b06ff7d25dca81d7f0768ce23355f1ebf089202d4b1945485fd",
+    "games": 150
+   },
+   {
+    "out": "B01_treatment",
+    "results_sha256": "f9bf5d29e6cf113729f20ee9559388db1fed6566da095f58ffaa577621a6bfb2",
+    "games": 57
+   },
+   {
+    "out": "B02_control",
+    "results_sha256": "63df5a5988843b3546c839fc8eae7f24b82d3bc02e64abed378585a4fa923a79",
+    "games": 150
+   },
+   {
+    "out": "B02_treatment",
+    "results_sha256": "bdd1876e16a2711d6af0a659321578e9599b1bf1d39a24799828e62045b7721e",
+    "games": 64
+   },
+   {
+    "out": "B03_control",
+    "results_sha256": "2757ed83cc6b25e347949d6e2870cee00c3a2fe8b6fd94e526bcbf0574ce0e3d",
+    "games": 150
+   },
+   {
+    "out": "B03_treatment",
+    "results_sha256": "9c6b4648738de32a30b874d2d30225534c3e509fbce25722960b4267c7bd8709",
+    "games": 67
+   },
+   {
+    "out": "B04_control",
+    "results_sha256": "ccc014c104f6496cd75647306a28a406016bccdbc46c66527ab0bdd468ca9703",
+    "games": 150
+   },
+   {
+    "out": "B04_treatment",
+    "results_sha256": "7712565f14b75b868e0612e481b7939f3507088625bb04a53fe55c5b616fd97a",
+    "games": 65
+   },
+   {
+    "out": "B05_control",
+    "results_sha256": "6339db23ea61ae83881dae0308c778ce0f3c3e12fa871564648ac033d78e1a2e",
+    "games": 150
+   },
+   {
+    "out": "B05_treatment",
+    "results_sha256": "19450edb4a99669c540d2cf116ef9cac3712e754548ce0bbb6855db8915ee494",
+    "games": 56
+   },
+   {
+    "out": "B06_control",
+    "results_sha256": "3b35660f6212549e08d5336d4e61a750e0e49de52e2ae23880451a91194ac0c1",
+    "games": 150
+   },
+   {
+    "out": "B06_treatment",
+    "results_sha256": "c6508dc7a053fe4611f7ce72e05cf0270826e0b00bc60bc7171d6675295b67e6",
+    "games": 54
+   },
+   {
+    "out": "B07_control",
+    "results_sha256": "9d54fc3352d43ad3175973a2cbbcf6ea0be3ba5a8ee6535748bef8b65366de6b",
+    "games": 150
+   },
+   {
+    "out": "B07_treatment",
+    "results_sha256": "afcf76835894a67e9c3381558439ebfc53b1e5a61afd9aefdff4bf8a791011d5",
+    "games": 74
+   },
+   {
+    "out": "B08_control",
+    "results_sha256": "68fa7a76a9dd86236a80ad0ccd19c980c780df49b17c840eb9b4baae713898b0",
+    "games": 150
+   },
+   {
+    "out": "B08_treatment",
+    "results_sha256": "8dd7f1d4a76ef9927ec02418fa1fae83941b5ba1634c025450e4e2c7f3942b11",
+    "games": 69
+   },
+   {
+    "out": "B09_control",
+    "results_sha256": "3d4cff5705242ad85b44404b89862d61b9dabcb5dee4e83a75e363101b249b6a",
+    "games": 150
+   },
+   {
+    "out": "B09_treatment",
+    "results_sha256": "9060d2dc8720c37ba85dde32777332ddf367c231c81ce55bb3506027c4d914ad",
+    "games": 65
+   },
+   {
+    "out": "B10_control",
+    "results_sha256": "b36e324b7ff527b0764f88931f846f36d8396dea8afb6abfc34483ca3871ed1f",
+    "games": 150
+   },
+   {
+    "out": "B10_treatment",
+    "results_sha256": "6be0009119acc1ee9968348b67dfdfe5ceb963740be990ec99c7d8165119d6a4",
+    "games": 75
+   },
+   {
+    "out": "B11_control",
+    "results_sha256": "467ef87c75d3bbb9af4bfe689b5f90e0fa71141414a51a159b29810ec135080a",
+    "games": 150
+   },
+   {
+    "out": "B11_treatment",
+    "results_sha256": "5ac25cf846a0a1885f91e39478de81975c03f9357ba9f7c8d425ce5c17c3e694",
+    "games": 76
+   },
+   {
+    "out": "B12_control",
+    "results_sha256": "c4dd8ee09061ddeefc8fb8d9eb4c4733661148c343d5fc82cb95a58754d52570",
+    "games": 150
+   },
+   {
+    "out": "B12_treatment",
+    "results_sha256": "c7591b51080dccb86733d2a126545f6c7df8aa234f9482d23cca30c456ab8e9e",
+    "games": 68
+   },
+   {
+    "out": "B13_control",
+    "results_sha256": "e93b6a73c361a344170135d30b398f96d13b4be3177d170856c031c9cb362ffe",
+    "games": 150
+   },
+   {
+    "out": "B13_treatment",
+    "results_sha256": "ea2264e85e13e8588d05ebfd362af2873b4d7457d345b98d2552726715423a01",
+    "games": 64
+   },
+   {
+    "out": "B14_control",
+    "results_sha256": "9051671900a4e3d1efebeebeafa3bb0cbed48e892f8fa0eabfe178f72736143e",
+    "games": 150
+   },
+   {
+    "out": "B14_treatment",
+    "results_sha256": "51a19721a6f38010f0086c1dc68b78066e696ff5b75128e3a014c58771e93499",
+    "games": 51
+   },
+   {
+    "out": "B15_control",
+    "results_sha256": "3cfc1c6e5817420cf13a0762fbaf9d2fc640da05b858015515675d0144ee3e85",
+    "games": 150
+   },
+   {
+    "out": "B15_treatment",
+    "results_sha256": "77d339ad62d21b103fc0730ce55776f57ef3d303826f5d2d50df70248bf7a92d",
+    "games": 63
+   },
+   {
+    "out": "B16_control",
+    "results_sha256": "6f2ffdd4f45688257dcca621b6b9206af8c2ba6773944b428189c2a4c254f8cb",
+    "games": 150
+   },
+   {
+    "out": "B16_treatment",
+    "results_sha256": "909b4e6774c6c122389c4873b58fee883aa67d6f23c00701d186120ab2c7588d",
+    "games": 51
+   },
+   {
+    "out": "B17_control",
+    "results_sha256": "e8fd506226083abbba66d34fb4eaf0be79c827264522dc0e47ebd46c8651c7fa",
+    "games": 150
+   },
+   {
+    "out": "B17_treatment",
+    "results_sha256": "1aa3afc7cbb9a501eff626714dd004d612216d4f553fd26c9f00b558a41d1f5e",
+    "games": 71
+   },
+   {
+    "out": "B18_control",
+    "results_sha256": "1ddcdaf7f3880e216b842cad0d82a0a2aa5fe77e2da1c9e1db620f36c4b3eb18",
+    "games": 150
+   },
+   {
+    "out": "B18_treatment",
+    "results_sha256": "d4350ad5bb34d4225ce6f31228cf4f628997ef85f626a23c0e81139a05e76a6a",
+    "games": 63
+   },
+   {
+    "out": "B19_control",
+    "results_sha256": "8edbc2a15087c5012c739c7c55c324dd01c4ff44df3583023f0293e3177323b0",
+    "games": 150
+   },
+   {
+    "out": "B19_treatment",
+    "results_sha256": "8bf1991d98c7a7b950a635bcc53331b9de2922497f440baef3a906063ca26d47",
+    "games": 59
+   }
+  ]
+ },
+ "reach": {
+  "LHF": {
+   "games": 3000,
+   "wins": 105,
+   "reached_ante": {
+    "6": 1882,
+    "7": 982,
+    "8": 383
+   }
+  },
+  "control": {
+   "games": 3000,
+   "wins": 104,
+   "reached_ante": {
+    "6": 1850,
+    "7": 914,
+    "8": 334
+   }
+  }
+ },
+ "readout": {
+  "LHF": {
+   "A7 Big": {
+    "pooled": {
+     "entrants": 947,
+     "losses": 241,
+     "clears": 706,
+     "loss_outcomes": {
+      "lost": 241
+     },
+     "wins_after_clear": 105,
+     "w": 0.148725,
+     "loss_sources": {
+      "control_fill": 95,
+      "played": 146
+     }
+    },
+    "copies": {
+     "1": {
+      "entrants": 322,
+      "losses": 85,
+      "clears": 237,
+      "loss_outcomes": {
+       "lost": 85
+      },
+      "wins_after_clear": 28,
+      "w": 0.118143,
+      "loss_sources": {
+       "control_fill": 32,
+       "played": 53
+      }
+     },
+     "2": {
+      "entrants": 305,
+      "losses": 82,
+      "clears": 223,
+      "loss_outcomes": {
+       "lost": 82
+      },
+      "wins_after_clear": 31,
+      "w": 0.139013,
+      "loss_sources": {
+       "played": 48,
+       "control_fill": 34
+      }
+     },
+     "3": {
+      "entrants": 320,
+      "losses": 74,
+      "clears": 246,
+      "loss_outcomes": {
+       "lost": 74
+      },
+      "wins_after_clear": 46,
+      "w": 0.186992,
+      "loss_sources": {
+       "control_fill": 29,
+       "played": 45
+      }
+     }
+    },
+    "boss": {},
+    "lost": {
+     "n": 241,
+     "entry_hands_left": {
+      "n": 241,
+      "mean": 4.0124,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "entry_discards_left": {
+      "n": 241,
+      "mean": 3.9959,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "entry_dollars": {
+      "n": 241,
+      "mean": 32.8506,
+      "p25": 25.0,
+      "median": 28.0,
+      "p75": 30.0,
+      "min": 0.0,
+      "max": 152.0
+     },
+     "n_jokers_entry": {
+      "n": 241,
+      "mean": 5.0332,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 3.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 241,
+      "mean": 4.0124,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "discards_used": {
+      "n": 241,
+      "mean": 2.4523,
+      "p25": 1.0,
+      "median": 3.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "chips_over_target": {
+      "n": 241,
+      "mean": 0.7319,
+      "p25": 0.619,
+      "median": 0.761,
+      "p75": 0.8534,
+      "min": 0.0671,
+      "max": 0.9999
+     },
+     "max_hand_over_target": {
+      "n": 241,
+      "mean": 0.2487,
+      "p25": 0.199,
+      "median": 0.2341,
+      "p75": 0.2926,
+      "min": 0.0277,
+      "max": 0.6122
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 98,
+     "ended_with_discards_left": 154,
+     "ended_with_hands_left": 0,
+     "entry_dollars_ge_50": 27,
+     "board_change": {
+      "known": 241,
+      "any_added": 36,
+      "any_removed": 25,
+      "reorder_only": 0,
+      "unchanged": 203
+     },
+     "lh_first": {
+      "rows": 241,
+      "best_value": {
+       "n": 240,
+       "mean": 0.4137,
+       "p25": 0.0156,
+       "median": 0.3047,
+       "p75": 0.8594,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 52,
+      "best_value_negative": 1
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 241,
+       "mean": 5.0,
+       "p25": 5.0,
+       "median": 5.0,
+       "p75": 5.0,
+       "min": 5.0,
+       "max": 5.0
+      },
+      "dollars_in_last": {
+       "n": 241,
+       "mean": 40.8423,
+       "p25": 34.0,
+       "median": 36.0,
+       "p75": 38.0,
+       "min": 5.0,
+       "max": 157.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.1369,
+       "SkipPack": 0.0456,
+       "buy_joker_RAO": 0.2822,
+       "buy_joker_net": 0.8506,
+       "buy_planet_net": 0.4149,
+       "buy_tarot_net": 0.0954,
+       "pick_default": 0.0083,
+       "pick_enhanced": 0.0124,
+       "pick_joker": 0.0498,
+       "pick_planet": 0.029,
+       "reroll_RR": 5.0871,
+       "reroll_net": 2.3071,
+       "reroll_spend": 40.0373,
+       "rr_eval_free_slot": 0.0498,
+       "rr_eval_no_offer": 0.9793,
+       "rr_eval_no_pass": 8.7759,
+       "rr_eval_swap": 0.2822,
+       "sell_RAO": 0.2822,
+       "sell_net": 0.6805,
+       "use_planet": 0.4772,
+       "use_tarot": 0.0913
+      },
+      "games_with_rr_swap": 66,
+      "games_with_rr_eval": 241,
+      "rr_best_r": {
+       "n": 233,
+       "mean": 0.0628,
+       "p25": -0.0657,
+       "median": 0.0315,
+       "p75": 0.1679,
+       "min": -0.4284,
+       "max": 0.7682
+      }
+     },
+     "jokers_entry_top": {
+      "j_blue_joker": 0.5477,
+      "j_banner": 0.5436,
+      "j_abstract": 0.4938,
+      "j_half": 0.361,
+      "j_misprint": 0.2988,
+      "j_swashbuckler": 0.2033,
+      "j_ramen": 0.1909,
+      "j_hanging_chad": 0.1535,
+      "j_fibonacci": 0.1369,
+      "j_odd_todd": 0.1162,
+      "j_green_joker": 0.1037,
+      "j_gros_michel": 0.0954,
+      "j_card_sharp": 0.0913,
+      "j_bull": 0.083,
+      "j_seeing_double": 0.0747
+     }
+    },
+    "cleared": {
+     "n": 706,
+     "entry_hands_left": {
+      "n": 706,
+      "mean": 4.0283,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 3.0,
+      "max": 7.0
+     },
+     "entry_discards_left": {
+      "n": 706,
+      "mean": 3.9816,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 7.0
+     },
+     "entry_dollars": {
+      "n": 706,
+      "mean": 52.1487,
+      "p25": 27.0,
+      "median": 29.0,
+      "p75": 73.5,
+      "min": 0.0,
+      "max": 229.0
+     },
+     "n_jokers_entry": {
+      "n": 706,
+      "mean": 5.0581,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 4.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 706,
+      "mean": 3.1317,
+      "p25": 3.0,
+      "median": 3.0,
+      "p75": 4.0,
+      "min": 1.0,
+      "max": 7.0
+     },
+     "discards_used": {
+      "n": 706,
+      "mean": 0.5397,
+      "p25": 0.0,
+      "median": 0.0,
+      "p75": 1.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "chips_over_target": {
+      "n": 706,
+      "mean": 1.2348,
+      "p25": 1.0768,
+      "median": 1.1717,
+      "p75": 1.3071,
+      "min": 0.5427,
+      "max": 3.5256
+     },
+     "max_hand_over_target": {
+      "n": 706,
+      "mean": 0.5357,
+      "p25": 0.3631,
+      "median": 0.4454,
+      "p75": 0.5964,
+      "min": 0.1779,
+      "max": 2.7648
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 705,
+     "ended_with_discards_left": 682,
+     "ended_with_hands_left": 435,
+     "entry_dollars_ge_50": 203,
+     "board_change": {
+      "known": 706,
+      "any_added": 110,
+      "any_removed": 94,
+      "reorder_only": 1,
+      "unchanged": 594
+     },
+     "lh_first": {
+      "rows": 706,
+      "best_value": {
+       "n": 682,
+       "mean": 0.8722,
+       "p25": 0.9688,
+       "median": 1.0,
+       "p75": 1.0,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 41,
+      "best_value_negative": 24
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 706,
+       "mean": 5.0,
+       "p25": 5.0,
+       "median": 5.0,
+       "p75": 5.0,
+       "min": 5.0,
+       "max": 5.0
+      },
+      "dollars_in_last": {
+       "n": 706,
+       "mean": 60.2564,
+       "p25": 36.0,
+       "median": 39.0,
+       "p75": 79.0,
+       "min": 1.0,
+       "max": 229.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.1076,
+       "SkipPack": 0.0453,
+       "buy_joker_RAO": 0.4178,
+       "buy_joker_net": 0.6686,
+       "buy_planet_net": 0.3966,
+       "buy_tarot_net": 0.0765,
+       "pick_default": 0.0057,
+       "pick_enhanced": 0.0113,
+       "pick_joker": 0.0241,
+       "pick_planet": 0.0227,
+       "pick_tarot": 0.0014,
+       "reroll_RR": 4.8867,
+       "reroll_net": 1.8527,
+       "reroll_spend": 36.7833,
+       "rr_eval_free_slot": 0.0269,
+       "rr_eval_no_offer": 0.9292,
+       "rr_eval_no_pass": 8.5127,
+       "rr_eval_swap": 0.4178,
+       "sell_RAO": 0.4178,
+       "sell_net": 0.5482,
+       "use_planet": 0.4419,
+       "use_tarot": 0.0581
+      },
+      "games_with_rr_swap": 264,
+      "games_with_rr_eval": 706,
+      "rr_best_r": {
+       "n": 695,
+       "mean": 0.167,
+       "p25": -0.0666,
+       "median": 0.052,
+       "p75": 0.273,
+       "min": -0.4132,
+       "max": 3.8891
+      }
+     },
+     "jokers_entry_top": {
+      "j_banner": 0.4136,
+      "j_abstract": 0.4093,
+      "j_half": 0.3952,
+      "j_blue_joker": 0.3739,
+      "j_green_joker": 0.2635,
+      "j_swashbuckler": 0.2394,
+      "j_stuntman": 0.2365,
+      "j_misprint": 0.2068,
+      "j_bull": 0.2068,
+      "j_cavendish": 0.17,
+      "j_ramen": 0.1657,
+      "j_card_sharp": 0.136,
+      "j_bootstraps": 0.1261,
+      "j_duo": 0.1105,
+      "j_fibonacci": 0.0992
+     }
+    }
+   },
+   "A8 Small": {
+    "pooled": {
+     "entrants": 383,
+     "losses": 5,
+     "clears": 378,
+     "loss_outcomes": {
+      "lost": 5
+     },
+     "wins_after_clear": 105,
+     "w": 0.277778,
+     "loss_sources": {
+      "played": 4,
+      "control_fill": 1
+     }
+    },
+    "copies": {
+     "1": {
+      "entrants": 121,
+      "losses": 2,
+      "clears": 119,
+      "loss_outcomes": {
+       "lost": 2
+      },
+      "wins_after_clear": 28,
+      "w": 0.235294,
+      "loss_sources": {
+       "played": 1,
+       "control_fill": 1
+      }
+     },
+     "2": {
+      "entrants": 117,
+      "losses": 1,
+      "clears": 116,
+      "loss_outcomes": {
+       "lost": 1
+      },
+      "wins_after_clear": 31,
+      "w": 0.267241,
+      "loss_sources": {
+       "played": 1
+      }
+     },
+     "3": {
+      "entrants": 145,
+      "losses": 2,
+      "clears": 143,
+      "loss_outcomes": {
+       "lost": 2
+      },
+      "wins_after_clear": 46,
+      "w": 0.321678,
+      "loss_sources": {
+       "played": 2
+      }
+     }
+    },
+    "boss": {},
+    "lost": {
+     "n": 5,
+     "entry_hands_left": {
+      "n": 5,
+      "mean": 4.0,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 4.0
+     },
+     "entry_discards_left": {
+      "n": 5,
+      "mean": 4.0,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 4.0
+     },
+     "entry_dollars": {
+      "n": 5,
+      "mean": 50.8,
+      "p25": 27.0,
+      "median": 27.0,
+      "p75": 29.0,
+      "min": 2.0,
+      "max": 169.0
+     },
+     "n_jokers_entry": {
+      "n": 5,
+      "mean": 5.0,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 5.0,
+      "max": 5.0
+     },
+     "hands_played": {
+      "n": 5,
+      "mean": 4.0,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 4.0
+     },
+     "discards_used": {
+      "n": 5,
+      "mean": 3.2,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 4.0
+     },
+     "chips_over_target": {
+      "n": 5,
+      "mean": 0.6629,
+      "p25": 0.6059,
+      "median": 0.7217,
+      "p75": 0.8597,
+      "min": 0.2412,
+      "max": 0.886
+     },
+     "max_hand_over_target": {
+      "n": 5,
+      "mean": 0.3008,
+      "p25": 0.2629,
+      "median": 0.293,
+      "p75": 0.399,
+      "min": 0.1435,
+      "max": 0.4053
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 2,
+     "ended_with_discards_left": 1,
+     "ended_with_hands_left": 0,
+     "entry_dollars_ge_50": 1,
+     "board_change": {
+      "known": 5,
+      "any_added": 2,
+      "any_removed": 1,
+      "reorder_only": 0,
+      "unchanged": 3
+     },
+     "lh_first": {
+      "rows": 5,
+      "best_value": {
+       "n": 5,
+       "mean": 0.2281,
+       "p25": 0.0,
+       "median": 0.0312,
+       "p75": 0.125,
+       "min": 0.0,
+       "max": 0.9844
+      },
+      "best_value_zero": 2,
+      "best_value_negative": 0
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 5,
+       "mean": 6.0,
+       "p25": 6.0,
+       "median": 6.0,
+       "p75": 6.0,
+       "min": 6.0,
+       "max": 6.0
+      },
+      "dollars_in_last": {
+       "n": 5,
+       "mean": 63.0,
+       "p25": 38.0,
+       "median": 39.0,
+       "p75": 39.0,
+       "min": 37.0,
+       "max": 162.0
+      },
+      "per_game_mean": {
+       "buy_joker_RAO": 0.2,
+       "buy_joker_net": 1.4,
+       "buy_planet_net": 1.4,
+       "reroll_RR": 4.2,
+       "reroll_net": 3.2,
+       "reroll_spend": 39.8,
+       "rr_eval_free_slot": 0.2,
+       "rr_eval_no_offer": 1.8,
+       "rr_eval_no_pass": 8.0,
+       "rr_eval_swap": 0.2,
+       "sell_RAO": 0.2,
+       "sell_net": 1.2,
+       "use_planet": 1.4
+      },
+      "games_with_rr_swap": 1,
+      "games_with_rr_eval": 5,
+      "rr_best_r": {
+       "n": 5,
+       "mean": 0.2536,
+       "p25": 0.0102,
+       "median": 0.0428,
+       "p75": 0.1122,
+       "min": -0.0221,
+       "max": 1.1251
+      }
+     },
+     "jokers_entry_top": {
+      "j_banner": 0.8,
+      "j_card_sharp": 0.6,
+      "j_duo": 0.4,
+      "j_misprint": 0.4,
+      "j_blue_joker": 0.4,
+      "j_stuntman": 0.4,
+      "j_scary_face": 0.2,
+      "j_jolly": 0.2,
+      "j_bull": 0.2,
+      "j_seeing_double": 0.2,
+      "j_hanging_chad": 0.2,
+      "j_gluttenous_joker": 0.2,
+      "j_fibonacci": 0.2,
+      "j_sock_and_buskin": 0.2,
+      "j_half": 0.2
+     }
+    },
+    "cleared": {
+     "n": 378,
+     "entry_hands_left": {
+      "n": 378,
+      "mean": 4.0397,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "entry_discards_left": {
+      "n": 378,
+      "mean": 3.9709,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 7.0
+     },
+     "entry_dollars": {
+      "n": 378,
+      "mean": 63.7381,
+      "p25": 27.0,
+      "median": 29.0,
+      "p75": 109.75,
+      "min": 2.0,
+      "max": 258.0
+     },
+     "n_jokers_entry": {
+      "n": 378,
+      "mean": 5.0688,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 4.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 378,
+      "mean": 2.4868,
+      "p25": 2.0,
+      "median": 2.0,
+      "p75": 3.0,
+      "min": 1.0,
+      "max": 4.0
+     },
+     "discards_used": {
+      "n": 378,
+      "mean": 0.2831,
+      "p25": 0.0,
+      "median": 0.0,
+      "p75": 0.0,
+      "min": 0.0,
+      "max": 4.0
+     },
+     "chips_over_target": {
+      "n": 378,
+      "mean": 1.3481,
+      "p25": 1.1394,
+      "median": 1.2765,
+      "p75": 1.4542,
+      "min": 1.0004,
+      "max": 3.234
+     },
+     "max_hand_over_target": {
+      "n": 378,
+      "mean": 0.7113,
+      "p25": 0.4896,
+      "median": 0.6078,
+      "p75": 0.8286,
+      "min": 0.2782,
+      "max": 2.5766
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 378,
+     "ended_with_discards_left": 362,
+     "ended_with_hands_left": 350,
+     "entry_dollars_ge_50": 134,
+     "board_change": {
+      "known": 378,
+      "any_added": 48,
+      "any_removed": 46,
+      "reorder_only": 0,
+      "unchanged": 329
+     },
+     "lh_first": {
+      "rows": 378,
+      "best_value": {
+       "n": 346,
+       "mean": 0.9335,
+       "p25": 1.0,
+       "median": 1.0,
+       "p75": 1.0,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 11,
+      "best_value_negative": 32
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 378,
+       "mean": 6.0,
+       "p25": 6.0,
+       "median": 6.0,
+       "p75": 6.0,
+       "min": 6.0,
+       "max": 6.0
+      },
+      "dollars_in_last": {
+       "n": 378,
+       "mean": 71.0265,
+       "p25": 38.0,
+       "median": 40.0,
+       "p75": 113.0,
+       "min": 12.0,
+       "max": 245.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.1164,
+       "SkipPack": 0.0529,
+       "buy_joker_RAO": 0.5397,
+       "buy_joker_net": 0.791,
+       "buy_planet_net": 0.4471,
+       "buy_tarot_net": 0.1058,
+       "pick_default": 0.0079,
+       "pick_enhanced": 0.0079,
+       "pick_joker": 0.0291,
+       "pick_planet": 0.0238,
+       "reroll_RR": 5.5503,
+       "reroll_net": 2.0556,
+       "reroll_spend": 41.6085,
+       "rr_eval_free_slot": 0.0344,
+       "rr_eval_no_offer": 1.0265,
+       "rr_eval_no_pass": 9.9497,
+       "rr_eval_swap": 0.5397,
+       "sell_RAO": 0.5397,
+       "sell_net": 0.6508,
+       "use_planet": 0.4974,
+       "use_tarot": 0.0767
+      },
+      "games_with_rr_swap": 173,
+      "games_with_rr_eval": 378,
+      "rr_best_r": {
+       "n": 377,
+       "mean": 0.2321,
+       "p25": -0.0498,
+       "median": 0.0975,
+       "p75": 0.3697,
+       "min": -0.4132,
+       "max": 3.8891
+      }
+     },
+     "jokers_entry_top": {
+      "j_banner": 0.4339,
+      "j_half": 0.4127,
+      "j_abstract": 0.3836,
+      "j_blue_joker": 0.373,
+      "j_stuntman": 0.3069,
+      "j_green_joker": 0.291,
+      "j_cavendish": 0.254,
+      "j_bull": 0.2328,
+      "j_swashbuckler": 0.1905,
+      "j_misprint": 0.1825,
+      "j_bootstraps": 0.1746,
+      "j_card_sharp": 0.172,
+      "j_ramen": 0.1614,
+      "j_duo": 0.1349,
+      "j_supernova": 0.0926
+     }
+    }
+   },
+   "A8 Big": {
+    "pooled": {
+     "entrants": 378,
+     "losses": 37,
+     "clears": 341,
+     "loss_outcomes": {
+      "lost": 37
+     },
+     "wins_after_clear": 105,
+     "w": 0.307918,
+     "loss_sources": {
+      "control_fill": 11,
+      "played": 26
+     }
+    },
+    "copies": {
+     "1": {
+      "entrants": 119,
+      "losses": 15,
+      "clears": 104,
+      "loss_outcomes": {
+       "lost": 15
+      },
+      "wins_after_clear": 28,
+      "w": 0.269231,
+      "loss_sources": {
+       "control_fill": 4,
+       "played": 11
+      }
+     },
+     "2": {
+      "entrants": 116,
+      "losses": 17,
+      "clears": 99,
+      "loss_outcomes": {
+       "lost": 17
+      },
+      "wins_after_clear": 31,
+      "w": 0.313131,
+      "loss_sources": {
+       "played": 12,
+       "control_fill": 5
+      }
+     },
+     "3": {
+      "entrants": 143,
+      "losses": 5,
+      "clears": 138,
+      "loss_outcomes": {
+       "lost": 5
+      },
+      "wins_after_clear": 46,
+      "w": 0.333333,
+      "loss_sources": {
+       "played": 3,
+       "control_fill": 2
+      }
+     }
+    },
+    "boss": {},
+    "lost": {
+     "n": 37,
+     "entry_hands_left": {
+      "n": 37,
+      "mean": 4.0,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 4.0
+     },
+     "entry_discards_left": {
+      "n": 37,
+      "mean": 4.027,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 5.0
+     },
+     "entry_dollars": {
+      "n": 37,
+      "mean": 30.7297,
+      "p25": 25.0,
+      "median": 28.0,
+      "p75": 30.0,
+      "min": 0.0,
+      "max": 129.0
+     },
+     "n_jokers_entry": {
+      "n": 37,
+      "mean": 5.0,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 4.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 37,
+      "mean": 4.0,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 4.0
+     },
+     "discards_used": {
+      "n": 37,
+      "mean": 2.973,
+      "p25": 2.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "chips_over_target": {
+      "n": 37,
+      "mean": 0.7639,
+      "p25": 0.7069,
+      "median": 0.817,
+      "p75": 0.8629,
+      "min": 0.144,
+      "max": 0.9908
+     },
+     "max_hand_over_target": {
+      "n": 37,
+      "mean": 0.272,
+      "p25": 0.2176,
+      "median": 0.2652,
+      "p75": 0.3125,
+      "min": 0.0363,
+      "max": 0.5325
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 20,
+     "ended_with_discards_left": 16,
+     "ended_with_hands_left": 0,
+     "entry_dollars_ge_50": 3,
+     "board_change": {
+      "known": 37,
+      "any_added": 4,
+      "any_removed": 3,
+      "reorder_only": 0,
+      "unchanged": 33
+     },
+     "lh_first": {
+      "rows": 37,
+      "best_value": {
+       "n": 37,
+       "mean": 0.4688,
+       "p25": 0.0625,
+       "median": 0.4531,
+       "p75": 0.9219,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 6,
+      "best_value_negative": 0
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 37,
+       "mean": 6.0,
+       "p25": 6.0,
+       "median": 6.0,
+       "p75": 6.0,
+       "min": 6.0,
+       "max": 6.0
+      },
+      "dollars_in_last": {
+       "n": 37,
+       "mean": 47.1081,
+       "p25": 36.0,
+       "median": 37.0,
+       "p75": 40.0,
+       "min": 30.0,
+       "max": 146.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.2162,
+       "SkipPack": 0.1622,
+       "buy_joker_RAO": 0.5135,
+       "buy_joker_net": 1.1892,
+       "buy_planet_net": 0.3243,
+       "buy_tarot_net": 0.1351,
+       "pick_joker": 0.027,
+       "pick_planet": 0.027,
+       "reroll_RR": 6.9459,
+       "reroll_net": 2.4324,
+       "reroll_spend": 51.2432,
+       "rr_eval_free_slot": 0.0811,
+       "rr_eval_no_offer": 0.9459,
+       "rr_eval_no_pass": 11.4054,
+       "rr_eval_swap": 0.5135,
+       "sell_RAO": 0.5135,
+       "sell_net": 0.8108,
+       "use_planet": 0.4054,
+       "use_tarot": 0.1351
+      },
+      "games_with_rr_swap": 17,
+      "games_with_rr_eval": 37,
+      "rr_best_r": {
+       "n": 37,
+       "mean": 0.2095,
+       "p25": -0.0242,
+       "median": 0.0776,
+       "p75": 0.3358,
+       "min": -0.2666,
+       "max": 1.4285
+      }
+     },
+     "jokers_entry_top": {
+      "j_abstract": 0.4865,
+      "j_banner": 0.4054,
+      "j_blue_joker": 0.3784,
+      "j_misprint": 0.3514,
+      "j_half": 0.3243,
+      "j_stuntman": 0.2973,
+      "j_cavendish": 0.2703,
+      "j_swashbuckler": 0.2162,
+      "j_duo": 0.1622,
+      "j_green_joker": 0.1351,
+      "j_jolly": 0.1081,
+      "j_ramen": 0.1081,
+      "j_fibonacci": 0.1081,
+      "j_hanging_chad": 0.1081,
+      "j_supernova": 0.0811
+     }
+    },
+    "cleared": {
+     "n": 341,
+     "entry_hands_left": {
+      "n": 341,
+      "mean": 4.044,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "entry_discards_left": {
+      "n": 341,
+      "mean": 3.9648,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 7.0
+     },
+     "entry_dollars": {
+      "n": 341,
+      "mean": 69.651,
+      "p25": 27.0,
+      "median": 29.0,
+      "p75": 124.0,
+      "min": 5.0,
+      "max": 268.0
+     },
+     "n_jokers_entry": {
+      "n": 341,
+      "mean": 5.0792,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 5.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 341,
+      "mean": 3.0762,
+      "p25": 3.0,
+      "median": 3.0,
+      "p75": 4.0,
+      "min": 1.0,
+      "max": 6.0
+     },
+     "discards_used": {
+      "n": 341,
+      "mean": 0.4106,
+      "p25": 0.0,
+      "median": 0.0,
+      "p75": 0.0,
+      "min": 0.0,
+      "max": 4.0
+     },
+     "chips_over_target": {
+      "n": 341,
+      "mean": 1.245,
+      "p25": 1.0925,
+      "median": 1.1908,
+      "p75": 1.3195,
+      "min": 1.0008,
+      "max": 3.2042
+     },
+     "max_hand_over_target": {
+      "n": 341,
+      "mean": 0.5382,
+      "p25": 0.3604,
+      "median": 0.4519,
+      "p75": 0.5934,
+      "min": 0.2652,
+      "max": 2.9311
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 341,
+     "ended_with_discards_left": 333,
+     "ended_with_hands_left": 225,
+     "entry_dollars_ge_50": 130,
+     "board_change": {
+      "known": 341,
+      "any_added": 39,
+      "any_removed": 33,
+      "reorder_only": 0,
+      "unchanged": 302
+     },
+     "lh_first": {
+      "rows": 341,
+      "best_value": {
+       "n": 325,
+       "mean": 0.8275,
+       "p25": 0.9688,
+       "median": 1.0,
+       "p75": 1.0,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 33,
+      "best_value_negative": 16
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 341,
+       "mean": 6.0,
+       "p25": 6.0,
+       "median": 6.0,
+       "p75": 6.0,
+       "min": 6.0,
+       "max": 6.0
+      },
+      "dollars_in_last": {
+       "n": 341,
+       "mean": 73.6217,
+       "p25": 38.0,
+       "median": 40.0,
+       "p75": 116.0,
+       "min": 12.0,
+       "max": 245.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.1056,
+       "SkipPack": 0.0411,
+       "buy_joker_RAO": 0.5425,
+       "buy_joker_net": 0.7478,
+       "buy_planet_net": 0.4604,
+       "buy_tarot_net": 0.1026,
+       "pick_default": 0.0088,
+       "pick_enhanced": 0.0088,
+       "pick_joker": 0.0293,
+       "pick_planet": 0.0235,
+       "reroll_RR": 5.3988,
+       "reroll_net": 2.0147,
+       "reroll_spend": 40.563,
+       "rr_eval_free_slot": 0.0293,
+       "rr_eval_no_offer": 1.0352,
+       "rr_eval_no_pass": 9.7918,
+       "rr_eval_swap": 0.5425,
+       "sell_RAO": 0.5425,
+       "sell_net": 0.6334,
+       "use_planet": 0.5073,
+       "use_tarot": 0.0704
+      },
+      "games_with_rr_swap": 156,
+      "games_with_rr_eval": 341,
+      "rr_best_r": {
+       "n": 340,
+       "mean": 0.2346,
+       "p25": -0.0572,
+       "median": 0.0979,
+       "p75": 0.3715,
+       "min": -0.4132,
+       "max": 3.8891
+      }
+     },
+     "jokers_entry_top": {
+      "j_banner": 0.4457,
+      "j_half": 0.4164,
+      "j_blue_joker": 0.393,
+      "j_abstract": 0.3842,
+      "j_green_joker": 0.3109,
+      "j_stuntman": 0.3079,
+      "j_cavendish": 0.2639,
+      "j_bull": 0.2463,
+      "j_bootstraps": 0.1965,
+      "j_card_sharp": 0.1877,
+      "j_swashbuckler": 0.1818,
+      "j_ramen": 0.1672,
+      "j_misprint": 0.1613,
+      "j_duo": 0.1232,
+      "j_supernova": 0.0909
+     }
+    }
+   },
+   "A8 Boss": {
+    "pooled": {
+     "entrants": 341,
+     "losses": 236,
+     "clears": 105,
+     "loss_outcomes": {
+      "lost": 236
+     },
+     "wins_after_clear": 105,
+     "w": 1.0,
+     "loss_sources": {
+      "played": 162,
+      "control_fill": 74
+     }
+    },
+    "copies": {
+     "1": {
+      "entrants": 104,
+      "losses": 76,
+      "clears": 28,
+      "loss_outcomes": {
+       "lost": 76
+      },
+      "wins_after_clear": 28,
+      "w": 1.0,
+      "loss_sources": {
+       "played": 51,
+       "control_fill": 25
+      }
+     },
+     "2": {
+      "entrants": 99,
+      "losses": 68,
+      "clears": 31,
+      "loss_outcomes": {
+       "lost": 68
+      },
+      "wins_after_clear": 31,
+      "w": 1.0,
+      "loss_sources": {
+       "played": 47,
+       "control_fill": 21
+      }
+     },
+     "3": {
+      "entrants": 138,
+      "losses": 92,
+      "clears": 46,
+      "loss_outcomes": {
+       "lost": 92
+      },
+      "wins_after_clear": 46,
+      "w": 1.0,
+      "loss_sources": {
+       "played": 64,
+       "control_fill": 28
+      }
+     }
+    },
+    "boss": {
+     "bl_final_acorn": {
+      "entrants": 78,
+      "losses": 68,
+      "wins": 10,
+      "chips_over_target_lost": {
+       "n": 68,
+       "mean": 0.4252,
+       "p25": 0.2555,
+       "median": 0.4247,
+       "p75": 0.5963,
+       "min": 0.0025,
+       "max": 0.9271
+      },
+      "max_hand_over_target_lost": {
+       "n": 68,
+       "mean": 0.1493,
+       "p25": 0.0933,
+       "median": 0.1465,
+       "p75": 0.2213,
+       "min": 0.0014,
+       "max": 0.3708
+      }
+     },
+     "bl_final_bell": {
+      "entrants": 58,
+      "losses": 22,
+      "wins": 36,
+      "chips_over_target_lost": {
+       "n": 22,
+       "mean": 0.6788,
+       "p25": 0.655,
+       "median": 0.7243,
+       "p75": 0.7924,
+       "min": 0.2322,
+       "max": 0.8827
+      },
+      "max_hand_over_target_lost": {
+       "n": 22,
+       "mean": 0.2281,
+       "p25": 0.2013,
+       "median": 0.246,
+       "p75": 0.2594,
+       "min": 0.1156,
+       "max": 0.3224
+      }
+     },
+     "bl_final_heart": {
+      "entrants": 74,
+      "losses": 58,
+      "wins": 16,
+      "chips_over_target_lost": {
+       "n": 58,
+       "mean": 0.6216,
+       "p25": 0.4722,
+       "median": 0.6127,
+       "p75": 0.7921,
+       "min": 0.0106,
+       "max": 0.9767
+      },
+      "max_hand_over_target_lost": {
+       "n": 58,
+       "mean": 0.2378,
+       "p25": 0.1596,
+       "median": 0.2228,
+       "p75": 0.3171,
+       "min": 0.0031,
+       "max": 0.4785
+      }
+     },
+     "bl_final_leaf": {
+      "entrants": 71,
+      "losses": 31,
+      "wins": 40,
+      "chips_over_target_lost": {
+       "n": 31,
+       "mean": 0.6466,
+       "p25": 0.4779,
+       "median": 0.6706,
+       "p75": 0.8246,
+       "min": 0.2655,
+       "max": 0.9287
+      },
+      "max_hand_over_target_lost": {
+       "n": 31,
+       "mean": 0.2052,
+       "p25": 0.1667,
+       "median": 0.195,
+       "p75": 0.2408,
+       "min": 0.1017,
+       "max": 0.372
+      }
+     },
+     "bl_final_vessel": {
+      "entrants": 60,
+      "losses": 57,
+      "wins": 3,
+      "chips_over_target_lost": {
+       "n": 57,
+       "mean": 0.4291,
+       "p25": 0.3114,
+       "median": 0.413,
+       "p75": 0.5302,
+       "min": 0.0417,
+       "max": 0.8954
+      },
+      "max_hand_over_target_lost": {
+       "n": 57,
+       "mean": 0.1227,
+       "p25": 0.0912,
+       "median": 0.1191,
+       "p75": 0.1516,
+       "min": 0.0123,
+       "max": 0.3672
+      }
+     }
+    },
+    "lost": {
+     "n": 236,
+     "entry_hands_left": {
+      "n": 236,
+      "mean": 4.0508,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "entry_discards_left": {
+      "n": 236,
+      "mean": 3.9492,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "entry_dollars": {
+      "n": 236,
+      "mean": 59.0508,
+      "p25": 27.0,
+      "median": 29.0,
+      "p75": 102.25,
+      "min": 1.0,
+      "max": 188.0
+     },
+     "n_jokers_entry": {
+      "n": 236,
+      "mean": 5.0763,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 4.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 236,
+      "mean": 4.0508,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "discards_used": {
+      "n": 236,
+      "mean": 1.5424,
+      "p25": 0.0,
+      "median": 0.5,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "chips_over_target": {
+      "n": 236,
+      "mean": 0.5271,
+      "p25": 0.3529,
+      "median": 0.5244,
+      "p75": 0.7141,
+      "min": 0.0025,
+      "max": 0.9767
+     },
+     "max_hand_over_target": {
+      "n": 236,
+      "mean": 0.1793,
+      "p25": 0.1145,
+      "median": 0.1676,
+      "p75": 0.237,
+      "min": 0.0014,
+      "max": 0.4785
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 36,
+     "ended_with_discards_left": 165,
+     "ended_with_hands_left": 0,
+     "entry_dollars_ge_50": 73,
+     "board_change": {
+      "known": 236,
+      "any_added": 28,
+      "any_removed": 25,
+      "reorder_only": 57,
+      "unchanged": 151
+     },
+     "lh_first": {
+      "rows": 172,
+      "best_value": {
+       "n": 166,
+       "mean": 0.108,
+       "p25": 0.0,
+       "median": 0.0,
+       "p75": 0.0,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 132,
+      "best_value_negative": 6
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 236,
+       "mean": 6.0,
+       "p25": 6.0,
+       "median": 6.0,
+       "p75": 6.0,
+       "min": 6.0,
+       "max": 6.0
+      },
+      "dollars_in_last": {
+       "n": 236,
+       "mean": 63.9195,
+       "p25": 38.0,
+       "median": 39.0,
+       "p75": 100.0,
+       "min": 12.0,
+       "max": 187.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.1229,
+       "SkipPack": 0.0551,
+       "buy_joker_RAO": 0.5466,
+       "buy_joker_net": 0.7712,
+       "buy_planet_net": 0.5169,
+       "buy_tarot_net": 0.0847,
+       "pick_default": 0.0085,
+       "pick_enhanced": 0.0127,
+       "pick_joker": 0.0254,
+       "pick_planet": 0.0254,
+       "reroll_RR": 6.0,
+       "reroll_net": 2.1271,
+       "reroll_spend": 44.5381,
+       "rr_eval_free_slot": 0.0339,
+       "rr_eval_no_offer": 1.1356,
+       "rr_eval_no_pass": 10.2839,
+       "rr_eval_swap": 0.5466,
+       "sell_RAO": 0.5466,
+       "sell_net": 0.6314,
+       "use_planet": 0.5466,
+       "use_tarot": 0.0508
+      },
+      "games_with_rr_swap": 108,
+      "games_with_rr_eval": 236,
+      "rr_best_r": {
+       "n": 235,
+       "mean": 0.2078,
+       "p25": -0.0495,
+       "median": 0.0975,
+       "p75": 0.3713,
+       "min": -0.3413,
+       "max": 1.6333
+      }
+     },
+     "jokers_entry_top": {
+      "j_blue_joker": 0.4407,
+      "j_half": 0.4195,
+      "j_abstract": 0.4195,
+      "j_banner": 0.4195,
+      "j_green_joker": 0.3305,
+      "j_stuntman": 0.2881,
+      "j_cavendish": 0.2839,
+      "j_bull": 0.1864,
+      "j_swashbuckler": 0.178,
+      "j_ramen": 0.178,
+      "j_card_sharp": 0.1737,
+      "j_misprint": 0.1568,
+      "j_bootstraps": 0.1525,
+      "j_duo": 0.1186,
+      "j_fibonacci": 0.0805
+     }
+    },
+    "cleared": {
+     "n": 105,
+     "entry_hands_left": {
+      "n": 105,
+      "mean": 4.0286,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "entry_discards_left": {
+      "n": 105,
+      "mean": 4.0095,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 7.0
+     },
+     "entry_dollars": {
+      "n": 105,
+      "mean": 101.0286,
+      "p25": 27.0,
+      "median": 108.0,
+      "p75": 169.0,
+      "min": 6.0,
+      "max": 273.0
+     },
+     "n_jokers_entry": {
+      "n": 105,
+      "mean": 5.0762,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 5.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 105,
+      "mean": 3.2381,
+      "p25": 3.0,
+      "median": 3.0,
+      "p75": 4.0,
+      "min": 1.0,
+      "max": 4.0
+     },
+     "discards_used": {
+      "n": 105,
+      "mean": 0.6286,
+      "p25": 0.0,
+      "median": 0.0,
+      "p75": 0.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "chips_over_target": {
+      "n": 105,
+      "mean": 1.2464,
+      "p25": 1.1114,
+      "median": 1.2009,
+      "p75": 1.3269,
+      "min": 1.0037,
+      "max": 2.3205
+     },
+     "max_hand_over_target": {
+      "n": 105,
+      "mean": 0.5322,
+      "p25": 0.3451,
+      "median": 0.4493,
+      "p75": 0.6061,
+      "min": 0.2671,
+      "max": 2.3205
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 105,
+     "ended_with_discards_left": 96,
+     "ended_with_hands_left": 60,
+     "entry_dollars_ge_50": 57,
+     "board_change": {
+      "known": 105,
+      "any_added": 21,
+      "any_removed": 21,
+      "reorder_only": 8,
+      "unchanged": 76
+     },
+     "lh_first": {
+      "rows": 95,
+      "best_value": {
+       "n": 91,
+       "mean": 0.7272,
+       "p25": 0.4219,
+       "median": 1.0,
+       "p75": 1.0,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 18,
+      "best_value_negative": 4
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 105,
+       "mean": 6.0,
+       "p25": 6.0,
+       "median": 6.0,
+       "p75": 6.0,
+       "min": 6.0,
+       "max": 6.0
+      },
+      "dollars_in_last": {
+       "n": 105,
+       "mean": 95.4286,
+       "p25": 38.0,
+       "median": 93.0,
+       "p75": 148.0,
+       "min": 29.0,
+       "max": 245.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.0667,
+       "SkipPack": 0.0095,
+       "buy_joker_RAO": 0.5333,
+       "buy_joker_net": 0.6952,
+       "buy_planet_net": 0.3333,
+       "buy_tarot_net": 0.1429,
+       "pick_default": 0.0095,
+       "pick_joker": 0.0381,
+       "pick_planet": 0.019,
+       "reroll_RR": 4.0476,
+       "reroll_net": 1.7619,
+       "reroll_spend": 31.6286,
+       "rr_eval_free_slot": 0.019,
+       "rr_eval_no_offer": 0.8095,
+       "rr_eval_no_pass": 8.6857,
+       "rr_eval_swap": 0.5333,
+       "sell_RAO": 0.5333,
+       "sell_net": 0.6381,
+       "use_planet": 0.419,
+       "use_tarot": 0.1143
+      },
+      "games_with_rr_swap": 48,
+      "games_with_rr_eval": 105,
+      "rr_best_r": {
+       "n": 105,
+       "mean": 0.2945,
+       "p25": -0.0704,
+       "median": 0.1014,
+       "p75": 0.3709,
+       "min": -0.4132,
+       "max": 3.8891
+      }
+     },
+     "jokers_entry_top": {
+      "j_banner": 0.4762,
+      "j_half": 0.4286,
+      "j_bull": 0.3714,
+      "j_stuntman": 0.3619,
+      "j_abstract": 0.3238,
+      "j_blue_joker": 0.3238,
+      "j_bootstraps": 0.3048,
+      "j_cavendish": 0.2667,
+      "j_green_joker": 0.2667,
+      "j_card_sharp": 0.2571,
+      "j_swashbuckler": 0.181,
+      "j_supernova": 0.1714,
+      "j_duo": 0.1619,
+      "j_ramen": 0.1429,
+      "j_misprint": 0.1333
+     }
+    }
+   }
+  },
+  "control": {
+   "A7 Big": {
+    "pooled": {
+     "entrants": 878,
+     "losses": 209,
+     "clears": 669,
+     "loss_outcomes": {
+      "lost": 209
+     },
+     "wins_after_clear": 104,
+     "w": 0.155456,
+     "loss_sources": {
+      "control": 209
+     }
+    },
+    "copies": {
+     "1": {
+      "entrants": 294,
+      "losses": 73,
+      "clears": 221,
+      "loss_outcomes": {
+       "lost": 73
+      },
+      "wins_after_clear": 30,
+      "w": 0.135747,
+      "loss_sources": {
+       "control": 73
+      }
+     },
+     "2": {
+      "entrants": 282,
+      "losses": 68,
+      "clears": 214,
+      "loss_outcomes": {
+       "lost": 68
+      },
+      "wins_after_clear": 29,
+      "w": 0.135514,
+      "loss_sources": {
+       "control": 68
+      }
+     },
+     "3": {
+      "entrants": 302,
+      "losses": 68,
+      "clears": 234,
+      "loss_outcomes": {
+       "lost": 68
+      },
+      "wins_after_clear": 45,
+      "w": 0.192308,
+      "loss_sources": {
+       "control": 68
+      }
+     }
+    },
+    "boss": {},
+    "lost": {
+     "n": 209,
+     "entry_hands_left": {
+      "n": 209,
+      "mean": 4.0144,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "entry_discards_left": {
+      "n": 209,
+      "mean": 3.9952,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "entry_dollars": {
+      "n": 209,
+      "mean": 32.7464,
+      "p25": 25.0,
+      "median": 28.0,
+      "p75": 30.0,
+      "min": 0.0,
+      "max": 152.0
+     },
+     "n_jokers_entry": {
+      "n": 209,
+      "mean": 5.0144,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 3.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 209,
+      "mean": 4.0144,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "discards_used": {
+      "n": 209,
+      "mean": 2.5407,
+      "p25": 1.0,
+      "median": 3.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "chips_over_target": {
+      "n": 209,
+      "mean": 0.7442,
+      "p25": 0.6317,
+      "median": 0.7773,
+      "p75": 0.8602,
+      "min": 0.2288,
+      "max": 0.9962
+     },
+     "max_hand_over_target": {
+      "n": 209,
+      "mean": 0.2528,
+      "p25": 0.2031,
+      "median": 0.2517,
+      "p75": 0.2975,
+      "min": 0.0591,
+      "max": 0.6122
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 94,
+     "ended_with_discards_left": 125,
+     "ended_with_hands_left": 0,
+     "entry_dollars_ge_50": 24,
+     "board_change": {
+      "known": 209,
+      "any_added": 27,
+      "any_removed": 19,
+      "reorder_only": 0,
+      "unchanged": 180
+     },
+     "lh_first": {
+      "rows": 209,
+      "best_value": {
+       "n": 208,
+       "mean": 0.4441,
+       "p25": 0.0273,
+       "median": 0.3359,
+       "p75": 0.8906,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 43,
+      "best_value_negative": 1
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 209,
+       "mean": 5.0,
+       "p25": 5.0,
+       "median": 5.0,
+       "p75": 5.0,
+       "min": 5.0,
+       "max": 5.0
+      },
+      "dollars_in_last": {
+       "n": 209,
+       "mean": 40.5646,
+       "p25": 34.0,
+       "median": 36.0,
+       "p75": 38.0,
+       "min": 5.0,
+       "max": 157.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.1244,
+       "SkipPack": 0.0574,
+       "buy_joker_RAO": 0.2632,
+       "buy_joker_net": 0.8373,
+       "buy_planet_net": 0.4019,
+       "buy_tarot_net": 0.0766,
+       "pick_default": 0.0096,
+       "pick_enhanced": 0.0144,
+       "pick_joker": 0.0239,
+       "pick_planet": 0.0287,
+       "reroll_RR": 5.1579,
+       "reroll_net": 2.2967,
+       "reroll_spend": 40.5359,
+       "rr_eval_free_slot": 0.0574,
+       "rr_eval_no_offer": 0.9234,
+       "rr_eval_no_pass": 8.9139,
+       "rr_eval_swap": 0.2632,
+       "sell_RAO": 0.2632,
+       "sell_net": 0.6555,
+       "use_planet": 0.4545,
+       "use_tarot": 0.0813
+      },
+      "games_with_rr_swap": 55,
+      "games_with_rr_eval": 209,
+      "rr_best_r": {
+       "n": 204,
+       "mean": 0.0542,
+       "p25": -0.0811,
+       "median": 0.0257,
+       "p75": 0.1633,
+       "min": -0.4233,
+       "max": 0.7682
+      }
+     },
+     "jokers_entry_top": {
+      "j_banner": 0.5455,
+      "j_blue_joker": 0.5263,
+      "j_abstract": 0.488,
+      "j_half": 0.3493,
+      "j_misprint": 0.2632,
+      "j_ramen": 0.201,
+      "j_swashbuckler": 0.1914,
+      "j_hanging_chad": 0.1435,
+      "j_fibonacci": 0.134,
+      "j_green_joker": 0.1244,
+      "j_gros_michel": 0.1053,
+      "j_odd_todd": 0.0909,
+      "j_seeing_double": 0.0861,
+      "j_card_sharp": 0.0861,
+      "j_ice_cream": 0.0766
+     }
+    },
+    "cleared": {
+     "n": 669,
+     "entry_hands_left": {
+      "n": 669,
+      "mean": 4.0299,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 3.0,
+      "max": 7.0
+     },
+     "entry_discards_left": {
+      "n": 669,
+      "mean": 3.9761,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 7.0
+     },
+     "entry_dollars": {
+      "n": 669,
+      "mean": 52.8804,
+      "p25": 27.0,
+      "median": 29.0,
+      "p75": 76.0,
+      "min": 0.0,
+      "max": 229.0
+     },
+     "n_jokers_entry": {
+      "n": 669,
+      "mean": 5.0568,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 4.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 669,
+      "mean": 3.1271,
+      "p25": 3.0,
+      "median": 3.0,
+      "p75": 4.0,
+      "min": 1.0,
+      "max": 7.0
+     },
+     "discards_used": {
+      "n": 669,
+      "mean": 0.5665,
+      "p25": 0.0,
+      "median": 0.0,
+      "p75": 1.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "chips_over_target": {
+      "n": 669,
+      "mean": 1.2376,
+      "p25": 1.0802,
+      "median": 1.1725,
+      "p75": 1.3105,
+      "min": 1.0005,
+      "max": 3.5256
+     },
+     "max_hand_over_target": {
+      "n": 669,
+      "mean": 0.5371,
+      "p25": 0.362,
+      "median": 0.4448,
+      "p75": 0.5966,
+      "min": 0.1779,
+      "max": 2.7648
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 669,
+     "ended_with_discards_left": 635,
+     "ended_with_hands_left": 415,
+     "entry_dollars_ge_50": 199,
+     "board_change": {
+      "known": 669,
+      "any_added": 111,
+      "any_removed": 95,
+      "reorder_only": 1,
+      "unchanged": 556
+     },
+     "lh_first": {
+      "rows": 669,
+      "best_value": {
+       "n": 644,
+       "mean": 0.881,
+       "p25": 0.9844,
+       "median": 1.0,
+       "p75": 1.0,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 34,
+      "best_value_negative": 25
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 669,
+       "mean": 5.0,
+       "p25": 5.0,
+       "median": 5.0,
+       "p75": 5.0,
+       "min": 5.0,
+       "max": 5.0
+      },
+      "dollars_in_last": {
+       "n": 669,
+       "mean": 61.0747,
+       "p25": 36.0,
+       "median": 39.0,
+       "p75": 81.0,
+       "min": 1.0,
+       "max": 229.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.1076,
+       "SkipPack": 0.0419,
+       "buy_joker_RAO": 0.4185,
+       "buy_joker_net": 0.6682,
+       "buy_planet_net": 0.3812,
+       "buy_tarot_net": 0.0732,
+       "pick_default": 0.0075,
+       "pick_enhanced": 0.0105,
+       "pick_joker": 0.0254,
+       "pick_planet": 0.0239,
+       "reroll_RR": 4.8535,
+       "reroll_net": 1.8386,
+       "reroll_spend": 36.5531,
+       "rr_eval_free_slot": 0.0329,
+       "rr_eval_no_offer": 0.9178,
+       "rr_eval_no_pass": 8.4843,
+       "rr_eval_swap": 0.4185,
+       "sell_RAO": 0.4185,
+       "sell_net": 0.5546,
+       "use_planet": 0.426,
+       "use_tarot": 0.0568
+      },
+      "games_with_rr_swap": 251,
+      "games_with_rr_eval": 669,
+      "rr_best_r": {
+       "n": 657,
+       "mean": 0.164,
+       "p25": -0.0715,
+       "median": 0.0563,
+       "p75": 0.2753,
+       "min": -0.4132,
+       "max": 3.8891
+      }
+     },
+     "jokers_entry_top": {
+      "j_abstract": 0.42,
+      "j_banner": 0.4185,
+      "j_half": 0.3916,
+      "j_blue_joker": 0.3677,
+      "j_green_joker": 0.2646,
+      "j_swashbuckler": 0.2407,
+      "j_stuntman": 0.2332,
+      "j_bull": 0.2152,
+      "j_misprint": 0.2078,
+      "j_cavendish": 0.1764,
+      "j_ramen": 0.1689,
+      "j_card_sharp": 0.1315,
+      "j_bootstraps": 0.1256,
+      "j_duo": 0.1181,
+      "j_seeing_double": 0.0987
+     }
+    }
+   },
+   "A8 Small": {
+    "pooled": {
+     "entrants": 334,
+     "losses": 3,
+     "clears": 331,
+     "loss_outcomes": {
+      "lost": 3
+     },
+     "wins_after_clear": 104,
+     "w": 0.314199,
+     "loss_sources": {
+      "control": 3
+     }
+    },
+    "copies": {
+     "1": {
+      "entrants": 106,
+      "losses": 2,
+      "clears": 104,
+      "loss_outcomes": {
+       "lost": 2
+      },
+      "wins_after_clear": 30,
+      "w": 0.288462,
+      "loss_sources": {
+       "control": 2
+      }
+     },
+     "2": {
+      "entrants": 101,
+      "losses": 0,
+      "clears": 101,
+      "loss_outcomes": {},
+      "wins_after_clear": 29,
+      "w": 0.287129,
+      "loss_sources": {}
+     },
+     "3": {
+      "entrants": 127,
+      "losses": 1,
+      "clears": 126,
+      "loss_outcomes": {
+       "lost": 1
+      },
+      "wins_after_clear": 45,
+      "w": 0.357143,
+      "loss_sources": {
+       "control": 1
+      }
+     }
+    },
+    "boss": {},
+    "lost": {
+     "n": 3,
+     "entry_hands_left": {
+      "n": 3,
+      "mean": 4.0,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 4.0
+     },
+     "entry_discards_left": {
+      "n": 3,
+      "mean": 4.0,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 4.0
+     },
+     "entry_dollars": {
+      "n": 3,
+      "mean": 65.6667,
+      "p25": 14.0,
+      "median": 26.0,
+      "p75": 97.5,
+      "min": 2.0,
+      "max": 169.0
+     },
+     "n_jokers_entry": {
+      "n": 3,
+      "mean": 5.0,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 5.0,
+      "max": 5.0
+     },
+     "hands_played": {
+      "n": 3,
+      "mean": 4.0,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 4.0
+     },
+     "discards_used": {
+      "n": 3,
+      "mean": 2.6667,
+      "p25": 2.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 4.0
+     },
+     "chips_over_target": {
+      "n": 3,
+      "mean": 0.6191,
+      "p25": 0.5046,
+      "median": 0.7681,
+      "p75": 0.808,
+      "min": 0.2412,
+      "max": 0.8479
+     },
+     "max_hand_over_target": {
+      "n": 3,
+      "mean": 0.2135,
+      "p25": 0.1939,
+      "median": 0.2442,
+      "p75": 0.2486,
+      "min": 0.1435,
+      "max": 0.2529
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 1,
+     "ended_with_discards_left": 1,
+     "ended_with_hands_left": 0,
+     "entry_dollars_ge_50": 1,
+     "board_change": {
+      "known": 3,
+      "any_added": 1,
+      "any_removed": 1,
+      "reorder_only": 0,
+      "unchanged": 2
+     },
+     "lh_first": {
+      "rows": 3,
+      "best_value": {
+       "n": 3,
+       "mean": 0.3594,
+       "p25": 0.0391,
+       "median": 0.0781,
+       "p75": 0.5391,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 1,
+      "best_value_negative": 0
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 3,
+       "mean": 6.0,
+       "p25": 6.0,
+       "median": 6.0,
+       "p75": 6.0,
+       "min": 6.0,
+       "max": 6.0
+      },
+      "dollars_in_last": {
+       "n": 3,
+       "mean": 79.3333,
+       "p25": 38.0,
+       "median": 38.0,
+       "p75": 100.0,
+       "min": 38.0,
+       "max": 162.0
+      },
+      "per_game_mean": {
+       "buy_joker_RAO": 0.3333,
+       "buy_joker_net": 1.0,
+       "buy_planet_net": 1.6667,
+       "reroll_RR": 4.6667,
+       "reroll_net": 1.3333,
+       "reroll_spend": 32.0,
+       "rr_eval_no_offer": 2.0,
+       "rr_eval_no_pass": 8.3333,
+       "rr_eval_swap": 0.3333,
+       "sell_RAO": 0.3333,
+       "sell_net": 0.6667,
+       "use_planet": 1.6667
+      },
+      "games_with_rr_swap": 1,
+      "games_with_rr_eval": 3,
+      "rr_best_r": {
+       "n": 3,
+       "mean": 0.3819,
+       "p25": 0.0103,
+       "median": 0.0428,
+       "p75": 0.5839,
+       "min": -0.0221,
+       "max": 1.1251
+      }
+     },
+     "jokers_entry_top": {
+      "j_banner": 1.0,
+      "j_duo": 0.6667,
+      "j_scary_face": 0.3333,
+      "j_misprint": 0.3333,
+      "j_jolly": 0.3333,
+      "j_bull": 0.3333,
+      "j_seeing_double": 0.3333,
+      "j_hanging_chad": 0.3333,
+      "j_fibonacci": 0.3333,
+      "j_card_sharp": 0.3333,
+      "j_sock_and_buskin": 0.3333,
+      "j_stuntman": 0.3333
+     }
+    },
+    "cleared": {
+     "n": 331,
+     "entry_hands_left": {
+      "n": 331,
+      "mean": 4.0453,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "entry_discards_left": {
+      "n": 331,
+      "mean": 3.9607,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 7.0
+     },
+     "entry_dollars": {
+      "n": 331,
+      "mean": 66.6526,
+      "p25": 27.0,
+      "median": 29.0,
+      "p75": 117.5,
+      "min": 2.0,
+      "max": 258.0
+     },
+     "n_jokers_entry": {
+      "n": 331,
+      "mean": 5.0634,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 4.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 331,
+      "mean": 2.4109,
+      "p25": 2.0,
+      "median": 2.0,
+      "p75": 3.0,
+      "min": 1.0,
+      "max": 4.0
+     },
+     "discards_used": {
+      "n": 331,
+      "mean": 0.2145,
+      "p25": 0.0,
+      "median": 0.0,
+      "p75": 0.0,
+      "min": 0.0,
+      "max": 4.0
+     },
+     "chips_over_target": {
+      "n": 331,
+      "mean": 1.3538,
+      "p25": 1.1326,
+      "median": 1.2799,
+      "p75": 1.4553,
+      "min": 1.0037,
+      "max": 3.234
+     },
+     "max_hand_over_target": {
+      "n": 331,
+      "mean": 0.7381,
+      "p25": 0.5022,
+      "median": 0.6374,
+      "p75": 0.8574,
+      "min": 0.2782,
+      "max": 2.5766
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 331,
+     "ended_with_discards_left": 319,
+     "ended_with_hands_left": 309,
+     "entry_dollars_ge_50": 126,
+     "board_change": {
+      "known": 331,
+      "any_added": 37,
+      "any_removed": 36,
+      "reorder_only": 0,
+      "unchanged": 293
+     },
+     "lh_first": {
+      "rows": 331,
+      "best_value": {
+       "n": 299,
+       "mean": 0.9472,
+       "p25": 1.0,
+       "median": 1.0,
+       "p75": 1.0,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 7,
+      "best_value_negative": 32
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 331,
+       "mean": 6.0,
+       "p25": 6.0,
+       "median": 6.0,
+       "p75": 6.0,
+       "min": 6.0,
+       "max": 6.0
+      },
+      "dollars_in_last": {
+       "n": 331,
+       "mean": 73.8066,
+       "p25": 38.0,
+       "median": 40.0,
+       "p75": 116.0,
+       "min": 12.0,
+       "max": 245.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.1027,
+       "SkipPack": 0.0453,
+       "buy_joker_RAO": 0.5529,
+       "buy_joker_net": 0.7613,
+       "buy_planet_net": 0.4471,
+       "buy_tarot_net": 0.0997,
+       "pick_default": 0.003,
+       "pick_enhanced": 0.006,
+       "pick_joker": 0.0302,
+       "pick_planet": 0.0211,
+       "reroll_RR": 5.4864,
+       "reroll_net": 1.9879,
+       "reroll_spend": 40.9577,
+       "rr_eval_free_slot": 0.0332,
+       "rr_eval_no_offer": 1.0272,
+       "rr_eval_no_pass": 9.8731,
+       "rr_eval_swap": 0.5529,
+       "sell_RAO": 0.5529,
+       "sell_net": 0.6375,
+       "use_planet": 0.4924,
+       "use_tarot": 0.0665
+      },
+      "games_with_rr_swap": 154,
+      "games_with_rr_eval": 331,
+      "rr_best_r": {
+       "n": 329,
+       "mean": 0.2484,
+       "p25": -0.057,
+       "median": 0.114,
+       "p75": 0.4059,
+       "min": -0.4132,
+       "max": 3.8891
+      }
+     },
+     "jokers_entry_top": {
+      "j_banner": 0.4411,
+      "j_half": 0.3897,
+      "j_abstract": 0.3897,
+      "j_blue_joker": 0.3474,
+      "j_green_joker": 0.3082,
+      "j_stuntman": 0.3051,
+      "j_cavendish": 0.2628,
+      "j_bull": 0.2508,
+      "j_bootstraps": 0.1903,
+      "j_swashbuckler": 0.1873,
+      "j_misprint": 0.1843,
+      "j_card_sharp": 0.1752,
+      "j_ramen": 0.1601,
+      "j_duo": 0.148,
+      "j_supernova": 0.0937
+     }
+    }
+   },
+   "A8 Big": {
+    "pooled": {
+     "entrants": 331,
+     "losses": 31,
+     "clears": 300,
+     "loss_outcomes": {
+      "lost": 31
+     },
+     "wins_after_clear": 104,
+     "w": 0.346667,
+     "loss_sources": {
+      "control": 31
+     }
+    },
+    "copies": {
+     "1": {
+      "entrants": 104,
+      "losses": 13,
+      "clears": 91,
+      "loss_outcomes": {
+       "lost": 13
+      },
+      "wins_after_clear": 30,
+      "w": 0.32967,
+      "loss_sources": {
+       "control": 13
+      }
+     },
+     "2": {
+      "entrants": 101,
+      "losses": 13,
+      "clears": 88,
+      "loss_outcomes": {
+       "lost": 13
+      },
+      "wins_after_clear": 29,
+      "w": 0.329545,
+      "loss_sources": {
+       "control": 13
+      }
+     },
+     "3": {
+      "entrants": 126,
+      "losses": 5,
+      "clears": 121,
+      "loss_outcomes": {
+       "lost": 5
+      },
+      "wins_after_clear": 45,
+      "w": 0.371901,
+      "loss_sources": {
+       "control": 5
+      }
+     }
+    },
+    "boss": {},
+    "lost": {
+     "n": 31,
+     "entry_hands_left": {
+      "n": 31,
+      "mean": 4.0,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 4.0
+     },
+     "entry_discards_left": {
+      "n": 31,
+      "mean": 4.0323,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 5.0
+     },
+     "entry_dollars": {
+      "n": 31,
+      "mean": 34.6774,
+      "p25": 24.5,
+      "median": 27.0,
+      "p75": 30.0,
+      "min": 0.0,
+      "max": 129.0
+     },
+     "n_jokers_entry": {
+      "n": 31,
+      "mean": 5.0,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 4.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 31,
+      "mean": 4.0,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 4.0
+     },
+     "discards_used": {
+      "n": 31,
+      "mean": 2.9677,
+      "p25": 2.5,
+      "median": 3.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "chips_over_target": {
+      "n": 31,
+      "mean": 0.7683,
+      "p25": 0.7044,
+      "median": 0.817,
+      "p75": 0.9113,
+      "min": 0.144,
+      "max": 0.9955
+     },
+     "max_hand_over_target": {
+      "n": 31,
+      "mean": 0.2771,
+      "p25": 0.2299,
+      "median": 0.2686,
+      "p75": 0.3112,
+      "min": 0.0363,
+      "max": 0.5325
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 18,
+     "ended_with_discards_left": 16,
+     "ended_with_hands_left": 0,
+     "entry_dollars_ge_50": 5,
+     "board_change": {
+      "known": 31,
+      "any_added": 6,
+      "any_removed": 4,
+      "reorder_only": 0,
+      "unchanged": 25
+     },
+     "lh_first": {
+      "rows": 31,
+      "best_value": {
+       "n": 31,
+       "mean": 0.4975,
+       "p25": 0.0547,
+       "median": 0.5156,
+       "p75": 0.9297,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 5,
+      "best_value_negative": 0
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 31,
+       "mean": 6.0,
+       "p25": 6.0,
+       "median": 6.0,
+       "p75": 6.0,
+       "min": 6.0,
+       "max": 6.0
+      },
+      "dollars_in_last": {
+       "n": 31,
+       "mean": 52.6129,
+       "p25": 36.5,
+       "median": 38.0,
+       "p75": 41.0,
+       "min": 34.0,
+       "max": 146.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.2258,
+       "SkipPack": 0.1613,
+       "buy_joker_RAO": 0.5161,
+       "buy_joker_net": 1.3548,
+       "buy_planet_net": 0.4839,
+       "buy_tarot_net": 0.0968,
+       "pick_joker": 0.0323,
+       "pick_planet": 0.0323,
+       "reroll_RR": 6.3871,
+       "reroll_net": 2.4839,
+       "reroll_spend": 48.2581,
+       "rr_eval_free_slot": 0.0645,
+       "rr_eval_no_offer": 1.0,
+       "rr_eval_no_pass": 10.8065,
+       "rr_eval_swap": 0.5161,
+       "sell_RAO": 0.5161,
+       "sell_net": 1.0323,
+       "use_planet": 0.5161,
+       "use_tarot": 0.0645
+      },
+      "games_with_rr_swap": 14,
+      "games_with_rr_eval": 31,
+      "rr_best_r": {
+       "n": 31,
+       "mean": 0.2871,
+       "p25": -0.0459,
+       "median": 0.1188,
+       "p75": 0.3733,
+       "min": -0.2666,
+       "max": 2.3741
+      }
+     },
+     "jokers_entry_top": {
+      "j_banner": 0.4839,
+      "j_abstract": 0.4194,
+      "j_blue_joker": 0.4194,
+      "j_misprint": 0.3871,
+      "j_half": 0.3871,
+      "j_cavendish": 0.2581,
+      "j_stuntman": 0.2258,
+      "j_swashbuckler": 0.1935,
+      "j_duo": 0.1935,
+      "j_green_joker": 0.1613,
+      "j_ramen": 0.129,
+      "j_bull": 0.0968,
+      "j_fibonacci": 0.0968,
+      "j_hanging_chad": 0.0968,
+      "j_card_sharp": 0.0968
+     }
+    },
+    "cleared": {
+     "n": 300,
+     "entry_hands_left": {
+      "n": 300,
+      "mean": 4.04,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "entry_discards_left": {
+      "n": 300,
+      "mean": 3.9667,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 7.0
+     },
+     "entry_dollars": {
+      "n": 300,
+      "mean": 72.4533,
+      "p25": 27.0,
+      "median": 29.5,
+      "p75": 129.5,
+      "min": 5.0,
+      "max": 268.0
+     },
+     "n_jokers_entry": {
+      "n": 300,
+      "mean": 5.0767,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 5.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 300,
+      "mean": 3.02,
+      "p25": 2.0,
+      "median": 3.0,
+      "p75": 4.0,
+      "min": 1.0,
+      "max": 5.0
+     },
+     "discards_used": {
+      "n": 300,
+      "mean": 0.39,
+      "p25": 0.0,
+      "median": 0.0,
+      "p75": 0.0,
+      "min": 0.0,
+      "max": 4.0
+     },
+     "chips_over_target": {
+      "n": 300,
+      "mean": 1.2607,
+      "p25": 1.0978,
+      "median": 1.2018,
+      "p75": 1.3501,
+      "min": 1.0008,
+      "max": 3.2042
+     },
+     "max_hand_over_target": {
+      "n": 300,
+      "mean": 0.5561,
+      "p25": 0.3782,
+      "median": 0.4711,
+      "p75": 0.6014,
+      "min": 0.2621,
+      "max": 2.9311
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 300,
+     "ended_with_discards_left": 291,
+     "ended_with_hands_left": 205,
+     "entry_dollars_ge_50": 121,
+     "board_change": {
+      "known": 300,
+      "any_added": 39,
+      "any_removed": 34,
+      "reorder_only": 0,
+      "unchanged": 261
+     },
+     "lh_first": {
+      "rows": 300,
+      "best_value": {
+       "n": 285,
+       "mean": 0.8575,
+       "p25": 1.0,
+       "median": 1.0,
+       "p75": 1.0,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 25,
+      "best_value_negative": 15
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 300,
+       "mean": 6.0,
+       "p25": 6.0,
+       "median": 6.0,
+       "p75": 6.0,
+       "min": 6.0,
+       "max": 6.0
+      },
+      "dollars_in_last": {
+       "n": 300,
+       "mean": 75.9967,
+       "p25": 38.0,
+       "median": 41.0,
+       "p75": 121.5,
+       "min": 12.0,
+       "max": 245.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.09,
+       "SkipPack": 0.0333,
+       "buy_joker_RAO": 0.5567,
+       "buy_joker_net": 0.7,
+       "buy_planet_net": 0.4433,
+       "buy_tarot_net": 0.1,
+       "pick_default": 0.0033,
+       "pick_enhanced": 0.0067,
+       "pick_joker": 0.03,
+       "pick_planet": 0.02,
+       "reroll_RR": 5.3933,
+       "reroll_net": 1.9367,
+       "reroll_spend": 40.2033,
+       "rr_eval_free_slot": 0.03,
+       "rr_eval_no_offer": 1.03,
+       "rr_eval_no_pass": 9.7767,
+       "rr_eval_swap": 0.5567,
+       "sell_RAO": 0.5567,
+       "sell_net": 0.5967,
+       "use_planet": 0.49,
+       "use_tarot": 0.0667
+      },
+      "games_with_rr_swap": 140,
+      "games_with_rr_eval": 300,
+      "rr_best_r": {
+       "n": 298,
+       "mean": 0.2444,
+       "p25": -0.0576,
+       "median": 0.1136,
+       "p75": 0.4038,
+       "min": -0.4132,
+       "max": 3.8891
+      }
+     },
+     "jokers_entry_top": {
+      "j_banner": 0.4467,
+      "j_abstract": 0.3933,
+      "j_half": 0.3867,
+      "j_blue_joker": 0.3667,
+      "j_green_joker": 0.3267,
+      "j_stuntman": 0.3133,
+      "j_cavendish": 0.2733,
+      "j_bull": 0.2567,
+      "j_bootstraps": 0.2067,
+      "j_card_sharp": 0.1867,
+      "j_swashbuckler": 0.18,
+      "j_ramen": 0.1667,
+      "j_misprint": 0.16,
+      "j_duo": 0.14,
+      "j_supernova": 0.09
+     }
+    }
+   },
+   "A8 Boss": {
+    "pooled": {
+     "entrants": 300,
+     "losses": 196,
+     "clears": 104,
+     "loss_outcomes": {
+      "lost": 196
+     },
+     "wins_after_clear": 104,
+     "w": 1.0,
+     "loss_sources": {
+      "control": 196
+     }
+    },
+    "copies": {
+     "1": {
+      "entrants": 91,
+      "losses": 61,
+      "clears": 30,
+      "loss_outcomes": {
+       "lost": 61
+      },
+      "wins_after_clear": 30,
+      "w": 1.0,
+      "loss_sources": {
+       "control": 61
+      }
+     },
+     "2": {
+      "entrants": 88,
+      "losses": 59,
+      "clears": 29,
+      "loss_outcomes": {
+       "lost": 59
+      },
+      "wins_after_clear": 29,
+      "w": 1.0,
+      "loss_sources": {
+       "control": 59
+      }
+     },
+     "3": {
+      "entrants": 121,
+      "losses": 76,
+      "clears": 45,
+      "loss_outcomes": {
+       "lost": 76
+      },
+      "wins_after_clear": 45,
+      "w": 1.0,
+      "loss_sources": {
+       "control": 76
+      }
+     }
+    },
+    "boss": {
+     "bl_final_acorn": {
+      "entrants": 71,
+      "losses": 59,
+      "wins": 12,
+      "chips_over_target_lost": {
+       "n": 59,
+       "mean": 0.4337,
+       "p25": 0.2534,
+       "median": 0.4245,
+       "p75": 0.6022,
+       "min": 0.0025,
+       "max": 0.9516
+      },
+      "max_hand_over_target_lost": {
+       "n": 59,
+       "mean": 0.1463,
+       "p25": 0.0913,
+       "median": 0.1439,
+       "p75": 0.2095,
+       "min": 0.0014,
+       "max": 0.336
+      }
+     },
+     "bl_final_bell": {
+      "entrants": 55,
+      "losses": 20,
+      "wins": 35,
+      "chips_over_target_lost": {
+       "n": 20,
+       "mean": 0.6944,
+       "p25": 0.6797,
+       "median": 0.7313,
+       "p75": 0.8088,
+       "min": 0.2322,
+       "max": 0.9096
+      },
+      "max_hand_over_target_lost": {
+       "n": 20,
+       "mean": 0.2249,
+       "p25": 0.1989,
+       "median": 0.2377,
+       "p75": 0.2604,
+       "min": 0.1156,
+       "max": 0.3224
+      }
+     },
+     "bl_final_heart": {
+      "entrants": 62,
+      "losses": 46,
+      "wins": 16,
+      "chips_over_target_lost": {
+       "n": 46,
+       "mean": 0.6421,
+       "p25": 0.516,
+       "median": 0.6799,
+       "p75": 0.7909,
+       "min": 0.0106,
+       "max": 0.9767
+      },
+      "max_hand_over_target_lost": {
+       "n": 46,
+       "mean": 0.2581,
+       "p25": 0.1699,
+       "median": 0.2375,
+       "p75": 0.3373,
+       "min": 0.0031,
+       "max": 0.4785
+      }
+     },
+     "bl_final_leaf": {
+      "entrants": 57,
+      "losses": 19,
+      "wins": 38,
+      "chips_over_target_lost": {
+       "n": 19,
+       "mean": 0.6552,
+       "p25": 0.5636,
+       "median": 0.6706,
+       "p75": 0.8246,
+       "min": 0.2655,
+       "max": 0.9108
+      },
+      "max_hand_over_target_lost": {
+       "n": 19,
+       "mean": 0.2226,
+       "p25": 0.1706,
+       "median": 0.2277,
+       "p75": 0.2729,
+       "min": 0.1026,
+       "max": 0.372
+      }
+     },
+     "bl_final_vessel": {
+      "entrants": 55,
+      "losses": 52,
+      "wins": 3,
+      "chips_over_target_lost": {
+       "n": 52,
+       "mean": 0.4484,
+       "p25": 0.3134,
+       "median": 0.4347,
+       "p75": 0.5538,
+       "min": 0.0397,
+       "max": 0.8954
+      },
+      "max_hand_over_target_lost": {
+       "n": 52,
+       "mean": 0.1296,
+       "p25": 0.092,
+       "median": 0.1263,
+       "p75": 0.1557,
+       "min": 0.0118,
+       "max": 0.3672
+      }
+     }
+    },
+    "lost": {
+     "n": 196,
+     "entry_hands_left": {
+      "n": 196,
+      "mean": 4.0459,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "entry_discards_left": {
+      "n": 196,
+      "mean": 3.949,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "entry_dollars": {
+      "n": 196,
+      "mean": 60.9388,
+      "p25": 27.0,
+      "median": 29.0,
+      "p75": 112.5,
+      "min": 1.0,
+      "max": 188.0
+     },
+     "n_jokers_entry": {
+      "n": 196,
+      "mean": 5.0663,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 4.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 196,
+      "mean": 4.0459,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "discards_used": {
+      "n": 196,
+      "mean": 1.5969,
+      "p25": 0.0,
+      "median": 1.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "chips_over_target": {
+      "n": 196,
+      "mean": 0.5346,
+      "p25": 0.361,
+      "median": 0.5283,
+      "p75": 0.7257,
+      "min": 0.0025,
+      "max": 0.9767
+     },
+     "max_hand_over_target": {
+      "n": 196,
+      "mean": 0.1835,
+      "p25": 0.1144,
+      "median": 0.1687,
+      "p75": 0.2415,
+      "min": 0.0014,
+      "max": 0.4785
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 33,
+     "ended_with_discards_left": 136,
+     "ended_with_hands_left": 0,
+     "entry_dollars_ge_50": 63,
+     "board_change": {
+      "known": 196,
+      "any_added": 24,
+      "any_removed": 22,
+      "reorder_only": 48,
+      "unchanged": 124
+     },
+     "lh_first": {
+      "rows": 141,
+      "best_value": {
+       "n": 136,
+       "mean": 0.1244,
+       "p25": 0.0,
+       "median": 0.0,
+       "p75": 0.0,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 107,
+      "best_value_negative": 5
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 196,
+       "mean": 6.0,
+       "p25": 6.0,
+       "median": 6.0,
+       "p75": 6.0,
+       "min": 6.0,
+       "max": 6.0
+      },
+      "dollars_in_last": {
+       "n": 196,
+       "mean": 65.8265,
+       "p25": 38.0,
+       "median": 40.0,
+       "p75": 103.0,
+       "min": 12.0,
+       "max": 187.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.102,
+       "SkipPack": 0.051,
+       "buy_joker_RAO": 0.5816,
+       "buy_joker_net": 0.7041,
+       "buy_planet_net": 0.4745,
+       "buy_tarot_net": 0.0765,
+       "pick_enhanced": 0.0102,
+       "pick_joker": 0.0306,
+       "pick_planet": 0.0153,
+       "reroll_RR": 6.0408,
+       "reroll_net": 2.0459,
+       "reroll_spend": 44.4592,
+       "rr_eval_free_slot": 0.0357,
+       "rr_eval_no_offer": 1.1327,
+       "rr_eval_no_pass": 10.2908,
+       "rr_eval_swap": 0.5816,
+       "sell_RAO": 0.5816,
+       "sell_net": 0.5816,
+       "use_planet": 0.5,
+       "use_tarot": 0.0408
+      },
+      "games_with_rr_swap": 93,
+      "games_with_rr_eval": 196,
+      "rr_best_r": {
+       "n": 194,
+       "mean": 0.2266,
+       "p25": -0.0496,
+       "median": 0.1158,
+       "p75": 0.4127,
+       "min": -0.3413,
+       "max": 1.6333
+      }
+     },
+     "jokers_entry_top": {
+      "j_abstract": 0.449,
+      "j_banner": 0.4286,
+      "j_blue_joker": 0.4184,
+      "j_half": 0.398,
+      "j_green_joker": 0.3469,
+      "j_cavendish": 0.3061,
+      "j_stuntman": 0.2908,
+      "j_bull": 0.1888,
+      "j_ramen": 0.1735,
+      "j_card_sharp": 0.1735,
+      "j_swashbuckler": 0.1633,
+      "j_bootstraps": 0.1633,
+      "j_misprint": 0.1582,
+      "j_duo": 0.1276,
+      "j_fibonacci": 0.0765
+     }
+    },
+    "cleared": {
+     "n": 104,
+     "entry_hands_left": {
+      "n": 104,
+      "mean": 4.0288,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 4.0,
+      "max": 7.0
+     },
+     "entry_discards_left": {
+      "n": 104,
+      "mean": 4.0096,
+      "p25": 4.0,
+      "median": 4.0,
+      "p75": 4.0,
+      "min": 0.0,
+      "max": 7.0
+     },
+     "entry_dollars": {
+      "n": 104,
+      "mean": 100.9135,
+      "p25": 27.0,
+      "median": 102.5,
+      "p75": 166.5,
+      "min": 9.0,
+      "max": 273.0
+     },
+     "n_jokers_entry": {
+      "n": 104,
+      "mean": 5.0769,
+      "p25": 5.0,
+      "median": 5.0,
+      "p75": 5.0,
+      "min": 5.0,
+      "max": 6.0
+     },
+     "hands_played": {
+      "n": 104,
+      "mean": 3.2212,
+      "p25": 3.0,
+      "median": 3.0,
+      "p75": 4.0,
+      "min": 1.0,
+      "max": 4.0
+     },
+     "discards_used": {
+      "n": 104,
+      "mean": 0.8077,
+      "p25": 0.0,
+      "median": 0.0,
+      "p75": 1.0,
+      "min": 0.0,
+      "max": 5.0
+     },
+     "chips_over_target": {
+      "n": 104,
+      "mean": 1.2435,
+      "p25": 1.1097,
+      "median": 1.2026,
+      "p75": 1.3219,
+      "min": 1.0012,
+      "max": 2.3205
+     },
+     "max_hand_over_target": {
+      "n": 104,
+      "mean": 0.5402,
+      "p25": 0.3524,
+      "median": 0.4519,
+      "p75": 0.5926,
+      "min": 0.2671,
+      "max": 2.3205
+     },
+     "no_hand_rows": 0,
+     "chips_ge_80pct_target": 104,
+     "ended_with_discards_left": 93,
+     "ended_with_hands_left": 59,
+     "entry_dollars_ge_50": 57,
+     "board_change": {
+      "known": 104,
+      "any_added": 21,
+      "any_removed": 21,
+      "reorder_only": 9,
+      "unchanged": 74
+     },
+     "lh_first": {
+      "rows": 92,
+      "best_value": {
+       "n": 88,
+       "mean": 0.7493,
+       "p25": 0.6875,
+       "median": 1.0,
+       "p75": 1.0,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "best_value_zero": 16,
+      "best_value_negative": 4
+     },
+     "shops_ante6_7": {
+      "visits": {
+       "n": 104,
+       "mean": 6.0,
+       "p25": 6.0,
+       "median": 6.0,
+       "p75": 6.0,
+       "min": 6.0,
+       "max": 6.0
+      },
+      "dollars_in_last": {
+       "n": 104,
+       "mean": 95.1635,
+       "p25": 38.0,
+       "median": 91.5,
+       "p75": 147.25,
+       "min": 32.0,
+       "max": 245.0
+      },
+      "per_game_mean": {
+       "OpenBooster": 0.0673,
+       "buy_joker_RAO": 0.5096,
+       "buy_joker_net": 0.6923,
+       "buy_planet_net": 0.3846,
+       "buy_tarot_net": 0.1442,
+       "pick_default": 0.0096,
+       "pick_joker": 0.0288,
+       "pick_planet": 0.0288,
+       "reroll_RR": 4.1731,
+       "reroll_net": 1.7308,
+       "reroll_spend": 32.1827,
+       "rr_eval_free_slot": 0.0192,
+       "rr_eval_no_offer": 0.8365,
+       "rr_eval_no_pass": 8.8077,
+       "rr_eval_swap": 0.5096,
+       "sell_RAO": 0.5096,
+       "sell_net": 0.625,
+       "use_planet": 0.4712,
+       "use_tarot": 0.1154
+      },
+      "games_with_rr_swap": 47,
+      "games_with_rr_eval": 104,
+      "rr_best_r": {
+       "n": 104,
+       "mean": 0.2777,
+       "p25": -0.0716,
+       "median": 0.1077,
+       "p75": 0.3706,
+       "min": -0.4132,
+       "max": 3.8891
+      }
+     },
+     "jokers_entry_top": {
+      "j_banner": 0.4519,
+      "j_half": 0.375,
+      "j_bull": 0.375,
+      "j_stuntman": 0.3654,
+      "j_abstract": 0.3173,
+      "j_bootstraps": 0.2981,
+      "j_green_joker": 0.2885,
+      "j_blue_joker": 0.2885,
+      "j_cavendish": 0.2692,
+      "j_card_sharp": 0.25,
+      "j_swashbuckler": 0.1923,
+      "j_duo": 0.1827,
+      "j_ramen": 0.1635,
+      "j_supernova": 0.1442,
+      "j_misprint": 0.1346
+     }
+    }
+   }
+  }
+ },
+ "unknowns": {
+  "LHF": {
+   "games": 3000,
+   "games_with_offer_rows": 0,
+   "ante6_7_shop_visits": 7966,
+   "ante6_7_visits_without_offer_menu": 7966,
+   "traced_entries": 2049,
+   "traced_entries_without_pre_action_snapshot": 2049,
+   "traced_entries_without_hand_rows": 0,
+   "null_hand_rows": 0,
+   "traced_entries_without_lh_row": 74
+  },
+  "control": {
+   "games": 3000,
+   "games_with_offer_rows": 0,
+   "ante6_7_shop_visits": 7705,
+   "ante6_7_visits_without_offer_menu": 7705,
+   "traced_entries": 1843,
+   "traced_entries_without_pre_action_snapshot": 1843,
+   "traced_entries_without_hand_rows": 0,
+   "null_hand_rows": 0,
+   "traced_entries_without_lh_row": 67
+  },
+  "fields_needed": {
+   "offer menu": "the shop's offers at each visit (run_job --offer-log; the `offers` stream is empty and offer_log False in every Stage B job)",
+   "pre-action snapshot": "the full state before a shop or hand action (deck, hand, consumables, hand levels); the recorder keeps boards at blind entry and end, money, hands and discards only",
+   "deck and hand levels": "no stream records the deck composition or planet levels at a blind"
+  }
+ }
+}
