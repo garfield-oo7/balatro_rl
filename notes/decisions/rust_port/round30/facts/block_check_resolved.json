@@ -1,0 +1,7 @@
+{
+ "note": "Files the Mac scan could not read to the end (truncated gzip, EOFError), resolved by hand on 23 Nov 2026: `gzip -dc FILE 2>/dev/null` gives the readable prefix; its byte count, its count of lines matching (^|[^0-9A-Za-z.])98[345][0-9]{3}([^0-9A-Za-z]|$), and the deal its rows and file name hold (Round-era jru stage3 visit snapshots, deals 79xxxx).",
+ "resolved": {
+  "/Users/garfield007/personal_projects/balatro_rl/archive/step4_unique/wt_sapi/data/jru/stage3_visits/C3/s791001.jsonl.gz": {"gz_bytes": 528959, "readable_bytes": 6225920, "block_hits": 0, "deal": 791001},
+  "/Users/garfield007/personal_projects/balatro_rl/archive/step4_unique/wt_sapi/data/jru/stage3_visits/C2s/s790711.jsonl.gz": {"gz_bytes": 325336, "readable_bytes": 8192000, "block_hits": 0, "deal": 790711}
+ }
+}

@@ -1,0 +1,108 @@
+Round 30 F1 pre-read block check, block 983000-985999: PASS
+refs searched: 63 (local heads and remote-tracking, all text files)
+linux (lostcase) /home/lostcase/personal_projects/balatro_rl: 39900 files, 40.21 GB read
+linux (lostcase) /home/lostcase/balatro_backup: 6050 files, 11.35 GB read
+linux (lostcase) /home/lostcase/.config/systemd/user: 20 files, 0.00 GB read
+linux (lostcase) files-from:jobs/round30_trackD/block_scan/linux_worktree_untracked.lst: 376 files, 0.10 GB read
+linux: unreadable files 0 (0 resolved in block_check_resolved.json)
+mac (Mac.lan) /Users/garfield007/personal_projects/balatro_rl: 67810 files, 97.69 GB read
+mac (Mac.lan) /Users/garfield007/balatro_backup: 12006 files, 4.06 GB read
+mac (Mac.lan) /Users/garfield007/jru: 6087 files, 7.35 GB read
+mac: unreadable files 2 (2 resolved in block_check_resolved.json)
+hits by class: byte_count 63, deckvalue_scores 90, free_block_scan 44, offset_short 281, round30_candidate 12, step_count 282, stream_offset_field 2, third_party 9
+  round30_candidate: Round 30's own notes, briefs, council files and Track D code naming the block as the candidate (the plan records it unreserved; the DC plan reserves it at its freeze); 12 distinct (host, path, kind, value)
+      git notes/decisions/jackdaw_rust_upgrade_campaign.tsv number 983000
+      git notes/decisions/jackdaw_rust_upgrade_campaign.tsv number 985999
+      git notes/decisions/rust_port/advisor/round30_factsplan_opus_r2.md number 983000
+      git notes/decisions/rust_port/advisor/round30_factsplan_opus_r2.md number 985999
+      git notes/decisions/rust_port/advisor/round30_lever_opus_r1.md number 983000
+      git notes/decisions/rust_port/advisor/round30_lever_opus_r1.md range 980000-986999
+      git notes/decisions/rust_port/round30/build_brief_trackD.md number 983000
+      git notes/decisions/rust_port/round30/build_brief_trackD.md number 985999
+      git notes/decisions/rust_port/round30/facts_plan.md number 983000
+      git notes/decisions/rust_port/round30/facts_plan.md number 985999
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/scripts/round30_block_scan.py number 983000
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/scripts/round30_block_scan.py number 985999
+  free_block_scan: an earlier free-block scan, unseen-block list or search space that names a wider range as free or searched, not as played or reserved (Round 28/29 data facts Q7d, the Round 29 freeze rows, shop26 Stage C process facts); 44 distinct (host, path, kind, value)
+      git notes/decisions/jackdaw_rust_upgrade_campaign.tsv range 980000-986999
+      git notes/decisions/rust_port/advisor/round29_verdict_opus_r1.md range 980000-986999
+      git notes/decisions/rust_port/round28/facts/data_facts.md range 980000-986999
+      git notes/decisions/rust_port/round29/facts/data_facts.md range 980000-986999
+      git notes/decisions/rust_port/round29/facts/data_facts.out range 980000-986999
+      git notes/decisions/rust_port/round29/facts/data_facts.py range 980000-986999
+      git notes/decisions/rust_port/shop26/stageC/facts/process_facts.md range 900000-999999
+      git notes/decisions/rust_port/shop26/stageC/facts/process_facts.md range 980000-986999
+      git notes/decisions/rust_port/shop26/stageC/facts/process_facts.md range 982500-986999
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round29-d0b6d924b04f5652/notes/decisions/rust_port/advisor/round29_verdict_opus_r1.md range 980000-986999
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/rust_port/round28/facts/data_facts.md range 980000-986999
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round29/run/notes/decisions/jackdaw_rust_upgrade_campaign.tsv range 980000-986999
+      ... 32 more in block_check.json
+  offset_short: a seed offset whose game count (`n` in a results file, `--seeds` on a command line) ends before the block; 281 distinct (host, path, kind, value)
+      git notes/decisions/rust_port/round27/smoke.sh offset 963000
+      git notes/decisions/rust_port/round27/stageA.sh offset 968000
+      git notes/decisions/rust_port/round28/build_report.md offset 963000
+      git notes/decisions/rust_port/round28/build_report.md offset 963020
+      git notes/decisions/rust_port/round28/build_report.md offset 977000
+      git notes/decisions/rust_port/shop19/build/voucher_smoke.sh offset 970000
+      git notes/decisions/rust_port/shop19/build/voucher_smoke.sh offset 975000
+      git notes/decisions/rust_port/shop19/results/aov.sh offset 970000
+      git scripts/rust_shop_panel.py offset 977000
+      git site/lab_notebook.html offset 963100
+      git tests/test_round28.py offset 963000
+      git tests/test_round28.py offset 963020
+      ... 269 more in block_check.json
+  byte_count: a file size: `bytes` in a finalized.json, or the bytes column of a disk manifest; 63 distinct (host, path, kind, value)
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B01_treatment/finalized.json number 984728
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B04_treatment/finalized.json number 983412
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B07_treatment/finalized.json number 985657
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B08_treatment/finalized.json number 984852
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B13_treatment/finalized.json number 985655
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B14_treatment/finalized.json number 985353
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B19_treatment/finalized.json number 983274
+      linux /home/lostcase/personal_projects/balatro_rl/archive/shop25/from_mac/B11_mac_964420/finalized.json number 985209
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/disk/step2_manifest.tsv.gz number 985278
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/disk/step2_manifest.tsv.gz number 985883
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/disk/step4_manifest.tsv.gz number 983528
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/disk/step4_manifest.tsv.gz number 984622
+      ... 51 more in block_check.json
+  step_count: a training step or timestep count (`total_steps`, `num_timesteps`, or a multiple of the 2,048-step PPO rollout in training logs, curves or the results dashboard), not a deal; 282 distinct (host, path, kind, value)
+      git data/training_curves.csv number 983040
+      git data/training_curves.json number 983040
+      git logs/ft01_s1.log number 983040
+      git logs/ft01_s2.log number 983040
+      git logs/ft01_s3.log number 983040
+      git logs/run07_s1.log number 983040
+      git logs/run07_s2.log number 983040
+      git logs/run07_s3.log number 983040
+      git logs/run08_s1.log number 983040
+      git logs/run08_s2.log number 983040
+      git logs/run08_s3.log number 983040
+      git logs/run09_s1.log number 983040
+      ... 270 more in block_check.json
+  deckvalue_scores: score totals in the stage0 deck-value probe outputs (lists of hand scores), not deals; 90 distinct (host, path, kind, value)
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl number 983684
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl number 985261
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 916292-997577
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 933239-996296
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 942697-991041
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 954783-991041
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 957673-989596
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 971073-994194
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 971073-996296
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl number 983684
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl number 985261
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 916292-997577
+      ... 78 more in block_check.json
+  third_party: third-party library source inside a Python setup (.venvs/, site-packages/): unicode tables and sympy constants; 9 distinct (host, path, kind, value)
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode4-1-0.py number 983038
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode4-1-0.py number 983039
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode5-0-0.py number 983038
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode5-0-0.py number 983039
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/sympy/polys/benchmarks/bench_solvers.py number 984312
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/sympy/polys/benchmarks/bench_solvers.py number 984375
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/sympy/polys/benchmarks/bench_solvers.py number 985050
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/sympy/polys/polyquinticconst.py number 983600
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/sympy/polys/polyquinticconst.py number 984375
+  stream_offset_field: an `s_off` stream-offset field in the old stage3 player logs, whose file and rows name a deal in 790000-799999; 2 distinct (host, path, kind, value)
+      mac /Users/garfield007/personal_projects/balatro_rl/archive/step4_unique/tmpdata/stage3_players/look/s793005.jsonl.gz number 983927
+      mac /Users/garfield007/personal_projects/balatro_rl/archive/step4_unique/tmpdata/stage3_players/look_nodefix/s793052.jsonl.gz number 985950
