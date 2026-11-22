@@ -1,3 +1,19 @@
+# Handoff (updated 23 Nov 2026 about 01:45 SGT, by the Round 29 thread)
+
+## Current: Round 29 (LHF) Stage B VERDICT HELPS, council PASS; LHF2RR78AOa4 is the next baseline; descriptive panel PENDING
+- **Verdict HELPS** (`rust_port/round29/stageB/readoutB.json`, sha256 d99bef1c; HELPS receipt d6ac05f9): P = +0.153
+  blinds per deal [+0.108, +0.197] on 1,000 fresh deals 980000-980999 (20 chunks, all on the Mac), per copy +0.144 /
+  +0.167 / +0.147, exposure 391 / 376 / 373 (floor 181), all gates PASS, AO check PASS on all 40 outs.
+- **Wins did not move:** 8 gained, 7 lost in 3,000 paired games; win difference +0.0003 [-0.0022, +0.0029] (too few
+  games to tell, not "no effect"). The extra blinds come from the Ante 4-7 face-down bosses (first F fight: 114 saved,
+  33 newly lost); the carried games mostly die at Ante 7-8. Report the win interval next to P wherever P appears.
+- **Council (verdict route) PASS r1:** Sol AGREE, Opus AGREE (`rust_port/advisor/round29_verdict_{sol,opus}_r1.md`).
+- **Pending before close-out:** the descriptive 300-seed panel of LHF2RR78AOa4 on 100000-100299 (Mac, run head
+  e1bb69cf9, HELPS receipt; `round29_check.py panel` PASS before export; `ao_check.py` on its output); the supplement
+  with the three missing declared secondaries (seconds per game, boss-list agreement, Obelisk line); then protocol
+  step 7 (data, page, notebook, README, retention; removals only with Agam's approval) and step 8.
+- Future fresh evaluations of LHF need their own admission: the pinned code admits LHF only on the Round 29 routes.
+
 # Handoff (updated 21 Nov 2026 about 18:30 SGT, by the Round 28 thread)
 
 ## Current: Round 29 (LHF) to FACTS and PLAN; Round 28 (B1) CLOSED, PILOT STOP
