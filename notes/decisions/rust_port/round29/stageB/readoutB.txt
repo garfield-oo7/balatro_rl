@@ -1,0 +1,7 @@
+gates: complete PASS, streams PASS, pins PASS, prefix PASS, end_to_end PASS, accounting PASS, honesty PASS
+P +0.1527 [+0.1083, +0.1970]; sd 0.7159; non-zero deals 236; half-width planned 0.0420, achieved 0.0444
+per copy 1: +0.1440, 2: +0.1670, 3: +0.1470
+exposed pairs per copy {'1': 391, '2': 376, '3': 373} (floor 181); Δ1 -0.0676126878130217
+verdict: HELPS; route: LHF2RR78AOa4 is the next baseline; a descriptive 300-seed panel row on 100000-100299 (Mac)
+stage-b -> /home/lostcase/.t3/worktrees/balatro_rl/round29-sched/notes/decisions/rust_port/round29/stageB/readoutB.json sha256 d99bef1c4e95df8baaf93343b2233f1ddc2964935b025fd83351fcff89ba7e8f
+receipt helps -> /home/lostcase/.t3/worktrees/balatro_rl/round29-sched/notes/decisions/rust_port/round29/stageB/readoutB.receipt.json sha256 d6ac05f9af802ea1a902eb166829d075055fbaf7d8abdd16f4f35759a063808f
