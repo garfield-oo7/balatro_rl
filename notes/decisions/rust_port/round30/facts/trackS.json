@@ -366,6 +366,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 98,
      "ended_with_discards_left": 154,
+     "ended_with_discards_left_last_hand_lh_zero": 146,
+     "ended_with_discards_left_no_last_hand_lh_row": 0,
      "ended_with_hands_left": 0,
      "entry_dollars_ge_50": 27,
      "board_change": {
@@ -538,6 +540,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 705,
      "ended_with_discards_left": 682,
+     "ended_with_discards_left_last_hand_lh_zero": 1,
+     "ended_with_discards_left_no_last_hand_lh_row": 428,
      "ended_with_hands_left": 435,
      "entry_dollars_ge_50": 203,
      "board_change": {
@@ -770,6 +774,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 2,
      "ended_with_discards_left": 1,
+     "ended_with_discards_left_last_hand_lh_zero": 1,
+     "ended_with_discards_left_no_last_hand_lh_row": 0,
      "ended_with_hands_left": 0,
      "entry_dollars_ge_50": 1,
      "board_change": {
@@ -848,9 +854,9 @@
       "j_stuntman": 0.4,
       "j_scary_face": 0.2,
       "j_jolly": 0.2,
-      "j_bull": 0.2,
-      "j_seeing_double": 0.2,
       "j_hanging_chad": 0.2,
+      "j_seeing_double": 0.2,
+      "j_bull": 0.2,
       "j_gluttenous_joker": 0.2,
       "j_fibonacci": 0.2,
       "j_sock_and_buskin": 0.2,
@@ -934,6 +940,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 378,
      "ended_with_discards_left": 362,
+     "ended_with_discards_left_last_hand_lh_zero": 0,
+     "ended_with_discards_left_no_last_hand_lh_row": 339,
      "ended_with_hands_left": 350,
      "entry_dollars_ge_50": 134,
      "board_change": {
@@ -1167,6 +1175,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 20,
      "ended_with_discards_left": 16,
+     "ended_with_discards_left_last_hand_lh_zero": 16,
+     "ended_with_discards_left_no_last_hand_lh_row": 0,
      "ended_with_hands_left": 0,
      "entry_dollars_ge_50": 3,
      "board_change": {
@@ -1253,8 +1263,8 @@
       "j_swashbuckler": 0.2162,
       "j_duo": 0.1622,
       "j_green_joker": 0.1351,
-      "j_jolly": 0.1081,
       "j_ramen": 0.1081,
+      "j_jolly": 0.1081,
       "j_fibonacci": 0.1081,
       "j_hanging_chad": 0.1081,
       "j_supernova": 0.0811
@@ -1337,6 +1347,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 341,
      "ended_with_discards_left": 333,
+     "ended_with_discards_left_last_hand_lh_zero": 0,
+     "ended_with_discards_left_no_last_hand_lh_row": 220,
      "ended_with_hands_left": 225,
      "entry_dollars_ge_50": 130,
      "board_change": {
@@ -1514,7 +1526,9 @@
        "p75": 0.2213,
        "min": 0.0014,
        "max": 0.3708
-      }
+      },
+      "lh_rows": 4,
+      "board_reorder_only": 65
      },
      "bl_final_bell": {
       "entrants": 58,
@@ -1537,7 +1551,9 @@
        "p75": 0.2594,
        "min": 0.1156,
        "max": 0.3224
-      }
+      },
+      "lh_rows": 58,
+      "board_reorder_only": 0
      },
      "bl_final_heart": {
       "entrants": 74,
@@ -1560,7 +1576,9 @@
        "p75": 0.3171,
        "min": 0.0031,
        "max": 0.4785
-      }
+      },
+      "lh_rows": 74,
+      "board_reorder_only": 0
      },
      "bl_final_leaf": {
       "entrants": 71,
@@ -1583,7 +1601,9 @@
        "p75": 0.2408,
        "min": 0.1017,
        "max": 0.372
-      }
+      },
+      "lh_rows": 71,
+      "board_reorder_only": 0
      },
      "bl_final_vessel": {
       "entrants": 60,
@@ -1606,7 +1626,9 @@
        "p75": 0.1516,
        "min": 0.0123,
        "max": 0.3672
-      }
+      },
+      "lh_rows": 60,
+      "board_reorder_only": 0
      }
     },
     "lost": {
@@ -1686,6 +1708,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 36,
      "ended_with_discards_left": 165,
+     "ended_with_discards_left_last_hand_lh_zero": 150,
+     "ended_with_discards_left_no_last_hand_lh_row": 12,
      "ended_with_hands_left": 0,
      "entry_dollars_ge_50": 73,
      "board_change": {
@@ -1765,9 +1789,9 @@
      },
      "jokers_entry_top": {
       "j_blue_joker": 0.4407,
-      "j_half": 0.4195,
-      "j_abstract": 0.4195,
       "j_banner": 0.4195,
+      "j_abstract": 0.4195,
+      "j_half": 0.4195,
       "j_green_joker": 0.3305,
       "j_stuntman": 0.2881,
       "j_cavendish": 0.2839,
@@ -1858,6 +1882,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 105,
      "ended_with_discards_left": 96,
+     "ended_with_discards_left_last_hand_lh_zero": 0,
+     "ended_with_discards_left_no_last_hand_lh_row": 54,
      "ended_with_hands_left": 60,
      "entry_dollars_ge_50": 57,
      "board_change": {
@@ -2088,6 +2114,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 94,
      "ended_with_discards_left": 125,
+     "ended_with_discards_left_last_hand_lh_zero": 117,
+     "ended_with_discards_left_no_last_hand_lh_row": 0,
      "ended_with_hands_left": 0,
      "entry_dollars_ge_50": 24,
      "board_change": {
@@ -2260,6 +2288,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 669,
      "ended_with_discards_left": 635,
+     "ended_with_discards_left_last_hand_lh_zero": 0,
+     "ended_with_discards_left_no_last_hand_lh_row": 405,
      "ended_with_hands_left": 415,
      "entry_dollars_ge_50": 199,
      "board_change": {
@@ -2485,6 +2515,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 1,
      "ended_with_discards_left": 1,
+     "ended_with_discards_left_last_hand_lh_zero": 1,
+     "ended_with_discards_left_no_last_hand_lh_row": 0,
      "ended_with_hands_left": 0,
      "entry_dollars_ge_50": 1,
      "board_change": {
@@ -2559,13 +2591,13 @@
       "j_scary_face": 0.3333,
       "j_misprint": 0.3333,
       "j_jolly": 0.3333,
-      "j_bull": 0.3333,
-      "j_seeing_double": 0.3333,
       "j_hanging_chad": 0.3333,
-      "j_fibonacci": 0.3333,
+      "j_seeing_double": 0.3333,
+      "j_bull": 0.3333,
       "j_card_sharp": 0.3333,
-      "j_sock_and_buskin": 0.3333,
-      "j_stuntman": 0.3333
+      "j_stuntman": 0.3333,
+      "j_fibonacci": 0.3333,
+      "j_sock_and_buskin": 0.3333
      }
     },
     "cleared": {
@@ -2645,6 +2677,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 331,
      "ended_with_discards_left": 319,
+     "ended_with_discards_left_last_hand_lh_zero": 0,
+     "ended_with_discards_left_no_last_hand_lh_row": 299,
      "ended_with_hands_left": 309,
      "entry_dollars_ge_50": 126,
      "board_change": {
@@ -2724,8 +2758,8 @@
      },
      "jokers_entry_top": {
       "j_banner": 0.4411,
-      "j_half": 0.3897,
       "j_abstract": 0.3897,
+      "j_half": 0.3897,
       "j_blue_joker": 0.3474,
       "j_green_joker": 0.3082,
       "j_stuntman": 0.3051,
@@ -2874,6 +2908,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 18,
      "ended_with_discards_left": 16,
+     "ended_with_discards_left_last_hand_lh_zero": 14,
+     "ended_with_discards_left_no_last_hand_lh_row": 0,
      "ended_with_hands_left": 0,
      "entry_dollars_ge_50": 5,
      "board_change": {
@@ -3044,6 +3080,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 300,
      "ended_with_discards_left": 291,
+     "ended_with_discards_left_last_hand_lh_zero": 0,
+     "ended_with_discards_left_no_last_hand_lh_row": 200,
      "ended_with_hands_left": 205,
      "entry_dollars_ge_50": 121,
      "board_change": {
@@ -3217,7 +3255,9 @@
        "p75": 0.2095,
        "min": 0.0014,
        "max": 0.336
-      }
+      },
+      "lh_rows": 4,
+      "board_reorder_only": 57
      },
      "bl_final_bell": {
       "entrants": 55,
@@ -3240,7 +3280,9 @@
        "p75": 0.2604,
        "min": 0.1156,
        "max": 0.3224
-      }
+      },
+      "lh_rows": 55,
+      "board_reorder_only": 0
      },
      "bl_final_heart": {
       "entrants": 62,
@@ -3263,7 +3305,9 @@
        "p75": 0.3373,
        "min": 0.0031,
        "max": 0.4785
-      }
+      },
+      "lh_rows": 62,
+      "board_reorder_only": 0
      },
      "bl_final_leaf": {
       "entrants": 57,
@@ -3286,7 +3330,9 @@
        "p75": 0.2729,
        "min": 0.1026,
        "max": 0.372
-      }
+      },
+      "lh_rows": 57,
+      "board_reorder_only": 0
      },
      "bl_final_vessel": {
       "entrants": 55,
@@ -3309,7 +3355,9 @@
        "p75": 0.1557,
        "min": 0.0118,
        "max": 0.3672
-      }
+      },
+      "lh_rows": 55,
+      "board_reorder_only": 0
      }
     },
     "lost": {
@@ -3389,6 +3437,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 33,
      "ended_with_discards_left": 136,
+     "ended_with_discards_left_last_hand_lh_zero": 123,
+     "ended_with_discards_left_no_last_hand_lh_row": 10,
      "ended_with_hands_left": 0,
      "entry_dollars_ge_50": 63,
      "board_change": {
@@ -3560,6 +3610,8 @@
      "no_hand_rows": 0,
      "chips_ge_80pct_target": 104,
      "ended_with_discards_left": 93,
+     "ended_with_discards_left_last_hand_lh_zero": 0,
+     "ended_with_discards_left_no_last_hand_lh_row": 53,
      "ended_with_hands_left": 59,
      "entry_dollars_ge_50": 57,
      "board_change": {
@@ -3683,6 +3735,204 @@
    "offer menu": "the shop's offers at each visit (run_job --offer-log; the `offers` stream is empty and offer_log False in every Stage B job)",
    "pre-action snapshot": "the full state before a shop or hand action (deck, hand, consumables, hand levels); the recorder keeps boards at blind entry and end, money, hands and discards only",
    "deck and hand levels": "no stream records the deck composition or planet levels at a blind"
+  }
+ },
+ "candidates": {
+  "rule4": {
+   "E_min": 0.3,
+   "sd_plan": 0.041,
+   "sd_sensitivity": 0.073,
+   "max_deals": 1000,
+   "floor_plan": 0.363029,
+   "floor_sensitivity": 0.64637
+  },
+  "list": {
+   "S1": {
+    "blind": "A7 Big",
+    "world": "LHF",
+    "per_copy": {
+     "1": {
+      "cannot_tell": 644,
+      "no_trigger": 356
+     },
+     "2": {
+      "no_trigger": 378,
+      "cannot_tell": 622
+     },
+     "3": {
+      "no_trigger": 384,
+      "cannot_tell": 616
+     }
+    },
+    "pooled": {
+     "cannot_tell": 1882,
+     "no_trigger": 1118
+    },
+    "rule2_in_all_copies": false,
+    "rule2_countable": false,
+    "w_blind": 0.148725,
+    "w_blind_basis": "105 wins / 706 clears of the A7 Big",
+    "w_trigger_clears": null,
+    "arithmetic_not_E": {
+     "E_max_fsave1_frisk0": 0.0,
+     "break_even_fsave": null,
+     "floor_points": 0.363029
+    },
+    "basis": null
+   },
+   "S2": {
+    "blind": "A7 Big",
+    "world": "LHF",
+    "per_copy": {
+     "1": {
+      "no_trigger": 863,
+      "trigger_cleared": 52,
+      "trigger_ended_before_blind": 65,
+      "trigger_cleared_won": 3,
+      "trigger_lost": 20
+     },
+     "2": {
+      "no_trigger": 892,
+      "trigger_cleared": 37,
+      "trigger_ended_before_blind": 51,
+      "trigger_cleared_won": 4,
+      "trigger_lost": 20
+     },
+     "3": {
+      "no_trigger": 894,
+      "trigger_cleared": 46,
+      "trigger_ended_before_blind": 42,
+      "trigger_cleared_won": 5,
+      "trigger_lost": 18
+     }
+    },
+    "pooled": {
+     "no_trigger": 2649,
+     "trigger_cleared": 135,
+     "trigger_ended_before_blind": 158,
+     "trigger_cleared_won": 12,
+     "trigger_lost": 58
+    },
+    "rule2_in_all_copies": true,
+    "rule2_countable": true,
+    "w_blind": 0.148725,
+    "w_blind_basis": "105 wins / 706 clears of the A7 Big",
+    "w_trigger_clears": 0.088889,
+    "arithmetic_not_E": {
+     "E_max_fsave1_frisk0": 0.287535,
+     "break_even_fsave": 1.262556,
+     "floor_points": 0.363029
+    },
+    "basis": {
+     "swap_band_0.15_0.30": {
+      "n": 153,
+      "clears": 111,
+      "rate": 0.72549
+     },
+     "trigger_no_swap": {
+      "n": 125,
+      "clears": 85,
+      "rate": 0.68
+     },
+     "d": 0.04549
+    }
+   },
+   "S3": {
+    "blind": "A7 Big",
+    "world": "LHF",
+    "per_copy": {
+     "1": {
+      "no_trigger": 915,
+      "trigger_lost": 50,
+      "trigger_cleared": 26,
+      "cannot_tell": 9,
+      "trigger_cleared_won": 2
+     },
+     "2": {
+      "no_trigger": 920,
+      "trigger_lost": 50,
+      "cannot_tell": 7,
+      "trigger_cleared": 23
+     },
+     "3": {
+      "no_trigger": 921,
+      "trigger_cleared": 31,
+      "trigger_lost": 39,
+      "trigger_cleared_won": 1,
+      "cannot_tell": 9
+     }
+    },
+    "pooled": {
+     "no_trigger": 2756,
+     "trigger_lost": 139,
+     "trigger_cleared": 80,
+     "cannot_tell": 25,
+     "trigger_cleared_won": 3
+    },
+    "rule2_in_all_copies": true,
+    "rule2_countable": true,
+    "w_blind": 0.148725,
+    "w_blind_basis": "105 wins / 706 clears of the A7 Big",
+    "w_trigger_clears": 0.0375,
+    "arithmetic_not_E": {
+     "E_max_fsave1_frisk0": 0.689093,
+     "break_even_fsave": 0.526822,
+     "floor_points": 0.363029
+    },
+    "basis": null
+   },
+   "S4": {
+    "blind": "A8 Boss",
+    "world": "LHF",
+    "per_copy": {
+     "1": {
+      "no_trigger": 974,
+      "trigger_cleared_won": 3,
+      "trigger_cleared": 3,
+      "trigger_lost": 23
+     },
+     "2": {
+      "no_trigger": 977,
+      "trigger_cleared_won": 3,
+      "trigger_cleared": 3,
+      "trigger_lost": 20
+     },
+     "3": {
+      "no_trigger": 971,
+      "trigger_cleared_won": 4,
+      "trigger_cleared": 4,
+      "trigger_lost": 25
+     }
+    },
+    "pooled": {
+     "no_trigger": 2922,
+     "trigger_cleared_won": 10,
+     "trigger_cleared": 10,
+     "trigger_lost": 68
+    },
+    "rule2_in_all_copies": true,
+    "rule2_countable": true,
+    "w_blind": 1.0,
+    "w_blind_basis": "105 wins / 105 clears of the A8 Boss",
+    "w_trigger_clears": 1.0,
+    "arithmetic_not_E": {
+     "E_max_fsave1_frisk0": 2.266667,
+     "break_even_fsave": 0.16016,
+     "floor_points": 0.363029
+    },
+    "basis": {
+     "lh_rows": {
+      "n": 4,
+      "clears": 0,
+      "rate": 0.0
+     },
+     "no_lh_rows": {
+      "n": 74,
+      "clears": 10,
+      "rate": 0.135135
+     }
+    }
+   }
   }
  }
 }

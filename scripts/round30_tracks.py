@@ -2,6 +2,7 @@
 
     round30_tracks.py load    [--raw DIR] --cache FILE     # read the 40 sha-bound Stage B outs, keep Ante 6-8 rows
     round30_tracks.py readout --cache FILE [--out FILE]    # the joined readout -> trackS.json "readout", "unknowns"
+    round30_tracks.py candidates --cache FILE [--out FILE] # the declared candidates (trackS_candidates.md), rules 1-4
 
 Records only: no game, no engine call. `load` reads the outs named in round29/stageB/progress.tsv under --raw (the
 archive copy, same bytes), refuses unless each results file's sha256 equals the one readoutB.json binds for its chunk
@@ -227,6 +228,13 @@ def board_change(g: dict, b: dict) -> dict | None:
                              and prev["end_keys"] != b["entry_keys"])}
 
 
+def lh_last_hand(g: dict, b: dict) -> dict | None:
+    """The first LH row of the blind's last hand (hands_left 1)."""
+    rows = [x for x in g["lh"] if int(b["entry_step"]) <= int(x["step"]) <= int(b["end_step"])
+            and int(x["hands_left"]) == 1]
+    return min(rows, key=lambda x: int(x["step"])) if rows else None
+
+
 def lh_first(g: dict, b: dict) -> dict | None:
     rows = [x for x in g["lh"] if int(b["entry_step"]) <= int(x["step"]) <= int(b["end_step"])]
     return min(rows, key=lambda x: int(x["step"])) if rows else None
@@ -256,6 +264,11 @@ def group_stats(items: list[tuple[dict, dict]]) -> dict:
         "no_hand_rows": sum(1 for g, b in items if not hand_totals(g, b)),
         "chips_ge_80pct_target": sum(1 for _, b in items if float(b["chips"]) >= 0.8 * float(b["target"])),
         "ended_with_discards_left": sum(1 for _, b in items if int(b["discards_left"]) > 0),
+        "ended_with_discards_left_last_hand_lh_zero": sum(
+            1 for g, b in items if int(b["discards_left"]) > 0 and (x := lh_last_hand(g, b)) is not None
+            and float(x["best_value"]) == 0),
+        "ended_with_discards_left_no_last_hand_lh_row": sum(
+            1 for g, b in items if int(b["discards_left"]) > 0 and lh_last_hand(g, b) is None),
         "ended_with_hands_left": sum(1 for _, b in items if int(b["hands_left"]) > 0),
         "entry_dollars_ge_50": sum(1 for _, b in items if int(b["entry_dollars"]) >= 50),
         "board_change": {"known": sum(1 for x in bc if x is not None),
@@ -305,7 +318,10 @@ def blind_readout(games: dict, idx: int) -> dict:
                                 "chips_over_target_lost": dist(float(b["chips"]) / float(b["target"])
                                                                for _, _, b in L),
                                 "max_hand_over_target_lost": dist(max(hand_totals(g, b), default=0.0)
-                                                                  / float(b["target"]) for _, g, b in L)}
+                                                                  / float(b["target"]) for _, g, b in L),
+                                "lh_rows": sum(1 for _, g, b in sel if lh_first(g, b) is not None),
+                                "board_reorder_only": sum(1 for _, g, b in sel if (x := board_change(g, b))
+                                                          and x["reordered"])}
     return out
 
 
@@ -365,17 +381,172 @@ def readout(cache: Path, out: Path) -> None:
     print(f"wrote {out}")
 
 
+# ------------------------------------------------------------------------------------------------ candidates
+# The candidate list declared in trackS_candidates.md (committed before these counts). Plan section 3, rules 1-4.
+N_GAMES = 3000
+SD_PLAN, SD_SENS = 0.041, 0.073     # rule 4: the Round 29 deal-level spread, and the Round 27 sensitivity
+MAX_DEALS = 1000
+E_MIN = 0.3
+
+
+def power_floor(sd: float) -> float:
+    """The smallest E (points) with (2.8 sd / (E / 100))^2 <= 1,000."""
+    return 100 * 2.8 * sd / math.sqrt(MAX_DEALS)
+
+
+def deals_needed(e_points: float, sd: float) -> float:
+    return (2.8 * sd / (e_points / 100)) ** 2
+
+
+def first_eval(g: dict, pred) -> dict | None:
+    """The first Ante 6-7 RR evaluation before the Ante 7 Big that satisfies pred (rows are in step order)."""
+    for r in sorted(g["rr_eval"], key=lambda r: (int(r["step"]), int(r["visit"]))):
+        if int(r["visit"]) < 20 and int(r["ante"]) in SHOP_ANTES and pred(r):
+            return r
+    return None
+
+
+def s1(g: dict) -> str:
+    """Planet on offer: unreadable wherever the game visited an Ante 6-7 shop before the Ante 7 Big."""
+    if any(v["visit"] < 20 and int(v["ante"]) in SHOP_ANTES for v in g["visits"]):
+        return "cannot_tell"
+    return "no_trigger"
+
+
+def s2_qualifies(r: dict) -> bool:
+    return r["outcome"] == "no_pass" and r["r"] not in ("", None) and float(r["r"]) >= 0.05 and int(r["a"]) >= 25
+
+
+def s2(g: dict) -> str:
+    if first_eval(g, s2_qualifies) is not None:
+        return "trigger"
+    if first_eval(g, lambda r: int(r["preflight_fail"] or 0) or int(r["scorer_fail"] or 0)) is not None:
+        return "cannot_tell"
+    return "no_trigger"
+
+
+def s3(g: dict) -> str:
+    b = blind_of(g, 20)
+    if b is None:
+        return "no_trigger"
+    x = lh_first(g, b)
+    if x is None or float(x["best_value"]) < 0:
+        return "cannot_tell"
+    return "trigger" if float(x["best_value"]) < 0.5 else "no_trigger"
+
+
+def s4(g: dict) -> str:
+    b = blind_of(g, 24)
+    return "trigger" if b is not None and b["blind_key"] == "bl_final_acorn" else "no_trigger"
+
+
+CANDIDATES = {
+    "S1": {"blind": 20, "classify": s1, "basis": None},
+    "S2": {"blind": 20, "classify": s2, "basis": "s2_contrast"},
+    "S3": {"blind": 20, "classify": s3, "basis": None},
+    "S4": {"blind": 24, "classify": s4, "basis": "s4_contrast"},
+}
+
+
+def clear_rate(items) -> dict:
+    items = list(items)
+    c = sum(1 for b in items if not lost(b))
+    return {"n": len(items), "clears": c, "rate": round(c / len(items), 6) if items else None}
+
+
+def s2_contrast(G: dict) -> dict:
+    """Ante 7 Big clear rate: games whose first Ante 6-7 RR swap had r in [0.15, 0.30), against S2 trigger games with
+    no Ante 6-7 RR swap before the Ante 7 Big (entrants only)."""
+    band, base = [], []
+    for g in G.values():
+        b = blind_of(g, 20)
+        if b is None:
+            continue
+        sw = first_eval(g, lambda r: r["outcome"] == "swap")
+        if sw is not None and 0.15 <= float(sw["r"]) < 0.30:
+            band.append(b)
+        elif sw is None and s2(g) == "trigger":
+            base.append(b)
+    A, B = clear_rate(band), clear_rate(base)
+    d = A["rate"] - B["rate"] if A["n"] and B["n"] else None
+    return {"swap_band_0.15_0.30": A, "trigger_no_swap": B, "d": round(d, 6) if d is not None else None}
+
+
+def s4_contrast(G: dict) -> dict:
+    """Ante 8 Acorn fights with at least one LH decision row against those with none."""
+    with_lh, without = [], []
+    for g in G.values():
+        b = blind_of(g, 24)
+        if b is not None and b["blind_key"] == "bl_final_acorn":
+            (with_lh if lh_first(g, b) is not None else without).append(b)
+    return {"lh_rows": clear_rate(with_lh), "no_lh_rows": clear_rate(without)}
+
+
+def candidate(G: dict, cid: str, spec: dict) -> dict:
+    idx = spec["blind"]
+    per, all_c = {}, collections.Counter()
+    for k in COPIES:
+        c = collections.Counter()
+        for (kk, d), g in G.items():
+            if kk != k:
+                continue
+            cls = spec["classify"](g)
+            if cls == "trigger":
+                b = blind_of(g, idx)
+                cls = "trigger_ended_before_blind" if b is None else "trigger_lost" if lost(b) else "trigger_cleared"
+                if cls == "trigger_cleared" and g["won"]:
+                    c["trigger_cleared_won"] += 1
+            c[cls] += 1
+        per[str(k)] = dict(c)
+        all_c.update(c)
+    clears = sum(1 for g in G.values() if blind_of(g, idx) is not None and not lost(blind_of(g, idx)))
+    wins = sum(1 for g in G.values() if blind_of(g, idx) is not None and not lost(blind_of(g, idx)) and g["won"])
+    w = wins / clears
+    L, C = all_c["trigger_lost"], all_c["trigger_cleared"]
+    e_max = 100 * L * w / N_GAMES
+    floor = max(E_MIN, power_floor(SD_PLAN))
+    out = {
+        "blind": TRACE_BLINDS[idx], "world": "LHF", "per_copy": per, "pooled": dict(all_c),
+        "rule2_in_all_copies": all(per[str(k)].get("trigger_lost", 0) + per[str(k)].get("trigger_cleared", 0) > 0
+                                   for k in COPIES),
+        "rule2_countable": all_c["cannot_tell"] == 0 or (L + C) > 0,
+        "w_blind": round(w, 6), "w_blind_basis": f"{wins} wins / {clears} clears of the {TRACE_BLINDS[idx]}",
+        "w_trigger_clears": round(all_c["trigger_cleared_won"] / C, 6) if C else None,
+        "arithmetic_not_E": {"E_max_fsave1_frisk0": round(e_max, 6),
+                             "break_even_fsave": round(floor / e_max, 6) if e_max else None,
+                             "floor_points": round(floor, 6)},
+        "basis": globals()[spec["basis"]](G) if spec["basis"] else None,
+    }
+    return out
+
+
+def candidates(cache: Path, out: Path) -> None:
+    with gzip.open(cache, "rb") as f:
+        G = pickle.load(f)["games"]["LHF"]
+    res = {"rule4": {"E_min": E_MIN, "sd_plan": SD_PLAN, "sd_sensitivity": SD_SENS, "max_deals": MAX_DEALS,
+                     "floor_plan": round(power_floor(SD_PLAN), 6), "floor_sensitivity": round(power_floor(SD_SENS), 6)},
+           "list": {cid: candidate(G, cid, spec) for cid, spec in CANDIDATES.items()}}
+    prev = json.loads(out.read_text())
+    prev["candidates"] = res
+    out.write_text(json.dumps(prev, indent=1, default=str) + "\n")
+    for cid, c in res["list"].items():
+        print(cid, c["blind"], c["pooled"], "w", c["w_blind"], c["arithmetic_not_E"], "basis", c["basis"])
+    print(f"wrote {out}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("load", "readout"))
+    ap.add_argument("cmd", choices=("load", "readout", "candidates"))
     ap.add_argument("--raw", type=Path, default=RAW)
     ap.add_argument("--cache", type=Path, required=True, help="a scratch pickle of the stripped games (never commit)")
     ap.add_argument("--out", type=Path, default=OUT)
     a = ap.parse_args()
     if a.cmd == "load":
         load(a.raw, a.cache)
-    else:
+    elif a.cmd == "readout":
         readout(a.cache, a.out)
+    else:
+        candidates(a.cache, a.out)
     return 0
 
 
