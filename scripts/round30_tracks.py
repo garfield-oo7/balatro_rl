@@ -288,7 +288,8 @@ def group_stats(items: list[tuple[dict, dict]]) -> dict:
                           "games_with_rr_swap": sum(1 for s in sh if s["counts"].get("rr_eval_swap")),
                           "games_with_rr_eval": sum(1 for s in sh if s["rr_evals"]),
                           "rr_best_r": dist(s["rr_best_r"] for s in sh)},
-        "jokers_entry_top": {k: round(v / n, 4) for k, v in jok.most_common(15)} if n else {},
+        "jokers_entry_top": {k: round(v / n, 4) for k, v in sorted(jok.items(), key=lambda kv: (-kv[1], kv[0]))[:15]}
+        if n else {},
     }
 
 
