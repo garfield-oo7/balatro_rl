@@ -238,7 +238,8 @@ def test_mac_bash_32_syntax():
     if not shutil.which("ssh") or subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "mac", "true"],
                                                  capture_output=True).returncode:
         pytest.skip("the Mac is not reachable")
-    r = subprocess.run(["ssh", "mac", "/bin/bash -n"], stdin=open(HERE / "panel_mac.sh"), capture_output=True, text=True)
+    r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "mac", "/bin/bash -n"],
+                       stdin=open(HERE / "panel_mac.sh"), capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
 
 
@@ -316,6 +317,7 @@ def export_argv(results: Path, rc: Path, rc_sha: str) -> list:
 def test_readme_export_passes_the_record_precheck_on_the_finalized_bytes_only(tmp_path, rsp_stubbed):
     data = ROOT / "data/jackdaw_0.2.3"
     before = {f: sha(data / f) for f in ("eval_summary.csv", "eval_histogram.csv", "per_seed.csv")}
+    folders = sorted((data / "shop_baseline").glob(f"*+shop{TREAT}"))
     out = finalized_out(tmp_path)
     gz = out / "results.json.gz"
     rc = panel_receipt(tmp_path, sha(gz))
@@ -331,7 +333,7 @@ def test_readme_export_passes_the_record_precheck_on_the_finalized_bytes_only(tm
     import shop22_check as c22
     assert c22._out_files(out)[0].name == "results.json"         # with both present the checker reads results.json
     assert before == {f: sha(data / f) for f in before}
-    assert not list((data / "shop_baseline").glob(f"*+shop{TREAT}"))
+    assert sorted((data / "shop_baseline").glob(f"*+shop{TREAT}")) == folders
 
 
 def test_readme_panel_check_passes_the_checker_parser(tmp_path, capsys):

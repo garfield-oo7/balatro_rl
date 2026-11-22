@@ -73,8 +73,9 @@ About **2 h 25 min** on the Mac at W = 12. The range is 2 h 20 min to 2 h 50 min
   2 h 17 min (15:39-17:56Z on 20 Nov, 23:39-01:56 SGT).
 - LHF's cost (measured, paired): Stage B checkpoints give per-game seconds. B11 and B16 are excluded because they were
   restarted. The other 18 chunks hold 2,700 control games at 96.3 s each. On the 1,155 pairs LHF played, the control
-  took 103.4 s per game and LHF 117.3 s. The other pairs are untouched games at control cost. That is 6.0 s more per
-  game over all deals, a factor of 1.062. So the estimate is 2 h 17 min × 1.062 ≈ 2 h 25 min.
+  took 103.4 s per game and LHF 117.3 s. That is 6.0 s more per game over all deals, a factor of 1.062, if LHF's
+  other games cost what the control's do. That is inferred, not measured: Stage B did not play them, and the plan fills
+  them with difference 0 because LHF plays the control's game there. So the estimate is 2 h 17 min × 1.062 ≈ 2 h 25 min.
 - Upper end (inferred): the unpaired totals from the logs, 118.6 worker-s per LHF game against 97.0 per control game
   (factor 1.22), give 2 h 48 min. That factor overstates LHF's cost, because the treated pairs are the longer games.
 
@@ -165,11 +166,13 @@ the owner (an AO exception needs the owner's sign-off).
 
 ### 5. Panel validity check (Linux job copy at the build head)
 
-Run it like the Stage B readout, from the job copy, with absolute paths (relative paths resolve against the checker's
+Check the job copy's HEAD first and stop unless it prints H with no tracked changes. Then run the check like the
+Stage B readout, from the job copy, with absolute paths (relative paths resolve against the checker's
 repo root). The report and receipt land in the notes checkout:
 
 ```bash
-cd $J/run && [ "$(git rev-parse HEAD)" = $H ] && nice -n 10 $PY scripts/round29_check.py panel --panel $LO/$P \
+cd $J/run && git rev-parse HEAD && git status --porcelain --untracked-files=no    # H, then nothing
+nice -n 10 $PY scripts/round29_check.py panel --panel $LO/$P \
   --verdict $R29/stageB/readoutB.json --verdict-sha256 $V --build-head $H \
   --out $R29/panel/panel_check.json > $R29/panel/panel_check.txt 2>&1; echo rc=$?
 ```
@@ -181,7 +184,7 @@ failed) or `rc=2` (refused) is evidence. Report it to the council and do not exp
 ### 6. Export the rows (notes checkout at the current `jackdaw-rust-upgrade` head)
 
 ```bash
-cd $N && git fetch origin && git status --short    # clean, HEAD = origin/jackdaw-rust-upgrade
+cd $N && git fetch origin && git status --short --untracked-files=no    # nothing; HEAD = origin/jackdaw-rust-upgrade
 git diff --name-only $H HEAD -- scripts/ native/   # only scripts/ao_check.py and scripts/finalize_panel.py
 nice -n 10 $PY scripts/rust_shop_panel.py --agents shop13c_s1+ov2 shop13c_s2+ov2 shop13c_s3+ov2 \
   --arms LHF2RR78AOa4 --seeds 300 --seed-offset 100000 --record --record-from $LO/$P/results.json.gz \
@@ -200,7 +203,7 @@ Commit from the notes checkout:
 - `round29/panel/panel_check.{json,txt,receipt.json}`;
 - a copy of `$LO/$P.sha256`.
 
-Push to `jackdaw-rust-upgrade`. The write-up then follows AGENTS.md "After every training run": results page,
+`$N` is detached, so push with `git -C $N push origin HEAD:jackdaw-rust-upgrade`. The write-up then follows AGENTS.md "After every training run": results page,
 notebook entry, README row.
 
 At close-out (`notes/campaign_protocol.md` step 7) do not re-finalize the panel out. The receipt binds its finalized
