@@ -130,11 +130,12 @@ def probe(deal: int) -> dict:
                 items["2_redeem"] = {
                     "pass": bool(flag and m[:1] == [True] and owned and before["game"]["dollars"] - after["game"]["dollars"] == 10
                                  and DC not in before["sets"]["used_vouchers"] and not after["areas"]["shop_vouchers"]),
-                    "ante": ante, "after_slot": slot, "mask_type_flag": flag, "voucher_entity_mask": m,
+                    "shop_ante": after["round_resets"]["ante"], "after_blind": f"Ante {ante} {slot}", "mask_type_flag": flag, "voucher_entity_mask": m,
                     "dollars_before": before["game"]["dollars"], "dollars_after": after["game"]["dollars"],
                     "cost": [c["costs"]["cost"] for c in before["areas"]["shop_vouchers"]],
                     "owned_after": after["sets"]["used_vouchers"]}
-                log.append(f"redeemed {DC} in the Ante {ante} shop after {slot}")
+                log.append(f"redeemed {DC} in the shop after Ante {ante} {slot} (round_resets.ante "
+                           f"{after['round_resets']['ante']})")
             g.step(json.dumps(["NextRound"]))
             s = snap(g)
     if not owned:

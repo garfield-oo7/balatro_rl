@@ -1,0 +1,115 @@
+{
+ "deal": 988006,
+ "items": {
+  "1a_no_dc": {
+   "pass": true,
+   "ante": 1,
+   "dollars": 50,
+   "owned": [],
+   "bankrupt_at": 0
+  },
+  "2_redeem": {
+   "pass": true,
+   "shop_ante": 4,
+   "after_blind": "Ante 3 Boss",
+   "mask_type_flag": true,
+   "voucher_entity_mask": [
+    true
+   ],
+   "dollars_before": 30,
+   "dollars_after": 20,
+   "cost": [
+    10
+   ],
+   "owned_after": [
+    "v_directors_cut"
+   ]
+  },
+  "1b_dc_9": {
+   "pass": true,
+   "dollars": 9,
+   "boss_rerolled": false
+  },
+  "1c_dc_10": {
+   "pass": true,
+   "dollars": 10,
+   "on_deck": "Boss",
+   "owned": [
+    "v_directors_cut"
+   ]
+  },
+  "3_reroll": {
+   "pass": true,
+   "dollars_before": 10,
+   "dollars_after": 0,
+   "boss_rerolled": true,
+   "second_refused_at_50": true,
+   "dollars_after_second_attempt": 50
+  },
+  "4_new_boss": {
+   "pass": true,
+   "old_boss": "bl_final_bell",
+   "new_boss": "bl_final_leaf",
+   "replica_boss": "bl_final_leaf",
+   "eligible_least_used": [
+    "bl_final_acorn",
+    "bl_final_heart",
+    "bl_final_leaf",
+    "bl_final_vessel"
+   ],
+   "bosses_used_before": {
+    "bl_final_acorn": 0,
+    "bl_final_bell": 1,
+    "bl_final_heart": 0,
+    "bl_final_leaf": 0,
+    "bl_final_vessel": 0
+   },
+   "bosses_used_after": {
+    "bl_final_acorn": 0,
+    "bl_final_bell": 1,
+    "bl_final_heart": 0,
+    "bl_final_leaf": 1,
+    "bl_final_vessel": 0
+   },
+   "shown_after": "bl_final_leaf",
+   "blind_state_after": {
+    "Big": "Defeated",
+    "Boss": "Select",
+    "Small": "Defeated"
+   }
+  }
+ },
+ "log": [
+  "redeemed v_directors_cut in the shop after Ante 3 Boss (round_resets.ante 4)"
+ ],
+ "lua": {
+  "button_gate": {
+   "file": "functions/button_callbacks.lua",
+   "lines": "2784-2798",
+   "function": "G.FUNCS.reroll_boss_button",
+   "first": "G.FUNCS.reroll_boss_button = function(e)",
+   "last": "end",
+   "names_function": true,
+   "sha256": "cf4a3ffe62a0cd34801234e6c3c6d2c9509da8a63d6317bd040cb937cbc604a6"
+  },
+  "reroll_body": {
+   "file": "functions/button_callbacks.lua",
+   "lines": "2800-2853",
+   "function": "G.FUNCS.reroll_boss",
+   "first": "G.FUNCS.reroll_boss = function(e)",
+   "last": "end",
+   "names_function": true,
+   "sha256": "ea1da721ce6806065623182209e21f42307d0de5c9c713fa19cbf98cdc01a8e7"
+  },
+  "get_new_boss": {
+   "file": "functions/common_events.lua",
+   "lines": "2338-2383",
+   "function": "get_new_boss",
+   "first": "function get_new_boss()",
+   "last": "end",
+   "names_function": true,
+   "sha256": "317612b36f72c90d5ba03571a68ea2e9ad63d923748abedd13cb5b824bc9d551"
+  }
+ },
+ "pass_1_4": true
+}

@@ -1,0 +1,118 @@
+{
+ "plan": "notes/decisions/rust_port/round30/facts_plan.md (sha256 a3a4c773171c66f6fa008964a60876a0dd85e781b456b2f0004378c0b5d7b545)",
+ "gates": {
+  "block_check": {
+   "block": "983000-985999",
+   "result": "PASS"
+  },
+  "f1_validity_1": {
+   "cells": 34400,
+   "disagree": 0,
+   "result": "PASS"
+  },
+  "f1_validity_2": {
+   "games": 900,
+   "visits_checked": 12917,
+   "failures": 0,
+   "per_ante": {
+    "1": {
+     "visits": 1783,
+     "copy_deal_cells": 897,
+     "deal_cells": 300,
+     "dc_copy_deal_cells": 36
+    },
+    "2": {
+     "visits": 2621,
+     "copy_deal_cells": 879,
+     "deal_cells": 299,
+     "dc_copy_deal_cells": 53
+    },
+    "3": {
+     "visits": 2520,
+     "copy_deal_cells": 845,
+     "deal_cells": 297,
+     "dc_copy_deal_cells": 52
+    },
+    "4": {
+     "visits": 2396,
+     "copy_deal_cells": 805,
+     "deal_cells": 293,
+     "dc_copy_deal_cells": 50
+    },
+    "5": {
+     "visits": 1930,
+     "copy_deal_cells": 678,
+     "deal_cells": 276,
+     "dc_copy_deal_cells": 45
+    },
+    "6": {
+     "visits": 1049,
+     "copy_deal_cells": 388,
+     "deal_cells": 194,
+     "dc_copy_deal_cells": 23
+    },
+    "7": {
+     "visits": 444,
+     "copy_deal_cells": 168,
+     "deal_cells": 96,
+     "dc_copy_deal_cells": 10
+    },
+    "8": {
+     "visits": 174,
+     "copy_deal_cells": 62,
+     "deal_cells": 45,
+     "dc_copy_deal_cells": 6
+    }
+   },
+   "result": "PASS"
+  },
+  "f1_validity_3": {
+   "games": {
+    "LH2RR78AOa4": 3000,
+    "redeem": 0,
+    "visits": 70460,
+    "blinds": 74742,
+    "LHF2RR78AOa4": 1282
+   },
+   "failures": 0,
+   "result": "PASS"
+  },
+  "candidate_share": {
+   "value": 0.4066666666666667,
+   "dc_deals": 1220,
+   "deals": 3000,
+   "threshold": 0.25,
+   "result": "PASS"
+  },
+  "f2": {
+   "deal": 988006,
+   "item_1": "PASS",
+   "item_2": "PASS",
+   "item_3": "PASS",
+   "item_4": "PASS",
+   "item_5": "PASS",
+   "result": "PASS"
+  },
+  "f4_gate": {
+   "value_points": 0.3955527192395819,
+   "a_in_sample": 0.3955527192395819,
+   "b_round27": 0.48827279057443224,
+   "threshold": 0.3,
+   "predicted_rerolls_per_copy": {
+    "1": 13,
+    "2": 13,
+    "3": 25
+   },
+   "result": "PASS"
+  }
+ },
+ "track_d_gates_pass": true,
+ "not_judged_here": [
+  "the honesty ruling (recorded: Sol r2, Opus r2)",
+  "the owner told in plain words"
+ ],
+ "f2_item_8_owned_voucher_bit": {
+  "status": "deferred to the DC plan",
+  "reason": "the shop13c finals are on Linux (jobs/round29/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s{1,2,3}/final.zip, sha256 equal to the Round 29 records' model_sha256), but no recorded obs-v2 decision state of these finals exists on Linux (the Round 29 and shop19 records hold no observations); building states would mean replaying recorded games, outside Stage F's 'no games'"
+ }
+}

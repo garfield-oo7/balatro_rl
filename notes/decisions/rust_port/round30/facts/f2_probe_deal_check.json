@@ -1,0 +1,73 @@
+{
+ "deal": 988006,
+ "scan_block": "988000-988999",
+ "method": "round30_block_scan.py on both machines (same roots as block_check), plus git grep of every ref for any 988xxx number",
+ "refs_files_with_any_988xxx_number": 0,
+ "linux": {
+  "roots": {
+   "/home/lostcase/personal_projects/balatro_rl": {
+    "files": 39900,
+    "gb": 40.21
+   },
+   "/home/lostcase/balatro_backup": {
+    "files": 6050,
+    "gb": 11.35
+   },
+   "/home/lostcase/.config/systemd/user": {
+    "files": 20,
+    "gb": 0.0
+   },
+   "files-from:jobs/round30_trackD/block_scan/linux_worktree_untracked.lst": {
+    "files": 376,
+    "gb": 0.1
+   }
+  },
+  "unreadable": [],
+  "number_or_path_hits_988006": 0,
+  "ranges_containing_988006": [
+   "900000-999999 shop26 stageC process_facts search space",
+   "916292-997577 deckvalue score list",
+   "933239-996296 deckvalue score list",
+   "942697-991041 deckvalue score list",
+   "954783-991041 deckvalue score list",
+   "957673-989596 deckvalue score list",
+   "971073-994194 deckvalue score list",
+   "971073-996296 deckvalue score list"
+  ],
+  "offsets_reaching_988006": []
+ },
+ "mac": {
+  "roots": {
+   "/Users/garfield007/personal_projects/balatro_rl": {
+    "files": 67810,
+    "gb": 97.69
+   },
+   "/Users/garfield007/balatro_backup": {
+    "files": 12006,
+    "gb": 4.06
+   },
+   "/Users/garfield007/jru": {
+    "files": 6087,
+    "gb": 7.35
+   }
+  },
+  "unreadable": [
+   "/Users/garfield007/personal_projects/balatro_rl/archive/step4_unique/wt_sapi/data/jru/stage3_visits/C3/s791001.jsonl.gz",
+   "/Users/garfield007/personal_projects/balatro_rl/archive/step4_unique/wt_sapi/data/jru/stage3_visits/C2s/s790711.jsonl.gz"
+  ],
+  "number_or_path_hits_988006": 0,
+  "ranges_containing_988006": [
+   "900000-999999 shop26 stageC process_facts search space",
+   "916292-997577 deckvalue score list",
+   "933239-996296 deckvalue score list",
+   "942697-991041 deckvalue score list",
+   "954783-991041 deckvalue score list",
+   "957673-989596 deckvalue score list",
+   "971073-994194 deckvalue score list",
+   "971073-996296 deckvalue score list"
+  ],
+  "offsets_reaching_988006": []
+ },
+ "truncated_mac_files_988006_lines": 0,
+ "verdict": "unused"
+}
