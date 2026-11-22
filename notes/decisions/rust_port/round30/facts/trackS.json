@@ -377,6 +377,13 @@
       "reorder_only": 0,
       "unchanged": 203
      },
+     "board_change_since_ante6_small_entry": {
+      "known": 241,
+      "any_added": 134,
+      "any_removed": 138,
+      "reorder_only": 2,
+      "unchanged": 100
+     },
      "lh_first": {
       "rows": 241,
       "best_value": {
@@ -550,6 +557,13 @@
       "any_removed": 94,
       "reorder_only": 1,
       "unchanged": 594
+     },
+     "board_change_since_ante6_small_entry": {
+      "known": 706,
+      "any_added": 389,
+      "any_removed": 382,
+      "reorder_only": 1,
+      "unchanged": 316
      },
      "lh_first": {
       "rows": 706,
@@ -785,6 +799,13 @@
       "reorder_only": 0,
       "unchanged": 3
      },
+     "board_change_since_ante6_small_entry": {
+      "known": 5,
+      "any_added": 4,
+      "any_removed": 4,
+      "reorder_only": 0,
+      "unchanged": 1
+     },
      "lh_first": {
       "rows": 5,
       "best_value": {
@@ -950,6 +971,13 @@
       "any_removed": 46,
       "reorder_only": 0,
       "unchanged": 329
+     },
+     "board_change_since_ante6_small_entry": {
+      "known": 378,
+      "any_added": 261,
+      "any_removed": 259,
+      "reorder_only": 2,
+      "unchanged": 113
      },
      "lh_first": {
       "rows": 378,
@@ -1186,6 +1214,13 @@
       "reorder_only": 0,
       "unchanged": 33
      },
+     "board_change_since_ante6_small_entry": {
+      "known": 37,
+      "any_added": 29,
+      "any_removed": 29,
+      "reorder_only": 0,
+      "unchanged": 8
+     },
      "lh_first": {
       "rows": 37,
       "best_value": {
@@ -1357,6 +1392,13 @@
       "any_removed": 33,
       "reorder_only": 0,
       "unchanged": 302
+     },
+     "board_change_since_ante6_small_entry": {
+      "known": 341,
+      "any_added": 243,
+      "any_removed": 242,
+      "reorder_only": 2,
+      "unchanged": 96
      },
      "lh_first": {
       "rows": 341,
@@ -1719,6 +1761,13 @@
       "reorder_only": 57,
       "unchanged": 151
      },
+     "board_change_since_ante6_small_entry": {
+      "known": 236,
+      "any_added": 174,
+      "any_removed": 174,
+      "reorder_only": 17,
+      "unchanged": 44
+     },
      "lh_first": {
       "rows": 172,
       "best_value": {
@@ -1892,6 +1941,13 @@
       "any_removed": 21,
       "reorder_only": 8,
       "unchanged": 76
+     },
+     "board_change_since_ante6_small_entry": {
+      "known": 105,
+      "any_added": 79,
+      "any_removed": 79,
+      "reorder_only": 4,
+      "unchanged": 22
      },
      "lh_first": {
       "rows": 95,
@@ -2125,6 +2181,13 @@
       "reorder_only": 0,
       "unchanged": 180
      },
+     "board_change_since_ante6_small_entry": {
+      "known": 209,
+      "any_added": 111,
+      "any_removed": 116,
+      "reorder_only": 2,
+      "unchanged": 90
+     },
      "lh_first": {
       "rows": 209,
       "best_value": {
@@ -2298,6 +2361,13 @@
       "any_removed": 95,
       "reorder_only": 1,
       "unchanged": 556
+     },
+     "board_change_since_ante6_small_entry": {
+      "known": 669,
+      "any_added": 371,
+      "any_removed": 367,
+      "reorder_only": 1,
+      "unchanged": 297
      },
      "lh_first": {
       "rows": 669,
@@ -2526,6 +2596,13 @@
       "reorder_only": 0,
       "unchanged": 2
      },
+     "board_change_since_ante6_small_entry": {
+      "known": 3,
+      "any_added": 2,
+      "any_removed": 2,
+      "reorder_only": 0,
+      "unchanged": 1
+     },
      "lh_first": {
       "rows": 3,
       "best_value": {
@@ -2687,6 +2764,13 @@
       "any_removed": 36,
       "reorder_only": 0,
       "unchanged": 293
+     },
+     "board_change_since_ante6_small_entry": {
+      "known": 331,
+      "any_added": 225,
+      "any_removed": 224,
+      "reorder_only": 2,
+      "unchanged": 102
      },
      "lh_first": {
       "rows": 331,
@@ -2919,6 +3003,13 @@
       "reorder_only": 0,
       "unchanged": 25
      },
+     "board_change_since_ante6_small_entry": {
+      "known": 31,
+      "any_added": 26,
+      "any_removed": 26,
+      "reorder_only": 0,
+      "unchanged": 5
+     },
      "lh_first": {
       "rows": 31,
       "best_value": {
@@ -3090,6 +3181,13 @@
       "any_removed": 34,
       "reorder_only": 0,
       "unchanged": 261
+     },
+     "board_change_since_ante6_small_entry": {
+      "known": 300,
+      "any_added": 214,
+      "any_removed": 213,
+      "reorder_only": 2,
+      "unchanged": 84
      },
      "lh_first": {
       "rows": 300,
@@ -3448,6 +3546,13 @@
       "reorder_only": 48,
       "unchanged": 124
      },
+     "board_change_since_ante6_small_entry": {
+      "known": 196,
+      "any_added": 146,
+      "any_removed": 146,
+      "reorder_only": 16,
+      "unchanged": 33
+     },
      "lh_first": {
       "rows": 141,
       "best_value": {
@@ -3620,6 +3725,13 @@
       "any_removed": 21,
       "reorder_only": 9,
       "unchanged": 74
+     },
+     "board_change_since_ante6_small_entry": {
+      "known": 104,
+      "any_added": 76,
+      "any_removed": 76,
+      "reorder_only": 4,
+      "unchanged": 24
      },
      "lh_first": {
       "rows": 92,

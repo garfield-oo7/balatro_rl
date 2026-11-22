@@ -216,16 +216,29 @@ def shop_summary(g: dict, before_blind: int, antes=SHOP_ANTES) -> dict:
             "counts": dict(c), "rr_evals": len(ev), "rr_best_r": max(rs) if rs else None}
 
 
-def board_change(g: dict, b: dict) -> dict | None:
-    """Jokers added and removed between the previous blind's end board and this blind's entry board (the shops
-    between them, by `key/edition`; an in-blind change before entry cannot happen)."""
-    prev = blind_of(g, int(b["blind_no"]) - 1)
-    if prev is None or "end_keys" not in prev:
+def board_change(g: dict, b: dict, since_entry_of: int | None = None) -> dict | None:
+    """Jokers added and removed by `key/edition` up to this blind's entry board: from the previous blind's end board
+    (the one shop between them; an in-blind change before entry cannot happen), or, with `since_entry_of`, from that
+    blind's entry board (every shop and blind in between, in-blind sales included)."""
+    if since_entry_of is None:
+        prev = blind_of(g, int(b["blind_no"]) - 1)
+        before = prev.get("end_keys") if prev else None
+    else:
+        prev = blind_of(g, since_entry_of)
+        before = prev.get("entry_keys") if prev else None
+    if before is None:
         return None
-    a, z = collections.Counter(prev["end_keys"]), collections.Counter(b["entry_keys"])
+    a, z = collections.Counter(before), collections.Counter(b["entry_keys"])
     return {"added": sum((z - a).values()), "removed": sum((a - z).values()),
-            "reordered": int(sum((z - a).values()) == 0 and sum((a - z).values()) == 0
-                             and prev["end_keys"] != b["entry_keys"])}
+            "reordered": int(sum((z - a).values()) == 0 and sum((a - z).values()) == 0 and before != b["entry_keys"])}
+
+
+def change_counts(bc: list) -> dict:
+    return {"known": sum(1 for x in bc if x is not None), "any_added": sum(1 for x in bc if x and x["added"]),
+            "any_removed": sum(1 for x in bc if x and x["removed"]),
+            "reorder_only": sum(1 for x in bc if x and x["reordered"]),
+            "unchanged": sum(1 for x in bc if x is not None and not x["added"] and not x["removed"]
+                             and not x["reordered"])}
 
 
 def lh_last_hand(g: dict, b: dict) -> dict | None:
@@ -271,12 +284,9 @@ def group_stats(items: list[tuple[dict, dict]]) -> dict:
             1 for g, b in items if int(b["discards_left"]) > 0 and lh_last_hand(g, b) is None),
         "ended_with_hands_left": sum(1 for _, b in items if int(b["hands_left"]) > 0),
         "entry_dollars_ge_50": sum(1 for _, b in items if int(b["entry_dollars"]) >= 50),
-        "board_change": {"known": sum(1 for x in bc if x is not None),
-                         "any_added": sum(1 for x in bc if x and x["added"]),
-                         "any_removed": sum(1 for x in bc if x and x["removed"]),
-                         "reorder_only": sum(1 for x in bc if x and x["reordered"]),
-                         "unchanged": sum(1 for x, (g, b) in zip(bc, items) if x is not None and not x["added"]
-                                          and not x["removed"] and not x["reordered"])},
+        "board_change": change_counts(bc),
+        "board_change_since_ante6_small_entry": change_counts([board_change(g, b, since_entry_of=16)
+                                                               for g, b in items]),
         "lh_first": {"rows": sum(1 for x in lh if x is not None),
                      "best_value": dist(float(x["best_value"]) for x in lh if x is not None
                                         and float(x["best_value"]) >= 0),
