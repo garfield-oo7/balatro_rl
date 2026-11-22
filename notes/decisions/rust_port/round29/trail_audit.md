@@ -99,3 +99,28 @@ the shared timestamp of this run's rows noted above. Not taken here: its medium 
 9. **LHF is admitted only on the Round 29 routes.** The pinned code refuses LHF elsewhere, so the next experiment
    that uses LHF2RR78AOa4 as its control needs its own admission (the handoff says so; the shop26 Stage C draft
    already names LHF2RR78AOa4).
+
+## Status note (23 Nov 2026, after the Sol trail review)
+
+This note updates the Attention list above and leaves it as written. Source: the fresh Sol trail review
+`advisor/round29_trail_review_sol.md` (GPT-6.2-Sol, TRAIL: NEEDS FIXES), checked at `402557b92`. Its fixes are applied on
+branch `round29-trailfix`.
+
+- **Item 1 (no Round 29 card) is resolved.** The card is in `scripts/build_results_page.py` and in the generated
+  `site/results_dashboard.html` on `main` at `402557b92`. The trail fixes changed only its short text ("HELPS on blinds",
+  the unresolved win effect, and the panel's win difference next to its paired gain).
+- **Item 6 (steps the thread still owns) is partly resolved.** The card, the merge and the handoff are done. The
+  handoff now records HELPS on blinds, the complete panel and the heartbeat state. The removal list in `retention.md`
+  still waits for Agam's approval.
+- **Item 7 (the review was an Opus seat) is answered by the Sol trail review above.**
+- **Pause and launch evidence after cleanup.** Lines 1019 and 1021-1025 cite `jobs/round29/out/stageB_status.txt`, and
+  line 1029 cites the panel launch. Both status files are Mac-only. Their kept copies are Mac
+  `archive/round29/out/stageB_status.txt` and `archive/round29/out/panel_status.txt`, with second copies in Linux
+  `~/balatro_backup/from_mac/round29/out/` (sha256 in `notes/decisions/disk/backup/round29/mac_archive.sha256` and
+  `from_mac.sha256`). The Stage B file holds both PAUSED lines (04:19:37Z and 12:43:03Z 22 Nov) and the WAIT_AC line
+  before the first resume.
+- **Twelve workers against machine.py's 10 at the panel launch** (campaign log line 1029). Entry 68's disclosure
+  "Twelve workers on the Mac" and the archived `panel_status.txt` first lines ("W=12" and "9.6 GB available -> 10
+  workers") record it.
+- **Item 4 (fix round 3).** Entry 68 now says that the thread checked fix round 3 against Sol r3's text and that the
+  final smoke followed at that code (campaign log line 1011, then the smoke rows).

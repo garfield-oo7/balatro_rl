@@ -74,9 +74,17 @@ the same files under `archive/round29/`.
 absolute `jobs/round29/out/...` paths and the lists and receipts by their `round29-sched` paths, and the readout binds
 that table by sha256 (`inputs.chunks_tsv_sha256` a8f804d3), so it cannot be edited to point elsewhere. After the
 removals, `round29_check.py stage-b` (and `chunk`) no longer find their inputs. To rerun them later, recreate the old
-paths first: `ln -s ~/personal_projects/balatro_rl/archive/round29/out ~/personal_projects/balatro_rl/jobs/round29/out`
-(the same bytes, sha256-checked), and for the lists a checkout of `origin/jackdaw-rust-upgrade` at
-`~/.t3/worktrees/balatro_rl/round29-sched` (the committed lists are byte-identical). The record needs no workaround:
+paths first (added 23 Nov after the Sol trail review):
+1. Recreate the parent folder, which the removals also take away: `mkdir -p ~/personal_projects/balatro_rl/jobs/round29`.
+2. Link the archived outs (the same bytes, sha256-checked):
+   `ln -s ~/personal_projects/balatro_rl/archive/round29/out ~/personal_projects/balatro_rl/jobs/round29/out`.
+3. Recreate the lists checkout at the commit `progress.tsv` was written against:
+   `git worktree add --detach ~/.t3/worktrees/balatro_rl/round29-sched 0777730e7`. Its
+   `notes/decisions/rust_port/round29/stageB/lists/` is byte-identical to the committed folder. At any other commit,
+   check the list and receipt sha256 against `progress.tsv` and `readoutB.json` before use.
+
+Reproducing the statistics from the committed pairs (`round29_record.py check`) needs none of these paths. The record
+needs no workaround:
 `scripts/round29_record.py build --raw ~/personal_projects/balatro_rl/archive/round29/out` (its default `--raw` is the
 job folder), and `check` reads only git.
 
