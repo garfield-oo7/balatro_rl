@@ -1,0 +1,76 @@
+# Round 29 decision-trail audit (show-me-your-work, 23 Nov 2026 about 04:10 SGT)
+
+Audited by the close-out child (Opus 5.5, high) on branch `round29-closeout`. Trail: the Round 29 rows of
+`notes/decisions/jackdaw_rust_upgrade_campaign.tsv`, lines 991-1031 (2026-11-21T09:19:53Z to 2026-11-22T19:49:44Z),
+plus this run's four rows (lines 1032-1035). Lines 1008-1010 and 1028 belong to the shop26 Stage C planning thread
+and 1024 to the external audit. They were checked for evidence only.
+
+Method: every evidence pointer was resolved against the committed files, the Linux and Mac job folders and the new
+archives. Every commit named in a row exists. The numbers in the result rows were checked against the committed
+readouts. The Stage B numbers were also checked against `data/round29_lhf_980000/pairs.csv`, rebuilt from the raw
+outs. This audit cannot read the Round 29 thread's own transcript. It lives in another workspace's session folder,
+so this note checks the rows against files, not against what the thread did turn by turn.
+
+## What was checked
+
+| Rows | Claim | Evidence checked | Result |
+|---|---|---|---|
+| 993-996 | Facts, plan council r1-r3, freeze | `round29/facts/*`, `advisor/round29_plan_{sol,opus}_r{1,2,3}.md`, `round29_plan.md` sha256 e7e6a836… | resolves; plan hash equals the freeze row |
+| 997-1003, 1011 | Build, three Sol code reviews, three fix rounds, fix round 3 verified | `round29/build_report.md`, `advisor/round29_code_review_sol{,_r2,_r3}.md`, commits 487a87596, 8646ea922, 1aa10cba1, d0421c937, 85d617d2a, 639bb361c, 59c6e77fe, e1bb69cf9 | resolves; plan section 11 allows at most three review rounds |
+| 1007 | Amendment A1, all Stage B chunks on the Mac | the row; `readoutB.json` `chunks` (every machine `mac`, `reassignments` empty) | consistent |
+| 1012, 1015 | Smoke started 16:14Z, smoke PASS | `round29/smoke/smoke.json` (status PASS, seven gates true); status files in both archives | resolves |
+| 1016-1017 | Stage A launched, GO, sizing N 1,000 | `round29/stageA/stageA.json` (PASS; P +0.0994 [+0.0502, +0.1487], sd 0.6154; exposure 217/226, 223/231, 228/240; wins 2/1, 3/1, 2/0; Delta1 -0.0674), `sizing.json` sha256 1384bb0d…, N 1,000, floor 181 | matches |
+| 1018-1020 | Schedule committed, Stage B first launch, B00 check PASS | `round29/stageB/chunks.tsv` sha256 41a14432… (= readout `schedule_sha256`), `lists/B00_chunk.txt` | matches |
+| 1021-1025 | Two pauses and two resumes | `stageB_status.txt` (Mac only: Mac `archive/round29/out/`, Linux `~/balatro_backup/from_mac/round29/out/`) | resolves; the pauses stopped control jobs only (council Opus r1, recounted 150 unique games in B11 and B16) |
+| 1026 | Verdict HELPS, P, wins, exposure, Delta1, first F by boss | `readoutB.json` sha256 d99bef1c…, receipt d6ac05f9…; `round29_record.py check` | matches to 1e-12; all 40 chunk checks PASS, none FAIL |
+| 1027 | Council PASS | `advisor/round29_verdict_{sol,opus}_r1.md`, both AGREE | resolves |
+| 1029-1031 | Panel launched, secondaries, panel row | `round29/stageB/secondaries.{md,json}`, `round29/panel/panel_check.json` (PASS, 900 games, results 57781a4d…), `data/jackdaw_0.2.3/eval_summary.csv` | matches, except one sum (below) |
+| 1032-1035 | This run: start, correction, write-up, close-out | commits 06adb286d, 401de4c45, 2bfb6e29f; `round29/retention.md`; archives' `sha256.txt` | resolves |
+
+## Corrections made (append-only)
+
+- **Line 1031** gives LH2RR78AOa4's panel wins as "7 / 8 / 13 = 27 of 900 (3.0%)". The sum is 28 (3.1%), as entry 66
+  and `eval_summary.csv` say. Superseded by the correction row at line 1033. The thread's brief to this child repeated
+  the 27. Entry 68 and the README row use 28.
+
+## Gaps found (not corrected by a row; they are not wrong claims)
+
+- **Lines 1004 and 1006 have an empty evidence cell.** Line 1004 records an owner message and line 1006 a thread
+  launch. The owner's words are quoted in the decision cell, and the shop26 thread is named, so the claims can be
+  traced. No pointer resolves them.
+- **Lines 1015 and 1016 carry later timestamps than when they were written.** Line 1017 says so: they were written at
+  about 17:05Z and stamped 17:25Z and 17:26Z. The Stage A launch was at 17:07:40Z. The order of events is not in doubt.
+- **Status-file evidence lives outside git.** Lines 1012, 1016, 1019 and 1021-1025 and 1029 point at
+  `jobs/round29/out/*_status.txt` and `jobs/round29/logs/stageB_linux_status.txt`. Once the owner approves the
+  removal list, those paths stop resolving. The same files are in `archive/round29/` on the machine that wrote them
+  and in the other machine's `~/balatro_backup/from_*/round29/`. `retention.md` gives the mapping.
+- **`progress.tsv` names the lists and receipts by their `round29-sched` worktree paths**, which are on the removal
+  list. The committed copies in `round29/stageB/lists/` are byte-identical (`diff -rq` against the worktree: no
+  difference), and the readout binds them by sha256.
+
+## Attention
+
+1. **The results page has no Round 29 card.** The Rust card tables live in `scripts/build_results_page.py`, and this
+   child's brief forbids editing `scripts/`. The rebuilt page changes only its date. The card is ready in
+   `round29/results_card.patch`: it applies with `git apply`, the patched script builds, and the card renders. The
+   Round 29 thread applies it or decides otherwise. The page and notebook are not published (branch only, not merged
+   into `main`).
+2. **The wrong win count reached the brief.** Line 1031's "27" came back in the brief as a fact. Entry 68 says the
+   panel tie is 28 against 28, which reads differently from "one more win". Any reply already sent to the owner with
+   "27" needs the same correction.
+3. **Twelve workers on the Mac while `scripts/machine.py` printed 9 (B00) and 10 (panel).** The plan and Round 27 used
+   12. Swap stayed flat in Stage A. It changes wall time only, and entry 68 discloses it. AGENTS.md says to size
+   `--workers` from `machine.py`, so a reader may expect 9 or 10.
+4. **Fix round 3 was checked by the thread, not by a fourth Sol review** (line 1011). That follows plan section 11
+   (at most three rounds, then the smoke at the final code). The smoke, Stage A and every chunk check then passed on
+   that code. The record has no fresh review of the round 3 diff.
+5. **The declared secondaries came after the readout** (line 1030). The plan declared them and the readout left them
+   out, a known deferred item. They are descriptive and do not touch the verdict file. Entry 68 discloses it.
+6. **Steps the Round 29 thread still owns:** the heartbeat deletion and the handoff (protocol steps 7 and 8; the
+   handoff still says "descriptive panel PENDING"), the merge and publication, the results card, and the owner's
+   decision on the removal list. The other Round 29 worktrees (`round29-notes` and the three T3 child worktrees of
+   `round29-stageB`, `round29-panel` and `round29-secondaries`, 4.0 GB each) are not on the list. They are named in
+   `retention.md` for the owner.
+7. **LHF is admitted only on the Round 29 routes.** The pinned code refuses LHF elsewhere, so the next experiment
+   that uses LHF2RR78AOa4 as its control needs its own admission (the handoff says so; the shop26 Stage C draft
+   already names LHF2RR78AOa4).
