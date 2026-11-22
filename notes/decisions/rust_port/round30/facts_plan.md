@@ -1,76 +1,130 @@
-# Round 30 Stage F: facts plan and go-forward rule (DRAFT v1, not frozen)
+# Round 30 Stage F: facts plan and go-forward rule (DRAFT v2, not frozen)
 
 Written 23 Nov 2026 by the Round 30 thread, from the lever council PASS r2
-(`advisor/round30_lever_{sol,opus}_r2.md`; campaign log row "Round 30 lever council PASS r2"). This plan is frozen
-(sha256 and a log row) after a Sol + Opus plan council and **before any F1, F2 or Track S output is read**. Every later
-change is a dated amendment row written before it takes effect.
+(`advisor/round30_lever_{sol,opus}_r2.md`). v2 applies the plan council r1 blocking items (Sol S1-S4 and Opus B1-B3,
+`advisor/round30_factsplan_{sol,opus}_r1.md`) and their should-fix items; the change list is in section 7. This plan
+is frozen (sha256 and a log row) after the Sol + Opus plan council and **before any F1, F2, F4 or Track S output is
+read**. Every later change is a dated amendment row written before it takes effect.
 
 ## 0. What Round 30 is
 
-**DC** is a scripted test-time rule. It buys the Director's Cut voucher ($10) when the shop offers it, then uses the
-voucher's $10 boss reroll at Ante 8 when the boss shown is on a frozen list of deadly bosses. The arm is LHF2RR78DCAOa4
-against the baseline LHF2RR78AOa4 (the three shop13c finals, obs v2, greedy). Everything else, AO included, is
-unchanged. Stage F decides from records and engine probes whether DC is worth a spent-deal Stage A. It plays no agent
-game that counts as evidence. A short Track S traces the Ante 7-8 losses in parallel.
+**DC** is a scripted test-time rule. It buys the Director's Cut voucher ($10) when the shop offers it and the agent
+keeps $25 after paying, then uses the voucher's $10 boss reroll at the Ante 8 Boss blind select when the boss shown is
+on a frozen list of deadly bosses. The arm is LHF2RR78DCAOa4 against the baseline LHF2RR78AOa4 (the three shop13c
+finals, obs v2, greedy). Everything else, AO included, is unchanged; the arm never buys Retcon. Stage F decides from
+records and engine probes whether DC is worth a spent-deal Stage A. It plays no agent game that counts as evidence.
+A short Track S traces the Ante 7-8 losses in parallel.
 
 Why DC: the deal fixes which boss a game meets (Round 29 boss list, 6,239 of 6,239 agree), and Ante 8 Boss win rates
 differ widely by boss. In the 3,000 LHF-world Stage B games: Verdant Leaf 40/71, Cerulean Bell 36/58, Crimson Heart
 16/74, Amber Acorn 10/78, Violet Vessel 3/60 (Sol r2 and Opus r2 recomputed; the thread reproduced the control-world
-table, Leaf 38/57, Bell 35/55, Heart 16/62, Acorn 12/71, Vessel 3/55). The council's sizing target is **+0.5 points of
-win rate** (Opus r2 central +0.45, range +0.3 to +0.6). How often a game owns Director's Cut is not measured; F1
-measures it.
+table). The council's sizing target is **+0.5 points of win rate** (Opus r2 central +0.45, range +0.3 to +0.6). How
+often a game owns Director's Cut is not measured; F1 and F4 measure it.
+
+**Disclosure.** While checking premises, the Opus plan seat read the shop19 probe records (the F1 validation block,
+932000-932299, below) and reported Director's Cut in 109 of 1,800 (deal, ante) cells seen, on 93 of 300 deals, at
+the antes those games reached. This is the validation block, not the candidate block, and no gate below reads it.
 
 ## 1. What "no games" means here
 
 - Allowed: reading archived records; building no-play lists by stepping the engine without an agent (as
-  `scripts/boss_list.py` does); one-deal engine path probes (F2) on a deal outside every verdict and reserved block.
-  Probes are mechanism checks, never evidence for or against DC.
-- Not allowed in Stage F: any agent game under a DC rule, any game on a candidate fresh block, any training.
+  `scripts/boss_list.py` does); engine-level probes on one deal outside every verdict and reserved block. Probes are
+  mechanism checks, never evidence for or against DC.
+- Not allowed in Stage F: any agent game under a DC rule, any game on the candidate block, any training, any change
+  to `native/` or to a frozen route, arm or baseline file.
 
 ## 2. Track D: DC feasibility
 
-**F1. The no-play voucher list.** For each deal and Antes 1-8, the voucher each ante's shop offers when no voucher is
-redeemed, no blind is skipped and no Voucher Tag fires. Two independent methods, as for the boss list: the engine's
-own draw (`jackdaw-core/src/pools.rs`, the `Voucher<ante>` key and its `_resample` key) and a replica from the seed
-string. Built for 980000-980999 (spent; joins to the Round 29 records) and for one candidate fresh block of at least
-3,000 deals, chosen by the same unused-block scan as `round29/facts/data_facts.py` and recorded unreserved (the DC plan
-reserves it at its freeze).
-- **Validation (must be exact).** Against the shop19 money-facts probe records on the Mac,
-  `~/personal_projects/balatro_rl/archive/jru/shop19_work/money/full2/games/*.json.gz` (shop13c_s1-s3+ov2, arm AO,
-  deals 932000-932299, 900 games; each game's `probe` lists every shop visit's offers, vouchers included). Every
-  (deal, ante) a probe game reached must match the list in both methods. Any mismatch: DC stops at F1 until explained.
-- **Assumption checks**, each reported with its count: (a) no RedeemVoucher row in the 3,000 Round 29 Stage B control
-  games and the 1,282 LHF games (the recorder logs every selected shop action; `rust_scripted_shop.py` event
-  recorder and its RedeemVoucher mapping); (b) no skipped blind; (c) no Voucher Tag taken. A count above zero is
-  reported and the list marked inexact for those games.
-- **Ownership estimate.** Join F1's offers on 980000-980999 to each LHF-world game's recorded cash at its shop visits
-  of the offering ante. DC is owned by the Ante 8 Boss when some visit in an ante that offered it had at least
-  **$35** (the $10 price keeps RR78's $25 floor). Report also the $10 version, descriptive only.
+**Definitions.** "Ante" of a shop visit is `round_resets.ante` at that visit (as shop19's `money.md` defines it). Ante
+k's voucher is the one in the shop during Ante k (drawn at the end of the Ante k-1 Boss, or at the run start for
+k = 1); a DC bought in an Ante 8 shop can be used at the Ante 8 Boss select. "Visit entry" is the first shop state of a
+visit, where the recorder writes `visits[].dollars_in`.
 
-**F2. The RerollBoss path.** On one probe deal outside every verdict and reserved block, through the production route
-the DC arm would use (the panel controller, not `compat_env.py`, which skips action type 21):
-1. RerollBoss is not legal without Director's Cut or Retcon, and is legal with Director's Cut at blind select.
-2. $10 is debited exactly once; a second reroll in the same ante is not legal (`boss_rerolled`).
-3. The new boss comes from `get_new_boss` (least used, `'boss'` stream; `select.rs:122-129, 161-201`).
-4. The new boss shows in obs v2 and in the blind recorder's row for that blind (`blind_key`, target).
-5. Each step is cited line by line against the game's Lua (`button_callbacks.lua:2718-2797`,
-   `common_events.lua:2338-2383`). The live lockstep vetoes RerollBoss (`jackdaw docs/live.md:261`), so this check is
-   engine against Lua source, disclosed as such.
-6. Every reader of the no-play boss list (the LHF admission and screens, the round29 check gates, `boss_list.py
-   --check`) is listed with what a rerolled Ante 8 boss does to it. A reader that would mis-gate a rerolled game is
-   recorded as a build item for the DC plan, not a stop.
+**F1. The no-play voucher list.**
+- *Content.* For each deal and Antes 1-8, the voucher in the shop when no voucher is redeemed, no blind is skipped and
+  no Voucher Tag fires. Two independent methods, as for the boss list: (i) the engine's own draw (`jackdaw-core`
+  `pools.rs` draw with the `Voucher<ante>` key and its numbered `_resample` keys, at reset and at `end_round_final`),
+  and (ii) a replica from the seed string, which must model the pool's prerequisites and its exclusion of a voucher
+  already in the shop (`pools.rs:238-244`). Record the engine provenance of each method (crate commit; wheel sha256)
+  and of the validation records (jackdaw 0.2.3 macOS wheel, sha256 cded1ff5...).
+- *Blocks.* (a) 932000-932299 (validation); (b) 980000-980999 (spent; joins to the Round 29 records); (c) the
+  **candidate block 983000-985999** (3,000 deals). Before F1 runs, a pre-read check confirms (c) is unplayed: no
+  data, run folder, archive or campaign-log row on either machine names a deal in it as played or reserved (the
+  `round29/facts/data_facts.py` scan method). If any is, (c) becomes 953000-955999, checked the same way; if both
+  fail, F1 stops and the plan is amended. The block is recorded unreserved; the DC plan reserves it at its freeze.
+- *Validity (all must hold, else F1 FAILS).*
+  1. Engine and replica agree on every (deal, ante) of all three blocks.
+  2. Against the shop19 money-facts probe records on the Mac,
+     `~/personal_projects/balatro_rl/archive/jru/shop19_work/money/full2/games/*.json.gz` (shop13c_s1-s3+ov2, arm AO,
+     900 games; each game's `probe` has one row per shop step, with the shop's offers): for every recorded shop visit,
+     the voucher at visit entry equals the list for its (deal, ante). A missing or unreadable record, or any mismatch,
+     is a failure. Report the cells checked per ante (the late antes rest on few cells: the probe games reached Ante
+     7 on about 96 deals and Ante 8 on about 45).
+  3. In the 3,000 Round 29 Stage B control games and 1,282 LHF games: zero RedeemVoucher events and zero skipped
+     blinds (non-contiguous blind sequences). Whether a Voucher Tag fired cannot be read from those records; it is
+     reported as "not established" and becomes a live check in the Stage A plan (offers, skips, tags and redemptions
+     logged in both arms).
+  After an F1 failure, DC resumes only through a dated amendment that explains the cause and an exact re-validation of
+  the rebuilt list.
+- *Share.* The share of candidate-block deals where Director's Cut is offered at some Ante 1-8.
+
+**F2. The RerollBoss path, at engine level.** No production route can issue RerollBoss today: the native action
+table drops action type 21 (`native/crates/balatro_native/src/table.rs:33-34, 144-146`; `compat_env.py` likewise), and
+the scripted rules act only by table index. So items 1-5 run on a jackdaw `Game` for one probe deal outside every
+verdict and reserved block, put into state by a snapshot edit (as `boss_list.py`'s engine method does), with action
+type 21 checked against jackdaw-env's own mask and step:
+1. RerollBoss is refused without Director's Cut, and refused with Director's Cut but less than $10; it is legal with
+   Director's Cut and at least $10 at blind select with the Boss on deck.
+2. A real offered Director's Cut is redeemed through RedeemVoucher: ownership set, $10 debited once.
+3. The reroll debits $10 exactly once, sets `boss_rerolled`, and a second reroll in the same ante is refused.
+4. The new boss is the next least-used eligible showdown boss drawn from the shared `'boss'` stream
+   (`select.rs:110-129, 161-201`), and the upcoming boss shown at blind select changes to it.
+5. Each step is cited line by line against the game's Lua: `button_callbacks.lua` 2784-2798 (button gate) and
+   2800-2853 (reroll body), and `common_events.lua` 2338-2383 (`get_new_boss`). The live lockstep vetoes RerollBoss
+   (jackdaw `docs/live.md:261`), so this is engine against Lua source, disclosed as such.
 Any failure of items 1-5: DC stops at F2.
+
+Recorded for the DC plan, not F2 failures:
+6. **Build item: a scripted-only RerollBoss route** (never in the network's mask; the greedy policy's table and mask
+   unchanged), with normal step accounting, cache refresh and recording. It changes `native/`, so it needs the
+   clean-clone regression. Its smoke checks, at Ante 8 with the Boss on deck: the shown boss changes at blind select;
+   after selecting it the blind recorder has the new `blind_key` and its normal target; obs v2's blind-effect block
+   (boss flag, mult, debuffs; `observation.rs:723-736`; obs v2 has no boss-key channel) matches the new boss.
+7. **Readers.** Every reader of the no-play boss list (LHF admission and screens, the round29 check gates,
+   `boss_list.py --check`) and of the live boss (`Valuation.target = boss_target(raw)`, `rust_scripted_shop.py:575`,
+   read by the shop valuations at `:769` and `:807`) is listed with what a rerolled Ante 8 boss does to it. The Ante 8
+   shops value against the boss shown before the reroll.
+8. **Owned-voucher input (descriptive).** Obs v2 sets one bit per owned voucher (`observation.rs:714-721`, global
+   [90:122]); the network has likely never seen it set. On a sample of recorded decision states, count how often each
+   copy's greedy action changes when the Director's Cut bit is set. The DC plan decides whether the bit stays visible,
+   and says why.
 
 **F3. The deadly list, frozen here.** Ante 8 only: **Violet Vessel, Amber Acorn, Crimson Heart**. Source: Round 27
 (966000-966599) and Round 29 Stage B (980000-980999) records; the 300-deal panel is never used to pick or tune the
 list. Wall, Needle and Water at Antes 5-7 are out: a reroll there advances the shared `'boss'` stream and re-draws
-every later boss, the Ante 8 one included (`rng.rs` `seed()`, `select.rs` `get_new_boss`), which breaks the deal-fixed
-Ante 8 comparison and spends $10 while shops still follow. Re-adding them needs its own amendment and council.
+every later boss, the Ante 8 one included, which breaks the deal-fixed Ante 8 comparison and spends $10 while shops
+still follow. Re-adding them needs its own amendment and council. The reroll happens once, at the Ante 8 Boss blind
+select after the last Ante 8 shop.
 
-**F4. Headroom (Sol's gate quantity).** Gross Ante 8 headroom on 980000-980999, LHF world, in points of win rate:
-(100 / 3,000) x the sum over games that reach the Ante 8 Boss facing a listed boss and own DC under F1's $35 rule, of
-(that boss's loss rate minus the mean loss rate of the four other showdown bosses), the rates taken from the Round 27
-and Round 29 Stage B LHF-world pools. In-sample; reported beside the held-out Round 27 version.
+**F4. Headroom (the gate quantity), exact definition.**
+- *World.* The Round 29 Stage B LHF world on 980000-980999: the played LHF game where Round 29 played one, else the
+  named control fill (`data/round29_lhf_980000/README.md`). 3,000 games, all in the denominator.
+- *Purchase.* A game buys DC at the entry of the first shop visit in an ante whose F1 voucher is Director's Cut with
+  `dollars_in` at least $35. A game with a missing visit or blind record counts as not buying (counted and reported).
+- *Reroll.* A buying game rerolls when it reaches the Ante 8 Boss, the boss is on the F3 list, and its recorded cash
+  at that blind's entry (`blinds[].entry_dollars`) is at least $20 (the $10 reroll plus the $10 the purchase removed
+  from the baseline path).
+- *Value per reroll.* The listed boss's loss rate minus the equal-weighted mean loss rate of the four other showdown
+  bosses (the engine draws uniformly among the least used; at Ante 8 the current boss is the only one used).
+- *Two versions.* (a) in-sample: boss loss rates estimated in the same LHF world; (b) cross-block sensitivity: boss
+  loss rates from the Round 27 LH2RR78AOa4 games on 966000-966599, applied to the same Round 29 exposure set (Round 27
+  has no LHF world and helped pick the list, so it is a sensitivity, not held-out).
+- *Gate value* = the **smaller** of (a) and (b), in points of win rate: 100 x (sum of the value per reroll over
+  rerolling games) / 3,000, unrounded.
+- *Report* purchase-qualified and reroll-qualified counts by copy, boss and purchase ante; the predicted rerolls per
+  copy (used by the Stage A stop rule); the share of games that buy at any ante (they carry the purchase cost and the
+  divergence noise); and, descriptively, the $10-buy version.
+- F4 is a gross scenario under baseline play: it ignores the purchase's cost and any change in play after it.
 
 ## 3. Track S: the bounded Ante 7-8 trace (Linux, at most one working day)
 
@@ -79,38 +133,77 @@ Big Blind and Ante 8 losses with clears in the denominator; entry hands, discard
 highest hand score against the target; the preceding Ante 6-7 shop decisions with their recorded RR evaluations.
 Unknowns (no offer menu, no pre-action snapshot) are counted, not guessed. It is a description, not a cause.
 
+**Candidate rule (mechanical).** Track S names a Round 31 candidate only if all hold:
+1. one executable public trigger (a condition the rule can read at decision time) and one action, both defined in
+   writing;
+2. its observed opportunities counted per copy over all 3,000 games of the named world, with the count of games where
+   the records cannot tell stated separately; the trigger occurs in all three copies;
+3. a conservative estimate E (points of win rate) = 100 x (observed opportunities in losses x an assumed extra-clear
+   fraction f, stated with its basis, x the win rate observed downstream of the same blind's clears in the same world,
+   minus observed opportunities in clears x f x that same win rate) / 3,000;
+4. E is at least +0.3 points, and a 1,000-deal block would resolve E at 80% power by the sizing in
+   `advisor/round30_lever_sol_r1.md`.
+A Sol + Opus council judges the basis of f before the candidate advances. Otherwise Track S closes as a facts note for
+shop26 Stage C and the learning lane.
+
 ## 4. Go-forward rule (frozen with this plan)
 
 1. **DC goes to a Stage A plan** (spent deals 980000-980999 reused as the control after an identity check on the new
    route; its own plan council and freeze) when all hold:
-   - F1 validation exact; F1 assumption counts reported;
+   - F1 validity 1-3 hold;
    - Director's Cut offered at some Ante 1-8 on at least **25%** of the candidate block's deals;
-   - F4 headroom at least **+0.3 points** under the $35 rule;
+   - the F4 gate value is at least **+0.3 points**;
    - F2 items 1-5 pass;
    - the honesty ruling recorded (done: Sol r2, Opus r2, five conditions in `round30_lever_opus_r2.md`) and the owner
-     told in plain words (the thread's reply of 23 Nov).
+     told in plain words (the thread's reply of 23 Nov 2026).
    DC does not wait for Track S.
-2. **Defaults the Stage A plan starts from** (its council may change them, with reasons logged): at most 4 active Mac
-   hours; stop if fewer than 30 rerolls per copy, or if the 95% upper end of the paired blinds difference through
-   Ante 4 is below zero, or if the measured spread and timing cannot give 80% power for +0.5 points within 16 active
-   Mac hours of fresh play (Sol r2; Opus r2's 30-hour ceiling is on record as the alternative). Primary of any fresh
-   test: the deal-paired win difference, the mean of the three copy differences per deal, interval across deals; wins
-   by final boss with rerolled games shown separately; never buys Retcon; AO in both arms; a Round 30 LHF admission.
-3. **Track S yields a Round 31 candidate** only for a public-trigger action that recurs in all three copies with
-   exposure times plausible effect of at least +0.3 points inside about 1,000 deals. Otherwise it closes as a facts note
-   for shop26 Stage C and the learning lane.
-4. **If DC stops** at F1, F2 or F4, Round 30 closes with its facts and the Mac time goes to a Track S candidate that
-   passed rule 3, else back to shop26 Stage C.
+2. **Defaults the Stage A plan starts from** (its council may change them, with reasons logged):
+   - at most 4 active Mac hours;
+   - stop if any copy rerolls fewer than half the count F4 predicts for that copy on the Stage A deals, or zero times;
+   - stop if the 95% upper end of the paired difference in blinds beaten before the Ante 8 Boss (0-23) is below zero;
+   - stop if the measured deal-level spread and timing cannot give 80% power, at the smaller of +0.5 points and the F4
+     gate value, within 16 active Mac hours of fresh play (Sol r2; Opus r2's 30-hour ceiling is on record);
+   - carried requirements: archive replay identity on a sample of the new control route; treatment prefix identity up
+     to the first DC purchase; full identity on a random sample of screened-out deals played in both arms (or the
+     unscreened paired test priced under the same budget); population weights restored for screened zeros; deals with
+     a DC offer and an unlisted boss included, to measure the purchase cost; live logging of offers, skips, tags and
+     redemptions; RedeemVoucher on `v_retcon` masked in the DC arm (Retcon enters the pool once DC is redeemed);
+     purchase ante, post-purchase cash, interest and later RR opportunities reported; both the original and the
+     selected Ante 8 boss and the reroll step logged; the boss-list diagnostic allows the logged Ante 8 substitution
+     while the progression, target and win-accounting gates stay; a Round 30 LHF admission; AO in both arms.
+   - Primary of any fresh test: the deal-paired win difference, the mean of the three copy differences per deal,
+     interval across deals; wins by final boss with rerolled games shown separately.
+3. **Track S** advances a Round 31 candidate only by section 3's rule.
+4. **If DC stops** at F1 (validity, or a share below 25%), F2 or F4, Round 30 closes with its facts and the Mac time
+   goes to a Track S candidate that passed section 3, else back to shop26 Stage C.
 
 ## 5. Costs, machines, storage
 
 Linux only; no Mac games. F1 lists: minutes per 1,000 deals (the boss list's method). F2: one probe deal. Track S: at
-most one working day. Reading the shop19 probe records needs the 36 Mac files copied to Linux by explicit list with
-sha256 (about 3.6 MB), or the check run on the Mac by ssh (a read, not a training or evaluation job). Disk: under
-100 MB of lists and readouts, all in git except copies of archived records under `/tmp` or the job folder.
+most one working day. The shop19 probe records (36 files, about 3.6 MB) are copied to Linux by explicit list with
+sha256, or the check runs on the Mac by ssh (a read, not a training or evaluation job). Disk: under 100 MB of lists
+and readouts, in git, except copies of archived records under the job folder.
 
 ## 6. Build
 
 Code (F1 lists, F2 probe, F4 and Track S readouts) is written on branch `round30` by Opus 5.5 high children under
-pstack poteto-mode, with tests for the list methods and the probe. No change to any frozen route, existing arm or
-baseline file. Outputs under `notes/decisions/rust_port/round30/facts/`.
+pstack poteto-mode, with tests for the list methods and the probe. No change to `native/`, any frozen route, existing
+arm or baseline file. Outputs under `notes/decisions/rust_port/round30/facts/`.
+
+## 7. Changes from v1 (plan council r1)
+
+- F1: fixed candidate block 983000-985999 with a pre-read unplayed check and a fallback (Sol S1); validation block
+  932000-932299 added to the build list, cells per ante reported, every check a pass/fail, Voucher Tag "not
+  established" and carried live (Sol S1; Opus should-fix 1, 5); "ante" defined; engine provenance recorded; replica
+  models the in-shop exclusion (Opus should-fix 2-4); share below 25% is an F1 stop (Sol S1).
+- F2: engine level, since no production route has RerollBoss; the scripted-only route is a DC-plan build item with a
+  smoke, not an F2 failure (Opus B1, Sol S2); cash refusal, real DC redemption, Lua lines 2784-2798 and 2800-2853;
+  obs v2 checked through the blind-effect block (Sol S2, Opus should-fix 6); live-boss readers; owned-voucher bit
+  check (Opus should-fix 6, 7).
+- F4: one world, purchase at visit entry with $35, reroll needs $20 at Ante 8 Boss entry, equal-weighted
+  replacements, the smaller of in-sample and the Round 27 cross-block sensitivity gates, per-copy predicted rerolls
+  (Sol S3, Opus B3).
+- Stage A defaults: reroll stop at half of F4's prediction (Opus B2); harm on blinds before the Ante 8 Boss; power at
+  the smaller of +0.5 and F4; Retcon masked; screen-negative sampling and the other carried items (Sol should-fix,
+  Opus should-fix 8-11).
+- Track S: a mechanical candidate rule with a named estimate, judged by a council (Sol S4, Opus should-fix 12).
