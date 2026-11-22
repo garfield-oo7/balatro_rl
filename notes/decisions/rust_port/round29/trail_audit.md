@@ -44,9 +44,23 @@ so this note checks the rows against files, not against what the thread did turn
   `jobs/round29/out/*_status.txt` and `jobs/round29/logs/stageB_linux_status.txt`. Once the owner approves the
   removal list, those paths stop resolving. The same files are in `archive/round29/` on the machine that wrote them
   and in the other machine's `~/balatro_backup/from_*/round29/`. `retention.md` gives the mapping.
+- **This run's four rows share one timestamp (2026-11-22T20:06:23Z).** The log helper stamps the time of writing,
+  and all four were written together after the work (the run started at about 19:50Z; the first commits were at
+  20:01Z). Commit times give the order.
 - **`progress.tsv` names the lists and receipts by their `round29-sched` worktree paths**, which are on the removal
   list. The committed copies in `round29/stageB/lists/` are byte-identical (`diff -rq` against the worktree: no
   difference), and the readout binds them by sha256.
+
+## Independent review
+
+A fresh Opus 5.5 (high) reviewer that did not do the work read the trail, this run's transcript and the outputs, and
+spot-checked the numbers (it reran `round29_record.py check` and recomputed the failure-analysis counts, the panel
+comparison and the archive counts): no high flags, 2 medium, 7 low. Taken: the panel "74 deals" corrected to 77
+deals with a differing game (74 have a non-zero copy mean); the headline's "deaths at Antes 6-8" reworded (Ante 6
+deaths fall, 936 to 900); Stage A's `machine.py` 8 added to the worker disclosure; the panel's two builds disclosed
+(the 540 panel games LHF never touched are identical in blinds, steps and result, rechecked here); the post-removal
+rerun workaround added to retention.md; the four sha256 lists committed in `notes/decisions/disk/backup/round29/`;
+the shared timestamp of this run's rows noted above. Not taken here: its medium flag M1, below.
 
 ## Attention
 
@@ -58,7 +72,7 @@ so this note checks the rows against files, not against what the thread did turn
 2. **The wrong win count reached the brief.** Line 1031's "27" came back in the brief as a fact. Entry 68 says the
    panel tie is 28 against 28, which reads differently from "one more win". Any reply already sent to the owner with
    "27" needs the same correction.
-3. **Twelve workers on the Mac while `scripts/machine.py` printed 9 (B00) and 10 (panel).** The plan and Round 27 used
+3. **Twelve workers on the Mac while `scripts/machine.py` printed 8 (Stage A), 9 (B00) and 10 (panel).** The plan and Round 27 used
    12. Swap stayed flat in Stage A. It changes wall time only, and entry 68 discloses it. AGENTS.md says to size
    `--workers` from `machine.py`, so a reader may expect 9 or 10.
 4. **Fix round 3 was checked by the thread, not by a fourth Sol review** (line 1011). That follows plan section 11
@@ -71,6 +85,13 @@ so this note checks the rows against files, not against what the thread did turn
    decision on the removal list. The other Round 29 worktrees (`round29-notes` and the three T3 child worktrees of
    `round29-stageB`, `round29-panel` and `round29-secondaries`, 4.0 GB each) are not on the list. They are named in
    `retention.md` for the owner.
-7. **LHF is admitted only on the Round 29 routes.** The pinned code refuses LHF elsewhere, so the next experiment
+7. **The independent trail review was an Opus seat, not Sol.** AGENTS.md asks for a fresh GPT-6.2-Sol reviewer for
+   close-outs and independent reviews, and Round 27 and shop25 used one (`advisor/round27_trail_review_sol.md`,
+   `advisor/shop25_trail_review_sol.md`). This child cannot start a Sol review (T3 child rules), so the Round 29
+   thread should run one, or log why not.
+8. **After the removals `round29_check.py stage-b` cannot rerun as is.** `progress.tsv` is hash-bound and names the
+   job and `round29-sched` paths. `retention.md` gives the workaround (recreate the old paths from the archive and a
+   checkout); the record itself rebuilds from the archive.
+9. **LHF is admitted only on the Round 29 routes.** The pinned code refuses LHF elsewhere, so the next experiment
    that uses LHF2RR78AOa4 as its control needs its own admission (the handoff says so; the shop26 Stage C draft
    already names LHF2RR78AOa4).

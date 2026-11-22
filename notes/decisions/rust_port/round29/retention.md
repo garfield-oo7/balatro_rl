@@ -66,6 +66,20 @@ the same files under `archive/round29/`.
 
 ## Removal request (needs Agam's approval)
 
+**Before approving: what stops working after the removals.** `round29/stageB/progress.tsv` names the outs by their
+absolute `jobs/round29/out/...` paths and the lists and receipts by their `round29-sched` paths, and the readout binds
+that table by sha256 (`inputs.chunks_tsv_sha256` a8f804d3), so it cannot be edited to point elsewhere. After the
+removals, `round29_check.py stage-b` (and `chunk`) no longer find their inputs. To rerun them later, recreate the old
+paths first: `ln -s ~/personal_projects/balatro_rl/archive/round29/out ~/personal_projects/balatro_rl/jobs/round29/out`
+(the same bytes, sha256-checked), and for the lists a checkout of `origin/jackdaw-rust-upgrade` at
+`~/.t3/worktrees/balatro_rl/round29-sched` (the committed lists are byte-identical). The record needs no workaround:
+`scripts/round29_record.py build --raw ~/personal_projects/balatro_rl/archive/round29/out` (its default `--raw` is the
+job folder), and `check` reads only git.
+
+The four sha256 lists (both archives and both second copies) are also committed in
+`notes/decisions/disk/backup/round29/` (`linux_archive.sha256`, `mac_archive.sha256`, `from_mac.sha256`,
+`from_linux.sha256`), the folder AGENTS.md says to check before any removal.
+
 Nothing below is a last copy. Each row names where the second copy lives. Checked 23 Nov about 04:00 SGT, after a
 `git fetch`. No Round 29 systemd unit or process is running on Linux, and no panel process on the Mac.
 
