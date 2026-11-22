@@ -21,6 +21,8 @@ section 12.
 - 21 Nov 23:25 SGT: planning only until frozen and reviewed; delete nothing without Agam's path-list approval
   (including `jobs/shop26/run/out`); Sol work on `gpt-6.2-sol`; jobs on the Mac when idle and on charge, Linux as
   identity partner or fallback; coordinate Mac time with Round 29 through the campaign log and the handoff.
+- Baseline note (23 Nov): LHF2RR78AOa4 is the project baseline (Round 29). C1 and C2 compare inside shop26 (P against
+  O and OT, all under the same reorder, no LH or RR), so the baseline change does not alter them; it changes section 10.
 - 19 Nov: 0a (order in training as a free scripted reorder), 0c (goal: the agent learns the value of copy jokers,
   buying included; "the main priority now"), 0e-0g (his Blueprint habits), round 1 (plan v4 approved, all stages).
 
@@ -168,7 +170,7 @@ unspent block until the count is met. The council fixes the count, the block and
 - Training: the Mac only (section 3). Evaluation: the Mac when idle and on charge; Linux as fallback and as the
   identity partner for the evaluation arms (a short Linux-Mac identity on a few deals before Linux plays any counted
   game). Every launch logs `ssh mac uptime` and `pmset -g batt`.
-- Round 29 needs about 21-36 Mac hours (ceiling about 45) and expects to launch first. Stage C needs about two days of
+- Round 29's Stage B is done (HELPS, 23 Nov); its descriptive panel holds the Mac for about 3 hours once it launches. Stage C needs about two days of
   build before any job. The two take the Mac in turn: each launch writes a `mac-claim` row in the campaign log, and
   neither thread starts a Mac job while the other's claim is open. Never stop the other's job.
 - Estimated Stage C cost on the Mac: C1 training about 1.5-1.8 h (more for AO2 lanes), C1 evaluation about 1.1-1.9 h per
@@ -191,8 +193,13 @@ originals, so it waits for the owner's approval with a path list, at Stage C's c
 Owner: "AO2 is NOT going into the baseline until that test passes." It gets its own pre-registration
 (`shop26/stageC/ao2_vs_ao_baseline.md`, to draft), frozen on its own, so it neither blocks C1 nor waits for it. Facts
 that shape it:
-- No `LH2RR78AO2a4` arm exists. RR's estimator scores boards in AO v1's order, so in such an arm RR would rank trades
-  in a different order from the one AO2 plays (code_facts 5). The arm needs code and a decision on RR's order.
+- **The current baseline is LHF2RR78AOa4** (Round 29 HELPS, council PASS r1, d60d5117e; +0.153 blinds per deal
+  [+0.108, +0.197] on 980000-980999; wins 8 gained, 7 lost of 3,000 paired games; panel row pending). It replaced
+  LH2RR78AOa4. The test is therefore **LHF2RR78AOa4 (AO) against LHF2RR78AO2a4 (AO2)**. If another baseline is adopted
+  before this test freezes, the test follows it.
+- No `LHF2RR78AO2a4` arm exists. RR's estimator scores boards in AO v1's order, so in such an arm RR would rank trades
+  in a different order from the one AO2 plays (code_facts 5). The arm needs code and a decision on RR's order. The
+  pinned code admits LHF only on the Round 29 routes, so a fresh LHF evaluation also needs its own admission.
 - AO2 differs from AO only on copier boards: about 2.4% of games hold a copier at a shop exit. Stage B's O2 on those
   games was +0.107 blinds (CI -0.116..+0.331), measured on the AO2 arm **without LH or RR**, so it is not evidence about
   the baseline. Over all games that is about +0.003 blinds: **a blinds gain over all games is probably not resolvable.**
