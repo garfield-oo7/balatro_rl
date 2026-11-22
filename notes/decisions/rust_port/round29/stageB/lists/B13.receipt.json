@@ -1,0 +1,28 @@
+{
+ "binds": {
+  "approval_sha256": "",
+  "chunk_start": 980650,
+  "control_results_sha256": "e93b6a73c361a344170135d30b398f96d13b4be3177d170856c031c9cb362ffe",
+  "list_sha256": "158f3c213d6f998d756bab6e6d49d6619571247a790b300ce3e60a8711e30af6",
+  "machine": "mac",
+  "reassignment_sha256": "",
+  "schedule_sha256": "41a14432df1703e1176b89dd603edaca124cbdbcf96283a7da3903818d61d7bc",
+  "sizing_sha256": "1384bb0d84480a5f592f5949ab243623e58a43e143e90b5accc03d19c8a0ae0c",
+  "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+ },
+ "build_head": "e1bb69cf9237f18d5076ab19dff3e8fbb542cb70",
+ "gate": "chunk-control",
+ "inputs": {
+  "outs": [
+   "e93b6a73c361a344170135d30b398f96d13b4be3177d170856c031c9cb362ffe"
+  ],
+  "sizing": "1384bb0d84480a5f592f5949ab243623e58a43e143e90b5accc03d19c8a0ae0c"
+ },
+ "outs": [
+  "/home/lostcase/personal_projects/balatro_rl/jobs/round29/out/B13_control"
+ ],
+ "report": "/home/lostcase/.t3/worktrees/balatro_rl/round29-sched/notes/decisions/rust_port/round29/stageB/lists/B13.txt",
+ "report_sha256": "158f3c213d6f998d756bab6e6d49d6619571247a790b300ce3e60a8711e30af6",
+ "status": "PASS",
+ "tool": "round29_check receipt"
+}
