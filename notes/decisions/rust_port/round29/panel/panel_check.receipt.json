@@ -1,0 +1,21 @@
+{
+ "binds": {
+  "results_sha256": "57781a4dbee348631ca5b57cc469f4a4d405d36e62a18952a6ad00473e5e0b98",
+  "verdict_sha256": "d99bef1c4e95df8baaf93343b2233f1ddc2964935b025fd83351fcff89ba7e8f"
+ },
+ "build_head": "e1bb69cf9237f18d5076ab19dff3e8fbb542cb70",
+ "gate": "panel",
+ "inputs": {
+  "outs": [
+   "57781a4dbee348631ca5b57cc469f4a4d405d36e62a18952a6ad00473e5e0b98"
+  ],
+  "verdict": "d99bef1c4e95df8baaf93343b2233f1ddc2964935b025fd83351fcff89ba7e8f"
+ },
+ "outs": [
+  "/home/lostcase/personal_projects/balatro_rl/jobs/round29/out/panel_LHF2RR78AOa4"
+ ],
+ "report": "/home/lostcase/.t3/worktrees/balatro_rl/round29-sched/notes/decisions/rust_port/round29/panel/panel_check.json",
+ "report_sha256": "7155c301b96aaa4af40f2bf53e009f453f2da1ac15bd22ac12de8d3dba1ddaca",
+ "status": "PASS",
+ "tool": "round29_check receipt"
+}
