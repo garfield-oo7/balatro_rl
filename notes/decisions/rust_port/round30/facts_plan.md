@@ -1,9 +1,10 @@
-# Round 30 Stage F: facts plan and go-forward rule (DRAFT v3, not frozen)
+# Round 30 Stage F: facts plan and go-forward rule (v3, FROZEN 23 Nov 2026)
 
 Written 23 Nov 2026 by the Round 30 thread, from the lever council PASS r2
 (`advisor/round30_lever_{sol,opus}_r2.md`). v2 applies the plan council r1 blocking items (Sol S1-S4 and Opus B1-B3,
-`advisor/round30_factsplan_{sol,opus}_r1.md`) and their should-fix items; the change list is in section 7. This plan
-is frozen (sha256 and a log row) after the Sol + Opus plan council and **before any F1, F2, F4 or Track S output is
+`advisor/round30_factsplan_{sol,opus}_r1.md`) and their should-fix items; the change list is in section 7. v3 applies
+the r2 items (section 8). Plan council PASS r3 (Sol r3 and Opus r3 AGREE). This plan is frozen (sha256 and a log row)
+after the Sol + Opus plan council and **before any F1, F2, F4 or Track S output is
 read**. Every later change is a dated amendment row written before it takes effect.
 
 ## 0. What Round 30 is
@@ -76,7 +77,7 @@ table drops action type 21 (`native/crates/balatro_native/src/table.rs:33-34, 14
 the scripted rules act only by table index. So items 1-5 run on a jackdaw `Game` for one probe deal outside every
 verdict and reserved block, put into state by a snapshot edit (as `boss_list.py`'s engine method does), with action
 type 21 checked against jackdaw-env's own mask and step:
-1. With no Retcon and `bankrupt_at = 0` (the engine compares cash above the bankruptcy floor, `select.rs:131`):
+1. With no Retcon and `bankrupt_at = 0` (the engine compares cash above the bankruptcy floor, `select.rs:132-134`):
    RerollBoss is refused without Director's Cut, and refused with Director's Cut but less than $10; it is legal with
    Director's Cut and at least $10 at blind select with the Boss on deck.
 2. A real offered Director's Cut is redeemed through RedeemVoucher: ownership set, $10 debited once.
@@ -84,7 +85,8 @@ type 21 checked against jackdaw-env's own mask and step:
 4. The new boss is the next least-used eligible showdown boss drawn from the shared `'boss'` stream
    (`select.rs:110-129, 161-201`), and the upcoming boss shown at blind select changes to it.
 5. Each step is cited line by line against the game's Lua: `button_callbacks.lua` 2784-2798 (button gate) and
-   2800-2853 (reroll body), and `common_events.lua` 2338-2383 (`get_new_boss`). The live lockstep vetoes RerollBoss
+   2800-2853 (reroll body), and `common_events.lua` 2338-2383 (`get_new_boss`). (jackdaw's doc comment on
+   `reroll_boss`, `select.rs:110`, cites 2718-2765; the lines above are the ones checked against the extracted Lua.) The live lockstep vetoes RerollBoss
    (jackdaw `docs/live.md:261`), so this is engine against Lua source, disclosed as such.
 Any failure of items 1-5: DC stops at F2.
 
