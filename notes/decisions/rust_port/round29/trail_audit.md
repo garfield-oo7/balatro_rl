@@ -113,12 +113,19 @@ branch `round29-trailfix`.
   handoff now records HELPS on blinds, the complete panel and the heartbeat state. The removal list in `retention.md`
   still waits for Agam's approval.
 - **Item 7 (the review was an Opus seat) is answered by the Sol trail review above.**
-- **Pause and launch evidence after cleanup.** Lines 1019 and 1021-1025 cite `jobs/round29/out/stageB_status.txt`, and
-  line 1029 cites the panel launch. Both status files are Mac-only. Their kept copies are Mac
-  `archive/round29/out/stageB_status.txt` and `archive/round29/out/panel_status.txt`, with second copies in Linux
-  `~/balatro_backup/from_mac/round29/out/` (sha256 in `notes/decisions/disk/backup/round29/mac_archive.sha256` and
-  `from_mac.sha256`). The Stage B file holds both PAUSED lines (04:19:37Z and 12:43:03Z 22 Nov) and the WAIT_AC line
-  before the first resume.
+- **Pause and launch evidence after cleanup.** The evidence cells cite these status files under `jobs/round29/`,
+  which the removal list takes away. Their kept copies:
+
+  | Log lines | Cited file | Kept copies |
+  |---|---|---|
+  | 1012 | `out/smoke_{mac,linux}_status.txt` | Linux `archive/round29/out/` (both); Mac `archive/round29/out/smoke_mac_status.txt`; Mac `~/balatro_backup/from_linux/round29/out/smoke_linux_status.txt` |
+  | 1016 | `out/stageA_status.txt` | Mac and Linux `archive/round29/out/` |
+  | 1019, 1021-1023, 1025 | `out/stageB_status.txt` (Mac only) | Mac `archive/round29/out/`; Linux `~/balatro_backup/from_mac/round29/out/` |
+  | 1019 | `logs/stageB_linux_status.txt` (Linux only) | Linux `archive/round29/logs/`; Mac `~/balatro_backup/from_linux/round29/logs/` |
+  | 1029 | `out/panel_status.txt` (Mac only) | Mac `archive/round29/out/`; Linux `~/balatro_backup/from_mac/round29/out/` |
+
+  The sha256 of each is in `notes/decisions/disk/backup/round29/`. The Stage B file holds both PAUSED lines (04:19:37Z
+  and 12:43:03Z 22 Nov) and the WAIT_AC line before the first resume. Line 1024 is the external audit's row.
 - **Twelve workers against machine.py's 10 at the panel launch** (campaign log line 1029). Entry 68's disclosure
   "Twelve workers on the Mac" and the archived `panel_status.txt` first lines ("W=12" and "9.6 GB available -> 10
   workers") record it.

@@ -58,6 +58,10 @@
 3. Coordinate Mac time with the shop26 Stage C thread (mcp:launch:98f2476db24aad35acc8a44bc495b48adfbe99669ddf609851796f7e364edffa).
 
 ### Machines and standing instructions
+- **Unusual on the box:** other Round 29 worktrees on Linux are not on the removal list: the thread's own
+  `round29-d0b6d924b04f5652`, `round29-notes`, and the T3 child worktrees of `round29-stageB`, `round29-panel`,
+  `round29-secondaries` and this child's `round29-trailfix` (about 4 GB each, clean, heads on origin). The owner or
+  the Round 29 thread decides on them.
 - **Machines:** the Mac when it is idle and on charge (AGENTS.md machines section and the MacBook power rule); Linux
   for identity checks and as the fallback. Size `--workers` from `scripts/machine.py` or disclose why not (Round 29
   used 12 on the Mac where it printed 8-10).
