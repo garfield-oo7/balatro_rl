@@ -99,3 +99,35 @@ the shared timestamp of this run's rows noted above. Not taken here: its medium 
 9. **LHF is admitted only on the Round 29 routes.** The pinned code refuses LHF elsewhere, so the next experiment
    that uses LHF2RR78AOa4 as its control needs its own admission (the handoff says so; the shop26 Stage C draft
    already names LHF2RR78AOa4).
+
+## Status note (23 Nov 2026, after the Sol trail review)
+
+This note updates the Attention list above and leaves it as written. Source: the fresh Sol trail review
+`advisor/round29_trail_review_sol.md` (GPT-6.2-Sol, TRAIL: NEEDS FIXES), checked at `402557b92`. Its fixes are applied on
+branch `round29-trailfix`.
+
+- **Item 1 (no Round 29 card) is resolved.** The card is in `scripts/build_results_page.py` and in the generated
+  `site/results_dashboard.html` on `main` at `402557b92`. The trail fixes changed only its short text ("HELPS on blinds",
+  the unresolved win effect, and the panel's win difference next to its paired gain).
+- **Item 6 (steps the thread still owns) is partly resolved.** The card, the merge and the handoff are done. The
+  handoff now records HELPS on blinds, the complete panel and the heartbeat state. The removal list in `retention.md`
+  still waits for Agam's approval.
+- **Item 7 (the review was an Opus seat) is answered by the Sol trail review above.**
+- **Pause and launch evidence after cleanup.** The evidence cells cite these status files under `jobs/round29/`,
+  which the removal list takes away. Their kept copies:
+
+  | Log lines | Cited file | Kept copies |
+  |---|---|---|
+  | 1012 | `out/smoke_{mac,linux}_status.txt` | Linux `archive/round29/out/` (both); Mac `archive/round29/out/smoke_mac_status.txt`; Mac `~/balatro_backup/from_linux/round29/out/smoke_linux_status.txt` |
+  | 1016 | `out/stageA_status.txt` | Mac and Linux `archive/round29/out/` |
+  | 1019, 1021-1023, 1025 | `out/stageB_status.txt` (Mac only) | Mac `archive/round29/out/`; Linux `~/balatro_backup/from_mac/round29/out/` |
+  | 1019 | `logs/stageB_linux_status.txt` (Linux only) | Linux `archive/round29/logs/`; Mac `~/balatro_backup/from_linux/round29/logs/` |
+  | 1029 | `out/panel_status.txt` (Mac only) | Mac `archive/round29/out/`; Linux `~/balatro_backup/from_mac/round29/out/` |
+
+  The sha256 of each is in `notes/decisions/disk/backup/round29/`. The Stage B file holds both PAUSED lines (04:19:37Z
+  and 12:43:03Z 22 Nov) and the WAIT_AC line before the first resume. Line 1024 is the external audit's row.
+- **Twelve workers against machine.py's 10 at the panel launch** (campaign log line 1029). Entry 68's disclosure
+  "Twelve workers on the Mac" and the archived `panel_status.txt` first lines ("W=12" and "9.6 GB available -> 10
+  workers") record it.
+- **Item 4 (fix round 3).** Entry 68 now says that the thread checked fix round 3 against Sol r3's text and that the
+  final smoke followed at that code (campaign log line 1011, then the smoke rows).

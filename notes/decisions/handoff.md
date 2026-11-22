@@ -1,6 +1,77 @@
-# Handoff (updated 23 Nov 2026 about 01:45 SGT, by the Round 29 thread)
+# Handoff (updated 23 Nov 2026 about 04:40 SGT, by the Round 29 trail-fix child of the Round 29 thread)
 
-## Current: Round 29 (LHF) Stage B VERDICT HELPS, council PASS; LHF2RR78AOa4 is the next baseline; descriptive panel PENDING
+## Current: Round 29 (LHF) CLOSED, HELPS on blinds; LHF2RR78AOa4 is the baseline; next is a choice-of-lever council for Round 30
+- **Experiment:** Round 29, LHF. LH v2 also plays the four face-down-card bosses (The Wheel, The House, The Mark, The
+  Fish) at Antes 4-7 from public information. Arm LHF2RR78AOa4 against LH2RR78AOa4, the three shop13c finals +ov2,
+  greedy. Pre-registration `rust_port/round29_plan.md` (frozen 21 Nov, sha256 e7e6a836...) and amendment A1 (all Stage B
+  chunks on the Mac). Campaign log `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (rows tagged Round 29).
+- **Verdict HELPS on blinds; LHF2RR78AOa4 is the baseline.** Both verdict council seats agreed (Sol r1 and Opus r1,
+  `rust_port/advisor/round29_verdict_{sol,opus}_r1.md`). The Stage B numbers go together: **P = +0.153 blinds per deal
+  [+0.108, +0.197]; 105 vs 104 wins in 3,000 games; 8 gained / 7 lost; win difference +0.0003 [-0.0022, +0.0029]
+  per game.** The win-rate effect is unresolved: in points of win rate, +0.03 [-0.22, +0.29]. Keep the win interval
+  next to every Stage B estimate and next to the baseline decision.
+  Readout `rust_port/round29/stageB/readoutB.json` (sha256 d99bef1c, receipt-bound, never rewritten) and HELPS
+  receipt `readoutB.receipt.json` (d6ac05f9); the declared-secondaries supplement `round29/stageB/secondaries.{md,json}`;
+  the exported pairs `data/round29_lhf_980000/pairs.csv` (`scripts/round29_record.py check` reproduces the readout).
+- **Panel complete (descriptive, outside the verdict):** LHF2RR78AOa4 on 100000-100299, 28 of 900 wins (3.1%) against
+  LH2RR78AOa4's 28 of 900; 2 gained / 2 lost. Paired by deal: +0.126 blinds [+0.022, +0.230], win difference 0.000
+  [-0.004, +0.004]. `round29_check.py panel` PASS (`round29/panel/panel_check.txt`, receipt
+  `panel_check.receipt.json`); rows in `data/jackdaw_0.2.3/` (`shop13c_s{1,2,3}+ov2+shopLHF2RR78AOa4`).
+- **Write-up and trail:** lab notebook entry 68 (`round29-lhf-face-down-bosses`), README row, results card;
+  `round29/trail_audit.md`; the fresh Sol trail review `rust_port/advisor/round29_trail_review_sol.md` (TRAIL: NEEDS
+  FIXES), all fixes applied on branch `round29-trailfix` (not merged by the child; the Round 29 thread merges).
+- **Deals:** 980000-982499 stay reserved for Round 29 (plan section 10). 980000-980999 have been played (Stage B);
+  981000-982499 are unplayed but still reserved, not free. The pinned code admits LHF only on the Round 29 routes, so
+  any future fresh evaluation of LHF (including as a control) needs its own admission in its own plan. Frozen controls
+  stay as their own plans specify: an experiment whose frozen control is LH2RR78AOa4 (for example shop26 Stage C's
+  pinned code) keeps it unless its own plan is amended.
+- **Joker reorder never drops (owner, 22 Nov 00:00 SGT):** every baseline, treatment and evaluation route reorders
+  jokers (AO or better); exceptions need Agam's sign-off. AGENTS.md "Joker reorder: never drop it";
+  `tests/test_ao_rule.py` (minimum test 5), `scripts/ao_check.py`, and the `finalize_panel.py` refusal.
+- **AO2 is not in the baseline.** A dedicated AO2 vs AO test comes first. The shop26 Stage C thread plans it
+  (`shop26/stageC_prereg.md` draft: LHF2RR78AOa4 vs LHF2RR78AO2a4, which needs code and its own LHF admission).
+- **Heartbeat:** no Round 29 heartbeat appears in the T3 scheduled-task list (checked 23 Nov about 04:30 SGT; only two
+  old disabled tasks are listed). The campaign log's last heartbeat mention is "re-enabled" at the second resume
+  (22 Nov); it records no deletion. Nothing is running for Round 29 on either machine.
+- **Storage:** archives `archive/round29/` on both machines (Linux 824 files, Mac 972, sha256 checked), second copies
+  in `~/balatro_backup/from_{mac,linux}/round29/`, lists in `notes/decisions/disk/backup/round29/`;
+  `round29/retention.md`.
+
+### Open owner decision
+- **Round 29 removal list** (`rust_port/round29/retention.md`, "Removal request"): Linux `jobs/round29/{run,out,logs,
+  stageB}` and `~/.t3/worktrees/balatro_rl/round29-sched`; Mac `jobs/round29/{run,out,panel,stageB,stageA.sh}`; about
+  12.6 GB nominal (the Mac APFS clone frees less); nothing on it is a last copy. Waits for Agam's approval. Options:
+  approve the list as written (recommended: every file has a checked second copy), or keep it. The Round 27 and
+  Round 28 cleanups are not approved either (their lists are in the sections below).
+
+### Next steps, in order
+1. The Round 29 thread merges `round29-trailfix` into `jackdaw-rust-upgrade` and `main`, republishes the notebook and
+   results page, and launches the next thread (protocol step 8.2).
+2. **A choice-of-lever council for Round 30** (Sol + Opus) on the new baseline LHF2RR78AOa4. Inputs: entry 68's
+   failure analysis and the Opus verdict note's breakdown (`rust_port/advisor/round29_verdict_opus_r1.md`, Q3): the
+   first F fight from the same state (114 saves, 33 new losses); The House as LHF's weakest boss (23 saves against 13
+   same-state losses; 3 of the 7 lost wins ended at The House); where the carried games end (20 at Ante 5, 36 at 6, 52
+   at 7, 44 reach Ante 8 and 6 win; 14% wins at Ante 8 against 31% for control games reaching it); Amber Acorn, Violet
+   Vessel and Crimson Heart ending 157 of the 230 control Ante 8 losses. Present "deck strength at Antes 7-8 limits
+   wins" as a hypothesis to test: the deaths show where games end, not why. Candidates named in entry 68: a stronger
+   deck by Ante 7 (shop and economy), a boss-aware check at Ante 8, a House refinement.
+3. Coordinate Mac time with the shop26 Stage C thread (mcp:launch:98f2476db24aad35acc8a44bc495b48adfbe99669ddf609851796f7e364edffa).
+
+### Machines and standing instructions
+- **Unusual on the box:** other Round 29 worktrees on Linux are not on the removal list: the thread's own
+  `round29-d0b6d924b04f5652`, `round29-notes`, and the T3 child worktrees of `round29-stageB`, `round29-panel`,
+  `round29-secondaries` and this child's `round29-trailfix` (about 4 GB each, clean, heads on origin). The owner or
+  the Round 29 thread decides on them.
+- **Machines:** the Mac when it is idle and on charge (AGENTS.md machines section and the MacBook power rule); Linux
+  for identity checks and as the fallback. Size `--workers` from `scripts/machine.py` or disclose why not (Round 29
+  used 12 on the Mac where it printed 8-10).
+- **Standing:** AGENTS.md (the Sol + Opus council decides moves; deletions only with the owner's path-list approval;
+  times in SGT; new threads Opus 5.5 high; pstack poteto-mode for code; joker reorder never drops). Linux Python
+  `~/.cache/jdvenvs/py-rust023/bin/python`.
+
+# (earlier header) Round 29 thread, 23 Nov 2026 about 01:45 SGT
+
+## Earlier: Round 29 (LHF) Stage B VERDICT HELPS, council PASS; descriptive panel PENDING (superseded by the section above)
 - **Verdict HELPS** (`rust_port/round29/stageB/readoutB.json`, sha256 d99bef1c; HELPS receipt d6ac05f9): P = +0.153
   blinds per deal [+0.108, +0.197] on 1,000 fresh deals 980000-980999 (20 chunks, all on the Mac), per copy +0.144 /
   +0.167 / +0.147, exposure 391 / 376 / 373 (floor 181), all gates PASS, AO check PASS on all 40 outs.
@@ -14,9 +85,9 @@
   step 7 (data, page, notebook, README, retention; removals only with Agam's approval) and step 8.
 - Future fresh evaluations of LHF need their own admission: the pinned code admits LHF only on the Round 29 routes.
 
-# Handoff (updated 21 Nov 2026 about 18:30 SGT, by the Round 28 thread)
+# (earlier header) Round 28 thread, 21 Nov 2026 about 18:30 SGT
 
-## Current: Round 29 (LHF) to FACTS and PLAN; Round 28 (B1) CLOSED, PILOT STOP
+## Earlier: Round 29 (LHF) to FACTS and PLAN; Round 28 (B1) CLOSED, PILOT STOP (superseded)
 - **Round 29 plan FROZEN 21 Nov 2026** (`rust_port/round29_plan.md`, sha256 e7e6a836..., council Sol + Opus r1-r3;
   r3 Opus AGREE, Sol's last blocking text applied verbatim as the conservative option). **Reserved for Round 29:
   980000-982499** (Stage B, LH2RR78AOa4 and LHF2RR78AOa4 only, `--round29-production B`); smoke pairs on 964000-965249

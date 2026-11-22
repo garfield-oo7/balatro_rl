@@ -8,7 +8,8 @@ The script reads all 40 outs listed in `progress.tsv` with the checker's own rea
 `round29_check.games_of` and `round29_check.ckpt_timings`. It finds 3,000 control games and 1,282 played treatment
 games, with no game seen twice. The zero-filled treatment world (the played treatment game where there is one, else
 the control game) gives P = +0.15267, the same value the readout reports. This shows the world used here is the
-verdict's world.
+verdict's world. In that world LHF wins 105 games and the control 104 (8 gained, 7 lost), a win difference of +0.0003
+per game (95% interval -0.0022 to +0.0029; `readoutB.json` `measures.wins`). The Stage B win-rate effect is unresolved.
 
 ## 1. Seconds per game
 
@@ -74,7 +75,7 @@ The played-only treatment games hold Obelisk in 3 / 1 / 5 games by copy (41 / 19
 hand counts by ante band are in the JSON. The two "without" pools cover different antes: Antes 1-8 for the control,
 where some Obelisk hands came at Ante 8, and Antes 1-7 for the treatment, where none did. That is why the treatment's
 pool is about 1,900 hands smaller. While holding Obelisk, the agent plays its most-played hand less often than without
-(0.23 against 0.39). No hand reaches a lead of 10, and the 6 and 7 hands with a lead of 6 or more are all in copy 3 at
+(0.23 in the control and 0.24 in the treatment, against 0.39 in each arm). No hand reaches a lead of 10, and the 6 and 7 hands with a lead of 6 or more are all in copy 3 at
 Antes 1-5.
 
 **Match with Sol.** Every Obelisk figure in the Sol council note (`advisor/round29_verdict_sol_r1.md`) is reproduced
