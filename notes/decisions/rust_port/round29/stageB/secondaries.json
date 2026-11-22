@@ -1,0 +1,754 @@
+{
+ "tool": "round29/stageB/secondaries.py",
+ "descriptive": true,
+ "plan": "notes/decisions/rust_port/round29_plan.md section 8 Secondaries; section 6 boss list",
+ "inputs": {
+  "progress_tsv_sha256": "a8f804d3fa80f6a7a0b70e96f4ffd1f4086d86c1b95027fbdaed58504b1cb802",
+  "readoutB_sha256": "d99bef1c4e95df8baaf93343b2233f1ddc2964935b025fd83351fcff89ba7e8f",
+  "results_sha256": {
+   "B00_control": "afabb72e4cf2267dd72538013db1034612b0a6c5cf7bdf23d4ecadc30c5f300d",
+   "B00_treatment": "5dd2aed67fa564154a19f2e19c93f762e4a6700f708abd9581fbe43528b7dee6",
+   "B01_control": "7a1bbdc05c505b06ff7d25dca81d7f0768ce23355f1ebf089202d4b1945485fd",
+   "B01_treatment": "f9bf5d29e6cf113729f20ee9559388db1fed6566da095f58ffaa577621a6bfb2",
+   "B02_control": "63df5a5988843b3546c839fc8eae7f24b82d3bc02e64abed378585a4fa923a79",
+   "B02_treatment": "bdd1876e16a2711d6af0a659321578e9599b1bf1d39a24799828e62045b7721e",
+   "B03_control": "2757ed83cc6b25e347949d6e2870cee00c3a2fe8b6fd94e526bcbf0574ce0e3d",
+   "B03_treatment": "9c6b4648738de32a30b874d2d30225534c3e509fbce25722960b4267c7bd8709",
+   "B04_control": "ccc014c104f6496cd75647306a28a406016bccdbc46c66527ab0bdd468ca9703",
+   "B04_treatment": "7712565f14b75b868e0612e481b7939f3507088625bb04a53fe55c5b616fd97a",
+   "B05_control": "6339db23ea61ae83881dae0308c778ce0f3c3e12fa871564648ac033d78e1a2e",
+   "B05_treatment": "19450edb4a99669c540d2cf116ef9cac3712e754548ce0bbb6855db8915ee494",
+   "B06_control": "3b35660f6212549e08d5336d4e61a750e0e49de52e2ae23880451a91194ac0c1",
+   "B06_treatment": "c6508dc7a053fe4611f7ce72e05cf0270826e0b00bc60bc7171d6675295b67e6",
+   "B07_control": "9d54fc3352d43ad3175973a2cbbcf6ea0be3ba5a8ee6535748bef8b65366de6b",
+   "B07_treatment": "afcf76835894a67e9c3381558439ebfc53b1e5a61afd9aefdff4bf8a791011d5",
+   "B08_control": "68fa7a76a9dd86236a80ad0ccd19c980c780df49b17c840eb9b4baae713898b0",
+   "B08_treatment": "8dd7f1d4a76ef9927ec02418fa1fae83941b5ba1634c025450e4e2c7f3942b11",
+   "B09_control": "3d4cff5705242ad85b44404b89862d61b9dabcb5dee4e83a75e363101b249b6a",
+   "B09_treatment": "9060d2dc8720c37ba85dde32777332ddf367c231c81ce55bb3506027c4d914ad",
+   "B10_control": "b36e324b7ff527b0764f88931f846f36d8396dea8afb6abfc34483ca3871ed1f",
+   "B10_treatment": "6be0009119acc1ee9968348b67dfdfe5ceb963740be990ec99c7d8165119d6a4",
+   "B11_control": "467ef87c75d3bbb9af4bfe689b5f90e0fa71141414a51a159b29810ec135080a",
+   "B11_treatment": "5ac25cf846a0a1885f91e39478de81975c03f9357ba9f7c8d425ce5c17c3e694",
+   "B12_control": "c4dd8ee09061ddeefc8fb8d9eb4c4733661148c343d5fc82cb95a58754d52570",
+   "B12_treatment": "c7591b51080dccb86733d2a126545f6c7df8aa234f9482d23cca30c456ab8e9e",
+   "B13_control": "e93b6a73c361a344170135d30b398f96d13b4be3177d170856c031c9cb362ffe",
+   "B13_treatment": "ea2264e85e13e8588d05ebfd362af2873b4d7457d345b98d2552726715423a01",
+   "B14_control": "9051671900a4e3d1efebeebeafa3bb0cbed48e892f8fa0eabfe178f72736143e",
+   "B14_treatment": "51a19721a6f38010f0086c1dc68b78066e696ff5b75128e3a014c58771e93499",
+   "B15_control": "3cfc1c6e5817420cf13a0762fbaf9d2fc640da05b858015515675d0144ee3e85",
+   "B15_treatment": "77d339ad62d21b103fc0730ce55776f57ef3d303826f5d2d50df70248bf7a92d",
+   "B16_control": "6f2ffdd4f45688257dcca621b6b9206af8c2ba6773944b428189c2a4c254f8cb",
+   "B16_treatment": "909b4e6774c6c122389c4873b58fee883aa67d6f23c00701d186120ab2c7588d",
+   "B17_control": "e8fd506226083abbba66d34fb4eaf0be79c827264522dc0e47ebd46c8651c7fa",
+   "B17_treatment": "1aa3afc7cbb9a501eff626714dd004d612216d4f553fd26c9f00b558a41d1f5e",
+   "B18_control": "1ddcdaf7f3880e216b842cad0d82a0a2aa5fe77e2da1c9e1db620f36c4b3eb18",
+   "B18_treatment": "d4350ad5bb34d4225ce6f31228cf4f628997ef85f626a23c0e81139a05e76a6a",
+   "B19_control": "8edbc2a15087c5012c739c7c55c324dd01c4ff44df3583023f0293e3177323b0",
+   "B19_treatment": "8bf1991d98c7a7b950a635bcc53331b9de2922497f440baef3a906063ca26d47"
+  }
+ },
+ "games": {
+  "control": 3000,
+  "treatment_played": 1282,
+  "treatment_world_P_reproduced": 0.15266666666666667
+ },
+ "seconds_per_game": {
+  "source": "checkpoint line `seconds` per game (perf_counter around one game in one worker, Mac, W=12 per stageB_mac.sh line 33); not job elapsed time",
+  "p90": "numpy.percentile(x, 90), linear interpolation",
+  "paused_chunks": [
+   "B11",
+   "B16"
+  ],
+  "paused_games": {
+   "LH2RR78AOa4": 300,
+   "LHF2RR78AOa4": 127
+  },
+  "paused_chunks_only": {
+   "LH2RR78AOa4": {
+    "n": 300,
+    "mean": 103.2658236832164,
+    "median": 93.18426258349791,
+    "p90": 185.00290382907264,
+    "min": 0.35363187501206994,
+    "max": 439.19091375009157
+   },
+   "LHF2RR78AOa4": {
+    "n": 127,
+    "mean": 130.46304076447475,
+    "median": 114.1109481670428,
+    "p90": 218.99955725865442,
+    "min": 18.35602108296007,
+    "max": 346.6469597921241
+   }
+  },
+  "headline": "excluding_paused_chunks",
+  "excluding_paused_chunks": {
+   "LH2RR78AOa4": {
+    "all_copies": {
+     "n": 2700,
+     "mean": 96.34507500089956,
+     "median": 90.43166639551055,
+     "p90": 183.6984514413867,
+     "min": 0.171209332998842,
+     "max": 356.1692836249713
+    },
+    "by_copy": {
+     "1": {
+      "n": 900,
+      "mean": 98.75262267625244,
+      "median": 91.06495310389437,
+      "p90": 187.8450596915558,
+      "min": 0.2061388751026243,
+      "max": 305.74984154105186
+     },
+     "2": {
+      "n": 900,
+      "mean": 95.8737750775962,
+      "median": 91.52717458351981,
+      "p90": 176.54025696660395,
+      "min": 0.171209332998842,
+      "max": 356.1692836249713
+     },
+     "3": {
+      "n": 900,
+      "mean": 94.40882724885,
+      "median": 88.87663852097467,
+      "p90": 183.8269686702406,
+      "min": 0.2571336249820888,
+      "max": 356.1010635839775
+     }
+    }
+   },
+   "LHF2RR78AOa4": {
+    "all_copies": {
+     "n": 1155,
+     "mean": 117.33823018924623,
+     "median": 109.43976041697897,
+     "p90": 198.88495156639263,
+     "min": 1.5965659159701318,
+     "max": 360.84508491610177
+    },
+    "by_copy": {
+     "1": {
+      "n": 391,
+      "mean": 119.90998594904238,
+      "median": 111.37783704092726,
+      "p90": 202.66068454203196,
+      "min": 5.209099292056635,
+      "max": 331.3439359171316
+     },
+     "2": {
+      "n": 383,
+      "mean": 115.10567099575498,
+      "median": 107.53473825007677,
+      "p90": 195.86040340866896,
+      "min": 1.5965659159701318,
+      "max": 360.84508491610177
+     },
+     "3": {
+      "n": 381,
+      "mean": 116.94325294259757,
+      "median": 111.3809331250377,
+      "p90": 194.36313829082064,
+      "min": 2.4933209579903632,
+      "max": 323.86904795793816
+     }
+    }
+   },
+   "paired_on_played_treatment": {
+    "pairs": 1155,
+    "control": {
+     "n": 1155,
+     "mean": 103.36487480298983,
+     "median": 93.0017332918942,
+     "p90": 184.2322474579327,
+     "min": 1.5955122918821871,
+     "max": 344.1163433329202
+    },
+    "treatment": {
+     "n": 1155,
+     "mean": 117.33823018924623,
+     "median": 109.43976041697897,
+     "p90": 198.88495156639263,
+     "min": 1.5965659159701318,
+     "max": 360.84508491610177
+    },
+    "treatment_minus_control": {
+     "n": 1155,
+     "mean": 13.973355386256406,
+     "median": 5.68743645818904,
+     "p90": 72.38262918354016,
+     "min": -313.33924541575834,
+     "max": 222.4144109999761
+    },
+    "by_copy": {
+     "1": {
+      "n": 391,
+      "mean": 15.16354211261484,
+      "median": 6.6016886660363525,
+      "p90": 72.50040174997412,
+      "min": -160.91941633285023,
+      "max": 176.576363167027
+     },
+     "2": {
+      "n": 383,
+      "mean": 14.328273897845902,
+      "median": 4.981518083019182,
+      "p90": 73.75146044162102,
+      "min": -313.33924541575834,
+      "max": 222.4144109999761
+     },
+     "3": {
+      "n": 381,
+      "mean": 12.39514856225398,
+      "median": 5.239433125825599,
+      "p90": 66.32487633288838,
+      "min": -117.98524062498473,
+      "max": 149.31311562494375
+     }
+    }
+   }
+  },
+  "all_chunks": {
+   "LH2RR78AOa4": {
+    "all_copies": {
+     "n": 3000,
+     "mean": 97.03714986913124,
+     "median": 90.60564272897318,
+     "p90": 183.8269686702406,
+     "min": 0.171209332998842,
+     "max": 439.19091375009157
+    },
+    "by_copy": {
+     "1": {
+      "n": 1000,
+      "mean": 100.06068782366579,
+      "median": 93.1276770834811,
+      "p90": 187.92220757941251,
+      "min": 0.2061388751026243,
+      "max": 439.19091375009157
+     },
+     "2": {
+      "n": 1000,
+      "mean": 96.53207829971657,
+      "median": 92.18989974993747,
+      "p90": 175.64668210803066,
+      "min": 0.171209332998842,
+      "max": 356.1692836249713
+     },
+     "3": {
+      "n": 1000,
+      "mean": 94.51868348401133,
+      "median": 87.90671389561612,
+      "p90": 184.24597321215552,
+      "min": 0.2571336249820888,
+      "max": 356.1010635839775
+     }
+    }
+   },
+   "LHF2RR78AOa4": {
+    "all_copies": {
+     "n": 1282,
+     "mean": 118.63842593265811,
+     "median": 111.03738956188317,
+     "p90": 199.5720655705547,
+     "min": 1.5965659159701318,
+     "max": 360.84508491610177
+    },
+    "by_copy": {
+     "1": {
+      "n": 437,
+      "mean": 121.44534014443893,
+      "median": 111.94895070791245,
+      "p90": 202.85671633365564,
+      "min": 5.209099292056635,
+      "max": 346.6469597921241
+     },
+     "2": {
+      "n": 426,
+      "mean": 116.39542574774116,
+      "median": 108.45068652043119,
+      "p90": 196.29350204207003,
+      "min": 1.5965659159701318,
+      "max": 360.84508491610177
+     },
+     "3": {
+      "n": 419,
+      "mean": 117.99140103582376,
+      "median": 111.3809331250377,
+      "p90": 194.9623686912935,
+      "min": 2.4933209579903632,
+      "max": 323.86904795793816
+     }
+    }
+   },
+   "paired_on_played_treatment": {
+    "pairs": 1282,
+    "control": {
+     "n": 1282,
+     "mean": 104.6572367485695,
+     "median": 93.71042079140898,
+     "p90": 184.92023107507268,
+     "min": 1.5955122918821871,
+     "max": 439.19091375009157
+    },
+    "treatment": {
+     "n": 1282,
+     "mean": 118.63842593265811,
+     "median": 111.03738956188317,
+     "p90": 199.5720655705547,
+     "min": 1.5965659159701318,
+     "max": 360.84508491610177
+    },
+    "treatment_minus_control": {
+     "n": 1282,
+     "mean": 13.9811891840886,
+     "median": 5.9295774166239426,
+     "p90": 73.13044437465724,
+     "min": -313.33924541575834,
+     "max": 222.4144109999761
+    },
+    "by_copy": {
+     "1": {
+      "n": 437,
+      "mean": 13.772712592564595,
+      "median": 6.250457624904811,
+      "p90": 71.69779077530843,
+      "min": -160.91941633285023,
+      "max": 176.576363167027
+     },
+     "2": {
+      "n": 426,
+      "mean": 14.573921168806192,
+      "median": 5.057282687048428,
+      "p90": 74.44576620857697,
+      "min": -313.33924541575834,
+      "max": 222.4144109999761
+     },
+     "3": {
+      "n": 419,
+      "mean": 13.595987382194313,
+      "median": 6.235622917069122,
+      "p90": 72.73220426645129,
+      "min": -181.86093220673501,
+      "max": 149.31311562494375
+     }
+    }
+   }
+  },
+  "sol_check": {
+   "sol": {
+    "control_mean_3000": 97.04,
+    "treatment_mean_1282": 118.64,
+    "control_mean_same_1282": 104.66,
+    "paired_diff": 13.98
+   },
+   "match": {
+    "control_mean_3000": true,
+    "treatment_mean_1282": true,
+    "control_mean_same_1282": true,
+    "paired_diff": true
+   }
+  }
+ },
+ "boss_list": {
+  "deals": [
+   980000,
+   980999
+  ],
+  "lists_engine_equals_replica": true,
+  "lists_sha256": "dcf2d4ed3ee685607c72cbe4cb8b6f23c3b3b4b8ce4d517bdf482ce8e4b8ae40",
+  "control": {
+   "pairs": 6239,
+   "agree": 6239,
+   "disagree": 0,
+   "multi": 0,
+   "unlisted": 0
+  },
+  "treatment_played": {
+   "pairs": 3668,
+   "agree": 3668,
+   "disagree": 0,
+   "multi": 0,
+   "unlisted": 0
+  },
+  "both_arms_pooled": {
+   "pairs": 6314,
+   "agree": 6314,
+   "disagree": 0,
+   "multi": 0,
+   "unlisted": 0
+  },
+  "control_per_game_boss_rows": {
+   "rows": 16188,
+   "agree": 16188
+  },
+  "sol_pairs_6314_equals": [
+   "both_arms_pooled"
+  ]
+ },
+ "obelisk": {
+  "world": "control: all 3,000 control games; treatment: the zero-filled world (the played treatment game where played, else the control game); treatment_played_only: the 1,282 played treatment games",
+  "top_hand": "shop16_check's `reset` flag: the hand type played was already tied for or the most-played type of the game before this hand",
+  "xmult_n": "Obelisk x_mult readings on the entry and end boards of each blind row, not games",
+  "LH2RR78AOa4": {
+   "games_holding_by_copy": [
+    7,
+    5,
+    11
+   ],
+   "top_hand_holding": [
+    108,
+    472
+   ],
+   "top_hand_without_same_antes": [
+    40952,
+    103900
+   ],
+   "same_antes": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "lead6": {
+    "antes_1_5": 6,
+    "antes_6_plus": 0
+   },
+   "lead10": {
+    "antes_1_5": 0,
+    "antes_6_plus": 0
+   },
+   "xmult": {
+    "n_readings": 462,
+    "mean": 1.6510822510822512,
+    "share_ge_2": 0.20346320346320346
+   },
+   "by_copy": {
+    "1": {
+     "games_holding": 7,
+     "antes_1_5": {
+      "hands": 74,
+      "top_hand": 19,
+      "lead6": 0,
+      "lead10": 0
+     },
+     "antes_6_plus": {
+      "hands": 63,
+      "top_hand": 10,
+      "lead6": 0,
+      "lead10": 0
+     }
+    },
+    "2": {
+     "games_holding": 5,
+     "antes_1_5": {
+      "hands": 76,
+      "top_hand": 14,
+      "lead6": 0,
+      "lead10": 0
+     },
+     "antes_6_plus": {
+      "hands": 35,
+      "top_hand": 9,
+      "lead6": 0,
+      "lead10": 0
+     }
+    },
+    "3": {
+     "games_holding": 11,
+     "antes_1_5": {
+      "hands": 155,
+      "top_hand": 40,
+      "lead6": 6,
+      "lead10": 0
+     },
+     "antes_6_plus": {
+      "hands": 69,
+      "top_hand": 16,
+      "lead6": 0,
+      "lead10": 0
+     }
+    }
+   },
+   "shop16_lines": [
+    "shopLH2RR78AOa4: games holding Obelisk 23 (3 copies); Obelisk hands 472; most-played 0.23 (same antes without 0.39); lead>=6 0.01, >=10 0.00",
+    "LH2RR78AOa4 copy 1: games 7 | Antes 1-5: hands 74 reset 0.26 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 63 reset 0.16 lead>=6 0.00 >=10 0.00",
+    "LH2RR78AOa4 copy 2: games 5 | Antes 1-5: hands 76 reset 0.18 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 35 reset 0.26 lead>=6 0.00 >=10 0.00",
+    "LH2RR78AOa4 copy 3: games 11 | Antes 1-5: hands 155 reset 0.26 lead>=6 0.04 >=10 0.00 | Ante 6+: hands 69 reset 0.23 lead>=6 0.00 >=10 0.00",
+    "shopLH2RR78AOa4 Obelisk xMult on board (entry+end readings, pooled): n 462 mean 1.65 share>=x2 0.20"
+   ]
+  },
+  "LHF2RR78AOa4": {
+   "games_holding_by_copy": [
+    7,
+    5,
+    11
+   ],
+   "top_hand_holding": [
+    113,
+    471
+   ],
+   "top_hand_without_same_antes": [
+    40024,
+    101963
+   ],
+   "same_antes": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "lead6": {
+    "antes_1_5": 7,
+    "antes_6_plus": 0
+   },
+   "lead10": {
+    "antes_1_5": 0,
+    "antes_6_plus": 0
+   },
+   "xmult": {
+    "n_readings": 456,
+    "mean": 1.5824561403508772,
+    "share_ge_2": 0.18201754385964913
+   },
+   "by_copy": {
+    "1": {
+     "games_holding": 7,
+     "antes_1_5": {
+      "hands": 74,
+      "top_hand": 19,
+      "lead6": 0,
+      "lead10": 0
+     },
+     "antes_6_plus": {
+      "hands": 60,
+      "top_hand": 11,
+      "lead6": 0,
+      "lead10": 0
+     }
+    },
+    "2": {
+     "games_holding": 5,
+     "antes_1_5": {
+      "hands": 76,
+      "top_hand": 15,
+      "lead6": 0,
+      "lead10": 0
+     },
+     "antes_6_plus": {
+      "hands": 35,
+      "top_hand": 9,
+      "lead6": 0,
+      "lead10": 0
+     }
+    },
+    "3": {
+     "games_holding": 11,
+     "antes_1_5": {
+      "hands": 155,
+      "top_hand": 43,
+      "lead6": 7,
+      "lead10": 0
+     },
+     "antes_6_plus": {
+      "hands": 71,
+      "top_hand": 16,
+      "lead6": 0,
+      "lead10": 0
+     }
+    }
+   },
+   "shop16_lines": [
+    "shopLHF2RR78AOa4 (zero-filled): games holding Obelisk 23 (3 copies); Obelisk hands 471; most-played 0.24 (same antes without 0.39); lead>=6 0.01, >=10 0.00",
+    "LHF2RR78AOa4 (zero-filled) copy 1: games 7 | Antes 1-5: hands 74 reset 0.26 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 60 reset 0.18 lead>=6 0.00 >=10 0.00",
+    "LHF2RR78AOa4 (zero-filled) copy 2: games 5 | Antes 1-5: hands 76 reset 0.20 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 35 reset 0.26 lead>=6 0.00 >=10 0.00",
+    "LHF2RR78AOa4 (zero-filled) copy 3: games 11 | Antes 1-5: hands 155 reset 0.28 lead>=6 0.05 >=10 0.00 | Ante 6+: hands 71 reset 0.23 lead>=6 0.00 >=10 0.00",
+    "shopLHF2RR78AOa4 (zero-filled) Obelisk xMult on board (entry+end readings, pooled): n 456 mean 1.58 share>=x2 0.18"
+   ]
+  },
+  "treatment_played_only": {
+   "games_holding_by_copy": [
+    3,
+    1,
+    5
+   ],
+   "top_hand_holding": [
+    41,
+    193
+   ],
+   "top_hand_without_same_antes": [
+    19811,
+    49333
+   ],
+   "same_antes": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "lead6": {
+    "antes_1_5": 1,
+    "antes_6_plus": 0
+   },
+   "lead10": {
+    "antes_1_5": 0,
+    "antes_6_plus": 0
+   },
+   "xmult": {
+    "n_readings": 186,
+    "mean": 1.5709677419354835,
+    "share_ge_2": 0.1774193548387097
+   },
+   "by_copy": {
+    "1": {
+     "games_holding": 3,
+     "antes_1_5": {
+      "hands": 24,
+      "top_hand": 6,
+      "lead6": 0,
+      "lead10": 0
+     },
+     "antes_6_plus": {
+      "hands": 35,
+      "top_hand": 4,
+      "lead6": 0,
+      "lead10": 0
+     }
+    },
+    "2": {
+     "games_holding": 1,
+     "antes_1_5": {
+      "hands": 23,
+      "top_hand": 6,
+      "lead6": 0,
+      "lead10": 0
+     },
+     "antes_6_plus": {
+      "hands": 20,
+      "top_hand": 5,
+      "lead6": 0,
+      "lead10": 0
+     }
+    },
+    "3": {
+     "games_holding": 5,
+     "antes_1_5": {
+      "hands": 57,
+      "top_hand": 15,
+      "lead6": 1,
+      "lead10": 0
+     },
+     "antes_6_plus": {
+      "hands": 34,
+      "top_hand": 5,
+      "lead6": 0,
+      "lead10": 0
+     }
+    }
+   },
+   "shop16_lines": [
+    "shopLHF2RR78AOa4 (played only): games holding Obelisk 9 (3 copies); Obelisk hands 193; most-played 0.21 (same antes without 0.40); lead>=6 0.01, >=10 0.00",
+    "LHF2RR78AOa4 (played only) copy 1: games 3 | Antes 1-5: hands 24 reset 0.25 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 35 reset 0.11 lead>=6 0.00 >=10 0.00",
+    "LHF2RR78AOa4 (played only) copy 2: games 1 | Antes 1-5: hands 23 reset 0.26 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 20 reset 0.25 lead>=6 0.00 >=10 0.00",
+    "LHF2RR78AOa4 (played only) copy 3: games 5 | Antes 1-5: hands 57 reset 0.26 lead>=6 0.02 >=10 0.00 | Ante 6+: hands 34 reset 0.15 lead>=6 0.00 >=10 0.00",
+    "shopLHF2RR78AOa4 (played only) Obelisk xMult on board (entry+end readings, pooled): n 186 mean 1.57 share>=x2 0.18"
+   ]
+  },
+  "sol_check": {
+   "sol": {
+    "games_by_copy": {
+     "LH2RR78AOa4": [
+      7,
+      5,
+      11
+     ],
+     "LHF2RR78AOa4": [
+      7,
+      5,
+      11
+     ],
+     "treatment_played_only": [
+      3,
+      1,
+      5
+     ]
+    },
+    "top_hand_holding": {
+     "LH2RR78AOa4": [
+      108,
+      472
+     ],
+     "LHF2RR78AOa4": [
+      113,
+      471
+     ]
+    },
+    "top_hand_without": {
+     "LH2RR78AOa4": [
+      40952,
+      103900
+     ],
+     "LHF2RR78AOa4": [
+      40024,
+      101963
+     ]
+    },
+    "lead6": {
+     "LH2RR78AOa4": 6,
+     "LHF2RR78AOa4": 7
+    },
+    "lead6_antes_6plus": {
+     "LH2RR78AOa4": 0,
+     "LHF2RR78AOa4": 0
+    },
+    "lead10": {
+     "LH2RR78AOa4": 0,
+     "LHF2RR78AOa4": 0
+    },
+    "xmult": {
+     "LH2RR78AOa4": [
+      1.65,
+      462
+     ],
+     "LHF2RR78AOa4": [
+      1.58,
+      456
+     ]
+    }
+   },
+   "match": {
+    "LH2RR78AOa4": {
+     "games_by_copy": true,
+     "top_hand_holding": true,
+     "top_hand_without": true,
+     "lead6": true,
+     "lead6_antes_6plus": true,
+     "lead10": true,
+     "xmult": true
+    },
+    "LHF2RR78AOa4": {
+     "games_by_copy": true,
+     "top_hand_holding": true,
+     "top_hand_without": true,
+     "lead6": true,
+     "lead6_antes_6plus": true,
+     "lead10": true,
+     "xmult": true
+    },
+    "treatment_played_only": true
+   }
+  }
+ }
+}
