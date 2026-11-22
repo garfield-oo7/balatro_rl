@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>taggarttufte audit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #f4f0e6; --fg: #1c221e; --muted: #5f6a63; --panel: #fffdf8; --line: #d8d1c0;
+  --felt: #1e6b45; --felt-soft: #e2efe6; --chip: #bf3a3a; --chip-soft: #f6e3e1;
+  --gold: #a97b1f; --gold-soft: #f3ead0;
+  --font-display: "Chakra Petch", "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
+    --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
+    --gold: #d9ab45; --gold-soft: #332a14; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
+  --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
+  --gold: #d9ab45; --gold-soft: #332a14; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16.5px; line-height: 1.58; margin: 0; }
+.wrap { max-width: 920px; margin: 0 auto; padding: 0 16px 80px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.9rem, 6vw, 2.8rem); font-weight: 700; }
+h2 { font-size: 1.35rem; font-weight: 700; margin-top: 2.2rem; }
+h3 { font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--felt); margin-top: 1.2rem; }
+p { margin: 0.6rem 0; }
+a { color: var(--felt); text-underline-offset: 3px; }
+code { font-family: var(--font-mono); font-size: 0.86em; background: var(--felt-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.eyebrow { font-family: var(--font-display); font-size: 0.76rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+header { padding: 40px 0 10px; display: grid; gap: 10px; }
+.lede { font-size: 1.08rem; max-width: 64ch; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 14px 0; min-width: 0; }
+.howto { background: var(--gold-soft); border-radius: 12px; padding: 14px 18px; margin: 12px 0; font-size: 0.95rem; }
+.warn { background: var(--chip-soft); border-left: 4px solid var(--chip); border-radius: 6px; padding: 10px 14px; font-size: 0.94rem; margin: 0.8rem 0; }
+.note { background: var(--felt-soft); border-radius: 8px; padding: 10px 14px; font-size: 0.94rem; margin: 0.6rem 0; }
+ul { padding-left: 1.2rem; } li { margin: 4px 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.stat .v { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; color: var(--felt); line-height: 1.1; }
+.stat .v.bad { color: var(--chip); }
+.stat .k { font-size: 0.85rem; color: var(--muted); }
+.tablewrap { overflow-x: auto; margin: 0.8rem 0; -webkit-overflow-scrolling: touch; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-display); font-weight: 600; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.pill { display: inline-block; font-family: var(--font-display); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 8px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); white-space: nowrap; }
+.pill.ok { background: var(--felt-soft); color: var(--felt); }
+.pill.open { background: var(--chip-soft); color: var(--chip); }
+.prop { border-left: 4px solid var(--felt); }
+.prop .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.prop .num { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; color: var(--felt); line-height: 1; }
+.prop .meta { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+details { margin: 8px 0; }
+summary { cursor: pointer; font-weight: 600; }
+footer { margin-top: 44px; color: var(--muted); font-size: 0.85rem; }
+@media (max-width: 520px) { th, td { padding: 6px 6px; } body { font-size: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">External audit &middot; 22 Nov 2026 &middot; about 21:40 SGT</div>
+  <h1>What happened in taggarttufte's Balatro RL, and what we could adopt</h1>
+  <p class="lede">An audit of <code>taggarttufte/balatro-rl</code> (archived) and its successor <code>balatro-1v1</code>,
+  read by a council of Sol 6.2, Opus 5.5 and Gemini Neon 4. Full report:
+  <code>notes/decisions/external/taggarttufte_audit.md</code>.</p>
+  <div class="howto"><b>Proposals only.</b> This thread changed no code and started nothing. Round 29 Stage B on the Mac
+  was not touched. Neither external repo has a licence, so we read and learn but copy no code or data.</div>
+</header>
+
+<div class="stats">
+  <div class="stat"><div class="v bad">2.35%</div><div class="k">their best win rate, measured on a simulator later found broken</div></div>
+  <div class="stat"><div class="v bad">184 / 1,000</div><div class="k">iterations the 5.5x scale-up ran, on one training seed</div></div>
+  <div class="stat"><div class="v">126 / 126</div><div class="k">seeds their rebuilt engine matches through Ante 8 (generation only)</div></div>
+  <div class="stat"><div class="v">28 / 900</div><div class="k">our baseline LH2RR78AOa4's panel wins (7, 8, 13 per copy)</div></div>
+</div>
+
+<h2>The short story</h2>
+<div class="card">
+<ul>
+  <li><b>Eight PPO versions, one plateau.</b> Live game (V1-V3), own Python sim (V4), two agents (V5), pre-ranked
+  combos (V6), a hierarchical hand head (V7, 2.35%), self-play (V8), and a 5.5x bigger network (0.16%). The author
+  concluded "the ceiling is search, not capacity".</li>
+  <li><b>Then the author audited the simulator.</b> Beating a blind paid no money. The deck reset to 52 plain cards
+  every blind. Joker order did nothing. Tarots hit no card. Packs never opened. The Red Deck had 3 discards, not 4.
+  The plateau was a measurement of the wrong game.</li>
+  <li><b>The scale-up never tested capacity.</b> One seed, 18% of the budget, a cold start where the others were warm,
+  and a win rate 15 times lower than the run it was said to match.</li>
+  <li><b>The rebuild started from the game's own random numbers.</b> The RNG matches LuaJIT bit for bit. The engine
+  matches 126 real seeds of shops, packs, vouchers, bosses and tags.</li>
+  <li><b>Their search had been reading the future.</b> Once denied it, the MCTS agent's Ante 1 clears fell from 63% to
+  33%. A hand player that just computes expected value over the real draw odds then beat it 57 of 58, though that MCTS
+  had been <i>trained</i> while it could see the future.</li>
+</ul>
+</div>
+
+<h2>We have had three of their failures already</h2>
+<p>Each one happened here too, and each was fixed. The lesson for new work is to keep the same guards.</p>
+<div class="tablewrap"><table>
+<tr><th>Their failure</th><th>Ours</th><th>Now</th></tr>
+<tr><td>A dry-run scorer wrote into the live game</td><td>run05's hand summary wrote into the live game (entry 19)</td><td><span class="pill ok">fixed</span> LH scores on a copy with its own seeds</td></tr>
+<tr><td>Search saw the true future</td><td>LH v1 read the exact draw pile and Amber Acorn's real joker order (entry 49)</td><td><span class="pill ok">fixed</span> obs v2, LH v2, LHF honesty tests H1-H5</td></tr>
+<tr><td>Joker order did not count in training</td><td>Joker moves were masked, so a bought Blueprint copied nothing</td><td><span class="pill">in progress</span> shop26 Stage C trains with AO</td></tr>
+</table></div>
+
+<h2>What jackdaw already checks, and what it does not</h2>
+<div class="card">
+<p><span class="pill ok">covered</span> Lockstep against the live game: 200 games, 11,446 steps, 0 unexplained
+differences; 269 of 269 live scenarios. Exact RNG bit patterns over about a million draws. The real game's LuaJIT 2.0.5
+quirks. The <code>used_jokers</code> rule that public seed analyzers miss.</p>
+<p><span class="pill open">open</span> Our own wrapper and scripted layers, which no engine check sees:</p>
+<ul>
+  <li>The wrapper drops RerollBoss and BuyAndUse, so Director's Cut and Retcon would be dead purchases for the network.</li>
+  <li>The shop head scores only the first 32 rows; 3 pack tables went over in 300 games.</li>
+  <li>The slot head switches off when hand size is above 8.</li>
+  <li>Three jokers (Swashbuckler, Stencil, Throwback) show their starting values to the network.</li>
+  <li>No measurement yet that the agent's tarots change cards.</li>
+  <li>LH's preview of a clearing play overstated the real score in 2.3-3.6% of decisions.</li>
+</ul>
+</div>
+
+<h2>Proposals, ranked</h2>
+<p>Effort: S hours, M a day or two, L more. All are proposals; none is started.</p>
+
+<div class="card prop"><div class="head"><span class="num">1</span><b>Reachability readout through our own path</b></div>
+<div class="meta">jackdaw env and baseline; shop26 &middot; S-M &middot; all three seats</div>
+<p>Count, over existing panel outputs: tarots that changed a card, packs opened against picks, copy jokers with a target,
+boss-reroll voucher buys, subsampler firings, over-cap tables, LH preview shortfalls. First step: check what the saved
+game rows already record.</p></div>
+
+<div class="card prop"><div class="head"><span class="num">2</span><b>Read shop26 Stage C per opportunity</b></div>
+<div class="meta">shop26 Stage C planning (Agam's Q1 and Q2 still open) &middot; S</div>
+<p>Affordable copier offers, buys, a live copy target after AO, later sales, and whether the teacher bank has keep and
+decline examples.</p></div>
+
+<div class="card prop"><div class="head"><span class="num">3</span><b>Replay our recorded wins in the real game</b></div>
+<div class="meta">baseline &middot; M, needs Agam at the game</div>
+<p>Through jackdaw's lockstep: every recorded win plus about 20 losses. First step: start seed <code>100000</code> live
+and check that the game reads back the same seed (typing it by hand turns <code>0</code> into <code>O</code>).</p></div>
+
+<div class="card prop"><div class="head"><span class="num">4</span><b>Paired buy-versus-skip rollouts at Blueprint offers</b></div>
+<div class="meta">shop26 follow-up &middot; M</div>
+<p>Same deal, shared futures, buy against skip, to measure what a copier is worth. Measure our own variance reduction
+first: theirs was only 1.42x on shop states.</p></div>
+
+<div class="card prop"><div class="head"><span class="num">5</span><b>A faster LH, valuing unused hands</b></div>
+<div class="meta">after the Round 29 verdict &middot; M-L</div>
+<p>LH2AO costs 73-77 worker-seconds per game, and 4 draws against 8 made no measured difference. Use analytic draw odds,
+score only the top candidates, and add a small value per unused hand ($1 each); LH v2 values only clearing.</p></div>
+
+<details class="card"><summary>Proposals 6-10</summary>
+<ul>
+  <li><b>6.</b> Check LHF's sampler on small exact cases. It picks uniformly per hidden slot, which is not uniform
+  over whole hands. This matches the frozen plan, so it is a later refinement, not a bug. S.</li>
+  <li><b>7.</b> A claims ledger (number, file, command) and one "found, not fixed" file. S.</li>
+  <li><b>8.</b> Log-space shop features (log chips, log mult, each offer's score change in AO order), as observations
+  only. Gemini's proposal; untested. M.</li>
+  <li><b>9.</b> A late-ante generation check on real-alphabet seeds, only if lockstep's Ante 5-8 coverage is thin. M.</li>
+  <li><b>10.</b> Hold off on MCTS and learned value functions until a decision gap is measured. If ever pursued: fit
+  paired differences on shared sampled futures, and never search on a clone that carries the real future.</li>
+</ul>
+</details>
+
+<h2>Not for us</h2>
+<div class="warn">Their code or data (no licence). Shaped strategy rewards (they built the Green + Space trap). Self-play
+and multiplayer machinery. Search on undeterminized clones. Their large standing test suites. Their 2.35%, 1.6% or 3.2%
+as benchmarks: different game rules and seeds.</div>
+
+<h2>The council</h2>
+<div class="tablewrap"><table>
+<tr><th>Seat</th><th>Model</th><th>Settings</th></tr>
+<tr><td>Sol</td><td><code>gpt-6.2-sol</code></td><td>xhigh, priority</td></tr>
+<tr><td>Opus</td><td><code>claude-opus-5-5</code></td><td>high</td></tr>
+<tr><td>Gemini</td><td><code>gemini-4-neon</code></td><td>high</td></tr>
+</table></div>
+<p>All three named members ran, read-only, one round (about 21:00-21:15 SGT). They agreed on the ranking. They differed
+on whether a seed-analyzer corpus is worth building (settled as conditional, proposal 9). Every claim in the report
+with a file path was opened and checked; one council figure that could not be found was left out.</p>
+
+<footer>Sources: balatro-rl <code>636ae6e</code> (branches <code>mp/campaign</code> <code>e59e640</code>,
+<code>fix/sim-fidelity-2026-07</code> <code>4411dbf</code>), balatro-1v1 <code>1a6b147</code>, tstack <code>11e37a7</code>,
+jackdaw source <code>cb107f4</code>. Clones live in <code>/home/lostcase/refs/</code>, outside the repo.</footer>
+</div>
+</body>
+</html>
