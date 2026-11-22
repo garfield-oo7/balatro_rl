@@ -1,0 +1,158 @@
+{
+ "check1": {
+  "pass": true,
+  "cells": 34400,
+  "failures": [],
+  "n_failures": 0
+ },
+ "check2": {
+  "pass": true,
+  "games": 900,
+  "visits_checked": 12917,
+  "per_ante": {
+   "1": {
+    "visits": 1783,
+    "copy_deal_cells": 897,
+    "deal_cells": 300,
+    "dc_copy_deal_cells": 36
+   },
+   "2": {
+    "visits": 2621,
+    "copy_deal_cells": 879,
+    "deal_cells": 299,
+    "dc_copy_deal_cells": 53
+   },
+   "3": {
+    "visits": 2520,
+    "copy_deal_cells": 845,
+    "deal_cells": 297,
+    "dc_copy_deal_cells": 52
+   },
+   "4": {
+    "visits": 2396,
+    "copy_deal_cells": 805,
+    "deal_cells": 293,
+    "dc_copy_deal_cells": 50
+   },
+   "5": {
+    "visits": 1930,
+    "copy_deal_cells": 678,
+    "deal_cells": 276,
+    "dc_copy_deal_cells": 45
+   },
+   "6": {
+    "visits": 1049,
+    "copy_deal_cells": 388,
+    "deal_cells": 194,
+    "dc_copy_deal_cells": 23
+   },
+   "7": {
+    "visits": 444,
+    "copy_deal_cells": 168,
+    "deal_cells": 96,
+    "dc_copy_deal_cells": 10
+   },
+   "8": {
+    "visits": 174,
+    "copy_deal_cells": 62,
+    "deal_cells": 45,
+    "dc_copy_deal_cells": 6
+   }
+  },
+  "end_rows": 900,
+  "end_rows_with_owned_vouchers": 0,
+  "failures": [],
+  "n_failures": 0
+ },
+ "check3": {
+  "pass": true,
+  "games": {
+   "LH2RR78AOa4": 3000,
+   "redeem": 0,
+   "visits": 70460,
+   "blinds": 74742,
+   "LHF2RR78AOa4": 1282
+  },
+  "want": {
+   "LH2RR78AOa4": 3000,
+   "LHF2RR78AOa4": 1282
+  },
+  "failures": [],
+  "n_failures": 0
+ },
+ "share": {
+  "block": "983000-985999",
+  "deals": 3000,
+  "dc_deals": 1220,
+  "share": 0.4066666666666667,
+  "threshold": 0.25,
+  "pass": true,
+  "dc_cells_by_ante": {
+   "1": 195,
+   "2": 188,
+   "3": 202,
+   "4": 188,
+   "5": 202,
+   "6": 189,
+   "7": 182,
+   "8": 171
+  },
+  "first_dc_ante": {
+   "1": 195,
+   "2": 175,
+   "3": 178,
+   "4": 154,
+   "5": 156,
+   "6": 133,
+   "7": 121,
+   "8": 108
+  },
+  "dc_cell_rate": 0.06320833333333334,
+  "reference_1_minus_15_16_pow_8": 0.4032805261667818
+ },
+ "dc_by_block": {
+  "validation": {
+   "deals": 300,
+   "dc_deals": 119,
+   "dc_cells_by_ante": {
+    "1": 12,
+    "2": 18,
+    "3": 18,
+    "4": 21,
+    "5": 20,
+    "6": 15,
+    "7": 26,
+    "8": 18
+   }
+  },
+  "spent": {
+   "deals": 1000,
+   "dc_deals": 386,
+   "dc_cells_by_ante": {
+    "1": 52,
+    "2": 50,
+    "3": 63,
+    "4": 72,
+    "5": 63,
+    "6": 58,
+    "7": 48,
+    "8": 54
+   }
+  },
+  "candidate": {
+   "deals": 3000,
+   "dc_deals": 1220,
+   "dc_cells_by_ante": {
+    "1": 195,
+    "2": 188,
+    "3": 202,
+    "4": 188,
+    "5": 202,
+    "6": 189,
+    "7": 182,
+    "8": 171
+   }
+  }
+ },
+ "f1_valid": true
+}

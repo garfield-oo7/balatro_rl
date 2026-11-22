@@ -1,0 +1,30 @@
+{
+ "deals": "980000-980999",
+ "n_deals": 1000,
+ "cells": 8000,
+ "disagree": 0,
+ "provenance": {
+  "engine": {
+   "version": "0.2.3",
+   "label": "jackdaw 0.2.3 (ACTION_VERSION 2)",
+   "wheel": "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl",
+   "wheel_sha256": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8",
+   "hash_source": "file",
+   "official": true,
+   "build": {
+    "version": "0.2.3",
+    "profile": "release",
+    "opt_level": "3",
+    "debug_assertions": false,
+    "target": "x86_64-unknown-linux-gnu",
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)"
+   },
+   "crate": "jackdaw v0.2.3 tag, commit cb8bb1b; jackdaw-core and jackdaw-env sources cited here (pools, round, run, shop, cards, select, legal, action, vouchers, mask) are unchanged in the score-api-023 checkout cb107f4 whose line numbers the citations use (git diff --stat v0.2.3 HEAD: only jackdaw-py/src/lib.rs differs)"
+  },
+  "replica": {
+   "source": "Balatro 1.0.1o game.lua:592-624 and common_events.lua:1901-2005, from Balatro.exe sha256 0d75fe164accf3312734d4b37ac98788dd15f0b8e4f9bb8b7f90c4e59de93f47",
+   "script_sha256": "75367b73cb0108aa1aeb17d9183d029af6b77215da0bc1b38c3511c2e998c5f1",
+   "boss_list_sha256": "bf55357989c815c7caf800454ed088ab6b21d21d22bd5acb6aaa5590eb249b8b"
+  }
+ }
+}
