@@ -109,6 +109,10 @@ the shadow list.
   archived candidate row needs a replay `ld_log` row (one to one). Each supported plain row with a U must match one
   archived PlayHand at step + 1 in the same blind. U below that total is stop 6 (A1 item 1). In the shadow, a
   static-board U must equal the total (F3(c)). `roll_coverage` reports the 334 roll-board candidates.
+- **F6 overlap.** `overlap_failures` compares the shadow and pilot traces, `(step, action, state hash after the
+  step)` with scripted shop actions as step None. Every entry before the first entry at the pilot's cut step must be
+  equal; with no LD action the traces must be equal end to end. `round31_check.py pilot OUT --shadow SHADOW_OUT` and
+  `round31_dispatch.py run pilot --shadow-out SHADOW_OUT` apply it, as stop 2.
 - **Stops 1-9** are applied per game. A missing record is stop 8. A dead end or truncation
   (`round28_check.termination_failures`) is stop 8. An executed action outside its row's offered discards is stop 8.
 - **Readouts.** By cell and by copy: triggers, LD actions, saves, blinds and wins gained, paired losses, fallback
@@ -122,10 +126,11 @@ the shadow list.
 - **`Dispatcher`** is pure, with an injected clock, runner, checker, power probe and sleep. Cell barriers apply to
   the pilot only: the screen list is cell 0, then the 14 cells in the plan's order. The smoke and the shadow run as
   one block with no barriers (A1 item 2).
-- **Per-game gate.** A worker is released only after its record passes the checker. A failure or a worker error
-  closes dispatch. In-flight games then finish and are checked.
-- **Deadline.** The hard deadline is in active seconds from the first game. When it is reached, in-flight work is
-  terminated and recorded as `terminated`.
+- **Per-game gate.** A worker is released only after its record passes the checker. A failure, a worker error or a
+  checker exception closes dispatch. A checker exception is recorded as that game's failure. In-flight games then
+  finish and are checked.
+- **Deadline.** The hard deadline is in active seconds from the first game. Finished records are polled and checked
+  first. When the deadline is reached, in-flight work is terminated and recorded as `terminated`.
 - **Power pauses.** While the probe says no, every worker process group gets SIGSTOP. The interval is logged on
   `time.monotonic()`, the clock of each game's play window. A game's `active` is its window less the overlap.
 - **`ProcessRunner`** runs W persistent workers, each in its own session. A worker plays one game per
@@ -133,9 +138,12 @@ the shadow list.
   The play window comes from wrapping `rss.play_seed`. A killed game leaves only its partial folder, which no reader
   takes.
 - **`launch`** requires a clean committed head, an empty `--out`, F7's host pins (no score API, the platform's pinned
-  wheel), and the Mac on AC at launch. It refuses on battery so that the owner can be asked. It logs `pmset` at
+  wheel, compared on the three fields a game identity records, with `official` true), and the Mac on AC at
+  launch. It refuses on battery so that the owner can be asked. It logs `pmset` at
   launch and at each cell opening (`power_log.json`). `manifest.json` binds the head, the list sha256s, the arm, the
-  workers, every record (file, sha256, window, active seconds, check result), the pauses and the closure.
+  workers, every record (file, sha256, window, active seconds, check result), the pauses and the closure. Each
+  finished, failed or terminated game is also appended to `ledger.jsonl` as it happens, and `manifest.json` is
+  written on every exit path, an exception included.
 - **`merge OUT`** copies the passed records into `OUT/panel/` (`results.json`, one checkpoint per copy, a manifest
   with the lists and completeness). `ao_check.py` and `finalize_panel.py` then read the run as one arm.
 - **`f5 CAPTURES`** orders the captured terminal trigger states (Ante 8 Boss first, then
@@ -148,7 +156,7 @@ the shadow list.
 |---|---|---|---|
 | F1 | `test_f1_lhf_plain_all_zero_is_lh_v2s_all_zero` | pass | `LHFLook.options is _LV2.options`. On an Ante 5 Mark fixture with every hand card face up, LHF's plain path logs `best_value` 0, and `decide_plain`'s maximum over LH v2's options is 0. LD acts on both paths. |
 | F2 routing, rows | `test_ld_acts_at_a_trigger_and_logs_the_control_row` (both a changed LD action and the control row), `test_f1_...` (the LHF plain responding path), `test_f2_step_asides_write_no_ld_row_and_advance_k_once` (LH v2 gate F at an Ante 8 Wheel; LHF gate J at an Ante 5 Wheel), `test_f2_hidden_path_candidate_gets_an_audit_decline_row`, `test_candidate_predicate_needs_an_exact_all_zero_play`, `test_screen_validates_archive_row_fields_first` | pass | The `lh_log` row equals LHFHand's on the same state. `k` advances once. A step-aside writes no LD row. A value of 1/64 is not a candidate. A malformed archive field stops the screen. |
-| F3(a-b) | `test_f3_ab_high_bound_covers_forced_roll_outcomes` x 25 classes | pass | Each named class (Misprint, Bloodstone, Space Joker, Lucky mult and money, Lucky Cat, Business Card, Reserved Parking, Bull with Business, Parking and Lucky money, Bootstraps with Lucky money, Oops! All 6s, 8 Ball, Glass in hand, Acrobat, Dusk, The Tooth, The Ox, Matador outside The Hook, Red-seal, Hack and Sock and Buskin retriggers of Lucky cards, Mime with Reserved Parking, Blueprint and Brainstorm copies of Misprint) has U ≥ the total on 200 roll outcomes, and U equals it where the route is the preview. Each rolling class shows more than one total. |
+| F3(a-b) | `test_f3_ab_high_bound_covers_forced_roll_outcomes` x 25 classes | pass, weaker than it reads (open point 14) | Each named class (Misprint, Bloodstone, Space Joker, Lucky mult and money, Lucky Cat, Business Card, Reserved Parking, Bull with Business, Parking and Lucky money, Bootstraps with Lucky money, Oops! All 6s, 8 Ball, Glass in hand, Acrobat, Dusk, The Tooth, The Ox, Matador outside The Hook, Red-seal, Hack and Sock and Buskin retriggers of Lucky cards, Mime with Reserved Parking, Blueprint and Brainstorm copies of Misprint) has U ≥ the total on 200 roll outcomes, and U equals it where the route is the preview. Each rolling class shows more than one total. |
 | F4.1 | `test_f4_1_bell_forced_card_in_every_ld_action`, `test_ld_acts_...` | pass | Under Cerulean Bell (Ante 8) the action is in the mask and holds the forced card, and so does every candidate. |
 | F4.2 | `test_f4_2_3_public_inputs_only[equal_keys,shuffle,nonpublic]`, `test_f4_2_short_and_empty_pool_follow_the_rule` | pass | Candidates, scores and the choice are unchanged under these changes. A short pool draws `min(len, pool)` cards. An empty new hand scores 0 with no preview. |
 | F4.3 | `test_f4_2_3_public_inputs_only[rng_streams]` | pass | The live `rng` seed and streams were replaced. |
@@ -162,9 +170,45 @@ outcomes is a board whose RNG is built from a distinct NOPEEK seed string (`rng_
 the way the dict route builds every independent board. Source inspection, the "exact live predicates" log and the
 415-exclusion count are Stage F's work (open point 6).
 
+## Checks on the whole archive and the launch path (no game)
+
+Run after the advisor's completeness review, at commit 0f16810eb.
+
+- **Archive sweep** (`ROUND31_SWEEP=1 pytest tests/test_round31_check.py -k sweep`, 132 s): pass.
+  - All 3,000 world records, replayed as themselves with an `ld_log` row at every archived candidate, pass end to end
+    in both modes with full F3(c) coverage. Every plain candidate outside The Hook has exactly one archived control
+    PlayHand at step + 1.
+  - All 1,718 control fills fail `round29_check.eligible` (F2).
+  - All 1,233 non-Hook trigger games pass prefix mode with an LD action at the terminal candidate and the blind
+    cleared, with and without a same-ante shop after the cut. All 12 Hook triggers hit stop 5, as they should.
+- **Launch path** (`test_host_pins_and_admission_on_this_host` and a one-off script):
+  - `host_failures("linux")` is `[]` on this host and `host_failures("mac")` refuses. Before the fix it refused the
+    pinned Linux host, because it compared the full `engine_provenance()` dict with the 3-field pin.
+  - Route P admits all 467 shadow, 36 smoke and 1,305 pilot jobs in their own arm and refuses each in the other arm.
+    A shadow-list game is refused in the LD arm.
+  - The real worker, started through `ProcessRunner` with no admission env, returned exactly one `ok: false` JSON
+    line in 3.8 s. It refused because the shop13c models are not in this worktree. Nothing else reached stdout.
+
 ## Tests run (final head)
 
-FINAL_RESULTS
+All runs used `nice -n 10 taskset -c 0-3 ~/.cache/jdvenvs/py-rust023/bin/python -m pytest -q -p no:cacheprovider`.
+
+| Files | Code | Result |
+|---|---|---|
+| `test_round31.py`, `test_round31_check.py`, `test_round31_dispatch.py` | 0f16810eb (final code) | 87 passed, 1 skipped (the opt-in sweep), 78 s |
+| `test_round31_check.py -k sweep` with `ROUND31_SWEEP=1` | 0f16810eb | 1 passed, 132 s |
+| `test_ao_rule.py`, `test_round29.py -k "ao or arm or hooks or identity or lhf"` | 0f16810eb | 15 passed, 1 skipped (model absent), 18 s |
+| all seven files: the three above plus `test_ao_rule.py`, `test_round29.py`, `test_round30.py`, `test_round30_check.py` | dfc1c1f8c | 1 failed, 265 passed, 9 skipped, 25 min 15 s |
+
+Between dfc1c1f8c and 0f16810eb, the only code change the earlier-round files import is `ld_rule`'s declined-row
+`hand` field. The Round 31 files and the arm enumerations were rerun at the final code (rows 1 and 3).
+
+The failure is `test_round30.py::test_worker_checks_admission_before_reset_and_before_cached_rows`. It has nothing to
+do with this branch. At line 647 it builds a cached line with `rust_shop_panel.identity(model_path, ...)`, which calls
+`check_trained_version` and needs the shop13c training manifest. `runs/` does not exist in this worktree, so the
+call raises `SystemExit` outside the test's `pytest.raises`. At the base commit 45b0e530c, `identity()` already
+makes the same call, and this branch does not change it. The test has no model-absent skip; on a machine with the
+finals it should pass. The 9 skips are all "model absent" or "the frozen shop13c finals are not in runs/".
 
 Failing-first evidence (saved runs):
 - Unit 2 (arms and identity): 4 failed before the wiring.
@@ -214,3 +258,26 @@ Failing-first evidence (saved runs):
 12. **Decline audit.** A candidate declined for Mr. Bones or for no offered discard still gets a U (F3(c)'s audit).
     A Hook, hidden-path or excluded-class candidate gets `u = None` and no bound claim, and returns the control's
     action with its reason.
+    Declined rows log the hand: the canonical public keys on supported rows, and the scrubbed public keys with
+    face-down cards as None on hidden, Hook and excluded-class rows.
+13. **F8's R and r.** No tool computes F8's reprice values R and r from the smoke manifest. `round31_check.readouts`
+    gives the elapsed factor and seconds per trigger; the arithmetic is left to the coordinator.
+14. **F3(a-b) static classes.** On a preview route U is the preview, and each of the 200 outcomes is scored by the
+    same preview, so U equal to the total there is close to a tautology. The Tooth and The Ox fixtures have no Bull,
+    and the Matador fixture's play never triggers The Club's debuff. The test shows that the high bound covers the
+    rolling classes; for the static classes it shows only that the route choice is the preview. F6's equality of U
+    with the executed control total on every static candidate is the real check.
+15. **Deadline race.** A worker that finishes between the last poll and the kill can move its line into `ckpt/`
+    while the ledger says `terminated`. `merge` copies passed records only, so the merged panel never counts it.
+    `round31_check.py pilot OUT` reads `OUT/ckpt/` directly and would check that complete game like any other; the
+    run is already closed by the deadline, so this changes no gate. Polling before the cutoff makes the window one
+    kill call wide.
+16. **Pre-existing test failure without models.** See "Tests run": `test_round30.py:625` fails in any checkout without
+    the shop13c finals in `runs/`. Not fixed here: the brief pins Round 30's tests.
+
+## Branch and head
+
+- Branch: `t3/round31-ld-build` (pushed to origin; not merged anywhere).
+- Code head: 0f16810eb. The commit that adds this report's final results comes after it and changes only this file.
+- Tests: Round 31 files 87 passed, 1 opt-in skip; archive sweep passed; earlier-round files 265 passed, 9 skipped,
+  1 pre-existing failure (models absent).
