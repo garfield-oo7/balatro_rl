@@ -506,6 +506,7 @@ def game_check(key: tuple[int, int], ref: dict, rep: dict | None, fill: bool, ki
     cut = cut_of(rep)
     if check_identity:
         stops[2] += identity_failures(lab, key[0], rep, SHADOW if mode == "shadow" else ACT)
+    stops[2] += trace_failures(lab, rep)              # the step trace is complete (F6 overlap and the repeat read it)
     if cut is None:
         stops[2] += end_to_end_failures(lab, ref, rep, fill)
     else:
