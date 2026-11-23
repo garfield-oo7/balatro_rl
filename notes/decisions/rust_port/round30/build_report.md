@@ -245,7 +245,7 @@ advisor tool (Fable) reviewed the approach before the first edit.
 
 Review: `round30-notes` `notes/decisions/rust_port/advisor/round30_code_review_sol_r3.md` (CODE: NEEDS FIXES, one
 blocking defect on the two-block path). Commits on `t3/round30-shop-build`: `a2733edc3` (failing test), `5f992b287`
-(the fix). The fix adds one script and one test. `round30_block_check.py`, `round30_block_scan.py` and
+(the fix), `01162b5c1` (the `--hand` file). The fix adds one script and one test. `round30_block_check.py`, `round30_block_scan.py` and
 `round30_schedule.py` are unchanged, so the shared validator stays fail-closed.
 
 ### Blocking defect
@@ -282,6 +282,11 @@ Unreadable scan files resolve only through a resolution file tagged with the blo
 script refuses it for any other block. The report goes to `facts/block_check_953000_955999.json` by default. The script
 refuses Track D's `facts/block_check.{json,out}`.
 
+The hand list matches today's text, so a Round 30 line written after this review would fail the run. Row 1081, the
+review's own row, already needed an entry. Those lines go in a hand file (`--hand`) instead of a code edit. The file is
+tagged with the block, each row uses one of the block's hand classes and has a reason and a substring of at least 20
+characters, and the report lists each row with its source.
+
 Test: `tests/test_round30_check.py::test_held_block_rescan_of_the_freeze_references_passes_sizing_and_the_b_precheck`.
 It reads the freeze references at the pinned commit `323705a41` (both guard scripts, the handoff, the campaign log, the
 plan, A1, `stageC_prereg.md`). It builds both machines' scan outputs from the whole files and one committed ref from
@@ -290,12 +295,18 @@ with S3 clear, the schedule builds, and `round30_precheck` admits a second-block
 those files is named, in both shapes. Four appended lines each fail on their own, from the committed pass and from
 both disk passes: a Round 31 reservation in the handoff, a Round 31 freeze row, a smoke row on 953000 and 955999, and a
 `PLAYED` list in the guard script. A failed report sizes to S3. An unresolved unreadable Mac file fails, a block-tagged
-resolution clears it, and the first block's resolution file is refused. Track D's report hash is unchanged. At
+resolution clears it, and the first block's resolution file is refused. A late Round 30 campaign row fails until a
+block-tagged `--hand` file names it, and a hand file for another block is refused. Track D's report hash is unchanged. At
 `a2733edc3` (Track D's classifier only) the test failed: 140 windows of Round 30's own references were unexplained,
 starting with `scripts/rust_scripted_shop.py` 953000.
 
 Real committed text: the line pass over all 70 refs (7,286 matching lines) found 0 unexplained windows. The disk
-shape of the same files at `323705a41`, `origin/main` and `origin/round30` is also fully named. No disk scan was run.
+shape of the same files at `323705a41`, `origin/main` and `origin/round30` is also fully named. The real producer, with
+nothing replaced, ran once on Linux. Its inputs were a `round30_block_scan.py` scan of four worktree files (the
+handoff, the campaign log and both guard scripts; 10 hits), a Mac input with no hits, and the live refs scan and line
+pass. The verdict was PASS, with 7,369 committed lines on 70 refs, 314 disk lines and 0 unexplained, in 5 min 7 s. The
+Mac read over ssh has not run. No disk scan was run, so disk-only copies (older handoff versions in backups or
+`~/jru`) can still stop the real run. That is the fail-closed behaviour the gate needs.
 
 ### Command for the thread (Track D evidence for 953000-955999)
 1. Run `round30_block_scan.py --lo 953000 --hi 955999` on each machine with the roots `TRACKD_ROOTS` names, as
@@ -303,16 +314,21 @@ shape of the same files at `323705a41`, `origin/main` and `origin/round30` is al
 2. Resolve each unreadable scan file by hand for this block: decompress the readable prefix, count lines that match
    `95[345][0-9]{3}`, and record the result in `facts/block_check_resolved_953000_955999.json` with
    `"block": "953000-955999"`. The two Mac gzips that the 983000 scan resolved are expected again.
-3. Run:
+3. Read by hand each Round 30 line that names the block and was written after `5f992b287`. Check the campaign log and the
+   handoff first. Put each line in `facts/block_hand_953000_955999.json` (`"block": "953000-955999"`, `rows` of
+   `class`, `path`, `substring`, `why`). Give no file if there are none.
+4. Run:
 
        python scripts/round30_block_rescan.py --lo 953000 --hi 955999 --linux linux.json --mac mac.json \
            --resolved notes/decisions/rust_port/round30/facts/block_check_resolved_953000_955999.json \
+           --hand notes/decisions/rust_port/round30/facts/block_hand_953000_955999.json \
            --out notes/decisions/rust_port/round30/facts/block_check_953000_955999.json
 
    It reads the Mac's shared notes and guard scripts over `ssh mac`. Exit 0 means PASS. The `.out` file lists each
    unexplained line.
-4. Require `round30_schedule.block_check_failures(json.load(open(report)), "953000-955999") == []` before dating the
-   amendment, as before. An unexplained hit stays a stop. Do not add a hand entry for it without reading the line.
+5. Require `round30_schedule.block_check_failures(json.load(open(report)), "953000-955999") == []` before dating the
+   amendment, as before. An unexplained hit stays a stop. Add a hand row only after reading the line, and never for a
+   game or another round's reservation.
 
 The open point about `~/jru` above still stands.
 
@@ -321,9 +337,10 @@ The open point about `~/jru` above still stands.
 report. There are no changes to `native/`, the frozen baseline files or `V2_SOURCES`, so the obs v2 digest is unchanged
 (`7d6e2895…`). No game ran.
 
-### Test run (Linux, `5f992b287`, serial pytest, `nice -n 10`, 6 cores)
-`tests/test_round30.py` + `tests/test_round30_check.py` + `tests/test_ao_rule.py` + `tests/test_round29.py`, one
-combined run: **185 passed, 0 failed**, 14 min 32 s. That is round 2's 184 plus the new test.
+### Test run (Linux, serial pytest, `nice -n 10`, 6 cores)
+At the code head `01162b5c1`, one combined run of `tests/test_round30.py`, `tests/test_round30_check.py`,
+`tests/test_ao_rule.py` and `tests/test_round29.py` gave **185 passed, 0 failed** in 14 min 34 s. That is round 2's 184
+plus the new test. The same run at `5f992b287`, before the `--hand` file, also gave 185 passed.
 
 ### Principles applied
 - **Fix Root Causes.** The fault was the classifier, not the validator. The fix names each held-block line where it
