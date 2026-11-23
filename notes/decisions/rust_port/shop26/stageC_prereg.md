@@ -169,9 +169,12 @@ unspent block until the count is met. The council fixes the count, the block and
   `ao2`, P's evaluation included (P differs only in training). An `AO1` arm (AO v1's rule at Antes 1-8) must carry
   `ao=True` with its ante scope as a separate parameter, so `tests/test_ao_rule.py` and `scripts/ao_check.py` pass on
   it; no Stage C arm joins `LEGACY_NO_REORDER_ARMS`.
-- **`native/` is shared with Round 30** (DC, its `RerollBoss` route, branch round30). Stage C's `step_one_scripted`
-  and Round 30's route both change `native/`; the two builds are sequenced or merged before one module build on the
-  Mac, and each change gets the clean-clone regression and golden records at the merged head.
+- **`native/` and Round 30** (amendment A1, `round30/amendment_A1.md`, 23 Nov): Round 30 no longer changes `native/`,
+  but its pinned obs v2 digest (`public_view.digest()`) covers `native/crates/balatro_native/src/*.rs` and every
+  `V2_SOURCES` file. Until Round 30 closes, Stage C's `native/` change (`step_one_scripted`) and any `V2_SOURCES` change
+  stay on the Stage C build branch and do not land on round30, jackdaw-rust-upgrade or main, unless the Round 30 thread
+  agrees a sequence first. The Stage C module build on the Mac comes from that branch, with the clean-clone regression
+  and golden records at its head.
 
 ## 7. Machines and Mac time
 - Training: the Mac only (section 3). Evaluation: the Mac when idle and on charge; Linux as fallback and as the
