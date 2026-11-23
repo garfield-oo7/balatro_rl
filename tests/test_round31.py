@@ -393,6 +393,8 @@ F3_CLASSES = {
     "bull_parking": (("j_reserved_parking", "j_bull"), [{"key": "S_9"}, {"key": "H_9"}], "bl_club", True),
     "bull_lucky_money": (("j_bull",), [{"key": "S_9", **LUCKY}, {"key": "H_9", **LUCKY}], "bl_club", True),
     "bootstraps_lucky_money": (("j_bootstraps",), [{"key": "S_9", **LUCKY}, {"key": "H_9", **LUCKY}], "bl_club", True),
+    "bootstraps_business": (("j_business", "j_bootstraps"), [{"key": "S_K"}, {"key": "H_K"}], "bl_club", True),
+    "bootstraps_parking": (("j_reserved_parking", "j_bootstraps"), [{"key": "S_9"}, {"key": "H_9"}], "bl_club", True),
     "oops_all_6s": (("j_oops", "j_bull"), [{"key": "S_9", **LUCKY}, {"key": "H_9", **LUCKY}], "bl_club", True),
     "8_ball": (("j_8_ball",), [{"key": "S_8"}, {"key": "H_8"}], "bl_club", False),
     "glass_in_hand": ((), [{"key": "S_9", "enhancement": "m_glass"}, {"key": "H_9"}], "bl_club", False),
@@ -773,3 +775,68 @@ def test_f5_worker_process_times_a_capture_under_supervision(tmp_path, monkeypat
         run.close()
     assert pauses == [] and waits == [] and res["active"] == res["t1"] - res["t0"] > 0
     assert D.f5_result_failures(doc, 4, [res["result"]]) == []
+
+
+
+# ------------------------------------------------------------------------------------------------ fix round 1, item 7
+PAIR = [{"key": "S_9"}, {"key": "H_9"}]          # a Pair of 9s: 28 chips (10 + 9 + 9) x mult 2 at level 1
+
+
+def played(boss: str, jokers: tuple, dollars: int, most: str | None = None) -> dict:
+    """The fixture's Pair played on the engine: LD's bound U and its route on the same state, LH's honest preview, and
+    the actual scored total (the round's chips after the PlayHand step less before) with the money before and after."""
+    import rust_score as rs
+
+    def edit(s):
+        s["game"]["dollars"] = dollars
+        if most is not None:
+            s["current_round"]["most_played_poker_hand"] = most
+        return s
+    r = state(boss, jokers=jokers, cards=PAIR + HELD, n_hand=len(PAIR) + len(HELD), chips=10**9, edit=edit)
+    d = snapshot(r)
+    c = (0, 1)
+    with rs.rng_context("independent", lhr.seed_base(LD.LD_SEED, 1)):
+        v, live, hand, _ = LD.public_board(r.game, d, None)
+        pre = rs.Scorer(live.node(hand), hand, view="honest").total(c)
+        u, route = LD.bound(live, hand, v, c, float(pre))
+    a = next(i for i, t in enumerate(r.base._action_table)  # noqa: SLF001
+             if int(t.action_type) == LD.PLAY and tuple(t.card_target) == c)
+    s0 = r.snap()
+    r.env.step(a)
+    s1 = r.snap()
+    return {"u": u, "route": route, "pre": int(pre), "total": int(s1["game"]["chips"] - s0["game"]["chips"]),
+            "dollars": (int(s0["game"]["dollars"]), int(s1["game"]["dollars"]))}
+
+
+# (case, control): the same play with the money effect switched off, and the score component the money moves.
+# Bull: +2 chips per dollar held; Bootstraps: +2 mult per $5 held. The Flint halves the Pair's base (5 chips, mult 1).
+MONEY_CASES = {
+    # The Tooth charges $1 per card played before scoring: Bull reads $10, not $12 (-4 chips x mult 2 = -8).
+    "tooth_bull": (("bl_tooth", ("j_bull",), 12, None), ("bl_club", ("j_bull",), 12, None), (12, 10), 96, 104),
+    # $10 -> $8 crosses a $5 step: Bootstraps +2 mult, not +4 (28 x 4 = 112 against 28 x 6 = 168).
+    "tooth_bootstraps": (("bl_tooth", ("j_bootstraps",), 10, None), ("bl_club", ("j_bootstraps",), 10, None), (10, 8),
+                         112, 168),
+    # The Ox on the most played hand sets money to $0 before scoring: Bull adds nothing (28 x 2 = 56, not 96).
+    "ox_bull": (("bl_ox", ("j_bull",), 10, "Pair"), ("bl_ox", ("j_bull",), 10, "High Card"), (10, 0), 56, 96),
+    "ox_bootstraps": (("bl_ox", ("j_bootstraps",), 10, "Pair"), ("bl_ox", ("j_bootstraps",), 10, "High Card"), (10, 0),
+                      56, 168),
+    # Matador outside The Hook: The Flint's trigger pays $8 before Bull reads the money (+16 chips x mult 1).
+    "matador_flint_bull": (("bl_flint", ("j_matador", "j_bull"), 10, None), ("bl_flint", ("j_bull",), 10, None),
+                           (10, 18), 59, 43),
+    # ... and before Bootstraps does: $18 gives +6 mult, $10 +4 (23 x 7 = 161 against 23 x 5 = 115).
+    "matador_flint_bootstraps": (("bl_flint", ("j_matador", "j_bootstraps"), 10, None),
+                                 ("bl_flint", ("j_bootstraps",), 10, None), (10, 18), 161, 115),
+}
+
+
+@pytest.mark.parametrize("name", sorted(MONEY_CASES))
+def test_f3_ab_money_effects_reach_the_actual_play_and_stay_under_u(name):
+    """Code review r1 item 7: on deterministic boards whose money changes during the play (The Tooth's charge, The Ox's
+    reset, Matador's payout outside The Hook) feeding a money-sensitive joker (Bull, Bootstraps), the actual engine
+    play is at most U; the money moves the intended score component (the total against the same play with the effect
+    off differs by exactly that component); and on these static boards U is the actual total (the preview models the
+    effect)."""
+    case, control, money, want, want_control = MONEY_CASES[name]
+    x, y = played(*case), played(*control)
+    assert x["dollars"] == money and x["total"] == want and y["total"] == want_control, (x, y)
+    assert x["route"] == "preview" and x["total"] <= x["u"] and x["u"] == x["pre"] == x["total"]
