@@ -900,3 +900,99 @@ def test_the_dispatcher_runs_with_the_real_helper_call():
         out = disp(sim, [("c", jobs("c", [1]))], 1, check=check, call=D.Call).run()
         assert out["records"][0]["status"] == want, (want, out["records"][0])
     assert "checker error ZeroDivisionError" in out["records"][0]["failures"][0]
+
+
+# ------------------------------------------------------------------------------------------------ code review r3 (fix 3)
+class _RealRunner:
+    """One game that finishes at once on worker 0 (a stand-in, no process); worker 1 optionally exits while idle."""
+
+    def __init__(self, idle_exit=False):
+        self.job, self.idle_exit, self.exited = None, idle_exit, False
+
+    def start(self, w, job):
+        self.job = (w, job, time.monotonic())
+
+    def poll(self):
+        out = []
+        if self.idle_exit and not self.exited:
+            self.exited = True
+            out.append((1, D.Result(False, error="worker 1 exited (code 1)")))
+        if self.job is not None:
+            w, job, t = self.job
+            self.job = None
+            out.append((w, D.Result(True, f"f{job.deal}", t, time.monotonic(), 0.01, t_commit=time.monotonic())))
+        return out
+
+    def pause(self):
+        pass
+
+    def resume(self):
+        pass
+
+    def terminate(self):
+        pass
+
+
+def test_a_check_that_passed_before_the_deadline_stays_on_time_while_a_power_probe_is_pending():
+    """Code review r3 item 1: the checker (real helper thread) finishes 0.2 s after the commit, well inside a 1.5 s
+    active deadline, while a power probe started meanwhile takes 4 s. The record is judged by the check's own completion
+    time on the shared monotonic clock, so it passes and the run is complete."""
+    def slow_power():
+        time.sleep(4.0)
+        return True, "AC Power"
+
+    def check(job, res, data):
+        time.sleep(0.2)
+        return []
+
+    d = D.Dispatcher([("c", jobs("c", [1]))], 1, barriers=True, deadline=1.5, clock=time.monotonic,
+                     runner=_RealRunner(), check=check, power=slow_power, sleep=time.sleep, log=lambda e: None,
+                     power_every=0.05, tick=0.05, power_timeout=10.0, read=lambda f: f.encode())
+    d.last_power = time.monotonic()
+    out = d.run()
+    assert [r["status"] for r in out["records"]] == ["pass"], out["records"]
+    assert out["complete"]
+
+
+def test_an_idle_worker_exit_closes_dispatch_and_is_logged_without_crashing():
+    """Code review r3 item 2: a worker that exits with no game in flight is a run-level worker failure: dispatch
+    closes, the exit is logged with its message, and the game already in flight on another worker is still checked."""
+    log = []
+    sim = Sim({1: 1.0, 2: 1.0})
+
+    class ExitSim(Sim):
+        pass
+
+    exits = [(1, D.Result(False, error="worker 1 exited (code 1)"))]
+    orig_poll = sim.poll
+
+    def poll():
+        out = orig_poll()
+        if exits and sim.started:
+            out = exits[:] + out
+            exits.clear()
+        return out
+
+    sim.poll = poll
+    d = disp(sim, [("c", jobs("c", [1, 2]))], 2, log=log)
+    d.idle = []                                 # run() resets it; the exit must not raise KeyError
+    out = d.run()
+    assert out["closed"] == "worker_exit"
+    assert any(e.get("event") == "worker_exit" and e.get("worker") == 1 for e in log)
+    assert not out["complete"] or all(r["status"] == "pass" for r in out["records"])
+
+
+def test_f8_refuses_an_amended_config_shadow_run_from_another_head():
+    """Code review r3 item 3 (coordinator decision, fix brief r2): after an F5 change of D or an F3 exclusion, F8 needs
+    the F6 shadow run at the amended head itself, not only matching LD bytes and config."""
+    smoke, shadow, arch = f8_inputs()
+    smoke["ld"] = [{"draws": 8}] * 36
+    shadow["ld"] = [{"draws": 8, "mode": "shadow"}]
+    shadow["manifest"]["head"] = "OTHER"
+    doc = D.f8_receipt(smoke, shadow, arch, head="H", ld={"draws": 8})
+    assert doc["status"] == "INVALID" and any("head" in f for f in doc["failures"]), doc["failures"]
+    shadow["manifest"]["head"] = "H"
+    assert D.f8_receipt(smoke, shadow, arch, head="H", ld={"draws": 8})["status"] == "PASS"
+    smoke2, shadow2, _ = f8_inputs()
+    shadow2["manifest"]["head"] = "OTHER"                 # the frozen default config keeps the identity-pin rule
+    assert D.f8_receipt(smoke2, shadow2, arch, head="H", ld={"draws": 16})["status"] == "PASS"
