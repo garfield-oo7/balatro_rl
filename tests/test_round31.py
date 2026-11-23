@@ -934,7 +934,6 @@ def R_plain(row: dict) -> bool:
     return round31_lists.plain(row)
 
 
-# ------------------------------------------------------------------------------------------------ fix round 2
 def test_the_play_loops_executed_action_is_stamped_on_the_ld_row():
     """Code review r2 item 1: the play loop's hook with the final executed table entry (`before_live`, after every
     replacement) stamps that entry's type and targets on this step's ld_log row, the execution record the checker binds

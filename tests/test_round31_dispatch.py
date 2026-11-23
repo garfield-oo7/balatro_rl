@@ -654,7 +654,6 @@ def test_supervised_reports_a_worker_exit():
     assert res == {"error": "worker 0 exited (code -9)"} and pauses == waits == []
 
 
-# ------------------------------------------------------------------------------------------------ fix round 2, item 4
 @pytest.mark.parametrize("fault", ["impossible_active", "no_pauses", "open_pause", "overlapping_pauses",
                                    "ledger_not_manifest", "manifest_record_missing"])
 def test_f8_receipt_validates_the_timing_that_prices_it(fault):
@@ -726,7 +725,6 @@ def test_f8_checks_each_record_against_its_own_runs_platform(tmp_path, monkeypat
     assert seen == [("pilot", "mac"), ("shadow", "linux")]
 
 
-# ------------------------------------------------------------------------------------------------ fix round 2, item 3
 def test_a_slow_power_probe_cannot_outrun_the_deadline():
     """Code review r2 item 3 (the reviewer's repro: a 5 s cap and a periodic probe taking 20 s let the worker run to
     t=21): the probe runs in a helper call and the deadline is enforced while it runs; at t=5 the game is terminated."""
@@ -792,7 +790,6 @@ def test_pmset_has_a_timeout_and_a_stalled_pmset_is_no_ac(monkeypatch):
     assert D.pmset_line() == "" and D.power_probe("mac")()[0] is False
 
 
-# ------------------------------------------------------------------------------------------------ fix round 2, item 6
 def f5_doc(level="C1", chosen=(0, 2), cands=(((0, 1), 0.5), ((0, 2), 0.6)), evals=32):
     return {"draws": 16, "row": {"u": 5.0, "level": level, "chosen": list(chosen), "evals": evals,
                                  "cands": [[list(t), sc] for t, sc in cands]}}
@@ -808,8 +805,8 @@ def test_f5_choice_follows_the_frozen_score_and_tie_rule():
     bad = {**good, "chosen": [0, 2]}
     assert D.f5_result_failures(doc, 8, [bad, bad])
     tie = {**good, "cands": [[[0, 1], 0.5], [[0, 2], 0.5]], "chosen": [0, 2]}
-    assert D.f5_result_failures(doc, 8, [tie, tie])                # a tie goes to the smaller tuple
-    own = f5_doc(chosen=(0, 1))                                    # the shadow row itself breaks the rule
+    assert D.f5_result_failures(doc, 8, [tie, tie])
+    own = f5_doc(chosen=(0, 1))
     assert D.f5_result_failures(own, 16, [dict(own["row"])])
     assert D.f5_result_failures(f5_doc(), 16, [dict(f5_doc()["row"])]) == []
 
@@ -819,7 +816,7 @@ def test_f8_refusal_names_the_fresh_shadow_rule():
     F5 change of D) or another exclusion set is refused with the rule: a fresh F6 shadow run at the amended head and LD
     config before F8."""
     smoke, shadow, arch = f8_inputs()
-    assert D.f8_receipt(smoke, shadow, arch, "H", {"draws": 8})["status"] == "INVALID"   # (the smoke's own LD config)
+    assert D.f8_receipt(smoke, shadow, arch, "H", {"draws": 8})["status"] == "INVALID"
     smoke["ld"] = [{"draws": 8}] * 36
     shadow["ld"] = [{"draws": 16, "mode": "shadow"}]
     doc = D.f8_receipt(smoke, shadow, arch, "H", {"draws": 8})
@@ -828,7 +825,6 @@ def test_f8_refusal_names_the_fresh_shadow_rule():
     assert D.f8_receipt(smoke, shadow, arch, "H", {"draws": 8})["status"] == "PASS"
 
 
-# ------------------------------------------------------------------------------------------------ fix round 2, should-fix
 def test_f5_records_its_launch_power_and_its_pass_flag_counts_mismatches(tmp_path, monkeypatch):
     """Code review r2 should-fix: F5's output records the launch power sample it took, and its JSON pass flag is False
     when any state's result is wrong, as the exit status already is."""
@@ -878,8 +874,8 @@ def test_persistent_workers_cap_torch_threads_as_the_panel_does(monkeypatch):
 
 def test_reference_failures_reach_the_ledger_under_their_own_stops():
     """Advisor (fix round 2): the pilot gate's smoke repeat and F6 overlap failures are written as "stop 7: ..." and
-    "stop 2: ..." lines, so the dispatcher's record takes stop 7 and the standalone report (round31_check.ledger_stops)
-    files each line under its own stop, from the lines the checker itself writes."""
+    "stop 2: ..." lines, so the dispatcher's record takes the lowest stop named (2) and the standalone report
+    (round31_check.ledger_stops) files each line under its own stop, from the lines the checker itself writes."""
     import round31_check as C
     a = {"row": {"seed": 1, "blinds": 20, "won": 0, "engine_steps": 2}, "ld_log": [], "trace": [[0, 1, "h0"], [1, 2, "h1"]]}
     b = {**a, "trace": [[0, 1, "h0"], [1, 2, "hX"]]}
@@ -890,7 +886,7 @@ def test_reference_failures_reach_the_ledger_under_their_own_stops():
     sim = Sim({1: 1})
     out = disp(sim, [("c", jobs("c", [1]))], 1, check=lambda j, r, d: lines).run()
     r = out["records"][0]
-    assert r["status"] == "fail" and r["stop"] == 2      # the lowest stop named; each line keeps its own below
+    assert r["status"] == "fail" and r["stop"] == 2
     stops, cov = C.ledger_stops(key, {"stop": r["stop"], "error": "", "failures": r["failures"]})
     assert set(stops) == {2, 7} and cov == []
 

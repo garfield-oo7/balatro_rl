@@ -11,7 +11,8 @@ activity in the replay. A replay with an LD action is cut at its first one, afte
 present with an integer step on every row on both sides: the cut must be the archived terminal candidate (the game's
 last blind, lost, step + 1 == end_step), have exactly one LH row on each side (step-asides counted) and match it on
 the plan's fields and every LHF marker; completed blinds, the cut blind's entry fields, the step streams before the cut,
-hand rows through it, `rr_track` by Round 28's rule, the full ordered shop and pack stream against replay events strictly before the cut, and
+hand rows through it, `rr_track` by Round 28's rule, the full ordered shop and pack stream against replay events
+strictly before the cut, and
 the visit summaries of completed visits are compared exactly; a fill has no F activity through the cut.
 
 **F3(c) and stop 6 (amendment A1 item 1).** LD rows through and including the cut (all of them in a zero-LD replay)
@@ -230,7 +231,7 @@ def prefix_failures(lab: str, ref: dict, rep: dict, fill: bool) -> tuple[list[st
     bad += shop_failures(lab, ref, rep, cut)
     if fill:
         bad += f_activity(lab, rep, cut)
-    rows = [r for r in rep["lh_log"] if r["step"] == cut]           # every LH row at the cut, step-asides included
+    rows = [r for r in rep["lh_log"] if r["step"] == cut]
     if n := sum(1 for r in ref["lh_log"] if r["step"] == cut) - 1:
         cutbad.append(f"{lab}: {n + 1} archived lh_log rows at the cut {cut}, not one")
     elif len(rows) != 1:
@@ -480,11 +481,12 @@ def rule_choice(r: dict) -> list[int] | None:
 def live_ld_failures(lab: str, rep: dict) -> tuple[list[str], list[str]]:
     """(stop 5, stop 8) on every executed LD action (`acted`), after the cut as at it (code review r2 item 1), from the
     row's own fields. Stop 5, a supported plain LD decision with an established bound below need: an "ld" row with no
-    reason, the trigger state (one hand and a discard left, not the hidden path, no Hook, no Mr. Bones, no F3-excluded
-    board), U a finite number below need, and the route its logged board and hand give (preview on a static board,
-    with U the preview total; high otherwise). Stop 8, the executed action: a unique integer step, a discard whose
-    target is the rule's choice (`rule_choice`), LD's would-be action and an offered discard, and the execution record
-    at its step (the trace's index is the executed index; the play loop's `live_*` entry is the executed discard)."""
+    reason that says it acted, the trigger state (one hand and a discard left, not the hidden path, no Hook, no Mr.
+    Bones, no F3-excluded board), U a finite number below need, and the route its logged board and hand give (preview on
+    a static board, with U the preview total; high otherwise). Stop 8, the executed action: a unique integer step, a
+    discard whose target is the rule's choice (`rule_choice`), LD's would-be action and an offered discard, and the
+    execution record at its step (the trace's index is the executed index, not the baseline index; the play loop's
+    `live_*` entry is the executed discard)."""
     import ld_rule
     s5, s8 = [], []
     steps = collections.Counter(r["step"] for r in rep.get("ld_log", []) if r29.is_int(r.get("step")))
@@ -698,8 +700,8 @@ def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None =
               failed: dict | None = None, platform: str | None = None, timing: dict | None = None,
               manifest: dict | None = None, arch: dict | None = None) -> dict:
     """Every pinned pair of the run's lists against the world; missing pairs are stop-8 failures. A game the dispatcher
-    rejected (`failed`: {key: {"stop", "error", "failures"}}, round31_dispatch.accepted) keeps each failure under the
-    stop its line names, coverage lines as coverage, and a worker error under the ledger's stop (`ledger_stops`)."""
+    rejected (`failed`: {key: {"stop", "error", "failures"}}, round31_dispatch.accepted) keeps its failures under
+    their stops (`ledger_stops`)."""
     if W is None:
         import round30_check as r30
         W, prov = r30.world()
@@ -778,8 +780,7 @@ def roll_coverage(games: dict, W: dict, cls: dict) -> dict:
 
 def timing_check(timing: dict | None, manifest: dict | None) -> dict:
     """The run's timing for decision inputs (plan section 4, Timing), validated as F8's is
-    (round31_dispatch.ledger_timing_failures: complete pause intervals, active seconds reconstructed from their
-    overlap, the accepted ledger equal to the manifest). {"complete", "failures"}; with no timing given, incomplete."""
+    (round31_dispatch.ledger_timing_failures). {"complete", "failures"}; with no timing given, incomplete."""
     import round31_dispatch as D
     if not timing:
         return {"complete": False, "failures": ["no ledger timing"]}
@@ -984,7 +985,7 @@ def main(argv=None) -> int:
     games, failed = D.accepted(Path(a.out))           # the accepted ledger, hashes verified (code review r1 item 4)
     smoke = D.accepted(Path(a.smoke))[0] if a.smoke else None
     shadow = D.accepted(Path(a.shadow))[0] if a.shadow else None
-    if a.mode == "pilot":                              # every reference record, or a repeat or overlap would be skipped
+    if a.mode == "pilot":
         if bad := D.reference_set_failures("smoke", smoke, expected("smoke")["smoke"]) + \
                 D.reference_set_failures("shadow", shadow, expected("shadow")["shadow"]):
             raise SystemExit("; ".join(bad))

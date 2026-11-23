@@ -744,7 +744,6 @@ def test_a_run_job_shaped_line_passes_the_full_gate_and_binds_its_arm_by_name(wo
     assert games[k]["arm"] == C.ACT
 
 
-# ------------------------------------------------------------------------------------------------ fix round 2
 def test_every_lh_row_at_the_cut_counts_asides_included(world):
     """Code review r2 item 2 (the reviewer's small repro): the cut compares the complete set of LH rows at its step; an
     extra `lhf_aside` row beside the matching decision is stop 3, not a clean cut."""
@@ -842,11 +841,11 @@ def test_rule_choice_is_the_frozen_score_and_tie_rule():
     lexicographically smaller slot tuple; first-largest is its one unranked target; malformed candidates give None."""
     rc = lambda level, cands: C.rule_choice({"level": level, "cands": cands})  # noqa: E731
     assert rc("C1", [[[0, 1], 0.1], [[0, 2], 0.5]]) == [0, 2]
-    assert rc("C1", [[[0, 1], 0.5], [[0, 1, 2], 0.5]]) == [0, 1]              # fewer cards
-    assert rc("C1", [[[0, 2], 0.5], [[1, 2], 0.5]]) == [0, 2]                 # smaller tuple
-    assert rc("C1", [[[0, 1, 2], 0.5], [[3], 0.5], [[1, 2], 0.5]]) is None    # not in lexicographic order
+    assert rc("C1", [[[0, 1], 0.5], [[0, 1, 2], 0.5]]) == [0, 1]
+    assert rc("C1", [[[0, 2], 0.5], [[1, 2], 0.5]]) == [0, 2]
+    assert rc("C1", [[[0, 1, 2], 0.5], [[3], 0.5], [[1, 2], 0.5]]) is None
     assert rc("C2", [[[3, 4], 0.25]]) == [3, 4]
-    assert rc("C2", [[[3, 4], 0.25], [[5], 0.5]]) is None                     # C2 is one target
+    assert rc("C2", [[[3, 4], 0.25], [[5], 0.5]]) is None
     assert rc("first_largest", [[[0, 1, 2], None]]) == [0, 1, 2]
     assert rc("C1", [[[0, 1], float("nan")]]) is None and rc("C1", [[[0, 1], 1.5]]) is None
     assert rc("", []) is None and rc("C1", []) is None

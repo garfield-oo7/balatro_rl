@@ -6,7 +6,8 @@ released for its next game only after its last record passes the per-game checke
 mode). Pilot: cells open in order and the next cell opens only after every game of the current one finished and passed
 (cell barriers; the screen checks are the first cell). Smoke and shadow: one block in list order, no barriers (A1 item
 2). A checker failure, or a worker error, closes dispatch for every worker; a worker error is stop 9 when it is an
-information-leak or isolation assert (`STOP9_ERRORS`), else stop 8, and the ledger records the stop.
+information-leak or isolation assert (`STOP9_ERRORS`) or the scorer's `ScoreGuardError`, else stop 8, and the ledger
+records the stop.
 
 **The deadline.** Active seconds from the first game, pauses excluded. Every wait is bounded by the time left, and the
 deadline is checked before every dispatch. A record's read and check and every power probe run in a helper call
@@ -18,7 +19,8 @@ committed or checked after the deadline (in active seconds) is "late", never "pa
 While the probe says the host may not run (Mac on battery), every worker is stopped (SIGSTOP); the interval is stamped
 when the signal is sent, on the same monotonic clock as the games' play windows. A probe that errs or has not answered
 within `POWER_TIMEOUT` reads as no AC (fail closed); `pmset` itself runs under `PMSET_TIMEOUT`. A game's active
-worker-seconds are its window less its overlap with pause intervals. F5 times each invocation in a supervised worker (`supervised`).
+worker-seconds are its window less its overlap with pause intervals. F5 times each invocation in a supervised worker
+(`supervised`).
 
 **Records.** A worker plays one game with `rust_shop_panel.run_job` into `OUT/partial/<agent>_<deal>/`, then moves the
 finished line to `OUT/ckpt/` and reports its commit time; a killed game leaves only its partial folder. `ledger.jsonl`
@@ -73,9 +75,9 @@ F5_N, F5_LIMIT = 100, 10.0
 D_SHADOW = 16                     # ld_rule.D at the shadow run: a capture written before captures recorded their D
 TICK = 2.0
 POWER_EVERY = 30.0
-POWER_TIMEOUT = 20.0              # a power probe not answered by then reads as no AC (fail closed)
+POWER_TIMEOUT = 20.0
 PMSET_TIMEOUT = 10.0
-WORKER_THREADS = 1                # torch threads per game worker: rust_shop_panel's --worker-threads default
+WORKER_THREADS = 1
 FRESH_SHADOW = ("an F5 change of D or any F3 exclusion needs a fresh F6 shadow run at the amended head and LD config "
                 "before F8 (code review r2 item 6)")
 
@@ -409,7 +411,7 @@ def worker_main(out: str) -> int:
     import machine
     import rust_scripted_shop as rss
     import rust_shop_panel as rsp
-    machine.cap_torch_threads(WORKER_THREADS)        # as the panel's pool initializer, fixed across smoke and pilot
+    machine.cap_torch_threads(WORKER_THREADS)
     win: dict[str, float] = {}
     play = rss.play_seed
 
@@ -674,8 +676,8 @@ def f8_receipt(smoke: dict, shadow: dict, arch: dict, head: str, ld: dict) -> di
     """F8's reprice (plan F8, code review r1 item 6): r = the smoke's pause-corrected active worker-seconds over the
     archived seconds of the same 36 games; R = f r S / 43,200 + 0.25 with the frozen f = 1.42 and S = 155,686 s. The
     receipt is PASS only for the checked, complete 36-game smoke set (the manifest complete, every game accepted and
-    passing the applicable pilot stops, its timing validated by `ledger_timing_failures`) at this head and LD config, on the Mac at
-    W = 12, with the complete F6 shadow set checked, and R <= 7.0; STOP when R
+    passing the applicable pilot stops, its timing validated by `ledger_timing_failures`) at this head and LD config,
+    on the Mac at W = 12, with the complete F6 shadow set checked, and R <= 7.0; STOP when R
     is above 7.0 ("adopt nothing"); INVALID on any failed input. `smoke`: {"manifest", "records" (accepted ledger
     records), "keys", "status" (round31_check on the smoke set), "ld" (each record's ld identity block)}; `shadow`:
     {"manifest", "keys", "accepted", "status" (round31_check shadow mode at this head's pins), "ld" (each record's ld
@@ -762,8 +764,8 @@ def load_record(file: str, data: bytes) -> dict:
 def accepted(out: Path) -> tuple[dict, dict]:
     """A run's games as its ledger accepted them (code review r1 item 4): ({(copy, deal): game} for every record with
     status "pass", its file re-read and verified against the sha256 the dispatcher took of the bytes it checked;
-    {(copy, deal): {"stop", "error", "failures"}} for failed records). Other files under ckpt/ (a terminated job's published
-    line) are diagnostics only. A changed or missing accepted file, or a game accepted twice, refuses."""
+    {(copy, deal): {"stop", "error", "failures"}} for failed records). Other files under ckpt/ (a terminated job's
+    published line) are diagnostics only. A changed or missing accepted file, or a game accepted twice, refuses."""
     games, failed = {}, {}
     led = Path(out) / "ledger.jsonl"
     if not led.exists():
@@ -977,7 +979,7 @@ def f5(captures: Path, out: Path, platform: str, draws: int, n: int = F5_N) -> i
     if len(states) < n:
         raise SystemExit(f"F5: {len(states)} eligible captured states, fewer than {n}: stop and amend (plan F5)")
     power, rows, all_pauses, all_waits = power_probe(platform), [], [], []
-    ok, sample = power_sample(power)                   # the launch sample, recorded (F7: pmset before every Mac job)
+    ok, sample = power_sample(power)
     launch_power = {"ok": ok, "sample": sample, "t": time.monotonic()}
     runner = ProcessRunner(1, Path(out).parent / "f5_work", {}, cmd=[sys.executable, "-u", __file__, "f5worker"],
                            parse=dict)
@@ -1039,7 +1041,7 @@ def f8(smoke_out: Path, shadow_out: Path, out: Path) -> int:
     sm, wm = (json.loads((o / "manifest.json").read_text()) for o in (smoke_out, shadow_out))
     smoke = {"manifest": sm, "keys": keys("smoke"), "records": [r for r in led if r["status"] == "pass"],
              "status": C.check_run(sg, "pilot", W, prov, lists={"smoke": keys("smoke")}, failed=sf,
-                                   platform=sm.get("platform"))["status"],    # each record's wheel: its run's platform
+                                   platform=sm.get("platform"))["status"],
              "ld": [(g.get("identity") or {}).get("ld") for g in sg.values()]}
     shadow = {"manifest": wm, "keys": keys("shadow"), "accepted": list(wg),
               "status": C.check_run(wg, "shadow", W, prov, failed=wf, platform=wm.get("platform"))["status"],
