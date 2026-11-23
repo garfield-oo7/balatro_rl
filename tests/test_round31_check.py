@@ -606,3 +606,18 @@ def test_production_gate_needs_a_complete_trace(world):
     for t in (rep["trace"][:-1], rep["trace"][:3] + [[None, 0, "x"]] + rep["trace"][4:], None):
         bad = {**zero_ld_rep, "trace": t}
         assert 2 in C.game_check(k, W[k], bad, prov[k] == "fill", "trigger", "pilot", check_identity=False)["stops"]
+
+
+def test_record_binds_the_launched_host_pin_arm_and_baseline_thresholds():
+    """Code review r1 should-fix: each record names the arm its list plays, carries the baseline's thresholds and the
+    engine of the platform the run launched on (not merely some official wheel)."""
+    import dataclasses
+    import round29_check as r29
+    import rust_scripted_shop as rss
+    th = dataclasses.asdict(rss.ARM_THRESHOLDS.get("LHF2RR78AOa4", rss.THRESHOLDS))
+    g = {"arm": C.ACT, "thresholds": th, "identity": {"engine": dict(r29.PLATFORM_ENGINES["linux"])}}
+    assert C.record_binding_failures("x", g, C.ACT, "linux") == []
+    assert C.record_binding_failures("x", g, C.ACT, "mac")                 # the other official wheel
+    assert C.record_binding_failures("x", g, C.SHADOW, "linux")            # the other arm
+    assert C.record_binding_failures("x", {**g, "thresholds": {**th, next(iter(th)): -1}}, C.ACT, "linux")
+    assert C.record_binding_failures("x", {k: v for k, v in g.items() if k != "thresholds"}, C.ACT, "linux")
