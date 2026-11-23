@@ -1,4 +1,56 @@
-# Handoff (updated 23 Nov 2026 about 15:15 SGT, by the Round 30 continuation thread; mid-experiment hand-off)
+# Handoff (updated 23 Nov 2026 about 21:15 SGT, by the Round 30 run thread; Round 30 STOPPED at Stage A, close-out next)
+
+## Current: Round 30 (DC) STOPPED at Stage A under plan 7.5 S2 (harm); close-out (protocol step 7) not started
+- **Plan:** `rust_port/round30_plan.md` v4 FROZEN, amended by A1 (`round30/amendment_A1.md`, reroll as a Python
+  scripted step) and A2 (`round30/amendment_A2.md`, sha256 8491f49c..., Stage A timing after the battery pause; council
+  `advisor/round30_timing_{sol,opus}_r1.md`; checker change reviewed by Sol r1 NEEDS FIXES, r2 PASS). Campaign log
+  `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`, rows tagged Round 30.
+- **Run head d75ca286b** (code a821a5a2b + notes). Smoke PASS on the Mac and Linux (`round30/smoke/`; 6 purchases and
+  2 rerolls per copy). Mac unit tests 101 passed, 2 Linux-only fixture failures (test_round30.py:700,773 hardcode
+  platform 'linux'; fix deferred, test-only).
+- **Stage A** on the Mac, W = 12, 599 games, valid evidence (all gates PASS). Paused on battery 16:21-17:57 SGT; A2
+  subtracts that pause from the 12 in-flight games (t 122.4 s, not 252.2). Readout `round30/stageA/stageA.json`
+  (ff7da44a), sizing record `sizing.json` (72166bda, go false, unused), checker log `stageA_check.txt`; run once from
+  `jobs/round30/checker` at 9c0f6be65 with `--build-head d75ca286bc3dd9e51b9c45524028dd91b26a05ed`.
+- **Result:** H_A = -0.0357 blinds before the Ante 8 Boss per deal [-0.0664, -0.0049], per copy -0.003 / -0.040 /
+  -0.064, so **S2 fires**. S1 clear (R_c 14 / 16 / 22), S3 clear (1.84 active h; region would have been council,
+  N 950, T 16.4 h). W_A (in-sample, descriptive) +0.0013 [-0.0024, +0.0050]; rerolled games 12 gained / 1 lost,
+  kept-boss buyers 2 gained / 9 lost. Purchase cost: Ante 8 cash 77.3 vs 88.8, interest 1.24 per buyer.
+- **Verdict council PASS** (Sol and Opus AGREE STOP, `advisor/round30_verdict_{sol,opus}_r1.md`): Round 30 closes, no
+  Stage B, **LHF2RR78AOa4 stays the baseline**, **983000-985999 and 953000-955999 released unplayed**, the A1 hold on
+  `native/` and `V2_SOURCES` lifted, no honesty-5 reminder needed. Failure analysis: the $10 purchase's early-ante cost
+  (Opus: -82 of -107 blinds from Ante 4 buys), not the reroll; a late-only DC keeps about 27 of 52 rerolls, about +0.2
+  points, below the +0.3 gate; both seats lean to another lever. Opus open item: replacement bosses look skewed toward
+  the deadly three (23 of 34 rerolled deals; Leaf 4/34); check against the engine's boss replica before any DC variant.
+- **Heartbeat:** deleted (scheduled-task:227798d2). **Nothing running** on either machine. Mac idle (shop26 told).
+
+### Open owner decisions
+- None.
+
+### Next steps (protocol step 7, then step 8 / a lever council)
+1. Write-up per both verdict files' close-out items: lab-notebook entry (entry 69 update or entry 70), in plain words;
+   honesty condition 4's wins by final boss with rerolled games apart (by-boss arrivals unpaired across arms; Ante 8
+   cash gap compares different game sets); disclose A1.7 (facts-stage premise error) and A2 (battery pause); the
+   battery-pause lesson. Data rows in `data/` via the export scripts if a Round 30 export applies (descriptive Stage A).
+   Rebuild and republish the results page and notebook, give Agam the URLs (README).
+2. README results row; failure analysis and next hypothesis (protocol 6.4 / AGENTS.md step 4).
+3. show-me-your-work audit and an independent trail review with an "Attention" section.
+4. Storage: `scripts/finalize_panel.py` already ran on every out (smoke and Stage A, Mac copies); write
+   `notes/decisions/rust_port/round30/retention.md` (models: shop13c finals unchanged; outs on the Mac
+   `jobs/round30/out/*` and Linux `jobs/round30/{out,from_mac}`; checker worktree `jobs/round30/checker`; their sha256
+   lists); copy what git cannot carry to the other machine (explicit list, sha256); move kept files to
+   `archive/round30/`; removals of `jobs/round30/` copies, child worktrees (round30-trackD, round30-trackS, the T3 child
+   worktrees of the build, reviews, rescan and A2) and the Mac `/tmp/round30_rescan/` go to Agam with a path list
+   first. Print `scripts/disk_report.py` into the close-out row.
+5. Then the next lever council (Sol + Opus) for Round 31, with Round 30's failure analysis and Opus's boss-skew item.
+
+### Machines and standing instructions
+- Mac when idle and on charge (pmset AC line + Mac-time claim row per launch); Linux for identity checks and fallback.
+  Deletions only with Agam's path-list approval. Times in SGT. Joker reorder never drops. Sol + Opus council decides
+  moves. pstack poteto-mode for code. New threads Opus 5.5 high. Linux /tmp was cleared of one stale session folder on
+  Agam's approval (23 Nov); if tool output fails with EDQUOT, route output through /dev/shm.
+
+# (earlier header) Handoff (updated 23 Nov 2026 about 15:15 SGT, by the Round 30 continuation thread; mid-experiment hand-off)
 
 ## Current: Round 30 (DC) BUILT and merged; next is the smoke, then Stage A (no Round 30 game played yet)
 - **Plan:** `rust_port/round30_plan.md` v4 FROZEN (sha256 8484b832378d457716ec7322639f768cb6d87efd602bf3011dd0f0c02a8f1280,
