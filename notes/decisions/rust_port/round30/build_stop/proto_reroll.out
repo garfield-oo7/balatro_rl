@@ -1,0 +1,10 @@
+redeemed DC at ante 4 owned True
+at blind_select ante 8 on deck Boss boss shown bl_final_bell dollars 72 owned DC True
+engine type flag 21: True table has 21: False
+before: {'step_count': 93, 'max_steps': 600, 'agent_steps': 93, 'he_steps': 93, 'blinds': 23}
+after: {'step_count': 94, 'max_steps': 601, 'agent_steps': 93, 'he_steps': 94, 'blinds': 23} reward 0.0 term False trunc False
+boss shown bl_final_bell -> bl_final_leaf dollars 72 -> 62 boss_rerolled False -> True
+table after has 21: False table equal to before (blind select): True mask equal: True engine flag 21 now: False
+live table == fresh enumeration: True
+after SelectBlind: recorder blind row [{'seed': 988006, 'blind_no': 23, 'ante': 8, 'slot': 'Big', 'blind_index': 23, 'blind_key': 'bl_big', 'boss': False, 'target': 75000, 'entry_step': 90, 'entry_dollars': 71, 'entry_hands_left': 4, 'entry_discards_left': 4, 'n_jokers_entry': 0, 'entry_board': '[]', 'end_step': 91, 'outcome': 'beaten', 'end_phase': 'round_eval', 'chips': 1e+300, 'target_end': 0, 'hands_played': 1, 'hands_left': 3, 'discards_used': 0, 'discards_left': 4, 'dollars_end': 71, 'n_jokers_end': 0, 'end_board': '[]'}] live blind bl_final_leaf
+obs global keys ['global', 'hand_card', 'joker', 'consumable', 'shop_item', 'pack_card', 'entity_counts', 'hand_summary', 'menu', 'menu_high', 'menu_hidden', 'menu_discard', 'menu_discard_ratio', 'shop_actions']
