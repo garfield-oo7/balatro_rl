@@ -291,6 +291,13 @@ def test_a_missing_required_reroll_fails_from_the_recorded_select_state():
     assert ok(t) == []                                                                   # unlisted: no reroll due
     t["dc_log"][1]["dollars_before"] = 9
     assert ok(t)                                                                         # cash is not the Boss row's
+    t["dc_exec"].append({"step": 10, "type": 9, "rule": "", "scripted": 0, "phase": "blind_select"})
+    t["dc_log"][1]["dollars_before"] = 25                                                # a joker sold at the select
+    assert ok(t) == []                                                                   # (legal there, mask.rs:165)
+    r = rerolled_game()                                                                  # a sale after the reroll
+    r["dc_exec"].append({"step": 11, "type": 9, "rule": "", "scripted": 0, "phase": "blind_select"})
+    r["blinds"][-1].update(entry_step=12, end_step=13, entry_dollars=26)
+    assert C.dc_failures("x", r, DEAL, list_key=lambda d: VESSEL) == []
 
 
 def test_redemption_after_the_purchase_is_reported_before_it_fails():
@@ -854,8 +861,8 @@ def amendment(tmp_path, pp: Path, n_off: int, inputs: dict, offers, name: str = 
     bc = tmp_path / f"{name}.block.json"
     bc.write_text(json.dumps({"block": "953000-955999", "verdict": "PASS", "scans": {"linux": {}, "mac": {}}}))
     doc = {"tool": rsp.ROUND30_AMENDMENT_TOOL, "N_off": n_off, "sizing_sha256": sha(pp), "logged": "2026-11-24",
-           "f1_list": str(l2), "f1_list_sha256": sha(l2), "boss_list": str(b2), "boss_list_sha256": sha(b2),
-           "block_check": str(bc), "block_check_sha256": sha(bc)}
+           "f1_list": l2.name, "f1_list_sha256": sha(l2), "boss_list": b2.name, "boss_list_sha256": sha(b2),
+           "block_check": bc.name, "block_check_sha256": sha(bc)}                      # beside the amendment file
     try:
         rows = rs30.chunk_rows(n_off, C.f1_list(C.F1_B), rs30.f1_rows(l2))
         m = sum(len(r["screen"]) for r in rows)
