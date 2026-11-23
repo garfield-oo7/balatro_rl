@@ -452,3 +452,18 @@ receipt that named each failing input, with S re-summed to 155,685.79 s.
     leak and isolation asserts. A new isolation assert needs a line in that table.
 21. **F8 and the standalone check load the archive seconds through `round30_check.archive_c`.** It verifies every
     checkpoint file's sha256 and takes about 85 s.
+
+### Test results (fix round 1)
+
+Run at 7642ccdc5, the last code commit, with `nice -n 10 taskset -c 0-3`. The report commits after it change no code.
+
+| Set | Result |
+|---|---|
+| `test_round31.py`, `test_round31_check.py`, `test_round31_dispatch.py`, `test_ao_rule.py`, `test_shop07_ao.py`, with the archive sweep (`ROUND31_SWEEP=1`) | 294 passed, 15 skipped (trained models absent on this machine), 284 s |
+| `test_round29.py -k "ao or arm or hooks or identity or lhf"` | 4 passed, 1 skipped |
+| `test_round30.py -k "d1 or pin"` | 2 passed, 1 skipped |
+| Shop test files that read traces (run at ac617afa0, before the comment pass) | 128 passed, 43 skipped, 1 failed: `test_shop22::test_run_job_refuses_builder_off`, which needs the shop13c training manifest that is absent here (the same cause as open point 16), and fails before this round too |
+| `round31_lists.py --check` | all 17 lists match |
+| Pinned files' diff from f53c8c9f2 | empty |
+
+Minimum tests (`notes/minimum_tests.md`): item 1 ran on Linux, not the Mac, as the brief allows; item 5 passed.
