@@ -17,8 +17,8 @@ committed or checked after the deadline (in active seconds) is "late", never "pa
 **Power.** Each cell opening takes one gating sample, applied before any of its games starts; a periodic probe follows.
 While the probe says the host may not run (Mac on battery), every worker is stopped (SIGSTOP); the interval is stamped
 when the signal is sent, on the same monotonic clock as the games' play windows. A probe that errs or has not answered
-within `POWER_TIMEOUT` reads as no AC (fail closed); `pmset` itself runs under `PMSET_TIMEOUT`. A game's active worker-seconds are its
-window less its overlap with pause intervals. F5 times each invocation in a supervised worker (`supervised`).
+within `POWER_TIMEOUT` reads as no AC (fail closed); `pmset` itself runs under `PMSET_TIMEOUT`. A game's active
+worker-seconds are its window less its overlap with pause intervals. F5 times each invocation in a supervised worker (`supervised`).
 
 **Records.** A worker plays one game with `rust_shop_panel.run_job` into `OUT/partial/<agent>_<deal>/`, then moves the
 finished line to `OUT/ckpt/` and reports its commit time; a killed game leaves only its partial folder. `ledger.jsonl`

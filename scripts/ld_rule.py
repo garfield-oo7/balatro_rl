@@ -27,8 +27,9 @@ context closed.
 **Logging (2.12).** The `lh_log` row is the control's: `note` passes the saved baseline index. Each candidate state
 also writes an `ld_log` row with the control row's decision fields (`BASE_FIELDS`) and the baseline and executed
 table indices: `row` = "ld" when LD's trigger holds (the action in `exec_*`), "declined" with every failing guard in
-`reasons` otherwise. The play loop's `before_live` then stamps the executed entry's type and targets (`live_*`). The hidden-path all-zero play gets an audit-only declined row. U is computed for
-every plain candidate outside The Hook, declined or not. The shadow mode (`mode="shadow"`) runs the same code and
+`reasons` otherwise. The play loop's `before_live` then stamps the executed entry's type and targets (`live_*`). The
+hidden-path all-zero play gets an audit-only declined row. U is computed for every plain candidate outside The Hook,
+declined or not. The shadow mode (`mode="shadow"`) runs the same code and
 always returns `out`.
 """
 from __future__ import annotations

@@ -10,8 +10,8 @@ stream (both sides carry them, equal); a control fill accepts the summaries only
 activity in the replay. A replay with an LD action is cut at its first one, after every step-cut stream is shown
 present with an integer step on every row on both sides: the cut must be the archived terminal candidate (the game's
 last blind, lost, step + 1 == end_step), have exactly one LH row on each side (step-asides counted) and match it on
-the plan's fields and every LHF marker; completed blinds, the cut blind's entry fields, the step streams before the cut, hand rows through it,
-`rr_track` by Round 28's rule, the full ordered shop and pack stream against replay events strictly before the cut, and
+the plan's fields and every LHF marker; completed blinds, the cut blind's entry fields, the step streams before the cut,
+hand rows through it, `rr_track` by Round 28's rule, the full ordered shop and pack stream against replay events strictly before the cut, and
 the visit summaries of completed visits are compared exactly; a fill has no F activity through the cut.
 
 **F3(c) and stop 6 (amendment A1 item 1).** LD rows through and including the cut (all of them in a zero-LD replay)
