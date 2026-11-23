@@ -684,3 +684,50 @@ def test_readouts_are_complete_and_refuse_incomplete_timing(world):
     out = C.readouts(per, games, W, cls, "pilot", timing=bad, manifest=man)
     assert out["elapsed_factor"] is None and not out["timing"]["complete"] and out["timing"]["failures"]
     assert out["seconds_per_game"] is None
+
+
+def test_a_run_job_shaped_line_passes_the_full_gate_and_binds_its_arm_by_name(world, tmp_path):
+    """Advisor r1 (fix round): a record as run_job writes it (no `arm` key; thresholds, identity, row, streams, trace,
+    seconds) goes through the full per-game gate with the identity checks on; its arm comes from its file name, so the
+    same bytes under the shadow arm's name fail the binding. accepted() finds the file by name under OUT, wherever the
+    ledger's path pointed when it was written."""
+    import dataclasses
+    import hashlib
+    import json
+    import ld_rule
+    import round29_check as r29
+    import round31_dispatch as D
+    import rust_scripted_shop as rss
+    W, prov, cls = world
+    k = trigger_key(world, lambda k, v: prov[k] == "played" and not v["hook"])
+    rep = replay_of(W[k])
+    rep["ld_log"] = []
+    zero_rows = zero_ld(world, k, lambda r, rows: None)   # the candidate rows a zero-LD replay logs
+    assert zero_rows["coverage"] == []
+    rep = {kk: v for kk, v in rep.items() if kk not in ("arm", "file", "seconds_per_game")}
+    rep["identity"] = {**W[k]["identity"], "ld": ld_rule.config(True), "engine": dict(r29.PLATFORM_ENGINES["linux"])}
+    rep["thresholds"] = dataclasses.asdict(rss.THRESHOLDS)
+    rep["seconds"] = 100.0
+    rows = []
+    for r in W[k]["lh_log"]:
+        if R.candidate(r):
+            x = ld_row(r)
+            x["u"] = float(C.control_hand(W[k], r)["total"]) if R.plain(r) else None
+            rows.append(x)
+    rep["ld_log"] = rows
+    data = (json.dumps(rep) + "\n").encode()
+    name = f"shop13c_s{k[0]}+ov2_{C.ACT}_{k[1]}.jsonl"
+    g = D.load_record(name, data)
+    assert "arm" not in rep and g["arm"] == C.ACT
+    c = C.game_check(k, W[k], g, prov[k] == "fill", "trigger", "pilot", check_identity=True, platform="linux")
+    assert c["stops"] == {} and c["coverage"] == [], (c["stops"], c["coverage"])
+    g2 = D.load_record(name.replace(C.ACT, C.SHADOW), data)
+    c = C.game_check(k, W[k], g2, prov[k] == "fill", "trigger", "pilot", check_identity=True, platform="linux")
+    assert any("arm" in m for m in c["stops"][2])
+    (tmp_path / "ckpt").mkdir()
+    (tmp_path / "ckpt" / name).write_bytes(data)
+    led = {"copy": k[0], "deal": k[1], "status": "pass", "file": f"/elsewhere/on/the/mac/ckpt/{name}",
+           "sha256": hashlib.sha256(data).hexdigest()}
+    (tmp_path / "ledger.jsonl").write_text(json.dumps(led) + "\n")
+    games, _ = D.accepted(tmp_path)
+    assert games[k]["arm"] == C.ACT

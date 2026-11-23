@@ -498,7 +498,7 @@ def game_checker(mode: str, smoke_out: str | None, shadow_out: str | None = None
             raise SystemExit("; ".join(bad))
 
     def check(job: Job, res: Result, data: bytes) -> list[str]:
-        g = json.loads(data)
+        g = load_record(res.file, data)
         c = C.game_check(job.key, W[job.key], g, prov[job.key] == "fill", cls[job.key]["kind"],
                          "shadow" if mode == "shadow" else "pilot", platform=platform)
         fails = gate_failures(c, mode)
@@ -654,6 +654,20 @@ def pilot_gate_failures(raw: bytes, sha: str, head: str, ld: dict, platform: str
     return bad
 
 
+def load_record(file: str, data: bytes) -> dict:
+    """A game record line as the gates read it: the JSON, with `arm` set from its file name (`<agent>_<arm>_<deal>.jsonl`,
+    worker_main's name; run_job writes no arm into the line), refused when the name does not parse."""
+    import rust_scripted_shop as rss
+    g = json.loads(data)
+    name = Path(file).name
+    for arm in rss.ROUND31_ARMS:
+        for k in (1, 2, 3):
+            if name == f"shop13c_s{k}+ov2_{arm}_{int(g['row']['seed'])}.jsonl":
+                g["arm"] = arm
+                return g
+    raise SystemExit(f"{file}: not a Round 31 record name for deal {g['row'].get('seed')}")
+
+
 def accepted(out: Path) -> tuple[dict, dict]:
     """A run's games as its ledger accepted them (code review r1 item 4): ({(copy, deal): game} for every record with
     status "pass", its file re-read and verified against the sha256 the dispatcher took of the bytes it checked;
@@ -672,12 +686,13 @@ def accepted(out: Path) -> tuple[dict, dict]:
             failed[key] = {"stop": r.get("stop"), "error": r.get("error") or "; ".join(r.get("failures") or [])}
         if r["status"] != "pass":
             continue
-        data = Path(r["file"]).read_bytes()
+        f = Path(out) / "ckpt" / Path(r["file"]).name          # by name under this OUT (runs move between machines)
+        data = f.read_bytes()
         if hashlib.sha256(data).hexdigest() != r.get("sha256"):
-            raise SystemExit(f"{r['file']}: sha256 is not the ledger's accepted {str(r.get('sha256'))[:12]}")
+            raise SystemExit(f"{f}: sha256 is not the ledger's accepted {str(r.get('sha256'))[:12]}")
         if key in games:
             raise SystemExit(f"{led}: game {key} accepted twice")
-        games[key] = json.loads(data)
+        games[key] = load_record(str(f), data)
     return games, failed
 
 
@@ -969,7 +984,7 @@ def merge(out: Path) -> int:
         r = passed.get((k, deal))
         if r is None:
             continue
-        data = Path(r["file"]).read_bytes()
+        data = (out / "ckpt" / Path(r["file"]).name).read_bytes()
         if hashlib.sha256(data).hexdigest() != r.get("sha256"):
             raise SystemExit(f"{r['file']}: sha256 is not the ledger's accepted {str(r.get('sha256'))[:12]}")
         line = data.decode()
