@@ -999,30 +999,61 @@ def exposure_floor(r_c: int, n_off: int, n_offered_a: int) -> int:
     return math.ceil(0.5 * r_c * n_off / n_offered_a - 1e-12)
 
 
-def archive_c(W: dict, prov: dict, E: dict, archive: Path) -> dict:
+def sample_timings(outs: list[dict], arm: str, want: set, games: dict) -> tuple[dict, list[str]]:
+    """One Stage A sample's per-game checkpoint seconds (review r1 finding 4: round29_check.ckpt_timings): exactly one
+    positive finite line per expected (copy, deal), equal to the checked game's row and identity; a line for any other
+    game fails. {(copy, arm, deal): seconds}, failures."""
+    return r29.ckpt_timings([f for o in outs for f in o["ckpt"]], {(k, arm, d) for k, d in want},
+                            {(k, arm, d): g for (k, d), g in games.items()}, True)
+
+
+def archive_c(W: dict, prov: dict, E: dict, archive: Path) -> tuple[dict, list[str]]:
     """c and c0 (7.6): the mean per-game checkpoint seconds of the archived Mac LHF-world games on offered and on
-    non-offered deals of 980000-980999 (each world game read from the out that played it)."""
+    non-offered deals of 980000-980999. Each world game needs exactly one positive finite checkpoint line in the
+    pinned archive, equal to the world game (round29_check.ckpt_timings; review r1 finding 4)."""
     import round28_check as r28_
     known = r28_.archive_list(archive.parent)
-    by = {}
+    files, plat_of = [], {}
     for f in sorted(archive.glob("B*_*/ckpt/*.jsonl*")):
         p = f.relative_to(archive.parent).as_posix()
         if known.get(p, known.get(f"./{p}")) != sha256_file(f):
             raise Refused(f"{f}: not the archive's recorded sha256")
         m = json.loads((f.parent.parent / "manifest.json").read_text())
-        plat = r29.c22.engine_platform(m.get("engine"))
-        for key, sec in r29.ckpt_seconds([f]).items():
-            by[key] = (sec, plat)
-    off, non = [], []
-    for (k, d) in W:
-        arm = CTRL if prov[(k, d)] == "played" else R29_CTRL
-        sec, plat = by.get((k, arm, d), (None, None))
-        if sec is None:
-            raise Refused(f"no archived checkpoint seconds for copy {k} {arm} deal {d}")
-        if plat == "mac":
-            (off if E[(k, d)]["offered"] else non).append(sec)
-    return {"c": float(np.mean(off)), "c0": float(np.mean(non)), "n_offered": len(off), "n_other": len(non),
-            "by": {(k, a, d): s for (k, a, d), (s, p) in by.items() if p == "mac"}}
+        files.append(f)
+        plat_of[f] = r29.c22.engine_platform(m.get("engine"))
+    arm_of = {(k, d): CTRL if prov[(k, d)] == "played" else R29_CTRL for k, d in W}
+    want = {(k, arm_of[(k, d)], d) for k, d in W}
+    secs, bad = r29.ckpt_timings(files, want, {(k, arm_of[(k, d)], d): g for (k, d), g in W.items()}, False)
+    where = collections.defaultdict(set)
+    for f in files:
+        for key in r29.ckpt_seconds([f]):
+            if key in want:
+                where[key].add(plat_of[f])
+    off, non, by = [], [], {}
+    for k, d in sorted(W):
+        key = (k, arm_of[(k, d)], d)
+        if key in secs and where[key] == {"mac"}:
+            by[key] = secs[key]
+            (off if E[(k, d)]["offered"] else non).append(secs[key])
+    if not off or not non:
+        bad.append("no archived Mac checkpoint seconds for c or c0")
+    return {"c": float(np.mean(off)) if off else None, "c0": float(np.mean(non)) if non else None,
+            "n_offered": len(off), "n_other": len(non), "by": by,
+            "files_sha256": hashlib.sha256(json.dumps(sorted((str(f), sha256_file(f)) for f in files)).encode())
+            .hexdigest()}, bad
+
+
+def stage_a_inputs(a) -> tuple[float, float]:
+    """Stage A's externally measured inputs (review r1 finding 4): the wall time finite and positive, the active hours
+    finite and nonnegative; else Refused."""
+    try:
+        wall, act = float(a.wall_seconds), float(a.active_hours)
+    except ValueError as e:
+        raise Refused(f"--wall-seconds / --active-hours: {e}") from None
+    if not (math.isfinite(wall) and wall > 0) or not (math.isfinite(act) and act >= 0):
+        raise Refused(f"--wall-seconds {a.wall_seconds} must be finite and positive, --active-hours {a.active_hours} "
+                      f"finite and nonnegative")
+    return wall, act
 
 
 def cmd_stage_a(a) -> int:
@@ -1031,6 +1062,7 @@ def cmd_stage_a(a) -> int:
     for p in (a.out, a.sizing_out):
         if r29.resolve(p).exists():
             raise Refused(f"{p} exists: Stage A's readout is computed once")
+    wall, active = stage_a_inputs(a)
     L = f1_list()
     W, prov = world(Path(a.archive))
     E, bad = eligibility(W, L)
@@ -1039,7 +1071,7 @@ def cmd_stage_a(a) -> int:
     treat_l, skip_l, rerun_l = stage_a_lists(E, prov)
     names = frozen_lists("A")
     gates = new_gates()
-    sets = {}
+    sets, secs = {}, {}
     for arg, name, lists, arm in ((a.treatment, "stageA_treatment.txt", treat_l, TREAT),
                                   (a.skip, "stageA_skip.txt", skip_l, TREAT),
                                   (a.rerun, "stageA_rerun.txt", rerun_l, CTRL)):
@@ -1047,6 +1079,16 @@ def cmd_stage_a(a) -> int:
         gates["complete"] += r29.list_binding_failures(outs, {names[name]: {k: lists[k] for k in COPIES}}, name)
         sets[name] = (outs, arm_checks(outs, arm, keyset(lists), a.build_head, "A", gates,
                                        inputs={"list_sha256": names[name]}, platform=rsp.ROUND30_STAGE_A_MACHINE))
+        secs[name], bad_t = sample_timings(outs, arm, keyset(lists), sets[name][1])
+        gates["complete"] += bad_t
+    ca, bad_c = archive_c(W, prov, E, Path(a.archive))         # c, c0 and the rerun ratio: checked inputs (7.6)
+    gates["complete"] += bad_c
+    arm_of = {(k, d): CTRL if prov[(k, d)] == "played" else R29_CTRL for k, d in W}
+    ratio_pairs = [(ca["by"].get((k, arm_of[(k, d)], d)), secs["stageA_rerun.txt"].get((k, CTRL, d)))
+                   for k, d in sorted(keyset(rerun_l))]
+    if not any(o for o, _ in ratio_pairs) or any(n is None for _, n in ratio_pairs):
+        gates["complete"].append("the control rerun's timing ratio needs every rerun game's timing and at least one "
+                                 "archived Mac timing")
     treat, skip, rerun = (sets[n][1] for n in ("stageA_treatment.txt", "stageA_skip.txt", "stageA_rerun.txt"))
     if set(treat) & set(skip):
         gates["complete"].append("a pair in both the treatment and the skip list")
@@ -1064,21 +1106,18 @@ def cmd_stage_a(a) -> int:
     status = status_of(gates)
     print("\n".join(gate_lines(gates)))
     outs_all = [o for v in sets.values() for o in v[0]]
-    secs = {n: ckpt_secs(v[0]) for n, v in sets.items()}
+    timing_files = {str(f): sha256_file(f) for o in outs_all for f in o["ckpt"]}
     rep = {"tool": "round30_check stage-a", "status": status, "build_head": a.build_head,
            "gates": {g: len(v) for g, v in gates.items()}, "failures": {g: v[:50] for g, v in gates.items() if v},
-           "inputs": {"lists": names, "outs": [o["sha256"] for o in outs_all]}}
+           "inputs": {"lists": names, "outs": [o["sha256"] for o in outs_all], "timing_files": timing_files,
+                      "archive_ckpt_sha256": ca["files_sha256"]}}
     if status != PASS:
         write_doc(a.out, rep)
         print("INVALID EVIDENCE: no Stage B; diagnosis to the council")
         return 1
-    M = measures_a(W, treat, E, secs, float(a.wall_seconds))
-    ca = archive_c(W, prov, E, Path(a.archive))
-    ratio_games = [(k, CTRL if prov[(k, d)] == "played" else R29_CTRL, d, (k, CTRL, d)) for k, d in rerun]
-    old = [ca["by"].get(x[:3]) for x in ratio_games]
-    new = [secs["stageA_rerun.txt"].get(x[3]) for x in ratio_games]
-    pairs_ = [(o, n) for o, n in zip(old, new) if o and n]
-    ratio = (sum(n for _, n in pairs_) / sum(o for o, _ in pairs_)) if pairs_ else 1.0
+    M = measures_a(W, treat, E, secs, wall)
+    pairs_ = [(o, n) for o, n in ratio_pairs if o]          # the rerun games archived on the Mac (all present)
+    ratio = sum(n for _, n in pairs_) / sum(o for o, _ in pairs_)
     scale = max(1.0, ratio)
     n_off_a = M["offered_deals"]
     q_skip = (1 / SKIP_B_MOD) * sum(1 for (k, d), e in E.items() if e["offered"] and not e["buy"]
@@ -1086,24 +1125,25 @@ def cmd_stage_a(a) -> int:
     inp = {"c": ca["c"] * scale, "c0": ca["c0"] * scale, "t": float(np.mean(list(secs["stageA_treatment.txt"].values()))),
            "u": float(np.mean(list(secs["stageA_skip.txt"].values()))), "q_buy": len(treat) / n_off_a,
            "q_skip": q_skip, "f": max(F_MIN, M["wall_factor"] or 0.0), "rerun_ratio": ratio,
-           "archive": {k: v for k, v in ca.items() if k != "by"}}
+           "rerun_ratio_games": len(pairs_), "archive": {k: v for k, v in ca.items() if k != "by"},
+           "timing_files": timing_files}
     nz = n_sized(M["s_A"])
     cls = classify(nz, inp, f1_list(F1_B), None, None)
     S1 = {str(k): {"R_c": M["R_c"][k], "half": F4_PRED[k] / 2, "fired": M["R_c"][k] < F4_PRED[k] / 2 or
                    M["R_c"][k] == 0} for k in COPIES}
     rules = {"S1": any(v["fired"] for v in S1.values()), "S2": M["H_A"]["upper"] < 0,
-             "S3": float(a.active_hours) > S3_HOURS or cls["region"] == "stop"}
+             "S3": active > S3_HOURS or cls["region"] == "stop"}
     go = not any(rules.values()) and cls["region"] in rsp.ROUND30_REGIONS
     n_off = cls.get("N_off")
     rep.update({"measures": M, "stop_rules": {"S1": S1, "S2": {"upper": M["H_A"]["upper"]},
-                                              "S3": {"active_hours": float(a.active_hours), "region": cls}}})
+                                              "S3": {"active_hours": active, "region": cls}}})
     write_doc(a.out, rep)
     sz = {"tool": rsp.ROUND30_SIZING_TOOL, "status": PASS, "go": go, "build_head": a.build_head,
           "stop_rules": rules, "region": cls["region"], "N_off": n_off, "classification": cls, **nz,
           "inputs": inp, "R_c": {str(k): v for k, v in M["R_c"].items()},
           "exposure_floor": {str(k): exposure_floor(M["R_c"][k], n_off, n_off_a) for k in COPIES} if n_off else None,
           "readout_sha256": sha256_file(r29.resolve(a.out)), "offered_deals_A": n_off_a,
-          "active_hours": float(a.active_hours), "S2_upper": M["H_A"]["upper"]}
+          "active_hours": active, "S2_upper": M["H_A"]["upper"]}
     write_doc(a.sizing_out, sz)
     print(json.dumps({"status": status, "stop_rules": rules, "region": cls["region"], "N_off": n_off, "go": go}))
     return 0

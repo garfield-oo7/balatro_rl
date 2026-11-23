@@ -512,6 +512,7 @@ def test_stage_a_wiring_measures_stops_and_a_sizing_record_the_launch_accepts(tm
     S = as_treatment(W, E, C.keyset(skip_l))
     R = {key: {**W[key], "arm": C.CTRL} for key in C.keyset(rerun_l)}
     stub_checks(monkeypatch, ref_world, {"t": T, "s": S, "r": R})
+    ckpt_outs(monkeypatch, tmp_path, {"t": T, "s": S, "r": R})
     out, szo = tmp_path / "readoutA.json", tmp_path / "sizing.json"
     args = ["stage-a", "--treatment", "t", "--skip", "s", "--rerun", "r", "--build-head", H, "--out", str(out),
             "--sizing-out", str(szo), "--wall-seconds", "3600", "--active-hours", "3"]
@@ -532,6 +533,9 @@ def test_stage_a_wiring_measures_stops_and_a_sizing_record_the_launch_accepts(tm
     for k in (1, 2):                                                                    # S1: copy 1 under half of 13
         for key in [x for x in T if x[0] == 1 and T[x]["row"]["dc"]["rerolled"]][:8]:
             T[key]["row"]["dc"]["rerolled"] = 0
+    d4 = tmp_path / "v4"
+    d4.mkdir()
+    ckpt_outs(monkeypatch, d4, {"t": T, "s": S, "r": R})
     out4, szo4 = tmp_path / "a4.json", tmp_path / "s4.json"
     assert C.main([*args[:9], "--out", str(out4), "--sizing-out", str(szo4), *args[13:]]) == 0
     s4 = json.loads(szo4.read_text())
