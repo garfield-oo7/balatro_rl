@@ -281,3 +281,145 @@ Failing-first evidence (saved runs):
 - Code head: 0f16810eb. The commit that adds this report's final results comes after it and changes only this file.
 - Tests: Round 31 files 87 passed, 1 opt-in skip; archive sweep passed; earlier-round files 265 passed, 9 skipped,
   1 pre-existing failure (models absent).
+
+## Fix round 1 (code review r1)
+
+Written 24 Nov 2026 by the fix child (Opus 5.5, pstack poteto-mode, Bug fix playbook) from `round31/fix_brief_r1.md`.
+It fixes every blocking and should-fix item of `advisor/round31_code_review_sol_r1.md` on branch `t3/round31-ld-fix1`,
+started from `t3/round31-ld-build` at f53c8c9f2. The same rules held: no game, no Mac job, fixtures and world records
+only, and the pinned files unedited. The pinned files are `lookahead_hand_rule.py`, `lhf_rule.py`, `rust_score.py`,
+`public_view.py` and the other `V2_SOURCES`, `rust_baselines.py`, `obs_compat.py`, `blind_recorder.py`,
+`crash_capture.py` and `native/`, and their diff from f53c8c9f2 is empty. Each item has its failing tests committed
+before its fix. Where one commit fixes two items, the tests for both came first.
+
+Python `~/.cache/jdvenvs/py-rust023` (official jackdaw 0.2.3), `nice -n 10 taskset -c 0-3`. The reviewer's
+repros were rebuilt as tests: the missing `lhf_exec` and `lhf_decisions` 1 to 42, the Hook row with no reason,
+`truncated by a step cap`, the late record at t=11 against 10.5 s, the second cell starting on battery, D=8 making 16
+evaluations against 32, and the repeat with both traces absent.
+
+| Review item | Red tests | Fix | Tests (file::name) |
+|---|---|---|---|
+| 1 comparator | 03ac18fe1 | ad152bb95 | `test_round31_check::test_played_reference_needs_every_lhf_field_and_stream`, `::test_fill_reference_normalises_only_zero_lhf_summaries`, `::test_malformed_prefix_fails` (7 faults) |
+| 2 F3(c) coverage | a08e137ba, 38a1e07a2, bd4acaa64 | 674f360e8 | `test_round31_check::test_f3c_coverage_rejects_unbound_or_misclassified_rows` (12 faults), `::test_hook_row_needs_its_named_reason_and_the_control_action`, `::test_live_ld_failures_reject_an_excluded_board`, `::test_coverage_is_part_of_every_gate`, `::test_coverage_baseline_fixture_passes`; `test_round31::test_live_ld_rows_obey_the_checkers_binding_class_and_route_rules` (7 live cases), `::test_screen_validates_archive_row_fields_first` |
+| 3 stops 8 and 9 | bd4acaa64 | 674f360e8 | `test_round31_check::test_stop_8_reads_the_terminal_record` (5), `::test_stop_9_is_kept_apart_from_stop_8`; `test_round31_dispatch::test_worker_assert_records_its_stop_in_the_ledger`; `test_round31::test_ld_information_leak_assert_fires_on_a_leaking_board` (3) |
+| 4 deadline | 7b2b773f6 | 2c121cab3 | `test_round31_dispatch::test_a_late_record_cannot_complete_the_run`, `::test_a_record_committed_or_checked_after_expiry_is_late`, `::test_workers_are_terminated_at_expiry_while_a_record_is_being_checked`, `::test_the_wait_is_bounded_by_the_active_time_left`, `::test_the_ledger_carries_the_hash_of_the_checked_bytes`, `::test_accepted_ledger_is_authoritative_for_rechecks_and_merge` |
+| 5 power | 7b2b773f6, 923e16779 | 2c121cab3, 2c11e85c2 | `test_round31_dispatch::test_power_is_sampled_at_each_cell_opening_before_dispatch`, `::test_f5_invocation_runs_under_power_supervision`; `test_round31::test_f5_worker_process_times_a_capture_under_supervision` |
+| 6 F5 fallback, F8 receipt, launch gates | 923e16779, 5a0c124d7 | 2c11e85c2, 31d7435d1 | `test_round31::test_f5_fallback_checks_correctness_and_repeat_at_its_own_d`; `test_round31_dispatch::test_f8_receipt_computes_r_and_r_by_the_plan_and_binds_its_inputs`, `::test_f8_receipt_refuses_incomplete_or_unbound_inputs` (11), `::test_pilot_launch_requires_the_bound_f8_receipt`, `::test_linux_smoke_or_pilot_needs_a_frozen_launch_amendment`, `::test_pilot_checker_needs_the_complete_smoke_and_shadow_sets`; `test_round31_check::test_repeat_needs_both_traces_present_and_complete` |
+| 7 F3(a-b) fixtures | none: test-only item | 495ee13d5 | `test_round31::test_f3_ab_money_effects_reach_the_actual_play_and_stay_under_u` (6), `::test_f3_ab_high_bound_covers_forced_roll_outcomes[bootstraps_business, bootstraps_parking]` |
+| S readouts | b849b49e4 | 57c8ae538 | `test_round31_check::test_readouts_are_complete_and_refuse_incomplete_timing`, `::test_readouts_on_fixture_runs` |
+| S host, list and threshold binding | 2679dd009 | 4eb217d12 | `test_round31_check::test_record_binds_the_launched_host_pin_arm_and_baseline_thresholds` |
+| S per-game AO | c0994e8dd | 8c0ebcca0 | `test_round31_check::test_each_game_reconciles_its_ao_firings_with_its_exits` (6) |
+| S hashes on read and merge | 7b2b773f6 | 2c121cab3 | `test_round31_dispatch::test_accepted_ledger_is_authoritative_for_rechecks_and_merge`, `::test_merge_builds_one_panel_that_ao_check_and_finalize_read` |
+| S trace steps, contiguous trace, driver fixture | fa2ca1a0b | e0a1fe74e, 2a11ae1ca | `test_round31::test_driver_trace_carries_engine_steps_through_scripted_shop_actions`, `test_round31_check::test_production_gate_needs_a_complete_trace`, `test_shop07_ao::test_engine_play_seed_fires_once_per_exit_and_leaves_by_next_round` |
+| S baseline fields in `ld_log` | a08e137ba | 674f360e8 | `test_round31::test_live_ld_rows_obey_the_checkers_binding_class_and_route_rules` |
+
+### What changed, by item
+
+1. **Comparator** (`round31_check.py`). Round 31 now has its own end-to-end rule instead of Round 29's.
+   - A played LHF reference keeps its `lhf_*` row summaries and the `lhf_exec` stream. Both sides must carry them,
+     and they must be equal.
+   - A fill accepts the summaries only absent or at integer 0. The fill's replay must show no F activity anywhere:
+     no LHF-marked `lh_log` row, no `lhf_exec` record and no nonzero summary.
+   - Prefix mode first requires every step-cut stream (`lh_log`, `ao_log`, `rr_log`, `hand_events`, `hands`,
+     `rr_track`, and `lhf_exec` on a played reference) to be present on both sides, with an integer step on every
+     row. It also requires integer blind entry and end steps. Only then does it cut.
+   - The cut needs exactly one replay row. The cut-row fields include the LHF markers present on either side.
+   - A fill's F activity is counted through the cut, the cut row's markers included.
+2. **F3(c)** (`round31_check.bound_failures`, `row_failures`).
+   - **The join.** LD rows join one to one to the archived candidate rows through the cut, or through the whole
+     zero-action replay. Each row's `CUT_FIELDS` and baseline play must equal the archive's.
+   - **Rules the checker applies itself.** The class: hidden from the archive's plain markers, The Hook from the
+     archived blind, an excluded board from `ld_rule.EXCLUDED_JOKERS`. The reasons: every guard `ld_rule` records.
+     Static or not: `rust_score.CHANCE_JOKERS` and `CHANCE_CARDS` on the logged board and hand, shown equal to
+     `ld_rule`'s own value on 7 live fixtures. The route: preview means U equals the archived `best_score`.
+   - **Per-row checks.** U is a finite number. A no-bound row declines with its named reason and keeps the control
+     action. The executed index must be the trace's action at that step. A row that kept the control action needs
+     the replay's hand at step + 1 equal to the archived hand.
+   - **The gates.** Coverage fails the per-game gate in shadow, smoke and pilot, and fails the pilot status.
+     `live_ld_failures` also rejects an excluded board.
+   - **`ld_rule.note`.** The row now carries `base_index`, `exec_index` and the control row's `BASE_FIELDS`. This
+     also covers the should-fix on baseline fields.
+   - **Lists.** `round31_lists.marker_failures` validates the LHF markers (`path`, `m_size`, `lhf`) before the screen.
+     `--check` still regenerates all 17 lists byte for byte.
+3. **Stops 8 and 9.**
+   - `round31_check.termination_failures` reads `game_end` directly. A missing, doubled, truncated, dead-end or
+     contradicting record is stop 8, and Round 28's gate 6 messages are no longer filtered.
+   - The dispatcher files a worker error as stop 9 when its text is one of the listed leak and isolation asserts
+     (`STOP9_ERRORS`), and as stop 8 otherwise; LD's offered-discard assert is stop 8. The ledger records `stop` on
+     every failed record, and `check_run(failed=)` reports stop 9 from the ledger.
+   - `ld_rule.leak_check` raises `LDLeak` (an `AssertionError`) unless what LD's scorer and ranker read passes four
+     checks: the hand is the visible hand in slot order; the pile and known discards are stand-ins above the live id
+     counter; the pile is in public-key order and its keys are the live pile's; and the ranker's pool is that pile.
+     Its fixture builds a leaking board from the true pile (with its live ids, in its true order, or as the ranker's
+     pool), and the assert fires.
+4. **Deadline** (`Dispatcher`).
+   - Each wait is bounded by the active time left, and the deadline is checked before every dispatch. Expiry while
+     paused still closes the run.
+   - Each record carries `t_commit` (the worker's monotonic time at publish) and `t_checked`. A commit or pass
+     after the deadline is `late`, never `pass`.
+   - The check runs under `call_with_timeout(left)`. At expiry the in-flight workers are terminated while the check
+     still runs.
+   - The ledger's `sha256` is taken from the bytes the checker parsed. `accepted(OUT)` reads only accepted records,
+     each verified against that hash, and the standalone check, `merge` and the pilot's reference sets read runs only
+     through it.
+5. **Power.**
+   - Each cell opening takes one gating sample (`power()` returns the verdict and the `pmset` line it read) and
+     applies it before dispatch. Pause and resume are stamped when the signal is sent.
+   - F5 times each invocation in a supervised worker process (`supervised`, `f5_worker_main`). The power gate
+     pauses that worker, and only the overlap with its own monotonic window is subtracted.
+6. **F5 and F8.**
+   - **F5.** `f5_result_failures` requires equality with the shadow row only at the capture's own D, which captures
+     now record. At the D = 8 fallback, each state runs twice and must repeat exactly. It must also give the
+     shadow's U, level and candidate targets, D evaluations per ranked candidate, and a choice among the targets.
+   - **The F8 receipt.** `round31_dispatch.py f8 --smoke-out --shadow-out --out` writes the receipt. It reads both
+     runs through their accepted ledgers and re-checks the 36-game smoke set with the pilot stops other than the
+     repeat. It requires complete, pause-corrected timing, takes the archived seconds from `round30_check.archive_c`
+     and re-sums S over the 1,245 trigger games. It computes r and R = 1.42 r 155,686 / 43,200 + 0.25, and passes
+     only at R ≤ 7.0. It binds the head, the LD config, the platform, W, both manifests' and ledgers' sha256 and the
+     8.0 h cap.
+   - **The pilot launch.** The launcher requires `--f8-receipt` with its logged `--f8-receipt-sha256`
+     (`pilot_gate_failures`). `launch_shape_failures` enforces the Mac at W = 12 and the pilot's 8.0 h. A Linux
+     smoke or pilot needs a committed `FROZEN` launch amendment with a `launch: <mode> linux workers=W hours=H` line.
+     The pilot's gate refuses to start without every smoke and shadow record.
+   - **The repeat.** `repeat_failures` requires both traces present and complete first.
+7. **F3(a-b).** Six fixtures play the Pair on the engine (`env.step`) and read the scored total from the round's
+   chips. The total is at most U, and the money moves the intended component against the same play with the effect
+   off. The Tooth with Bull: $12 to $10, 104 to 96. The Tooth with Bootstraps: $10 to $8, 168 to 112. The Ox, with the
+   Pair set as the most played hand, with Bull: $10 to $0, 96 to 56. The Ox with Bootstraps: 168 to 56. Matador at The
+   Flint with Bull: +$8, 43 to 59. Matador at The Flint with Bootstraps: 115 to 161. On these static boards U is the
+   actual total. Bootstraps with Business Card and with Reserved Parking joined the forced-roll classes. Two probes
+   did not trigger and are not used: cards added after the blind is set are not debuffed, so The Club never
+   triggered Matador, and The Tooth does not trigger Matador's payout on this engine.
+
+Should-fix:
+- **Readouts.** By cell and copy they now give distinct deals, LD discards per game, truncations, failed and missing
+  records, active seconds, seconds per game and per trigger, and the cost ratio against the `archive_c` seconds of the
+  same games. Times come only from the ledger's validated, pause-corrected active seconds. Per-trigger seconds come
+  only from games that no pause overlapped. Every decision input is None on incomplete timing, `elapsed_factor`
+  included.
+- **Binding.** `record_binding_failures` binds each record to its list's arm, the baseline thresholds and the launched
+  platform's pinned wheel.
+- **AO.** `ao_failures` checks each game: one firing per in-scope shop exit at Antes 3-8, in order, with increasing
+  visits and row counts equal to the stream's. All 3,000 archive records satisfy this. The aggregate
+  changed-reorder gate on the merged panel is unchanged.
+- **Trace steps.** `rust_scripted_shop.scripted_trace` gives scripted trace entries their engine steps. The per-game
+  gate requires one entry per engine step, 0..n-1. `test_shop07_ao`'s trace assertion moves from `[None, None, 2]` to
+  `[0, 1, 2]`. The driver fixture plays the RRAO arm: AO's swaps land at steps 0 and 1, the agent's NextRound at
+  step 2, and a cut after it compares equal.
+
+### Open points (fix round 1)
+
+17. **A whole LD-arm fixture game takes about 10 minutes.** The driver fixture therefore plays RRAO. As a one-off
+    probe, the LD arm on the same fixture (`LHF2RR78LDAOa4`, PrefModel) took 582 s for 42 engine steps. Its trace was
+    contiguous with 42 entries, and AO's scripted swaps had real steps.
+18. **LD on an LH v2-path decision with face-down cards.** `ld_rule.dig` declines only LHF's `hidden` path. On an LH
+    v2 decision with a face-down hand card, `lhf_rule.canonical_snapshot` would raise "the plain path with a hidden
+    hand card", which the dispatcher files as stop 8. No archived candidate row has this shape: all 1,242 candidate
+    rows without `path` have `n_face_down` 0. The checker's class rule would flag such a row as hidden. Not changed:
+    the frozen rule is outside this brief.
+19. **The check timeout counts wall time.** A power pause during a record's check can only end the run early, never
+    late.
+20. **Stop 9 is classified by error text.** The worker reports `type: message`, and the table `STOP9_ERRORS` names the
+    leak and isolation asserts. A new isolation assert needs a line in that table.
+21. **F8 and the standalone check load the archive seconds through `round30_check.archive_c`.** It verifies every
+    checkpoint file's sha256 and takes about 85 s.
