@@ -165,6 +165,13 @@ unspent block until the count is met. The council fixes the count, the block and
   every probe path's sale-to-buy step (116 paths). Any mismatch: rebuild in a job copy at 97fa9d015 instead.
 - Every s26 arm is fenced to Stage B deals (`shop26_stage_b.py:59-64`). Stage C adds its own arms and deal permission;
   the Stage B fence stays as it is.
+- **Reorder rule (AGENTS.md "Joker reorder: never drop it", owner 22 Nov):** every Stage C evaluation arm sets `ao` or
+  `ao2`, P's evaluation included (P differs only in training). An `AO1` arm (AO v1's rule at Antes 1-8) must carry
+  `ao=True` with its ante scope as a separate parameter, so `tests/test_ao_rule.py` and `scripts/ao_check.py` pass on
+  it; no Stage C arm joins `LEGACY_NO_REORDER_ARMS`.
+- **`native/` is shared with Round 30** (DC, its `RerollBoss` route, branch round30). Stage C's `step_one_scripted`
+  and Round 30's route both change `native/`; the two builds are sequenced or merged before one module build on the
+  Mac, and each change gets the clean-clone regression and golden records at the merged head.
 
 ## 7. Machines and Mac time
 - Training: the Mac only (section 3). Evaluation: the Mac when idle and on charge; Linux as fallback and as the
@@ -180,7 +187,8 @@ unspent block until the count is met. The council fixes the count, the block and
 C1 evaluation 971000-971999; C1 extra block 973000-973999; C2 parent scan 934000-938999; C2 ordinary block
 939000-939999; screen games replay the probe block 925500-926999. All are unspent and unreserved (process_facts 4).
 927000-929999 stays unspent. The AO2-vs-AO test (section 10) and any section 5.3 deals take a new block from the unseen
-list (for example 944000-949999), reserved at its freeze.
+list (for example 944000-949999), reserved at its freeze. Round 30 (DC) names 983000-985999 as its candidate block (not yet reserved)
+and has used probe deal 988006; Stage C avoids both.
 
 ## 9. Storage (nothing is removed)
 `jobs/shop26/run/out` (3.5 GB) is the only copy of Stage B's games and side files. Stage C needs the Kk side files
