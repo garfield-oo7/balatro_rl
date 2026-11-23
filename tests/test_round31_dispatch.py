@@ -380,7 +380,8 @@ def test_accepted_ledger_is_authoritative_for_rechecks_and_merge(tmp_path):
                        "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
     (tmp_path / "ledger.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines.values()))
     games, failed = D.accepted(tmp_path)
-    assert set(games) == {(1, 980001)} and failed == {(1, 980003): {"stop": 9, "error": lines[980003]["error"]}}
+    assert set(games) == {(1, 980001)} and failed == {(1, 980003): {"stop": 9, "error": lines[980003]["error"],
+                                                                     "failures": []}}
     (ck / f"shop13c_s1+ov2_{D.ACT}_980001.jsonl").write_text(json.dumps({"row": {"seed": 980001, "x": 1}}) + "\n")
     with pytest.raises(SystemExit, match="sha256"):
         D.accepted(tmp_path)

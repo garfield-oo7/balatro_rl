@@ -645,7 +645,7 @@ def trace_failures(lab: str, g: dict) -> list[str]:
     if not ok or [x[0] for x in t] != list(range(len(t))):
         return [f"{lab}: the step trace is not one entry per engine step 0..{len(t) - 1}"]
     n = (g.get("row") or {}).get("engine_steps")
-    if n is not None and n != len(t):
+    if not r29.is_int(n) or n != len(t):
         return [f"{lab}: {len(t)} trace entries for {n} engine steps"]
     return []
 
@@ -693,9 +693,9 @@ def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None =
               lists: dict | None = None, smoke: dict | None = None, shadow: dict | None = None,
               failed: dict | None = None, platform: str | None = None, timing: dict | None = None,
               manifest: dict | None = None, arch: dict | None = None) -> dict:
-    """Every pinned pair of the run's lists against the world; missing pairs are stop-8 failures, or the stop the
-    dispatcher's ledger gave a failed game (`failed`: {key: {"stop": 8 or 9, "error": text}}; stop 9 an
-    information-leak or isolation assert)."""
+    """Every pinned pair of the run's lists against the world; missing pairs are stop-8 failures. A game the dispatcher
+    rejected (`failed`: {key: {"stop", "error", "failures"}}, round31_dispatch.accepted) keeps each failure under the
+    stop its line names, coverage lines as coverage, and a worker error under the ledger's stop (`ledger_stops`)."""
     if W is None:
         import round30_check as r30
         W, prov = r30.world()
@@ -707,8 +707,8 @@ def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None =
         per[key] = game_check(key, W[key], games.get(key), prov[key] == "fill", cls[key]["kind"], mode,
                               platform=platform)
         f = (failed or {}).get(key)
-        if key not in games and f is not None and int(f.get("stop", 8)) == 9:
-            per[key]["stops"] = {9: [f"copy {key[0]} deal {key[1]}: {f.get('error')}"]}
+        if key not in games and f is not None:
+            per[key]["stops"], per[key]["coverage"] = ledger_stops(key, f)
     stray = sorted(set(games) - set(want))
     stops = collections.defaultdict(list)
     for key, c in per.items():
@@ -734,6 +734,21 @@ def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None =
     else:
         out["status"] = "PASS" if not out["stops"] and not cov else "STOP"
     return out
+
+
+def ledger_stops(key: tuple[int, int], f: dict) -> tuple[dict[int, list[str]], list[str]]:
+    """A rejected record's failures as the dispatcher wrote them (round31_dispatch.gate_failures): "stop N: msg" under
+    stop N, "coverage: msg" as coverage, anything else (a worker error) under the ledger's stop (8 when absent)."""
+    stops, cov = collections.defaultdict(list), []
+    for m in f.get("failures") or [f.get("error") or "no reason recorded"]:
+        head, _, rest = m.partition(": ")
+        if head.startswith("stop ") and head[5:].isdigit():
+            stops[int(head[5:])].append(rest)
+        elif head == "coverage":
+            cov.append(rest)
+        else:
+            stops[int(f.get("stop") or 8)].append(f"copy {key[0]} deal {key[1]}: {f.get('error') or m}")
+    return dict(stops), cov
 
 
 def expected(mode: str) -> dict[str, list[tuple[int, int]]]:
@@ -962,9 +977,15 @@ def main(argv=None) -> int:
     ap.add_argument("--json", help="write the report here")
     a = ap.parse_args(argv)
     import round31_dispatch as D
+    if a.mode == "pilot" and not (a.smoke and a.shadow):
+        raise SystemExit("a pilot verdict needs --smoke and --shadow: the stop-7 repeat and the F6 overlap read them")
     games, failed = D.accepted(Path(a.out))           # the accepted ledger, hashes verified (code review r1 item 4)
     smoke = D.accepted(Path(a.smoke))[0] if a.smoke else None
     shadow = D.accepted(Path(a.shadow))[0] if a.shadow else None
+    if a.mode == "pilot":                              # every reference record, or a repeat or overlap would be skipped
+        if bad := D.reference_set_failures("smoke", smoke, expected("smoke")["smoke"]) + \
+                D.reference_set_failures("shadow", shadow, expected("shadow")["shadow"]):
+            raise SystemExit("; ".join(bad))
     man = json.loads((Path(a.out) / "manifest.json").read_text())
     led = [json.loads(x) for x in (Path(a.out) / "ledger.jsonl").read_text().splitlines() if x.strip()]
     timing = {(int(r["copy"]), int(r["deal"])): {k: r.get(k) for k in ("t0", "t1", "active")}

@@ -539,7 +539,10 @@ STOP9_ERRORS = ("LDLeak: LD information leak", "changed the live game or a gener
 
 
 def stop_of_error(err: str) -> int:
-    """The validity stop a failed game's worker error is: 9 for an information-leak or isolation assert, else 8."""
+    """The validity stop a failed game's worker error is: 9 for an information-leak or isolation assert or the pinned
+    scorer's typed live-game guard (`ScoreGuardError`, when enabled), else 8."""
+    if err.startswith("ScoreGuardError: "):
+        return 9
     return 9 if err.startswith(("AssertionError: ", "LDLeak: ")) and any(m in err for m in STOP9_ERRORS) else 8
 
 
@@ -658,7 +661,7 @@ def load_record(file: str, data: bytes) -> dict:
 def accepted(out: Path) -> tuple[dict, dict]:
     """A run's games as its ledger accepted them (code review r1 item 4): ({(copy, deal): game} for every record with
     status "pass", its file re-read and verified against the sha256 the dispatcher took of the bytes it checked;
-    {(copy, deal): {"stop", "error"}} for failed records). Other files under ckpt/ (a terminated job's published
+    {(copy, deal): {"stop", "error", "failures"}} for failed records). Other files under ckpt/ (a terminated job's published
     line) are diagnostics only. A changed or missing accepted file, or a game accepted twice, refuses."""
     games, failed = {}, {}
     led = Path(out) / "ledger.jsonl"
@@ -670,7 +673,8 @@ def accepted(out: Path) -> tuple[dict, dict]:
         r = json.loads(line)
         key = (int(r["copy"]), int(r["deal"]))
         if r["status"] == "fail":
-            failed[key] = {"stop": r.get("stop"), "error": r.get("error") or "; ".join(r.get("failures") or [])}
+            failed[key] = {"stop": r.get("stop"), "error": r.get("error") or "; ".join(r.get("failures") or []),
+                           "failures": list(r.get("failures") or [])}
         if r["status"] != "pass":
             continue
         f = Path(out) / "ckpt" / Path(r["file"]).name          # by name under this OUT (runs move between machines)
