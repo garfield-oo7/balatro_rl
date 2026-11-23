@@ -1,6 +1,81 @@
-# Handoff (updated 23 Nov 2026 about 04:40 SGT, by the Round 29 trail-fix child of the Round 29 thread)
+# Handoff (updated 23 Nov 2026 about 08:05 SGT, by the Round 30 thread)
 
-## Current: Round 29 (LHF) CLOSED, HELPS on blinds; LHF2RR78AOa4 is the baseline; next is a choice-of-lever council for Round 30
+## Current: Round 30 (DC) Stage F DONE, all Track D gates PASS -> DC goes to a Stage A plan; Track S closed (no candidate)
+- **Experiment:** Round 30, **DC**: a scripted rule that buys the Director's Cut voucher at the first shop visit entry
+  of an ante offering it with `dollars_in` >= $35 (before the network and RR act), then pays $10 to reroll the Ante 8
+  Boss at blind select when it is Violet Vessel, Amber Acorn or Crimson Heart. Arm **LHF2RR78DCAOa4** against the
+  baseline **LHF2RR78AOa4** (shop13c_s1-s3 finals +ov2, greedy); AO kept; never buys Retcon.
+- **How it was chosen:** lever council (Sol gpt-6.2-sol xhigh priority + Opus claude-opus-5-5 high) PASS r2
+  (`rust_port/advisor/round30_lever_{sol,opus}_r{1,2}.md`; briefs `rust_port/round30/lever_brief{,_r2}.md`): option (c),
+  one facts stage checking DC with a bounded Ante 7-8 trace. Honesty ruling (both seats): honest under five conditions
+  (`round30_lever_opus_r2.md` "Ruling on honesty"): public information only; engine reroll matches the Lua; never
+  buys Retcon; wins reported by final boss with rerolled games shown separately; owner told before any fresh game
+  (told in the thread's reply of 23 Nov; log row "owner notice").
+- **Stage F plan FROZEN:** `rust_port/round30/facts_plan.md` v3, sha256 a3a4c773171c66f6fa008964a60876a0dd85e781b456b2f0004378c0b5d7b545,
+  plan council PASS r3 (`advisor/round30_factsplan_{sol,opus}_r{1,2,3}.md`). Section 4 holds the go-forward rule and
+  the **Stage A defaults**; section 2 F2 items 6-8 are DC-plan build items.
+- **Track D results** (`rust_port/round30/facts/trackD.{md,json}`, f1/f2/f4 json, `f4_games.tsv`, voucher lists): all
+  PASS. Candidate block **983000-985999** unplayed and unreserved (recorded unreserved; the DC plan reserves it at its
+  freeze). F1 engine = replica on 34,400 cells; all 12,917 shop19 probe visit entries match (rechecked by the thread
+  from the Mac originals); 0 skips and 0 redemptions in Round 29 Stage B. Director's Cut offered on **40.67%** of
+  candidate deals. F2 items 1-5 PASS on probe deal 988006 (real engine mask and env_step). **F4 gate +0.396 points**
+  (in-sample +0.39555, Round 27 sensitivity +0.48827); 533 of 3,000 games buy, 51 reroll, predicted rerolls per copy
+  **13 / 13 / 25** (recomputed by the thread from the archive: same 51 games). **Narrow:** a deal bootstrap puts
+  13% of resamples below +0.3. F4 is gross: 482 of the 533 purchases never reach a reroll, so the net effect is below
+  +0.40. The forecast is now **at most +0.40 points gross**, not +0.5.
+- **Track S results** (`rust_port/round30/facts/trackS{.md,.json,_candidates.md}`): no candidate passes section 3;
+  closes as a facts note for shop26 Stage C and the learning lane. Ante 7 Big losses lack scoring power (best hand
+  median 23% of target vs 45% for clears); losses and clears enter alike in hands, discards, jokers and cash; 146 of
+  154 losses with discards left had LH's last-hand estimate at 0 (depth-2, 8 draws, no discards in the rollout).
+  Records gap: no shop offer lists and no pre-action snapshots.
+- **Branch:** `round30` (worktree `~/.t3/worktrees/balatro_rl/round30-notes`), head pushed; Track D and Track S
+  branches merged into it. Not yet merged into `jackdaw-rust-upgrade` or `main`.
+- **Heartbeat:** none armed (no long unit has run in Round 30). Arm one before the first Stage A unit.
+- **Nothing running** on either machine (Mac idle on AC at the start of Round 30).
+
+### Open owner decision
+- **Round 29 removal list** (`rust_port/round29/retention.md`, "Removal request"): Linux `jobs/round29/{run,out,logs,
+  stageB}` and `~/.t3/worktrees/balatro_rl/round29-sched`; Mac `jobs/round29/{run,out,panel,stageB,stageA.sh}`; about
+  12.6 GB nominal; nothing on it is a last copy. Options: approve as written (recommended) or keep. Asked again in the
+  Round 30 thread; no answer yet. Round 27 and Round 28 cleanups also unanswered.
+
+### Next steps, in order
+1. **Interim lab-notebook entry for Round 30 within the day** (owner's view): the lever choice, DC in plain words,
+   the honesty ruling, Stage F results with the narrow F4 pass and the "at most +0.40 gross" forecast; republish;
+   merge `round30` into `jackdaw-rust-upgrade` and `main` (plain merge), pull the site checkout.
+2. **Power check at the F4 value before drafting.** The frozen default sizes power at min(+0.5, F4) = +0.396 within 16
+   active Mac hours. Rough: within-offered-deal sd 0.13 (Opus r2) and the 40.7% share give about 1,400 offered deals,
+   about 20 Mac hours with both arms; if only the ~44% of offered-deal games that buy can diverge, sd nearer 0.09 gives
+   about 660 offered deals, about 9-10 h. Stage A measures the real spread. If the projection exceeds 16 h, the plan
+   council chooses explicitly: Opus r2's 30-hour ceiling, a stratified design, or the mechanism readout (Ante 8 Boss
+   win rate by arm on listed-boss deals) as the stated fallback.
+3. **DC Stage A plan** (own Sol + Opus plan council and freeze; protocol step 2), starting from facts_plan.md section 4
+   rule 2 defaults: spent deals 980000-980999, control reused after a sampled identity check on the new route; reroll
+   stop at half of F4's per-copy prediction (about 6 / 6 / 12) or zero; harm on blinds before the Ante 8 Boss;
+   purchase cost a named readout; all carried requirements in section 4.2 (Retcon masked, screen-negative sampling,
+   live offer/skip/tag/redeem logging, original and selected boss logged, Round 30 LHF admission). The council
+   recomputes Track D from the files in its brief (no separate Sol result round for Stage F: no run, mechanical gate;
+   logged).
+4. **Build** (pstack poteto-mode, Opus 5.5 high): the scripted-only RerollBoss route in `native/` (never in the
+   network mask; Boss-on-deck only; clean-clone regression), the DC arm with `ao=True` and its route constant added to
+   `tests/test_ao_rule.py`'s scan, F2 item 7 readers, F2 item 8 (owned-voucher bit; needs live decision states), the
+   smoke in F2 item 6.
+5. Coordinate the Mac with the shop26 Stage C thread (mcp:launch:98f2476db24aad35acc8a44bc495b48adfbe99669ddf609851796f7e364edffa;
+   steered 23 Nov with the Track S note and Round 30's likely Mac window).
+
+### Machines and standing instructions
+- **Unusual on the box:** Round 30 worktrees `round30-notes`, `round30-trackD` (its ignored `jobs/round30_trackD/` holds
+  the copied shop19 probe records `shop19_full2/` and the block-scan outputs `block_scan/`, 4.2 MB; record them in
+  Round 30's retention note), `round30-trackS`. The Round 29 worktrees listed in the section below are unchanged.
+- **Machines:** the Mac when idle and on charge (AGENTS.md); Linux for identity checks and fallback. Size workers from
+  `scripts/machine.py` or disclose why not.
+- **Standing:** AGENTS.md (Sol + Opus council decides moves; deletions only with the owner's path-list approval; times
+  in SGT; new threads Opus 5.5 high; pstack poteto-mode for code; joker reorder never drops; AO2 out of the baseline
+  until its test). Linux Python `~/.cache/jdvenvs/py-rust023/bin/python`.
+
+# (earlier header) Round 29 trail-fix child, 23 Nov 2026 about 04:40 SGT
+
+## Earlier: Round 29 (LHF) CLOSED, HELPS on blinds; LHF2RR78AOa4 is the baseline; next is a choice-of-lever council for Round 30
 - **Experiment:** Round 29, LHF. LH v2 also plays the four face-down-card bosses (The Wheel, The House, The Mark, The
   Fish) at Antes 4-7 from public information. Arm LHF2RR78AOa4 against LH2RR78AOa4, the three shop13c finals +ov2,
   greedy. Pre-registration `rust_port/round29_plan.md` (frozen 21 Nov, sha256 e7e6a836...) and amendment A1 (all Stage B
