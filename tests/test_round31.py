@@ -840,3 +840,36 @@ def test_f3_ab_money_effects_reach_the_actual_play_and_stay_under_u(name):
     x, y = played(*case), played(*control)
     assert x["dollars"] == money and x["total"] == want and y["total"] == want_control, (x, y)
     assert x["route"] == "preview" and x["total"] <= x["u"] and x["u"] == x["pre"] == x["total"]
+
+
+# ------------------------------------------------------------------------------------------------ fix round 1, should-fix
+def test_driver_trace_carries_engine_steps_through_scripted_shop_actions(monkeypatch):
+    """Code review r1 should-fix: a whole fixture game through the driver (play_seed, route P's live event steps on;
+    arm RRAO: RR's firings and AO's scripted swaps, no LH, so it plays in under a second) records one trace entry per
+    engine step, the scripted AO swaps with their real steps (0 and 1) before the agent's regular NextRound (step 2);
+    the trace passes the production gate's contiguity check; and the shop events cut before a later step compare equal
+    to the stepless stream before it (round31_check.shop_failures)."""
+    pytest.importorskip("jackdaw.env.action_space", reason="needs jackdaw 0.2.3")
+    import rust_scripted_shop as rss
+    import round31_check as C
+    import test_rs_support as S
+    import test_shop06_af as t6
+    import test_shop07_ao as t7
+    from balatro_wrappers import RunWrapper, make_base_env
+    monkeypatch.setattr(rss, "round31_admission", lambda: {"route": "P"})
+    monkeypatch.setattr(rss, "check_deal", lambda *a, **k: None)
+    snap = t7.board_snap(S, [(t7.CAV, None), (t7.GROS, None), (t7.JOKER, None)])
+    rw = RunWrapper(make_base_env())
+    ev, trace = [], []
+    row = rss.play_seed(t6.Install(rw, snap, S), t6.PrefModel(rw), rss.ShopController("RRAO"), 797001, ev, trace=trace)
+    g = {"row": row, "trace": [list(x) for x in trace]}
+    assert C.trace_failures("g", g) == [] and len(trace) == row["engine_steps"]
+    assert row["ao_swaps"] == 2 and [x[0] for x in trace[:3]] == [0, 1, 2]
+    nr = [e for e in ev if e["action"] == "NextRound"]
+    assert nr[0]["step"] == 2 and nr[0]["rule"] == "" and all(isinstance(e["step"], int) for e in ev)
+    cut = nr[0]["step"] + 1                            # a cut after the first visit's exit, before the next one
+    ref = {"events": [{k: v for k, v in e.items() if k != "step"} for e in ev if e["step"] < cut],
+           "row": {"visits": row["visits"][:1]}}
+    assert C.shop_failures("g", ref, {"events": ev, "row": row}, cut) == []
+    bad = {**g, "trace": g["trace"][:1] + [[None, *g["trace"][1][1:]]] + g["trace"][2:]}
+    assert C.trace_failures("g", bad)                  # a stepless scripted entry fails the gate

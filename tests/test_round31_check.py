@@ -60,7 +60,7 @@ def replay_of(ref: dict) -> dict:
     g["ld_log"] = []
     g["identity"] = {**g["identity"], "ld": {"mode": "act"}}
     g["row"] = {**g["row"], "ld_candidates": 0}
-    g["trace"] = [[i, 0, f"h{i}"] for i in range(int(g["row"]["engine_steps"]) + 20)]
+    g["trace"] = [[i, 0, f"h{i}"] for i in range(int(g["row"]["engine_steps"]))]
     g.setdefault("lhf_exec", [])                        # the LD arm records LHF's stream and zero summaries on a fill
     for f in r29.LHF_FIELDS:
         g["row"].setdefault(f, 0)
@@ -594,3 +594,15 @@ def test_repeat_needs_both_traces_present_and_complete():
         edit(x)
         edit(y)
         assert C.repeat_failures("x", x, y), edit
+
+
+
+def test_production_gate_needs_a_complete_trace(world):
+    """Code review r1 should-fix: every record's trace is one entry per engine step in the per-game gate."""
+    W, prov, cls = world
+    k = (3, 980107)
+    rep = zero_ld_rep = replay_of(W[k])
+    assert 2 not in C.game_check(k, W[k], rep, prov[k] == "fill", "trigger", "pilot", check_identity=False)["stops"]
+    for t in (rep["trace"][:-1], rep["trace"][:3] + [[None, 0, "x"]] + rep["trace"][4:], None):
+        bad = {**zero_ld_rep, "trace": t}
+        assert 2 in C.game_check(k, W[k], bad, prov[k] == "fill", "trigger", "pilot", check_identity=False)["stops"]
