@@ -297,9 +297,9 @@ def test_readouts_on_fixture_runs(world):
     assert out["a8_boss_saves"]["of"] == 152 and out["a8_boss_saves"]["deal_cluster_95"] == (0.0, 0.0)
     lo, hi = C.cluster_interval([(1, 1), (1, 1), (2, 0), (3, 0)])
     assert lo < 0.5 < hi
-    m = {"workers": 2, "active_seconds": 120.0, "records": [{"status": "pass", "t0": 0.0, "t1": 100.0, "active": 100.0}] * 2}
-    assert C.elapsed_factor(m) == 1.2
-    assert C.elapsed_factor({**m, "records": [{"status": "pass", "active": 100.0}] * 2}) is None   # incomplete timing
+    m, t = {"workers": 2, "active_seconds": 120.0}, {(1, d): {"t0": 0.0, "t1": 100.0, "active": 100.0} for d in (1, 2)}
+    assert C.elapsed_factor(m, t) == 1.2
+    assert C.elapsed_factor(m, {k: {"active": 100.0} for k in t}) is None   # incomplete timing
 
 
 def test_f6_overlap_compares_traces_through_the_pre_action_state():
@@ -329,7 +329,8 @@ def test_archive_sweep_every_record(world):
     same-ante shop after the cut) passes the prefix comparison, and every Hook trigger's is stop 5."""
     import round29_check as r29
     W, prov, cls = world
-    hook = C.ld_rule_hook()
+    import ld_rule
+    hook = ld_rule.HOOK
     bad, hooks, n_fill = [], 0, 0
     for k, ref in W.items():
         rep = replay_of(ref)

@@ -441,11 +441,6 @@ def bound_failures(lab: str, ref: dict, rep: dict, cut: int | None, static_equal
     return cov, low, n
 
 
-def ld_rule_hook() -> str:
-    import ld_rule
-    return ld_rule.HOOK
-
-
 def live_ld_failures(lab: str, rep: dict) -> tuple[list[str], list[str]]:
     """(stop 5, stop 8) on every executed LD action: an established bound below need on a supported board (no Hook, no
     Mr. Bones, no F3-excluded board class, U a finite number below need, not the hidden path, no failing guard); a
@@ -807,8 +802,6 @@ def readouts(per: dict, games: dict, W: dict, cls: dict, mode: str, timing: dict
     for c in per.values():
         route.update({k: v for k, v in c["counts"].items() if k.startswith("route_")})
     act = [float(t["active"]) for t in (timing or {}).values() if t.get("active") is not None]
-    workers = (manifest or {}).get("workers")
-    ok = tc["complete"] and act and workers and (manifest or {}).get("active_seconds") is not None
     return {"by_group": by_group,
             "a8_boss_saves": {"saved": len(saved), "of": len(a8), "acted": len(acted8),
                               "saved_given_acted": sum(k in saved for k in acted8),
@@ -822,7 +815,7 @@ def readouts(per: dict, games: dict, W: dict, cls: dict, mode: str, timing: dict
                            sum(float(arch[k]) for k in timing if k in arch))
             if tc["complete"] and arch and any(k in arch for k in timing) else None,
             "seconds_per_trigger": trig_s / trig_n if tc["complete"] and trig_n else None,
-            "elapsed_factor": float(manifest["active_seconds"]) / (sum(act) / int(workers)) if ok else None,
+            "elapsed_factor": elapsed_factor(manifest, timing),
             "control_clears": control_clears(per, games, W)}
 
 
@@ -863,15 +856,14 @@ def cluster_interval(units: list[tuple[int, int]]) -> tuple[float, float] | None
     return (max(0.0, p - 1.96 * se), min(1.0, p + 1.96 * se))
 
 
-def elapsed_factor(manifest: dict) -> float | None:
-    """The measured f: the run's active wall seconds over its games' active worker-seconds per worker; None unless every
-    passed record's timing is complete (round31_dispatch.timing_failures) and every pause is closed."""
-    import round31_dispatch as D
-    recs = [r for r in manifest.get("records", []) if r.get("status") == "pass"]
-    if not recs or not manifest.get("workers") or manifest.get("active_seconds") is None or \
-            any(D.timing_failures(r) for r in recs) or any(p[1] is None for p in manifest.get("pauses") or []):
+def elapsed_factor(manifest: dict | None, timing: dict | None) -> float | None:
+    """The measured f: the run's active wall seconds over its games' ledger active worker-seconds per worker; None
+    unless the timing is complete (timing_check) and the manifest gives the workers and the active seconds."""
+    act = [float(t["active"]) for t in (timing or {}).values() if t.get("active") is not None]
+    m = manifest or {}
+    if not timing_check(timing, manifest)["complete"] or not act or not m.get("workers") or m.get("active_seconds") is None:
         return None
-    return float(manifest["active_seconds"]) / (sum(r["active"] for r in recs) / int(manifest["workers"]))
+    return float(m["active_seconds"]) / (sum(act) / int(m["workers"]))
 
 
 def save(key: tuple[int, int], g: dict, cls: dict) -> bool:
