@@ -540,6 +540,70 @@ def test_stage_a_wiring_measures_stops_and_a_sizing_record_the_launch_accepts(tm
         rsp.round30_n_off(s4, H)
 
 
+def ckpt_outs(monkeypatch, tmp_path, games_by_path, edit=None):
+    """read_outs returns each out with real checkpoint files: one line per game (its row, identity and 100 s), named
+    <agent>_<arm>.jsonl as run_job writes them; `edit(path, lines)` may change the lines first."""
+    outs = {}
+    for p, games in games_by_path.items():
+        d = tmp_path / f"ck_{p}"
+        d.mkdir()
+        files = []
+        for k in C.COPIES:
+            lines = [{"row": g["row"], "identity": g.get("identity"), "seconds": 100.0}
+                     for (kk, _), g in sorted(games.items()) if kk == k]
+            arm = next(iter(games.values()))["arm"]
+            if edit:
+                lines = edit(p, k, lines)
+            f = d / f"shop13c_s{k}+ov2_{arm}.jsonl"
+            f.write_text("".join(json.dumps(x) + "\n" for x in lines))
+            files.append(f)
+        outs[p] = {"path": p, "sha256": hashlib.sha256(p.encode()).hexdigest(), "ckpt": files}
+    monkeypatch.setattr(C, "read_outs", lambda paths: [outs[p] for p in paths or []])
+
+
+@needs_archive
+def test_stage_a_timing_gate_before_sizing(tmp_path, monkeypatch, ref_world):
+    """Review r1 finding 4: Stage A prices Stage B only from exactly one positive finite checkpoint timing per expected
+    game, equal to the checked game (round29_check.ckpt_timings), checked before the evidence is declared valid; the
+    wall time and active hours are validated inputs; the timing files are bound to the sizing record."""
+    W, prov, E = ref_world
+    treat_l, skip_l, rerun_l = C.stage_a_lists(E, prov)
+    T = as_treatment(W, E, C.keyset(treat_l))
+    S = as_treatment(W, E, C.keyset(skip_l))
+    R = {key: {**W[key], "arm": C.CTRL} for key in C.keyset(rerun_l)}
+    games = {"t": T, "s": S, "r": R}
+    stub_checks(monkeypatch, ref_world, games)
+    monkeypatch.setattr(C, "ckpt_secs", lambda outs: (_ for _ in ()).throw(AssertionError("Stage A used ckpt_secs")))
+
+    def run(tag, edit=None, wall="3600", act="3"):
+        mp = pytest.MonkeyPatch()
+        try:
+            d = tmp_path / tag
+            d.mkdir()
+            ckpt_outs(mp, d, games, edit)
+            out, szo = d / "readoutA.json", d / "sizing.json"
+            rc = C.main(["stage-a", "--treatment", "t", "--skip", "s", "--rerun", "r", "--build-head", H, "--out",
+                         str(out), "--sizing-out", str(szo), "--wall-seconds", wall, "--active-hours", act])
+            return rc, out, szo
+        finally:
+            mp.undo()
+    rc, out, szo = run("ok")
+    assert rc == 0 and szo.exists()
+    sz = json.loads(szo.read_text())
+    assert sz["inputs"]["t"] == pytest.approx(100.0) and len(sz["inputs"]["timing_files"]) == 9
+    slow = lambda p, k, xs: xs + [{**xs[0], "seconds": 1.0}] if (p, k) == ("t", 1) else xs  # noqa: E731
+    rc, out, szo = run("dup", slow)                                                       # a duplicate line
+    assert rc == 1 and not szo.exists() and json.loads(out.read_text())["status"] == C.INVALID
+    zero = lambda p, k, xs: [{**xs[0], "seconds": None}, *xs[1:]] if (p, k) == ("s", 2) else xs  # noqa: E731
+    rc, out, szo = run("zero", zero)                                                      # missing seconds
+    assert rc == 1 and not szo.exists()
+    gone = lambda p, k, xs: xs[1:] if (p, k) == ("r", 3) else xs  # noqa: E731
+    rc, out, szo = run("gone", gone)                                                      # a missing rerun sample
+    assert rc == 1 and not szo.exists()
+    for wall, act in (("nan", "3"), ("0", "3"), ("3600", "-1"), ("3600", "inf")):
+        assert run(f"in_{wall}_{act}", wall=wall, act=act)[0] == 2
+
+
 # ------------------------------------------------------------------------------------------------ 7.6 (ii) end to end
 def test_two_block_path_pending_amendment_sizing_schedule_and_the_b_precheck(tmp_path, monkeypatch):
     """A pending record (1,220 < N_sized <= 2,440), a dated amendment binding it and a (synthetic) second F1 list, the
