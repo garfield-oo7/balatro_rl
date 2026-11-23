@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import round31_check as C  # noqa: E402
+import round29_check as r29  # noqa: E402
 import round31_lists as R  # noqa: E402
 
 
@@ -48,6 +49,9 @@ def replay_of(ref: dict) -> dict:
     g["identity"] = {**g["identity"], "ld": {"mode": "act"}}
     g["row"] = {**g["row"], "ld_candidates": 0}
     g["trace"] = [[0, 1, "h"]]
+    g.setdefault("lhf_exec", [])                        # the LD arm records LHF's stream and zero summaries on a fill
+    for f in r29.LHF_FIELDS:
+        g["row"].setdefault(f, 0)
     return g
 
 
@@ -335,3 +339,84 @@ def test_archive_sweep_every_record(world):
                     bad.append(f"{k}: saved replay {c['stops']}")
     assert bad == [], (len(bad), bad[:5])
     assert len(W) == 3000 and n_fill == 1718 and hooks == 2 * R.COUNTS["hook"]
+
+
+# ------------------------------------------------------------------------------------------------ fix round 1, item 1
+def played_trigger(world):
+    W, prov, cls = world
+    return trigger_key(world, lambda k, v: prov[k] == "played" and W[k].get("lhf_exec") and not v["hook"])
+
+
+def fill_trigger(world):
+    W, prov, cls = world
+    return trigger_key(world, lambda k, v: prov[k] == "fill" and not v["hook"])
+
+
+@pytest.mark.parametrize("fault", ["no_lhf_exec", "changed_summary", "no_summary"])
+def test_played_reference_needs_every_lhf_field_and_stream(world, fault):
+    """Code review r1 item 1: a played LHF reference keeps its LHF summaries and lhf_exec stream in the comparison; a
+    replay missing the stream, or with a changed or missing summary, fails end to end and in prefix mode."""
+    W, prov, cls = world
+    k = played_trigger(world)
+    ref, term = W[k], cls[k]["row"]
+    for build, check in ((replay_of, lambda rep: C.end_to_end_failures("x", ref, rep, False)),
+                         (lambda g: saved_replay(g, term), lambda rep: C.prefix_failures("x", ref, rep, False)[0])):
+        rep = build(ref)
+        assert check(rep) == [], (k, check(rep))
+        if fault == "no_lhf_exec":
+            rep.pop("lhf_exec")
+        elif fault == "changed_summary":
+            rep["row"]["lhf_decisions"] = 42
+        else:
+            rep["row"].pop("lhf_decisions")
+        if build is replay_of or fault == "no_lhf_exec":
+            assert check(rep), (fault, build)
+
+
+def test_fill_reference_normalises_only_zero_lhf_summaries(world):
+    """Item 1: a fill's replay may carry LHF summaries only at zero (or not at all) and no F activity through the cut,
+    the cut row's LHF markers included."""
+    W, prov, cls = world
+    k = fill_trigger(world)
+    ref, term = W[k], cls[k]["row"]
+    rep = replay_of(ref)
+    assert C.end_to_end_failures("x", ref, rep, True) == []
+    rep["row"]["lhf_plain"] = 1
+    assert C.end_to_end_failures("x", ref, rep, True)
+    rep = saved_replay(ref, term)
+    assert C.prefix_failures("x", ref, rep, True)[0] == []
+    row = next(r for r in rep["lh_log"] if int(r["step"]) == int(term["step"]))
+    row.update(lhf=1, path="plain", m_size=0)
+    assert any("LHF" in m for m in C.prefix_failures("x", ref, rep, True)[0])
+    rep = saved_replay(ref, term)
+    rep["lhf_exec"] = [{"seed": k[1], "step": int(term["step"]), "type": 0, "targets": "0"}]
+    assert any("LHF" in m for m in C.prefix_failures("x", ref, rep, True)[0])
+
+
+@pytest.mark.parametrize("fault", ["lh_no_step", "lh_bad_step", "hands_no_step", "ao_no_step", "missing_stream",
+                                   "blind_no_end", "duplicate_cut_row"])
+def test_malformed_prefix_fails(world, fault):
+    """Item 1: every row of a step stream needs an integer step on both sides where the archive records one (no row
+    drops out of a step-cut comparison), every such stream is present, and the cut has exactly one replay row."""
+    W, prov, cls = world
+    k = (3, 980107)
+    ref, term = W[k], cls[k]["row"]
+    rep = saved_replay(ref, term)
+    first = rep["lh_log"][0]
+    if fault == "lh_no_step":
+        rep["lh_log"].insert(1, {kk: v for kk, v in first.items() if kk != "step"})
+    elif fault == "lh_bad_step":
+        rep["lh_log"].insert(1, {**first, "step": "7"})
+    elif fault == "hands_no_step":
+        rep["hands"].insert(1, {kk: v for kk, v in rep["hands"][0].items() if kk != "step"})
+    elif fault == "ao_no_step":
+        rep["ao_log"].insert(0, {kk: v for kk, v in rep["ao_log"][0].items() if kk != "step"})
+    elif fault == "missing_stream":
+        rep.pop("rr_log")
+    elif fault == "blind_no_end":
+        rep["blinds"][0] = {kk: v for kk, v in rep["blinds"][0].items() if kk != "end_step"}
+    else:
+        cut_row = next(r for r in rep["lh_log"] if int(r["step"]) == int(term["step"]))
+        rep["lh_log"].append(copy.deepcopy(cut_row))
+    c = C.game_check(k, ref, rep, prov[k] == "fill", "trigger", "pilot", check_identity=False)
+    assert c["stops"].get(2) or c["stops"].get(3), (fault, c["stops"])
