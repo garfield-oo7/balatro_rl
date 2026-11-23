@@ -467,8 +467,26 @@ def dc_failures(lab: str, game: dict, d: int, list_key=boss_list_key) -> list[st
             bad.append(f"{lab}: a redemption {e.get('key')} before the DC purchase (section 6)")
         elif e.get("key") == dcr.RETCON:
             bad.append(f"{lab}: a Retcon redemption (3.3)")
+    b8 = ante8_boss(game)
+    ex21 = [e for e in game.get("dc_exec", []) if _i(e.get("type")) == dcr.REROLL_BOSS]   # labelled or not
+    if [(_i(e.get("step")), e.get("rule"), _i(e.get("scripted")), e.get("phase")) for e in ex21] != \
+            [(_i(x.get("step")), dcr.RULE, 1, "blind_select") for x in rolls]:
+        bad.append(f"{lab}: executed RerollBoss steps {[(e.get('step'), e.get('rule')) for e in ex21]} are not the one "
+                   f"scripted DC reroll {[x.get('step') for x in rolls]} (rule DC, scripted, at blind select)")
     for x in rolls:
-        b8 = ante8_boss(game)
+        step = _i(x.get("step"), -1)
+        if not dc["bought"] or not buys or step <= _i(buys[0].get("step"), step):
+            bad.append(f"{lab}: the reroll at step {x.get('step')} does not follow a valid DC purchase")
+        if (dc.get("reroll_step"), dc.get("boss_returned"), dc.get("reroll_dollars_before"),
+                dc.get("reroll_dollars_after")) != (x.get("step"), x.get("boss_returned"), x.get("dollars_before"),
+                                                    x.get("dollars_after")) or \
+                b8 is None or not step < _i(b8.get("entry_step"), -1) or \
+                _i(b8.get("entry_dollars"), -1) != _i(x.get("dollars_after"), -2):
+            bad.append(f"{lab}: the dc block, the reroll event (step {x.get('step')}) and the Ante 8 Boss row (entry "
+                       f"{None if b8 is None else (b8.get('entry_step'), b8.get('entry_dollars'))}) do not reconcile")
+        normal = normal_target(str(x.get("boss_returned")))
+        if b8 is None or float(b8.get("target", -1)) != normal or float(x.get("target_want", -2)) != normal:
+            bad.append(f"{lab}: the replacement {x.get('boss_returned')}'s target is not its normal {normal}")
         ok = (b8 is not None and x.get("boss_original") == list_key(d) and x.get("boss_returned") == b8["blind_key"]
               and x.get("boss_returned") != x.get("boss_original") and float(b8.get("target", -1)) ==
               float(x.get("target_want", -2)) and x.get("dollars_after") == _i(x.get("dollars_before"), 0) - dcr.PRICE
@@ -482,7 +500,55 @@ def dc_failures(lab: str, game: dict, d: int, list_key=boss_list_key) -> list[st
                        f"{None if b8 is None else b8.get('blind_key')}, D4 {d4})")
     if not rolls and dc["boss_original"] != dc["boss_selected"]:
         bad.append(f"{lab}: original {dc['boss_original']} != selected {dc['boss_selected']} without a reroll")
+    bad += precheck_failures(lab, dc, log, b8)
     return bad
+
+
+def precheck_failures(lab: str, dc: dict, log: list[dict], b8: dict | None) -> list[str]:
+    """Review r1 finding 2 (3.2): the once-per-game pre-check record of a bought game that reached the Ante 8 Boss
+    after its purchase, before that Boss row; its boss shown and cash agree with the recorder's Boss row; its `due`
+    flag is the 3.2 predicate recomputed from them (listed boss, $10 or more; owned, first check); a due reroll was
+    made. No pre-check record without a purchase."""
+    xs = [e for e in log if e.get("kind") in ("boss_select", "reroll")]
+    if not dc["bought"]:
+        return [f"{lab}: an Ante 8 Boss pre-check record without a DC purchase"] if xs else []
+    if len(xs) > 1:
+        return [f"{lab}: {len(xs)} Ante 8 Boss pre-check records (once per game)"]
+    if b8 is None or _i(dc.get("buy_step"), 0) >= _i(b8.get("entry_step"), 0):
+        return []
+    if not xs or _i(xs[0].get("step"), 1 << 30) >= _i(b8.get("entry_step"), 0):
+        return [f"{lab}: a bought game reached the Ante 8 Boss (entry step {b8.get('entry_step')}) without the 3.2 "
+                f"pre-check record"]
+    x, bad = xs[0], []
+    shown, cash = x.get("boss_original"), _i(x.get("dollars_before"), -1)
+    due = shown in LISTED and cash - dcr.PRICE >= 0
+    if x["kind"] == "boss_select" and (shown != b8.get("blind_key") or cash != _i(b8.get("entry_dollars"), -2)):
+        bad.append(f"{lab}: the pre-check record ({shown}, ${cash}) is not the Ante 8 Boss row "
+                   f"({b8.get('blind_key')}, ${b8.get('entry_dollars')})")
+    if int(due) != _i(x.get("due"), -1):
+        bad.append(f"{lab}: the pre-check's due flag {x.get('due')} is not the 3.2 predicate on {shown}, ${cash}")
+    if due and x["kind"] != "reroll":
+        bad.append(f"{lab}: a reroll was due at the Ante 8 Boss ({shown}, ${cash}) and none was made")
+    return bad
+
+
+def normal_target(key: str, ante: int = 8) -> float:
+    """The blind's normal target on the Red Deck, White Stake (scaling 1, ante scaling 1): the ante's base amount x the
+    blind's mult (rust_shop_state.blind_chips, the engine's table)."""
+    import rust_shop_state as rs3
+    return float(rs3.blind_chips(key, ante))
+
+
+def target_failures(lab: str, game: dict) -> list[str]:
+    """Section 6 (review r1 finding 2), both arms: a win ends on a beaten Ante 8 Boss row at that boss's normal
+    target, computed from its key."""
+    if not _i(game["row"].get("won"), 0):
+        return []
+    b8 = ante8_boss(game)
+    if b8 is None or b8.get("outcome") != "beaten" or float(b8.get("target", -1)) != normal_target(str(b8["blind_key"])):
+        return [f"{lab}: a win whose Ante 8 Boss row {None if b8 is None else (b8.get('blind_key'), b8.get('target'))} "
+                f"is not beaten at its normal target"]
+    return []
 
 
 def d7b_other(games: dict) -> list:
@@ -697,7 +763,8 @@ def arm_checks(outs: list[dict], arm: str, want: set, head: str, route: str, gat
         for (k, d) in sorted(want & set(games)):
             lab = f"copy {k} {arm} deal {d}"
             g = games[(k, d)]
-            gates["accounting"] += accounting_failures(lab, g, k, d) + rsp.round29_hand_step_failures(lab, g)
+            gates["accounting"] += accounting_failures(lab, g, k, d) + rsp.round29_hand_step_failures(lab, g) + \
+                target_failures(lab, g)
             gates["honesty"] += honesty_failures(lab, g)
             gates["dc"] += entry_failures(lab, g) + dc_failures(lab, g, d, list_key)
     return games

@@ -185,9 +185,10 @@ def rerolled_game(original=VESSEL, selected=LEAF) -> dict:
     n = len(t["dc_exec"])
     t["row"].update(steps=n + 1)
     t["row"]["dc"].update(rerolled=1, reroll_step=n, boss_original=original, boss_selected=selected, dc_steps=2,
-                          gate_failures=0, boss_returned=selected)
+                          gate_failures=0, boss_returned=selected, reroll_dollars_before=30, reroll_dollars_after=20)
     t["dc_exec"][5] = {"step": 5, "type": dcr.REDEEM, "rule": dcr.RULE, "key": dcr.DC}
-    t["dc_exec"].append({"step": n, "type": dcr.REROLL_BOSS, "rule": dcr.RULE, "key": ""})
+    t["dc_exec"].append({"step": n, "type": dcr.REROLL_BOSS, "rule": dcr.RULE, "key": "", "scripted": 1,
+                         "phase": "blind_select"})
     t["blinds"].append({"ante": 8, "slot": "Boss", "blind_key": selected, "target": NORMAL[selected],
                         "entry_step": n + 1, "end_step": n + 2, "entry_dollars": 20, "outcome": "beaten"})
     t["dc_log"] = [{"kind": "purchase", "step": 5, "ante": 2, "visit": 2, "cost": dcr.PRICE, "dollars_before": 40,
@@ -247,7 +248,8 @@ def test_a_missing_required_reroll_fails_from_the_recorded_select_state():
     """Review r1 finding 2: a bought game that reaches the Ante 8 Boss with a listed boss and $10 or more must reroll;
     the recorded due flag is recomputed from the boss shown and the cash, and the pre-check record is required."""
     t = rerolled_game()
-    t["row"]["dc"].update(rerolled=0, reroll_step=None, boss_selected=VESSEL, dc_steps=1, boss_returned=None)
+    t["row"]["dc"].update(rerolled=0, reroll_step=None, boss_selected=VESSEL, dc_steps=1, boss_returned=None,
+                          reroll_dollars_before=None, reroll_dollars_after=None)
     t["dc_exec"].pop()
     t["blinds"][-1].update(blind_key=VESSEL, target=300000.0, entry_dollars=30)
     sel = {"kind": "boss_select", "step": 10, "boss_original": VESSEL, "rerolled": 0, "dollars_before": 30, "due": 0,
