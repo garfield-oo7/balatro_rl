@@ -751,3 +751,25 @@ def test_f5_fallback_checks_correctness_and_repeat_at_its_own_d(tmp_path, monkey
     assert D.f5_result_failures(doc, 2, [half[0], {**half[0], "chosen": [99]}])                  # not reproducible
     assert D.f5_result_failures(doc, 2, [{**half[0], "u": 1.0}] * 2)                             # a wrong U
     assert D.f5_result_failures(doc, 2, half[:1])                                                # no repeat run
+
+
+def test_f5_worker_process_times_a_capture_under_supervision(tmp_path, monkeypatch):
+    """Item 5: the real F5 worker process times one captured state under `supervised` (Linux power: always AC) and
+    returns the capture's own result with a positive active time equal to its window."""
+    import gzip
+    import sys as _sys
+    import time as _time
+    import round31_dispatch as D
+    monkeypatch.setenv(LD.CAPTURE_ENV, str(tmp_path / "cap"))
+    r = state(jokers=("j_misprint",))
+    decide(r, player("shadow", draws=4))
+    f = next((tmp_path / "cap").glob("*.json.gz"))
+    doc = json.loads(gzip.open(f, "rt").read())
+    run = D.ProcessRunner(1, tmp_path / "w", {}, cmd=[_sys.executable, "-u", D.__file__, "f5worker"], parse=dict)
+    try:
+        res, pauses, waits = D.supervised(run, {"file": str(f), "draws": 4}, D.power_probe("linux"), _time.monotonic,
+                                          _time.sleep)
+    finally:
+        run.close()
+    assert pauses == [] and waits == [] and res["active"] == res["t1"] - res["t0"] > 0
+    assert D.f5_result_failures(doc, 4, [res["result"]]) == []

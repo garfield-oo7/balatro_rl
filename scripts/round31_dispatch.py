@@ -45,6 +45,7 @@ LIST_DIR = ROOT / "notes" / "decisions" / "rust_port" / "round31" / "lists"
 PILOT_HOURS = 8.0
 CAPTURE_BASE = "ROUND31_CAPTURE_BASE"
 F5_N, F5_LIMIT = 100, 10.0
+D_SHADOW = 16                     # ld_rule.D at the shadow run: a capture written before captures recorded their D
 TICK = 2.0
 POWER_EVERY = 30.0
 
@@ -371,8 +372,10 @@ def worker_main(out: str) -> int:
 class ProcessRunner:
     """W worker processes, each in its own process group (SIGSTOP / SIGCONT / SIGKILL reach its whole tree)."""
 
-    def __init__(self, workers: int, out: Path, env: dict[str, str], cmd: list[str] | None = None) -> None:
+    def __init__(self, workers: int, out: Path, env: dict[str, str], cmd: list[str] | None = None,
+                 parse: Callable[[dict], Any] = lambda d: Result(**d)) -> None:
         import selectors
+        self.parse = parse
         self.sel = selectors.DefaultSelector()
         self.procs, self.buf = [], {}
         for w in range(workers):
@@ -385,8 +388,11 @@ class ProcessRunner:
             self.sel.register(p.stdout, 1, w)
 
     def start(self, w: int, job: Job) -> None:
+        self.send(w, {"agent": job.agent, "arm": job.arm, "deal": job.deal})
+
+    def send(self, w: int, payload: dict) -> None:
         p = self.procs[w]
-        p.stdin.write(json.dumps({"agent": job.agent, "arm": job.arm, "deal": job.deal}) + "\n")
+        p.stdin.write(json.dumps(payload) + "\n")
         p.stdin.flush()
 
     def poll(self) -> list[tuple[int, Result]]:
@@ -398,7 +404,7 @@ class ProcessRunner:
                 out.append((w, Result(False, error=f"worker {w} exited (code {self.procs[w].poll()})")))
                 self.sel.unregister(key.fileobj)
                 continue
-            out.append((w, Result(**json.loads(line))))
+            out.append((w, self.parse(json.loads(line))))
         return out
 
     def _signal(self, sig) -> None:
@@ -607,33 +613,128 @@ def f5_order(captures: Path) -> list[tuple[tuple, Path]]:
     return sorted(out)
 
 
-def f5(captures: Path, out: Path, platform: str, draws: int, n: int = F5_N) -> int:
-    """F5: the single-thread wall time of LD's whole computation on the first `n` states, each checked against its
-    shadow row; the 99th smallest of 100 against the 10-second limit. On the Mac the power gate is checked before each
-    state (a wait is logged; no state is timed across one)."""
+F5_FIELDS = ("u", "level", "chosen", "evals", "cands")
+
+
+def f5_result_failures(doc: dict, draws: int, runs: list[dict]) -> list[str]:
+    """F5's check of one state's timed results (code review r1 item 6). At the capture's own D (`doc["draws"]`) the
+    result equals the shadow row. At another D (the D = 8 fallback) the same state is run twice and must repeat
+    exactly, with the shadow's U, level and candidate targets, D evaluations per ranked candidate and a choice among
+    the targets (the first-largest fallback's choice is the shadow's)."""
+    want = {k: doc["row"].get(k) for k in F5_FIELDS}
+    got = [json.loads(json.dumps(r)) for r in runs]
+    if not got:
+        return ["no timed result"]
+    if int(draws) == int(doc["draws"]):
+        return [] if got[0] == want else [f"at the capture's D = {draws} the result is not the shadow row"]
+    bad = []
+    if len(got) < 2 or any(g != got[0] for g in got[1:]):
+        bad.append(f"at D = {draws} the state does not give the same result twice")
+    g, targets = got[0], [c[0] for c in want["cands"] or []]
+    if (g["u"], g["level"]) != (want["u"], want["level"]) or [c[0] for c in g["cands"] or []] != targets:
+        bad.append(f"at D = {draws} U, level or candidates differ from the shadow's")
+    ranked = want["level"] in ("C1", "C2")
+    if g["evals"] != (int(draws) * len(targets) if ranked else 0):
+        bad.append(f"at D = {draws} {g['evals']} evaluations for {len(targets)} ranked candidates")
+    if g["chosen"] not in targets or (not ranked and g["chosen"] != want["chosen"]):
+        bad.append(f"at D = {draws} the choice {g['chosen']} is not the rule's")
+    return bad
+
+
+def supervised(runner, payload: dict, power: Callable[[], Any], clock: Callable[[], float],
+               sleep: Callable[[float], None], every: float = POWER_EVERY, tick: float = 0.05) -> tuple[dict, list, list]:
+    """One timed invocation under the run's power supervision (code review r1 item 5): wait for AC before sending it
+    (the wait is logged and lies outside the window), then probe every `every` seconds while it runs, stopping and
+    continuing the worker with the interval stamped when each signal is sent. Returns (the worker's result with
+    `active` = its own monotonic window less only its overlap with those intervals, the pauses, the waits)."""
+    pauses, waits = [], []
+    t, waited = clock(), False
+    while not power_sample(power)[0]:
+        waited = True
+        sleep(every)
+    if waited:
+        waits.append([t, clock()])
+    runner.send(0, payload)
+    last, paused = clock(), False
+    while True:
+        got = runner.poll()
+        if got:
+            res = dict(got[0][1])
+            break
+        if clock() - last >= every:
+            ok, last = power_sample(power)[0], clock()
+            if not ok and not paused:
+                runner.pause()
+                pauses.append([clock(), None])
+                paused = True
+            elif ok and paused:
+                runner.resume()
+                pauses[-1][1] = clock()
+                paused = False
+        sleep(tick)
+    if paused:
+        runner.resume()
+        pauses[-1][1] = clock()
+    if "t0" in res:
+        res["active"] = (res["t1"] - res["t0"]) - overlap(pauses, res["t0"], res["t1"], clock())
+    return res, pauses, waits
+
+
+def f5_worker_main() -> int:
+    """F5's timing worker: one JSON {file, draws} per stdin line; LD's whole computation timed single-threaded; one JSON
+    {t0, t1, result} (or {error}) per stdout line."""
     import gzip
     import ld_rule
+    for line in sys.stdin:
+        j = json.loads(line)
+        try:
+            win: dict = {}
+            _, res = ld_rule.time_capture(json.loads(gzip.open(j["file"], "rt").read()), int(j["draws"]), win)
+            out = {"t0": win["t0"], "t1": win["t1"], "result": res}
+        except Exception as e:  # noqa: BLE001
+            out = {"error": f"{type(e).__name__}: {e}"[:2000]}
+        sys.stdout.write(json.dumps(out) + "\n")
+        sys.stdout.flush()
+    return 0
+
+
+def f5(captures: Path, out: Path, platform: str, draws: int, n: int = F5_N) -> int:
+    """F5: the single-thread wall time of LD's whole computation on the first `n` states, each invocation in a
+    supervised worker (`supervised`: pause-corrected active seconds on the same clock), each state's results checked by
+    `f5_result_failures` (at a D other than the capture's, a second timed run repeats it); the 99th smallest active
+    time of 100 against the 10-second limit."""
+    import gzip
     if bad := host_failures(platform):
         raise SystemExit("; ".join(bad))
     states = f5_order(captures)
     if len(states) < n:
         raise SystemExit(f"F5: {len(states)} eligible captured states, fewer than {n}: stop and amend (plan F5)")
-    power, waits, rows = power_probe(platform), [], []
-    for (grp, _), f in states[:n]:
-        t = time.monotonic()
-        while not power():
-            time.sleep(POWER_EVERY)
-        if time.monotonic() - t > 1:
-            waits.append([t, time.monotonic()])
-        doc = json.loads(gzip.open(f, "rt").read())
-        sec, res = ld_rule.time_capture(doc, draws)
-        want = {k: doc["row"].get(k) for k in ("u", "level", "chosen", "evals", "cands")}
-        rows.append({"file": f.name, "copy": f.parent.name, "a8_boss": grp == 0, "seconds": sec,
-                     "same_as_shadow": json.loads(json.dumps(res)) == want})
+    power, rows, all_pauses, all_waits = power_probe(platform), [], [], []
+    runner = ProcessRunner(1, Path(out).parent / "f5_work", {}, cmd=[sys.executable, "-u", __file__, "f5worker"],
+                           parse=dict)
+    try:
+        for (grp, _), f in states[:n]:
+            doc = json.loads(gzip.open(f, "rt").read())
+            doc.setdefault("draws", D_SHADOW)
+            reps = 1 if int(draws) == int(doc["draws"]) else 2
+            runs = []
+            for _ in range(reps):
+                res, pauses, waits = supervised(runner, {"file": str(f), "draws": draws}, power, time.monotonic,
+                                                time.sleep)
+                all_pauses += pauses
+                all_waits += waits
+                if "error" in res:
+                    raise SystemExit(f"F5: {f.name}: {res['error']}")
+                runs.append(res)
+            rows.append({"file": f.name, "copy": f.parent.name, "a8_boss": grp == 0, "seconds": runs[0]["active"],
+                         "window": [runs[0]["t0"], runs[0]["t1"]],
+                         "failures": f5_result_failures(doc, draws, [r["result"] for r in runs])})
+    finally:
+        runner.close()
     times = sorted(r["seconds"] for r in rows)
     p99 = times[n - 2] if n >= 2 else times[-1]
     doc = {"draws": draws, "n": n, "platform": platform, "p99_of_100": p99, "limit": F5_LIMIT, "pass": p99 <= F5_LIMIT,
-           "mismatches": sum(not r["same_as_shadow"] for r in rows), "waits": waits, "rows": rows}
+           "mismatches": sum(bool(r["failures"]) for r in rows), "pauses": all_pauses, "waits": all_waits, "rows": rows}
     Path(out).write_text(json.dumps(doc, indent=1))
     print(json.dumps({k: doc[k] for k in ("draws", "n", "p99_of_100", "pass", "mismatches")}))
     return 0 if doc["pass"] and not doc["mismatches"] else 1
@@ -707,6 +808,7 @@ def merge(out: Path) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("f5worker")
     w = sub.add_parser("worker")
     w.add_argument("--out", required=True)
     r = sub.add_parser("run")
@@ -731,6 +833,8 @@ def main(argv=None) -> int:
         return f5(Path(a.captures), Path(a.out), a.platform, a.draws)
     if a.cmd == "worker":
         return worker_main(a.out)
+    if a.cmd == "f5worker":
+        return f5_worker_main()
     hours = a.hours if a.hours is not None else (PILOT_HOURS if a.mode == "pilot" else None)
     return launch(a.mode, Path(a.out), a.platform, a.workers, hours, a.smoke_out, a.shadow_out)
 

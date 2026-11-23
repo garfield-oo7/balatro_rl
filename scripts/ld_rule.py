@@ -164,9 +164,10 @@ def write_capture(path: Path, doc: dict) -> None:
     os.replace(tmp, path)
 
 
-def time_capture(doc: dict, draws: int = D) -> tuple[float, dict]:
+def time_capture(doc: dict, draws: int = D, window: dict | None = None) -> tuple[float, dict]:
     """F5: LD's whole computation (`dig`) on one captured state, single thread: (wall seconds on time.monotonic(),
-    the result's ld row fields). The live game is rebuilt from the snapshot as the clone source only."""
+    the result's ld row fields); `window` gets the timed span's t0 and t1. The live game is rebuilt from the snapshot as
+    the clone source only."""
     import rust_score as rs
     game = rs.game_from_dict(doc["d"])
 
@@ -187,7 +188,10 @@ def time_capture(doc: dict, draws: int = D) -> tuple[float, dict]:
     p.last_f = None if doc["path"] == "lh2" else {"path": doc["path"], "aside": ""}
     t0 = time.monotonic()
     ld = p.dig(_RW(), doc["d"], table, doc["mask"], int(doc["out"]), int(doc["k"]))
-    return time.monotonic() - t0, {k: ld[k] for k in ("u", "level", "chosen", "evals", "cands")}
+    t1 = time.monotonic()
+    if window is not None:
+        window.update(t0=t0, t1=t1)
+    return t1 - t0, {k: ld[k] for k in ("u", "level", "chosen", "evals", "cands")}
 
 
 LH_VAR = (8, 2, 4, False, 8)                 # the arm's lh_var (rust_scripted_shop ARMS), for the F5 timer
@@ -239,7 +243,7 @@ class LDHand(lhf_rule.LHFHand):
         if os.environ.get(CAPTURE_ENV):              # F5: the state LD's computation reads, for single-thread timing
             ld["capture"] = {"d": d, "k": k, "out": out, "forced": rw.forced_card_index(), "mask": [bool(x) for x in mask],
                              "table": [[int(t.action_type), list(t.card_target or ())] for t in table],
-                             "best_score": float(self.last_best[1]), "path": ld["path"]}
+                             "best_score": float(self.last_best[1]), "path": ld["path"], "draws": self.ld_draws}
         return out
 
     def candidate(self, d: dict[str, Any], table: list, out) -> bool:
