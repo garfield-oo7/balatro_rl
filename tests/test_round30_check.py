@@ -435,7 +435,8 @@ def as_treatment(W: dict, E: dict, keys) -> dict:
         if E[key]["buy"]:
             dc.update(bought=1, buy_ante=E[key]["buy"][0], buy_visit=E[key]["buy"][1], buy_step=10 ** 6,
                       rerolled=int(E[key]["reroll"]), diag_decisions=4, diag_changed=0)
-        out[key] = {**g, "arm": C.TREAT, "row": {**g["row"], "dc": dc}}
+        out[key] = {**g, "arm": C.TREAT, "row": {**g["row"], "dc": dc, "dc_steps": dc["bought"] + dc["rerolled"]},
+                    "dc_entries": [], "dc_exec": [], "dc_log": []}
     return out
 
 
@@ -469,25 +470,38 @@ def test_smoke_wiring_receipt_and_coverage(tmp_path, monkeypatch, ref_world):
     games = as_treatment(W, E, C.keyset(first))
     stub_checks(monkeypatch, ref_world, {"mac": games, "linux": games})
     lst = str(C.LIST_DIR / "smoke.txt")
+    crash = tmp_path / "crash"
+    crash.mkdir()
     out = tmp_path / "smoke.json"
-    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--build-head", H,
+    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--crash-dir", str(crash), "--build-head", H,
                    "--out", str(out)]) == 0
     rep = json.loads(out.read_text())
     assert rep["status"] == "PASS" and rep["covered"] and rep["stats"] == {"purchase_qualified": 18,
                                                                           "not_qualified": 6}
     rp = r29.receipt_path(out)
     rsp.round30_receipt(str(rp), sha(rp), "smoke", H, list_sha256=rsp.ROUND30_LISTS["smoke"]["smoke.txt"])
+    key = next(k for k, g in games.items() if g["row"]["dc"]["bought"])                # purchases allowed; any
+    lin = {**games[key], "row": {**games[key]["row"], "dc": {**games[key]["row"]["dc"], "buy_step": 7}}}
+    assert C.machine_failures("x", games[key], games[key]) == []                        # dc difference fails
+    assert C.machine_failures("x", games[key], lin)
+    assert C.machine_failures("x", games[key], {**games[key], "dc_log": [{"kind": "purchase"}]})
     for g in games.values():                                                            # no reroll: extension route
         g["row"]["dc"]["rerolled"] = 0
     out2 = tmp_path / "smoke2.json"
-    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--build-head", H,
+    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--crash-dir", str(crash), "--build-head", H,
                    "--out", str(out2)]) == 0
     rp2 = r29.receipt_path(out2)
     rsp.round30_receipt(str(rp2), sha(rp2), "smoke-extension", H, need=("initial_results",),
                         list_sha256=rsp.ROUND30_LISTS["smoke"]["smoke.txt"],
                         extension_sha256=rsp.ROUND30_LISTS["smoke"]["smoke_ext.txt"])
     out3 = tmp_path / "smoke3.json"                                                    # Linux missing: invalid
-    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--build-head", H, "--out", str(out3)]) == 1
+    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--crash-dir", str(crash), "--build-head", H,
+                   "--out", str(out3)]) == 1
+    (crash / "capture.json").write_text("{}")                                          # a crash capture: invalid
+    for g in games.values():
+        g["row"]["dc"]["rerolled"] = 1
+    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--crash-dir", str(crash),
+                   "--build-head", H, "--out", str(tmp_path / "smoke4.json")]) == 1
 
 
 @needs_archive
@@ -524,3 +538,81 @@ def test_stage_a_wiring_measures_stops_and_a_sizing_record_the_launch_accepts(tm
     assert s4["stop_rules"]["S1"] is True and s4["go"] is False
     with pytest.raises(SystemExit):
         rsp.round30_n_off(s4, H)
+
+
+# ------------------------------------------------------------------------------------------------ 7.6 (ii) end to end
+def test_two_block_path_pending_amendment_sizing_schedule_and_the_b_precheck(tmp_path, monkeypatch):
+    """A pending record (1,220 < N_sized <= 2,440), a dated amendment binding it and a (synthetic) second F1 list, the
+    `sizing` step to a council record, the two-block schedule, b_context with the council's confirmation, and
+    rust_shop_panel's Stage B precheck for a control chunk of the second block (a file test: no game)."""
+    monkeypatch.setattr(r29, "resolve", lambda p: Path(p))
+    monkeypatch.setattr(r29, "rel", lambda p: str(p))
+    fast = dict(c=60.0, c0=40.0, t=70.0, u=60.0, q_buy=1.38, q_skip=0.05, f=1.42)
+    nz = C.n_sized(0.13)
+    assert 1220 < nz["N_sized"] <= 2440
+    L1 = C.f1_list(C.F1_B)
+    assert C.classify(nz, fast, L1, None, None)["region"] == "pending"
+    pend = {"tool": rsp.ROUND30_SIZING_TOOL, "status": "PASS", "go": False, "build_head": H, "region": "pending",
+            "N_off": None, "stop_rules": {"S1": False, "S2": False, "S3": False}, **nz, "inputs": fast,
+            "R_c": {"1": 13, "2": 13, "3": 25}, "offered_deals_A": 386}
+    pp = tmp_path / "sizing_pending.json"
+    pp.write_text(json.dumps(pend))
+    with pytest.raises(SystemExit):
+        rsp.round30_n_off(pend, H)
+    l2 = tmp_path / "voucher_list_953000_955999.tsv"
+    l2.write_text("deal\tante\tengine\treplica\tagree\n" + "".join(
+        f"{d}\t{a}\t{dcr.DC if (d % 3 == 0 and a == 2) else 'v_hone'}\t{dcr.DC if (d % 3 == 0 and a == 2) else 'v_hone'}"
+        f"\t1\n" for d in C.BLOCK_2 for a in range(1, 9)))
+    am = tmp_path / "amendment.json"
+    am.write_text(json.dumps({"tool": rsp.ROUND30_AMENDMENT_TOOL, "N_off": nz["N_sized"], "sizing_sha256": sha(pp),
+                              "logged": "2026-11-24", "f1_list_sha256": sha(l2), "checks_pass": True}))
+    fin = tmp_path / "sizing.json"
+    base = ["sizing", "--pending", str(pp), "--pending-sha256", sha(pp), "--list2", str(l2), "--build-head", H]
+    assert C.main([*base, "--amendment", str(am), "--amendment-sha256", sha(am), "--out", str(fin)]) == 0
+    sz = json.loads(fin.read_text())
+    assert (sz["region"], sz["N_off"], sz["go"]) == ("council", nz["N_sized"], True)
+    assert sz["pending_sizing_sha256"] == sha(pp) and sz["amendment_sha256"] == sha(am)
+    assert rsp.round30_n_off(sz, H) == (nz["N_sized"], "council")
+    bad = tmp_path / "amendment_bad.json"                                              # binds no pending record
+    bad.write_text(json.dumps({**json.loads(am.read_text()), "sizing_sha256": "0" * 64}))
+    assert C.main([*base, "--amendment", str(bad), "--amendment-sha256", sha(bad), "--out",
+                   str(tmp_path / "x.json")]) == 2
+    sched = tmp_path / "chunks.tsv"
+    two = ["--amendment", str(am), "--amendment-sha256", sha(am), "--list2", str(l2)]
+    assert C.main(["schedule", "--sizing", str(fin), "--sizing-sha256", sha(fin), "--build-head", H, "--machines", "mac",
+                   "--out", str(sched), *two]) == 0
+    meta, rows = rsp.round30_parse_schedule(sched.read_bytes())
+    assert meta["amendment_sha256"] == sha(am) and sum(len(r["offered"]) for r in rows) == nz["N_sized"]
+    first = [r for r in rows if r["block"] == 983000]
+    assert len(first[-1]["offered"]) == 20 and all(r["block"] == 953000 for r in rows[len(first):])
+    assert all(C.BLOCK_2.start <= d <= C.BLOCK_2[-1] for r in rows[len(first):] for d in r["offered"] + r["screen"])
+    ap = tmp_path / "approval.json"
+    ap.write_text(json.dumps({rsp.ROUND30_APPROVAL_KEY: nz["N_sized"], "sizing_sha256": sha(fin)}))
+    a = types.SimpleNamespace(sizing=str(fin), sizing_sha256=sha(fin), build_head=H, schedule=str(sched),
+                              schedule_sha256=sha(sched), approval=str(ap), approval_sha256=sha(ap), amendment=str(am),
+                              amendment_sha256=sha(am), list2=str(l2))
+    ctx = C.b_context(a)
+    assert ctx["amendment_sha256"] == sha(am) and ctx["region"] == "council" and len(ctx["rows"]) == len(rows)
+    with pytest.raises(C.Refused):                                                     # no confirmation: refused
+        C.b_context(types.SimpleNamespace(**{**vars(a), "approval": None, "approval_sha256": None}))
+    row = rows[len(first)]                                                             # a second-block control chunk
+    lst = tmp_path / "control.txt"
+    lst.write_text("".join(f"{ag} {d}\n" for ag in rsp.ROUND30_AGENTS for d in sorted(row["offered"] + row["screen"])))
+    monkeypatch.setattr(rsp, "round28_machine", lambda: "mac")
+    monkeypatch.delenv(rss.ROUND30_ADMISSION_ENV, raising=False)
+
+    def pre(**kw):
+        x = NS(agents=list(rsp.ROUND30_AGENTS), arms=[C.CTRL], out=str(tmp_path / "o"), round30_head=H,
+               round30_production="B", lh_deal_list=str(lst), list_sha256=sha(lst), round30_sizing=str(fin),
+               round30_sizing_sha256=sha(fin), round30_approval=str(ap), round30_approval_sha256=sha(ap),
+               round30_amendment=str(am), round30_amendment_sha256=sha(am), round30_schedule=str(sched),
+               round30_schedule_sha256=sha(sched))
+        for k, v in kw.items():
+            setattr(x, k, v)
+        return rsp.round30_precheck(x)
+    assert pre() is not None
+    assert json.loads(__import__("os").environ[rss.ROUND30_ADMISSION_ENV])["amendment_sha256"] == sha(am)
+    with pytest.raises(SystemExit):
+        pre(round30_amendment=str(bad), round30_amendment_sha256=sha(bad))
+    with pytest.raises(SystemExit):
+        pre(round30_amendment=None, round30_amendment_sha256=None)

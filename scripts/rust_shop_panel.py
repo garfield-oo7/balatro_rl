@@ -1893,11 +1893,11 @@ def round30_precheck(args) -> dict[str, list[int]] | None:
             raise SystemExit("Round 30: the launch region needs no council confirmation")
         if n > ROUND30_BLOCK_OFFERED:                  # 7.6 (ii): the dated amendment admits the two-block schedule
             am = round30_doc(args.round30_amendment, args.round30_amendment_sha256, "a two-block Stage B schedule")
-            if am.get("tool") != ROUND30_AMENDMENT_TOOL or am.get("N_off") != n or \
-                    am.get("sizing_sha256") != args.round30_sizing_sha256 or not am.get("logged") or \
-                    region != "council" or (sz.get("amendment_sha256") not in (None, args.round30_amendment_sha256)):
+            if am.get("tool") != ROUND30_AMENDMENT_TOOL or am.get("N_off") != n or not am.get("logged") or \
+                    not sz.get("pending_sizing_sha256") or am.get("sizing_sha256") != sz.get("pending_sizing_sha256") or \
+                    region != "council" or sz.get("amendment_sha256") != args.round30_amendment_sha256:
                 raise SystemExit(f"Round 30: {args.round30_amendment} is not the dated 7.6 (ii) amendment for N_off "
-                                 f"{n} and this sizing record")
+                                 f"{n} that this sizing record names (bound to the pending record it came from)")
             amend = args.round30_amendment_sha256
         elif args.round30_amendment or args.round30_amendment_sha256:
             raise SystemExit("Round 30: a one-block schedule needs no amendment")

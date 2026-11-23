@@ -5,10 +5,13 @@ schedule, lists, chunk checks and readout, the panel's validity gate, and the ga
 route needs. Plays nothing, never calls git, not on the play path. Built on round29_check.
 
     round30_check.py lists       --out-dir DIR [--archive DIR]          (pairs.tsv, smoke and Stage A lists)
-    round30_check.py smoke       --list FILE [..] --treatment OUT [..] --build-head SHA --out SMOKE.json
-                                 [--linux OUT [..]] [--archive DIR]
+    round30_check.py smoke       --list FILE [..] --treatment OUT [..] --linux OUT [..] --crash-dir DIR [..]
+                                 --build-head SHA --out SMOKE.json [--archive DIR]
     round30_check.py stage-a     --treatment OUT [..] --skip OUT [..] --rerun OUT [..] --build-head SHA
-                                 --out READOUT.json --sizing-out SIZING.json [--archive DIR]
+                                 --out READOUT.json --sizing-out SIZING.json --wall-seconds S --active-hours H
+                                 [--archive DIR]
+    round30_check.py sizing      --pending FILE --pending-sha256 SHA --amendment FILE --amendment-sha256 SHA
+                                 --list2 F1.tsv --build-head SHA --out SIZING.json     (7.6 (ii) only)
     round30_check.py schedule    --sizing FILE --sizing-sha256 SHA --machines mac,linux,... --out chunks.tsv
                                  [--amendment FILE --amendment-sha256 SHA --list2 F1.tsv]
     round30_check.py lists-b     --control OUT --chunk I --schedule chunks.tsv --schedule-sha256 SHA --sizing FILE
@@ -543,6 +546,18 @@ def end_to_end_failures(lab: str, a: dict, b: dict, archive: bool) -> list[str]:
     return bad
 
 
+def machine_failures(lab: str, a: dict, b: dict) -> list[str]:
+    """7.1: the Mac and Linux copies of one treatment game equal on the row (the dc block and dc_steps included) and
+    every stream (the declared ones, the Round 30 streams and dc_log), timing removed; purchases and rerolls allowed."""
+    a2, b2 = ({**g, "row": {k: v for k, v in g["row"].items() if k not in ("dc", "dc_steps")}} for g in (a, b))
+    bad = r29.end_to_end_failures(lab, a2, b2, False)
+    _same(lab, "dc block and dc_steps", [a["row"].get("dc"), a["row"].get("dc_steps")],
+          [b["row"].get("dc"), b["row"].get("dc_steps")], bad)
+    for s in (*R30_STREAMS, "dc_log"):
+        _same(lab, f"{s} rows", a.get(s, []), b.get(s, []), bad)
+    return bad
+
+
 # ------------------------------------------------------------------------------------------------ pins and manifests
 def want_identity(k: int, arm: str) -> dict:
     """The control's gameplay identity is Round 29's recorded LHF2RR78AOa4 identity; the treatment adds the dc block."""
@@ -751,10 +766,8 @@ def cmd_smoke(a) -> int:
                 gates["end_to_end"] += end_to_end_failures(f"{lab} (not qualified)", W[key], t, archive=True)
                 stats["not_qualified"] += 1
             if key in gl:
-                gates["end_to_end"] += end_to_end_failures(f"{lab} (Mac vs Linux)", t, gl[key], archive=False)
-                _same(lab, "dc_log (Mac vs Linux)", t.get("dc_log", []), gl[key].get("dc_log", []),
-                      gates["end_to_end"])
-    gates["dc"] += crash_failures(a.crash_dir) + [f"copy {k} deal {d}: D7b other differences {x}"
+                gates["end_to_end"] += machine_failures(f"{lab} (Mac vs Linux)", t, gl[key])
+    gates["dc"] += crash_failures(a.crash_dir) + (["no crash dir given (A1.6)"] if not a.crash_dir else []) + [f"copy {k} deal {d}: D7b other differences {x}"
                                                   for k, d, x in d7b_other(gm) + d7b_other(gl)]
     cov = coverage(gm)
     ok_cov = covered(cov)
@@ -1073,12 +1086,7 @@ def cmd_stage_a(a) -> int:
            "q_skip": q_skip, "f": max(F_MIN, M["wall_factor"] or 0.0), "rerun_ratio": ratio,
            "archive": {k: v for k, v in ca.items() if k != "by"}}
     nz = n_sized(M["s_A"])
-    L2 = f1_list_any(a.list2) if a.list2 else None
-    two_ok = None
-    if a.amendment:
-        am = r29.logged_doc(a.amendment, a.amendment_sha256, "7.6 (ii) amendment")
-        two_ok = bool(am.get("checks_pass")) and am.get("N_off") == nz["N_sized"]
-    cls = classify(nz, inp, f1_list(F1_B), L2, two_ok)
+    cls = classify(nz, inp, f1_list(F1_B), None, None)
     S1 = {str(k): {"R_c": M["R_c"][k], "half": F4_PRED[k] / 2, "fired": M["R_c"][k] < F4_PRED[k] / 2 or
                    M["R_c"][k] == 0} for k in COPIES}
     rules = {"S1": any(v["fired"] for v in S1.values()), "S2": M["H_A"]["upper"] < 0,
@@ -1092,10 +1100,43 @@ def cmd_stage_a(a) -> int:
           "stop_rules": rules, "region": cls["region"], "N_off": n_off, "classification": cls, **nz,
           "inputs": inp, "R_c": {str(k): v for k, v in M["R_c"].items()},
           "exposure_floor": {str(k): exposure_floor(M["R_c"][k], n_off, n_off_a) for k in COPIES} if n_off else None,
-          "readout_sha256": sha256_file(r29.resolve(a.out)),
-          **({"amendment_sha256": a.amendment_sha256} if a.amendment else {})}
+          "readout_sha256": sha256_file(r29.resolve(a.out)), "offered_deals_A": n_off_a,
+          "active_hours": float(a.active_hours), "S2_upper": M["H_A"]["upper"]}
     write_doc(a.sizing_out, sz)
     print(json.dumps({"status": status, "stop_rules": rules, "region": cls["region"], "N_off": n_off, "go": go}))
+    return 0
+
+
+def cmd_sizing(a) -> int:
+    """7.6 (ii), the second step when Stage A's record is `pending` (1,220 < N_sized <= 2,440 with S1-S3 clear): the
+    dated amendment binds the pending record's sha256 (`sizing_sha256`), N_off = N_sized, its passed block checks
+    (`checks_pass`) and the second block's F1 list (`f1_list_sha256`); the schedule is classified on its exact M
+    (council or stop) and the final record binds the pending record and the amendment. Written once."""
+    pend = r29.logged_doc(a.pending, a.pending_sha256, "pending sizing record")
+    if pend.get("tool") != rsp.ROUND30_SIZING_TOOL or pend.get("region") != "pending" or \
+            pend.get("build_head") != a.build_head or any((pend.get("stop_rules") or {}).values()):
+        raise Refused(f"{a.pending}: not a pending sizing record at {a.build_head} with S1-S3 clear")
+    am = r29.logged_doc(a.amendment, a.amendment_sha256, "7.6 (ii) amendment")
+    n = pend["N_sized"]
+    if am.get("tool") != rsp.ROUND30_AMENDMENT_TOOL or am.get("N_off") != n or \
+            am.get("sizing_sha256") != a.pending_sha256 or not am.get("logged") or \
+            am.get("f1_list_sha256") != sha256_file(Path(a.list2)):
+        raise Refused(f"{a.amendment}: not the dated 7.6 (ii) amendment for N_off {n}, this pending record and this "
+                      f"second F1 list")
+    out = r29.resolve(a.out)
+    if out.exists():
+        raise Refused(f"{a.out} exists: the sizing record is written once")
+    nz = {k: pend[k] for k in ("s_A", "s_plan", "delta", "n_raw", "N_sized")}
+    cls = classify(nz, pend["inputs"], f1_list(F1_B), f1_list_any(a.list2), am.get("checks_pass") is True)
+    rules = {**pend["stop_rules"], "S3": cls["region"] == "stop"}
+    n_off = cls.get("N_off")
+    go = not any(rules.values()) and cls["region"] in rsp.ROUND30_REGIONS
+    R = {int(k): v for k, v in pend["R_c"].items()}
+    sz = {**pend, "go": go, "stop_rules": rules, "region": cls["region"], "N_off": n_off, "classification": cls,
+          "exposure_floor": {str(k): exposure_floor(R[k], n_off, pend["offered_deals_A"]) for k in COPIES}
+          if n_off else None, "pending_sizing_sha256": a.pending_sha256, "amendment_sha256": a.amendment_sha256}
+    write_doc(a.out, sz)
+    print(json.dumps({"region": cls["region"], "N_off": n_off, "go": go, "M": cls.get("M"), "T": cls.get("T")}))
     return 0
 
 
@@ -1129,9 +1170,10 @@ def passed_sizing(path, sha: str, head: str) -> tuple[dict, int, str]:
     return sz, n, region
 
 
-def amendment_list(a, n: int) -> tuple[str, dict | None]:
-    """(amendment sha256, the second block's F1 list) for a two-block N_off (7.6 (ii)): the dated amendment binds this
-    N_off, the sizing record and the second block's F1 list by its sha256 (`f1_list_sha256`); else ('', None)."""
+def amendment_list(a, n: int, sz: dict) -> tuple[str, dict | None]:
+    """(amendment sha256, the second block's F1 list) for a two-block N_off (7.6 (ii)): the final sizing record names
+    this amendment; the dated amendment binds this N_off, the pending record the final one came from and the second
+    block's F1 list by its sha256 (`f1_list_sha256`); else ('', None)."""
     if n <= rsp.ROUND30_BLOCK_OFFERED:
         if a.amendment or a.amendment_sha256 or a.list2:
             raise Refused("a one-block schedule takes no amendment and no second F1 list")
@@ -1140,11 +1182,12 @@ def amendment_list(a, n: int) -> tuple[str, dict | None]:
         raise Refused(f"N_off {n} > {rsp.ROUND30_BLOCK_OFFERED}: the dated 7.6 (ii) amendment and the second block's F1 "
                       f"list are needed")
     am = r29.logged_doc(a.amendment, a.amendment_sha256, "7.6 (ii) amendment")
-    if am.get("tool") != rsp.ROUND30_AMENDMENT_TOOL or am.get("N_off") != n or \
-            am.get("sizing_sha256") != a.sizing_sha256 or not am.get("logged") or \
+    if am.get("tool") != rsp.ROUND30_AMENDMENT_TOOL or am.get("N_off") != n or not am.get("logged") or \
+            am.get("sizing_sha256") != sz.get("pending_sizing_sha256") or \
+            sz.get("amendment_sha256") != a.amendment_sha256 or \
             am.get("f1_list_sha256") != sha256_file(Path(a.list2)):
-        raise Refused(f"{a.amendment}: not the dated 7.6 (ii) amendment for N_off {n}, this sizing record and this "
-                      f"second F1 list")
+        raise Refused(f"{a.amendment}: not the dated 7.6 (ii) amendment for N_off {n}, the pending record this sizing "
+                      f"record came from and this second F1 list")
     return a.amendment_sha256, f1_list_any(a.list2)
 
 
@@ -1193,7 +1236,7 @@ def cmd_schedule(a) -> int:
     """The Stage B chunk schedule (8.2, 8.3) from the passed sizing record: the first N_off offered deals, chunks of 50,
     the screen check per block. Written once; deals and counts only."""
     sz, n, region = passed_sizing(a.sizing, a.sizing_sha256, a.build_head)
-    amend, L2 = amendment_list(a, n)
+    amend, L2 = amendment_list(a, n, sz)
     out = r29.resolve(a.out)
     if out.exists():
         raise Refused(f"{a.out} exists: the schedule is written once")
@@ -1222,7 +1265,7 @@ def b_context(a) -> dict:
         appr = a.approval_sha256
     elif a.approval or a.approval_sha256:
         raise Refused("the launch region takes no council confirmation")
-    amend, L2 = amendment_list(a, n)
+    amend, L2 = amendment_list(a, n, sz)
     try:
         rows = rsp.round30_schedule(str(r29.resolve(a.schedule)), a.schedule_sha256, n, a.sizing_sha256, amend or None)
     except SystemExit as e:
@@ -1691,16 +1734,17 @@ def main(argv: list[str] | None = None) -> int:
     for f in ("--list", "--treatment"):
         x.add_argument(f, nargs="+", required=True)
     x.add_argument("--linux", nargs="+", default=[])
-    x.add_argument("--crash-dir", nargs="+", default=[])
+    x.add_argument("--crash-dir", nargs="+", required=True)
     x.add_argument("--archive", default=str(ARCHIVE))
     x = sub.add_parser("stage-a")
     for f in ("--build-head", "--out", "--sizing-out", "--wall-seconds", "--active-hours"):
         x.add_argument(f, required=True)
     for f in ("--treatment", "--skip", "--rerun"):
         x.add_argument(f, nargs="+", required=True)
-    for f in ("--list2", "--amendment", "--amendment-sha256"):
-        x.add_argument(f, default=None)
     x.add_argument("--archive", default=str(ARCHIVE))
+    x = sub.add_parser("sizing")
+    for f in ("--pending", "--pending-sha256", "--amendment", "--amendment-sha256", "--list2", "--build-head", "--out"):
+        x.add_argument(f, required=True)
     b_common = ("--sizing", "--sizing-sha256", "--build-head")
     x = sub.add_parser("schedule")
     for f in (*b_common, "--machines", "--out"):
@@ -1732,7 +1776,7 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--deals", nargs=2, type=int, required=True, metavar=("LO", "HI"))
     x.add_argument("--check", required=True)
     a = p.parse_args(argv)
-    cmd = {"lists": cmd_lists, "smoke": cmd_smoke, "stage-a": cmd_stage_a, "schedule": cmd_schedule,
+    cmd = {"lists": cmd_lists, "smoke": cmd_smoke, "stage-a": cmd_stage_a, "sizing": cmd_sizing, "schedule": cmd_schedule,
            "lists-b": cmd_lists_b, "chunk": cmd_chunk, "stage-b": cmd_stage_b, "panel": cmd_panel,
            "boss-list": cmd_boss_list}[a.cmd]
     try:
