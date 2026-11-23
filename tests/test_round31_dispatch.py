@@ -489,7 +489,7 @@ def test_pilot_launch_requires_the_bound_f8_receipt():
     raw = json.dumps(doc).encode()
     sha = hashlib.sha256(raw).hexdigest()
     ok = dict(raw=raw, sha=sha, head="H", ld={"draws": 16}, platform="mac", workers=12, hours=8.0,
-              smoke_sha="S", shadow_sha="W", amendment_sha=None)
+              smoke_sha="S", shadow_sha="W")
     assert D.pilot_gate_failures(**ok) == []
     for k, v in (("sha", "0" * 64), ("head", "G"), ("ld", {"draws": 8}), ("workers", 11), ("hours", 9.0),
                  ("platform", "linux"), ("smoke_sha", "T"), ("shadow_sha", "V")):
@@ -499,22 +499,28 @@ def test_pilot_launch_requires_the_bound_f8_receipt():
     assert D.pilot_gate_failures(**{**ok, "raw": raw2, "sha": hashlib.sha256(raw2).hexdigest()})
 
 
-def test_linux_smoke_or_pilot_needs_a_frozen_launch_amendment(tmp_path):
-    """Item 6: a Linux smoke or pilot needs a committed, FROZEN launch amendment naming the launch exactly."""
-    f = tmp_path / "a.md"
-    f.write_text("# Launch amendment\nFROZEN\nlaunch: pilot linux workers=8 hours=10.5\n")
-    assert D.amendment_failures(f, "pilot", 8, 10.5, committed=lambda p: True) == []
-    assert D.amendment_failures(f, "pilot", 8, 10.5, committed=lambda p: False)
-    assert D.amendment_failures(f, "pilot", 12, 10.5, committed=lambda p: True)
-    assert D.amendment_failures(f, "smoke", 8, None, committed=lambda p: True)
-    f.write_text("launch: pilot linux workers=8 hours=10.5\n")
-    assert D.amendment_failures(f, "pilot", 8, 10.5, committed=lambda p: True)
-    assert D.launch_shape_failures("pilot", "mac", 12, 8.0, None) == []
-    assert D.launch_shape_failures("smoke", "mac", 12, None, None) == []
-    for args in (("pilot", "mac", 8, 8.0), ("pilot", "mac", 12, 9.0), ("smoke", "mac", 6, None),
-                 ("pilot", "linux", 8, 10.5), ("smoke", "linux", 8, None)):
-        assert D.launch_shape_failures(*args, None), args
-    assert D.launch_shape_failures("shadow", "linux", 8, None, None) == []
+def test_linux_smoke_and_pilot_refuse_to_launch():
+    """Code review r2 item 5 (coordinator decision): a Linux smoke or pilot refuses to launch, naming plan section 4's
+    Machine rule, whatever file is offered; F8's receipt refuses a Linux smoke and the pilot gate a Linux pilot. The
+    shadow (F6) still runs anywhere; the Mac shape is unchanged."""
+    for mode, hours in (("smoke", None), ("pilot", 10.5), ("pilot", 8.0)):
+        bad = D.launch_shape_failures(mode, "linux", 8, hours)
+        assert bad and "section 4" in bad[0] and "Machine" in bad[0], bad
+    assert D.launch_shape_failures("shadow", "linux", 8, None) == []
+    assert D.launch_shape_failures("pilot", "mac", 12, 8.0) == []
+    assert D.launch_shape_failures("smoke", "mac", 12, None) == []
+    for args in (("pilot", "mac", 8, 8.0), ("pilot", "mac", 12, 9.0), ("smoke", "mac", 6, None)):
+        assert D.launch_shape_failures(*args), args
+    smoke, shadow, arch = f8_inputs()
+    smoke["manifest"].update(platform="linux", workers=2, linux_amendment_sha256="L")
+    doc = D.f8_receipt(smoke, shadow, arch, "H", {"draws": 16})
+    assert doc["status"] == "INVALID" and any("Linux" in m for m in doc["failures"]), doc["failures"]
+    smoke, shadow, arch = f8_inputs()
+    doc = D.f8_receipt(smoke, shadow, arch, "H", {"draws": 16})
+    doc["binds"].update(platform="linux", workers=2, smoke_manifest_sha256="S", shadow_manifest_sha256="W")
+    raw = json.dumps(doc).encode()
+    bad = D.pilot_gate_failures(raw, hashlib.sha256(raw).hexdigest(), "H", {"draws": 16}, "linux", 2, 99.0, "S", "W")
+    assert any("Machine" in m for m in bad), bad
 
 
 def test_pilot_checker_needs_the_complete_smoke_and_shadow_sets():
