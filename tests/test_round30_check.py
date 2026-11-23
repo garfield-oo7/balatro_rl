@@ -601,6 +601,46 @@ def stub_checks(monkeypatch, ref_world, games_by_path):
                                                       for (k, d), g in games_by_path[o["path"]].items()})
 
 
+def crash_dir(tmp_path, name: str) -> tuple[Path, str]:
+    d = tmp_path / name
+    d.mkdir()
+    (d / rsp.ROUND30_CRASH_MARKER).write_text(json.dumps({"tool": "round30 crash dir", "out": name}))
+    return d, sha(d / rsp.ROUND30_CRASH_MARKER)
+
+
+def test_crash_dirs_are_one_per_run_and_bound_to_its_launch(tmp_path):
+    """Review r1 finding 6 (A1.6): each smoke out names its own crash-dir marker in its manifest; each given dir holds
+    that marker and nothing else; one folder supplied for two runs fails."""
+    (m, ms), (l, ls) = crash_dir(tmp_path, "mac"), crash_dir(tmp_path, "linux")
+    outs = [{"path": "mac", "manifest": {"crash_marker_sha256": ms}},
+            {"path": "linux", "manifest": {"crash_marker_sha256": ls}}]
+    assert C.crash_failures([m, l], outs) == []
+    assert C.crash_failures([m], outs)                                                  # one dir for two runs
+    assert C.crash_failures([m, m], outs)
+    assert C.crash_failures([m, l], [outs[0], {"path": "linux", "manifest": {"crash_marker_sha256": ms}}])
+    assert C.crash_failures([m, l], [outs[0], {"path": "linux", "manifest": {}}])        # no launch-bound dir
+    (l / "crash_x.json").write_text("{}")
+    assert C.crash_failures([m, l], outs)                                               # a capture file
+
+
+def test_smoke_extension_needs_its_receipt_bound_to_the_initial_outs(tmp_path, monkeypatch):
+    """Review r1 finding 6: extension outputs count only with the PASS smoke-extension receipt binding the frozen lists
+    and exactly the initial Mac and Linux outputs, named by every extension out's manifest (Round 29's rule)."""
+    monkeypatch.setattr(r29, "resolve", lambda p: Path(p))
+    names = rsp.ROUND30_LISTS["smoke"]
+    init = [{"path": "m", "sha256": "1" * 64, "manifest": {}}, {"path": "l", "sha256": "2" * 64, "manifest": {}}]
+    rp = tmp_path / "ext.receipt.json"
+    rp.write_text(json.dumps({"tool": rsp.ROUND30_RECEIPT_TOOL, "gate": "smoke-extension", "status": "PASS",
+                              "build_head": H, "binds": {"list_sha256": names["smoke.txt"],
+                                                         "extension_sha256": names["smoke_ext.txt"],
+                                                         "initial_results": ["1" * 64, "2" * 64]}}))
+    ext = [{"path": "e", "sha256": "3" * 64, "manifest": {"inputs": {"receipt_sha256": sha(rp)}}}]
+    assert C.extension_failures(str(rp), H, init, ext) == []
+    assert C.extension_failures(None, H, init, ext)
+    assert C.extension_failures(str(rp), H, init[:1], ext)                              # not these initial outs
+    assert C.extension_failures(str(rp), H, init, [{**ext[0], "manifest": {"inputs": {"receipt_sha256": "x"}}}])
+
+
 @needs_archive
 def test_smoke_wiring_receipt_and_coverage(tmp_path, monkeypatch, ref_world):
     W, prov, E = ref_world

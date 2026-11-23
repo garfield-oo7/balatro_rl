@@ -719,8 +719,17 @@ def test_cli_smoke_launch_writes_the_manifest_the_checker_accepts(monkeypatch, t
         except SystemExit as e:
             return str(e)
         return "returned"
+    monkeypatch.delenv("BALATRO_CRASH_DIR", raising=False)
+    assert "BALATRO_CRASH_DIR" in run(tmp_path / "o0") and not (tmp_path / "o0" / "manifest.json").exists()
+    crash = tmp_path / "crash_o1"
+    monkeypatch.setenv("BALATRO_CRASH_DIR", str(crash))
     assert run(tmp_path / "o1") == "ok"
     man = json.loads((tmp_path / "o1" / "manifest.json").read_text())
+    marker = crash / rsp.ROUND30_CRASH_MARKER                                  # review r1 finding 6: launch-bound dir
+    assert sorted(x.name for x in crash.iterdir()) == [marker.name]
+    assert man["crash_marker_sha256"] == hashlib.sha256(marker.read_bytes()).hexdigest()
+    assert run(tmp_path / "o1") == "ok"                                         # a resume into the same out: unchanged
+    assert "crash" in run(tmp_path / "o4") and not (tmp_path / "o4" / "manifest.json").exists()   # one dir per run
     assert man["round30"] == "smoke" and man["git"] == H and man["inputs"]["list_sha256"] == rsp.ROUND30_LISTS[
         "smoke"]["smoke.txt"]
     assert man["admission_sha256"] == C.admission_sha256(man) and man["code"]["dc_rule_sha256"] == C.sha256_file(
