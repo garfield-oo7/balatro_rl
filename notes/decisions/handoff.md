@@ -1,4 +1,4 @@
-# Handoff (updated 23 Nov 2026 about 22:10 SGT, by the Round 30 close-out thread; close-out done except the Mac storage half; Round 31 lever council r1 running)
+# Handoff (updated 23 Nov 2026 about 21:24 SGT, by the Round 30 close-out thread; close-out done except the Mac storage half; Round 31 lever council r1 running)
 
 ## Current: Round 30 (DC) CLOSED (stopped at Stage A, S2); Round 31 choice-of-lever council round 1 running
 - **Round 30 result:** H_A -0.0357 blinds before the Ante 8 Boss per deal [-0.0664, -0.0049]; S2 fired; LHF2RR78AOa4
