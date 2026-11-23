@@ -1792,7 +1792,8 @@ def round30_exact_schedule(rows: list[dict], n_off: int, sz: dict, args) -> None
         L1, L2 = rs30.f1_list(rs30.F1_B), None
         if n_off > ROUND30_BLOCK_OFFERED:
             am = round30_doc(args.round30_amendment, args.round30_amendment_sha256, "a two-block Stage B schedule")
-            bad, L2, _ = rs30.two_block_failures(am, n_off, sz.get("inputs") or {}, L1)
+            bad, L2, _ = rs30.two_block_failures(am, n_off, sz.get("inputs") or {}, L1,
+                                                 Path(args.round30_amendment).parent)
             if bad:
                 raise SystemExit(f"Round 30: the 7.6 (ii) amendment's checks fail: {'; '.join(bad[:5])}")
         bad = rs30.schedule_failures(rows, n_off, L1, L2)

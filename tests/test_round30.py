@@ -664,6 +664,11 @@ def test_real_games_pass_every_unstubbed_checker_gate(monkeypatch, tmp_path):
         assert rsp.round29_hand_step_failures(lab, g) == []
         assert C.honesty_failures(lab, g) == []
         assert C.dc_failures(lab, g, ACORN) == []
+        assert C.entry_failures(lab, g) == [] and C.target_failures(lab, g) == []          # review r1 findings 1, 2
+        assert {e["rule"] for e in g["dc_exec"] if e["scripted"]} >= {"AO", "RAO"}         # should-fix: labels
+    assert C.d7b_other({(1, ACORN): t}) == []                                                # finding 3 live
+    assert C.diag_reconciliation({(1, ACORN): t}) == {"games": 1, "differ": []}
+    assert C.end_to_end_failures("c live", c, c, archive=False) == C.machine_failures("t", t, t) == []
     assert C.pin_failures({(1, ACORN): t}, lambda f: "linux", lambda f: r28.recorded_identity(1).get("thresholds")) == []
     assert C.pin_failures({(1, ACORN): c}, lambda f: "linux", lambda f: r28.recorded_identity(1).get("thresholds")) == []
     L = C.f1_list()

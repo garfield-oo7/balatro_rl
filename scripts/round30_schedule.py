@@ -5,8 +5,8 @@ schedule is rebuilt where each launch is admitted. Imports neither dc_rule nor a
 imported only for the DC arm). Plays nothing.
 
 **The dated 7.6 (ii) amendment (two-block schedule).** A JSON record with `tool` ("round30 amendment 7.6 (ii)"),
-`N_off`, `logged` (a date), `sizing_sha256` (the pending sizing record), the second block's evidence as repository paths
-with their sha256 (`f1_list` / `f1_list_sha256`: the engine and replica voucher list; `boss_list` / `boss_list_sha256`:
+`N_off`, `logged` (a date), `sizing_sha256` (the pending sizing record), the second block's evidence as paths relative
+to the amendment file's folder, with their sha256 (`f1_list` / `f1_list_sha256`: the engine and replica voucher list; `boss_list` / `boss_list_sha256`:
 the no-play boss list; `block_check` / `block_check_sha256`: the Track D block check of 953000-955999 on both machines),
 `schedule_sha256` (`body_sha256` of the exact offered and screen chunk schedule, without machines or bindings, so it
 binds the schedule without a hash cycle) and the schedule's exact `M` and `T`. `two_block_failures` checks every item.
@@ -162,15 +162,17 @@ def boss_rows(path) -> dict[int, list[str]]:
     return out
 
 
-def evidence(am: dict, key: str) -> Path:
-    """An amendment's evidence file (repository path), whose bytes hash to the amendment's `<key>_sha256`."""
-    p = ROOT / str(am.get(key) or "")
+def evidence(am: dict, key: str, base: Path) -> Path:
+    """An amendment's evidence file, a path relative to the amendment file's folder `base` (the files travel with the
+    amendment to each machine; they postdate the pinned build head), whose bytes hash to the amendment's `<key>_sha256`."""
+    p = Path(base) / str(am.get(key) or "")
     if not am.get(key) or not p.is_file() or sha256_file(p) != am.get(f"{key}_sha256"):
         raise Refused(f"the amendment's {key} {am.get(key)!r} is missing or does not hash to its {key}_sha256")
     return p
 
 
-def two_block_failures(am: dict, n_off: int, inputs: dict, L1: dict) -> tuple[list[str], dict | None, dict | None]:
+def two_block_failures(am: dict, n_off: int, inputs: dict, L1: dict,
+                       base: Path) -> tuple[list[str], dict | None, dict | None]:
     """Sol r2 B4 (7.6 (ii)) and review r1 finding 5 / ruling 10, every check on the amendment's own evidence: the
     second block's F1 list complete (3,000 deals x Antes 1-8, engine == replica), its offer share at least 25% and at
     least N_off - 1,220 offered deals; the boss list complete; the block check of 953000-955999 a PASS on both machines;
@@ -178,21 +180,21 @@ def two_block_failures(am: dict, n_off: int, inputs: dict, L1: dict) -> tuple[li
     the amendment's. Returns (failures, the second F1 list, the second boss list); the lists are None when unusable."""
     bad, L2, boss = [], None, None
     try:
-        L2 = f1_rows(evidence(am, "f1_list"))
+        L2 = f1_rows(evidence(am, "f1_list", base))
         if set(L2) != {(d, a) for d in BLOCK_2 for a in range(1, 9)}:
             bad.append("the second block's F1 list is not every deal of 953000-955999 at Antes 1-8")
             L2 = None
     except (Refused, OSError, ValueError, KeyError) as e:
         bad.append(f"second F1 list: {e}")
     try:
-        boss = boss_rows(evidence(am, "boss_list"))
+        boss = boss_rows(evidence(am, "boss_list", base))
         if set(boss) != set(BLOCK_2) or any(len(v) != 8 for v in boss.values()):
             bad.append("the second block's boss list is not every deal of 953000-955999 at Antes 1-8")
             boss = None
     except (Refused, OSError, ValueError, KeyError) as e:
         bad.append(f"second boss list: {e}")
     try:
-        bc = json.loads(evidence(am, "block_check").read_text())
+        bc = json.loads(evidence(am, "block_check", base).read_text())
         if bc.get("block") != f"{BLOCK_2.start}-{BLOCK_2[-1]}" or bc.get("verdict") != "PASS" or \
                 not {"linux", "mac"} <= set(bc.get("scans") or {}):
             bad.append("the block check is not a PASS scan of 953000-955999 on both machines")

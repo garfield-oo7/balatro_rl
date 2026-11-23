@@ -78,6 +78,7 @@ REROLL_AT = 20                                          # F4's reroll definition
 SMOKE_RR, SMOKE_BUY, SMOKE_OFF, SMOKE_EXT = 3, 3, 2, 2
 RERUN_EACH, SKIP_A_EACH, SKIP_MIN_BLINDS = 4, 10, 15
 WIN_BLINDS = 24
+SELECT_BLIND = 2
 Refused = r29.Refused
 h, agent, copy_of, list_text, parse_list, keyset = rc.h, rc.agent, rc.copy_of, rc.list_text, rc.parse_list, rc.keyset
 canonical, _i = r29.canonical, r29._i  # noqa: SLF001
@@ -472,7 +473,7 @@ def dc_failures(lab: str, game: dict, d: int, list_key=boss_list_key) -> list[st
                 dc.get("reroll_dollars_after")) != (x.get("step"), x.get("boss_returned"), x.get("dollars_before"),
                                                     x.get("dollars_after")) or \
                 b8 is None or not step < _i(b8.get("entry_step"), -1) or \
-                _i(b8.get("entry_dollars"), -1) != _i(x.get("dollars_after"), -2):
+                (quiet_select(game, step, b8) and _i(b8.get("entry_dollars"), -1) != _i(x.get("dollars_after"), -2)):
             bad.append(f"{lab}: the dc block, the reroll event (step {x.get('step')}) and the Ante 8 Boss row (entry "
                        f"{None if b8 is None else (b8.get('entry_step'), b8.get('entry_dollars'))}) do not reconcile")
         normal = normal_target(str(x.get("boss_returned")))
@@ -491,13 +492,22 @@ def dc_failures(lab: str, game: dict, d: int, list_key=boss_list_key) -> list[st
                        f"{None if b8 is None else b8.get('blind_key')}, D4 {d4})")
     if not rolls and dc["boss_original"] != dc["boss_selected"]:
         bad.append(f"{lab}: original {dc['boss_original']} != selected {dc['boss_selected']} without a reroll")
-    bad += precheck_failures(lab, dc, log, b8)
+    bad += precheck_failures(lab, dc, log, b8, game)
     return bad
 
 
-def precheck_failures(lab: str, dc: dict, log: list[dict], b8: dict | None) -> list[str]:
+def quiet_select(game: dict, step: int, b8: dict) -> bool:
+    """Only SelectBlind (and the DC reroll) ran from the pre-check step to the Ante 8 Boss entry, so the cash recorded
+    at the pre-check is the Boss row's entry cash. Selling a joker or a consumable and using a consumable are legal at
+    blind select too (jackdaw-env mask.rs:157-169) and change the cash; then the cash is not compared."""
+    return all(_i(e.get("type")) == SELECT_BLIND or (_i(e.get("type")) == dcr.REROLL_BOSS and e.get("rule") == dcr.RULE)
+               for e in game.get("dc_exec", []) if step <= _i(e.get("step"), -1) < _i(b8.get("entry_step"), -1))
+
+
+def precheck_failures(lab: str, dc: dict, log: list[dict], b8: dict | None, game: dict) -> list[str]:
     """Review r1 finding 2 (3.2): the once-per-game pre-check record of a bought game that reached the Ante 8 Boss
-    after its purchase, before that Boss row; its boss shown and cash agree with the recorder's Boss row; its `due`
+    after its purchase, before that Boss row; its boss shown agrees with the recorder's Boss row, and its cash too when
+    nothing but SelectBlind ran in between (`quiet_select`); its `due`
     flag is the 3.2 predicate recomputed from them (listed boss, $10 or more; owned, first check); a due reroll was
     made. No pre-check record without a purchase."""
     xs = [e for e in log if e.get("kind") in ("boss_select", "reroll")]
@@ -513,7 +523,8 @@ def precheck_failures(lab: str, dc: dict, log: list[dict], b8: dict | None) -> l
     x, bad = xs[0], []
     shown, cash = x.get("boss_original"), _i(x.get("dollars_before"), -1)
     due = shown in LISTED and cash - dcr.PRICE >= 0
-    if x["kind"] == "boss_select" and (shown != b8.get("blind_key") or cash != _i(b8.get("entry_dollars"), -2)):
+    if x["kind"] == "boss_select" and (shown != b8.get("blind_key") or (quiet_select(game, _i(x.get("step")), b8) and
+                                                                       cash != _i(b8.get("entry_dollars"), -2))):
         bad.append(f"{lab}: the pre-check record ({shown}, ${cash}) is not the Ante 8 Boss row "
                    f"({b8.get('blind_key')}, ${b8.get('entry_dollars')})")
     if int(due) != _i(x.get("due"), -1):
@@ -1364,7 +1375,8 @@ def cmd_sizing(a) -> int:
         raise Refused(f"{a.out} exists: the sizing record is written once")
     nz = {k: pend[k] for k in ("s_A", "s_plan", "delta", "n_raw", "N_sized")}
     L1 = f1_list(F1_B)
-    failed, L2, _ = rs30.two_block_failures(am, n, pend["inputs"], L1)     # recomputed from the amendment's evidence
+    failed, L2, _ = rs30.two_block_failures(am, n, pend["inputs"], L1,    # recomputed from the amendment's evidence
+                                            r29.resolve(a.amendment).parent)
     cls = classify(nz, pend["inputs"], L1, L2, not failed)
     rules = {**pend["stop_rules"], "S3": cls["region"] == "stop"}
     n_off = cls.get("N_off")
@@ -1418,7 +1430,7 @@ def amendment_list(a, n: int, sz: dict) -> tuple[str, dict | None, dict | None]:
             am.get("f1_list_sha256") != sha256_file(Path(a.list2)):
         raise Refused(f"{a.amendment}: not the dated 7.6 (ii) amendment for N_off {n}, the pending record this sizing "
                       f"record came from and this second F1 list")
-    failed, L2, boss = rs30.two_block_failures(am, n, sz["inputs"], f1_list(F1_B))
+    failed, L2, boss = rs30.two_block_failures(am, n, sz["inputs"], f1_list(F1_B), r29.resolve(a.amendment).parent)
     if failed:
         raise Refused(failed)
     return a.amendment_sha256, L2, boss
