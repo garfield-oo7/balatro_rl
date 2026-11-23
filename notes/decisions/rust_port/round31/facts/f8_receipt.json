@@ -1,0 +1,37 @@
+{
+ "R": 5.5574387167193695,
+ "S": 155686.0,
+ "S_resummed": 155685.79005892342,
+ "active_worker_seconds": 4155.906161210965,
+ "archived_seconds": 4007.1435689160135,
+ "binds": {
+  "build_head": "c236e8c127ac42f8322e1b1f738780a682c7494a",
+  "ld": {
+   "bound": "static: LH best_score; else Scorer high board",
+   "draws": 16,
+   "excluded_jokers": [],
+   "max_candidates": 17,
+   "mode": "act",
+   "module_sha256": "1c1faedabbf6d8dc9770555d549a7484ed5dd4442d4a0e50b10ad1027d211533",
+   "plays": "public_view.structural_combos_v2",
+   "pool": "lhf_rule.project public keys, stand-ins",
+   "sampler": "numpy Generator.choice(len(pool), size=min(len(discard), len(pool)), replace=False), order kept",
+   "seed": 909540,
+   "version": 1
+  },
+  "pilot_hours": 8.0,
+  "platform": "mac",
+  "shadow_ledger_sha256": "78fbb86e637e27e1f9553ff9eb30fccbbefe0f6dd2078849777284ddb36bd840",
+  "shadow_manifest_sha256": "e116331d2e0b5309f349c81d1df272f6779cfa8e756b304773fb4cdf59524553",
+  "smoke_ledger_sha256": "71025e6bd5da9ad3e8e51d19fd4fb06fef6caa49c2c7b5527df3fe29e5bc949c",
+  "smoke_manifest_sha256": "91ab93dbcc2aa8ce3b34dc5abdd501897e67686563eb8058c916654d5a1922b1",
+  "workers": 12
+ },
+ "f": 1.42,
+ "failures": [],
+ "gate": "f8",
+ "r": 1.0371243479891574,
+ "start_gate_hours": 7.0,
+ "status": "PASS",
+ "tool": "round31_dispatch f8"
+}

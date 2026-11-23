@@ -13,7 +13,7 @@ build report "Mac minimum tests"). LD config: D = 16, `EXCLUDED_JOKERS` empty.
 | F4 | PASS | build tests |
 | F6 / F3(c) | PASS: 467 of 467 games equal their world records; 334 of 334 roll candidates covered; no stop | below, `f6_check.json` |
 | F5 | PASS at D = 16: 99th of 100 = 0.109 s (limit 10 s), 0 mismatches | below, `f5_d16.json` |
-| F8 | smoke running | below |
+| F8 | PASS: smoke 36/36 pass; R = 5.56 h (start rule R ≤ 7.0 h); receipt sha256 c9ed0b4f | below, `f8_receipt.json` |
 
 ## F7. Engine provenance and power (24 Nov 2026, 04:02 SGT)
 
@@ -93,3 +93,27 @@ jobs/round31/out/f5_d16.json --platform mac --draws 16` (`jobs/round31/f5.sh`, p
 - The 99th smallest of the 100 wall times: 0.109 s (median 0.054 s, maximum 0.110 s). Limit 10 s. PASS.
 - Each retimed result equals the shadow's logged LD result (`mismatches` 0, no row failures). No pause or wait.
 - D stays 16, so there is no amendment and F8 runs at the shadow's config.
+
+## F8. Timed smoke and reprice
+
+Smoke on the Mac (pmset AC at launch, `jobs/round31/out/f8_launch_pmset.txt`), 05:35-05:42 SGT:
+`round31_dispatch.py run smoke --out jobs/round31/out/smoke --platform mac --workers 12` (`jobs/round31/f8.sh`), the
+36 pinned smoke games in the LD arm (LHF2RR78LDAOa4), one block in hash order with no cell barriers (A1 item 2).
+Closed `complete`, 36 of 36 records `pass` in the ledger (per-game checker: stops and F3(c) coverage), no pauses,
+408 active seconds. Head `c236e8c12`, W = 12. The smoke's outcomes count toward nothing; Stage P replays the 36 games
+and each must repeat exactly.
+
+`round31_dispatch.py f8 --smoke-out ../out/smoke --shadow-out ../out/shadow --out ../out/f8_receipt.json`:
+`{"status": "PASS", "R": 5.557, "r": 1.0371, "failures": []}`. Copy: `facts/f8_receipt.json`, sha256
+`c9ed0b4f9794cb5ff3bd025cc0620f54a59139cce9b77e6004110a66bf254ed8`.
+- r = 4,155.9 active worker-seconds in the LD arm over 4,007.1 archived seconds for the same 36 games = 1.0371.
+- R = 1.42 x 1.0371 x 155,686 / 43,200 + 0.25 = 5.557 active Mac hours (recomputed by hand: 5.5574). S re-summed from
+  the archive: 155,685.79.
+- **R ≤ 7.0 h, so Stage P may start** after the Stage F review.
+- The receipt binds the head `c236e8c12`, LD config (D = 16, no exclusions, module sha256 `1c1faeda...`), platform
+  mac, W = 12, the 8.0 h cap, and the smoke and shadow manifests and ledgers by sha256.
+
+## Stage F status
+
+Every item passes. Stage F closes after the fresh Sol review (protocol step 6). Stage P then runs at exactly this head
+and config with this receipt.
