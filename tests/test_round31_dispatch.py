@@ -1004,3 +1004,70 @@ def test_f8_refuses_an_amended_config_shadow_run_from_another_head():
     smoke2, shadow2, _ = f8_inputs()
     shadow2["manifest"]["head"] = "OTHER"                 # the frozen default config keeps the identity-pin rule
     assert D.f8_receipt(smoke2, shadow2, arch, head="H", ld={"draws": 16})["status"] == "PASS"
+
+
+# ------------------------------------------------------------------------------------------------ code review r4
+def test_f5_accepts_a_valid_first_largest_fallback_at_both_draw_counts():
+    """Code review r4 item 1: F5's rule check reads the captured row's `offered_disc`, so the correct unranked
+    fallback passes at the capture's D = 16 and on both D = 8 repeats."""
+    row = {"u": 120.0, "level": "first_largest", "chosen": [0, 1], "evals": 0, "cands": [[[0, 1], None]],
+           "offered_disc": [[0], [0, 1], [1, 2]]}
+    doc = {"row": row, "draws": 16}
+    res = {k: row[k] for k in D.F5_FIELDS}
+    assert D.f5_result_failures(doc, 16, [res]) == []
+    assert D.f5_result_failures(doc, 8, [res, dict(res)]) == []
+    wrong = {**res, "chosen": [1, 2], "cands": [[[1, 2], None]]}
+    assert D.f5_result_failures(doc, 16, [wrong])
+
+
+EXIT_AFTER_ONE = """
+import json, sys, time
+line = sys.stdin.readline()
+t0 = time.monotonic(); t1 = time.monotonic()
+print(json.dumps({"ok": True, "file": "f1", "t0": t0, "t1": t1, "seconds": 0.0, "t_commit": t1}), flush=True)
+sys.exit(41)
+"""
+
+
+def test_a_worker_that_exits_during_the_next_cells_power_probe_closes_dispatch(tmp_path):
+    """Code review r4 item 2: a real worker serves one game and exits (code 41) while the next cell's opening power
+    probe runs; the next submission meets a closed pipe. Dispatch closes as `worker_exit` with the cause logged; the
+    unplayed game stays missing (stop 8 in the standalone report); nothing raises."""
+    script = tmp_path / "w.py"
+    script.write_text(EXIT_AFTER_ONE)
+    runner = D.ProcessRunner(1, tmp_path / "out", {}, cmd=[sys.executable, "-u", str(script)])
+    n = []
+
+    def power():
+        n.append(1)
+        if len(n) == 2:                                  # the second cell's opening sample: the worker exits meanwhile
+            time.sleep(0.8)
+        return True, "AC Power"
+
+    log = []
+    d = D.Dispatcher([("a", jobs("a", [1])), ("b", jobs("b", [2]))], 1, barriers=True, deadline=None,
+                     clock=time.monotonic, runner=runner, check=lambda j, r, b: [], power=power, sleep=time.sleep,
+                     log=log.append, power_every=60.0, tick=0.02, read=lambda f: b"x")
+    try:
+        out = d.run()
+    finally:
+        runner.close()
+    assert out["closed"] == "worker_exit" and not out["complete"], out
+    assert [r["deal"] for r in out["records"]] == [1]
+    assert any(e.get("event") == "worker_exit" for e in log)
+
+
+def test_a_worker_that_exits_at_startup_closes_dispatch(tmp_path):
+    """Code review r4 item 2: a worker that exits before its first game (code 41) closes dispatch as `worker_exit`."""
+    script = tmp_path / "w.py"
+    script.write_text("import sys\nsys.exit(41)\n")
+    runner = D.ProcessRunner(1, tmp_path / "out", {}, cmd=[sys.executable, "-u", str(script)])
+    time.sleep(0.5)
+    d = D.Dispatcher([("a", jobs("a", [1]))], 1, barriers=True, deadline=None, clock=time.monotonic, runner=runner,
+                     check=lambda j, r, b: [], power=lambda: (True, "AC Power"), sleep=time.sleep, log=lambda e: None,
+                     power_every=60.0, tick=0.02, read=lambda f: b"x")
+    try:
+        out = d.run()
+    finally:
+        runner.close()
+    assert out["closed"] == "worker_exit" and not out["complete"], out
