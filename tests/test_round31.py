@@ -611,3 +611,20 @@ def test_lists_regenerate_from_the_world():
         pytest.skip(f"no Round 29 archive at {r30.ARCHIVE}")
     import round31_lists
     assert round31_lists.main(["--out", str(LISTS), "--check"]) == 0
+
+
+# ------------------------------------------------------------------------------------------------ F5 capture and timer
+def test_shadow_capture_retimes_to_the_same_ld_result(tmp_path, monkeypatch):
+    """F5: the shadow saves each would-act state; LD's computation re-run alone on the capture (single thread, the live
+    game rebuilt from the snapshot) gives the logged U, candidates, scores and choice. The acting arm saves nothing."""
+    import gzip
+    monkeypatch.setenv(LD.CAPTURE_ENV, str(tmp_path))
+    r = state(jokers=("j_misprint",))
+    _, _, ld = decide(r, player("shadow"))
+    files = list(tmp_path.glob("*.json.gz"))
+    assert len(files) == 1 and files[0].name == f"{DEAL}_10.json.gz"
+    doc = json.loads(gzip.open(files[0], "rt").read())
+    sec, res = LD.time_capture(doc, draws=4)
+    assert sec > 0 and json.loads(json.dumps(res)) == {k: ld[k] for k in ("u", "level", "chosen", "evals", "cands")}
+    decide(r, player("ld"))
+    assert len(list(tmp_path.glob("*.json.gz"))) == 1

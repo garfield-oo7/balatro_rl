@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -56,6 +57,7 @@ EXCLUDED_JOKERS: frozenset[str] = frozenset()   # F3(a-b) board classes excluded
 MODES = (True, "shadow")
 SAMPLER = "numpy Generator.choice(len(pool), size=min(len(discard), len(pool)), replace=False), order kept"
 COUNTERS = ("candidates", "triggers", "acted", "declined", "evals")
+CAPTURE_ENV = "LD_CAPTURE_DIR"             # shadow runs only: each would-act state saved for F5's timings
 
 
 def module_sha256() -> str:
@@ -123,6 +125,46 @@ def bound(live, hand: list, v: dict[str, Any], c: tuple, best_score: float) -> t
     return float(sc._play(board, bd, tuple(c), False).total), "high"  # noqa: SLF001
 
 
+def write_capture(path: Path, doc: dict) -> None:
+    """One captured decision (shadow only), written whole or not at all."""
+    import gzip
+    import json
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name("." + path.name + ".tmp")
+    with gzip.open(tmp, "wt") as f:
+        json.dump(doc, f)
+    os.replace(tmp, path)
+
+
+def time_capture(doc: dict, draws: int = D) -> tuple[float, dict]:
+    """F5: LD's whole computation (`dig`) on one captured state, single thread: (wall seconds on time.monotonic(),
+    the result's ld row fields). The live game is rebuilt from the snapshot as the clone source only."""
+    import rust_score as rs
+    game = rs.game_from_dict(doc["d"])
+
+    class _Cache:
+        pass
+
+    class _RW:
+        cache = _Cache()
+
+        @staticmethod
+        def forced_card_index():
+            return doc["forced"]
+    _RW.cache.game = game
+    table = [type("FA", (), {"action_type": t, "card_target": tuple(c)})() for t, c in doc["table"]]
+    p = LDHand(*LH_VAR, mode=True, draws=draws)
+    p.start(int(doc["deal"]))
+    p.last_best = ((), doc["best_score"])
+    p.last_f = None if doc["path"] == "lh2" else {"path": doc["path"], "aside": ""}
+    t0 = time.monotonic()
+    ld = p.dig(_RW(), doc["d"], table, doc["mask"], int(doc["out"]), int(doc["k"]))
+    return time.monotonic() - t0, {k: ld[k] for k in ("u", "level", "chosen", "evals", "cands")}
+
+
+LH_VAR = (8, 2, 4, False, 8)                 # the arm's lh_var (rust_scripted_shop ARMS), for the F5 timer
+
+
 def pick(scores: dict[tuple, float]) -> tuple:
     """The highest mean score; ties to fewer cards discarded, then the smaller sorted slot tuple."""
     return min(scores, key=lambda t: (-scores[t], len(t), t))
@@ -166,6 +208,10 @@ class LDHand(lhf_rule.LHFHand):
         if self.ld_mode is True:
             self.ld_counts["acted"] += 1
             return ld["action"]
+        if os.environ.get(CAPTURE_ENV):              # F5: the state LD's computation reads, for single-thread timing
+            ld["capture"] = {"d": d, "k": k, "out": out, "forced": rw.forced_card_index(), "mask": [bool(x) for x in mask],
+                             "table": [[int(t.action_type), list(t.card_target or ())] for t in table],
+                             "best_score": float(self.last_best[1]), "path": ld["path"]}
         return out
 
     def candidate(self, d: dict[str, Any], table: list, out) -> bool:
@@ -278,6 +324,9 @@ class LDHand(lhf_rule.LHFHand):
             "base_type": t(ld["base_out"])[0], "base_targets": t(ld["base_out"])[1],
             "exec_type": t(a_lh)[0], "exec_targets": t(a_lh)[1], "acted": int(a_lh != ld["base_out"]),
             "evals": ld["evals"], "ld_seeds": ld["ld_seeds"], "seconds": round(ld["seconds"], 3)})
+        if ld.get("capture") is not None:
+            write_capture(Path(os.environ[CAPTURE_ENV]) / f"{self.deal}_{step}.json.gz",
+                          {**ld["capture"], "deal": self.deal, "step": step, "row": self.ld_log[-1]})
 
     def row_fields(self) -> dict[str, int]:
         return {**super().row_fields(), **{f"ld_{k}": v for k, v in self.ld_counts.items()}}
