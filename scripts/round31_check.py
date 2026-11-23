@@ -124,24 +124,57 @@ def _same(lab: str, what: str, xs: list, ys: list, out: list[str]) -> None:
 
 
 def end_to_end_failures(lab: str, ref: dict, rep: dict, fill: bool) -> list[str]:
-    """A zero-LD replay against its world record (section 4): Round 29's end-to-end rule on the stripped games with
-    hand-event steps kept; a fill reference also needs zero F activity in the replay."""
+    """A zero-LD replay against its world record (section 4) on the stripped games, hand-event steps kept. A played LHF
+    reference keeps every LHF field: the row's `lhf_*` summaries and the `lhf_exec` stream must be present on both
+    sides and equal. A control fill's reference has no LHF summaries or stream; the replay's summaries must be absent
+    or zero, and the replay has no F activity anywhere (`f_activity`)."""
     a, b = strip_ld(ref), strip_ld(rep)
-    bad = r29.end_to_end_failures(lab, a, b, False)
+    flags = (a.get("identity") or {}).get("flags") or {}
+    streams = r28.declared_streams(r29.CTRL, flags)
+    if fill:
+        bad = summary_failures(lab, a, "reference") + summary_failures(lab, b, "replay")
+        a, b = ({**g, "row": {k: v for k, v in g["row"].items() if k not in r29.LHF_FIELDS}} for g in (a, b))
+        bad += f_activity(lab, rep, None)
+    else:
+        bad = played_lhf_failures(lab, a, b)
+        streams = (*streams, "lhf_exec")
+    bad += r29.c25.compare_games(lab, a, b, streams)
     if acted(rep):
         bad.append(f"{lab}: an executed LD action in an end-to-end pair")
-    if fill:
-        bad += f_activity(lab, rep, None)
     return bad
 
 
+def played_lhf_failures(lab: str, ref: dict, rep: dict) -> list[str]:
+    """A played LHF reference: both sides carry every `lhf_*` row summary and the `lhf_exec` stream (contents compared
+    by the caller)."""
+    bad = []
+    for side, g in (("reference", ref), ("replay", rep)):
+        if miss := [f for f in r29.LHF_FIELDS if f not in g["row"]]:
+            bad.append(f"{lab}: the {side} row lacks the LHF summaries {miss}")
+        if not isinstance(g.get("lhf_exec"), list):
+            bad.append(f"{lab}: the {side} lacks the lhf_exec stream")
+    return bad
+
+
+def summary_failures(lab: str, g: dict, side: str) -> list[str]:
+    """A control fill's side: every `lhf_*` row summary absent or an integer 0."""
+    bad = [f for f in r29.LHF_FIELDS if f in g["row"] and not (r29.is_int(g["row"][f]) and g["row"][f] == 0)]
+    return [f"{lab}: the {side} row of a control fill has nonzero LHF summaries {bad}"] if bad else []
+
+
+def lhf_marked(r: dict) -> bool:
+    """An lh_log row with LHF activity: an F row, a step-aside, or any LHF row marker (a non-F row carries none)."""
+    return r29.is_f(r) or r29.is_aside(r) or any(k in r for k in r29.LHF_ROW_KEYS)
+
+
 def f_activity(lab: str, rep: dict, cut: int | None) -> list[str]:
-    """A control fill's replay has no LHF activity on the compared span (before `cut`, or anywhere)."""
-    inside = lambda s: cut is None or _i(s, cut) < cut  # noqa: E731
-    n = sum(1 for r in rep.get("lh_log", []) if (r29.is_f(r) or r29.is_aside(r)) and inside(r.get("step")))
-    n += sum(1 for r in rep.get("lhf_exec", []) if inside(r.get("step")))
+    """A control fill's replay has no LHF activity through the pre-action decision at `cut` (its LHF markers included),
+    or anywhere when `cut` is None: no LHF-marked lh_log row, no lhf_exec record, and (end to end) zero summaries."""
+    inside = lambda x: cut is None or (r29.is_int(x.get("step")) and x["step"] <= cut)  # noqa: E731
+    n = sum(1 for r in rep.get("lh_log", []) if lhf_marked(r) and inside(r))
+    n += sum(1 for r in rep.get("lhf_exec", []) if inside(r))
     if cut is None:
-        n += sum(int(rep["row"].get(k, 0) or 0) for k in r29.LHF_FIELDS)
+        n += sum(1 for k in r29.LHF_FIELDS if rep["row"].get(k, 0) != 0)
     return [f"{lab}: {n} LHF records in a control fill's replay"] if n else []
 
 
@@ -161,6 +194,8 @@ def prefix_failures(lab: str, ref: dict, rep: dict, fill: bool) -> tuple[list[st
         return [f"{lab}: an LD action in a game with no archived terminal candidate"], []
     if int(term["step"]) != cut:
         return [f"{lab}: the first LD action at step {cut} is not the archived terminal candidate's {term['step']}"], []
+    if bad := step_failures(lab, ref, rep, fill):
+        return bad, []                                # no step-cut comparison without valid steps on both sides
     b_ref, b_rep = blind_at(ref, cut), blind_at(rep, cut)
     last = (ref.get("blinds") or [None])[-1]
     if b_ref is None or b_ref is not last or b_ref.get("outcome") != "lost" or int(b_ref["end_step"]) != cut + 1:
@@ -171,29 +206,54 @@ def prefix_failures(lab: str, ref: dict, rep: dict, fill: bool) -> tuple[list[st
     else:
         if canonical(r29.entry_of(b_ref)) != canonical(r29.entry_of(b_rep)):
             bad.append(f"{lab}: the cut blind's entry fields differ")
-    _same(lab, f"completed blind rows before {cut}", [b for b in ref.get("blinds", []) if _i(b.get("end_step"), cut + 1) <= cut],
-          [b for b in rep.get("blinds", []) if _i(b.get("end_step"), cut + 1) <= cut], bad)
+    _same(lab, f"completed blind rows before {cut}", [b for b in ref["blinds"] if b["end_step"] <= cut],
+          [b for b in rep["blinds"] if b["end_step"] <= cut], bad)
     for s in STEP_STREAMS:
-        if s == "lhf_exec" and s not in ref:
-            continue
-        _same(lab, f"{s} before {cut}", [x for x in ref.get(s, []) if _i(x.get("step"), cut) < cut],
-              [x for x in rep.get(s, []) if _i(x.get("step"), cut) < cut], bad)
-    _same(lab, f"hand rows through {cut}", [x for x in ref.get("hands", []) if _i(x.get("step"), cut + 1) <= cut],
-          [x for x in rep.get("hands", []) if _i(x.get("step"), cut + 1) <= cut], bad)
-    _same(lab, f"rr_track before {cut}", r29.track_prefix(ref.get("rr_track", []), cut),
-          r29.track_prefix(rep.get("rr_track", []), cut), bad)
+        if s == "lhf_exec" and fill:
+            continue                                  # a fill: no lhf_exec record through the cut (f_activity)
+        _same(lab, f"{s} before {cut}", [x for x in ref[s] if x["step"] < cut], [x for x in rep[s] if x["step"] < cut],
+              bad)
+    _same(lab, f"hand rows through {cut}", [x for x in ref["hands"] if x["step"] <= cut],
+          [x for x in rep["hands"] if x["step"] <= cut], bad)
+    _same(lab, f"rr_track before {cut}", r29.track_prefix(ref["rr_track"], cut), r29.track_prefix(rep["rr_track"], cut),
+          bad)
     bad += shop_failures(lab, ref, rep, cut)
     if fill:
         bad += f_activity(lab, rep, cut)
-    row = next((r for r in rep.get("lh_log", []) if _i(r.get("step")) == cut and not r29.is_aside(r)), None)
-    if row is None:
-        cutbad.append(f"{lab}: no replay lh_log row at the cut {cut}")
+    rows = [r for r in rep["lh_log"] if r["step"] == cut and not r29.is_aside(r)]
+    if len(rows) != 1:
+        cutbad.append(f"{lab}: {len(rows)} replay lh_log rows at the cut {cut}, not one")
     else:
-        fields = CUT_FIELDS + tuple(k for k in r29.LHF_ROW_KEYS if k in term)
+        row = rows[0]
+        fields = CUT_FIELDS + tuple(k for k in r29.LHF_ROW_KEYS if k in term or k in row)
         diff = [f for f in fields if canonical(term.get(f)) != canonical(row.get(f))]
         if diff:
             cutbad.append(f"{lab}: the cut row differs from the archived terminal candidate in {diff}")
     return bad, cutbad
+
+
+PREFIX_STEP_STREAMS = (*STEP_STREAMS, "hands", "rr_track")
+
+
+def step_failures(lab: str, ref: dict, rep: dict, fill: bool) -> list[str]:
+    """Prefix mode reads steps: every stream the cut reads by step is a list on both sides (lhf_exec on a played
+    reference; on a fill, the replay's lhf_exec when present), every row of it carries an integer step on both sides
+    (the archive records one on all of them), and every blind row has integer entry and end steps."""
+    bad = []
+    for s in PREFIX_STEP_STREAMS:
+        sides = (("reference", ref), ("replay", rep))
+        if s == "lhf_exec" and fill:
+            sides = (("replay", rep),) if "lhf_exec" in rep else ()
+        for side, g in sides:
+            xs = g.get(s)
+            if not isinstance(xs, list):
+                bad.append(f"{lab}: the {side} lacks the {s} stream")
+            elif n := sum(not r29.is_int(x.get("step")) for x in xs):
+                bad.append(f"{lab}: {n} {side} {s} rows without an integer step")
+    for side, g in (("reference", ref), ("replay", rep)):
+        if n := sum(not (r29.is_int(b.get("entry_step")) and r29.is_int(b.get("end_step"))) for b in g.get("blinds", [])):
+            bad.append(f"{lab}: {n} {side} blind rows without integer entry and end steps")
+    return bad
 
 
 def shop_failures(lab: str, ref: dict, rep: dict, cut: int) -> list[str]:
