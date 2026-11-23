@@ -86,3 +86,19 @@ Left alone and not on the list: the prunable worktree under `/tmp/claude-1000/..
 
 Disk at this step (Linux, `scripts/disk_report.py` on the home): total 27.96 GB, `jobs/` 12.48 GB, `archive/`
 2.01 GB, 138.1 GB free of 501.8 GB.
+
+## Removals done (23 Nov 2026, about 22:45 SGT, on Agam's approval)
+
+Agam approved the removal request as written. Checked first: every Linux worktree clean (`git status --porcelain`
+empty) with its head on origin; `archive/round30/sha256.txt` passed `sha256sum -c` on Linux and Mac
+`archive/round30/sha256.txt` passed `shasum -a 256 -c` on the Mac.
+
+- Linux: `git worktree remove --force` on `jobs/round30/run`, `jobs/round30/checker`, and the seven worktrees
+  `round30-trackD`, `round30-trackS`, `t3-2ea02a7f-fbf73408ad0ca5ba`, `t3-437c7532-4a9418a3cfa723ea`,
+  `t3-43a467e1-15e31a760945a06b`, `t3-017d596b-ac33f44f61464eb1`, `t3-e074621f-d0730a5cff2dcec0` (branches kept);
+  `rm -rf jobs/round30/{out,from_mac,check,crash}`; `jobs/round30/` removed. Free space on the home 116 GB -> 153 GB.
+- Mac: `jobs/round30/run` was an APFS clone with its own `.git` (not a registered worktree, so the table's
+  "git worktree" label was wrong); clean, head d75ca286b on origin; removed with `rm -rf`. Then
+  `jobs/round30/{check,crash,out}`, `jobs/round30/stageA.sh`, `jobs/round30/` and `/tmp/round30_rescan/`. Mac free
+  space 600 GiB.
+- Not touched: the `round30-notes` worktree (branch round30) and everything under `archive/` and `~/balatro_backup/`.
