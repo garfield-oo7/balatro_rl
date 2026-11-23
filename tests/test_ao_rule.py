@@ -20,7 +20,7 @@ LEGACY = {"A", "B", "C", "D", "C2", "D2", "E2", "C2s", "C3", "AS", "AM", "AR", "
 
 # Route constants that must keep existing (a rename must not drop them from the scan below).
 PINNED_ROUTES = ("SHOP20_ARMS", "SHOP21_ARMS", "SHOP22_ARMS", "SHOP25_ARMS", "ROUND27_ARMS", "ROUND28_ARMS",
-                 "ROUND29_ARMS", "ROUND29_ROUTE_ARMS")
+                 "ROUND29_ARMS", "ROUND29_ROUTE_ARMS", "ROUND30_ARMS", "ROUND30_ROUTE_ARMS")
 
 
 def _flatten(v) -> list[str]:
@@ -40,6 +40,7 @@ def route_arms() -> dict[str, list[str]]:
     import round27_record
     import round28_check
     import round29_check
+    import round30_check
     import rust_shop_panel
     import shop20_check
     import shop21_record
@@ -55,6 +56,8 @@ def route_arms() -> dict[str, list[str]]:
         "round28_check.CTRL/TREAT": [round28_check.CTRL, round28_check.TREAT],
         "round29_check.CTRL/TREAT/R27_CTRL": [round29_check.CTRL, round29_check.TREAT, round29_check.R27_CTRL],
         "rust_shop_panel.ROUND29_A_LIST": list(rust_shop_panel.ROUND29_A_LIST),
+        "round30_check.CTRL/TREAT/R29_CTRL": [round30_check.CTRL, round30_check.TREAT, round30_check.R29_CTRL],
+        "rust_shop_panel.ROUND30_A_LIST": list(rust_shop_panel.ROUND30_A_LIST),
         "shop20_check.ARMS": list(shop20_check.ARMS),
         "shop21_record.ARMS": list(shop21_record.ARMS),
         "shop25_check.RR_ARMS": list(shop25_check.RR_ARMS),

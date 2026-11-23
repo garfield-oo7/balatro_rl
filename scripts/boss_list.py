@@ -132,6 +132,39 @@ def boss_list(deal: int) -> list[str]:
     return e
 
 
+ROOT = Path(__file__).resolve().parents[1]
+ROUND30_LIST = ROOT / "notes" / "decisions" / "rust_port" / "round30" / "boss_list_983000_985999.tsv"
+ROUND30_RANGE = (983000, 985999)
+ROUND30_LIST_SHA256 = "c2986f764575d000828b075ab52cc55ce771706be8b23b19deaeb6b8ba740b3f"  # round30_plan.md section 6
+
+
+def read_list(path) -> dict[int, list[str]]:
+    """{deal: [Ante 1-8 boss]} of a list TSV written by --out (deal, ante, boss, gated)."""
+    out: dict[int, list[str]] = {}
+    for r in csv.DictReader(open(path), delimiter="\t"):
+        out.setdefault(int(r["deal"]), []).append(r["boss"])
+    return out
+
+
+_CACHE: dict[int, list[str]] = {}
+
+
+def cached(deal: int) -> list[str]:
+    """The Round 30 boss list of `deal`: the committed, pinned 983000-985999 list (round30_plan.md section 6) for that
+    block, else both methods once per process. A list file that is not the pin raises (fail closed)."""
+    import hashlib
+    d = int(deal)
+    if d not in _CACHE:
+        if ROUND30_RANGE[0] <= d <= ROUND30_RANGE[1]:
+            got = hashlib.sha256(ROUND30_LIST.read_bytes()).hexdigest()
+            if not ROUND30_LIST_SHA256 or got != ROUND30_LIST_SHA256:
+                raise RuntimeError(f"{ROUND30_LIST}: sha256 {got} is not the pinned {ROUND30_LIST_SHA256!r}")
+            _CACHE.update(read_list(ROUND30_LIST))
+        else:
+            _CACHE[d] = boss_list(d)
+    return _CACHE[d]
+
+
 def recorded_bosses(paths) -> dict[tuple[int, int], set[str]]:
     """(deal, ante) -> the Boss keys recorded in blinds.csv(.gz) files (game-state slot and ante)."""
     rec: dict[tuple[int, int], set[str]] = {}
@@ -145,16 +178,25 @@ def recorded_bosses(paths) -> dict[tuple[int, int], set[str]]:
     return rec
 
 
-def agreement(lists: dict[int, list[str]], rec: dict[tuple[int, int], set[str]]) -> dict[str, int]:
-    """Recorded (deal, ante) Boss pairs that agree with the list, disagree, or carry two keys (report only)."""
+def agreement(lists: dict[int, list[str]], rec: dict[tuple[int, int], set[str]],
+              substitutions: dict[tuple[int, int], tuple[str, str]] | None = None) -> dict[str, int]:
+    """Recorded (deal, ante) Boss pairs that agree with the list, disagree, or carry two keys (report only).
+    `substitutions` (Round 30, section 6): {(deal, ante): (original, selected)} of verified DC rerolls; a recorded
+    Boss equal to a verified substitution's selected boss whose original is the list's entry counts as `substituted`,
+    not as a disagreement (the key appears only when substitutions are given)."""
     out = {"pairs": 0, "agree": 0, "disagree": 0, "multi": 0, "unlisted": 0}
+    if substitutions is not None:
+        out["substituted"] = 0
     for (d, a), keys in rec.items():
         out["pairs"] += 1
         out["multi"] += len(keys) > 1
+        sub = (substitutions or {}).get((d, a))
         if d not in lists or not 1 <= a <= len(lists[d]):
             out["unlisted"] += 1
         elif keys == {lists[d][a - 1]}:
             out["agree"] += 1
+        elif sub is not None and sub[0] == lists[d][a - 1] and keys == {sub[1]}:
+            out["substituted"] += 1
         else:
             out["disagree"] += 1
     return out

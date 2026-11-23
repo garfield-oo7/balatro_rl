@@ -47,7 +47,8 @@ def list_pairs(out: Path, data: dict, list_file: Path | None = None) -> dict | N
     """A list output (results.json `seed_offset` None): the expected (copy, arm, deal) pairs from the pinned manifest's
     verified lists equal the results' pairs and the checkpoints' pairs exactly, multiplicity included; the manifest's
     list hash equals its lists and the results' `deal_list_sha256`; `list_file` (the committed list) hashes to the
-    manifest's `file_sha256` and parses to its lists. A Round 29 output (manifest tag `round29`) needs `list_file`.
+    manifest's `file_sha256` and parses to its lists. A Round 29 or Round 30 output (manifest tag `round29`, `round30`)
+    needs `list_file`.
     Returns the raw-list evidence finalized.json keeps ({file_sha256, list_sha256, pairs}), None without a file."""
     import hashlib
     from collections import Counter
@@ -64,8 +65,9 @@ def list_pairs(out: Path, data: dict, list_file: Path | None = None) -> dict | N
     if sha != deals.get("list_sha256") or sha != data.get("deal_list_sha256"):
         raise SystemExit(f"{label}: the lists hash {sha}, manifest {deals.get('list_sha256')}, results "
                          f"{data.get('deal_list_sha256')}")
-    if list_file is None and "round29" in man:
-        raise SystemExit(f"{label}: a Round 29 list output is finalized with its committed list (--list FILE)")
+    if list_file is None and ("round29" in man or "round30" in man):
+        raise SystemExit(f"{label}: a Round {29 if 'round29' in man else 30} list output is finalized with its committed "
+                         f"list (--list FILE)")
     if list_file is not None:
         raw = Path(list_file).read_bytes()
         if hashlib.sha256(raw).hexdigest() != deals.get("file_sha256"):

@@ -83,6 +83,8 @@ class HandEventWrapper(gym.Wrapper):
         self.seed = None
         self.record_step = False                     # Round 29 routes: each event gets its pre-action engine step
         self.n_steps = 0                             # every env.step since reset (the play loop's `steps`)
+        self.exec_log: list[dict] | None = None      # Round 30 routes: every executed action (a list per game)
+        self.exec_label = ""                         # the rule label of the next step (rust_scripted_shop._exec_label)
 
     def action_masks(self):
         return self.env.action_masks()
@@ -95,6 +97,8 @@ class HandEventWrapper(gym.Wrapper):
     def step(self, action):
         from balatro_wrappers import run_wrapper_of
         rw = run_wrapper_of(self.env)
+        if self.exec_log is not None:                # Round 30 (plan 3.6): the executed-action stream
+            self.exec_log.append(exec_row(rw, int(action), self.seed, self.n_steps, self.exec_label))
         if rw._phase() == "selecting_hand":  # noqa: SLF001
             table = rw.action_table
             fa = table[int(action)] if int(action) < len(table) else None
@@ -111,6 +115,32 @@ class HandEventWrapper(gym.Wrapper):
                                     **({"step": self.n_steps} if self.record_step else {})})
         self.n_steps += 1
         return self.env.step(action)
+
+
+SKIP_BLIND, REDEEM_VOUCHER = 3, 12
+EXEC_KEYS = ("seed", "step", "phase", "type", "entity", "cards", "rule", "scripted", "key")
+
+
+def exec_row(rw, action: int, seed, step: int, label: str) -> dict:
+    """Round 30 (plan 3.6): one executed action before it is stepped: pre-action step, phase, the table entry (type,
+    entity, cards), the rule label (empty: the network; `scripted` marks AO / RR / DC steps), and for a RedeemVoucher
+    the voucher's key, for a SkipBlind the skipped blind's tag."""
+    table = rw.action_table
+    fa = table[action] if action < len(table) else None
+    t = -1 if fa is None else int(fa.action_type)
+    key = ""
+    if t == REDEEM_VOUCHER and fa.entity_target is not None:
+        vs = list(rw.cache.game.shop_vouchers)
+        e = int(fa.entity_target)
+        key = getattr(vs[e], "key", "") or getattr(vs[e], "center_key", "") if e < len(vs) else ""
+    elif t == SKIP_BLIND:                               # the skipped blind's tag (3.6)
+        import rust_shop_state as rs3
+        d = rs3.snapshot_of(rw.cache).d
+        key = str((d["round_resets"].get("blind_tags") or {}).get(d["game"]["blind_on_deck"]) or "")
+    return {"seed": seed, "step": step, "phase": rw._phase(), "type": t,  # noqa: SLF001
+            "entity": None if fa is None else fa.entity_target,
+            "cards": None if fa is None or fa.card_target is None else list(fa.card_target),
+            "rule": label, "scripted": int(bool(rw.scripted)), "key": key}
 
 
 def agent_row(agent: str) -> tuple[str, dict]:
@@ -140,8 +170,11 @@ RR_STREAMS = ("rr_log", "rr_track")                     # shop25 RR only (writte
 B1_STREAMS = ("b1_log", "b1_track")                     # Round 28 B1 only (written for the b1-flag arms alone)
 S26_STREAMS = ("s26_exits", "ao2_log", "k_log")         # shop26 Stage B only (written for the s26-flag arms alone)
 LHF_STREAMS = ("lhf_exec",)                             # Round 29 LHF only: the executed action at every F-blind step
+R30_STREAMS = ("dc_entries", "dc_exec")                 # Round 30 routes, both arms: visit entries, executed actions
+DC_STREAMS = ("dc_log",)                                # Round 30 DC only: purchase, reroll, Retcon, diagnostic, gates
 STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
-           *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS)
+           *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS,
+           *R30_STREAMS, *DC_STREAMS)
 
 
 def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
@@ -154,7 +187,9 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
             *(OH_STREAMS if rss.ARMS[arm].get("oh") else ()), *(OWNER_STREAMS if owner_arm(arm) else ()),
             *(RAO_STREAMS if rss.ARMS[arm].get("rao") else ()), *(RB_STREAMS if rss.ARMS[arm].get("rb") else ()),
             *(RR_STREAMS if rss.rr_arm(arm) else ()), *(S26_STREAMS if rss.ARMS[arm].get("s26") else ()),
-            *(B1_STREAMS if rss.b1_arm(arm) else ()), *(LHF_STREAMS if rss.lhf_arm(arm) else ()))
+            *(B1_STREAMS if rss.b1_arm(arm) else ()), *(LHF_STREAMS if rss.lhf_arm(arm) else ()),
+            *(R30_STREAMS if (rss.dc_arm(arm) or rss.round30_admission() is not None) else ()),
+            *(DC_STREAMS if rss.dc_arm(arm) else ()))
 
 
 def owner_arm(arm: str) -> bool:
@@ -252,6 +287,9 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if rss.lhf_arm(arm):                                                 # Round 29 LHF: its block + the module hash
         import lhf_rule
         out["lhf"] = lhf_rule.config(*rss.ARMS[arm]["lh_var"][:2])
+    if rss.dc_arm(arm):                                                  # Round 30 DC: its block + the module hash
+        import dc_rule
+        out["dc"] = dc_rule.config()
     if rss.ARMS[arm].get("aov"):                                         # shop19 AOV (flag on only)
         import voucher_rule as vr
         out["aov"] = vr.CONFIG
@@ -329,6 +367,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         import replacement_rule as rao
         if rao.B1_ACTIVE != rao.B1_CONFIG:
             raise SystemExit(f"{agent} {arm}: replacement_rule.B1_ACTIVE {rao.B1_ACTIVE} is not the frozen B1")
+    for seed in deals:                                  # Round 30 r1 finding 8: every deal admitted before any cached
+        rss.admit_deal(seed, arm, agent)                # row is accepted or the engine resets one
     import obs_version as ov
     v2 = flags.get("obs_version", "v1") != "v1"
     if rss.ARMS[arm].get("lh") == 2 and not v2:         # shop09 plan 3: LH v2 runs on obs v2 only (shop11: by flag)
@@ -337,7 +377,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         ov.name_matches_provenance(agent, ident)
     done: dict[int, dict] = {}
     path = None
-    r29_steps = rss.round29_admission() is not None      # Round 29 routes: hand events carry their step (plan section 5)
+    r29_steps = rss.round29_admission() is not None or rss.round30_admission() is not None   # Round 29 / 30 routes:
+    #                                                      hand events carry their step (Round 29 section 5, Round 30 5.3)
     if ckpt:
         path = Path(ckpt) / f"{agent}_{arm}{tag}.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -395,6 +436,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     rec = BlindRecorder(CrashCaptureWrapper(base_env, source=f"rust_shop_panel {agent} {arm}"))
     env = HandEventWrapper(rec)
     env.record_step = r29_steps                          # Round 29 (plan section 5): hand events carry their step
+    r30 = "dc_exec" in arm_streams(arm, flags)           # Round 30 routes: the executed-action stream (plan 3.6)
     ctrl = rss.ShopController(arm, rss.Thresholds(**th), agent=agent)
     rows, events, hand_events, offers = [], [], [], []
     extra: dict[str, list] = {k: [] for k in arm_streams(arm, flags)}
@@ -412,7 +454,10 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         t1, ev = time.perf_counter(), []
         of = [] if offer_log else None
         env.events = []
+        env.exec_log = [] if r30 else None
         row = rss.play_seed(env, model, ctrl, seed, ev, offer_log=of)
+        if r30:
+            row["dc_exec"] = env.exec_log
         side = row.pop("s26_side", None)
         if side_dir is not None and side is not None and (side["snapshots"] or side["labels"]):   # written before the line
             import gzip
@@ -467,7 +512,7 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS)}}
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS, *R30_STREAMS, *DC_STREAMS)}}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):
@@ -772,21 +817,41 @@ def main() -> None:
                        ("verdict", "the Stage B readout with verdict HELPS (the panel route)")):
         p.add_argument(f"--round29-{name}", default=None, help=f"Round 29: {what}")
         p.add_argument(f"--round29-{name}-sha256", default=None, help=f"Round 29: the logged sha256 of --round29-{name}")
+    p.add_argument("--round30-production", choices=("smoke", "A", "B"), default=None, help="Round 30: the smoke "
+                   "(committed smoke list, Mac and Linux), Stage A (committed lists on the Mac, after the smoke receipt) "
+                   "or a Stage B chunk (the sizing record, the chunk schedule, the chunk's control or treatment list)")
+    p.add_argument("--round30-head", default=None, help="Round 30: the frozen build head; puts the run on the Round 30 "
+                   "route (strict manifest, counts and timing only)")
+    for name, what in (("receipt", "a round30_check gate receipt"), ("sizing", "the Stage A sizing record"),
+                       ("schedule", "the Stage B chunk schedule (chunks.tsv from round30_check schedule)"),
+                       ("approval", "the council's logged confirmation of N_off in the council region"),
+                       ("amendment", "the dated 7.6 (ii) amendment of a two-block schedule"),
+                       ("reassignment", "a Stage B chunk's logged reassignment record"),
+                       ("verdict", "the Stage B readout with verdict HELPS (the panel route)")):
+        p.add_argument(f"--round30-{name}", default=None, help=f"Round 30: {what}")
+        p.add_argument(f"--round30-{name}-sha256", default=None, help=f"Round 30: the logged sha256 of --round30-{name}")
     args = p.parse_args()
     import rust_scripted_shop as rss
+    if rss.ROUND30_ADMISSION_ENV in os.environ:        # Round 30: the admission comes from round30_precheck only
+        raise SystemExit(f"{rss.ROUND30_ADMISSION_ENV} is set in the environment; only the Round 30 precheck sets it")
     if rss.ROUND28_ADMISSION_ENV in os.environ:        # Round 28: the admission comes from round28_precheck only
         raise SystemExit(f"{rss.ROUND28_ADMISSION_ENV} is set in the environment; only the Round 28 precheck sets it")
     if rss.ROUND29_ADMISSION_ENV in os.environ:        # Round 29: the admission comes from round29_precheck only
         raise SystemExit(f"{rss.ROUND29_ADMISSION_ENV} is set in the environment; only the Round 29 precheck sets it")
-    r29 = any(getattr(args, k) for k in ROUND29_FLAGS)
-    r28 = not r29 and bool(args.round28_production or args.round28_head or args.round28_sizing or args.sizing_sha256 or
+    r30 = any(getattr(args, k) for k in ROUND30_FLAGS)
+    if r30 and any(getattr(args, k) for k in ROUND29_FLAGS):
+        raise SystemExit("Round 30: --round30-production is mutually exclusive with the Round 29 flags")
+    r29 = not r30 and any(getattr(args, k) for k in ROUND29_FLAGS)
+    r28 = not (r29 or r30) and bool(args.round28_production or args.round28_head or args.round28_sizing or args.sizing_sha256 or
                            args.round28_verdict or args.verdict_sha256 or args.round28_receipt or args.receipt_sha256 or
                            args.round28_amendment or args.amendment_sha256)
-    r27 = not (r28 or r29) and bool(args.round27_production or args.lh_deal_list or args.round27_head or
+    r27 = not (r28 or r29 or r30) and bool(args.round27_production or args.lh_deal_list or args.round27_head or
                                     args.list_sha256)
-    if not r29 and any(rss.lhf_arm(a) for a in args.arms):
+    if not r30 and any(rss.dc_arm(a) for a in args.arms):
+        raise SystemExit("Round 30: LHF2RR78DCAOa4 plays only on a Round 30 route (--round30-head)")
+    if not (r29 or r30) and any(rss.lhf_arm(a) for a in args.arms):
         raise SystemExit("Round 29: LHF2RR78AOa4 plays only on a Round 29 route (--round29-head)")
-    lh_lists = round29_precheck(args) if r29 else round28_precheck(args) if r28 else round27_precheck(args) if r27 \
+    lh_lists = round30_precheck(args) if r30 else round29_precheck(args) if r29 else round28_precheck(args) if r28 else round27_precheck(args) if r27 \
         else None
     lists = read_deal_list(args.deal_list, args.agents) if args.deal_list else None
     s26_run = bool(lists) or any(rss.ARMS[a].get("s26") for a in args.arms)
@@ -864,11 +929,13 @@ def main() -> None:
         pin_manifest(Path(args.out), args, lists)       # shop26: a restart must match the first start exactly
     if r29:                                            # Round 29: host, wheel, models, thresholds, out state
         round29_launch_check(Path(args.out), args, th)
-    if r28 or r29:                                     # Round 28 / 29: each (copy, arm, deal) as a worker checks it
+    if r30:                                            # Round 30: the same, Stage A on the Mac
+        round30_launch_check(Path(args.out), args, th)
+    if r28 or r29 or r30:                              # Round 28 / 29 / 30: each (copy, arm, deal) as a worker checks it
         for agent, arm, n, offset, _ in jobs:
             for s in (offset if isinstance(offset, tuple) else range(offset, offset + n)):
                 rss.check_deal(s, arm, agent)
-        (round29_manifest if r29 else round28_manifest)(Path(args.out), args, lh_lists)
+        (round30_manifest if r30 else round29_manifest if r29 else round28_manifest)(Path(args.out), args, lh_lists)
     if r27:
         round27_manifest(Path(args.out), args, lh_lists)
     ckpt = str(Path(args.out) / "ckpt") if args.out else None
@@ -886,7 +953,7 @@ def main() -> None:
         for res in results:
             print(json.dumps(s26.sealed_summary(res)))
         return
-    if r27 or r28 or r29:                              # Round 27 / 28 / 29 (no interim looks): counts and timing only
+    if r27 or r28 or r29 or r30:                       # Round 27 / 28 / 29 / 30 (no interim looks): counts and timing only
         print(f"thresholds {th}; " + (f"lh deal list {args.lh_deal_list} " + ", ".join(
             f"{a} {len(v)} deals" for a, v in lh_lists.items()) if lh_lists else
             f"seeds {args.seed_offset}..{args.seed_offset + args.seeds - 1}"))
@@ -1603,6 +1670,403 @@ def round28_manifest(out: Path, args, lists: dict | None) -> None:
                                       "verdict_sha256": args.verdict_sha256 or "", "receipt_sha256": args.receipt_sha256
                                       or "", "amendment_sha256": args.amendment_sha256 or ""}}
     round27_manifest(out, args, lists, want_head=args.round28_head, tag=tag, label="Round 28",
+                     file_sha256=args.list_sha256 if lists else None)
+
+
+ROUND30_FLAGS = ("round30_production", "round30_head", *(f"round30_{x}{s}" for x in (
+    "receipt", "sizing", "schedule", "approval", "amendment", "reassignment", "verdict") for s in ("", "_sha256")))
+ROUND30_AGENTS = ROUND28_AGENTS                          # the frozen copies (plan section 2)
+ROUND30_RECEIPT_TOOL, ROUND30_SIZING_TOOL = "round30_check receipt", "round30_check sizing"
+ROUND30_VERDICT_TOOL, ROUND30_APPROVAL_KEY = "round30_check stageB", "round30_stageB_N_off"
+ROUND30_REASSIGN_TOOL, ROUND30_AMENDMENT_TOOL = "round30 reassignment", "round30 amendment 7.6 (ii)"
+ROUND30_N_STEP, ROUND30_N_MIN, ROUND30_N_LAUNCH, ROUND30_N_MAX = 50, 400, 1200, 2440
+ROUND30_BLOCK_OFFERED = 1220                            # offered deals of 983000-985999 on the F1 list (8.1)
+ROUND30_STOPS = ("S1", "S2", "S3")
+ROUND30_REGIONS = ("launch", "council")
+ROUND30_STAGE_A_MACHINE = "mac"                         # section 7: Stage A on the Mac
+ROUND30_CRASH_MARKER = "round30_crash_dir.json"         # A1.6: the run's own BALATRO_CRASH_DIR, bound by this file
+# The frozen lists (plan section 7; round30_check.py lists on the pinned Round 29 archive and the F1 list, committed
+# under notes/decisions/rust_port/round30/lists/): a smoke or Stage A launch plays one of these exact files.
+ROUND30_LIST_DIR = "notes/decisions/rust_port/round30/lists"
+ROUND30_LISTS = {"smoke": {"smoke.txt": "a37551d5fb3a1fd306d345a04a2e03d98ea3c477931e104d059a590fb1a40513",
+                           "smoke_ext.txt": "f2d0e54a0e5f1fe549c7dd82549a5eb8e371bf4615e5bacd1e71cf60a27261c7"},
+                 "A": {"stageA_treatment.txt": "1c30da66742507ce80c5b45010114e635f53862132adf856bdba253f9eba029d",
+                       "stageA_skip.txt": "fcf42423b8677607d632d03434560da560314133ec944e103292e3e072b8cf6a",
+                       "stageA_rerun.txt": "1c0ee68cc1fc2cac84baedcf4b21b36da1afa7eeb5e718bb2b437b9c60f4f258"}}
+ROUND30_A_LIST = {"LHF2RR78DCAOa4": ("stageA_treatment.txt", "stageA_skip.txt"), "LHF2RR78AOa4": ("stageA_rerun.txt",)}
+
+
+def round30_doc(path: str | None, sha: str | None, what: str) -> dict:
+    """A committed Round 30 JSON record whose bytes hash to the logged sha256 (else SystemExit)."""
+    import hashlib
+    if not (path and sha):
+        raise SystemExit(f"Round 30: {what} needs the file and its logged sha256")
+    raw = Path(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != sha:
+        raise SystemExit(f"Round 30: {path}: sha256 {hashlib.sha256(raw).hexdigest()} is not the logged {sha}")
+    return json.loads(raw)
+
+
+def round30_receipt(path: str | None, sha: str | None, gate: str, head: str | None, need: tuple = (), **binds) -> dict:
+    """A round30_check gate receipt (written only on that gate's PASS) whose bytes hash to the logged sha256, for
+    `gate` at build head `head`, binding each of `binds` and naming every key of `need`; else SystemExit."""
+    doc = round30_doc(path, sha, f"the {gate} receipt")
+    got = doc.get("binds") or {}
+    bad = [k for k, v in binds.items() if got.get(k) != v] + [k for k in need if not got.get(k)]
+    if doc.get("tool") != ROUND30_RECEIPT_TOOL or doc.get("gate") != gate or doc.get("status") != "PASS" or \
+            not head or doc.get("build_head") != head or bad:
+        raise SystemExit(f"Round 30: {path} is not a PASS {gate} receipt at build head {head} binding {binds} "
+                         f"(tool {doc.get('tool')!r}, gate {doc.get('gate')!r}, status {doc.get('status')!r}, head "
+                         f"{doc.get('build_head')!r}, unbound {bad})")
+    return doc
+
+
+def round30_n_off(sz: dict, head: str | None) -> tuple[int, str]:
+    """(N_off, region) of a passed Stage A sizing record bound to the build (7.6): tool, PASS, `go`, S1-S3 clear, the
+    region launch or council, N_off a multiple of 50 in 400-2,440 (at most 1,200 in the launch region); else
+    SystemExit."""
+    n, stops, region = sz.get("N_off"), sz.get("stop_rules") or {}, sz.get("region")
+    ok = sz.get("tool") == ROUND30_SIZING_TOOL and sz.get("status") == "PASS" and sz.get("go") is True and \
+        sz.get("build_head") == head and sorted(stops) == list(ROUND30_STOPS) and \
+        all(v is False for v in stops.values()) and region in ROUND30_REGIONS and isinstance(n, int) and \
+        not isinstance(n, bool) and ROUND30_N_MIN <= n <= ROUND30_N_MAX and n % ROUND30_N_STEP == 0 and \
+        (region == "council" or n <= ROUND30_N_LAUNCH)
+    if not ok:
+        raise SystemExit(f"Round 30: not a passed Stage A sizing record at build head {head} with S1-S3 clear, a launch "
+                         f"or council region and N_off a multiple of {ROUND30_N_STEP} in {ROUND30_N_MIN}-"
+                         f"{ROUND30_N_MAX} (tool {sz.get('tool')!r}, status {sz.get('status')!r}, go {sz.get('go')!r}, "
+                         f"head {sz.get('build_head')!r}, stops {stops}, region {region!r}, N_off {n!r})")
+    return n, region
+
+
+def round30_parse_schedule(raw: bytes) -> tuple[dict, list[dict]]:
+    """chunks.tsv of `round30_check schedule`: '# key value' binding lines (sizing_sha256, amendment_sha256 or '-',
+    N_off), then the header chunk, block, machine, offered, screen and one row per chunk (deals space-separated,
+    '-' for none)."""
+    meta, rows = {}, []
+    lines = raw.decode().splitlines()
+    body = [x for x in lines if x.strip() and not x.startswith("#")]
+    for x in lines:
+        if x.startswith("# "):
+            k, _, v = x[2:].partition(" ")
+            meta[k] = v.strip()
+    if not body or body[0].split("\t") != ["chunk", "block", "machine", "offered", "screen"]:
+        raise SystemExit("Round 30: the schedule's header must be chunk, block, machine, offered, screen")
+    for i, x in enumerate(body[1:]):
+        c, b, m, off, scr = x.split("\t")
+        if int(c) != i or m not in ("mac", "linux") or b not in ("983000", "953000"):
+            raise SystemExit(f"Round 30: schedule row {i} is not chunk {i} in block 983000|953000 on mac|linux")
+        rows.append({"chunk": i, "block": int(b), "machine": m, "offered": [int(d) for d in off.split()],
+                     "screen": [] if scr == "-" else [int(d) for d in scr.split()]})
+    return meta, rows
+
+
+def round30_schedule(path: str | None, sha: str | None, n_off: int, sizing_sha: str | None,
+                     amendment_sha: str | None) -> list[dict]:
+    """The hashed chunk schedule, bound to the sizing record (and on a two-block schedule to the amendment), holding
+    exactly N_off offered deals; else SystemExit. round30_check verifies the deals against the F1 lists and hash rules."""
+    import hashlib
+    if not (path and sha):
+        raise SystemExit("Round 30 Stage B: the chunk schedule needs the file and its logged sha256")
+    raw = Path(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != sha:
+        raise SystemExit(f"Round 30: {path}: sha256 {hashlib.sha256(raw).hexdigest()} is not the logged {sha}")
+    meta, rows = round30_parse_schedule(raw)
+    two = n_off > ROUND30_BLOCK_OFFERED
+    if meta.get("sizing_sha256") != sizing_sha or meta.get("N_off") != str(n_off) or \
+            meta.get("amendment_sha256") != (amendment_sha if two else "-"):
+        raise SystemExit(f"Round 30: {path} does not bind this sizing record, N_off {n_off} and "
+                         f"{'the amendment' if two else 'no amendment'} ({meta})")
+    if sum(len(r["offered"]) for r in rows) != n_off or (not two and any(r["block"] != 983000 for r in rows)):
+        raise SystemExit(f"Round 30: {path} does not schedule exactly N_off = {n_off} offered deals in its blocks")
+    return rows
+
+
+def round30_exact_schedule(rows: list[dict], n_off: int, sz: dict, args) -> None:
+    """Review r1 finding 5, at the launch boundary: the schedule's chunks are exactly the ones the pinned F1 lists and
+    the hash rules give for N_off (round30_schedule, which imports no dc_rule); on a two-block schedule every check on
+    the dated amendment's own evidence passes (complete second F1 and boss lists, the two-machine block check, the 25%
+    offer floor and N_off - 1,220 offered deals, the exact schedule's body hash, M and T). Else SystemExit."""
+    import round30_schedule as rs30
+    try:
+        L1, L2 = rs30.f1_list(rs30.F1_B), None
+        if n_off > ROUND30_BLOCK_OFFERED:
+            am = round30_doc(args.round30_amendment, args.round30_amendment_sha256, "a two-block Stage B schedule")
+            bad, L2, _ = rs30.two_block_failures(am, n_off, sz.get("inputs") or {}, L1,
+                                                 Path(args.round30_amendment).parent)
+            if bad:
+                raise SystemExit(f"Round 30: the 7.6 (ii) amendment's checks fail: {'; '.join(bad[:5])}")
+        bad = rs30.schedule_failures(rows, n_off, L1, L2)
+    except rs30.Refused as e:
+        raise SystemExit(f"Round 30: the schedule cannot be rebuilt ({e})") from None
+    if bad:
+        raise SystemExit(f"Round 30: the chunk schedule is not the exact schedule of N_off {n_off}: {'; '.join(bad[:3])}")
+
+
+def round30_host(row: dict, head: str | None, sizing_sha: str | None, schedule_sha: str | None, path,
+                 sha: str | None) -> tuple[str, str]:
+    """A Stage B chunk's machine and the sha256 of its reassignment record ('' for none), as Round 29's: one whole
+    unstarted chunk moved to the other machine by a logged, dated record bound to the schedule, build and sizing."""
+    import re
+    if not (path or sha):
+        return row["machine"], ""
+    doc = round30_doc(path, sha, f"chunk {row['chunk']}'s reassignment record")
+    want = {"tool": ROUND30_REASSIGN_TOOL, "schedule_sha256": schedule_sha, "build_head": head,
+            "sizing_sha256": sizing_sha, "chunk": row["chunk"], "from": row["machine"], "prior_launches": []}
+    bad = sorted(k for k, v in want.items() if doc.get(k) != v or v in (None, ""))
+    bad += [k for k, ok in (("unstarted", doc.get("unstarted") is True),
+                            ("to", doc.get("to") in ("mac", "linux") and doc.get("to") != doc.get("from")),
+                            ("logged", bool(re.match(r"\d{4}-\d{2}-\d{2}", str(doc.get("logged") or ""))))) if not ok]
+    if bad:
+        raise SystemExit(f"Round 30: {path} is not a reassignment record of unstarted chunk {row['chunk']} (differs "
+                         f"in {bad})")
+    return doc["to"], sha
+
+
+def round30_admission_doc(route: str, arm: str, per: dict, amendment_sha: str = "") -> dict:
+    """The verified admission a Round 30 precheck passes to the workers (its sha256 is the manifest's
+    admission_sha256; round30_check recomputes it)."""
+    return {"route": route, "pairs": {arm: {a: [int(x) for x in v] for a, v in per.items() if v}},
+            **({"amendment_sha256": amendment_sha} if amendment_sha else {})}
+
+
+def round30_precheck(args) -> dict[str, list[int]] | None:
+    """Round 30 (plan section 10, the frozen deal permissions and admission): every Round 30 route fails closed before
+    any game. Verifies the logged build head, the committed list (smoke, Stage A) and gate-artifact hashes (the smoke
+    receipt before Stage A and before the smoke extension; the passed sizing record, the council's confirmation in the
+    council region, the dated amendment on a two-block schedule and the bound chunk schedule before any Stage B job;
+    the chunk-control receipt before a chunk's treatment; the HELPS receipt and readout before the panel), the admitted
+    arm / copy / deal set, then passes the verified admission to the workers in ROUND30_ADMISSION_ENV."""
+    import hashlib
+
+    import rust_scripted_shop as rss
+    if dup := sorted({a for a in args.agents if args.agents.count(a) > 1}):
+        raise SystemExit(f"Round 30: --agents names {dup} more than once")
+    if args.record_from:
+        return round30_record_precheck(args)
+    head = args.round30_head
+    if not (args.out and head):
+        raise SystemExit("Round 30: a run needs --out and --round30-head (the logged build head)")
+    if args.record or args.deal_list or args.expect:
+        raise SystemExit("Round 30: no --record, --deal-list or --expect (the checker reads the outs)")
+    other = [k for k in ("aov_production", "shop20_production", "shop21_production", "shop22_production",
+                         "shop25_production", "round27_production", "round27_head", "round28_production",
+                         "round28_head", "round28_sizing", "sizing_sha256", "round28_verdict", "verdict_sha256",
+                         "round28_receipt", "receipt_sha256", "round28_amendment", "amendment_sha256", *ROUND29_FLAGS)
+             if getattr(args, k)]
+    if other:
+        raise SystemExit(f"Round 30: no other round's route flag ({other}); --round30-production is mutually exclusive")
+    if over := [k for k in SCORER_OVERRIDES if k in os.environ]:
+        raise SystemExit(f"Round 30: a run starts without scorer overrides; unset {over}")
+    if len(args.arms) != 1 or args.arms[0] not in rss.ROUND30_ARMS:
+        raise SystemExit(f"Round 30: one arm per launch, one of {rss.ROUND30_ARMS} (not {args.arms})")
+    arm = args.arms[0]
+    dc = rss.dc_arm(arm)
+    if bad := [a for a in args.agents if a not in ROUND30_AGENTS]:
+        raise SystemExit(f"Round 30: the frozen copies {ROUND30_AGENTS} only, not {bad}")
+    route = args.round30_production or ("panel" if (args.round30_verdict or args.round30_verdict_sha256) else None)
+    if route is None:
+        raise SystemExit("Round 30: name the route: --round30-production smoke|A|B, or the panel's HELPS verdict")
+    stray = {"smoke": ("sizing", "schedule", "approval", "amendment", "verdict", "reassignment"),
+             "A": ("sizing", "schedule", "approval", "amendment", "verdict", "reassignment"),
+             "B": ("verdict",), "panel": ("sizing", "schedule", "approval", "amendment", "reassignment")}[route]
+    if bad := [x for x in stray if getattr(args, f"round30_{x}") or getattr(args, f"round30_{x}_sha256")]:
+        raise SystemExit(f"Round 30 route {route}: {bad} do not belong to it")
+    receipt = lambda gate, need=(), **b: round30_receipt(args.round30_receipt, args.round30_receipt_sha256,  # noqa: E731
+                                                         gate, head, need, **b)
+    lists, amend = None, ""
+    if route != "panel":
+        if not (args.lh_deal_list and args.list_sha256):
+            raise SystemExit(f"Round 30 route {route}: plays a committed list only (--lh-deal-list and --list-sha256)")
+        raw = Path(args.lh_deal_list).read_bytes()      # read once: these bytes are hashed, parsed and sent to workers
+        got = hashlib.sha256(raw).hexdigest()
+        if got != args.list_sha256:
+            raise SystemExit(f"--lh-deal-list {args.lh_deal_list}: sha256 {got} is not the logged {args.list_sha256}")
+        if route in ROUND30_LISTS:                     # smoke and A: one of the frozen lists, by its bytes
+            names = {sha: n for n, sha in ROUND30_LISTS[route].items()}
+            if got not in names or (route == "A" and names[got] not in ROUND30_A_LIST[arm]):
+                raise SystemExit(f"Round 30 route {route}: --lh-deal-list is not a frozen "
+                                 f"{ROUND30_A_LIST[arm] if route == 'A' else 'smoke or smoke extension'} list "
+                                 f"({ROUND30_LIST_DIR}; sha256 {got})")
+        lists = read_deal_list(args.lh_deal_list, args.agents, allow_empty=True, text=raw.decode())
+    elif args.lh_deal_list or args.list_sha256:
+        raise SystemExit("Round 30 panel: the 300-deal range, no list")
+    per = lists if lists is not None else {a: list(range(args.seed_offset, args.seed_offset + args.seeds))
+                                           for a in args.agents}
+    deals = [x for v in per.values() for x in v]
+    if not deals:
+        raise SystemExit("Round 30: no listed game (an empty list completes its chunk after validation; no launch)")
+    if not all(any(lo <= x <= hi for lo, hi in rss.ROUND30_ROUTES[route]) for x in deals):
+        raise SystemExit(f"Round 30 route {route}: deals in {rss.ROUND30_ROUTES[route]} only")
+    if arm not in rss.ROUND30_ROUTE_ARMS[route]:
+        raise SystemExit(f"Round 30 route {route}: arms {rss.ROUND30_ROUTE_ARMS[route]} only")
+    if route == "smoke":                               # the extension only on the admission of uncovered initial outs
+        if args.list_sha256 == ROUND30_LISTS["smoke"]["smoke_ext.txt"]:
+            receipt("smoke-extension", need=("initial_results",), list_sha256=ROUND30_LISTS["smoke"]["smoke.txt"],
+                    extension_sha256=ROUND30_LISTS["smoke"]["smoke_ext.txt"])
+        elif args.round30_receipt or args.round30_receipt_sha256:
+            raise SystemExit("Round 30 smoke: the initial list launches without a receipt")
+    if route == "A":                                   # Stage A requires the passed smoke receipt of the frozen list
+        receipt("smoke", list_sha256=ROUND30_LISTS["smoke"]["smoke.txt"])
+    elif route == "B":
+        sz = round30_doc(args.round30_sizing, args.round30_sizing_sha256, "Stage B (the Stage A sizing record)")
+        n, region = round30_n_off(sz, head)
+        if region == "council":                        # the council confirmed this exact N_off and schedule
+            ap = round30_doc(args.round30_approval, args.round30_approval_sha256, f"N_off = {n} (council region)")
+            if ap.get(ROUND30_APPROVAL_KEY) != n or ap.get("sizing_sha256") != args.round30_sizing_sha256 or \
+                    ap.get("schedule_sha256") != args.round30_schedule_sha256:
+                raise SystemExit(f"Round 30: {args.round30_approval} does not confirm N_off = {n} for this sizing record "
+                                 f"and this exact schedule")
+        elif args.round30_approval or args.round30_approval_sha256:
+            raise SystemExit("Round 30: the launch region needs no council confirmation")
+        if n > ROUND30_BLOCK_OFFERED:                  # 7.6 (ii): the dated amendment admits the two-block schedule
+            am = round30_doc(args.round30_amendment, args.round30_amendment_sha256, "a two-block Stage B schedule")
+            if am.get("tool") != ROUND30_AMENDMENT_TOOL or am.get("N_off") != n or not am.get("logged") or \
+                    not sz.get("pending_sizing_sha256") or am.get("sizing_sha256") != sz.get("pending_sizing_sha256") or \
+                    region != "council" or sz.get("amendment_sha256") != args.round30_amendment_sha256:
+                raise SystemExit(f"Round 30: {args.round30_amendment} is not the dated 7.6 (ii) amendment for N_off "
+                                 f"{n} that this sizing record names (bound to the pending record it came from)")
+            amend = args.round30_amendment_sha256
+        elif args.round30_amendment or args.round30_amendment_sha256:
+            raise SystemExit("Round 30: a one-block schedule needs no amendment")
+        rows = round30_schedule(args.round30_schedule, args.round30_schedule_sha256, n, args.round30_sizing_sha256,
+                                amend or None)
+        round30_exact_schedule(rows, n, sz, args)
+        ds = set(deals)
+        row = next((r for r in rows if ds <= set(r["offered"]) | set(r["screen"])), None)
+        if row is None:
+            raise SystemExit("Round 30 Stage B: the deals are not inside one scheduled chunk")
+        host, moved = round30_host(row, head, args.round30_sizing_sha256, args.round30_schedule_sha256,
+                                   args.round30_reassignment, args.round30_reassignment_sha256)
+        if host != round28_machine():
+            raise SystemExit(f"Round 30 Stage B: chunk {row['chunk']} is scheduled on {host}"
+                             f"{' (reassigned)' if moved else ''}, not {round28_machine()}")
+        whole = sorted(row["offered"] + row["screen"])
+        if not dc:                                     # the control: all three copies on the chunk's whole deal set
+            if sorted(args.agents) != list(ROUND30_AGENTS) or any(sorted(per[a]) != whole for a in args.agents) or \
+                    args.round30_receipt or args.round30_receipt_sha256:
+                raise SystemExit(f"Round 30 Stage B: a control list holds all three copies {ROUND30_AGENTS} on chunk "
+                                 f"{row['chunk']}'s offered and screen-check deals, without a receipt")
+        else:                                          # the treatment: the chunk's passed control receipt
+            receipt("chunk-control", need=("control_results_sha256",), chunk=row["chunk"], machine=round28_machine(),
+                    wheel_sha256=round29_engine()["wheel_sha256"], sizing_sha256=args.round30_sizing_sha256,
+                    schedule_sha256=args.round30_schedule_sha256, approval_sha256=args.round30_approval_sha256 or "",
+                    amendment_sha256=amend, reassignment_sha256=moved, list_sha256=args.list_sha256)
+    elif route == "panel":
+        v = round30_doc(args.round30_verdict, args.round30_verdict_sha256, "DC on the panel (the Stage B readout)")
+        if v.get("tool") != ROUND30_VERDICT_TOOL or v.get("verdict") != "HELPS" or v.get("build_head") != head:
+            raise SystemExit(f"Round 30: {args.round30_verdict} is not a Stage B readout with verdict HELPS at {head}")
+        receipt("helps", verdict_sha256=args.round30_verdict_sha256)
+        if not dc or sorted(args.agents) != list(ROUND30_AGENTS) or (args.seed_offset, args.seeds) != (100000, 300):
+            raise SystemExit(f"Round 30 panel: {rss.ROUND30_ARMS[1]} x {ROUND30_AGENTS} on 100000 + 300 only")
+    adm = round30_admission_doc(route, arm, per, amend)
+    os.environ[rss.ROUND30_ADMISSION_ENV] = json.dumps(adm, sort_keys=True)
+    return lists
+
+
+def round30_launch_check(out: Path, args, th: dict) -> None:
+    """Before anything is written to --out or any worker starts: Stage A on the Mac, this machine's exact platform
+    wheel, each copy's model sha256 and the thresholds equal the frozen pins, and an out holding evidence has its
+    manifest (Round 29's checks, Round 30's route)."""
+    import hashlib
+
+    import round28_check as r28
+    import shop20_check as s20
+    import shop22_check as c22
+    route, machine = args.round30_production or "panel", round28_machine()
+    if route == "smoke" and not os.environ.get("BALATRO_CRASH_DIR"):
+        raise SystemExit("Round 30 smoke: each run sets its own BALATRO_CRASH_DIR (A1.6)")
+    if route == "A" and machine != ROUND30_STAGE_A_MACHINE:
+        raise SystemExit(f"Round 30 Stage A runs on the {ROUND30_STAGE_A_MACHINE} (section 7), not {machine}")
+    eng, want = round29_engine(), c22.PLATFORM_ENGINES[machine]
+    if {k: eng.get(k) for k in want} != want:
+        raise SystemExit(f"Round 30: the engine {({k: eng.get(k) for k in want})} is not the pinned {machine} wheel")
+    for agent in args.agents:
+        k = ROUND30_AGENTS.index(agent) + 1
+        got = hashlib.sha256((ROOT / agent_row(agent)[0]).read_bytes()).hexdigest()
+        if got != s20.PINS[k]:
+            raise SystemExit(f"Round 30: {agent}'s model sha256 {got[:16]} is not the pin {s20.PINS[k][:16]}")
+        if th != r28.recorded_identity(k).get("thresholds"):
+            raise SystemExit(f"Round 30: thresholds {th} are not the recorded thresholds of copy {k}")
+    if not (out / "manifest.json").exists() and ((out / "results.json").exists() or
+                                                 (out / "results.json.gz").exists() or any((out / "ckpt").glob("*"))):
+        raise SystemExit(f"Round 30: {out} holds checkpoints or results but no manifest; use a new --out")
+
+
+def round30_record_precheck(args) -> None:
+    """Round 30's export of the descriptive 300-deal DC panel after HELPS: `--record-from` the panel's results with
+    `--record`, the logged HELPS readout and the PASS `panel` receipt of round30_check. Plays nothing."""
+    import gzip
+    import hashlib
+
+    import rust_scripted_shop as rss
+    if not (args.record and args.round30_head):
+        raise SystemExit("Round 30: --record-from needs --record and --round30-head (the panel's build head)")
+    if args.round30_production or args.deal_list or args.lh_deal_list or args.expect or args.out:
+        raise SystemExit("Round 30: --record-from records the HELPS panel only (no production flag, list or --out)")
+    if args.arms != [rss.ROUND30_ARMS[1]] or sorted(args.agents) != list(ROUND30_AGENTS) or \
+            (args.seed_offset, args.seeds) != (100000, 300):
+        raise SystemExit(f"Round 30: the panel row is {rss.ROUND30_ARMS[1]} x {ROUND30_AGENTS} on 100000 + 300")
+    v = round30_doc(args.round30_verdict, args.round30_verdict_sha256, "the panel export (the Stage B readout)")
+    if v.get("tool") != ROUND30_VERDICT_TOOL or v.get("verdict") != "HELPS" or v.get("build_head") != args.round30_head:
+        raise SystemExit(f"Round 30: {args.round30_verdict} is not a Stage B readout with verdict HELPS")
+    raw = Path(args.record_from).read_bytes()
+    round30_receipt(args.round30_receipt, args.round30_receipt_sha256, "panel", args.round30_head,
+                    verdict_sha256=args.round30_verdict_sha256, results_sha256=hashlib.sha256(raw).hexdigest())
+    text = gzip.decompress(raw) if str(args.record_from).endswith(".gz") else raw
+    args.round28_record = check_results_for_record(json.loads(text), args.record_from, args.agents, args.arms,
+                                                   args.seeds, args.seed_offset)
+    per = {a: list(range(args.seed_offset, args.seed_offset + args.seeds)) for a in args.agents}
+    adm = {"route": "panel", "pairs": {arm: per for arm in args.arms}}
+    os.environ[rss.ROUND30_ADMISSION_ENV] = json.dumps(adm, sort_keys=True)
+    return None
+
+
+def round30_crash_marker(out: Path) -> str:
+    """A1.6 (review r1 finding 6): this run's own crash dir. The first start writes ROUND30_CRASH_MARKER (the tool and
+    this --out) into an empty $BALATRO_CRASH_DIR; a resume into the same --out finds it unchanged; a dir that holds
+    another run's marker or other files is refused. Returns the marker's sha256 (the manifest binds it; the checker
+    matches each transferred dir by it). '' when the variable is unset (routes other than the smoke)."""
+    import datetime as dt
+    import hashlib
+    raw = os.environ.get("BALATRO_CRASH_DIR")
+    if not raw:
+        return ""
+    d = Path(raw)
+    d.mkdir(parents=True, exist_ok=True)
+    f, want = d / ROUND30_CRASH_MARKER, {"tool": "round30 crash dir", "out": str(Path(out).resolve())}
+    if f.exists():
+        doc = json.loads(f.read_text())
+        if {k: doc.get(k) for k in want} != want:
+            raise SystemExit(f"Round 30: crash dir {d} belongs to another run ({doc.get('out')}); one dir per run")
+    elif any(d.iterdir()):
+        raise SystemExit(f"Round 30: crash dir {d} is not empty; each run starts with its own empty crash dir")
+    else:
+        f.write_text(json.dumps({**want, "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")},
+                                sort_keys=True))
+    return hashlib.sha256(f.read_bytes()).hexdigest()
+
+
+def round30_manifest(out: Path, args, lists: dict | None) -> None:
+    """Round 30: Round 27's strict manifest at --round30-head, tagged `round30` with the route, the admission's sha256
+    and the hashes of the inputs that admitted it, plus the DC module and recorder digests (7.3 code binding)."""
+    import hashlib
+
+    import blind_recorder as br
+    import public_view as pv
+    import rust_scripted_shop as rss
+    adm = os.environ.get(rss.ROUND30_ADMISSION_ENV, "")
+    dc_sha = hashlib.sha256((ROOT / "scripts" / "dc_rule.py").read_bytes()).hexdigest()
+    tag = {"round30": json.loads(adm)["route"] if adm else "",
+           "admission_sha256": hashlib.sha256(adm.encode()).hexdigest() if adm else "",
+           "inputs": {"list_sha256": args.list_sha256 or "",
+                      **{f"{x}_sha256": getattr(args, f"round30_{x}_sha256") or ""
+                         for x in ("receipt", "sizing", "schedule", "approval", "amendment", "reassignment", "verdict")}},
+           "code": {"dc_rule_sha256": dc_sha, "recorder": hashlib.sha256(json.dumps(br.CONFIG, sort_keys=True)
+                                                                         .encode()).hexdigest(),
+                    "v2_digest": pv.digest()},
+           "crash_marker_sha256": round30_crash_marker(out)}
+    round27_manifest(out, args, lists, want_head=args.round30_head, tag=tag, label="Round 30",
                      file_sha256=args.list_sha256 if lists else None)
 
 
