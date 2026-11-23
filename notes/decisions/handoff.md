@@ -1,4 +1,4 @@
-# Handoff (updated 23 Nov 2026 about 10:40 SGT, by the Round 30 continuation thread)
+# Handoff (updated 23 Nov 2026 about 10:25 SGT, by the Round 30 continuation thread)
 
 ## Current: Round 30 (DC) plan FROZEN; next is the build
 - **Experiment:** Round 30, DC: arm **LHF2RR78DCAOa4** (LHF2RR78AOa4 + `dc=True`, `ao=True`) vs **LHF2RR78AOa4**, the three
