@@ -67,7 +67,8 @@ alternative 3-8%), which, with saves at earlier blinds, decides the win gate.
 
 **The action.** In a trigger state LD takes one legal discard and never plays.
 1. **Candidates.** C1 = the discards `hand \ K` for each keep set K in `keep_sets_v2(view hand, c)`, kept only if the
-   target is in `offered_disc`. At most 17. If C1 is empty, C2 = `{hand \ c}` if that target is in `offered_disc`. If
+   target is in `offered_disc`. Under a forced card f (Cerulean Bell), a keep set K that holds f becomes K \ {f} (f is
+   discarded too) when the discard then has at most 5 cards (Opus r1 should-fix 11). At most 17. If C1 is empty, C2 = `{hand \ c}` if that target is in `offered_disc`. If
    both are empty, LD takes the first entry of `offered_disc` with the most cards, in stable table order, with no
    ranking.
 2. **Ranking (Sol r1 item 4).** Build the ranker's draw pool from the sorted multiset of `public_view.public_key`
@@ -75,8 +76,9 @@ alternative 3-8%), which, with saves at earlier blinds, decides the win gate.
    stand-ins or the same public projection. Raw unseen card order, IDs and unrepresented card fields cannot reach the
    ranker or its scoring board. Visit ranked candidates in lexicographic order of their sorted slot tuples. In each of D
    draws sample `min(len(discard), len(pool))` keys by position without replacement, keeping the sampled order. Score
-   the retained cards in visible slot order followed by their replacements, using the honest preview, with every
-   1-5-card combination, or best score zero for an empty hand. Keep the card multiset across the scoring board's areas.
+   the retained cards in visible slot order followed by their replacements, using the honest preview, over
+   `pv.structural_combos_v2(new hand)`, the play set LH v2's own search uses (Opus r1 should-fix 10; every 1-5 card
+   play would cost about 59,000 previews per trigger), or best score zero for an empty hand. Keep the card multiset across the scoring board's areas.
    The ranker models hand replacement only and keeps the other state at the decision snapshot. A draw's value is
    `min(1, best / need)`; a candidate's score is the mean over its D draws. (The engine can draw a different count
    under The Serpent; that is part of the outcome the pilot measures.)
@@ -113,6 +115,8 @@ reports in `round31/facts/stageF.md` with each item's evidence.
 **Order.** Before any LD action, complete F7, F1-F4 and the F6 control-only acceptance, then F5 at the final
 exclusions. Record the evidence in Stage F. Run F8 only after those checks pass. F8 is the sole Stage F job that can
 execute LD. Close Stage F and obtain the plan's Stage F review (a fresh Sol review, protocol step 6) before Stage P.
+An F3 exclusion or an F5 change of D is an amendment row written before F8. Stage P runs at the exact head and
+configuration of the smoke; any code or configuration change after the smoke repeats F8 (Opus r1 should-fix 4).
 
 **F1. The LHF plain path means the same as LH v2 by "every option valued 0".** Code read (`lhf_rule.py:689-717`,
 `:511-555`) and a fixture test on LHF plain states with an all-zero search.
@@ -184,8 +188,9 @@ computation.
 **F6. The shadow run** (instrumented control; it never executes an LD action).
 - Games: (i) the 377 trigger games whose trigger blind is The Hook or whose blind entry or end board holds a joker in
   `CHANCE_JOKERS` or a roll joker; (ii) 60 more trigger games, the first by `sha256("round31-shadow:{copy}:{deal}")`
-  among the other 868; (iii) 30 screened-out games, the first by `sha256("round31-screen:{copy}:{deal}")` (the same namespace as
-  Stage P's screen checks, so all 30 are also live pilot screen games). About 467 games; the list holds 40 Ante 8 Boss
+  among the other 868; (iii) 30 screened-out games: the first 10 of the 138 hidden-only games by `sha256("round31-screen-h:{copy}:{deal}")`
+  and the first 20 of the 1,617 games with no candidate row by `sha256("round31-screen:{copy}:{deal}")` (the same
+  namespaces as Stage P's screen checks, so all 30 are also pilot screen games). About 467 games; the list holds 40 Ante 8 Boss
   games before live exclusions (Sol r1 count). The list is written by a committed script and pinned by sha256 before the run.
 - It records, at every candidate state: the mask's `offered_disc`, the board at the decision, the hand with
   enhancements, U and its route, LD's would-be candidates, scores and choice, and LD's seconds. It records the per-step
@@ -205,7 +210,7 @@ host plays a game. Before every Mac job, including the shadow, timings, smoke an
 `pmset -g batt` in the launch log and follow the project's power gate.
 
 **F8. Timed smoke and reprice, on the Mac.**
-- Smoke: 36 trigger games, the first by `sha256("round31-smoke:{copy}:{deal}")` among the 1,245, in the LD arm. Their
+- Smoke (on the Mac at W = 12, `--chunks 12`, as the pilot runs; Opus r1 should-fix 5): 36 trigger games, the first by `sha256("round31-smoke:{copy}:{deal}")` among the 1,245, in the LD arm. Their
   outcomes count toward nothing; Stage P replays them, and each must equal its smoke run (the repeat check).
 - Reprice: R = f x r x S / 43,200 + 0.25, in active Mac hours. S is the archived worker-seconds of the 1,245 games
   (155,686 s). r is the smoke's LD-arm worker-seconds over the archived seconds of the same 36 games. f = 1.42 (the
@@ -218,23 +223,28 @@ host plays a game. Before every Mac job, including the shadow, timings, smoke an
 ## 4. Stage P: the pilot
 
 - **Deals and arm.** The 1,245 trigger games of 980000-980999 (spent), LD arm, plus 60 screen-check games in the LD
-  arm, the first by `sha256("round31-screen:{copy}:{deal}")` among the 1,755 screened-out games. Control = the world
+  arm: the first 20 of the 138 hidden-only games by `sha256("round31-screen-h:{copy}:{deal}")` and the first 40 of the
+  1,617 games with no candidate row by `sha256("round31-screen:{copy}:{deal}")` (Opus r1 should-fix 9). Control = the world
   record. No fresh deal is played.
 - **Order.** One job per cell, in the order of the share of games that win after clearing that blind (Opus r2,
   `recon_r2.py`): Ante 8 Boss (152), Ante 8 Big (16), Ante 8 Small (1), Ante 7 Boss (195), Ante 7 Big (150), Ante 7
   Small (8), Ante 6 Boss (340), Ante 6 Big (108), Ante 6 Small (2), Ante 5 Boss (200), Ante 5 Big (19), Ante 5 Small
-  (4), Ante 4 Boss (43), Ante 4 Big (7). Hash order within a cell. The screen-check games run first (about 0.15 h).
+  (4), Ante 4 Boss (43), Ante 4 Big (7). Hash order within a cell. The cells run as four sequential jobs: Ante 8, Ante
+  7, Ante 6, and Ante 5 with Ante 4 (Opus r1 item 12; it cuts idle worker tails and keeps the Ante 8 readout first).
+  The screen-check games run first (about 0.15 h).
   The list files are committed and pinned before launch.
 - **Machine.** The Mac, W = 12, on AC (pmset check before launch and the power gate during it, as in Round 30's
-  `stageA.sh`), a `mac-claim` row first. Linux is the fallback only for checks.
+  `stageA.sh`), a `mac-claim` row first. If `pmset` shows battery at launch, follow AGENTS.md (ask the owner, 5-minute
+  timer). If the work moves to Linux, the whole pilot runs there at W from `scripts/machine.py`; R and the cap are
+  converted by the Linux-to-Mac worker-second ratio measured in the shadow run, and the move is logged. The pilot is
+  never split across machines (Opus r1 should-fix 6).
 - **Cap and launcher (Sol r1 item 5).** 8.0 active Mac hours from the first pilot game, counted by the launcher
   (pauses excluded). Compare each completed game as its record becomes available. On a validity stop, prevent further
   games from starting. At 8.0 active Mac hours stop dispatch and terminate any in-flight work. Retain complete checked
   records, disregard uncommitted partial records, and count the pilot as incomplete unless every pinned pair finished
-  and passed within the cap. Test the dispatch, cutoff and record handling on fixtures before starting. Each cell is a
-  staging job. Check each job's AO stream, pins and completeness. Treat the cells as one LD pilot panel for the
+  and passed within the cap. Test the dispatch, cutoff and record handling on fixtures before starting. Check each job's AO stream, pins and completeness. Each of the four jobs is a staging job. Treat the jobs as one LD pilot panel for the
   changed-reorder and finalization checks, with a manifest that binds the union of the pinned lists and the cell
-  outputs. Do not feed a single cell to the panel finalizer as a complete arm (Ante 5 Small and Ante 6 Small have zero
+  outputs. Do not feed a single job to the panel finalizer as a complete arm (Ante 5 Small and Ante 6 Small have zero
   AO reorder changes in the archived prefixes). **An incomplete pilot supplies diagnostics only; the go rule needs the
   complete pilot.** An incomplete pilot ends with "adopt nothing".
 - **Pairing.** Each pilot game pairs with the world record of the same (copy, deal). Screened-out games not played
@@ -246,7 +256,10 @@ pins before comparing gameplay. For a played LHF reference, require all common f
 and executed-action rows when recorded. For a validated control fill, allow the absent LHF identity block and normalize
 the arm label and zero-only LHF summaries. Require the replay to have zero F activity on the compared prefix, or
 throughout an end-to-end comparison. Ignore timing and instrumentation fields unavailable in the archive. Retain other
-common fields, including RR hashes and both recorded hand-event steps on Round 29 Stage B comparisons.
+common fields, including RR hashes and both recorded hand-event steps on Round 29 Stage B comparisons. Every end-to-end
+and prefix comparison removes the `ld` identity block, the arm label, any `ld_*` row field and the `ld_log` stream from
+both sides first, as Round 30 did for its `dc` fields (`round30_check.py:690-711`); a fixture test shows that a
+declined-only LD game and its control pass, and that an LD game with one action fails (Opus r1 should-fix 1).
 
 If a replay uses LD, cut the archive prefix at its first executed LD action. Match that cut to exactly one Small, Big or
 Boss blind by ante, blind key, and entry/end steps. Compare completed blinds, the current blind's entry and all common
@@ -271,13 +284,15 @@ scripted shop actions.
 4. a first LD action anywhere other than the game's archived terminal candidate row;
 5. an LD action without an established bound below the need: in The Hook, with Mr. Bones, with U at or above `need`,
    with U missing, or on a board class F3 excluded;
-6. U below the matching executed control total at any supported candidate through the cut;
+6. U below the matching executed control total at an archived candidate row (each game's candidate states through the
+   cut, before any LD action);
 7. a smoke pair that does not repeat exactly (LD rows, chosen and executed actions, state hashes and outcomes, timing
    stripped);
 8. an LD action outside the mask, an engine refusal, a crash, a dead end or a step-cap truncation in an LD game;
 9. a failed information-leak or isolation assert.
 
-**Readouts.** By cell and by copy, with distinct deals: triggers, LD actions taken, discards taken per game, saves
+**Readouts.** Control clears after a candidate row (the 5 Mr. Bones rows (2, 980159), (2, 980187), (1, 980783),
+(2, 980783), (1, 980980)), with LD's declined row at each (lever item 4; Opus r1 should-fix 8). By cell and by copy, with distinct deals: triggers, LD actions taken, discards taken per game, saves
 (trigger blinds cleared), blinds gained, wins gained, paired losses, the fallback level used, failures and
 truncations, seconds per game and per trigger, and the elapsed factor f measured (active wall over worker-seconds /
 12). The Ante 8 Boss save rate as numerator and denominator over the 152 archived candidates, and separately conditional
@@ -380,3 +395,11 @@ Sol r1 (`advisor/round31_plan_sol_r1.md`, DISAGREE, six blocking items) applied 
 6. Gate (a) fits the 3,000-deal range; fresh promotion on a positive lower 95% bound; the offer-collection route.
 Should-fix applied: shared screen namespace for F6 and the pilot, the 40 Ante 8 Boss games in the shadow list, save-rate
 reporting, wording of the forecast and the terminal-candidate claim.
+
+Opus r1 (`advisor/round31_plan_opus_r1.md`, AGREE, no blocking) should-fix items applied: 1 the `ld_*` strip list; 2
+per-machine wheel pins (same as Sol item 5); 3 stop 6 scoped to archived candidate rows; 4 the smoke-head rule; 5 the
+smoke at W = 12; 6 the power rule at the pilot launch; 7 step-asides write no row (covered by Sol item 1's F2 text); 8
+the control-clear readout; 9 a fixed quota of 20 hidden-only and 40 no-candidate screen games (the shadow's 30 are the
+first 10 and 20 of the same lists); 10 the ranker scores over `structural_combos_v2`, LH v2's own play set, instead of
+every 1-5 card play (this replaces that phrase in Sol's item 4 text, for cost); 11 the Cerulean Bell keep sets; 12 four
+grouped pilot jobs instead of 14.
