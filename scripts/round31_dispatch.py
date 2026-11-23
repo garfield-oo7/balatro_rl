@@ -75,6 +75,9 @@ TICK = 2.0
 POWER_EVERY = 30.0
 POWER_TIMEOUT = 20.0              # a power probe not answered by then reads as no AC (fail closed)
 PMSET_TIMEOUT = 10.0
+WORKER_THREADS = 1                # torch threads per game worker: rust_shop_panel's --worker-threads default
+FRESH_SHADOW = ("an F5 change of D or any F3 exclusion needs a fresh F6 shadow run at the amended head and LD config "
+                "before F8 (code review r2 item 6)")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -403,8 +406,10 @@ def cells_for(mode: str) -> list[tuple[str, list[Job]]]:
 def worker_main(out: str) -> int:
     """One persistent worker: a JSON job per stdin line, a JSON result per stdout line."""
     from dataclasses import asdict
+    import machine
     import rust_scripted_shop as rss
     import rust_shop_panel as rsp
+    machine.cap_torch_threads(WORKER_THREADS)        # as the panel's pool initializer, fixed across smoke and pilot
     win: dict[str, float] = {}
     play = rss.play_seed
 
@@ -667,7 +672,9 @@ def f8_receipt(smoke: dict, shadow: dict, arch: dict, head: str, ld: dict) -> di
     W = 12, with the complete F6 shadow set checked, and R <= 7.0; STOP when R
     is above 7.0 ("adopt nothing"); INVALID on any failed input. `smoke`: {"manifest", "records" (accepted ledger
     records), "keys", "status" (round31_check on the smoke set), "ld" (each record's ld identity block)}; `shadow`:
-    {"manifest", "keys", "accepted", "status"}; `arch`: {(copy, deal): archived checkpoint seconds}."""
+    {"manifest", "keys", "accepted", "status" (round31_check shadow mode at this head's pins), "ld" (each record's ld
+    block)}; `arch`: {(copy, deal): archived checkpoint seconds}. The shadow is checked at this head's pins and LD
+    config, not at its own: a change of D or of the exclusions needs a fresh F6 shadow run (`FRESH_SHADOW`)."""
     m, bad = smoke["manifest"], []
     if m.get("mode") != "smoke" or not m.get("complete") or m.get("closed") != "complete":
         bad.append(f"the smoke run is not complete (mode {m.get('mode')}, closed {m.get('closed')})")
@@ -685,11 +692,16 @@ def f8_receipt(smoke: dict, shadow: dict, arch: dict, head: str, ld: dict) -> di
         bad.append(f"the smoke set fails the applicable pilot stops ({smoke.get('status')})")
     if any(x != ld for x in smoke.get("ld") or [None]):
         bad.append("a smoke record's LD config is not this head's")
+    if m.get("worker_threads") != WORKER_THREADS:
+        bad.append(f"the smoke ran with {m.get('worker_threads')} torch threads per worker, not {WORKER_THREADS}")
     sm = shadow["manifest"]
     if sm.get("mode") != "shadow" or not sm.get("complete") or sorted(shadow["accepted"]) != sorted(shadow["keys"]) \
             or shadow.get("status") != "PASS":
-        bad.append(f"the F6 shadow set is not complete and passing ({len(shadow['accepted'])} of {len(shadow['keys'])}"
-                   f" accepted, {shadow.get('status')})")
+        bad.append(f"the F6 shadow set is not complete and passing at this head's pins and LD config "
+                   f"({len(shadow['accepted'])} of {len(shadow['keys'])} accepted, {shadow.get('status')}); "
+                   + FRESH_SHADOW)
+    if any(x != {**ld, "mode": "shadow"} for x in shadow.get("ld") or [None]):
+        bad.append("a shadow record's LD config is not this head's in shadow mode; " + FRESH_SHADOW)
     if missing := [k for k in smoke["keys"] if k not in arch]:
         bad.append(f"no archived seconds for {missing[:3]}")
     act = sum(float(r["active"]) for r in recs.values()) if not bad else None
@@ -829,6 +841,7 @@ def launch(mode: str, out: Path, platform: str, workers: int, hours: float | Non
     finally:
         runner.close()
         man = {"mode": mode, "head": h, "platform": platform, "workers": workers, "deadline_hours": hours,
+               "worker_threads": WORKER_THREADS,
                "f8_receipt_sha256": receipt_sha if mode == "pilot" else None,
                "lists": {x["name"]: x["sha256"] for x in adm["lists"]},
                "arm": sorted({j.arm for _, js in cells for j in js}), "power_log": plog, **summary}
@@ -861,17 +874,20 @@ F5_FIELDS = ("u", "level", "chosen", "evals", "cands")
 
 
 def f5_result_failures(doc: dict, draws: int, runs: list[dict]) -> list[str]:
-    """F5's check of one state's timed results (code review r1 item 6). At the capture's own D (`doc["draws"]`) the
-    result equals the shadow row. At another D (the D = 8 fallback) the same state is run twice and must repeat
-    exactly, with the shadow's U, level and candidate targets, D evaluations per ranked candidate and a choice among
-    the targets (the first-largest fallback's choice is the shadow's)."""
+    """F5's check of one state's timed results (code review r1 item 6, r2 item 6). At the capture's own D
+    (`doc["draws"]`) the result equals the shadow row. At another D (the D = 8 fallback) the same state is run twice
+    and must repeat exactly, with the shadow's U, level and candidate targets, D evaluations per ranked candidate (the
+    first-largest fallback's choice is the shadow's). At either D the choice is the frozen score and tie rule's
+    (round31_check.rule_choice: plan section 2, action items 1-3)."""
+    import round31_check as C
     want = {k: doc["row"].get(k) for k in F5_FIELDS}
     got = [json.loads(json.dumps(r)) for r in runs]
     if not got:
         return ["no timed result"]
+    bad = [] if got[0]["chosen"] == C.rule_choice(got[0]) else \
+        [f"at D = {draws} the choice {got[0]['chosen']} is not the frozen score and tie rule's"]
     if int(draws) == int(doc["draws"]):
-        return [] if got[0] == want else [f"at the capture's D = {draws} the result is not the shadow row"]
-    bad = []
+        return bad + ([] if got[0] == want else [f"at the capture's D = {draws} the result is not the shadow row"])
     if len(got) < 2 or any(g != got[0] for g in got[1:]):
         bad.append(f"at D = {draws} the state does not give the same result twice")
     g, targets = got[0], [c[0] for c in want["cands"] or []]
@@ -880,8 +896,8 @@ def f5_result_failures(doc: dict, draws: int, runs: list[dict]) -> list[str]:
     ranked = want["level"] in ("C1", "C2")
     if g["evals"] != (int(draws) * len(targets) if ranked else 0):
         bad.append(f"at D = {draws} {g['evals']} evaluations for {len(targets)} ranked candidates")
-    if g["chosen"] not in targets or (not ranked and g["chosen"] != want["chosen"]):
-        bad.append(f"at D = {draws} the choice {g['chosen']} is not the rule's")
+    if not ranked and g["chosen"] != want["chosen"]:
+        bad.append(f"at D = {draws} the first-largest choice {g['chosen']} is not the shadow's")
     return bad
 
 
@@ -955,6 +971,8 @@ def f5(captures: Path, out: Path, platform: str, draws: int, n: int = F5_N) -> i
     if len(states) < n:
         raise SystemExit(f"F5: {len(states)} eligible captured states, fewer than {n}: stop and amend (plan F5)")
     power, rows, all_pauses, all_waits = power_probe(platform), [], [], []
+    ok, sample = power_sample(power)                   # the launch sample, recorded (F7: pmset before every Mac job)
+    launch_power = {"ok": ok, "sample": sample, "t": time.monotonic()}
     runner = ProcessRunner(1, Path(out).parent / "f5_work", {}, cmd=[sys.executable, "-u", __file__, "f5worker"],
                            parse=dict)
     try:
@@ -978,11 +996,13 @@ def f5(captures: Path, out: Path, platform: str, draws: int, n: int = F5_N) -> i
         runner.close()
     times = sorted(r["seconds"] for r in rows)
     p99 = times[n - 2] if n >= 2 else times[-1]
-    doc = {"draws": draws, "n": n, "platform": platform, "p99_of_100": p99, "limit": F5_LIMIT, "pass": p99 <= F5_LIMIT,
-           "mismatches": sum(bool(r["failures"]) for r in rows), "pauses": all_pauses, "waits": all_waits, "rows": rows}
+    mism = sum(bool(r["failures"]) for r in rows)
+    doc = {"draws": draws, "n": n, "platform": platform, "p99_of_100": p99, "limit": F5_LIMIT,
+           "pass": p99 <= F5_LIMIT and not mism, "mismatches": mism, "launch_power": launch_power,
+           "pauses": all_pauses, "waits": all_waits, "rows": rows}
     Path(out).write_text(json.dumps(doc, indent=1))
     print(json.dumps({k: doc[k] for k in ("draws", "n", "p99_of_100", "pass", "mismatches")}))
-    return 0 if doc["pass"] and not doc["mismatches"] else 1
+    return 0 if doc["pass"] else 1
 
 
 def f8(smoke_out: Path, shadow_out: Path, out: Path) -> int:
@@ -1016,7 +1036,8 @@ def f8(smoke_out: Path, shadow_out: Path, out: Path) -> int:
                                    platform=sm.get("platform"))["status"],    # each record's wheel: its run's platform
              "ld": [(g.get("identity") or {}).get("ld") for g in sg.values()]}
     shadow = {"manifest": wm, "keys": keys("shadow"), "accepted": list(wg),
-              "status": C.check_run(wg, "shadow", W, prov, failed=wf, platform=wm.get("platform"))["status"]}
+              "status": C.check_run(wg, "shadow", W, prov, failed=wf, platform=wm.get("platform"))["status"],
+              "ld": [(g.get("identity") or {}).get("ld") for g in wg.values()]}
     doc = f8_receipt(smoke, shadow, arch, h, ld_rule.config(True))
     doc["binds"].update(smoke_manifest_sha256=sha256_of(smoke_out / "manifest.json"),
                         shadow_manifest_sha256=sha256_of(shadow_out / "manifest.json"),
