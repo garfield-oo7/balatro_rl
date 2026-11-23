@@ -34,21 +34,26 @@ HAND_KEY = [9, "Spades", "c_base", "", "", False, 0.0]   # a public card key (no
 def ld_row(r: dict, row: str = "declined", acted: int = 0, u: float | None = None, reasons=None, static=False,
            board=("j_misprint",), offered=((0, 1),), exec_targets="0 1") -> dict:
     """An ld_log row at archived lh row `r`, as ld_rule writes it: the baseline decision fields copied from the lh_log
-    row, the baseline and executed table indices (index 0 is the trace's action at every step), a chance joker on the
-    board by default (route "high"); `static=True` empties the board (route "preview", U = best_score)."""
+    row, the baseline and executed table indices (index 0 is the trace's action at every step), the execution record
+    the play loop stamps (`live_*`), one ranked C1 candidate on an LD row, a chance joker on the board by default (route
+    "high"); `static=True` empties the board (route "preview", U = best_score)."""
     board = () if static else board
     plain = R.plain(r)
     if reasons is None:
         reasons = [] if row == "ld" else (["mr_bones"] if plain else ["hidden"])
         if row != "ld" and "j_mr_bones" not in board and plain:
             board = (*board, "j_mr_bones")
+    ex = (1, exec_targets) if acted else (r["lh_type"], r["lh_targets"])
+    chosen = [int(i) for i in exec_targets.split()] if row == "ld" else None
     return {"row": row, "reasons": list(reasons), "seed": r["seed"], **{f: r[f] for f in C.CUT_FIELDS},
             "path": "lh2" if plain else "hidden", "u": u, "u_route": ("preview" if static else "high") if plain else "",
             "static": static if plain else None, "board": list(board), "hand": [HAND_KEY] * int(r["n_hand"]),
             "offered_disc": [list(t) for t in offered], "level": "C1" if row == "ld" else "",
+            "cands": [[chosen, 0.5]] if chosen else [], "chosen": chosen,
+            "would_type": 1 if row == "ld" else r["lh_type"], "would_targets": exec_targets if row == "ld" else r["lh_targets"],
             "base_type": r["lh_type"], "base_targets": r["lh_targets"], "base_index": 5 if acted else 0,
-            "exec_index": 0, "exec_type": 1 if acted else r["lh_type"],
-            "exec_targets": exec_targets if acted else r["lh_targets"], "acted": acted, "mode": "act"}
+            "exec_index": 0, "exec_type": ex[0], "exec_targets": ex[1], "live_type": ex[0], "live_targets": ex[1],
+            "acted": acted, "mode": "act"}
 
 
 def replay_of(ref: dict) -> dict:
@@ -755,3 +760,88 @@ def test_every_lh_row_at_the_cut_counts_asides_included(world):
     rep = saved_replay(ref, term)
     rep["lh_log"].append({"seed": k[1], "step": int(term["step"]), "row": "lhf_aside", "lhf": 1, "aside": "gate_j"})
     assert 3 in C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"]
+
+
+def post_cut(world, **edit):
+    """A saved played-trigger replay with a second LD action one step after the cut (the trace records index 0 there,
+    the row's executed index), `edit` applied to that row; returns game_check's result."""
+    W, prov, cls = world
+    k = played_trigger(world)
+    ref, term = W[k], cls[k]["row"]
+    rep = saved_replay(ref, term)
+    cut = int(term["step"])
+    if len(rep["trace"]) <= cut + 1:
+        rep["trace"] += [[i, 0, f"h{i}"] for i in range(len(rep["trace"]), cut + 2)]
+        rep["row"]["engine_steps"] = len(rep["trace"])
+    later = ld_row({**term, "step": cut + 1}, "ld", 1, u=float(term["need"]) - 1)
+    later.update(edit)
+    rep["ld_log"].append(later)
+    return C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)
+
+
+def test_a_second_dig_after_the_cut_passes(world):
+    """Code review r2 item 1: a legitimate later LD action (a supported plain decision, its execution record at its
+    step) passes; no archive row exists for it, so the archive totals stay scoped through the cut."""
+    c = post_cut(world)
+    assert c["stops"] == {} and c["coverage"] == [], (c["stops"], c["coverage"])
+
+
+@pytest.mark.parametrize("fault,stop", [
+    ("exec_index_not_traced", 8), ("live_record_missing", 8), ("live_target_differs", 8), ("not_offered", 8),
+    ("chosen_not_rule", 8), ("hands_left", 5), ("u_at_need", 5), ("route_preview_on_chance_board", 5),
+    ("hidden_path", 5), ("declined_but_acted", 5), ("duplicate_step", 8)])
+def test_every_acted_ld_row_is_bound_to_what_the_game_executed(world, fault, stop):
+    """Code review r2 item 1 (the reviewer's repro: a post-cut row with exec_index 9999 where the trace records 0
+    passed). Every acted row, after the cut as at it, needs a unique step, a supported plain LD decision by the row's
+    own fields (trigger, bound and route guards), the rule's chosen target equal to the executed discard, and the
+    execution record at its step: the trace's index and the play loop's executed type and targets."""
+    W, prov, cls = world
+    term = cls[played_trigger(world)]["row"]
+    edit = {"exec_index_not_traced": dict(exec_index=9999),
+            "live_record_missing": dict(live_type=None, live_targets=None),
+            "live_target_differs": dict(live_targets="2 3"),
+            "not_offered": dict(offered_disc=[[4, 5]]),
+            "chosen_not_rule": dict(cands=[[[0, 1], 0.1], [[0, 2], 0.5]], chosen=[0, 1]),
+            "hands_left": dict(hands_left=2),
+            "u_at_need": dict(u=float(term["need"])),
+            "route_preview_on_chance_board": dict(u_route="preview"),
+            "hidden_path": dict(path="hidden"),
+            "declined_but_acted": dict(row="declined", reasons=["mr_bones"]),
+            "duplicate_step": {}}[fault]
+    if fault == "duplicate_step":
+        W, prov, cls = world
+        k = played_trigger(world)
+        ref = W[k]
+        rep = saved_replay(ref, term)
+        rep["ld_log"].append(copy.deepcopy(rep["ld_log"][0]))
+        c = C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)
+    else:
+        c = post_cut(world, **edit)
+    assert stop in c["stops"], (fault, c["stops"])
+
+
+def test_the_cut_action_needs_the_chosen_target_executed(world):
+    """Code review r2 item 1 (the reviewer's repro): at the cut a ranked choice of 2 3 with the executed discard 0 1
+    passed. The chosen target must be the executed one."""
+    W, prov, cls = world
+    k = played_trigger(world)
+    ref, term = W[k], cls[k]["row"]
+    rep = saved_replay(ref, term)
+    r = rep["ld_log"][0]
+    r.update(chosen=[2, 3], cands=[[[2, 3], 0.5]], would_targets="2 3", offered_disc=r["offered_disc"] + [[2, 3]])
+    assert 8 in C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"]
+
+
+def test_rule_choice_is_the_frozen_score_and_tie_rule():
+    """Plan section 2, action items 1-3, by hand-written cases: the highest mean wins; ties go to fewer cards, then the
+    lexicographically smaller slot tuple; first-largest is its one unranked target; malformed candidates give None."""
+    rc = lambda level, cands: C.rule_choice({"level": level, "cands": cands})  # noqa: E731
+    assert rc("C1", [[[0, 1], 0.1], [[0, 2], 0.5]]) == [0, 2]
+    assert rc("C1", [[[0, 1], 0.5], [[0, 1, 2], 0.5]]) == [0, 1]              # fewer cards
+    assert rc("C1", [[[0, 2], 0.5], [[1, 2], 0.5]]) == [0, 2]                 # smaller tuple
+    assert rc("C1", [[[0, 1, 2], 0.5], [[3], 0.5], [[1, 2], 0.5]]) is None    # not in lexicographic order
+    assert rc("C2", [[[3, 4], 0.25]]) == [3, 4]
+    assert rc("C2", [[[3, 4], 0.25], [[5], 0.5]]) is None                     # C2 is one target
+    assert rc("first_largest", [[[0, 1, 2], None]]) == [0, 1, 2]
+    assert rc("C1", [[[0, 1], float("nan")]]) is None and rc("C1", [[[0, 1], 1.5]]) is None
+    assert rc("", []) is None and rc("C1", []) is None

@@ -932,3 +932,20 @@ def test_live_ld_rows_on_lhf_paths_obey_the_checkers_rules(path):
 def R_plain(row: dict) -> bool:
     import round31_lists
     return round31_lists.plain(row)
+
+
+# ------------------------------------------------------------------------------------------------ fix round 2
+def test_the_play_loops_executed_action_is_stamped_on_the_ld_row():
+    """Code review r2 item 1: the play loop's hook with the final executed table entry (`before_live`, after every
+    replacement) stamps that entry's type and targets on this step's ld_log row, the execution record the checker binds
+    every acted row to; the hook at another step leaves the row alone."""
+    r = state()
+    p = player("ld")
+    a, row, ld = decide(r, p)
+    table = r.base._action_table  # noqa: SLF001
+    assert "live_type" not in ld
+    p.before_live(r.rw, DEAL, 11, table[a])
+    assert "live_type" not in ld
+    p.before_live(r.rw, DEAL, 10, table[a])
+    assert (ld["live_type"], ld["live_targets"]) == (ld["exec_type"], ld["exec_targets"]) == \
+        (LD.DISCARD, " ".join(map(str, fa(r, a)[1])))
