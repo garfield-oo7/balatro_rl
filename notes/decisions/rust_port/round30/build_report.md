@@ -168,6 +168,16 @@ deal 980066 (both arms), played to check the new gates on real rows.
 `7d6e2895…`. `git diff --check f66ff3150 HEAD` is clean. The control golden-state test and the RR78 and LHF digest
 checks are in the test run below.
 
+### Test run (Linux, the fix head, serial pytest, `nice -n 10`, 6 cores)
+
+| Suite | Result |
+|---|---|
+| `tests/test_round30.py` + `tests/test_round30_check.py` + `tests/test_ao_rule.py` | 89 passed (36 + 42 + 11), 0 failed, 6 min 50 s |
+| `tests/test_round29.py` | 82 passed, 0 failed, 7 min 31 s |
+| `tests/test_round27.py` + `tests/test_round28.py` + `tests/test_disk_retention.py` + `tests/test_rs_shop_panel.py` (other importers of `run_job` and `_play_seed`, changed by fix 8) | 161 passed, 4 skipped (absent inputs, as before), 0 failed, 10 min 39 s |
+
+The first full run of the last row had 2 failures, both refusal-order tests broken by fix 8's first placement (see the fix 8 row). Both pass at the fix head. The control golden-state test (A1.5) and the RR78 and LHF digest checks are in the first row.
+
 ### Principles applied
 - **Fix Root Causes.** Each gate now checks the recorded evidence independently: entries against visits, targets from the boss key, the schedule rebuilt at launch. It no longer checks a field against another field of the same event.
 - **Test Behavior, Not Implementation.** The new tests drive the public gates with concrete counterexamples, most of them the reviewer's, and literal expected values.
