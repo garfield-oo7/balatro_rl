@@ -1,10 +1,10 @@
-# Round 31 plan: LD (the last-hand dig), facts stage, pilot and go rule (DRAFT v2)
+# Round 31 plan: LD (the last-hand dig), facts stage, pilot and go rule (DRAFT v3)
 
 Written 23 Nov 2026 by the Round 31 thread from the lever decision (`round31/lever_decision.md`, the council outcome
 after three rounds) and two facts notes gathered for this plan (`round31/facts/plan_facts_code.md`,
 `round31/facts/plan_facts_ops.md`; exposure recount `round31/facts/exposure.py` and `exposure.out`). This plan is
 frozen (sha256 and a campaign-log row) after its Sol + Opus plan council and before any Round 31 game is played. Every
-later change is a dated amendment row, written before it takes effect. v2 applies plan council r1 (section 10).
+later change is a dated amendment row, written before it takes effect. v2 applies plan council r1 and v3 plan council r2 (section 10).
 
 ## 0. Summary
 
@@ -180,7 +180,7 @@ played and fill references.
 **F5. Cost (Sol r1 item 5).** Use the first 100 eligible captured terminal trigger states from F6. Order active Ante 8
 Boss states first, then order within each group by SHA256 of `round31-cost:{copy}:{deal}:{step}`. If fewer than 100
 are eligible, stop and amend. Use the 99th smallest of the 100 single-thread Mac wall times for the whole LD
-computation.
+computation, pause-corrected by the section 4 timing rule.
 - Pass: that value is at most 10 worker-seconds at D = 16.
 - Else time the same states at D = 8. If the value is still above 10 s, stop: LD's cost cannot be bounded. Record the
   distribution.
@@ -213,7 +213,7 @@ host plays a game. Before every Mac job, including the shadow, timings, smoke an
 - Smoke (on the Mac at W = 12, `--chunks 12`, as the pilot runs; Opus r1 should-fix 5): 36 trigger games, the first by `sha256("round31-smoke:{copy}:{deal}")` among the 1,245, in the LD arm. Their
   outcomes count toward nothing; Stage P replays them, and each must equal its smoke run (the repeat check).
 - Reprice: R = f x r x S / 43,200 + 0.25, in active Mac hours. S is the archived worker-seconds of the 1,245 games
-  (155,686 s). r is the smoke's LD-arm worker-seconds over the archived seconds of the same 36 games. f = 1.42 (the
+  (155,686 s). r is the smoke's LD-arm active worker-seconds (section 4 timing rule) over the archived seconds of the same 36 games. f = 1.42 (the
   frozen Round 29 elapsed factor; council question Q1). 43,200 is 12 workers x 3,600 s. 0.25 h covers the 60
   screen-check games and their launch overhead. The 36 smoke games are among the 1,245 pilot pairs; the smoke itself is
   charged separately. For all 36 smoke pairs the pilot requires exact repeat of LD rows, chosen and executed actions,
@@ -229,15 +229,26 @@ host plays a game. Before every Mac job, including the shadow, timings, smoke an
 - **Order.** One job per cell, in the order of the share of games that win after clearing that blind (Opus r2,
   `recon_r2.py`): Ante 8 Boss (152), Ante 8 Big (16), Ante 8 Small (1), Ante 7 Boss (195), Ante 7 Big (150), Ante 7
   Small (8), Ante 6 Boss (340), Ante 6 Big (108), Ante 6 Small (2), Ante 5 Boss (200), Ante 5 Big (19), Ante 5 Small
-  (4), Ante 4 Boss (43), Ante 4 Big (7). Hash order within a cell. The cells run as four sequential jobs: Ante 8, Ante
-  7, Ante 6, and Ante 5 with Ante 4 (Opus r1 item 12; it cuts idle worker tails and keeps the Ante 8 readout first).
-  The screen-check games run first (about 0.15 h).
+  (4), Ante 4 Boss (43), Ante 4 Big (7). Hash order within a cell. Dispatch (Sol r2 item 2): the screen checks finish and pass first. Dispatch the
+  listed trigger cells in order, with hash order for submissions within a cell. Open the next cell only after every
+  pair in the current cell has finished and passed. The four groups (Ante 8, Ante 7, Ante 6, Ante 5 with Ante 4) are
+  staging and storage units. Workers can persist across cells. Release a worker for its next game only after its prior
+  record passes the checker. A failure closes dispatch for all workers, and the hard deadline closes dispatch and
+  terminates in-flight work. Test a failure at a game boundary and an expiry during a game. F8 uses the same
+  dispatcher. Before applying the start estimate, validate all 36 smoke records against the archive, using the
+  applicable pilot stops other than smoke-to-pilot repeat.
   The list files are committed and pinned before launch.
-- **Machine.** The Mac, W = 12, on AC (pmset check before launch and the power gate during it, as in Round 30's
-  `stageA.sh`), a `mac-claim` row first. If `pmset` shows battery at launch, follow AGENTS.md (ask the owner, 5-minute
-  timer). If the work moves to Linux, the whole pilot runs there at W from `scripts/machine.py`; R and the cap are
-  converted by the Linux-to-Mac worker-second ratio measured in the shadow run, and the move is logged. The pilot is
-  never split across machines (Opus r1 should-fix 6).
+- **Machine (Sol r2 item 1).** Stage P runs on the Mac at W = 12. Record the Mac claim, machine sizing and power
+  check before launch. If the project power gate routes the work to Linux before the first pilot game, require a
+  frozen Linux launch amendment before dispatch. Bind the Linux wheel and worker count, the final-head smoke on that
+  host, the repeat check, the host's start estimate and hard elapsed cap, and how measured pilot times become Mac
+  inputs to gate (a). Keep the 7.0 h start rule and 8.0 h cap in Mac-equivalent units. A Mac pilot already in progress
+  stays on that host and pauses when the power gate requires it.
+- **Timing (Sol r2 item 1).** Record each power pause as an interval on the same monotonic clock as the measured work.
+  Subtract only the overlap with each timed invocation or game from its wall duration. Use those active worker-seconds
+  for F5, F8's r, the pilot's elapsed-factor readout, and section 5(a)'s Mac timing inputs. Require complete timing
+  records for the gates. (The panel's per-game timer uses `perf_counter()`, which counts time while the process is
+  stopped; Round 30 needed the same correction.)
 - **Cap and launcher (Sol r1 item 5).** 8.0 active Mac hours from the first pilot game, counted by the launcher
   (pauses excluded). Compare each completed game as its record becomes available. On a validity stop, prevent further
   games from starting. At 8.0 active Mac hours stop dispatch and terminate any in-flight work. Retain complete checked
@@ -270,6 +281,14 @@ all present LHF row fields. Compare U to the matching executed control hand at `
 through the cut. Later LD states have no archived control counterpart. Apply the live bound and legality checks to those
 states.
 
+Shop and pack records at the cut (Sol r2 item 3). Verify that the archived cut is the terminal losing PlayHand at the end
+of its blind. Attach the live pre-action step to each replay shop or pack event and track the boundary for each
+completed shop visit. Compare the full ordered archived shop and pack stream to replay rows strictly before the cut,
+dropping the replay-only step. Compare the archived visit summaries to the completed replay visits before the cut.
+Require exact lengths and contents. Test a successful Small or Big Blind dig that adds a same-ante shop after the cut,
+and a missing or extra shop event before the cut. (Round 29 shop and pack records carry an ante and no step; copy 3,
+deal 980107 dies at the Ante 6 Small Blind after a cut at step 106 with four Ante 6 shop rows already recorded.)
+
 If a replay executes zero LD actions, including a screen replay, require end-to-end archive equality. A decline before a
 later LD action still requires prefix equality through that decline. Report each archived clear after a candidate,
 including Mr. Bones cases and hidden candidates. For F6 overlap, compare the live shadow and pilot traces through the
@@ -292,7 +311,9 @@ scripted shop actions.
 9. a failed information-leak or isolation assert.
 
 **Readouts.** Control clears after a candidate row (the 5 Mr. Bones rows (2, 980159), (2, 980187), (1, 980783),
-(2, 980783), (1, 980980)), with LD's declined row at each (lever item 4; Opus r1 should-fix 8). By cell and by copy, with distinct deals: triggers, LD actions taken, discards taken per game, saves
+(2, 980783), (1, 980980)), with LD's declined row at each (lever item 4; Opus r1 should-fix 8); the hidden-path Mr. Bones clear (1, 980980)
+gets an audit-only decline row, with the archived action and outcome checked there and F3's score comparison applied
+to supported plain rows only (Sol r2 should-fix). By cell and by copy, with distinct deals: triggers, LD actions taken, discards taken per game, saves
 (trigger blinds cleared), blinds gained, wins gained, paired losses, the fallback level used, failures and
 truncations, seconds per game and per trigger, and the elapsed factor f measured (active wall over worker-seconds /
 12). The Ante 8 Boss save rate as numerator and denominator over the 152 archived candidates, and separately conditional
@@ -307,7 +328,7 @@ averaged per deal, screened-out zeros included, all 1,000 deals) with its mean a
   N = ceil((2.8 s / Δ)^2) deals. The fresh cost is H(N) = 1.10 x (N / 1,000) x (3,000 x c + n x t) x f / 43,200
   active Mac hours, where c = 103.01 s x r_c (the world's mean archived seconds per game, scaled by r_c, the pilot's
   screen-check worker-seconds over the archived seconds of the same games), n = 1,245 LD replays per 1,000 deals (the
-  spent block's trigger share, 41.5% of 3,000 games), t = the pilot's mean LD-game worker-seconds, and f = 1.42 (Q1). The 1.10 covers skip checks, the offer log and
+  spent block's trigger share, 41.5% of 3,000 games), t = the pilot's mean LD-game active worker-seconds (section 4 timing rule), and f = 1.42 (Q1). The 1.10 covers skip checks, the offer log and
   overhead. (a) passes when H(N) is at most 16 hours at the base values **and** at each single sensitivity: Δ x 0.75
   (fewer saves), s x 1.25 (deal clustering), t x 1.25 (slower replay). Δ at or below 0 fails (a). Gate (a) also
   requires N and the deal count under each power sensitivity to fit the released 3,000-deal range (Sol r1 item 6).
@@ -357,7 +378,9 @@ poteto-mode:
   only) that bypasses `check_round29_deal` for admitted games in the `:545-546` pattern, with tests that pin it to
   exactly those lists and arms; hand-event steps on for the route. `ROUND30_RESERVED` and `ROUND30_HELD` are not
   touched in this build.
-- `ld` identity block in `rust_shop_panel.identity`.
+- `ld` identity block in `rust_shop_panel.identity`. Both new arms pinned in `ARM_THRESHOLDS` at the baseline's
+  value; the admission fixtures refuse an LD arm outside its named (copy, deal) list, including outside all existing
+  reserved ranges (Sol r2 should-fix).
 - `scripts/round31_check.py`: the Round 31 archive comparator (section 4), the Stage F shadow checks (F3(c), F6) and
   the Stage P stops and readouts, reusing `round30_check.world` and the comparison helpers of `round29_check`, not
   `prefix_failures` itself (it cuts only at a changed F row in a Boss blind).
@@ -403,3 +426,12 @@ the control-clear readout; 9 a fixed quota of 20 hidden-only and 40 no-candidate
 first 10 and 20 of the same lists); 10 the ranker scores over `structural_combos_v2`, LH v2's own play set, instead of
 every 1-5 card play (this replaces that phrase in Sol's item 4 text, for cost); 11 the Cerulean Bell keep sets; 12 four
 grouped pilot jobs instead of 14.
+
+## 11. Changes in v3 (plan council r2)
+
+Sol r2 (`advisor/round31_plan_sol_r2.md`, DISAGREE, three blocking items; accepts the `structural_combos_v2` ranker and
+the screen quotas) applied with its replacement text: 1 the machine paragraph (a Linux move needs a frozen launch
+amendment; Mac-equivalent units) and pause-corrected active worker-seconds for F5, F8, the f readout and gate (a); 2
+ordered cell dispatch with a per-game checker gate, replacing the four sequential jobs (the groups stay as staging and
+storage units); 3 the ordered shop and pack comparison at the cut. Should-fix: `ARM_THRESHOLDS` pins and admission
+refusals; the audit-only row at the hidden Mr. Bones clear.
