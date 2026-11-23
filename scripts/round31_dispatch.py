@@ -9,13 +9,15 @@ mode). Pilot: cells open in order and the next cell opens only after every game 
 information-leak or isolation assert (`STOP9_ERRORS`), else stop 8, and the ledger records the stop.
 
 **The deadline.** Active seconds from the first game, pauses excluded. Every wait is bounded by the time left, and the
-deadline is checked before every dispatch. A record's check runs under the time left (`call_with_timeout`): at expiry
-the in-flight games are terminated even while a check runs. A record committed or checked after the deadline is
-"late", never "pass", so it cannot complete the run.
+deadline is checked before every dispatch. A record's read and check and every power probe run in a helper call
+(`Call`); the dispatcher waits on it in slices of active time left, sampling and applying power on schedule meanwhile
+(code review r2 item 3), so at expiry the in-flight games are terminated even while a check or a probe runs. A record
+committed or checked after the deadline (in active seconds) is "late", never "pass", so it cannot complete the run.
 
 **Power.** Each cell opening takes one gating sample, applied before any of its games starts; a periodic probe follows.
 While the probe says the host may not run (Mac on battery), every worker is stopped (SIGSTOP); the interval is stamped
-when the signal is sent, on the same monotonic clock as the games' play windows. A game's active worker-seconds are its
+when the signal is sent, on the same monotonic clock as the games' play windows. A probe that errs or has not answered
+within `POWER_TIMEOUT` reads as no AC (fail closed); `pmset` itself runs under `PMSET_TIMEOUT`. A game's active worker-seconds are its
 window less its overlap with pause intervals. F5 times each invocation in a supervised worker (`supervised`).
 
 **Records.** A worker plays one game with `rust_shop_panel.run_job` into `OUT/partial/<agent>_<deal>/`, then moves the
@@ -52,6 +54,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -70,6 +73,8 @@ F5_N, F5_LIMIT = 100, 10.0
 D_SHADOW = 16                     # ld_rule.D at the shadow run: a capture written before captures recorded their D
 TICK = 2.0
 POWER_EVERY = 30.0
+POWER_TIMEOUT = 20.0              # a power probe not answered by then reads as no AC (fail closed)
+PMSET_TIMEOUT = 10.0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -108,16 +113,29 @@ def overlap(pauses: list[list], a: float, b: float, now: float) -> float:
     return tot
 
 
-def call_with_timeout(fn: Callable[[], Any], timeout: float) -> Any:
-    """fn() in a helper thread, waited for at most `timeout` seconds (TimeoutError after; the thread is abandoned)."""
-    import concurrent.futures as cf
-    ex = cf.ThreadPoolExecutor(1)
-    try:
-        return ex.submit(fn).result(timeout=max(0.0, timeout))
-    except cf.TimeoutError:
-        raise TimeoutError from None
-    finally:
-        ex.shutdown(wait=False)
+class Call:
+    """fn() in a daemon helper thread (abandoned, never joined, when the dispatcher stops waiting): `wait(seconds)` ->
+    done, `result()` -> fn's value or its exception re-raised."""
+
+    def __init__(self, fn: Callable[[], Any]) -> None:
+        self.done, self.value, self.error = threading.Event(), None, None
+
+        def run() -> None:
+            try:
+                self.value = fn()
+            except BaseException as e:  # noqa: BLE001 (re-raised by result())
+                self.error = e
+            finally:
+                self.done.set()
+        threading.Thread(target=run, daemon=True).start()
+
+    def wait(self, seconds: float) -> bool:
+        return self.done.wait(max(0.0, seconds))
+
+    def result(self) -> Any:
+        if self.error is not None:
+            raise self.error
+        return self.value
 
 
 def power_sample(p: Callable[[], Any]) -> tuple[bool, str]:
@@ -129,7 +147,8 @@ def power_sample(p: Callable[[], Any]) -> tuple[bool, str]:
 class Dispatcher:
     """The pure scheduler: `clock()` a monotonic float, `runner` (start / poll / pause / resume / terminate), `check(job,
     result, data) -> [failures]` on the record's bytes `data` (`read(file)`), `power() -> (may run, sample)`,
-    `sleep(s)`, `log(dict)` (the power and cell log), `call_with_timeout(fn, seconds)` (the check's deadline guard)."""
+    `sleep(s)`, `log(dict)` (the power and cell log), `call(fn)` (a helper call with `wait(seconds) -> done` and
+    `result()`, for every probe and check)."""
 
     def __init__(self, cells: list[tuple[str, list[Job]]], workers: int, *, barriers: bool, deadline: float | None,
                  clock: Callable[[], float], runner, check: Callable[[Job, Result, bytes], list[str]],
@@ -137,14 +156,14 @@ class Dispatcher:
                  power_every: float = POWER_EVERY, tick: float = TICK,
                  on_record: Callable[[dict], None] = lambda r: None,
                  read: Callable[[str], bytes] = lambda f: Path(f).read_bytes(),
-                 call_with_timeout: Callable[[Callable[[], Any], float], Any] = call_with_timeout) -> None:
+                 call: Callable[[Callable[[], Any]], Any] = Call, power_timeout: float = POWER_TIMEOUT) -> None:
         self.cells = [(name, list(jobs)) for name, jobs in cells]
         if not barriers:
             self.cells = [("block", [j for _, jobs in self.cells for j in jobs])]
         self.workers, self.barriers, self.deadline = int(workers), barriers, deadline
         self.clock, self.runner, self.check, self.power, self.sleep, self.log = clock, runner, check, power, sleep, log
         self.power_every, self.tick, self.on_record, self.read = power_every, tick, on_record, read
-        self.call_with_timeout = call_with_timeout
+        self.call, self.power_timeout = call, power_timeout
         self.records: list[dict] = []
         self.pauses: list[list] = []
         self.closed = ""
@@ -203,6 +222,39 @@ class Dispatcher:
             self.inflight.clear()
         self.log({"event": "close", "why": "deadline", "t": self.clock()})
 
+    def _wait(self, h, cap: float | None = None, gate: bool = True) -> bool:
+        """Wait for a helper call in slices of the active time left (and of `cap` wall seconds), sampling and applying
+        power on schedule between slices when `gate`; False when the deadline or the cap came first."""
+        t0 = self.clock()
+        while True:
+            left = self.left()
+            s = self.tick if left is None or self.paused else max(0.0, min(self.tick, left))
+            if cap is not None:
+                s = min(s, max(0.0, t0 + cap - self.clock()))
+            if h.wait(s):
+                return True
+            if self.expired() or (cap is not None and self.clock() - t0 >= cap):
+                return False
+            if gate and self.clock() - self.last_power >= self.power_every:
+                self._sample()
+
+    def _sample(self) -> tuple[bool, str] | None:
+        """One power sample in a helper call, applied at once. A probe that errs or has not answered within
+        `power_timeout` reads as no AC (fail closed). None when the deadline expired while it ran."""
+        h = self.call(self.power)
+        if self._wait(h, self.power_timeout, gate=False):
+            try:
+                ok, sample = power_sample(h.result)
+            except Exception as e:  # noqa: BLE001
+                ok, sample = False, f"power probe error {type(e).__name__}: {e}"
+        elif self.expired():
+            return None
+        else:
+            ok, sample = False, f"power probe stalled over {self.power_timeout} s"
+        self.last_power = self.clock()
+        self._gate(ok)
+        return ok, sample
+
     def _record(self, r: dict) -> None:
         self.records.append(r)
         self.on_record(r)
@@ -214,17 +266,16 @@ class Dispatcher:
         if not res.ok:
             fails, status = [f"{job.agent} deal {job.deal}: {res.error}"], "fail"
         else:
-            data = None
-            try:
+            def read_check() -> tuple[str, list[str]]:
                 data = self.read(res.file)
-                extra["sha256"] = hashlib.sha256(data).hexdigest()
-                left = self.left()
-                fn = lambda: self.check(job, res, data)  # noqa: E731
-                fails = fn() if left is None else self.call_with_timeout(fn, left)
-            except TimeoutError:
-                fails = None
-            except Exception as e:  # noqa: BLE001 (a checker that cannot read a record fails that record)
-                fails = [f"{job.agent} deal {job.deal}: checker error {type(e).__name__}: {e}"[:2000]]
+                return hashlib.sha256(data).hexdigest(), self.check(job, res, data)
+            h = self.call(read_check)
+            fails = None
+            if self._wait(h):
+                try:
+                    extra["sha256"], fails = h.result()
+                except Exception as e:  # noqa: BLE001 (a checker that cannot read a record fails that record)
+                    fails = [f"{job.agent} deal {job.deal}: checker error {type(e).__name__}: {e}"[:2000]]
             now = self.clock()
             extra.update(t_commit=res.t_commit, t_checked=now)
             if fails is None:
@@ -251,20 +302,17 @@ class Dispatcher:
 
     def _open(self, i: int) -> list[Job]:
         """Open cell `i`: one gating power sample, applied before any of its games is dispatched."""
-        ok, sample = power_sample(self.power)
-        self.last_power = self.clock()
-        self.log({"event": "cell_open", "cell": self.cells[i][0], "t": self.last_power, "power": ok, "sample": sample})
-        self._gate(ok)
+        ok, sample = self._sample() or (False, "the deadline expired during the probe")
+        self.log({"event": "cell_open", "cell": self.cells[i][0], "t": self.clock(), "power": ok, "sample": sample})
         return list(self.cells[i][1])
 
     def run(self) -> dict:
         self.idle = list(range(self.workers))
+        self.last_power = self.clock()
         queue = self._open(0)
         while True:
             if self.clock() - self.last_power >= self.power_every:
-                ok, _ = power_sample(self.power)
-                self.last_power = self.clock()
-                self._gate(ok)
+                self._sample()
             stop = False
             for w, res in self.runner.poll():          # records that finished are checked before any cutoff
                 if not self._finish(w, res):
@@ -460,7 +508,12 @@ class ProcessRunner:
 
 # ------------------------------------------------------------------------------------------------ power and pins
 def pmset_line() -> str:
-    return subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True).stdout.strip()
+    """`pmset -g batt`, or "" (not on AC) when it errs or does not answer within PMSET_TIMEOUT."""
+    try:
+        return subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True,
+                              timeout=PMSET_TIMEOUT).stdout.strip()
+    except (subprocess.TimeoutExpired, OSError):
+        return ""
 
 
 def power_probe(platform: str) -> Callable[[], tuple[bool, str]]:
@@ -748,7 +801,8 @@ def launch(mode: str, out: Path, platform: str, workers: int, hours: float | Non
         line = pmset_line()
         plog.append({"event": "launch_pmset", "pmset": line, "t": time.monotonic()})
         if "AC Power" not in line:
-            raise SystemExit(f"the Mac is on battery ({line!r}): ask the owner (project power rule) before a launch")
+            raise SystemExit(f"the Mac is not on AC ({line!r}; empty: pmset failed or stalled): ask the owner (project "
+                             "power rule) before a launch")
     adm = admission(mode_lists(mode))
     out.mkdir(parents=True, exist_ok=True)
     cells = cells_for(mode)
