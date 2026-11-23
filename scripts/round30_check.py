@@ -54,7 +54,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import dc_rule as dcr  # noqa: E402
 import round27_check as rc  # noqa: E402
 import round29_check as r29  # noqa: E402
-import rust_scripted_shop as rss  # noqa: E402
 import rust_shop_panel as rsp  # noqa: E402
 
 CTRL, TREAT, R29_CTRL = "LHF2RR78AOa4", "LHF2RR78DCAOa4", "LH2RR78AOa4"
@@ -1108,3 +1107,640 @@ def f1_list_any(path) -> dict[tuple[int, int], str]:
             raise Refused(f"{path}: engine and replica disagree at deal {r['deal']} Ante {r['ante']}")
         out[(int(r["deal"]), int(r["ante"]))] = r["engine"]
     return out
+
+
+# ------------------------------------------------------------------------------------------------ Stage B (8)
+CHUNK_B = 50
+SIGN_FLIPS, FLIP_SEED = 100_000, 20261130
+COUNTED, NOT_COUNTED = r29.COUNTED, r29.NOT_COUNTED
+ROUTES = {HELPS: "LHF2RR78DCAOa4 becomes the next baseline; a descriptive 300-seed panel row on 100000-100299 (Mac)",
+          HURTS: "the baseline stays LHF2RR78AOa4; the next lever goes to a choice-of-lever council",
+          HARM: "the baseline stays LHF2RR78AOa4; the next lever goes to a choice-of-lever council",
+          NMR: "the baseline stays LHF2RR78AOa4; the next lever goes to a choice-of-lever council",
+          INVALID: "no route; diagnosis to the council", NEX: "no route; diagnosis to the council"}
+
+
+def passed_sizing(path, sha: str, head: str) -> tuple[dict, int, str]:
+    sz = r29.logged_doc(path, sha, "sizing record")
+    try:
+        n, region = rsp.round30_n_off(sz, head)
+    except SystemExit as e:
+        raise Refused(str(e)) from None
+    return sz, n, region
+
+
+def amendment_list(a, n: int) -> tuple[str, dict | None]:
+    """(amendment sha256, the second block's F1 list) for a two-block N_off (7.6 (ii)): the dated amendment binds this
+    N_off, the sizing record and the second block's F1 list by its sha256 (`f1_list_sha256`); else ('', None)."""
+    if n <= rsp.ROUND30_BLOCK_OFFERED:
+        if a.amendment or a.amendment_sha256 or a.list2:
+            raise Refused("a one-block schedule takes no amendment and no second F1 list")
+        return "", None
+    if not (a.amendment and a.amendment_sha256 and a.list2):
+        raise Refused(f"N_off {n} > {rsp.ROUND30_BLOCK_OFFERED}: the dated 7.6 (ii) amendment and the second block's F1 "
+                      f"list are needed")
+    am = r29.logged_doc(a.amendment, a.amendment_sha256, "7.6 (ii) amendment")
+    if am.get("tool") != rsp.ROUND30_AMENDMENT_TOOL or am.get("N_off") != n or \
+            am.get("sizing_sha256") != a.sizing_sha256 or not am.get("logged") or \
+            am.get("f1_list_sha256") != sha256_file(Path(a.list2)):
+        raise Refused(f"{a.amendment}: not the dated 7.6 (ii) amendment for N_off {n}, this sizing record and this "
+                      f"second F1 list")
+    return a.amendment_sha256, f1_list_any(a.list2)
+
+
+def chunk_rows(n_off: int, L1: dict, L2: dict | None) -> list[dict]:
+    """8.2-8.3: chunks of 50 scheduled offered deals per block (never mixing blocks; a block's last chunk may hold
+    fewer), each screened-out deal of the block's screen check in the chunk whose offered range covers it (between two
+    ranges: the earlier; before the first or after the last: the first or last)."""
+    rows = []
+    for b in schedule_blocks(n_off, L1, L2):
+        if not b["screen"]:
+            raise Refused(f"block {b['block']}: fewer than {SCREEN_FLOOR} screened-out deals in its scheduled range "
+                          f"(8.3: the schedule check fails; S3)")
+        offs = b["offered"]
+        cuts = [offs[i:i + CHUNK_B] for i in range(0, len(offs), CHUNK_B)]
+        scr = {i: [] for i in range(len(cuts))}
+        for d in b["screen"]:
+            i = next((j for j, c in enumerate(cuts) if c[0] <= d <= c[-1]), None)
+            if i is None:
+                i = 0 if d < cuts[0][0] else max(j for j, c in enumerate(cuts) if c[-1] < d)
+            scr[i].append(d)
+        rows += [{"block": b["block"], "offered": c, "screen": sorted(scr[i])} for i, c in enumerate(cuts)]
+    return [{"chunk": i, **r} for i, r in enumerate(rows)]
+
+
+def schedule_failures(rows: list[dict], n_off: int, L1: dict, L2: dict | None) -> list[str]:
+    want = chunk_rows(n_off, L1, L2)
+    if len(rows) != len(want):
+        return [f"the schedule holds {len(rows)} chunks, the hash rules give {len(want)}"]
+    return [f"chunk {w['chunk']}: the schedule's block, offered or screen deals are not the ones the F1 lists and hash "
+            f"rules give" for r, w in zip(rows, want)
+            if (r["block"], r["offered"], r["screen"]) != (w["block"], w["offered"], w["screen"])]
+
+
+def schedule_text(rows: list[dict], machines: list[str], sizing_sha: str, amend: str, n_off: int) -> str:
+    if len(machines) == 1:
+        machines = machines * len(rows)
+    if len(machines) != len(rows) or any(m not in ("mac", "linux") for m in machines):
+        raise Refused(f"--machines: one machine (mac|linux) or one per chunk ({len(rows)})")
+    return (f"# sizing_sha256 {sizing_sha}\n# amendment_sha256 {amend or '-'}\n# N_off {n_off}\n"
+            "chunk\tblock\tmachine\toffered\tscreen\n" +
+            "".join(f"{r['chunk']}\t{r['block']}\t{m}\t{' '.join(map(str, r['offered']))}\t"
+                    f"{' '.join(map(str, r['screen'])) or '-'}\n" for r, m in zip(rows, machines)))
+
+
+def cmd_schedule(a) -> int:
+    """The Stage B chunk schedule (8.2, 8.3) from the passed sizing record: the first N_off offered deals, chunks of 50,
+    the screen check per block. Written once; deals and counts only."""
+    sz, n, region = passed_sizing(a.sizing, a.sizing_sha256, a.build_head)
+    amend, L2 = amendment_list(a, n)
+    out = r29.resolve(a.out)
+    if out.exists():
+        raise Refused(f"{a.out} exists: the schedule is written once")
+    rows = chunk_rows(n, f1_list(F1_B), L2)
+    text = schedule_text(rows, a.machines.split(","), a.sizing_sha256, amend, n)
+    rsp.round30_parse_schedule(text.encode())
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text)
+    print(json.dumps({"N_off": n, "region": region, "chunks": len(rows),
+                      "screen": sum(len(r["screen"]) for r in rows), "schedule": r29.rel(out),
+                      "sha256": sha256_file(out)}))
+    return 0
+
+
+def b_context(a) -> dict:
+    """The verified Stage B inputs every per-chunk command and the readout share: the passed sizing record, the
+    council's confirmation of this exact N_off (council region), the amendment and second F1 list (two blocks), the
+    hashed schedule bound to them and equal to the hash rules' chunks."""
+    sz, n, region = passed_sizing(a.sizing, a.sizing_sha256, a.build_head)
+    appr = ""
+    if region == "council":
+        ap = r29.logged_doc(a.approval, a.approval_sha256, "council confirmation") if a.approval else {}
+        if ap.get(rsp.ROUND30_APPROVAL_KEY) != n or ap.get("sizing_sha256") != a.sizing_sha256:
+            raise Refused(f"N_off {n} (council region): the council's logged confirmation of this N_off and sizing record "
+                          f"is needed")
+        appr = a.approval_sha256
+    elif a.approval or a.approval_sha256:
+        raise Refused("the launch region takes no council confirmation")
+    amend, L2 = amendment_list(a, n)
+    try:
+        rows = rsp.round30_schedule(str(r29.resolve(a.schedule)), a.schedule_sha256, n, a.sizing_sha256, amend or None)
+    except SystemExit as e:
+        raise Refused(str(e)) from None
+    L1 = f1_list(F1_B)
+    if bad := schedule_failures(rows, n, L1, L2):
+        raise Refused("; ".join(bad[:5]))
+    return {"sizing": sz, "N_off": n, "region": region, "approval_sha256": appr, "amendment_sha256": amend,
+            "rows": rows, "L": {**L1, **(L2 or {})}}
+
+
+def b_inputs(a, ctx: dict, moved: str) -> dict:
+    """The input hashes every Stage B manifest carries (round30_manifest), the list and receipt apart."""
+    return {"sizing_sha256": a.sizing_sha256, "schedule_sha256": a.schedule_sha256,
+            "approval_sha256": ctx["approval_sha256"], "amendment_sha256": ctx["amendment_sha256"],
+            "reassignment_sha256": moved, "verdict_sha256": ""}
+
+
+def chunk_host(a, ctx: dict, row: dict, rp=None, rsha=None) -> tuple[str, str]:
+    try:
+        return rsp.round30_host(row, a.build_head, a.sizing_sha256, a.schedule_sha256,
+                                r29.resolve(rp) if rp else None, rsha)
+    except SystemExit as e:
+        raise Refused(str(e)) from None
+
+
+def row_of(ctx: dict, i: int) -> dict:
+    if not 0 <= i < len(ctx["rows"]):
+        raise Refused(f"--chunk {i}: the schedule holds chunks 0-{len(ctx['rows']) - 1}")
+    return ctx["rows"][i]
+
+
+def list_failures(lab: str, g: dict, L: dict) -> list[str]:
+    """8.3's list check: the live voucher slot at each visit entry equals the F1 list for that (deal, ante) while the
+    game has skipped nothing and redeemed nothing."""
+    d, bad = int(g["row"]["seed"]), []
+    stop = min((_i(e.get("step")) for e in g.get("dc_exec", []) if _i(e.get("type")) in (dcr.REDEEM, 3)),
+               default=None)
+    for e in g.get("dc_entries", []):
+        if stop is not None and _i(e.get("step")) > stop:
+            break
+        got = (e.get("vouchers") or [[None]])[0][0]
+        if got != L.get((d, _i(e.get("ante")))):
+            bad.append(f"{lab}: visit {e.get('visit')} slot {got} is not the F1 list's "
+                       f"{L.get((d, _i(e.get('ante'))))} for Ante {e.get('ante')}")
+    return bad
+
+
+def screen_control_failures(lab: str, g: dict) -> list[str]:
+    """8.3's screen gate on the control: the live slot log never shows Director's Cut (no skip and no redemption are
+    gated in every control game)."""
+    if any(v[0] == DC for e in g.get("dc_entries", []) for v in e.get("vouchers") or []):
+        return [f"{lab}: a screened-out deal shows {DC} in the live slot log"]
+    return []
+
+
+def chunk_control(co: dict, row: dict, machine: str, head: str, inputs: dict, gates: dict, L: dict) -> dict:
+    """A chunk's control out: all three copies on the chunk's offered and screen deals exactly once (the manifest's
+    list), Stage A's gates on every game, the list check on every game, the screen gate on the screen deals."""
+    whole = row["offered"] + row["screen"]
+    want = {(k, d) for k in COPIES for d in whole}
+    lists = (co["manifest"].get("deals") or {}).get("lists") or {}
+    try:
+        got = collections.Counter((copy_of(ag), int(d)) for ag, v in lists.items() for d in v)
+    except (Refused, TypeError, ValueError) as e:
+        got = collections.Counter()
+        gates["complete"].append(str(e))
+    gates["complete"] += r29.set_failures("the control manifest's list vs the whole chunk", want, set(got))
+    if dup := sorted(x for x, n in got.items() if n > 1):
+        gates["complete"].append(f"the control manifest's list repeats pairs {dup[:5]}")
+    ctrl = arm_checks([co], CTRL, want, head, "B", gates, {**inputs, "receipt_sha256": ""}, machine)
+    if not gates["streams"]:
+        for (k, d), g in sorted(ctrl.items()):
+            lab = f"copy {k} {CTRL} deal {d}"
+            gates["dc"] += list_failures(lab, g, L)
+            if d in row["screen"]:
+                gates["dc"] += screen_control_failures(lab, g)
+    return ctrl
+
+
+def skip_b(k: int, d: int, g: dict) -> bool:
+    return int(g["row"]["blinds"]) >= SKIP_MIN_BLINDS and int(h("r30skipB", k, d), 16) % SKIP_B_MOD == 0
+
+
+def stage_b_list(ctrl: dict, row: dict) -> dict[int, list[int]]:
+    """8.3: per copy every purchase-qualified pair (5.1, from the control's live entry rows), the skip check
+    (non-qualified offered pairs, control 15+ blinds, r30skipB modulo 10), and every screen deal."""
+    out = {k: [] for k in COPIES}
+    for d in row["offered"]:
+        for k in COPIES:
+            g = ctrl[(k, d)]
+            if purchase_live(g) is not None or skip_b(k, d, g):
+                out[k].append(d)
+    for k in COPIES:
+        out[k] = sorted(out[k] + row["screen"])
+    return out
+
+
+def pair_gates_b(gates: dict, ctrl: dict, treat: dict, row: dict, stats: collections.Counter) -> None:
+    """5.3 live on purchase-qualified pairs; end to end on the skip check (skip gate) and the screen deals."""
+    for d in row["offered"] + row["screen"]:
+        for k in COPIES:
+            key, lab = (k, d), f"copy {k} deal {d}"
+            c, t = ctrl.get(key), treat.get(key)
+            if c is None or t is None:
+                continue
+            buy = purchase_live(c) if d in row["offered"] else None
+            if buy is not None:
+                gates["prefix"] += prefix_failures(lab, c, t, buy, None)
+                stats["purchase_qualified"] += 1
+            else:
+                kind = "screen check" if d in row["screen"] else "skip check"
+                gates["end_to_end"] += end_to_end_failures(f"{lab} ({kind})", c, t, archive=False)
+                stats[kind] += 1
+
+
+def receipt_failures(r: dict, co: dict, head: str, inputs: dict) -> list[str]:
+    try:
+        doc = r29.logged_doc(r["receipt"], r["receipt_sha256"], "chunk-control receipt")
+    except (Refused, OSError, ValueError) as e:
+        return [f"chunk-control receipt {r.get('receipt')}: {e}"]
+    m = r["machine"]
+    want = {"chunk": int(r["chunk"]), "machine": m, "wheel_sha256": (r29.PLATFORM_ENGINES.get(m) or {}).get(
+        "wheel_sha256"), "list_sha256": r["list_sha256"], "control_results_sha256": co["sha256"],
+        **{k: inputs[k] for k in ("sizing_sha256", "schedule_sha256", "approval_sha256", "amendment_sha256",
+                                  "reassignment_sha256")}}
+    got = doc.get("binds") or {}
+    bad = sorted(k for k, v in want.items() if got.get(k) != v)
+    if doc.get("tool") != rsp.ROUND30_RECEIPT_TOOL or doc.get("gate") != "chunk-control" or doc.get("status") != PASS or \
+            doc.get("build_head") != head or bad:
+        return [f"chunk-control receipt {r['receipt']}: not a PASS chunk-control receipt at {head} binding this chunk "
+                f"(differs in {bad})"]
+    return []
+
+
+def check_chunk(r: dict, row: dict, head: str, inputs: dict, L: dict, stats: collections.Counter):
+    """(control, treatment, gates, outs) of one chunk: the control validated; the treatment list rebuilt from it and
+    equal to the committed list's bytes and parse; the receipt; the treatment's games and the pair gates."""
+    g = new_gates()
+    co = r29.read_out(r["control_out"])
+    outs = [co]
+    c = chunk_control(co, row, r["machine"], head, inputs, g, L)
+    want = stage_b_list(c, row) if not any(g.values()) else {k: [] for k in COPIES}
+    lst = None
+    try:
+        lst, sha = parse_list(r["list_file"])
+        if sha != r["list_sha256"]:
+            g["complete"].append(f"list file {r['list_file']}: sha256 {sha[:16]} is not the logged {r['list_sha256'][:16]}")
+        elif {k: sorted(lst.get(k, [])) for k in COPIES} != want:
+            g["complete"].append(f"list file {r['list_file']} is not the list rebuilt from the validated control")
+    except (Refused, OSError, ValueError, KeyError) as e:
+        g["complete"].append(f"list file {r.get('list_file')}: unreadable ({e})")
+    g["pins"] += receipt_failures(r, co, head, inputs)
+    if r["treatment_out"] == "-":
+        if keyset(want):
+            g["complete"].append(f"no treatment out but {len(keyset(want))} pairs to play")
+        return c, {}, g, outs
+    if not keyset(want):
+        g["complete"].append("a treatment out for an empty list (an empty chunk launches no treatment job)")
+    to = r29.read_out(r["treatment_out"])
+    outs.append(to)
+    g["complete"] += r29.list_binding_failures([to], {r["list_sha256"]: lst} if lst is not None else {}, "chunk's list")
+    t = arm_checks([to], TREAT, keyset(want), head, "B", g,
+                   {**inputs, "list_sha256": r["list_sha256"], "receipt_sha256": r["receipt_sha256"]}, r["machine"])
+    if canonical(to["manifest"].get("deps")) != canonical(co["manifest"].get("deps")):
+        g["pins"].append("control and treatment dependency sets differ")
+    if not g["streams"]:
+        pair_gates_b(g, c, t, row, stats)
+    return c, t, g, outs
+
+
+def cmd_lists_b(a) -> int:
+    """Validate one chunk's control, then write its treatment list and the chunk-control receipt (no outcome)."""
+    ctx = b_context(a)
+    row = row_of(ctx, a.chunk)
+    host, moved = chunk_host(a, ctx, row, a.reassignment, a.reassignment_sha256)
+    if host != a.machine:
+        raise Refused(f"chunk {row['chunk']} runs on {host}{' (reassigned)' if moved else ''}, not --machine {a.machine}")
+    r29.no_receipt_yet(a.out)
+    co = r29.read_out(a.control)
+    gates = new_gates()
+    ctrl = chunk_control(co, row, a.machine, a.build_head, b_inputs(a, ctx, moved), gates, ctx["L"])
+    if status_of(gates) != PASS:
+        print("\n".join(gate_lines(gates) + ["lists-b: INVALID control (no list written)"]))
+        return 1
+    lists = stage_b_list(ctrl, row)
+    out = r29.resolve(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(list_text(lists))
+    sha = sha256_file(out)
+    print("\n".join(gate_lines(gates) + [f"lists-b chunk {row['chunk']}: "
+                                         f"{', '.join(f'copy {k} {len(v)}' for k, v in lists.items())} -> "
+                                         f"{r29.rel(out)} sha256 {sha}"]))
+    write_receipt("chunk-control", out, a.build_head,
+                  {"chunk": row["chunk"], "machine": a.machine,
+                   "wheel_sha256": r29.PLATFORM_ENGINES[a.machine]["wheel_sha256"], "sizing_sha256": a.sizing_sha256,
+                   "schedule_sha256": a.schedule_sha256, "approval_sha256": ctx["approval_sha256"],
+                   "amendment_sha256": ctx["amendment_sha256"], "reassignment_sha256": moved, "list_sha256": sha,
+                   "control_results_sha256": co["sha256"]}, [co], {"sizing": a.sizing_sha256})
+    return 0
+
+
+def cmd_chunk(a) -> int:
+    """One finished Stage B chunk, validity and counts only."""
+    ctx = b_context(a)
+    row = row_of(ctx, a.chunk)
+    host, moved = chunk_host(a, ctx, row, a.reassignment, a.reassignment_sha256)
+    if host != a.machine:
+        raise Refused(f"chunk {row['chunk']} runs on {host}, not --machine {a.machine}")
+    r = {"chunk": row["chunk"], "machine": a.machine, "control_out": a.control, "treatment_out": a.treatment,
+         "list_file": a.list, "list_sha256": sha256_file(r29.resolve(a.list)), "receipt": a.receipt,
+         "receipt_sha256": a.receipt_sha256}
+    c, t, g, _ = check_chunk(r, row, a.build_head, b_inputs(a, ctx, moved), ctx["L"], collections.Counter())
+    st = status_of(g)
+    print("\n".join(gate_lines(g) + [f"chunk {row['chunk']}: control games {len(c)}, treatment games {len(t)}; {st}"]))
+    return 0 if st == PASS else 1
+
+
+def read_chunks(path) -> list[dict]:
+    rows = list(csv.DictReader(open(r29.resolve(path)), delimiter="\t"))
+    cols = ("chunk", "machine", "control_out", "treatment_out", "list_file", "list_sha256", "receipt",
+            "receipt_sha256", "status")
+    if not rows or any(c not in rows[0] for c in cols):
+        raise Refused(f"{path}: columns {cols} needed")
+    if bad := [r["status"] for r in rows if r["status"] not in (*COUNTED, *NOT_COUNTED)]:
+        raise Refused(f"{path}: unknown status words {bad}")
+    return rows
+
+
+def sign_flip(s: np.ndarray, n: int = SIGN_FLIPS, seed: int = FLIP_SEED) -> dict:
+    """8.5's sensitivity: a Monte Carlo sign-flip randomization test of the mean over offered deals (two-sided)."""
+    rng = np.random.default_rng(seed)
+    obs, hit, done = abs(float(s.mean())), 0, 0
+    while done < n:
+        b = min(10_000, n - done)
+        signs = rng.integers(0, 2, size=(b, len(s)), dtype=np.int8) * 2 - 1
+        hit += int((np.abs((signs * s).mean(axis=1)) >= obs - 1e-12).sum())
+        done += b
+    return {"flips": n, "seed": seed, "p": (hit + 1) / (n + 1)}
+
+
+def deal_estimate(ref: dict, world: dict, deals: list[int], f) -> dict:
+    """The deal-paired estimator (8.5): per deal the copy mean of f(world) - f(reference); mean, sd, 95% interval."""
+    D = paired(ref, world, deals, f)
+    s = D.mean(axis=0)
+    out = interval(s)
+    out["per_copy"] = {str(k): float(D[i].mean()) for i, k in enumerate(COPIES)}
+    summed = np.rint(D.sum(axis=0)).astype(int)
+    out["summed_distribution"] = {str(v): int((summed == v).sum()) for v in range(-3, 4)}
+    out["nonzero_deals"] = int((summed != 0).sum())
+    return out, s
+
+
+def ante8_listed(ref: dict, world: dict, keys) -> dict:
+    """The mechanism readout (8.7): Ante 8 Boss win rate by arm on arrivals whose original boss is listed."""
+    out = {}
+    for arm, src in (("control", ref), ("treatment", world)):
+        arr = [key for key in keys if (b := ante8_boss(src[key])) is not None and
+               ((src[key]["row"].get("dc") or {}).get("boss_original") or b["blind_key"]) in LISTED]
+        out[arm] = {"arrivals": len(arr), "wins": sum(int(src[k]["row"]["won"]) for k in arr)}
+    return out
+
+
+def boss_agreement(games: dict, list_key=boss_list_key) -> dict:
+    """The boss-list agreement with verified substitutions (8.7): recorded Ante 1-8 Boss keys against the list."""
+    import boss_list as bl
+    rec, subs = {}, {}
+    for (k, d), g in games.items():
+        for b in g.get("blinds", []):
+            if b.get("slot") == "Boss" and 1 <= _i(b.get("ante"), 0) <= 8:
+                rec.setdefault((d, _i(b["ante"])), set()).add(b["blind_key"])
+        dc = g["row"].get("dc") or {}
+        if dc.get("rerolled"):
+            subs[(d, 8)] = (dc["boss_original"], dc["boss_selected"])
+    return bl.agreement({d: bl.cached(d) for d in {d for _, d in games}}, rec, subs)
+
+
+def obelisk(games: dict, arm: str) -> list[str]:
+    """The Obelisk line (standing owner item; shop16_check's code)."""
+    import shop16_check as s16
+    per = {k: s16.obelisk_stats([b for (kk, _), g in sorted(games.items()) if kk == k for b in g.get("blinds", [])],
+                                [x for (kk, _), g in sorted(games.items()) if kk == k for x in g.get("hands", [])])
+           for k in COPIES}
+    p, r = s16.obelisk_lines(arm, per, label=lambda k: f"copy {k} {arm}")
+    return [p, *r] if isinstance(p, str) else [*p, *r]
+
+
+def measures_b(ctrl: dict, treat: dict, offered_deals: list[int], screen: list[int], ranges: list[tuple[int, int]],
+               secs: dict) -> dict:
+    """8.5 and 8.7 (computed once, on valid evidence): P_W, H_B, the all-deal report, the sign-flip test, the
+    secondaries."""
+    keys = [(k, d) for d in offered_deals for k in COPIES]
+    world = {key: treat.get(key, g) for key, g in ctrl.items()}
+    P, s = deal_estimate(ctrl, world, offered_deals, lambda g: int(g["row"]["won"]))
+    H, _ = deal_estimate(ctrl, world, offered_deals, pre_boss)
+    scope = sum(hi - lo + 1 for lo, hi in ranges)
+    share = len(offered_deals) / scope
+    R = {k: sum(int((t["row"].get("dc") or {}).get("rerolled", 0)) for (kk, _), t in treat.items() if kk == k)
+         for k in COPIES}
+    diag = {k: [sum(_i((t["row"].get("dc") or {}).get(x), 0) for (kk, _), t in treat.items() if kk == k)
+                for x in ("diag_changed", "diag_decisions")] for k in COPIES}
+    Wd = paired(ctrl, world, offered_deals, lambda g: int(g["row"]["won"]))
+    return {"P_W": {**P, "sign_flip": sign_flip(s), "approximate": P["nonzero_deals"] < 100,
+                    "all_deal": {"share": share, "scope_deals": scope, "lower": P["lower"] * share,
+                                 "upper": P["upper"] * share, "mean": P["mean"] * share}},
+            "H_B": H, "rerolls": {str(k): v for k, v in R.items()},
+            "purchases": {str(k): sum(int(bool((t["row"].get("dc") or {}).get("bought"))) for (kk, _), t in treat.items()
+                                      if kk == k) for k in COPIES},
+            "mean_blinds": {arm: float(np.mean([int(src[x]["row"]["blinds"]) for x in keys]))
+                            for arm, src in (("control", ctrl), ("treatment", world))},
+            "wins_gained_lost": {str(k): {"gained": int((Wd[i] > 0).sum()), "lost": int((Wd[i] < 0).sum())}
+                                 for i, k in enumerate(COPIES)},
+            "by_boss": boss_table(ctrl, world, sorted(x for x in treat if x in set(keys))),
+            "ante8_listed": ante8_listed(ctrl, world, keys), "purchase_cost": purchase_cost(ctrl, treat),
+            "redemptions_after_purchase": dict(sum((redemption_report(t) for t in treat.values()),
+                                                   collections.Counter())),
+            "seconds_per_game": {arm: r29.q(list(v.values())) for arm, v in secs.items()},
+            "obs_bit_change_rate": {str(k): (c / n if n else None) for k, (c, n) in diag.items()},
+            "boss_list_agreement": {"control": boss_agreement(ctrl), "treatment": boss_agreement(treat)},
+            "obelisk": {"control": obelisk({x: ctrl[x] for x in keys}, CTRL),
+                        "treatment": obelisk({x: world[x] for x in keys}, TREAT)},
+            "screen_deals": len(screen)}
+
+
+def verdict_b(M: dict, floor: dict) -> tuple[str, list[str]]:
+    """8.6 in order (strict inequalities): HARM (H_B upper < 0), HURTS (P_W upper < 0), HELPS (P_W lower > 0, no HARM,
+    every copy at its exposure floor; else INSUFFICIENT EXPOSURE), else NMR. Returns (verdict, every label that holds)."""
+    P, H = M["P_W"], M["H_B"]
+    labels = [x for x, ok in ((HARM, H["upper"] < 0), (HURTS, P["upper"] < 0)) if ok]
+    if labels:
+        return labels[0], labels
+    if P["lower"] > 0:
+        if all(int(M["rerolls"][str(k)]) >= int(floor[str(k)]) for k in COPIES):
+            return HELPS, [HELPS]
+        return NEX, [NEX]
+    return NMR, [NMR]
+
+
+def cmd_stage_b(a) -> int:
+    """8.5-8.7, computed once: every scheduled chunk counted exactly once on its scheduled (or reassigned) machine,
+    every gate; then P_W, H_B, the verdict and route, the secondaries; on HELPS the `helps` receipt."""
+    ctx = b_context(a)
+    if r29.resolve(a.out).exists():
+        raise Refused(f"{a.out} exists: the Stage B readout is computed once")
+    r29.no_receipt_yet(a.out)
+    every = read_chunks(a.chunks)
+    rows = sorted((r for r in every if r["status"] in COUNTED), key=lambda r: int(r["chunk"]))
+    gates, stats = new_gates(), collections.Counter()
+    if [int(r["chunk"]) for r in rows] != [x["chunk"] for x in ctx["rows"]]:
+        gates["complete"].append(f"counted chunks {[r['chunk'] for r in rows]} are not the {len(ctx['rows'])} "
+                                 f"scheduled chunks once each")
+    ctrl, treat, outs, bound, moves = {}, {}, [], [], {}
+    for r in rows:
+        i = int(r["chunk"])
+        if not 0 <= i < len(ctx["rows"]):
+            continue
+        row = ctx["rows"][i]
+        rp, rsha = ("" if r.get(k) in (None, "", "-") else r[k] for k in ("reassignment", "reassignment_sha256"))
+        try:
+            host, moved = chunk_host(a, ctx, row, rp or None, rsha or None)
+        except Refused as e:
+            gates["pins"].append(f"chunk {i}: {e}")
+            host, moved = row["machine"], rsha
+        if moved and (prior := [x["status"] for x in every if int(x["chunk"]) == i and x["machine"] == row["machine"]]):
+            gates["pins"].append(f"chunk {i}: reassigned from {row['machine']}, where launches are recorded ({prior})")
+        moves[str(i)] = moved
+        if host != r["machine"]:
+            gates["pins"].append(f"chunk {i}: ran on {r['machine']}, scheduled on {host}")
+        c, t, g, o = check_chunk(r, row, a.build_head, b_inputs(a, ctx, moved), ctx["L"], stats)
+        for x in GATES:
+            gates[x] += [f"chunk {i}: {m}" for m in g[x]]
+        ctrl.update(c)
+        treat.update(t)
+        outs += o
+        bound.append({"chunk": i, "machine": r["machine"], "control_results_sha256": o[0]["sha256"],
+                      "treatment_results_sha256": o[1]["sha256"] if len(o) > 1 else "",
+                      "list_sha256": r["list_sha256"], "receipt_sha256": r["receipt_sha256"],
+                      "reassignment_sha256": moved})
+    status = status_of(gates)
+    n, sz = ctx["N_off"], ctx["sizing"]
+    offered_deals = [d for x in ctx["rows"] for d in x["offered"]]
+    screen = [d for x in ctx["rows"] for d in x["screen"]]
+    ranges = []
+    for blk in sorted({x["block"] for x in ctx["rows"]}):
+        offs = [d for x in ctx["rows"] if x["block"] == blk for d in x["offered"]]
+        ranges.append((offs[0], offs[-1]))
+    R = {"tool": rsp.ROUND30_VERDICT_TOOL, "status": status, "build_head": a.build_head,
+         "gates": {g: not v for g, v in gates.items()}, "gate_failures": gates, "pair_stats": dict(stats), "N_off": n,
+         "sizing_sha256": a.sizing_sha256, "inputs": {**b_inputs(a, ctx, ""), "chunks_tsv_sha256":
+                                                      sha256_file(r29.resolve(a.chunks))},
+         "reassignments": moves, "chunks": bound}
+    lines = gate_lines(gates)
+    if status == PASS:
+        secs = {"control": ckpt_secs([o for o in outs if o["doc"]["results"] and
+                                      o["doc"]["results"][0].get("arm") == CTRL]),
+                "treatment": ckpt_secs([o for o in outs if o["doc"]["results"] and
+                                        o["doc"]["results"][0].get("arm") == TREAT])}
+        M = measures_b(ctrl, treat, offered_deals, screen, ranges, secs)
+        floor = sz["exposure_floor"]
+        v, labels = verdict_b(M, floor)
+        P = M["P_W"]
+        R.update(measures=M, verdict=v, labels=labels, route=ROUTES[v], exposure_floor=floor,
+                 planned_half_width=Z95 * float(sz["s_plan"]) / math.sqrt(n), achieved_half_width=P["half_width"])
+        lines += [f"P_W {P['mean']:+.4f} [{P['lower']:+.4f}, {P['upper']:+.4f}]; sd {P['sd']:.4f}; non-zero deals "
+                  f"{P['nonzero_deals']}; half-width planned {R['planned_half_width']:.4f}, achieved "
+                  f"{R['achieved_half_width']:.4f}; sign-flip p {P['sign_flip']['p']:.4f}",
+                  f"all deals: [{P['all_deal']['lower']:+.5f}, {P['all_deal']['upper']:+.5f}] (share "
+                  f"{P['all_deal']['share']:.4f})",
+                  f"H_B {M['H_B']['mean']:+.4f} [{M['H_B']['lower']:+.4f}, {M['H_B']['upper']:+.4f}]",
+                  "per copy " + ", ".join(f"{k}: {x:+.4f}" for k, x in P["per_copy"].items()),
+                  f"rerolls per copy {M['rerolls']} (floor {floor})", f"verdict: {' + '.join(labels)}; route: {R['route']}"]
+    else:
+        R.update(verdict=INVALID, labels=[INVALID], route=ROUTES[INVALID])
+        lines.append(f"verdict: {INVALID}")
+    p = write_doc(a.out, R)
+    print("\n".join(lines + [f"stage-b -> {r29.rel(p)} sha256 {sha256_file(p)}"]))
+    if R["verdict"] == HELPS:
+        write_receipt("helps", a.out, a.build_head, {"verdict_sha256": sha256_file(p)}, outs,
+                      {**R["inputs"], "chunks": bound})
+    return 0 if status == PASS else 1
+
+
+# ------------------------------------------------------------------------------------------------ the panel (8.8)
+def cmd_panel(a) -> int:
+    """The descriptive DC panel after HELPS, validity only; on PASS the `panel` receipt."""
+    r29.no_receipt_yet(a.out)
+    v = r29.logged_doc(a.verdict, a.verdict_sha256, "Stage B readout")
+    if v.get("tool") != rsp.ROUND30_VERDICT_TOOL or v.get("verdict") != HELPS or v.get("status") != PASS or \
+            v.get("build_head") != a.build_head:
+        raise Refused(f"{a.verdict}: not a PASS Stage B readout with verdict HELPS at {a.build_head}")
+    o = r29.read_out(a.panel)
+    gates = new_gates()
+    games = arm_checks([o], TREAT, {(k, d) for k in COPIES for d in PANEL}, a.build_head, "panel", gates,
+                       {"verdict_sha256": a.verdict_sha256})
+    st = status_of(gates)
+    write_doc(a.out, {"tool": "round30_check panel", "status": st, "gates": {g: not x for g, x in gates.items()},
+                      "gate_failures": gates, "games": len(games), "results_sha256": o["sha256"]})
+    print("\n".join(gate_lines(gates) + [f"panel: {len(games)} DC games of {3 * len(PANEL)}; results sha256 "
+                                         f"{o['sha256']}; {st} -> {a.out}"]))
+    if st != PASS:
+        return 1
+    write_receipt("panel", a.out, a.build_head, {"verdict_sha256": a.verdict_sha256, "results_sha256": o["sha256"]},
+                  [o], {"verdict": a.verdict_sha256})
+    return 0
+
+
+def cmd_boss_list(a) -> int:
+    """The boss list's agreement with recorded Boss rows (report only, section 6)."""
+    import boss_list as bl
+    lists = {d: bl.cached(d) for d in range(a.deals[0], a.deals[1] + 1)}
+    print(json.dumps(bl.agreement(lists, bl.recorded_bosses(sorted(Path(a.check).glob("*/blinds.csv*"))))))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    mach = dict(choices=("mac", "linux"), required=True)
+    x = sub.add_parser("lists")
+    x.add_argument("--out-dir", required=True)
+    x.add_argument("--pairs", default=None)
+    x.add_argument("--archive", default=str(ARCHIVE))
+    x = sub.add_parser("smoke")
+    for f in ("--build-head", "--out"):
+        x.add_argument(f, required=True)
+    for f in ("--list", "--treatment"):
+        x.add_argument(f, nargs="+", required=True)
+    x.add_argument("--linux", nargs="+", default=[])
+    x.add_argument("--crash-dir", nargs="+", default=[])
+    x.add_argument("--archive", default=str(ARCHIVE))
+    x = sub.add_parser("stage-a")
+    for f in ("--build-head", "--out", "--sizing-out", "--wall-seconds", "--active-hours"):
+        x.add_argument(f, required=True)
+    for f in ("--treatment", "--skip", "--rerun"):
+        x.add_argument(f, nargs="+", required=True)
+    for f in ("--list2", "--amendment", "--amendment-sha256"):
+        x.add_argument(f, default=None)
+    x.add_argument("--archive", default=str(ARCHIVE))
+    b_common = ("--sizing", "--sizing-sha256", "--build-head")
+    x = sub.add_parser("schedule")
+    for f in (*b_common, "--machines", "--out"):
+        x.add_argument(f, required=True)
+    for f in ("--amendment", "--amendment-sha256", "--list2"):
+        x.add_argument(f, default=None)
+    for name in ("lists-b", "chunk", "stage-b"):
+        x = sub.add_parser(name)
+        for f in (*b_common, "--schedule", "--schedule-sha256", "--out" if name != "chunk" else "--control"):
+            x.add_argument(f, required=True)
+        for f in ("--approval", "--approval-sha256", "--amendment", "--amendment-sha256", "--list2"):
+            x.add_argument(f, default=None)
+        if name == "stage-b":
+            x.add_argument("--chunks", required=True)
+            continue
+        for f in ("--reassignment", "--reassignment-sha256"):
+            x.add_argument(f, default=None)
+        x.add_argument("--chunk", type=int, required=True)
+        x.add_argument("--machine", **mach)
+        if name == "lists-b":
+            x.add_argument("--control", required=True)
+        else:
+            for f in ("--treatment", "--list", "--receipt", "--receipt-sha256"):
+                x.add_argument(f, required=True)
+    x = sub.add_parser("panel")
+    for f in ("--panel", "--verdict", "--verdict-sha256", "--build-head", "--out"):
+        x.add_argument(f, required=True)
+    x = sub.add_parser("boss-list")
+    x.add_argument("--deals", nargs=2, type=int, required=True, metavar=("LO", "HI"))
+    x.add_argument("--check", required=True)
+    a = p.parse_args(argv)
+    cmd = {"lists": cmd_lists, "smoke": cmd_smoke, "stage-a": cmd_stage_a, "schedule": cmd_schedule,
+           "lists-b": cmd_lists_b, "chunk": cmd_chunk, "stage-b": cmd_stage_b, "panel": cmd_panel,
+           "boss-list": cmd_boss_list}[a.cmd]
+    try:
+        return cmd(a)
+    except Refused as e:
+        print("REFUSED: " + "; ".join(e.reasons))
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
