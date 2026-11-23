@@ -1,0 +1,64 @@
+# Round 31 Stage F report (round31_plan.md v3 section 3, amendment A1)
+
+Run head on the Mac: `c236e8c12` (job copy `~/personal_projects/balatro_rl/jobs/round31/run`, clean). Code is the
+build accepted by code review r5 (`c268e5012`) plus one test-only change (the Round 30 golden test's trace label,
+build report "Mac minimum tests"). LD config: D = 16, `EXCLUDED_JOKERS` empty.
+
+| Item | Result | Evidence |
+|---|---|---|
+| F7 | PASS | below |
+| F1 | PASS | build tests |
+| F2 | PASS (code and fixtures); played and fill references checked in F6 and the pilot screen | build tests |
+| F3(a-b) | PASS, no exclusions; union 0 of 415; The Hook 12 triggers (planned exclusion) | `stageF_F3ab.md` |
+| F4 | PASS | build tests |
+| F6 / F3(c) | running | below |
+| F5 | after F6 | |
+| F8 | after F5 | |
+
+## F7. Engine provenance and power (24 Nov 2026, 04:02 SGT)
+
+On the Mac, at the job copy, `round31_dispatch.host_failures("mac")` returned `[]`:
+- `engine_provenance()`: official True, version 0.2.3, wheel `jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl`, sha256
+  `cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1`, equal to `round29_check.PLATFORM_ENGINES["mac"]`
+  and to the plan's pin.
+- `rust_score.api_available()` False.
+- `head()`: `c236e8c127ac42f8322e1b1f738780a682c7494a`, not dirty.
+- `pmset -g batt`: "Now drawing from 'AC Power'" (90%, AC attached). Load 1.1 before launch, no project job running.
+
+Every Mac job writes its own pmset line: the dispatcher's power log (`OUT/power_log.json`) and the launch file
+(`jobs/round31/out/f6_launch_pmset.txt` for F6).
+
+## F1, F2, F4. Build tests at the run head
+
+The tests are listed in `build_report.md` ("Tests for F1, F2, F3(a-b), F4", table rows F1 to F4.7) with what each
+asserts. They passed on Linux at the reviewed build (code review r5: 347 passed, 15 skipped) and the Round 31 suites
+passed in the Mac minimum tests at `c268e501` (same scripts as this head; only `tests/test_round30.py` differs). Summary:
+- **F1.** `test_f1_lhf_plain_all_zero_is_lh_v2s_all_zero`: the LHF plain path's all-zero state is `max(v) == 0` over
+  `LookaheadV2._L.options`. LD acts on both paths.
+- **F2.** The routing and row tests (`test_ld_acts_at_a_trigger_and_logs_the_control_row`,
+  `test_f2_step_asides_write_no_ld_row_and_advance_k_once`, `test_f2_hidden_path_candidate_gets_an_audit_decline_row`,
+  `test_candidate_predicate_needs_an_exact_all_zero_play`, `test_screen_validates_archive_row_fields_first`). The
+  archive sweep: all 1,718 control fills fail `round29_check.eligible`, and all 3,000 world records replay as
+  themselves with full F3(c) coverage.
+- **F4 items 1-7.** `test_f4_1_*`, `test_f4_2_3_public_inputs_only[*]`, `test_f4_2_short_and_empty_pool_*`,
+  `test_f4_5_*`, `test_f4_6_*`, `test_f4_7_*`; item 4 by `isolation_state` around every decision in the suite.
+
+## F3(a-b)
+
+See `stageF_F3ab.md` (Opus 5.5 sub-agent, read-only, 24 Nov). Every named class passes from source, with file and line
+citations in jackdaw 0.2.3 and `rust_score.py`. Three facts carry the argument:
+- every random draw between play and the total comes from `CHANCE_JOKERS`, `CHANCE_CARDS` or The Hook;
+- every chance success can only raise or keep the total;
+- Glass shatter and card removal run after the total.
+
+The build's 33 F3(a-b) fixtures pass at this head. A new probe covers the fixtures' gaps (The Tooth, The Ox and
+Matador on rolling boards, Matador through The Club's debuff, Blueprint and Brainstorm copies of Space, Bloodstone
+and Lucky Cat). It played 600 real engine plays with 0 cases of total > U (`/tmp/round31_f3ab/probe_live.log`).
+`EXCLUDED_JOKERS` stays empty, so no amendment is needed. The Hook has 12 terminal triggers (Ante 4 Boss 1, Ante 6
+Boss 7, Ante 7 Boss 4; copy 2 deal 980267 also holds a roll joker).
+
+## F6. Shadow run
+
+Launched on the Mac at 04:03 SGT, 24 Nov (20:03 UTC, 23 Nov):
+`round31_dispatch.py run shadow --out ~/personal_projects/balatro_rl/jobs/round31/out/shadow --platform mac --workers 12`,
+under `caffeinate -i` (`jobs/round31/f6.sh`). Results follow when it finishes.

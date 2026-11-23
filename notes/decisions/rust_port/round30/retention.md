@@ -102,3 +102,10 @@ empty) with its head on origin; `archive/round30/sha256.txt` passed `sha256sum -
   `jobs/round30/{check,crash,out}`, `jobs/round30/stageA.sh`, `jobs/round30/` and `/tmp/round30_rescan/`. Mac free
   space 600 GiB.
 - Not touched: the `round30-notes` worktree (branch round30) and everything under `archive/` and `~/balatro_backup/`.
+
+## Correction (24 Nov 2026)
+
+The first paragraph puts the Mac's start models in `archive/jru/shop20_work/run/runs/...`. Only the three `final.zip`
+files are there. Their training `manifest.json` files are in `archive/jru/shop19_work/aov/runs/
+jackdaw_0.2.3+scoreapi.597d581/shop13c_s{1,2,3}/` (sha256 7a0bd584 / 0ff1333a / 83a6cc52, checked on the Mac 24 Nov).
+Found when the Round 31 Mac job copy lacked them and its model tests failed; they were copied from there.
