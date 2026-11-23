@@ -1,4 +1,4 @@
-# Round 30 plan amendment A1 (DRAFT v3, 23 Nov 2026): the reroll route moves from `native/` to a Python scripted step
+# Round 30 plan amendment A1 (IN EFFECT 23 Nov 2026; council PASS r2): the reroll route moves from `native/` to a Python scripted step
 
 Amends the frozen plan `notes/decisions/rust_port/round30_plan.md` v4 (sha256 8484b832...). Written by the Round 30
 thread after the build child stopped before any edit (`round30/build_report.md` on branch
@@ -116,3 +116,21 @@ permissions stay as frozen.
 
 **A1.8 Build brief:** the build brief is refreshed to A1 before the build resumes (no native edit, no native
 clean-clone check; the A1.5 control golden-state gate and the frozen deal permissions stated explicitly).
+
+**A1.9 Implementation clarifications (Sol A1 r2 should-fix, no change to any gate).** D4: at the first hand-play
+decision, compare `global[list(obs_compat.BLIND_COLS)]` against `obs_compat.blind_cols_of(new_live_blind)` converted to
+the observation dtype (nine values, `[18]` first, then `[122:130]`). D7 and D7b take independent snapshots
+(`ObsCompat.apply` mutates the global array and can update `_rec` in place); D7b compares observations at the same
+boundary before and after the step, then asserts separately that the next policy input is the post-step observation
+with A1.3's hide applied. D6 compares like masks: the factored engine mask against a fresh engine enumeration, and the
+flat policy mask (with wrapper restrictions) against a reference derived at that layer. A1.4's cleanup removes the
+injected entry only if it is still present (a successful step already installs the new table).
+
+**A1.10 Opus A1 r2 should-fix (no change to any gate).** A1.6: the replacement boss is read from
+`round_resets.blind_choices.Boss` in the game state, never from the observation. A1.5's no-diff list compares against
+`f6b0baa46` (the v4 freeze). Plan section 11's test list reads D1-D7b. The fixture rule (only spent deals
+980000-980999 and probe deal 988006, never 983000-985999 or 953000-955999) covers every Round 30 test, not only D1.
+D7b's checks also run live on every smoke reroll. D6's live check runs after A1.4's `finally`.
+
+**Council:** r1 Sol DISAGREE and Opus DISAGREE (the same two defects), r2 Sol AGREE and Opus AGREE
+(`advisor/round30_A1_{sol,opus}_r{1,2}.md`). A1.9 and A1.10 are the r2 should-fix items, applied after the r2 reviews.
