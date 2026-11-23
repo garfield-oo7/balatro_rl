@@ -427,11 +427,13 @@ def test_f5_invocation_runs_under_power_supervision():
 
 # ------------------------------------------------------------------------------------------------ fix round 1, item 6
 def f8_inputs(n=36, active=110.0, arch=100.0):
+    """A complete smoke and shadow: windows [10 i, 10 i + active] (game 0 overlaps the 1-2 s pause by 1 s), the ledger's
+    accepted records equal to the manifest's."""
     keys = [(1 + i % 3, 980000 + i) for i in range(n)]
-    recs = [{"copy": k, "deal": d, "status": "pass", "t0": 10.0 * i, "t1": 10.0 * i + active, "active": active,
-             "sha256": "x"} for i, (k, d) in enumerate(keys)]
+    recs = [{"copy": k, "deal": d, "status": "pass", "t0": 10.0 * i, "t1": 10.0 * i + active + (i == 0),
+             "active": active, "sha256": "x"} for i, (k, d) in enumerate(keys)]
     smoke = {"manifest": {"mode": "smoke", "complete": True, "closed": "complete", "platform": "mac", "workers": 12,
-                          "head": "H", "pauses": [[1.0, 2.0]]},
+                          "head": "H", "pauses": [[1.0, 2.0]], "records": recs, "worker_threads": 1},
              "records": recs, "keys": keys, "status": "PASS", "ld": [{"draws": 16}] * n}
     shadow = {"manifest": {"mode": "shadow", "complete": True, "closed": "complete"}, "keys": [(1, 1)],
               "accepted": [(1, 1)], "status": "PASS"}
@@ -486,11 +488,12 @@ def test_pilot_launch_requires_the_bound_f8_receipt():
     LD config, for the smoke and shadow outputs given, on the Mac at W = 12 with the 8.0 h cap."""
     smoke, shadow, arch = f8_inputs()
     doc = D.f8_receipt(smoke, shadow, arch, head="H", ld={"draws": 16})
-    doc["binds"].update(smoke_manifest_sha256="S", shadow_manifest_sha256="W")
+    doc["binds"].update(smoke_manifest_sha256="S", shadow_manifest_sha256="W", smoke_ledger_sha256="SL",
+                        shadow_ledger_sha256="WL")
     raw = json.dumps(doc).encode()
     sha = hashlib.sha256(raw).hexdigest()
     ok = dict(raw=raw, sha=sha, head="H", ld={"draws": 16}, platform="mac", workers=12, hours=8.0,
-              smoke_sha="S", shadow_sha="W")
+              smoke_sha="S", shadow_sha="W", smoke_ledger_sha="SL", shadow_ledger_sha="WL")
     assert D.pilot_gate_failures(**ok) == []
     for k, v in (("sha", "0" * 64), ("head", "G"), ("ld", {"draws": 8}), ("workers", 11), ("hours", 9.0),
                  ("platform", "linux"), ("smoke_sha", "T"), ("shadow_sha", "V")):
@@ -520,7 +523,8 @@ def test_linux_smoke_and_pilot_refuse_to_launch():
     doc = D.f8_receipt(smoke, shadow, arch, "H", {"draws": 16})
     doc["binds"].update(platform="linux", workers=2, smoke_manifest_sha256="S", shadow_manifest_sha256="W")
     raw = json.dumps(doc).encode()
-    bad = D.pilot_gate_failures(raw, hashlib.sha256(raw).hexdigest(), "H", {"draws": 16}, "linux", 2, 99.0, "S", "W")
+    bad = D.pilot_gate_failures(raw, hashlib.sha256(raw).hexdigest(), "H", {"draws": 16}, "linux", 2, 99.0, "S", "W",
+                                None, None)
     assert any("Machine" in m for m in bad), bad
 
 
@@ -607,3 +611,75 @@ def test_supervised_reports_a_worker_exit():
             return [(0, D.Result(False, error="worker 0 exited (code -9)"))]
     res, pauses, waits = D.supervised(Gone(), {}, lambda: (True, ""), time.monotonic, lambda s: None)
     assert res == {"error": "worker 0 exited (code -9)"} and pauses == waits == []
+
+
+# ------------------------------------------------------------------------------------------------ fix round 2, item 4
+@pytest.mark.parametrize("fault", ["impossible_active", "no_pauses", "open_pause", "overlapping_pauses",
+                                   "ledger_not_manifest", "manifest_record_missing"])
+def test_f8_receipt_validates_the_timing_that_prices_it(fault):
+    """Code review r2 item 4 (the reviewer's repro: every 100 s window claiming 1 active second under one 20 s pause
+    passed): the manifest's pause intervals are complete, each accepted record's active seconds are its window less
+    its overlap with them, and the accepted ledger's timing is the manifest's pass records."""
+    smoke, shadow, arch = f8_inputs()
+    assert D.f8_receipt(smoke, shadow, arch, "H", {"draws": 16})["status"] == "PASS"
+    m = smoke["manifest"]
+    if fault == "impossible_active":
+        smoke, shadow, arch = f8_inputs(active=100)
+        smoke["manifest"]["pauses"] = [[10.0, 30.0]]
+        smoke["records"] = [{**r, "active": 1} for r in smoke["records"]]
+        smoke["manifest"]["records"] = smoke["records"]
+    elif fault == "no_pauses":
+        m.pop("pauses")
+    elif fault == "open_pause":
+        m["pauses"] = [[1.0, 2.0], [900.0, None]]
+    elif fault == "overlapping_pauses":
+        m["pauses"] = [[1.0, 2.0], [1.5, 1.8]]
+    elif fault == "ledger_not_manifest":
+        m["records"] = [{**r, "active": r["active"] + 1} if i == 5 else r for i, r in enumerate(m["records"])]
+    else:
+        m["records"] = m["records"][1:]
+    doc = D.f8_receipt(smoke, shadow, arch, "H", {"draws": 16})
+    assert doc["status"] == "INVALID" and doc["failures"], fault
+
+
+def test_pilot_preflight_checks_the_ledgers_the_estimate_and_the_cap():
+    """Code review r2 item 4 (the reviewer's repro: status PASS with R = 9 and unrelated ledger hashes passed): the
+    pilot's preflight compares both actual ledger hashes, needs a finite R at most 7.0 h and the bound 8.0 h cap."""
+    smoke, shadow, arch = f8_inputs()
+    doc = D.f8_receipt(smoke, shadow, arch, head="H", ld={"draws": 16})
+    doc["binds"].update(smoke_manifest_sha256="S", shadow_manifest_sha256="W", smoke_ledger_sha256="SL",
+                        shadow_ledger_sha256="WL")
+    ok = dict(head="H", ld={"draws": 16}, platform="mac", workers=12, hours=8.0, smoke_sha="S", shadow_sha="W",
+              smoke_ledger_sha="SL", shadow_ledger_sha="WL")
+
+    def gate(d, **kw):
+        raw = json.dumps(d).encode()
+        return D.pilot_gate_failures(raw, hashlib.sha256(raw).hexdigest(), **{**ok, **kw})
+    assert gate(doc) == []
+    assert gate(doc, smoke_ledger_sha="from_another_run") and gate(doc, shadow_ledger_sha="from_another_run")
+    for R in (9, 7.0001, float("nan"), None, "6"):
+        assert gate({**doc, "R": R}), R
+    assert gate({**doc, "binds": {**doc["binds"], "pilot_hours": 9.0}})
+    assert gate({**doc, "binds": {**doc["binds"], "smoke_ledger_sha256": None}}, smoke_ledger_sha=None)
+
+
+def test_f8_checks_each_record_against_its_own_runs_platform(tmp_path, monkeypatch):
+    """Code review r2 item 4: F8 checks the smoke records against the smoke manifest's platform and the shadow records
+    against the shadow manifest's (the record's launched wheel), not with the platform check off."""
+    import round30_check as r30
+    import round31_check as C
+    import round31_lists as R
+    seen = []
+    W = {}
+    monkeypatch.setattr(D, "head", lambda: ("H", False))
+    monkeypatch.setattr(r30, "world", lambda: (W, {}))
+    monkeypatch.setattr(R, "classify", lambda W: {(1, 1): {"kind": "trigger"}})
+    monkeypatch.setattr(r30, "archive_c", lambda *a: ({"by": {(1, "a", 1): D.F8_S}}, []))
+    monkeypatch.setattr(C, "check_run", lambda games, mode, *a, **kw: seen.append((mode, kw.get("platform"))) or
+                        {"status": "PASS"})
+    for n, plat in (("smoke", "mac"), ("shadow", "linux")):
+        (tmp_path / n).mkdir()
+        (tmp_path / n / "ledger.jsonl").write_text("")
+        (tmp_path / n / "manifest.json").write_text(json.dumps({"mode": n, "platform": plat}))
+    D.f8(tmp_path / "smoke", tmp_path / "shadow", tmp_path / "receipt.json")
+    assert seen == [("pilot", "mac"), ("shadow", "linux")]

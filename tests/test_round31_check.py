@@ -303,7 +303,9 @@ def test_readouts_on_fixture_runs(world):
     assert out["a8_boss_saves"]["of"] == 152 and out["a8_boss_saves"]["deal_cluster_95"] == (0.0, 0.0)
     lo, hi = C.cluster_interval([(1, 1), (1, 1), (2, 0), (3, 0)])
     assert lo < 0.5 < hi
-    m, t = {"workers": 2, "active_seconds": 120.0}, {(1, d): {"t0": 0.0, "t1": 100.0, "active": 100.0} for d in (1, 2)}
+    t = {(1, d): {"t0": 0.0, "t1": 100.0, "active": 100.0} for d in (1, 2)}
+    m = {"workers": 2, "active_seconds": 120.0, "pauses": [],
+         "records": [{"copy": 1, "deal": d, "status": "pass", **x} for (_, d), x in t.items()]}
     assert C.elapsed_factor(m, t) == 1.2
     assert C.elapsed_factor(m, {k: {"active": 100.0} for k in t}) is None   # incomplete timing
 
@@ -676,7 +678,8 @@ def test_readouts_are_complete_and_refuse_incomplete_timing(world):
         timing[k] = {"t0": 0.0, "t1": 100.0 + i, "active": 90.0 + i}
     per = {k: C.game_check(k, W[k], games.get(k), prov[k] == "fill", cls[k]["kind"], "pilot", check_identity=False)
            for k in keys}
-    man = {"workers": 2, "active_seconds": 120.0, "pauses": [[50.0, 60.0]]}
+    man = {"workers": 2, "active_seconds": 120.0, "pauses": [[50.0, 60.0]],
+           "records": [{"copy": k[0], "deal": k[1], "status": "pass", **x} for k, x in timing.items()]}
     out = C.readouts(per, games, W, cls, "pilot", timing=timing, manifest=man)
     g = out["by_group"]["copy3"]
     assert g["deals"] == 1 and g["games"] == 1 and g["ld_discards"] == 1 and g["active_seconds"] == 90.0
@@ -902,3 +905,15 @@ def test_standalone_pilot_verdict_needs_complete_smoke_and_shadow_inputs(tmp_pat
         C.main(["pilot", str(tmp_path / "out")])
     with pytest.raises(SystemExit, match="no accepted record"):
         C.main(["pilot", str(tmp_path / "out"), "--smoke", str(tmp_path / "smoke"), "--shadow", str(tmp_path / "shadow")])
+
+
+def test_standalone_timing_check_validates_pauses_and_reconciles_the_ledger():
+    """Code review r2 item 4: the standalone readouts apply the same timing validation as F8 (complete pause intervals,
+    active time reconstructed from their overlap, the accepted ledger equal to the manifest's pass records)."""
+    t = {(1, 5): {"t0": 0.0, "t1": 100.0, "active": 80.0}}
+    man = {"pauses": [[10.0, 30.0]], "records": [{"copy": 1, "deal": 5, "status": "pass", **t[(1, 5)]}]}
+    assert C.timing_check(t, man) == {"complete": True, "failures": []}
+    for bad_t, bad_m in ((t, {**man, "pauses": [[10.0, 29.0]]}), ({(1, 5): {**t[(1, 5)], "active": 1.0}}, man),
+                         (t, {k: v for k, v in man.items() if k != "pauses"}), (t, {**man, "records": []}),
+                         (t, {**man, "pauses": [[10.0, None]]})):
+        assert not C.timing_check(bad_t, bad_m)["complete"]
