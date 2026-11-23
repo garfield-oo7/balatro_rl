@@ -1,0 +1,542 @@
+{
+ "build_head": "d75ca286bc3dd9e51b9c45524028dd91b26a05ed",
+ "failures": {},
+ "gates": {
+  "accounting": 0,
+  "complete": 0,
+  "dc": 0,
+  "end_to_end": 0,
+  "honesty": 0,
+  "pins": 0,
+  "prefix": 0,
+  "streams": 0
+ },
+ "inputs": {
+  "archive_ckpt_sha256": "ad6a666a20e351df57b7891f1c59ddac16a7de39e5899ae3e39b129b307c17f5",
+  "lists": {
+   "stageA_rerun.txt": "1c0ee68cc1fc2cac84baedcf4b21b36da1afa7eeb5e718bb2b437b9c60f4f258",
+   "stageA_skip.txt": "fcf42423b8677607d632d03434560da560314133ec944e103292e3e072b8cf6a",
+   "stageA_treatment.txt": "1c30da66742507ce80c5b45010114e635f53862132adf856bdba253f9eba029d"
+  },
+  "outs": [
+   "1b58d2045038923021d2dd4b588c787814324ec5fcbc518a13d1174249d51712",
+   "5446d6ba8b350ad19479d60c6c30f93521144bd0280f4a78a10bfb9fff575a1d",
+   "4198e80488da752ed21728a1fba7684c3e1871f8944495388b3d06ac829189f9"
+  ],
+  "smoke_receipt_sha256": "cff1586ed150f48dd90acb63503d8592acc1fa7ee4da74affc67cc0467feb7ec",
+  "timing_files": {
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part0of12.jsonl.gz": "e6c1ac8afb09b5e88a7b094914132b23072cf271577baf0af5f2a77b564a999a",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part10of12.jsonl.gz": "ae4da81eb022b03136678d8fc13b351c0dd9a037097872a8b60e2a7dc16b30bf",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part11of12.jsonl.gz": "41fcf3a8fa579ab2eac2422891439cb1b98d7e77e92038343cf97a44b611c221",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part1of12.jsonl.gz": "997a2a0d48326f9f7f35274b8861655e4992645843e5653cd3598695179362ce",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part2of12.jsonl.gz": "edeaacbb3788c448beb06d7942c654440eb61accc8a24f6c6e6c62d5852d8a84",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part3of12.jsonl.gz": "2458f364d8fb6b943abc1bb57925177ad24861dd2453c0dc74781921ac3fb24a",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part4of12.jsonl.gz": "6f8e64f7471ab5c1362cf215f0539524c975bd5544747fb4fb280f3555cbb70f",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part5of12.jsonl.gz": "19daea05666686d249a0c3768006e76dd64cfa3419fbba8f45abe380ac654ed7",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part6of12.jsonl.gz": "eeabee8c6f50c39a35e1ba7bd55eeb678feb2f31a65e2e78de9692262d84d37f",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part7of12.jsonl.gz": "0437f49462e3073a803c980be1f0febbb79a394dba90811db74d6ccd144eed38",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part8of12.jsonl.gz": "4370b0973a1b282d7904c6c9b05555c0339c5e9c8d0f2109a3da2457257fcded",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part9of12.jsonl.gz": "5dd754cbcaa7c806b2dd12014345cc9bd1885480a62507688bf796ef725e69cf",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part0of12.jsonl.gz": "07f7a1a06a3e3f3ad036bbfe95fd50bda8f57aed9964433c922e10c887c62300",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part10of12.jsonl.gz": "5346131a0928608e7a55db6c60eef321733d56db5f3b195849d9b00a667cb4de",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part11of12.jsonl.gz": "757b461dda172a226617da63423855f82090dbf991a8489566e83e0e3301285f",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part1of12.jsonl.gz": "844ce72a26bb13a512af67d921c7a98026b6d6826a9afbaddf0dc2ebc5c888a5",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part2of12.jsonl.gz": "5d4d9fec79ec1c460b2a434737c75045d288b636bee732af110b84e536553c2d",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part3of12.jsonl.gz": "db32009c9584a97ef7d2058a3baa3918f3d79178008733b83b95295ea5bcd99e",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part4of12.jsonl.gz": "ba179dbcb6d6d8f575b5dacee6fc153462e5300354b0d24e5e024df99dc22a34",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part5of12.jsonl.gz": "ba93b5bbdee9232300edffad584e5e6bbeccaf413eaebff4f8476b2aaecaa203",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part6of12.jsonl.gz": "05a6a22c6b4d903e5527216e9804e2ed310a2cfe8e09335f1870ddab34196925",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part7of12.jsonl.gz": "6bdd6a4db95b7f43a81ae7c95bb0c0fb8ab73c9afb17f6d25042ba963cd219c3",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part8of12.jsonl.gz": "1ad0cd898f95c55925af45053cdd4e4a4d94ef2bdcf2a6f3c26b8a908deab6c4",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part9of12.jsonl.gz": "0c1c93ddf441884bc66f86f0b2fb4242ef7dd8fccc2a3e7c5192ed9471ba0612",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part0of12.jsonl.gz": "cf94e5ba3146248403a1d38e7d5c33ebf31228382c3eeb8870beeee0fc2db41b",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part10of12.jsonl.gz": "67c59b0a02349a14f3b04e0a1f551bacdb251689ba495805c2e56f81aa2d6471",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part11of12.jsonl.gz": "3294ab487be548abceab316d42cf824e237d922f01b24aafd88992c8102192e2",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part1of12.jsonl.gz": "c9b473d809182038df3d42849e2684ee78186f162108a8171209c99f61f37ac5",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part2of12.jsonl.gz": "9f6d88853ed97074b0cfb3f47d13dd3c31e9c5434c0ac7e6abd303eccb694d54",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part3of12.jsonl.gz": "171d42d462184d12c97acfcf52fa25494a8b8457bd9cc01ec371da17ea380479",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part4of12.jsonl.gz": "bfbb71ea5c4036e9e1747899675b86d588ba91504b8ea7a6d4ec1896c7ed74aa",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part5of12.jsonl.gz": "71263294193ae1c0910d988d1136ce8b0dadc26d3c3a90c7cc0bdc0e4b374d31",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part6of12.jsonl.gz": "a68240e9108d22867d36650a22b32df9c402a7b5f1cb5e53bfa36cedf8b77ca2",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part7of12.jsonl.gz": "5267502cbfc62b6ae9e132eefbae9de124e1012434c4324f675e3cc178d06135",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part8of12.jsonl.gz": "32550e1124f8427f40c5034b9eb2de9b8776423ca985c315f1e1baecabcfbbac",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_rerun/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part9of12.jsonl.gz": "42552b10857eeae3e06c68156d5e70330b2d9212e08b38a530440cecb8471ca5",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part0of10.jsonl.gz": "f044ef0a1a978ee4cf6d249f1efc4f79073ff0db113010bba88cb36130381975",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part1of10.jsonl.gz": "881db0a483a9246fa15402da02dad70d2c60981fa91735a9b8f3f2b1b65beeb6",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part2of10.jsonl.gz": "a1cb17c0b0acbfcab3fb16222e21ae567f711b67068a6cbc5c5b544da75cd922",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part3of10.jsonl.gz": "210b036f6bc9eb9f454d00c051ed38f211cf288f18f5e4e19c761e211a10fc0c",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part4of10.jsonl.gz": "729870e5afc8dacc27df5df234a18d73dd5c68b4711f3236f034144f20ca079c",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part5of10.jsonl.gz": "139d6ac73004e7e4d2a5aea8ac3ed404b78de6a0a0f3ab1a437d9ab4192773cf",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part6of10.jsonl.gz": "19c330829387602af5d9f1d038b20de3f8d7dca26b6a01561b25066401fb9ad6",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part7of10.jsonl.gz": "081597d78583ed7cba94b3115e9b9fffd80f8de192d7655d8f9fa6b8ed4ca22c",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part8of10.jsonl.gz": "7b7511bfb8c662fd89ec327eed131cd069f5773c3a7054e9b7d50f9d98c8cdda",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part9of10.jsonl.gz": "190c5f41215c4d823b393e2f1930943bd5ad92d2b02b04af65dd99ec9341ce8d",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part0of10.jsonl.gz": "a20034a8ed56fd34574464f25f2873e2ca8c250e419061903fc0792223678c81",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part1of10.jsonl.gz": "70d7a342f94cd3fb2e72446cee4c8f8add7c35f53fb84deec7782e58a9da82c6",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part2of10.jsonl.gz": "1ca83f64a314e95b773577e284dfdc2ed54c28e4319f9b0986505109a816373c",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part3of10.jsonl.gz": "9a3317b21a82a2e8f9e960354c96eb9a4883f789d5cb617b5c22c484ea878324",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part4of10.jsonl.gz": "2383e96a45c8fd23b26eb836f30034d75a5394711a95b781871a8f42c00f2940",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part5of10.jsonl.gz": "efd05b8cebe7fb23b560ccdff167475782aa63619b3a35f85a0a96409dfcec5f",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part6of10.jsonl.gz": "8855948f8e2ff31125c1dedf57ba60d20b255fa27ab72dce6a89d3befe0bb002",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part7of10.jsonl.gz": "072459a8a18a4e5ae7178d006556d8451ccc41c7e2549b4eab948b55cfd1f336",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part8of10.jsonl.gz": "84095b808b0cf3716e669c3bacf265ebaac062aae03dec37d9ffe39475d442a1",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part9of10.jsonl.gz": "ef7c263269f243cec6d6f69a9fccf0003ed7b02bcf1dc66688d4d330532a1b8e",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part0of10.jsonl.gz": "70a32d73e759c4d2e6b44b554d7508bda3d86ec8ff9fc05ef9472133b4c84f5b",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part1of10.jsonl.gz": "f8fbe8034ec4dc64afd7091068dc5a46498919ef67f5e9759ff4dfcd64e34298",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part2of10.jsonl.gz": "d0c111ee67111621b65c4f66e88d15e33e6a07ba587d158b2de575153f84e124",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part3of10.jsonl.gz": "47fd5eaae7a89c681e5e7fb4eae0377e15a58ea00db2fc0d0f7cdfb4160401f0",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part4of10.jsonl.gz": "7e188d2a7a12cc9096a815a80c4ffba270fd2c0e43dfcce9ea887af8212ba525",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part5of10.jsonl.gz": "e1391ddea088385e0ef80d039d482a820b7b79fe7e4840acbe9567acc6040239",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part6of10.jsonl.gz": "99358b6bbf919e11ca861bcf0537a59d8e2512a0ea2ca584a579115d13fce1c1",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part7of10.jsonl.gz": "4ab1417dacc10bcc771d803d6ddb075824ce0588b99e79b67e24b3d6594cec3a",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part8of10.jsonl.gz": "20ed5da818d8e11c6be2faf3fa9d3af75c4b7716d2422ccc1fed0e10a1e68675",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_skip/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part9of10.jsonl.gz": "b24e16eed836eb2c73ccda8d47a15337c32bdbbb8f181c0abbd10dc268b7883d",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part0of12.jsonl.gz": "c8474c7e4d3c6ac9347995dd1ac2fa6b7a6641a57ad108ad0bae3772b3a708df",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part10of12.jsonl.gz": "8b08ee0e8707afd8b438088f88d67359698ad19c0b4ffe5a0862de7fb1285911",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part11of12.jsonl.gz": "e2dead75c9582e0af2b344b4283457398392289e80a56aa099339d431e60f363",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part1of12.jsonl.gz": "91eb87c15213b69ee64d5e3e96fdc5da73ed8414d16819fd2fb898d202057291",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part2of12.jsonl.gz": "d645a91dc0ec16a1d0f03abc2d57a0061644d8ee2a18e77d6e759184c13b1bb1",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part3of12.jsonl.gz": "7b899e02fdd1e6f9805c3dcf1c696345c8be1d2faf71e5806d3c50f2357b3400",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part4of12.jsonl.gz": "271edf1623acaaf92ec2ad63ab5b8e4b555fa0aa36e99762555a964b19664900",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part5of12.jsonl.gz": "ca76ae483fe05ad8c345e4e8de3f11943894d4bdf872406731595902b280b05b",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part6of12.jsonl.gz": "f0bd083a714da61f9321a27d12a560a62d21e395819ea12648eda7300c37a0e0",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part7of12.jsonl.gz": "22e47332323d44de634dc83d3cf2a8fa662647d320e2a7ef8add9cc429489936",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part8of12.jsonl.gz": "5d352e5fcb75b5984652c2645acca0cef5df1d496079d29b7a058708e774b9a0",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s1+ov2_LHF2RR78DCAOa4_part9of12.jsonl.gz": "0e6a48c9f1c5ddbaa24e596019136798fcaadedf2f318a95de2f56c79c3ac3bb",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part0of12.jsonl.gz": "b9619a85d89fdfea7a7c379bcebadede6f3d576baebd7ae73cc9a73edbee3c8e",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part10of12.jsonl.gz": "06047f85a36620bf5c8878fb82d8d680e657d16dbb37b84d2920c14ef0301e0a",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part11of12.jsonl.gz": "1fef8fea93ce84abacaea61a71e9967e397ddacacdbe481c5a29320970058977",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part1of12.jsonl.gz": "da6d0ee8d1304c05698d71eee3f5fbe674cf02bbccbea35cba21832873f872ef",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part2of12.jsonl.gz": "c0ef46a36e51aa6a3b4a7439477b0e4db7cec94985d1ec149df8315957de20fe",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part3of12.jsonl.gz": "e9cac4e74c6a09e77f25e5a463cac4185731e8a4bcac4f14844d8d2cd6e6c6b7",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part4of12.jsonl.gz": "0fadda1cab9accd12012ba3166d3a6367459bc3a05805380ec1ccc28c0998bd2",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part5of12.jsonl.gz": "1173c51958218d48d7fa2f925dc4809fc20f85995c17fb955ebc377db54764c3",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part6of12.jsonl.gz": "50fd6ee0028b1fd586faa51ece909e3d22d532e3f40cc5319980d4d5bce122bb",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part7of12.jsonl.gz": "5d174649ec215dc7d150b5a671a5e12ebc2f898a9815c01e6ecce8bd8a73cf30",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part8of12.jsonl.gz": "3c50d710b933092d57085f59590a818136a91d99194bb54c21bdc95a30405429",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s2+ov2_LHF2RR78DCAOa4_part9of12.jsonl.gz": "9a5939d305ca758d5ca688cce6894982e705f71ceb0529dede3431f594cbe7bc",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part0of12.jsonl.gz": "c18f98dbcec8715241819de2696b5cfa67b8cf89949c64642c51e49cd1f44ed6",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part10of12.jsonl.gz": "ab9e5fbb76b49a172023adbd150a392d2c210e36ae2bff1c1c3d00427b76c937",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part11of12.jsonl.gz": "261142476cbb969afba9bf904100caff1ca027959a07ccf1f94f597a4bbf5bfb",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part1of12.jsonl.gz": "ef3fd87b363396686f1011f0a4a7f1e86e863b0a5c760681a890d5a363b3c27f",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part2of12.jsonl.gz": "58dfc8ef952a317e86fea8e2ed9562ba1d9a5bef265df824d5aa32a0c849ac91",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part3of12.jsonl.gz": "793e0d4dfdc76de451924fbbc4c7488abc0d367f47f653f295a7b75d2c56b676",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part4of12.jsonl.gz": "f9ce3bb4ba3966a07f00d91f5e0c8cd691dd506e19b89c5ce7299ce2be7e85c2",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part5of12.jsonl.gz": "3c3846d17004725076eedaeb0751f0548c80674519dcb8830a81a3f492b3e49f",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part6of12.jsonl.gz": "ebbc8a2ce6c0c8e691591b7bbf44242b9105506267173178c57c7096c76fb211",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part7of12.jsonl.gz": "97c38eaabf670560a980ac22b8941795797ea67ab0c1b6150306957a09a0cecc",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part8of12.jsonl.gz": "15ef8f74a0dacd3edbce32529ddef3bcb04995fcfc4f773f181e05c2699b4a4e",
+   "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/ckpt/shop13c_s3+ov2_LHF2RR78DCAOa4_part9of12.jsonl.gz": "323789ee1ce63166dfad7ad4f3cb8c6388116e70ee977e5c691de7402bb893ca"
+  }
+ },
+ "measures": {
+  "H_A": {
+   "half_width": 0.03076755235652236,
+   "lower": -0.06643421902318902,
+   "mean": -0.035666666666666666,
+   "n": 1000,
+   "per_copy": {
+    "1": -0.003,
+    "2": -0.04,
+    "3": -0.064
+   },
+   "sd": 0.49640583405658995,
+   "upper": -0.004899114310144306
+  },
+  "R_c": {
+   "1": 14,
+   "2": 16,
+   "3": 22
+  },
+  "W_A": {
+   "by_boss": {
+    "control|kept|bl_final_acorn|bl_final_acorn": {
+     "arrivals": 63,
+     "wins": 6
+    },
+    "control|kept|bl_final_bell|bl_final_bell": {
+     "arrivals": 58,
+     "wins": 36
+    },
+    "control|kept|bl_final_heart|bl_final_heart": {
+     "arrivals": 58,
+     "wins": 12
+    },
+    "control|kept|bl_final_leaf|bl_final_leaf": {
+     "arrivals": 71,
+     "wins": 40
+    },
+    "control|kept|bl_final_vessel|bl_final_vessel": {
+     "arrivals": 48,
+     "wins": 3
+    },
+    "control|rerolled|bl_final_acorn|bl_final_acorn": {
+     "arrivals": 15,
+     "wins": 4
+    },
+    "control|rerolled|bl_final_heart|bl_final_heart": {
+     "arrivals": 16,
+     "wins": 4
+    },
+    "control|rerolled|bl_final_vessel|bl_final_vessel": {
+     "arrivals": 12,
+     "wins": 0
+    },
+    "treatment|kept|bl_final_acorn|bl_final_acorn": {
+     "arrivals": 57,
+     "wins": 6
+    },
+    "treatment|kept|bl_final_bell|bl_final_bell": {
+     "arrivals": 56,
+     "wins": 34
+    },
+    "treatment|kept|bl_final_heart|bl_final_heart": {
+     "arrivals": 57,
+     "wins": 12
+    },
+    "treatment|kept|bl_final_leaf|bl_final_leaf": {
+     "arrivals": 70,
+     "wins": 35
+    },
+    "treatment|kept|bl_final_vessel|bl_final_vessel": {
+     "arrivals": 44,
+     "wins": 3
+    },
+    "treatment|rerolled|bl_final_acorn|bl_final_bell": {
+     "arrivals": 4,
+     "wins": 3
+    },
+    "treatment|rerolled|bl_final_acorn|bl_final_heart": {
+     "arrivals": 7,
+     "wins": 4
+    },
+    "treatment|rerolled|bl_final_acorn|bl_final_leaf": {
+     "arrivals": 2,
+     "wins": 1
+    },
+    "treatment|rerolled|bl_final_acorn|bl_final_vessel": {
+     "arrivals": 4,
+     "wins": 0
+    },
+    "treatment|rerolled|bl_final_heart|bl_final_acorn": {
+     "arrivals": 8,
+     "wins": 3
+    },
+    "treatment|rerolled|bl_final_heart|bl_final_bell": {
+     "arrivals": 5,
+     "wins": 4
+    },
+    "treatment|rerolled|bl_final_heart|bl_final_leaf": {
+     "arrivals": 1,
+     "wins": 0
+    },
+    "treatment|rerolled|bl_final_heart|bl_final_vessel": {
+     "arrivals": 3,
+     "wins": 0
+    },
+    "treatment|rerolled|bl_final_vessel|bl_final_acorn": {
+     "arrivals": 5,
+     "wins": 0
+    },
+    "treatment|rerolled|bl_final_vessel|bl_final_bell": {
+     "arrivals": 4,
+     "wins": 2
+    },
+    "treatment|rerolled|bl_final_vessel|bl_final_heart": {
+     "arrivals": 8,
+     "wins": 1
+    },
+    "treatment|rerolled|bl_final_vessel|bl_final_leaf": {
+     "arrivals": 1,
+     "wins": 1
+    }
+   },
+   "gains_losses": {
+    "kept": {
+     "1": {
+      "gained": 1,
+      "lost": 2
+     },
+     "2": {
+      "gained": 1,
+      "lost": 5
+     },
+     "3": {
+      "gained": 0,
+      "lost": 2
+     }
+    },
+    "rerolled": {
+     "1": {
+      "gained": 3,
+      "lost": 1
+     },
+     "2": {
+      "gained": 5,
+      "lost": 0
+     },
+     "3": {
+      "gained": 4,
+      "lost": 0
+     }
+    }
+   },
+   "half_width": 0.003696736205043686,
+   "in_sample": true,
+   "lower": -0.0023634028717103525,
+   "mean": 0.0013333333333333335,
+   "n": 1000,
+   "per_copy": {
+    "1": {
+     "gained": 4,
+     "lost": 3
+    },
+    "2": {
+     "gained": 6,
+     "lost": 5
+    },
+    "3": {
+     "gained": 4,
+     "lost": 2
+    }
+   },
+   "sd": 0.05964339957523103,
+   "upper": 0.00503006953837702
+  },
+  "diagnostic_reconciliation": {
+   "differ": [],
+   "games": 533
+  },
+  "nonzero_deals": 21,
+  "obs_bit_change_rate": {
+   "1": 0.012317086009053584,
+   "2": 0.006127450980392157,
+   "3": 0.006687825889820902
+  },
+  "offered_deals": 386,
+  "purchase_cost": {
+   "ante8_entry_cash": {
+    "control": {
+     "max": 273.0,
+     "mean": 88.82758620689656,
+     "median": 33.0,
+     "n": 87,
+     "p90": 189.4
+    },
+    "treatment": {
+     "max": 252.0,
+     "mean": 77.3048780487805,
+     "median": 29.5,
+     "n": 82,
+     "p90": 179.0
+    }
+   },
+   "buyers": 533,
+   "interest_after_purchase": 16162,
+   "interest_lost": {
+    "per_buyer": 1.2363977485928705,
+    "total": 659
+   },
+   "rr_after_purchase": {
+    "control": {
+     "evaluations": 7814,
+     "rerolls": 4034,
+     "swaps": 407
+    },
+    "treatment": {
+     "evaluations": 7095,
+     "rerolls": 3422,
+     "swaps": 357
+    }
+   },
+   "share_differ": 0.40150093808630394
+  },
+  "purchases": {
+   "1": 186,
+   "2": 177,
+   "3": 170
+  },
+  "purchases_by_ante": {
+   "2": 2,
+   "3": 94,
+   "4": 160,
+   "5": 144,
+   "6": 75,
+   "7": 48,
+   "8": 10
+  },
+  "s_A": 0.09603773492198786,
+  "summed_distribution": {
+   "-1": 10,
+   "-2": 0,
+   "-3": 0,
+   "0": 365,
+   "1": 9,
+   "2": 1,
+   "3": 1
+  },
+  "timing": {
+   "stageA_rerun.txt": {
+    "max": 211.00336775020696,
+    "mean": 98.7748305416252,
+    "median": 99.04129900049884,
+    "n": 36,
+    "p90": 181.35293018701486
+   },
+   "stageA_skip.txt": {
+    "max": 247.0944847499486,
+    "mean": 118.98818836388334,
+    "median": 102.66022620804142,
+    "n": 30,
+    "p90": 183.5360827371944
+   },
+   "stageA_treatment.txt": {
+    "max": 332.4633246671874,
+    "mean": 122.43151994544435,
+    "median": 114.67545287497342,
+    "n": 533,
+    "p90": 205.96208303389142
+   }
+  },
+  "wall_factor": 1.0958595292281714,
+  "wall_seconds": 6610.0
+ },
+ "pause_correction": {
+  "P": 5764,
+  "active_hours": 1.8361,
+  "active_wall": 6610,
+  "f": 1.42,
+  "paused_at": 1795422095,
+  "raw_t_disclosure": {
+   "T": 22.024767435826185,
+   "governs": false,
+   "reason": null,
+   "region": "council",
+   "t": 252.202626887283
+  },
+  "raw_wall": 12374,
+  "resumed_at": 1795427859,
+  "spanning": [
+   {
+    "copy": 1,
+    "corrected": 86.90220762509853,
+    "deal": 980170,
+    "raw": 5850.9022076250985
+   },
+   {
+    "copy": 1,
+    "corrected": 233.37817454105243,
+    "deal": 980266,
+    "raw": 5997.378174541052
+   },
+   {
+    "copy": 1,
+    "corrected": 238.35258945799433,
+    "deal": 980485,
+    "raw": 6002.352589457994
+   },
+   {
+    "copy": 1,
+    "corrected": 84.80655195913278,
+    "deal": 980708,
+    "raw": 5848.806551959133
+   },
+   {
+    "copy": 1,
+    "corrected": 127.0150155830197,
+    "deal": 980776,
+    "raw": 5891.01501558302
+   },
+   {
+    "copy": 1,
+    "corrected": 60.652377292048186,
+    "deal": 980844,
+    "raw": 5824.652377292048
+   },
+   {
+    "copy": 2,
+    "corrected": 181.8358067078516,
+    "deal": 980012,
+    "raw": 5945.835806707852
+   },
+   {
+    "copy": 2,
+    "corrected": 191.24300483311526,
+    "deal": 980067,
+    "raw": 5955.243004833115
+   },
+   {
+    "copy": 2,
+    "corrected": 134.05960083403625,
+    "deal": 980162,
+    "raw": 5898.059600834036
+   },
+   {
+    "copy": 2,
+    "corrected": 161.7064240409527,
+    "deal": 980243,
+    "raw": 5925.706424040953
+   },
+   {
+    "copy": 2,
+    "corrected": 45.602102959062904,
+    "deal": 980350,
+    "raw": 5809.602102959063
+   },
+   {
+    "copy": 2,
+    "corrected": 218.12497937493026,
+    "deal": 980433,
+    "raw": 5982.12497937493
+   }
+  ],
+  "status_sha256": "bdbd75c255c58a6c6dc8519f05c23c0373dae48a25d5e0d760ad472df4651050",
+  "summed_seconds_corrected": 72381.53968133684,
+  "summed_seconds_raw": 141549.53968133684,
+  "t_corrected": 122.43151994544435,
+  "t_raw": 252.202626887283,
+  "timing_sha256": "ce3f6ff897310af37219b4a26a751b451050f359bf4926973e847f319e6d15f9",
+  "treatment_run": [
+   1795419993,
+   1795431522
+  ],
+  "wall_factor_corrected": 1.0958595292281714,
+  "wall_factor_raw": 1.0490178939068495
+ },
+ "status": "PASS",
+ "stop_rules": {
+  "S1": {
+   "1": {
+    "R_c": 14,
+    "fired": false,
+    "half": 6.5
+   },
+   "2": {
+    "R_c": 16,
+    "fired": false,
+    "half": 6.5
+   },
+   "3": {
+    "R_c": 22,
+    "fired": false,
+    "half": 12.5
+   }
+  },
+  "S2": {
+   "upper": -0.004899114310144306
+  },
+  "S3": {
+   "active_hours": 1.8361,
+   "region": {
+    "M": 32,
+    "M_off": 32,
+    "N_off": 950,
+    "N_sized": 950,
+    "T": 16.429174459430097,
+    "T_off": 16.429174459430097,
+    "region": "council"
+   }
+  }
+ },
+ "tool": "round30_check stage-a"
+}
