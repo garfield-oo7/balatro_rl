@@ -271,3 +271,67 @@ def test_readouts_on_fixture_runs(world):
     assert lo < 0.5 < hi
     m = {"workers": 2, "active_seconds": 120.0, "records": [{"active": 100.0}, {"active": 100.0}]}
     assert C.elapsed_factor(m) == 1.2
+
+
+def test_f6_overlap_compares_traces_through_the_pre_action_state():
+    """F6 overlap (plan section 4): shadow and pilot traces are equal before the pilot's first LD action (the entry at
+    the cut and after it may differ); with no LD action they are equal end to end. Scripted shop entries (step None)
+    count like any other entry."""
+    base = [[0, 3, "h0"], [None, 7, "h0s"], [1, 2, "h1"], [2, 5, "h2"], [3, 1, "h3"]]
+    act = {"row": "ld", "acted": 1, "step": 2}
+    shadow = {"trace": [tuple(x) for x in base], "ld_log": [{**act, "row": "declined", "acted": 0}]}
+    pilot = {"trace": base[:3] + [[2, 9, "x2"], [3, 4, "x3"]], "ld_log": [act]}
+    assert C.overlap_failures("g", shadow, pilot) == []
+    bad = {**pilot, "trace": [[0, 3, "h0"], [None, 7, "DIFF"], [1, 2, "h1"], [2, 9, "x2"]]}
+    assert any("before the cut step 2" in m for m in C.overlap_failures("g", shadow, bad))
+    assert any("missing from the pilot" in m for m in C.overlap_failures("g", shadow, {**pilot, "trace": base[:2]}))
+    none = {"trace": base[:4] + [[3, 4, "x3"]], "ld_log": []}
+    assert any("no LD action" in m for m in C.overlap_failures("g", shadow, none))
+    assert C.overlap_failures("g", shadow, {"trace": base, "ld_log": []}) == []
+    assert C.overlap_failures("g", {"ld_log": []}, pilot) == ["g: a shadow or pilot record has no trace"]
+
+
+@pytest.mark.skipif(not __import__("os").environ.get("ROUND31_SWEEP"), reason="archive sweep (~160 s): ROUND31_SWEEP=1")
+def test_archive_sweep_every_record(world):
+    """The comparator on every archive record, no game played: (a) all 3,000 world records replayed as themselves with
+    an ld_log row at every archived candidate (U = the archived control total; none on hidden or Hook rows) pass end to
+    end in both modes with full F3(c) coverage; (b) every control fill fails round29_check.eligible (F2); (c) every
+    non-Hook trigger game's saved replay (an LD action at the terminal candidate, the blind cleared, with and without a
+    same-ante shop after the cut) passes the prefix comparison, and every Hook trigger's is stop 5."""
+    import round29_check as r29
+    W, prov, cls = world
+    hook = C.ld_rule_hook()
+    bad, hooks, n_fill = [], 0, 0
+    for k, ref in W.items():
+        rep = replay_of(ref)
+        rows = []
+        for r in ref["lh_log"]:
+            if not R.candidate(r):
+                continue
+            x = ld_row(r)
+            if not R.plain(r) or r["blind_key"] == hook:
+                x.update(u=None, path="lh2" if R.plain(r) else "hidden")
+            else:
+                h = C.control_hand(ref, r)
+                x["u"] = float(h["total"]) if h is not None else float(r["need"])
+            rows.append(x)
+        rep["ld_log"] = rows
+        for mode in ("shadow", "pilot"):
+            c = C.game_check(k, ref, rep, prov[k] == "fill", cls[k]["kind"], mode, check_identity=False)
+            bad += [m for v in c["stops"].values() for m in v] + c["coverage"]
+        if prov[k] == "fill":
+            n_fill += 1
+            if r29.eligible(ref):
+                bad.append(f"{k}: a control fill is round29_check.eligible")
+        if cls[k]["kind"] == "trigger":
+            for after in (True, False):
+                c = C.game_check(k, ref, saved_replay(ref, cls[k]["row"], shop_after=after), prov[k] == "fill",
+                                 "trigger", "pilot", check_identity=False)
+                if cls[k]["hook"]:
+                    hooks += 1
+                    if set(c["stops"]) != {5}:
+                        bad.append(f"{k}: Hook saved replay stops {sorted(c['stops'])}, want [5]")
+                elif c["stops"]:
+                    bad.append(f"{k}: saved replay {c['stops']}")
+    assert bad == [], (len(bad), bad[:5])
+    assert len(W) == 3000 and n_fill == 1718 and hooks == 2 * R.COUNTS["hook"]

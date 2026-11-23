@@ -18,7 +18,7 @@ sha256, window, active seconds and check result, the pauses, the power log and t
 
 Usage:
   python scripts/round31_dispatch.py run {shadow,smoke,pilot} --out OUT --platform {mac,linux} [--workers 12]
-      [--hours 8.0] [--smoke-out SMOKE_OUT]
+      [--hours 8.0] [--smoke-out SMOKE_OUT] [--shadow-out SHADOW_OUT]
   python scripts/round31_dispatch.py merge OUT        # OUT/panel/: one panel for ao_check.py and finalize_panel.py
   python scripts/round31_dispatch.py f5 SHADOW_OUT/captures --out FILE --platform mac [--draws 16|8]   # F5 timings
 """
@@ -91,13 +91,14 @@ class Dispatcher:
     def __init__(self, cells: list[tuple[str, list[Job]]], workers: int, *, barriers: bool, deadline: float | None,
                  clock: Callable[[], float], runner, check: Callable[[Job, Result], list[str]],
                  power: Callable[[], bool], sleep: Callable[[float], None], log: Callable[[dict], None] = lambda e: None,
-                 power_every: float = POWER_EVERY, tick: float = TICK) -> None:
+                 power_every: float = POWER_EVERY, tick: float = TICK,
+                 on_record: Callable[[dict], None] = lambda r: None) -> None:
         self.cells = [(name, list(jobs)) for name, jobs in cells]
         if not barriers:
             self.cells = [("block", [j for _, jobs in self.cells for j in jobs])]
         self.workers, self.barriers, self.deadline = int(workers), barriers, deadline
         self.clock, self.runner, self.check, self.power, self.sleep, self.log = clock, runner, check, power, sleep, log
-        self.power_every, self.tick = power_every, tick
+        self.power_every, self.tick, self.on_record = power_every, tick, on_record
         self.records: list[dict] = []
         self.pauses: list[list] = []
         self.closed = ""
@@ -133,23 +134,31 @@ class Dispatcher:
                     self.pauses[-1][1] = now
                     paused = False
                     self.log({"event": "resume", "t": now})
+            for w, res in self.runner.poll():          # records that finished are checked before any cutoff
+                job, t = inflight.pop(w)
+                if not res.ok:
+                    fails = [f"{job.agent} deal {job.deal}: {res.error}"]
+                else:
+                    try:
+                        fails = self.check(job, res)
+                    except Exception as e:  # noqa: BLE001 (a checker that cannot read a record fails that record)
+                        fails = [f"{job.agent} deal {job.deal}: checker error {type(e).__name__}: {e}"[:2000]]
+                self.records.append(self._rec(job, w, t, res, "pass" if not fails else "fail", fails))
+                self.on_record(self.records[-1])
+                if fails:
+                    self.closed = self.closed or "failure"
+                    self.log({"event": "close", "why": "failure", "game": list(job.key), "t": self.clock()})
+                idle.append(w)
             if self.deadline is not None and self.t_start is not None and not paused and \
-                    self.active(now) >= self.deadline:
+                    self.active(self.clock()) >= self.deadline:
                 self.closed = self.closed or "deadline"
                 if inflight:
                     self.runner.terminate()
                     for w, (job, t) in sorted(inflight.items()):
                         self.records.append(self._rec(job, w, t, None, "terminated", []))
+                        self.on_record(self.records[-1])
                     inflight.clear()
                 break
-            for w, res in self.runner.poll():
-                job, t = inflight.pop(w)
-                fails = [f"{job.agent} deal {job.deal}: {res.error}"] if not res.ok else self.check(job, res)
-                self.records.append(self._rec(job, w, t, res, "pass" if not fails else "fail", fails))
-                if fails:
-                    self.closed = self.closed or "failure"
-                    self.log({"event": "close", "why": "failure", "game": list(job.key), "t": self.clock()})
-                idle.append(w)
             if not self.closed and not paused:
                 if not queue and not any(j.cell == self.cells[self.cell_i][0] for j, _ in inflight.values()) and \
                         self.cell_i + 1 < len(self.cells) and self._cell_done(self.cell_i):
@@ -345,8 +354,10 @@ def host_failures(platform: str) -> list[str]:
     bad = []
     if rs.api_available():
         bad.append("rust_score.api_available() is True: not the official wheel")
-    if r29.canonical(engine_provenance()) != r29.canonical(r29.PLATFORM_ENGINES.get(platform)):
-        bad.append(f"engine {engine_provenance()} is not the pinned {platform} wheel")
+    eng = engine_provenance()
+    got = {k: eng.get(k) for k in ("version", "wheel", "wheel_sha256")}   # the fields a game identity records
+    if not eng.get("official") or r29.canonical(got) != r29.canonical(r29.PLATFORM_ENGINES.get(platform)):
+        bad.append(f"engine {eng} is not the pinned official {platform} wheel")
     return bad
 
 
@@ -358,15 +369,16 @@ def head() -> tuple[str, bool]:
 
 
 # ------------------------------------------------------------------------------------------------ the checker gate
-def game_checker(mode: str, smoke_out: str | None):
+def game_checker(mode: str, smoke_out: str | None, shadow_out: str | None = None):
     """The per-game gate: round31_check.game_check against the world record (shadow: coverage failures too); pilot
-    smoke pairs: stop 7 against the smoke record."""
+    smoke pairs: stop 7 against the smoke record; pilot replays of shadow games: the F6 trace overlap."""
     import round30_check as r30
     import round31_check as C
     import round31_lists as R
     W, prov = r30.world()
     cls = R.classify(W)
     smoke = C.read_games(Path(smoke_out) / "ckpt") if smoke_out else {}
+    shadow = C.read_games(Path(shadow_out) / "ckpt") if shadow_out and mode != "shadow" else {}
 
     def check(job: Job, res: Result) -> list[str]:
         g = json.loads(Path(res.file).read_text())
@@ -377,11 +389,14 @@ def game_checker(mode: str, smoke_out: str | None):
             fails += c["coverage"]
         if job.key in smoke:
             fails += C.repeat_failures(f"copy {job.copy} deal {job.deal} smoke", smoke[job.key], g)
+        if job.key in shadow:
+            fails += C.overlap_failures(f"copy {job.copy} deal {job.deal} shadow", shadow[job.key], g)
         return fails
     return check
 
 
-def launch(mode: str, out: Path, platform: str, workers: int, hours: float | None, smoke_out: str | None) -> int:
+def launch(mode: str, out: Path, platform: str, workers: int, hours: float | None, smoke_out: str | None,
+           shadow_out: str | None = None) -> int:
     h, dirty = head()
     if dirty:
         raise SystemExit("the worktree has uncommitted changes: a Round 31 run plays a committed head only")
@@ -408,19 +423,28 @@ def launch(mode: str, out: Path, platform: str, workers: int, hours: float | Non
         (out / "power_log.json").write_text(json.dumps(plog, indent=1))
     env = {"ROUND31_ADMISSION": json.dumps(adm), **({CAPTURE_BASE: str(out / "captures")} if mode == "shadow" else {})}
     runner = ProcessRunner(workers, out, env)
+
+    def ledger(r: dict) -> None:  # one line per finished, failed or terminated game, written as it happens
+        with open(out / "ledger.jsonl", "a") as f:
+            f.write(json.dumps(r, sort_keys=True) + "\n")
+    d = Dispatcher(cells, workers, barriers=(mode == "pilot"), deadline=deadline, clock=time.monotonic,
+                   runner=runner, check=game_checker(mode, smoke_out, shadow_out), power=power, sleep=time.sleep, log=log,
+                   on_record=ledger)
+    summary: dict = {"records": d.records, "closed": "error", "complete": False, "active_seconds": None}
     try:
-        d = Dispatcher(cells, workers, barriers=(mode == "pilot"), deadline=deadline, clock=time.monotonic,
-                       runner=runner, check=game_checker(mode, smoke_out), power=power, sleep=time.sleep, log=log)
         summary = d.run()
+    except BaseException as e:  # the timing ledger is written on every exit path
+        summary["error"] = f"{type(e).__name__}: {e}"[:2000]
+        raise
     finally:
         runner.close()
-    for r in summary["records"]:
-        if r.get("file"):
-            r["sha256"] = hashlib.sha256(Path(r["file"]).read_bytes()).hexdigest()
-    man = {"mode": mode, "head": h, "platform": platform, "workers": workers, "deadline_hours": hours,
-           "lists": {x["name"]: x["sha256"] for x in adm["lists"]}, "arm": sorted({j.arm for _, js in cells for j in js}),
-           "power_log": plog, **summary}
-    (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True))
+        for r in summary["records"]:
+            if r.get("file") and Path(r["file"]).exists():
+                r["sha256"] = hashlib.sha256(Path(r["file"]).read_bytes()).hexdigest()
+        man = {"mode": mode, "head": h, "platform": platform, "workers": workers, "deadline_hours": hours,
+               "lists": {x["name"]: x["sha256"] for x in adm["lists"]},
+               "arm": sorted({j.arm for _, js in cells for j in js}), "power_log": plog, **summary}
+        (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True, default=str))
     print(json.dumps({k: man[k] for k in ("mode", "closed", "complete", "active_seconds")}))
     return 0 if summary["complete"] else 1
 
@@ -549,6 +573,7 @@ def main(argv=None) -> int:
     r.add_argument("--workers", type=int, default=12)
     r.add_argument("--hours", type=float, default=None, help="hard deadline in active hours (pilot: 8.0)")
     r.add_argument("--smoke-out", default=None)
+    r.add_argument("--shadow-out", default=None, help="pilot: the shadow run's out, for the F6 trace overlap")
     f = sub.add_parser("f5")
     f.add_argument("captures")
     f.add_argument("--out", required=True)
@@ -564,7 +589,7 @@ def main(argv=None) -> int:
     if a.cmd == "worker":
         return worker_main(a.out)
     hours = a.hours if a.hours is not None else (PILOT_HOURS if a.mode == "pilot" else None)
-    return launch(a.mode, Path(a.out), a.platform, a.workers, hours, a.smoke_out)
+    return launch(a.mode, Path(a.out), a.platform, a.workers, hours, a.smoke_out, a.shadow_out)
 
 
 if __name__ == "__main__":

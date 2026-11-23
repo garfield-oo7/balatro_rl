@@ -188,6 +188,8 @@ def test_f2_hidden_path_candidate_gets_an_audit_decline_row():
     if row["best_value"] != 0.0 or fa(r, a)[0] != LD.PLAY:
         pytest.skip(f"the hidden fixture's search is not an all-zero play ({row['best_value']}, {fa(r, a)})")
     assert ld["row"] == "declined" and ld["reasons"] == ["hidden"] and ld["u"] is None and ld["acted"] == 0
+    hand = snapshot(r)["areas"]["hand"]                  # F6: the hand at every candidate state, face-down as None
+    assert len(ld["hand"]) == len(hand) and [x is None for x in ld["hand"]] == [c.get("facing") == "back" for c in hand]
 
 
 def test_candidate_predicate_needs_an_exact_all_zero_play():
@@ -235,6 +237,7 @@ def test_f4_7_declines_return_the_control_action(case):
             "no_offered_discard": "no_offered_discard"}[case]
     assert ld["row"] == "declined" and want in ld["reasons"] and ld["acted"] == 0
     assert (ld["u"] is None) == (case == "the_hook")
+    assert len(ld["hand"]) == len(snapshot(r)["areas"]["hand"]) and all(x is not None for x in ld["hand"])
 
 
 def test_f4_7_declines_when_u_reaches_need():

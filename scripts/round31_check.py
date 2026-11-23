@@ -17,7 +17,8 @@ the same blind must exist (one to one) and U must be at least its total; on a st
 
 Usage:
   python scripts/round31_check.py shadow OUT [--json FILE]     # F6 + F3(c) on the shadow run's outputs
-  python scripts/round31_check.py pilot OUT [--smoke SMOKE_OUT] [--json FILE]   # stops 1-9 and readouts
+  python scripts/round31_check.py pilot OUT [--smoke SMOKE_OUT] [--shadow SHADOW_OUT] [--json FILE]   # stops 1-9, F6
+                                                                                     # overlap, readouts
 """
 from __future__ import annotations
 
@@ -346,9 +347,33 @@ def repeat_failures(lab: str, a: dict, b: dict) -> list[str]:
     return bad
 
 
+def overlap_failures(lab: str, shadow: dict, pilot: dict) -> list[str]:
+    """F6 overlap (plan section 4): the live shadow and pilot traces, (step, action, state hash after the step) with
+    scripted shop actions as step None, are equal through the pre-action state at the pilot's first LD action (every
+    entry before the first entry whose step is the cut), or end to end when the pilot never acts."""
+    def norm(t):
+        return None if t is None else [json.loads(canonical(x)) for x in t]   # tuples and lists alike
+    a, b = norm(shadow.get("trace")), norm(pilot.get("trace"))
+    if a is None or b is None:
+        return [f"{lab}: a shadow or pilot record has no trace"]
+    cut = cut_of(pilot)
+    if cut is None:
+        return [] if a == b else [f"{lab}: shadow and pilot traces differ (no LD action)"]
+    def before(t):
+        i = next((i for i, x in enumerate(t) if x[0] == cut), None)
+        return None if i is None else t[:i]
+    pa, pb = before(a), before(b)
+    if pa is None or pb is None:
+        return [f"{lab}: the cut step {cut} is missing from the {'shadow' if pa is None else 'pilot'} trace"]
+    if pa != pb:
+        i = next((i for i, (x, y) in enumerate(zip(pa, pb)) if x != y), min(len(pa), len(pb)))
+        return [f"{lab}: shadow and pilot traces differ before the cut step {cut} (entry {i})"]
+    return []
+
+
 # ------------------------------------------------------------------------------------------------ runs
 def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None = None,
-              lists: dict | None = None, smoke: dict | None = None) -> dict:
+              lists: dict | None = None, smoke: dict | None = None, shadow: dict | None = None) -> dict:
     """Every pinned pair of the run's lists against the world; missing pairs are stop-8 failures."""
     if W is None:
         import round30_check as r30
@@ -370,6 +395,10 @@ def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None =
         for key, s in smoke.items():
             if key in games:
                 stops[7] += repeat_failures(f"copy {key[0]} deal {key[1]} smoke", s, games[key])
+    if shadow is not None:                                   # F6 overlap: the pilot replays of the shadow's games
+        for key, s in shadow.items():
+            if key in games:
+                stops[2] += overlap_failures(f"copy {key[0]} deal {key[1]} shadow", s, games[key])
     cov = [m for c in per.values() for m in c["coverage"]]
     out = {"mode": mode, "games": len(want), "recorded": len(set(games) & set(want)),
            "stops": {str(n): msgs for n, msgs in sorted(stops.items()) if msgs}, "coverage_failures": cov,
@@ -535,11 +564,15 @@ def main(argv=None) -> int:
     ap.add_argument("mode", choices=("shadow", "smoke", "pilot"))
     ap.add_argument("out")
     ap.add_argument("--smoke", help="the smoke run's out (pilot: stop 7)")
+    ap.add_argument("--shadow", help="the shadow run's out (pilot: the F6 overlap check)")
     ap.add_argument("--json", help="write the report here")
     a = ap.parse_args(argv)
     games = read_games(Path(a.out) / "ckpt") if (Path(a.out) / "ckpt").is_dir() else read_games(Path(a.out))
-    smoke = read_games(Path(a.smoke)) if a.smoke else None
-    rep = check_run(games, "shadow" if a.mode == "shadow" else "pilot", smoke=smoke,
+    def ckpt(o):
+        return read_games(Path(o) / "ckpt") if (Path(o) / "ckpt").is_dir() else read_games(Path(o))
+    smoke = ckpt(a.smoke) if a.smoke else None
+    shadow = ckpt(a.shadow) if a.shadow else None
+    rep = check_run(games, "shadow" if a.mode == "shadow" else "pilot", smoke=smoke, shadow=shadow,
                     lists=expected(a.mode))
     mp = Path(a.out) / "manifest.json"
     if mp.exists():

@@ -250,13 +250,15 @@ class LDHand(lhf_rule.LHFHand):
             reasons.append("no_offered_discard")
         ld = {"path": path, "blind_key": blind_key, "need": need, "base_out": out, "c": c, "forced": forced,
               "offered_disc": [list(t) for t in disc], "board": jokers, "u": None, "u_route": "", "static": None,
-              "cands": [], "level": "", "chosen": None, "action": out, "evals": 0, "ld_seeds": 0, "hand": []}
+              "cands": [], "level": "", "chosen": None, "action": out, "evals": 0, "ld_seeds": 0,
+              "hand": [None if x.get("facing") == "back" else list(lhf_rule.public_key(x))   # declines: face-down
+                       for x in d["areas"]["hand"]]}                                               # cards as None
         if path == "hidden" or blind_key == HOOK or "excluded_class" in reasons:   # no bound claim (plan F3(c))
             ld.update(row="declined", reasons=reasons)
             return ld
         with rs.rng_context("independent", lhr.seed_base(LD_SEED, k)) as used:
             v, live, hand, pool = public_board(rw.cache.game, d, forced)
-            ld["hand"] = [list(pv.public_key(x)) for x in v["areas"]["hand"]]
+            ld["hand"] = [list(pv.public_key(x)) for x in v["areas"]["hand"]]   # the canonical public snapshot
             ld["static"] = bool(rs.is_static_deterministic(v))
             u, route = bound(live, hand, v, c, float(self.last_best[1]))
             ld["u"], ld["u_route"] = (u if math.isfinite(u) else None), route

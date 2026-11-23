@@ -205,3 +205,65 @@ def test_merge_builds_one_panel_that_ao_check_and_finalize_read(tmp_path, monkey
     finalize_panel.list_pairs(panel, res)            # raises SystemExit on any mismatch
     man = json.loads((panel / "manifest.json").read_text())
     assert man["round31"]["complete"] is False and man["round31"]["games"] == 2
+
+
+def test_a_game_finishing_at_the_deadline_tick_is_checked_not_terminated():
+    """Records that finished are polled and checked before the deadline cutoff, so a game whose file is already in
+    ckpt/ is never ledgered as terminated."""
+    sim = Sim({1: 100, 2: 100})
+    recs = []
+    d = D.Dispatcher([("c", jobs("c", [1, 2]))], 1, barriers=True, deadline=100, clock=sim.clock, runner=sim,
+                     check=lambda j, r: [], power=sim.power, sleep=sim.sleep, log=lambda e: None, power_every=1.0,
+                     tick=1.0, on_record=recs.append)
+    out = d.run()
+    assert [(r["deal"], r["status"]) for r in out["records"]] == [(1, "pass")]
+    assert out["closed"] == "deadline" and recs == out["records"]
+
+
+def test_a_checker_exception_is_a_failed_game_and_closes_dispatch():
+    """A checker that cannot read a record fails that record (the run is not lost; on_record ledgers it)."""
+    sim = Sim({1: 10, 2: 10, 3: 10})
+    recs = []
+
+    def check(j, r):
+        if j.deal == 1:
+            raise KeyError("lh_log")
+        return []
+    out = D.Dispatcher([("c", jobs("c", [1, 2, 3]))], 1, barriers=True, deadline=None, clock=sim.clock, runner=sim,
+                       check=check, power=sim.power, sleep=sim.sleep, log=lambda e: None, power_every=1.0, tick=1.0,
+                       on_record=recs.append).run()
+    assert out["closed"] == "failure" and [s[2] for s in sim.started] == [1]
+    assert out["records"][0]["status"] == "fail" and "checker error KeyError" in out["records"][0]["failures"][0]
+    assert recs == out["records"]
+
+
+def test_host_pins_and_admission_on_this_host():
+    """F7 on the host running the tests (the pinned official wheel for its platform passes, the other platform is
+    refused), and route P admits every job of every mode in its own arm only (a shadow game is refused in the LD arm)."""
+    import json
+    import os
+    import platform as pf
+    import rust_scripted_shop as rss
+    here, other = ("mac", "linux") if pf.system() == "Darwin" else ("linux", "mac")
+    assert D.host_failures(here) == []
+    assert D.host_failures(other)
+    old = os.environ.get(rss.ROUND31_ADMISSION_ENV)
+    try:
+        for mode, n_jobs in (("shadow", 467), ("smoke", 36), ("pilot", 1305)):
+            os.environ[rss.ROUND31_ADMISSION_ENV] = json.dumps(D.admission(D.mode_lists(mode)))
+            cells = D.cells_for(mode)
+            assert sum(len(js) for _, js in cells) == n_jobs
+            for _, js in cells:
+                for j in js:
+                    rss.admit_deal(j.deal, j.arm, j.agent)
+                    wrong = rss.ROUND31_ARMS[1] if j.arm == rss.ROUND31_ARMS[0] else rss.ROUND31_ARMS[0]
+                    try:
+                        rss.admit_deal(j.deal, wrong, j.agent)
+                    except SystemExit:
+                        continue
+                    raise AssertionError(f"{mode} {j.key} admitted in {wrong}")
+    finally:
+        if old is None:
+            os.environ.pop(rss.ROUND31_ADMISSION_ENV, None)
+        else:
+            os.environ[rss.ROUND31_ADMISSION_ENV] = old
