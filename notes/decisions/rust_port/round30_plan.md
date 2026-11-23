@@ -1,4 +1,4 @@
-# Round 30 plan: DC, buy Director's Cut and reroll a deadly Ante 8 Boss (fixed shop13c finals, obs v2, no training) — DRAFT v2
+# Round 30 plan: DC, buy Director's Cut and reroll a deadly Ante 8 Boss (fixed shop13c finals, obs v2, no training) — DRAFT v3
 
 Draft by the Round 30 continuation thread (Opus 5.5, high), 23 Nov 2026. v2 applies plan council r1 (Sol r1 B1-B5,
 Opus r1 B1-B2 and their should-fix items; `advisor/round30_plan_{sol,opus}_r1.md`); the change list is section 15.
@@ -37,7 +37,7 @@ conservative option is taken and logged (AGENTS.md, Autonomy). Nothing is traine
 | Honesty 2 (engine path = Lua) | F2 items 1-5 PASS; section 4 tests D3-D4 and the smoke; a mismatch invalidates the stage |
 | Honesty 3 (never Retcon) | 3.3 mask and its gate (7.3) |
 | Honesty 4 (wins by final boss and arm, rerolled apart; plain statement) | 6, 7.4, 8.7, the wording in 1 and 8.8 |
-| Honesty 5 (owner told before any fresh game) | the thread's reply of 23 Nov 2026 about 06:40 SGT, campaign-log row "owner notice" 2026-11-23T00:02:39Z; a gate before the first Stage B launch (the owner told again in the Stage B launch report) |
+| Honesty 5 (owner told before any fresh game) | the thread's reply of 23 Nov 2026 about 06:40 SGT, campaign-log row "owner notice" 2026-11-23T00:02:39Z; a gate before the first Stage B launch: a reminder to the owner is scheduled and sent before the first Stage B game, and logged |
 
 ## 1. Question, hypothesis, forecast, what the test estimates
 
@@ -46,7 +46,8 @@ Acorn and Crimson Heart, do the fixed shop13c finals under LHF2RR78AOa4 win more
 
 **Why.** The deal fixes which boss a game would meet at Ante 8 (Round 29 boss list: 6,239 of 6,239 agree). In the
 3,000 Round 29 LHF-world games the Ante 8 Boss loss rate is Vessel 0.950, Acorn 0.872, Heart 0.784, Leaf 0.437, Bell
-0.379 (f4.json). A reroll draws one of the other four final bosses uniformly (F2 item 4).
+0.379 (f4.json). A reroll draws from the least-used eligible showdown bosses (F2 item 4: an engine probe and a Lua source check); at
+Ante 8 that is the other four, and F4 assumes each is equally likely.
 
 **Hypothesis (fixed before data).** DC raises the deal-paired win rate of the three copies on fresh deals, without
 lowering blinds beaten before the Ante 8 Boss.
@@ -121,8 +122,11 @@ Each accepted DC action (the redemption and the reroll) goes through the live tr
 the same recorder hooks and cache invalidation as a normal step; the table, mask and observation are refreshed before
 the next action selection. Each counts once in the engine and the recorder, as a **scripted step outside the 600-step
 cap, as AOV** (`_max_steps += 1` with `RunWrapper.scripted` set around it, `rust_scripted_shop.py:1883-1932`; the cap
-is restored per game, so the exemption cannot leak to the next game in the same worker). The row invariant becomes
-steps = engine_steps = agent_steps + rule_swaps + aov_steps + dc_steps. A refusal changes neither the game state nor
+is restored per game, so the exemption cannot leak to the next game in the same worker). **Row invariant (Sol r2 B1,
+verbatim):** "For both Round 30 arms, require `steps == engine_steps == agent_steps + rule_swaps + rr_steps + dc_steps`,
+with `dc_steps = 0` in control. Keep `rr_steps == rr_rerolls + 2 * rr_swaps` and the AO counter checks. Require
+`dc_steps == bought + rerolled` and reconcile each DC step to its recorded action and event. Test the invariant on an
+RR78 game with nonzero RR steps, and on a treatment fixture with both RR and DC steps." A refusal changes neither the game state nor
 counters or caps. Neither DC action can by itself terminate or truncate the episode (asserted).
 
 ### 3.6 Logging (both arms unless stated)
@@ -177,7 +181,9 @@ S* = the treatment's DC purchase: its first qualifying visit (ante, visit number
   executed `NextRound` events into visit groups and reconcile the grouping with `row.visits`. Compare the complete
   first `visit - 1` groups with the treatment's; then compare the cut visit's archived ante and cash and its F1
   voucher with the treatment's entry. Compare completed blind, scored hand, hand-event, LH, LHF, AO and RR records on
-  their supported cut fields; normalize archive fills under Round 29's rules. Only a replay supplies per-action
+  their supported cut fields; normalize archive fills under Round 29's rules. Archive comparisons use an explicit schema
+  normalization: full comparison on every field the two sources share; the new 3.6 fields, absent from the archive,
+  are validated separately. Only a replay supplies per-action
   evidence the archive lacks; the control rerun (7.2) is that replay for its sample.
 - **Tests:** a mismatch in an earlier visit of the same ante; a changed RR retention timestamp after the cut; a missed
   purchase; an extra purchase in a non-qualified pair.
@@ -291,9 +297,14 @@ in-sample and descriptive. W_A is never cited as evidence for DC and never read 
   lost, or per-boss win tables. (i) N_off <= 1,200: Stage B plays the first N_off offered deals of 983000-985999.
   (ii) N_off > 1,200 (a capacity shortfall): Stage B plays all 1,220 offered deals of 983000-985999, then the first
   N_off - 1,220 offered deals, ascending, of the **second block 953000-955999** (named now, facts_plan.md F1's
-  fallback). Before any game on it, a dated pre-launch amendment records its Track D block check on both machines, its
-  F1 engine and replica lists, its boss list, its reservation and the exact schedule at the original N_off; if the
-  check fails, Round 30 stops (S3).
+  fallback). (Sol r2 B4, verbatim:) "Before approving sizing or launching any Stage B game for a two-block schedule,
+  run the Track D check on 953000-955999 on both machines. Require a clean block scan, agreeing F1 engine and replica
+  lists, an offer share of at least 25%, and at least N_off - 1,220 offered deals. Commit the reservation, voucher and
+  boss lists, and the exact offered and screen-check chunk schedule in a dated amendment. Recompute M and T for that
+  schedule at the original N_off. If any check fails, the block is too small, or T exceeds 30 hours, stop under S3."
+  Before that amendment, the sizing record estimates M for the second block from the first block's screened-out rate
+  per offered deal (Opus r2); the amendment's exact M replaces it. 953000-955999 is held for Round 30 from the freeze:
+  the freeze row names it, the handoff lists it, and the shop26 Stage C thread is told (its facts list it as free).
 - **Stop region:** otherwise. Round 30 closes with Stage A's descriptive result and the mechanism readout (Ante 8 Boss
   win rate by arm on listed-boss arrivals, rerolled games apart).
 - The δ departure: F4 lives on offered deals; δ uses the fresh share p0 (Sol r1), which needs about 11% more deals than
@@ -314,10 +325,11 @@ offered deals. The population scale is computed from the union of the scheduled 
 - **Control** LHF2RR78AOa4 plays all three copies of every scheduled offered deal.
 - **Treatment** LHF2RR78DCAOa4 plays every purchase-qualified pair (5.1, from the control's live log), plus a **skip
   check**: non-qualified pairs whose control ended at 15+ blinds with `int(sha256("r30skipB:<copy>:<deal>"), 16) %
-  10 == 0`.
-- **Screen check:** the screened-out deals inside the scheduled ranges, from the first to the last scheduled offered
-  deal, with `int(sha256("r30screenB:<deal>"), 16) % 40 == 0`, at least 20 deals (extended by the same hash order if
-  fewer), played in both arms, all three copies; each assigned to exactly one chunk (the chunk whose offered range
+  10 == 0`. **Skip gate:** every played offered-but-non-qualified pair must equal its own live control end to end
+  (the zero fill of 5.4 depends on it).
+- **Screen check:** within each block separately, the screened-out deals from that block's first to its last scheduled
+  offered deal (never across the gap between blocks), with `int(sha256("r30screenB:<deal>"), 16) % 40 == 0`, at least 20 deals (every modulo-40 hit is kept; if fewer than 20,
+  the remaining in-range screened-out deals with the lowest full hashes are added until 20), played in both arms, all three copies; each assigned to exactly one chunk (the chunk whose offered range
   covers it, or the last chunk). Gates: the control's live slot log never shows Director's Cut, no skip, no
   redemption, and the treatment equals the control end to end. Any failure: INVALID EVIDENCE.
 - **List check (every played control game):** the live voucher slot at each visit entry equals the F1 list for that
@@ -337,8 +349,8 @@ N_off offered deals, with 95% half-width 1.96 x sd (ddof 1) / sqrt(N_off). The r
 distribution of summed copy differences (-3 to +3), the count of non-zero deals, and the planned and achieved
 half-widths. All-deal report: both interval ends multiplied by the scheduled offer share (offered / all deals in the
 scheduled ranges), the screened-out deals entering as 0; the fixed positive factor leaves the verdict unchanged.
-**Sensitivity (prespecified, descriptive):** an exact sign-flip randomization test over offered deals (100,000 draws,
-seed 20261130) of the mean; the normal interval and the power are described as approximations if non-zero deals are
+**Sensitivity (prespecified, descriptive, outside the verdict):** a Monte Carlo sign-flip randomization test over
+offered deals (100,000 sampled sign flips, seed 20261130) of the mean; the normal interval and the power are described as approximations if non-zero deals are
 fewer than 100.
 
 ### 8.6 Verdict, in this order (strict inequalities)
@@ -360,15 +372,18 @@ diagnostic; the boss-list agreement with verified substitutions; the Obelisk lin
 
 ### 8.8 Routes (fixed before data)
 HELPS: LHF2RR78DCAOa4 becomes the next baseline; a descriptive 300-seed panel row on 100000-100299 (Mac, about 3 h).
-The write-up uses section 1's wording on what the test estimates, and describes the mechanism with the before-and-after
-boss tables: the rule avoids listed bosses, and the agent's play against them is unchanged. HURTS, HARM, or NMR: the
+(Sol r2 B5, verbatim:) "Use section 1's whole-rule estimate. The rule replaces a listed boss when it rerolls, and the
+policy weights stay fixed. Show wins by original and selected boss and by arm. Report paired gains and losses for
+rerolled games and games that kept the original boss. Attribute the estimated win difference to the full DC rule."
+The report identifies the hidden Director's Cut bit as part of the treatment. HURTS, HARM, or NMR: the
 baseline stays LHF2RR78AOa4, and the next lever goes to a choice-of-lever council. INVALID EVIDENCE or INSUFFICIENT
 EXPOSURE: no route; diagnosis to the council.
 **Deadline (Round 29 section 8, verbatim in substance).** At seven days from the first Stage B launch, if the full
 stage is incomplete, report checked counts only and pause further launches. The council may close the stage as
 incomplete or approve a dated extension for the original N_off and rules. The readout requires all scheduled pairs and
 gates. An invalid or incomplete stage issues no promotion or panel admission.
-**No interim looks:** per-chunk checks report validity and counts only.
+**No interim looks:** per-chunk checks report validity and counts only, and the Stage B runner's end summary on Round 30
+routes prints counts and timing only (pinned, as Round 29; the generic summary reports outcomes).
 
 ## 9. Machines, chunks, monitoring
 - **Mac first** (owner, 21 Nov: idle and on charge). Before each Mac launch `ssh mac uptime`, no project job running,
@@ -384,7 +399,7 @@ gates. An invalid or incomplete stage issues no promotion or panel admission.
 |---|---|---|---|
 | 980000-980999 (smoke and Stage A lists only) | LHF2RR78DCAOa4 (smoke, Stage A, skip lists), LHF2RR78AOa4 (rerun list) | `--round30-production smoke|A` + the committed lists | bypasses the Round 29 Stage B reservation only for those exact games; the Round 30 admission admits LHF2RR78DCAOa4 on every listed pair, not only Round 29's LHF-eligible ones; LHF acts live in it |
 | 983000-985999 | LHF2RR78AOa4, LHF2RR78DCAOa4 only | `--round30-production B` + the sizing record + the chunk's lists | reserved for Round 30 at the freeze; every other arm refused |
-| 953000-955999 | as 983000-985999 | as above, plus the dated 7.6 (ii) amendment | refused until that amendment's check and reservation are committed; CLI and worker guards include both ranges |
+| 953000-955999 | as 983000-985999 | as above, plus the dated 7.6 (ii) amendment | refused until that amendment's check and reservation are committed; CLI and worker guards include both ranges; every Stage B job on a two-block schedule, in either block, requires the amendment's hash |
 | 100000-100299 | LHF2RR78DCAOa4 | strict head manifest + the HELPS receipt | only after a logged Stage B HELPS verdict |
 | everything else | LHF2RR78DCAOa4 refused | | |
 981000-982499 stays reserved for Round 29 and is not used. Route constants `ROUND30_ARMS`, `ROUND30_ROUTE_ARMS` join
@@ -418,7 +433,7 @@ sizing record in the launch region, or the council's logged confirmation of that
 - **Cost (Mac, W = 12; f = 1.42 until Stage A measures it):** smoke about 0.1 h per machine; Stage A 599 games at
   about 103-129 worker-seconds (archived LHF-world means: offered controls 103.0, buyers 117.2, non-buyers at 15+ blinds
   129.1; Sol r1), about 2.5 h; Stage B: T(N_off) from 7.6, about 11-16 h in the launch region. Panel 3 h if HELPS.
-- **Power, realistically (Opus r1 B1, should-fix 4).** The power check's scenario M used Round 29's flip rate. The
+- **Power, realistically (Opus r1 B1, should-fix 4; the figures below use v1's δ = 0.01025 unless stated).** The power check's scenario M used Round 29's flip rate. The
   nearer precedent, shop19 AOV (same finals, a voucher bought keeping $25), flipped wins at 2.64% of redeeming games
   (1.22 flips per baseline win, against 0.26 for Round 29). Applied to DC's 482 non-reroll buyers: N_sized about 800 /
   950 / 1,450 for flip rates 1.36% / 2.64% / 6.34% (v1's δ; about 11% more at v2's δ), T about 12.8 / 15.2 / 23.1 h. The
@@ -437,12 +452,10 @@ sizing record in the launch region, or the council's logged confirmation of that
 No training, no reward term, no change to the network's weights, no reroll before Ante 8, no Retcon, no list beyond
 Vessel, Acorn and Heart, no use of the 300-seed panel to pick or tune anything.
 
-## 14. Questions for the council (r2)
-1. Are Sol r1 B1-B5 and Opus r1 B1-B2 resolved as applied (section 15)?
-2. Q1: the obs bit is frozen hidden (3.4), with Sol r1's preference for the visible bit on record. Sol: is that
-   acceptable as a frozen design (r1 called it honest if frozen)? Opus: no change from r1.
-3. Opus r1 should-fix 12 (oversampling the $35 boundary) is not taken: the 5.3 purchase gate checks every pair's
-   trigger from the control's log, and the screen and skip checks test the identity. Object if you disagree.
+## 14. Questions for the council (r3)
+1. Are Sol r2 B1 (= Opus r2 N1, the RR step invariant), Sol r2 B4 and Sol r2 B5 resolved by the v3 text (section 16)?
+2. Any defect introduced by the v3 changes that would make a smoke, Stage A or Stage B result wrong?
+(r2 answers on record: the hidden bit is acceptable as a frozen design, both seats; no $35 oversampling, both seats.)
 
 ## 15. Council r1 (23 Nov 2026) and changes in v2
 Sol r1 DISAGREE (B1-B5), Opus r1 DISAGREE (B1-B2); both reproduced F4 (+0.3955527), 533 / 51 and 13 / 13 / 25.
@@ -465,3 +478,23 @@ Sol r1 DISAGREE (B1-B5), Opus r1 DISAGREE (B1-B2); both reproduced F4 (+0.395552
   with the reader list (6), smoke coverage, one ranked extension, artifact identity and finalizer by reference (7.1,
   7.3), deal-level distribution and sensitivity (8.5), the obs choice frozen with the diagnostic isolated (3.4).
 - **Not taken:** Opus 12 (section 14 item 3); Sol Q1 (visible bit), see 3.4.
+
+## 16. Council r2 (23 Nov 2026) and changes in v3
+Sol r2 DISAGREE: Sol r1 B1, B2, B3 and Opus r1 B1, B2 resolved; Sol r1 B4 partly and B5 not; new B1 (the row invariant
+drops RR78's scripted steps: 200 of 220 B00 games would fail). Opus r2 DISAGREE: all round-1 items resolved except
+that its own r1 should-fix 2 formula is the defect, new N1 = the same RR invariant (v2's formula fails 2,356 of 3,000
+control and 1,169 of 1,282 LHF archive rows; the corrected one fails none). The thread confirmed the existing gate
+(`shop25_check.py:557`) includes `rr_steps`.
+- **Sol r2 B1 / Opus r2 N1:** 3.5's invariant replaced by Sol's text verbatim (rr_steps in, the nonexistent aov_steps
+  out, dc_steps reconciled, RR and RR+DC fixtures).
+- **Sol r2 B4:** 7.6 (ii)'s last sentences replaced by Sol's text verbatim (the second block checked and the whole
+  schedule pinned before sizing approval or any Stage B game); section 10 requires the amendment hash for every job on a
+  two-block schedule.
+- **Sol r2 B5:** 8.8's write-up sentence replaced by Sol's text verbatim (attribute to the full DC rule; no claim that
+  play against the listed bosses is unchanged); the report names the hidden bit.
+- **Should-fix taken:** Sol r2: the Stage B skip gate stated in 8.3; schema normalization for archive comparisons
+  (5.3); the counts-and-timing-only runner summary pinned (8.8); "Monte Carlo" sign flips (8.5); the screen-floor
+  extension rule (8.3); the engine draw described as least-used eligible bosses and equal quarters as F4's assumption
+  (1); the honesty-5 reminder scheduled before the first Stage B game (0). Opus r2: 1 (too few offered deals stops,
+  in Sol's text), 2 (M estimated then recomputed), 3 (screen range per block), 4 (953000-955999 held from the freeze,
+  shop26 told), 5 (section 12 labelled with v1's δ).
