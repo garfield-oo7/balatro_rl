@@ -187,8 +187,8 @@ unspent block until the count is met. The council fixes the count, the block and
 C1 evaluation 971000-971999; C1 extra block 973000-973999; C2 parent scan 934000-938999; C2 ordinary block
 939000-939999; screen games replay the probe block 925500-926999. All are unspent and unreserved (process_facts 4).
 927000-929999 stays unspent. The AO2-vs-AO test (section 10) and any section 5.3 deals take a new block from the unseen
-list (for example 944000-949999), reserved at its freeze. Round 30 (DC) names 983000-985999 as its candidate block (not yet reserved)
-and has used probe deal 988006; Stage C avoids both.
+list (for example 944000-949999), reserved at its freeze. Round 30 (DC) holds 983000-985999 (first Stage B block), 953000-955999 (second block, only if
+the first runs short) and probe deal 988006, and replays spent 980000-980999; Stage C avoids all of them.
 
 ## 9. Storage (nothing is removed)
 `jobs/shop26/run/out` (3.5 GB) is the only copy of Stage B's games and side files. Stage C needs the Kk side files
