@@ -1,4 +1,4 @@
-# Handoff (updated 23 Nov 2026 about 23:00 SGT, by the Round 30 close-out thread; Round 30 closed; Round 31 lever chosen)
+# Handoff (updated 23 Nov 2026 about 22:00 SGT, by the Round 30 close-out thread; Round 30 closed; Round 31 lever chosen)
 
 ## Current: Round 31 (LD, the last-hand dig): lever chosen by the council; next is the facts plan (protocol step 2)
 - **Lever:** `rust_port/round31/lever_decision.md` (read first). When LH v2 or LHF's plain path faces its last hand
