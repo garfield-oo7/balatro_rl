@@ -483,3 +483,80 @@ Minimum tests (`notes/minimum_tests.md`): item 1 (unit tests of the changed file
 the Mac, as the brief allows; item 5 (`test_ao_rule.py`) passed in the same run.
 
 Branch `t3/round31-ld-fix1`; code head 719d05bed, and the commits after it change only this report.
+
+## Fix round 2
+
+Brief: `round31/fix_brief_r2.md` (on `round31`). Review fixed: `advisor/round31_code_review_sol_r2.md`. Branch
+`t3/round31-ld-fix2` from `t3/round31-ld-fix1` (68308bc7e). Each item has a red commit with its failing tests, then the
+fix commit. The pinned files are unedited (see the test results below).
+
+### Coordinator decisions taken
+
+- **Item 5, Linux.** A Linux smoke or pilot refuses to launch with `LINUX_REFUSED`, which names plan section 4, Machine
+  (Sol r2 item 1). All three gates refuse: `launch_shape_failures`, `f8_receipt` (a smoke whose manifest is not the Mac)
+  and `pilot_gate_failures`. The launch-amendment path is deleted: `amendment_failures`, `git_committed`,
+  `--linux-amendment`, and the `linux_amendment_sha256` fields of the manifest and the receipt. The shadow (F6) and F5
+  still run on Linux.
+- **Item 6, the D = 8 or exclusion route.** F8 checks the shadow at this head's pins and LD config: `check_run` shadow
+  mode (identity, including the LD module hash, D and the exclusion list) and each shadow record's `ld` block against
+  this head's config in shadow mode. It does not compare commit heads. A failure says: "an F5 change of D or any F3
+  exclusion needs a fresh F6 shadow run at the amended head and LD config before F8" (`FRESH_SHADOW`). **So an F5 change
+  of D, or any F3 exclusion, needs a fresh F6 shadow run at the amended head and LD config before F8.** Its cost is a
+  second shadow run: about 467 games, on the Mac if idle and on AC, else Linux (plan F6). F5's retime now checks the
+  choice against the frozen score and tie rule (`round31_check.rule_choice`), at either D.
+
+### Items, commits and tests
+
+| Item | Red / fix commit | Tests (file::name) |
+|---|---|---|
+| 1. Every acted LD row bound to what the game executed. `acted` is every row with `acted == 1` or an executed index other than its baseline index, whatever `row` says. `live_ld_failures` checks every acted row, after the cut as at it, from the row's own fields. Stop 5: an "ld" row with no reason, one hand and a discard left, not hidden, no Hook, no Mr. Bones, no excluded board, U finite below need, and the route its board and hand give (static: preview, U = `best_score`). Stop 8: a unique integer step, an offered discard that is the rule's choice (`rule_choice`), `chosen` and `would_*`, and the execution record at its step. The record is the trace's index, plus the executed type and targets that `LDHand.before_live` stamps on the row (`live_type`, `live_targets`) from the play loop's final table entry, after every replacement. Archive totals stay scoped through the cut. | b04cf2a72 / ec49cee37 | `test_round31_check::test_a_second_dig_after_the_cut_passes`, `::test_every_acted_ld_row_is_bound_to_what_the_game_executed` (11), `::test_the_cut_action_needs_the_chosen_target_executed`, `::test_rule_choice_is_the_frozen_score_and_tie_rule`; `test_round31::test_the_play_loops_executed_action_is_stamped_on_the_ld_row` |
+| 2. Every LH row at the cut counted, step-asides included, on both sides (exactly one, the matching decision). | dc7d37898 / 867c25ea2 | `test_round31_check::test_every_lh_row_at_the_cut_counts_asides_included` |
+| 3. The deadline is enforced apart from probes, reads and checks. Each record's read and check, and each power probe, runs in a daemon helper call (`Call`). The dispatcher waits on it in slices of the active time left and samples and applies power between slices (`_wait`, `_sample`). A probe that errs or has not answered within `POWER_TIMEOUT` (20 s) reads as no AC, which pauses the workers and blocks dispatch. `pmset` runs under `PMSET_TIMEOUT` (10 s) and reads as "" (not AC) on a stall, for the launch, the dispatcher and F5. The commit and check cutoffs count active time. `call_with_timeout` is removed. | 6e0a59566 / 6603f275f | `test_round31_dispatch::test_a_slow_power_probe_cannot_outrun_the_deadline`, `::test_a_stalled_probe_fails_closed_for_dispatch`, `::test_a_pause_during_a_check_is_applied_and_the_check_cutoff_counts_active_time`, `::test_pmset_has_a_timeout_and_a_stalled_pmset_is_no_ac`, `::test_call_returns_waits_or_reraises` |
+| 4. The timing that prices F8 is validated: `ledger_timing_failures`. Pause intervals must be complete, finite, ordered and non-overlapping. Each accepted record's active seconds must equal its window less its overlap with them. The accepted ledger's timing must equal the manifest's pass records. A manifest without `pauses` is incomplete. The same check runs in `f8_receipt` and in the standalone `timing_check`, so the readouts and the elapsed factor use it too. The pilot preflight checks both actual ledger sha256s, a finite R at most 7.0 h and the bound `pilot_hours` 8.0. `f8` checks smoke and shadow records against their own manifests' platforms. | 0ca7b08f0 / 59877f5b7 | `test_round31_dispatch::test_f8_receipt_validates_the_timing_that_prices_it` (6), `::test_pilot_preflight_checks_the_ledgers_the_estimate_and_the_cap`, `::test_f8_checks_each_record_against_its_own_runs_platform`; `test_round31_check::test_standalone_timing_check_validates_pauses_and_reconciles_the_ledger` |
+| 5. Linux smoke and pilot refuse (coordinator decision above). | 9bc2c9d1f / e9ee177f4 | `test_round31_dispatch::test_linux_smoke_and_pilot_refuse_to_launch` |
+| 6. F8's refusal names the fresh-shadow rule and checks each shadow record's LD config. F5's choice must follow the frozen rule. | 9d460e0aa / aa60ebf43 | `test_round31_dispatch::test_f8_refusal_names_the_fresh_shadow_rule`, `::test_f5_choice_follows_the_frozen_score_and_tie_rule` |
+| Should-fix: the standalone report keeps each ledger failure under its own stop (`ledger_stops`; coverage lines stay coverage; a worker error keeps the ledger's stop) and counts truncations in rejected records. `ScoreGuardError` is stop 9. The trace gate needs an integer `engine_steps`. A standalone pilot verdict needs `--smoke` and `--shadow` with every listed game accepted. | 754a37661 / 468033dc7 | `test_round31_check::test_standalone_report_keeps_each_ledger_stop_and_counts_rejected_truncations`, `::test_score_guard_error_is_stop_9`, `::test_trace_gate_needs_the_engine_step_count`, `::test_standalone_pilot_verdict_needs_complete_smoke_and_shadow_inputs` |
+| Should-fix: game workers run `machine.cap_torch_threads(1)` (`WORKER_THREADS`, the panel's `--worker-threads` default). The manifest records it and F8 requires it of the smoke. F5 records its launch power sample, and its JSON `pass` is False on any mismatch. | 9d460e0aa / aa60ebf43 | `test_round31_dispatch::test_persistent_workers_cap_torch_threads_as_the_panel_does`, `::test_f5_records_its_launch_power_and_its_pass_flag_counts_mismatches` |
+| Should-fix: the stop-classification test waits for the worker's readiness marker, then for each result in turn (one request outstanding, 300 s limit, a named failure), instead of a fixed 10 s window. | ecfad2933 | `test_round31_dispatch::test_stop_9_text_survives_the_real_worker` |
+
+### Red evidence
+
+Each red commit's new tests ran at the code before its fix. Where a test's only failure would have been a changed
+signature, the behaviour was also run at the base.
+- Item 1: 10 failed (the 8 stop cases the base missed, the changed cut target, `rule_choice`). Three cases already
+  failed at the base, so they passed there: offered, U at need, hidden path. `test_the_play_loops_executed_action_is_
+  stamped_on_the_ld_row` failed with `KeyError: 'live_type'`.
+- Item 2: `AssertionError: ([], [])`, the reviewer's small repro.
+- Item 3: run at the base with the `call` keyword dropped. All three behaviours failed: the slow probe ran past t = 5;
+  the stalled probe logged no pause; the record checked during a pause was `late` and should pass.
+- Item 4: 10 failed, every new case except `open_pause`, which the base already refused.
+- Item 5: the receipt and pilot gate accepted Linux (the reviewer's repro). The new signature also failed with
+  `TypeError`.
+- Item 6 and the F5 and thread should-fixes: 4 failed.
+- Checker should-fixes: 4 failed.
+
+**The reviewer's probes rerun at the final code.** `/tmp/round31_cr_sol2/repro.py` was ported to the new
+signatures; both `repro.py` and `small_repro.py` were rerun at the final code:
+- the slow `pmset` is terminated at t = 5.0, not 21;
+- the impossible pause-corrected receipt is INVALID;
+- the preflight with R = 9 and unrelated ledger hashes is refused, and so is the Linux pilot at 99 h;
+- the aside at the cut is stop 3;
+- `exec_index` 9999 after the cut is stop 8, and so is the changed cut target;
+- the D = 16 shadow under a D = 8 head fails identity, as the item 6 decision intends.
+
+### Open points (fix round 2)
+
+24. **`ld_rule.py` changed** (it is not pinned): `LDHand.before_live` stamps `live_type` and `live_targets`. Its
+    module sha256, and so the `ld` identity block, differ from fix round 1. No run exists yet, so nothing has to be
+    redone, but a shadow run must be made at this head or later.
+25. **The live checks reject a declined row that changed the control's index.** `acted` now includes every row with
+    `exec_index != base_index`, whatever `row` says. Such a row becomes the cut and fails stop 5. The archive sweep
+    passes with this rule.
+26. **The F8 shadow check is by identity pins, not by commit.** A code change that touches neither the LD module nor
+    any gameplay pin does not force a new shadow run. The item 6 decision says only an F5 change of D or an F3
+    exclusion does.
+27. **A stalled probe abandons its thread.** The helper is a daemon thread and is never joined, so a stuck checker
+    cannot keep the launcher alive past its end. An abandoned check can still hold its record's bytes in memory until
+    it returns.
+28. **F5 records the launch power sample but does not refuse on battery.** `supervised` waits for AC before each
+    invocation, as before. The sample is in the output for F7's record.
