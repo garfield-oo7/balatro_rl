@@ -489,7 +489,7 @@ def test_stage_b_readout_opens_the_panel_route(tmp_path, monkeypatch):
         return {"arm": arm, "row": {"seed": d, "blinds": 24 if won else 20, "won": won, "dc": dc}, "blinds": [],
                 "hands": []}
 
-    def chunk(r, row, head, inputs, Lx, stats):
+    def chunk(r, row, head, inputs, Lx, stats, boss_of=None):
         keys = [(k, d) for k in C.COPIES for d in row["offered"] + row["screen"]]
         first = row["offered"][0] if row["chunk"] == 0 else None
         return ({x: game(C.CTRL, x[1], 0) for x in keys},

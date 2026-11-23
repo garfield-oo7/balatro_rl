@@ -1780,6 +1780,26 @@ def round30_schedule(path: str | None, sha: str | None, n_off: int, sizing_sha: 
     return rows
 
 
+def round30_exact_schedule(rows: list[dict], n_off: int, sz: dict, args) -> None:
+    """Review r1 finding 5, at the launch boundary: the schedule's chunks are exactly the ones the pinned F1 lists and
+    the hash rules give for N_off (round30_schedule, which imports no dc_rule); on a two-block schedule every check on
+    the dated amendment's own evidence passes (complete second F1 and boss lists, the two-machine block check, the 25%
+    offer floor and N_off - 1,220 offered deals, the exact schedule's body hash, M and T). Else SystemExit."""
+    import round30_schedule as rs30
+    try:
+        L1, L2 = rs30.f1_list(rs30.F1_B), None
+        if n_off > ROUND30_BLOCK_OFFERED:
+            am = round30_doc(args.round30_amendment, args.round30_amendment_sha256, "a two-block Stage B schedule")
+            bad, L2, _ = rs30.two_block_failures(am, n_off, sz.get("inputs") or {}, L1)
+            if bad:
+                raise SystemExit(f"Round 30: the 7.6 (ii) amendment's checks fail: {'; '.join(bad[:5])}")
+        bad = rs30.schedule_failures(rows, n_off, L1, L2)
+    except rs30.Refused as e:
+        raise SystemExit(f"Round 30: the schedule cannot be rebuilt ({e})") from None
+    if bad:
+        raise SystemExit(f"Round 30: the chunk schedule is not the exact schedule of N_off {n_off}: {'; '.join(bad[:3])}")
+
+
 def round30_host(row: dict, head: str | None, sizing_sha: str | None, schedule_sha: str | None, path,
                  sha: str | None) -> tuple[str, str]:
     """A Stage B chunk's machine and the sha256 of its reassignment record ('' for none), as Round 29's: one whole
@@ -1888,10 +1908,12 @@ def round30_precheck(args) -> dict[str, list[int]] | None:
     elif route == "B":
         sz = round30_doc(args.round30_sizing, args.round30_sizing_sha256, "Stage B (the Stage A sizing record)")
         n, region = round30_n_off(sz, head)
-        if region == "council":                        # the council confirmed this exact N_off (never a smaller one)
+        if region == "council":                        # the council confirmed this exact N_off and schedule
             ap = round30_doc(args.round30_approval, args.round30_approval_sha256, f"N_off = {n} (council region)")
-            if ap.get(ROUND30_APPROVAL_KEY) != n or ap.get("sizing_sha256") != args.round30_sizing_sha256:
-                raise SystemExit(f"Round 30: {args.round30_approval} does not confirm N_off = {n} for this sizing record")
+            if ap.get(ROUND30_APPROVAL_KEY) != n or ap.get("sizing_sha256") != args.round30_sizing_sha256 or \
+                    ap.get("schedule_sha256") != args.round30_schedule_sha256:
+                raise SystemExit(f"Round 30: {args.round30_approval} does not confirm N_off = {n} for this sizing record "
+                                 f"and this exact schedule")
         elif args.round30_approval or args.round30_approval_sha256:
             raise SystemExit("Round 30: the launch region needs no council confirmation")
         if n > ROUND30_BLOCK_OFFERED:                  # 7.6 (ii): the dated amendment admits the two-block schedule
@@ -1906,6 +1928,7 @@ def round30_precheck(args) -> dict[str, list[int]] | None:
             raise SystemExit("Round 30: a one-block schedule needs no amendment")
         rows = round30_schedule(args.round30_schedule, args.round30_schedule_sha256, n, args.round30_sizing_sha256,
                                 amend or None)
+        round30_exact_schedule(rows, n, sz, args)
         ds = set(deals)
         row = next((r for r in rows if ds <= set(r["offered"]) | set(r["screen"])), None)
         if row is None:
