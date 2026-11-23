@@ -412,3 +412,115 @@ def test_stage_b_refuses_a_schedule_the_hash_rules_do_not_give(tmp_path, monkeyp
     council.write_text(json.dumps({**sizing_doc(), "region": "council"}))
     with pytest.raises(C.Refused):                                                     # council region: confirmation
         C.b_context(types.SimpleNamespace(**{**vars(a), "sizing": str(council), "sizing_sha256": sha(council)}))
+
+
+# ------------------------------------------------------------------------------------------------ smoke and Stage A wiring
+needs_archive = pytest.mark.skipif(not C.ARCHIVE.exists(), reason="the Round 29 archive is not on this machine")
+
+
+@pytest.fixture(scope="module")
+def ref_world():
+    L = C.f1_list()
+    W, prov = C.world()
+    E, bad = C.eligibility(W, L)
+    assert not bad
+    return W, prov, E
+
+
+def as_treatment(W: dict, E: dict, keys) -> dict:
+    out = {}
+    for key in keys:
+        g = W[key]
+        dc = {k: 0 for k in dcr.BLOCK_KEYS}
+        if E[key]["buy"]:
+            dc.update(bought=1, buy_ante=E[key]["buy"][0], buy_visit=E[key]["buy"][1], buy_step=10 ** 6,
+                      rerolled=int(E[key]["reroll"]), diag_decisions=4, diag_changed=0)
+        out[key] = {**g, "arm": C.TREAT, "row": {**g["row"], "dc": dc}}
+    return out
+
+
+def stub_checks(monkeypatch, ref_world, games_by_path):
+    W, prov, E = ref_world
+    monkeypatch.setattr(C, "world", lambda archive=None: (W, prov))
+    monkeypatch.setattr(r29, "resolve", lambda p: Path(p))
+    monkeypatch.setattr(r29, "rel", lambda p: str(p))
+    monkeypatch.setattr(r29, "list_binding_failures", lambda *a, **k: [])
+    monkeypatch.setattr(r29, "finalized_failures", lambda o: [])
+    monkeypatch.setattr(C, "read_outs", lambda paths: [{"path": p, "sha256": hashlib.sha256(p.encode()).hexdigest()}
+                                                       for p in paths or []])
+    monkeypatch.setattr(C, "prefix_failures", lambda *a, **k: [])
+    monkeypatch.setattr(C, "end_to_end_failures", lambda *a, **k: [])
+
+    def checks(outs, arm, want, head, route, gates, inputs=None, platform=None, list_key=None):
+        got = {}
+        for o in outs:
+            got.update(games_by_path[o["path"]])
+        gates["complete"] += r29.set_failures(f"{arm} games", want, set(got))
+        return got
+    monkeypatch.setattr(C, "arm_checks", checks)
+    monkeypatch.setattr(C, "ckpt_secs", lambda outs: {(k, g["arm"], d): 100.0 for o in outs
+                                                      for (k, d), g in games_by_path[o["path"]].items()})
+
+
+@needs_archive
+def test_smoke_wiring_receipt_and_coverage(tmp_path, monkeypatch, ref_world):
+    W, prov, E = ref_world
+    first, ext = C.smoke_lists(E)
+    games = as_treatment(W, E, C.keyset(first))
+    stub_checks(monkeypatch, ref_world, {"mac": games, "linux": games})
+    lst = str(C.LIST_DIR / "smoke.txt")
+    out = tmp_path / "smoke.json"
+    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--build-head", H,
+                   "--out", str(out)]) == 0
+    rep = json.loads(out.read_text())
+    assert rep["status"] == "PASS" and rep["covered"] and rep["stats"] == {"purchase_qualified": 18,
+                                                                          "not_qualified": 6}
+    rp = r29.receipt_path(out)
+    rsp.round30_receipt(str(rp), sha(rp), "smoke", H, list_sha256=rsp.ROUND30_LISTS["smoke"]["smoke.txt"])
+    for g in games.values():                                                            # no reroll: extension route
+        g["row"]["dc"]["rerolled"] = 0
+    out2 = tmp_path / "smoke2.json"
+    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--build-head", H,
+                   "--out", str(out2)]) == 0
+    rp2 = r29.receipt_path(out2)
+    rsp.round30_receipt(str(rp2), sha(rp2), "smoke-extension", H, need=("initial_results",),
+                        list_sha256=rsp.ROUND30_LISTS["smoke"]["smoke.txt"],
+                        extension_sha256=rsp.ROUND30_LISTS["smoke"]["smoke_ext.txt"])
+    out3 = tmp_path / "smoke3.json"                                                    # Linux missing: invalid
+    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--build-head", H, "--out", str(out3)]) == 1
+
+
+@needs_archive
+def test_stage_a_wiring_measures_stops_and_a_sizing_record_the_launch_accepts(tmp_path, monkeypatch, ref_world):
+    W, prov, E = ref_world
+    treat_l, skip_l, rerun_l = C.stage_a_lists(E, prov)
+    T = as_treatment(W, E, C.keyset(treat_l))
+    S = as_treatment(W, E, C.keyset(skip_l))
+    R = {key: {**W[key], "arm": C.CTRL} for key in C.keyset(rerun_l)}
+    stub_checks(monkeypatch, ref_world, {"t": T, "s": S, "r": R})
+    out, szo = tmp_path / "readoutA.json", tmp_path / "sizing.json"
+    args = ["stage-a", "--treatment", "t", "--skip", "s", "--rerun", "r", "--build-head", H, "--out", str(out),
+            "--sizing-out", str(szo), "--wall-seconds", "3600", "--active-hours", "3"]
+    assert C.main(args) == 0
+    rep, sz = json.loads(out.read_text()), json.loads(szo.read_text())
+    M = rep["measures"]
+    assert M["R_c"] == {"1": 13, "2": 13, "3": 25} and M["offered_deals"] == 386 and M["s_A"] == 0.0
+    assert M["purchases"] == {"1": 186, "2": 177, "3": 170}
+    assert sz["N_sized"] == 400 and sz["region"] == "launch" and sz["go"] is True
+    assert sz["inputs"]["q_buy"] == pytest.approx(533 / 386) and sz["inputs"]["f"] == pytest.approx(1.42)
+    inp = sz["inputs"]                                                                  # c scaled by the rerun ratio
+    assert inp["c"] == pytest.approx(inp["archive"]["c"] * max(1.0, inp["rerun_ratio"])) and inp["archive"]["n_offered"] == 1158
+    assert sz["readout_sha256"] == sha(out)
+    assert rsp.round30_n_off(sz, H) == (sz["N_off"], "launch")
+    assert sz["exposure_floor"] == {str(k): C.exposure_floor(r, sz["N_off"], 386)
+                                    for k, r in ((1, 13), (2, 13), (3, 25))}
+    assert C.main(args) == 2                                                            # computed once
+    for k in (1, 2):                                                                    # S1: copy 1 under half of 13
+        for key in [x for x in T if x[0] == 1 and T[x]["row"]["dc"]["rerolled"]][:8]:
+            T[key]["row"]["dc"]["rerolled"] = 0
+    out4, szo4 = tmp_path / "a4.json", tmp_path / "s4.json"
+    assert C.main([*args[:9], "--out", str(out4), "--sizing-out", str(szo4), *args[13:]]) == 0
+    s4 = json.loads(szo4.read_text())
+    assert s4["stop_rules"]["S1"] is True and s4["go"] is False
+    with pytest.raises(SystemExit):
+        rsp.round30_n_off(s4, H)
