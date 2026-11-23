@@ -1798,6 +1798,13 @@ def _sids(snap) -> list[int] | None:
     return None if snap is None else [int(c["sort_id"]) for c in (snap.d.get("areas") or {}).get("jokers") or []]
 
 
+def scripted_trace(trace: list, entries, end: int) -> None:
+    """A scripted (rule) block's steps in the per-step trace, each with its engine step: `entries` are the block's
+    (action, state hash) pairs, whose last step precedes engine step `end` (the step counter after the block)."""
+    entries = list(entries)
+    trace += [(end - len(entries) + i, sa, h) for i, (sa, h) in enumerate(entries)]
+
+
 def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None = None,
               decisions: list | None = None, offers: list | None = None, trace: list | None = None,
               offer_log: list | None = None, ao_null: bool = False, lh_sink: list | None = None) -> dict:
@@ -1987,7 +1994,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             steps += oh_fired.steps
             oh_steps += oh_fired.steps
             if trace is not None:
-                trace += [(None, sa, h) for sa, h in oh_fired.trace]
+                scripted_trace(trace, oh_fired.trace, steps)
             if oh_fired.steps:                           # NextRound re-resolved from the final table, no policy call
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
@@ -2008,7 +2015,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             ctrl.rao_tracker.add(r_fired)
             steps += r_fired.steps
             if trace is not None:
-                trace += [(None, sa, h) for sa, h in r_fired.trace]
+                scripted_trace(trace, r_fired.trace, steps)
             if r_fired.steps:                            # NextRound re-resolved from the final table, no policy call
                 ctrl.rao_tracker.swapped(r_fired, ohr.blinds_done(env))
                 table = rw.action_table
@@ -2029,7 +2036,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             ctrl.rb_tracker.add(b_fired)
             steps += b_fired.steps
             if trace is not None:
-                trace += [(None, sa, h) for sa, h in b_fired.trace]
+                scripted_trace(trace, b_fired.trace, steps)
             if b_fired.steps:                            # NextRound re-resolved from the final table, no policy call
                 ctrl.rb_tracker.swapped(b_fired, ohr.blinds_done(env))
                 table = rw.action_table
@@ -2055,7 +2062,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             ctrl.rr_tracker.add(q_fired)
             steps += q_fired.steps
             if trace is not None:
-                trace += [(None, sa, h) for sa, h in q_fired.trace]
+                scripted_trace(trace, q_fired.trace, steps)
             if q_fired.swap is not None:                 # retention only for an executed swap (plan section 3 step 7)
                 ctrl.rr_tracker.swapped_rr(q_fired, ohr.blinds_done(env))
             if q_fired.steps:                            # NextRound re-resolved from the final table, no policy call
@@ -2079,7 +2086,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 ctrl.b1_tracker.add(b_fired)
                 steps += b_fired.steps
                 if trace is not None:
-                    trace += [(None, sa, h) for sa, h in b_fired.trace]
+                    scripted_trace(trace, b_fired.trace, steps)
                 if b_fired.swap is not None:             # retention: RR's buy sold by B1, B1's own buy
                     ctrl.b1_tracker.swapped_b1(b_fired, ohr.blinds_done(env), ctrl.rr_tracker)
                 if b_fired.steps:                        # NextRound re-resolved after any B1 step, no policy call
@@ -2101,7 +2108,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             k_exit = x26.fired
             steps += x26.steps
             if trace is not None and x26.steps:
-                trace += [(None, sa, h) for sa, h in (ctrl.k_tracker.trace_last or [])]
+                scripted_trace(trace, (ctrl.k_tracker.trace_last or []), steps)
             if x26.steps:                                # NextRound re-resolved from the final table, no policy call
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
@@ -2113,7 +2120,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 steps += fired.swaps
                 rule_swaps += fired.swaps
                 if trace is not None:
-                    trace += [(None, sa, h) for sa, h in fired.trace]
+                    scripted_trace(trace, fired.trace, steps)
                 if fired.swaps:
                     table = rw.action_table
                     snap = rs3.snapshot_of(rw.cache)
@@ -2128,7 +2135,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             steps += fired.swaps
             rule_swaps += fired.swaps
             if trace is not None:
-                trace += [(None, sa, h) for sa, h in fired.trace]
+                scripted_trace(trace, fired.trace, steps)
             if fired.swaps:                              # NextRound re-resolved from the final table, no policy call
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)

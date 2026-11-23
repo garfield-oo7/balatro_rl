@@ -360,7 +360,7 @@ def test_engine_play_seed_fires_once_per_exit_and_leaves_by_next_round(eng):
     assert first["ante"] == 5 and first["swaps"] == 2 and [b.split("/")[0] for b in first["board_after"].split()] == [GROS, JOKER, CAV]
     assert row["ao_log"].count(first) == 1 and row["ao_firings"] == len(row["ao_log"])
     assert ev[0]["action"] == "NextRound" and ev[0]["rule"] == ""               # the agent's own exit, no rule events
-    assert [t[0] for t in trace[:3]] == [None, None, 2]                         # two rule swaps, then NextRound (step 2)
+    assert [t[0] for t in trace[:3]] == [0, 1, 2]                               # two rule swaps (steps 0, 1), then NextRound
     assert row["engine_steps"] == row["steps"] == row["agent_steps"] + row["rule_swaps"]
     assert row["rule_swaps"] == row["ao_swaps"] and row["masked_taken"] == 0
 
