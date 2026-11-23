@@ -519,6 +519,7 @@ class ProcessRunner:
         self._signal(signal.SIGKILL)
 
     def close(self) -> None:
+        self._signal(signal.SIGCONT)                       # a worker stopped by the power gate cannot exit (code review r3)
         for p in self.procs:
             if p.poll() is None:
                 p.stdin.close()

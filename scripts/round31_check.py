@@ -54,6 +54,7 @@ CUT_FIELDS = ("step", "k", "ante", "blind_key", "need", "hands_left", "discards_
               "best_value", "best_score", "net_type", "net_targets", "lh_type", "lh_targets", "changed")
 STEP_STREAMS = ("lh_log", "ao_log", "rr_log", "hand_events", "lhf_exec")
 DISCARD = 1
+PLAY = 0
 STOPS = {1: "paired loss in blinds or wins", 2: "comparator failure", 3: "cut row does not match the archived terminal "
          "candidate", 4: "first LD action not at the archived terminal candidate", 5: "LD action without an established "
          "bound below need", 6: "U below the matching executed control total", 7: "smoke pair does not repeat",
@@ -469,13 +470,28 @@ def rule_choice(r: dict) -> list[int] | None:
         ts = [tuple(int(i) for i in c[0]) for c in cands]
     except (TypeError, ValueError, IndexError):
         return None
-    if level == "first_largest":
-        return list(ts[0]) if len(ts) == 1 and cands[0][1] is None else None
+    if level == "first_largest":                    # the first offered discard with the most cards (code review r3)
+        offered = [tuple(int(i) for i in t) for t in r.get("offered_disc") or []]
+        first = max(offered, key=len) if offered else None
+        return list(ts[0]) if len(ts) == 1 and cands[0][1] is None and ts[0] == first else None
     scores = [c[1] for c in cands]
     if level not in ("C1", "C2") or not ts or ts != sorted(set(ts)) or len(ts) > ld_rule.MAX_CANDIDATES or \
             (level == "C2" and len(ts) != 1) or not all(is_num(x) and 0 <= x <= 1 for x in scores):
         return None
     return list(min(zip(ts, scores), key=lambda p: (-p[1], len(p[0]), p[0]))[0])
+
+
+def trigger_field_failures(r: dict) -> list[str]:
+    """The logged trigger on an acted row (code review r3 should-fix): an exact-zero search, a baseline PlayHand and the
+    plain-path markers (no face-down card, no anonymous discards)."""
+    bad = []
+    if not is_num(r.get("best_value")) or float(r["best_value"]) != 0.0:
+        bad.append(f"search value {r.get('best_value')!r} is not exactly 0")
+    if _i(r.get("base_type"), -1) != PLAY:
+        bad.append(f"baseline action type {r.get('base_type')!r} is not a PlayHand")
+    if _i(r.get("n_face_down"), -1) != 0 or _i(r.get("m_size") or 0, -1) != 0:
+        bad.append(f"not the plain path (n_face_down {r.get('n_face_down')!r}, m_size {r.get('m_size')!r})")
+    return bad
 
 
 def live_ld_failures(lab: str, rep: dict) -> tuple[list[str], list[str]]:
@@ -506,6 +522,8 @@ def live_ld_failures(lab: str, rep: dict) -> tuple[list[str], list[str]]:
             s5.append(f"{lab}: LD action at step {s} without an established bound below need on a supported plain "
                       f"decision ({r.get('row')} {r.get('reasons')}, path {r.get('path')}, hands {r.get('hands_left')}, "
                       f"U {r.get('u')} by {r.get('u_route')!r}, need {r.get('need')}, board {sorted(board)})")
+        if tf := trigger_field_failures(r):
+            s5.append(f"{lab}: LD action at step {s} without the logged trigger: {'; '.join(tf)}")
         t = targets_of(r.get("exec_targets"))
         if _i(r.get("exec_type"), -1) != DISCARD or t is None or t not in (r.get("offered_disc") or []) or \
                 t != r.get("chosen") or t != rule_choice(r) or \

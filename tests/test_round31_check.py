@@ -846,7 +846,8 @@ def test_rule_choice_is_the_frozen_score_and_tie_rule():
     assert rc("C1", [[[0, 1, 2], 0.5], [[3], 0.5], [[1, 2], 0.5]]) is None
     assert rc("C2", [[[3, 4], 0.25]]) == [3, 4]
     assert rc("C2", [[[3, 4], 0.25], [[5], 0.5]]) is None
-    assert rc("first_largest", [[[0, 1, 2], None]]) == [0, 1, 2]
+    assert C.rule_choice({"level": "first_largest", "cands": [[[0, 1, 2], None]],
+                          "offered_disc": [[0], [0, 1, 2], [1, 2, 3]]}) == [0, 1, 2]   # the first largest offered
     assert rc("C1", [[[0, 1], float("nan")]]) is None and rc("C1", [[[0, 1], 1.5]]) is None
     assert rc("", []) is None and rc("C1", []) is None
 

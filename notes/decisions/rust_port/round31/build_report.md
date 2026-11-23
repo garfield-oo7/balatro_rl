@@ -603,3 +603,24 @@ test (`test_stop_9_text_survives_the_real_worker`) passed in both runs. An earli
 the advisor round, gave 330 passed and 16 skipped twice, and the sweep passed. No game was played and no Mac job ran.
 
 Branch `t3/round31-ld-fix2`; code head 60a3ad63b.
+
+## Fix round 3 (coordinator, 24 Nov 2026)
+
+Code review r3 (`advisor/round31_code_review_sol_r3.md`, CODE: NEEDS FIXES, three blocking items) fixed by the Round 31
+thread itself (T3 rule: small review findings are fixed by the coordinator), red tests first on branch
+`t3/round31-ld-fix3` from `t3/round31-ld-fix2` ce900b316.
+
+| Review item | Fix | Test |
+|---|---|---|
+| 1 on-time check during a pending power probe | `Call` stamps `t_done` on the dispatcher's clock when its function returns; `_finish` harvests a check that finished while `_wait` was inside a probe (`h.wait(0)`) and judges the cutoff by `t_done` | `test_a_check_that_passed_before_the_deadline_stays_on_time_while_a_power_probe_is_pending` (real helper threads; red on ce900b316: `late`) |
+| 2 idle worker exit | a poll result for a worker with no game in flight goes to `_worker_exit`: dispatch closes as `worker_exit`, the exit is logged; unplayed pairs stay stop 8 in the standalone report | `test_an_idle_worker_exit_closes_dispatch_and_is_logged_without_crashing` (red: `KeyError: 1`) |
+| 3 amended-config shadow from another head | `f8_receipt` requires the shadow manifest's head to equal the head when D is not the frozen 16 or exclusions are set (`FROZEN_DRAWS`) | `test_f8_refuses_an_amended_config_shadow_run_from_another_head`; `test_f8_refusal_names_the_fresh_shadow_rule` now pins the amended head |
+| should-fix: post-cut trigger | `trigger_field_failures`: every acted row needs an exact-zero `best_value`, a baseline PlayHand and the plain-path markers (stop 5) | `test_an_acted_row_needs_the_baseline_trigger_fields` |
+| should-fix: first-largest target | `rule_choice` requires the first offered discard with the most cards (as `ld_rule.candidates` picks it) | `test_rule_choice_first_largest_must_be_the_first_largest_offered_discard`; the old case now gives `offered_disc` |
+| should-fix: paused workers at shutdown | `ProcessRunner.close` sends SIGCONT before closing stdin | (signal path; covered by the stand-in worker tests) |
+
+Tests at the final code (Linux, 4 cores, `nice -n 10`): Round 31 check, dispatch and rule suites with the archive sweep
+(`ROUND31_SWEEP=1`) plus `test_ao_rule.py` and `test_shop07_ao.py`: 343 passed, 15 skipped (the shop07 skips as
+before). Pins: Round 30 D1 and the Round 29 arm identity and inert-hook tests, 3 passed. `git diff 8dacc273d` on
+`lookahead_hand_rule.py`, `lhf_rule.py`, `rust_score.py`, `public_view.py`, `native/`: empty. `ld_rule.py` unchanged in
+this round, so the LD module hash stays 1c1faeda...
