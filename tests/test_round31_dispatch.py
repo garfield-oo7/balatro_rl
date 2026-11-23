@@ -575,25 +575,34 @@ def boom(job, ckpt=None, tag=""):
         raise AssertionError("LH changed the live game or a generator (seed 2, step 7)")
     raise AssertionError("LD: an action outside the offered discards")
 rsp.run_job = boom
+import pathlib
+pathlib.Path({out!r}, "ready").write_text("ready")   # imports done: the worker reads its stdin next
 sys.exit(D.worker_main({out!r}))
 """
 
 
 def test_stop_9_text_survives_the_real_worker(tmp_path):
     """Advisor (fix round): an LD leak assert and the play loop's isolation assert raised inside a real worker process
-    reach the dispatcher as stop 9; LD's offered-discard assert as stop 8."""
+    reach the dispatcher as stop 9; LD's offered-discard assert as stop 8. Code review r2 should-fix: the test waits
+    for the worker to report it is ready (its imports done, a cold start under load can take many seconds), then for
+    each result in turn, one request outstanding at a time; a wait that runs out fails by name."""
     script = tmp_path / "w.py"
     script.write_text(LEAK_WORKER.format(scripts=str(ROOT / "scripts"), out=str(tmp_path / "out")))
     r = D.ProcessRunner(1, tmp_path / "out", {}, cmd=[sys.executable, "-u", str(script)])
+
+    def until(what, f, limit=300.0):
+        t = time.monotonic()
+        while time.monotonic() - t < limit:
+            if x := f():
+                return x
+            time.sleep(0.02)
+        raise AssertionError(f"the worker gave no {what} in {limit} s")
     try:
+        until("readiness", lambda: (tmp_path / "out" / "ready").exists() or r.procs[0].poll() is not None)
         got = []
         for deal in (1, 2, 3):
             r.start(0, D.Job(1, deal, "c", D.ACT))
-            for _ in range(500):
-                if x := r.poll():
-                    got.append(x[0][1])
-                    break
-                time.sleep(0.02)
+            got.append(until(f"result for deal {deal}", r.poll)[0][1])
     finally:
         r.close()
     assert [g.ok for g in got] == [False] * 3
