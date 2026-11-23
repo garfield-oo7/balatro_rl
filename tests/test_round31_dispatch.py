@@ -22,18 +22,33 @@ import round31_dispatch as D  # noqa: E402
 
 class Sim:
     """Clock, runner and power probe on one simulated timeline. `dur[deal]`: active seconds a game takes;
-    `off`: [(t0, t1)] power-off intervals (the Mac on battery)."""
+    `off`: [(t0, t1)] power-off intervals (the Mac on battery). `call(fn)` is the dispatcher's helper call: the
+    simulated seconds fn sleeps are the call's own wall time, spent only while the dispatcher waits on it."""
 
     def __init__(self, dur: dict[int, float], off=()):
         self.t, self.dur, self.off = 0.0, dur, list(off)
         self.running: dict[int, list] = {}        # worker -> [job, start, done active seconds]
         self.paused = False
         self.started, self.terminated, self.pause_calls, self.probes = [], [], [], []
+        self.in_call, self.pending = False, 0.0
 
     def clock(self) -> float:
         return self.t
 
+    def call(self, fn):
+        self.in_call, self.pending = True, 0.0
+        try:
+            v, e = fn(), None
+        except Exception as x:  # noqa: BLE001
+            v, e = None, x
+        finally:
+            self.in_call = False
+        return SimCall(self, self.pending, v, e)
+
     def sleep(self, s: float) -> None:
+        if self.in_call:
+            self.pending += s
+            return
         for w, r in self.running.items():
             if not self.paused:
                 r[2] += s
@@ -69,6 +84,22 @@ class Sim:
         self.running.clear()
 
 
+class SimCall:
+    def __init__(self, sim, cost, v, e):
+        self.sim, self.left, self.v, self.e = sim, cost, v, e
+
+    def wait(self, s: float) -> bool:
+        step = min(s, self.left)
+        self.sim.sleep(step)
+        self.left -= step
+        return self.left <= 0
+
+    def result(self):
+        if self.e is not None:
+            raise self.e
+        return self.v
+
+
 def jobs(cell: str, deals) -> list[D.Job]:
     return [D.Job(1, d, cell, D.ACT) for d in deals]
 
@@ -77,7 +108,7 @@ def disp(sim, cells, workers, barriers=True, deadline=None, fail=(), log=None, c
     return D.Dispatcher(cells, workers, barriers=barriers, deadline=deadline, clock=sim.clock, runner=sim,
                         check=check or (lambda j, r, b: [f"bad {j.deal}"] if j.deal in fail else []), power=sim.power,
                         sleep=sim.sleep, log=(log.append if log is not None else lambda e: None), power_every=1.0,
-                        tick=1.0, read=lambda f: f.encode(), **kw)
+                        tick=1.0, read=lambda f: f.encode(), **{"call": sim.call, **kw})
 
 
 def test_failure_at_a_game_boundary_closes_dispatch_for_every_worker():
@@ -223,7 +254,7 @@ def test_a_game_finishing_at_the_deadline_tick_is_checked_not_terminated():
     recs = []
     d = D.Dispatcher([("c", jobs("c", [1, 2]))], 1, barriers=True, deadline=100, clock=sim.clock, runner=sim,
                      check=lambda j, r, b: [], power=sim.power, sleep=sim.sleep, log=lambda e: None, power_every=1.0,
-                     tick=1.0, on_record=recs.append, read=lambda f: f.encode())
+                     tick=1.0, on_record=recs.append, read=lambda f: f.encode(), call=sim.call)
     out = d.run()
     assert [(r["deal"], r["status"]) for r in out["records"]] == [(1, "pass")]
     assert out["closed"] == "deadline" and recs == out["records"]
@@ -240,7 +271,7 @@ def test_a_checker_exception_is_a_failed_game_and_closes_dispatch():
         return []
     out = D.Dispatcher([("c", jobs("c", [1, 2, 3]))], 1, barriers=True, deadline=None, clock=sim.clock, runner=sim,
                        check=check, power=sim.power, sleep=sim.sleep, log=lambda e: None, power_every=1.0, tick=1.0,
-                       on_record=recs.append, read=lambda f: f.encode()).run()
+                       on_record=recs.append, read=lambda f: f.encode(), call=sim.call).run()
     assert out["closed"] == "failure" and [s[2] for s in sim.started] == [1]
     assert out["records"][0]["status"] == "fail" and "checker error KeyError" in out["records"][0]["failures"][0]
     assert recs == out["records"]
@@ -320,25 +351,20 @@ def test_a_record_committed_or_checked_after_expiry_is_late():
     sim = Sim({1: 10, 2: 10})
 
     def slow(j, r, b):                                 # a check that takes 1 s of the clock
-        sim.t += 1.0
+        sim.sleep(1.0)
         return []
-    out = disp(sim, [("c", jobs("c", [1, 2]))], 1, deadline=10.5, check=slow,
-               call_with_timeout=lambda f, t: f()).run()
+    out = disp(sim, [("c", jobs("c", [1, 2]))], 1, deadline=10.5, check=slow).run()
     r = out["records"][0]
-    assert r["status"] == "late" and r["t_checked"] == 11.0 and r["t_commit"] == 10.0 and not out["complete"]
+    assert r["status"] == "late" and r["t_checked"] == 10.5 and r["t_commit"] == 10.0 and not out["complete"]
     assert [s[2] for s in sim.started] == [1]          # nothing starts after expiry
 
 
 def test_workers_are_terminated_at_expiry_while_a_record_is_being_checked():
-    """Item 4: the check runs under a timeout of the active time left; at expiry the in-flight games are terminated
+    """Item 4: the check is waited on only while active time is left; at expiry the in-flight games are terminated
     while the check still runs, and the record being checked is late."""
     sim = Sim({1: 10, 2: 30})
-
-    def timed(fn, timeout):
-        assert timeout == 10.5 - 10.0
-        sim.t += timeout                                # the check outlives the deadline
-        raise TimeoutError
-    out = disp(sim, [("c", jobs("c", [1, 2]))], 2, deadline=10.5, call_with_timeout=timed).run()
+    out = disp(sim, [("c", jobs("c", [1, 2]))], 2, deadline=10.5, check=lambda j, r, b: sim.sleep(5.0) or []).run()
+    assert sim.t == 10.5
     st = {r["deal"]: r["status"] for r in out["records"]}
     assert st == {1: "late", 2: "terminated"} and sim.terminated == [2] and out["closed"] == "deadline"
 
@@ -595,12 +621,17 @@ def test_pilot_launch_branch_refuses_without_its_inputs(tmp_path, monkeypatch):
     assert not (tmp_path / "out").exists()
 
 
-def test_call_with_timeout_returns_or_times_out():
-    assert D.call_with_timeout(lambda: 7, 1.0) == 7
+def test_call_returns_waits_or_reraises():
+    """The dispatcher's helper call: a daemon thread whose wait is bounded and whose result re-raises fn's error."""
+    h = D.Call(lambda: 7)
+    assert h.wait(1.0) and h.result() == 7
     t = time.monotonic()
-    with pytest.raises(TimeoutError):
-        D.call_with_timeout(lambda: time.sleep(0.5), 0.05)
-    assert time.monotonic() - t < 0.4
+    h = D.Call(lambda: time.sleep(0.5))
+    assert not h.wait(0.05) and time.monotonic() - t < 0.4
+    h = D.Call(lambda: 1 / 0)
+    assert h.wait(1.0)
+    with pytest.raises(ZeroDivisionError):
+        h.result()
 
 
 def test_supervised_reports_a_worker_exit():
@@ -684,3 +715,69 @@ def test_f8_checks_each_record_against_its_own_runs_platform(tmp_path, monkeypat
         (tmp_path / n / "manifest.json").write_text(json.dumps({"mode": n, "platform": plat}))
     D.f8(tmp_path / "smoke", tmp_path / "shadow", tmp_path / "receipt.json")
     assert seen == [("pilot", "mac"), ("shadow", "linux")]
+
+
+# ------------------------------------------------------------------------------------------------ fix round 2, item 3
+def test_a_slow_power_probe_cannot_outrun_the_deadline():
+    """Code review r2 item 3 (the reviewer's repro: a 5 s cap and a periodic probe taking 20 s let the worker run to
+    t=21): the probe runs in a helper call and the deadline is enforced while it runs; at t=5 the game is terminated."""
+    sim = Sim({1: 60})
+    honest = sim.power
+
+    def slow_probe():
+        if sim.t:
+            sim.sleep(20)
+        return honest()
+    sim.power = slow_probe
+    out = disp(sim, [("a", jobs("a", [1]))], 1, deadline=5).run()
+    assert out["closed"] == "deadline" and sim.t == 5 and sim.terminated == [1]
+
+
+def test_a_stalled_probe_fails_closed_for_dispatch():
+    """Item 3: a power probe that has not answered within its cap reads as no AC: no game is dispatched, the workers are
+    paused, and dispatch waits for a probe that answers AC."""
+    sim = Sim({1: 5})
+    honest = sim.power
+    calls = []
+
+    def stalls_once():
+        calls.append(sim.t)
+        if len(calls) == 1:
+            sim.sleep(100)
+        return honest()
+    sim.power = stalls_once
+    log = []
+    out = disp(sim, [("a", jobs("a", [1]))], 1, log=log, power_timeout=20.0).run()
+    opening = next(e for e in log if e["event"] == "cell_open")
+    assert opening["power"] is False and "stalled" in opening["sample"]
+    assert [e["event"] for e in log if e["event"] in ("pause", "resume")] == ["pause", "resume"]
+    assert sim.started[0][0] >= 20.0 and out["complete"]
+
+
+def test_a_pause_during_a_check_is_applied_and_the_check_cutoff_counts_active_time():
+    """Item 3: power is sampled and applied while a record is being checked (the battery from t=15 to t=30 stops the
+    other worker during the 30 s check), and the check's cutoff counts active time: the check ends at t=40 with 25
+    active seconds, inside the 35 s deadline, so the record passes; the other game is terminated at active 35 (t=50)."""
+    sim = Sim({1: 10, 2: 100}, off=[(15, 30)])
+
+    def check(j, r, b):
+        if j.deal == 1:
+            sim.sleep(30)
+        return []
+    out = disp(sim, [("c", jobs("c", [1, 2]))], 2, deadline=35, check=check).run()
+    r1 = next(r for r in out["records"] if r["deal"] == 1)
+    assert r1["status"] == "pass" and r1["t_checked"] == 40, r1
+    assert ("pause", 15.0) in sim.pause_calls and ("resume", 30.0) in sim.pause_calls and out["pauses"] == [[15.0, 30.0]]
+    assert sim.terminated == [2] and sim.t == 50 and out["closed"] == "deadline"
+
+
+def test_pmset_has_a_timeout_and_a_stalled_pmset_is_no_ac(monkeypatch):
+    """Item 3: pmset runs with a timeout; one that stalls reads as "not on AC" (fail closed) for the launch gate, the
+    dispatcher's probe and F5's supervision."""
+    import subprocess
+
+    def stalled(cmd, **kw):
+        assert kw.get("timeout"), "pmset runs without a timeout"
+        raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+    monkeypatch.setattr(D.subprocess, "run", stalled)
+    assert D.pmset_line() == "" and D.power_probe("mac")()[0] is False
