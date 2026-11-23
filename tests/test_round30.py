@@ -575,3 +575,110 @@ def test_route_constants_and_ranges():
     assert rss.ROUND30_RESERVED == (983000, 985999) and rss.ROUND30_HELD == (953000, 955999)
     assert rss.ROUND30_ARMS == (CTRL, TREAT) and set(rss.ROUND30_ROUTE_ARMS) == {"smoke", "A", "B", "panel"}
     assert rss.ROUND30_ROUTE_ARMS["smoke"] == rss.ROUND30_ROUTE_ARMS["panel"] == (TREAT,)
+
+
+# ------------------------------------------------------------------------------------------- the checker on real games
+@needs_models
+def test_real_games_pass_every_unstubbed_checker_gate(monkeypatch, tmp_path):
+    """Copy 1 on spent deal 980066 in both arms (run_job, the Round 30 admission in-process): the DC game buys and
+    rerolls; round30_check's games_of, stream, accounting, honesty, dc and pin gates pass on both, the treatment's 5.3
+    prefix comparison against the archived Round 29 world passes (live visit numbers = the archive's visit index, the
+    archived rows' steps), and the control equals the archive end to end."""
+    import round28_check as r28
+    import round30_check as C
+    if not C.ARCHIVE.exists():
+        pytest.skip("the Round 29 archive is not on this machine")
+    crash = tmp_path / "crash"
+    crash.mkdir()
+    monkeypatch.setenv("BALATRO_CRASH_DIR", str(crash))
+    a1 = "shop13c_s1+ov2"
+    jobs = []
+    for arm in (TREAT, CTRL):
+        admit(monkeypatch, "A", arm, {a1: [ACORN]})
+        jobs.append((f"out_{arm}", rsp.run_job((a1, arm, 1, [ACORN], asdict(rss.THRESHOLDS)))))
+    assert C.stream_failures(jobs) == []
+    games = {}
+    for arm in (TREAT, CTRL):
+        g, dup = C.games_of(jobs, arm)
+        assert not dup and set(g) == {(1, ACORN)}
+        games[arm] = g[(1, ACORN)]
+    t, c = games[TREAT], games[CTRL]
+    assert t["row"]["dc"]["bought"] == 1 and t["row"]["dc"]["rerolled"] == 1
+    for arm, g in games.items():
+        lab = f"copy 1 {arm} deal {ACORN}"
+        assert C.accounting_failures(lab, g, 1, ACORN) == []
+        assert rsp.round29_hand_step_failures(lab, g) == []
+        assert C.honesty_failures(lab, g) == []
+        assert C.dc_failures(lab, g, ACORN) == []
+    assert C.pin_failures({(1, ACORN): t}, lambda f: "linux", lambda f: r28.recorded_identity(1).get("thresholds")) == []
+    assert C.pin_failures({(1, ACORN): c}, lambda f: "linux", lambda f: r28.recorded_identity(1).get("thresholds")) == []
+    L = C.f1_list()
+    W, prov = C.world()
+    E, bad = C.eligibility(W, L)
+    assert not bad and E[(1, ACORN)]["buy"] == (8, 21) and E[(1, ACORN)]["reroll"]
+    assert C.purchase_live(c)[:2] == E[(1, ACORN)]["buy"]                               # live = archive eligibility
+    assert C.prefix_failures("t", W[(1, ACORN)], t, E[(1, ACORN)]["buy"], L) == []
+    assert C.prefix_failures("t live", c, t, C.purchase_live(c), None) == []
+    assert C.end_to_end_failures("c", W[(1, ACORN)], c, archive=True) == []
+    assert C.list_failures("c", c, L) == []
+    assert not list(crash.iterdir())
+
+
+class _Reached(Exception):
+    pass
+
+
+class _NoPool:
+    def __init__(self, *a, **kw):
+        raise _Reached
+
+
+@needs_models
+def test_cli_smoke_launch_writes_the_manifest_the_checker_accepts(monkeypatch, tmp_path):
+    """rust_shop_panel's Round 30 smoke launch (workers stubbed out after the manifest) writes a manifest whose route,
+    admission hash, input hashes and code digests round30_check's manifest gate accepts; the control arm and a wrong
+    list are refused before any manifest."""
+    import hashlib
+
+    import round29_check as r29
+    import round30_check as C
+    import shop22_check as c22
+    monkeypatch.setattr(rsp, "ProcessPoolExecutor", _NoPool)
+    monkeypatch.setattr(rsp, "git_state", lambda: ("a" * 40, []))
+    monkeypatch.setattr(rsp, "round28_machine", lambda: "linux")
+    monkeypatch.setattr(rsp, "round29_engine", lambda: dict(c22.PLATFORM_ENGINES["linux"]))
+    for k in (rss.ROUND30_ADMISSION_ENV, rss.ROUND29_ADMISSION_ENV, *rsp.SCORER_OVERRIDES):
+        monkeypatch.delenv(k, raising=False)
+    H, sm = "a" * 40, ROOT / rsp.ROUND30_LIST_DIR / "smoke.txt"
+    agents = list(rsp.ROUND30_AGENTS)
+
+    def run(out, *extra, arm=TREAT, lst=sm):
+        monkeypatch.delenv(rss.ROUND30_ADMISSION_ENV, raising=False)
+        monkeypatch.setattr(sys, "argv", ["rust_shop_panel.py", "--agents", *agents, "--round30-production", "smoke",
+                                          "--lh-deal-list", str(lst), "--list-sha256",
+                                          hashlib.sha256(Path(lst).read_bytes()).hexdigest(), "--arms", arm, "--out",
+                                          str(out), "--round30-head", H, *extra])
+        try:
+            rsp.main()
+        except _Reached:
+            return "ok"
+        except SystemExit as e:
+            return str(e)
+        return "returned"
+    assert run(tmp_path / "o1") == "ok"
+    man = json.loads((tmp_path / "o1" / "manifest.json").read_text())
+    assert man["round30"] == "smoke" and man["git"] == H and man["inputs"]["list_sha256"] == rsp.ROUND30_LISTS[
+        "smoke"]["smoke.txt"]
+    assert man["admission_sha256"] == C.admission_sha256(man) and man["code"]["dc_rule_sha256"] == C.sha256_file(
+        ROOT / "scripts" / "dc_rule.py")
+    res = [{"agent": a, "arm": TREAT, "identity": rsp.identity(rsp.agent_row(a)[0], rsp.agent_row(a)[1], TREAT)}
+           for a in agents]
+    o = {"path": "o1", "manifest": man, "doc": {"results": res}}
+    assert r29.out_platform(o) == "linux"
+    assert C.manifest_failures([o], H, "smoke") == []
+    assert C.manifest_failures([o], "b" * 40, "smoke") and C.manifest_failures([o], H, "A")
+    assert "Round 30 route smoke: arms" in run(tmp_path / "o2", arm=CTRL) or "smoke" in run(tmp_path / "o2", arm=CTRL)
+    assert not (tmp_path / "o2" / "manifest.json").exists()
+    bad = tmp_path / "bad.txt"
+    bad.write_text(sm.read_text().replace("980", "980", 1) + "shop13c_s1+ov2 980999\n")
+    assert run(tmp_path / "o3", lst=bad) != "ok" and not (tmp_path / "o3" / "manifest.json").exists()

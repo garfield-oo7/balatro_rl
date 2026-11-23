@@ -535,6 +535,8 @@ def end_to_end_failures(lab: str, a: dict, b: dict, archive: bool) -> list[str]:
     step out against an archive); two live games also compare the Round 30 streams. The dc block and dc_steps are
     validated separately against an archive (absent there)."""
     a2, b2 = ({**g, "row": {k: v for k, v in g["row"].items() if k not in ("dc", "dc_steps")}} for g in (a, b))
+    if archive:                     # the Round 29 archive carries no Round 30 stream: nothing to compare them with
+        a2 = {**a2, **{s: b2.get(s, []) for s in (*R30_STREAMS, "dc_log")}}
     bad = r29.end_to_end_failures(lab, a2, b2, archive)
     if not archive:
         for s in R30_STREAMS:

@@ -616,3 +616,19 @@ def test_two_block_path_pending_amendment_sizing_schedule_and_the_b_precheck(tmp
         pre(round30_amendment=str(bad), round30_amendment_sha256=sha(bad))
     with pytest.raises(SystemExit):
         pre(round30_amendment=None, round30_amendment_sha256=None)
+
+
+@needs_archive
+def test_measures_b_on_archived_games_with_the_obelisk_line_and_boss_agreement(ref_world):
+    """measures_b unstubbed (Obelisk line, boss-list agreement with verified substitutions, per-boss tables, purchase
+    cost) on 40 offered archived deals, the treatment a copy of the control with the qualified pairs marked bought."""
+    W, prov, E = ref_world
+    deals = sorted({d for (k, d), e in E.items() if e["offered"]})[:40]
+    ctrl = {(k, d): {**W[(k, d)], "arm": C.CTRL} for k in C.COPIES for d in deals}
+    treat = as_treatment(W, E, [x for x in ctrl if E[x]["buy"]])
+    M = C.measures_b(ctrl, treat, deals, [], [(deals[0], deals[-1])], {"control": {}, "treatment": {}})
+    assert M["P_W"]["mean"] == 0.0 and M["H_B"]["mean"] == 0.0 and M["P_W"]["nonzero_deals"] == 0
+    assert M["boss_list_agreement"]["control"]["disagree"] == 0 and M["boss_list_agreement"]["control"]["agree"] > 0
+    assert M["obelisk"]["control"] and all(isinstance(x, str) for x in M["obelisk"]["control"])
+    assert M["purchases"] == {str(k): sum(1 for x in treat if x[0] == k) for k in C.COPIES}
+    assert M["P_W"]["all_deal"]["share"] == pytest.approx(40 / (deals[-1] - deals[0] + 1))
