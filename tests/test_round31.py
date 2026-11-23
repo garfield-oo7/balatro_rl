@@ -641,3 +641,13 @@ def test_screen_validates_archive_row_fields_first():
         assert round31_lists.field_failures((1, 980000), {**g, "lh_log": [{**row, f: v}]})
     with pytest.raises(SystemExit):
         round31_lists.classify({(1, 980000): {**g, "lh_log": [{**row, "need": None}]}})
+
+
+def test_excluded_class_declines_with_no_bound(monkeypatch):
+    """F3(c): a board in an excluded class (by amendment) has no finite bound claim: LD returns the control's action
+    with the exclusion reason and no U."""
+    monkeypatch.setattr(LD, "EXCLUDED_JOKERS", frozenset({"j_misprint"}))
+    r = state(jokers=("j_misprint",))
+    a_c, row_c, _ = decide(r, player("lhf"))
+    a, row, ld = decide(r, player("ld"))
+    assert (a, row) == (a_c, row_c) and ld["row"] == "declined" and "excluded_class" in ld["reasons"] and ld["u"] is None

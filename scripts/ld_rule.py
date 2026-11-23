@@ -251,7 +251,7 @@ class LDHand(lhf_rule.LHFHand):
         ld = {"path": path, "blind_key": blind_key, "need": need, "base_out": out, "c": c, "forced": forced,
               "offered_disc": [list(t) for t in disc], "board": jokers, "u": None, "u_route": "", "static": None,
               "cands": [], "level": "", "chosen": None, "action": out, "evals": 0, "ld_seeds": 0, "hand": []}
-        if path == "hidden" or blind_key == HOOK:
+        if path == "hidden" or blind_key == HOOK or "excluded_class" in reasons:   # no bound claim (plan F3(c))
             ld.update(row="declined", reasons=reasons)
             return ld
         with rs.rng_context("independent", lhr.seed_base(LD_SEED, k)) as used:
