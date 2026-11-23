@@ -171,9 +171,9 @@ unspent block until the count is met. The council fixes the count, the block and
   it; no Stage C arm joins `LEGACY_NO_REORDER_ARMS`.
 - **`native/` and Round 30** (amendment A1, `round30/amendment_A1.md`, 23 Nov): Round 30 no longer changes `native/`,
   but its pinned obs v2 digest (`public_view.digest()`) covers `native/crates/balatro_native/src/*.rs` and every
-  `V2_SOURCES` file. Until Round 30 closes, Stage C's `native/` change (`step_one_scripted`) and any `V2_SOURCES` change
-  stay on the Stage C build branch and do not land on round30, jackdaw-rust-upgrade or main, unless the Round 30 thread
-  agrees a sequence first. The Stage C module build on the Mac comes from that branch, with the clean-clone regression
+  `V2_SOURCES` file. Round 30 stopped at Stage A (23 Nov) and lifted this hold. Stage C's `native/` change still lands on
+  shared branches only after its own clean-clone regression and golden records, and the campaign log is checked first
+  for any later experiment that pins the obs v2 digest. The Stage C module build on the Mac comes from that branch, with the clean-clone regression
   and golden records at its head.
 
 ## 7. Machines and Mac time
@@ -190,8 +190,8 @@ unspent block until the count is met. The council fixes the count, the block and
 C1 evaluation 971000-971999; C1 extra block 973000-973999; C2 parent scan 934000-938999; C2 ordinary block
 939000-939999; screen games replay the probe block 925500-926999. All are unspent and unreserved (process_facts 4).
 927000-929999 stays unspent. The AO2-vs-AO test (section 10) and any section 5.3 deals take a new block from the unseen
-list (for example 944000-949999), reserved at its freeze. Round 30 (DC) holds 983000-985999 (first Stage B block), 953000-955999 (second block, only if
-the first runs short) and probe deal 988006, and replays spent 980000-980999; Stage C avoids all of them.
+list (for example 944000-949999), reserved at its freeze. Round 30 (DC) stopped at Stage A (23 Nov): 983000-985999 and 953000-955999 are released unplayed;
+probe deal 988006 and 980000-980999 are spent. Stage C avoids the spent deals.
 
 ## 9. Storage (nothing is removed)
 `jobs/shop26/run/out` (3.5 GB) is the only copy of Stage B's games and side files. Stage C needs the Kk side files
