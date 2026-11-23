@@ -78,6 +78,7 @@ POWER_EVERY = 30.0
 POWER_TIMEOUT = 20.0
 PMSET_TIMEOUT = 10.0
 WORKER_THREADS = 1
+FROZEN_DRAWS = 16                         # plan section 2 action item 4; another D is an F5 amendment
 FRESH_SHADOW = ("an F5 change of D or any F3 exclusion needs a fresh F6 shadow run at the amended head and LD config "
                 "before F8 (code review r2 item 6)")
 
@@ -122,8 +123,8 @@ class Call:
     """fn() in a daemon helper thread (abandoned, never joined, when the dispatcher stops waiting): `wait(seconds)` ->
     done, `result()` -> fn's value or its exception re-raised."""
 
-    def __init__(self, fn: Callable[[], Any]) -> None:
-        self.done, self.value, self.error = threading.Event(), None, None
+    def __init__(self, fn: Callable[[], Any], clock: Callable[[], float] = time.monotonic) -> None:
+        self.done, self.value, self.error, self.t_done = threading.Event(), None, None, None
 
         def run() -> None:
             try:
@@ -131,6 +132,7 @@ class Call:
             except BaseException as e:  # noqa: BLE001 (re-raised by result())
                 self.error = e
             finally:
+                self.t_done = clock()                       # completion time on the dispatcher's clock
                 self.done.set()
         threading.Thread(target=run, daemon=True).start()
 
@@ -168,7 +170,8 @@ class Dispatcher:
         self.workers, self.barriers, self.deadline = int(workers), barriers, deadline
         self.clock, self.runner, self.check, self.power, self.sleep, self.log = clock, runner, check, power, sleep, log
         self.power_every, self.tick, self.on_record, self.read = power_every, tick, on_record, read
-        self.call, self.power_timeout = call, power_timeout
+        self.call = (lambda fn: Call(fn, clock)) if call is Call else call
+        self.power_timeout = power_timeout
         self.records: list[dict] = []
         self.pauses: list[list] = []
         self.closed = ""
@@ -276,20 +279,22 @@ class Dispatcher:
                 return hashlib.sha256(data).hexdigest(), self.check(job, res, data)
             h = self.call(read_check)
             fails = None
-            if self._wait(h):
+            if self._wait(h) or h.wait(0):                  # a check that finished during a pending probe still counts
                 try:
                     extra["sha256"], fails = h.result()
                 except Exception as e:  # noqa: BLE001 (a checker that cannot read a record fails that record)
                     fails = [f"{job.agent} deal {job.deal}: checker error {type(e).__name__}: {e}"[:2000]]
             now = self.clock()
-            extra.update(t_commit=res.t_commit, t_checked=now)
+            t_done = getattr(h, "t_done", None) if fails is not None else None   # code review r3 item 1
+            t_done = now if t_done is None else t_done
+            extra.update(t_commit=res.t_commit, t_checked=t_done)
             if fails is None:
                 status, fails = "late", ["the deadline expired during the check"]
             elif fails:
                 status = "fail"
             elif self.deadline is not None and (res.t_commit is None or
                                                 self.active_at(res.t_commit, now) > self.deadline or
-                                                self.active_at(now, now) > self.deadline):
+                                                self.active_at(t_done, now) > self.deadline):
                 status, fails = "late", ["committed or checked after the deadline"]
             else:
                 status = "pass"
@@ -304,6 +309,14 @@ class Dispatcher:
             self._expire()
             return False
         return True
+
+    def _worker_exit(self, w: int, res: Result) -> None:
+        """A worker that exited (or reported) with no game in flight: a run-level failure that closes dispatch. The
+        games it never played are missing pairs, which the standalone report files under stop 8."""
+        if w in self.idle:
+            self.idle.remove(w)
+        self.closed = self.closed or "worker_exit"
+        self.log({"event": "worker_exit", "worker": w, "error": res.error, "t": self.clock()})
 
     def _open(self, i: int) -> list[Job]:
         """Open cell `i`: one gating power sample, applied before any of its games is dispatched."""
@@ -320,6 +333,9 @@ class Dispatcher:
                 self._sample()
             stop = False
             for w, res in self.runner.poll():          # records that finished are checked before any cutoff
+                if w not in self.inflight:                 # a worker that exits with no game (code review r3 item 2)
+                    self._worker_exit(w, res)
+                    continue
                 if not self._finish(w, res):
                     stop = True
                     break
@@ -710,6 +726,8 @@ def f8_receipt(smoke: dict, shadow: dict, arch: dict, head: str, ld: dict) -> di
                    + FRESH_SHADOW)
     if any(x != {**ld, "mode": "shadow"} for x in shadow.get("ld") or [None]):
         bad.append("a shadow record's LD config is not this head's in shadow mode; " + FRESH_SHADOW)
+    if (ld.get("draws") != FROZEN_DRAWS or ld.get("excluded_jokers")) and sm.get("head") != head:
+        bad.append(f"the F6 shadow ran at {sm.get('head')}, not the amended head {head}; " + FRESH_SHADOW)
     if missing := [k for k in smoke["keys"] if k not in arch]:
         bad.append(f"no archived seconds for {missing[:3]}")
     act = sum(float(r["active"]) for r in recs.values()) if not bad else None

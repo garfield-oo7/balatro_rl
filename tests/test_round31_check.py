@@ -917,3 +917,25 @@ def test_standalone_timing_check_validates_pauses_and_reconciles_the_ledger():
                          (t, {k: v for k, v in man.items() if k != "pauses"}), (t, {**man, "records": []}),
                          (t, {**man, "pauses": [[10.0, None]]})):
         assert not C.timing_check(bad_t, bad_m)["complete"]
+
+
+# ------------------------------------------------------------------------------------------------ code review r3 should-fix
+def test_rule_choice_first_largest_must_be_the_first_largest_offered_discard():
+    """Code review r3 should-fix: the unranked fallback's logged target is the first entry of `offered_disc` with the
+    most cards, not any one logged target."""
+    import round31_check as C
+    r = {"level": "first_largest", "cands": [[[0, 1], None]], "offered_disc": [[0], [0, 1], [0, 2], [3]]}
+    assert C.rule_choice(r) == [0, 1]
+    r["cands"] = [[[0, 2], None]]
+    assert C.rule_choice(r) is None
+
+
+def test_an_acted_row_needs_the_baseline_trigger_fields():
+    """Code review r3 should-fix: every acted row carries the logged trigger: an exact-zero search, a baseline PlayHand
+    and the plain-path markers (no face-down card, no anonymous discards); otherwise stop 5."""
+    import round31_check as C
+    base = {"row": "ld", "reasons": [], "acted": 1, "path": "lh2", "hands_left": 1, "discards_left": 2,
+            "best_value": 0.0, "base_type": C.PLAY, "n_face_down": 0}
+    assert C.trigger_field_failures(base) == []
+    for k, v in (("best_value", 0.015625), ("base_type", C.DISCARD), ("n_face_down", 1), ("m_size", 2)):
+        assert C.trigger_field_failures({**base, k: v}), k

@@ -92,6 +92,8 @@ class SimCall:
         step = min(s, self.left)
         self.sim.sleep(step)
         self.left -= step
+        if self.left <= 0 and getattr(self, "t_done", None) is None:
+            self.t_done = self.sim.t
         return self.left <= 0
 
     def result(self):
@@ -822,6 +824,7 @@ def test_f8_refusal_names_the_fresh_shadow_rule():
     doc = D.f8_receipt(smoke, shadow, arch, "H", {"draws": 8})
     assert doc["status"] == "INVALID" and any("fresh F6 shadow run" in m for m in doc["failures"]), doc["failures"]
     shadow["ld"] = [{"draws": 8, "mode": "shadow"}]
+    shadow["manifest"]["head"] = "H"                    # code review r3 item 3: the amended head itself
     assert D.f8_receipt(smoke, shadow, arch, "H", {"draws": 8})["status"] == "PASS"
 
 
@@ -937,8 +940,12 @@ def test_a_check_that_passed_before_the_deadline_stays_on_time_while_a_power_pro
     """Code review r3 item 1: the checker (real helper thread) finishes 0.2 s after the commit, well inside a 1.5 s
     active deadline, while a power probe started meanwhile takes 4 s. The record is judged by the check's own completion
     time on the shared monotonic clock, so it passes and the run is complete."""
-    def slow_power():
-        time.sleep(4.0)
+    calls = []
+
+    def slow_power():                                   # the cell-opening sample is quick; the next one stalls 4 s
+        calls.append(time.monotonic())
+        if len(calls) > 1:
+            time.sleep(4.0)
         return True, "AC Power"
 
     def check(job, res, data):
@@ -947,9 +954,10 @@ def test_a_check_that_passed_before_the_deadline_stays_on_time_while_a_power_pro
 
     d = D.Dispatcher([("c", jobs("c", [1]))], 1, barriers=True, deadline=1.5, clock=time.monotonic,
                      runner=_RealRunner(), check=check, power=slow_power, sleep=time.sleep, log=lambda e: None,
-                     power_every=0.05, tick=0.05, power_timeout=10.0, read=lambda f: f.encode())
+                     power_every=0.1, tick=0.05, power_timeout=10.0, read=lambda f: f.encode())
     d.last_power = time.monotonic()
     out = d.run()
+    assert len(calls) == 2, calls                       # the stalled probe ran during the check
     assert [r["status"] for r in out["records"]] == ["pass"], out["records"]
     assert out["complete"]
 
@@ -958,7 +966,7 @@ def test_an_idle_worker_exit_closes_dispatch_and_is_logged_without_crashing():
     """Code review r3 item 2: a worker that exits with no game in flight is a run-level worker failure: dispatch
     closes, the exit is logged with its message, and the game already in flight on another worker is still checked."""
     log = []
-    sim = Sim({1: 1.0, 2: 1.0})
+    sim = Sim({1: 1.0})
 
     class ExitSim(Sim):
         pass
@@ -974,7 +982,7 @@ def test_an_idle_worker_exit_closes_dispatch_and_is_logged_without_crashing():
         return out
 
     sim.poll = poll
-    d = disp(sim, [("c", jobs("c", [1, 2]))], 2, log=log)
+    d = disp(sim, [("c", jobs("c", [1]))], 2, log=log)     # worker 1 never gets a game
     d.idle = []                                 # run() resets it; the exit must not raise KeyError
     out = d.run()
     assert out["closed"] == "worker_exit"
