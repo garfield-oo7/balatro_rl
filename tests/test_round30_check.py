@@ -799,8 +799,8 @@ def test_stage_a_wiring_measures_stops_and_a_sizing_record_the_launch_accepts(tm
     ckpt_outs(monkeypatch, tmp_path, {"t": T, "s": S, "r": R})
     out, szo = tmp_path / "readoutA.json", tmp_path / "sizing.json"
     args = ["stage-a", "--treatment", "t", "--skip", "s", "--rerun", "r", "--build-head", H, "--out", str(out),
-            "--sizing-out", str(szo), "--wall-seconds", "3600", "--active-hours", "3", "--smoke-receipt",
-            smoke_receipt(tmp_path)]
+            "--sizing-out", str(szo), "--wall-seconds", "6610", "--active-hours", "1.8361", "--smoke-receipt",
+            smoke_receipt(tmp_path), *A2_ARGS]
     assert C.main(args) == 0
     rep, sz = json.loads(out.read_text()), json.loads(szo.read_text())
     M = rep["measures"]
@@ -829,23 +829,48 @@ def test_stage_a_wiring_measures_stops_and_a_sizing_record_the_launch_accepts(tm
         rsp.round30_n_off(s4, H)
 
 
-def ckpt_outs(monkeypatch, tmp_path, games_by_path, edit=None):
-    """read_outs returns each out with real checkpoint files: one line per game (its row, identity and 100 s), named
-    <agent>_<arm>.jsonl as run_job writes them; `edit(path, lines)` may change the lines first."""
+A2_P = 5764                                             # the committed launcher timing file's treatment pause
+A2_TIMING = ROOT / "notes/decisions/rust_port/round30/stageA/stageA_timing.txt"
+A2_STATUS = ROOT / "notes/decisions/rust_port/round30/stageA/stageA_status.txt"
+A2_TIMING_SHA = "ce3f6ff897310af37219b4a26a751b451050f359bf4926973e847f319e6d15f9"     # pinned in A2.1
+A2_STATUS_SHA = "bdbd75c255c58a6c6dc8519f05c23c0373dae48a25d5e0d760ad472df4651050"
+A2_KEYS = frozenset({(1, d) for d in (980170, 980266, 980485, 980708, 980776, 980844)} |   # A2.1 (b)
+                    {(2, d) for d in (980012, 980067, 980162, 980243, 980350, 980433)})
+A2_ARGS = ["--timing", str(A2_TIMING), "--timing-sha256", A2_TIMING_SHA, "--status", str(A2_STATUS),
+           "--status-sha256", A2_STATUS_SHA]
+
+
+def ckpt_outs(monkeypatch, tmp_path, games_by_path, edit=None, gz=False):
+    """read_outs returns each out with real checkpoint files: one line per game (its row, identity and 100 s; the
+    treatment's A2 spanning games P + 100 s), named <agent>_<arm>[_partXofY].jsonl as run_job writes them, each line
+    over P in its own part (the launcher's pause hit one game per worker); `edit(path, copy, lines)` may change the
+    lines first; `gz` writes the first such part gzipped."""
+    import gzip
     outs = {}
     for p, games in games_by_path.items():
         d = tmp_path / f"ck_{p}"
         d.mkdir()
         files = []
         for k in C.COPIES:
-            lines = [{"row": g["row"], "identity": g.get("identity"), "seconds": 100.0}
-                     for (kk, _), g in sorted(games.items()) if kk == k]
+            lines = [{"row": g["row"], "identity": g.get("identity"),
+                      "seconds": A2_P + 100.0 if p == "t" and (k, dd) in A2_KEYS else 100.0}
+                     for (kk, dd), g in sorted(games.items()) if kk == k]
             arm = next(iter(games.values()))["arm"]
             if edit:
                 lines = edit(p, k, lines)
-            f = d / f"shop13c_s{k}+ov2_{arm}.jsonl"
-            f.write_text("".join(json.dumps(x) + "\n" for x in lines))
-            files.append(f)
+            over = lambda x: isinstance(x.get("seconds"), float) and x["seconds"] > A2_P  # noqa: E731
+            parts = [[x] for x in lines if over(x)] + [[x for x in lines if not over(x)]]
+            for i, part in enumerate(parts):
+                f = d / (f"shop13c_s{k}+ov2_{arm}" + (f"_part{i}of{len(parts)}" if len(parts) > 1 else "") + ".jsonl")
+                text = "".join(json.dumps(x) + "\n" for x in part)
+                if gz and i == 0 and len(parts) > 1:
+                    f = f.with_suffix(".jsonl.gz")
+                    gz = False
+                    with gzip.open(f, "wt") as fh:
+                        fh.write(text)
+                else:
+                    f.write_text(text)
+                files.append(f)
         outs[p] = {"path": p, "sha256": hashlib.sha256(p.encode()).hexdigest(), "ckpt": files}
     monkeypatch.setattr(C, "read_outs", lambda paths: [outs[p] for p in paths or []])
 
@@ -873,7 +898,7 @@ def test_stage_a_timing_gate_before_sizing(tmp_path, monkeypatch, ref_world):
     stub_checks(monkeypatch, ref_world, games)
     monkeypatch.setattr(C, "ckpt_secs", lambda outs: (_ for _ in ()).throw(AssertionError("Stage A used ckpt_secs")))
 
-    def run(tag, edit=None, wall="3600", act="3", receipt=None):
+    def run(tag, edit=None, wall="6610", act="1.8361", receipt=None):
         mp = pytest.MonkeyPatch()
         try:
             d = tmp_path / tag
@@ -882,14 +907,16 @@ def test_stage_a_timing_gate_before_sizing(tmp_path, monkeypatch, ref_world):
             out, szo = d / "readoutA.json", d / "sizing.json"
             rc = C.main(["stage-a", "--treatment", "t", "--skip", "s", "--rerun", "r", "--build-head", H, "--out",
                          str(out), "--sizing-out", str(szo), "--wall-seconds", wall, "--active-hours", act,
-                         "--smoke-receipt", receipt or smoke_receipt(tmp_path)])
+                         "--smoke-receipt", receipt or smoke_receipt(tmp_path), *A2_ARGS])
             return rc, out, szo
         finally:
             mp.undo()
     rc, out, szo = run("ok")
     assert rc == 0 and szo.exists()
-    sz = json.loads(szo.read_text())
-    assert sz["inputs"]["t"] == pytest.approx(100.0) and len(sz["inputs"]["timing_files"]) == 9
+    sz = json.loads(szo.read_text())                     # 3 copies x 3 outs + the 12 spanning games' own parts
+    assert sz["inputs"]["t"] == pytest.approx(100.0) and len(sz["inputs"]["timing_files"]) == 21
+    rc, out, szo = run("dup_skip", lambda p, k, xs: xs + [{**xs[0], "seconds": 1.0}] if (p, k) == ("s", 1) else xs)
+    assert rc == 1 and not szo.exists() and json.loads(out.read_text())["status"] == C.INVALID   # a duplicate line
     slow = lambda p, k, xs: xs + [{**xs[0], "seconds": 1.0}] if (p, k) == ("t", 1) else xs  # noqa: E731
     rc, out, szo = run("dup", slow)                                                       # a duplicate line
     assert rc == 1 and not szo.exists() and json.loads(out.read_text())["status"] == C.INVALID
@@ -906,6 +933,221 @@ def test_stage_a_timing_gate_before_sizing(tmp_path, monkeypatch, ref_world):
     assert run("rc2", receipt=smoke_receipt(tmp_path, head="b" * 40))[0] == 2
     assert json.loads((tmp_path / "ok" / "readoutA.json").read_text())["inputs"]["smoke_receipt_sha256"] == \
         sha(smoke_receipt(tmp_path))
+
+
+# ------------------------------------------------------------------------------------------------ A2: the battery pause
+def a2_files(tmp_path, monkeypatch, timing=None, status=None, wall="6610", act="1.8361") -> types.SimpleNamespace:
+    """The committed launcher files, or edited copies with A2's pins moved to them (so the named check, not the pin,
+    refuses)."""
+    monkeypatch.setattr(r29, "resolve", lambda p: Path(p))
+    t, s = A2_TIMING, A2_STATUS
+    if timing is not None or status is not None:
+        t, s = tmp_path / "timing.txt", tmp_path / "status.txt"
+        t.write_text(A2_TIMING.read_text() if timing is None else timing)
+        s.write_text(A2_STATUS.read_text() if status is None else status)
+        monkeypatch.setattr(C, "A2_TIMING_SHA256", sha(t))
+        monkeypatch.setattr(C, "A2_STATUS_SHA256", sha(s))
+    return types.SimpleNamespace(timing=str(t), timing_sha256=sha(t), status=str(s), status_sha256=sha(s),
+                                 wall_seconds=wall, active_hours=act)
+
+
+def a2_refused(a, what: str):
+    with pytest.raises(C.Refused) as e:
+        C.a2_pause(a, float(a.wall_seconds), float(a.active_hours))
+    assert what in str(e.value), str(e.value)
+
+
+def test_a2_pause_record_from_the_committed_launcher_files(tmp_path, monkeypatch):
+    a = a2_files(tmp_path, monkeypatch)
+    p = C.a2_pause(a, 6610.0, 1.8361)
+    assert (p["P"], p["raw_wall"], p["active_wall"], p["treatment_run"]) == (5764, 12374, 6610, [1795419993, 1795431522])
+    assert (p["paused_at"], p["resumed_at"]) == (C.a2_epoch("2026-11-23T08:21:35Z"), C.a2_epoch("2026-11-23T09:57:39Z"))
+    assert (p["timing_sha256"], p["status_sha256"]) == (A2_TIMING_SHA, A2_STATUS_SHA)
+    assert p["active_hours"] == 1.8361                       # 6610 / 3600 at the launcher's 4 decimals
+    for act in ("1.8361", "1.83606"):                        # both log as 1.8361; the pinned wall supplies the hours
+        assert C.a2_pause(a2_files(tmp_path, monkeypatch, act=act), 6610.0, float(act))["active_hours"] == 1.8361
+
+
+def test_a2_pause_record_refusals(tmp_path, monkeypatch):
+    """A2.1 (a), (e) and the pins: each failure is Refused naming its check."""
+    a2_refused(a2_files(tmp_path, monkeypatch, wall="12374"), "A2 (e)")             # the raw wall, not the active one
+    a2_refused(a2_files(tmp_path, monkeypatch, act="3.4372"), "A2 (e)")
+    a2_refused(a2_files(tmp_path, monkeypatch, act="1.83616"), "A2 (e)")      # logs as 1.8362 at 4 decimals
+    a = a2_files(tmp_path, monkeypatch)                                                 # sha256: given, bytes, pins
+    a2_refused(types.SimpleNamespace(**{**vars(a), "timing_sha256": "0" * 64}), "A2: --timing")
+    a2_refused(types.SimpleNamespace(**{**vars(a), "status_sha256": A2_TIMING_SHA}), "A2: --status")
+    t = tmp_path / "pinned_but_edited.txt"
+    t.write_text(A2_TIMING.read_text().replace("5764", "5700"))
+    a2_refused(types.SimpleNamespace(**{**vars(a), "timing": str(t), "timing_sha256": sha(t)}), "A2: --timing")
+    st, tm = A2_STATUS.read_text(), A2_TIMING.read_text()
+    two = st + "2026-11-23T10:00:00Z PAUSED stageA_treatment (battery)\n2026-11-23T10:01:00Z RESUMED stageA_treatment\n"
+    for tag, kw in (("two pause pairs", {"status": two}),
+                    ("a skip pause line", {"status": st + "2026-11-23T11:00:00Z PAUSED stageA_skip (battery)\n"}),
+                    ("no RESUMED line", {"status": st.replace("RESUMED", "noted")}),
+                    ("resumed 5 s late", {"status": st.replace("09:57:39Z", "09:57:44Z")}),
+                    ("pause outside the run", {"timing": tm.replace("1795431522", "1795425000")}),
+                    ("skip paused", {"timing": tm.replace("1795431946 0", "1795431946 7")}),
+                    ("rerun paused", {"timing": tm.replace("1795432367 0", "1795432367 1")}),
+                    ("a missing row", {"timing": "\n".join(tm.splitlines()[:2]) + "\n"})):
+        d = tmp_path / tag.replace(" ", "_")
+        d.mkdir()
+        a2_refused(a2_files(d, monkeypatch, **kw), "A2 (a)")
+
+
+A2_OTHERS = [(3, 980_000 + i) for i in range(521)]
+A2_SPAN = sorted(A2_KEYS)
+
+
+def a2_sample(tmp_path, t=None, part_of=None, skip=None, gz=False):
+    """Synthetic Stage A checkpoint lines for a2_correct: 521 treatment games at 100-149 s and the 12 spanning games
+    at P + 100-133 s, each spanning game in its own part unless `part_of` says otherwise; a skip and a rerun sample."""
+    import gzip
+    t = t or {**{key: 100.0 + i % 50 for i, key in enumerate(A2_OTHERS)},
+              **{key: A2_P + 100.0 + 3 * j for j, key in enumerate(A2_SPAN)}}
+    part_of = part_of or (lambda key: f"_part{A2_SPAN.index(key)}of13" if key in A2_SPAN else "_part12of13")
+    skip = skip or {(1, 981_000 + i): 90.0 + i for i in range(5)}
+    rerun = {(2, 982_000 + i): 80.0 + i for i in range(5)}
+    sets, secs = {}, {}
+    for name, arm, games, parts in (("stageA_treatment.txt", C.TREAT, t, part_of),
+                                    ("stageA_skip.txt", C.TREAT, skip, lambda key: ""),
+                                    ("stageA_rerun.txt", C.CTRL, rerun, lambda key: "")):
+        d = tmp_path / name.split(".")[0]
+        d.mkdir(parents=True)
+        files = {}
+        for (k, deal), s in sorted(games.items()):
+            files.setdefault(d / f"shop13c_s{k}+ov2_{arm}{parts((k, deal))}.jsonl", []).append(
+                json.dumps({"row": {"seed": deal}, "seconds": s}) + "\n")
+        for f, lines in files.items():
+            if gz and name == "stageA_treatment.txt" and "_part0of" in f.name:
+                with gzip.open(f.with_suffix(".jsonl.gz"), "wt") as fh:
+                    fh.write("".join(lines))
+            else:
+                f.write_text("".join(lines))
+        sets[name] = ([{"ckpt": sorted(d.iterdir())}], None)
+        secs[name] = {(k, arm, deal): s for (k, deal), s in games.items()}
+    return sets, secs, set(t)
+
+
+A2_PAUSE = {"P": A2_P, "raw_wall": 12374, "active_wall": 6610}
+
+
+def test_a2_clean_correction_replaces_exactly_the_twelve_spanning_timings(tmp_path):
+    sets, secs, keys = a2_sample(tmp_path, gz=True)
+    assert any(f.suffix == ".gz" for f in sets["stageA_treatment.txt"][0][0]["ckpt"])
+    out, log = C.a2_correct(A2_PAUSE, sets, secs, keys)
+    t_raw, t = secs["stageA_treatment.txt"], out["stageA_treatment.txt"]
+    for j, (k, d) in enumerate(A2_SPAN):
+        assert t[(k, C.TREAT, d)] == 100.0 + 3 * j
+    assert all(t[(k, C.TREAT, d)] == t_raw[(k, C.TREAT, d)] for k, d in A2_OTHERS)
+    assert out["stageA_skip.txt"] == secs["stageA_skip.txt"] and out["stageA_rerun.txt"] == secs["stageA_rerun.txt"]
+    assert log["t_raw"] == pytest.approx(np.mean(list(t_raw.values())))
+    assert log["t_corrected"] == pytest.approx(np.mean(list(t.values())))
+    assert log["t_raw"] - log["t_corrected"] == pytest.approx(12 * A2_P / 533)
+    assert log["summed_seconds_raw"] - log["summed_seconds_corrected"] == pytest.approx(12 * A2_P)
+    assert log["wall_factor_raw"] == pytest.approx(12374 * 12 / log["summed_seconds_raw"])
+    assert log["wall_factor_corrected"] == pytest.approx(6610 * 12 / log["summed_seconds_corrected"])
+    assert [(x["copy"], x["deal"], x["raw"] - x["corrected"]) for x in log["spanning"]] == \
+        [(k, d, A2_P) for k, d in A2_SPAN]
+
+
+def test_a2_spanning_set_and_bounds_refusals(tmp_path):
+    """A2.1 (b) and (c) on synthetic lines: each failure is Refused naming its check."""
+    base = a2_sample(tmp_path / "base")[1]["stageA_treatment.txt"]
+    t0 = {(k, d): s for (k, _, d), s in base.items()}
+    first = A2_SPAN[0]
+    cases = (("outside key over P", "A2 (b)", {"t": {**t0, A2_OTHERS[0]: A2_P + 120.0}}),
+             ("two in one part", "A2 (b)", {"part_of": lambda key: "_part0of2" if key in A2_SPAN[:2] else
+                                            f"_part{A2_SPAN.index(key)}of13" if key in A2_SPAN else "_part12of13"}),
+             ("non-positive correction: raw = P is not over P", "A2 (b)", {"t": {**t0, first: float(A2_P)}}),
+             ("skip line over P", "A2 (b)", {"skip": {(1, 981_000): A2_P + 1.0}}),
+             ("between P/2 and P", "A2 (c)", {"t": {**t0, A2_OTHERS[0]: A2_P / 2 + 1}}),
+             ("correction above the range", "A2 (c)", {"t": {**t0, first: A2_P + 500.0}}),
+             ("correction below the range", "A2 (c)", {"t": {**t0, first: A2_P + 1.0}}))
+    for tag, what, kw in cases:
+        sets, secs, keys = a2_sample(tmp_path / tag.replace(" ", "_").replace("/", ""), **kw)
+        with pytest.raises(C.Refused) as e:
+            C.a2_correct(A2_PAUSE, sets, secs, keys)
+        assert what in str(e.value), (tag, str(e.value))
+    sets, secs, keys = a2_sample(tmp_path / "missing")                                  # 532 of 533 timings
+    del secs["stageA_treatment.txt"][(3, C.TREAT, 980_000)]
+    with pytest.raises(C.Refused, match=r"A2 \(c\)"):
+        C.a2_correct(A2_PAUSE, sets, secs, keys)
+    sets, secs, keys = a2_sample(tmp_path / "other")                                  # the line is not the timing
+    secs["stageA_treatment.txt"][(first[0], C.TREAT, first[1])] += 1
+    with pytest.raises(C.Refused, match=r"A2 \(b\)"):
+        C.a2_correct(A2_PAUSE, sets, secs, keys)
+
+
+def a2_stage_a(tmp_path, monkeypatch, ref_world, tag, edit=None, gz=False, wall="6610", act="1.8361"):
+    W, prov, E = ref_world
+    treat_l, skip_l, rerun_l = C.stage_a_lists(E, prov)
+    games = {"t": as_treatment(W, E, C.keyset(treat_l)), "s": as_treatment(W, E, C.keyset(skip_l)),
+             "r": {key: {**W[key], "arm": C.CTRL} for key in C.keyset(rerun_l)}}
+    stub_checks(monkeypatch, ref_world, games)
+    d = tmp_path / tag
+    d.mkdir()
+    ckpt_outs(monkeypatch, d, games, edit, gz)
+    out, szo = d / "readoutA.json", d / "sizing.json"
+    rc = C.main(["stage-a", "--treatment", "t", "--skip", "s", "--rerun", "r", "--build-head", H, "--out", str(out),
+                 "--sizing-out", str(szo), "--wall-seconds", wall, "--active-hours", act, "--smoke-receipt",
+                 smoke_receipt(tmp_path), *A2_ARGS])
+    return rc, out, szo
+
+
+@needs_archive
+def test_a2_stage_a_logs_raw_and_corrected_timing_and_prices_the_corrected(tmp_path, monkeypatch, ref_world):
+    vary = lambda p, k, xs: [{**x, "seconds": x["seconds"] + (i % 7) * 10.0} for i, x in enumerate(xs)] \
+        if p == "t" else xs  # noqa: E731
+    rc, out, szo = a2_stage_a(tmp_path, monkeypatch, ref_world, "clean", vary, gz=True, act="1.83606")
+    assert rc == 0
+    rep, sz = json.loads(out.read_text()), json.loads(szo.read_text())
+    pc = sz["pause_correction"]
+    assert pc == rep["pause_correction"]
+    assert (pc["P"], pc["raw_wall"], pc["active_wall"]) == (5764, 12374, 6610)
+    assert (pc["timing_sha256"], pc["status_sha256"]) == (A2_TIMING_SHA, A2_STATUS_SHA)
+    assert sorted((x["copy"], x["deal"]) for x in pc["spanning"]) == A2_SPAN
+    assert all(x["raw"] - x["corrected"] == 5764 and 100 <= x["corrected"] <= 160 for x in pc["spanning"])
+    assert pc["t_raw"] - pc["t_corrected"] == pytest.approx(12 * 5764 / 533)
+    assert sz["inputs"]["t"] == pytest.approx(pc["t_corrected"]) and pc["f"] == sz["inputs"]["f"]
+    M = rep["measures"]                                     # quantiles and the wall factor on the corrected seconds
+    assert M["timing"]["stageA_treatment.txt"]["max"] == 160.0 and M["wall_seconds"] == 6610
+    assert M["wall_factor"] == pytest.approx(pc["wall_factor_corrected"])
+    assert pc["wall_factor_raw"] == pytest.approx(12374 * 12 / pc["summed_seconds_raw"])
+    assert pc["summed_seconds_raw"] - pc["summed_seconds_corrected"] == pytest.approx(12 * 5764)
+    disc, cls = pc["raw_t_disclosure"], sz["classification"]
+    assert disc["governs"] is False and disc["t"] == pc["t_raw"] and disc["region"]
+    assert cls["M"] is not None and cls["T"] == C.hours(sz["N_sized"], cls["M"], sz["inputs"])
+    assert disc["T"] == C.hours(sz["N_sized"], cls["M"], {**sz["inputs"], "t": pc["t_raw"]}) > cls["T"]
+    assert sz["active_hours"] == 1.8361 == rep["stop_rules"]["S3"]["active_hours"]   # the pinned wall's logged hours
+    assert any(f.endswith(".jsonl.gz") for f in sz["inputs"]["timing_files"])
+
+
+@needs_archive
+def test_a2_frozen_treatment_timing_gate_decides_before_the_correction(tmp_path, monkeypatch, ref_world):
+    """Sol code review r1 blocking 1: a frozen treatment timing gate failure is INVALID EVIDENCE (rc 1) with the usual
+    diagnostic readout, even where the A2 correction checks would also fail; A2 runs only on frozen PASS."""
+    t1 = lambda f: lambda p, k, xs: f(xs) if (p, k) == ("t", 1) else xs  # noqa: E731
+    cases = (("t_dup", t1(lambda xs: xs + [{**xs[0], "seconds": 1.0}])),
+             ("t_missing", t1(lambda xs: xs[1:])),
+             ("t_mismatch", t1(lambda xs: [{**xs[0], "identity": {"other": 1}}, *xs[1:]])),
+             ("t_extra_over_P", t1(lambda xs: xs + [{**xs[0], "row": {**xs[0]["row"], "seed": 999_999},
+                                                    "seconds": A2_P + 500.0}])),
+             ("t_zero", t1(lambda xs: [{**xs[0], "seconds": 0.0}, *xs[1:]])),
+             ("t_inf", t1(lambda xs: [{**xs[0], "seconds": float("inf")}, *xs[1:]])))
+    for tag, edit in cases:
+        rc, out, szo = a2_stage_a(tmp_path, monkeypatch, ref_world, tag, edit=edit)
+        assert rc == 1 and not szo.exists(), tag
+        rep = json.loads(out.read_text())
+        assert rep["status"] == C.INVALID and rep["failures"]["complete"] and "pause_correction" not in rep, tag
+
+
+@needs_archive
+def test_a2_stage_a_refuses_before_writing_anything(tmp_path, monkeypatch, ref_world):
+    """A2.1 (g): an A2 failure is Refused (rc 2) with neither the readout nor the sizing record written."""
+    one_more = lambda p, k, xs: [{**xs[0], "seconds": 5800.0}, *xs[1:]] if (p, k) == ("t", 3) else xs  # noqa: E731
+    for tag, kw in (("outside_key", {"edit": one_more}), ("raw_wall", {"wall": "12374"})):
+        rc, out, szo = a2_stage_a(tmp_path, monkeypatch, ref_world, tag, **kw)
+        assert rc == 2 and not out.exists() and not szo.exists(), tag
 
 
 # ------------------------------------------------------------------------------------------------ 7.6 (ii) end to end

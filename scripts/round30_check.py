@@ -9,7 +9,8 @@ route needs. Plays nothing, never calls git, not on the play path. Built on roun
                                  [--extension-admission RECEIPT] --build-head SHA --out SMOKE.json [--archive DIR]
     round30_check.py stage-a     --treatment OUT [..] --skip OUT [..] --rerun OUT [..] --build-head SHA
                                  --out READOUT.json --sizing-out SIZING.json --wall-seconds S --active-hours H
-                                 --smoke-receipt FILE [--archive DIR]
+                                 --smoke-receipt FILE --timing FILE --timing-sha256 SHA --status FILE
+                                 --status-sha256 SHA [--archive DIR]          (A2: the launcher's timing and status)
     round30_check.py sizing      --pending FILE --pending-sha256 SHA --amendment FILE --amendment-sha256 SHA
                                  --list2 F1.tsv --build-head SHA --out SIZING.json     (7.6 (ii) only)
     round30_check.py schedule    --sizing FILE --sizing-sha256 SHA --machines mac,linux,... --out chunks.tsv
@@ -1281,13 +1282,141 @@ def stage_a_inputs(a) -> tuple[float, float]:
     return wall, act
 
 
+# A2 (round30/amendment_A2.md): the launcher stopped the treatment job on battery for P seconds; the 12 games in flight
+# carry P in their wall-clock checkpoint seconds, so it is subtracted from exactly those games before sizing.
+A2_TIMING_SHA256 = "ce3f6ff897310af37219b4a26a751b451050f359bf4926973e847f319e6d15f9"
+A2_STATUS_SHA256 = "bdbd75c255c58a6c6dc8519f05c23c0373dae48a25d5e0d760ad472df4651050"
+A2_JOBS = ("stageA_treatment", "stageA_skip", "stageA_rerun")
+A2_SPANNING = frozenset({(1, d) for d in (980170, 980266, 980485, 980708, 980776, 980844)} |
+                        {(2, d) for d in (980012, 980067, 980162, 980243, 980350, 980433)})
+A2_TREATMENT_GAMES = 533
+
+
+def a2_pinned(path, given: str, pin: str, flag: str) -> tuple[bytes, str]:
+    try:
+        raw = r29.resolve(path).read_bytes()
+    except OSError as e:
+        raise Refused(f"A2: {flag} {path}: {e}") from None
+    got = hashlib.sha256(raw).hexdigest()
+    if not got == given == pin:
+        raise Refused(f"A2: {flag} {path}: sha256 {got}, {flag}-sha256 {given}, A2 pins {pin}")
+    return raw, got
+
+
+def a2_epoch(ts: str) -> int:
+    import datetime as dt
+    return int(dt.datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).timestamp())
+
+
+def a2_pause(a, wall: float, active: float) -> dict:
+    """A2.1 (a) and (e) from the launcher's pinned timing and status files: P, the one treatment PAUSED/RESUMED pair
+    strictly inside the treatment run and P apart within 2 s, no pause for skip or rerun, and the active wall (last end
+    - first start - the paused total) equal to --wall-seconds, with --active-hours equal to its hours at the launcher's
+    4 logged decimals. `active_hours` is that logged value from the pinned wall, not the supplied float."""
+    timing, t_sha = a2_pinned(a.timing, a.timing_sha256, A2_TIMING_SHA256, "--timing")
+    status, s_sha = a2_pinned(a.status, a.status_sha256, A2_STATUS_SHA256, "--status")
+    rows = {}
+    try:
+        for line in timing.decode().splitlines():
+            f = line.split()
+            if f and (len(f) != 4 or f[0] in rows):
+                raise ValueError(f"line {line!r}")
+            if f:
+                rows[f[0]] = tuple(int(x) for x in f[1:])
+    except ValueError as e:
+        raise Refused(f"A2 (a): --timing {e}") from None
+    if sorted(rows) != sorted(A2_JOBS):
+        raise Refused(f"A2 (a): --timing rows {sorted(rows)}, not {sorted(A2_JOBS)}")
+    start, end, P = rows["stageA_treatment"]
+    if P <= 0 or rows["stageA_skip"][2] != 0 or rows["stageA_rerun"][2] != 0:
+        raise Refused(f"A2 (a): paused seconds treatment {P}, skip {rows['stageA_skip'][2]}, rerun "
+                      f"{rows['stageA_rerun'][2]}; need treatment > 0, skip and rerun 0")
+    marks = [x.split() for x in status.decode().splitlines() if {"PAUSED", "RESUMED"} & set(x.split())]
+    kinds = sorted((f[1], f[2].rstrip(":")) for f in marks if len(f) >= 3)
+    kinds += [("?", " ".join(f)) for f in marks if len(f) < 3]
+    if kinds != [("PAUSED", "stageA_treatment"), ("RESUMED", "stageA_treatment")]:
+        raise Refused(f"A2 (a): --status pause lines {kinds}, not one PAUSED and one RESUMED stageA_treatment")
+    try:
+        at = {f[1]: a2_epoch(f[0]) for f in marks}
+    except ValueError as e:
+        raise Refused(f"A2 (a): --status timestamp: {e}") from None
+    if not (start < at["PAUSED"] < at["RESUMED"] < end and abs(at["RESUMED"] - at["PAUSED"] - P) <= 2):
+        raise Refused(f"A2 (a): pause {at['PAUSED']}-{at['RESUMED']} not strictly inside the treatment run "
+                      f"{start}-{end} and P = {P} apart within 2 s")
+    raw_wall = max(r[1] for r in rows.values()) - min(r[0] for r in rows.values())
+    act_wall = raw_wall - sum(r[2] for r in rows.values())
+    hours = f"{act_wall / 3600:.4f}"                         # stageA.sh logs active_hours with printf %.4f
+    if wall != act_wall or f"{active:.4f}" != hours:
+        raise Refused(f"A2 (e): --wall-seconds {a.wall_seconds} / --active-hours {a.active_hours}: the timing file's "
+                      f"active wall is {act_wall} s ({hours} h)")
+    return {"timing_sha256": t_sha, "status_sha256": s_sha, "P": P, "paused_at": at["PAUSED"],
+            "resumed_at": at["RESUMED"], "treatment_run": [start, end], "raw_wall": raw_wall, "active_wall": act_wall,
+            "active_hours": float(hours)}
+
+
+def a2_lines_over(outs: list[dict], P: int) -> list[tuple[int, int, str, float]]:
+    """(copy, deal, part file name, seconds) of every checkpoint line in `outs` whose seconds exceed P."""
+    import gzip
+    out = []
+    for f in (Path(f) for o in outs for f in o["ckpt"]):
+        with (gzip.open if f.suffix == ".gz" else open)(f, "rt") as fh:
+            for line in fh:
+                d = json.loads(line) if line.strip() else {}
+                s = d.get("seconds")
+                if isinstance(s, (int, float)) and not isinstance(s, bool) and s > P:
+                    out.append((r29.copy_of(f.name.split("+ov2_")[0] + "+ov2"), int(d["row"]["seed"]), f.name, s))
+    return out
+
+
+def a2_correct(pause: dict, sets: dict, secs: dict, treat_keys: set) -> tuple[dict, dict]:
+    """A2.1 (b)-(d): the spanning treatment lines (seconds > P) are exactly A2_SPANNING, one per part file; skip and
+    rerun have none; all 533 treatment timings are present, positive and finite; every other treatment game is under
+    P / 2; each `seconds - P` is positive, finite and within the other games' range; their sum is at most 12 (P + 1).
+    Returns the timings with the 12 corrected (the rest raw) and the A2.1 (f) log; any failure is Refused."""
+    P = pause["P"]
+    tname = "stageA_treatment.txt"
+    raw = secs[tname]
+    want = {(k, TREAT, d) for k, d in treat_keys}
+    if set(raw) != want or len(want) != A2_TREATMENT_GAMES or \
+            not all(math.isfinite(s) and s > 0 for s in raw.values()):
+        raise Refused(f"A2 (c): {len(raw)} positive finite treatment timings for {len(want)} listed games, not all "
+                      f"{A2_TREATMENT_GAMES}")
+    over = a2_lines_over(sets[tname][0], P)
+    if sorted((k, d) for k, d, _, _ in over) != sorted(A2_SPANNING) or len({f for *_, f, _ in over}) != len(over) or \
+            any(raw.get((k, TREAT, d)) != s for k, d, _, s in over):
+        raise Refused(f"A2 (b): treatment lines over P = {P}: {sorted((k, d, f) for k, d, f, _ in over)}; need exactly "
+                      f"{sorted(A2_SPANNING)}, one per part file")
+    if bad := [(k, d) for n in ("stageA_skip.txt", "stageA_rerun.txt") for k, d, _, _ in a2_lines_over(sets[n][0], P)]:
+        raise Refused(f"A2 (b): skip or rerun lines over P = {P}: {bad}")
+    others = [s for (k, _, d), s in raw.items() if (k, d) not in A2_SPANNING]
+    fixed = {(k, d): raw[(k, TREAT, d)] - P for k, d in A2_SPANNING}
+    lo, hi = min(others), max(others)
+    if max(others) >= P / 2 or not all(math.isfinite(c) and c > 0 and lo <= c <= hi for c in fixed.values()) or \
+            sum(fixed.values()) > len(A2_SPANNING) * (P + 1):
+        raise Refused(f"A2 (c): other treatment games {lo}-{hi} s (need < P / 2 = {P / 2}); corrected spanning seconds "
+                      f"{sorted(fixed.values())} must be positive, finite, within {lo}-{hi} and sum to at most "
+                      f"{len(A2_SPANNING) * (P + 1)}")
+    out = {**secs, tname: {key: (s - P if (key[0], key[2]) in A2_SPANNING else s) for key, s in raw.items()}}
+    tot_raw, tot = (sum(sum(v.values()) for v in x.values()) for x in (secs, out))
+    log = {**pause, "spanning": [{"copy": k, "deal": d, "raw": raw[(k, TREAT, d)], "corrected": fixed[(k, d)]}
+                                 for k, d in sorted(A2_SPANNING)],
+           "t_raw": float(np.mean(list(raw.values()))), "t_corrected": float(np.mean(list(out[tname].values()))),
+           "summed_seconds_raw": tot_raw, "summed_seconds_corrected": tot,
+           "wall_factor_raw": pause["raw_wall"] * WORKERS / tot_raw,
+           "wall_factor_corrected": pause["active_wall"] * WORKERS / tot}
+    return out, log
+
+
 def cmd_stage_a(a) -> int:
-    """7.2-7.6: the evidence gates on every Stage A game, then (valid evidence only) the measures, stop rules and the
-    sizing record, computed once."""
+    """7.2-7.6: the evidence gates on every Stage A game, then (valid evidence only) the A2 pause correction, the
+    measures, stop rules and the sizing record, computed once. Launcher and CLI inputs are Refused before any gate; a
+    frozen gate failure is INVALID EVIDENCE; an A2 correction check failure on valid evidence is Refused, unwritten."""
     for p in (a.out, a.sizing_out):
         if r29.resolve(p).exists():
             raise Refused(f"{p} exists: Stage A's readout is computed once")
     wall, active = stage_a_inputs(a)
+    pause = a2_pause(a, wall, active)
+    active = pause["active_hours"]
     smoke = smoke_receipt_sha256(a.smoke_receipt, a.build_head)
     L = f1_list()
     W, prov = world(Path(a.archive))
@@ -1342,6 +1471,8 @@ def cmd_stage_a(a) -> int:
         write_doc(a.out, rep)
         print("INVALID EVIDENCE: no Stage B; diagnosis to the council")
         return 1
+    secs, a2 = a2_correct(pause, sets, secs, keyset(treat_l))   # frozen PASS only; before any write (A2.1 (g))
+    rep["pause_correction"] = a2
     M = measures_a(W, treat, E, secs, wall)
     pairs_ = [(o, n) for o, n in ratio_pairs if o]          # the rerun games archived on the Mac (all present)
     ratio = sum(n for _, n in pairs_) / sum(o for o, _ in pairs_)
@@ -1356,6 +1487,9 @@ def cmd_stage_a(a) -> int:
            "timing_files": timing_files}
     nz = n_sized(M["s_A"])
     cls = classify(nz, inp, f1_list(F1_B), None, None)
+    raw_cls = classify(nz, {**inp, "t": a2["t_raw"]}, f1_list(F1_B), None, None)
+    a2.update(f=inp["f"], raw_t_disclosure={"t": a2["t_raw"], "T": raw_cls.get("T"), "region": raw_cls["region"],
+                                            "reason": raw_cls.get("reason"), "governs": False})
     S1 = {str(k): {"R_c": M["R_c"][k], "half": F4_PRED[k] / 2, "fired": M["R_c"][k] < F4_PRED[k] / 2 or
                    M["R_c"][k] == 0} for k in COPIES}
     rules = {"S1": any(v["fired"] for v in S1.values()), "S2": M["H_A"]["upper"] < 0,
@@ -1370,7 +1504,7 @@ def cmd_stage_a(a) -> int:
           "inputs": inp, "R_c": {str(k): v for k, v in M["R_c"].items()},
           "exposure_floor": {str(k): exposure_floor(M["R_c"][k], n_off, n_off_a) for k in COPIES} if n_off else None,
           "readout_sha256": sha256_file(r29.resolve(a.out)), "offered_deals_A": n_off_a,
-          "active_hours": active, "S2_upper": M["H_A"]["upper"]}
+          "active_hours": active, "S2_upper": M["H_A"]["upper"], "pause_correction": a2}
     write_doc(a.sizing_out, sz)
     print(json.dumps({"status": status, "stop_rules": rules, "region": cls["region"], "N_off": n_off, "go": go}))
     return 0
@@ -2007,7 +2141,8 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--extension-admission", default=None)
     x.add_argument("--archive", default=str(ARCHIVE))
     x = sub.add_parser("stage-a")
-    for f in ("--build-head", "--out", "--sizing-out", "--wall-seconds", "--active-hours", "--smoke-receipt"):
+    for f in ("--build-head", "--out", "--sizing-out", "--wall-seconds", "--active-hours", "--smoke-receipt",
+              "--timing", "--timing-sha256", "--status", "--status-sha256"):
         x.add_argument(f, required=True)
     for f in ("--treatment", "--skip", "--rerun"):
         x.add_argument(f, nargs="+", required=True)
