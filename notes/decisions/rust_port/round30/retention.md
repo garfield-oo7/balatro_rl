@@ -38,8 +38,10 @@ Key raw files (sha256 as bound in the readout `inputs.outs`): Stage A treatment 
 
 ## Pending (Mac back online)
 
-1. Hash the Mac's `jobs/round30/` (outs, crash dirs, logs, launchers, status files) and copy them to Mac
-   `archive/round30/` with `files.txt` and `sha256.txt`, checked with `shasum -a 256 -c`.
+1. Inventory and hash both Mac sources, `jobs/round30/` and `/tmp/round30_rescan/`. Check every source file against a
+   retained copy by path and SHA-256. Archive any unique file in Mac `archive/round30/` with its relative path and
+   checksum (`files.txt`, `sha256.txt`, checked with `shasum -a 256 -c`). Verify the Mac archive and the cross-machine
+   backup before putting either source tree on the removal request.
 2. Find the one-machine-only files by joining both machines' lists on (relative path, sha256), not on the hash alone.
    Copy the Mac-only files to Linux `~/balatro_backup/from_mac/round30/` and the Linux-only files (at least
    `out/smoke_linux*`, `check/`, `crash/smoke_linux`, the Track D and rescan archives) to Mac
@@ -51,7 +53,8 @@ Key raw files (sha256 as bound in the readout `inputs.outs`): Stage A treatment 
 
 ## Removal request (waits for Agam's approval; nothing removed yet)
 
-Linux. Every item is clean against git. Each worktree head is on origin. Its ignored files are copies of pinned
+Linux. The local archive and model checks passed. The cross-machine copy required by protocol step 7 is pending.
+Remove the listed job copies only after the copy is verified and Agam approves. Every item is clean against git. Each worktree head is on origin. Its ignored files are copies of pinned
 models, `__pycache__`, or folders archived above.
 
 | Path | What | Size | Why safe |
@@ -67,8 +70,8 @@ models, `__pycache__`, or folders archived above.
 | `~/.t3/worktrees/balatro_rl/t3-017d596b-ac33f44f61464eb1` (detached f4649386e) | A2 fix round 1 | 4.1 GB | merged |
 | `~/.t3/worktrees/balatro_rl/t3-e074621f-d0730a5cff2dcec0` (t3/round30-trackd-block-rescan 7cf09bf7e) | freeze-time rescan | 4.1 GB | merged; `jobs/` archived |
 
-Mac (after the pending copy): `jobs/round30/` (run copy and outs) and `/tmp/round30_rescan/` (left by the rescan
-child).
+Mac candidates pending inventory and backup: `jobs/round30/` and `/tmp/round30_rescan/`. Request approval with the
+verified path list after the pending steps.
 
 Left alone and not on the list: the prunable worktree under `/tmp/claude-1000/...jackdaw-rust-upgrade/.../a1test.Bcpo`
 (another session's scratch; `git worktree prune` would drop its record), and this thread's own `round30-notes`.
