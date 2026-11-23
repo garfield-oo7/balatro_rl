@@ -212,7 +212,7 @@ file in A1.5's no-diff list changed.
 - The review's other follow-up bullets confirm earlier fixes or name launch procedures; they need no code.
 
 ### Command changes for the thread (Track D evidence for 953000-955999)
-- Run `round30_block_scan.py` on each machine with the roots `TRACKD_ROOTS` names (`round30_schedule.py:177`). Linux: the home checkout, `~/balatro_backup`, `~/.config/systemd/user` and one `files-from:` list of the T3 worktrees' untracked, ignored and modified files. Mac: the home, `~/balatro_backup` and `~/jru`. Then run `round30_block_check.py --lo 953000 --hi 955999`.
+- Run `round30_block_scan.py` on each machine with the roots `TRACKD_ROOTS` names (`round30_schedule.py:177`). Linux: the home checkout, `~/balatro_backup`, `~/.config/systemd/user` and one `files-from:` list of the T3 worktrees' untracked, ignored and modified files. Mac: the home, `~/balatro_backup` and `~/jru`. Then run `scripts/round30_block_rescan.py`, not the bare `round30_block_check.py` (Fix round 3 below has the exact command).
 - Before dating the amendment, run `round30_schedule.block_check_failures(json.load(open(report)), "953000-955999")` on the report and require `[]`. A rejection at `sizing` writes S3 into the write-once sizing record.
 - **Open point (not decided here).** The validator needs exactly one root per required suffix, each present with files counted. Two `files-from:` lists would be rejected. So would a Mac with `~/jru` removed: AGENTS.md retires it, but it still exists and the 983000 scan read it. If `~/jru` is gone at scan time, the council decides whether an absent retired root counts as covered before the scan is run. The code does not decide it.
 
@@ -240,3 +240,100 @@ The red baseline of the combined run (163 passed, 8 failed) ran at `ad9c2734a`'s
 
 The fix child started no subagents. All four blockers touch the same three files, so it followed T3's child rule. The
 advisor tool (Fable) reviewed the approach before the first edit.
+
+## Fix round 3 (23 Nov 2026, after the fresh Sol code review r3)
+
+Review: `round30-notes` `notes/decisions/rust_port/advisor/round30_code_review_sol_r3.md` (CODE: NEEDS FIXES, one
+blocking defect on the two-block path). Commits on `t3/round30-shop-build`: `a2733edc3` (failing test), `5f992b287`
+(the fix). The fix adds one script and one test. `round30_block_check.py`, `round30_block_scan.py` and
+`round30_schedule.py` are unchanged, so the shared validator stays fail-closed.
+
+### Blocking defect
+
+The documented Track D command ran the pre-freeze classifier on 953000-955999. Round 30's own held-block references
+(`ROUND30_HELD`, the handoff reservation, the freeze row) came back unexplained, so the report failed and sizing at
+N_sized 1,250 recorded S3. The bare command also wrote over the first block's `facts/block_check.json`.
+
+New `scripts/round30_block_rescan.py` runs `round30_block_check.py` unchanged for a block given by `--lo` and `--hi`.
+It appends named classes after Track D's `CLASSES`:
+- The freeze-time rescan's reviewed classes (`round30/block_rescan_freeze.py` on round30), with the block as a
+  parameter. Two of them judge a line loosely: `round30_shared_note` accepts a nearby "Round 30", and
+  `round30_build_guard` accepts any guard-script line on a round30 ref. Those two and the first block's hand list apply
+  to 983000-985999 only.
+- A hand list for 953000-955999 (`HAND`). Each entry is a path suffix, a substring next to the number, and a reason.
+  `round30_held_guard` covers the six guard lines in `rust_scripted_shop.py` and `rust_shop_panel.py`.
+  `round30_held_note` covers the handoff reservation, shop26's hold note in `stageC_prereg.md`, and eight
+  campaign-log rows: the freeze, the build delegation, plan councils r1-r3, the shop26 deal notice, the A1 notice, and
+  this review. The plan matches by path (`round30_plan`), and A1 matches through Track D's `round30_candidate`.
+- **Beyond the brief's wording.** The committed text of every ref also names the block in notes that are neither
+  Round 30's nor a game nor a reservation. These are three older handoff "Unseen" lists (shop19, shop21, shop22), the
+  Round 28 and Round 29 data facts, shop26's F6e and Stage C process facts, all naming it free or unseen
+  (`older_free_note`), and `tests/test_shop21.py:134` (`older_guard_test`), which asserts that shop21's guard accepts
+  953000. That test calls a check and plays no game. Without these entries, the real run would also fail on committed
+  text. Each entry was read by hand.
+
+A line-level pass then classifies every match, not one context per (path, kind, value). It reads every matching line
+on every local and remote-tracking ref, and every matching line of each scanned shared note and guard script on both
+machines. A foreign reservation or a game that shares a scanner key with Round 30's own line still fails. Unexplained
+lines go into the report's `unexplained`, and the verdict is FAIL.
+
+Unreadable scan files resolve only through a resolution file tagged with the block (`--resolved`, `"block":
+"953000-955999"`). `facts/block_check_resolved.json` resolves the two truncated Mac gzips for `98[345]xxx` only, so the
+script refuses it for any other block. The report goes to `facts/block_check_953000_955999.json` by default. The script
+refuses Track D's `facts/block_check.{json,out}`.
+
+Test: `tests/test_round30_check.py::test_held_block_rescan_of_the_freeze_references_passes_sizing_and_the_b_precheck`.
+It reads the freeze references at the pinned commit `323705a41` (both guard scripts, the handoff, the campaign log, the
+plan, A1, `stageC_prereg.md`). It builds both machines' scan outputs from the whole files and one committed ref from
+their lines. The produced report passes `block_check_failures`. Sizing at N_sized 1,250 reaches the council region
+with S3 clear, the schedule builds, and `round30_precheck` admits a second-block control chunk. Every scanner window of
+those files is named, in both shapes. Four appended lines each fail on their own, from the committed pass and from
+both disk passes: a Round 31 reservation in the handoff, a Round 31 freeze row, a smoke row on 953000 and 955999, and a
+`PLAYED` list in the guard script. A failed report sizes to S3. An unresolved unreadable Mac file fails, a block-tagged
+resolution clears it, and the first block's resolution file is refused. Track D's report hash is unchanged. At
+`a2733edc3` (Track D's classifier only) the test failed: 140 windows of Round 30's own references were unexplained,
+starting with `scripts/rust_scripted_shop.py` 953000.
+
+Real committed text: the line pass over all 70 refs (7,286 matching lines) found 0 unexplained windows. The disk
+shape of the same files at `323705a41`, `origin/main` and `origin/round30` is also fully named. No disk scan was run.
+
+### Command for the thread (Track D evidence for 953000-955999)
+1. Run `round30_block_scan.py --lo 953000 --hi 955999` on each machine with the roots `TRACKD_ROOTS` names, as
+   before. Put the raw outputs in a `jobs/round30_rescan*/` folder. The class `rescan_own_output` covers that path.
+2. Resolve each unreadable scan file by hand for this block: decompress the readable prefix, count lines that match
+   `95[345][0-9]{3}`, and record the result in `facts/block_check_resolved_953000_955999.json` with
+   `"block": "953000-955999"`. The two Mac gzips that the 983000 scan resolved are expected again.
+3. Run:
+
+       python scripts/round30_block_rescan.py --lo 953000 --hi 955999 --linux linux.json --mac mac.json \
+           --resolved notes/decisions/rust_port/round30/facts/block_check_resolved_953000_955999.json \
+           --out notes/decisions/rust_port/round30/facts/block_check_953000_955999.json
+
+   It reads the Mac's shared notes and guard scripts over `ssh mac`. Exit 0 means PASS. The `.out` file lists each
+   unexplained line.
+4. Require `round30_schedule.block_check_failures(json.load(open(report)), "953000-955999") == []` before dating the
+   amendment, as before. An unexplained hit stays a stop. Do not add a hand entry for it without reading the line.
+
+The open point about `~/jru` above still stands.
+
+### Integrity (A1.5)
+`git diff 323705a41 HEAD` touches only `scripts/round30_block_rescan.py`, `tests/test_round30_check.py` and this
+report. There are no changes to `native/`, the frozen baseline files or `V2_SOURCES`, so the obs v2 digest is unchanged
+(`7d6e2895…`). No game ran.
+
+### Test run (Linux, `5f992b287`, serial pytest, `nice -n 10`, 6 cores)
+`tests/test_round30.py` + `tests/test_round30_check.py` + `tests/test_ao_rule.py` + `tests/test_round29.py`, one
+combined run: **185 passed, 0 failed**, 14 min 32 s. That is round 2's 184 plus the new test.
+
+### Principles applied
+- **Fix Root Causes.** The fault was the classifier, not the validator. The fix names each held-block line where it
+  sits and leaves the gate as it was. The 983000 resolution file was the same kind of fault on a smaller scale, so the
+  script now needs a resolution file for the block.
+- **Prove It Works.** The test uses real lines from the pinned commit. The line pass over all 70 refs found 0
+  unexplained windows.
+- **Test Behavior, Not Implementation.** The test checks what the thread sees: the report, the gate, sizing and the
+  precheck. The negatives use the colliding shape that the key-level scan misses.
+- **Sequence Verifiable Units.** The failing test landed before the fix.
+
+The fix child started no subagents. The advisor tool (Fable) reviewed the approach before the first edit. It raised
+the key collision, the older notes, the 983000 resolution file and window shapes, and the fix covers all four.
