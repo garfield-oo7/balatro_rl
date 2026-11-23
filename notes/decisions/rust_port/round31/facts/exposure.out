@@ -1,0 +1,102 @@
+games: control 3000 treatment 1282 world 3000 wins 105
+games with non-empty hand_events: {'control': 78, 'treatment': 28}
+
+candidate rows (superset, incl. cleared blinds): 1388 in games 1383
+terminal rows: 1383 non-terminal rows: 5
+  non-terminal (2, 980159) 6 Boss bl_goad beaten hidden False bones_entry True last_step True first_in_game True game also terminal True
+  non-terminal (2, 980187) 7 Big bl_big beaten hidden False bones_entry True last_step True first_in_game True game also terminal True
+  non-terminal (1, 980783) 6 Small bl_small beaten hidden False bones_entry True last_step True first_in_game True game also terminal True
+  non-terminal (2, 980783) 6 Boss bl_goad beaten hidden False bones_entry True last_step True first_in_game True game also terminal True
+  non-terminal (1, 980980) 6 Boss bl_wheel beaten hidden True bones_entry True last_step True first_in_game True game also terminal True
+games with >1 candidate row: 5
+
+terminal outside hidden path (Sol def: path hidden or n_face_down>0 or m_size>0): 1245
+  by copy: [(1, 399), (2, 427), (3, 419)] distinct deals 729
+  terminal with n_face_down == 0 (Opus def): 1271
+  Ante 8 Boss: 152 by copy [(1, 48), (2, 45), (3, 59)] distinct deals 107
+  by cell: [((4, 'Big'), 7), ((4, 'Boss'), 43), ((5, 'Big'), 19), ((5, 'Boss'), 200), ((5, 'Small'), 4), ((6, 'Big'), 108), ((6, 'Boss'), 340), ((6, 'Small'), 2), ((7, 'Big'), 150), ((7, 'Boss'), 195), ((7, 'Small'), 8), ((8, 'Big'), 16), ((8, 'Boss'), 152), ((8, 'Small'), 1)]
+  by source: {'played_eligible': 534, 'control_fill': 659, 'played_skip': 52}  LHF-written rows (lhf==1): 7
+
+flags on the 1,245 (plain terminal):
+  hook: 12
+  roll: 334
+  roll_entry: 334
+  money: 196
+  money_entry: 196
+  money2: 37
+  bones: 0
+  bones_entry: 0
+  roll (entry board) among n_face_down==0 terminal (Opus 334 def): 340
+  roll (entry board) among the 1,245: 334
+  hook & roll: 1  hook or roll: 345
+  hook or roll or money(Bull/Bootstraps): 504
+  none of hook/roll/Bull/Bootstraps/Bones: 741 of which A8 Boss 84
+  A8 Boss: hook 0 roll 24 money 48
+  Hook triggers by cell: [((4, 'Boss'), 1), ((6, 'Boss'), 7), ((7, 'Boss'), 4)]
+  board changed within trigger blind (entry != end): 550
+  discards_left at trigger: [(1, 366), (2, 168), (3, 144), (4, 557), (5, 9), (7, 1)]
+  executed last-hand total vs logged best_score: [(('hook', 'equal'), 7), (('hook', 'lower'), 4), (('other', 'equal'), 900), (('roll', 'equal'), 45), (('roll', 'higher'), 131), (('roll', 'lower'), 158)]
+
+timing (archived checkpoint seconds, Mac W=12):
+  world all, no B11/B16: n 2700 mean 102.32
+  world all, all chunks: n 3000 mean 103.01 sum 309035
+  1,245 trigger games, no B11/B16: n 1137 mean 125.02; all chunks n 1245 mean 125.05 sum 155686
+  games with no candidate row: n 1617 mean 85.55
+  A8 Boss trigger games: n 152 mean 147.96 sum 22491
+
+wrote /home/lostcase/.t3/worktrees/balatro_rl/round31-notes/notes/decisions/rust_port/round31/facts/candidate_rows.json
+
+plain candidate rows incl. Bones-saved non-terminal: 1249
+best_score < need on the 1,245: 1245
+Bull/Bootstraps boards without roll or Hook: 159 {'equal': 159}
+A8 Boss by blind_key: [('bl_final_bell', 18), ('bl_final_heart', 49), ('bl_final_leaf', 30), ('bl_final_vessel', 55)]
+Bones-saved games whose terminal row is in the 1,245: [(1, 980783), (1, 980980), (2, 980159), (2, 980187), (2, 980783)]
+hands_left==1, discards_left>0 rows by (lh_type, best_value class, score vs need, writer):
+   (0, '0<bv<1', 'score<need', 'lhf') 6
+   (0, 'bv=-1', 'score<need', 'lhf') 293
+   (0, 'bv=-1', 'score>=need', 'lh') 3062
+   (0, 'bv=-1', 'score>=need', 'lhf') 32
+   (0, 'bv=0', 'score<need', 'lh') 1242
+   (0, 'bv=0', 'score<need', 'lhf') 146
+   (1, '0<bv<1', 'score<need', 'lh') 893
+   (1, '0<bv<1', 'score<need', 'lhf') 157
+   (1, 'bv>=1', 'score<need', 'lh') 179
+   (1, 'bv>=1', 'score<need', 'lhf') 240
+LHF rows (play, score<need) by (best_value, path, shortcut, class):
+   (-1.0, 'hidden', 'clear', 'hidden') 293
+   (0.0, 'hidden', '', 'hidden') 139
+   (0.0, 'plain', '', 'plain') 7
+   (0.25, 'hidden', '', 'hidden') 1
+   (0.375, 'hidden', '', 'hidden') 1
+   (0.5, 'hidden', '', 'hidden') 1
+   (0.625, 'hidden', '', 'hidden') 2
+   (0.875, 'hidden', '', 'hidden') 1
+plain candidate rows: board keys {'same keys+order': 1172, 'keys differ': 77} | hands {'last hand step == row step+1': 1249} | hand events {'none': 1222, 'hand_events in blind before row': 27} | dollars {'entry_dollars==dollars_end': 1152, 'differ': 97}
+plain candidate rows: rr_log state hash {'rr hash in the shop just before the blind': 1249} steps from last rr hash to row: median 7 max 14
+rr_log hash fields: [(('eval', 'hash_after', False), 50048), (('eval', 'hash_before', True), 50048), (('reroll', 'hash_after', True), 25634), (('reroll', 'hash_before', True), 25634)]
+LH seconds on plain candidate rows n 1249 mean 2.138 p50 1.918 p90 4.768 p99 7.487 max 10.467
+LH seconds on plain hl1 rows where LH discarded n 1079 mean 1.411 p50 1.038 p90 3.514 p99 6.231 max 9.013
+LH seconds, all lh_log rows n 76517 mean 3.755 p50 2.236 p90 10.046 p99 18.488 max 39.979
+
+PRICE superset games 1383 sum s 170708 h raw 5.61 h x ratio 5.92
+PRICE 1,245 sum s 155686 h raw 5.12 h x ratio 5.4
+PRICE 1,245 x ratio + dig 10 s/game: 5.81
+PRICE 1,245 x ratio + dig 40 s/game: 7.04
+PRICE 1,245 x ratio + dig 60 s/game: 7.86
+PRICE cell (8, 'Boss') 152 mean s 148.0 cum h 0.78 cum h +10s 0.83
+PRICE cell (8, 'Big') 16 mean s 135.7 cum h 0.86 cum h +10s 0.91
+PRICE cell (8, 'Small') 1 mean s 33.3 cum h 0.86 cum h +10s 0.91
+PRICE cell (7, 'Boss') 195 mean s 145.3 cum h 1.84 cum h +10s 1.96
+PRICE cell (7, 'Big') 150 mean s 153.9 cum h 2.64 cum h +10s 2.81
+PRICE cell (7, 'Small') 8 mean s 165.3 cum h 2.69 cum h +10s 2.86
+PRICE cell (6, 'Boss') 340 mean s 116.8 cum h 4.06 cum h +10s 4.35
+PRICE cell (6, 'Big') 108 mean s 127.9 cum h 4.54 cum h +10s 4.86
+PRICE cell (6, 'Small') 2 mean s 58.4 cum h 4.55 cum h +10s 4.87
+PRICE cell (5, 'Boss') 200 mean s 94.3 cum h 5.2 cum h +10s 5.59
+PRICE cell (5, 'Big') 19 mean s 103.1 cum h 5.27 cum h +10s 5.66
+PRICE cell (5, 'Small') 4 mean s 75.4 cum h 5.28 cum h +10s 5.67
+PRICE cell (4, 'Boss') 43 mean s 71.0 cum h 5.39 cum h +10s 5.79
+PRICE cell (4, 'Big') 7 mean s 60.0 cum h 5.4 cum h +10s 5.81
+PRICE minus hook/roll/Bull/Bootstraps 741 3.16 | minus hook/roll 900 3.89
+
+Acrobat or Dusk on the trigger blind's entry or end board: 4 Ante 8 Boss: 0 executed total vs best_score: [(('other', 'equal'), 3), (('roll', 'equal'), 1)]
