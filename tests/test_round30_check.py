@@ -41,10 +41,13 @@ def base_game(arm=C.CTRL) -> dict:
     """Two completed visits (NextRound at steps 3 and 7), entries at steps 1 / 5 / 9, a blind row ending at step 2."""
     ev = [{"phase": "shop", "action": "Buy", "step": 1}, {"phase": "shop", "action": "NextRound", "step": 3},
           {"phase": "shop", "action": "Reroll", "step": 5}, {"phase": "shop", "action": "NextRound", "step": 7}]
-    return {"arm": arm, "row": {"seed": DEAL, "shop_visits": 3, "blinds": 10, "won": 0,
+    phase = {0: "round_eval", 4: "round_eval", 8: "round_eval"}
+    return {"arm": arm, "row": {"seed": DEAL, "shop_visits": 3, "blinds": 10, "won": 0, "steps": 10,
+                                "visits": [{"ante": a, "dollars_in": 40} for a in (1, 2, 3)],
                                 "dc": {k: 0 for k in dcr.BLOCK_KEYS}},
             "events": ev, "dc_entries": [entry(1, 1, 1, "v_overstock_norm"), entry(5, 2, 2), entry(9, 3, 3)],
-            "dc_exec": [{"step": s, "type": 5, "rule": ""} for s in range(10)],
+            "dc_exec": [{"step": s, "type": 4 if s in phase else 5, "rule": "", "phase": phase.get(s, "shop")}
+                        for s in range(10)],
             "blinds": [{"ante": 1, "slot": "Small", "end_step": 2}], "hands": [{"step": 0}, {"step": 6}],
             "rr_track": [], "dc_log": []}
 
@@ -103,6 +106,46 @@ def test_purchase_live_reads_cash_and_ownership_from_the_entry_rows():
     for e in c["dc_entries"]:
         e["dollars_in"] = 20                                                            # below $25 + $10: never
     assert C.purchase_live(c) is None
+
+
+def test_entries_reconcile_with_the_visits_and_the_executed_stream():
+    """Review r1 finding 1: every visit-entry row is checked against the recorded visit (ante, cash), its pre-action
+    step (the first shop step after a cash-out in the executed stream); a removed qualifying entry fails although the
+    8.3 list check alone passes."""
+    g = base_game()
+    assert C.entry_failures("x", g) == []
+    gone = copy.deepcopy(g)
+    del gone["dc_entries"][1]                                                           # the qualifying entry removed
+    L = {(DEAL, 1): "v_overstock_norm", (DEAL, 2): dcr.DC, (DEAL, 3): dcr.DC}
+    assert C.list_failures("x", gone, L) == [] and C.purchase_live(gone) == (3, 3, 9)
+    assert C.entry_failures("x", gone)
+    cash = copy.deepcopy(g)
+    cash["dc_entries"][1]["dollars_in"] = 30                                            # not the visit's dollars_in
+    assert C.entry_failures("x", cash)
+    step = copy.deepcopy(g)
+    step["dc_entries"][1]["step"] = 6                                                   # not the visit's first shop step
+    assert C.entry_failures("x", step)
+
+
+def test_masked_dc_index_with_enough_cash_fails_the_control_gate():
+    """Review r1 finding 1 (3.1): a Director's Cut slot with $35+ and its redeem index masked is an eligibility-gate
+    failure in the control (never an ordinary non-qualified pair)."""
+    g = base_game()
+    g["dc_entries"][1]["vouchers"] = [[dcr.DC, 10, 0, 0]]
+    assert any("eligibility" in x for x in C.entry_failures("x", g))
+    with pytest.raises(r29.Refused):
+        C.purchase_live(g)
+
+
+def test_archive_prefix_applies_the_predicate_to_the_treatment_entry():
+    """Review r1 finding 1: an archive-prefix fixture with the right visit and cash but the redeem bit cleared at S*
+    fails (the predicate is applied to the treatment's actual entry)."""
+    c = base_game()
+    L = {(DEAL, 1): "v_overstock_norm", (DEAL, 2): dcr.DC, (DEAL, 3): dcr.DC}
+    t = bought(c)
+    assert C.prefix_failures("x", c, t, (2, 2), L) == []
+    t["dc_entries"][1]["vouchers"] = [[dcr.DC, 10, 0, 0]]
+    assert any("predicate" in x for x in C.prefix_failures("x", c, t, (2, 2), L))
 
 
 # ------------------------------------------------------------------------------------------------ zero fill (5.4)
