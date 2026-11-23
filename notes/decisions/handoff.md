@@ -12,28 +12,25 @@
 - **Trail:** `round30/trail_audit.md` (Opus child; 3 wrong claims + 1 missing row, correction rows appended) and the
   fresh Sol trail review `advisor/round30_trail_review_sol.md` (NEEDS FIXES, S2 stands; all four blocking items
   applied verbatim after checks; log rows of 23 Nov about 13:50Z).
-- **Storage:** Linux side done: `archive/round30/{out,from_mac,check,crash}` (174 files), `trackD/` (47), `rescan/`
-  (8), sha256 checked; nothing removed. `round30/retention.md` holds the Linux removal request (about 37 GB nominal:
-  `jobs/round30/{run,checker,out,from_mac,check,crash}`, worktrees round30-trackD, round30-trackS and five T3 child
-  worktrees). **Mac half pending:** the Mac has been unreachable over ssh since 20:48 SGT. When it is back: inventory and
-  hash Mac `jobs/round30/` and `/tmp/round30_rescan/` (include `mac_tests.log`, the launchers, status files), archive
-  to Mac `archive/round30/`, cross-machine second copies (Linux-only files to Mac `~/balatro_backup/from_linux/round30/`,
-  Mac-only to Linux `~/balatro_backup/from_mac/round30/`, lists in `notes/decisions/disk/backup/round30/`), then the
-  removal request with the verified Mac list. Linux removals wait for that copy and Agam's approval.
-- **Round 31 lever council r1:** brief `round31/lever_brief.md`; seats running as T3 delegated tasks (Sol gpt-6.2-sol
-  xhigh priority; Opus claude-opus-5-5 high); outputs `advisor/round31_lever_{sol,opus}_r1.md`. Passes on both AGREE,
+- **Storage: done on both machines** (Mac side 21:55 SGT): archives `archive/round30/` on Linux (229 files) and the Mac
+  (161), one-machine files second-copied (16 Mac-only to Linux `~/balatro_backup/from_mac/round30/`, 84 Linux-only to
+  Mac `~/balatro_backup/from_linux/round30/`), lists in `notes/decisions/disk/backup/round30/`. Nothing removed. The
+  complete removal request (Linux about 37 GB nominal, Mac about 4.4 GB) is in `round30/retention.md`, waiting for Agam.
+- **Round 31 lever council:** r1 no pass (same lever, last-hand dig; designs differ); r2 brief `round31/lever_brief_r2.md`; seats running as T3 delegated tasks (Sol gpt-6.2-sol
+  xhigh priority; Opus claude-opus-5-5 high); outputs `advisor/round31_lever_{sol,opus}_r{1,2}.md` (Sol r2 DISAGREE on synthesis items 2-3; Opus r2 pending). Passes on both AGREE,
   at most 3 rounds, else the more conservative option.
 - **Heartbeat:** none (nothing long-running). **Nothing running** on either machine except the two council seats.
 
 ### Open owner decisions
-- **Round 30 Linux removal list** (`round30/retention.md`, "Removal request"): approve as written after the
-  cross-machine copy (recommended; nothing on it is a last copy) or keep. The Mac list follows after its inventory.
+- **Round 30 removal list** (`round30/retention.md`, "Removal request"; Linux job copies and seven worktrees, Mac
+  `jobs/round30/` and `/tmp/round30_rescan/`): approve as written (recommended; every file has a checked archive
+  copy and a second copy on the other machine where it existed on one only) or keep.
 
 ### Next steps
 1. Read both council notes; check their numbers; round 2 if they disagree (new delegate_task per seat with the
    earlier findings); log the result; then the Round 31 facts or plan per the agreed lever (protocol step 2), in a new
    thread (Opus 5.5 high) per protocol step 8.
-2. The Mac storage half when the Mac is reachable (above).
+2. On Agam's approval, the removals in `round30/retention.md`, then a "Removals done" section there.
 
 ### Machines and standing instructions
 - As in the sections below: Mac when idle and on charge (pmset AC line + Mac-time claim row); Linux for identity checks
