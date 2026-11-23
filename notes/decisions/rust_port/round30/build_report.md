@@ -190,3 +190,48 @@ The first row was rerun at the final code (after the cash guard and the evidence
 The fix child started no subagents. The bug-fix playbook would delegate the fixes, but all eight touch the same few files,
 so parallel workers would collide; this follows T3's child rule. The advisor tool (Fable) reviewed the plan before the
 first edit.
+
+## Fix round 2 (23 Nov 2026, after the fresh Sol code review r2)
+
+Review: `round30-notes` `notes/decisions/rust_port/advisor/round30_code_review_sol_r2.md` (CODE: NEEDS FIXES, four
+blockers and one should-fix). Commits on `t3/round30-shop-build`: `e613531ab` (failing tests), `16b9fa687` (the four
+fixes), `0d328c9f7` (the environment leak). The fixes stay inside v4 as amended by A1. No plan change was needed. No
+file in A1.5's no-diff list changed.
+
+### Blocking defects
+
+| # | Defect | Fix | Test (failed before, passes after) |
+|---|---|---|---|
+| 1 | The DC gate accepted a RerollBoss in the control, a treatment reroll with a false engine flag, a reroll outside the Ante 8 Boss select, and a D4 record whose live boss differed from the Boss row's | `scripts/round30_check.py:435` fails any executed type 21 in the control, labelled or not. `:475` requires `engine_flag == 1` on the reconciled reroll (A1.1). `:480` requires the rows from the reroll to the Boss entry to be exactly the steps in between, all at blind select and ending in SelectBlind (`boss_select_rows`, `:510`, shared with `quiet_select`). `:500` requires the D4 event's `boss_selected_live` to equal the Boss row's key | `tests/test_round30_check.py::test_dc_gate_rejects_a_control_reroll_a_false_engine_flag_and_a_reroll_off_the_boss_select` (`:280`). The reroll fixture (`:222`) now has the recorded shape of the live game on deal 980066, copy 1: RerollBoss at 130, SelectBlind at 131, Boss entry at 132, `engine_flag` 1 and `boss_selected_live` |
+| 2 | D7b exempted four joker value columns in every row, empty rows included, and the three cash columns at any value | `scripts/dc_rule.py:217` `debit_fields` gives the encoder's `global[12]`, `[229]` and `[233]` for a cash amount (observation.rs:450, 568-572, 607-609). `:228` `d7b_diff` takes the cash before and after from the game state and the interest cap read before the step (`:315`, `:323`). A cash field counts as a debit change only when each observation holds the encoder's value for its own cash. Every joker change is unattributed. Bull and Bootstraps read cash at scoring time (jackdaw-core `joker/batch_b.rs:165-205`), and the joker rows encode ability fields (`observation.rs:717-723`), so no joker column follows cash. Unattributed differences still go to A1.2's report channel, which the smoke gate rejects (`round30_check.py` `d7b_other`). No new Stage A or B gate was added | `tests/test_round30.py::test_d7b_attributes_each_change_to_the_debit_and_reports_every_other` (`:383`) replaces the r1 test that asserted the exemption. The live reroll on deal 980066 still gives `([], [])` under exact float32 comparison (`test_d7b_compat_state_…`, `test_reroll_live_checks_…`) |
+| 3 | The two-block gate accepted a Track D report with empty scans | `scripts/round30_schedule.py:181` `block_check_failures` validates the report that `round30_block_check.py` writes. It must be a PASS of the block over at least one committed ref. Both machines must show every required root (`TRACKD_ROOTS`, `:177`) present and read: Linux the home, `~/balatro_backup`, systemd user units and the worktree files-from list; the Mac the home, `~/balatro_backup` and `~/jru`. No hit may be unexplained, the class counts must add up, every scan error must be resolved, `unreadable` must be empty, and each machine's hit count must match its listed hits. `two_block_failures` calls it (`:237`), so sizing (S3), `b_context` and the launch precheck share it. No real 953000-955999 report exists yet. The tests use the committed 983000-985999 report, relabelled, as the passing shape | `tests/test_round30_check.py::test_two_block_gate_rejects_missing_or_contradictory_trackd_evidence` (`:1005`, 11 cases, 10 of them red before), `::test_failed_second_block_checks_record_s3` (`:963`, an empty-scan report records S3), `::test_two_block_path_…` (`:1128`, `b_context` and `round30_precheck` refuse with "block check") |
+| 4 | The purchase-cost readout dropped a control RR firing that starts at S* | `scripts/round30_check.py:1130`: the control counts RR evaluations, rerolls and swaps from S*, the treatment after S*. Both the 7.4 (`measures_a`) and 8.7 (Stage B readout) measures call `purchase_cost` (`:1108`) | `tests/test_round30_check.py::test_purchase_cost_counts_a_control_rr_firing_at_the_purchase_step` (`:418`) |
+
+### Should-fix items
+- **Environment leak (fixed).** `rust_shop_panel.round30_precheck` sets `ROUND30_ADMISSION` in `os.environ` for its workers. `monkeypatch.delenv` on an absent variable records nothing, so the admission leaked into later tests. An autouse fixture in `tests/test_round30.py:38` and `tests/test_round30_check.py:33` restores the whole environment after each test. Proof: the combined run of the four files at the old head `ad9c2734a`'s tests gave **163 passed, 8 failed**, the 8 in `test_round29.py` (Sol's count). At `0d328c9f7` it gives **184 passed, 0 failed**. That includes `test_whole_lhf_games_against_the_recorded_control`, the whole-game failure Sol did not rerun in isolation. It was the leak, not a separate defect.
+- The review's other follow-up bullets confirm earlier fixes or name launch procedures; they need no code.
+
+### Integrity (A1.5)
+`git diff f6b0baa46 HEAD` shows 0 lines for `native/`, `lookahead_hand_rule.py`, `lhf_rule.py`, `rust_baselines.py`,
+`obs_compat.py`, `blind_recorder.py`, `crash_capture.py` and the 12 `V2_SOURCES` files. `public_view.digest()` is
+`7d6e2895…`. `git diff --check ad9c2734a HEAD` is clean. No game was played on 983000-985999 or 953000-955999: the
+real games are copy 1 on spent deal 980066.
+
+### Test run (Linux, code head `0d328c9f7`, serial pytest, `nice -n 10`)
+
+| Suite | Result |
+|---|---|
+| `tests/test_round30.py` + `tests/test_round30_check.py` + `tests/test_ao_rule.py` + `tests/test_round29.py`, one combined run | 184 passed, 0 failed, 15 min 49 s |
+| `tests/test_round27.py` + `tests/test_round28.py` + `tests/test_disk_retention.py` + `tests/test_rs_shop_panel.py` | 161 passed, 4 skipped (absent inputs, as before), 0 failed, 12 min 37 s |
+
+Red evidence: at `e613531ab` (tests only), the targeted run had 15 failures: the DC gate, the purchase cost, S3 sizing,
+10 Track D cases, the two-block surfaces, and D7b. The "no Mac" case already failed under the old check.
+
+### Principles applied
+- **Fix Root Causes.** Each gate now checks the evidence it relies on: the executed stream for type 21 in both arms, the encoder's formula for each cash field, and the report's own coverage rather than its label. The leak is fixed where the state escaped: the test environment is restored, and the production write stays.
+- **Test Behavior, Not Implementation.** The tests drive `dc_failures`, `d7b_diff`, `two_block_failures`, `purchase_cost`, sizing, `b_context` and the precheck with Sol's counterexamples. The expected values come from the encoder's formulas and the recorded live shape.
+- **Prove It Works.** The fixture shape came from a live replay of deal 980066. The D7b formula holds exactly on that live reroll. The Track D validator accepts the committed real report.
+- **Sequence Verifiable Units.** The failing tests landed before the fixes.
+
+The fix child started no subagents. All four blockers touch the same three files, so it followed T3's child rule. The
+advisor tool (Fable) reviewed the approach before the first edit.
