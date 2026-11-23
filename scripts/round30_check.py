@@ -311,10 +311,12 @@ def status_of(gates: dict) -> str:
     return PASS if not any(gates.values()) else INVALID
 
 
-def gate_lines(gates: dict) -> list[str]:
+def gate_lines(gates: dict, redact: bool = False) -> list[str]:
+    """The console's gate lines; `redact` (the per-chunk interim commands, 8.8 no interim looks): each failure reduced
+    to its game key or gate prefix (Round 28's rule), the details kept for the invalid-evidence review."""
     out = []
     for g in GATES:
-        xs = gates[g]
+        xs = sorted({r28._redact(x) for x in gates[g]}) if redact else gates[g]  # noqa: SLF001
         out += [f"FAIL [{g}] {x}" for x in xs[:20]] + ([f"... {len(xs) - 20} more [{g}]"] if len(xs) > 20 else [])
     return out + ["gates: " + ", ".join(f"{g} {'PASS' if not gates[g] else 'FAIL'}" for g in GATES)]
 
@@ -540,6 +542,35 @@ def target_failures(lab: str, game: dict) -> list[str]:
     return []
 
 
+EXIT_RULES = ("AO", "RR", "RAO")                      # rules that step at a shop exit after the network chose NextRound
+
+
+def diag_reconciliation(games: dict) -> dict:
+    """Review r1 should-fix (3.4 diagnostic coverage, report only): per bought treatment game, the diagnostic's
+    per-decision steps against the network decisions after S* (unscripted executed rows; the frozen arms have no pack,
+    voucher or scripted-shop route). A decision's step is its executed row's step less the exit-rule steps (AO, RR,
+    R's swaps) stepped between the decision and its action. Returns the games checked and those that differ."""
+    off = []
+    n = 0
+    for (k, d), g in sorted(games.items()):
+        dc = g["row"].get("dc") or {}
+        if not dc.get("bought"):
+            continue
+        n += 1
+        ex, want = g.get("dc_exec", []), []
+        for i, e in enumerate(ex):
+            if _i(e.get("scripted"), 0):
+                continue
+            j = i
+            while j > 0 and _i(ex[j - 1].get("scripted"), 0) and ex[j - 1].get("rule") in EXIT_RULES:
+                j -= 1
+            if _i(e.get("step")) - (i - j) > _i(dc.get("buy_step")):
+                want.append(_i(e.get("step")) - (i - j))
+        if dc.get("diag_steps") != want or _i(dc.get("diag_decisions"), -1) != len(want):
+            off.append([k, d])
+    return {"games": n, "differ": off}
+
+
 def d7b_other(games: dict) -> list:
     """D7b's other differences on live rerolls (reported to the thread before the smoke, never silent)."""
     return [(k, d, x["d7b_other"]) for (k, d), g in sorted(games.items()) for x in g.get("dc_log", [])
@@ -635,6 +666,7 @@ def end_to_end_failures(lab: str, a: dict, b: dict, archive: bool) -> list[str]:
         a2 = {**a2, **{s: b2.get(s, []) for s in (*R30_STREAMS, "dc_log")}}
     bad = r29.end_to_end_failures(lab, a2, b2, archive)
     if not archive:
+        live_lhf_fields(lab, a, b, bad)
         for s in R30_STREAMS:
             _same(lab, f"{s} rows", a.get(s, []), b.get(s, []), bad)
         if (a["row"].get("dc") or {}).get("bought") or (b["row"].get("dc") or {}).get("bought"):
@@ -644,11 +676,19 @@ def end_to_end_failures(lab: str, a: dict, b: dict, archive: bool) -> list[str]:
     return bad
 
 
+def live_lhf_fields(lab: str, a: dict, b: dict, bad: list[str]) -> None:
+    """Review r1 should-fix: two live games (Mac vs Linux, skip and screen checks) compare the LHF summary fields too;
+    Round 29's normalization strips them only for archive fills."""
+    _same(lab, "LHF row fields", [a["row"].get(k) for k in r29.LHF_FIELDS], [b["row"].get(k) for k in r29.LHF_FIELDS],
+          bad)
+
+
 def machine_failures(lab: str, a: dict, b: dict) -> list[str]:
     """7.1: the Mac and Linux copies of one treatment game equal on the row (the dc block and dc_steps included) and
     every stream (the declared ones, the Round 30 streams and dc_log), timing removed; purchases and rerolls allowed."""
     a2, b2 = ({**g, "row": {k: v for k, v in g["row"].items() if k not in ("dc", "dc_steps")}} for g in (a, b))
     bad = r29.end_to_end_failures(lab, a2, b2, False)
+    live_lhf_fields(lab, a, b, bad)
     _same(lab, "dc block and dc_steps", [a["row"].get("dc"), a["row"].get("dc_steps")],
           [b["row"].get("dc"), b["row"].get("dc_steps")], bad)
     for s in (*R30_STREAMS, "dc_log"):
@@ -700,9 +740,11 @@ def admission_sha256(m: dict) -> str | None:
 def manifest_failures(outs: list[dict], head: str, route: str, inputs: dict | None = None) -> list[str]:
     """The strict Round 30 manifest: build head, route, admission hash, no scorer override, a platform wheel, one
     dependency set, the identities the games', the DC module and v2 digests, and the input hashes."""
+    import blind_recorder as br
     import public_view as pv
     bad, deps = [], set()
     dc_sha = sha256_file(ROOT / "scripts" / "dc_rule.py")
+    recorder = hashlib.sha256(json.dumps(br.CONFIG, sort_keys=True).encode()).hexdigest()
     for o in outs:
         m, lab = o["manifest"], o["path"]
         if m.get("git") != head:
@@ -716,8 +758,9 @@ def manifest_failures(outs: list[dict], head: str, route: str, inputs: dict | No
         if r29.out_platform(o) is None:
             bad.append(f"{lab}: manifest engine {m.get('engine')} is not a platform wheel")
         code = m.get("code") or {}
-        if code.get("dc_rule_sha256") != dc_sha or code.get("v2_digest") != pv.digest():
-            bad.append(f"{lab}: manifest code digests {code} are not this checker's dc_rule and obs v2")
+        if code.get("dc_rule_sha256") != dc_sha or code.get("v2_digest") != pv.digest() or \
+                code.get("recorder") != recorder:
+            bad.append(f"{lab}: manifest code digests {code} are not this checker's dc_rule, recorder and obs v2")
         for kk, v in (inputs or {}).items():
             if (m.get("inputs") or {}).get(kk) != v:
                 bad.append(f"{lab}: launched with {kk} {(m.get('inputs') or {}).get(kk)!r}, not {v!r}")
@@ -937,6 +980,7 @@ def cmd_smoke(a) -> int:
                                    "changed": sum(_i((g["row"].get("dc") or {}).get("diag_changed"), 0)
                                                   for (kk, _), g in gm.items() if kk == k)} for k in COPIES},
            "seconds_per_game": {m: r29.q(list(v.values())) for m, v in secs.items()},
+           "diagnostic_reconciliation": diag_reconciliation(gm),
            "gates": {g: len(v) for g, v in gates.items()}, "failures": {g: v[:50] for g, v in gates.items() if v},
            "inputs": {"lists": sorted(files), "outs": [o["sha256"] for o in mac + lin]}}
     write_doc(a.out, rep)
@@ -1091,7 +1135,8 @@ def measures_a(W: dict, treat: dict, E: dict, secs: dict, wall: float) -> dict:
             "nonzero_deals": int((summed != 0).sum()), "purchase_cost": purchase_cost(W, treat),
             "timing": {s: r29.q(list(v.values())) for s, v in secs.items()},
             "wall_seconds": wall, "wall_factor": wall * WORKERS / tot if tot else None,
-            "obs_bit_change_rate": {str(k): (c / n if n else None) for k, (c, n) in diag.items()}}
+            "obs_bit_change_rate": {str(k): (c / n if n else None) for k, (c, n) in diag.items()},
+            "diagnostic_reconciliation": diag_reconciliation(treat)}
 
 
 def n_sized(s_a: float) -> dict:
@@ -1616,14 +1661,14 @@ def cmd_lists_b(a) -> int:
     gates = new_gates()
     ctrl = chunk_control(co, row, a.machine, a.build_head, b_inputs(a, ctx, moved), gates, ctx["L"])
     if status_of(gates) != PASS:
-        print("\n".join(gate_lines(gates) + ["lists-b: INVALID control (no list written)"]))
+        print("\n".join(gate_lines(gates, redact=True) + ["lists-b: INVALID control (no list written)"]))
         return 1
     lists = stage_b_list(ctrl, row)
     out = r29.resolve(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(list_text(lists))
     sha = sha256_file(out)
-    print("\n".join(gate_lines(gates) + [f"lists-b chunk {row['chunk']}: "
+    print("\n".join(gate_lines(gates, redact=True) + [f"lists-b chunk {row['chunk']}: "
                                          f"{', '.join(f'copy {k} {len(v)}' for k, v in lists.items())} -> "
                                          f"{r29.rel(out)} sha256 {sha}"]))
     write_receipt("chunk-control", out, a.build_head,
@@ -1648,7 +1693,8 @@ def cmd_chunk(a) -> int:
     c, t, g, _ = check_chunk(r, row, a.build_head, b_inputs(a, ctx, moved), ctx["L"], collections.Counter(),
                              boss_of=ctx["boss_of"])
     st = status_of(g)
-    print("\n".join(gate_lines(g) + [f"chunk {row['chunk']}: control games {len(c)}, treatment games {len(t)}; {st}"]))
+    print("\n".join(gate_lines(g, redact=True) + [f"chunk {row['chunk']}: control games {len(c)}, treatment games "
+                                                  f"{len(t)}; {st}"]))
     return 0 if st == PASS else 1
 
 
@@ -1759,6 +1805,7 @@ def measures_b(ctrl: dict, treat: dict, offered_deals: list[int], screen: list[i
                                                    collections.Counter())),
             "seconds_per_game": {arm: r29.q(list(v.values())) for arm, v in secs.items()},
             "obs_bit_change_rate": {str(k): (c / n if n else None) for k, (c, n) in diag.items()},
+            "diagnostic_reconciliation": diag_reconciliation(treat),
             "boss_list_agreement": {"control": boss_agreement(ctrl, list_of),
                                     "treatment": boss_agreement(world, list_of)},
             "obelisk": {"control": obelisk({x: ctrl[x] for x in keys}, CTRL),
@@ -1844,7 +1891,9 @@ def cmd_stage_b(a) -> int:
         floor = sz["exposure_floor"]
         v, labels = verdict_b(M, floor)
         P = M["P_W"]
+        M["P_W"]["all_deal"]["target"] = DELTA * M["P_W"]["all_deal"]["share"]
         R.update(measures=M, verdict=v, labels=labels, route=ROUTES[v], exposure_floor=floor,
+                 hidden_bit="the treatment zeroes the Director's Cut owned-voucher bit at the policy boundary (3.4)",
                  planned_half_width=Z95 * float(sz["s_plan"]) / math.sqrt(n), achieved_half_width=P["half_width"])
         lines += [f"P_W {P['mean']:+.4f} [{P['lower']:+.4f}, {P['upper']:+.4f}]; sd {P['sd']:.4f}; non-zero deals "
                   f"{P['nonzero_deals']}; half-width planned {R['planned_half_width']:.4f}, achieved "
@@ -1852,6 +1901,12 @@ def cmd_stage_b(a) -> int:
                   f"all deals: [{P['all_deal']['lower']:+.5f}, {P['all_deal']['upper']:+.5f}] (share "
                   f"{P['all_deal']['share']:.4f})",
                   f"H_B {M['H_B']['mean']:+.4f} [{M['H_B']['lower']:+.4f}, {M['H_B']['upper']:+.4f}]",
+                  "summed copy differences (-3..+3) " + ", ".join(f"{k}: {v}" for k, v in
+                                                                  P["summed_distribution"].items()) +
+                  (" (fewer than 100 non-zero deals: the normal interval and power are approximations)"
+                   if P["approximate"] else ""),
+                  f"target effect at the scheduled offer share: {DELTA * P['all_deal']['share']:+.5f} all-deal "
+                  f"(delta {DELTA:.6f} per offered deal); the treatment hides the Director's Cut voucher bit (3.4)",
                   "per copy " + ", ".join(f"{k}: {x:+.4f}" for k, x in P["per_copy"].items()),
                   f"rerolls per copy {M['rerolls']} (floor {floor})", f"verdict: {' + '.join(labels)}; route: {R['route']}"]
     else:
@@ -1890,10 +1945,13 @@ def cmd_panel(a) -> int:
 
 
 def cmd_boss_list(a) -> int:
-    """The boss list's agreement with recorded Boss rows (report only, section 6)."""
+    """A plain boss-list comparison with recorded Boss rows (report only, section 6): no verified substitution enters
+    it, so a DC reroll counts as a disagreement here. Round 30's reports read stage-b's `boss_list_agreement` (verified
+    substitutions, per copy). The held block 953000-955999 is refused (its list is the amendment's)."""
     import boss_list as bl
-    lists = {d: bl.cached(d) for d in range(a.deals[0], a.deals[1] + 1)}
-    print(json.dumps(bl.agreement(lists, bl.recorded_bosses(sorted(Path(a.check).glob("*/blinds.csv*"))))))
+    lists = {d: boss_list_of(d) for d in range(a.deals[0], a.deals[1] + 1)}
+    print(json.dumps({"comparison": "plain (no verified substitutions)",
+                      **bl.agreement(lists, bl.recorded_bosses(sorted(Path(a.check).glob("*/blinds.csv*"))))}))
     return 0
 
 

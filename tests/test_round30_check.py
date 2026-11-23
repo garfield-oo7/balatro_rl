@@ -149,6 +149,33 @@ def test_archive_prefix_applies_the_predicate_to_the_treatment_entry():
     assert any("predicate" in x for x in C.prefix_failures("x", c, t, (2, 2), L))
 
 
+def test_live_pairs_compare_the_lhf_fields_and_interim_consoles_are_redacted():
+    """Review r1 should-fix: two live games compare every shared row field (the LHF summary fields included; archive
+    fills keep Round 29's normalization); the per-chunk consoles print game keys, never the failure details."""
+    a, b = base_game(), base_game()
+    a["row"]["lhf_decisions"], b["row"]["lhf_decisions"] = 2, 3
+    assert any("LHF" in x for x in C.end_to_end_failures("x", a, b, archive=False))
+    assert any("LHF" in x for x in C.machine_failures("x", a, b))
+    assert not any("LHF" in x for x in C.end_to_end_failures("x", a, b, archive=True))
+    g = C.new_gates()
+    g["dc"].append("copy 2 LHF2RR78AOa4 deal 983001: visit 3 slot v_hone is not the F1 list's v_directors_cut")
+    lines = C.gate_lines(g, redact=True)
+    assert lines[0] == "FAIL [dc] copy 2 deal 983001" and "v_hone" not in "".join(lines)
+
+
+def test_diagnostic_steps_reconcile_with_the_post_purchase_network_decisions():
+    t = bought(base_game(), step=5)
+    t["dc_exec"][7].update(scripted=1, rule="AO")                                       # an AO swap after S*:
+    t["row"]["dc"].update(diag_steps=[6, 7, 9], diag_decisions=3)                       # the decision before it
+    assert C.diag_reconciliation({(1, DEAL): t}) == {"games": 1, "differ": []}
+    t["row"]["dc"].update(diag_steps=[6, 9], diag_decisions=2)
+    assert C.diag_reconciliation({(1, DEAL): t})["differ"] == [[1, DEAL]]
+
+
+def test_plain_boss_list_command_refuses_the_held_block(capsys, tmp_path):
+    assert C.main(["boss-list", "--deals", "953000", "953001", "--check", str(tmp_path)]) == 2
+
+
 # ------------------------------------------------------------------------------------------------ zero fill (5.4)
 def test_zero_fill_unplayed_pairs_enter_as_zero():
     ctrl = {(k, d): {"row": {"won": 0, "blinds": 10}} for k in C.COPIES for d in (1, 2)}

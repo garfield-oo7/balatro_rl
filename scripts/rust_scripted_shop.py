@@ -1666,6 +1666,23 @@ def _lhf_live_check(ctrl: "ShopController", rw, d: dict, seed: int, steps: int) 
     ctrl.lh_player.lhf_counts["live_checks"] += 1
 
 
+def exec_label(env, label: str) -> None:
+    """Round 30 (plan 3.6, logging only): the rule label the next executed-action row carries (RR's steps). No-op off
+    the Round 30 routes (no `exec_log`)."""
+    if getattr(env, "exec_log", None) is not None:
+        env.exec_label = label
+
+
+def exec_relabel(env, n: int, label: str) -> None:
+    """Round 30 (plan 3.6, logging only): the last `n` executed-action rows, scripted steps a rule helper stepped (AO's
+    swaps, RR's steps), carry that rule's label. No-op off the Round 30 routes (no `exec_log`)."""
+    log = getattr(env, "exec_log", None)
+    if log is not None and n > 0:
+        for r in log[-n:]:
+            if r["scripted"] and not r["rule"]:
+                r["rule"] = label
+
+
 def _sids(snap) -> list[int] | None:
     """shop08: the board's joker sort_ids from a decision snapshot (None when the step read none)."""
     return None if snap is None else [int(c["sort_id"]) for c in (snap.d.get("areas") or {}).get("jokers") or []]
@@ -1913,6 +1930,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             def rr_step(s, fa_r, _st=[steps]):           # swaps under R's label (visit stats as R); rerolls under "RR",
                 rr_reroll = int(fa_r.action_type) == rao.REROLL   # kept out of the visit stats (plan section 3, Logs)
                 label = rao.RR_LABEL if rr_reroll else rao.RULE_LABEL
+                exec_label(env, label)                   # Round 30 (3.6): on_step runs before the step it labels
                 if events is not None:
                     events.append(event(s, phase, fa_r, seed, label))
                 if decisions is not None:
@@ -1922,6 +1940,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 _st[0] += 1
             q_fired = rao.fire_rr(env, rw, seed, steps, len(ctrl.visits), on_step=rr_step,
                                   events_before=-1 if events is None else len(events))
+            exec_label(env, "")
             ctrl.rr_tracker.add(q_fired)
             steps += q_fired.steps
             if trace is not None:
@@ -1991,6 +2010,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         if (ctrl.ao or ao_null) and decision is None and snap is not None and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND and jor.in_scope(phase, snap.d):
             fired = jor.fire(env, rw, seed, steps, len(ctrl.visits), null=ao_null)   # shop07 AO: one firing per exit
+            exec_relabel(env, fired.swaps, "AO")         # Round 30 (3.6): the executed-action stream's rule label
             ctrl.ao_tracker.add(fired)
             if swr is not None:
                 swr.ao(fired.changed)

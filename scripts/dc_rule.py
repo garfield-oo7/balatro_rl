@@ -391,6 +391,7 @@ class Tracker:
         self.retcon_events = 0
         self.diag_decisions = 0
         self.diag_changed = 0
+        self.diag_steps: list[int] = []
         self.gate_failures = 0
         self.interest_after: list[int] = []
         self.log: list[dict] = []
@@ -518,6 +519,7 @@ class Tracker:
         self._event("retcon_masked", indices=list(removed), phase=phase)
 
     def diagnostic(self, a_hidden: int, a_set: int) -> None:
+        self.diag_steps.append(self.step)  # the per-decision record (review r1 should-fix): the play loop's step
         self.diag_decisions += 1
         self.diag_changed += int(a_hidden != a_set)
         if a_hidden != a_set:
@@ -539,4 +541,5 @@ class Tracker:
                 "boss_returned": r.get("boss_returned"), "reroll_dollars_before": r.get("dollars_before") if r else None,
                 "reroll_dollars_after": r.get("dollars_after"), "retcon_events": self.retcon_events,
                 "diag_decisions": self.diag_decisions, "diag_changed": self.diag_changed,
+                "diag_steps": list(self.diag_steps),
                 "gate_failures": self.gate_failures, "interest_after": list(self.interest_after)}

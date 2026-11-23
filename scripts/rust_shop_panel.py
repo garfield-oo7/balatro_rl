@@ -133,8 +133,10 @@ def exec_row(rw, action: int, seed, step: int, label: str) -> dict:
         vs = list(rw.cache.game.shop_vouchers)
         e = int(fa.entity_target)
         key = getattr(vs[e], "key", "") or getattr(vs[e], "center_key", "") if e < len(vs) else ""
-    elif t == SKIP_BLIND:
-        key = "skip"
+    elif t == SKIP_BLIND:                               # the skipped blind's tag (3.6)
+        import rust_shop_state as rs3
+        d = rs3.snapshot_of(rw.cache).d
+        key = str((d["round_resets"].get("blind_tags") or {}).get(d["game"]["blind_on_deck"]) or "")
     return {"seed": seed, "step": step, "phase": rw._phase(), "type": t,  # noqa: SLF001
             "entity": None if fa is None else fa.entity_target,
             "cards": None if fa is None or fa.card_target is None else list(fa.card_target),

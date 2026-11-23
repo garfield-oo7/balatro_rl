@@ -739,6 +739,8 @@ def test_cli_smoke_launch_writes_the_manifest_the_checker_accepts(monkeypatch, t
     o = {"path": "o1", "manifest": man, "doc": {"results": res}}
     assert r29.out_platform(o) == "linux"
     assert C.manifest_failures([o], H, "smoke") == []
+    rec = {**o, "manifest": {**man, "code": {**man["code"], "recorder": "0" * 64}}}     # review r1: the recorder field
+    assert any("recorder" in x for x in C.manifest_failures([rec], H, "smoke"))
     assert C.manifest_failures([o], "b" * 40, "smoke") and C.manifest_failures([o], H, "A")
     assert "Round 30 route smoke: arms" in run(tmp_path / "o2", arm=CTRL) or "smoke" in run(tmp_path / "o2", arm=CTRL)
     assert not (tmp_path / "o2" / "manifest.json").exists()
