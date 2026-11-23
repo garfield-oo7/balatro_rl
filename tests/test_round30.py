@@ -34,6 +34,17 @@ GOLDEN = ROOT / "notes/decisions/rust_port/round30/build/control_golden_ref.json
 MODELS = all((ROOT / rsp.agent_row(f"shop13c_s{k}+ov2")[0]).exists() for k in (1, 2, 3))
 needs_models = pytest.mark.skipif(not MODELS, reason="the frozen shop13c finals are not in runs/ on this machine")
 
+@pytest.fixture(autouse=True)
+def _restore_environ():
+    """Review r2 should-fix: rust_shop_panel.round30_precheck sets ROUND30_ADMISSION in os.environ for its workers (in
+    the CLI it is the launch process's own environment); after an in-process call the whole environment is restored,
+    a variable that started absent included, so no later test (Round 29's) inherits an admission."""
+    saved = dict(os.environ)
+    yield
+    os.environ.clear()
+    os.environ.update(saved)
+
+
 
 def admit(monkeypatch, route: str, arm: str, pairs: dict, **extra) -> None:
     monkeypatch.setenv(rss.ROUND30_ADMISSION_ENV, json.dumps({"route": route, "pairs": {arm: pairs}, **extra}))

@@ -7,6 +7,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 import sys
 import types
 from pathlib import Path
@@ -27,6 +28,17 @@ H = "a" * 40
 DEAL = 980001
 VESSEL, LEAF = "bl_final_vessel", "bl_final_leaf"
 NORMAL = {LEAF: 100000.0, VESSEL: 300000.0, "bl_final_bell": 100000.0}   # Ante 8 base 50,000 x the boss mult (Red, White)
+
+@pytest.fixture(autouse=True)
+def _restore_environ():
+    """Review r2 should-fix: rust_shop_panel.round30_precheck sets ROUND30_ADMISSION in os.environ for its workers (in
+    the CLI it is the launch process's own environment); after an in-process call the whole environment is restored,
+    a variable that started absent included, so no later test (Round 29's) inherits an admission."""
+    saved = dict(os.environ)
+    yield
+    os.environ.clear()
+    os.environ.update(saved)
+
 
 
 def sha(p) -> str:
