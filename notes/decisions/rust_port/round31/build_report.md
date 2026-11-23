@@ -560,3 +560,23 @@ signatures; both `repro.py` and `small_repro.py` were rerun at the final code:
     it returns.
 28. **F5 records the launch power sample but does not refuse on battery.** `supervised` waits for AC before each
     invocation, as before. The sample is in the output for F7's record.
+
+### Test results (fix round 2)
+
+Run at b2b67fd50, the final code commit, with `nice -n 10 taskset -c 0-3` and the brief's Python. The report commit
+after it changes no code.
+
+| Set | Result |
+|---|---|
+| `test_round31.py`, `test_round31_check.py`, `test_round31_dispatch.py`, `test_ao_rule.py`, `test_shop07_ao.py`, run 1 | 330 passed, 16 skipped, 136 s |
+| The same set, run 2 straight after run 1 | 330 passed, 16 skipped, 144 s |
+| `test_round31_check.py` archive sweep (`ROUND31_SWEEP=1`) | 1 passed, 213 s |
+| `test_round29.py -k "ao or arm or hooks or identity or lhf"` | 4 passed, 1 skipped (model absent) |
+| `test_round30.py -k "d1 or pin"` | 2 passed, 1 skipped (shop13c finals absent) |
+| Diff from 8dacc273d of the 12 `V2_SOURCES`, LH, LHF, `rust_baselines.py`, `obs_compat.py`, `blind_recorder.py`, `crash_capture.py`, `native/` and Round 29's `REPO_PINS` | empty |
+
+The 16 skips in the set are the sweep (run on its own, above) and the same 15 `test_shop07_ao` skips as in fix round
+1: 4 need the `shop04c_s1` model, absent here, and 11 are jokers no crafted hand triggers. The real-worker stop-code
+test (`test_stop_9_text_survives_the_real_worker`) passed in both runs. No game was played and no Mac job ran.
+
+Branch `t3/round31-ld-fix2`; code head b2b67fd50.
