@@ -1311,7 +1311,8 @@ def a2_epoch(ts: str) -> int:
 def a2_pause(a, wall: float, active: float) -> dict:
     """A2.1 (a) and (e) from the launcher's pinned timing and status files: P, the one treatment PAUSED/RESUMED pair
     strictly inside the treatment run and P apart within 2 s, no pause for skip or rerun, and the active wall (last end
-    - first start - the paused total) equal to --wall-seconds, with --active-hours its hours at 4 decimals."""
+    - first start - the paused total) equal to --wall-seconds, with --active-hours equal to its hours at the launcher's
+    4 logged decimals. `active_hours` is that logged value from the pinned wall, not the supplied float."""
     timing, t_sha = a2_pinned(a.timing, a.timing_sha256, A2_TIMING_SHA256, "--timing")
     status, s_sha = a2_pinned(a.status, a.status_sha256, A2_STATUS_SHA256, "--status")
     rows = {}
@@ -1344,11 +1345,13 @@ def a2_pause(a, wall: float, active: float) -> dict:
                       f"{start}-{end} and P = {P} apart within 2 s")
     raw_wall = max(r[1] for r in rows.values()) - min(r[0] for r in rows.values())
     act_wall = raw_wall - sum(r[2] for r in rows.values())
-    if wall != act_wall or abs(active - act_wall / 3600) >= 5e-5:
+    hours = f"{act_wall / 3600:.4f}"                         # stageA.sh logs active_hours with printf %.4f
+    if wall != act_wall or f"{active:.4f}" != hours:
         raise Refused(f"A2 (e): --wall-seconds {a.wall_seconds} / --active-hours {a.active_hours}: the timing file's "
-                      f"active wall is {act_wall} s ({act_wall / 3600:.4f} h)")
+                      f"active wall is {act_wall} s ({hours} h)")
     return {"timing_sha256": t_sha, "status_sha256": s_sha, "P": P, "paused_at": at["PAUSED"],
-            "resumed_at": at["RESUMED"], "treatment_run": [start, end], "raw_wall": raw_wall, "active_wall": act_wall}
+            "resumed_at": at["RESUMED"], "treatment_run": [start, end], "raw_wall": raw_wall, "active_wall": act_wall,
+            "active_hours": float(hours)}
 
 
 def a2_lines_over(outs: list[dict], P: int) -> list[tuple[int, int, str, float]]:
@@ -1405,13 +1408,15 @@ def a2_correct(pause: dict, sets: dict, secs: dict, treat_keys: set) -> tuple[di
 
 
 def cmd_stage_a(a) -> int:
-    """7.2-7.6: the evidence gates on every Stage A game, then (valid evidence only) the measures, stop rules and the
-    sizing record, computed once."""
+    """7.2-7.6: the evidence gates on every Stage A game, then (valid evidence only) the A2 pause correction, the
+    measures, stop rules and the sizing record, computed once. Launcher and CLI inputs are Refused before any gate; a
+    frozen gate failure is INVALID EVIDENCE; an A2 correction check failure on valid evidence is Refused, unwritten."""
     for p in (a.out, a.sizing_out):
         if r29.resolve(p).exists():
             raise Refused(f"{p} exists: Stage A's readout is computed once")
     wall, active = stage_a_inputs(a)
     pause = a2_pause(a, wall, active)
+    active = pause["active_hours"]
     smoke = smoke_receipt_sha256(a.smoke_receipt, a.build_head)
     L = f1_list()
     W, prov = world(Path(a.archive))
@@ -1432,7 +1437,6 @@ def cmd_stage_a(a) -> int:
                                        platform=rsp.ROUND30_STAGE_A_MACHINE))
         secs[name], bad_t = sample_timings(outs, arm, keyset(lists), sets[name][1])
         gates["complete"] += bad_t
-    secs, a2 = a2_correct(pause, sets, secs, keyset(treat_l))   # before any readout is written (A2.1 (g))
     ca, bad_c = archive_c(W, prov, E, Path(a.archive))         # c, c0 and the rerun ratio: checked inputs (7.6)
     gates["complete"] += bad_c
     arm_of = {(k, d): CTRL if prov[(k, d)] == "played" else R29_CTRL for k, d in W}
@@ -1462,12 +1466,13 @@ def cmd_stage_a(a) -> int:
     rep = {"tool": "round30_check stage-a", "status": status, "build_head": a.build_head,
            "gates": {g: len(v) for g, v in gates.items()}, "failures": {g: v[:50] for g, v in gates.items() if v},
            "inputs": {"lists": names, "outs": [o["sha256"] for o in outs_all], "timing_files": timing_files,
-                      "archive_ckpt_sha256": ca["files_sha256"], "smoke_receipt_sha256": smoke},
-           "pause_correction": a2}
+                      "archive_ckpt_sha256": ca["files_sha256"], "smoke_receipt_sha256": smoke}}
     if status != PASS:
         write_doc(a.out, rep)
         print("INVALID EVIDENCE: no Stage B; diagnosis to the council")
         return 1
+    secs, a2 = a2_correct(pause, sets, secs, keyset(treat_l))   # frozen PASS only; before any write (A2.1 (g))
+    rep["pause_correction"] = a2
     M = measures_a(W, treat, E, secs, wall)
     pairs_ = [(o, n) for o, n in ratio_pairs if o]          # the rerun games archived on the Mac (all present)
     ratio = sum(n for _, n in pairs_) / sum(o for o, _ in pairs_)
@@ -1485,7 +1490,7 @@ def cmd_stage_a(a) -> int:
     raw_cls = classify(nz, {**inp, "t": a2["t_raw"]}, f1_list(F1_B), None, None)
     a2.update(f=inp["f"], raw_t_disclosure={"t": a2["t_raw"], "T": raw_cls.get("T"), "region": raw_cls["region"],
                                             "reason": raw_cls.get("reason"), "governs": False})
-    S1 ={str(k): {"R_c": M["R_c"][k], "half": F4_PRED[k] / 2, "fired": M["R_c"][k] < F4_PRED[k] / 2 or
+    S1 = {str(k): {"R_c": M["R_c"][k], "half": F4_PRED[k] / 2, "fired": M["R_c"][k] < F4_PRED[k] / 2 or
                    M["R_c"][k] == 0} for k in COPIES}
     rules = {"S1": any(v["fired"] for v in S1.values()), "S2": M["H_A"]["upper"] < 0,
              "S3": active > S3_HOURS or cls["region"] == "stop"}
