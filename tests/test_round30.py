@@ -571,6 +571,37 @@ def test_permission_table_row_by_row(monkeypatch):
         rss.check_deal(100005, CTRL, a1)                                          # route arm list: DC only
 
 
+def test_worker_checks_admission_before_reset_and_before_cached_rows(monkeypatch, tmp_path):
+    """Review r1 finding 8: an inadmissible worker job (the DC arm on spent deal 980010 without an admission; no
+    reserved deal is touched) is refused before env.reset and before any cached row is accepted. Stubs only: no game."""
+    import balatro_wrappers as bw
+    monkeypatch.delenv(rss.ROUND30_ADMISSION_ENV, raising=False)
+    calls = []
+
+    class Env:
+        def reset(self, seed=None):
+            calls.append(seed)
+            raise AssertionError("reset reached")
+
+    inner = type("I", (), {"_max_steps": 600})()
+    monkeypatch.setattr(bw, "run_wrapper_of", lambda e: type("R", (), {"env": type("C", (), {"_inner": inner})()})())
+    ctrl = rss.ShopController(TREAT, agent="shop13c_s1+ov2")
+    with pytest.raises(rss.Round30ReservedDeal):
+        rss.play_seed(Env(), None, ctrl, 980010)
+    assert calls == []
+    # a cached line for the same inadmissible game is refused before it is accepted (and before the model loads)
+    a1 = "shop13c_s1+ov2"
+    model_path, flags = rsp.agent_row(a1)
+    th = asdict(rss.THRESHOLDS)
+    line = {"row": {"seed": 980010}, "thresholds": th, "identity": rsp.identity(model_path, flags, TREAT),
+            **{k: [] for k in rsp.arm_streams(TREAT, flags)}, "events": [], "seconds": 1.0}
+    (tmp_path / f"{a1}_{TREAT}.jsonl").write_text(json.dumps(line) + "\n")
+    import sb3_contrib
+    monkeypatch.setattr(sb3_contrib.MaskablePPO, "load", lambda *a, **k: (_ for _ in ()).throw(AssertionError("load")))
+    with pytest.raises(rss.Round30ReservedDeal):
+        rsp.run_job((a1, TREAT, 1, [980010], th), ckpt=str(tmp_path))
+
+
 def test_route_constants_and_ranges():
     assert rss.ROUND30_RESERVED == (983000, 985999) and rss.ROUND30_HELD == (953000, 955999)
     assert rss.ROUND30_ARMS == (CTRL, TREAT) and set(rss.ROUND30_ROUTE_ARMS) == {"smoke", "A", "B", "panel"}
