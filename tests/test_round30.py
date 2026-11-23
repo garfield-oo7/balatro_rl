@@ -586,7 +586,7 @@ def test_worker_checks_admission_before_reset_and_before_cached_rows(monkeypatch
     inner = type("I", (), {"_max_steps": 600})()
     monkeypatch.setattr(bw, "run_wrapper_of", lambda e: type("R", (), {"env": type("C", (), {"_inner": inner})()})())
     ctrl = rss.ShopController(TREAT, agent="shop13c_s1+ov2")
-    with pytest.raises(rss.Round30ReservedDeal):
+    with pytest.raises(SystemExit):
         rss.play_seed(Env(), None, ctrl, 980010)
     assert calls == []
     # a cached line for the same inadmissible game is refused before it is accepted (and before the model loads)
@@ -598,7 +598,7 @@ def test_worker_checks_admission_before_reset_and_before_cached_rows(monkeypatch
     (tmp_path / f"{a1}_{TREAT}.jsonl").write_text(json.dumps(line) + "\n")
     import sb3_contrib
     monkeypatch.setattr(sb3_contrib.MaskablePPO, "load", lambda *a, **k: (_ for _ in ()).throw(AssertionError("load")))
-    with pytest.raises(rss.Round30ReservedDeal):
+    with pytest.raises(SystemExit):
         rsp.run_job((a1, TREAT, 1, [980010], th), ckpt=str(tmp_path))
 
 

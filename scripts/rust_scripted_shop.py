@@ -1095,14 +1095,19 @@ class ShopController:
     def s26_flag(arm: str) -> bool:
         return bool(ARMS[arm].get("s26"))
 
+    def admit(self, seed: int) -> None:
+        """Every reserved-block refusal for this (arm, copy, deal): before the engine resets the deal (`_play_seed`)
+        and again at `start` (Round 30 review r1 finding 8)."""
+        check_deal(seed, self.arm, self.agent or None)   # shop20-27 reserved blocks; Round 28 admission (every arm)
+        if self.aov:                                  # shop19: reserved blocks only with the production flag
+            vr.check_deal(seed)
+
     def start(self, seed: int) -> None:
         self.__init__(self.arm, self.th, native=self.native, control=self.control, switched=self.switched,
                       agent=self.agent)
-        check_deal(seed, self.arm, self.agent or None)   # shop20-27 reserved blocks; Round 28 admission (every arm)
+        self.admit(seed)
         if self.dc_tracker is not None:               # Round 30 DC: the per-game tracker
             self.dc_tracker.start(seed)
-        if self.aov:                                  # shop19: reserved blocks only with the production flag
-            vr.check_deal(seed)
         self.episode_seed = seed
         if self.lh_player is not None:
             self.lh_player.start(seed)
@@ -1695,6 +1700,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
     the step) of every step, for the logging on / off identity check."""
     from balatro_wrappers import run_wrapper_of
     rw = run_wrapper_of(env)
+    ctrl.admit(seed)                                 # Round 30 r1 finding 8: no reset of a deal outside the admission
     obs, info = env.reset(seed=seed)
     ctrl.start(seed)
     dct = ctrl.dc_tracker                            # Round 30 DC (None in every other arm)
