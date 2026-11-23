@@ -461,7 +461,7 @@ def pmset_line() -> str:
     return subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True).stdout.strip()
 
 
-def power_probe(platform: str) -> Callable[[], bool]:
+def power_probe(platform: str) -> Callable[[], tuple[bool, str]]:
     """The project's power gate: the Mac runs only on AC (`pmset -g batt`); Linux always may."""
     if platform != "mac":
         return lambda: (True, "")
@@ -496,8 +496,8 @@ def head() -> tuple[str, bool]:
 
 # ------------------------------------------------------------------------------------------------ the checker gate
 def game_checker(mode: str, smoke_out: str | None, shadow_out: str | None = None, platform: str | None = None):
-    """The per-game gate: round31_check.game_check against the world record (shadow: coverage failures too); pilot
-    smoke pairs: stop 7 against the smoke record; pilot replays of shadow games: the F6 trace overlap."""
+    """The per-game gate: round31_check.game_check against the world record, stops and F3(c) coverage in every mode
+    (gate_failures); pilot smoke pairs: stop 7 against the smoke record; pilot replays of shadow games: the F6 trace overlap."""
     import round30_check as r30
     import round31_check as C
     import round31_lists as R
@@ -747,7 +747,7 @@ def launch(mode: str, out: Path, platform: str, workers: int, hours: float | Non
     cells = cells_for(mode)
     deadline = None if hours is None else hours * 3600.0
 
-    def log(e: dict) -> None:   # a cell opening's entry holds the gating sample itself ("sample", the pmset line)
+    def log(e: dict) -> None:
         plog.append(e)
         (out / "power_log.json").write_text(json.dumps(plog, indent=1))
     env = {"ROUND31_ADMISSION": json.dumps(adm), **({CAPTURE_BASE: str(out / "captures")} if mode == "shadow" else {})}

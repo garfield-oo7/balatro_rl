@@ -203,7 +203,7 @@ def prefix_failures(lab: str, ref: dict, rep: dict, fill: bool) -> tuple[list[st
     if int(term["step"]) != cut:
         return [f"{lab}: the first LD action at step {cut} is not the archived terminal candidate's {term['step']}"], []
     if bad := step_failures(lab, ref, rep, fill):
-        return bad, []                                # no step-cut comparison without valid steps on both sides
+        return bad, []
     b_ref, b_rep = blind_at(ref, cut), blind_at(rep, cut)
     last = (ref.get("blinds") or [None])[-1]
     if b_ref is None or b_ref is not last or b_ref.get("outcome") != "lost" or int(b_ref["end_step"]) != cut + 1:
@@ -559,7 +559,7 @@ def game_check(key: tuple[int, int], ref: dict, rep: dict | None, fill: bool, ki
     if check_identity:
         stops[2] += identity_failures(lab, key[0], rep, SHADOW if mode == "shadow" else ACT)
         stops[2] += record_binding_failures(lab, rep, SHADOW if mode == "shadow" else ACT, platform)
-    stops[2] += trace_failures(lab, rep)              # the step trace is complete (F6 overlap and the repeat read it)
+    stops[2] += trace_failures(lab, rep)              # F6 overlap and the stop-7 repeat read the trace
     stops[2] += ao_failures(lab, rep)
     if cut is None:
         stops[2] += end_to_end_failures(lab, ref, rep, fill)
