@@ -146,10 +146,40 @@ def same_engine_mask(a, b) -> bool:
     return type(a) is type(b) and _same(vars(a), vars(b))
 
 
+class _FreshBase:
+    """The CompatGymEnv layer as RunWrapper reads it, over a fresh table: the table prefix as the base mask."""
+
+    def __init__(self, ce, table: list, n: int) -> None:
+        self._action_table, self._inner, self._n = table, ce._inner, n  # noqa: SLF001
+
+    def action_masks(self) -> np.ndarray:
+        m = np.zeros(self._n, dtype=bool)
+        m[:min(len(self._action_table), self._n)] = True
+        return m
+
+
+class _Reference:
+    """RunWrapper's own attributes, with `env` replaced by `_FreshBase` (RunWrapper.action_masks runs unchanged)."""
+
+    def __init__(self, rw, base: _FreshBase) -> None:
+        self.__dict__["_rw"], self.__dict__["env"] = rw, base
+
+    def __getattr__(self, name):
+        return getattr(self.__dict__["_rw"], name)
+
+
+def reference_policy_mask(rw, table: list) -> np.ndarray:
+    """The flat policy mask a fresh enumeration gives at the policy layer (A1.9, review r1 finding 3): the table prefix
+    with RunWrapper's restrictions (idle types, forced card, Bell guard, shop08 swaps) applied by RunWrapper's own
+    `action_masks`. Every wrapper above RunWrapper passes the mask through."""
+    n = int(rw.action_space.n)
+    return np.asarray(type(rw).action_masks(_Reference(rw, _FreshBase(compat_env_of(rw), table, n))))
+
+
 def d6_failures(env, rw) -> list[str]:
     """D6 (A1.1, A1.9): after the reroll step the live table equals an isolated fresh enumeration with no type-21
-    entry, the step's engine mask equals a fresh engine mask from the same game, the flat policy mask has no legal
-    index past the table, and the table generator's state is unchanged by the check."""
+    entry, the step's engine mask equals a fresh engine mask from the same game, the flat policy mask equals the
+    reference built at the policy layer from that enumeration, and the table generator's state is unchanged."""
     ce = compat_env_of(rw)
     bad = []
     st0 = repr(ce._np_rng.bit_generator.state)  # noqa: SLF001
@@ -162,8 +192,8 @@ def d6_failures(env, rw) -> list[str]:
     if not same_engine_mask(ce.last_mask, engine_mask_now(ce.live_game)):
         bad.append("the step's engine mask differs from a fresh engine mask")
     flat = np.asarray(env.action_masks())
-    if flat[len(live):].any():
-        bad.append("the flat mask allows an index past the table")
+    if not np.array_equal(flat, reference_policy_mask(rw, isolated_enumeration(ce))):
+        bad.append("the policy mask differs from a reference built from a fresh enumeration")
     if repr(ce._np_rng.bit_generator.state) != st0:  # noqa: SLF001
         bad.append("the check moved the table generator")
     return bad
@@ -183,12 +213,14 @@ def snapshot_obs(obs: dict) -> dict[str, np.ndarray]:
 
 D7B_FIXED_GLOBAL = (*range(6, 10), 18, *range(122, 133))    # unchanged by assertion (A1.2 D7b)
 D7B_DEBIT_GLOBAL = (12, 229, 233)                           # dollars, interest, money above the interest floor
+D7B_JOKER_VALUE = (10, 11, 12, 13)                          # joker row: mult, x_mult, chips, extra (observation.rs:955-961)
 
 
 def d7b_diff(before: dict, after: dict) -> tuple[list[str], list[str]]:
     """(fixed-field failures, other differences) between the observations at the same boundary before and after the
     reroll step (A1.2 D7b): every key and field equal except fields that follow from the $10 debit (`global` 12, 229,
-    233 and joker rows); the fixed fields must be equal; any other difference is listed for the report."""
+    233 and the joker value columns 10-13); the fixed fields must be equal; any other difference (a joker's identity,
+    cost, edition, stickers or position included) is listed for the report."""
     fixed, other = [], []
     if set(before) != set(after):
         return [f"observation keys differ: {sorted(set(before) ^ set(after))}"], []
@@ -206,8 +238,9 @@ def d7b_diff(before: dict, after: dict) -> tuple[list[str], list[str]]:
                     fixed.append(f"global[{i}] changed")
                 elif i not in D7B_DEBIT_GLOBAL:
                     other.append(f"global[{i}]")
-        elif k == "joker":
-            continue                                        # cash-scaling jokers' value columns follow the debit
+        elif k == "joker":                                # cash-scaling jokers' value columns follow the debit
+            cols = a.shape[-1]
+            other += [f"joker[{i // cols}][{i % cols}]" for i in diff.tolist() if i % cols not in D7B_JOKER_VALUE]
         else:
             fixed.append(f"{k}: {len(diff)} values changed")
     return fixed, other
