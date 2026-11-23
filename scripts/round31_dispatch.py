@@ -18,8 +18,10 @@ sha256, window, active seconds and check result, the pauses, the power log and t
 
 Usage:
   python scripts/round31_dispatch.py run {shadow,smoke,pilot} --out OUT --platform {mac,linux} [--workers 12]
-      [--hours 8.0] [--smoke-out SMOKE_OUT] [--shadow-out SHADOW_OUT]
+      [--hours 8.0] [--smoke-out SMOKE_OUT] [--shadow-out SHADOW_OUT] [--linux-amendment FILE]
+      [--f8-receipt RECEIPT --f8-receipt-sha256 SHA]    # pilot: F8's PASS receipt; Mac W = 12, 8.0 h
   python scripts/round31_dispatch.py merge OUT        # OUT/panel/: one panel for ao_check.py and finalize_panel.py
+  python scripts/round31_dispatch.py f8 --smoke-out SMOKE_OUT --shadow-out SHADOW_OUT --out RECEIPT   # F8's receipt
   python scripts/round31_dispatch.py f5 SHADOW_OUT/captures --out FILE --platform mac [--draws 16|8]   # F5 timings
 """
 from __future__ import annotations
@@ -43,6 +45,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 ACT, SHADOW = "LHF2RR78LDAOa4", "LHF2RR78LDsAOa4"
 LIST_DIR = ROOT / "notes" / "decisions" / "rust_port" / "round31" / "lists"
 PILOT_HOURS = 8.0
+MAC_WORKERS = 12                  # F8 and Stage P on the Mac (plan F8, section 4; amendment A1 item 2)
+F8_TOOL = "round31_dispatch f8"
+F8_F, F8_S, F8_SLOTS, F8_SCREEN_H, F8_START_H = 1.42, 155686.0, 43200.0, 0.25, 7.0   # plan F8: R = f r S / 43,200 + 0.25
+AMEND_DIR = ROOT / "notes" / "decisions" / "rust_port" / "round31"
 CAPTURE_BASE = "ROUND31_CAPTURE_BASE"
 F5_N, F5_LIMIT = 100, 10.0
 D_SHADOW = 16                     # ld_rule.D at the shadow run: a capture written before captures recorded their D
@@ -485,6 +491,11 @@ def game_checker(mode: str, smoke_out: str | None, shadow_out: str | None = None
     cls = R.classify(W)
     smoke = accepted(Path(smoke_out))[0] if smoke_out else {}
     shadow = accepted(Path(shadow_out))[0] if shadow_out and mode != "shadow" else {}
+    if mode == "pilot":                               # every reference record, or a repeat or overlap would be skipped
+        bad = reference_set_failures("smoke", smoke, [(int(a.split("_s")[1][0]), d) for a, d in read_list("smoke")]) + \
+            reference_set_failures("shadow", shadow, [(int(a.split("_s")[1][0]), d) for a, d in read_list("shadow")])
+        if bad:
+            raise SystemExit("; ".join(bad))
 
     def check(job: Job, res: Result, data: bytes) -> list[str]:
         g = json.loads(data)
@@ -517,6 +528,132 @@ def stop_of_error(err: str) -> int:
     return 9 if err.startswith(("AssertionError: ", "LDLeak: ")) and any(m in err for m in STOP9_ERRORS) else 8
 
 
+def reference_set_failures(name: str, games: dict, keys: list[tuple[int, int]]) -> list[str]:
+    """The pilot's reference set (the checked smoke or shadow run) holds an accepted record for every listed game."""
+    miss = [k for k in keys if k not in games]
+    return [f"the {name} run has no accepted record for {len(miss)} of its {len(keys)} games ({miss[:3]})"] if miss else []
+
+
+def launch_shape_failures(mode: str, platform: str, workers: int, hours: float | None, amendment: Path | None,
+                          committed: Callable[[Path], bool] | None = None) -> list[str]:
+    """F8 and Stage P launch on the Mac at W = 12, the pilot with the 8.0 h cap (plan F8, section 4); a Linux smoke or
+    pilot only under a frozen launch amendment naming the launch (`amendment_failures`). The shadow may run anywhere."""
+    if mode == "shadow":
+        return []
+    if platform == "linux":
+        if amendment is None:
+            return [f"a Linux {mode} needs a frozen launch amendment (plan section 4, Machine)"]
+        return amendment_failures(amendment, mode, workers, hours, committed=committed or git_committed)
+    bad = [] if workers == MAC_WORKERS else [f"the Mac {mode} runs at W = {MAC_WORKERS}, not {workers}"]
+    if mode == "pilot" and hours != PILOT_HOURS:
+        bad.append(f"the pilot's hard cap is {PILOT_HOURS} active hours, not {hours}")
+    return bad
+
+
+def git_committed(path: Path) -> bool:
+    """`path` is tracked and unmodified at HEAD."""
+    rel = str(Path(path).resolve().relative_to(ROOT))
+    tracked = subprocess.run(["git", "ls-files", "--error-unmatch", rel], cwd=ROOT, capture_output=True).returncode == 0
+    clean = not subprocess.run(["git", "status", "--porcelain", "--", rel], cwd=ROOT, capture_output=True,
+                               text=True).stdout.strip()
+    return tracked and clean
+
+
+def amendment_failures(path: Path, mode: str, workers: int, hours: float | None,
+                       committed: Callable[[Path], bool] = git_committed) -> list[str]:
+    """A frozen Linux launch amendment: committed and clean, marked FROZEN, with the line
+    `launch: <mode> linux workers=<W> hours=<H or ->` equal to this launch."""
+    p = Path(path)
+    if not p.is_file():
+        return [f"launch amendment {p}: no such file"]
+    text = p.read_text()
+    want = f"launch: {mode} linux workers={workers} hours={'-' if hours is None else hours}"
+    bad = [] if committed(p) else [f"launch amendment {p} is not committed and clean"]
+    if "FROZEN" not in text:
+        bad.append(f"launch amendment {p} is not marked FROZEN")
+    if want not in text.splitlines():
+        bad.append(f"launch amendment {p} does not name this launch ({want!r})")
+    return bad
+
+
+def timing_failures(r: dict) -> list[str]:
+    """A record's timing is complete: a finite play window and pause-corrected active seconds inside it."""
+    t0, t1, a = r.get("t0"), r.get("t1"), r.get("active")
+    nums = all(isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and abs(x) != float("inf")
+               for x in (t0, t1, a))
+    if not nums or not (0 < a <= t1 - t0 + 1e-9):
+        return [f"copy {r.get('copy')} deal {r.get('deal')}: incomplete timing (t0 {t0}, t1 {t1}, active {a})"]
+    return []
+
+
+def f8_receipt(smoke: dict, shadow: dict, arch: dict, head: str, ld: dict) -> dict:
+    """F8's reprice (plan F8, code review r1 item 6): r = the smoke's pause-corrected active worker-seconds over the
+    archived seconds of the same 36 games; R = f r S / 43,200 + 0.25 with the frozen f = 1.42 and S = 155,686 s. The
+    receipt is PASS only for the checked, complete 36-game smoke set (the manifest complete, every game accepted and
+    passing the applicable pilot stops, complete timing, every pause closed) at this head and LD config, on the Mac at
+    W = 12 (or under its Linux launch amendment), with the complete F6 shadow set checked, and R <= 7.0; STOP when R
+    is above 7.0 ("adopt nothing"); INVALID on any failed input. `smoke`: {"manifest", "records" (accepted ledger
+    records), "keys", "status" (round31_check on the smoke set), "ld" (each record's ld identity block)}; `shadow`:
+    {"manifest", "keys", "accepted", "status"}; `arch`: {(copy, deal): archived checkpoint seconds}."""
+    m, bad = smoke["manifest"], []
+    if m.get("mode") != "smoke" or not m.get("complete") or m.get("closed") != "complete":
+        bad.append(f"the smoke run is not complete (mode {m.get('mode')}, closed {m.get('closed')})")
+    if m.get("head") != head:
+        bad.append(f"the smoke ran at {m.get('head')}, not this head {head}")
+    if m.get("platform") != "mac" and not m.get("linux_amendment_sha256"):
+        bad.append(f"the smoke ran on {m.get('platform')} without a Linux launch amendment")
+    if m.get("platform") == "mac" and m.get("workers") != MAC_WORKERS:
+        bad.append(f"the smoke ran at W = {m.get('workers')}, not {MAC_WORKERS}")
+    if any(p[1] is None for p in m.get("pauses") or []):
+        bad.append("the smoke manifest has an open pause interval")
+    recs = {(r["copy"], r["deal"]): r for r in smoke["records"] if r.get("status") == "pass"}
+    if sorted(recs) != sorted(smoke["keys"]) or len(smoke["keys"]) != 36:
+        bad.append(f"{len(recs)} accepted smoke records for the {len(smoke['keys'])} listed (36 required)")
+    for r in recs.values():
+        bad += timing_failures(r)
+    if smoke.get("status") != "PASS":
+        bad.append(f"the smoke set fails the applicable pilot stops ({smoke.get('status')})")
+    if any(x != ld for x in smoke.get("ld") or [None]):
+        bad.append("a smoke record's LD config is not this head's")
+    sm = shadow["manifest"]
+    if sm.get("mode") != "shadow" or not sm.get("complete") or sorted(shadow["accepted"]) != sorted(shadow["keys"]) \
+            or shadow.get("status") != "PASS":
+        bad.append(f"the F6 shadow set is not complete and passing ({len(shadow['accepted'])} of {len(shadow['keys'])}"
+                   f" accepted, {shadow.get('status')})")
+    if missing := [k for k in smoke["keys"] if k not in arch]:
+        bad.append(f"no archived seconds for {missing[:3]}")
+    act = sum(float(r["active"]) for r in recs.values()) if not bad else None
+    den = sum(arch[k] for k in smoke["keys"]) if not bad else None
+    r_ = act / den if not bad else None
+    R = F8_F * r_ * F8_S / F8_SLOTS + F8_SCREEN_H if not bad else None
+    status = "INVALID" if bad else ("PASS" if R <= F8_START_H else "STOP")
+    return {"tool": F8_TOOL, "gate": "f8", "status": status, "failures": bad, "r": r_, "R": R,
+            "active_worker_seconds": act, "archived_seconds": den, "f": F8_F, "S": F8_S, "start_gate_hours": F8_START_H,
+            "binds": {"build_head": head, "ld": ld, "platform": m.get("platform"), "workers": m.get("workers"),
+                      "pilot_hours": PILOT_HOURS, "linux_amendment_sha256": m.get("linux_amendment_sha256")}}
+
+
+def pilot_gate_failures(raw: bytes, sha: str, head: str, ld: dict, platform: str, workers: int, hours: float | None,
+                        smoke_sha: str, shadow_sha: str, amendment_sha: str | None) -> list[str]:
+    """The pilot launcher's F8 gate: a PASS receipt whose bytes hash to the logged sha256, at this head and LD config,
+    for these smoke and shadow outputs (their manifests' sha256), on the receipt's platform at its worker count, the
+    Mac with W = 12 and the 8.0 h cap (a Linux pilot under the receipt's launch amendment)."""
+    if hashlib.sha256(raw).hexdigest() != sha:
+        return ["the F8 receipt's bytes are not the logged sha256"]
+    doc = json.loads(raw)
+    b, bad = doc.get("binds") or {}, []
+    if doc.get("tool") != F8_TOOL or doc.get("status") != "PASS":
+        bad.append(f"the F8 receipt is not a PASS (tool {doc.get('tool')!r}, status {doc.get('status')!r})")
+    for k, v in (("build_head", head), ("ld", ld), ("platform", platform), ("workers", workers),
+                 ("smoke_manifest_sha256", smoke_sha), ("shadow_manifest_sha256", shadow_sha),
+                 ("linux_amendment_sha256", amendment_sha)):
+        if b.get(k) != v:
+            bad.append(f"the F8 receipt binds {k} {b.get(k)!r}, this launch has {v!r}")
+    if platform == "mac" and (workers != MAC_WORKERS or hours != PILOT_HOURS):
+        bad.append(f"the Mac pilot runs at W = {MAC_WORKERS} with the {PILOT_HOURS} h cap")
+    return bad
+
+
 def accepted(out: Path) -> tuple[dict, dict]:
     """A run's games as its ledger accepted them (code review r1 item 4): ({(copy, deal): game} for every record with
     status "pass", its file re-read and verified against the sha256 the dispatcher took of the bytes it checked;
@@ -544,8 +681,13 @@ def accepted(out: Path) -> tuple[dict, dict]:
     return games, failed
 
 
+def sha256_of(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
 def launch(mode: str, out: Path, platform: str, workers: int, hours: float | None, smoke_out: str | None,
-           shadow_out: str | None = None) -> int:
+           shadow_out: str | None = None, amendment: Path | None = None, receipt: Path | None = None,
+           receipt_sha: str | None = None) -> int:
     h, dirty = head()
     if dirty:
         raise SystemExit("the worktree has uncommitted changes: a Round 31 run plays a committed head only")
@@ -553,6 +695,17 @@ def launch(mode: str, out: Path, platform: str, workers: int, hours: float | Non
         raise SystemExit(f"{out} is not empty: every run gets a new --out")
     if bad := host_failures(platform):
         raise SystemExit("; ".join(bad))
+    if bad := launch_shape_failures(mode, platform, workers, hours, amendment):
+        raise SystemExit("; ".join(bad))
+    amend_sha = sha256_of(amendment) if amendment is not None and platform == "linux" else None
+    if mode == "pilot":                                # F8's receipt gates Stage P (plan F8; code review r1 item 6)
+        import ld_rule
+        if not (smoke_out and shadow_out and receipt and receipt_sha):
+            raise SystemExit("the pilot needs --smoke-out, --shadow-out, --f8-receipt and --f8-receipt-sha256")
+        if bad := pilot_gate_failures(Path(receipt).read_bytes(), receipt_sha, h, ld_rule.config(True), platform,
+                                      workers, hours, sha256_of(Path(smoke_out) / "manifest.json"),
+                                      sha256_of(Path(shadow_out) / "manifest.json"), amend_sha):
+            raise SystemExit("; ".join(bad))
     power = power_probe(platform)
     plog: list[dict] = []
     if platform == "mac":
@@ -586,6 +739,7 @@ def launch(mode: str, out: Path, platform: str, workers: int, hours: float | Non
     finally:
         runner.close()
         man = {"mode": mode, "head": h, "platform": platform, "workers": workers, "deadline_hours": hours,
+               "linux_amendment_sha256": amend_sha, "f8_receipt_sha256": receipt_sha if mode == "pilot" else None,
                "lists": {x["name"]: x["sha256"] for x in adm["lists"]},
                "arm": sorted({j.arm for _, js in cells for j in js}), "power_log": plog, **summary}
         (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True, default=str))
@@ -740,6 +894,49 @@ def f5(captures: Path, out: Path, platform: str, draws: int, n: int = F5_N) -> i
     return 0 if doc["pass"] and not doc["mismatches"] else 1
 
 
+def f8(smoke_out: Path, shadow_out: Path, out: Path) -> int:
+    """F8's receipt (`f8_receipt`) from the smoke and shadow run folders, read through their accepted ledgers: the
+    smoke set checked by the applicable pilot stops (round31_check pilot mode, no repeat), the shadow set by F6
+    (round31_check shadow mode), the archived Mac checkpoint seconds validated by round30_check.archive_c (and S
+    re-summed over the 1,245 trigger games). Writes the receipt and prints its sha256 for the pilot launch."""
+    import ld_rule
+    import round30_check as r30
+    import round31_check as C
+    import round31_lists as R
+    h, dirty = head()
+    if dirty:
+        raise SystemExit("the worktree has uncommitted changes: F8's receipt binds a committed head")
+    W, prov = r30.world()
+    cls = R.classify(W)
+    by, bad = r30.archive_c(W, prov, {k: {"offered": prov[k] == "played"} for k in W}, r30.ARCHIVE)
+    if bad:
+        raise SystemExit(f"F8: archived checkpoint seconds: {bad[:3]}")
+    arch = {(k, d): s for (k, _, d), s in by["by"].items()}
+    S = sum(arch[k] for k, v in cls.items() if v["kind"] == "trigger")
+    if round(S) != F8_S:
+        raise SystemExit(f"F8: the 1,245 trigger games' archived seconds sum to {S:.1f}, not the plan's {F8_S:.0f}")
+    keys = lambda n: [(int(a.split("_s")[1][0]), d) for a, d in read_list(n)]  # noqa: E731
+    sg, sf = accepted(smoke_out)
+    wg, wf = accepted(shadow_out)
+    led = [json.loads(x) for x in (smoke_out / "ledger.jsonl").read_text().splitlines() if x.strip()]
+    smoke = {"manifest": json.loads((smoke_out / "manifest.json").read_text()), "keys": keys("smoke"),
+             "records": [r for r in led if r["status"] == "pass"],
+             "status": C.check_run(sg, "pilot", W, prov, lists={"smoke": keys("smoke")}, failed=sf)["status"],
+             "ld": [(g.get("identity") or {}).get("ld") for g in sg.values()]}
+    shadow = {"manifest": json.loads((shadow_out / "manifest.json").read_text()), "keys": keys("shadow"),
+              "accepted": list(wg), "status": C.check_run(wg, "shadow", W, prov, failed=wf)["status"]}
+    doc = f8_receipt(smoke, shadow, arch, h, ld_rule.config(True))
+    doc["binds"].update(smoke_manifest_sha256=sha256_of(smoke_out / "manifest.json"),
+                        shadow_manifest_sha256=sha256_of(shadow_out / "manifest.json"),
+                        smoke_ledger_sha256=sha256_of(smoke_out / "ledger.jsonl"),
+                        shadow_ledger_sha256=sha256_of(shadow_out / "ledger.jsonl"))
+    doc["S_resummed"] = S
+    Path(out).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+    print(json.dumps({"status": doc["status"], "R": doc["R"], "r": doc["r"], "receipt_sha256": sha256_of(out),
+                      "failures": doc["failures"][:3]}))
+    return 0 if doc["status"] == "PASS" else 1
+
+
 def merge(out: Path) -> int:
     """One panel from a run's per-game records (plan section 4, cap paragraph): OUT/panel/ with results.json (one job
     per copy, every stream of the arm), ckpt/<agent>_<arm>.jsonl (the record lines copied in list order) and a
@@ -819,16 +1016,25 @@ def main(argv=None) -> int:
     r.add_argument("--hours", type=float, default=None, help="hard deadline in active hours (pilot: 8.0)")
     r.add_argument("--smoke-out", default=None)
     r.add_argument("--shadow-out", default=None, help="pilot: the shadow run's out, for the F6 trace overlap")
+    r.add_argument("--linux-amendment", default=None, help="a Linux smoke or pilot: the frozen launch amendment")
+    r.add_argument("--f8-receipt", default=None, help="pilot: F8's PASS receipt (round31_dispatch.py f8)")
+    r.add_argument("--f8-receipt-sha256", default=None, help="pilot: the receipt's logged sha256")
     f = sub.add_parser("f5")
     f.add_argument("captures")
     f.add_argument("--out", required=True)
     f.add_argument("--platform", choices=("mac", "linux"), required=True)
     f.add_argument("--draws", type=int, default=16, choices=(16, 8))
+    e = sub.add_parser("f8")
+    e.add_argument("--smoke-out", required=True)
+    e.add_argument("--shadow-out", required=True)
+    e.add_argument("--out", required=True)
     m = sub.add_parser("merge")
     m.add_argument("out")
     a = ap.parse_args(argv)
     if a.cmd == "merge":
         return merge(Path(a.out))
+    if a.cmd == "f8":
+        return f8(Path(a.smoke_out), Path(a.shadow_out), Path(a.out))
     if a.cmd == "f5":
         return f5(Path(a.captures), Path(a.out), a.platform, a.draws)
     if a.cmd == "worker":
@@ -836,7 +1042,9 @@ def main(argv=None) -> int:
     if a.cmd == "f5worker":
         return f5_worker_main()
     hours = a.hours if a.hours is not None else (PILOT_HOURS if a.mode == "pilot" else None)
-    return launch(a.mode, Path(a.out), a.platform, a.workers, hours, a.smoke_out, a.shadow_out)
+    return launch(a.mode, Path(a.out), a.platform, a.workers, hours, a.smoke_out, a.shadow_out,
+                  Path(a.linux_amendment) if a.linux_amendment else None,
+                  Path(a.f8_receipt) if a.f8_receipt else None, a.f8_receipt_sha256)
 
 
 if __name__ == "__main__":

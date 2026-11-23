@@ -529,10 +529,29 @@ def game_check(key: tuple[int, int], ref: dict, rep: dict | None, fill: bool, ki
             "blinds": ra[0] - rb[0], "wins": ra[1] - rb[1]}
 
 
+def trace_failures(lab: str, g: dict) -> list[str]:
+    """The per-step trace is present and complete: one [step, action, state hash] entry per engine step, steps 0..n-1
+    in order (scripted shop steps included, with their engine step), an integer action and a string hash each, and as
+    many entries as the row's engine steps."""
+    t = g.get("trace")
+    if not isinstance(t, list) or not t:
+        return [f"{lab}: no step trace"]
+    ok = all(isinstance(x, (list, tuple)) and len(x) == 3 and r29.is_int(x[0]) and r29.is_int(x[1])
+             and isinstance(x[2], str) for x in t)
+    if not ok or [x[0] for x in t] != list(range(len(t))):
+        return [f"{lab}: the step trace is not one entry per engine step 0..{len(t) - 1}"]
+    n = (g.get("row") or {}).get("engine_steps")
+    if n is not None and n != len(t):
+        return [f"{lab}: {len(t)} trace entries for {n} engine steps"]
+    return []
+
+
 def repeat_failures(lab: str, a: dict, b: dict) -> list[str]:
-    """Stop 7 (smoke to pilot): LD rows, chosen and executed actions, state hashes (trace) and outcomes repeat exactly,
-    timing stripped."""
-    bad = []
+    """Stop 7 (smoke to pilot): both traces present and complete first; then LD rows, chosen and executed actions,
+    state hashes (trace) and outcomes repeat exactly, timing stripped."""
+    bad = trace_failures(f"{lab} (smoke)", a) + trace_failures(f"{lab} (replay)", b)
+    if bad:
+        return bad
     _same(lab, "ld_log rows", a.get("ld_log", []), b.get("ld_log", []), bad)
     if canonical(a.get("trace")) != canonical(b.get("trace")):
         bad.append(f"{lab}: step traces (actions, state hashes) differ")

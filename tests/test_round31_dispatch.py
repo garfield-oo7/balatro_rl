@@ -425,7 +425,7 @@ def test_f5_invocation_runs_under_power_supervision():
 
 
 # ------------------------------------------------------------------------------------------------ fix round 1, item 6
-def f8_inputs(n=36, active=150.0, arch=100.0):
+def f8_inputs(n=36, active=110.0, arch=100.0):
     keys = [(1 + i % 3, 980000 + i) for i in range(n)]
     recs = [{"copy": k, "deal": d, "status": "pass", "t0": 10.0 * i, "t1": 10.0 * i + active, "active": active,
              "sha256": "x"} for i, (k, d) in enumerate(keys)]
@@ -443,10 +443,10 @@ def test_f8_receipt_computes_r_and_r_by_the_plan_and_binds_its_inputs():
     at R <= 7.0, and binds the smoke's head, LD config, platform, workers and the shadow set."""
     smoke, shadow, arch = f8_inputs()
     doc = D.f8_receipt(smoke, shadow, arch, head="H", ld={"draws": 16})
-    assert doc["status"] == "PASS" and doc["r"] == 1.5 and doc["failures"] == []
-    assert abs(doc["R"] - (1.42 * 1.5 * 155686 / 43200 + 0.25)) < 1e-9 and doc["binds"]["workers"] == 12
+    assert doc["status"] == "PASS" and abs(doc["r"] - 1.1) < 1e-12 and doc["failures"] == []
+    assert abs(doc["R"] - (1.42 * 1.1 * 155686 / 43200 + 0.25)) < 1e-9 and doc["binds"]["workers"] == 12
     assert doc["binds"]["build_head"] == "H" and doc["binds"]["ld"] == {"draws": 16} and doc["start_gate_hours"] == 7.0
-    slow, _, _ = f8_inputs(active=300.0)
+    slow, _, _ = f8_inputs(active=150.0)                # R = 7.93 h
     assert D.f8_receipt(slow, shadow, arch, head="H", ld={"draws": 16})["status"] == "STOP"     # R > 7.0
 
 
