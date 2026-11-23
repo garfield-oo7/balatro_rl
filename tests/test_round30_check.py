@@ -812,6 +812,86 @@ def test_stage_a_timing_gate_before_sizing(tmp_path, monkeypatch, ref_world):
 
 
 # ------------------------------------------------------------------------------------------------ 7.6 (ii) end to end
+def amendment(tmp_path, pp: Path, n_off: int, inputs: dict, offers, name: str = "amendment.json"):
+    """A dated 7.6 (ii) amendment binding the pending record `pp` and the second block's evidence (synthetic files: an
+    F1 list offering Director's Cut at Ante 2 on the deals `offers` picks, a boss list, a two-machine block check), with
+    the exact schedule's body hash, M and T when the schedule exists."""
+    import round30_schedule as rs30
+    l2 = tmp_path / f"{name}.f1.tsv"
+    l2.write_text("deal\tante\tengine\treplica\tagree\n" + "".join(
+        f"{d}\t{a}\t{v}\t{v}\t1\n" for d in C.BLOCK_2 for a in range(1, 9)
+        for v in [dcr.DC if (offers(d) and a == 2) else "v_hone"]))
+    b2 = tmp_path / f"{name}.boss.tsv"
+    b2.write_text("deal\tante\tboss\tgated\n" + "".join(f"{d}\t{a}\t{VESSEL if a == 8 else 'bl_hook'}\t0\n"
+                                                       for d in C.BLOCK_2 for a in range(1, 9)))
+    bc = tmp_path / f"{name}.block.json"
+    bc.write_text(json.dumps({"block": "953000-955999", "verdict": "PASS", "scans": {"linux": {}, "mac": {}}}))
+    doc = {"tool": rsp.ROUND30_AMENDMENT_TOOL, "N_off": n_off, "sizing_sha256": sha(pp), "logged": "2026-11-24",
+           "f1_list": str(l2), "f1_list_sha256": sha(l2), "boss_list": str(b2), "boss_list_sha256": sha(b2),
+           "block_check": str(bc), "block_check_sha256": sha(bc)}
+    try:
+        rows = rs30.chunk_rows(n_off, C.f1_list(C.F1_B), rs30.f1_rows(l2))
+        m = sum(len(r["screen"]) for r in rows)
+        doc.update(schedule_sha256=rs30.body_sha256(rows), M=m, T=rs30.hours(n_off, m, inputs))
+    except C.Refused:
+        doc.update(schedule_sha256="", M=None, T=None)
+    am = tmp_path / name
+    am.write_text(json.dumps(doc))
+    return am, l2
+
+
+def pending_record(tmp_path, s_a: float, inputs: dict) -> tuple[Path, dict]:
+    nz = C.n_sized(s_a)
+    pend = {"tool": rsp.ROUND30_SIZING_TOOL, "status": "PASS", "go": False, "build_head": H, "region": "pending",
+            "N_off": None, "stop_rules": {"S1": False, "S2": False, "S3": False}, **nz, "inputs": inputs,
+            "R_c": {"1": 13, "2": 13, "3": 25}, "offered_deals_A": 386}
+    pp = tmp_path / f"pending_{s_a}.json"
+    pp.write_text(json.dumps(pend))
+    return pp, nz
+
+
+def test_failed_second_block_checks_record_s3(tmp_path, monkeypatch):
+    """Review r1 finding 5 (7.6 (ii)): the sizing step recomputes the second block's checks from the amendment's own
+    evidence; a block offering under 25% (231 of 3,000 deals at N_off 1,250) or too few deals records S3 and a stop
+    region instead of a council record or an exception."""
+    monkeypatch.setattr(r29, "resolve", lambda p: Path(p))
+    fast = dict(c=60.0, c0=40.0, t=70.0, u=60.0, q_buy=1.38, q_skip=0.05, f=1.42)
+    pp, nz = pending_record(tmp_path, 0.11, fast)
+    assert nz["N_sized"] == 1250
+    for name, offers in (("low_share.json", lambda d: d < 953231), ("too_few.json", lambda d: d < 953020)):
+        am, l2 = amendment(tmp_path, pp, 1250, fast, offers, name)
+        fin = tmp_path / f"sizing_{name}"
+        assert C.main(["sizing", "--pending", str(pp), "--pending-sha256", sha(pp), "--list2", str(l2), "--build-head",
+                       H, "--amendment", str(am), "--amendment-sha256", sha(am), "--out", str(fin)]) == 0
+        sz = json.loads(fin.read_text())
+        assert sz["region"] == "stop" and sz["stop_rules"]["S3"] is True and sz["go"] is False and sz["N_off"] is None
+        assert sz["two_block_failures"]
+
+
+def test_stage_b_precheck_rebuilds_the_exact_schedule(tmp_path, monkeypatch):
+    """Review r1 finding 5: a schedule with the right sizing hash and offered count but a substituted deal outside the
+    first 400 offered deals (correctly hashed) is refused at the launch boundary, before any game (a file test)."""
+    szp = tmp_path / "sizing.json"
+    szp.write_text(json.dumps(sizing_doc()))
+    L = C.f1_list(C.F1_B)
+    rows = C.chunk_rows(400, L, None)
+    late = C.offered_list(C.BLOCK_B, L)[500]
+    rows[0]["offered"] = sorted(rows[0]["offered"][1:] + [late])
+    sched = tmp_path / "chunks.tsv"
+    sched.write_text(C.schedule_text(rows, ["mac"], sha(szp), "", 400))
+    lst = tmp_path / "control.txt"
+    lst.write_text("".join(f"{ag} {d}\n" for ag in rsp.ROUND30_AGENTS for d in sorted(rows[0]["offered"] +
+                                                                                     rows[0]["screen"])))
+    monkeypatch.setattr(rsp, "round28_machine", lambda: "mac")
+    monkeypatch.delenv(rss.ROUND30_ADMISSION_ENV, raising=False)
+    x = NS(agents=list(rsp.ROUND30_AGENTS), arms=[C.CTRL], out=str(tmp_path / "o"), round30_head=H,
+           round30_production="B", lh_deal_list=str(lst), list_sha256=sha(lst), round30_sizing=str(szp),
+           round30_sizing_sha256=sha(szp), round30_schedule=str(sched), round30_schedule_sha256=sha(sched))
+    with pytest.raises(SystemExit, match="schedule"):
+        rsp.round30_precheck(x)
+    assert rss.ROUND30_ADMISSION_ENV not in __import__("os").environ
+
+
 def test_two_block_path_pending_amendment_sizing_schedule_and_the_b_precheck(tmp_path, monkeypatch):
     """A pending record (1,220 < N_sized <= 2,440), a dated amendment binding it and a (synthetic) second F1 list, the
     `sizing` step to a council record, the two-block schedule, b_context with the council's confirmation, and
@@ -830,13 +910,7 @@ def test_two_block_path_pending_amendment_sizing_schedule_and_the_b_precheck(tmp
     pp.write_text(json.dumps(pend))
     with pytest.raises(SystemExit):
         rsp.round30_n_off(pend, H)
-    l2 = tmp_path / "voucher_list_953000_955999.tsv"
-    l2.write_text("deal\tante\tengine\treplica\tagree\n" + "".join(
-        f"{d}\t{a}\t{dcr.DC if (d % 3 == 0 and a == 2) else 'v_hone'}\t{dcr.DC if (d % 3 == 0 and a == 2) else 'v_hone'}"
-        f"\t1\n" for d in C.BLOCK_2 for a in range(1, 9)))
-    am = tmp_path / "amendment.json"
-    am.write_text(json.dumps({"tool": rsp.ROUND30_AMENDMENT_TOOL, "N_off": nz["N_sized"], "sizing_sha256": sha(pp),
-                              "logged": "2026-11-24", "f1_list_sha256": sha(l2), "checks_pass": True}))
+    am, l2 = amendment(tmp_path, pp, nz["N_sized"], fast, lambda d: d % 3 == 0)
     fin = tmp_path / "sizing.json"
     base = ["sizing", "--pending", str(pp), "--pending-sha256", sha(pp), "--list2", str(l2), "--build-head", H]
     assert C.main([*base, "--amendment", str(am), "--amendment-sha256", sha(am), "--out", str(fin)]) == 0
@@ -858,7 +932,8 @@ def test_two_block_path_pending_amendment_sizing_schedule_and_the_b_precheck(tmp
     assert len(first[-1]["offered"]) == 20 and all(r["block"] == 953000 for r in rows[len(first):])
     assert all(C.BLOCK_2.start <= d <= C.BLOCK_2[-1] for r in rows[len(first):] for d in r["offered"] + r["screen"])
     ap = tmp_path / "approval.json"
-    ap.write_text(json.dumps({rsp.ROUND30_APPROVAL_KEY: nz["N_sized"], "sizing_sha256": sha(fin)}))
+    ap.write_text(json.dumps({rsp.ROUND30_APPROVAL_KEY: nz["N_sized"], "sizing_sha256": sha(fin),
+                              "schedule_sha256": sha(sched)}))
     a = types.SimpleNamespace(sizing=str(fin), sizing_sha256=sha(fin), build_head=H, schedule=str(sched),
                               schedule_sha256=sha(sched), approval=str(ap), approval_sha256=sha(ap), amendment=str(am),
                               amendment_sha256=sha(am), list2=str(l2))
@@ -866,6 +941,16 @@ def test_two_block_path_pending_amendment_sizing_schedule_and_the_b_precheck(tmp
     assert ctx["amendment_sha256"] == sha(am) and ctx["region"] == "council" and len(ctx["rows"]) == len(rows)
     with pytest.raises(C.Refused):                                                     # no confirmation: refused
         C.b_context(types.SimpleNamespace(**{**vars(a), "approval": None, "approval_sha256": None}))
+    # ruling 10: the second block's boss list is the amendment's committed one, read without play, at gate and report
+    import boss_list as bl
+    monkeypatch.setattr(bl, "boss_list", lambda d: (_ for _ in ()).throw(AssertionError("played")))
+    assert ctx["boss_of"](953001) == ["bl_hook"] * 7 + [VESSEL]
+    with pytest.raises(C.Refused):
+        C.boss_list_of(953001)
+    loose = tmp_path / "approval_loose.json"                                           # binds no schedule
+    loose.write_text(json.dumps({rsp.ROUND30_APPROVAL_KEY: nz["N_sized"], "sizing_sha256": sha(fin)}))
+    with pytest.raises(C.Refused):
+        C.b_context(types.SimpleNamespace(**{**vars(a), "approval": str(loose), "approval_sha256": sha(loose)}))
     row = rows[len(first)]                                                             # a second-block control chunk
     lst = tmp_path / "control.txt"
     lst.write_text("".join(f"{ag} {d}\n" for ag in rsp.ROUND30_AGENTS for d in sorted(row["offered"] + row["screen"])))
@@ -887,6 +972,8 @@ def test_two_block_path_pending_amendment_sizing_schedule_and_the_b_precheck(tmp
         pre(round30_amendment=str(bad), round30_amendment_sha256=sha(bad))
     with pytest.raises(SystemExit):
         pre(round30_amendment=None, round30_amendment_sha256=None)
+    with pytest.raises(SystemExit):
+        pre(round30_approval=str(loose), round30_approval_sha256=sha(loose))
 
 
 @needs_archive
