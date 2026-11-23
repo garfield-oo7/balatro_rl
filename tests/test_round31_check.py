@@ -116,6 +116,11 @@ def saved_replay(ref: dict, term: dict, shop_after: bool = True) -> dict:
         rep["events"].append({"seed": ref["row"]["seed"], "ante": term["ante"], "phase": "shop", "action": "NextRound",
                               "key": "", "set": "", "cost": "", "dollars": 3, "rule": "", "step": cut + 10})
         rep["row"]["visits"] = list(rep["row"]["visits"]) + [{"ante": term["ante"], "dollars_in": 3}]
+        if int(term["ante"]) >= 3:                      # AO fires at that in-scope exit, as a real replay records
+            last = rep["ao_log"][-1]
+            rep["ao_log"].append({**last, "step": cut + 10, "visit": int(last["visit"]) + 1, "ante": term["ante"],
+                                  "swaps": 0, "changed": 0})
+            rep["row"]["ao_firings"] += 1
     return rep
 
 

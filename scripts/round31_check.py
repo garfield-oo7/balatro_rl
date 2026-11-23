@@ -476,6 +476,30 @@ def identity_failures(lab: str, k: int, g: dict, arm: str) -> list[str]:
     return bad
 
 
+def ao_failures(lab: str, g: dict) -> list[str]:
+    """Each game's AO stream (code review r1 should-fix; the aggregate changed-reorder gate stays on the merged panel):
+    present, one firing per in-scope shop exit (a shop NextRound at Antes 3-8, joker_order_rule.ANTES) in exit order,
+    visits increasing, and the row's firing, changing-firing and swap counts equal to the stream's."""
+    import joker_order_rule as jor
+    ao = g.get("ao_log")
+    if not isinstance(ao, list):
+        return [f"{lab}: no ao_log stream"]
+    exits = [int(e["ante"]) for e in g.get("events", []) if e.get("phase") == "shop" and e.get("action") == "NextRound"
+             and int(e.get("ante", 0)) in jor.ANTES]
+    bad = []
+    if [int(a.get("ante", -1)) for a in ao] != exits:
+        bad.append(f"{lab}: {len(ao)} AO firings for {len(exits)} in-scope shop exits")
+    visits = [a.get("visit") for a in ao]
+    if not all(r29.is_int(v) for v in visits) or any(b <= a for a, b in zip(visits, visits[1:])):
+        bad.append(f"{lab}: AO firing visits are not increasing")
+    row = g.get("row") or {}
+    for f, n in (("ao_firings", len(ao)), ("ao_changing_firings", sum(_i(a.get("changed"), 0) == 1 for a in ao)),
+                 ("ao_swaps", sum(_i(a.get("swaps"), 0) for a in ao))):
+        if row.get(f) != n:
+            bad.append(f"{lab}: row {f} {row.get(f)} is not the AO stream's {n}")
+    return bad
+
+
 def record_binding_failures(lab: str, g: dict, arm: str, platform: str | None) -> list[str]:
     """Each record bound to its launch (code review r1 should-fix): the arm its list plays, the baseline's thresholds
     (the LD arms inherit LHF2RR78AOa4's) and, when the run's platform is known, that platform's pinned engine on the
@@ -528,6 +552,7 @@ def game_check(key: tuple[int, int], ref: dict, rep: dict | None, fill: bool, ki
         stops[2] += identity_failures(lab, key[0], rep, SHADOW if mode == "shadow" else ACT)
         stops[2] += record_binding_failures(lab, rep, SHADOW if mode == "shadow" else ACT, platform)
     stops[2] += trace_failures(lab, rep)              # the step trace is complete (F6 overlap and the repeat read it)
+    stops[2] += ao_failures(lab, rep)
     if cut is None:
         stops[2] += end_to_end_failures(lab, ref, rep, fill)
     else:
