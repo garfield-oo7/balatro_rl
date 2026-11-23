@@ -297,8 +297,9 @@ def test_readouts_on_fixture_runs(world):
     assert out["a8_boss_saves"]["of"] == 152 and out["a8_boss_saves"]["deal_cluster_95"] == (0.0, 0.0)
     lo, hi = C.cluster_interval([(1, 1), (1, 1), (2, 0), (3, 0)])
     assert lo < 0.5 < hi
-    m = {"workers": 2, "active_seconds": 120.0, "records": [{"active": 100.0}, {"active": 100.0}]}
+    m = {"workers": 2, "active_seconds": 120.0, "records": [{"status": "pass", "t0": 0.0, "t1": 100.0, "active": 100.0}] * 2}
     assert C.elapsed_factor(m) == 1.2
+    assert C.elapsed_factor({**m, "records": [{"status": "pass", "active": 100.0}] * 2}) is None   # incomplete timing
 
 
 def test_f6_overlap_compares_traces_through_the_pre_action_state():
@@ -651,3 +652,32 @@ def test_each_game_reconciles_its_ao_firings_with_its_exits(world, fault):
         rep["ao_log"][0], rep["ao_log"][1] = rep["ao_log"][1], rep["ao_log"][0]
     assert C.ao_failures("x", rep), fault
     assert 2 in C.game_check(k, W[k], rep, prov[k] == "fill", cls[k]["kind"], "pilot", check_identity=False)["stops"]
+
+
+def test_readouts_are_complete_and_refuse_incomplete_timing(world):
+    """Code review r1 should-fix: readouts by cell and by copy give distinct deals, LD discards per game, truncations,
+    failed and missing records, and timings from the ledger's validated, pause-corrected active seconds (per game, and
+    per trigger only from games no pause overlapped); a decision input (the elapsed factor, seconds per game or per
+    trigger) is refused (None, with the reason) when any accepted record's timing is incomplete."""
+    W, prov, cls = world
+    keys = [(3, 980107), trigger_key(world, lambda k, v: k[0] == 1), (2, 980159)]
+    games, timing = {}, {}
+    for i, k in enumerate(keys[:2]):
+        rep = saved_replay(W[k], cls[k]["row"]) if i == 0 else replay_of(W[k])
+        rep["ld_log"] = [{**r, "seconds": 2.0} for r in rep["ld_log"]]
+        games[k] = rep
+        timing[k] = {"t0": 0.0, "t1": 100.0 + i, "active": 90.0 + i}
+    per = {k: C.game_check(k, W[k], games.get(k), prov[k] == "fill", cls[k]["kind"], "pilot", check_identity=False)
+           for k in keys}
+    man = {"workers": 2, "active_seconds": 120.0, "pauses": [[50.0, 60.0]]}
+    out = C.readouts(per, games, W, cls, "pilot", timing=timing, manifest=man)
+    g = out["by_group"]["copy3"]
+    assert g["deals"] == 1 and g["games"] == 1 and g["ld_discards"] == 1 and g["active_seconds"] == 90.0
+    assert out["by_group"]["copy2"]["missing"] == 1 and out["by_group"]["copy2"]["games"] == 0
+    assert all("truncations" in x and "failed" in x for x in out["by_group"].values())
+    assert out["timing"]["complete"] and out["elapsed_factor"] == 120.0 / ((90.0 + 91.0) / 2)
+    assert out["timing"]["per_trigger_excluded_games"] == 2       # both windows overlap the pause
+    bad = {**timing, keys[1]: {"t0": 0.0, "t1": 100.0, "active": None}}
+    out = C.readouts(per, games, W, cls, "pilot", timing=bad, manifest=man)
+    assert out["elapsed_factor"] is None and not out["timing"]["complete"] and out["timing"]["failures"]
+    assert out["seconds_per_game"] is None
