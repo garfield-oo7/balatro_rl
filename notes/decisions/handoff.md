@@ -1,4 +1,46 @@
-# Handoff (updated 23 Nov 2026 about 21:24 SGT, by the Round 30 close-out thread; close-out done except the Mac storage half; Round 31 lever council r1 running)
+# Handoff (updated 23 Nov 2026 about 23:00 SGT, by the Round 30 close-out thread; Round 30 closed; Round 31 lever chosen)
+
+## Current: Round 31 (LD, the last-hand dig): lever chosen by the council; next is the facts plan (protocol step 2)
+- **Lever:** `rust_port/round31/lever_decision.md` (read first). When LH v2 or LHF's plain path faces its last hand
+  with a legal discard and its search scores every play at zero, it discards first. Council r1-r3
+  (`advisor/round31_lever_{sol,opus}_r{1,2,3}.md`): r3 Opus AGREE, Sol DISAGREE on one blocking point (The Hook is
+  disabled in the score previews, so the preview does not bound the live score), so the more conservative option was
+  taken: the r3 text (`round31/lever_brief_r3.md` items 1-7) with Sol's item 1 and 4 replacements and Opus r3's
+  facts-plan checks, all written out in `lever_decision.md`.
+- **Exposure (spent 980000-980999, both seats recounted):** 1,245 of 3,000 baseline games end on this state outside
+  the LHF hidden path, all 152 Ante 8 Boss triggers among them (before the stricter Hook / score-roll bound, which
+  removes more). Central forecast about 2.6 extra wins in 3,000 (+0.09 points); go gate 9 net wins in the pilot, so
+  the likely outcome is "adopt nothing, then the shop-records capture". The pilot measures the Ante 8 Boss save rate.
+- **Plan shape to pre-register:** facts stage (legality, public-only inputs, the upper bound incl. The Hook and money
+  rolls, cost limit) -> one spent-deal pilot (cap 8 active Mac h, start only if the reprice is about 7 h or less,
+  complete pilot required) -> fresh test only on both blinds power within 16 h and 9 net wins (2 copies, none negative);
+  fresh deals from 983000 upward (guard lifted for exactly that range in the Round 31 build); wins a declared
+  secondary; offer log after an on/off identity check.
+- **Baseline:** LHF2RR78AOa4 (unchanged by Round 30). **Nothing running.** No heartbeat (arm one before a long unit).
+
+## Round 30 (DC): CLOSED (stopped at Stage A, S2)
+- Entry 70, results card, README row; trail audit and Sol trail review applied; storage done on both machines
+  (`round30/retention.md`; nothing removed). See the section below for detail.
+
+### Open owner decisions
+- **Round 30 removal list** (`round30/retention.md`, "Removal request"; Linux job copies and seven worktrees about
+  37 GB nominal, Mac `jobs/round30/` and `/tmp/round30_rescan/` about 4.4 GB): approve as written (recommended; every
+  file has a checked archive copy, and a second copy on the other machine where it existed on one only) or keep. On
+  approval, remove exactly that list and add a "Removals done" section to the retention note.
+
+### Next steps
+1. Round 31 thread: pick up (protocol step 1), then the facts plan from `lever_decision.md` with its own Sol + Opus plan
+   council and freeze (protocol step 2), then the build under pstack poteto-mode.
+2. Coordinate Mac time and deal blocks with the shop26 Stage C thread (its draft section 8; it avoids 980000-980999).
+
+### Machines and standing instructions
+- Mac when idle and on charge (pmset AC line + Mac-time claim row); Linux for identity checks and fallback; deletions
+  only with Agam's path-list approval; times in SGT; joker reorder never drops; AO2 out of the baseline; Sol + Opus
+  council decides moves; pstack poteto-mode for code; new threads Opus 5.5 high. Linux Python
+  `~/.cache/jdvenvs/py-rust023/bin/python`. The two Linux-only Round 30 test fixtures (test_round30.py:700, 773) still
+  fail on the Mac.
+
+# (earlier header) Handoff (updated 23 Nov 2026 about 21:24 SGT, by the Round 30 close-out thread; close-out done except the Mac storage half; Round 31 lever council r1 running)
 
 ## Current: Round 30 (DC) CLOSED (stopped at Stage A, S2); Round 31 choice-of-lever council round 1 running
 - **Round 30 result:** H_A -0.0357 blinds before the Ante 8 Boss per deal [-0.0664, -0.0049]; S2 fired; LHF2RR78AOa4
