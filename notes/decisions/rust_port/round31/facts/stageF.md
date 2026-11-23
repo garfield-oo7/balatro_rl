@@ -12,8 +12,8 @@ build report "Mac minimum tests"). LD config: D = 16, `EXCLUDED_JOKERS` empty.
 | F3(a-b) | PASS, no exclusions; union 0 of 415; The Hook 12 triggers (planned exclusion) | `stageF_F3ab.md` |
 | F4 | PASS | build tests |
 | F6 / F3(c) | PASS: 467 of 467 games equal their world records; 334 of 334 roll candidates covered; no stop | below, `f6_check.json` |
-| F5 | after F6 | |
-| F8 | after F5 | |
+| F5 | PASS at D = 16: 99th of 100 = 0.109 s (limit 10 s), 0 mismatches | below, `f5_d16.json` |
+| F8 | smoke running | below |
 
 ## F7. Engine provenance and power (24 Nov 2026, 04:02 SGT)
 
@@ -82,3 +82,14 @@ The standalone check, `round31_check.py shadow ../out/shadow --json ../out/f6_ch
   - Mac seconds per trigger for LD's whole computation inside the game: 0.095 (copy 1 0.095, copy 2 0.091, copy 3
     0.100). No Linux shadow was run, so there is no Linux figure;
   - shadow cost ratio against the archive 1.082, elapsed factor 1.024, 135.5 s per game.
+
+## F5. Cost
+
+On the Mac after F6, at the final exclusions (none): `round31_dispatch.py f5 shadow/captures --out
+jobs/round31/out/f5_d16.json --platform mac --draws 16` (`jobs/round31/f5.sh`, pmset AC at launch and in the result's
+`launch_power`). Ran 05:34-05:35 SGT. Copy: `facts/f5_d16.json`.
+- 100 captured terminal trigger states in the frozen order (40 active Ante 8 Boss states first, then by the
+  `round31-cost` hash), each timed single-thread in a supervised worker.
+- The 99th smallest of the 100 wall times: 0.109 s (median 0.054 s, maximum 0.110 s). Limit 10 s. PASS.
+- Each retimed result equals the shadow's logged LD result (`mismatches` 0, no row failures). No pause or wait.
+- D stays 16, so there is no amendment and F8 runs at the shadow's config.
