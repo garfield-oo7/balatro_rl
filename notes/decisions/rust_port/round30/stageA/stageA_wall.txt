@@ -1,0 +1,1 @@
+wall_seconds 12374 active_hours 1.8361

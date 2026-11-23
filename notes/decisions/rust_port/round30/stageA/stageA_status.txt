@@ -1,0 +1,13 @@
+Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 11.0 GB available -> 12 workers
+2026-11-23T07:46:33Z stageA_treatment start W=12; crash_dir=/Users/garfield007/personal_projects/balatro_rl/jobs/round30/crash/stageA_treatment; Now drawing from 'AC Power'; 15:46  up 28 days,  3:36, 1 user, load averages: 0.52 0.75 1.46
+2026-11-23T08:21:35Z PAUSED stageA_treatment (battery): Now drawing from 'Battery Power'
+2026-11-23T09:57:39Z RESUMED stageA_treatment: Now drawing from 'AC Power'
+2026-11-23T10:58:42Z stageA_treatment end rc=0 wall=11529 paused=5764 crash_files=1
+2026-11-23T10:58:46Z stageA_treatment finalized; sha256 list 39 files
+2026-11-23T10:58:46Z stageA_skip start W=12; crash_dir=/Users/garfield007/personal_projects/balatro_rl/jobs/round30/crash/stageA_skip; Now drawing from 'AC Power'; 18:58  up 28 days,  6:48, 1 user, load averages: 3.90 7.67 9.98
+2026-11-23T11:05:46Z stageA_skip end rc=0 wall=420 paused=0 crash_files=1
+2026-11-23T11:05:47Z stageA_skip finalized; sha256 list 33 files
+2026-11-23T11:05:47Z stageA_rerun start W=12; crash_dir=/Users/garfield007/personal_projects/balatro_rl/jobs/round30/crash/stageA_rerun; Now drawing from 'AC Power'; 19:05  up 28 days,  6:55, 1 user, load averages: 3.14 7.98 9.69
+2026-11-23T11:12:47Z stageA_rerun end rc=0 wall=420 paused=0 crash_files=1
+2026-11-23T11:12:47Z stageA_rerun finalized; sha256 list 39 files
+2026-11-23T11:12:48Z Stage A games DONE: wall_seconds 12374 active_hours 1.8361
