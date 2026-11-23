@@ -212,15 +212,25 @@ def snapshot_obs(obs: dict) -> dict[str, np.ndarray]:
 
 
 D7B_FIXED_GLOBAL = (*range(6, 10), 18, *range(122, 133))    # unchanged by assertion (A1.2 D7b)
-D7B_DEBIT_GLOBAL = (12, 229, 233)                           # dollars, interest, money above the interest floor
-D7B_JOKER_VALUE = (10, 11, 12, 13)                          # joker row: mult, x_mult, chips, extra (observation.rs:955-961)
 
 
-def d7b_diff(before: dict, after: dict) -> tuple[list[str], list[str]]:
-    """(fixed-field failures, other differences) between the observations at the same boundary before and after the
-    reroll step (A1.2 D7b): every key and field equal except fields that follow from the $10 debit (`global` 12, 229,
-    233 and the joker value columns 10-13); the fixed fields must be equal; any other difference (a joker's identity,
-    cost, edition, stickers or position included) is listed for the report."""
+def debit_fields(dollars: int, interest_cap: int) -> dict[int, float]:
+    """The encoder's cash fields for `dollars` (jackdaw-env observation.rs:450, 568-572, 607-609): `global[12]`
+    log_scale(dollars), `[229]` the interest bracket min(dollars // 5, cap // 5) / (cap // 5), `[233]` log_scale of the
+    money above the interest floor. No joker column follows cash: Bull and Bootstraps read it at scoring (jackdaw-core
+    joker/batch_b.rs:165-205) and the joker rows encode ability fields (observation.rs:717-723)."""
+    from obs_compat import _log_scale
+    top = int(interest_cap) // 5
+    k = min(max(int(dollars), 0) // 5, top)
+    return {12: _log_scale(dollars), 229: k / max(top, 1), 233: _log_scale(max(0, int(dollars) - 5 * k))}
+
+
+def d7b_diff(before: dict, after: dict, cash: tuple[int, int], interest_cap: int) -> tuple[list[str], list[str]]:
+    """(fixed-field failures, unattributed differences) between the observations at the same boundary before and after
+    the reroll step (A1.2 D7b, review r2 blocker 2). The fixed fields must be equal. A difference is attributed to the
+    debit only in `global` 12, 229 and 233, and only when each observation holds the encoder's value for its own cash
+    (`cash` = dollars before and after, from the game state); any other difference, a joker column included, and any
+    cash field that is not the encoder's value is listed for the report."""
     fixed, other = [], []
     if set(before) != set(after):
         return [f"observation keys differ: {sorted(set(before) ^ set(after))}"], []
@@ -230,18 +240,16 @@ def d7b_diff(before: dict, after: dict) -> tuple[list[str], list[str]]:
             fixed.append(f"{k}: shape {a.shape} -> {b.shape}")
             continue
         diff = np.flatnonzero(~((a == b) | (np.isnan(a) & np.isnan(b)) if a.dtype.kind == "f" else a == b).reshape(-1))
-        if not len(diff):
-            continue
         if k == "global":
-            for i in diff.tolist():
-                if i in D7B_FIXED_GLOBAL:
-                    fixed.append(f"global[{i}] changed")
-                elif i not in D7B_DEBIT_GLOBAL:
-                    other.append(f"global[{i}]")
-        elif k == "joker":                                # cash-scaling jokers' value columns follow the debit
+            fixed += [f"global[{i}] changed" for i in diff.tolist() if i in D7B_FIXED_GLOBAL]
+            other += [f"global[{i}]" for i in diff.tolist() if i not in D7B_FIXED_GLOBAL and i not in (12, 229, 233)]
+            for g, dollars in ((a, cash[0]), (b, cash[1])):
+                other += [f"global[{i}]" for i, v in debit_fields(dollars, interest_cap).items()
+                          if g[i] != np.asarray(v, dtype=g.dtype) and f"global[{i}]" not in other]
+        elif k == "joker":
             cols = a.shape[-1]
-            other += [f"joker[{i // cols}][{i % cols}]" for i in diff.tolist() if i % cols not in D7B_JOKER_VALUE]
-        else:
+            other += [f"joker[{i // cols}][{i % cols}]" for i in diff.tolist()]
+        elif len(diff):
             fixed.append(f"{k}: {len(diff)} values changed")
     return fixed, other
 
@@ -304,15 +312,16 @@ def reroll(env, rw, tracker: "Tracker", obs: dict, seed) -> tuple[dict, dict]:
     """Step the reroll (after `boss_precheck` returned True) and record it with its live checks (D6, D7b, counters,
     effects). Returns the observation the step returned and its info; the network acts next on it."""
     import rust_shop_state as rs3
-    obs0 = snapshot_obs(obs)
+    obs0, cap = snapshot_obs(obs), int(rs3.snapshot_of(rw.cache).raw["interest_cap"])
     _label(env, RULE)
     try:
         obs, info, term, trunc, checks = reroll_step(env, rw)
     finally:
         _label(env, "")
     assert not (term or trunc), f"DC: the reroll ended the episode (seed {seed}, step {tracker.step}, {info})"
-    fixed, other = d7b_diff(obs0, snapshot_obs(obs))
     s_r = rs3.snapshot_of(rw.cache)
+    fixed, other = d7b_diff(obs0, snapshot_obs(obs), (tracker.reroll["dollars_before"], int(s_r.d["game"]["dollars"])),
+                            cap)
     tracker.rerolled(s_r.d, {**checks, "d7b_fixed": fixed, "d7b_other": other}, rs3.boss_target(s_r.raw))
     return obs, info
 

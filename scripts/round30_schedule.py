@@ -171,13 +171,52 @@ def evidence(am: dict, key: str, base: Path) -> Path:
     return p
 
 
+# The roots round30_block_check.py's report must show read on each machine (build_brief_trackD.md step 1; the scan's
+# own docstring): Linux the home, ~/balatro_backup, the systemd user units and the T3 worktrees' untracked, ignored and
+# modified files (a files-from list); the Mac the home, ~/balatro_backup and ~/jru. Suffixes: the homes differ.
+TRACKD_ROOTS = {"linux": ("/personal_projects/balatro_rl", "/balatro_backup", "/.config/systemd/user", "files-from:"),
+                "mac": ("/personal_projects/balatro_rl", "/balatro_backup", "/jru")}
+
+
+def block_check_failures(bc: dict, block: str) -> list[str]:
+    """Review r2 blocker 3: a Track D report (round30_block_check.py's block_check.json) is clean evidence for `block`
+    only when it is a PASS of that block over committed refs, both machines read every required root (present and
+    files counted), no hit is unexplained, every unreadable scan file is resolved, and its hit counts agree."""
+    try:
+        scans, hits = bc["scans"], bc["hits"]
+        bad = [] if (bc.get("block"), bc.get("verdict")) == (block, "PASS") else [f"not a PASS of {block}"]
+        if not isinstance(bc.get("refs_searched"), int) or bc["refs_searched"] < 1:
+            bad.append("no committed refs searched")
+        if set(scans) != set(TRACKD_ROOTS):
+            bad.append(f"scans {sorted(scans)}, not both machines")
+        for host, need in TRACKD_ROOTS.items():
+            s = scans.get(host) or {}
+            roots = s.get("roots") or {}
+            for want in need:
+                got = [v for r, v in roots.items() if (r.startswith(want) if want.endswith(":") else r.endswith(want))]
+                if len(got) != 1 or got[0].get("exists") is not True or not got[0].get("files"):
+                    bad.append(f"{host}: root {want} not read")
+            if s.get("hits") != sum(1 for h in hits if h.get("host") == host):
+                bad.append(f"{host}: {s.get('hits')} scan hits, {sum(1 for h in hits if h.get('host') == host)} listed")
+            if unres := [e.get("path") for e in s.get("errors") or [] if e.get("path") not in bc["unreadable_resolved"]]:
+                bad.append(f"{host}: unresolved unreadable files {unres[:3]}")
+        if bc["unexplained"] or any(h.get("class") == "unexplained" for h in hits) or \
+                bc["hits_by_class"].get("unexplained") or sum(bc["hits_by_class"].values()) != len(hits):
+            bad.append("unexplained hits, or hit classes that do not add up")
+        if bc["unreadable"]:
+            bad.append(f"unreadable files {[e.get('path') for e in bc['unreadable']][:3]}")
+    except (KeyError, TypeError, AttributeError) as e:
+        return [f"malformed report ({e!r})"]
+    return bad
+
+
 def two_block_failures(am: dict, n_off: int, inputs: dict, L1: dict,
                        base: Path) -> tuple[list[str], dict | None, dict | None]:
     """Sol r2 B4 (7.6 (ii)) and review r1 finding 5 / ruling 10, every check on the amendment's own evidence: the
     second block's F1 list complete (3,000 deals x Antes 1-8, engine == replica), its offer share at least 25% and at
-    least N_off - 1,220 offered deals; the boss list complete; the block check of 953000-955999 a PASS on both machines;
-    the exact schedule's body hash; its exact M (every block at least 20 screen deals) and T (at most 30 h) equal to
-    the amendment's. Returns (failures, the second F1 list, the second boss list); the lists are None when unusable."""
+    least N_off - 1,220 offered deals; the boss list complete; the block check of 953000-955999 clean evidence on both
+    machines (`block_check_failures`); the exact schedule's body hash; its exact M (every block at least 20 screen
+    deals) and T (at most 30 h) equal to the amendment's. Returns (failures, the second F1 list, the second boss list); the lists are None when unusable."""
     bad, L2, boss = [], None, None
     try:
         L2 = f1_rows(evidence(am, "f1_list", base))
@@ -195,9 +234,7 @@ def two_block_failures(am: dict, n_off: int, inputs: dict, L1: dict,
         bad.append(f"second boss list: {e}")
     try:
         bc = json.loads(evidence(am, "block_check", base).read_text())
-        if bc.get("block") != f"{BLOCK_2.start}-{BLOCK_2[-1]}" or bc.get("verdict") != "PASS" or \
-                not {"linux", "mac"} <= set(bc.get("scans") or {}):
-            bad.append("the block check is not a PASS scan of 953000-955999 on both machines")
+        bad += [f"block check: {x}" for x in block_check_failures(bc, f"{BLOCK_2.start}-{BLOCK_2[-1]}")]
     except (Refused, OSError, ValueError) as e:
         bad.append(f"block check: {e}")
     if not re.match(r"\d{4}-\d{2}-\d{2}", str(am.get("logged") or "")):

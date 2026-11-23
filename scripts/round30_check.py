@@ -426,10 +426,13 @@ def dc_failures(lab: str, game: dict, d: int, list_key=boss_list_key) -> list[st
     if missing:
         return [f"{lab}: the dc block lacks {missing}"]
     ex_dc = [e for e in game.get("dc_exec", []) if e.get("rule") == dcr.RULE]
+    ex21 = [e for e in game.get("dc_exec", []) if _i(e.get("type")) == dcr.REROLL_BOSS]   # labelled or not
     reds = exec_redemptions(game)
     if game["arm"] == CTRL:
         if ex_dc or log or dc["bought"] or dc["rerolled"]:
             bad.append(f"{lab}: DC steps, events or counters in the control")
+        if ex21:
+            bad.append(f"{lab}: an executed RerollBoss in the control at steps {[e.get('step') for e in ex21]}")
         if reds:
             bad.append(f"{lab}: a redemption in the control {[e.get('key') for e in reds]} (section 6)")
         return bad
@@ -460,7 +463,6 @@ def dc_failures(lab: str, game: dict, d: int, list_key=boss_list_key) -> list[st
         elif e.get("key") == dcr.RETCON:
             bad.append(f"{lab}: a Retcon redemption (3.3)")
     b8 = ante8_boss(game)
-    ex21 = [e for e in game.get("dc_exec", []) if _i(e.get("type")) == dcr.REROLL_BOSS]   # labelled or not
     if [(_i(e.get("step")), e.get("rule"), _i(e.get("scripted")), e.get("phase")) for e in ex21] != \
             [(_i(x.get("step")), dcr.RULE, 1, "blind_select") for x in rolls]:
         bad.append(f"{lab}: executed RerollBoss steps {[(e.get('step'), e.get('rule')) for e in ex21]} are not the one "
@@ -469,6 +471,14 @@ def dc_failures(lab: str, game: dict, d: int, list_key=boss_list_key) -> list[st
         step = _i(x.get("step"), -1)
         if not dc["bought"] or not buys or step <= _i(buys[0].get("step"), step):
             bad.append(f"{lab}: the reroll at step {x.get('step')} does not follow a valid DC purchase")
+        if x.get("engine_flag") != 1:
+            bad.append(f"{lab}: the reroll at step {x.get('step')} was sent without a true engine flag "
+                       f"({x.get('engine_flag')!r}, A1.1)")
+        rows = boss_select_rows(game, step, b8)
+        if b8 is None or not rows or [_i(e.get("step")) for e in rows] != list(range(step, _i(b8.get("entry_step"), -1))) or \
+                any(e.get("phase") != "blind_select" for e in rows) or _i(rows[-1].get("type")) != SELECT_BLIND:
+            bad.append(f"{lab}: the reroll at step {x.get('step')} is not in the Ante 8 Boss's select interval (rows "
+                       f"{[(e.get('step'), e.get('phase'), e.get('type')) for e in rows]} before the Boss entry)")
         if (dc.get("reroll_step"), dc.get("boss_returned"), dc.get("reroll_dollars_before"),
                 dc.get("reroll_dollars_after")) != (x.get("step"), x.get("boss_returned"), x.get("dollars_before"),
                                                     x.get("dollars_after")) or \
@@ -486,7 +496,8 @@ def dc_failures(lab: str, game: dict, d: int, list_key=boss_list_key) -> list[st
               and dc["boss_original"] == x.get("boss_original") and dc["boss_selected"] == b8["blind_key"]
               and all(x.get(k) == [] for k in ("d6", "d7b_compat", "counters", "d7b_fixed")))
         d4 = [e for e in log if e.get("kind") == "reroll_d4"]
-        if not (ok and len(d4) == 1 and all(d4[0].get(k) == 1 for k in ("d4_select", "d4_hand", "d4_row"))):
+        if not (ok and len(d4) == 1 and all(d4[0].get(k) == 1 for k in ("d4_select", "d4_hand", "d4_row")) and
+                d4[0].get("boss_selected_live") == b8["blind_key"]):
             bad.append(f"{lab}: the reroll is not a verified substitution (original {x.get('boss_original')}, list "
                        f"{list_key(d)}, returned {x.get('boss_returned')}, selected "
                        f"{None if b8 is None else b8.get('blind_key')}, D4 {d4})")
@@ -496,12 +507,19 @@ def dc_failures(lab: str, game: dict, d: int, list_key=boss_list_key) -> list[st
     return bad
 
 
+def boss_select_rows(game: dict, step: int, b8: dict | None) -> list[dict]:
+    """The executed rows from `step` up to the Ante 8 Boss row's entry (the recorder's entry step counts the
+    SelectBlind step, so the last row is SelectBlind)."""
+    end = -1 if b8 is None else _i(b8.get("entry_step"), -1)
+    return [e for e in game.get("dc_exec", []) if step <= _i(e.get("step"), -1) < end]
+
+
 def quiet_select(game: dict, step: int, b8: dict) -> bool:
     """Only SelectBlind (and the DC reroll) ran from the pre-check step to the Ante 8 Boss entry, so the cash recorded
     at the pre-check is the Boss row's entry cash. Selling a joker or a consumable and using a consumable are legal at
     blind select too (jackdaw-env mask.rs:157-169) and change the cash; then the cash is not compared."""
     return all(_i(e.get("type")) == SELECT_BLIND or (_i(e.get("type")) == dcr.REROLL_BOSS and e.get("rule") == dcr.RULE)
-               for e in game.get("dc_exec", []) if step <= _i(e.get("step"), -1) < _i(b8.get("entry_step"), -1))
+               for e in boss_select_rows(game, step, b8))
 
 
 def precheck_failures(lab: str, dc: dict, log: list[dict], b8: dict | None, game: dict) -> list[str]:
@@ -1090,7 +1108,8 @@ def mechanism(ctrl: dict, treat: dict, deals, list_of=None) -> dict:
 def purchase_cost(ref: dict, treat: dict) -> dict:
     """7.4: cash at the Ante 8 Boss entry by arm in buyer games; interest after the purchase and interest lost against
     the control (each arm's per-visit interest over the visits after the buy visit); RR's evaluations, rerolls and
-    executed swaps (rr_track rows) after the purchase by arm; the share of buyer games whose blinds or win differ."""
+    executed swaps (rr_track rows) from the purchase step by arm (the control's firing at S* included); the share of
+    buyer games whose blinds or win differ."""
     buyers = [key for key, t in treat.items() if (t["row"].get("dc") or {}).get("bought")]
     cash = {"control": [], "treatment": []}
     rr = {arm: {"evaluations": 0, "rerolls": 0, "swaps": 0} for arm in ("control", "treatment")}
@@ -1106,10 +1125,13 @@ def purchase_cost(ref: dict, treat: dict) -> dict:
             b8 = ante8_boss(g)
             if b8 is not None and b8.get("entry_dollars") is not None:
                 cash[arm].append(float(b8["entry_dollars"]))
-            late = [x for x in g.get("rr_log", []) if _i(x.get("step"), -1) > cut]
+            # RR stamps a firing's first step on every row (replacement_rule.fire_rr): a control firing that starts at
+            # its first decision of the buy visit (S*, where the treatment redeems) counts; the treatment's start after
+            lo = cut if arm == "control" else cut + 1
+            late = [x for x in g.get("rr_log", []) if _i(x.get("step"), -1) >= lo]
             rr[arm]["evaluations"] += sum(1 for x in late if x.get("kind") == "eval")
             rr[arm]["rerolls"] += sum(1 for x in late if x.get("kind") == "reroll")
-            rr[arm]["swaps"] += sum(1 for x in g.get("rr_track", []) if _i(x.get("step"), -1) > cut)
+            rr[arm]["swaps"] += sum(1 for x in g.get("rr_track", []) if _i(x.get("step"), -1) >= lo)
         diff += int((int(t["row"]["blinds"]), int(t["row"]["won"])) != (int(c["row"]["blinds"]), int(c["row"]["won"])))
     return {"buyers": len(buyers), "ante8_entry_cash": {k: r29.q(v) for k, v in cash.items()},
             "interest_after_purchase": after,
