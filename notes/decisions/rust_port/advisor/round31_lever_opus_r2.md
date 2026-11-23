@@ -6,7 +6,8 @@ Seat: Opus 5.5 (claude-opus-5-5, high). Brief: `notes/decisions/rust_port/round3
 5feeefb7b. Read-only. I made no code edits, commits, games or training runs. Diagnostics ran as one standard-library
 Python process at `nice -n 10`, over the Round 29 Stage B archive (the same LHF world as round 1, rebuilt by
 `/tmp/round31_lever_opus/load.py`, which asserts all 3,000 outcomes against `data/round29_lhf_980000/pairs.csv`). New
-scripts for this round: `recon_r2.py`, `digbench.py`, `randex.py` and `randex2.py`, all in `/tmp/round31_lever_opus/`.
+scripts for this round: `recon_r2.py`, `digbench.py`, `randex.py`, `randex2.py`, `preview_check.py`,
+`preview_check2.py` and `poisson.py`, all in `/tmp/round31_lever_opus/`.
 **(script)** marks a number recomputed this round.
 
 The disagreement is narrow. I accept the lever, the scope and the shape of the plan. I disagree on four points:
@@ -31,9 +32,12 @@ rise. This needs three things.
 **1. Deterministic replay up to the trigger.** This holds in the code. LH v2 seeds its sampled draws with
 `np.random.default_rng([LH_SEED, k])` and its score previews with an independent NOPEEK seed span,
 `seed_base(LH_SEED, k)`. `k` counts the game's LH calls (`scripts/lookahead_hand_rule.py:380-395`). The LHF plain path
-uses the same seeds, the same `honest_best_play`, the same options and the same tie to play
-(`scripts/lhf_rule.py:690-717`). No wall clock enters a choice. A new rule that runs only after LH's own search has
-returned all zeros changes nothing before the trigger. Two conditions apply:
+runs inside the same `rng_context("independent", seed_base(LH_SEED, k))` (`scripts/lhf_rule.py:809-810`), seeds its
+draws with `[LH_SEED, k]`, and uses `honest_best_play` and the same tie to play (`lhf_rule.py:689-717`). Its search
+class is `LHFLook`, not `LookaheadV2`; the facts stage confirms that its all-zero state means the same thing. The LHF
+hidden path (taken when `n_face_down > 0` or `m_size > 0`, `lhf_rule.py:781`) uses its own seed stream. No wall
+clock enters a choice. A new rule that runs only after LH's own search has returned all zeros changes nothing before
+the trigger. Two conditions apply:
 - the dig's own samples use a separate seed stream;
 - its work cap is a count of samples or nodes, never seconds. A seconds cap would not break the prefix, but it would
   make the treatment game impossible to reproduce.
@@ -46,23 +50,36 @@ makes the identity check part of every pilot replay, not a separate rerun.
 every preview board draws its rolls from a fresh RNG built from a NOPEEK seed, not from the live game
 (`scripts/rust_score.py:139-163`). The streams that change a hand's total are `misprint`, `lucky_mult`, `bloodstone`
 and `space` (`SCORE_ROLL_KEYS`, `rust_score.py:83`). On such a board, a preview below the need is one sampled roll, not
-a bound. The real roll can clear, and the treatment would then have discarded a winning play. Counts **(randex2.py)**:
+a bound. The real roll can clear, and the treatment would then have discarded a winning play. The archive confirms it.
+I compared each trigger row's `best_score` with the real total of the blind's last played hand **(preview_check2.py)**:
+
+| Plain-path triggers | Real total equal to preview | Real higher | Real lower | Real total ≥ need |
+|---|---:|---:|---:|---:|
+| No roll joker on the board (911) | 907 | **0** | 4 (all at The Hook) | 0 |
+| Roll joker on the board (334) | 45 | **131** | 158 | 0 |
+
+On boards with no roll joker the preview never understated the real total. The 4 lower totals are all at The Hook,
+which discards held cards when a hand is played, and a lower real total only makes the loss surer. On roll boards the
+real total was higher than the preview in 131 of 334 triggers. None reached the need, but nothing in the code prevents
+it. Board counts **(randex2.py)**:
 
 | Item | Count |
 |---|---:|
 | Ante 5+ blind entry boards with Misprint, Bloodstone or Space Joker | 4,352 of 16,375 (26.6%) |
 | Triggers on such a board | 379 of 1,383 (27%; 24 of the 152 at the Ante 8 Boss) |
-| Of those, also face-down (excluded anyway) | 39 |
-| Random-roll triggers that LD would otherwise keep | 340 of the 1,271 plain triggers |
-| Of those 340, best play at 0.8 of the need or more / 0.6 or more | 4 / 32 |
+| Of those, on the LHF hidden path (excluded anyway) | 45 |
+| Random-roll triggers that LD would otherwise keep | 334 of the 1,245 plain-path triggers |
+| Of the 340 roll triggers with no face-down card, best play at 0.8 of the need or more / 0.6 or more | 4 / 32 |
 
-The trigger share matches the base rate, so the count is not an artifact of the match. It is a floor, because Lucky
-cards in hand are not logged at the trigger: `entry_board` holds jokers only. In the archive none of these 340 cleared
+The trigger share matches the base rate, so the count is not an artifact of the match. Lucky cards are not logged at
+the trigger (`entry_board` holds jokers only), so the board count misses them. A played Lucky card would show as a
+higher real total on a no-roll board, and there were none of those in 911. In the archive none of the roll triggers
+cleared
 (0 of 1,383 non-Bones triggers cleared, round 1). With most best plays far below the need, a top Misprint roll (+23
 Mult) rarely closes the gap. So the risk is small, but it is not zero. The fix is cheap. On a random-roll board, the
 trigger requires the play's **highest possible total**, with every reachable roll at its maximum, to fall short of the
 need. `rust_score.py:374-462` already lists the roll streams a play can reach and bounds the Lucky roll count. If the
-facts stage cannot build that bound, exclude random-roll boards. That costs 340 of 1,271 triggers.
+facts stage cannot build that bound, exclude random-roll boards. That costs 334 of 1,245 triggers.
 
 **Both dig designs.** The argument holds for both, because both act only at the trigger. Whatever happens after the
 trigger, the baseline game is already over. Joker side effects of discarding (Green Joker, Ramen, Burnt Joker, Trading
@@ -70,22 +87,25 @@ Card, Castle, Hit the Road, Faceless, Mail-in Rebate) change only the treatment'
 change the sign. It only lowers exposure, because where it declines to discard, the rule plays exactly as the baseline
 does.
 
-**Scope wording.** LH v2 routes only `selecting_hand` decisions at `ante >= 5` (`lookahead_hand_rule.py:4`). All 1,383
-triggers are at Ante 5 or later. "Every blind's last hand" must mean "every last-hand decision the LH and LHF routing
+**Scope wording.** The arm routes LH only from Ante 4: `LHF2RR78AOa4` has `lh_var=(8, 2, 4, False, 8)`
+(`scripts/rust_scripted_shop.py:132`). The earliest trigger is at Ante 4 **(preview_check.py)**. Full split of the 1,383:
+Ante 4 Big 7, Ante 4 Boss 48, Ante 5 Small 4, Ante 5 Big 19, Ante 5 Boss 232, Ante 6 Small 2, Ante 6 Big 108, Ante 6
+Boss 395, Ante 7 Small 8, Ante 7 Big 150, Ante 7 Boss 241, Ante 8 Small 1, Ante 8 Big 16, Ante 8 Boss 152. The brief's
+parenthetical (395, 150, 241, 152, other 105) sums to 1,043; it leaves out Ante 5 Boss 232 and Ante 6 Big 108. "Every blind's last hand" must mean "every last-hand decision the LH and LHF routing
 already takes". A version that also routes earlier antes changes the prefix and voids the argument.
 
 ## Synthesis items
 
 ### Item 1: reject; replacement
 
-> **Lever LD.** At every last-hand decision that LH v2 or LHF's plain path already routes (Ante 5 and later), the rule
+> **Lever LD.** At every last-hand decision that LH v2 or LHF's plain path already routes (the arm's own start ante), the rule
 > acts in a trigger state: `hands_left == 1`; a legal discard (under the actual mask and Bell's forced card); every
 > searched option valued 0; and the best play below the remaining need. On a board where any score-roll stream
 > (`misprint`, `lucky_mult`, `bloodstone`, `space`) is reachable, "below the need" uses the play's highest possible
-> total. If the facts stage cannot compute that bound, such boards are excluded. Mr. Bones boards, face-down states
-> (`n_face_down > 0`, the LHF hidden path) and step-aside states (gates F and J, suppressed scores) are excluded. The
-> pilot reports the Ante 8 Boss triggers separately. Exposure on 980000-980999 is 1,271 plain triggers, 340 of them on
-> random-roll boards (`randex2.py`).
+> total. If the facts stage cannot compute that bound, such boards are excluded. Mr. Bones boards, the LHF hidden path
+> (`n_face_down > 0` or `m_size > 0`, `lhf_rule.py:781`) and step-aside states (gates F and J, suppressed scores) are
+> excluded. The pilot reports the Ante 8 Boss triggers separately. Exposure on 980000-980999 is 1,245 plain-path
+> triggers, 334 of them on random-roll boards (`preview_check2.py`).
 
 ### Item 2: reject; replacement
 
@@ -114,8 +134,9 @@ nothing is left for the facts stage to choose between, only checks to pass.
 > **One spent-deal pilot** on 980000-980999, capped at **6 active Mac hours**, in this order:
 > 1. Identity: 30 instrumented control reruns spread across cells, and 60 hash-chosen non-trigger games played in the
 >    LD arm. About 0.3 h.
-> 2. LD replays of trigger games by cell: Ante 8 Boss (152), Ante 7 Boss, Ante 7 Big, Ante 6 Boss, then the remaining
->    cells in hash order.
+> 2. LD replays of trigger games by cell, in order of the share of games that win after clearing that blind: Ante 8
+>    Boss (152), Ante 8 Big, Ante 8 Small, Ante 7 Boss, Ante 7 Big, Ante 7 Small, Ante 6 Boss, then the remaining cells
+>    by the same share, hash order within a cell.
 >
 > Each replay logs its first trigger row, and the checker compares it with the archive. The pilot stops at the cap
 > between games. Readouts: saves, blinds gained and wins gained by cell and by copy, with distinct deals; paired
@@ -123,11 +144,11 @@ nothing is left for the facts stage to choose between, only checks to pass.
 > listed as not run. They count 0 toward the win and blinds projections, so those are floors.
 
 Why the order: round 1 priced all trigger replays at about 5.6 h (1,383 games at 123.4 s each, W = 12, f 1.42). Without
-the face-down triggers it is 1,271 games, about 5.2 h. That price leaves out the dig's own cost, saved games that play
-on, and the identity games. With Sol's allowance of up to +60 s per replay, the full set prices at about 7.7 h, and
-about 8.0 h with the identity games. So 6 h may not cover every cell. The order puts the cells with the most wins per
-save first (win after a clear: Ante 8 Boss 1.0, Ante 7 Boss 0.274, Ante 7 Big 0.149, Ante 6 Boss 0.107;
-`recon_r2.py`). A cut then removes the least decision-relevant games. If the Mac is unavailable, the same order runs on
+the hidden-path triggers it is 1,245 games, about 5.0 h. That price leaves out the dig's own cost, saved games that
+play on, and the identity games. With Sol's allowance of up to +60 s per replay, the full set prices at about 7.5 h, and
+about 7.8 h with the identity games. So 6 h may not cover every cell. The order puts the cells with the most wins per
+save first (win after a clear: Ante 8 Boss 1.0, Ante 8 Big 0.308, Ante 8 Small 0.278, Ante 7 Boss 0.274, Ante 7 Big
+0.149, Ante 7 Small 0.111, Ante 6 Boss 0.107; `recon_r2.py`). A cut then removes the least decision-relevant games. If the Mac is unavailable, the same order runs on
 Linux, at about three times the wall time.
 
 ### Item 4: accept, with additions
@@ -157,7 +178,7 @@ Any paired loss stays a stop, with no "noise" exception. With the item 1 exclusi
 Why 6 and not 9. N_w should measure size, not just sign. Under a verified no-loss rule, any gained win already proves
 the sign, so "the interval excludes 0" is nearly automatic and makes a poor threshold. Six wins of 3,000 is +0.20
 points. That is the effect size where a block within the cap can read wins usefully. Six also separates the two
-forecasts (Poisson tails, script output above):
+forecasts (Poisson tails, `poisson.py`):
 
 | Forecast (wins per 3,000, broader scope) | P(≥ 4) | P(≥ 6) | P(≥ 9) |
 |---|---:|---:|---:|
@@ -225,7 +246,7 @@ cells run from 1.5% to 8%. Sol's low end, 3% of 152, means about 4.6 saves. It i
 - the dig saves about 11% of the 40 nearer triggers and none of the far ones; or
 - it saves about 4% of the far ones, even with none of the nearer ones.
 
-Sol's 8% needs both, at about twice those rates. Under the broader LD scope, my other-cell wins (about 0.96, or 0.86
+Sol's 8% (12.2 saves) needs about 20% of the 40 nearer triggers plus 4% of the 112 far ones. Under the broader LD scope, my other-cell wins (about 0.96, or 0.86
 without face-down) add to either forecast. That gives 2.7 wins (mine) against about 5.5 to 13.1 (Sol's Ante 8 Boss
 rates plus my other cells): **+0.09 against +0.18 to +0.44 points**. The broader scope adds about +0.03 points to
 either seat's view and does not settle the gap.
