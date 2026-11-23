@@ -348,6 +348,29 @@ def test_d6_table_and_mask_equal_a_fresh_enumeration_and_stale_entry_is_caught(c
     assert dcr.d6_failures(f.env, f.rw)
 
 
+def test_d6_compares_the_whole_policy_mask_with_a_fresh_reference(crash, monkeypatch):
+    """Review r1 finding 3 (A1.9): a policy mask with every in-table action wrongly false fails D6 (the flat mask is
+    compared in full against a reference built at the policy layer from a fresh enumeration)."""
+    f, _, _, _ = _rerolled(crash)
+    assert dcr.d6_failures(f.env, f.rw) == []
+    n = len(np.asarray(f.env.action_masks()))
+    monkeypatch.setattr(f.rw, "action_masks", lambda: np.zeros(n, dtype=bool))
+    assert any("policy mask" in x for x in dcr.d6_failures(f.env, f.rw))
+
+
+def test_d7b_reports_a_joker_identity_change_and_allows_only_value_columns():
+    """Review r1 finding 3 (A1.2 D7b): joker rows may change only in the value columns a $10 debit can move (mult,
+    x_mult, chips, extra: columns 10-13); any other joker column is an unattributed difference."""
+    before = {"global": np.zeros(240, dtype=np.float32), "joker": np.zeros((5, 15), dtype=np.float32)}
+    value = dcr.snapshot_obs(before)
+    value["joker"][0, 13] = 0.5                                           # a cash-scaling joker's extra value
+    assert dcr.d7b_diff(before, value) == ([], [])
+    ident = dcr.snapshot_obs(before)
+    ident["joker"][0, 0] = 0.25                                           # a different joker identity
+    fixed, other = dcr.d7b_diff(before, ident)
+    assert fixed == [] and other == ["joker[0][0]"]
+
+
 def test_d7_the_last_action_input_type_21_equals_none(crash, monkeypatch):
     """The same real reroll from the same state twice; the reference substitutes action_type=None at ObsCompat.apply.
     Compatibility state and final observation are equal field by field."""
