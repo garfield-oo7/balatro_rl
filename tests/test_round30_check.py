@@ -1134,6 +1134,169 @@ def test_two_block_path_pending_amendment_sizing_schedule_and_the_b_precheck(tmp
         pre()
 
 
+# ------------------------------------------------------------------------------------------------ review r3 blocker
+PIN = "323705a41edde16be2dd6e69e1b6ebf860075fa6"         # the build head code review r3 read
+FREEZE_REFS = ("scripts/rust_scripted_shop.py", "scripts/rust_shop_panel.py", "notes/decisions/handoff.md",
+               "notes/decisions/jackdaw_rust_upgrade_campaign.tsv", "notes/decisions/rust_port/round30_plan.md",
+               "notes/decisions/rust_port/round30/amendment_A1.md", "notes/decisions/rust_port/shop26/stageC_prereg.md")
+HELD = (953000, 955999)
+HOMES = {"linux": "/home/lostcase/personal_projects/balatro_rl/", "mac": "/Users/garfield007/personal_projects/balatro_rl/"}
+ROOTS = {"linux": ("/home/lostcase/personal_projects/balatro_rl", "/home/lostcase/balatro_backup",
+                   "/home/lostcase/.config/systemd/user", "files-from:/home/lostcase/worktrees.lst"),
+         "mac": ("/Users/garfield007/personal_projects/balatro_rl", "/Users/garfield007/balatro_backup",
+                 "/Users/garfield007/jru")}
+
+
+def pinned(path: str) -> bytes:
+    import subprocess
+    return subprocess.run(["git", "-C", str(ROOT), "show", f"{PIN}:{path}"], capture_output=True, check=True).stdout
+
+
+def held_block_report(tmp_path, monkeypatch, name: str, extra: dict | None = None, args=()) -> tuple[int, Path]:
+    """Review r3: round30_block_rescan.py on 953000-955999, its scans, refs and line reads all given the pinned commit's
+    freeze references (plus `extra` {path: appended text}) as each source shapes them: both machines' scan outputs of
+    whole files, one committed ref line by line. Returns (exit code, report path)."""
+    import round30_block_check as bc
+    import round30_block_rescan as R
+    import round30_block_scan as bs
+    texts = {p: pinned(p) for p in FREEZE_REFS}
+    for p, t in (extra or {}).items():
+        texts[p] = texts.get(p, b"") + t
+    d = tmp_path / name
+    d.mkdir()
+    scans = {}
+    for host, home in HOMES.items():
+        hits: dict = {}
+
+        def add(path, kind, value, ctx, hits=hits):
+            k = (path, kind, value)
+            if k in hits:
+                hits[k]["count"] += 1
+            else:
+                hits[k] = {"path": path, "kind": kind, "value": value, "count": 1, "context": ctx()}
+        for p, t in texts.items():
+            bs.scan_buf(t, *HELD, add, home + p)
+        scans[host] = d / f"{host}.json"
+        scans[host].write_text(json.dumps({"host": host, "lo": HELD[0], "hi": HELD[1], "errors": [],
+                                           "roots": {r: {"files": 100, "bytes": 10 ** 6, "exists": True}
+                                                     for r in ROOTS[host]},
+                                           "hits": sorted(hits.values(), key=lambda h: (h["path"], h["kind"]))}))
+    lines = [(p, ln) for p, t in texts.items() for ln in t.split(b"\n")]
+
+    def refs_scan(lo, hi):                                  # round30_block_check.refs_scan over the one ref
+        agg: dict = {}
+        for path, text in lines:
+            def add(_p, kind, value, ctx, path=path):
+                k = (path, kind, value)
+                if k not in agg:
+                    agg[k] = {"host": "git", "path": path, "kind": kind, "value": value, "count": 0, "context": ctx(),
+                              "refs": ["origin/round30"]}
+                agg[k]["count"] += 1
+            bs.scan_buf(text, lo, hi, add)
+        return list(agg.values()), ["origin/round30"]
+    monkeypatch.setattr(bc, "refs_scan", refs_scan)
+    monkeypatch.setattr(R, "list_refs", lambda: ["origin/round30"])
+    monkeypatch.setattr(R, "grep_ref", lambda ref, lo, hi: lines)
+    monkeypatch.setattr(R, "read_lines", lambda host, paths, lo, hi: {
+        p: {"lines": [x.decode() for x in texts[p[len(HOMES[host]):]].split(b"\n")]} for p in paths})
+    out = d / "block_check_953000_955999.json"
+    return R.main(["--lo", str(HELD[0]), "--hi", str(HELD[1]), "--linux", str(scans["linux"]), "--mac",
+                   str(scans["mac"]), "--out", str(out), *args]), out
+
+
+def test_held_block_rescan_of_the_freeze_references_passes_sizing_and_the_b_precheck(tmp_path, monkeypatch):
+    """Review r3 blocker: the documented Track D command for 953000-955999 classified Round 30's own held-block lines
+    (ROUND30_HELD, the handoff reservation, the freeze row) as unexplained, so sizing at N_sized 1,250 recorded S3. The
+    rescan wrapper names them: on the pinned commit's freeze references its report passes the shared gate, sizing reaches
+    the council region and the Stage B precheck admits a second-block chunk. A foreign reservation or a game in the same
+    files as Round 30's own lines (the same number, so the same scanner key) still fails, as does an unresolved
+    unreadable file; Track D's own report is never written (a file test: no game)."""
+    import round30_block_rescan as R
+    import round30_schedule as rs30
+    monkeypatch.setattr(r29, "resolve", lambda p: Path(p))
+    monkeypatch.setattr(r29, "rel", lambda p: str(p))
+    trackd_sha = sha(TRACKD_REPORT)
+    rc, rep = held_block_report(tmp_path, monkeypatch, "pin")
+    report = json.loads(rep.read_text())
+    assert report["unexplained"] == [] and (rc, report["verdict"]) == (0, "PASS")
+    assert rs30.block_check_failures(report, "953000-955999") == []
+    cls = R.classes(*HELD)
+    for p in FREEZE_REFS:                                   # every scanner window, in both shapes, is named
+        t = pinned(p)
+        ws = R.windows(HOMES["linux"] + p, "linux", t, *HELD) + [
+            w for ln in t.split(b"\n") for w in R.windows(p, "git", ln, *HELD, ["origin/round30"])]
+        assert all(R.classify(w, cls) != "unexplained" for w in ws), p
+    assert {"round30_held_guard", "round30_held_note", "round30_plan", "round30_candidate"} <= \
+        set(report["hits_by_class"])
+
+    fast = dict(c=60.0, c0=40.0, t=70.0, u=60.0, q_buy=1.38, q_skip=0.05, f=1.42)
+    pp, nz = pending_record(tmp_path, 0.11, fast)
+    assert nz["N_sized"] == 1250
+
+    def sizing(name, block):
+        am, l2 = amendment(tmp_path, pp, 1250, fast, lambda d: d % 3 == 0, name, block=block)
+        fin = tmp_path / f"sizing_{name}"
+        assert C.main(["sizing", "--pending", str(pp), "--pending-sha256", sha(pp), "--list2", str(l2), "--build-head",
+                       H, "--amendment", str(am), "--amendment-sha256", sha(am), "--out", str(fin)]) == 0
+        return json.loads(fin.read_text()), fin, am, l2
+    sz, fin, am, l2 = sizing("held.json", report)
+    assert (sz["region"], sz["stop_rules"]["S3"], sz["go"], sz["two_block_failures"]) == ("council", False, True, [])
+    sched = tmp_path / "chunks.tsv"
+    assert C.main(["schedule", "--sizing", str(fin), "--sizing-sha256", sha(fin), "--build-head", H, "--machines",
+                   "mac", "--out", str(sched), "--amendment", str(am), "--amendment-sha256", sha(am), "--list2",
+                   str(l2)]) == 0
+    _, rows = rsp.round30_parse_schedule(sched.read_bytes())
+    row = next(r for r in rows if r["block"] == 953000)
+    ap = tmp_path / "approval.json"
+    ap.write_text(json.dumps({rsp.ROUND30_APPROVAL_KEY: 1250, "sizing_sha256": sha(fin), "schedule_sha256": sha(sched)}))
+    lst = tmp_path / "control.txt"
+    lst.write_text("".join(f"{ag} {d}\n" for ag in rsp.ROUND30_AGENTS for d in sorted(row["offered"] + row["screen"])))
+    monkeypatch.setattr(rsp, "round28_machine", lambda: "mac")
+    monkeypatch.delenv(rss.ROUND30_ADMISSION_ENV, raising=False)
+    x = NS(agents=list(rsp.ROUND30_AGENTS), arms=[C.CTRL], out=str(tmp_path / "o"), round30_head=H,
+           round30_production="B", lh_deal_list=str(lst), list_sha256=sha(lst), round30_sizing=str(fin),
+           round30_sizing_sha256=sha(fin), round30_approval=str(ap), round30_approval_sha256=sha(ap),
+           round30_amendment=str(am), round30_amendment_sha256=sha(am), round30_schedule=str(sched),
+           round30_schedule_sha256=sha(sched))
+    assert rsp.round30_precheck(x) is not None
+
+    for name, extra in (                                   # each appended after Round 30's own line, same number
+            ("foreign_reservation", {"notes/decisions/handoff.md": b"- **953000-955999 reserved for Round 31** (Stage B)\n"}),
+            ("foreign_freeze_row", {"notes/decisions/jackdaw_rust_upgrade_campaign.tsv":
+                                    b"2026-11-30T00:00:00Z\tfreeze\tRound 31 FROZEN: reserved 953000-955999\n"}),
+            ("played", {"notes/decisions/jackdaw_rust_upgrade_campaign.tsv":
+                        b"2026-11-30T01:00:00Z\tsmoke\tsmoke on deals 953000 and 955999: 2 games, rc 0\n"}),
+            ("played_guard", {"scripts/rust_scripted_shop.py": b"PLAYED = [953000, 955999]  # games run\n"})):
+        rc, rep = held_block_report(tmp_path, monkeypatch, name, extra)
+        bad = json.loads(rep.read_text())
+        assert (rc, bad["verdict"]) == (1, "FAIL"), name
+        assert {h.get("source") for h in bad["unexplained"]} >= {"line pass, committed", "line pass, linux disk",
+                                                                 "line pass, mac disk"}, name
+        assert rs30.block_check_failures(bad, "953000-955999"), name
+    sz, *_ = sizing("foreign.json", bad)
+    assert sz["region"] == "stop" and sz["stop_rules"]["S3"] is True
+
+    gz = "/Users/garfield007/x/s791001.jsonl.gz"            # an unreadable Mac file: resolved for this block only
+    real_check = R.run_check
+
+    def run_check(lo, hi, linux, mac, resolved, cls):
+        m = json.loads(Path(mac).read_text())
+        Path(mac).write_text(json.dumps({**m, "errors": [{"path": gz, "error": "EOFError()"}]}))
+        return real_check(lo, hi, linux, mac, resolved, cls)
+    monkeypatch.setattr(R, "run_check", run_check)
+    rc, rep = held_block_report(tmp_path, monkeypatch, "unresolved")
+    assert rc == 1 and rs30.block_check_failures(json.loads(rep.read_text()), "953000-955999")
+    res = tmp_path / "resolved_953.json"
+    res.write_text(json.dumps({"block": "953000-955999", "resolved": {gz: {"block_hits": 0}}}))
+    rc, rep = held_block_report(tmp_path, monkeypatch, "resolved", args=("--resolved", str(res)))
+    assert rc == 0 and rs30.block_check_failures(json.loads(rep.read_text()), "953000-955999") == []
+    with pytest.raises(SystemExit, match="not a resolution file"):          # the 98[345]xxx resolutions
+        held_block_report(tmp_path, monkeypatch, "first", args=("--resolved", str(R.FIRST_RESOLVED)))
+    with pytest.raises(SystemExit, match="Track D"):
+        R.main(["--lo", "953000", "--hi", "955999", "--linux", "x", "--mac", "y", "--out", str(TRACKD_REPORT)])
+    assert sha(TRACKD_REPORT) == trackd_sha
+
+
 @needs_archive
 def test_measures_b_on_archived_games_with_the_obelisk_line_and_boss_agreement(ref_world):
     """measures_b unstubbed (Obelisk line, boss-list agreement with verified substitutions, per-boss tables, purchase
