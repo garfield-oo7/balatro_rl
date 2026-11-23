@@ -248,7 +248,8 @@ def test_fill_replay_with_f_activity_fails(world):
 
 
 def test_smoke_repeat_stop_7():
-    a = {"row": {"seed": 1, "blinds": 20, "won": 0, "seconds": 3.0}, "ld_log": [{"step": 4, "u": 1.0, "seconds": 1.0}],
+    a = {"row": {"seed": 1, "blinds": 20, "won": 0, "seconds": 3.0, "engine_steps": 2},
+         "ld_log": [{"step": 4, "u": 1.0, "seconds": 1.0}],
          "trace": [[0, 1, "h0"], [1, 2, "h1"]]}
     b = copy.deepcopy(a)
     b["row"]["seconds"] = 9.0
@@ -845,3 +846,59 @@ def test_rule_choice_is_the_frozen_score_and_tie_rule():
     assert rc("first_largest", [[[0, 1, 2], None]]) == [0, 1, 2]
     assert rc("C1", [[[0, 1], float("nan")]]) is None and rc("C1", [[[0, 1], 1.5]]) is None
     assert rc("", []) is None and rc("C1", []) is None
+
+
+def test_standalone_report_keeps_each_ledger_stop_and_counts_rejected_truncations(world):
+    """Code review r2 should-fix: a record the dispatcher rejected keeps each failure under the stop its line names
+    (stops 5, 6, 7 are not reported as a missing-record stop 8), a worker error keeps the ledger's stop, a coverage line
+    stays a coverage failure, and a truncation in a rejected record is counted."""
+    W, prov, cls = world
+    k = (3, 980107)
+    trunc = f"copy 3 deal 980107: game_end outcome 'truncated' (truncated by a step cap), the run row says lost"
+    f = {"stop": 5, "error": "", "failures": ["stop 5: copy 3 deal 980107: LD action without a bound",
+                                              "stop 6: copy 3 deal 980107: U below", f"stop 8: {trunc}",
+                                              "coverage: copy 3 deal 980107: uncovered"]}
+    out = C.check_run({}, "pilot", W, prov, lists={"t": [k]}, failed={k: f})
+    assert set(out["stops"]) == {"5", "6", "8"} and out["stops"]["8"] == [trunc], out["stops"]
+    assert out["coverage_failures"] == ["copy 3 deal 980107: uncovered"]
+    assert out["readouts"]["by_group"]["copy3"]["truncations"] == 1
+    out = C.check_run({}, "pilot", W, prov, lists={"t": [k]},
+                      failed={k: {"stop": 7, "error": "", "failures": ["stop 7: copy 3 deal 980107 smoke: differ"]}})
+    assert set(out["stops"]) == {"7"}
+    out = C.check_run({}, "pilot", W, prov, lists={"t": [k]},
+                      failed={k: {"stop": 8, "error": "worker 2 exited (code -9)", "failures": ["x: worker 2 exited"]}})
+    assert set(out["stops"]) == {"8"} and "exited" in out["stops"]["8"][0]
+
+
+def test_score_guard_error_is_stop_9():
+    """Code review r2 should-fix: the pinned scorer's typed ScoreGuardError (its live-game isolation guard, when
+    enabled) is stop 9, as the worker reports it."""
+    import round31_dispatch as D
+    import rust_score as rs
+    err = rs.ScoreGuardError("hypothetical scoring changed the live game: state_hash a -> b (entry 19: ...)")
+    assert D.stop_of_error(f"{type(err).__name__}: {err}"[:2000]) == 9
+
+
+def test_trace_gate_needs_the_engine_step_count(world):
+    """Code review r2 should-fix: the trace gate requires the row's engine_steps (an absent count is not a pass)."""
+    W, prov, cls = world
+    k = (3, 980107)
+    rep = replay_of(W[k])
+    assert C.trace_failures("x", rep) == []
+    rep["row"].pop("engine_steps")
+    assert C.trace_failures("x", rep)
+    rep["row"]["engine_steps"] = float(len(rep["trace"]))
+    assert C.trace_failures("x", rep)
+
+
+def test_standalone_pilot_verdict_needs_complete_smoke_and_shadow_inputs(tmp_path):
+    """Code review r2 should-fix: the standalone checker gives no pilot verdict without the smoke and shadow outputs,
+    and refuses ones that lack an accepted record for any listed game."""
+    for n in ("out", "smoke", "shadow"):
+        (tmp_path / n).mkdir()
+        (tmp_path / n / "ledger.jsonl").write_text("")
+        (tmp_path / n / "manifest.json").write_text("{}")
+    with pytest.raises(SystemExit, match="--smoke"):
+        C.main(["pilot", str(tmp_path / "out")])
+    with pytest.raises(SystemExit, match="no accepted record"):
+        C.main(["pilot", str(tmp_path / "out"), "--smoke", str(tmp_path / "smoke"), "--shadow", str(tmp_path / "shadow")])
