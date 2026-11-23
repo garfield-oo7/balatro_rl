@@ -1,0 +1,18 @@
+loss rates a {'bl_final_acorn': {'arrivals': 78, 'wins': 10, 'loss': 0.8717948717948718}, 'bl_final_bell': {'arrivals': 58, 'wins': 36, 'loss': 0.3793103448275862}, 'bl_final_heart': {'arrivals': 74, 'wins': 16, 'loss': 0.7837837837837838}, 'bl_final_leaf': {'arrivals': 71, 'wins': 40, 'loss': 0.43661971830985913}, 'bl_final_vessel': {'arrivals': 60, 'wins': 3, 'loss': 0.95}}
+R29 played pairs 1282 win flips 15 rate 0.0117
+games 3000 offered deals 386 buyers 533 buyer win rate 0.0619 rerolls 51
+non-reroll buyers 482 win rate 0.0519
+scenario L: mean per offered deal +0.00896, sd 0.0807
+scenario M: mean per offered deal +0.00932, sd 0.0909
+scenario H: mean per offered deal +0.00937, sd 0.1541
+offered share (spent block) 0.386; candidate block 1220/3000=0.407
+games per offered deal (control 3 + treatment on purchase-qualified) 4.38
+  effect +0.396 pts  scen L: n_offered    540  games    2368  Mac h @300/h   7.9  fits block(1220)? True
+  effect +0.396 pts  scen M: n_offered    685  games    3001  Mac h @300/h  10.0  fits block(1220)? True
+  effect +0.396 pts  scen H: n_offered   1969  games    8624  Mac h @300/h  28.7  fits block(1220)? False
+  effect +0.300 pts  scen L: n_offered    942  games    4125  Mac h @300/h  13.8  fits block(1220)? True
+  effect +0.300 pts  scen M: n_offered   1194  games    5229  Mac h @300/h  17.4  fits block(1220)? True
+  effect +0.300 pts  scen H: n_offered   3430  games   15027  Mac h @300/h  50.1  fits block(1220)? False
+  effect +0.200 pts  scen L: n_offered   2119  games    9282  Mac h @300/h  30.9  fits block(1220)? False
+  effect +0.200 pts  scen M: n_offered   2686  games   11765  Mac h @300/h  39.2  fits block(1220)? False
+  effect +0.200 pts  scen H: n_offered   7718  games   33810  Mac h @300/h 112.7  fits block(1220)? False
