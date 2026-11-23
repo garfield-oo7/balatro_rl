@@ -172,9 +172,10 @@ S26_STREAMS = ("s26_exits", "ao2_log", "k_log")         # shop26 Stage B only (w
 LHF_STREAMS = ("lhf_exec",)                             # Round 29 LHF only: the executed action at every F-blind step
 R30_STREAMS = ("dc_entries", "dc_exec")                 # Round 30 routes, both arms: visit entries, executed actions
 DC_STREAMS = ("dc_log",)                                # Round 30 DC only: purchase, reroll, Retcon, diagnostic, gates
+LD_STREAMS = ("ld_log",)                                # Round 31 LD only: LD and declined rows at candidate states
 STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
            *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS,
-           *R30_STREAMS, *DC_STREAMS)
+           *R30_STREAMS, *DC_STREAMS, *LD_STREAMS)
 
 
 def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
@@ -189,7 +190,7 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
             *(RR_STREAMS if rss.rr_arm(arm) else ()), *(S26_STREAMS if rss.ARMS[arm].get("s26") else ()),
             *(B1_STREAMS if rss.b1_arm(arm) else ()), *(LHF_STREAMS if rss.lhf_arm(arm) else ()),
             *(R30_STREAMS if (rss.dc_arm(arm) or rss.round30_admission() is not None) else ()),
-            *(DC_STREAMS if rss.dc_arm(arm) else ()))
+            *(DC_STREAMS if rss.dc_arm(arm) else ()), *(LD_STREAMS if rss.ld_arm(arm) else ()))
 
 
 def owner_arm(arm: str) -> bool:
@@ -290,6 +291,9 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if rss.dc_arm(arm):                                                  # Round 30 DC: its block + the module hash
         import dc_rule
         out["dc"] = dc_rule.config()
+    if rss.ld_arm(arm):                                                  # Round 31 LD: its block + the module hash
+        import ld_rule
+        out["ld"] = ld_rule.config(rss.ARMS[arm]["ld"])
     if rss.ARMS[arm].get("aov"):                                         # shop19 AOV (flag on only)
         import voucher_rule as vr
         out["aov"] = vr.CONFIG
@@ -337,6 +341,14 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     return out
 
 
+def route_records() -> dict[str, bool]:
+    """What the active production route records per game: hand-event steps on Round 29, 30 and 31 routes; the per-step
+    (step, action, state hash) trace on Round 31's route P (plan sections 3 F6 and 7)."""
+    import rust_scripted_shop as rss
+    r31 = rss.round31_admission() is not None
+    return {"steps": rss.round29_admission() is not None or rss.round30_admission() is not None or r31, "trace": r31}
+
+
 def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool = False) -> dict:
     """One (agent, arm) over a seed range, in order, on a fresh env. With `ckpt`, each finished game is appended to
     <ckpt>/<agent>_<arm><tag>.jsonl and a restarted job skips the seeds already there (each game is seeded by its own
@@ -377,8 +389,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         ov.name_matches_provenance(agent, ident)
     done: dict[int, dict] = {}
     path = None
-    r29_steps = rss.round29_admission() is not None or rss.round30_admission() is not None   # Round 29 / 30 routes:
-    #                                                      hand events carry their step (Round 29 section 5, Round 30 5.3)
+    rec_route = route_records()                          # Round 29 / 30 / 31 routes: hand events carry their step
+    r29_steps = rec_route["steps"]                       # (Round 29 section 5, Round 30 5.3); Round 31: the trace too
     if ckpt:
         path = Path(ckpt) / f"{agent}_{arm}{tag}.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -396,6 +408,9 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                         if rss.ARMS[arm].get("s26") and not all(isinstance(d.get(k), list)
                                                                 for k in ("events", "hand_events")):
                             raise SystemExit(f"{path}: deal {d['row']['seed']} cached without its event streams")
+                        if rec_route["trace"] and not isinstance(d.get("trace"), list):
+                            raise SystemExit(f"{path}: deal {d['row']['seed']} cached without its step trace; use a "
+                                             f"new --out")
                         if offer_log and "offers" not in d:
                             raise SystemExit(f"{path}: cached games without the offer log; use a new --out")
                         if any(k not in d for k in arm_streams(arm, flags)):
@@ -455,7 +470,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         of = [] if offer_log else None
         env.events = []
         env.exec_log = [] if r30 else None
-        row = rss.play_seed(env, model, ctrl, seed, ev, offer_log=of)
+        tr = [] if rec_route["trace"] else None
+        row = rss.play_seed(env, model, ctrl, seed, ev, offer_log=of, trace=tr)
         if r30:
             row["dc_exec"] = env.exec_log
         side = row.pop("s26_side", None)
@@ -478,7 +494,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         if path is not None:
             with open(path, "a") as f:
                 f.write(json.dumps({"thresholds": th, "identity": ident, "row": rows[-1], "events": ev, "hand_events": env.events,
-                                    **({"offers": of} if offer_log else {}), **got, "seconds": time.perf_counter() - t1}) + "\n")
+                                    **({"offers": of} if offer_log else {}), **({"trace": tr} if tr is not None else {}),
+                                    **got, "seconds": time.perf_counter() - t1}) + "\n")
     return {"agent": agent, "arm": arm, "model": model_path, "identity": ident, "rows": rows, "events": events, "hand_events": hand_events,
             "offers": offers, "offer_log": offer_log,
             **{k: [] for k in (*AO_STREAMS, *LH_STREAMS)}, **extra, "seconds": seconds + time.perf_counter() - t0}
