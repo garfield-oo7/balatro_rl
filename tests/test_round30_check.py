@@ -291,6 +291,47 @@ def test_boss_list_agreement_counts_verified_substitutions_apart():
     assert bl.agreement(lists, rec, {(1, 8): ("bl_final_acorn", LEAF)})["disagree"] == 1
 
 
+def _won(g: dict, won: int, boss: str = VESSEL, rerolled: int = 0, original: str = VESSEL) -> dict:
+    g = copy.deepcopy(g)
+    g["row"]["won"] = won
+    g["row"]["dc"].update(rerolled=rerolled, boss_original=original, boss_selected=boss)
+    g["blinds"] = [{"ante": 8, "slot": "Boss", "blind_key": boss, "target": NORMAL[boss], "outcome": "beaten"}]
+    return g
+
+
+def test_mechanism_readout_splits_gains_by_reroll_keeps_unplayed_games_and_counts_agreement_per_copy():
+    """Review r1 finding 7 (8.7-8.8): paired gains and losses split by whether the treatment rerolled; the boss table
+    over every offered pair (zero-filled ones as kept); the agreement counted per copy (a verified reroll in one copy
+    and the original boss in another are one substitution and one agreement)."""
+    d = DEAL
+    ctrl = {(k, d): _won(base_game(), 0) for k in C.COPIES}
+    treat = {(1, d): _won(bought(base_game()), 1, LEAF, 1), (2, d): _won(bought(base_game()), 0)}
+    ctrl[(2, d)] = _won(base_game(), 1)
+    M = C.mechanism(ctrl, treat, [d], lambda dd: ["x"] * 7 + [VESSEL])
+    gl = M["gains_losses"]
+    assert gl["rerolled"]["1"] == {"gained": 1, "lost": 0} and gl["kept"]["2"] == {"gained": 0, "lost": 1}
+    assert gl["kept"]["3"] == {"gained": 0, "lost": 0}
+    table = M["by_boss"]
+    assert sum(v["arrivals"] for k, v in table.items() if k.startswith("treatment|")) == 3       # copy 3 kept, unplayed
+    ag = M["boss_list_agreement"]["treatment"]
+    assert (ag["substituted"], ag["agree"], ag["disagree"]) == (1, 2, 0)
+
+
+def test_purchase_cost_interest_lost_from_the_buy_visit_and_rr_swaps_apart():
+    """Review r1 finding 7 (7.4): interest lost against the control over the visits after the buy visit, and RR's
+    evaluations, rerolls and executed swaps after the purchase counted separately."""
+    c, t = base_game(), bought(base_game(), step=5, visit=2)
+    c["row"]["interest"], t["row"]["interest"] = "1 2 3 4", "1 2 1 0"
+    rows = [{"kind": "eval", "step": 6}, {"kind": "eval", "step": 6}, {"kind": "reroll", "step": 6},
+            {"kind": "eval", "step": 2}]
+    t["rr_log"], c["rr_log"] = rows, rows[:1]
+    t["rr_track"], c["rr_track"] = [{"step": 6}, {"step": 3}], []
+    pc = C.purchase_cost({(1, DEAL): c}, {(1, DEAL): t})
+    assert pc["interest_lost"] == {"total": 6, "per_buyer": 6.0}
+    assert pc["rr_after_purchase"]["treatment"] == {"evaluations": 2, "rerolls": 1, "swaps": 1}
+    assert pc["rr_after_purchase"]["control"] == {"evaluations": 1, "rerolls": 0, "swaps": 0}
+
+
 def test_committed_boss_list_is_pinned_and_read_without_play(monkeypatch):
     import boss_list as bl
     monkeypatch.setattr(bl, "boss_list", lambda d: (_ for _ in ()).throw(AssertionError("played")))
