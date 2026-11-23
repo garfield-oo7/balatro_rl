@@ -584,6 +584,7 @@ def test_pilot_launch_branch_refuses_without_its_inputs(tmp_path, monkeypatch):
     for n in ("smoke", "shadow"):
         (tmp_path / n).mkdir()
         (tmp_path / n / "manifest.json").write_text("{}")
+        (tmp_path / n / "ledger.jsonl").write_text("")
     rc = tmp_path / "receipt.json"
     rc.write_text(json.dumps({"tool": D.F8_TOOL, "status": "PASS", "binds": {"build_head": "G"}}))
     with pytest.raises(SystemExit, match="binds build_head"):

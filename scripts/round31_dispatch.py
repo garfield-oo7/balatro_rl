@@ -46,6 +46,7 @@ import argparse
 import dataclasses
 import hashlib
 import json
+import math
 import os
 import shutil
 import signal
@@ -569,21 +570,47 @@ def launch_shape_failures(mode: str, platform: str, workers: int, hours: float |
     return bad
 
 
+def finite(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
 def timing_failures(r: dict) -> list[str]:
     """A record's timing is complete: a finite play window and pause-corrected active seconds inside it."""
     t0, t1, a = r.get("t0"), r.get("t1"), r.get("active")
-    nums = all(isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and abs(x) != float("inf")
-               for x in (t0, t1, a))
-    if not nums or not (0 < a <= t1 - t0 + 1e-9):
+    if not all(finite(x) for x in (t0, t1, a)) or not (0 < a <= t1 - t0 + 1e-9):
         return [f"copy {r.get('copy')} deal {r.get('deal')}: incomplete timing (t0 {t0}, t1 {t1}, active {a})"]
     return []
+
+
+def ledger_timing_failures(timing: dict, manifest: dict | None) -> list[str]:
+    """The run's timing for F8 and the readouts (plan section 4, Timing; code review r2 item 4). `timing`: {(copy,
+    deal): {"t0", "t1", "active"}} from the accepted ledger. The manifest's pause intervals are complete (a list of
+    finite [start, end] pairs, in order, not overlapping); each accepted record's active seconds are its window less
+    its overlap with those intervals; the accepted ledger's timing is the manifest's pass records, one to one."""
+    m = manifest or {}
+    pauses = m.get("pauses")
+    if not isinstance(pauses, list) or not all(isinstance(p, list) and len(p) == 2 and finite(p[0]) and finite(p[1])
+                                               and p[0] <= p[1] for p in pauses):
+        return [f"the manifest's pause intervals are not complete [start, end] pairs ({pauses!r:.200})"]
+    bad = ["the manifest's pause intervals overlap or are out of order"] if \
+        any(b[0] < a[1] for a, b in zip(pauses, pauses[1:])) else []
+    for (c, d), t in sorted(timing.items()):
+        if f := timing_failures({"copy": c, "deal": d, **t}):
+            bad += f
+        elif abs(t["active"] - ((t["t1"] - t["t0"]) - overlap(pauses, t["t0"], t["t1"], t["t1"]))) > 1e-6:
+            bad.append(f"copy {c} deal {d}: active {t['active']} is not its window less its pause overlap")
+    man = {(int(r["copy"]), int(r["deal"])): {k: r.get(k) for k in ("t0", "t1", "active")}
+           for r in m.get("records") or [] if r.get("status") == "pass"}
+    if man != {k: {f: t.get(f) for f in ("t0", "t1", "active")} for k, t in timing.items()}:
+        bad.append(f"the accepted ledger's timing ({len(timing)} records) is not the manifest's {len(man)} pass records")
+    return bad
 
 
 def f8_receipt(smoke: dict, shadow: dict, arch: dict, head: str, ld: dict) -> dict:
     """F8's reprice (plan F8, code review r1 item 6): r = the smoke's pause-corrected active worker-seconds over the
     archived seconds of the same 36 games; R = f r S / 43,200 + 0.25 with the frozen f = 1.42 and S = 155,686 s. The
     receipt is PASS only for the checked, complete 36-game smoke set (the manifest complete, every game accepted and
-    passing the applicable pilot stops, complete timing, every pause closed) at this head and LD config, on the Mac at
+    passing the applicable pilot stops, its timing validated by `ledger_timing_failures`) at this head and LD config, on the Mac at
     W = 12, with the complete F6 shadow set checked, and R <= 7.0; STOP when R
     is above 7.0 ("adopt nothing"); INVALID on any failed input. `smoke`: {"manifest", "records" (accepted ledger
     records), "keys", "status" (round31_check on the smoke set), "ld" (each record's ld identity block)}; `shadow`:
@@ -597,13 +624,10 @@ def f8_receipt(smoke: dict, shadow: dict, arch: dict, head: str, ld: dict) -> di
         bad.append(LINUX_REFUSED.format(mode="smoke") + f" (the smoke ran on {m.get('platform')})")
     elif m.get("workers") != MAC_WORKERS:
         bad.append(f"the smoke ran at W = {m.get('workers')}, not {MAC_WORKERS}")
-    if any(p[1] is None for p in m.get("pauses") or []):
-        bad.append("the smoke manifest has an open pause interval")
     recs = {(r["copy"], r["deal"]): r for r in smoke["records"] if r.get("status") == "pass"}
     if sorted(recs) != sorted(smoke["keys"]) or len(smoke["keys"]) != 36:
         bad.append(f"{len(recs)} accepted smoke records for the {len(smoke['keys'])} listed (36 required)")
-    for r in recs.values():
-        bad += timing_failures(r)
+    bad += ledger_timing_failures({k: {f: r.get(f) for f in ("t0", "t1", "active")} for k, r in recs.items()}, m)
     if smoke.get("status") != "PASS":
         bad.append(f"the smoke set fails the applicable pilot stops ({smoke.get('status')})")
     if any(x != ld for x in smoke.get("ld") or [None]):
@@ -627,9 +651,11 @@ def f8_receipt(smoke: dict, shadow: dict, arch: dict, head: str, ld: dict) -> di
 
 
 def pilot_gate_failures(raw: bytes, sha: str, head: str, ld: dict, platform: str, workers: int, hours: float | None,
-                        smoke_sha: str, shadow_sha: str) -> list[str]:
+                        smoke_sha: str, shadow_sha: str, smoke_ledger_sha: str | None,
+                        shadow_ledger_sha: str | None) -> list[str]:
     """The pilot launcher's F8 gate: a PASS receipt whose bytes hash to the logged sha256, at this head and LD config,
-    for these smoke and shadow outputs (their manifests' sha256), on the Mac with W = 12 and the 8.0 h cap."""
+    for these smoke and shadow outputs (their manifests' and ledgers' sha256), with a finite R at most 7.0 h and the
+    bound 8.0 h cap, on the Mac with W = 12 (code review r2 item 4)."""
     if hashlib.sha256(raw).hexdigest() != sha:
         return ["the F8 receipt's bytes are not the logged sha256"]
     doc = json.loads(raw)
@@ -637,9 +663,13 @@ def pilot_gate_failures(raw: bytes, sha: str, head: str, ld: dict, platform: str
     if doc.get("tool") != F8_TOOL or doc.get("status") != "PASS":
         bad.append(f"the F8 receipt is not a PASS (tool {doc.get('tool')!r}, status {doc.get('status')!r})")
     for k, v in (("build_head", head), ("ld", ld), ("platform", platform), ("workers", workers),
-                 ("smoke_manifest_sha256", smoke_sha), ("shadow_manifest_sha256", shadow_sha)):
-        if b.get(k) != v:
+                 ("smoke_manifest_sha256", smoke_sha), ("shadow_manifest_sha256", shadow_sha),
+                 ("smoke_ledger_sha256", smoke_ledger_sha), ("shadow_ledger_sha256", shadow_ledger_sha),
+                 ("pilot_hours", PILOT_HOURS)):
+        if b.get(k) != v or v is None:
             bad.append(f"the F8 receipt binds {k} {b.get(k)!r}, this launch has {v!r}")
+    if not finite(doc.get("R")) or doc["R"] > F8_START_H:
+        bad.append(f"the F8 receipt's estimate R {doc.get('R')!r} is not a finite number at most {F8_START_H} h")
     bad += launch_shape_failures("pilot", platform, workers, hours)
     return bad
 
@@ -708,7 +738,9 @@ def launch(mode: str, out: Path, platform: str, workers: int, hours: float | Non
             raise SystemExit("the pilot needs --smoke-out, --shadow-out, --f8-receipt and --f8-receipt-sha256")
         if bad := pilot_gate_failures(Path(receipt).read_bytes(), receipt_sha, h, ld_rule.config(True), platform,
                                       workers, hours, sha256_of(Path(smoke_out) / "manifest.json"),
-                                      sha256_of(Path(shadow_out) / "manifest.json")):
+                                      sha256_of(Path(shadow_out) / "manifest.json"),
+                                      sha256_of(Path(smoke_out) / "ledger.jsonl"),
+                                      sha256_of(Path(shadow_out) / "ledger.jsonl")):
             raise SystemExit("; ".join(bad))
     power = power_probe(platform)
     plog: list[dict] = []
@@ -924,12 +956,13 @@ def f8(smoke_out: Path, shadow_out: Path, out: Path) -> int:
     sg, sf = accepted(smoke_out)
     wg, wf = accepted(shadow_out)
     led = [json.loads(x) for x in (smoke_out / "ledger.jsonl").read_text().splitlines() if x.strip()]
-    smoke = {"manifest": json.loads((smoke_out / "manifest.json").read_text()), "keys": keys("smoke"),
-             "records": [r for r in led if r["status"] == "pass"],
-             "status": C.check_run(sg, "pilot", W, prov, lists={"smoke": keys("smoke")}, failed=sf)["status"],
+    sm, wm = (json.loads((o / "manifest.json").read_text()) for o in (smoke_out, shadow_out))
+    smoke = {"manifest": sm, "keys": keys("smoke"), "records": [r for r in led if r["status"] == "pass"],
+             "status": C.check_run(sg, "pilot", W, prov, lists={"smoke": keys("smoke")}, failed=sf,
+                                   platform=sm.get("platform"))["status"],    # each record's wheel: its run's platform
              "ld": [(g.get("identity") or {}).get("ld") for g in sg.values()]}
-    shadow = {"manifest": json.loads((shadow_out / "manifest.json").read_text()), "keys": keys("shadow"),
-              "accepted": list(wg), "status": C.check_run(wg, "shadow", W, prov, failed=wf)["status"]}
+    shadow = {"manifest": wm, "keys": keys("shadow"), "accepted": list(wg),
+              "status": C.check_run(wg, "shadow", W, prov, failed=wf, platform=wm.get("platform"))["status"]}
     doc = f8_receipt(smoke, shadow, arch, h, ld_rule.config(True))
     doc["binds"].update(smoke_manifest_sha256=sha256_of(smoke_out / "manifest.json"),
                         shadow_manifest_sha256=sha256_of(shadow_out / "manifest.json"),

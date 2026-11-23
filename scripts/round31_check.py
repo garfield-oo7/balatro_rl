@@ -773,15 +773,13 @@ def roll_coverage(games: dict, W: dict, cls: dict) -> dict:
 
 
 def timing_check(timing: dict | None, manifest: dict | None) -> dict:
-    """The run's timing for decision inputs (plan section 4, Timing): every accepted record has a finite play window and
-    pause-corrected active seconds inside it (round31_dispatch.timing_failures), and every pause interval is closed.
-    {"complete", "failures"}; with no timing given, incomplete."""
+    """The run's timing for decision inputs (plan section 4, Timing), validated as F8's is
+    (round31_dispatch.ledger_timing_failures: complete pause intervals, active seconds reconstructed from their
+    overlap, the accepted ledger equal to the manifest). {"complete", "failures"}; with no timing given, incomplete."""
     import round31_dispatch as D
     if not timing:
         return {"complete": False, "failures": ["no ledger timing"]}
-    bad = [m for k, r in sorted(timing.items()) for m in D.timing_failures({"copy": k[0], "deal": k[1], **r})]
-    if any(p[1] is None for p in (manifest or {}).get("pauses") or []):
-        bad.append("an open pause interval")
+    bad = D.ledger_timing_failures(timing, manifest)
     return {"complete": not bad, "failures": bad}
 
 
