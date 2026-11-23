@@ -3324,7 +3324,7 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <ul><li><b>S1, too few rerolls.</b> Fires if a copy rerolls fewer than half the predicted count. Rerolls were 14, 16 and 22 per copy, against floors of 6.5, 6.5 and 12.5. <b>Clear.</b></li>
   <li><b>S2, harm.</b> Fires if the paired difference in blinds beaten before the Ante 8 Boss (capped at 23) has its whole 95% interval below zero. <b>Fired</b> (below).</li>
   <li><b>S3, cost.</b> Fires if Stage A uses more than 4 active Mac hours. It used 1.84. <b>Clear.</b></li></ul>
-  <p>All eight evidence gates passed (complete, streams, pins, prefix, end-to-end identity, accounting, honesty, DC). The smoke passed on both machines. No game hit a dead end or the step cap.</p>
+  <p>All eight evidence gates passed (complete, streams, pins, prefix, end-to-end identity, accounting, honesty, DC). The smoke passed on both machines. No game hit a dead end (0 of 533 in the treatment records; the longest game took 216 steps).</p>
   <h3>The result</h3>
   <div class="tablewrap"><table><thead><tr><th>Measure</th><th>Treatment minus control, per deal</th><th>95% interval</th><th>Per copy</th></tr></thead>
   <tbody><tr><td><b>H_A: blinds before the Ante 8 Boss</b> (decides)</td><td><b>&minus;0.036</b></td><td>&minus;0.066 to &minus;0.005</td><td>&minus;0.003 / &minus;0.040 / &minus;0.064</td></tr>
@@ -3373,12 +3373,12 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <li>Two Round 30 unit tests fail on the Mac because their fixtures assume Linux (test_round30.py:700 and 773). Test-only; the fix is deferred.</li>
   <li>The two reserved deal blocks (983000&ndash;985999 and 953000&ndash;955999) are released unplayed. No Round 30 game was played there. The code still refuses them outside Round 30's routes; the next experiment that takes either block lifts that guard in its own build.</li></ul>
   <h3>What this suggests next</h3>
-  <ul><li><b>Money at Antes 3&ndash;5 is worth more than this rule assumed.</b> Spending $10 there cost about a fifth to half a blind per game for these copies. That points at the economy and deck strength in the middle antes, the same place entry 68's carried games died.</li>
+  <ul><li><b>Money at Antes 3&ndash;5 is worth more than this rule assumed.</b> Spending $10 there cost between a tenth and half a blind per game for these copies, depending on the ante. That points at the economy and deck strength in the middle antes, the same place entry 68's carried games died.</li>
   <li><b>A late-only Director's Cut is a weak candidate.</b> It keeps at most 27 of the 52 rerolls (23 bought at Antes 7&ndash;8, plus 4 early buyers whose deal also offers it late), so the facts stage's gross +0.40 points roughly halves to about +0.2, below the +0.3 bar. Both council seats lean to another lever.</li>
-  <li>The next step is a Sol + Opus council on the choice of lever for Round 31, on the same baseline, with this failure analysis. Candidates on file: a stronger deck by Ante 7 (shop and economy), the hand player's last-hand blind spot with discards (Track S: 146 of 154 Ante 7 losses with discards left), and The House (entry 68).</li></ul>
+  <li>The next step is a Sol + Opus council on the choice of lever for Round 31, on the same baseline, with this failure analysis. Candidates on file: a stronger deck by Ante 7 (shop and economy), the hand player's last-hand blind spot with discards (Track S: in 146 of 154 Ante 7 Big Blind losses with discards left, the hand player saw no winning last hand), and The House (entry 68).</li></ul>
   <p>Never a reward term.</p>
   <h3>Costs</h3>
-  <p>Smoke on the Mac 15:24&ndash;15:29 SGT and on Linux 15:23&ndash;15:45 SGT, 23 Nov (24 games each). Stage A on the Mac, 12 workers, 15:46&ndash;19:12 SGT: 599 games in 1.84 active hours plus a 1 h 36 min battery pause. Check 20:35 SGT, verdict 20:43 SGT. Raw outs about 14 MB; the record in git is about 1 MB.</p>
+  <p>Smoke on the Mac 15:24&ndash;15:29 SGT and on Linux 15:23&ndash;15:45 SGT, 23 Nov (24 games each). Stage A on the Mac, 12 workers, 15:46&ndash;19:12 SGT: 599 games in 1.84 active hours plus a 1 h 36 min battery pause. Check 20:35 SGT, verdict 20:43 SGT. Raw outs about 14 MB, archived. The Stage A record in git is about 0.1 MB.</p>
   <h3>Learn</h3>
   <ul class="learn"><li><a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">Primer</a> (01_rl_primer.md), section 6.6 (evaluation): a stop rule chosen before the games is what lets a small, clear harm end a round. Reading the win count afterwards and continuing because it looked good would be choosing the rule from the data.</li>
   <li>Primer, section 6.3 (stochasticity): the by-boss table compares different games in each arm, so it cannot say what the reroll did. Only paired gains and losses on the same deal can, and here they split by what the rule did.</li></ul>

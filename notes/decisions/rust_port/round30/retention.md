@@ -1,4 +1,4 @@
-# Round 30 retention (close-out storage step, 23 Nov 2026 about 21:15 SGT; Linux side done, Mac side pending)
+# Round 30 retention (close-out storage step, 23 Nov 2026 about 20:55 SGT; Linux side done, Mac side pending)
 
 Round 30 (DC, entry 70) trained nothing, so it has no finals or milestone checkpoints. The start models are the three
 shop13c finals, kept where they already were: Linux `~/balatro_backup/from_mac/jru/shop19_work/aov/runs/
@@ -45,7 +45,9 @@ Key raw files (sha256 as bound in the readout `inputs.outs`): Stage A treatment 
    `out/smoke_linux*`, `check/`, `crash/smoke_linux`, the Track D and rescan archives) to Mac
    `~/balatro_backup/from_linux/round30/`, each with its sha256 list, and record the lists in
    `notes/decisions/disk/backup/round30/`.
-3. Add the Mac rows to the table above, then put the Mac items on the removal request.
+3. Include `mac_tests.log` (the Mac minimum-tests log, log lines 1085 and 1087; it exists only on the Mac, inside
+   `jobs/round30/`), the launchers `stageA.sh` and `smoke.sh` as run, and every status file.
+4. Add the Mac rows to the table above, then put the Mac items on the removal request.
 
 ## Removal request (waits for Agam's approval; nothing removed yet)
 
