@@ -1098,9 +1098,7 @@ class ShopController:
     def admit(self, seed: int) -> None:
         """Every reserved-block refusal for this (arm, copy, deal): before the engine resets the deal (`_play_seed`)
         and again at `start` (Round 30 review r1 finding 8)."""
-        check_deal(seed, self.arm, self.agent or None)   # shop20-27 reserved blocks; Round 28 admission (every arm)
-        if self.aov:                                  # shop19: reserved blocks only with the production flag
-            vr.check_deal(seed)
+        admit_deal(seed, self.arm, self.agent or None)
 
     def start(self, seed: int) -> None:
         self.__init__(self.arm, self.th, native=self.native, control=self.control, switched=self.switched,
@@ -1664,6 +1662,14 @@ def _lhf_live_check(ctrl: "ShopController", rw, d: dict, seed: int, steps: int) 
         raise AssertionError(f"LHF live check (seed {seed}, step {steps}): row n_face_down {row.get('n_face_down')} "
                              f"m_size {row.get('m_size')}, live {down} and {m}")
     ctrl.lh_player.lhf_counts["live_checks"] += 1
+
+
+def admit_deal(seed: int, arm: str, agent: str | None = None) -> None:
+    """Every reserved-block refusal of one (arm, copy, deal), as ShopController.start applies them: `check_deal`, and
+    shop19's for an AOV arm (Round 30 review r1 finding 8: run_job calls it for every deal before any cached row)."""
+    check_deal(seed, arm, agent)                     # shop20-27 reserved blocks; Round 28 admission (every arm)
+    if ARMS[arm].get("aov"):                         # shop19: reserved blocks only with the production flag
+        vr.check_deal(seed)
 
 
 def exec_label(env, label: str) -> None:

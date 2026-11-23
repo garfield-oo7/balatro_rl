@@ -347,9 +347,6 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     from crash_capture import CrashCaptureWrapper
     from evaluate import make_env
     from sb3_contrib import MaskablePPO
-    ctrl = rss.ShopController(arm, rss.Thresholds(**th), agent=agent)
-    for seed in deals:                                  # Round 30 r1 finding 8: every deal admitted before any cached
-        ctrl.admit(seed)                                # row is accepted or the engine resets one
     model_path, flags = agent_row(agent)
     ident = identity(model_path, flags, arm)
     if rss.ARMS[arm].get("rao"):                        # shop21: R plays only its frozen config (tests may change it)
@@ -370,6 +367,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         import replacement_rule as rao
         if rao.B1_ACTIVE != rao.B1_CONFIG:
             raise SystemExit(f"{agent} {arm}: replacement_rule.B1_ACTIVE {rao.B1_ACTIVE} is not the frozen B1")
+    for seed in deals:                                  # Round 30 r1 finding 8: every deal admitted before any cached
+        rss.admit_deal(seed, arm, agent)                # row is accepted or the engine resets one
     import obs_version as ov
     v2 = flags.get("obs_version", "v1") != "v1"
     if rss.ARMS[arm].get("lh") == 2 and not v2:         # shop09 plan 3: LH v2 runs on obs v2 only (shop11: by flag)
@@ -438,6 +437,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     env = HandEventWrapper(rec)
     env.record_step = r29_steps                          # Round 29 (plan section 5): hand events carry their step
     r30 = "dc_exec" in arm_streams(arm, flags)           # Round 30 routes: the executed-action stream (plan 3.6)
+    ctrl = rss.ShopController(arm, rss.Thresholds(**th), agent=agent)
     rows, events, hand_events, offers = [], [], [], []
     extra: dict[str, list] = {k: [] for k in arm_streams(arm, flags)}
     t0 = time.perf_counter()
