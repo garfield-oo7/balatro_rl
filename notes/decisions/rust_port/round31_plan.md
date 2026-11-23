@@ -1,10 +1,10 @@
-# Round 31 plan: LD (the last-hand dig), facts stage, pilot and go rule (DRAFT v1)
+# Round 31 plan: LD (the last-hand dig), facts stage, pilot and go rule (DRAFT v2)
 
 Written 23 Nov 2026 by the Round 31 thread from the lever decision (`round31/lever_decision.md`, the council outcome
 after three rounds) and two facts notes gathered for this plan (`round31/facts/plan_facts_code.md`,
 `round31/facts/plan_facts_ops.md`; exposure recount `round31/facts/exposure.py` and `exposure.out`). This plan is
 frozen (sha256 and a campaign-log row) after its Sol + Opus plan council and before any Round 31 game is played. Every
-later change is a dated amendment row, written before it takes effect.
+later change is a dated amendment row, written before it takes effect. v2 applies plan council r1 (section 10).
 
 ## 0. Summary
 
@@ -25,8 +25,8 @@ Stages, in order. Each starts only when the one before it passes.
 
 **Expected outcome, said up front.** Both council seats' central forecast is about 2.6 extra wins in 3,000 games
 (+0.09 points), below the pilot's 9-net-win gate. The likely result is "adopt nothing", and the next facts pass is
-then the shop-records capture. The pilot exists to measure the Ante 8 Boss save rate (central 1.2%, Sol r1's range
-3-8%), which decides it.
+then the shop-records capture. The pilot measures the Ante 8 Boss save rate (central forecast 1.2%; Sol's earlier
+alternative 3-8%), which, with saves at earlier blinds, decides the win gate.
 
 ## 1. Definitions
 
@@ -70,10 +70,16 @@ then the shop-records capture. The pilot exists to measure the Ante 8 Boss save 
    target is in `offered_disc`. At most 17. If C1 is empty, C2 = `{hand \ c}` if that target is in `offered_disc`. If
    both are empty, LD takes the first entry of `offered_disc` with the most cards, in stable table order, with no
    ranking.
-2. **Ranking.** For each candidate, D draws. Each draw takes as many cards as the candidate discards, without
-   replacement, from the view's remaining pile (`player_view_v2(d)` deck, the public multiset), using LD's own
-   generator. The draw's value is `min(1, best / need)`, where `best` is the highest ordinary preview total over every
-   1-5 card play of the new hand. A candidate's score is the mean over its D draws.
+2. **Ranking (Sol r1 item 4).** Build the ranker's draw pool from the sorted multiset of `public_view.public_key`
+   values for the remaining pile. Reconstruct pool cards from the keys with synthetic IDs, using the existing LHF
+   stand-ins or the same public projection. Raw unseen card order, IDs and unrepresented card fields cannot reach the
+   ranker or its scoring board. Visit ranked candidates in lexicographic order of their sorted slot tuples. In each of D
+   draws sample `min(len(discard), len(pool))` keys by position without replacement, keeping the sampled order. Score
+   the retained cards in visible slot order followed by their replacements, using the honest preview, with every
+   1-5-card combination, or best score zero for an empty hand. Keep the card multiset across the scoring board's areas.
+   The ranker models hand replacement only and keeps the other state at the decision snapshot. A draw's value is
+   `min(1, best / need)`; a candidate's score is the mean over its D draws. (The engine can draw a different count
+   under The Serpent; that is part of the outcome the pilot measures.)
 3. **Ties** go to fewer cards discarded, then to the lexicographically smaller sorted slot tuple.
 4. **Work limit by count, never seconds:** D = 16 draws; at most 17 ranked candidates; so at most 272 best-play
    evaluations per trigger. F5 may lower D to 8 by its pre-registered rule.
@@ -83,7 +89,9 @@ then the shop-records capture. The pilot exists to measure the Ante 8 Boss save 
    No global, live or env generator is touched.
 6. **Then.** The discard executes; the next decision goes to LH as usual (k advances there). LD acts again only if that
    decision is again a trigger state.
-7. **Logging.** Each LD decision writes an `ld_log` row: the LH row's pre-action fields, U and its route (preview or
+7. **Logging.** The baseline decision row in `lh_log` is written exactly as the control writes it: LD's `note` passes
+   the saved baseline index `out` (not LD's action) to `super().note`, so `lh_type`, `lh_targets` and `changed` stay
+   the control's. Each LD decision also writes an `ld_log` row with LD's executed action: the LH row's pre-action fields, U and its route (preview or
    high), the candidate set and scores, the chosen target, the fallback level used (C1, C2, first-largest), the
    count of evaluations, and seconds (timing only). A candidate state that LD declines (bound at or above `need`,
    Mr. Bones, The Hook, empty `offered_disc`) writes a `declined` row with its reason.
@@ -100,43 +108,60 @@ pin keeps passing. A **shadow** arm LHF2RR78LDsAOa4 runs the same code, logs eve
 
 "No games" here means no LD action is executed in any game. Code reads, fixture tests, engine probes on fixture
 states, and the shadow run (control actions only) are allowed. Every item has a pass rule and a consequence. Stage F
-reports in `round31/facts/stageF.md` with each item's evidence. A fresh Sol review (protocol step 6) reads it before
-Stage P starts.
+reports in `round31/facts/stageF.md` with each item's evidence.
+
+**Order.** Before any LD action, complete F7, F1-F4 and the F6 control-only acceptance, then F5 at the final
+exclusions. Record the evidence in Stage F. Run F8 only after those checks pass. F8 is the sole Stage F job that can
+execute LD. Close Stage F and obtain the plan's Stage F review (a fresh Sol review, protocol step 6) before Stage P.
 
 **F1. The LHF plain path means the same as LH v2 by "every option valued 0".** Code read (`lhf_rule.py:689-717`,
 `:511-555`) and a fixture test on LHF plain states with an all-zero search.
 - Pass: the plain path's all-zero state is `max(v) == 0` over `LookaheadV2._L.options`, as in LH v2.
 - Fail: LD acts on LH v2 decisions only. This removes 7 of the 1,245 triggers.
 
-**F2. The screen.** Every decision routed to LH v2 or the LHF plain path writes one `lh_log` row with the candidate
-fields, before its action executes; LD acts only inside that routed `choose`.
-- Pass: a code read with line citations, and a test that counts routed calls against rows on a fixture game.
-- Consequence of a pass: with the prefix identical up to the first LD action (checked in Stage P), a world game with no
-  plain candidate row cannot diverge. Its pair counts as zero. The 60 screen-check games in Stage P test this.
-- Fail: stop; the pilot design needs an amendment.
+**F2. The screen (Sol r1 item 1).** Each routed call whose baseline result is a PlayHand or Discard index writes
+exactly one baseline decision row at its pre-action step. A baseline step-aside is ineligible for LD whether it writes a
+row or returns without one. Log the saved baseline index `out` in the baseline row, and log the actual LD action
+separately. LD can replace a baseline PlayHand only if that row has positive `discards_left`, one hand left, an exact
+all-zero search and the plain-path markers, and the legal-discard and bound guards pass. Check that the logged zero
+includes every exact search zero on both paths. Code-read the routing and record fixture assertions for both
+responding paths, both step-aside paths, and a changed LD action. Validate the required archive row fields before
+applying the screen. Stop if any check fails.
 
-**F3. The bound.**
-- (a) **Source list.** Fixture tests, one per named source, each over at least 200 forced roll outcomes or
-  hook-free draws, checking that U is at least every outcome's total and that U equals the preview on static boards:
+For each control fill, require pinned Round 29 provenance and verify that the archived game encounters no LHF F blind
+by `round29_check.eligible`. With the same initial state, models, policy settings and action table, the full LHF
+control and LH fill then take the same actions by induction: LHF delegates outside F and neither reaches a first F
+decision. LD's first divergence would likewise require an earlier baseline decision row satisfying the archive
+predicate. The absence of that row permits a zero pair. F6 and the pilot screen checks validate this argument on the
+played and fill references.
+
+**F3. The bound (Sol r1 item 3).**
+- (a-b) **Source classes and monotonicity.** F3(a-b) passes for a supported class when source inspection establishes
+  that the honest route preserves its relevant scoring inputs and that the high edits bound all effects on the same
+  hand's total, including interactions, and the named forced-roll fixtures find no counterexample. The named classes:
   Misprint, Bloodstone, Space Joker (level-up in the same hand), Lucky card mult and money, Lucky Cat, Business Card,
   Reserved Parking, Bull and Bootstraps with each money roll, Oops! All 6s, 8 Ball, Glass in hand, Acrobat, Dusk, The
   Tooth, The Ox, Matador outside The Hook, retriggers (Red seal, Hack, Sock and Buskin, Mime) and Blueprint or
-  Brainstorm copies of a chance joker.
-  - Pass: no outcome above U on any source.
-  - Fail on a source: boards holding it (by joker key or card enhancement) are excluded from LD's trigger. This
-    consequence needs no further council. If excluded sources cover more than a third of the 1,245 triggers by the
-    archive's board flags, stop and amend.
-- (b) **Monotonicity.** On fixtures with Bull or Bootstraps plus Lucky, Business Card or Reserved Parking, and with
-  Lucky Cat, every single chance success raises or keeps the total. Pass/fail and consequence as in (a).
-- (c) **Shadow acceptance.** In the shadow run (F6), at every candidate state the shadow computes U for `c`, and the
-  checker compares it with the archived executed total of that hand (`hands[-1].total` of the blind).
-  - Pass: U at least the executed total at every candidate; U equal to it on every static board outside The Hook.
-  - Fail: stop. The bound is unsound and LD cannot run without an amendment.
+  Brainstorm copies of a chance joker; each fixture runs at least 200 forced roll outcomes. Log the source classes and
+  their exact live predicates. Exclude any class whose bound cannot be established, including missing or nonfinite
+  scores. For the one-third rule, count the union of terminal candidates excluded by F3(a-b), counting each unobserved
+  decision state as possibly excluded unless archive evidence can rule that class out. If that upper count exceeds
+  415, stop and amend. Record The Hook separately as a planned exclusion.
+- (c) **Shadow acceptance.** In F6, account for every archived roll-board terminal candidate and compute U for every
+  supported plain archived candidate that the shadow reaches, including audit comparisons where ranking is skipped for
+  Mr. Bones or no offered discard. A candidate at The Hook or on an excluded board has no finite bound claim and must
+  return the control action with the exclusion reason. Require a one-to-one match for these candidate rows and the
+  recorded control PlayHand at `step + 1` in the same blind. Require U at least that hand's total and equality on
+  supported static boards. Report the coverage of all 334 archived roll-joker candidates, including the one at The
+  Hook (copy 2, deal 980267), and stop on any uncovered candidate or failed comparison. Stage P's archive checks extend
+  coverage to candidates outside the shadow list and stop on an observed violation; the timed smoke uses the same
+  coverage rule and live guards.
 
 **F4. Legality, public inputs and isolation.** Build tests that must pass at the run head:
 1. every LD action is in the controller mask and holds Bell's forced card;
-2. permuting the true remaining pile (all cards with equal public keys, and a full shuffle of the unseen pile) leaves
-   LD's candidates, scores and choice unchanged;
+2. permuting the true remaining pile (all cards with equal public keys, and a full shuffle of the unseen pile), and
+   changing nonpublic card fields, leave LD's candidates, scores and choice unchanged; a short pool and an empty pool
+   follow the section 2 rule;
 3. changing the live RNG streams leaves LD's choice unchanged;
 4. the live state hash, the env table generator, global numpy, Python and torch generators and the wrapper counters
    are unchanged around LD's work (`isolation_state`, `rust_scripted_shop.py:1569-1581`);
@@ -148,30 +173,36 @@ fields, before its action executes; LD acts only inside that routed `choose`.
    value, and U at or above `need`.
 - Fail: the build is not done; Stage P cannot start.
 
-**F5. Cost.** Time LD's work per trigger on the Mac, single-threaded, on 100 fixture trigger states drawn from the
-shadow run's captured states (all 26 Ante 8 Boss states in it first).
-- Pass: the 99th percentile is at most 10 worker-seconds at D = 16.
-- Else D = 8, re-timed. If the 99th percentile is still above 10 s, stop: LD's cost cannot be bounded.
+**F5. Cost (Sol r1 item 5).** Use the first 100 eligible captured terminal trigger states from F6. Order active Ante 8
+Boss states first, then order within each group by SHA256 of `round31-cost:{copy}:{deal}:{step}`. If fewer than 100
+are eligible, stop and amend. Use the 99th smallest of the 100 single-thread Mac wall times for the whole LD
+computation.
+- Pass: that value is at most 10 worker-seconds at D = 16.
+- Else time the same states at D = 8. If the value is still above 10 s, stop: LD's cost cannot be bounded. Record the
+  distribution.
 
 **F6. The shadow run** (instrumented control; it never executes an LD action).
 - Games: (i) the 377 trigger games whose trigger blind is The Hook or whose blind entry or end board holds a joker in
   `CHANCE_JOKERS` or a roll joker; (ii) 60 more trigger games, the first by `sha256("round31-shadow:{copy}:{deal}")`
-  among the other 868; (iii) 30 screened-out games, the first by `sha256("round31-shadow-s:{copy}:{deal}")`. About 467
-  games. The list is written by a committed script and pinned by sha256 before the run.
+  among the other 868; (iii) 30 screened-out games, the first by `sha256("round31-screen:{copy}:{deal}")` (the same namespace as
+  Stage P's screen checks, so all 30 are also live pilot screen games). About 467 games; the list holds 40 Ante 8 Boss
+  games before live exclusions (Sol r1 count). The list is written by a committed script and pinned by sha256 before the run.
 - It records, at every candidate state: the mask's `offered_disc`, the board at the decision, the hand with
   enhancements, U and its route, LD's would-be candidates, scores and choice, and LD's seconds. It records the per-step
   `(step, action, state_hash)` trace.
-- Pass: every shadow game equals its world record end to end (timing stripped; the identity block, arm label and
-  `lhf_*` fields normalised as `round30_check.end_to_end_failures` does for fills; `ld_log` excepted), and F3(c)
-  holds.
+- Pass: every shadow game equals its world record under the Round 31 archive comparator (below) in end-to-end mode
+  (`ld_log` and trace fields excepted), and F3(c) holds.
 - Fail on identity: stop and diagnose; the Round 31 head does not replay the control.
 - Descriptive outputs: candidate states with an empty `offered_disc`; with Mr. Bones; the static/high split; LD's
   fallback levels; Linux and Mac seconds per trigger.
 - Machine: the Mac if idle and on AC (pmset first), else Linux. Its hours do not count against the pilot cap.
 
-**F7. Engine provenance.** The Mac runs the official jackdaw 0.2.3 wheel, sha256 `cded1ff5...`, which reports
-`rust_score.api_available() == False`. Linux's wheel and sha256 are recorded. A mismatch with the archive's
-`identity.engine` stops.
+**F7. Engine provenance and power (Sol r1 item 5).** On the Mac require the full archived Mac engine identity
+(official jackdaw 0.2.3 wheel, sha256 `cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1`). On Linux
+require the pinned official Linux 0.2.3 wheel from `round29_check.PLATFORM_ENGINES`, record its full SHA256, and use F6
+for cross-platform gameplay equality. Require `rust_score.api_available() == False` and the platform pin before that
+host plays a game. Before every Mac job, including the shadow, timings, smoke and each cell launch, record
+`pmset -g batt` in the launch log and follow the project's power gate.
 
 **F8. Timed smoke and reprice, on the Mac.**
 - Smoke: 36 trigger games, the first by `sha256("round31-smoke:{copy}:{deal}")` among the 1,245, in the LD arm. Their
@@ -179,7 +210,9 @@ shadow run's captured states (all 26 Ante 8 Boss states in it first).
 - Reprice: R = f x r x S / 43,200 + 0.25, in active Mac hours. S is the archived worker-seconds of the 1,245 games
   (155,686 s). r is the smoke's LD-arm worker-seconds over the archived seconds of the same 36 games. f = 1.42 (the
   frozen Round 29 elapsed factor; council question Q1). 43,200 is 12 workers x 3,600 s. 0.25 h covers the 60
-  screen-check games and the repeat replays.
+  screen-check games and their launch overhead. The 36 smoke games are among the 1,245 pilot pairs; the smoke itself is
+  charged separately. For all 36 smoke pairs the pilot requires exact repeat of LD rows, chosen and executed actions,
+  state hashes and outcomes, timing stripped. The pilot uses the smoke's final D and exclusions.
 - **Start Stage P only if R is at most 7.0 hours.** Otherwise stop before the pilot, with outcome "adopt nothing".
 
 ## 4. Stage P: the pilot
@@ -194,34 +227,62 @@ shadow run's captured states (all 26 Ante 8 Boss states in it first).
   The list files are committed and pinned before launch.
 - **Machine.** The Mac, W = 12, on AC (pmset check before launch and the power gate during it, as in Round 30's
   `stageA.sh`), a `mac-claim` row first. Linux is the fallback only for checks.
-- **Cap.** 8.0 active Mac hours from the first pilot game, counted by the launcher (pauses excluded). At the cap the
-  launcher stops between games. **An incomplete pilot supplies diagnostics only; the go rule needs the complete
-  pilot.** An incomplete pilot ends with "adopt nothing".
+- **Cap and launcher (Sol r1 item 5).** 8.0 active Mac hours from the first pilot game, counted by the launcher
+  (pauses excluded). Compare each completed game as its record becomes available. On a validity stop, prevent further
+  games from starting. At 8.0 active Mac hours stop dispatch and terminate any in-flight work. Retain complete checked
+  records, disregard uncommitted partial records, and count the pilot as incomplete unless every pinned pair finished
+  and passed within the cap. Test the dispatch, cutoff and record handling on fixtures before starting. Each cell is a
+  staging job. Check each job's AO stream, pins and completeness. Treat the cells as one LD pilot panel for the
+  changed-reorder and finalization checks, with a manifest that binds the union of the pinned lists and the cell
+  outputs. Do not feed a single cell to the panel finalizer as a complete arm (Ante 5 Small and Ante 6 Small have zero
+  AO reorder changes in the archived prefixes). **An incomplete pilot supplies diagnostics only; the go rule needs the
+  complete pilot.** An incomplete pilot ends with "adopt nothing".
 - **Pairing.** Each pilot game pairs with the world record of the same (copy, deal). Screened-out games not played
   count as zero.
 
+**The Round 31 archive comparator (Sol r1 item 2).** Use a Round 31 archive comparator keyed by copy and deal.
+Validate full run identities against their own model, engine, observation, AO, RR, LH, LHF, LD configuration and route
+pins before comparing gameplay. For a played LHF reference, require all common fields and streams, including LHF rows
+and executed-action rows when recorded. For a validated control fill, allow the absent LHF identity block and normalize
+the arm label and zero-only LHF summaries. Require the replay to have zero F activity on the compared prefix, or
+throughout an end-to-end comparison. Ignore timing and instrumentation fields unavailable in the archive. Retain other
+common fields, including RR hashes and both recorded hand-event steps on Round 29 Stage B comparisons.
+
+If a replay uses LD, cut the archive prefix at its first executed LD action. Match that cut to exactly one Small, Big or
+Boss blind by ante, blind key, and entry/end steps. Compare completed blinds, the current blind's entry and all common
+logged fields before the cut, including hand rows through the pre-action step. At the cut, require the archived
+terminal candidate and match `step`, `k`, `ante`, `blind_key`, `need`, `hands_left`, `discards_left`, `n_hand`,
+`n_face_down`, `seeds`, `best_value`, `best_score`, `net_type`, `net_targets`, `lh_type`, `lh_targets`, `changed`, and
+all present LHF row fields. Compare U to the matching executed control hand at `step + 1` for supported candidates
+through the cut. Later LD states have no archived control counterpart. Apply the live bound and legality checks to those
+states.
+
+If a replay executes zero LD actions, including a screen replay, require end-to-end archive equality. A decline before a
+later LD action still requires prefix equality through that decline. Report each archived clear after a candidate,
+including Mr. Bones cases and hidden candidates. For F6 overlap, compare the live shadow and pilot traces through the
+pre-action state at the cut, or end to end if LD never acts. Record all executed actions and state hashes, including
+scripted shop actions.
+
 **Validity stops** (any one stops the pilot; outcome "adopt nothing" pending diagnosis):
 1. a paired loss in blinds or wins on any played game;
-2. an identity failure: a screen-check game that differs from its world record end to end; or a pilot replay whose
-   prefix up to its first LD action differs from the world record (RR state hashes, LH, AO and RR rows, hand rows and
-   blind rows before the trigger, by `round29_check.prefix_failures`, with fills normalised);
-3. a first LD row that differs from the archived candidate row on the fields the archive records (`step`, `k`, `ante`,
-   `blind_key`, `need`, `hands_left`, `discards_left`, `n_hand`, `n_face_down`, `seeds`, `best_value`, `best_score`,
-   `net_type`, `net_targets`, and the LHF fields when present);
+2. a comparator failure: a zero-LD replay (screen check, or a game where every candidate declined) that is not equal end
+   to end, or an LD replay whose prefix up to the cut differs;
+3. a cut row that does not match the archived terminal candidate on the fields listed above;
 4. a first LD action anywhere other than the game's archived terminal candidate row;
 5. an LD action without an established bound below the need: in The Hook, with Mr. Bones, with U at or above `need`,
    with U missing, or on a board class F3 excluded;
-6. U below the archived executed total at any candidate state;
-7. a declined candidate whose game differs from the world record (it must equal the control exactly, with no LD
-   action);
-8. a smoke game whose pilot replay differs from its smoke run;
-9. an LD action outside the mask, an engine refusal, a crash, a dead end or a step-cap truncation in an LD game;
-10. a failed information-leak or isolation assert.
+6. U below the matching executed control total at any supported candidate through the cut;
+7. a smoke pair that does not repeat exactly (LD rows, chosen and executed actions, state hashes and outcomes, timing
+   stripped);
+8. an LD action outside the mask, an engine refusal, a crash, a dead end or a step-cap truncation in an LD game;
+9. a failed information-leak or isolation assert.
 
 **Readouts.** By cell and by copy, with distinct deals: triggers, LD actions taken, discards taken per game, saves
 (trigger blinds cleared), blinds gained, wins gained, paired losses, the fallback level used, failures and
 truncations, seconds per game and per trigger, and the elapsed factor f measured (active wall over worker-seconds /
-12). The Ante 8 Boss save rate with its exact binomial interval. The pilot's deal-level blinds difference (copies
+12). The Ante 8 Boss save rate as numerator and denominator over the 152 archived candidates, and separately conditional
+on an executed LD action; its exact binomial interval is descriptive (the 152 share deals across copies) and a
+deal-cluster interval is used for inference. The pilot's deal-level blinds difference (copies
 averaged per deal, screened-out zeros included, all 1,000 deals) with its mean and sample sd.
 
 ## 5. The go rule (frozen with this plan)
@@ -233,7 +294,8 @@ averaged per deal, screened-out zeros included, all 1,000 deals) with its mean a
   screen-check worker-seconds over the archived seconds of the same games), n = 1,245 LD replays per 1,000 deals (the
   spent block's trigger share, 41.5% of 3,000 games), t = the pilot's mean LD-game worker-seconds, and f = 1.42 (Q1). The 1.10 covers skip checks, the offer log and
   overhead. (a) passes when H(N) is at most 16 hours at the base values **and** at each single sensitivity: Δ x 0.75
-  (fewer saves), s x 1.25 (deal clustering), t x 1.25 (slower replay). Δ at or below 0 fails (a).
+  (fewer saves), s x 1.25 (deal clustering), t x 1.25 (slower replay). Δ at or below 0 fails (a). Gate (a) also
+  requires N and the deal count under each power sensitivity to fit the released 3,000-deal range (Sol r1 item 6).
 - (b) **Wins.** At least **9 net wins** in the 3,000 pilot pairs (+0.30 points), wins gained in at least 2 copies, no
   copy with net wins below zero.
 - Every validity stop clear and the pilot complete.
@@ -242,10 +304,16 @@ averaged per deal, screened-out zeros included, all 1,000 deals) with its mean a
 - (a) and (b) pass: write the fresh-test plan from lever-decision items 6 and 7 (deal-paired blinds primary, wins a
   declared secondary; deals from 983000 upward inside the released 983000-985999, reserving only the range used and
   lifting `ROUND30_RESERVED` for exactly that range with its own test; a Round 31 LHF admission; the offer log only
-  after an on/off spent-deal identity check), with its own council and freeze.
+  after an on/off spent-deal identity check), with its own council and freeze. A fresh plan retains the deal-paired
+  blinds primary and requires a positive lower 95% bound and all validity gates for promotion. Report paired wins
+  with an interval and the gains and losses by deal and copy.
 - (a) passes and (b) fails: **adopt nothing**. The next facts pass is the shop-records capture.
 - (a) fails, or the pilot is incomplete or stopped: **adopt nothing**; Round 31 closes with its facts and pilot
   readouts.
+- Offer collection (Sol r1 item 6): if LD stops before or at the pilot, either go gate fails, or the fresh offer log
+  fails its on/off spent-deal identity check, route the offer collection to a separate shop-records facts pass. If
+  the offer-log check fails, leave it off in both fresh arms and price and freeze that configuration before any fresh
+  game.
 
 ## 6. Costs, machines, storage
 
@@ -274,9 +342,12 @@ poteto-mode:
   only) that bypasses `check_round29_deal` for admitted games in the `:545-546` pattern, with tests that pin it to
   exactly those lists and arms; hand-event steps on for the route. `ROUND30_RESERVED` and `ROUND30_HELD` are not
   touched in this build.
-- `ld` identity block in `rust_shop_panel.identity`; per-step trace recording for the shadow arm.
-- `scripts/round31_check.py`: the Stage F shadow checks (F3(c), F6) and the Stage P stops and readouts (section 4),
-  reusing `round30_check.world`, `round29_check.prefix_failures` and the fill normalisation.
+- `ld` identity block in `rust_shop_panel.identity`.
+- `scripts/round31_check.py`: the Round 31 archive comparator (section 4), the Stage F shadow checks (F3(c), F6) and
+  the Stage P stops and readouts, reusing `round30_check.world` and the comparison helpers of `round29_check`, not
+  `prefix_failures` itself (it cuts only at a changed F row in a Boss blind).
+- Per-step `(step, action, state_hash)` trace recording for the shadow, smoke and pilot games.
+- The pilot launcher: per-game record check, stop on a validity failure, hard deadline at the cap, tested on fixtures.
 - The list script `scripts/round31_lists.py` (section 3 F6, F8; section 4) with its output sha256.
 - Minimum tests (`notes/minimum_tests.md`) at the final code on the Mac. No `native/` change, so no clean-clone
   regression.
@@ -285,15 +356,27 @@ poteto-mode:
 
 All 3,000 world records on 980000-980999 have been read by Rounds 29 and 30 and by both council seats. In particular:
 the exposure counts above; the 131 of 334 roll-board triggers whose executed total beat the preview, 0 of 900 on
-other boards; the board flags (`exposure.out`); the per-game timings; and the fact that every trigger game's control
-lost at the trigger (all 1,245 are terminal). No LD action has been executed in any game. Stage P measures LD's
+other boards; the board flags (`exposure.out`); the per-game timings; and the fact that all 1,245 *terminal* candidates lost (some games
+also had an earlier candidate in a blind Mr. Bones saved). No LD action has been executed in any game. Stage P measures LD's
 outcomes, which nobody has seen.
 
-## 9. Questions for the plan council
+## 9. Questions settled in council r1
 
-- **Q1. Elapsed factor f.** The frozen Round 29 factor is 1.42; Round 30 Stage A measured 1.096. This plan uses 1.42
-  in the reprice (F8) and in gate (a), the conservative choice. At 1.42 a fresh test costs about 16.1-16.5 h per
-  1,000 deals, so gate (a) can pass only for a large blinds effect. Keep 1.42, or use the pilot's measured f?
-- **Q2. The shadow list.** Is 377 + 60 + 30 games enough for F3(c) and the control identity, given that Stage P's stop
-  6 checks U on every trigger anyway?
-- **Q3. The action's fallback** when no keep-set discard is legal (C2, then the first largest legal discard).
+- Q1 (elapsed factor): keep f = 1.42 for both gates (Sol r1 item 5); record the measured pilot factor as a readout.
+- Q2 (shadow list): 377 + 60 + 30 games stand (Sol r1 item 3), with full coverage of the 334 roll-board candidates.
+- Q3 (fallback): keep C2 and the first-largest mask-legal fallback (Sol r1 item 4).
+
+## 10. Changes in v2 (plan council r1)
+
+Sol r1 (`advisor/round31_plan_sol_r1.md`, DISAGREE, six blocking items) applied with its replacement text:
+1. F2 rewritten: coverage of eligible calls, the baseline row logs the control index, control-fill induction.
+2. A Round 31 archive comparator with an LD cut and end-to-end mode replaces direct `prefix_failures` reuse; stops
+   renumbered; traces for shadow, smoke and pilot.
+3. F3 rewritten: supported source classes, the 415 exclusion budget, Hook candidates return the control action,
+   coverage of all 334 roll-board candidates; Stage F order.
+4. The ranker's public projection, short-pile rule and candidate order.
+5. F5 fixture selection and percentile; F7 per-platform wheel pins and pmset before every Mac job; the launcher's stop,
+   deadline and finalization rules; f = 1.42 kept.
+6. Gate (a) fits the 3,000-deal range; fresh promotion on a positive lower 95% bound; the offer-collection route.
+Should-fix applied: shared screen namespace for F6 and the pilot, the 40 Ante 8 Boss games in the shadow list, save-rate
+reporting, wording of the forecast and the terminal-candidate claim.
