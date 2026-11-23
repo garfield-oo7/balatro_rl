@@ -103,13 +103,15 @@ def strip_ld(g: dict) -> dict:
 
 
 def acted(g: dict) -> list[dict]:
-    """The replay's executed LD actions (ld_log rows that changed the control's action), by step."""
-    return sorted((r for r in g.get("ld_log", []) if r.get("row") == "ld" and _i(r.get("acted"), 0) == 1),
-                  key=lambda r: int(r["step"]))
+    """The replay's executed LD actions: every ld_log row that says it acted or whose executed index is not its baseline
+    index, whatever its `row` says (code review r2 item 1), by step (rows without an integer step last)."""
+    return sorted((r for r in g.get("ld_log", []) if _i(r.get("acted"), 0) == 1 or
+                   r.get("exec_index") != r.get("base_index")),
+                  key=lambda r: (0, r["step"]) if r29.is_int(r.get("step")) else (1, 0))
 
 
 def cut_of(g: dict) -> int | None:
-    a = acted(g)
+    a = [r for r in acted(g) if r29.is_int(r.get("step"))]
     return int(a[0]["step"]) if a else None
 
 
@@ -443,22 +445,72 @@ def bound_failures(lab: str, ref: dict, rep: dict, cut: int | None, static_equal
     return cov, low, n
 
 
+def targets_of(x) -> list[int] | None:
+    """A logged target string ("0 1 4") as slot indices, or None."""
+    try:
+        return [int(i) for i in str(x).split()]
+    except ValueError:
+        return None
+
+
+def rule_choice(r: dict) -> list[int] | None:
+    """The frozen choice from a row's logged candidates (plan section 2, action items 1-3): C1 or C2, ranked targets in
+    lexicographic order, each with a mean score in [0, 1], C2 a single target; the highest mean wins, ties to fewer
+    cards, then the smaller sorted slot tuple. First-largest: its one unranked target. None when the candidates do not
+    give a choice."""
+    import ld_rule
+    cands, level = r.get("cands") or [], r.get("level")
+    try:
+        ts = [tuple(int(i) for i in c[0]) for c in cands]
+    except (TypeError, ValueError, IndexError):
+        return None
+    if level == "first_largest":
+        return list(ts[0]) if len(ts) == 1 and cands[0][1] is None else None
+    scores = [c[1] for c in cands]
+    if level not in ("C1", "C2") or not ts or ts != sorted(set(ts)) or len(ts) > ld_rule.MAX_CANDIDATES or \
+            (level == "C2" and len(ts) != 1) or not all(is_num(x) and 0 <= x <= 1 for x in scores):
+        return None
+    return list(min(zip(ts, scores), key=lambda p: (-p[1], len(p[0]), p[0]))[0])
+
+
 def live_ld_failures(lab: str, rep: dict) -> tuple[list[str], list[str]]:
-    """(stop 5, stop 8) on every executed LD action: an established bound below need on a supported board (no Hook, no
-    Mr. Bones, no F3-excluded board class, U a finite number below need, not the hidden path, no failing guard); a
-    discard among the row's offered discards."""
+    """(stop 5, stop 8) on every executed LD action (`acted`), after the cut as at it (code review r2 item 1), from the
+    row's own fields. Stop 5, a supported plain LD decision with an established bound below need: an "ld" row with no
+    reason, the trigger state (one hand and a discard left, not the hidden path, no Hook, no Mr. Bones, no F3-excluded
+    board), U a finite number below need, and the route its logged board and hand give (preview on a static board,
+    with U the preview total; high otherwise). Stop 8, the executed action: a unique integer step, a discard whose
+    target is the rule's choice (`rule_choice`), LD's would-be action and an offered discard, and the execution record
+    at its step (the trace's index is the executed index; the play loop's `live_*` entry is the executed discard)."""
     import ld_rule
     s5, s8 = [], []
+    steps = collections.Counter(r["step"] for r in rep.get("ld_log", []) if r29.is_int(r.get("step")))
     for r in acted(rep):
-        s = r["step"]
+        s = r.get("step")
+        if not r29.is_int(s) or steps[s] != 1:
+            s8.append(f"{lab}: LD action at step {s!r} is not the only LD row at one integer step")
+            continue
         board = set(r.get("board") or [])
-        if r.get("reasons") or not finite_u(r) or r["u"] >= int(r["need"]) or r.get("blind_key") == ld_rule.HOOK \
-                or ld_rule.MR_BONES in board or board & ld_rule.EXCLUDED_JOKERS or r.get("path") == "hidden":
-            s5.append(f"{lab}: LD action at step {s} without an established bound below need ({r.get('reasons')}, U "
-                      f"{r.get('u')}, need {r.get('need')}, board {sorted(board)})")
-        t = [int(x) for x in str(r.get("exec_targets", "")).split()]
-        if int(r.get("exec_type", -1)) != DISCARD or t not in (r.get("offered_disc") or []):
-            s8.append(f"{lab}: LD action at step {s} ({r.get('exec_type')}, {t}) is not an offered discard")
+        st = static_of(r)
+        if r.get("row") != "ld" or r.get("reasons") or _i(r.get("acted"), 0) != 1 or r.get("path") not in ("lh2", "plain") \
+                or _i(r.get("hands_left"), -1) != 1 or _i(r.get("discards_left"), 0) < 1 or not finite_u(r) \
+                or not r29.is_int(r.get("need")) or r["u"] >= r["need"] or r.get("blind_key") == ld_rule.HOOK \
+                or ld_rule.MR_BONES in board or board & ld_rule.EXCLUDED_JOKERS or r.get("static") is not st \
+                or r.get("u_route") != ("preview" if st else "high") \
+                or (st and float(r["u"]) != float(r.get("best_score", float("nan")))):
+            s5.append(f"{lab}: LD action at step {s} without an established bound below need on a supported plain "
+                      f"decision ({r.get('row')} {r.get('reasons')}, path {r.get('path')}, hands {r.get('hands_left')}, "
+                      f"U {r.get('u')} by {r.get('u_route')!r}, need {r.get('need')}, board {sorted(board)})")
+        t = targets_of(r.get("exec_targets"))
+        if _i(r.get("exec_type"), -1) != DISCARD or t is None or t not in (r.get("offered_disc") or []) or \
+                t != r.get("chosen") or t != rule_choice(r) or \
+                (_i(r.get("would_type"), -1), targets_of(r.get("would_targets"))) != (DISCARD, t):
+            s8.append(f"{lab}: LD action at step {s} ({r.get('exec_type')}, {t}) is not the rule's chosen offered "
+                      f"discard (chosen {r.get('chosen')}, would {r.get('would_targets')!r})")
+        tr = trace_action(rep, s)
+        if tr is None or tr != r.get("exec_index") or r.get("exec_index") == r.get("base_index") or \
+                (r.get("live_type"), r.get("live_targets")) != (r.get("exec_type"), r.get("exec_targets")):
+            s8.append(f"{lab}: LD action at step {s} has no execution record binding it (trace {tr}, executed index "
+                      f"{r.get('exec_index')}, live {r.get('live_type')} {r.get('live_targets')!r})")
     return s5, s8
 
 

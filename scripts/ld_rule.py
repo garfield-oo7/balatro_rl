@@ -27,7 +27,7 @@ context closed.
 **Logging (2.12).** The `lh_log` row is the control's: `note` passes the saved baseline index. Each candidate state
 also writes an `ld_log` row with the control row's decision fields (`BASE_FIELDS`) and the baseline and executed
 table indices: `row` = "ld" when LD's trigger holds (the action in `exec_*`), "declined" with every failing guard in
-`reasons` otherwise. The hidden-path all-zero play gets an audit-only declined row. U is computed for
+`reasons` otherwise. The play loop's `before_live` then stamps the executed entry's type and targets (`live_*`). The hidden-path all-zero play gets an audit-only declined row. U is computed for
 every plain candidate outside The Hook, declined or not. The shadow mode (`mode="shadow"`) runs the same code and
 always returns `out`.
 """
@@ -364,6 +364,15 @@ class LDHand(lhf_rule.LHFHand):
         if ld.get("capture") is not None:
             write_capture(Path(os.environ[CAPTURE_ENV]) / f"{self.deal}_{step}.json.gz",
                           {**ld["capture"], "deal": self.deal, "step": step, "row": self.ld_log[-1]})
+
+    def before_live(self, rw, seed: int, step: int, fa) -> None:
+        """The play loop's hook with the final executed table entry (after every replacement): LHF's own record, then
+        that entry's type and targets on this step's ld_log row (`live_type`, `live_targets`), the execution record the
+        Round 31 checker binds every acted row to (code review r2 item 1)."""
+        super().before_live(rw, seed, step, fa)
+        if self.ld_log and self.ld_log[-1]["step"] == int(step):
+            self.ld_log[-1].update(live_type=int(fa.action_type),
+                                   live_targets=" ".join(str(int(i)) for i in fa.card_target or ()))
 
     def row_fields(self) -> dict[str, int]:
         return {**super().row_fields(), **{f"ld_{k}": v for k, v in self.ld_counts.items()}}
