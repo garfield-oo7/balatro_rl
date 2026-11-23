@@ -19,6 +19,7 @@ sha256, window, active seconds and check result, the pauses, the power log and t
 Usage:
   python scripts/round31_dispatch.py run {shadow,smoke,pilot} --out OUT --platform {mac,linux} [--workers 12]
       [--hours 8.0] [--smoke-out SMOKE_OUT]
+  python scripts/round31_dispatch.py merge OUT        # OUT/panel/: one panel for ao_check.py and finalize_panel.py
   python scripts/round31_dispatch.py f5 SHADOW_OUT/captures --out FILE --platform mac [--draws 16|8]   # F5 timings
 """
 from __future__ import annotations
@@ -476,6 +477,66 @@ def f5(captures: Path, out: Path, platform: str, draws: int, n: int = F5_N) -> i
     return 0 if doc["pass"] and not doc["mismatches"] else 1
 
 
+def merge(out: Path) -> int:
+    """One panel from a run's per-game records (plan section 4, cap paragraph): OUT/panel/ with results.json (one job
+    per copy, every stream of the arm), ckpt/<agent>_<arm>.jsonl (the record lines copied in list order) and a
+    manifest binding the union of the run's pinned lists, the dispatcher manifest's sha256 and completeness, so
+    `ao_check.py` and `finalize_panel.py` read the run as one arm. The raw records stay where they are. Only records
+    that passed their check are merged; an incomplete run's panel says so (diagnostics only)."""
+    import ao_check
+    import rust_scripted_shop as rss
+    import rust_shop_panel as rsp
+    raw = (out / "manifest.json").read_bytes()
+    man = json.loads(raw)
+    passed = {(r["copy"], r["deal"]): r for r in man["records"] if r["status"] == "pass"}
+    order = [(j.agent, j.deal, j.arm) for _, js in cells_for(man["mode"]) for j in js]
+    arm = {a for _, _, a in order}
+    if len(arm) != 1:
+        raise SystemExit(f"{out}: a merged panel holds one arm, the run has {sorted(arm)}")
+    arm = arm.pop()
+    panel = out / "panel"
+    if panel.exists():
+        raise SystemExit(f"{panel} exists: merge into a new run folder only")
+    (panel / "ckpt").mkdir(parents=True)
+    streams = ("events", "hand_events", "offers", *rsp.arm_streams(arm))
+    jobs: dict[str, dict] = {}
+    lists: dict[str, list[int]] = {}
+    th = None
+    for agent, deal, _ in order:
+        k = int(agent.split("_s")[1].split("+")[0])
+        r = passed.get((k, deal))
+        if r is None:
+            continue
+        line = Path(r["file"]).read_text()
+        g = json.loads(line)
+        th = g["thresholds"] if th is None else th
+        if g["thresholds"] != th:
+            raise SystemExit(f"{r['file']}: thresholds differ within the run")
+        j = jobs.setdefault(agent, {"agent": agent, "arm": arm, "model": None, "identity": g["identity"], "rows": [],
+                                    **{s_: [] for s_ in streams}, "seconds": 0.0, "offer_log": False})
+        if g["identity"] != j["identity"]:
+            raise SystemExit(f"{r['file']}: identity differs within copy {agent}")
+        j["rows"].append(g["row"])
+        for s_ in streams:
+            j[s_] += g.get(s_, [])
+        j["seconds"] += float(g["seconds"])
+        lists.setdefault(agent, []).append(deal)
+        with open(panel / "ckpt" / f"{agent}_{arm}.jsonl", "a") as f:
+            f.write(line if line.endswith("\n") else line + "\n")
+    lsha = hashlib.sha256(json.dumps(lists, sort_keys=True).encode()).hexdigest()
+    n = sum(map(len, lists.values()))
+    results = {"thresholds": th, "seed_offset": None, "n": n, "deal_list_sha256": lsha, "results": list(jobs.values())}
+    (panel / "results.json").write_text(json.dumps(results))
+    (panel / "manifest.json").write_text(json.dumps({
+        "deals": {"lists": lists, "list_sha256": lsha}, "arms": [arm],
+        "round31": {"mode": man["mode"], "dispatcher_manifest_sha256": hashlib.sha256(raw).hexdigest(),
+                    "pinned_lists": man["lists"], "complete": bool(man["complete"]) and n == len(order),
+                    "closed": man["closed"], "games": n, "listed": len(order)}}, indent=1, sort_keys=True))
+    bad = [] if rss.ARMS[arm].get("ao") is None else ao_check.failures(results)
+    print(json.dumps({"panel": str(panel), "games": n, "listed": len(order), "ao_check": bad or "PASS"}))
+    return 0 if not bad else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -493,7 +554,11 @@ def main(argv=None) -> int:
     f.add_argument("--out", required=True)
     f.add_argument("--platform", choices=("mac", "linux"), required=True)
     f.add_argument("--draws", type=int, default=16, choices=(16, 8))
+    m = sub.add_parser("merge")
+    m.add_argument("out")
     a = ap.parse_args(argv)
+    if a.cmd == "merge":
+        return merge(Path(a.out))
     if a.cmd == "f5":
         return f5(Path(a.captures), Path(a.out), a.platform, a.draws)
     if a.cmd == "worker":

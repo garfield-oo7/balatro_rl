@@ -247,3 +247,27 @@ def test_clopper_pearson_matches_known_values():
     lo, hi = C.clopper_pearson(3, 152)
     assert abs(lo - 0.00408) < 2e-4 and abs(hi - 0.0566) < 5e-4
     assert C.clopper_pearson(0, 10)[0] == 0.0 and C.clopper_pearson(10, 10)[1] == 1.0
+
+
+def test_readouts_on_fixture_runs(world):
+    """Readouts: the control-clear rows (five Mr. Bones rows and the hidden (1, 980980)) carry the replay's declined row;
+    the Ante 8 Boss save rate has both intervals; the deal-level difference counts all 1,000 deals."""
+    W, prov, cls = world
+    keys = [(2, 980159), (2, 980187), (1, 980783), (2, 980783), (1, 980980)]
+    games = {}
+    for k in keys:
+        rep = replay_of(W[k])
+        rep["ld_log"] = [ld_row(r, reasons=["mr_bones"]) for r in W[k]["lh_log"] if R.candidate(r)]
+        games[k] = rep
+    per = {k: C.game_check(k, W[k], games[k], prov[k] == "fill", cls[k]["kind"], "pilot", check_identity=False)
+           for k in keys}
+    out = C.readouts(per, games, W, cls, "pilot")
+    cc = {(x["copy"], x["deal"]) for x in out["control_clears"]}
+    assert cc == set(keys) and all(x["ld_row"] == "declined" for x in out["control_clears"])
+    assert [x["hidden"] for x in out["control_clears"] if (x["copy"], x["deal"]) == (1, 980980)] == [True]
+    assert out["deal_blinds"]["deals"] == 1000 and out["deal_blinds"]["mean"] == 0.0
+    assert out["a8_boss_saves"]["of"] == 152 and out["a8_boss_saves"]["deal_cluster_95"] == (0.0, 0.0)
+    lo, hi = C.cluster_interval([(1, 1), (1, 1), (2, 0), (3, 0)])
+    assert lo < 0.5 < hi
+    m = {"workers": 2, "active_seconds": 120.0, "records": [{"active": 100.0}, {"active": 100.0}]}
+    assert C.elapsed_factor(m) == 1.2

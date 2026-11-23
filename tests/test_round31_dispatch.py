@@ -175,3 +175,33 @@ def test_process_runner_pauses_and_kills_real_workers(tmp_path):
 def test_overlap():
     assert D.overlap([[0, 10], [20, None]], 5, 25, 30) == 10
     assert D.overlap([], 0, 5, 5) == 0
+
+
+def test_merge_builds_one_panel_that_ao_check_and_finalize_read(tmp_path, monkeypatch):
+    """The cap paragraph: the run's records become one panel (results.json, one checkpoint per job, the lists in the
+    manifest); ao_check and finalize_panel's list check pass on it; a failed record is left out."""
+    import json
+    import ao_check
+    import finalize_panel
+    import rust_shop_panel as rsp
+    smoke = D.read_list("smoke")[:3]
+    monkeypatch.setattr(D, "cells_for", lambda mode: [("smoke", [D.Job(int(a[9]), d, "smoke", D.ACT) for a, d in smoke])])
+    streams = rsp.arm_streams(D.ACT)
+    recs = []
+    for i, (a, d) in enumerate(smoke):
+        g = {"thresholds": {"t": 1}, "identity": {"x": 1}, "row": {"seed": d}, "events": [], "hand_events": [],
+             **{s: [] for s in streams}, "seconds": 1.0}
+        g["ao_log"] = [{"changed": 1}]
+        f = tmp_path / "ckpt" / f"{a}_{D.ACT}_{d}.jsonl"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(g) + "\n")
+        recs.append({"copy": int(a[9]), "deal": d, "status": "fail" if i == 2 else "pass", "file": str(f)})
+    (tmp_path / "manifest.json").write_text(json.dumps({"mode": "smoke", "records": recs, "lists": {"smoke": "s"},
+                                                        "complete": False, "closed": "failure"}))
+    assert D.merge(tmp_path) == 0
+    panel = tmp_path / "panel"
+    res = json.loads((panel / "results.json").read_text())
+    assert res["n"] == 2 and ao_check.failures(res) == []
+    finalize_panel.list_pairs(panel, res)            # raises SystemExit on any mismatch
+    man = json.loads((panel / "manifest.json").read_text())
+    assert man["round31"]["complete"] is False and man["round31"]["games"] == 2

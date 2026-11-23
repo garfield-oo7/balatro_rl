@@ -437,11 +437,64 @@ def readouts(per: dict, games: dict, W: dict, cls: dict, mode: str) -> dict:
     diffs = [sum(deals[d]) / 3 if d in deals else 0.0 for d in range(980000, 981000)]
     mean = sum(diffs) / len(diffs)
     sd = math.sqrt(sum((x - mean) ** 2 for x in diffs) / (len(diffs) - 1))
+    route = collections.Counter()
+    for c in per.values():
+        route.update({k: v for k, v in c["counts"].items() if k.startswith("route_")})
+    ld_rows = [r for g in games.values() for r in g.get("ld_log", []) if r.get("row") == "ld"]
     return {"by_group": {g: dict(x) for g, x in sorted(rows.items())},
             "a8_boss_saves": {"saved": len(saved), "of": len(a8), "acted": len(acted8),
                               "saved_given_acted": sum(k in saved for k in acted8),
-                              "exact_95": clopper_pearson(len(saved), len(a8))},
-            "deal_blinds": {"mean": mean, "sd": sd, "deals": len(diffs)}}
+                              "exact_95": clopper_pearson(len(saved), len(a8)),
+                              "deal_cluster_95": cluster_interval([(d, int(k in saved)) for k, d in a8])},
+            "deal_blinds": {"mean": mean, "sd": sd, "deals": len(diffs)},
+            "bound_routes": dict(route),
+            "seconds_per_trigger": (sum(float(r.get("seconds", 0)) for r in ld_rows) / len(ld_rows)) if ld_rows else None,
+            "control_clears": control_clears(per, games, W)}
+
+
+def control_clears(per: dict, games: dict, W: dict) -> list[dict]:
+    """Archived candidate rows in blinds the control cleared (the five Mr. Bones rows and the hidden (1, 980980)), each
+    with the replay's ld_log row there (lever item 4; Sol r2 should-fix: the hidden one is an audit-only decline)."""
+    out = []
+    for key in per:
+        ref, g = W[key], games.get(key)
+        for r in ref.get("lh_log", []):
+            if not R.candidate(r):
+                continue
+            b = blind_at(ref, int(r["step"]))
+            if b is None or b.get("outcome") != "beaten":
+                continue
+            ld = None if g is None else next((x for x in g.get("ld_log", []) if int(x["step"]) == int(r["step"])), None)
+            out.append({"copy": key[0], "deal": key[1], "step": r["step"], "hidden": not R.plain(r),
+                        "ld_row": None if ld is None else ld.get("row"), "reasons": None if ld is None else ld.get("reasons"),
+                        "replay_cleared": g is not None and any(int(x["blind_no"]) == int(b["blind_no"]) and
+                                                                x.get("outcome") == "beaten" for x in g.get("blinds", []))})
+    return out
+
+
+def cluster_interval(units: list[tuple[int, int]]) -> tuple[float, float] | None:
+    """A 95% normal interval for a proportion over units clustered by deal (ratio estimator, G / (G - 1) correction)."""
+    if not units:
+        return None
+    by = collections.defaultdict(lambda: [0, 0])
+    for d, y in units:
+        by[d][0] += y
+        by[d][1] += 1
+    n, G = len(units), len(by)
+    p = sum(y for _, y in units) / n
+    if G < 2:
+        return (p, p)
+    var = G / (G - 1) * sum((s - p * m) ** 2 for s, m in by.values()) / n ** 2
+    se = math.sqrt(var)
+    return (max(0.0, p - 1.96 * se), min(1.0, p + 1.96 * se))
+
+
+def elapsed_factor(manifest: dict) -> float | None:
+    """The measured f: the run's active wall seconds over its games' active worker-seconds per worker."""
+    act = [r["active"] for r in manifest.get("records", []) if r.get("active") is not None]
+    if not act or not manifest.get("workers"):
+        return None
+    return float(manifest["active_seconds"]) / (sum(act) / int(manifest["workers"]))
 
 
 def save(key: tuple[int, int], g: dict, cls: dict) -> bool:
@@ -484,10 +537,13 @@ def main(argv=None) -> int:
     ap.add_argument("--smoke", help="the smoke run's out (pilot: stop 7)")
     ap.add_argument("--json", help="write the report here")
     a = ap.parse_args(argv)
-    games = read_games(Path(a.out))
+    games = read_games(Path(a.out) / "ckpt") if (Path(a.out) / "ckpt").is_dir() else read_games(Path(a.out))
     smoke = read_games(Path(a.smoke)) if a.smoke else None
     rep = check_run(games, "shadow" if a.mode == "shadow" else "pilot", smoke=smoke,
                     lists=expected(a.mode))
+    mp = Path(a.out) / "manifest.json"
+    if mp.exists():
+        rep["readouts"]["elapsed_factor"] = elapsed_factor(json.loads(mp.read_text()))
     text = json.dumps(rep, indent=1, sort_keys=True, default=str)
     if a.json:
         Path(a.json).write_text(text + "\n")
