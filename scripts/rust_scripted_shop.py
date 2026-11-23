@@ -545,14 +545,88 @@ def check_round30_deal(seed: int, arm: str, agent: str | None = None, any_copy: 
 ROUND31_ARMS = ("LHF2RR78LDAOa4", "LHF2RR78LDsAOa4")
 ROUND31_ROUTES = {"P": ((980000, 980999),)}
 ROUND31_ROUTE_ARMS = {"P": ROUND31_ARMS}
+ROUND31_ADMISSION_ENV = "ROUND31_ADMISSION"
+# The committed list files (scripts/round31_lists.py output under notes/decisions/rust_port/round31/lists/): name ->
+# sha256 of the file's bytes. Route P admits a game only from a list whose text hashes to its pinned value here.
+ROUND31_LIST_SHA256: dict[str, str] = {
+    "pilot_01_a8_boss": "343cb0ed0f93cccb880a97679b4809ad63235bd3a19ccc6dd3c0731eec00142b",
+    "pilot_02_a8_big": "b57df453996c19bdebe7e53885c90e1af559ece60fc764e38e0e4d01ea78fac8",
+    "pilot_03_a8_small": "1d1c8153878718f5da541a6f8c1c61522faebb36dbec24a7587b3b0f26695b64",
+    "pilot_04_a7_boss": "98e1abd62d53dfdd3c852e8e63828b4810be20f6c7ff7498d78a10be6d2a8e10",
+    "pilot_05_a7_big": "825fc94eb9095ce0ef745389433c27b9efd319b1e0f1ed278e7ae077ce0d8af3",
+    "pilot_06_a7_small": "e4b7d91742d839d39d552e4b25e6f117af838183ff659380e57cc3bc0d6c885d",
+    "pilot_07_a6_boss": "bd4620f5d57ad0a99a97011332d7fcd08ef233b854e4ebf5dbd428a6e83993b4",
+    "pilot_08_a6_big": "6167cf1375f2e02d7bd87f7bcbcd1c470aef951043cbf15a804479ead0e17973",
+    "pilot_09_a6_small": "2ec7c1d8bb3dfc43fd6949c5ccbd8a1fd15d3990685c29748e47a66fe57dce6b",
+    "pilot_10_a5_boss": "5fb67d42f2271e3e44228c262c041897db4f5b0a498478cadfd1d96573f4f9b4",
+    "pilot_11_a5_big": "e744229b668359937cae56215c183b442c23b9cb3b8b8182cd1b984b632cbfa8",
+    "pilot_12_a5_small": "1ef305316036d07d2030c126e6c6c5c6ef1388d3076a7a7f21e750fe380a8158",
+    "pilot_13_a4_boss": "4b5949ef32d1f7ef76adb5528d159340504023d2f3d6777c92284a82cc8e7428",
+    "pilot_14_a4_big": "d886be15c951d62185f4e6171e9dc7205df6754fd88272127d3cad4ce4019988",
+    "screen": "41d8724f0dee7971176e8fb919c8f3ba878f02836e19c174d34b394e66a94a5b",
+    "shadow": "a6cd70e36fee6c8c933859861cab87153f23d004815ae9603119f4b60e55dc5c",
+    "smoke": "320d007b17fe84d97ccc2e170e5b4d8bfab2ee368836afb3055589b4617f5b4a"}
+
+
+class Round31ReservedDeal(SystemExit):
+    """An LD game outside the verified Round 31 admission (route P, the pinned lists, the list's own arm)."""
+
+
+def round31_list_text(pairs) -> str:
+    """A Round 31 list file's bytes: one '<agent> <deal>' line per game, in dispatch order."""
+    return "".join(f"{a} {int(d)}\n" for a, d in pairs)
+
+
+def round31_list_arm(name: str) -> str:
+    """The arm a Round 31 list is played in: the shadow list in the shadow arm, every other list in the LD arm."""
+    return ROUND31_ARMS[1] if name == "shadow" else ROUND31_ARMS[0]
+
+
+def round31_admission() -> dict | None:
+    """The admission the Round 31 dispatcher passed to its workers ({"route": "P", "lists": [{name, sha256, pairs}]}),
+    or None."""
+    import json
+    import os
+    raw = os.environ.get(ROUND31_ADMISSION_ENV)
+    return json.loads(raw) if raw else None
+
+
+def round31_admits(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> bool:
+    """Route P names (arm, agent, deal): the arm is an LD arm, the deal is in 980000-980999, and some admitted list
+    whose text hashes to its pinned sha256 belongs to this arm and holds (agent, deal). Without a named copy nothing is
+    admitted, unless `any_copy` (a preliminary range scan only)."""
+    import hashlib
+    adm = round31_admission()
+    if adm is None or adm.get("route") not in ROUND31_ROUTES or arm not in ROUND31_ROUTE_ARMS[adm["route"]]:
+        return False
+    if not any(_in(seed, r) for r in ROUND31_ROUTES[adm["route"]]) or not (agent or any_copy):
+        return False
+    for lst in adm.get("lists") or []:
+        pairs = [(str(a), int(d)) for a, d in lst.get("pairs") or []]
+        sha = hashlib.sha256(round31_list_text(pairs).encode()).hexdigest()
+        if ROUND31_LIST_SHA256.get(lst.get("name")) != sha or lst.get("sha256") != sha:
+            continue
+        if round31_list_arm(lst["name"]) == arm and any(d == int(seed) and (any_copy or a == agent) for a, d in pairs):
+            return True
+    return False
+
+
+def check_round31_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
+    """Every game: an LD arm plays only inside the verified Round 31 admission."""
+    if not ld_arm(arm):
+        return
+    if not round31_admits(seed, arm, agent, any_copy):
+        raise Round31ReservedDeal(f"deal {seed} arm {arm} copy {agent or '-'}: outside the verified Round 31 admission "
+                                  f"(LD only on the pinned Round 31 lists in {ROUND31_ROUTES['P'][0][0]}-"
+                                  f"{ROUND31_ROUTES['P'][0][1]}, each list in its own arm)")
 
 
 def check_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
     """Every reserved-block refusal, in the order ShopController.start applies them (the panel's precheck calls the same
     function). The verified Round 28 Stage 1 admission, or a Round 29 smoke or Stage A admission, bypasses the shop25 /
     Round 27 refusal for its pairs only, and only for a named copy (`any_copy`: the panel's preliminary range scan,
-    before the per-job check names each copy). A Round 30 admission bypasses the Round 29 refusal (its LHF rule and
-    its reserved 980000-982499) for the admitted (arm, copy, deal) only."""
+    before the per-job check names each copy). A Round 30 or Round 31 admission bypasses the Round 29 refusal (its LHF
+    rule and its reserved 980000-982499) for the admitted (arm, copy, deal) only."""
     check_shop20_deal(seed)                        # shop20: the reserved block, every arm
     check_shop21_deal(seed, arm)                   # shop21: the reserved blocks, every arm
     check_shop22_deal(seed, arm)                   # shop22: the reserved blocks, every arm
@@ -561,9 +635,11 @@ def check_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = F
         check_shop25_deal(seed, arm)               # shop25: the reserved blocks, every arm
         check_round27_deal(seed, arm)              # Round 27: the reserved blocks, every arm
     check_round28_deal(seed, arm, agent, any_copy)  # Round 28: B1 and the Stage 2 reservation
-    if not round30_admits(seed, arm, agent, tuple(ROUND30_ROUTES), any_copy):
+    if not (round30_admits(seed, arm, agent, tuple(ROUND30_ROUTES), any_copy) or
+            round31_admits(seed, arm, agent, any_copy)):
         check_round29_deal(seed, arm, agent, any_copy)  # Round 29: LHF and the Stage B reservation
     check_round30_deal(seed, arm, agent, any_copy)  # Round 30: DC, the Stage B reservation and the held block
+    check_round31_deal(seed, arm, agent, any_copy)  # Round 31: LD only on route P's pinned lists
 
 
 @dataclass(frozen=True)
@@ -1503,8 +1579,8 @@ def shop_offer_row(c, seed: int, step: int, visit: int, area: str, slot: int, af
             "edition": "" if not ed else str(ed.get("type", ed) if isinstance(ed, dict) else ed), "after": after}
 
 
-def event(snap: rs3.ShopSnapshot, phase: str, fa, seed: int, rule: str) -> dict:
-    """scripted_shop._event: one shop-log row."""
+def event(snap: rs3.ShopSnapshot, phase: str, fa, seed: int, rule: str, step: int | None = None) -> dict:
+    """scripted_shop._event: one shop-log row; on a Round 31 route (`step` given) it carries the live pre-action step."""
     from jackdaw.env import ActionType
     raw = snap.raw
     name = ActionType(fa.action_type).name
@@ -1519,7 +1595,8 @@ def event(snap: rs3.ShopSnapshot, phase: str, fa, seed: int, rule: str) -> dict:
         cr = raw.get("current_round", {})
         cost = 0 if cr.get("free_rerolls", 0) > 0 else cr.get("reroll_cost", 5)
     return {"seed": seed, "ante": int(raw.get("round_resets", {}).get("ante", 0) or 0), "phase": phase, "action": name,
-            "key": key, "set": kind, "cost": cost, "dollars": int(raw.get("dollars", 0)), "rule": rule}
+            "key": key, "set": kind, "cost": cost, "dollars": int(raw.get("dollars", 0)), "rule": rule,
+            **({"step": int(step)} if step is not None else {})}
 
 
 # --------------------------------------------------------------------------- shop-offers check (shop04 plan step 2, R3)
@@ -1761,6 +1838,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
     if offers is not None:
         shadow = ShopController("C")
         shadow.start(seed)
+    r31 = round31_admission() is not None           # Round 31 route P: shop and pack events carry their live step
     pol = getattr(model, "policy", None)
     ruled = getattr(pol, "sell_rule", None)
     changed0 = getattr(pol, "sell_rule_changed", 0)
@@ -1899,7 +1977,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
 
             def oh_step(s, fa_oh, _st=[steps]):          # OH's steps in the event stream (rule "OH") and visit stats
                 if events is not None:
-                    events.append(event(s, phase, fa_oh, seed, "OH"))
+                    events.append(event(s, phase, fa_oh, seed, "OH", _st[0] if r31 else None))
                 if decisions is not None:
                     decisions.append((_st[0], phase, None, "OH"))
                 ctrl.record_action(s, phase, fa_oh, "OH")
@@ -1919,7 +1997,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
 
             def rao_step(s, fa_r, _st=[steps]):          # R's steps in the event stream (rule "RAO"), as OH's
                 if events is not None:
-                    events.append(event(s, phase, fa_r, seed, "RAO"))
+                    events.append(event(s, phase, fa_r, seed, "RAO", _st[0] if r31 else None))
                 if decisions is not None:
                     decisions.append((_st[0], phase, None, "RAO"))
                 ctrl.record_action(s, phase, fa_r, "RAO")
@@ -1941,7 +2019,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
 
             def rb_step(s, fa_r, _st=[steps]):           # RB's steps in the event stream under R's label (rao.RULE_LABEL)
                 if events is not None:
-                    events.append(event(s, phase, fa_r, seed, rao.RULE_LABEL))
+                    events.append(event(s, phase, fa_r, seed, rao.RULE_LABEL, _st[0] if r31 else None))
                 if decisions is not None:
                     decisions.append((_st[0], phase, None, rao.RULE_LABEL))
                 ctrl.record_action(s, phase, fa_r, rao.RULE_LABEL)
@@ -1965,7 +2043,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 label = rao.RR_LABEL if rr_reroll else rao.RULE_LABEL
                 exec_label(env, label)                   # Round 30 (3.6): on_step runs before the step it labels
                 if events is not None:
-                    events.append(event(s, phase, fa_r, seed, label))
+                    events.append(event(s, phase, fa_r, seed, label, _st[0] if r31 else None))
                 if decisions is not None:
                     decisions.append((_st[0], phase, None, label))
                 if not rr_reroll:
@@ -1990,7 +2068,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                     b1_reroll = int(fa_b.action_type) == rao.REROLL   # out of the visit stats, as RR's)
                     label = rao.B1R_LABEL if b1_reroll else rao.B1_LABEL
                     if events is not None:
-                        events.append(event(s, phase, fa_b, seed, label))
+                        events.append(event(s, phase, fa_b, seed, label, _st[0] if r31 else None))
                     if decisions is not None:
                         decisions.append((_st[0], phase, None, label))
                     if not b1_reroll:
@@ -2014,7 +2092,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
 
             def k_step(s, fa_k, _st=[steps]):            # K's steps in the event stream (rule "K"), as R's
                 if events is not None:
-                    events.append(event(s, phase, fa_k, seed, "K"))
+                    events.append(event(s, phase, fa_k, seed, "K", _st[0] if r31 else None))
                 if decisions is not None:
                     decisions.append((_st[0], phase, None, "K"))
                 ctrl.record_action(s, phase, fa_k, "K")
@@ -2067,7 +2145,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         if fa is not None:
             if phase in SHOP_PHASES:
                 if events is not None:
-                    events.append(event(snap, phase, fa, seed, rule))
+                    events.append(event(snap, phase, fa, seed, rule, steps if r31 else None))
                 if decisions is not None:
                     decisions.append((steps, phase, int(a), rule))
             if snap is not None:

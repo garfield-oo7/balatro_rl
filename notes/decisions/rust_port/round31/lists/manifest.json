@@ -1,0 +1,166 @@
+{
+ "cells": [
+  [
+   "a8_boss",
+   8,
+   "Boss",
+   152
+  ],
+  [
+   "a8_big",
+   8,
+   "Big",
+   16
+  ],
+  [
+   "a8_small",
+   8,
+   "Small",
+   1
+  ],
+  [
+   "a7_boss",
+   7,
+   "Boss",
+   195
+  ],
+  [
+   "a7_big",
+   7,
+   "Big",
+   150
+  ],
+  [
+   "a7_small",
+   7,
+   "Small",
+   8
+  ],
+  [
+   "a6_boss",
+   6,
+   "Boss",
+   340
+  ],
+  [
+   "a6_big",
+   6,
+   "Big",
+   108
+  ],
+  [
+   "a6_small",
+   6,
+   "Small",
+   2
+  ],
+  [
+   "a5_boss",
+   5,
+   "Boss",
+   200
+  ],
+  [
+   "a5_big",
+   5,
+   "Big",
+   19
+  ],
+  [
+   "a5_small",
+   5,
+   "Small",
+   4
+  ],
+  [
+   "a4_boss",
+   4,
+   "Boss",
+   43
+  ],
+  [
+   "a4_big",
+   4,
+   "Big",
+   7
+  ]
+ ],
+ "files": {
+  "pilot_01_a8_boss.txt": {
+   "games": 152,
+   "sha256": "343cb0ed0f93cccb880a97679b4809ad63235bd3a19ccc6dd3c0731eec00142b"
+  },
+  "pilot_02_a8_big.txt": {
+   "games": 16,
+   "sha256": "b57df453996c19bdebe7e53885c90e1af559ece60fc764e38e0e4d01ea78fac8"
+  },
+  "pilot_03_a8_small.txt": {
+   "games": 1,
+   "sha256": "1d1c8153878718f5da541a6f8c1c61522faebb36dbec24a7587b3b0f26695b64"
+  },
+  "pilot_04_a7_boss.txt": {
+   "games": 195,
+   "sha256": "98e1abd62d53dfdd3c852e8e63828b4810be20f6c7ff7498d78a10be6d2a8e10"
+  },
+  "pilot_05_a7_big.txt": {
+   "games": 150,
+   "sha256": "825fc94eb9095ce0ef745389433c27b9efd319b1e0f1ed278e7ae077ce0d8af3"
+  },
+  "pilot_06_a7_small.txt": {
+   "games": 8,
+   "sha256": "e4b7d91742d839d39d552e4b25e6f117af838183ff659380e57cc3bc0d6c885d"
+  },
+  "pilot_07_a6_boss.txt": {
+   "games": 340,
+   "sha256": "bd4620f5d57ad0a99a97011332d7fcd08ef233b854e4ebf5dbd428a6e83993b4"
+  },
+  "pilot_08_a6_big.txt": {
+   "games": 108,
+   "sha256": "6167cf1375f2e02d7bd87f7bcbcd1c470aef951043cbf15a804479ead0e17973"
+  },
+  "pilot_09_a6_small.txt": {
+   "games": 2,
+   "sha256": "2ec7c1d8bb3dfc43fd6949c5ccbd8a1fd15d3990685c29748e47a66fe57dce6b"
+  },
+  "pilot_10_a5_boss.txt": {
+   "games": 200,
+   "sha256": "5fb67d42f2271e3e44228c262c041897db4f5b0a498478cadfd1d96573f4f9b4"
+  },
+  "pilot_11_a5_big.txt": {
+   "games": 19,
+   "sha256": "e744229b668359937cae56215c183b442c23b9cb3b8b8182cd1b984b632cbfa8"
+  },
+  "pilot_12_a5_small.txt": {
+   "games": 4,
+   "sha256": "1ef305316036d07d2030c126e6c6c5c6ef1388d3076a7a7f21e750fe380a8158"
+  },
+  "pilot_13_a4_boss.txt": {
+   "games": 43,
+   "sha256": "4b5949ef32d1f7ef76adb5528d159340504023d2f3d6777c92284a82cc8e7428"
+  },
+  "pilot_14_a4_big.txt": {
+   "games": 7,
+   "sha256": "d886be15c951d62185f4e6171e9dc7205df6754fd88272127d3cad4ce4019988"
+  },
+  "screen.txt": {
+   "games": 60,
+   "sha256": "41d8724f0dee7971176e8fb919c8f3ba878f02836e19c174d34b394e66a94a5b"
+  },
+  "shadow.txt": {
+   "games": 467,
+   "sha256": "a6cd70e36fee6c8c933859861cab87153f23d004815ae9603119f4b60e55dc5c"
+  },
+  "smoke.txt": {
+   "games": 36,
+   "sha256": "320d007b17fe84d97ccc2e170e5b4d8bfab2ee368836afb3055589b4617f5b4a"
+  }
+ },
+ "hash_tags": {
+  "pilot": "round31-pilot",
+  "screen": "round31-screen",
+  "screen_h": "round31-screen-h",
+  "shadow": "round31-shadow",
+  "smoke": "round31-smoke"
+ },
+ "plan_sha256": "9999c71ab8af52829fcc78ed828a562522c58c79576bad49279582b5e6be4fc2"
+}

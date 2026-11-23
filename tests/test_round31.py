@@ -484,3 +484,130 @@ def test_ld_rule_is_never_imported_for_the_baseline():
 def test_ao_route_pin_names_round31():
     import test_ao_rule as T
     assert "ROUND31_ARMS" in T.PINNED_ROUTES and "ROUND31_ROUTE_ARMS" in T.PINNED_ROUTES
+
+
+# ------------------------------------------------------------------------------------------------ admission (route P)
+AG = ("shop13c_s1+ov2", "shop13c_s2+ov2", "shop13c_s3+ov2")
+
+
+def admit(monkeypatch, lists: dict[str, list[tuple[str, int]]], pin: bool = True):
+    """Set the Round 31 admission the dispatcher would pass, with the test lists' sha256 pinned (or not)."""
+    import hashlib
+    import rust_scripted_shop as rss
+    for e in (rss.ROUND29_ADMISSION_ENV, rss.ROUND30_ADMISSION_ENV, rss.ROUND28_ADMISSION_ENV):
+        monkeypatch.delenv(e, raising=False)
+    docs, pins = [], {}
+    for name, pairs in lists.items():
+        sha = hashlib.sha256(rss.round31_list_text(pairs).encode()).hexdigest()
+        docs.append({"name": name, "sha256": sha, "pairs": [list(p) for p in pairs]})
+        pins[name] = sha
+    monkeypatch.setattr(rss, "ROUND31_LIST_SHA256", pins if pin else {})
+    monkeypatch.setenv(rss.ROUND31_ADMISSION_ENV, json.dumps({"route": "P", "lists": docs}))
+
+
+def refused(fn) -> bool:
+    try:
+        fn()
+    except SystemExit:
+        return True
+    return False
+
+
+def test_ld_arms_refused_everywhere_without_the_admission(monkeypatch):
+    import rust_scripted_shop as rss
+    for e in (rss.ROUND29_ADMISSION_ENV, rss.ROUND30_ADMISSION_ENV, rss.ROUND31_ADMISSION_ENV):
+        monkeypatch.delenv(e, raising=False)
+    for arm in (ACT, SHADOW):
+        for deal in (980000, 980500, 980999, 981000, 983000, 953000, 100000, 963000, 909451):
+            assert refused(lambda: rss.admit_deal(deal, arm, AG[0])), (arm, deal)
+    assert rss.ROUND30_RESERVED == (983000, 985999) and rss.ROUND30_HELD == (953000, 955999)
+
+
+def test_route_p_admits_exactly_the_pinned_lists_and_arms(monkeypatch):
+    import rust_scripted_shop as rss
+    admit(monkeypatch, {"smoke": [(AG[0], 980010), (AG[1], 980020)], "shadow": [(AG[2], 980030)],
+                        "pilot_01_a8_boss": [(AG[0], 980040)]})
+    ok = lambda arm, d, ag: not refused(lambda: rss.admit_deal(d, arm, ag))  # noqa: E731
+    assert ok(ACT, 980010, AG[0]) and ok(ACT, 980020, AG[1]) and ok(ACT, 980040, AG[0])
+    assert ok(SHADOW, 980030, AG[2])
+    assert not ok(ACT, 980010, AG[1])                  # the named copy only
+    assert not ok(ACT, 980011, AG[0])                  # a deal off the lists
+    assert not ok(SHADOW, 980010, AG[0])               # the smoke list is the LD arm's, not the shadow's
+    assert not ok(ACT, 980030, AG[2])                  # the shadow list is the shadow arm's
+    assert not ok(BASE, 980010, AG[0])                 # route P plays the two LD arms only (Round 29 refusal stands)
+    assert not ok("LH2RR78AOa4", 980010, AG[0])
+
+
+def test_route_p_refuses_outside_its_range_and_unpinned_lists(monkeypatch):
+    import rust_scripted_shop as rss
+    admit(monkeypatch, {"pilot_01_a8_boss": [(AG[0], 983000), (AG[0], 953000), (AG[0], 100000), (AG[0], 981000),
+                                             (AG[0], 980050)]})
+    for d in (983000, 953000, 100000, 981000):
+        assert refused(lambda: rss.admit_deal(d, ACT, AG[0])), d
+    assert not refused(lambda: rss.admit_deal(980050, ACT, AG[0]))
+    admit(monkeypatch, {"smoke": [(AG[0], 980010)]}, pin=False)
+    assert refused(lambda: rss.admit_deal(980010, ACT, AG[0]))   # a list whose sha256 is not pinned admits nothing
+    admit(monkeypatch, {"smoke": [(AG[0], 980010)]})
+    env = json.loads(__import__("os").environ[rss.ROUND31_ADMISSION_ENV])
+    env["lists"][0]["pairs"].append([AG[0], 980011])              # pairs edited after pinning: refused
+    monkeypatch.setenv(rss.ROUND31_ADMISSION_ENV, json.dumps(env))
+    assert refused(lambda: rss.admit_deal(980011, ACT, AG[0])) and refused(lambda: rss.admit_deal(980010, ACT, AG[0]))
+
+
+def test_route_p_turns_hand_event_steps_on(monkeypatch):
+    import rust_shop_panel as rsp
+    for e in ("ROUND29_ADMISSION", "ROUND30_ADMISSION", "ROUND31_ADMISSION"):
+        monkeypatch.delenv(e, raising=False)
+    assert not rsp.route_records()["steps"] and not rsp.route_records()["trace"]
+    admit(monkeypatch, {"smoke": [(AG[0], 980010)]})
+    assert rsp.route_records() == {"steps": True, "trace": True}
+
+
+def test_shop_event_carries_the_live_step_only_when_asked():
+    import rust_scripted_shop as rss
+
+    class Snap:
+        raw = {"round_resets": {"ante": 6}, "dollars": 7, "current_round": {}}
+
+    class FA:
+        action_type, entity_target = 6, None
+    e0 = rss.event(Snap(), "shop", FA(), 980010, "")
+    e1 = rss.event(Snap(), "shop", FA(), 980010, "", step=123)
+    assert "step" not in e0 and e1 == {**e0, "step": 123}
+
+
+# ------------------------------------------------------------------------------------------------ lists
+LISTS = ROOT / "notes" / "decisions" / "rust_port" / "round31" / "lists"
+
+
+def test_committed_lists_are_the_pinned_lists():
+    """Every committed list file hashes to its manifest entry and to the admission's pinned sha256; sizes are the
+    plan's; the pilot cells are disjoint and cover the smoke; the shadow's 30 screened-out games are screen games."""
+    import hashlib
+    import rust_scripted_shop as rss
+    man = json.loads((LISTS / "manifest.json").read_text())
+    assert {n[:-4] for n in man["files"]} == set(rss.ROUND31_LIST_SHA256)
+    read = {}
+    for n, v in man["files"].items():
+        raw = (LISTS / n).read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == v["sha256"] == rss.ROUND31_LIST_SHA256[n[:-4]]
+        pairs = [tuple(x.split()) for x in raw.decode().splitlines()]
+        assert len(pairs) == v["games"] == len(set(pairs))
+        read[n[:-4]] = {(a, int(d)) for a, d in pairs}
+    sizes = {n: len(v) for n, v in read.items()}
+    assert (sizes["shadow"], sizes["smoke"], sizes["screen"]) == (467, 36, 60)
+    pilot = [v for n, v in read.items() if n.startswith("pilot_")]
+    assert len(pilot) == 14 and sum(map(len, pilot)) == 1245 == len(set().union(*pilot))
+    assert read["smoke"] <= set().union(*pilot) and not (read["screen"] & set().union(*pilot))
+    shadow = read["shadow"]
+    assert len(shadow - set().union(*pilot)) == 30 and shadow - set().union(*pilot) <= read["screen"]
+    assert all(980000 <= d <= 980999 for v in read.values() for _, d in v)
+
+
+def test_lists_regenerate_from_the_world():
+    """The list script rebuilds every committed byte from the pinned world (skipped where the archive is absent)."""
+    import round30_check as r30
+    if not r30.ARCHIVE.exists():
+        pytest.skip(f"no Round 29 archive at {r30.ARCHIVE}")
+    import round31_lists
+    assert round31_lists.main(["--out", str(LISTS), "--check"]) == 0
