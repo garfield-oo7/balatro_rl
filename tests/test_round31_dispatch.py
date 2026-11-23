@@ -5,6 +5,8 @@ them, `terminate` kills what is in flight. The process runner's signals run on r
 game)."""
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import sys
 import time
 from pathlib import Path
@@ -23,7 +25,7 @@ class Sim:
         self.t, self.dur, self.off = 0.0, dur, list(off)
         self.running: dict[int, list] = {}        # worker -> [job, start, done active seconds]
         self.paused = False
-        self.started, self.terminated, self.pause_calls = [], [], []
+        self.started, self.terminated, self.pause_calls, self.probes = [], [], [], []
 
     def clock(self) -> float:
         return self.t
@@ -34,8 +36,10 @@ class Sim:
                 r[2] += s
         self.t += s
 
-    def power(self) -> bool:
-        return not any(a <= self.t < b for a, b in self.off)
+    def power(self) -> tuple[bool, str]:
+        ok = not any(a <= self.t < b for a, b in self.off)
+        self.probes.append((self.t, ok))
+        return ok, "AC Power" if ok else "Battery Power"
 
     def start(self, w, job):
         self.started.append((self.t, w, job.deal, job.cell))
@@ -46,7 +50,7 @@ class Sim:
         for w, (job, t0, done) in list(self.running.items()):
             if done >= self.dur[job.deal]:
                 del self.running[w]
-                out.append((w, D.Result(True, f"f{job.deal}", t0, self.t, done)))
+                out.append((w, D.Result(True, f"f{job.deal}", t0, self.t, done, t_commit=self.t)))
         return out
 
     def pause(self):
@@ -66,11 +70,11 @@ def jobs(cell: str, deals) -> list[D.Job]:
     return [D.Job(1, d, cell, D.ACT) for d in deals]
 
 
-def disp(sim, cells, workers, barriers=True, deadline=None, fail=(), log=None):
+def disp(sim, cells, workers, barriers=True, deadline=None, fail=(), log=None, check=None, **kw):
     return D.Dispatcher(cells, workers, barriers=barriers, deadline=deadline, clock=sim.clock, runner=sim,
-                        check=lambda j, r: [f"bad {j.deal}"] if j.deal in fail else [], power=sim.power,
+                        check=check or (lambda j, r, b: [f"bad {j.deal}"] if j.deal in fail else []), power=sim.power,
                         sleep=sim.sleep, log=(log.append if log is not None else lambda e: None), power_every=1.0,
-                        tick=1.0)
+                        tick=1.0, read=lambda f: f.encode(), **kw)
 
 
 def test_failure_at_a_game_boundary_closes_dispatch_for_every_worker():
@@ -90,7 +94,7 @@ def test_expiry_during_a_game_terminates_in_flight_work():
     assert sim.terminated == [2] and [s[2] for s in sim.started] == [1, 2]
     assert out["closed"] == "deadline" and not out["complete"]
     assert [(r["deal"], r["status"]) for r in out["records"]] == [(1, "pass"), (2, "terminated")]
-    assert 100 <= out["active_seconds"] <= 102
+    assert out["active_seconds"] == 100 and sim.t == 100
 
 
 def test_pause_overlapping_a_game_is_excluded_from_its_active_seconds_and_the_deadline():
@@ -213,8 +217,8 @@ def test_a_game_finishing_at_the_deadline_tick_is_checked_not_terminated():
     sim = Sim({1: 100, 2: 100})
     recs = []
     d = D.Dispatcher([("c", jobs("c", [1, 2]))], 1, barriers=True, deadline=100, clock=sim.clock, runner=sim,
-                     check=lambda j, r: [], power=sim.power, sleep=sim.sleep, log=lambda e: None, power_every=1.0,
-                     tick=1.0, on_record=recs.append)
+                     check=lambda j, r, b: [], power=sim.power, sleep=sim.sleep, log=lambda e: None, power_every=1.0,
+                     tick=1.0, on_record=recs.append, read=lambda f: f.encode())
     out = d.run()
     assert [(r["deal"], r["status"]) for r in out["records"]] == [(1, "pass")]
     assert out["closed"] == "deadline" and recs == out["records"]
@@ -225,13 +229,13 @@ def test_a_checker_exception_is_a_failed_game_and_closes_dispatch():
     sim = Sim({1: 10, 2: 10, 3: 10})
     recs = []
 
-    def check(j, r):
+    def check(j, r, b):
         if j.deal == 1:
             raise KeyError("lh_log")
         return []
     out = D.Dispatcher([("c", jobs("c", [1, 2, 3]))], 1, barriers=True, deadline=None, clock=sim.clock, runner=sim,
                        check=check, power=sim.power, sleep=sim.sleep, log=lambda e: None, power_every=1.0, tick=1.0,
-                       on_record=recs.append).run()
+                       on_record=recs.append, read=lambda f: f.encode()).run()
     assert out["closed"] == "failure" and [s[2] for s in sim.started] == [1]
     assert out["records"][0]["status"] == "fail" and "checker error KeyError" in out["records"][0]["failures"][0]
     assert recs == out["records"]
@@ -286,3 +290,108 @@ def test_worker_assert_records_its_stop_in_the_ledger():
         assert out["records"][0]["stop"] == n and out["records"][0]["status"] == "fail"
     c = {"stops": {9: ["g: isolation"], 2: ["g: prefix"]}, "coverage": ["g: uncovered"]}
     assert D.gate_failures(c, "pilot") == ["stop 9: g: isolation", "stop 2: g: prefix", "coverage: g: uncovered"]
+
+
+
+# ------------------------------------------------------------------------------------------------ fix round 1, items 4-5
+def test_a_late_record_cannot_complete_the_run():
+    """Code review r1 item 4 (the reviewer's repro): a game ending at t=11 against a 10.5 s active deadline is killed at
+    10.5, never passed; the run is incomplete."""
+    sim = Sim({1: 11})
+    out = disp(sim, [("c", jobs("c", [1]))], 1, deadline=10.5).run()
+    assert out["closed"] == "deadline" and not out["complete"] and sim.t == 10.5
+    assert [(r["deal"], r["status"]) for r in out["records"]] == [(1, "terminated")]
+
+
+def test_a_record_committed_or_checked_after_expiry_is_late():
+    """Item 4: each record carries its commit time and its checker-pass time; a record whose commit or pass falls after
+    the deadline (in active seconds) is "late", not passed, and cannot complete the run."""
+    class Racing(Sim):                                 # the worker commits its line 0.75 s after the poll saw it
+        def poll(self):
+            return [(w, dataclasses.replace(r, t_commit=r.t1 + 0.75)) for w, r in super().poll()]
+    sim = Racing({1: 10})
+    out = disp(sim, [("c", jobs("c", [1]))], 1, deadline=10.5).run()
+    assert out["records"][0]["status"] == "late" and not out["complete"]
+    sim = Sim({1: 10, 2: 10})
+
+    def slow(j, r, b):                                 # a check that takes 1 s of the clock
+        sim.t += 1.0
+        return []
+    out = disp(sim, [("c", jobs("c", [1, 2]))], 1, deadline=10.5, check=slow,
+               call_with_timeout=lambda f, t: f()).run()
+    r = out["records"][0]
+    assert r["status"] == "late" and r["t_checked"] == 11.0 and r["t_commit"] == 10.0 and not out["complete"]
+    assert [s[2] for s in sim.started] == [1]          # nothing starts after expiry
+
+
+def test_workers_are_terminated_at_expiry_while_a_record_is_being_checked():
+    """Item 4: the check runs under a timeout of the active time left; at expiry the in-flight games are terminated
+    while the check still runs, and the record being checked is late."""
+    sim = Sim({1: 10, 2: 30})
+
+    def timed(fn, timeout):
+        assert timeout == 10.5 - 10.0
+        sim.t += timeout                                # the check outlives the deadline
+        raise TimeoutError
+    out = disp(sim, [("c", jobs("c", [1, 2]))], 2, deadline=10.5, call_with_timeout=timed).run()
+    st = {r["deal"]: r["status"] for r in out["records"]}
+    assert st == {1: "late", 2: "terminated"} and sim.terminated == [2] and out["closed"] == "deadline"
+
+
+def test_the_wait_is_bounded_by_the_active_time_left():
+    """Item 4: with a long tick the deadline still lands on time, and expiry while the power gate pauses the run still
+    closes it."""
+    sim = Sim({1: 100})
+    d = disp(sim, [("c", jobs("c", [1]))], 1, deadline=15)
+    d.tick = 10.0
+    out = d.run()
+    assert sim.t == 15 and out["closed"] == "deadline" and sim.terminated == [1]
+    sim = Sim({1: 100}, off=[(15, 1000)])               # battery detected exactly at expiry
+    out = disp(sim, [("c", jobs("c", [1]))], 1, deadline=15).run()
+    assert out["closed"] == "deadline" and sim.t == 15 and sim.terminated == [1]
+
+
+def test_the_ledger_carries_the_hash_of_the_checked_bytes():
+    """Item 4: the record's sha256 is taken from the bytes the checker parsed, at accept time."""
+    sim = Sim({1: 1})
+    seen = []
+    out = disp(sim, [("c", jobs("c", [1]))], 1, check=lambda j, r, b: seen.append(b) or []).run()
+    assert seen == [b"f1"] and out["records"][0]["sha256"] == hashlib.sha256(b"f1").hexdigest()
+
+
+def test_accepted_ledger_is_authoritative_for_rechecks_and_merge(tmp_path):
+    """Item 4: the standalone check and merge read only records the ledger accepted, each verified against the ledger's
+    sha256; a published line of a terminated job is a diagnostic, and a changed file refuses."""
+    import json
+    import pytest
+    ck = tmp_path / "ckpt"
+    ck.mkdir()
+    lines = {}
+    for deal, status in ((980001, "pass"), (980002, "terminated"), (980003, "fail")):
+        f = ck / f"shop13c_s1+ov2_{D.ACT}_{deal}.jsonl"
+        f.write_text(json.dumps({"row": {"seed": deal}}) + "\n")
+        lines[deal] = {"copy": 1, "deal": deal, "status": status, "file": str(f), "stop": 9 if status == "fail" else None,
+                       "error": "LDLeak: LD information leak: x" if status == "fail" else "",
+                       "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+    (tmp_path / "ledger.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines.values()))
+    games, failed = D.accepted(tmp_path)
+    assert set(games) == {(1, 980001)} and failed == {(1, 980003): {"stop": 9, "error": lines[980003]["error"]}}
+    (ck / f"shop13c_s1+ov2_{D.ACT}_980001.jsonl").write_text(json.dumps({"row": {"seed": 980001, "x": 1}}) + "\n")
+    with pytest.raises(SystemExit, match="sha256"):
+        D.accepted(tmp_path)
+
+
+def test_power_is_sampled_at_each_cell_opening_before_dispatch():
+    """Code review r1 item 5 (the reviewer's repro): the Mac goes on battery as the second cell opens; that cell's
+    gating sample pauses the run before any of its games starts, and the pause is timed on the game clock when the
+    stop signal is sent."""
+    sim = Sim({1: 1, 2: 1}, off=[(1, 5)])
+    log = []
+    d = disp(sim, [("a", jobs("a", [1])), ("b", jobs("b", [2]))], 1, log=log)
+    d.power_every = 100.0                               # no periodic probe between: only the opening's sample gates
+    out = d.run()
+    assert [(t, c) for t, _, _, c in sim.started] == [(0.0, "a"), (5.0, "b")]
+    opens = [e for e in log if e["event"] == "cell_open"]
+    assert [(e["cell"], e["power"], e["sample"]) for e in opens] == [("a", True, "AC Power"), ("b", False, "Battery Power")]
+    assert out["pauses"][0][0] == 1.0 and ("pause", 1.0) in sim.pause_calls
+    assert out["complete"]
