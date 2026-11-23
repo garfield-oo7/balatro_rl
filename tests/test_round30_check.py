@@ -1276,6 +1276,20 @@ def test_held_block_rescan_of_the_freeze_references_passes_sizing_and_the_b_prec
     sz, *_ = sizing("foreign.json", bad)
     assert sz["region"] == "stop" and sz["stop_rules"]["S3"] is True
 
+    # a Round 30 line written after review fails until it is read by hand into a block-tagged --hand file
+    row = {"notes/decisions/jackdaw_rust_upgrade_campaign.tsv":
+           b"2026-11-24T00:00:00Z\tlog\tRound 30 fix r3 merged; the held block 953000-955999 still unplayed\n"}
+    hand = tmp_path / "hand_953.json"
+    hand.write_text(json.dumps({"block": "953000-955999", "rows": [
+        {"class": "round30_held_note", "path": "notes/decisions/jackdaw_rust_upgrade_campaign.tsv",
+         "substring": "the held block 953000-955999 still unplayed", "why": "Round 30's fix r3 merge row"}]}))
+    assert held_block_report(tmp_path, monkeypatch, "late_row", row)[0] == 1
+    rc, rep = held_block_report(tmp_path, monkeypatch, "late_row_hand", row, ("--hand", str(hand)))
+    assert rc == 0 and json.loads(rep.read_text())["hand_list"][-1]["source"] == str(hand)
+    hand.write_text(json.dumps({"block": "983000-985999", "rows": []}))
+    with pytest.raises(SystemExit, match="not a hand file"):
+        held_block_report(tmp_path, monkeypatch, "late_row_other", row, ("--hand", str(hand)))
+
     gz = "/Users/garfield007/x/s791001.jsonl.gz"            # an unreadable Mac file: resolved for this block only
     real_check = R.run_check
 

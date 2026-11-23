@@ -20,12 +20,14 @@ reservation or a game in a file that also holds Round 30's own line still fails:
 Anything unexplained (a game on a deal in the block, another round's reservation, a line no rule names) goes into the
 report's `unexplained` and the verdict is FAIL; round30_schedule.block_check_failures stays the gate.
 
-Unreadable scan files count as resolved only through a resolution file for this block (`--resolved`, a JSON with
+Lines that name the block after this code was reviewed (a new campaign-log row, a handoff update) go in a hand file
+(`--hand`, a JSON with `"block": "<lo>-<hi>"` and rows of class, path, substring and reason, each read by hand); the
+report lists them with their source. Unreadable scan files count as resolved only through a resolution file for this block (`--resolved`, a JSON with
 `"block": "<lo>-<hi>"` and round30_block_check's `resolved` map). facts/block_check_resolved.json resolves two Mac gzips
 for 98[345]xxx only and is accepted for 983000-985999 alone.
 
     python scripts/round30_block_rescan.py --lo 953000 --hi 955999 --linux linux.json --mac mac.json \
-        [--resolved facts/block_check_resolved_953000_955999.json] \
+        [--resolved facts/block_check_resolved_953000_955999.json] [--hand facts/block_hand_953000_955999.json] \
         --out notes/decisions/rust_port/round30/facts/block_check_953000_955999.json
 
 Writes OUT (round30_block_check.py's report, plus `extra_classes`, `hand_list`, `line_pass` and `resolved_file`) and
@@ -185,10 +187,29 @@ HAND: dict[tuple[int, int], list[tuple[str, str, str, str]]] = {
 }
 
 
-def classes(lo: int, hi: int) -> list[tuple[str, str, object]]:
-    """Track D's CLASSES, then the carried classes that hold for this block, then this block's hand list."""
+def hand_file(lo: int, hi: int, path: str | None) -> list[tuple[str, str, str, str]]:
+    """Lines read by hand after this code was reviewed (`--hand`): a JSON with `"block": "<lo>-<hi>"` and `rows`, each
+    {class, path, substring, why}, in one of the hand classes this block already uses; else refused."""
+    if path is None:
+        return []
+    doc = json.loads(Path(path).read_text())
+    if doc.get("block") != f"{lo}-{hi}":
+        raise SystemExit(f"{path}: not a hand file for {lo}-{hi} (needs \"block\": \"{lo}-{hi}\")")
+    known = {c for c, _, _, _ in HAND.get((lo, hi), [])}
+    rows = []
+    for r in doc.get("rows") or []:
+        if r.get("class") not in known or len(r.get("substring") or "") < 20 or not r.get("path") or not r.get("why"):
+            raise SystemExit(f"{path}: row {r} needs a class in {sorted(known)}, a path, a reason and a substring of "
+                             f"at least 20 characters")
+        rows.append((r["class"], r["path"], r["substring"], r["why"]))
+    return rows
+
+
+def classes(lo: int, hi: int, added=()) -> list[tuple[str, str, object]]:
+    """Track D's CLASSES, then the carried classes that hold for this block, then this block's hand list (with the
+    rows of a --hand file)."""
     extra = [(n, w, f) for n, w, f, first in CARRIED if not first or (lo, hi) == FIRST_BLOCK]
-    hand = HAND.get((lo, hi), [])
+    hand = HAND.get((lo, hi), []) + list(added)
     for name in dict.fromkeys(c for c, _, _, _ in hand):
         rows = [(p, s) for c, p, s, _ in hand if c == name]
         extra.append((name, f"a line read by hand and listed in HAND for {lo}-{hi} with its reason",
@@ -354,13 +375,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--linux", required=True)
     ap.add_argument("--mac", required=True)
     ap.add_argument("--resolved", default=None, help="a resolution file for this block (see the docstring)")
+    ap.add_argument("--hand", default=None, help="lines read by hand after review, for this block (see hand_file)")
     ap.add_argument("--out", default=None, help="report path (default facts/block_check_<lo>_<hi>.json)")
     a = ap.parse_args(argv)
     out = Path(a.out) if a.out else FACTS / f"block_check_{a.lo}_{a.hi}.json"
     if out.resolve() in (TRACKD_REPORT.resolve(), TRACKD_REPORT.with_suffix(".out").resolve()) or \
             out.name in ("block_check.json", "block_check.out"):
         raise SystemExit(f"{out}: Track D's 983000-985999 report path; write this block's report elsewhere")
-    cls = classes(a.lo, a.hi)
+    added = hand_file(a.lo, a.hi, a.hand)
+    cls = classes(a.lo, a.hi, added)
     doc, check_out = run_check(a.lo, a.hi, a.linux, a.mac, resolved_doc(a.lo, a.hi, a.resolved), cls)
     git_bad, n_lines, n_refs = committed_lines(a.lo, a.hi, cls)
     disk_bad, unread, disk_stats = disk_lines(doc["hits"], a.lo, a.hi, cls)
@@ -370,7 +393,8 @@ def main(argv: list[str] | None = None) -> int:
         doc["verdict"] = "FAIL"
     n_extra = len(cls) - len(bc.CLASSES)
     doc["extra_classes"] = [n for n, _, _ in cls[len(cls) - n_extra:]]
-    doc["hand_list"] = [{"class": c, "path": p, "substring": s, "why": w} for c, p, s, w in HAND.get((a.lo, a.hi), [])]
+    doc["hand_list"] = [{"class": c, "path": p, "substring": s, "why": w, "source": src}
+                        for rows, src in ((HAND.get((a.lo, a.hi), []), "code"), (added, a.hand)) for c, p, s, w in rows]
     doc["resolved_file"] = a.resolved
     doc["line_pass"] = {"committed_lines": n_lines, "refs": n_refs, "disk": disk_stats,
                         "unexplained": len(git_bad) + len(disk_bad), "unreadable": len(unread)}
