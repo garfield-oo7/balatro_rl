@@ -728,3 +728,26 @@ def test_ld_information_leak_assert_fires_on_a_leaking_board(monkeypatch, leak):
     with pytest.raises(LD.LDLeak, match="LD information leak"):
         decide(r, player("ld"))
     assert issubclass(LD.LDLeak, AssertionError)
+
+
+# ------------------------------------------------------------------------------------------------ fix round 1, item 6
+def test_f5_fallback_checks_correctness_and_repeat_at_its_own_d(tmp_path, monkeypatch):
+    """Code review r1 item 6 (the reviewer's repro): a capture taken at the shadow's D retimed at a lower D makes half
+    the evaluations, so equality with the shadow row cannot hold. At the capture's own D the result must equal the
+    shadow row; at the fallback D the same state must give the shadow's U, level and candidate targets, D evaluations
+    per ranked candidate, a choice among the targets, and the same result twice."""
+    import gzip
+    import round31_dispatch as D
+    monkeypatch.setenv(LD.CAPTURE_ENV, str(tmp_path))
+    r = state(jokers=("j_misprint",))
+    decide(r, player("shadow", draws=4))
+    doc = json.loads(gzip.open(next(tmp_path.glob("*.json.gz")), "rt").read())
+    assert doc["draws"] == 4
+    full = [LD.time_capture(doc, 4)[1]]
+    assert D.f5_result_failures(doc, 4, full) == []
+    half = [LD.time_capture(doc, 2)[1], LD.time_capture(doc, 2)[1]]
+    assert half[0]["evals"] * 2 == doc["row"]["evals"] and D.f5_result_failures(doc, 4, half)   # the old equality
+    assert D.f5_result_failures(doc, 2, half) == []
+    assert D.f5_result_failures(doc, 2, [half[0], {**half[0], "chosen": [99]}])                  # not reproducible
+    assert D.f5_result_failures(doc, 2, [{**half[0], "u": 1.0}] * 2)                             # a wrong U
+    assert D.f5_result_failures(doc, 2, half[:1])                                                # no repeat run

@@ -397,3 +397,25 @@ def test_power_is_sampled_at_each_cell_opening_before_dispatch():
     assert [(e["cell"], e["power"], e["sample"]) for e in opens] == [("a", True, "AC Power"), ("b", False, "Battery Power")]
     assert out["pauses"][0][0] == 1.0 and ("pause", 1.0) in sim.pause_calls
     assert out["complete"]
+
+
+def test_f5_invocation_runs_under_power_supervision():
+    """Code review r1 item 5: a timed F5 invocation runs in a supervised worker; a switch to battery during it stops the
+    worker, the interval is stamped on the same clock, and the invocation's active time is its window less only the
+    overlap with that interval. A wait before an invocation is outside every window."""
+    sim = Sim({1: 10}, off=[(0, 3), (6, 9)])
+
+    class One:
+        def __init__(self):
+            self.job = None
+
+        def send(self, w, payload):
+            sim.start(w, D.Job(1, 1, "f5", D.ACT))
+
+        def poll(self):
+            return [(w, {"t0": r.t0, "t1": r.t1, "result": {"u": 1}}) for w, r in sim.poll()]
+
+        pause, resume = sim.pause, sim.resume
+    res, pauses, waits = D.supervised(One(), {"file": "x"}, sim.power, sim.clock, sim.sleep, every=1.0, tick=1.0)
+    assert waits == [[0.0, 3.0]] and pauses == [[6.0, 9.0]]
+    assert res["t1"] - res["t0"] == 13.0 and res["active"] == 10.0
