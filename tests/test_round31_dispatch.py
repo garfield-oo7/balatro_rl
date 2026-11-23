@@ -522,3 +522,62 @@ def test_pilot_checker_needs_the_complete_smoke_and_shadow_sets():
     would silently skip the repeat or overlap check)."""
     assert D.reference_set_failures("smoke", {(1, 2): {}}, [(1, 2), (1, 3)])
     assert D.reference_set_failures("smoke", {(1, 2): {}}, [(1, 2)]) == []
+
+
+LEAK_WORKER = """
+import sys
+sys.path.insert(0, {scripts!r})
+import round31_dispatch as D
+import rust_shop_panel as rsp
+import ld_rule
+
+def boom(job, ckpt=None, tag=""):
+    if job[3][0] == 1:
+        raise ld_rule.LDLeak("LD information leak: a live card id on LD's board")
+    if job[3][0] == 2:
+        raise AssertionError("LH changed the live game or a generator (seed 2, step 7)")
+    raise AssertionError("LD: an action outside the offered discards")
+rsp.run_job = boom
+sys.exit(D.worker_main({out!r}))
+"""
+
+
+def test_stop_9_text_survives_the_real_worker(tmp_path):
+    """Advisor (fix round): an LD leak assert and the play loop's isolation assert raised inside a real worker process
+    reach the dispatcher as stop 9; LD's offered-discard assert as stop 8."""
+    script = tmp_path / "w.py"
+    script.write_text(LEAK_WORKER.format(scripts=str(ROOT / "scripts"), out=str(tmp_path / "out")))
+    r = D.ProcessRunner(1, tmp_path / "out", {}, cmd=[sys.executable, "-u", str(script)])
+    try:
+        got = []
+        for deal in (1, 2, 3):
+            r.start(0, D.Job(1, deal, "c", D.ACT))
+            for _ in range(500):
+                if x := r.poll():
+                    got.append(x[0][1])
+                    break
+                time.sleep(0.02)
+    finally:
+        r.close()
+    assert [g.ok for g in got] == [False] * 3
+    assert [D.stop_of_error(g.error) for g in got] == [9, 9, 8], [g.error for g in got]
+
+
+def test_pilot_launch_branch_refuses_without_its_inputs(tmp_path, monkeypatch):
+    """Advisor (fix round): the launcher's pilot branch runs: on the Mac shape it refuses without the smoke, shadow and
+    receipt inputs, and with a receipt that does not bind this launch (before any worker starts)."""
+    monkeypatch.setattr(D, "head", lambda: ("H", False))
+    monkeypatch.setattr(D, "host_failures", lambda p: [])
+    with pytest.raises(SystemExit, match="needs --smoke-out"):
+        D.launch("pilot", tmp_path / "out", "mac", 12, 8.0, None, None)
+    for n in ("smoke", "shadow"):
+        (tmp_path / n).mkdir()
+        (tmp_path / n / "manifest.json").write_text("{}")
+    rc = tmp_path / "receipt.json"
+    rc.write_text(json.dumps({"tool": D.F8_TOOL, "status": "PASS", "binds": {"build_head": "G"}}))
+    with pytest.raises(SystemExit, match="binds build_head"):
+        D.launch("pilot", tmp_path / "out", "mac", 12, 8.0, str(tmp_path / "smoke"), str(tmp_path / "shadow"),
+                 receipt=rc, receipt_sha=hashlib.sha256(rc.read_bytes()).hexdigest())
+    with pytest.raises(SystemExit, match="W = 12"):
+        D.launch("pilot", tmp_path / "out", "mac", 8, 8.0, None, None)
+    assert not (tmp_path / "out").exists()

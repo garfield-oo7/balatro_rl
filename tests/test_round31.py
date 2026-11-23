@@ -873,3 +873,30 @@ def test_driver_trace_carries_engine_steps_through_scripted_shop_actions(monkeyp
     assert C.shop_failures("g", ref, {"events": ev, "row": row}, cut) == []
     bad = {**g, "trace": g["trace"][:1] + [[None, *g["trace"][1][1:]]] + g["trace"][2:]}
     assert C.trace_failures("g", bad)                  # a stepless scripted entry fails the gate
+
+
+SPECIALS = ({"key": "H_A", "enhancement": "m_glass"}, {"key": "S_K", "enhancement": "m_steel"},
+            {"key": "D_9", "enhancement": "m_bonus"}, {"key": "C_5", "enhancement": "m_stone"},
+            {"key": "H_Q", "edition": "polychrome", "seal": "Red"}, {"key": "S_7", "edition": "holo"},
+            {"key": "C_7", "enhancement": "m_mult", "edition": "foil"})
+
+
+@pytest.mark.parametrize("where", ["deck", "hand"])
+def test_leak_check_passes_honest_boards_with_special_cards(where):
+    """Advisor (fix round): LD's leak assert raises no false stop 9 on an honest board whose draw pile (or hand) holds
+    Glass, Steel, Bonus with perma_bonus, Stone, editions, a seal and a debuffed card."""
+    n = len(SPECIALS)
+
+    def move(s):
+        h = s["areas"]["hand"]
+        special, rest = h[-n:], h[:-n]
+        special[2]["ability"]["perma_bonus"] = 12
+        special[6]["debuff"] = True
+        if where == "deck":
+            s["areas"]["hand"], s["areas"]["deck"] = rest, s["areas"]["deck"] + special
+        else:
+            s["areas"]["hand"] = rest[:8 - n + 4] + special[:4]
+        return s
+    r = state(cards=SPECIALS, n_hand=8 + n, edit=move)
+    a, row, ld = decide(r, player("ld"))
+    assert ld is not None and ld["u"] is not None and "LDLeak" not in str(ld)
