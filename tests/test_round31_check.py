@@ -508,6 +508,7 @@ COVERAGE_FAULTS = {
     "static_label": _set(-1, static=True, u_route="preview"),
     "missing_reason": _set(-1, reasons=[]),
     "decline_action_changed": _set(-1, exec_index=3),
+    "live_record_differs": _set(-1, live_targets="9 9"),
     "exec_not_in_trace": lambda rep, rows: rep["trace"].__setitem__(int(rows[-1]["step"]), [rows[-1]["step"], 9, "x"]),
     "control_hand_changed": lambda rep, rows: next(h for h in rep["hands"] if h["step"] == rows[-1]["step"] + 1)
     .update(total=1),

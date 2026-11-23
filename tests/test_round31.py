@@ -949,3 +949,21 @@ def test_the_play_loops_executed_action_is_stamped_on_the_ld_row():
     p.before_live(r.rw, DEAL, 10, table[a])
     assert (ld["live_type"], ld["live_targets"]) == (ld["exec_type"], ld["exec_targets"]) == \
         (LD.DISCARD, " ".join(map(str, fa(r, a)[1])))
+
+
+@pytest.mark.parametrize("case", ["static", "chance_joker", "lhf_plain", "bell"])
+def test_real_acted_ld_rows_pass_the_checkers_action_checks(case):
+    """Advisor (fix round 2): LD's own acted rows, stamped by the play loop's hook and given the trace entry the loop
+    writes at their step, pass the checker's acted-row checks (round31_check.live_ld_failures) with no stop 5 or 8."""
+    import round31_check as C
+    kw = {"static": {}, "chance_joker": {"jokers": ("j_misprint",)},
+          "lhf_plain": {"boss": "bl_mark", "edit": lambda s: [c.update(facing="front") for c in s["areas"]["hand"]] and s},
+          "bell": {"boss": "bl_final_bell", "ante": 8}}[case]
+    r = state(**kw)
+    p = player("ld", r=r if case == "lhf_plain" else None)
+    a, row, ld = decide(r, p)
+    if ld is None or ld["row"] != "ld":
+        pytest.skip(f"the {case} fixture is not an LD trigger here")
+    p.before_live(r.rw, DEAL, 10, r.base._action_table[a])  # noqa: SLF001
+    rep = {"ld_log": [json.loads(json.dumps(ld))], "trace": [[10, a, "h10"]]}
+    assert C.acted(rep) and C.live_ld_failures("x", rep) == ([], [])

@@ -866,9 +866,41 @@ def test_persistent_workers_cap_torch_threads_as_the_panel_does(monkeypatch):
     import io
     import machine
     got = []
+    import rust_scripted_shop as rss
+    monkeypatch.setattr(rss, "play_seed", rss.play_seed)   # worker_main wraps it; restored after the test
     monkeypatch.setattr(machine, "cap_torch_threads", got.append)
     monkeypatch.setattr(sys, "stdin", io.StringIO(""))
     assert D.worker_main("/nonexistent") == 0 and got == [D.WORKER_THREADS] == [1]
     smoke, shadow, arch = f8_inputs()
     smoke["manifest"]["worker_threads"] = 0
     assert D.f8_receipt(smoke, shadow, arch, "H", {"draws": 16})["status"] == "INVALID"
+
+
+def test_reference_failures_reach_the_ledger_under_their_own_stops():
+    """Advisor (fix round 2): the pilot gate's smoke repeat and F6 overlap failures are written as "stop 7: ..." and
+    "stop 2: ..." lines, so the dispatcher's record takes stop 7 and the standalone report (round31_check.ledger_stops)
+    files each line under its own stop, from the lines the checker itself writes."""
+    import round31_check as C
+    a = {"row": {"seed": 1, "blinds": 20, "won": 0, "engine_steps": 2}, "ld_log": [], "trace": [[0, 1, "h0"], [1, 2, "h1"]]}
+    b = {**a, "trace": [[0, 1, "h0"], [1, 2, "hX"]]}
+    key = (1, 1)
+    lines = D.reference_failures(D.Job(1, 1, "c", D.ACT), b, {key: a}, {key: a})
+    assert lines and all(m.startswith(("stop 7: ", "stop 2: ")) for m in lines), lines
+    assert any(m.startswith("stop 7: ") for m in lines) and any(m.startswith("stop 2: ") for m in lines)
+    sim = Sim({1: 1})
+    out = disp(sim, [("c", jobs("c", [1]))], 1, check=lambda j, r, d: lines).run()
+    r = out["records"][0]
+    assert r["status"] == "fail" and r["stop"] == 2      # the lowest stop named; each line keeps its own below
+    stops, cov = C.ledger_stops(key, {"stop": r["stop"], "error": "", "failures": r["failures"]})
+    assert set(stops) == {2, 7} and cov == []
+
+
+def test_the_dispatcher_runs_with_the_real_helper_call():
+    """Advisor (fix round 2): the production helper call (`Call`, a daemon thread) under the scheduler, no deadline: a
+    pass, a checker failure and a checker exception are each recorded as such."""
+    for check, want in ((lambda j, r, b: [], "pass"), (lambda j, r, b: ["stop 5: x"], "fail"),
+                        (lambda j, r, b: 1 / 0, "fail")):
+        sim = Sim({1: 2})
+        out = disp(sim, [("c", jobs("c", [1]))], 1, check=check, call=D.Call).run()
+        assert out["records"][0]["status"] == want, (want, out["records"][0])
+    assert "checker error ZeroDivisionError" in out["records"][0]["failures"][0]
