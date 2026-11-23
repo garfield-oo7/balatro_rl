@@ -3256,5 +3256,61 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <li>Primer, section 6.6 (evaluation): blinds beaten is the progress metric while wins are rare, and the project&rsquo;s goal is wins. A clear gain in blinds with an unresolved effect on wins is the reason to report the win interval next to P.</li></ul>
 </div>
 
+<div class="entry" id="round30-dc-facts">
+  <div class="head"><span class="num">69</span><h2>Round 30 (interim): DC, buy the Director's Cut voucher and pay $10 to reroll the Ante 8 Boss when it is Violet Vessel, Amber Acorn or Crimson Heart. A facts stage with no agent games found the idea feasible: every gate passed, so DC goes to a Stage A plan. The headroom gate passed narrowly, at +0.40 points of win rate against a bar of +0.3, and that figure is a gross upper bound, not a result. A trace of the Ante 7&ndash;8 losses found no rule to test.</h2></div>
+  <p class="note">Interim entry, written 23 Nov 2026 before any DC game. No agent has played under DC, so nothing here measures DC's effect. Reviewed: the choice-of-lever council PASS r2 (Sol and Opus AGREE, notes/decisions/rust_port/advisor/round30_lever_{sol,opus}_r{1,2}.md) and the facts plan council PASS r3 (advisor/round30_factsplan_{sol,opus}_r{1,2,3}.md). The facts results had no separate Sol round: the go-forward gate was mechanical and frozen, so the thread recomputed its inputs from the archive instead (campaign log, 00:02Z 23 Nov).</p>
+  <div class="files">notes/decisions/rust_port/round30/facts_plan.md (frozen, sha256 a3a4c773&hellip;) &middot; round30/facts/trackD.{md,json} (F1, F2, F4) &middot; round30/facts/trackS.{md,json} &middot; scripts/round30_voucher_list.py, round30_f1_validity.py, round30_f2_probe.py, round30_f4_headroom.py, round30_tracks.py &middot; tests/test_round30_trackD.py</div>
+  <h3>Why</h3>
+  <p>Round 29 (entry 68) made the hand player better at four face-down bosses. The games it saved mostly ended later, at Ante 7 or 8, and wins did not move. The Ante 8 Boss decides most late games, and the boss a game meets there is fixed by the deal: the no-play boss list agreed with all 6,239 boss fights in Round 29. Some final bosses are far harder than others for this agent. In the 3,000 Round 29 games played with LHF, the Ante 8 Boss was beaten this often:</p>
+  <div class="tablewrap"><table><thead><tr><th>Ante 8 Boss</th><th>Wins / arrivals</th><th>Loss rate</th></tr></thead>
+  <tbody><tr><td>Verdant Leaf</td><td>40 / 71</td><td>44%</td></tr>
+  <tr><td>Cerulean Bell</td><td>36 / 58</td><td>38%</td></tr>
+  <tr><td>Crimson Heart</td><td>16 / 74</td><td>78%</td></tr>
+  <tr><td>Amber Acorn</td><td>10 / 78</td><td>87%</td></tr>
+  <tr><td>Violet Vessel</td><td>3 / 60</td><td>95%</td></tr></tbody></table></div>
+  <p>The real game sells a voucher, Director's Cut ($10), that lets the player pay $10 once per ante to swap the boss shown at blind select for another. The question for Round 30: can the agent buy it often enough, and swap away from the three deadly bosses often enough, to move the win rate?</p>
+  <h3>How DC was chosen</h3>
+  <p>The two council seats disagreed in round 1. Sol proposed a records study of the Ante 7&ndash;8 losses and the shop decisions before them. Opus proposed DC. Opus's argument: the boss is assigned by the deal, so it is independent of deck strength, and the table above shows what a change of boss would do, the way a randomized trial would. A records study can show where games end but not what a change would do. In round 2 both seats agreed on a third option: one bounded facts stage with no agent games, DC first, and Sol's trace as a parallel track (Track S) capped at one working day.</p>
+  <h3>The rule DC, in plain words</h3>
+  <ul><li><b>Buy.</b> At the first shop visit of an ante whose shop offers Director's Cut, if the agent holds at least $35 on entering (so $25 is left after paying), the scripted layer buys it before the network and the reroll rule act.</li>
+  <li><b>Reroll.</b> At the Ante 8 Boss blind select, if the boss shown is Violet Vessel, Amber Acorn or Crimson Heart and the agent has $10, it pays $10 and the game draws a new boss. Only at Ante 8: a reroll earlier would shift every later boss, the Ante 8 one included.</li>
+  <li><b>What a reroll gives.</b> The new boss is one of the other four final bosses, each equally likely, and two of those four are still on the deadly list. So rerolling Violet Vessel cuts the chance of losing from 95% to the mean of the other four, 62%: worth 0.33 of a win per reroll. Rerolling Amber Acorn is worth 0.23 and Crimson Heart 0.12 (rates from the table above).</li>
+  <li><b>Everything else unchanged.</b> The arm is LHF2RR78DCAOa4 against the baseline LHF2RR78AOa4, on the three shop13c copies, greedy. The joker reorder (AO) stays in both arms. The arm never buys Retcon, the voucher that allows unlimited rerolls.</li></ul>
+  <h3>Is it honest?</h3>
+  <p>Both council seats ruled DC honest, under five conditions (advisor/round30_lever_opus_r2.md, "Ruling on honesty"). Director's Cut is a priced feature of the real game that human players use. A win still means beating eight bosses at full targets, and nothing lowers the ante. The conditions:</p>
+  <ol><li>The rule reads only public information at decision time: the shop's voucher, the cash, the boss shown at blind select and the frozen list. It never reads future vouchers or bosses.</li>
+  <li>The engine's reroll matches the game's Lua code. Any mismatch stops the round.</li>
+  <li>The rule never buys Retcon, so the arm stays one change from the baseline.</li>
+  <li>Wins are reported by final boss and arm, with rerolled games shown separately. The write-up says plainly that any gain comes from avoiding hard bosses, and that the agent is no stronger against those bosses.</li>
+  <li>The owner hears this in plain words before any fresh game. The Round 30 thread told Agam on 23 Nov (about 06:40 SGT).</li></ol>
+  <h3>Stage F, Track D: is DC feasible? (all gates PASS)</h3>
+  <ul><li><b>F1, the voucher list.</b> For each deal, the voucher each ante's shop offers when the player redeems none, built two independent ways: by stepping jackdaw with no agent, and by a replica of the game's random draws from the seed string. The two agree on all 34,400 (deal, ante) cells. The list matches all 12,917 recorded shop visits of an older probe study (900 games), and the Round 29 records hold no skipped blind and no voucher redemption, so the list applies to them. On the 3,000 unplayed candidate deals 983000&ndash;985999, Director's Cut is offered at some ante on 1,220 deals, <b>40.7%</b> (bar 25%; one voucher in 16 over 8 antes would give 40.3%).</li>
+  <li><b>F2, the reroll in the engine.</b> On probe deal 988006 the engine refuses the reroll without the voucher or below $10, allows it with both, takes $10 once, refuses a second reroll in the same ante, and draws the new boss the way the game's Lua code does (checked line by line). All five items PASS.</li>
+  <li><b>F4, headroom.</b> Applied to the 3,000 Round 29 games as they were played, the rule would have bought Director's Cut in 533 games (17.8%) and rerolled in 51 (13, 13 and 25 per copy). Summing the value per reroll over those 51 games gives <b>+0.396 points of win rate</b> (bar +0.3). Using loss rates from Round 27's games instead gives +0.488; the gate takes the smaller.</li></ul>
+  <h3>What the F4 number does and does not mean</h3>
+  <ul><li><b>It is gross.</b> F4 assumes the game plays exactly as before after the purchase. It leaves out what the $10 costs later shops (one fewer purchase, less interest). 482 of the 533 buying games never reach a reroll: they would only pay the cost.</li>
+  <li><b>It is narrow.</b> Resampling the deals puts the value between +0.23 and +0.59 points (2.5% to 97.5%), and 13% of resamples fall below +0.3. The loss rates behind it rest on 58&ndash;78 arrivals per boss.</li>
+  <li><b>The forecast is now at most +0.40 points of win rate, gross,</b> down from the council's +0.5 sizing target. That is about 1 extra win in 250 games, before the purchase cost. For scale, the current reference wins 3.1% of panel games.</li></ul>
+  <h3>Stage F, Track S: the Ante 7&ndash;8 trace (no candidate)</h3>
+  <ul><li>None of the four declared candidates passed the frozen rule. The records lack two things a shop rule would need: the list of offers in each shop, and the game state before each action.</li>
+  <li><b>Ante 7 Big Blind losses lack scoring power.</b> Their best single hand reached a median 23% of the target, against 45% for the games that cleared it. Losses and clears entered the blind alike in hands, discards, jokers and cash.</li>
+  <li>In 146 of 154 losses with discards left, the lookahead's estimate for the last hand was 0. It looks two steps ahead with 8 draws and no discards in its rollout, so it may miss lines that need a discard. A likely reading, not traced.</li>
+  <li>The trace closes as a facts note for the shop26 Stage C thread and the learning lane.</li></ul>
+  <h3>Disclosures</h3>
+  <ul><li><b>A prototype read one candidate cell early.</b> Before the block check was committed, a prototype printed the Ante 1 voucher of deal 983000 (Blank). No other candidate cell was generated before the commit, and the block choice is mechanical.</li>
+  <li><b>F2 item 8 was not done.</b> The plan asked how often each copy's action changes when the network sees the "owns Director's Cut" input set. No recorded decision states of these copies exist, and making them needs replayed games, which Stage F does not allow. It moves no gate; the Stage A plan decides.</li>
+  <li><b>The late antes rest on few validation cells.</b> The probe study reached Ante 8 on 45 deals (174 visits).</li></ul>
+  <h3>What comes next</h3>
+  <ul><li>A power check at +0.396 before the Stage A plan is drafted. The frozen default asks for 80% power at that size within 16 active Mac hours of fresh play. A smaller true effect needs more deals, and the candidate block has 1,220 deals with an offer.</li>
+  <li>The Stage A plan, with its own Sol + Opus council and freeze. It replays the spent deals 980000&ndash;980999 with DC, stops early if a copy rerolls fewer than half its predicted count or the blinds before the Ante 8 Boss fall, and names the purchase cost as a readout.</li>
+  <li>Then the build: a scripted-only reroll action in the native code (the network never sees it), the DC arm with the joker reorder on, and its smoke.</li></ul>
+  <p>Never a reward term.</p>
+  <h3>Costs</h3>
+  <p>No agent games and no Mac time. Track D and Track S ran on Linux from about 06:00 to 08:00 SGT 23 Nov. About 1.8 MB of lists and readouts in git.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li><a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">Primer</a> (01_rl_primer.md), section 6.6 (evaluation): F4 is a scenario computed from old games, not a measurement. The only way to know what DC does is to play paired games with and without it on deals neither arm has seen.</li>
+  <li>Primer, section 6.3 (stochasticity): which final boss a game meets is decided by the deal, like a coin flip the agent cannot influence. That is why the boss table can estimate what a swap would do, while a table of where games end cannot say why they end there.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
