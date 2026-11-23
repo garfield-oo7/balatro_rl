@@ -476,6 +476,26 @@ def identity_failures(lab: str, k: int, g: dict, arm: str) -> list[str]:
     return bad
 
 
+def record_binding_failures(lab: str, g: dict, arm: str, platform: str | None) -> list[str]:
+    """Each record bound to its launch (code review r1 should-fix): the arm its list plays, the baseline's thresholds
+    (the LD arms inherit LHF2RR78AOa4's) and, when the run's platform is known, that platform's pinned engine on the
+    three fields a game identity records."""
+    import dataclasses
+    import rust_scripted_shop as rss
+    bad = []
+    if g.get("arm") != arm:
+        bad.append(f"{lab}: arm {g.get('arm')!r}, its list plays {arm}")
+    want = dataclasses.asdict(rss.ARM_THRESHOLDS.get(BASE, rss.THRESHOLDS))
+    if canonical(g.get("thresholds")) != canonical(want):
+        bad.append(f"{lab}: thresholds are not the baseline's")
+    if platform is not None:
+        eng = (g.get("identity") or {}).get("engine") or {}
+        got = {k: eng.get(k) for k in ("version", "wheel", "wheel_sha256")}
+        if canonical(got) != canonical(r29.PLATFORM_ENGINES.get(platform)):
+            bad.append(f"{lab}: engine {got} is not the launched {platform} host's pinned wheel")
+    return bad
+
+
 # ------------------------------------------------------------------------------------------------ per game
 def termination_failures(lab: str, rep: dict) -> list[str]:
     """Stop 8 on the terminal record itself: exactly one game_end row whose outcome is a win or a loss agreeing with
@@ -494,7 +514,7 @@ def termination_failures(lab: str, rep: dict) -> list[str]:
 
 
 def game_check(key: tuple[int, int], ref: dict, rep: dict | None, fill: bool, kind: str, mode: str,
-               check_identity: bool = True) -> dict:
+               check_identity: bool = True, platform: str | None = None) -> dict:
     """One replay against its world record. `kind`: trigger / hidden_only / none (R.classify); `mode`: "shadow" (F6:
     end to end, F3(c) with static equality) or "pilot" (stops). Returns {"stops": {n: [msgs]}, "coverage": [...],
     "counts": {...}, "cut": step or None}."""
@@ -506,6 +526,7 @@ def game_check(key: tuple[int, int], ref: dict, rep: dict | None, fill: bool, ki
     cut = cut_of(rep)
     if check_identity:
         stops[2] += identity_failures(lab, key[0], rep, SHADOW if mode == "shadow" else ACT)
+        stops[2] += record_binding_failures(lab, rep, SHADOW if mode == "shadow" else ACT, platform)
     stops[2] += trace_failures(lab, rep)              # the step trace is complete (F6 overlap and the repeat read it)
     if cut is None:
         stops[2] += end_to_end_failures(lab, ref, rep, fill)
@@ -588,7 +609,7 @@ def overlap_failures(lab: str, shadow: dict, pilot: dict) -> list[str]:
 # ------------------------------------------------------------------------------------------------ runs
 def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None = None,
               lists: dict | None = None, smoke: dict | None = None, shadow: dict | None = None,
-              failed: dict | None = None) -> dict:
+              failed: dict | None = None, platform: str | None = None) -> dict:
     """Every pinned pair of the run's lists against the world; missing pairs are stop-8 failures, or the stop the
     dispatcher's ledger gave a failed game (`failed`: {key: {"stop": 8 or 9, "error": text}}; stop 9 an
     information-leak or isolation assert)."""
@@ -600,7 +621,8 @@ def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None =
     want = [kd for v in lists.values() for kd in v]
     per = {}
     for key in want:
-        per[key] = game_check(key, W[key], games.get(key), prov[key] == "fill", cls[key]["kind"], mode)
+        per[key] = game_check(key, W[key], games.get(key), prov[key] == "fill", cls[key]["kind"], mode,
+                              platform=platform)
         f = (failed or {}).get(key)
         if key not in games and f is not None and int(f.get("stop", 8)) == 9:
             per[key]["stops"] = {9: [f"copy {key[0]} deal {key[1]}: {f.get('error')}"]}
@@ -791,11 +813,10 @@ def main(argv=None) -> int:
     games, failed = D.accepted(Path(a.out))           # the accepted ledger, hashes verified (code review r1 item 4)
     smoke = D.accepted(Path(a.smoke))[0] if a.smoke else None
     shadow = D.accepted(Path(a.shadow))[0] if a.shadow else None
+    man = json.loads((Path(a.out) / "manifest.json").read_text())
     rep = check_run(games, "shadow" if a.mode == "shadow" else "pilot", smoke=smoke, shadow=shadow,
-                    lists=expected(a.mode), failed=failed)
-    mp = Path(a.out) / "manifest.json"
-    if mp.exists():
-        rep["readouts"]["elapsed_factor"] = elapsed_factor(json.loads(mp.read_text()))
+                    lists=expected(a.mode), failed=failed, platform=man["platform"])
+    rep["readouts"]["elapsed_factor"] = elapsed_factor(man)
     text = json.dumps(rep, indent=1, sort_keys=True, default=str)
     if a.json:
         Path(a.json).write_text(text + "\n")

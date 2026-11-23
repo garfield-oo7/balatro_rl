@@ -481,7 +481,7 @@ def head() -> tuple[str, bool]:
 
 
 # ------------------------------------------------------------------------------------------------ the checker gate
-def game_checker(mode: str, smoke_out: str | None, shadow_out: str | None = None):
+def game_checker(mode: str, smoke_out: str | None, shadow_out: str | None = None, platform: str | None = None):
     """The per-game gate: round31_check.game_check against the world record (shadow: coverage failures too); pilot
     smoke pairs: stop 7 against the smoke record; pilot replays of shadow games: the F6 trace overlap."""
     import round30_check as r30
@@ -500,7 +500,7 @@ def game_checker(mode: str, smoke_out: str | None, shadow_out: str | None = None
     def check(job: Job, res: Result, data: bytes) -> list[str]:
         g = json.loads(data)
         c = C.game_check(job.key, W[job.key], g, prov[job.key] == "fill", cls[job.key]["kind"],
-                         "shadow" if mode == "shadow" else "pilot")
+                         "shadow" if mode == "shadow" else "pilot", platform=platform)
         fails = gate_failures(c, mode)
         if job.key in smoke:
             fails += C.repeat_failures(f"copy {job.copy} deal {job.deal} smoke", smoke[job.key], g)
@@ -728,7 +728,7 @@ def launch(mode: str, out: Path, platform: str, workers: int, hours: float | Non
         with open(out / "ledger.jsonl", "a") as f:
             f.write(json.dumps(r, sort_keys=True) + "\n")
     d = Dispatcher(cells, workers, barriers=(mode == "pilot"), deadline=deadline, clock=time.monotonic,
-                   runner=runner, check=game_checker(mode, smoke_out, shadow_out), power=power, sleep=time.sleep, log=log,
+                   runner=runner, check=game_checker(mode, smoke_out, shadow_out, platform), power=power, sleep=time.sleep, log=log,
                    on_record=ledger)
     summary: dict = {"records": d.records, "closed": "error", "complete": False, "active_seconds": None}
     try:
