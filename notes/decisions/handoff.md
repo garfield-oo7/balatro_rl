@@ -1,6 +1,58 @@
-# Handoff (updated 23 Nov 2026 about 08:05 SGT, by the Round 30 thread)
+# Handoff (updated 23 Nov 2026 about 12:30 SGT, by the Round 30 continuation thread)
 
-## Current: Round 30 (DC) Stage F DONE, all Track D gates PASS -> DC goes to a Stage A plan; Track S closed (no candidate)
+## Current: Round 30 (DC) plan FROZEN; next is the build
+- **Experiment:** Round 30, DC: arm **LHF2RR78DCAOa4** (LHF2RR78AOa4 + `dc=True`, `ao=True`) vs **LHF2RR78AOa4**, the three
+  shop13c finals +ov2, greedy. The rule buys Director's Cut at the first shop visit entry of an ante offering it with
+  `dollars_in >= 35`, before the network and RR; at the Ante 8 Boss select it pays $10 to reroll Violet Vessel, Amber
+  Acorn or Crimson Heart; Retcon masked; the Director's Cut obs bit hidden from the network (frozen; diagnostic logged).
+- **Plan FROZEN:** `rust_port/round30_plan.md` v4, sha256 8484b832378d457716ec7322639f768cb6d87efd602bf3011dd0f0c02a8f1280,
+  commit f6b0baa46. Council r1 and r2 both DISAGREE (all items applied), r3 Opus AGREE and Sol DISAGREE on one item whose
+  text was applied verbatim (`advisor/round30_plan_{sol,opus}_r{1,2,3}.md`; plan sections 15-17).
+- **Deals:** **983000-985999 reserved for Round 30** (Stage B; LHF2RR78AOa4 and LHF2RR78DCAOa4 only). **953000-955999 held
+  for Round 30** (second block, used only under plan 7.6 (ii) after a dated amendment with its own Track D check; no
+  play before). Smoke and Stage A replay spent 980000-980999 (Round 29's played block) under Round 30 routes only;
+  981000-982499 stay Round 29's. Probe deal 988006 used. shop26 Stage C told (its draft avoids all three).
+- **Design in one paragraph:** smoke 24 games on the Mac and Linux; Stage A on 980000-980999 against the archived Round
+  29 LHF world (533 purchase-qualified games + 36 control reruns + 30 skip checks, about 2.5 Mac h; stops S1 rerolls
+  below half of 13/13/25 or zero, S2 harm on blinds before the Ante 8 Boss, S3 cost); sizing N_sized =
+  ceil(7.85 x (1.10 s_A)^2 / 0.009727^2) offered deals; launch region N <= 1,200 and T <= 16 h (budget filled to 16 h),
+  council region N <= 2,440 and T <= 30 h, else stop; Stage B on offered deals of 983000-985999 (F1 list screen, 1-in-40
+  screen check in both arms, floor 20 per block), primary deal-paired win difference, HARM guard on blinds before the
+  Ante 8 Boss, reroll exposure floor.
+- **Power (planning):** realistic N likely 950-1,450 offered deals, 15-23 Mac h (the AOV precedent flips wins at 2.64%
+  of redeeming games; checked); power at a net +0.30 points about 56%.
+- **Branch:** `round30` (worktree `~/.t3/worktrees/balatro_rl/round30-notes`), merged into `jackdaw-rust-upgrade` and
+  `main` at the freeze.
+- **Heartbeat:** none yet. Arm one before the first long unit (Stage A).
+- **Nothing running** on either machine.
+
+### Open owner decision
+- **Round 29 removal list** (`rust_port/round29/retention.md`, "Removal request"): Linux `jobs/round29/{run,out,logs,
+  stageB}` and `~/.t3/worktrees/balatro_rl/round29-sched`; Mac `jobs/round29/{run,out,panel,stageB,stageA.sh}`; about
+  12.6 GB nominal; nothing on it is a last copy. Options: approve as written (recommended) or keep. Round 27 and Round 28
+  cleanups also unanswered.
+
+### Next steps, in order
+1. **Freeze-time rescan** of 983000-985999 with the Track D method on both machines (plan 8.1), logged before any Round
+   30 game; explain every new hit (today's Round 30 notes, reviews, entry 69, shop26 draft, the log) in the log row.
+2. **Build** (plan section 11) by an Opus 5.5 high child in its own worktree under pstack poteto-mode: the scripted-only
+   RerollBoss route in `native/` (sequenced with shop26 Stage C's `native/` change; clean-clone regression and golden
+   records), `scripts/dc_rule.py`, the ARMS entry and hooks, Round 30 routes and reservations, `boss_list.py`
+   substitutions and lists for 983000-985999, `finalize_panel.py`, `round30_check.py`, `tests/test_round30.py`,
+   `ROUND30_*` constants in `tests/test_ao_rule.py`. Then the fresh Sol code review (at most 3 rounds, convergence rule),
+   minimum tests, the smoke at the final code.
+3. Arm the heartbeat, then Stage A on the Mac (idle and on AC), the sizing record, and Stage B per plan 7.6.
+4. Owner reminder (honesty condition 5) before the first Stage B game.
+
+### Machines and standing instructions
+- As in the section below (Mac when idle and on charge; Linux for identity checks and fallback; size from
+  `scripts/machine.py`; Sol + Opus council decides moves; deletions only with Agam's path-list approval; times in SGT;
+  joker reorder never drops; AO2 out of the baseline; pstack poteto-mode for code).
+
+# (earlier header) Handoff 23 Nov 2026 about 08:05 SGT, by the Round 30 thread
+
+## Earlier: Round 30 (DC) Stage F DONE (superseded by the section above)
+
 - **Experiment:** Round 30, **DC**: a scripted rule that buys the Director's Cut voucher at the first shop visit entry
   of an ante offering it with `dollars_in` >= $35 (before the network and RR act), then pays $10 to reroll the Ante 8
   Boss at blind select when it is Violet Vessel, Amber Acorn or Crimson Heart. Arm **LHF2RR78DCAOa4** against the
