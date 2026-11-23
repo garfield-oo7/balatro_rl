@@ -677,6 +677,9 @@ def test_readouts_are_complete_and_refuse_incomplete_timing(world):
     assert all("truncations" in x and "failed" in x for x in out["by_group"].values())
     assert out["timing"]["complete"] and out["elapsed_factor"] == 120.0 / ((90.0 + 91.0) / 2)
     assert out["timing"]["per_trigger_excluded_games"] == 2       # both windows overlap the pause
+    arch = {keys[0]: 45.0, keys[1]: 45.5}
+    out = C.readouts(per, games, W, cls, "pilot", timing=timing, manifest=man, arch=arch)
+    assert out["cost_ratio"] == 181.0 / 90.5 and out["by_group"]["copy3"]["cost_ratio"] == 2.0
     bad = {**timing, keys[1]: {"t0": 0.0, "t1": 100.0, "active": None}}
     out = C.readouts(per, games, W, cls, "pilot", timing=bad, manifest=man)
     assert out["elapsed_factor"] is None and not out["timing"]["complete"] and out["timing"]["failures"]

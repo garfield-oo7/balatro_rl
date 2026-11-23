@@ -634,7 +634,8 @@ def overlap_failures(lab: str, shadow: dict, pilot: dict) -> list[str]:
 # ------------------------------------------------------------------------------------------------ runs
 def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None = None,
               lists: dict | None = None, smoke: dict | None = None, shadow: dict | None = None,
-              failed: dict | None = None, platform: str | None = None) -> dict:
+              failed: dict | None = None, platform: str | None = None, timing: dict | None = None,
+              manifest: dict | None = None, arch: dict | None = None) -> dict:
     """Every pinned pair of the run's lists against the world; missing pairs are stop-8 failures, or the stop the
     dispatcher's ledger gave a failed game (`failed`: {key: {"stop": 8 or 9, "error": text}}; stop 9 an
     information-leak or isolation assert)."""
@@ -669,7 +670,7 @@ def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None =
     cov = [m for c in per.values() for m in c["coverage"]]
     out = {"mode": mode, "games": len(want), "recorded": len(set(games) & set(want)),
            "stops": {str(n): msgs for n, msgs in sorted(stops.items()) if msgs}, "coverage_failures": cov,
-           "readouts": readouts(per, games, W, cls, mode)}
+           "readouts": readouts(per, games, W, cls, mode, timing=timing, manifest=manifest, arch=arch)}
     if mode == "shadow":
         out["roll_coverage"] = roll_coverage(games, W, cls)
         out["status"] = "PASS" if not out["stops"] and not cov and not out["roll_coverage"]["uncovered"] else "FAIL"
@@ -699,52 +700,121 @@ def roll_coverage(games: dict, W: dict, cls: dict) -> dict:
     return {"roll_candidates": len(roll), "covered": len(roll) - len(unc), "uncovered": unc}
 
 
-def readouts(per: dict, games: dict, W: dict, cls: dict, mode: str) -> dict:
-    """Section 4's readouts by cell and by copy, the Ante 8 Boss save rate and the deal-level blinds difference."""
+def timing_check(timing: dict | None, manifest: dict | None) -> dict:
+    """The run's timing for decision inputs (plan section 4, Timing): every accepted record has a finite play window and
+    pause-corrected active seconds inside it (round31_dispatch.timing_failures), and every pause interval is closed.
+    {"complete", "failures"}; with no timing given, incomplete."""
+    import round31_dispatch as D
+    if not timing:
+        return {"complete": False, "failures": ["no ledger timing"]}
+    bad = [m for k, r in sorted(timing.items()) for m in D.timing_failures({"copy": k[0], "deal": k[1], **r})]
+    if any(p[1] is None for p in (manifest or {}).get("pauses") or []):
+        bad.append("an open pause interval")
+    return {"complete": not bad, "failures": bad}
+
+
+def readouts(per: dict, games: dict, W: dict, cls: dict, mode: str, timing: dict | None = None,
+             manifest: dict | None = None, arch: dict | None = None) -> dict:
+    """Section 4's readouts by cell and by copy (games, distinct deals, triggers, LD actions and discards per game,
+    saves, blinds and wins gained, paired losses, fallback levels, decline reasons, failed, truncated and missing
+    records, active seconds), the Ante 8 Boss save rate, the deal-level blinds difference, and the timing inputs. Times
+    come only from the ledger's pause-corrected active seconds (`timing`: {(copy, deal): {t0, t1, active}}); per-trigger
+    seconds (the LD row's own perf_counter span) only from games whose window no pause overlapped. A decision input
+    (elapsed factor, seconds per game, seconds per trigger, the cost ratio) is None when the timing is incomplete. The
+    cost ratio is the timed games' active seconds over their archived checkpoint seconds (`arch`, validated by
+    round30_check.archive_c: matched denominators), by group and overall."""
+    import round31_dispatch as D
     cell_of = {k: f"a{v['cell'][0]}_{v['cell'][1].lower()}" for k, v in cls.items() if v["kind"] == "trigger"}
     rows = collections.defaultdict(collections.Counter)
+    deals = collections.defaultdict(set)
+    tc = timing_check(timing, manifest)
+    pauses = (manifest or {}).get("pauses") or []
+    trig_s, trig_n, excluded = 0.0, 0, 0
     for key, c in per.items():
         g = games.get(key)
+        groups = (cell_of.get(key, cls[key]["kind"]), f"copy{key[0]}")
+        for grp in groups:
+            rows[grp]["failed"] += int(bool(c["stops"]))
+            rows[grp]["truncations"] += int(any("truncat" in m for m in c["stops"].get(8, [])))
+            rows[grp]["missing"] += int(g is None)
+            rows[grp]["games"] += 0
         if g is None:
             continue
-        for grp in (cell_of.get(key, cls[key]["kind"]), f"copy{key[0]}"):
+        t = (timing or {}).get(key) or {}
+        clean = bool(t) and not D.timing_failures({"copy": key[0], "deal": key[1], **t}) and \
+            D.overlap(pauses, t["t0"], t["t1"], t["t1"]) == 0
+        lds = [r for r in g.get("ld_log", []) if r.get("row") == "ld"]
+        if clean:
+            trig_s += sum(float(r.get("seconds", 0)) for r in lds)
+            trig_n += len(lds)
+        else:
+            excluded += 1
+        for grp in groups:
             x = rows[grp]
+            deals[grp].add(key[1])
             x["games"] += 1
             x["triggers"] += int(cls[key]["kind"] == "trigger")
             n_act = len(acted(g))
             x["ld_actions"] += n_act
+            x["ld_discards"] += sum(1 for r in acted(g) if _i(r.get("exec_type"), -1) == DISCARD)
             x["games_with_ld"] += int(n_act > 0)
             x["blinds_gained"] += c.get("blinds", 0)
             x["wins_gained"] += c.get("wins", 0)
             x["paired_losses"] += int(c.get("blinds", 0) < 0 or c.get("wins", 0) < 0)
             x["saves"] += int(save(key, g, cls))
-            x["seconds"] += float(g.get("seconds", 0.0))
+            if clean:
+                x["trigger_seconds"] += sum(float(r.get("seconds", 0)) for r in lds)
+                x["timed_triggers"] += len(lds)
+            if t.get("active") is not None:
+                x["active_seconds"] += float(t["active"])
+                x["timed_games"] += 1
+                if arch and key in arch:
+                    x["archived_seconds"] += float(arch[key])
             for r in g.get("ld_log", []):
                 x[f"level_{r.get('level') or 'none'}"] += int(r.get("row") == "ld")
                 x[f"declined_{'+'.join(r.get('reasons') or []) or 'none'}"] += int(r.get("row") == "declined")
-            x["failures"] += int(bool(c["stops"]))
+    by_group = {}
+    for grp, x in sorted(rows.items()):
+        d = dict(x)
+        d["deals"] = len(deals[grp])
+        d["discards_per_game"] = d.get("ld_discards", 0) / d["games"] if d.get("games") else None
+        d["seconds_per_game"] = d["active_seconds"] / d["timed_games"] if tc["complete"] and d.get("timed_games") \
+            else None
+        d["seconds_per_trigger"] = d["trigger_seconds"] / d["timed_triggers"] if tc["complete"] and \
+            d.get("timed_triggers") else None
+        d["cost_ratio"] = d["active_seconds"] / d["archived_seconds"] if tc["complete"] and d.get("archived_seconds") \
+            else None
+        by_group[grp] = d
     a8 = [k for k, v in cell_of.items() if v == "a8_boss"]
     saved = [k for k in a8 if k in games and save(k, games[k], cls)]
     acted8 = [k for k in a8 if k in games and acted(games[k])]
-    deals = collections.defaultdict(list)
+    by_deal = collections.defaultdict(list)
     for (k, d), c in per.items():
         if games.get((k, d)) is not None:
-            deals[d].append(c.get("blinds", 0))
-    diffs = [sum(deals[d]) / 3 if d in deals else 0.0 for d in range(980000, 981000)]
+            by_deal[d].append(c.get("blinds", 0))
+    diffs = [sum(by_deal[d]) / 3 if d in by_deal else 0.0 for d in range(980000, 981000)]
     mean = sum(diffs) / len(diffs)
     sd = math.sqrt(sum((x - mean) ** 2 for x in diffs) / (len(diffs) - 1))
     route = collections.Counter()
     for c in per.values():
         route.update({k: v for k, v in c["counts"].items() if k.startswith("route_")})
-    ld_rows = [r for g in games.values() for r in g.get("ld_log", []) if r.get("row") == "ld"]
-    return {"by_group": {g: dict(x) for g, x in sorted(rows.items())},
+    act = [float(t["active"]) for t in (timing or {}).values() if t.get("active") is not None]
+    workers = (manifest or {}).get("workers")
+    ok = tc["complete"] and act and workers and (manifest or {}).get("active_seconds") is not None
+    return {"by_group": by_group,
             "a8_boss_saves": {"saved": len(saved), "of": len(a8), "acted": len(acted8),
                               "saved_given_acted": sum(k in saved for k in acted8),
                               "exact_95": clopper_pearson(len(saved), len(a8)),
                               "deal_cluster_95": cluster_interval([(d, int(k in saved)) for k, d in a8])},
             "deal_blinds": {"mean": mean, "sd": sd, "deals": len(diffs)},
             "bound_routes": dict(route),
-            "seconds_per_trigger": (sum(float(r.get("seconds", 0)) for r in ld_rows) / len(ld_rows)) if ld_rows else None,
+            "timing": {**tc, "per_trigger_excluded_games": excluded},
+            "seconds_per_game": sum(act) / len(act) if tc["complete"] and act else None,
+            "cost_ratio": (sum(float(t["active"]) for k, t in timing.items() if k in arch) /
+                           sum(float(arch[k]) for k in timing if k in arch))
+            if tc["complete"] and arch and any(k in arch for k in timing) else None,
+            "seconds_per_trigger": trig_s / trig_n if tc["complete"] and trig_n else None,
+            "elapsed_factor": float(manifest["active_seconds"]) / (sum(act) / int(workers)) if ok else None,
             "control_clears": control_clears(per, games, W)}
 
 
@@ -786,11 +856,14 @@ def cluster_interval(units: list[tuple[int, int]]) -> tuple[float, float] | None
 
 
 def elapsed_factor(manifest: dict) -> float | None:
-    """The measured f: the run's active wall seconds over its games' active worker-seconds per worker."""
-    act = [r["active"] for r in manifest.get("records", []) if r.get("active") is not None]
-    if not act or not manifest.get("workers"):
+    """The measured f: the run's active wall seconds over its games' active worker-seconds per worker; None unless every
+    passed record's timing is complete (round31_dispatch.timing_failures) and every pause is closed."""
+    import round31_dispatch as D
+    recs = [r for r in manifest.get("records", []) if r.get("status") == "pass"]
+    if not recs or not manifest.get("workers") or manifest.get("active_seconds") is None or \
+            any(D.timing_failures(r) for r in recs) or any(p[1] is None for p in manifest.get("pauses") or []):
         return None
-    return float(manifest["active_seconds"]) / (sum(act) / int(manifest["workers"]))
+    return float(manifest["active_seconds"]) / (sum(r["active"] for r in recs) / int(manifest["workers"]))
 
 
 def save(key: tuple[int, int], g: dict, cls: dict) -> bool:
@@ -839,9 +912,16 @@ def main(argv=None) -> int:
     smoke = D.accepted(Path(a.smoke))[0] if a.smoke else None
     shadow = D.accepted(Path(a.shadow))[0] if a.shadow else None
     man = json.loads((Path(a.out) / "manifest.json").read_text())
-    rep = check_run(games, "shadow" if a.mode == "shadow" else "pilot", smoke=smoke, shadow=shadow,
-                    lists=expected(a.mode), failed=failed, platform=man["platform"])
-    rep["readouts"]["elapsed_factor"] = elapsed_factor(man)
+    led = [json.loads(x) for x in (Path(a.out) / "ledger.jsonl").read_text().splitlines() if x.strip()]
+    timing = {(int(r["copy"]), int(r["deal"])): {k: r.get(k) for k in ("t0", "t1", "active")}
+              for r in led if r["status"] == "pass"}
+    import round30_check as r30
+    W, prov = r30.world()
+    by, bad = r30.archive_c(W, prov, {k: {"offered": prov[k] == "played"} for k in W}, r30.ARCHIVE)
+    arch = None if bad else {(k, d): s for (k, _, d), s in by["by"].items()}   # matched denominators (archive_c)
+    rep = check_run(games, "shadow" if a.mode == "shadow" else "pilot", W, prov, smoke=smoke, shadow=shadow,
+                    lists=expected(a.mode), failed=failed, platform=man["platform"], timing=timing, manifest=man,
+                    arch=arch)
     text = json.dumps(rep, indent=1, sort_keys=True, default=str)
     if a.json:
         Path(a.json).write_text(text + "\n")
