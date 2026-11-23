@@ -462,7 +462,7 @@ def f8_inputs(n=36, active=110.0, arch=100.0):
                           "head": "H", "pauses": [[1.0, 2.0]], "records": recs, "worker_threads": 1},
              "records": recs, "keys": keys, "status": "PASS", "ld": [{"draws": 16}] * n}
     shadow = {"manifest": {"mode": "shadow", "complete": True, "closed": "complete"}, "keys": [(1, 1)],
-              "accepted": [(1, 1)], "status": "PASS"}
+              "accepted": [(1, 1)], "status": "PASS", "ld": [{"draws": 16, "mode": "shadow"}]}
     return smoke, shadow, {k: arch for k in keys}
 
 
@@ -781,3 +781,85 @@ def test_pmset_has_a_timeout_and_a_stalled_pmset_is_no_ac(monkeypatch):
         raise subprocess.TimeoutExpired(cmd, kw["timeout"])
     monkeypatch.setattr(D.subprocess, "run", stalled)
     assert D.pmset_line() == "" and D.power_probe("mac")()[0] is False
+
+
+# ------------------------------------------------------------------------------------------------ fix round 2, item 6
+def f5_doc(level="C1", chosen=(0, 2), cands=(((0, 1), 0.5), ((0, 2), 0.6)), evals=32):
+    return {"draws": 16, "row": {"u": 5.0, "level": level, "chosen": list(chosen), "evals": evals,
+                                 "cands": [[list(t), sc] for t, sc in cands]}}
+
+
+def test_f5_choice_follows_the_frozen_score_and_tie_rule():
+    """Code review r2 item 6 (the reviewer's repro: two identical D = 8 runs choosing a 0.1 candidate over a 0.5 one
+    passed): at the fallback D, as at the capture's own D, `chosen` must be the frozen rule's (highest mean, ties to
+    fewer cards, then the smaller tuple)."""
+    doc = f5_doc()
+    good = {"u": 5.0, "level": "C1", "chosen": [0, 1], "evals": 16, "cands": [[[0, 1], 0.5], [[0, 2], 0.1]]}
+    assert D.f5_result_failures(doc, 8, [good, good]) == []
+    bad = {**good, "chosen": [0, 2]}
+    assert D.f5_result_failures(doc, 8, [bad, bad])
+    tie = {**good, "cands": [[[0, 1], 0.5], [[0, 2], 0.5]], "chosen": [0, 2]}
+    assert D.f5_result_failures(doc, 8, [tie, tie])                # a tie goes to the smaller tuple
+    own = f5_doc(chosen=(0, 1))                                    # the shadow row itself breaks the rule
+    assert D.f5_result_failures(own, 16, [dict(own["row"])])
+    assert D.f5_result_failures(f5_doc(), 16, [dict(f5_doc()["row"])]) == []
+
+
+def test_f8_refusal_names_the_fresh_shadow_rule():
+    """Item 6 (coordinator decision): F8 checks the shadow at this head's pins and LD config; a shadow at another D (an
+    F5 change of D) or another exclusion set is refused with the rule: a fresh F6 shadow run at the amended head and LD
+    config before F8."""
+    smoke, shadow, arch = f8_inputs()
+    assert D.f8_receipt(smoke, shadow, arch, "H", {"draws": 8})["status"] == "INVALID"   # (the smoke's own LD config)
+    smoke["ld"] = [{"draws": 8}] * 36
+    shadow["ld"] = [{"draws": 16, "mode": "shadow"}]
+    doc = D.f8_receipt(smoke, shadow, arch, "H", {"draws": 8})
+    assert doc["status"] == "INVALID" and any("fresh F6 shadow run" in m for m in doc["failures"]), doc["failures"]
+    shadow["ld"] = [{"draws": 8, "mode": "shadow"}]
+    assert D.f8_receipt(smoke, shadow, arch, "H", {"draws": 8})["status"] == "PASS"
+
+
+# ------------------------------------------------------------------------------------------------ fix round 2, should-fix
+def test_f5_records_its_launch_power_and_its_pass_flag_counts_mismatches(tmp_path, monkeypatch):
+    """Code review r2 should-fix: F5's output records the launch power sample it took, and its JSON pass flag is False
+    when any state's result is wrong, as the exit status already is."""
+    import gzip
+    files = []
+    for i in range(2):
+        f = tmp_path / f"s{i}.json.gz"
+        with gzip.open(f, "wt") as fh:
+            json.dump(f5_doc(), fh)
+        files.append(((1, str(i)), f))
+    monkeypatch.setattr(D, "host_failures", lambda p: [])
+    monkeypatch.setattr(D, "f5_order", lambda c: files)
+    monkeypatch.setattr(D, "power_probe", lambda p: lambda: (True, "Now drawing from 'AC Power'"))
+
+    class Runner:
+        def __init__(self, *a, **kw):
+            pass
+
+        def close(self):
+            pass
+    monkeypatch.setattr(D, "ProcessRunner", Runner)
+    results = iter([dict(f5_doc()["row"]), {**f5_doc()["row"], "chosen": [0, 1]}])
+    monkeypatch.setattr(D, "supervised", lambda *a, **kw: ({"t0": 0.0, "t1": 1.0, "active": 1.0,
+                                                            "result": next(results)}, [], []))
+    out = tmp_path / "f5.json"
+    assert D.f5(tmp_path, out, "mac", 16, n=2) == 1
+    doc = json.loads(out.read_text())
+    assert doc["mismatches"] == 1 and doc["pass"] is False
+    assert "AC Power" in doc["launch_power"]["sample"] and doc["launch_power"]["ok"] is True
+
+
+def test_persistent_workers_cap_torch_threads_as_the_panel_does(monkeypatch):
+    """Code review r2 should-fix: each persistent game worker sets torch's threads (machine.cap_torch_threads) to the
+    panel's default before its first game; the launcher records the count, and F8 needs the smoke at that count."""
+    import io
+    import machine
+    got = []
+    monkeypatch.setattr(machine, "cap_torch_threads", got.append)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(""))
+    assert D.worker_main("/nonexistent") == 0 and got == [D.WORKER_THREADS] == [1]
+    smoke, shadow, arch = f8_inputs()
+    smoke["manifest"]["worker_threads"] = 0
+    assert D.f8_receipt(smoke, shadow, arch, "H", {"draws": 16})["status"] == "INVALID"
