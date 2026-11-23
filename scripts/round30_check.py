@@ -372,10 +372,18 @@ def exec_redemptions(game: dict) -> list[dict]:
     return [e for e in game.get("dc_exec", []) if _i(e.get("type")) == dcr.REDEEM]
 
 
-def boss_list_key(d: int, ante: int = 8) -> str | None:
-    """The no-play boss list's Ante `ante` entry of deal `d` (the committed list for 983000-985999, else computed)."""
+def boss_list_of(d: int) -> list[str]:
+    """The no-play boss list of deal `d` (Ante 1-8): the committed list for 983000-985999, else computed. The held
+    block 953000-955999 has no default: only the dated amendment's committed list (`b_context`) is read there."""
     import boss_list as bl
-    return bl.cached(d)[ante - 1]
+    if int(d) in BLOCK_2:
+        raise Refused(f"deal {d}: the second block's boss list is read only from the dated 7.6 (ii) amendment")
+    return bl.cached(d)
+
+
+def boss_list_key(d: int, ante: int = 8) -> str | None:
+    """The no-play boss list's Ante `ante` entry of deal `d` (`boss_list_of`)."""
+    return boss_list_of(d)[ante - 1]
 
 
 def accounting_failures(lab: str, game: dict, k: int, d: int) -> list[str]:
@@ -959,28 +967,60 @@ def boss_table(ref: dict, world: dict, keys) -> dict:
     return {k: dict(v) for k, v in sorted(out.items())}
 
 
+def gains_losses(ref: dict, world: dict, keys) -> dict:
+    """8.7-8.8 (review r1 finding 7): paired win gains and losses per copy, split by whether the treatment rerolled
+    (`rerolled`) or kept the original boss (`kept`, zero-filled pairs included)."""
+    out = {side: {str(k): {"gained": 0, "lost": 0} for k in COPIES} for side in ("rerolled", "kept")}
+    for key in keys:
+        t, c = world[key], ref[key]
+        diff = int(t["row"]["won"]) - int(c["row"]["won"])
+        if diff:
+            side = "rerolled" if (t["row"].get("dc") or {}).get("rerolled") else "kept"
+            out[side][str(key[0])]["gained" if diff > 0 else "lost"] += 1
+    return out
+
+
+def mechanism(ctrl: dict, treat: dict, deals, list_of=None) -> dict:
+    """The mechanism tables over every pair of `deals` (unplayed treatment pairs zero-filled with the control game):
+    wins by original and selected Ante 8 boss and arm, gains and losses split by reroll, and (with `list_of`) the
+    boss-list agreement with verified substitutions, counted per copy."""
+    keys = [(k, d) for d in deals for k in COPIES]
+    world = {key: treat.get(key, ctrl[key]) for key in keys}
+    out = {"by_boss": boss_table(ctrl, world, keys), "gains_losses": gains_losses(ctrl, world, keys)}
+    if list_of is not None:
+        out["boss_list_agreement"] = {"control": boss_agreement({x: ctrl[x] for x in keys}, list_of),
+                                      "treatment": boss_agreement(world, list_of)}
+    return out
+
+
 def purchase_cost(ref: dict, treat: dict) -> dict:
-    """7.4: cash at the Ante 8 Boss entry by arm in buyer games, interest after the purchase, RR rerolls and buys after
-    the purchase by arm, and the share of buyer games whose blinds or win differ."""
+    """7.4: cash at the Ante 8 Boss entry by arm in buyer games; interest after the purchase and interest lost against
+    the control (each arm's per-visit interest over the visits after the buy visit); RR's evaluations, rerolls and
+    executed swaps (rr_track rows) after the purchase by arm; the share of buyer games whose blinds or win differ."""
     buyers = [key for key, t in treat.items() if (t["row"].get("dc") or {}).get("bought")]
     cash = {"control": [], "treatment": []}
-    rr_after = collections.Counter()
-    diff = 0
+    rr = {arm: {"evaluations": 0, "rerolls": 0, "swaps": 0} for arm in ("control", "treatment")}
+    diff, lost, after = 0, 0, 0
     for key in buyers:
         t, c = treat[key], ref[key]
-        cut = s_star(t)
+        cut, visit = s_star(t), int(t["row"]["dc"]["buy_visit"])
+        ints = {arm: [int(x) for x in str(g["row"].get("interest") or "").split()] for arm, g in (("control", c),
+                                                                                                    ("treatment", t))}
+        lost += sum(ints["control"][visit:]) - sum(ints["treatment"][visit:])
+        after += sum(ints["treatment"][visit:])
         for arm, g in (("control", c), ("treatment", t)):
             b8 = ante8_boss(g)
             if b8 is not None and b8.get("entry_dollars") is not None:
                 cash[arm].append(float(b8["entry_dollars"]))
-            for x in g.get("rr_log", []):
-                if _i(x.get("step"), -1) > cut:
-                    rr_after[f"{arm}|{x.get('kind')}"] += 1
+            late = [x for x in g.get("rr_log", []) if _i(x.get("step"), -1) > cut]
+            rr[arm]["evaluations"] += sum(1 for x in late if x.get("kind") == "eval")
+            rr[arm]["rerolls"] += sum(1 for x in late if x.get("kind") == "reroll")
+            rr[arm]["swaps"] += sum(1 for x in g.get("rr_track", []) if _i(x.get("step"), -1) > cut)
         diff += int((int(t["row"]["blinds"]), int(t["row"]["won"])) != (int(c["row"]["blinds"]), int(c["row"]["won"])))
     return {"buyers": len(buyers), "ante8_entry_cash": {k: r29.q(v) for k, v in cash.items()},
-            "interest_after_purchase": sum(sum((treat[k]["row"].get("dc") or {}).get("interest_after") or [])
-                                           for k in buyers),
-            "rr_after_purchase": dict(rr_after), "share_differ": diff / len(buyers) if buyers else None}
+            "interest_after_purchase": after,
+            "interest_lost": {"total": lost, "per_buyer": lost / len(buyers) if buyers else None},
+            "rr_after_purchase": rr, "share_differ": diff / len(buyers) if buyers else None}
 
 
 def measures_a(W: dict, treat: dict, E: dict, secs: dict, wall: float) -> dict:
@@ -1006,7 +1046,7 @@ def measures_a(W: dict, treat: dict, E: dict, secs: dict, wall: float) -> dict:
             "W_A": {**interval(Wd.mean(axis=0)), "in_sample": True,
                     "per_copy": {str(k): {"gained": int((Wd[i] > 0).sum()), "lost": int((Wd[i] < 0).sum())}
                                  for i, k in enumerate(COPIES)},
-                    "by_boss": boss_table(W, world, sorted(treat))},
+                    **mechanism(W, treat, deals)},
             "s_A": float(np.std(s_off, ddof=1)), "offered_deals": len(off),
             "summed_distribution": {str(v): int((summed == v).sum()) for v in range(-3, 4)},
             "nonzero_deals": int((summed != 0).sum()), "purchase_cost": purchase_cost(W, treat),
@@ -1683,18 +1723,24 @@ def ante8_listed(ref: dict, world: dict, keys) -> dict:
     return out
 
 
-def boss_agreement(games: dict, list_key=boss_list_key) -> dict:
-    """The boss-list agreement with verified substitutions (8.7): recorded Ante 1-8 Boss keys against the list."""
+def boss_agreement(games: dict, list_of) -> dict:
+    """The boss-list agreement with verified substitutions (8.7), counted per copy and summed: each copy's recorded
+    Ante 1-8 Boss keys against the list (`list_of(deal)`, the eight Boss keys), its own verified reroll a substitution."""
     import boss_list as bl
-    rec, subs = {}, {}
-    for (k, d), g in games.items():
-        for b in g.get("blinds", []):
-            if b.get("slot") == "Boss" and 1 <= _i(b.get("ante"), 0) <= 8:
-                rec.setdefault((d, _i(b["ante"])), set()).add(b["blind_key"])
-        dc = g["row"].get("dc") or {}
-        if dc.get("rerolled"):
-            subs[(d, 8)] = (dc["boss_original"], dc["boss_selected"])
-    return bl.agreement({d: bl.cached(d) for d in {d for _, d in games}}, rec, subs)
+    total = collections.Counter({"substituted": 0})
+    for k in COPIES:
+        rec, subs = {}, {}
+        for (kk, d), g in games.items():
+            if kk != k:
+                continue
+            for b in g.get("blinds", []):
+                if b.get("slot") == "Boss" and 1 <= _i(b.get("ante"), 0) <= 8:
+                    rec.setdefault((d, _i(b["ante"])), set()).add(b["blind_key"])
+            dc = g["row"].get("dc") or {}
+            if dc.get("rerolled"):
+                subs[(d, 8)] = (dc["boss_original"], dc["boss_selected"])
+        total.update(bl.agreement({d: list_of(d) for d in {dd for dd, _ in rec}}, rec, subs))
+    return dict(total)
 
 
 def obelisk(games: dict, arm: str) -> list[str]:
@@ -1708,9 +1754,10 @@ def obelisk(games: dict, arm: str) -> list[str]:
 
 
 def measures_b(ctrl: dict, treat: dict, offered_deals: list[int], screen: list[int], ranges: list[tuple[int, int]],
-               secs: dict) -> dict:
+               secs: dict, list_of=None) -> dict:
     """8.5 and 8.7 (computed once, on valid evidence): P_W, H_B, the all-deal report, the sign-flip test, the
     secondaries."""
+    list_of = list_of or boss_list_of
     keys = [(k, d) for d in offered_deals for k in COPIES]
     world = {key: treat.get(key, g) for key, g in ctrl.items()}
     P, s = deal_estimate(ctrl, world, offered_deals, lambda g: int(g["row"]["won"]))
@@ -1732,13 +1779,14 @@ def measures_b(ctrl: dict, treat: dict, offered_deals: list[int], screen: list[i
                             for arm, src in (("control", ctrl), ("treatment", world))},
             "wins_gained_lost": {str(k): {"gained": int((Wd[i] > 0).sum()), "lost": int((Wd[i] < 0).sum())}
                                  for i, k in enumerate(COPIES)},
-            "by_boss": boss_table(ctrl, world, sorted(x for x in treat if x in set(keys))),
+            **mechanism(ctrl, treat, offered_deals),
             "ante8_listed": ante8_listed(ctrl, world, keys), "purchase_cost": purchase_cost(ctrl, treat),
             "redemptions_after_purchase": dict(sum((redemption_report(t) for t in treat.values()),
                                                    collections.Counter())),
             "seconds_per_game": {arm: r29.q(list(v.values())) for arm, v in secs.items()},
             "obs_bit_change_rate": {str(k): (c / n if n else None) for k, (c, n) in diag.items()},
-            "boss_list_agreement": {"control": boss_agreement(ctrl), "treatment": boss_agreement(treat)},
+            "boss_list_agreement": {"control": boss_agreement(ctrl, list_of),
+                                    "treatment": boss_agreement(world, list_of)},
             "obelisk": {"control": obelisk({x: ctrl[x] for x in keys}, CTRL),
                         "treatment": obelisk({x: world[x] for x in keys}, TREAT)},
             "screen_deals": len(screen)}
