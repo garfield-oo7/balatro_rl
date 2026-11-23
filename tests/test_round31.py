@@ -644,6 +644,13 @@ def test_screen_validates_archive_row_fields_first():
         assert round31_lists.field_failures((1, 980000), {**g, "lh_log": [{**row, f: v}]})
     with pytest.raises(SystemExit):
         round31_lists.classify({(1, 980000): {**g, "lh_log": [{**row, "need": None}]}})
+    # code review r1 item 2: the LHF markers the plain test reads (path, m_size, lhf) are validated first
+    f_row = {**row, "lhf": 1, "path": "plain", "m_size": 0}
+    assert round31_lists.field_failures((1, 980000), {**g, "lh_log": [f_row]}) == []
+    assert round31_lists.field_failures((1, 980000), {**g, "lh_log": [{**f_row, "path": "hidden", "n_face_down": 2}]}) == []
+    for bad in ({**f_row, "path": "Hidden"}, {**f_row, "m_size": None}, {**f_row, "m_size": "0"}, {**f_row, "lhf": 0},
+                {**f_row, "m_size": -1}, {**row, "m_size": 0}, {**row, "lhf": 1}, {**row, "path": None}):
+        assert round31_lists.field_failures((1, 980000), {**g, "lh_log": [bad]}), bad
 
 
 def test_excluded_class_declines_with_no_bound(monkeypatch):
@@ -654,3 +661,39 @@ def test_excluded_class_declines_with_no_bound(monkeypatch):
     a_c, row_c, _ = decide(r, player("lhf"))
     a, row, ld = decide(r, player("ld"))
     assert (a, row) == (a_c, row_c) and ld["row"] == "declined" and "excluded_class" in ld["reasons"] and ld["u"] is None
+
+
+# ------------------------------------------------------------------------------------------------ fix round 1, item 2
+@pytest.mark.parametrize("case", ["static", "lucky_in_hand", "glass_in_hand", "chance_joker", "mr_bones", "the_hook",
+                                  "no_offered_discard"])
+def test_live_ld_rows_obey_the_checkers_binding_class_and_route_rules(case):
+    """Code review r1 item 2: on live LD decisions, the checker's own rules (round31_check: the candidate fields and
+    baseline play equal the control's lh_log row, the static class recomputed from the logged board and hand, the
+    route, the reasons, the kept control action) agree with what ld_rule logged; LD's row carries the baseline and
+    executed table indices."""
+    import round31_check as C
+    kw = {"static": {}, "lucky_in_hand": {"cards": [{"key": "S_9", "enhancement": "m_lucky"}], "n_hand": 8},
+          "glass_in_hand": {"cards": [{"key": "S_9", "enhancement": "m_glass"}], "n_hand": 8},
+          "chance_joker": {"jokers": ("j_misprint",)}, "mr_bones": {"jokers": ("j_mr_bones",)},
+          "the_hook": {"boss": "bl_hook"}, "no_offered_discard": {}}[case]
+    r = state(**kw)
+    mask = None
+    if case == "no_offered_discard":
+        mask = r.mask().copy()
+        for j, t in enumerate(r.base._action_table):  # noqa: SLF001
+            if int(t.action_type) == LD.DISCARD:
+                mask[j] = False
+    a, row, ld = decide(r, player("ld"), mask)
+    assert ld is not None
+    assert {f: ld[f] for f in C.CUT_FIELDS} == {f: row[f] for f in C.CUT_FIELDS}
+    assert (ld["base_type"], ld["base_targets"]) == (row["lh_type"], row["lh_targets"])
+    assert ld["exec_index"] == a and ld["base_index"] == (a if ld["acted"] == 0 else ld["base_index"])
+    assert set(ld["reasons"]) == C.want_reasons(row, ld) and ld["row"] == ("declined" if ld["reasons"] else "ld")
+    if case == "the_hook":
+        assert C.ld_class(row, ld) == "hook" and ld["u"] is None and ld["static"] is None
+        return
+    assert C.ld_class(row, ld) == "plain" and C.finite_u(ld)
+    assert ld["static"] is C.static_of(ld) is (case in ("static", "mr_bones", "no_offered_discard"))
+    assert ld["u_route"] == ("preview" if ld["static"] else "high")
+    if ld["static"]:
+        assert ld["u"] == row["best_score"]
