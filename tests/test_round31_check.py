@@ -28,15 +28,27 @@ def world():
     return W, prov, R.classify(W)
 
 
+HAND_KEY = [9, "Spades", "c_base", "", "", False, 0.0]   # a public card key (no chance card)
+
+
 def ld_row(r: dict, row: str = "declined", acted: int = 0, u: float | None = None, reasons=None, static=False,
-           board=(), offered=((0, 1),), exec_targets="0 1") -> dict:
-    """An ld_log row at archived lh row `r`."""
-    return {"row": row, "reasons": list(reasons if reasons is not None else ([] if row == "ld" else ["mr_bones"])),
-            "seed": r["seed"], "step": r["step"], "k": r["k"], "ante": r["ante"], "blind_key": r["blind_key"],
-            "need": r["need"], "path": "lh2", "u": u, "u_route": "preview" if static else "high", "static": static,
-            "board": list(board), "offered_disc": [list(t) for t in offered], "level": "C1" if row == "ld" else "",
-            "exec_type": 1 if acted else 0, "exec_targets": exec_targets if acted else r["lh_targets"],
-            "acted": acted, "mode": "act"}
+           board=("j_misprint",), offered=((0, 1),), exec_targets="0 1") -> dict:
+    """An ld_log row at archived lh row `r`, as ld_rule writes it: the baseline decision fields copied from the lh_log
+    row, the baseline and executed table indices (index 0 is the trace's action at every step), a chance joker on the
+    board by default (route "high"); `static=True` empties the board (route "preview", U = best_score)."""
+    board = () if static else board
+    plain = R.plain(r)
+    if reasons is None:
+        reasons = [] if row == "ld" else (["mr_bones"] if plain else ["hidden"])
+        if row != "ld" and "j_mr_bones" not in board and plain:
+            board = (*board, "j_mr_bones")
+    return {"row": row, "reasons": list(reasons), "seed": r["seed"], **{f: r[f] for f in C.CUT_FIELDS},
+            "path": "lh2" if plain else "hidden", "u": u, "u_route": ("preview" if static else "high") if plain else "",
+            "static": static if plain else None, "board": list(board), "hand": [HAND_KEY] * int(r["n_hand"]),
+            "offered_disc": [list(t) for t in offered], "level": "C1" if row == "ld" else "",
+            "base_type": r["lh_type"], "base_targets": r["lh_targets"], "base_index": 5 if acted else 0,
+            "exec_index": 0, "exec_type": 1 if acted else r["lh_type"],
+            "exec_targets": exec_targets if acted else r["lh_targets"], "acted": acted, "mode": "act"}
 
 
 def replay_of(ref: dict) -> dict:
@@ -48,7 +60,7 @@ def replay_of(ref: dict) -> dict:
     g["ld_log"] = []
     g["identity"] = {**g["identity"], "ld": {"mode": "act"}}
     g["row"] = {**g["row"], "ld_candidates": 0}
-    g["trace"] = [[0, 1, "h"]]
+    g["trace"] = [[i, 0, f"h{i}"] for i in range(int(g["row"]["engine_steps"]) + 20)]
     g.setdefault("lhf_exec", [])                        # the LD arm records LHF's stream and zero summaries on a fill
     for f in r29.LHF_FIELDS:
         g["row"].setdefault(f, 0)
@@ -313,9 +325,9 @@ def test_archive_sweep_every_record(world):
             if not R.candidate(r):
                 continue
             x = ld_row(r)
-            if not R.plain(r) or r["blind_key"] == hook:
-                x.update(u=None, path="lh2" if R.plain(r) else "hidden")
-            else:
+            if R.plain(r) and r["blind_key"] == hook:
+                x.update(u=None, reasons=["the_hook", "mr_bones"], u_route="", static=None)
+            elif R.plain(r):
                 h = C.control_hand(ref, r)
                 x["u"] = float(h["total"]) if h is not None else float(r["need"])
             rows.append(x)
@@ -420,3 +432,106 @@ def test_malformed_prefix_fails(world, fault):
         rep["lh_log"].append(copy.deepcopy(cut_row))
     c = C.game_check(k, ref, rep, prov[k] == "fill", "trigger", "pilot", check_identity=False)
     assert c["stops"].get(2) or c["stops"].get(3), (fault, c["stops"])
+
+
+# ------------------------------------------------------------------------------------------------ fix round 1, item 2
+def zero_ld(world, k, edit):
+    """A zero-LD replay of world game `k` with a declined ld row at every archived candidate (U the control total on
+    supported plain rows), then `edit(rep, rows)` applied."""
+    W, prov, cls = world
+    ref = W[k]
+    rep = replay_of(ref)
+    rows = []
+    for r in ref["lh_log"]:
+        if R.candidate(r):
+            x = ld_row(r)
+            if R.plain(r) and r["blind_key"] == "bl_hook":
+                x.update(u=None, reasons=["the_hook", "mr_bones"], u_route="", static=None)
+            elif R.plain(r):
+                x["u"] = float(C.control_hand(ref, r)["total"])
+            rows.append(x)
+    rep["ld_log"] = rows
+    edit(rep, rows)
+    return C.game_check(k, ref, rep, prov[k] == "fill", cls[k]["kind"], "shadow", check_identity=False)
+
+
+def hook_key(world):
+    return trigger_key(world, lambda k, v: v["hook"])
+
+
+def test_coverage_baseline_fixture_passes(world):
+    for k in ((3, 980107), hook_key(world), trigger_key(world, lambda k, v: v["kind"] == "trigger")):
+        c = zero_ld(world, k, lambda rep, rows: None)
+        assert c["coverage"] == [] and c["stops"] == {}, (k, c["coverage"], c["stops"])
+    W, prov, cls = world
+    k = next(k for k in sorted(cls) if cls[k]["kind"] == "hidden_only")
+    c = zero_ld(world, k, lambda rep, rows: None)
+    assert c["coverage"] == [] and c["stops"] == {}, (k, c)
+
+
+def _set(i, **kw):
+    def edit(rep, rows):
+        rows[i].update(kw)
+    return edit
+
+
+COVERAGE_FAULTS = {
+    "duplicate_row": lambda rep, rows: rows.append(copy.deepcopy(rows[-1])),
+    "extra_row_off_candidate": lambda rep, rows: rows.append({**copy.deepcopy(rows[-1]), "step": rows[-1]["step"] - 1}),
+    "candidate_field": _set(-1, need=1),
+    "baseline_play": _set(-1, base_targets="0 1 2 3 4"),
+    "false_hidden": _set(-1, path="hidden", u=None, reasons=["hidden"], u_route="", static=None),
+    "nan_u": _set(-1, u=float("nan")),
+    "string_u": _set(-1, u="1e9"),
+    "static_label": _set(-1, static=True, u_route="preview"),
+    "missing_reason": _set(-1, reasons=[]),
+    "decline_action_changed": _set(-1, exec_index=3),
+    "exec_not_in_trace": lambda rep, rows: rep["trace"].__setitem__(int(rows[-1]["step"]), [rows[-1]["step"], 9, "x"]),
+    "control_hand_changed": lambda rep, rows: next(h for h in rep["hands"] if h["step"] == rows[-1]["step"] + 1)
+    .update(total=1),
+}
+
+
+@pytest.mark.parametrize("fault", sorted(COVERAGE_FAULTS))
+def test_f3c_coverage_rejects_unbound_or_misclassified_rows(world, fault):
+    """Code review r1 item 2: LD rows join one to one to the archived candidates through the cut, bound to the
+    archive's candidate fields, baseline play and paired control hand; the checker applies the class and route rules
+    itself (hidden from the archive, Hook, Mr. Bones, static from the logged board and hand); U is a finite number on
+    supported plain rows; each row's executed action is the trace's action at its step."""
+    c = zero_ld(world, (3, 980107), COVERAGE_FAULTS[fault])
+    assert c["coverage"] or c["stops"], fault
+
+
+def test_hook_row_needs_its_named_reason_and_the_control_action(world):
+    """Item 2: a Hook candidate with no decline reason, or with a changed action, fails coverage."""
+    k = hook_key(world)
+    for edit in (lambda rep, rows: [r.update(reasons=[]) for r in rows if r["blind_key"] == "bl_hook"],
+                 lambda rep, rows: [r.update(reasons=["mr_bones"]) for r in rows if r["blind_key"] == "bl_hook"],
+                 lambda rep, rows: [r.update(exec_index=4, acted=0) for r in rows if r["blind_key"] == "bl_hook"]):
+        assert zero_ld(world, k, edit)["coverage"]
+
+
+def test_live_ld_failures_reject_an_excluded_board(world, monkeypatch):
+    """Item 2: an executed LD action on a board class F3 excluded is stop 5 whatever the row's reasons say."""
+    import ld_rule
+    W, prov, cls = world
+    k = (3, 980107)
+    ref, term = W[k], cls[k]["row"]
+    rep = saved_replay(ref, term)
+    rep["ld_log"][0]["board"] = ["j_misprint", "j_excluded_test"]
+    assert 5 not in C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"]
+    monkeypatch.setattr(ld_rule, "EXCLUDED_JOKERS", frozenset({"j_excluded_test"}))
+    assert 5 in C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"]
+
+
+def test_coverage_is_part_of_every_gate(world):
+    """Item 2: coverage failures fail the per-game gate in shadow, smoke and pilot, and a pilot run's status."""
+    import round31_dispatch as D
+    c = {"stops": {}, "coverage": ["x: uncovered"]}
+    for mode in ("shadow", "smoke", "pilot"):
+        assert D.gate_failures(c, mode) == ["x: uncovered"]
+    W, prov, cls = world
+    k = (3, 980107)
+    rep = replay_of(W[k])
+    out = C.check_run({k: rep}, "pilot", W, prov, lists={"t": [k]})
+    assert out["coverage_failures"] and out["status"] != "PASS"
