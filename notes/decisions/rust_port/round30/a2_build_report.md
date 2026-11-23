@@ -153,6 +153,8 @@ No frozen gate reads the treatment timings except the completeness gate. The rer
 A2 never corrects. So moving `a2_correct` after the verdict changes no gate input.
 
 This reverses the earlier behaviour note: a duplicate or missing treatment timing is INVALID EVIDENCE again, as frozen.
+It also replaces the `cmd_stage_a` bullet under "What changed". `a2_correct` no longer runs before `status_of`; it runs after the
+frozen PASS.
 
 Tests (`tests/test_round30_check.py`):
 - `:921` `test_stage_a_timing_gate_before_sizing`: the frozen duplicate-treatment case is back to rc 1 with an INVALID
