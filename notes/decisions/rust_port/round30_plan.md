@@ -1,7 +1,9 @@
-# Round 30 plan: DC, buy Director's Cut and reroll a deadly Ante 8 Boss (fixed shop13c finals, obs v2, no training) — DRAFT v3
+# Round 30 plan: DC, buy Director's Cut and reroll a deadly Ante 8 Boss (fixed shop13c finals, obs v2, no training) — v4, FROZEN 23 Nov 2026
 
 Draft by the Round 30 continuation thread (Opus 5.5, high), 23 Nov 2026. v2 applies plan council r1 (Sol r1 B1-B5,
 Opus r1 B1-B2 and their should-fix items; `advisor/round30_plan_{sol,opus}_r1.md`); the change list is section 15.
+v3 applies council r2 (section 16). v4 applies council r3 and is frozen (section 17): Opus r3 AGREE, Sol r3 DISAGREE on
+one item whose exact text is applied verbatim, the more conservative option after three rounds.
 Starts from the frozen Stage F facts plan (`round30/facts_plan.md` v3, sha256 a3a4c773..., section 4 rule 2 defaults
 and carried requirements), its results (`round30/facts/trackD.{md,json}`, `f4_games.tsv`, voucher lists) and the
 power check (`round30/power_check.md`, a planning sketch; section 12 gives the council's corrections to it). Lever:
@@ -36,7 +38,7 @@ conservative option is taken and logged (AGENTS.md, Autonomy). Nothing is traine
 | Honesty 1 (public information only) | 3.1-3.2 read only slot, cash, ownership, the boss shown, the frozen list; F1 lists schedule deals, never drive a decision |
 | Honesty 2 (engine path = Lua) | F2 items 1-5 PASS; section 4 tests D3-D4 and the smoke; a mismatch invalidates the stage |
 | Honesty 3 (never Retcon) | 3.3 mask and its gate (7.3) |
-| Honesty 4 (wins by final boss and arm, rerolled apart; plain statement) | 6, 7.4, 8.7, the wording in 1 and 8.8 |
+| Honesty 4 (wins by final boss and arm, rerolled apart; plain statement) | 6, 7.4, 8.7, the wording in 1 and 8.8. The ruling's literal text also has the write-up say the agent's strength against those bosses is unchanged. Sol r2 B5 removed that claim (the $10 purchase can change the board and play before the boss), so v4 states the weights are fixed, shows the boss tables, and attributes the difference to the full rule; both r3 seats accepted this. Entry 69 quotes the ruling as written; the final write-up uses section 8.8 |
 | Honesty 5 (owner told before any fresh game) | the thread's reply of 23 Nov 2026 about 06:40 SGT, campaign-log row "owner notice" 2026-11-23T00:02:39Z; a gate before the first Stage B launch: a reminder to the owner is scheduled and sent before the first Stage B game, and logged |
 
 ## 1. Question, hypothesis, forecast, what the test estimates
@@ -150,7 +152,8 @@ counters or caps. Neither DC action can by itself terminate or truncate the epis
   `native/` change (`step_one_scripted`; `shop26/stageC_prereg.md` section 6): the two changes are sequenced or merged
   before one module build on the Mac, each with the clean-clone regression and golden records at the merged head.
 - **Tests (block the smoke):** D1 the route is absent from the network's table, mask and obs schema, and control
-  states are byte-identical on a fixed deal list; D2 refused at Small or Big on deck, outside blind select, without
+  states are byte-identical on a fixed deal list (fixtures use only spent deals 980000-980999 and probe deal 988006,
+  never 983000-985999 or 953000-955999); D2 refused at Small or Big on deck, outside blind select, without
   Director's Cut, below $10, and a second time in one ante, each leaving the state hash, counters and caps unchanged;
   D3 on probe deal 988006 the Bell-to-Leaf fixture through the low-level route reproduces Track D's replica and
   `'boss'` stream state (`round30_f2_probe.py`; the production predicate rightly declines Bell, so D3 bypasses it);
@@ -288,6 +291,11 @@ in-sample and descriptive. W_A is never cited as evidence for DC and never read 
   q_skip = 0.10 x (Stage A offered non-qualified copy-deals ending at 15+ blinds) / 386; M(N) = the exact count of
   screen-check deals (8.3) for that schedule; f = the larger of 1.42 (Round 29 S5) and Stage A's measured wall factor.
   Every input, its source and the overhead calculation go into the sizing record.
+- **Classification on exact M (Sol r3 B1, verbatim; it governs the three regions below).** "Apply the hour thresholds
+  to exact M for the scheduled ranges. If the other Stage A stop checks pass and 1,220 < N_sized <= 2,440, complete the
+  two-block checks in (ii) at N_off = N_sized before classifying the schedule as council or stop. A provisional M or T
+  is for planning only. If the block checks fail or the exact T exceeds 30 hours, stop under S3. Otherwise the council
+  confirms that exact schedule or cancels. Keep the amendment and admission requirements below."
 - **Launch region:** N_sized <= 1,200 and T(N_sized) <= 16 h. Stage B then plays **N_off = max(N_sized, min(1,200,
   the largest multiple of 50 with T <= 16 h))** (Opus r1 should-fix 5: fixed before Stage A, it adds power at the net
   effect at no cost to validity), after the logged sizing record.
@@ -302,10 +310,9 @@ in-sample and descriptive. W_A is never cited as evidence for DC and never read 
   lists, an offer share of at least 25%, and at least N_off - 1,220 offered deals. Commit the reservation, voucher and
   boss lists, and the exact offered and screen-check chunk schedule in a dated amendment. Recompute M and T for that
   schedule at the original N_off. If any check fails, the block is too small, or T exceeds 30 hours, stop under S3."
-  Before that amendment, the sizing record estimates M for the second block from the first block's screened-out rate
-  per offered deal (Opus r2); the amendment's exact M replaces it. 953000-955999 is held for Round 30 from the freeze:
+  The council brief carries the amendment's exact M and T (Opus r3). 953000-955999 is held for Round 30 from the freeze:
   the freeze row names it, the handoff lists it, and the shop26 Stage C thread is told (its facts list it as free).
-- **Stop region:** otherwise. Round 30 closes with Stage A's descriptive result and the mechanism readout (Ante 8 Boss
+- **Stop region:** otherwise, classified on the exact M and T (never on a provisional estimate). Round 30 closes with Stage A's descriptive result and the mechanism readout (Ante 8 Boss
   win rate by arm on listed-boss arrivals, rerolled games apart).
 - The δ departure: F4 lives on offered deals; δ uses the fresh share p0 (Sol r1), which needs about 11% more deals than
   the spent-share form v1 used (logged here as the reason).
@@ -319,7 +326,8 @@ Cut on the F1 list (`voucher_list_983000_985999.tsv`). 953000-955999 only under 
 
 ### 8.2 Deals played
 The first N_off offered deals in ascending order (983000-985999, then 953000-955999 under 7.6 (ii)). Chunks of 50
-offered deals. The population scale is computed from the union of the scheduled in-block ranges, never the gap.
+offered deals, cut from the pinned ordered offered list; a chunk never mixes the two blocks (the last chunk of the
+first block may hold fewer than 50). The population scale is computed from the union of the scheduled in-block ranges, never the gap.
 
 ### 8.3 Arms and pairs
 - **Control** LHF2RR78AOa4 plays all three copies of every scheduled offered deal.
@@ -329,8 +337,10 @@ offered deals. The population scale is computed from the union of the scheduled 
   (the zero fill of 5.4 depends on it).
 - **Screen check:** within each block separately, the screened-out deals from that block's first to its last scheduled
   offered deal (never across the gap between blocks), with `int(sha256("r30screenB:<deal>"), 16) % 40 == 0`, at least 20 deals (every modulo-40 hit is kept; if fewer than 20,
-  the remaining in-range screened-out deals with the lowest full hashes are added until 20), played in both arms, all three copies; each assigned to exactly one chunk (the chunk whose offered range
-  covers it, or the last chunk). Gates: the control's live slot log never shows Director's Cut, no skip, no
+  the remaining in-range screened-out deals with the lowest full hashes are added until 20), played in both arms, all three copies; each assigned to exactly one chunk of its own block (the chunk whose offered range covers it; one between two chunks'
+  ranges goes to the earlier chunk; one before the first or after the last goes to the first or last chunk). The
+  floor of 20 applies to each scheduled block; a block whose scheduled range holds fewer than 20 screened-out deals
+  fails the schedule check before approval and stops Round 30 under S3. Gates: the control's live slot log never shows Director's Cut, no skip, no
   redemption, and the treatment equals the control end to end. Any failure: INVALID EVIDENCE.
 - **List check (every played control game):** the live voucher slot at each visit entry equals the F1 list for that
   (deal, ante) while the game has skipped nothing and redeemed nothing. A mismatch fails the evidence gate.
@@ -399,7 +409,7 @@ routes prints counts and timing only (pinned, as Round 29; the generic summary r
 |---|---|---|---|
 | 980000-980999 (smoke and Stage A lists only) | LHF2RR78DCAOa4 (smoke, Stage A, skip lists), LHF2RR78AOa4 (rerun list) | `--round30-production smoke|A` + the committed lists | bypasses the Round 29 Stage B reservation only for those exact games; the Round 30 admission admits LHF2RR78DCAOa4 on every listed pair, not only Round 29's LHF-eligible ones; LHF acts live in it |
 | 983000-985999 | LHF2RR78AOa4, LHF2RR78DCAOa4 only | `--round30-production B` + the sizing record + the chunk's lists | reserved for Round 30 at the freeze; every other arm refused |
-| 953000-955999 | as 983000-985999 | as above, plus the dated 7.6 (ii) amendment | refused until that amendment's check and reservation are committed; CLI and worker guards include both ranges; every Stage B job on a two-block schedule, in either block, requires the amendment's hash |
+| 953000-955999 | as 983000-985999 | as above, plus the dated 7.6 (ii) amendment | rejects all play from the freeze until the dated amendment admits the exact Stage B games; CLI and worker guards include both ranges; every Stage B job on a two-block schedule, in either block, requires the amendment's hash |
 | 100000-100299 | LHF2RR78DCAOa4 | strict head manifest + the HELPS receipt | only after a logged Stage B HELPS verdict |
 | everything else | LHF2RR78DCAOa4 refused | | |
 981000-982499 stays reserved for Round 29 and is not used. Route constants `ROUND30_ARMS`, `ROUND30_ROUTE_ARMS` join
@@ -498,3 +508,27 @@ control and 1,169 of 1,282 LHF archive rows; the corrected one fails none). The 
   (1); the honesty-5 reminder scheduled before the first Stage B game (0). Opus r2: 1 (too few offered deals stops,
   in Sol's text), 2 (M estimated then recomputed), 3 (screen range per block), 4 (953000-955999 held from the freeze,
   shop26 told), 5 (section 12 labelled with v1's δ).
+
+## 17. Council r3 (23 Nov 2026, last round) and the freeze (v4)
+Opus r3 AGREE on v3 (sha256 f28e6a50...): all round-2 items resolved (the RR invariant passes all 3,000 control and
+1,282 LHF archive rows, with RR steps in 2,356 and 1,169 of them); no new blocking item. Sol r3 DISAGREE on v3: round-2
+items resolved; new B1, a provisional second-block screen count could stop an affordable two-block schedule under S3.
+After three rounds the council did not converge, so AGENTS.md (Autonomy) says to take the more conservative option and
+log why. **Sol r3 B1's text is applied verbatim** (7.6, as its own bullet ahead of the regions): it is the only open
+objection, it keeps every limit (the exact T <= 30 h still gates, the council must still confirm, the block checks must
+pass), and it only stops a provisional estimate from closing the round early; Round 29 likewise applied Sol's last
+text. Opus r3's AGREE covers v3 (f28e6a50) only. The v4 edits are Sol r3's verbatim text; rules the thread wrote from
+Sol r3's and Opus r3's should-fix prose (chunk boundaries, screen-check assignment, the per-block screen floor with an
+S3 stop, the exact M in the council brief); and wording (the 7.6 layout, D1's fixture deals, the honesty-4 row). The
+per-block floor changes M, so T, and adds a schedule check that can stop Round 30; no seat reviewed that text, which
+is the reason it is listed here.
+- **Should-fix taken at the freeze:** Sol r3: the screen floor of 20 per scheduled block, with a schedule check before
+  approval (8.3); chunk boundaries from the pinned ordered offered list, never mixing blocks, and a fixed assignment rule
+  for screen checks between chunk ranges (8.2, 8.3); the second block rejects all play from the freeze until the dated
+  amendment (10). Opus r3: 1 (as Sol's), 2 (the council brief carries the amendment's exact M and T, 7.6 (ii)), 3 (the
+  DC step counter is its own counter, never added to AO swaps, and a native route outside `env.step` must count steps
+  and the cap as a scripted step: 3.5 already requires the live transition and the separate `dc_steps` term), 4 (the
+  opening note), 5 (the freeze notice to shop26 confirms both blocks).
+- **Freeze-time actions:** the sha256 and commit in a campaign-log row; 983000-985999 reserved and 953000-955999 held in
+  the handoff (the code reservation is a build item, section 10); the dated freeze-time rescan of 983000-985999 with
+  the Track D method on both machines (8.1), logged before any Round 30 game; shop26 told.
