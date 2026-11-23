@@ -1,0 +1,983 @@
+Round 30 freeze-time rescan, block 983000-985999: PASS (Track D check rerun: PASS; line-level pass: 0 unexplained lines)
+times (UTC): worktree_list_built 2026-11-23T01:00:59Z, linux_scan_start 2026-11-23T01:01:05Z, linux_scan_end 2026-11-23T01:29:56Z, mac_scan_first_start_stopped 2026-11-23T01:01:08Z, mac_scan_start 2026-11-23T01:31:26Z, mac_scan_end 2026-11-23T02:08:23Z, git_fetch_and_check_start 2026-11-23T02:28:22Z, delta_list_built 2026-11-23T02:19:43Z
+refs searched 70 (Track D 63); refs moved since 2026-11-22T12:00:00Z: 29
+linux /home/lostcase/personal_projects/balatro_rl: 39958 files, 40.22 GB (Track D 39900 files, 40.21 GB)
+linux /home/lostcase/balatro_backup: 6050 files, 11.35 GB (Track D 6050 files, 11.35 GB)
+linux /home/lostcase/.config/systemd/user: 20 files, 0.00 GB (Track D 20 files, 0.00 GB)
+linux files-from:/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-t3-e074621f-d0730a5cff2dcec0/cd72a389-4c85-4a13-bcd9-c5b59868883d/scratchpad/block_scan/linux_worktree_untracked.lst: 380 files, 0.10 GB (Track D 376 files, 0.10 GB)
+mac /Users/garfield007/personal_projects/balatro_rl: 67810 files, 97.69 GB (Track D 67810 files, 97.69 GB)
+mac /Users/garfield007/balatro_backup: 12006 files, 4.06 GB (Track D 12006 files, 4.06 GB)
+mac /Users/garfield007/jru: 6087 files, 7.35 GB (Track D 6087 files, 7.35 GB)
+linux unreadable: []
+mac unreadable: ['/Users/garfield007/personal_projects/balatro_rl/archive/step4_unique/wt_sapi/data/jru/stage3_visits/C3/s791001.jsonl.gz', '/Users/garfield007/personal_projects/balatro_rl/archive/step4_unique/wt_sapi/data/jru/stage3_visits/C2s/s790711.jsonl.gz']
+unreadable after resolution: 0
+hits by class now:     byte_count 63, deckvalue_scores 90, free_block_scan 44, hand_listed 4, offset_short 317, round30_build_guard 6, round30_candidate 9375, round30_plan 4, round30_shared_note 8, step_count 283, stream_offset_field 2, third_party 9, trackD_scan_output 122
+hits by class Track D: byte_count 63, deckvalue_scores 90, free_block_scan 44, offset_short 281, round30_candidate 12, step_count 282, stream_offset_field 2, third_party 9
+extra named classes: trackD_scan_output: Track D's own block-scan outputs (linux.json, mac.json, probe_*.json, check.log) in the round30-trackD worktree's ignored jobs folder: they quote every hit Track D found, so they repeat old hits; rescan_own_output: this rescan's own raw scan outputs (linux.json, mac.json, times.json) in the ignored jobs/round30_rescan/ folder of its worktree; seen only by the delta scan; round30_plan: the frozen Round 30 DC plan (round30_plan.md v4), which reserves 983000-985999 for Round 30's Stage B; Track D's R30 pattern misses it because it sits outside round30/; round30_shared_note: a line in a shared note (handoff, campaign log, lab notebook, shop26 Stage C draft) that names Round 30 itself as the block's holder or user: the freeze reservation, Track D's result, entry 69, Stage C holding the block out for Round 30; round30_build_guard: the Round 30 build's code reservation (plan section 10, build_brief.md item 1): ROUND30_RESERVED, the Stage B schedule check and its tests in rust_scripted_shop.py / rust_shop_panel.py, and boss_list.py's pinned no-play boss list path for 983000-985999 (plan sections 6 and 11; built without playing a hand), held only by Round 30 branches (t3/round30-shop-build); check_deal refuses deals, it is not a game; hand_listed: a line read by hand and listed in HAND with its reason (Round 30 text whose own line does not say 'Round 30')
+
+NEW KEYS (host, path, kind, value not in Track D's block_check.json): 9546; by class hand_listed 4, offset_short 36, round30_build_guard 6, round30_candidate 9365, round30_plan 4, round30_shared_note 8, step_count 1, trackD_scan_output 122
+  [hand_listed] git site/lab_notebook.html: 2 keys
+      number 983000 x26 | " redemption, so the list applies to them. On the 3,000 unplayed candidate deals 983000&ndash;985999, Director's Cut is offered at some ante on 1,2"
+      number 985999 x13 | "so the list applies to them. On the 3,000 unplayed candidate deals 983000&ndash;985999, Director's Cut is offered at some ante on 1,220 deals, <b>"
+  [hand_listed] linux /home/lostcase/personal_projects/balatro_rl/site/lab_notebook.html: 2 keys
+      number 983000 x2 | " redemption, so the list applies to them. On the 3,000 unplayed candidate deals 983000&ndash;985999, Director's Cut is offered at some ante on 1,2"
+      number 985999 x1 | "so the list applies to them. On the 3,000 unplayed candidate deals 983000&ndash;985999, Director's Cut is offered at some ante on 1,220 deals, <b>"
+  [offset_short] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/linux.json: 11 keys
+      offset 963000 x19 | 'rt\\"\\n$PY scripts/rust_shop_panel.py --agents shop13c_s1+ov2 --arms LH2RRAOa4 --seed-offset 963000 --seeds 20 --workers 10 \\\\\\n  --out $O/smoke_control --round27-head $H --fresh > $O/smoke_control.log'
+      offset 963010 x1 | 'p_panel.py --agents shop13c_s1+ov2 --arms LH2RAOa4 LH2RRAOa4 \\\\\\n  --seeds 10 --seed-offset 963010 --workers 8 --chunks 10 --out $OUT --fresh && touch $OUT/DONE || { mkdir -p $OUT; touch $OUT/FAILED; '
+      offset 963020 x8 | '/rust_shop_panel.py --agents shop13c_s2+ov2 shop13c_s3+ov2 --arms LH2RR78AOa4 --seed-offset 963020 \\\\\\n      --seeds 40 --workers 8 --chunks 8 --out $O/supp_ctrl --round28-head $H > $L/supp_ctrl_panel'
+      ... 8 more in block_rescan_freeze.json
+  [offset_short] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/mac.json: 11 keys
+      offset 963000 x12 | 'n 5 $PY scripts/rust_shop_panel.py --agents shop13c_s1+ov2 --arms LH2RR78AOa4 --seed-offset 963000 --seeds 20 \\\\\\n    --workers 8 --chunks 8 --out $O/smoke1 --round28-head $H > $L/smoke1_panel.log 2>&'
+      offset 963010 x2 | 'p_panel.py --agents shop13c_s1+ov2 --arms LH2RAOa4 LH2RRAOa4 \\\\\\n  --seeds 10 --seed-offset 963010 --workers 8 --chunks 10 --out $OUT --fresh && touch $OUT/DONE || { mkdir -p $OUT; touch $OUT/FAILED; '
+      offset 963020 x5 | '/rust_shop_panel.py --agents shop13c_s2+ov2 shop13c_s3+ov2 --arms LH2RR78AOa4 --seed-offset 963020 \\\\\\n      --seeds 40 --workers 8 --chunks 8 --out $O/supp_ctrl --round28-head $H > $L/supp_ctrl_panel'
+      ... 8 more in block_rescan_freeze.json
+  [offset_short] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/probe_linux.json: 7 keys
+      offset 968000 x7 | 'c --agents shop13c_s1+ov2 --arms LH2RRAOa4 LH2RR78AOa4 --round27-production I --seed-offset 968000 \\\\\\\\\\\\n  --seeds 20 --workers 12 --out $O/identity_mac --round27-head $H $F3\\\\ntouch $O/identity_mac_'
+      offset 970000 x11 | '\\nrm -rf $W/refused\\\\nif $P scripts/rust_shop_panel.py --agents $A --arms AOV --seed-offset 970000 --seeds 1 --workers 1 --out $W/refused \\\\\\\\\\\\n    > $W/refused.log 2>&1; then\\\\n  stop \\\\\\"deal 97000'
+      offset 975000 x5 | 'W/old && /usr/bin/time -p $P scripts/rust_shop_panel.py --agents $A --arms AO --seed-offset 975000 --seeds 30 \\\\\\\\\\\\n      --workers 3 --out $W/old_ao) > $W/old_ao.log 2>&1 || stop \\\\\\"old-tree AO ($W'
+      ... 4 more in block_rescan_freeze.json
+  [offset_short] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/probe_mac.json: 7 keys
+      offset 968000 x4 | '  --agents shop13c_s1+ov2 --arms LH2RRAOa4 LH2RR78AOa4 --round27-production I --seed-offset 968000 --seeds 20 \\\\\\n  --workers 8 --out $HOME/personal_projects/balatro_rl/jobs/round27/out/identity_linux'
+      offset 970000 x18 | '"\\nrm -rf $W/refused\\nif $P scripts/rust_shop_panel.py --agents $A --arms AOV --seed-offset 970000 --seeds 1 --workers 1 --out $W/refused \\\\\\n    > $W/refused.log 2>&1; then\\n  stop \\"deal 970000 was '
+      offset 975000 x6 | 'W/old && /usr/bin/time -p $P scripts/rust_shop_panel.py --agents $A --arms AO --seed-offset 975000 --seeds 30 \\\\\\n      --workers 3 --out $W/old_ao) > $W/old_ao.log 2>&1 || stop \\"old-tree AO ($W/old_'
+      ... 4 more in block_rescan_freeze.json
+  [round30_build_guard] git scripts/boss_list.py: 2 keys
+      number 983000 x10 | 'ND30_LIST = ROOT / "notes" / "decisions" / "rust_port" / "round30" / "boss_list_983000_985999.tsv"'
+      number 985999 x10 | 'ST = ROOT / "notes" / "decisions" / "rust_port" / "round30" / "boss_list_983000_985999.tsv"'
+  [round30_build_guard] git scripts/rust_scripted_shop.py: 2 keys
+      number 983000 x12 | '# - B: 983000-985999 (reserved for Round 30), LHF2RR78AOa4 and LHF2RR78DC'
+      number 985999 x12 | '# - B: 983000-985999 (reserved for Round 30), LHF2RR78AOa4 and LHF2RR78DCAOa4 on'
+  [round30_build_guard] git scripts/rust_shop_panel.py: 2 keys
+      number 983000 x10 | 'ROUND30_BLOCK_OFFERED = 1220                            # offered deals of 983000-985999 on the F1 list (8.1)'
+      number 985999 x4 | 'UND30_BLOCK_OFFERED = 1220                            # offered deals of 983000-985999 on the F1 list (8.1)'
+  [round30_candidate] git notes/decisions/rust_port/advisor/round30_A1_opus_r2.md: 2 keys
+      number 983000 x18 | '   988006, never 983000-985999 or 953000-955999" sits inside D1. D2\'s panel-stack f'
+      number 985999 x18 | '   988006, never 983000-985999 or 953000-955999" sits inside D1. D2\'s panel-stack fixtures'
+  [round30_candidate] git notes/decisions/rust_port/advisor/round30_plan_opus_r1.md: 2 keys
+      number 983000 x78 | '  (i) N_off <= 1,200: Stage B plays the first N_off offered deals of 983000-985999.'
+      number 985999 x78 | '  (i) N_off <= 1,200: Stage B plays the first N_off offered deals of 983000-985999.'
+  [round30_candidate] git notes/decisions/rust_port/advisor/round30_plan_opus_r2.md: 2 keys
+      number 983000 x26 | "   983000-985999. The amendment's rescan fails closed either way."
+      number 985999 x26 | "   983000-985999. The amendment's rescan fails closed either way."
+  [round30_candidate] git notes/decisions/rust_port/advisor/round30_plan_opus_r3.md: 2 keys
+      number 983000 x52 | '  It says that Round 30 holds 983000-985999, 953000-955999 and 988006 and that Stage C avoids th'
+      number 985999 x52 | '  It says that Round 30 holds 983000-985999, 953000-955999 and 988006 and that Stage C avoids them. sho'
+  [round30_candidate] git notes/decisions/rust_port/advisor/round30_plan_sol_r3.md: 2 keys
+      number 983000 x13 | '[F1 list](../round30/facts/voucher_list_983000_985999.tsv)'
+      number 985999 x13 | '[F1 list](../round30/facts/voucher_list_983000_985999.tsv)'
+  [round30_candidate] git notes/decisions/rust_port/round30/amendment_A1.md: 2 keys
+      number 983000 x36 | '  only spent deals 980000-980999 and probe deal 988006, never 983000-985999 or 953000-955999); D2 (Sol A1 r1 B1, verbatim): "In '
+      number 985999 x36 | '  only spent deals 980000-980999 and probe deal 988006, never 983000-985999 or 953000-955999); D2 (Sol A1 r1 B1, verbatim): "In the bar'
+  [round30_candidate] git notes/decisions/rust_port/round30/block_rescan_freeze.py: 2 keys
+      number 983000 x28 | '"""Round 30 freeze-time rescan of 983000-985999 (round30_plan.md v4 section 8.1; rescan_brief.md).'
+      number 985999 x26 | '"""Round 30 freeze-time rescan of 983000-985999 (round30_plan.md v4 section 8.1; rescan_brief.md).'
+  [round30_candidate] git notes/decisions/rust_port/round30/boss_list_983000_985999.tsv: 3002 keys
+      number 983000 x16 | '983000\t1\tbl_window\t0'
+      number 983001 x16 | '983001\t1\tbl_manacle\t0'
+      number 983002 x16 | '983002\t1\tbl_window\t0'
+      ... 2999 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/build_brief.md: 2 keys
+      number 983000 x104 | '  **Never play any game on 983000-985999 or 953000-955999.**'
+      number 985999 x104 | '  **Never play any game on 983000-985999 or 953000-955999.**'
+  [round30_candidate] git notes/decisions/rust_port/round30/build_report.md: 2 keys
+      number 983000 x44 | '983000-985999), 6 (finalization), 7 (checker), 8 except D1-D5, and'
+      number 985999 x44 | '983000-985999), 6 (finalization), 7 (checker), 8 except D1-D5, and 9 (com'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/block_check.json: 38 keys
+      number 983000 x120 | ' "block": "983000-985999",'
+      number 983038 x30 | '   "value": "983038",'
+      number 983039 x30 | '   "value": "983039",'
+      ... 35 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/block_check.out: 35 keys
+      number 983000 x120 | 'Round 30 F1 pre-read block check, block 983000-985999: PASS'
+      number 983038 x30 | '-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode4-1-0.py number 983038'
+      number 983039 x30 | '-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode4-1-0.py number 983039'
+      ... 32 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/block_rescan_freeze.json: 54 keys
+      number 983000 x1580 | ' "block": "983000-985999",'
+      number 983001 x42 | '   "value": "983001",'
+      number 983002 x6 | '   "value": "983002",'
+      ... 51 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/block_rescan_freeze.md: 3 keys
+      number 983000 x38 | '# Round 30 freeze-time rescan of 983000-985999: PASS'
+      number 983001 x2 | '`test_round30.py` calls `check_deal(983001, ...)`, which is the permission check, and its fixtures use'
+      number 985999 x34 | '# Round 30 freeze-time rescan of 983000-985999: PASS'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/block_rescan_freeze.out: 52 keys
+      number 983000 x1668 | 'Round 30 freeze-time rescan, block 983000-985999: PASS (Track D check rerun: PASS; line-level pass: 0'
+      number 983001 x46 | "      number 983001 x96 | '983001\\t1\\tv_grabber\\tv_grabber\\t1'"
+      number 983002 x6 | "      number 983002 x96 | '983002\\t1\\tv_seed_money\\tv_seed_money\\t1'"
+      ... 49 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/f1.json: 2 keys
+      number 983000 x30 | '  "block": "983000-985999",'
+      number 985999 x30 | '  "block": "983000-985999",'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/f2_probe_deal_check.json: 8 keys
+      range 900000-999999 x45 | '   "900000-999999 shop26 stageC process_facts search space",'
+      range 916292-997577 x45 | '   "916292-997577 deckvalue score list",'
+      range 933239-996296 x45 | '   "933239-996296 deckvalue score list",'
+      ... 5 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/trackD.json: 2 keys
+      number 983000 x30 | '   "block": "983000-985999",'
+      number 985999 x30 | '   "block": "983000-985999",'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/trackD.md: 4 keys
+      number 983000 x165 | '| Pre-read block check, 983000-985999 | 0 unexplained hits, 0 unresolved files | unplayed,'
+      number 985999 x120 | '| Pre-read block check, 983000-985999 | 0 unexplained hits, 0 unresolved files | unplayed, unrese'
+      range 900000-999999 x15 | 'search-space line "900000-999999". Its own no-play list'
+      ... 1 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/trackD_log.tsv: 2 keys
+      number 983000 x45 | "was committed, a prototype printed the Ante 1 no-play voucher of candidate deal 983000 (v_blank, not Director's Cut) and ran the engine method on "
+      number 985999 x30 | '2026-11-22T23:05Z (07:05 SGT, commit b978ea0ff)\tblock check\t983000-985999 PASS: refs (63), Linux and Mac scans; 0 unexplained hits; 2'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/voucher_list_983000_985999.json: 4 keys
+      number 983000 x30 | ' "deals": "983000-985999",'
+      number 985999 x30 | ' "deals": "983000-985999",'
+      path 983000 x30 | 'notes/decisions/rust_port/round30/facts/voucher_list_983000_985999.json'
+      ... 1 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/voucher_list_983000_985999.tsv: 3002 keys
+      number 983000 x120 | '983000\t1\tv_blank\tv_blank\t1'
+      number 983001 x120 | '983001\t1\tv_grabber\tv_grabber\t1'
+      number 983002 x120 | '983002\t1\tv_seed_money\tv_seed_money\t1'
+      ... 2999 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/rescan_brief.md: 2 keys
+      number 983000 x78 | '# Round 30 freeze-time rescan brief: 983000-985999 (plan section 8.1)'
+      number 985999 x78 | '# Round 30 freeze-time rescan brief: 983000-985999 (plan section 8.1)'
+  [round30_candidate] git scripts/round30_block_check.py: 2 keys
+      number 983000 x45 | '    python scripts/round30_block_check.py --lo 983000 --hi 985999 --linux JSON --mac JSON'
+      number 985999 x45 | '    python scripts/round30_block_check.py --lo 983000 --hi 985999 --linux JSON --mac JSON'
+  [round30_candidate] git scripts/round30_block_scan.py: 2 keys
+      number 983000 x15 | '    python3 round30_block_scan.py --lo 983000 --hi 985999 ROOT... [--files-from LIST]'
+      number 985999 x15 | '    python3 round30_block_scan.py --lo 983000 --hi 985999 ROOT... [--files-from LIST]'
+  [round30_candidate] git scripts/round30_check.py: 2 keys
+      number 983000 x10 | 'F1_B = R30 / "facts" / "voucher_list_983000_985999.tsv"'
+      number 985999 x10 | 'F1_B = R30 / "facts" / "voucher_list_983000_985999.tsv"'
+  [round30_candidate] git scripts/round30_f1_validity.py: 2 keys
+      number 983000 x30 | '    python scripts/round30_f1_validity.py --lists DIR --candidate 983000-985999 --shop19 DIR'
+      number 985999 x30 | '    python scripts/round30_f1_validity.py --lists DIR --candidate 983000-985999 --shop19 DIR'
+  [round30_candidate] git tests/test_round30.py: 3 keys
+      number 983000 x24 | 'ery Round 30 test): only spent deals 980000-980999 and probe deal 988006; never 983000-985999 or'
+      number 983001 x18 | '        TREAT: {a1: [983001, 953001]}, CTRL: {a1: [983001, 953001]}, "LH2RR78AOa4": {a1'
+      number 985999 x20 | 'nd 30 test): only spent deals 980000-980999 and probe deal 988006; never 983000-985999 or'
+  [round30_candidate] git tests/test_round30_check.py: 5 keys
+      number 983000 x6 | 'the committed F1 list and boss list of 983000-985999 (files, no play)."""'
+      number 983001 x18 | '        bl.cached(983001)'
+      number 983002 x4 | '    row = {"chunk": 0, "offered": [983001, 983002], "screen": [983005]}'
+      ... 2 more in block_rescan_freeze.json
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/jackdaw_rust_upgrade_campaign.tsv: 2 keys
+      number 983000 x12 | 'blocking item and the should-fix items (section 7 change list): candidate block 983000-985999 (fallback 953000-955999) after a pre-read unplayed c'
+      number 985999 x10 | 'g item and the should-fix items (section 7 change list): candidate block 983000-985999 (fallback 953000-955999) after a pre-read unplayed check; F'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_factsplan_opus_r2.md: 2 keys
+      number 983000 x1 | 'uying. | Resolved (should-fix 2 and 4 tighten the wording) |\n| S1 | Fixed block 983000-985999 with a pre-read check and a fallback. Engine and rep'
+      number 985999 x1 | '| Resolved (should-fix 2 and 4 tighten the wording) |\n| S1 | Fixed block 983000-985999 with a pre-read check and a fallback. Engine and replica mu'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_lever_opus_r1.md: 2 keys
+      number 983000 x1 | "9;\n  - the AO2 test's proposed 944000-949999.\n  Candidates to verify at freeze: 983000-986999 (the campaign log records a seed_offset scan of 9800"
+      range 980000-986999 x1 | "verify at freeze: 983000-986999 (the campaign log records a seed_offset scan of 980000-986999), or\n  Round 28's unspent 977000-979999 through an amendmen"
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_plan_opus_r1.md: 2 keys
+      number 983000 x3 | 'in tables.\n  (i) N_off <= 1,200: Stage B plays the first N_off offered deals of 983000-985999.\n  (ii) N_off > 1,200: Stage B plays all 1,220 offer'
+      number 985999 x3 | 'es.\n  (i) N_off <= 1,200: Stage B plays the first N_off offered deals of 983000-985999.\n  (ii) N_off > 1,200: Stage B plays all 1,220 offered deal'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_plan_opus_r2.md: 2 keys
+      number 983000 x1 | "already posts windows), or reserve 953000-955999 at the freeze together with\n   983000-985999. The amendment's rescan fails closed either way.\n5. "
+      number 985999 x1 | " posts windows), or reserve 953000-955999 at the freeze together with\n   983000-985999. The amendment's rescan fails closed either way.\n5. **Secti"
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_plan_opus_r3.md: 2 keys
+      number 983000 x2 | 'ew block "for example 944000-949999" still open).\n  It says that Round 30 holds 983000-985999, 953000-955999 and 988006 and that Stage C avoids th'
+      number 985999 x2 | 'k "for example 944000-949999" still open).\n  It says that Round 30 holds 983000-985999, 953000-955999 and 988006 and that Stage C avoids them. sho'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_plan_sol_r3.md: 2 keys
+      number 983000 x1 | 'deal-result-and-the-baseline-unchanged)\n[F1 list](../round30/facts/voucher_list_983000_985999.tsv)\n\nInsert after the hours formula in §7.6 and re'
+      number 985999 x1 | 'sult-and-the-baseline-unchanged)\n[F1 list](../round30/facts/voucher_list_983000_985999.tsv)\n\nInsert after the hours formula in §7.6 and replace t'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/build_brief_trackD.md: 2 keys
+      number 983000 x1 | 'h step ends in a check)\n1. **Pre-read block check** (plan F1 "Blocks"): confirm 983000-985999 is unplayed and unreserved on both machines\n   (data'
+      number 985999 x1 | 'ends in a check)\n1. **Pre-read block check** (plan F1 "Blocks"): confirm 983000-985999 is unplayed and unreserved on both machines\n   (data folder'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/block_check.json: 38 keys
+      number 983000 x7 | '{\n "block": "983000-985999",\n "verdict": "PASS",\n "refs_searched": 63,\n "scans"'
+      number 983038 x2 | 'packages/rich/_unicode_data/unicode4-1-0.py",\n   "kind": "number",\n   "value": "983038",\n   "count": 1,\n   "host": "mac",\n   "class": "third_party'
+      number 983039 x2 | 'packages/rich/_unicode_data/unicode4-1-0.py",\n   "kind": "number",\n   "value": "983039",\n   "count": 1,\n   "host": "mac",\n   "class": "third_party'
+      ... 35 more in block_rescan_freeze.json
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/block_check.out: 35 keys
+      number 983000 x7 | 'Round 30 F1 pre-read block check, block 983000-985999: PASS\nrefs searched: 63 (local heads and remote-trac'
+      number 983038 x2 | '-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode4-1-0.py number 983038\n      mac /Users/garfield007/personal_projects/balatro_rl/.'
+      number 983039 x2 | '-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode4-1-0.py number 983039\n      mac /Users/garfield007/personal_projects/balatro_rl/.'
+      ... 32 more in block_rescan_freeze.json
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/f1.json: 2 keys
+      number 983000 x1 | 'Oa4": 1282\n  },\n  "failures": [],\n  "n_failures": 0\n },\n "share": {\n  "block": "983000-985999",\n  "deals": 3000,\n  "dc_deals": 1220,\n  "share": 0.'
+      number 985999 x1 | '282\n  },\n  "failures": [],\n  "n_failures": 0\n },\n "share": {\n  "block": "983000-985999",\n  "deals": 3000,\n  "dc_deals": 1220,\n  "share": 0.4066666'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/f2_probe_deal_check.json: 8 keys
+      range 900000-999999 x3 | 'le": [],\n  "number_or_path_hits_988006": 0,\n  "ranges_containing_988006": [\n   "900000-999999 shop26 stageC process_facts search space",\n   "916292-99757'
+      range 916292-997577 x3 | 'ing_988006": [\n   "900000-999999 shop26 stageC process_facts search space",\n   "916292-997577 deckvalue score list",\n   "933239-996296 deckvalue score li'
+      range 933239-996296 x3 | 'tageC process_facts search space",\n   "916292-997577 deckvalue score list",\n   "933239-996296 deckvalue score list",\n   "942697-991041 deckvalue score li'
+      ... 5 more in block_rescan_freeze.json
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/trackD.json: 2 keys
+      number 983000 x1 | 'dd85e781b456b2f0004378c0b5d7b545)",\n "gates": {\n  "block_check": {\n   "block": "983000-985999",\n   "result": "PASS"\n  },\n  "f1_validity_1": {\n   "'
+      number 985999 x1 | '1b456b2f0004378c0b5d7b545)",\n "gates": {\n  "block_check": {\n   "block": "983000-985999",\n   "result": "PASS"\n  },\n  "f1_validity_1": {\n   "cells":'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/trackD.md: 4 keys
+      number 983000 x7 | 'section 4.1) | Value | Bar | Result |\n|---|---|---|---|\n| Pre-read block check, 983000-985999 | 0 unexplained hits, 0 unresolved files | unplayed,'
+      number 985999 x5 | ' 4.1) | Value | Bar | Result |\n|---|---|---|---|\n| Pre-read block check, 983000-985999 | 0 unexplained hits, 0 unresolved files | unplayed, unrese'
+      range 900000-999999 x1 | 'ain 988006 are deck-value score lists and the shop26 Stage C\nsearch-space line "900000-999999". Its own no-play list\noffers Director\'s Cut at Ante 4, so '
+      ... 1 more in block_rescan_freeze.json
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/trackD_log.tsv: 2 keys
+      number 983000 x2 | "was committed, a prototype printed the Ante 1 no-play voucher of candidate deal 983000 (v_blank, not Director's Cut) and ran the engine method on "
+      number 985999 x1 | 'n move on it\n2026-11-22T23:05Z (07:05 SGT, commit b978ea0ff)\tblock check\t983000-985999 PASS: refs (63), Linux and Mac scans; 0 unexplained hits; 2'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/voucher_list_983000_985999.json: 4 keys
+      number 983000 x1 | '{\n "deals": "983000-985999",\n "n_deals": 3000,\n "cells": 24000,\n "disagree": 0,'
+      number 985999 x1 | '{\n "deals": "983000-985999",\n "n_deals": 3000,\n "cells": 24000,\n "disagree": 0,\n "prov'
+      path 983000 x1 | '/home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/voucher_list_983000_985999.json'
+      ... 1 more in block_rescan_freeze.json
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/voucher_list_983000_985999.tsv: 3002 keys
+      number 983000 x8 | 'deal\tante\tengine\treplica\tagree\n983000\t1\tv_blank\tv_blank\t1\n983000\t2\tv_hieroglyph\tv_hieroglyph\t1\n98'
+      number 983001 x8 | '00\t7\tv_tarot_merchant\tv_tarot_merchant\t1\n983000\t8\tv_paint_brush\tv_paint_brush\t1\n983001\t1\tv_grabber\tv_grabber\t1\n983001\t2\tv_reroll_surplus\tv_reroll_'
+      number 983002 x8 | '01\t7\tv_planet_merchant\tv_planet_merchant\t1\n983001\t8\tv_hieroglyph\tv_hieroglyph\t1\n983002\t1\tv_seed_money\tv_seed_money\t1\n983002\t2\tv_directors_cut\tv_di'
+      ... 2999 more in block_rescan_freeze.json
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts_plan.md: 2 keys
+      number 983000 x2 | '0000-980999 (spent; joins to the Round 29 records); (c) the\n  **candidate block 983000-985999** (3,000 deals). Before F1 runs, a pre-read check co'
+      number 985999 x2 | '0999 (spent; joins to the Round 29 records); (c) the\n  **candidate block 983000-985999** (3,000 deals). Before F1 runs, a pre-read check confirms '
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/scripts/round30_block_check.py: 2 keys
+      number 983000 x2 | 'sions/rust_port/round30/facts/.\n\n    python scripts/round30_block_check.py --lo 983000 --hi 985999 --linux JSON --mac JSON\n"""\nfrom __future__ imp'
+      number 985999 x2 | 'ort/round30/facts/.\n\n    python scripts/round30_block_check.py --lo 983000 --hi 985999 --linux JSON --mac JSON\n"""\nfrom __future__ import annotati'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/scripts/round30_block_scan.py: 2 keys
+      number 983000 x1 | 'game: it opens files, never the engine.\n\n    python3 round30_block_scan.py --lo 983000 --hi 985999 ROOT... [--files-from LIST]\n\nPrints one JSON do'
+      number 985999 x1 | 'ns files, never the engine.\n\n    python3 round30_block_scan.py --lo 983000 --hi 985999 ROOT... [--files-from LIST]\n\nPrints one JSON document: the '
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/scripts/round30_f1_validity.py: 2 keys
+      number 983000 x1 | 'me Ante 1-8.\n\n    python scripts/round30_f1_validity.py --lists DIR --candidate 983000-985999 --shop19 DIR\n"""\nfrom __future__ import annotations\n'
+      number 985999 x1 | ' 1-8.\n\n    python scripts/round30_f1_validity.py --lists DIR --candidate 983000-985999 --shop19 DIR\n"""\nfrom __future__ import annotations\n\nimport'
+  [round30_plan] git notes/decisions/rust_port/round30_plan.md: 2 keys
+      number 983000 x338 | '- **Order:** draft -> council -> freeze (sha256 + commit in a log row; reserve 983000-985999 in the handoff and the'
+      number 985999 x338 | 'der:** draft -> council -> freeze (sha256 + commit in a log row; reserve 983000-985999 in the handoff and the'
+  [round30_plan] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30_plan.md: 2 keys
+      number 983000 x13 | '\n- **Order:** draft -> council -> freeze (sha256 + commit in a log row; reserve 983000-985999 in the handoff and the\n  code) -> build on branch `r'
+      number 985999 x13 | 'der:** draft -> council -> freeze (sha256 + commit in a log row; reserve 983000-985999 in the handoff and the\n  code) -> build on branch `round30`'
+  [round30_shared_note] git notes/decisions/handoff.md: 2 keys
+      number 983000 x140 | '- **Deals:** **983000-985999 reserved for Round 30** (Stage B; LHF2RR78AOa4 and L'
+      number 985999 x140 | '- **Deals:** **983000-985999 reserved for Round 30** (Stage B; LHF2RR78AOa4 and LHF2RR78'
+  [round30_shared_note] git notes/decisions/rust_port/shop26/stageC_prereg.md: 2 keys
+      number 983000 x26 | 'list (for example 944000-949999), reserved at its freeze. Round 30 (DC) holds 983000-985999 (first Stage B block), 953000-955999 (second block, '
+      number 985999 x26 | '(for example 944000-949999), reserved at its freeze. Round 30 (DC) holds 983000-985999 (first Stage B block), 953000-955999 (second block, only if'
+  [round30_shared_note] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/handoff.md: 2 keys
+      number 983000 x5 | 'isor/round30_plan_{sol,opus}_r{1,2,3}.md`; plan sections 15-17).\n- **Deals:** **983000-985999 reserved for Round 30** (Stage B; LHF2RR78AOa4 and L'
+      number 985999 x5 | 'und30_plan_{sol,opus}_r{1,2,3}.md`; plan sections 15-17).\n- **Deals:** **983000-985999 reserved for Round 30** (Stage B; LHF2RR78AOa4 and LHF2RR78'
+  [round30_shared_note] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/shop26/stageC_prereg.md: 2 keys
+      number 983000 x1 | 'n\nlist (for example 944000-949999), reserved at its freeze. Round 30 (DC) holds 983000-985999 (first Stage B block), 953000-955999 (second block, '
+      number 985999 x1 | '(for example 944000-949999), reserved at its freeze. Round 30 (DC) holds 983000-985999 (first Stage B block), 953000-955999 (second block, only if'
+  [step_count] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log: 1 keys
+      number 983040 x12 | '82 distinct (host, path, kind, value)\n      git data/training_curves.csv number 983040\n      git data/training_curves.json number 983040\n      git'
+  [trackD_scan_output] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log: 34 keys
+      number 983000 x7 | 'Round 30 F1 pre-read block check, block 983000-985999: PASS\nrefs searched: 63 (local heads and remote-trac'
+      number 983038 x2 | '-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode4-1-0.py number 983038\n      mac /Users/garfield007/personal_projects/balatro_rl/.'
+      number 983039 x2 | '-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode4-1-0.py number 983039\n      mac /Users/garfield007/personal_projects/balatro_rl/.'
+      ... 31 more in block_rescan_freeze.json
+  [trackD_scan_output] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/linux.json: 31 keys
+      number 983000 x4 | '{\n "host": "lostcase",\n "lo": 983000,\n "hi": 985999,\n "roots": {\n  "/home/lostcase/personal_proj'
+      number 983040 x134 | '-a9b3aca9a585fceaa/data/training_curves.csv",\n   "kind": "number",\n   "value": "983040",\n   "count": 120,\n   "context": "run01,974848,mean_blinds_'
+      number 983274 x4 | 've/round29/out/B19_treatment/finalized.json",\n   "kind": "number",\n   "value": "983274",\n   "count": 1,\n   "context": "18a6d4b33\\"\\n },\\n \\"ckpt/s'
+      ... 28 more in block_rescan_freeze.json
+  [trackD_scan_output] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/mac.json: 39 keys
+      number 983000 x1 | '{\n "host": "Mac.lan",\n "lo": 983000,\n "hi": 985999,\n "roots": {\n  "/Users/garfield007/personal_'
+      number 983038 x6 | 'packages/rich/_unicode_data/unicode4-1-0.py",\n   "kind": "number",\n   "value": "983038",\n   "count": 1,\n   "context": " 786431, 0),\\n        (8519'
+      number 983039 x6 | ',\\n        (851966, 851967, 0),\\n        (917502, 921599, 0),\\n        (983038, 983039, 0),\\n        (1048574, 1048575, 0),\\n        (111411"\n  },'
+      ... 36 more in block_rescan_freeze.json
+  [trackD_scan_output] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/probe_linux.json: 9 keys
+      offset 977010 x8 | '            # one copy\\\\n               dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=977010\\"\\n  },\\n  {\\n   \\"path\\": \\"/home/lostcase/personal_projects/balatro_rl/jobs/round28/run/tests/test_'
+      range 900000-999999 x8 | 'kD/jobs/round30_trackD/block_scan/linux.json",\n   "kind": "range",\n   "value": "900000-999999",\n   "count": 4,\n   "context": "st_port/shop26/stageC/facts'
+      range 916292-997577 x10 | 'kD/jobs/round30_trackD/block_scan/linux.json",\n   "kind": "range",\n   "value": "916292-997577",\n   "count": 6,\n   "context": "/stage0/deckvalue/out2/stee'
+      ... 6 more in block_rescan_freeze.json
+  [trackD_scan_output] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/probe_mac.json: 9 keys
+      offset 977010 x4 | ',            # one copy\\n               dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=977010"\n  },\n  {\n   "path": "/Users/garfield007/personal_projects/balatro_rl/jobs/round29/run/tests/test_rou'
+      range 900000-999999 x4 | 'st_port/shop26/stageC/facts/process_facts.md",\n   "kind": "range",\n   "value": "900000-999999",\n   "count": 1,\n   "context": "block) by design (`shop26_p'
+      range 916292-997577 x12 | '/stage0/deckvalue/out2/steel_chariot_a.jsonl",\n   "kind": "range",\n   "value": "916292-997577",\n   "count": 1,\n   "context": "46, 1064082, 610861, 122172'
+      ... 6 more in block_rescan_freeze.json
+
+HAND list (lines read by hand):
+  notes/decisions/handoff.md | 'Candidate block **983000-985999** unplayed and unreserved': Track D's PASS, in the handoff's 'Round 30 (DC) Stage F DONE' section (08:05 SGT)
+  notes/decisions/handoff.md | 'Stage B on offered deals of 983000-985999': the frozen DC plan's Stage B, in the handoff's current 'Round 30 (DC) plan FROZEN' section
+  notes/decisions/handoff.md | '**Freeze-time rescan** of 983000-985999': next step 1 of the current Round 30 section: this rescan
+  site/lab_notebook.html | 'printed the Ante 1 voucher of deal 983000': entry 69 (round30-dc-facts) disclosure: Track D's prototype read one F1 list cell early (trackD_log.tsv row 2)
+  site/lab_notebook.html | 'unplayed candidate deals 983000&ndash;985999': entry 69 (round30-dc-facts), Track D F1 summary: the voucher list of the unplayed block
+
+Track D keys not found now: 2
+  linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/scripts/round30_block_scan.py number 983000
+  linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/scripts/round30_block_scan.py number 985999
+
+DELTA SCAN: Linux list built 2026-11-23T02:19:43Z (ctime part about 02:31Z): worktree paths (same command as the main list) not in the 01:00:59Z list (107), plus files under the three Linux roots with mtime (13) or ctime (3 more) after the Linux scan start 01:01:05Z (find, .git pruned); 23 text files scanned. Mac: 0 files under the three Mac roots with mtime or ctime after the Mac scan start 01:31:26Z. Removed since the scan: jobs/round29 (Round 29 close-out; a removal adds no play).
+  files 23, errors 0, hits by class free_block_scan 1, offset_short 22, rescan_own_output 3050, round30_candidate 12, round30_shared_note 4
+  [free_block_scan] /home/lostcase/personal_projects/balatro_rl/notes/decisions/jackdaw_rust_upgrade_campaign.tsv
+  [offset_short] /home/lostcase/.t3/worktrees/balatro_rl/t3-e074621f-d0730a5cff2dcec0/jobs/round30_rescan/block_scan/linux.json
+  [offset_short] /home/lostcase/.t3/worktrees/balatro_rl/t3-e074621f-d0730a5cff2dcec0/jobs/round30_rescan/block_scan/mac.json
+  [rescan_own_output] /home/lostcase/.t3/worktrees/balatro_rl/t3-e074621f-d0730a5cff2dcec0/jobs/round30_rescan/block_scan/linux.json
+  [rescan_own_output] /home/lostcase/.t3/worktrees/balatro_rl/t3-e074621f-d0730a5cff2dcec0/jobs/round30_rescan/block_scan/mac.json
+  [round30_candidate] /home/lostcase/personal_projects/balatro_rl/notes/decisions/jackdaw_rust_upgrade_campaign.tsv
+  [round30_candidate] /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_A1_opus_r2.md
+  [round30_candidate] /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/amendment_A1.md
+  [round30_candidate] /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/build_brief.md
+  [round30_candidate] /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/build_report.md
+  [round30_candidate] /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/rescan_brief.md
+  [round30_shared_note] /home/lostcase/personal_projects/balatro_rl/notes/decisions/handoff.md
+  [round30_shared_note] /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/shop26/stageC_prereg.md
+
+LINE-LEVEL PASS: matching lines added since 2026-11-22T12:00:00Z: 75374; by class byte_count 2, free_block_scan 11, hand_listed 10, offset_short 208, round30_build_guard 10, round30_candidate 74019, round30_plan 26, round30_shared_note 28, step_count 13, trackD_scan_output 1047
+  disk linux: 240 hit files, 39 modified after cutoff, errors 33
+  disk mac: 290 hit files, 1 modified after cutoff, errors 39
+  [byte_count] linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B19_treatment/finalized.json: 1 lines
+      number:983274 | '  "bytes": 983274,'
+  [byte_count] mac /Users/garfield007/personal_projects/balatro_rl/archive/round29/out/B19_treatment/finalized.json: 1 lines
+      number:983274 | '  "bytes": 983274,'
+  [free_block_scan] git notes/decisions/rust_port/advisor/round29_verdict_opus_r1.md: 1 lines
+      range:980000-986999 | 'freeze-time rescan found no earlier game in 980000-986999 (campaign log line 996). The handoff reserves the block'
+  [free_block_scan] linux /home/lostcase/.t3/worktrees/balatro_rl/round29-d0b6d924b04f5652/notes/decisions/rust_port/advisor/round29_verdict_opus_r1.md: 1 lines
+      range:980000-986999 | 'freeze-time rescan found no earlier game in 980000-986999 (campaign log line 996). The handoff reserves the block'
+  [free_block_scan] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/jackdaw_rust_upgrade_campaign.tsv: 2 lines
+      range:980000-986999 | '2026-11-21T10:02:55Z\tplan\tRound 29 facts committed (ba38b1db1; Opus 5.5 high children): code_facts (LH v2 reads the exact draw pile; no candidate/scorer handles unknown cards; gate F keyed on blind key; no identity covers LH source), engine'
+      range:980000-986999 | '2026-11-21T11:03:36Z\tfreeze\tRound 29 plan FROZEN: rust_port/round29_plan.md sha256 e7e6a8366a5eb80230fd1530f5975476ce3a8a6c6b6081dea9fbca8ff115d82a (e6de6fa0b). Council r3: Opus AGREE (6 should-fix applied as text); Sol DISAGREE on one bloc'
+  [free_block_scan] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round29_verdict_opus_r1.md: 1 lines
+      range:980000-986999 | 'freeze-time rescan found no earlier game in 980000-986999 (campaign log line 996). The handoff reserves the block'
+  [free_block_scan] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round29/facts/data_facts.md: 2 lines
+      range:980000-986999 | '**Other free blocks of 3,000 or more:** 953000-959999 and 980000-986999 (7,000 each, no guard). The local `origin/*`'
+      range:980000-986999 | "| **980000-986999** | **7,000** | **free** | none; text has only the endpoints in Round 28's facts |"
+  [free_block_scan] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round29/facts/data_facts.out: 1 lines
+      range:980000-986999 | '    980000-986999 (7000 deals): numbers in text [980000, 980999, 982000, 982999, 986000, 986999]'
+  [free_block_scan] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round29/facts/data_facts.py: 1 lines
+      range:980000-986999 | '    cands = [(976200, 976219), (977000, 979999), (953000, 959999), (980000, 986999), (965250, 965999),'
+  [free_block_scan] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/shop26/stageC/facts/process_facts.md: 2 lines
+      range:900000-999999 | 'Blocks reserved or spent by others in 900000-999999 (sources: handoff, campaign log, `round28/facts/data_facts.md:218-262`, `round29/facts/data_facts.md:265-310`):'
+      range:980000-986999,range:982500-986999 | 'Unseen and unguarded at present (for any further need): 944000-949999, 951800-951999, 953000-959999, 961250-961999, 965250-965999, 968060-969999, 974000-974999, 976100-976199, 982500-986999 (Round 29 facts list 980000-986999 as free before '
+  [hand_listed] git notes/decisions/handoff.md: 3 lines
+      number:983000,number:985999 | '  PASS. Candidate block **983000-985999** unplayed and unreserved (recorded unreserved; the DC plan reserves it at its'
+      number:983000,number:985999 | '  council region N <= 2,440 and T <= 30 h, else stop; Stage B on offered deals of 983000-985999 (F1 list screen, 1-in-40'
+      number:983000,number:985999 | '1. **Freeze-time rescan** of 983000-985999 with the Track D method on both machines (plan 8.1), logged before any Round'
+  [hand_listed] git site/lab_notebook.html: 2 lines
+      number:983000 | '  <ul><li><b>A prototype read one candidate cell early.</b> Before the block check was committed, a prototype printed the Ante 1 voucher of deal 983000 (Blank). No other candidate cell was generated before the commit, and the block choice i'
+      number:983000,number:985999 | "  <ul><li><b>F1, the voucher list.</b> For each deal, the voucher each ante's shop offers when the player redeems none, built two independent ways: by stepping jackdaw with no agent, and by a replica of the game's random draws from the seed"
+  [hand_listed] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/handoff.md: 3 lines
+      number:983000,number:985999 | '  PASS. Candidate block **983000-985999** unplayed and unreserved (recorded unreserved; the DC plan reserves it at its'
+      number:983000,number:985999 | '  council region N <= 2,440 and T <= 30 h, else stop; Stage B on offered deals of 983000-985999 (F1 list screen, 1-in-40'
+      number:983000,number:985999 | '1. **Freeze-time rescan** of 983000-985999 with the Track D method on both machines (plan 8.1), logged before any Round'
+  [hand_listed] linux /home/lostcase/personal_projects/balatro_rl/site/lab_notebook.html: 2 lines
+      number:983000 | '  <ul><li><b>A prototype read one candidate cell early.</b> Before the block check was committed, a prototype printed the Ante 1 voucher of deal 983000 (Blank). No other candidate cell was generated before the commit, and the block choice i'
+      number:983000,number:985999 | "  <ul><li><b>F1, the voucher list.</b> For each deal, the voucher each ante's shop offers when the player redeems none, built two independent ways: by stepping jackdaw with no agent, and by a replica of the game's random draws from the seed"
+  [offset_short] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/linux.json: 63 lines
+      offset:976200 | '   "context": "                 # Stage 1b after identity-1a\\n          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha2'
+      offset:976200 | '   "context": "                 # Stage 1b after identity-1a\\n          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha2'
+      offset:976200 | '   "context": "                 # Stage 1b after identity-1a\\n          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha2'
+      offset:963020 | '   "context": "          # smoke 2 after smoke 1\\n          dict(arms=[TREAT], agents=[AGENT2], seed_offset=963020, seeds=40, **rc_(r_s1)),   # the supplement\\n          dict(arms=[CTRL], **p1, **rc_(r_s2)),                                #'
+      offset:963020 | '   "context": "          # smoke 2 after smoke 1\\n          dict(arms=[TREAT], agents=[AGENT2], seed_offset=963020, seeds=40, **rc_(r_s1)),   # the supplement\\n          dict(arms=[CTRL], **p1, **rc_(r_s2)),                                #'
+      ... 58 more in block_rescan_freeze.json
+  [offset_short] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/mac.json: 58 lines
+      offset:976200 | '   "context": "                 # Stage 1b after identity-1a\\n          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha2'
+      offset:976200 | '   "context": "                 # Stage 1b after identity-1a\\n          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha2'
+      offset:963020 | '   "context": "          # smoke 2 after smoke 1\\n          dict(arms=[TREAT], agents=[AGENT2], seed_offset=963020, seeds=40, **rc_(r_s1)),   # the supplement\\n          dict(arms=[CTRL], **p1, **rc_(r_s2)),                                #'
+      offset:963020 | '   "context": "          # smoke 2 after smoke 1\\n          dict(arms=[TREAT], agents=[AGENT2], seed_offset=963020, seeds=40, **rc_(r_s1)),   # the supplement\\n          dict(arms=[CTRL], **p1, **rc_(r_s2)),                                #'
+      offset:970000 | '   "context": "    $PE scripts/rust_shop_panel.py --aov-production --agents $A --arms AO AOV --seed-offset 970000 --seeds 1000 \\\\\\n        --workers $W --chunks $K --out $R >> $R.log 2>&1; rc=$?\\n  else\\n    $PE scripts/rust_shop_panel.py -'
+      ... 53 more in block_rescan_freeze.json
+  [offset_short] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/probe_linux.json: 49 lines
+      offset:976200 | '   "context": "                 # Stage 1b after identity-1a\\n          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha2'
+      offset:976200 | '   "context": "                 # Stage 1b after identity-1a\\n          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha2'
+      offset:976200 | '   "context": "                 # Stage 1b after identity-1a\\n          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha2'
+      offset:976200 | '   "context": "                # Stage 1b after identity-1a\\\\n          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt\\\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha'
+      offset:976200 | '   "context": "                # Stage 1b after identity-1a\\\\n          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt\\\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha'
+      ... 44 more in block_rescan_freeze.json
+  [offset_short] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/probe_mac.json: 36 lines
+      offset:976200 | '   "context": "                 # Stage 1b after identity-1a\\n          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha2'
+      offset:976200 | '   "context": "                 # Stage 1b after identity-1a\\n          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha2'
+      offset:970000 | '   "context": "    $PE scripts/rust_shop_panel.py --aov-production --agents $A --arms AO AOV --seed-offset 970000 --seeds 1000 \\\\\\n        --workers $W --chunks $K --out $R >> $R.log 2>&1; rc=$?\\n  else\\n    $PE scripts/rust_shop_panel.py -'
+      offset:970000 | '   "context": "    $PE scripts/rust_shop_panel.py --aov-production --agents $A --arms AO AOV --seed-offset 970000 --seeds 1000 \\\\\\n        --workers $W --chunks $K --out $R >> $R.log 2>&1; rc=$?\\n  else\\n    $PE scripts/rust_shop_panel.py -'
+      offset:970000 | '   "context": "    $PE scripts/rust_shop_panel.py --aov-production --agents $A --arms AO AOV --seed-offset 970000 --seeds 1000 \\\\\\n        --workers $W --chunks $K --out $R >> $R.log 2>&1; rc=$?\\n  else\\n    $PE scripts/rust_shop_panel.py -'
+      offset:970000 | '   "context": "    $PE scripts/rust_shop_panel.py --aov-production --agents $A --arms AO AOV --seed-offset 970000 --seeds 1000 \\\\\\n        --workers $W --chunks $K --out $R >> $R.log 2>&1; rc=$?\\n  else\\n    $PE scripts/rust_shop_panel.py -'
+      offset:970000 | '   "context": "    $PE scripts/rust_shop_panel.py --aov-production --agents $A --arms AO AOV --seed-offset 970000 --seeds 1000 \\\\\\n        --workers $W --chunks $K --out $R >> $R.log 2>&1; rc=$?\\n  else\\n    $PE scripts/rust_shop_panel.py -'
+      offset:970000 | '   "context": "    $PE scripts/rust_shop_panel.py --aov-production --agents $A --arms AO AOV --seed-offset 970000 --seeds 1000 \\\\\\n        --workers $W --chunks $K --out $R >> $R.log 2>&1; rc=$?\\n  else\\n    $PE scripts/rust_shop_panel.py -'
+      offset:978950 | '   "context": "   # a measured control chunk\\n          dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=978950, seeds=50, **rc_(r_st2)),\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(ex), list_sha256=sex, **rc_(r_chunk))]\\n    sm'
+      offset:978950 | '   "context": "   # a measured control chunk\\n          dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=978950, seeds=50, **rc_(r_st2)),\\n          dict(arms=[TREAT], **p2, lh_deal_list=str(ex), list_sha256=sex, **rc_(r_chunk))]\\n    sm'
+      offset:968000 | '   "context": "  --agents shop13c_s1+ov2 --arms LH2RRAOa4 LH2RR78AOa4 --round27-production I --seed-offset 968000 --seeds 20 \\\\\\n  --workers 8 --out $HOME/personal_projects/balatro_rl/jobs/round27/out/identity_linux --round27-head $H --fres'
+      offset:977000,offset:977010 | '   "context": "),            # one copy\\n               dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=977010, seeds=50, **rc_(r_st2)),\\n               dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=977000, seeds=100, **rc_(r_st2)'
+      offset:977000,offset:977010 | '   "context": "),            # one copy\\n               dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=977010, seeds=50, **rc_(r_st2)),\\n               dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=977000, seeds=100, **rc_(r_st2)'
+      offset:977000,offset:977001,offset:977010 | '   "context": "TRL], **p2, **exp3, **rc_(r_st2_other)),\\n               dict(arms=[CTRL], **p2, seed_offset=977001, seeds=49, **rc_(r_st2)),            # one copy, misaligned\\n               dict(arms=[CTRL], **p2, seed_offset=977000, seeds'
+      offset:977000,offset:977001,offset:977010 | '   "context": "TRL], **p2, **exp3, **rc_(r_st2_other)),\\n               dict(arms=[CTRL], **p2, seed_offset=977001, seeds=49, **rc_(r_st2)),            # one copy, misaligned\\n               dict(arms=[CTRL], **p2, seed_offset=977000, seeds'
+      offset:975000 | '   "context": "W/old && /usr/bin/time -p $P scripts/rust_shop_panel.py --agents $A --arms AO --seed-offset 975000 --seeds 30 \\\\\\n      --workers 3 --out $W/old_ao) > $W/old_ao.log 2>&1 || stop \\"old-tree AO ($W/old_ao.log)\\"\\nfi\\nst \\"old-t'
+      offset:975000 | '   "context": "W/old && /usr/bin/time -p $P scripts/rust_shop_panel.py --agents $A --arms AO --seed-offset 975000 --seeds 30 \\\\\\n      --workers 3 --out $W/old_ao) > $W/old_ao.log 2>&1 || stop \\"old-tree AO ($W/old_ao.log)\\"\\nfi\\nst \\"old-t'
+      offset:975000 | '   "context": "W/old && /usr/bin/time -p $P scripts/rust_shop_panel.py --agents $A --arms AO --seed-offset 975000 --seeds 30 \\\\\\n      --workers 3 --out $W/old_ao) > $W/old_ao.log 2>&1 || stop \\"old-tree AO ($W/old_ao.log)\\"\\nfi\\nst \\"old-t'
+      offset:975000 | '   "context": "W/old && /usr/bin/time -p $P scripts/rust_shop_panel.py --agents $A --arms AO --seed-offset 975000 --seeds 30 \\\\\\n      --workers 3 --out $W/old_ao) > $W/old_ao.log 2>&1 || stop \\"old-tree AO ($W/old_ao.log)\\"\\nfi\\nst \\"old-t'
+      offset:975000 | '   "context": "W/old && /usr/bin/time -p $P scripts/rust_shop_panel.py --agents $A --arms AO --seed-offset 975000 --seeds 30 \\\\\\n      --workers 3 --out $W/old_ao) > $W/old_ao.log 2>&1 || stop \\"old-tree AO ($W/old_ao.log)\\"\\nfi\\nst \\"old-t'
+      offset:975000 | '   "context": "W/old && /usr/bin/time -p $P scripts/rust_shop_panel.py --agents $A --arms AO --seed-offset 975000 --seeds 30 \\\\\\n      --workers 3 --out $W/old_ao) > $W/old_ao.log 2>&1 || stop \\"old-tree AO ($W/old_ao.log)\\"\\nfi\\nst \\"old-t'
+      offset:977000 | '   "context": "\\"2\\", round28_sizing=str(sz), sizing_sha256=ssz)\\n    exp3 = dict(agents=AGENTS3, seed_offset=977000, seeds=50)\\n\\n    def run(machine=\\"mac\\", **kw):\\n        clear_env(monkeypatch)\\n        monkeypatch.setattr(rsp, \\"round'
+      offset:977000 | '   "context": "\\"2\\", round28_sizing=str(sz), sizing_sha256=ssz)\\n    exp3 = dict(agents=AGENTS3, seed_offset=977000, seeds=50)\\n\\n    def run(machine=\\"mac\\", **kw):\\n        clear_env(monkeypatch)\\n        monkeypatch.setattr(rsp, \\"round'
+      offset:968000 | '   "context": "c --agents shop13c_s1+ov2 --arms LH2RRAOa4 LH2RR78AOa4 --round27-production I --seed-offset 968000 \\\\\\n  --seeds 20 --workers 12 --out $O/identity_mac --round27-head $H $F3\\ntouch $O/identity_mac_DONE; st \\"identity_mac DONE\\'
+      offset:968000 | '   "context": "c --agents shop13c_s1+ov2 --arms LH2RRAOa4 LH2RR78AOa4 --round27-production I --seed-offset 968000 \\\\\\n  --seeds 20 --workers 12 --out $O/identity_mac --round27-head $H $F3\\ntouch $O/identity_mac_DONE; st \\"identity_mac DONE\\'
+      offset:968000 | '   "context": "c --agents shop13c_s1+ov2 --arms LH2RRAOa4 LH2RR78AOa4 --round27-production I --seed-offset 968000 \\\\\\n  --seeds 20 --workers 12 --out $O/identity_mac --round27-head $H $F3\\ntouch $O/identity_mac_DONE; st \\"identity_mac DONE\\'
+      offset:977000 | '   "context": "ole aligned {ROUND28_N_STEP}-deal chunk \\"\\n                                 f\\"(--seed-offset 977000 + 50 i, --seeds 50) on all three copies {ROUND28_AGENTS}\\")\\n            if b1:                                     # Sol r'
+      offset:977000 | '   "context": "ole aligned {ROUND28_N_STEP}-deal chunk \\"\\n                                 f\\"(--seed-offset 977000 + 50 i, --seeds 50) on all three copies {ROUND28_AGENTS}\\")\\n            if b1:                                     # Sol r'
+      offset:970000 | '   "context": "t)\\"\\nrm -rf $W/refused\\nif $P scripts/rust_shop_panel.py --agents $A --arms AOV --seed-offset 970000 --seeds 1 --workers 1 --out $W/refused \\\\\\n    > $W/refused.log 2>&1; then\\n  stop \\"deal 970000 was not refused\\"\\nfi\\ngre'
+      offset:970000 | '   "context": "t)\\"\\nrm -rf $W/refused\\nif $P scripts/rust_shop_panel.py --agents $A --arms AOV --seed-offset 970000 --seeds 1 --workers 1 --out $W/refused \\\\\\n    > $W/refused.log 2>&1; then\\n  stop \\"deal 970000 was not refused\\"\\nfi\\ngre'
+      offset:970000 | '   "context": "t)\\"\\nrm -rf $W/refused\\nif $P scripts/rust_shop_panel.py --agents $A --arms AOV --seed-offset 970000 --seeds 1 --workers 1 --out $W/refused \\\\\\n    > $W/refused.log 2>&1; then\\n  stop \\"deal 970000 was not refused\\"\\nfi\\ngre'
+      offset:970000 | '   "context": "t)\\"\\nrm -rf $W/refused\\nif $P scripts/rust_shop_panel.py --agents $A --arms AOV --seed-offset 970000 --seeds 1 --workers 1 --out $W/refused \\\\\\n    > $W/refused.log 2>&1; then\\n  stop \\"deal 970000 was not refused\\"\\nfi\\ngre'
+      offset:970000 | '   "context": "t)\\"\\nrm -rf $W/refused\\nif $P scripts/rust_shop_panel.py --agents $A --arms AOV --seed-offset 970000 --seeds 1 --workers 1 --out $W/refused \\\\\\n    > $W/refused.log 2>&1; then\\n  stop \\"deal 970000 was not refused\\"\\nfi\\ngre'
+      offset:970000 | '   "context": "t)\\"\\nrm -rf $W/refused\\nif $P scripts/rust_shop_panel.py --agents $A --arms AOV --seed-offset 970000 --seeds 1 --workers 1 --out $W/refused \\\\\\n    > $W/refused.log 2>&1; then\\n  stop \\"deal 970000 was not refused\\"\\nfi\\ngre'
+      offset:977000 | '   "context": "unk. The panel admits a measured control only as one whole\\n   aligned chunk (`--seed-offset 977000 + 50 i --seeds 50`) on all three copies, a B1 launch only on a committed list\\n   inside one aligned chunk, one arm per launc'
+      offset:977000 | '   "context": "unk. The panel admits a measured control only as one whole\\n   aligned chunk (`--seed-offset 977000 + 50 i --seeds 50`) on all three copies, a B1 launch only on a committed list\\n   inside one aligned chunk, one arm per launc'
+  [offset_short] linux /home/lostcase/personal_projects/balatro_rl/scripts/rust_shop_panel.py: 1 lines
+      offset:977000 | '                                 f"(--seed-offset 977000 + 50 i, --seeds 50) on all three copies {ROUND28_AGENTS}")'
+  [offset_short] linux /home/lostcase/personal_projects/balatro_rl/site/lab_notebook.html: 1 lines
+      offset:963100 | '    --arms RAO RRAO --seed-offset 963100 --seeds 150 --workers 12 --chunks 4 --out jobs/shop25/out/stageA_mac_r2'
+  [round30_build_guard] git scripts/boss_list.py: 3 lines
+      number:983000,number:985999 | '    """The Round 30 boss list of `deal`: the committed, pinned 983000-985999 list (round30_plan.md section 6) for that'
+      number:983000,number:985999 | 'ROUND30_LIST = ROOT / "notes" / "decisions" / "rust_port" / "round30" / "boss_list_983000_985999.tsv"'
+      number:983000,number:985999 | 'ROUND30_RANGE = (983000, 985999)'
+  [round30_build_guard] git scripts/rust_scripted_shop.py: 3 lines
+      number:983000,number:985999 | '    983000-985999 or the held 953000-955999, only inside the verified Round 30 admission (those ranges under route B'
+      number:983000,number:985999 | '# - B: 983000-985999 (reserved for Round 30), LHF2RR78AOa4 and LHF2RR78DCAOa4 only; every arm refused there without it.'
+      number:983000,number:985999 | 'ROUND30_RESERVED = (983000, 985999)'
+  [round30_build_guard] git scripts/rust_shop_panel.py: 4 lines
+      number:983000 | '            raise SystemExit(f"Round 30: schedule row {i} is not chunk {i} in block 983000|953000 on mac|linux")'
+      number:983000 | '        if int(c) != i or m not in ("mac", "linux") or b not in ("983000", "953000"):'
+      number:983000 | '    if sum(len(r["offered"]) for r in rows) != n_off or (not two and any(r["block"] != 983000 for r in rows)):'
+      number:983000,number:985999 | 'ROUND30_BLOCK_OFFERED = 1220                            # offered deals of 983000-985999 on the F1 list (8.1)'
+  [round30_candidate] git notes/decisions/jackdaw_rust_upgrade_campaign.tsv: 2 lines
+      number:983000,number:985999 | '2026-11-22T21:33:45Z\tplan\tRound 30 Stage F plan council r1: Sol DISAGREE (S1 fixed candidate block and pass/fail for every validity check; S2 scripted-only reroll path and obs v2 assertions the schema can meet; S3 one F4 world, purchase tim'
+      number:983000,number:985999 | '2026-11-23T00:03:14Z\thandoff\tRound 30 hand-off mid-experiment (protocol step 8, the thread\'s context grew long): next thread "Round 30 (DC): Stage A plan and build" (mcp:0eb562f1-bc13-44d9-a6d7-e30336228e9a, Opus 5.5 high, root workspace) l'
+  [round30_candidate] git notes/decisions/rust_port/advisor/round30_A1_opus_r2.md: 1 lines
+      number:983000,number:985999 | '   988006, never 983000-985999 or 953000-955999" sits inside D1. D2\'s panel-stack fixtures and D5\'s step-599 fixture'
+  [round30_candidate] git notes/decisions/rust_port/advisor/round30_factsplan_opus_r2.md: 1 lines
+      number:983000,number:985999 | '| S1 | Fixed block 983000-985999 with a pre-read check and a fallback. Engine and replica must agree on every cell. Every recorded visit is checked. Each check passes or fails. A share below 25% stops F1. | Resolved (should-fix 1) |'
+  [round30_candidate] git notes/decisions/rust_port/advisor/round30_lever_opus_r1.md: 1 lines
+      number:983000,range:980000-986999 | '  Candidates to verify at freeze: 983000-986999 (the campaign log records a seed_offset scan of 980000-986999), or'
+  [round30_candidate] git notes/decisions/rust_port/advisor/round30_plan_opus_r1.md: 3 lines
+      number:983000,number:985999 | '    983000-985999, and for any second block. Add it to the build list in 11.'
+      number:983000,number:985999 | '  (i) N_off <= 1,200: Stage B plays the first N_off offered deals of 983000-985999.'
+      number:983000,number:985999 | '  (ii) N_off > 1,200: Stage B plays all 1,220 offered deals of 983000-985999, then the first N_off - 1,220 offered'
+  [round30_candidate] git notes/decisions/rust_port/advisor/round30_plan_opus_r2.md: 1 lines
+      number:983000,number:985999 | "   983000-985999. The amendment's rescan fails closed either way."
+  [round30_candidate] git notes/decisions/rust_port/advisor/round30_plan_opus_r3.md: 2 lines
+      number:983000,number:985999 | '   still confirm both, 983000-985999 reserved and 953000-955999 held, because shop26 has not frozen yet.'
+      number:983000,number:985999 | "  It says that Round 30 holds 983000-985999, 953000-955999 and 988006 and that Stage C avoids them. shop26's block"
+  [round30_candidate] git notes/decisions/rust_port/advisor/round30_plan_sol_r3.md: 1 lines
+      number:983000,number:985999 | '[F1 list](../round30/facts/voucher_list_983000_985999.tsv)'
+  [round30_candidate] git notes/decisions/rust_port/round30/amendment_A1.md: 2 lines
+      number:983000,number:985999 | '  only spent deals 980000-980999 and probe deal 988006, never 983000-985999 or 953000-955999); D2 (Sol A1 r1 B1, verbatim): "In the bare engine, require a refusal and identical state hash outside blind'
+      number:983000,number:985999 | '980000-980999 and probe deal 988006, never 983000-985999 or 953000-955999) covers every Round 30 test, not only D1.'
+  [round30_candidate] git notes/decisions/rust_port/round30/block_rescan_freeze.py: 8 lines
+      number:983000,number:985999 | '    ("notes/decisions/handoff.md", "**Freeze-time rescan** of 983000-985999"):'
+      number:983000,number:985999 | '    ("notes/decisions/handoff.md", "Candidate block **983000-985999** unplayed and unreserved"):'
+      number:983000,number:985999 | '    ("notes/decisions/handoff.md", "Stage B on offered deals of 983000-985999"):'
+      number:983000 | '    ("site/lab_notebook.html", "printed the Ante 1 voucher of deal 983000"):'
+      number:983000,number:985999 | '    ("site/lab_notebook.html", "unplayed candidate deals 983000&ndash;985999"):'
+      number:983000,number:985999 | '"""Round 30 freeze-time rescan of 983000-985999 (round30_plan.md v4 section 8.1; rescan_brief.md).'
+      number:983000,number:985999 | '@extra("round30_plan", "the frozen Round 30 DC plan (round30_plan.md v4), which reserves 983000-985999 for Round 30\'s "'
+      number:983000,number:985999 | 'LO, HI = 983000, 985999'
+  [round30_candidate] git notes/decisions/rust_port/round30/boss_list_983000_985999.tsv: 24000 lines
+      number:983000 | '983000\t1\tbl_window\t0'
+      number:983000 | '983000\t2\tbl_mark\t1'
+      number:983000 | '983000\t3\tbl_goad\t0'
+      number:983000 | '983000\t4\tbl_club\t0'
+      number:983000 | '983000\t5\tbl_fish\t1'
+      ... 23995 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/build_brief.md: 4 lines
+      number:983000,number:985999 | '   `ROUND30_ARMS`, `ROUND30_ROUTE_ARMS`, `ROUND30_RESERVED = (983000, 985999)`, the held 953000-955999 (rejects all'
+      number:983000,number:985999 | '  **Never play any game on 983000-985999 or 953000-955999.**'
+      number:983000,number:985999 | '- No training, no reward term, no panel or verdict game, nothing on 983000-985999 or 953000-955999.'
+      number:983000,number:985999 | '5. `scripts/boss_list.py`: verified substitutions (section 6); the no-play boss list for 983000-985999.'
+  [round30_candidate] git notes/decisions/rust_port/round30/build_brief_trackD.md: 1 lines
+      number:983000,number:985999 | '1. **Pre-read block check** (plan F1 "Blocks"): confirm 983000-985999 is unplayed and unreserved on both machines'
+  [round30_candidate] git notes/decisions/rust_port/round30/build_report.md: 2 lines
+      number:983000,number:985999 | "983000-985999 or 953000-955999, nothing was trained, and nothing outside this branch's new files was written or"
+      number:983000,number:985999 | '983000-985999), 6 (finalization), 7 (checker), 8 except D1-D5, and 9 (committed inputs). None was started.'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/block_check.json: 39 lines
+      range:900000-999999 | '   "value": "900000-999999",'
+      range:916292-997577 | '   "value": "916292-997577",'
+      range:933239-996296 | '   "value": "933239-996296",'
+      range:942697-991041 | '   "value": "942697-991041",'
+      range:954783-991041 | '   "value": "954783-991041",'
+      range:957673-989596 | '   "value": "957673-989596",'
+      range:971073-994194 | '   "value": "971073-994194",'
+      range:971073-996296 | '   "value": "971073-996296",'
+      range:980000-986999 | '   "value": "980000-986999",'
+      range:982500-986999 | '   "value": "982500-986999",'
+      number:983000 | '   "value": "983000",'
+      number:983038 | '   "value": "983038",'
+      number:983039 | '   "value": "983039",'
+      number:983040 | '   "value": "983040",'
+      number:983274 | '   "value": "983274",'
+      number:983412 | '   "value": "983412",'
+      number:983528 | '   "value": "983528",'
+      number:983584 | '   "value": "983584",'
+      number:983600 | '   "value": "983600",'
+      number:983684 | '   "value": "983684",'
+      number:983927 | '   "value": "983927",'
+      number:984312 | '   "value": "984312",'
+      number:984375 | '   "value": "984375",'
+      number:984622 | '   "value": "984622",'
+      number:984728 | '   "value": "984728",'
+      number:984852 | '   "value": "984852",'
+      number:985000 | '   "value": "985000",'
+      number:985050 | '   "value": "985050",'
+      number:985088 | '   "value": "985088",'
+      number:985209 | '   "value": "985209",'
+      number:985261 | '   "value": "985261",'
+      number:985278 | '   "value": "985278",'
+      number:985353 | '   "value": "985353",'
+      number:985655 | '   "value": "985655",'
+      number:985657 | '   "value": "985657",'
+      number:985883 | '   "value": "985883",'
+      number:985950 | '   "value": "985950",'
+      number:985999 | '   "value": "985999",'
+      number:983000,number:985999 | ' "block": "983000-985999",'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/block_check.out: 72 lines
+      number:983040 | '      git data/training_curves.csv number 983040'
+      number:983040 | '      git data/training_curves.json number 983040'
+      number:983040 | '      git logs/ft01_s1.log number 983040'
+      number:983040 | '      git logs/ft01_s2.log number 983040'
+      number:983040 | '      git logs/ft01_s3.log number 983040'
+      ... 67 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/block_rescan_freeze.json: 713 lines
+      range:900000-999999 | '     "900000-999999"'
+      range:916292-997577 | '     "916292-997577"'
+      range:933239-996296 | '     "933239-996296"'
+      range:942697-991041 | '     "942697-991041"'
+      range:954783-991041 | '     "954783-991041"'
+      ... 708 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/block_rescan_freeze.md: 13 lines
+      number:983000,number:985999 | '  exist. The refs scan read their heads after a fresh `git fetch`. A1 keeps 983000-985999 reserved for Round 30.'
+      number:983000,number:985999 | '# Round 30 freeze-time rescan of 983000-985999: PASS'
+      number:983000,number:985999 | '- `handoff.md` "**Freeze-time rescan** of 983000-985999": next step 1 of that section, which is this rescan.'
+      number:983000,number:985999 | '- `handoff.md` "Candidate block **983000-985999** unplayed and unreserved": Track D\'s PASS, in the 08:05 SGT'
+      number:983000,number:985999 | '- `handoff.md` "Stage B on offered deals of 983000-985999": the current "Round 30 (DC) plan FROZEN" section.'
+      number:983000 | '- `lab_notebook.html` "printed the Ante 1 voucher of deal 983000": entry 69 (`round30-dc-facts`) disclosure of'
+      number:983000,number:985999 | '- `lab_notebook.html` "unplayed candidate deals 983000&ndash;985999": entry 69\'s F1 summary.'
+      number:983000,number:985999 | '983000-985999 is still unplayed. Round 30 is the only round that reserves it. No game has run on a deal in the block.'
+      number:983000,number:985999 | 'Two keys dropped out. They are `round30-trackD/scripts/round30_block_scan.py` numbers 983000 and 985999. That file was'
+      number:983000,number:985999 | 'Within `round30_candidate`, the F1 voucher list `voucher_list_983000_985999.tsv` accounts for 6,004 keys and 48,000'
+      number:983001 | '`test_round30.py` calls `check_deal(983001, ...)`, which is the permission check, and its fixtures use only'
+      number:983000 | "| `offset_short` (Track D) | 36 | 208 | seed offsets ending before 983000. Almost all are quoted inside Track D's scan outputs; the rest are 2 lines in the home checkout's updated `rust_shop_panel.py` and lab notebook |"
+      number:983000,number:985999 | "| `round30_build_guard` (new) | 4 | 7 | the Round 30 build's code reservation on `t3/round30-shop-build` only: `ROUND30_RESERVED = (983000, 985999)`, the Stage B schedule check and `ROUND30_BLOCK_OFFERED`. `check_deal` refuses deals; it pla"
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/block_rescan_freeze.out: 468 lines
+      number:983040 | '      git data/training_curves.csv number 983040'
+      number:983040 | '      git data/training_curves.json number 983040'
+      number:983040 | '      git logs/ft01_s1.log number 983040'
+      number:983040 | '      git logs/ft01_s2.log number 983040'
+      number:983040 | '      git logs/ft01_s3.log number 983040'
+      ... 463 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/f1.json: 1 lines
+      number:983000,number:985999 | '  "block": "983000-985999",'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/f2_probe_deal_check.json: 9 lines
+      range:900000-999999 | '   "900000-999999 notes/decisions/rust_port/shop26/stageC/facts/process_facts.md",'
+      range:900000-999999 | '   "900000-999999 shop26 stageC process_facts search space",'
+      range:916292-997577 | '   "916292-997577 deckvalue score list",'
+      range:933239-996296 | '   "933239-996296 deckvalue score list",'
+      range:942697-991041 | '   "942697-991041 deckvalue score list",'
+      range:954783-991041 | '   "954783-991041 deckvalue score list",'
+      range:957673-989596 | '   "957673-989596 deckvalue score list",'
+      range:971073-994194 | '   "971073-994194 deckvalue score list",'
+      range:971073-996296 | '   "971073-996296 deckvalue score list"'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/trackD.json: 1 lines
+      number:983000,number:985999 | '   "block": "983000-985999",'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/trackD.md: 9 lines
+      number:983000 | '   printed the Ante 1 no-play voucher of candidate deal 983000 (v_blank) and ran the engine method on validation deal'
+      number:985999 | '--hi 985999 --linux ... --mac ...`. Output: `block_check.out`, `block_check.json`.'
+      number:983000,number:985999 | '983000-985999 --shop19 jobs/round30_trackD/shop19_full2`; output `f1.json`):'
+      number:983000 | 'Command: `scripts/round30_block_scan.py` on each machine, then `python scripts/round30_block_check.py --lo 983000'
+      number:983000,number:985999 | 'Each file was searched for any 6-digit number in 983000-985999, any written range overlapping the block, any seed'
+      number:983000,number:985999 | 'Lists: `voucher_list_932000_932299.tsv`, `voucher_list_980000_980999.tsv`, `voucher_list_983000_985999.tsv`'
+      range:900000-999999 | 'search-space line "900000-999999". Its own no-play list'
+      number:983000,range:980000-986999 | 'unseen-block lists that name 980000-986999 as free (44), seed offsets whose game count ends before 983000 (281),'
+      number:983000,number:985999 | '| Pre-read block check, 983000-985999 | 0 unexplained hits, 0 unresolved files | unplayed, unreserved | PASS |'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/trackD_log.tsv: 2 lines
+      number:983000 | "2026-11-22T22:00Z (about; 06:00 SGT)\tdeviation\tBefore the block check was committed, a prototype printed the Ante 1 no-play voucher of candidate deal 983000 (v_blank, not Director's Cut) and ran the engine method on validation deal 932000 ("
+      number:983000,number:985999 | '2026-11-22T23:05Z (07:05 SGT, commit b978ea0ff)\tblock check\t983000-985999 PASS: refs (63), Linux and Mac scans; 0 unexplained hits; 2 truncated Mac gzip files resolved (deals 791001, 790711, 0 block numbers in their readable prefixes)\tfacts'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/voucher_list_983000_985999.json: 1 lines
+      number:983000,number:985999 | ' "deals": "983000-985999",'
+  [round30_candidate] git notes/decisions/rust_port/round30/facts/voucher_list_983000_985999.tsv: 24000 lines
+      number:983000 | '983000\t1\tv_blank\tv_blank\t1'
+      number:983000 | '983000\t2\tv_hieroglyph\tv_hieroglyph\t1'
+      number:983000 | '983000\t3\tv_tarot_merchant\tv_tarot_merchant\t1'
+      number:983000 | '983000\t4\tv_hone\tv_hone\t1'
+      number:983000 | '983000\t5\tv_directors_cut\tv_directors_cut\t1'
+      ... 23995 more in block_rescan_freeze.json
+  [round30_candidate] git notes/decisions/rust_port/round30/facts_plan.md: 2 lines
+      number:983000,number:985999 | '  **candidate block 983000-985999** (3,000 deals). Before F1 runs, a pre-read check confirms (c) is unplayed: no'
+      number:983000,number:985999 | '- F1: fixed candidate block 983000-985999 with a pre-read unplayed check and a fallback (Sol S1); validation block'
+  [round30_candidate] git notes/decisions/rust_port/round30/rescan_brief.md: 3 lines
+      number:983000,number:985999 | '# Round 30 freeze-time rescan brief: 983000-985999 (plan section 8.1)'
+      number:983000,number:985999 | 'Any hit that shows a game played on, or another round reserving, a deal in 983000-985999 is a FAIL: stop and report.'
+      number:983000,number:985999 | 'block check for **983000-985999** exactly as Track D did, on both machines, and report whether the block is still'
+  [round30_candidate] git scripts/round30_block_check.py: 2 lines
+      number:983000,number:985999 | '    python scripts/round30_block_check.py --lo 983000 --hi 985999 --linux JSON --mac JSON'
+      number:983000,number:985999 | '    return bool(R30.search(h["path"])) or ("candidate block 983000-985999" in h["context"] and'
+  [round30_candidate] git scripts/round30_block_scan.py: 1 lines
+      number:983000,number:985999 | '    python3 round30_block_scan.py --lo 983000 --hi 985999 ROOT... [--files-from LIST]'
+  [round30_candidate] git scripts/round30_check.py: 3 lines
+      number:983000,number:985999 | '    """The no-play boss list\'s Ante `ante` entry of deal `d` (the committed list for 983000-985999, else computed)."""'
+      number:983000,number:985999 | '    """The scheduled offered deals and screen deals per block (8.2, 8.3): the first N_off offered deals of 983000-985999,'
+      number:983000,number:985999 | 'F1_B = R30 / "facts" / "voucher_list_983000_985999.tsv"'
+  [round30_candidate] git scripts/round30_f1_validity.py: 1 lines
+      number:983000,number:985999 | '    python scripts/round30_f1_validity.py --lists DIR --candidate 983000-985999 --shop19 DIR'
+  [round30_candidate] git tests/test_round30.py: 10 lines
+      number:983001 | '        TREAT: {a1: [983001, 953001]}, CTRL: {a1: [983001, 953001]}, "LH2RR78AOa4": {a1: [983001]}}}))'
+      number:983000 | '        rss.check_deal(983000, TREAT, a1)                                         # route A never reaches 983000+'
+      number:983001 | '        rss.check_deal(983001, "LH2RR78AOa4", a1)'
+      number:983000,number:985999 | '    # 983000-985999: route B, the two arms only'
+      number:983000,number:985999 | '    assert rss.ROUND30_RESERVED == (983000, 985999) and rss.ROUND30_HELD == (953000, 955999)'
+      number:983000,number:985999 | '    for d in (980010, 983000, 985999, 953000, 955999, 100000, 932000):           # no admission: DC refused anywhere'
+      number:983000,number:985999 | '    for d in (983000, 985999, 953000, 955999):                                     # every arm refused on 983/953 blocks'
+      number:983001 | '    rss.check_deal(983001, CTRL, a1)'
+      number:983001 | '    rss.check_deal(983001, TREAT, a1)'
+      number:983000,number:985999 | 'Fixtures (A1.10: every Round 30 test): only spent deals 980000-980999 and probe deal 988006; never 983000-985999 or'
+  [round30_candidate] git tests/test_round30_check.py: 9 lines
+      number:983001 | '                e["dollars_in"] = 40 if (k, d) == (1, 983001) else 0'
+      number:983001 | '        bl.cached(983001)'
+      number:983001 | '    assert C.keyset({1: [983001], 2: [], 3: []}) == {(1, 983001)} and text.count("\\n") == 1'
+      number:983001,number:983005 | '    assert got == {1: [983001, 983005], 2: [983005], 3: [983005]}'
+      number:983000 | '    assert len(bl.cached(983000)) == 8 and sha(bl.ROUND30_LIST) == bl.ROUND30_LIST_SHA256'
+      number:983000 | '    first = [r for r in rows if r["block"] == 983000]'
+      number:983001,number:983002,number:983005 | '    row = {"chunk": 0, "offered": [983001, 983002], "screen": [983005]}'
+      number:983001 | '    text = C.list_text({1: [983001], 2: [], 3: []})'
+      number:983000,number:985999 | 'the committed F1 list and boss list of 983000-985999 (files, no play)."""'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/jackdaw_rust_upgrade_campaign.tsv: 2 lines
+      number:983000,number:985999 | '2026-11-22T21:33:45Z\tplan\tRound 30 Stage F plan council r1: Sol DISAGREE (S1 fixed candidate block and pass/fail for every validity check; S2 scripted-only reroll path and obs v2 assertions the schema can meet; S3 one F4 world, purchase tim'
+      number:983000,number:985999 | '2026-11-23T00:03:14Z\thandoff\tRound 30 hand-off mid-experiment (protocol step 8, the thread\'s context grew long): next thread "Round 30 (DC): Stage A plan and build" (mcp:0eb562f1-bc13-44d9-a6d7-e30336228e9a, Opus 5.5 high, root workspace) l'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_factsplan_opus_r2.md: 1 lines
+      number:983000,number:985999 | '| S1 | Fixed block 983000-985999 with a pre-read check and a fallback. Engine and replica must agree on every cell. Every recorded visit is checked. Each check passes or fails. A share below 25% stops F1. | Resolved (should-fix 1) |'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_lever_opus_r1.md: 1 lines
+      number:983000,range:980000-986999 | '  Candidates to verify at freeze: 983000-986999 (the campaign log records a seed_offset scan of 980000-986999), or'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_plan_opus_r1.md: 3 lines
+      number:983000,number:985999 | '    983000-985999, and for any second block. Add it to the build list in 11.'
+      number:983000,number:985999 | '  (i) N_off <= 1,200: Stage B plays the first N_off offered deals of 983000-985999.'
+      number:983000,number:985999 | '  (ii) N_off > 1,200: Stage B plays all 1,220 offered deals of 983000-985999, then the first N_off - 1,220 offered'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_plan_opus_r2.md: 1 lines
+      number:983000,number:985999 | "   983000-985999. The amendment's rescan fails closed either way."
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_plan_opus_r3.md: 2 lines
+      number:983000,number:985999 | '   still confirm both, 983000-985999 reserved and 953000-955999 held, because shop26 has not frozen yet.'
+      number:983000,number:985999 | "  It says that Round 30 holds 983000-985999, 953000-955999 and 988006 and that Stage C avoids them. shop26's block"
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/advisor/round30_plan_sol_r3.md: 1 lines
+      number:983000,number:985999 | '[F1 list](../round30/facts/voucher_list_983000_985999.tsv)'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/build_brief_trackD.md: 1 lines
+      number:983000,number:985999 | '1. **Pre-read block check** (plan F1 "Blocks"): confirm 983000-985999 is unplayed and unreserved on both machines'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/block_check.json: 503 lines
+      range:900000-999999 | '   "value": "900000-999999",'
+      range:900000-999999 | '   "value": "900000-999999",'
+      range:900000-999999 | '   "value": "900000-999999",'
+      range:900000-999999 | '   "value": "900000-999999",'
+      range:900000-999999 | '   "value": "900000-999999",'
+      ... 498 more in block_rescan_freeze.json
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/block_check.out: 72 lines
+      number:983040 | '      git data/training_curves.csv number 983040'
+      number:983040 | '      git data/training_curves.json number 983040'
+      number:983040 | '      git logs/ft01_s1.log number 983040'
+      number:983040 | '      git logs/ft01_s2.log number 983040'
+      number:983040 | '      git logs/ft01_s3.log number 983040'
+      ... 67 more in block_rescan_freeze.json
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/f1.json: 1 lines
+      number:983000,number:985999 | '  "block": "983000-985999",'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/f2_probe_deal_check.json: 24 lines
+      range:900000-999999 | '   "900000-999999 notes/decisions/rust_port/shop26/stageC/facts/process_facts.md",'
+      range:900000-999999 | '   "900000-999999 shop26 stageC process_facts search space",'
+      range:900000-999999 | '   "900000-999999 shop26 stageC process_facts search space",'
+      range:916292-997577 | '   "916292-997577 deckvalue score list",'
+      range:916292-997577 | '   "916292-997577 deckvalue score list",'
+      range:916292-997577 | '   "916292-997577 deckvalue score list",'
+      range:933239-996296 | '   "933239-996296 deckvalue score list",'
+      range:933239-996296 | '   "933239-996296 deckvalue score list",'
+      range:933239-996296 | '   "933239-996296 deckvalue score list",'
+      range:942697-991041 | '   "942697-991041 deckvalue score list",'
+      range:942697-991041 | '   "942697-991041 deckvalue score list",'
+      range:942697-991041 | '   "942697-991041 deckvalue score list",'
+      range:954783-991041 | '   "954783-991041 deckvalue score list",'
+      range:954783-991041 | '   "954783-991041 deckvalue score list",'
+      range:954783-991041 | '   "954783-991041 deckvalue score list",'
+      range:957673-989596 | '   "957673-989596 deckvalue score list",'
+      range:957673-989596 | '   "957673-989596 deckvalue score list",'
+      range:957673-989596 | '   "957673-989596 deckvalue score list",'
+      range:971073-994194 | '   "971073-994194 deckvalue score list",'
+      range:971073-994194 | '   "971073-994194 deckvalue score list",'
+      range:971073-994194 | '   "971073-994194 deckvalue score list",'
+      range:971073-996296 | '   "971073-996296 deckvalue score list"'
+      range:971073-996296 | '   "971073-996296 deckvalue score list"'
+      range:971073-996296 | '   "971073-996296 deckvalue score list"'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/trackD.json: 1 lines
+      number:983000,number:985999 | '   "block": "983000-985999",'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/trackD.md: 9 lines
+      number:983000 | '   printed the Ante 1 no-play voucher of candidate deal 983000 (v_blank) and ran the engine method on validation deal'
+      number:985999 | '--hi 985999 --linux ... --mac ...`. Output: `block_check.out`, `block_check.json`.'
+      number:983000,number:985999 | '983000-985999 --shop19 jobs/round30_trackD/shop19_full2`; output `f1.json`):'
+      number:983000 | 'Command: `scripts/round30_block_scan.py` on each machine, then `python scripts/round30_block_check.py --lo 983000'
+      number:983000,number:985999 | 'Each file was searched for any 6-digit number in 983000-985999, any written range overlapping the block, any seed'
+      number:983000,number:985999 | 'Lists: `voucher_list_932000_932299.tsv`, `voucher_list_980000_980999.tsv`, `voucher_list_983000_985999.tsv`'
+      range:900000-999999 | 'search-space line "900000-999999". Its own no-play list'
+      number:983000,range:980000-986999 | 'unseen-block lists that name 980000-986999 as free (44), seed offsets whose game count ends before 983000 (281),'
+      number:983000,number:985999 | '| Pre-read block check, 983000-985999 | 0 unexplained hits, 0 unresolved files | unplayed, unreserved | PASS |'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/trackD_log.tsv: 2 lines
+      number:983000 | "2026-11-22T22:00Z (about; 06:00 SGT)\tdeviation\tBefore the block check was committed, a prototype printed the Ante 1 no-play voucher of candidate deal 983000 (v_blank, not Director's Cut) and ran the engine method on validation deal 932000 ("
+      number:983000,number:985999 | '2026-11-22T23:05Z (07:05 SGT, commit b978ea0ff)\tblock check\t983000-985999 PASS: refs (63), Linux and Mac scans; 0 unexplained hits; 2 truncated Mac gzip files resolved (deals 791001, 790711, 0 block numbers in their readable prefixes)\tfacts'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/voucher_list_983000_985999.json: 1 lines
+      number:983000,number:985999 | ' "deals": "983000-985999",'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts/voucher_list_983000_985999.tsv: 24000 lines
+      number:983000 | '983000\t1\tv_blank\tv_blank\t1'
+      number:983000 | '983000\t2\tv_hieroglyph\tv_hieroglyph\t1'
+      number:983000 | '983000\t3\tv_tarot_merchant\tv_tarot_merchant\t1'
+      number:983000 | '983000\t4\tv_hone\tv_hone\t1'
+      number:983000 | '983000\t5\tv_directors_cut\tv_directors_cut\t1'
+      ... 23995 more in block_rescan_freeze.json
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30/facts_plan.md: 2 lines
+      number:983000,number:985999 | '  **candidate block 983000-985999** (3,000 deals). Before F1 runs, a pre-read check confirms (c) is unplayed: no'
+      number:983000,number:985999 | '- F1: fixed candidate block 983000-985999 with a pre-read unplayed check and a fallback (Sol S1); validation block'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/scripts/round30_block_check.py: 2 lines
+      number:983000,number:985999 | '    python scripts/round30_block_check.py --lo 983000 --hi 985999 --linux JSON --mac JSON'
+      number:983000,number:985999 | '    return bool(R30.search(h["path"])) or ("candidate block 983000-985999" in h["context"] and'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/scripts/round30_block_scan.py: 1 lines
+      number:983000,number:985999 | '    python3 round30_block_scan.py --lo 983000 --hi 985999 ROOT... [--files-from LIST]'
+  [round30_candidate] linux /home/lostcase/personal_projects/balatro_rl/scripts/round30_f1_validity.py: 1 lines
+      number:983000,number:985999 | '    python scripts/round30_f1_validity.py --lists DIR --candidate 983000-985999 --shop19 DIR'
+  [round30_plan] git notes/decisions/rust_port/round30_plan.md: 13 lines
+      number:983000,number:985999 | '  (ii) N_off > 1,200 (a capacity shortfall): Stage B plays all 1,220 offered deals of 983000-985999, then the first'
+      number:983000,number:985999 | '  `scripts/boss_list.py` (substitutions; lists for 983000-985999); `scripts/finalize_panel.py` (list outputs);'
+      number:983000,number:985999 | '  lost, or per-boss win tables. (i) N_off <= 1,200: Stage B plays the first N_off offered deals of 983000-985999.'
+      number:983000,number:985999 | '  never 983000-985999 or 953000-955999); D2 refused at Small or Big on deck, outside blind select, without'
+      number:983000,number:985999 | '  the handoff (the code reservation is a build item, section 10); the dated freeze-time rescan of 983000-985999 with'
+      number:983000,number:985999 | '- **Freeze-time actions:** the sha256 and commit in a campaign-log row; 983000-985999 reserved and 953000-955999 held in'
+      number:983000,number:985999 | '- **Order:** draft -> council -> freeze (sha256 + commit in a log row; reserve 983000-985999 in the handoff and the'
+      number:983000,number:985999 | '- The no-play boss list stays a diagnostic; the build adds the list for 983000-985999 (and for a second block, 7.6).'
+      number:983000,number:985999 | '983000-985999 (Track D: unplayed and unreserved on both machines, 783 hits explained). **Reserved for Round 30 at the'
+      number:983000,number:985999 | 'Cut on the F1 list (`voucher_list_983000_985999.tsv`). 953000-955999 only under 7.6 (ii).'
+      number:983000,number:985999 | 'The first N_off offered deals in ascending order (983000-985999, then 953000-955999 under 7.6 (ii)). Chunks of 50'
+      number:983000,number:985999 | '| 953000-955999 | as 983000-985999 | as above, plus the dated 7.6 (ii) amendment | rejects all play from the freeze until the dated amendment admits the exact Stage B games; CLI and worker guards include both ranges; every Stage B job on a '
+      number:983000,number:985999 | "| 983000-985999 | LHF2RR78AOa4, LHF2RR78DCAOa4 only | `--round30-production B` + the sizing record + the chunk's lists | reserved for Round 30 at the freeze; every other arm refused |"
+  [round30_plan] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30_plan.md: 13 lines
+      number:983000,number:985999 | '  (ii) N_off > 1,200 (a capacity shortfall): Stage B plays all 1,220 offered deals of 983000-985999, then the first'
+      number:983000,number:985999 | '  `scripts/boss_list.py` (substitutions; lists for 983000-985999); `scripts/finalize_panel.py` (list outputs);'
+      number:983000,number:985999 | '  lost, or per-boss win tables. (i) N_off <= 1,200: Stage B plays the first N_off offered deals of 983000-985999.'
+      number:983000,number:985999 | '  never 983000-985999 or 953000-955999); D2 refused at Small or Big on deck, outside blind select, without'
+      number:983000,number:985999 | '  the handoff (the code reservation is a build item, section 10); the dated freeze-time rescan of 983000-985999 with'
+      number:983000,number:985999 | '- **Freeze-time actions:** the sha256 and commit in a campaign-log row; 983000-985999 reserved and 953000-955999 held in'
+      number:983000,number:985999 | '- **Order:** draft -> council -> freeze (sha256 + commit in a log row; reserve 983000-985999 in the handoff and the'
+      number:983000,number:985999 | '- The no-play boss list stays a diagnostic; the build adds the list for 983000-985999 (and for a second block, 7.6).'
+      number:983000,number:985999 | '983000-985999 (Track D: unplayed and unreserved on both machines, 783 hits explained). **Reserved for Round 30 at the'
+      number:983000,number:985999 | 'Cut on the F1 list (`voucher_list_983000_985999.tsv`). 953000-955999 only under 7.6 (ii).'
+      number:983000,number:985999 | 'The first N_off offered deals in ascending order (983000-985999, then 953000-955999 under 7.6 (ii)). Chunks of 50'
+      number:983000,number:985999 | '| 953000-955999 | as 983000-985999 | as above, plus the dated 7.6 (ii) amendment | rejects all play from the freeze until the dated amendment admits the exact Stage B games; CLI and worker guards include both ranges; every Stage B job on a '
+      number:983000,number:985999 | "| 983000-985999 | LHF2RR78AOa4, LHF2RR78DCAOa4 only | `--round30-production B` + the sizing record + the chunk's lists | reserved for Round 30 at the freeze; every other arm refused |"
+  [round30_shared_note] git notes/decisions/handoff.md: 3 lines
+      number:983000,number:985999 | '   substitutions and lists for 983000-985999, `finalize_panel.py`, `round30_check.py`, `tests/test_round30.py`,'
+      number:983000,number:985999 | '  `round30/build_brief.md` v2). **Freeze-time rescan** of 983000-985999 running (brief `round30/rescan_brief.md`).'
+      number:983000,number:985999 | '- **Deals:** **983000-985999 reserved for Round 30** (Stage B; LHF2RR78AOa4 and LHF2RR78DCAOa4 only). **953000-955999 held'
+  [round30_shared_note] git notes/decisions/jackdaw_rust_upgrade_campaign.tsv: 10 lines
+      number:983000,number:985999 | '2026-11-22T23:59:40Z\tresult\tRound 30 Stage F Track D DONE (branch round30-trackD 6e5b0be5e, Opus 5.5 high pstack:poteto-agent; merged into round30). All gates PASS under the frozen plan (a3a4c773): block 983000-985999 unplayed and unreserve'
+      number:983000,number:985999 | "2026-11-23T00:03:32Z\tplan\tshop26 Stage C draft v0 updated: (1) AGENTS.md 'Joker reorder: never drop it' (owner 22 Nov): every Stage C evaluation arm sets ao or ao2 (P's too); an AO1 arm carries ao=True plus an ante-scope parameter so test_a"
+      number:983000,number:985999 | '2026-11-23T00:05:32Z\tstart\tRound 30 continuation thread picked up (protocol step 1; Opus 5.5 high, launched by the Round 30 thread with the handoff of 23 Nov about 08:05 SGT). State matches handoff.md at round30 0c1c833b4: Stage F done, all'
+      number:983000 | '2026-11-23T00:06:52Z\twriteup\tRound 30 interim lab-notebook entry 69 (round30-dc-facts), marked interim, no agent games: lever choice (Sol records study vs Opus DC in r1, option (c) in r2), DC in plain words (buy at first visit entry of a DC'
+      number:983000,number:985999 | '2026-11-23T00:13:55Z\tplan\tRound 30 DC plan DRAFT v1 (rust_port/round30_plan.md sha256 8f50f7a37710604428792866006734f21c18bc7ba3418ceb66bd3685c05234b4): arm LHF2RR78DCAOa4 vs LHF2RR78AOa4; smoke 24 games on spent 980000-980999 (Mac + Linux)'
+      number:983000,number:985999 | "2026-11-23T00:46:14Z\tplan\tshop26 Stage C: Round 30 deal notice recorded (Round 30 thread, 23 Nov): 953000-955999 (Round 30 second Stage B block), 983000-985999 and probe 988006 held out of Stage C's free list; Round 30 replays spent 980000-"
+      number:983000,number:985999 | '2026-11-23T00:56:09Z\tadvisor\tRound 30 DC plan council r3 (last): Opus r3 AGREE on v3 (f28e6a50; RR invariant passes all 3,000 control and 1,282 LHF archive rows; no new blocking item; should-fix 1-5). Sol r3 DISAGREE on v3: round-2 items re'
+      number:983000,number:985999 | '2026-11-23T00:56:09Z\tfreeze\tRound 30 DC plan FROZEN: notes/decisions/rust_port/round30_plan.md v4 sha256 8484b832378d457716ec7322639f768cb6d87efd602bf3011dd0f0c02a8f1280 at commit f6b0baa469f3cce704ee8f878945812c3c673f0b. Arms LHF2RR78DCAOa'
+      number:983000,number:985999 | "2026-11-23T00:58:13Z\tlaunch\tRound 30 build and freeze-time rescan delegated (T3 delegate_task, claude-opus-5-5 high, worktree isolation from round30's head): build brief round30/build_brief.md (sha256 f3981db29a8d2c7c..., plan section 11 un"
+      number:983000,number:985999 | '2026-11-23T01:27:45Z\tplan\tshop26 Stage C: Round 30 native/ correction recorded (Round 30 A1, 23 Nov): Round 30 no longer changes native/, but its pinned obs v2 digest covers native/crates/balatro_native/src/*.rs and V2_SOURCES; until Round '
+  [round30_shared_note] git notes/decisions/rust_port/shop26/stageC_prereg.md: 1 lines
+      number:983000,number:985999 | 'list (for example 944000-949999), reserved at its freeze. Round 30 (DC) holds 983000-985999 (first Stage B block), 953000-955999 (second block, only if'
+  [round30_shared_note] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/handoff.md: 3 lines
+      number:983000,number:985999 | '   substitutions and lists for 983000-985999, `finalize_panel.py`, `round30_check.py`, `tests/test_round30.py`,'
+      number:983000,number:985999 | '  `round30/build_brief.md` v2). **Freeze-time rescan** of 983000-985999 running (brief `round30/rescan_brief.md`).'
+      number:983000,number:985999 | '- **Deals:** **983000-985999 reserved for Round 30** (Stage B; LHF2RR78AOa4 and LHF2RR78DCAOa4 only). **953000-955999 held'
+  [round30_shared_note] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/jackdaw_rust_upgrade_campaign.tsv: 10 lines
+      number:983000,number:985999 | '2026-11-22T23:59:40Z\tresult\tRound 30 Stage F Track D DONE (branch round30-trackD 6e5b0be5e, Opus 5.5 high pstack:poteto-agent; merged into round30). All gates PASS under the frozen plan (a3a4c773): block 983000-985999 unplayed and unreserve'
+      number:983000,number:985999 | "2026-11-23T00:03:32Z\tplan\tshop26 Stage C draft v0 updated: (1) AGENTS.md 'Joker reorder: never drop it' (owner 22 Nov): every Stage C evaluation arm sets ao or ao2 (P's too); an AO1 arm carries ao=True plus an ante-scope parameter so test_a"
+      number:983000,number:985999 | '2026-11-23T00:05:32Z\tstart\tRound 30 continuation thread picked up (protocol step 1; Opus 5.5 high, launched by the Round 30 thread with the handoff of 23 Nov about 08:05 SGT). State matches handoff.md at round30 0c1c833b4: Stage F done, all'
+      number:983000 | '2026-11-23T00:06:52Z\twriteup\tRound 30 interim lab-notebook entry 69 (round30-dc-facts), marked interim, no agent games: lever choice (Sol records study vs Opus DC in r1, option (c) in r2), DC in plain words (buy at first visit entry of a DC'
+      number:983000,number:985999 | '2026-11-23T00:13:55Z\tplan\tRound 30 DC plan DRAFT v1 (rust_port/round30_plan.md sha256 8f50f7a37710604428792866006734f21c18bc7ba3418ceb66bd3685c05234b4): arm LHF2RR78DCAOa4 vs LHF2RR78AOa4; smoke 24 games on spent 980000-980999 (Mac + Linux)'
+      number:983000,number:985999 | "2026-11-23T00:46:14Z\tplan\tshop26 Stage C: Round 30 deal notice recorded (Round 30 thread, 23 Nov): 953000-955999 (Round 30 second Stage B block), 983000-985999 and probe 988006 held out of Stage C's free list; Round 30 replays spent 980000-"
+      number:983000,number:985999 | '2026-11-23T00:56:09Z\tadvisor\tRound 30 DC plan council r3 (last): Opus r3 AGREE on v3 (f28e6a50; RR invariant passes all 3,000 control and 1,282 LHF archive rows; no new blocking item; should-fix 1-5). Sol r3 DISAGREE on v3: round-2 items re'
+      number:983000,number:985999 | '2026-11-23T00:56:09Z\tfreeze\tRound 30 DC plan FROZEN: notes/decisions/rust_port/round30_plan.md v4 sha256 8484b832378d457716ec7322639f768cb6d87efd602bf3011dd0f0c02a8f1280 at commit f6b0baa469f3cce704ee8f878945812c3c673f0b. Arms LHF2RR78DCAOa'
+      number:983000,number:985999 | "2026-11-23T00:58:13Z\tlaunch\tRound 30 build and freeze-time rescan delegated (T3 delegate_task, claude-opus-5-5 high, worktree isolation from round30's head): build brief round30/build_brief.md (sha256 f3981db29a8d2c7c..., plan section 11 un"
+      number:983000,number:985999 | '2026-11-23T01:27:45Z\tplan\tshop26 Stage C: Round 30 native/ correction recorded (Round 30 A1, 23 Nov): Round 30 no longer changes native/, but its pinned obs v2 digest covers native/crates/balatro_native/src/*.rs and V2_SOURCES; until Round '
+  [round30_shared_note] linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/shop26/stageC_prereg.md: 1 lines
+      number:983000,number:985999 | 'list (for example 944000-949999), reserved at its freeze. Round 30 (DC) holds 983000-985999 (first Stage B block), 953000-955999 (second block, only if'
+  [step_count] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log: 12 lines
+      number:983040 | '      git data/training_curves.csv number 983040'
+      number:983040 | '      git data/training_curves.json number 983040'
+      number:983040 | '      git logs/ft01_s1.log number 983040'
+      number:983040 | '      git logs/ft01_s2.log number 983040'
+      number:983040 | '      git logs/ft01_s3.log number 983040'
+      number:983040 | '      git logs/run07_s1.log number 983040'
+      number:983040 | '      git logs/run07_s2.log number 983040'
+      number:983040 | '      git logs/run07_s3.log number 983040'
+      number:983040 | '      git logs/run08_s1.log number 983040'
+      number:983040 | '      git logs/run08_s2.log number 983040'
+      number:983040 | '      git logs/run08_s3.log number 983040'
+      number:983040 | '      git logs/run09_s1.log number 983040'
+  [step_count] linux /home/lostcase/personal_projects/balatro_rl/site/results_dashboard.html: 1 lines
+      number:983040 | '<script id="data" type="application/json">{"series":{"mean_blinds_beaten":{"run01":[[4096,1.01],[8192,1.0],[12288,1.005],[16384,1.0],[20480,1.01],[24576,1.0],[28672,1.015],[32768,1.005],[36864,1.01],[40960,1.0],[45056,1.025],[49152,1.015],['
+  [trackD_scan_output] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log: 60 lines
+      number:983000 | '      git notes/decisions/jackdaw_rust_upgrade_campaign.tsv number 983000'
+      number:985999 | '      git notes/decisions/jackdaw_rust_upgrade_campaign.tsv number 985999'
+      range:980000-986999 | '      git notes/decisions/jackdaw_rust_upgrade_campaign.tsv range 980000-986999'
+      range:980000-986999 | '      git notes/decisions/rust_port/advisor/round29_verdict_opus_r1.md range 980000-986999'
+      number:983000 | '      git notes/decisions/rust_port/advisor/round30_factsplan_opus_r2.md number 983000'
+      ... 55 more in block_rescan_freeze.json
+  [trackD_scan_output] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/linux.json: 315 lines
+      number:983040 | '   "context": "        |\\n|    time_elapsed         | 1292        |\\n|    total_timesteps      | 983040      |\\n| train/                  |             |\\n|    appro"'
+      number:983040 | '   "context": "        |\\n|    time_elapsed         | 1302        |\\n|    total_timesteps      | 983040      |\\n| train/                  |             |\\n|    appro"'
+      number:983040 | '   "context": "       |\\n|    time_elapsed         | 1240         |\\n|    total_timesteps      | 983040       |\\n| train/                  |              |\\n|    app"'
+      number:983040 | '   "context": "       |\\n|    time_elapsed         | 1244         |\\n|    total_timesteps      | 983040       |\\n| train/                  |              |\\n|    app"'
+      number:983040 | '   "context": "       |\\n|    time_elapsed         | 1285         |\\n|    total_timesteps      | 983040       |\\n| train/                  |              |\\n|    app"'
+      ... 310 more in block_rescan_freeze.json
+  [trackD_scan_output] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/mac.json: 504 lines
+      number:983040 | '   "context": "        |\\n|    time_elapsed         | 1292        |\\n|    total_timesteps      | 983040      |\\n| train/                  |             |\\n|    appro"'
+      number:983040 | '   "context": "        |\\n|    time_elapsed         | 1302        |\\n|    total_timesteps      | 983040      |\\n| train/                  |             |\\n|    appro"'
+      number:983040 | '   "context": "       |\\n|    time_elapsed         | 1240         |\\n|    total_timesteps      | 983040       |\\n| train/                  |              |\\n|    app"'
+      number:983040 | '   "context": "       |\\n|    time_elapsed         | 1244         |\\n|    total_timesteps      | 983040       |\\n| train/                  |              |\\n|    app"'
+      number:983040 | '   "context": "       |\\n|    time_elapsed         | 1285         |\\n|    total_timesteps      | 983040       |\\n| train/                  |              |\\n|    app"'
+      ... 499 more in block_rescan_freeze.json
+  [trackD_scan_output] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/probe_linux.json: 80 lines
+      range:957673-989596 | '   "context": " 1276898, 766139, 1617404, 790080, 1723813, 1681249, 6427056, 1638686, 5809888, 957673, 989596, 2968789, 925751, 957673, 893829, 1787658, 1077383, 989596,"'
+      range:957673-989596 | '   "context": " 1276898, 766139, 1617404, 790080, 1723813, 1681249, 6427056, 1638686, 5809888, 957673, 989596, 2968789, 925751, 957673, 893829, 1787658, 1077383, 989596,"'
+      range:957673-989596 | '   "context": " 1276898, 766139, 1617404, 790080, 1723813, 1681249, 6427056, 1638686, 5809888, 957673, 989596, 2968789, 925751, 957673, 893829, 1787658, 1077383, 989596,"'
+      offset:977010 | '   "context": ",            # one copy\\\\n               dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=977010\\"\\n  },\\n  {\\n   \\"path\\": \\"/Users/garfield007/personal_projects/balatro_rl/jobs/round29/run/tests/test_round28.py\\",\\n   \\"'
+      offset:977010 | '   "context": ",            # one copy\\\\n               dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=977010\\"\\n  },\\n  {\\n   \\"path\\": \\"/home/lostcase/personal_projects/balatro_rl/jobs/round28/run/tests/test_round28.py\\",\\n   \\"kind'
+      ... 75 more in block_rescan_freeze.json
+  [trackD_scan_output] linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/probe_mac.json: 88 lines
+      range:957673-989596 | '   "context": " 1276898, 766139, 1617404, 790080, 1723813, 1681249, 6427056, 1638686, 5809888, 957673, 989596, 2968789, 925751, 957673, 893829, 1787658, 1077383, 989596,"'
+      range:957673-989596 | '   "context": " 1276898, 766139, 1617404, 790080, 1723813, 1681249, 6427056, 1638686, 5809888, 957673, 989596, 2968789, 925751, 957673, 893829, 1787658, 1077383, 989596,"'
+      range:957673-989596 | '   "context": " 1276898, 766139, 1617404, 790080, 1723813, 1681249, 6427056, 1638686, 5809888, 957673, 989596, 2968789, 925751, 957673, 893829, 1787658, 1077383, 989596,"'
+      range:957673-989596 | '   "context": " 1276898, 766139, 1617404, 790080, 1723813, 1681249, 6427056, 1638686, 5809888, 957673, 989596, 2968789, 925751, 957673, 893829, 1787658, 1077383, 989596,"'
+      range:957673-989596 | '   "context": " 1276898, 766139, 1617404, 790080, 1723813, 1681249, 6427056, 1638686, 5809888, 957673, 989596, 2968789, 925751, 957673, 893829, 1787658, 1077383, 989596,"'
+      ... 83 more in block_rescan_freeze.json
+
+--- Track D check output (rerun) ---
+Round 30 F1 pre-read block check, block 983000-985999: PASS
+refs searched: 70 (local heads and remote-tracking, all text files)
+linux (lostcase) /home/lostcase/personal_projects/balatro_rl: 39958 files, 40.22 GB read
+linux (lostcase) /home/lostcase/balatro_backup: 6050 files, 11.35 GB read
+linux (lostcase) /home/lostcase/.config/systemd/user: 20 files, 0.00 GB read
+linux (lostcase) files-from:/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-t3-e074621f-d0730a5cff2dcec0/cd72a389-4c85-4a13-bcd9-c5b59868883d/scratchpad/block_scan/linux_worktree_untracked.lst: 380 files, 0.10 GB read
+linux: unreadable files 0 (0 resolved in block_check_resolved.json)
+mac (Mac.lan) /Users/garfield007/personal_projects/balatro_rl: 67810 files, 97.69 GB read
+mac (Mac.lan) /Users/garfield007/balatro_backup: 12006 files, 4.06 GB read
+mac (Mac.lan) /Users/garfield007/jru: 6087 files, 7.35 GB read
+mac: unreadable files 2 (2 resolved in block_check_resolved.json)
+hits by class: byte_count 63, deckvalue_scores 90, free_block_scan 44, hand_listed 4, offset_short 317, round30_build_guard 6, round30_candidate 9375, round30_plan 4, round30_shared_note 8, step_count 283, stream_offset_field 2, third_party 9, trackD_scan_output 122
+  round30_candidate: Round 30's own notes, briefs, council files and Track D code naming the block as the candidate (the plan records it unreserved; the DC plan reserves it at its freeze); 9375 distinct (host, path, kind, value)
+      git notes/decisions/jackdaw_rust_upgrade_campaign.tsv number 983000
+      git notes/decisions/jackdaw_rust_upgrade_campaign.tsv number 985999
+      git notes/decisions/rust_port/advisor/round30_A1_opus_r2.md number 983000
+      git notes/decisions/rust_port/advisor/round30_A1_opus_r2.md number 985999
+      git notes/decisions/rust_port/advisor/round30_factsplan_opus_r2.md number 983000
+      git notes/decisions/rust_port/advisor/round30_factsplan_opus_r2.md number 985999
+      git notes/decisions/rust_port/advisor/round30_lever_opus_r1.md number 983000
+      git notes/decisions/rust_port/advisor/round30_lever_opus_r1.md range 980000-986999
+      git notes/decisions/rust_port/advisor/round30_plan_opus_r1.md number 983000
+      git notes/decisions/rust_port/advisor/round30_plan_opus_r1.md number 985999
+      git notes/decisions/rust_port/advisor/round30_plan_opus_r2.md number 983000
+      git notes/decisions/rust_port/advisor/round30_plan_opus_r2.md number 985999
+      ... 9363 more in block_check.json
+  free_block_scan: an earlier free-block scan, unseen-block list or search space that names a wider range as free or searched, not as played or reserved (Round 28/29 data facts Q7d, the Round 29 freeze rows, shop26 Stage C process facts); 44 distinct (host, path, kind, value)
+      git notes/decisions/jackdaw_rust_upgrade_campaign.tsv range 980000-986999
+      git notes/decisions/rust_port/advisor/round29_verdict_opus_r1.md range 980000-986999
+      git notes/decisions/rust_port/round28/facts/data_facts.md range 980000-986999
+      git notes/decisions/rust_port/round29/facts/data_facts.md range 980000-986999
+      git notes/decisions/rust_port/round29/facts/data_facts.out range 980000-986999
+      git notes/decisions/rust_port/round29/facts/data_facts.py range 980000-986999
+      git notes/decisions/rust_port/shop26/stageC/facts/process_facts.md range 900000-999999
+      git notes/decisions/rust_port/shop26/stageC/facts/process_facts.md range 980000-986999
+      git notes/decisions/rust_port/shop26/stageC/facts/process_facts.md range 982500-986999
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round29-d0b6d924b04f5652/notes/decisions/rust_port/advisor/round29_verdict_opus_r1.md range 980000-986999
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/rust_port/round28/facts/data_facts.md range 980000-986999
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round29/run/notes/decisions/jackdaw_rust_upgrade_campaign.tsv range 980000-986999
+      ... 32 more in block_check.json
+  offset_short: a seed offset whose game count (`n` in a results file, `--seeds` on a command line) ends before the block; 317 distinct (host, path, kind, value)
+      git notes/decisions/rust_port/round27/smoke.sh offset 963000
+      git notes/decisions/rust_port/round27/stageA.sh offset 968000
+      git notes/decisions/rust_port/round28/build_report.md offset 963000
+      git notes/decisions/rust_port/round28/build_report.md offset 963020
+      git notes/decisions/rust_port/round28/build_report.md offset 977000
+      git notes/decisions/rust_port/shop19/build/voucher_smoke.sh offset 970000
+      git notes/decisions/rust_port/shop19/build/voucher_smoke.sh offset 975000
+      git notes/decisions/rust_port/shop19/results/aov.sh offset 970000
+      git scripts/rust_shop_panel.py offset 977000
+      git site/lab_notebook.html offset 963100
+      git tests/test_round28.py offset 963000
+      git tests/test_round28.py offset 963020
+      ... 305 more in block_check.json
+  byte_count: a file size: `bytes` in a finalized.json, or the bytes column of a disk manifest; 63 distinct (host, path, kind, value)
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B01_treatment/finalized.json number 984728
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B04_treatment/finalized.json number 983412
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B07_treatment/finalized.json number 985657
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B08_treatment/finalized.json number 984852
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B13_treatment/finalized.json number 985655
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B14_treatment/finalized.json number 985353
+      linux /home/lostcase/personal_projects/balatro_rl/archive/round29/out/B19_treatment/finalized.json number 983274
+      linux /home/lostcase/personal_projects/balatro_rl/archive/shop25/from_mac/B11_mac_964420/finalized.json number 985209
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/disk/step2_manifest.tsv.gz number 985278
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/disk/step2_manifest.tsv.gz number 985883
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/disk/step4_manifest.tsv.gz number 983528
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/disk/step4_manifest.tsv.gz number 984622
+      ... 51 more in block_check.json
+  step_count: a training step or timestep count (`total_steps`, `num_timesteps`, or a multiple of the 2,048-step PPO rollout in training logs, curves or the results dashboard), not a deal; 283 distinct (host, path, kind, value)
+      git data/training_curves.csv number 983040
+      git data/training_curves.json number 983040
+      git logs/ft01_s1.log number 983040
+      git logs/ft01_s2.log number 983040
+      git logs/ft01_s3.log number 983040
+      git logs/run07_s1.log number 983040
+      git logs/run07_s2.log number 983040
+      git logs/run07_s3.log number 983040
+      git logs/run08_s1.log number 983040
+      git logs/run08_s2.log number 983040
+      git logs/run08_s3.log number 983040
+      git logs/run09_s1.log number 983040
+      ... 271 more in block_check.json
+  deckvalue_scores: score totals in the stage0 deck-value probe outputs (lists of hand scores), not deals; 90 distinct (host, path, kind, value)
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl number 983684
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl number 985261
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 916292-997577
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 933239-996296
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 942697-991041
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 954783-991041
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 957673-989596
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 971073-994194
+      git notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 971073-996296
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl number 983684
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl number 985261
+      linux /home/lostcase/personal_projects/balatro_rl/jobs/round28/run/notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl range 916292-997577
+      ... 78 more in block_check.json
+  third_party: third-party library source inside a Python setup (.venvs/, site-packages/): unicode tables and sympy constants; 9 distinct (host, path, kind, value)
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode4-1-0.py number 983038
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode4-1-0.py number 983039
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode5-0-0.py number 983038
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/rich/_unicode_data/unicode5-0-0.py number 983039
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/sympy/polys/benchmarks/bench_solvers.py number 984312
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/sympy/polys/benchmarks/bench_solvers.py number 984375
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/sympy/polys/benchmarks/bench_solvers.py number 985050
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/sympy/polys/polyquinticconst.py number 983600
+      mac /Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/lib/python3.13/site-packages/sympy/polys/polyquinticconst.py number 984375
+  stream_offset_field: an `s_off` stream-offset field in the old stage3 player logs, whose file and rows name a deal in 790000-799999; 2 distinct (host, path, kind, value)
+      mac /Users/garfield007/personal_projects/balatro_rl/archive/step4_unique/tmpdata/stage3_players/look/s793005.jsonl.gz number 983927
+      mac /Users/garfield007/personal_projects/balatro_rl/archive/step4_unique/tmpdata/stage3_players/look_nodefix/s793052.jsonl.gz number 985950
+  trackD_scan_output: Track D's own block-scan outputs (linux.json, mac.json, probe_*.json, check.log) in the round30-trackD worktree's ignored jobs folder: they quote every hit Track D found, so they repeat old hits; 122 distinct (host, path, kind, value)
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log number 983000
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log number 983038
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log number 983039
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log number 983274
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log number 983412
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log number 983528
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log number 983600
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log number 983684
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log number 983927
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log number 984312
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log number 984375
+      linux /home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/check.log number 984622
+      ... 110 more in block_check.json
+  rescan_own_output: this rescan's own raw scan outputs (linux.json, mac.json, times.json) in the ignored jobs/round30_rescan/ folder of its worktree; seen only by the delta scan; 0 distinct (host, path, kind, value)
+  round30_plan: the frozen Round 30 DC plan (round30_plan.md v4), which reserves 983000-985999 for Round 30's Stage B; Track D's R30 pattern misses it because it sits outside round30/; 4 distinct (host, path, kind, value)
+      git notes/decisions/rust_port/round30_plan.md number 983000
+      git notes/decisions/rust_port/round30_plan.md number 985999
+      linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30_plan.md number 983000
+      linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/round30_plan.md number 985999
+  round30_shared_note: a line in a shared note (handoff, campaign log, lab notebook, shop26 Stage C draft) that names Round 30 itself as the block's holder or user: the freeze reservation, Track D's result, entry 69, Stage C holding the block out for Round 30; 8 distinct (host, path, kind, value)
+      git notes/decisions/handoff.md number 983000
+      git notes/decisions/handoff.md number 985999
+      git notes/decisions/rust_port/shop26/stageC_prereg.md number 983000
+      git notes/decisions/rust_port/shop26/stageC_prereg.md number 985999
+      linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/handoff.md number 983000
+      linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/handoff.md number 985999
+      linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/shop26/stageC_prereg.md number 983000
+      linux /home/lostcase/personal_projects/balatro_rl/notes/decisions/rust_port/shop26/stageC_prereg.md number 985999
+  round30_build_guard: the Round 30 build's code reservation (plan section 10, build_brief.md item 1): ROUND30_RESERVED, the Stage B schedule check and its tests in rust_scripted_shop.py / rust_shop_panel.py, and boss_list.py's pinned no-play boss list path for 983000-985999 (plan sections 6 and 11; built without playing a hand), held only by Round 30 branches (t3/round30-shop-build); check_deal refuses deals, it is not a game; 6 distinct (host, path, kind, value)
+      git scripts/boss_list.py number 983000
+      git scripts/boss_list.py number 985999
+      git scripts/rust_scripted_shop.py number 983000
+      git scripts/rust_scripted_shop.py number 985999
+      git scripts/rust_shop_panel.py number 983000
+      git scripts/rust_shop_panel.py number 985999
+  hand_listed: a line read by hand and listed in HAND with its reason (Round 30 text whose own line does not say 'Round 30'); 4 distinct (host, path, kind, value)
+      git site/lab_notebook.html number 983000
+      git site/lab_notebook.html number 985999
+      linux /home/lostcase/personal_projects/balatro_rl/site/lab_notebook.html number 983000
+      linux /home/lostcase/personal_projects/balatro_rl/site/lab_notebook.html number 985999
