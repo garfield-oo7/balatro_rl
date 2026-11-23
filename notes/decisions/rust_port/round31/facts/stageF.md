@@ -11,7 +11,7 @@ build report "Mac minimum tests"). LD config: D = 16, `EXCLUDED_JOKERS` empty.
 | F2 | PASS (code and fixtures); played and fill references checked in F6 and the pilot screen | build tests |
 | F3(a-b) | PASS, no exclusions; union 0 of 415; The Hook 12 triggers (planned exclusion) | `stageF_F3ab.md` |
 | F4 | PASS | build tests |
-| F6 / F3(c) | running | below |
+| F6 / F3(c) | PASS: 467 of 467 games equal their world records; 334 of 334 roll candidates covered; no stop | below, `f6_check.json` |
 | F5 | after F6 | |
 | F8 | after F5 | |
 
@@ -61,4 +61,24 @@ Boss 7, Ante 7 Boss 4; copy 2 deal 980267 also holds a roll joker).
 
 Launched on the Mac at 04:03 SGT, 24 Nov (20:03 UTC, 23 Nov):
 `round31_dispatch.py run shadow --out ~/personal_projects/balatro_rl/jobs/round31/out/shadow --platform mac --workers 12`,
-under `caffeinate -i` (`jobs/round31/f6.sh`). Results follow when it finishes.
+under `caffeinate -i` (`jobs/round31/f6.sh`). It finished at 05:33 SGT: closed `complete`, 467 records, all `pass` in
+the ledger, no power pauses, 5,402 active seconds (1.5 h) at W = 12. Manifest head `c236e8c12`, platform mac.
+
+The standalone check, `round31_check.py shadow ../out/shadow --json ../out/f6_check.json` on the Mac, returned
+`{"games": 467, "recorded": 467, "status": "PASS"}` with no stops and `coverage_failures` empty. Copy:
+`facts/f6_check.json`.
+- **Identity.** Every game equals its world record under the Round 31 archive comparator in end-to-end mode. No LD
+  action ran (`ld_actions` 0, `games_with_ld` 0), no truncation, no failed or missing game.
+- **F3(c).** `roll_coverage`: 334 of 334 archived roll-joker candidates covered, none uncovered, including the one at
+  The Hook (copy 2, deal 980267). The per-game checker held U at or above the executed control total at every
+  supported plain candidate, and U equal to it on static boards; no comparison failed.
+- **Descriptive outputs** (437 trigger candidates over the 467 games):
+  - routes of U: high board 357, static preview 69;
+  - ranker levels: C1 419, C2 1, first-largest fallback 3, none 0;
+  - declines: The Hook 12, hidden 10 (the hidden-only screen games), hidden and Mr. Bones 1, Mr. Bones 1, U at or
+    above need 2. No candidate was declined for an empty offered discard;
+  - two control clears at a candidate, both declined for Mr. Bones (copy 1 deal 980980 step 137, copy 2 deal 980159
+    step 148), and both replays cleared as archived;
+  - Mac seconds per trigger for LD's whole computation inside the game: 0.095 (copy 1 0.095, copy 2 0.091, copy 3
+    0.100). No Linux shadow was run, so there is no Linux figure;
+  - shadow cost ratio against the archive 1.082, elapsed factor 1.024, 135.5 s per game.
