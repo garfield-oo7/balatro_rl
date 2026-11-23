@@ -1,0 +1,7 @@
+2026-11-23T07:24:35Z power: Now drawing from 'AC Power'
+2026-11-23T07:24:35Z uptime: 15:24  up 28 days,  3:14, 1 user, load averages: 4.02 2.14 1.27
+Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 11.8 GB available -> 13 workers
+2026-11-23T07:24:35Z treatment start W=11 crash_dir=/Users/garfield007/personal_projects/balatro_rl/jobs/round30/crash/smoke_mac list=notes/decisions/rust_port/round30/lists/smoke.txt
+2026-11-23T07:29:42Z treatment done wall_seconds=307
+2026-11-23T07:29:42Z finalized
+2026-11-23T07:29:42Z sha256 list       15 files; crash dir files: round30_crash_dir.json 

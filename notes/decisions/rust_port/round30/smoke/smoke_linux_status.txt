@@ -1,0 +1,6 @@
+2026-11-23T07:23:40Z uptime:  15:23:40 up 6 days, 16:52,  1 user,  load average: 0.22, 0.43, 0.93
+Linux x86_64, 8 physical cores (16 threads), 14.5 GB total, 11.1 GB available -> 8 workers
+2026-11-23T07:23:40Z treatment start W=6 crash_dir=/home/lostcase/personal_projects/balatro_rl/jobs/round30/crash/smoke_linux list=notes/decisions/rust_port/round30/lists/smoke.txt
+2026-11-23T07:45:50Z treatment done wall_seconds=1330
+2026-11-23T07:45:50Z finalized
+2026-11-23T07:45:50Z sha256 list 15 files; crash dir files: round30_crash_dir.json 

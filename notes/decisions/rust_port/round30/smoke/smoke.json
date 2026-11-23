@@ -1,0 +1,79 @@
+{
+ "build_head": "d75ca286bc3dd9e51b9c45524028dd91b26a05ed",
+ "coverage": {
+  "1": {
+   "purchases": 6,
+   "rerolls": 2
+  },
+  "2": {
+   "purchases": 6,
+   "rerolls": 2
+  },
+  "3": {
+   "purchases": 6,
+   "rerolls": 2
+  }
+ },
+ "covered": true,
+ "diagnostic": {
+  "1": {
+   "changed": 7,
+   "decisions": 375
+  },
+  "2": {
+   "changed": 1,
+   "decisions": 308
+  },
+  "3": {
+   "changed": 3,
+   "decisions": 400
+  }
+ },
+ "diagnostic_reconciliation": {
+  "differ": [],
+  "games": 18
+ },
+ "extension_played": false,
+ "failures": {},
+ "gates": {
+  "accounting": 0,
+  "complete": 0,
+  "dc": 0,
+  "end_to_end": 0,
+  "honesty": 0,
+  "pins": 0,
+  "prefix": 0,
+  "streams": 0
+ },
+ "inputs": {
+  "lists": [
+   "a37551d5fb3a1fd306d345a04a2e03d98ea3c477931e104d059a590fb1a40513"
+  ],
+  "outs": [
+   "c11d950270e88344b18daab6200a2f78ba02ccd4fef3f163d7c3586d3f2b2a17",
+   "6f67c841eaa2814fd37c1d6159da20affe5e4afd725dbf757b1714ebe77f5aad"
+  ]
+ },
+ "seconds_per_game": {
+  "linux": {
+   "max": 602.2290165351005,
+   "mean": 297.7885566848757,
+   "median": 289.28566515108105,
+   "n": 24,
+   "p90": 448.81049886934926
+  },
+  "mac": {
+   "max": 221.35932470788248,
+   "mean": 108.16697021163418,
+   "median": 104.78319162502885,
+   "n": 24,
+   "p90": 162.59091869548428
+  }
+ },
+ "stats": {
+  "not_qualified": 6,
+  "purchase_qualified": 18
+ },
+ "status": "PASS",
+ "tool": "round30_check smoke"
+}
