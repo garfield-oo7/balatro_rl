@@ -49,18 +49,19 @@ measurement of our own wrapper and scripted layers). Say so plainly, with reason
 
 Source: `notes/decisions/rust_port/round30/closeout/closeout_facts.json`; the readout `round30/stageA/stageA.json`;
 both verdict notes `advisor/round30_verdict_{sol,opus}_r1.md` (their Failure analysis / Q3 sections).
-- **Cash in the middle antes is valuable to these copies.** Blinds before the Ante 8 Boss, treatment minus control, by
+- **Buying early cost progress (the purchase rule's whole effect before any reroll, not the $10 debit alone).** Blinds before the Ante 8 Boss, treatment minus control, by
   the ante of the $10 purchase: Ante 2 +3 (2 games), 3 -20 (94), 4 -82 (160), 5 -14 (144), 6 +2 (75), 7 +3 (48),
   8 +1 (10). 384 of 533 buys entered the shop with under $45. Buyers lost $1.24 of later interest on average; the RR
   rule rerolled less after the purchase (0.48 vs 0.52 rerolls per check). Lost blinds by the ante the treatment game
   ended: 4: 62, 5: 75, 6: 108, 7: 58, 8: 7. A cash floor does not cleanly remove the harm ($60-89 buyers -0.42 per
   game, under-$45 buyers -0.19, $90+ never diverged).
-- **A late-only Director's Cut is weak:** at most 27 of the 52 rerolls survive (23 late buys + 4 early buyers with a
-  late offer, cash unchecked), roughly halving the facts stage's gross +0.40 points to about +0.2, below the +0.3 bar.
-- **The reroll draw is uniform (Opus's open item, closed):** the engine's replacement boss equals a `get_new_boss`
-  replica in all 52 rerolled games (34 deals); over all deals with a listed Ante 8 Boss, the replica draws another
-  listed boss 51.7% of the time on 980000-980999 and 49.6% on 983000-985999. The Stage A 23 of 34 was a small-subset
-  draw.
+- **A late-only Director's Cut is weak:** 27 of the 52 observed rerolls pass a late-offer screen (23 followed an
+  Ante 7-8 purchase, 4 other games had a late offer; cash and survival unchecked). By proportion the facts stage's
+  gross +0.40 points falls to about +0.2, below the +0.3 bar; a late-only rule could reroll on other deals.
+- **The reroll draw matches a replica:** all 52 logged rerolls (34 deals) equal a `get_new_boss` replica. Over all
+  deals with a listed Ante 8 Boss, the replica draws another listed boss on 312 of 604 (980000-980999) and 893 of
+  1,799 (983000-985999). The replica itself gives 23 listed of the 34 rerolled deals, so that concentration among the
+  selected deals is unexplained (Sol trail review; campaign log correction row for line 1107).
 - Wins at the Ante 8 Boss by the boss fought (control, 3,000 games): Leaf 40/71, Bell 36/58, Heart 16/74, Acorn
   10/78, Vessel 3/60.
 
