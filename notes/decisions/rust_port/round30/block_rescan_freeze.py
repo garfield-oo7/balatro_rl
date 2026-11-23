@@ -42,6 +42,7 @@ CUTOFF = "2026-11-22T12:00:00Z"   # 10 hours before Track D's scans started (22:
 CUTOFF_EPOCH = 1795348800          # the same instant as a Unix time
 TRACKD = FACTS / "block_check.json"
 TRACKD_SCAN_DIR = "/home/lostcase/.t3/worktrees/balatro_rl/round30-trackD/jobs/round30_trackD/block_scan/"
+RESCAN_JOBS = str(ROOT / "jobs" / "round30_rescan") + "/"
 
 # ---- named classes for new hits (appended after Track D's, so Track D's rules still win where they match) ----
 EXTRA = []
@@ -58,6 +59,12 @@ def extra(name: str, why: str):
        "round30-trackD worktree's ignored jobs folder: they quote every hit Track D found, so they repeat old hits")
 def _trackd_out(h):
     return h["path"].startswith(TRACKD_SCAN_DIR)
+
+
+@extra("rescan_own_output", "this rescan's own raw scan outputs (linux.json, mac.json, times.json) in the ignored "
+       "jobs/round30_rescan/ folder of its worktree; seen only by the delta scan")
+def _own(h):
+    return h["path"].startswith(RESCAN_JOBS)
 
 
 @extra("round30_plan", "the frozen Round 30 DC plan (round30_plan.md v4), which reserves 983000-985999 for Round 30's "
@@ -78,10 +85,11 @@ def _shared(h):
 
 
 @extra("round30_build_guard", "the Round 30 build's code reservation (plan section 10, build_brief.md item 1): "
-       "ROUND30_RESERVED, the Stage B schedule check and its tests in rust_scripted_shop.py / rust_shop_panel.py, held "
-       "only by Round 30 branches (t3/round30-shop-build); check_deal is a permission check that refuses deals, not a game")
+       "ROUND30_RESERVED, the Stage B schedule check and its tests in rust_scripted_shop.py / rust_shop_panel.py, and "
+       "boss_list.py's pinned no-play boss list path for 983000-985999 (plan sections 6 and 11; built without playing a "
+       "hand), held only by Round 30 branches (t3/round30-shop-build); check_deal refuses deals, it is not a game")
 def _guard(h):
-    return h["host"] == "git" and h["path"] in ("scripts/rust_scripted_shop.py", "scripts/rust_shop_panel.py") and \
+    return h["host"] == "git" and h["path"] in ("scripts/rust_scripted_shop.py", "scripts/rust_shop_panel.py", "scripts/boss_list.py") and \
         bool(h.get("refs")) and all("round30" in r for r in h["refs"])
 
 
@@ -279,6 +287,9 @@ def main() -> int:
     ap.add_argument("--linux", required=True)
     ap.add_argument("--mac", required=True)
     ap.add_argument("--times", default=None, help="JSON of run times (list built, scan start and end) to record")
+    ap.add_argument("--delta", default=None, help="round30_block_scan.py output for Linux files that appeared or "
+                    "changed after the main scans started (new worktree paths, files newer than the scan start)")
+    ap.add_argument("--delta-note", default="", help="how the delta list was built, recorded verbatim")
     a = ap.parse_args()
     bc.LO = LO
     check_doc, captured, check_out = run_check(a.linux, a.mac)
@@ -295,7 +306,16 @@ def main() -> int:
     lines.sort(key=lambda r: (r["class"], r["source"], r["path"], r["line"]))
     line_unexplained = [r for r in lines if r["class"] == "unexplained"]
 
-    verdict = "PASS" if check_doc["verdict"] == "PASS" and not line_unexplained else "FAIL"
+    delta = None
+    if a.delta:
+        dd = json.loads(Path(a.delta).read_text())
+        dh = [{**h, "host": "linux", "class": classify({**h, "host": "linux"})} for h in dd["hits"]]
+        delta = {"note": a.delta_note, "roots": dd["roots"], "errors": dd["errors"],
+                 "hits_by_class": dict(collections.Counter(h["class"] for h in dh)),
+                 "files_by_class": sorted({(h["class"], h["path"]) for h in dh}),
+                 "unexplained": [h for h in dh if h["class"] == "unexplained"]}
+    delta_bad = bool(delta and (delta["unexplained"] or delta["errors"]))
+    verdict = "PASS" if check_doc["verdict"] == "PASS" and not line_unexplained and not delta_bad else "FAIL"
     scans_cmp = {}
     for host in ("linux", "mac"):
         for r, v in check_doc["scans"][host]["roots"].items():
@@ -321,6 +341,7 @@ def main() -> int:
         "disk_line_pass": disk_stats,
         "new_lines_by_class": dict(by_class_lines),
         "new_lines": capped(lines, "source"),
+        "delta": delta,
         "cap_note": f"a (class, host, path) group of more than {CAP} keys or lines keeps its first 5 and a count "
                     "(`omitted`); the .out lists the same groups",
     }
@@ -357,6 +378,14 @@ def main() -> int:
     L.append(f"\nTrack D keys not found now: {len(gone)}")
     for k in gone:
         L.append(f"  {' '.join(k)}")
+    if delta:
+        L.append(f"\nDELTA SCAN: {delta['note']}")
+        L.append(f"  files {sum(v['files'] for v in delta['roots'].values())}, errors {len(delta['errors'])}, hits by "
+                 "class " + ", ".join(f"{k} {v}" for k, v in sorted(delta["hits_by_class"].items())))
+        for cls, path in delta["files_by_class"]:
+            L.append(f"  [{cls}] {path}")
+        for h in delta["unexplained"]:
+            L.append(f"  UNEXPLAINED {h['path']} {h['kind']} {h['value']}: {h['context'][:200]!r}")
     L.append(f"\nLINE-LEVEL PASS: matching lines added since {CUTOFF}: {len(lines)}; by class "
              + ", ".join(f"{k} {v}" for k, v in sorted(by_class_lines.items())))
     for h, s in disk_stats.items():
