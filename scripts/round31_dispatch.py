@@ -575,13 +575,19 @@ def game_checker(mode: str, smoke_out: str | None, shadow_out: str | None = None
         g = load_record(res.file, data)
         c = C.game_check(job.key, W[job.key], g, prov[job.key] == "fill", cls[job.key]["kind"],
                          "shadow" if mode == "shadow" else "pilot", platform=platform)
-        fails = gate_failures(c, mode)
-        if job.key in smoke:
-            fails += C.repeat_failures(f"copy {job.copy} deal {job.deal} smoke", smoke[job.key], g)
-        if job.key in shadow:
-            fails += C.overlap_failures(f"copy {job.copy} deal {job.deal} shadow", shadow[job.key], g)
-        return fails
+        return gate_failures(c, mode) + reference_failures(job, g, smoke, shadow)
     return check
+
+
+def reference_failures(job: Job, g: dict, smoke: dict, shadow: dict) -> list[str]:
+    """A pilot game against its reference records, each line under its stop: the smoke repeat ("stop 7: ...") and the
+    F6 trace overlap ("stop 2: ...")."""
+    import round31_check as C
+    lab = f"copy {job.copy} deal {job.deal}"
+    out = [f"stop 7: {m}" for m in C.repeat_failures(f"{lab} smoke", smoke[job.key], g)] if job.key in smoke else []
+    if job.key in shadow:
+        out += [f"stop 2: {m}" for m in C.overlap_failures(f"{lab} shadow", shadow[job.key], g)]
+    return out
 
 
 def gate_failures(c: dict, mode: str) -> list[str]:

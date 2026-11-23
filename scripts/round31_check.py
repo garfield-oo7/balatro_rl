@@ -355,8 +355,9 @@ def trace_action(rep: dict, step: int) -> int | None:
 
 def row_failures(lab: str, ref: dict, rep: dict, arch: dict, r: dict, acted_ok: bool) -> list[str]:
     """One LD row against its archived candidate row: the candidate fields and the baseline play bound to the archive,
-    the class, route and reason rules applied here (not read from the row), the executed action bound to the trace,
-    and on a row that kept the control action the replay's own hand at step + 1 equal to the archived one."""
+    the class, route and reason rules applied here (not read from the row), the executed action bound to the trace and
+    to the play loop's execution record (`live_*`, so the shadow run proves the stamp before F8), and on a row that
+    kept the control action the replay's own hand at step + 1 equal to the archived one."""
     s = arch["step"]
     bad = []
     if diff := [f for f in CUT_FIELDS if canonical(r.get(f)) != canonical(arch.get(f))]:
@@ -391,6 +392,9 @@ def row_failures(lab: str, ref: dict, rep: dict, arch: dict, r: dict, acted_ok: 
     t = trace_action(rep, s)
     if t is None or t != r.get("exec_index"):
         bad.append(f"{lab}: LD row at step {s} executed {r.get('exec_index')}; the trace records {t}")
+    if (r.get("live_type"), r.get("live_targets")) != (r.get("exec_type"), r.get("exec_targets")):
+        bad.append(f"{lab}: LD row at step {s}: the play loop executed {r.get('live_type')} {r.get('live_targets')!r}, "
+                   f"the row says {r.get('exec_type')} {r.get('exec_targets')!r}")
     if kept:
         h_ref = control_hand(ref, arch)
         h_rep = [h for h in rep.get("hands", []) if h.get("step") == s + 1]
