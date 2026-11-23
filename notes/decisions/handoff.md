@@ -1,4 +1,4 @@
-# Handoff (updated 23 Nov 2026 about 09:00 SGT, by the Round 30 continuation thread)
+# Handoff (updated 23 Nov 2026 about 10:40 SGT, by the Round 30 continuation thread)
 
 ## Current: Round 30 (DC) plan FROZEN; next is the build
 - **Experiment:** Round 30, DC: arm **LHF2RR78DCAOa4** (LHF2RR78AOa4 + `dc=True`, `ao=True`) vs **LHF2RR78AOa4**, the three
@@ -27,10 +27,18 @@
 - **Nothing running** on either machine.
 
 ### Open owner decision
-- **Round 29 removal list** (`rust_port/round29/retention.md`, "Removal request"): Linux `jobs/round29/{run,out,logs,
-  stageB}` and `~/.t3/worktrees/balatro_rl/round29-sched`; Mac `jobs/round29/{run,out,panel,stageB,stageA.sh}`; about
-  12.6 GB nominal; nothing on it is a last copy. Options: approve as written (recommended) or keep. Round 27 and Round 28
-  cleanups also unanswered.
+- None from Round 30. The Round 29 removal list was approved by Agam and the removals are done (23 Nov about 10:24 SGT,
+  commit ed7163e83, `round29/retention.md` "Removals done"). The Round 27 and Round 28 cleanups are still NOT approved.
+
+### Amendment A1 (in effect) and the build
+- **A1** (`rust_port/round30/amendment_A1.md`, sha256 33b514f4..., commit cb790190b; council PASS r2, Sol and Opus AGREE):
+  the reroll is a Python scripted step in `scripts/dc_rule.py`, not a `native/` change (the panel games never run on
+  `native/`, and the obs v2 digest covers `native/` and `V2_SOURCES`). Tests D1-D7b. No `native/` or `V2_SOURCES` change
+  may land on round30, jackdaw-rust-upgrade or main until Round 30 closes (shop26 Stage C told; its draft agrees,
+  7d6e3db09).
+- **Build v1** stopped correctly before any edit (`round30/build_report.md`, prototype `round30/build_stop/`).
+  **Build v2** running (T3 delegate_task, Opus 5.5 high, worktree from round30 9d33d6b52, brief
+  `round30/build_brief.md` v2). **Freeze-time rescan** of 983000-985999 running (brief `round30/rescan_brief.md`).
 
 ### Next steps, in order
 1. **Freeze-time rescan** of 983000-985999 with the Track D method on both machines (plan 8.1), logged before any Round
