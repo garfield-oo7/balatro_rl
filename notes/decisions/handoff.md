@@ -1,6 +1,53 @@
-# Handoff (updated 23 Nov 2026 about 10:25 SGT, by the Round 30 continuation thread)
+# Handoff (updated 23 Nov 2026 about 15:15 SGT, by the Round 30 continuation thread; mid-experiment hand-off)
 
-## Current: Round 30 (DC) plan FROZEN; next is the build
+## Current: Round 30 (DC) BUILT and merged; next is the smoke, then Stage A (no Round 30 game played yet)
+- **Plan:** `rust_port/round30_plan.md` v4 FROZEN (sha256 8484b832378d457716ec7322639f768cb6d87efd602bf3011dd0f0c02a8f1280,
+  commit f6b0baa46) **as amended by A1** (`rust_port/round30/amendment_A1.md`, IN EFFECT, sha256 33b514f4..., commit
+  cb790190b; A1 wins where they differ: the reroll is a Python scripted step in `scripts/dc_rule.py`; tests D1-D7b).
+  Campaign log `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (rows tagged Round 30).
+- **Build:** merged into round30, jackdaw-rust-upgrade and main (merge 94c6d7dd5 or later; build branch
+  `t3/round30-shop-build` a821a5a2b). Built by Opus children under poteto-mode; fresh Sol code review r1-r3 (`advisor/
+  round30_code_review_sol_r{1,2,3}.md`), three fix rounds; fix round 3 checked by this thread (review rounds exhausted).
+  Tests: combined test_round30 + test_round30_check + test_ao_rule + test_round29 = 185 passed; integrity: no diff since
+  f6b0baa46 to native/, V2_SOURCES or the A1.5 files; obs v2 digest 7d6e2895. **Read `rust_port/round30/build_report.md`**
+  (item-to-file map, deviations, and the "Command changes for the thread" in Fix rounds 1-3) before any launch.
+- **Freeze-time rescan of 983000-985999: PASS** (`round30/facts/block_rescan_freeze.md`).
+- **Deals:** 983000-985999 reserved for Round 30 (Stage B); 953000-955999 held (second block, only under plan 7.6 (ii)
+  after a dated amendment with its own Track D rescan: command in build_report "Fix round 3"); smoke and Stage A replay
+  spent 980000-980999 under `--round30-production smoke|A`; probe 988006 used.
+- **Machines:** Mac back online and on AC (owner, relayed 23 Nov; checked 12:22 SGT idle). Linux is the smoke's identity
+  partner and the checker. **No `native/` or `V2_SOURCES` change may land on round30, jackdaw-rust-upgrade or main until
+  Round 30 closes** (shop26 Stage C agreed, 7d6e3db09).
+- **Heartbeat:** none armed. Arm one (T3 `schedule_task`, bound to the new thread, about 2 h) before the first long unit.
+- **Nothing running** on either machine.
+
+### Open owner decisions
+- None. Round 29, Round 27 and Round 28 removals were approved and done (23 Nov; each `retention.md` "Removals done").
+
+### Next steps, in order (plan 7.1-7.6, 9; A1.6)
+1. **Job copies** per `notes/decisions/disk/move_home.md` from the pushed merged head (Linux and Mac `jobs/round30/run`;
+   models by explicit copy with sha256: shop13c finals 164f0d2c / e0a25f7e / 68de30e4 and their manifests).
+2. **Smoke (plan 7.1 + A1.6), once, on the Mac and on Linux:** the committed smoke list `round30/lists/` (24 games,
+   6-game ranked extension only if a copy lacks a purchase or a reroll); each run with its own empty
+   `BALATRO_CRASH_DIR`; `rust_shop_panel.py --round30-production smoke ...` (see build_report for flags and manifest);
+   Mac launch rules: `ssh mac 'pmset -g batt'` AC line in the launch row, idle check, `scripts/machine.py` sizing, a
+   Mac-time claim row for the shop26 thread. Then on Linux `round30_check.py smoke` with one `--crash-dir` per out (and
+   `--extension-admission` if played). PASS writes the smoke receipt.
+3. **Stage A (plan 7.2-7.5) on the Mac**, about 2.5 h: treatment list (533), control rerun (36), skip check (30), with the
+   smoke receipt; then `round30_check.py stage-a --smoke-receipt ... --wall-seconds ... --active-hours ...`; S1-S3 stop
+   rules; the sizing record (7.6, exact M). W_A is in-sample and never read for sizing or a council.
+4. **Route by 7.6:** launch region -> Stage B after the logged sizing record and the honesty-5 owner reminder (a
+   plain-words note to Agam, logged, before the first Stage B game); council region -> Sol + Opus council with the
+   sizing record only; stop region -> close with Stage A's descriptive result.
+5. Interim lab-notebook update (entry 69 or a new interim entry) once results arrive, at least daily (protocol 6.1).
+
+### Known items for close-out
+- `/tmp/round30_rescan/` left on the Mac by the rescan child (removal needs Agam's approval).
+- Child worktrees of this round (round30-trackD, round30-trackS, the T3 child worktrees of the build, review and rescan).
+
+# (earlier header) Handoff 23 Nov 2026 about 10:25 SGT, by the Round 30 continuation thread
+
+## Earlier: Round 30 (DC) plan FROZEN; build (superseded by the section above)
 - **Experiment:** Round 30, DC: arm **LHF2RR78DCAOa4** (LHF2RR78AOa4 + `dc=True`, `ao=True`) vs **LHF2RR78AOa4**, the three
   shop13c finals +ov2, greedy. The rule buys Director's Cut at the first shop visit entry of an ante offering it with
   `dollars_in >= 35`, before the network and RR; at the Ante 8 Boss select it pays $10 to reroll Violet Vessel, Amber
