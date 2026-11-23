@@ -105,6 +105,13 @@ def saved_replay(ref: dict, term: dict, shop_after: bool = True) -> dict:
         if int(b["entry_step"]) <= cut < int(b["end_step"]):
             b.update(outcome="beaten", end_step=cut + 9)
     rep["row"] = {**rep["row"], "blinds": ref["row"]["blinds"] + 1}
+    saved = next(b for b in rep["blinds"] if b["outcome"] == "beaten" and b["end_step"] == cut + 9)
+    if rep["row"]["blinds"] == 24:                      # the Ante 8 Boss: the save wins the run
+        rep["row"]["won"] = 1
+        rep["game_end"] = [{**rep["game_end"][0], "outcome": "won"}]
+    else:                                               # the next blind is lost: a consistent terminal record
+        rep["blinds"].append({**saved, "blind_no": saved["blind_no"] + 1, "blind_index": saved["blind_index"] + 1,
+                              "entry_step": cut + 11, "end_step": cut + 20, "outcome": "lost"})
     if shop_after:
         rep["events"].append({"seed": ref["row"]["seed"], "ante": term["ante"], "phase": "shop", "action": "NextRound",
                               "key": "", "set": "", "cost": "", "dollars": 3, "rule": "", "step": cut + 10})
@@ -529,9 +536,49 @@ def test_coverage_is_part_of_every_gate(world):
     import round31_dispatch as D
     c = {"stops": {}, "coverage": ["x: uncovered"]}
     for mode in ("shadow", "smoke", "pilot"):
-        assert D.gate_failures(c, mode) == ["x: uncovered"]
+        assert D.gate_failures(c, mode) == ["coverage: x: uncovered"]
     W, prov, cls = world
     k = (3, 980107)
     rep = replay_of(W[k])
     out = C.check_run({k: rep}, "pilot", W, prov, lists={"t": [k]})
     assert out["coverage_failures"] and out["status"] != "PASS"
+
+
+# ------------------------------------------------------------------------------------------------ fix round 1, item 3
+@pytest.mark.parametrize("fault", ["truncated", "dead_end", "no_game_end", "two_game_ends", "won_mismatch"])
+def test_stop_8_reads_the_terminal_record(world, fault):
+    """Code review r1 item 3: the terminal record is read directly; a game_end truncation ("truncated by a step cap"),
+    a dead end, a missing or doubled game_end row and an outcome the run row contradicts are each stop 8."""
+    W, prov, cls = world
+    k = (3, 980107)
+    ref, term = W[k], cls[k]["row"]
+    rep = saved_replay(ref, term)
+    assert C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"] == {}
+    end = rep["game_end"][0]
+    rep["game_end"] = {"truncated": [{**end, "outcome": "truncated"}], "dead_end": [{**end, "outcome": "dead_end"}],
+                       "no_game_end": [], "two_game_ends": [end, end],
+                       "won_mismatch": [{**end, "outcome": "won"}]}[fault]
+    stops = C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"]
+    assert 8 in stops, (fault, stops)
+    rep.pop("game_end")
+    assert 8 in C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"]
+
+
+def test_stop_9_is_kept_apart_from_stop_8(world):
+    """Item 3: a game ended by an information-leak or isolation assert is stop 9; any other crash or refusal, LD's own
+    offered-discard assert included, is stop 8. The dispatcher's ledger records the stop and the standalone check
+    reports it from the ledger."""
+    import round31_dispatch as D
+    for err, n in (("AssertionError: LH changed the live game or a generator (seed 1, step 2)", 9),
+                   ("LDLeak: LD information leak: a live id on LD's board", 9),
+                   ("AssertionError: LHF live H2: the scorer's board fails provenance", 9),
+                   ("AssertionError: LD: an action outside the offered discards", 8),
+                   ("SystemExit: round 31 admission refused", 8), ("worker 3 exited (code -9)", 8)):
+        assert D.stop_of_error(err) == n, err
+    W, prov, cls = world
+    k = (3, 980107)
+    out = C.check_run({}, "pilot", W, prov, lists={"t": [k]},
+                      failed={k: {"stop": 9, "error": "LDLeak: LD information leak: x"}})
+    assert set(out["stops"]) == {"9"} and "LD information leak" in out["stops"]["9"][0]
+    out = C.check_run({}, "pilot", W, prov, lists={"t": [k]})
+    assert set(out["stops"]) == {"8"}

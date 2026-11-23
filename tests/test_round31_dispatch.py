@@ -267,3 +267,22 @@ def test_host_pins_and_admission_on_this_host():
             os.environ.pop(rss.ROUND31_ADMISSION_ENV, None)
         else:
             os.environ[rss.ROUND31_ADMISSION_ENV] = old
+
+
+def test_worker_assert_records_its_stop_in_the_ledger():
+    """Code review r1 item 3: a worker error is recorded with its stop (9 for an information-leak or isolation assert,
+    8 otherwise) and every checker failure with the stop its message names."""
+    class Leak(Sim):
+        def poll(self):
+            out = []
+            for w in list(self.running):
+                job = self.running.pop(w)[0]
+                msg = "LDLeak: LD information leak: x" if job.deal == 1 else "AssertionError: LD: an action outside"
+                out.append((w, D.Result(False, error=msg)))
+            return out
+    for deal, n in ((1, 9), (2, 8)):
+        sim = Leak({deal: 1})
+        out = disp(sim, [("c", jobs("c", [deal]))], 1).run()
+        assert out["records"][0]["stop"] == n and out["records"][0]["status"] == "fail"
+    c = {"stops": {9: ["g: isolation"], 2: ["g: prefix"]}, "coverage": ["g: uncovered"]}
+    assert D.gate_failures(c, "pilot") == ["stop 9: g: isolation", "stop 2: g: prefix", "coverage: g: uncovered"]

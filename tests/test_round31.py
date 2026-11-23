@@ -115,7 +115,7 @@ def test_shadow_differs_from_act_only_in_the_returned_index():
     a_a, row_a, ld_a = decide(r, player("ld"))
     assert a_s == a_c and row_s == row_c == row_a
     diff = {k for k in ld_s if k != "seconds" and ld_s[k] != ld_a[k]}
-    assert diff == {"mode", "exec_type", "exec_targets", "acted"}
+    assert diff == {"mode", "exec_type", "exec_targets", "acted", "exec_index"}
     assert (ld_s["would_type"], ld_s["would_targets"]) == (ld_a["exec_type"], ld_a["exec_targets"])
 
 
@@ -697,3 +697,34 @@ def test_live_ld_rows_obey_the_checkers_binding_class_and_route_rules(case):
     assert ld["u_route"] == ("preview" if ld["static"] else "high")
     if ld["static"]:
         assert ld["u"] == row["best_score"]
+
+
+# ------------------------------------------------------------------------------------------------ fix round 1, item 3
+@pytest.mark.parametrize("leak", ["live_ids", "true_order", "pool_not_board"])
+def test_ld_information_leak_assert_fires_on_a_leaking_board(monkeypatch, leak):
+    """Code review r1 item 3: LD's live projection assertion checks what its scorer and ranker are fed: the visible
+    hand in slot order, a draw pile of stand-ins above the live id counter in public-key order whose keys are the
+    live pile's, and a ranker pool that is that pile. A board built from the true pile (live ids, or its true order)
+    raises LDLeak, an AssertionError the dispatcher files as stop 9."""
+    from rust_shop_state import card
+    r = state(jokers=("j_misprint",))
+    decide(r, player("ld"))                            # the honest board passes
+    honest = LD.public_board
+
+    def leaking(game, d, forced):
+        v, live, hand, pool = honest(game, d, forced)
+        true = copy.deepcopy(d["areas"]["deck"])
+        if leak == "live_ids":
+            v["areas"]["deck"] = true                    # the true pile with its live ids
+        elif leak == "true_order":                       # the true pile order, stand-in ids
+            order = sorted(range(len(true)), key=lambda i: int(true[i]["sort_id"]))
+            v["areas"]["deck"] = [{**true[i], "sort_id": v["areas"]["deck"][j]["sort_id"]} for j, i in enumerate(order)]
+        if leak == "pool_not_board":
+            pool = [card(c) for c in true]
+        else:
+            pool = [card(c) for c in v["areas"]["deck"]]
+        return v, lhr.ViewLive(game, v), hand, pool
+    monkeypatch.setattr(LD, "public_board", leaking)
+    with pytest.raises(LD.LDLeak, match="LD information leak"):
+        decide(r, player("ld"))
+    assert issubclass(LD.LDLeak, AssertionError)
