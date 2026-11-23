@@ -49,7 +49,8 @@ See `stageF_F3ab.md` (Opus 5.5 sub-agent, read-only, 24 Nov). Every named class 
 citations in jackdaw 0.2.3 and `rust_score.py`. Three facts carry the argument:
 - every random draw between play and the total comes from `CHANCE_JOKERS`, `CHANCE_CARDS` or The Hook;
 - every chance success can only raise or keep the total;
-- Glass shatter and card removal run after the total.
+- Glass shatter and card removal run after the score inputs are fixed (the Glass draw comes before the total is
+  assigned, when neither chips nor mult can still change).
 
 The build's 33 F3(a-b) fixtures pass at this head. A new probe covers the fixtures' gaps (The Tooth, The Ox and
 Matador on rolling boards, Matador through The Club's debuff, Blueprint and Brainstorm copies of Space, Bloodstone
@@ -72,14 +73,15 @@ The standalone check, `round31_check.py shadow ../out/shadow --json ../out/f6_ch
 - **F3(c).** `roll_coverage`: 334 of 334 archived roll-joker candidates covered, none uncovered, including the one at
   The Hook (copy 2, deal 980267). The per-game checker held U at or above the executed control total at every
   supported plain candidate, and U equal to it on static boards; no comparison failed.
-- **Descriptive outputs** (437 trigger candidates over the 467 games):
+- **Descriptive outputs.** The trigger set holds 437 games; the shadow wrote 449 LD log rows in all, the extra ones
+  audit rows. Counts below are over LD rows:
   - routes of U: high board 357, static preview 69;
   - ranker levels: C1 419, C2 1, first-largest fallback 3, none 0;
   - declines: The Hook 12, hidden 10 (the hidden-only screen games), hidden and Mr. Bones 1, Mr. Bones 1, U at or
     above need 2. No candidate was declined for an empty offered discard;
   - two control clears at a candidate, both declined for Mr. Bones (copy 1 deal 980980 step 137, copy 2 deal 980159
     step 148), and both replays cleared as archived;
-  - Mac seconds per trigger for LD's whole computation inside the game: 0.095 (copy 1 0.095, copy 2 0.091, copy 3
+  - Mac seconds per trigger for LD's whole computation inside the game, over the 423 timed trigger rows: 0.095 (copy 1 0.095, copy 2 0.091, copy 3
     0.100). No Linux shadow was run, so there is no Linux figure;
   - shadow cost ratio against the archive 1.082, elapsed factor 1.024, 135.5 s per game.
 
@@ -90,7 +92,7 @@ jobs/round31/out/f5_d16.json --platform mac --draws 16` (`jobs/round31/f5.sh`, p
 `launch_power`). Ran 05:34-05:35 SGT. Copy: `facts/f5_d16.json`.
 - 100 captured terminal trigger states in the frozen order (40 active Ante 8 Boss states first, then by the
   `round31-cost` hash), each timed single-thread in a supervised worker.
-- The 99th smallest of the 100 wall times: 0.109 s (median 0.054 s, maximum 0.110 s). Limit 10 s. PASS.
+- The 99th smallest of the 100 wall times: 0.109 s (median 0.058 s, maximum 0.110 s). Limit 10 s. PASS.
 - Each retimed result equals the shadow's logged LD result (`mismatches` 0, no row failures). No pause or wait.
 - D stays 16, so there is no amendment and F8 runs at the shadow's config.
 
@@ -117,3 +119,14 @@ and each must repeat exactly.
 
 Every item passes. Stage F closes after the fresh Sol review (protocol step 6). Stage P then runs at exactly this head
 and config with this receipt.
+
+## Corrections and storage (after the Sol Stage F review, 24 Nov)
+
+`advisor/round31_stageF_sol.md` (STAGE F: CLOSE) asked for four small fixes, made above and here:
+- F5 median is 0.058 s (the report first gave the 50th value, 0.054 s). The 99th value 0.109 s is unchanged.
+- F6 denominators stated: 437 trigger-set games, 449 LD rows, 423 timed trigger rows.
+- After the golden-test fix, three Mac minimum-test failures remain, all pre-existing (build report "Mac minimum
+  tests"). The F3(a-b) fixtures use 200 seeded RNG streams per case.
+- **Measured storage.** Smoke records 7.0 MB for 36 games (about 0.20 MB per game, 0.40 MB of it traces in all); the
+  shadow out is 87 MB (83 MB of records, 3.3 MB of captures). The pilot's 1,305 games at that rate need about 260 MB,
+  not the plan's 45 + 30 MB estimate. The Mac has 605 GB free, so this changes nothing.

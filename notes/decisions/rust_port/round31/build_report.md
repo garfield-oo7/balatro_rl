@@ -644,7 +644,7 @@ unchanged (1c1faeda); pinned files unchanged.
 
 The minimum list ran on the Mac job copy at c268e501 after the shop13c training `manifest.json` files were copied
 next to the finals (they were missing from the job copy; source `archive/jru/shop19_work/aov/runs/...`, sha256
-checked). Four failures were left:
+checked). Four failures were left, and three after the golden-test fix below:
 - Two Round 30 fixtures that expect the Linux wheel. They failed the same way before Round 31.
 - `test_round29.py::test_checker_reference_worlds_and_lists` (pin-archive). It reads
   `archive/round27/from_mac/B??_*/results.json`, the Linux layout. On the Mac those files are the machine's own results
