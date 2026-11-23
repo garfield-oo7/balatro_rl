@@ -732,3 +732,26 @@ def test_a_run_job_shaped_line_passes_the_full_gate_and_binds_its_arm_by_name(wo
     (tmp_path / "ledger.jsonl").write_text(json.dumps(led) + "\n")
     games, _ = D.accepted(tmp_path)
     assert games[k]["arm"] == C.ACT
+
+
+# ------------------------------------------------------------------------------------------------ fix round 2
+def test_every_lh_row_at_the_cut_counts_asides_included(world):
+    """Code review r2 item 2 (the reviewer's small repro): the cut compares the complete set of LH rows at its step; an
+    extra `lhf_aside` row beside the matching decision is stop 3, not a clean cut."""
+    term = {"step": 3, "k": 0, "seed": 980001, "ante": 4, "blind_key": "bl_big", "need": 10, "hands_left": 1,
+            "discards_left": 1, "n_hand": 1, "n_face_down": 0, "seeds": 1, "best_value": 0.0, "best_score": 9.0,
+            "net_type": 0, "net_targets": "0", "lh_type": 0, "lh_targets": "0", "changed": 0}
+    blind = {"ante": 4, "blind_key": "bl_big", "entry_step": 2, "end_step": 4, "outcome": "lost"}
+    ref = {**{s: [] for s in C.PREFIX_STEP_STREAMS}, "lh_log": [term], "blinds": [blind], "row": {}}
+    rep = copy.deepcopy(ref)
+    rep["ld_log"] = [ld_row(term, "ld", 1, u=9)]
+    assert C.prefix_failures("fixture", ref, rep, False) == ([], [])
+    rep["lh_log"].append({"row": "lhf_aside", "step": 3})
+    bad, cutbad = C.prefix_failures("fixture", ref, rep, False)
+    assert cutbad and "2 replay lh_log rows at the cut" in cutbad[0], (bad, cutbad)
+    W, prov, cls = world
+    k = played_trigger(world)
+    ref, term = W[k], cls[k]["row"]
+    rep = saved_replay(ref, term)
+    rep["lh_log"].append({"seed": k[1], "step": int(term["step"]), "row": "lhf_aside", "lhf": 1, "aside": "gate_j"})
+    assert 3 in C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"]
