@@ -578,6 +578,9 @@ def as_treatment(W: dict, E: dict, keys) -> dict:
     return out
 
 
+MANIFESTS: dict[str, dict] = {}
+
+
 def stub_checks(monkeypatch, ref_world, games_by_path):
     W, prov, E = ref_world
     monkeypatch.setattr(C, "world", lambda archive=None: (W, prov))
@@ -585,8 +588,9 @@ def stub_checks(monkeypatch, ref_world, games_by_path):
     monkeypatch.setattr(r29, "rel", lambda p: str(p))
     monkeypatch.setattr(r29, "list_binding_failures", lambda *a, **k: [])
     monkeypatch.setattr(r29, "finalized_failures", lambda o: [])
-    monkeypatch.setattr(C, "read_outs", lambda paths: [{"path": p, "sha256": hashlib.sha256(p.encode()).hexdigest()}
-                                                       for p in paths or []])
+    monkeypatch.setattr(C, "read_outs", lambda paths: [{"path": p, "sha256": hashlib.sha256(p.encode()).hexdigest(),
+                                                        "manifest": MANIFESTS.get(p, {})} for p in paths or []])
+    monkeypatch.setattr(r29, "out_platform", lambda o: o["path"] if o["path"] in ("mac", "linux") else "mac")
     monkeypatch.setattr(C, "prefix_failures", lambda *a, **k: [])
     monkeypatch.setattr(C, "end_to_end_failures", lambda *a, **k: [])
 
@@ -648,11 +652,14 @@ def test_smoke_wiring_receipt_and_coverage(tmp_path, monkeypatch, ref_world):
     games = as_treatment(W, E, C.keyset(first))
     stub_checks(monkeypatch, ref_world, {"mac": games, "linux": games})
     lst = str(C.LIST_DIR / "smoke.txt")
-    crash = tmp_path / "crash"
-    crash.mkdir()
+    (cm, ms), (cl, ls) = crash_dir(tmp_path, "crash_mac"), crash_dir(tmp_path, "crash_linux")
+    deals = {"file_sha256": rsp.ROUND30_LISTS["smoke"]["smoke.txt"]}
+    monkeypatch.setitem(MANIFESTS, "mac", {"crash_marker_sha256": ms, "deals": deals})
+    monkeypatch.setitem(MANIFESTS, "linux", {"crash_marker_sha256": ls, "deals": deals})
+    crash = [str(cm), str(cl)]
     out = tmp_path / "smoke.json"
-    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--crash-dir", str(crash), "--build-head", H,
-                   "--out", str(out)]) == 0
+    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--crash-dir", *crash,
+                   "--build-head", H, "--out", str(out)]) == 0
     rep = json.loads(out.read_text())
     assert rep["status"] == "PASS" and rep["covered"] and rep["stats"] == {"purchase_qualified": 18,
                                                                           "not_qualified": 6}
@@ -666,20 +673,22 @@ def test_smoke_wiring_receipt_and_coverage(tmp_path, monkeypatch, ref_world):
     for g in games.values():                                                            # no reroll: extension route
         g["row"]["dc"]["rerolled"] = 0
     out2 = tmp_path / "smoke2.json"
-    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--crash-dir", str(crash), "--build-head", H,
-                   "--out", str(out2)]) == 0
+    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--crash-dir", *crash,
+                   "--build-head", H, "--out", str(out2)]) == 0
     rp2 = r29.receipt_path(out2)
     rsp.round30_receipt(str(rp2), sha(rp2), "smoke-extension", H, need=("initial_results",),
                         list_sha256=rsp.ROUND30_LISTS["smoke"]["smoke.txt"],
                         extension_sha256=rsp.ROUND30_LISTS["smoke"]["smoke_ext.txt"])
     out3 = tmp_path / "smoke3.json"                                                    # Linux missing: invalid
-    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--crash-dir", str(crash), "--build-head", H,
+    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--crash-dir", str(cm), "--build-head", H,
                    "--out", str(out3)]) == 1
-    (crash / "capture.json").write_text("{}")                                          # a crash capture: invalid
     for g in games.values():
         g["row"]["dc"]["rerolled"] = 1
-    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--crash-dir", str(crash),
-                   "--build-head", H, "--out", str(tmp_path / "smoke4.json")]) == 1
+    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--crash-dir", str(cm),
+                   "--build-head", H, "--out", str(tmp_path / "smoke4.json")]) == 1          # one dir for two runs
+    (cl / "crash_x.json").write_text("{}")                                             # a crash capture: invalid
+    assert C.main(["smoke", "--list", lst, "--treatment", "mac", "--linux", "linux", "--crash-dir", *crash,
+                   "--build-head", H, "--out", str(tmp_path / "smoke5.json")]) == 1
 
 
 @needs_archive
@@ -693,7 +702,8 @@ def test_stage_a_wiring_measures_stops_and_a_sizing_record_the_launch_accepts(tm
     ckpt_outs(monkeypatch, tmp_path, {"t": T, "s": S, "r": R})
     out, szo = tmp_path / "readoutA.json", tmp_path / "sizing.json"
     args = ["stage-a", "--treatment", "t", "--skip", "s", "--rerun", "r", "--build-head", H, "--out", str(out),
-            "--sizing-out", str(szo), "--wall-seconds", "3600", "--active-hours", "3"]
+            "--sizing-out", str(szo), "--wall-seconds", "3600", "--active-hours", "3", "--smoke-receipt",
+            smoke_receipt(tmp_path)]
     assert C.main(args) == 0
     rep, sz = json.loads(out.read_text()), json.loads(szo.read_text())
     M = rep["measures"]
@@ -743,6 +753,15 @@ def ckpt_outs(monkeypatch, tmp_path, games_by_path, edit=None):
     monkeypatch.setattr(C, "read_outs", lambda paths: [outs[p] for p in paths or []])
 
 
+def smoke_receipt(d: Path, head: str = H, gate: str = "smoke") -> str:
+    p = d / f"smoke_{gate}_{head[:4]}.receipt.json"
+    if not p.exists():
+        p.write_text(json.dumps({"tool": rsp.ROUND30_RECEIPT_TOOL, "gate": gate, "status": "PASS", "build_head": head,
+                                 "binds": {"list_sha256": rsp.ROUND30_LISTS["smoke"]["smoke.txt"],
+                                           "extension_sha256": ""}}))
+    return str(p)
+
+
 @needs_archive
 def test_stage_a_timing_gate_before_sizing(tmp_path, monkeypatch, ref_world):
     """Review r1 finding 4: Stage A prices Stage B only from exactly one positive finite checkpoint timing per expected
@@ -757,7 +776,7 @@ def test_stage_a_timing_gate_before_sizing(tmp_path, monkeypatch, ref_world):
     stub_checks(monkeypatch, ref_world, games)
     monkeypatch.setattr(C, "ckpt_secs", lambda outs: (_ for _ in ()).throw(AssertionError("Stage A used ckpt_secs")))
 
-    def run(tag, edit=None, wall="3600", act="3"):
+    def run(tag, edit=None, wall="3600", act="3", receipt=None):
         mp = pytest.MonkeyPatch()
         try:
             d = tmp_path / tag
@@ -765,7 +784,8 @@ def test_stage_a_timing_gate_before_sizing(tmp_path, monkeypatch, ref_world):
             ckpt_outs(mp, d, games, edit)
             out, szo = d / "readoutA.json", d / "sizing.json"
             rc = C.main(["stage-a", "--treatment", "t", "--skip", "s", "--rerun", "r", "--build-head", H, "--out",
-                         str(out), "--sizing-out", str(szo), "--wall-seconds", wall, "--active-hours", act])
+                         str(out), "--sizing-out", str(szo), "--wall-seconds", wall, "--active-hours", act,
+                         "--smoke-receipt", receipt or smoke_receipt(tmp_path)])
             return rc, out, szo
         finally:
             mp.undo()
@@ -784,6 +804,11 @@ def test_stage_a_timing_gate_before_sizing(tmp_path, monkeypatch, ref_world):
     assert rc == 1 and not szo.exists()
     for wall, act in (("nan", "3"), ("0", "3"), ("3600", "-1"), ("3600", "inf")):
         assert run(f"in_{wall}_{act}", wall=wall, act=act)[0] == 2
+    # review r1 finding 6: the Stage A evidence binds the PASS smoke receipt its outs launched with
+    assert run("rc1", receipt=smoke_receipt(tmp_path, gate="smoke-extension"))[0] == 2
+    assert run("rc2", receipt=smoke_receipt(tmp_path, head="b" * 40))[0] == 2
+    assert json.loads((tmp_path / "ok" / "readoutA.json").read_text())["inputs"]["smoke_receipt_sha256"] == \
+        sha(smoke_receipt(tmp_path))
 
 
 # ------------------------------------------------------------------------------------------------ 7.6 (ii) end to end

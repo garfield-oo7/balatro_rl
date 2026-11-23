@@ -1682,6 +1682,7 @@ ROUND30_BLOCK_OFFERED = 1220                            # offered deals of 98300
 ROUND30_STOPS = ("S1", "S2", "S3")
 ROUND30_REGIONS = ("launch", "council")
 ROUND30_STAGE_A_MACHINE = "mac"                         # section 7: Stage A on the Mac
+ROUND30_CRASH_MARKER = "round30_crash_dir.json"         # A1.6: the run's own BALATRO_CRASH_DIR, bound by this file
 # The frozen lists (plan section 7; round30_check.py lists on the pinned Round 29 archive and the F1 list, committed
 # under notes/decisions/rust_port/round30/lists/): a smoke or Stage A launch plays one of these exact files.
 ROUND30_LIST_DIR = "notes/decisions/rust_port/round30/lists"
@@ -1947,6 +1948,8 @@ def round30_launch_check(out: Path, args, th: dict) -> None:
     import shop20_check as s20
     import shop22_check as c22
     route, machine = args.round30_production or "panel", round28_machine()
+    if route == "smoke" and not os.environ.get("BALATRO_CRASH_DIR"):
+        raise SystemExit("Round 30 smoke: each run sets its own BALATRO_CRASH_DIR (A1.6)")
     if route == "A" and machine != ROUND30_STAGE_A_MACHINE:
         raise SystemExit(f"Round 30 Stage A runs on the {ROUND30_STAGE_A_MACHINE} (section 7), not {machine}")
     eng, want = round29_engine(), c22.PLATFORM_ENGINES[machine]
@@ -1993,6 +1996,31 @@ def round30_record_precheck(args) -> None:
     return None
 
 
+def round30_crash_marker(out: Path) -> str:
+    """A1.6 (review r1 finding 6): this run's own crash dir. The first start writes ROUND30_CRASH_MARKER (the tool and
+    this --out) into an empty $BALATRO_CRASH_DIR; a resume into the same --out finds it unchanged; a dir that holds
+    another run's marker or other files is refused. Returns the marker's sha256 (the manifest binds it; the checker
+    matches each transferred dir by it). '' when the variable is unset (routes other than the smoke)."""
+    import datetime as dt
+    import hashlib
+    raw = os.environ.get("BALATRO_CRASH_DIR")
+    if not raw:
+        return ""
+    d = Path(raw)
+    d.mkdir(parents=True, exist_ok=True)
+    f, want = d / ROUND30_CRASH_MARKER, {"tool": "round30 crash dir", "out": str(Path(out).resolve())}
+    if f.exists():
+        doc = json.loads(f.read_text())
+        if {k: doc.get(k) for k in want} != want:
+            raise SystemExit(f"Round 30: crash dir {d} belongs to another run ({doc.get('out')}); one dir per run")
+    elif any(d.iterdir()):
+        raise SystemExit(f"Round 30: crash dir {d} is not empty; each run starts with its own empty crash dir")
+    else:
+        f.write_text(json.dumps({**want, "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")},
+                                sort_keys=True))
+    return hashlib.sha256(f.read_bytes()).hexdigest()
+
+
 def round30_manifest(out: Path, args, lists: dict | None) -> None:
     """Round 30: Round 27's strict manifest at --round30-head, tagged `round30` with the route, the admission's sha256
     and the hashes of the inputs that admitted it, plus the DC module and recorder digests (7.3 code binding)."""
@@ -2010,7 +2038,8 @@ def round30_manifest(out: Path, args, lists: dict | None) -> None:
                          for x in ("receipt", "sizing", "schedule", "approval", "amendment", "reassignment", "verdict")}},
            "code": {"dc_rule_sha256": dc_sha, "recorder": hashlib.sha256(json.dumps(br.CONFIG, sort_keys=True)
                                                                          .encode()).hexdigest(),
-                    "v2_digest": pv.digest()}}
+                    "v2_digest": pv.digest()},
+           "crash_marker_sha256": round30_crash_marker(out)}
     round27_manifest(out, args, lists, want_head=args.round30_head, tag=tag, label="Round 30",
                      file_sha256=args.list_sha256 if lists else None)
 

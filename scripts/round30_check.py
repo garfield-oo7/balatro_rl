@@ -6,10 +6,10 @@ route needs. Plays nothing, never calls git, not on the play path. Built on roun
 
     round30_check.py lists       --out-dir DIR [--archive DIR]          (pairs.tsv, smoke and Stage A lists)
     round30_check.py smoke       --list FILE [..] --treatment OUT [..] --linux OUT [..] --crash-dir DIR [..]
-                                 --build-head SHA --out SMOKE.json [--archive DIR]
+                                 [--extension-admission RECEIPT] --build-head SHA --out SMOKE.json [--archive DIR]
     round30_check.py stage-a     --treatment OUT [..] --skip OUT [..] --rerun OUT [..] --build-head SHA
                                  --out READOUT.json --sizing-out SIZING.json --wall-seconds S --active-hours H
-                                 [--archive DIR]
+                                 --smoke-receipt FILE [--archive DIR]
     round30_check.py sizing      --pending FILE --pending-sha256 SHA --amendment FILE --amendment-sha256 SHA
                                  --list2 F1.tsv --build-head SHA --out SIZING.json     (7.6 (ii) only)
     round30_check.py schedule    --sizing FILE --sizing-sha256 SHA --machines mac,linux,... --out chunks.tsv
@@ -816,15 +816,62 @@ def ckpt_secs(outs: list[dict]) -> dict:
     return r29.ckpt_seconds([ck for o in outs for ck in o["ckpt"]])
 
 
-def crash_failures(dirs) -> list[str]:
-    """A1.6: each smoke run's own BALATRO_CRASH_DIR exists and holds no capture file."""
-    bad = []
+def crash_failures(dirs, outs: list[dict]) -> list[str]:
+    """A1.6 (review r1 finding 6): every smoke out names its own crash-dir marker (`crash_marker_sha256`, written by
+    rust_shop_panel.round30_crash_marker at launch), distinct across outs; every given dir holds exactly one launched
+    out's marker and no other file (no capture); one dir per out."""
+    bad, marks, seen = [], {}, {}
+    for o in outs:
+        m = (o["manifest"].get("crash_marker_sha256") or "")
+        if not m:
+            bad.append(f"{o['path']}: launched without its own BALATRO_CRASH_DIR marker (A1.6)")
+        elif m in marks:
+            bad.append(f"{o['path']} and {marks[m]} name the same crash dir")
+        else:
+            marks[m] = o["path"]
     for d in dirs or []:
         p = Path(d)
         if not p.is_dir():
             bad.append(f"crash dir {d} is missing")
-        elif files := sorted(x.name for x in p.iterdir()):
-            bad.append(f"crash dir {d} holds {files[:3]}")
+            continue
+        files = sorted(x.name for x in p.iterdir())
+        if files != [rsp.ROUND30_CRASH_MARKER]:
+            bad.append(f"crash dir {d} holds {[x for x in files if x != rsp.ROUND30_CRASH_MARKER][:3] or 'no marker'}")
+            continue
+        m = sha256_file(p / rsp.ROUND30_CRASH_MARKER)
+        if m not in marks:
+            bad.append(f"crash dir {d} is not the dir any given out launched with")
+        elif m in seen:
+            bad.append(f"crash dirs {seen[m]} and {d} are the same run's")
+        else:
+            seen[m] = d
+    if missing := sorted(marks[m] for m in set(marks) - set(seen)):
+        bad.append(f"no crash dir given for {missing}")
+    return bad
+
+
+def extension_failures(path, head: str, init_outs: list[dict], ext_outs: list[dict]) -> list[str]:
+    """Review r1 finding 6 (as round29_check.extension_admission_failures): extension outs count only with the PASS
+    smoke-extension receipt at the build head binding the frozen smoke and extension lists and exactly the initial
+    outs' results, named (its sha256) by every extension out's manifest."""
+    if not path:
+        return ["the ranked extension was played without its smoke-extension receipt (--extension-admission)"]
+    try:
+        raw = r29.resolve(path).read_bytes()
+        doc, sha = json.loads(raw), hashlib.sha256(raw).hexdigest()
+    except (OSError, ValueError) as e:
+        return [f"extension receipt {path}: unreadable ({e})"]
+    names, b = rsp.ROUND30_LISTS["smoke"], doc.get("binds") or {}
+    want = {"list_sha256": names["smoke.txt"], "extension_sha256": names["smoke_ext.txt"],
+            "initial_results": sorted(o["sha256"] for o in init_outs)}
+    bad = []
+    if doc.get("tool") != rsp.ROUND30_RECEIPT_TOOL or doc.get("gate") != "smoke-extension" or \
+            doc.get("status") != PASS or doc.get("build_head") != head or any(b.get(k) != v for k, v in want.items()):
+        bad.append(f"extension receipt {path}: not a PASS smoke-extension receipt at {head} for these initial outs "
+                   f"(differs in {sorted(k for k, v in want.items() if b.get(k) != v)})")
+    bad += [f"{o['path']}: the extension out launched with receipt "
+            f"{(o['manifest'].get('inputs') or {}).get('receipt_sha256')!r}, not {sha[:16]}"
+            for o in ext_outs if (o["manifest"].get("inputs") or {}).get("receipt_sha256") != sha]
     return bad
 
 
@@ -885,8 +932,19 @@ def cmd_smoke(a) -> int:
                 stats["not_qualified"] += 1
             if key in gl:
                 gates["end_to_end"] += machine_failures(f"{lab} (Mac vs Linux)", t, gl[key])
-    gates["dc"] += crash_failures(a.crash_dir) + (["no crash dir given (A1.6)"] if not a.crash_dir else []) + [f"copy {k} deal {d}: D7b other differences {x}"
-                                                  for k, d, x in d7b_other(gm) + d7b_other(gl)]
+    gates["dc"] += crash_failures(a.crash_dir, mac + lin) + [f"copy {k} deal {d}: D7b other differences {x}"
+                                                            for k, d, x in d7b_other(gm) + d7b_other(gl)]
+    listed = lambda o: (o["manifest"].get("deals") or {}).get("file_sha256")  # noqa: E731
+    init = [o for o in mac + lin if listed(o) == names["smoke.txt"]]
+    extn = [o for o in mac + lin if listed(o) == names["smoke_ext.txt"]]
+    gates["complete"] += [f"{o['path']}: an initial-list out launched with a receipt" for o in init
+                          if (o["manifest"].get("inputs") or {}).get("receipt_sha256")]
+    if {r29.out_platform(o) for o in init} != {"mac", "linux"}:
+        gates["complete"].append("the initial smoke list needs its Mac and its Linux outs")
+    if extn:
+        gates["complete"] += extension_failures(a.extension_admission, a.build_head, init, extn)
+    elif a.extension_admission:
+        gates["complete"].append("an extension receipt without extension outs")
     cov = coverage(gm)
     ok_cov = covered(cov)
     secs = {"mac": ckpt_secs(mac), "linux": ckpt_secs(lin)}
@@ -916,7 +974,7 @@ def cmd_smoke(a) -> int:
         return 1
     write_receipt("smoke-extension", a.out, a.build_head, {"list_sha256": names["smoke.txt"],
                                                            "extension_sha256": names["smoke_ext.txt"],
-                                                           "initial_results": [o["sha256"] for o in mac + lin]},
+                                                           "initial_results": sorted(o["sha256"] for o in mac + lin)},
                   mac + lin, rep["inputs"])
     return 0
 
@@ -1191,6 +1249,17 @@ def archive_c(W: dict, prov: dict, E: dict, archive: Path) -> tuple[dict, list[s
             .hexdigest()}, bad
 
 
+def smoke_receipt_sha256(path, head: str) -> str:
+    """Review r1 finding 6: the PASS smoke receipt of the frozen smoke list at the build head that every Stage A out
+    launched with (its manifest's receipt_sha256, checked in arm_checks); its sha256 goes into the Stage A evidence."""
+    p = r29.resolve(path)
+    try:
+        rsp.round30_receipt(str(p), sha256_file(p), "smoke", head, list_sha256=rsp.ROUND30_LISTS["smoke"]["smoke.txt"])
+    except (SystemExit, OSError, ValueError) as e:
+        raise Refused(f"--smoke-receipt {path}: {e}") from None
+    return sha256_file(p)
+
+
 def stage_a_inputs(a) -> tuple[float, float]:
     """Stage A's externally measured inputs (review r1 finding 4): the wall time finite and positive, the active hours
     finite and nonnegative; else Refused."""
@@ -1211,6 +1280,7 @@ def cmd_stage_a(a) -> int:
         if r29.resolve(p).exists():
             raise Refused(f"{p} exists: Stage A's readout is computed once")
     wall, active = stage_a_inputs(a)
+    smoke = smoke_receipt_sha256(a.smoke_receipt, a.build_head)
     L = f1_list()
     W, prov = world(Path(a.archive))
     E, bad = eligibility(W, L)
@@ -1226,7 +1296,8 @@ def cmd_stage_a(a) -> int:
         outs = read_outs(arg)
         gates["complete"] += r29.list_binding_failures(outs, {names[name]: {k: lists[k] for k in COPIES}}, name)
         sets[name] = (outs, arm_checks(outs, arm, keyset(lists), a.build_head, "A", gates,
-                                       inputs={"list_sha256": names[name]}, platform=rsp.ROUND30_STAGE_A_MACHINE))
+                                       inputs={"list_sha256": names[name], "receipt_sha256": smoke},
+                                       platform=rsp.ROUND30_STAGE_A_MACHINE))
         secs[name], bad_t = sample_timings(outs, arm, keyset(lists), sets[name][1])
         gates["complete"] += bad_t
     ca, bad_c = archive_c(W, prov, E, Path(a.archive))         # c, c0 and the rerun ratio: checked inputs (7.6)
@@ -1258,7 +1329,7 @@ def cmd_stage_a(a) -> int:
     rep = {"tool": "round30_check stage-a", "status": status, "build_head": a.build_head,
            "gates": {g: len(v) for g, v in gates.items()}, "failures": {g: v[:50] for g, v in gates.items() if v},
            "inputs": {"lists": names, "outs": [o["sha256"] for o in outs_all], "timing_files": timing_files,
-                      "archive_ckpt_sha256": ca["files_sha256"]}}
+                      "archive_ckpt_sha256": ca["files_sha256"], "smoke_receipt_sha256": smoke}}
     if status != PASS:
         write_doc(a.out, rep)
         print("INVALID EVIDENCE: no Stage B; diagnosis to the council")
@@ -1937,9 +2008,10 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument(f, nargs="+", required=True)
     x.add_argument("--linux", nargs="+", default=[])
     x.add_argument("--crash-dir", nargs="+", required=True)
+    x.add_argument("--extension-admission", default=None)
     x.add_argument("--archive", default=str(ARCHIVE))
     x = sub.add_parser("stage-a")
-    for f in ("--build-head", "--out", "--sizing-out", "--wall-seconds", "--active-hours"):
+    for f in ("--build-head", "--out", "--sizing-out", "--wall-seconds", "--active-hours", "--smoke-receipt"):
         x.add_argument(f, required=True)
     for f in ("--treatment", "--skip", "--rerun"):
         x.add_argument(f, nargs="+", required=True)
