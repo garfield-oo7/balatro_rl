@@ -26,6 +26,7 @@ import rust_shop_panel as rsp  # noqa: E402
 H = "a" * 40
 DEAL = 980001
 VESSEL, LEAF = "bl_final_vessel", "bl_final_leaf"
+NORMAL = {LEAF: 100000.0, VESSEL: 300000.0, "bl_final_bell": 100000.0}   # Ante 8 base 50,000 x the boss mult (Red, White)
 
 
 def sha(p) -> str:
@@ -184,14 +185,15 @@ def rerolled_game(original=VESSEL, selected=LEAF) -> dict:
     n = len(t["dc_exec"])
     t["row"].update(steps=n + 1)
     t["row"]["dc"].update(rerolled=1, reroll_step=n, boss_original=original, boss_selected=selected, dc_steps=2,
-                          gate_failures=0)
+                          gate_failures=0, boss_returned=selected)
     t["dc_exec"][5] = {"step": 5, "type": dcr.REDEEM, "rule": dcr.RULE, "key": dcr.DC}
     t["dc_exec"].append({"step": n, "type": dcr.REROLL_BOSS, "rule": dcr.RULE, "key": ""})
-    t["blinds"].append({"ante": 8, "slot": "Boss", "blind_key": selected, "target": 1000.0, "end_step": n + 1})
+    t["blinds"].append({"ante": 8, "slot": "Boss", "blind_key": selected, "target": NORMAL[selected],
+                        "entry_step": n + 1, "end_step": n + 2, "entry_dollars": 20, "outcome": "beaten"})
     t["dc_log"] = [{"kind": "purchase", "step": 5, "ante": 2, "visit": 2, "cost": dcr.PRICE, "dollars_before": 40,
                     "dollars_after": 30},
-                   {"kind": "reroll", "step": n, "boss_original": original, "boss_returned": selected,
-                    "target_want": 1000.0, "dollars_before": 30, "dollars_after": 20, "boss_rerolled": 1,
+                   {"kind": "reroll", "step": n, "boss_original": original, "boss_returned": selected, "due": 1,
+                    "target_want": NORMAL[selected], "dollars_before": 30, "dollars_after": 20, "boss_rerolled": 1,
                     "d6": [], "d7b_compat": [], "counters": [], "d7b_fixed": []},
                    {"kind": "reroll_d4", "d4_select": 1, "d4_hand": 1, "d4_row": 1}]
     return t
@@ -210,6 +212,56 @@ def test_verified_substitution_passes_and_a_wrong_dc_event_fails():
     w = rerolled_game()
     w["dc_log"] = w["dc_log"][:1] + w["dc_log"][2:]                                      # a missing reroll event
     assert C.dc_failures("x", w, DEAL, list_key=lambda d: VESSEL)
+
+
+def test_substitution_gates_reconcile_every_type21_step_and_compute_the_normal_target():
+    """Review r1 finding 2: an unlabeled executed type 21, a wrong target written consistently into both records, and a
+    block reroll step moved on its own each fail; the normal target is computed from the boss key."""
+    ok = lambda t: C.dc_failures("x", t, DEAL, list_key=lambda d: VESSEL)  # noqa: E731
+    assert ok(rerolled_game()) == []
+    t = rerolled_game()
+    t["dc_exec"][7] = {"step": 7, "type": dcr.REROLL_BOSS, "rule": "", "phase": "blind_select"}   # an extra RerollBoss
+    assert ok(t)
+    t = rerolled_game()
+    t["blinds"][-1]["target"] = t["dc_log"][1]["target_want"] = 99999.0                  # both records agree, wrongly
+    assert ok(t)
+    t = rerolled_game()
+    t["row"]["dc"]["reroll_step"] = 3                                                    # the block's step alone
+    assert ok(t)
+    t = rerolled_game()
+    t["blinds"][-1]["entry_step"] = t["dc_log"][1]["step"]                               # the Boss row before the reroll
+    assert ok(t)
+
+
+def test_an_unrerolled_win_needs_the_normal_target():
+    g = base_game()
+    g["row"]["won"] = 1
+    g["blinds"].append({"ante": 8, "slot": "Boss", "blind_key": VESSEL, "target": 300000, "entry_step": 8,
+                        "end_step": 9, "outcome": "beaten"})
+    assert C.target_failures("x", g) == []
+    g["blinds"][-1]["target"] = 100000                                                   # Vessel's target is 6x
+    assert C.target_failures("x", g)
+
+
+def test_a_missing_required_reroll_fails_from_the_recorded_select_state():
+    """Review r1 finding 2: a bought game that reaches the Ante 8 Boss with a listed boss and $10 or more must reroll;
+    the recorded due flag is recomputed from the boss shown and the cash, and the pre-check record is required."""
+    t = rerolled_game()
+    t["row"]["dc"].update(rerolled=0, reroll_step=None, boss_selected=VESSEL, dc_steps=1, boss_returned=None)
+    t["dc_exec"].pop()
+    t["blinds"][-1].update(blind_key=VESSEL, target=300000.0, entry_dollars=30)
+    sel = {"kind": "boss_select", "step": 10, "boss_original": VESSEL, "rerolled": 0, "dollars_before": 30, "due": 0,
+           "engine_flag": None}
+    t["dc_log"] = [t["dc_log"][0], sel]
+    ok = lambda g: C.dc_failures("x", g, DEAL, list_key=lambda d: VESSEL)  # noqa: E731
+    assert any("reroll" in x for x in ok(t))                                             # due recomputed: 1
+    t["dc_log"] = [t["dc_log"][0]]
+    assert any("pre-check" in x for x in ok(t))                                          # no select record at all
+    t["dc_log"] = [t["dc_log"][0], {**sel, "boss_original": LEAF}]
+    t["blinds"][-1].update(blind_key=LEAF, target=100000.0)
+    assert ok(t) == []                                                                   # unlisted: no reroll due
+    t["dc_log"][1]["dollars_before"] = 9
+    assert ok(t)                                                                         # cash is not the Boss row's
 
 
 def test_redemption_after_the_purchase_is_reported_before_it_fails():
