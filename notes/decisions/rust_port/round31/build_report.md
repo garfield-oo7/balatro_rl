@@ -407,6 +407,35 @@ Should-fix:
   `[0, 1, 2]`. The driver fixture plays the RRAO arm: AO's swaps land at steps 0 and 1, the agent's NextRound at
   step 2, and a cut after it compares equal.
 
+### Advisor round before hand-off
+
+The advisor tool (Fable) read the work before hand-off and found one real defect and four gaps in the tests.
+
+| Finding | Commit | Tests (file::name) |
+|---|---|---|
+| `run_job` writes no `arm` key, so the new arm binding would fail every real record. Records now take their arm from the file name (`shop13c_sK+ov2_<arm>_<deal>.jsonl`, `load_record`). `accepted()` and `merge` find files by name under OUT, so a run moved between machines still reads. | f29d43a30 | `test_round31_check::test_a_run_job_shaped_line_passes_the_full_gate_and_binds_its_arm_by_name` |
+| Stop 9 was tested only on the error text, not through a worker. | 8b600992d | `test_round31_dispatch::test_stop_9_text_survives_the_real_worker` |
+| `leak_check` was not tested on honest boards with special cards in the deck and hand. | 8b600992d | `test_round31::test_leak_check_passes_honest_boards_with_special_cards` (2) |
+| The launcher's pilot branch was tested only through `pilot_gate_failures`. | 8b600992d | `test_round31_dispatch::test_pilot_launch_branch_refuses_without_its_inputs` |
+| The live binding cases did not cover LHF's plain and hidden paths; `call_with_timeout` and a worker exit under `supervised` had no direct test. | ac617afa0 | `test_round31::test_live_ld_rows_on_lhf_paths_obey_the_checkers_rules` (2), `test_round31_dispatch::test_call_with_timeout_returns_or_times_out`, `::test_supervised_reports_a_worker_exit` |
+
+A comment pass (pstack no-comments) then removed three comments that restated the code, corrected the
+`game_checker` docstring (coverage fails the gate in every mode) and `power_probe`'s return type (7642ccdc5).
+
+**Evidence that a shop's trace entries carry engine steps.** Besides the scripted shop, the RR and B1 rule paths
+write their traces. Each appends one entry per engine step with an integer action
+(`replacement_rule.py:584-586`, `1539-1541`, `1822-1835`), so `trace_failures` holds for them by construction.
+
+**Red evidence.** The red commits were run at their own trees (`git archive` into `/dev/shm`, since `/tmp` was over
+quota). The dispatcher and LD tests failed red as expected. The item 3 checker tests at bd4acaa64 errored rather than
+failed, because the `world` fixture needs the repo's pins and the extracted tree had none; they were seen passing only
+after the fix.
+
+**Entry points on a scratchpad fixture.** `round31_check.py smoke` on a 3-record fixture run reported STOP with named
+stops (33 missing records as stop 8, and a stop 2 identity failure from the fixture's fill records carrying `lhf`) and
+readouts of 110 s per game and a cost ratio of 1.029. `round31_dispatch.py f8` on the same fixture wrote an INVALID
+receipt that named each failing input, with S re-summed to 155,685.79 s.
+
 ### Open points (fix round 1)
 
 17. **A whole LD-arm fixture game takes about 10 minutes.** The driver fixture therefore plays RRAO. As a one-off
