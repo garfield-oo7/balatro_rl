@@ -165,11 +165,15 @@ def test_d1_route_is_outside_the_network_table_mask_and_schema(crash):
 @needs_models
 def test_d1_control_golden_states_equal_the_frozen_reference(monkeypatch):
     """The control's network input bytes, observation schema, table and mask at every decision, and every step's
-    state hash, on a Round 30 route (logging on) equal the reference made at the unedited base (A1.3, A1.5)."""
+    state hash, on a Round 30 route (logging on) equal the reference made at the unedited base (A1.3, A1.5).
+    Round 31 labels each scripted trace step with its engine step; the reference was made when the label was None,
+    so the test restores that label rule (states, decisions and hashes are unchanged: proof on the Mac, 24 Nov 2026,
+    round31/build_report.md "Mac minimum tests")."""
     import round30_golden as g
     ref = json.loads(GOLDEN.read_text())
     key, val = g.admission("r30")
     monkeypatch.setenv(key, val)
+    monkeypatch.setattr(rss, "scripted_trace", lambda trace, entries, end: trace.extend((None, sa, h) for sa, h in entries))
     assert g.play(ROOT) == ref["states"]
 
 

@@ -639,3 +639,20 @@ thread, red tests first (commit "fix r4 red").
 Tests at the final code: the Round 31 check, dispatch and rule suites with the archive sweep, `test_ao_rule.py` and
 `test_shop07_ao.py`, with `-W error::pytest.PytestUnraisableExceptionWarning`: 347 passed, 15 skipped. `ld_rule.py`
 unchanged (1c1faeda); pinned files unchanged.
+
+## Mac minimum tests (24 Nov 2026)
+
+The minimum list ran on the Mac job copy at c268e501 after the shop13c training `manifest.json` files were copied
+next to the finals (they were missing from the job copy; source `archive/jru/shop19_work/aov/runs/...`, sha256
+checked). Four failures were left:
+- Two Round 30 fixtures that expect the Linux wheel. They failed the same way before Round 31.
+- `test_round29.py::test_checker_reference_worlds_and_lists` (pin-archive). It reads
+  `archive/round27/from_mac/B??_*/results.json`, the Linux layout. On the Mac those files are the machine's own results
+  under `archive/round27/out/`. The test fails the same way at the pre-build base `8dacc273d` on the Mac, so Round 31
+  did not cause it. No change.
+- `test_round30.py::test_d1_control_golden_states_equal_the_frozen_reference`. It skips on Linux (no finals in
+  `runs/`) and runs on the Mac. Round 31 changed the scripted trace entries from `(None, action, hash)` to
+  `(engine step, action, hash)` (`rust_scripted_shop.scripted_trace`), so the trace no longer equals the Round 30
+  reference. With `scripted_trace` patched back to the old label rule, the Mac replay printed
+  `EQUAL_WITH_OLD_LABELS True`: states, decisions and hashes are unchanged. The test now applies that patch, with the
+  reason in its docstring. Test-only change; no script, list or pin changed.
