@@ -97,7 +97,20 @@ Results at the final checker (`9c8edc089`), with `nice -n 10`, serial, and `--ba
   "all 533 treatment timings present, positive and finite" among the A2 checks, and (g) makes every such failure a
   Refused before any file is written. This follows A2 literally, and it is the direction that does not spend the
   run-once. Skip and rerun timing failures stay INVALID, as frozen. The existing `dup` case was updated, and a skip
-  duplicate case was added that still gives INVALID.
+  duplicate case was added that still gives INVALID. The flip covers every way the treatment timings can fall short
+  of exactly the 533, and each of these used to be INVALID through the `complete` gate:
+  - a duplicate or missing checkpoint line;
+  - a line that does not match its checked game;
+  - a game missing from the merged results;
+  - a non-positive or non-finite `seconds`.
+
+  This needs the council's and the Sol reviewer's acceptance against "gates stay as frozen".
+- **`raw_t_disclosure` can hold `T: null`.** When `classify` with the raw `t` stops early (N_sized above 2,440, or a
+  block short of screen deals) or returns `pending`, it computes no T. The record then holds `T: null` with the region
+  and the reason. That is the disclosure itself, not a missing (f) field.
+- **Nothing downstream checks the sizing record's key set.** `passed_sizing` calls `rust_shop_panel.round30_n_off`,
+  which reads fields with `.get`. `cmd_sizing` copies the pending record whole. The new `pause_correction` key changes
+  no downstream check.
 - **The (c) sum bound is implemented as A2 writes it:** the 12 corrected values sum to at most 12 × (P + 1). The Opus
   seat's text bounded the sum of *all* corrected treatment seconds by W × (end - start - P), also 69,180. It was not
   added. With every corrected value inside the other games' range and that range under P / 2, A2's bound cannot fail
