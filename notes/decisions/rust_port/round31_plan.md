@@ -68,7 +68,8 @@ alternative 3-8%), which, with saves at earlier blinds, decides the win gate.
 **The action.** In a trigger state LD takes one legal discard and never plays.
 1. **Candidates.** C1 = the discards `hand \ K` for each keep set K in `keep_sets_v2(view hand, c)`, kept only if the
    target is in `offered_disc`. Under a forced card f (Cerulean Bell), a keep set K that holds f becomes K \ {f} (f is
-   discarded too) when the discard then has at most 5 cards (Opus r1 should-fix 11). At most 17. If C1 is empty, C2 = `{hand \ c}` if that target is in `offered_disc`. If
+   discarded too) when the discard then has at most 5 cards (Opus r1 should-fix 11). At most 17. If C1 is empty, C2 = `{hand \ c}` (under a forced card f, `(hand \ c) ∪ {f}` when that has at most 5 cards; Opus r2
+   should-fix 3) if that target is in `offered_disc`. If
    both are empty, LD takes the first entry of `offered_disc` with the most cards, in stable table order, with no
    ranking.
 2. **Ranking (Sol r1 item 4).** Build the ranker's draw pool from the sorted multiset of `public_view.public_key`
@@ -226,7 +227,7 @@ host plays a game. Before every Mac job, including the shadow, timings, smoke an
   arm: the first 20 of the 138 hidden-only games by `sha256("round31-screen-h:{copy}:{deal}")` and the first 40 of the
   1,617 games with no candidate row by `sha256("round31-screen:{copy}:{deal}")` (Opus r1 should-fix 9). Control = the world
   record. No fresh deal is played.
-- **Order.** One job per cell, in the order of the share of games that win after clearing that blind (Opus r2,
+- **Order.** Cells in the order of the share of games that win after clearing that blind (Opus r2,
   `recon_r2.py`): Ante 8 Boss (152), Ante 8 Big (16), Ante 8 Small (1), Ante 7 Boss (195), Ante 7 Big (150), Ante 7
   Small (8), Ante 6 Boss (340), Ante 6 Big (108), Ante 6 Small (2), Ante 5 Boss (200), Ante 5 Big (19), Ante 5 Small
   (4), Ante 4 Boss (43), Ante 4 Big (7). Hash order within a cell. Dispatch (Sol r2 item 2): the screen checks finish and pass first. Dispatch the
@@ -303,8 +304,8 @@ scripted shop actions.
 4. a first LD action anywhere other than the game's archived terminal candidate row;
 5. an LD action without an established bound below the need: in The Hook, with Mr. Bones, with U at or above `need`,
    with U missing, or on a board class F3 excluded;
-6. U below the matching executed control total at an archived candidate row (each game's candidate states through the
-   cut, before any LD action);
+6. U below the matching executed control total at an archived candidate row (each game's candidate states before its
+   cut, or all of them when LD never acts; Opus r2 should-fix 4);
 7. a smoke pair that does not repeat exactly (LD rows, chosen and executed actions, state hashes and outcomes, timing
    stripped);
 8. an LD action outside the mask, an engine refusal, a crash, a dead end or a step-cap truncation in an LD game;
@@ -435,3 +436,7 @@ amendment; Mac-equivalent units) and pause-corrected active worker-seconds for F
 ordered cell dispatch with a per-game checker gate, replacing the four sequential jobs (the groups stay as staging and
 storage units); 3 the ordered shop and pack comparison at the cut. Should-fix: `ARM_THRESHOLDS` pins and admission
 refusals; the audit-only row at the hidden Mr. Bones clear.
+Opus r2 (`advisor/round31_plan_opus_r2.md`, AGREE on v2, no blocking) should-fix applied: 1 the "one job per cell"
+wording removed (the dispatch is Sol r2 item 2's); 2 a Linux move repeats the smoke on that host (already required by
+Sol r2 item 1's launch amendment); 3 under Cerulean Bell, C2 discards the forced card too; 4 stop 6 wording for games
+with no cut.

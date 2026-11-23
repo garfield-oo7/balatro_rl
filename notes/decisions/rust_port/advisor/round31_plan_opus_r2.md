@@ -4,7 +4,10 @@ AGREE
 
 Seat: Opus 5.5 (claude-opus-5-5, high). Reviewed `notes/decisions/rust_port/round31_plan.md` (DRAFT v2) at round31
 head 763a37c0e against my round 1 review (`advisor/round31_plan_opus_r1.md`) and the r2 brief. Read-only. No
-diagnostics ran: every check below is a code read. No game or engine step ran.
+diagnostics ran: every check below is a code read or a `git diff`. No game or engine step ran. I consulted the advisor
+tool (Fable) once after drafting and checked each of its points against the code and the diff before applying it.
+The branch head has since moved to d1f5289b1 (a v3 draft after Sol r2). This review covers v2 at 763a37c0e, as
+the brief asks, and does not review v3.
 
 I would freeze v2 exactly as written. All 12 of my round 1 should-fix items are in v2. I accept both places where v2
 departs from a seat's exact wording. No v2 change adds a blocking problem. The should-fix items below are wording and
@@ -32,6 +35,13 @@ None of my round 1 items was blocking. Each should-fix item is in v2:
 
 ## Q2. v2's departures and new text
 
+I read the full v1 to v2 diff (`git diff 1397af281 763a37c0e -- notes/decisions/rust_port/round31_plan.md`, 191
+insertions and 85 deletions). Every removed or rewritten passage maps to an item in section 10. I found no unlisted
+change. I read the rewrites that Sol's items brought in: F2, the archive comparator, F3, F5, the launcher and cap,
+and gate (a). None of them weakens a check from v1. My r1 constraint carry still holds under the renumbered stops:
+"suppressed replay equals the control" (old stop 7) is now in stop 2's zero-LD clause; the first-trigger fields are
+stop 3; first trigger at the terminal row is stop 4; the 334 roll-board acceptance is F3(c) with stop 6.
+
 1. **Ranker play set: accept.** The ranker only chooses which legal discard LD takes. It has no part in the trigger
    test, the bound U or any validity stop, so a smaller play set cannot make a result invalid. It can only make LD
    choose a weaker discard, which the pilot measures. `structural_combos_v2` is the play set that LH v2's own
@@ -51,9 +61,9 @@ None of my round 1 items was blocking. Each should-fix item is in v2:
    as the control writes them. The executed action stays `a_lh`, and `assert m[a_lh]` (`:1844`) still checks the LD
    action against the mask. This is consistent with stop 3, which compares `lh_type`, `lh_targets` and `changed` at
    the cut.
-4. The four grouped jobs, the power rule and the `ld_*` strip list add no blocking problem. The Ante 6 and Ante 5
-   jobs now contain their Boss cells. A finalizer that runs on one of the four jobs is therefore no longer exposed to
-   the zero-change Small cells. v2 still binds the four jobs into one pilot panel, which remains correct.
+4. The four grouped jobs, the power rule and the `ld_*` strip list add no blocking problem. v2 binds the four jobs
+   into one pilot panel for the reorder and finalization checks and forbids feeding a single job to the finalizer.
+   That rule holds as written. (I did not read `ao_check` for this point.)
 
 ## Blocking
 
@@ -67,13 +77,19 @@ None.
    of" with "Cells, in the order of", and replace "Hash order within a cell." with:
    > Inside each of the four jobs, games are dispatched cell by cell in the order above, in hash order within a cell.
 
-2. **The Linux-to-Mac ratio may not exist.** Section 4 "Machine" converts R and the cap "by the Linux-to-Mac
-   worker-second ratio measured in the shadow run". F6 runs the shadow on the Mac when it is idle and on AC, so the
-   likely case is a shadow run on one machine, which gives no ratio. Append:
-   > If the shadow ran on one machine only, the ratio is measured before the move by timing the 36 smoke games'
-   > control replays on Linux at the pilot's W, and is logged as an amendment row.
+2. **A move to Linux is a configuration change, and the ratio may not exist.** Section 4 "Machine" converts R and
+   the cap "by the Linux-to-Mac worker-second ratio measured in the shadow run". F6 runs the shadow on the Mac when
+   it is idle and on AC, so the likely case is a shadow on one machine, which gives no ratio. A control-replay timing
+   on Linux would also fall outside the Round 31 admission, which covers only the LD and shadow arms (section 7). In
+   addition, F8's smoke runs on the Mac at W = 12, Stage P must run "at the exact head and configuration of the
+   smoke", and stop 7 requires an exact smoke repeat. A pilot on Linux at another W is therefore a configuration
+   change that repeats F8 under section 3's own rule. Replace the sentence "R and the cap are converted ... and the
+   move is logged." with:
+   > The move is a configuration change: F8 is repeated on Linux in the LD arm at that W, r and R come from that
+   > smoke (start only if R is at most 7.0 Linux-converted hours), the cap is converted by the Linux smoke's
+   > worker-seconds over the Mac smoke's for the same 36 games, and the move is logged as an amendment row.
 
-   If this is not added, a move to Linux has no conversion and needs an amendment row anyway. That fails closed.
+   As written, the plan fails closed here: a move with no ratio needs an amendment row before any Linux pilot game.
 
 3. **Under Cerulean Bell, C2 is always empty.** `offered_play` and `offered_disc` both keep only targets that hold the
    forced card (`ok`, `lookahead_hand_rule.py:376-379`; verified). So `c` holds f, and `hand \ c` never does. Bell
@@ -95,8 +111,10 @@ None.
 
 ## Premises verified in code
 
-1. **`structural_combos_v2`** (`scripts/public_view.py:189-205`). It returns sorted, deduplicated hand-index tuples of
-   1-5 cards. It is v1's `structural_combos` when the hand holds no Stone, with Stone fills otherwise. It takes the
+1. **`structural_combos_v2`** (`scripts/public_view.py:189-205`, v1 `hand_combos.py:24-63`). It returns sorted,
+   deduplicated hand-index tuples of 1-5 cards (groups of 2-4, two pair, full house, straights, 5-card flushes, the
+   top card and the top five, `:59-63`). It is v1's `structural_combos` when the hand holds no Stone, with Stone
+   fills otherwise. It takes the
    hand list alone, so it applies to a reconstructed post-draw hand. For an empty hand, the plan's "best score zero"
    rule applies.
 2. **LH v2 uses it in its search** (`lookahead_hand_rule.py:290`, `:302`). The root `best` (the play `c` and
@@ -104,7 +122,8 @@ None.
    static route (rule 1) is the best over all legal plays, as section 2 says.
 3. **`keep_sets_v2` gives at most 17 keep sets** (`public_view.py:220-262`; v1 `hand_combos.py:79-120`): the best
    play (1), all paired cards (1), straight windows (at most 10), suits with 4 or more cards (at most 4) and the top
-   cards (1), deduplicated. Each set is padded so that the discard has at most 5 cards (`:115-117`, v2 the same). So
+   cards (1), deduplicated (`:112-120`, `return sorted(set(out))`). Each set is padded so that the discard has at most
+   5 cards (`:115-117`, v2 `public_view.py:259-261` the same). So
    "at most 17" and the Bell rule "when the discard then has at most 5 cards" are both well defined. A 5-card discard
    plus f gives 6 cards, so that keep set drops out, as intended.
 4. **The Bell filter** (`lookahead_hand_rule.py:376-379`): `forced = rw.forced_card_index()`, and both offered maps
@@ -114,4 +133,4 @@ None.
 6. **Round 30's strip precedent** (`round30_check.py:690-711`) strips `dc` and `dc_steps` before
    `r29.end_to_end_failures`, as the comparator paragraph cites.
 
-RECOMMENDATION: Freeze round31_plan.md v2 as written (AGREE). Apply should-fix 1 (the grouped-job order wording), 2 (the source of the Linux ratio) and 4 (stop 6 wording) in the freeze if the editor touches the file anyway, else as amendment rows before F8. Should-fix 3 (Bell C2) is an optional save-rate amendment before F8.
+RECOMMENDATION: Freeze round31_plan.md v2 as written (AGREE). Apply should-fix 1 (the grouped-job order wording), 2 (a Linux move repeats F8 there) and 4 (stop 6 wording) in the freeze if the editor touches the file anyway, else as amendment rows before F8. Should-fix 3 (Bell C2) is an optional save-rate amendment before F8.
