@@ -57,3 +57,17 @@ After removal the empty `jobs/round28` folder goes too.
 
 Disk after this step, before removals (`scripts/disk_report.py`, 09:13 UTC): Linux 231.94 GB free of 501.81 GB (home
 31.52 GB, jobs 16.34 GB, archive 1.88 GB).
+
+## Removals done (owner's approval, 23 Nov 2026; by the Round 30 thread, 13:30 SGT)
+Agam asked in the Round 30 thread to clean up Round 27 and Round 28. Rechecked before removing:
+- `archive/round28/sha256.txt` (128 files): `sha256sum -c` OK in the archive and against the originals in
+  `jobs/round28`; the file sets are equal; the Mac second copy `~/balatro_backup/from_linux/round28/` `shasum -c` OK.
+- `jobs/round28/run` (detached at 550cda510, on origin/main, jackdaw-rust-upgrade and round28): no tracked change, no
+  untracked file; ignored `runs/` holds the six shop13c files, each with a sha256-equal copy in
+  `~/balatro_backup/from_mac/jru/shop19_work/aov/runs/jackdaw_0.2.3+scoreapi.597d581/` (and the final.zip files in
+  `notes/decisions/disk/backup/mac_only.sha256`).
+- `~/.t3/worktrees/balatro_rl/round28-main-merge` at 7f896b7d1 (on origin/main): no change.
+- Removed (Linux): `git worktree remove --force jobs/round28/run`, `jobs/round28/out`, `jobs/round28/logs`, the empty
+  `jobs/round28`, `git worktree remove ~/.t3/worktrees/balatro_rl/round28-main-merge`, `git worktree prune`.
+  `scripts/disk_report.py`: 165.35 GB free before, 174.34 GB after (jobs/ 8.42 GB -> 3.72 GB).
+- Not removed (not on the list): the worktrees `round28-f1bec53789dd735e` and `round28-notes`.

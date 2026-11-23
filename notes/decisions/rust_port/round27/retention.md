@@ -64,3 +64,15 @@ is wanted.
 
 Disk after this step, before removals (`scripts/disk_report.py`): Linux 246.04 GB free of 501.81 GB (home 30.42 GB,
 jobs 15.73 GB); Mac 649.81 GB free of 994.61 GB (home 43.45 GB, jobs 21.61 GB).
+
+## Removals done (owner's approval, 23 Nov 2026; by the Round 30 thread, 13:30 SGT)
+Agam asked in the Round 30 thread to clean up Round 27 and Round 28. Rechecked before removing:
+- Linux `jobs/round27/run`: already gone before this step (not in `git worktree list`; nothing to remove).
+- Mac `jobs/round27/run` (HEAD 2342c2b9) and `jobs/round27/panel` (HEAD 91cf3f0a): no tracked change, no untracked file,
+  no stash; every local branch (aec88ded, 91cf3f0a, 9ef99c07, 7a81dfdc) and both HEADs contained in origin branches; the
+  six ignored logs equal the Mac home `logs/` by sha256; each `final.zip` equals the Mac archive copy
+  (`archive/jru/shop19_work/aov/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s{1,2,3}/final.zip`, 164f0d2c / e0a25f7e /
+  68de30e4). The three `manifest.json` (7a0bd584 / 0ff1333a / 83a6cc52) had no Mac archive copy, so they were first
+  copied next to those `final.zip` files (sha256 checked); Linux `~/balatro_backup/from_mac/jru/shop19_work/aov/...`
+  also holds them.
+- Removed: Mac `jobs/round27/run`, `jobs/round27/panel` and the empty `jobs/round27`. Mac disk after: 599 GiB free.

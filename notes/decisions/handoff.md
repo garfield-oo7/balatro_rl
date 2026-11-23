@@ -28,7 +28,8 @@
 
 ### Open owner decision
 - None from Round 30. The Round 29 removal list was approved by Agam and the removals are done (23 Nov about 10:24 SGT,
-  commit ed7163e83, `round29/retention.md` "Removals done"). The Round 27 and Round 28 cleanups are still NOT approved.
+  commit ed7163e83, `round29/retention.md` "Removals done"). The Round 27 and Round 28 cleanups were approved by Agam
+  on 23 Nov and done (about 13:35 SGT; `round27/retention.md` and `round28/retention.md` "Removals done").
 
 ### Amendment A1 (in effect) and the build
 - **A1** (`rust_port/round30/amendment_A1.md`, sha256 33b514f4..., commit cb790190b; council PASS r2, Sol and Opus AGREE):
