@@ -963,7 +963,8 @@ def test_arm_identity_block_and_baseline_digests(monkeypatch):
     import rust_scripted_shop as rss
     import rust_shop_panel as rsp
     assert rss.ARMS[TREAT] == {**rss.ARMS[CTRL], "lhf": True}
-    assert [a for a, v in rss.ARMS.items() if v.get("lhf")] == [TREAT] and rss.lhf_arm(TREAT) and not rss.lhf_arm(CTRL)
+    assert [a for a, v in rss.ARMS.items() if v.get("lhf")] == [TREAT, "LHF2RR78DCAOa4"] and rss.lhf_arm(TREAT) \
+        and not rss.lhf_arm(CTRL)                                    # Round 30's DC arm is LHF2RR78AOa4 plus `dc`
     assert pv.digest().startswith("7d6e2895") and rao.rr_config()["digest"].startswith("c0a5989a")
     assert rao.rr78_config()["digest"].startswith("8c0bc928")
     assert hashlib.sha256(json.dumps(rss.lh_config(CTRL), sort_keys=True).encode()).hexdigest() == LH_BLOCK_SHA
