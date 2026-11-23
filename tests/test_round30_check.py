@@ -208,22 +208,26 @@ def test_list_check_mismatch_fails_and_stops_after_a_redemption():
 
 # ------------------------------------------------------------------------------------------------ section 6
 def rerolled_game(original=VESSEL, selected=LEAF) -> dict:
+    """The recorded shape of a live reroll (deal 980066, copy 1: RerollBoss at 130 and SelectBlind at 131, both at
+    blind select, the Ante 8 Boss row entered at 132)."""
     t = bought(base_game(), step=5)
     n = len(t["dc_exec"])
-    t["row"].update(steps=n + 1)
+    t["row"].update(steps=n + 2)
     t["row"]["dc"].update(rerolled=1, reroll_step=n, boss_original=original, boss_selected=selected, dc_steps=2,
                           gate_failures=0, boss_returned=selected, reroll_dollars_before=30, reroll_dollars_after=20)
     t["dc_exec"][5] = {"step": 5, "type": dcr.REDEEM, "rule": dcr.RULE, "key": dcr.DC}
     t["dc_exec"].append({"step": n, "type": dcr.REROLL_BOSS, "rule": dcr.RULE, "key": "", "scripted": 1,
                          "phase": "blind_select"})
+    t["dc_exec"].append({"step": n + 1, "type": C.SELECT_BLIND, "rule": "", "key": "", "scripted": 0,
+                         "phase": "blind_select"})
     t["blinds"].append({"ante": 8, "slot": "Boss", "blind_key": selected, "target": NORMAL[selected],
-                        "entry_step": n + 1, "end_step": n + 2, "entry_dollars": 20, "outcome": "beaten"})
+                        "entry_step": n + 2, "end_step": n + 3, "entry_dollars": 20, "outcome": "beaten"})
     t["dc_log"] = [{"kind": "purchase", "step": 5, "ante": 2, "visit": 2, "cost": dcr.PRICE, "dollars_before": 40,
                     "dollars_after": 30},
                    {"kind": "reroll", "step": n, "boss_original": original, "boss_returned": selected, "due": 1,
-                    "target_want": NORMAL[selected], "dollars_before": 30, "dollars_after": 20, "boss_rerolled": 1,
-                    "d6": [], "d7b_compat": [], "counters": [], "d7b_fixed": []},
-                   {"kind": "reroll_d4", "d4_select": 1, "d4_hand": 1, "d4_row": 1}]
+                    "engine_flag": 1, "target_want": NORMAL[selected], "dollars_before": 30, "dollars_after": 20,
+                    "boss_rerolled": 1, "d6": [], "d7b_compat": [], "counters": [], "d7b_fixed": []},
+                   {"kind": "reroll_d4", "d4_select": 1, "d4_hand": 1, "d4_row": 1, "boss_selected_live": selected}]
     return t
 
 
@@ -261,6 +265,34 @@ def test_substitution_gates_reconcile_every_type21_step_and_compute_the_normal_t
     assert ok(t)
 
 
+def test_dc_gate_rejects_a_control_reroll_a_false_engine_flag_and_a_reroll_off_the_boss_select():
+    """Review r2 blocker 1 (A1.1): an executed RerollBoss in the control, labelled or not; a treatment reroll whose
+    pre-check read a false (or no) engine flag; a reroll before the Ante 8 Boss's own select interval (a hand played
+    in between); and a D4 record whose live selected blind is not the Boss row's each fail the gate."""
+    ok = lambda t: C.dc_failures("x", t, DEAL, list_key=lambda d: VESSEL)  # noqa: E731
+    assert ok(base_game()) == [] and ok(rerolled_game()) == []
+    for rule in ("", dcr.RULE):
+        c = base_game()
+        c["dc_exec"][6] = {"step": 6, "type": dcr.REROLL_BOSS, "rule": rule, "phase": "blind_select", "scripted": 0}
+        assert any("RerollBoss" in x for x in ok(c)), rule
+    for flag in (0, None):
+        t = rerolled_game()
+        t["dc_log"][1]["engine_flag"] = flag
+        assert any("engine flag" in x for x in ok(t)), flag
+    t = rerolled_game()
+    del t["dc_log"][1]["engine_flag"]
+    assert any("engine flag" in x for x in ok(t))
+    t = rerolled_game()                                                                  # a hand between reroll and
+    sel = t["dc_exec"][-1]                                                               # the Boss's own select
+    t["dc_exec"][-1:] = [{"step": 11, "type": 0, "rule": "", "scripted": 0, "phase": "selecting_hand"},
+                         {**sel, "step": 12}]
+    t["blinds"][-1].update(entry_step=13, end_step=14)
+    assert any("select interval" in x for x in ok(t))
+    t = rerolled_game()
+    t["dc_log"][2]["boss_selected_live"] = "bl_final_bell"
+    assert any("D4" in x for x in ok(t))
+
+
 def test_an_unrerolled_win_needs_the_normal_target():
     g = base_game()
     g["row"]["won"] = 1
@@ -277,8 +309,10 @@ def test_a_missing_required_reroll_fails_from_the_recorded_select_state():
     t = rerolled_game()
     t["row"]["dc"].update(rerolled=0, reroll_step=None, boss_selected=VESSEL, dc_steps=1, boss_returned=None,
                           reroll_dollars_before=None, reroll_dollars_after=None)
-    t["dc_exec"].pop()
-    t["blinds"][-1].update(blind_key=VESSEL, target=300000.0, entry_dollars=30)
+    del t["dc_exec"][-2]                                                                 # no RerollBoss row
+    t["dc_exec"][-1]["step"] = 10                                                        # SelectBlind at 10
+    t["row"]["steps"] = 11
+    t["blinds"][-1].update(blind_key=VESSEL, target=300000.0, entry_dollars=30, entry_step=11, end_step=12)
     sel = {"kind": "boss_select", "step": 10, "boss_original": VESSEL, "rerolled": 0, "dollars_before": 30, "due": 0,
            "engine_flag": None}
     t["dc_log"] = [t["dc_log"][0], sel]
@@ -291,12 +325,15 @@ def test_a_missing_required_reroll_fails_from_the_recorded_select_state():
     assert ok(t) == []                                                                   # unlisted: no reroll due
     t["dc_log"][1]["dollars_before"] = 9
     assert ok(t)                                                                         # cash is not the Boss row's
-    t["dc_exec"].append({"step": 10, "type": 9, "rule": "", "scripted": 0, "phase": "blind_select"})
+    t["dc_exec"][-1:] = [{"step": 10, "type": 9, "rule": "", "scripted": 0, "phase": "blind_select"},
+                         {**t["dc_exec"][-1], "step": 11}]
+    t["blinds"][-1].update(entry_step=12, end_step=13)
     t["dc_log"][1]["dollars_before"] = 25                                                # a joker sold at the select
     assert ok(t) == []                                                                   # (legal there, mask.rs:165)
     r = rerolled_game()                                                                  # a sale after the reroll
-    r["dc_exec"].append({"step": 11, "type": 9, "rule": "", "scripted": 0, "phase": "blind_select"})
-    r["blinds"][-1].update(entry_step=12, end_step=13, entry_dollars=26)
+    r["dc_exec"][-1:] = [{"step": 11, "type": 9, "rule": "", "scripted": 0, "phase": "blind_select"},
+                         {**r["dc_exec"][-1], "step": 12}]
+    r["blinds"][-1].update(entry_step=13, end_step=14, entry_dollars=26)
     assert C.dc_failures("x", r, DEAL, list_key=lambda d: VESSEL) == []
 
 
@@ -364,6 +401,20 @@ def test_purchase_cost_interest_lost_from_the_buy_visit_and_rr_swaps_apart():
     assert pc["interest_lost"] == {"total": 6, "per_buyer": 6.0}
     assert pc["rr_after_purchase"]["treatment"] == {"evaluations": 2, "rerolls": 1, "swaps": 1}
     assert pc["rr_after_purchase"]["control"] == {"evaluations": 1, "rerolls": 0, "swaps": 0}
+
+
+def test_purchase_cost_counts_a_control_rr_firing_at_the_purchase_step():
+    """Review r2 blocker 4 (7.4): RR stamps a firing's first step on every row, so a control firing at the control's
+    first decision of the buy visit (step S*, where the treatment redeems Director's Cut) counts in full; the
+    treatment counts only after S*."""
+    c, t = base_game(), bought(base_game(), step=5, visit=2)
+    c["row"]["interest"] = t["row"]["interest"] = "1 2 3"
+    at = [{"kind": "eval", "step": 5}, {"kind": "eval", "step": 5}, {"kind": "reroll", "step": 5}]
+    c["rr_log"], c["rr_track"] = at, [{"step": 5}]
+    t["rr_log"], t["rr_track"] = at, [{"step": 5}]
+    pc = C.purchase_cost({(1, DEAL): c}, {(1, DEAL): t})
+    assert pc["rr_after_purchase"]["control"] == {"evaluations": 2, "rerolls": 1, "swaps": 1}
+    assert pc["rr_after_purchase"]["treatment"] == {"evaluations": 0, "rerolls": 0, "swaps": 0}
 
 
 def test_committed_boss_list_is_pinned_and_read_without_play(monkeypatch):
@@ -846,10 +897,23 @@ def test_stage_a_timing_gate_before_sizing(tmp_path, monkeypatch, ref_world):
 
 
 # ------------------------------------------------------------------------------------------------ 7.6 (ii) end to end
-def amendment(tmp_path, pp: Path, n_off: int, inputs: dict, offers, name: str = "amendment.json"):
+TRACKD_REPORT = ROOT / "notes/decisions/rust_port/round30/facts/block_check.json"   # 983000-985999, both machines
+
+
+def block_report(edit=None) -> dict:
+    """A Track D report of 953000-955999 in round30_block_check.py's shape: the committed 983000-985999 report (both
+    machines' roots, two resolved unreadable Mac files) relabelled, then `edit(doc)`."""
+    doc = json.loads(TRACKD_REPORT.read_text())
+    doc["block"] = "953000-955999"
+    if edit is not None:
+        edit(doc)
+    return doc
+
+
+def amendment(tmp_path, pp: Path, n_off: int, inputs: dict, offers, name: str = "amendment.json", block=None):
     """A dated 7.6 (ii) amendment binding the pending record `pp` and the second block's evidence (synthetic files: an
-    F1 list offering Director's Cut at Ante 2 on the deals `offers` picks, a boss list, a two-machine block check), with
-    the exact schedule's body hash, M and T when the schedule exists."""
+    F1 list offering Director's Cut at Ante 2 on the deals `offers` picks, a boss list, the block check `block` or
+    `block_report()`), with the exact schedule's body hash, M and T when the schedule exists."""
     import round30_schedule as rs30
     l2 = tmp_path / f"{name}.f1.tsv"
     l2.write_text("deal\tante\tengine\treplica\tagree\n" + "".join(
@@ -859,7 +923,7 @@ def amendment(tmp_path, pp: Path, n_off: int, inputs: dict, offers, name: str = 
     b2.write_text("deal\tante\tboss\tgated\n" + "".join(f"{d}\t{a}\t{VESSEL if a == 8 else 'bl_hook'}\t0\n"
                                                        for d in C.BLOCK_2 for a in range(1, 9)))
     bc = tmp_path / f"{name}.block.json"
-    bc.write_text(json.dumps({"block": "953000-955999", "verdict": "PASS", "scans": {"linux": {}, "mac": {}}}))
+    bc.write_text(json.dumps(block_report() if block is None else block))
     doc = {"tool": rsp.ROUND30_AMENDMENT_TOOL, "N_off": n_off, "sizing_sha256": sha(pp), "logged": "2026-11-24",
            "f1_list": l2.name, "f1_list_sha256": sha(l2), "boss_list": b2.name, "boss_list_sha256": sha(b2),
            "block_check": bc.name, "block_check_sha256": sha(bc)}                      # beside the amendment file
@@ -892,14 +956,55 @@ def test_failed_second_block_checks_record_s3(tmp_path, monkeypatch):
     fast = dict(c=60.0, c0=40.0, t=70.0, u=60.0, q_buy=1.38, q_skip=0.05, f=1.42)
     pp, nz = pending_record(tmp_path, 0.11, fast)
     assert nz["N_sized"] == 1250
-    for name, offers in (("low_share.json", lambda d: d < 953231), ("too_few.json", lambda d: d < 953020)):
-        am, l2 = amendment(tmp_path, pp, 1250, fast, offers, name)
+    no_scan = block_report(BAD_REPORTS["empty scans"])                                  # review r2 blocker 3
+    for name, offers, block in (("low_share.json", lambda d: d < 953231, None),
+                                ("too_few.json", lambda d: d < 953020, None),
+                                ("no_scan.json", lambda d: d % 3 == 0, no_scan)):
+        am, l2 = amendment(tmp_path, pp, 1250, fast, offers, name, block=block)
         fin = tmp_path / f"sizing_{name}"
         assert C.main(["sizing", "--pending", str(pp), "--pending-sha256", sha(pp), "--list2", str(l2), "--build-head",
                        H, "--amendment", str(am), "--amendment-sha256", sha(am), "--out", str(fin)]) == 0
         sz = json.loads(fin.read_text())
         assert sz["region"] == "stop" and sz["stop_rules"]["S3"] is True and sz["go"] is False and sz["N_off"] is None
         assert sz["two_block_failures"]
+
+
+def _drop_root(doc, host, suffix):
+    doc["scans"][host]["roots"] = {r: v for r, v in doc["scans"][host]["roots"].items() if not r.endswith(suffix)}
+
+
+BAD_REPORTS = {
+    "empty scans": lambda d: d.update(scans={"linux": {}, "mac": {}}),
+    "no Mac": lambda d: d["scans"].pop("mac"),
+    "Mac ~/jru missing": lambda d: _drop_root(d, "mac", "/jru"),
+    "Linux worktree list missing": lambda d: d["scans"]["linux"]["roots"].pop(
+        next(r for r in d["scans"]["linux"]["roots"] if r.startswith("files-from:"))),
+    "a root not read": lambda d: d["scans"]["linux"]["roots"]["/home/lostcase/balatro_backup"].update(exists=False),
+    "unexplained hit": lambda d: d["unexplained"].append({"host": "mac", "path": "x", "kind": "number"}),
+    "unreadable file": lambda d: d["unreadable"].append({"path": "x", "error": "EOF"}),
+    "unresolved scan error": lambda d: d.update(unreadable_resolved=[]),
+    "hit count mismatch": lambda d: d["scans"]["linux"].update(hits=d["scans"]["linux"]["hits"] + 1),
+    "an unexplained class": lambda d: d["hits"][0].update({"class": "unexplained"}),
+    "no refs searched": lambda d: d.update(refs_searched=0),
+}
+
+
+@pytest.mark.parametrize("what", sorted(BAD_REPORTS))
+def test_two_block_gate_rejects_missing_or_contradictory_trackd_evidence(tmp_path, monkeypatch, what):
+    """Review r2 blocker 3 (7.6 (ii)): the second block's Track D report must show both machines' required roots read,
+    no unexplained hit and no unresolved unreadable file, with hit counts that agree; a PASS label alone is not
+    evidence. The committed report's shape passes; each defect fails the shared gate."""
+    import round30_schedule as rs30
+    monkeypatch.setattr(r29, "resolve", lambda p: Path(p))
+    fast = dict(c=60.0, c0=40.0, t=70.0, u=60.0, q_buy=1.38, q_skip=0.05, f=1.42)
+    pp, nz = pending_record(tmp_path, 0.13, fast)
+    L1 = C.f1_list(C.F1_B)
+    good, _ = amendment(tmp_path, pp, nz["N_sized"], fast, lambda d: d % 3 == 0, "good.json")
+    assert rs30.two_block_failures(json.loads(good.read_text()), nz["N_sized"], fast, L1, tmp_path)[0] == []
+    am, _ = amendment(tmp_path, pp, nz["N_sized"], fast, lambda d: d % 3 == 0, "bad.json",
+                      block=block_report(BAD_REPORTS[what]))
+    failed = rs30.two_block_failures(json.loads(am.read_text()), nz["N_sized"], fast, L1, tmp_path)[0]
+    assert any("block check" in x for x in failed), (what, failed)
 
 
 def test_stage_b_precheck_rebuilds_the_exact_schedule(tmp_path, monkeypatch):
@@ -1008,6 +1113,13 @@ def test_two_block_path_pending_amendment_sizing_schedule_and_the_b_precheck(tmp
         pre(round30_amendment=None, round30_amendment_sha256=None)
     with pytest.raises(SystemExit):
         pre(round30_approval=str(loose), round30_approval_sha256=sha(loose))
+    # review r2 blocker 3: the launch boundary and b_context run the same Track D evidence check as sizing
+    import round30_schedule as rs30
+    monkeypatch.setitem(rs30.TRACKD_ROOTS, "mac", (*rs30.TRACKD_ROOTS["mac"], "/never_scanned"))
+    with pytest.raises(C.Refused, match="block check"):
+        C.b_context(a)
+    with pytest.raises(SystemExit, match="block check"):
+        pre()
 
 
 @needs_archive
