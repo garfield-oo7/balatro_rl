@@ -1,0 +1,249 @@
+"""Round 31 checker (scripts/round31_check.py; round31_plan.md v3 section 4, F3(c), F6; amendment A1 item 1).
+
+Fixture replays are world records (`round30_check.world`, pinned) copied and edited the way a replay would differ:
+an `ld_log` stream, live steps on shop events, an LD action at the archived terminal candidate, a saved blind after
+it. No game is played. Skipped where the Round 29 archive is absent."""
+from __future__ import annotations
+
+import copy
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import round31_check as C  # noqa: E402
+import round31_lists as R  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def world():
+    import round30_check as r30
+    if not r30.ARCHIVE.exists():
+        pytest.skip(f"no Round 29 archive at {r30.ARCHIVE}")
+    W, prov = r30.world()
+    return W, prov, R.classify(W)
+
+
+def ld_row(r: dict, row: str = "declined", acted: int = 0, u: float | None = None, reasons=None, static=False,
+           board=(), offered=((0, 1),), exec_targets="0 1") -> dict:
+    """An ld_log row at archived lh row `r`."""
+    return {"row": row, "reasons": list(reasons if reasons is not None else ([] if row == "ld" else ["mr_bones"])),
+            "seed": r["seed"], "step": r["step"], "k": r["k"], "ante": r["ante"], "blind_key": r["blind_key"],
+            "need": r["need"], "path": "lh2", "u": u, "u_route": "preview" if static else "high", "static": static,
+            "board": list(board), "offered_disc": [list(t) for t in offered], "level": "C1" if row == "ld" else "",
+            "exec_type": 1 if acted else 0, "exec_targets": exec_targets if acted else r["lh_targets"],
+            "acted": acted, "mode": "act"}
+
+
+def replay_of(ref: dict) -> dict:
+    """A replay record equal to the world record: live steps on events (synthetic, increasing, before every LH row)."""
+    g = copy.deepcopy(ref)
+    first = min([int(r["step"]) for r in g.get("lh_log", [])] or [10**6])
+    steps = sorted({int(x["step"]) for x in g.get("rr_log", []) if "step" in x} | {0})
+    g["events"] = [{**e, "step": i} for i, e in enumerate(g.get("events", []))]
+    g["ld_log"] = []
+    g["identity"] = {**g["identity"], "ld": {"mode": "act"}}
+    g["row"] = {**g["row"], "ld_candidates": 0}
+    g["trace"] = [[0, 1, "h"]]
+    return g
+
+
+def trigger_key(world, pred=lambda k, v: True):
+    W, prov, cls = world
+    for k in sorted(cls):
+        v = cls[k]
+        if v["kind"] == "trigger" and pred(k, v):
+            return k
+    raise LookupError
+
+
+def test_declined_only_replay_passes_end_to_end_and_one_action_fails(world):
+    """Section 4 (Opus r1 should-fix 1): a replay whose LD rows all declined equals its control after the strip; one
+    executed LD action fails the end-to-end comparison."""
+    W, prov, cls = world
+    k = trigger_key(world)
+    ref, term = W[k], cls[k]["row"]
+    rep = replay_of(ref)
+    hand = C.control_hand(ref, term)
+    rep["ld_log"] = [ld_row(term, u=float(hand["total"]) + 5)]
+    c = C.game_check(k, ref, rep, prov[k] == "fill", "trigger", "pilot", check_identity=False)
+    assert c["stops"] == {} and c["cut"] is None and c["counts"]["compared"] == 1
+    bad = C.end_to_end_failures("x", ref, {**rep, "ld_log": [ld_row(term, "ld", 1, u=0.0)]}, prov[k] == "fill")
+    assert any("executed LD action" in m for m in bad)
+    rep2 = copy.deepcopy(rep)
+    rep2["row"]["blinds"] = ref["row"]["blinds"] + 0
+    rep2["hands"] = rep2["hands"][:-1]
+    assert C.end_to_end_failures("x", ref, rep2, prov[k] == "fill")
+
+
+def saved_replay(ref: dict, term: dict, shop_after: bool = True) -> dict:
+    """A replay that discards at the terminal candidate and clears that blind (a same-ante shop after the cut)."""
+    rep = replay_of(ref)
+    cut = int(term["step"])
+    rep["ld_log"] = [ld_row(term, "ld", 1, u=float(term["need"]) - 1)]
+    rep["hands"] = [h for h in rep["hands"] if int(h["step"]) <= cut]
+    for b in rep["blinds"]:
+        if int(b["entry_step"]) <= cut < int(b["end_step"]):
+            b.update(outcome="beaten", end_step=cut + 9)
+    rep["row"] = {**rep["row"], "blinds": ref["row"]["blinds"] + 1}
+    if shop_after:
+        rep["events"].append({"seed": ref["row"]["seed"], "ante": term["ante"], "phase": "shop", "action": "NextRound",
+                              "key": "", "set": "", "cost": "", "dollars": 3, "rule": "", "step": cut + 10})
+        rep["row"]["visits"] = list(rep["row"]["visits"]) + [{"ante": term["ante"], "dollars_in": 3}]
+    return rep
+
+
+def test_prefix_dig_with_a_same_ante_shop_after_the_cut_passes(world):
+    """Sol r2 item 3: a Small or Big Blind dig that clears its blind and adds a same-ante shop after the cut passes the
+    prefix comparison; copy 3 deal 980107 (cut at step 106, four Ante 6 shop rows already recorded) is one."""
+    W, prov, cls = world
+    for k in ((3, 980107), trigger_key(world, lambda k, v: v["cell"][1] in ("Small", "Big") and k != (3, 980107))):
+        ref, term = W[k], cls[k]["row"]
+        assert cls[k]["cell"][1] in ("Small", "Big")
+        rep = saved_replay(ref, term)
+        c = C.game_check(k, ref, rep, prov[k] == "fill", "trigger", "pilot", check_identity=False)
+        assert c["stops"] == {} and c["cut"] == int(term["step"]) and c["blinds"] == 1, (k, c["stops"])
+    assert int(cls[(3, 980107)]["row"]["step"]) == 106
+    assert sum(1 for e in W[(3, 980107)]["events"] if int(e["ante"]) == 6) >= 4
+
+
+@pytest.mark.parametrize("fault", ["missing", "extra", "no_step"])
+def test_prefix_shop_fault_before_the_cut_fails(world, fault):
+    W, prov, cls = world
+    k = (3, 980107)
+    ref, term = W[k], cls[k]["row"]
+    rep = saved_replay(ref, term)
+    if fault == "missing":
+        del rep["events"][2]
+    elif fault == "extra":
+        rep["events"].insert(1, {**rep["events"][1], "step": 1})
+    else:
+        rep["events"][0].pop("step")
+    c = C.game_check(k, ref, rep, prov[k] == "fill", "trigger", "pilot", check_identity=False)
+    assert 2 in c["stops"] and any("shop" in m for m in c["stops"][2])
+
+
+def test_cut_row_mismatch_is_stop_3_and_a_non_terminal_action_is_stop_4(world):
+    W, prov, cls = world
+    k = (3, 980107)
+    ref, term = W[k], cls[k]["row"]
+    rep = saved_replay(ref, term)
+    row = next(r for r in rep["lh_log"] if int(r["step"]) == int(term["step"]))
+    row["need"] += 1
+    c = C.game_check(k, ref, rep, prov[k] == "fill", "trigger", "pilot", check_identity=False)
+    assert set(c["stops"]) == {3}
+    rep = saved_replay(ref, term)
+    early = next(r for r in ref["lh_log"] if int(r["step"]) < int(term["step"]))
+    rep["ld_log"].insert(0, ld_row(early, "ld", 1, u=float(early["need"]) - 1))
+    c = C.game_check(k, ref, rep, prov[k] == "fill", "trigger", "pilot", check_identity=False)
+    assert 4 in c["stops"]
+    c = C.game_check(k, ref, saved_replay(ref, term), prov[k] == "fill", "none", "pilot", check_identity=False)
+    assert 4 in c["stops"]                             # an LD action in a screen game
+
+
+def test_stop_6_scope_through_the_cut_and_zero_ld_replays(world):
+    """Amendment A1 item 1: U below the control total at a supported candidate through and including the cut, or in a
+    zero-LD replay, stops; a candidate after the cut has no archived counterpart and does not."""
+    W, prov, cls = world
+    k = (3, 980107)
+    ref, term = W[k], cls[k]["row"]
+    total = float(C.control_hand(ref, term)["total"])
+    rep = saved_replay(ref, term)
+    rep["ld_log"][0]["u"] = total - 1
+    assert 6 in C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"]
+    rep = saved_replay(ref, term)
+    later = {**term, "step": int(term["step"]) + 5}
+    rep["ld_log"].append(ld_row(later, u=0.0))
+    c = C.game_check(k, ref, rep, prov[k] == "fill", "trigger", "pilot", check_identity=False)
+    assert 6 not in c["stops"] and c["coverage"] == [] and c["counts"]["rows"] == 1   # the after-cut row is out of scope
+    rep = replay_of(ref)
+    rep["ld_log"] = [ld_row(term, u=total - 1)]
+    assert 6 in C.game_check(k, ref, rep, prov[k] == "fill", "trigger", "pilot", check_identity=False)["stops"]
+    rep["ld_log"] = [ld_row(term, u=total + 1, static=True)]
+    c = C.game_check(k, ref, rep, prov[k] == "fill", "trigger", "shadow", check_identity=False)
+    assert any("static board" in m for m in c["coverage"])   # F3(c): equality on static boards
+
+
+def test_stop_5_8_and_1(world):
+    W, prov, cls = world
+    k = (3, 980107)
+    ref, term = W[k], cls[k]["row"]
+    for edit in (dict(board=["j_mr_bones"]), dict(u=float(term["need"])), dict(u=None), dict(reasons=["the_hook"])):
+        rep = saved_replay(ref, term)
+        r = rep["ld_log"][0]
+        if "u" in edit and edit["u"] is not None:
+            r["u"] = edit["u"]
+        elif "u" in edit:
+            r["u"] = None
+        if "board" in edit:
+            r["board"] = edit["board"]
+        if "reasons" in edit:
+            r["reasons"] = edit["reasons"]
+        assert 5 in C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"], edit
+    rep = saved_replay(ref, term)
+    rep["ld_log"][0]["exec_targets"] = "2 3"
+    assert 8 in C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"]
+    rep = saved_replay(ref, term)
+    rep["row"]["dead_end"] = 1
+    assert 8 in C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"]
+    rep = saved_replay(ref, term)
+    rep["row"]["blinds"] = ref["row"]["blinds"] - 1
+    assert 1 in C.game_check(k, ref, rep, False, "trigger", "pilot", check_identity=False)["stops"]
+    assert 8 in C.game_check(k, ref, None, False, "trigger", "pilot")["stops"]
+
+
+def test_coverage_needs_an_ld_row_at_every_archived_candidate(world):
+    W, prov, cls = world
+    k = (3, 980107)
+    ref = W[k]
+    rep = replay_of(ref)
+    c = C.game_check(k, ref, rep, prov[k] == "fill", "trigger", "shadow", check_identity=False)
+    assert any("no replay ld_log row" in m for m in c["coverage"])
+
+
+def test_fill_replay_with_f_activity_fails(world):
+    W, prov, cls = world
+    k = next(k for k in sorted(W) if prov[k] == "fill" and cls[k]["kind"] == "none")
+    rep = replay_of(W[k])
+    rep["lhf_exec"] = [{"seed": k[1], "step": 5, "type": 0, "targets": "0"}]
+    assert any("LHF records" in m for m in C.end_to_end_failures("x", W[k], rep, True))
+    rep["lhf_exec"] = []
+    assert C.end_to_end_failures("x", W[k], rep, True) == []
+
+
+def test_smoke_repeat_stop_7():
+    a = {"row": {"seed": 1, "blinds": 20, "won": 0, "seconds": 3.0}, "ld_log": [{"step": 4, "u": 1.0, "seconds": 1.0}],
+         "trace": [[0, 1, "h0"], [1, 2, "h1"]]}
+    b = copy.deepcopy(a)
+    b["row"]["seconds"] = 9.0
+    b["ld_log"][0]["seconds"] = 7.0
+    assert C.repeat_failures("x", a, b) == []
+    for edit in (lambda g: g["trace"][1].__setitem__(2, "hX"), lambda g: g["row"].__setitem__("blinds", 21),
+                 lambda g: g["ld_log"][0].__setitem__("u", 2.0)):
+        c = copy.deepcopy(b)
+        edit(c)
+        assert C.repeat_failures("x", a, c)
+
+
+def test_identity_pins(world, monkeypatch):
+    """Section 4: the replay identity is the LHF arm's gameplay identity plus the arm's ld block; model and wheel pins."""
+    import ld_rule
+    import round29_check as r29
+    W, prov, cls = world
+    k = next(k for k in sorted(W) if prov[k] == "played")
+    g = {"identity": {**copy.deepcopy(W[k]["identity"]), "ld": ld_rule.config(True)}}
+    assert C.identity_failures("x", k[0], g, C.ACT) == []
+    assert C.identity_failures("x", k[0], g, C.SHADOW)
+    g2 = copy.deepcopy(g)
+    g2["identity"]["ld"]["draws"] = 8
+    assert C.identity_failures("x", k[0], g2, C.ACT)
+    assert C.identity_failures("x", k[0] % 3 + 1, g, C.ACT)
+
+
+def test_clopper_pearson_matches_known_values():
+    lo, hi = C.clopper_pearson(3, 152)
+    assert abs(lo - 0.00408) < 2e-4 and abs(hi - 0.0566) < 5e-4
+    assert C.clopper_pearson(0, 10)[0] == 0.0 and C.clopper_pearson(10, 10)[1] == 1.0
