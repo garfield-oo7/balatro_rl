@@ -767,13 +767,12 @@ def main(argv=None) -> int:
     ap.add_argument("--shadow", help="the shadow run's out (pilot: the F6 overlap check)")
     ap.add_argument("--json", help="write the report here")
     a = ap.parse_args(argv)
-    games = read_games(Path(a.out) / "ckpt") if (Path(a.out) / "ckpt").is_dir() else read_games(Path(a.out))
-    def ckpt(o):
-        return read_games(Path(o) / "ckpt") if (Path(o) / "ckpt").is_dir() else read_games(Path(o))
-    smoke = ckpt(a.smoke) if a.smoke else None
-    shadow = ckpt(a.shadow) if a.shadow else None
+    import round31_dispatch as D
+    games, failed = D.accepted(Path(a.out))           # the accepted ledger, hashes verified (code review r1 item 4)
+    smoke = D.accepted(Path(a.smoke))[0] if a.smoke else None
+    shadow = D.accepted(Path(a.shadow))[0] if a.shadow else None
     rep = check_run(games, "shadow" if a.mode == "shadow" else "pilot", smoke=smoke, shadow=shadow,
-                    lists=expected(a.mode))
+                    lists=expected(a.mode), failed=failed)
     mp = Path(a.out) / "manifest.json"
     if mp.exists():
         rep["readouts"]["elapsed_factor"] = elapsed_factor(json.loads(mp.read_text()))

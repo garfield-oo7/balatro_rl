@@ -199,7 +199,9 @@ def test_merge_builds_one_panel_that_ao_check_and_finalize_read(tmp_path, monkey
         f = tmp_path / "ckpt" / f"{a}_{D.ACT}_{d}.jsonl"
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(g) + "\n")
-        recs.append({"copy": int(a[9]), "deal": d, "status": "fail" if i == 2 else "pass", "file": str(f)})
+        recs.append({"copy": int(a[9]), "deal": d, "status": "fail" if i == 2 else "pass", "file": str(f),
+                     "sha256": hashlib.sha256(f.read_bytes()).hexdigest()})
+    (tmp_path / "ledger.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
     (tmp_path / "manifest.json").write_text(json.dumps({"mode": "smoke", "records": recs, "lists": {"smoke": "s"},
                                                         "complete": False, "closed": "failure"}))
     assert D.merge(tmp_path) == 0
@@ -388,7 +390,7 @@ def test_power_is_sampled_at_each_cell_opening_before_dispatch():
     sim = Sim({1: 1, 2: 1}, off=[(1, 5)])
     log = []
     d = disp(sim, [("a", jobs("a", [1])), ("b", jobs("b", [2]))], 1, log=log)
-    d.power_every = 100.0                               # no periodic probe between: only the opening's sample gates
+    d.power_every = 4.0                                 # the next periodic probe (t=5) sees AC and resumes
     out = d.run()
     assert [(t, c) for t, _, _, c in sim.started] == [(0.0, "a"), (5.0, "b")]
     opens = [e for e in log if e["event"] == "cell_open"]

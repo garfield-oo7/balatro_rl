@@ -73,6 +73,7 @@ class Result:
     t1: float = 0.0
     seconds: float = 0.0                  # run_job's own per-game seconds (perf_counter)
     error: str = ""
+    t_commit: float | None = None         # when the worker published the line into ckpt/ (time.monotonic())
 
 
 def overlap(pauses: list[list], a: float, b: float, now: float) -> float:
@@ -84,102 +85,193 @@ def overlap(pauses: list[list], a: float, b: float, now: float) -> float:
     return tot
 
 
+def call_with_timeout(fn: Callable[[], Any], timeout: float) -> Any:
+    """fn() in a helper thread, waited for at most `timeout` seconds (TimeoutError after; the thread is abandoned)."""
+    import concurrent.futures as cf
+    ex = cf.ThreadPoolExecutor(1)
+    try:
+        return ex.submit(fn).result(timeout=max(0.0, timeout))
+    except cf.TimeoutError:
+        raise TimeoutError from None
+    finally:
+        ex.shutdown(wait=False)
+
+
+def power_sample(p: Callable[[], Any]) -> tuple[bool, str]:
+    """One power probe: (may run, the sample's text). A probe may return a bool or (bool, text)."""
+    x = p()
+    return (bool(x[0]), str(x[1])) if isinstance(x, tuple) else (bool(x), "")
+
+
 class Dispatcher:
     """The pure scheduler: `clock()` a monotonic float, `runner` (start / poll / pause / resume / terminate), `check(job,
-    result) -> [failures]`, `power() -> bool` (may run), `sleep(s)`, `log(dict)` (the power and cell log)."""
+    result, data) -> [failures]` on the record's bytes `data` (`read(file)`), `power() -> (may run, sample)`,
+    `sleep(s)`, `log(dict)` (the power and cell log), `call_with_timeout(fn, seconds)` (the check's deadline guard)."""
 
     def __init__(self, cells: list[tuple[str, list[Job]]], workers: int, *, barriers: bool, deadline: float | None,
-                 clock: Callable[[], float], runner, check: Callable[[Job, Result], list[str]],
-                 power: Callable[[], bool], sleep: Callable[[float], None], log: Callable[[dict], None] = lambda e: None,
+                 clock: Callable[[], float], runner, check: Callable[[Job, Result, bytes], list[str]],
+                 power: Callable[[], Any], sleep: Callable[[float], None], log: Callable[[dict], None] = lambda e: None,
                  power_every: float = POWER_EVERY, tick: float = TICK,
-                 on_record: Callable[[dict], None] = lambda r: None) -> None:
+                 on_record: Callable[[dict], None] = lambda r: None,
+                 read: Callable[[str], bytes] = lambda f: Path(f).read_bytes(),
+                 call_with_timeout: Callable[[Callable[[], Any], float], Any] = call_with_timeout) -> None:
         self.cells = [(name, list(jobs)) for name, jobs in cells]
         if not barriers:
             self.cells = [("block", [j for _, jobs in self.cells for j in jobs])]
         self.workers, self.barriers, self.deadline = int(workers), barriers, deadline
         self.clock, self.runner, self.check, self.power, self.sleep, self.log = clock, runner, check, power, sleep, log
-        self.power_every, self.tick, self.on_record = power_every, tick, on_record
+        self.power_every, self.tick, self.on_record, self.read = power_every, tick, on_record, read
+        self.call_with_timeout = call_with_timeout
         self.records: list[dict] = []
         self.pauses: list[list] = []
         self.closed = ""
         self.cell_i = 0
         self.t_start: float | None = None
+        self.paused = False
+        self.inflight: dict[int, tuple[Job, float]] = {}
 
     def active(self, now: float) -> float:
         """Active seconds since the first game started, pauses excluded."""
-        return 0.0 if self.t_start is None else (now - self.t_start) - overlap(self.pauses, self.t_start, now, now)
+        return self.active_at(now, now)
+
+    def active_at(self, t: float, now: float) -> float:
+        """Active seconds from the first game to time `t` (pauses excluded, an open pause up to `now`)."""
+        if self.t_start is None:
+            return 0.0
+        return (t - self.t_start) - overlap(self.pauses, self.t_start, t, now)
+
+    def left(self) -> float | None:
+        """Active seconds left before the hard deadline (None without one, or before the first game)."""
+        if self.deadline is None or self.t_start is None:
+            return None
+        return self.deadline - self.active(self.clock())
+
+    def expired(self) -> bool:
+        x = self.left()
+        return x is not None and x <= 0
 
     def _cell_done(self, i: int) -> bool:
         keys = {j.key for j in self.cells[i][1]}
         mine = [r for r in self.records if (r["copy"], r["deal"]) in keys]
         return len(mine) == len(keys) and all(r["status"] == "pass" for r in mine)
 
-    def run(self) -> dict:
-        queue = list(self.cells[0][1])
-        inflight: dict[int, tuple[Job, float]] = {}
-        idle = list(range(self.workers))
-        paused, last_power = False, None
-        self.log({"event": "cell_open", "cell": self.cells[0][0], "t": self.clock()})
-        while True:
+    def _gate(self, ok: bool) -> None:
+        """Apply one power sample: stop or continue every worker, the interval stamped when the signal is sent."""
+        if not ok and not self.paused:
+            self.runner.pause()
+            t = self.clock()
+            self.pauses.append([t, None])
+            self.paused = True
+            self.log({"event": "pause", "t": t})
+        elif ok and self.paused:
+            self.runner.resume()
+            t = self.clock()
+            self.pauses[-1][1] = t
+            self.paused = False
+            self.log({"event": "resume", "t": t})
+
+    def _expire(self) -> None:
+        """The hard deadline: close dispatch and terminate every in-flight game (recorded as terminated)."""
+        self.closed = self.closed or "deadline"
+        if self.inflight:
+            self.runner.terminate()
+            for w, (job, t) in sorted(self.inflight.items()):
+                self._record(self._rec(job, w, t, None, "terminated", []))
+            self.inflight.clear()
+        self.log({"event": "close", "why": "deadline", "t": self.clock()})
+
+    def _record(self, r: dict) -> None:
+        self.records.append(r)
+        self.on_record(r)
+
+    def _finish(self, w: int, res: Result) -> bool:
+        """Check one finished game; False when the deadline expired during its check (the caller stops)."""
+        job, t = self.inflight.pop(w)
+        extra: dict = {}
+        if not res.ok:
+            fails, status = [f"{job.agent} deal {job.deal}: {res.error}"], "fail"
+        else:
+            data = None
+            try:
+                data = self.read(res.file)
+                extra["sha256"] = hashlib.sha256(data).hexdigest()
+                left = self.left()
+                fn = lambda: self.check(job, res, data)  # noqa: E731
+                fails = fn() if left is None else self.call_with_timeout(fn, left)
+            except TimeoutError:
+                fails = None
+            except Exception as e:  # noqa: BLE001 (a checker that cannot read a record fails that record)
+                fails = [f"{job.agent} deal {job.deal}: checker error {type(e).__name__}: {e}"[:2000]]
             now = self.clock()
-            if last_power is None or now - last_power >= self.power_every:
-                ok, last_power = self.power(), now
-                if not ok and not paused:
-                    self.runner.pause()
-                    self.pauses.append([now, None])
-                    paused = True
-                    self.log({"event": "pause", "t": now})
-                elif ok and paused:
-                    self.runner.resume()
-                    self.pauses[-1][1] = now
-                    paused = False
-                    self.log({"event": "resume", "t": now})
+            extra.update(t_commit=res.t_commit, t_checked=now)
+            if fails is None:
+                status, fails = "late", ["the deadline expired during the check"]
+            elif fails:
+                status = "fail"
+            elif self.deadline is not None and (res.t_commit is None or
+                                                self.active_at(res.t_commit, now) > self.deadline or
+                                                self.active_at(now, now) > self.deadline):
+                status, fails = "late", ["committed or checked after the deadline"]
+            else:
+                status = "pass"
+        r = self._rec(job, w, t, res, status, fails)
+        r.update(extra)
+        self._record(r)
+        if status == "fail":
+            self.closed = self.closed or "failure"
+            self.log({"event": "close", "why": "failure", "game": list(job.key), "t": self.clock()})
+        self.idle.append(w)
+        if self.expired():
+            self._expire()
+            return False
+        return True
+
+    def _open(self, i: int) -> list[Job]:
+        """Open cell `i`: one gating power sample, applied before any of its games is dispatched."""
+        ok, sample = power_sample(self.power)
+        self.last_power = self.clock()
+        self.log({"event": "cell_open", "cell": self.cells[i][0], "t": self.last_power, "power": ok, "sample": sample})
+        self._gate(ok)
+        return list(self.cells[i][1])
+
+    def run(self) -> dict:
+        self.idle = list(range(self.workers))
+        queue = self._open(0)
+        while True:
+            if self.clock() - self.last_power >= self.power_every:
+                ok, _ = power_sample(self.power)
+                self.last_power = self.clock()
+                self._gate(ok)
+            stop = False
             for w, res in self.runner.poll():          # records that finished are checked before any cutoff
-                job, t = inflight.pop(w)
-                if not res.ok:
-                    fails = [f"{job.agent} deal {job.deal}: {res.error}"]
-                else:
-                    try:
-                        fails = self.check(job, res)
-                    except Exception as e:  # noqa: BLE001 (a checker that cannot read a record fails that record)
-                        fails = [f"{job.agent} deal {job.deal}: checker error {type(e).__name__}: {e}"[:2000]]
-                self.records.append(self._rec(job, w, t, res, "pass" if not fails else "fail", fails))
-                self.on_record(self.records[-1])
-                if fails:
-                    self.closed = self.closed or "failure"
-                    self.log({"event": "close", "why": "failure", "game": list(job.key), "t": self.clock()})
-                idle.append(w)
-            if self.deadline is not None and self.t_start is not None and not paused and \
-                    self.active(self.clock()) >= self.deadline:
-                self.closed = self.closed or "deadline"
-                if inflight:
-                    self.runner.terminate()
-                    for w, (job, t) in sorted(inflight.items()):
-                        self.records.append(self._rec(job, w, t, None, "terminated", []))
-                        self.on_record(self.records[-1])
-                    inflight.clear()
+                if not self._finish(w, res):
+                    stop = True
+                    break
+            if stop:
                 break
-            if not self.closed and not paused:
-                if not queue and not any(j.cell == self.cells[self.cell_i][0] for j, _ in inflight.values()) and \
+            if self.expired():
+                self._expire()
+                break
+            if not self.closed and not self.paused:
+                if not queue and not any(j.cell == self.cells[self.cell_i][0] for j, _ in self.inflight.values()) and \
                         self.cell_i + 1 < len(self.cells) and self._cell_done(self.cell_i):
                     self.cell_i += 1
-                    queue = list(self.cells[self.cell_i][1])
-                    self.log({"event": "cell_open", "cell": self.cells[self.cell_i][0], "t": self.clock(),
-                              "power": self.power()})
-                while queue and idle:
-                    w = idle.pop(0)
+                    queue = self._open(self.cell_i)
+                while queue and self.idle and not self.paused and not self.expired():
+                    w = self.idle.pop(0)
                     job = queue.pop(0)
                     t = self.clock()
                     if self.t_start is None:
                         self.t_start = t
                     self.runner.start(w, job)
-                    inflight[w] = (job, t)
-            if not inflight and (self.closed or (not queue and self.cell_i + 1 >= len(self.cells))):
+                    self.inflight[w] = (job, t)
+            if not self.inflight and (self.closed or (not queue and self.cell_i + 1 >= len(self.cells))):
                 break
-            if not inflight and not queue and not paused and not self._cell_done(self.cell_i):
+            if not self.inflight and not queue and not self.paused and not self._cell_done(self.cell_i):
                 break                                       # nothing left to run: a closed or failed cell
-            self.sleep(self.tick)
-        if paused:
+            left = self.left()
+            self.sleep(self.tick if left is None or self.paused else max(0.0, min(self.tick, left)))
+        if self.paused:
             self.pauses[-1][1] = self.clock()
         complete = all(self._cell_done(i) for i in range(len(self.cells)))
         return {"closed": self.closed or ("complete" if complete else "incomplete"), "complete": complete,
@@ -266,8 +358,9 @@ def worker_main(out: str) -> int:
             dest = Path(out) / "ckpt" / f.name
             dest.parent.mkdir(parents=True, exist_ok=True)
             os.replace(f, dest)
+            t_commit = time.monotonic()
             rec = json.loads(dest.read_text())
-            res = Result(True, str(dest), win["t0"], win["t1"], float(rec["seconds"]))
+            res = Result(True, str(dest), win["t0"], win["t1"], float(rec["seconds"]), t_commit=t_commit)
         except BaseException as e:  # noqa: BLE001 (any failure, a refusal's SystemExit included, is a failed game)
             res = Result(False, error=f"{type(e).__name__}: {e}"[:2000])
         sys.stdout.write(json.dumps(dataclasses.asdict(res)) + "\n")
@@ -345,8 +438,12 @@ def pmset_line() -> str:
 def power_probe(platform: str) -> Callable[[], bool]:
     """The project's power gate: the Mac runs only on AC (`pmset -g batt`); Linux always may."""
     if platform != "mac":
-        return lambda: True
-    return lambda: "AC Power" in pmset_line()
+        return lambda: (True, "")
+
+    def probe() -> tuple[bool, str]:
+        line = pmset_line()
+        return "AC Power" in line, line
+    return probe
 
 
 def host_failures(platform: str) -> list[str]:
@@ -380,11 +477,11 @@ def game_checker(mode: str, smoke_out: str | None, shadow_out: str | None = None
     import round31_lists as R
     W, prov = r30.world()
     cls = R.classify(W)
-    smoke = C.read_games(Path(smoke_out) / "ckpt") if smoke_out else {}
-    shadow = C.read_games(Path(shadow_out) / "ckpt") if shadow_out and mode != "shadow" else {}
+    smoke = accepted(Path(smoke_out))[0] if smoke_out else {}
+    shadow = accepted(Path(shadow_out))[0] if shadow_out and mode != "shadow" else {}
 
-    def check(job: Job, res: Result) -> list[str]:
-        g = json.loads(Path(res.file).read_text())
+    def check(job: Job, res: Result, data: bytes) -> list[str]:
+        g = json.loads(data)
         c = C.game_check(job.key, W[job.key], g, prov[job.key] == "fill", cls[job.key]["kind"],
                          "shadow" if mode == "shadow" else "pilot")
         fails = gate_failures(c, mode)
@@ -414,6 +511,33 @@ def stop_of_error(err: str) -> int:
     return 9 if err.startswith(("AssertionError: ", "LDLeak: ")) and any(m in err for m in STOP9_ERRORS) else 8
 
 
+def accepted(out: Path) -> tuple[dict, dict]:
+    """A run's games as its ledger accepted them (code review r1 item 4): ({(copy, deal): game} for every record with
+    status "pass", its file re-read and verified against the sha256 the dispatcher took of the bytes it checked;
+    {(copy, deal): {"stop", "error"}} for failed records). Other files under ckpt/ (a terminated job's published
+    line) are diagnostics only. A changed or missing accepted file, or a game accepted twice, refuses."""
+    games, failed = {}, {}
+    led = Path(out) / "ledger.jsonl"
+    if not led.exists():
+        raise SystemExit(f"{led}: no ledger; a Round 31 run is read through its accepted ledger only")
+    for line in led.read_text().splitlines():
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        key = (int(r["copy"]), int(r["deal"]))
+        if r["status"] == "fail":
+            failed[key] = {"stop": r.get("stop"), "error": r.get("error") or "; ".join(r.get("failures") or [])}
+        if r["status"] != "pass":
+            continue
+        data = Path(r["file"]).read_bytes()
+        if hashlib.sha256(data).hexdigest() != r.get("sha256"):
+            raise SystemExit(f"{r['file']}: sha256 is not the ledger's accepted {str(r.get('sha256'))[:12]}")
+        if key in games:
+            raise SystemExit(f"{led}: game {key} accepted twice")
+        games[key] = json.loads(data)
+    return games, failed
+
+
 def launch(mode: str, out: Path, platform: str, workers: int, hours: float | None, smoke_out: str | None,
            shadow_out: str | None = None) -> int:
     h, dirty = head()
@@ -435,9 +559,7 @@ def launch(mode: str, out: Path, platform: str, workers: int, hours: float | Non
     cells = cells_for(mode)
     deadline = None if hours is None else hours * 3600.0
 
-    def log(e: dict) -> None:
-        if platform == "mac" and e.get("event") == "cell_open":
-            e["pmset"] = pmset_line()
+    def log(e: dict) -> None:   # a cell opening's entry holds the gating sample itself ("sample", the pmset line)
         plog.append(e)
         (out / "power_log.json").write_text(json.dumps(plog, indent=1))
     env = {"ROUND31_ADMISSION": json.dumps(adm), **({CAPTURE_BASE: str(out / "captures")} if mode == "shadow" else {})}
@@ -457,9 +579,6 @@ def launch(mode: str, out: Path, platform: str, workers: int, hours: float | Non
         raise
     finally:
         runner.close()
-        for r in summary["records"]:
-            if r.get("file") and Path(r["file"]).exists():
-                r["sha256"] = hashlib.sha256(Path(r["file"]).read_bytes()).hexdigest()
         man = {"mode": mode, "head": h, "platform": platform, "workers": workers, "deadline_hours": hours,
                "lists": {x["name"]: x["sha256"] for x in adm["lists"]},
                "arm": sorted({j.arm for _, js in cells for j in js}), "power_log": plog, **summary}
@@ -525,13 +644,15 @@ def merge(out: Path) -> int:
     per copy, every stream of the arm), ckpt/<agent>_<arm>.jsonl (the record lines copied in list order) and a
     manifest binding the union of the run's pinned lists, the dispatcher manifest's sha256 and completeness, so
     `ao_check.py` and `finalize_panel.py` read the run as one arm. The raw records stay where they are. Only records
-    that passed their check are merged; an incomplete run's panel says so (diagnostics only)."""
+    the ledger accepted are merged, each verified against its accepted sha256; an incomplete run's panel says so
+    (diagnostics only)."""
     import ao_check
     import rust_scripted_shop as rss
     import rust_shop_panel as rsp
     raw = (out / "manifest.json").read_bytes()
     man = json.loads(raw)
-    passed = {(r["copy"], r["deal"]): r for r in man["records"] if r["status"] == "pass"}
+    led = [json.loads(x) for x in (out / "ledger.jsonl").read_text().splitlines() if x.strip()]
+    passed = {(r["copy"], r["deal"]): r for r in led if r["status"] == "pass"}   # the accepted ledger is authoritative
     order = [(j.agent, j.deal, j.arm) for _, js in cells_for(man["mode"]) for j in js]
     arm = {a for _, _, a in order}
     if len(arm) != 1:
@@ -550,7 +671,10 @@ def merge(out: Path) -> int:
         r = passed.get((k, deal))
         if r is None:
             continue
-        line = Path(r["file"]).read_text()
+        data = Path(r["file"]).read_bytes()
+        if hashlib.sha256(data).hexdigest() != r.get("sha256"):
+            raise SystemExit(f"{r['file']}: sha256 is not the ledger's accepted {str(r.get('sha256'))[:12]}")
+        line = data.decode()
         g = json.loads(line)
         th = g["thresholds"] if th is None else th
         if g["thresholds"] != th:
