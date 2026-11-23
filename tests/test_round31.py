@@ -438,3 +438,49 @@ def test_f3_ab_high_bound_covers_forced_roll_outcomes(name):
     if rolls:
         assert len(set(totals)) > 1, (name, sorted(set(totals)))
         assert route == "high"
+
+
+# ------------------------------------------------------------------------------------------------ arms and identity (section 7)
+BASE, ACT, SHADOW = "LHF2RR78AOa4", "LHF2RR78LDAOa4", "LHF2RR78LDsAOa4"
+
+
+def test_arms_are_the_baseline_plus_ld_and_keep_ao():
+    import rust_scripted_shop as rss
+    assert rss.ARMS[ACT] == {**rss.ARMS[BASE], "ld": True} and rss.ARMS[SHADOW] == {**rss.ARMS[BASE], "ld": "shadow"}
+    assert rss.ARMS[ACT]["ao"] is True and rss.ld_arm(ACT) and rss.ld_arm(SHADOW) and not rss.ld_arm(BASE)
+    assert [a for a, v in rss.ARMS.items() if v.get("ld")] == [ACT, SHADOW]
+    assert rss.ROUND31_ARMS == (ACT, SHADOW)
+    assert rss.ARM_THRESHOLDS[ACT] == rss.ARM_THRESHOLDS[SHADOW] == rss.ARM_THRESHOLDS.get(BASE, rss.THRESHOLDS)
+    for arm, mode in ((ACT, True), (SHADOW, "shadow")):
+        c = rss.ShopController(arm)
+        assert type(c.lh_player).__name__ == "LDHand" and c.lh_player.ld_mode == mode and c.lhf and c.ld
+        assert c.th == rss.ShopController(BASE).th
+    assert not rss.ShopController(BASE).ld
+
+
+def test_ld_identity_block_and_streams(monkeypatch):
+    import rust_shop_panel as rsp
+    monkeypatch.setattr(rsp, "check_trained_version", lambda p: None)
+    path, flags = "tests/test_round31.py", {"actions": 640}
+    x = rsp.identity(path, flags, BASE)
+    for arm, mode in ((ACT, True), (SHADOW, "shadow")):
+        y = rsp.identity(path, flags, arm)
+        assert {k: v for k, v in y.items() if k != "ld"} == x and "ld" not in x
+        assert y["ld"] == LD.config(mode) and y["ld"]["module_sha256"] == LD.module_sha256()
+        assert rsp.arm_streams(arm) == (*rsp.arm_streams(BASE), "ld_log")
+
+
+def test_ld_rule_is_never_imported_for_the_baseline():
+    import subprocess
+    code = ("import sys; sys.path.insert(0, 'scripts'); import rust_scripted_shop as rss, rust_shop_panel as rsp; "
+            "rsp.check_trained_version = lambda p: None; c = rss.ShopController('LHF2RR78AOa4'); "
+            "rsp.identity('tests/test_round31.py', {'actions': 640}, 'LHF2RR78AOa4'); "
+            "assert 'ld_rule' not in sys.modules, 'imported'; "
+            "c2 = rss.ShopController('LHF2RR78LDAOa4'); assert 'ld_rule' in sys.modules and c2.ld; print('ok')")
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    assert out.returncode == 0 and out.stdout.strip() == "ok", out.stderr[-2000:]
+
+
+def test_ao_route_pin_names_round31():
+    import test_ao_rule as T
+    assert "ROUND31_ARMS" in T.PINNED_ROUTES and "ROUND31_ROUTE_ARMS" in T.PINNED_ROUTES

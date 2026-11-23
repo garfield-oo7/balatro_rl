@@ -20,7 +20,8 @@ LEGACY = {"A", "B", "C", "D", "C2", "D2", "E2", "C2s", "C3", "AS", "AM", "AR", "
 
 # Route constants that must keep existing (a rename must not drop them from the scan below).
 PINNED_ROUTES = ("SHOP20_ARMS", "SHOP21_ARMS", "SHOP22_ARMS", "SHOP25_ARMS", "ROUND27_ARMS", "ROUND28_ARMS",
-                 "ROUND29_ARMS", "ROUND29_ROUTE_ARMS", "ROUND30_ARMS", "ROUND30_ROUTE_ARMS")
+                 "ROUND29_ARMS", "ROUND29_ROUTE_ARMS", "ROUND30_ARMS", "ROUND30_ROUTE_ARMS", "ROUND31_ARMS",
+                 "ROUND31_ROUTE_ARMS")
 
 
 def _flatten(v) -> list[str]:

@@ -172,9 +172,10 @@ S26_STREAMS = ("s26_exits", "ao2_log", "k_log")         # shop26 Stage B only (w
 LHF_STREAMS = ("lhf_exec",)                             # Round 29 LHF only: the executed action at every F-blind step
 R30_STREAMS = ("dc_entries", "dc_exec")                 # Round 30 routes, both arms: visit entries, executed actions
 DC_STREAMS = ("dc_log",)                                # Round 30 DC only: purchase, reroll, Retcon, diagnostic, gates
+LD_STREAMS = ("ld_log",)                                # Round 31 LD only: LD and declined rows at candidate states
 STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
            *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS,
-           *R30_STREAMS, *DC_STREAMS)
+           *R30_STREAMS, *DC_STREAMS, *LD_STREAMS)
 
 
 def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
@@ -189,7 +190,7 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
             *(RR_STREAMS if rss.rr_arm(arm) else ()), *(S26_STREAMS if rss.ARMS[arm].get("s26") else ()),
             *(B1_STREAMS if rss.b1_arm(arm) else ()), *(LHF_STREAMS if rss.lhf_arm(arm) else ()),
             *(R30_STREAMS if (rss.dc_arm(arm) or rss.round30_admission() is not None) else ()),
-            *(DC_STREAMS if rss.dc_arm(arm) else ()))
+            *(DC_STREAMS if rss.dc_arm(arm) else ()), *(LD_STREAMS if rss.ld_arm(arm) else ()))
 
 
 def owner_arm(arm: str) -> bool:
@@ -290,6 +291,9 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if rss.dc_arm(arm):                                                  # Round 30 DC: its block + the module hash
         import dc_rule
         out["dc"] = dc_rule.config()
+    if rss.ld_arm(arm):                                                  # Round 31 LD: its block + the module hash
+        import ld_rule
+        out["ld"] = ld_rule.config(rss.ARMS[arm]["ld"])
     if rss.ARMS[arm].get("aov"):                                         # shop19 AOV (flag on only)
         import voucher_rule as vr
         out["aov"] = vr.CONFIG

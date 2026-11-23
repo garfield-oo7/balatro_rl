@@ -135,6 +135,13 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # entry and reroll a listed Ante 8 Boss. LHF2RR78DCAOa4 = LHF2RR78AOa4 plus flag `dc` (dc_rule imported for it only)
         "LHF2RR78DCAOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr78=True,
                                lhf=True, dc=True),
+        # Round 31 (round31_plan.md v3 sections 2 and 7, amendment A1; ld_rule): LD = the last-hand dig. LHF2RR78LDAOa4 =
+        # LHF2RR78AOa4 plus flag `ld` (ld_rule imported for it only); LHF2RR78LDsAOa4 = the shadow (`ld="shadow"`: LD
+        # logs what it would do and the control's action stands)
+        "LHF2RR78LDAOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr78=True,
+                               lhf=True, ld=True),
+        "LHF2RR78LDsAOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr78=True,
+                                lhf=True, ld="shadow"),
         # shop26 Stage B (shop26/stageB_prereg.md; shop26_stage_b, copier_trade_rule, joker_order_rule AO2): AO26 = AO
         # plus the shadow recorder (the scan); AO2 replaces AO; Kk / Kf = rule K (copier trade) before the reorder,
         # with (Kk) or without (Kf) the sale mask on the bought copier. Flags `s26`, `ao2`, `k`, `kfam` (never `rao`)
@@ -159,6 +166,11 @@ def rr_antes(arm: str) -> tuple[int, ...]:
 def lhf_arm(arm: str) -> bool:
     """Round 29: LHF plays this arm's F decisions (`lhf_rule.LHFHand`)."""
     return bool(ARMS[arm].get("lhf"))
+
+
+def ld_arm(arm: str) -> bool:
+    """Round 31: LD (`ld_rule.LDHand`) plays this arm's hand decisions, acting or (`ld="shadow"`) logging only."""
+    return bool(ARMS[arm].get("ld"))
 
 
 def lh_config(arm: str) -> dict[str, Any]:
@@ -528,6 +540,13 @@ def check_round30_deal(seed: int, arm: str, agent: str | None = None, any_copy: 
                                   f"Stage B); only rust_shop_panel.py's Round 30 routes may play it")
 
 
+# Round 31 (round31_plan.md v3 section 7, amendment A1): route P plays the two LD arms on the pinned Round 31 lists in
+# 980000-980999 only (the shadow list in the shadow arm; smoke, screen and pilot lists in the LD arm).
+ROUND31_ARMS = ("LHF2RR78LDAOa4", "LHF2RR78LDsAOa4")
+ROUND31_ROUTES = {"P": ((980000, 980999),)}
+ROUND31_ROUTE_ARMS = {"P": ROUND31_ARMS}
+
+
 def check_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
     """Every reserved-block refusal, in the order ShopController.start applies them (the panel's precheck calls the same
     function). The verified Round 28 Stage 1 admission, or a Round 29 smoke or Stage A admission, bypasses the shop25 /
@@ -639,7 +658,10 @@ THRESHOLDS = Thresholds()
 THRESHOLDS_STAGE2 = Thresholds(swap_margin=0.5, econ_discount=1.0)
 THRESHOLDS_C2S = Thresholds(swap_margin=0.3, econ_discount=0.0)
 ARM_THRESHOLDS = {"C": THRESHOLDS, "C3": THRESHOLDS, "D": THRESHOLDS, "C2": THRESHOLDS_STAGE2, "D2": THRESHOLDS_STAGE2,
-                  "E2": THRESHOLDS_STAGE2, "C2s": THRESHOLDS_C2S}
+                  "E2": THRESHOLDS_STAGE2, "C2s": THRESHOLDS_C2S,
+                  # Round 31 (plan section 7, Sol r2): the LD arms at their baseline's value (LHF2RR78AOa4 falls back to
+                  # THRESHOLDS)
+                  "LHF2RR78LDAOa4": THRESHOLDS, "LHF2RR78LDsAOa4": THRESHOLDS}
 MIN_SEEN, SEEN_CAP, PACK_DRAWS = 4, 12, 2000   # Buffoon pack estimate: offers needed, offers used, Monte Carlo draws
 
 
@@ -1043,6 +1065,11 @@ class ShopController:
         if self.lhf:
             import lhf_rule
             self.lh_player = lhf_rule.LHFHand(*ARMS[arm]["lh_var"])
+        self.ld = ld_arm(arm)                           # Round 31 LD (absent: the old path)
+        if self.ld:
+            import ld_rule
+            assert self.lhf, "LD rides on LHF"
+            self.lh_player = ld_rule.LDHand(*ARMS[arm]["lh_var"], mode=ARMS[arm]["ld"])
         self.lh_kind = ARMS[arm].get("lh_kind", False)   # shop18 LHK (absent: the old path)
         self.lh_shadow = ARMS[arm].get("lh_shadow", False)   # shop18 AOS (absent: the old path)
         self.lhk_counts = {k: 0 for k in LHK_COUNTERS}
@@ -2200,6 +2227,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             **({**ctrl.lh_player.row_fields(), "agent_steps": int(info.get("run/agent_steps", -1)),
                 "lh_log": ctrl.lh_player.log} if ctrl.lh else {}),
             **({"lhf_exec": ctrl.lh_player.exec_log} if ctrl.lhf else {}),           # Round 29 LHF only
+            **({"ld_log": ctrl.lh_player.ld_log} if ctrl.ld else {}),                # Round 31 LD only
             **({f"lhk_{k}": v for k, v in ctrl.lhk_counts.items()} if ctrl.lh_kind else {}),      # shop18 LHK only
             **({f"lhs_{k}": v for k, v in ctrl.lhs_counts.items()} if ctrl.lh_shadow else {}),    # shop18 AOS only
             **({**swr.game_fields(rw.swaps), "engine_steps": steps, "rule_swaps": rule_swaps,
