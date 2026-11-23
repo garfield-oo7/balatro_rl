@@ -95,8 +95,9 @@ REQUIRED = {"step": int, "k": int, "ante": int, "blind_key": str, "hands_left": 
 
 
 def field_failures(key, g: dict) -> list[str]:
-    """F2: the archive row fields the screen reads, on every LH decision row (aside rows excluded), and the blind and
-    hand fields the trigger lookup reads; a missing or mistyped field stops the screen."""
+    """F2: the archive row fields the screen reads, on every LH decision row (aside rows excluded), its LHF markers
+    (`marker_failures`), and the blind and hand fields the trigger lookup reads; a missing or mistyped field stops the
+    screen."""
     bad = []
     for r in g.get("lh_log", []):
         if r.get("row") is not None:
@@ -104,10 +105,25 @@ def field_failures(key, g: dict) -> list[str]:
         for f, t in REQUIRED.items():
             if not isinstance(r.get(f), t) or isinstance(r.get(f), bool):
                 bad.append(f"{key} step {r.get('step')}: lh_log field {f} = {r.get(f)!r}")
+        bad += [f"{key} step {r.get('step')}: {m}" for m in marker_failures(r)]
     for b in g.get("blinds", []):
         for f in ("ante", "entry_step", "end_step", "blind_no"):
             if not isinstance(b.get(f), int):
                 bad.append(f"{key}: blind field {f} = {b.get(f)!r}")
+    return bad
+
+
+def marker_failures(r: dict) -> list[str]:
+    """The LHF markers `plain` reads: an LHF row has `lhf` 1, `path` "plain" or "hidden" and an integer `m_size` of 0 or
+    more; a row without `path` (LH v2's) carries neither `lhf` nor `m_size`."""
+    if "path" not in r:
+        return [f"LHF marker {f} = {r[f]!r} without a path" for f in ("lhf", "m_size") if f in r]
+    m = r.get("m_size")
+    bad = [] if r["path"] in ("plain", "hidden") else [f"LHF path {r['path']!r}"]
+    if not (isinstance(m, int) and not isinstance(m, bool) and m >= 0):
+        bad.append(f"LHF m_size {m!r}")
+    if not (isinstance(r.get("lhf"), int) and not isinstance(r.get("lhf"), bool) and r["lhf"] == 1):
+        bad.append(f"LHF marker lhf {r.get('lhf')!r}")
     return bad
 
 

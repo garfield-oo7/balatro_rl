@@ -25,8 +25,9 @@ tuple. Seeds: `default_rng([909540, k])` and `rng_context("independent", seed_ba
 context closed.
 
 **Logging (2.12).** The `lh_log` row is the control's: `note` passes the saved baseline index. Each candidate state
-also writes an `ld_log` row: `row` = "ld" when LD's trigger holds (the action in `exec_*`), "declined" with every
-failing guard in `reasons` otherwise. The hidden-path all-zero play gets an audit-only declined row. U is computed for
+also writes an `ld_log` row with the control row's decision fields (`BASE_FIELDS`) and the baseline and executed
+table indices: `row` = "ld" when LD's trigger holds (the action in `exec_*`), "declined" with every failing guard in
+`reasons` otherwise. The hidden-path all-zero play gets an audit-only declined row. U is computed for
 every plain candidate outside The Hook, declined or not. The shadow mode (`mode="shadow"`) runs the same code and
 always returns `out`.
 """
@@ -57,6 +58,7 @@ EXCLUDED_JOKERS: frozenset[str] = frozenset()   # F3(a-b) board classes excluded
 MODES = (True, "shadow")
 SAMPLER = "numpy Generator.choice(len(pool), size=min(len(discard), len(pool)), replace=False), order kept"
 COUNTERS = ("candidates", "triggers", "acted", "declined", "evals")
+BASE_FIELDS = ("net_type", "net_targets", "lh_type", "lh_targets", "changed", "seeds", "best_value", "n_face_down")
 CAPTURE_ENV = "LD_CAPTURE_DIR"             # shadow runs only: each would-act state saved for F5's timings
 
 
@@ -111,6 +113,32 @@ def public_board(game, d: dict[str, Any], forced: int | None) -> tuple[dict, Any
     from rust_shop_state import card
     v, _ = lhf_rule.canonical_snapshot(lhf_rule.project(d, [], True, True, forced))
     return v, lhr.ViewLive(game, v), [card(x) for x in v["areas"]["hand"]], [card(x) for x in v["areas"]["deck"]]
+
+
+class LDLeak(AssertionError):
+    """LD's information-leak assert (plan section 4, stop 9)."""
+
+
+def leak_check(d: dict[str, Any], v: dict[str, Any], hand: list, pool: list) -> None:
+    """The live projection assertion on what LD's scorer and ranker are fed (code review r1 item 3; LHF's H2 hook is
+    restored before LD builds its board): the hand is the visible hand in slot order; the draw pile and the known
+    discards are stand-ins with ids at or above the live id counter; the pile is in public-key order and its keys are
+    the live pile's keys; the ranker's pool is that pile, card for card. Raises LDLeak."""
+    a, nid = d["areas"], int(d["sim"]["next_sort_id"])
+    deck = v["areas"]["deck"]
+    keys = [pv.public_key(c) for c in deck]
+    why = ""
+    if [int(c["sort_id"]) for c in v["areas"]["hand"]] != [int(c["sort_id"]) for c in a["hand"]] or \
+            [int(c.sort_id) for c in hand] != [int(c["sort_id"]) for c in v["areas"]["hand"]]:
+        why = "the scored hand is not the visible hand in slot order"
+    elif any(int(c["sort_id"]) < nid for c in deck + (v["areas"].get("discard") or [])):
+        why = "a live card id on LD's board"
+    elif keys != sorted(keys) or keys != sorted(lhf_rule.public_key(c) for c in a["deck"]):
+        why = "the draw pile is not the live pile's public keys in key order"
+    elif [int(c.sort_id) for c in pool] != [int(c["sort_id"]) for c in deck]:
+        why = "the ranker's pool is not LD's public draw pile"
+    if why:
+        raise LDLeak(f"LD information leak: {why}")
 
 
 def bound(live, hand: list, v: dict[str, Any], c: tuple, best_score: float) -> tuple[float, str]:
@@ -258,6 +286,7 @@ class LDHand(lhf_rule.LHFHand):
             return ld
         with rs.rng_context("independent", lhr.seed_base(LD_SEED, k)) as used:
             v, live, hand, pool = public_board(rw.cache.game, d, forced)
+            leak_check(d, v, hand, pool)
             ld["hand"] = [list(pv.public_key(x)) for x in v["areas"]["hand"]]   # the canonical public snapshot
             ld["static"] = bool(rs.is_static_deterministic(v))
             u, route = bound(live, hand, v, c, float(self.last_best[1]))
@@ -312,6 +341,7 @@ class LDHand(lhf_rule.LHFHand):
         super().note(seed, step, k, d, table, a_net, a_lh if ld is None else ld["base_out"], seconds)
         if ld is None:
             return
+        base = {f: self.log[-1].get(f) for f in BASE_FIELDS}   # the control's lh_log row, joined into the LD row
         t = lambda i: (int(table[i].action_type), " ".join(map(str, table[i].card_target or ())))  # noqa: E731
         cr = d["current_round"]
         self.ld_log.append({
@@ -325,6 +355,7 @@ class LDHand(lhf_rule.LHFHand):
             "would_type": t(ld["action"])[0], "would_targets": t(ld["action"])[1],
             "base_type": t(ld["base_out"])[0], "base_targets": t(ld["base_out"])[1],
             "exec_type": t(a_lh)[0], "exec_targets": t(a_lh)[1], "acted": int(a_lh != ld["base_out"]),
+            "base_index": int(ld["base_out"]), "exec_index": int(a_lh), **base,
             "evals": ld["evals"], "ld_seeds": ld["ld_seeds"], "seconds": round(ld["seconds"], 3)})
         if ld.get("capture") is not None:
             write_capture(Path(os.environ[CAPTURE_ENV]) / f"{self.deal}_{step}.json.gz",

@@ -285,54 +285,172 @@ def control_hand(ref: dict, r: dict) -> dict | None:
     return xs[0] if len(xs) == 1 else None
 
 
+def is_num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def finite_u(r: dict) -> bool:
+    return is_num(r.get("u")) and math.isfinite(r["u"])
+
+
+def static_of(r: dict) -> bool:
+    """rust_score.is_static_deterministic on the logged decision: no chance joker on the board, no chance card (its
+    center, the public key's third field) in the hand."""
+    import rust_score as rs
+    return not (set(r.get("board") or []) & rs.CHANCE_JOKERS) and \
+        not any(isinstance(h, list) and len(h) > 2 and h[2] in rs.CHANCE_CARDS for h in r.get("hand") or [])
+
+
+def ld_class(arch: dict, r: dict) -> str:
+    """The live pinned class of a candidate (ld_rule.LDHand.dig): hidden (the archived row is not plain), The Hook, an
+    F3-excluded board, else plain (a supported board with a bound)."""
+    import ld_rule
+    if not R.plain(arch):
+        return "hidden"
+    if arch["blind_key"] == ld_rule.HOOK:
+        return "hook"
+    if set(r.get("board") or []) & ld_rule.EXCLUDED_JOKERS:
+        return "excluded"
+    return "plain"
+
+
+def want_reasons(arch: dict, r: dict) -> set[str]:
+    """Every failing guard ld_rule records at this candidate, from the archive and the logged board and offer."""
+    import ld_rule
+    cls = ld_class(arch, r)
+    board = set(r.get("board") or [])
+    out: set[str] = set()
+    if cls == "hidden":
+        out.add("hidden")
+    if ld_rule.MR_BONES in board:
+        out.add("mr_bones")
+    if arch["blind_key"] == ld_rule.HOOK:
+        out.add("the_hook")
+    if board & ld_rule.EXCLUDED_JOKERS:
+        out.add("excluded_class")
+    if not r.get("offered_disc"):
+        out.add("no_offered_discard")
+    if cls == "plain" and finite_u(r) and r["u"] >= arch["need"]:
+        out.add("u_at_or_above_need")
+    return out
+
+
+def trace_action(rep: dict, step: int) -> int | None:
+    """The executed action index the replay's trace records at an agent step (one entry), else None."""
+    xs = [x for x in rep.get("trace") or [] if isinstance(x, (list, tuple)) and len(x) == 3 and x[0] == step]
+    return xs[0][1] if len(xs) == 1 else None
+
+
+def row_failures(lab: str, ref: dict, rep: dict, arch: dict, r: dict, acted_ok: bool) -> list[str]:
+    """One LD row against its archived candidate row: the candidate fields and the baseline play bound to the archive,
+    the class, route and reason rules applied here (not read from the row), the executed action bound to the trace,
+    and on a row that kept the control action the replay's own hand at step + 1 equal to the archived one."""
+    s = arch["step"]
+    bad = []
+    if diff := [f for f in CUT_FIELDS if canonical(r.get(f)) != canonical(arch.get(f))]:
+        bad.append(f"{lab}: LD row at step {s} differs from the archived candidate in {diff}")
+    if (r.get("base_type"), r.get("base_targets")) != (arch["lh_type"], arch["lh_targets"]):
+        bad.append(f"{lab}: LD row at step {s} has a baseline play other than the archived one")
+    cls = ld_class(arch, r)
+    if (r.get("path") == "hidden") != (cls == "hidden"):
+        bad.append(f"{lab}: LD row at step {s} has path {r.get('path')!r}; the archived row is "
+                   f"{'hidden' if cls == 'hidden' else 'plain'}")
+    if set(r.get("reasons") or []) != want_reasons(arch, r) or r.get("row") != ("declined" if want_reasons(arch, r)
+                                                                              else "ld"):
+        bad.append(f"{lab}: LD row at step {s} is {r.get('row')} {sorted(r.get('reasons') or [])}; the class and guard "
+                   f"rules give {sorted(want_reasons(arch, r))}")
+    if cls == "plain":
+        if not finite_u(r):
+            bad.append(f"{lab}: supported plain candidate at step {s} without a finite numeric U ({r.get('u')!r})")
+        if r.get("static") is not static_of(r):
+            bad.append(f"{lab}: LD row at step {s} says static {r.get('static')}; its board and hand say {static_of(r)}")
+        route = "preview" if static_of(r) else "high"
+        if r.get("u_route") != route:
+            bad.append(f"{lab}: LD row at step {s} has U route {r.get('u_route')!r}, not {route!r}")
+        elif route == "preview" and finite_u(r) and float(r["u"]) != float(arch["best_score"]):
+            bad.append(f"{lab}: static U {r['u']} at step {s} is not the archived preview total {arch['best_score']}")
+        if len(r.get("hand") or []) != arch["n_hand"]:
+            bad.append(f"{lab}: LD row at step {s} logs {len(r.get('hand') or [])} hand cards, not {arch['n_hand']}")
+    elif r.get("u") is not None or r.get("acted") or r.get("row") != "declined":
+        bad.append(f"{lab}: {cls} candidate at step {s} must decline with no bound ({r.get('row')}, U {r.get('u')})")
+    kept = r.get("exec_index") == r.get("base_index") and r.get("acted") == 0
+    if not kept and not (acted_ok and r.get("row") == "ld" and r.get("acted") == 1):
+        bad.append(f"{lab}: LD row at step {s} changed the control action without acting")
+    t = trace_action(rep, s)
+    if t is None or t != r.get("exec_index"):
+        bad.append(f"{lab}: LD row at step {s} executed {r.get('exec_index')}; the trace records {t}")
+    if kept:
+        h_ref = control_hand(ref, arch)
+        h_rep = [h for h in rep.get("hands", []) if h.get("step") == s + 1]
+        if h_ref is None or len(h_rep) != 1 or canonical(strip_timing(h_rep[0])) != canonical(strip_timing(h_ref)):
+            bad.append(f"{lab}: the replay's control hand at step {s + 1} is not the archived one")
+    return bad
+
+
 def bound_failures(lab: str, ref: dict, rep: dict, cut: int | None, static_equal: bool) -> tuple[list[str], list[str], dict]:
-    """(coverage failures, stop-6 failures, counts) over the replay's candidate rows through the cut (all of them when
-    LD never acts). Coverage: every archived candidate row in that span has a replay ld_log row at its step, and every
-    supported plain row with a U matches one archived control PlayHand at step + 1. Stop 6: U below that total.
-    `static_equal`: also require U == total on static boards (F3(c))."""
+    """(coverage failures, stop-6 failures, counts) over the replay's LD rows through and including the cut (all of them
+    when LD never acts). Coverage: the LD rows in that span join one to one to the archived candidate rows in it, each
+    bound by `row_failures`; every supported plain row matches one archived control PlayHand at step + 1. Stop 6: U
+    below that total (amendment A1 item 1). `static_equal`: also require U == total on static boards (F3(c),
+    shadow)."""
     cov, low, n = [], [], collections.Counter()
-    span = lambda s: cut is None or int(s) <= cut  # noqa: E731
-    ld_at = {int(r["step"]): r for r in rep.get("ld_log", [])}
-    for r in ref.get("lh_log", []):
-        if R.candidate(r) and span(r["step"]) and int(r["step"]) not in ld_at:
-            cov.append(f"{lab}: archived candidate row at step {r['step']} has no replay ld_log row")
-    for s, r in sorted(ld_at.items()):
-        if not span(s):
+    span = lambda s: cut is None or s <= cut  # noqa: E731
+    arch = {r["step"]: r for r in ref.get("lh_log", []) if R.candidate(r) and span(r["step"])}
+    rows = collections.defaultdict(list)
+    for r in rep.get("ld_log", []):
+        if not r29.is_int(r.get("step")):
+            cov.append(f"{lab}: an LD row without an integer step")
+        elif span(r["step"]):
+            rows[r["step"]].append(r)
+    for s in sorted(set(arch) - set(rows)):
+        cov.append(f"{lab}: archived candidate row at step {s} has no replay ld_log row")
+    for s, xs in sorted(rows.items()):
+        if s not in arch:
+            cov.append(f"{lab}: LD row at step {s} has no archived candidate row")
             continue
+        if len(xs) != 1:
+            cov.append(f"{lab}: {len(xs)} LD rows at step {s}, not one")
+            continue
+        r, a = xs[0], arch[s]
         n["rows"] += 1
-        if r.get("u") is None:
+        cov += row_failures(lab, ref, rep, a, r, acted_ok=(s == cut))
+        if ld_class(a, r) != "plain":
             n["no_bound"] += 1
-            if r.get("path") != "hidden" and r.get("blind_key") != ld_rule_hook() and "excluded_class" not in r["reasons"]:
-                cov.append(f"{lab}: supported plain candidate at step {s} without a finite U")
             continue
-        h = control_hand(ref, r)
+        h = control_hand(ref, a)
         if h is None:
             cov.append(f"{lab}: candidate at step {s} has no archived control PlayHand at step {s + 1}")
+            continue
+        if not finite_u(r):
             continue
         n["compared"] += 1
         n[f"route_{r.get('u_route')}"] += 1
         if float(r["u"]) < float(h["total"]):
             low.append(f"{lab}: U {r['u']} below the control total {h['total']} at step {s}")
-        elif static_equal and r.get("static") and float(r["u"]) != float(h["total"]):
+        elif static_equal and static_of(r) and float(r["u"]) != float(h["total"]):
             cov.append(f"{lab}: static board U {r['u']} is not the control total {h['total']} at step {s}")
         n["above"] += int(float(r["u"]) > float(h["total"]))
     return cov, low, n
 
 
 def ld_rule_hook() -> str:
-    return "bl_hook"
+    import ld_rule
+    return ld_rule.HOOK
 
 
 def live_ld_failures(lab: str, rep: dict) -> tuple[list[str], list[str]]:
     """(stop 5, stop 8) on every executed LD action: an established bound below need on a supported board (no Hook, no
-    Mr. Bones, no excluded class, U finite and below need, plain path); a discard in the row's offered discards."""
+    Mr. Bones, no F3-excluded board class, U a finite number below need, not the hidden path, no failing guard); a
+    discard among the row's offered discards."""
+    import ld_rule
     s5, s8 = [], []
     for r in acted(rep):
         s = r["step"]
-        if r.get("reasons") or r.get("u") is None or not math.isfinite(float(r["u"])) or float(r["u"]) >= int(r["need"]) \
-                or r.get("blind_key") == "bl_hook" or "j_mr_bones" in (r.get("board") or []) or r.get("path") == "hidden":
+        board = set(r.get("board") or [])
+        if r.get("reasons") or not finite_u(r) or r["u"] >= int(r["need"]) or r.get("blind_key") == ld_rule.HOOK \
+                or ld_rule.MR_BONES in board or board & ld_rule.EXCLUDED_JOKERS or r.get("path") == "hidden":
             s5.append(f"{lab}: LD action at step {s} without an established bound below need ({r.get('reasons')}, U "
-                      f"{r.get('u')}, need {r.get('need')})")
+                      f"{r.get('u')}, need {r.get('need')}, board {sorted(board)})")
         t = [int(x) for x in str(r.get("exec_targets", "")).split()]
         if int(r.get("exec_type", -1)) != DISCARD or t not in (r.get("offered_disc") or []):
             s8.append(f"{lab}: LD action at step {s} ({r.get('exec_type')}, {t}) is not an offered discard")
@@ -359,6 +477,22 @@ def identity_failures(lab: str, k: int, g: dict, arm: str) -> list[str]:
 
 
 # ------------------------------------------------------------------------------------------------ per game
+def termination_failures(lab: str, rep: dict) -> list[str]:
+    """Stop 8 on the terminal record itself: exactly one game_end row whose outcome is a win or a loss agreeing with
+    the run row (a step-cap truncation, a dead end, a missing, doubled or contradicting record each fail), and every
+    other reconciliation of Round 28's gate 6 (blind counts, the last blind row, no dead end), unfiltered."""
+    ends = rep.get("game_end")
+    if not isinstance(ends, list) or len(ends) != 1 or not isinstance(ends[0], dict):
+        return [f"{lab}: no single game_end record ({'absent' if ends is None else len(ends) if isinstance(ends, list) else ends!r})"]
+    if not isinstance(rep.get("row"), dict) or rep["row"].get("won") not in (0, 1) or isinstance(rep["row"].get("won"), bool):
+        return [f"{lab}: the run row has no won flag to reconcile the game_end record with"]
+    out = ends[0].get("outcome")
+    want = "won" if rep["row"]["won"] else "lost"
+    bad = [] if out == want else [f"{lab}: game_end outcome {out!r}" + (" (truncated by a step cap)" if out == "truncated"
+                                                                     else "") + f", the run row says {want}"]
+    return bad + [m for m in r28.termination_failures(lab, rep) if m not in bad]
+
+
 def game_check(key: tuple[int, int], ref: dict, rep: dict | None, fill: bool, kind: str, mode: str,
                check_identity: bool = True) -> dict:
     """One replay against its world record. `kind`: trigger / hidden_only / none (R.classify); `mode`: "shadow" (F6:
@@ -387,7 +521,7 @@ def game_check(key: tuple[int, int], ref: dict, rep: dict | None, fill: bool, ki
     stops[6] += low
     s5, s8 = live_ld_failures(lab, rep)
     stops[5] += s5
-    stops[8] += s8 + [m for m in r28.termination_failures(lab, rep) if "dead end" in m or "truncation" in m]
+    stops[8] += s8 + termination_failures(lab, rep)
     rb, ra = (int(ref["row"]["blinds"]), int(ref["row"]["won"])), (int(rep["row"]["blinds"]), int(rep["row"]["won"]))
     if ra[0] < rb[0] or ra[1] < rb[1]:
         stops[1].append(f"{lab}: blinds/won {ra} below the world's {rb}")
@@ -433,8 +567,11 @@ def overlap_failures(lab: str, shadow: dict, pilot: dict) -> list[str]:
 
 # ------------------------------------------------------------------------------------------------ runs
 def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None = None,
-              lists: dict | None = None, smoke: dict | None = None, shadow: dict | None = None) -> dict:
-    """Every pinned pair of the run's lists against the world; missing pairs are stop-8 failures."""
+              lists: dict | None = None, smoke: dict | None = None, shadow: dict | None = None,
+              failed: dict | None = None) -> dict:
+    """Every pinned pair of the run's lists against the world; missing pairs are stop-8 failures, or the stop the
+    dispatcher's ledger gave a failed game (`failed`: {key: {"stop": 8 or 9, "error": text}}; stop 9 an
+    information-leak or isolation assert)."""
     if W is None:
         import round30_check as r30
         W, prov = r30.world()
@@ -444,6 +581,9 @@ def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None =
     per = {}
     for key in want:
         per[key] = game_check(key, W[key], games.get(key), prov[key] == "fill", cls[key]["kind"], mode)
+        f = (failed or {}).get(key)
+        if key not in games and f is not None and int(f.get("stop", 8)) == 9:
+            per[key]["stops"] = {9: [f"copy {key[0]} deal {key[1]}: {f.get('error')}"]}
     stray = sorted(set(games) - set(want))
     stops = collections.defaultdict(list)
     for key, c in per.items():
@@ -467,7 +607,7 @@ def check_run(games: dict, mode: str, W: dict | None = None, prov: dict | None =
         out["roll_coverage"] = roll_coverage(games, W, cls)
         out["status"] = "PASS" if not out["stops"] and not cov and not out["roll_coverage"]["uncovered"] else "FAIL"
     else:
-        out["status"] = "PASS" if not out["stops"] else "STOP"
+        out["status"] = "PASS" if not out["stops"] and not cov else "STOP"
     return out
 
 

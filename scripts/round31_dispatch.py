@@ -194,6 +194,9 @@ class Dispatcher:
                        active=(res.t1 - res.t0) - overlap(self.pauses, res.t0, res.t1, now))
         elif res is not None:
             out["error"] = res.error
+            out["stop"] = stop_of_error(res.error)
+        if status == "fail" and "stop" not in out:
+            out["stop"] = min((int(m.split(":")[0].split()[1]) for m in fails if m.startswith("stop ")), default=2)
         return out
 
 
@@ -384,15 +387,31 @@ def game_checker(mode: str, smoke_out: str | None, shadow_out: str | None = None
         g = json.loads(Path(res.file).read_text())
         c = C.game_check(job.key, W[job.key], g, prov[job.key] == "fill", cls[job.key]["kind"],
                          "shadow" if mode == "shadow" else "pilot")
-        fails = [m for msgs in c["stops"].values() for m in msgs]
-        if mode == "shadow":
-            fails += c["coverage"]
+        fails = gate_failures(c, mode)
         if job.key in smoke:
             fails += C.repeat_failures(f"copy {job.copy} deal {job.deal} smoke", smoke[job.key], g)
         if job.key in shadow:
             fails += C.overlap_failures(f"copy {job.copy} deal {job.deal} shadow", shadow[job.key], g)
         return fails
     return check
+
+
+def gate_failures(c: dict, mode: str) -> list[str]:
+    """A game's per-game gate failures in every mode (shadow, smoke, pilot): its stops ("stop N: ...") and its F3(c)
+    coverage ("coverage: ...")."""
+    return [f"stop {n}: {m}" for n, msgs in c["stops"].items() for m in msgs] + [f"coverage: {m}" for m in c["coverage"]]
+
+
+#: stop 9 (plan section 4): the information-leak and isolation asserts, by the text a worker reports for them (LD's
+#: leak assert, the play loop's isolation asserts around every rule, LHF's live H2 board check, a seed-span overrun).
+#: Every other crash, refusal or assert (LD's offered-discard assert included) is stop 8.
+STOP9_ERRORS = ("LDLeak: LD information leak", "changed the live game or a generator", "changed the game or a generator",
+                "LHF live H2", "preview seeds in one decision")
+
+
+def stop_of_error(err: str) -> int:
+    """The validity stop a failed game's worker error is: 9 for an information-leak or isolation assert, else 8."""
+    return 9 if err.startswith(("AssertionError: ", "LDLeak: ")) and any(m in err for m in STOP9_ERRORS) else 8
 
 
 def launch(mode: str, out: Path, platform: str, workers: int, hours: float | None, smoke_out: str | None,
