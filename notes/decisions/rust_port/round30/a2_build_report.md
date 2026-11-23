@@ -125,3 +125,107 @@ Results at the final checker (`9c8edc089`), with `nice -n 10`, serial, and `--ba
   `dc_rule.py`: no diff against ae9979ebe.
 - obs v2 digest: `7d6e2895`.
 - A fresh Sol code review (A2.2) is the parent thread's step and was not run here.
+
+## Fix round 1 (fresh Sol code review r1, CODE: NEEDS FIXES)
+
+The review is `notes/decisions/rust_port/advisor/round30_a2_code_review_sol_r1.md`, copied into this branch. This
+round fixes its two blocking items and its two should-fix items. The work used synthetic checkpoint lines and the two
+committed launcher files only. It read no Stage A out under `jobs/round30/` and did not run `stage-a` on real data.
+The failing tests went in first (`0888a9bda`), then the checker fix (`7c55c87cb`).
+
+### Blocking 1: the frozen verdict comes first
+
+`cmd_stage_a` now runs in three steps:
+1. **Preflight** (`scripts/round30_check.py:1414-1420`). The output paths must not exist. `stage_a_inputs` checks the
+   wall and hours inputs, and `a2_pause` checks the pins, the pause record and the wall. The smoke receipt is checked
+   too. Any failure is `Refused` (rc 2), and neither output file is written.
+2. **Frozen gates**, unchanged. `sample_timings` still adds every treatment timing failure to `complete`, and the gate
+   verdict comes from `status_of`. On any gate failure, the checker writes the usual diagnostic readout and returns
+   INVALID EVIDENCE (rc 1) (`:1470-1473`). That readout has no `pause_correction` key, and `a2_correct` does not run.
+   This covers a missing, duplicate, mismatched, extra, non-positive or non-finite treatment timing, including a
+   failure that would also fail an A2 check.
+3. **A2 checks, on frozen PASS only** (`:1474`). `a2_correct` runs before either `write_doc`. It checks the 533
+   invariant, the 12 spanning keys, one part per key, the skip and rerun lines over P, and the correction bounds. Any
+   discrepancy is `Refused` (rc 2), and neither output file is written. The measures, stop rules and sizing follow only
+   after `a2_correct` returns.
+
+No frozen gate reads the treatment timings except the completeness gate. The rerun ratio reads the rerun timings, which
+A2 never corrects. So moving `a2_correct` after the verdict changes no gate input.
+
+This reverses the earlier behaviour note: a duplicate or missing treatment timing is INVALID EVIDENCE again, as frozen.
+
+Tests (`tests/test_round30_check.py`):
+- `:921` `test_stage_a_timing_gate_before_sizing`: the frozen duplicate-treatment case is back to rc 1 with an INVALID
+  readout and no sizing record.
+- `:1126` `test_a2_frozen_treatment_timing_gate_decides_before_the_correction` (new, CLI): each of these is rc 1, an
+  INVALID readout with `complete` failures and no `pause_correction`, and no sizing record:
+  - a duplicate treatment line;
+  - a missing treatment line;
+  - a line that is not the checked game;
+  - an extra line over P for a game outside the list;
+  - zero seconds;
+  - infinite seconds.
+
+  Before the fix, the first case already failed (rc 2, `REFUSED: A2 (c): 532 positive finite treatment timings ...`).
+- `test_a2_stage_a_refuses_before_writing_anything` is kept. On clean evidence, a 13th key over P and
+  `--wall-seconds 12374` each still give rc 2 with neither file written.
+
+### Blocking 2: active hours at the launcher's precision
+
+`a2_pause` (`:1348-1354`) formats the derived active wall / 3600 with `.4f`. That matches the launcher's
+`printf "%.4f"` (`stageA.sh:66`). It refuses a `--active-hours` whose `.4f` form differs. The `--wall-seconds` check
+stays exact. `a2_pause` returns `active_hours`, the logged value from the pinned wall (1.8361), and `cmd_stage_a` uses
+that value from `:1419` on. So S3 (`active > S3_HOURS`), the readout's `stop_rules.S3.active_hours`, the sizing record's
+`active_hours` and `pause_correction.active_hours` all carry 1.8361, whatever float within the logged precision was
+supplied.
+
+Tests:
+- `test_a2_pause_record_refusals` (`:975`): `1.83616` is refused with `A2 (e)`. It logs as 1.8362, and before the fix
+  it passed.
+- `test_a2_pause_record_from_the_committed_launcher_files`: `1.8361` and `1.83606` are both accepted, and both give
+  `active_hours` 1.8361. Before the fix, `1.83606` was refused.
+- `test_a2_stage_a_logs_raw_and_corrected_timing_and_prices_the_corrected` (CLI): this run passes `--active-hours
+  1.83606`. It checks that the sizing record and the readout's S3 both hold 1.8361.
+
+### Should-fix
+
+- **Disclosure test** (`:1117-1120`). The test now checks that the corrected classification's `T` equals
+  `hours(N_sized, M, inputs)`. It also checks that the disclosure's `T` equals `hours(N_sized, M, inputs with only t
+  set to t_raw)` and is greater than the corrected `T`. `M` must be non-null, so this test cannot pass on a `T: null`
+  disclosure.
+- **The full run SHA for `--build-head`.** The smoke receipt stores `build_head`
+  `d75ca286bc3dd9e51b9c45524028dd91b26a05ed` (`round30/smoke/smoke.receipt.json:6`). `smoke_receipt_sha256` compares
+  that value exactly, so `--build-head d75ca286b` is refused. The command line below uses the full SHA, which flows
+  into the readout and the sizing record. Stage B's `--round30-head` must use the same full SHA.
+
+### The stage-a command line
+
+```
+round30_check.py stage-a --treatment OUT [..] --skip OUT [..] --rerun OUT [..] \
+    --build-head d75ca286bc3dd9e51b9c45524028dd91b26a05ed \
+    --out READOUT.json --sizing-out SIZING.json --wall-seconds 6610 --active-hours 1.8361 --smoke-receipt FILE \
+    --timing stageA_timing.txt --timing-sha256 ce3f6ff897310af37219b4a26a751b451050f359bf4926973e847f319e6d15f9 \
+    --status stageA_status.txt --status-sha256 bdbd75c255c58a6c6dc8519f05c23c0373dae48a25d5e0d760ad472df4651050 \
+    [--archive DIR]
+```
+
+### Test results at `7c55c87cb`
+
+All runs were serial, under `nice -n 10`, with `--basetemp` and `TMPDIR` under `/dev/shm`, using
+`~/.cache/jdvenvs/py-rust023/bin/python -m pytest -q`.
+- Failing first, at `0888a9bda` with the old checker (`-k "test_a2 or test_stage_a_timing_gate"`): `5 failed, 3
+  passed`. The failures were the restored dup case (rc 2), the missing `active_hours`, `1.83616` not refused, `1.83606`
+  refused, and the new frozen-order test (rc 2).
+- After the fix (`-k "test_a2 or test_stage_a"`): `9 passed, 54 deselected` (608 s).
+- The full `tests/test_round30_check.py tests/test_round30.py tests/test_ao_rule.py`: `1 failed, 105 passed, 4
+  skipped` (541 s). The earlier run had 104 passed; the extra pass is the new frozen-order test. The one failure is
+  again `test_round30.py::test_worker_checks_admission_before_reset_and_before_cached_rows`. It fails because this
+  worktree has no `runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/manifest.json` (models are git-ignored). The base
+  has the same failure (see Tests above).
+
+### Integrity
+
+- `git diff ae9979ebe -- native/ scripts/rust_shop_panel.py scripts/rust_scripted_shop.py scripts/dc_rule.py`: 0
+  lines. The files changed against ae9979ebe are `scripts/round30_check.py`, `tests/test_round30_check.py` and notes
+  only. No V2_SOURCES file is among them.
+- obs v2 digest (`public_view.digest()`): `7d6e2895`.
