@@ -421,15 +421,20 @@ The advisor tool (Fable) read the work before hand-off and found one real defect
 
 A comment pass (pstack no-comments) then removed three comments that restated the code, corrected the
 `game_checker` docstring (coverage fails the gate in every mode) and `power_probe`'s return type (7642ccdc5).
+The final advisor check found that `readouts` computed the elapsed factor inline, so `elapsed_factor`, which the
+incomplete-timing test exercised, ran only in tests. `readouts` now calls `elapsed_factor(manifest, timing)`, which
+reads the ledger timing through `timing_check`. The test-only `ld_rule_hook` was removed; the class rule reads
+`ld_rule.HOOK` directly (719d05bed).
 
 **Evidence that a shop's trace entries carry engine steps.** Besides the scripted shop, the RR and B1 rule paths
 write their traces. Each appends one entry per engine step with an integer action
 (`replacement_rule.py:584-586`, `1539-1541`, `1822-1835`), so `trace_failures` holds for them by construction.
 
-**Red evidence.** The red commits were run at their own trees (`git archive` into `/dev/shm`, since `/tmp` was over
-quota). The dispatcher and LD tests failed red as expected. The item 3 checker tests at bd4acaa64 errored rather than
-failed, because the `world` fixture needs the repo's pins and the extracted tree had none; they were seen passing only
-after the fix.
+**Red evidence.** The red commits were run at their own trees. The dispatcher and LD tests failed as expected. At
+bd4acaa64 (scripts and tests checked out in this worktree, then restored) the item 3 checker tests failed: each of
+the five `test_stop_8_reads_the_terminal_record` cases (`truncated`, `dead_end`, `no_game_end`, `two_game_ends`,
+`won_mismatch`) with `assert 8 in {}`, and `test_stop_9_is_kept_apart_from_stop_8` with `module 'round31_dispatch'
+has no attribute 'stop_of_error'`: 6 failed.
 
 **Entry points on a scratchpad fixture.** `round31_check.py smoke` on a 3-record fixture run reported STOP with named
 stops (33 missing records as stop 8, and a stop 2 identity failure from the fixture's fill records carrying `lhf`) and
@@ -453,17 +458,28 @@ receipt that named each failing input, with S re-summed to 155,685.79 s.
 21. **F8 and the standalone check load the archive seconds through `round30_check.archive_c`.** It verifies every
     checkpoint file's sha256 and takes about 85 s.
 
+22. **`D_SHADOW` stands in for a capture's D.** Shadow captures written before captures recorded their D read as
+    D = 16 (`doc.setdefault("draws", D_SHADOW)`). Captures written now carry `draws`. Re-capturing the shadow set,
+    or writing `draws` into the old captures, would remove the default.
+23. **`rows[grp]["games"] += 0` in `readouts`** makes sure a group with no passed game still has a row. It reads as
+    a no-op; a defaultdict entry made explicitly would say so.
+
 ### Test results (fix round 1)
 
-Run at 7642ccdc5, the last code commit, with `nice -n 10 taskset -c 0-3`. The report commits after it change no code.
+Run at 719d05bed, the last code commit, with `nice -n 10 taskset -c 0-3`. The report commits after it change no
+code. No test in the item tables above was skipped.
 
 | Set | Result |
 |---|---|
-| `test_round31.py`, `test_round31_check.py`, `test_round31_dispatch.py`, `test_ao_rule.py`, `test_shop07_ao.py`, with the archive sweep (`ROUND31_SWEEP=1`) | 294 passed, 15 skipped (trained models absent on this machine), 284 s |
-| `test_round29.py -k "ao or arm or hooks or identity or lhf"` | 4 passed, 1 skipped |
-| `test_round30.py -k "d1 or pin"` | 2 passed, 1 skipped |
-| Shop test files that read traces (run at ac617afa0, before the comment pass) | 128 passed, 43 skipped, 1 failed: `test_shop22::test_run_job_refuses_builder_off`, which needs the shop13c training manifest that is absent here (the same cause as open point 16), and fails before this round too |
-| `round31_lists.py --check` | all 17 lists match |
-| Pinned files' diff from f53c8c9f2 | empty |
+| `test_round31_check.py` with the archive sweep (`ROUND31_SWEEP=1`) | 60 passed, 177 s |
+| `test_round31.py`, `test_round31_dispatch.py`, `test_ao_rule.py`, `test_shop07_ao.py` | 234 passed, 15 skipped, all in `test_shop07_ao`: 4 need the `shop04c_s1` model, absent here; 11 are jokers no crafted hand triggers (skipped by design) |
+| `test_round29.py -k "ao or arm or hooks or identity or lhf"` | 4 passed, 1 skipped (`test_whole_lhf_games_against_the_recorded_control`: model absent) |
+| `test_round30.py -k "d1 or pin"` | 2 passed, 1 skipped (`test_d1_route_is_outside_the_network_table_mask_and_schema`: shop13c finals absent) |
+| Shop test files that read traces (run at ac617afa0; later commits touch none of the code they run) | 128 passed, 43 skipped, 1 failed: `test_shop22::test_run_job_refuses_builder_off` needs the shop13c training manifest, absent here (the cause of open point 16), and fails before this round too |
+| `round31_lists.py --check` (at 7642ccdc5) | all 17 lists match |
+| Diff from f53c8c9f2 of the pinned files (all 12 `V2_SOURCES`, the files the brief names, `native/`, Round 29's `REPO_PINS`) | empty |
 
-Minimum tests (`notes/minimum_tests.md`): item 1 ran on Linux, not the Mac, as the brief allows; item 5 passed.
+Minimum tests (`notes/minimum_tests.md`): item 1 (unit tests of the changed files) ran on Linux at 719d05bed, not on
+the Mac, as the brief allows; item 5 (`test_ao_rule.py`) passed in the same run.
+
+Branch `t3/round31-ld-fix1`; code head 719d05bed, and the commits after it change only this report.
