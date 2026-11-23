@@ -1,4 +1,4 @@
-# Round 29 retention (close-out storage step, 23 Nov 2026 about 04:05 SGT; removals wait for the owner)
+# Round 29 retention (close-out storage step, 23 Nov 2026 about 04:05 SGT; removals approved and done 10:24 SGT)
 
 Round 29 (LHF, entry 68) trained nothing, so it has no finals or milestone checkpoints. The start models are the
 three shop13c finals, kept where they already were: Linux `~/balatro_backup/from_mac/jru/shop19_work/aov/runs/
@@ -124,3 +124,33 @@ running or finished T3 threads, and the brief did not ask for them. The owner or
 
 - Linux: 187.70 GB free of 501.81 GB; home 28.16 GB (jobs 12.83 GB, archive 1.99 GB).
 - Mac: 645.90 GB free of 994.61 GB; home 40.00 GB (jobs 17.82 GB, archive 11.26 GB).
+
+## Removals done (owner approval, 23 Nov 2026)
+
+Agam approved the whole removal list above ("yes remove it", 23 Nov). Done at 10:24 SGT (02:24Z), after these
+checks were run again just before removing:
+- Archives and second copies still intact: Linux `archive/round29` 824 OK and `~/balatro_backup/from_mac/round29` 221 OK;
+  Mac `archive/round29` 972 OK and `~/balatro_backup/from_linux/round29` 73 OK; 0 failed in each.
+- No Round 29 process or unit running on either machine.
+- Both git worktrees were still clean at e1bb69cf9 and 0777730e7, which are on `origin/jackdaw-rust-upgrade`. The Mac
+  `run` had no tracked change, no untracked file and no stash.
+- The ignored model files in both `run` copies matched the kept copies by sha256: `final.zip` 164f0d2c / e0a25f7e /
+  68de30e4 and `manifest.json` 7a0bd584 / 0ff1333a / 83a6cc52. The Mac `logs/run0{7,8}_s*.log` matched the Mac home
+  `logs/`.
+
+Removed:
+- Linux: `git worktree remove jobs/round29/run`, `git worktree remove ~/.t3/worktrees/balatro_rl/round29-sched`,
+  `rm -r jobs/round29/{out,logs,stageB}`, `rmdir jobs/round29`.
+- Mac: `rm -rf jobs/round29/{run,out,panel,stageB}`, `rm jobs/round29/stageA.sh`, `rmdir jobs/round29`.
+
+Nothing else was removed. The other Round 29 worktrees (`round29-d0b6d924b04f5652`, `round29-notes` and the T3 child
+worktrees) remain as before. The Round 27 and Round 28 cleanups are still unapproved.
+To rerun `round29_check.py stage-b` or `chunk` later, recreate the old paths first; the three steps are under
+"Removal request" above.
+
+Disk afterwards (`scripts/disk_report.py`). Free space also moves with the Round 30 jobs running at the same time, so
+compare the home and jobs figures, not free space:
+- Linux: home 23.86 GB (was 28.16), jobs 8.42 GB (was 12.83); the `round29-sched` worktree (4.1 GB) was outside the
+  home. 165.51 GB free of 501.81 GB.
+- Mac: home 35.26 GB (was 40.00), jobs 13.07 GB (was 17.82; nominal, the `run` copy was an APFS clone). 643.80 GB
+  free of 994.61 GB.
