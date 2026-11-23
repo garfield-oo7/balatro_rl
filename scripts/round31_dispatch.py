@@ -355,7 +355,12 @@ class Dispatcher:
                     t = self.clock()
                     if self.t_start is None:
                         self.t_start = t
-                    self.runner.start(w, job)
+                    try:
+                        self.runner.start(w, job)
+                    except OSError as e:               # a closed worker pipe at submission (code review r4 item 2)
+                        queue.insert(0, job)
+                        self._worker_exit(w, Result(False, error=f"worker {w} pipe closed at submission: {e}"))
+                        break
                     self.inflight[w] = (job, t)
             if not self.inflight and (self.closed or (not queue and self.cell_i + 1 >= len(self.cells))):
                 break
@@ -521,8 +526,10 @@ class ProcessRunner:
     def close(self) -> None:
         self._signal(signal.SIGCONT)                       # a worker stopped by the power gate cannot exit (code review r3)
         for p in self.procs:
-            if p.poll() is None:
-                p.stdin.close()
+            try:
+                p.stdin.close()                            # an exited worker's pipe may be broken
+            except OSError:
+                pass
         for p in self.procs:
             try:
                 p.wait(timeout=60)
@@ -844,6 +851,7 @@ def launch(mode: str, out: Path, platform: str, workers: int, hours: float | Non
                              "power rule) before a launch")
     adm = admission(mode_lists(mode))
     out.mkdir(parents=True, exist_ok=True)
+    (out / "ledger.jsonl").touch()                     # exists even if no game ever finishes (code review r4 item 2)
     cells = cells_for(mode)
     deadline = None if hours is None else hours * 3600.0
 
@@ -911,7 +919,7 @@ def f5_result_failures(doc: dict, draws: int, runs: list[dict]) -> list[str]:
     got = [json.loads(json.dumps(r)) for r in runs]
     if not got:
         return ["no timed result"]
-    bad = [] if got[0]["chosen"] == C.rule_choice(got[0]) else \
+    bad = [] if got[0]["chosen"] == C.rule_choice({**got[0], "offered_disc": doc["row"].get("offered_disc")}) else \
         [f"at D = {draws} the choice {got[0]['chosen']} is not the frozen score and tie rule's"]
     if int(draws) == int(doc["draws"]):
         return bad + ([] if got[0] == want else [f"at the capture's D = {draws} the result is not the shadow row"])

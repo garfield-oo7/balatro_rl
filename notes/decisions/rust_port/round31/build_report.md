@@ -624,3 +624,18 @@ Tests at the final code (Linux, 4 cores, `nice -n 10`): Round 31 check, dispatch
 before). Pins: Round 30 D1 and the Round 29 arm identity and inert-hook tests, 3 passed. `git diff 8dacc273d` on
 `lookahead_hand_rule.py`, `lhf_rule.py`, `rust_score.py`, `public_view.py`, `native/`: empty. `ld_rule.py` unchanged in
 this round, so the LD module hash stays 1c1faeda...
+
+## Fix round 4 (coordinator, 24 Nov 2026)
+
+Code review r4 (`advisor/round31_code_review_sol_r4.md`, CODE: NEEDS FIXES, two blocking items) fixed by the Round 31
+thread, red tests first (commit "fix r4 red").
+
+| Review item | Fix | Test |
+|---|---|---|
+| 1 F5 rejected a valid first-largest fallback (a regression from fix round 3: `rule_choice` now needs `offered_disc`, which F5's five result fields lack) | `f5_result_failures` passes the captured row's `offered_disc` into `rule_choice`; the five-field equality check is unchanged | `test_f5_accepts_a_valid_first_largest_fallback_at_both_draw_counts` |
+| 2 idle worker exit: no ledger at startup; `BrokenPipeError` at submission after an exit during a cell-opening probe | `launch` creates an empty `ledger.jsonl` at once; a submission that meets a closed pipe (`OSError`) puts the job back, goes to `_worker_exit` (dispatch closes as `worker_exit`, cause logged) and the unplayed game stays missing (stop 8); `ProcessRunner.close` closes every worker's stdin and ignores a broken pipe | `test_a_worker_that_exits_during_the_next_cells_power_probe_closes_dispatch` (real subprocess, code 41; red: `BrokenPipeError`), `test_a_worker_that_exits_at_startup_closes_dispatch` (real subprocess) |
+| should-fix: malformed offer | `rule_choice` parses `offered_disc` under a guard and gives None | `test_rule_choice_gives_none_on_a_malformed_offer` |
+
+Tests at the final code: the Round 31 check, dispatch and rule suites with the archive sweep, `test_ao_rule.py` and
+`test_shop07_ao.py`, with `-W error::pytest.PytestUnraisableExceptionWarning`: 347 passed, 15 skipped. `ld_rule.py`
+unchanged (1c1faeda); pinned files unchanged.

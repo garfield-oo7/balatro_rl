@@ -940,3 +940,9 @@ def test_an_acted_row_needs_the_baseline_trigger_fields():
     assert C.trigger_field_failures(base) == []
     for k, v in (("best_value", 0.015625), ("base_type", C.DISCARD), ("n_face_down", 1), ("m_size", 2)):
         assert C.trigger_field_failures({**base, k: v}), k
+
+
+def test_rule_choice_gives_none_on_a_malformed_offer():
+    """Code review r4 should-fix: a malformed `offered_disc` gives no choice (stop 8 downstream), not a TypeError."""
+    import round31_check as C
+    assert C.rule_choice({"level": "first_largest", "cands": [[[0], None]], "offered_disc": [[0], None]}) is None

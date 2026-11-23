@@ -471,7 +471,10 @@ def rule_choice(r: dict) -> list[int] | None:
     except (TypeError, ValueError, IndexError):
         return None
     if level == "first_largest":                    # the first offered discard with the most cards (code review r3)
-        offered = [tuple(int(i) for i in t) for t in r.get("offered_disc") or []]
+        try:
+            offered = [tuple(int(i) for i in t) for t in r.get("offered_disc") or []]
+        except (TypeError, ValueError):             # a malformed offer gives no choice (code review r4 should-fix)
+            return None
         first = max(offered, key=len) if offered else None
         return list(ts[0]) if len(ts) == 1 and cands[0][1] is None and ts[0] == first else None
     scores = [c[1] for c in cands]
