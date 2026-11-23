@@ -152,17 +152,56 @@ def purchase_archive(game: dict, L: dict) -> tuple[int, int] | None:
     return None
 
 
+def entry_predicate(e: dict, owned: bool = False) -> "dcr.Purchase":
+    """dc_rule.qualifies (3.1) on one live visit-entry row: its voucher slot (key, legal), its dollars_in."""
+    return dcr.qualifies([(x[0], bool(x[3])) for x in e["vouchers"]], int(e["dollars_in"]), owned)
+
+
 def purchase_live(game: dict) -> tuple[int, int, int] | None:
-    """The first qualifying visit entry (ante, visit, pre-action step) from a game's live `dc_entries` (5.1, Stage B),
-    with ownership read from the game's own redemptions before that entry."""
-    owned = False
+    """The first qualifying visit entry (ante, visit, pre-action step) from a game's live `dc_entries` (5.1, Stage B;
+    a control game owns nothing). An eligibility-gate failure before it raises Refused (3.1: never an ordinary
+    non-qualified pair); `entry_failures` gates it, and the reconciled entries, before any list is derived."""
     for e in game.get("dc_entries", []):
-        p = dcr.qualifies([(x[0], bool(x[3])) for x in e["vouchers"]], int(e["dollars_in"]), owned)
+        p = entry_predicate(e)
+        if p.gate_failure:
+            raise Refused(f"deal {game['row']['seed']} visit {e.get('visit')}: an eligibility-gate failure (3.1)")
         if p.qualifies:
             return int(e["ante"]), int(e["visit"]), int(e["step"])
-        if p.gate_failure:
-            return None
     return None
+
+
+def entry_failures(lab: str, game: dict) -> list[str]:
+    """Review r1 finding 1, every Round 30 game: the visit-entry rows are the game's visits, one per recorded visit in
+    order (visit number, ante and dollars_in equal `row.visits`), each at its pre-action step, which is a shop step of
+    the executed stream right after a round_eval step, and those steps are exactly the stream's cash-out-to-shop
+    transitions; and no entry before the game owns Director's Cut (the treatment's purchase entry included) is an
+    eligibility-gate failure (3.1)."""
+    r, es, ex = game["row"], game.get("dc_entries", []), game.get("dc_exec", [])
+    visits = r.get("visits") if isinstance(r.get("visits"), list) else []
+    bad = []
+    try:
+        if not (len(es) == len(visits) == int(r["shop_visits"])):
+            bad.append(f"{lab}: {len(es)} entry rows for {len(visits)} recorded visits ({r['shop_visits']} shop visits)")
+        for i, (e, v) in enumerate(zip(es, visits), 1):
+            if (_i(e.get("visit")), _i(e.get("ante")), _i(e.get("dollars_in"))) != (i, int(v["ante"]),
+                                                                                    int(v["dollars_in"])):
+                bad.append(f"{lab}: entry row {i} (visit {e.get('visit')}, Ante {e.get('ante')}, ${e.get('dollars_in')}) "
+                           f"is not visit {i} (Ante {v['ante']}, ${v['dollars_in']})")
+        phase = {_i(x.get("step")): x.get("phase") for x in ex}
+        moves = [st for st in sorted(phase) if phase[st] == "shop" and phase.get(st - 1) == "round_eval"]
+        if [_i(e.get("step")) for e in es] != moves:
+            bad.append(f"{lab}: entry steps {[e.get('step') for e in es]} are not the executed stream's first shop "
+                       f"steps after a cash-out {moves}")
+        buy = (r.get("dc") or {}).get("buy_step") if (r.get("dc") or {}).get("bought") else None
+        for e in es:
+            if entry_predicate(e).gate_failure:
+                bad.append(f"{lab}: visit {e.get('visit')}: Director's Cut in the slot with ${e.get('dollars_in')} and "
+                           f"its redeem index masked (an eligibility-gate failure, 3.1)")
+            if buy is not None and _i(e.get("step")) >= buy:
+                break
+    except (KeyError, TypeError, ValueError, IndexError) as x:
+        bad = [f"{lab}: malformed entry rows ({x!r})"]
+    return bad
 
 
 def ante8_boss(game: dict) -> dict | None:
@@ -507,6 +546,8 @@ def prefix_failures(lab: str, c: dict, t: dict, buy, L: dict | None) -> list[str
     entry = next((e for e in t.get("dc_entries", []) if _i(e.get("visit")) == visit), None)
     if entry is None or _i(entry.get("step")) != cut:
         bad.append(f"{lab}: no treatment entry row at visit {visit}, step {cut}")
+    elif not entry_predicate(entry).qualifies:
+        bad.append(f"{lab}: the treatment's entry at S* does not satisfy the purchase predicate (3.1)")
     elif L is not None:
         v = (c["row"].get("visits") or [])[visit - 1]
         if (int(v["ante"]), int(v["dollars_in"]), L[(int(c["row"]["seed"]), int(v["ante"]))]) != \
@@ -658,7 +699,7 @@ def arm_checks(outs: list[dict], arm: str, want: set, head: str, route: str, gat
             g = games[(k, d)]
             gates["accounting"] += accounting_failures(lab, g, k, d) + rsp.round29_hand_step_failures(lab, g)
             gates["honesty"] += honesty_failures(lab, g)
-            gates["dc"] += dc_failures(lab, g, d, list_key)
+            gates["dc"] += entry_failures(lab, g) + dc_failures(lab, g, d, list_key)
     return games
 
 
@@ -1414,7 +1455,11 @@ def pair_gates_b(gates: dict, ctrl: dict, treat: dict, row: dict, stats: collect
             c, t = ctrl.get(key), treat.get(key)
             if c is None or t is None:
                 continue
-            buy = purchase_live(c) if d in row["offered"] else None
+            try:
+                buy = purchase_live(c) if d in row["offered"] else None
+            except Refused as e:                     # gated in the control already (entry_failures)
+                gates["dc"].append(f"{lab}: {e}")
+                continue
             if buy is not None:
                 gates["prefix"] += prefix_failures(lab, c, t, buy, None)
                 stats["purchase_qualified"] += 1
