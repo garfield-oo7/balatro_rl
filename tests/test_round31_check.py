@@ -621,3 +621,28 @@ def test_record_binds_the_launched_host_pin_arm_and_baseline_thresholds():
     assert C.record_binding_failures("x", g, C.SHADOW, "linux")            # the other arm
     assert C.record_binding_failures("x", {**g, "thresholds": {**th, next(iter(th)): -1}}, C.ACT, "linux")
     assert C.record_binding_failures("x", {k: v for k, v in g.items() if k != "thresholds"}, C.ACT, "linux")
+
+
+@pytest.mark.parametrize("fault", ["no_stream", "dropped_firing", "row_count", "changed_count", "swap_count", "visit_order"])
+def test_each_game_reconciles_its_ao_firings_with_its_exits(world, fault):
+    """Code review r1 should-fix: each game's AO stream is present, holds one firing per in-scope shop exit (Antes 3-8,
+    in order), and its counts are the row's (firings, changing firings, swaps)."""
+    W, prov, cls = world
+    k = next(k for k in sorted(W) if len(W[k]["ao_log"]) >= 2)
+    rep = replay_of(W[k])
+    assert C.ao_failures("x", rep) == []
+    if fault == "no_stream":
+        rep.pop("ao_log")
+    elif fault == "dropped_firing":
+        rep["ao_log"] = rep["ao_log"][1:]
+        rep["row"]["ao_firings"] -= 1
+    elif fault == "row_count":
+        rep["row"]["ao_firings"] += 1
+    elif fault == "changed_count":
+        rep["row"]["ao_changing_firings"] += 1
+    elif fault == "swap_count":
+        rep["row"]["ao_swaps"] += 1
+    else:
+        rep["ao_log"][0], rep["ao_log"][1] = rep["ao_log"][1], rep["ao_log"][0]
+    assert C.ao_failures("x", rep), fault
+    assert 2 in C.game_check(k, W[k], rep, prov[k] == "fill", cls[k]["kind"], "pilot", check_identity=False)["stops"]
