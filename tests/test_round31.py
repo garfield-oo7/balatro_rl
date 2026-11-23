@@ -628,3 +628,16 @@ def test_shadow_capture_retimes_to_the_same_ld_result(tmp_path, monkeypatch):
     assert sec > 0 and json.loads(json.dumps(res)) == {k: ld[k] for k in ("u", "level", "chosen", "evals", "cands")}
     decide(r, player("ld"))
     assert len(list(tmp_path.glob("*.json.gz"))) == 1
+
+
+def test_screen_validates_archive_row_fields_first():
+    """F2: a missing or mistyped field the screen reads stops it before any list is built."""
+    import round31_lists
+    row = {"step": 5, "k": 1, "ante": 6, "blind_key": "bl_club", "hands_left": 1, "discards_left": 2, "lh_type": 0,
+           "n_face_down": 0, "best_value": 0.0, "best_score": 10.0, "need": 99}
+    g = {"lh_log": [row], "blinds": [{"ante": 6, "entry_step": 1, "end_step": 6, "blind_no": 16}]}
+    assert round31_lists.field_failures((1, 980000), g) == []
+    for f, v in (("best_value", None), ("hands_left", "1"), ("step", True)):
+        assert round31_lists.field_failures((1, 980000), {**g, "lh_log": [{**row, f: v}]})
+    with pytest.raises(SystemExit):
+        round31_lists.classify({(1, 980000): {**g, "lh_log": [{**row, "need": None}]}})
