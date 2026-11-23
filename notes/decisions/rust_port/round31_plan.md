@@ -1,4 +1,4 @@
-# Round 31 plan: LD (the last-hand dig), facts stage, pilot and go rule (DRAFT v3)
+# Round 31 plan: LD (the last-hand dig), facts stage, pilot and go rule (v3, FROZEN 23 Nov 2026)
 
 Written 23 Nov 2026 by the Round 31 thread from the lever decision (`round31/lever_decision.md`, the council outcome
 after three rounds) and two facts notes gathered for this plan (`round31/facts/plan_facts_code.md`,
