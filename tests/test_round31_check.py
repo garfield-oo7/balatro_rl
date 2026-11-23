@@ -582,3 +582,15 @@ def test_stop_9_is_kept_apart_from_stop_8(world):
     assert set(out["stops"]) == {"9"} and "LD information leak" in out["stops"]["9"][0]
     out = C.check_run({}, "pilot", W, prov, lists={"t": [k]})
     assert set(out["stops"]) == {"8"}
+
+
+def test_repeat_needs_both_traces_present_and_complete():
+    """Code review r1 item 6 (the reviewer's repro): a smoke repeat with both traces absent, or a broken trace, fails."""
+    a = {"row": {"seed": 1, "blinds": 20, "won": 0, "engine_steps": 2}, "ld_log": [], "trace": [[0, 1, "h0"], [1, 2, "h1"]]}
+    assert C.repeat_failures("x", a, copy.deepcopy(a)) == []
+    for edit in (lambda g: g.pop("trace"), lambda g: g.__setitem__("trace", [[0, 1, "h0"]]),
+                 lambda g: g.__setitem__("trace", [[0, 1, "h0"], [None, 2, "h1"]])):
+        x, y = copy.deepcopy(a), copy.deepcopy(a)
+        edit(x)
+        edit(y)
+        assert C.repeat_failures("x", x, y), edit

@@ -7,9 +7,12 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import json
 import sys
 import time
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -419,3 +422,103 @@ def test_f5_invocation_runs_under_power_supervision():
     res, pauses, waits = D.supervised(One(), {"file": "x"}, sim.power, sim.clock, sim.sleep, every=1.0, tick=1.0)
     assert waits == [[0.0, 3.0]] and pauses == [[6.0, 9.0]]
     assert res["t1"] - res["t0"] == 13.0 and res["active"] == 10.0
+
+
+# ------------------------------------------------------------------------------------------------ fix round 1, item 6
+def f8_inputs(n=36, active=150.0, arch=100.0):
+    keys = [(1 + i % 3, 980000 + i) for i in range(n)]
+    recs = [{"copy": k, "deal": d, "status": "pass", "t0": 10.0 * i, "t1": 10.0 * i + active, "active": active,
+             "sha256": "x"} for i, (k, d) in enumerate(keys)]
+    smoke = {"manifest": {"mode": "smoke", "complete": True, "closed": "complete", "platform": "mac", "workers": 12,
+                          "head": "H", "pauses": [[1.0, 2.0]]},
+             "records": recs, "keys": keys, "status": "PASS", "ld": [{"draws": 16}] * n}
+    shadow = {"manifest": {"mode": "shadow", "complete": True, "closed": "complete"}, "keys": [(1, 1)],
+              "accepted": [(1, 1)], "status": "PASS"}
+    return smoke, shadow, {k: arch for k in keys}
+
+
+def test_f8_receipt_computes_r_and_r_by_the_plan_and_binds_its_inputs():
+    """Code review r1 item 6: F8's receipt computes r (the smoke's pause-corrected active worker-seconds over the
+    archived seconds of the same 36 games) and R = f r S / 43,200 + 0.25 with f = 1.42 and S = 155,686, passes only
+    at R <= 7.0, and binds the smoke's head, LD config, platform, workers and the shadow set."""
+    smoke, shadow, arch = f8_inputs()
+    doc = D.f8_receipt(smoke, shadow, arch, head="H", ld={"draws": 16})
+    assert doc["status"] == "PASS" and doc["r"] == 1.5 and doc["failures"] == []
+    assert abs(doc["R"] - (1.42 * 1.5 * 155686 / 43200 + 0.25)) < 1e-9 and doc["binds"]["workers"] == 12
+    assert doc["binds"]["build_head"] == "H" and doc["binds"]["ld"] == {"draws": 16} and doc["start_gate_hours"] == 7.0
+    slow, _, _ = f8_inputs(active=300.0)
+    assert D.f8_receipt(slow, shadow, arch, head="H", ld={"draws": 16})["status"] == "STOP"     # R > 7.0
+
+
+@pytest.mark.parametrize("fault", ["missing_game", "timing", "open_pause", "workers", "platform", "head", "ld",
+                                   "smoke_check", "shadow_incomplete", "shadow_check", "incomplete"])
+def test_f8_receipt_refuses_incomplete_or_unbound_inputs(fault):
+    smoke, shadow, arch = f8_inputs()
+    if fault == "missing_game":
+        smoke["records"] = smoke["records"][1:]
+    elif fault == "timing":
+        smoke["records"][3] = {**smoke["records"][3], "active": None}
+    elif fault == "open_pause":
+        smoke["manifest"]["pauses"] = [[1.0, None]]
+    elif fault == "workers":
+        smoke["manifest"]["workers"] = 8
+    elif fault == "platform":
+        smoke["manifest"]["platform"] = "linux"
+    elif fault == "head":
+        smoke["manifest"]["head"] = "G"
+    elif fault == "ld":
+        smoke["ld"] = [{"draws": 8}] * 36
+    elif fault == "smoke_check":
+        smoke["status"] = "STOP"
+    elif fault == "shadow_incomplete":
+        shadow["accepted"] = []
+    elif fault == "shadow_check":
+        shadow["status"] = "FAIL"
+    else:
+        smoke["manifest"]["complete"] = False
+    doc = D.f8_receipt(smoke, shadow, arch, head="H", ld={"draws": 16})
+    assert doc["status"] == "INVALID" and doc["failures"], fault
+
+
+def test_pilot_launch_requires_the_bound_f8_receipt():
+    """Item 6: the pilot launcher refuses without a PASS receipt whose bytes hash to the logged sha256, at this head and
+    LD config, for the smoke and shadow outputs given, on the Mac at W = 12 with the 8.0 h cap."""
+    smoke, shadow, arch = f8_inputs()
+    doc = D.f8_receipt(smoke, shadow, arch, head="H", ld={"draws": 16})
+    doc["binds"].update(smoke_manifest_sha256="S", shadow_manifest_sha256="W")
+    raw = json.dumps(doc).encode()
+    sha = hashlib.sha256(raw).hexdigest()
+    ok = dict(raw=raw, sha=sha, head="H", ld={"draws": 16}, platform="mac", workers=12, hours=8.0,
+              smoke_sha="S", shadow_sha="W", amendment_sha=None)
+    assert D.pilot_gate_failures(**ok) == []
+    for k, v in (("sha", "0" * 64), ("head", "G"), ("ld", {"draws": 8}), ("workers", 11), ("hours", 9.0),
+                 ("platform", "linux"), ("smoke_sha", "T"), ("shadow_sha", "V")):
+        assert D.pilot_gate_failures(**{**ok, k: v}), k
+    stop = {**doc, "status": "STOP"}
+    raw2 = json.dumps(stop).encode()
+    assert D.pilot_gate_failures(**{**ok, "raw": raw2, "sha": hashlib.sha256(raw2).hexdigest()})
+
+
+def test_linux_smoke_or_pilot_needs_a_frozen_launch_amendment(tmp_path):
+    """Item 6: a Linux smoke or pilot needs a committed, FROZEN launch amendment naming the launch exactly."""
+    f = tmp_path / "a.md"
+    f.write_text("# Launch amendment\nFROZEN\nlaunch: pilot linux workers=8 hours=10.5\n")
+    assert D.amendment_failures(f, "pilot", 8, 10.5, committed=lambda p: True) == []
+    assert D.amendment_failures(f, "pilot", 8, 10.5, committed=lambda p: False)
+    assert D.amendment_failures(f, "pilot", 12, 10.5, committed=lambda p: True)
+    assert D.amendment_failures(f, "smoke", 8, None, committed=lambda p: True)
+    f.write_text("launch: pilot linux workers=8 hours=10.5\n")
+    assert D.amendment_failures(f, "pilot", 8, 10.5, committed=lambda p: True)
+    assert D.launch_shape_failures("pilot", "mac", 12, 8.0, None) == []
+    assert D.launch_shape_failures("smoke", "mac", 12, None, None) == []
+    for args in (("pilot", "mac", 8, 8.0), ("pilot", "mac", 12, 9.0), ("smoke", "mac", 6, None),
+                 ("pilot", "linux", 8, 10.5), ("smoke", "linux", 8, None)):
+        assert D.launch_shape_failures(*args, None), args
+    assert D.launch_shape_failures("shadow", "linux", 8, None, None) == []
+
+
+def test_pilot_checker_needs_the_complete_smoke_and_shadow_sets():
+    """Item 6: the pilot's per-game gate refuses to start without every smoke and every shadow record (a missing record
+    would silently skip the repeat or overlap check)."""
+    assert D.reference_set_failures("smoke", {(1, 2): {}}, [(1, 2), (1, 3)])
+    assert D.reference_set_failures("smoke", {(1, 2): {}}, [(1, 2)]) == []
