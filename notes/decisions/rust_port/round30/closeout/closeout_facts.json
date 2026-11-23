@@ -1,0 +1,398 @@
+{
+ "inputs": {
+  "treatment": "/home/lostcase/personal_projects/balatro_rl/jobs/round30/from_mac/out/stageA_treatment/results.json.gz",
+  "world": "data/round29_lhf_980000/pairs.csv",
+  "vouchers": "notes/decisions/rust_port/round30/facts/voucher_list_980000_980999.tsv",
+  "readout": "notes/decisions/rust_port/round30/stageA/stageA.json"
+ },
+ "buyers": 533,
+ "pre_boss_blinds_total": -107,
+ "H_A_check": -0.035667,
+ "H_A_readout": -0.035666666666666666,
+ "by_buy_ante": {
+  "2": {
+   "games": 2,
+   "blinds": 3,
+   "per_game": 1.5,
+   "lost_games": 0,
+   "gained_games": 1
+  },
+  "3": {
+   "games": 94,
+   "blinds": -20,
+   "per_game": -0.213,
+   "lost_games": 29,
+   "gained_games": 16
+  },
+  "4": {
+   "games": 160,
+   "blinds": -82,
+   "per_game": -0.512,
+   "lost_games": 41,
+   "gained_games": 25
+  },
+  "5": {
+   "games": 144,
+   "blinds": -14,
+   "per_game": -0.097,
+   "lost_games": 36,
+   "gained_games": 25
+  },
+  "6": {
+   "games": 75,
+   "blinds": 2,
+   "per_game": 0.027,
+   "lost_games": 10,
+   "gained_games": 10
+  },
+  "7": {
+   "games": 48,
+   "blinds": 3,
+   "per_game": 0.062,
+   "lost_games": 2,
+   "gained_games": 3
+  },
+  "8": {
+   "games": 10,
+   "blinds": 1,
+   "per_game": 0.1,
+   "lost_games": 0,
+   "gained_games": 1
+  }
+ },
+ "by_cash_at_buy_visit": {
+  "a <45": {
+   "games": 384,
+   "blinds": -71,
+   "per_game": -0.185,
+   "lost_games": 86,
+   "gained_games": 61
+  },
+  "b 45-59": {
+   "games": 92,
+   "blinds": -21,
+   "per_game": -0.228,
+   "lost_games": 21,
+   "gained_games": 16
+  },
+  "c 60-89": {
+   "games": 36,
+   "blinds": -15,
+   "per_game": -0.417,
+   "lost_games": 11,
+   "gained_games": 4
+  },
+  "d 90+": {
+   "games": 21,
+   "blinds": 0,
+   "per_game": 0.0,
+   "lost_games": 0,
+   "gained_games": 0
+  }
+ },
+ "by_copy": {
+  "1": {
+   "games": 186,
+   "blinds": -3,
+   "per_game": -0.016,
+   "lost_games": 40,
+   "gained_games": 39
+  },
+  "2": {
+   "games": 177,
+   "blinds": -40,
+   "per_game": -0.226,
+   "lost_games": 35,
+   "gained_games": 25
+  },
+  "3": {
+   "games": 170,
+   "blinds": -64,
+   "per_game": -0.376,
+   "lost_games": 43,
+   "gained_games": 17
+  }
+ },
+ "blinds_lost_by_treatment_end_ante": {
+  "4": 62,
+  "5": 75,
+  "6": 108,
+  "7": 58,
+  "8": 7
+ },
+ "blinds_gained_by_control_end_ante": {
+  "4": 12,
+  "5": 57,
+  "6": 91,
+  "7": 42,
+  "8": 1
+ },
+ "rerolls": {
+  "games": 52,
+  "deals": 34,
+  "pre_boss_blinds": 34,
+  "min_blinds": 23,
+  "by_buy_ante": {
+   "3": 2,
+   "4": 10,
+   "5": 10,
+   "6": 7,
+   "7": 16,
+   "8": 7
+  },
+  "late_only_kept_upper": 27,
+  "late_buy": 23,
+  "early_buy_with_late_offer": 4
+ },
+ "replacement_by_deal": {
+  "bl_final_acorn": 8,
+  "bl_final_bell": 7,
+  "bl_final_heart": 11,
+  "bl_final_leaf": 4,
+  "bl_final_vessel": 4
+ },
+ "replacement_listed_deals": 23,
+ "engine_vs_replica_mismatches": [],
+ "replica_blocks": {
+  "980000-980999": {
+   "deals_with_listed_ante8": 604,
+   "listed_replacements": 312,
+   "share": 0.5166,
+   "by_original": {
+    "bl_final_vessel": {
+     "bl_final_acorn": 53,
+     "bl_final_bell": 50,
+     "bl_final_heart": 60,
+     "bl_final_leaf": 53
+    },
+    "bl_final_acorn": {
+     "bl_final_bell": 50,
+     "bl_final_heart": 59,
+     "bl_final_leaf": 41,
+     "bl_final_vessel": 41
+    },
+    "bl_final_heart": {
+     "bl_final_acorn": 46,
+     "bl_final_bell": 46,
+     "bl_final_leaf": 52,
+     "bl_final_vessel": 53
+    }
+   }
+  },
+  "983000-985999": {
+   "deals_with_listed_ante8": 1799,
+   "listed_replacements": 893,
+   "share": 0.4964,
+   "by_original": {
+    "bl_final_vessel": {
+     "bl_final_acorn": 170,
+     "bl_final_bell": 166,
+     "bl_final_heart": 143,
+     "bl_final_leaf": 157
+    },
+    "bl_final_acorn": {
+     "bl_final_bell": 150,
+     "bl_final_heart": 147,
+     "bl_final_leaf": 151,
+     "bl_final_vessel": 144
+    },
+    "bl_final_heart": {
+     "bl_final_acorn": 150,
+     "bl_final_bell": 131,
+     "bl_final_leaf": 151,
+     "bl_final_vessel": 139
+    }
+   }
+  }
+ },
+ "honesty4_by_final_boss": {
+  "control|all|bl_final_acorn": {
+   "arrivals": 78,
+   "wins": 10
+  },
+  "control|all|bl_final_bell": {
+   "arrivals": 58,
+   "wins": 36
+  },
+  "control|all|bl_final_heart": {
+   "arrivals": 74,
+   "wins": 16
+  },
+  "control|all|bl_final_leaf": {
+   "arrivals": 71,
+   "wins": 40
+  },
+  "control|all|bl_final_vessel": {
+   "arrivals": 60,
+   "wins": 3
+  },
+  "control|kept|bl_final_acorn": {
+   "arrivals": 63,
+   "wins": 6
+  },
+  "control|kept|bl_final_bell": {
+   "arrivals": 58,
+   "wins": 36
+  },
+  "control|kept|bl_final_heart": {
+   "arrivals": 58,
+   "wins": 12
+  },
+  "control|kept|bl_final_leaf": {
+   "arrivals": 71,
+   "wins": 40
+  },
+  "control|kept|bl_final_vessel": {
+   "arrivals": 48,
+   "wins": 3
+  },
+  "control|rerolled|bl_final_acorn": {
+   "arrivals": 15,
+   "wins": 4
+  },
+  "control|rerolled|bl_final_heart": {
+   "arrivals": 16,
+   "wins": 4
+  },
+  "control|rerolled|bl_final_vessel": {
+   "arrivals": 12,
+   "wins": 0
+  },
+  "treatment|all|bl_final_acorn": {
+   "arrivals": 70,
+   "wins": 9
+  },
+  "treatment|all|bl_final_bell": {
+   "arrivals": 69,
+   "wins": 43
+  },
+  "treatment|all|bl_final_heart": {
+   "arrivals": 72,
+   "wins": 17
+  },
+  "treatment|all|bl_final_leaf": {
+   "arrivals": 74,
+   "wins": 37
+  },
+  "treatment|all|bl_final_vessel": {
+   "arrivals": 51,
+   "wins": 3
+  },
+  "treatment|kept|bl_final_acorn": {
+   "arrivals": 57,
+   "wins": 6
+  },
+  "treatment|kept|bl_final_bell": {
+   "arrivals": 56,
+   "wins": 34
+  },
+  "treatment|kept|bl_final_heart": {
+   "arrivals": 57,
+   "wins": 12
+  },
+  "treatment|kept|bl_final_leaf": {
+   "arrivals": 70,
+   "wins": 35
+  },
+  "treatment|kept|bl_final_vessel": {
+   "arrivals": 44,
+   "wins": 3
+  },
+  "treatment|rerolled|bl_final_acorn": {
+   "arrivals": 13,
+   "wins": 3
+  },
+  "treatment|rerolled|bl_final_bell": {
+   "arrivals": 13,
+   "wins": 9
+  },
+  "treatment|rerolled|bl_final_heart": {
+   "arrivals": 15,
+   "wins": 5
+  },
+  "treatment|rerolled|bl_final_leaf": {
+   "arrivals": 4,
+   "wins": 2
+  },
+  "treatment|rerolled|bl_final_vessel": {
+   "arrivals": 7,
+   "wins": 0
+  }
+ },
+ "listed_original_arrivals": {
+  "control|all": {
+   "arrivals": 212,
+   "wins": 29
+  },
+  "control|kept": {
+   "arrivals": 169,
+   "wins": 21
+  },
+  "control|rerolled": {
+   "arrivals": 43,
+   "wins": 8
+  },
+  "treatment|all": {
+   "arrivals": 210,
+   "wins": 40
+  },
+  "treatment|kept": {
+   "arrivals": 158,
+   "wins": 21
+  },
+  "treatment|rerolled": {
+   "arrivals": 52,
+   "wins": 19
+  }
+ },
+ "wins_3000": {
+  "control": 105,
+  "treatment": 109
+ },
+ "gains_losses": {
+  "kept": {
+   "1": {
+    "gained": 1,
+    "lost": 2
+   },
+   "2": {
+    "gained": 1,
+    "lost": 5
+   },
+   "3": {
+    "gained": 0,
+    "lost": 2
+   }
+  },
+  "rerolled": {
+   "1": {
+    "gained": 3,
+    "lost": 1
+   },
+   "2": {
+    "gained": 5,
+    "lost": 0
+   },
+   "3": {
+    "gained": 4,
+    "lost": 0
+   }
+  }
+ },
+ "ante8_entry_cash": {
+  "control": {
+   "max": 273.0,
+   "mean": 88.82758620689656,
+   "median": 33.0,
+   "n": 87,
+   "p90": 189.4
+  },
+  "treatment": {
+   "max": 252.0,
+   "mean": 77.3048780487805,
+   "median": 29.5,
+   "n": 82,
+   "p90": 179.0
+  }
+ }
+}
