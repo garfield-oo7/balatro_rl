@@ -581,3 +581,22 @@ def test_pilot_launch_branch_refuses_without_its_inputs(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="W = 12"):
         D.launch("pilot", tmp_path / "out", "mac", 8, 8.0, None, None)
     assert not (tmp_path / "out").exists()
+
+
+def test_call_with_timeout_returns_or_times_out():
+    assert D.call_with_timeout(lambda: 7, 1.0) == 7
+    t = time.monotonic()
+    with pytest.raises(TimeoutError):
+        D.call_with_timeout(lambda: time.sleep(0.5), 0.05)
+    assert time.monotonic() - t < 0.4
+
+
+def test_supervised_reports_a_worker_exit():
+    class Gone:
+        def send(self, w, payload):
+            pass
+
+        def poll(self):
+            return [(0, D.Result(False, error="worker 0 exited (code -9)"))]
+    res, pauses, waits = D.supervised(Gone(), {}, lambda: (True, ""), time.monotonic, lambda s: None)
+    assert res == {"error": "worker 0 exited (code -9)"} and pauses == waits == []

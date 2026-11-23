@@ -1,20 +1,33 @@
-"""Round 31 dispatcher and launcher (round31_plan.md v3 sections 3 F5-F8 and 4; amendment A1 items 2 and 4).
+"""Round 31 dispatcher and launcher (round31_plan.md v3 sections 3 F5-F8 and 4; amendment A1 items 2 and 4; code
+review r1).
 
 **The scheduler (`Dispatcher`, pure).** Games run on W persistent workers, one game per worker at a time. A worker is
-released for its next game only after its last record passes the per-game checker. Pilot: cells open in order and the
-next cell opens only after every game of the current one finished and passed (cell barriers; the screen checks are
-the first cell). Smoke and shadow: one block in list order, no barriers (A1 item 2). A checker failure, or a worker
-error, closes dispatch for every worker; in-flight games finish and are checked. The hard deadline (active seconds from
-the first game, pauses excluded) closes dispatch and terminates in-flight work, whose partial records are disregarded.
-Power: while the probe says the host may not run (Mac on battery), every worker is stopped (SIGSTOP) and the interval
-is logged on the same monotonic clock as the games' own play windows; a game's active worker-seconds are its play
-window less its overlap with pause intervals.
+released for its next game only after its last record passes the per-game checker (stops and F3(c) coverage in every
+mode). Pilot: cells open in order and the next cell opens only after every game of the current one finished and passed
+(cell barriers; the screen checks are the first cell). Smoke and shadow: one block in list order, no barriers (A1 item
+2). A checker failure, or a worker error, closes dispatch for every worker; a worker error is stop 9 when it is an
+information-leak or isolation assert (`STOP9_ERRORS`), else stop 8, and the ledger records the stop.
 
-**Records.** A worker plays one game with `rust_shop_panel.run_job` (one deal, the Round 31 admission in its
-environment) into `OUT/partial/<agent>_<deal>/`, then moves the finished line to `OUT/ckpt/`; a killed game leaves
-only its partial folder, which no reader takes. The play window (`time.monotonic()` around `play_seed`) comes back
-with the result. `OUT/manifest.json` binds the head, the pinned lists, the arm, the worker count, every game's record
-sha256, window, active seconds and check result, the pauses, the power log and the closure.
+**The deadline.** Active seconds from the first game, pauses excluded. Every wait is bounded by the time left, and the
+deadline is checked before every dispatch. A record's check runs under the time left (`call_with_timeout`): at expiry
+the in-flight games are terminated even while a check runs. A record committed or checked after the deadline is
+"late", never "pass", so it cannot complete the run.
+
+**Power.** Each cell opening takes one gating sample, applied before any of its games starts; a periodic probe follows.
+While the probe says the host may not run (Mac on battery), every worker is stopped (SIGSTOP); the interval is stamped
+when the signal is sent, on the same monotonic clock as the games' play windows. A game's active worker-seconds are its
+window less its overlap with pause intervals. F5 times each invocation in a supervised worker (`supervised`).
+
+**Records.** A worker plays one game with `rust_shop_panel.run_job` into `OUT/partial/<agent>_<deal>/`, then moves the
+finished line to `OUT/ckpt/` and reports its commit time; a killed game leaves only its partial folder. `ledger.jsonl`
+holds one line per finished, failed, late or terminated game, with the sha256 of the bytes the checker parsed;
+`accepted(OUT)` is the only reader for rechecks, F8 and merge (files by name under `OUT/ckpt/`, hashes verified). A
+record's arm comes from its file name (`load_record`). `OUT/manifest.json` binds the head, the pinned lists, the arm,
+the worker count, every record, the pauses, the power log, the closure, a Linux launch amendment and F8's receipt.
+
+**Launch gates.** F8 and Stage P on the Mac at W = 12, the pilot with the 8.0 h cap; a Linux smoke or pilot only under
+a committed FROZEN launch amendment naming the launch; the pilot only with F8's PASS receipt (`f8`) bound to this head,
+LD config, platform, workers and the smoke and shadow outputs, and with every smoke and shadow record accepted.
 
 Usage:
   python scripts/round31_dispatch.py run {shadow,smoke,pilot} --out OUT --platform {mac,linux} [--workers 12]
@@ -23,6 +36,7 @@ Usage:
   python scripts/round31_dispatch.py merge OUT        # OUT/panel/: one panel for ao_check.py and finalize_panel.py
   python scripts/round31_dispatch.py f8 --smoke-out SMOKE_OUT --shadow-out SHADOW_OUT --out RECEIPT   # F8's receipt
   python scripts/round31_dispatch.py f5 SHADOW_OUT/captures --out FILE --platform mac [--draws 16|8]   # F5 timings
+      (at the capture's own D: equal to the shadow row; at the fallback D: correct and repeated)
 """
 from __future__ import annotations
 
@@ -828,7 +842,8 @@ def supervised(runner, payload: dict, power: Callable[[], Any], clock: Callable[
     while True:
         got = runner.poll()
         if got:
-            res = dict(got[0][1])
+            x = got[0][1]
+            res = {"error": x.error} if isinstance(x, Result) else dict(x)   # a Result: the worker exited
             break
         if clock() - last >= every:
             ok, last = power_sample(power)[0], clock()

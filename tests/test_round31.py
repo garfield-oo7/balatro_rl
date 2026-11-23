@@ -900,3 +900,35 @@ def test_leak_check_passes_honest_boards_with_special_cards(where):
     r = state(cards=SPECIALS, n_hand=8 + n, edit=move)
     a, row, ld = decide(r, player("ld"))
     assert ld is not None and ld["u"] is not None and "LDLeak" not in str(ld)
+
+
+@pytest.mark.parametrize("path", ["lhf_plain", "lhf_hidden"])
+def test_live_ld_rows_on_lhf_paths_obey_the_checkers_rules(path):
+    """Advisor (fix round): the checker's binding, class and reason rules agree with LD's rows on LHF's plain path (an
+    Ante 5 Mark, every card face up) and on its hidden path (an Ante 5 House with a face-down card), whose archived
+    row is not plain and must decline as `hidden` with no bound."""
+    import round31_check as C
+    if path == "lhf_plain":
+        r = state("bl_mark", ante=5, edit=lambda s: [c.update(facing="front") for c in s["areas"]["hand"]] and s)
+    else:
+        r = state("bl_house", ante=5)
+        if not any(c.get("facing") == "back" for c in snapshot(r)["areas"]["hand"]):
+            s = r.snap()
+            s["areas"]["hand"][0]["facing"] = "back"
+            r.inject(json.dumps(s))
+    p = player("ld", r=r)
+    a, row, ld = decide(r, p)
+    if ld is None:
+        pytest.skip(f"the {path} fixture's search is not an all-zero play ({row['best_value']})")
+    assert {f: ld[f] for f in C.CUT_FIELDS} == {f: row[f] for f in C.CUT_FIELDS}
+    assert set(ld["reasons"]) == C.want_reasons(row, ld) and ld["exec_index"] == a
+    if path == "lhf_plain":
+        assert R_plain(row) and C.ld_class(row, ld) == "plain" and ld["path"] == "plain" and C.finite_u(ld)
+        assert ld["static"] is C.static_of(ld)
+    else:
+        assert not R_plain(row) and C.ld_class(row, ld) == "hidden" and ld["u"] is None and ld["row"] == "declined"
+
+
+def R_plain(row: dict) -> bool:
+    import round31_lists
+    return round31_lists.plain(row)

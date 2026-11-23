@@ -1,19 +1,27 @@
-"""Round 31 checker (round31_plan.md v3 sections 3 F3(c) and F6, 4; amendment A1): the Round 31 archive comparator,
-the shadow checks, the Stage P validity stops and the readouts. Every game is keyed (copy, deal) and compared with its
-world record (`round30_check.world`, pinned).
+"""Round 31 checker (round31_plan.md v3 sections 3 F3(c) and F6, 4; amendment A1; code review r1): the Round 31
+archive comparator, the shadow checks, the Stage P validity stops and the readouts. Every game is keyed (copy, deal)
+and compared with its world record (`round30_check.world`, pinned). Runs are read through their accepted ledgers only
+(`round31_dispatch.accepted`).
 
 **Comparator (section 4).** Both sides first lose the `ld` identity block, the arm label, every `ld_*` row field, the
 `ld_log` and `trace` streams and the replay-only `step` of shop and pack events. A replay with no executed LD action is
-compared end to end (Round 29's rule: the row with timing and `lhf_*` summaries out, every declared stream, hand-event
-steps kept, `lhf_exec` where both sides record it; a control fill also needs zero F activity in the replay). A replay
-with an LD action is cut at its first one: the cut must be the archived terminal candidate (the game's last blind,
-lost, step + 1 == end_step) and match it on the plan's fields; completed blinds, the cut blind's entry fields, the step
-streams before the cut, hand rows through it, `rr_track` by Round 28's rule, the full ordered shop and pack stream
-against replay events strictly before the cut, and the visit summaries of completed visits are compared exactly.
+compared end to end with hand-event steps kept: a played LHF reference keeps its `lhf_*` summaries and `lhf_exec`
+stream (both sides carry them, equal); a control fill accepts the summaries only absent or zero and needs zero F
+activity in the replay. A replay with an LD action is cut at its first one, after every step-cut stream is shown
+present with an integer step on every row on both sides: the cut must be the archived terminal candidate (the game's
+last blind, lost, step + 1 == end_step), have exactly one replay row and match it on the plan's fields and every LHF
+marker; completed blinds, the cut blind's entry fields, the step streams before the cut, hand rows through it,
+`rr_track` by Round 28's rule, the full ordered shop and pack stream against replay events strictly before the cut, and
+the visit summaries of completed visits are compared exactly; a fill has no F activity through the cut.
 
-**Bounds (F3(c), stop 6 as amendment A1 item 1).** At every supported plain candidate the replay logs (an `ld_log` row
-with a U) through and including the cut, or anywhere in a zero-LD replay, the archived control PlayHand at step + 1 in
-the same blind must exist (one to one) and U must be at least its total; on a static board U equals it (F3(c), shadow).
+**F3(c) and stop 6 (amendment A1 item 1).** LD rows through and including the cut (all of them in a zero-LD replay)
+join one to one to the archived candidate rows, each bound to the archive's candidate fields, baseline play and paired
+control hand, with the class (hidden, Hook, excluded), static and route rules and the decline reasons applied here,
+and its executed action bound to the trace. U must be a finite number on supported plain rows and at least the
+archived control total (stop 6); on a static board it equals it (shadow).
+
+**Per game.** Identity pins; the record's arm, thresholds and launched host wheel; a complete step trace; the AO stream
+reconciled with the in-scope shop exits; the terminal record read directly (stop 8); stops 1-9.
 
 Usage:
   python scripts/round31_check.py shadow OUT [--json FILE]     # F6 + F3(c) on the shadow run's outputs
