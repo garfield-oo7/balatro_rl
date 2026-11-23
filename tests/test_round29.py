@@ -1000,8 +1000,9 @@ def test_hooks_are_inert_for_every_other_arm():
     import rust_scripted_shop as rss
     for arm in rss.ARMS:
         c = rss.ShopController(arm)
-        assert c.lhf == (arm == TREAT)
-        assert (type(c.lh_player).__name__ == "LHFHand") == (arm == TREAT)
+        lhf = arm in (TREAT, "LHF2RR78DCAOa4")                       # Round 30's DC arm is LHF2RR78AOa4 plus `dc`
+        assert c.lhf == lhf
+        assert (type(c.lh_player).__name__ == "LHFHand") == lhf
 
 
 # ------------------------------------------------------------------------------------------------ permissions (section 10)
