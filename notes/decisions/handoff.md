@@ -1,4 +1,47 @@
-# Handoff (updated 23 Nov 2026 about 21:15 SGT, by the Round 30 run thread; Round 30 STOPPED at Stage A, close-out next)
+# Handoff (updated 23 Nov 2026 about 22:10 SGT, by the Round 30 close-out thread; close-out done except the Mac storage half; Round 31 lever council r1 running)
+
+## Current: Round 30 (DC) CLOSED (stopped at Stage A, S2); Round 31 choice-of-lever council round 1 running
+- **Round 30 result:** H_A -0.0357 blinds before the Ante 8 Boss per deal [-0.0664, -0.0049]; S2 fired; LHF2RR78AOa4
+  stays the baseline; 983000-985999 and 953000-955999 released unplayed (the `ROUND30_RESERVED` / `ROUND30_HELD`
+  refusals stay in `scripts/rust_scripted_shop.py`; a plan that takes either block lifts the guard in its own reviewed
+  build; Sol trail review: acceptable).
+- **Write-up done:** lab notebook entry 70 (`round30-dc-stop`; entry 69 has a superseded pointer), Round 30 results
+  card, README row, `scripts/round30_closeout.py` -> `round30/closeout/closeout_facts.json` (failure analysis; all 52
+  rerolls match a `get_new_boss` replica; the 23-of-34 concentration recurs in the replica and is unexplained).
+  Merged into jackdaw-rust-upgrade and main (6ae464046 or later); main checkout pulled, tailnet pages live.
+- **Trail:** `round30/trail_audit.md` (Opus child; 3 wrong claims + 1 missing row, correction rows appended) and the
+  fresh Sol trail review `advisor/round30_trail_review_sol.md` (NEEDS FIXES, S2 stands; all four blocking items
+  applied verbatim after checks; log rows of 23 Nov about 13:50Z).
+- **Storage:** Linux side done: `archive/round30/{out,from_mac,check,crash}` (174 files), `trackD/` (47), `rescan/`
+  (8), sha256 checked; nothing removed. `round30/retention.md` holds the Linux removal request (about 37 GB nominal:
+  `jobs/round30/{run,checker,out,from_mac,check,crash}`, worktrees round30-trackD, round30-trackS and five T3 child
+  worktrees). **Mac half pending:** the Mac has been unreachable over ssh since 20:48 SGT. When it is back: inventory and
+  hash Mac `jobs/round30/` and `/tmp/round30_rescan/` (include `mac_tests.log`, the launchers, status files), archive
+  to Mac `archive/round30/`, cross-machine second copies (Linux-only files to Mac `~/balatro_backup/from_linux/round30/`,
+  Mac-only to Linux `~/balatro_backup/from_mac/round30/`, lists in `notes/decisions/disk/backup/round30/`), then the
+  removal request with the verified Mac list. Linux removals wait for that copy and Agam's approval.
+- **Round 31 lever council r1:** brief `round31/lever_brief.md`; seats running as T3 delegated tasks (Sol gpt-6.2-sol
+  xhigh priority; Opus claude-opus-5-5 high); outputs `advisor/round31_lever_{sol,opus}_r1.md`. Passes on both AGREE,
+  at most 3 rounds, else the more conservative option.
+- **Heartbeat:** none (nothing long-running). **Nothing running** on either machine except the two council seats.
+
+### Open owner decisions
+- **Round 30 Linux removal list** (`round30/retention.md`, "Removal request"): approve as written after the
+  cross-machine copy (recommended; nothing on it is a last copy) or keep. The Mac list follows after its inventory.
+
+### Next steps
+1. Read both council notes; check their numbers; round 2 if they disagree (new delegate_task per seat with the
+   earlier findings); log the result; then the Round 31 facts or plan per the agreed lever (protocol step 2), in a new
+   thread (Opus 5.5 high) per protocol step 8.
+2. The Mac storage half when the Mac is reachable (above).
+
+### Machines and standing instructions
+- As in the sections below: Mac when idle and on charge (pmset AC line + Mac-time claim row); Linux for identity checks
+  and fallback; deletions only with Agam's path-list approval; times in SGT; joker reorder never drops; AO2 out of the
+  baseline; Sol + Opus council decides moves; pstack poteto-mode for code; new threads Opus 5.5 high. Linux Python
+  `~/.cache/jdvenvs/py-rust023/bin/python`.
+
+# (earlier header) Handoff (updated 23 Nov 2026 about 21:15 SGT, by the Round 30 run thread; Round 30 STOPPED at Stage A, close-out next)
 
 ## Current: Round 30 (DC) STOPPED at Stage A under plan 7.5 S2 (harm); close-out (protocol step 7) not started
 - **Plan:** `rust_port/round30_plan.md` v4 FROZEN, amended by A1 (`round30/amendment_A1.md`, reroll as a Python
