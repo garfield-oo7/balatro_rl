@@ -561,22 +561,45 @@ signatures; both `repro.py` and `small_repro.py` were rerun at the final code:
 28. **F5 records the launch power sample but does not refuse on battery.** `supervised` waits for AC before each
     invocation, as before. The sample is in the output for F7's record.
 
+### Advisor round and comment pass (fix round 2)
+
+The advisor tool (Fable) read the work before hand-off. It found one real defect and one test gap; I checked both
+against the code before acting.
+
+| Finding | Red / fix commit | Tests (file::name) |
+|---|---|---|
+| The pilot gate wrote the smoke repeat and F6 overlap failures without a `stop N:` prefix. The ledger filed them under the record's lowest named stop (2 by default), and the standalone report could not show stop 7. The earlier should-fix test fed a hand-written "stop 7:" line. Now `reference_failures` writes them as "stop 7:" and "stop 2:". | 4fc605c78 / 5b1522dff | `test_round31_dispatch::test_reference_failures_reach_the_ledger_under_their_own_stops` |
+| No real LD row had been through the new acted-row checks, only `ld_row` fixtures. LD's own acted rows (static, chance joker, LHF plain, Cerulean Bell), stamped by `before_live` and given the loop's trace entry, pass `live_ld_failures` with no stop. All four fixtures acted; none skipped. | (passed at once) | `test_round31::test_real_acted_ld_rows_pass_the_checkers_action_checks` (4) |
+| The `live_*` stamp was read only on acted rows, so the shadow could not prove it. `row_failures` now requires `live_* == exec_*` on every LD row in the archive span. | 4fc605c78 / 5b1522dff | `test_round31_check::test_f3c_coverage_rejects_unbound_or_misclassified_rows[live_record_differs]` |
+| No test ran the scheduler with the production `Call`. One now does: a pass, a checker failure and a checker exception, with no deadline. The thread-cap test now restores `rss.play_seed`. | 4fc605c78 | `test_round31_dispatch::test_the_dispatcher_runs_with_the_real_helper_call` |
+
+The pstack no-comments pass (one Comment Sicko sub-agent) then ran on this round's diff (60a3ad63b, comments only).
+It removed 18 comments that restated code or docstrings and corrected four docstrings: one said a record takes stop
+7, where the code gives the lowest named stop. The dispatcher's stop-9 sentence now names `ScoreGuardError`. Its
+two remaining flags are open points 29 and 30.
+
+29. **`WORKER_THREADS = 1` copies `rust_shop_panel`'s `--worker-threads` default by hand.** A shared constant would
+    tie them in code. This was not done, to keep the round to the review's items.
+30. **`worker_main` times games by replacing `rss.play_seed`.** Tests that call it in-process must restore it, as
+    the thread-cap test now does. A timing hook would remove the patch. Not changed in this round.
+
 ### Test results (fix round 2)
 
-Run at b2b67fd50, the final code commit, with `nice -n 10 taskset -c 0-3` and the brief's Python. The report commit
+Run at 60a3ad63b, the final code commit, with `nice -n 10 taskset -c 0-3` and the brief's Python. The report commit
 after it changes no code.
 
 | Set | Result |
 |---|---|
-| `test_round31.py`, `test_round31_check.py`, `test_round31_dispatch.py`, `test_ao_rule.py`, `test_shop07_ao.py`, run 1 | 330 passed, 16 skipped, 136 s |
-| The same set, run 2 straight after run 1 | 330 passed, 16 skipped, 144 s |
-| `test_round31_check.py` archive sweep (`ROUND31_SWEEP=1`) | 1 passed, 213 s |
+| `test_round31.py`, `test_round31_check.py`, `test_round31_dispatch.py`, `test_ao_rule.py`, `test_shop07_ao.py`, run 1 | 337 passed, 16 skipped, 131 s |
+| The same set, run 2 straight after run 1 | 337 passed, 16 skipped, 134 s |
+| `test_round31_check.py` archive sweep (`ROUND31_SWEEP=1`) | 1 passed, 156 s |
 | `test_round29.py -k "ao or arm or hooks or identity or lhf"` | 4 passed, 1 skipped (model absent) |
 | `test_round30.py -k "d1 or pin"` | 2 passed, 1 skipped (shop13c finals absent) |
 | Diff from 8dacc273d of the 12 `V2_SOURCES`, LH, LHF, `rust_baselines.py`, `obs_compat.py`, `blind_recorder.py`, `crash_capture.py`, `native/` and Round 29's `REPO_PINS` | empty |
 
 The 16 skips in the set are the sweep (run on its own, above) and the same 15 `test_shop07_ao` skips as in fix round
 1: 4 need the `shop04c_s1` model, absent here, and 11 are jokers no crafted hand triggers. The real-worker stop-code
-test (`test_stop_9_text_survives_the_real_worker`) passed in both runs. No game was played and no Mac job ran.
+test (`test_stop_9_text_survives_the_real_worker`) passed in both runs. An earlier pair of runs at b2b67fd50, before
+the advisor round, gave 330 passed and 16 skipped twice, and the sweep passed. No game was played and no Mac job ran.
 
-Branch `t3/round31-ld-fix2`; code head b2b67fd50.
+Branch `t3/round31-ld-fix2`; code head 60a3ad63b.
