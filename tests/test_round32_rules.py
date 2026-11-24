@@ -540,7 +540,7 @@ def test_mask_facts_are_separate_and_the_network_is_not_a_rule():
     old_b = row(kind="b", table=[[5, None, None], [6, None, None]], base_mask="11", wrapper_mask=None, net_mask=None,
                 rr_firing="1:1:9:40", rr_k=1, rr_next="stop:floor")
     fo = R.action_facts(old_b, rc.REROLL, firings={"1:1:9:40": firing})
-    assert fo["scripted"]["next"] == "stop:floor" and fo["network"] == "n/a" and fo["wrapper"] is None
+    assert fo["scripted"]["next"] == "stop:floor" and fo["network"] == "n/a" and fo["wrapper"] == "n/a"  # A2 item 2
     assert R.mask_class(old_b, rc.REROLL, firings={"1:1:9:40": firing}) == "rule_excluded"
     no_base = row(table=[[5, None, None]], wrapper_mask="1", net_mask="1")
     assert R.mask_class(no_base, rc.REROLL) == "unknown"
@@ -625,7 +625,7 @@ def test_unknown_next_blind_is_bounded_by_the_terminal_cell_not_dropped():
          "records": {"decisions": [r], "offers": []}, "states": {}}
     st = R.exposure("K2", "late", [g], {(1, 1): 1}, conv_all())
     assert st["emax_horizon"]["lower"] == 0 and st["emax_horizon"]["upper"] > 0
-    assert st["emax_all"]["upper"] > 0 and st["unknown_weight"] == 1
+    assert st["emax_all"]["upper"] > 0 and st["unknown_weight"]["horizon"]["bounds_differ"] == 1
     early = {"copy": 1, "deal": 2, "label": {"won": "0", "end_cell": "A2_Big"},
              "records": {"decisions": [dict(r, row=0)], "offers": []}, "states": {}}
     assert R.walk("K2", "late", early).anchors == set()               # it never reached the late window
@@ -667,7 +667,7 @@ def test_alternatives_for_one_offer_are_not_recurrence_and_duplicates_coalesce()
                                                              if k != "8"}}            # legality unknown
     g = game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}])
     st = R.exposure("K1", "mid", [g], {(1, 980001): 1}, conv_all())
-    assert st["recurrence"] == {"certain": 0, "possible": 0}
+    assert st["recurrence"] == {"certain": 0, "possible_upper_bound": 0}
     w = R.walk("K1", "mid", g)
     assert [c.rows for c in w.candidates] == [(0, 1, 2)] and w.exists
     res = {"type": 6, "rule": "", "entity_sid": None, "card_sids": None}
@@ -709,16 +709,17 @@ def test_blocked_games_keep_their_weight_and_publish_the_anchor_keys():
 
 
 def test_rule_acceptance_takes_the_shortest_prefix_of_the_rule_fields():
-    """Review r1 B6: the checked census and prefix wired into each rule's own coverage fields."""
-    labels = {(1, 1): {"a8_boss_arrival": "1"}, (2, 2): {"a8_boss_arrival": "0"}, (3, 3): {"a8_boss_arrival": "0"}}
-    full = {"census_complete": True, "census_missing": [], "k": 2, "weights": {"1:1": 1.0, "2:2": 500.0, "3:3": 500.0}}
-    short = {"census_complete": True, "census_missing": [], "k": 1, "weights": {"1:1": 1.0, "2:2": 1000.0}}
-    per = {f: full for f in R.RULE_FIELDS["K1"]} | {"packs": short}
-    assert R.rule_acceptance("K1", per, labels).weights == {(1, 1): 1.0, (2, 2): 500.0, (3, 3): 500.0}
-    k3 = R.rule_acceptance("K3", per, labels)
-    assert k3.weights == {(1, 1): 1.0, (2, 2): 1000.0} and k3.k == 1 and not k3.withheld()
-    bad = {"census_complete": False, "census_missing": [[1, 1]], "k": None, "weights": None}
-    k12 = R.rule_acceptance("K12", per | {"offer_ids": bad}, labels)
+    """Review r1 B6, migrated to per-game coverage (fix D): the checked census and prefix wired into each rule's own
+    coverage fields; a field the rule does not read never shortens its prefix."""
+    lab = lambda arr, rank: {"a8_boss_arrival": arr, "in_500": "1", "hash_rank": str(rank)}  # noqa: E731
+    labels = {(1, 1): lab("1", 1), (2, 2): lab("0", 2), (3, 3): lab("0", 3)}
+    cov = {k: dict(ALL_PASS) for k in labels}
+    cov[(3, 3)]["packs"] = False
+    assert R.rule_acceptance("K1", cov, labels).weights == {(1, 1): 1.0, (2, 2): 1000 / 3, (3, 3): 1000 / 3}
+    k3 = R.rule_acceptance("K3", cov, labels)
+    assert k3.weights == {(1, 1): 1.0, (2, 2): 500.0} and k3.k == 2 and not k3.withheld()
+    cov[(1, 1)]["offer_ids"] = False
+    k12 = R.rule_acceptance("K12", cov, labels)
     assert k12.withheld() == "census incomplete" and k12.blocked == {(1, 1): (1.0, labels[(1, 1)])}
 
 
@@ -741,11 +742,11 @@ def test_readouts_scopes_groups_and_executed_reroll_spending():
             interest_next_cashout="unavailable", resolved=rr, rr_firing="1:1:6:10", rr_k=1)
     firing = {"key": "1:1:6:10", "stop": "floor", "spend": 5, "evals": [
         {"k": 0, "next": "reroll", "outcome": "no_pass", "decision_row": 0,
-         "eval": {"pairs_legal": 3, "passing": 0, "best_passes": 1, "inel_class": 2, "inel_stone": 0}}]}
+         "eval": {"pairs_legal": 3, "passing": 0, "best_passes": 0, "inel_class": 2, "inel_stone": 0}}]}
     pairs = [{"firing": "1:1:6:10", "k": 0, "sell_key": "j_a", "buy_key": "j_b", "cost": 4, "r": 0.1, "lb": -1,
-              "passes": False, "status": "fail"},
+              "mean_new": 1.0, "passes": False, "status": "fail"},
              {"firing": "1:1:6:10", "k": 0, "sell_key": "j_c", "buy_key": "j_d", "cost": 5, "r": 0.3, "lb": -2,
-              "passes": False, "status": "fail"}]
+              "mean_new": 2.0, "passes": False, "status": "fail"}]       # fix D: R ranks by mean score (B8)
     lost = {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": "0"}
     g1 = rgame(1, 1, lost, [a, b], executed=[{"step": 10, "type": 5, "rule": "RR"}],
                cashouts=[{"step": 4, "interest": 3}], firings=[firing], pairs=pairs)
@@ -762,8 +763,8 @@ def test_readouts_scopes_groups_and_executed_reroll_spending():
     cen = out["census"]["groups"]
     assert cen["won"]["games"] == cen["cleared:A8_Boss"]["games"] == cen["cleared:A7_Boss"]["games"] == 1
     assert cen["all"]["by_ante"]["8"]["cash:a:dollars"] == {"total": 30.0, "per_game": 30.0}
-    ex = out["r_exits"]
-    assert len(ex) == 1 and ex[0]["best_pair"]["buy_key"] == "j_d" and ex[0]["pairs_legal"] == 3
+    ex = out["sample"]["r_exits"]
+    assert len(ex) == 1 and ex[0]["best_pair"]["buy_key"] == "j_d" and ex[0]["pairs_legal"] == 3 and ex[0]["reconciled"]
 
 
 def test_phase1_estimates_ratio_sensitivity_bootstrap_and_k11_share():
@@ -771,8 +772,8 @@ def test_phase1_estimates_ratio_sensitivity_bootstrap_and_k11_share():
     the deal-cluster bootstrap (2,000 draws, seed 32, reproducible), K11's voucher-list share as a readout (never a
     rule), and a withheld gate reported, not estimated."""
     labels = {(1, d): {"a8_boss_arrival": "1" if d < 341 else "0"} for d in range(341 + 1314)}
-    acc = R.Acceptance({k: 1.0 if d < 341 else 2.0 for k in labels for d in [k[1]]}, {}, True, 500)
-    w = R.ratio_weights(acc, labels)
+    acc = R.Acceptance({k: 1.0 if d < 341 else 2.0 for k in labels for d in [k[1]]}, {}, True, 500, labels)
+    w = R.ratio_weights(acc)
     assert w[(1, 0)] == 1.0 and w[(1, 400)] == pytest.approx(2659 / 1314) == pytest.approx(2.0236, abs=1e-4)
     conv = conv_all()
     v = offer("shop_vouchers", 0, "v_grabber", "Voucher", 5)
@@ -791,7 +792,8 @@ def test_phase1_estimates_ratio_sensitivity_bootstrap_and_k11_share():
     assert k11["estimate"] == pytest.approx(36 * 2 * 100 / 3000 * conv["A6_Big"]["conversion"])
     assert k11["interval"] == [pytest.approx(k11["estimate"])] * 2 and e1 == e2       # identical deals: no spread
     assert e1["draws"] == 2000 and e1["seed"] == 32
-    assert e1["k11_list_share"]["mid"]["emax_horizon:lower"]["ratio"] == pytest.approx(1.0)
+    sh = e1["k11_list_share"]["mid"]["emax_horizon"]                  # fix D: A2 item 6 share, not K11 / K11_any
+    assert sh["lower"] == sh["upper"] == pytest.approx(1.0)
     assert R.K11_ANY not in R.RULES and len(R.RULES) == 13
     held = R.phase1_estimates([], R.Acceptance({}, {}, False, None), conv, {})
     assert held["K1"] == {"withheld": "census incomplete"} and held["k11_list_share"] == {}
@@ -805,9 +807,9 @@ def test_scopes_follow_the_accepted_prefix_and_census():
                              "hash_rank": str(rank)}
     labels = {(1, 1): lab("0", 1), (2, 1): lab("1", 1), (1, 2): lab("0", 2), (2, 2): lab("1", 2)}
     games = [rgame(c, d, labels[(c, d)], [row(row=0, ante=6, blinds_beaten=15)]) for c, d in labels]
-    full = {"census_complete": True, "census_missing": [], "k": 1, "prefix_deals": [1, 2],
-            "weights": {(1, 1): 1000.0, (2, 1): 1.0, (2, 2): 1.0}, "blocked": {(1, 2): 2.0}}
-    acc = R.rule_acceptance("readouts", {f: full for f in R.RULE_FIELDS["readouts"]}, labels)
+    cov = {k: dict(ALL_PASS) for k in labels}
+    cov[(1, 2)]["shelves"] = False                         # fix D: per-game coverage (deal 2 ends the prefix)
+    acc = R.rule_acceptance("readouts", cov, labels)
     assert acc.prefix_deals == (1,) and acc.weights == {(1, 1): 1000.0, (2, 1): 1.0, (2, 2): 1.0}
     out = R.readouts(games, acc)
     assert (out["sample"]["games"], out["sample"]["excluded"], out["sample"]["deals"]) == (2, 0, 1)
@@ -834,3 +836,420 @@ def test_next_blind_prefers_the_checked_next_cell():
     """Fix A's `next_cell` (checked by the `values` coverage field) keys a row's next blind when present."""
     assert R.next_blind(row(blinds_beaten=12, ante=5, next_cell="A5_Big")) == 13
     assert R.next_blind(row(blinds_beaten=12, ante=5)) == 12
+
+
+# ------------------------------------------------------------------------------------------------ fix D: B6 feasibility
+def test_r2_probe_one_unresolved_row_cannot_supersede_two_certain_selections():
+    """Code review r2 B6 (facts/cr_sol2_probe.py, verbatim): offers A and B are certainly selected at rows 1 and 2, C
+    at row 3, and row 4 could select A or B but not both. Row 3 can never be the first point."""
+    w = R.Walk((9, 17), [R.Candidate((1, 4), True, 10), R.Candidate((2, 4), True, 20),
+                         R.Candidate((3,), True, 30)], {i: (i + 9, i + 9) for i in range(1, 5)})
+    assert w.first_rows == [1, 2]
+    assert w.anchors == {10, 11}
+
+
+def _brute_first(cands) -> set[int]:
+    """The definition, by enumeration: every row serves at most one candidate it lists (beyond a certain candidate's
+    head, which is its own); a certain candidate exists, any other may not; a candidate's point is the last row it
+    is served; the first point is the earliest existing point."""
+    import itertools as it
+    rows = sorted({r for c in cands for r in c.rows})
+    owners = {r: [i for i, c in enumerate(cands) if r in c.rows] for r in rows}
+    out = set()
+    for assign in it.product(*[[None, *owners[r]] for r in rows]):
+        served = {i: [r for r, o in zip(rows, assign) if o == i] for i in range(len(cands))}
+        for exist in it.product(*[[True] if c.certain else [False, True] for c in cands]):
+            pts = []
+            ok = True
+            for i, c in enumerate(cands):
+                if not exist[i]:
+                    continue
+                s = served[i]
+                if c.certain and c.rows[0] not in s:
+                    ok = False                       # a certain head is always its own candidate's selection
+                    break
+                if not s:
+                    ok = False if c.certain else ok
+                    continue
+                pts.append(max(s))
+            if ok and pts:
+                out.add(min(pts))
+    return out
+
+
+def test_first_rows_equal_the_enumerated_definition_on_random_walks():
+    """Property (r2 B6): the feasible first rows equal the brute-force enumeration of every exclusive assignment."""
+    import random
+    rng = random.Random(32)
+    for _ in range(600):
+        n_rows = rng.randint(1, 7)
+        n = rng.randint(1, 4)
+        specs = [(rng.random() < 0.6, rng.randrange(n_rows)) for _ in range(n)]
+        heads = {h for certain, h in specs if certain}
+        if len(heads) < sum(c for c, _ in specs):
+            continue                                     # two certain selections never share a row
+        cands = []
+        for o, (certain, h) in enumerate(specs):
+            # a certain head selects exactly its own offer, so it is never another candidate's row
+            tail = [r for r in range(h + 1, n_rows) if r not in heads and rng.random() < 0.5]
+            rows = (h, *tail) if certain else tuple(sorted({r for r in (h, *tail) if r not in heads}))
+            if rows:
+                cands.append(R.Candidate(rows, certain, o))
+        if not cands:
+            continue
+        w = R.Walk((0, 23), cands, {r: (r, r) for r in range(n_rows)})
+        assert set(w.first_rows) == _brute_first(cands), cands
+
+
+def test_recurrence_counts_distinct_certain_candidates_and_labels_the_upper_bound():
+    """r2 B6: two certain offers are two points even while their rows are unresolved; the possible count is an
+    upper bound and says so."""
+    a, b = offer("shop_jokers", 0, "c_mercury", "Planet", 3), offer("shop_jokers", 1, "c_mercury", "Planet", 3)
+    rows = [row(row=0, step=10, blinds_beaten=12, ante=5, shelf=[a]), row(row=1, step=11, blinds_beaten=12, ante=5, shelf=[b]),
+            row(row=2, step=12, blinds_beaten=12, ante=5, shelf=[a, b])]
+    g = game(rows, [{"sort_id": a["sort_id"], "fate": "left_at_exit"}, {"sort_id": b["sort_id"], "fate": "left_at_exit"}])
+    del g["states"][2]                                   # row 2 could select a or b (one of them)
+    st = R.exposure("K1", "mid", [g], {(1, 980001): 1}, conv_all())
+    assert st["recurrence"] == {"certain": 1, "possible_upper_bound": 1}
+    w = R.walk("K1", "mid", g)
+    assert [c.rows for c in w.candidates] == [(0, 2), (1, 2)] and w.first_rows == [0, 1]
+
+
+def test_unknown_weight_per_quantity_includes_unresolved_points_whose_bounds_agree():
+    """r2 B6: unknown weight is published for each quantity. An uncertain winner is unknown for the winner ledger; a
+    loss reached from every possible anchor is unknown for the horizon bound when the first point is unresolved, even
+    though the bound itself agrees."""
+    pl = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    win = game(k1_rows(1, pl, start_blind=15), [{"sort_id": pl["sort_id"], "fate": "unknown"}],
+               end_cell="A8_Boss", won="1", deal=2)
+    st = R.exposure("K1", "mid", [win], {(1, 2): 1.0}, conv_all())
+    assert st["winners"] == {"certain": [], "possible": [[1, 2]]}
+    assert st["unknown_weight"]["winner"] == {"bounds_differ": 1.0, "unresolved_agree": 0.0}
+    rows = k1_rows(2, pl, start_blind=15)                                  # A6 Small; the loss is A6 Big
+    rows[1]["targeting"] = {**rows[1]["targeting"], "entity_masks": {k: v for k, v in
+                                                                     rows[1]["targeting"]["entity_masks"].items() if k != "8"}}
+    g = game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}], end_cell="A6_Big", deal=3)
+    w = R.walk("K1", "mid", g)
+    assert w.first_rows == [0, 1] and w.first is None and w.exists
+    st = R.exposure("K1", "mid", [g], {(1, 3): 2.0}, conv_all())
+    assert st["emax_horizon"]["lower"] == st["emax_horizon"]["upper"] > 0
+    assert st["unknown_weight"]["horizon"] == {"bounds_differ": 0.0, "unresolved_agree": 2.0}
+    assert st["unknown_weight"]["winner"] == {"bounds_differ": 0.0, "unresolved_agree": 0.0}  # not a winner
+
+
+# ------------------------------------------------------------------------------------------------ fix D: B7 rules side
+ALL_PASS = {f: True for f in getattr(R, "COVERAGE_FIELDS", ())}
+
+
+def test_a_targeted_type_without_its_selected_tuple_stays_unknown():
+    """r2 B7: a PickPackCard of a card that needs targets is unknown when the query names no cards, even though the
+    entity is legal; an untargeted pick (needs no targets) is decided by the entity masks alone."""
+    h = [card(13), card(7)]
+    r = pack_row(h, "c_magician", 1, 2)
+    r["targeting"]["entity_masks"]["14"] = "1"
+    f = R.action_facts(r, rc.PICK, 0)
+    assert f["entity_legal"] is True and f["tuple"] == "unknown" and f["engine_legal"] is None
+    assert R.mask_class(r, rc.PICK, 0) == "unknown"
+    assert R.action_facts(r, rc.PICK, 0, (0,))["tuple"] == "legal"
+    planet = pack_row(h, "c_venus", 0, 0, needs=False)
+    planet["targeting"]["entity_masks"]["14"] = "1"
+    assert R.action_facts(planet, rc.PICK, 0)["tuple"] is None
+    assert R.action_facts(planet, rc.PICK, 0)["engine_legal"] is True
+    gone = pack_row(h, "c_magician", 1, 2)
+    gone["targeting"]["pack_cards"] = []                      # no target facts for the entity: unknown, never legal
+    gone["targeting"]["entity_masks"]["14"] = "1"
+    assert R.action_facts(gone, rc.PICK, 0)["tuple"] == "unknown"
+
+
+def test_the_wrapper_layer_not_applicable_never_makes_an_action_unknown():
+    """r2 B7 and A2 item 2: the wrapper mask is "not applicable" at kind b and usually at kind c, and may be absent at
+    kind a; plan 3.3's wrapper_masked is defined by the network mask, so neither turns a class into unknown."""
+    tab = [[5, None, None], [6, None, None]]
+    for wrapper in (None, "not_applicable"):
+        a = row(table=tab, masks={"base": "11", "wrapper": wrapper, "network": "10"})
+        assert (R.mask_class(a, rc.REROLL), R.mask_class(a, rc.NEXT_ROUND)) == ("available", "wrapper_masked")
+        assert R.action_facts(a, rc.REROLL)["wrapper"] == ("n/a" if wrapper else None)
+        for kind in ("b", "c"):
+            s = row(kind=kind, table=tab, masks={"base": "11", "wrapper": wrapper, "network": "not_applicable"},
+                    resolved={"index": 1, "type": 6, "rule": "", "entity_sid": None, "card_sids": None})
+            assert (R.mask_class(s, rc.REROLL), R.mask_class(s, rc.NEXT_ROUND)) == ("rule_excluded", "scripted")
+
+
+def test_scripted_exclusion_comes_from_the_recorded_decision_apart_from_the_policy_mask():
+    """r2 B7: at a kind a exit proposal where RR78 fired, the network's mask and RR78's recorded decision are separate
+    facts: the class follows the network; the scripted fact says which action the script took and which it excluded."""
+    se = {"rule": "RR78", "firing": "1:1:9:40", "k": 0, "outcome": "no_pass", "next": "reroll", "inel": {}}
+    a = row(table=[[5, None, None], [6, None, None], [8, 0, None]], masks={"base": "111", "wrapper": "111",
+            "network": "011"}, scripted_exclusions=se, proposal={"type": 6},
+            resolved={"index": 0, "type": 5, "rule": "RR", "entity_sid": None, "card_sids": None})
+    f = R.action_facts(a, rc.REROLL)
+    assert f["network"] is False and f["scripted_decision"] == "taken"
+    assert R.action_facts(a, rc.BUY, 0)["scripted_decision"] == "excluded"
+    assert R.mask_class(a, rc.REROLL) == "wrapper_masked" and R.mask_class(a, rc.BUY, 0) == "available"
+    plain = row(table=[[5, None, None]], masks={"base": "1", "wrapper": "1", "network": "1"})
+    assert R.action_facts(plain, rc.REROLL)["scripted_decision"] == "n/a"
+    blank = row(kind="b", table=[[5, None, None]], masks={"base": "1", "wrapper": None, "network": "not_applicable"},
+                resolved=None)
+    assert R.action_facts(blank, rc.REROLL)["scripted_decision"] is None and R.mask_class(blank, rc.REROLL) == "unknown"
+
+
+def _mrow(**kw):
+    tm = "".join("1" if t in (5, 6, 8, 21, 22) else "0" for t in range(23))
+    return row(table=[[5, None, None], [6, None, None], [8, 0, None]], masks={"base": "111", "wrapper": "111",
+               "network": "111"}, ante=6, blinds_beaten=15,
+               targeting={"type_mask": tm, "entity_masks": {"8": "10", "22": "11"}, "card_mask": "", "min_select": 1,
+                          "max_select": 5, "forced_card": None, "consumables": [], "pack_cards": []}, **kw)
+
+
+def test_readouts_query_the_legal_but_absent_actions_and_need_the_mask_coverage():
+    """r2 B7: the readout asks about the independently established absent cases (RerollBoss and every legal
+    BuyAndUse entity, absent from the table), not only table entries; it classifies only a game whose mask coverage
+    fields pass, and reports an unchecked game's rows as unchecked."""
+    lab = {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": "0", "hash_rank": "1"}
+    g = rgame(1, 1, lab, [_mrow(row=0)])
+    g["coverage"] = dict(ALL_PASS)
+    obs = {m: v for _, m, v in R.game_readout(g)[0]}
+    assert obs["mask:a:available"] == 3 and obs["mask:a:legal_absent"] == 3      # RerollBoss, BuyAndUse 0 and 1
+    assert obs["absent:a:21"] == 1 and obs["absent:a:22"] == 2
+    g["coverage"]["masks"] = False
+    obs = {m: v for _, m, v in R.game_readout(g)[0]}
+    assert obs["mask:a:unchecked"] == 1 and not any(m.startswith("mask:a:available") for m in obs)
+    del g["coverage"]
+    obs = {m: v for _, m, v in R.game_readout(g)[0]}
+    assert obs["mask:a:unchecked"] == 1
+
+
+def test_the_rules_coverage_fields_are_the_checkers():
+    import round32_check as C
+    assert R.COVERAGE_FIELDS == C.COVERAGE_FIELDS
+    assert set(R.MASK_FIELDS) <= set(C.COVERAGE_FIELDS) and all(set(v) <= set(C.COVERAGE_FIELDS)
+                                                                  for v in R.RULE_FIELDS.values())
+
+
+# ------------------------------------------------------------------------------------------------ fix D: B8 readouts
+def test_readout_metrics_by_point_kind_come_from_the_original_rows():
+    """r2 B8: a kind c exit with no scripted step repeats its kind a proposal (same step, state and action). The walk
+    coalesces them; the readout keeps both point kinds."""
+    res = {"index": 0, "type": 6, "rule": "", "entity_sid": None, "card_sids": None}
+    a = row(row=0, kind="a", step=30, public_sha256="s", resolved=res, ante=6, blinds_beaten=15, dollars=20)
+    c = row(row=1, kind="c", step=30, public_sha256="s", resolved=res, ante=6, blinds_beaten=15, dollars=20)
+    lab = {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": "0"}
+    obs = {m: v for _, m, v in R.game_readout(rgame(1, 1, lab, [a, c]))[0]}
+    assert obs["cash:a:points"] == 1 and obs["cash:c:points"] == 1 and obs["cash:c:dollars"] == 20
+
+
+def _pair(firing, i, r, lb, mean_new, passes):
+    return {"firing": firing, "k": 0, "i": i, "slot": 0, "sell_key": f"j_s{i}", "buy_key": f"j_b{i}", "cost": 4,
+            "r": r, "lb": lb, "mean_new": mean_new, "passes": passes, "status": "pass" if passes else "fail"}
+
+
+def test_per_exit_trade_readouts_are_checked_against_the_r_pairs():
+    """r2 B8: an exit's readout (pairs, passing pairs, best pair) is reconciled with its pair rows: the best pair is
+    R's own ranking (passing pairs first, then the highest mean score), and an exit whose summary disagrees with its
+    pairs is reported unreconciled and kept out of the R metrics."""
+    key = "1:1:6:10"
+    firing = lambda ev: {"key": key, "stop": "floor", "evals": [  # noqa: E731
+        {"k": 0, "next": "stop:floor", "outcome": ev.pop("outcome"), "decision_row": 0, "pairs": 2, "eval": ev}]}
+    pairs = [_pair(key, 0, 0.9, -1.0, 1.0, False), _pair(key, 1, 0.2, 0.1, 2.0, True)]
+    ok = {"outcome": "swap", "pairs_legal": 2, "passing": 1, "best_passes": 1, "sell_key": "j_s1", "buy_key": "j_b1"}
+    lab = {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": "0"}
+    r0 = row(row=0, step=10, ante=6, blinds_beaten=15, rr_firing=key)
+    g = rgame(1, 1, lab, [r0], firings=[firing(dict(ok))], pairs=pairs)
+    obs, exits = R.game_readout(g)
+    assert len(exits) == 1 and exits[0]["reconciled"] and exits[0]["best_pair"]["buy_key"] == "j_b1"
+    assert {m: v for _, m, v in obs}["r:passing"] == 1
+    bad = rgame(1, 1, lab, [r0], firings=[firing(dict(ok, passing=2))], pairs=pairs)
+    obs, exits = R.game_readout(bad)
+    assert not exits[0]["reconciled"] and "passing" in exits[0]["mismatch"]
+    o = {m: v for _, m, v in obs}
+    assert o["r:exits_unreconciled"] == 1 and "r:passing" not in o
+
+
+def test_each_scope_is_its_checked_population_and_a_blocked_game_cannot_crash_it():
+    """r2 B8: the sample and census hold only their accepted games, each with its own exit records; a blocked game
+    (here with unreadable records) neither enters them nor crashes them; a census with a blocked arrival is partial;
+    the `all` scope is never labelled checked."""
+    lab = lambda arr, rank: {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": arr,  # noqa: E731
+                             "hash_rank": str(rank)}
+    labels = {(1, 1): lab("0", 1), (2, 1): lab("1", 1), (1, 2): lab("0", 2), (3, 3): lab("1", 3)}
+    key = "1:1:6:10"
+    fir = {"key": key, "stop": "floor", "evals": [{"k": 0, "next": "stop:floor", "outcome": "no_pass",
+                                                     "decision_row": 0, "pairs": 0,
+                                                     "eval": {"pairs_legal": 0, "passing": 0, "best_passes": 0}}]}
+    games = [rgame(c, d, labels[(c, d)], [row(row=0, ante=6, blinds_beaten=15, rr_firing=key if c == 1 else None)],
+                   firings=[fir] if c == 1 else []) for c, d in [(1, 1), (2, 1)]]
+    for g in games:
+        g["coverage"] = dict(ALL_PASS)
+    broken = {"copy": 1, "deal": 2, "label": labels[(1, 2)], "records": {}, "states": {}}
+    acc = R.Acceptance({(1, 1): 1000.0, (2, 1): 1.0}, {(3, 3): (1.0, labels[(3, 3)])}, False, None, labels,
+                       prefix_deals=(1,))
+    out = R.readouts(games + [broken], acc)
+    assert out["all"]["checked"] is False and out["all"]["unreadable"] == 1
+    assert out["sample"]["checked"] and out["sample"]["games"] == 2 and len(out["sample"]["r_exits"]) == 1
+    assert out["census"]["games"] == 1 and out["census"]["partial"] and out["census"]["r_exits"] == []
+    assert "r_exits" not in out                          # no unscoped exit list
+
+
+# ------------------------------------------------------------------------------------------------ fix D: A2 items 4-6
+def _k1_game(copy_, deal, end_cell="A6_Big"):
+    pl = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    return game(k1_rows(1, pl, start_blind=15), [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}],
+                end_cell=end_cell, copy_=copy_, deal=deal)
+
+
+def test_bootstrap_holds_the_census_fixed_and_resamples_the_prefix_deals():
+    """A2 item 4: the census arrivals are fixed at their observed contributions; the k prefix deals are resampled
+    with replacement, a deal with zero non-arrivals included; one set of draws per k, the same for every rule."""
+    import numpy as np
+    labels = {(1, 1): {"a8_boss_arrival": "0", "in_500": "1", "hash_rank": "1"},
+              (2, 1): {"a8_boss_arrival": "1", "in_500": "1", "hash_rank": "1"},
+              (1, 2): {"a8_boss_arrival": "1", "in_500": "1", "hash_rank": "2"}}
+    games = [_k1_game(1, 1), _k1_game(2, 1)]                          # deal 2 holds an arrival only (not exposed)
+    games.append(game([], [], end_cell="A6_Big", copy_=1, deal=2))
+    for g in games:
+        g["label"] = {**labels[(g["copy"], g["deal"])], **g["label"]}
+    acc = R.Acceptance({(1, 1): 500.0, (2, 1): 1.0, (1, 2): 1.0}, {}, True, 2, labels, prefix_deals=(1, 2))
+    est = R.phase1_estimates(games, acc, conv_all(), labels)["K1"]["mid"]["emax_horizon"]["lower"]
+    f = 100 / 3000 * conv_all()["A6_Big"]["conversion"]
+    assert est["estimate"] == pytest.approx(501 * f)
+    counts = R.bootstrap_counts(2)
+    assert counts.shape == (2000, 2) and (counts.sum(axis=1) == 2).all()
+    assert np.array_equal(counts, R.bootstrap_counts(2))                # one set of draws per k
+    boot = 1 * f + counts[:, 0] * 500 * f                               # the arrival fixed, deal 1 resampled
+    assert est["interval"] == pytest.approx(list(np.percentile(boot, [2.5, 97.5])))
+    assert est["interval"][0] == pytest.approx(f)                       # deal 1 left out of a draw: the census stays
+
+
+def test_ratio_sensitivity_only_at_the_full_prefix():
+    """A2 item 5: 2,659 / 1,314 per non-arrival at k = 500 only; below it the sensitivity is unavailable."""
+    labels = {(1, 1): {"a8_boss_arrival": "0", "in_500": "1", "hash_rank": "1"}}
+    g = _k1_game(1, 1)
+    g["label"].update(labels[(1, 1)])
+    short = R.phase1_estimates([g], R.Acceptance({(1, 1): 1000.0}, {}, True, 1, labels, prefix_deals=(1,)),
+                               conv_all(), labels)["K1"]["mid"]["emax_horizon"]["lower"]
+    assert short["ratio_2_0236"] == "unavailable"
+    full = R.phase1_estimates([g], R.Acceptance({(1, 1): 2.0}, {}, True, 500, labels, prefix_deals=(1,)),
+                              conv_all(), labels)["K1"]["mid"]["emax_horizon"]["lower"]
+    assert full["ratio_2_0236"] == pytest.approx(full["estimate"] / 2 * 2659 / 1314)
+
+
+def _voucher_game(deal, keys, state=True):
+    shelf = [offer("shop_vouchers", i, k, "Voucher", 10) for i, k in enumerate(keys)]
+    r = row(row=0, step=10, blinds_beaten=15, ante=6, dollars=40, shelf=shelf)
+    g = game([r], [{"sort_id": o["sort_id"], "fate": "left_at_exit", "key": o["key"]} for o in shelf],
+             end_cell="A6_Big", deal=deal)
+    if not state:
+        del g["states"][0]
+    return g
+
+
+def test_k11_list_share_is_a_subset_of_one_unrestricted_voucher_walk():
+    """A2 item 6: one unrestricted voucher walk with K11's tests; its first-anchor exposure is attributed to the
+    voucher it selects there (ties by displayed area order), so the L_V share has a common anchor, weights and horizon
+    and never exceeds 1. An unresolved voucher identity gives bounds. The frozen K11 ceiling is reported apart."""
+    off_first = _voucher_game(1, ["v_hieroglyph", "v_grabber"])       # the walk selects the off-list voucher (slot 0)
+    on_list = _voucher_game(2, ["v_grabber"])
+    labels = {(1, d): {"a8_boss_arrival": "0", "in_500": "1", "hash_rank": str(d)} for d in (1, 2, 3)}
+    acc = R.Acceptance({(1, 1): 500.0, (1, 2): 500.0}, {}, True, 2, labels, prefix_deals=(1, 2))
+    est = R.phase1_estimates([off_first, on_list], acc, conv_all(), labels)
+    sh = est["k11_list_share"]["mid"]["emax_horizon"]
+    assert sh["lower"] == sh["upper"] == pytest.approx(0.5)
+    assert est["K11"]["mid"]["emax_horizon"]["lower"]["estimate"] == \
+        pytest.approx(2 * est["K11_any"]["mid"]["emax_horizon"]["lower"]["estimate"] * sh["lower"])
+    unknown = _voucher_game(3, ["v_hieroglyph", "v_grabber"], state=False)   # either voucher could be selected
+    acc3 = R.Acceptance({(1, 1): 1000 / 3, (1, 2): 1000 / 3, (1, 3): 1000 / 3}, {}, True, 3, labels,
+                        prefix_deals=(1, 2, 3))
+    sh3 = R.phase1_estimates([off_first, on_list, unknown], acc3, conv_all(), labels)["k11_list_share"]["mid"]
+    assert sh3["emax_all"]["lower"] == pytest.approx(1 / 3) and sh3["emax_all"]["upper"] == pytest.approx(2 / 3)
+
+
+# ------------------------------------------------------------------------------------------------ fix D: A2 item 3
+def _labels3():
+    """Two arrivals on deal 9 (outside the 500) and deal 1, and three 500-deals in hash order 1, 2, 3."""
+    lab = lambda arr, d, rank, end="A6_Big": {"won": "0", "end_cell": end, "in_500": "1" if rank else "0",  # noqa
+                                              "a8_boss_arrival": arr, "hash_rank": str(rank) if rank else "",
+                                              "design_weight": "1" if arr == "1" else "2"}
+    return {(1, 9): lab("1", 9, None, "A8_Boss"), (1, 1): lab("1", 1, 1, "A8_Boss"), (2, 1): lab("0", 1, 1),
+            (1, 2): lab("0", 2, 2), (2, 2): lab("0", 2, 2), (1, 3): lab("0", 3, 3)}
+
+
+def test_rule_acceptance_from_per_game_coverage_with_the_archive_prefix_and_ledger():
+    """A2 item 3, first paragraph: a rule's prefix is the longest complete-deal prefix whose games pass every one of
+    its fields; the archive-checked prefix k' needs only acceptance; a non-arrival blocked on a rule field is reported
+    in the coverage ledger with its design weight and failed fields, not added to the prefix weights."""
+    labels = _labels3()
+    cov = {k: dict(ALL_PASS) for k in labels}
+    cov[(2, 2)]["packs"] = False                           # a pack-field failure on deal 2
+    k1 = R.rule_acceptance("K1", cov, labels)               # K1 does not read packs
+    assert (k1.k, k1.prefix_deals, k1.archive.k) == (3, (1, 2, 3), 3) and k1.ledger == {}
+    k3 = R.rule_acceptance("K3", cov, labels)
+    assert (k3.k, k3.prefix_deals) == (1, (1,)) and not k3.withheld()
+    assert k3.weights == {(1, 9): 1.0, (1, 1): 1.0, (2, 1): 1000.0}
+    assert (k3.archive.k, k3.archive.deals) == (3, (1, 2, 3))
+    assert k3.archive.weights == {(1, 9): 1.0, (1, 1): 1.0, **{k: 1000 / 3 for k in [(2, 1), (1, 2), (1, 3)]}}
+    assert k3.archive.blocked == {(2, 2): labels[(2, 2)]}
+    assert k3.ledger == {(2, 2): {"design_weight": 2.0, "fields": ["packs"], "label": labels[(2, 2)]}}
+    del cov[(1, 3)]                                         # deal 3 not accepted: the archive prefix stops at 2
+    assert R.rule_acceptance("K3", cov, labels).archive.k == 2
+    cov[(1, 9)]["masks"] = False                            # a census arrival blocked: census incomplete, gate withheld
+    k12 = R.rule_acceptance("K12", cov, labels)
+    assert k12.withheld() == "census incomplete" and k12.blocked == {(1, 9): (1.0, labels[(1, 9)])}
+
+
+def test_decisions_are_three_valued():
+    base = {"window": "mid", "copies": {"lower": [1, 2, 3], "upper": [1, 2, 3]}, "deals": {"lower": 12, "upper": 12},
+            "emax_horizon": {"lower": 0.5, "upper": 0.6}, "emax_all": {"lower": 1.0, "upper": 1.0},
+            "w1": {"lower": 0.0, "upper": 0.0}}
+    assert R.decisions(base) == {"failed": False, "gate": True, "roster": True}
+    assert R.decisions({**base, "w1": {"lower": 0.0, "upper": 0.3}})["roster"] is None
+    assert R.decisions({**base, "w1": {"lower": 0.3, "upper": 0.3}})["roster"] is False
+    assert R.decisions({**base, "emax_horizon": {"lower": 0.1, "upper": 0.6}}) == \
+        {"failed": False, "gate": None, "roster": None}
+    assert R.decisions({**base, "emax_horizon": {"lower": 0.1, "upper": 0.2}})["gate"] is False
+    assert R.decisions({**base, "emax_all": {"lower": 0.1, "upper": 0.2}})["failed"] is True
+    assert R.decisions({**base, "window": "early", "emax_all": {"lower": 0, "upper": 0.1}}) == \
+        {"failed": True, "gate": None, "roster": None}
+
+
+def test_a_decision_coverage_could_change_is_withheld_as_incomplete_coverage():
+    """A2 item 3, second paragraph: each decision (gate, failed, roster) is recomputed in the lower and upper
+    scenarios; a determinate base decision that changes or becomes indeterminate is withheld with reason "incomplete
+    coverage" (never "unvalidated horizon"), the early row included."""
+    base = {"window": "mid", "copies": {"lower": [1, 2, 3], "upper": [1, 2, 3]}, "deals": {"lower": 12, "upper": 12},
+            "emax_horizon": {"lower": 0.5, "upper": 0.6}, "emax_all": {"lower": 1.0, "upper": 1.0},
+            "w1": {"lower": 0.0, "upper": 0.0}}
+    same = {"lower": base, "upper": base}
+    assert R.status(base, "", same)["status"] == "phase1_pass"
+    low = {**base, "emax_horizon": {"lower": 0.3, "upper": 0.6}}
+    st = R.status(base, "", {"lower": low, "upper": base})
+    assert (st["status"], st["gate"], st["reason"]) == ("unresolved", None, "incomplete coverage")
+    assert st["coverage_test"]["gate"] == {"base": True, "lower": None, "upper": True, "withheld": True}
+    dead = {**base, "emax_horizon": {"lower": 0.0, "upper": 0.0}, "emax_all": {"lower": 0.0, "upper": 0.0}}
+    up = {**dead, "emax_all": {"lower": 0.0, "upper": 0.5}}
+    assert R.status(dead, "", {"lower": dead, "upper": dead})["status"] == "failed"
+    st = R.status(dead, "", {"lower": dead, "upper": up})
+    assert (st["status"], st["reason"]) == ("unresolved", "incomplete coverage")
+    early = {**dead, "window": "early"}
+    assert R.status(early, "", {"lower": early, "upper": {**up, "window": "early"}})["reason"] == "incomplete coverage"
+    assert R.status({**early, "emax_all": {"lower": 0, "upper": 0.5}})["reason"] == "unvalidated horizon"
+
+
+def test_phase1_table_runs_the_coverage_test_on_the_archive_prefix():
+    """A2 item 3 end to end on the rules side: no exposure on the field-checked prefix (k = 1) would fail K3, but a
+    non-arrival blocked on `packs` in deal 2 could appear with a reachable loss: in the upper scenario (k' = 3) the
+    all-later ceiling clears the floor, so `failed` is withheld; the lower scenario alone would keep it."""
+    labels = _labels3()
+    cov = {k: dict(ALL_PASS) for k in labels}
+    cov[(2, 2)]["packs"] = False
+    games = [game([], [], end_cell=labels[k]["end_cell"], copy_=k[0], deal=k[1]) for k in labels]   # K1 reads (2, 2)
+    for g in games:
+        g["label"] = labels[(g["copy"], g["deal"])]
+    acc = R.rule_acceptance("K3", cov, labels)
+    t = {c["rule"]: c for c in R.phase1_table(games, lambda r: R.rule_acceptance(r, cov, labels), conv_all())}
+    mid = t["K3"]["windows"][0]
+    assert mid["emax_all"]["upper"] == 0 and (mid["status"], mid["reason"]) == ("unresolved", "incomplete coverage")
+    assert mid["coverage_test"]["failed"] == {"base": True, "lower": True, "upper": False, "withheld": True}
+    assert mid["scenarios"]["upper"]["emax_all"]["upper"] > R.FLOOR and mid["prefix"] == {"k": 1, "archive_k": 3}
+    assert t["K1"]["windows"][0]["status"] == "failed"     # K1 reads no pack field: nothing blocked
+    assert acc.ledger and t["K3"]["coverage_ledger"] == [{"copy": 2, "deal": 2, "design_weight": 2.0,
+                                                          "fields": ["packs"], "end_cell": "A6_Big", "won": "0"}]
