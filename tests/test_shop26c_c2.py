@@ -329,3 +329,34 @@ def test_each_receipt_belongs_to_its_own_stage(tmp_path):
         sc.check_manifest(doc, [c1], ["AO1C"], models, tmp_path, amendment())
     with pytest.raises(SystemExit, match="needs exactly"):
         sc.check_manifest(dict(doc, receipt="0" * 64), [c1], ["AO1C"], models, tmp_path)
+
+
+# ------------------------------------------------------------------------------------------------ Sol code review r3 finding 5
+@pytest.mark.parametrize("run,k", [("shop26c2p1", 1), ("shop26c2o5", 3), ("shop26c2ot3", 2)])
+def test_sol_r3_f5_a_full_budget_c2_lane_needs_its_family_receipt(lane, run, k):
+    """Sol's probe: a full-budget C2 slot's DRY command returned the trainer invocation with no eligibility or family
+    receipt. A full-budget seed-slot lane now refuses to start, DRY included, without the receipt that schedules it."""
+    env = {"KK_OUT": str(lane.kk)} if "c2ot" in run else {}
+    for dry in ("1", "<unset>"):
+        r = lane.run(run, k, DRY=dry, **env)
+        assert r.returncode == 2 and "receipt" in r.stdout + r.stderr and "next train" not in r.stdout, r.stdout
+    assert not lane.trainer_calls() and not (lane.runs / f"{run}_s{k}").exists()
+
+
+SOL_PROBES = {   # (the amendment Sol admitted, the deals the copy played)
+    "unapproved, both screens failed": (dict(approved=False, screens={"overlap": "fail", "precision": "fail"}),
+                                        LISTS["s1"]),
+    "parent lists only": (dict(lists={s: [x for x in v if x < 939000] for s, v in LISTS.items()}),
+                          [x for x in LISTS["s1"] if x < 939000]),
+    "ordinary block only": (dict(lists={"s1": [939000], "s2": [939001], "s3": [939999]}), [939000]),
+}
+
+
+@pytest.mark.parametrize("probe", SOL_PROBES)
+def test_sol_r3_f5_admission_refuses_sols_amendments(tmp_path, probe):
+    """Sol's probes at evaluation admission: an amendment marked unapproved with both screens failed, and schedules
+    holding only the parent-selected lists or only the ordinary block, were admitted."""
+    edit, deals = SOL_PROBES[probe]
+    a = fake_copy(tmp_path, "shop26c2ot3", 1)
+    with pytest.raises(SystemExit):
+        admit(tmp_path, "C2", [a], {a: deals}, amendment(**edit))
