@@ -1,0 +1,40 @@
+rule	window	status	reason	gate	roster	emax_horizon_lower	emax_horizon_upper	emax_all_lower	emax_all_upper	deals_lower	deals_upper	copies_lower	copies_upper	w1_lower	w1_upper	recurrence_certain	k	blocked_weight	census_complete
+K1	mid	unresolved	winner risk (outside the horizon)	True	False	0.7111	0.7111	3.8633	3.8633	282	282	3	3	0.8333	0.8333	107	500	0.0	True
+K1	late	phase1_pass		True	True	2.6466	2.6466	2.6466	2.6466	101	101	3	3	0.0	0.0	12	500	0.0	True
+K1	early	unresolved	unvalidated horizon			0.036	0.036	1.4545	1.4545	141	141	3	3	0.5	0.5	9	500	0.0	True
+K2	mid	unresolved	winner risk (outside the horizon)	True	False	0.8103	0.8103	12.1008	12.1008	584	584	3	3	3.5	3.5	1372	500	0.0	True
+K2	late	phase1_pass		True	True	9.7656	9.7656	9.7656	9.7656	345	345	3	3	0.0	0.0	427	500	0.0	True
+K2	early	unresolved	unvalidated horizon			0.1545	0.1545	12.0088	12.0088	586	586	3	3	3.4333	3.4333	1366	500	0.0	True
+K3	mid	failed	all-later E_max below the floor	False		0.0141	0.0141	0.0673	0.0673	11	11	2	2	0.0	0.0	3	500	0.0	True
+K3	late	failed	all-later E_max below the floor	False		0.0091	0.0091	0.0091	0.0091	1	1	1	1	0.0	0.0	0	500	0.0	True
+K3	early	failed	all-later E_max below the floor	False		0.0039	0.0039	0.1463	0.1463	16	16	2	2	0.0333	0.0333	1	500	0.0	True
+K4	mid	unresolved	winner risk (outside the horizon)	True	False	1.0399	1.0399	11.9422	11.9422	581	581	3	3	3.2667	3.2667	1227	500	0.0	True
+K4	late	phase1_pass		True	True	8.7729	8.7729	8.7729	8.7729	306	306	3	3	0.0	0.0	324	500	0.0	True
+K4	early	unresolved	unvalidated horizon			0.1323	0.1323	8.9035	8.9035	480	480	3	3	2.6333	2.6333	629	500	0.0	True
+K5	mid	unresolved	winner risk (outside the horizon)	True	False	0.8247	0.8247	12.1575	12.1575	584	584	3	3	3.4667	3.4667	1349	500	0.0	True
+K5	late	phase1_pass		True	True	9.5261	9.5261	9.5261	9.5261	336	336	3	3	0.0	0.0	439	500	0.0	True
+K5	early	unresolved	unvalidated horizon			0.156	0.156	11.9834	11.9834	589	589	3	3	3.4	3.4	1403	500	0.0	True
+K6	mid	failed	all-later E_max below the floor	False		0.0148	0.0148	0.0185	0.0185	6	6	2	2	0.0	0.0	0	500	0.0	True
+K6	late	failed	all-later E_max below the floor	False		0.1	0.1	0.1	0.1	3	3	2	2	0.0	0.0	0	500	0.0	True
+K6	early	failed	all-later E_max below the floor	False		0.005	0.005	0.0083	0.0083	6	6	3	3	0.0	0.0	1	500	0.0	True
+K7	mid	unresolved	winner risk (outside the horizon)	True	False	0.8589	0.8589	12.1885	12.1885	585	585	3	3	3.5	3.5	1376	500	0.0	True
+K7	late	phase1_pass		True	True	9.8394	9.8394	9.8394	9.8394	342	342	3	3	0.0	0.0	415	500	0.0	True
+K7	early	unresolved	unvalidated horizon			0.1564	0.1564	12.0559	12.0559	588	588	3	3	3.4667	3.4667	1418	500	0.0	True
+K8	mid	failed	all-later E_max below the floor	False		0.0266	0.0266	0.0288	0.0288	6	6	2	2	0.0	0.0	0	500	0.0	True
+K8	late	failed	all-later E_max below the floor	False		0.0	0.0	0.0	0.0	0	0	0	0	0.0	0.0	0	500	0.0	True
+K8	early	failed	all-later E_max below the floor	False		0.0012	0.0012	0.0381	0.0381	4	4	1	1	0.0333	0.0333	0	500	0.0	True
+K9	mid	unresolved	winner risk (outside the horizon)	True	False	0.8784	0.8784	5.8426	5.8426	287	287	3	3	2.1	2.1	155	500	0.0	True
+K9	late	phase1_pass		True	True	3.1122	3.1122	3.1122	3.1122	112	112	3	3	0.0	0.0	28	500	0.0	True
+K9	early	unresolved	unvalidated horizon			0.0791	0.0791	4.9501	4.9501	252	252	3	3	1.4667	1.4667	132	500	0.0	True
+K10	mid	failed	all-later E_max below the floor	False		0.0	0.0	0.0091	0.0091	1	1	1	1	0.0	0.0	0	500	0.0	True
+K10	late	failed	all-later E_max below the floor	False		0.0183	0.0183	0.0183	0.0183	2	2	1	1	0.0	0.0	0	500	0.0	True
+K10	early	failed	all-later E_max below the floor	False		0.0	0.0	0.0072	0.0072	2	2	1	1	0.0	0.0	0	500	0.0	True
+K11	mid	unresolved	winner risk (outside the horizon)	True	False	0.9803	0.9803	11.8197	11.8197	563	563	3	3	3.4	3.4	1323	500	0.0	True
+K11	late	phase1_pass		True	True	9.3121	9.3121	9.3121	9.3121	330	330	3	3	0.0	0.0	529	500	0.0	True
+K11	early	unresolved	unvalidated horizon			0.0586	0.0586	5.6263	5.6263	336	336	3	3	1.5667	1.5667	288	500	0.0	True
+K12	mid	unresolved	winner risk (outside the horizon)	True	False	0.3719	0.3719	1.6327	1.6327	187	187	3	3	0.2667	0.2667	102	500	0.0	True
+K12	late	phase1_pass		True	True	0.4011	0.4011	0.4011	0.4011	29	29	3	3	0.0	0.0	7	500	0.0	True
+K12	early	unresolved	unvalidated horizon			0.0671	0.0671	3.8765	3.8765	332	332	3	3	1.2	1.2	112	500	0.0	True
+K13	mid	failed	all-later E_max below the floor	False		0.0	0.0	0.0	0.0	0	0	0	0	0.0	0.0	0	500	0.0	True
+K13	late	failed	all-later E_max below the floor	False		0.0	0.0	0.0	0.0	0	0	0	0	0.0	0.0	0	500	0.0	True
+K13	early	failed	all-later E_max below the floor	False		0.0	0.0	0.0	0.0	0	0	0	0	0.0	0.0	0	500	0.0	True
