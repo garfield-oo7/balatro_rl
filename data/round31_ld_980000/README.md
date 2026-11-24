@@ -24,7 +24,7 @@ by Round 29 and Round 30, so every number here is descriptive.
 | `a8_boss_ld_actions` | LD actions at the Ante 8 Boss (a game saved earlier can reach it too) |
 | `world_end_*`, `ld_end_*` | the ante, slot and key of the blind each game ended in |
 
-**Zero fill.** Every one of the 3,000 pairs not listed here is a difference of 0 by design (plan section 4, pairing).
+**Zero fill.** Each of the 1,695 pairs (of the 3,000) not listed here is a difference of 0 by design (plan section 4, pairing).
 The deal-level blinds difference is the mean over the 1,000 deals of the per-deal mean of the three copies.
 
 **Check.** Before it writes the CSV, `round31_closeout.py` recomputes from these rows each copy's games, saves, blinds

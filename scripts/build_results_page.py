@@ -237,8 +237,8 @@ def round31_table() -> str:
             'so it cannot cost a blind; the question was how often digging for new cards saves the blind. Rarely: 9 saves '
             'in 1,245 games, none at the Ante 8 Boss, and no extra win. A fresh test able to see a gain this small would '
             'need about 25 Mac hours (limit 16) and the go rule also needed 9 net wins, so LD is not adopted and '
-            'LHF2RR78AOa4 stays the baseline. At the Ante 8 Boss the best last hand was worth at most about a quarter of the '
-            'chips still needed (median), so the gap is in the deck the shop built, not in the last hand. Next: a facts pass '
+            'LHF2RR78AOa4 stays the baseline. At the Ante 8 Boss, in the median game, the best last hand could score at most '
+            'about a quarter of the chips still needed, so the gap is in the deck the shop built, not in the last hand. Next: a facts pass '
             'on shop records.</p>')
 
 

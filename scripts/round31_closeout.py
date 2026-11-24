@@ -103,6 +103,27 @@ def deal_blinds(rows: list[dict]) -> dict:
     return {"mean": statistics.fmean(xs), "sd": statistics.stdev(xs), "deals": len(xs)}
 
 
+def go_sensitivities(rows: list[dict], check: dict) -> dict:
+    """Two post-hoc readings of gate (a) the Opus verdict seat gave (not part of the frozen rule): the measured elapsed
+    factor in place of the frozen 1.42, and the largest single deal gain removed. Same formula and inputs as
+    round31/facts/go_rule.py (plan section 5)."""
+    import math
+    g = check["readouts"]["by_group"]
+    scr_a = g["hidden_only"]["active_seconds"] + g["none"]["active_seconds"]
+    c = 103.01 * scr_a / (g["hidden_only"]["archived_seconds"] + g["none"]["archived_seconds"])
+    t = (sum(g[k]["active_seconds"] for k in ("copy1", "copy2", "copy3")) - scr_a) / sum(
+        g[k]["games"] for k in g if k.startswith("a"))
+
+    def H(d: dict, f: float) -> dict:
+        N = math.ceil((2.8 * d["sd"] / d["mean"]) ** 2)
+        return {"N": N, "H": 1.10 * (N / 1000) * (3000 * c + 1245 * t) * f / 43200, "mean": d["mean"], "sd": d["sd"]}
+    big = max({r["deal"] for r in rows}, key=lambda d: sum(r["blinds_diff"] for r in rows if r["deal"] == d))
+    return {"frozen_f_1.42": H(deal_blinds(rows), 1.42),
+            "measured_f": {**H(deal_blinds(rows), check["readouts"]["elapsed_factor"]),
+                           "f": check["readouts"]["elapsed_factor"]},
+            "without_largest_deal": {**H(deal_blinds([r for r in rows if r["deal"] != big]), 1.42), "deal": big}}
+
+
 def facts(rows: list[dict], games: dict, W: dict, cls: dict) -> dict:
     trig = [r for r in rows if r["kind"] == "trigger"]
     saves = [r for r in trig if r["saved"]]
@@ -191,6 +212,7 @@ def main(argv=None) -> int:
         wr.writeheader()
         wr.writerows(rows)
     out = facts(rows, games, W, cls)
+    out["go_rule_post_hoc"] = go_sensitivities(rows, check)
     a.facts.parent.mkdir(parents=True, exist_ok=True)
     a.facts.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps({k: out[k] for k in ("pairs", "saves", "blinds_gained", "wins_gained", "deal_blinds")}))
