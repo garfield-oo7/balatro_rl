@@ -59,6 +59,14 @@ minutes, `verify` 13 seconds. Raw figures: `trial/du.txt`, `gz_sizes.tsv.gz`.
 
 ## Proof the numbers do not change (trial on this branch, then rolled back)
 
+Which commit each piece was taken at: the Linux trial (conversion, verify, the 91-file comparisons, readers before
+and after, results page, first smoke, rollback) at `aa6f2a23c`. Review fixes followed (`3151b8754`, `438e01e6c`:
+`_write_csv` now always writes gzip, `rollback` also unstages, `disk_report`, guard checks), so at the final head
+`438e01e6c` these were rerun: the smoke (`trial/smoke_record_output_final.txt`, same 10 games and blinds), the
+recorder and guard tests (76 passed), the readers on the plain tree (byte-identical to `trial/readers_before/`), and
+the 91 files on the Mac (`trial/junit_mac_final.xml.gz`: 0 changed against the old code). `convert`, `verify` and the
+readers' code paths did not change after the trial.
+
 - **Tests**, 91 files (`trial/test_files_91.txt`: the 51 that read `data/` or recorder output, plus every test file
   importing a changed script), compared per test including skip reasons (`trial/junit_compare.py`,
   `trial/junit_comparisons.txt`):
