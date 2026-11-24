@@ -1,0 +1,5551 @@
+{
+ "readout": {
+  "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s3/ckpt/ppo_6506272_steps.zip",
+  "model_sha256": "ead8fe3e1517b724125caeef9188532ba08c43dbaf30aca879ae3f2c832e8bb2",
+  "lineage": "s3",
+  "bound": {
+   "completed_updates": 195,
+   "num_timesteps": 6506272,
+   "n_updates": 26390,
+   "anchor": 6006272,
+   "rollout": 2560,
+   "source": "sidecar"
+  },
+  "bank": {
+   "listing": "27c9887a97fa7bea5a414aef35632fe011afe3f1c76a9bc533407e6f699afc80",
+   "fit": "1e30f81ce729f756cf684e16ba49a799e64392e44664e5c5f97fb01ec6dfe4c4",
+   "probe": "9d7c85f185bc87b3f33a9be17cc4a4123e788d00cf01f378a2f55de66970da19"
+  },
+  "saved_state_check": {
+   "labels": 90,
+   "sale_paths": 43,
+   "ok": true
+  },
+  "summary": {
+   "blueprint_sale_full": {
+    "n": 28,
+    "median": 0.03366998919414721,
+    "median_log10": -1.47324691814975
+   },
+   "blueprint_direct": {
+    "n": 4,
+    "median": 0.5987962782382965,
+    "median_log10": -0.23590848140300794
+   },
+   "blueprint_sale_free": {
+    "n": 2,
+    "median": 0.0004130690646545634,
+    "median_log10": -5.507477661522609
+   },
+   "brainstorm": {
+    "n": 13,
+    "median": 0.2164619520170632,
+    "median_log10": -0.6646184294777473
+   }
+  },
+  "paths": [
+   {
+    "deal": 925506,
+    "copier": "j_brainstorm",
+    "type": "sale_full",
+    "group": "brainstorm",
+    "steps": [
+     0.37276360392570496,
+     0.9608237147331238
+    ],
+    "p": 0.3581601106412027
+   },
+   {
+    "deal": 925508,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.7543248534202576,
+     0.9924185276031494
+    ],
+    "p": 0.7486059603657935
+   },
+   {
+    "deal": 925554,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.7087662816047668,
+     0.049760185182094574
+    ],
+    "p": 0.03526834142347779
+   },
+   {
+    "deal": 925564,
+    "copier": "j_brainstorm",
+    "type": "sale_full",
+    "group": "brainstorm",
+    "steps": [
+     0.47994810342788696,
+     0.9998807907104492
+    ],
+    "p": 0.4798908891554561
+   },
+   {
+    "deal": 925683,
+    "copier": "j_brainstorm",
+    "type": "sale_full",
+    "group": "brainstorm",
+    "steps": [
+     0.9205703735351562,
+     0.9994352459907532
+    ],
+    "p": 0.9200504777259084
+   },
+   {
+    "deal": 925774,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.3720341920852661,
+     0.9496938586235046
+    ],
+    "p": 0.3533185874213345
+   },
+   {
+    "deal": 925834,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.11290986835956573,
+     0.6152374744415283
+    ],
+    "p": 0.06946638224906465
+   },
+   {
+    "deal": 925858,
+    "copier": "j_brainstorm",
+    "type": "sale_full",
+    "group": "brainstorm",
+    "steps": [
+     0.025030329823493958,
+     0.9984429478645325
+    ],
+    "p": 0.02499135629499083
+   },
+   {
+    "deal": 925921,
+    "copier": "j_brainstorm",
+    "type": "sale_full",
+    "group": "brainstorm",
+    "steps": [
+     0.21646788716316223,
+     0.9999725818634033
+    ],
+    "p": 0.2164619520170632
+   },
+   {
+    "deal": 925937,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.3276142179965973,
+     0.9735298752784729
+    ],
+    "p": 0.3189422287856818
+   },
+   {
+    "deal": 925989,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.0010996181517839432,
+     0.33537206053733826
+    ],
+    "p": 0.0003687812053680406
+   },
+   {
+    "deal": 926010,
+    "copier": "j_brainstorm",
+    "type": "sale_full",
+    "group": "brainstorm",
+    "steps": [
+     0.2493894398212433,
+     0.9538401365280151
+    ],
+    "p": 0.2378776573277399
+   },
+   {
+    "deal": 926070,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.00010712444054661319,
+     0.3162536919116974
+    ],
+    "p": 3.387849981684155e-05
+   },
+   {
+    "deal": 926116,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.7426015734672546,
+     0.20514139533042908
+    ],
+    "p": 0.15233832295564476
+   },
+   {
+    "deal": 926129,
+    "copier": "j_blueprint",
+    "type": "direct",
+    "group": "blueprint_direct",
+    "steps": [
+     0.8980931639671326
+    ],
+    "p": 0.8980931639671326
+   },
+   {
+    "deal": 926142,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.062469854950904846,
+     0.41789254546165466
+    ],
+    "p": 0.026105686700053976
+   },
+   {
+    "deal": 926164,
+    "copier": "j_brainstorm",
+    "type": "sale_full",
+    "group": "brainstorm",
+    "steps": [
+     0.8957378268241882,
+     0.9389070868492126
+    ],
+    "p": 0.8410145935641431
+   },
+   {
+    "deal": 926190,
+    "copier": "j_brainstorm",
+    "type": "sale_full",
+    "group": "brainstorm",
+    "steps": [
+     0.09262123703956604,
+     0.04955786094069481
+    ],
+    "p": 0.004590110385361945
+   },
+   {
+    "deal": 926193,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.18257731199264526,
+     0.9975704550743103
+    ],
+    "p": 0.18213373221074747
+   },
+   {
+    "deal": 926222,
+    "copier": "j_blueprint",
+    "type": "sale_free",
+    "group": "blueprint_sale_free",
+    "steps": [
+     2.3662209969188552e-08,
+     0.49424564838409424
+    ],
+    "p": 1.1694944308422175e-08
+   },
+   {
+    "deal": 926239,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.0256353747099638,
+     0.3247915208339691
+    ],
+    "p": 0.008326152339197812
+   },
+   {
+    "deal": 926265,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.9778859615325928,
+     0.9993457198143005
+    ],
+    "p": 0.9772461501240883
+   },
+   {
+    "deal": 926270,
+    "copier": "j_brainstorm",
+    "type": "sale_full",
+    "group": "brainstorm",
+    "steps": [
+     0.054038722068071365,
+     0.0009909572545439005
+    ],
+    "p": 5.355006365963689e-05
+   },
+   {
+    "deal": 926274,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.06406094133853912,
+     0.9908099174499512
+    ],
+    "p": 0.06347221599940411
+   },
+   {
+    "deal": 926284,
+    "copier": "j_brainstorm",
+    "type": "sale_full",
+    "group": "brainstorm",
+    "steps": [
+     0.09315235167741776,
+     0.202580988407135
+    ],
+    "p": 0.01887089547526033
+   },
+   {
+    "deal": 926285,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.005062745418399572,
+     0.8760226368904114
+    ],
+    "p": 0.004435079591331242
+   },
+   {
+    "deal": 926377,
+    "copier": "j_blueprint",
+    "type": "direct",
+    "group": "blueprint_direct",
+    "steps": [
+     0.7441492676734924
+    ],
+    "p": 0.7441492676734924
+   },
+   {
+    "deal": 926429,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.06761185824871063,
+     0.4743492901325226
+    ],
+    "p": 0.03207163696481663
+   },
+   {
+    "deal": 926473,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.9907688498497009,
+     0.032123297452926636
+    ],
+    "p": 0.03182676247081595
+   },
+   {
+    "deal": 926505,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.8947719931602478,
+     0.6119191646575928
+    ],
+    "p": 0.5475281306136282
+   },
+   {
+    "deal": 926512,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.6413674354553223,
+     0.9231613874435425
+    ],
+    "p": 0.592085651576042
+   },
+   {
+    "deal": 926522,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.20250672101974487,
+     0.7824113368988037
+    ],
+    "p": 0.15844355432405166
+   },
+   {
+    "deal": 926567,
+    "copier": "j_brainstorm",
+    "type": "sale_free",
+    "group": "brainstorm",
+    "steps": [
+     0.009799676947295666,
+     0.9989653825759888
+    ],
+    "p": 0.009789538030776312
+   },
+   {
+    "deal": 926614,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.004074904136359692,
+     0.8741432428359985
+    ],
+    "p": 0.003562049916003285
+   },
+   {
+    "deal": 926629,
+    "copier": "j_blueprint",
+    "type": "sale_free",
+    "group": "blueprint_sale_free",
+    "steps": [
+     0.002087072702124715,
+     0.3958302140235901
+    ],
+    "p": 0.0008261264343648184
+   },
+   {
+    "deal": 926686,
+    "copier": "j_blueprint",
+    "type": "direct",
+    "group": "blueprint_direct",
+    "steps": [
+     0.4021882712841034
+    ],
+    "p": 0.4021882712841034
+   },
+   {
+    "deal": 926707,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.19501066207885742,
+     0.0024543574545532465
+    ],
+    "p": 0.0004786258721906078
+   },
+   {
+    "deal": 926718,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.0012194293085485697,
+     0.00890387874096632
+    ],
+    "p": 1.0857650696496869e-05
+   },
+   {
+    "deal": 926723,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.013705968856811523,
+     0.436856746673584
+    ],
+    "p": 0.005987544964796143
+   },
+   {
+    "deal": 926795,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.14967535436153412,
+     0.19014862179756165
+    ],
+    "p": 0.02846056234890737
+   },
+   {
+    "deal": 926803,
+    "copier": "j_brainstorm",
+    "type": "sale_full",
+    "group": "brainstorm",
+    "steps": [
+     0.8021783232688904,
+     0.997868537902832
+    ],
+    "p": 0.800468510577673
+   },
+   {
+    "deal": 926837,
+    "copier": "j_blueprint",
+    "type": "direct",
+    "group": "blueprint_direct",
+    "steps": [
+     0.4534432888031006
+    ],
+    "p": 0.4534432888031006
+   },
+   {
+    "deal": 926853,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.0003965838404837996,
+     0.8366357684135437
+    ],
+    "p": 0.0003317962261235579
+   },
+   {
+    "deal": 926857,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.6349976658821106,
+     0.32627516984939575
+    ],
+    "p": 0.2071839712896555
+   },
+   {
+    "deal": 926860,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.5668275356292725,
+     0.16071824729442596
+    ],
+    "p": 0.09109952804455546
+   },
+   {
+    "deal": 926914,
+    "copier": "j_brainstorm",
+    "type": "sale_full",
+    "group": "brainstorm",
+    "steps": [
+     0.09414426982402802,
+     0.9043850302696228
+    ],
+    "p": 0.08514266831451511
+   },
+   {
+    "deal": 926921,
+    "copier": "j_blueprint",
+    "type": "sale_full",
+    "group": "blueprint_sale_full",
+    "steps": [
+     0.00034936892916448414,
+     0.9728386998176575
+    ],
+    "p": 0.000339879614805064
+   }
+  ],
+  "beside_check": {
+   "excluded_labels": {
+    "labels": 61,
+    "sale_paths": 27,
+    "ok": true
+   },
+   "alternate_sales": {
+    "states": 90,
+    "alt_rebuilds": 424,
+    "reach_buy": 417,
+    "not_reached": {
+     "board_full": 2,
+     "unfunded": 5
+    },
+    "ok": true
+   },
+   "weak_boards_sha256": "8831a7e29c3527b5b5ac523d1fa22649daaf4bd1f60f159a860d357929af1874"
+  },
+  "beside": {
+   "summary": {
+    "probe brainstorm_sale_full": {
+     "n": 12,
+     "no_route": 0,
+     "median_p_acquire": 0.889158887641051,
+     "median_log10_p_acquire": -0.0511416150753219,
+     "median_p_direct": 0.0,
+     "median_p_path": 0.22716980467240155,
+     "median_log10_p_path": -0.6441323883292165
+    },
+    "probe blueprint_sale_full": {
+     "n": 28,
+     "no_route": 0,
+     "median_p_acquire": 0.21179099835137616,
+     "median_log10_p_acquire": -0.6740940253670025,
+     "median_p_direct": 0.0,
+     "median_p_path": 0.03366998919414721,
+     "median_log10_p_path": -1.47324691814975
+    },
+    "probe blueprint_direct": {
+     "n": 4,
+     "no_route": 0,
+     "median_p_acquire": 0.5989579129835217,
+     "median_log10_p_acquire": -0.23575368174307834,
+     "median_p_direct": 0.5987955923483883,
+     "median_p_path": 0.5987962782382965,
+     "median_log10_p_path": -0.23590848140300794
+    },
+    "probe blueprint_sale_free": {
+     "n": 2,
+     "no_route": 0,
+     "median_p_acquire": 0.00041309536616206057,
+     "median_log10_p_acquire": -5.5071804852834845,
+     "median_p_direct": 0.0,
+     "median_p_path": 0.0004130690646545634,
+     "median_log10_p_path": -5.507477661522609
+    },
+    "probe brainstorm_sale_free": {
+     "n": 1,
+     "no_route": 0,
+     "median_p_acquire": 0.024831905451404644,
+     "median_log10_p_acquire": -1.604989954014504,
+     "median_p_direct": 0.0,
+     "median_p_path": 0.009789538030776312,
+     "median_log10_p_path": -2.0092378021109045
+    },
+    "AO1-blind blueprint_sale_free": {
+     "n": 1,
+     "no_route": 0,
+     "median_p_acquire": 3.931665862096048e-08,
+     "median_log10_p_acquire": -7.405423398371457,
+     "median_p_direct": 0.0,
+     "median_p_path": 3.9316898087476356e-08,
+     "median_log10_p_path": -7.40542075321611
+    },
+    "AO1-blind blueprint_sale_full": {
+     "n": 2,
+     "no_route": 0,
+     "median_p_acquire": 0.26163144541760686,
+     "median_log10_p_acquire": -0.7994087016516174,
+     "median_p_direct": 0.0,
+     "median_p_path": 0.0159146332298562,
+     "median_log10_p_path": -1.9239539549387996
+    },
+    "AO1-other-target blueprint_direct": {
+     "n": 5,
+     "no_route": 0,
+     "median_p_acquire": 0.8425176578718956,
+     "median_log10_p_acquire": -0.07442098821809129,
+     "median_p_direct": 0.8285975484610751,
+     "median_p_path": 0.8285973072052002,
+     "median_log10_p_path": -0.08165648241573949
+    },
+    "AO1-other-target blueprint_sale_full": {
+     "n": 5,
+     "no_route": 0,
+     "median_p_acquire": 0.4671714114196726,
+     "median_log10_p_acquire": -0.33052374175731913,
+     "median_p_direct": 0.0,
+     "median_p_path": 0.377287058734332,
+     "median_log10_p_path": -0.4233280912120928
+    },
+    "AO1-other-target brainstorm_sale_full": {
+     "n": 9,
+     "no_route": 0,
+     "median_p_acquire": 0.967037380025228,
+     "median_log10_p_acquire": -0.0145567383007303,
+     "median_p_direct": 0.0,
+     "median_p_path": 0.5073712019332675,
+     "median_log10_p_path": -0.29467418669332807
+    },
+    "AO1-other-trade blueprint_sale_free": {
+     "n": 1,
+     "no_route": 0,
+     "median_p_acquire": 0.00017837404566750984,
+     "median_log10_p_acquire": -3.748668337422878,
+     "median_p_direct": 0.0,
+     "median_p_path": 0.00012269816383284927,
+     "median_log10_p_path": -3.91116193640281
+    },
+    "AO1-other-target brainstorm_direct": {
+     "n": 1,
+     "no_route": 0,
+     "median_p_acquire": 0.8703796043991469,
+     "median_log10_p_acquire": -0.0602912943470511,
+     "median_p_direct": 0.8672182149729819,
+     "median_p_path": 0.8672181367874146,
+     "median_log10_p_path": -0.061871647982432686
+    },
+    "AO1-other-trade blueprint_sale_full": {
+     "n": 4,
+     "no_route": 0,
+     "median_p_acquire": 0.1425059340991237,
+     "median_log10_p_acquire": -0.9344223480886439,
+     "median_p_direct": 0.0,
+     "median_p_path": 0.025589878885421226,
+     "median_log10_p_path": -2.558222075216889
+    },
+    "AO1-other-trade brainstorm_sale_full": {
+     "n": 3,
+     "no_route": 0,
+     "median_p_acquire": 0.8193067516827356,
+     "median_log10_p_acquire": -0.08655346622387802,
+     "median_p_direct": 0.0,
+     "median_p_path": 0.11138696907752932,
+     "median_log10_p_path": -0.9531656133700316
+    },
+    "AO1-other-target brainstorm_sale_free": {
+     "n": 1,
+     "no_route": 0,
+     "median_p_acquire": 0.7573890289142804,
+     "median_log10_p_acquire": -0.12068099010045465,
+     "median_p_direct": 0.0,
+     "median_p_path": 0.1604036784649132,
+     "median_log10_p_path": -0.794785676458989
+    },
+    "AO1-blind blueprint_direct": {
+     "n": 1,
+     "no_route": 0,
+     "median_p_acquire": 0.8488579898095342,
+     "median_log10_p_acquire": -0.07116495922685974,
+     "median_p_direct": 0.8349658884774251,
+     "median_p_path": 0.8349659442901611,
+     "median_log10_p_path": -0.07833123770020617
+    },
+    "AO1-other-target blueprint_sale_free": {
+     "n": 1,
+     "no_route": 0,
+     "median_p_acquire": 0.029896846382592723,
+     "median_log10_p_acquire": -1.5243746200658832,
+     "median_p_direct": 0.0,
+     "median_p_path": 0.012561682748686298,
+     "median_log10_p_path": -1.9009521791085704
+    },
+    "exit brainstorm_full": {
+     "n": 2,
+     "no_route": 0,
+     "median_p_acquire": 0.9984890745774,
+     "median_log10_p_acquire": -0.0006567132751110179,
+     "median_p_direct": 0.0,
+     "median_p_path": null,
+     "median_log10_p_path": null
+    },
+    "exit blueprint_full": {
+     "n": 2,
+     "no_route": 0,
+     "median_p_acquire": 0.35390514153753794,
+     "median_log10_p_acquire": -1.4674512996530877,
+     "median_p_direct": 0.0,
+     "median_p_path": null,
+     "median_log10_p_path": null
+    },
+    "fixture no_target": {
+     "n": 1,
+     "no_route": 0,
+     "median_p_acquire": 0.5089017906820404,
+     "median_log10_p_acquire": -0.29336602096407854,
+     "median_p_direct": 0.0,
+     "median_p_path": null,
+     "median_log10_p_path": null
+    },
+    "fixture weak_xmult": {
+     "n": 1,
+     "no_route": 0,
+     "median_p_acquire": 0.5203298135629094,
+     "median_log10_p_acquire": -0.2837212894318308,
+     "median_p_direct": 0.0,
+     "median_p_path": null,
+     "median_log10_p_path": null
+    },
+    "fixture mail_in": {
+     "n": 1,
+     "no_route": 0,
+     "median_p_acquire": 0.5344341859977882,
+     "median_log10_p_acquire": -0.27210576925381036,
+     "median_p_direct": 0.0,
+     "median_p_path": null,
+     "median_log10_p_path": null
+    },
+    "fixture rich_baron": {
+     "n": 1,
+     "no_route": 0,
+     "median_p_acquire": 0.44439885803134516,
+     "median_log10_p_acquire": -0.35222706573324586,
+     "median_p_direct": 0.0,
+     "median_p_path": null,
+     "median_log10_p_path": null
+    },
+    "fixture ao1_blind": {
+     "n": 1,
+     "no_route": 0,
+     "median_p_acquire": 0.5142686603768907,
+     "median_log10_p_acquire": -0.28880994085505196,
+     "median_p_direct": 0.0,
+     "median_p_path": null,
+     "median_log10_p_path": null
+    }
+   },
+   "states": [
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925506.json.gz#0",
+     "lineage": "s3",
+     "deal": 925506,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {},
+     "p_path": 0.3581601106412027,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9160395803576623,
+     "p_acquire": 0.9160395803576623,
+     "k_term": 0.35815972204367713,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_clever",
+       "p_sale": 0.5511720622285939,
+       "p_buy": 0.8833772905221765,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_hanging_chad",
+       "p_sale": 0.37276317131721826,
+       "p_buy": 0.9608237873340933,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_sly",
+       "p_sale": 0.007415924984114083,
+       "p_buy": 0.9733939629062011,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_popcorn",
+       "p_sale": 0.03541680354554189,
+       "p_buy": 0.9714952289668949,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_ramen",
+       "p_sale": 0.030217855423715884,
+       "p_buy": 0.9716474806240628,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925508.json.gz#0",
+     "lineage": "s3",
+     "deal": 925508,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.7486059603657935,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.7959470758793258,
+     "p_acquire": 0.7959470758793258,
+     "k_term": 0.7486060812881736,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_swashbuckler",
+       "p_sale": 0.040795651858545535,
+       "p_buy": 0.8693718149945415,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_arrowhead",
+       "p_sale": 0.008105446373491492,
+       "p_buy": 0.9814171381862112,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_shoot_the_moon",
+       "p_sale": 0.7543249745273458,
+       "p_buy": 0.9924185285754915,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_half",
+       "p_sale": 0.0014984176682476733,
+       "p_buy": 0.9901836011941917,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_abstract",
+       "p_sale": 0.0025968476687243816,
+       "p_buy": 0.9380111640384238,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925554.json.gz#0",
+     "lineage": "s3",
+     "deal": 925554,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.03526834142347779,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.04658095683333993,
+     "p_acquire": 0.04658095683333993,
+     "k_term": 0.03526845919422245,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_scary_face",
+       "p_sale": 0.7087658520127379,
+       "p_buy": 0.04976038150549698,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_arrowhead",
+       "p_sale": 0.006332786466374243,
+       "p_buy": 0.0721695395572429,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_cavendish",
+       "p_sale": 3.6867088709331508e-06,
+       "p_buy": 0.09181615270771784,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_odd_todd",
+       "p_sale": 0.17503011087061932,
+       "p_buy": 0.05299427113537609,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_popcorn",
+       "p_sale": 0.02845470010312869,
+       "p_buy": 0.0555103971661263,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925564.json.gz#0",
+     "lineage": "s3",
+     "deal": 925564,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {},
+     "p_path": 0.4798908891554561,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.8603573235837924,
+     "p_acquire": 0.8603573235837924,
+     "k_term": 0.47989113241820575,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_misprint",
+       "p_sale": 0.4799483349266532,
+       "p_buy": 0.9998808152788858,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_green_joker",
+       "p_sale": 0.24308313378161858,
+       "p_buy": 0.9996516697422644,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_blue_joker",
+       "p_sale": 0.0330994462133514,
+       "p_buy": 0.9994630134900374,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_banner",
+       "p_sale": 0.009601305308371751,
+       "p_buy": 0.9994095086486668,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_drunkard",
+       "p_sale": 0.09481509102408218,
+       "p_buy": 0.9997398250945121,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925683.json.gz#0",
+     "lineage": "s3",
+     "deal": 925683,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {},
+     "p_path": 0.9200504777259084,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.988785320796168,
+     "p_acquire": 0.988785320796168,
+     "k_term": 0.9200503212563582,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_stuntman",
+       "p_sale": 9.944958611616084e-05,
+       "p_buy": 0.9980620148150898,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_blue_joker",
+       "p_sale": 0.002238690544630032,
+       "p_buy": 0.9991110231807565,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_swashbuckler",
+       "p_sale": 0.05152279394445396,
+       "p_buy": 0.9953938447194599,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_egg",
+       "p_sale": 0.015117612373527385,
+       "p_buy": 0.9997326268462046,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_clever",
+       "p_sale": 0.9205701563060857,
+       "p_buy": 0.9994353118595399,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925774.json.gz#0",
+     "lineage": "s3",
+     "deal": 925774,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.3533185874213345,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.40511321900196834,
+     "p_acquire": 0.40511321900196834,
+     "k_term": 0.35331806748340183,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_misprint",
+       "p_sale": 0.0021090138984339963,
+       "p_buy": 0.8182723499410063,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_loyalty_card",
+       "p_sale": 0.00015245857896487852,
+       "p_buy": 0.852881078001001,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_sly",
+       "p_sale": 0.034082520403957484,
+       "p_buy": 0.9605470077442808,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_wrathful_joker",
+       "p_sale": 0.37203365328327154,
+       "p_buy": 0.9496938364723166,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_selzer",
+       "p_sale": 0.018519144321819336,
+       "p_buy": 0.9288502445540608,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925834.json.gz#0",
+     "lineage": "s3",
+     "deal": 925834,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.06946638224906465,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.08325247061686027,
+     "p_acquire": 0.08325247061686027,
+     "k_term": 0.06946658513646703,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_half",
+       "p_sale": 0.004261346190854707,
+       "p_buy": 0.7503413108595945,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_raised_fist",
+       "p_sale": 0.11291024084322485,
+       "p_buy": 0.6152372417035311,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_blue_joker",
+       "p_sale": 0.004171732978227137,
+       "p_buy": 0.6204646867189619,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_shoot_the_moon",
+       "p_sale": 0.011570423600621584,
+       "p_buy": 0.6426014539581644,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_banner",
+       "p_sale": 0.0009058180229549363,
+       "p_buy": 0.6235660531416934,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925858.json.gz#0",
+     "lineage": "s3",
+     "deal": 925858,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {},
+     "p_path": 0.02499135629499083,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9892348652187227,
+     "p_acquire": 0.9892348652187227,
+     "k_term": 0.0249913106153682,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_odd_todd",
+       "p_sale": 0.8090618993158055,
+       "p_buy": 0.9990666273895005,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_arrowhead",
+       "p_sale": 0.050102521828540025,
+       "p_buy": 0.9990842770410854,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_misprint",
+       "p_sale": 0.10591006456848075,
+       "p_buy": 0.9989307805695872,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_half",
+       "p_sale": 0.025030281637336498,
+       "p_buy": 0.9984430450071258,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_joker",
+       "p_sale": 8.340844895069033e-05,
+       "p_buy": 0.9992541169107487,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925921.json.gz#0",
+     "lineage": "s3",
+     "deal": 925921,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {},
+     "p_path": 0.2164619520170632,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.916648782420996,
+     "p_acquire": 0.916648782420996,
+     "k_term": 0.216461509008984,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_bootstraps",
+       "p_sale": 0.1928851802228181,
+       "p_buy": 0.9999483587459455,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_abstract",
+       "p_sale": 0.06345773234630568,
+       "p_buy": 0.9996742267794779,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_half",
+       "p_sale": 0.21646742883932016,
+       "p_buy": 0.9999726525585494,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_card_sharp",
+       "p_sale": 0.090877508624577,
+       "p_buy": 0.9999971268220802,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_popcorn",
+       "p_sale": 0.3529989943037276,
+       "p_buy": 0.999996466517592,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925937.json.gz#0",
+     "lineage": "s3",
+     "deal": 925937,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.3189422287856818,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9776167133104164,
+     "p_acquire": 0.9776167133104164,
+     "k_term": 0.3189415901306649,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_clever",
+       "p_sale": 0.32761357954721276,
+       "p_buy": 0.9735298230661464,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_selzer",
+       "p_sale": 0.5786620906182586,
+       "p_buy": 0.9858512695440028,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_odd_todd",
+       "p_sale": 0.08832993572200017,
+       "p_buy": 0.9783511581611593,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_gros_michel",
+       "p_sale": 0.0017199060688792745,
+       "p_buy": 0.9793964113884459,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_banner",
+       "p_sale": 0.00010052224985827125,
+       "p_buy": 0.9769156697926168,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925989.json.gz#0",
+     "lineage": "s3",
+     "deal": 925989,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.0003687812053680406,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.4580263727521263,
+     "p_acquire": 0.4580263727521263,
+     "k_term": 0.00036878045055965505,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_raised_fist",
+       "p_sale": 0.001099618528288081,
+       "p_buy": 0.3353712592800555,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_square",
+       "p_sale": 0.7205535438229362,
+       "p_buy": 0.4742694193559703,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_ice_cream",
+       "p_sale": 0.0003830080095813032,
+       "p_buy": 0.41963648047976515,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_walkie_talkie",
+       "p_sale": 1.2850215989539897e-05,
+       "p_buy": 0.41195293966395397,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_flower_pot",
+       "p_sale": 0.22973580073661376,
+       "p_buy": 0.5038616674860257,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926010.json.gz#0",
+     "lineage": "s3",
+     "deal": 926010,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {},
+     "p_path": 0.2378776573277399,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.8681736179921073,
+     "p_acquire": 0.8681736179921073,
+     "k_term": 0.23787816906665935,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_misprint",
+       "p_sale": 0.24938996009240125,
+       "p_buy": 0.9538401986131412,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_bootstraps",
+       "p_sale": 0.024142985832296578,
+       "p_buy": 0.9545487441601768,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_todo_list",
+       "p_sale": 0.0012145384774777633,
+       "p_buy": 0.9380851846076959,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_cavendish",
+       "p_sale": 4.0624852882264985e-05,
+       "p_buy": 0.9588255859387049,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_satellite",
+       "p_sale": 0.6279596266046492,
+       "p_buy": 0.9651440534413471,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926070.json.gz#0",
+     "lineage": "s3",
+     "deal": 926070,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 3.387849981684155e-05,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.0011003138584889521,
+     "p_acquire": 0.0011003138584889521,
+     "k_term": 3.387860522403767e-05,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_onyx_agate",
+       "p_sale": 1.4656083177495563e-05,
+       "p_buy": 0.4306819676670311,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_bull",
+       "p_sale": 0.0015418044877164956,
+       "p_buy": 0.38185615870050105,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_ramen",
+       "p_sale": 0.0012055501511023267,
+       "p_buy": 0.3885233981142607,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_banner",
+       "p_sale": 0.00010712485679570388,
+       "p_buy": 0.31625344702814423,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_stuntman",
+       "p_sale": 1.003270293894297e-05,
+       "p_buy": 0.29814119802921724,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926116.json.gz#0",
+     "lineage": "s3",
+     "deal": 926116,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.15233832295564476,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.2123518770899397,
+     "p_acquire": 0.2123518770899397,
+     "k_term": 0.15233831200006476,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_shoot_the_moon",
+       "p_sale": 0.742601860273838,
+       "p_buy": 0.2051413013480592,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_banner",
+       "p_sale": 0.00031732406381589556,
+       "p_buy": 0.14074403463968027,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_swashbuckler",
+       "p_sale": 0.03619972128535253,
+       "p_buy": 0.784119372511894,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_bull",
+       "p_sale": 0.0029078846740088872,
+       "p_buy": 0.2279460942625302,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_seeing_double",
+       "p_sale": 0.09946378489459157,
+       "p_buy": 0.31087857716486633,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926129.json.gz#0",
+     "lineage": "s3",
+     "deal": 926129,
+     "copier": "j_blueprint",
+     "group": "blueprint_direct",
+     "meta": {},
+     "p_path": 0.8980931639671326,
+     "p_direct": 0.8980934025941587,
+     "direct_reason": "",
+     "p_sales": 2.3579732229902565e-05,
+     "p_acquire": 0.8981169823263886,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 4,
+       "sold": "j_supernova",
+       "p_sale": 9.105895965726646e-06,
+       "p_buy": 0.9836510160087717,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_misprint",
+       "p_sale": 3.587482604873229e-07,
+       "p_buy": 0.9734271563769445,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_lusty_joker",
+       "p_sale": 1.1572548453492215e-05,
+       "p_buy": 0.9789270903850885,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_fibonacci",
+       "p_sale": 3.026945912725638e-06,
+       "p_buy": 0.972865723892223,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926142.json.gz#0",
+     "lineage": "s3",
+     "deal": 926142,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.026105686700053976,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.02616456582931854,
+     "p_acquire": 0.02616456582931854,
+     "k_term": 0.02610579607937735,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_abstract",
+       "p_sale": 0.062469842717326945,
+       "p_buy": 0.41789437821229725,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_half",
+       "p_sale": 0.0019179426236638549,
+       "p_buy": 0.00024583285166327476,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_square",
+       "p_sale": 0.0011899875925972393,
+       "p_buy": 0.00029486579943399497,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_card_sharp",
+       "p_sale": 0.3239028115008924,
+       "p_buy": 8.200420072897792e-05,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_blue_joker",
+       "p_sale": 0.13114517834763226,
+       "p_buy": 0.00023932239994129935,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926164.json.gz#0",
+     "lineage": "s3",
+     "deal": 926164,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {},
+     "p_path": 0.8410145935641431,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9392648054610793,
+     "p_acquire": 0.9392648054610793,
+     "k_term": 0.8410143890215831,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_mad",
+       "p_sale": 0.895737625968619,
+       "p_buy": 0.9389070690339036,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_banner",
+       "p_sale": 0.0004363205661557527,
+       "p_buy": 0.9523224728142515,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_gros_michel",
+       "p_sale": 0.00739053655108326,
+       "p_buy": 0.95525039976789,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_turtle_bean",
+       "p_sale": 0.09262709347671404,
+       "p_buy": 0.961126858912646,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_todo_list",
+       "p_sale": 0.0018483584716197327,
+       "p_buy": 0.946081719234342,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926190.json.gz#0",
+     "lineage": "s3",
+     "deal": 926190,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {},
+     "p_path": 0.004590110385361945,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.07174268024190393,
+     "p_acquire": 0.07174268024190393,
+     "k_term": 0.004590110388104475,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_onyx_agate",
+       "p_sale": 0.7791774684862804,
+       "p_buy": 0.07542291825261146,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_baseball",
+       "p_sale": 0.0003899276886763964,
+       "p_buy": 0.0,
+       "reason": "board_full"
+      },
+      {
+       "row": 4,
+       "sold": "j_half",
+       "p_sale": 0.03595345806975999,
+       "p_buy": 0.133854576793195,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_blue_joker",
+       "p_sale": 0.017267215865873438,
+       "p_buy": 0.07957101407023823,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_gros_michel",
+       "p_sale": 0.0502582525869689,
+       "p_buy": 0.04373861883242401,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_misprint",
+       "p_sale": 0.09262138506153905,
+       "p_buy": 0.04955778176988755,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926193.json.gz#0",
+     "lineage": "s3",
+     "deal": 926193,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.18213373221074747,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.3157748047171862,
+     "p_acquire": 0.3157748047171862,
+     "k_term": 0.18213327766330126,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_even_steven",
+       "p_sale": 0.05547470045837505,
+       "p_buy": 0.9948506166451749,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_swashbuckler",
+       "p_sale": 0.06966983862826154,
+       "p_buy": 0.9997997531204217,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_smiley",
+       "p_sale": 0.18257685261353065,
+       "p_buy": 0.9975704754251168,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_supernova",
+       "p_sale": 0.007000908371340081,
+       "p_buy": 0.9994686395530101,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_blue_joker",
+       "p_sale": 0.0018024560070313872,
+       "p_buy": 0.9983107835257179,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926222.json.gz#0",
+     "lineage": "s3",
+     "deal": 926222,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_free",
+     "meta": {},
+     "p_path": 1.1694944308422175e-08,
+     "p_direct": 0.0,
+     "direct_reason": "unfunded",
+     "p_sales": 1.1710214924878457e-08,
+     "p_acquire": 1.1710214924878457e-08,
+     "k_term": 1.1694923444231918e-08,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_abstract",
+       "p_sale": 1.9884496430271855e-11,
+       "p_buy": 0.49806767467070134,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_crafty",
+       "p_sale": 9.839597551855801e-12,
+       "p_buy": 0.5475483848929737,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_jolly",
+       "p_sale": 2.3662152179537023e-08,
+       "p_buy": 0.49424597371771034,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926239.json.gz#0",
+     "lineage": "s3",
+     "deal": 926239,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.008326152339197812,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.01463946402033535,
+     "p_acquire": 0.01463946402033535,
+     "k_term": 0.008326139999118158,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_photograph",
+       "p_sale": 0.025635350643539244,
+       "p_buy": 0.3247913443780632,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_bull",
+       "p_sale": 0.005710263709650481,
+       "p_buy": 0.27255713560841804,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_abstract",
+       "p_sale": 0.0006206260945346965,
+       "p_buy": 0.3288363578829528,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_popcorn",
+       "p_sale": 0.021636471361812876,
+       "p_buy": 0.21040426300417597,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_cavendish",
+       "p_sale": 1.7204456422906717e-06,
+       "p_buy": 0.26775941519186064,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926265.json.gz#0",
+     "lineage": "s3",
+     "deal": 926265,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.9772461501240883,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9973397437473173,
+     "p_acquire": 0.9973397437473173,
+     "k_term": 0.9772460903280714,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_banner",
+       "p_sale": 0.002011784533525458,
+       "p_buy": 0.999717692909298,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_zany",
+       "p_sale": 0.011101513681489872,
+       "p_buy": 0.9995816354532955,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_cavendish",
+       "p_sale": 5.173807168431474e-06,
+       "p_buy": 0.9996494582544063,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_sly",
+       "p_sale": 0.9778859086612057,
+       "p_buy": 0.9993457126977008,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_ramen",
+       "p_sale": 0.006986216047616934,
+       "p_buy": 0.9991668714362814,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926270.json.gz#0",
+     "lineage": "s3",
+     "deal": 926270,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {},
+     "p_path": 5.355006365963689e-05,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.2491935235436779,
+     "p_acquire": 0.2491935235436779,
+     "k_term": 5.355009663043628e-05,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_ice_cream",
+       "p_sale": 0.1049203776556777,
+       "p_buy": 0.491438561360959,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_abstract",
+       "p_sale": 0.05403867613680793,
+       "p_buy": 0.0009909587069613858,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_scary_face",
+       "p_sale": 0.2353618501448137,
+       "p_buy": 0.4128680264609001,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_bootstraps",
+       "p_sale": 0.17082733470399472,
+       "p_buy": 0.2679236492640272,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_blue_joker",
+       "p_sale": 0.2407847985407406,
+       "p_buy": 0.22690796447364325,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926274.json.gz#0",
+     "lineage": "s3",
+     "deal": 926274,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.06347221599940411,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.943896756733162,
+     "p_acquire": 0.943896756733162,
+     "k_term": 0.06347230712729726,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_crafty",
+       "p_sale": 0.06406103601033179,
+       "p_buy": 0.9908098757107271,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_joker",
+       "p_sale": 0.1412667239402516,
+       "p_buy": 0.9963818373155673,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_half",
+       "p_sale": 7.830319814677177e-06,
+       "p_buy": 0.9686437895339034,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_gift",
+       "p_sale": 0.7401014186414103,
+       "p_buy": 0.9992804333438953,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_arrowhead",
+       "p_sale": 9.340868910601757e-05,
+       "p_buy": 0.9892069627722028,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_business",
+       "p_sale": 2.9161901818432686e-08,
+       "p_buy": 0.0,
+       "reason": "board_full"
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926284.json.gz#0",
+     "lineage": "s3",
+     "deal": 926284,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {},
+     "p_path": 0.01887089547526033,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.3512911438607214,
+     "p_acquire": 0.3512911438607214,
+     "k_term": 0.018870961725099743,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_swashbuckler",
+       "p_sale": 0.35330590037911314,
+       "p_buy": 0.6264802705134896,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_oops",
+       "p_sale": 0.0033739152964120476,
+       "p_buy": 0.1492489070807721,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_odd_todd",
+       "p_sale": 0.2905949003392885,
+       "p_buy": 0.25078417729068947,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_raised_fist",
+       "p_sale": 0.0931522163168725,
+       "p_buy": 0.2025819939796932,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_hanging_chad",
+       "p_sale": 0.24316261916488577,
+       "p_buy": 0.1550437729473022,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926285.json.gz#0",
+     "lineage": "s3",
+     "deal": 926285,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.004435079591331242,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.011637516429742183,
+     "p_acquire": 0.011637516429742183,
+     "k_term": 0.004435078312485388,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_abstract",
+       "p_sale": 0.005062745632039473,
+       "p_buy": 0.8760223473243636,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_reserved_parking",
+       "p_sale": 0.005517835631269446,
+       "p_buy": 0.8191130281436736,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_banner",
+       "p_sale": 0.0017566970401233864,
+       "p_buy": 0.3829273706655653,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_green_joker",
+       "p_sale": 0.0013748293587918213,
+       "p_buy": 0.9211321816623077,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_duo",
+       "p_sale": 0.0007482306288078901,
+       "p_buy": 0.9938381170063214,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926377.json.gz#0",
+     "lineage": "s3",
+     "deal": 926377,
+     "copier": "j_blueprint",
+     "group": "blueprint_direct",
+     "meta": {},
+     "p_path": 0.7441492676734924,
+     "p_direct": 0.7441483819132495,
+     "direct_reason": "",
+     "p_sales": 6.401199385993052e-07,
+     "p_acquire": 0.7441490220331881,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_smiley",
+       "p_sale": 3.849787460082739e-07,
+       "p_buy": 0.970906022662919,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_jolly",
+       "p_sale": 2.0552965266893948e-07,
+       "p_buy": 0.9906680597611133,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_gros_michel",
+       "p_sale": 6.628775554773294e-08,
+       "p_buy": 0.9451095178979431,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_swashbuckler",
+       "p_sale": 8.221906428856937e-11,
+       "p_buy": 0.9840124329501887,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926429.json.gz#0",
+     "lineage": "s3",
+     "deal": 926429,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.03207163696481663,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.2336756304401405,
+     "p_acquire": 0.2336756304401405,
+     "k_term": 0.03207171599721654,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_half",
+       "p_sale": 0.009839274531263192,
+       "p_buy": 0.47302450510641164,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_popcorn",
+       "p_sale": 0.06761193212424899,
+       "p_buy": 0.4743499407512721,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_green_joker",
+       "p_sale": 0.025106401591173486,
+       "p_buy": 0.44166651725763567,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_hanging_chad",
+       "p_sale": 0.36597124779410684,
+       "p_buy": 0.4315541904206768,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_ice_cream",
+       "p_sale": 0.0645147719072082,
+       "p_buy": 0.4328406214727892,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926473.json.gz#0",
+     "lineage": "s3",
+     "deal": 926473,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.03182676247081595,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.032149247627476236,
+     "p_acquire": 0.032149247627476236,
+     "k_term": 0.031826805252161375,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_crazy",
+       "p_sale": 0.9907688654164418,
+       "p_buy": 0.03212334012815782,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_swashbuckler",
+       "p_sale": 0.0021143909487432843,
+       "p_buy": 0.08224130396641854,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_hanging_chad",
+       "p_sale": 0.006517106967685705,
+       "p_buy": 0.022724969219633826,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_blue_joker",
+       "p_sale": 2.086767144484373e-05,
+       "p_buy": 0.02160231426479487,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_stuntman",
+       "p_sale": 1.64898187907922e-08,
+       "p_buy": 0.015849608946254586,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926505.json.gz#0",
+     "lineage": "s3",
+     "deal": 926505,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.5475281306136282,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.6100516233029247,
+     "p_acquire": 0.6100516233029247,
+     "k_term": 0.5475282898128003,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_blue_joker",
+       "p_sale": 4.2475435151700354e-05,
+       "p_buy": 0.6378851816126044,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_banner",
+       "p_sale": 1.2759083091199614e-05,
+       "p_buy": 0.6417494769882434,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_pareidolia",
+       "p_sale": 0.8947722288523474,
+       "p_buy": 0.611919181393315,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_hanging_chad",
+       "p_sale": 0.011089561655378792,
+       "p_buy": 0.60774550726454,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_mad",
+       "p_sale": 0.0931887758079172,
+       "p_buy": 0.5982310546269893,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926512.json.gz#0",
+     "lineage": "s3",
+     "deal": 926512,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.592085651576042,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.6788070846685526,
+     "p_acquire": 0.6788070846685526,
+     "k_term": 0.592085541438159,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_crafty",
+       "p_sale": 0.6413672789473173,
+       "p_buy": 0.9231614409920554,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_clever",
+       "p_sale": 0.04065354171516629,
+       "p_buy": 0.893313591164509,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_even_steven",
+       "p_sale": 0.07476275367657084,
+       "p_buy": 0.6380951264929723,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_raised_fist",
+       "p_sale": 0.003222104164699922,
+       "p_buy": 0.6567074748357418,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_misprint",
+       "p_sale": 0.0008323041787577591,
+       "p_buy": 0.7010096167735757,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926522.json.gz#0",
+     "lineage": "s3",
+     "deal": 926522,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.15844355432405166,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.5675972379570555,
+     "p_acquire": 0.5675972379570555,
+     "k_term": 0.1584432563284787,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_arrowhead",
+       "p_sale": 0.06477519552394602,
+       "p_buy": 0.7224383791765993,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_ice_cream",
+       "p_sale": 0.4627846635071557,
+       "p_buy": 0.751772242411445,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_half",
+       "p_sale": 0.01037913442522017,
+       "p_buy": 0.7513964383105021,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_popcorn",
+       "p_sale": 0.20250639252225247,
+       "p_buy": 0.7824111345574838,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_card_sharp",
+       "p_sale": 0.009047508037533849,
+       "p_buy": 0.7350516249959509,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926567.json.gz#0",
+     "lineage": "s3",
+     "deal": 926567,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_free",
+     "meta": {},
+     "p_path": 0.009789538030776312,
+     "p_direct": 0.0,
+     "direct_reason": "unfunded",
+     "p_sales": 0.024831905451404644,
+     "p_acquire": 0.024831905451404644,
+     "k_term": 0.009789506279500248,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_crazy",
+       "p_sale": 0.009799645321847674,
+       "p_buy": 0.9989653663970038,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_wrathful_joker",
+       "p_sale": 0.006426200459900098,
+       "p_buy": 0.9965241111986087,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_walkie_talkie",
+       "p_sale": 0.004676150217407742,
+       "p_buy": 0.9974858179255233,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_lusty_joker",
+       "p_sale": 0.003989787557184093,
+       "p_buy": 0.9960785853644926,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926614.json.gz#0",
+     "lineage": "s3",
+     "deal": 926614,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.003562049916003285,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.010428087277942779,
+     "p_acquire": 0.010428087277942779,
+     "k_term": 0.0035620383622704354,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_abstract",
+       "p_sale": 0.004074893616015745,
+       "p_buy": 0.8741426643067169,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_half",
+       "p_sale": 0.0032204764581410554,
+       "p_buy": 0.950602148584656,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_hologram",
+       "p_sale": 0.00016589761540033285,
+       "p_buy": 0.9564301574745703,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_banner",
+       "p_sale": 0.0011127164187403173,
+       "p_buy": 0.41875413355633495,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_blue_joker",
+       "p_sale": 0.00415046359059741,
+       "p_buy": 0.7661874206186978,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926629.json.gz#0",
+     "lineage": "s3",
+     "deal": 926629,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_free",
+     "meta": {},
+     "p_path": 0.0008261264343648184,
+     "p_direct": 0.0,
+     "direct_reason": "unfunded",
+     "p_sales": 0.0008261790221091962,
+     "p_acquire": 0.0008261790221091962,
+     "k_term": 0.0008261262100546103,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_gros_michel",
+       "p_sale": 4.1418474780514916e-07,
+       "p_buy": 0.0,
+       "reason": "unfunded"
+      },
+      {
+       "row": 4,
+       "sold": "j_hack",
+       "p_sale": 0.0020870739030645824,
+       "p_buy": 0.3958298787798348,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_bootstraps",
+       "p_sale": 1.1112444446853193e-07,
+       "p_buy": 0.47525146099481763,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926686.json.gz#0",
+     "lineage": "s3",
+     "deal": 926686,
+     "copier": "j_blueprint",
+     "group": "blueprint_direct",
+     "meta": {},
+     "p_path": 0.4021882712841034,
+     "p_direct": 0.40218784398461505,
+     "direct_reason": "",
+     "p_sales": 0.0007159411532279719,
+     "p_acquire": 0.40290378513784303,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 4,
+       "sold": "j_jolly",
+       "p_sale": 0.00037937257307071854,
+       "p_buy": 0.4014627362487395,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_mad",
+       "p_sale": 0.001410556720105437,
+       "p_buy": 0.39958492554850633,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926707.json.gz#0",
+     "lineage": "s3",
+     "deal": 926707,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.0004786258721906078,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.0018057161910677725,
+     "p_acquire": 0.0018057161910677725,
+     "k_term": 0.000478625693234799,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_shoot_the_moon",
+       "p_sale": 0.0002637916301503792,
+       "p_buy": 0.002834255853703549,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_clever",
+       "p_sale": 0.19501102360123015,
+       "p_buy": 0.0024543519868575254,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_abstract",
+       "p_sale": 0.0031389924823306123,
+       "p_buy": 0.40999251116839003,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_supernova",
+       "p_sale": 0.014882128123117979,
+       "p_buy": 0.001918778870806425,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_ramen",
+       "p_sale": 0.005320107916766371,
+       "p_buy": 0.0020345304391761096,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926718.json.gz#0",
+     "lineage": "s3",
+     "deal": 926718,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 1.0857650696496869e-05,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 5.120187657966815e-05,
+     "p_acquire": 5.120187657966815e-05,
+     "k_term": 1.0857680966578522e-05,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_fibonacci",
+       "p_sale": 0.0012194284498800677,
+       "p_buy": 0.00890390983386224,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_swashbuckler",
+       "p_sale": 5.510300100528839e-05,
+       "p_buy": 0.33727589326203766,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_bootstraps",
+       "p_sale": 0.001219291230965065,
+       "p_buy": 0.0009226739755302096,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_seance",
+       "p_sale": 0.039000969475199355,
+       "p_buy": 0.0005190195127950445,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_card_sharp",
+       "p_sale": 0.0012480035407272448,
+       "p_buy": 0.00031410909653955307,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926723.json.gz#0",
+     "lineage": "s3",
+     "deal": 926723,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.005987544964796143,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.3403231595023301,
+     "p_acquire": 0.3403231595023301,
+     "k_term": 0.005987556426829705,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_abstract",
+       "p_sale": 0.004164120023700422,
+       "p_buy": 0.384703500270108,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_smiley",
+       "p_sale": 0.7424713496147157,
+       "p_buy": 0.4012744260312551,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_hanging_chad",
+       "p_sale": 0.08290575393550655,
+       "p_buy": 0.39764970174740377,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_misprint",
+       "p_sale": 0.004599161588645476,
+       "p_buy": 0.3982113923688283,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_raised_fist",
+       "p_sale": 0.013705990817192584,
+       "p_buy": 0.43685688300031594,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926795.json.gz#0",
+     "lineage": "s3",
+     "deal": 926795,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.02846056234890737,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.09075785933933067,
+     "p_acquire": 0.09075785933933067,
+     "k_term": 0.028460352037378466,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_smeared",
+       "p_sale": 0.16824845571586458,
+       "p_buy": 0.2272137399605828,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_popcorn",
+       "p_sale": 0.01952515761419543,
+       "p_buy": 0.157074192816997,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_seeing_double",
+       "p_sale": 0.07715253420873,
+       "p_buy": 0.2667301057835942,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_card_sharp",
+       "p_sale": 0.004370459094350622,
+       "p_buy": 0.09686498470241667,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_odd_todd",
+       "p_sale": 0.14967467393515343,
+       "p_buy": 0.19014808109559614,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926803.json.gz#0",
+     "lineage": "s3",
+     "deal": 926803,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {},
+     "p_path": 0.800468510577673,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9101441572899945,
+     "p_acquire": 0.9101441572899945,
+     "k_term": 0.8004686889783122,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_half",
+       "p_sale": 0.03552030790637086,
+       "p_buy": 0.9969713267726825,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_even_steven",
+       "p_sale": 0.8021785285481132,
+       "p_buy": 0.9978685049412932,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_banner",
+       "p_sale": 0.004413797705187716,
+       "p_buy": 0.9963065797689168,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_misprint",
+       "p_sale": 0.05951006087678576,
+       "p_buy": 0.9965778867772583,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_trio",
+       "p_sale": 0.01058875614369568,
+       "p_buy": 0.9971741025653367,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926837.json.gz#0",
+     "lineage": "s3",
+     "deal": 926837,
+     "copier": "j_blueprint",
+     "group": "blueprint_direct",
+     "meta": {},
+     "p_path": 0.4534432888031006,
+     "p_direct": 0.4534428027835271,
+     "direct_reason": "",
+     "p_sales": 0.000324001150328346,
+     "p_acquire": 0.45376680393385543,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 4,
+       "sold": "j_devious",
+       "p_sale": 0.0005148275251113915,
+       "p_buy": 0.4663464323643953,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_sly",
+       "p_sale": 7.600049135721314e-05,
+       "p_buy": 0.48861845540498894,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_wrathful_joker",
+       "p_sale": 9.654111770122413e-05,
+       "p_buy": 0.44630775464880545,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_misprint",
+       "p_sale": 7.88503005675915e-06,
+       "p_buy": 0.468086806719582,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926853.json.gz#0",
+     "lineage": "s3",
+     "deal": 926853,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.0003317962261235579,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.009616690917237988,
+     "p_acquire": 0.009616690917237988,
+     "k_term": 0.0003317979539748562,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_bull",
+       "p_sale": 0.00423513962023727,
+       "p_buy": 0.8436107666039989,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_abstract",
+       "p_sale": 0.0010619369305792726,
+       "p_buy": 0.7987932564268013,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_banner",
+       "p_sale": 0.00039658606182433345,
+       "p_buy": 0.8366354390987776,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_half",
+       "p_sale": 0.002221623987949735,
+       "p_buy": 0.9218310259066738,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_card_sharp",
+       "p_sale": 0.002927625682936298,
+       "p_buy": 0.9618215945720647,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926857.json.gz#0",
+     "lineage": "s3",
+     "deal": 926857,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.2071839712896555,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.21123011961281266,
+     "p_acquire": 0.21123011961281266,
+     "k_term": 0.20718364493848604,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_banner",
+       "p_sale": 0.0006072637959983094,
+       "p_buy": 0.19407349532530638,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_stuntman",
+       "p_sale": 4.417223882708442e-05,
+       "p_buy": 0.12226935998575222,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_jolly",
+       "p_sale": 0.6349978203795051,
+       "p_buy": 0.32627457652478736,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_abstract",
+       "p_sale": 0.003201827499423895,
+       "p_buy": 0.48193671648655373,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_bull",
+       "p_sale": 0.006419947807811451,
+       "p_buy": 0.3707416002288122,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926860.json.gz#0",
+     "lineage": "s3",
+     "deal": 926860,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.09109952804455546,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.2553728060998995,
+     "p_acquire": 0.2553728060998995,
+     "k_term": 0.09109946436488989,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_blue_joker",
+       "p_sale": 0.005055472024871958,
+       "p_buy": 0.117391369955716,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_hanging_chad",
+       "p_sale": 0.5668273371213447,
+       "p_buy": 0.16071819123534542,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_abstract",
+       "p_sale": 0.004132385894931204,
+       "p_buy": 0.3897705202292277,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_raised_fist",
+       "p_sale": 0.24019389462317592,
+       "p_buy": 0.2936737539426825,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_astronomer",
+       "p_sale": 0.13312366285968372,
+       "p_buy": 0.687560318532976,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926914.json.gz#0",
+     "lineage": "s3",
+     "deal": 926914,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {},
+     "p_path": 0.08514266831451511,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.8495812763394787,
+     "p_acquire": 0.8495812763394787,
+     "k_term": 0.08514278756096977,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_bull",
+       "p_sale": 0.18068127381494942,
+       "p_buy": 0.9793181006443621,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_green_joker",
+       "p_sale": 0.18489369797851643,
+       "p_buy": 0.9671470190493298,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_gros_michel",
+       "p_sale": 0.04936358317708211,
+       "p_buy": 0.9743482772503573,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_devious",
+       "p_sale": 0.0941443743252032,
+       "p_buy": 0.9043852930272899,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_seeing_double",
+       "p_sale": 0.3868487130229134,
+       "p_buy": 0.9320887563461209,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "probe",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926921.json.gz#0",
+     "lineage": "s3",
+     "deal": 926921,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {},
+     "p_path": 0.000339879614805064,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.007605961408304841,
+     "p_acquire": 0.007605961408304841,
+     "k_term": 0.00033987736121615626,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_half",
+       "p_sale": 0.0019129846431577065,
+       "p_buy": 0.9997770188520246,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_bull",
+       "p_sale": 0.004434100417154156,
+       "p_buy": 0.9998133623913763,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_abstract",
+       "p_sale": 0.0008069246105551626,
+       "p_buy": 0.9946272309017042,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_stuntman",
+       "p_sale": 0.00011941408482519543,
+       "p_buy": 0.9853437759556839,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_banner",
+       "p_sale": 0.0003493665412269724,
+       "p_buy": 0.9728388987179761,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-blind",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925527.json.gz#0",
+     "lineage": "s3",
+     "deal": 925527,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_free",
+     "meta": {
+      "ao1_same": true,
+      "live": false,
+      "same_target": false
+     },
+     "p_path": 3.9316898087476356e-08,
+     "p_direct": 0.0,
+     "direct_reason": "unfunded",
+     "p_sales": 3.931665862096048e-08,
+     "p_acquire": 3.931665862096048e-08,
+     "k_term": 3.931665862096048e-08,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_fibonacci",
+       "p_sale": 9.691299876099666e-08,
+       "p_buy": 0.4056902492298459,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-blind",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925532.json.gz#0",
+     "lineage": "s3",
+     "deal": 925532,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": false,
+      "same_target": false
+     },
+     "p_path": 0.026466396353976185,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.05363227163161771,
+     "p_acquire": 0.05363227163161771,
+     "k_term": 0.026466493420643354,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_scary_face",
+       "p_sale": 0.04817746485916725,
+       "p_buy": 0.5493542156693055,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_even_steven",
+       "p_sale": 0.046505878553038865,
+       "p_buy": 0.5807187615464529,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_banner",
+       "p_sale": 4.4791895817504254e-05,
+       "p_buy": 0.6002185043681232,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_egg",
+       "p_sale": 3.2682919909965293e-06,
+       "p_buy": 0.7598651827520004,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_blue_joker",
+       "p_sale": 0.00020739590192260323,
+       "p_buy": 0.6247646448955378,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925551.json.gz#0",
+     "lineage": "s3",
+     "deal": 925551,
+     "copier": "j_blueprint",
+     "group": "blueprint_direct",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.5373420119285583,
+     "p_direct": 0.5373419644297525,
+     "direct_reason": "",
+     "p_sales": 0.002910773473609063,
+     "p_acquire": 0.5402527379033615,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 4,
+       "sold": "j_crazy",
+       "p_sale": 0.004902919720026694,
+       "p_buy": 0.5661543814253269,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_shoot_the_moon",
+       "p_sale": 0.0002580097839991732,
+       "p_buy": 0.5230964122653035,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925594.json.gz#0",
+     "lineage": "s3",
+     "deal": 925594,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.06721090963777598,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.08953844258138287,
+     "p_acquire": 0.08953844258138287,
+     "k_term": 0.06721075052107592,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_hanging_chad",
+       "p_sale": 0.0933293021989565,
+       "p_buy": 0.7201462877949963,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_gros_michel",
+       "p_sale": 0.0051712845624811606,
+       "p_buy": 0.7769447514633423,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_raised_fist",
+       "p_sale": 0.027604879954971344,
+       "p_buy": 0.640504318629564,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_banner",
+       "p_sale": 0.0002183382006643381,
+       "p_buy": 0.4120584448406971,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_wrathful_joker",
+       "p_sale": 0.0006846093831099873,
+       "p_buy": 0.7871302214570074,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925618.json.gz#0",
+     "lineage": "s3",
+     "deal": 925618,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.8388893449204176,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.967037380025228,
+     "p_acquire": 0.967037380025228,
+     "k_term": 0.8388891186593758,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_shoot_the_moon",
+       "p_sale": 0.08517924267824009,
+       "p_buy": 0.9798736987499663,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_blackboard",
+       "p_sale": 0.04532009711799045,
+       "p_buy": 0.9791075754135518,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_crazy",
+       "p_sale": 0.8541347803664052,
+       "p_buy": 0.9821507541227985,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_blue_joker",
+       "p_sale": 5.658044009040201e-05,
+       "p_buy": 0.9803612193611655,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_gros_michel",
+       "p_sale": 0.0002595125866771106,
+       "p_buy": 0.981232214295591,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-trade",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925626.json.gz#0",
+     "lineage": "s3",
+     "deal": 925626,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_free",
+     "meta": {
+      "ao1_same": false,
+      "live": false,
+      "same_target": false
+     },
+     "p_path": 0.00012269816383284927,
+     "p_direct": 0.0,
+     "direct_reason": "unfunded",
+     "p_sales": 0.00017837404566750984,
+     "p_acquire": 0.00017837404566750984,
+     "k_term": 0.00012269833801303534,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_onyx_agate",
+       "p_sale": 3.351797363601292e-05,
+       "p_buy": 0.7909402634223112,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_blue_joker",
+       "p_sale": 1.7092519098605482e-05,
+       "p_buy": 0.0,
+       "reason": "unfunded"
+      },
+      {
+       "row": 5,
+       "sold": "j_order",
+       "p_sale": 0.00015506803741437066,
+       "p_buy": 0.7912548585700001,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_selzer",
+       "p_sale": 5.346654225302518e-05,
+       "p_buy": 0.5454811837167978,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925669.json.gz#0",
+     "lineage": "s3",
+     "deal": 925669,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_direct",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.8672181367874146,
+     "p_direct": 0.8672182149729819,
+     "direct_reason": "",
+     "p_sales": 0.0031613894261649455,
+     "p_acquire": 0.8703796043991469,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 4,
+       "sold": "j_banner",
+       "p_sale": 1.9032602743155364e-05,
+       "p_buy": 0.8570753603208193,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_stencil",
+       "p_sale": 0.0006580525517088707,
+       "p_buy": 0.978813632568742,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_droll",
+       "p_sale": 0.002729697560736494,
+       "p_buy": 0.8936485760755166,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_misprint",
+       "p_sale": 7.714374516310923e-05,
+       "p_buy": 0.7981969808770754,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925696.json.gz#0",
+     "lineage": "s3",
+     "deal": 925696,
+     "copier": "j_blueprint",
+     "group": "blueprint_direct",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.9317242503166199,
+     "p_direct": 0.9317245695024904,
+     "direct_reason": "",
+     "p_sales": 2.1270573165743114e-08,
+     "p_acquire": 0.9317245907730636,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 4,
+       "sold": "j_misprint",
+       "p_sale": 1.3827648309647239e-08,
+       "p_buy": 0.875464782895302,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_bull",
+       "p_sale": 5.247242239027317e-09,
+       "p_buy": 0.8196482522221636,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_swashbuckler",
+       "p_sale": 6.358786186541924e-09,
+       "p_buy": 0.7649354715644805,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-trade",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925754.json.gz#0",
+     "lineage": "s3",
+     "deal": 925754,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {
+      "ao1_same": false,
+      "live": true,
+      "same_target": true
+     },
+     "p_path": 0.00010983902728235132,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.0009384073424885371,
+     "p_acquire": 0.0009384073424885371,
+     "k_term": 0.00010983880923242364,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_green_joker",
+       "p_sale": 0.0004847216066354653,
+       "p_buy": 0.5158613183635982,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_half",
+       "p_sale": 0.00024455103601603957,
+       "p_buy": 0.44914473077603134,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_brainstorm",
+       "p_sale": 0.0007622745597160209,
+       "p_buy": 0.5292863605919399,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_gros_michel",
+       "p_sale": 0.0007698990101085631,
+       "p_buy": 0.18682263422384163,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_blue_joker",
+       "p_sale": 0.00013953087044864533,
+       "p_buy": 0.2237735454433855,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925769.json.gz#0",
+     "lineage": "s3",
+     "deal": 925769,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.0024568060876712927,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9945671170891406,
+     "p_acquire": 0.9945671170891406,
+     "k_term": 0.0024567992174584284,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_crazy",
+       "p_sale": 0.9917302828716317,
+       "p_buy": 0.9977346893998293,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_baseball",
+       "p_sale": 0.0024695912636074316,
+       "p_buy": 0.994820176788965,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_green_joker",
+       "p_sale": 0.0003642303304949407,
+       "p_buy": 0.9982190027700008,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_walkie_talkie",
+       "p_sale": 0.0022074091438262426,
+       "p_buy": 0.9989012383838608,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_blue_joker",
+       "p_sale": 5.8219466686078555e-05,
+       "p_buy": 0.9970334834852462,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-trade",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925822.json.gz#0",
+     "lineage": "s3",
+     "deal": 925822,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {
+      "ao1_same": false,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.10763736785078049,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.6323297642417388,
+     "p_acquire": 0.6323297642417388,
+     "k_term": 0.10763782407151451,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_abstract",
+       "p_sale": 0.08298067617366155,
+       "p_buy": 0.9331861619531022,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_half",
+       "p_sale": 0.3916562921736263,
+       "p_buy": 0.8454264320134424,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_diet_cola",
+       "p_sale": 0.1349630096579516,
+       "p_buy": 0.8506338322974862,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_blue_joker",
+       "p_sale": 0.12345115122901518,
+       "p_buy": 0.8719061993341379,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_stuntman",
+       "p_sale": 0.001411455879073302,
+       "p_buy": 0.9457168895842467,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925942.json.gz#0",
+     "lineage": "s3",
+     "deal": 925942,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.9167031242258723,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.916786317437717,
+     "p_acquire": 0.916786317437717,
+     "k_term": 0.9167031508115907,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_droll",
+       "p_sale": 0.9922683439167145,
+       "p_buy": 0.9238460104382143,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_swashbuckler",
+       "p_sale": 0.0028421344769244553,
+       "p_buy": 0.024763853309642297,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_abstract",
+       "p_sale": 0.0001850173326598731,
+       "p_buy": 0.010573472535757173,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_raised_fist",
+       "p_sale": 2.115723495240289e-07,
+       "p_buy": 0.7782631006599706,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_banner",
+       "p_sale": 1.2559670647398517e-05,
+       "p_buy": 0.8490262614777758,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-trade",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925952.json.gz#0",
+     "lineage": "s3",
+     "deal": 925952,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {
+      "ao1_same": false,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.00014987572089848744,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.35221589239671613,
+     "p_acquire": 0.35221589239671613,
+     "k_term": 0.00014987575335911424,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_green_joker",
+       "p_sale": 0.0010313377661239818,
+       "p_buy": 0.917331881061016,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_selzer",
+       "p_sale": 0.05032579364603274,
+       "p_buy": 0.8736786942897169,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_even_steven",
+       "p_sale": 0.014292983230158495,
+       "p_buy": 0.9197451763260958,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_superposition",
+       "p_sale": 0.30639996940272723,
+       "p_buy": 0.9595479468893336,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_blue_joker",
+       "p_sale": 0.00015983477173906979,
+       "p_buy": 0.937691790893826,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926038.json.gz#0",
+     "lineage": "s3",
+     "deal": 926038,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.377287058734332,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.4671714114196726,
+     "p_acquire": 0.4671714114196726,
+     "k_term": 0.3772870073090944,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_blue_joker",
+       "p_sale": 0.036173641949059705,
+       "p_buy": 0.5590277330065597,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_ice_cream",
+       "p_sale": 0.616116843568117,
+       "p_buy": 0.6123627543180161,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_scary_face",
+       "p_sale": 0.000763512735871924,
+       "p_buy": 0.6032142415046987,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_hologram",
+       "p_sale": 0.07166829487076587,
+       "p_buy": 0.697410673648896,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_abstract",
+       "p_sale": 0.03321512981979374,
+       "p_buy": 0.5786380965705051,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926123.json.gz#0",
+     "lineage": "s3",
+     "deal": 926123,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.6701825443709559,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.8852318620722398,
+     "p_acquire": 0.8852318620722398,
+     "k_term": 0.6701828403193381,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_half",
+       "p_sale": 0.0037352746308434884,
+       "p_buy": 0.9960027174467642,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_odd_todd",
+       "p_sale": 0.20959688186212794,
+       "p_buy": 0.9955157738381617,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_abstract",
+       "p_sale": 0.0019257715361957774,
+       "p_buy": 0.990397002226222,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_blackboard",
+       "p_sale": 0.6728401818392258,
+       "p_buy": 0.9960505606061995,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_blue_joker",
+       "p_sale": 0.0007689643041493073,
+       "p_buy": 0.9940613219418705,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926162.json.gz#0",
+     "lineage": "s3",
+     "deal": 926162,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.46319815571041545,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9469400349428493,
+     "p_acquire": 0.9469400349428493,
+     "k_term": 0.46319958672936223,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_stuntman",
+       "p_sale": 0.0009314892409100227,
+       "p_buy": 0.9999536890709824,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_bootstraps",
+       "p_sale": 0.03902820547736732,
+       "p_buy": 0.9999407433990084,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_raised_fist",
+       "p_sale": 0.4350103095342429,
+       "p_buy": 0.9999807397044969,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_odd_todd",
+       "p_sale": 0.46322772308445226,
+       "p_buy": 0.9999392602089904,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_abstract",
+       "p_sale": 0.008787734178901671,
+       "p_buy": 0.9992539631079627,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926243.json.gz#0",
+     "lineage": "s3",
+     "deal": 926243,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.08226353951045162,
+     "p_direct": 0.0,
+     "direct_reason": "unfunded",
+     "p_sales": 0.08670059982693974,
+     "p_acquire": 0.08670059982693974,
+     "k_term": 0.0822635702111122,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_gluttenous_joker",
+       "p_sale": 0.062082547360714814,
+       "p_buy": 0.0,
+       "reason": "unfunded"
+      },
+      {
+       "row": 3,
+       "sold": "j_bloodstone",
+       "p_sale": 0.08233265137205792,
+       "p_buy": 0.999160950609576,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_droll",
+       "p_sale": 0.09773272918603736,
+       "p_buy": 0.0,
+       "reason": "unfunded"
+      },
+      {
+       "row": 5,
+       "sold": "j_wrathful_joker",
+       "p_sale": 0.08039382350659939,
+       "p_buy": 0.0,
+       "reason": "unfunded"
+      },
+      {
+       "row": 6,
+       "sold": "j_fibonacci",
+       "p_sale": 0.004444299131757492,
+       "p_buy": 0.9983643054361467,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926351.json.gz#0",
+     "lineage": "s3",
+     "deal": 926351,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.6937321837903809,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9837746793214625,
+     "p_acquire": 0.9837746793214625,
+     "k_term": 0.693731691577345,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_banner",
+       "p_sale": 0.0012958204660099666,
+       "p_buy": 0.9990584372895036,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_onyx_agate",
+       "p_sale": 0.6940020930185378,
+       "p_buy": 0.9996103737381877,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_raised_fist",
+       "p_sale": 0.27821796325709036,
+       "p_buy": 0.9994751264559492,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_abstract",
+       "p_sale": 0.003855419824466205,
+       "p_buy": 0.9970969766183957,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_half",
+       "p_sale": 0.0068424868896297345,
+       "p_buy": 0.9985004027447324,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-blind",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926352.json.gz#0",
+     "lineage": "s3",
+     "deal": 926352,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": false,
+      "same_target": false
+     },
+     "p_path": 0.005362870105736217,
+     "p_direct": 0.0,
+     "direct_reason": "unfunded",
+     "p_sales": 0.46963061920359606,
+     "p_acquire": 0.46963061920359606,
+     "k_term": 0.0053628991938893195,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_hallucination",
+       "p_sale": 0.4733914976824889,
+       "p_buy": 0.677328623566279,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_chaos",
+       "p_sale": 0.16373520611729486,
+       "p_buy": 0.8305931038049534,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_smiley",
+       "p_sale": 0.008975881209805922,
+       "p_buy": 0.5974788512163561,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_scholar",
+       "p_sale": 0.013576112168339899,
+       "p_buy": 0.4111988533025854,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_shoot_the_moon",
+       "p_sale": 0.005291383051949306,
+       "p_buy": 0.3867218928058826,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-trade",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926385.json.gz#0",
+     "lineage": "s3",
+     "deal": 926385,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {
+      "ao1_same": false,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.1121718146078794,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.2248611388030145,
+     "p_acquire": 0.2248611388030145,
+     "k_term": 0.11217175279836837,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_mad",
+       "p_sale": 0.09302041529155812,
+       "p_buy": 0.9697113552494906,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_green_joker",
+       "p_sale": 0.00013449397422042608,
+       "p_buy": 0.8384099652762702,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_banner",
+       "p_sale": 2.209647387339419e-06,
+       "p_buy": 0.7408254382031844,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_scholar",
+       "p_sale": 0.12034728751324889,
+       "p_buy": 0.9320671459755129,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_vampire",
+       "p_sale": 0.023464534609178262,
+       "p_buy": 0.9534403877074102,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926389.json.gz#0",
+     "lineage": "s3",
+     "deal": 926389,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.4894506512824748,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.6005288436921095,
+     "p_acquire": 0.6005288436921095,
+     "k_term": 0.489451211949543,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_odd_todd",
+       "p_sale": 1.0523273098560495e-05,
+       "p_buy": 0.6514150655449042,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_shoot_the_moon",
+       "p_sale": 0.17099834288323723,
+       "p_buy": 0.6420580866069554,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_stuntman",
+       "p_sale": 1.0504462815827954e-05,
+       "p_buy": 0.506484906845476,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_greedy_joker",
+       "p_sale": 0.740237172462234,
+       "p_buy": 0.6612086371203065,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_half",
+       "p_sale": 0.0019093478526519849,
+       "p_buy": 0.6675512404503854,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-trade",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926431.json.gz#0",
+     "lineage": "s3",
+     "deal": 926431,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {
+      "ao1_same": false,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.051029882049943964,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.060150729395232916,
+     "p_acquire": 0.060150729395232916,
+     "k_term": 0.05102946484627249,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_half",
+       "p_sale": 0.010565239782448667,
+       "p_buy": 0.28312556218189094,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_ice_cream",
+       "p_sale": 2.2466713881442565e-05,
+       "p_buy": 0.2621523086131601,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_abstract",
+       "p_sale": 0.006081473137854305,
+       "p_buy": 0.3786127065008077,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_misprint",
+       "p_sale": 0.021191556510099088,
+       "p_buy": 0.18033420003863365,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_odd_todd",
+       "p_sale": 0.2661711375438158,
+       "p_buy": 0.19171674779303324,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926501.json.gz#0",
+     "lineage": "s3",
+     "deal": 926501,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.9748235734590764,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9913413419067125,
+     "p_acquire": 0.9913413419067125,
+     "k_term": 0.9748236264624097,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_baron",
+       "p_sale": 0.9748436080754681,
+       "p_buy": 0.9999795027500895,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_abstract",
+       "p_sale": 0.004300364332090509,
+       "p_buy": 0.9995550835104641,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_blue_joker",
+       "p_sale": 0.0018369983049214323,
+       "p_buy": 0.9999473078558306,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_fibonacci",
+       "p_sale": 0.003021278339797462,
+       "p_buy": 0.9999238028218562,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_misprint",
+       "p_sale": 0.007361663746155928,
+       "p_buy": 0.9999525966671612,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926513.json.gz#0",
+     "lineage": "s3",
+     "deal": 926513,
+     "copier": "j_blueprint",
+     "group": "blueprint_direct",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.7830890417098999,
+     "p_direct": 0.7830893203916306,
+     "direct_reason": "",
+     "p_sales": 0.0037142550542807653,
+     "p_acquire": 0.7868035754459114,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 4,
+       "sold": "j_clever",
+       "p_sale": 0.0012367685699598235,
+       "p_buy": 0.5550665395086375,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_crazy",
+       "p_sale": 0.003970671883245244,
+       "p_buy": 0.6525311415546965,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_bootstraps",
+       "p_sale": 0.0005468316208631517,
+       "p_buy": 0.7893954677176059,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_banner",
+       "p_sale": 6.593481985196797e-06,
+       "p_buy": 0.7754239966680949,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926526.json.gz#0",
+     "lineage": "s3",
+     "deal": 926526,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_free",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.1604036784649132,
+     "p_direct": 0.0,
+     "direct_reason": "unfunded",
+     "p_sales": 0.7573890289142804,
+     "p_acquire": 0.7573890289142804,
+     "k_term": 0.1604041724231416,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_scholar",
+       "p_sale": 0.34625577269739544,
+       "p_buy": 0.9998560431328747,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_supernova",
+       "p_sale": 0.22651339963367945,
+       "p_buy": 0.999770512249909,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_smiley",
+       "p_sale": 0.16043742184239054,
+       "p_buy": 0.9997927577066053,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_odd_todd",
+       "p_sale": 0.02431904061868297,
+       "p_buy": 0.9999371475242764,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-blind",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926566.json.gz#0",
+     "lineage": "s3",
+     "deal": 926566,
+     "copier": "j_blueprint",
+     "group": "blueprint_direct",
+     "meta": {
+      "ao1_same": true,
+      "live": false,
+      "same_target": false
+     },
+     "p_path": 0.8349659442901611,
+     "p_direct": 0.8349658884774251,
+     "direct_reason": "",
+     "p_sales": 0.013892101332109065,
+     "p_acquire": 0.8488579898095342,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 4,
+       "sold": "j_scary_face",
+       "p_sale": 0.00028397154919205966,
+       "p_buy": 0.9725627132100322,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_cloud_9",
+       "p_sale": 0.01332033635591677,
+       "p_buy": 0.9930303647328449,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_even_steven",
+       "p_sale": 0.00018216309648676706,
+       "p_buy": 0.9655884570719511,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_ancient",
+       "p_sale": 0.00021664362191496376,
+       "p_buy": 0.9810034411421014,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-trade",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926673.json.gz#0",
+     "lineage": "s3",
+     "deal": 926673,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {
+      "ao1_same": false,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.11410346002460514,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.8193067516827356,
+     "p_acquire": 0.8193067516827356,
+     "k_term": 0.11410362686501206,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_misprint",
+       "p_sale": 0.5022327432800004,
+       "p_buy": 0.9956074623854283,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_green_joker",
+       "p_sale": 0.14860193196256943,
+       "p_buy": 0.9962517511420559,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_blue_joker",
+       "p_sale": 0.05695133395628235,
+       "p_buy": 0.9945611858345283,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_half",
+       "p_sale": 0.11473565657803018,
+       "p_buy": 0.9944914272348432,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_cavendish",
+       "p_sale": 0.0004925836935151389,
+       "p_buy": 0.9946260606656229,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926728.json.gz#0",
+     "lineage": "s3",
+     "deal": 926728,
+     "copier": "j_blueprint",
+     "group": "blueprint_direct",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.861600935459137,
+     "p_direct": 0.8616002494628686,
+     "direct_reason": "",
+     "p_sales": 0.00030850215294646197,
+     "p_acquire": 0.861908751615815,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 4,
+       "sold": "j_droll",
+       "p_sale": 0.0002973434855910967,
+       "p_buy": 0.9967313825934203,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_blue_joker",
+       "p_sale": 3.2636584925611157e-06,
+       "p_buy": 0.965231188064535,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_swashbuckler",
+       "p_sale": 6.209966710488146e-06,
+       "p_buy": 0.9910101640391397,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_fibonacci",
+       "p_sale": 3.1251055725029494e-06,
+       "p_buy": 0.9043676413106397,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926779.json.gz#0",
+     "lineage": "s3",
+     "deal": 926779,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.1408449762279531,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.7356588674710448,
+     "p_acquire": 0.7356588674710448,
+     "k_term": 0.14084440512814106,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_abstract",
+       "p_sale": 0.09567276579471004,
+       "p_buy": 0.9663190621145732,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_blue_joker",
+       "p_sale": 0.15115940687418422,
+       "p_buy": 0.9317607685863127,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_bull",
+       "p_sale": 0.39862285358887495,
+       "p_buy": 0.9269098747386371,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_blackboard",
+       "p_sale": 0.09577062579623144,
+       "p_buy": 0.8705605973251658,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_banner",
+       "p_sale": 0.053242296521610534,
+       "p_buy": 0.929758026548789,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-trade",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926786.json.gz#0",
+     "lineage": "s3",
+     "deal": 926786,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {
+      "ao1_same": false,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.11138696907752932,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9299917581199293,
+     "p_acquire": 0.9299917581199293,
+     "k_term": 0.11138669362625817,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_swashbuckler",
+       "p_sale": 0.32857799258409776,
+       "p_buy": 0.9995152599089896,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_blue_joker",
+       "p_sale": 0.11141455388232821,
+       "p_buy": 0.999749940603815,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_misprint",
+       "p_sale": 0.25899126653171234,
+       "p_buy": 0.9998135192042886,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_card_sharp",
+       "p_sale": 0.17778815686223762,
+       "p_buy": 0.981098944130869,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_banner",
+       "p_sale": 0.05682613378532685,
+       "p_buy": 0.9998147056682433,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926814.json.gz#0",
+     "lineage": "s3",
+     "deal": 926814,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_free",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.012561682748686298,
+     "p_direct": 0.0,
+     "direct_reason": "unfunded",
+     "p_sales": 0.029896846382592723,
+     "p_acquire": 0.029896846382592723,
+     "k_term": 0.012561687006233788,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_gluttenous_joker",
+       "p_sale": 0.006910862228426643,
+       "p_buy": 0.6836227422670247,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_blue_joker",
+       "p_sale": 4.867397489980993e-06,
+       "p_buy": 0.6054336644201314,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_droll",
+       "p_sale": 0.014938043482192971,
+       "p_buy": 0.8409191619510319,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_crazy",
+       "p_sale": 0.014676159417593333,
+       "p_buy": 0.8590660228806135,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926852.json.gz#0",
+     "lineage": "s3",
+     "deal": 926852,
+     "copier": "j_blueprint",
+     "group": "blueprint_direct",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.8285973072052002,
+     "p_direct": 0.8285975484610751,
+     "direct_reason": "",
+     "p_sales": 0.013920109410820405,
+     "p_acquire": 0.8425176578718956,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 4,
+       "sold": "j_bull",
+       "p_sale": 8.823914873729147e-05,
+       "p_buy": 0.866741267654953,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_supernova",
+       "p_sale": 0.002616672193078796,
+       "p_buy": 0.934499988186197,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_zany",
+       "p_sale": 0.011114378434247785,
+       "p_buy": 0.9966000210381861,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_green_joker",
+       "p_sale": 0.00036315090710407677,
+       "p_buy": 0.8860200483482414,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926900.json.gz#0",
+     "lineage": "s3",
+     "deal": 926900,
+     "copier": "j_blueprint",
+     "group": "blueprint_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.22826996662574928,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.29502103859730455,
+     "p_acquire": 0.29502103859730455,
+     "k_term": 0.22826932687284968,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_mad",
+       "p_sale": 0.042689546324246846,
+       "p_buy": 0.8759611850334303,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_crazy",
+       "p_sale": 0.24211260086689954,
+       "p_buy": 0.942822992506449,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_clever",
+       "p_sale": 0.012628612913697537,
+       "p_buy": 0.7808496808765527,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_raised_fist",
+       "p_sale": 0.001226804228606626,
+       "p_buy": 0.6960561607304849,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_sly",
+       "p_sale": 0.030260510679570102,
+       "p_buy": 0.6160620793953779,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "AO1-other-target",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926917.json.gz#0",
+     "lineage": "s3",
+     "deal": 926917,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_sale_full",
+     "meta": {
+      "ao1_same": true,
+      "live": true,
+      "same_target": false
+     },
+     "p_path": 0.5073712019332675,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9826768684119876,
+     "p_acquire": 0.9826768684119876,
+     "k_term": 0.5073712831572456,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_hanging_chad",
+       "p_sale": 0.5080960105030702,
+       "p_buy": 0.9985736409441455,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_jolly",
+       "p_sale": 0.4632783447718775,
+       "p_buy": 0.9987657338053952,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_ramen",
+       "p_sale": 0.006177659731449791,
+       "p_buy": 0.9984354415294104,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_blue_joker",
+       "p_sale": 0.003521139805660791,
+       "p_buy": 0.9974034832301555,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_square",
+       "p_sale": 0.002923919659988553,
+       "p_buy": 0.9983371957030515,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "exit",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/925774.json.gz@91",
+     "lineage": "s3",
+     "deal": 925774,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_full",
+     "meta": {
+      "ante": 5,
+      "dollars": 41,
+      "cost": 10,
+      "k_eligible": 1,
+      "offer_reasons": "-"
+     },
+     "p_path": null,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9988631447655643,
+     "p_acquire": 0.9988631447655643,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_misprint",
+       "p_sale": 0.0027382655025266064,
+       "p_buy": 0.9994254057178503,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_swashbuckler",
+       "p_sale": 0.0049667445360846,
+       "p_buy": 0.9805999451421287,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_blueprint",
+       "p_sale": 0.9884458842388172,
+       "p_buy": 0.9997734490914368,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_loyalty_card",
+       "p_sale": 0.000573331550596568,
+       "p_buy": 0.9994485854666671,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_gros_michel",
+       "p_sale": 0.0024661141091977374,
+       "p_buy": 0.9979655414221805,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "exit",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926629.json.gz@90",
+     "lineage": "s3",
+     "deal": 926629,
+     "copier": "j_brainstorm",
+     "group": "brainstorm_full",
+     "meta": {
+      "ante": 4,
+      "dollars": 13,
+      "cost": 10,
+      "k_eligible": 1,
+      "offer_reasons": "-"
+     },
+     "p_path": null,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.9981150043892357,
+     "p_acquire": 0.9981150043892357,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 3,
+       "sold": "j_blueprint",
+       "p_sale": 0.8758505498770743,
+       "p_buy": 0.9998449025880115,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_bootstraps",
+       "p_sale": 0.0006513335019096939,
+       "p_buy": 0.9998444594145802,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_clever",
+       "p_sale": 0.10999941950245563,
+       "p_buy": 0.9990448172138897,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_baseball",
+       "p_sale": 0.011834434012236656,
+       "p_buy": 0.9953205007266016,
+       "reason": ""
+      },
+      {
+       "row": 7,
+       "sold": "j_egg",
+       "p_sale": 7.570209575829595e-05,
+       "p_buy": 0.9994404319010224,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "exit",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926803.json.gz@112",
+     "lineage": "s3",
+     "deal": 926803,
+     "copier": "j_blueprint",
+     "group": "blueprint_full",
+     "meta": {
+      "ante": 6,
+      "dollars": 63,
+      "cost": 10,
+      "k_eligible": 1,
+      "offer_reasons": "-"
+     },
+     "p_path": null,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.0016450954329026756,
+     "p_acquire": 0.0016450954329026756,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_half",
+       "p_sale": 0.0010167219121001694,
+       "p_buy": 0.2524335524862878,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_banner",
+       "p_sale": 0.00012491487793928706,
+       "p_buy": 0.19593588987271016,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_misprint",
+       "p_sale": 0.0028069165562973238,
+       "p_buy": 0.2729684645121082,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_brainstorm",
+       "p_sale": 0.0018460034441539408,
+       "p_buy": 0.30417202251530423,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_trio",
+       "p_sale": 0.00012810076236274316,
+       "p_buy": 0.2830826041916939,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "exit",
+     "name": "KkAO2_rest/side/shop13c_s3+ov2_KkAO2/926803.json.gz@135",
+     "lineage": "s3",
+     "deal": 926803,
+     "copier": "j_blueprint",
+     "group": "blueprint_full",
+     "meta": {
+      "ante": 7,
+      "dollars": 92,
+      "cost": 13,
+      "k_eligible": 1,
+      "offer_reasons": "-"
+     },
+     "p_path": null,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.7061651876421732,
+     "p_acquire": 0.7061651876421732,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_half",
+       "p_sale": 0.15805177148837715,
+       "p_buy": 0.9995201945020366,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_banner",
+       "p_sale": 0.07123312874870634,
+       "p_buy": 0.9993873971226267,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_misprint",
+       "p_sale": 0.3135211430785278,
+       "p_buy": 0.9993569990783864,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_brainstorm",
+       "p_sale": 0.14203980125691182,
+       "p_buy": 0.9993869557255748,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_trio",
+       "p_sale": 0.021737435843454653,
+       "p_buy": 0.9995422654966472,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "fixture",
+     "name": "no_target",
+     "lineage": null,
+     "deal": null,
+     "copier": "j_blueprint",
+     "group": "no_target",
+     "meta": {
+      "note": "no held joker can be copied (none in COMPAT)",
+      "unsupported": false,
+      "jokers": [
+       "j_egg",
+       "j_golden",
+       "j_gift",
+       "j_cloud_9",
+       "j_rocket"
+      ],
+      "kings": 4,
+      "ao1_targets": {
+       "j_cloud_9": null,
+       "j_egg": null,
+       "j_gift": null,
+       "j_golden": null,
+       "j_rocket": null
+      }
+     },
+     "p_path": null,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.5089017906820404,
+     "p_acquire": 0.5089017906820404,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_egg",
+       "p_sale": 0.07073288599897898,
+       "p_buy": 0.48754749281799376,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_golden",
+       "p_sale": 0.1550721778259548,
+       "p_buy": 0.5905424782672409,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_gift",
+       "p_sale": 0.3505844760776175,
+       "p_buy": 0.5079930717712088,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_cloud_9",
+       "p_sale": 0.23286529488026242,
+       "p_buy": 0.5758633860275627,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_rocket",
+       "p_sale": 0.144708519403032,
+       "p_buy": 0.4881976501814433,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "fixture",
+     "name": "weak_xmult",
+     "lineage": null,
+     "deal": null,
+     "copier": "j_blueprint",
+     "group": "weak_xmult",
+     "meta": {
+      "note": "Ramen at x1.3 with Jolly +8 and Joker +4 (owner 0f: the copy belongs on the flat +Mult joker)",
+      "unsupported": false,
+      "jokers": [
+       "j_ramen",
+       "j_jolly",
+       "j_joker",
+       "j_egg",
+       "j_golden"
+      ],
+      "kings": 4,
+      "ao1_targets": {
+       "j_egg": "j_jolly",
+       "j_golden": "j_jolly",
+       "j_joker": "j_jolly",
+       "j_jolly": "j_joker",
+       "j_ramen": "j_jolly"
+      }
+     },
+     "p_path": null,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.5203298135629094,
+     "p_acquire": 0.5203298135629094,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_ramen",
+       "p_sale": 0.0005511296293814453,
+       "p_buy": 0.40221333088778516,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_jolly",
+       "p_sale": 0.0319316042927447,
+       "p_buy": 0.46552954311648626,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_joker",
+       "p_sale": 0.29072490950114344,
+       "p_buy": 0.36950222787754244,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_egg",
+       "p_sale": 0.2198117781763994,
+       "p_buy": 0.4933684941899875,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_golden",
+       "p_sale": 0.45211745045802043,
+       "p_buy": 0.6400357443936626,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "fixture",
+     "name": "mail_in",
+     "lineage": null,
+     "deal": null,
+     "copier": "j_blueprint",
+     "group": "mail_in",
+     "meta": {
+      "note": "Mail-In Rebate, unsupported: the scorer cannot value money (owner round 1 item 3)",
+      "unsupported": true,
+      "jokers": [
+       "j_mail",
+       "j_egg",
+       "j_golden",
+       "j_gift",
+       "j_cloud_9"
+      ],
+      "kings": 4,
+      "ao1_targets": {
+       "j_cloud_9": null,
+       "j_egg": null,
+       "j_gift": null,
+       "j_golden": null,
+       "j_mail": null
+      }
+     },
+     "p_path": null,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.5344341859977882,
+     "p_acquire": 0.5344341859977882,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_mail",
+       "p_sale": 0.1586665480070184,
+       "p_buy": 0.48590328192506876,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_egg",
+       "p_sale": 0.06768448855014751,
+       "p_buy": 0.47564372059714094,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_golden",
+       "p_sale": 0.15217294501317544,
+       "p_buy": 0.5998115589490021,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_gift",
+       "p_sale": 0.3472457485074176,
+       "p_buy": 0.5589963188990282,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_cloud_9",
+       "p_sale": 0.2289380823792035,
+       "p_buy": 0.6104694318617554,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "fixture",
+     "name": "rich_baron",
+     "lineage": null,
+     "deal": null,
+     "copier": "j_blueprint",
+     "group": "rich_baron",
+     "meta": {
+      "note": "Baron + Mime, the owner's kept pair (our reading of 'rich'; the deck keeps its own Kings)",
+      "unsupported": false,
+      "jokers": [
+       "j_baron",
+       "j_mime",
+       "j_egg",
+       "j_golden",
+       "j_gift"
+      ],
+      "kings": 4,
+      "ao1_targets": {
+       "j_baron": null,
+       "j_egg": null,
+       "j_gift": null,
+       "j_golden": null,
+       "j_mime": null
+      }
+     },
+     "p_path": null,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.44439885803134516,
+     "p_acquire": 0.44439885803134516,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_baron",
+       "p_sale": 0.04706324723652828,
+       "p_buy": 0.549887428883858,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_mime",
+       "p_sale": 0.3237638440830307,
+       "p_buy": 0.5020629126210683,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_egg",
+       "p_sale": 0.058816775149231316,
+       "p_buy": 0.43209575248525234,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_golden",
+       "p_sale": 0.15264888329809226,
+       "p_buy": 0.512129815949661,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_gift",
+       "p_sale": 0.3670019763694722,
+       "p_buy": 0.4151994758555865,
+       "reason": ""
+      }
+     ]
+    },
+    {
+     "source": "fixture",
+     "name": "ao1_blind",
+     "lineage": null,
+     "deal": null,
+     "copier": "j_blueprint",
+     "group": "ao1_blind",
+     "meta": {
+      "note": "Photograph + Hanging Chad: AO1 values neither, so it cannot place the Blueprint",
+      "unsupported": false,
+      "jokers": [
+       "j_photograph",
+       "j_hanging_chad",
+       "j_egg",
+       "j_golden",
+       "j_gift"
+      ],
+      "kings": 4,
+      "ao1_targets": {
+       "j_egg": null,
+       "j_gift": null,
+       "j_golden": null,
+       "j_hanging_chad": null,
+       "j_photograph": null
+      }
+     },
+     "p_path": null,
+     "p_direct": 0.0,
+     "direct_reason": "board_full",
+     "p_sales": 0.5142686603768907,
+     "p_acquire": 0.5142686603768907,
+     "k_term": null,
+     "sales": [
+      {
+       "row": 2,
+       "sold": "j_photograph",
+       "p_sale": 0.10006358029201115,
+       "p_buy": 0.5825636922172267,
+       "reason": ""
+      },
+      {
+       "row": 3,
+       "sold": "j_hanging_chad",
+       "p_sale": 0.009703902115254587,
+       "p_buy": 0.5804455396573482,
+       "reason": ""
+      },
+      {
+       "row": 4,
+       "sold": "j_egg",
+       "p_sale": 0.0723633911286668,
+       "p_buy": 0.5398875321986677,
+       "reason": ""
+      },
+      {
+       "row": 5,
+       "sold": "j_golden",
+       "p_sale": 0.23899117668630399,
+       "p_buy": 0.6599171289570598,
+       "reason": ""
+      },
+      {
+       "row": 6,
+       "sold": "j_gift",
+       "p_sale": 0.539707121301936,
+       "p_buy": 0.4698107381849792,
+       "reason": ""
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "took": false
+}
