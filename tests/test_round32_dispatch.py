@@ -1302,3 +1302,41 @@ def test_receipt_cannot_omit_charges_by_substituting_host_or_sibling_ledger(tmp_
     else:
         bad = D.ledger_failures(tmp_path / "same-dir.jsonl", "mac", "linux")
     assert bad, f"item 8: the receipt check accepts the {case} case"
+
+
+@pytest.mark.parametrize("case", ["fixture_read", "gate"])
+def test_changed_fixture_pin_after_gate_precheck_invalidates_pass(tmp_path, stub_checks, monkeypatch, case):
+    """Code review r3 item 4 (fix A point 15). The pinned fixture list is checked before the gate, but the fixture
+    read returned rows memoized earlier, so a list file that changed after the pre-check still passed. The bytes used
+    at the fixture boundary are hashed (or the pin revalidated before acceptance):
+    - fixture_read (Sol's probe): after the memo is primed, a changed rr78_replay20 file refuses `anchors_for`;
+    - gate: the list changes after the gate's pre-check and before the coverage checks read the fixture list; the game
+      is not accepted (a pin failure invalidates the pass)."""
+    import round32_capture as RC
+    RC.anchors_for(1, 980607)                                            # prime the memo with the pinned rows
+    fake = tmp_path / "replay.tsv"
+    fake.write_text("changed after the pre-gate pin check\n")
+    real_path = rss.round32_list_path
+    changed = {"on": case == "fixture_read"}
+    monkeypatch.setattr(rss, "round32_list_path",
+                        lambda n: fake if changed["on"] and n == "rr78_replay20" else real_path(n))
+    if case == "fixture_read":
+        try:
+            RC.anchors_for(1, 980607)
+        except SystemExit:
+            return
+        pytest.fail("item 4: the fixture read returns memoized rows of a list whose bytes changed")
+    real_pins = D.list_pin_failures
+
+    def precheck():
+        bad = real_pins()
+        changed["on"] = True                                             # the file changes right after the pre-check
+        return bad
+    monkeypatch.setattr(D, "list_pin_failures", precheck)
+    monkeypatch.setattr(C, "coverage_failures", lambda key, g, cap, anchors=None: (
+        RC.anchors_for(*key), {f: [] for f in C.COVERAGE_FIELDS})[1])
+    out = tmp_path / "o"
+    job = D.Job(1, 980607, "census")
+    f = staged_game(out, job)
+    fails = check_one(out, job, f)
+    assert fails, "item 4: a list changed between the gate's pin pre-check and the fixture read still passes the gate"

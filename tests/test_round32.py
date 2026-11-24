@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -329,7 +330,6 @@ def test_the_write_boundary_runs_the_readers_validator(game, monkeypatch):
         if pub.get("areas/jokers"):
             pub["areas/jokers"] = [{**pub["areas/jokers"][0], "rng": {"seed": "x"}}] + pub["areas/jokers"][1:]
         return pub, hid
-    monkeypatch.setattr(rc, "split", leaky)
     cap = rc.Capture(1, 797001)
     import types
     rw = types.SimpleNamespace(cache=types.SimpleNamespace(game=None), env=types.SimpleNamespace(last_mask=None))
@@ -867,10 +867,34 @@ def test_code_review_r2_probes_fail_their_field(request, which, fields, edit):
     assert set(fields) <= got, got
 
 
-FIXA_SMOKE = ROOT / "runs" / "round32_fixa_smoke" / "walk1_13"   # fix A's saved smoke, the r2 probe's input (git-ignored)
+# The saved smoke captures (git-ignored; copied with sha256 to the durable folder when the fix worktrees were removed,
+# round32/process_note_review_rounds.md). A test that needs a saved pair fails, never skips, when the folder is missing
+# or its bytes are not the SHA256SUMS lines: a skip would hide a regression. Read-only.
+SAVED_SMOKES = Path(os.environ.get("ROUND32_SAVED_SMOKES",
+                                   "~/personal_projects/balatro_rl/runs/round32_phase1/saved_smokes")).expanduser()
+FIXA_SMOKE = SAVED_SMOKES / "round32_fixa_smoke" / "walk1_13"   # fix A's saved smoke, the r2 probe's input
+FIXC_SMOKE = SAVED_SMOKES / "round32_fixc_smoke" / "walk13"     # fix C's saved smoke, Sol r3's probe input
 
 
-@pytest.mark.skipif(not (FIXA_SMOKE / "ledger.jsonl").exists(), reason="fix A's saved smoke output is not in runs/")
+def saved_pair(folder: Path) -> Path:
+    """A saved smoke output, refused (test failure) unless every file of it listed in SHA256SUMS has its bytes."""
+    import hashlib
+    sums = SAVED_SMOKES / "SHA256SUMS"
+    if not (folder / "ledger.jsonl").exists() or not sums.exists():
+        pytest.fail(f"the saved smoke {folder} is missing (set ROUND32_SAVED_SMOKES to the saved_smokes folder)")
+    rel = folder.relative_to(SAVED_SMOKES).as_posix() + "/"
+    n = 0
+    for x in sums.read_text().splitlines():
+        sha, _, name = x.strip().partition("  ")
+        if name.startswith(rel):
+            n += 1
+            if hashlib.sha256((SAVED_SMOKES / name).read_bytes()).hexdigest() != sha:
+                pytest.fail(f"the saved smoke file {name} is not the bytes SHA256SUMS lists")
+    if not n:
+        pytest.fail(f"SHA256SUMS lists no file of {rel}")
+    return folder
+
+
 @pytest.mark.parametrize("fields,edit", [
     (("packs",), _r2_dealt_rank),
     (("decisions",), _r2_visit),
@@ -884,7 +908,7 @@ def test_code_review_r2_probes_on_the_probes_own_game(fields, edit):
     fifth, deleted rerolls, is the review's control and failed reconcile then too); now each fails its field. The capture predates A2, so only its kind c wrapper masks fail before any edit."""
     import round32_check as C
     key = (1, 980607)
-    acc = C.accepted_games(FIXA_SMOKE, "on")[key]
+    acc = C.accepted_games(saved_pair(FIXA_SMOKE), "on")[key]
     g = acc["line"]
     clean = {f for f, v in C.coverage_failures(key, g, C.load_capture(g, acc["capture_dir"])).items() if v}
     assert clean <= {"masks"}, clean
@@ -1071,3 +1095,223 @@ def test_rules_read_the_captured_fixture_game(checked):
     assert {x["rule"] for x in table} == set(R.RULES)
     out = R.readouts([game])
     assert out and any(out.values())
+
+
+# ------------------------------------------------------------------------------------------------ code review r3
+# Acceptance tests written before the r3 fixes (round32/test_brief_r3.md): each fails at add9def31 for the defect the
+# review names. The fix may not edit these assertions. Tests on a saved game assert precomputed booleans with fixed
+# messages, so no saved count or value is printed.
+def _saved_on(folder: Path):
+    """The saved smoke's capture-on game (copy 1, deal 980607): (checker module, line, capture, capture dir)."""
+    import round32_check as C
+    acc = C.accepted_games(saved_pair(folder), "on")[(1, 980607)]
+    return C, acc["line"], C.load_capture(acc["line"], acc["capture_dir"]), acc["capture_dir"]
+
+
+def _joker_card(cards: list, kind: str) -> dict | None:
+    """The first board joker whose ability.extra is a table (`table`) or a number (`scalar`)."""
+    for c in cards:
+        e = (c.get("ability") or {}).get("extra")
+        if kind == "table" and isinstance(e, dict) and any(isinstance(v, (int, float)) and not isinstance(v, bool)
+                                                           for v in e.values()):
+            return c
+        if kind == "scalar" and isinstance(e, (int, float)) and not isinstance(e, bool):
+            return c
+    return None
+
+
+def _extra_unlisted(c):
+    c["ability"]["extra"] = {**c["ability"]["extra"], "unlisted_counter_key": 42}
+
+
+def _scalar_to_table(c):
+    c["ability"]["extra"] = {"unlisted_counter_key": 42}
+
+
+def _extra_value_shape(c):
+    k = next(k for k, v in c["ability"]["extra"].items() if isinstance(v, (int, float)) and not isinstance(v, bool))
+    c["ability"]["extra"] = {**c["ability"]["extra"], k: "not a number"}
+
+
+def _unlisted_edition(c):
+    c["edition"] = {"type": "unlisted", "unlisted": True}
+
+
+EXTRA_EDITS = {"unlisted_key_in_extra_table": ("table", _extra_unlisted),
+               "table_for_a_scalar_extra": ("scalar", _scalar_to_table),
+               "extra_value_of_another_shape": ("table", _extra_value_shape),
+               "unlisted_edition_kind": ("table", _unlisted_edition)}
+
+
+def _edit_jokers(doc: dict, kind: str, edit) -> bool:
+    """Edit one board joker of the kind in a public document, re-hashed and referenced (the review's construction).
+    False when no record holds such a joker."""
+    for r in doc["records"]:
+        h = r["parts"].get("areas/jokers")
+        if not h:
+            continue
+        cards = copy.deepcopy(doc["blobs"][h])
+        c = _joker_card(cards, kind)
+        if c is None:
+            continue
+        edit(c)
+        h2 = rc.sha(cards)
+        doc["blobs"][h2] = cards
+        r["parts"]["areas/jokers"] = h2
+        if all(h not in q["parts"].values() for q in doc["records"]):
+            del doc["blobs"][h]
+        return True
+    return False
+
+
+@pytest.mark.parametrize("side", ["read_fixture", "read_saved", "write_fixture"])
+@pytest.mark.parametrize("edit", list(EXTRA_EDITS))
+def test_public_read_and_write_reject_referenced_unknown_center_extra_and_edition(game, tmp_path, monkeypatch, side,
+                                                                                  edit):
+    """Code review r3 item 2 (B2, R2 ruling 1). `ability.extra` is resolved against the pinned center's exact key set
+    and value shape, and an edition against the pinned edition kinds, at the producer and at the scorer's reader: a
+    referenced, correctly re-hashed joker blob with an unlisted key in its extra table, a table where the center has a
+    scalar, an extra value of another shape, or an edition kind outside the pinned set is refused. The unmodified
+    document, holding a table extra and a scalar extra, is the positive control."""
+    import gzip
+    kind, fn = EXTRA_EDITS[edit]
+    source = side.split("_")[1]
+    if source == "fixture":
+        files = rc.write_parts(tmp_path, "shop13c_s1+ov2", 797001, game["out"])
+        doc = rc.load_public(tmp_path / files["public"]["file"])
+    else:
+        _, _, cap, _ = _saved_on(FIXC_SMOKE)
+        doc = copy.deepcopy(cap["public"])
+    assert rc.public_doc_failures(doc) == []                            # control: the document as captured
+    cards = [c for r in doc["records"] if r["parts"].get("areas/jokers")
+             for c in doc["blobs"][r["parts"]["areas/jokers"]]]
+    if _joker_card(cards, kind) is None:
+        pytest.skip(f"the {source} game holds no board joker with a {kind} extra")  # the other source covers it
+    if side.startswith("write"):
+        _write_side(game, monkeypatch, kind, fn, edit)
+        return
+    assert _edit_jokers(doc, kind, fn)
+    f = tmp_path / "public" / "probe.json.gz"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(gzip.compress(json.dumps(doc).encode()))
+    try:
+        rc.load_public(f)
+    except PermissionError:
+        read_refused = True
+    else:
+        read_refused = False
+    assert read_refused, f"item 2: the scorer's reader admits a referenced joker blob with the {edit} change"
+
+
+def _write_side(game, monkeypatch, kind, fn, edit):
+    real = rc.split                                                     # the producer's write boundary
+
+    def leaky(d):
+        pub, hid = real(d)
+        jk = copy.deepcopy(pub.get("areas/jokers") or [])
+        c = _joker_card(jk, kind)
+        if c is not None:
+            fn(c)
+            pub["areas/jokers"] = jk
+        return pub, hid
+    cap = rc.Capture(1, 797001)
+    import types
+    rw = types.SimpleNamespace(cache=types.SimpleNamespace(game=None), env=types.SimpleNamespace(last_mask=None))
+    monkeypatch.setattr(rc, "target_info", lambda g, d: {})
+    pub, hid = game["out"]["public"], game["out"]["hidden"]
+    for i in range(len(pub["records"])):                               # a state holding a joker of this kind
+        d = rc.reassemble(*rc.record_state(pub, hid, i))
+        if _joker_card(real(rc.jsonable(d))[0].get("areas/jokers") or [], kind) is not None:
+            break
+    else:
+        pytest.fail(f"the fixture game holds no board joker with a {kind} extra")
+    clean = cap._row("a", rw, 5, "shop", 1, rc.reassemble(*real(rc.jsonable(d))), [], None, None, None)  # noqa: SLF001
+    monkeypatch.setattr(rc, "split", leaky)
+    row = cap._row("a", rw, 5, "shop", 1, d, [], None, None, None)  # noqa: SLF001
+    assert not clean.get("public_schema_failures")                     # control: the unmodified state is written
+    assert row.get("public_schema_failures"), f"item 2: the producer writes a joker with the {edit} change"
+
+
+def test_public_edition_shape_uses_the_pinned_edition_kinds():
+    """Code review r3 item 2, Sol's probe: the edition validator accepts an arbitrary new edition flag when the value
+    in `type` names it. Each pinned kind still passes."""
+    for kind in ("foil", "holo", "polychrome", "negative"):
+        assert rc.shape_failures({"type": kind, kind: True}, "edition", "edition") == [], kind
+    assert rc.shape_failures({"type": "unlisted", "unlisted": True}, "edition", "edition"), \
+        "item 2: an edition kind outside the pinned set passes the edition shape"
+
+
+def _orphan_public(g, c):
+    o = copy.deepcopy(c["public"]["records"][-1])
+    o["key"][2] += 10_000
+    c["public"]["records"].append(o)
+
+
+def _orphan_hidden(g, c):
+    o = copy.deepcopy(c["hidden"]["records"][-1])
+    o["key"][2] += 10_000
+    c["hidden"]["records"].append(o)
+
+
+def _missing_sentinel(g, c):
+    c["records"]["decisions"][0]["nested_forbidden"] = "<missing>"
+
+
+JOIN_EDITS = {"literal_missing_sentinel": _missing_sentinel, "orphan_public_record": _orphan_public,
+              "orphan_hidden_record": _orphan_hidden}
+
+
+@pytest.mark.parametrize("source", ["fixture", "saved"])
+@pytest.mark.parametrize("edit", list(JOIN_EDITS))
+def test_coverage_rejects_unpaired_artifact_record_and_literal_missing_sentinel(request, source, edit):
+    """Code review r3 item 3 (B3). Coverage joins the decision keys one to one, in order, with both artifact record
+    sequences, and compares key presence before values: an artifact record at a step with no decision or hidden
+    boundary (public or hidden), and an undeclared decision key whose value is the literal string `<missing>`, each
+    fail coverage. The unmodified game passes (the control)."""
+    if source == "fixture":
+        C, g, base = request.getfixturevalue("checked")
+        cap, key, anchors = C.load_capture(g, base), (1, 797001), ANCHOR
+    else:
+        C, g, cap, _ = _saved_on(FIXC_SMOKE)
+        key, anchors = (1, 980607), None
+    clean = C.coverage_failures(key, g, cap, anchors=anchors) if anchors is not None else C.coverage_failures(key, g, cap)
+    clean_ok = not any(clean.values())
+    assert clean_ok, "control: the unmodified game fails coverage"
+    cap = copy.deepcopy(cap)
+    JOIN_EDITS[edit](g, cap)
+    got = C.coverage_failures(key, g, cap, anchors=anchors) if anchors is not None else C.coverage_failures(key, g, cap)
+    caught = any(got.values())
+    assert caught, f"item 3: coverage passes the {edit} change"
+
+
+def test_r_exit_reconciles_best_pair_identity_and_archived_statistics():
+    """Code review r3 item 11 (B8) on the saved game Sol used (fix C's smoke, copy 1 deal 980607): changing the
+    captured `r` of the best pair the archive names (its sell index and buy slot at k = 0) fails coverage (`firings`)
+    and makes that exit unreconciled in the readout, which then withholds its R metrics. The unmodified game
+    reconciles every exit (the control)."""
+    C, g, cap, cdir = _saved_on(FIXC_SMOKE)
+    import round32_rules as R
+    clean = C.coverage_failures((1, 980607), g, cap)
+    assert not any(clean.values()), "control: the unmodified game fails coverage"
+    loaded = {"copy": 1, "deal": 980607, "records": copy.deepcopy(cap["records"]), "states": {},
+              "label": {"won": "0", "end_cell": "A8_Boss"}, "coverage": {f: True for f in C.COVERAGE_FIELDS}}
+    _, exits = R.game_readout(loaded)
+    all_reconciled = all(x["reconciled"] for x in exits)
+    assert exits and all_reconciled, "control: an unmodified exit of the saved game does not reconcile"
+    f = next((f for f in cap["records"]["rr_firings"] if f.get("evals") and (f["evals"][0].get("eval") or {})
+              .get("sell_key")), None)
+    if f is None:
+        pytest.fail("the saved game holds no RR78 exit with an archived best pair")
+    ep = f["evals"][0]["eval"]
+    m = copy.deepcopy(cap)
+    best = [p for p in m["records"]["r_pairs"] if p["firing"] == f["key"] and p["k"] == 0 and
+            (p["i"], p["slot"]) == (ep["sell_index"], ep["buy_slot"])]
+    if len(best) != 1:
+        pytest.fail("the saved game's archived best pair is not one captured pair row")
+    best[0]["r"] = 9e9
+    covered = bool(C.coverage_failures((1, 980607), g, m)["firings"])
+    loaded["records"] = m["records"]
+    _, ex = R.game_readout(loaded)
+    withheld = not next(x for x in ex if x["firing"] == f["key"])["reconciled"]
+    assert covered, "item 11: coverage passes a changed statistic of the archived best pair"
+    assert withheld, "item 11: the readout reconciles an exit whose best pair's statistic changed"
