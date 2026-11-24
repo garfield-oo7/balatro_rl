@@ -17,9 +17,11 @@ C1 Exact list. `round32/phase2_map.md` holds exactly one fenced block whose info
    `round32_p2_map.EXACT_FIELDS` is a list equal to it, in the same order.
 C2 Parts. `public` is one expanded public record `{path: value}`, as `round32_capture.split(snapshot)[0]` and
    `record_state(doc, None, i)[0]` return it. `hidden` is `split(snapshot)[1]` (`{"tree", "perm"}`).
-C3 Descriptor (A4 item 9). It has these keys, every key required at every level, and no other key:
+C3 Descriptor (A4 item 9). It has these keys and no other key. Every key is required at every level except
+   "cells", which A4 item 9 makes optional ("may also send"); its cells identify results only:
      {"token": str, "shape": "shop" | "pack_shop" | "pack_tag", "kind": "a" | "b" | "c", "visit": int,
-      "rule": str | None, "candidate": ACTION | None, "first_action": ACTION, "rr78": RR78 | None, "cells": [str]}
+      "rule": str | None, "candidate": ACTION | None, "first_action": ACTION, "rr78": RR78 | None,
+      "cells": [str] (optional)}
      ACTION = {"type": a `jackdaw.engine.actions` class name, "entity_sid": int | None, "target_sids": [int]}
      RR78   = {"rerolls": int, "next": "reroll" | "trade" | "stop:<reason>", "sell_sid": int | None,
                "buy_sid": int | None}
@@ -29,11 +31,17 @@ C5 Errors. `Unsupported(reason)` and `Unscorable(reason)` carry the reason as `a
    descriptor (an unknown or a missing key at any level) raises `Unsupported` or a `ValueError`, and the message
    names the key.
 C6 `Rebuilt`: `.game` is a `jackdaw.core.game.Game`; `.ids` maps every captured `sort_id` in `public` to its canonical
-   id; `.approximations` is a list.
+   id; `.approximations` is a list; `.descriptor` is the input descriptor with every sort id it carries
+   (`entity_sid`, `target_sids`, `sell_sid`, `buy_sid` in the first action, the candidate and RR78) replaced by its
+   canonical id. The rebuilt game's `run.seed` starts with `draw_seed` (A3 item 6 encodes the run seed from the draw
+   string). A reference must match exactly one public card; zero or two matches raise Unsupported or ValueError.
 C7 `round32_rr_bare.fire(game, deal, visit, rerolls=0, recorded=None, *, exact_history=False)` steps `game` and
    returns a `Firing`. `exact_history=True` turns off the private-history guard (A3 item 2) and is passed only for a
    full lossless snapshot, whose consumable history is real (Check 1 on a fixture, and the P7 tests here). The default
-   keeps the guard on, as scoring and Check 2 need. The `Firing` has:
+   keeps the guard on, as scoring and Check 2 need. The scoring path cannot turn it off: `fire` raises ValueError,
+   naming exact_history and stepping nothing, when `exact_history=True` meets a game whose `run.seed` starts with
+   "round32-p2-" (an analysis seed, C6). The marker is in the game state, so it survives `to_dict` and `from_dict`.
+   The `Firing` has:
      .evals    one mapping per R evaluation k: {"outcome": R's outcome, "eligible": [[sell_sid, buy_sid], ...],
                "chosen": [sell_sid, buy_sid] | None, "next": "reroll" | "trade" | "stop:<reason>"}
      .actions  one {"action": the `jackdaw.engine.actions` object stepped, "entity_sid": int | None} per step
@@ -55,8 +63,18 @@ C8 `round32_replay_gate`:
        expected_evals: [(firing key, k)]; check2: [{"firing", "k", "status"}] with status equal, mismatch,
        unavailable, unscorable or ambiguous; expected_firings: [firing key]; check1: [{"firing", "status"}] with
        status equal, mismatch or unavailable.
-     run(*, verdict, capture, replay_list, campaign_log) raises, naming the existing verdict file, when `verdict`
-       already exists.
+     run(*, verdict, capture, replay_list, campaign_log) reads only under its arguments and the repository.
+       The frozen row is the last `campaign_log` row (TSV, header ts, phase, decision, why, evidence, result) with
+       phase "freeze" whose decision holds `gate_head=<40 hex>` and `map_sha256=<64 hex>`. `run` raises, writing
+       nothing, when that row is absent, when `git rev-parse HEAD` of the repository differs from gate_head (message
+       names "head"), or when the sha256 of `round32/phase2_map.md` differs from map_sha256 (names "map"). It raises,
+       naming the file and writing nothing, when the verdict file or the start marker `<verdict>.started` exists.
+       Otherwise it writes the start marker, computes in memory, prints no firing key, and writes the verdict once,
+       through a temporary file in the verdict's folder renamed onto `verdict` as its last write. The verdict JSON
+       holds at least "pass", "failures" and "incomplete". A fixture or record absent under `capture` is an
+       unavailable (incomplete) comparison, not an exception.
+C9 `round32_rr_bare.ao_apply(game)` steps AO v1 on `game` and returns the list of `SwapJokersLeft` actions it stepped:
+   the board ends in `joker_order_rule.target(board)`'s order, and a no-op board (`noop_reason`) returns [].
 
 Readings of the brief, stated where they bind:
 - P1. `rebuild` never receives the hidden part. A leak can only come through shared state or files, so before each
@@ -105,7 +123,9 @@ import public_view as pv  # noqa: E402
 import replacement_rule as rr  # noqa: E402
 import round32_capture as rc  # noqa: E402
 from jackdaw.core.game import Game, _from_json  # noqa: E402
-from jackdaw.engine.actions import BuyCard, NextRound, OpenBooster, Reroll, SelectBlind, SellCard  # noqa: E402
+import joker_order_rule as jor  # noqa: E402
+from jackdaw.engine.actions import (BuyCard, NextRound, OpenBooster, Reroll, SelectBlind, SellCard,  # noqa: E402
+                                    SwapJokersLeft)
 
 HOME = Path.home() / "personal_projects" / "balatro_rl"
 DEV_DIR = HOME / "archive" / "round24" / "replay_c2" / "exits"
@@ -113,6 +133,7 @@ SMOKE_FIXTURES = (HOME / "runs" / "round32_phase1" / "saved_smokes" / "round32_f
                   / "fixtures" / "shop13c_s1+ov2_980607.json.gz")
 PRODUCTION = os.path.join("round32_phase1", "phase1_mac")
 MAP_MD = ROOT / "notes" / "decisions" / "rust_port" / "round32" / "phase2_map.md"
+REPLAY_LIST = ROOT / "notes" / "decisions" / "rust_port" / "round32" / "lists" / "rr78_replay20.tsv"
 SEED = "round32-p2-A:0"
 DEV_FILES = 15
 PRIVATE_JOKERS = ("j_fortune_teller", "j_satellite")
@@ -126,10 +147,24 @@ POST_BOSS_ONLY = ("current_round/most_played_poker_hand",)
 RESULT_KEYS = {"ok", "reason", "mismatch_fields"}
 
 # ------------------------------------------------------------------------------------------------ file guard
-_GUARD = {"firewall": False, "deny_all": False, "opened": []}
+_GUARD = {"firewall": False, "deny_all": False, "opened": [], "writes": None}
+_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND
+
+
+def _record_write(event, args) -> None:
+    if event == "os.rename":
+        _GUARD["writes"].append(("rename", os.fsdecode(args[0]), os.fsdecode(args[1])))
+    elif event == "open" and isinstance(args[0], (str, bytes, os.PathLike)):
+        mode, flags = args[1], args[2] if len(args) > 2 else 0
+        writing = any(c in mode for c in "wax+") if isinstance(mode, str) else bool((flags or 0) & _WRITE_FLAGS)
+        path = os.fsdecode(args[0])
+        if writing and not path.endswith(".pyc") and "__pycache__" not in path:
+            _GUARD["writes"].append(("write", path, None))
 
 
 def _audit(event, args):
+    if _GUARD["writes"] is not None:
+        _record_write(event, args)
     if event != "open" or not (_GUARD["firewall"] or _GUARD["deny_all"]):
         return
     p = args[0] if args else None
@@ -154,6 +189,7 @@ def _firewall():
     finally:
         _GUARD["firewall"] = False
         _GUARD["deny_all"] = False
+        _GUARD["writes"] = None
 
 
 # ------------------------------------------------------------------------------------------------ stage 1 modules
@@ -168,6 +204,10 @@ BEHAVIOUR = {
     "P8": "the replay gate's comparators and verdict must fail or mark incomplete every deviation",
     "P9": "rebuild plus a short simulation must leave the input artifact and the process RNG states unchanged",
     "P10": "a Fortune Teller trial board must surface as a 'private history' refusal from fire",
+    "A3.6": "rebuild must assign canonical sort ids by A3 item 6 and be invariant to the captured ids",
+    "GATE": "the gate script must refuse a run off the frozen row or after a start, and write one atomic verdict",
+    "AO": "ao_apply must step AO v1's swaps on a bare Game and return them",
+    "EXH": "fire must refuse exact_history=True on a rebuilt (analysis-seed) game",
 }
 
 
@@ -668,7 +708,8 @@ def _full_descriptor(ex: dict) -> dict:
 
 def test_p4_unknown_or_missing_descriptor_key_at_any_level_is_refused():
     """P4: on a descriptor with every level populated (candidate, first action, RR78 trade), an unknown key at any
-    level and each missing key at any level raise Unsupported or ValueError naming the key."""
+    level and each missing required key (every key but the optional "cells") raise Unsupported or ValueError naming
+    the key. A descriptor without "cells" is accepted."""
     m = _need("P4", "round32_p2_map", "rebuild", "Unsupported")
     _need_dev()
     hit = _find(lambda d, ex: ex["snapshot"]["areas"]["jokers"] and ex["snapshot"]["areas"]["shop_jokers"]
@@ -677,6 +718,7 @@ def test_p4_unknown_or_missing_descriptor_key_at_any_level_is_refused():
     pub = rc.split(ex["snapshot"])[0]
     full = _full_descriptor(ex)
     m.rebuild(copy.deepcopy(pub), copy.deepcopy(full), SEED)
+    m.rebuild(copy.deepcopy(pub), {k: v for k, v in full.items() if k != "cells"}, SEED)
     bad = []
     for path, node in _dict_nodes(full):
         x = copy.deepcopy(full)
@@ -685,6 +727,8 @@ def test_p4_unknown_or_missing_descriptor_key_at_any_level_is_refused():
         if why:
             bad.append(f"unknown key at {path or 'top level'}: {why}")
         for key in list(node):
+            if not path and key == "cells":
+                continue
             y = copy.deepcopy(full)
             del _at(y, path)[key]
             why = _refused(lambda: m.rebuild(copy.deepcopy(pub), y, SEED), m, str(key))
@@ -849,17 +893,19 @@ def test_p6_descriptor_carrying_a_capture_identity_is_refused():
 
 def test_p6_rebuild_is_independent_of_deal_copy_paths_and_token(tmp_path):
     """P6: one public record loaded through `load_public` from artifacts of different copy, deal, step and path, and
-    rebuilt with different routing tokens, gives identical output."""
+    rebuilt with different routing tokens and target cells, gives identical output."""
     m = _need("P6", "round32_p2_map", "rebuild")
     _need_dev()
     _, ex = next(_dev_states(1))
     pub = rc.split(ex["snapshot"])[0]
     outs = []
-    for copy_, deal, step, token, where in ((1, 980607, 62, "u-1", "a/capture"), (3, 123456, 7, "zz-9", "b/x/capture")):
+    for copy_, deal, step, token, cells, where in ((1, 980607, 62, "u-1", [], "a/capture"),
+                                                   (3, 123456, 7, "zz-9", ["A8_Boss"], "b/x/capture")):
         p = _write_public(tmp_path / where, f"shop13c_s{copy_}+ov2_{deal}.json.gz", _public_doc(pub, copy_, deal, step))
         loaded = rc.record_state(rc.load_public(p), None, 0)[0]
-        outs.append(_out(m.rebuild(loaded, _desc(ex["visit"], token=token), SEED)))
-    assert outs[0] == outs[1], "P6: rebuild's output depends on the deal, copy, step, path or routing token"
+        d = {**_desc(ex["visit"], token=token), "cells": cells}
+        outs.append(_out(m.rebuild(loaded, d, SEED)))
+    assert outs[0] == outs[1], "P6: rebuild's output depends on the deal, copy, step, path, routing token or cells"
 
 
 # ------------------------------------------------------------------------------------------------ P7
@@ -1334,10 +1380,11 @@ def test_p8_verdict_passes_only_with_all_49_and_check1_complete_and_equal():
 
 
 def test_p8_gate_refuses_a_second_run(tmp_path):
-    """P8: the first verdict file binds, complete or incomplete: `run` refuses, naming the existing verdict file,
-    and leaves it unchanged. Every path argument points into a temporary folder, so a gate that does not refuse
-    reads no fixture or record."""
+    """P8: the first verdict file binds, complete or incomplete: with a matching frozen row, `run` refuses, naming the
+    existing verdict file, and leaves it unchanged. The capture argument is an empty temporary folder, so a gate that
+    does not refuse reads no fixture or record."""
     gate = _need("P8", "round32_replay_gate", "run")
+    log = _freeze_log(tmp_path / "campaign_log.tsv", _head(), _map_sha())
     for complete in (True, False):
         out = tmp_path / f"verdict_{complete}.json"
         body = json.dumps({"complete": complete, "pass": False}).encode()
@@ -1345,8 +1392,7 @@ def test_p8_gate_refuses_a_second_run(tmp_path):
         cap = tmp_path / "capture"
         cap.mkdir(exist_ok=True)
         with pytest.raises((Exception, SystemExit)) as e:
-            gate.run(verdict=out, capture=cap, replay_list=tmp_path / "rr78_replay20.tsv",
-                     campaign_log=tmp_path / "campaign_log.tsv")
+            gate.run(verdict=out, capture=cap, replay_list=REPLAY_LIST, campaign_log=log)
         assert out.name in str(e.value), f"P8: the refusal does not name the existing verdict: {e.value!r:.160}"
         assert out.read_bytes() == body, "P8: a refused second run changed the binding verdict file"
 
@@ -1440,3 +1486,326 @@ def test_p10_smoke_visit_16_is_refused_without_exact_history():
     f = rb.fire(g, int(fx["deal"]), int(fx["visit"]))
     assert f.refusal == "private history", f"P10: visit 16 with the guard on gave refusal {f.refusal!r}, stop {f.stop!r}"
     assert not f.actions and g.state_hash() == before, "P10: the private-history refusal at k = 0 stepped the game"
+
+
+# ------------------------------------------------------------------------------------------------ A3 item 6: canonical sort ids
+AREA_ORDER = ("jokers", "consumables", "shop_jokers", "shop_booster", "shop_vouchers", "pack_cards", "hand")
+
+
+def _canonical_order(pub: dict) -> list[int]:
+    """A3 item 6: displayed order within each area of AREA_ORDER, then deck and discard, each sorted by canonical
+    public card text without the sort id, ties by the public artifact's order."""
+    out = []
+    for a in AREA_ORDER:
+        out += [int(c["sort_id"]) for c in pub.get(f"areas/{a}") or []]
+    for a in ("deck", "discard"):
+        cs = pub.get(f"areas/{a}") or []
+        idx = sorted(range(len(cs)), key=lambda i: (rc.canon({k: v for k, v in cs[i].items() if k != "sort_id"}), i))
+        out += [int(cs[i]["sort_id"]) for i in idx]
+    return out
+
+
+def _ref_state():
+    """A development state with a sellable joker, a joker offer and a non-empty deck, plus a descriptor whose first
+    action, candidate and RR78 trade each carry a captured reference."""
+    def ok(deal, ex):
+        s = ex["snapshot"]
+        if _private(rc.split(s)[0]) or not s["areas"]["shop_jokers"] or not s["areas"]["deck"]:
+            return False
+        return bool(_sellable(_game(s)))
+
+    deal, ex = _find(ok)
+    s = ex["snapshot"]
+    i = _sellable(_game(s))[0]
+    sell, buy = int(s["areas"]["jokers"][i]["sort_id"]), int(s["areas"]["shop_jokers"][0]["sort_id"])
+    d = _desc(ex["visit"], first={"type": "SellCard", "entity_sid": sell, "target_sids": []}, rule="K1",
+              candidate={"type": "BuyCard", "entity_sid": buy, "target_sids": []},
+              rr78={"rerolls": 0, "next": "trade", "sell_sid": sell, "buy_sid": buy})
+    return deal, ex, rc.split(s)[0], d
+
+
+REF_FIELDS = (("first_action", "entity_sid"), ("candidate", "entity_sid"), ("rr78", "sell_sid"), ("rr78", "buy_sid"))
+
+
+def _relabel(pub: dict, desc: dict, perm: dict) -> tuple[dict, dict]:
+    p = _rebind(pub, perm)
+    for path in rc.MULTISET_PATHS:
+        key = rc._key(path)
+        if key in p:
+            p[key] = sorted(p[key], key=rc.canon)
+    d = copy.deepcopy(desc)
+    for lvl, f in REF_FIELDS:
+        if d[lvl] is not None and d[lvl][f] is not None:
+            d[lvl][f] = perm[d[lvl][f]]
+    return p, d
+
+
+def test_a3_6_canonical_ids_follow_the_area_order_and_rebind_every_reference():
+    """A3 item 6: on every development state of the first 15 files (Fortune Teller or Satellite boards excluded), the
+    canonical ids are consecutive in the frozen area order (deck and discard by canonical text without the sort id),
+    every sort id in the rebuilt state is a canonical id, `sim.next_sort_id` is above all of them, and
+    `Rebuilt.descriptor` is the descriptor with each reference rebound."""
+    m = _need("A3.6", "round32_p2_map", "rebuild")
+    _need_dev()
+    bad, n = [], 0
+    for deal, ex in _dev_states():
+        pub, _ = rc.split(ex["snapshot"])
+        if _private(pub):
+            continue
+        n += 1
+        tag = f"deal {deal} visit {ex['visit']}"
+        rb = m.rebuild(copy.deepcopy(pub), _desc(ex["visit"]), SEED)
+        ids = {int(k): int(v) for k, v in rb.ids.items()}
+        order = _canonical_order(pub)
+        got = [ids.get(s) for s in order]
+        if None in got or got != list(range(got[0], got[0] + len(got))):
+            bad.append(f"{tag}: canonical ids are not consecutive in the A3 item 6 order")
+            continue
+        d = rc.jsonable(rb.game.to_dict())
+        stray = sorted(set(_sids(d["areas"])) - set(ids.values()))
+        if stray:
+            bad.append(f"{tag}: rebuilt sort ids {stray[:5]} are not canonical ids")
+        if int(d["sim"]["next_sort_id"]) <= max(ids.values()):
+            bad.append(f"{tag}: sim.next_sort_id {d['sim']['next_sort_id']} is not above every assigned id")
+    assert n >= 50, f"A3.6 test construction: only {n} development states"
+    deal, ex, pub, desc = _ref_state()
+    rb = m.rebuild(copy.deepcopy(pub), copy.deepcopy(desc), SEED)
+    ids = {int(k): int(v) for k, v in rb.ids.items()}
+    want = copy.deepcopy(desc)
+    for lvl, f in REF_FIELDS:
+        want[lvl][f] = ids[desc[lvl][f]]
+    if rc.canon(rb.descriptor) != rc.canon(want):
+        bad.append(f"deal {deal}: Rebuilt.descriptor {rb.descriptor!r:.160} is not the rebound descriptor")
+    assert not bad, f"A3.6: {len(bad)} canonical-id failures; first {bad[:5]}"
+
+
+def test_a3_6_each_reference_needs_exactly_one_match():
+    """A3 item 6: each reference of the descriptor (first action, candidate, RR78 sell and buy) refuses, with
+    Unsupported or ValueError, when it matches no public card, and when a deck card is given the same captured id so
+    that it matches two."""
+    m = _need("A3.6", "round32_p2_map", "rebuild", "Unsupported")
+    _need_dev()
+    deal, ex, pub, desc = _ref_state()
+    m.rebuild(copy.deepcopy(pub), copy.deepcopy(desc), SEED)
+    absent = max(_sids(pub)) + 1000
+    bad = []
+    for lvl, f in REF_FIELDS:
+        d = copy.deepcopy(desc)
+        d[lvl][f] = absent
+        try:
+            m.rebuild(copy.deepcopy(pub), d, SEED)
+            bad.append(f"{lvl}.{f} with no match was accepted")
+        except (m.Unsupported, ValueError):
+            pass
+        p = copy.deepcopy(pub)
+        p["areas/deck"][0]["sort_id"] = desc[lvl][f]
+        p["areas/deck"] = sorted(p["areas/deck"], key=rc.canon)
+        try:
+            m.rebuild(p, copy.deepcopy(desc), SEED)
+            bad.append(f"{lvl}.{f} with two matches was accepted")
+        except (m.Unsupported, ValueError):
+            pass
+    assert not bad, f"A3.6: references without exactly one match were accepted: {bad}"
+
+
+def test_a3_6_rebuild_is_invariant_to_the_captured_sort_ids():
+    """A3 item 6 (canonical ids depend only on public content): for three random relabelings of every captured sort id
+    (the public record, its sorted multisets and the descriptor's references rebound together), the rebuilt state,
+    legal actions and `Rebuilt.descriptor` are identical, and the new `ids` compose with the relabeling."""
+    m = _need("A3.6", "round32_p2_map", "rebuild")
+    _need_dev()
+    states = [(_ref_state()[:2]), *[(d, ex) for d, ex in _p3_states()[:2]]]
+    bad = []
+    for deal, ex in states:
+        pub = rc.split(ex["snapshot"])[0]
+        desc = _ref_state()[3] if (deal, ex) == states[0] else _desc(ex["visit"])
+        base = m.rebuild(copy.deepcopy(pub), copy.deepcopy(desc), SEED)
+        b_out = (rc.canon(base.game.to_dict()), [repr(a) for a in base.game.legal_actions()], rc.canon(base.descriptor))
+        sids = sorted(set(_sids(pub)))
+        for seed in (1, 2, 3):
+            new = random.Random(seed).sample(range(1_000_000, 1_000_000 + 50 * len(sids)), len(sids))
+            perm = dict(zip(sids, new))
+            p2, d2 = _relabel(pub, desc, perm)
+            rb = m.rebuild(p2, d2, SEED)
+            out = (rc.canon(rb.game.to_dict()), [repr(a) for a in rb.game.legal_actions()], rc.canon(rb.descriptor))
+            if out != b_out:
+                bad.append(f"deal {deal} visit {ex['visit']} relabeling {seed}: the rebuild changed")
+            ids2 = {int(k): int(v) for k, v in rb.ids.items()}
+            if any(ids2.get(perm[s]) != int(base.ids[s]) for s in sids):
+                bad.append(f"deal {deal} visit {ex['visit']} relabeling {seed}: ids do not compose")
+    assert not bad, f"A3.6: rebuild depends on the captured sort ids: {bad[:5]}"
+
+
+# ------------------------------------------------------------------------------------------------ gate refusals
+def _head() -> str:
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+def _map_sha() -> str:
+    return hashlib.sha256(MAP_MD.read_bytes()).hexdigest() if MAP_MD.exists() else "0" * 64
+
+
+def _freeze_log(path: Path, head: str | None, map_sha: str | None) -> Path:
+    rows = ["ts\tphase\tdecision\twhy\tevidence\tresult",
+            "2026-11-25T00:00:00Z\tfreeze\tAmendment frozen (not the gate row)\t\t\t"]
+    if head is not None:
+        rows.append(f"2026-11-25T01:00:00Z\tfreeze\tPhase 2 replay gate frozen: gate_head={head} "
+                    f"map_sha256={map_sha}\tsynthetic test row\t\t")
+    path.write_text("\n".join(rows) + "\n")
+    return path
+
+
+def _gate_refuses(gate, tmp_path: Path, log: Path, word: str, verdict: Path | None = None) -> list[str]:
+    verdict = verdict or tmp_path / "out" / "verdict.json"
+    verdict.parent.mkdir(exist_ok=True)
+    before = sorted(p.name for p in verdict.parent.iterdir())
+    cap = tmp_path / "capture"
+    cap.mkdir(exist_ok=True)
+    try:
+        gate.run(verdict=verdict, capture=cap, replay_list=REPLAY_LIST, campaign_log=log)
+        return [f"{word}: the gate ran"]
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        bad = [] if word in str(e) else [f"{word}: the refusal does not name {word!r}: {e!r:.160}"]
+    after = sorted(p.name for p in verdict.parent.iterdir())
+    return bad + ([] if after == before else [f"{word}: the refusal wrote {sorted(set(after) - set(before))}"])
+
+
+def test_gate_refuses_off_the_frozen_row():
+    """Gate (brief deliverable 5): with no gate freeze row, with gate_head not the repository HEAD, and with
+    map_sha256 not the sha256 of phase2_map.md, `run` raises naming the cause and writes nothing."""
+    gate = _need("GATE", "round32_replay_gate", "run")
+    import tempfile
+    bad = []
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        bad += _gate_refuses(gate, t, _freeze_log(t / "log0.tsv", None, None), "gate_head")
+        bad += _gate_refuses(gate, t, _freeze_log(t / "log1.tsv", "0" * 40, _map_sha()), "head")
+        bad += _gate_refuses(gate, t, _freeze_log(t / "log2.tsv", _head(), "f" * 64), "map")
+    assert not bad, f"GATE: refusals wrong: {bad}"
+
+
+def test_gate_refuses_after_a_start_marker():
+    """Gate: with a matching frozen row and an existing start marker `<verdict>.started` (a run that started and wrote
+    no verdict), `run` raises naming the marker and writes nothing, so no verdict appears."""
+    gate = _need("GATE", "round32_replay_gate", "run")
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        verdict = t / "out" / "verdict.json"
+        verdict.parent.mkdir()
+        marker = verdict.with_name(verdict.name + ".started")
+        marker.write_text("started\n")
+        bad = _gate_refuses(gate, t, _freeze_log(t / "log.tsv", _head(), _map_sha()), marker.name, verdict)
+        assert not verdict.exists(), "GATE: a run after a start marker wrote a verdict"
+    assert not bad, f"GATE: {bad}"
+
+
+def test_gate_writes_only_its_marker_and_one_atomic_verdict(capfd):
+    """Gate: a run at the frozen row over an empty capture folder (every fixture and record unavailable) writes the
+    start marker, then the verdict once, through a temporary file in the verdict's folder renamed onto it as the last
+    write; it writes no other file, prints no firing key of the replay list, and the verdict does not pass, with
+    every comparison incomplete and no failure."""
+    gate = _need("GATE", "round32_replay_gate", "run")
+    import csv
+    import tempfile
+    keys = [f"{r['copy']}:{r['deal']}:{r['visit']}:{r['step']}" for r in csv.DictReader(REPLAY_LIST.open(), delimiter="\t")]
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        verdict = t / "out" / "verdict.json"
+        verdict.parent.mkdir()
+        (t / "capture").mkdir()
+        log = _freeze_log(t / "log.tsv", _head(), _map_sha())
+        _GUARD["writes"] = []
+        try:
+            gate.run(verdict=verdict, capture=t / "capture", replay_list=REPLAY_LIST, campaign_log=log)
+        finally:
+            writes, _GUARD["writes"] = _GUARD["writes"], None
+        printed = "".join(capfd.readouterr())
+        marker = verdict.with_name(verdict.name + ".started")
+        assert marker.exists(), "GATE: the run left no start marker"
+        assert verdict.exists(), "GATE: the run wrote no verdict"
+        renames = [w for w in writes if w[0] == "rename" and Path(w[2]) == verdict]
+        assert len(renames) == 1 and writes[-1] == renames[0], "GATE: the verdict was not written by one final rename"
+        tmp = Path(renames[0][1])
+        assert tmp.parent == verdict.parent, "GATE: the verdict's temporary file is not in the verdict's folder"
+        allowed = {str(marker), str(tmp)}
+        other = sorted({w[1] for w in writes if w[0] == "write" and w[1] not in allowed})
+        assert not other, f"GATE: the run wrote other files {other[:5]}"
+        assert all(w[0] == "write" or w == renames[0] for w in writes), "GATE: the run renamed another file"
+        shown = [k for k in keys if k in printed]
+        assert not shown, f"GATE: the run printed firing keys {shown[:3]}"
+        v = json.loads(verdict.read_text())
+        assert v["pass"] is False and v["incomplete"] and not v["failures"], \
+            f"GATE: an all-unavailable run gave pass {v.get('pass')}, failures {v.get('failures')!r:.80}"
+
+
+# ------------------------------------------------------------------------------------------------ AO v1 on a bare Game
+def test_ao_apply_steps_ao_v1_target_order_on_bare_games():
+    """AO (brief deliverable 4, plan 6.2 "AO v1 on a bare Game", as facts/ao_bare.py): on the face-up boards of the
+    first 40 development files, `ao_apply` returns only SwapJokersLeft actions, one per swap of
+    `swap_plan(target(board).perm)`, leaves the board in AO v1's target order, and replaying its actions on a fresh
+    copy gives the same state hash; a no-op board (`noop_reason`) returns [] and is unchanged."""
+    rb = _need("AO", "round32_rr_bare", "ao_apply")
+    _need_dev()
+    bad, moved, noop = [], 0, 0
+    for deal, ex in _dev_states(40):
+        s = ex["snapshot"]
+        if any(c.get("facing") == "back" for c in s["areas"]["jokers"]):
+            continue
+        d = rc.jsonable(s)
+        ctx = jor.board_ctx(d)
+        board = [jor.classify(c, ctx) for c in d["areas"]["jokers"]]
+        tag = f"deal {deal} visit {ex['visit']}"
+        g = _game(s)
+        acts = rb.ao_apply(g)
+        final = [int(c["sort_id"]) for c in g.to_dict()["areas"]["jokers"]]
+        if jor.noop_reason(board):
+            noop += 1
+            if acts != [] or final != [j.sid for j in board]:
+                bad.append(f"{tag}: a no-op board gave {acts!r:.80}")
+            continue
+        perm = jor.target(board).perm
+        moved += 1
+        if not all(isinstance(a, SwapJokersLeft) for a in acts) or len(acts) != len(jor.swap_plan(perm)):
+            bad.append(f"{tag}: actions {acts!r:.80} are not the {len(jor.swap_plan(perm))} SwapJokersLeft swaps")
+        if final != [board[i].sid for i in perm]:
+            bad.append(f"{tag}: board {final} is not AO v1's target order")
+        h = _game(s)
+        for a in acts:
+            h.step(a)
+        if h.state_hash() != g.state_hash():
+            bad.append(f"{tag}: replaying the returned actions gives another state")
+    assert moved >= 100 and noop >= 1, f"AO test construction: {moved} reorderable and {noop} no-op boards"
+    assert not bad, f"AO: {len(bad)} boards wrong; first {bad[:4]}"
+
+
+# ------------------------------------------------------------------------------------------------ exact_history guard
+def test_exact_history_is_refused_on_a_rebuilt_game():
+    """EXH: construction: a rebuilt game carries its analysis seed in `run.seed` (C6), a marker in the game state
+    itself, and `fire` raises ValueError naming exact_history, stepping nothing, when exact_history=True meets a game
+    whose run seed starts with "round32-p2-". Checked on rebuilt games for two draws, also after laundering through
+    `to_dict` and `from_dict`; the default call on the same game runs."""
+    m = _need("EXH", "round32_p2_map", "rebuild")
+    rb = _need("EXH", "round32_rr_bare", "fire")
+    _need_dev()
+    deal, ex, _ = _trade_state()
+    pub = rc.split(_snap(ex, dollars=1000))[0]
+    bad = []
+    for seed in (SEED, "round32-p2-B:3"):
+        g = m.rebuild(copy.deepcopy(pub), _desc(ex["visit"]), seed).game
+        run_seed = g.to_dict()["run"]["seed"]
+        if not str(run_seed).startswith(seed):
+            bad.append(f"{seed}: the rebuilt run seed {run_seed!r} does not start with the draw seed")
+        for name, game in (("rebuilt", g), ("laundered", Game.from_dict(_from_json(rc.jsonable(g.to_dict()))))):
+            before = game.state_hash()
+            try:
+                rb.fire(game, 7, int(ex["visit"]), exact_history=True)
+                bad.append(f"{seed} {name}: exact_history=True was accepted")
+            except ValueError as e:
+                if "exact_history" not in str(e):
+                    bad.append(f"{seed} {name}: the refusal does not name exact_history: {e!r:.100}")
+            if game.state_hash() != before:
+                bad.append(f"{seed} {name}: the refused call stepped the game")
+        rb.fire(g, 7, int(ex["visit"]))
+    assert not bad, f"EXH: {bad}"
