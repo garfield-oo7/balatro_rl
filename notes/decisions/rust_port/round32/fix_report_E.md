@@ -133,7 +133,8 @@ unmodified fixture and saved documents pass (the tests' controls). The other ope
   writes a `refuse` row and exits. The row holds the frozen cap, the prior charge, the deadline, the disk bytes and the
   cut-off.
 - That attempt moves the run to `capped`, which every reader reads.
-- A new OUT with no time exits without a row, as before.
+- A new OUT exits without a row when the caps refuse it. With no time this is as before. A new OUT already at the
+  disk cut-off now exits without launching; it used to launch and close `disk_cap`.
 - A resume under another binding is rejected before the check, so its disposition is untouched.
 
 ### Item 8 (B1, B5)
@@ -175,6 +176,26 @@ tests/test_ao_rule.py tests/test_round31_dispatch.py tests/test_round31.py tests
 
 **539 passed, 0 failed, 3 skipped, in 1,252 s (measured).** The 3 skips are the `mac_only` variants (`conftest.py`:
 needs real macOS). There are no other skips. The saved-pair tests ran from the durable saved copy.
+
+## Follow-ups after the full run (commit after `756fd0a1d`)
+
+- **Assertions unchanged (measured).** `git diff ad7f892b0 -- tests/` touches only `tests/test_round32_dispatch.py`,
+  and every hunk lies above line 1010, where its r3 section starts.
+- **Real-worker guard branch (measured, no games).**
+  - The check used a scratch stand-in whose worker runs `setsid` in its own session, with OUT in its command line
+    and its PID in `OUT.workers`, under the `mac-script` guard on Linux.
+  - The worker was frozen 7.5 s after a 7.2 s cap, and killed when its dispatcher died.
+  - `launch-linux` and `mac-script` now resolve OUT to one absolute path (against the repo root, or `--home`) before
+    they build both the dispatcher argv and the guard. The guard's match and the worker list therefore never miss on
+    a relative, `..` or symlinked path.
+- **Mac production receipt.** For another platform's identity, `make_receipt` now reads that machine's ledger from
+  `LEDGER_COPY`, as `receipt_failures` expects. I traced this; it was not run, because a Mac `run_status` needs
+  `sys.platform == "darwin"`.
+- **Center-table pin.** `center_pin_failures()` re-hashes the engine's `centers.json`. `run` checks it before launch,
+  and the dispatcher re-checks it at every worker error. A Mac wheel whose table differs is then a pin failure, never
+  a resumable crash.
+- After these changes: `test_round32_dispatch.py`, `test_round32_phase1.py` and `test_round31_dispatch.py` gave 183
+  passed and 3 skipped (`mac_only`).
 
 ## Sol r3's probe scripts on the saved copies
 
@@ -281,16 +302,18 @@ The guard relies on bash 3.2 features (`set -m`, `SECONDS`, `kill -- -pgid`), `p
    - TAIL_FILES × LOG_LIMIT is the cost of bounding every unsampled tail file by the launcher's limit.
    - Check it against the reprice's bytes per game before production. Lowering LOG_LIMIT would shrink the reserve,
      but I left the frozen constants' values alone.
-8. **The Mac launcher's cap is computed when `mac-script` runs**, from `--host-ledger` and this host's name.
+8. **Run the center pin on the Mac before launch:** `python -c "import sys; sys.path.insert(0,'scripts'); import
+   round32_dispatch as D; print(D.center_pin_failures())"` must print `[]`. `run` refuses otherwise.
+9. **The Mac launcher's cap is computed when `mac-script` runs**, from `--host-ledger` and this host's name.
    - Generate the script on the Mac so it subtracts the Mac's charges.
    - The guard uses wall time, so battery pauses count against the cap. That is conservative.
    - Nothing was run on a Mac; see the `mac_only` list.
-9. **An interrupted launch is now charged** max(active, wall time since its start row), as `settle` charges. The
+10. **An interrupted launch is now charged** max(active, wall time since its start row), as `settle` charges. The
    through-`run` test needs a positive charge after an instant broken pipe. Battery pauses inside an interrupted Mac
    launch are overcharged.
-10. **Real worker cleanup after a broken pipe is untested.** The simulated runner covers the termination. In real runs,
+11. **Real worker cleanup after a broken pipe is untested.** The simulated runner covers the termination. In real runs,
     the guard kills the worker groups listed in `OUT.workers` when the dispatcher exits.
-11. **Two readings of the test writer are implemented as they read them:**
+12. **Two readings of the test writer are implemented as they read them:**
     - `foreign_cell_row`: a production-cell row refuses an identity OUT;
     - `sibling_ledger`: the snapshot refuses an identity OUT bound to a file beside the campaign ledger.
     On the Mac, the Linux certification must be read through `host_ledger_linux.jsonl` (`LEDGER_COPY`), named by the

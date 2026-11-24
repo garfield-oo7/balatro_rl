@@ -561,6 +561,17 @@ def list_pin_failures() -> list[str]:
     return bad
 
 
+def center_pin_failures() -> list[str]:
+    """The engine's center table (`centers.json`), re-hashed now against `round32_capture.CENTERS_SHA256`: the public
+    validator resolves every `ability.extra` against it (code review r3 item 2), so another wheel's table is a pin
+    failure, checked before launch and at every worker error."""
+    import round32_capture as rc
+    from jackdaw.engine import data
+    f = data.DATA_DIR / "centers.json"
+    got = hashlib.sha256(f.read_bytes()).hexdigest() if f.exists() else None
+    return [] if got == rc.CENTERS_SHA256 else [f"jackdaw centers.json: sha256 {got} is not the pinned {rc.CENTERS_SHA256}"]
+
+
 def list_pins() -> dict[str, str]:
     """The pinned sha256 of each list, after checking each file's bytes against it (refuses a mismatch)."""
     import rust_scripted_shop as rss
@@ -734,7 +745,8 @@ def make_receipt(out: Path, platform: str, hard: float, forecast: float, identit
     for o in identity_outs:
         bind = json.loads((Path(o) / "launch.json").read_text())
         p = bind.get("platform")
-        ledger = local(bind.get("host_ledger") or host_ledger)
+        ledger = local(bind.get("host_ledger") or host_ledger) if p == platform else \
+            Path(HOST_LEDGER).expanduser().with_name(LEDGER_COPY.format(own=p))   # the bound copy (r3 item 8)
         fails, ev = certification(Path(o), p, h, models, list_pins(), ledger)
         if fails or (bad := ledger_failures(ledger, platform, p)):
             raise SystemExit("; ".join(fails or bad))
@@ -788,6 +800,8 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
     if mode == "production" and walk is not None:
         raise SystemExit("--walk is for the identity smoke only")
     list_pins()                                        # every list file against its pin before any job (point 15)
+    if bad := center_pin_failures():
+        raise SystemExit("; ".join(bad))
     if bad := ledger_failures(host_ledger, platform, platform):
         raise SystemExit("; ".join(bad))
     host = f"{platform}:{socket.gethostname()}"
@@ -891,7 +905,8 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
                    deadline=deadline, clock=clock, runner=runner, check=check or game_checker(out),
                    power=power or r31d.power_probe(platform), sleep=sleep, log=log, on_record=on_record, disk=disk,
                    disk_cap=cutoff, heartbeat=heartbeat,
-                   **{"pins": lambda: list_pin_failures() + model_pin_failures(), **(dispatcher_kw or {})})
+                   **{"pins": lambda: list_pin_failures() + model_pin_failures() + center_pin_failures(),
+                      **(dispatcher_kw or {})})
     t_start = time.time()
     summary: dict = {"records": d.records, "closed": "error", "complete": False, "active_seconds": 0.0}
     try:
@@ -1203,12 +1218,14 @@ def main(argv=None) -> int:
         import subprocess
         host = f"{a.platform}:{socket.gethostname()}"
         cap = deadline_seconds(a.hard_hours, a.forecast_hours, prior_active(a.host_ledger, host))
+        a.out = (ROOT / a.out).resolve()     # one absolute OUT for the dispatcher, its workers and the guard's match
         cmd = linux_unit_cmd(a.unit, a.python, run_argv(a), a.out, cap)
         print(" ".join(shlex.quote(x) for x in cmd))
         return subprocess.run(cmd, cwd=ROOT).returncode
     if a.cmd == "mac-script":
         host = f"{a.platform}:{socket.gethostname()}"
         cap = deadline_seconds(a.hard_hours, a.forecast_hours, prior_active(a.host_ledger, host))
+        a.out = (Path(a.home).expanduser() / a.out).resolve()   # one absolute OUT (the script runs in --home)
         a.script.write_text(mac_script(a.home, a.python, run_argv(a), str(a.out), cap))
         print(f"ssh mac 'nohup bash {a.script} >/dev/null 2>&1 &'")
         return 0
