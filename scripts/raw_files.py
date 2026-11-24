@@ -10,10 +10,11 @@ Per-game CSVs (data_csv_gz, 24 Nov 2026): every CSV in a data/**/shop_baseline/<
 `<name>.csv.gz`. Readers name the logical `<name>.csv` and go through these, which accept either form:
 open_text(path, **kw): a text handle, the same as open(path, **kw) on the plain file.
 content_sha256(path): sha256 of the decompressed bytes, so a hash pinned on the plain file still matches.
+exists(path): `path` or `path.gz` exists.
 csv_files(folder): the logical `<name>.csv` paths of the CSVs in `folder`, in either form, sorted.
 write_csv_gz(path, rows, columns): the bytes the old plain writer produced, gzipped (level 9, mtime 0, no name),
-written through a temp file; a plain twin `<name>.csv` is removed just before the rename, so a failure leaves the file
-missing (loud), never stale.
+written through a temp file; an earlier file in either form is removed before anything is written, so a failure
+leaves the file missing (loud), never stale or mixed with older streams.
 A CSV present in both forms is refused (FileExistsError): one of them is stale.
 """
 from __future__ import annotations
@@ -63,6 +64,11 @@ def open_text(path, **kw):
     return gzip.open(p, "rt", **kw) if p.suffix == ".gz" else open(p, **kw)
 
 
+def exists(path) -> bool:
+    """`path` exists in either form (a plain/gz pair is refused)."""
+    return _resolve_csv(path).exists()
+
+
 def content_sha256(path) -> str:
     p = _resolve_csv(path)
     with (gzip.open(p, "rb") if p.suffix == ".gz" else open(p, "rb")) as fh:
@@ -84,6 +90,8 @@ def write_csv_gz(path, rows: list[dict], columns: tuple = ()) -> None:
         raise ValueError(f"{dst}: write_csv_gz writes <name>.csv.gz")
     plain = dst.with_name(dst.name[:-3])
     _resolve_csv(plain)                                # refuses an existing pair before anything is touched
+    for old in (plain, dst):                           # an earlier recording, either form, is gone before anything is
+        old.unlink(missing_ok=True)                    # written: any failure leaves the file missing, never stale
     buf = io.StringIO(newline="")
     w = csv.DictWriter(buf, fieldnames=list(dict.fromkeys([*columns, *(k for r in rows for k in r)])) or ["seed"])
     w.writeheader()
@@ -91,8 +99,6 @@ def write_csv_gz(path, rows: list[dict], columns: tuple = ()) -> None:
     tmp = dst.with_name(f".{dst.name}.tmp")             # matches no `<stream>.csv*` glob
     with open(tmp, "wb") as fo, gzip.GzipFile(filename="", mode="wb", fileobj=fo, compresslevel=9, mtime=0) as gz:
         gz.write(buf.getvalue().encode())
-    if plain.exists():                                 # an earlier plain recording: gone before the new file appears
-        plain.unlink()
     os.replace(tmp, dst)
 
 
