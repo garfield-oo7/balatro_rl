@@ -1,0 +1,433 @@
+"""Round 32 rules (scripts/round32_rules.py; round32_plan.md v4 sections 3.3, 4, 6.5 and 7) on hand-made decision rows
+and public states. No game; the world-conversion test reads the Round 29 archive when it is present."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import round32_capture as rc  # noqa: E402
+import round32_rules as R  # noqa: E402
+
+NAMES = {11: "Jack", 12: "Queen", 13: "King", 14: "Ace"}
+_sid = iter(range(1000, 100000))
+
+
+def card(rank: int, suit: str = "Spades", center: str = "c_base", seal=None, edition=None) -> dict:
+    return {"base": {"id": rank, "suit": suit, "value": NAMES.get(rank, str(rank))}, "center": center,
+            "seal": seal, "edition": edition, "sort_id": next(_sid)}
+
+
+def brief(c: dict) -> dict:
+    return {"sort_id": c["sort_id"], "key": c["center"], "set": "Default", "rank": c["base"]["value"],
+            "suit": c["base"]["suit"], "seal": c.get("seal"), "edition": c.get("edition"), "cost": 1}
+
+
+def hands(**played) -> dict:
+    out = {h: {"level": 1, "played": 0} for h in R.HAND_ORDER}
+    for k, v in played.items():
+        name = k.replace("_", " ")
+        out[name] = {"level": v[1], "played": v[0]} if isinstance(v, tuple) else {"level": 1, "played": v}
+    return out
+
+
+def state(deck=(), hand=(), hs=None) -> dict:
+    return {"hands": hs or hands(Pair=5), "areas/deck": list(deck), "areas/hand": list(hand), "areas/discard": []}
+
+
+def offer(area: str, slot: int, key: str, set_: str, cost: int) -> dict:
+    return {"area": area, "slot": slot, "key": key, "set": set_, "cost": cost, "sort_id": next(_sid)}
+
+
+def bits(n: int, on=None) -> str:
+    return "".join("1" if (on is None or i in on) else "0" for i in range(n))
+
+
+def row(**kw) -> dict:
+    base = {"row": 0, "kind": "a", "phase": "shop", "visit": 1, "step": 10, "order": 0, "ante": 5, "blinds_beaten": 12,
+            "dollars": 30, "consumables_held": 0, "consumable_slots": 2, "jokers_held": 5, "joker_slots": 5,
+            "reroll_cost": 5, "free_rerolls": 0, "shelf": [], "pack": None, "table": [], "wrapper_mask": None,
+            "net_mask": None, "resolved": {"type": 6, "rule": "", "entity_sid": None, "card_sids": None},
+            "targeting": {"type_mask": bits(23), "entity_masks": {str(t): bits(8) for t in (8, 9, 11, 12, 13, 14)},
+                          "card_mask": "", "min_select": 1, "max_select": 5, "forced_card": None,
+                          "consumables": [], "pack_cards": []}}
+    base.update(kw)
+    return base
+
+
+# ------------------------------------------------------------------------------------------------ shared terms
+def test_t_star_ties_by_level_then_engine_order():
+    assert R.t_star({"hands": hands(Pair=5, Flush=3)}) == "Pair"
+    assert R.t_star({"hands": hands(Pair=(4, 1), Flush=(4, 2))}) == "Flush"
+    assert R.t_star({"hands": hands(Pair=4, Flush=4)}) == "Flush"          # Flush precedes Pair in the enum
+    assert R.HAND_ORDER[0] == "Flush Five" and R.HAND_ORDER[-1] == "High Card"
+
+
+def test_preferred_rank_and_suit_skip_stone_and_break_ties():
+    deck = [card(13, "Hearts"), card(13, "Clubs"), card(12, "Hearts"), card(12, "Diamonds"), card(9, "Spades", "m_stone"),
+            card(9, "Spades", "m_stone"), card(9, "Spades", "m_stone")]
+    assert R.preferred(state(deck)) == (13, "Hearts")                     # K over Q (tie to the higher); 9s are Stone
+    assert R.preferred(state([card(5, "Clubs"), card(6, "Spades")])) == (6, "Spades")
+    assert R.preferred(state([card(5, "Clubs", "m_stone")])) == (None, None)
+
+
+def test_straight_window_highest_coverage_then_higher_close():
+    assert R.straight_window(state([card(r) for r in (14, 2, 3, 4, 5, 9)])) == (14, 2, 3, 4, 5)
+    assert R.straight_window(state([card(r) for r in (2, 3, 9, 10)])) == (9, 10, 11, 12, 13)   # cov 2 ties: higher close
+
+
+def test_fits_each_hand_family():
+    deck = [card(13, "Hearts"), card(13, "Hearts"), card(5, "Clubs"), card(6, "Clubs"), card(7, "Clubs")]
+    for t, c, want in (("Pair", card(13, "Spades"), True), ("Pair", card(5, "Hearts"), False),
+                       ("Flush", card(2, "Clubs"), True), ("Flush", card(2, "Hearts"), False),
+                       ("Straight", card(7, "Hearts"), True), ("Straight", card(13, "Hearts"), False),
+                       ("Straight Flush", card(13, "Clubs"), True), ("Flush House", card(13, "Spades"), True),
+                       ("High Card", card(13, "Spades"), True), ("High Card", card(7, "Spades"), False)):
+        st = state(deck, hs=hands(**{t.replace(" ", "_"): 9}))
+        assert R.fits(c, st) is want, (t, c["base"])
+    assert not R.fits(card(13, "Hearts", "m_stone"), state(deck))
+
+
+# ------------------------------------------------------------------------------------------------ U_T
+def pack_row(hand_cards, key: str, lo: int, hi: int, mask=None, forced=None, needs=True) -> dict:
+    tg = row()["targeting"]
+    tg.update(card_mask=bits(len(hand_cards), mask), forced_card=forced,
+              pack_cards=[{"i": 0, "sort_id": 1, "key": key, "min": lo, "max": hi, "needs": needs}])
+    return row(phase="pack_opening", targeting=tg, pack={"kind": "Arcana", "contents": [
+        {"sort_id": 1, "key": key, "set": "Tarot", "rank": None, "suit": None}],
+        "dealt_hand": [brief(c) for c in hand_cards]})
+
+
+def ctx_k(rank=13, suit="Hearts") -> dict:
+    return {"t_star": "Pair", "rank": rank, "suit": suit, "window": None}
+
+
+def test_resolver_enhancer_strength_hanged_death():
+    h = [card(13), card(7), card(13), card(2), card(12)]
+    assert R.resolve("c_magician", pack_row(h, "c_magician", 1, 2), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (0, 2))
+    assert R.resolve("c_lovers", pack_row(h, "c_lovers", 1, 1), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (0,))
+    assert R.resolve("c_magician", pack_row(h, "c_magician", 1, 2, mask={1, 3}), "pack_cards", 0, ctx_k()).status \
+        == "unavailable"                                                   # no legal tuple holds a King
+    assert R.resolve("c_strength", pack_row(h, "c_strength", 1, 2), "pack_cards", 0, ctx_k()) == \
+        R.Tuple_("tuple", (0, 4))                                          # count ties go to the smaller position tuple
+    assert R.resolve("c_hanged_man", pack_row(h, "c_hanged_man", 1, 2), "pack_cards", 0, ctx_k()) == \
+        R.Tuple_("tuple", (1, 3))                                          # the two lowest non-Kings
+    d = [card(3), card(13), card(5), card(13)]
+    assert R.resolve("c_death", pack_row(d, "c_death", 2, 2), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (0, 3))
+    assert R.resolve("c_death", pack_row([card(13), card(3)], "c_death", 2, 2), "pack_cards", 0, ctx_k()).status \
+        == "unavailable"                                                   # the King is not the rightmost card
+
+
+def test_resolver_suits_spectrals_forced_and_unknowns():
+    h = [card(2, "Hearts"), card(3, "Clubs"), card(4, "Spades"), card(5, "Diamonds")]
+    assert R.resolve("c_sun", pack_row(h, "c_sun", 1, 3), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (1, 2, 3))
+    assert R.resolve("c_star", pack_row(h, "c_star", 1, 3), "pack_cards", 0, ctx_k()).status == "unavailable"
+    a = [card(13, edition={"type": "foil"}), card(13), card(4)]
+    assert R.resolve("c_aura", pack_row(a, "c_aura", 1, 1), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (1,))
+    assert R.resolve("c_talisman", pack_row(a, "c_talisman", 1, 1, mask={2}), "pack_cards", 0, ctx_k()) == \
+        R.Tuple_("tuple", (2,))
+    assert R.resolve("c_black_hole", pack_row(a, "c_black_hole", 0, 0, needs=False), "pack_cards", 0, ctx_k()) == \
+        R.Tuple_("untargeted")
+    assert R.resolve("c_magician", pack_row(a, "c_magician", 1, 2, forced=2), "pack_cards", 0, ctx_k()) == \
+        R.Tuple_("tuple", (0, 2))                                          # every tuple holds the forced card
+    broken = pack_row(a, "c_magician", 1, 2)
+    broken["targeting"]["pack_cards"] = [{"i": 0, "error": "no info"}]
+    assert R.resolve("c_magician", broken, "pack_cards", 0, ctx_k()).status == "unknown"
+    assert R.resolve("c_magician", pack_row(a, "c_magician", 1, 2), "pack_cards", 0, ctx_k(rank=None)).status \
+        == "unavailable"
+
+
+# ------------------------------------------------------------------------------------------------ triggers
+def shop_state():
+    return state([card(13, "Hearts"), card(13, "Hearts"), card(4, "Clubs")], hs=hands(Pair=9))
+
+
+def test_purchase_triggers():
+    st = shop_state()
+    pl = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    r = row(shelf=[offer("shop_jokers", 1, "j_joker", "Joker", 4), pl])
+    pl["slot"] = 1
+    r["shelf"][0]["slot"] = 0
+    ev = R.evaluate("K1", r, st)
+    assert ev.status == "select" and ev.offer == pl["sort_id"] and ev.action == (8, 1, None) and ev.legal
+    assert R.evaluate("K1", row(**{**r, "consumables_held": 2}), st).status == "no"      # no free slot
+    assert R.evaluate("K1", row(**{**r, "dollars": 2}), st).status == "no"                # unaffordable
+    packs = [offer("shop_booster", 0, "p_arcana_normal_1", "Booster", 4),
+             offer("shop_booster", 1, "p_celestial_mega_1", "Booster", 8)]
+    rp = row(shelf=packs)
+    assert R.evaluate("K2", rp, st).offer == packs[1]["sort_id"] and R.evaluate("K5", rp, st).offer == packs[0]["sort_id"]
+    assert R.evaluate("K7", rp, st).status == "no"
+    v = [offer("shop_vouchers", 0, "v_grabber", "Voucher", 10)]
+    assert R.evaluate("K11", row(shelf=v, dollars=35), st).status == "select"
+    assert R.evaluate("K11", row(shelf=v, dollars=34), st).status == "no"                 # cost <= cash - 25
+    assert R.evaluate("K11", row(shelf=[offer("shop_vouchers", 0, "v_hieroglyph", "Voucher", 10)], dollars=99),
+                      st).status == "no"
+    t = [offer("shop_jokers", 0, "c_fool", "Tarot", 3), offer("shop_jokers", 1, "c_death", "Tarot", 3)]
+    assert R.evaluate("K4", row(shelf=t), st).offer == t[1]["sort_id"]
+    j = [offer("shop_jokers", 0, "c_mars", "Planet", 3), offer("shop_jokers", 1, "j_joker", "Joker", 9),
+         offer("shop_jokers", 2, "j_egg", "Joker", 4)]
+    assert R.evaluate("K13", row(shelf=j, jokers_held=4, dollars=5), st).offer == j[2]["sort_id"]
+    assert R.evaluate("K13", row(shelf=j, jokers_held=5), st).status == "no"
+    illegal = row(shelf=j, jokers_held=4, dollars=50)
+    illegal["targeting"]["entity_masks"]["8"] = "10100000"
+    assert R.evaluate("K13", illegal, st).offer == j[2]["sort_id"]                        # the first legal joker
+
+
+def test_k12_threshold():
+    sh = [offer("shop_jokers", 0, "j_joker", "Joker", 6)]
+    buy = {"type": 8, "rule": "", "entity_sid": sh[0]["sort_id"], "card_sids": None}
+    assert R.evaluate("K12", row(shelf=sh, dollars=28, resolved=buy), {}).status == "select"
+    assert R.evaluate("K12", row(shelf=sh, dollars=31, resolved=buy), {}).status == "no"
+    assert R.evaluate("K12", row(shelf=sh, dollars=24, resolved=buy), {}).status == "no"
+    rr = {"type": 5, "rule": "", "entity_sid": None, "card_sids": None}
+    assert R.evaluate("K12", row(dollars=27, resolved=rr), {}).status == "select"
+    assert R.evaluate("K12", row(dollars=27, free_rerolls=1, resolved=rr), {}).status == "no"
+    assert R.evaluate("K12", row(dollars=27, resolved={**rr, "rule": "RR"}), {}).status == "no"   # RR78's, not the network's
+
+
+def test_opened_pack_triggers():
+    st = shop_state()
+    contents = [{"sort_id": 51, "key": "c_venus", "set": "Planet"}, {"sort_id": 52, "key": "c_mercury", "set": "Planet"}]
+    r = row(phase="pack_opening", pack={"kind": "Celestial", "contents": contents, "dealt_hand": []})
+    ev = R.evaluate("K3", r, st)
+    assert ev.status == "select" and ev.offer == 52 and ev.action == (14, 1, None)
+    assert R.evaluate("K6", r, st).status == "no"
+    std = [{"sort_id": 61, "key": "c_base", "set": "Default", "rank": "King", "suit": "Hearts", "seal": None,
+            "edition": None},
+           {"sort_id": 62, "key": "m_bonus", "set": "Enhanced", "rank": "4", "suit": "Clubs", "seal": None,
+            "edition": None},
+           {"sort_id": 63, "key": "c_base", "set": "Default", "rank": "King", "suit": "Clubs", "seal": "Red",
+            "edition": None}]
+    rs = row(phase="pack_opening", pack={"kind": "Standard", "contents": std, "dealt_hand": []})
+    assert R.evaluate("K8", rs, st).offer == 63                       # the first special card that fits T* (Kings)
+    h = [card(13), card(3)]
+    ra = pack_row(h, "c_magician", 1, 2)
+    assert R.evaluate("K6", ra, st).action == (14, 0, [0])
+    rsp = pack_row(h, "c_familiar", 0, 0, needs=False)
+    rsp["pack"]["kind"] = "Spectral"
+    rsp["pack"]["contents"][0]["set"] = "Spectral"
+    assert R.evaluate("K10", rsp, st).status == "select"
+
+
+# ------------------------------------------------------------------------------------------------ the walk
+def game(rows, offers, end_cell="A6_Boss", won="0", copy_=1, deal=980001):
+    st = shop_state()
+    return {"copy": copy_, "deal": deal, "records": {"decisions": rows, "offers": offers},
+            "states": {r["row"]: st for r in rows}, "label": {"end_cell": end_cell, "won": won}}
+
+
+def k1_rows(n: int, pl: dict, start_blind: int = 12) -> list[dict]:
+    return [row(row=i, step=10 + i, blinds_beaten=start_blind, ante=start_blind // 3 + 1, shelf=[pl]) for i in range(n)]
+
+
+def test_walk_purchase_last_legal_selection_and_fate():
+    pl = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    rows = k1_rows(3, pl)
+    rows[2]["targeting"] = {**rows[2]["targeting"], "entity_masks": {**rows[2]["targeting"]["entity_masks"],
+                                                                       "8": "00000000"}}
+    w = R.walk("K1", "mid", game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}]))
+    assert w.certain == [1] and w.possible == []                       # the last point where buying was legal
+    w = R.walk("K1", "mid", game(rows, [{"sort_id": pl["sort_id"], "fate": "bought"}]))
+    assert w.certain == [] and w.possible == []
+    w = R.walk("K1", "mid", game(rows, [{"sort_id": pl["sort_id"], "fate": "unknown"}]))
+    assert w.certain == [] and 1 in w.possible
+    assert R.walk("K1", "late", game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}])).certain == []
+
+
+def test_walk_unknown_state_supersedes():
+    pl = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    rows = k1_rows(3, pl)
+    g = game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}])
+    del g["states"][2]                                                 # a blocked record after the last selection
+    w = R.walk("K1", "mid", g)
+    assert w.certain == [] and set(w.possible) >= {1, 2}
+    rows[1]["blinds_beaten"] = 99                                      # the next blind cannot be established
+    w = R.walk("K1", "mid", game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}]))
+    assert 1 in w.possible
+
+
+def test_walk_pack_rule_compares_pick_or_skip_only():
+    contents = [{"sort_id": 51, "key": "c_venus", "set": "Planet"}, {"sort_id": 52, "key": "c_mercury", "set": "Planet"}]
+    mk = lambda i, res: row(row=i, phase="pack_opening", pack={"kind": "Celestial", "contents": contents,  # noqa: E731
+                                                               "dealt_hand": []}, resolved=res)
+    same = mk(0, {"type": 14, "rule": "", "entity_sid": 52, "card_sids": None})
+    other = mk(1, {"type": 14, "rule": "", "entity_sid": 51, "card_sids": None})
+    skip = mk(2, {"type": 7, "rule": "", "entity_sid": None, "card_sids": None})
+    sell = mk(3, {"type": 9, "rule": "", "entity_sid": 7, "card_sids": None})
+    w = R.walk("K3", "mid", game([same, other, skip, sell], []))
+    assert w.certain == [1, 2]
+
+
+def test_k13_needs_a_free_slot_exit_and_no_baseline_joker_buy():
+    j = offer("shop_jokers", 0, "j_egg", "Joker", 4)
+    a = row(row=0, jokers_held=4, shelf=[j], resolved={"type": 5, "rule": "", "entity_sid": None, "card_sids": None})
+    c = row(row=1, kind="c", jokers_held=4, shelf=[j])
+    w = R.walk("K13", "mid", game([a, c], [{"sort_id": j["sort_id"], "fate": "left_at_exit"}]))
+    assert w.certain == [1]
+    c_full = row(row=1, kind="c", jokers_held=5, shelf=[j])
+    assert R.walk("K13", "mid", game([a, c_full], [{"sort_id": j["sort_id"], "fate": "left_at_exit"}])).certain == []
+    buys = row(row=0, jokers_held=4, shelf=[j, offer("shop_jokers", 1, "j_joker", "Joker", 4)],
+               resolved={"type": 8, "rule": "", "entity_sid": None, "card_sids": None})
+    buys["resolved"]["entity_sid"] = buys["shelf"][1]["sort_id"]
+    w = R.walk("K13", "mid", game([buys, c], [{"sort_id": j["sort_id"], "fate": "left_at_exit"}]))
+    assert w.certain == [1]                                            # the buying point is not a qualifying point
+
+
+# ------------------------------------------------------------------------------------------------ Phase 1 numbers
+def test_conversion_table_on_synthetic_outcomes():
+    outs = [(24, 1)] * 2 + [(23, 0)] * 2 + [(10, 0)] * 6
+    t = R.conversion_table(outs)
+    assert t["A8_Boss"]["conversion"] == 1.0 and t["A8_Boss"]["losses"] == 2
+    assert t["A8_Boss"]["ceiling"] == pytest.approx(100 * 2 / 10)
+    assert t["A4_Big"]["losses"] == 6 and t["A4_Big"]["conversion"] == pytest.approx(0.5 * 2 / 4)
+
+
+def test_conversion_table_reproduces_phase0_d2_from_the_archive():
+    import round30_check as r30
+    if not (r30.ARCHIVE.exists() and r30.PAIRS_CSV.exists()):
+        pytest.skip("needs the Round 29 archive")
+    t = R.conversion_table(R.world_outcomes())
+    assert sum(c["ceiling"] for c in t.values()) == pytest.approx(12.490, abs=5e-4)
+    assert t["A8_Boss"]["ceiling"] == pytest.approx(7.867, abs=5e-4)
+    assert t["A7_Boss"]["conversion"] == pytest.approx(0.137, abs=5e-4) and t["A7_Boss"]["losses"] == 323
+    assert t["A5_Boss"]["ceiling"] == pytest.approx(0.442, abs=5e-4)
+
+
+def test_exposure_bounds_appearance_status_and_w1():
+    conv = R.conversion_table([(24, 1)] * 10 + [(23, 0)] * 10 + [(16, 0)] * 10)   # A6 Big losses, A8 Boss losses
+    pl = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    games, weights = [], {}
+    for k, deal in enumerate(range(980000, 980012)):
+        for copy_ in (1, 2, 3):
+            p = dict(pl, sort_id=pl["sort_id"] + 1000 * k + copy_)
+            rows = k1_rows(2, p, start_blind=15)                        # Ante 6 Small decisions: mid window
+            games.append(game(rows, [{"sort_id": p["sort_id"], "fate": "left_at_exit"}], end_cell="A6_Big",
+                              copy_=copy_, deal=deal))
+            weights[(copy_, deal)] = 2.0
+    r = R.exposure("K1", "mid", games, weights, conv)
+    n = 36 * 2.0
+    want = 100 * n / 3000 * conv["A6_Big"]["conversion"]
+    assert r["emax_horizon"]["lower"] == pytest.approx(want) == r["emax_horizon"]["upper"]
+    assert r["copies"]["lower"] == [1, 2, 3] and r["deals"]["lower"] == 12
+    st = R.status(r)
+    assert st["status"] == ("phase1_pass" if want >= R.FLOOR else "unresolved")
+    win = game(k1_rows(1, pl, start_blind=15), [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}],
+               end_cell="A8_Boss", won="1", deal=980099)
+    r2 = R.exposure("K1", "mid", [win], {(1, 980099): 1.0}, conv)
+    assert r2["winners"]["certain"] == [[1, 980099]] and r2["w1"] == pytest.approx(100 / 3000)
+    missing = R.exposure("K1", "mid", [], {(1, 5): 2.0}, conv, missing={(1, 5): {"end_cell": "A6_Big", "won": "0"}})
+    assert missing["emax_all"]["lower"] == 0 and missing["emax_all"]["upper"] > 0
+
+
+def test_status_rules():
+    base = {"window": "mid", "copies": {"lower": [1, 2, 3], "upper": [1, 2, 3]}, "deals": {"lower": 12, "upper": 12},
+            "emax_horizon": {"lower": 0.5, "upper": 0.6}, "emax_all": {"lower": 1.0, "upper": 1.0}, "w1": 0.0}
+    assert R.status(base) == {"status": "phase1_pass", "roster": True, "reason": ""}
+    assert R.status({**base, "w1": 0.3})["roster"] is False
+    assert R.status({**base, "emax_all": {"lower": 0.1, "upper": 0.2}})["status"] == "failed"
+    assert R.status({**base, "emax_horizon": {"lower": 0.1, "upper": 0.6}})["reason"] == "incomplete coverage"
+    assert R.status({**base, "emax_horizon": {"lower": 0.1, "upper": 0.2}})["reason"] == "unvalidated horizon"
+    assert R.status({**base, "window": "early"}) == {"status": "unresolved", "reason": "unvalidated horizon"}
+    assert R.status({**base, "deals": {"lower": 9, "upper": 9}})["status"] == "unresolved"
+
+
+def test_horizon_and_cells():
+    assert R.horizon(12) == (12, 17) and R.horizon(20) == (20, 23) and R.horizon(23) == (23, 23)
+    assert R.cell_index("A8_Boss") == 23 and R.cell_name(16) == "A6_Big"
+
+
+# ------------------------------------------------------------------------------------------------ mask classes
+def test_mask_classes_from_reads():
+    r = row(table=[[5, None, None], [15, 0, None], [8, 0, None], [6, None, None]],
+            wrapper_mask="1011", net_mask="1010")
+    r["targeting"]["type_mask"] = "".join("0" if t == 12 else "1" for t in range(23))
+    assert R.mask_class(r, 12, 0) == "engine_illegal"
+    assert R.mask_class(r, 22, 1) == "legal_absent"
+    assert R.mask_class(r, 15, 0) == "wrapper_masked"
+    assert R.mask_class(r, 6) == "rule_excluded"
+    assert R.mask_class(r, 5) == "available"
+    r["targeting"]["entity_masks"]["8"] = "0" * 8
+    assert R.mask_class(r, 8, 0) == "engine_illegal"
+    assert R.mask_class(row(targeting={}), 5) == "unknown"
+
+
+# ------------------------------------------------------------------------------------------------ engine fixture
+@pytest.fixture(scope="module")
+def engine_rows():
+    """A real Ante 5 shop (tests/test_shop06_af.base_shop) with a held Magician, a Planet and an Arcana pack on the
+    shelf: one
+    row at the shop, then one at the opened pack, both built by the capture's own row code from engine reads."""
+    import copy
+
+    import rust_shop_state as rs3
+    import test_rs_support as S
+    import test_shop06_af as t6
+    from balatro_wrappers import RunWrapper, make_base_env
+    g = S.game_from_snap(copy.deepcopy(t6.base_shop(ante=5)))
+    g.debug_add("c_magician")
+    g.debug_add("p_arcana_normal_1")
+    g.debug_add("c_mercury")
+    snap = g.to_dict()
+    snap["areas"]["shop_jokers"].append(snap["areas"]["consumables"].pop())     # a Planet on the shelf (BuyAndUse)
+    rw = RunWrapper(make_base_env())
+    env = t6.Install(rw, snap, S)
+    env.reset(seed=797001)
+    cap = rc.Capture(1, 797001)
+    out = []
+    for step in (0, 1):
+        d = rs3.snapshot_of(rw.cache).d
+        mask = env.action_masks()
+        cap._row("a", rw, step, str(d["phase"]), 1, d, rw.action_table, mask, mask, None)  # noqa: SLF001
+        out.append((cap.rows[-1], [(int(a.action_type), a.entity_target, a.card_target) for a in rw.action_table]))
+        if step == 0:
+            env.step(next(i for i, a in enumerate(rw.action_table) if int(a.action_type) == rc.OPEN
+                          and a.entity_target == 1))
+    doc = cap.finish()
+    states = [rc.record_state(doc["public"], None, i)[0] for i in range(2)]
+    return out, states
+
+
+def test_mask_classes_on_a_fixture_shop(engine_rows):
+    (r, table), _ = engine_rows[0]
+    assert r["phase"] == "shop" and r["targeting"]["consumables"][0]["needs"]
+    assert not any(t == rc.USE for t, _, _ in table)                   # the held Magician: no shop-phase table entry
+    assert R.mask_class(r, rc.USE, 0, cards=(0,)) == "engine_illegal"  # type 11 is off in the shop's type mask
+    assert R.mask_class(r, rc.REDEEM, 0) == "available"
+    assert R.mask_class(r, rc.SWAP_R, 0) == "wrapper_masked"
+    assert R.mask_class(r, rc.SWAP_L, 0) == "engine_illegal"           # the leftmost joker cannot move left
+    assert R.mask_class(r, rc.BUY_AND_USE, 0) == "engine_illegal"     # a joker cannot be bought and used
+    assert r["shelf"][2]["key"] == "c_mercury" and not any(t == rc.BUY_AND_USE for t, _, _ in table)
+    assert R.mask_class(r, rc.BUY_AND_USE, 2) == "legal_absent"       # legal by the engine mask, not in the table
+    assert R.mask_class(r, rc.BUY, 2) == "available"
+    assert R.mask_class(r, rc.NEXT_ROUND) == "available"
+    broke = {**r, "dollars": 0, "targeting": {**r["targeting"], "entity_masks": {
+        **r["targeting"]["entity_masks"], str(rc.REDEEM): "0"}}}
+    assert R.mask_class(broke, rc.REDEEM, 0) == "engine_illegal"
+
+
+def test_legal_tuples_match_the_engine_table_at_an_arcana_pack(engine_rows):
+    _, (r, table) = engine_rows[0]
+    st = engine_rows[1][1]
+    assert r["phase"] == "pack_opening" and r["pack"]["kind"] == "Arcana"
+    for area, t in (("pack_cards", rc.PICK), ("consumables", rc.USE)):
+        for info in r["targeting"][area]:
+            want = R.legal_tuples(r, area, info["i"])
+            got = sorted({tuple(c) for tt, e, c in table if tt == t and e == info["i"] and c is not None})
+            if info["needs"]:
+                assert got and set(got) == set(want), (area, info["key"])
+            else:
+                assert want == [()]
+    ctx = R.context(st)
+    strength = next(x for x in r["targeting"]["pack_cards"] if x["key"] == "c_strength")
+    res = R.resolve("c_strength", r, "pack_cards", strength["i"], ctx)
+    if res.status == "tuple":
+        assert (rc.PICK, strength["i"], res.cards) in table
+    ev = R.evaluate("K6", r, st)
+    assert ev.status in ("select", "no", "unknown")
+    if ev.status == "select":
+        assert ev.action in {(t, e, None if c is None else list(c)) for t, e, c in table} | \
+            {(t, e, c) for t, e, c in table}
