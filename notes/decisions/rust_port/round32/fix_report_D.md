@@ -315,13 +315,14 @@ round32_check.accepted_snapshot(OUT)`.
 | Run | Result |
 |---|---|
 | Full set at `bbeddaabc` (before the real-list test) | 227 passed, 3 skipped, 0 failed (180 s). The skips are `test_round32_dispatch.py:102`, `:520` and `:542`, which need the three shop13c finals in `runs/`, not present in this worktree |
+| Merged tree: fix C `4764528e9` with this branch's two scripts and two test files, plus a scratch adapter test on fix C's real `accepted_snapshot` | 269 passed, 4 skipped, 0 failed (215 s). The tree was a scratch copy outside the repository |
 | Rules tests against `ad3b532b2` | 26 failed, 56 passed: the 19 new tests and the 7 older tests whose assertions changed (listed under each item) |
 
 ## Open points
 
-1. **Fix C drift.** The adapter was written against `accepted_snapshot` at `73f328f67` and checked against
-   `337c0f9fe` (the scratch run above). `fix_report_C.md` did not exist on `origin/t3/round32-fix-c` when this
-   report was written. If fix C changes the snapshot shape, only `adapt` changes.
+1. **Fix C drift.** The adapter was written against `accepted_snapshot` at `73f328f67`. It was checked against fix C's head
+   `4764528e9` (the merged-tree run above). `fix_report_C.md` was not yet on `origin/t3/round32-fix-c`. If fix C changes
+   the snapshot shape, only `adapt` changes.
 2. **Coverage re-check cost.** `--recheck-coverage` re-runs every coverage check through `accepted_snapshot(...,
    recheck_coverage=True)`. It is off by default because the receipts are re-verified byte for byte. The coordinator
    should decide whether the production analysis turns it on.
