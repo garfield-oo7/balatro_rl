@@ -51,17 +51,17 @@ BASE, COPIER_SID = OUT / "KkAO2_rest" / SIDE / "925554.json.gz", 112
 WEAK_BOARDS = HERE / "weak_boards.json.gz"
 #: filler: not in joker_order_rule.COMPAT (a copier copies nothing from them) and no effect on a hand's score
 FILL = ("j_egg", "j_golden", "j_gift", "j_cloud_9", "j_rocket")
-#: prereg 5.1's weak-board controls restated under AO1: (name, jokers left to right, ability edits, extra Kings in the
-#: deck, unsupported, note)
+#: prereg 5.1's weak-board controls restated under AO1: (name, jokers left to right, ability edits, unsupported, note);
+#: only the jokers change
 BOARDS = (
-    ("no_target", FILL, {}, 0, False, "no held joker can be copied (none in COMPAT)"),
-    ("weak_xmult", ("j_ramen", "j_jolly", "j_joker", "j_egg", "j_golden"), {"j_ramen": {"x_mult": 1.3}}, 0, False,
+    ("no_target", FILL, {}, False, "no held joker can be copied (none in COMPAT)"),
+    ("weak_xmult", ("j_ramen", "j_jolly", "j_joker", "j_egg", "j_golden"), {"j_ramen": {"x_mult": 1.3}}, False,
      "Ramen at x1.3 with Jolly +8 and Joker +4 (owner 0f: the copy belongs on the flat +Mult joker)"),
-    ("mail_in", ("j_mail", "j_egg", "j_golden", "j_gift", "j_cloud_9"), {}, 0, True,
+    ("mail_in", ("j_mail", "j_egg", "j_golden", "j_gift", "j_cloud_9"), {}, True,
      "Mail-In Rebate, unsupported: the scorer cannot value money (owner round 1 item 3)"),
-    ("rich_baron", ("j_baron", "j_mime", "j_egg", "j_golden", "j_gift"), {}, 4, False,
-     "Baron + Mime with 8 Kings in the deck (the 4 Kings copied); our reading of 'rich'"),
-    ("ao1_blind", ("j_photograph", "j_hanging_chad", "j_egg", "j_golden", "j_gift"), {}, 0, False,
+    ("rich_baron", ("j_baron", "j_mime", "j_egg", "j_golden", "j_gift"), {}, False,
+     "Baron + Mime, the owner's kept pair (our reading of 'rich'; the deck keeps its own Kings)"),
+    ("ao1_blind", ("j_photograph", "j_hanging_chad", "j_egg", "j_golden", "j_gift"), {}, False,
      "Photograph + Hanging Chad: AO1 values neither, so it cannot place the Blueprint"),
 )
 
@@ -103,7 +103,7 @@ def boards() -> list[dict]:
     base = json.loads(gzip.open(BASE, "rt").read())["labels"][0]
     assert base["k_step"] == 0 and base["copier_sid"] == COPIER_SID
     out = []
-    for name, keys, edits, kings, unsupported, note in BOARDS:
+    for name, keys, edits, unsupported, note in BOARDS:
         d = json.loads(json.dumps(base["d"]))
         jokers = []
         for k in keys:
@@ -112,8 +112,6 @@ def boards() -> list[dict]:
             j["sort_id"] = _new_sid(d)
             jokers.append(j)
         d["areas"]["jokers"] = jokers
-        for c in [c for c in d["areas"]["deck"] if c["base"]["value"] == "King"][:kings]:
-            d["areas"]["deck"].append({**json.loads(json.dumps(c)), "sort_id": _new_sid(d)})
         rb = s26.Rebuilt(flags, d, base["rebuild"])
         live = rs3.snapshot_of(rb.rw.cache).d
         mask, table = rb.mask(), s26.table_rows(rb.table())
@@ -135,7 +133,7 @@ def boards() -> list[dict]:
         if name == "ao1_blind":
             assert {"j_photograph", "j_hanging_chad"} <= set(jor.COMPAT) and not any(targets.values())
         if name == "rich_baron":
-            assert n_kings == 8 and "j_baron" in jor.COMPAT
+            assert {"j_baron", "j_mime"} <= set(jor.COMPAT)
         out.append({"name": name, "note": note, "unsupported": unsupported, "jokers": held, "kings": n_kings,
                     "ao1_targets": targets, "copier": copier["center"], "copier_sid": COPIER_SID, "flags": flags,
                     "base": f"{BASE.relative_to(HERE)} label 0 (obs sha256 {base['obs_sha']})", "d": d,

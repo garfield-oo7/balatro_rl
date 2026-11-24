@@ -104,8 +104,8 @@ def firing_labels(row: dict, out_root: Path, split: str, keep_state: bool = Fals
     """One manifest row's label group from its side file, checked: the file names the deal and lineage, the label at
     `label_index` opens the group (k_step 0), the group is [buy] (direct) or [sale, buy] in k_step order, all flagged
     valid, of the row's copier and type, each passing Stage B's `label_ok`, each observation's recomputed sha256
-    equal to its saved one, each row in its saved mask of MASK_LEN rows. `keep_state` keeps `d`, `rebuild`, `table`,
-    `mask_true`, `alt_sales` and `copier_sid` (the probe's saved-state check and all-sale probe)."""
+    equal to its saved one, each row in its saved mask of MASK_LEN rows. `keep_state` keeps `d`, `rebuild`, `table`
+    and `mask_true` (the probe's saved-state check)."""
     import shop26_stage_b as s26
     lo, hi = DEALS[split]
     deal = int(row["deal"])
@@ -141,8 +141,7 @@ def firing_labels(row: dict, out_root: Path, split: str, keep_state: bool = Fals
                "lineage": row["lineage"], "file": row["file"], "label_index": int(row["label_index"]),
                "k_step": int(lab["k_step"]), "obs_sha": lab["obs_sha"]}
         if keep_state:
-            rec.update(d=lab["d"], rebuild=lab["rebuild"], table=lab["table"], mask_true=list(lab["mask_true"]),
-                       alt_sales=list(lab["alt_sales"]), copier_sid=int(lab["copier_sid"]))
+            rec.update(d=lab["d"], rebuild=lab["rebuild"], table=lab["table"], mask_true=list(lab["mask_true"]))
         out.append(rec)
     return out
 

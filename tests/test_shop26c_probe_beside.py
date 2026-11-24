@@ -31,7 +31,7 @@ def _firings() -> list:
 
 
 def _states() -> list[dict]:
-    return [pr.firing_state(r, labs, "probe") for r, labs in _firings()]
+    return [pr.firing_state(r, labs, "probe", OUT) for r, labs in _firings()]
 
 
 def _tiny_policy(obs: dict):
@@ -72,7 +72,7 @@ def test_alternate_sale_rebuilds_pass_on_saved_states():
     assert (summary["states"], summary["alt_rebuilds"], summary["ok"]) == (2, sum(n_alt), True)
     assert summary["reach_buy"] + sum(summary["not_reached"].values()) == sum(n_alt)
     sale = rebuilt[0]                                         # 925554: a full board, K sold row 4 and bought Blueprint
-    assert sale["direct_row"] is None and sale["direct_reason"] == "no_buy_row"
+    assert sale["direct_row"] is None and sale["direct_reason"] == "board_full"
     assert [s["row"] for s in sale["sales"]] == [2, 3, 4, 5, 6] and all(s["buy_row"] is not None for s in sale["sales"])
     _, buy = _firings()[0][1]
     k = next(s for s in sale["sales"] if s["row"] == states[0]["k_sale"])
@@ -131,7 +131,7 @@ def test_excluded_paths_load_from_the_side_files(tmp_path):
     with um.patch.object(bank, "LISTING_SHA256", bank.sha256(p.read_bytes())):
         ((row, labs, status),) = pr.excluded_paths(OUT, "s1", p)
     assert status == "AO1-blind" and [lab["kind"] for lab in labs] == ["sale", "buy"]
-    assert pr.firing_state(row, labs, status)["k_sale"] == labs[0]["row"]
+    assert pr.firing_state(row, labs, status, OUT)["k_sale"] == labs[0]["row"]
 
 
 # ------------------------------------------------------------------------------------------------ exits, K no trade
@@ -142,8 +142,8 @@ def test_exit_states_where_k_did_not_trade():
     assert states[0]["meta"]["dollars"] < states[0]["meta"]["cost"]           # Ante 1: Blueprint not affordable
     summary, rebuilt = pr.alt_sale_check(FLAGS, states)
     assert summary["states"] == 2 and summary["alt_rebuilds"] == len(rebuilt[1]["sales"]) > 0
-    assert rebuilt[0]["direct_row"] is None and rebuilt[0]["sales"] == []      # nothing held, nothing affordable
-    assert rebuilt[1]["direct_reason"] == "no_buy_row"                         # a full board: only a sale opens it
+    assert rebuilt[0]["direct_reason"] == "unfunded" and rebuilt[0]["sales"] == []   # nothing held or affordable
+    assert rebuilt[1]["direct_reason"] == "board_full"                         # a full board: only a sale opens it
     assert pr.exit_states(OUT, "s2") == []
 
 
@@ -174,7 +174,7 @@ def test_weak_boards_regenerate_and_pass_the_saved_state_check():
     assert [st["meta"]["unsupported"] for st in states] == [False, False, True, False, False]
     summary, rebuilt = pr.alt_sale_check(FLAGS, states)
     assert summary["alt_rebuilds"] == summary["reach_buy"] == 25                 # each of 5 sales frees a slot
-    assert all(r["direct_reason"] == "no_buy_row" for r in rebuilt)              # full boards: no direct buy
+    assert all(r["direct_reason"] == "board_full" for r in rebuilt)              # full boards: no direct buy
     policy = _tiny_policy(rebuilt[0]["obs"])
     a = pr.acquire(policy, states[0], rebuilt[0])
     assert a["p_direct"] == 0.0 and a["k_term"] is None and np.isclose(a["p_acquire"], a["p_sales"]) and a["p_sales"] > 0
@@ -188,6 +188,39 @@ def test_weak_board_fails_when_its_state_does_not_rebuild():
     st["d"]["areas"]["jokers"][0]["ability"]["x_mult"] = 3                       # Ramen no longer weak
     with pytest.raises(SystemExit, match="saved-state check: fixture weak_xmult rebuild does not reproduce"):
         pr.alt_sale_check(FLAGS, [st])
+
+
+def test_composed_beside_readout_on_fixtures(tmp_path, capsys):
+    """The whole beside readout from fixtures: gate paths, one excluded path, the exits and the weak boards."""
+    import unittest.mock as um
+    listing = json.loads(bank.LISTING.read_bytes())
+    x = next(x for x in listing if x["lineage"] == "s1" and x["deal"] == 925554)
+    x["same_target"] = False
+    p = tmp_path / "listing.json"
+    p.write_text(json.dumps([x]))
+    with um.patch.object(bank, "LISTING_SHA256", bank.sha256(p.read_bytes())):
+        excl = pr.excluded_paths(OUT, "s1", p)
+    boards, _ = pr.fixture_states(FLAGS)
+    checked = pr.check_states(FLAGS, OUT, _firings(), excl, pr.exit_states(OUT, "s1") + boards)
+    assert checked["beside_check"]["excluded_labels"] == {"labels": 2, "sale_paths": 1, "ok": True}
+    assert checked["beside_check"]["alternate_sales"]["states"] == 2 + 1 + 2 + 5
+    policy = _tiny_policy(checked["rebuilt"][0]["obs"])
+    out = pr.beside(policy, checked)
+    recs = out["states"]
+    assert [r["source"] for r in recs] == ["probe", "probe", "AO1-other-target", "exit", "exit"] + ["fixture"] * 5
+    paths = pr.path_probabilities(policy, _firings())
+    assert [r["p_path"] for r in recs[:2]] == [q["p"] for q in paths]
+    assert recs[2]["p_path"] == recs[0]["p_path"] and recs[2]["meta"] == {"ao1_same": True, "live": True,
+                                                                           "same_target": False}
+    assert all(r["p_path"] is None for r in recs[3:])
+    assert set(out["summary"]) == {"probe blueprint_sale_full", "probe blueprint_direct",
+                                   "AO1-other-target blueprint_sale_full", "exit blueprint_free", "exit blueprint_full",
+                                   *(f"fixture {b['name']}" for b in boards)}
+    pr.print_beside("s1 test", {"beside_check": checked["beside_check"], "beside": out})
+    lines = capsys.readouterr().out.splitlines()
+    assert sum("beside fixture mail_in blueprint (" in s and "UNSUPPORTED" in s for s in lines) == 1
+    assert sum("UNSUPPORTED" in s for s in lines) == 1 and any("926803.json.gz@9" in s and "P(acquire) 0," in s
+                                                                for s in lines)
 
 
 def test_beside_summary_counts_states_without_a_route():

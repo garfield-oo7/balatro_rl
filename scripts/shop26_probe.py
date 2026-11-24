@@ -194,14 +194,20 @@ def excluded_paths(out_root, lineage: str, listing_path: Path = bank.LISTING) ->
     return sorted(out, key=lambda t: (t[0]["deal"], t[0]["file"], t[0]["label_index"]))
 
 
-def firing_state(row: dict, labs: list[dict], source: str) -> dict:
-    """The probe state of a K firing: its first label's saved decision (the exit state before K's first step)."""
+def firing_state(row: dict, labs: list[dict], source: str, out_root) -> dict:
+    """The probe state of a K firing: its first label's saved decision (the exit state before K's first step), with
+    that label's saved alternate sales and copier sort id read from its side file. Brainstorm is split by type."""
+    import gzip
     lab0 = labs[0]
+    side = json.loads(gzip.open(Path(out_root) / row["file"], "rt").read())["labels"][int(row["label_index"])]
+    if side["k_step"] != 0 or side["obs_sha"] != lab0["obs_sha"]:
+        raise SystemExit(f"shop26 probe: {row['file']}#{row['label_index']} is not the loaded first label")
     return {"source": source, "name": f"{row['file']}#{row['label_index']}", "lineage": row["lineage"],
-            "deal": int(row["deal"]), "copier": row["copier"], "copier_sid": int(lab0["copier_sid"]),
-            "group": group_of(row), "d": lab0["d"], "rebuild": lab0["rebuild"],
+            "deal": int(row["deal"]), "copier": row["copier"], "copier_sid": int(side["copier_sid"]),
+            "group": group_of(row) if row["copier"] == bank.BLUEPRINT else f"brainstorm_{row['type']}",
+            "d": lab0["d"], "rebuild": lab0["rebuild"],
             "want": {"obs_sha": lab0["obs_sha"], "mask_true": lab0["mask_true"], "table": lab0["table"]},
-            "alt_sales": lab0["alt_sales"], "k_sale": lab0["row"] if lab0["kind"] == "sale" else None,
+            "alt_sales": list(side["alt_sales"]), "k_sale": lab0["row"] if lab0["kind"] == "sale" else None,
             "meta": {k: row[k] for k in AO1_FLAGS if k in row}}
 
 
@@ -278,7 +284,8 @@ def _reproduces(rb, want: dict) -> dict[str, bool]:
 
 def copier_buy_row(rb, copier_sid: int) -> tuple[int | None, str]:
     """The rebuilt state's BuyCard row of the copier (its shop slot by sort id) when it exists and is legal, else
-    (None, reason)."""
+    (None, reason): "unfunded" (dollars below its cost), "board_full" (no free joker slot), "no_buy_row" (neither,
+    yet no row), "buy_row_illegal", "copier_gone" or "left_shop"."""
     import copier_trade_rule as kr
     import rust_shop_state as rs3
     d = rs3.snapshot_of(rb.rw.cache).d
@@ -291,7 +298,10 @@ def copier_buy_row(rb, copier_sid: int) -> tuple[int | None, str]:
     rows = [i for i, fa in enumerate(rb.table()) if int(fa.action_type) == kr.BUY and fa.entity_target is not None
             and int(fa.entity_target) == k]
     if not rows:
-        return None, "no_buy_row"
+        if int(d["game"]["dollars"]) < int(d["areas"]["shop_jokers"][k]["costs"]["cost"]):
+            return None, "unfunded"
+        full = len(d["areas"]["jokers"]) >= int(d["game"].get("joker_slots", 5))
+        return None, "board_full" if full else "no_buy_row"
     return (rows[0], "") if rb.mask()[rows[0]] else (None, "buy_row_illegal")
 
 
@@ -368,22 +378,28 @@ def acquire(policy, st: dict, rb: dict) -> dict:
             "p_acquire": p_direct + p_sales, "k_term": k[0] if k else None, "sales": sales}
 
 
-def checked_states(out_root, lineage: str, listing_path: Path = bank.LISTING) -> dict:
+def check_states(flags: dict, out_root, firings: list, excl: list, others: list[dict]) -> dict:
     """Every saved-state check (prereg section 6), before any probe: the gate's probe paths (`saved_state_check`), the
     AO1-excluded paths' labels the same way, and the alternate-sale rebuilds of every probe state (gate paths,
-    excluded paths, exits where K did not trade, weak boards)."""
-    firings = paths(out_root, lineage, listing_path)
-    flags = cell_flags(out_root, lineage, [r["file"] for r, _ in firings])
+    excluded paths, then `others`: exits where K did not trade, weak boards)."""
     check = saved_state_check(flags, firings)
-    excl = excluded_paths(out_root, lineage, listing_path)
     excl_check = saved_state_check(flags, [(r, labs) for r, labs, _ in excl])
-    boards, boards_sha = fixture_states(flags)
-    states = ([firing_state(r, labs, "probe") for r, labs in firings]
-              + [firing_state(r, labs, status) for r, labs, status in excl] + exit_states(out_root, lineage) + boards)
+    states = ([firing_state(r, labs, "probe", out_root) for r, labs in firings]
+              + [firing_state(r, labs, status, out_root) for r, labs, status in excl] + others)
     alt_check, rebuilt = alt_sale_check(flags, states)
     return {"firings": firings, "excluded": excl, "states": states, "rebuilt": rebuilt,
-            "check": check, "beside_check": {"excluded_labels": excl_check, "alternate_sales": alt_check,
-                                             "weak_boards_sha256": boards_sha}}
+            "check": check, "beside_check": {"excluded_labels": excl_check, "alternate_sales": alt_check}}
+
+
+def checked_states(out_root, lineage: str, listing_path: Path = bank.LISTING) -> dict:
+    """`check_states` on a lineage's pinned probe paths, its AO1-excluded paths, its exits and the weak boards."""
+    firings = paths(out_root, lineage, listing_path)
+    flags = cell_flags(out_root, lineage, [r["file"] for r, _ in firings])
+    boards, boards_sha = fixture_states(flags)
+    c = check_states(flags, out_root, firings, excluded_paths(out_root, lineage, listing_path),
+                     exit_states(out_root, lineage) + boards)
+    c["beside_check"]["weak_boards_sha256"] = boards_sha
+    return c
 
 
 def _median(x: list[float]) -> float | None:
@@ -413,7 +429,7 @@ def beside(policy, checked: dict) -> dict:
     recs = []
     for i, (st, rb) in enumerate(zip(checked["states"], checked["rebuilt"])):
         if i < len(paths_p):                          # the firing states come first, in the same order
-            assert (paths_p[i]["deal"], paths_p[i]["group"]) == (st["deal"], st["group"]), (i, st["name"])
+            assert (paths_p[i]["deal"], paths_p[i]["copier"]) == (st["deal"], st["copier"]), (i, st["name"])
         recs.append({k: st[k] for k in ("source", "name", "lineage", "deal", "copier", "group", "meta")}
                     | {"p_path": paths_p[i]["p"] if i < len(paths_p) else None} | acquire(policy, st, rb))
     return {"summary": summarise_beside(recs), "states": recs}
