@@ -89,8 +89,8 @@ These tests name things that do not exist at `add9def31`. The spec does not fix 
 - **Item 7:** the final capped state comes from a refused same-binding production resume. This means `run` with no
   time left, or with the disk at the cut-off.
   - After that refusal, every reader reports `capped`.
-  - Before it, the snapshot does not report `interrupted`, which keeps Sol's probe line true. The prefix reader and
-    the driver both refuse the output.
+  - Before it, the snapshot returns (it does not raise, since `probe.py` calls it unguarded on this state) with a
+    disposition other than `interrupted`. The prefix reader and the driver both refuse the output.
   - The tests do not fix where the record of the refusal is kept.
 - **Item 5:**
   - A settle row is terminal evidence for its attempt.
@@ -105,10 +105,35 @@ These tests name things that do not exist at `add9def31`. The spec does not fix 
     `LOG_LIMIT` and `DISK_EVERY` with monkeypatch. The fix must keep those names.
 - **Sol's probe calls used as API:** `_feasible_first`, `_first_voucher_keys`, `_purchase`, `scripted_decision`,
   `scripted_context`, `anchors_for` and `ledger_failures(path, platform, own)`.
+- **Item 1, `foreign_cell_row`:** certification must refuse an identity output whose acceptance ledger holds a row
+  of a production cell (`census`). This is my reading of Sol's "match ... acceptance cell to the launch". The
+  coordinator may judge it.
 - **One state, every reader, `sibling_ledger`:** the snapshot must refuse an identity run whose launch binding names
   a ledger other than the campaign ledger, because certification refuses that run. This is my reading of "every
   reader reaches the same disposition". The coordinator may judge it too strict for the Mac's bound copy of the Linux
   ledger.
+
+## Existing tests a correct fix will have to change
+
+These tests at `add9def31` assert the behaviour the review rules out, or depend on reduced fixtures. Changing them is
+not an edit of the r3 assertions:
+- `test_an_interrupted_production_run_keeps_its_checked_prefix_and_an_interrupted_identity_never_certifies` asserts
+  snapshot disposition `interrupted` and prefix status `interrupted` for a resumable interrupted production run.
+  Item 7 forbids both.
+- `test_writes_between_disk_samples_are_bounded` asserts the literal source line
+  `cutoff = DISK_CAP - DISK_MARGIN * workers - LOG_LIMIT` (item 6). `test_launch_and_settlement_hold_the_host_ledger_lock`
+  slices the source of `run` up to `    cutoff = DISK_CAP`, so it breaks if that line moves.
+- Tests built on the reduced `finalize()` helper write host rows with no mode and no closure. If the fix checks mode
+  and closure against the launch, these tests will need the real row form (the new `finalize_real`):
+  - `test_an_empty_acceptance_ledger_never_certifies`;
+  - `test_an_empty_or_partial_identity_report_never_certifies`;
+  - `test_a_certification_is_rebuilt_from_the_accepted_files`;
+  - `test_a_certification_refuses_anything_but_the_frozen_complete_run`;
+  - `test_the_receipt_binds_certifications_rebuilt_from_their_files`;
+  - `test_the_snapshot_refuses_an_unfinished_or_changed_run`;
+  - `test_the_prefix_file_round_trips_through_the_reader`.
+- `test_launchers_carry_the_exit_marker` asserts `RuntimeMaxSec=3601` for `linux_unit_cmd(..., 3600.2)`. It changes if
+  the fix changes how the unit's runtime limit is passed (item 6).
 
 ## What could not be turned into a test, or is only partly covered
 
@@ -131,9 +156,10 @@ These tests name things that do not exist at `add9def31`. The spec does not fix 
     has no test.
 - **Item 8, "Verify the pre-existing campaign charges before launch".** `run` calls `receipt_failures` before the
   start row, so the receipt tests cover it. There is no separate launch-level test.
-- **Item 3, duplicates and boundaries.** "Reject duplicates" and "verify every reconstructed boundary" have no new
-  test. The existing every-leaf test already drops and repeats each record family. The orphan cases cover the
-  one-to-one join.
+- **Item 3, duplicates and order.** I tried a duplicated public record, a duplicated hidden record and a swap of
+  the first two artifact records, on the fixture and the saved game. All six are already caught at `add9def31`, so
+  they are not kept as new tests. "Verify every reconstructed boundary" has no separate test; the orphan cases cover
+  the one-to-one join.
 - **Item 11, other pairs.** Per open point Fix C 2, the statistics of pairs other than the archived best pair stay
   capture-sourced. The new tests change only the archived best pair, its identity, or finiteness and status, so they
   agree with the existing `UNCHECKED` set.

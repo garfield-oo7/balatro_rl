@@ -1292,13 +1292,14 @@ def test_r_exit_reconciles_best_pair_identity_and_archived_statistics():
     reconciles every exit (the control)."""
     C, g, cap, cdir = _saved_on(FIXC_SMOKE)
     import round32_rules as R
-    clean = C.coverage_failures((1, 980607), g, cap)
-    assert not any(clean.values()), "control: the unmodified game fails coverage"
+    clean_ok = not any(C.coverage_failures((1, 980607), g, cap).values())
+    assert clean_ok, "control: the unmodified game fails coverage"
     loaded = {"copy": 1, "deal": 980607, "records": copy.deepcopy(cap["records"]), "states": {},
               "label": {"won": "0", "end_cell": "A8_Boss"}, "coverage": {f: True for f in C.COVERAGE_FIELDS}}
     _, exits = R.game_readout(loaded)
-    all_reconciled = all(x["reconciled"] for x in exits)
-    assert exits and all_reconciled, "control: an unmodified exit of the saved game does not reconcile"
+    all_reconciled = bool(exits) and all(x["reconciled"] for x in exits)
+    del exits
+    assert all_reconciled, "control: an unmodified exit of the saved game does not reconcile"
     f = next((f for f in cap["records"]["rr_firings"] if f.get("evals") and (f["evals"][0].get("eval") or {})
               .get("sell_key")), None)
     if f is None:

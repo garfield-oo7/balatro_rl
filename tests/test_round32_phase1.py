@@ -312,7 +312,7 @@ def test_interrupted_prefix_requires_cap_refusal_and_uses_latest_attempt(tmp_pat
         return
     out = production_out(tmp_path, led, monkeypatch)
     v = readers(out)
-    assert not_final(v) and v["snapshot"] != "interrupted", \
+    assert not_final(v) and v["snapshot"] not in ("interrupted", "refused"), \
         f"item 7: a resumable interrupted production run is read as {v} (checker and driver must both refuse it)"
     if case == "time_remaining":
         return
