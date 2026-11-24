@@ -51,6 +51,9 @@ from typing import Any, Callable
 
 VERSION = 1
 ANTES = (3, 4, 5, 6, 7, 8)
+#: shop26 Stage C AO1 (stageC_prereg.md section 2): AO VERSION 1's rule at shop exits of Antes 1-8. The legacy `ao=True`
+#: arms keep `ANTES`; an arm opts in with `ao_antes=ANTES_AO1`, and `config(ANTES_AO1)` is its identity.
+ANTES_AO1 = (1, 2, 3, 4, 5, 6, 7, 8)
 PHASE = "shop"
 MAX_JOKERS = 6
 NEXT_ROUND, SWAP_LEFT, SWAP_RIGHT = 6, 15, 16
@@ -318,8 +321,8 @@ def table_digest() -> str:
     return hashlib.sha256(json.dumps(rows).encode()).hexdigest()
 
 
-def config() -> dict[str, Any]:
-    return {"version": VERSION, "antes": list(ANTES), "phase": PHASE, "max_jokers": MAX_JOKERS,
+def config(antes: tuple[int, ...] = ANTES) -> dict[str, Any]:
+    return {"version": VERSION, "antes": list(antes), "phase": PHASE, "max_jokers": MAX_JOKERS,
             "noop": list(NOOP_REASONS), "keys": ["S max (exact)", "P poly positions min", "M kendall min", "R perm min"],
             "base_mult": "4", "holo": "10", "poly": "3/2", "default": {k: str(v) for k, v in DEFAULT.items()},
             "values_sha256": table_digest(), "owner": {"Q1": "both", "Q2": "B", "Q3": "score first"},
@@ -327,8 +330,48 @@ def config() -> dict[str, Any]:
 
 
 # ----------------------------------------------------------------------------------------------- the executor
-def in_scope(phase: str, d: dict[str, Any]) -> bool:
-    return phase == PHASE and int((d.get("round_resets") or {}).get("ante", 0) or 0) in ANTES
+def in_scope(phase: str, d: dict[str, Any], antes: tuple[int, ...] = ANTES) -> bool:
+    return phase == PHASE and int((d.get("round_resets") or {}).get("ante", 0) or 0) in antes
+
+
+@dataclass
+class Decision:
+    """AO's decision on one shop-exit snapshot, before any step: the classified board, the no-op reason ("" when the
+    rule ran), the target choice (None on a no-op) and the moves, each (direction, sort_id of the joker that moves)."""
+    board: list[Joker]
+    reason: str
+    choice: Choice | None
+    moves: list[tuple[str, int]]
+
+    @property
+    def target_sids(self) -> list[int]:
+        """The board's sort ids in the target order (the current order on a no-op)."""
+        return [j.sid for j in self.board] if self.choice is None else [self.board[i].sid for i in self.choice.perm]
+
+
+def decide(d: dict[str, Any]) -> Decision:
+    """AO's decision as a pure function of a `Game.to_dict()` snapshot (no step, no generator): the one rule `fire`
+    (the evaluation route) and shop26 Stage C's training layer (`scripts/joker_order_layer.py`) both play. A face-down
+    joker raises (AO reads only the public order)."""
+    jk = (d.get("areas") or {}).get("jokers") or []
+    if any(c.get("facing") == "back" for c in jk):
+        raise AssertionError("AO decide: a joker is face down; the rule reads only public order")
+    ctx = board_ctx(d)
+    board = [classify(c, ctx) for c in jk]
+    reason = noop_reason(board)
+    choice = None if reason else target(board)
+    return Decision(board, reason, choice, sid_moves([j.sid for j in board],
+                                                     [] if choice is None else [("L", i) for i in swap_plan(choice.perm)]))
+
+
+def sid_moves(sids: list[int], plan: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    """A plan of (direction, entity index) swaps as (direction, sort_id of the joker that moves)."""
+    moves, cur = [], list(sids)
+    for direction, i in plan:
+        moves.append((direction, cur[i]))
+        j = i - 1 if direction == "L" else i + 1
+        cur[i], cur[j] = cur[j], cur[i]
+    return moves
 
 
 @dataclass
@@ -361,8 +404,8 @@ def fire(env, rw, seed: int, step: int, visit: int, null: bool = False) -> Firin
     d = rs3.snapshot_of(rw.cache).d
     if any(c.get("facing") == "back" for c in (d.get("areas") or {}).get("jokers") or []):   # shop09 blast decision 6
         raise AssertionError(f"AO fire at seed {seed} step {step}: a joker is face down; the rule reads only public order")
-    ctx = board_ctx(d)
-    board = [classify(c, ctx) for c in (d.get("areas") or {}).get("jokers") or []]
+    dec = None if null else decide(d)
+    board = dec.board if dec is not None else [classify(c, board_ctx(d)) for c in (d.get("areas") or {}).get("jokers") or []]
     ante = int(d["round_resets"]["ante"])
     rec = Firing()
     rec.row = {"seed": seed, "step": step, "visit": visit, "ante": ante, "n_jokers": len(board),
@@ -372,15 +415,9 @@ def fire(env, rw, seed: int, step: int, visit: int, null: bool = False) -> Firin
         plan = [] if len(board) < 2 else [("R", 0), ("L", 1)]
         reason, choice = ("lt2" if len(board) < 2 else ""), None
     else:
-        reason = noop_reason(board)
-        choice = None if reason else target(board)
-        plan = [] if choice is None else [("L", i) for i in swap_plan(choice.perm)]
+        reason, choice = dec.reason, dec.choice
     rec.reason = reason
-    moves, cur = [], [j.sid for j in board]                          # (direction, sort_id of the joker that moves)
-    for direction, i in plan:
-        moves.append((direction, cur[i]))
-        j = i - 1 if direction == "L" else i + 1
-        cur[i], cur[j] = cur[j], cur[i]
+    moves = sid_moves([j.sid for j in board], plan) if null else dec.moves   # (direction, sort_id of the joker that moves)
     play_moves(env, rw, moves, seed, step, rec)
     final = [int(c["sort_id"]) for c in rs3.snapshot_of(rw.cache).d["areas"]["jokers"]]
     before = [j.sid for j in board]
