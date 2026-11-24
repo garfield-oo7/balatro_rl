@@ -157,6 +157,35 @@ def summarise(rows: list[dict]) -> dict:
 #    "k_sale": K's sale row or None, "meta": what is printed with it}
 
 
+EXCLUDED = ("AO1-other-trade", "AO1-blind", "AO1-other-target")
+
+
+def ao1_status(x: dict) -> str:
+    """A listing firing's place in prereg 4.1's table: the first check it fails, in the table's order (AO1-ranked K
+    makes the recorded trade; the copier is live under AO1; its AO1 target is the recorded AO2 target), or "kept"."""
+    if not x["ao1_same"]:
+        return EXCLUDED[0]
+    if not x["live"]:
+        return EXCLUDED[1]
+    return EXCLUDED[2] if not x["same_target"] else "kept"
+
+
+def excluded_paths(out_root, lineage: str, listing_path: Path = bank.LISTING) -> list[tuple[dict, list[dict], str]]:
+    """The lineage's valid probe firings the AO1-consistent bank leaves out (prereg 4.1), each with its saved labels
+    and its status; descriptive only."""
+    raw = Path(listing_path).read_bytes()
+    if bank.sha256(raw) != bank.LISTING_SHA256:
+        raise SystemExit(f"shop26 probe: listing {listing_path} is not the pinned one")
+    out = []
+    for x in json.loads(raw):
+        if x["split"] == "probe" and x["lineage"] == lineage and x["pair_valid"] and x["recorded_in"]:
+            status = ao1_status(x)
+            if status != "kept":
+                row = {k: x[k] for k in ("file", "label_index", "lineage", "deal", "copier", "type")}
+                out.append((row, bank.firing_labels(row, out_root, "probe", keep_state=True), status))
+    return sorted(out, key=lambda t: (t[0]["deal"], t[0]["file"], t[0]["label_index"]))
+
+
 def firing_state(row: dict, labs: list[dict], source: str) -> dict:
     """The probe state of a K firing: its first label's saved decision (the exit state before K's first step)."""
     lab0 = labs[0]

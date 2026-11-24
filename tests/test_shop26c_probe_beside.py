@@ -98,6 +98,42 @@ def test_alternate_sale_rebuilds_fail_on_a_tampered_state(what):
         pr.alt_sale_check(FLAGS, [st])
 
 
+# ------------------------------------------------------------------------------------------------ AO1-excluded states
+def test_excluded_states_follow_the_prereg_table():
+    """Prereg 4.1's Blueprint probe column: 167 firings, 153 with K's AO1 trade, 133 also live, 98 also same target."""
+    import collections
+    listing = json.loads(bank.LISTING.read_bytes())
+    probe = [x for x in listing if x["split"] == "probe" and x["pair_valid"] and x["recorded_in"]]
+    c = collections.Counter((x["copier"], pr.ao1_status(x)) for x in probe)
+    bp = {s: c[(bank.BLUEPRINT, s)] for s in (*pr.EXCLUDED, "kept")}
+    assert bp == {"AO1-other-trade": 167 - 153, "AO1-blind": 153 - 133, "AO1-other-target": 133 - 98, "kept": 98}
+    kept = collections.Counter((r["lineage"], r["copier"]) for r in bank.manifests()["probe"])
+    for x in probe:                                           # "kept" is exactly the frozen probe manifest
+        kept[(x["lineage"], x["copier"])] -= pr.ao1_status(x) == "kept"
+    assert not any(kept.values())
+    s1 = collections.Counter((x["copier"], pr.ao1_status(x)) for x in probe if x["lineage"] == "s1")
+    assert [s1[(bank.BLUEPRINT, s)] for s in pr.EXCLUDED] == [4, 9, 12]
+    assert [s1[(bank.BRAINSTORM, s)] for s in pr.EXCLUDED] == [6, 0, 16]
+
+
+def test_excluded_paths_load_from_the_side_files(tmp_path):
+    """An excluded firing loads through the bank's own checks; 925554's firing is kept, so a listing that marks it
+    AO1-blind (and is pinned as such) yields it with that status."""
+    listing = json.loads(bank.LISTING.read_bytes())
+    x = next(x for x in listing if x["lineage"] == "s1" and x["deal"] == 925554)
+    assert pr.ao1_status(x) == "kept"
+    x["live"] = False
+    p = tmp_path / "listing.json"
+    p.write_text(json.dumps([x]))
+    with pytest.raises(SystemExit, match="not the pinned one"):
+        pr.excluded_paths(OUT, "s1", p)
+    import unittest.mock as um
+    with um.patch.object(bank, "LISTING_SHA256", bank.sha256(p.read_bytes())):
+        ((row, labs, status),) = pr.excluded_paths(OUT, "s1", p)
+    assert status == "AO1-blind" and [lab["kind"] for lab in labs] == ["sale", "buy"]
+    assert pr.firing_state(row, labs, status)["k_sale"] == labs[0]["row"]
+
+
 # ------------------------------------------------------------------------------------------------ all-sale P(acquire)
 def test_all_sale_acquire_is_the_f4b_sum_and_holds_k_path():
     firings = _firings()
