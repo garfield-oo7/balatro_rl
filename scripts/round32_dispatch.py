@@ -24,10 +24,15 @@ of the coverage receipt) is its acceptance record. Readers use `round32_check.ac
 **Caps.** One host ledger per machine (`HOST_LEDGER`, bound in `OUT/launch.json` and in the production receipt) holds
 every Phase 1 run of the host: a start line before the first game, a heartbeat of active time every
 `HEARTBEAT_EVERY` seconds, and a stop line at exit, plus charge lines for earlier timing work (the build smoke). A start
-without a stop or settle line refuses the next launch until `settle` charges it. The deadline is the earlier of the
-hard cap and 1.5 x the revised forecast, less the host's charged time. The 1 GB cap counts every output the ledger
-names on this host (outputs, launcher logs, exit markers, the ledger itself); dispatch closes at the cut-off
-`DISK_CAP - DISK_MARGIN x workers` (a margin per in-flight game, so writes between samples stay under the cap), and a
+without a stop or settle line refuses the next launch until `settle` charges it; `settle` first verifies that the run
+ended (dispatcher PID dead, no process naming its output, its systemd unit inactive, or another boot) and charges the
+wall time from its start to the unit's end, or to now. Launch checks with the start line, settlement and charges hold
+an exclusive `flock` on `<ledger>.lock`, so two launches never share one remaining budget. The deadline is the earlier
+of the hard cap and 1.5 x the revised forecast, less the host's charged time; the Linux unit kills its whole control
+group at that deadline plus `STOP_GRACE`. The 1 GB cap counts every output the ledger names on this host (outputs,
+launcher logs, exit markers, the ledger and its lock); dispatch closes at the cut-off
+`DISK_CAP - DISK_MARGIN x workers - LOG_LIMIT`. Writes between samples are bounded: each worker's files stop at
+`FILE_LIMIT` (RLIMIT_FSIZE) and a game writes at most `FILES_PER_GAME` of them; the unit's files stop at `LOG_LIMIT`. A
 game that finishes over the cut-off is not accepted (status "disk_cap").
 
 **Production receipt** (`make-receipt`; plan section 9, frozen after the identity reprice): platform, hard cap and
@@ -77,7 +82,12 @@ ARM = "LHF2RR78AOa4"
 MODES = ("identity", "production")
 DISK_CAP = 10**9                      # 1 GB of outputs per machine (plan section 9)
 DISK_EVERY = 30.0
-DISK_MARGIN = 16 * 10**6              # per in-flight game: bounds writes between disk samples (a game writes < 1 MB)
+FILE_LIMIT = 4 * 10**6                # RLIMIT_FSIZE of every worker: no file a game writes passes it (< 1 MB seen)
+FILES_PER_GAME = 8                    # a game writes its line, at most 4 capture parts (each via one temp file) and
+#                                       its crash record: at most 8 files
+DISK_MARGIN = FILE_LIMIT * FILES_PER_GAME   # per in-flight game: bounds its writes between two disk samples
+LOG_LIMIT = 16 * 10**6                # LimitFSIZE of the launcher unit: the launcher log and the dispatcher's files
+STOP_GRACE = 900.0                    # seconds past the deadline before the unit's RuntimeMaxSec kills the run
 FORECAST_FACTOR = 1.5                 # stop at 1.5 x the revised forecast (item 10)
 HARD_HOURS = {"mac": 6.0, "linux": 22.0}   # Phase 1 per host (plan section 9)
 HEARTBEAT_EVERY = 60.0                # active seconds between host-ledger heartbeats
@@ -174,7 +184,9 @@ def worker_main(out: str) -> int:
     import machine
     import rust_scripted_shop as rss
     import rust_shop_panel as rsp
+    import resource
     machine.cap_torch_threads(r31d.WORKER_THREADS)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (FILE_LIMIT, FILE_LIMIT))   # code review r2 B5: bounded writes
     win: dict[str, float] = {}
     play = rss.play_seed
 
@@ -391,6 +403,46 @@ def host_ledger_lines(path: Path) -> list[dict]:
     return [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()] if Path(path).exists() else []
 
 
+_LOCKS: dict[str, list] = {}
+
+
+class ledger_lock:
+    """An exclusive `flock` on `<host ledger>.lock` (code review r2 B5): launch checks and the start row, and settlement,
+    run one at a time per host, so two launches never see the same remaining budget. Re-entrant in one process."""
+
+    def __init__(self, path: Path) -> None:
+        self.key = str(Path(path).expanduser().resolve()) + ".lock"
+
+    def __enter__(self):
+        import fcntl
+        held = _LOCKS.get(self.key)
+        if held is None:
+            Path(self.key).parent.mkdir(parents=True, exist_ok=True)
+            f = open(self.key, "a")
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            held = _LOCKS[self.key] = [f, 0]
+        held[1] += 1
+        return self
+
+    def __exit__(self, *exc) -> None:
+        import fcntl
+        held = _LOCKS[self.key]
+        held[1] -= 1
+        if held[1] == 0:
+            fcntl.flock(held[0].fileno(), fcntl.LOCK_UN)
+            held[0].close()
+            del _LOCKS[self.key]
+
+
+def boot_id() -> str:
+    """This boot's id (Linux), or the kernel boot time (the Mac): a process from another boot is dead."""
+    try:
+        return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    except OSError:
+        import subprocess
+        return subprocess.run(["sysctl", "-n", "kern.boottime"], capture_output=True, text=True).stdout.strip()
+
+
 def append_ledger(path: Path, doc: dict) -> None:
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a") as f:
@@ -417,7 +469,7 @@ def unaccounted(path: Path, host: str) -> list[dict]:
 
 def host_outputs(path: Path, host: str) -> set[Path]:
     """Every output the host ledger names on this host, with its launcher files (log, exit marker, pmset text)."""
-    outs: set[Path] = {Path(path)}
+    outs: set[Path] = {Path(path), Path(f"{Path(path).expanduser().resolve()}.lock")}
     for x in host_ledger_lines(path):
         if x.get("host") != host:
             continue
@@ -697,46 +749,52 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
         raise SystemExit("; ".join(bad))
     host = f"{platform}:{socket.gethostname()}"
     host_ledger, out = Path(host_ledger).resolve(), Path(out).resolve()   # the ledger names outputs absolutely
-    if pend := unaccounted(host_ledger, host):
-        raise SystemExit(f"{host_ledger}: run {pend[0].get('run_id')} ({pend[0].get('out')}) started without a stop "
-                         f"line; charge it with `settle --run-id` before another launch (code review r1 B5)")
-    if mode == "production" and (bad := receipt_failures(
-            None if receipt is None else Path(receipt).read_bytes(), receipt_sha, platform, hard, forecast, h,
-            host_ledger, model_pins())):
-        raise SystemExit("; ".join(bad))
-    plog: list[dict] = []
-    if platform == "mac" and not skip_host_checks:
-        line = r31d.pmset_line()
-        plog.append({"event": "launch_pmset", "pmset": line, "t": time.time()})
-        if "AC Power" not in line:
-            raise SystemExit(f"the Mac is not on AC ({line!r}): ask the owner (AGENTS.md power rule) before a launch")
-    cells = jobs_for(mode, walk)
-    bind = json.loads(json.dumps(binding(mode, [c for c, _ in cells], platform, h, walk, host_ledger,
-                                         receipt_sha if mode == "production" else None)))
-    out.mkdir(parents=True, exist_ok=True)
-    lf = out / "launch.json"
-    if lf.exists():                                    # a resume: same binding, a valid pass
-        old = json.loads(lf.read_text())
-        if (diff := sorted(k for k in set(old) | set(bind) if old.get(k) != bind.get(k))):
-            raise SystemExit(f"{out}: a resume under a different {diff} refuses (plan section 10); use a new --out")
-        if C.run_status(out)["status"] == "invalid":
-            raise SystemExit(f"{out}: the pass holds a failed game; an identity or archive mismatch invalidates it")
-    else:
-        lf.write_text(json.dumps(bind, indent=1, sort_keys=True))
-    (out / "ledger.jsonl").touch()
+    lock = ledger_lock(host_ledger)
+    lock.__enter__()                                   # code review r2 B5: one launch check at a time per host
     try:
-        done = {c: set(C.accepted_games(out, c)) for c, _ in cells}
-    except ValueError as e:
-        raise SystemExit(f"{out}: {e}") from None
-    cells = [(c, [j for j in js if j.key not in done[c]]) for c, js in cells]
-    prior = prior_active(host_ledger, host)
-    deadline = deadline_seconds(hard, forecast, prior)
-    if deadline <= 0:
-        raise SystemExit(f"{host} has no active time left under the cap ({prior / 3600:.2f} h spent)")
-    run_id = f"{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}-{uuid.uuid4().hex[:8]}"
-    append_ledger(host_ledger, {"event": "start", "run_id": run_id, "host": host, "mode": mode, "out": portable(out),
-                                "t": time.time(), "head": h})
-    cutoff = DISK_CAP - DISK_MARGIN * workers
+        if pend := unaccounted(host_ledger, host):
+            raise SystemExit(f"{host_ledger}: run {pend[0].get('run_id')} ({pend[0].get('out')}) started without a stop "
+                             f"line; charge it with `settle --run-id` before another launch (code review r1 B5)")
+        if mode == "production" and (bad := receipt_failures(
+                None if receipt is None else Path(receipt).read_bytes(), receipt_sha, platform, hard, forecast, h,
+                host_ledger, model_pins())):
+            raise SystemExit("; ".join(bad))
+        plog: list[dict] = []
+        if platform == "mac" and not skip_host_checks:
+            line = r31d.pmset_line()
+            plog.append({"event": "launch_pmset", "pmset": line, "t": time.time()})
+            if "AC Power" not in line:
+                raise SystemExit(f"the Mac is not on AC ({line!r}): ask the owner (AGENTS.md power rule) before a launch")
+        cells = jobs_for(mode, walk)
+        bind = json.loads(json.dumps(binding(mode, [c for c, _ in cells], platform, h, walk, host_ledger,
+                                             receipt_sha if mode == "production" else None)))
+        out.mkdir(parents=True, exist_ok=True)
+        lf = out / "launch.json"
+        if lf.exists():                                    # a resume: same binding, a valid pass
+            old = json.loads(lf.read_text())
+            if (diff := sorted(k for k in set(old) | set(bind) if old.get(k) != bind.get(k))):
+                raise SystemExit(f"{out}: a resume under a different {diff} refuses (plan section 10); use a new --out")
+            if C.run_status(out)["status"] == "invalid":
+                raise SystemExit(f"{out}: the pass holds a failed game; an identity or archive mismatch invalidates it")
+        else:
+            lf.write_text(json.dumps(bind, indent=1, sort_keys=True))
+        (out / "ledger.jsonl").touch()
+        try:
+            done = {c: set(C.accepted_games(out, c)) for c, _ in cells}
+        except ValueError as e:
+            raise SystemExit(f"{out}: {e}") from None
+        cells = [(c, [j for j in js if j.key not in done[c]]) for c, js in cells]
+        prior = prior_active(host_ledger, host)
+        deadline = deadline_seconds(hard, forecast, prior)
+        if deadline <= 0:
+            raise SystemExit(f"{host} has no active time left under the cap ({prior / 3600:.2f} h spent)")
+        run_id = f"{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}-{uuid.uuid4().hex[:8]}"
+        append_ledger(host_ledger, {"event": "start", "run_id": run_id, "host": host, "mode": mode, "out": portable(out),
+                                    "t": time.time(), "head": h, "pid": os.getpid(), "boot_id": boot_id(),
+                                    "unit": os.environ.get("ROUND32_UNIT")})
+    finally:
+        lock.__exit__(None, None, None)
+    cutoff = DISK_CAP - DISK_MARGIN * workers - LOG_LIMIT   # every write between two disk samples is bounded
 
     def disk() -> int:
         return sum(dir_bytes(p) for p in host_outputs(host_ledger, host) | {out} if p.exists())
@@ -851,12 +909,17 @@ def run_argv(a) -> list[str]:
     return argv
 
 
-def linux_unit_cmd(name: str, python: str, argv: list[str], out: Path) -> list[str]:
-    """`systemd-run --user` for one run; the unit's shell writes the exit code to OUT.exit."""
+def linux_unit_cmd(name: str, python: str, argv: list[str], out: Path, runtime_max: float | None = None) -> list[str]:
+    """`systemd-run --user` for one run (code review r2 B5): the unit kills its whole control group at `runtime_max`
+    seconds (the run's deadline plus `STOP_GRACE`), every process in it writes no file past `LOG_LIMIT`, and its start
+    row names the unit so `settle` can verify it ended. The unit's shell writes the exit code to OUT.exit."""
     inner = " ".join(shlex.quote(x) for x in [python, "-u", "scripts/round32_dispatch.py", *argv])
     log = shlex.quote(f"{out}.log")
     shell = f"nice -n 10 {inner} > {log} 2>&1; echo $? > {shlex.quote(str(out) + '.exit')}"
-    return ["systemd-run", "--user", f"--unit={name}", "--same-dir", "--collect", "bash", "-c", shell]
+    props = ["-p", "KillMode=control-group", "-p", f"LimitFSIZE={LOG_LIMIT}", f"--setenv=ROUND32_UNIT={name}.service"]
+    if runtime_max is not None:
+        props += ["-p", f"RuntimeMaxSec={int(math.ceil(runtime_max))}"]
+    return ["systemd-run", "--user", f"--unit={name}", "--same-dir", "--collect", *props, "bash", "-c", shell]
 
 
 def mac_script(home: str, python: str, argv: list[str], out: str) -> str:
@@ -874,6 +937,11 @@ def charge(host_ledger: Path, source: Path, host: str, root: Path | None = None)
     """Charge an earlier ledger's active time (the build smoke's) to this host's Phase 1 ledger, once per source. Its
     relative output paths resolve against `root` (the checkout the runs started in; default the working directory),
     so their bytes count toward the host's disk cap."""
+    with ledger_lock(host_ledger):
+        return _charge(host_ledger, source, host, root)
+
+
+def _charge(host_ledger: Path, source: Path, host: str, root: Path | None) -> dict:
     raw = Path(source).read_bytes()
     sha = hashlib.sha256(raw).hexdigest()
     if any(x.get("event") == "charge" and x.get("source_sha256") == sha for x in host_ledger_lines(host_ledger)):
@@ -891,23 +959,60 @@ def charge(host_ledger: Path, source: Path, host: str, root: Path | None = None)
     return doc
 
 
-def settle(host_ledger: Path, run_id: str) -> dict:
-    """Charge a run that started without a stop line: its last heartbeat's active seconds plus one heartbeat interval,
-    or, with no heartbeat, the wall time from its start to the newest file under its output (an upper bound)."""
-    lines = host_ledger_lines(host_ledger)
-    start = next((x for x in lines if x.get("event") == "start" and x.get("run_id") == run_id), None)
-    if start is None or any(x.get("run_id") == run_id and x.get("event") in ("stop", "settle") for x in lines):
-        raise SystemExit(f"{host_ledger}: run {run_id} has no open start line")
-    beats = [float(x["active_seconds"]) for x in lines if x.get("event") == "heartbeat" and x.get("run_id") == run_id]
-    if beats:
-        active, basis = max(beats) + HEARTBEAT_EVERY, "last heartbeat + one interval"
-    else:
-        newest = max((os.lstat(os.path.join(r, f)).st_mtime for r, _d, fs in os.walk(local(start["out"])) for f in fs),
-                     default=float(start["t"]))
-        active, basis = max(0.0, newest - float(start["t"])), "wall time to the newest output file"
-    doc = {"event": "settle", "run_id": run_id, "host": start["host"], "mode": start.get("mode"), "out": start["out"],
-           "active_seconds": active, "basis": basis, "t": time.time()}
-    append_ledger(host_ledger, doc)
+def run_processes(out: str) -> list[str]:
+    """Live processes of a run on this host: a dispatcher or worker command line naming its output folder."""
+    import subprocess
+    ps = subprocess.run(["ps", "-eo", "pid=,args="], capture_output=True, text=True).stdout.splitlines()
+    return [x.strip() for x in ps if "round32_dispatch.py" in x and str(local(out)) in x and
+            f" {os.getpid()} " not in f" {x.strip()} "]
+
+
+def unit_end(unit: str | None) -> tuple[bool, float | None]:
+    """(the unit is still active, the wall time it went inactive) for a systemd user unit; (False, None) without one."""
+    import subprocess
+    if not unit:
+        return False, None
+    r = subprocess.run(["systemctl", "--user", "show", unit, "-p", "ActiveState", "-p", "InactiveEnterTimestamp",
+                        "--timestamp=unix"], capture_output=True, text=True)
+    kv = dict(x.split("=", 1) for x in r.stdout.splitlines() if "=" in x)
+    active = kv.get("ActiveState") in ("active", "activating", "deactivating", "reloading")
+    ts = kv.get("InactiveEnterTimestamp", "").lstrip("@")
+    return active, float(ts) if ts.replace(".", "", 1).isdigit() else None
+
+
+def settle(host_ledger: Path, run_id: str, *, now=time.time, alive=None, unit=unit_end, procs=run_processes) -> dict:
+    """Charge a run that started without a stop line (code review r2 B5), only after verifying that its dispatcher and
+    workers are gone: another boot, or (same boot) its dispatcher PID dead, no process naming its output, and its
+    systemd unit (if any) inactive. The charge is the wall time from its start to the verified end: the unit's
+    inactive time when systemd recorded it, else now (an upper bound on active time). Run under the ledger lock."""
+    def pid_alive(pid) -> bool:
+        try:
+            os.kill(int(pid), 0)
+        except (ProcessLookupError, ValueError, TypeError):
+            return False
+        except PermissionError:
+            return True
+        return True
+    alive = alive or pid_alive
+    with ledger_lock(host_ledger):
+        lines = host_ledger_lines(host_ledger)
+        start = next((x for x in lines if x.get("event") == "start" and x.get("run_id") == run_id), None)
+        if start is None or any(x.get("run_id") == run_id and x.get("event") in ("stop", "settle") for x in lines):
+            raise SystemExit(f"{host_ledger}: run {run_id} has no open start line")
+        if start.get("host") != f"{start.get('host', '').split(':')[0]}:{socket.gethostname()}":
+            raise SystemExit(f"run {run_id} ran on {start.get('host')}: settle it on that host")
+        same_boot = start.get("boot_id") is None or start.get("boot_id") == boot_id()
+        active_unit, ended = unit(start.get("unit"))
+        live = procs(start["out"]) if same_boot else []
+        if same_boot and (start.get("pid") is None or alive(start["pid"]) or live or active_unit):
+            raise SystemExit(f"run {run_id} is not verified ended (pid {start.get('pid')} alive, {len(live)} processes "
+                             f"name its output, unit active {active_unit}): stop it before settling")
+        end = ended if ended is not None and ended >= float(start["t"]) else now()
+        doc = {"event": "settle", "run_id": run_id, "host": start["host"], "mode": start.get("mode"),
+               "out": start["out"], "active_seconds": max(0.0, end - float(start["t"])),
+               "basis": "wall time from start to the unit's end" if end == ended else
+               "wall time from start to the verified end (now)", "t": now()}
+        append_ledger(host_ledger, doc)
     return doc
 
 
@@ -983,7 +1088,9 @@ def main(argv=None) -> int:
         raise SystemExit("--walk is for the identity smoke only")
     if a.cmd == "launch-linux":
         import subprocess
-        cmd = linux_unit_cmd(a.unit, a.python, run_argv(a), a.out)
+        host = f"{a.platform}:{socket.gethostname()}"
+        runtime = deadline_seconds(a.hard_hours, a.forecast_hours, prior_active(a.host_ledger, host)) + STOP_GRACE
+        cmd = linux_unit_cmd(a.unit, a.python, run_argv(a), a.out, runtime)
         print(" ".join(shlex.quote(x) for x in cmd))
         return subprocess.run(cmd, cwd=ROOT).returncode
     if a.cmd == "mac-script":

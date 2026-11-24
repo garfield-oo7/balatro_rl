@@ -77,11 +77,89 @@ def test_host_ledger_charges_every_run_smoke_and_settlement(tmp_path):
         {"event": "heartbeat", "run_id": "r2", "host": "mac:m", "active_seconds": 300.0})) + "\n")
     assert D.prior_active(led, "mac:m") == 250.5 and D.prior_active(tmp_path / "none", "mac:m") == 0
     assert [x["run_id"] for x in D.unaccounted(led, "mac:m")] == ["r2"]     # interrupted: no stop line
-    doc = D.settle(led, "r2")
-    assert doc["active_seconds"] == 300.0 + D.HEARTBEAT_EVERY and D.unaccounted(led, "mac:m") == []
-    assert D.prior_active(led, "mac:m") == 250.5 + 360.0
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit, match="settle it on that host"):             # termination is verified locally
         D.settle(led, "r2")
+
+
+HERE = f"linux:{__import__('socket').gethostname()}"
+
+
+def open_run(tmp_path, **start):
+    led = tmp_path / "h.jsonl"
+    led.write_text(json.dumps({"event": "start", "run_id": "r2", "host": HERE, "out": str(tmp_path / "d"),
+                               "t": 1000.0, "pid": 4242, "boot_id": D.boot_id(), "unit": "u.service", **start}) + "\n")
+    return led
+
+
+@pytest.mark.parametrize("alive, procs, active, why", [
+    (True, [], False, "pid 4242 alive"),
+    (False, ["77 python scripts/round32_dispatch.py worker --out d"], False, "1 processes"),
+    (False, [], True, "unit active True"),
+])
+def test_settle_refuses_until_the_run_is_verified_ended(tmp_path, alive, procs, active, why):
+    """Code review r2 B5: settlement charges a run only after its dispatcher PID is dead, no process names its output
+    and its systemd unit is inactive; the ledger keeps the run open otherwise."""
+    led = open_run(tmp_path)
+    with pytest.raises(SystemExit, match=why):
+        D.settle(led, "r2", now=lambda: 5000.0, alive=lambda pid: alive, unit=lambda u: (active, None),
+                 procs=lambda out: procs)
+    assert [x["run_id"] for x in D.unaccounted(led, HERE)] == ["r2"]
+
+
+def test_settle_charges_a_conservative_bound_to_the_verified_end(tmp_path):
+    """The charge is the wall time from the start row to the unit's recorded end, else to now: never the last
+    heartbeat, which undercounts a run that kept working after it. A run of an earlier boot needs no process check."""
+    led = open_run(tmp_path)
+    ended = dict(now=lambda: 9000.0, alive=lambda pid: False, procs=lambda out: [])
+    doc = D.settle(led, "r2", unit=lambda u: (False, 4000.0), **ended)
+    assert doc["active_seconds"] == 3000.0 and D.prior_active(led, HERE) == 3000.0 and D.unaccounted(led, HERE) == []
+    with pytest.raises(SystemExit, match="no open start line"):
+        D.settle(led, "r2", unit=lambda u: (False, 4000.0), **ended)
+    led = open_run(tmp_path, unit=None)
+    assert D.settle(led, "r2", unit=lambda u: (False, None), **ended)["active_seconds"] == 8000.0
+    led = open_run(tmp_path, boot_id="an-earlier-boot")
+    doc = D.settle(led, "r2", now=lambda: 9000.0, alive=lambda pid: True, unit=lambda u: (False, None),
+                   procs=lambda out: ["a live process"])
+    assert doc["active_seconds"] == 8000.0
+
+
+def test_launch_and_settlement_hold_the_host_ledger_lock(tmp_path):
+    """Code review r2 B5: another process holding the ledger lock blocks settlement (and a launch's checks and start
+    row, which take the same lock) until it lets go."""
+    import subprocess
+    import time as _t
+    led = open_run(tmp_path)
+    hold = subprocess.Popen([sys.executable, "-c", (
+        "import fcntl,sys,time; f=open(sys.argv[1],'a'); fcntl.flock(f, fcntl.LOCK_EX); print('held', flush=True); "
+        "time.sleep(1.5)"), f"{led.resolve()}.lock"], stdout=subprocess.PIPE, text=True)
+    assert hold.stdout.readline().strip() == "held"
+    t0 = _t.monotonic()
+    D.settle(led, "r2", now=lambda: 2000.0, alive=lambda pid: False, unit=lambda u: (False, None),
+             procs=lambda out: [])
+    assert _t.monotonic() - t0 > 1.0
+    hold.wait()
+    with D.ledger_lock(led), D.ledger_lock(led):                    # re-entrant within one process
+        pass
+    src = Path(D.__file__).read_text()
+    run_src = src[src.index("def run(mode"):src.index("    cutoff = DISK_CAP")]
+    assert run_src.index("lock.__enter__()") < run_src.index("unaccounted(") < run_src.index('"event": "start"') \
+        < run_src.index("lock.__exit__")
+
+
+def test_writes_between_disk_samples_are_bounded(tmp_path):
+    """Code review r2 B5: every worker file stops at FILE_LIMIT and every launcher file at LOG_LIMIT, so one game
+    writes at most DISK_MARGIN between two samples and the cutoff leaves room for every in-flight game and the log."""
+    import subprocess
+    assert D.DISK_MARGIN == D.FILE_LIMIT * D.FILES_PER_GAME
+    src = Path(D.__file__).read_text()
+    assert "cutoff = DISK_CAP - DISK_MARGIN * workers - LOG_LIMIT" in src
+    wm = src[src.index("def worker_main"):src.index("win: dict[str, float] = {}")]
+    assert "setrlimit(resource.RLIMIT_FSIZE, (FILE_LIMIT, FILE_LIMIT))" in wm
+    r = subprocess.run([sys.executable, "-c", (
+        "import resource,sys; resource.setrlimit(resource.RLIMIT_FSIZE, (1000, 1000))\n"
+        "try:\n with open(sys.argv[1],'wb') as f: f.write(b'x'*5000)\nexcept OSError as e: print('refused', e.errno)"),
+        str(tmp_path / "big")], capture_output=True, text=True)
+    assert r.stdout.startswith("refused 27"), r                     # EFBIG: Python ignores SIGXFSZ
 
 
 def test_charge_imports_an_earlier_ledger_once(tmp_path):
@@ -835,6 +913,8 @@ def test_run_charges_the_host_ledger_and_skips_accepted_games_on_resume(tmp_path
     assert rc_ == 0 and man["complete"] and man["n_records"] == 2 and man["walk"] == [1]
     assert man["identity"]["pass"] and not man["identity"]["certification"]
     assert man["identity"]["run_status"] == "complete" == C.run_status(out)["status"]
+    start = D.host_ledger_lines(led)[0]
+    assert start["pid"] == __import__("os").getpid() and start["boot_id"] == D.boot_id() and "unit" in start
     assert [x["event"] for x in D.host_ledger_lines(led)] == ["start", "stop"] and D.unaccounted(led, "linux:" +
                                                                                                  __import__("socket").gethostname()) == []
     assert set(C.accepted_games(out, "on")) == {key} and (out / "on" / "coverage").is_dir()
@@ -847,6 +927,10 @@ def test_launchers_carry_the_exit_marker():
     cmd = D.linux_unit_cmd("round32-identity", "/py", ["run", "identity", "--out", "/o"], Path("/o"))
     assert cmd[:4] == ["systemd-run", "--user", "--unit=round32-identity", "--same-dir"]
     assert "echo $? > /o.exit" in cmd[-1] and "nice -n 10" in cmd[-1]
+    cmd = D.linux_unit_cmd("round32-identity", "/py", ["run"], Path("/o"), 3600.2)     # code review r2 B5
+    for p in ("KillMode=control-group", f"LimitFSIZE={D.LOG_LIMIT}", "RuntimeMaxSec=3601"):
+        assert cmd[cmd.index(p) - 1] == "-p"
+    assert "--setenv=ROUND32_UNIT=round32-identity.service" in cmd
     s = D.mac_script("/home/x", "/py", ["run", "production", "--out", "jobs/out"], "jobs/out")
     assert "caffeinate -i" in s and "echo $? > jobs/out.exit" in s and "pmset -g batt" in s
 
