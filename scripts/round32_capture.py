@@ -767,6 +767,59 @@ class Capture:
 EVAL_TIMING = ("seconds",)          # wall-clock fields of an R evaluation: never recorded (code review r1 point 19)
 R_PAIR_FIELDS = ("i", "slot", "sell_key", "sell_sid", "buy_key", "buy_sid", "cost", "sell_value", "a", "status",
                  "mean_old", "mean_new", "wins", "r", "lb", "passes")
+# R's best pair as its archived rr_log evaluation row reports it (replacement_rule.py `evaluate`): rr_log field -> pair
+# field. The means are rounded to R_MEAN_PLACES there; every other scalar is the pair's own value.
+R_BEST_FIELDS = {"sell_key": "sell_key", "buy_key": "buy_key", "sell_index": "i", "buy_slot": "slot",
+                 "sell_sid": "sell_sid", "buy_sid": "buy_sid", "cost": "cost", "sell_value": "sell_value", "a": "a",
+                 "mean_old": "mean_old", "mean_new": "mean_new", "r": "r", "lb": "lb", "wins": "wins"}
+R_MEAN_PLACES = 6
+R_STATS = ("cost", "sell_value", "a", "mean_old", "mean_new", "wins", "r", "lb")   # finite on every scored pair
+R_RANK_STATS = ("mean_new", "lb")                  # the ranking's statistics: present on every scored pair
+
+
+def r_rank(p: dict):
+    """R's ranking of scored pairs (replacement_rule.py `rank`): the highest mean score, then the lower bound, then
+    the joker index and shelf slot."""
+    return (-float(p["mean_new"]), -float(p["lb"]), p.get("i") or 0, p.get("slot") or 0)
+
+
+def best_pair_failures(ev: dict, pairs: list[dict]) -> tuple[dict | None, list[str]]:
+    """R's best pair of one evaluation's captured pair rows, reconciled with the archived rr_log row `ev` (code review
+    r3 item 11): every scored pair (status pass or fail) has its ranking statistics (R_RANK_STATS), every statistic
+    it holds finite (R_STATS), and `passes` equal to status "pass";
+    the best (the best passing pair by `r_rank`, else the best scored pair) has the archived identity (sell index,
+    buy slot, both sort IDs and keys) and every best-pair scalar the row reports (the means at R_MEAN_PLACES).
+    Returns (best pair or None, failures)."""
+    import math
+    bad: list[str] = []
+    scored = [p for p in pairs if p.get("status") in ("pass", "fail")]
+    for p in scored:
+        if not all(c in p for c in R_RANK_STATS) or not all(
+                isinstance(p[c], (int, float)) and not isinstance(p[c], bool) and math.isfinite(p[c])
+                for c in R_STATS if c in p):
+            bad.append(f"pair {p.get('i')}/{p.get('slot')}: a statistic is missing or not finite")
+        if p.get("passes") is not (p.get("status") == "pass"):
+            bad.append(f"pair {p.get('i')}/{p.get('slot')}: status {p.get('status')!r} disagrees with passes")
+    if bad:
+        return None, bad
+    passing = sorted((p for p in scored if p["passes"]), key=r_rank)
+    best = passing[0] if passing else (sorted(scored, key=r_rank)[0] if scored else None)
+    want = {c: ev.get(c) for c in R_BEST_FIELDS if ev.get(c) not in ("", None)}
+    if best is None:
+        return None, ([f"the archive names a best pair ({sorted(want)[:3]}) and no pair is scored"] if want else [])
+    for c, v in want.items():
+        got = best.get(R_BEST_FIELDS[c])
+        if c in ("sell_key", "buy_key"):
+            same = str(got) == str(v)
+        else:
+            try:
+                g = round(float(got), R_MEAN_PLACES) if c in ("mean_old", "mean_new") else float(got)
+                same = g == float(v)
+            except (TypeError, ValueError):
+                same = False
+        if not same:
+            bad.append(f"best pair {c}: {str(got)[:24]} is not the archived {str(v)[:24]}")
+    return best, bad
 
 
 def offer_fates(cap: Capture) -> list[dict]:

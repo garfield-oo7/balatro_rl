@@ -496,7 +496,7 @@ def _rebuild(G: _Game) -> _Expected:
                                "decision_row": point_of.get(k), "pairs": int(r.get("preflight_attempts") or 0),
                                "eval": payload})
             X.pairs[(key, k)] = {"n": int(r.get("preflight_attempts") or 0), "passing": int(r.get("passing") or 0),
-                                 "point": point_of.get(k)}
+                                 "point": point_of.get(k), "eval": payload}
         links[(f0, "a")] = {"rr_firing": key, "se": (0, f["evals"][0])}
         for j, s in enumerate(reroll_steps):
             k = j + 1
@@ -719,7 +719,9 @@ def _compare_pairs(G: _Game, X: _Expected, fail) -> None:
     """R's pair rows: exactly `R_PAIR_KEYS`; per evaluation, the rr_log's pre-flighted count in order, each (sale,
     buy) pair once, `passes` totalling its passing count; and each pair's sale and buy resolved against the evaluation
     row's verified state (the board joker at `i`: sort_id, key, sale value; the shelf joker at `slot`: sort_id, key,
-    cost). The simulated statistics (means, wins, r, lb, status) have no archived evidence per pair (fix report C)."""
+    cost); every scored pair's statistics finite and its status consistent with `passes`; and R's best pair equal to
+    the rr_log row's (identity and every reported scalar, `rc.best_pair_failures`, code review r3 item 11). The other
+    pairs' simulated statistics have no archived evidence (fix report C point 2)."""
     pairs = G.rec.get("r_pairs")
     if not isinstance(pairs, list):
         fail(("firings",), "r_pairs is not a list")
@@ -744,6 +746,8 @@ def _compare_pairs(G: _Game, X: _Expected, fail) -> None:
             fail(("firings",), f"firing {k[0]} evaluation {k[1]}: {len(got)} R pair rows for {spec['n']} pre-flighted "
                                f"({spec['passing']} passing)")
             continue
+        for x in rc.best_pair_failures(spec["eval"], got)[1][:3]:   # R's best pair against rr_log (r3 item 11)
+            fail(("firings",), f"firing {k[0]} evaluation {k[1]}: {x}")
         d = spec["state"]
         if d is None:
             if got:

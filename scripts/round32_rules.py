@@ -351,6 +351,14 @@ def _purchase(rule: str, row: dict, state: dict, ctx: dict) -> Eval:
     if rule in ("K11", K11_ANY):
         hit = [o for o in _shelf(row, "shop_vouchers") if (o["key"] in L_V or rule == K11_ANY) and o.get("cost") is not None
                and int(o["cost"]) <= int(row["dollars"]) - 25]
+        if rule == K11_ANY:                            # code review r3 item 9: legality before the displayed slot
+            for o in hit:
+                lg = entity_legal(row, rc.REDEEM, o["slot"])
+                if lg is None:                         # an earlier voucher may be legal: the selection is unresolved
+                    return Eval("unknown")
+                if lg:
+                    return _buy(row, o, rc.REDEEM)
+            return NO
         return _buy(row, hit[0], rc.REDEEM) if hit else NO
     if rule == "K13":
         if int(row["jokers_held"]) >= int(row["joker_slots"]):
@@ -1098,6 +1106,7 @@ def mask_layers(row: dict) -> tuple[str | None, str | None, str | None]:
 
 
 TARGET_AREA = {rc.USE: "consumables", rc.PICK: "pack_cards"}
+RR_LABELS = ("RR", "RAO")                              # RR78's helper labels (replacement_rule RR_LABEL, RULE_LABEL)
 
 
 def _tuple_fact(row: dict, t: int, e: int | None, cards) -> str | None:
@@ -1156,6 +1165,9 @@ def scripted_decision(row: dict, scripted: dict | None, t: int, e: int | None, c
     res = row.get("resolved")
     if not res or res.get("type") is None:
         return None
+    if scripted.get("point") == "rr78" and res.get("rule") and res["rule"] not in RR_LABELS:
+        return "excluded"     # code review r3 item 10: another helper's action (AO's swap after RR78 stopped) is not
+        #                       RR78's decision; RR78's own steps carry its helper labels
     if i is not None and res.get("index") is not None:
         took = res["index"] == i and res["type"] == t
     else:
@@ -1245,7 +1257,8 @@ NAMED_CELLS = ("A5_Big", "A5_Boss", "A6_Big", "A6_Boss", "A7_Big", "A7_Boss", "A
 
 def scopes(games: list[dict], acc: "Acceptance | None") -> dict[str, tuple[list[dict], dict]]:
     """Plan 3.4's scopes, each with its members and what it left out. `sample`: the accepted complete-deal prefix of
-    the 500 deals, every copy (the 1,500-game sample at the full prefix; rates per game). `census`: the accepted Ante 8
+    the 500 deals, every copy (the 1,500-game sample at the full prefix; rates per game), with `partial` (a prefix
+    shorter than the 500 deals) and `omitted` (games of the 500 deals outside the scope). `census`: the accepted Ante 8
     Boss arrivals (exact counts), marked partial while an arrival is missing or blocked. `all`: every game passed in,
     never checked. A scope holds only games the acceptance weighs (code review r2 B8). Without an acceptance (a one-off
     read) every scope follows the labels and is unchecked."""
@@ -1259,9 +1272,12 @@ def scopes(games: list[dict], acc: "Acceptance | None") -> dict[str, tuple[list[
     deals = set(acc.prefix_deals)
     want_s = {k for k in acc.labels if k[1] in deals} | {k for k in acc.weights if k[1] in deals}
     want_c = {k for k, lab in acc.labels.items() if _arrival(lab)} | set(acc.blocked)
+    sample = [key[k] for k in sorted(want_s & ok)]
+    in_500 = {k for k, lab in acc.labels.items() if str(lab.get("in_500")) == "1"}
     return {"all": (games, {"checked": False}),
-            "sample": ([key[k] for k in sorted(want_s & ok)],
-                       {"checked": True, "deals": len(deals), "excluded": len(want_s - ok)}),
+            "sample": (sample, {"checked": True, "deals": len(deals), "excluded": len(want_s - ok),
+                                # should-fix (fix D 9-13): a shorter prefix shows in the readout itself
+                                "partial": len(deals) < FULL_PREFIX, "omitted": len(in_500) - len(sample)}),
             "census": ([key[k] for k in sorted(want_c & ok)],
                        {"checked": True, "census_complete": acc.census_complete, "partial": not acc.census_complete,
                         "excluded": len(want_c - ok)})}
@@ -1294,23 +1310,19 @@ def checked(g: dict, fields) -> bool:
     return all(cov.get(f) is True for f in fields)
 
 
-def _r_rank(p: dict):
-    """R's ranking of scored pairs (replacement_rule.py, `rank`): the highest mean score, then the lower bound, then
-    the joker index and shelf slot."""
-    return (-float(p.get("mean_new") or 0.0), -float(p.get("lb") or 0.0), p.get("i") or 0, p.get("slot") or 0)
-
-
 def exit_record(g: dict, f: dict, pairs: list[dict], ante: str) -> dict:
     """One exit's R headroom (plan 3.4, item 7) from its firing's first evaluation, reconciled with its pair rows
-    (code review r2 B8): the pair count, the passing count, whether the best pair passes and its keys must agree.
-    The best pair is R's own: the best passing pair, else the best scored pair."""
+    (code review r2 B8, r3 item 11): the pair count, the passing count, whether the best pair passes, and the best
+    pair itself against the archived rr_log row (`round32_capture.best_pair_failures`: its identity, every reported
+    scalar, finite statistics and consistent statuses on every scored pair). The best pair is R's own: the best
+    passing pair, else the best scored pair. An exit that disagrees is unreconciled, and its R readout is withheld.
+    Only the best pair's statistics are archived; the other pairs' statistics are capture-sourced (fix C point 2)."""
     e0 = f["evals"][0]
     ev = e0.get("eval") or {}
     mine = [p for p in pairs if p.get("firing") == f["key"] and p.get("k") == 0]
-    scored = [p for p in mine if p.get("status") in ("pass", "fail")]
-    passing = sorted((p for p in scored if p.get("passes") is True), key=_r_rank)
-    best = passing[0] if passing else (sorted(scored, key=_r_rank)[0] if scored else None)
-    mismatch = []
+    best, bad = rc.best_pair_failures(ev, mine)
+    passing = [p for p in mine if p.get("status") in ("pass", "fail") and p.get("passes") is True]
+    mismatch = ["best_pair"] if bad else []
     if e0.get("pairs") is not None and len(mine) != e0["pairs"]:
         mismatch.append("pairs")
     if int(ev.get("passing") or 0) != len(passing):
@@ -1318,16 +1330,14 @@ def exit_record(g: dict, f: dict, pairs: list[dict], ante: str) -> dict:
     if best is not None:
         if int(ev.get("best_passes") or 0) != int(bool(best.get("passes"))):
             mismatch.append("best_passes")
-        for c in ("sell_key", "buy_key"):
-            if c in ev and ev[c] != best.get(c):
-                mismatch.append(c)
     elif int(ev.get("best_passes") or 0):
         mismatch.append("best_passes")
     return {"copy": g["copy"], "deal": g["deal"], "firing": f["key"], "ante": ante, "outcome": e0.get("outcome"),
             "pairs_legal": ev.get("pairs_legal"), "passing": ev.get("passing"), "best_passes": ev.get("best_passes"),
             "stop": f.get("stop"), "reconciled": not mismatch, "mismatch": mismatch,
             "best_pair": None if best is None else {c: best.get(c) for c in (
-                "sell_key", "buy_key", "cost", "r", "lb", "mean_new", "passes", "status")}}
+                "sell_key", "buy_key", "cost", "r", "lb", "mean_new", "passes", "status")},
+            "pair_statistics": "best pair archived (rr_log); other pairs capture-sourced"}
 
 
 def game_readout(g: dict) -> tuple[list[tuple[str, str, float]], list[dict]]:
@@ -1509,16 +1519,19 @@ def _units(rule: str, window: str, acc: Acceptance, by_key: dict) -> list[dict]:
             unit(rule, window, None, _label(acc, k), k) for k in acc.weights]
 
 
-def _first_voucher_keys(game: dict, window: str) -> set[str] | None:
-    """The voucher keys the unrestricted voucher walk (K11_any) could select at its first actionable decision: the
-    offers of the candidates holding a feasible first row (A2 item 6). None: the game has no such decision."""
+def _first_voucher_keys(game: dict, window: str) -> set[str | None] | None:
+    """The voucher keys the unrestricted voucher walk (K11_any) could select at its first actionable decision (A2 item
+    6, code review r3 item 9): the offer of each candidate that can itself be first at one of its rows (the row
+    matching, `_feasible_first`), never a candidate that merely lists a row another candidate owns there. A key that
+    is not recorded is None (unresolved). None: the game has no such decision."""
     w = walk(K11_ANY, window, game)
     first = set(w.first_rows)
     if not first:
         return None
     sid_key = {o["sort_id"]: o.get("key") for r in game["records"]["decisions"] for o in r.get("shelf") or []}
     sid_key.update({o["sort_id"]: o["key"] for o in game["records"].get("offers") or [] if o.get("key")})
-    return {sid_key.get(c.offer) for c in w.candidates if set(c.rows) & first}
+    return {sid_key.get(c.offer) or None for c in w.candidates
+            if any(x in first and _feasible_first(w.candidates, c, x) for x in c.rows)}
 
 
 def k11_share(games: list[dict], acc: Acceptance, conv: dict, window: str) -> dict:
@@ -1541,7 +1554,8 @@ def k11_share(games: list[dict], acc: Acceptance, conv: dict, window: str) -> di
             u = unit(K11_ANY, window, g, g["label"], k)
         if keys is None:
             continue
-        side = "list" if keys <= set(L_V) else ("other" if not keys & set(L_V) else "unresolved")
+        side = "unresolved" if None in keys else "list" if keys <= set(L_V) else \
+            "other" if not keys & set(L_V) else "unresolved"      # an unknown key bounds the share (r3 item 9)
         for (m, b), v in zip(METRICS, _unit_points(u, conv)):
             tot[m][side][b] += float(wt) * v
     out = {}
