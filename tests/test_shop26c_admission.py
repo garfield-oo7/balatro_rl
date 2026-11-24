@@ -8,6 +8,7 @@ the lane's gates folder), never under `runs/`; no trainer runs. The parents' sha
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 import sys
@@ -58,12 +59,24 @@ def _zip(path: Path, data: dict) -> None:
 
 
 def write_record(root: Path, agent: str) -> dict:
-    """The lane's completion record (shop26c_mac_lanes.sh lane_record) over the copy's files as they are now."""
+    """The trainer's artifact lines (train_ppo_baseline.record_artifact: every zip, sidecar, final.zip and teacher log
+    of the folder; a stand-in hash for a gate milestone the fixture does not hold), the gate passes naming the artifact
+    each checked, and the lane's completion record (shop26c_mac_lanes.sh lane_record), over the copy's files as they
+    are now."""
     run, k = agent.split("+")[0].rsplit("_s", 1)
     k = int(k)
     d = (root / agent_row(agent)[0]).parent
     g = d.with_name(d.name + ".gates")
     anchor = sc.PARENT_STEPS[k]
+    led = {str(p.relative_to(d)): sc.sha256_of(p) for p in sorted(d.rglob("*"))
+           if p.is_file() and (p.name in ("final.zip", "shop_teacher.jsonl") or p.parent.name == "ckpt")}
+    for name in sc.production_gates(k, anchor):
+        if name.endswith(".pass"):
+            art = sc.gate_artifact(name)
+            led.setdefault(art, hashlib.sha256(f"{agent} {art}".encode()).hexdigest())
+            (g / name).write_text(json.dumps({"artifact": art, "sha256": led[art]}) + "\n")
+    (d / sc.ARTIFACT_LEDGER).write_text("".join(json.dumps({"run": f"{run}_s{k}", "file": f, "sha256": v},
+                                                           sort_keys=True) + "\n" for f, v in led.items()))
     files = [f for f in sc.record_files(anchor, arm_of(run)[1]) if (d / f).is_file()]
     rec = {"tool": sc.LANE_RECORD_TOOL, "run": run, "lineage": k, "seed": seed_of(run, k), "start": anchor,
            "lane_steps": 1_000_000, "gate_every": 250_000, "files": {f: sc.sha256_of(d / f) for f in files},

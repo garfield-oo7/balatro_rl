@@ -498,11 +498,39 @@ def production_gates(k: int, anchor: int) -> list[str]:
 
 
 def record_files(anchor: int, teacher: bool) -> list[str]:
-    """The run-folder files a full-budget lane's completion record binds: the trainer manifest, final.zip, the +500k
-    milestone (the weights after update 195) and its sidecar, and the teacher log of a teacher arm."""
+    """The run-folder files a full-budget lane's completion record binds: the trainer manifest, the trainer's artifact
+    lines (`ARTIFACT_LEDGER`), final.zip, the +500k milestone (the weights after update 195) and its sidecar, and the
+    teacher log of a teacher arm."""
     m = anchor + C1_MILESTONE
-    return ["manifest.json", "final.zip", f"ckpt/ppo_{m}_steps.zip", f"ckpt/ppo_{m}_steps.json",
+    return ["manifest.json", ARTIFACT_LEDGER, "final.zip", f"ckpt/ppo_{m}_steps.zip", f"ckpt/ppo_{m}_steps.json",
             *(["shop_teacher.jsonl"] if teacher else [])]
+
+
+#: Sol code review r3 finding 2: the trainer's artifact lines (train_ppo_baseline.record_artifact), one {"run", "file",
+#: "sha256"} per milestone zip, sidecar, final.zip and teacher log, appended as each is written
+ARTIFACT_LEDGER = "artifacts.jsonl"
+
+
+def read_ledger(run_dir: Path, run: str) -> dict[str, str] | None:
+    """{file: sha256 at its save} from the run folder's ARTIFACT_LEDGER, or None when it is missing, unreadable or
+    holds a line of another run than `run`."""
+    try:
+        rows = [json.loads(x) for x in (Path(run_dir) / ARTIFACT_LEDGER).read_text().splitlines()]
+    except (OSError, ValueError):
+        return None
+    if not rows or any(not isinstance(r, dict) or r.get("run") != run for r in rows):
+        return None
+    return {str(r["file"]): str(r["sha256"]) for r in rows}
+
+
+def gate_artifact(name: str) -> str:
+    """The file a lane gate pass checked (shop26c_mac_lanes.sh gates_at): untrunk at a milestone its zip, at final
+    final.zip; update health its milestone's sidecar."""
+    gate, _, rest = name.removesuffix(".pass").partition("_s")
+    t = rest.split("_", 1)[1]
+    if gate == "untrunk":
+        return "final.zip" if t == "final" else f"ckpt/ppo_{t}_steps.zip"
+    return f"ckpt/ppo_{t}_steps.json"
 
 
 def sha256_of(p: Path) -> str:
@@ -528,8 +556,10 @@ def lane_copy(agent: str, root: Path | None = None, model_sha: str | None = None
     (timesteps parent + 1,000,000; final.zip at parent + 1,000,960, rollout 2,560); a matching first-deal readout; and
     the lane's completion record `lane_done` (Sol code review r2): this copy, the full budget on the production gate
     schedule with every gate record, and the sha256 of the files read here (manifest, final.zip, gate records;
-    `model_sha`, the hash the evaluator computed, must be the record's final.zip). Returns the copy's facts, the record
-    included; SystemExit on any failure."""
+    `model_sha`, the hash the evaluator computed, must be the record's final.zip); and (Sol code review r3 finding 2)
+    final.zip, the +500k milestone, its sidecar and the teacher log as the trainer recorded them at their save
+    (`ARTIFACT_LEDGER`, bound by the record), each gate pass naming the artifact it checked with that sha256. Returns the
+    copy's facts, the record included; SystemExit on any failure."""
     from rust_shop_panel import agent_row
     role = lane_role(agent)
     if role is None:
@@ -595,6 +625,28 @@ def lane_copy(agent: str, root: Path | None = None, model_sha: str | None = None
         ("final.zip and the manifest are the files the completion record binds",
          files.get("final.zip") == sha256_of(model) and files.get("manifest.json") == sha256_of(d / "manifest.json")
          and (model_sha is None or model_sha == files.get("final.zip"))),
+    ]
+    # Sol code review r3 finding 2: each artifact bound to this lane when it was written, each gate pass to the artifact
+    # it checked; a file put in the folder after its save, or a completion record written over one, is refused
+    led = read_ledger(d, f"{run}_s{k}") if (d / ARTIFACT_LEDGER).is_file() and \
+        files.get(ARTIFACT_LEDGER) == sha256_of(d / ARTIFACT_LEDGER) else None
+
+    def pass_ok(g: str) -> bool:
+        try:
+            x = json.loads((gates / g).read_text())
+        except (OSError, ValueError):
+            return False
+        if x == {"waived": True}:
+            return g in (rec.get("waived") or [])
+        return led is not None and led.get(gate_artifact(g)) is not None and \
+            x == {"artifact": gate_artifact(g), "sha256": led[gate_artifact(g)]}
+    checks += [
+        ("the artifacts as the trainer recorded them at their save (artifacts.jsonl, bound by the completion record): "
+         "final.zip, the +500k milestone and its sidecar" + (", the teacher log" if teacher else ""),
+         led is not None and all(led.get(f) == files.get(f) for f in record_files(anchor, teacher)
+                                 if f not in ("manifest.json", ARTIFACT_LEDGER))),
+        ("each gate pass names the artifact it checked, as the trainer recorded it",
+         all(pass_ok(g) for g in need if g.endswith(".pass"))),
     ]
     bad = [what for what, ok in checks if not ok]
     if bad:

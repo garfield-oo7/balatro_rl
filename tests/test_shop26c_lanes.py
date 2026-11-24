@@ -72,6 +72,10 @@ if os.environ.get("BALATRO_DEAL_LOG") and not os.environ.get("FAKE_NO_DEALS"):
             f.write(f"env {i} deal 0 {seed + i + shift} (first reset, num_timesteps {c})\n")
         for i in range(n_envs):
             f.write(f"env {i} deal 1 TRAIN{prefix_seed}x{i}_1 (autoreset, num_timesteps {c + 100 + i})\n")
+def rec(rel):                                         # train_ppo_baseline.record_artifact
+    with open(out / "artifacts.jsonl", "a") as f:
+        f.write(json.dumps({"run": opt("--run-name"), "file": rel,
+                            "sha256": hashlib.sha256((out / rel).read_bytes()).hexdigest()}, sort_keys=True) + "\n")
 def save(p, n):                                       # each lane's zips differ (the run name is in them)
     with zipfile.ZipFile(p, "w") as z:
         z.writestr("data", json.dumps({"num_timesteps": n, "n_steps": src["n_steps"], "n_envs": n_envs,
@@ -84,8 +88,13 @@ while nxt <= final:
     last = c + B * ((nxt - c) // B)
     (out / "ckpt" / f"ppo_{nxt}_steps.json").write_text(json.dumps(
         {"milestone": nxt, "num_timesteps": nxt, "anchor": c, "updates": [[10 * ((nxt - c) // B), last, 0.01, 0.1]]}))
+    rec(f"ckpt/ppo_{nxt}_steps.zip")
+    rec(f"ckpt/ppo_{nxt}_steps.json")
     nxt += 50000
 save(out / "final.zip", final)
+rec("final.zip")
+if teacher:
+    rec("shop_teacher.jsonl")
 print(f"done: fake to {final}")
 '''
 
@@ -402,8 +411,9 @@ def test_a_full_budget_copy_records_its_artifacts_and_is_admitted(lane, monkeypa
     s, m = STARTS[1], STARTS[1] + 500_000
     d = lane.runs / "shop26cot_s1"
     rec = json.loads((lane.runs / "shop26cot_s1.gates/lane_done").read_text())
-    assert rec["files"] == {f: _sha(d / f) for f in ("manifest.json", "final.zip", f"ckpt/ppo_{m}_steps.zip",
-                                                     f"ckpt/ppo_{m}_steps.json", "shop_teacher.jsonl")}
+    assert rec["files"] == {f: _sha(d / f) for f in ("manifest.json", "artifacts.jsonl", "final.zip",
+                                                     f"ckpt/ppo_{m}_steps.zip", f"ckpt/ppo_{m}_steps.json",
+                                                     "shop_teacher.jsonl")}
     assert (rec["run"], rec["lineage"], rec["seed"], rec["start"]) == ("shop26cot", 1, 81, s)
     assert (rec["lane_steps"], rec["gate_every"], rec["waived"]) == (1_000_000, 250_000, [])
     assert {f"health_s1_{s + t}.pass" for t in (250_000, 500_000, 750_000)} <= set(rec["gates"])

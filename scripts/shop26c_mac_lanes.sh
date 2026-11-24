@@ -28,7 +28,9 @@
 # - no recovery and no --resume (prereg 6, plan 4): an interrupted lane restarts from its parent with the same seeds. The
 #   recovery path (RECOVER=1, attempt and reconcile files, latest_ckpt, n_recoveries) is gone. A copy whose run folder or
 #   gates folder an earlier attempt left without final.zip is refused, with the commands that move both aside (never
-#   delete); a folder holding final.zip but no lane_done finishes its gates (training is not repeated);
+#   delete); a folder holding final.zip but no lane_done finishes its gates (training is not repeated) only when every
+#   artifact and gate pass is as the trainer recorded it at its save (EVIDENCE_PY; Sol code review r3 finding 2), else the
+#   copy restarts from its parent;
 # - S1-S3 at the milestones are readouts, not stops (plan 4 "Lane checks": the reorder and the teacher change them):
 #   recorded in RUN_sK.gates/stop_sK_<step>.readout and checks.jsonl, as the final readout already was. The stops stay:
 #   the module pin, the rollout size (2,560) on every milestone and on final.zip, the trunk gate against the start model
@@ -157,7 +159,59 @@ unlock() { rm -f "$RUNS/$1.lock/pid"; rmdir "$RUNS/$1.lock" 2>/dev/null || true;
 fire() { echo "$2" > "$RUNS/${RUN}_gate_$1.fired"; say "GATE $1 FIRED: $2"; }
 
 GATES=""                            # the current seed's gates/ folder
-run_check() {                       # run_check CMD...: the check's output; exit 4 (records not flushed yet) is retried
+RUNDIR=""                           # the current seed's run folder
+# Sol code review r3 finding 2: every artifact is bound to its lane when it is written. The trainer appends each
+# milestone zip, its sidecar, final.zip and the teacher log to RUNDIR/artifacts.jsonl with its sha256 at its save
+# (train_ppo_baseline.record_artifact); each gate pass records the artifact it checked and that file's sha256. EVIDENCE_PY
+# RUNDIR GATES RUN_sK TEACHER checks both against the trainer's lines (every lane-run line names RUN_sK; every milestone
+# file and final.zip on disk, and the teacher log once final.zip exists, as recorded at its save; every pass's artifact
+# as recorded): exit 0, or 1 with the reason. It runs before a retry that finds final.zip reuses anything, and before
+# lane_done is written; a failure is the frozen recovery (restart from the parent), never a repair.
+EVIDENCE_PY='import hashlib, json, sys
+from pathlib import Path
+d, g, run, teacher = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4] == "1"
+led = d / "artifacts.jsonl"
+if not led.is_file():
+    print("no artifacts.jsonl (the trainer records each artifact at its save)")
+    sys.exit(1)
+rec = {}
+for line in led.read_text().splitlines():
+    e = json.loads(line)
+    if e.get("run") != run:
+        print("artifacts.jsonl names run %s, not %s" % (e.get("run"), run))
+        sys.exit(1)
+    rec[e["file"]] = e["sha256"]
+sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+final = d / "final.zip"
+disk = [*(d / "ckpt").glob("ppo_*_steps.zip"), *(d / "ckpt").glob("ppo_*_steps.json"), final,
+        *([d / "shop_teacher.jsonl"] if teacher and final.is_file() else [])]
+bad = sorted(str(p.relative_to(d)) for p in disk if p.is_file() and rec.get(str(p.relative_to(d))) != sha(p))
+for p in sorted(g.glob("*.pass")):
+    try:
+        x = json.loads(p.read_text())
+    except ValueError:
+        x = {}
+    if x != {"waived": True} and (not x.get("artifact") or rec.get(x["artifact"]) != x.get("sha256")):
+        bad.append(p.name)
+if bad:
+    print("not as the trainer recorded them at their save (artifacts.jsonl): " + " ".join(bad))
+    sys.exit(1)'
+
+restart_fault() {                   # restart_fault K REASON: no lane_done; the frozen recovery is a restart from the parent
+  local stamp name="${RUN}_s$1"
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  refuse "FAULT $name: $2 (Sol code review r3 finding 2); no lane_done: the lane restarts from its parent with the same seeds and never reuses this folder (prereg 6). Log the crash row, move both aside (never delete): mv $RUNDIR $RUNS/${name}_interrupted_$stamp; mv $RUNDIR.gates $RUNS/${name}_interrupted_$stamp.gates; then rerun"
+}
+
+evidence() {                        # evidence K: the artifacts and gate passes against the trainer's artifacts.jsonl
+  local out
+  out=$($PY -c "$EVIDENCE_PY" "$RUNDIR" "$GATES" "${RUN}_s$1" "${TEACHER:-0}") || restart_fault "$1" "$out"
+}
+
+pass_record() { "$PY" -c 'import hashlib, json, sys
+print(json.dumps({"artifact": sys.argv[2], "sha256": hashlib.sha256(open(sys.argv[1] + "/" + sys.argv[2], "rb").read()).hexdigest()}))' "$RUNDIR" "$1"; }
+
+run_check() {                      # run_check CMD...: the check's output; exit 4 (records not flushed yet) is retried
   local rc tries=0 out              # for up to 60 min; prints the output and returns the check's last exit code
   while :; do
     rc=0
@@ -171,13 +225,17 @@ run_check() {                       # run_check CMD...: the check's output; exit
   return "$rc"
 }
 
-check() {                           # check NAME CMD...: 0 passes; 3 fires (returns 3); anything else is a broken check
-  local name=$1 out rc=0; shift     # and stops the lane
-  if [ -e "$GATES/$name.pass" ]; then return 0; fi
-  if [ -e "$RUNS/${RUN}_gate_$name.waived" ]; then say "check $name waived"; touch "$GATES/$name.pass"; return 0; fi
+check() {                           # check NAME ARTIFACT CMD...: 0 passes; 3 fires (returns 3); anything else is a
+  local name=$1 art=$2 out want rc=0; shift 2   # broken check and stops the lane. ARTIFACT: the file the check reads,
+  want=$(pass_record "$art") || { say "cannot hash $RUNDIR/$art"; exit 1; }   # relative to RUNDIR; the pass records it
+  if [ -e "$GATES/$name.pass" ]; then             # with its sha256, and is reused only for that same file
+    case "$(cat "$GATES/$name.pass")" in "$want"|'{"waived": true}') return 0 ;; esac
+    restart_fault "$LANE_K" "gate pass $name was written for another $art than the one in $RUNDIR"
+  fi
+  if [ -e "$RUNS/${RUN}_gate_$name.waived" ]; then say "check $name waived"; echo '{"waived": true}' > "$GATES/$name.pass"; return 0; fi
   out=$(run_check "$@") || rc=$?
   echo "$out" >> logs/shop26c/checks.jsonl
-  if [ "$rc" -eq 0 ]; then say "check $name passes"; touch "$GATES/$name.pass"; return 0; fi
+  if [ "$rc" -eq 0 ]; then say "check $name passes"; echo "$want" > "$GATES/$name.pass"; return 0; fi
   if [ "$rc" -eq 3 ]; then fire "$name" "$out"; return 3; fi
   say "check $name broken (exit $rc): $out"; exit 1
 }
@@ -228,7 +286,8 @@ deal_check() {                      # deal_check K DIR END: a mismatched first-d
 
 # lane_record K DIR NEED...: the completion record, written last and atomically as GATES/lane_done (Sol code review r2,
 # round 1 finding 4): the copy (run, lineage, seed, start), its budget and gate cadence, the sha256 of the trainer
-# manifest, final.zip, the +500k milestone and its sidecar, the teacher log (OT), and of every gate record NEED plus the
+# manifest, the trainer's artifacts.jsonl, final.zip, the +500k milestone and its sidecar, the teacher log (OT), and of
+# every gate record NEED (each pass names the artifact it checked and its sha256) plus the
 # first-deal readout; gates waived by an amendment are listed. A missing record, or at full budget a missing milestone,
 # sidecar or teacher log, leaves no lane_done. Admission (shop26_stage_c.lane_copy) and the probe gates check the files
 # they read against this record.
@@ -242,7 +301,7 @@ k, seed, start, steps, every = (int(x) for x in sys.argv[4:9])
 teacher, need = sys.argv[9] == "1", sys.argv[10:]
 m = start + 500000
 extra = [f"ckpt/ppo_{m}_steps.zip", f"ckpt/ppo_{m}_steps.json", *(["shop_teacher.jsonl"] if teacher else [])]
-want = ["manifest.json", "final.zip", *(extra if steps == 1000000 else [f for f in extra if (d / f).is_file()])]
+want = ["manifest.json", "artifacts.jsonl", "final.zip", *(extra if steps == 1000000 else [f for f in extra if (d / f).is_file()])]
 gates = [*need, f"deals_s{k}.readout"]
 missing = [f for f in want if not (d / f).is_file()] + [f for f in gates if not (g / f).is_file()]
 if missing:
@@ -268,8 +327,8 @@ drift() {                           # drift K MODEL TAG: monitoring only, never 
 
 gates_at() {                        # gates_at K STEP ZIP: the run's gates for one model; 3 if one fired
   local k=$1 step=$2 ck=$3 base="$RUNS/shop13c_s$1/final.zip" dir="$RUNS/${RUN}_s$1"
-  check "untrunk_s${k}_$step" $PY scripts/shop02_checks.py untrunk "$base" "$ck" || return 3
-  check "health_s${k}_$step" $PY scripts/shop02_checks.py health "$dir" "$step" "$START" || return 3
+  check "untrunk_s${k}_$step" "${ck#"$dir"/}" $PY scripts/shop02_checks.py untrunk "$base" "$ck" || return 3
+  check "health_s${k}_$step" "ckpt/ppo_${step}_steps.json" $PY scripts/shop02_checks.py health "$dir" "$step" "$START" || return 3
   if [ ! -e "$GATES/drift_$step.done" ]; then drift "$k" "$ck" "$step"; touch "$GATES/drift_$step.done"; fi
   readout "stop_s${k}_$step" $PY scripts/shop02_checks.py stop "$dir" "$step" "$START" --s2-noswap "$S2ARM"
 }
@@ -342,6 +401,9 @@ train() {                           # train K: one seed under the watcher
   trap 'exit 130' INT TERM
   mkdir -p "$dir.gates"
   GATES="$dir.gates"
+  RUNDIR="$dir"
+  LANE_K=$k
+  if [ "$how" = final ]; then evidence "$k"; fi   # a retry reuses nothing the trainer did not record (r3 finding 2)
   if [ "$how" = fresh ]; then
     say "start train $name from $base (sha256 $got) to $TOTAL: $cmd"
     $PY $cmd >> "$TLOG" 2>&1 &
@@ -375,7 +437,7 @@ train() {                           # train K: one seed under the watcher
   deal_check "$k" "$dir" 1           # also on a rerun that finds final.zip: no lane_done without a matching record
   say "trained $name: $(tail -n 1 "$TLOG" 2>/dev/null)"
   check_rollouts "$k" "$dir"        # every milestone checkpoint and final.zip
-  check "untrunk_s${k}_final" $PY scripts/shop02_checks.py untrunk "$base" "$dir/final.zip" || stop_seed "$name" "$dir" final
+  check "untrunk_s${k}_final" final.zip $PY scripts/shop02_checks.py untrunk "$base" "$dir/final.zip" || stop_seed "$name" "$dir" final
   if [ ! -e "$GATES/drift_final.done" ]; then drift "$k" "$dir/final.zip" final; touch "$GATES/drift_final.done"; fi
   readout "stop_s${k}_final" $PY scripts/shop02_checks.py stop "$dir" "$TOTAL" "$START" --s2-noswap "$S2ARM"
   local g need=""                   # lane_done only with every required gate's pass record and every readout record
@@ -386,6 +448,7 @@ train() {                           # train K: one seed under the watcher
     done
     need="$need stop_s${k}_$t.readout"
   done
+  evidence "$k"                     # every artifact and pass as the trainer recorded it, then the completion record
   lane_record "$k" "$dir" $need
   unlock "$name"
   trap - EXIT INT TERM
