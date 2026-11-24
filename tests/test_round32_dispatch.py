@@ -1591,3 +1591,36 @@ def test_aggregate_output_growth_cannot_cross_cap_between_checks(tmp_path, stub_
         if total > cap:
             over.append(cap)
     assert not over, f"item 6: the host's outputs pass a lowered cap at {len(over)} of 41 cap values"
+
+
+def test_runner_signals_tolerate_eperm_from_an_exited_worker_group(monkeypatch):
+    """Mac identity launch, 24 Nov 2026: a worker crashed at start (no model manifest), and `Runner.close` raised
+    PermissionError from `os.killpg` (macOS returns EPERM for a process group whose leader has exited), so the run
+    ended without its stop row. Signalling or closing must never raise for an exited worker group."""
+    import signal as _signal
+    import round31_dispatch as r31
+
+    class _Pipe:
+        def close(self):
+            pass
+
+    class P:
+        pid = 424242
+        stdin = _Pipe()
+
+        def poll(self):
+            return None
+
+        def wait(self, timeout=None):
+            import subprocess
+            raise subprocess.TimeoutExpired("w", timeout)
+
+    def eperm(pid, sig):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(r31.os, "killpg", eperm)
+    runner = r31.ProcessRunner.__new__(r31.ProcessRunner)
+    runner.procs = [P()]
+    runner._signal(_signal.SIGCONT)
+    runner.terminate()
+    runner.close()
