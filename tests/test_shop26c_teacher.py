@@ -314,6 +314,39 @@ def test_probe_path_probability_on_a_fixture_path():
     assert s["brainstorm"] == {"n": 0, "median": None, "median_log10": None}
 
 
+def test_sol_r3_f2_the_trainer_records_each_artifact_at_its_save(tmp_path):
+    """Sol code review r3 finding 2: the real milestone callback and final save write the artifact lines that the lane
+    (its EVIDENCE_PY, run here from the lane script's own text) and the admission (shop26_stage_c.read_ledger) read;
+    off the Stage C layer (no ledger) nothing is written."""
+    import hashlib
+    import re
+    import subprocess
+    import shop26_stage_c as sc
+    import train_ppo_baseline as tp
+    model = _tiny_model(_fixture_labels())                    # rollout 8 steps (n_steps 8, 1 env)
+    run = tmp_path / "shop26cot_s1"
+    (run / "ckpt").mkdir(parents=True)
+    model.learn(32, callback=[tp.milestone_callback(run / "ckpt", 0, every=16, ledger=run.name)])
+    (run / "shop_teacher.jsonl").write_text('{"update": 1}\n')
+    tp.save_final(model, run, ledger=run.name)
+    files = ["ckpt/ppo_16_steps.zip", "ckpt/ppo_16_steps.json", "ckpt/ppo_32_steps.zip", "ckpt/ppo_32_steps.json",
+             "final.zip", "shop_teacher.jsonl"]
+    assert sc.read_ledger(run, run.name) == {f: hashlib.sha256((run / f).read_bytes()).hexdigest() for f in files}
+    assert sc.read_ledger(run, "shop26co_s1") is None
+    code = re.search(r"^EVIDENCE_PY='(.*?)'$", (ROOT / "scripts/shop26c_mac_lanes.sh").read_text(), re.M | re.S).group(1)
+    (tmp_path / "gates").mkdir()
+    lane = [sys.executable, "-c", code, str(run), str(tmp_path / "gates")]
+    assert subprocess.run([*lane, run.name, "1"], capture_output=True, text=True).returncode == 0
+    (run / "final.zip").write_bytes((run / "final.zip").read_bytes() + b" ")        # replaced after its save
+    r = subprocess.run([*lane, run.name, "1"], capture_output=True, text=True)
+    assert r.returncode == 1 and "final.zip" in r.stdout
+    plain = tmp_path / "plain"
+    (plain / "ckpt").mkdir(parents=True)
+    model.learn(16, callback=[tp.milestone_callback(plain / "ckpt", 0, every=16)])
+    tp.save_final(model, plain)
+    assert (plain / "final.zip").is_file() and not (plain / tp.ARTIFACT_LEDGER).exists()
+
+
 def test_gate_lines():
     assert pr.took_line(0.05) and not pr.took_line(0.0499)
     assert pr.stayed_line(0.02, 0.002) and not pr.stayed_line(0.02, 0.0021) and not pr.stayed_line(0.009, 0.0)

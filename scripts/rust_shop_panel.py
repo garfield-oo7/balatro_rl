@@ -2242,6 +2242,34 @@ def stage_c_refuse_foreign(args) -> None:
         raise SystemExit(f"shop26 Stage C: the Stage C route takes no {sorted(foreign)} (Stage B and round routes)")
 
 
+def stage_c_record(args, results: list[dict], th: dict, stage: str) -> None:
+    """Record Stage C cells, each in its sample's own folder (`shop26_stage_c.SAMPLES`: reevaluate.data_dir()/shop26c/
+    <sample>; Sol code review r3 finding 6), so no export replaces another sample's folder or summary rows. Before
+    anything is written: every cell of a counted sample passes `shop26_stage_c.validity` (the C1 close's per-game
+    checks; scans without the recorder's), and an existing folder of the cell is replaced (--overwrite) only by the same
+    deals."""
+    import reevaluate
+    import shop26_stage_c as sc
+    groups: dict[str, list[dict]] = {}
+    for r in results:
+        if (stage, r["arm"]) not in sc.SAMPLES:
+            raise SystemExit(f"shop26 Stage C: no recording destination for arm {r['arm']} in stage {stage}")
+        groups.setdefault(sc.SAMPLES[(stage, r["arm"])], []).append(r)
+    root = reevaluate.data_dir() / sc.RECORD_FOLDER
+    for sample, rs in groups.items():
+        for r in rs:
+            where = f"{r['agent']}|{r['arm']} ({sample})"
+            if sample not in sc.DIAGNOSTIC_SAMPLES and (bad := sc.validity(r, scan=r["arm"] == "AO1SC")):
+                raise SystemExit(f"shop26 Stage C: {where} is not valid; nothing is recorded: {'; '.join(bad)}")
+            f = baseline_folder(root / sample, r["agent"], r["arm"]) / "runs.csv"
+            if f.exists() and sorted(int(x["seed"]) for x in csv.DictReader(open(f))) != \
+                    sorted(int(x["seed"]) for x in r["rows"]):
+                raise SystemExit(f"shop26 Stage C: {f.parent} holds other deals than {where}; a recording is never "
+                                 f"replaced by another sample, --overwrite or not")
+    for sample, rs in groups.items():
+        print(f"wrote {record(rs, th, args.entry, out=root / sample, overwrite=args.overwrite)}")
+
+
 def stage_c_record_cohort(args) -> None:
     """The C1 record route (prereg 5.3; Sol code review r2 new finding 2): `--record --stage-c-cohort C
     --stage-c-cohort-sha256 SHA --agents ... --arms AO1C`, no manifest and no --record-from. The receipt must be the
@@ -2283,7 +2311,7 @@ def stage_c_record_cohort(args) -> None:
         raise SystemExit("shop26 Stage C: the union of the receipt's shards is not each cell's two fixed blocks")
     ao_check.refuse({"results": results}, str(args.stage_c_cohort))
     print(f"shop26 Stage C C1 cohort: {json.dumps({k: v['verdict'] for k, v in rec['arms'].items()})}")
-    record_results(args, results, th)
+    stage_c_record(args, results, th, "C1")
 
 
 def stage_c_admission(args) -> tuple[dict, dict[str, list[int]]]:
@@ -2329,10 +2357,16 @@ def identity_digest(ident: dict) -> str:
     return hashlib.sha256(json.dumps(ident, sort_keys=True).encode()).hexdigest()
 
 
-def stage_c_binding(args, doc: dict, lists: dict[str, list[int]]) -> dict:
+def stage_c_binding(args, doc: dict, lists: dict[str, list[int]], envs: dict[str, dict] | None = None) -> dict:
     """What the launch and the result bind (prereg section 6): the manifest's sha256, stage, cells, ordered deal lists
-    (and their hash), models and code, and each cell's identity digest."""
-    idents = {f"{a}|{m}": identity_digest(identity(*agent_row(a), m)) for a in args.agents for m in args.arms}
+    (and their hash), models and code, and each cell's identity digest; with `envs` ({cell: environment}, a finished
+    result re-admitted), each identity under the environment its cell recorded (Sol code review r3 finding 4)."""
+    import shop26_stage_c as sc
+    idents = {}
+    for a in args.agents:
+        for m in args.arms:
+            ident = identity(*agent_row(a), m)
+            idents[f"{a}|{m}"] = identity_digest(ident if envs is None else sc.with_environment(ident, envs[f"{a}|{m}"]))
     return {"tool": STAGE_C_RESULT, "manifest_sha256": args.stage_c_manifest_sha256, "stage": doc["stage"],
             "cells": sorted(idents), "lists": lists, "list_sha256": deal_list_sha(lists), "models": doc["models"],
             "code": doc["code"], "identities": idents,
@@ -2367,7 +2401,9 @@ def stage_c_verify(data: dict, bind: dict, th: dict, where: str) -> None:
 def stage_c_reverify(data: dict, where: str) -> None:
     """A finished Stage C result re-admitted from its own binding with today's files (the C1 cohort close): the launch
     manifest's checks (`shop26_stage_c.check_manifest`: roles, lane copies, blocks, model and code sha256s) on the bound
-    stage, cells, lists, models and code, then `stage_c_verify` against a binding recomputed from the model files."""
+    stage, cells, lists, models and code, then `stage_c_verify` against a binding recomputed from the model files, each
+    cell's identity under the environment it recorded when that is an approved one (Sol code review r3 finding 4: a
+    shard from the other evaluation machine is checked against its own launch, not the closing machine's)."""
     import hashlib
     from types import SimpleNamespace
 
@@ -2381,8 +2417,15 @@ def stage_c_reverify(data: dict, where: str) -> None:
     #                                                                     the close is C1's and has no receipt bytes)
     shas = {a: hashlib.sha256((ROOT / agent_row(a)[0]).read_bytes()).hexdigest() for a in agents}
     lists = sc.check_manifest(doc, agents, arms, shas)
+    envs = {}                                         # Sol code review r3 finding 4: each cell under the environment
+    for r in data["results"]:                         # it was played in (an approved one), not the closing machine's
+        cell = f"{r['agent']}|{r['arm']}"
+        envs[cell] = sc.environment(r.get("identity") or {})
+        sc.check_environment(envs[cell], f"{where} {cell}")
+    if sorted(envs) != sorted(b["cells"]):
+        raise SystemExit(f"shop26 Stage C: {where} does not hold each bound cell once")
     ns = SimpleNamespace(agents=agents, arms=arms, stage_c_manifest_sha256=b["manifest_sha256"])
-    stage_c_verify(data, stage_c_binding(ns, doc, lists), asdict(rss.THRESHOLDS), where)
+    stage_c_verify(data, stage_c_binding(ns, doc, lists, envs), asdict(rss.THRESHOLDS), where)
 
 
 def stage_c_main(args) -> None:
@@ -2392,6 +2435,7 @@ def stage_c_main(args) -> None:
     written)."""
     import ao_check
     import rust_scripted_shop as rss
+    import shop26_stage_c as sc
     if args.stage_c_cohort and not (args.stage_c_manifest or args.stage_c_manifest_sha256):
         stage_c_record_cohort(args)                      # C1 rows: from the cohort receipt's validated union
         return
@@ -2407,9 +2451,14 @@ def stage_c_main(args) -> None:
                              "manifest), and only C1 rows take one")
         from raw_files import read_bytes
         data = json.loads(read_bytes(args.record_from))
+        envs = {f"{r['agent']}|{r['arm']}": sc.environment(r.get("identity") or {}) for r in data.get("results", [])}
+        if sorted(envs) == sorted(bind.get("cells", [])):  # Sol code review r3 finding 4: each cell under the approved
+            for cell, env in envs.items():                 # environment it was played in, not the recording machine's
+                sc.check_environment(env, f"{args.record_from} {cell}")
+            bind = stage_c_binding(args, doc, lists, envs)
         stage_c_verify(data, bind, th, str(args.record_from))
         ao_check.refuse(data, str(args.record_from))     # AGENTS.md: no Stage C row is recorded without AO evidence
-        record_results(args, data["results"], data["thresholds"])
+        stage_c_record(args, data["results"], data["thresholds"], doc["stage"])
         return
     if args.record:
         raise SystemExit("shop26 Stage C: rows are recorded from a finished out (--record --record-from), after ao_check")

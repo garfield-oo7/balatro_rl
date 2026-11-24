@@ -8,6 +8,7 @@ the lane's gates folder), never under `runs/`; no trainer runs. The parents' sha
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 import sys
@@ -57,26 +58,41 @@ def _zip(path: Path, data: dict) -> None:
         z.writestr("data", json.dumps(data))
 
 
-def write_record(root: Path, agent: str) -> dict:
-    """The lane's completion record (shop26c_mac_lanes.sh lane_record) over the copy's files as they are now."""
+def write_record(root: Path, agent: str, receipt: bytes | None = None) -> dict:
+    """The trainer's artifact lines (train_ppo_baseline.record_artifact: every zip, sidecar, final.zip and teacher log
+    of the folder; a stand-in hash for a gate milestone the fixture does not hold), the gate passes naming the artifact
+    each checked, and the lane's completion record (shop26c_mac_lanes.sh lane_record), over the copy's files as they
+    are now. `receipt`: the family receipt a seed-slot lane trained under (default: the one already recorded)."""
     run, k = agent.split("+")[0].rsplit("_s", 1)
     k = int(k)
     d = (root / agent_row(agent)[0]).parent
     g = d.with_name(d.name + ".gates")
     anchor = sc.PARENT_STEPS[k]
+    led = {str(p.relative_to(d)): sc.sha256_of(p) for p in sorted(d.rglob("*"))
+           if p.is_file() and (p.name in ("final.zip", "shop_teacher.jsonl") or p.parent.name == "ckpt")}
+    for name in sc.production_gates(k, anchor):
+        if name.endswith(".pass"):
+            art = sc.gate_artifact(name)
+            led.setdefault(art, hashlib.sha256(f"{agent} {art}".encode()).hexdigest())
+            (g / name).write_text(json.dumps({"artifact": art, "sha256": led[art]}) + "\n")
+    (d / sc.ARTIFACT_LEDGER).write_text("".join(json.dumps({"run": f"{run}_s{k}", "file": f, "sha256": v},
+                                                           sort_keys=True) + "\n" for f, v in led.items()))
     files = [f for f in sc.record_files(anchor, arm_of(run)[1]) if (d / f).is_file()]
     rec = {"tool": sc.LANE_RECORD_TOOL, "run": run, "lineage": k, "seed": seed_of(run, k), "start": anchor,
            "lane_steps": 1_000_000, "gate_every": 250_000, "files": {f: sc.sha256_of(d / f) for f in files},
-           "gates": {f: sc.sha256_of(g / f) for f in sc.production_gates(k, anchor)}, "waived": []}
+           "gates": {f: sc.sha256_of(g / f) for f in sc.production_gates(k, anchor)}, "waived": [],
+           "receipt": ({"sha256": hashlib.sha256(receipt).hexdigest()} if receipt is not None else
+                       json.loads((g / "lane_done").read_text()).get("receipt") if (g / "lane_done").is_file() else None)}
     (g / "lane_done").write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n")
     return rec
 
 
-def fake_copy(root: Path, run: str = "shop26cot", k: int = 1, final: int | None = None) -> str:
+def fake_copy(root: Path, run: str = "shop26cot", k: int = 1, final: int | None = None,
+              receipt: bytes | None = None) -> str:
     """A finished C1 lane copy as the trainer and shop26c_mac_lanes.sh leave it: trainer manifest, final.zip, the +500k
     milestone (the weights after update 195, bound by its sidecar), the teacher log of OT (updates 1-195 and the off
     row at 196), the production gate records and the completion record `lane_done`; each zip names its copy, so two
-    copies' zips differ. Returns the agent name."""
+    copies' zips differ. A seed-slot copy names the family `receipt` it trained under. Returns the agent name."""
     agent = f"{run}_s{k}+ov2"
     d = (root / agent_row(agent)[0]).parent
     d.mkdir(parents=True)
@@ -111,7 +127,7 @@ def fake_copy(root: Path, run: str = "shop26cot", k: int = 1, final: int | None 
     for name in sc.production_gates(k, anchor):
         if not (g / name).exists():
             (g / name).write_text("" if name.endswith(".pass") else '{"check": "stop", "fired": []}\nexit 0\n')
-    write_record(root, agent)
+    write_record(root, agent, receipt)
     return agent
 
 
@@ -292,20 +308,32 @@ def test_fixture_stage_admits_stand_in_models(tmp_path):
 
 # ------------------------------------------------------------------------------------------------ the cohort close
 def game(seed: int) -> dict:
-    """A lost game's row with the fields the close's validity check reads (no blind beaten, one agent step);
-    tests/test_shop26c_close.py checks validity on real fixture games."""
-    return {"seed": seed, "blinds": 0, "won": 0, "c_blinds_end": 0, "masked_taken": 0, "dead_end": 0, "steps": 1,
-            "engine_steps": 1, "agent_steps": 1, "rule_swaps": 0}
+    """A lost game's row with the fields the close's validity check reads (no blind beaten, one agent step, one AO
+    firing that moved one joker, no Blueprint); tests/test_shop26c_close.py checks validity on real fixture games."""
+    return {"seed": seed, "blinds": 0, "won": 0, "c_blinds_end": 0, "masked_taken": 0, "dead_end": 0, "steps": 2,
+            "engine_steps": 2, "agent_steps": 1, "rule_swaps": 1, "ao_firings": 1, "ao_changing_firings": 1,
+            "ao_swaps": 1, "c_bp_acquired": 0, "c_bp_sold": 0, "c_bp_entries": 0, "c_bp_live_entries": 0,
+            "c_opportunity": 0, "c_opportunity_fate": ""}
+
+
+LINUX = {"engine": {"version": "0.2.3", "wheel": "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl",
+                    "wheel_sha256": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8"},
+         "deps": {"python": "3.13.16", **sc.APPROVED_DEPS, "torch": "2.14.1+cpu"}}
 
 
 def shard(cells: dict[str, list[int]], code="c", ident=None, th=None) -> dict:
-    """A C1 results document (only the fields the close reads): cells {agent: deals}, arm AO1C."""
+    """A C1 results document (only the fields the close reads): cells {agent: deals}, arm AO1C, each cell's identity
+    (its model stands for the rest) played on the Linux box; `ident` {agent: model} changes a cell's identity."""
     return {"thresholds": th or {"t": 1},
             "stage_c": {"stage": "C1", "manifest_sha256": "m" * 64, "code": {"x": code},
                         "cells": sorted(f"{a}|AO1C" for a in cells),
                         "identities": {f"{a}|AO1C": (ident or {}).get(a, a) for a in cells}},
             "results": [{"agent": a, "arm": "AO1C", "rows": [game(x) for x in ds],
-                         "game_end": [{"seed": x, "outcome": "lost", "steps": 1} for x in ds]}
+                         "identity": {"model_sha256": (ident or {}).get(a, a), "engine": LINUX["engine"],
+                                      "s26c": {"deps": LINUX["deps"]}},
+                         "game_end": [{"seed": x, "outcome": "lost", "steps": 2} for x in ds],
+                         "ao_log": [{"seed": x, "changed": 1, "swaps": 1} for x in ds],
+                         **{k: [] for k in ("blinds", "hands", "events", "hand_events", *sc.COLUMNS)}}
                         for a, ds in cells.items()]}
 
 

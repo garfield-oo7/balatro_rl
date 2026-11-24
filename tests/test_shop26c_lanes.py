@@ -2,8 +2,10 @@
 shop26_plan.md section 4), with stub children: no real training, no real gate check.
 
 The lane runs from a copy in a temporary tree, as tests/test_shop10_lanes.py runs shop10's: its PY is a stub that sends
-the trainer and the gate checks to fakes and runs everything else on this interpreter with a fake balatro_native and a
-fake jackdaw version first on PYTHONPATH; `sleep` is a stub on PATH. The fake start models are small zips, so the copy's
+the trainer and the gate checks to fakes, the seed-slot receipt check (`shop26_stage_c.py authorize`) to this
+repository's own module, and runs everything else on this interpreter with a fake balatro_native and a fake jackdaw
+version first on PYTHONPATH; `sleep` is a stub on PATH. The fake trainer writes the artifact lines the real one writes
+(train_ppo_baseline.record_artifact; tests/test_shop26c_teacher.py checks the real ones against the lane's reader). The fake start models are small zips, so the copy's
 three parent pins are replaced by their sha256s (the real pins are tested against shop26_check.MODEL_SHA256, and against
 the real parents when a copy of them is on disk)."""
 from __future__ import annotations
@@ -33,7 +35,7 @@ REAL_PARENTS = (ROOT / f"runs/jackdaw_{JD}",
 ARM_FLAGS = {"shop26cp": "--joker-layer record", "shop26co": "--joker-layer ao1",
              "shop26cot": "--joker-layer ao1 --shop-teacher {kk} --shop-teacher-lineage s{k}"}
 OVERRIDES = ("DRY", "PYTHONPATH", "LANE_STEPS", "GATE_EVERY", "NENVS", "TORCH_THREADS", "NATIVE_THREADS",
-             "ALLOW_RESTART", "KK_OUT", "BALATRO_DEAL_LOG")
+             "ALLOW_RESTART", "KK_OUT", "BALATRO_DEAL_LOG", "C2_RECEIPT", "C2_RECEIPT_SHA256")
 
 FAKE_TRAINER = r'''
 import hashlib, json, math, os, sys, zipfile
@@ -72,6 +74,10 @@ if os.environ.get("BALATRO_DEAL_LOG") and not os.environ.get("FAKE_NO_DEALS"):
             f.write(f"env {i} deal 0 {seed + i + shift} (first reset, num_timesteps {c})\n")
         for i in range(n_envs):
             f.write(f"env {i} deal 1 TRAIN{prefix_seed}x{i}_1 (autoreset, num_timesteps {c + 100 + i})\n")
+def rec(rel):                                         # train_ppo_baseline.record_artifact
+    with open(out / "artifacts.jsonl", "a") as f:
+        f.write(json.dumps({"run": opt("--run-name"), "file": rel,
+                            "sha256": hashlib.sha256((out / rel).read_bytes()).hexdigest()}, sort_keys=True) + "\n")
 def save(p, n):                                       # each lane's zips differ (the run name is in them)
     with zipfile.ZipFile(p, "w") as z:
         z.writestr("data", json.dumps({"num_timesteps": n, "n_steps": src["n_steps"], "n_envs": n_envs,
@@ -84,8 +90,13 @@ while nxt <= final:
     last = c + B * ((nxt - c) // B)
     (out / "ckpt" / f"ppo_{nxt}_steps.json").write_text(json.dumps(
         {"milestone": nxt, "num_timesteps": nxt, "anchor": c, "updates": [[10 * ((nxt - c) // B), last, 0.01, 0.1]]}))
+    rec(f"ckpt/ppo_{nxt}_steps.zip")
+    rec(f"ckpt/ppo_{nxt}_steps.json")
     nxt += 50000
 save(out / "final.zip", final)
+rec("final.zip")
+if teacher:
+    rec("shop_teacher.jsonl")
 print(f"done: fake to {final}")
 '''
 
@@ -144,6 +155,7 @@ case "$1" in
   scripts/train_ppo_baseline.py) shift; exec "{sys.executable}" "{fake}/fake_trainer.py" "$@" ;;
   scripts/shop02_checks.py) shift; exec "{sys.executable}" "{fake}/fake_checks.py" "$@" ;;
   scripts/hand_drift.py) exit 0 ;;
+  scripts/shop26_stage_c.py) shift; exec env -u PYTHONPATH "{sys.executable}" "{ROOT}/scripts/shop26_stage_c.py" "$@" ;;
 esac
 exec "{sys.executable}" "$@"
 ''')
@@ -402,8 +414,9 @@ def test_a_full_budget_copy_records_its_artifacts_and_is_admitted(lane, monkeypa
     s, m = STARTS[1], STARTS[1] + 500_000
     d = lane.runs / "shop26cot_s1"
     rec = json.loads((lane.runs / "shop26cot_s1.gates/lane_done").read_text())
-    assert rec["files"] == {f: _sha(d / f) for f in ("manifest.json", "final.zip", f"ckpt/ppo_{m}_steps.zip",
-                                                     f"ckpt/ppo_{m}_steps.json", "shop_teacher.jsonl")}
+    assert rec["files"] == {f: _sha(d / f) for f in ("manifest.json", "artifacts.jsonl", "final.zip",
+                                                     f"ckpt/ppo_{m}_steps.zip", f"ckpt/ppo_{m}_steps.json",
+                                                     "shop_teacher.jsonl")}
     assert (rec["run"], rec["lineage"], rec["seed"], rec["start"]) == ("shop26cot", 1, 81, s)
     assert (rec["lane_steps"], rec["gate_every"], rec["waived"]) == (1_000_000, 250_000, [])
     assert {f"health_s1_{s + t}.pass" for t in (250_000, 500_000, 750_000)} <= set(rec["gates"])
@@ -412,6 +425,72 @@ def test_a_full_budget_copy_records_its_artifacts_and_is_admitted(lane, monkeypa
     shutil.copyfile(lane.runs / "shop26co_s1/final.zip", d / "final.zip")
     with pytest.raises(SystemExit, match="completion record"):
         _admit(lane, monkeypatch, "shop26cot")
+
+
+def test_sol_r3_f2_a_finalization_retry_refuses_substituted_weights(lane, monkeypatch):
+    """Sol code review r3 finding 2, its probe with the real lane and the stub trainer: a stop before lane_done (the
+    marker moved aside), the matched O copy's final.zip and +500k milestone copied into OT's folder, OT's manifest,
+    sidecar, teacher log and gate files left intact. The lane's `how=final` retry reused the gate files and wrote a new
+    completion record, which lane_copy and gate_models("took") then admitted. Now the retry compares the artifacts with
+    what the trainer recorded at each save and refuses (restart from the parent); a completion record forged over the
+    substituted files, as the retry wrote it before, is refused by lane_copy and both probe gates."""
+    import shop26_probe as pr
+    for run in ("shop26cp", "shop26co", "shop26cot"):
+        r = lane.run(run, 1)
+        assert r.returncode == 0, r.stderr + lane.lane_log(run)
+    d, o, m = lane.runs / "shop26cot_s1", lane.runs / "shop26co_s1", STARTS[1] + 500_000
+    g = lane.runs / "shop26cot_s1.gates"
+    done = json.loads((g / "lane_done").read_text())
+    shutil.move(str(g / "lane_done"), str(lane.runs / "lane_done.aside"))
+    for rel in ("final.zip", f"ckpt/ppo_{m}_steps.zip"):
+        shutil.copyfile(o / rel, d / rel)
+    r = lane.run("shop26cot", 1)
+    assert r.returncode != 0 and not (g / "lane_done").exists(), r.stderr + lane.lane_log("shop26cot")
+    assert "restart" in r.stderr and len(lane.trainer_calls()) == 3
+    forged = dict(done, files={**done["files"], **{rel: _sha(d / rel) for rel in ("final.zip", f"ckpt/ppo_{m}_steps.zip")}})
+    (g / "lane_done").write_text(json.dumps(forged, indent=1, sort_keys=True) + "\n")
+    with pytest.raises(SystemExit, match="trainer"):
+        _admit(lane, monkeypatch, "shop26cot")
+    for gate in ("took", "stayed"):
+        with pytest.raises(SystemExit, match="trainer"):
+            pr.gate_models(gate, "s1", lane.root)
+
+
+@pytest.mark.parametrize("case", ["untouched", "no artifact lines", "substituted"])
+def test_r3_f2_a_finalization_retry_completes_only_on_the_recorded_artifacts(lane, case):
+    """The positive control of finding 2: a stop before lane_done with nothing else touched finishes on the retry, with
+    the same completion record and no second training; with the trainer's artifact lines missing (no evidence) or a
+    file replaced, the retry refuses and the copy restarts from its parent."""
+    assert lane.run("shop26co", 1, **SMOKE).returncode == 0
+    d, g = lane.runs / "shop26co_s1", lane.runs / "shop26co_s1.gates"
+    done = (g / "lane_done").read_text()
+    (g / "lane_done").unlink()
+    if case == "no artifact lines":
+        (d / "artifacts.jsonl").unlink()
+    if case == "substituted":
+        (d / "final.zip").write_bytes((d / "final.zip").read_bytes() + b" ")
+    r = lane.run("shop26co", 1, **SMOKE)
+    assert len(lane.trainer_calls()) == 1
+    if case == "untouched":
+        assert r.returncode == 0 and (g / "lane_done").read_text() == done, r.stderr
+    else:
+        assert r.returncode == 1 and not (g / "lane_done").exists() and "restarts from its parent" in r.stderr
+
+
+@pytest.mark.parametrize("gate", ["untrunk", "health"])
+def test_sol_r3_f2_a_gate_pass_is_bound_to_the_artifact_it_checked(lane, gate):
+    """A gate pass left by an earlier attempt is reused only for the artifact it checked: a retry that finds the
+    milestone replaced after its pass refuses before any completion record."""
+    r = lane.run("shop26co", 2, **SMOKE)
+    assert r.returncode == 0, r.stderr
+    d, g, t = lane.runs / "shop26co_s2", lane.runs / "shop26co_s2.gates", STARTS[2] + 50_000
+    rec = json.loads((g / f"{gate}_s2_{t}.pass").read_text())
+    rel = f"ckpt/ppo_{t}_steps.{'zip' if gate == 'untrunk' else 'json'}"
+    assert rec == {"artifact": rel, "sha256": _sha(d / rel)}
+    (g / "lane_done").unlink()
+    (d / rel).write_bytes((d / rel).read_bytes() + b" ")
+    r = lane.run("shop26co", 2, **SMOKE)
+    assert r.returncode != 0 and not (g / "lane_done").exists() and "restart" in r.stderr
 
 
 @pytest.mark.parametrize("extra", [SMOKE, {"LANE_STEPS": 999_999, "GATE_EVERY": 1_000_001}])

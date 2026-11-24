@@ -268,9 +268,25 @@ MILESTONE = 50_000
 
 
 HEALTH_HISTORY = 12                  # updates kept in each milestone sidecar (shop03's update-health rule)
+ARTIFACT_LEDGER = "artifacts.jsonl"
 
 
-def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, layer=None):
+def record_artifact(run_dir: Path, rel: str, run: str) -> None:
+    """shop26 Stage C (Sol code review r3 finding 2): one line {"run", "file", "sha256"} appended to the run folder's
+    artifacts.jsonl, and flushed to disk, as soon as the trainer has written `rel` (a milestone zip, its sidecar,
+    final.zip, the teacher log). The lane and the evaluation admission (shop26_stage_c.lane_copy) check every artifact
+    they read against these lines, so a file put in the folder after its save is refused, also before lane_done."""
+    import hashlib
+    import os
+    line = json.dumps({"run": run, "file": rel, "sha256": hashlib.sha256((run_dir / rel).read_bytes()).hexdigest()},
+                      sort_keys=True)
+    with open(run_dir / ARTIFACT_LEDGER, "a") as f:
+        f.write(line + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, layer=None, ledger: str | None = None):
     """Checkpoints at the campaign's milestones anchor + k * every, named by the milestone, whatever the env count
     (a warm start's anchor is the start zip's counter, 1,001,472 for shop02). SB3's CheckpointCallback saves every
     floor(every / n_envs) calls, so with 3, 6 or 7 envs its names drift off the milestones (first Rust campaign, Sol code
@@ -280,7 +296,9 @@ def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, laye
     rollout starts (train() records them there; TensorBoard only gets them one rollout later). A recovery reloads the
     history of the checkpoint it resumes, so no update is lost at the boundary (Sol r2 finding 2). With a Spectral
     `layer` (shop04), its sidecar ppo_<milestone>_steps.layer.json (the nudge counters) is written after the zip and
-    before the .json, so every finished checkpoint has one (shop04 plan section 10 item 4)."""
+    before the .json, so every finished checkpoint has one (shop04 plan section 10 item 4). With `ledger` (the run
+    name; shop26 Stage C), the zip and the sidecar each enter the run folder's artifacts.jsonl once written
+    (`record_artifact`)."""
     from stable_baselines3.common.callbacks import BaseCallback
 
     class MilestoneCheckpoint(BaseCallback):
@@ -306,11 +324,27 @@ def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, laye
                 (save_dir / f"ppo_{self.next}_steps.json").write_text(
                     json.dumps({"milestone": self.next, "num_timesteps": self.num_timesteps, "anchor": anchor,
                                 "updates": self.history}))
+                if ledger is not None:
+                    for ext in ("zip", "json"):
+                        record_artifact(save_dir.parent, f"{save_dir.name}/ppo_{self.next}_steps.{ext}", ledger)
                 while self.next <= self.num_timesteps:
                     self.next += every
             return True
 
     return MilestoneCheckpoint()
+
+
+def save_final(model, out: Path, layer=None, ledger: str | None = None) -> None:
+    """final.zip (and a Spectral layer's sidecar beside it); with `ledger` (shop26 Stage C), final.zip and the teacher
+    log, which is complete once training ends, enter artifacts.jsonl (`record_artifact`)."""
+    model.save(str(out / "final"))
+    if layer is not None:
+        import spectral_layer as sl
+        sl.write_sidecar(layer, out / "final.zip")
+    if ledger is not None:
+        for rel in ("final.zip", "shop_teacher.jsonl"):
+            if (out / rel).is_file():
+                record_artifact(out, rel, ledger)
 
 
 def ckpt_to_prune(saves: list[int], complete: set[int], keep_latest: int, keep_every: int, anchor: int,
@@ -928,7 +962,8 @@ def main() -> None:
     if os.environ.get(DEAL_LOG_ENV):                         # shop19 smoke only: the deals played, beside the run
         callbacks.append(deal_log_callback(out / "deal_names.txt", int(os.environ[DEAL_LOG_ENV])))
     anchor = manifest.get("milestone_anchor")                # set by --init-from, kept through recoveries
-    callbacks.append(milestone_callback(out / "ckpt", anchor, layer=layer) if anchor is not None else
+    ledger = out.name if hasattr(args, "joker_layer") else None   # shop26 Stage C: artifacts.jsonl (record_artifact)
+    callbacks.append(milestone_callback(out / "ckpt", anchor, layer=layer, ledger=ledger) if anchor is not None else
                      CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))
     if getattr(args, "keep_ckpt", 0):                        # opt-in retention, after the save of the same step
         import re
@@ -942,10 +977,7 @@ def main() -> None:
     try:
         model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not start)
         dt = time.perf_counter() - t0
-        model.save(str(out / "final"))
-        if layer is not None:
-            import spectral_layer as sl
-            sl.write_sidecar(layer, out / "final.zip")
+        save_final(model, out, layer, ledger)
     finally:
         # ends the workers and their hand pools, also after a crash: non-daemon workers would
         # otherwise keep a crashed run alive with no progress (run08 review, A1)

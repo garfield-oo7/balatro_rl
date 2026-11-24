@@ -627,9 +627,9 @@ def test_stage_c_run_restart_and_record(tmp_path, monkeypatch, mf):
                             "--stage-c-manifest-sha256", sha2, "--record", "--record-from", str(out / "results.json")])
     assert not data_dir.exists()
     _main(monkeypatch, rec)
-    folder = data_dir / "shop_baseline" / f"{AGENT}+shopAO1C"
+    folder = data_dir / "shop26c/fixture/shop_baseline" / f"{AGENT}+shopAO1C"
     assert (folder / "c_opp.csv").exists() and (folder / "ao_firings.csv").exists()
-    assert (data_dir / "shop_baseline" / f"{AGENT}+shopAO1SC" / "s26_exits.csv").exists()
+    assert (data_dir / "shop26c/fixture/shop_baseline" / f"{AGENT}+shopAO1SC" / "s26_exits.csv").exists()
     import finalize_panel as fp                                           # close-out: finalize reads the pin
     assert "results.json" in fp.finalize(out)
     _main(monkeypatch, [*argv, "--record", "--record-from", str(out / "results.json.gz"), "--overwrite"])
