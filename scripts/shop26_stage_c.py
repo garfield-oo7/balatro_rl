@@ -17,8 +17,10 @@ The blinds clock is the RunWrapper's `_blinds` (blinds completed; it equals the 
   snapshot dicts as JSON), the copier's target on the actual order and under an immediate AO1 exit.
 - `c_removed`: every copier that leaves the board: `how` "sold" (the step was its SellJoker) or "forced" (any other
   step), blinds completed, and whether the game ended on that step.
-- `c_entries`: every SelectBlind with a copier held: the copier's target on the order carried into the blind (`live`:
-  a target in `joker_order_rule.COMPAT`) and on the order right after the select (`after_*`, which a boss may shuffle).
+- `c_entries`: every SelectBlind that enters the blind, one row per copier on the board right after the select (the
+  order the blind is played with; a boss such as Amber Acorn may shuffle it): the copier's target on that order
+  (`live`: a target in `joker_order_rule.COMPAT`) and `face_down`; beside it, as a diagnostic, its target on the order
+  carried into the select (`pre_*`). The (games) and (kept) lines count these rows (Sol code review r1 finding 1).
 - `c_shop`: at every shop decision with a copier held, before any rule acts: the current target and the target under
   an immediate AO1 exit (`ao1_reason` "hidden" when a joker is face down, where AO1 would refuse).
 - `c_opp`: per deal, the first shop decision (Antes 1-8) where a Blueprint offer passes plan 3.3's eligibility test
@@ -65,7 +67,7 @@ SALE_COLUMNS = ("seed", "step", "visit", "phase", "ante", "blinds_done", "key", 
                 "ao1_live", "ao1_reason", "board")
 REMOVED_COLUMNS = ("seed", "step", "phase", "ante", "blinds_done", "key", "sid", "how", "action_type", "final")
 ENTRY_COLUMNS = ("seed", "step", "ante", "blind", "blinds_done", "key", "sid", "board_sids", "target_sid", "target_key",
-                 "live", "after_sids", "after_target_sid", "after_target_key", "after_live", "after_face_down")
+                 "live", "face_down", "pre_sids", "pre_target_sid", "pre_target_key", "pre_live")
 SHOP_COLUMNS = ("seed", "step", "visit", "ante", "blinds_done", "key", "sid", "board_sids", "target_sid", "target_key",
                 "live", "ao1_sids", "ao1_target_sid", "ao1_target_key", "ao1_live", "ao1_reason")
 OPP_COLUMNS = ("seed", "step", "visit", "ante", "blinds_done", "dollars", "sid", "slot", "cost", "path", "sales",
@@ -202,7 +204,7 @@ class GameC:
         held = _held(rw.cache.game)
         t = None if fa is None else int(fa.action_type)
         self._pre = {"seed": seed, "step": step, "visit": visit, "phase": phase, "held": held, "action_type": t,
-                     "blinds": int(rw._blinds), "ante": int(rw._ante()), "sold": None, "entries": []}   # noqa: SLF001
+                     "blinds": int(rw._blinds), "ante": int(rw._ante()), "sold": None, "select": None}  # noqa: SLF001
         if t == SELL_JOKER and fa.entity_target is not None and fa.entity_target < len(held) \
                 and held[fa.entity_target][1] in jor.COPIERS:
             import rust_scripted_shop as rss
@@ -218,17 +220,14 @@ class GameC:
                 "board_keys": " ".join(keys), **copier_fields(d, sid),
                 "board": json.dumps(copy.deepcopy(d["areas"]["jokers"]), sort_keys=True, default=str)})
             assert rss.isolation_state(rw) == iso, f"shop26 Stage C sale snapshot changed the game (seed {seed})"
-        if t == SELECT_BLIND and any(k in jor.COPIERS for _, k in held):
-            import rust_shop_state as rs3
+        if t == SELECT_BLIND and any(k in jor.COPIERS for _, k in held):   # the entry is read after the select
+            import rust_shop_state as rs3            # (after_step); the order carried into it is kept as a diagnostic
             d = rs3.snapshot_of(rw.cache).d
             keys, sids = board_of(d)
-            for sid, key in held:
-                if key in jor.COPIERS:
-                    self._pre["entries"].append({
-                        "seed": seed, "step": step, "ante": int(d["round_resets"]["ante"]),
-                        "blind": str(d["game"].get("blind_on_deck", "")), "blinds_done": int(rw._blinds),   # noqa: SLF001
-                        "key": key, "sid": sid, "board_sids": " ".join(map(str, sids)),
-                        **_target_fields(keys, sids, sid)})
+            self._pre["select"] = {"ante": int(d["round_resets"]["ante"]), "blind": str(d["game"].get("blind_on_deck", "")),
+                                   "pre_sids": " ".join(map(str, sids)),
+                                   "pre": {sid: _target_fields(keys, sids, sid, "pre_")
+                                           for sid, key in zip(sids, keys) if key in jor.COPIERS}}
 
     def after_step(self, rw, done: bool) -> None:
         pre, self._pre = self._pre, None
@@ -256,15 +255,19 @@ class GameC:
                     "seed": pre["seed"], "step": pre["step"], "phase": pre["phase"], "ante": ante,
                     "blinds_done": pre["blinds"], "key": key, "sid": sid,
                     "how": "sold" if pre["sold"] == sid else "forced", "action_type": t, "final": int(bool(done))})
-        if pre["entries"]:
-            import rust_shop_state as rs3
+        sel = pre.get("select")
+        if sel is not None and not done and rw._phase() != "blind_select":                    # noqa: SLF001
+            import rust_shop_state as rs3            # the blind was entered: the board it is played with
             d = rs3.snapshot_of(rw.cache).d
             keys, sids = board_of(d)
             down = int(any(c.get("facing") == "back" for c in d["areas"]["jokers"]))
-            for e in pre["entries"]:
-                e.update(after_sids=" ".join(map(str, sids)), after_face_down=down,
-                         **_target_fields(keys, sids, e["sid"], "after_"))
-                self.streams["c_entries"].append(e)
+            for sid, key in zip(sids, keys):
+                if key in jor.COPIERS:
+                    self.streams["c_entries"].append({
+                        "seed": pre["seed"], "step": pre["step"], "ante": sel["ante"], "blind": sel["blind"],
+                        "blinds_done": pre["blinds"], "key": key, "sid": sid, "board_sids": " ".join(map(str, sids)),
+                        **_target_fields(keys, sids, sid), "face_down": down, "pre_sids": sel["pre_sids"],
+                        **sel["pre"].get(sid, {"pre_target_sid": "-", "pre_target_key": "-", "pre_live": "-"})})
         o = self.opp
         if o is not None and not o["fate"]:
             shelf = {int(c.sort_id) for c in game.shop_jokers}

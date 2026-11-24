@@ -258,6 +258,49 @@ def test_held_blueprint_targets_entry_and_ao1_at_ante_1(mf, shop0):
     assert not [o for o in row["c_opp"] if o["step"] == 0]                       # nothing on the first shelf
 
 
+ACORN_DEAL = 989005          # fixture block: Amber Acorn moves the Blueprint to the right edge at SelectBlind (asserted)
+
+
+@pytest.fixture(scope="module")
+def acorn0(mf):
+    """Deal 989005's first blind select with Amber Acorn forced as the blind on deck and Blueprint, Joker, Cavendish
+    added in that order (the setup of tests/test_shop09_transitions.py's Amber Acorn case)."""
+    from balatro_wrappers import run_wrapper_of
+    from evaluate import make_env
+    _, flags = mf
+    env = make_env(**flags)
+    rw = run_wrapper_of(env)
+    env.reset(seed=ACORN_DEAL)
+    g = rw.env.live_game._g                                                                 # noqa: SLF001
+    g.apply_setup(json.dumps({"op": "force_boss", "key": "bl_final_acorn"}))
+    for k in (jor.BLUEPRINT, "j_joker", "j_cavendish"):
+        g.debug_add(k, None, None, None)
+    rw.cache.invalidate()
+    return copy.deepcopy(rs3.snapshot_of(rw.cache).d), s26.rebuild_state(rw)
+
+
+def plan_select(rw, table, m, memo):
+    """Select the blind on deck at the first blind-select decision; the model plays the rest."""
+    if memo.get("done") or rw._phase() != "blind_select":                                  # noqa: SLF001
+        return None
+    memo["done"] = 1
+    return next(k for k, fa in enumerate(table) if int(fa.action_type) == 2 and m[k])
+
+
+def test_live_entry_is_read_on_the_board_the_blind_is_played_with(mf, acorn0):
+    """Sol code review r1 finding 1: Amber Acorn shuffles the jokers at SelectBlind. Before the select the Blueprint
+    copies Joker; after it the Blueprint sits at the right edge and copies nothing. The entry (and the (games) and
+    (kept) counts) read the board after the select; the pre-select order stays as a diagnostic."""
+    row, _ = _game(mf, acorn0, "AO1C", plan_select)
+    e = row["c_entries"][0]
+    assert (e["step"], e["blind"], e["key"]) == (0, "Boss", jor.BLUEPRINT)
+    assert e["live"] == 0 and e["target_sid"] == "-" and e["board_sids"].split()[-1] == str(e["sid"])
+    assert (e["pre_live"], e["pre_target_key"], e["pre_sids"].split()[0]) == (1, "j_joker", str(e["sid"]))
+    assert e["face_down"] == 1
+    ent = [x for x in row["c_entries"] if x["key"] == jor.BLUEPRINT]
+    assert row["c_bp_entries"] == len(ent) and row["c_bp_live_entries"] == sum(int(x["live"]) for x in ent)
+
+
 def test_offer_lost_at_exit_and_on_reroll(mf, shop0):
     start = (_state(shop0[0], ["j_joker"], "j_blueprint"), shop0[1])
     row, _ = _game(mf, start, "AO1C", plan_exit)
