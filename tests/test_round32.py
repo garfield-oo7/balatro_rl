@@ -139,7 +139,7 @@ def fixture_snap(dollars: int = 60, spec=FULL):
     return snap
 
 
-def play(snap, cap=None, arm: str = "RRAO", seed: int = 797001):
+def play(snap, cap=None, arm: str = "RRAO", seed: int = 797001, prefs: dict | None = None):
     import test_rs_support as S
     import test_shop06_af as t6
     from balatro_wrappers import RunWrapper, make_base_env
@@ -149,7 +149,7 @@ def play(snap, cap=None, arm: str = "RRAO", seed: int = 797001):
     rss.check_deal = lambda *a, **k: None                      # a fixture state, never a listed deal
     rss.round32_admission = lambda: {"route": "S"}             # route S's live event steps
     try:
-        row = rss.play_seed(t6.Install(rw, snap, S), t6.PrefModel(rw), rss.ShopController(arm), seed, ev,
+        row = rss.play_seed(t6.Install(rw, snap, S), t6.PrefModel(rw, extra=prefs), rss.ShopController(arm), seed, ev,
                             trace=trace, capture=cap, reset_hash=rh)
     finally:
         rss.check_deal, rss.round32_admission = saved
@@ -164,11 +164,14 @@ def untimed(v):
     return v
 
 
+ANCHOR = {1: {"visit": "1", "step": "0", "firing_stop": "swap", "rerolls": "4"}}
+
+
 @pytest.fixture(scope="module")
 def game():
     snap = fixture_snap()
     off = play(snap)
-    cap = rc.Capture(1, 797001, anchors={1: {"visit": "1", "step": "0", "firing_stop": "swap"}})
+    cap = rc.Capture(1, 797001, anchors=ANCHOR)
     on = play(snap, cap)
     return {"off": off, "on": on, "out": cap.finish()}
 
@@ -505,7 +508,7 @@ def test_scripted_exclusions_are_recorded_apart_from_the_masks(game):
 def test_parts_are_byte_reproducible(game, tmp_path):
     """Should-fix 1 and point 19: a second capture of the same game writes the same bytes for every part (a fixed gzip
     timestamp; no R evaluation timing in the records)."""
-    cap = rc.Capture(1, 797001, anchors={1: {"visit": "1", "step": "0", "firing_stop": "swap"}})
+    cap = rc.Capture(1, 797001, anchors=ANCHOR)
     play(fixture_snap(), cap)
     a = rc.write_parts(tmp_path / "a", "shop13c_s1+ov2", 797001, game["out"])
     b = rc.write_parts(tmp_path / "b", "shop13c_s1+ov2", 797001, cap.finish())
@@ -668,34 +671,54 @@ def test_interest_fields(game):
 
 
 # ------------------------------------------------------------------------------------------------ the checker
-ANCHOR = {1: {"visit": "1", "step": "0", "firing_stop": "swap", "rerolls": "4"}}
-
-
-def blinds_of(rows) -> list[dict]:
+def blinds_of(rows, cashouts) -> list[dict]:
     """A blinds stream for the fixture game (the fixture installs an Ante 5 shop, so the panel's blind recorder has no
-    archived stream): each next blind is entered on the step after the last row keyed to it."""
+    archived stream): each next blind is entered on the step after the last row keyed to it, and is beaten at the next
+    CashOut's step (its end step), else lost."""
     last: dict[int, dict] = {}
     for r in rows:
         last[r["next_blind"]] = r
     out = []
     for nb, r in sorted(last.items()):
         a, slot = r["next_cell"][1:].split("_")
-        out.append({"blind_no": nb, "ante": int(a), "slot": slot, "entry_step": r["step"] + 1})
+        entry = r["step"] + 1
+        cash = next((c["step"] for c in cashouts if c["step"] > entry), None)
+        out.append({"blind_no": nb, "ante": int(a), "slot": slot, "entry_step": entry,
+                    **({"outcome": "beaten", "end_step": cash} if cash is not None else {"outcome": "lost"})})
     return out
+
+
+def as_line(on: dict, out: dict, base) -> dict:
+    """A fixture game as a Round 32 line (its archive streams emulated: `blinds_of`) with its capture parts on disk."""
+    parts = rc.write_parts(base, "shop13c_s1+ov2", 797001, out)
+    row = dict(on["row"])
+    return {"row": row, "events": on["events"], "trace": on["trace"], "reset_hash": on["reset_hash"],
+            "rr_log": row["rr_log"], "ao_log": row["ao_log"], "round32": {"capture": True, "parts": parts},
+            "blinds": blinds_of(out["records"]["decisions"], out["records"]["cashouts"])}
 
 
 @pytest.fixture(scope="module")
 def checked(game, tmp_path_factory):
     """The fixture game as a Round 32 line plus its capture parts on disk."""
-    on = game["on"]
     base = tmp_path_factory.mktemp("cap")
-    parts = rc.write_parts(base, "shop13c_s1+ov2", 797001, game["out"])
-    row = dict(on["row"])
-    g = {"row": row, "events": on["events"], "trace": on["trace"], "reset_hash": on["reset_hash"],
-         "rr_log": row["rr_log"], "ao_log": row["ao_log"], "round32": {"capture": True, "parts": parts},
-         "blinds": blinds_of(game["out"]["records"]["decisions"])}
+    g = as_line(game["on"], game["out"], base)
     import round32_check as C
     return C, g, base
+
+
+@pytest.fixture(scope="module")
+def pack_game(tmp_path_factory):
+    """A second fixture game that opens a Spectral and two Arcana packs (8-card dealt hands): the fixture shop plus an
+    Arcana pack, the preference model opening packs and picking their cards."""
+    import test_rs_support as S
+    g0 = S.game_from_snap(copy.deepcopy(fixture_snap()))
+    g0.debug_add("p_arcana_normal_1")
+    cap = rc.Capture(1, 797001, anchors={})
+    on = play(g0.to_dict(), cap, prefs={rc.OPEN: 4.0, rc.PICK: 1.5})
+    out = cap.finish()
+    base = tmp_path_factory.mktemp("pack")
+    import round32_check as C
+    return C, as_line(on, out, base), base
 
 
 def test_coverage_passes_on_the_fixture_game(checked):
@@ -790,6 +813,155 @@ def test_coverage_catches_each_planted_defect(checked, fields, edit):
     C, g, base = checked
     got = _broken(C, g, base, edit)
     assert set(fields) <= set(got), got
+
+
+def _r2_dealt_rank(g, c):
+    row = next(r for r in c["records"]["decisions"] if (r.get("pack") or {}).get("dealt_hand"))
+    card = row["pack"]["dealt_hand"][0]
+    card["rank"] = "King" if card["rank"] != "King" else "Ace"
+
+
+def _r2_visit(g, c):
+    next(r for r in c["records"]["decisions"] if r["kind"] == "a" and
+         (r["proposal"] or {}).get("type") == rc.NEXT_ROUND)["visit"] = 987654
+
+
+def _r2_helper_both_copies(g, c):
+    f = next(f for f in c["records"]["rr_firings"] if f["helpers"])
+    f["helpers"][0]["entity_sid"] = 999999
+    for x in c["fixtures"]:
+        if x["firing"] == f["key"]:
+            x["helper_trace"][0]["entity_sid"] = 999999
+
+
+def _r2_erased_cashouts(g, c):
+    c["records"]["cashouts"] = []
+    for r in c["records"]["decisions"]:
+        r["interest_next_cashout"] = "unavailable"
+
+
+def _r2_no_rerolls(g, c):
+    c["records"]["executed"] = [x for x in c["records"]["executed"] if x["type"] != rc.REROLL]
+
+
+@pytest.mark.parametrize("which,fields,edit", [
+    ("pack", ("packs",), _r2_dealt_rank),                    # a dealt card's rank changed, its sort_id intact
+    ("game", ("decisions",), _r2_visit),                     # an exit row's visit
+    ("game", ("firings", "fixtures"), _r2_helper_both_copies),   # a helper's identity in the firing and the fixture
+    ("game", ("values",), _r2_erased_cashouts),              # every CashOut erased with the row values
+    ("game", ("reconcile",), _r2_no_rerolls),                # the executed rerolls deleted
+])
+def test_code_review_r2_probes_fail_their_field(request, which, fields, edit):
+    """Code review r2 B3: the review's probes, each passing coverage at ad3b532b2, now fail the field they alter."""
+    C, g, base = request.getfixturevalue("checked" if which == "game" else "pack_game")
+    cap = copy.deepcopy(C.load_capture(g, base))
+    gg = copy.deepcopy(g)
+    edit(gg, cap)
+    got = {f for f, v in C.coverage_failures((1, 797001), gg, cap, anchors=ANCHOR if which == "game" else {}).items()
+           if v}
+    assert set(fields) <= got, got
+
+
+def _leaves(v, path=()):
+    if isinstance(v, dict):
+        if not v:
+            yield path
+        for k, x in v.items():
+            yield from _leaves(x, path + (k,))
+    elif isinstance(v, list):
+        if not v:
+            yield path
+        for i, x in enumerate(v):
+            yield from _leaves(x, path + (i,))
+    else:
+        yield path
+
+
+def _get(v, path):
+    for k in path:
+        v = v[k]
+    return v
+
+
+def _mutated(x):
+    if isinstance(x, bool):
+        return not x
+    if isinstance(x, (int, float)):
+        return x + 1
+    if isinstance(x, str):
+        return x + "~"
+    if x is None:
+        return "x"
+    if isinstance(x, list):
+        return x + [0]
+    return {**x, "x": 0}
+
+
+# R pair statistics the archive holds no per-pair evidence for (fix report C, an open point): a change to one of these
+# alone is not detected. Every other leaf of every record family is.
+UNCHECKED = {("r_pairs", k) for k in ("a", "status", "mean_old", "mean_new", "wins", "r", "lb")}
+
+
+@pytest.mark.parametrize("which", ["game", "pack"])
+def test_every_leaf_of_every_record_family_is_compared(request, which):
+    """Code review r2 B3 (whole records, not chosen fields): change any one leaf of any captured record, or drop or
+    repeat any record, and the field that owns it fails. The expected records are rebuilt once (they read only the
+    archive streams and the verified states, never a captured record) and each mutated copy is compared with them."""
+    C, g, base = request.getfixturevalue("checked" if which == "game" else "pack_game")
+    cap = C.load_capture(g, base)
+    G = C._Game((1, 797001), g, cap, ANCHOR if which == "game" else {})  # noqa: SLF001
+    X = C._rebuild(G)  # noqa: SLF001
+    clean = {f: [] for f in C.COVERAGE_FIELDS}
+    C._compare(G, X, clean)  # noqa: SLF001
+    assert not any(clean.values()), clean
+    missed, n = [], 0
+
+    def fails(rec, fixtures=None) -> set:
+        c2 = {**cap, "records": rec, "fixtures": cap.get("fixtures") if fixtures is None else fixtures}
+        G2 = C._Game((1, 797001), g, c2, G.anchors)  # noqa: SLF001
+        out = {f: [] for f in C.COVERAGE_FIELDS}
+        C._compare(G2, X, out)  # noqa: SLF001
+        return {f for f, v in out.items() if v}
+    rec = cap["records"]
+    for fam in ("decisions", *C.FAMILY_OWNERS):
+        items = rec[fam]
+        for path in _leaves(items):
+            if which == "pack" and fam != "decisions":
+                break
+            if fam == "r_pairs" and (fam, path[1]) in UNCHECKED:
+                continue
+            r2 = copy.deepcopy(rec)
+            parent = _get(r2[fam], path[:-1]) if path else None
+            if not path:
+                continue
+            parent[path[-1]] = _mutated(parent[path[-1]])
+            owner = C.ROW_OWNERS.get(path[1], ("decisions",)) if fam == "decisions" else C.FAMILY_OWNERS[fam]
+            n += 1
+            if not set(owner) <= fails(r2):
+                missed.append((fam, path))
+        for i in range(len(items)):
+            for how in ("drop", "repeat"):
+                r2 = copy.deepcopy(rec)
+                r2[fam] = items[:i] + items[i + 1:] if how == "drop" else items[:i + 1] + items[i:]
+                n += 1
+                owner = ("decisions",) if fam == "decisions" else C.FAMILY_OWNERS[fam]
+                if not set(owner) <= fails(r2):
+                    missed.append((fam, how, i))
+    for path in _leaves(cap.get("fixtures") or []):
+        if not path:
+            continue
+        fx = copy.deepcopy(cap["fixtures"])
+        parent = _get(fx, path[:-1])
+        parent[path[-1]] = _mutated(parent[path[-1]])
+        n += 1
+        if "fixtures" not in fails(rec, fx):
+            missed.append(("fixtures", path))
+    for key in ("x", "schema"):
+        r2 = {**copy.deepcopy(rec), key: "~"}
+        n += 1
+        if "decisions" not in fails(r2):
+            missed.append(("records", key))
+    assert n > 500 and not missed, missed[:10]
 
 
 @pytest.mark.parametrize("edit", [

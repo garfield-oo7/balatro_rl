@@ -231,18 +231,23 @@ class _Game:
 
 def coverage_failures(key: tuple[int, int], g: dict, cap: dict | None,
                       anchors: dict[int, dict] | None = None) -> dict[str, list[str]]:
-    """Plan 5(c) per field. `anchors`: this game's rr78_replay20 rows by visit (default: from the pinned list). Never
-    raises: missing or malformed capture data is a failure of the fields it blocks (code review r1 B3), and the game
-    keeps its weight."""
+    """Plan 5(c) per field (code review r2 B3). Every capture record family is rebuilt independently from the
+    archive-checked line (trace, shop and pack events, blinds, the interest series, rr_log, ao_log) and the
+    boundary-verified states (each artifact record whose reassembled engine hash is its pre-action boundary hash, and
+    the engine replayed through the trace from such a state where no row was captured), then compared whole with the
+    captured records: duplicates, omissions and any changed or unknown key fail. Each record key has a named owning
+    field (`ROW_OWNERS`, `FAMILY_OWNERS`). `anchors`: this game's rr78_replay20 rows by visit (default: from the
+    pinned list; a pinned-list refusal propagates as SystemExit, never a field failure). Never raises otherwise: missing
+    or malformed capture data fails the fields it blocks, and the game keeps its weight."""
     lab = f"copy {key[0]} deal {key[1]}"
     out: dict[str, list[str]] = {f: [] for f in COVERAGE_FIELDS}
     if cap is None:
         for f in COVERAGE_FIELDS:
             out[f].append(f"{lab}: no capture parts")
         return out
+    if anchors is None:
+        anchors = rc.anchors_for(*key)                   # a pin refusal is run level (fix A point 15)
     try:
-        if anchors is None:
-            anchors = rc.anchors_for(*key)
         G = _Game(key, g, cap, anchors)
         if not isinstance(G.rows, list):
             raise TypeError("the records part has no decision rows")
@@ -250,11 +255,27 @@ def coverage_failures(key: tuple[int, int], g: dict, cap: dict | None,
         for f in COVERAGE_FIELDS:
             out[f].append(f"{lab}: capture unreadable ({type(e).__name__}: {e})"[:500])
         return out
-    for f in COVERAGE_FIELDS:
+    for f, check in (("hidden", _hidden), ("boundary", _boundary)):
         try:
-            CHECKS[f](G, out[f])
-        except Exception as e:  # noqa: BLE001 (malformed or missing data blocks the field; it never raises)
+            check(G, out[f])
+        except Exception as e:  # noqa: BLE001
             out[f].append(f"{lab}: {f}: malformed or missing capture data ({type(e).__name__}: {e})"[:500])
+    try:
+        exp = _rebuild(G)
+    except Exception as e:  # noqa: BLE001 (archive evidence the rebuild cannot read blocks every rebuilt field)
+        for f in REBUILT_FIELDS:
+            out[f].append(f"{lab}: the expected records cannot be rebuilt ({type(e).__name__}: {e})"[:500])
+        return out
+    try:
+        _compare(G, exp, out)
+    except Exception as e:  # noqa: BLE001
+        for f in REBUILT_FIELDS:
+            out[f].append(f"{lab}: the records cannot be compared ({type(e).__name__}: {e})"[:500])
+    for f in out:                                         # one message per distinct failure, at most 20 per field
+        seen: dict[str, None] = {}
+        for x in out[f]:
+            seen.setdefault(x[:500], None)
+        out[f] = list(seen)[:20]
     return out
 
 
@@ -266,226 +287,495 @@ def _int(x) -> bool:
     return isinstance(x, int) and not isinstance(x, bool)
 
 
-def _decisions(G: _Game, bad: list) -> None:
-    lab, rows = G.lab, G.rows
-    by = collections.defaultdict(list)
-    n_pub, n_hid = len(G.pub["records"]), len(G.hid["records"])
-    if not (len(rows) == n_pub == n_hid):
-        bad.append(f"{lab}: {len(rows)} decision rows, {n_pub} public and {n_hid} hidden artifact records")
-    keys = set()
-    for i, r in enumerate(rows):
-        by[(r["step"], r["kind"])].append(r)
-        k = (r["step"], r["order"])
-        if r.get("row") != i or k in keys:
-            bad.append(f"{lab}: row {i} is out of order or duplicates (step {r['step']}, order {r['order']})")
-        keys.add(k)
-        ref = r.get("public_ref")
-        if not _int(ref) or not 0 <= ref < n_pub or ref >= n_hid:
-            bad.append(f"{lab}: row {r['row']} has no public artifact reference")
-            continue
-        prec, hrec = G.pub["records"][ref], G.hid["records"][ref]
-        want = [r["copy"], r["deal"], r["step"], r["order"], r["kind"]]
-        if prec.get("key") != want or hrec.get("key") != want or [r["copy"], r["deal"]] != list(G.key) or \
-                rc.public_sha(prec["parts"]) != r.get("public_sha256"):
-            bad.append(f"{lab}: row {r['row']} public reference or hash does not match its artifact record")
-        res = r.get("resolved")
-        if res is None:
-            bad.append(f"{lab}: row {r['row']} has no resolved action")
-            continue
-        table = r.get("table") or []
-        for what, d in (("resolved", res), ("proposal", r.get("proposal"))):
-            if d is None:
-                continue
-            j = d.get("index")
-            if not _int(j) or not 0 <= j < len(table) or table[j] != [d.get("type"), d.get("entity"), d.get("cards")]:
-                bad.append(f"{lab}: row {r['row']} {what} descriptor is not its table entry")
-        if G.tidx.get(r["step"]) != res.get("index"):
-            bad.append(f"{lab}: row {r['row']} resolved index {res.get('index')} is not the trace's at step "
-                       f"{r['step']}")
-    for e in G.events:
-        if not r29.is_int(e.get("step")):
-            bad.append(f"{lab}: a shop or pack event without its step")
-            continue
-        s = e["step"]
-        if e.get("rule") == "" and e.get("action") != "NextRound" and not by.get((s, "a")):
-            bad.append(f"{lab}: network {e['action']} at step {s} has no kind a row")
-        if e.get("rule") == "" and e.get("action") == "NextRound" and not by.get((s, "c")):
-            bad.append(f"{lab}: NextRound at step {s} has no kind c row")
-        if e.get("rule") == "RR" and e.get("action") == "Reroll" and not by.get((s + 1, "b")):
-            bad.append(f"{lab}: RR78 reroll at step {s} has no kind b row")
-        hit = by.get((s, "a")) or by.get((s, "b")) or by.get((s, "c")) or []
-        if hit and NAMES.get(e.get("action")) is not None:
-            res = hit[-1].get("resolved") or {}
-            if res.get("type") != NAMES[e["action"]] or (res.get("entity_key") and e.get("key") and
-                                                         res["entity_key"] != e["key"]):
-                bad.append(f"{lab}: the action at step {s} is not its event's {e['action']} {e.get('key', '')}")
-    exits = sorted(e["step"] for e in G.events if e.get("rule") == "" and e.get("action") == "NextRound")
-    props = [r for r in rows if r["kind"] == "a" and (r.get("proposal") or {}).get("type") == rc.NEXT_ROUND]
-    if len(props) != len(exits):
-        bad.append(f"{lab}: {len(props)} exit proposals for {len(exits)} network exits")
-    ao_by_visit = {int(a["visit"]): int(a.get("swaps", 0)) for a in G.g.get("ao_log", [])}
-    for p, x in zip(props, exits):
-        helpers = [e for e in G.events if p["step"] <= e["step"] < x]
-        if any(e.get("rule") == "" for e in helpers):
-            bad.append(f"{lab}: a network action between the exit proposal at {p['step']} and NextRound at {x}")
-        if len(helpers) + ao_by_visit.get(int(p["visit"] or -1), 0) != x - p["step"]:
-            bad.append(f"{lab}: the steps between the exit proposal at {p['step']} and NextRound at {x} are not RR78 "
-                       f"and AO helper steps")
-    for r in rows:
-        if r["kind"] == "b" and (r.get("rr_firing") is None or r.get("rr_next") is None):
-            bad.append(f"{lab}: kind b row {r['row']} without its firing key or next decision")
+# The owning field of every decision-row key (code review r2 B3): a row is compared whole, and a difference in a key
+# fails each field named for it. A key not named here (an unknown key) fails `decisions`.
+ROW_OWNERS: dict[str, tuple[str, ...]] = {
+    **{k: ("decisions",) for k in ("copy", "deal", "row", "kind", "phase", "visit", "step", "order", "public_ref",
+                                   "public_sha256")},
+    "proposal": ("decisions", "offer_ids"), "resolved": ("decisions", "offer_ids"),
+    "shelf": ("shelves", "offer_ids"), "pack": ("packs", "offer_ids"),
+    **{k: ("masks",) for k in ("targeting", "table", "base_mask", "wrapper_mask", "net_mask", "masks")},
+    **{k: ("firings",) for k in ("scripted_exclusions", "rr_firing", "rr_k", "rr_next")},
+    **{k: ("values",) for k in ("ante", "blind_on_deck", "blinds_beaten", "dollars", "interest_cap", "interest_amount",
+                                "interest_now", "interest_next_cashout", "reroll_cost", "free_rerolls", "joker_slots",
+                                "jokers_held", "consumable_slots", "consumables_held", "joker_sale_values",
+                                "consumable_sale_values", "board", "consumables", "next_blind", "next_cell")},
+    "public_schema_failures": ("hidden",),
+}
+# The owning field of every other record family, compared whole.
+FAMILY_OWNERS = {"shelves": ("shelves",), "executed": ("reconcile",), "offers": ("reconcile",),
+                 "cashouts": ("values",), "rr_firings": ("firings",), "r_pairs": ("firings",),
+                 "ao_firings": ("decisions",)}
+RECORDS_KEYS = ("schema", "copy", "deal", "decisions", *FAMILY_OWNERS)
+REBUILT_FIELDS = tuple(f for f in COVERAGE_FIELDS if f not in ("hidden", "boundary"))
+# The frozen payload of an R evaluation (the scalar fields of `q_fired.evals[k].row`), each equal to its rr_log row.
+EVAL_PAYLOAD_KEYS = ("a", "ante", "best_passes", "blinds_done", "buy_action", "buy_hash", "buy_key", "buy_sid",
+                     "buy_slot", "cost", "current_attempt", "current_fail", "degenerate", "dollars", "events_before",
+                     "hash_before", "inel_class", "inel_neg_capacity", "inel_reserve", "inel_stone",
+                     "inel_unaffordable", "lb", "mean_new", "mean_old", "n_jokers", "n_offers", "outcome",
+                     "pairs_legal", "passing", "preflight_attempts", "preflight_fail", "preflight_ok", "r",
+                     "sale_action", "sale_hash", "scorer_fail", "seed", "sell_index", "sell_key", "sell_sid",
+                     "sell_value", "slots", "step", "visit", "wins")
+R_PAIR_KEYS = ("firing", "k", *rc.R_PAIR_FIELDS)
+RR_LABELS = ("RR", "RAO")                               # rao.RR_LABEL (rerolls), rao.RULE_LABEL (trades)
+IDLE_TYPES = frozenset({15, 16, 17, 18, 19, 20})        # balatro_wrappers.IDLE_ACTION_TYPES
+CARD_SELECT = frozenset({0, 1})                         # balatro_wrappers.CARD_SELECT_TYPES
+_ENV: list = []
 
 
-def _offer_ids(G: _Game, bad: list) -> None:
-    lab = G.lab
-    for r in G.rows:
-        st = G.state(r)
-        if st is None:
-            bad.append(f"{lab}: row {r['row']} has no public state to resolve its offers")
-            continue
-        for o in r["shelf"]:
-            area = st.get(f"areas/{o['area']}") or []
-            if o["slot"] >= len(area) or int(area[o["slot"]]["sort_id"]) != o["sort_id"]:
-                bad.append(f"{lab}: row {r['row']} offer {o['sort_id']} does not resolve to {o['area']}[{o['slot']}]")
-        for what in ("resolved", "proposal"):
-            res = r.get(what) or {}
-            t, e = res.get("type"), res.get("entity")
-            area = rc.ENTITY_AREA.get(t)
-            if area is not None and e is not None:
-                cards = st.get(f"areas/{area}") or []
-                if e >= len(cards) or int(cards[e]["sort_id"]) != res.get("entity_sid"):
-                    bad.append(f"{lab}: row {r['row']} {what} entity {e} is not sort_id {res.get('entity_sid')}")
-            if res.get("cards") is not None:
-                hand = st.get("areas/hand") or []
-                want = [int(hand[i]["sort_id"]) if i < len(hand) else None for i in res["cards"]]
-                if res.get("card_sids") != want:
-                    bad.append(f"{lab}: row {r['row']} {what} cards do not resolve to their sort_ids")
+def _table_env():
+    """One CompatGymEnv for offline tables (`compat_env.table_for_game`), made as the play loop's base env is."""
+    if not _ENV:
+        import compat_env as ce
+        from balatro_wrappers import make_base_env
+        e = make_base_env()
+        while not isinstance(e, ce.CompatGymEnv):
+            e = e.env
+        _ENV.append(e)
+    return _ENV[0]
 
 
-def _shelves(G: _Game, bad: list) -> None:
-    lab, rec = G.lab, G.rec
-    sh = collections.defaultdict(set)
-    rows = {r["row"]: r for r in G.rows}
-    for s in rec["shelves"]:
-        sh[s["reason"]].add(s["step"])
-        r = rows.get(s.get("row"))
-        st = None if r is None else G.state(r)
-        if r is None or st is None or (s["step"], s["order"], s["kind"]) != (r["step"], r["order"], r["kind"]):
-            bad.append(f"{lab}: shelf row at step {s.get('step')} names no decision row with its state")
-            continue
-        actual = rc.shelf_of({"areas": {a.split("/")[1]: st.get(a) or [] for a in
-                                        ("areas/shop_jokers", "areas/shop_booster", "areas/shop_vouchers")}})
-        if s["offers"] != actual or r["shelf"] != actual or s["dollars"] != r["dollars"]:
-            bad.append(f"{lab}: the {s['reason']} shelf at step {s['step']} is not the shelf of its state")
-    n_visits = int(G.g["row"].get("shop_visits", -1))
-    if len(sh["entry"]) != n_visits:
-        bad.append(f"{lab}: {len(sh['entry'])} entry shelves for {n_visits} shop visits")
+def wrapper_bits(table: list, forced) -> str:
+    """RunWrapper.action_masks over a table rebuilt offline: the idle types masked (the engine mask back if that left
+    nothing), and with a forced card only the play and discard combos that hold it."""
+    m = [t not in IDLE_TYPES for t, e, c in table]
+    if not any(m):
+        m = [True] * len(table)
+    if forced is not None:
+        m = [ok and not (t in CARD_SELECT and forced not in tuple(c or ())) for ok, (t, e, c) in zip(m, table)]
+    return rc.bits(m)
+
+
+class _Expected:
+    def __init__(self) -> None:
+        self.rows: list[dict] = []
+        self.shelves: list[dict] = []
+        self.executed: list[dict | None] = []
+        self.cashouts: list[dict] | None = []
+        self.offers: list[dict] = []
+        self.firings: list[dict] = []
+        self.ao: list[dict] = []
+        self.pairs: dict[tuple[str, int], dict] = {}     # (firing, k) -> {"n", "passing", "state"}
+        self.fixtures: dict[int, dict] = {}
+        self.problems: dict[str, list[str]] = collections.defaultdict(list)
+
+
+def _rebuild(G: _Game) -> _Expected:
+    """The records the capture must have written for this game, from independent evidence only (see
+    `coverage_failures`). A step whose state cannot be established leaves None where its records would be, so the
+    captured records there fail."""
+    from jackdaw.core.game import Game, _from_json
+    from jackdaw.env.rust_env import factored_to_engine_action as to_engine
+    import numpy as np
+    import compat_env as ce
+    g, (copy_, deal), X = G.g, G.key, _Expected()
+    post, tidx = G.post, G.tidx
+    ev: dict[int, dict] = {}
     for e in G.events:
         s = e.get("step")
-        if e.get("action") == "Reroll" and e.get("phase") == "shop":
-            want = "after_network_reroll" if e.get("rule") == "" else "after_rr78_reroll"
-            if s + 1 not in sh[want]:
-                bad.append(f"{lab}: {e.get('rule') or 'network'} reroll at step {s} has no {want} shelf")
-        if e.get("action") == "NextRound" and e.get("rule") == "" and s not in sh["post_scripted_exit"]:
-            bad.append(f"{lab}: exit at step {s} has no post-scripted shelf")
-    n_exit = sum(1 for e in G.events if e.get("action") == "NextRound" and e.get("rule") == "")
-    if len(sh["proposed_exit"]) != n_exit:
-        bad.append(f"{lab}: {len(sh['proposed_exit'])} proposed-exit shelves for {n_exit} exits")
-    for prev, nxt in zip(G.rows, G.rows[1:]):        # transitions across one executed action
-        res = prev.get("resolved") or {}
-        if nxt["step"] != prev["step"] + 1 or res.get("index") is None:
+        if not _int(s) or s in ev:
+            raise ValueError(f"a shop or pack event without its step, or two at step {s}")
+        ev[s] = e
+    ao_log = list(g.get("ao_log") or [])
+    ao_steps = {int(a["step"]) + i: a for a in ao_log for i in range(int(a.get("swaps") or 0))}
+    blinds = sorted((b for b in g.get("blinds") or [] if _int(b.get("blind_no"))), key=lambda b: b["blind_no"])
+    beaten = [b for b in blinds if b.get("outcome") == "beaten" and _int(b.get("end_step"))]
+    interest = [int(x) for x in str((g.get("row") or {}).get("interest") or "").split()]
+    if len(interest) > len(beaten):
+        X.problems["values"].append(f"{len(interest)} archived interest values for {len(beaten)} beaten blinds")
+        X.cashouts = None
+    else:                                                 # every CashOut ends a beaten blind (archived end_step)
+        X.cashouts = [{"step": int(b["end_step"]), "interest": interest[i]} for i, b in enumerate(beaten[:len(interest)])]
+
+    def beaten_before(s: int) -> int:
+        return sum(1 for b in beaten if b["end_step"] < s)
+
+    states: dict[int, dict] = {}                          # pre-action step -> boundary-verified state (JSON form)
+    for i, prec in enumerate(G.pub["records"]):
+        try:
+            s = int(prec["key"][2])
+            if s in states:
+                continue
+            p, h = rc.record_state(G.pub, G.hid, i)
+            full = rc.reassemble(p, h)
+            if Game.from_dict(_from_json(full)).state_hash() == boundary_of(g, s, post):
+                states[s] = full
+        except Exception:  # noqa: BLE001 (a record that does not reassemble verifies nothing)
             continue
-        a = {o["sort_id"]: o for o in prev["shelf"]}
-        b = {o["sort_id"]: o for o in nxt["shelf"]}
-        if res["type"] == rc.REROLL:
-            ja = {s for s, o in a.items() if o["area"] == "shop_jokers"}
-            jb = {s for s, o in b.items() if o["area"] == "shop_jokers"}
-            if ja & jb or {s for s in a if s not in ja} != {s for s in b if s not in jb}:
-                bad.append(f"{lab}: the shelf transition across the reroll at step {prev['step']} is not a reroll")
-        elif res["type"] in (rc.BUY, rc.BUY_AND_USE, rc.OPEN, rc.REDEEM):
-            if set(a) - set(b) != {res.get("entity_sid")} or set(b) - set(a):
-                bad.append(f"{lab}: the shelf transition across the {res['type']} at step {prev['step']} is not that "
-                           f"purchase alone")
-
-
-def _packs(G: _Game, bad: list) -> None:
-    lab = G.lab
-    for r in G.rows:
-        st = G.state(r)
-        if st is None:
-            bad.append(f"{lab}: row {r['row']} has no public state to check its pack")
+    # shop visits entered before a step: one after every beaten blind's CashOut, plus the first shop when the run
+    # starts in one (a fixture state; a panel game starts at a blind)
+    start_shop = int((states.get(0) or {}).get("phase") == "shop")
+    env, rng = _table_env(), np.random.default_rng(0)
+    desc: dict[int, dict] = {}
+    at: dict[int, tuple] = {}                             # step -> (state, table rows, GameActionMask, target info)
+    game, nxt = None, None
+    for t in sorted(set(ev) | set(ao_steps)):             # every engine action at a shop or pack state
+        if t in states:
+            d = states[t]
+            game = Game.from_dict(_from_json(d))
+        elif game is not None and nxt == t:
+            d = rc.jsonable(game.to_dict())
+        else:
+            game = None
             continue
-        pk, spk = r.get("pack"), st.get("pack")
-        if (pk is None) != (spk is None) or (r["phase"] == "pack_opening" and pk is None):
-            bad.append(f"{lab}: row {r['row']} pack {'missing' if pk is None else 'present'} against its state")
+        table, gm = ce.table_for_game(env, game, rng)
+        i = tidx.get(t)
+        at[t] = (d, rc.table_rows(table), gm, rc.target_info(game, d))
+        if i is None or not 0 <= i < len(table):
+            game = None
             continue
-        if pk is None:
+        rule = "AO" if t in ao_steps else str(ev[t].get("rule", ""))
+        x = rc.describe(table[i], i, d, rule)
+        if rule == "AO":
+            x["entity_key"] = ""                          # the capture's AO record names the moving joker by id only
+        desc[t] = x
+        game.step(to_engine(table[i], game))
+        nxt = t + 1
+        if game.state_hash() != post.get(t):
+            game = None
+    X.executed = [None if t not in desc else {"step": t, **desc[t]} for t in sorted(set(ev) | set(ao_steps))]
+
+    # decision points (plan section 2): kind a at every network decision (an exit's at the first scripted step before
+    # its NextRound), kind b after every RR78 reroll, kind c at every network NextRound
+    scripted = {t for t, e in ev.items() if e.get("rule") != ""} | set(ao_steps)
+    pts: list[tuple[int, str, dict]] = []
+    for t in sorted(ev):
+        e = ev[t]
+        if e.get("rule") != "":
+            if e.get("rule") == "RR" and e.get("action") == "Reroll":
+                pts.append((t + 1, "b", {}))
             continue
-        if [c["sort_id"] for c in pk["contents"]] != [int(c["sort_id"]) for c in st.get("areas/pack_cards") or []] or \
-                pk["contents"] != [rc.card_brief(c) for c in st.get("areas/pack_cards") or []]:
-            bad.append(f"{lab}: row {r['row']} pack contents differ from its state")
-        if [c["sort_id"] for c in pk["dealt_hand"]] != [int(c["sort_id"]) for c in st.get("areas/hand") or []]:
-            bad.append(f"{lab}: row {r['row']} dealt hand differs from its state")
-        if (pk.get("kind"), pk.get("choices_remaining"), pk.get("return_phase")) != \
-                (spk.get("kind"), spk.get("choices_remaining"), spk.get("return_phase")):
-            bad.append(f"{lab}: row {r['row']} pack kind, picks or return phase differ from its state")
+        if e.get("action") == "NextRound":
+            p = t
+            while p - 1 in scripted:
+                p -= 1
+            pts += [(p, "a", {"exit": t}), (t, "c", {})]
+        else:
+            pts.append((t, "a", {}))
+    pts.sort(key=lambda x: (x[0], "abc".index(x[1])))
+    rec_index = {}
+    for i, prec in enumerate(G.pub["records"]):
+        k = prec.get("key") if isinstance(prec, dict) else None
+        if isinstance(k, list) and len(k) == 5:
+            rec_index.setdefault(tuple(k[2:]), i)
+
+    # RR78 firings (rr_log) and the rows they link
+    evals = collections.defaultdict(list)
+    for r in g.get("rr_log") or []:
+        if r.get("kind") == "eval":
+            evals[(int(r["visit"]), int(r["step"]))].append(r)
+    links: dict[tuple[int, str], dict] = {}
+    for (visit, f0), lg in sorted(evals.items(), key=lambda x: x[0][1]):
+        lg.sort(key=lambda r: int(r["k"]))
+        l0 = lg[0]
+        hsteps, t = [], f0
+        while ev.get(t, {}).get("rule") in RR_LABELS:
+            hsteps.append(t)
+            t += 1
+        rerolls, swap_k, stop = int(l0["firing_rerolls"]), l0["firing_swap_k"], l0["firing_stop"]
+        key = f"{copy_}:{deal}:{visit}:{f0}"
+        reroll_steps = [t for t in hsteps if ev[t].get("action") == "Reroll"]
+        nexts = ["reroll" if k < rerolls else ("trade" if swap_k == k else f"stop:{stop}") for k in range(len(lg))]
+        f = {"key": key, "copy": copy_, "deal": deal, "visit": visit, "step": f0, "stop": stop,
+             "evaluations": int(l0["firing_evaluations"]), "rerolls": rerolls, "swap_k": swap_k,
+             "spend": l0["firing_spend"], "steps": len(hsteps), "evals": [],
+             "helpers": [None if t not in desc else {"step": t, **desc[t], "hash_after": post.get(t),
+                                                      "trace_index": tidx.get(t)} for t in hsteps]}
+        point_of = {0: (f0, "a")} | {j + 1: (s + 1, "b") for j, s in enumerate(reroll_steps)}
+        for k, r in enumerate(lg):
+            payload = {c: r.get(c) for c in EVAL_PAYLOAD_KEYS}
+            f["evals"].append({"k": k, "rerolls_before": k, "outcome": r.get("outcome"), "next": nexts[k],
+                               "decision_row": point_of.get(k), "pairs": int(r.get("preflight_attempts") or 0),
+                               "eval": payload})
+            X.pairs[(key, k)] = {"n": int(r.get("preflight_attempts") or 0), "passing": int(r.get("passing") or 0),
+                                 "point": point_of.get(k)}
+        links[(f0, "a")] = {"rr_firing": key, "se": (0, f["evals"][0])}
+        for j, s in enumerate(reroll_steps):
+            k = j + 1
+            links[(s + 1, "b")] = {"rr_firing": key, "rr_k": k, "rr_next": nexts[k] if k < len(lg) else None,
+                                   "se": (k, f["evals"][k]) if k < len(lg) else None,
+                                   "last": s + 1 == f0 + len(hsteps)}
+        X.firings.append(f)
+        if visit in G.anchors:
+            X.fixtures[visit] = {"schema": rc.FIXTURE_SCHEMA, "copy": copy_, "deal": deal, "visit": visit,
+                                 "step": f0, "anchor": G.anchors[visit], "pre_hash": boundary_of(g, f0, post),
+                                 "snapshot": states.get(f0), "firing": key, "stop": stop, "rerolls": rerolls,
+                                 "helper_trace": f["helpers"]}
+
+    # the rows
+    order: dict[int, int] = collections.Counter()
+    exit_rows: list[int] = []
+    for s, kind, info in pts:
+        o = order[s]
+        order[s] += 1
+        i = len(X.rows)
+        if s not in at:
+            X.rows.append({"kind": kind, "step": s, "order": o, "row": i, "_unverified": True})
+            continue
+        d, table, gm, tinfo = at[s]
+        gs, cr, areas = d.get("game") or {}, d.get("current_round") or {}, d.get("areas") or {}
+        pack, phase = d.get("pack"), d.get("phase")
+        dollars, cap, amount = int(gs.get("dollars", 0)), int(gs.get("interest_cap", 0)), int(gs.get("interest_amount", 1))
+        no_int = bool((d.get("modifiers") or {}).get("no_interest"))
+        n = len(table)
+        link = links.get((s, kind), {})
+        w = wrapper_bits(table, gm.forced_card)
+        w_ok = kind in ("a", "c") or (kind == "b" and link.get("last"))
+        nb = next((b for b in blinds if _int(b.get("entry_step")) and b["entry_step"] > s), None)
+        cash = None if X.cashouts is None else next((c for c in X.cashouts if c["step"] > s), None)
+        if "exit" in info and info["exit"] != s:          # the exit proposal RR78 or AO answered first
+            nr = [j for j, (t_, e_, c_) in enumerate(table) if t_ == rc.NEXT_ROUND]
+            proposal = rc.describe(_fa(table[nr[0]]), nr[0], d, "") if len(nr) == 1 else None
+        elif kind == "a":
+            proposal = None if s not in desc else {**desc[s], "rule": ""}
+        else:
+            proposal = None
+        ref = rec_index.get((s, o, kind))
+        row = {"copy": copy_, "deal": deal, "row": i, "kind": kind, "phase": phase,
+               "visit": start_shop + beaten_before(s) if (phase == "shop" or (pack or {}).get("return_phase") == "shop")
+               else None,
+               "step": s, "order": o, "ante": int((d.get("round_resets") or {}).get("ante", 0) or 0),
+               "blind_on_deck": gs.get("blind_on_deck"), "blinds_beaten": beaten_before(s),
+               "dollars": dollars, "interest_cap": cap, "interest_amount": amount,
+               "interest_now": 0 if (dollars < 5 or no_int) else amount * min(dollars // 5, cap // 5),
+               "interest_next_cashout": "unavailable" if cash is None else cash["interest"],
+               "reroll_cost": cr.get("reroll_cost"), "free_rerolls": cr.get("free_rerolls"),
+               "joker_slots": int(gs.get("joker_slots", 0)), "jokers_held": len(areas.get("jokers") or []),
+               "consumable_slots": int(gs.get("consumable_slots", 0)),
+               "consumables_held": len(areas.get("consumables") or []),
+               "joker_sale_values": [(c.get("costs") or {}).get("sell_cost") for c in areas.get("jokers") or []],
+               "consumable_sale_values": [(c.get("costs") or {}).get("sell_cost") for c in areas.get("consumables") or []],
+               "board": [rc.card_brief(c) for c in areas.get("jokers") or []],
+               "consumables": [rc.card_brief(c) for c in areas.get("consumables") or []],
+               "shelf": rc.shelf_of(d),
+               "pack": None if pack is None else {
+                   "kind": pack.get("kind"), "choices_remaining": pack.get("choices_remaining"),
+                   "return_phase": pack.get("return_phase"), "dealt": pack.get("dealt"),
+                   "contents": [rc.card_brief(c) for c in areas.get("pack_cards") or []],
+                   "dealt_hand": [rc.card_brief(c) for c in areas.get("hand") or []]},
+               "proposal": proposal, "resolved": desc.get(s),
+               "targeting": {**rc.mask_facts(gm), **tinfo}, "table": table, "base_mask": "1" * n,
+               "wrapper_mask": w if w_ok else None, "net_mask": w if kind == "a" else None,
+               "masks": {"base": "1" * n, "base_prefix": True, "base_read": True, "wrapper": w if w_ok else None,
+                         "network": w if kind == "a" else "not_applicable"},
+               "scripted_exclusions": None,
+               "next_blind": None if nb is None else nb["blind_no"],
+               "next_cell": None if nb is None else f"A{nb.get('ante')}_{nb.get('slot')}",
+               "public_ref": ref,
+               "public_sha256": None if ref is None else rc.public_sha(G.pub["records"][ref]["parts"])}
+        if (row["next_blind"], row["next_cell"]) != rc.next_blind_of(d) or nb is None:
+            X.problems["values"].append(f"row {i}: the state's next blind {rc.next_blind_of(d)} does not join the "
+                                        f"archived progression")
+        if "rr_firing" in link:
+            row["rr_firing"] = link["rr_firing"]
+        if kind == "b":
+            row["rr_k"] = link.get("rr_k")
+            if "rr_firing" in link:
+                row["rr_next"] = link.get("rr_next")
+        if link.get("se") is not None:
+            k, e = link["se"]
+            row["scripted_exclusions"] = {
+                "rule": "RR78", "firing": link["rr_firing"], "k": k, "outcome": e["outcome"], "next": e["next"],
+                "inel": {c[len("inel_"):]: e["eval"].get(c) for c in sorted(e["eval"]) if c.startswith("inel_")}}
+        if "exit" in info:
+            exit_rows.append(i)
+        X.rows.append(row)
+    rowno = {(r["step"], r["kind"]): r["row"] for r in X.rows}
+    for f in X.firings:
+        for e in f["evals"]:
+            e["decision_row"] = None if e["decision_row"] is None else rowno.get(e["decision_row"])
+    for (key_, k), p in X.pairs.items():
+        r = X.rows[rowno[p["point"]]] if p["point"] in rowno else None
+        p["state"] = None if r is None or r.get("_unverified") else at[r["step"]][0]
+
+    # shelves (entry, after every reroll, proposed and post-scripted exits), in row order
+    last_visit = None
+    for r in X.rows:
+        if r.get("_unverified"):
+            X.shelves.append(None)
+            continue
+        reasons = []
+        if r["kind"] == "a" and r["phase"] == "shop":
+            prev = ev.get(r["step"] - 1, {})
+            if r["visit"] != last_visit:
+                reasons.append("entry")
+                last_visit = r["visit"]
+            elif prev.get("rule") == "" and prev.get("action") == "Reroll" and prev.get("phase") == "shop":
+                reasons.append("after_network_reroll")
+            if (r["proposal"] or {}).get("type") == rc.NEXT_ROUND:
+                reasons.append("proposed_exit")
+        elif r["kind"] == "b":
+            reasons.append("after_rr78_reroll")
+        elif r["kind"] == "c":
+            reasons.append("post_scripted_exit")
+        X.shelves += [{"row": r["row"], "step": r["step"], "order": r["order"], "kind": r["kind"],
+                       "visit": r["visit"], "reason": why, "dollars": r["dollars"], "offers": r["shelf"]}
+                      for why in reasons]
+
+    class _Shim:
+        rows = [r for r in X.rows if not r.get("_unverified")]
+        executed_rows = [x for x in X.executed if x is not None]
+    X.offers = rc.offer_fates(_Shim)
+    X.ao = [{"step": int(a["step"]), "visit": int(a["visit"]), "reason": a.get("reason"), "swaps": int(a["swaps"]),
+             "changed": bool(a.get("changed"))} for a in ao_log]
+    return X
 
 
-ALLOWED_FATES = ("bought", "opened", "redeemed", "picked", "rerolled_away", "left_at_exit", "not_picked")
-ACT_FATE = {"bought": (rc.BUY, rc.BUY_AND_USE), "opened": (rc.OPEN,), "redeemed": (rc.REDEEM,), "picked": (rc.PICK,)}
+def _fa(entry: list):
+    """A FactoredAction from a table row [type, entity, cards] (for `describe`)."""
+    from jackdaw.env.game_spec import FactoredAction
+    t, e, c = entry
+    return FactoredAction(action_type=t, entity_target=e, card_target=None if c is None else tuple(c))
 
 
-def _reconcile(G: _Game, bad: list) -> None:
+def _diff(a, b) -> str:
+    """Where two JSON values first differ (a short path), for a failure message."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b), key=str):
+            if k not in a or k not in b:
+                return f".{k} {'missing' if k not in a else 'unexpected'}"
+            if canonical(a[k]) != canonical(b[k]):
+                return f".{k}{_diff(a[k], b[k])}"
+        return ""
+    if isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            return f" ({len(a)} items, {len(b)} expected)"
+        for i, (x, y) in enumerate(zip(a, b)):
+            if canonical(x) != canonical(y):
+                return f"[{i}]{_diff(x, y)}"
+        return ""
+    return f" ({str(a)[:60]} != expected {str(b)[:60]})"
+
+
+def _compare(G: _Game, X: _Expected, out: dict[str, list[str]]) -> None:
+    """Every captured record family against its rebuild, whole (code review r2 B3)."""
     lab, rec = G.lab, G.rec
-    kinds = (rc.BUY, rc.BUY_AND_USE, rc.REDEEM, rc.OPEN, rc.PICK)
-    ev = [(e["step"], NAMES[e["action"]], e.get("key", "")) for e in G.events if NAMES.get(e.get("action")) in kinds]
-    ex = [(x["step"], x["type"], x["entity_key"]) for x in rec["executed"] if x["type"] in kinds]
-    if sorted(ev) != sorted(ex):
-        bad.append(f"{lab}: buys, redemptions, opens and picks do not reconcile one to one with their events")
-    executed = {x["step"]: x for x in rec["executed"]}
-    rows_at = collections.defaultdict(list)
-    shown = collections.defaultdict(set)                 # sort_id -> rows that show it
-    for r in G.rows:
-        rows_at[r["step"]].append(r)
-        for o in r["shelf"]:
-            shown[o["sort_id"]].add(r["row"])
-        for c in (r.get("pack") or {}).get("contents") or []:
-            shown[c["sort_id"]].add(r["row"])
-    offers = {o["sort_id"]: o for o in rec["offers"]}
-    if set(offers) != set(shown):
-        bad.append(f"{lab}: {len(set(shown) - set(offers))} shown offers without a fate record, "
-                   f"{len(set(offers) - set(shown))} fate records never shown")
-    for sid, o in offers.items():
-        pts = {p["row"] for p in o.get("points") or []}
-        if pts != shown.get(sid, set()):
-            bad.append(f"{lab}: offer {sid} points are not the rows that show it")
-        evs = o.get("events") or []
-        if o.get("fate") not in ALLOWED_FATES or not evs or evs[-1][1] != o["fate"]:
-            bad.append(f"{lab}: offer {sid} fate {o.get('fate')} is not its last fate event")
+
+    def fail(fields, msg):
+        for f in fields:
+            out[f].append(f"{lab}: {msg}"[:500])
+    for f, msgs in X.problems.items():
+        for m in msgs:
+            fail((f,), m)
+    if not isinstance(rec, dict) or set(rec) != set(RECORDS_KEYS) or rec.get("schema") != rc.RECORDS_SCHEMA or \
+            [rec.get("copy"), rec.get("deal")] != list(G.key):
+        fail(("decisions",), f"the records part's keys, schema or game are not {list(RECORDS_KEYS)} of this game")
+    got = [r for r in G.rows if isinstance(r, dict)]
+    if len(got) != len(G.rows):
+        fail(("decisions",), "a decision row is not an object")
+    want = {(r["step"], r["order"], r["kind"]): r for r in X.rows}
+    seen = set()
+    for r in got:
+        k = (r.get("step"), r.get("order"), r.get("kind"))
+        if k in seen:
+            fail(("decisions",), f"two decision rows at step {k[0]} order {k[1]} kind {k[2]}")
+        seen.add(k)
+        w = want.get(k)
+        if w is None:
+            fail(("decisions",), f"decision row {r.get('row')} at step {k[0]} kind {k[2]} is not a decision point")
             continue
-        if o["fate"] == "rerolled_away" and o["area"] != "shop_jokers":
-            bad.append(f"{lab}: offer {sid} in {o['area']} rerolled away")
-        for s, f in evs:
-            x = executed.get(s)
-            last = (rows_at.get(s) or [None])[-1]
-            if f in ACT_FATE:
-                ok = x is not None and x["type"] in ACT_FATE[f] and x.get("entity_sid") == sid
-            elif f == "rerolled_away":
-                ok = x is not None and x["type"] == rc.REROLL and last is not None and \
-                    any(q["sort_id"] == sid and q["area"] == "shop_jokers" for q in last["shelf"])
-            elif f == "left_at_exit":
-                ok = x is not None and x["type"] == rc.NEXT_ROUND and last is not None and \
-                    any(q["sort_id"] == sid for q in last["shelf"])
-            else:                                         # not_picked: a SkipPack, or the pack closed (step None)
-                ok = (s is None and o["area"] == "pack_cards") or (
-                    x is not None and x["type"] == rc.SKIP_PACK and last is not None and
-                    any(c["sort_id"] == sid for c in (last.get("pack") or {}).get("contents") or []))
-            if not ok:
-                bad.append(f"{lab}: offer {sid} fate event {f} at step {s} has no matching action and shelf")
-        if o["fate"] in ("bought", "opened", "redeemed", "picked", "rerolled_away"):
-            s_end = evs[-1][0]
-            if any(r["step"] > s_end for r in G.rows if r["row"] in shown.get(sid, set())):
-                bad.append(f"{lab}: offer {sid} is shown after its fate {o['fate']} at step {s_end}")
+        if w.get("_unverified"):
+            fail(REBUILT_FIELDS, f"decision row {r.get('row')} at step {k[0]}: no boundary-verified state")
+            continue
+        for key in sorted(set(r) | set(w), key=str):
+            if canonical(r.get(key, "<missing>")) != canonical(w.get(key, "<missing>")):
+                fail(ROW_OWNERS.get(key, ("decisions",)), f"row {r.get('row')} (step {k[0]} kind {k[2]}) {key}"
+                                                          f"{_diff(r.get(key), w.get(key))}")
+    for k in sorted(set(want) - seen):
+        fail(("decisions",), f"no decision row at step {k[0]} kind {k[2]} (a missing decision point)")
+    fams = {"shelves": X.shelves, "executed": X.executed, "offers": X.offers, "cashouts": X.cashouts,
+            "rr_firings": X.firings, "ao_firings": X.ao}
+    for fam, w in fams.items():
+        g = rec.get(fam) if isinstance(rec, dict) else None
+        if w is None or canonical(g) != canonical(w):
+            fail(FAMILY_OWNERS[fam], f"{fam} differ from their rebuild{_diff(g, w) if w is not None else ''}")
+    _compare_pairs(G, X, fail)
+    _compare_fixtures(G, X, fail)
+
+
+def _compare_pairs(G: _Game, X: _Expected, fail) -> None:
+    """R's pair rows: exactly `R_PAIR_KEYS`; per evaluation, the rr_log's pre-flighted count in order, each (sale,
+    buy) pair once, `passes` totalling its passing count; and each pair's sale and buy resolved against the evaluation
+    row's verified state (the board joker at `i`: sort_id, key, sale value; the shelf joker at `slot`: sort_id, key,
+    cost). The simulated statistics (means, wins, r, lb, status) have no archived evidence per pair (fix report C)."""
+    pairs = G.rec.get("r_pairs")
+    if not isinstance(pairs, list):
+        fail(("firings",), "r_pairs is not a list")
+        return
+    groups: dict = collections.defaultdict(list)
+    order = []
+    for p in pairs:
+        if not isinstance(p, dict) or set(p) != set(R_PAIR_KEYS):
+            fail(("firings",), f"an R pair row's keys are not {list(R_PAIR_KEYS)}")
+            return
+        k = (p["firing"], p["k"])
+        if k not in groups:
+            order.append(k)
+        groups[k].append(p)
+    want_order = [k for k, v in X.pairs.items() if v["n"]]
+    if order != want_order:
+        fail(("firings",), "R pair rows name evaluations out of order or that pre-flighted no pair")
+    for k, spec in X.pairs.items():
+        got = groups.get(k, [])
+        if len(got) != spec["n"] or len({(p["i"], p["slot"]) for p in got}) != len(got) or \
+                sum(1 for p in got if p.get("passes") is True) != spec["passing"]:
+            fail(("firings",), f"firing {k[0]} evaluation {k[1]}: {len(got)} R pair rows for {spec['n']} pre-flighted "
+                               f"({spec['passing']} passing)")
+            continue
+        d = spec["state"]
+        if d is None:
+            if got:
+                fail(("firings",), f"firing {k[0]} evaluation {k[1]}: no verified state to resolve its pairs")
+            continue
+        board = (d.get("areas") or {}).get("jokers") or []
+        shelf = (d.get("areas") or {}).get("shop_jokers") or []
+        for p in got:
+            sell = board[p["i"]] if _int(p["i"]) and 0 <= p["i"] < len(board) else None
+            buy = shelf[p["slot"]] if _int(p["slot"]) and 0 <= p["slot"] < len(shelf) else None
+            if sell is None or buy is None or \
+                    (int(sell["sort_id"]), str(sell.get("center")), (sell.get("costs") or {}).get("sell_cost")) != \
+                    (p["sell_sid"], p["sell_key"], p["sell_value"]) or \
+                    (int(buy["sort_id"]), str(buy.get("center")), (buy.get("costs") or {}).get("cost")) != \
+                    (p["buy_sid"], p["buy_key"], p["cost"]):
+                fail(("firings",), f"firing {k[0]} evaluation {k[1]} pair {p.get('i')}: its sale or buy is not the "
+                                   f"board card and shelf joker of the evaluation's state")
+
+
+def _compare_fixtures(G: _Game, X: _Expected, fail) -> None:
+    """One private replay fixture per anchor among the game's firings, each whole: its anchor row, firing, stop and
+    reroll count, the lossless pre-firing snapshot equal to the verified state at the firing step (its engine hash the
+    boundary hash), and the helper trace equal to the rebuilt helper sequence. A fixture at a visit that is not an
+    anchor, a repeated one, or an anchor whose stop or reroll count differs from the firing fails."""
+    from jackdaw.core.game import Game, _from_json
+    fixtures = G.cap.get("fixtures") or []
+    got: dict[int, dict] = {}
+    for x in fixtures:
+        v = x.get("visit") if isinstance(x, dict) else None
+        if not _int(v) or v in got:
+            fail(("fixtures",), f"a fixture at visit {v} is repeated or malformed")
+            continue
+        got[v] = x
+    firing_visits = {f["visit"] for f in X.firings}
+    for v, a in G.anchors.items():
+        if int(v) not in firing_visits:
+            fail(("fixtures",), f"anchor visit {v} has no RR78 firing in this game")
+    for v in sorted(set(got) | set(X.fixtures)):
+        x, w = got.get(v), X.fixtures.get(v)
+        if w is None:
+            fail(("fixtures",), f"a fixture at visit {v}, which is not an anchor")
+            continue
+        if x is None:
+            fail(("fixtures",), f"no private replay fixture for anchor visit {v}")
+            continue
+        a = w["anchor"]
+        if (int(a.get("step", -1)), a.get("firing_stop"), int(a.get("rerolls", -1))) != \
+                (w["step"], w["stop"], w["rerolls"]):
+            fail(("fixtures",), f"fixture at visit {v}: the anchor's step, stop or rerolls are not the firing's")
+        if w["snapshot"] is None or Game.from_dict(_from_json(w["snapshot"])).state_hash() != w["pre_hash"]:
+            fail(("fixtures",), f"fixture at visit {v}: no verified pre-firing state at step {w['step']}")
+            continue
+        if canonical(x) != canonical(w):
+            fail(("fixtures",), f"fixture at visit {v} differs from its rebuild{_diff(x, w)}")
 
 
 def _hidden(G: _Game, bad: list) -> None:
@@ -536,188 +826,6 @@ def _boundary(G: _Game, bad: list) -> None:
             bad.append(f"{G.lab}: row {r['row']} does not reassemble to the boundary hash at step {r['step']}")
 
 
-EVAL_KEYS = ("outcome", "pairs_legal", "preflight_attempts", "passing", "n_offers", "n_jokers",
-             *(f"inel_{x}" for x in ("class", "neg_capacity", "reserve", "stone", "unaffordable")))
-
-
-def _firings(G: _Game, bad: list) -> None:
-    lab, rec = G.lab, G.rec
-    rr = G.g.get("rr_log", [])
-    evals = [r for r in rr if r.get("kind") == "eval"]
-    starts = [r for r in evals if int(r.get("k", -1)) == 0]
-    fir = rec["rr_firings"]
-    if len(fir) != len(starts):
-        bad.append(f"{lab}: {len(fir)} firing records for {len(starts)} RR78 firings")
-        return
-    rows = {r["row"]: r for r in G.rows}
-    pairs = collections.Counter((p.get("firing"), p.get("k")) for p in rec["r_pairs"])
-    by_firing = collections.defaultdict(list)
-    for r in evals:
-        by_firing[(int(r["visit"]), int(r["step"]))].append(r)
-    keys = set()
-    for f, s0 in zip(fir, starts):
-        key = f["key"]
-        if key != f"{f['copy']}:{f['deal']}:{f['visit']}:{f['step']}" or [f["copy"], f["deal"]] != list(G.key) or \
-                key in keys:
-            bad.append(f"{lab}: firing {key} key malformed or repeated")
-        keys.add(key)
-        if f["step"] != int(s0["step"]) or f["stop"] != s0.get("firing_stop") or \
-                f["rerolls"] != int(s0.get("firing_rerolls", -1)) or f["evaluations"] != int(s0.get("firing_evaluations", -1)):
-            bad.append(f"{lab}: firing {key} differs from rr_log (step, stop, rerolls or evaluations)")
-        logged = sorted(by_firing.get((int(f["visit"]), int(f["step"])), []), key=lambda r: int(r["k"]))
-        if len(f["evals"]) != f["evaluations"] or len(logged) != f["evaluations"] or not f["evals"]:
-            bad.append(f"{lab}: firing {key} has {len(f['evals'])} evaluation records for {f['evaluations']}")
-        for k, e in enumerate(f["evals"]):
-            want = "reroll" if k < f["rerolls"] else ("trade" if f["swap_k"] == k else f"stop:{f['stop']}")
-            if e["k"] != k or e["rerolls_before"] != k or e["next"] != want:
-                bad.append(f"{lab}: firing {key} evaluation {k} reroll count or next decision")
-            lg = logged[k] if k < len(logged) else {}
-            payload = e.get("eval") or {}
-            if any(c not in payload for c in EVAL_KEYS) or any(
-                    payload.get(c) != lg.get(c) for c in payload if c not in rc.EVAL_TIMING and c in lg) or \
-                    e.get("outcome") != lg.get("outcome"):
-                bad.append(f"{lab}: firing {key} evaluation {k} payload differs from rr_log")
-            n = pairs.get((key, k), 0)
-            if n != e.get("pairs") or n != lg.get("preflight_attempts"):
-                bad.append(f"{lab}: firing {key} evaluation {k}: {n} R pair rows for "
-                           f"{lg.get('preflight_attempts')} pre-flighted pairs")
-            r = rows.get(e.get("decision_row"))
-            if r is None or r.get("rr_firing") != key or r["kind"] != ("a" if k == 0 else "b") or \
-                    (k == 0 and r["step"] != f["step"]) or (k > 0 and r.get("rr_k") != k) or \
-                    (r.get("scripted_exclusions") or {}).get("k") != k:
-                bad.append(f"{lab}: firing {key} evaluation {k} is not linked to its decision row")
-        helpers = f["helpers"]
-        if len(helpers) != f["steps"] or [h["step"] for h in helpers] != list(range(f["step"], f["step"] + f["steps"])):
-            bad.append(f"{lab}: firing {key} helper steps are not the firing's {f['steps']} consecutive steps")
-        n_rr = sum(1 for h in helpers if h.get("type") == rc.REROLL)
-        if n_rr != f["rerolls"]:
-            bad.append(f"{lab}: firing {key} has {n_rr} reroll helper steps for {f['rerolls']} rerolls")
-        for h in helpers:
-            if G.post.get(h["step"]) != h["hash_after"] or G.tidx.get(h["step"]) != h["trace_index"] or \
-                    h.get("index") != h["trace_index"]:
-                bad.append(f"{lab}: firing {key} helper step {h['step']} differs from the trace")
-    if sum(pairs.values()) != len(rec["r_pairs"]) or {k for k, _ in pairs} - keys:
-        bad.append(f"{lab}: R pair rows name firings that were not recorded")
-
-
-def _fixtures(G: _Game, bad: list) -> None:
-    from jackdaw.core.game import Game, _from_json
-    lab, fixtures, anchors = G.lab, G.cap.get("fixtures") or [], G.anchors
-    got: dict[int, dict] = {}
-    for x in fixtures:
-        v = int(x["visit"])
-        if v in got or [x.get("copy"), x.get("deal")] != list(G.key):
-            bad.append(f"{lab}: fixture at visit {v} is repeated or names another game")
-        got[v] = x
-    firings = {int(f["visit"]): f for f in G.rec["rr_firings"]}
-    for v, a in anchors.items():
-        x = got.get(int(v))
-        if x is None:
-            bad.append(f"{lab}: no private replay fixture for anchor visit {v}")
-            continue
-        f = firings.get(int(v))
-        if int(x["step"]) != int(a["step"]) or f is None or int(f["step"]) != int(a["step"]) or x.get("firing") != f["key"]:
-            bad.append(f"{lab}: fixture at visit {v} is at step {x['step']}, the archived firing at {a['step']}")
-        want = boundary_of(G.g, int(a["step"]), G.post)
-        if x["pre_hash"] != want or Game.from_dict(_from_json(x["snapshot"])).state_hash() != want:
-            bad.append(f"{lab}: fixture at visit {v}: initial hash is not the boundary hash at step {a['step']}")
-        if x.get("stop") != a.get("firing_stop") or int(x.get("rerolls", -1)) != int(a.get("rerolls", -2)):
-            bad.append(f"{lab}: fixture at visit {v}: stop or reroll count differs from the anchor")
-        ht = x.get("helper_trace") or []
-        if f is None or ht != f["helpers"] or len(ht) != f["steps"]:
-            bad.append(f"{lab}: fixture at visit {v}: the helper trace is not the firing's complete helper sequence")
-        for h in ht:
-            if G.post.get(h["step"]) != h["hash_after"] or G.tidx.get(h["step"]) != h["trace_index"]:
-                bad.append(f"{lab}: fixture at visit {v}: helper step {h['step']} differs from the trace")
-    for v in got:
-        if v not in anchors:
-            bad.append(f"{lab}: a fixture at visit {v}, which is not an anchor")
-
-
-def _masks(G: _Game, bad: list) -> None:
-    """Every row's engine mask facts, targeting facts and the three mask layers, against its table and actions."""
-    lab = G.lab
-    for r in G.rows:
-        tg, m, table = r.get("targeting") or {}, r.get("masks") or {}, r.get("table") or []
-        n = len(table)
-        tm, em = tg.get("type_mask"), tg.get("entity_masks")
-        if not _bits(tm) or not isinstance(em, dict) or not all(_bits(v) for v in em.values()) or \
-                not _bits(tg.get("card_mask")) or not (_int(tg.get("min_select")) and _int(tg.get("max_select"))) or \
-                tg["min_select"] > tg["max_select"] or not (tg.get("forced_card") is None or _int(tg["forced_card"])):
-            bad.append(f"{lab}: row {r['row']} engine mask facts are missing or malformed")
-            continue
-        for area in ("consumables", "pack_cards"):
-            for x in tg.get(area) or []:
-                if "error" not in x and not (_int(x.get("min")) and _int(x.get("max")) and x["min"] <= x["max"]
-                                             and isinstance(x.get("needs"), bool)):
-                    bad.append(f"{lab}: row {r['row']} target facts of {area}[{x.get('i')}] are malformed")
-        off = [i for i, (t, e, c) in enumerate(table) if not t < len(tm) or tm[t] != "1" or
-               (e is not None and str(t) in em and (e >= len(em[str(t)]) or em[str(t)][e] != "1"))]
-        if off:
-            bad.append(f"{lab}: row {r['row']}: {len(off)} table entries are off in the engine mask facts")
-        res = r.get("resolved") or {}
-        if not _int(res.get("type")) or res["type"] >= len(tm) or tm[res["type"]] != "1":
-            bad.append(f"{lab}: row {r['row']}: the resolved action is off in the engine type mask")
-        net = m.get("network")
-        if not (m.get("base_read") is True and m.get("base_prefix") is True and m.get("base") == "1" * n and
-                r.get("base_mask") == m["base"] and
-                (_bits(m.get("wrapper"), n) or (m.get("wrapper") is None and r["kind"] == "b")) and
-                (net == "not_applicable" if r["kind"] != "a" else (_bits(net, n) and r.get("net_mask") == net))):
-            bad.append(f"{lab}: row {r['row']} base, wrapper or network mask is missing or malformed")
-
-
-def _values(G: _Game, bad: list) -> None:
-    """The row values the rules read, against the reassembled state, the cash-outs and the archived blinds."""
-    lab = G.lab
-    blinds = G.g.get("blinds")
-    if not isinstance(blinds, list) or not blinds:
-        bad.append(f"{lab}: no archived blinds stream to join the next blind")
-        blinds = []
-    cash = [c for c in G.rec.get("cashouts") or []]
-    for r in G.rows:
-        st, hd = G.state(r), G.hidden(r)
-        if st is None or hd is None:
-            bad.append(f"{lab}: row {r['row']} has no artifact record to check its values")
-            continue
-        try:
-            full = rc.reassemble(st, hd)
-        except Exception:  # noqa: BLE001
-            bad.append(f"{lab}: row {r['row']} does not reassemble")
-            continue
-        g, cr, areas = full.get("game") or {}, full.get("current_round") or {}, full.get("areas") or {}
-        want = {"dollars": g.get("dollars"), "interest_cap": g.get("interest_cap"),
-                "interest_amount": g.get("interest_amount"), "joker_slots": g.get("joker_slots"),
-                "consumable_slots": g.get("consumable_slots"), "reroll_cost": cr.get("reroll_cost"),
-                "free_rerolls": cr.get("free_rerolls"), "jokers_held": len(areas.get("jokers") or []),
-                "consumables_held": len(areas.get("consumables") or []), "phase": full.get("phase"),
-                "joker_sale_values": [(c.get("costs") or {}).get("sell_cost") for c in areas.get("jokers") or []],
-                "consumable_sale_values": [(c.get("costs") or {}).get("sell_cost")
-                                           for c in areas.get("consumables") or []]}
-        diff = sorted(k for k, v in want.items() if r.get(k) != v or (k != "phase" and not (
-            _int(r.get(k)) or isinstance(r.get(k), list))))
-        no_int = bool((full.get("modifiers") or {}).get("no_interest"))
-        d, cap_, amt = r.get("dollars"), r.get("interest_cap"), r.get("interest_amount")
-        if not diff and r.get("interest_now") != (0 if (d < 5 or no_int) else amt * min(d // 5, cap_ // 5)):
-            diff.append("interest_now")
-        nxt = next((c for c in cash if c["step"] > r["step"]), None)
-        if r.get("interest_next_cashout") != ("unavailable" if nxt is None else nxt["interest"]):
-            diff.append("interest_next_cashout")
-        if diff:
-            bad.append(f"{lab}: row {r['row']} values {diff[:4]} differ from its state")
-        nb, cell = rc.next_blind_of(full)
-        arch = next((b for b in blinds if r29.is_int(b.get("entry_step")) and b["entry_step"] > r["step"]), None)
-        if (r.get("next_blind"), r.get("next_cell")) != (nb, cell) or nb is None or arch is None or \
-                arch.get("blind_no") != nb or f"A{arch.get('ante')}_{arch.get('slot')}" != cell or \
-                r.get("ante") != arch.get("ante"):
-            bad.append(f"{lab}: row {r['row']} next blind {r.get('next_cell')} does not join the archived progression")
-
-
-CHECKS = {"decisions": _decisions, "offer_ids": _offer_ids, "shelves": _shelves, "packs": _packs,
-          "reconcile": _reconcile, "hidden": _hidden, "boundary": _boundary, "firings": _firings,
-          "fixtures": _fixtures, "masks": _masks, "values": _values}
-assert set(CHECKS) == set(COVERAGE_FIELDS)
-
-
 # ------------------------------------------------------------------------------------------------ per game, runs
 def game_failures(key: tuple[int, int], g: dict, capture_dir: Path | None, check_identity: bool = True) -> dict:
     """The per-game gate: (a), and with the capture on (c). {"archive": [...], "coverage": {field: [...]}}. An archive
@@ -756,8 +864,9 @@ def ledger_rows(out: Path) -> list[dict]:
 
 def run_status(out: Path) -> dict:
     """The run's status: "invalid" (an archive, reference or identity mismatch: `invalid.json` or a failed ledger row),
-    "capped" (closed by the deadline or the disk cap), "complete", or "incomplete" (still running, or closed early
-    without a failure). Only an invalid run is unreadable; a capped run keeps its accepted games (plan 3.1)."""
+    "capped" (closed by the deadline or the disk cap), "interrupted" (a worker crash stopped the launch: amendment A2
+    item 1; resumable, its accepted games stand), "complete", or "incomplete" (still running, or closed early without a
+    failure). Only an invalid run is unreadable; a capped or interrupted run keeps its accepted games (plan 3.1)."""
     out = Path(out)
     rows = ledger_rows(out)
     led = out / "ledger.jsonl"
@@ -854,7 +963,8 @@ def accepted_snapshot(out: Path, recheck_coverage: bool = False) -> dict:
     """The finalized accepted-run snapshot of a dispatcher OUT. Returns {"doc": the JSON-ready snapshot, "games":
     {cell: accepted_games(out, cell)}} after checking, from the files:
     - the run path: OUT holds `launch.json` (its binding), `manifest.json` (written at exit) and `ledger.jsonl`;
-    - the disposition: the run status (`run_status`) is "complete" or "capped" (an invalid or incomplete run refuses);
+    - the disposition: the run status (`run_status`) is in FINAL, "complete", "capped" or "interrupted" (an invalid or
+      incomplete run refuses);
     - the launches: every run ID that accepted a game, and the manifest's run ID, has a start and a stop row in the
       bound host ledger for this OUT, on one host of the launch platform and at the launch head; no launch on this OUT
       is still open (a start row without its stop);
