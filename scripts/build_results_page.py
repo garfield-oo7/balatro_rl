@@ -224,8 +224,8 @@ def round31_table() -> str:
     mean = sum(by_deal.values()) / 3 / 1000
     return ('<div class="tablewrap"><table>'
             '<tr><th>Round 31 (no training), PILOT STOP (go rule): the shop13c copies with LHF2RR78LDAOa4 (LHF2RR78AOa4 '
-            'plus LD: on the last hand, when every play the hand player searched scores 0 and a score bound says no play '
-            'can reach the target, discard first and search again) against the Round 29 record of LHF2RR78AOa4 (the '
+            'plus LD: on the last hand, when all searched plays have value zero and a score bound on the control&rsquo;s chosen '
+            'play is below the chips still needed, LD can discard first and search again) against the Round 29 record of LHF2RR78AOa4 (the '
             'baseline), every cell played on obs v2, on the Mac; spent deals 980000&ndash;980999, 1,305 games replayed, '
             'the other pairs a difference of 0 by design</th>'
             '<th class=num>Trigger games</th><th class=num>LD discards</th><th class=num>Saves</th>'
@@ -233,13 +233,13 @@ def round31_table() -> str:
             + "".join(line(f"Training seed {k}", [r for r in rows if r["copy"] == str(k)]) for k in (1, 2, 3))
             + line(f"<b>All copies</b> (per deal: {mean:+.4f} blinds)", rows) +
             '</table></div>'
-            '<p class="read"><b>How to read it (entry 71).</b> LD acts only in a blind the agent was already going to lose, '
-            'so it cannot cost a blind; the question was how often digging for new cards saves the blind. Rarely: 9 saves '
-            'in 1,245 games, none at the Ante 8 Boss, and no extra win. A fresh test able to see a gain this small would '
-            'need about 25 Mac hours (limit 16) and the go rule also needed 9 net wins, so LD is not adopted and '
-            'LHF2RR78AOa4 stays the baseline. At the Ante 8 Boss, in the median game, the best last hand could score at most '
-            'about a quarter of the chips still needed, so the gap is in the deck the shop built, not in the last hand. Next: a facts pass '
-            'on shop records.</p>')
+            '<p class="read"><b>How to read it (entry 71).</b> The first LD discard in each affected replay replaced a play '
+            'that lost in its matched control. No replay lost a blind or win relative to its control. LD saved the trigger '
+            'blind in 9 of 1,245 trigger games, with no Ante 8 Boss save and no extra win. A fresh test able to see a gain '
+            'this small would need about 25 Mac hours (limit 16) and the go rule also needed 9 net wins, so LD is not '
+            'adopted and LHF2RR78AOa4 stays the baseline. Across the 152 Ante 8 Boss trigger games, the median bound on the '
+            'control&rsquo;s chosen last play was 23% of the chips still needed. The next facts pass will look for missed '
+            'opportunities in the shops before the late bosses.</p>')
 
 
 PAGE_METRICS = ("mean_blinds_beaten", "entropy_loss", "explained_variance")

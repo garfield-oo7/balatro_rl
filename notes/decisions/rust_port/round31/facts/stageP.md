@@ -36,7 +36,8 @@ and no leak or isolation assert fired.
 - **Ante 8 Boss.** No save: 0 of the 152 archived candidates, and 0 of the 152 games where LD acted, over 107
   distinct deals. The exact binomial 95% interval, 0 to 2.4%, is descriptive only, because copies share deals. The
   checker's deal-cluster interval reads [0, 0], an artifact of zero events; it gives no useful upper bound. Treating
-  the 107 deals as the units, the Clopper-Pearson upper 95% bound is 3.4% (1 - 0.025^(1/107)).
+  the 107 deals as the units, 3.4% (1 - 0.025^(1/107)) is the upper endpoint of a two-sided 95% exact binomial interval
+  for the chance of any save across the tested copies of a trigger deal, assuming independent deals (spent deals).
 - **LD's action.** About 2.7 discards per acted game (3,377 / 1,231); it keeps digging while hands stay at one and
   the conditions hold. At the Ante 8 Boss: 537 discards over 152 games (3.5 per game). Ranker levels: C1 on nearly
   all rows, C2 on 1, the first-largest fallback on 8, none 0. The pilot shows how often this rule's digs cleared;
@@ -73,8 +74,9 @@ Both council seats recomputed it independently from the raw records and got the 
 
 ## What it means
 
-LD does what it was built to do: it saved 9 losing last hands. The 0 paired losses confirm that the bound held. They
-are not separate evidence of safety, because LD acts only in a blind the control already loses. But the effect is small: about 0.009 blinds per deal. None of the saves turned into a win, and it never saved
+LD does what it was built to do: it saved 9 losing last hands. The pilot recorded zero paired losses. Through the first
+LD action, the checker compared supported bounds with the corresponding executed control hands. At every first LD
+action, the matching control play ended the run without clearing that blind (close-out wording, Sol trail review). But the effect is small: about 0.009 blinds per deal. None of the saves turned into a win, and it never saved
 an Ante 8 Boss. A fresh test that could detect a gain this small would need about 1,400 deals and 25 Mac hours, more
 than the plan allows. The lever-decision exposure (1,245 trigger games, 152 at the Ante 8 Boss) was right. What the
 pilot adds is the save rate: when every searched option already scores 0 on the last hand, digging cleared the blind

@@ -20,7 +20,7 @@ by Round 29 and Round 30, so every number here is descriptive.
 | `blinds_diff`, `win_diff` | LD minus control |
 | `ld_actions`, `ld_discards` | LD's executed actions in the game (every one a discard) |
 | `saved` | 1 when the replay cleared the trigger blind |
-| `first_u`, `first_need`, `first_u_route`, `first_u_over_need` | at LD's first decision row: the upper bound U on the last hand's score, the chips still needed, how U was set (`preview` = the static score preview, `high` = the highest possible board total) and U over need |
+| `first_u`, `first_need`, `first_u_route`, `first_u_over_need` | at the first executed LD discard, the bound on the control's chosen play, the chips still needed, the route used to compute U (`preview` = that play's static preview, `high` = that play scored with favorable rolls), and their ratio. These fields are empty if LD never discarded |
 | `a8_boss_ld_actions` | LD actions at the Ante 8 Boss (a game saved earlier can reach it too) |
 | `world_end_*`, `ld_end_*` | the ante, slot and key of the blind each game ended in |
 

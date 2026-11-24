@@ -38,8 +38,8 @@ passed in the Mac minimum tests at `c268e501` (same scripts as this head; only `
 - **F2.** The routing and row tests (`test_ld_acts_at_a_trigger_and_logs_the_control_row`,
   `test_f2_step_asides_write_no_ld_row_and_advance_k_once`, `test_f2_hidden_path_candidate_gets_an_audit_decline_row`,
   `test_candidate_predicate_needs_an_exact_all_zero_play`, `test_screen_validates_archive_row_fields_first`). The
-  archive sweep: all 1,718 control fills fail `round29_check.eligible`, and all 3,000 world records replay as
-  themselves with full F3(c) coverage.
+  archive sweep: all 1,718 control fills fail `round29_check.eligible`, and the archive comparator self-check
+  covered 3,000 saved world records with full F3(c) coverage (close-out wording, Sol trail review).
 - **F4 items 1-7.** `test_f4_1_*`, `test_f4_2_3_public_inputs_only[*]`, `test_f4_2_short_and_empty_pool_*`,
   `test_f4_5_*`, `test_f4_6_*`, `test_f4_7_*`; item 4 by `isolation_state` around every decision in the suite.
 
