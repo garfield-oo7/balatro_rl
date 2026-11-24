@@ -1,11 +1,12 @@
-# Round 32 plan: the shop-records facts pass (v3, DRAFT for plan council round 3, the last)
+# Round 32 plan: the shop-records facts pass (v4, FROZEN 24 Nov 2026 after plan council round 3)
 
 Pre-registration for Round 32 (campaign protocol step 2). It starts from the council's agreed text,
 `round32/lever_decision.md` items 1-12, which binds this plan wherever the two differ. Phase 0 facts:
 `round32/facts/phase0_code.md`, `round32/facts/phase0_data.md` (script `phase0_joins.py`, output `phase0_joins.out`),
 and two probes in `round32/facts/` (`ao_bare.py`, `rr_intermediate.py`). Plan council round 1:
-`advisor/round32_plan_{sol,opus}_r1.md`, round 2: `advisor/round32_plan_{sol,opus}_r2.md` (all DISAGREE); sections
-14-15 list what v2 and v3 changed. Campaign log:
+`advisor/round32_plan_{sol,opus}_r1.md`, round 2: `advisor/round32_plan_{sol,opus}_r2.md` (all DISAGREE), round 3:
+`advisor/round32_plan_{sol,opus}_r3.md`; sections 14-16 list what v2, v3 and v4 changed, and section 16 records the
+freeze. Campaign log:
 `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`.
 
 ## 0. Summary
@@ -76,8 +77,7 @@ measured exposure and effect instead of guesses (item 12).
   unordered multiset); ante, blind, the shown blind choices and current boss; tags. The per-round targets of The Idol,
   Mail-In Rebate, Ancient Joker and Castle are public only while that joker is on the board.
 - **Hidden state** (never a trigger or scorer input): the RNG streams and run seed, the deck order, unopened pack
-  contents, future shelves, the four per-round targets when the joker is not held, and the raw pool flags (Q5 agreed by
-  both seats).
+  contents, future shelves, the four per-round targets when the joker is not held, the raw pool flags, and every other snapshot field outside the public allowlist (Q5 agreed by both seats).
 
 ## 3. Phase 1 capture
 
@@ -116,16 +116,25 @@ RR78, R and AO helper step, `phase0_code.md` G1), the capture adds a **post-rese
    post-scripted exit.
 3. **R rows**: every pair of every R check (`q_fired.evals[k].pairs` after `fire_rr` returns), **scalar fields only**:
    the pair's identities, costs, status and summary statistics; `post` (a full simulator snapshot after the trial
-   trade) and the per-draw arrays are excluded (Sol r2 R2-1). The ineligible counts; RR78's stop reason, firing key,
-   reroll count and next decision per firing; AO's reason and swaps per firing. The observed proposal and the action
+   trade) and the per-draw arrays are excluded (Sol r2 R2-1). The ineligible counts; RR78's stop reason and firing key per firing,
+   and the reroll count and next decision at each R evaluation k; AO's reason and swaps per firing. The observed proposal and the action
    are kept separate; at scripted points network-mask membership is "not applicable" when no network mask was produced.
 4. **Decision-state artifact** `round32-state-v1`, one record per decision point, keyed by (copy, deal, step,
-   within-step order, point kind). Two parts in separate files: **public** (section 2, an allowlisted schema) and
-   **hidden** (RNG, run seed, deck order, hidden targets, raw pool flags). Within a game, a part equal to the previous
+   within-step order, point kind). Two parts in separate files that partition the snapshot: **public** (section 2, an allowlisted schema) and
+   **hidden**, every snapshot field the public allowlist does not name. The hidden part includes at least the RNG, the
+   run seed, the deck order, the four per-round targets when their joker is not held, `sets.used_jokers`,
+   `sets.pool_flags`, `sim.next_sort_id` and `sim.pending_deck_bottom`. A field goes to the public part only if the
+   allowlist names it. A field the allowlist does not name goes to the hidden part, never to the public part. Where
+   section 2 makes only part of a field public (the pool's contents but not the deck order; a per-round target only
+   while its joker is held), the rest of that field is hidden. Within a game, a part equal to the previous
    record's (pool, hand levels, board, consumables) is stored once by content hash. Every decision row carries one
-   public-artifact reference and its hash. The scorer loader reads the public part only and refuses a record without
-   that hash. **Lossless split**: the public and hidden parts reassemble into a state whose engine hash equals the trace
-   hash at that point, so any later Phase 2 design can rebuild the exact state for checks (never for scoring).
+   public-artifact reference and its hash. **Lossless split.** The public part stores the allowlisted fields. The private part stores the remaining
+   snapshot fields and any ordering and references needed to recover the original snapshot. Reassembly preserves all
+   original field values. For a decision row at pre-action engine step s, the reassembled state's engine hash must equal
+   the post-action hash of the trace entry for step s - 1, or the post-reset hash when s = 0. Use the same boundary for
+   kind (a) proposals, kind (b) post-reroll shelves, kind (c) post-scripted exits, and private pre-firing fixtures.
+   Multiple rows at the same boundary share that expected hash. The replay checker uses the reassembled state for
+   checks. Scoring uses the public part and the declared control descriptor.
 5. **Offer fates**: for every offer instance, the decision points where it was on the shelf, the cash at each, and its
    fate, with reroll and exit fates distinct.
 
@@ -269,10 +278,11 @@ qualify in both) (Q1, both seats AGREE).
   reroll has its shelf), at the proposed exit and the post-scripted exit, each checked against the step trace and the
   shelf transitions; pack contents and dealt hand at every pack decision; BuyCard, BuyAndUse, redemptions, pack opens
   and picks reconciled one to one with their resolved events, reroll and exit fates distinct; the scorer loader cannot
-  read a hidden part; every artifact record's public and hidden parts reassemble to the trace hash at its step (the
-  lossless split); every RR78 firing has its firing key, reroll count and each next decision; the private replay
-  fixtures exist for every anchor of `lists/rr78_replay20.tsv` among accepted games, each with its pre-step hash equal
-  to the trace. A missing field makes the affected exposure **unknown**; the game keeps its weight in the
+  read a hidden part; every artifact record reassembles to the pre-action boundary hash defined in section 3.2 item 4. Check every RR78
+  firing for its firing key, reroll count, and each next decision. For every anchor of `lists/rr78_replay20.tsv` among
+  accepted games, require its private replay fixture. Compare the fixture's initial hash to the pre-action boundary hash
+  at the archived firing step. Compare each resolved helper action and its resulting hash to the corresponding action
+  and post-action hash in the trace. A missing field makes the affected exposure **unknown**; the game keeps its weight in the
   coverage bounds. A coverage failure stops that field; a blocked field never counts as zero exposure.
 
 ## 6. Phase 2: capped same-state estimate (only for rules passing the Phase 1 gate)
@@ -304,31 +314,45 @@ reconstructed state with the same analysis draw.
   replace the recorded first decision. Every recorded entity and target is resolved through its captured identity
   (`sort_id`s). A refusal of a required control action makes the draw unsupported. The table reports how often the
   treatment cannot execute the subsequent baseline action.
-- **RR78 at the anchor** (Sol r2 R2-2; Q13). The capture records, for every RR78 firing, the firing key, the reroll
-  count and each next decision (a reroll, a committed sale-plus-buy trade, or a stop). When the baseline's first
-  action is RR78's (a kind (a) NextRound proposal in RR78's scope, or a kind (b) point), the **recorded first RR78
-  decision** is that recorded next decision. The control executes it: the reroll, or the committed trade as a unit; if
-  the reroll fails its frozen floor (max(25, interest_cap)), cap or legality checks, or either trade leg cannot be
-  executed as recorded, that draw is unsupported. The treatment attempts the same decision after the rule action under
-  the same checks on the treatment's own state (so it never takes a reroll below RR78's floor, Opus r2 N1's case); if it
-  can no longer execute, RR78 continues from the treatment's current state and reroll count through the adapter. After
-  an executed reroll both arms use the adapter for later decisions. After a completed trade or a recorded stop: AO v1,
-  then NextRound. A stop carries no purchase. RR78 never restarts from zero at kind (b). A network first action (any
-  other kind (a) action) is replayed by entity and target identity.
+- **RR78 at the anchor** (Sol r3 R2-2, verbatim). For each firing, join the decision point to the recorded firing key,
+  reroll count, and next decision. At a kind (a) network exit proposal in RR78's scope or a kind (b) point, the control
+  executes the recorded reroll, committed trade, or stop. Check the recorded decision against the modeled state before
+  executing it. A refusal in control makes the draw unsupported. After the candidate action, treatment attempts the
+  same recorded decision under the same checks. If a check refuses it, run the RR78 adapter from the treatment's
+  current state at the recorded reroll count.
+
+  For a recorded reroll, require a full board under R's slot test and apply gate J and the held Stone-suppression check.
+  Apply all of `reroll_stop`, including the cash-joker guard, cap, legality, and floor. For a recorded trade, require a
+  full board and apply R's gate J, held Stone-suppression, sellability, and pair eligibility checks, including the
+  exclusion of Negative offers, the purchase affordability check, and the $25 reserve. Resolve both cards by their
+  captured identities. Verify both legs on a disposable copy of the arm's state before adopting the result as one trade.
+  These checks enforce deterministic refusal conditions. The recorded first decision supplies the archived R choice, so
+  the replay checks do not ask a fresh estimator to choose the same trade or authorize the reroll.
+
+  After a replayed reroll, increment the reroll count and use the adapter for later decisions. After a completed trade
+  or recorded stop, apply AO v1 and NextRound. A recorded stop carries no purchase. Resume a kind (b) firing at its
+  captured reroll count. Replay other kind (a) first actions by entity and target identity. Test replay and refusal at
+  a nonzero reroll count, a reroll refused after a cash-joker purchase, and a two-leg trade whose final cash would fall
+  below $25.
 - **Packs**: after a non-exit network action that opened a pack, that baseline-opened pack is closed with SkipPack in
   either arm. A pack opened by the candidate uses the candidate's frozen selector until it closes. For an already open
   pack comparison, the first pick or skip is compared, then SkipPack if the pack remains open. The pack's return phase is
   followed before any shop action: S32 before the exit sequence if the compared action returns to or leaves the shop
   open; directly to P32 if the pack returns to blind select.
 - **K12** is the one rule whose treatment V is keyed to its own action (Opus r2 N3, Sol r2 R2-2): the treatment's exit
-  proposal enters the exit sequence directly, with no S32 (RR78 keeps cash at or above max(25, interest_cap) and an R
-  trade keeps the $25 reserve, so the line holds). The control takes
+  proposal enters the exit sequence directly, with no S32 (RR78 declines rerolls that would leave less than
+  max(25, interest_cap) and R trades preserve $25; entering with cash already below a higher interest cap can leave
+  cash below that cap while still preserving $25; Sol r3 should-fix). The control takes
   the recorded Reroll or BuyCard, then S32, then the exit sequence. An explicit exit proposal never runs S32 first
   (Q10 as Sol r2).
 - **Other kind (a) non-exit first actions** (a buy, sell, reroll, use): S32 on the shelf the arm faces, then the exit
   sequence.
 - **K13's qualifying visit** (Opus r2 N2): in both arms S32 buys no joker in the qualifying visit, so V there is the
-  exit sequence alone; later shops run S32 unchanged.
+  exit sequence alone; later shops run S32 unchanged. Where K13's anchor is an exit proposal whose recorded first RR78
+  decision is the free-slot stop ("outcome"), the treatment executes that stop after its purchase, so RR78 never
+  evaluates the filled board in the treatment. The row reports the share of K13's sampled loss weight and winner weight
+  at such anchors. A K13 E below the floor carries the reason "treatment keeps the recorded free-slot stop" beside
+  "Phase 2 effect below the floor" (Opus r3 S2, verbatim).
 - **Kind (c)**: RR78 has finished. Any pack opened by the candidate is resolved by its selector, then AO v1 is applied
   to the resulting state (also when the joker list is unchanged), then NextRound, taken last (Opus r2 should-fix 1).
   No S32 and no further RR78.
@@ -339,11 +363,19 @@ reconstructed state with the same analysis draw.
   `Game` with engine actions; gate J, Stone and sellability inputs are recomputed from the modelled state (sellable
   jokers from `SellCard(area='jokers')`, with a test that the set is non-empty on a full board), with fixtures for the
   first-action branches and for resuming at a nonzero reroll count.
-- **R's estimator seed in scoring** (Sol r2 R2-3; Q13): R's surrogate deal integer is the first eight bytes, big-endian,
-  of SHA-256 of `round32-rr78-v1:<bank>:<draw>`; the qualifying visit's ordinal is the same in both arms; the same
-  surrogate deal is used throughout the firing. The original deal seed is reserved for the replay checker. Because the
-  control's first RR78 decision is the recorded one (above), the surrogate seed affects only later RR78 decisions, whose
-  shelves the analysis RNG draws anyway.
+- **R's estimator seed in scoring** (Sol r3 R2-3, verbatim). Use the first eight bytes, big-endian, of SHA-256 of
+  `round32-rr78-v1:<bank>:<draw>` as R's surrogate deal integer. Keep the qualifying visit ordinal unchanged across both
+  arms and use the same surrogate throughout the firing. The surrogate applies to every adapter-computed decision,
+  including the first R decision after a network non-exit action or a treatment replay refusal. The recorded first
+  decision at an RR78 anchor is replayed under the hard guards above. In the replay checker alone, use the original deal
+  as the estimator seed input with the recorded visit ordinal.
+
+  The Phase 2 dispatcher joins the frames and artifact records by their capture keys. It sends the scoring worker an
+  opaque unit ID, the allowlisted public state, the declared control descriptor, the analysis bank and draw, and the
+  target cells to record. Strip the original deal, archive paths, outcomes and labels, and trace hashes from the
+  dispatched input. Deny the worker access to the capture store and the private fixtures. Join worker outputs to the
+  frame in the dispatcher. Extend the build test to verify that changing the original deal identity with the public
+  state and control descriptor held fixed leaves scoring inputs and results identical, apart from the opaque routing ID.
 - **Replay gate** (Sol r2 R2-3, Opus r2 N1). The 20 anchors are frozen now in `round32/lists/rr78_replay20.tsv` (sha256
   a4e2feee505a325e997b533972cd9fef2827e3029265a3755c8ad0bd64ad07a9; `facts/rr78_replay_list.py`): the first 15 archived
   firings in `sample.tsv` run and within-game visit order, the first 5 trade firings not among them, then each stop
@@ -351,9 +383,12 @@ reconstructed state with the same analysis draw.
   replaced two floor firings). Thirteen come from one game (run order 1); the set covers stop reasons, not games. Their
   lossless pre-firing snapshots are private replay fixtures (section 3.2 item 6). **Check 1**: from the fixture, the
   adapter with the original deal seed gives the same initial hash and the same sequence of actions and post-step hashes
-  as the recorded firing. **Check 2**: from the reconstructed public state (section 6.1), with the original deal seed
-  (checker only), the adapter gives the same first R evaluation (outcome, eligible pairs, chosen pair) and the same first
-  stop or step. Only the replay checker reads the fixtures and the original seed; the Phase 2 scoring process reads the
+  as the recorded firing. **Check 2** (Opus r3 S3, verbatim): at every R evaluation k of the 20 firings, from the reconstructed public state
+  of that evaluation's decision point (section 6.1; the kind (a) exit proposal for k = 0, the kind (b) point for
+  k >= 1), with the original deal seed (checker only), the adapter gives the same R evaluation (outcome, eligible
+  pairs, chosen pair) and the same next stop or step as recorded. In the archive these are 49 evaluations, 29 reaching
+  R's estimator and 5 trades. Both checks compare the bare-`Game` actions to the resolved helper descriptors; the
+  original wrapper table indices stay trace metadata (Sol r3 should-fix). Only the replay checker reads the fixtures and the original seed; the Phase 2 scoring process reads the
   public artifacts and declared control descriptors only. An unavailable fixture leaves the gate incomplete. Both
   checks run as the first Phase 2 build step, as soon as those games are accepted in Phase 1 (Opus r2 should-fix 3).
 - **If the replay gate fails**, every state whose V includes an adapter-run RR78 decision is **unscorable** with reason
@@ -400,18 +435,22 @@ reconstructed state with the same analysis draw.
   next blind through the following ante's Boss, capped at the Ante 8 Boss. Every draw records one reach-and-clear
   result per target; earlier termination is a failed reach-and-clear; a path whose antes repeat or relabel so the
   target cannot be identified is unsupported for that draw.
-- **AUC** (Sol r2 R2-6): for each target cell, bank A control scores against the archived clear and terminal-loss
-  labels. Weighted clear/loss pairs are compared **within each rule** for that cell, half credit for ties, and pooled by
-  summing the weighted concordance numerators and pair-weight denominators across those rule frames; a unit entering
-  a cell's pooled frame through several rules has its weight divided by the number of contributing rules (Opus r2
-  should-fix 5). Validation needs at
-  least 10 distinct scored copy-deals per label among the contributing frames and a pooled within-rule AUC >= 0.70. A
-  rule may use the cell only if its frame contributed both labels; where a rule has at least 10 distinct copy-deals per
-  label, its own AUC must also reach 0.70. Per-rule and cell support, deal-level intervals and coverage are reported.
-  The validation result is bounded by letting missing comparisons take any concordance in [0, 1] with the logged frame
-  and design weights; if coverage could change validation, that target is unvalidated for the affected rule.
-  Within-reach E_max and E are recomputed on each rule's validated cells; a rule that then falls below the floor is
-  unresolved with reason "unvalidated horizon".
+- **AUC** (Sol r3 R2-6, verbatim). For each target cell, compare bank A control scores against archived clear and
+  terminal-loss labels. Compare weighted clear-loss pairs within a rule and give half credit to ties. Before timing or
+  allocation, count the scoring-roster frames that contain each (copy, deal, target, label) unit. Freeze that count for
+  the pooled statistic, including membership in a frame with zero allocation. A unit's pooled population weight is its
+  Phase 1 design weight divided by that count. Its pooled sample weight is the pooled population weight divided by the
+  unit's inclusion probability in that frame. Sum the weighted concordance numerators and pair-weight denominators
+  across rule frames. Keep this multiplicity fixed for observed and missing comparisons. For each separate per-rule
+  AUC, use the rule's usual design and inclusion weights.
+
+  Require at least 10 distinct scored copy-deals per label among the contributing frames and a pooled within-rule AUC
+  of at least 0.70. A rule may use the cell only if its scored frame contributed both labels. Where a rule has at least
+  10 distinct scored copy-deals per label, require its own AUC to reach 0.70 as well. Report per-rule and cell support,
+  deal-level intervals, and coverage. Bound missing comparisons with concordance in [0, 1] using the frozen frame
+  weights. If coverage can change validation, mark the cell unvalidated for the affected rule. Recompute within-reach
+  E_max and E on each rule's validated cells. A rule that then falls below the floor is unresolved with reason
+  "unvalidated horizon".
 
 ### 6.5 Sampling (Sol B5)
 - **Loss unit**: a rule's first qualifying state in a game whose archived terminal loss cell (its one target) lies
@@ -580,12 +619,13 @@ From the two Phase 0 notes' "Files read" lists and the council notes:
 ## 13. Council questions: settled and open
 
 Settled in round 2 (both seats): **Q8** the treatment inserts the rule's action before the same first decision when
-still legal (Sol accepted the insertion estimand; RR78 first actions are computed, N1); **Q9** winners charged at the
+still legal (Sol accepted the insertion estimand; the control executes the recorded first RR78 decision and the treatment
+attempts it under RR78's checks, Q13a); **Q9** winners charged at the
 Ante 8 Boss with the scored-only estimate beside it; **Q10** K12's exit goes straight to the exit sequence, no S32
 (both seats' text); **Q11** the roster rule in section 6.5 with no exception (Sol R2-5 and Opus N4 agree); **Q12** pooled
 within-rule AUC per target (Sol R2-6, the stricter of the two; Opus agreed to pooling).
 
-Open for round 3 (two conflicts between the seats' r2 texts; v3 takes Sol's in both, for the reason given):
+Settled in round 3 (both seats AGREE with v3's choice, Sol's text, in both): Q13a and Q13b below.
 - **Q13a The control's first RR78 decision.** *Sol r2 R2-2*: the control executes the recorded next RR78 decision
   (reroll, trade as a unit, or stop); the treatment attempts it under RR78's floor, cap and legality checks, else RR78
   continues from its state. *Opus r2 N1*: an RR78 first action is never replayed; the adapter computes it in both arms
@@ -650,3 +690,23 @@ never takes a step RR78 refuses; the second, public-state replay check; the seed
 - Should-fix taken: zero-length prefix (3.1); interest "unavailable" (3.2); K11 by voucher key and mechanism, and the
   softened cash sentence (6.3); the r_bare correction (6.2); kind (c) order; W label "not scored (horizon)"; L_V
   upgraded tiers; early-row status by item 9 (3.4); the adapter checks run first in the Phase 2 build.
+
+## 16. Changes in v4 and the freeze (plan council round 3, the last)
+
+Round 3 verdicts: **Sol** PHASE 1 DISAGREE (R3-1), PHASE 2 DISAGREE (R2-2, R2-3, R2-6), Q13a and Q13b AGREE
+(`advisor/round32_plan_sol_r3.md`); **Opus** PHASE 1 DISAGREE (P1-1), PHASE 2 AGREE, Q13a and Q13b AGREE, and "with P1-1
+applied, both verdicts are AGREE" (`advisor/round32_plan_opus_r3.md`). After three rounds AGENTS.md "Autonomy" takes
+the more conservative option. The remaining blocking items do not conflict with each other, so the most conservative
+option is to apply **every** seat's blocking text verbatim, which v4 does; nothing in v4 is coordinator text except
+the section and attribution labels.
+- Phase 1: Sol R3-1 (the pre-action boundary hash for the lossless split, 3.2 item 4; the 5(c) fixture and firing
+  checks) and Opus P1-1 (the hidden part is the complement of the public allowlist, 3.2 item 4 and section 2), both
+  verbatim; Opus S4 (firing records per R evaluation, 3.2 item 3).
+- Phase 2: Sol R2-2 (RR78 at the anchor under every deterministic guard, which also covers Opus S1's reserve), R2-3
+  (surrogate seed for every adapter-computed decision; the dispatcher strips deal identity from the scoring worker),
+  R2-6 (AUC multiplicity frozen before allocation), all verbatim; Opus S2 (K13 at a free-slot exit anchor) and S3 (check
+  2 at every R evaluation of the 20 anchors) verbatim; Opus S5 (section 13's Q8 line); Sol's should-fix on K12's
+  wording and on comparing replay actions by resolved descriptors.
+- **Freeze**: this file's sha256 and commit are in the campaign log's freeze row. Every later change is a dated
+  amendment written before it takes effect. The Phase 2 code is built after Phase 1, reviewed before it runs (section
+  11), and frozen against section 6.
