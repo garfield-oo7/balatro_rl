@@ -1,0 +1,5 @@
+games 30 pairs; archive worker-s 3125; off 14263; on 14583
+ratio_on_vs_archive 4.666; capture_overhead_on_vs_off 1.0224
+active_seconds 4793 (W=8); elapsed_factor 1.329
+forecast_phase1_all_1655_hours 37.06
+forecast_after_341_arrivals_hours 8.95
