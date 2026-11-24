@@ -189,6 +189,105 @@ def test_sol_r3_f3_the_ao_check_reads_each_comparisons_union(real):
         sc.c2o_eligibility(rec, "c" * 64)
 
 
+# ------------------------------------------------------------------------------------------------ the two machines
+import balatro_wrappers as bw  # noqa: E402
+import shop26_stage_b as s26  # noqa: E402
+
+MAC_WHEEL = "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl"
+LINUX_WHEEL = "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl"
+SCOREAPI = ("jackdaw-0.2.3+scoreapi.597d581-cp312-abi3-macosx_11_0_arm64.whl",
+            "3d259c23e2b47e9dd0010699b4dc83e3ea296696d75cbddb90639035f15d4fb0")
+
+
+def _machine(monkeypatch, wheel: str, sha: str | None = None, torch: str = "2.14.1") -> None:
+    """The process plays as a machine with `wheel` (an official wheel's pinned sha256 unless `sha`) and the pinned
+    dependency versions, `torch` as that machine's build reports it (the Linux CPU build: 2.14.1+cpu)."""
+    sha = sha or bw.OFFICIAL_WHEELS[wheel]
+    deps = dict(s26.dep_versions(), torch=torch)
+    monkeypatch.setattr(bw, "engine_provenance", lambda: {"version": "0.2.3", "label": "x", "wheel": wheel,
+                                                          "wheel_sha256": sha, "hash_source": "file",
+                                                          "official": wheel in bw.OFFICIAL_WHEELS})
+    monkeypatch.setattr(s26, "dep_versions", lambda: deps)
+
+
+def _fixture_result(real: dict) -> dict:
+    """A bound fixture-stage result of the two AO1C games, launched on this process's machine: the binding and each
+    cell's identity as rust_shop_panel.stage_c_main writes them."""
+    from types import SimpleNamespace
+    lists = {AGENT: list(SRC)}
+    doc = sc.build_manifest("fixture", [AGENT], ["AO1C"], lists)
+    ns = SimpleNamespace(agents=[AGENT], arms=["AO1C"], stage_c_manifest_sha256="m" * 64)
+    bind = rsp.stage_c_binding(ns, doc, lists)
+    r = dict(copy.deepcopy(real), identity=rsp.identity(*rsp.agent_row(AGENT), "AO1C"))
+    return json.loads(json.dumps({"thresholds": asdict(rss.THRESHOLDS), "seed_offset": None, "n": len(SRC),
+                                  "deal_list_sha256": bind["list_sha256"], "stage_c": bind, "results": [r]}))
+
+
+@pytest.mark.parametrize("launch,close", [(MAC_WHEEL, LINUX_WHEEL), (LINUX_WHEEL, MAC_WHEEL)])
+def test_sol_r3_f4_a_shard_is_reverified_under_its_own_launch_environment(real, monkeypatch, launch, close):
+    """Sol code review r3 finding 4, its probe: a bound shard played under the other authorized machine's wheel failed
+    stage_c_reverify as soon as the closing machine's wheel differed. Each shard is now checked against the environment
+    it records, when that environment is one of the two approved ones."""
+    with monkeypatch.context() as m:
+        _machine(m, launch, torch="2.14.1" if launch == MAC_WHEEL else "2.14.1+cpu")
+        data = _fixture_result(real)
+        rsp.stage_c_reverify(data, "on the launch machine")
+    _machine(monkeypatch, close, torch="2.14.1" if close == MAC_WHEEL else "2.14.1+cpu")
+    rsp.stage_c_reverify(data, "on the other machine")
+    assert data["results"][0]["identity"]["engine"]["wheel"] == launch          # the shard keeps its own identity
+
+
+@pytest.mark.parametrize("wheel,sha,torch,why", [
+    (*SCOREAPI, "2.14.1", "approved"),                                            # the score-API training wheel
+    (LINUX_WHEEL, "0" * 64, "2.14.1+cpu", "approved"),                            # an official name, other bytes
+    (LINUX_WHEEL, None, "2.15.0", "approved"),                                    # torch off requirements-rust.txt
+])
+def test_sol_r3_f4_a_shard_from_an_unapproved_environment_is_refused(real, monkeypatch, wheel, sha, torch, why):
+    with monkeypatch.context() as m:
+        _machine(m, wheel, sha, torch)
+        data = _fixture_result(real)
+    with pytest.raises(SystemExit, match=why):
+        rsp.stage_c_reverify(data, "shard")
+    d = doc(real, {a: B1 + B2 for a in COPIES})
+    for r in d["results"]:
+        r["identity"] = copy.deepcopy(data["results"][0]["identity"])
+    with pytest.raises(SystemExit, match=why):
+        close_of([d])
+
+
+def test_sol_r3_f4_a_mac_block_and_a_linux_block_close_as_one_cohort(real, monkeypatch):
+    """Sol code review r3 finding 4: a Mac block followed by an authorized Linux fallback block closes, each shard's
+    environment kept in the receipt for audit; the same shards give the same receipt on either closing machine. Two
+    identities that differ outside the environment are still refused."""
+    idents = {}
+    for wheel, torch in ((MAC_WHEEL, "2.14.1"), (LINUX_WHEEL, "2.14.1+cpu")):
+        with monkeypatch.context() as m:
+            _machine(m, wheel, torch=torch)
+            idents[wheel] = rsp.identity(*rsp.agent_row(AGENT), "AO1C")
+    first, second = doc(real, {a: B1 for a in COPIES}), doc(real, {a: B2 for a in COPIES}, tag="n")
+    for d, wheel in ((first, MAC_WHEEL), (second, LINUX_WHEEL)):
+        for r in d["results"]:
+            r["identity"] = copy.deepcopy(idents[wheel])
+            d["stage_c"]["identities"][f"{r['agent']}|AO1C"] = rsp.identity_digest(r["identity"])   # as launched
+    rec = close_of([first, second])
+    assert rec["complete"] and rec["arms"]["O"]["verdict"] == rec["arms"]["OT"]["verdict"] == "counted"
+    assert [s["environment"]["engine"]["wheel"] for s in rec["shards"]] == [MAC_WHEEL, LINUX_WHEEL]
+    with monkeypatch.context() as m:
+        _machine(m, MAC_WHEEL)
+        assert close_of([first, second]) == rec
+    second["results"][0]["identity"]["flags"] = dict(second["results"][0]["identity"]["flags"], obs_version="v1")
+    with pytest.raises(SystemExit, match="two identities"):
+        close_of([first, second])
+
+
+def test_the_approved_dependencies_are_requirements_rust_pins():
+    import re
+    pins = dict(re.findall(r"^([A-Za-z0-9_.-]+)==([^\s;]+)", (ROOT / "requirements-rust.txt").read_text(), re.M))
+    assert {k: v for k, v in sc.APPROVED_DEPS.items() if k != "jackdaw"} == {k: pins[k] for k in sc.APPROVED_DEPS
+                                                                             if k != "jackdaw"}
+    assert sc.APPROVED_DEPS["jackdaw"] == "0.2.3" and set(sc.APPROVED_DEPS) == set(s26.DEPS)
+
+
 def test_the_close_counts_blinds_over_both_blocks_and_shards(real):
     docs = [doc(real, {a: B1 for a in COPIES}), doc(real, {a: B2 for a in COPIES}, tag="n")]
     rec = close_of(docs)
