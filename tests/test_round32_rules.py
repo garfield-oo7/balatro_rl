@@ -460,3 +460,37 @@ def test_legal_tuples_match_the_engine_table_for_every_listed_consumable(key):
     got = {tuple(a.card_target) if a.card_target is not None else () for a in rw.action_table
            if int(a.action_type) == rc.USE and a.entity_target == 0}
     assert got and got == set(R.legal_tuples(r, "consumables", 0))
+
+
+# ------------------------------------------------------------------------------------------------ fix B: A1 v2, Death
+def test_a1_suit_tarot_ranked_base_suit_cards_only():
+    """Amendment A1 v2 item 1: only ranked (non-Stone) cards whose base suit is not the preferred suit; the most
+    cards; ties by the smallest position tuple. A Wild Card counts as its base suit only."""
+    h = [card(9, "Clubs", "m_stone"), card(5, "Spades"), card(9, "Hearts"), card(13, "Diamonds")]
+    assert R.resolve("c_sun", pack_row(h, "c_sun", 1, 3), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (1, 3))
+    w = [card(4, "Hearts", "m_wild"), card(6, "Spades", "m_wild"), card(8, "Hearts")]
+    assert R.resolve("c_sun", pack_row(w, "c_sun", 1, 3), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (1,))
+    only_stone = [card(9, "Clubs", "m_stone"), card(2, "Hearts")]
+    assert R.resolve("c_sun", pack_row(only_stone, "c_sun", 1, 3), "pack_cards", 0, ctx_k()).status == "unavailable"
+
+
+def test_a1_hanged_man_ranked_cards_most_then_lowest_base_ranks():
+    """Amendment A1 v2 item 2: ranked (non-Stone) cards outside the preferred rank; the most cards; then the sorted
+    base ranks (Ace high) smallest element by element; then the smallest position tuple."""
+    h = [card(9, "Clubs", "m_stone"), card(7, "Hearts"), card(3, "Clubs"), card(7, "Spades")]
+    assert R.resolve("c_hanged_man", pack_row(h, "c_hanged_man", 1, 2), "pack_cards", 0, ctx_k(rank=7)) == \
+        R.Tuple_("tuple", (2,))                                           # never the Stone Card
+    a = [card(14, "Clubs"), card(3, "Spades"), card(2, "Hearts"), card(13, "Hearts"), card(3, "Clubs")]
+    assert R.resolve("c_hanged_man", pack_row(a, "c_hanged_man", 1, 2), "pack_cards", 0, ctx_k(rank=9)) == \
+        R.Tuple_("tuple", (1, 2))                                         # [2, 3] beats [2, 14]; (1, 2) before (2, 4)
+
+
+def test_death_allows_a_receiver_of_the_preferred_rank():
+    """Review point 5: the rightmost selected card is the engine donor; the lowest-rank eligible receiver, with no ban
+    on a receiver of the same rank (jackdaw v0.2.3 consumables/hand.rs:24-35)."""
+    assert R.resolve("c_death", pack_row([card(13), card(13)], "c_death", 2, 2), "pack_cards", 0, ctx_k()) == \
+        R.Tuple_("tuple", (0, 1))
+    assert R.resolve("c_death", pack_row([card(13), card(13), card(4)], "c_death", 2, 2, mask={0, 1}), "pack_cards",
+                     0, ctx_k()) == R.Tuple_("tuple", (0, 1))
+    d = [card(3), card(13), card(5), card(13)]
+    assert R.resolve("c_death", pack_row(d, "c_death", 2, 2), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (0, 3))

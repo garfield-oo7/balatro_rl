@@ -242,18 +242,23 @@ def resolve(key: str, row: dict, area: str, e: int, ctx: dict) -> Tuple_:
             return Tuple_("unavailable")
         want = (lambda i: rk[i] == rank) if key in ENHANCERS else (lambda i: rk[i] is not None and next_rank(rk[i]) == rank)
         return pick(tuples, lambda t: (n if (n := sum(1 for i in t if want(i))) >= 1 else None))
-    if key == "c_hanged_man":
+    if key == "c_hanged_man":                          # amendment A1 v2 item 2
+        if rank is None:
+            return Tuple_("unavailable")
         ok = [t for t in tuples if all(rk[i] is not None and rk[i] != rank for i in t)]
-        return pick(ok, lambda t: (len(t), tuple(-rk[i] for i in sorted(t, key=lambda i: rk[i]))))
-    if key in SUIT_TAROT:
+        # the most cards, then the smallest ascending list of base ranks (Ace high; max of the negated list)
+        return pick(ok, lambda t: (len(t), tuple(-x for x in sorted(rk[i] for i in t))))
+    if key in SUIT_TAROT:                               # amendment A1 v2 item 1 (base suit; a Wild Card's own)
         if suit is None or SUIT_TAROT[key] != suit:
             return Tuple_("unavailable")
-        ok = [t for t in tuples if all(_suit_of_brief(hand[i]) not in (None, suit) for i in t)]
+        ok = [t for t in tuples if all(rk[i] is not None and _suit_of_brief(hand[i]) != suit for i in t)]
         return pick(ok, lambda t: len(t))
     if key == "c_death":
         if rank is None:
             return Tuple_("unavailable")
-        ok = [t for t in tuples if len(t) == 2 and rk[max(t)] == rank and rk[min(t)] is not None and rk[min(t)] != rank]
+        # the rightmost selected card is the engine's donor (jackdaw v0.2.3 consumables/hand.rs:24-35); any ranked
+        # receiver, a card of the preferred rank included (review r1 point 5)
+        ok = [t for t in tuples if len(t) == 2 and rk[max(t)] == rank and rk[min(t)] is not None]
         if not ok:
             return Tuple_("unavailable")
         donor = max(max(t) for t in ok)                 # the rightmost donor of the preferred rank
