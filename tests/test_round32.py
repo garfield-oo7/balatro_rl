@@ -311,14 +311,95 @@ def test_public_schema_refuses_a_record_outside_the_frozen_schema(game, edit):
     assert rc.public_schema_failures(bad)
 
 
-def test_the_write_boundary_enforces_structure_and_the_readers_enforce_types(game):
-    """A value of an unexpected type is written (its bytes survive for an offline recheck) and refused by the readers;
-    a path outside the allowlist is refused at write."""
+def test_the_write_boundary_runs_the_readers_validator(game, monkeypatch):
+    """Code review r2 B2: one validator at write and at read. A record of the wrong type or with a key outside the
+    allowlist at any depth is refused at write (its public part left empty, the snapshot whole in the hidden part, the
+    row flagged); the finished public document passes the reader's document check."""
     st = dict(_state0(game))
     st["game/dollars"] = "60"
-    assert rc.public_schema_failures(st, types=False) == [] and rc.public_schema_failures(st)
-    st["rng"] = {}
-    assert rc.public_schema_failures(st, types=False)
+    assert rc.public_schema_failures(st)
+    assert rc.public_doc_failures(rc.jsonable(game["out"]["public"])) == []
+    real = rc.split
+
+    def leaky(d):
+        pub, hid = real(d)
+        if pub.get("areas/jokers"):
+            pub["areas/jokers"] = [{**pub["areas/jokers"][0], "rng": {"seed": "x"}}] + pub["areas/jokers"][1:]
+        return pub, hid
+    monkeypatch.setattr(rc, "split", leaky)
+    cap = rc.Capture(1, 797001)
+    import types
+    rw = types.SimpleNamespace(cache=types.SimpleNamespace(game=None), env=types.SimpleNamespace(last_mask=None))
+    monkeypatch.setattr(rc, "target_info", lambda g, d: {})
+    d = rc.reassemble(*real(rc.jsonable(_full0(game))))
+    row = cap._row("a", rw, 5, "shop", 1, d, [], None, None, None)  # noqa: SLF001
+    assert row["public_schema_failures"] and "rng" in row["public_schema_failures"][0]
+    assert cap.pub_records[-1]["parts"] == {}
+    assert rc.public_doc_failures(rc.jsonable(cap.finish()["public"])) == []
+
+
+def _full0(game):
+    p, h = rc.record_state(game["out"]["public"], game["out"]["hidden"], 0)
+    return rc.reassemble(p, h)
+
+
+def _nested(doc, edit):
+    doc = copy.deepcopy(doc)
+    i = next(i for i, r in enumerate(doc["records"]) if r["parts"].get("areas/jokers"))
+    h = doc["records"][i]["parts"]["areas/jokers"]
+    v = copy.deepcopy(doc["blobs"][h])
+    edit(v)
+    h2 = rc.sha(v)
+    doc["blobs"][h2] = v
+    doc["records"][i]["parts"]["areas/jokers"] = h2
+    if all(h not in r["parts"].values() for r in doc["records"]):
+        del doc["blobs"][h]
+    return doc
+
+
+@pytest.mark.parametrize("name,edit", [
+    ("unreferenced RNG blob (code review r2 probe)", lambda d, hid: d["blobs"].update(
+        {rc.sha(hid["blobs"][hid["records"][0]["parts"]["tree"]["rng"]]):
+         hid["blobs"][hid["records"][0]["parts"]["tree"]["rng"]]})),
+    ("extra top-level key", lambda d, hid: d.update(rng={})),
+    ("extra record envelope key", lambda d, hid: d["records"][0].update(hidden_ref=0)),
+    ("record key of another game", lambda d, hid: d["records"][0].update(key=[2] + d["records"][0]["key"][1:])),
+    ("extra key on a board card", lambda d, hid: d.update(_nested(d, lambda v: v[0].update(rng_state=1)))),
+    ("extra key in a card's ability", lambda d, hid: d.update(_nested(d, lambda v: v[0]["ability"].update(seed=1)))),
+    ("extra key in a card's costs", lambda d, hid: d.update(_nested(d, lambda v: v[0]["costs"].update(next=1)))),
+    ("a nested table in ability.extra", lambda d, hid: d.update(_nested(
+        d, lambda v: v[0]["ability"].update(extra={"rng": {"a": 1}})))),
+])
+def test_public_document_is_an_allowlist_at_every_level(game, tmp_path, name, edit):
+    """Code review r2 B2: the public document is an allowlist at every level, enforced by the scorer's loader and the
+    coverage field `hidden`. The review's probe (a correctly hashed RNG blob added with no record pointing at it) and
+    keys added at the top level, in a record envelope and inside nested public shapes are each refused."""
+    import gzip
+    files = rc.write_parts(tmp_path, "shop13c_s1+ov2", 797001, game["out"])
+    doc = rc.load_public(tmp_path / files["public"]["file"])
+    edit(doc, game["out"]["hidden"])
+    assert rc.public_doc_failures(doc), name
+    f = tmp_path / "public" / "probe.json.gz"
+    f.write_bytes(gzip.compress(json.dumps(doc).encode()))
+    with pytest.raises(PermissionError, match="frozen schema"):
+        rc.load_public(f)
+
+
+def test_a_public_part_is_never_read_around_load_public(game, tmp_path):
+    files = rc.write_parts(tmp_path, "shop13c_s1+ov2", 797001, game["out"])
+    with pytest.raises(PermissionError, match="load_public"):
+        rc.load_part(tmp_path / files["public"]["file"])
+    assert rc.load_part(tmp_path / files["records"]["file"])["decisions"]
+
+
+def test_the_capture_refuses_to_write_an_unreferenced_public_blob(game, monkeypatch):
+    """Code review r2 B2 at write: a public blob no record references stops the capture before any part is written."""
+    snap = fixture_snap()
+    cap = rc.Capture(1, 797001)
+    play(snap, cap)
+    cap.pub_store.blobs[rc.sha({"seed": "x"})] = {"seed": "x"}
+    with pytest.raises(AssertionError, match="fails its schema at write"):
+        cap.finish()
 
 
 def test_load_public_refuses_a_part_that_moves_hidden_data_public(game, tmp_path):

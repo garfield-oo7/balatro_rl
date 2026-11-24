@@ -163,40 +163,142 @@ def split(d: dict) -> tuple[dict[str, Any], dict[str, Any]]:
     return public, {"tree": tree, "perm": perm}
 
 
-# The frozen public schema (plan section 2): each allowlisted path's JSON type. Areas are lists of cards (dicts with an
-# integer sort_id); deck and discard are unordered multisets, stored sorted by canonical card text; the four per-round
-# targets are public only while their joker is held.
-_LIST, _DICT, _INT, _STR = (list,), (dict,), (int,), (str,)
-PUBLIC_TYPES: dict[str, tuple] = {
-    "areas/jokers": _LIST, "areas/consumables": _LIST, "areas/shop_jokers": _LIST, "areas/shop_booster": _LIST,
-    "areas/shop_vouchers": _LIST, "areas/pack_cards": _LIST, "areas/hand": _LIST, "areas/deck": _LIST,
-    "areas/discard": _LIST, "sets/used_vouchers": _LIST, "hands": _DICT, "game/dollars": _INT,
-    "game/interest_cap": _INT, "current_round/reroll_cost": _INT, "current_round/free_rerolls": _INT,
-    "pack": (dict, type(None)), "round_resets/ante": _INT, "game/blind_on_deck": (str, type(None)),
-    "blind": (dict, type(None)), "round_resets/blind_choices": _DICT, "round_resets/blind_states": _DICT,
-    "round_resets/blind_tags": _DICT, "tags": _LIST}
-assert set(PUBLIC_TYPES) == {"/".join(p) for p in PUBLIC_ALLOWLIST}
+# The frozen public schema (plan section 2; code review r2 B2): an allowlist at every level. Each allowlisted path has
+# an exact shape mirroring the engine's serializer (jackdaw 0.2.3+scoreapi `crates/jackdaw-core/src/snapshot.rs`:
+# `card_json`, `ability_json`, `edition_json`, `blind_json`, `hands_json`, `pack_json`, `export`), whose importer
+# itself refuses any unknown key at any level. A dict shape lists its required keys and its optional keys; any other
+# key fails. `ability.extra` is the one value whose keys depend on the card (the center's config table): the reader
+# accepts a scalar or a flat table of scalars there, and the engine import in coverage field `boundary` checks its
+# keys against the center.
+NUM, INT, STR, BOOL, NONE = "num", "int", "str", "bool", "none"
 
 
-def public_schema_failures(public: dict[str, Any], types: bool = True) -> list[str]:
-    """The expanded public record against the frozen schema (code review r1 B2): only allowlisted paths; deck and
-    discard in canonical sorted (unordered) form; a per-round target only while its joker is on the board; and, with
-    `types`, each path of its type and every area a list of cards with integer sort_ids. Empty when it conforms. The
-    capture enforces the structural rules at write (what it controls: a failure there is a code bug); the readers
-    (`load_public`, coverage) enforce all of them, so a value of an unexpected type blocks the field and its bytes
-    survive for an offline recheck."""
-    bad = []
+def _shape(req: dict, opt: dict | None = None) -> tuple:
+    return ("dict", req, opt or {})
+
+
+def _list(of) -> tuple:
+    return ("list", of)
+
+
+def _one(*alts) -> tuple:
+    return ("one", alts)
+
+
+_BASE = _shape({"suit": STR, "value": STR, "id": INT, "nominal": NUM, "suit_nominal": NUM,
+                "suit_nominal_original": NUM, "face_nominal": NUM, "original_value": _one(STR, NONE),
+                "times_played": NUM})
+_ABILITY_NUMS = ("mult", "h_mult", "h_x_mult", "h_dollars", "p_dollars", "t_mult", "t_chips", "x_mult", "h_size",
+                 "d_size", "extra_value", "perma_bonus", "bonus", "hands_played_at_create")
+_ABILITY = _shape({**{k: NUM for k in _ABILITY_NUMS}, "extra": "extra", "forced_selection": _one(("const", True), NONE)},
+                  {"invis_rounds": NUM, "caino_xmult": NUM, "yorick_discards": NUM, "burnt_hand": NUM,
+                   "loyalty_remaining": NUM, "to_do_poker_hand": STR, "couponed": ("const", True),
+                   "played_this_ante": ("const", True), "perma_debuff": ("const", True),
+                   "queue_negative_removal": ("const", True)})
+CARD = _shape({"sort_id": INT, "center": STR, "front": _one(STR, NONE), "base": _one(_BASE, NONE),
+               "ability": _ABILITY, "edition": _one("edition", NONE), "seal": _one(STR, NONE), "debuff": BOOL,
+               "added_to_deck": BOOL, "facing": ("enum", ("front", "back")),
+               "costs": _shape({"base_cost": NUM, "extra_cost": NUM, "cost": NUM, "sell_cost": NUM}),
+               "stickers": _shape({"eternal": BOOL, "perishable": BOOL, "perish_tally": _one(NUM, NONE),
+                                   "rental": BOOL, "pinned": BOOL})})
+HAND_NAMES = ("Flush Five", "Flush House", "Five of a Kind", "Straight Flush", "Four of a Kind", "Full House", "Flush",
+              "Straight", "Three of a Kind", "Two Pair", "Pair", "High Card")
+SLOTS = {"Small": STR, "Big": STR, "Boss": STR}
+PUBLIC_SHAPES: dict[str, Any] = {
+    "areas/jokers": _list(CARD), "areas/consumables": _list(CARD), "areas/shop_jokers": _list(CARD),
+    "areas/shop_booster": _list(CARD), "areas/shop_vouchers": _list(CARD), "areas/pack_cards": _list(CARD),
+    "areas/hand": _list(CARD), "areas/deck": _list(CARD), "areas/discard": _list(CARD),
+    "sets/used_vouchers": _list(STR),
+    "hands": _shape({h: _shape({"level": NUM, "chips": NUM, "mult": NUM, "played": NUM, "played_this_round": NUM,
+                                "visible": BOOL}) for h in HAND_NAMES}),
+    "game/dollars": INT, "game/interest_cap": INT, "current_round/reroll_cost": INT,
+    "current_round/free_rerolls": INT,
+    "pack": _one(_shape({"kind": STR, "choices_remaining": NUM, "dealt": _list(INT), "return_phase": STR}), NONE),
+    "round_resets/ante": INT, "game/blind_on_deck": _one(("enum", tuple(SLOTS)), NONE),
+    "blind": _one(_shape({"key": STR, "chips": NUM, "mult": NUM, "dollars": NUM, "boss": BOOL, "disabled": BOOL,
+                          "triggered": BOOL, "prepped": BOOL, "eye_hands": _list(STR),
+                          "mouth_hand": _one(STR, NONE), "discards_sub": _one(NUM, NONE),
+                          "hands_sub": _one(NUM, NONE)}), NONE),
+    "round_resets/blind_choices": _shape({}, SLOTS),
+    "round_resets/blind_states": _shape(SLOTS),
+    "round_resets/blind_tags": _one(_shape({"Small": _one(STR, NONE), "Big": _one(STR, NONE)}), NONE),
+    "tags": _list(_shape({"key": STR})),
+    # the four per-round targets, public only while their joker is held
+    "current_round/idol_card": _shape({"suit": STR, "rank": STR, "id": INT}),
+    "current_round/mail_card": _shape({"rank": STR, "id": INT}),
+    "current_round/ancient_card": _shape({"suit": _one(STR, NONE)}),
+    "current_round/castle_card": _shape({"suit": STR}),
+}
+assert set(PUBLIC_SHAPES) == {"/".join(p) for p in PUBLIC_ALLOWLIST} | {f"current_round/{f}" for f in ROUND_TARGETS}
+NONFINITE = ({"$f": "nan"}, {"$f": "inf"}, {"$f": "-inf"})
+
+
+def shape_failures(v: Any, shape: Any, where: str) -> list[str]:
+    """`v` against one shape (exact keys at every level); the first few failures, each naming its JSON path."""
+    if shape == NUM:
+        ok = (isinstance(v, (int, float)) and not isinstance(v, bool)) or v in NONFINITE
+    elif shape == INT:
+        ok = isinstance(v, int) and not isinstance(v, bool)
+    elif shape == STR:
+        ok = isinstance(v, str)
+    elif shape == BOOL:
+        ok = isinstance(v, bool)
+    elif shape == NONE:
+        ok = v is None
+    elif shape == "extra":                  # a scalar, or a flat table of scalars (keys checked by the engine import)
+        scalar = (lambda x: x is None or isinstance(x, (int, float, str, bool)) or x in NONFINITE)
+        ok = scalar(v) or (isinstance(v, dict) and "$f" not in v and
+                           all(isinstance(x, (int, float, str, bool)) or x in NONFINITE for x in v.values()))
+    elif shape == "edition":                # {"type": kind, kind: true, chips/mult/x_mult optional}
+        kind = v.get("type") if isinstance(v, dict) else None
+        if not isinstance(kind, str) or kind in ("type", "chips", "mult", "x_mult"):
+            return [f"{where}: not an edition"]
+        return shape_failures(v, _shape({"type": STR, kind: ("const", True)},
+                                        {"chips": NUM, "mult": NUM, "x_mult": NUM}), where)
+    elif shape[0] == "const":
+        ok = v is shape[1]
+    elif shape[0] == "enum":
+        ok = isinstance(v, str) and v in shape[1]
+    elif shape[0] == "one":
+        for alt in shape[1]:
+            if not shape_failures(v, alt, where):
+                return []
+        return [f"{where}: matches none of its allowed shapes"]
+    elif shape[0] == "list":
+        if not isinstance(v, list):
+            return [f"{where}: not a list"]
+        bad: list[str] = []
+        for i, x in enumerate(v):
+            bad += shape_failures(x, shape[1], f"{where}[{i}]")
+            if len(bad) >= 3:
+                break
+        return bad
+    else:                                   # ("dict", required, optional)
+        _, req, opt = shape
+        if not isinstance(v, dict):
+            return [f"{where}: not an object"]
+        bad = [f"{where}: key {k!r} is not in the allowlist" for k in sorted(set(v) - set(req) - set(opt))]
+        bad += [f"{where}: required key {k!r} is missing" for k in sorted(set(req) - set(v))]
+        for k, x in v.items():
+            if k in req or k in opt:
+                bad += shape_failures(x, req.get(k, opt.get(k)), f"{where}.{k}")
+            if len(bad) >= 3:
+                break
+        return bad
+    return [] if ok else [f"{where}: {type(v).__name__} is not {shape if isinstance(shape, str) else shape[0]}"]
+
+
+def public_schema_failures(public: dict[str, Any]) -> list[str]:
+    """One expanded public record against the frozen schema (code review r1 and r2 B2), the same check at write and at
+    read: only allowlisted paths; each path's value of its exact shape at every level (`PUBLIC_SHAPES`); deck and
+    discard in canonical sorted (unordered) form; a per-round target only while its joker is on the board. Empty when
+    it conforms."""
+    if not isinstance(public, dict):
+        return ["the public record is not an object"]
     targets = {f"current_round/{f}": j for f, j in ROUND_TARGETS.items()}
-    for k in sorted(set(public) - set(PUBLIC_TYPES) - set(targets)):
-        bad.append(f"public path {k} is not in the allowlist")
-    for k, tps in PUBLIC_TYPES.items():
-        if types and k in public and (not isinstance(public[k], tps) or isinstance(public[k], bool)):
-            bad.append(f"public path {k} is a {type(public[k]).__name__}, not {'/'.join(t.__name__ for t in tps)}")
-    for k, v in public.items():
-        if types and k.startswith("areas/") and isinstance(v, list) and not all(
-                isinstance(c, dict) and isinstance(c.get("sort_id"), int) and not isinstance(c.get("sort_id"), bool)
-                for c in v):
-            bad.append(f"public area {k} holds an entry that is not a card with an integer sort_id")
+    bad = [f"public path {k} is not in the allowlist" for k in sorted(set(public) - set(PUBLIC_SHAPES))]
+    for k in sorted(set(public) & set(PUBLIC_SHAPES)):
+        bad += [f"public path {x}" for x in shape_failures(public[k], PUBLIC_SHAPES[k], k)]
     for path in MULTISET_PATHS:
         v = public.get(_key(path))
         if isinstance(v, list) and [canon(c) for c in v] != sorted(canon(c) for c in v):
@@ -383,7 +485,7 @@ class Capture:
         order = self._order.get(step, 0)
         self._order[step] = order + 1
         public, hidden = split(dj)
-        schema_bad = public_schema_failures(public, types=False)
+        schema_bad = public_schema_failures(public)
         if schema_bad:                                # refused at the write boundary: nothing goes public
             public, hidden = {}, {"tree": dj, "perm": {}}
         pparts = {k: self.pub_store.put(v) for k, v in public.items()}
@@ -608,6 +710,8 @@ class Capture:
                    "executed": self.executed_rows, "cashouts": self.cashouts, "offers": offer_fates(self)}
         public = {"schema": SCHEMA + "/public", "copy": self.copy, "deal": self.deal, "records": self.pub_records,
                   "blobs": self.pub_store.blobs}
+        bad = public_doc_failures(jsonable(public))   # the write boundary runs the reader's validator (r2 B2)
+        assert not bad, f"capture: the public part fails its schema at write (deal {self.deal}): {bad[:3]}"
         hidden = {"schema": SCHEMA + "/hidden", "copy": self.copy, "deal": self.deal, "records": self.hid_records,
                   "blobs": self.hid_store.blobs}
         return {"records": records, "public": public, "hidden": hidden, "fixtures": self.fixtures}
@@ -704,39 +808,80 @@ def write_parts(base, agent: str, deal: int, out: dict) -> dict[str, dict]:
 
 
 def load_public(path) -> dict:
-    """The scorer's loader: a public part only (refuses anything under another directory or with another schema)."""
+    """The scorer's loader: a public part only. Refuses a file under another directory, and any document that fails
+    `public_doc_failures` (the same validator the capture runs at write), so it never returns a byte outside the
+    allowlist."""
     import gzip
     from pathlib import Path
     p = Path(path)
     if p.parent.name != PART_DIRS["public"]:
         raise PermissionError(f"{p}: the scorer reads public parts only")
-    doc = json.loads(gzip.open(p, "rt").read())
-    if doc.get("schema") != SCHEMA + "/public":
-        raise PermissionError(f"{p}: not a public part ({doc.get('schema')})")
-    if bad := public_doc_failures(doc):              # the read boundary (code review r1 B2)
+    try:
+        doc = json.loads(gzip.decompress(p.read_bytes()))
+    except (OSError, ValueError, EOFError) as e:
+        raise PermissionError(f"{p}: not a gzip JSON part ({type(e).__name__})") from None
+    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA + "/public":
+        raise PermissionError(f"{p}: not a public part ({doc.get('schema') if isinstance(doc, dict) else doc!r:.40})")
+    if bad := public_doc_failures(doc):              # the read boundary (code review r1 and r2 B2)
         raise PermissionError(f"{p}: the public part does not conform to the frozen schema: {bad[0]}")
     return doc
 
 
+PUBLIC_DOC_KEYS = ("schema", "copy", "deal", "records", "blobs")
+RECORD_KEYS = ("key", "parts")
+KINDS = ("a", "b", "c")
+
+
+def _hex64(h) -> bool:
+    return isinstance(h, str) and len(h) == 64 and all(c in "0123456789abcdef" for c in h)
+
+
 def public_doc_failures(doc: dict) -> list[str]:
-    """A public part file against the frozen schema: every blob's key is the sha256 of its value, every record's
-    parts name stored blobs, and every expanded record conforms (`public_schema_failures`)."""
-    bad = []
-    blobs = doc.get("blobs")
-    if not isinstance(blobs, dict) or not isinstance(doc.get("records"), list):
-        return ["no blob store or record list"]
-    bad += [f"blob {h[:12]} does not hash to its key" for h, v in blobs.items() if sha(v) != h]
-    for i, r in enumerate(doc["records"]):
-        parts = r.get("parts") if isinstance(r, dict) else None
-        if not isinstance(parts, dict) or any(h not in blobs for h in parts.values()):
+    """A public part document against the frozen schema, at every level (code review r2 B2): exactly the keys
+    `PUBLIC_DOC_KEYS`; integer copy and deal; every record exactly `{"key", "parts"}` with the key
+    `[copy, deal, step, order, kind]` of this game and `parts` mapping allowlisted paths to stored blob hashes; the
+    blob store exactly the referenced hashes (an unreferenced blob is refused), each blob's key the sha256 of its value;
+    and every expanded record conforming to `public_schema_failures`. Empty when the document conforms."""
+    if not isinstance(doc, dict):
+        return ["the public part is not an object"]
+    bad = [f"top-level key {k!r} is not in the allowlist" for k in sorted(set(doc) - set(PUBLIC_DOC_KEYS))]
+    bad += [f"top-level key {k!r} is missing" for k in PUBLIC_DOC_KEYS if k not in doc]
+    if bad:
+        return bad
+    if doc["schema"] != SCHEMA + "/public" or not all(
+            isinstance(doc[k], int) and not isinstance(doc[k], bool) for k in ("copy", "deal")):
+        bad.append("the schema tag, copy or deal is malformed")
+    blobs, records = doc["blobs"], doc["records"]
+    if not isinstance(blobs, dict) or not isinstance(records, list):
+        return bad + ["no blob store or record list"]
+    bad += [f"blob {str(h)[:12]} does not hash to its key" for h, v in blobs.items() if not _hex64(h) or sha(v) != h]
+    used: set[str] = set()
+    for i, r in enumerate(records):
+        if not isinstance(r, dict) or set(r) != set(RECORD_KEYS):
+            bad.append(f"record {i}: its envelope is not exactly {list(RECORD_KEYS)}")
+            continue
+        key, parts = r["key"], r["parts"]
+        if not (isinstance(key, list) and len(key) == 5 and key[:2] == [doc["copy"], doc["deal"]] and
+                all(isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in key[2:4]) and key[4] in KINDS):
+            bad.append(f"record {i}: its key {str(key)[:80]} is not [copy, deal, step, order, kind] of this game")
+        if not isinstance(parts, dict) or not all(isinstance(h, str) and h in blobs for h in parts.values()):
             bad.append(f"record {i} names a part that is not stored")
             continue
+        used |= set(parts.values())
         bad += [f"record {i}: {x}" for x in public_schema_failures({k: blobs[h] for k, h in parts.items()})]
+        if len(bad) > 20:
+            break
+    if extra := sorted(set(blobs) - used):
+        bad.append(f"{len(extra)} stored blobs are referenced by no record (first {str(extra[0])[:12]})")
     return bad
 
 
 def load_part(path) -> dict:
+    """A records, hidden or fixtures part (checker and rules). A public part is read only through `load_public`."""
     import gzip
+    from pathlib import Path
+    if Path(path).parent.name == PART_DIRS["public"]:
+        raise PermissionError(f"{path}: a public part is read through load_public (its schema is enforced there)")
     return json.loads(gzip.open(path, "rt").read())
 
 
