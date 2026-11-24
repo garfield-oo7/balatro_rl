@@ -203,3 +203,210 @@ def test_the_real_sample_list_gives_the_plans_design():
     ranks = sorted({int(lab["hash_rank"]) for lab in labs.values() if lab["in_500"] == "1"})
     assert acc.k == ranks.index(int(labs[k]["hash_rank"])) and acc.archive.k == 500
     assert list(acc.ledger) == [k] and acc.ledger[k]["design_weight"] == 2.0
+
+
+# ------------------------------------------------------------------------------------------------ code review r3
+# Acceptance tests written before the r3 fixes (round32/test_brief_r3.md): each fails at add9def31 for the defect the
+# review names. The fix may not edit these assertions. They build dispatcher outputs with the dispatcher tests'
+# helpers (host-ledger rows in the shape `run` writes) and read them through every reader.
+sys.path.insert(0, str(ROOT / "tests"))
+import json  # noqa: E402
+
+import round32_check as C  # noqa: E402
+import round32_dispatch as D  # noqa: E402
+import rust_scripted_shop as rss  # noqa: E402
+from test_round31_dispatch import Sim  # noqa: E402
+from test_round32_dispatch import (HERE, MODELS3, accept, finalize_real, launch_rows, sim_run,  # noqa: E402,F401
+                                   stub_checks)
+
+RSHA = "r" * 64                                    # the production receipt's sha256 bound in the launch binding
+FINAL_FOR_ANALYSIS = ("complete", "capped")
+
+
+def readers(out: Path) -> dict:
+    """Each reader's verdict on one output: the snapshot's disposition, the prefix file's run status (written by
+    `round32_dispatch.py prefix`, read back through `read_prefix`) and the driver adapter's disposition; "refused"
+    where the reader refuses the output."""
+    try:
+        snap = C.accepted_snapshot(out)
+    except ValueError:
+        return {"snapshot": "refused", "prefix": "refused", "driver": "refused"}
+    v = {"snapshot": snap["doc"]["disposition"]}
+    try:
+        D.main(["prefix", str(out)])
+        v["prefix"] = C.read_prefix(out / "prefix.json")["run"]["status"]
+    except (SystemExit, ValueError):
+        v["prefix"] = "refused"
+    try:
+        v["driver"] = P.adapt(snap).disposition
+    except P.Refused:
+        v["driver"] = "refused"
+    return v
+
+
+def not_final(v: dict) -> bool:
+    """No reader uses the output for the analysis: the prefix reader and the driver refuse it, and the snapshot (if it
+    reads it at all) does not call it complete or capped."""
+    return v["prefix"] == v["driver"] == "refused" and v["snapshot"] not in FINAL_FOR_ANALYSIS
+
+
+def production_out(tmp_path: Path, led: Path, monkeypatch, n: int = 2, closed: str = "interrupted") -> Path:
+    """A production output under the real launch binding: n census games accepted by launch r1, which closed
+    `closed` (manifest and host stop row)."""
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
+    monkeypatch.setattr(D, "model_pins", lambda: MODELS3)
+    monkeypatch.setattr(D.r31d, "head", lambda: ("h0", False))
+    out = (tmp_path / "prod").resolve()
+    for r in rss.round32_list("sample")[:n]:
+        accept(out, D.Job(int(r["copy"]), int(r["deal"]), "census"))
+    finalize_real(out, "production", led, complete=False, closed=closed)
+    bind = json.loads(json.dumps(D.binding("production", list(D.PRODUCTION_CELLS), "linux", "h0", None, led, RSHA)))
+    (out / "launch.json").write_text(json.dumps(bind, indent=1, sort_keys=True))
+    (out / "manifest.json").write_text(json.dumps({**bind, "run_id": "r1", "complete": False, "closed": closed}))
+    return out
+
+
+def resume(tmp_path: Path, out: Path, led: Path, monkeypatch) -> None:
+    """A same-binding production resume of OUT (receipt checks stubbed, a simulated runner that plays nothing)."""
+    monkeypatch.setattr(D, "receipt_failures", lambda *a, **k: [])
+    rf = tmp_path / "receipt.json"
+    rf.write_text("{}")
+    sim = Sim({})
+    sim.close = lambda: None
+    try:
+        D.run("production", out, "linux", 2, 22.0, 18.3, rf, RSHA, led, None, skip_host_checks=True,
+              runner_factory=lambda: sim, clock=sim.clock, sleep=sim.sleep, power=sim.power,
+              dispatcher_kw={"call": sim.call, "tick": 1.0, "power_every": 1.0})
+    except SystemExit:
+        pass                                                            # a refused resume (the caps prevent it)
+
+
+def old_termination_then_incomplete(tmp_path: Path, led: Path, monkeypatch) -> Path:
+    """Launch r1 accepted a game, had one terminated at the deadline and closed `deadline`; a resume r2 accepted one
+    more game and closed `incomplete` (no cap): the latest attempt is incomplete."""
+    out = production_out(tmp_path, led, monkeypatch, n=1, closed="deadline")
+    rows = rss.round32_list("sample")
+    term = {"copy": int(rows[5]["copy"]), "deal": int(rows[5]["deal"]), "cell": "census", "status": "terminated",
+            "failures": ["terminated: deadline"], "run_id": "r1"}
+    with open(out / "ledger.jsonl", "a") as f:
+        f.write(json.dumps(term) + "\n")
+    accept(out, D.Job(int(rows[1]["copy"]), int(rows[1]["deal"]), "census"), run_id="r2")
+    launch_rows(led, out, "r2", "production", closed="incomplete")
+    man = json.loads((out / "manifest.json").read_text())
+    (out / "manifest.json").write_text(json.dumps({**man, "run_id": "r2", "complete": False, "closed": "incomplete"}))
+    return out
+
+
+@pytest.mark.parametrize("case", ["time_remaining", "time_exhausted", "disk_exhausted",
+                                  "old_termination_then_incomplete"])
+def test_interrupted_prefix_requires_cap_refusal_and_uses_latest_attempt(tmp_path, stub_checks, monkeypatch, case):
+    """Code review r3 item 7 (B4, A2 item 1, fix C point 6). A production launch closed `interrupted` (a worker crash)
+    is resumable while the caps permit, so no reader uses its prefix: the snapshot does not call it final (Sol's probe:
+    its disposition is not `interrupted`), and the prefix reader and the driver refuse it alike. Only a refused resume
+    (time exhausted, or the disk at the cut-off) moves it to one final capped state that the checker and the driver
+    both read. A historical terminated row never makes a newer incomplete attempt look capped."""
+    led = tmp_path / "h.jsonl"
+    if case == "old_termination_then_incomplete":
+        v = readers(old_termination_then_incomplete(tmp_path, led, monkeypatch))
+        assert not_final(v), f"item 7: an incomplete latest attempt after an old termination reads as {v}"
+        return
+    out = production_out(tmp_path, led, monkeypatch)
+    v = readers(out)
+    assert not_final(v) and v["snapshot"] != "interrupted", \
+        f"item 7: a resumable interrupted production run is read as {v} (checker and driver must both refuse it)"
+    if case == "time_remaining":
+        return
+    if case == "time_exhausted":
+        D.append_ledger(led, {"event": "charge", "host": HERE, "source_sha256": "a" * 64, "t": 1.0,
+                              "active_seconds": 22 * 3600.0, "runs": 1, "outs": []})
+    else:
+        monkeypatch.setattr(D, "DISK_CAP", D.DISK_MARGIN * 2 + D.LOG_LIMIT + 1)   # a cut-off of one byte
+    resume(tmp_path, out, led, monkeypatch)
+    v = readers(out)
+    assert v == {"snapshot": "capped", "prefix": "capped", "driver": "capped"}, \
+        f"item 7: after a resume the caps refused, the readers give {v}, not one final capped state"
+
+
+EVERY_READER_STATES = ["old_termination_then_incomplete", "settled_then_resumed", "cap_blocked_final",
+                       "sibling_ledger"]
+
+
+@pytest.mark.parametrize("state", EVERY_READER_STATES)
+def test_one_ledger_state_gives_every_reader_the_same_disposition(tmp_path, stub_checks, monkeypatch, state):
+    """Code review r3 process note (one checker function, every reader calls it). The same ledger and manifest state
+    reaches certification, the snapshot, `read_prefix` and the driver's `adapt`, and they reach one disposition:
+    - old_termination_then_incomplete (item 7): no reader treats the newer incomplete attempt as capped;
+    - settled_then_resumed (item 5): launch r1 accepted games and was killed and settled; a resume r2 closed at the
+      deadline. Every reader reads one capped run;
+    - cap_blocked_final (item 7): an interrupted run whose resume the time cap refused. Every reader reads it capped;
+    - sibling_ledger (items 1 and 8): an identity run bound to a file beside the campaign ledger, not the ledger
+      itself. Certification refuses it, and so does the snapshot every other reader builds on."""
+    led = tmp_path / "h.jsonl"
+    if state == "old_termination_then_incomplete":
+        v = readers(old_termination_then_incomplete(tmp_path, led, monkeypatch))
+        assert not_final(v), f"one state, every reader: the readers give {v}"
+    elif state == "settled_then_resumed":
+        out = production_out(tmp_path, led, monkeypatch, closed="deadline")
+        led.write_text("")
+        launch_rows(led, out, "r1", "production", closed=None)          # r1 killed: start row only
+        D.settle(led, "r1", now=lambda: 5000.0, alive=lambda pid: False, unit=lambda u: (False, None),
+                 procs=lambda o: [])
+        rows = rss.round32_list("sample")
+        accept(out, D.Job(int(rows[2]["copy"]), int(rows[2]["deal"]), "census"), run_id="r2")
+        launch_rows(led, out, "r2", "production", closed="deadline")
+        man = json.loads((out / "manifest.json").read_text())
+        (out / "manifest.json").write_text(json.dumps({**man, "run_id": "r2", "closed": "deadline"}))
+        v = readers(out)
+        assert v == {"snapshot": "capped", "prefix": "capped", "driver": "capped"}, \
+            f"one state, every reader: a settled then resumed run reads as {v}"
+    elif state == "cap_blocked_final":
+        out = production_out(tmp_path, led, monkeypatch)
+        D.append_ledger(led, {"event": "charge", "host": HERE, "source_sha256": "a" * 64, "t": 1.0,
+                              "active_seconds": 22 * 3600.0, "runs": 1, "outs": []})
+        resume(tmp_path, out, led, monkeypatch)
+        v = readers(out)
+        assert v == {"snapshot": "capped", "prefix": "capped", "driver": "capped"}, \
+            f"one state, every reader: a cap-blocked interrupted run reads as {v}"
+    else:
+        monkeypatch.setattr(D, "HOST_LEDGER", led)
+        sib = tmp_path / "sibling.jsonl"
+        out = tmp_path / "ident"
+        for cell in ("off", "on"):
+            for key in D.identity_keys():
+                accept(out, D.Job(*key, cell))
+        finalize_real(out, "identity", sib)
+        cert = D.certification_failures(out, "linux", "h0", MODELS3, D.list_pins(), led)
+        snap = readers(out)["snapshot"]
+        assert cert, "control: certification against the campaign ledger refuses the sibling-bound run"
+        assert snap == "refused", f"one state, every reader: certification refuses the run, the snapshot reads {snap}"
+
+
+def test_production_analysis_rechecks_coverage_by_default_and_records_it(docs, tmp_path, monkeypatch):
+    """Code review r3, fix D point 2. The production analysis (`round32_phase1.py OUT --json R`, no flag) re-runs the
+    coverage checks on every accepted game by default and records that setting and the checker's head in the
+    result's provenance (`inputs.snapshot.recheck_coverage`, `inputs.snapshot.checker_head`); the second snapshot
+    read, just before writing, verifies the file bindings and the disposition without rebuilding coverage."""
+    import subprocess
+    cov = {k: dict(ALL) for k in labels()}
+    calls = []
+
+    def snap_of(out, recheck_coverage=False):
+        calls.append(recheck_coverage)
+        return snapshot(cov)
+    monkeypatch.setattr(C, "accepted_snapshot", snap_of)
+    monkeypatch.setattr(P, "sample_labels", lambda: (labels(), "f" * 64))
+    monkeypatch.setattr(R, "world_outcomes", lambda: [(24, 1)] * 10 + [(c, 0) for c in range(24) for _ in range(5)])
+    monkeypatch.setattr(P, "DOCS", docs[0])
+    monkeypatch.setattr(P, "PINS", docs[1])
+    monkeypatch.setattr(R, "load_game", lambda line, cdir, label: {"copy": 1, "deal": int(line["row"]["seed"]),
+                                                                   "records": {"decisions": [], "offers": []},
+                                                                   "states": {}})
+    res_f = tmp_path / "result.json"
+    assert P.main([str(tmp_path / "prod"), "--json", str(res_f), "--allow-dirty"]) == 0
+    res = json.loads(res_f.read_text())
+    head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    assert calls[:1] == [True], "fix D point 2: the production analysis does not re-run coverage by default"
+    assert calls[1:] == [False], "fix D point 2: the second snapshot read rebuilds coverage"
+    prov = res["inputs"]["snapshot"]
+    assert prov.get("recheck_coverage") is True and prov.get("checker_head") == head, \
+        "fix D point 2: the result does not record the coverage recheck setting and the checker head"
