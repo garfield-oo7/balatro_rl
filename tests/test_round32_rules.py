@@ -49,7 +49,7 @@ def bits(n: int, on=None) -> str:
 
 def row(**kw) -> dict:
     base = {"row": 0, "kind": "a", "phase": "shop", "visit": 1, "step": 10, "order": 0, "ante": 5, "blinds_beaten": 12,
-            "dollars": 30, "consumables_held": 0, "consumable_slots": 2, "jokers_held": 5, "joker_slots": 5,
+            "dollars": 30, "interest_now": 0, "consumables_held": 0, "consumable_slots": 2, "jokers_held": 5, "joker_slots": 5,
             "reroll_cost": 5, "free_rerolls": 0, "shelf": [], "pack": None, "table": [], "wrapper_mask": None,
             "net_mask": None, "resolved": {"type": 6, "rule": "", "entity_sid": None, "card_sids": None},
             "targeting": {"type_mask": bits(23), "entity_masks": {str(t): bits(8) for t in (8, 9, 11, 12, 13, 14)},
@@ -248,7 +248,12 @@ def test_walk_unknown_state_supersedes():
     assert w.certain == [] and set(w.possible) >= {1, 2}
     rows[1]["blinds_beaten"] = 99                                      # the next blind cannot be established
     w = R.walk("K1", "mid", game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}]))
-    assert 1 in w.possible
+    assert w.certain == [2] and w.possible == []     # B6: a certain later legal selection settles the offer's point
+    rows[2]["blinds_beaten"] = 99
+    w = R.walk("K1", "mid", game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}]))
+    assert w.certain == [2]                          # the archived A6 Boss loss bounds rows 1-2 inside the mid window
+    w = R.walk("K1", "mid", game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}], end_cell="A8_Boss"))
+    assert w.certain == [] and w.possible == [0, 1, 2] and w.exists   # it exists; every feasible last selection kept
 
 
 def test_walk_pack_rule_compares_pick_or_skip_only():
@@ -319,20 +324,25 @@ def test_exposure_bounds_appearance_status_and_w1():
     win = game(k1_rows(1, pl, start_blind=15), [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}],
                end_cell="A8_Boss", won="1", deal=980099)
     r2 = R.exposure("K1", "mid", [win], {(1, 980099): 1.0}, conv)
-    assert r2["winners"]["certain"] == [[1, 980099]] and r2["w1"] == pytest.approx(100 / 3000)
+    assert r2["winners"]["certain"] == [[1, 980099]] and r2["w1"]["lower"] == pytest.approx(100 / 3000)
     missing = R.exposure("K1", "mid", [], {(1, 5): 2.0}, conv, missing={(1, 5): {"end_cell": "A6_Big", "won": "0"}})
     assert missing["emax_all"]["lower"] == 0 and missing["emax_all"]["upper"] > 0
 
 
 def test_status_rules():
     base = {"window": "mid", "copies": {"lower": [1, 2, 3], "upper": [1, 2, 3]}, "deals": {"lower": 12, "upper": 12},
-            "emax_horizon": {"lower": 0.5, "upper": 0.6}, "emax_all": {"lower": 1.0, "upper": 1.0}, "w1": 0.0}
-    assert R.status(base) == {"status": "phase1_pass", "roster": True, "reason": ""}
-    assert R.status({**base, "w1": 0.3})["roster"] is False
+            "emax_horizon": {"lower": 0.5, "upper": 0.6}, "emax_all": {"lower": 1.0, "upper": 1.0},
+            "w1": {"lower": 0.0, "upper": 0.0}}
+    assert R.status(base) == {"status": "phase1_pass", "gate": True, "roster": True, "reason": ""}
+    excluded = R.status({**base, "w1": {"lower": 0.3, "upper": 0.3}})       # B6: unresolved with the 6.5 reason
+    assert excluded == {"status": "unresolved", "gate": True, "roster": False,
+                        "reason": "winner risk (outside the horizon)"}
+    assert R.status({**base, "w1": {"lower": 0.0, "upper": 0.3}})["reason"] == "incomplete coverage (W_1)"
     assert R.status({**base, "emax_all": {"lower": 0.1, "upper": 0.2}})["status"] == "failed"
     assert R.status({**base, "emax_horizon": {"lower": 0.1, "upper": 0.6}})["reason"] == "incomplete coverage"
     assert R.status({**base, "emax_horizon": {"lower": 0.1, "upper": 0.2}})["reason"] == "unvalidated horizon"
-    assert R.status({**base, "window": "early"}) == {"status": "unresolved", "reason": "unvalidated horizon"}
+    assert R.status({**base, "window": "early"}) == {"status": "unresolved", "gate": None, "roster": None,
+                                                     "reason": "unvalidated horizon"}
     assert R.status({**base, "deals": {"lower": 9, "upper": 9}})["status"] == "unresolved"
 
 
@@ -343,13 +353,14 @@ def test_horizon_and_cells():
 
 # ------------------------------------------------------------------------------------------------ mask classes
 def test_mask_classes_from_reads():
-    r = row(table=[[5, None, None], [15, 0, None], [8, 0, None], [6, None, None]],
+    r = row(table=[[5, None, None], [15, 0, None], [8, 0, None], [6, None, None]], base_mask="1111",
             wrapper_mask="1011", net_mask="1010")
     r["targeting"]["type_mask"] = "".join("0" if t == 12 else "1" for t in range(23))
+    r["targeting"]["entity_masks"].update({"22": "11000000", "15": "10000000"})   # B7: no entity mask is unknown
     assert R.mask_class(r, 12, 0) == "engine_illegal"
     assert R.mask_class(r, 22, 1) == "legal_absent"
     assert R.mask_class(r, 15, 0) == "wrapper_masked"
-    assert R.mask_class(r, 6) == "rule_excluded"
+    assert R.mask_class(r, 6) == "wrapper_masked"                      # B7: base on, network off (plan 3.3), not a rule
     assert R.mask_class(r, 5) == "available"
     r["targeting"]["entity_masks"]["8"] = "0" * 8
     assert R.mask_class(r, 8, 0) == "engine_illegal"
@@ -460,3 +471,366 @@ def test_legal_tuples_match_the_engine_table_for_every_listed_consumable(key):
     got = {tuple(a.card_target) if a.card_target is not None else () for a in rw.action_table
            if int(a.action_type) == rc.USE and a.entity_target == 0}
     assert got and got == set(R.legal_tuples(r, "consumables", 0))
+
+
+# ------------------------------------------------------------------------------------------------ fix B: A1 v2, Death
+def test_a1_suit_tarot_ranked_base_suit_cards_only():
+    """Amendment A1 v2 item 1: only ranked (non-Stone) cards whose base suit is not the preferred suit; the most
+    cards; ties by the smallest position tuple. A Wild Card counts as its base suit only."""
+    h = [card(9, "Clubs", "m_stone"), card(5, "Spades"), card(9, "Hearts"), card(13, "Diamonds")]
+    assert R.resolve("c_sun", pack_row(h, "c_sun", 1, 3), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (1, 3))
+    w = [card(4, "Hearts", "m_wild"), card(6, "Spades", "m_wild"), card(8, "Hearts")]
+    assert R.resolve("c_sun", pack_row(w, "c_sun", 1, 3), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (1,))
+    only_stone = [card(9, "Clubs", "m_stone"), card(2, "Hearts")]
+    assert R.resolve("c_sun", pack_row(only_stone, "c_sun", 1, 3), "pack_cards", 0, ctx_k()).status == "unavailable"
+
+
+def test_a1_hanged_man_ranked_cards_most_then_lowest_base_ranks():
+    """Amendment A1 v2 item 2: ranked (non-Stone) cards outside the preferred rank; the most cards; then the sorted
+    base ranks (Ace high) smallest element by element; then the smallest position tuple."""
+    h = [card(9, "Clubs", "m_stone"), card(7, "Hearts"), card(3, "Clubs"), card(7, "Spades")]
+    assert R.resolve("c_hanged_man", pack_row(h, "c_hanged_man", 1, 2), "pack_cards", 0, ctx_k(rank=7)) == \
+        R.Tuple_("tuple", (2,))                                           # never the Stone Card
+    a = [card(14, "Clubs"), card(3, "Spades"), card(2, "Hearts"), card(13, "Hearts"), card(3, "Clubs")]
+    assert R.resolve("c_hanged_man", pack_row(a, "c_hanged_man", 1, 2), "pack_cards", 0, ctx_k(rank=9)) == \
+        R.Tuple_("tuple", (1, 2))                                         # [2, 3] beats [2, 14]; (1, 2) before (2, 4)
+
+
+def test_death_allows_a_receiver_of_the_preferred_rank():
+    """Review point 5: the rightmost selected card is the engine donor; the lowest-rank eligible receiver, with no ban
+    on a receiver of the same rank (jackdaw v0.2.3 consumables/hand.rs:24-35)."""
+    assert R.resolve("c_death", pack_row([card(13), card(13)], "c_death", 2, 2), "pack_cards", 0, ctx_k()) == \
+        R.Tuple_("tuple", (0, 1))
+    assert R.resolve("c_death", pack_row([card(13), card(13), card(4)], "c_death", 2, 2, mask={0, 1}), "pack_cards",
+                     0, ctx_k()) == R.Tuple_("tuple", (0, 1))
+    d = [card(3), card(13), card(5), card(13)]
+    assert R.resolve("c_death", pack_row(d, "c_death", 2, 2), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (0, 3))
+
+
+# ------------------------------------------------------------------------------------------------ fix B: B7 mask facts
+def test_mask_facts_are_separate_and_the_network_is_not_a_rule():
+    """Review r1 B7: legality, table presence, the base, wrapper and network layers and the scripted decision are
+    separate facts; a network-masked action is wrapper-masked (plan 3.3), not rule-excluded; at an RR78 or
+    post-scripted point (fix A's `masks`, network "not_applicable", and `scripted_exclusions`) the alternatives are
+    rule-excluded with RR78's next step and R's ineligible classes in the facts. A kind b row as eabbfa947 captured
+    it (no wrapper layer) stays unknown."""
+    r = row(table=[[5, None, None], [15, 0, None], [8, 0, None], [6, None, None]], base_mask="1111",
+            wrapper_mask="1011", net_mask="1010")
+    f = R.action_facts(r, 6)
+    assert (f["engine_legal"], f["table_index"], f["base"], f["wrapper"], f["network"], f["scripted"]) == \
+        (True, 3, True, True, False, None)
+    assert R.mask_class(r, 6) == "wrapper_masked"
+    se = {"rule": "RR78", "firing": "1:1:9:40", "k": 1, "outcome": "no_offer", "next": "stop:floor",
+          "inel": {"inel_class": 2, "inel_reserve": 1}}
+    b = row(kind="b", table=[[5, None, None], [8, 0, None], [6, None, None]],
+            masks={"base": "111", "wrapper": "101", "network": "not_applicable"}, scripted_exclusions=se,
+            resolved={"index": 2, "type": 6, "rule": "RR", "entity_sid": None, "card_sids": None})
+    fb = R.action_facts(b, rc.REROLL)
+    assert fb["network"] == "n/a" and fb["scripted"]["next"] == "stop:floor" and fb["scripted"]["stop"] == "floor"
+    assert fb["scripted"]["inel"] == {"inel_class": 2, "inel_reserve": 1}
+    assert R.mask_class(b, rc.REROLL) == "rule_excluded" and R.mask_class(b, rc.NEXT_ROUND) == "scripted"
+    c = row(kind="c", table=[[5, None, None], [6, None, None]],
+            masks={"base": "11", "wrapper": "11", "network": "not_applicable"},
+            resolved={"index": 1, "type": 6, "rule": "", "entity_sid": None, "card_sids": None})
+    assert R.mask_class(c, rc.REROLL) == "rule_excluded" and R.mask_class(c, rc.NEXT_ROUND) == "scripted"
+    assert R.action_facts(c, rc.REROLL)["scripted"] == {"point": "post_scripted_exit", "next": "NextRound"}
+    firing = {"key": "1:1:9:40", "stop": "floor", "evals": [
+        {"k": 0, "next": "reroll", "outcome": "no_pass", "eval": {"inel_class": 2}},
+        {"k": 1, "next": "stop:floor", "outcome": "no_offer", "eval": {"inel_class": 0}}]}
+    old_b = row(kind="b", table=[[5, None, None], [6, None, None]], base_mask="11", wrapper_mask=None, net_mask=None,
+                rr_firing="1:1:9:40", rr_k=1, rr_next="stop:floor")
+    fo = R.action_facts(old_b, rc.REROLL, firings={"1:1:9:40": firing})
+    assert fo["scripted"]["next"] == "stop:floor" and fo["network"] == "n/a" and fo["wrapper"] is None
+    assert R.mask_class(old_b, rc.REROLL, firings={"1:1:9:40": firing}) == "rule_excluded"
+    no_base = row(table=[[5, None, None]], wrapper_mask="1", net_mask="1")
+    assert R.mask_class(no_base, rc.REROLL) == "unknown"
+
+
+@pytest.fixture(scope="module")
+def magician_pick():
+    """A real opened Arcana pack (the base_shop fixture) whose first card is The Magician: the capture's row, the
+    environment and the table, at the pack decision."""
+    import copy
+
+    import rust_shop_state as rs3
+    import test_rs_support as S
+    import test_shop06_af as t6
+    from balatro_wrappers import RunWrapper, make_base_env
+    g = S.game_from_snap(copy.deepcopy(t6.base_shop(ante=5)))
+    g.debug_add("p_arcana_normal_1")
+    rw = RunWrapper(make_base_env())
+    env = t6.Install(rw, g.to_dict(), S)
+    env.reset(seed=797001)
+    env.step(next(i for i, a in enumerate(rw.action_table) if int(a.action_type) == rc.OPEN and a.entity_target == 1))
+    rw.cache.game.debug_add("c_magician")
+    snap = rw.cache.game.to_dict()
+    snap["areas"]["pack_cards"][0] = snap["areas"]["consumables"].pop()       # The Magician as pack card 0
+    rw = RunWrapper(make_base_env())
+    env = t6.Install(rw, snap, S)
+    env.reset(seed=797001)
+    cap = rc.Capture(1, 797001)
+    d = rs3.snapshot_of(rw.cache).d
+    mask = env.action_masks()
+    cap._row("a", rw, 1, str(d["phase"]), 1, d, rw.action_table, mask, mask, None)  # noqa: SLF001
+    doc = cap.finish()
+    return cap.rows[-1], rc.record_state(doc["public"], None, 0)[0], env, rw
+
+
+def test_pack_pick_facts_on_the_engine(magician_pick):
+    """Review r1 B7 and open point 14: an actual PickPackCard with targets. The resolver's tuple is legal, in the
+    table and available, the engine accepts it and applies it to the cards it names; a tuple over the card's maximum
+    is engine-illegal and the engine refuses it; with the target facts unresolved, a tuple the table holds is unknown,
+    not available."""
+    import jackdaw.engine.actions as A
+    r, st, env, rw = magician_pick
+    assert r["phase"] == "pack_opening" and r["pack"]["contents"][0]["key"] == "c_magician"
+    ctx = R.context(st)
+    assert ctx["rank"] == 14 and r["pack"]["dealt_hand"][0]["rank"] == "Ace"
+    u = R.resolve("c_magician", r, "pack_cards", 0, ctx)
+    assert u == R.Tuple_("tuple", (0,))
+    ev = R.evaluate("K6", r, st, ctx)
+    assert ev.status == "select" and ev.action == (rc.PICK, 0, [0]) and ev.legal is True
+    f = R.action_facts(r, rc.PICK, 0, (0,))
+    assert (f["tuple"], f["engine_legal"], f["base"], f["network"]) == ("legal", True, True, True)
+    assert R.mask_class(r, rc.PICK, 0, (0,)) == "available"
+    game = rw.cache.game
+    assert game.check(A.PickPackCard(0, (0,))) is None
+    assert R.action_facts(r, rc.PICK, 0, (0, 1, 2))["tuple"] == "illegal"
+    assert R.mask_class(r, rc.PICK, 0, (0, 1, 2)) == "engine_illegal"
+    assert game.check(A.PickPackCard(0, (0, 1, 2))) is not None
+    ace = r["pack"]["dealt_hand"][0]["sort_id"]
+    i = next(i for i, a in enumerate(rw.action_table) if int(a.action_type) == rc.PICK and a.entity_target == 0
+             and a.card_target is not None and tuple(a.card_target) == (0,))
+    env.step(i)
+    after = {int(c["sort_id"]): c for c in game.to_dict()["areas"]["deck"] + game.to_dict()["areas"]["hand"]}
+    assert after[ace]["center"] == "m_lucky"                            # The Magician applied to the Ace it named
+    broken = {**r, "targeting": {**r["targeting"], "pack_cards": [{"i": 0, "error": "no info"},
+                                                                  *r["targeting"]["pack_cards"][1:]]}}
+    fb = R.action_facts(broken, rc.PICK, 0, (0,))
+    assert fb["table_index"] is not None and fb["tuple"] == "unknown"
+    assert R.mask_class(broken, rc.PICK, 0, (0,)) == "unknown"         # in the table, still unresolved
+
+
+# ------------------------------------------------------------------------------------------------ fix B: B6 anchors
+def conv_all() -> dict:
+    return R.conversion_table([(24, 1)] * 10 + [(c, 0) for c in range(24) for _ in range(5)])
+
+
+def test_unknown_next_blind_is_bounded_by_the_terminal_cell_not_dropped():
+    """Review r1 B6 (the probe): a lost late-window game whose decision has no established next blind is a possible
+    first anchor anywhere from the window's start to its archived terminal cell, so its A8 Boss loss counts in the
+    upper bound."""
+    r = row(row=0, blinds_beaten=None, ante=7, shelf=[offer("shop_booster", 0, "p_celestial_normal_1", "Booster", 4)])
+    g = {"copy": 1, "deal": 1, "label": {"won": "0", "end_cell": "A8_Boss"},
+         "records": {"decisions": [r], "offers": []}, "states": {}}
+    st = R.exposure("K2", "late", [g], {(1, 1): 1}, conv_all())
+    assert st["emax_horizon"]["lower"] == 0 and st["emax_horizon"]["upper"] > 0
+    assert st["emax_all"]["upper"] > 0 and st["unknown_weight"] == 1
+    early = {"copy": 1, "deal": 2, "label": {"won": "0", "end_cell": "A2_Big"},
+             "records": {"decisions": [dict(r, row=0)], "offers": []}, "states": {}}
+    assert R.walk("K2", "late", early).anchors == set()               # it never reached the late window
+
+
+def test_empty_or_withheld_input_never_fails():
+    """Review r1 B6: an empty combined input, an incomplete census or a zero-length prefix withholds the gate."""
+    for c in R.phase1_table([], {}, conv_all()):                       # the probe's empty input
+        assert {w["status"] for w in c["windows"]} == {"unresolved"}
+    for acc in (R.Acceptance({}, {}, True, 0), R.Acceptance({}, {(1, 5): (1.0, {"won": "0", "end_cell": "A2_Big"})},
+                                                            False, None)):
+        for c in R.phase1_table([], acc, conv_all()):
+            for w in c["windows"]:
+                assert w["status"] == "unresolved" and w["reason"].startswith("incomplete coverage"), (acc, w)
+
+
+def test_first_anchors_are_a_set_not_an_interval():
+    """Review r1 B6: a possible anchor at A4 Small and a certain one at A6 Boss reach A4 Small-A5 Boss and A6 Boss-A7
+    Boss; an A6 Big loss lies in neither horizon, so no admissible first anchor reaches it."""
+    a = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    b = offer("shop_jokers", 1, "c_mercury", "Planet", 3)
+    r0 = row(row=0, step=10, blinds_beaten=9, ante=4, shelf=[a])
+    r1 = row(row=1, step=20, blinds_beaten=17, ante=6, shelf=[b])
+    g = game([r0, r1], [{"sort_id": a["sort_id"], "fate": "unknown"}, {"sort_id": b["sort_id"], "fate": "left_at_exit"}],
+             end_cell="A6_Big")
+    st = R.exposure("K1", "mid", [g], {(1, 980001): 1}, conv_all())
+    assert st["emax_horizon"]["upper"] == 0 and st["emax_all"]["upper"] > 0 and st["emax_all"]["lower"] == 0
+    w = R.walk("K1", "mid", g)
+    assert w.exists and w.anchors == {9, 17} and w.first is None
+
+
+def test_alternatives_for_one_offer_are_not_recurrence_and_duplicates_coalesce():
+    """Review r1 B6: rows that could each be one offer's last selection are one point; a kind c exit repeating its kind
+    a proposal (same state, same resolved action) is one logical decision."""
+    pl = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    rows = k1_rows(3, pl)
+    for r in rows[1:]:
+        r["targeting"] = {**r["targeting"], "entity_masks": {k: v for k, v in r["targeting"]["entity_masks"].items()
+                                                             if k != "8"}}            # legality unknown
+    g = game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}])
+    st = R.exposure("K1", "mid", [g], {(1, 980001): 1}, conv_all())
+    assert st["recurrence"] == {"certain": 0, "possible": 0}
+    w = R.walk("K1", "mid", g)
+    assert [c.rows for c in w.candidates] == [(0, 1, 2)] and w.exists
+    res = {"type": 6, "rule": "", "entity_sid": None, "card_sids": None}
+    a = row(row=0, kind="a", step=30, public_sha256="s", resolved=res, shelf=[pl])
+    c = row(row=1, kind="c", step=30, public_sha256="s", resolved=res, shelf=[pl])
+    assert [r["row"] for r in R.coalesce([c, a])] == [0]
+    w = R.walk("K1", "mid", game([a, c], [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}]))
+    assert w.certain == [0] and w.keys[0] == [30, 0, "a"]
+
+
+def test_an_unresolved_row_can_select_any_untaken_offer_on_its_shelf():
+    """Review r1 B6: offers tracked by fate. A row without its public state may select any offer of the rule's area
+    not taken later; an offer later bought cannot be its point."""
+    x, y = offer("shop_jokers", 0, "c_mercury", "Planet", 3), offer("shop_jokers", 1, "c_venus", "Planet", 3)
+    rows = [row(row=0, shelf=[x, y])]
+    g = game(rows, [{"sort_id": x["sort_id"], "fate": "bought"}, {"sort_id": y["sort_id"], "fate": "left_at_exit"}])
+    del g["states"][0]
+    w = R.walk("K1", "mid", g)
+    assert [(c.offer, c.certain) for c in w.candidates] == [(y["sort_id"], False)]
+
+
+def test_blocked_games_keep_their_weight_and_publish_the_anchor_keys():
+    """Review r1 B6 and 3.1/5(c): a blocked census game keeps its design weight in the upper bounds (never zero
+    exposure) and the row reports the blocked and unknown weight, per-copy and per-cell counts and each game's
+    first-anchor key."""
+    pl = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    g = game(k1_rows(2, pl, start_blind=15), [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}], end_cell="A6_Big")
+    blocked = {(2, 7): (1.0, {"won": "0", "end_cell": "A6_Big", "a8_boss_arrival": "1"})}
+    acc = R.Acceptance({(1, 980001): 2.0}, blocked, True, 1)
+    t = {c["rule"]: c for c in R.phase1_table([g], acc, conv_all())}["K1"]
+    mid = t["windows"][0]
+    assert mid["blocked_weight"] == 1.0 and mid["copies"] == {"lower": [1], "upper": [1, 2]}
+    assert mid["per_copy"] == {1: {"games": 1, "lower": 1, "upper": 1}, 2: {"games": 1, "lower": 0, "upper": 1}}
+    assert mid["cells"] == {"A6_Big": {"lower": 2.0, "upper": 3.0}}
+    f = 100 / 3000 * conv_all()["A6_Big"]["conversion"]
+    assert mid["emax_horizon"] == {"lower": pytest.approx(2 * f), "upper": pytest.approx(3 * f)}
+    first = next(x for x in mid["games"] if not x["blocked"])
+    assert first["first"] == [11, 0, "a"] and first["exists"] and first["anchors"] == [15]
+
+
+def test_rule_acceptance_takes_the_shortest_prefix_of_the_rule_fields():
+    """Review r1 B6: the checked census and prefix wired into each rule's own coverage fields."""
+    labels = {(1, 1): {"a8_boss_arrival": "1"}, (2, 2): {"a8_boss_arrival": "0"}, (3, 3): {"a8_boss_arrival": "0"}}
+    full = {"census_complete": True, "census_missing": [], "k": 2, "weights": {"1:1": 1.0, "2:2": 500.0, "3:3": 500.0}}
+    short = {"census_complete": True, "census_missing": [], "k": 1, "weights": {"1:1": 1.0, "2:2": 1000.0}}
+    per = {f: full for f in R.RULE_FIELDS["K1"]} | {"packs": short}
+    assert R.rule_acceptance("K1", per, labels).weights == {(1, 1): 1.0, (2, 2): 500.0, (3, 3): 500.0}
+    k3 = R.rule_acceptance("K3", per, labels)
+    assert k3.weights == {(1, 1): 1.0, (2, 2): 1000.0} and k3.k == 1 and not k3.withheld()
+    bad = {"census_complete": False, "census_missing": [[1, 1]], "k": None, "weights": None}
+    k12 = R.rule_acceptance("K12", per | {"offer_ids": bad}, labels)
+    assert k12.withheld() == "census incomplete" and k12.blocked == {(1, 1): (1.0, labels[(1, 1)])}
+
+
+# ------------------------------------------------------------------------------------------------ fix B: B8 readouts
+def rgame(copy_, deal, label, rows, executed=(), cashouts=(), firings=(), pairs=(), offers=()):
+    return {"copy": copy_, "deal": deal, "label": label, "states": {r["row"]: shop_state() for r in rows},
+            "records": {"decisions": rows, "offers": list(offers), "shelves": [], "executed": list(executed),
+                        "cashouts": list(cashouts), "rr_firings": list(firings), "r_pairs": list(pairs)}}
+
+
+def test_readouts_scopes_groups_and_executed_reroll_spending():
+    """Review r1 B8: the 1,500-game sample as rates per sample game and the census as exact counts, by copy, ante
+    and named-cell comparison group; reroll spending once per executed reroll step (an exit proposal and the kind b
+    row before RR78's next step are two rows, one reroll); accrued interest counted, "unavailable" never summed; RR78
+    stops, R's ineligible classes and the per-exit best pair."""
+    rr = {"index": 0, "type": 5, "rule": "RR", "entity_sid": None, "card_sids": None}
+    a = row(row=0, step=10, ante=6, blinds_beaten=15, dollars=40, reroll_cost=5, interest_next_cashout=5,
+            resolved=rr, proposal={"type": 6}, rr_firing="1:1:6:10")
+    b = row(row=1, kind="b", step=10, order=1, ante=6, blinds_beaten=15, dollars=40, reroll_cost=5,
+            interest_next_cashout="unavailable", resolved=rr, rr_firing="1:1:6:10", rr_k=1)
+    firing = {"key": "1:1:6:10", "stop": "floor", "spend": 5, "evals": [
+        {"k": 0, "next": "reroll", "outcome": "no_pass", "decision_row": 0,
+         "eval": {"pairs_legal": 3, "passing": 0, "best_passes": 1, "inel_class": 2, "inel_stone": 0}}]}
+    pairs = [{"firing": "1:1:6:10", "k": 0, "sell_key": "j_a", "buy_key": "j_b", "cost": 4, "r": 0.1, "lb": -1,
+              "passes": False, "status": "fail"},
+             {"firing": "1:1:6:10", "k": 0, "sell_key": "j_c", "buy_key": "j_d", "cost": 5, "r": 0.3, "lb": -2,
+              "passes": False, "status": "fail"}]
+    lost = {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": "0"}
+    g1 = rgame(1, 1, lost, [a, b], executed=[{"step": 10, "type": 5, "rule": "RR"}],
+               cashouts=[{"step": 4, "interest": 3}], firings=[firing], pairs=pairs)
+    win = {"won": "1", "end_cell": "A8_Boss", "in_500": "0", "a8_boss_arrival": "1"}
+    g2 = rgame(2, 2, win, [row(row=0, step=3, ante=8, blinds_beaten=21, dollars=30, interest_next_cashout=4)])
+    out = R.readouts([g1, g2])
+    assert (out["all"]["games"], out["sample"]["games"], out["census"]["games"]) == (2, 1, 1)
+    s6 = out["sample"]["groups"]["all"]["by_ante"]["6"]
+    assert s6["reroll:rr78:n"]["total"] == 1 and s6["reroll:rr78:spend"]["total"] == 5      # one executed reroll
+    assert s6["rr78:stop:floor"]["total"] == 1 and s6["r:inel_class"]["total"] == 2
+    assert s6["cash:a:interest_next_cashout"]["total"] == 5 and s6["cash:b:interest_next_cashout_unavailable"]["total"] == 1
+    assert out["sample"]["groups"]["all"]["by_ante"]["6"]["interest_accrued:dollars"]["total"] == 3
+    assert set(out["sample"]["groups"]) == {"all", "copy:1", "lost:A6_Big", "cleared:A5_Big", "cleared:A5_Boss"}
+    cen = out["census"]["groups"]
+    assert cen["won"]["games"] == cen["cleared:A8_Boss"]["games"] == cen["cleared:A7_Boss"]["games"] == 1
+    assert cen["all"]["by_ante"]["8"]["cash:a:dollars"] == {"total": 30.0, "per_game": 30.0}
+    ex = out["r_exits"]
+    assert len(ex) == 1 and ex[0]["best_pair"]["buy_key"] == "j_d" and ex[0]["pairs_legal"] == 3
+
+
+def test_phase1_estimates_ratio_sensitivity_bootstrap_and_k11_share():
+    """Review r1 B8: E_max at the design weights, the 2.0236 ratio sensitivity (2,659 / 1,314 at the full prefix),
+    the deal-cluster bootstrap (2,000 draws, seed 32, reproducible), K11's voucher-list share as a readout (never a
+    rule), and a withheld gate reported, not estimated."""
+    labels = {(1, d): {"a8_boss_arrival": "1" if d < 341 else "0"} for d in range(341 + 1314)}
+    acc = R.Acceptance({k: 1.0 if d < 341 else 2.0 for k in labels for d in [k[1]]}, {}, True, 500)
+    w = R.ratio_weights(acc, labels)
+    assert w[(1, 0)] == 1.0 and w[(1, 400)] == pytest.approx(2659 / 1314) == pytest.approx(2.0236, abs=1e-4)
+    conv = conv_all()
+    v = offer("shop_vouchers", 0, "v_grabber", "Voucher", 5)
+    games = []
+    for d in range(12):
+        for c in (1, 2, 3):
+            vv = dict(v, sort_id=v["sort_id"] + 10 * d + c)
+            rows = [row(row=0, step=10, blinds_beaten=15, ante=6, dollars=40, shelf=[vv])]
+            games.append(game(rows, [{"sort_id": vv["sort_id"], "fate": "left_at_exit"}], end_cell="A6_Big",
+                              copy_=c, deal=d))
+    labs = {(g["copy"], g["deal"]): {"a8_boss_arrival": "0", "in_500": "1"} for g in games}
+    acc = R.Acceptance({k: 2.0 for k in labs}, {}, True, 12)
+    e1 = R.phase1_estimates(games, acc, conv, labs)
+    e2 = R.phase1_estimates(games, acc, conv, labs)
+    k11 = e1["K11"]["mid"]["emax_horizon"]["lower"]
+    assert k11["estimate"] == pytest.approx(36 * 2 * 100 / 3000 * conv["A6_Big"]["conversion"])
+    assert k11["interval"] == [pytest.approx(k11["estimate"])] * 2 and e1 == e2       # identical deals: no spread
+    assert e1["draws"] == 2000 and e1["seed"] == 32
+    assert e1["k11_list_share"]["mid"]["emax_horizon:lower"]["ratio"] == pytest.approx(1.0)
+    assert R.K11_ANY not in R.RULES and len(R.RULES) == 13
+    held = R.phase1_estimates([], R.Acceptance({}, {}, False, None), conv, {})
+    assert held["K1"] == {"withheld": "census incomplete"} and held["k11_list_share"] == {}
+
+
+def test_scopes_follow_the_accepted_prefix_and_census():
+    """Advisor check on B8: under a capped prefix the sample is the accepted prefix deals' games only (every copy),
+    the census the accepted arrivals; what each scope left out is reported. Without an acceptance the scopes say they
+    follow the labels unchecked."""
+    lab = lambda arr, rank: {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": arr,  # noqa: E731
+                             "hash_rank": str(rank)}
+    labels = {(1, 1): lab("0", 1), (2, 1): lab("1", 1), (1, 2): lab("0", 2), (2, 2): lab("1", 2)}
+    games = [rgame(c, d, labels[(c, d)], [row(row=0, ante=6, blinds_beaten=15)]) for c, d in labels]
+    full = {"census_complete": True, "census_missing": [], "k": 1, "prefix_deals": [1, 2],
+            "weights": {(1, 1): 1000.0, (2, 1): 1.0, (2, 2): 1.0}, "blocked": {(1, 2): 2.0}}
+    acc = R.rule_acceptance("readouts", {f: full for f in R.RULE_FIELDS["readouts"]}, labels)
+    assert acc.prefix_deals == (1,) and acc.weights == {(1, 1): 1000.0, (2, 1): 1.0, (2, 2): 1.0}
+    out = R.readouts(games, acc)
+    assert (out["sample"]["games"], out["sample"]["excluded"], out["sample"]["deals"]) == (2, 0, 1)
+    assert (out["census"]["games"], out["census"]["excluded"]) == (2, 0) and out["all"]["games"] == 4
+    assert R.readouts(games)["sample"] == {**R.readouts(games)["sample"], "checked": False, "games": 4}
+
+
+def test_plain_weights_are_unchecked_and_census_deals_stay_fixed():
+    """Advisor check on B6/B8: weights no coverage check produced withhold every gate (never `failed` from one
+    unchecked game); the bootstrap resamples only the prefix deals, so a census-only design has no spread."""
+    pl = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    g = game(k1_rows(1, pl, start_blind=15), [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}], end_cell="A2_Big")
+    for c in R.phase1_table([g], {(1, 980001): 1.0}, conv_all()):
+        assert {w["status"] for w in c["windows"]} == {"unresolved"}
+        assert {w["reason"] for w in c["windows"]} == {"incomplete coverage (unchecked input)"}
+    win = game(k1_rows(1, pl, start_blind=15), [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}],
+               end_cell="A6_Big", deal=7)
+    acc = R.Acceptance({(1, 7): 1.0}, {}, True, 1, {(1, 7): {"a8_boss_arrival": "1"}}, prefix_deals=())
+    e = R.phase1_estimates([win], acc, conv_all(), acc.labels)["K1"]["mid"]["emax_horizon"]["lower"]
+    assert e["estimate"] > 0 and e["interval"] == [pytest.approx(e["estimate"])] * 2
+
+
+def test_next_blind_prefers_the_checked_next_cell():
+    """Fix A's `next_cell` (checked by the `values` coverage field) keys a row's next blind when present."""
+    assert R.next_blind(row(blinds_beaten=12, ante=5, next_cell="A5_Big")) == 13
+    assert R.next_blind(row(blinds_beaten=12, ante=5)) == 12
