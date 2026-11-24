@@ -287,21 +287,23 @@ class GameC:
                 self.opp["fate"], **out}
 
 
-def classify_window(acq: list[dict], removed: list[dict], blinds_end: int) -> list[dict]:
+def classify_window(acq: list[dict], removed: list[dict], blinds_end: int | dict[int, int]) -> list[dict]:
     """Prereg 5.1, per acquisition (rows of `c_acq` with how buy or pick): `sold_within` (its SellJoker while blinds
     completed <= the count at acquisition + 1, same-shop, blind and pack sales included), `forced_within` (removed by
     any other step inside the window), `ended_within` (held when the game ended inside the window), or `kept` (held
     through the window). `observed` = the whole window was seen (blinds reached acquisition + 2, or the copier left
-    the board inside it)."""
-    gone = {int(r["sid"]): r for r in removed}
+    the board inside it). `blinds_end`: the game's `c_blinds_end`, or {deal: c_blinds_end} for a job's streams
+    (rows are matched by deal and sort id, since sort ids repeat across games)."""
+    gone = {(int(r["seed"]), int(r["sid"])): r for r in removed}
     out = []
     for a in acq:
         if a["how"] not in ("buy", "pick"):
             continue
-        b0, r = int(a["blinds_done"]), gone.get(int(a["sid"]))
+        b0, r = int(a["blinds_done"]), gone.get((int(a["seed"]), int(a["sid"])))
+        end = int(blinds_end[int(a["seed"])] if isinstance(blinds_end, dict) else blinds_end)
         if r is not None and int(r["blinds_done"]) <= b0 + 1:
             cls = "sold_within" if r["how"] == "sold" else "forced_within"
-        elif blinds_end <= b0 + 1 and (r is None or int(r["blinds_done"]) > b0 + 1):
+        elif end <= b0 + 1 and (r is None or int(r["blinds_done"]) > b0 + 1):
             cls = "ended_within"
         else:
             cls = "kept"

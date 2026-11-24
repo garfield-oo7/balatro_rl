@@ -29,7 +29,7 @@ import shop26_stage_c as sc  # noqa: E402
 
 AGENT = "shop13c_s1+ov2"
 DEAL = 989000
-BUY, SELL, REROLL, NEXT = 8, 9, 5, 6
+BUY, SELL, REROLL, NEXT, PICK = 8, 9, 5, 6, 14
 
 
 def _model():
@@ -116,6 +116,31 @@ def plan_buy_sell(rw, table, m, memo):
         return _entry(table, SELL, [c["center"] for c in d["areas"]["jokers"]].index(jor.BLUEPRINT))
     memo["done"] = 1
     return _entry(table, NEXT)
+
+
+def plan_buy_sell_in_blind(rw, table, m, memo):
+    """Buy the Blueprint, leave the shop, sell it at the first hand decision of the next blind."""
+    phase = rw._phase()                                                                     # noqa: SLF001
+    d = rs3.snapshot_of(rw.cache).d
+    if phase == "shop" and not memo.get("left"):
+        if not memo.get("bought"):
+            memo["bought"] = 1
+            return _entry(table, BUY, [c["center"] for c in d["areas"]["shop_jokers"]].index(jor.BLUEPRINT))
+        memo["left"] = 1
+        return _entry(table, NEXT)
+    if phase == "selecting_hand" and memo.get("left") and not memo.get("sold"):
+        memo["sold"] = 1
+        return _entry(table, SELL, [c["center"] for c in d["areas"]["jokers"]].index(jor.BLUEPRINT))
+    return None
+
+
+def plan_pick(rw, table, m, memo):
+    """Pick the Blueprint from the opened pack."""
+    if rw._phase() != "pack_opening" or memo.get("done"):                                   # noqa: SLF001
+        return None
+    memo["done"] = 1
+    d = rs3.snapshot_of(rw.cache).d
+    return _entry(table, PICK, [c["center"] for c in d["areas"]["pack_cards"]].index(jor.BLUEPRINT))
 
 
 def plan_exit(rw, table, m, memo):
@@ -249,14 +274,68 @@ def test_unfunded_offer_is_seen_not_eligible(mf, shop0):
     assert v["seen_sids"] and v["eligible_sids"] == "" and v["visit"] == 1
 
 
+def test_sale_inside_a_blind(mf, shop0):
+    """Prereg 5.1 counts sales in a blind: the copier bought in the shop and sold at the next blind's first hand
+    decision is a `c_sales` row in `selecting_hand`, removed as sold, within one blind."""
+    start = (_state(shop0[0], ["j_joker"], "j_blueprint"), shop0[1])
+    row, _ = _game(mf, start, "AO1C", plan_buy_sell_in_blind)
+    (acq,) = [a for a in row["c_acq"] if a["key"] == jor.BLUEPRINT]
+    (sale,) = [s for s in row["c_sales"] if s["sid"] == acq["sid"]]
+    assert sale["phase"] == "selecting_hand" and sale["blinds_done"] == acq["blinds_done"]
+    assert [c["center"] for c in json.loads(sale["board"])].count(jor.BLUEPRINT) == 1
+    (gone,) = [r for r in row["c_removed"] if r["sid"] == acq["sid"]]
+    assert (gone["how"], gone["phase"]) == ("sold", "selecting_hand")
+    (e,) = [e for e in row["c_entries"] if e["sid"] == acq["sid"]]          # entered the blind before the sale
+    assert e["step"] < sale["step"] and e["live"] == 1                       # AO1 put it left of Joker at the exit
+    assert [c["class"] for c in sc.classify_window(row["c_acq"], row["c_removed"], row["c_blinds_end"])] == \
+        ["sold_within"]
+
+
+@pytest.fixture(scope="module")
+def pack0(mf):
+    """Deal 989000's first pack-opening decision under the real model, a Blueprint in place of the first pack card."""
+    from balatro_wrappers import run_wrapper_of
+    from evaluate import make_env
+    model, flags = mf
+    env = make_env(**flags)
+    rw = run_wrapper_of(env)
+    obs, _ = env.reset(seed=DEAL)
+    done = False
+    while rw._phase() != "pack_opening" and not done:                                      # noqa: SLF001
+        obs, _, t1, t2, _ = env.step(int(model.predict(obs, action_masks=env.action_masks(), deterministic=True)[0]))
+        done = t1 or t2
+    if done:
+        pytest.skip("no pack opened on the fixture deal")
+    d, rb = copy.deepcopy(rs3.snapshot_of(rw.cache).d), s26.rebuild_state(rw)
+    g = rs.game_from_dict(copy.deepcopy(d))
+    sid = g.debug_add(jor.BLUEPRINT)
+    x = rs.game_to_dict(g)
+    card = next(c for c in x["areas"]["jokers"] if int(c["sort_id"]) == int(sid))
+    x["areas"]["jokers"] = [c for c in x["areas"]["jokers"] if int(c["sort_id"]) != int(sid)]
+    x["areas"]["pack_cards"][0] = dict(card, added_to_deck=False)
+    return rs.game_to_dict(rs.game_from_dict(x)), rb
+
+
+def test_pack_pick(mf, pack0):
+    """A Blueprint picked from an opened pack: a `c_packs` row picked, and a `c_acq` row `pick`."""
+    row, _ = _game(mf, pack0, "AO1C", plan_pick)
+    (p,) = row["c_packs"][:1]
+    assert p["picked"] == 1 and p["step"] == p["pick_step"] == 0
+    (acq,) = [a for a in row["c_acq"] if a["sid"] == p["sid"]]
+    assert (acq["how"], acq["phase"], acq["action_type"]) == ("pick", "pack_opening", PICK)
+    assert row["c_bp_acquired"] >= 1
+
+
 def test_classify_window_classes():
     acq = [{"seed": 1, "sid": s, "key": jor.BLUEPRINT, "how": h, "blinds_done": 4} for s, h in
            ((1, "buy"), (2, "pick"), (3, "buy"), (4, "buy"), (5, "buy"), (6, "other"))]
-    removed = [{"sid": 1, "how": "sold", "blinds_done": 5}, {"sid": 2, "how": "forced", "blinds_done": 4},
-               {"sid": 3, "how": "sold", "blinds_done": 6}]
+    removed = [{"seed": 1, "sid": 1, "how": "sold", "blinds_done": 5},
+               {"seed": 1, "sid": 2, "how": "forced", "blinds_done": 4},
+               {"seed": 1, "sid": 3, "how": "sold", "blinds_done": 6},
+               {"seed": 2, "sid": 4, "how": "sold", "blinds_done": 4}]               # another game's sort id 4
     got = {x["sid"]: (x["class"], x["observed"]) for x in sc.classify_window(acq, removed, 7)}
     assert got == {1: ("sold_within", 1), 2: ("forced_within", 1), 3: ("kept", 1), 4: ("kept", 1), 5: ("kept", 1)}
-    got = {x["sid"]: x["class"] for x in sc.classify_window(acq, [], 5)}
+    got = {x["sid"]: x["class"] for x in sc.classify_window(acq, [], {1: 5})}
     assert set(got.values()) == {"ended_within"}
 
 
@@ -389,6 +468,8 @@ def test_route_crosses_are_refused(tmp_path, monkeypatch, mf):
          "only on the Stage C route"),                                   # Stage B route
         (["--agents", AGENT, "--arms", "AO1C", "--round27-head", "abc", "--out", str(out)], "only on the Stage C route"),
         (["--agents", AGENT, "--arms", "AO1SC", "--round29-production", "smoke"], "only on the Stage C route"),
+        (["--agents", AGENT, "--arms", "AO1C", "--round28-head", "abc"], "only on the Stage C route"),
+        (["--agents", AGENT, "--arms", "AO1C", "--round30-production", "smoke"], "only on the Stage C route"),
         (["--agents", AGENT, "--arms", "AO1C", "--seeds", "1", "--seed-offset", "989000"], "only on the Stage C route"),
         (["--agents", AGENT, "--arms", "AO26", *sc_args], "not Stage C arms"),                   # Stage B arm
         (["--agents", AGENT, "--arms", "AO1C", "--deal-list", str(lst), *sc_args], "takes no"),
@@ -405,6 +486,10 @@ def test_route_crosses_are_refused(tmp_path, monkeypatch, mf):
         _main(monkeypatch, ["--agents", AGENT, "--arms", "AO26", "--deal-list", str(lst), "--expect", str(f),
                             "--out", str(out)])
     assert not out.exists()
+    for arm in rss.SHOP26C_ARMS:            # Round 31 (round31_dispatch plays ROUND31_ARMS only) and Round 29's block
+        with pytest.raises(SystemExit):
+            rss.check_deal(980000, arm, AGENT)
+        assert arm not in rss.ROUND31_ARMS
 
 
 def test_stage_c_run_restart_and_record(tmp_path, monkeypatch, mf):

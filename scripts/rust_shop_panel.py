@@ -46,6 +46,14 @@ checkpoint, `summarize`, `--record`, the arm A check) over builder A's `rust_scr
   (`--round28-amendment` + `--amendment-sha256`). After HELPS the descriptive B1 panel row is exported with
   `--record --record-from <panel out>/results.json --round28-head H --round28-verdict ... --verdict-sha256 ...
   --round28-receipt <round28_check panel receipt> --receipt-sha256 ...` (round28_record_precheck).
+- shop26 Stage C (shop26/stageC_prereg.md section 6): `--stage-c-manifest M --stage-c-manifest-sha256 SHA` puts a run
+  on the Stage C route, checked before every other route (the generic `--deal-list` path is Stage B's). The manifest
+  (`shop26_stage_c.check_manifest`) binds the stage, the cells (exactly --agents x --arms; arms AO1C and AO1SC only),
+  one ordered deal list per agent inside the stage's blocks (`shop26_stage_c.STAGE_BLOCKS`), the model and code
+  sha256s; `<out>/manifest.json` pins the launch for restarts and finalize_panel.py, results.json carries the same
+  `stage_c` binding; counts and timing only at the end. Rows are recorded only by `--record --record-from <out>/
+  results.json(.gz)` with the same manifest, after `ao_check` passes. Stage C arms are refused on every other route,
+  and every other route's flags and arms on this one.
 - Not ported: `--pilot`, `--versus`, the stage-2 report; the shop recipes' verdicts use logs/shop01c_primary.py.
 """
 from __future__ import annotations
