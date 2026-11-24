@@ -1,4 +1,4 @@
-# shop26 Stage C pre-registration — DRAFT v2 (24 Nov 2026), not frozen, for council round 2
+# shop26 Stage C pre-registration — DRAFT v3 (24 Nov 2026), not frozen, for council round 3
 
 Planning only. Nothing here runs until this file is frozen after its council (Sol `gpt-6.2-sol` high, normal speed,
 per the owner's 24 Nov rule; + Opus 5.5 high; at most 3 rounds, then the more conservative option, logged). The
@@ -11,7 +11,7 @@ blocking). Section 13 lists every round-1 objection and where it landed.
 Inputs: the approved plan `rust_port/shop26_plan.md` v4.1 (sections 4-9; owner "A, A, A", 19 Nov 17:30 SGT); Stage B
 records `shop26/stageB/records/` (route "C1: value confirmed", bank 1,336 labels sha256 1f6f13cf...); gate council
 notes `advisor/shop26_gate_{opus_r1,sol_r1,sol_r2}.md`; facts `shop26/stageC/facts/{code,data,process}_facts.md`,
-with the AO1-carry checks `stageC/facts/scripts/{ao1_carry,ao1_sale_rerank}.py` and their `out/` files.
+with the AO1-carry checks `stageC/facts/scripts/{ao1_carry,ao1_k_rerank}.py` and their `out/` files.
 Where this file and the plan differ, this file (once frozen) wins for Stage C, and each difference is listed in
 section 12. Everything the plan sets that this file does not change (lane checks and stop rules, validity, monitoring,
 the full-cohort rule, crash recovery) applies as written in plan v4.1.
@@ -75,9 +75,11 @@ training, and (OT) a teacher also shows the sale-then-buy; and, after that, does
   lineage. Before launch the build checks every manifest under `runs/` on **both** machines (unevaluated runs
   included) for PPO seeds 81-83 and prefixes `TRAIN81x`-`TRAIN83x`, and confirms each env's first reset and prefix in
   the lane log.
-- **Seeds (C2 and C2-O).** Each new lane gets its own PPO seed and prefix from a table prelisted at the freeze:
-  seed = 100 + 5j for lane j (j = 0..n-1, numeric reset ranges 100+5j..104+5j, no overlap), prefix `TRAIN{seed}x`. The
-  table is checked against code_facts 2 and the manifest search above, and against every evaluation block.
+- **Seeds (C2 and C2-O).** An ordered, disjoint seed-slot table, prelisted at the freeze, keyed by (arm, lineage,
+  slot): slots 1-10 for each of P, O and OT in each lineage (90 slots). Slot (a, K, i) has PPO seed 100 + 5 x index
+  (index = its position in the table; numeric reset ranges seed..seed+4, no overlap) and prefix `TRAIN{seed}x`. Slots
+  are used in order; C2-O uses slots 1-5 of the P and O cells; the conditional C2 uses slots 1-n of its two cells. The
+  table is checked against code_facts 2, the manifest search above and every evaluation block.
 
 ## 3. The free scripted move (owner's three properties as acceptance tests)
 
@@ -110,7 +112,8 @@ Acceptance tests, each a launch blocker:
   transition equals the Python evaluation route on the same live state (game hash, next observation with shop rows,
   table, mask, reward, counters, and the next table draw that uses the table RNG), including a reset between
   `step_async` and `step_wait` and a second env finishing normally (plan section 9).
-- **T6 flag off changes nothing:** trainer arguments, manifest and golden records equal today's with the flag off.
+- **T6 flag off changes nothing:** with the flag off, behaviour, trainer arguments, configuration and golden records equal
+  today's; only the newly pinned build's provenance fields may differ.
 - **T7 AO1 decision identity:** AO1's decision from the native snapshot equals the Python evaluation route's on
   recorded states of Antes 1-2 and 3-8: same `classify`, 0 unreadable, same permutation.
 - **T8 legacy AO unchanged:** every existing `ao=True` arm still fires only at Antes 3-8, with byte-identical firings on
@@ -132,38 +135,51 @@ it holds under AO1:
   rightmost on the post-trade board and ordered by AO1, resolves to a `COMPAT` target. Blueprint fitting trades 355 of
   405 (AO2: 400); Brainstorm 305 of 307. AO v1's score counts Mult jokers only, so a Blueprint on a board without one
   stays rightmost and idle.
-- **Same sale under AO1** (`ao1_sale_rerank.py`): K's own `choose`, run on the saved pre-sale state over K's own
-  candidate sales (its `paths` filter), ranks the trades in AO1's order. Sanity: ranked in AO2's order it reproduces the
-  recorded sale on 82 of 82 sampled labels, and every recorded sale passes the filter (846 of 846). AO1 picks the same
-  sale on 322 of 344 Blueprint fitting sale trades and 272 of 280 Brainstorm ones.
+- **Same trade and same target under AO1** (`ao1_k_rerank.py`, corrected in council r2; it replaces
+  `ao1_sale_rerank.py`, which read the saved `alt_sales` action-table rows as held-joker indices): for every K firing,
+  K's full candidate set is rebuilt with K's own `paths` from the saved exit state, action table and agent mask
+  (SellJoker and BuyCard rows mapped by entity target), and K's own `choose` ranks it in AO1's order. **Hard checks in
+  the script, both passed on all 982 firings:** the rebuilt candidate count equals K's logged `n_trades`, and the
+  recorded trade is in the set. Also: ranked in AO2's order the set reproduces the recorded trade on 99 of 99 sampled
+  firings; no scoring failure. Liveness and the AO1 target are tested on the trade's own post-buy snapshot; the AO2
+  target is K's logged `exit_target_sid`; a full board is held jokers >= `joker_slots` (K's `pre_full`).
 
-**Proposal A (this draft): the AO1-consistent bank.** A trade is AO1-consistent when its bought copier is live under
-AO1 and, for a sale trade, AO1-ranked K picks the recorded sale. The teacher fits only AO1-consistent trades (a pair's
-sale and buy labels together); (took) and (stayed) read the AO1-consistent full-board probe paths. Frozen counts:
+| Blueprint firings | Fitting (405) | Probe (167) |
+|---|---|---|
+| AO1-ranked K makes the recorded trade | 367 | 153 |
+| ... and the Blueprint is live under AO1 | 328 | 133 |
+| ... and its AO1 target equals the recorded AO2 target | **266** | **98** |
+
+**Proposal (v3, merging Sol r2 "repaired A" and Opus r2 "stricter A"): the AO1-consistent bank.** A trade is
+AO1-consistent when AO1-ranked K makes the recorded trade, the bought copier is live under AO1, and its AO1 target is
+the AO2 target recorded at that exit. The same rule applies to Brainstorm. The teacher fits only AO1-consistent trades
+(a pair's sale and buy labels together); (took) and (stayed) read the AO1-consistent full-board probe paths. Frozen
+counts (`out/ao1_k_rerank.txt`; per-firing list `out/ao1_k_rerank_list.json`, sha256 recorded at the freeze):
 
 | Blueprint, AO1-consistent | s1 | s2 | s3 | Plan 3.6 floor |
 |---|---|---|---|---|
-| Fitting trades (direct + sale) | 103 of 130 | 117 of 137 | 119 of 138 | 40 |
-| Full-board sale-and-buy pairs | 79 of 99 | 94 of 105 | 103 of 118 | 20 |
-| Full-board probe paths | 31 of 36 | 36 of 41 | 35 of 39 | 10 |
+| Fitting trades (direct + sale) | 77 of 130 | 95 of 137 | 94 of 138 | 40 |
+| Full-board sale-and-buy pairs | 58 of 99 | 79 of 105 | 83 of 118 | 20 |
+| Full-board probe paths | 21 of 36 | 24 of 41 | 28 of 39 | 10 |
 
-Brainstorm: 272 of 280 sale trades and every direct trade live (305 of 307 live). The subset's label list and sha256
-are recorded at the freeze from the committed scripts. The excluded trades' probe states are printed as "AO1-blind" or
-"AO1-other-sale" states, descriptive only.
+Brainstorm: 212 of 307 fitting and 55 of 103 probe trades. Excluded trades' probe states are printed as "AO1-blind"
+(idle under AO1), "AO1-other-trade" or "AO1-other-target" states, descriptive only.
 
-What A does not establish (Sol r1, objection 1): the states come from AO2 games, so their distribution differs a little
-from AO1 play (75 of 405 Blueprint trades are in Antes 1-2, where AO2 left non-copier boards in the live order); and V
-(+0.83) is an AO2 number, unmeasured under AO1. A answers it this way: the teacher imitates a decision that is legal,
-funded and, under AO1, both live and K's own choice at a real shop state, so it teaches no buy the AO1 world leaves idle;
-whether the buy pays under AO1 is what OT's own C1 and C2 readouts measure. Stage B's route "C1: value confirmed" stands
-as the spending gate for C1, and every write-up calls V an AO2 number.
+**What this bank rests on, stated for every write-up.** Each kept label is a legal, funded decision at a real shop state
+that AO1-ranked K would also make, with the same copied joker as in the game where V was measured. Plan 3.5 tied the
+spending gate to "one reorder used for everything"; the owner's R2-1 answer moved training and evaluation to AO1, so
+this is an owner amendment of 3.5: **V = +0.83 under AO2 is the historical spending gate for C1, and AO1 is the live
+test**, measured by OT's own C1 lines and, if it advances, C2. The value of the trade under AO1 is unmeasured, the states
+come from AO2 games (AO1 play could reach different shops), and an AO1-compatible target can still be weak.
 
-**Alternative B (Sol r1): an AO1 re-scan bank.** The three parents re-scan 922000-926999 under AO1; Kk+AO1, Kf+AO1 and
-the AO1 base play the newly selected Blueprint-only deals with K ranking in AO1 order; plan v4.1's validity, coverage
-and V rules run on the AO1 outputs; a new hashed bank and probe manifest are built with the original fit/probe split.
-V at or below zero stops OT; a positive V whose interval crosses zero takes the value-unconfirmed route; a coverage
-shortfall holds OT. Cost: about 15,000 scan games plus about 3 x 1,000 K-arm games, about 2-2.5 Mac h at W=12, plus a
-readout and its review. Under B the old bank and Stage B outcome stay historical.
+**Fallback if round 3 does not converge (the more conservative option): B, an AO1 re-scan bank** (Opus r2, Sol r1).
+The three parents re-scan 922000-926999 under AO1 with K ranking in AO1 order, over **all copier strata** so Brainstorm
+keeps labels (Sol r2); Kk+AO1, Kf+AO1 and the AO1 base play the selected deals; plan v4.1's validity, coverage,
+one-family extension (927000-929999, then reserved) and V rules run on the AO1 outputs, with V read on the Blueprint-only
+stratum; a new hashed bank and probe manifest keep the original fit/probe split, with the AO1-live filter frozen before
+the re-scan. V at or below zero stops OT; a positive V whose interval crosses zero takes the value-unconfirmed route; a
+coverage shortfall holds OT. OT's lanes start only after B's route is logged, and no C1 readout opens before then. Cost:
+about 18,000 games, about 2-2.5 Mac h at W=12, plus a readout and its review.
 
 **Either way:** the same floors (per lineage at least 40 fitting Blueprint trades, 20 full-board pairs, 10 full-board
 probe paths); the loader recomputes the subset with committed code before the first update and refuses on any count or
@@ -215,19 +231,23 @@ it is not only a step towards OT.** One recorder runs in P, O and OT alike, with
   as Photograph + Hanging Chad, where AO1 cannot place the Blueprint), the AO1-blind probe states of 4.1, the training
   exposure of plan section 4 readout 5, Brainstorm's numbers.
 
-**Decision table (per candidate arm).**
-
-| O lines | OT lines | Verdict for the arm |
-|---|---|---|
-| (games), (kept), (no collapse) pass | also (took), (stayed) pass | PASS: the arm can advance to C2 |
-| (games) passes, (kept) under 30 acquisitions | as left, (took), (stayed) pass | HOLD on keeping: buying verdict stands, keeping not measurable |
-| (games) passes, (kept) fails its 25% or live-entry line | as left | BOUGHT, NOT KEPT: route to a keep-teaching arm (K1 form) under its own amendment |
-| (games) fails | (took) fails, or (stayed) fails | NO BUYING CHANGE: plan section 4's routes (exposure first, then implementation, then the feature) |
-| (no collapse) fails | (no collapse) fails | HARM: the arm stops |
-| a lane stop or missing probe coverage | as left | HOLD for insufficient evidence |
-
-If both arms PASS, OT advances (the approved tie-break). Any combination not listed: no C2 for that arm, and the council
-names the route. Surviving contrasts of a held arm are descriptive. O's blinds are read in 5.4 whatever this verdict is.
+**Route, in this order (per candidate arm; council r2).** Each line's result is recorded separately: (games), the
+acquisition count and the (kept) result, (no collapse), and for OT each teacher line. The route then reads:
+1. **Incomplete cohort.** A required copy of the arm or of its matched P stopped, is invalid or was resumed from a
+   checkpoint: the arm's contrasts are HOLD (insufficient evidence); survivor contrasts are descriptive only.
+2. **Harm.** (no collapse) fails on a complete cohort: the arm stops (HARM).
+3. **No buying change.** (games) fails: NO BUYING CHANGE; plan section 4's routes (training exposure first, then the
+   implementation, then the feature). Otherwise the (games) pass is retained as the arm's buying result.
+4. **Teacher lines (OT only).** Missing probe coverage or a failed bank gate (4.1): the teacher claim is HOLD. (took)
+   fails: plan section 4's "did not take" diagnosis. (took) passes and (stayed) fails: "took but did not stay". Any of
+   these blocks conditional C2 for OT; OT's (games) result stands as reported.
+5. **Keeping.** With the applicable lines above passed: under 30 acquisitions, HOLD on keeping (buying result stands,
+   keeping not measurable); (kept) measured and failed (25% or live-entry line), BOUGHT, NOT KEPT: route to a
+   keep-teaching arm (K1 form) under its own amendment; (kept) passes, PASS: the arm is eligible for conditional C2.
+If both arms PASS, OT advances (the approved tie-break). Any outcome not covered: no conditional C2 for that arm, and
+the council names the route. OT's bank, probe and smoke gates apply to OT only: if OT is held before launch, the six P
+and O copies still train and play both blocks. O's blinds are read in 5.4 whatever its route is. C1 reports O - P, OT - P
+and the inherited OT - O contrast (descriptive); an OT - P result alone cannot isolate what the teacher adds to O.
 
 ### 5.2 Keeping: K0 (council r1, both seats)
 Buy teacher only; keeping is measured by (kept), with free policy decisions. K1 (a loss on selling a live copier) would
@@ -241,11 +261,11 @@ live-sale share, and the BOUGHT, NOT KEPT route. No reward term in any arm.
   acquisitions or outcomes. The sample closes there; no further deals are drawn. All (games), (kept) and (no collapse)
   lines read the two blocks together.
 - **Opportunity.** Per copy and deal, the first shop decision (Antes 1-8) at which a Blueprint shop offer is visible and
-  passes plan 3.3's shared eligibility test (a legal buy row, and cash or one legal S/D sale funds it; K's direct or
-  single-sale path evaluated before that decision). A buy at that state counts. The offer is followed by sort id to its
+  passes plan 3.3's shared eligibility test: a legal direct buy with the cash, or a legal S/D sale followed by a funded,
+  legal buy in K's isolated preflight (the buy row need not be legal before the sale). A buy at that state counts. The offer is followed by sort id to its
   purchase, its loss from the shelf (reroll or exit), or the shop exit. Per-visit opportunity counts and Buffoon-pack
   Blueprint picks (with their own denominator) are printed beside.
-- **Readout, descriptive:** the buy share per copy and per arm with a 95% Wilson interval, and purchase fates. Each
+- **Readout, descriptive:** the buy share per copy and per arm with a 95% Wilson interval (descriptive: deals are shared and exposure depends on the policy), and purchase fates. Each
   policy can change which shops and offers it sees, so this conversion rate is descriptive. At least 100 copy-deal
   opportunities per arm make it "adequate"; below that it is marked "sparse", with counts by lineage. Expected: about 40
   per 1,000 deals per copy (598 eligible offers in 15,000 parent games), so about 240 per arm.
@@ -257,18 +277,25 @@ deal-cluster interval (whole deals resampled jointly across lineages, copies fix
 no-collapse line.
 
 **C2-O: O's blinds verdict on ordinary deals.** The reorder acts in every game, so O's blinds are tested on ordinary
-deals with new copies. It runs if O passes (no collapse), **whatever O's mechanism verdict**, because the owner orders
-mechanism first and blinds second without making the first a gate on the second.
-- Cohort: O against P, 5 new copies per lineage per arm (30 lanes), seeds from the prelisted table (section 2).
-- Deals: 2,000 ordinary deals, 939000-939999 plus 974000-974999 (974000-974999 is re-checked against the campaign log
-  at the freeze; if it is taken, 944000-944999).
+deals with new copies. **Eligibility:** a complete, valid O and P C1 cohort (route step 1) whose measured (no collapse)
+line passes, **whatever O's mechanism verdict**, because the owner orders mechanism first and blinds second without
+making the first a gate on the second.
+- Cohort: O against P, 5 new copies per lineage per arm (30 lanes): seed slots 1-5 of the P and O cells (section 2).
+- Deals: 2,000 ordinary deals, 939000-939999 plus 974000-974999. 974000-974999 is re-checked against the campaign log
+  at the freeze; if it is taken, the freeze picks another unseen block outside 944000-949999 and logs it.
 - Endpoint: B_O = the equal-lineage difference in mean blinds, copies as the unit, pooled within-cell variance, 24
-  residual df, 95% interval. HELPS: lower end above zero. HURTS: upper end below zero. Otherwise inconclusive.
-- Sensitivity stated now: at the upper end of shop19's copy sd (0.237 at 1,000 deals) the 80%-power detectable
-  difference is about +0.24 blinds per ordinary deal; at the point value (0.144) about +0.13. A smaller true effect is
-  reported as unresolved.
-- If both C2-O and the conditional C2 run, P's new copies serve both, and Holm's correction applies across the two
-  primary endpoints.
+  residual df; two-sided p-value and 95% interval.
+- Sensitivity at the same variance assumptions: 80%-power detectable difference at alpha 0.05 about +0.13 (point copy
+  sd 0.144) and +0.24 (upper 0.237); at alpha 0.025 (both endpoints scheduled) about +0.145 and +0.266. A smaller true
+  effect is reported as unresolved. C2-O costs about 12 Mac h (training and evaluation, section 7) for a test that may
+  well end "unresolved"; this is stated before it runs.
+
+**Joint decision rule (council r2).** The scheduled family is C2-O and, if an arm reaches PASS with both screens passed,
+the conditional C2. With both scheduled, Holm's correction applies to the two two-sided primary p-values: the smaller
+is tested at 0.025, and if it rejects, the other at 0.05. HELPS or HURTS uses the adjusted significance and the
+estimated direction; the conditional C2 keeps its ordinary-block guard for HURTS; ordinary 95% intervals are reported
+beside. With one endpoint scheduled it is tested at 0.05. An invalid endpoint (full-cohort rule) has no confirmatory
+reading and counts as p = 1 in the family.
 
 **Conditional C2 (the arm that advances from 5.1).** As plan section 6, with these frozen now:
 - Smallest worthwhile gain +0.30 blinds per parent-selected deal; 80% power; two-sided 95%.
@@ -284,8 +311,13 @@ mechanism first and blinds second without making the first a gate on the second.
   sqrt(2 x sum_K v_K / (9n)) for n copies per lineage per arm; power from a noncentral t with 6n - 6 df, noncentrality
   0.30 / SE, two-sided 5% cutoffs. **tau = 0.25 binds** (above the 0.21 implied by the upper end of shop19's copy sd,
   sqrt(0.237^2 - 0.0119), to allow more spread on opportunity deals); 0.10, 0.15, 0.21 and a stress case 0.30 are
-  printed. n = the smallest value from 5 to 10 with 80% power at tau 0.25; above 10, the screen fails. An ordinary-deal
-  sensitivity with the paired sd 4.87 is printed.
+  printed. n = the smallest value from 5 to 10 with 80% power at tau 0.25, at alpha 0.025 when C2-O is scheduled and
+  0.05 when the conditional C2 runs alone; above 10, the screen fails. An ordinary-deal sensitivity with the paired sd
+  4.87 is printed. (For scale, with that sd and 190 deals per lineage at tau 0.25: n = 8 gives 82% power at 0.05 and 73%
+  at 0.025; n = 10 gives 83% at 0.025; Sol r2.)
+- **Cohort:** the advancing arm and P, the first n seed slots of their cells (section 2). P's slots 1-5 are shared with
+  C2-O; if O advances, O's slots 1-5 are shared too. Each manifest names all required cells and evaluation blocks. The
+  outcome rule uses 6n - 6 residual df with the realised n.
 - A failed or undefined screen means no conditional C2 benefit run under this design. Endpoint, HELPS/HURTS (with the
   ordinary-block direction guard for HURTS) and the full-cohort rule as plan section 6. The realised lists and cohort
   are recorded before any C2 training.
@@ -324,7 +356,7 @@ mechanism first and blinds second without making the first a gate on the second.
 | Step | Games or lanes | Mac hours |
 |---|---|---|
 | AO1 probe-block parent scan (section 8) | 4,500 games | about 0.6 |
-| Bank re-scan, only under alternative B (4.1) | about 18,000 games | about 2-2.5 |
+| Bank re-scan, only under fallback B (4.1) | about 18,000 games | about 2-2.5 |
 | C1 training | 9 lanes | about 1.5-1.8 |
 | C1 evaluation, both blocks | 9 copies x 2,000 = 18,000 games | about 2.2-3.8 |
 | C1 screens and probes | a few hundred games; forward passes | under 0.5 |
@@ -334,7 +366,7 @@ mechanism first and blinds second without making the first a gate on the second.
 ## 8. Deals
 - C1 evaluation 971000-971999 and 973000-973999 (both always played). C2 parent scan 934000-938999; C2 ordinary block
   939000-939999 (shared with C2-O); C2-O second block 974000-974999. Screen games and the AO1 probe-block parent scan
-  replay the probe block 925500-926999 (spent by design). Under alternative B (4.1), the AO1 re-scan replays 922000-926999 (spent by design).
+  replay the probe block 925500-926999 (spent by design). Under fallback B (4.1), the AO1 re-scan replays 922000-926999 (spent by design) and may extend into 927000-929999.
 - The log to row 1179 shows no game in these blocks; 972000-972029 are spent fixtures. Each production block is reserved
   once, by exact range, in the freeze row, after a fresh log check.
 - Not used by Stage C: 944000-949999 (the AO2-vs-AO candidate), 983000-985999 and 953000-955999 (released by Round 30,
@@ -368,8 +400,8 @@ Owner: "AO2 is NOT going into the baseline until that test passes." It gets its 
   test-time effect on the baseline is unmeasured.
 
 ## 11. Open items
-- Council round 2: the bank source (4.1: A, the AO1-consistent Stage B bank, or B, an AO1 re-scan), and every r1
-  disposition in section 13.
+- Council round 3 (the last): the bank (4.1, the AO1-consistent bank, or fallback B), the ordered route (5.1), the
+  joint C2 rule (5.4), and every r2 disposition in section 13.
 - Before the freeze: the Lab thread confirms whether item 1 of the 22 Nov decision touches Stage C; the campaign log is
   re-checked for the deal blocks and for experiments pinning the obs v2 digest.
 
@@ -380,7 +412,7 @@ Owner: "AO2 is NOT going into the baseline until that test passes." It gets its 
 - The teacher bank and probe paths are re-based on AO1 (4.1). V (+0.83) and Stage B's routes are AO2 numbers.
 - (games) and (kept) use the recorder definitions of 5.1 (voluntary sales by blinds-completed clock; live entries on
   the actual order). The live-sale share is a new descriptive line.
-- A decision table and a BOUGHT, NOT KEPT route to a keep-teaching arm are added (5.1).
+- An ordered route and a BOUGHT, NOT KEPT route to a keep-teaching arm are added (5.1).
 - The C1 sample is both blocks for every copy, always (5.3); the plan's count-triggered extra block is replaced.
 - A Blueprint opportunity readout is added, descriptive (5.3).
 - C2-O, a blinds test of O on ordinary deals with 30 new lanes, is added (5.4).
@@ -396,14 +428,25 @@ Owner: "AO2 is NOT going into the baseline until that test passes." It gets its 
 
 | Objection | Disposition | Where |
 |---|---|---|
-| Sol 1: AO2 evidence does not establish AO1 | partly accepted: P and O independent of the bank gate; the AO1 parent scans for C2 and the screens; V called an AO2 number. Proposed instead of a full re-scan: the AO1-consistent bank (live and same sale, measured), with the re-scan kept as alternative B for round 2 | 4.1, 8, 12 |
-| Sol 2: mechanism verdict incomplete | accepted: K0, plan thresholds for (took)/(stayed) on the AO1 paths, recorder definitions, decision table | 5.1, 5.2 |
+| Sol 1: AO2 evidence does not establish AO1 | partly accepted: P and O independent of the bank gate; the AO1 parent scans for C2 and the screens; V called an AO2 number. In v3: the AO1-consistent bank (same trade, live, same target), with the re-scan as fallback B | 4.1, 8, 12 |
+| Sol 2: mechanism verdict incomplete | accepted: K0, plan thresholds for (took)/(stayed) on the AO1 paths, recorder definitions, ordered route | 5.1, 5.2 |
 | Sol 3: biased opportunity denominator, open stopping | accepted: both blocks always; first-opportunity readout, descriptive; 30-acquisition floor kept | 5.3 |
 | Sol 4: blinds rules open | accepted: fixed-copy C1 reading, overlap rule, Sol's power formula; changed: tau 0.25 binds (Opus) and n from 5 to 10; added: C2-O as O's blinds verdict (Opus), see 5.4 | 5.4 |
 | Sol 5: native contract | accepted in full; T1-T3, T5 sharpened; T9 added | 3 |
 | Sol 6: identity, admission, disk | accepted | 6, 7, 9 |
-| Opus B1: 50 of 405 Blueprint trades idle under AO1 | accepted and tightened: the filter also drops sale trades that AO1-ranked K would not choose (22 of 344 Blueprint) | 4.1 |
+| Opus B1: 50 of 405 Blueprint trades idle under AO1 | accepted and tightened: the filter also drops trades AO1-ranked K would not make, and (v3) trades whose AO1 target differs from the recorded AO2 target | 4.1 |
 | Opus B2: share bought zero by construction | accepted (first visible decision); extension rule changed to both blocks always (Sol 3) | 5.3 |
 | Opus B3: two (kept) definitions | accepted: all-sales gate; live-sale share descriptive from a sale snapshot | 5.1 |
 | Opus non-blocking 1-11 | accepted: T7, T8, weak boards under AO1, AO1 probe-block scan, ante-band agreement, 158/41 replaced, inherited sections, seed search, deal re-check, saved-observation probes, Lab check | 1-3, 5, 6, 8, 11 |
 | Sol non-blocking (section 10, deals, machines, storage) | accepted | 7-10 |
+
+## 14. Council round 2: dispositions
+
+| Objection | Disposition | Where |
+|---|---|---|
+| Sol r2-1 and Opus R2-B1: `alt_sales` read as held indices | confirmed and fixed: `ao1_k_rerank.py` rebuilds K's full set from the saved table and mask; hard checks (count equals `n_trades`, recorded trade present) pass on all 982 firings; AO2 reproduces 99 of 99 sampled; full board by `joker_slots`; liveness on the real post-buy snapshot. Both seats' corrected counts agree (101/113/114 live and same trade) | 4.1 |
+| Opus R2-B2: bank source B | partly accepted: v3 takes Opus's stricter A (adds the same-target condition, 77/95/94) and Sol's framing (AO2 V as the historical spending gate, AO1 the live test, an owner amendment of plan 3.5); B is the written fallback, scanning all copier strata (Sol r2) | 4.1, 8 |
+| Sol r2-2: the C1 table can contradict itself | accepted: an ordered route (cohort, harm, buying, teacher lines, keeping); OT's gates apply to OT only; P and O play both blocks if OT is held | 5.1 |
+| Sol r2-3: joint C2 design | accepted: an ordered seed-slot table (10 slots per arm and lineage); C2-O on slots 1-5; conditional C2 on slots 1-n; Holm on two-sided p-values; power at 0.025 when C2-O is scheduled; 6n - 6 df; an invalid endpoint counts as p = 1 | 2, 5.4 |
+| Sol r2 non-blocking | accepted: opportunity wording, Wilson interval descriptive, OT - O contrast kept, the 944000 fallback removed, T6 provenance, AO2 and AO1 value both published | 3, 5.1, 5.3, 5.4, 4.1 |
+| Opus r2 non-blocking | accepted: the P copies C2-O uses (slots), Holm's power cost stated, and about 12 Mac h printed beside C2-O's likely "unresolved" | 5.4, 7 |
