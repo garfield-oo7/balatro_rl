@@ -330,6 +330,7 @@ def test_the_write_boundary_runs_the_readers_validator(game, monkeypatch):
         if pub.get("areas/jokers"):
             pub["areas/jokers"] = [{**pub["areas/jokers"][0], "rng": {"seed": "x"}}] + pub["areas/jokers"][1:]
         return pub, hid
+    monkeypatch.setattr(rc, "split", leaky)
     cap = rc.Capture(1, 797001)
     import types
     rw = types.SimpleNamespace(cache=types.SimpleNamespace(game=None), env=types.SimpleNamespace(last_mask=None))
