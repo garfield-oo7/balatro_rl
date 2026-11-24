@@ -1,8 +1,6 @@
-# Round 32 amendment A3 v3 DRAFT (25 Nov 2026): reconstruction and the replay gate
+# Round 32 amendment A3 v3 FROZEN (25 Nov 2026): reconstruction and the replay gate
 
-**Status.** Draft for council round 3 (the last) (Sol + Opus), at most 3 rounds. Each seat answers per item: AGREE, or a
-verbatim replacement text. After round 3 the more conservative text is applied and logged. Nothing in Phase 2 build
-stage 1 that depends on these items is briefed before A3 freezes.
+**Status.** FROZEN 25 Nov 2026 after council round 3: Sol AGREE and Opus AGREE on every item (`advisor/round32_A3A4_sol_r3.md`, `advisor/round32_A3A4_opus_r3.md`). Later changes need a new reviewed amendment.
 
 **Source.** The Phase 2 build facts note `round32/facts/phase2_build_facts.md` (sections 8, 9 and 11; probes in
 `facts/phase2/`) found points where plan v4 (sha256 3945a7c1...) section 6.1 and the replay gate of 6.2 leave a

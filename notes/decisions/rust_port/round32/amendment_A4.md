@@ -1,8 +1,6 @@
-# Round 32 amendment A4 v3 DRAFT (25 Nov 2026): arms, P32, allocation details and statuses
+# Round 32 amendment A4 v3 FROZEN (25 Nov 2026): arms, P32, allocation details and statuses
 
-**Status.** Draft for council round 3 (the last) (Sol + Opus), in the same rounds as A3, at most 3. Each seat answers per item:
-AGREE, or a verbatim replacement text. After round 3 the more conservative text is applied and logged. A4 gates
-Phase 2 build stage 2 (V, P32 and S32, targets and AUC, the allocator's stratum details, timing and D), not stage 1.
+**Status.** FROZEN 25 Nov 2026 after council round 3: Sol AGREE and Opus AGREE on every item (`advisor/round32_A3A4_sol_r3.md`, `advisor/round32_A3A4_opus_r3.md`). Later changes need a new reviewed amendment.
 
 **Source.** `round32/facts/phase2_build_facts.md` sections 8, 9 and 11 (G4, G5, G6, G10, M1, M4-M7, the section 7
 readouts). The texts below replace or extend the named clauses of plan v4 (sha256 3945a7c1...). Everything else in the
