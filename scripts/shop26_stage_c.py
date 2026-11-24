@@ -1077,8 +1077,8 @@ def cohort(shards: list[tuple[str, str, dict]]) -> dict:
     document) of C1 launches, each already re-admitted (rust_shop_panel.stage_c_reverify). Refuses a non-C1 shard, mixed
     code pins or thresholds, a shard outside the approved evaluation environments, two identities for one cell
     outside the machine-dependent part (`core_identity`; Sol code review r3 finding 4: a Mac block and a Linux block
-    of one copy close together, each shard's environment kept in the receipt) and a (cell, deal) twice. Per C1 copy, the deals played in each
-    fixed block and the counted validity of its games (`validity`; Sol code review r2 new finding 1); per candidate arm
+    of one copy close together, each shard's environment kept in the receipt) and a (cell, deal) twice. Per C1 copy,
+    the deals played in each fixed block and the counted validity of its games (`validity`; Sol code review r2 new finding 1); per candidate arm
     (O, OT), "counted" only when its three copies and the three matched P copies hold both blocks complete and valid,
     and `ao_check` passes on the union of those six cells' shards (`ao`: its failures; Sol code review r3 finding 3),
     else HOLD (insufficient evidence; survivor contrasts descriptive only): an invalid candidate copy holds its own
