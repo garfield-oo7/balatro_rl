@@ -20,6 +20,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 import board_matched as bm  # noqa: E402
 import diagnose_hand_play as dhp  # noqa: E402
 import failure_analysis as fa  # noqa: E402
@@ -137,7 +138,7 @@ def test_semantic_replay_reaches_the_same_game_state_in_the_run10_env(agent, arm
     env = fa.Recorder(bm.make_env(honest_menu=True))
     row = ss.play_seed(env, model, ss.ShopController(arm), seed)
     if arm == "C":
-        rec = {int(r["seed"]): r for r in csv.DictReader(open(fa.RUNS / f"{agent}+shopC" / "runs.csv"))}
+        rec = {int(r["seed"]): r for r in csv.DictReader(rf.open_text(fa.RUNS / f"{agent}+shopC" / "runs.csv"))}
         assert (row["blinds"], row["steps"]) == (int(rec[seed]["blinds"]), int(rec[seed]["steps"]))
     start = env.starts[-1][0]
     e5, _ = fa.replay(seed, env.actions[:start])

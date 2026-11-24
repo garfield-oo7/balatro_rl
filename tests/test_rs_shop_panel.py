@@ -11,6 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 pytest.importorskip("jackdaw.env.action_space", reason="needs jackdaw 0.2.3 (py-rust023)")
 
 import rust_shop_panel as panel  # noqa: E402
@@ -81,7 +82,7 @@ def test_arm_c_records_plus_c_rows_and_arm_a_events(tmp_path):
     out = panel.record(res, th, "test", out=tmp_path / "jackdaw_0.2.3")
     rows = list(csv.DictReader(open(out / "eval_summary.csv")))
     assert [r["agent"] for r in rows] == ["shop02_s1+shopC"] and "jackdaw 0.2.3" in rows[0]["note"]
-    assert (out / "shop_baseline" / "shop02_s1+ownshop" / "runs.csv").exists()
+    assert rf.exists(out / "shop_baseline" / "shop02_s1+ownshop" / "runs.csv")
     per_seed = out / "per_seed.csv"
     with open(per_seed, "a") as f:                              # arm A check: a recorded plain row that differs fails
         f.write(f"shop02_s1,greedy,796521,{res[0]['rows'][0]['blinds'] + 1}\n")
@@ -117,9 +118,9 @@ def test_a_second_recording_with_no_events_replaces_the_first_ones_files(tmp_pat
     out = tmp_path / "jackdaw_0.2.3"
     panel.record([first], {}, "t", out=out)
     d = out / "shop_baseline" / "a+ownshop"
-    assert len(list(csv.DictReader(open(d / "hand_events.csv")))) == 1
+    assert len(list(csv.DictReader(rf.open_text(d / "hand_events.csv")))) == 1
     panel.record([{**first, "events": [], "hand_events": []}], {}, "t", out=out, overwrite=True)   # shop06: explicit
     for name in ("events.csv", "hand_events.csv", "visits.csv"):
-        text = open(d / name).read()
-        assert text.strip() and list(csv.DictReader(open(d / name))) == [], name
+        text = rf.read_bytes(d / name).decode()
+        assert text.strip() and list(csv.DictReader(rf.open_text(d / name))) == [], name
     assert '"model_sha256": "fff' in (d / "identity.json").read_text()

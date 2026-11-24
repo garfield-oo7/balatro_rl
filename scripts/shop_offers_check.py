@@ -33,6 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 
 PANEL = (100_000, 300)
 SHOW = (100079, 100279)
@@ -122,13 +123,13 @@ def proofs(args) -> dict:
         # the whole run row and every shop event against shop03's recorded arm-A replay (shop_baseline/<agent>+ownshop)
         rdir = ROOT / "data" / "jackdaw_0.2.3" / "shop_baseline" / f"{a}+ownshop"
         full_diff, ev_diff = None, None
-        if (rdir / "runs.csv").exists():
-            recorded = {int(r["seed"]): r for r in csv.DictReader(open(rdir / "runs.csv"))}
+        if rf.exists(rdir / "runs.csv"):
+            recorded = {int(r["seed"]): r for r in csv.DictReader(rf.open_text(rdir / "runs.csv"))}
             full_diff = [g["row"]["seed"] for g in games
                          if {k: str(v) for k, v in g["row"].items() if k in recorded.get(g["row"]["seed"], {})}
                          != {k: v for k, v in recorded.get(g["row"]["seed"], {}).items()}]
             rec_ev = defaultdict(list)
-            for e in csv.DictReader(open(rdir / "events.csv")):
+            for e in csv.DictReader(rf.open_text(rdir / "events.csv")):
                 rec_ev[int(e["seed"])].append(e)
             ev_diff = [g["row"]["seed"] for g in games
                        if [{k: str(v) for k, v in e.items()} for e in g["events"]] != rec_ev.get(g["row"]["seed"], [])]

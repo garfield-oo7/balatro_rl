@@ -30,6 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 OUT = ROOT / "notes" / "decisions" / "rust_port" / "round30" / "facts"
 ARCHIVE = Path("~/personal_projects/balatro_rl/archive/round29/out").expanduser()
 R27 = ROOT / "data" / "round27_rr78_966000" / "shop_baseline"
@@ -86,8 +87,8 @@ def r27_arrivals() -> tuple[dict[str, list[int]], dict]:
     info = collections.Counter()
     for k in COPIES:
         d = R27 / f"shop13c_s{k}+ov2+shopLH2RR78AOa4"
-        won = {int(r["seed"]): int(r["won"]) for r in csv.DictReader(open(d / "runs.csv"))}
-        src = {int(r["seed"]): r["source"] for r in csv.DictReader(open(d / "fill.csv"))}
+        won = {int(r["seed"]): int(r["won"]) for r in csv.DictReader(rf.open_text(d / "runs.csv"))}
+        src = {int(r["seed"]): r["source"] for r in csv.DictReader(rf.open_text(d / "fill.csv"))}
         if sorted(won) != list(range(966000, 966600)) or set(src) != set(won):
             raise SystemExit(f"{d}: not the 600 deals of 966000-966599")
         seen = set()

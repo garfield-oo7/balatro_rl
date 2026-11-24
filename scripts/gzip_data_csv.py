@@ -203,7 +203,7 @@ STREAMS = ("visits runs events hand_events hands game_end blinds af_sales af_cha
            "k_log fill aov_redemptions aov_offers").split()
 STREAM_RE = re.compile(r"(?<![\w.])(?:" + "|".join(STREAMS) + r")\.csv(?![\w.])")
 PATTERN_RE = re.compile(r"\*\.csv|^\.csv$")
-EXEMPT_RE = re.compile(r"raw_files|\b(?:open_text|content_sha256|csv_files|write_csv_gz)\(|\brf\.(?:read_bytes|exists)\(")
+EXEMPT_RE = re.compile(r"raw_files|\b(?:open_text|content_sha256|csv_files|csv_tree|write_csv_gz)\(|\brf\.(?:read_bytes|exists)\(")
 BARE_RE = re.compile(r"(?<!rf\.)(?<!raw_files\.)\b(?:exists|is_file|isfile|glob|rglob|stat)\(|(?<![\w.])open\(")
 
 

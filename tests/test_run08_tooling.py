@@ -18,6 +18,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 import board_matched as bm  # noqa: E402
 import failure_analysis as fa  # noqa: E402
 import scripted_shop as ss  # noqa: E402
@@ -129,7 +130,7 @@ def test_board_matched_replays_the_recorded_game_and_the_fatal_agent_cannot_clea
     import csv
     from sb3_contrib import MaskablePPO
     model = MaskablePPO.load(str(RUN07), device="cpu")
-    rec = {int(r["seed"]): r for r in csv.DictReader(open(fa.RUNS / "run07_s1+shopC" / "runs.csv"))}
+    rec = {int(r["seed"]): r for r in csv.DictReader(rf.open_text(fa.RUNS / "run07_s1+shopC" / "runs.csv"))}
     seed = 100000
     row, prefix = bm.fatal_point(model, ss.ShopController("C"), seed)
     assert (row["blinds"], row["steps"]) == (int(rec[seed]["blinds"]), int(rec[seed]["steps"]))

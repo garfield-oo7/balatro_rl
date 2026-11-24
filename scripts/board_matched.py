@@ -47,6 +47,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import raw_files as rf  # noqa: E402
 import failure_analysis as fa  # noqa: E402
 from reevaluate import data_dir  # noqa: E402
 import scripted_shop as ss  # noqa: E402
@@ -97,7 +98,7 @@ def run_chunk(job: tuple) -> list[dict]:
     load = lambda p: MaskablePPO.load(str(ROOT / p), device="cpu")  # noqa: E731
     fatal = load(fatal_path)
     players = [(a, load(p)) for a, p in players_for(fatal_agent, player_runs)]
-    recorded = {int(r["seed"]): r for r in csv.DictReader(open(fa.RUNS / f"{fatal_agent}+shopC" / "runs.csv"))}
+    recorded = {int(r["seed"]): r for r in csv.DictReader(rf.open_text(fa.RUNS / f"{fatal_agent}+shopC" / "runs.csv"))}
     ctrl = ss.ShopController("C")
     fflags = ss.recipe_flags(fatal_agent)
     out = []

@@ -21,6 +21,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import joker_order_rule as jor  # noqa: E402
 
@@ -673,13 +674,11 @@ def test_g0_gates_only_the_approved_comparisons(trained, tmp_path, capsys):
     g0 = NS(results=str(res), baseline=str(base / "shop_baseline"))
     assert chk.cmd_g0(g0) == 0
 
-    def edit(path, col, new):
-        rows = list(csv.DictReader(open(path)))
+    def edit(path, col, new):                            # recorded files are .csv.gz (data_csv_gz)
+        rows = list(csv.DictReader(rf.open_text(path)))
         old = rows[0][col]
         rows[0][col] = new
-        w = csv.DictWriter(open(path, "w", newline=""), fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
+        rf.write_csv_gz(path.with_name(path.name + ".gz"), rows)
         return old
     capsys.readouterr()
     old = edit(folder["shop04c_s2"] / "events.csv", "key", "j_not_a_joker")              # non-gating trace file

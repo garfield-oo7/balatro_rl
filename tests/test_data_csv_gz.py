@@ -286,3 +286,13 @@ def test_frozen_scripts_are_pinned():
     assert froz, "frozen.tsv missing"
     for rel in froz:
         assert (gd.ROOT / rel).exists(), rel
+
+
+def test_csv_tree_lists_logical_paths_recursively(tmp_path):
+    (tmp_path / "a" / "b").mkdir(parents=True)
+    (tmp_path / "top.csv").write_text("seed\n")
+    rf.write_csv_gz(tmp_path / "a" / "b" / "blinds.csv.gz", [])
+    (tmp_path / "a" / "b" / "._blinds.csv").write_bytes(b"x")
+    (tmp_path / "a" / "b" / ".hands.csv.gz.tmp").write_bytes(b"x")
+    (tmp_path / "a" / "note.json").write_text("{}")
+    assert [str(p.relative_to(tmp_path)) for p in rf.csv_tree(tmp_path)] == ["a/b/blinds.csv", "top.csv"]

@@ -19,6 +19,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 sys.path.insert(0, str(ROOT / "tests"))
 import pure_score  # noqa: E402
 import scripted_shop as ss  # noqa: E402
@@ -110,8 +111,8 @@ def test_pooled_games_equal_recorded_panel_rows():
     model = MaskablePPO.load(str(MODEL), device="cpu")
     seeds = (100000, 100001, 100299)
     base = ROOT / "data" / "jackdaw_ca0c061" / "shop_baseline" / "run07_s1+shopC"
-    rec_rows = {int(r["seed"]): r for r in csv.DictReader(open(base / "runs.csv"))}
-    rec_events = [r for r in csv.DictReader(open(base / "events.csv")) if int(r["seed"]) in seeds]
+    rec_rows = {int(r["seed"]): r for r in csv.DictReader(rf.open_text(base / "runs.csv"))}
+    rec_events = [r for r in csv.DictReader(rf.open_text(base / "events.csv")) if int(r["seed"]) in seeds]
     games = _with_pool(4, lambda: _games(model, seeds))
     for row, _, _ in games:
         rec = rec_rows[row["seed"]]

@@ -96,6 +96,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import obs_version as ov  # noqa: E402
+import raw_files as rf  # noqa: E402
 
 COPIES = (1, 2, 3)
 ARMS = ("A", "AO")
@@ -168,7 +169,7 @@ def read_greedy(path: Path) -> dict[str, list[tuple[int, str]]]:
 
 
 def read_runs(path: Path) -> list[tuple[int, str]]:
-    with open(path, newline="") as f:
+    with rf.open_text(path, newline="") as f:
         return [(int(r["seed"]), r["blinds"].strip()) for r in csv.DictReader(f)]
 
 
@@ -230,7 +231,7 @@ def build_manifest(data: Path, start_models: Path, baseline_commit: str) -> dict
             pairs = rows.get(name, [])
             fdir = data / "shop_baseline" / folder
             ident_p, runs_p = fdir / "identity.json", fdir / "runs.csv"
-            b = coverage(name, [s for s, _ in pairs]) + [f"{rel(p)}: not found" for p in (ident_p, runs_p) if not p.exists()]
+            b = coverage(name, [s for s, _ in pairs]) + [f"{rel(p)}: not found" for p in (ident_p, runs_p) if not rf.exists(p)]
             if b:
                 bad += b
                 continue
@@ -251,7 +252,7 @@ def build_manifest(data: Path, start_models: Path, baseline_commit: str) -> dict
                          "rows_sha256": hashlib.sha256(canonical_rows(pairs)).hexdigest(), "n_deals": len(pairs),
                          "deals": [min(s for s, _ in pairs), max(s for s, _ in pairs)], "folder": rel(fdir),
                          "identity_sha256": sha256_file(ident_p), "identity_canonical_sha256": ov.canonical_sha256(ident),
-                         "runs_sha256": sha256_file(runs_p), "engine": ident.get("engine"),
+                         "runs_sha256": rf.content_sha256(runs_p), "engine": ident.get("engine"),
                          "eval_obs_version": "v1", "trained_obs_version": "v1"}
         if len(models) > 1:
             bad.append(f"copy {k}: the AO and A references name different models {sorted(map(str, models))}")

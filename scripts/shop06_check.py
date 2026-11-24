@@ -35,6 +35,9 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import raw_files as rf  # noqa: E402
+
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,7 +139,7 @@ def cmd_exposure(a) -> int:
     seeds = set(range(a.seed_offset, a.seed_offset + a.seeds))
     for agent in a.agents:
         f = Path(a.baseline) / f"{agent}+shopAF" / "runs.csv"
-        rows = list(csv.DictReader(open(f))) if f.exists() else []
+        rows = list(csv.DictReader(rf.open_text(f))) if rf.exists(f) else []
         if sorted(int(r["seed"]) for r in rows) != sorted(seeds):
             print(f"{agent}+shopAF: {len(rows)} rows, not exactly the {len(seeds)} panel deals: no exposure reading")
             return 2

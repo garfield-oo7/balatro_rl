@@ -75,6 +75,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 import shop09_check as sc  # noqa: E402
 import shop10_check as s10  # noqa: E402
 import shop11_check as s11  # noqa: E402
@@ -498,7 +499,7 @@ def obelisk_lines(arm: str, per_copy: dict[int, dict], label=None) -> tuple[list
 
 
 def _read_csv(p: Path) -> list[dict]:
-    with open(p, newline="") as f:
+    with rf.open_text(p, newline="") as f:
         return list(csv.DictReader(f))
 
 
@@ -511,7 +512,7 @@ def cmd_obelisk(a) -> int:
         for k in COPIES:
             d = base / f"{agent(k)}+shop{arm}"
             per[k] = obelisk_stats(_read_csv(d / "blinds.csv"), _read_csv(d / "hands.csv"))
-            inputs += [f"{rel(d / f)} {sha256_file(d / f)}" for f in ("blinds.csv", "hands.csv")]
+            inputs += [f"{rel(d / f)} {rf.content_sha256(d / f)}" for f in ("blinds.csv", "hands.csv")]
         p, r = obelisk_lines(arm, per)
         pooled += p
         rest += r

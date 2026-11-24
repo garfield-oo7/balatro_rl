@@ -11,7 +11,8 @@ Per-game CSVs (data_csv_gz, 24 Nov 2026): every CSV in a data/**/shop_baseline/<
 open_text(path, **kw): a text handle, the same as open(path, **kw) on the plain file.
 content_sha256(path): sha256 of the decompressed bytes, so a hash pinned on the plain file still matches.
 exists(path): `path` or `path.gz` exists.
-csv_files(folder): the logical `<name>.csv` paths of the CSVs in `folder`, in either form, sorted.
+csv_files(folder): the logical `<name>.csv` paths of the CSVs in `folder`, in either form, sorted; csv_tree(root) the
+same for every folder under `root`.
 write_csv_gz(path, rows, columns): the bytes the old plain writer produced, gzipped (level 9, mtime 0, no name),
 written through a temp file; an earlier file in either form is removed before anything is written, so a failure
 leaves the file missing (loud), never stale or mixed with older streams.
@@ -82,6 +83,12 @@ def csv_files(folder) -> list[Path]:
     if twins := sorted({n for n in names if names.count(n) > 1}):
         raise FileExistsError(f"{folder}: {twins} exist both plain and gzipped; one of each is stale")
     return [folder / n for n in dict.fromkeys(names)]
+
+
+def csv_tree(root) -> list[Path]:
+    """csv_files of every folder under `root` (recursive), sorted."""
+    root = Path(root)
+    return sorted(q for d in sorted({p.parent for p in root.rglob("*.csv*")}) for q in csv_files(d))
 
 
 def write_csv_gz(path, rows: list[dict], columns: tuple = ()) -> None:

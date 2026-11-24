@@ -116,6 +116,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 import obs_version as ov  # noqa: E402
 import shop09_check as sc  # noqa: E402  (read-only reuse: ci, canonical forms, identity comparison, row readers)
 
@@ -341,7 +342,7 @@ def build_reference(data: Path) -> dict:
             fdir = data / "shop_baseline" / ref_folder(k, arm)
             ident_p, runs_p = fdir / "identity.json", fdir / "runs.csv"
             b = coverage(name, [s for s, _ in pairs], PANEL) + [f"{rel(p)}: not found" for p in (ident_p, runs_p)
-                                                                if not p.exists()]
+                                                                if not rf.exists(p)]
             if b:
                 bad += b
                 continue
@@ -354,7 +355,7 @@ def build_reference(data: Path) -> dict:
                          "rows_sha256": hashlib.sha256(sc.canonical_rows(pairs)).hexdigest(), "n_deals": len(pairs),
                          "deals": [min(s for s, _ in pairs), max(s for s, _ in pairs)], "folder": rel(fdir),
                          "identity_sha256": sha256_file(ident_p), "identity_canonical_sha256": ov.canonical_sha256(ident),
-                         "runs_sha256": sha256_file(runs_p), "model_sha256": ident.get("model_sha256")}
+                         "runs_sha256": rf.content_sha256(runs_p), "model_sha256": ident.get("model_sha256")}
     if bad:
         raise Refused(bad)
     return {"tool": REFERENCE_TOOL, "format": 1, "shop09_expected": {"path": rel(shop09_expected), "sha256": esha},

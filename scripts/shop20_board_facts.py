@@ -38,6 +38,9 @@ import json
 import os
 import statistics
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import raw_files as rf  # noqa: E402
 from collections import Counter, defaultdict
 from fractions import Fraction
 
@@ -87,7 +90,7 @@ def group_of(blinds: int) -> str:
 
 
 def opener(path: str):
-    return io.TextIOWrapper(gzip.open(path), newline="") if path.endswith(".gz") else open(path, newline="")
+    return rf.open_text(path, newline="")                 # plain or .csv.gz (data_csv_gz)
 
 
 def rows(path: str):
@@ -99,8 +102,7 @@ def rows(path: str):
 
 
 def blinds_path(d: str) -> str:
-    p = os.path.join(d, "blinds.csv.gz")
-    return p if os.path.exists(p) else os.path.join(d, "blinds.csv")
+    return os.path.join(d, "blinds.csv")             # opener reads either form
 
 
 def fnum(x) -> float:
@@ -180,7 +182,7 @@ def load_cell(d: str, with_detail: bool = True) -> dict:
         vcheck["visits_eq_shop_visits" if n == g["shop_visits"] else "visits_ne_shop_visits"] += 1
     hand_uses = defaultdict(list)                   # seed -> [(ante, planet hand type)]
     hp = os.path.join(d, "hand_events.csv")
-    if os.path.exists(hp):
+    if rf.exists(hp):
         for r in rows(hp):
             if r["action"] == "UseConsumable":
                 if r["key"] in PLANET:
