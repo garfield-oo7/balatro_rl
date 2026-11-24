@@ -5,7 +5,9 @@ set -u
 OUT=$1; mkdir -p "$OUT"
 PY=${PY:-.venvs/py-rust023/bin/python}
 "$PY" -c "import jackdaw" || { echo "no working Python at PY=$PY" >&2; exit 2; }
-run() { local name=$1; shift; echo "== $name: $*" >&2; "$@" > "$OUT/$name.txt" 2>&1; echo "exit $?" >> "$OUT/$name.txt"; }
+FAILED=0
+run() { local name=$1; shift; echo "== $name: $*" >&2; "$@" > "$OUT/$name.txt" 2>&1; local rc=$?
+        echo "exit $rc" >> "$OUT/$name.txt"; [ $rc -eq 0 ] || { echo "FAILED $name (exit $rc)" >&2; FAILED=1; }; }
 run boss_list   $PY scripts/boss_list.py --deals 966000-966599 --check data/round27_rr78_966000/shop_baseline
 run obelisk     $PY scripts/shop16_check.py obelisk --arms AO LH2AO
 run board_facts $PY scripts/shop20_board_facts.py --out "$OUT/board"
@@ -26,3 +28,4 @@ for cell in sorted(p for p in Path('data').glob('*/shop_baseline/*') if p.is_dir
         print(f'{f}\t{len(rows)}\t{h}'); n += 1
 print('files', n)"
 echo done >&2
+exit $FAILED
