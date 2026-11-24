@@ -23,6 +23,7 @@ A game here is {"copy", "deal", "records" (the capture's records part), "states"
 """
 from __future__ import annotations
 
+import functools
 import itertools
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -307,7 +308,8 @@ def _affordable(o: dict, row: dict) -> bool:
 
 
 def _shelf(row: dict, area: str) -> list[dict]:
-    return [o for o in row["shelf"] if o["area"] == area]
+    """One shelf area in displayed order (by slot): plan 4.2's last tie break."""
+    return sorted((o for o in row["shelf"] if o["area"] == area), key=lambda o: o["slot"])
 
 
 def _shop_point(row: dict) -> bool:
@@ -1363,18 +1365,30 @@ def readouts(games: list[dict], acceptance: "Acceptance | None" = None) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ Phase 1 estimates
-RATIO_ARRIVALS_OUT = WORLD_GAMES                           # the known 3,000 games (plan 3.1)
 METRICS = (("emax_horizon", "lower"), ("emax_horizon", "upper"), ("emax_all", "lower"), ("emax_all", "upper"))
+FULL_PREFIX = 500                                          # the 500 sampled deals (plan 3.1)
+RATIO_NON_ARRIVAL = 2659 / 1314                            # 2.0236: (3,000 - 341) / 1,314 non-arrivals (A2 item 5)
+DRAWS, SEED = 2000, 32                                     # A2 item 4
 
 
-def ratio_weights(acc: Acceptance, labels: dict) -> dict:
-    """Plan 3.1's ratio-calibrated sensitivity: arrivals 1, each accepted non-arrival (3,000 - arrivals) / (accepted
-    non-arrivals); 2,659 / 1,314 = 2.0236 at the full prefix. Below it the same ratio is taken over the accepted
-    prefix (an extension the plan does not state; fix report B)."""
-    arrivals = sum(1 for lab in labels.values() if _arrival(lab))
-    non = [k for k in acc.weights if not _arrival(labels.get(k, {}))]
-    w = (WORLD_GAMES - arrivals) / len(non) if non else 0.0
-    return {k: (w if k in non else v) for k, v in acc.weights.items()}
+def ratio_weights(acc: Acceptance) -> dict | None:
+    """Plan 3.1's ratio-calibrated sensitivity (A2 item 5): arrivals 1, each non-arrival 2,659 / 1,314, at k = 500
+    only; None (unavailable) for a shorter accepted prefix."""
+    if acc.k != FULL_PREFIX:
+        return None
+    return {k: 1.0 if _arrival(acc.labels.get(k, {})) else RATIO_NON_ARRIVAL for k in acc.weights}
+
+
+@functools.lru_cache(maxsize=8)
+def bootstrap_counts(k: int, draws: int = DRAWS, seed: int = SEED):
+    """A2 item 4: one set of draws per accepted prefix length k, the same for every rule: k prefix deals drawn with
+    replacement, k per draw (generator seeded 32 for each k, so the draws do not depend on which rule asks first);
+    returns how often each prefix deal (in prefix order) is drawn, shape (draws, k), read-only."""
+    import numpy as np
+    idx = np.random.default_rng(seed).integers(0, k, size=(draws, k))
+    out = np.stack([np.bincount(r, minlength=k) for r in idx])
+    out.setflags(write=False)
+    return out
 
 
 def _unit_points(u: dict, conv: dict) -> list[float]:
@@ -1384,67 +1398,105 @@ def _unit_points(u: dict, conv: dict) -> list[float]:
     return [f * u["horizon" if m == "emax_horizon" else "all"][b] for m, b in METRICS]
 
 
-def phase1_estimates(games: list[dict], acceptance, conv: dict, labels: dict, draws: int = 2000,
-                     seed: int = 32) -> dict:
-    """Per rule-window: E_max (within the horizon and over all later cells, lower and upper) at the design weights,
-    the ratio-calibrated sensitivity (2.0236), and a deal-cluster bootstrap interval (2,000 draws, seed 32; 2.5 and
-    97.5 percentiles). The bootstrap resamples the accepted prefix deals (`prefix_deals`) with all their copies; census
-    arrivals on other deals carry no sampling error and stay fixed (fix report B). K11's voucher-list share: K11's
-    E_max over the same with any voucher (`K11_any`, a readout, never a rule), both published beside the ratio: an
-    off-list voucher can move the first anchor earlier and so shrink the horizon, so the ratio can pass 1. Withheld
-    gates are reported, not estimated."""
+def _units(rule: str, window: str, acc: Acceptance, by_key: dict) -> list[dict]:
+    """One unit per weighed game: read games, and accepted games with no records read (blocked by label)."""
+    return [unit(rule, window, by_key[k], by_key[k]["label"], k) if k in by_key else
+            unit(rule, window, None, _label(acc, k), k) for k in acc.weights]
+
+
+def _first_voucher_keys(game: dict, window: str) -> set[str] | None:
+    """The voucher keys the unrestricted voucher walk (K11_any) could select at its first actionable decision: the
+    offers of the candidates holding a feasible first row (A2 item 6). None: the game has no such decision."""
+    w = walk(K11_ANY, window, game)
+    first = set(w.first_rows)
+    if not first:
+        return None
+    sid_key = {o["sort_id"]: o.get("key") for r in game["records"]["decisions"] for o in r.get("shelf") or []}
+    sid_key.update({o["sort_id"]: o["key"] for o in game["records"].get("offers") or [] if o.get("key")})
+    return {sid_key.get(c.offer) for c in w.candidates if set(c.rows) & first}
+
+
+def k11_share(games: list[dict], acc: Acceptance, conv: dict, window: str) -> dict:
+    """A2 item 6: K11's descriptive voucher-list share. One unrestricted voucher walk (K11's affordability, reserve and
+    legality tests on any voucher; ties at a point by displayed area order) gives each game's first-anchor exposure
+    (lower and upper, per ceiling) at the design weights; it is attributed to L_V, to other vouchers, or, when the
+    voucher at the first anchor is unresolved, to neither. With x, y, u the L_V, other and unresolved exposure, the
+    share lies in [x_lo / (x_lo + y_hi + u_hi), (x_hi + u_hi) / (x_hi + u_hi + y_lo)]; None where a denominator is
+    zero (unavailable)."""
+    by_key = {(g["copy"], g["deal"]): g for g in games}
+    tot = {m: {s: {b: 0.0 for b in ("lower", "upper")} for s in ("list", "other", "unresolved")}
+           for m in ("emax_horizon", "emax_all")}
+    for k, wt in acc.weights.items():
+        g = by_key.get(k)
+        if g is None:                                  # blocked by label: any voucher, or none, could be first
+            u = unit(K11_ANY, window, None, _label(acc, k), k)
+            keys = {None} if u["anchors"] else None
+        else:
+            keys = _first_voucher_keys(g, window)
+            u = unit(K11_ANY, window, g, g["label"], k)
+        if keys is None:
+            continue
+        side = "list" if keys <= set(L_V) else ("other" if not keys & set(L_V) else "unresolved")
+        for (m, b), v in zip(METRICS, _unit_points(u, conv)):
+            tot[m][side][b] += float(wt) * v
+    out = {}
+    for m, t in tot.items():
+        x, y, u = t["list"], t["other"], t["unresolved"]
+        lo_d, hi_d = x["lower"] + y["upper"] + u["upper"], x["upper"] + u["upper"] + y["lower"]
+        out[m] = {"lower": x["lower"] / lo_d if lo_d else None, "upper": (x["upper"] + u["upper"]) / hi_d if hi_d else None,
+                  "exposure": t}
+    return out
+
+
+def phase1_estimates(games: list[dict], acceptance, conv: dict, labels: dict | None = None) -> dict:
+    """Per rule-window: E_max (within the horizon and over all later cells, lower and upper) at the design weights;
+    the ratio-calibrated sensitivity at k = 500 ("unavailable" below it, A2 item 5); and the Phase 1 bootstrap interval
+    (A2 item 4): the census arrivals fixed at their observed contributions, the k accepted prefix deals resampled with
+    replacement with every copy of a drawn deal (`bootstrap_counts`, 2,000 draws, seed 32, one set per k; 2.5 and 97.5
+    percentiles). K11's voucher-list share (A2 item 6, `k11_share`) and the unrestricted walk's own E_max (`K11_any`,
+    a readout, never a rule) beside the frozen K11 row. A withheld gate is reported, not estimated. `labels` is kept
+    for the call shape; the acceptance's labels are read."""
     import numpy as np
     if not callable(acceptance) and not isinstance(acceptance, Acceptance):
         acceptance = Acceptance.unchecked(acceptance)
     by_key = {(g["copy"], g["deal"]): g for g in games}
-    rng = np.random.default_rng(seed)
     out: dict[str, Any] = {}
-    plans: dict[tuple, Any] = {}
     for rule in (*RULES, K11_ANY):
         acc = acceptance("K11" if rule == K11_ANY else rule) if callable(acceptance) else acceptance
         if acc.withheld():
             out[rule] = {"withheld": acc.withheld()}
             continue
-        sens = ratio_weights(acc, labels)
-        sampled = sorted(set(acc.prefix_deals))
-        pk = (tuple(sorted(acc.weights)), tuple(sampled))
-        if pk not in plans:                                # one set of draws per accepted design, shared by its rules
-            idx = rng.integers(0, len(sampled), size=(draws, len(sampled))) if sampled else np.zeros((draws, 0), int)
-            plans[pk] = np.stack([np.bincount(row, minlength=len(sampled)) for row in idx]) if sampled else idx
-        counts = plans[pk]
-        col = {d: i for i, d in enumerate(sampled)}
+        sens = ratio_weights(acc)
+        deals = list(acc.prefix_deals)
+        col = {d: i for i, d in enumerate(deals)}
+        counts = bootstrap_counts(len(deals)) if deals else None
         res = {}
         for window in ("mid", "late", "early"):
-            units = [unit(rule, window, by_key[k], by_key[k]["label"], k) for k in acc.weights if k in by_key]
-            units += [unit(rule, window, None, _label(acc, k), k) for k in acc.weights if k not in by_key]
-            per_deal = np.zeros((len(sampled), len(METRICS)))
-            fixed = np.zeros(len(METRICS))
-            est, est_s = np.zeros(len(METRICS)), np.zeros(len(METRICS))
-            for u in units:
+            per_deal = np.zeros((len(deals), len(METRICS)))
+            fixed, est, est_s = (np.zeros(len(METRICS)) for _ in range(3))
+            for u in _units(rule, window, acc, by_key):
                 p = np.array(_unit_points(u, conv))
                 w = float(acc.weights[u["key"]])
                 est += w * p
-                est_s += float(sens[u["key"]]) * p
-                if u["deal"] in col:
-                    per_deal[col[u["deal"]]] += w * p
+                if sens is not None:
+                    est_s += sens[u["key"]] * p
+                if _arrival(acc.labels.get(u["key"], {})) or u["deal"] not in col:
+                    fixed += w * p                          # a census arrival: fixed (A2 item 4)
                 else:
-                    fixed += w * p
-            boot = counts @ per_deal + fixed if len(sampled) else np.tile(fixed, (draws, 1))
+                    per_deal[col[u["deal"]]] += w * p
+            boot = (counts @ per_deal + fixed) if deals else np.tile(fixed, (DRAWS, 1))
             lo, hi = np.percentile(boot, [2.5, 97.5], axis=0)
-            r = {}
+            r: dict = {}
             for j, (m, b) in enumerate(METRICS):
-                r.setdefault(m, {})[b] = {"estimate": float(est[j]), "ratio_2_0236": float(est_s[j]),
+                r.setdefault(m, {})[b] = {"estimate": float(est[j]),
+                                          "ratio_2_0236": "unavailable" if sens is None else float(est_s[j]),
                                           "interval": [float(lo[j]), float(hi[j])]}
             res[window] = r
         out[rule] = res
-    share = {}
-    if "withheld" not in out.get("K11", {}) and "withheld" not in out.get(K11_ANY, {}):
-        for window in ("mid", "late", "early"):
-            share[window] = {f"{m}:{b}": {"list": (x := out["K11"][window][m][b]["estimate"]),
-                                          "any": (d := out[K11_ANY][window][m][b]["estimate"]),
-                                          "ratio": x / d if d else None} for m, b in METRICS}
-    out["k11_list_share"] = share
-    out["draws"], out["seed"] = draws, seed
+    acc11 = acceptance("K11") if callable(acceptance) else acceptance
+    out["k11_list_share"] = {} if acc11.withheld() else {w: k11_share(games, acc11, conv, w)
+                                                         for w in ("mid", "late", "early")}
+    out["draws"], out["seed"] = DRAWS, SEED
     return out
 
 

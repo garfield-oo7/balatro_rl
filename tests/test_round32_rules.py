@@ -771,8 +771,8 @@ def test_phase1_estimates_ratio_sensitivity_bootstrap_and_k11_share():
     the deal-cluster bootstrap (2,000 draws, seed 32, reproducible), K11's voucher-list share as a readout (never a
     rule), and a withheld gate reported, not estimated."""
     labels = {(1, d): {"a8_boss_arrival": "1" if d < 341 else "0"} for d in range(341 + 1314)}
-    acc = R.Acceptance({k: 1.0 if d < 341 else 2.0 for k in labels for d in [k[1]]}, {}, True, 500)
-    w = R.ratio_weights(acc, labels)
+    acc = R.Acceptance({k: 1.0 if d < 341 else 2.0 for k in labels for d in [k[1]]}, {}, True, 500, labels)
+    w = R.ratio_weights(acc)
     assert w[(1, 0)] == 1.0 and w[(1, 400)] == pytest.approx(2659 / 1314) == pytest.approx(2.0236, abs=1e-4)
     conv = conv_all()
     v = offer("shop_vouchers", 0, "v_grabber", "Voucher", 5)
@@ -791,7 +791,8 @@ def test_phase1_estimates_ratio_sensitivity_bootstrap_and_k11_share():
     assert k11["estimate"] == pytest.approx(36 * 2 * 100 / 3000 * conv["A6_Big"]["conversion"])
     assert k11["interval"] == [pytest.approx(k11["estimate"])] * 2 and e1 == e2       # identical deals: no spread
     assert e1["draws"] == 2000 and e1["seed"] == 32
-    assert e1["k11_list_share"]["mid"]["emax_horizon:lower"]["ratio"] == pytest.approx(1.0)
+    sh = e1["k11_list_share"]["mid"]["emax_horizon"]                  # fix D: A2 item 6 share, not K11 / K11_any
+    assert sh["lower"] == sh["upper"] == pytest.approx(1.0)
     assert R.K11_ANY not in R.RULES and len(R.RULES) == 13
     held = R.phase1_estimates([], R.Acceptance({}, {}, False, None), conv, {})
     assert held["K1"] == {"withheld": "census incomplete"} and held["k11_list_share"] == {}
@@ -1086,3 +1087,76 @@ def test_each_scope_is_its_checked_population_and_a_blocked_game_cannot_crash_it
     assert out["sample"]["checked"] and out["sample"]["games"] == 2 and len(out["sample"]["r_exits"]) == 1
     assert out["census"]["games"] == 1 and out["census"]["partial"] and out["census"]["r_exits"] == []
     assert "r_exits" not in out                          # no unscoped exit list
+
+
+# ------------------------------------------------------------------------------------------------ fix D: A2 items 4-6
+def _k1_game(copy_, deal, end_cell="A6_Big"):
+    pl = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    return game(k1_rows(1, pl, start_blind=15), [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}],
+                end_cell=end_cell, copy_=copy_, deal=deal)
+
+
+def test_bootstrap_holds_the_census_fixed_and_resamples_the_prefix_deals():
+    """A2 item 4: the census arrivals are fixed at their observed contributions; the k prefix deals are resampled
+    with replacement, a deal with zero non-arrivals included; one set of draws per k, the same for every rule."""
+    import numpy as np
+    labels = {(1, 1): {"a8_boss_arrival": "0", "in_500": "1", "hash_rank": "1"},
+              (2, 1): {"a8_boss_arrival": "1", "in_500": "1", "hash_rank": "1"},
+              (1, 2): {"a8_boss_arrival": "1", "in_500": "1", "hash_rank": "2"}}
+    games = [_k1_game(1, 1), _k1_game(2, 1)]                          # deal 2 holds an arrival only (not exposed)
+    games.append(game([], [], end_cell="A6_Big", copy_=1, deal=2))
+    for g in games:
+        g["label"] = {**labels[(g["copy"], g["deal"])], **g["label"]}
+    acc = R.Acceptance({(1, 1): 500.0, (2, 1): 1.0, (1, 2): 1.0}, {}, True, 2, labels, prefix_deals=(1, 2))
+    est = R.phase1_estimates(games, acc, conv_all(), labels)["K1"]["mid"]["emax_horizon"]["lower"]
+    f = 100 / 3000 * conv_all()["A6_Big"]["conversion"]
+    assert est["estimate"] == pytest.approx(501 * f)
+    counts = R.bootstrap_counts(2)
+    assert counts.shape == (2000, 2) and (counts.sum(axis=1) == 2).all()
+    assert np.array_equal(counts, R.bootstrap_counts(2))                # one set of draws per k
+    boot = 1 * f + counts[:, 0] * 500 * f                               # the arrival fixed, deal 1 resampled
+    assert est["interval"] == pytest.approx(list(np.percentile(boot, [2.5, 97.5])))
+    assert est["interval"][0] == pytest.approx(f)                       # deal 1 left out of a draw: the census stays
+
+
+def test_ratio_sensitivity_only_at_the_full_prefix():
+    """A2 item 5: 2,659 / 1,314 per non-arrival at k = 500 only; below it the sensitivity is unavailable."""
+    labels = {(1, 1): {"a8_boss_arrival": "0", "in_500": "1", "hash_rank": "1"}}
+    g = _k1_game(1, 1)
+    g["label"].update(labels[(1, 1)])
+    short = R.phase1_estimates([g], R.Acceptance({(1, 1): 1000.0}, {}, True, 1, labels, prefix_deals=(1,)),
+                               conv_all(), labels)["K1"]["mid"]["emax_horizon"]["lower"]
+    assert short["ratio_2_0236"] == "unavailable"
+    full = R.phase1_estimates([g], R.Acceptance({(1, 1): 2.0}, {}, True, 500, labels, prefix_deals=(1,)),
+                              conv_all(), labels)["K1"]["mid"]["emax_horizon"]["lower"]
+    assert full["ratio_2_0236"] == pytest.approx(full["estimate"] / 2 * 2659 / 1314)
+
+
+def _voucher_game(deal, keys, state=True):
+    shelf = [offer("shop_vouchers", i, k, "Voucher", 10) for i, k in enumerate(keys)]
+    r = row(row=0, step=10, blinds_beaten=15, ante=6, dollars=40, shelf=shelf)
+    g = game([r], [{"sort_id": o["sort_id"], "fate": "left_at_exit", "key": o["key"]} for o in shelf],
+             end_cell="A6_Big", deal=deal)
+    if not state:
+        del g["states"][0]
+    return g
+
+
+def test_k11_list_share_is_a_subset_of_one_unrestricted_voucher_walk():
+    """A2 item 6: one unrestricted voucher walk with K11's tests; its first-anchor exposure is attributed to the
+    voucher it selects there (ties by displayed area order), so the L_V share has a common anchor, weights and horizon
+    and never exceeds 1. An unresolved voucher identity gives bounds. The frozen K11 ceiling is reported apart."""
+    off_first = _voucher_game(1, ["v_hieroglyph", "v_grabber"])       # the walk selects the off-list voucher (slot 0)
+    on_list = _voucher_game(2, ["v_grabber"])
+    labels = {(1, d): {"a8_boss_arrival": "0", "in_500": "1", "hash_rank": str(d)} for d in (1, 2, 3)}
+    acc = R.Acceptance({(1, 1): 500.0, (1, 2): 500.0}, {}, True, 2, labels, prefix_deals=(1, 2))
+    est = R.phase1_estimates([off_first, on_list], acc, conv_all(), labels)
+    sh = est["k11_list_share"]["mid"]["emax_horizon"]
+    assert sh["lower"] == sh["upper"] == pytest.approx(0.5)
+    assert est["K11"]["mid"]["emax_horizon"]["lower"]["estimate"] == \
+        pytest.approx(2 * est["K11_any"]["mid"]["emax_horizon"]["lower"]["estimate"] * sh["lower"])
+    unknown = _voucher_game(3, ["v_hieroglyph", "v_grabber"], state=False)   # either voucher could be selected
+    acc3 = R.Acceptance({(1, 1): 1000 / 3, (1, 2): 1000 / 3, (1, 3): 1000 / 3}, {}, True, 3, labels,
+                        prefix_deals=(1, 2, 3))
+    sh3 = R.phase1_estimates([off_first, on_list, unknown], acc3, conv_all(), labels)["k11_list_share"]["mid"]
+    assert sh3["emax_all"]["lower"] == pytest.approx(1 / 3) and sh3["emax_all"]["upper"] == pytest.approx(2 / 3)
