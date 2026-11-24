@@ -4,10 +4,17 @@ section 6 saved-state check; plan section 4 readout 1).
 For a checkpoint, bound to its completed PPO update count, and a lineage: on every AO1-consistent full-board Blueprint
 probe path of the frozen probe manifest, P(K's sale row | saved sale observation, mask) x P(Blueprint buy row | saved
 post-sale observation, mask), read from the saved observations; the median per copy. Printed beside, never gating:
-Blueprint direct buys and sale-funded buys on a free slot, Brainstorm, and log10 of every median.
+Blueprint direct buys and sale-funded buys on a free slot, Brainstorm, and log10 of every median; and (`beside`) per
+probe state the direct-buy P and F4b's all-sale P(acquire) = P(direct buy) + sum over the saved legal sales of P(sale)
+x P(buy the copier after it), on the gate's probe paths, the AO1-excluded probe states of prereg 4.1 (AO1-other-trade,
+AO1-blind, AO1-other-target), the probe-block exits with a copier on offer where K did not trade, and the weak-board
+fixtures (no target, weak xMult, Mail-In Rebate marked unsupported, rich Baron, AO1-blind).
 
 The saved-state check runs first, every time: `shop26_stage_b.Rebuilt` reproduces each used label's observation sha256,
-mask and ordered table, and `sale_reaches_buy` holds for each used sale path; any mismatch stops the readout.
+mask and ordered table, and `sale_reaches_buy` holds for each used sale path; the excluded paths' labels get the same
+check; every probe state's saved alternate sales are its legal SellJoker rows and every alternate-sale rebuild
+reproduces the saved state (an exit's `s26_exits` hashes) before its sale is stepped; any mismatch stops the readout.
+A sale after which the copier cannot be bought is counted by reason, not a failure.
 
 Binding: a milestone file `<run>/ckpt/ppo_<m>_steps.zip` counts the updates of its sidecar's last finished update
 (`milestone_callback`: [n_updates, num_timesteps, ...], with the run manifest's anchor and rollout size), cross-checked
@@ -158,6 +165,7 @@ def summarise(rows: list[dict]) -> dict:
 
 
 EXCLUDED = ("AO1-other-trade", "AO1-blind", "AO1-other-target")
+AO1_FLAGS = ("ao1_same", "live", "same_target")         # the listing's flags behind the status
 
 
 def ao1_status(x: dict) -> str:
@@ -181,7 +189,7 @@ def excluded_paths(out_root, lineage: str, listing_path: Path = bank.LISTING) ->
         if x["split"] == "probe" and x["lineage"] == lineage and x["pair_valid"] and x["recorded_in"]:
             status = ao1_status(x)
             if status != "kept":
-                row = {k: x[k] for k in ("file", "label_index", "lineage", "deal", "copier", "type")}
+                row = {k: x[k] for k in ("file", "label_index", "lineage", "deal", "copier", "type", *AO1_FLAGS)}
                 out.append((row, bank.firing_labels(row, out_root, "probe", keep_state=True), status))
     return sorted(out, key=lambda t: (t[0]["deal"], t[0]["file"], t[0]["label_index"]))
 
@@ -193,7 +201,8 @@ def firing_state(row: dict, labs: list[dict], source: str) -> dict:
             "deal": int(row["deal"]), "copier": row["copier"], "copier_sid": int(lab0["copier_sid"]),
             "group": group_of(row), "d": lab0["d"], "rebuild": lab0["rebuild"],
             "want": {"obs_sha": lab0["obs_sha"], "mask_true": lab0["mask_true"], "table": lab0["table"]},
-            "alt_sales": lab0["alt_sales"], "k_sale": lab0["row"] if lab0["kind"] == "sale" else None, "meta": {}}
+            "alt_sales": lab0["alt_sales"], "k_sale": lab0["row"] if lab0["kind"] == "sale" else None,
+            "meta": {k: row[k] for k in AO1_FLAGS if k in row}}
 
 
 def exit_states(out_root, lineage: str) -> list[dict]:
@@ -359,21 +368,96 @@ def acquire(policy, st: dict, rb: dict) -> dict:
             "p_acquire": p_direct + p_sales, "k_term": k[0] if k else None, "sales": sales}
 
 
+def checked_states(out_root, lineage: str, listing_path: Path = bank.LISTING) -> dict:
+    """Every saved-state check (prereg section 6), before any probe: the gate's probe paths (`saved_state_check`), the
+    AO1-excluded paths' labels the same way, and the alternate-sale rebuilds of every probe state (gate paths,
+    excluded paths, exits where K did not trade, weak boards)."""
+    firings = paths(out_root, lineage, listing_path)
+    flags = cell_flags(out_root, lineage, [r["file"] for r, _ in firings])
+    check = saved_state_check(flags, firings)
+    excl = excluded_paths(out_root, lineage, listing_path)
+    excl_check = saved_state_check(flags, [(r, labs) for r, labs, _ in excl])
+    boards, boards_sha = fixture_states(flags)
+    states = ([firing_state(r, labs, "probe") for r, labs in firings]
+              + [firing_state(r, labs, status) for r, labs, status in excl] + exit_states(out_root, lineage) + boards)
+    alt_check, rebuilt = alt_sale_check(flags, states)
+    return {"firings": firings, "excluded": excl, "states": states, "rebuilt": rebuilt,
+            "check": check, "beside_check": {"excluded_labels": excl_check, "alternate_sales": alt_check,
+                                             "weak_boards_sha256": boards_sha}}
+
+
+def _median(x: list[float]) -> float | None:
+    return float(np.median(x)) if x else None
+
+
+def summarise_beside(recs: list[dict]) -> dict:
+    """Per (source, group): n, how many states have no legal route to the copier (P(acquire) 0), and the medians of
+    P(acquire), P(direct) and K's path; log10 medians over the states with a route."""
+    out = {}
+    for key in dict.fromkeys((r["source"], r["group"]) for r in recs):
+        rs = [r for r in recs if (r["source"], r["group"]) == key]
+        acq = [r["p_acquire"] for r in rs]
+        pos = [a for a in acq if a > 0]
+        path = [r["p_path"] for r in rs if r["p_path"] is not None]
+        out[" ".join(key)] = {"n": len(rs), "no_route": len(acq) - len(pos), "median_p_acquire": _median(acq),
+                              "median_log10_p_acquire": _median(np.log10(pos).tolist()),
+                              "median_p_direct": _median([r["p_direct"] for r in rs]), "median_p_path": _median(path),
+                              "median_log10_p_path": _median(np.log10([p for p in path if p > 0]).tolist())}
+    return out
+
+
+def beside(policy, checked: dict) -> dict:
+    """The readouts printed beside the gate, never gating: per probe state K's path probability (firings), the direct
+    and all-sale P(acquire); their summary."""
+    paths_p = path_probabilities(policy, checked["firings"] + [(r, labs) for r, labs, _ in checked["excluded"]])
+    recs = []
+    for i, (st, rb) in enumerate(zip(checked["states"], checked["rebuilt"])):
+        if i < len(paths_p):                          # the firing states come first, in the same order
+            assert (paths_p[i]["deal"], paths_p[i]["group"]) == (st["deal"], st["group"]), (i, st["name"])
+        recs.append({k: st[k] for k in ("source", "name", "lineage", "deal", "copier", "group", "meta")}
+                    | {"p_path": paths_p[i]["p"] if i < len(paths_p) else None} | acquire(policy, st, rb))
+    return {"summary": summarise_beside(recs), "states": recs}
+
+
 def readout(model_zip, lineage: str, out_root, listing_path: Path = bank.LISTING) -> dict:
-    """Bind, check the saved states, then probe: the per-copy readout of one checkpoint."""
+    """Bind, check the saved states, then probe: the per-copy readout of one checkpoint, and beside it the descriptive
+    readouts (`beside`)."""
     from sb3_contrib import MaskablePPO
 
     import shop_teacher as st
     bound = bound_updates(model_zip)
-    firings = paths(out_root, lineage, listing_path)
-    check = saved_state_check(cell_flags(out_root, lineage, [r["file"] for r, _ in firings]), firings)
+    checked = checked_states(out_root, lineage, listing_path)
+    firings = checked["firings"]
     model = MaskablePPO.load(str(model_zip), device="cpu")
     st.check_spaces(model, bank.stack([lab for _, labs in firings for lab in labs]))
     model.policy.set_training_mode(False)
     rows = path_probabilities(model.policy, firings)
     return {"model": str(model_zip), "model_sha256": hashlib.sha256(Path(model_zip).read_bytes()).hexdigest(),
             "lineage": lineage, "bound": bound, "bank": bank.manifests(listing_path)["sha256"],
-            "saved_state_check": check, "summary": summarise(rows), "paths": rows}
+            "saved_state_check": checked["check"], "summary": summarise(rows), "paths": rows,
+            "beside_check": checked["beside_check"], "beside": beside(model.policy, checked)}
+
+
+def _g(x) -> str:
+    return "-" if x is None else f"{x:.3g}"
+
+
+def print_beside(line: str, r: dict) -> None:
+    c = r["beside_check"]["alternate_sales"]
+    print(f"{line} beside the gate (descriptive, never gating); alternate-sale rebuilds {c['alt_rebuilds']} on "
+          f"{c['states']} states, {c['reach_buy']} reach the copier's buy, not reached {c['not_reached']}")
+    for k, s in r["beside"]["summary"].items():
+        print(f"{line} beside {k}: n {s['n']} (no route {s['no_route']}) all-sale P(acquire) median "
+              f"{_g(s['median_p_acquire'])} (log10 {_g(s['median_log10_p_acquire'])}), P(direct) median "
+              f"{_g(s['median_p_direct'])}, K's path median {_g(s['median_p_path'])} (log10 {_g(s['median_log10_p_path'])})")
+    for x in r["beside"]["states"]:
+        if x["source"] in ("exit", "fixture"):
+            m = x["meta"]
+            what = (f"ante {m['ante']} ${m['dollars']} cost {m['cost']} K eligible {m['k_eligible']} {m['offer_reasons']}"
+                    if x["source"] == "exit" else f"{' '.join(m['jokers'])}{' UNSUPPORTED' if m['unsupported'] else ''}")
+            print(f"{line} beside {x['source']} {x['name']} {x['copier'][2:]} ({what}): P(acquire) {_g(x['p_acquire'])}, "
+                  f"P(direct) {_g(x['p_direct'])}{'' if x['direct_reason'] == '' else ' (' + x['direct_reason'] + ')'}, "
+                  f"best sale {_g(max((s['p_sale'] * s['p_buy'] for s in x['sales']), default=None))}")
 
 
 def took_line(median: float) -> bool:
@@ -400,15 +484,15 @@ def main() -> None:
     a = p.parse_args()
     listing = Path(a.listing)
     if a.cmd == "check":
-        f = paths(a.out_root, a.lineage, listing)
-        res = saved_state_check(cell_flags(a.out_root, a.lineage, [r["file"] for r, _ in f]), f)
-        print(json.dumps({"lineage": a.lineage, **res}))
+        c = checked_states(a.out_root, a.lineage, listing)
+        print(json.dumps({"lineage": a.lineage, **c["check"], "beside": c["beside_check"]}))
         return
     r = readout(a.model, a.lineage, a.out_root, listing)
     res = {"readout": r}
     line = f"{a.lineage} updates {r['bound']['completed_updates']} ({r['bound']['source']})"
     for g, s in r["summary"].items():
         print(f"{line} {g}: n {s['n']} median P {s['median']} (log10 {s['median_log10']})")
+    print_beside(line, r)
     med = r["summary"]["blueprint_sale_full"]["median"]
     if a.cmd == "took":
         if r["bound"]["completed_updates"] != TOOK_UPDATE:

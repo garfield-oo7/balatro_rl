@@ -190,6 +190,18 @@ def test_weak_board_fails_when_its_state_does_not_rebuild():
         pr.alt_sale_check(FLAGS, [st])
 
 
+def test_beside_summary_counts_states_without_a_route():
+    recs = [{"source": "exit", "group": "blueprint_full", "p_acquire": a, "p_direct": 0.0, "p_path": None}
+            for a in (0.0, 1e-6, 1e-4)] + [{"source": "probe", "group": "brainstorm", "p_acquire": 0.2, "p_direct": 0.1,
+                                            "p_path": 0.01}]
+    s = pr.summarise_beside(recs)
+    assert list(s) == ["exit blueprint_full", "probe brainstorm"]
+    e = s["exit blueprint_full"]
+    assert (e["n"], e["no_route"], e["median_p_acquire"], e["median_p_path"]) == (3, 1, 1e-6, None)
+    assert np.isclose(e["median_log10_p_acquire"], -5.0)       # over the two states with a route
+    assert s["probe brainstorm"]["median_log10_p_path"] == -2.0
+
+
 # ------------------------------------------------------------------------------------------------ all-sale P(acquire)
 def test_all_sale_acquire_is_the_f4b_sum_and_holds_k_path():
     firings = _firings()
