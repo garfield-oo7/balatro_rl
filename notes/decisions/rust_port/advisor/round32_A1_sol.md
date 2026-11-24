@@ -1,0 +1,12 @@
+AGREE
+
+# Round 32 amendment A1 v2 review
+
+Sol council seat. A1 v2 at `12b363d60` can be frozen. The two clauses match Opus's replacement text. The frozen plan still hashes to `3945a7c15515f20f6c98fb8e87c78b7fccbad6834d471a17b000b58db22bb84e`.
+
+- **Suit Tarots.** Match the Tarot's output suit to the preferred suit. Among legal selections containing only non-Stone cards with a different base suit, take the largest selection, then the lexicographically earliest displayed positions. A Wild Card's base suit is available in the card brief. Jackdaw's Tarot effect reads the output suit from the consumable's fixed `suit_conv` and applies it to the highlighted cards. See Jackdaw v0.2.3 `consumables/hand.rs:164-175` and `card.rs:934-958`.
+- **The Hanged Man.** Among legal selections containing only non-Stone cards outside the preferred base rank, take the largest selection, then the lexicographically smallest ascending rank list with Ace high, then the earliest displayed positions. Maximizing count first means the rank lists being compared have equal lengths. Jackdaw destroys the highlighted cards and represents base ranks with IDs from 2 through 14. See `consumables/hand.rs:238-244` and `card.rs:107-131`.
+- **Legality and public inputs.** The consumable key, each candidate's center and base rank or suit, the display positions, the unordered card pool and the public selection constraints suffice. Jackdaw resolves highlights, including a forced card, then checks the consumable's target bounds. A forced target must satisfy the amendment's filter. Plan sections 3.3 and 4.2 still govern missing facts and proven absence. Section 6.3 still limits K4 to visible targets. See `action.rs:247-279,517-526,545-556`, `consumables.rs:200-220,271-287`, and the plan's public-state definition in section 2.
+- **Plan fit.** K4 still buys and holds under section 4.3 and tries the Tarot once on the next blind. Output-suit matching applies to that use. K5 and K6 still use displayed pack order among eligible Tarots. The new ordering chooses targets within a Tarot and supplies the target identities section 4.1 uses to compare picks.
+
+I checked the diff, the plan hash, the engine source, and the pinned resolver at `eabbfa947:scripts/round32_rules.py:187-213,233-252,272-281`. Twelve in-memory synthetic checks exercised both selectors, including Stone selection, Wild base suit, Ace ordering, ties, forced targets, and missing legality facts. No games or Phase 1 outputs were run or read.
