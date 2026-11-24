@@ -621,11 +621,88 @@ def check_round31_deal(seed: int, arm: str, agent: str | None = None, any_copy: 
                                   f"{ROUND31_ROUTES['P'][0][1]}, each list in its own arm)")
 
 
+# Round 32 (round32_plan.md v4 sections 3.1 and 11): route S replays LHF2RR78AOa4 on exactly the copy-deals of the frozen
+# sample list (the identity list is a subset). The list (291 KB) is too large for an environment string, so the worker
+# reads the committed file and requires its bytes to hash to the pin here and in the admission. Every other game is
+# refused while the admission is set, and the admission refuses itself when another round's admission is also set.
+ROUND32_ARMS = ("LHF2RR78AOa4",)
+ROUND32_ROUTES = {"S": ((980000, 980999),)}
+ROUND32_ROUTE_ARMS = {"S": ROUND32_ARMS}
+ROUND32_ADMISSION_ENV = "ROUND32_ADMISSION"
+ROUND32_LIST_DIR = ("notes", "decisions", "rust_port", "round32", "lists")
+ROUND32_LIST_SHA256 = {"sample": "42037e3a5220b0973cdb30e94391b2c9752680675408c9c681910a7debd5f41a",
+                       "identity30": "ae6d73719d6ddb4115360a5728a910859e70775b9bdd77809633670139f0d156",
+                       "rr78_replay20": "a4e2feee505a325e997b533972cd9fef2827e3029265a3755c8ad0bd64ad07a9"}
+ROUND32_AGENT = "shop13c_s{}+ov2"                   # copy k plays agent shop13c_sk+ov2 (plan section 2)
+_round32_memo: dict[str, Any] = {}
+
+
+class Round32ReservedDeal(SystemExit):
+    """A game outside the verified Round 32 admission while that admission is set."""
+
+
+def round32_list_path(name: str):
+    from pathlib import Path
+    return Path(__file__).resolve().parents[1].joinpath(*ROUND32_LIST_DIR, f"{name}.tsv")
+
+
+def round32_list(name: str) -> list[dict[str, str]]:
+    """The rows of a committed Round 32 list, refused (SystemExit) unless its bytes hash to the pinned sha256."""
+    import csv
+    import hashlib
+    import io
+    if name not in _round32_memo:
+        raw = round32_list_path(name).read_bytes()
+        sha = hashlib.sha256(raw).hexdigest()
+        if sha != ROUND32_LIST_SHA256[name]:
+            raise Round32ReservedDeal(f"Round 32 list {name}: sha256 {sha} is not the pinned {ROUND32_LIST_SHA256[name]}")
+        _round32_memo[name] = list(csv.DictReader(io.StringIO(raw.decode()), delimiter="\t"))
+    return _round32_memo[name]
+
+
+def round32_admission() -> dict | None:
+    """The admission the Round 32 dispatcher passed to its workers ({"route": "S", "list": "sample", "sha256"}), or
+    None."""
+    import json
+    import os
+    raw = os.environ.get(ROUND32_ADMISSION_ENV)
+    return json.loads(raw) if raw else None
+
+
+def round32_admits(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> bool:
+    """Route S names (arm, agent, deal): the arm is LHF2RR78AOa4, the deal is in 980000-980999, no other round's
+    admission is set, the admission names the sample list by its pinned sha256, the committed file hashes to it, and
+    the list holds (agent, deal). Without a named copy nothing is admitted, unless `any_copy` (a range scan only)."""
+    import os
+    adm = round32_admission()
+    if adm is None or adm.get("route") not in ROUND32_ROUTES or arm not in ROUND32_ROUTE_ARMS[adm["route"]]:
+        return False
+    if any(os.environ.get(e) for e in (ROUND29_ADMISSION_ENV, ROUND30_ADMISSION_ENV, ROUND31_ADMISSION_ENV)):
+        return False
+    if not any(_in(seed, r) for r in ROUND32_ROUTES[adm["route"]]) or not (agent or any_copy):
+        return False
+    if adm.get("list") != "sample" or adm.get("sha256") != ROUND32_LIST_SHA256["sample"]:
+        return False
+    rows = round32_list("sample")
+    return any(int(r["deal"]) == int(seed) and (any_copy or ROUND32_AGENT.format(int(r["copy"])) == agent)
+               for r in rows)
+
+
+def check_round32_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
+    """While the Round 32 admission is set, every game must be one it admits (any other arm, copy or deal refuses)."""
+    if round32_admission() is None:
+        return
+    if not round32_admits(seed, arm, agent, any_copy):
+        raise Round32ReservedDeal(f"deal {seed} arm {arm} copy {agent or '-'}: outside the verified Round 32 admission "
+                                  f"(LHF2RR78AOa4 only, on the copy-deals of the pinned sample list in "
+                                  f"{ROUND32_ROUTES['S'][0][0]}-{ROUND32_ROUTES['S'][0][1]})")
+
+
 def check_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
     """Every reserved-block refusal, in the order ShopController.start applies them (the panel's precheck calls the same
     function). The verified Round 28 Stage 1 admission, or a Round 29 smoke or Stage A admission, bypasses the shop25 /
     Round 27 refusal for its pairs only, and only for a named copy (`any_copy`: the panel's preliminary range scan,
-    before the per-job check names each copy). A Round 30 or Round 31 admission bypasses the Round 29 refusal (its LHF
+    before the per-job check names each copy). A Round 30, 31 or 32 admission bypasses the Round 29 refusal (its LHF
     rule and its reserved 980000-982499) for the admitted (arm, copy, deal) only."""
     check_shop20_deal(seed)                        # shop20: the reserved block, every arm
     check_shop21_deal(seed, arm)                   # shop21: the reserved blocks, every arm
@@ -636,10 +713,11 @@ def check_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = F
         check_round27_deal(seed, arm)              # Round 27: the reserved blocks, every arm
     check_round28_deal(seed, arm, agent, any_copy)  # Round 28: B1 and the Stage 2 reservation
     if not (round30_admits(seed, arm, agent, tuple(ROUND30_ROUTES), any_copy) or
-            round31_admits(seed, arm, agent, any_copy)):
+            round31_admits(seed, arm, agent, any_copy) or round32_admits(seed, arm, agent, any_copy)):
         check_round29_deal(seed, arm, agent, any_copy)  # Round 29: LHF and the Stage B reservation
     check_round30_deal(seed, arm, agent, any_copy)  # Round 30: DC, the Stage B reservation and the held block
     check_round31_deal(seed, arm, agent, any_copy)  # Round 31: LD only on route P's pinned lists
+    check_round32_deal(seed, arm, agent, any_copy)  # Round 32: route S admits exactly the pinned sample's games
 
 
 @dataclass(frozen=True)
@@ -1807,22 +1885,38 @@ def scripted_trace(trace: list, entries, end: int) -> None:
 
 def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None = None,
               decisions: list | None = None, offers: list | None = None, trace: list | None = None,
-              offer_log: list | None = None, ao_null: bool = False, lh_sink: list | None = None) -> dict:
+              offer_log: list | None = None, ao_null: bool = False, lh_sink: list | None = None,
+              capture=None, reset_hash: list | None = None) -> dict:
     """One game (`_play_seed`); the inner env's step cap, which AO's swaps raise by one each, is restored afterwards
     whatever happens (shop07 plan section 3: rule swaps never consume the 600-step cap). `ao_null` (tests only): the
-    AO firing points swap joker 0 right then back left instead of the rule (the blast-radius identity check)."""
+    AO firing points swap joker 0 right then back left instead of the rule (the blast-radius identity check).
+    Round 32: `capture` (a `round32_capture.Capture`) watches the shop and pack decision points; `reset_hash` gets the
+    engine hash right after the reset (a route record, kept with the capture on or off)."""
     from balatro_wrappers import run_wrapper_of
     inner = run_wrapper_of(env).env._inner  # noqa: SLF001
     cap = inner._max_steps  # noqa: SLF001
     try:
-        return _play_seed(env, model, ctrl, seed, events, decisions, offers, trace, offer_log, ao_null, lh_sink)
+        return _play_seed(env, model, ctrl, seed, events, decisions, offers, trace, offer_log, ao_null, lh_sink,
+                          capture, reset_hash)
     finally:
         inner._max_steps = cap  # noqa: SLF001
 
 
+# Round 32: the arm flags the capture's hooks cover (every helper that steps the engine in such an arm is hooked).
+CAPTURE_FLAGS = frozenset({"scripted", "money", "lh", "ao", "lh_var", "rr", "rr78", "lhf"})
+
+
+def _captured(rw, seed: int, at: int, hook, /, *args, **kw) -> None:
+    """Round 32 (plan 3.2, build brief): one capture hook under the isolation assert (reads only)."""
+    iso = isolation_state(rw)
+    hook(*args, **kw)
+    assert isolation_state(rw) == iso, f"Round 32 capture changed the game or a generator (seed {seed}, step {at})"
+
+
 def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None = None,
                decisions: list | None = None, offers: list | None = None, trace: list | None = None,
-               offer_log: list | None = None, ao_null: bool = False, lh_sink: list | None = None) -> dict:
+               offer_log: list | None = None, ao_null: bool = False, lh_sink: list | None = None,
+               capture=None, reset_hash: list | None = None) -> dict:
     """scripted_shop.play_seed on 0.2.3: one game; the controller acts in the shop phases (C, D...) or restricts the
     model's mask (B); the model acts everywhere else. Returns the run's row. The decision's snapshot is read once
     (`snapshot_of` through the wrappers' StateCache) only where 42404f6's code read `raw`: the shop phases, the
@@ -1835,7 +1929,13 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
     from balatro_wrappers import run_wrapper_of
     rw = run_wrapper_of(env)
     ctrl.admit(seed)                                 # Round 30 r1 finding 8: no reset of a deal outside the admission
+    if capture is not None:                          # Round 32: only arms whose engine-stepping helpers are hooked
+        flags = {k for k, v in ARMS[ctrl.arm].items() if v}
+        assert flags <= CAPTURE_FLAGS and not ARMS[ctrl.arm]["scripted"] and not ARMS[ctrl.arm]["money"] \
+            and not ao_null, f"Round 32 capture: arm {ctrl.arm} has helpers the capture does not hook"
     obs, info = env.reset(seed=seed)
+    if reset_hash is not None:                       # Round 32: the post-reset hash (plan 3.2)
+        reset_hash.append(rw.cache.game.state_hash())
     ctrl.start(seed)
     dct = ctrl.dc_tracker                            # Round 30 DC (None in every other arm)
     if dct is not None:
@@ -1845,7 +1945,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
     if offers is not None:
         shadow = ShopController("C")
         shadow.start(seed)
-    r31 = round31_admission() is not None           # Round 31 route P: shop and pack events carry their live step
+    r31 = round31_admission() is not None or round32_admission() is not None   # Round 31 P / 32 S: live event steps
     pol = getattr(model, "policy", None)
     ruled = getattr(pol, "sell_rule", None)
     changed0 = getattr(pol, "sell_rule_changed", 0)
@@ -1976,6 +2076,9 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 hand_over_8 += int(round(float(obs["global"][15]) * 15) > 8)
                 cards_over_8 += int(round(float(obs["global"][15]) * 15) <= 8 and len(hand) > 8)
                 table_full += int(len(table) >= len(mask))
+        if capture is not None and decision is None and phase in SHOP_PHASES:   # Round 32 kind a, before its action
+            _captured(rw, seed, steps, capture.decision, rw, step=steps, phase=phase, visit=len(ctrl.visits), d=snap.d,
+                      table=table, wrapper_mask=mask, net_mask=m, proposal=int(a))
         if swr is not None and decision is None and phase == "shop" and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND:
             swr.exit(_sids(snap))                        # shop08: the agent's exit order, before AO
@@ -2048,6 +2151,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             def rr_step(s, fa_r, _st=[steps]):           # swaps under R's label (visit stats as R); rerolls under "RR",
                 rr_reroll = int(fa_r.action_type) == rao.REROLL   # kept out of the visit stats (plan section 3, Logs)
                 label = rao.RR_LABEL if rr_reroll else rao.RULE_LABEL
+                if capture is not None:                  # Round 32: kind b rows and the resolved helper step
+                    _captured(rw, seed, _st[0], capture.helper_step, rw, step=_st[0], d=s.d, fa=fa_r, label=label)
                 exec_label(env, label)                   # Round 30 (3.6): on_step runs before the step it labels
                 if events is not None:
                     events.append(event(s, phase, fa_r, seed, label, _st[0] if r31 else None))
@@ -2056,6 +2161,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 if not rr_reroll:
                     ctrl.record_action(s, phase, fa_r, label)
                 _st[0] += 1
+            if capture is not None:                      # Round 32: the firing key and the anchors' fixtures
+                _captured(rw, seed, steps, capture.before_rr, rw, step=steps, visit=len(ctrl.visits), d=snap.d)
             q_fired = rao.fire_rr(env, rw, seed, steps, len(ctrl.visits), on_step=rr_step,
                                   events_before=-1 if events is None else len(events))
             exec_label(env, "")
@@ -2069,6 +2176,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
                 a = jor.next_round_index(table, env.action_masks())
+            if capture is not None:                      # Round 32: the last kind b row, firing record, R pairs
+                _captured(rw, seed, steps, capture.after_rr, rw, step=steps, d=snap.d, fired=q_fired)
             if ctrl.b1 and rao.b1_trigger(q_fired):     # Round 28 B1: RR78 stopped on its floor at exit 23
 
                 def b1_step(s, fa_b, _st=[steps]):       # trade steps "B1" (visit stats as R's), rerolls "B1R" (kept
@@ -2127,7 +2236,12 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                     a = jor.next_round_index(table, env.action_masks())
         if (ctrl.ao or ao_null) and decision is None and snap is not None and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND and jor.in_scope(phase, snap.d):
+            ao_before = (table, snap.d) if capture is not None else None
             fired = jor.fire(env, rw, seed, steps, len(ctrl.visits), null=ao_null)   # shop07 AO: one firing per exit
+            if capture is not None:                      # Round 32: AO's swaps resolved to the moving jokers' ids
+                _captured(rw, seed, steps, capture.after_ao, rw, step=steps, visit=len(ctrl.visits),
+                          table_before=ao_before[0], d_before=ao_before[1], d_after=rs3.snapshot_of(rw.cache).d,
+                          fired=fired)
             exec_relabel(env, fired.swaps, "AO")         # Round 30 (3.6): the executed-action stream's rule label
             ctrl.ao_tracker.add(fired)
             if swr is not None:
@@ -2140,6 +2254,10 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
                 a = jor.next_round_index(table, env.action_masks())
+        if capture is not None and decision is None and phase == "shop" and int(a) < len(table) \
+                and int(table[int(a)].action_type) == NEXT_ROUND:   # Round 32 kind c: after RR78 and AO
+            _captured(rw, seed, steps, capture.post_scripted, rw, step=steps, visit=len(ctrl.visits), d=snap.d,
+                      table=table, wrapper_mask=None)
         fa = table[int(a)] if int(a) < len(table) else None
         if ctrl.deck and fa is not None:
             if decision is None and phase == "selecting_hand" and int(fa.action_type) == 0 and fa.card_target:
@@ -2161,6 +2279,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 if ctrl.aov and phase == vr.PHASE and rule != "AOV" and int(fa.action_type) == vr.REDEEM:
                     ctrl.aov_tracker.agent_redeemed(snap.raw, fa, len(ctrl.visits))   # shop19: the model's own redeem
                 ctrl.record_action(snap, phase, fa, rule)
+                if capture is not None and int(fa.action_type) == 4:   # Round 32: the interest accrued at CashOut
+                    _captured(rw, seed, steps, capture.cashout, step=steps, interest=ctrl.interest[-1])
                 if dct is not None:                      # Round 30 DC: interest after the purchase; no Retcon ever
                     if int(fa.action_type) == 4:
                         dct.cash_out(ctrl.interest[-1])
@@ -2219,6 +2339,9 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             ctrl.k_tracker.before_step([int(j.sort_id) for j in rw.cache.game.jokers], phase, steps, fa)
         if ctrl.lhf and fa is not None:                  # Round 29 LHF: the executed action (after every replacement)
             ctrl.lh_player.before_live(rw, seed, steps, fa)
+        if capture is not None:                          # Round 32: resolves the pending decision rows
+            _captured(rw, seed, steps, capture.executed, step=steps, phase=phase, table=table, a=int(a), rule=rule,
+                      d=None if snap is None else snap.d)
         if ctrl.r30:
             _exec_label(env, rule)                       # Round 30: the executed-action stream's rule label
         obs, _, term, trunc, info = env.step(int(a))

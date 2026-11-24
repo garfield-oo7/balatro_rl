@@ -342,20 +342,49 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
 
 
 def route_records() -> dict[str, bool]:
-    """What the active production route records per game: hand-event steps on Round 29, 30 and 31 routes; the per-step
-    (step, action, state hash) trace on Round 31's route P (plan sections 3 F6 and 7)."""
+    """What the active production route records per game: hand-event steps on Round 29, 30, 31 and 32 routes; the
+    per-step (step, action, state hash) trace on Round 31's route P (plan sections 3 F6 and 7) and Round 32's route S;
+    the post-reset hash on route S (round32_plan.md 3.2)."""
     import rust_scripted_shop as rss
     r31 = rss.round31_admission() is not None
-    return {"steps": rss.round29_admission() is not None or rss.round30_admission() is not None or r31, "trace": r31}
+    r32 = rss.round32_admission() is not None
+    return {"steps": rss.round29_admission() is not None or rss.round30_admission() is not None or r31 or r32,
+            "trace": r31 or r32, "reset_hash": r32}
 
 
-def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool = False) -> dict:
+def round32_line_failures(path, d: dict, capture: bool, capture_dir) -> list[str]:
+    """Round 32 resume: a cached line counts only with its post-reset hash, the same capture flag, and (capture on)
+    every capture part on disk with the sha256 the line binds."""
+    import hashlib
+    where = f"{path}: deal {d['row']['seed']}"
+    r32 = d.get("round32")
+    if not isinstance(d.get("reset_hash"), str) or not isinstance(r32, dict):
+        return [f"{where} cached without its post-reset hash or Round 32 block"]
+    if bool(r32.get("capture")) != bool(capture):
+        return [f"{where} cached with capture {bool(r32.get('capture'))}, this run has capture {bool(capture)}"]
+    if capture:
+        parts = r32.get("parts") or {}
+        if not {"records", "public", "hidden"} <= set(parts):
+            return [f"{where} cached without its capture parts"]
+        for part, meta in parts.items():
+            f = Path(capture_dir) / meta["file"]
+            if not f.exists() or hashlib.sha256(f.read_bytes()).hexdigest() != meta["sha256"]:
+                return [f"{where}: capture part {f} missing or not the bytes the line binds"]
+    return []
+
+
+def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool = False, capture: bool = False,
+            capture_dir: str | None = None) -> dict:
     """One (agent, arm) over a seed range, in order, on a fresh env. With `ckpt`, each finished game is appended to
     <ckpt>/<agent>_<arm><tag>.jsonl and a restarted job skips the seeds already there (each game is seeded by its own
-    seed, so a resumed job gives the same rows)."""
+    seed, so a resumed job gives the same rows). Round 32 (route S only): `capture` writes each game's capture parts
+    under `capture_dir` (default <ckpt>/../capture) before its line; the line carries the post-reset hash and a
+    `round32` block (the capture flag and each part's file and sha256)."""
     agent, arm, n_seeds, offset, th = job
     deals = list(offset) if isinstance(offset, (list, tuple)) else list(range(offset, offset + n_seeds))   # shop26 lists
     import rust_scripted_shop as rss
+    if capture and rss.round32_admission() is None:
+        raise SystemExit(f"{agent} {arm}: the Round 32 capture runs on route S only")
     from crash_capture import CrashCaptureWrapper
     from evaluate import make_env
     from sb3_contrib import MaskablePPO
@@ -391,6 +420,11 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     path = None
     rec_route = route_records()                          # Round 29 / 30 / 31 routes: hand events carry their step
     r29_steps = rec_route["steps"]                       # (Round 29 section 5, Round 30 5.3); Round 31: the trace too
+    r32 = rec_route["reset_hash"]                        # Round 32 route S: post-reset hash, capture flag, parts
+    if capture and capture_dir is None:
+        if not ckpt:
+            raise SystemExit(f"{agent} {arm}: the Round 32 capture needs --ckpt or a capture directory")
+        capture_dir = str(Path(ckpt).parent / "capture")
     if ckpt:
         path = Path(ckpt) / f"{agent}_{arm}{tag}.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -410,6 +444,9 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                             raise SystemExit(f"{path}: deal {d['row']['seed']} cached without its event streams")
                         if rec_route["trace"] and not isinstance(d.get("trace"), list):
                             raise SystemExit(f"{path}: deal {d['row']['seed']} cached without its step trace; use a "
+                                             f"new --out")
+                        if r32 and (bad := round32_line_failures(path, d, capture, capture_dir)):
+                            raise SystemExit(f"{bad[0]}; Round 32 resumes only under the same capture flag; use a "
                                              f"new --out")
                         if offer_log and "offers" not in d:
                             raise SystemExit(f"{path}: cached games without the offer log; use a new --out")
@@ -471,7 +508,17 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         env.events = []
         env.exec_log = [] if r30 else None
         tr = [] if rec_route["trace"] else None
-        row = rss.play_seed(env, model, ctrl, seed, ev, offer_log=of, trace=tr)
+        rh = [] if r32 else None
+        cap = None
+        if capture:                                       # Round 32: the capture (reads only; round32_capture.py)
+            import round32_capture as rcap
+            cp = rcap.copy_of(agent)
+            cap = rcap.Capture(cp, seed, rcap.anchors_for(cp, seed))
+        row = rss.play_seed(env, model, ctrl, seed, ev, offer_log=of, trace=tr, capture=cap, reset_hash=rh)
+        r32_block = None
+        if r32:
+            parts = {} if cap is None else rcap.write_parts(capture_dir, agent, seed, cap.finish())   # before the line
+            r32_block = {"capture": bool(capture), "parts": parts}
         if r30:
             row["dc_exec"] = env.exec_log
         side = row.pop("s26_side", None)
@@ -495,6 +542,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
             with open(path, "a") as f:
                 f.write(json.dumps({"thresholds": th, "identity": ident, "row": rows[-1], "events": ev, "hand_events": env.events,
                                     **({"offers": of} if offer_log else {}), **({"trace": tr} if tr is not None else {}),
+                                    **({"reset_hash": rh[0], "round32": r32_block} if r32 else {}),
                                     **got, "seconds": time.perf_counter() - t1}) + "\n")
     return {"agent": agent, "arm": arm, "model": model_path, "identity": ident, "rows": rows, "events": events, "hand_events": hand_events,
             "offers": offers, "offer_log": offer_log,

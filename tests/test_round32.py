@@ -1,0 +1,342 @@
+"""Round 32 (round32_plan.md v4 sections 2, 3, 5 and 11; build brief deliverable 6): the route S admission, the capture
+(read neutrality, on/off identity, the lossless public/hidden split, kind a/b/c rows, RR78 firing records, fixtures,
+offer fates) and the mask classes.
+
+The game fixture is the shop07 stored Ante 5 shop with a full board of five jokers and $60 (`tests/test_shop07_ao.
+board_snap`), played by the preference stub (`tests/test_shop06_af.PrefModel`) in arm RRAO: RR's rerolls and trades and
+AO's swaps run through the same hooks as LHF2RR78AOa4's (the hooks sit in the play loop's `ctrl.rr` and AO blocks, not
+in the arm). It plays in seconds and never touches a reserved deal (seed 797001, `check_deal` bypassed)."""
+from __future__ import annotations
+
+import copy
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+pytest.importorskip("jackdaw._core")
+
+import round32_capture as rc  # noqa: E402
+import rust_scripted_shop as rss  # noqa: E402
+
+ARM = "LHF2RR78AOa4"
+PIN = rss.ROUND32_LIST_SHA256["sample"]
+ADM = json.dumps({"route": "S", "list": "sample", "sha256": PIN})
+TIMING = {"seconds", "rr_seconds"}
+
+
+def sample() -> list[dict]:
+    return rss.round32_list("sample")
+
+
+def agent(copy_: int) -> str:
+    return rss.ROUND32_AGENT.format(copy_)
+
+
+@pytest.fixture
+def adm(monkeypatch):
+    for e in (rss.ROUND29_ADMISSION_ENV, rss.ROUND30_ADMISSION_ENV, rss.ROUND31_ADMISSION_ENV):
+        monkeypatch.delenv(e, raising=False)
+    monkeypatch.setenv(rss.ROUND32_ADMISSION_ENV, ADM)
+    rss._round32_memo.clear()                                   # noqa: SLF001
+    yield
+    rss._round32_memo.clear()                                   # noqa: SLF001
+
+
+# ------------------------------------------------------------------------------------------------ admission
+def test_lists_match_their_pins_and_identity_is_a_subset_of_the_sample():
+    rows = sample()
+    assert len(rows) == 1655 and len({(r["copy"], r["deal"]) for r in rows}) == 1655
+    assert [int(r["run_order"]) for r in rows] == list(range(1, 1656))
+    keys = {(r["copy"], r["deal"]) for r in rows}
+    ident = rss.round32_list("identity30")
+    assert len(ident) == 30 and {(r["copy"], r["deal"]) for r in ident} <= keys
+    rr = rss.round32_list("rr78_replay20")
+    assert len(rr) == 20 and {(r["copy"], r["deal"]) for r in rr} <= keys
+    assert all(980000 <= int(r["deal"]) <= 980999 for r in rows)
+
+
+def test_route_s_admits_exactly_the_sample_copy_deals(adm):
+    rows = sample()
+    listed = {(int(r["copy"]), int(r["deal"])) for r in rows}
+    for r in rows[:3] + rows[-3:]:
+        rss.check_deal(int(r["deal"]), ARM, agent(int(r["copy"])))         # admitted: no refusal
+        assert rss.round32_admits(int(r["deal"]), ARM, agent(int(r["copy"])))
+    missing = next((c, d) for d in range(980000, 981000) for c in (1, 2, 3) if (c, d) not in listed)
+    with pytest.raises(SystemExit):
+        rss.check_deal(missing[1], ARM, agent(missing[0]))                 # a copy-deal outside the list
+    first = rows[0]
+    with pytest.raises(SystemExit):
+        rss.check_deal(int(first["deal"]), "LH2RR78AOa4", agent(int(first["copy"])))   # another arm
+    with pytest.raises(SystemExit):
+        rss.check_deal(int(first["deal"]), ARM, None)                       # no named copy
+    assert rss.round32_admits(int(first["deal"]), ARM, None, any_copy=True)
+
+
+@pytest.mark.parametrize("deal", [981000, 982499, 983000, 985999, 953000, 955999, 100000])
+def test_route_s_refuses_the_reserved_ranges(adm, deal):
+    for c in (1, 2, 3):
+        assert not rss.round32_admits(deal, ARM, agent(c))
+        with pytest.raises(SystemExit):
+            rss.check_deal(deal, ARM, agent(c))
+
+
+def test_route_s_refuses_a_wrong_pin_an_edited_list_or_a_second_admission(adm, monkeypatch, tmp_path):
+    r = sample()[0]
+    deal, ag = int(r["deal"]), agent(int(r["copy"]))
+    monkeypatch.setenv(rss.ROUND32_ADMISSION_ENV, json.dumps({"route": "S", "list": "sample", "sha256": "0" * 64}))
+    assert not rss.round32_admits(deal, ARM, ag)
+    monkeypatch.setenv(rss.ROUND32_ADMISSION_ENV, ADM)
+    monkeypatch.setenv(rss.ROUND31_ADMISSION_ENV, json.dumps({"route": "P", "lists": []}))
+    assert not rss.round32_admits(deal, ARM, ag)
+    with pytest.raises(SystemExit):
+        rss.check_deal(deal, ARM, ag)
+    monkeypatch.delenv(rss.ROUND31_ADMISSION_ENV)
+    edited = tmp_path / "sample.tsv"
+    edited.write_bytes(rss.round32_list_path("sample").read_bytes() + b"\n")
+    monkeypatch.setattr(rss, "round32_list_path", lambda name: edited)
+    rss._round32_memo.clear()                                   # noqa: SLF001
+    with pytest.raises(SystemExit):
+        rss.round32_admits(deal, ARM, ag)
+
+
+def test_without_the_admission_the_round29_refusal_stands(monkeypatch):
+    monkeypatch.delenv(rss.ROUND32_ADMISSION_ENV, raising=False)
+    r = sample()[0]
+    with pytest.raises(SystemExit):
+        rss.check_deal(int(r["deal"]), ARM, agent(int(r["copy"])))
+
+
+def test_route_s_switches_the_records(adm):
+    import rust_shop_panel as rsp
+    assert rsp.route_records() == {"steps": True, "trace": True, "reset_hash": True}
+    assert "R30_STREAMS" not in rsp.arm_streams(ARM) and rsp.arm_streams(ARM) == rsp.arm_streams(ARM, {})
+
+
+def test_capture_refuses_off_route(monkeypatch):
+    import rust_shop_panel as rsp
+    monkeypatch.delenv(rss.ROUND32_ADMISSION_ENV, raising=False)
+    monkeypatch.setattr(rsp, "agent_row", lambda a: ("x", {}))
+    monkeypatch.setattr(rsp, "identity", lambda *a, **k: {})
+    with pytest.raises(SystemExit, match="route S only"):
+        rsp.run_job(("shop13c_s1+ov2", ARM, 1, 980607, {}), capture=True)
+
+
+# ------------------------------------------------------------------------------------------------ the fixture game
+FULL = [("j_cavendish", None), ("j_greedy_joker", None), ("j_joker", None), ("j_lusty_joker", None),
+        ("j_gros_michel", None)]
+
+
+def fixture_snap(dollars: int = 60, spec=FULL):
+    import test_rs_support as S
+    import test_shop07_ao as t7
+    snap = t7.board_snap(S, spec)
+    snap["game"]["dollars"] = dollars
+    return snap
+
+
+def play(snap, cap=None, arm: str = "RRAO", seed: int = 797001):
+    import test_rs_support as S
+    import test_shop06_af as t6
+    from balatro_wrappers import RunWrapper, make_base_env
+    rw = RunWrapper(make_base_env())
+    ev, trace, rh = [], [], []
+    saved = rss.check_deal
+    rss.check_deal = lambda *a, **k: None
+    try:
+        row = rss.play_seed(t6.Install(rw, snap, S), t6.PrefModel(rw), rss.ShopController(arm), seed, ev,
+                            trace=trace, capture=cap, reset_hash=rh)
+    finally:
+        rss.check_deal = saved
+    return {"row": row, "events": ev, "trace": [list(x) for x in trace], "reset_hash": rh[0]}
+
+
+def untimed(v):
+    if isinstance(v, dict):
+        return {k: untimed(x) for k, x in v.items() if k not in TIMING}
+    if isinstance(v, list):
+        return [untimed(x) for x in v]
+    return v
+
+
+@pytest.fixture(scope="module")
+def game():
+    snap = fixture_snap()
+    off = play(snap)
+    cap = rc.Capture(1, 797001, anchors={1: {"visit": "1", "step": "0", "firing_stop": "swap"}})
+    on = play(snap, cap)
+    return {"off": off, "on": on, "out": cap.finish()}
+
+
+def test_fixture_game_has_rr_rerolls_trades_and_ao_swaps(game):
+    row = game["on"]["row"]
+    assert row["rr_rerolls"] >= 2 and row["rr_swaps"] >= 1 and row["ao_swaps"] >= 1
+
+
+def test_capture_on_off_identity(game):
+    """Plan 5(b) on a fixture: the post-reset hash, every resolved action and post-step hash (RR, R and AO helper
+    steps included), the events and the row (timing fields removed) are equal with the capture off and on."""
+    off, on = game["off"], game["on"]
+    assert on["reset_hash"] == off["reset_hash"]
+    assert on["trace"] == off["trace"] and len(on["trace"]) == on["row"]["engine_steps"]
+    assert on["events"] == off["events"]
+    assert json.dumps(untimed(on["row"]), sort_keys=True, default=str) == \
+        json.dumps(untimed(off["row"]), sort_keys=True, default=str)
+
+
+def test_capture_hooks_run_under_the_isolation_assert(monkeypatch):
+    """Read neutrality: a hook that moves the env's table generator trips the play loop's assert."""
+    cap = rc.Capture(1, 797001)
+    real = cap.decision
+
+    def noisy(rw, **kw):
+        rw.env._np_rng.random()                                         # noqa: SLF001 (a read that mutates)
+        return real(rw, **kw)
+    cap.decision = noisy
+    with pytest.raises(AssertionError, match="capture changed the game or a generator"):
+        play(fixture_snap(), cap)
+
+
+def test_capture_source_never_calls_the_mutating_or_simulating_reads():
+    """No call in the capture module names a read that moves a generator, rebuilds the env's buffers, simulates or
+    steps (phase0_code.md C2); `rw.action_table` is read as the stored table, never called."""
+    import ast
+    tree = ast.parse((ROOT / "scripts" / "round32_capture.py").read_text())
+    called = {n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")
+              for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    bad = {"check", "preview_play", "observation", "action_mask", "action_masks", "_enumerate_actions", "step",
+           "clone", "freeze", "action_table", "table_for_game", "legal_actions"}
+    assert not called & bad, called & bad
+
+
+def test_decision_rows_cover_every_kind_and_resolve(game):
+    out, on = game["out"], game["on"]
+    rows = out["records"]["decisions"]
+    kinds = [r["kind"] for r in rows]
+    assert {"a", "b", "c"} <= set(kinds)
+    assert all(r["resolved"] is not None for r in rows)
+    keys = [(r["step"], r["order"]) for r in rows]
+    assert keys == sorted(keys) and len(set(keys)) == len(keys)
+    trace = {s: (a, h) for s, a, h in on["trace"]}
+    for r in rows:                                  # the resolved action is the one the trace executed at that step
+        assert r["resolved"]["index"] == trace[r["step"]][0], r["row"]
+    ex = out["records"]["executed"]
+    assert [x["step"] for x in ex] == sorted(x["step"] for x in ex)
+    shop_steps = [s for s, a, h in on["trace"] if s in {x["step"] for x in ex}]
+    assert len(shop_steps) == len(ex)
+
+
+def test_every_rr78_reroll_has_its_post_reroll_row_and_firing_record(game):
+    rec = game["out"]["records"]
+    rerolls = [x for x in rec["executed"] if x["type"] == rc.REROLL and x["rule"] == "RR"]
+    b_rows = [r for r in rec["decisions"] if r["kind"] == "b"]
+    assert len(rerolls) == len(b_rows) == game["on"]["row"]["rr_rerolls"]
+    for x, b in zip(rerolls, b_rows):
+        assert b["step"] == x["step"] + 1 and b["rr_firing"] and b["rr_next"]
+    shelf_b = [s for s in rec["shelves"] if s["reason"] == "after_rr78_reroll"]
+    assert len(shelf_b) == len(b_rows)
+    for f in rec["rr_firings"]:
+        assert [e["rerolls_before"] for e in f["evals"]] == list(range(len(f["evals"])))
+        assert all(e["decision_row"] is not None for e in f["evals"])
+        assert f["evals"][-1]["next"] == ("trade" if f["stop"] == "swap" else f"stop:{f['stop']}")
+        assert len(f["helpers"]) == f["steps"] and all(h["hash_after"] for h in f["helpers"])
+    trace = {s: h for s, a, h in game["on"]["trace"]}
+    for f in rec["rr_firings"]:
+        for h in f["helpers"]:
+            assert trace[h["step"]] == h["hash_after"]
+
+
+def test_r_pair_rows_are_scalar_only(game):
+    pairs = game["out"]["records"]["r_pairs"]
+    assert pairs
+    for p in pairs:
+        assert "post" not in p and "new" not in p
+        assert all(v is None or isinstance(v, (int, float, str, bool)) for v in p.values())
+
+
+def test_lossless_split_reassembles_to_the_boundary_hash(game):
+    """Plan 3.2 item 4: each record's reassembled state hashes to the post-action hash of trace step s - 1, or the
+    post-reset hash at s = 0."""
+    out, on = game["out"], game["on"]
+    post = {s: h for s, a, h in on["trace"]}
+    for r in out["records"]["decisions"]:
+        pub, hid = rc.record_state(out["public"], out["hidden"], r["public_ref"])
+        want = on["reset_hash"] if r["step"] == 0 else post[r["step"] - 1]
+        assert rc.boundary_hash(pub, hid) == want, r["row"]
+        assert rc.public_sha(out["public"]["records"][r["public_ref"]]["parts"]) == r["public_sha256"]
+
+
+def test_public_part_holds_only_allowlisted_paths(game):
+    out = game["out"]
+    allowed = {rc._key(p) for p in (*rc.PUBLIC_ALLOWLIST, *rc.EXTRA_PUBLIC)} | \
+        {f"current_round/{f}" for f in rc.ROUND_TARGETS}                # noqa: SLF001
+    for rec in out["public"]["records"]:
+        assert set(rec["parts"]) <= allowed
+    for rec in out["hidden"]["records"]:
+        assert {"rng", "run", "sets", "sim"} <= set(rec["parts"]["tree"])
+        sets = out["hidden"]["blobs"][rec["parts"]["tree"]["sets"]]
+        assert "used_vouchers" not in sets and {"used_jokers", "pool_flags"} <= set(sets)
+
+
+def test_split_hides_deck_order_and_unheld_round_targets():
+    import test_rs_support as S
+    d = S.game_from_snap(fixture_snap()).to_dict()
+    pub, hid = rc.split(d)
+    deck = pub["areas/deck"]
+    assert deck == sorted(deck, key=rc.canon) and "deck" not in hid["tree"]["areas"]
+    assert sorted(hid["perm"]["areas/deck"]) == list(range(len(deck)))
+    assert "rng" not in json.dumps(sorted(pub)) and "current_round/idol_card" not in pub
+    assert "idol_card" in hid["tree"]["current_round"]
+    d2 = copy.deepcopy(d)
+    d2["areas"]["jokers"][0]["center"] = "j_idol"
+    pub2, hid2 = rc.split(d2)
+    assert "current_round/idol_card" in pub2 and "idol_card" not in hid2["tree"]["current_round"]
+    assert "current_round/mail_card" not in pub2
+    assert rc.reassemble(pub2, hid2) == rc.jsonable(d2) and rc.reassemble(pub, hid) == rc.jsonable(d)
+
+
+def test_scorer_loader_refuses_a_hidden_part(game, tmp_path):
+    files = rc.write_parts(tmp_path, "shop13c_s1+ov2", 797001, game["out"])
+    assert set(files) == {"records", "public", "hidden", "fixtures"}
+    doc = rc.load_public(tmp_path / files["public"]["file"])
+    assert doc["schema"] == rc.SCHEMA + "/public"
+    with pytest.raises(PermissionError):
+        rc.load_public(tmp_path / files["hidden"]["file"])
+    fake = tmp_path / "public" / "x.json.gz"
+    import gzip
+    with gzip.open(fake, "wt") as f:
+        json.dump(game["out"]["hidden"], f)
+    with pytest.raises(PermissionError):
+        rc.load_public(fake)
+
+
+def test_fixture_is_lossless_and_matches_the_trace(game):
+    from jackdaw.core.game import Game, _from_json
+    fx = game["out"]["fixtures"]
+    assert len(fx) == 1 and fx[0]["visit"] == 1 and fx[0]["step"] == 0
+    assert Game.from_dict(_from_json(fx[0]["snapshot"])).state_hash() == fx[0]["pre_hash"] == game["on"]["reset_hash"]
+    trace = {s: (a, h) for s, a, h in game["on"]["trace"]}
+    for h in fx[0]["helper_trace"]:
+        assert trace[h["step"]] == (h["trace_index"], h["hash_after"])
+
+
+def test_offer_fates_are_distinct_and_complete(game):
+    rec = game["out"]["records"]
+    fates = {o["fate"] for o in rec["offers"]}
+    assert {"rerolled_away", "left_at_exit", "bought"} <= fates and "unknown" not in fates
+    buys = [x for x in rec["executed"] if x["type"] in (rc.BUY, rc.BUY_AND_USE)]
+    bought = [o for o in rec["offers"] if o["fate"] == "bought"]
+    assert sorted(x["entity_sid"] for x in buys) == sorted(o["sort_id"] for o in bought)
+    for o in rec["offers"]:
+        assert o["points"] and all(isinstance(p["dollars"], int) for p in o["points"])
+
+
+def test_interest_fields(game):
+    rows = game["out"]["records"]["decisions"]
+    assert all(r["interest_now"] == min(r["dollars"] // 5, r["interest_cap"] // 5) * r["interest_amount"]
+               for r in rows if r["dollars"] >= 5)
+    assert any(r["interest_next_cashout"] != "unavailable" for r in rows)

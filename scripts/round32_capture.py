@@ -1,0 +1,639 @@
+"""Round 32 shop-records capture (round32_plan.md v4 sections 2, 3.2, 3.3; build brief deliverable 2).
+
+The capture watches one LHF2RR78AOa4 game and records every shop and pack decision point. It never acts: the play loop
+(`rust_scripted_shop._play_seed`, parameter `capture`) calls its hooks with what the loop and the helpers already hold
+(the table, the masks, the decision snapshot), and asserts `isolation_state` unchanged around every call. The capture
+reads only the memoised decision snapshot (`snapshot_of(...).d`), `CompatGymEnv.last_mask`, `Game.state_hash`,
+`Game.to_dict` and `Game._g.consumable_target_info`, all `&self` in the engine (phase0_code.md C2). It never calls
+`action_table`, `observation`, `Game.check` or `preview_play`, and it never steps anything.
+
+**Decision points** (plan section 2), one row each, keyed (copy, deal, step, order, kind):
+- kind "a": every network decision in `shop` or `pack_opening` (a tag's pack too: `visit` None), before its action;
+- kind "b": every RR78 post-reroll shelf, the pre-action state of RR78's next resolved step;
+- kind "c": the post-scripted exit, after RR78 and AO, before NextRound executes.
+`step` is the pre-action engine step (the loop's step counter); `order` counts rows at the same step. Each row's
+`resolved` is the next engine action that executed (network, RR78 helper or AO swap), with the `sort_id`s its entity
+and cards resolve to.
+
+**Records** (`Capture.finish()["records"]`): `decisions`, `shelves` (entry, after each reroll, proposed exit,
+post-scripted exit), `rr_firings` (firing key, stop, reroll count and next decision at each R evaluation k),
+`r_pairs` (scalar fields of `q_fired.evals[k].pairs`; never `post` or arrays), `ao_firings`, `executed` (every engine
+action at a shop or pack state, resolved), `cashouts` (interest accrued at each CashOut), `offers` (each offer
+instance's points, cash at each, and fate).
+
+**Decision-state artifact `round32-state-v1`.** One record per decision row, split into two parts that partition the
+snapshot: `public` holds exactly the paths of `PUBLIC_ALLOWLIST` (section 2; the deck and discard as sorted multisets;
+a per-round target only while its joker is held); `hidden` holds every other field plus the permutations that restore
+the deck and discard order. `reassemble(public, hidden)` restores the snapshot; its engine hash is the pre-action
+boundary hash (plan 3.2 item 4), checked by `round32_check`. Within a game every part value is stored once by content
+hash (`blobs`). Each decision row carries `public_ref` (its artifact record index) and `public_sha256`.
+
+**Private replay fixtures** (plan 3.2 item 6): for an RR78 firing at an anchor of `lists/rr78_replay20.tsv`, the
+lossless pre-firing snapshot, deal, visit, step, pre-step hash and the resolved helper trace, stored apart.
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from typing import Any
+
+SCHEMA = "round32-state-v1"
+RECORDS_SCHEMA = "round32-records-v1"
+FIXTURE_SCHEMA = "round32-fixture-v1"
+
+# Action types (jackdaw.env.ActionType).
+CASH_OUT, REROLL, NEXT_ROUND, SKIP_PACK, BUY, SELL_JOKER, SELL_CONS, USE, REDEEM, OPEN, PICK = \
+    4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
+SWAP_L, SWAP_R, BUY_AND_USE = 15, 16, 22
+ENTITY_AREA = {BUY: "shop_jokers", BUY_AND_USE: "shop_jokers", SELL_JOKER: "jokers", SELL_CONS: "consumables",
+               USE: "consumables", REDEEM: "shop_vouchers", OPEN: "shop_booster", PICK: "pack_cards",
+               SWAP_L: "jokers", SWAP_R: "jokers"}
+SHELF_AREAS = ("shop_jokers", "shop_booster", "shop_vouchers")
+
+# The public allowlist (plan section 2): snapshot path -> the section 2 phrase that names it. A path not named here goes
+# to the hidden part. EXTRA_PUBLIC (paths section 2 does not name) is listed in the build report as an open point.
+PUBLIC_ALLOWLIST: dict[tuple[str, ...], str] = {
+    ("areas", "jokers"): "the board in order with editions, stickers, counters and sale values",
+    ("areas", "consumables"): "consumables",
+    ("sets", "used_vouchers"): "vouchers owned",
+    ("hands",): "hand levels and play counts",
+    ("game", "dollars"): "cash",
+    ("game", "interest_cap"): "interest cap",
+    ("current_round", "reroll_cost"): "reroll price",
+    ("current_round", "free_rerolls"): "free rerolls",
+    ("areas", "shop_jokers"): "the shelf",
+    ("areas", "shop_booster"): "the shelf",
+    ("areas", "shop_vouchers"): "the shelf",
+    ("areas", "pack_cards"): "an opened pack's contents",
+    ("pack",): "an opened pack's contents",
+    ("areas", "hand"): "its ordered dealt hand",
+    ("areas", "deck"): "the public card pool (deck, hand and discard as an unordered multiset)",
+    ("areas", "discard"): "the public card pool (deck, hand and discard as an unordered multiset)",
+    ("round_resets", "ante"): "ante",
+    ("game", "blind_on_deck"): "blind",
+    ("blind",): "blind",
+    ("round_resets", "blind_choices"): "the shown blind choices and current boss",
+    ("round_resets", "blind_states"): "the shown blind choices and current boss",
+    ("round_resets", "blind_tags"): "tags",
+    ("tags",): "tags",
+}
+EXTRA_PUBLIC: dict[tuple[str, ...], str] = {
+    ("schema",): "snapshot format tag (no game content)",
+    ("phase",): "the decision's phase (shop, pack_opening): the state shape",
+    ("game", "joker_slots"): "joker slots (decision rows: slots used and free; K13's free slot)",
+    ("game", "consumable_slots"): "consumable slots (decision rows; K1 and K4's free consumable slot)",
+    ("game", "interest_amount"): "interest per $5 (decision rows: the interest the displayed cash would earn)",
+}
+MULTISET_PATHS = (("areas", "deck"), ("areas", "discard"))
+# Per-round targets: public only while the named joker is on the board (plan section 2).
+ROUND_TARGETS = {"idol_card": "j_idol", "mail_card": "j_mail", "ancient_card": "j_ancient", "castle_card": "j_castle"}
+
+
+# ------------------------------------------------------------------------------------------------ canonical values
+def jsonable(v: Any) -> Any:
+    """The engine's JSON form of a snapshot value (non-finite floats as {"$f": ...}, jackdaw.core.game._to_json)."""
+    from jackdaw.core.game import _to_json
+    return _to_json(v)
+
+
+def canon(v: Any) -> str:
+    return json.dumps(jsonable(v), sort_keys=True, separators=(",", ":"))
+
+
+def sha(v: Any) -> str:
+    return hashlib.sha256(canon(v).encode()).hexdigest()
+
+
+def _get(d: dict, path: tuple[str, ...]) -> tuple[bool, Any]:
+    cur: Any = d
+    for k in path:
+        if not isinstance(cur, dict) or k not in cur:
+            return False, None
+        cur = cur[k]
+    return True, cur
+
+
+def _pop(d: dict, path: tuple[str, ...]) -> None:
+    cur = d
+    for k in path[:-1]:
+        cur = cur[k]
+    del cur[path[-1]]
+
+
+def _put(d: dict, path: tuple[str, ...], v: Any) -> None:
+    cur = d
+    for k in path[:-1]:
+        cur = cur.setdefault(k, {})
+    cur[path[-1]] = v
+
+
+def _key(path: tuple[str, ...]) -> str:
+    return "/".join(path)
+
+
+def _path(key: str) -> tuple[str, ...]:
+    return tuple(key.split("/"))
+
+
+# ------------------------------------------------------------------------------------------------ the lossless split
+def split(d: dict) -> tuple[dict[str, Any], dict[str, Any]]:
+    """(public, hidden) of one snapshot `d` (JSON form). `public` maps each allowlisted path present in `d` to its
+    value (deck and discard sorted by canonical card text; a per-round target only while its joker is held).
+    `hidden` holds the rest of the snapshot under "tree" and the order permutations under "perm" (original position i
+    holds sorted element perm[i]). Nothing allowlisted is left in the hidden tree; nothing else is public."""
+    d = jsonable(d)
+    tree = copy.deepcopy(d)
+    public: dict[str, Any] = {}
+    perm: dict[str, list[int]] = {}
+    for path in (*PUBLIC_ALLOWLIST, *EXTRA_PUBLIC):
+        ok, v = _get(d, path)
+        if not ok:
+            continue
+        _pop(tree, path)
+        if path in MULTISET_PATHS:
+            texts = [canon(c) for c in v]
+            order = sorted(range(len(v)), key=lambda i: texts[i])
+            rank = {i: r for r, i in enumerate(order)}
+            public[_key(path)] = [v[i] for i in order]
+            perm[_key(path)] = [rank[i] for i in range(len(v))]
+        else:
+            public[_key(path)] = copy.deepcopy(v)
+    held = {str(j.get("center")) for j in (d.get("areas") or {}).get("jokers") or []}
+    for field, joker in ROUND_TARGETS.items():
+        path = ("current_round", field)
+        ok, v = _get(d, path)
+        if ok and joker in held:
+            _pop(tree, path)
+            public[_key(path)] = copy.deepcopy(v)
+    return public, {"tree": tree, "perm": perm}
+
+
+def reassemble(public: dict[str, Any], hidden: dict[str, Any]) -> dict:
+    """The original snapshot (JSON form) from its two parts (the inverse of `split`)."""
+    d = copy.deepcopy(hidden["tree"])
+    perm = hidden.get("perm") or {}
+    for key, v in public.items():
+        if key in perm:
+            v = [v[r] for r in perm[key]]
+        _put(d, _path(key), copy.deepcopy(v))
+    return d
+
+
+def boundary_hash(public: dict[str, Any], hidden: dict[str, Any]) -> str:
+    """The engine hash of the reassembled snapshot (`Game.from_dict(...).state_hash()`; offline, checker only)."""
+    from jackdaw.core.game import Game, _from_json
+    return Game.from_dict(_from_json(reassemble(public, hidden))).state_hash()
+
+
+class BlobStore:
+    """Within-game content dedup: each part value stored once under its sha256."""
+
+    def __init__(self) -> None:
+        self.blobs: dict[str, Any] = {}
+
+    def put(self, v: Any) -> str:
+        h = sha(v)
+        self.blobs.setdefault(h, v)
+        return h
+
+    def get(self, h: str) -> Any:
+        return self.blobs[h]
+
+
+def public_sha(parts: dict[str, str]) -> str:
+    """The public record's hash: sha256 of the canonical {path: part sha256} map (a content hash of the whole part)."""
+    return sha(parts)
+
+
+# ------------------------------------------------------------------------------------------------ readers
+def card_brief(c: dict) -> dict:
+    """The decision-row view of one card: identity, key, set, cost, edition, stickers (and a playing card's rank,
+    suit, enhancement and seal)."""
+    base = c.get("base") or {}
+    costs = c.get("costs") or {}
+    out = {"sort_id": int(c["sort_id"]), "key": str(c.get("center") or ""), "set": str(c.get("set") or ""),
+           "cost": costs.get("cost"), "sell_cost": costs.get("sell_cost"), "edition": c.get("edition"),
+           "stickers": c.get("stickers"), "seal": c.get("seal")}
+    if base:
+        out.update(rank=base.get("value"), suit=base.get("suit"))
+    return out
+
+
+def shelf_of(d: dict) -> list[dict]:
+    areas = d.get("areas") or {}
+    return [{"area": a, "slot": j, **card_brief(c)} for a in SHELF_AREAS for j, c in enumerate(areas.get(a) or [])]
+
+
+def bits(a) -> str:
+    return "".join("1" if bool(x) else "0" for x in a)
+
+
+def mask_facts(last_mask) -> dict:
+    """The engine's GameActionMask as recorded facts (plan 3.3: engine legality comes from these reads only)."""
+    if last_mask is None:
+        return {}
+    em = getattr(last_mask, "entity_masks", None) or {}
+    fc = getattr(last_mask, "forced_card", None)
+    return {"type_mask": bits(last_mask.type_mask), "card_mask": bits(last_mask.card_mask),
+            "entity_masks": {str(int(t)): bits(v) for t, v in sorted(em.items(), key=lambda x: int(x[0]))},
+            "min_select": int(last_mask.min_card_select), "max_select": int(last_mask.max_card_select),
+            "forced_card": None if fc is None else int(fc)}
+
+
+def target_info(game, d: dict) -> dict:
+    """`consumable_target_info(area, i)` (min, max, needs targets) of every held consumable and every pack card."""
+    out: dict[str, list] = {}
+    g = game._g  # noqa: SLF001
+    for area in ("consumables", "pack_cards"):
+        rows = []
+        for i, c in enumerate((d.get("areas") or {}).get(area) or []):
+            try:
+                lo, hi, needs = g.consumable_target_info(area, i)
+                rows.append({"i": i, "sort_id": int(c["sort_id"]), "key": str(c.get("center") or ""),
+                             "min": int(lo), "max": int(hi), "needs": bool(needs)})
+            except Exception as e:  # noqa: BLE001 (a card the engine gives no target info: recorded, not raised)
+                rows.append({"i": i, "sort_id": int(c["sort_id"]), "key": str(c.get("center") or ""),
+                             "error": str(e)})
+        out[area] = rows
+    return out
+
+
+def describe(fa, index: int | None, d: dict | None, rule: str) -> dict:
+    """One action resolved against the state it acts on: table index, type, entity, cards, and the sort_ids (and key)
+    the entity and the cards resolve to."""
+    t = int(fa.action_type)
+    e = None if fa.entity_target is None else int(fa.entity_target)
+    cards = None if fa.card_target is None else [int(x) for x in fa.card_target]
+    out = {"index": index, "type": t, "entity": e, "cards": cards, "rule": rule, "entity_sid": None, "entity_key": "",
+           "card_sids": None}
+    if d is None:
+        return out
+    areas = d.get("areas") or {}
+    area = ENTITY_AREA.get(t)
+    if area is not None and e is not None and e < len(areas.get(area) or []):
+        c = areas[area][e]
+        out["entity_sid"], out["entity_key"] = int(c["sort_id"]), str(c.get("center") or "")
+    if cards is not None:
+        hand = areas.get("hand") or []
+        out["card_sids"] = [int(hand[i]["sort_id"]) if i < len(hand) else None for i in cards]
+    return out
+
+
+def table_rows(table) -> list:
+    return [[int(fa.action_type), None if fa.entity_target is None else int(fa.entity_target),
+             None if fa.card_target is None else [int(x) for x in fa.card_target]] for fa in table]
+
+
+# ------------------------------------------------------------------------------------------------ the capture
+class Capture:
+    """One game's capture. Hooks (called by `_play_seed` under an isolation assert): `decision` (kind a),
+    `helper_step` (each RR78 helper step), `before_rr` / `after_rr` (around `fire_rr`), `after_ao`, `post_scripted`
+    (kind c), `executed` (the main loop's step), `cashout`. `finish()` returns the records, both artifact parts and
+    the fixtures."""
+
+    def __init__(self, copy_: int, deal: int, anchors: dict[int, dict] | None = None) -> None:
+        self.copy, self.deal = int(copy_), int(deal)
+        self.anchors = dict(anchors or {})          # visit -> the anchor row of rr78_replay20.tsv
+        self.rows: list[dict] = []
+        self.shelves: list[dict] = []
+        self.firings: list[dict] = []
+        self.r_pairs: list[dict] = []
+        self.ao: list[dict] = []
+        self.executed_rows: list[dict] = []
+        self.cashouts: list[dict] = []
+        self.fixtures: list[dict] = []
+        self.pub_store, self.hid_store = BlobStore(), BlobStore()
+        self.pub_records: list[dict] = []
+        self.hid_records: list[dict] = []
+        self._order: dict[int, int] = {}
+        self._pending: list[dict] = []
+        self._rr: dict | None = None                  # the firing in progress
+        self._last_shop_visit = -1
+        self._after_reroll = False                    # the last executed shop action was a network Reroll
+
+    # -------------------------------------------------------------------------------- rows
+    def _row(self, kind: str, rw, step: int, phase: str, visit: int | None, d: dict, table, wrapper_mask, net_mask,
+             proposal: dict | None) -> dict:
+        game = rw.cache.game
+        dj = jsonable(d)
+        order = self._order.get(step, 0)
+        self._order[step] = order + 1
+        public, hidden = split(dj)
+        pparts = {k: self.pub_store.put(v) for k, v in public.items()}
+        hparts = {"tree": {k: self.hid_store.put(v) for k, v in hidden["tree"].items()},
+                  "perm": self.hid_store.put(hidden["perm"])}
+        key = [self.copy, self.deal, int(step), order, kind]
+        ref = len(self.pub_records)
+        self.pub_records.append({"key": key, "parts": pparts})
+        self.hid_records.append({"key": key, "parts": hparts})
+        g, cr, areas = dj.get("game") or {}, dj.get("current_round") or {}, dj.get("areas") or {}
+        pack = dj.get("pack")
+        dollars, cap, amount = int(g.get("dollars", 0)), int(g.get("interest_cap", 0)), int(g.get("interest_amount", 1))
+        no_int = bool((dj.get("modifiers") or {}).get("no_interest"))
+        n_tab = len(table)
+        row = {"copy": self.copy, "deal": self.deal, "row": len(self.rows), "kind": kind, "phase": phase,
+               "visit": visit, "step": int(step), "order": order,
+               "ante": int((dj.get("round_resets") or {}).get("ante", 0) or 0), "blind_on_deck": g.get("blind_on_deck"),
+               "blinds_beaten": int(getattr(rw, "_blinds", -1)),
+               "dollars": dollars, "interest_cap": cap, "interest_amount": amount,
+               "interest_now": 0 if (dollars < 5 or no_int) else amount * min(dollars // 5, cap // 5),
+               "interest_next_cashout": "unavailable",
+               "reroll_cost": cr.get("reroll_cost"), "free_rerolls": cr.get("free_rerolls"),
+               "joker_slots": int(g.get("joker_slots", 0)), "jokers_held": len(areas.get("jokers") or []),
+               "consumable_slots": int(g.get("consumable_slots", 0)),
+               "consumables_held": len(areas.get("consumables") or []),
+               "joker_sale_values": [(c.get("costs") or {}).get("sell_cost") for c in areas.get("jokers") or []],
+               "consumable_sale_values": [(c.get("costs") or {}).get("sell_cost") for c in areas.get("consumables") or []],
+               "board": [card_brief(c) for c in areas.get("jokers") or []],
+               "consumables": [card_brief(c) for c in areas.get("consumables") or []],
+               "shelf": shelf_of(dj),
+               "pack": None if pack is None else {
+                   "kind": pack.get("kind"), "choices_remaining": pack.get("choices_remaining"),
+                   "return_phase": pack.get("return_phase"), "dealt": pack.get("dealt"),
+                   "contents": [card_brief(c) for c in areas.get("pack_cards") or []],
+                   "dealt_hand": [card_brief(c) for c in areas.get("hand") or []]},
+               "proposal": proposal, "resolved": None,
+               "targeting": {**mask_facts(getattr(rw.env, "last_mask", None)), **target_info(game, dj)},
+               "table": table_rows(table), "base_mask": "1" * n_tab,
+               "wrapper_mask": None if wrapper_mask is None else bits(wrapper_mask[:n_tab]),
+               "net_mask": None if net_mask is None else bits(net_mask[:n_tab]),
+               "public_ref": ref, "public_sha256": public_sha(pparts)}
+        self.rows.append(row)
+        self._pending.append(row)
+        return row
+
+    def _shelf_row(self, row: dict, reason: str) -> None:
+        self.shelves.append({"row": row["row"], "step": row["step"], "order": row["order"], "kind": row["kind"],
+                             "visit": row["visit"], "reason": reason, "dollars": row["dollars"],
+                             "offers": row["shelf"]})
+
+    def _resolve(self, step: int, desc: dict) -> None:
+        for r in self._pending:
+            assert r["step"] == int(step), \
+                f"capture: row {r['row']} (step {r['step']}) resolved by an action at step {step} (deal {self.deal})"
+            r["resolved"] = desc
+        self._pending = []
+        self.executed_rows.append({"step": int(step), **desc})
+
+    # -------------------------------------------------------------------------------- hooks
+    def decision(self, rw, *, step: int, phase: str, visit: int, d: dict, table, wrapper_mask, net_mask,
+                 proposal: int) -> None:
+        """Kind a: a network decision in `shop` or `pack_opening`, before its action."""
+        pack = d.get("pack")
+        in_visit = phase == "shop" or (pack is not None and pack.get("return_phase") == "shop")
+        fa = table[int(proposal)] if int(proposal) < len(table) else None
+        prop = None if fa is None else describe(fa, int(proposal), d, "")
+        row = self._row("a", rw, step, phase, visit if in_visit else None, d, table, wrapper_mask, net_mask, prop)
+        if phase == "shop":
+            if visit != self._last_shop_visit:
+                self._shelf_row(row, "entry")
+                self._last_shop_visit = visit
+            elif self._after_reroll:
+                self._shelf_row(row, "after_network_reroll")
+            if prop is not None and prop["type"] == NEXT_ROUND:
+                self._shelf_row(row, "proposed_exit")
+        self._after_reroll = False
+
+    def before_rr(self, rw, *, step: int, visit: int, d: dict) -> None:
+        """Before `fire_rr`: the firing's key, and the lossless pre-firing snapshot when this visit is an anchor."""
+        last = self.rows[-1]
+        assert last["kind"] == "a" and last["step"] == int(step), f"capture: RR78 fired without its exit row (deal {self.deal})"
+        self._rr = {"visit": int(visit), "step": int(step), "helpers": [], "last_reroll": False, "k": 0,
+                    "rows": {0: last["row"]}}
+        if int(visit) in self.anchors:
+            self._rr["fixture"] = {"schema": FIXTURE_SCHEMA, "copy": self.copy, "deal": self.deal, "visit": int(visit),
+                                   "step": int(step), "anchor": self.anchors[int(visit)],
+                                   "pre_hash": rw.cache.game.state_hash(), "snapshot": jsonable(d)}
+
+    def helper_step(self, rw, *, step: int, d: dict, fa, label: str) -> None:
+        """Before each RR78 helper step (reroll, sale, buy): a kind b row first when the previous step was a reroll."""
+        rr = self._rr
+        assert rr is not None, "capture: an RR78 helper step outside a firing"
+        table = rw.action_table
+        if rr["last_reroll"]:
+            row = self._row("b", rw, step, "shop", rr["visit"], d, table, None, None, None)
+            row["rr_k"] = rr["k"]
+            rr["rows"][rr["k"]] = row["row"]
+            self._shelf_row(row, "after_rr78_reroll")
+        index = next((i for i, x in enumerate(table) if x is fa), None)
+        if index is None:
+            index = next((i for i, x in enumerate(table) if x == fa), None)
+        desc = describe(fa, index, d, label)
+        rr["helpers"].append({"step": int(step), **desc})
+        self._resolve(step, desc)
+        rr["last_reroll"] = int(fa.action_type) == REROLL
+        if rr["last_reroll"]:
+            rr["k"] += 1
+
+    def after_rr(self, rw, *, step: int, d: dict, fired) -> None:
+        """After `fire_rr` returns (`step`: the step counter after the firing): the last post-reroll shelf, the firing
+        record with each evaluation's reroll count and next decision, R's scalar pair rows, the fixture."""
+        rr = self._rr
+        assert rr is not None
+        if rr["last_reroll"]:
+            row = self._row("b", rw, step, "shop", rr["visit"], d, rw.action_table, None, None, None)
+            row["rr_k"] = rr["k"]
+            rr["rows"][rr["k"]] = row["row"]
+            self._shelf_row(row, "after_rr78_reroll")
+        key = f"{self.copy}:{self.deal}:{rr['visit']}:{rr['step']}"
+        n_rr = len(fired.rerolls)
+        evals = []
+        for k, ev in enumerate(fired.evals):
+            nxt = "reroll" if k < n_rr else ("trade" if fired.swap_k == k else f"stop:{fired.stop}")
+            erow = {c: v for c, v in (ev.row or {}).items() if isinstance(v, (int, float, str, bool)) or v is None}
+            evals.append({"k": k, "rerolls_before": k, "outcome": ev.outcome, "next": nxt,
+                          "decision_row": rr["rows"].get(k), "eval": erow})
+            for p in ev.pairs:
+                self.r_pairs.append({"firing": key, "k": k, **{c: p.get(c) for c in R_PAIR_FIELDS}})
+        hashes = [h for _, h in fired.trace]
+        assert len(hashes) == len(rr["helpers"]), \
+            f"capture: {len(rr['helpers'])} helper steps but {len(hashes)} trace entries (deal {self.deal})"
+        helpers = [{**h, "hash_after": hashes[i], "trace_index": fired.trace[i][0]} for i, h in enumerate(rr["helpers"])]
+        for r in self.rows:
+            if r["kind"] == "b" and r.get("rr_firing") is None and r["row"] in rr["rows"].values():
+                r["rr_firing"] = key
+                k = r["rr_k"]
+                r["rr_next"] = evals[k]["next"] if k < len(evals) else None
+        self.rows[rr["rows"][0]]["rr_firing"] = key
+        self.firings.append({"key": key, "copy": self.copy, "deal": self.deal, "visit": rr["visit"],
+                             "step": rr["step"], "stop": fired.stop, "evaluations": len(fired.evals),
+                             "rerolls": n_rr, "swap_k": fired.swap_k, "spend": fired.spend, "steps": fired.steps,
+                             "evals": evals, "helpers": helpers})
+        if "fixture" in rr:
+            self.fixtures.append({**rr["fixture"], "firing": key, "stop": fired.stop, "rerolls": n_rr,
+                                  "helper_trace": helpers})
+        self._rr = None
+
+    def after_ao(self, rw, *, step: int, visit: int, table_before, d_before: dict, d_after: dict, fired) -> None:
+        """After `jor.fire` (`step`: the step counter before its swaps): each swap resolved by the pre-AO table (a swap
+        leaves the table's entries unchanged: their count depends on the number of jokers only) and the moving
+        joker's id on the board as the swaps go."""
+        sids = [int(c["sort_id"]) for c in (d_before.get("areas") or {}).get("jokers") or []]
+        for n, (a, _h) in enumerate(fired.trace):
+            fa = table_before[int(a)]
+            t, e = int(fa.action_type), int(fa.entity_target)
+            assert t in (SWAP_L, SWAP_R), f"capture: AO step {t} is not a swap (deal {self.deal})"
+            desc = {"index": int(a), "type": t, "entity": e, "cards": None, "rule": "AO", "entity_sid": sids[e],
+                    "entity_key": "", "card_sids": None}
+            self._resolve(step + n, desc)
+            j = e - 1 if t == SWAP_L else e + 1
+            sids[e], sids[j] = sids[j], sids[e]
+        after = [int(c["sort_id"]) for c in (d_after.get("areas") or {}).get("jokers") or []]
+        assert sids == after, f"capture: AO swaps do not reproduce the board (deal {self.deal}, step {step})"
+        self.ao.append({"step": int(step), "visit": int(visit), "reason": fired.reason, "swaps": fired.swaps,
+                        "changed": bool(fired.changed)})
+
+    def post_scripted(self, rw, *, step: int, visit: int, d: dict, table, wrapper_mask) -> None:
+        """Kind c: the state after RR78 and AO, before NextRound executes."""
+        row = self._row("c", rw, step, "shop", visit, d, table, wrapper_mask, None, None)
+        self._shelf_row(row, "post_scripted_exit")
+
+    def executed(self, *, step: int, phase: str, table, a: int, rule: str, d: dict | None) -> None:
+        """The main loop's step, before `env.step`: resolves the pending rows; notes a CashOut's step."""
+        fa = table[int(a)] if int(a) < len(table) else None
+        if fa is None:
+            return
+        if self._pending or phase in ("shop", "pack_opening"):
+            self._resolve(step, describe(fa, int(a), d, rule))
+        if phase == "shop":
+            self._after_reroll = int(fa.action_type) == REROLL
+
+    def cashout(self, *, step: int, interest: int) -> None:
+        self.cashouts.append({"step": int(step), "interest": int(interest)})
+
+    # -------------------------------------------------------------------------------- finish
+    def finish(self) -> dict:
+        """The game's records, the two artifact parts and the fixtures (each a JSON-ready dict)."""
+        for r in self.rows:
+            nxt = next((c for c in self.cashouts if c["step"] > r["step"]), None)
+            r["interest_next_cashout"] = "unavailable" if nxt is None else nxt["interest"]
+        records = {"schema": RECORDS_SCHEMA, "copy": self.copy, "deal": self.deal, "decisions": self.rows,
+                   "shelves": self.shelves, "rr_firings": self.firings, "r_pairs": self.r_pairs, "ao_firings": self.ao,
+                   "executed": self.executed_rows, "cashouts": self.cashouts, "offers": offer_fates(self)}
+        public = {"schema": SCHEMA + "/public", "copy": self.copy, "deal": self.deal, "records": self.pub_records,
+                  "blobs": self.pub_store.blobs}
+        hidden = {"schema": SCHEMA + "/hidden", "copy": self.copy, "deal": self.deal, "records": self.hid_records,
+                  "blobs": self.hid_store.blobs}
+        return {"records": records, "public": public, "hidden": hidden, "fixtures": self.fixtures}
+
+
+R_PAIR_FIELDS = ("i", "slot", "sell_key", "sell_sid", "buy_key", "buy_sid", "cost", "sell_value", "a", "status",
+                 "mean_old", "mean_new", "wins", "r", "lb", "passes")
+
+
+def offer_fates(cap: Capture) -> list[dict]:
+    """Every offer instance (shelf card, pack, voucher, pack card) by sort_id: the decision rows where it was shown,
+    the cash at each, its fate events in order, and its fate (the last event): bought, opened, redeemed, picked,
+    rerolled_away, left_at_exit (a voucher or pack shown again in a later visit takes its later event), not_picked, or
+    unknown. A fate is a retrospective label, never a trigger input."""
+    seen: dict[int, dict] = {}
+    rows_at: dict[int, list[dict]] = {}
+    for r in cap.rows:
+        rows_at.setdefault(r["step"], []).append(r)
+        items = [(o["area"], o) for o in r["shelf"]] + \
+                [("pack_cards", c) for c in ((r["pack"] or {}).get("contents") or [])]
+        for area, o in items:
+            e = seen.setdefault(o["sort_id"], {"sort_id": o["sort_id"], "area": area, "key": o["key"], "set": o["set"],
+                                               "points": [], "events": []})
+            e["points"].append({"row": r["row"], "step": r["step"], "order": r["order"], "kind": r["kind"],
+                                "visit": r["visit"], "slot": o.get("slot"), "dollars": r["dollars"]})
+    act_fate = {BUY: "bought", BUY_AND_USE: "bought", OPEN: "opened", REDEEM: "redeemed", PICK: "picked"}
+    for x in cap.executed_rows:
+        t, sid = x["type"], x["entity_sid"]
+        if t in act_fate:
+            if sid in seen:
+                seen[sid]["events"].append([x["step"], act_fate[t]])
+            continue
+        if t not in (REROLL, NEXT_ROUND, SKIP_PACK) or not rows_at.get(x["step"]):
+            continue
+        last = rows_at[x["step"]][-1]
+        if t == REROLL:
+            gone, fate = [o["sort_id"] for o in last["shelf"] if o["area"] == "shop_jokers"], "rerolled_away"
+        elif t == NEXT_ROUND:
+            gone, fate = [o["sort_id"] for o in last["shelf"]], "left_at_exit"
+        else:
+            gone, fate = [c["sort_id"] for c in ((last["pack"] or {}).get("contents") or [])], "not_picked"
+        for sid in gone:
+            if sid in seen:
+                seen[sid]["events"].append([x["step"], fate])
+    for e in seen.values():
+        if not e["events"] and e["area"] == "pack_cards":
+            e["events"].append([None, "not_picked"])          # the pack closed after its last pick
+        e["fate"] = e["events"][-1][1] if e["events"] else "unknown"
+        e["fate_step"] = e["events"][-1][0] if e["events"] else None
+    return sorted(seen.values(), key=lambda e: e["sort_id"])
+
+
+# ------------------------------------------------------------------------------------------------ anchors, files
+def anchors_for(copy_: int, deal: int) -> dict[int, dict]:
+    """The RR78 replay anchors of one game (lists/rr78_replay20.tsv, pinned sha256), keyed by visit."""
+    import rust_scripted_shop as rss
+    return {int(r["visit"]): dict(r) for r in rss.round32_list("rr78_replay20")
+            if int(r["copy"]) == int(copy_) and int(r["deal"]) == int(deal)}
+
+
+def copy_of(agent: str) -> int:
+    import re
+    m = re.fullmatch(r"shop13c_s([123])\+ov2", agent)
+    if m is None:
+        raise SystemExit(f"Round 32: {agent} is not a shop13c copy")
+    return int(m.group(1))
+
+
+PART_DIRS = {"records": "records", "public": "public", "hidden": "hidden", "fixtures": "fixtures"}
+
+
+def write_parts(base, agent: str, deal: int, out: dict) -> dict[str, dict]:
+    """Write one game's capture to `base/<part>/<agent>_<deal>.json.gz` (each part in its own directory: the scorer's
+    loader reads `public/` only; `fixtures/` only when the game has a fixture), atomically, before the game's line.
+    Returns {part: {"file", "sha256", "bytes"}} for the line."""
+    import gzip
+    import os
+    from pathlib import Path
+    got = {}
+    for part, sub in PART_DIRS.items():
+        v = out[part]
+        if part == "fixtures" and not v:
+            continue
+        d = Path(base) / sub
+        d.mkdir(parents=True, exist_ok=True)
+        name = f"{agent}_{int(deal)}.json.gz"
+        tmp = d / f".{name}.tmp"
+        with gzip.open(tmp, "wt") as f:
+            f.write(json.dumps(v, separators=(",", ":")))
+        raw = tmp.read_bytes()
+        os.replace(tmp, d / name)
+        got[part] = {"file": f"{sub}/{name}", "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}
+    return got
+
+
+def load_public(path) -> dict:
+    """The scorer's loader: a public part only (refuses anything under another directory or with another schema)."""
+    import gzip
+    from pathlib import Path
+    p = Path(path)
+    if p.parent.name != PART_DIRS["public"]:
+        raise PermissionError(f"{p}: the scorer reads public parts only")
+    doc = json.loads(gzip.open(p, "rt").read())
+    if doc.get("schema") != SCHEMA + "/public":
+        raise PermissionError(f"{p}: not a public part ({doc.get('schema')})")
+    return doc
+
+
+def load_part(path) -> dict:
+    import gzip
+    return json.loads(gzip.open(path, "rt").read())
+
+
+def record_state(public_doc: dict, hidden_doc: dict | None, i: int) -> tuple[dict, dict | None]:
+    """Record i's public part (and hidden part, checker only) expanded from the blob stores."""
+    pr = public_doc["records"][i]
+    pub = {k: public_doc["blobs"][h] for k, h in pr["parts"].items()}
+    if hidden_doc is None:
+        return pub, None
+    hr = hidden_doc["records"][i]
+    assert hr["key"] == pr["key"], f"artifact record {i}: public key {pr['key']} != hidden key {hr['key']}"
+    hid = {"tree": {k: hidden_doc["blobs"][h] for k, h in hr["parts"]["tree"].items()},
+           "perm": hidden_doc["blobs"][hr["parts"]["perm"]]}
+    return pub, hid
