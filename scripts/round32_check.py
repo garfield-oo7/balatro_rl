@@ -685,12 +685,26 @@ def _compare(G: _Game, X: _Expected, out: dict[str, list[str]]) -> None:
         if w.get("_unverified"):
             fail(REBUILT_FIELDS, f"decision row {r.get('row')} at step {k[0]}: no boundary-verified state")
             continue
-        for key in sorted(set(r) | set(w), key=str):
-            if canonical(r.get(key, "<missing>")) != canonical(w.get(key, "<missing>")):
+        for key in sorted(set(r) ^ set(w), key=str):     # key presence before values (code review r3 item 3)
+            fail(ROW_OWNERS.get(key, ("decisions",)), f"row {r.get('row')} (step {k[0]} kind {k[2]}) key {key!r} is "
+                                                      f"{'undeclared' if key in r else 'missing'}")
+        for key in sorted(set(r) & set(w), key=str):
+            if canonical(r[key]) != canonical(w[key]):
                 fail(ROW_OWNERS.get(key, ("decisions",)), f"row {r.get('row')} (step {k[0]} kind {k[2]}) {key}"
                                                           f"{_diff(r.get(key), w.get(key))}")
     for k in sorted(set(want) - seen):
         fail(("decisions",), f"no decision row at step {k[0]} kind {k[2]} (a missing decision point)")
+    # one to one (code review r3 item 3): the ordered decision keys are exactly each artifact part's record keys, so
+    # no artifact record stands without a decision (and its boundary check), and none is duplicated or reordered
+    keys = [[*G.key, r["step"], r["order"], r["kind"]] for r in X.rows]
+    for part, doc, field in (("public", G.pub, "decisions"), ("hidden", G.hid, "hidden")):
+        recs = doc.get("records") if isinstance(doc, dict) else None
+        got_keys = [x.get("key") if isinstance(x, dict) else None for x in recs] if isinstance(recs, list) else None
+        if got_keys != keys:
+            extra = [] if got_keys is None else [x for x in got_keys if x not in keys]
+            fail((field,), f"the {part} artifact records are not the decision points one to one, in order "
+                           f"({0 if got_keys is None else len(got_keys)} records for {len(keys)} decisions"
+                           f"{f'; first unpaired {extra[0]}' if extra else ''})")
     fams = {"shelves": X.shelves, "executed": X.executed, "offers": X.offers, "cashouts": X.cashouts,
             "rr_firings": X.firings, "ao_firings": X.ao}
     for fam, w in fams.items():
