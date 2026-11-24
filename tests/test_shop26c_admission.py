@@ -34,7 +34,7 @@ def fake_copy(root: Path, run: str = "shop26cot", k: int = 1, final: int | None 
     anchor, seed = sc.PARENT_STEPS[k], k + 80
     with zipfile.ZipFile(d / "final.zip", "w") as z:
         z.writestr("data", json.dumps({"num_timesteps": anchor + (sc.C1_FINAL if final is None else final),
-                                       "n_steps": 512, "n_envs": 5}))
+                                       "n_steps": 512, "n_envs": 5, "_n_updates": 10_000}))
     mode, teacher = ARM[run]
     args = {"seed": seed, "seed_in_prefix": True, "reseed": True, "resume": None, "n_envs": 5, "n_steps": 512,
             "init_from": agent_row(PARENT.format(k=k))[0], "timesteps": anchor + 1_000_000, "joker_layer": mode,
@@ -248,3 +248,92 @@ def test_record_needs_a_receipt_that_names_the_shard_and_still_holds(tmp_path):
     docs["a"]["results"][0]["rows"].pop()                       # a shard changed after the close
     with pytest.raises(SystemExit, match="no longer"):
         sc.check_receipt(rec, sha, "1" * 64, close)
+
+
+# ------------------------------------------------------------------------------------------------ probe gates
+# Sol code review r1 finding 4: (took) and (stayed) read the admitted lane artifacts of one lineage (the OT copy, and for
+# (stayed) its matched P copy), never arbitrary zips; the general `probe` command keeps taking any checkpoint.
+import shop26_probe as pr  # noqa: E402
+
+ROLL = 2560
+
+
+def probe_copies(root: Path, k: int = 1) -> tuple[Path, Path]:
+    """An OT copy with its +500k milestone (the weights after update 195, bound by its sidecar) and teacher log
+    (updates 1-195 and the off row at 196), and the matched P copy; returns both run folders."""
+    ot, p = fake_copy(root, "shop26cot", k), fake_copy(root, "shop26cp", k)
+    a = sc.PARENT_STEPS[k]
+    d = (root / agent_row(ot)[0]).parent
+    (d / "ckpt").mkdir()
+    m = a + 500_000
+    with zipfile.ZipFile(d / f"ckpt/ppo_{m}_steps.zip", "w") as z:
+        z.writestr("data", json.dumps({"num_timesteps": m, "_n_updates": 1950, "n_steps": 512, "n_envs": 5}))
+    (d / f"ckpt/ppo_{m}_steps.json").write_text(json.dumps(
+        {"milestone": m, "num_timesteps": m, "anchor": a, "updates": [[1950, a + 195 * ROLL, 0.01, 0.1]]}))
+    rows = [{"update": u, "num_timesteps": a + u * ROLL, "ce": 1.0} for u in range(1, 196)]
+    rows.append({"update": 196, "num_timesteps": a + 196 * ROLL, "teacher": "off"})
+    (d / "shop_teacher.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return d, (root / agent_row(p)[0]).parent
+
+
+def test_took_and_stayed_read_the_admitted_lane_artifacts(tmp_path):
+    ot, p = probe_copies(tmp_path, 2)
+    t = pr.gate_models("took", "s2", tmp_path)
+    assert t["model"] == ot / f"ckpt/ppo_{sc.PARENT_STEPS[2] + 500_000}_steps.zip"
+    assert (t["bound"]["completed_updates"], t["bound"]["source"]) == (195, "sidecar")
+    s = pr.gate_models("stayed", "s2", tmp_path)
+    assert (s["model"], s["p_model"]) == (ot / "final.zip", p / "final.zip")
+    assert s["bound"]["completed_updates"] == s["p_bound"]["completed_updates"] == 391
+
+
+def _log_rows(d: Path, fn) -> None:
+    rows = [json.loads(x) for x in (d / "shop_teacher.jsonl").read_text().splitlines()]
+    (d / "shop_teacher.jsonl").write_text("".join(json.dumps(r) + "\n" for r in fn(rows)))
+
+
+def _zip_bytes(n: int) -> bytes:
+    import io
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("data", json.dumps({"num_timesteps": n, "_n_updates": 400, "n_steps": 512, "n_envs": 5}))
+    return b.getvalue()
+
+
+def _manifest_edit(d: Path, **kw) -> None:
+    (d / "manifest.json").write_text(json.dumps({**json.loads((d / "manifest.json").read_text()), **kw}))
+
+
+GATE_REFUSALS = [
+    ("took", lambda ot, p: (ot / f"ckpt/ppo_{sc.PARENT_STEPS[1] + 500_000}_steps.zip").unlink(), "milestone"),
+    ("took", lambda ot, p: (ot / "shop_teacher.jsonl").unlink(), "update-195"),
+    ("took", lambda ot, p: _log_rows(ot, lambda r: [x for x in r if x["update"] != 195]), "update-195"),
+    ("took", lambda ot, p: _log_rows(ot, lambda r: [x for x in r if x["update"] != 196]), "update-195"),
+    ("took", lambda ot, p: _log_rows(ot, lambda r: r + [{"update": 197, "num_timesteps": 0, "ce": 1.0}]),
+     "update-195"),
+    ("stayed", lambda ot, p: _log_rows(ot, lambda r: r[:-1]), "update-195"),
+    ("took", lambda ot, p: _manifest_edit(ot, shop_teacher=None), "teacher"),
+    ("stayed", lambda ot, p: _manifest_edit(p, init_from={"sha256": sc.PARENT_SHA256[3]}), "parent"),
+    ("stayed", lambda ot, p: (p.with_name(p.name + ".gates") / "lane_done").unlink(), "lane"),
+    ("stayed", lambda ot, p: (p / "final.zip").write_bytes(_zip_bytes(sc.PARENT_STEPS[1] + 102_400)), "budget"),
+]
+
+
+@pytest.mark.parametrize("gate,fn,why", GATE_REFUSALS)
+def test_took_and_stayed_refuse_artifacts_off_their_lane(tmp_path, gate, fn, why):
+    ot, p = probe_copies(tmp_path, 1)
+    pr.gate_models(gate, "s1", tmp_path)
+    fn(ot, p)
+    with pytest.raises(SystemExit, match=why):
+        pr.gate_models(gate, "s1", tmp_path)
+
+
+def test_the_gate_commands_take_no_model_path():
+    """`took` and `stayed` name a lineage, not files; `probe` still reads any checkpoint (diagnostics)."""
+    import subprocess
+    for cmd in ("took", "stayed"):
+        r = subprocess.run([sys.executable, str(ROOT / "scripts/shop26_probe.py"), cmd, "--lineage", "s1", "--model",
+                            "x.zip"], capture_output=True, text=True)
+        assert r.returncode == 2 and "unrecognized arguments: --model" in r.stderr
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/shop26_probe.py"), "probe", "--lineage", "s1"],
+                       capture_output=True, text=True)
+    assert r.returncode == 2 and "--model" in r.stderr
