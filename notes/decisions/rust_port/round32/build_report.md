@@ -80,22 +80,27 @@ FROZEN). Built on the Linux box; no Mac access, no training, and no games outsid
   362 passed, 1 failed, 3 skipped (782 s; log `runs/round32_smoke/suite_b1ef053.log`). The failure was
   `test_round31.py::test_route_p_turns_hand_event_steps_on`: `route_records()` had gained a `reset_hash` key on every
   route, and the Round 31 test asserts the exact two-key dict. Fix: the key is added only under route S, so the Round
-  29-31 routes keep their shape. Route S behaviour is unchanged, so the smoke still stands.
-- After the fix, every file that reads `route_records` (`test_round31`, `test_round32`) plus `test_rs_shop_panel`:
-  134 passed, 2 skipped (73 s). The full set at the final head is therefore 363 passed, 3 skipped.
+  29-31 routes keep their shape. Under route S the function returns the same three keys as before, and one identity
+  pair was replayed at the fixed head (see the smoke section).
+- **Final code (`b3342bdca`), all nine files: 389 passed, 3 skipped, 0 failed** (842 s, 14:00-14:14 SGT; log
+  `runs/round32_smoke/suite_b3342bd.log`). 389 = the baseline's 289 + 40 + 14 + 46 new tests. The commit that adds
+  this report changes no code.
 - Skips: `test_round31_check.py:331` (archive sweep, opt-in `ROUND31_SWEEP=1`) and two `test_rs_shop_panel` tests
   that need `runs/shop02_s1/final.zip`, which this checkout does not carry.
-- New tests: `test_round32.py` 39 (admission, read neutrality, on/off identity on the fixture game with RR78 rerolls,
+- New tests: `test_round32.py` 40 (admission, read neutrality, on/off identity on the fixture game with RR78 rerolls,
   trades and AO swaps, coverage with each planted defect, the lossless split, fixtures, fates, interest, the on/off
-  comparator); `test_round32_dispatch.py` 14 (order, caps, deadline, disk cap, archive mismatch, resume, launchers,
-  prefix weights); `test_round32_rules.py` 21 (T\*, preferred targets, the straight window, fits, each resolver, each
+  comparator, and the rule module run on the captured fixture game through `load_game`); `test_round32_dispatch.py` 14 (order, caps, deadline, disk cap, archive mismatch, resume, launchers,
+  prefix weights); `test_round32_rules.py` 46 (T\*, preferred targets, the straight window, fits, each resolver, each
   trigger, K12's threshold, the walk with unknowns, K13's label, the conversion table on synthetic outcomes and
   against Phase 0 D2 from the archive: A8 Boss 7.867, sum 12.490; exposure bounds, statuses, and the mask classes and
-  legal tuples on a real engine shop and Arcana pack).
+  legal tuples on a real engine shop and Arcana pack, with the Strength, Magician and K6 results pinned; and, for each of
+  the 25 L_T and L_S keys held at an opened Arcana pack, the resolver's legal tuples equal the table's card tuples).
 
 ## Smoke (item 7)
 
-Command (13:26 SGT, head `aaf4307d1`; the code it ran is unchanged at the final head, which only adds the rule module):
+Command (13:26 SGT, head `aaf4307d1`). After it, `102370b54` changed `route_records` and `run_job` (the Round 31 shape
+fix), which the smoke exercises, so one pair was replayed at that head (below). `b3342bdca` changed only the rule
+module and tests, which the smoke does not run.
 
 ```
 nice -n 10 taskset -c 0-3 .../py-rust023/bin/python -u scripts/round32_dispatch.py run identity \
@@ -143,6 +148,26 @@ The machine's load average was 11-13 on 8 cores throughout, from other work, so 
 larger than any capture overhead. The smoke shows only that the overhead is small next to that noise. The paired
 identity batch reprices it under controlled load.
 
+**Replay at the fixed head.** 13:55-14:08 SGT, head `102370b54`, `--walk 4` (980254 copy 1, off then on, 2 workers,
+`runs/round32_smoke/identity_102370b`): closed `complete`, exit 0; the archive gate passed in both cells; on/off
+identity passed (1 pair); coverage had no failure in any field. The public part is byte-identical to the first smoke's.
+The records part differs only in the `seconds` timing fields that RR78's evaluations carry in `rr_firings`, and is
+identical without them (open point 19).
+
+**The rules on the three captured games** (one-off read of the smoke's capture-on parts with `load_game` and the
+`sample.tsv` labels; not a result, since three games of weight 1 are no panel). Every decision row has a public state
+whose T\*, preferred rank and preferred suit resolve (0 missing of 224 rows); no rule evaluates to "unknown"; every
+offer has a fate. Certain qualifying points per window (early, mid, late), no possible-only points:
+
+| Game (end) | Rules with points |
+|---|---|
+| 980052 (A5 Boss) | K2 2/5/0, K4 0/1/0, K5 3/4/0, K7 3/2/0, K11 0/3/0 |
+| 980254 (A6 Boss) | K2 4/7/0, K4 0/8/0, K5 1/5/0, K7 2/5/0, K9 1/1/0, K11 1/5/0 |
+| 980607 (A8 Boss) | K1 0/1/0, K2 2/4/4, K3 1/1/0, K4 6/2/2, K5 3/4/3, K7 2/5/4, K11 2/9/6 |
+
+K6, K8, K10, K12 and K13 have no point in these games. `phase1_table` and `readouts` ran over the three. The fixture
+file of 980607 holds 13 fixtures at visits 9-21, the same visits `rr78_replay20.tsv` lists for that game.
+
 ## Open points and deviations
 
 Each is a reading the frozen plan leaves open, or a choice the build made; none changes a frozen rule. The reviewer
@@ -184,6 +209,20 @@ should confirm or reject each.
     (type 22) is engine-legal for a Planet on the shelf but absent from the table (legal but absent); swaps right are
     wrapper-masked; a swap left of the leftmost joker is engine-illegal. At an opened Arcana pack, the resolver's legal
     tuples equal the engine table's card tuples for every targeted card (`test_legal_tuples_match_the_engine_table_at_an_arcana_pack`).
+    Checked for all 25 L_T and L_S keys, this found one build bug, now fixed: the engine reports Aura as untargeted
+    (`consumable_target_info` gives needs False), while the project's table (`compat_env` AURA_EXPAND) offers it on each
+    hand card without an edition. `legal_tuples` returned only the untargeted tuple, so `resolve` would have called
+    Aura "untargeted" and skipped its preferred-rank requirement. It now returns the table's tuples for Aura.
 15. **The Mac launcher was not run** (no Mac access in this build); only its script text is tested.
-16. **Smoke timings are noisy**: the Linux box's load average was 11-13 on 8 cores during the smoke, from other work.
-    The overhead figure below is an upper-bound reading, not the reprice; the paired identity batch reprices it.
+16. **Smoke timings are noisy and biased**: the Linux box's load average was 11-13 on 8 cores during the smoke. Part of
+    that load was this build's own test suite on cores 4-7, which ran through the whole capture-on cell and only the
+    last minutes of the capture-off cell; the smoke itself was pinned to cores 0-3. The on/off seconds are therefore not
+    an overhead measurement; the paired identity batch reprices it.
+17. **Hanged Man takes as many cards as allowed**: among tuples of cards outside the preferred rank, the resolver
+    prefers more cards first, then the lowest ranks. The plan says only "eligible cards outside the preferred rank,
+    lowest ranks first".
+18. **Aura also requires a card with no edition**, because the table offers Aura only on unedited cards (see 14).
+19. **The records part is not byte-reproducible**: `rr_firings[].evals[].eval.seconds` (wall-clock time of each RR78
+    evaluation, read from `q_fired`) changes between runs, so its sha256 does too. The on/off comparator compares the
+    lines, not the parts, so identity is not affected. If the reviewer wants reproducible parts, the capture can drop
+    `seconds` from the firing records.
