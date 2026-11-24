@@ -546,6 +546,19 @@ def test_interest_fields(game):
 ANCHOR = {1: {"visit": "1", "step": "0", "firing_stop": "swap", "rerolls": "4"}}
 
 
+def blinds_of(rows) -> list[dict]:
+    """A blinds stream for the fixture game (the fixture installs an Ante 5 shop, so the panel's blind recorder has no
+    archived stream): each next blind is entered on the step after the last row keyed to it."""
+    last: dict[int, dict] = {}
+    for r in rows:
+        last[r["next_blind"]] = r
+    out = []
+    for nb, r in sorted(last.items()):
+        a, slot = r["next_cell"][1:].split("_")
+        out.append({"blind_no": nb, "ante": int(a), "slot": slot, "entry_step": r["step"] + 1})
+    return out
+
+
 @pytest.fixture(scope="module")
 def checked(game, tmp_path_factory):
     """The fixture game as a Round 32 line plus its capture parts on disk."""
@@ -554,7 +567,8 @@ def checked(game, tmp_path_factory):
     parts = rc.write_parts(base, "shop13c_s1+ov2", 797001, game["out"])
     row = dict(on["row"])
     g = {"row": row, "events": on["events"], "trace": on["trace"], "reset_hash": on["reset_hash"],
-         "rr_log": row["rr_log"], "ao_log": row["ao_log"], "round32": {"capture": True, "parts": parts}}
+         "rr_log": row["rr_log"], "ao_log": row["ao_log"], "round32": {"capture": True, "parts": parts},
+         "blinds": blinds_of(game["out"]["records"]["decisions"])}
     import round32_check as C
     return C, g, base
 
@@ -573,22 +587,115 @@ def _broken(C, g, base, edit):
     return {f: v for f, v in C.coverage_failures((1, 797001), gg, cap, anchors=ANCHOR).items() if v}
 
 
-@pytest.mark.parametrize("field,edit", [
-    ("decisions", lambda g, c: c["records"]["decisions"].pop(1)),                      # a kind b row lost
-    ("decisions", lambda g, c: c["records"]["decisions"][0].update(public_sha256="0" * 64)),
-    ("offer_ids", lambda g, c: c["records"]["decisions"][0]["shelf"][0].update(sort_id=-1)),
-    ("shelves", lambda g, c: c["records"]["shelves"].pop(0)),
-    ("reconcile", lambda g, c: c["records"]["executed"].pop(next(i for i, x in enumerate(c["records"]["executed"])
-                                                                 if x["type"] == rc.BUY))),
-    ("reconcile", lambda g, c: c["records"]["offers"][0].update(fate="unknown")),
-    ("boundary", lambda g, c: g.update(reset_hash="f" * 64)),
-    ("firings", lambda g, c: c["records"]["rr_firings"][0]["evals"][0].update(next="stop:floor")),
-    ("fixtures", lambda g, c: c.update(fixtures=[])),
-    ("fixtures", lambda g, c: c["fixtures"][0]["helper_trace"][0].update(hash_after="0" * 64)),
+def _drop_helpers(g, c):
+    for x in c["fixtures"]:
+        x["helper_trace"] = []
+    for f in c["records"]["rr_firings"]:
+        f["helpers"], f["evals"] = [], []
+    c["records"]["r_pairs"] = []
+
+
+def _zero_type_masks(g, c):
+    for r in c["records"]["decisions"]:
+        r["targeting"]["type_mask"] = "0" * len(r["targeting"]["type_mask"])
+
+
+def _empty_shelves(g, c):
+    for s in c["records"]["shelves"]:
+        s["offers"] = []
+
+
+def _all_bought(g, c):
+    for o in c["records"]["offers"]:
+        o["fate"], o["events"] = "bought", []
+
+
+def _rng_public(g, c):
+    """The review's probe: the whole `rng` object moved into the public part, its reference hash updated."""
+    pub, hid = c["public"], c["hidden"]
+    for pr, hr, r in zip(pub["records"], hid["records"], c["records"]["decisions"]):
+        h = hr["parts"]["tree"].pop("rng")
+        pr["parts"]["rng"] = h
+        pub["blobs"][h] = hid["blobs"][h]
+        r["public_sha256"] = rc.public_sha(pr["parts"])
+
+
+def _empty_rr_payloads(g, c):
+    for f in c["records"]["rr_firings"]:
+        for e in f["evals"]:
+            e["eval"] = {}
+        f["helpers"] = []
+    c["records"]["r_pairs"] = []
+    for x in c["fixtures"]:
+        x["helper_trace"] = []
+
+
+@pytest.mark.parametrize("fields,edit", [
+    (("decisions",), lambda g, c: c["records"]["decisions"].pop(1)),                  # a kind b row lost
+    (("decisions",), lambda g, c: c["records"]["decisions"][0].update(public_sha256="0" * 64)),
+    (("offer_ids",), lambda g, c: c["records"]["decisions"][0]["shelf"][0].update(sort_id=-1)),
+    (("shelves",), lambda g, c: c["records"]["shelves"].pop(0)),
+    (("reconcile",), lambda g, c: c["records"]["executed"].pop(next(i for i, x in enumerate(c["records"]["executed"])
+                                                                    if x["type"] == rc.BUY))),
+    (("reconcile",), lambda g, c: c["records"]["offers"][0].update(fate="unknown")),
+    (("boundary",), lambda g, c: g.update(reset_hash="f" * 64)),
+    (("firings",), lambda g, c: c["records"]["rr_firings"][0]["evals"][0].update(next="stop:floor")),
+    (("fixtures",), lambda g, c: c.update(fixtures=[])),
+    (("fixtures",), lambda g, c: c["fixtures"][0]["helper_trace"][0].update(hash_after="0" * 64)),
+    # code review r1 B3: the five probe mutations the build's coverage accepted
+    (("firings", "fixtures"), _drop_helpers),
+    (("masks",), _zero_type_masks),
+    (("shelves",), _empty_shelves),
+    (("reconcile",), _all_bought),
+    (("hidden",), _rng_public),
+    (("firings", "fixtures"), _empty_rr_payloads),
+    # rows the rules read, and the next-blind join
+    (("values",), lambda g, c: c["records"]["decisions"][0].update(dollars=999)),
+    (("values",), lambda g, c: c["records"]["decisions"][0].update(joker_slots=6)),
+    (("values",), lambda g, c: c["records"]["decisions"][0].update(next_cell="A4_Boss")),
+    (("values",), lambda g, c: g.update(blinds=[])),
+    (("masks",), lambda g, c: c["records"]["decisions"][1]["masks"].update(network="1" * 3)),
+    (("masks",), lambda g, c: c["records"]["decisions"][0]["targeting"].update(min_select="x")),
+    (("firings",), lambda g, c: c["records"]["r_pairs"].pop()),
+    (("decisions",), lambda g, c: c["records"]["decisions"][0]["resolved"].update(entity=99)),
+    (("packs",), lambda g, c: next(r for r in c["records"]["decisions"] if r["kind"] == "a").update(
+        pack={"kind": "Arcana", "contents": [], "dealt_hand": []})),
 ])
-def test_coverage_catches_each_planted_defect(checked, field, edit):
+def test_coverage_catches_each_planted_defect(checked, fields, edit):
     C, g, base = checked
-    assert field in _broken(C, g, base, edit)
+    got = _broken(C, g, base, edit)
+    assert set(fields) <= set(got), got
+
+
+@pytest.mark.parametrize("edit", [
+    lambda g, c: c["public"]["records"].pop(),                                        # a referenced record missing
+    lambda g, c: c["records"]["decisions"][3].update(shelf=None),                     # a malformed row
+    lambda g, c: c["records"].update(rr_firings=None),
+    lambda g, c: c["records"].pop("offers"),
+    lambda g, c: c["public"].update(blobs={}),
+])
+def test_malformed_or_missing_capture_data_is_a_coverage_failure_not_a_crash(checked, edit):
+    """Code review r1 B3: missing or malformed capture data returns a coverage failure for the fields it blocks (the
+    game keeps its weight); no check raises, whatever an earlier check flagged."""
+    C, g, base = checked
+    got = _broken(C, g, base, edit)
+    assert got and set(got) <= set(C.COVERAGE_FIELDS)
+
+
+def test_an_unreadable_capture_fails_every_coverage_field(checked, tmp_path, monkeypatch):
+    """A part whose bytes are not the line's binding, or a missing part, fails every coverage field; the archive
+    result stands apart (an ordinary coverage defect is not an archive identity failure)."""
+    C, g, base = checked
+    monkeypatch.setattr(C, "archive_failures", lambda *a, **k: [])
+    gg = copy.deepcopy(g)
+    gg["round32"]["parts"]["public"]["sha256"] = "0" * 64
+    res = C.game_failures((1, 797001), gg, base)
+    assert res["archive"] == [] and all(res["coverage"][f] for f in C.COVERAGE_FIELDS)
+    gg["round32"]["parts"]["public"]["file"] = "public/none.json.gz"
+    res = C.game_failures((1, 797001), gg, base)
+    assert all(res["coverage"][f] for f in C.COVERAGE_FIELDS)
+    monkeypatch.setattr(C, "archive_failures", lambda *a, **k: ["mismatch"])
+    assert C.game_failures((1, 797001), g, base) == {"archive": ["mismatch"]}     # an archive failure returns at once
 
 
 def test_onoff_comparator(game):
