@@ -758,10 +758,10 @@ def run_status(out: Path) -> dict:
         return {**base, "status": "invalid", "why": why}
     man = json.loads((out / "manifest.json").read_text()) if (out / "manifest.json").exists() else {}
     closed = man.get("closed")
-    if closed in CAPPED or any(r.get("status") in ("terminated", "late", "disk_cap") for r in rows):
-        return {**base, "status": "capped", "closed": closed}
     if man.get("complete"):
         return {**base, "status": "complete", "closed": closed}
+    if closed in CAPPED or any(r.get("status") in ("terminated", "late", "disk_cap") for r in rows):
+        return {**base, "status": "capped", "closed": closed}
     return {**base, "status": "incomplete", "closed": closed}
 
 
