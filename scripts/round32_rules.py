@@ -435,7 +435,7 @@ def next_blind(row: dict) -> int | None:
     n = row.get("blinds_beaten")
     if n is None or n < 0 or n > A8_BOSS:
         return None
-    return n if n // 3 + 1 == int(row["ante"]) else None
+    return n if n // 3 + 1 == int(row.get("ante") or 0) else None
 
 
 def cell_name(i: int) -> str:
@@ -452,29 +452,114 @@ def horizon(i: int) -> tuple[int, int]:
     return i, min(3 * (i // 3 + 2) - 1, A8_BOSS)
 
 
+def window_cells(window: str) -> tuple[int, int]:
+    lo, hi = WINDOWS[window]
+    return (lo - 1) * 3, hi * 3 - 1
+
+
+def terminal_cell(label: dict) -> int:
+    """The archived terminal cell: the loss cell, or the Ante 8 Boss for a win (no next blind lies beyond it)."""
+    if str(label.get("won")) == "1" or not label.get("end_cell"):
+        return A8_BOSS
+    return cell_index(label["end_cell"])
+
+
+# Purchase rules' shelf areas (the offers an unresolved row could select), and offer fates.
+AREAS = {"K1": "shop_jokers", "K4": "shop_jokers", "K13": "shop_jokers", "K2": "shop_booster", "K5": "shop_booster",
+         "K7": "shop_booster", "K9": "shop_booster", "K11": "shop_vouchers"}
+TAKEN = ("bought", "opened", "redeemed", "picked")
+LEFT = ("rerolled_away", "left_at_exit", "not_picked")
+
+
+def coalesce(rows: list[dict]) -> list[dict]:
+    """Plan 4.1: duplicate points with the same state and resolved action are one logical decision (the first in
+    engine order; for example a kind c exit with no scripted step repeats its kind a exit proposal). Row ids are
+    kept."""
+    import json
+    seen, out = set(), []
+    for r in sorted(rows, key=lambda r: r["row"]):
+        sha = r.get("public_sha256")
+        k = (r.get("step"), sha, json.dumps(r.get("resolved"), sort_keys=True)) if sha else ("row", r["row"])
+        if k not in seen:
+            seen.add(k)
+            out.append(r)
+    return out
+
+
+def spans(rows: list[dict], terminal: int) -> dict[int, tuple[int, int]]:
+    """Each row's possible next-blind cells: its own when established, else between the nearest established rows
+    before and after it in engine order, capped at the archived terminal cell (plan 4.1)."""
+    known = [next_blind(r) for r in rows]
+    lo, out = 0, {}
+    for r, b in zip(rows, known):
+        if b is not None:
+            lo = b
+        out[r["row"]] = (b, b) if b is not None else (lo, None)
+    hi = terminal
+    for r, b in zip(reversed(rows), reversed(known)):
+        if b is not None:
+            hi = min(b, terminal)
+        else:
+            lo_r = out[r["row"]][0]
+            out[r["row"]] = (min(lo_r, hi), max(lo_r, hi))     # inconsistent neighbours: the wider span
+    return out
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """One qualifying point the walk may have found: an offer's last legal selection (purchase and open rules) or one
+    pick, skip or K12 point. `rows`: the decision rows that could be it (several when unresolved records leave it
+    open: the last certain legal selection and every unresolved row after it that could select the offer);
+    `certain`: the point certainly exists."""
+    rows: tuple[int, ...]
+    certain: bool
+    offer: int | None = None
+
+
 @dataclass
 class Walk:
-    certain: list[int] = field(default_factory=list)     # row ids of certain qualifying points
-    possible: list[int] = field(default_factory=list)    # row ids of qualifying points not established (unknowns)
-    blinds: dict[int, int | None] = field(default_factory=dict)   # row id -> next blind ordinal
+    window: tuple[int, int]
+    candidates: list[Candidate] = field(default_factory=list)
+    span: dict[int, tuple[int, int]] = field(default_factory=dict)
+    keys: dict[int, list] = field(default_factory=dict)          # row id -> [step, order, kind]
 
     @property
-    def first_certain(self) -> int | None:
-        xs = [self.blinds[r] for r in self.certain if self.blinds.get(r) is not None]
-        return min(xs) if xs else None
+    def exists(self) -> bool:
+        """A qualifying point certainly exists in the window."""
+        return any(c.certain for c in self.candidates)
 
     @property
-    def first_possible(self) -> int | None:
-        xs = [self.blinds[r] for r in self.certain + self.possible if self.blinds.get(r) is not None]
-        return min(xs) if xs else None
+    def first_rows(self) -> list[int]:
+        """Every row that could be the first actionable decision: a candidate row no later than the latest possible
+        row of the earliest-ending certain candidate."""
+        stop = min((max(c.rows) for c in self.candidates if c.certain), default=None)
+        return sorted({r for c in self.candidates for r in c.rows if stop is None or r <= stop})
 
+    @property
+    def anchors(self) -> set[int]:
+        """F: every next-blind cell the first actionable decision could key to (within the window)."""
+        lo_w, hi_w = self.window
+        out: set[int] = set()
+        for r in self.first_rows:
+            lo, hi = self.span[r]
+            out.update(range(max(lo, lo_w), min(hi, hi_w) + 1))
+        return out
 
-def in_window(row: dict, window: str) -> bool | None:
-    i = next_blind(row)
-    if i is None:
-        return None
-    lo, hi = WINDOWS[window]
-    return lo <= i // 3 + 1 <= hi
+    @property
+    def first(self) -> int | None:
+        """The first actionable decision's row when the records settle it."""
+        fr = self.first_rows
+        return fr[0] if self.exists and len(fr) == 1 else None
+
+    @property
+    def certain(self) -> list[int]:
+        """Rows of certain points settled to one row."""
+        return sorted(c.rows[0] for c in self.candidates if c.certain and len(c.rows) == 1)
+
+    @property
+    def possible(self) -> list[int]:
+        """Rows that may be qualifying points, other than `certain`."""
+        return sorted({r for c in self.candidates for r in c.rows} - set(self.certain))
 
 
 def k13_exit_free(rows: list[dict]) -> dict[Any, bool]:
@@ -483,71 +568,79 @@ def k13_exit_free(rows: list[dict]) -> dict[Any, bool]:
     return {r["visit"]: int(r["jokers_held"]) < int(r["joker_slots"]) for r in rows if r["kind"] == "c"}
 
 
+def _applies(rule: str, row: dict) -> bool:
+    """Where a rule can act, from the decision row alone (evaluate's own point test)."""
+    if rule in PURCHASE:
+        return row.get("phase") == "shop"
+    if rule in PACK:
+        return row.get("phase") == "pack_opening" and row.get("kind") == "a"
+    return row.get("kind") == "a" and row.get("phase") == "shop"
+
+
+def _buys_joker(row: dict) -> bool | None:
+    res = row.get("resolved")
+    if res is None:
+        return None
+    return res.get("type") == rc.BUY and any(o["sort_id"] == res.get("entity_sid") and o["set"] == "Joker"
+                                             for o in row.get("shelf") or [])
+
+
 def walk(rule: str, window: str, game: dict) -> Walk:
-    """The qualifying walk of one rule in one window over one game's decision points in engine order (plan 4.1)."""
-    rows = game["records"]["decisions"]
-    states = game["states"]
-    fate = {o["sort_id"]: o["fate"] for o in game["records"]["offers"]}
-    exit_free = k13_exit_free(rows) if rule == "K13" else {}
-    w = Walk()
-    selected: dict[int, list[tuple[int, Eval]]] = {}
+    """The qualifying walk of one rule in one window over one game's logical decisions in engine order (plan 4.1).
+    A row is unresolved when its public state is missing, its next blind may lie outside the window, or its legality
+    or label is unknown; unresolved rows widen the candidates, never drop them."""
+    raw = game["records"]["decisions"]
+    rows = coalesce(raw)
+    states = game.get("states") or {}
+    w = Walk(window_cells(window), span=spans(rows, terminal_cell(game.get("label") or {})),
+             keys={r["row"]: [r.get("step"), r.get("order"), r.get("kind")] for r in rows})
+    lo_w, hi_w = w.window
+    fate = {o["sort_id"]: o.get("fate", "unknown") for o in game["records"].get("offers") or []}
+    exit_free = k13_exit_free(raw) if rule == "K13" else {}
+    sel: dict[int, list[tuple[int, bool]]] = {}
     for r in rows:
-        inw = in_window(r, window)
-        w.blinds[r["row"]] = next_blind(r)
-        if inw is False:
+        lo, hi = w.span[r["row"]]
+        if hi < lo_w or lo > hi_w or not _applies(rule, r):
             continue
+        sure = lo_w <= lo and hi <= hi_w
         st = states.get(r["row"])
-        ev = Eval("unknown") if st is None or inw is None else evaluate(rule, r, st)
-        if ev.status == "no":
+        ev = Eval("unknown") if st is None and rule != "K12" else evaluate(rule, r, st or {})
+        if ev.status == "no" or ev.legal is False:
             continue
         if rule in PURCHASE:
-            if ev.status == "unknown":
-                w.possible.append(r["row"])             # it could select some offer here and supersede
-                continue
+            ok = True
             if rule == "K13":
-                res = r.get("resolved") or {}
-                buys_joker = res.get("type") == rc.BUY and any(
-                    o["sort_id"] == res.get("entity_sid") and o["set"] == "Joker" for o in r["shelf"])
-                if buys_joker:
+                buys, free = _buys_joker(r), exit_free.get(r["visit"])
+                if buys or free is False:
                     continue
-                free = exit_free.get(r["visit"])
-                if free is False:
-                    continue
-                if free is None:
-                    w.possible.append(r["row"])
-                    continue
-            selected.setdefault(ev.offer, []).append((r["row"], ev))
-        elif rule in PACK:
-            res = r.get("resolved") or {}
-            if res.get("type") not in (rc.PICK, rc.SKIP_PACK):
-                continue                                 # a sell or a use is not a qualifying point
-            if ev.status == "unknown" or ev.legal is None:
-                w.possible.append(r["row"])
+                ok = buys is False and free is True
+            if ev.status == "unknown":                  # it could select any offer on its shelf not taken later
+                for o in r.get("shelf") or []:
+                    if o["area"] == AREAS[rule] and fate.get(o["sort_id"], "unknown") not in TAKEN:
+                        sel.setdefault(o["sort_id"], []).append((r["row"], False))
                 continue
-            if not ev.legal:
+            sel.setdefault(ev.offer, []).append((r["row"], sure and ok and ev.legal is True))
+        elif rule in PACK:
+            res = r.get("resolved")
+            if res is not None and res.get("type") not in (rc.PICK, rc.SKIP_PACK):
+                continue                                 # a sell or a use is not a qualifying point
+            if res is None or ev.status == "unknown" or ev.legal is None:
+                w.candidates.append(Candidate((r["row"],), False))
                 continue
             same = res.get("type") == rc.PICK and res.get("entity_sid") == ev.offer and \
                 list(res.get("card_sids") or []) == _sids(r, ev.action[2])
             if not same:
-                w.certain.append(r["row"])
+                w.candidates.append(Candidate((r["row"],), sure))
         else:                                            # K12
-            (w.possible if ev.status == "unknown" else w.certain).append(r["row"])
-    if rule in PURCHASE:
-        for sid, pts in selected.items():
-            legal = [(rid, ev) for rid, ev in pts if ev.legal is not False]
-            if not legal:
-                continue
-            f = fate.get(sid, "unknown")
-            if f in ("bought", "opened", "redeemed"):
-                continue
-            last_id, last = legal[-1]
-            later_unknown = any(rid > last_id for rid in w.possible)
-            if last.legal is None or f == "unknown" or later_unknown:
-                w.possible += [rid for rid, ev in legal if rid == last_id or ev.legal is True][-2:]
-            else:
-                w.certain.append(last_id)
-    w.certain.sort()
-    w.possible = sorted(set(w.possible) - set(w.certain))
+            w.candidates.append(Candidate((r["row"],), sure and ev.status == "select"))
+    for sid, pts in sel.items():
+        f = fate.get(sid, "unknown")
+        if f in TAKEN:
+            continue
+        last = max((i for i, (_, c) in enumerate(pts) if c), default=None)
+        tail = pts if last is None else pts[last:]
+        w.candidates.append(Candidate(tuple(r for r, _ in tail), last is not None and f in LEFT, sid))
+    w.candidates.sort(key=lambda c: (min(c.rows), c.rows))
     return w
 
 
@@ -585,105 +678,216 @@ def loss_cell(label: dict) -> int | None:
     return None if str(label.get("won")) == "1" else cell_index(label["end_cell"])
 
 
-def exposure(rule: str, window: str, games: list[dict], weights: dict, conv: dict, missing: dict | None = None) -> dict:
-    """One rule-window row (plan 7, 4.1): appearance, E_max within the horizon (provisional) and over all later cells
-    with certain (lower) and possible (upper) bounds, recurrence, the winner ledger and W_1. `weights`: (copy, deal) ->
-    design weight; `missing`: (copy, deal) -> label for games without usable records (each keeps its weight in the
-    upper bounds from the window's first blind)."""
-    lo_cell = (WINDOWS[window][0] - 1) * 3
-    c_h = {"lower": 0.0, "upper": 0.0}
-    c_all = {"lower": 0.0, "upper": 0.0}
-    copies = {"lower": set(), "upper": set()}
-    deals = {"lower": set(), "upper": set()}
-    winners = {"certain": [], "possible": []}
-    w1 = 0.0
+# ------------------------------------------------------------------------------------------------ acceptance
+# The coverage fields (round32_check.COVERAGE_FIELDS) each rule reads: every rule reads decision rows and their public
+# states; purchase rules the shelves, offer ids and fates; pack rules the packs and the reconciled picks.
+COMMON_FIELDS = ("decisions", "hidden", "boundary")
+RULE_FIELDS = {**{r: (*COMMON_FIELDS, "offer_ids", "shelves", "reconcile") for r in PURCHASE},
+               **{r: (*COMMON_FIELDS, "packs", "reconcile") for r in PACK},
+               "K12": (*COMMON_FIELDS, "offer_ids", "reconcile")}
+
+
+def _arrival(label: dict) -> bool:
+    return str(label.get("a8_boss_arrival")) == "1"
+
+
+@dataclass(frozen=True)
+class Acceptance:
+    """What the checked capture supports for one rule (plan 3.1, 5(c)). The interface the round32_check reader (fix A)
+    fills, per rule:
+    - `weights`: (copy, deal) -> design weight of every accepted game whose rule fields all pass (census arrivals 1,
+      complete-prefix non-arrivals 1,000 / k);
+    - `blocked`: (copy, deal) -> (design weight, sample.tsv label) of every design game without usable fields (a
+      census arrival that failed); it keeps its weight in the upper bounds, never counts as zero exposure;
+    - `census_complete`, `k`: the census flag and the complete-deal prefix length (None while the census is
+      incomplete)."""
+    weights: dict
+    blocked: dict
+    census_complete: bool
+    k: int | None
+    labels: dict = field(default_factory=dict)          # (copy, deal) -> sample.tsv label, for accepted games unread
+
+    def withheld(self) -> str:
+        """Why the combined gate is withheld ("" when it is not): plan 3.1."""
+        if not self.census_complete:
+            return "census incomplete"
+        if not self.k:
+            return "zero-length complete-deal prefix"
+        return "" if self.weights else "no accepted game"
+
+    @classmethod
+    def complete(cls, weights: dict) -> "Acceptance":
+        """Every listed game accepted with a complete census (fixtures and one-off reads)."""
+        return cls(dict(weights), {}, True, len({d for _, d in weights}) or None)
+
+
+def rule_acceptance(rule: str, per_field: dict[str, dict], labels: dict) -> Acceptance:
+    """One rule's acceptance from the per-field prefix results (`round32_dispatch.prefix_weights` shape: census flag,
+    census_missing, k, weights) and the sample.tsv labels by (copy, deal). The rule's prefix is the shortest of its
+    fields' (a deal is complete for the rule when every game passes every field), its census the union of their
+    misses."""
+    def key(x):
+        return tuple(int(v) for v in (x.split(":") if isinstance(x, str) else x))
+    res = [per_field[f] for f in RULE_FIELDS[rule]]
+    missing = {key(m) for r in res for m in r.get("census_missing") or []}
+    blocked = {m: (1.0, labels.get(m, {})) for m in missing}
+    arrivals = {k for k, lab in labels.items() if _arrival(lab)}
+    if not all(r["census_complete"] for r in res):
+        return Acceptance({k: 1.0 for k in sorted(arrivals - missing)}, blocked, False, None, labels)
+    k = min(int(r["k"]) for r in res)
+    keys = set.intersection(*({key(x) for x in (r["weights"] or {})} for r in res)) if res else set()
+    weights = {g: 1.0 if g in arrivals else 1000.0 / k for g in sorted(keys) if g in arrivals or k}
+    return Acceptance(weights, blocked, True, k, labels)
+
+
+# ------------------------------------------------------------------------------------------------ exposure
+def unit(rule: str, window: str, game: dict | None, label: dict, key: tuple[int, int]) -> dict:
+    """One game's Phase 1 facts for one rule-window (weight-free): its first-anchor set F and whether a point surely
+    exists, and for each bound whether the game counts. `game` None: a blocked game, possibly exposed at every cell
+    of the window up to its archived terminal cell."""
+    lo_w, hi_w = window_cells(window)
+    term = terminal_cell(label)
+    if game is None:
+        F, exists, n_cert, n_cand, first, possible = set(range(lo_w, min(hi_w, term) + 1)), False, 0, 1, None, []
+    else:
+        w = walk(rule, window, game)
+        F, exists = w.anchors, w.exists
+        n_cert, n_cand = sum(c.certain for c in w.candidates), len(w.candidates)
+        first = None if w.first is None else w.keys[w.first]
+        possible = [w.keys[r] for r in w.first_rows]
+    loss, won = loss_cell(label), str(label.get("won")) == "1"
+    reach = [f <= loss <= horizon(f)[1] for f in F] if loss is not None else []
+    out_h = [horizon(f)[1] < A8_BOSS for f in F]
+    return {"key": key, "copy": key[0], "deal": key[1], "blocked": game is None, "loss": loss, "won": won,
+            "anchors": sorted(F), "exists": exists, "first": first, "possible_first": possible,
+            "appear": {"lower": exists, "upper": bool(F)},
+            "horizon": {"lower": exists and bool(reach) and all(reach), "upper": any(reach)},
+            "all": {"lower": exists and loss is not None and bool(F) and max(F) <= loss,
+                    "upper": loss is not None and bool(F) and min(F) <= loss},
+            "recur": {"certain": n_cert >= 2, "possible": n_cand >= 2 or (game is None and bool(F))},
+            "winner": {"certain": won and exists, "possible": won and bool(F)},
+            "w1": {"lower": won and exists and bool(F) and all(out_h), "upper": won and any(out_h)}}
+
+
+def aggregate(rule: str, window: str, units: list[dict], weights: dict, conv: dict) -> dict:
+    """One rule-window row (plan 7, 4.1, 6.5) from its game units and their design weights: appearance (copies and
+    deals, with per-copy game counts), E_max within the horizon (provisional) and over all later cells, each with
+    certain (lower) and possible (upper) bounds, losses within the horizon by cell, recurrence, the winner ledger,
+    W_1's bounds, blocked and unknown weight, and every game's first-anchor key."""
+    B = ("lower", "upper")
+    c_h, c_all = dict.fromkeys(B, 0.0), dict.fromkeys(B, 0.0)
+    copies = {b: set() for b in B}
+    deals = {b: set() for b in B}
+    per_copy: dict[int, dict] = {}
+    cells: dict[str, dict] = {}
     recur = {"certain": 0, "possible": 0}
-    by_cell: dict[str, float] = {}
-    for g in games:
-        key = (g["copy"], g["deal"])
-        wt = float(weights.get(key, 0.0))
+    winners = {"certain": [], "possible": []}
+    w1 = dict.fromkeys(B, 0.0)
+    blocked = unknown = 0.0
+    games = []
+    for u in units:
+        wt = float(weights.get(u["key"], 0.0))
         if wt <= 0:
             continue
-        wk = walk(rule, window, g)
-        fc, fp = wk.first_certain, wk.first_possible
-        loss = loss_cell(g["label"])
-        if fc is not None:
-            copies["lower"].add(g["copy"])
-            deals["lower"].add(g["deal"])
-        if fp is not None:
-            copies["upper"].add(g["copy"])
-            deals["upper"].add(g["deal"])
-        recur["certain"] += int(len(wk.certain) >= 2)
-        recur["possible"] += int(len(wk.certain) + len(wk.possible) >= 2)
-        won = str(g["label"].get("won")) == "1"
-        if won:
-            if fc is not None:
-                winners["certain"].append(list(key))
-                if horizon(fc)[1] < A8_BOSS:
-                    w1 += 100.0 * wt / WORLD_GAMES
-            elif fp is not None:
-                winners["possible"].append(list(key))
-        if loss is None:
+        if u["blocked"]:
+            blocked += wt
+        pc = per_copy.setdefault(u["copy"], {"games": 0, "lower": 0, "upper": 0})
+        pc["games"] += 1
+        for b in B:
+            if u["appear"][b]:
+                copies[b].add(u["copy"])
+                deals[b].add(u["deal"])
+                pc[b] += 1
+        recur["certain"] += u["recur"]["certain"]
+        recur["possible"] += u["recur"]["possible"]
+        for s in ("certain", "possible"):
+            if u["winner"][s] and (s == "certain" or not u["winner"]["certain"]):
+                winners[s].append(list(u["key"]))
+        for b in B:
+            w1[b] += 100.0 * wt / WORLD_GAMES * u["w1"][b]
+        if u["anchors"]:
+            games.append({k: u[k] for k in ("copy", "deal", "blocked", "exists", "first", "possible_first", "anchors")})
+        if u["loss"] is None:
             continue
-        f = 100.0 * wt / WORLD_GAMES * conv[cell_name(loss)]["conversion"]
-        if fc is not None and fc <= loss <= horizon(fp)[1]:
-            c_h["lower"] += f
-            by_cell[cell_name(loss)] = by_cell.get(cell_name(loss), 0.0) + wt
-        if fp is not None and fp <= loss <= horizon(fc if fc is not None else max(
-                wk.blinds[r] for r in wk.possible + wk.certain if wk.blinds.get(r) is not None))[1]:
-            c_h["upper"] += f
-        if fc is not None and loss >= fc:
-            c_all["lower"] += f
-        if fp is not None and loss >= fp:
-            c_all["upper"] += f
-    hi_end = horizon(WINDOWS[window][1] * 3 - 1)[1]
-    for key, label in (missing or {}).items():         # no usable records: possibly exposed anywhere in the window
-        wt = float(weights.get(key, 0.0))
-        loss = loss_cell(label)
-        copies["upper"].add(key[0])
-        deals["upper"].add(key[1])
-        if str(label.get("won")) == "1":
-            winners["possible"].append(list(key))
-        if loss is not None and loss >= lo_cell and wt > 0:
-            f = 100.0 * wt / WORLD_GAMES * conv[cell_name(loss)]["conversion"]
-            c_all["upper"] += f
-            if loss <= hi_end:
-                c_h["upper"] += f
-    return {"rule": rule, "window": window, "copies": {k: sorted(v) for k, v in copies.items()},
-            "deals": {k: len(v) for k, v in deals.items()}, "emax_horizon": c_h, "emax_all": c_all,
-            "weighted_losses_by_cell": by_cell, "recurrence": recur, "winners": winners, "w1": w1}
+        cell = cell_name(u["loss"])
+        f = 100.0 * wt / WORLD_GAMES * conv[cell]["conversion"]
+        for b in B:
+            c_h[b] += f * u["horizon"][b]
+            c_all[b] += f * u["all"][b]
+            if u["horizon"][b]:
+                cells.setdefault(cell, dict.fromkeys(B, 0.0))[b] += wt
+        if not u["blocked"] and u["horizon"]["upper"] and not u["horizon"]["lower"]:
+            unknown += wt
+    return {"rule": rule, "window": window, "copies": {b: sorted(v) for b, v in copies.items()},
+            "deals": {b: len(v) for b, v in deals.items()}, "per_copy": dict(sorted(per_copy.items())),
+            "emax_horizon": c_h, "emax_all": c_all, "cells": dict(sorted(cells.items(), key=lambda x: cell_index(x[0]))),
+            "recurrence": recur, "winners": winners, "w1": w1, "blocked_weight": blocked, "unknown_weight": unknown,
+            "games": games}
 
 
-def status(row: dict) -> dict:
-    """Phase 1 status of one rule-window row (plan 7, item 9): failed only when coverage establishes the all-later
-    E_max below the floor; passes the Phase 1 gate when the certain bounds clear it; the roster test (6.5) needs the
-    upper provisional E_max minus W_1 at the floor; every other row is unresolved with its reason. Early rows: exposure
-    only (failed or unresolved, "unvalidated horizon")."""
+def exposure(rule: str, window: str, games: list[dict], weights: dict, conv: dict, missing: dict | None = None) -> dict:
+    """One rule-window row over accepted games (`weights`: (copy, deal) -> design weight) and blocked ones (`missing`:
+    (copy, deal) -> label; each keeps its weight from `weights` in the upper bounds)."""
+    units = [unit(rule, window, g, g["label"], (g["copy"], g["deal"])) for g in games]
+    units += [unit(rule, window, None, lab, key) for key, lab in (missing or {}).items()]
+    return aggregate(rule, window, units, weights, conv)
+
+
+def status(row: dict, withheld: str = "") -> dict:
+    """Phase 1 status of one rule-window row (plan 7 item 9, 6.5). With the combined gate withheld (3.1) a row is
+    unresolved, never failed. A row fails only when the accepted design's upper all-later E_max is below the floor.
+    Early rows are exposure only. The Phase 1 gate passes on the certain bounds; the roster test (6.5) then needs the
+    upper provisional E_max minus W_1 at the floor: certainly met with W_1's upper bound, else excluded ("winner
+    risk"), or open while W_1's bounds straddle it."""
+    if withheld:
+        return {"status": "unresolved", "gate": None, "roster": None, "reason": f"incomplete coverage ({withheld})"}
     if row["emax_all"]["upper"] < FLOOR:
-        return {"status": "failed", "reason": "all-later E_max below the floor"}
+        return {"status": "failed", "gate": False, "roster": None, "reason": "all-later E_max below the floor"}
     if row["window"] == "early":
-        return {"status": "unresolved", "reason": "unvalidated horizon"}
+        return {"status": "unresolved", "gate": None, "roster": None, "reason": "unvalidated horizon"}
     appear = len(row["copies"]["lower"]) == 3 and row["deals"]["lower"] >= MIN_DEALS
     if appear and row["emax_horizon"]["lower"] >= FLOOR:
-        roster = row["emax_horizon"]["upper"] - row["w1"] >= FLOOR
-        return {"status": "phase1_pass", "roster": roster,
-                "reason": "" if roster else "winner risk (outside the horizon)"}
+        e = row["emax_horizon"]["upper"]
+        if e - row["w1"]["upper"] >= FLOOR:
+            return {"status": "phase1_pass", "gate": True, "roster": True, "reason": ""}
+        if e - row["w1"]["lower"] < FLOOR:
+            return {"status": "unresolved", "gate": True, "roster": False, "reason": "winner risk (outside the horizon)"}
+        return {"status": "unresolved", "gate": True, "roster": None, "reason": "incomplete coverage (W_1)"}
     could = len(row["copies"]["upper"]) == 3 and row["deals"]["upper"] >= MIN_DEALS and \
         row["emax_horizon"]["upper"] >= FLOOR
     if could:
-        return {"status": "unresolved", "reason": "incomplete coverage"}
-    return {"status": "unresolved", "reason": "unvalidated horizon" if row["emax_horizon"]["upper"] < FLOOR
+        return {"status": "unresolved", "gate": None, "roster": None, "reason": "incomplete coverage"}
+    return {"status": "unresolved", "gate": False, "roster": None,
+            "reason": "unvalidated horizon" if row["emax_horizon"]["upper"] < FLOOR
             else "appearance below the gate (copies or deals)"}
 
 
-def phase1_table(games: list[dict], weights: dict, conv: dict, missing: dict | None = None) -> list[dict]:
-    """Every rule's class row: its mid and late window rows and the Phase 1-only early row, with statuses."""
+def _label(acc: Acceptance, key) -> dict:
+    """An accepted game with no records read: blocked, with its sample.tsv label (never zero exposure)."""
+    if key not in acc.labels:
+        raise ValueError(f"accepted game {key} has neither records nor a sample.tsv label")
+    return acc.labels[key]
+
+
+def phase1_table(games: list[dict], acceptance, conv: dict) -> list[dict]:
+    """Every rule's class row: its mid and late window rows and the Phase 1-only early row, with statuses.
+    `acceptance`: an `Acceptance` for every rule, a callable rule -> `Acceptance` (rule-specific coverage), or a
+    {(copy, deal): weight} map read as `Acceptance.complete`."""
+    if not callable(acceptance) and not isinstance(acceptance, Acceptance):
+        acceptance = Acceptance.complete(acceptance)
+    by_key = {(g["copy"], g["deal"]): g for g in games}
     out = []
     for rule in RULES:
+        acc = acceptance(rule) if callable(acceptance) else acceptance
+        why = acc.withheld()
+        weights = {**acc.weights, **{k: w for k, (w, _) in acc.blocked.items()}}
         rows = []
         for window in ("mid", "late", "early"):
-            r = exposure(rule, window, games, weights, conv, missing)
-            r.update(status(r))
+            units = [unit(rule, window, by_key[k], by_key[k]["label"], k) for k in acc.weights if k in by_key]
+            units += [unit(rule, window, None, lab, k) for k, (_, lab) in acc.blocked.items()]
+            units += [unit(rule, window, None, _label(acc, k), k) for k in acc.weights if k not in by_key]
+            r = aggregate(rule, window, units, weights, conv)
+            r.update(status(r, why), withheld=why, k=acc.k, census_complete=acc.census_complete)
             rows.append(r)
         out.append({"rule": rule, "windows": rows})
     return out
