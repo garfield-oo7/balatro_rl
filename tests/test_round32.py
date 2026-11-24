@@ -311,6 +311,16 @@ def test_public_schema_refuses_a_record_outside_the_frozen_schema(game, edit):
     assert rc.public_schema_failures(bad)
 
 
+def test_the_write_boundary_enforces_structure_and_the_readers_enforce_types(game):
+    """A value of an unexpected type is written (its bytes survive for an offline recheck) and refused by the readers;
+    a path outside the allowlist is refused at write."""
+    st = dict(_state0(game))
+    st["game/dollars"] = "60"
+    assert rc.public_schema_failures(st, types=False) == [] and rc.public_schema_failures(st)
+    st["rng"] = {}
+    assert rc.public_schema_failures(st, types=False)
+
+
 def test_load_public_refuses_a_part_that_moves_hidden_data_public(game, tmp_path):
     """The review's probe: move the whole `rng` object into the public part (blob store and reference hash updated).
     The scorer's loader refuses the file; a blob whose key is not its value's hash is refused too."""

@@ -178,19 +178,22 @@ PUBLIC_TYPES: dict[str, tuple] = {
 assert set(PUBLIC_TYPES) == {"/".join(p) for p in PUBLIC_ALLOWLIST}
 
 
-def public_schema_failures(public: dict[str, Any]) -> list[str]:
-    """The expanded public record against the frozen schema (code review r1 B2): only allowlisted paths, each of its
-    type; every area a list of cards with integer sort_ids; deck and discard in canonical sorted (unordered) form; a
-    per-round target only while its joker is on the board. Empty when the record conforms."""
+def public_schema_failures(public: dict[str, Any], types: bool = True) -> list[str]:
+    """The expanded public record against the frozen schema (code review r1 B2): only allowlisted paths; deck and
+    discard in canonical sorted (unordered) form; a per-round target only while its joker is on the board; and, with
+    `types`, each path of its type and every area a list of cards with integer sort_ids. Empty when it conforms. The
+    capture enforces the structural rules at write (what it controls: a failure there is a code bug); the readers
+    (`load_public`, coverage) enforce all of them, so a value of an unexpected type blocks the field and its bytes
+    survive for an offline recheck."""
     bad = []
     targets = {f"current_round/{f}": j for f, j in ROUND_TARGETS.items()}
     for k in sorted(set(public) - set(PUBLIC_TYPES) - set(targets)):
         bad.append(f"public path {k} is not in the allowlist")
-    for k, types in PUBLIC_TYPES.items():
-        if k in public and (not isinstance(public[k], types) or isinstance(public[k], bool)):
-            bad.append(f"public path {k} is a {type(public[k]).__name__}, not {'/'.join(t.__name__ for t in types)}")
+    for k, tps in PUBLIC_TYPES.items():
+        if types and k in public and (not isinstance(public[k], tps) or isinstance(public[k], bool)):
+            bad.append(f"public path {k} is a {type(public[k]).__name__}, not {'/'.join(t.__name__ for t in tps)}")
     for k, v in public.items():
-        if k.startswith("areas/") and isinstance(v, list) and not all(
+        if types and k.startswith("areas/") and isinstance(v, list) and not all(
                 isinstance(c, dict) and isinstance(c.get("sort_id"), int) and not isinstance(c.get("sort_id"), bool)
                 for c in v):
             bad.append(f"public area {k} holds an entry that is not a card with an integer sort_id")
@@ -380,7 +383,7 @@ class Capture:
         order = self._order.get(step, 0)
         self._order[step] = order + 1
         public, hidden = split(dj)
-        schema_bad = public_schema_failures(public)
+        schema_bad = public_schema_failures(public, types=False)
         if schema_bad:                                # refused at the write boundary: nothing goes public
             public, hidden = {}, {"tree": dj, "perm": {}}
         pparts = {k: self.pub_store.put(v) for k, v in public.items()}
