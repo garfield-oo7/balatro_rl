@@ -749,7 +749,10 @@ def validity(r: dict) -> list[str]:
     row's `won`; no masked action taken, no dead end, no truncation; the blinds reconciled (the beaten-blind rows, the
     row's `blinds`, the recorder's `c_blinds_end`; at most 24, and a win at 24); the steps reconciled (the row's `steps`
     = `engine_steps` = `agent_steps` + AO's `rule_swaps` = the game-end row's `steps`); every stream row belongs to a
-    game of the cell. Identity, model and deal membership are stage_c_verify's. Returns the problems (empty: valid)."""
+    game of the cell. Sol code review r3 finding 3: every stream of VALIDITY_STREAMS is present, and the row's gate
+    counts agree with the game's stream rows (AO's firings, changing firings and swaps with its `ao_log`; the Blueprint
+    acquisitions, sales, entries, live entries and opportunity with `c_acq`, `c_sales`, `c_entries`, `c_opp`).
+    Identity, model and deal membership are stage_c_verify's. Returns the problems (empty: valid)."""
     rows: dict[int, dict] = {}
     twice = []
     for x in r["rows"]:
@@ -775,6 +778,32 @@ def validity(r: dict) -> list[str]:
         except (KeyError, IndexError, TypeError, ValueError):
             return False
 
+    per: dict[str, dict[int, list[dict]]] = {k: {} for k in ("ao_log", *COLUMNS)}
+    for k, by in per.items():
+        for e in r.get(k) or []:
+            by.setdefault(int(e["seed"]), []).append(e)
+
+    def ao_ok(d: int, x: dict) -> bool:
+        log = per["ao_log"].get(d, [])
+        try:
+            return (int(x["ao_firings"]) == len(log) and int(x["ao_changing_firings"]) == sum(int(e["changed"]) for e in log)
+                    and int(x["ao_swaps"]) == sum(int(e["swaps"]) for e in log) == int(x["rule_swaps"]))
+        except (KeyError, TypeError, ValueError):
+            return False
+
+    def blueprint_ok(d: int, x: dict) -> bool:
+        acq = [a for a in per["c_acq"].get(d, []) if a["key"] == BLUEPRINT and a["how"] in ("buy", "pick")]
+        ent = [e for e in per["c_entries"].get(d, []) if e["key"] == BLUEPRINT]
+        opp = per["c_opp"].get(d, [])
+        try:
+            return (int(x["c_bp_acquired"]) == len(acq)
+                    and int(x["c_bp_sold"]) == sum(1 for s in per["c_sales"].get(d, []) if s["key"] == BLUEPRINT)
+                    and int(x["c_bp_entries"]) == len(ent) and int(x["c_bp_live_entries"]) == sum(int(e["live"]) for e in ent)
+                    and int(x["c_opportunity"]) == len(opp) <= 1
+                    and str(x["c_opportunity_fate"]) == ("" if not opp else str(opp[0]["fate"])))
+        except (KeyError, TypeError, ValueError):
+            return False
+
     tests = {
         "one valid end per game (won or lost, agreeing with the row)": lambda d, x: one_end(d, x),
         "no masked action taken": lambda d, x: int(x.get("masked_taken", 1)) == 0,
@@ -785,8 +814,14 @@ def validity(r: dict) -> list[str]:
             lambda d, x: beaten.get(d, 0) == int(x["blinds"]) == int(x.get("c_blinds_end", -1)) <= WIN_BLINDS
             and (not x["won"] or int(x["blinds"]) == WIN_BLINDS),
         "steps reconciled (steps = engine_steps = agent_steps + rule_swaps = the game end's steps)": steps_ok,
+        "AO reconciled (ao_log rows = ao_firings, changed rows = ao_changing_firings, their swaps = ao_swaps = "
+        "rule_swaps)": ao_ok,
+        "Blueprint gate counts reconciled with the recorder streams (c_bp_acquired, c_bp_sold, c_bp_entries, "
+        "c_bp_live_entries, c_opportunity and its fate)": blueprint_ok,
     }
-    out = [f"deals played twice: {sorted(set(twice))[:5]}"] if twice else []
+    gone = [k for k in VALIDITY_STREAMS if k not in r]
+    out = [f"streams missing from the cell: {gone}"] if gone else []
+    out += [f"deals played twice: {sorted(set(twice))[:5]}"] if twice else []
     for what, ok in tests.items():
         bad = [d for d, x in sorted(rows.items()) if not ok(d, x)]
         if bad:
@@ -816,6 +851,7 @@ def cohort(shards: list[tuple[str, str, dict]]) -> dict:
     code pins or thresholds, two identities for one cell and a (cell, deal) twice. Per C1 copy, the deals played in each
     fixed block and the counted validity of its games (`validity`; Sol code review r2 new finding 1); per candidate arm
     (O, OT), "counted" only when its three copies and the three matched P copies hold both blocks complete and valid,
+    and `ao_check` passes on the union of those six cells' shards (`ao`: its failures; Sol code review r3 finding 3),
     else HOLD (insufficient evidence; survivor contrasts descriptive only): an invalid candidate copy holds its own
     contrast, an invalid P copy both. A counted arm gets its (no collapse) line (`no_collapse`)."""
     code = th = None
@@ -823,6 +859,7 @@ def cohort(shards: list[tuple[str, str, dict]]) -> dict:
     deals: dict[str, set[int]] = {}
     problems: dict[str, list[str]] = {}
     blinds: dict[str, int] = {}
+    jobs: dict[str, list[dict]] = {}
     out = []
     for path, sha, data in shards:
         b = data["stage_c"]
@@ -843,6 +880,7 @@ def cohort(shards: list[tuple[str, str, dict]]) -> dict:
                 raise SystemExit(f"Stage C close: {cell} plays a deal twice ({path})")
             seen |= set(got)
             problems.setdefault(cell, []).extend(f"{path}: {p}" for p in validity(r))
+            jobs.setdefault(cell, []).append(r)
             blinds[cell] = blinds.get(cell, 0) + sum(int(x["blinds"]) for x in r["rows"])
         out.append({"path": str(path), "content_sha256": sha, "manifest_sha256": b["manifest_sha256"],
                     "cells": sorted(b["cells"])})
@@ -854,15 +892,19 @@ def cohort(shards: list[tuple[str, str, dict]]) -> dict:
         cells[cell] = {"blocks": blocks, "complete": all(blocks[f"{lo}-{hi}"] == hi - lo + 1 for lo, hi in C1_BLOCKS),
                        "valid": not problems.get(cell), "problems": problems.get(cell, []), "games": len(got),
                        "blinds": blinds.get(cell, 0)}
+    import ao_check
     arms = {}
     for cand in ("O", "OT"):
         need = {arm: [c for c in cells if C1_RUNS[c.split("_s")[0]][0] == arm] for arm in ("P", cand)}
         missing = [c for cs in need.values() for c in cs if not cells[c]["complete"]]
         invalid = [c for cs in need.values() for c in cs if not cells[c]["valid"]]
-        held = missing or invalid
+        # Sol code review r3 finding 3: the shared AO check over the comparison's complete data (every shard of its six
+        # cells), so a shard without a reorder event counts when AO moved jokers in the union
+        ao = ao_check.failures({"results": [r for cs in need.values() for c in cs for r in jobs.get(c, [])]})
+        held = missing or invalid or ao
         pooled = {arm: (sum(cells[c]["blinds"] for c in cs), sum(cells[c]["games"] for c in cs))
                   for arm, cs in need.items()}
-        arms[cand] = {"missing": missing, "invalid": invalid, "verdict": "counted" if not held else
+        arms[cand] = {"missing": missing, "invalid": invalid, "ao": ao, "verdict": "counted" if not held else
                       "HOLD: incomplete or invalid cohort (prereg 5.1 route 1); its contrasts are descriptive only",
                       "no_collapse": None if held else no_collapse(pooled["P"], pooled[cand])}
     return {"tool": COHORT_TOOL, "shards": out, "cells": cells, "arms": arms,

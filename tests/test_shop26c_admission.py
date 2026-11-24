@@ -292,10 +292,12 @@ def test_fixture_stage_admits_stand_in_models(tmp_path):
 
 # ------------------------------------------------------------------------------------------------ the cohort close
 def game(seed: int) -> dict:
-    """A lost game's row with the fields the close's validity check reads (no blind beaten, one agent step);
-    tests/test_shop26c_close.py checks validity on real fixture games."""
-    return {"seed": seed, "blinds": 0, "won": 0, "c_blinds_end": 0, "masked_taken": 0, "dead_end": 0, "steps": 1,
-            "engine_steps": 1, "agent_steps": 1, "rule_swaps": 0}
+    """A lost game's row with the fields the close's validity check reads (no blind beaten, one agent step, one AO
+    firing that moved one joker, no Blueprint); tests/test_shop26c_close.py checks validity on real fixture games."""
+    return {"seed": seed, "blinds": 0, "won": 0, "c_blinds_end": 0, "masked_taken": 0, "dead_end": 0, "steps": 2,
+            "engine_steps": 2, "agent_steps": 1, "rule_swaps": 1, "ao_firings": 1, "ao_changing_firings": 1,
+            "ao_swaps": 1, "c_bp_acquired": 0, "c_bp_sold": 0, "c_bp_entries": 0, "c_bp_live_entries": 0,
+            "c_opportunity": 0, "c_opportunity_fate": ""}
 
 
 def shard(cells: dict[str, list[int]], code="c", ident=None, th=None) -> dict:
@@ -305,7 +307,9 @@ def shard(cells: dict[str, list[int]], code="c", ident=None, th=None) -> dict:
                         "cells": sorted(f"{a}|AO1C" for a in cells),
                         "identities": {f"{a}|AO1C": (ident or {}).get(a, a) for a in cells}},
             "results": [{"agent": a, "arm": "AO1C", "rows": [game(x) for x in ds],
-                         "game_end": [{"seed": x, "outcome": "lost", "steps": 1} for x in ds]}
+                         "game_end": [{"seed": x, "outcome": "lost", "steps": 2} for x in ds],
+                         "ao_log": [{"seed": x, "changed": 1, "swaps": 1} for x in ds],
+                         **{k: [] for k in ("blinds", "hands", "events", "hand_events", *sc.COLUMNS)}}
                         for a, ds in cells.items()]}
 
 
