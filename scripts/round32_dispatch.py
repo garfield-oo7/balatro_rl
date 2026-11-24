@@ -960,11 +960,25 @@ def _charge(host_ledger: Path, source: Path, host: str, root: Path | None) -> di
 
 
 def run_processes(out: str) -> list[str]:
-    """Live processes of a run on this host: a dispatcher or worker command line naming its output folder."""
+    """Live processes of a run on this host: a dispatcher or worker command line whose `--out` resolves (against the
+    process's working directory) to the run's output folder, however it was typed."""
     import subprocess
-    ps = subprocess.run(["ps", "-eo", "pid=,args="], capture_output=True, text=True).stdout.splitlines()
-    return [x.strip() for x in ps if "round32_dispatch.py" in x and str(local(out)) in x and
-            f" {os.getpid()} " not in f" {x.strip()} "]
+    want, me = local(out), os.getpid()
+    found = []
+    for x in subprocess.run(["ps", "-eo", "pid=,args="], capture_output=True, text=True).stdout.splitlines():
+        pid, _, args = x.strip().partition(" ")
+        argv = args.split()
+        if not pid.isdigit() or int(pid) == me or "--out" not in argv or \
+                not any(a.endswith("round32_dispatch.py") for a in argv):
+            continue
+        i = argv.index("--out") + 1
+        try:
+            cwd = Path(os.readlink(f"/proc/{pid}/cwd"))
+        except OSError:
+            cwd = Path.cwd()
+        if i < len(argv) and (cwd / Path(argv[i]).expanduser()).resolve() == want:
+            found.append(x.strip())
+    return found
 
 
 def unit_end(unit: str | None) -> tuple[bool, float | None]:
@@ -1007,6 +1021,8 @@ def settle(host_ledger: Path, run_id: str, *, now=time.time, alive=None, unit=un
         if same_boot and (start.get("pid") is None or alive(start["pid"]) or live or active_unit):
             raise SystemExit(f"run {run_id} is not verified ended (pid {start.get('pid')} alive, {len(live)} processes "
                              f"name its output, unit active {active_unit}): stop it before settling")
+        # the launcher's units are --collect: systemd forgets one once it ends, so `ended` is normally None and the
+        # charge runs to now (an overcharge that grows with the delay before settling, never an undercharge)
         end = ended if ended is not None and ended >= float(start["t"]) else now()
         doc = {"event": "settle", "run_id": run_id, "host": start["host"], "mode": start.get("mode"),
                "out": start["out"], "active_seconds": max(0.0, end - float(start["t"])),

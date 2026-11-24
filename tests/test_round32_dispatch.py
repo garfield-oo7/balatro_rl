@@ -123,6 +123,30 @@ def test_settle_charges_a_conservative_bound_to_the_verified_end(tmp_path):
     assert doc["active_seconds"] == 8000.0
 
 
+def test_settle_finds_a_live_run_process_however_its_out_was_typed(tmp_path):
+    """The real process scan (no injection): a process whose command line names round32_dispatch.py with a relative
+    `--out` that resolves to the run's OUT from its working directory is found, so settle refuses; once it exits it is
+    gone. A process naming another OUT is not."""
+    import subprocess
+    (tmp_path / "w").mkdir()
+    out = tmp_path / "runs" / "o"
+    sleeper = [sys.executable, "-c", "import time; time.sleep(60)", "scripts/round32_dispatch.py", "worker", "--out"]
+    p = subprocess.Popen(sleeper + ["../runs/o"], cwd=tmp_path / "w")
+    q = subprocess.Popen(sleeper + ["../runs/other"], cwd=tmp_path / "w")
+    try:
+        import time as _t
+        _t.sleep(0.5)
+        live = D.run_processes(str(out))
+        assert len(live) == 1 and live[0].startswith(f"{p.pid} ")
+        led = open_run(tmp_path, out=str(out), unit=None, pid=999999999)
+        with pytest.raises(SystemExit, match="1 processes"):
+            D.settle(led, "r2")
+    finally:
+        p.kill(), q.kill(), p.wait(), q.wait()
+    assert D.run_processes(str(out)) == []
+    assert D.settle(led, "r2")["event"] == "settle"
+
+
 def test_launch_and_settlement_hold_the_host_ledger_lock(tmp_path):
     """Code review r2 B5: another process holding the ledger lock blocks settlement (and a launch's checks and start
     row, which take the same lock) until it lets go."""
@@ -607,6 +631,29 @@ def test_a_certification_refuses_anything_but_the_frozen_complete_run(tmp_path, 
     elif damage == "invalid":
         (out / "invalid.json").write_text("{}")
     assert D.certification_failures(out, "linux", "h0", MODELS3, D.list_pins(), led)
+
+
+def test_an_interrupted_production_run_keeps_its_checked_prefix_and_an_interrupted_identity_never_certifies(
+        tmp_path, stub_checks):
+    """Amendment A2 item 1: a production run closed by a worker crash is final for the analysis (its accepted games and
+    their prefix read through the snapshot, disposition "interrupted"); an identity batch closed the same way does not
+    certify, since certification needs all 30 checked pairs and disposition complete."""
+    led = tmp_path / "h.jsonl"
+    out = tmp_path / "prod"
+    for r in rss.round32_list("sample")[:2]:
+        job = D.Job(int(r["copy"]), int(r["deal"]), "census")
+        f = staged_game(out, job)
+        check_one(out, job, f)
+        finish(out, job, f, [])
+    finalize(out, "production", led, complete=False, closed="interrupted")
+    snap = C.accepted_snapshot(out)
+    assert snap["doc"]["disposition"] == "interrupted" and len(snap["games"]["production"]) == 2
+    assert D.main(["prefix", str(out)]) == 0
+    assert C.read_prefix(out / "prefix.json")["run"]["status"] == "interrupted"
+    ident = identity_out(tmp_path, led, complete=False, closed="interrupted")
+    assert C.accepted_snapshot(ident)["doc"]["disposition"] == "interrupted"
+    bad = D.certification_failures(ident, "linux", "h0", MODELS3, D.list_pins(), led)
+    assert any("interrupted" in x for x in bad), bad
 
 
 def test_the_snapshot_refuses_an_unfinished_or_changed_run(tmp_path, stub_checks):

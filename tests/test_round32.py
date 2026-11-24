@@ -822,8 +822,11 @@ def _r2_dealt_rank(g, c):
 
 
 def _r2_visit(g, c):
-    next(r for r in c["records"]["decisions"] if r["kind"] == "a" and
-         (r["proposal"] or {}).get("type") == rc.NEXT_ROUND)["visit"] = 987654
+    exits = [r for r in c["records"]["decisions"] if r["kind"] == "a" and
+             (r["proposal"] or {}).get("type") == rc.NEXT_ROUND]
+    swapped = {int(a["visit"]) for a in g.get("ao_log", []) if int(a.get("swaps", 0))}
+    # the probe's case: an exit whose visit has no AO swaps, which the old AO step count could not see
+    next((r for r in exits if int(r["visit"]) not in swapped), exits[0])["visit"] = 987654
 
 
 def _r2_helper_both_copies(g, c):
@@ -853,9 +856,8 @@ def _r2_no_rerolls(g, c):
     #                                                           reconcile at ad3b532b2 too, review r2 line 85)
 ])
 def test_code_review_r2_probes_fail_their_field(request, which, fields, edit):
-    """Code review r2 B3: the review's probes on the fixture games fail the field they alter. At ad3b532b2 the dealt
-    rank, helper and CashOut edits passed coverage here; the visit edit was caught by the old AO step count only
-    because this fixture exit has AO swaps (the probe's own game, below, has none)."""
+    """Code review r2 B3: the review's probes on the fixture games, each passing coverage at ad3b532b2 except the
+    deleted rerolls (the review's control, caught then too), now fail the field they alter."""
     C, g, base = request.getfixturevalue("checked" if which == "game" else "pack_game")
     cap = copy.deepcopy(C.load_capture(g, base))
     gg = copy.deepcopy(g)
