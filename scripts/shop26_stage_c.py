@@ -31,18 +31,29 @@ The blinds clock is the RunWrapper's `_blinds` (blinds completed; it equals the 
 
 `classify_window` turns `c_acq` + `c_removed` + the game's final blinds into prereg 5.1's voluntary-sale-within-one-blind
 classes, with forced removals and games ending inside the window kept apart.
+
+**The launch manifest** (prereg section 6) is written by the `manifest` command, which refuses anything
+`check_manifest` refuses and prints the file's sha256 for `rust_shop_panel.py --stage-c-manifest M
+--stage-c-manifest-sha256 SHA`:
+
+    python scripts/shop26_stage_c.py manifest --stage C1 --agents shop26cp_s1+ov2 ... --arms AO1C \
+        --deals 971000-971999 973000-973999 --out M.json        # the same ordered list for every agent
+    python scripts/shop26_stage_c.py manifest --stage C2 ... --deal-list LIST --out M.json   # lines "AGENT DEAL"
 """
 from __future__ import annotations
 
+import argparse
 import copy
 import hashlib
 import json
+from pathlib import Path
 from typing import Any
 
 import copier_trade_rule as kr
 import joker_order_rule as jor
 import shop26_stage_b as s26
 
+ROOT = Path(__file__).resolve().parents[1]
 VERSION = 1
 BLUEPRINT = jor.BLUEPRINT
 SELL_JOKER, SELECT_BLIND, REROLL, NEXT_ROUND, BUY, PICK = 9, 2, 5, 6, 8, 14
@@ -73,7 +84,6 @@ CODE_FILES = (*s26.CODE_FILES, "shop26_stage_c.py")
 
 
 def code_pins() -> dict[str, str]:
-    from pathlib import Path
     here = Path(__file__).resolve().parent
     return {f: hashlib.sha256((here / f).read_bytes()).hexdigest() for f in CODE_FILES}
 
@@ -413,3 +423,80 @@ def check_manifest(doc: dict, agents: list[str], arms: list[str], model_sha: dic
         diff = sorted(k for k in set(pins) | set(doc["code"]) if pins.get(k) != doc["code"].get(k))
         raise SystemExit(f"Stage C: code sha256 differs from the manifest for {diff}")
     return lists
+
+
+def build_manifest(stage: str, agents: list[str], arms: list[str], deals: dict[str, list[int]],
+                   root: Path | None = None) -> dict:
+    """The Stage C launch manifest for --agents x --arms: each agent's model sha256 (its reevaluate.ROWS greedy row,
+    the path rust_shop_panel.stage_c_admission hashes, under `root`), the code pins and the ordered deal lists;
+    SystemExit on anything check_manifest refuses."""
+    from rust_shop_panel import agent_row
+    models = {}
+    for a in dict.fromkeys(agents):
+        path = Path(ROOT if root is None else root) / agent_row(a)[0]
+        if not path.is_file():
+            raise SystemExit(f"Stage C: {a}: model file {path} missing")
+        models[a] = hashlib.sha256(path.read_bytes()).hexdigest()
+    doc = {"tool": MANIFEST_TOOL, "stage": stage, "cells": [[a, m] for a in agents for m in arms],
+           "deals": {a: [int(x) for x in v] for a, v in deals.items()}, "models": models, "code": code_pins()}
+    check_manifest(doc, agents, arms, models)
+    return doc
+
+
+def write_manifest(path: str | Path, doc: dict) -> str:
+    """Write a new manifest file (an existing file is refused, never replaced) and return the sha256 of its bytes as
+    read back from disk."""
+    path = Path(path)
+    try:
+        with open(path, "x") as f:
+            f.write(json.dumps(doc, indent=2) + "\n")
+    except FileExistsError:
+        raise SystemExit(f"Stage C: {path} exists; a launch manifest is never replaced") from None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def parse_deals(specs: list[str]) -> list[int]:
+    """`LO-HI` (inclusive) and single deals, in the order given."""
+    out: list[int] = []
+    for s in specs:
+        lo, _, hi = s.partition("-")
+        lo_i, hi_i = int(lo), int(hi or lo)
+        if hi_i < lo_i:
+            raise SystemExit(f"Stage C: deal range {s} runs backwards")
+        out.extend(range(lo_i, hi_i + 1))
+    return out
+
+
+def read_deal_list(path: str | Path) -> dict[str, list[int]]:
+    """Lines `AGENT DEAL` (blank lines and `#` comments skipped), each agent's deals in file order."""
+    lists: dict[str, list[int]] = {}
+    for n, line in enumerate(Path(path).read_text().splitlines(), 1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) != 2:
+            raise SystemExit(f"Stage C: {path}:{n}: want 'AGENT DEAL', got {line!r}")
+        lists.setdefault(parts[0], []).append(int(parts[1]))
+    return lists
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description="shop26 Stage C: write the launch manifest (prereg section 6)")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    m = sub.add_parser("manifest", help="write the launch manifest and print its sha256")
+    m.add_argument("--stage", required=True, choices=sorted(STAGE_BLOCKS))
+    m.add_argument("--agents", nargs="+", required=True, help="reevaluate.ROWS agents, in launch order")
+    m.add_argument("--arms", nargs="+", required=True, help="Stage C arms (AO1C, AO1SC)")
+    g = m.add_mutually_exclusive_group(required=True)
+    g.add_argument("--deals", nargs="+", help="LO-HI or N, in order: the same list for every agent")
+    g.add_argument("--deal-list", help="per-agent lists: lines 'AGENT DEAL', in order")
+    m.add_argument("--out", required=True, help="the new manifest file (an existing file is refused)")
+    args = p.parse_args(argv)
+    deals = ({a: parse_deals(args.deals) for a in args.agents} if args.deals else read_deal_list(args.deal_list))
+    doc = build_manifest(args.stage, args.agents, args.arms, deals)
+    print(f"{write_manifest(args.out, doc)}  {args.out}")
+
+
+if __name__ == "__main__":
+    main()
