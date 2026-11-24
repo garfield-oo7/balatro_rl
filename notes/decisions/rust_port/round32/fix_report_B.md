@@ -14,6 +14,8 @@ captures in the build worktree.
 | `e8b33ad84` | B7, rules side (separate mask facts) |
 | `f7f8a97d9` | B6 (admissible first anchors, bounds, acceptance, statuses) |
 | `751a5efdb` | B8 (readouts, estimates, sensitivity, bootstrap) |
+| `aa87e4d71` | fix A's contract (`cb47e6a11` on `t3/round32-fix-a`); readouts and bootstrap follow the accepted prefix; unchecked weights withhold the gates |
+| `a07165db3` | tests: behavioural assertion first where a new name hid it |
 
 ## Items
 
@@ -41,23 +43,27 @@ It fails at `eabbfa947`.
 - **`action_facts(row, t, e, cards, firings)`** returns the plan 3.3 facts as separate fields:
   - legality from the type mask, the entity mask, and, for a targeted tuple, the resolver's independent check;
   - the table index;
-  - base-mask membership;
-  - network-mask membership, `"n/a"` at a kind b or c point where no network mask exists;
+  - membership in each mask layer: base, wrapper and network, with the network `"n/a"` at a kind b or c point,
+    where no network mask exists;
   - the scripted decision: RR78's firing, its step k and next step (`reroll`, `trade` or `stop:<reason>`), the
     firing's stop, and R's outcome and ineligible-pair counts by class. A kind c point is marked as the
     post-scripted exit.
 - **`classify` derives the class from those facts.** The classes are `engine_illegal`, `unknown`, `legal_absent`,
   `base_masked`, `wrapper_masked`, `rule_excluded`, `scripted` and `available`:
-  - `wrapper_masked` means base on and network off, as plan 3.3 defines it. A network-masked action is no longer
-    called rule-excluded.
+  - `wrapper_masked` means base on and network off, as plan 3.3 defines it, whether RunWrapper's mask or the
+    policy's took the action out (the facts say which). A network-masked action is no longer called rule-excluded.
   - `rule_excluded` is an alternative at a scripted point, with the reason in the facts.
   - `scripted` is the action the script took there.
 - **The tuple check runs even when the table holds the tuple.** A tuple the facts cannot resolve is `unknown`, never
   `available`. A missing entity mask is also `unknown` (on the smoke game 980607, every entity action in a table has
   its mask).
-- **The mask field names live in one accessor, `MASK_FIELDS`.** At `eabbfa947` the capture stores the plan's base
-  mask (`env.action_masks()`) as `wrapper_mask` and the network's mask as `net_mask`; its `base_mask` is table
-  membership only.
+- **The mask field names live in one accessor, `mask_layers`.** It reads fix A's `masks` = {base, wrapper,
+  network} (network `"not_applicable"` at kinds b and c) and its `scripted_exclusions`, or else the eabbfa947 keys
+  `base_mask` (the table prefix), `wrapper_mask` (RunWrapper's mask, None at kinds b and c) and `net_mask`.
+- **Kind b and c rows need fix A's capture.** On the eabbfa947 smoke captures every table action at a kind b or c
+  row classes `unknown` (110 and 22 in 980254, 93 and 18 in 980607), because those rows carry no wrapper layer.
+  Fix A's capture records it (`masks.wrapper`) there. The hand-made tests use fix A's documented row shape, and one
+  test pins that an eabbfa947-shaped kind b row stays `unknown`.
 - **Readouts include RR78 stops by reason and R's ineligible classes** (per evaluation; `r_pairs` holds scored pairs
   only, with status `fail` throughout the smoke).
 - **Tests:**
@@ -68,9 +74,9 @@ It fails at `eabbfa947`.
     table and available, and K6 selects it. The engine's `Game.check` accepts it, and stepping it makes that Ace
     `m_lucky`. A tuple of three cards is `engine_illegal` and the engine refuses it. With the target facts made
     unresolvable, the same tuple is still in the table but classed `unknown`.
-  - Two assertions in older tests change, both from this item. In `test_mask_classes_from_reads`, base off is now
-    `base_masked` and base on with network off is `wrapper_masked`. The hand-made row there gains the entity masks
-    for types 22 and 15. In `test_mask_classes_on_a_fixture_shop`, SWAP_R moves from `wrapper_masked` to `base_masked`.
+  - One assertion in an older test changes: in `test_mask_classes_from_reads`, base and wrapper on with the network
+    off is now `wrapper_masked` (it was `rule_excluded`). That row gains the `base_mask` real rows carry and the entity
+    masks for types 22 and 15.
 
 ### B6: admissible first decisions and coverage bounds
 - **Coalescing.** Rows with the same step, public-state hash and resolved action are one logical decision, and the
@@ -86,9 +92,13 @@ It fails at `eabbfa947`.
   counts in a lower bound only when a point certainly exists and every member of F reaches the loss. It counts in an
   upper bound when any member does. The horizon, all-later, recurrence, winner and W_1 bounds all use F. Recurrence
   counts candidates, so alternative rows for one offer are one point.
+- **Next blind.** `next_blind` reads fix A's checked `next_cell` when the row has it, else the blinds beaten and the
+  ante, as before.
 - **Acceptance.** `Acceptance` is the documented interface: accepted weights, blocked games with their weights and
-  labels, the census flag and k. `rule_acceptance(rule, per_field, labels)` builds it from the per-field results in
-  `round32_dispatch.prefix_weights`'s shape. Each rule reads only its own coverage fields (`RULE_FIELDS`):
+  labels, the census flag, k and the prefix deals. `rule_acceptance(rule, read_prefix(path)["fields"], labels)` builds
+  it from fix A's reader output (`round32_check.read_prefix`, keys as tuples; the older "copy:deal" strings are also
+  read). A plain weights map counts as unchecked and withholds every gate. Each rule reads only its own coverage
+  fields (`RULE_FIELDS`, including fix A's new `masks` and `values`):
   - its prefix is the shortest of those fields' prefixes;
   - its census misses are their union;
   - a blocked game keeps its design weight in the upper bounds.
@@ -102,7 +112,7 @@ It fails at `eabbfa947`.
 - **Published per row:** per-copy game counts, losses within the horizon by cell (lower and upper), blocked weight,
   unknown weight, the recurrence counts, and each game's first-anchor key (`[step, order, kind]` when settled), its
   possible first keys and F.
-- **Tests** (all fail at `eabbfa947`; the log is the last section):
+- **Tests** (all fail at `eabbfa947`; see "Tests" below):
   - `test_unknown_next_blind_is_bounded_by_the_terminal_cell_not_dropped` is the review's probe: the upper bound is
     now positive.
   - `test_empty_or_withheld_input_never_fails` covers the probe's empty input, which used to give `failed`.
@@ -122,10 +132,14 @@ It fails at `eabbfa947`.
   with no possible-only points.
 
 ### B8: Phase 1 readouts and estimates
-- **`readouts(games)`** reports three scopes, each with its own denominator:
-  - `sample`: the 1,500 games of the 500 deals (`in_500`), as rates per sample game;
-  - `census`: the Ante 8 Boss arrivals, as exact counts;
+- **`readouts(games, acceptance)`** reports three scopes, each with its own denominator:
+  - `sample`: every copy of the accepted complete-deal prefix (the 1,500 games at the full prefix), as rates per
+    sample game;
+  - `census`: the accepted Ante 8 Boss arrivals, as exact counts;
   - `all`: every game read.
+
+  The acceptance is `rule_acceptance("readouts", ...)`. Each scope reports how many games it left out. Without an
+  acceptance (a one-off read) the scopes follow the labels and are marked unchecked.
 
   Within each scope the groups are all, copy, won, and "lost at" or "cleared" for each named cell (A5 Big and Boss,
   A6 Big and Boss, A7 Big and Boss, A8 Boss). Each group gives its game count and, by next-blind ante, each metric's
@@ -149,35 +163,61 @@ It fails at `eabbfa947`.
   over all later cells, lower and upper) in three forms:
   - at the design weights;
   - at the ratio-calibrated weights (2,659 / 1,314 = 2.0236 at the full prefix; `ratio_weights`);
-  - as a deal-cluster bootstrap interval (2,000 draws, `numpy` generator seeded 32, 2.5 and 97.5 percentiles).
+  - as a deal-cluster bootstrap interval (2,000 draws, `numpy` generator seeded 32, 2.5 and 97.5 percentiles) over
+    the accepted prefix deals.
+
+  On the smoke games every estimate equals the matching `phase1_table` E_max (156 cells, 0 mismatches).
 
   It also reports K11's voucher-list share: K11 against `K11_any`, a readout-only rule that is not in `RULES`. A
   withheld gate is reported as withheld, not estimated. No Phase 2 estimator was built.
-- **Tests:** `test_readouts_scopes_groups_and_executed_reroll_spending` and
-  `test_phase1_estimates_ratio_sensitivity_bootstrap_and_k11_share` (both fail at `eabbfa947`).
+- **Tests:** `test_readouts_scopes_groups_and_executed_reroll_spending`,
+  `test_phase1_estimates_ratio_sensitivity_bootstrap_and_k11_share`, `test_scopes_follow_the_accepted_prefix_and_census`,
+  `test_plain_weights_are_unchecked_and_census_deals_stay_fixed` and `test_next_blind_prefers_the_checked_next_cell`
+  (all fail at `eabbfa947`).
 
 ## Tests
 
-At the final code (`751a5efdb`), `tests/test_round32_rules.py`, `tests/test_round32.py`,
-`tests/test_round32_dispatch.py` and `tests/test_ao_rule.py`: **123 passed, 2 skipped, 0 failed** (16 s).
+At the final code (`a07165db3`), `tests/test_round32_rules.py`, `tests/test_round32.py`,
+`tests/test_round32_dispatch.py` and `tests/test_ao_rule.py`: **126 passed, 2 skipped, 0 failed** (16 s).
 - The skips are `test_round32_dispatch.py:125` and `:142`. They need the shop13c finals in `runs/`, which this
   worktree does not carry. Those tests are fix A's file and are unchanged here.
 - `test_round32.py::test_rules_read_the_captured_fixture_game` runs the rule module on the captured fixture game and
   passes.
 - `test_conversion_table_reproduces_phase0_d2_from_the_archive` ran against the archive.
-- Red-first evidence: `tests/test_round32_rules.py` at the final head, run against the `eabbfa947` rules module,
-  fails 17 tests (every new or changed B6, B7, B8 and Death test). The 3 A1 tests pass there, as stated above.
+- **Red-first evidence.** `tests/test_round32_rules.py` at the final head, run against the `eabbfa947` rules module,
+  gives 19 failed and 44 passed. The 3 A1 tests pass there, as stated above.
+  - **Behavioural failures (10):**
+    - `test_walk_unknown_state_supersedes`: row 2 was possible-only.
+    - `test_exposure_bounds_appearance_status_and_w1`: W_1 was one number.
+    - `test_status_rules`: the roster-excluded row passed the gate.
+    - `test_mask_classes_from_reads`: `rule_excluded` where plan 3.3 says `wrapper_masked`.
+    - `test_death_allows_a_receiver_of_the_preferred_rank`: [K, K] was unavailable.
+    - `test_unknown_next_blind_is_bounded_by_the_terminal_cell_not_dropped`: the upper bound was 0.
+    - `test_empty_or_withheld_input_never_fails`: the empty input gave `failed`.
+    - `test_first_anchors_are_a_set_not_an_interval`: the interval counted the A6 Big loss, 0.0037.
+    - `test_alternatives_for_one_offer_are_not_recurrence_and_duplicates_coalesce`: possible recurrence was 1.
+    - `test_plain_weights_are_unchecked_and_census_deals_stay_fixed`: one unchecked game gave `failed`.
+  - **Failures on a name that did not exist at `eabbfa947` (9):** `action_facts`, `Acceptance`, `RULE_FIELDS`,
+    `Walk.candidates`, the readout scopes and `next_cell`. Their behaviour has no older counterpart.
+- **Integration with fix A** (`origin/t3/round32-fix-a` at `5315cfbbf`):
+  - `git merge-tree` merges this branch into fix A's with no conflict.
+  - In a scratch tree with fix A's scripts and tests and this rules module, fix A's
+    `test_rules_read_the_captured_fixture_game` passes on fix A's capture rows.
+  - 21 of fix A's coverage tests fail in that scratch tree. Neither `round32_check.py` nor `round32_capture.py`
+    imports the rules module, so these are fix A's own, and are reported to the coordinator, not fixed here.
 
 ## Open points
 
-1. **Wiring the mask fields.** `MASK_FIELDS` in `round32_rules.py` maps the plan's base mask to the row field
-   `wrapper_mask` and the network mask to `net_mask`, the names at `eabbfa947`. If fix A renames them, or records the
-   base mask at kind c, update that one map.
-2. **Wiring the acceptance reader.** The rules take an `Acceptance` per rule. `rule_acceptance` builds it from
-   per-field results in the `prefix_weights` shape (`census_complete`, `census_missing`, `k`, `weights` keyed
-   "copy:deal") and the `sample.tsv` labels. If fix A's reader returns a different shape, an adapter goes there.
-   `RULE_FIELDS` uses the field names of `round32_check.COVERAGE_FIELDS` at `eabbfa947`; any field fix A adds (for
-   example per-field cash, slot or mask validity) needs mapping to the rules that read it.
+1. **The wiring for Phase 1.** Read `round32_check.read_prefix(OUT/prefix.json)["fields"]`, then build each rule's
+   acceptance with `rule_acceptance(rule, fields, labels)`, and the readouts' with `rule_acceptance("readouts", ...)`.
+   Load the accepted games with `round32_check.accepted_games(OUT)` and `load_game(line, capture_dir, label)`. Pass
+   them to `phase1_table`, `phase1_estimates` and `readouts`. That driver is not written; it needs fix A's reader
+   merged first.
+2. **Fix A's `blocked` games beyond the prefix are not added.** Fix A's prefix file lists, per field, the accepted
+   games failing it at their full-design weight (1 or 2). A failing non-arrival ends the prefix at its deal, so it is
+   never among the 1,000 / k games. Adding it at weight 2 would count its deal twice beside the 1,000 / k weights. The
+   rules therefore add blocked census arrivals only (weight 1, from `census_missing`). A council should confirm this
+   reading of plan 3.1 and 5(c).
 3. **What the bootstrap resamples.** It resamples the accepted prefix deals with all their copies. Deals outside the
    500 hold only census arrivals, carry no sampling error, and stay fixed. The literal alternative resamples every
    deal; a council should confirm which one.
@@ -201,6 +241,12 @@ At the final code (`751a5efdb`), `tests/test_round32_rules.py`, `tests/test_roun
    ranked cards. The review asked only to remove the same-rank ban.
 10. **Coalescing key.** Duplicates are matched by (step, public-state hash, resolved action). A row without
     `public_sha256` is never coalesced.
-11. **`test_round32.py` call shape.** It calls `phase1_table(games, {key: weight}, conv)` and fix A also edits that
-    file, so the dict form is kept: it reads as `Acceptance.complete`. The coordinator may migrate the call when
-    merging.
+11. **`test_round32.py` call shape.** It calls `phase1_table(games, {key: weight}, conv)` and `readouts(games)`, and
+    fix A also edits that file, so both forms are kept. A plain weights map reads as unchecked input: exposure is
+    reported and every gate is withheld, so one unchecked game can no longer give `failed`. The coordinator may
+    migrate the calls when merging.
+12. **Fix A's coverage tests in the merged tree.** In a scratch tree built from fix A's scripts and tests, 21 of fix
+    A's coverage tests fail: `test_coverage_catches_each_planted_defect` (15 cases),
+    `test_malformed_or_missing_capture_data_is_a_coverage_failure_not_a_crash` (5) and
+    `test_an_unreadable_capture_fails_every_coverage_field`. Neither the checker nor the capture imports the rules
+    module. Fix A should confirm that these pass on its own branch.
