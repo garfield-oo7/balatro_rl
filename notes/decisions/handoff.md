@@ -1,4 +1,21 @@
-# Handoff (updated 24 Nov 2026 about 11:15 SGT, by the Round 31 close-out thread; Round 31 CLOSED; Round 32 lever chosen)
+# Handoff (updated 24 Nov 2026 by the Round 32 thread; plan v4 FROZEN; Phase 1 build running)
+
+## Current: Round 32 (shop-records facts pass): plan FROZEN; Phase 1 build delegated
+- **Pre-registration:** `rust_port/round32_plan.md` v4 FROZEN (sha256 3945a7c15515f20f...; council r1-r3 notes
+  `advisor/round32_plan_{sol,opus}_r{1,2,3}.md`; after r3 every remaining blocking seat text applied verbatim, none
+  conflicting). Lever text `rust_port/round32/lever_decision.md`. Campaign log rows 24 Nov (start ... freeze, launch).
+- **Phase 0 facts:** `round32/facts/phase0_{code,data}.md`, `phase0_joins.py/.out`, probes (`ao_bare`, `r_bare`,
+  `r_seed`, `board_full`, `rr_intermediate`). Lists: `round32/lists/sample.tsv` (1,655 games), `identity30.tsv`,
+  `rr78_replay20.tsv`.
+- **Running:** the Phase 1 build child (T3 delegated task "Round 32 Phase 1 build", Opus 5.5 high, own worktree,
+  branch `t3/round32-build` from round32 fce05df88; brief `round32/build_brief.md`). Its completion wakes the Round 32
+  thread. Nothing runs on either machine. No heartbeat yet (arm one before the first long unit).
+- **Next:** read the build report and diff; fresh Sol code review (rounds until PASS); merge into round32; minimum
+  tests; identity batch (Linux on/off 30 pairs, then the Mac); reprice; Phase 1 on the Mac (idle, AC; mac-claim row;
+  coordinate with shop26 Stage C); Phase 1 gates and roster; Phase 2 build and review; Phase 2.
+- **Open owner decisions:** none for Round 32. (The Round 31 removal list stays with the Round 31 close-out thread.)
+
+# (earlier header) Handoff (updated 24 Nov 2026 about 11:15 SGT, by the Round 31 close-out thread; Round 31 CLOSED; Round 32 lever chosen)
 
 ## Current: Round 32 (shop-records facts pass): lever chosen by the council; next is pick-up and the pre-registration (protocol steps 1-2)
 - **Lever:** `rust_port/round32/lever_decision.md` (read first; it holds the agreed 12-item text). A spent-deal facts
