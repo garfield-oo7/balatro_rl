@@ -53,7 +53,7 @@ def bound_updates(zip_path) -> dict:
             raise SystemExit(f"{z}: the sidecar lists no finished update")
         last_n, last_ts = (int(x) for x in side["updates"][-1][:2])
         if (int(side["num_timesteps"]) != ts or int(side["anchor"]) != anchor or last_n != n_up
-                or (last_ts - anchor) % rollout or not 0 <= ts - last_ts < rollout):
+                or (last_ts - anchor) % rollout or not 0 < ts - last_ts <= rollout):
             raise SystemExit(f"{z}: sidecar {side['num_timesteps']}/{side['anchor']}/{side['updates'][-1][:2]} does not "
                              f"bind the zip (num_timesteps {ts}, n_updates {n_up}, anchor {anchor}, rollout {rollout})")
         done, source = (last_ts - anchor) // rollout, "sidecar"

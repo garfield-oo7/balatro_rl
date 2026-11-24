@@ -326,10 +326,13 @@ def test_checkpoint_bound_to_its_sidecar(tmp_path):
     run = tmp_path / "run"
     (run / "ckpt").mkdir(parents=True)
     (run / "manifest.json").write_text(json.dumps({"milestone_anchor": 0, "args": {"n_steps": 8, "n_envs": 1}}))
-    model.learn(32, callback=tp.milestone_callback(run / "ckpt", 0, every=20))
+    model.learn(32, callback=[tp.milestone_callback(run / "ckpt", 0, every=20),
+                              tp.milestone_callback(run / "ckpt", 0, every=16)])
     model.save(str(run / "final"))
     b = pr.bound_updates(run / "ckpt/ppo_20_steps.zip")       # saved 4 steps into rollout 3: after update 2
     assert (b["completed_updates"], b["num_timesteps"], b["source"]) == (2, 20, "sidecar")
+    b = pr.bound_updates(run / "ckpt/ppo_16_steps.zip")       # saved on rollout 2's last step: after update 1
+    assert (b["completed_updates"], b["num_timesteps"]) == (1, 16)
     assert pr.bound_updates(run / "final.zip")["completed_updates"] == 4
     (run / "shop_teacher.jsonl").write_text(json.dumps({"update": 2, "num_timesteps": 24}) + "\n")
     with pytest.raises(SystemExit, match="shop_teacher.jsonl"):
