@@ -1253,3 +1253,192 @@ def test_phase1_table_runs_the_coverage_test_on_the_archive_prefix():
     assert t["K1"]["windows"][0]["status"] == "failed"     # K1 reads no pack field: nothing blocked
     assert acc.ledger and t["K3"]["coverage_ledger"] == [{"copy": 2, "deal": 2, "design_weight": 2.0,
                                                           "fields": ["packs"], "end_cell": "A6_Big", "won": "0"}]
+
+
+# ------------------------------------------------------------------------------------------------ code review r3
+# Acceptance tests written before the r3 fixes (round32/test_brief_r3.md): each fails at add9def31 for the defect the
+# review names. The fix may not edit these assertions.
+def _share_mid(games, keys):
+    """K11's list share in the mid window over these games, each weighed equally (the 500-deal prefix in deal order)."""
+    labels = {k: {"a8_boss_arrival": "0", "in_500": "1", "hash_rank": str(k[1])} for k in keys}
+    acc = R.Acceptance({k: 1000.0 / len(keys) for k in keys}, {}, True, len(keys), labels,
+                       prefix_deals=tuple(sorted({d for _, d in keys})))
+    return R.phase1_estimates(games, acc, conv_all(), labels)["k11_list_share"]["mid"]["emax_horizon"]
+
+
+def _zero(bucket: dict) -> bool:
+    return bucket["lower"] == 0 and bucket["upper"] == 0
+
+
+@pytest.mark.parametrize("case", ["shared_anchor_owner", "unknown_key_is_unresolved"])
+def test_k11_share_attributes_only_feasible_voucher_at_shared_anchor(monkeypatch, case):
+    """Code review r3 item 9 (B6, A2 item 6), the attribution half. Row 4 is a feasible first row in the walk, but
+    only the candidate that can own it in the row matching may be first there; a candidate that merely mentions a
+    feasible row is not attributed. A first voucher whose key is unknown is unresolved, never `other`."""
+    on_list = _voucher_game(2, ["v_grabber"])                          # control: a known L_V voucher, share 1
+    sh = _share_mid([on_list], [(1, 2)])
+    assert sh["lower"] == sh["upper"] == pytest.approx(1.0)
+    if case == "shared_anchor_owner":
+        w = R.Walk((9, 17), [R.Candidate((1, 5), True, 10), R.Candidate((2, 4), True, 20),
+                             R.Candidate((4,), False, 30)], {i: (9 + i, 9 + i) for i in [1, 2, 4, 5]})
+        assert w.first_rows == [1, 2, 4]
+        assert R._feasible_first(w.candidates, w.candidates[1], 4)                   # noqa: SLF001
+        assert not R._feasible_first(w.candidates, w.candidates[2], 4)               # noqa: SLF001
+        g = {"records": {"decisions": [{"shelf": [{"sort_id": 10, "key": "v_grabber"},
+                                                  {"sort_id": 20, "key": "v_seed_money"},
+                                                  {"sort_id": 30, "key": "v_blank"}]}]}}
+        monkeypatch.setattr(R, "walk", lambda *a, **k: w)
+        keys = R._first_voucher_keys(g, "mid")                                       # noqa: SLF001
+        assert keys == {"v_grabber", "v_seed_money"}, \
+            "item 9: a candidate that cannot be first at the shared row (v_blank) is attributed exposure"
+    else:
+        nokey = _voucher_game(3, ["v_grabber"])
+        for o in nokey["records"]["decisions"][0]["shelf"] + nokey["records"]["offers"]:
+            o["key"] = None                                            # the voucher at the first anchor is unknown
+        ex = _share_mid([nokey], [(1, 3)])["exposure"]
+        assert _zero(ex["other"]) and ex["unresolved"]["upper"] > 0, \
+            "item 9: exposure of a first voucher with an unknown key falls into `other`, not the unresolved bound"
+
+
+@pytest.mark.parametrize("case", ["illegal_first_slot_select", "illegal_first_slot_share", "unknown_legality_bound"])
+def test_k11_unrestricted_skips_illegal_first_slot_and_bounds_unknown(monkeypatch, case):
+    """Code review r3 item 9 (B6, A2 item 6), the selection half. The unrestricted voucher walk applies legality before
+    it picks the first eligible displayed slot: an illegal earlier voucher never hides a later legal one. A
+    higher-priority voucher whose legality is unknown leaves the selected voucher unresolved, so its exposure is
+    bounded, not attributed to the list."""
+    if case == "illegal_first_slot_select":
+        rule_row = {"shelf": [{"area": "shop_vouchers", "slot": 0, "key": "v_seed_money", "sort_id": 1, "cost": 10},
+                              {"area": "shop_vouchers", "slot": 1, "key": "v_grabber", "sort_id": 2, "cost": 10}],
+                    "phase": "shop", "dollars": 40, "consumables_held": 0, "consumable_slots": 2,
+                    "targeting": {"type_mask": "1" * 24, "entity_masks": {str(rc.REDEEM): "01"}}}
+        assert R.entity_legal(rule_row, rc.REDEEM, 0) is False and R.entity_legal(rule_row, rc.REDEEM, 1) is True
+        ev = R._purchase(R.K11_ANY, rule_row, {}, {})                                # noqa: SLF001
+        assert (ev.offer, ev.legal) == (2, True), \
+            "item 9: the unrestricted voucher walk selects an illegal first slot instead of the first legal one"
+    elif case == "illegal_first_slot_share":
+        g = _voucher_game(4, ["v_grabber", "v_hieroglyph"])           # L_V at slot 0 (illegal), off-list at slot 1
+        r0 = g["records"]["decisions"][0]
+        r0["targeting"] = {**r0["targeting"],
+                           "entity_masks": {**r0["targeting"]["entity_masks"], str(rc.REDEEM): "01"}}
+        ex = _share_mid([g], [(1, 4)])["exposure"]
+        assert _zero(ex["list"]) and ex["other"]["lower"] > 0, \
+            "item 9: an illegal L_V voucher in slot 0 takes or suppresses the exposure of the legal off-list voucher"
+    else:
+        g = _voucher_game(5, ["v_grabber", "v_hieroglyph"])
+        first_sid = g["records"]["decisions"][0]["shelf"][0]["sort_id"]
+        real = R.entity_legal
+        monkeypatch.setattr(R, "entity_legal", lambda row_, t, e: None if (t, e) == (rc.REDEEM, 0) and any(
+            o["sort_id"] == first_sid for o in row_.get("shelf") or []) else real(row_, t, e))
+        ex = _share_mid([g], [(1, 5)])["exposure"]
+        assert _zero(ex["list"]) and ex["unresolved"]["upper"] > 0, \
+            "item 9: a slot-0 L_V voucher of unknown legality is attributed to the list instead of bounding the share"
+
+
+@pytest.mark.parametrize("form", ["recorded_decision", "firing_records"])
+def test_rr78_stop_does_not_claim_following_ao_swap(form):
+    """Code review r3 item 10 (B7). At a kind b row where RR78 stopped (`stop:floor`), the next resolved action is AO's
+    joker swap. RR78's decision there is the stop: the swap is AO's and is never reported as taken by the script keyed
+    to RR78. The control row (RR78 rerolls) keeps its `taken`."""
+    key = "1:1:9:40"
+    table = [[5, None, None], [rc.SWAP_L, 1, None], [6, None, None]]
+    firing = {"key": key, "stop": "floor", "evals": [
+        {"k": 0, "next": "reroll", "outcome": "no_pass", "eval": {}},
+        {"k": 1, "next": "stop:floor", "outcome": "no_offer", "eval": {}}]}
+
+    def b_row(nxt, resolved, k=1):
+        if form == "recorded_decision":
+            se = {"rule": "RR78", "firing": key, "k": k, "outcome": "no_offer", "next": nxt, "inel": {}}
+            return row(kind="b", table=table, masks={"base": "111", "wrapper": "111", "network": "not_applicable"},
+                       scripted_exclusions=se, resolved=resolved)
+        return row(kind="b", table=table, base_mask="111", wrapper_mask=None, net_mask=None, rr_firing=key, rr_k=k,
+                   rr_next=nxt, resolved=resolved)
+    fir = {key: firing} if form == "firing_records" else None
+    rr = {"index": 0, "type": rc.REROLL, "rule": "RR", "entity_sid": None, "card_sids": None}
+    ctl = b_row("reroll", rr, k=0)
+    assert R.action_facts(ctl, rc.REROLL, firings=fir)["scripted_decision"] == "taken"         # control
+    ao = {"index": 1, "type": rc.SWAP_L, "rule": "AO", "entity_sid": None, "card_sids": None}
+    b = b_row("stop:floor", ao)
+    assert R.action_facts(b, rc.REROLL, firings=fir)["scripted_decision"] == "excluded"        # RR78 stopped
+    got = R.action_facts(b, rc.SWAP_L, 1, firings=fir)["scripted_decision"]
+    assert got != "taken", "item 10: RR78's stop row reports the following AO swap as taken by RR78"
+    probe = {"kind": "b", "scripted_exclusions": {"next": "stop:floor"},
+             "resolved": {"type": rc.SWAP_L, "index": 0, "rule": "AO"}}
+    assert R.scripted_decision(probe, R.scripted_context(probe, None), rc.SWAP_L, 1, None, 0) != "taken", \
+        "item 10 (Sol's probe): RR78's stop row reports the following AO swap as taken"
+
+
+def _rr_exit(best_mean=1.23456789):
+    """One RR78 firing whose first evaluation the archive summarizes (replacement_rule.py `evaluate`: the best pair's
+    indices, sort IDs, keys, cost, sale value, a, means rounded to 6 places, r, lb and wins), with its two scored pair
+    rows as the capture records them (R_PAIR_FIELDS). Returns (decision row, firing, pairs)."""
+    key = "1:1:6:10"
+    best = {"firing": key, "k": 0, "i": 1, "slot": 0, "sell_key": "j_joker", "sell_sid": 501, "buy_key": "j_blueprint",
+            "buy_sid": 601, "cost": 10, "sell_value": 3, "a": 33, "status": "pass", "mean_old": 1.0000004,
+            "mean_new": best_mean, "wins": 70, "r": 0.2345678, "lb": 0.01, "passes": True}
+    other = {"firing": key, "k": 0, "i": 0, "slot": 1, "sell_key": "j_greedy_joker", "sell_sid": 500,
+             "buy_key": "j_egg", "buy_sid": 602, "cost": 4, "sell_value": 2, "a": 39, "status": "fail",
+             "mean_old": 1.0000004, "mean_new": 0.9, "wins": 30, "r": -0.1, "lb": -0.2, "passes": False}
+    ev = {"pairs_legal": 2, "passing": 1, "best_passes": 1, "sell_key": "j_joker", "sell_index": 1, "sell_sid": 501,
+          "buy_key": "j_blueprint", "buy_slot": 0, "buy_sid": 601, "cost": 10, "sell_value": 3, "a": 33,
+          "mean_old": round(1.0000004, 6), "mean_new": round(best_mean, 6), "r": 0.2345678, "lb": 0.01, "wins": 70}
+    firing = {"key": key, "stop": "swap", "evals": [
+        {"k": 0, "next": "trade", "outcome": "swap", "decision_row": 0, "pairs": 2, "eval": ev}]}
+    return row(row=0, step=10, ante=6, blinds_beaten=15, rr_firing=key), firing, [other, best]
+
+
+def _set(p: dict, **kw) -> None:
+    p.update(kw)
+
+
+R_EXIT_EDITS = {                                                   # each edits the captured pairs only
+    "r": lambda ps: _set(ps[1], r=9e9),
+    "lb": lambda ps: _set(ps[1], lb=0.5),
+    "mean_new": lambda ps: _set(ps[1], mean_new=1.2355),          # beyond the archive's 6-place rounding
+    "mean_old": lambda ps: _set(ps[1], mean_old=1.01),
+    "wins": lambda ps: _set(ps[1], wins=71),
+    "cost": lambda ps: _set(ps[1], cost=11),
+    "a": lambda ps: _set(ps[1], a=32),
+    "sell_value": lambda ps: _set(ps[1], sell_value=4),
+    "same_key_other_slot": lambda ps: _set(ps[1], i=2, slot=1, sell_sid=502, buy_sid=603),
+    "nonfinite_other_pair": lambda ps: _set(ps[0], mean_new=float("nan")),
+    "status_without_passes": lambda ps: _set(ps[0], status="pass"),
+}
+
+
+@pytest.mark.parametrize("edit", list(R_EXIT_EDITS))
+def test_r_exit_reconciles_best_pair_identity_and_archived_statistics(edit):
+    """Code review r3 item 11 (B8). R's published best pair is reconciled to the archived evaluation: the sell and buy
+    indices and sort IDs, and every best-pair scalar the rr_log reports (means at its 6-place rounding). Every pair that
+    takes part in choosing the best has finite statistics and a status consistent with `passes`. An exit whose
+    best-pair evidence disagrees is unreconciled and its R readout withheld. Two copies of the same joker keys at
+    another slot are not the archived pair."""
+    r0, firing, pairs = _rr_exit()
+    lab = {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": "0"}
+    _, exits = R.game_readout(rgame(1, 1, lab, [r0], firings=[firing], pairs=pairs))
+    assert exits[0]["reconciled"], exits[0]["mismatch"]               # control (the means differ past 6 places)
+    R_EXIT_EDITS[edit](pairs)
+    obs, exits = R.game_readout(rgame(1, 1, lab, [r0], firings=[firing], pairs=pairs))
+    o = {m for _, m, _ in obs}
+    assert not exits[0]["reconciled"], f"item 11: a captured best pair with a changed {edit} reconciles"
+    assert "r:exits_unreconciled" in o and not any(m.startswith("r:outcome:") for m in o)
+
+
+def test_readout_scope_carries_sample_partial_and_omitted_counts():
+    """Code review r3 should-fix (Fix D interpretations 9-13): the sample scope says when it is a shorter prefix than
+    the 500 deals (`partial`) and how many of the sampled games it leaves out (`omitted`: games of the 500 deals not
+    in the scope), so a shorter prefix is visible from the readout alone. At the full prefix it is not partial."""
+    lab = lambda d: {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": "0",  # noqa: E731
+                     "hash_rank": str(d)}
+    keys = [(1, 1), (2, 1), (1, 2), (1, 3)]
+    labels = {k: lab(k[1]) for k in keys}
+    games = [rgame(c, d, labels[(c, d)], [row(row=0, ante=6, blinds_beaten=15)]) for c, d in keys]
+    for g in games:
+        g["coverage"] = dict(ALL_PASS)
+    short = R.Acceptance({k: 1.0 for k in keys[:3]}, {}, True, 2, labels, prefix_deals=(1, 2))
+    s = R.readouts(games, short)["sample"]
+    assert s["games"] == 3 and s["deals"] == 2
+    assert s.get("partial") is True and s.get("omitted") == 1, \
+        "should-fix: the sample readout scope does not carry its partial flag and omitted-game count"
+    full = R.Acceptance({k: 1.0 for k in keys}, {}, True, 500, labels, prefix_deals=tuple(range(1, 501)))
+    s = R.readouts(games, full)["sample"]
+    assert s.get("partial") is False and s.get("omitted") == 0
