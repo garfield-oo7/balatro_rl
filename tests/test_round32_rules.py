@@ -49,7 +49,7 @@ def bits(n: int, on=None) -> str:
 
 def row(**kw) -> dict:
     base = {"row": 0, "kind": "a", "phase": "shop", "visit": 1, "step": 10, "order": 0, "ante": 5, "blinds_beaten": 12,
-            "dollars": 30, "consumables_held": 0, "consumable_slots": 2, "jokers_held": 5, "joker_slots": 5,
+            "dollars": 30, "interest_now": 0, "consumables_held": 0, "consumable_slots": 2, "jokers_held": 5, "joker_slots": 5,
             "reroll_cost": 5, "free_rerolls": 0, "shelf": [], "pack": None, "table": [], "wrapper_mask": None,
             "net_mask": None, "resolved": {"type": 6, "rule": "", "entity_sid": None, "card_sids": None},
             "targeting": {"type_mask": bits(23), "entity_masks": {str(t): bits(8) for t in (8, 9, 11, 12, 13, 14)},
@@ -708,3 +708,78 @@ def test_rule_acceptance_takes_the_shortest_prefix_of_the_rule_fields():
     bad = {"census_complete": False, "census_missing": [[1, 1]], "k": None, "weights": None}
     k12 = R.rule_acceptance("K12", per | {"offer_ids": bad}, labels)
     assert k12.withheld() == "census incomplete" and k12.blocked == {(1, 1): (1.0, labels[(1, 1)])}
+
+
+# ------------------------------------------------------------------------------------------------ fix B: B8 readouts
+def rgame(copy_, deal, label, rows, executed=(), cashouts=(), firings=(), pairs=(), offers=()):
+    return {"copy": copy_, "deal": deal, "label": label, "states": {r["row"]: shop_state() for r in rows},
+            "records": {"decisions": rows, "offers": list(offers), "shelves": [], "executed": list(executed),
+                        "cashouts": list(cashouts), "rr_firings": list(firings), "r_pairs": list(pairs)}}
+
+
+def test_readouts_scopes_groups_and_executed_reroll_spending():
+    """Review r1 B8: the 1,500-game sample as rates per sample game and the census as exact counts, by copy, ante
+    and named-cell comparison group; reroll spending once per executed reroll step (an exit proposal and the kind b
+    row before RR78's next step are two rows, one reroll); accrued interest counted, "unavailable" never summed; RR78
+    stops, R's ineligible classes and the per-exit best pair."""
+    rr = {"index": 0, "type": 5, "rule": "RR", "entity_sid": None, "card_sids": None}
+    a = row(row=0, step=10, ante=6, blinds_beaten=15, dollars=40, reroll_cost=5, interest_next_cashout=5,
+            resolved=rr, proposal={"type": 6}, rr_firing="1:1:6:10")
+    b = row(row=1, kind="b", step=10, order=1, ante=6, blinds_beaten=15, dollars=40, reroll_cost=5,
+            interest_next_cashout="unavailable", resolved=rr, rr_firing="1:1:6:10", rr_k=1)
+    firing = {"key": "1:1:6:10", "stop": "floor", "spend": 5, "evals": [
+        {"k": 0, "next": "reroll", "outcome": "no_pass", "decision_row": 0,
+         "eval": {"pairs_legal": 3, "passing": 0, "best_passes": 1, "inel_class": 2, "inel_stone": 0}}]}
+    pairs = [{"firing": "1:1:6:10", "k": 0, "sell_key": "j_a", "buy_key": "j_b", "cost": 4, "r": 0.1, "lb": -1,
+              "passes": False, "status": "fail"},
+             {"firing": "1:1:6:10", "k": 0, "sell_key": "j_c", "buy_key": "j_d", "cost": 5, "r": 0.3, "lb": -2,
+              "passes": False, "status": "fail"}]
+    lost = {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": "0"}
+    g1 = rgame(1, 1, lost, [a, b], executed=[{"step": 10, "type": 5, "rule": "RR"}],
+               cashouts=[{"step": 4, "interest": 3}], firings=[firing], pairs=pairs)
+    win = {"won": "1", "end_cell": "A8_Boss", "in_500": "0", "a8_boss_arrival": "1"}
+    g2 = rgame(2, 2, win, [row(row=0, step=3, ante=8, blinds_beaten=21, dollars=30, interest_next_cashout=4)])
+    out = R.readouts([g1, g2])
+    assert (out["all"]["games"], out["sample"]["games"], out["census"]["games"]) == (2, 1, 1)
+    s6 = out["sample"]["groups"]["all"]["by_ante"]["6"]
+    assert s6["reroll:rr78:n"]["total"] == 1 and s6["reroll:rr78:spend"]["total"] == 5      # one executed reroll
+    assert s6["rr78:stop:floor"]["total"] == 1 and s6["r:inel_class"]["total"] == 2
+    assert s6["cash:a:interest_next_cashout"]["total"] == 5 and s6["cash:b:interest_next_cashout_unavailable"]["total"] == 1
+    assert out["sample"]["groups"]["all"]["by_ante"]["6"]["interest_accrued:dollars"]["total"] == 3
+    assert set(out["sample"]["groups"]) == {"all", "copy:1", "lost:A6_Big", "cleared:A5_Big", "cleared:A5_Boss"}
+    cen = out["census"]["groups"]
+    assert cen["won"]["games"] == cen["cleared:A8_Boss"]["games"] == cen["cleared:A7_Boss"]["games"] == 1
+    assert cen["all"]["by_ante"]["8"]["cash:a:dollars"] == {"total": 30.0, "per_game": 30.0}
+    ex = out["r_exits"]
+    assert len(ex) == 1 and ex[0]["best_pair"]["buy_key"] == "j_d" and ex[0]["pairs_legal"] == 3
+
+
+def test_phase1_estimates_ratio_sensitivity_bootstrap_and_k11_share():
+    """Review r1 B8: E_max at the design weights, the 2.0236 ratio sensitivity (2,659 / 1,314 at the full prefix),
+    the deal-cluster bootstrap (2,000 draws, seed 32, reproducible), K11's voucher-list share as a readout (never a
+    rule), and a withheld gate reported, not estimated."""
+    labels = {(1, d): {"a8_boss_arrival": "1" if d < 341 else "0"} for d in range(341 + 1314)}
+    acc = R.Acceptance({k: 1.0 if d < 341 else 2.0 for k in labels for d in [k[1]]}, {}, True, 500)
+    w = R.ratio_weights(acc, labels)
+    assert w[(1, 0)] == 1.0 and w[(1, 400)] == pytest.approx(2659 / 1314) == pytest.approx(2.0236, abs=1e-4)
+    conv = conv_all()
+    v = offer("shop_vouchers", 0, "v_grabber", "Voucher", 5)
+    games = []
+    for d in range(12):
+        for c in (1, 2, 3):
+            vv = dict(v, sort_id=v["sort_id"] + 10 * d + c)
+            rows = [row(row=0, step=10, blinds_beaten=15, ante=6, dollars=40, shelf=[vv])]
+            games.append(game(rows, [{"sort_id": vv["sort_id"], "fate": "left_at_exit"}], end_cell="A6_Big",
+                              copy_=c, deal=d))
+    labs = {(g["copy"], g["deal"]): {"a8_boss_arrival": "0", "in_500": "1"} for g in games}
+    acc = R.Acceptance({k: 2.0 for k in labs}, {}, True, 12)
+    e1 = R.phase1_estimates(games, acc, conv, labs)
+    e2 = R.phase1_estimates(games, acc, conv, labs)
+    k11 = e1["K11"]["mid"]["emax_horizon"]["lower"]
+    assert k11["estimate"] == pytest.approx(36 * 2 * 100 / 3000 * conv["A6_Big"]["conversion"])
+    assert k11["interval"] == [pytest.approx(k11["estimate"])] * 2 and e1 == e2       # identical deals: no spread
+    assert e1["draws"] == 2000 and e1["seed"] == 32
+    assert e1["k11_list_share"]["mid"]["emax_horizon:lower"]["ratio"] == pytest.approx(1.0)
+    assert R.K11_ANY not in R.RULES and len(R.RULES) == 13
+    held = R.phase1_estimates([], R.Acceptance({}, {}, False, None), conv, {})
+    assert held["K1"] == {"withheld": "census incomplete"} and held["k11_list_share"] == {}

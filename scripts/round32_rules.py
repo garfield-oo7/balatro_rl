@@ -14,7 +14,9 @@ only by the qualifying walk, never by a trigger. Nothing here plays, simulates o
   recurrence, the winner ledger and W_1 (the roster test), the early rows and the statuses (`phase1_table`).
 - **Mask facts (3.3):** `action_facts(row, type, entity, cards)` (legality, table, base and network
   membership, the scripted decision, each separately) and `mask_class`, derived from them.
-- **Readouts (3.4):** `readouts(games)`.
+- **Readouts (3.4):** `readouts(games)` by scope (the 1,500-game sample as rates, the Ante 8 Boss census as exact
+  counts), copy, next-blind ante and comparison group; `phase1_estimates` (E_max at the design weights, the 2.0236
+  ratio sensitivity, the deal-cluster bootstrap, K11's voucher-list share).
 
 A game here is {"copy", "deal", "records" (the capture's records part), "states" (row id -> the row's public part),
 "label" (its sample.tsv row)}; `load_game` builds one from a Round 32 output.
@@ -36,6 +38,7 @@ WINDOWS = {"early": (2, 3), "mid": (4, 6), "late": (7, 8)}
 RULES = tuple(f"K{i}" for i in range(1, 14))
 PURCHASE = ("K1", "K2", "K4", "K5", "K7", "K9", "K11", "K13")
 PACK = ("K3", "K6", "K8", "K10")
+K11_ANY = "K11_any"                   # K11 with any voucher: a readout (the list's share), never a rule
 # jd@v0.2.3 crates/jackdaw-core/src/hand_eval.rs:16-29 (enum HandType): the canonical engine hand order.
 HAND_ORDER = ("Flush Five", "Flush House", "Five of a Kind", "Straight Flush", "Four of a Kind", "Full House", "Flush",
               "Straight", "Three of a Kind", "Two Pair", "Pair", "High Card")
@@ -315,7 +318,7 @@ def evaluate(rule: str, row: dict, state: dict, ctx: dict | None = None) -> Eval
     """One rule at one decision point (plan 4.3). Purchase and open rules apply at shop points of every kind; the
     opened-pack rules at pack decisions; K12 at the network's own shop actions (kind a)."""
     ctx = ctx or context(state)
-    if rule in PURCHASE:
+    if rule in PURCHASE or rule == K11_ANY:
         return _purchase(rule, row, state, ctx) if _shop_point(row) else NO
     if rule in PACK:
         return _pack(rule, row, state, ctx) if row["phase"] == "pack_opening" and row["kind"] == "a" else NO
@@ -343,8 +346,8 @@ def _purchase(rule: str, row: dict, state: dict, ctx: dict) -> Eval:
     if rule == "K4":
         hit = [o for o in _shelf(row, "shop_jokers") if o["key"] in L_T and _affordable(o, row)]
         return _buy(row, hit[0], rc.BUY) if hit and free_cons else NO
-    if rule == "K11":
-        hit = [o for o in _shelf(row, "shop_vouchers") if o["key"] in L_V and o.get("cost") is not None
+    if rule in ("K11", K11_ANY):
+        hit = [o for o in _shelf(row, "shop_vouchers") if (o["key"] in L_V or rule == K11_ANY) and o.get("cost") is not None
                and int(o["cost"]) <= int(row["dollars"]) - 25]
         return _buy(row, hit[0], rc.REDEEM) if hit else NO
     if rule == "K13":
@@ -466,7 +469,7 @@ def terminal_cell(label: dict) -> int:
 
 # Purchase rules' shelf areas (the offers an unresolved row could select), and offer fates.
 AREAS = {"K1": "shop_jokers", "K4": "shop_jokers", "K13": "shop_jokers", "K2": "shop_booster", "K5": "shop_booster",
-         "K7": "shop_booster", "K9": "shop_booster", "K11": "shop_vouchers"}
+         "K7": "shop_booster", "K9": "shop_booster", "K11": "shop_vouchers", K11_ANY: "shop_vouchers"}
 TAKEN = ("bought", "opened", "redeemed", "picked")
 LEFT = ("rerolled_away", "left_at_exit", "not_picked")
 
@@ -570,7 +573,7 @@ def k13_exit_free(rows: list[dict]) -> dict[Any, bool]:
 
 def _applies(rule: str, row: dict) -> bool:
     """Where a rule can act, from the decision row alone (evaluate's own point test)."""
-    if rule in PURCHASE:
+    if rule in AREAS:
         return row.get("phase") == "shop"
     if rule in PACK:
         return row.get("phase") == "pack_opening" and row.get("kind") == "a"
@@ -607,7 +610,7 @@ def walk(rule: str, window: str, game: dict) -> Walk:
         ev = Eval("unknown") if st is None and rule != "K12" else evaluate(rule, r, st or {})
         if ev.status == "no" or ev.legal is False:
             continue
-        if rule in PURCHASE:
+        if rule in AREAS:
             ok = True
             if rule == "K13":
                 buys, free = _buys_joker(r), exit_free.get(r["visit"])
@@ -996,60 +999,248 @@ def mask_class(row: dict, t: int, e: int | None = None, cards=None, firings: dic
 
 
 # ------------------------------------------------------------------------------------------------ readouts
-def readouts(games: list[dict], subset: Callable[[dict], bool] = lambda g: True) -> dict:
-    """Plan 3.4's descriptive readouts by copy and next-blind ante: offers seen and their fates by set and pack kind,
-    cash and interest at each point kind, reroll spending (network and RR78) and what each new shelf held, pack
-    contents and picks, voucher offers by key, the mask classes of each point's table, R's per-exit headroom."""
-    from collections import Counter, defaultdict
-    out: dict[str, Any] = defaultdict(Counter)
-    for g in games:
-        if not subset(g):
-            continue
-        rec = g["records"]
-        rows = {r["row"]: r for r in rec["decisions"]}
-        for o in rec["offers"]:
-            r0 = rows[o["points"][0]["row"]]
-            i = next_blind(r0)
-            a = "?" if i is None else i // 3 + 1
-            kind = pack_kind(o["key"]) if o["area"] == "shop_booster" else o["set"]
-            out[f"offers/{g['copy']}/{a}"][f"{o['area']}:{kind}:{o['fate']}"] += 1
-            if o["area"] == "shop_vouchers":
-                out["vouchers"][o["key"]] += 1
-        firings = {f["key"]: f for f in rec.get("rr_firings") or []}
-        for r in rec["decisions"]:
-            i = next_blind(r)
-            a = "?" if i is None else i // 3 + 1
-            c = out[f"cash/{g['copy']}/{a}/{r['kind']}"]
-            c["n"] += 1
-            c["dollars"] += r["dollars"]
-            c["interest_now"] += r["interest_now"]
-            if r["phase"] == "pack_opening" and r["pack"]:
-                for x in r["pack"]["contents"]:
-                    out[f"pack/{r['pack']['kind']}"][f"content:{x['set']}"] += 1
-                res = r.get("resolved") or {}
-                if res.get("type") == rc.PICK:
-                    picked = next((x for x in r["pack"]["contents"] if x["sort_id"] == res.get("entity_sid")), None)
-                    out[f"pack/{r['pack']['kind']}"][f"pick:{picked['set'] if picked else '?'}"] += 1
-                elif res.get("type") == rc.SKIP_PACK:
-                    out[f"pack/{r['pack']['kind']}"]["skip"] += 1
-            for (t, e, cards) in r.get("table") or []:
-                out[f"mask/{r['kind']}"][mask_class(r, t, e, cards, firings)] += 1
+NAMED_CELLS = ("A5_Big", "A5_Boss", "A6_Big", "A6_Boss", "A7_Big", "A7_Boss", "A8_Boss")
+SCOPES = {"all": lambda lab: True,                                       # every game read (one-off reads, fixtures)
+          "sample": lambda lab: str(lab.get("in_500")) == "1",           # the 1,500-game sample: rates per game
+          "census": _arrival}                                            # the Ante 8 Boss census: exact counts
+
+
+def groups(label: dict, copy_: int) -> list[str]:
+    """A game's comparison groups (plan 3.4): all, its copy, won, and per named cell lost there or cleared it."""
+    out = ["all", f"copy:{copy_}"]
+    won = str(label.get("won")) == "1"
+    end = None if won or not label.get("end_cell") else cell_index(label["end_cell"])
+    if won:
+        out.append("won")
+    for c in NAMED_CELLS:
+        i = cell_index(c)
+        if end == i:
+            out.append(f"lost:{c}")
+        elif won or (end is not None and end > i):
+            out.append(f"cleared:{c}")
+    return out
+
+
+def _ante(row: dict | None) -> str:
+    i = None if row is None else next_blind(row)
+    return "?" if i is None else str(i // 3 + 1)
+
+
+def game_readout(g: dict) -> tuple[list[tuple[str, str, float]], list[dict]]:
+    """One game's plan 3.4 observations as (next-blind ante, metric, value), over its logical decisions; and its
+    per-exit R headroom rows."""
+    from collections import Counter
+    rec = g["records"]
+    raw = sorted(rec["decisions"], key=lambda r: r["row"])
+    rows = coalesce(raw)
+    by_id = {r["row"]: r for r in raw}
+    by_step: dict[int, dict] = {}
+    for r in raw:
+        by_step.setdefault(r["step"], r)
+    firings = {f["key"]: f for f in rec.get("rr_firings") or []}
+    obs: Counter = Counter()
+
+    def add(row, metric, v=1.0):
+        obs[(_ante(row), metric)] += v
+    for o in rec.get("offers") or []:                     # offers seen and fates, by set and pack kind
+        r0 = by_id.get((o.get("points") or [{}])[0].get("row"))
+        kind = pack_kind(o["key"]) if o["area"] == "shop_booster" else o["set"]
+        add(r0, f"offer:{o['area']}:{kind}:{o['fate']}")
+        if o["area"] == "shop_vouchers":
+            add(r0, f"voucher:{o['key']}")
+            add(r0, f"voucher:{o['key']}:{o['fate']}")
+    prev = None
+    for r in rows:                                        # cash and interest at each point kind; packs; mask classes
+        k = r["kind"]
+        add(r, f"cash:{k}:points")
+        add(r, f"cash:{k}:dollars", r["dollars"])
+        add(r, f"cash:{k}:interest_now", r["interest_now"])
+        nxt = r.get("interest_next_cashout")
+        if isinstance(nxt, (int, float)):
+            add(r, f"cash:{k}:interest_next_cashout", nxt)
+            add(r, f"cash:{k}:interest_next_cashout_n")
+        else:
+            add(r, f"cash:{k}:interest_next_cashout_unavailable")
+        pk = r.get("pack")
+        if r["phase"] == "pack_opening" and k == "a" and pk:
+            if prev is None or prev["phase"] != "pack_opening":
+                add(r, f"pack:{pk['kind']}:opened")
+                for x in pk.get("contents") or []:
+                    add(r, f"pack:{pk['kind']}:content:{x['set']}")
             res = r.get("resolved") or {}
-            if res.get("type") == rc.REROLL:
-                who = "rr78" if res.get("rule") == "RR" else "network"
-                out[f"rerolls/{g['copy']}/{a}"][f"{who}:n"] += 1
-                out[f"rerolls/{g['copy']}/{a}"][f"{who}:spend"] += debit(r) or 0
-        for x in (s for s in rec["shelves"] if s["reason"] in ("after_network_reroll", "after_rr78_reroll")):
-            for o in x["offers"]:
+            if res.get("type") == rc.PICK:
+                picked = next((x for x in pk.get("contents") or [] if x["sort_id"] == res.get("entity_sid")), None)
+                add(r, f"pack:{pk['kind']}:pick:{picked['set'] if picked else '?'}")
+            elif res.get("type") == rc.SKIP_PACK:
+                add(r, f"pack:{pk['kind']}:skip")
+        for (t, e, cards) in r.get("table") or []:
+            add(r, f"mask:{k}:{mask_class(r, t, e, cards, firings)}")
+        prev = r
+    for x in rec.get("executed") or []:                   # reroll spending: one observation per executed reroll step
+        if x["type"] != rc.REROLL:
+            continue
+        r = by_step.get(x["step"])
+        who = "rr78" if x.get("rule") == "RR" else "network"
+        add(r, f"reroll:{who}:n")
+        if r is None or r.get("reroll_cost") is None:
+            add(r, f"reroll:{who}:price_unknown")
+        else:
+            add(r, f"reroll:{who}:spend", 0 if int(r.get("free_rerolls") or 0) > 0 else int(r["reroll_cost"]))
+    for s in rec.get("shelves") or []:                    # what each reroll's new shelf held
+        if s["reason"] in ("after_network_reroll", "after_rr78_reroll"):
+            who = "rr78" if s["reason"] == "after_rr78_reroll" else "network"
+            for o in s["offers"]:
                 if o["area"] == "shop_jokers":
-                    out[f"reroll_shelf/{x['reason']}"][o["set"]] += 1
-        for f in rec["rr_firings"]:
-            e0 = (f["evals"] or [{}])[0].get("eval") or {}
-            out["r_headroom"]["exits"] += 1
-            out["r_headroom"]["pairs_legal"] += int(e0.get("pairs_legal") or 0)
-            out["r_headroom"]["passing"] += int(e0.get("passing") or 0)
-            out["r_headroom"]["best_passes"] += int(e0.get("best_passes") or 0)
-    return {k: dict(v) for k, v in out.items()}
+                    add(by_id.get(s["row"]), f"reroll_shelf:{who}:{o['set']}")
+    for c in rec.get("cashouts") or []:                   # the interest actually accrued, keyed by the next blind
+        r = next((x for x in raw if x["step"] > c["step"]), None)
+        add(r, "interest_accrued:cashouts")
+        add(r, "interest_accrued:dollars", c["interest"])
+    exits = []
+    for f in firings.values():                            # RR78 stops; R's exit evaluation (k = 0)
+        r0 = by_id.get(f["evals"][0].get("decision_row")) if f.get("evals") else by_id.get(None)
+        add(r0, f"rr78:stop:{f['stop']}")
+        if not f.get("evals"):
+            continue
+        e0 = f["evals"][0]
+        ev = e0.get("eval") or {}
+        add(r0, "r:exits")
+        add(r0, f"r:outcome:{e0.get('outcome')}")
+        for c in ("pairs_legal", "passing", "best_passes"):
+            add(r0, f"r:{c}", float(ev.get(c) or 0))
+        for c, v in ev.items():
+            if c.startswith("inel_") and v not in ("", None):
+                add(r0, f"r:{c}", float(v))
+        pairs = [p for p in rec.get("r_pairs") or [] if p["firing"] == f["key"] and p["k"] == 0
+                 and isinstance(p.get("r"), (int, float))]
+        best = max(pairs, key=lambda p: p["r"], default=None)
+        exits.append({"copy": g["copy"], "deal": g["deal"], "firing": f["key"], "ante": _ante(r0),
+                      "outcome": e0.get("outcome"), "pairs_legal": ev.get("pairs_legal"), "passing": ev.get("passing"),
+                      "best_passes": ev.get("best_passes"), "stop": f["stop"],
+                      "best_pair": None if best is None else {c: best.get(c) for c in (
+                          "sell_key", "buy_key", "cost", "r", "lb", "passes", "status")}})
+    return [(a, m, v) for (a, m), v in obs.items()], exits
+
+
+def readouts(games: list[dict]) -> dict:
+    """Plan 3.4's descriptive readouts. Per scope (`all` games read; the 1,500-game `sample`, as rates per sample
+    game; the exact Ante 8 Boss `census`) and per comparison group (all, copy, won, lost at / cleared each named cell):
+    the number of games (the denominator) and, by next-blind ante, each metric's total and its rate per game in the
+    group. Metrics: offers seen and fates by set and pack kind, voucher offers by key, cash and interest (displayed and
+    actually accrued at the next CashOut) at each point kind, interest accrued per CashOut, reroll spending by executed
+    reroll step (network and RR78) and what each new shelf held, pack contents and picks, mask classes, RR78 stops,
+    R's exit evaluation (pairs, passing pairs, best passes, ineligible classes). `r_exits`: R's per-exit headroom with
+    the best-scored pair."""
+    out: dict[str, Any] = {}
+    exits = []
+    per_game = []
+    for g in games:
+        obs, ex = game_readout(g)
+        per_game.append((g, obs))
+        exits += ex
+    for scope, keep in SCOPES.items():
+        sel = [(g, obs) for g, obs in per_game if keep(g.get("label") or {})]
+        n: dict[str, int] = {}
+        tot: dict[str, dict] = {}
+        for g, obs in sel:
+            for grp in groups(g.get("label") or {}, g["copy"]):
+                n[grp] = n.get(grp, 0) + 1
+                t = tot.setdefault(grp, {})
+                for a, m, v in obs:
+                    t.setdefault(a, {}).setdefault(m, 0.0)
+                    t[a][m] += v
+        out[scope] = {"games": len(sel), "groups": {
+            grp: {"games": n[grp], "by_ante": {a: {m: {"total": v, "per_game": v / n[grp]} for m, v in sorted(ms.items())}
+                                               for a, ms in sorted(tot[grp].items())}}
+            for grp in sorted(n)}}
+    out["r_exits"] = exits
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ Phase 1 estimates
+RATIO_ARRIVALS_OUT = WORLD_GAMES                           # the known 3,000 games (plan 3.1)
+METRICS = (("emax_horizon", "lower"), ("emax_horizon", "upper"), ("emax_all", "lower"), ("emax_all", "upper"))
+
+
+def ratio_weights(acc: Acceptance, labels: dict) -> dict:
+    """Plan 3.1's ratio-calibrated sensitivity: arrivals 1, each accepted non-arrival (3,000 - arrivals) / (accepted
+    non-arrivals); 2,659 / 1,314 = 2.0236 at the full prefix. Below it the same ratio is taken over the accepted
+    prefix (an extension the plan does not state; fix report B)."""
+    arrivals = sum(1 for lab in labels.values() if _arrival(lab))
+    non = [k for k in acc.weights if not _arrival(labels.get(k, {}))]
+    w = (WORLD_GAMES - arrivals) / len(non) if non else 0.0
+    return {k: (w if k in non else v) for k, v in acc.weights.items()}
+
+
+def _unit_points(u: dict, conv: dict) -> list[float]:
+    if u["loss"] is None:
+        return [0.0] * len(METRICS)
+    f = 100.0 / WORLD_GAMES * conv[cell_name(u["loss"])]["conversion"]
+    return [f * u["horizon" if m == "emax_horizon" else "all"][b] for m, b in METRICS]
+
+
+def phase1_estimates(games: list[dict], acceptance, conv: dict, labels: dict, draws: int = 2000,
+                     seed: int = 32) -> dict:
+    """Per rule-window: E_max (within the horizon and over all later cells, lower and upper) at the design weights,
+    the ratio-calibrated sensitivity (2.0236), and a deal-cluster bootstrap interval (2,000 draws, seed 32; 2.5 and
+    97.5 percentiles). The bootstrap resamples the accepted prefix deals with all their copies; deals outside the 500
+    (census arrivals only) carry no sampling error and stay fixed (fix report B). K11's voucher-list share: K11's
+    E_max over the same with any voucher (`K11_any`, a readout, never a rule), both published beside the ratio: an
+    off-list voucher can move the first anchor earlier and so shrink the horizon, so the ratio can pass 1. Withheld
+    gates are reported, not estimated."""
+    import numpy as np
+    if not callable(acceptance) and not isinstance(acceptance, Acceptance):
+        acceptance = Acceptance.complete(acceptance)
+    by_key = {(g["copy"], g["deal"]): g for g in games}
+    rng = np.random.default_rng(seed)
+    out: dict[str, Any] = {}
+    plans: dict[tuple, Any] = {}
+    for rule in (*RULES, K11_ANY):
+        acc = acceptance("K11" if rule == K11_ANY else rule) if callable(acceptance) else acceptance
+        if acc.withheld():
+            out[rule] = {"withheld": acc.withheld()}
+            continue
+        sens = ratio_weights(acc, labels)
+        sampled = sorted({k[1] for k in acc.weights if str(labels.get(k, {}).get("in_500", "1")) == "1"})
+        pk = (tuple(sorted(acc.weights)), tuple(sampled))
+        if pk not in plans:                                # one set of draws per accepted design, shared by its rules
+            idx = rng.integers(0, len(sampled), size=(draws, len(sampled))) if sampled else np.zeros((draws, 0), int)
+            plans[pk] = np.stack([np.bincount(row, minlength=len(sampled)) for row in idx]) if sampled else idx
+        counts = plans[pk]
+        col = {d: i for i, d in enumerate(sampled)}
+        res = {}
+        for window in ("mid", "late", "early"):
+            units = [unit(rule, window, by_key[k], by_key[k]["label"], k) for k in acc.weights if k in by_key]
+            units += [unit(rule, window, None, _label(acc, k), k) for k in acc.weights if k not in by_key]
+            per_deal = np.zeros((len(sampled), len(METRICS)))
+            fixed = np.zeros(len(METRICS))
+            est, est_s = np.zeros(len(METRICS)), np.zeros(len(METRICS))
+            for u in units:
+                p = np.array(_unit_points(u, conv))
+                w = float(acc.weights[u["key"]])
+                est += w * p
+                est_s += float(sens[u["key"]]) * p
+                if u["deal"] in col:
+                    per_deal[col[u["deal"]]] += w * p
+                else:
+                    fixed += w * p
+            boot = counts @ per_deal + fixed if len(sampled) else np.tile(fixed, (draws, 1))
+            lo, hi = np.percentile(boot, [2.5, 97.5], axis=0)
+            r = {}
+            for j, (m, b) in enumerate(METRICS):
+                r.setdefault(m, {})[b] = {"estimate": float(est[j]), "ratio_2_0236": float(est_s[j]),
+                                          "interval": [float(lo[j]), float(hi[j])]}
+            res[window] = r
+        out[rule] = res
+    share = {}
+    if "withheld" not in out.get("K11", {}) and "withheld" not in out.get(K11_ANY, {}):
+        for window in ("mid", "late", "early"):
+            share[window] = {f"{m}:{b}": {"list": (x := out["K11"][window][m][b]["estimate"]),
+                                          "any": (d := out[K11_ANY][window][m][b]["estimate"]),
+                                          "ratio": x / d if d else None} for m, b in METRICS}
+    out["k11_list_share"] = share
+    out["draws"], out["seed"] = draws, seed
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ loading
