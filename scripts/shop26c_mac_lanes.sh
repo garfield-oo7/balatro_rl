@@ -1,0 +1,311 @@
+#!/usr/bin/env bash
+# shop26 Stage C1 (notes/decisions/rust_port/shop26/stageC_prereg.md sections 2, 4.2 and 6; shop26_plan.md section 4
+# "Start", "Recipe", "Lane checks"): training lane for the nine C1 copies, each shop13c_sK/final.zip continued +1M on
+# shop19 F's recipe with a fresh reseeded stream, one copy per lineage per arm:
+#   shop26cp_sK  (arm P):  --joker-layer record (the layer's counters only; no reorder in training);
+#   shop26co_sK  (arm O):  --joker-layer ao1 (AO1 at every sampled shop exit of Antes 1-8, a free scripted move);
+#   shop26cot_sK (arm OT): --joker-layer ao1 --shop-teacher $KK_OUT --shop-teacher-lineage sK (the copier teacher,
+#                          updates 1-195; KK_OUT is the Stage B out root, required for OT and checked to exist).
+# Usage:
+#   PY=<module venv python> MODULE_SHA256=<digest> [KK_OUT=<Stage B out root>] \
+#       scripts/shop26c_mac_lanes.sh shop26cp|shop26co|shop26cot K [K ...]
+# Waves (prereg 6, plan 4 "Start"): one lineage's P, O and OT per wave, side by side on the Mac, in the order K = 1, 2, 3;
+# a wave starts when the three lanes of the wave before have ended. Wave K is three lane processes:
+#   scripts/shop26c_mac_lanes.sh shop26cp K;  scripts/shop26c_mac_lanes.sh shop26co K;  KK_OUT=... scripts/shop26c_mac_lanes.sh shop26cot K
+# A copy of scripts/shop19_mac_lanes.sh (its record stays as it ran) with these changes only:
+# - RUN is shop26cp, shop26co or shop26cot; arm_args gives the arm's flags above; logs under logs/shop26c/;
+# - every arm: PPO seed K+80 (seed_of; prefix TRAIN{K+80}x through --seed-in-prefix; first-reset deals K+80..K+84);
+#   TRAIN adds `--keep-ckpt 2 --keep-ckpt-at` parent + 250,000 / 499,200 / 500,000 / 750,000 as absolute steps (the
+#   +499,200 entry keeps the first save at or past it, the +500k milestone: the weights after update 195);
+# - the parent shop13c_sK/final.zip must have its pinned sha256 (PARENT_SHA256_K, as shop26_check.MODEL_SHA256), checked
+#   before anything else for the copy, DRY included;
+# - no recovery and no --resume (prereg 6, plan 4): an interrupted lane restarts from its parent with the same seeds. The
+#   recovery path (RECOVER=1, attempt and reconcile files, latest_ckpt, n_recoveries) is gone. A copy whose run folder or
+#   gates folder an earlier attempt left without final.zip is refused, with the commands that move both aside (never
+#   delete); a folder holding final.zip but no lane_done finishes its gates (training is not repeated);
+# - S1-S3 at the milestones are readouts, not stops (plan 4 "Lane checks": the reorder and the teacher change them):
+#   recorded in RUN_sK.gates/stop_sK_<step>.readout and checks.jsonl, as the final readout already was. The stops stay:
+#   the module pin, the rollout size (2,560) on every milestone and on final.zip, the trunk gate against the start model
+#   and update health in the first 500k (shop02_checks.py health applies its rule to START + 500k only). A fired stop
+#   ends its own copy only;
+# - the deal readout: the lane exports BALATRO_DEAL_LOG=2 (train_ppo_baseline.DEAL_LOG_ENV: each env's first-reset deal
+#   and first autoreset deal into RUN_sK/deal_names.txt) and, once every env has both lines, logs them with the expected
+#   deals K+80..K+84 and prefix TRAIN{K+80}x and a match or MISMATCH verdict (RUN_sK.gates/deals_sK.readout), a readout
+#   for the launch check, never a stop;
+# - DRY=1 prints the exact trainer command line (the same text the lane runs).
+# ALLOW_RESTART=1 after a stopped copy and *.waived gate files stay as shop19 had them (each needs an amendment row).
+# shop19's header, for the rest:
+# shop19 (notes/decisions/rust_port/shop19_plan.md section 2; Sol plan r1): training lane for the plain +1M continuations
+# of shop13c_sK/final.zip that separate the PPO seed from the training-deal stream. A copy of scripts/shop18_mac_lanes.sh
+# (whose header, and those of shop13, shop12, shop10, shop08 and shop05, describe the rest: the MODULE_SHA256 pin check,
+# START per copy from the start zip, TOTAL = START + LANE_STEPS, gates every GATE_EVERY, the untrunk gate against the
+# start model, fired gates (RUN_gate_<name>.fired, RUN_sK_stopped_<step>), the lock RUN_sK.lock, kill_tree, lane_done).
+set -euo pipefail
+set -m                              # job control: the trainer gets its own process group (its forkserver and env
+                                    # workers inherit it), so stopping the lane kills the whole tree
+cd "$(dirname "$0")/.."
+USAGE="usage: shop26c_mac_lanes.sh shop26cp|shop26co|shop26cot K [K ...]"
+RUN=${1:?$USAGE}; shift
+[ "$#" -ge 1 ] || { echo "$USAGE"; exit 2; }
+case "$RUN" in shop26cp|shop26co|shop26cot) ;; *) echo "RUN must be one of shop26cp/shop26co/shop26cot"; exit 2 ;; esac
+for k in "$@"; do case "$k" in 1|2|3) ;; *) echo "K must be 1, 2 or 3 (got $k)"; exit 2 ;; esac; done
+if [ "$RUN" = shop26cot ]; then
+  [ -n "${KK_OUT:-}" ] || { echo "KK_OUT is required for shop26cot (the Stage B out root holding KkAO2_tranche/side and KkAO2_rest/side)"; exit 2; }
+  [ -d "$KK_OUT" ] || { echo "KK_OUT $KK_OUT is not a directory: refuse to start"; exit 2; }
+  case "$KK_OUT" in *[[:space:]]*) echo "KK_OUT must not hold whitespace (the trainer command is word-split)"; exit 2 ;; esac
+fi
+: "${PY:?PY is required (the Stage C module venv python); it is never defaulted}"
+: "${MODULE_SHA256:?MODULE_SHA256 is required (the frozen sha256 of balatro_native/_native.abi3.so)}"
+"$PY" -c "import balatro_native" 2> /dev/null || { echo "$PY cannot import balatro_native"; exit 2; }
+RUNS="runs/jackdaw_$("$PY" -c 'from importlib.metadata import version; print(version("jackdaw"))')"
+DRIFT_STATES=runs/jackdaw_0.2.3/drift_states    # recorded once on the official wheel, read on either route
+sha_of() { "$PY" -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1"; }
+SO=$("$PY" -c 'import balatro_native._native as m; print(m.__file__)') || { echo "cannot locate balatro_native._native in $PY"; exit 2; }
+GOT=$(sha_of "$SO") || { echo "cannot hash $SO"; exit 2; }
+[ "$GOT" = "$MODULE_SHA256" ] || { echo "module $SO sha256 $GOT is not MODULE_SHA256 $MODULE_SHA256: refuse to start"; exit 2; }
+PARENT_SHA256_1=164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20   # shop13c_s1/final.zip (plan 4 "Start")
+PARENT_SHA256_2=e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02   # shop13c_s2/final.zip
+PARENT_SHA256_3=68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce   # shop13c_s3/final.zip
+START=""                           # per copy, from its start model (start_of); TOTAL = START + LANE_STEPS
+TOTAL=""
+LANE_STEPS=${LANE_STEPS:-1000000}  # LANE_STEPS and GATE_EVERY: smoke only (shorter run, gates every 50k)
+GATE_EVERY=${GATE_EVERY:-250000}
+ROLLOUT=2560                       # the frozen loaded n_steps x n_envs
+DEAL_LOG_N=2                       # deal_names.txt: each env's first reset and its first autoreset
+LOG=logs/shop26c/${RUN}_lanes.log
+NENVS=${NENVS:-5}
+TORCH_THREADS=${TORCH_THREADS:-2}
+TRAIN="--shop-actions --discard-menu --actions 640 --seed-in-prefix --native --native-threads ${NATIVE_THREADS:-4} --obs-version v2 --resume-lr 1e-4 --resume-ent-coef 0.01 --n-envs $NENVS --torch-threads $TORCH_THREADS --reseed"
+S2ARM=control
+seed_of() { echo $(( $1 + 80 )); }  # seed_of K: the PPO seed of every arm (prereg 2: K+80, prefix TRAIN{K+80}x)
+parent_sha_of() { case "$1" in 1) echo "$PARENT_SHA256_1" ;; 2) echo "$PARENT_SHA256_2" ;; 3) echo "$PARENT_SHA256_3" ;; esac; }
+arm_args() {                        # arm_args K: the arm's trainer flags
+  case "$RUN" in
+    shop26cp) echo "--joker-layer record" ;;
+    shop26co) echo "--joker-layer ao1" ;;
+    shop26cot) echo "--joker-layer ao1 --shop-teacher $KK_OUT --shop-teacher-lineage s$1" ;;
+  esac
+}
+keep_args() {                       # keep_args START: newest two, plus the plan's four milestones as absolute steps
+  echo "--keep-ckpt 2 --keep-ckpt-at $(( $1 + 250000 )) $(( $1 + 499200 )) $(( $1 + 500000 )) $(( $1 + 750000 ))"
+}
+cmd_of() {                          # cmd_of K FROM NAME: the trainer's command line (DRY prints it, the lane runs it)
+  echo "scripts/train_ppo_baseline.py --init-from $2 $TRAIN $(keep_args "$START") $(arm_args "$1") --timesteps $TOTAL --seed $(seed_of "$1") --run-name $3"
+}
+mkdir -p logs/shop26c "$RUNS"
+export OMP_NUM_THREADS=1            # env workers single-threaded; the learner's threads come from --torch-threads
+export BALATRO_DEAL_LOG=$DEAL_LOG_N
+
+say() { if [ -n "${DRY:-}" ]; then echo "$*"; else echo "$(date -u +%FT%TZ) [$RUN $$] $*" >> "$LOG"; fi; }
+
+refuse() { say "$*"; echo "$*" >&2; exit 1; }   # a refusal: in the lane log and on stderr (the lane's out file)
+
+for k in "$@"; do                   # a fired gate stops its own copy only (gate names carry _sK_)
+  for f in "$RUNS"/${RUN}_gate_*_s${k}_*.fired; do
+    [ -e "$f" ] || continue
+    if [ -e "${f%.fired}.waived" ]; then say "gate file $f waived (amendment): continue"; continue; fi
+    say "gate file $f present: stop ($(cat "$f"))"; exit 0
+  done
+done
+
+kill_tree() {                       # kill_tree PID: the trainer's process group (forkserver, env workers, resource tracker)
+  kill -TERM -- "-$1" 2>/dev/null || true
+  local i=0
+  while kill -0 -- "-$1" 2>/dev/null && [ "$i" -lt 10 ]; do sleep 1; i=$((i + 1)); done
+  kill -KILL -- "-$1" 2>/dev/null || true
+}
+
+nap() { sleep "$1" & wait $! || true; }   # an interruptible sleep: a TERM to the lane runs its trap at once
+
+unlock() { rm -f "$RUNS/$1.lock/pid"; rmdir "$RUNS/$1.lock" 2>/dev/null || true; }
+
+fire() { echo "$2" > "$RUNS/${RUN}_gate_$1.fired"; say "GATE $1 FIRED: $2"; }
+
+GATES=""                            # the current seed's gates/ folder
+run_check() {                       # run_check CMD...: the check's output; exit 4 (records not flushed yet) is retried
+  local rc tries=0 out              # for up to 60 min; prints the output and returns the check's last exit code
+  while :; do
+    rc=0
+    out=$("$@" 2>> "logs/shop26c/checks.err") || rc=$?
+    if [ "$rc" -ne 4 ]; then break; fi
+    tries=$((tries + 1))
+    if [ "$tries" -gt 60 ]; then say "check $*: records still not flushed after 60 min"; exit 1; fi
+    nap 60
+  done
+  echo "$out"
+  return "$rc"
+}
+
+check() {                           # check NAME CMD...: 0 passes; 3 fires (returns 3); anything else is a broken check
+  local name=$1 out rc=0; shift     # and stops the lane
+  if [ -e "$GATES/$name.pass" ]; then return 0; fi
+  if [ -e "$RUNS/${RUN}_gate_$name.waived" ]; then say "check $name waived"; touch "$GATES/$name.pass"; return 0; fi
+  out=$(run_check "$@") || rc=$?
+  echo "$out" >> logs/shop26c/checks.jsonl
+  if [ "$rc" -eq 0 ]; then say "check $name passes"; touch "$GATES/$name.pass"; return 0; fi
+  if [ "$rc" -eq 3 ]; then fire "$name" "$out"; return 3; fi
+  say "check $name broken (exit $rc): $out"; exit 1
+}
+
+readout() {                         # readout NAME CMD...: S1-S3, a readout and never a stop; its JSON line and exit code
+  local name=$1 out rc=0; shift     # go to GATES/NAME.readout and checks.jsonl
+  if [ -e "$GATES/$name.readout" ]; then return 0; fi
+  out=$(run_check "$@") || rc=$?
+  echo "$out" >> logs/shop26c/checks.jsonl
+  { echo "$out"; echo "exit $rc"; } > "$GATES/$name.readout"
+  say "$name readout (not a gate): exit $rc, recorded in $GATES/$name.readout"
+}
+
+deal_readout() {                    # deal_readout K DIR: once every env has its first-reset and first-autoreset lines,
+  local k=$1 dir=$2 out             # log them against K+80..K+84 and TRAIN{K+80}x (a readout); 1 while incomplete
+  [ -e "$GATES/deals_s$k.readout" ] && return 0
+  [ -e "$dir/deal_names.txt" ] || return 1
+  out=$($PY -c 'import json, re, sys
+seed, n = int(sys.argv[2]), int(sys.argv[3])
+first, auto = {}, {}
+for line in open(sys.argv[1]):
+    m = re.match(r"env (\d+) deal (\d+) (\S+) \((first reset|autoreset),", line)
+    if m:
+        (first if m.group(4) == "first reset" else auto).setdefault(int(m.group(1)), m.group(3))
+if len(first) < n or len(auto) < n:
+    sys.exit(1)
+want = {i: str(seed + i) for i in range(n)}
+prefix = f"TRAIN{seed}x"
+ok = all(first.get(i) == want[i] and auto.get(i, "").startswith(f"{prefix}{i}_") for i in range(n))
+print(json.dumps({"first_reset": first, "first_autoreset": auto, "want_first_reset": want, "want_prefix": prefix,
+                  "match": ok}, sort_keys=True))' "$dir/deal_names.txt" "$(seed_of "$k")" "$NENVS") || return 1
+  echo "$out" > "$GATES/deals_s$k.readout"
+  case "$out" in *'"match": true'*) say "deals s$k match (readout): $out" ;; *) say "deals s$k MISMATCH (readout): $out" ;; esac
+}
+
+drift() {                           # drift K MODEL TAG: monitoring only, never stops the lane
+  [ -e "$DRIFT_STATES/s$1.npz" ] || return 0
+  $PY scripts/hand_drift.py --model "$2" --k "$1" --out "logs/shop26c/drift_${RUN}_s$1_$3.json" \
+      >> logs/shop26c/drift.log 2>&1 || say "drift readout s$1 $3 failed (monitoring only)"
+}
+
+gates_at() {                        # gates_at K STEP ZIP: the run's gates for one model; 3 if one fired
+  local k=$1 step=$2 ck=$3 base="$RUNS/shop13c_s$1/final.zip" dir="$RUNS/${RUN}_s$1"
+  check "untrunk_s${k}_$step" $PY scripts/shop02_checks.py untrunk "$base" "$ck" || return 3
+  check "health_s${k}_$step" $PY scripts/shop02_checks.py health "$dir" "$step" "$START" || return 3
+  if [ ! -e "$GATES/drift_$step.done" ]; then drift "$k" "$ck" "$step"; touch "$GATES/drift_$step.done"; fi
+  readout "stop_s${k}_$step" $PY scripts/shop02_checks.py stop "$dir" "$step" "$START" --s2-noswap "$S2ARM"
+}
+
+stop_seed() {                       # stop_seed NAME DIR STEP: a gate fired
+  if [ -n "${TRAINER:-}" ]; then kill_tree "$TRAINER"; wait "$TRAINER" 2>/dev/null || true; fi
+  mv "$2" "$RUNS/${1}_stopped_$3"
+  mv "$2.gates" "$RUNS/${1}_stopped_$3.gates" 2>/dev/null || true
+  unlock "$1"
+  trap - EXIT INT TERM
+  say "seed stopped: $1 at $3 (folder ${1}_stopped_$3); the lane stops for diagnosis"
+  exit 0
+}
+
+start_of() {                        # start_of ZIP: the model's step counter (SB3 zip, "data" -> num_timesteps)
+  unzip -p "$1" data | $PY -c 'import json, sys; print(int(json.load(sys.stdin)["num_timesteps"]))'
+}
+
+rollout_of() {                      # rollout_of ZIP: the loaded rollout size, n_steps x n_envs from the zip's "data"
+  unzip -p "$1" data | $PY -c 'import json, sys; d = json.load(sys.stdin); print(int(d["n_steps"]) * int(d["n_envs"]))'
+}
+
+check_rollouts() {                  # check_rollouts K DIR: every finished checkpoint and final.zip has rollout ROLLOUT;
+  local k=$1 dir=$2 f n z got       # any other value fires rollout_sK_<milestone> and stops the copy (fail closed)
+  for f in "$dir"/ckpt/ppo_*_steps.json "$dir/final.zip"; do
+    [ -e "$f" ] || continue
+    if [ "$f" = "$dir/final.zip" ]; then n=final; z=$f
+    else n=${f##*/ppo_}; n=${n%_steps.json}; z="$dir/ckpt/ppo_${n}_steps.zip"; [ -e "$z" ] || continue
+    fi
+    got=$(rollout_of "$z") || { say "cannot read the rollout size of $z"; exit 1; }
+    if [ "$got" != "$ROLLOUT" ]; then
+      fire "rollout_s${k}_$n" "$z: loaded n_steps x n_envs $got is not $ROLLOUT"
+      stop_seed "${RUN}_s$k" "$dir" "$n"
+    fi
+  done
+}
+
+train() {                           # train K: one seed under the watcher
+  local k=$1 name="${RUN}_s$1" dir="$RUNS/${RUN}_s$1" base="$RUNS/shop13c_s$1/final.zip" how t got stamp cmd
+  if [ -e "$dir.gates/lane_done" ]; then say "$name done: skip"; return 0; fi
+  if compgen -G "$RUNS/${name}_stopped_*" > /dev/null && [ -z "${ALLOW_RESTART:-}" ]; then
+    say "$name has a stopped folder: not trained again without ALLOW_RESTART=1 and an amendment row"; exit 1
+  fi
+  [ -e "$base" ] || refuse "start model $base missing"
+  got=$(sha_of "$base") || refuse "cannot hash $base"
+  [ "$got" = "$(parent_sha_of "$k")" ] || refuse "$name: start model $base sha256 $got is not the pinned $(parent_sha_of "$k") (plan 4 \"Start\"): refuse to start"
+  if [ -e "$dir/final.zip" ]; then how=final
+  elif [ -e "$dir" ] || [ -e "$dir.gates" ]; then  # no resume: a restart begins from the parent in a new folder
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    refuse "$name: an earlier attempt left $dir or $dir.gates without final.zip; the lane restarts from its parent with the same seeds and never resumes (prereg 6). Log the crash row, move both aside (never delete): mv $dir $RUNS/${name}_interrupted_$stamp; mv $dir.gates $RUNS/${name}_interrupted_$stamp.gates; then rerun"
+  else how=fresh
+  fi
+  START=$(start_of "$base") || refuse "cannot read the step counter of $base"
+  TOTAL=$((START + LANE_STEPS))
+  cmd=$(cmd_of "$k" "$base" "$name")
+  if [ -n "${DRY:-}" ]; then
+    case $how in
+      fresh) echo "next train $name: BALATRO_DEAL_LOG=$DEAL_LOG_N $PY $cmd" ;;
+      final) echo "next final gates $name" ;;
+    esac
+    exit 0
+  fi
+  if ! mkdir "$RUNS/$name.lock" 2>/dev/null; then
+    say "$name locked by another lane (pid $(cat "$RUNS/$name.lock/pid" 2>/dev/null)): skip"; return 0
+  fi
+  echo $$ > "$RUNS/$name.lock/pid"
+  TRAINER=""
+  TLOG="logs/shop26c/$name.log"
+  trap 'if [ -n "$TRAINER" ]; then kill_tree "$TRAINER"; fi; unlock "'"$name"'"' EXIT
+  trap 'exit 130' INT TERM
+  mkdir -p "$dir.gates"
+  GATES="$dir.gates"
+  if [ "$how" = fresh ]; then
+    say "start train $name from $base (sha256 $got) to $TOTAL: $cmd"
+    $PY $cmd >> "$TLOG" 2>&1 &
+    TRAINER=$!
+  fi
+  local required=""                 # the milestone gates this run must pass: every target at or below TOTAL
+  for t in $((START + GATE_EVERY)) $((START + 2 * GATE_EVERY)) $((START + 3 * GATE_EVERY)); do
+    if [ "$t" -le "$TOTAL" ]; then required="$required $t"; fi
+  done
+  for t in $required; do
+    while [ ! -e "$dir/ckpt/ppo_${t}_steps.json" ]; do
+      deal_readout "$k" "$dir" || true
+      if [ -z "$TRAINER" ] || ! kill -0 "$TRAINER" 2>/dev/null; then break; fi
+      nap 60
+    done
+    if [ ! -e "$dir/ckpt/ppo_${t}_steps.json" ]; then    # fail closed: a required gate that cannot run is not a pass
+      say "$name: no checkpoint at required milestone $t; its gates cannot run"; exit 1
+    fi
+    check_rollouts "$k" "$dir"
+    gates_at "$k" "$t" "$dir/ckpt/ppo_${t}_steps.zip" || stop_seed "$name" "$dir" "$t"
+  done
+  if [ -n "$TRAINER" ]; then
+    if ! wait "$TRAINER"; then say "train $name exited with an error: see $TLOG"; exit 1; fi
+    TRAINER=""
+  fi
+  [ -e "$dir/final.zip" ] || { say "$name: no final.zip after training"; exit 1; }
+  deal_readout "$k" "$dir" || say "deals s$k: deal_names.txt incomplete at the end (readout missing)"
+  say "trained $name: $(tail -n 1 "$TLOG" 2>/dev/null)"
+  check_rollouts "$k" "$dir"        # every milestone checkpoint and final.zip
+  check "untrunk_s${k}_final" $PY scripts/shop02_checks.py untrunk "$base" "$dir/final.zip" || stop_seed "$name" "$dir" final
+  if [ ! -e "$GATES/drift_final.done" ]; then drift "$k" "$dir/final.zip" final; touch "$GATES/drift_final.done"; fi
+  readout "stop_s${k}_final" $PY scripts/shop02_checks.py stop "$dir" "$TOTAL" "$START" --s2-noswap "$S2ARM"
+  local g missing=""                # lane_done only with every required gate's pass record and every readout record
+  for t in $required final; do
+    for g in untrunk health; do
+      if [ "$t" = final ] && [ "$g" != untrunk ]; then continue; fi
+      [ -e "$GATES/${g}_s${k}_$t.pass" ] || missing="$missing ${g}_s${k}_$t"
+    done
+    [ -e "$GATES/stop_s${k}_$t.readout" ] || missing="$missing stop_s${k}_$t.readout"
+  done
+  if [ -n "$missing" ]; then say "$name: gates without a record:$missing; not done"; exit 1; fi
+  touch "$GATES/lane_done"
+  unlock "$name"
+  trap - EXIT INT TERM
+  say "done $name"
+}
+
+for k in "$@"; do train "$k"; done
+say "lane finished: $RUN seeds $*"
