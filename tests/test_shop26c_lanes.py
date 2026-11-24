@@ -414,6 +414,51 @@ def test_a_full_budget_copy_records_its_artifacts_and_is_admitted(lane, monkeypa
         _admit(lane, monkeypatch, "shop26cot")
 
 
+def test_sol_r3_f2_a_finalization_retry_refuses_substituted_weights(lane, monkeypatch):
+    """Sol code review r3 finding 2, its probe with the real lane and the stub trainer: a stop before lane_done (the
+    marker moved aside), the matched O copy's final.zip and +500k milestone copied into OT's folder, OT's manifest,
+    sidecar, teacher log and gate files left intact. The lane's `how=final` retry reused the gate files and wrote a new
+    completion record, which lane_copy and gate_models("took") then admitted. Now the retry compares the artifacts with
+    what the trainer recorded at each save and refuses (restart from the parent); a completion record forged over the
+    substituted files, as the retry wrote it before, is refused by lane_copy and both probe gates."""
+    import shop26_probe as pr
+    for run in ("shop26cp", "shop26co", "shop26cot"):
+        r = lane.run(run, 1)
+        assert r.returncode == 0, r.stderr + lane.lane_log(run)
+    d, o, m = lane.runs / "shop26cot_s1", lane.runs / "shop26co_s1", STARTS[1] + 500_000
+    g = lane.runs / "shop26cot_s1.gates"
+    done = json.loads((g / "lane_done").read_text())
+    shutil.move(str(g / "lane_done"), str(lane.runs / "lane_done.aside"))
+    for rel in ("final.zip", f"ckpt/ppo_{m}_steps.zip"):
+        shutil.copyfile(o / rel, d / rel)
+    r = lane.run("shop26cot", 1)
+    assert r.returncode != 0 and not (g / "lane_done").exists(), r.stderr + lane.lane_log("shop26cot")
+    assert "restart" in r.stderr and len(lane.trainer_calls()) == 3
+    forged = dict(done, files={**done["files"], **{rel: _sha(d / rel) for rel in ("final.zip", f"ckpt/ppo_{m}_steps.zip")}})
+    (g / "lane_done").write_text(json.dumps(forged, indent=1, sort_keys=True) + "\n")
+    with pytest.raises(SystemExit, match="trainer"):
+        _admit(lane, monkeypatch, "shop26cot")
+    for gate in ("took", "stayed"):
+        with pytest.raises(SystemExit, match="trainer"):
+            pr.gate_models(gate, "s1", lane.root)
+
+
+@pytest.mark.parametrize("gate", ["untrunk", "health"])
+def test_sol_r3_f2_a_gate_pass_is_bound_to_the_artifact_it_checked(lane, gate):
+    """A gate pass left by an earlier attempt is reused only for the artifact it checked: a retry that finds the
+    milestone replaced after its pass refuses before any completion record."""
+    r = lane.run("shop26co", 2, **SMOKE)
+    assert r.returncode == 0, r.stderr
+    d, g, t = lane.runs / "shop26co_s2", lane.runs / "shop26co_s2.gates", STARTS[2] + 50_000
+    rec = json.loads((g / f"{gate}_s2_{t}.pass").read_text())
+    rel = f"ckpt/ppo_{t}_steps.{'zip' if gate == 'untrunk' else 'json'}"
+    assert rec == {"artifact": rel, "sha256": _sha(d / rel)}
+    (g / "lane_done").unlink()
+    (d / rel).write_bytes((d / rel).read_bytes() + b" ")
+    r = lane.run("shop26co", 2, **SMOKE)
+    assert r.returncode != 0 and not (g / "lane_done").exists() and "restart" in r.stderr
+
+
 @pytest.mark.parametrize("extra", [SMOKE, {"LANE_STEPS": 999_999, "GATE_EVERY": 1_000_001}])
 def test_a_short_budget_copy_is_never_admitted(lane, monkeypatch, extra):
     """A smoke budget may override the cadence (999,999 steps still lands final.zip on +1,000,960); its record names the
