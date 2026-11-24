@@ -456,6 +456,27 @@ def test_sol_r3_f2_a_finalization_retry_refuses_substituted_weights(lane, monkey
             pr.gate_models(gate, "s1", lane.root)
 
 
+@pytest.mark.parametrize("case", ["untouched", "no artifact lines", "substituted"])
+def test_r3_f2_a_finalization_retry_completes_only_on_the_recorded_artifacts(lane, case):
+    """The positive control of finding 2: a stop before lane_done with nothing else touched finishes on the retry, with
+    the same completion record and no second training; with the trainer's artifact lines missing (no evidence) or a
+    file replaced, the retry refuses and the copy restarts from its parent."""
+    assert lane.run("shop26co", 1, **SMOKE).returncode == 0
+    d, g = lane.runs / "shop26co_s1", lane.runs / "shop26co_s1.gates"
+    done = (g / "lane_done").read_text()
+    (g / "lane_done").unlink()
+    if case == "no artifact lines":
+        (d / "artifacts.jsonl").unlink()
+    if case == "substituted":
+        (d / "final.zip").write_bytes((d / "final.zip").read_bytes() + b" ")
+    r = lane.run("shop26co", 1, **SMOKE)
+    assert len(lane.trainer_calls()) == 1
+    if case == "untouched":
+        assert r.returncode == 0 and (g / "lane_done").read_text() == done, r.stderr
+    else:
+        assert r.returncode == 1 and not (g / "lane_done").exists() and "restarts from its parent" in r.stderr
+
+
 @pytest.mark.parametrize("gate", ["untrunk", "health"])
 def test_sol_r3_f2_a_gate_pass_is_bound_to_the_artifact_it_checked(lane, gate):
     """A gate pass left by an earlier attempt is reused only for the artifact it checked: a retry that finds the

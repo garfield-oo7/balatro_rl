@@ -103,7 +103,7 @@ if [ "$LANE_STEPS" -eq "$PROD_STEPS" ] && [ "$GATE_EVERY" -ne "$PROD_GATE_EVERY"
 fi
 case "$RUN" in                     # the family decision that schedules a seed-slot lane (header; r3 finding 5)
   shop26c2*)
-    if [ "$LANE_STEPS" -eq "$PROD_STEPS" ] || [ -n "${C2_RECEIPT:-}" ]; then
+    if [ "$LANE_STEPS" -eq "$PROD_STEPS" ] || [ -n "${C2_RECEIPT:-}${C2_RECEIPT_SHA256:-}" ]; then
       if [ -z "${C2_RECEIPT:-}" ] || [ -z "${C2_RECEIPT_SHA256:-}" ]; then
         echo "a full-budget seed-slot lane starts only with its family receipt: C2_RECEIPT (the C2-O eligibility receipt or the approved conditional-C2 amendment) and its logged C2_RECEIPT_SHA256: refuse to start"; exit 2
       fi

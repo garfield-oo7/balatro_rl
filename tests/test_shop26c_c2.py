@@ -409,11 +409,12 @@ def test_sol_r3_f5_a_full_budget_c2_lane_needs_its_family_receipt(lane, run, k):
     assert not lane.trainer_calls() and not (lane.runs / f"{run}_s{k}").exists()
 
 
-SOL_PROBES = {   # (the amendment Sol admitted, the deals the copy played); "lists" is the r2 schema's one list
-    "unapproved, both screens failed": (dict(approved=False, screens={"overlap": "fail", "precision": "fail"}),
-                                        LISTS["s1"]),
-    "parent lists only": (dict(ordinary=None, lists=PARENT_LISTS), PARENT_LISTS["s1"]),
-    "ordinary block only": (dict(parent_lists=None, lists={s: ORDINARY for s in PARENT_LISTS}), ORDINARY),
+SOL_PROBES = {   # (the amendment Sol admitted, the deals the copy played, the refusal's reason); "lists" is the r2
+    "unapproved, both screens failed": (dict(approved=False, screens={"overlap": "fail", "precision": "fail"}),   # schema
+                                        LISTS["s1"], "approved true.*overlap screen.*precision screen"),
+    "parent lists only": (dict(ordinary=None, lists=PARENT_LISTS), PARENT_LISTS["s1"], "ordinary"),
+    "ordinary block only": (dict(parent_lists=None, lists={s: ORDINARY for s in PARENT_LISTS}), ORDINARY,
+                            "parent_lists"),
 }
 
 
@@ -421,16 +422,19 @@ SOL_PROBES = {   # (the amendment Sol admitted, the deals the copy played); "lis
 def test_sol_r3_f5_admission_refuses_sols_amendments(tmp_path, probe):
     """Sol's probes at evaluation admission: an amendment marked unapproved with both screens failed, and schedules
     holding only the parent-selected lists or only the ordinary block, were admitted."""
-    edit, deals = SOL_PROBES[probe]
+    edit, deals, why = SOL_PROBES[probe]
     a = fake_copy(tmp_path, "shop26c2ot3", 1, receipt=amendment(**edit))
-    with pytest.raises(SystemExit, match="approved C2 amendment"):
+    with pytest.raises(SystemExit, match=f"approved C2 amendment: it needs .*{why}"):
         admit(tmp_path, "C2", [a], {a: deals}, amendment(**edit))
 
 
 @pytest.mark.parametrize("probe", SOL_PROBES)
 def test_sol_r3_f5_a_c2_lane_refuses_sols_amendments(lane, probe):
-    r = lane.run("shop26c2ot3", 1, DRY=1, KK_OUT=str(lane.kk), **_receipt_env(lane, amendment(**SOL_PROBES[probe][0])))
-    assert r.returncode == 2 and "approved C2 amendment" in r.stderr and "next train" not in r.stdout
+    import re
+    edit, _, why = SOL_PROBES[probe]
+    r = lane.run("shop26c2ot3", 1, DRY=1, KK_OUT=str(lane.kk), **_receipt_env(lane, amendment(**edit)))
+    assert r.returncode == 2 and re.search(f"approved C2 amendment: it needs .*{why}", r.stderr), r.stderr
+    assert "next train" not in r.stdout
     assert not lane.trainer_calls()
 
 
@@ -441,13 +445,17 @@ def test_sol_r3_f5_a_c2_lane_refuses_sols_amendments(lane, probe):
     ("shop26c2o2", 1, "shared", "shared with the scheduled C2-O"),   # both endpoints: slot 2 is C2-O's copy
     ("shop26c2p5", 2, "shared", "shared with the scheduled C2-O"),
     ("shop26c2p1", 1, "other sha", "refuse to start"),
+    ("shop26c2p1", 1, "sha only", "refuse to start"),            # a logged sha256 with no receipt file
 ])
 def test_a_c2_lane_trains_only_the_slots_its_receipt_schedules(lane, run, k, which, why):
     raw = {"eligibility": eligibility(), "amendment": amendment("OT", 7), "other sha": eligibility(),
+           "sha only": eligibility(),
            "shared": amendment("O", 7, endpoints=("C2O", "C2"))}[which]
     env = {**_receipt_env(lane, raw), **({"KK_OUT": str(lane.kk)} if "c2ot" in run else {})}
     if which == "other sha":
         env["C2_RECEIPT_SHA256"] = "0" * 64
+    if which == "sha only":
+        env.update(C2_RECEIPT="<unset>", LANE_STEPS=102_400, GATE_EVERY=50_000)   # a smoke budget too
     r = lane.run(run, k, DRY=1, **env)
     assert r.returncode == 2 and why in r.stdout + r.stderr and "next train" not in r.stdout, r.stdout + r.stderr
 
