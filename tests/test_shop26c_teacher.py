@@ -152,8 +152,8 @@ def test_masked_ce_through_the_parent_policy():
         dist = pol.get_distribution(obs, action_masks=mask)
         ce = st.shop_ce(dist.distribution.logits, th.as_tensor(data["label"][[i]]))
         ce.sum().backward()
-        assert np.isclose(float(ce), -np.log(float(dist.distribution.probs[0, data["label"][i]])), rtol=1e-4)
-        assert float(ce) > 0 and np.isfinite(float(ce))
+        assert np.isclose(ce.item(), -np.log(dist.distribution.probs[0, data["label"][i]].item()), rtol=1e-4)
+        assert ce.item() > 0 and np.isfinite(ce.item())
         head = sum(float(q.grad.abs().sum()) for q in pol.head_parameters() if q.grad is not None)
         assert head > 0, data["kind"][i]                      # the shop head learns from a shop label
 
@@ -260,3 +260,83 @@ def test_trainer_flags():
                 [*ok, "--teacher-labels", "x"]):                                              # one teacher only
         with pytest.raises(SystemExit):
             tp.check_args(p, p.parse_args(bad))
+
+
+# ------------------------------------------------------------------------------------------------ probe
+import shop26_probe as pr  # noqa: E402
+
+
+def _fixture_paths() -> list:
+    return [(r, bank.firing_labels(r, OUT, "probe", keep_state=True)) for r in (_row("probe", 925554), _row("probe", 925551))]
+
+
+def test_saved_state_check_on_a_fixture_path():
+    f = _fixture_paths()
+    assert pr.saved_state_check(FLAGS, f) == {"labels": 3, "sale_paths": 1, "ok": True}
+
+
+@pytest.mark.parametrize("what", ["table", "mask", "obs_sha", "buy_state"])
+def test_saved_state_check_fails_on_any_mismatch(what):
+    import copy
+    f = copy.deepcopy(_fixture_paths()[:1])
+    sale, buy = f[0][1]
+    if what == "table":
+        sale["table"][0], sale["table"][1] = sale["table"][1], sale["table"][0]
+    elif what == "mask":
+        sale["mask_true"] = sale["mask_true"][1:]
+    elif what == "obs_sha":
+        buy["obs_sha"] = "0" * 64
+    else:                                                     # the sale step does not reach the saved buy counters
+        buy["rebuild"] = {**buy["rebuild"], "agent_steps": buy["rebuild"]["agent_steps"] + 1}
+    with pytest.raises(SystemExit, match="saved-state check" + (".*does not reach" if what == "buy_state" else "")):
+        pr.saved_state_check(FLAGS, f)
+
+
+def test_probe_path_probability_on_a_fixture_path():
+    import torch as th
+    f = _fixture_paths()
+    model = _tiny_model([lab for _, labs in f for lab in labs])
+    pol = model.policy
+    pol.set_training_mode(False)
+    rows = pr.path_probabilities(pol, f)
+    assert [r["group"] for r in rows] == ["blueprint_sale_full", "blueprint_direct"]
+    for (row, labs), r in zip(f, rows):
+        want = []
+        for lab in labs:                                      # P(row | saved obs, saved mask), one label at a time
+            obs = {k: th.as_tensor(v[None]) for k, v in lab["obs"].items()}
+            with th.no_grad():
+                logit = pol.get_distribution(obs).distribution.logits[0].numpy()
+            q = np.where(lab["mask"], np.exp(logit - logit[lab["mask"]].max()), 0.0)
+            want.append(q[lab["row"]] / q.sum())
+        assert np.allclose(r["steps"], want, rtol=1e-4) and np.isclose(r["p"], np.prod(want), rtol=1e-4)
+    s = pr.summarise(rows)
+    assert s["blueprint_sale_full"]["n"] == 1 and np.isclose(s["blueprint_sale_full"]["median"], rows[0]["p"])
+    assert s["brainstorm"] == {"n": 0, "median": None, "median_log10": None}
+
+
+def test_gate_lines():
+    assert pr.took_line(0.05) and not pr.took_line(0.0499)
+    assert pr.stayed_line(0.02, 0.002) and not pr.stayed_line(0.02, 0.0021) and not pr.stayed_line(0.009, 0.0)
+
+
+def test_checkpoint_bound_to_its_sidecar(tmp_path):
+    """A milestone file written by the trainer's own milestone_callback, and final.zip, bound to their update counts."""
+    import train_ppo_baseline as tp
+    model = _tiny_model(_fixture_labels())                    # rollout 8 steps (n_steps 8, 1 env)
+    run = tmp_path / "run"
+    (run / "ckpt").mkdir(parents=True)
+    (run / "manifest.json").write_text(json.dumps({"milestone_anchor": 0, "args": {"n_steps": 8, "n_envs": 1}}))
+    model.learn(32, callback=tp.milestone_callback(run / "ckpt", 0, every=20))
+    model.save(str(run / "final"))
+    b = pr.bound_updates(run / "ckpt/ppo_20_steps.zip")       # saved 4 steps into rollout 3: after update 2
+    assert (b["completed_updates"], b["num_timesteps"], b["source"]) == (2, 20, "sidecar")
+    assert pr.bound_updates(run / "final.zip")["completed_updates"] == 4
+    (run / "shop_teacher.jsonl").write_text(json.dumps({"update": 2, "num_timesteps": 24}) + "\n")
+    with pytest.raises(SystemExit, match="shop_teacher.jsonl"):
+        pr.bound_updates(run / "ckpt/ppo_20_steps.zip")
+    side = run / "ckpt/ppo_20_steps.json"
+    s = json.loads(side.read_text())
+    s["updates"][-1][0] += 1                                  # a sidecar of other weights
+    side.write_text(json.dumps(s))
+    with pytest.raises(SystemExit, match="does not bind"):
+        pr.bound_updates(run / "ckpt/ppo_20_steps.zip")

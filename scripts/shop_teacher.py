@@ -153,7 +153,7 @@ def teacher_step(model) -> dict | None:
     with th.no_grad():
         after = th.log_softmax(pol.get_distribution(p_obs, action_masks=p_mask).distribution.logits, -1)
         kl = float((before.exp() * (before - after)).sum(-1).mean())
-    rec = {"update": u, "num_timesteps": int(model.num_timesteps), "ce": round(float(ce), 5),
+    rec = {"update": u, "num_timesteps": int(model.num_timesteps), "ce": round(ce.item(), 5),
            "acc_batch": round(acc_batch, 4), "kl_rollout": kl, "batch": composition(data["copier"], data["kind"], idx),
            "agree": agreement(greedy_actions(pol, data), data), "seconds": round(time.perf_counter() - t0, 3)}
     for k in ("ce", "acc_batch", "kl_rollout"):
