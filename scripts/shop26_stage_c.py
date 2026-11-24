@@ -42,8 +42,17 @@ classes, with forced removals and games ending inside the window kept apart.
         --deals 971000-971999 973000-973999 --out M.json        # the same ordered list for every agent
     python scripts/shop26_stage_c.py manifest --stage C2 ... --deal-list LIST --out M.json   # lines "AGENT DEAL"
 
-The counted stages admit only their roles (`check_roles`: frozen parents for AO1SC, admitted C1 lane copies for AO1C,
-no C2 copy before its amendment); `fixture` admits stand-ins. C1 launches may be sharded (by copy, by whole block);
+The counted stages admit only their roles (`check_roles`: frozen parents for AO1SC, admitted C1 lane copies for AO1C
+in C1 and the probe screens, and in C2O and C2 only the seed-slot copies their receipt schedules); `fixture` admits
+stand-ins. C2-O's receipt is its eligibility, from the C1 cohort receipt (prereg 5.4); the conditional C2's is the
+approved amendment (cohort and per-lineage lists; `c2_receipt` reads it, so no code edit is needed). A C2O or C2
+manifest binds the receipt's sha256, and the panel takes the file with its logged sha256:
+
+    python scripts/shop26_stage_c.py c2o-eligibility --cohort COHORT.json --cohort-sha256 SHA --out ELIG.json
+    python scripts/shop26_stage_c.py manifest --stage C2O --agents shop26c2p1_s1+ov2 ... --arms AO1C \
+        --deals 939000-939999 974000-974999 --receipt ELIG.json --out M.json
+    python scripts/rust_shop_panel.py ... --stage-c-manifest M.json --stage-c-manifest-sha256 SHA \
+        --stage-c-receipt ELIG.json --stage-c-receipt-sha256 ESHA --out OUT C1 launches may be sharded (by copy, by whole block);
 a C1 result counts only through the cohort close, which checks every game's validity (`validity`, plan section 7) and
 computes the (no collapse) line, and whose receipt the C1 record route takes alone: each complete, valid cell is
 exported once, from the union of its shards (Sol code review r2 new findings 1 and 2):
@@ -385,9 +394,9 @@ def scan_exit(env, rw, ctrl, seed: int, step: int, obs, mask, table, snap, phase
 # ------------------------------------------------------------------------------------------------ admission
 FIXTURE = (989000, 989099)
 #: stage -> arm -> the deal blocks it may play (prereg section 8). `fixture` (989000-989099, checked against the
-#: campaign log and every reserved block of rust_scripted_shop.check_deal) is for smokes and tests only. The C2 stage
-#: holds the ordinary blocks only, as the W3 brief lists them; prereg 5.4's C2 lists inside 934000-938999 need an
-#: amendment to this table before C2 runs (reported by the W3 build).
+#: campaign log and every reserved block of rust_scripted_shop.check_deal) is for smokes and tests only. C2O and C2
+#: also need their receipt (`c2_receipt`): C2-O plays both its blocks in full, a C2 copy exactly its lineage's list in
+#: the approved amendment (inside these blocks).
 STAGE_BLOCKS: dict[str, dict[str, tuple[tuple[int, int], ...]]] = {
     "C1": {"AO1C": ((971000, 971999), (973000, 973999))},
     "probe": {"AO1SC": ((925500, 926999),), "AO1C": ((925500, 926999),)},
@@ -400,11 +409,13 @@ MANIFEST_KEYS = ("tool", "stage", "cells", "deals", "models", "code")
 MANIFEST_TOOL = "shop26 stage C launch"
 
 # ------------------------------------------------------------------------------------------------ counted roles
-# Sol code review r1 finding 2. The counted stages admit only their preregistered roles and model artifacts:
-# AO1SC (parent scans, stages probe and C2scan) the three frozen parents; AO1C in C1 and in the probe-block screens
-# (plan 4 readout 4) the nine C1 lane copies, each checked against its trainer manifest and lane records (`lane_copy`);
-# AO1C in C2O and C2 nothing until the C2 amendment lists those copies (plan 6, prereg 5.4). The fixture stage
-# (989000-989099) takes any model: stand-ins and smokes.
+# Sol code review r1 finding 2, r2 finding 4. The counted stages admit only their preregistered roles and model
+# artifacts: AO1SC (parent scans, stages probe and C2scan) the three frozen parents; AO1C in C1 and in the probe-block
+# screens (plan 4 readout 4) the nine C1 lane copies, each checked against its trainer manifest and lane records
+# (`lane_copy`); AO1C in C2O and C2 the seed-slot copies (seed_slots.tsv) that the stage's receipt schedules, each
+# checked the same way with its slot's seed: C2-O's eligibility receipt (`c2o-eligibility`, from a complete, valid C1
+# close whose (no collapse) line passed; P and O slots 1-5) or the conditional C2's approved amendment (arm, n, slots,
+# per-lineage lists; `c2_receipt`). The fixture stage (989000-989099) takes any model: stand-ins and smokes.
 #: the shop13c finals (plan 4 "Start"; shop26_check.MODEL_SHA256, the lane's PARENT_SHA256_K) and their step counters
 PARENT_SHA256 = {1: "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
                  2: "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
@@ -421,6 +432,16 @@ _B = [list(range(lo, hi + 1)) for lo, hi in C1_BLOCKS]
 C1_LISTS = (_B[0], _B[1], _B[0] + _B[1])                                  # whole blocks, in order (shards allowed)
 C1_COPIES = tuple(f"{run}_s{k}+ov2" for run in C1_RUNS for k in (1, 2, 3))
 COHORT_TOOL = "shop26 stage C1 cohort"
+#: the frozen seed-slot table (prereg 2; freeze receipt section 3): (arm, sK, slot) -> PPO seed 100 + 5 x row index
+SEED_SLOTS = ROOT / "notes/decisions/rust_port/shop26/stageC/seed_slots.tsv"
+SEED_SLOTS_SHA256 = "b8f21f116712633b959bc9ae6ade45a9abd891119b3eef61b1bc6950605f2cf7"
+#: the seed-slot lane runs (reevaluate.SHOP26C2_RUNS; scripts/shop26c_mac_lanes.sh): run -> (arm, slot)
+C2_RUNS = {f"shop26c2{a.lower()}{s}": (a, s) for a in ("P", "O", "OT") for s in range(1, 11)}
+RECEIPT_STAGES = ("C2O", "C2")
+C2O_COHORT = {"P": [1, 2, 3, 4, 5], "O": [1, 2, 3, 4, 5]}          # prereg 5.4: slots 1-5 of the P and O cells
+C2O_LIST = [*range(939000, 940000), *range(974000, 975000)]         # prereg 5.4: both ordinary blocks, in full
+ELIGIBILITY_TOOL = "shop26 stage C2-O eligibility"
+AMENDMENT_TOOL = "shop26 stage C2 amendment"
 
 
 def parent_lineage(agent: str) -> int | None:
@@ -431,6 +452,39 @@ def parent_lineage(agent: str) -> int | None:
 def c1_role(agent: str) -> tuple[str, int] | None:
     """(lane run, K) of a C1 copy's agent name `<run>_sK+ov2`, else None."""
     return next(((run, k) for run in C1_RUNS for k in (1, 2, 3) if agent == f"{run}_s{k}+ov2"), None)
+
+
+def seed_slots(path: Path = SEED_SLOTS) -> dict[tuple[str, int, int], int]:
+    """The frozen seed-slot table at its pinned sha256: (arm, K, slot) -> PPO seed (its prefix TRAIN{seed}x)."""
+    raw = Path(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != SEED_SLOTS_SHA256:
+        raise SystemExit(f"Stage C: {path} is not the frozen seed-slot table (sha256 {SEED_SLOTS_SHA256[:12]})")
+    lines = raw.decode().splitlines()
+    head = lines[0].split("\t")
+    out = {}
+    for line in lines[1:]:
+        r = dict(zip(head, line.split("\t")))
+        seed = int(r["ppo_seed"])
+        assert r["deal_prefix"] == f"TRAIN{seed}x" and r["lineage"].startswith("s"), r
+        out[(r["arm"], int(r["lineage"][1:]), int(r["slot"]))] = seed
+    return out
+
+
+def lane_role(agent: str) -> dict[str, Any] | None:
+    """A Stage C lane copy's role from its agent name: a C1 copy `<run>_sK+ov2` (PPO seed K+80) or a seed-slot copy
+    `shop26c2<arm><slot>_sK+ov2` (its slot's seed); run, K, arm, the trainer's --joker-layer mode, the teacher, the seed
+    and the slot (None for C1). None for any other name."""
+    if (c1 := c1_role(agent)) is not None:
+        run, k = c1
+        arm, mode, teacher = C1_RUNS[run]
+        return {"run": run, "k": k, "arm": arm, "mode": mode, "teacher": teacher, "seed": k + 80, "slot": None}
+    run, k = next(((run, k) for run in C2_RUNS for k in (1, 2, 3) if agent == f"{run}_s{k}+ov2"), (None, None))
+    if run is None:
+        return None
+    arm, slot = C2_RUNS[run]
+    _, mode, teacher = next(v for v in C1_RUNS.values() if v[0] == arm)
+    return {"run": run, "k": k, "arm": arm, "mode": mode, "teacher": teacher, "seed": seed_slots()[(arm, k, slot)],
+            "slot": slot}
 
 
 def production_gates(k: int, anchor: int) -> list[str]:
@@ -466,27 +520,30 @@ def check_record_file(c: dict, rel: str) -> Path:
 
 
 def lane_copy(agent: str, root: Path | None = None, model_sha: str | None = None) -> dict[str, Any]:
-    """A C1 copy's run folder (its reevaluate greedy row's folder under `root`) against its preregistration (prereg 2,
-    4.2, 6; plan 4 "Start", "Recipe", lane checks; plan 7): the trainer manifest names the lineage's frozen parent as a
-    fresh `--init-from` start (no --resume, no recovery), the arm's layer mode and teacher, PPO seed K+80 with the deal
-    prefix TRAIN{K+80}x (`--seed-in-prefix`, `--reseed`) and first deals K+80..K+84, the full budget (timesteps parent +
-    1,000,000; final.zip at parent + 1,000,960, rollout 2,560); a matching first-deal readout; and the lane's completion
-    record `lane_done` (Sol code review r2): this copy, the full budget on the production gate schedule with every gate
-    record, and the sha256 of the files read here (manifest, final.zip, gate records; `model_sha`, the hash the evaluator
-    computed, must be the record's final.zip). Returns the copy's facts, the record included; SystemExit on any failure."""
+    """A Stage C lane copy's run folder (its reevaluate greedy row's folder under `root`) against its preregistration
+    (prereg 2, 4.2, 6; plan 4 "Start", "Recipe", lane checks; plan 6 "lane checks and checkpoints as C1"; plan 7): the
+    trainer manifest names the lineage's frozen parent as a fresh `--init-from` start (no --resume, no recovery), the
+    arm's layer mode and teacher, the copy's PPO seed (`lane_role`: K+80 for C1, the slot's for a seed-slot copy) with
+    the deal prefix TRAIN{seed}x (`--seed-in-prefix`, `--reseed`) and first deals seed..seed+4, the full budget
+    (timesteps parent + 1,000,000; final.zip at parent + 1,000,960, rollout 2,560); a matching first-deal readout; and
+    the lane's completion record `lane_done` (Sol code review r2): this copy, the full budget on the production gate
+    schedule with every gate record, and the sha256 of the files read here (manifest, final.zip, gate records;
+    `model_sha`, the hash the evaluator computed, must be the record's final.zip). Returns the copy's facts, the record
+    included; SystemExit on any failure."""
     from rust_shop_panel import agent_row
-    role = c1_role(agent)
+    role = lane_role(agent)
     if role is None:
-        raise SystemExit(f"Stage C: {agent} is not a C1 lane copy ({', '.join(C1_COPIES)})")
-    run, k = role
-    arm, mode, teacher = C1_RUNS[run]
-    seed, anchor = k + 80, PARENT_STEPS[k]
+        raise SystemExit(f"Stage C: {agent} is not a Stage C lane copy (C1 {', '.join(C1_COPIES)}; or a seed-slot copy "
+                         f"shop26c2<arm><slot>_sK+ov2)")
+    run, k, arm, mode, teacher, seed = (role[x] for x in ("run", "k", "arm", "mode", "teacher", "seed"))
+    what = "C1 copy" if role["slot"] is None else f"seed-slot copy ({arm}, s{k}, slot {role['slot']})"
+    anchor = PARENT_STEPS[k]
     model = Path(ROOT if root is None else root) / agent_row(agent)[0]
     d = model.parent
     gates = d.with_name(d.name + ".gates")
     for p in (d / "manifest.json", model, gates / "lane_done", gates / f"deals_s{k}.readout"):
         if not p.is_file():
-            raise SystemExit(f"Stage C: {agent}: {p} missing (a C1 copy is admitted only with its lane's records)")
+            raise SystemExit(f"Stage C: {agent}: {p} missing (a lane copy is admitted only with its lane's records)")
     try:
         rec = json.loads((gates / "lane_done").read_text())
         assert isinstance(rec, dict) and rec.get("tool") == LANE_RECORD_TOOL
@@ -541,14 +598,58 @@ def lane_copy(agent: str, root: Path | None = None, model_sha: str | None = None
     ]
     bad = [what for what, ok in checks if not ok]
     if bad:
-        raise SystemExit(f"Stage C: {agent} ({d}) is not its preregistered C1 copy: {'; '.join(bad)}")
-    return {"agent": agent, "run_dir": d, "arm": arm, "lineage": k, "seed": seed, "anchor": anchor,
-            "final_steps": anchor + C1_FINAL, "manifest": m, "record": rec}
+        raise SystemExit(f"Stage C: {agent} ({d}) is not its preregistered {what}: {'; '.join(bad)}")
+    return {"agent": agent, "run_dir": d, "arm": arm, "lineage": k, "seed": seed, "slot": role["slot"],
+            "anchor": anchor, "final_steps": anchor + C1_FINAL, "manifest": m, "record": rec}
+
+
+def c2_receipt(stage: str, raw: bytes) -> dict[str, Any]:
+    """The receipt a C2O or C2 launch binds (Sol code review r2 finding 4), parsed and checked: {"cohort": {arm: [slots]},
+    "lists": {"sK": [deals]} or None}. Only the fields named here are read; any other key is ignored.
+    - C2O: the eligibility receipt `c2o-eligibility` writes from a complete, valid C1 close (prereg 5.4): tool
+      ELIGIBILITY_TOOL, stage C2O, eligible true, O's verdict counted, its (no collapse) line recomputed from the
+      receipt's own counts and passing, and the frozen cohort: slots 1-5 of the P and O cells.
+    - C2: the conditional C2's approved amendment (prereg 5.4, plan 6): tool AMENDMENT_TOOL, stage C2, arm O or OT,
+      n from 5 to 10, cohort exactly {"P": [1..n], arm: [1..n]}, and lists {"s1", "s2", "s3"}: each lineage's
+      non-empty ordered deal list, every deal once and inside the C2 stage's blocks. Each C2 copy plays its lineage's
+      list exactly."""
+    try:
+        doc = json.loads(raw)
+        assert isinstance(doc, dict)
+    except (ValueError, AssertionError):
+        raise SystemExit(f"Stage C: the {stage} receipt is not a JSON object") from None
+    if stage == "C2O":
+        nc = doc.get("no_collapse") or {}
+        try:
+            again = no_collapse((nc["p_blinds"], nc["p_games"]), (nc["arm_blinds"], nc["arm_games"]))["pass"]
+        except (KeyError, TypeError, ZeroDivisionError):
+            again = False
+        if not (doc.get("tool") == ELIGIBILITY_TOOL and doc.get("stage") == "C2O" and doc.get("eligible") is True
+                and doc.get("o_verdict") == "counted" and nc.get("pass") is True and again
+                and doc.get("cohort") == C2O_COHORT):
+            raise SystemExit("Stage C: the C2O receipt is not a C2-O eligibility receipt (`shop26_stage_c.py "
+                             "c2o-eligibility`: a complete, valid C1 O and P cohort whose (no collapse) line passed; "
+                             f"cohort {C2O_COHORT})")
+        return {"cohort": C2O_COHORT, "lists": None}
+    arm, n, cohort, lists = doc.get("arm"), doc.get("n"), doc.get("cohort"), doc.get("lists")
+    ok = (doc.get("tool") == AMENDMENT_TOOL and doc.get("stage") == "C2" and arm in ("O", "OT")
+          and type(n) is int and 5 <= n <= 10 and cohort == {"P": list(range(1, n + 1)), arm: list(range(1, n + 1))}
+          and isinstance(lists, dict) and sorted(lists) == ["s1", "s2", "s3"])
+    blocks = STAGE_BLOCKS["C2"]["AO1C"]
+    if ok:
+        for v in lists.values():
+            ok = ok and isinstance(v, list) and bool(v) and all(type(x) is int for x in v) \
+                and len(set(v)) == len(v) and all(any(lo <= x <= hi for lo, hi in blocks) for x in v)
+    if not ok:
+        raise SystemExit(f"Stage C: the C2 receipt is not an approved C2 amendment (tool {AMENDMENT_TOOL!r}, stage C2, "
+                         f"arm O or OT, n 5-10, cohort {{P: [1..n], arm: [1..n]}}, lists s1-s3 inside {blocks})")
+    return {"cohort": cohort, "lists": lists}
 
 
 def check_roles(stage: str, agents: list[str], arms: list[str], model_sha: dict[str, str],
-                lists: dict[str, list[int]], root: Path | None = None) -> None:
-    """The counted stages' roles (see above); the fixture stage admits any model. SystemExit on a refusal."""
+                lists: dict[str, list[int]], root: Path | None = None, receipt: dict | None = None) -> None:
+    """The counted stages' roles (see above; `receipt`: `c2_receipt`'s result for C2O and C2); the fixture stage admits
+    any model. SystemExit on a refusal."""
     if stage == "fixture":
         return
     for a in agents:
@@ -558,31 +659,55 @@ def check_roles(stage: str, agents: list[str], arms: list[str], model_sha: dict[
                 if k is None or model_sha[a] != PARENT_SHA256[k]:
                     raise SystemExit(f"Stage C: stage {stage} AO1SC scans only a frozen parent shop13c_sK+ov2 with its "
                                      f"pinned sha256 ({a}: model {model_sha[a][:12]})")
-            elif stage in ("C2O", "C2"):
-                raise SystemExit(f"Stage C: no {stage} copy is admitted yet; the C2 amendment (plan 6, prereg 5.4) "
-                                 f"lists them and this table ({a})")
+            elif stage in RECEIPT_STAGES:
+                role = lane_role(a)
+                if role is None or role["slot"] is None:
+                    raise SystemExit(f"Stage C: stage {stage} plays only seed-slot copies shop26c2<arm><slot>_sK+ov2 "
+                                     f"({a})")
+                if role["slot"] not in receipt["cohort"].get(role["arm"], []):
+                    raise SystemExit(f"Stage C: {a} (arm {role['arm']}, slot {role['slot']}) is not scheduled in the "
+                                     f"{stage} receipt's cohort {receipt['cohort']}")
+                lane_copy(a, root, model_sha[a])
             else:
+                if c1_role(a) is None:
+                    raise SystemExit(f"Stage C: {a} is not a C1 lane copy; stage {stage} AO1C plays only those "
+                                     f"({', '.join(C1_COPIES)})")
                 lane_copy(a, root, model_sha[a])
     if stage == "C1":
         bad = [a for a in agents if lists[a] not in C1_LISTS]
         if bad:
             raise SystemExit(f"Stage C: C1 copies play whole fixed blocks 971000-971999 and 973000-973999, in order "
                              f"(prereg 5.3; {bad})")
+    if stage == "C2O" and (bad := [a for a in agents if lists[a] != C2O_LIST]):
+        raise SystemExit(f"Stage C: C2-O copies play 939000-939999 then 974000-974999 in full (prereg 5.4; a launch "
+                         f"is sharded by copy only, so each cell is one result; {bad})")
+    if stage == "C2" and (bad := [a for a in agents if lists[a] != receipt["lists"][f"s{lane_role(a)['k']}"]]):
+        raise SystemExit(f"Stage C: a C2 copy plays its lineage's list of the amendment exactly, in order ({bad})")
 
 
 def check_manifest(doc: dict, agents: list[str], arms: list[str], model_sha: dict[str, str],
-                   root: Path | None = None) -> dict[str, list[int]]:
+                   root: Path | None = None, receipt: bytes | None = None) -> dict[str, list[int]]:
     """The Stage C launch manifest against the command line, the model files and the code on disk (prereg section 6).
     `doc`: {"tool": MANIFEST_TOOL, "stage": one of STAGE_BLOCKS, "cells": [[agent, arm], ...] (exactly --agents x
     --arms), "deals": {agent: [its ordered deals, played by each of its arms]}, "models": {agent: sha256 of its model
-    file}, "code": {file: sha256} over CODE_FILES}. Every deal must lie in the stage's blocks for every arm of the run,
-    and a counted stage admits only its roles (`check_roles`; run folders under `root`, default the repository).
-    Returns the deal lists {agent: deals}; SystemExit on any mismatch."""
-    if not isinstance(doc, dict) or sorted(doc) != sorted(MANIFEST_KEYS) or doc.get("tool") != MANIFEST_TOOL:
-        raise SystemExit(f"Stage C: the manifest needs exactly {MANIFEST_KEYS} with tool {MANIFEST_TOOL!r}")
-    stage = doc["stage"]
+    file}, "code": {file: sha256} over CODE_FILES}, plus for C2O and C2 "receipt": the sha256 of the stage's receipt,
+    whose bytes `receipt` must be (`c2_receipt`). Every deal must lie in the stage's blocks for every arm of the run, and
+    a counted stage admits only its roles (`check_roles`; run folders under `root`, default the repository). Returns
+    the deal lists {agent: deals}; SystemExit on any mismatch."""
+    stage = doc.get("stage") if isinstance(doc, dict) else None
+    keys = (*MANIFEST_KEYS, "receipt") if stage in RECEIPT_STAGES else MANIFEST_KEYS
+    if not isinstance(doc, dict) or sorted(doc) != sorted(keys) or doc.get("tool") != MANIFEST_TOOL:
+        raise SystemExit(f"Stage C: the manifest needs exactly {keys} with tool {MANIFEST_TOOL!r}")
     if stage not in STAGE_BLOCKS:
         raise SystemExit(f"Stage C: stage {stage!r} is not one of {sorted(STAGE_BLOCKS)}")
+    rc = None
+    if stage in RECEIPT_STAGES:
+        if receipt is None or hashlib.sha256(receipt).hexdigest() != doc["receipt"]:
+            raise SystemExit(f"Stage C: stage {stage} needs its receipt (the C2-O eligibility or the approved C2 "
+                             f"amendment), the file whose sha256 the manifest binds ({str(doc['receipt'])[:12]})")
+        rc = c2_receipt(stage, receipt)
+    elif receipt is not None:
+        raise SystemExit(f"Stage C: only stages {RECEIPT_STAGES} take a receipt (stage {stage})")
     cells = [f"{a}|{m}" for a, m in doc["cells"]]
     want = sorted(f"{a}|{m}" for a in agents for m in arms)
     if len(set(cells)) != len(cells) or sorted(cells) != want:
@@ -608,7 +733,7 @@ def check_manifest(doc: dict, agents: list[str], arms: list[str], model_sha: dic
     if doc["code"] != pins:
         diff = sorted(k for k in set(pins) | set(doc["code"]) if pins.get(k) != doc["code"].get(k))
         raise SystemExit(f"Stage C: code sha256 differs from the manifest for {diff}")
-    check_roles(stage, agents, arms, model_sha, lists, root)
+    check_roles(stage, agents, arms, model_sha, lists, root, rc)
     return lists
 
 
@@ -776,11 +901,26 @@ def check_receipt(path: str | Path, sha: str, content_sha: str | None, close_fn)
     return rec
 
 
+def c2o_eligibility(rec: dict, rec_sha: str) -> dict:
+    """Prereg 5.4 C2-O eligibility from a C1 cohort receipt (already checked by `check_receipt`): O's contrast counted
+    (its three copies and the three P copies complete and valid; OT's state does not matter) and its measured
+    (no collapse) line passed, whatever O's mechanism verdict. Returns the eligibility receipt (`c2_receipt` reads it);
+    SystemExit when C2-O is not eligible."""
+    o = rec["arms"]["O"]
+    nc = o.get("no_collapse")
+    if o["verdict"] != "counted" or not nc or nc["pass"] is not True:
+        raise SystemExit(f"Stage C: C2-O is not eligible (prereg 5.4): O's contrast is {o['verdict']!r}, (no collapse) "
+                         f"{nc}")
+    return {"tool": ELIGIBILITY_TOOL, "stage": "C2O", "cohort_receipt_sha256": rec_sha, "o_verdict": o["verdict"],
+            "no_collapse": nc, "eligible": True, "cohort": C2O_COHORT}
+
+
 def build_manifest(stage: str, agents: list[str], arms: list[str], deals: dict[str, list[int]],
-                   root: Path | None = None) -> dict:
+                   root: Path | None = None, receipt: bytes | None = None) -> dict:
     """The Stage C launch manifest for --agents x --arms: each agent's model sha256 (its reevaluate.ROWS greedy row,
-    the path rust_shop_panel.stage_c_admission hashes, under `root`), the code pins and the ordered deal lists;
-    SystemExit on anything check_manifest refuses."""
+    the path rust_shop_panel.stage_c_admission hashes, under `root`), the code pins, the ordered deal lists and, for
+    C2O and C2, the sha256 of the stage's `receipt`; SystemExit on anything check_manifest refuses (run folders under
+    the same `root`)."""
     from rust_shop_panel import agent_row
     models = {}
     for a in dict.fromkeys(agents):
@@ -789,8 +929,9 @@ def build_manifest(stage: str, agents: list[str], arms: list[str], deals: dict[s
             raise SystemExit(f"Stage C: {a}: model file {path} missing")
         models[a] = hashlib.sha256(path.read_bytes()).hexdigest()
     doc = {"tool": MANIFEST_TOOL, "stage": stage, "cells": [[a, m] for a in agents for m in arms],
-           "deals": {a: [int(x) for x in v] for a, v in deals.items()}, "models": models, "code": code_pins()}
-    check_manifest(doc, agents, arms, models)
+           "deals": {a: [int(x) for x in v] for a, v in deals.items()}, "models": models, "code": code_pins(),
+           **({"receipt": hashlib.sha256(receipt or b"").hexdigest()} if stage in RECEIPT_STAGES else {})}
+    check_manifest(doc, agents, arms, models, root, receipt)
     return doc
 
 
@@ -843,18 +984,30 @@ def main(argv: list[str] | None = None) -> None:
     g.add_argument("--deals", nargs="+", help="LO-HI or N, in order: the same list for every agent")
     g.add_argument("--deal-list", help="per-agent lists: lines 'AGENT DEAL', in order")
     m.add_argument("--out", required=True, help="the new manifest file (an existing file is refused)")
+    m.add_argument("--receipt", help="C2O: the C2-O eligibility receipt; C2: the approved C2 amendment (its sha256 "
+                   "enters the manifest)")
     c = sub.add_parser("close", help="close the C1 cohort over its launch results and print the receipt's sha256")
     c.add_argument("--results", nargs="+", required=True, help="every C1 launch's results.json (or .gz)")
     c.add_argument("--out", required=True, help="the new cohort receipt (an existing file is refused)")
+    e = sub.add_parser("c2o-eligibility", help="C2-O's eligibility from the C1 cohort receipt (prereg 5.4); prints "
+                       "the eligibility receipt's sha256")
+    e.add_argument("--cohort", required=True, help="the C1 cohort receipt (`close`)")
+    e.add_argument("--cohort-sha256", required=True, help="its logged sha256")
+    e.add_argument("--out", required=True, help="the new eligibility receipt (an existing file is refused)")
     args = p.parse_args(argv)
-    if args.cmd == "close":
+    if args.cmd in ("close", "c2o-eligibility"):
         from rust_shop_panel import stage_c_reverify
+        if args.cmd == "c2o-eligibility":        # the receipt must still hold: its shards re-closed, each re-admitted
+            rec = check_receipt(args.cohort, args.cohort_sha256, None, lambda ps: close(ps, stage_c_reverify))
+            print(f"{write_receipt(args.out, c2o_eligibility(rec, args.cohort_sha256))}  {args.out}")
+            return
         rec = close(args.results, stage_c_reverify)
         print(f"{write_receipt(args.out, rec)}  {args.out}")
         print(json.dumps({"complete": rec["complete"], **{k: v["verdict"] for k, v in rec["arms"].items()}}))
         return
     deals = ({a: parse_deals(args.deals) for a in args.agents} if args.deals else read_deal_list(args.deal_list))
-    doc = build_manifest(args.stage, args.agents, args.arms, deals)
+    doc = build_manifest(args.stage, args.agents, args.arms, deals,
+                         receipt=Path(args.receipt).read_bytes() if args.receipt else None)
     print(f"{write_manifest(args.out, doc)}  {args.out}")
 
 

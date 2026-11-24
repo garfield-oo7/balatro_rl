@@ -495,12 +495,10 @@ def test_check_manifest_accepts_and_refuses(tmp_path, mf):
     scan = dict(doc, stage="probe", cells=[[AGENT, "AO1SC"]], deals={AGENT: [925500, 926999]})
     assert sc.check_manifest(scan, [AGENT], ["AO1SC"], models) == {AGENT: [925500, 926999]}
     c2 = dict(doc, stage="C2", deals={AGENT: [934000, 938999, 939999]})   # prereg 5.4: parent lists + ordinary block
-    with pytest.raises(SystemExit, match="amendment"):
-        sc.check_manifest(c2, [AGENT], ["AO1C"], models)
-    with pytest.raises(SystemExit, match="outside stage C2O"):               # C2-O plays the ordinary blocks only
-        sc.check_manifest(dict(doc, stage="C2O", deals={AGENT: [934000]}), [AGENT], ["AO1C"], models)
-    with pytest.raises(SystemExit, match="outside stage C2"):
-        sc.check_manifest(dict(doc, stage="C2", deals={AGENT: [974000]}), [AGENT], ["AO1C"], models)
+    with pytest.raises(SystemExit, match="receipt"):                         # (tests/test_shop26c_c2.py: the receipts,
+        sc.check_manifest(c2, [AGENT], ["AO1C"], models)                     # each stage's blocks and roles)
+    with pytest.raises(SystemExit, match="receipt"):
+        sc.check_manifest(dict(c2, receipt="0" * 64), [AGENT], ["AO1C"], models)
 
 
 def _main(monkeypatch, argv):

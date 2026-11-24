@@ -33,9 +33,12 @@ LEGACY = {"legacy_encoding": True}
 SHOP03_RUNS = "runs/jackdaw_0.2.3+scoreapi.597d581"
 SHOP19_RUNS = ("shop19ra", "shop19rb", "shop19rc", "shop19fa", "shop19fb", "shop19fc")
 #: shop26 Stage C1 (shop26/stageC_prereg.md section 2; scripts/shop26c_mac_lanes.sh): arms P, O and OT, each
-#: shop13c_sK/final.zip continued +1M on obs v2. The C2-O and C2 seed-slot copies (shop26/stageC/seed_slots.tsv) get
-#: their rows with the C2 lane script, which names their run folders.
+#: shop13c_sK/final.zip continued +1M on obs v2.
 SHOP26C_RUNS = ("shop26cp", "shop26co", "shop26cot")
+#: shop26 C2-O and conditional C2 (prereg 2 and 5.4): the seed-slot copies of shop26/stageC/seed_slots.tsv, one run per
+#: (arm, slot) `shop26c2<arm><slot>` (arm p, o or ot; slot 1-10), lineage folders `<run>_sK` as C1's, trained by the same
+#: lane script with the slot's seed; evaluated on the Stage C route only with the C2-O eligibility or the C2 amendment.
+SHOP26C2_RUNS = tuple(f"shop26c2{a}{s}" for a in ("p", "o", "ot") for s in range(1, 11))
 SHOP05_START = {1: 3_003_392, 2: 3_002_992, 3: 3_003_392}   # step counters of shop04c_sK/final.zip (shop05 start models)
 
 ROWS: list[tuple[str, str | None, str, dict]] = [
@@ -185,10 +188,11 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
        {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
       for run in SHOP19_RUNS for k in (1, 2, 3)],
     # shop26 Stage C1: shop13c_sK/final.zip continued +1M on obs v2 with PPO seed K+80 and the joker layer in record
-    # (P) or AO1 (O, OT; OT adds the copier teacher). Evaluated on the Stage C route (rust_shop_panel.py).
+    # (P) or AO1 (O, OT; OT adds the copier teacher); the C2-O and C2 seed-slot copies the same with the slot's seed.
+    # Evaluated on the Stage C route (rust_shop_panel.py).
     *[(f"{run}_s{k}+ov2", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy",
        {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
-      for run in SHOP26C_RUNS for k in (1, 2, 3)],
+      for run in (*SHOP26C_RUNS, *SHOP26C2_RUNS) for k in (1, 2, 3)],
 ]
 
 #: shop09 (plan section 5): the observation version each model was trained on, by model path. A v2 panel identity
@@ -202,12 +206,12 @@ TRAINED_OBS_VERSION: dict[str, str] = {
     **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in ("shop13l", "shop13c") for k in (1, 2, 3)},
     **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in ("shop18t", "shop18c", "shop18d") for k in (1, 2, 3)},
     **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in SHOP19_RUNS for k in (1, 2, 3)},
-    **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in SHOP26C_RUNS for k in (1, 2, 3)},
+    **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in (*SHOP26C_RUNS, *SHOP26C2_RUNS) for k in (1, 2, 3)},
 }
 
 #: shop10: runs whose panel identity is bound to their training manifest's obs_version (rust_shop_panel.identity)
 MANIFEST_BOUND_RUNS = ("shop10v", "shop12t", "shop12c", "shop13l", "shop13c", "shop18t", "shop18c", "shop18d", *SHOP19_RUNS,
-                       *SHOP26C_RUNS)
+                       *SHOP26C_RUNS, *SHOP26C2_RUNS)
 
 #: the flag keys evaluate_row forwards to run_panel; any other key is refused (shop09: obs_version would be dropped)
 FORWARDED_FLAGS = frozenset({"legacy_encoding", "allow_idle", "hand_features", "scored_menu", "honest_menu", "discard_menu",

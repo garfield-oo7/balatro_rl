@@ -12,6 +12,12 @@
 # Waves (prereg 6, plan 4 "Start"): one lineage's P, O and OT per wave, side by side on the Mac, in the order K = 1, 2, 3;
 # a wave starts when the three lanes of the wave before have ended. Wave K is three lane processes:
 #   scripts/shop26c_mac_lanes.sh shop26cp K;  scripts/shop26c_mac_lanes.sh shop26co K;  KK_OUT=... scripts/shop26c_mac_lanes.sh shop26cot K
+# C2-O and the conditional C2 (prereg 2 and 5.4; "lane checks and checkpoints as C1"): the seed-slot copies train with
+# the same recipe and checks from the same parent, as run shop26c2<arm><slot> (arm p, o or ot; slot 1-10), with the PPO
+# seed and prefix TRAIN{seed}x of row (arm, sK, slot) of shop26/stageC/seed_slots.tsv (seed_of). C2-O is
+# `shop26c2p<slot>` and `shop26c2o<slot>`, slots 1-5, K = 1, 2, 3 (30 lanes). The lane does not read the C2-O
+# eligibility or the C2 amendment: evaluation admission does (shop26_stage_c.check_roles), and a slot outside them is
+# never admitted.
 # A copy of scripts/shop19_mac_lanes.sh (its record stays as it ran) with these changes only:
 # - RUN is shop26cp, shop26co or shop26cot; arm_args gives the arm's flags above; logs under logs/shop26c/;
 # - every arm: PPO seed K+80 (seed_of; prefix TRAIN{K+80}x through --seed-in-prefix; first-reset deals K+80..K+84);
@@ -50,14 +56,18 @@ set -euo pipefail
 set -m                              # job control: the trainer gets its own process group (its forkserver and env
                                     # workers inherit it), so stopping the lane kills the whole tree
 cd "$(dirname "$0")/.."
-USAGE="usage: shop26c_mac_lanes.sh shop26cp|shop26co|shop26cot K [K ...]"
+USAGE="usage: shop26c_mac_lanes.sh shop26cp|shop26co|shop26cot|shop26c2{p,o,ot}{1..10} K [K ...]"
 RUN=${1:?$USAGE}; shift
 [ "$#" -ge 1 ] || { echo "$USAGE"; exit 2; }
-case "$RUN" in shop26cp|shop26co|shop26cot) ;; *) echo "RUN must be one of shop26cp/shop26co/shop26cot"; exit 2 ;; esac
+case "$RUN" in
+  shop26cp|shop26co|shop26cot) ;;
+  shop26c2p[1-9]|shop26c2p10|shop26c2o[1-9]|shop26c2o10|shop26c2ot[1-9]|shop26c2ot10) ;;
+  *) echo "RUN must be one of shop26cp/shop26co/shop26cot or a seed-slot run shop26c2{p,o,ot}{1..10}"; exit 2 ;;
+esac
 for k in "$@"; do case "$k" in 1|2|3) ;; *) echo "K must be 1, 2 or 3 (got $k)"; exit 2 ;; esac; done
-case "$RUN" in shop26cot) TEACHER=1 ;; *) TEACHER="" ;; esac
+case "$RUN" in shop26cot|shop26c2ot*) TEACHER=1 ;; *) TEACHER="" ;; esac
 if [ -n "$TEACHER" ]; then
-  [ -n "${KK_OUT:-}" ] || { echo "KK_OUT is required for shop26cot (the Stage B out root holding KkAO2_tranche/side and KkAO2_rest/side)"; exit 2; }
+  [ -n "${KK_OUT:-}" ] || { echo "KK_OUT is required for the OT arm (the Stage B out root holding KkAO2_tranche/side and KkAO2_rest/side)"; exit 2; }
   [ -d "$KK_OUT" ] || { echo "KK_OUT $KK_OUT is not a directory: refuse to start"; exit 2; }
   case "$KK_OUT" in *[[:space:]]*) echo "KK_OUT must not hold whitespace (the trainer command is word-split)"; exit 2 ;; esac
 fi
@@ -93,13 +103,22 @@ NENVS=${NENVS:-5}
 TORCH_THREADS=${TORCH_THREADS:-2}
 TRAIN="--shop-actions --discard-menu --actions 640 --seed-in-prefix --native --native-threads ${NATIVE_THREADS:-4} --obs-version v2 --resume-lr 1e-4 --resume-ent-coef 0.01 --n-envs $NENVS --torch-threads $TORCH_THREADS --reseed"
 S2ARM=control
-seed_of() { echo $(( $1 + 80 )); }  # seed_of K: the PPO seed of every arm (prereg 2: K+80, prefix TRAIN{K+80}x)
+seed_of() {                         # seed_of K: the PPO seed (prefix TRAIN{seed}x). C1, every arm: K+80 (prereg 2). A
+  local a slot                      # seed-slot run: row (arm, sK, slot) of shop26/stageC/seed_slots.tsv, whose 0-based
+  case "$RUN" in                    # index i = arm x 30 + (K-1) x 10 + slot - 1 (arms P, O, OT) gives seed 100 + 5i
+    shop26cp|shop26co|shop26cot) echo $(( $1 + 80 )); return ;;
+    shop26c2ot*) a=2; slot=${RUN#shop26c2ot} ;;
+    shop26c2o*) a=1; slot=${RUN#shop26c2o} ;;
+    shop26c2p*) a=0; slot=${RUN#shop26c2p} ;;
+  esac
+  echo $(( 100 + 5 * (a * 30 + ($1 - 1) * 10 + slot - 1) ))
+}
 parent_sha_of() { case "$1" in 1) echo "$PARENT_SHA256_1" ;; 2) echo "$PARENT_SHA256_2" ;; 3) echo "$PARENT_SHA256_3" ;; esac; }
-arm_args() {                        # arm_args K: the arm's trainer flags
+arm_args() {                        # arm_args K: the arm's trainer flags (a seed-slot run: its arm's, as C1's)
   case "$RUN" in
-    shop26cp) echo "--joker-layer record" ;;
-    shop26co) echo "--joker-layer ao1" ;;
-    shop26cot) echo "--joker-layer ao1 --shop-teacher $KK_OUT --shop-teacher-lineage s$1" ;;
+    shop26cp|shop26c2p*) echo "--joker-layer record" ;;
+    shop26cot|shop26c2ot*) echo "--joker-layer ao1 --shop-teacher $KK_OUT --shop-teacher-lineage s$1" ;;
+    shop26co|shop26c2o*) echo "--joker-layer ao1" ;;
   esac
 }
 keep_args() {                       # keep_args START: newest two, plus the plan's four milestones as absolute steps

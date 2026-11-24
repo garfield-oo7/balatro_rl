@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -24,6 +25,27 @@ B1, B2 = list(range(971000, 972000)), list(range(973000, 974000))
 JD = "0.2.3+scoreapi.597d581"
 PARENT = "shop13c_s{k}+ov2"
 ARM = {"shop26cp": ("record", False), "shop26co": ("ao1", False), "shop26cot": ("ao1", True)}
+SLOT_RUN = re.compile(r"shop26c2(p|o|ot)(10|[1-9])")
+SLOT_ARM = {"p": "P", "o": "O", "ot": "OT"}
+SEED_TSV = ROOT / "notes/decisions/rust_port/shop26/stageC/seed_slots.tsv"
+
+
+def arm_of(run: str) -> tuple[str, bool]:
+    """(--joker-layer mode, teacher) of a C1 run or a seed-slot run shop26c2<arm><slot>."""
+    m = SLOT_RUN.fullmatch(run)
+    return ARM[run] if m is None else ARM[{"p": "shop26cp", "o": "shop26co", "ot": "shop26cot"}[m.group(1)]]
+
+
+def seed_of(run: str, k: int) -> int:
+    """The copy's PPO seed: K+80 for C1, else its row of the frozen seed_slots.tsv (read here, not through the code
+    under test)."""
+    m = SLOT_RUN.fullmatch(run)
+    if m is None:
+        return k + 80
+    want = (SLOT_ARM[m.group(1)], f"s{k}", m.group(2))
+    rows = [line.split("\t") for line in SEED_TSV.read_text().splitlines()[1:]]
+    (seed,) = [int(r[4]) for r in rows if (r[1], r[2], r[3]) == want]
+    return seed
 
 
 ROLL = 2560
@@ -42,8 +64,8 @@ def write_record(root: Path, agent: str) -> dict:
     d = (root / agent_row(agent)[0]).parent
     g = d.with_name(d.name + ".gates")
     anchor = sc.PARENT_STEPS[k]
-    files = [f for f in sc.record_files(anchor, ARM[run][1]) if (d / f).is_file()]
-    rec = {"tool": sc.LANE_RECORD_TOOL, "run": run, "lineage": k, "seed": k + 80, "start": anchor,
+    files = [f for f in sc.record_files(anchor, arm_of(run)[1]) if (d / f).is_file()]
+    rec = {"tool": sc.LANE_RECORD_TOOL, "run": run, "lineage": k, "seed": seed_of(run, k), "start": anchor,
            "lane_steps": 1_000_000, "gate_every": 250_000, "files": {f: sc.sha256_of(d / f) for f in files},
            "gates": {f: sc.sha256_of(g / f) for f in sc.production_gates(k, anchor)}, "waived": []}
     (g / "lane_done").write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n")
@@ -58,7 +80,7 @@ def fake_copy(root: Path, run: str = "shop26cot", k: int = 1, final: int | None 
     agent = f"{run}_s{k}+ov2"
     d = (root / agent_row(agent)[0]).parent
     d.mkdir(parents=True)
-    anchor, seed = sc.PARENT_STEPS[k], k + 80
+    anchor, seed = sc.PARENT_STEPS[k], seed_of(run, k)
     _zip(d / "final.zip", {"num_timesteps": anchor + (sc.C1_FINAL if final is None else final), "n_steps": 512,
                            "n_envs": 5, "_n_updates": 3910, "fixture_copy": agent})
     m = anchor + sc.C1_MILESTONE
@@ -66,7 +88,7 @@ def fake_copy(root: Path, run: str = "shop26cot", k: int = 1, final: int | None 
                                           "fixture_copy": agent})
     (d / f"ckpt/ppo_{m}_steps.json").write_text(json.dumps(
         {"milestone": m, "num_timesteps": m, "anchor": anchor, "updates": [[1950, anchor + 195 * ROLL, 0.01, 0.1]]}))
-    mode, teacher = ARM[run]
+    mode, teacher = arm_of(run)
     if teacher:
         rows = [{"update": u, "num_timesteps": anchor + u * ROLL, "ce": 1.0} for u in range(1, 196)]
         rows.append({"update": 196, "num_timesteps": anchor + 196 * ROLL, "teacher": "off"})
@@ -169,9 +191,11 @@ def test_c1_and_probe_screens_refuse_a_parent(tmp_path):
 
 
 @pytest.mark.parametrize("stage,deals", [("C2O", [939000]), ("C2", [934000])])
-def test_c2_cells_wait_for_their_amendment(tmp_path, stage, deals):
+def test_c2_cells_wait_for_their_receipt(tmp_path, stage, deals):
+    """A C2O or C2 manifest binds its receipt (the C2-O eligibility or the approved C2 amendment); without one nothing
+    is admitted (tests/test_shop26c_c2.py has the receipts)."""
     agent = fake_copy(tmp_path, "shop26co", 1)
-    with pytest.raises(SystemExit, match="amendment"):
+    with pytest.raises(SystemExit, match="receipt"):
         check(tmp_path, stage, [agent], ["AO1C"], deals)
 
 
