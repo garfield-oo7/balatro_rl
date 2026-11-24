@@ -251,7 +251,7 @@ if missing:
 sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
 rec = {"tool": "shop26 stage C lane record", "run": run, "lineage": k, "seed": seed, "start": start, "lane_steps": steps,
        "gate_every": every, "files": {f: sha(d / f) for f in want}, "gates": {f: sha(g / f) for f in gates},
-       "waived": sorted(f for f in need if (d.parent / f"{run}_gate_{f[:-5]}.waived").is_file())}
+       "waived": sorted(f for f in need if f.endswith(".pass") and (d.parent / f"{run}_gate_{f[:-5]}.waived").is_file())}
 (g / "lane_done.tmp").write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n")
 os.replace(g / "lane_done.tmp", g / "lane_done")
 print("final.zip " + rec["files"]["final.zip"])' "$dir" "$GATES" "$RUN" "$k" "$(seed_of "$k")" "$START" "$LANE_STEPS" \
