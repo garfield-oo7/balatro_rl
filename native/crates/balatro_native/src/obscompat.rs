@@ -493,11 +493,21 @@ impl RunWrapperState {
     /// / loss `-1`, truncation 0), the win check (`cache.won` = `game_state().won`), the episode-end `run/*` keys
     /// into `info`, `_prev_phase`. Returns `(reward, terminated, truncated)`.
     pub fn after_step(&mut self, game: &Game, terminated: bool, truncated: bool, info: &mut Info) -> Result<(f64, bool, bool), ObsError> {
+        self.after_step_from(R_STEP, game, terminated, truncated, info)
+    }
+
+    /// shop26 Stage C: `after_step` of a scripted step (`RunWrapper.step` with `scripted` set): the reward starts at
+    /// `0.0` instead of `r_step` (`reward = 0.0 if self.scripted else self.r_step`); every other term is the same.
+    pub fn after_scripted_step(&mut self, game: &Game, terminated: bool, truncated: bool, info: &mut Info) -> Result<(f64, bool, bool), ObsError> {
+        self.after_step_from(0.0, game, terminated, truncated, info)
+    }
+
+    fn after_step_from(&mut self, r0: f64, game: &Game, terminated: bool, truncated: bool, info: &mut Info) -> Result<(f64, bool, bool), ObsError> {
         let st = StateSummary::of(game);
         let phase = st.phase;
         let ante = py_int_i64(st.ante)?;
         let mut terminated = terminated;
-        let mut reward = R_STEP;
+        let mut reward = r0;
         if self.prev_phase == "selecting_hand" && !matches!(phase, Phase::SelectingHand | Phase::GameOver) {
             self.blinds += 1;
             reward += R_BLIND;

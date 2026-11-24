@@ -199,6 +199,27 @@ class NativeVecEnv(VecEnv):
         raw, r, term, trunc, info = step_one_captured(self._vec, i, int(a), "NativeVecEnv.step_one_arrays", context)
         return bn.as_arrays(raw, self.envs[i]._shapes), float(r), bool(term), bool(trunc), bn.as_info(info)
 
+    def step_one_scripted(self, i: int, a: int, sort_id: int, context: dict | None = None):
+        """shop26 Stage C: env i alone, one scripted SwapJokersLeft at table index `a` moving the joker `sort_id`
+        (`NativeEnv::step_scripted`: no step cost, no agent step, the step cap raised by one; any guard failure raises,
+        after the crash capture). No autoreset. Returns what `step_one_arrays` returns."""
+        from crash_capture import capture_native, native_pre
+        pre = native_pre(self._vec, {i: int(a)}, indices=[i])
+        try:
+            raw, r, term, trunc, info = self._vec.step_one_scripted(i, int(a), int(sort_id))
+        except Exception as exc:
+            capture_native(self._vec, pre, exc, "NativeVecEnv.step_one_scripted", {"sort_id": int(sort_id), **(context or {})})
+            raise
+        return bn.as_arrays(raw, self.envs[i]._shapes), float(r), bool(term), bool(trunc), bn.as_info(info)
+
+    def max_steps_of(self, i: int) -> int:
+        """Env i's current step cap (scripted steps raise it by one each; a reset restores the configured cap)."""
+        return int(self._vec.max_steps(i))
+
+    def inject_snapshot_of(self, i: int, snapshot_text: str) -> dict:
+        """Tests only: `NativeEnv::inject_snapshot` on env i (same phase required); the refreshed observation arrays."""
+        return bn.as_arrays(self._vec.inject_snapshot_one(i, snapshot_text), self.envs[i]._shapes)
+
     def reset_one_arrays(self, i: int):
         """`reset_one(i, None)`: what the vector's own autoreset does (vector.rs `step`)."""
         raw, info = self._vec.reset_one(i, None)
