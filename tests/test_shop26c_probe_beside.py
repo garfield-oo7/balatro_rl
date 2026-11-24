@@ -155,6 +155,41 @@ def test_exit_states_fail_on_a_changed_hash(what):
         pr.alt_sale_check(FLAGS, [st])
 
 
+# ------------------------------------------------------------------------------------------------ weak boards
+def _make_fixtures():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("make_probe_fixtures", FIX / "make_probe_fixtures.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_weak_boards_regenerate_and_pass_the_saved_state_check():
+    import gzip
+    committed = json.loads(gzip.open(pr.WEAK_BOARDS, "rt").read())
+    assert json.loads(json.dumps(_make_fixtures().boards(), sort_keys=True)) == committed     # the script rebuilds them
+    states, sha = pr.fixture_states(FLAGS)
+    assert sha == bank.sha256(pr.WEAK_BOARDS.read_bytes())
+    assert [st["name"] for st in states] == ["no_target", "weak_xmult", "mail_in", "rich_baron", "ao1_blind"]
+    assert [st["meta"]["unsupported"] for st in states] == [False, False, True, False, False]
+    summary, rebuilt = pr.alt_sale_check(FLAGS, states)
+    assert summary["alt_rebuilds"] == summary["reach_buy"] == 25                 # each of 5 sales frees a slot
+    assert all(r["direct_reason"] == "no_buy_row" for r in rebuilt)              # full boards: no direct buy
+    policy = _tiny_policy(rebuilt[0]["obs"])
+    a = pr.acquire(policy, states[0], rebuilt[0])
+    assert a["p_direct"] == 0.0 and a["k_term"] is None and np.isclose(a["p_acquire"], a["p_sales"]) and a["p_sales"] > 0
+    with pytest.raises(SystemExit, match="built with flags"):
+        pr.fixture_states({**FLAGS, "obs_version": "v1"})
+
+
+def test_weak_board_fails_when_its_state_does_not_rebuild():
+    states, _ = pr.fixture_states(FLAGS)
+    st = copy.deepcopy(states[1])
+    st["d"]["areas"]["jokers"][0]["ability"]["x_mult"] = 3                       # Ramen no longer weak
+    with pytest.raises(SystemExit, match="saved-state check: fixture weak_xmult rebuild does not reproduce"):
+        pr.alt_sale_check(FLAGS, [st])
+
+
 # ------------------------------------------------------------------------------------------------ all-sale P(acquire)
 def test_all_sale_acquire_is_the_f4b_sum_and_holds_k_path():
     firings = _firings()

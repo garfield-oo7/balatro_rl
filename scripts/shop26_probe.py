@@ -236,6 +236,25 @@ def exit_states(out_root, lineage: str) -> list[dict]:
     return out
 
 
+WEAK_BOARDS = bank.ROOT / "tests/fixtures/shop26c/weak_boards.json.gz"
+
+
+def fixture_states(flags: dict, path: Path = WEAK_BOARDS) -> tuple[list[dict], str]:
+    """The weak-board controls (prereg 5.1, under AO1; built by tests/fixtures/shop26c/make_probe_fixtures.py) as probe
+    states, and the fixture file's sha256. Their env flags must be the readout's."""
+    import gzip
+    raw = Path(path).read_bytes()
+    out = []
+    for b in json.loads(gzip.decompress(raw)):
+        if b["flags"] != flags:
+            raise SystemExit(f"shop26 probe: weak board {b['name']} was built with flags {b['flags']}, not {flags}")
+        out.append({"source": "fixture", "name": b["name"], "lineage": None, "deal": None, "copier": b["copier"],
+                    "copier_sid": int(b["copier_sid"]), "group": b["name"], "d": b["d"], "rebuild": b["rebuild"],
+                    "want": {k: b[k] for k in ("obs_sha", "mask_true", "table")}, "alt_sales": b["alt_sales"],
+                    "k_sale": None, "meta": {k: b[k] for k in ("note", "unsupported", "jokers", "kings", "ao1_targets")}})
+    return out, bank.sha256(raw)
+
+
 def _reproduces(rb, want: dict) -> dict[str, bool]:
     import shop26_stage_b as s26
     mask, table = rb.mask(), s26.table_rows(rb.table())
