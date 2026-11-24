@@ -5,11 +5,24 @@ gzip_verified(path): write `path`.gz deterministically (level 9, mtime 0, no fil
 decompressed sha256 equals the original's; returns {"sha256", "bytes", "gz_sha256", "gz_bytes"}. An existing `path`.gz
 (a run stopped before removing `path`) is reused only if it reads back to the same bytes. It never removes `path`;
 the caller does that after recording the result.
+
+Per-game CSVs (data_csv_gz, 24 Nov 2026): every CSV in a data/**/shop_baseline/<cell>/ folder is stored as
+`<name>.csv.gz`. Readers name the logical `<name>.csv` and go through these, which accept either form:
+open_text(path, **kw): a text handle, the same as open(path, **kw) on the plain file.
+content_sha256(path): sha256 of the decompressed bytes, so a hash pinned on the plain file still matches.
+csv_files(folder): the logical `<name>.csv` paths of the CSVs in `folder`, in either form, sorted.
+write_csv_gz(path, rows, columns): the bytes the old plain writer produced, gzipped (level 9, mtime 0, no name),
+written through a temp file; a plain twin `<name>.csv` is removed just before the rename, so a failure leaves the file
+missing (loud), never stale.
+A CSV present in both forms is refused (FileExistsError): one of them is stale.
 """
 from __future__ import annotations
 
+import csv
 import gzip
 import hashlib
+import io
+import os
 import shutil
 from pathlib import Path
 
@@ -31,9 +44,56 @@ def resolve(path) -> Path:
     return p
 
 
+def _resolve_csv(path) -> Path:
+    """resolve(), refusing a CSV present both plain and gzipped."""
+    p = Path(path)
+    plain = p.with_name(p.name[:-3]) if p.name.endswith(".csv.gz") else p
+    if plain.name.endswith(".csv") and plain.exists() and plain.with_name(plain.name + ".gz").exists():
+        raise FileExistsError(f"{plain} exists both plain and gzipped; one of them is stale")
+    return resolve(p)
+
+
 def read_bytes(path) -> bytes:
-    p = resolve(path)
+    p = _resolve_csv(path)
     return gzip.decompress(p.read_bytes()) if p.suffix == ".gz" else p.read_bytes()
+
+
+def open_text(path, **kw):
+    p = _resolve_csv(path)
+    return gzip.open(p, "rt", **kw) if p.suffix == ".gz" else open(p, **kw)
+
+
+def content_sha256(path) -> str:
+    p = _resolve_csv(path)
+    with (gzip.open(p, "rb") if p.suffix == ".gz" else open(p, "rb")) as fh:
+        return _sha(fh)[0]
+
+
+def csv_files(folder) -> list[Path]:
+    folder = Path(folder)
+    names = sorted(p.name[:-3] if p.name.endswith(".gz") else p.name
+                   for p in folder.iterdir() if p.name.endswith((".csv", ".csv.gz")) and not p.name.startswith("._"))
+    if twins := sorted({n for n in names if names.count(n) > 1}):
+        raise FileExistsError(f"{folder}: {twins} exist both plain and gzipped; one of each is stale")
+    return [folder / n for n in dict.fromkeys(names)]
+
+
+def write_csv_gz(path, rows: list[dict], columns: tuple = ()) -> None:
+    dst = Path(path)
+    if not dst.name.endswith(".csv.gz"):
+        raise ValueError(f"{dst}: write_csv_gz writes <name>.csv.gz")
+    plain = dst.with_name(dst.name[:-3])
+    _resolve_csv(plain)                                # refuses an existing pair before anything is touched
+    buf = io.StringIO(newline="")
+    w = csv.DictWriter(buf, fieldnames=list(dict.fromkeys([*columns, *(k for r in rows for k in r)])) or ["seed"])
+    w.writeheader()
+    w.writerows(rows)
+    tmp = dst.with_name(f".{dst.name}.tmp")             # matches no `<stream>.csv*` glob
+    with open(tmp, "wb") as fo, gzip.GzipFile(filename="", mode="wb", fileobj=fo, compresslevel=9, mtime=0) as gz:
+        gz.write(buf.getvalue().encode())
+    if plain.exists():                                 # an earlier plain recording: gone before the new file appears
+        plain.unlink()
+    os.replace(tmp, dst)
 
 
 def gzip_verified(path) -> dict:
@@ -48,7 +108,7 @@ def gzip_verified(path) -> dict:
         with open(dst, "rb") as fi:
             gz_sha, gz_n = _sha(fi)
         return {"sha256": sha, "bytes": n, "gz_sha256": gz_sha, "gz_bytes": gz_n}
-    tmp = dst.with_name(dst.name + ".tmp")
+    tmp = dst.with_name(f".{dst.name}.tmp")             # matches no `<stream>.csv*` glob
     with open(src, "rb") as fi, open(tmp, "wb") as fo, \
             gzip.GzipFile(filename="", mode="wb", fileobj=fo, compresslevel=9, mtime=0) as gz:
         shutil.copyfileobj(fi, gz, CHUNK)
@@ -57,7 +117,7 @@ def gzip_verified(path) -> dict:
     if (back, m) != (sha, n):
         tmp.unlink()
         raise ValueError(f"{src}: compressed copy does not read back to the same bytes")
-    tmp.rename(dst)
+    os.replace(tmp, dst)
     with open(dst, "rb") as fi:
         gz_sha, gz_n = _sha(fi)
     return {"sha256": sha, "bytes": n, "gz_sha256": gz_sha, "gz_bytes": gz_n}

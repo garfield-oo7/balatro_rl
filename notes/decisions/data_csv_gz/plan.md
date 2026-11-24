@@ -1,9 +1,11 @@
-# data/ CSVs gzipped: plan v3 (24 Nov 2026, Sol + Opus council round 2)
+# data/ CSVs gzipped: plan v4 (24 Nov 2026, Sol + Opus council round 3)
 
 Goal: cut every checkout and worktree by about 3.9 GB by storing the per-game CSVs gzipped, with no number changing;
 add a rule that removes finished worktrees without losing a file. Facts: `facts.md`. Lands at the start of Round 33
 (owner, 24 Nov): this branch carries code, tests and docs; no data file is converted on it.
 v2 -> v3: the round 1 objections, Sol (S1-S6) and Opus (O1-O10), each mapped below as [S#]/[O#].
+v3 -> v4: round 2 objections, Sol (R2S1-R2S6) and Opus (R2O1-R2O8), in `../advisor/data_csv_gz_council_r2.md`; the
+section 10 amendments override the sections above where they differ.
 
 ## 1. Which files
 Rule: **every `*.csv` inside a `data/**/shop_baseline/<cell>/` folder is stored as `<name>.csv.gz`** (gzip level 9,
@@ -93,6 +95,46 @@ AGENTS.md (Storage and housekeeping) and `campaign_protocol.md` step 7. A worktr
 Then `git worktree remove <path>` (never `--force`) and `git branch -d <branch>` (never `-D`); prefer the T3 worktree
 tools when the worktree belongs to a T3 thread. The owner's 24 Nov brief is the standing approval for removing a
 worktree that passes these checks; it does not cover ignored files outside the allowed list.
+
+## 10. v4 amendments (round 2)
+- **Guard by string literal, not by call** [R2S1, R2O1]. `tests/test_data_csv_gz.py` flags every line holding a string
+  literal that names a shop_baseline stream `.csv` (any `<word>.csv` literal in a file that mentions `shop_baseline`
+  or a known stream), or a `*.csv` / `.csv` pattern literal, in `scripts/`, `tests/`, and every tracked executable
+  under `notes/` and `logs/` that is not on the pinned frozen list. Exempt: lines that call `raw_files`, and lines in
+  the allowlist `notes/decisions/data_csv_gz/reader_audit.tsv` (file, exact stripped line text, disposition). An
+  edited or new line falls out of the allowlist and fails, so every change is re-audited. Writer names are literals
+  too, so a plain-name `_write_csv` call is flagged the same way. Tests prove the guard catches the two-line pattern
+  `hp = os.path.join(d, "hand_events.csv")` / `if os.path.exists(hp)` (`shop20_board_facts.py:182-183`), the
+  `read_csv(folder / "blinds.csv")` call into a local helper (`shop20_facts.py:140`), and a stream list defined
+  elsewhere (`round29_check.py` fill pins).
+- **Frozen list** [R2S5, R2O7]: generated mechanically (tracked `notes/**` and `logs/**` executables, `.py` `.sh`
+  `.patch`, naming a stream), pinned in the guard by path and git blob id, plus `scripts/shop01_lanes.sh` and
+  `scripts/shop01b_lanes.sh` (they run `logs/shop01_readouts.py`). The README lists each with how to run it: at the
+  commit its note records, or at the parent of the conversion commit; outside inputs (retained `runs/`, named refs)
+  named per script. A frozen script that a current entry point still invokes is migrated instead.
+- **Conversion preflight and exact paths** [R2S2, R2O5]: before the first change, each source's `git hash-object`
+  must equal its HEAD blob (a locally modified CSV is refused), no `<name>.csv.gz` destination may already exist for
+  an inventoried `<name>.csv`, and the inventory is written to a temp name and renamed into place (atomic). Staging
+  is per path: `git add -- <name>.csv.gz` and `git rm --cached -q -- <name>.csv`, never `git add -A`. Resume and
+  roll back read the persisted inventory. Rollback (trial): `git restore --source=HEAD --worktree -- <inventoried
+  plain paths>` and remove exactly the inventoried `.csv.gz` paths.
+- **Helpers** [R2S3, R2O3, R2O4, R2O8]: `write_csv_gz` refuses an existing plain/gz pair before touching anything;
+  a failed rename leaves the file missing, never stale (tested by injecting the failure); `csv_files` refuses a pair;
+  temp files are `.<name>.tmp` (match no `<stream>.csv*` glob or `*.csv`), and `--check` flags leftover `.*.tmp`
+  files under shop_baseline. `open_text` takes keyword arguments only; a migrated `open(p, "r")` drops the mode.
+  `write_csv_gz` encodes UTF-8; the old writer used the locale encoding, which is UTF-8 on both machines (README).
+- **Expected path difference** [R2O2]: `glob("*.csv")` also returned the 114 `._*.csv` AppleDouble files in 12
+  shop12 cells; the helpers skip `._*`, so section 6.2 compares logical stream paths with `._*` excluded, stated.
+- **`--check` in `notes/minimum_tests.md`** [R2O-O10]: reason, 63 folders already mix `blinds.csv.gz` with plain CSVs.
+- **Worktree rule** [R2S4, R2O6]: `git fetch` first; head from `git -C <path> rev-parse HEAD` (works detached);
+  ignored files from `git -C <path> status --short --untracked-files=all --ignored=traditional`; `.venvs` passes
+  only if `test -L` (a real folder does not); the T3 thread owning the worktree must be settled. Approval: the rule
+  quotes the owner's 24 Nov brief, "when a thread's work is committed, pushed, and merged or absorbed into another
+  pushed branch, and no agent or job is running in it, remove its worktree with `git worktree remove` and delete its
+  local branch". That covers the worktree and branch only; any ignored file outside the allowed list still goes
+  through retention or to the owner as a path list (AGENTS.md "Clean-up approvals").
+- **Landing** [R2S6]: the README records the Round 32 close-out SHA it was merged on top of, and one verified
+  conversion commit lands on both branches.
 
 ## 9. Out of scope
 History rewrite; deleting the 138 `._*` files (owner decision); `runs/`, `archive/`, `~/balatro_backup`.
