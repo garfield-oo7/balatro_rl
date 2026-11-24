@@ -23,7 +23,8 @@ the full-cohort rule, crash recovery) applies as written in plan v4.1.
   step penalty, not counted toward the step cap, not in PPO's rollout), with no reward term. Judge it first on whether
   the agent buys and keeps Blueprint (mechanism readout), then on blinds. Also plan a dedicated AO2-vs-AO test on the
   current baseline (AO2 is NOT going into the baseline until that test passes)." Item 1 of that decision was not
-  relayed to this thread; the Lab thread is asked before the freeze whether it touches Stage C.
+  relayed to this thread. From the record it is the guard the audit's question 1 proposed, now AGENTS.md "Joker reorder:
+  never drop it" (owner, 22 Nov), which every Stage C arm follows (sections 2 and 6).
 - **24 Nov 2026, round 2:** R2-1 A: the reorder in training (O, OT) and in C1's evaluation of every arm is AO1 (AO v1's
   rule at Antes 1-8). R2-2 A: he almost never sells a Blueprint that copies a strong joker.
 - 21 Nov 23:25 SGT: planning only until frozen and reviewed; delete nothing without Agam's path-list approval
@@ -154,7 +155,9 @@ it holds under AO1:
 AO1-consistent when AO1-ranked K makes the recorded trade, the bought copier is live under AO1, and its AO1 target is
 the AO2 target recorded at that exit. The same rule applies to Brainstorm. The teacher fits only AO1-consistent trades
 (a pair's sale and buy labels together); (took) and (stayed) read the AO1-consistent full-board probe paths. Frozen
-counts (`out/ao1_k_rerank.txt`; per-firing list `out/ao1_k_rerank_list.json`, sha256 recorded at the freeze):
+counts (`out/ao1_k_rerank.txt`; per-firing list `out/ao1_k_rerank_list.json`, sha256 27c9887a...). The freeze receipt pins
+the listing, the exact fit and probe manifests derived from it, the AO2 reproduction (99 of 99 sampled) and the refusal
+counters (0 scoring failures, 0 preflight refusals):
 
 | Blueprint, AO1-consistent | s1 | s2 | s3 | Plan 3.6 floor |
 |---|---|---|---|---|
@@ -168,7 +171,8 @@ Brainstorm: 212 of 307 fitting and 55 of 103 probe trades. Excluded trades' prob
 **What this bank rests on, stated for every write-up.** Each kept label is a legal, funded decision at a real shop state
 that AO1-ranked K would also make, with the same copied joker as in the game where V was measured. Plan 3.5 tied the
 spending gate to "one reorder used for everything"; the owner's R2-1 answer moved training and evaluation to AO1, so
-this is an owner amendment of 3.5: **V = +0.83 under AO2 is the historical spending gate for C1, and AO1 is the live
+this is one plan amendment in two parts: the owner chose the reorder (AO1, R2-1), and the council decided how that
+choice changes the spending gate: **V = +0.83 under AO2 is the historical spending gate for C1, and AO1 is the live
 test**, measured by OT's own C1 lines and, if it advances, C2. The value of the trade under AO1 is unmeasured, the states
 come from AO2 games (AO1 play could reach different shops), and an AO1-compatible target can still be weak.
 
@@ -178,7 +182,9 @@ keeps labels (Sol r2); Kk+AO1, Kf+AO1 and the AO1 base play the selected deals; 
 one-family extension (927000-929999, then reserved) and V rules run on the AO1 outputs, with V read on the Blueprint-only
 stratum; a new hashed bank and probe manifest keep the original fit/probe split, with the AO1-live filter frozen before
 the re-scan. V at or below zero stops OT; a positive V whose interval crosses zero takes the value-unconfirmed route; a
-coverage shortfall holds OT. OT's lanes start only after B's route is logged, and no C1 readout opens before then. Cost:
+coverage shortfall holds OT. OT's lanes start only after B's route is logged, and no C1 readout opens before then; the
+later OT wave stays matched to its P and O copies by lineage, seed and machine. 927000-929999 is then reserved as B's
+count-only extension, and its games are in the budget. Cost:
 about 18,000 games, about 2-2.5 Mac h at W=12, plus a readout and its review.
 
 **Either way:** the same floors (per lineage at least 40 fitting Blueprint trades, 20 full-board pairs, 10 full-board
@@ -271,7 +277,7 @@ live-sale share, and the BOUGHT, NOT KEPT route. No reward term in any arm.
   per 1,000 deals per copy (598 eligible offers in 15,000 parent games), so about 240 per arm.
 
 ### 5.4 Then blinds (owner: "then on blinds")
-**C1 ordinary-deal reading (descriptive for the six trained copies).** O minus P and OT minus P, greedy AO1, all three
+**C1 ordinary-deal reading (descriptive for the trained copies: six if OT is held before launch, nine otherwise).** O minus P and OT minus P, greedy AO1, all three
 matched lineage pairs on the 2,000 fixed deals: equal-lineage mean, every lineage difference, and a paired
 deal-cluster interval (whole deals resampled jointly across lineages, copies fixed). Its one use in a rule is the
 no-collapse line.
@@ -309,11 +315,12 @@ reading and counts as p = 1 in the family.
   minus P) over every listed AO1 probe-screen deal (at least 30 complete paired deals per lineage, else the screen
   fails), m_K = the realised size of the fresh AO1 parent list. v_K = tau^2 + s_delta,K^2 / (2 m_K); SE =
   sqrt(2 x sum_K v_K / (9n)) for n copies per lineage per arm; power from a noncentral t with 6n - 6 df, noncentrality
-  0.30 / SE, two-sided 5% cutoffs. **tau = 0.25 binds** (above the 0.21 implied by the upper end of shop19's copy sd,
+  0.30 / SE, two-sided cutoffs at the alpha set below. **tau = 0.25 binds** (above the 0.21 implied by the upper end of shop19's copy sd,
   sqrt(0.237^2 - 0.0119), to allow more spread on opportunity deals); 0.10, 0.15, 0.21 and a stress case 0.30 are
   printed. n = the smallest value from 5 to 10 with 80% power at tau 0.25, at alpha 0.025 when C2-O is scheduled and
   0.05 when the conditional C2 runs alone; above 10, the screen fails. An ordinary-deal sensitivity with the paired sd
-  4.87 is printed. (For scale, with that sd and 190 deals per lineage at tau 0.25: n = 8 gives 82% power at 0.05 and 73%
+  4.87 is printed. The scheduled family (one endpoint or two) is recorded before the first C2 lane, so a later failure
+  cannot reset the cutoff. (For scale, with that sd and 190 deals per lineage at tau 0.25: n = 8 gives 82% power at 0.05 and 73%
   at 0.025; n = 10 gives 83% at 0.025; Sol r2.)
 - **Cohort:** the advancing arm and P, the first n seed slots of their cells (section 2). P's slots 1-5 are shared with
   C2-O; if O advances, O's slots 1-5 are shared too. Each manifest names all required cells and evaluation blocks. The
@@ -402,8 +409,7 @@ Owner: "AO2 is NOT going into the baseline until that test passes." It gets its 
 ## 11. Open items
 - Council round 3 (the last): the bank (4.1, the AO1-consistent bank, or fallback B), the ordered route (5.1), the
   joint C2 rule (5.4), and every r2 disposition in section 13.
-- Before the freeze: the Lab thread confirms whether item 1 of the 22 Nov decision touches Stage C; the campaign log is
-  re-checked for the deal blocks and for experiments pinning the obs v2 digest.
+- Before the freeze: the campaign log is re-checked for the deal blocks and for experiments pinning the obs v2 digest.
 
 ## 12. Differences from plan v4.1
 - Arm O is required and gets its own mechanism verdict (owner, 22 Nov); plan section 4 let O advance only on OT's lines.
