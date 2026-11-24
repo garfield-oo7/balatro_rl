@@ -31,11 +31,18 @@ and no leak or isolation assert fired.
 | paired losses | 0 | 0 | 0 | 0 |
 
 - **Where the saves came from.** Ante 5 Boss 3 saves (15 blinds), Ante 7 Boss 2 (6), Ante 6 Big 2 (2), Ante 6 Boss 1
-  (2), Ante 7 Big 1 (1). No save at Ante 8: the Ante 8 Boss save rate is 0 of 152 (all 152 acted), exact 95% interval
-  0 to 2.4%.
-- **LD's action.** About 2.7 discards per acted game (3,377 / 1,231) (it keeps digging while hands stay at one and the conditions
-  hold). Ranker levels: C1 on nearly all rows, C2 on 1, the first-largest fallback on 8, none 0.
-- **Bound routes** over all LD rows: high board 358, static preview 879.
+  (2), Ante 7 Big 1 (1). The 9 saves are on 9 distinct deals. Sol's per-deal recount gives deal sums of 1, 1, 1, 2, 3,
+  3, 3, 3 and 9 blinds; 9 of the 26 come from one game (copy 3, deal 980481).
+- **Ante 8 Boss.** No save: 0 of the 152 archived candidates, and 0 of the 152 games where LD acted, over 107
+  distinct deals. The exact binomial 95% interval, 0 to 2.4%, is descriptive only, because copies share deals. The
+  checker's deal-cluster interval reads [0, 0], an artifact of zero events; it gives no useful upper bound.
+- **LD's action.** About 2.7 discards per acted game (3,377 / 1,231); it keeps digging while hands stay at one and
+  the conditions hold. At the Ante 8 Boss: 537 discards over 152 games (3.5 per game). Ranker levels: C1 on nearly
+  all rows, C2 on 1, the first-largest fallback on 8, none 0. The pilot shows how often this rule's digs cleared;
+  it does not isolate why the replacement cards so rarely made a clearing hand.
+- **Bound routes**: high board 358, static preview 879. These count the 1,237 supported archive comparisons through
+  the cut (or the whole replay when LD never acted). The live bound and legality checks covered every executed LD
+  discard, including those after the cut.
 - **Control clears after a candidate**: the 5 pre-registered Mr. Bones rows ((2, 980159), (2, 980187), (1, 980783),
   (2, 980783), (1, 980980), the last a hidden-path audit row). LD declined at each and every replay cleared as
   archived.
@@ -68,5 +75,6 @@ log row.
 LD does what it was built to do. It never cost a blind (0 paired losses in 1,245 replays), and it saved 9 losing last
 hands. But the effect is small: about 0.009 blinds per deal. None of the saves turned into a win, and it never saved
 an Ante 8 Boss. A fresh test that could detect a gain this small would need about 1,400 deals and 25 Mac hours, more
-than the plan allows. The lever-decision exposure (1,245 trigger games, 152 at the Ante 8 Boss) was right; what was
-missing is that a dig on the last hand rarely finds a winning hand when every searched option already scores 0.
+than the plan allows. The lever-decision exposure (1,245 trigger games, 152 at the Ante 8 Boss) was right. What the
+pilot adds is the save rate: when every searched option already scores 0 on the last hand, digging cleared the blind
+in 9 of 1,245 games. The pilot does not show why the new cards so rarely made a clearing hand.
