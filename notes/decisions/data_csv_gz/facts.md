@@ -12,8 +12,8 @@ Measured on branch `data-csv-gz` at `3f68a6bff` (main), Linux box. Commands are 
   per_seed 8.5 (12 files), everything else under 7.
 - Largest CSVs outside `shop_baseline/`: `data/training_curves.csv` 27 MB, `data/jackdaw_0.2.3/per_seed.csv` 2.5 MB,
   the other per_seed files 0.2 to 1.7 MB, `win_panel.csv` 0.7 MB.
-- Git pack 554 MB (owner's brief); the cost is in each checked-out worktree. Five worktrees exist today
-  (`git worktree list`): main checkout, this one, `round32`, `t3/round32-fix-c`, `t3/round32-analysis`.
+- Git pack 554 MB (owner's brief); the cost is in each checked-out worktree. Six worktrees exist today
+  (`git worktree list`): main checkout, this one, `round32`, `t3/round32-r3`, `t3/round32-fix-c`, `t3/round32-analysis`.
 
 ## What already exists
 - 63 `blinds.csv.gz` files are already tracked (shop18_fresh920000, shop19_*, round27_rr78_966000, shop25_rr_964000,
