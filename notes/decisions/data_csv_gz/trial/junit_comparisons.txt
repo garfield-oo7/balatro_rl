@@ -1,0 +1,6 @@
+== base_data_tests -> new_plain
+before {'skipped': 299, 'passed': 580, 'failed': 11} after {'skipped': 413, 'passed': 1350, 'failed': 30} changed 0 only-before 0 only-after 903
+== new_plain -> new_gz
+before {'skipped': 413, 'passed': 1350, 'failed': 30} after {'skipped': 413, 'passed': 1350, 'failed': 30} changed 0 only-before 0 only-after 0
+== mac_base -> mac_tests
+before {'skipped': 414, 'passed': 1312, 'failed': 38} after {'skipped': 414, 'passed': 1341, 'failed': 38} changed 0 only-before 0 only-after 29

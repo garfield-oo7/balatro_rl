@@ -1,0 +1,7 @@
+du -sm data / du -sm --apparent-size data (MiB)
+before:
+4009	data
+3999	data
+after trial conversion:
+321	data
+311	data
