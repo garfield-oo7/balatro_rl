@@ -510,7 +510,7 @@ class ProcessRunner:
             if p.poll() is None:
                 try:
                     os.killpg(p.pid, sig)
-                except ProcessLookupError:
+                except (ProcessLookupError, PermissionError):   # macOS: EPERM for a group whose leader exited
                     pass
 
     def pause(self) -> None:
@@ -534,7 +534,10 @@ class ProcessRunner:
             try:
                 p.wait(timeout=60)
             except subprocess.TimeoutExpired:
-                os.killpg(p.pid, signal.SIGKILL)
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):   # macOS: EPERM for a group whose leader exited
+                    pass
 
 
 # ------------------------------------------------------------------------------------------------ power and pins
