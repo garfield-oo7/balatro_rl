@@ -86,8 +86,13 @@ FILE_LIMIT = 4 * 10**6                # RLIMIT_FSIZE of every worker: no file a 
 FILES_PER_GAME = 8                    # a game writes its line, at most 4 capture parts (each via one temp file) and
 #                                       its crash record: at most 8 files
 DISK_MARGIN = FILE_LIMIT * FILES_PER_GAME   # per in-flight game: bounds its writes between two disk samples
-LOG_LIMIT = 16 * 10**6                # LimitFSIZE of the launcher unit: the launcher log and the dispatcher's files
-STOP_GRACE = 900.0                    # seconds past the deadline before the unit's RuntimeMaxSec kills the run
+LOG_LIMIT = 16 * 10**6                # the launcher's file-size limit (LimitFSIZE on Linux, ulimit -f on the Mac): the
+#                                       launcher log and every file the dispatcher writes stop at it
+TAIL_FILES = 8                        # files that may grow after the last disk sample, each at most LOG_LIMIT (code
+#                                       review r3 item 6): the launcher log and exit marker, the manifest, power log,
+#                                       acceptance ledger, host ledger, invalid.json and the last checked game's receipt
+STOP_GRACE = 900.0                    # cleanup seconds after the launcher stops the workers at the cap, before it (and
+#                                       the unit's RuntimeMaxSec) kills the whole run
 FORECAST_FACTOR = 1.5                 # stop at 1.5 x the revised forecast (item 10)
 HARD_HOURS = {"mac": 6.0, "linux": 22.0}   # Phase 1 per host (plan section 9)
 HEARTBEAT_EVERY = 60.0                # active seconds between host-ledger heartbeats
@@ -223,6 +228,8 @@ class Runner(ProcessRunner):
 
     def __init__(self, workers: int, out: Path, env: dict[str, str]) -> None:
         super().__init__(workers, out, env, cmd=[sys.executable, "-u", __file__, "worker", "--out", str(out)])
+        # each worker leads its own process group; the launcher's guard freezes and kills them by this list (r3 item 6)
+        Path(f"{out}.workers").write_text("".join(f"{p.pid}\n" for p in self.procs))
 
     def start(self, w: int, job: Job) -> None:
         self.send(w, {"agent": job.agent, "deal": job.deal, "capture": job.capture, "sub": job.sub})
@@ -262,15 +269,10 @@ def game_checker(out: Path) -> Callable[[Job, Result, bytes], list[str]]:
             if bad:
                 return [f"identity: {x}" for x in bad]
         if job.capture:
-            try:
-                cap = C.load_capture(g, Path(res.file).parent / "capture")
-                cov = C.coverage_failures(job.key, g, cap)
-            except C.CaptureUnreadable as e:            # unreadable capture data blocks every field (plan 5(c))
-                cov = {f: [f"{lab}: {e}"[:500]] for f in C.COVERAGE_FIELDS}
+            try:                                        # the snapshot's recheck calls the same function (r3 item 4)
+                cov = C.coverage_receipt(job.key, g, Path(res.file).parent / "capture")
             except SystemExit as e:                     # a pinned-list refusal (the fixture-list read): run level
                 return [f"pin: {lab}: coverage refused a pinned input ({e})"[:2000]]
-            except Exception as e:  # noqa: BLE001 (a checker error is a field failure; interrupts propagate)
-                cov = {f: [f"{lab}: coverage could not run ({type(e).__name__}: {e})"[:500]] for f in C.COVERAGE_FIELDS}
             (Path(res.file).parent / "coverage.json").write_text(json.dumps(
                 {"copy": job.copy, "deal": job.deal, "record_sha256": hashlib.sha256(data).hexdigest(),
                  "fields": cov}, indent=1, sort_keys=True))
@@ -281,16 +283,22 @@ def game_checker(out: Path) -> Callable[[Job, Result, bytes], list[str]]:
 def publish(out: Path, job: Job, r: dict) -> dict:
     """Move an accepted game from its staged folder into `<cell>/ckpt`, `<cell>/capture` and `<cell>/coverage`, and
     return its acceptance record (the ledger row with every file's sha256). The line moves last, so a crash before the
-    ledger row leaves a game a resume replays."""
+    ledger row leaves a game a resume replays. A declared part missing from staging (its receipt fails every field) is
+    bound absent (`absent`), and the game is still accepted (code review r3 item 4)."""
     staged = Path(r["file"])
     base = out / job.sub
     raw = staged.read_bytes()
     line = json.loads(raw)
     parts = (line.get("round32") or {}).get("parts") or {}
-    for meta in parts.values():
+    absent = []
+    for part, meta in parts.items():
+        src = staged.parent / "capture" / str(meta.get("file"))
+        if not src.is_file():                          # the receipt already fails every field: bind the absence
+            absent.append(part)
+            continue
         dst = base / "capture" / meta["file"]
         dst.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(staged.parent / "capture" / meta["file"], dst)
+        os.replace(src, dst)
     cov = None
     if job.capture:                                    # every capture-on line, parts or not (code review r2 B4)
         dst = base / "coverage" / f"{job.agent}_{job.deal}.json"
@@ -301,7 +309,7 @@ def publish(out: Path, job: Job, r: dict) -> dict:
     dst.parent.mkdir(parents=True, exist_ok=True)
     os.replace(staged, dst)
     return {**r, "file": str(dst), "sha256": hashlib.sha256(raw).hexdigest(), "capture": job.capture,
-            "parts": parts, "coverage": cov}
+            "parts": parts, "coverage": cov, **({"absent": sorted(absent)} if absent else {})}
 
 
 def dir_bytes(p: Path) -> int:
@@ -379,6 +387,17 @@ class Dispatcher(r31d.Dispatcher):
         if last is not None and last["status"] == "fail":
             self._terminate_inflight("gate mismatch" if res.ok else "invalidating worker error")
         return more
+
+    def _worker_exit(self, w: int, res: Result) -> None:
+        """A worker lost outside a checked result: its pipe broke when a game was submitted, or it exited (EOF) with no
+        game in flight (code review r3 item 5, A2 item 1). An interrupted launch, as a crash is: submissions stop,
+        every in-flight game is terminated at once (never drained) and the launch closes "interrupted" (resumable).
+        Round 31's `worker_exit` closure is not used."""
+        if w in self.idle:
+            self.idle.remove(w)
+        self.closed = self.closed or "interrupted"
+        self.log({"event": "close", "why": "interrupted", "worker": w, "error": res.error, "t": self.clock()})
+        self._terminate_inflight("worker lost")
 
     def _terminate_inflight(self, why: str) -> None:
         if not self.inflight:
@@ -476,7 +495,7 @@ def host_outputs(path: Path, host: str) -> set[Path]:
         for o in [x.get("out"), *(x.get("outs") or [])]:
             if o:
                 o = local(o)
-                outs |= {o, Path(f"{o}.log"), Path(f"{o}.exit"), Path(f"{o}_launch_pmset.txt")}
+                outs |= {o, Path(f"{o}.log"), Path(f"{o}.exit"), Path(f"{o}.workers"), Path(f"{o}_launch_pmset.txt")}
     return outs
 
 
@@ -556,9 +575,12 @@ def certification(out: Path, platform: str, head: str, models: dict, lists: dict
     report): the finalized accepted-run snapshot of OUT (`round32_check.accepted_snapshot`, with the coverage checks
     re-run on the accepted parts and equal to their receipts) at this platform and head, bound to `host_ledger`;
     the launch binding names these models and lists and no walk; each of the `off` and `on` cells holds exactly the
-    frozen 30 identity keys; every pair's on/off comparison, recomputed, passes; and the run is complete. With
-    `want_sha`, the manifest must be those bytes. Returns (failures, evidence): evidence holds the snapshot digest, the
-    acceptance-ledger digest, the manifest sha256, the run IDs and the coverage tally per field, for the receipt."""
+    frozen 30 identity keys; every accepted line passes the pinned archive comparison again and every pair's on/off
+    comparison, recomputed, passes (code review r3 item 1); and the run state (`round32_check.run_status`, through the
+    snapshot) is complete: its latest attempt is the manifest's, closed `complete` by a stop row of identity mode at
+    this head on one host, and the acceptance ledger holds only identity cells. With `want_sha`, the manifest must be
+    those bytes. Returns (failures, evidence): evidence holds the snapshot digest, the acceptance-ledger digest, the
+    manifest sha256, the run IDs, the host and the coverage tally per field, for the receipt."""
     import round32_check as C
     out = Path(out).expanduser().resolve()
     mf = out / "manifest.json"
@@ -567,7 +589,7 @@ def certification(out: Path, platform: str, head: str, models: dict, lists: dict
     if want_sha is not None and hashlib.sha256(mf.read_bytes()).hexdigest() != want_sha:
         return [f"{mf}: not the bytes the receipt binds"], {}
     try:
-        snap = C.accepted_snapshot(out, recheck_coverage=True)
+        snap = C.accepted_snapshot(out, recheck_coverage=True, host_ledger=host_ledger)
     except ValueError as e:
         return [f"{out}: {e}"[:1000]], {}
     doc, games = snap["doc"], snap["games"]
@@ -585,6 +607,13 @@ def certification(out: Path, platform: str, head: str, models: dict, lists: dict
         bad.append(f"{out}: the identity run is {doc['disposition']}, not complete")
     keys = set(identity_keys())
     for cell in ("off", "on"):
+        for key, g in sorted(games[cell].items()):
+            try:
+                fails = C.archive_failures(key, g["line"])
+            except BaseException as e:  # noqa: BLE001 (a refused archive reference refuses the certification)
+                fails = [f"the archive reference was refused ({type(e).__name__}: {e})"]
+            if fails:
+                bad.append(f"{out}: {cell} line {key} is not its archive replay: {fails[0]}"[:500])
         have = set(games[cell])
         if have != keys:
             bad.append(f"{out}: the {cell} cell holds {len(have & keys)} of the {IDENTITY_PAIRS} frozen identity "
@@ -610,19 +639,28 @@ def certification_failures(out: Path, platform: str, head: str, models: dict, li
     return certification(out, platform, head, models, lists, host_ledger, want_sha)[0]
 
 
+LEDGER_COPY = "host_ledger_{own}.jsonl"   # the one bound copy of another machine's campaign ledger (r3 item 8)
+
+
 def ledger_failures(host_ledger: Path, platform: str, own: str) -> list[str]:
-    """The campaign ledger rule (code review r2 B5): certification and production charge the campaign host ledger
-    (`HOST_LEDGER`, one per machine), never a fresh file. A certification made on the other machine (`own` != this
-    platform: the Linux certification read on the Mac) is read from its copy beside the campaign ledger."""
+    """The campaign ledger rule (code review r2 B5, r3 item 8): certification and production charge the campaign host
+    ledger (`HOST_LEDGER`, one per machine), never a fresh file. A certification made on the other machine (`own` !=
+    this platform: the Linux certification read on the Mac) is read from the one explicitly bound copy of that
+    machine's ledger, `LEDGER_COPY` beside the campaign ledger; any other file, a sibling included, is refused."""
     want = Path(HOST_LEDGER).expanduser().resolve()
     got = Path(host_ledger).expanduser().resolve()
-    ok = got == want if own == platform else got.parent == want.parent
-    return [] if ok else [f"{host_ledger} is not the campaign host ledger {want} (code review r2 B5)"]
+    if own != platform:
+        want = want.with_name(LEDGER_COPY.format(own=own))
+    return [] if got == want else [f"{host_ledger} is not the campaign host ledger {want} (code review r3 item 8)"]
 
 
-def charge_sources(host_ledger: Path, host: str | None = None, until: float | None = None) -> list[str]:
-    return sorted(x.get("source_sha256") for x in host_ledger_lines(host_ledger) if x.get("event") == "charge" and
-                  (host is None or x.get("host") == host) and (until is None or float(x.get("t", 0.0)) <= until))
+def charge_rows(host_ledger: Path, host: str, until: float | None = None) -> list[dict]:
+    """The host's charge lines (code review r3 item 8: each with its amount) up to `until`, in a canonical order."""
+    rows = [{"source_sha256": x.get("source_sha256"), "active_seconds": float(x.get("active_seconds") or 0.0),
+             "t": float(x.get("t") or 0.0)} for x in host_ledger_lines(host_ledger)
+            if x.get("event") == "charge" and x.get("host") == host and
+            (until is None or float(x.get("t", 0.0)) <= until)]
+    return sorted(rows, key=lambda r: (str(r["source_sha256"]), r["t"], r["active_seconds"]))
 
 
 def receipt_failures(raw: bytes | None, sha: str | None, platform: str, hard: float, forecast: float | None,
@@ -649,6 +687,9 @@ def receipt_failures(raw: bytes | None, sha: str | None, platform: str, hard: fl
     bad += [f"the cap receipt's {k} is {doc.get(k)!r}, not {v!r}" for k, v in want.items() if doc.get(k) != v]
     if head is not None and (not doc.get("host_ledger") or local(doc["host_ledger"]) != local(host_ledger)):
         bad.append(f"the cap receipt's host ledger {doc.get('host_ledger')!r} is not this launch's {host_ledger}")
+    host = f"{platform}:{socket.gethostname()}"
+    if head is not None and doc.get("host") != host:  # code review r3 item 8: the real launch host
+        bad.append(f"the cap receipt names host {doc.get('host')!r}, not this launch's {host}")
     if head is None or bad:
         return bad
     bad += ledger_failures(host_ledger, platform, platform)
@@ -659,8 +700,10 @@ def receipt_failures(raw: bytes | None, sha: str | None, platform: str, hard: fl
     made = doc.get("made_at")
     if not finite_positive(made):
         bad.append("the cap receipt has no time it was made")
-    elif sorted(doc.get("charged") or []) != charge_sources(host_ledger, doc.get("host"), made):
-        bad.append(f"the cap receipt's charges are not the charge lines of {host_ledger} when it was made")
+    elif json.dumps(doc.get("charged"), sort_keys=True) != \
+            json.dumps(charge_rows(host_ledger, host, made), sort_keys=True):
+        bad.append(f"the cap receipt's charges are not the charge lines (with their amounts) of {host} in "
+                   f"{host_ledger} when it was made")
     idents = {x.get("platform"): x for x in doc.get("identity") or []}
     for p in ["linux"] + (["mac"] if platform == "mac" else []):
         x = idents.get(p)
@@ -702,7 +745,7 @@ def make_receipt(out: Path, platform: str, hard: float, forecast: float, identit
     doc = {"schema": RECEIPT_SCHEMA, "platform": platform, "hard_hours": hard, "forecast_hours": forecast, "head": h,
            "models": {str(k): v for k, v in models.items()}, "list_sha256": list_pins(),
            "host_ledger": portable(host_ledger), "host": host, "made_at": made,
-           "charged": charge_sources(host_ledger, host, made), "identity": idents,
+           "charged": charge_rows(host_ledger, host, made), "identity": idents,
            "reprice": {"file": portable(reprice),
                        "sha256": hashlib.sha256(Path(reprice).read_bytes()).hexdigest()}}
     raw = json.dumps(doc, indent=1, sort_keys=True).encode()
@@ -749,6 +792,13 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
         raise SystemExit("; ".join(bad))
     host = f"{platform}:{socket.gethostname()}"
     host_ledger, out = Path(host_ledger).resolve(), Path(out).resolve()   # the ledger names outputs absolutely
+    # code review r3 item 6: the cap is cumulative over every output of the host. Between two disk samples each
+    # in-flight game writes at most DISK_MARGIN, and each of the TAIL_FILES dispatcher and launcher files grows at most
+    # LOG_LIMIT (the launcher's file-size limit), so the cut-off leaves room for all of them.
+    cutoff = DISK_CAP - DISK_MARGIN * workers - LOG_LIMIT * TAIL_FILES
+
+    def disk() -> int:
+        return sum(dir_bytes(p) for p in host_outputs(host_ledger, host) | {out} if p.exists())
     lock = ledger_lock(host_ledger)
     lock.__enter__()                                   # code review r2 B5: one launch check at a time per host
     try:
@@ -770,15 +820,14 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
                                              receipt_sha if mode == "production" else None)))
         out.mkdir(parents=True, exist_ok=True)
         lf = out / "launch.json"
+        state = None
         if lf.exists():                                    # a resume: same binding, a valid pass
             old = json.loads(lf.read_text())
             if (diff := sorted(k for k in set(old) | set(bind) if old.get(k) != bind.get(k))):
                 raise SystemExit(f"{out}: a resume under a different {diff} refuses (plan section 10); use a new --out")
-            if C.run_status(out)["status"] == "invalid":
+            state = C.run_status(out, host_ledger)
+            if state["status"] == "invalid":
                 raise SystemExit(f"{out}: the pass holds a failed game; an identity or archive mismatch invalidates it")
-        else:
-            lf.write_text(json.dumps(bind, indent=1, sort_keys=True))
-        (out / "ledger.jsonl").touch()
         try:
             done = {c: set(C.accepted_games(out, c)) for c, _ in cells}
         except ValueError as e:
@@ -786,18 +835,31 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
         cells = [(c, [j for j in js if j.key not in done[c]]) for c, js in cells]
         prior = prior_active(host_ledger, host)
         deadline = deadline_seconds(hard, forecast, prior)
-        if deadline <= 0:
-            raise SystemExit(f"{host} has no active time left under the cap ({prior / 3600:.2f} h spent)")
         run_id = f"{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}-{uuid.uuid4().hex[:8]}"
+        used = disk()
+        if any(js for _, js in cells) and (deadline <= 0 or used >= cutoff):
+            # code review r3 item 7 (A2 item 1): the caps prevent the resume. A resume of a launched OUT records the
+            # refusal, its frozen cap and its charge or disk evidence; that attempt moves the run to its final capped
+            # state, which every reader takes from `run_status`. A new OUT launches nothing.
+            why = "deadline" if deadline <= 0 else "disk_cap"
+            if state is not None and state["status"] not in ("unlaunched", "open"):
+                append_ledger(host_ledger, {
+                    "event": "refuse", "run_id": run_id, "host": host, "mode": mode, "out": portable(out),
+                    "head": h, "t": time.time(), "why": why, "previous": state["status"],
+                    "cap": {"hard_hours": hard, "forecast_hours": forecast, "prior_active_seconds": prior,
+                            "deadline_seconds": deadline, "disk_bytes": used, "disk_cutoff": cutoff,
+                            "disk_cap": DISK_CAP}})
+            raise SystemExit(f"{host}: the caps refuse this launch ({why}: {prior / 3600:.2f} h spent, deadline "
+                             f"{deadline:.0f} s, outputs {used} of a {cutoff} byte cut-off)")
+        if not lf.exists():
+            lf.write_text(json.dumps(bind, indent=1, sort_keys=True))
+        (out / "ledger.jsonl").touch()
+        t_row = time.time()
         append_ledger(host_ledger, {"event": "start", "run_id": run_id, "host": host, "mode": mode, "out": portable(out),
-                                    "t": time.time(), "head": h, "pid": os.getpid(), "boot_id": boot_id(),
+                                    "t": t_row, "head": h, "pid": os.getpid(), "boot_id": boot_id(),
                                     "unit": os.environ.get("ROUND32_UNIT")})
     finally:
         lock.__exit__(None, None, None)
-    cutoff = DISK_CAP - DISK_MARGIN * workers - LOG_LIMIT   # every write between two disk samples is bounded
-
-    def disk() -> int:
-        return sum(dir_bytes(p) for p in host_outputs(host_ledger, host) | {out} if p.exists())
 
     def log(e: dict) -> None:
         plog.append(e)
@@ -841,6 +903,8 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
     finally:
         runner.close()
         active = float(summary.get("active_seconds") or d.active(clock()))
+        if summary.get("closed") == "interrupted":   # charged as a settled launch is (code review r3 item 5): the
+            active = max(active, time.time() - t_row)  # wall time since its start row, never below its active time
         append_ledger(host_ledger, {"event": "stop", "run_id": run_id, "host": host, "mode": mode, "out": portable(out),
                                     "start": t_start, "end": time.time(), "active_seconds": active,
                                     "closed": summary.get("closed"), "games": len(d.records)})
@@ -850,18 +914,16 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
                **{k: v for k, v in summary.items() if k != "records"}, "n_records": len(d.records)}
         if (out / "invalid.json").exists():          # the earliest failure, with its game key and run ID
             man["first_failure"] = json.loads((out / "invalid.json").read_text())
-        if mode == "identity":                         # the status this exit gives (the manifest is not yet written)
-            status = "invalid" if (out / "invalid.json").exists() else "complete" if summary.get("complete") else \
-                "interrupted" if summary.get("closed") == "interrupted" else \
-                "capped" if summary.get("closed") in C.CAPPED else "incomplete"
-            man["identity"] = identity_report(out, walk is None, walk, status)
         (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True, default=str))
+        if mode == "identity":                         # its status from the one run state, now the stop row and
+            man["identity"] = identity_report(out, walk is None, walk)   # the manifest name this attempt
+            (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True, default=str))
     print(json.dumps({k: man.get(k) for k in ("mode", "closed", "complete", "active_seconds")}))
     ok = summary["complete"] and (mode != "identity" or man["identity"]["pass"])
     return 0 if ok else 1
 
 
-def identity_report(out: Path, certification: bool, walk: list[int] | None = None, status: str | None = None) -> dict:
+def identity_report(out: Path, certification: bool, walk: list[int] | None = None) -> dict:
     """Plan 5(b): each identity pair off against on (already compared as each `on` game arrived; compared again
     here), the archive acceptance of both cells, coverage per field from the `on` cell's receipts, and the reprice
     inputs (per-game seconds and capture bytes). `certification` is True only for the full frozen 30-pair run; a
@@ -870,7 +932,7 @@ def identity_report(out: Path, certification: bool, walk: list[int] | None = Non
     want = identity_keys() if certification else [j.key for j in jobs_for("identity", walk)[0][1]]
     rep = {"certification": bool(certification), "keys": [list(k) for k in want], "expected": len(want), "pairs": 0,
            "failures": {}, "coverage": {f: {"pass": 0, "fail": []} for f in C.COVERAGE_FIELDS}, "seconds": [],
-           "bytes": [], "run_status": status or C.run_status(out)["status"]}
+           "bytes": [], "run_status": C.run_status(out)["status"]}
     try:
         off, on = C.accepted_games(out, "off"), C.accepted_games(out, "on")
     except ValueError as e:
@@ -909,28 +971,63 @@ def run_argv(a) -> list[str]:
     return argv
 
 
-def linux_unit_cmd(name: str, python: str, argv: list[str], out: Path, runtime_max: float | None = None) -> list[str]:
-    """`systemd-run --user` for one run (code review r2 B5): the unit kills its whole control group at `runtime_max`
-    seconds (the run's deadline plus `STOP_GRACE`), every process in it writes no file past `LOG_LIMIT`, and its start
-    row names the unit so `settle` can verify it ended. The unit's shell writes the exit code to OUT.exit."""
+def guard_shell(launch: str, out, cap: float | None) -> str:
+    """The launcher's guard around one dispatcher (code review r3 item 6 and fix C point 5), the same bash text in the
+    Linux unit and the Mac script. It enforces three limits outside the dispatcher process, so a stalled or dead
+    dispatcher cannot pass them:
+    - files: `ulimit -f` holds every file the dispatcher and its workers write to LOG_LIMIT (rounded down to 1 kB
+      blocks; workers lower theirs to FILE_LIMIT), the launcher log included;
+    - time: at `cap` seconds after launch (the frozen active-time cap of this launch: wall time bounds active time
+      from above, so the launcher acts no later than the cap) it freezes (SIGSTOP) every worker, again each second,
+      while the dispatcher stays free to stop at its own deadline and write its stop row and manifest; STOP_GRACE
+      seconds later it kills the whole run;
+    - lifetime: when the dispatcher exits, however it died, every worker is killed and the exit code goes to OUT.exit.
+    A worker is a process in the dispatcher's process group (`set -m` gives it one) other than the dispatcher, or a
+    worker process group the dispatcher's runner lists in OUT.workers whose command line names OUT."""
+    q = shlex.quote
+    wf, o = q(f"{out}.workers"), str(out)
+    lines = ["set -m", f"ulimit -f {LOG_LIMIT // 1024}", f"{launch} > {q(f'{out}.log')} 2>&1 &", 'd=$!',
+             "sig() {",
+             '  for p in $(pgrep -g "$d" 2>/dev/null); do [ "$p" = "$d" ] || kill -"$1" "$p" 2>/dev/null; done',
+             f'  if [ -f {wf} ]; then for p in $(cat {wf}); do',
+             f'    case "$(ps -o command= -p "$p" 2>/dev/null)" in *{q(o)}*) kill -"$1" -- -"$p" 2>/dev/null;; esac',
+             "  done; fi",
+             "}"]
+    if cap is not None:
+        lines += [f"cap={max(0, int(math.floor(cap)))}; end=$((cap + {int(math.ceil(STOP_GRACE))}))",
+                  'while kill -0 "$d" 2>/dev/null; do',
+                  '  if [ "$SECONDS" -ge "$end" ]; then sig KILL; kill -KILL -- -"$d" 2>/dev/null; break; fi',
+                  '  if [ "$SECONDS" -ge "$cap" ]; then sig STOP; fi',
+                  "  sleep 1",
+                  "done"]
+    lines += ['wait "$d"; rc=$?', "sig CONT; sig KILL; kill -KILL -- -\"$d\" 2>/dev/null",
+              f"echo $rc > {q(o + '.exit')}"]
+    return "\n".join(lines) + "\n"
+
+
+def linux_unit_cmd(name: str, python: str, argv: list[str], out: Path, cap: float | None = None) -> list[str]:
+    """`systemd-run --user` for one run (code review r2 B5, r3 item 6): the unit runs `guard_shell` around the
+    dispatcher (workers frozen at `cap`, the run's frozen active-time cap; the whole run killed STOP_GRACE later), its
+    LimitFSIZE holds every file to LOG_LIMIT, KillMode=control-group and RuntimeMaxSec (cap + STOP_GRACE) back the guard
+    up, and its start row names the unit so `settle` can verify it ended. The exit code goes to OUT.exit."""
     inner = " ".join(shlex.quote(x) for x in [python, "-u", "scripts/round32_dispatch.py", *argv])
-    log = shlex.quote(f"{out}.log")
-    shell = f"nice -n 10 {inner} > {log} 2>&1; echo $? > {shlex.quote(str(out) + '.exit')}"
+    shell = guard_shell(f"nice -n 10 {inner}", out, cap)
     props = ["-p", "KillMode=control-group", "-p", f"LimitFSIZE={LOG_LIMIT}", f"--setenv=ROUND32_UNIT={name}.service"]
-    if runtime_max is not None:
-        props += ["-p", f"RuntimeMaxSec={int(math.ceil(runtime_max))}"]
+    if cap is not None:
+        props += ["-p", f"RuntimeMaxSec={int(math.ceil(cap + STOP_GRACE))}"]
     return ["systemd-run", "--user", f"--unit={name}", "--same-dir", "--collect", *props, "bash", "-c", shell]
 
 
-def mac_script(home: str, python: str, argv: list[str], out: str) -> str:
-    """The Mac's detached launcher (Round 31's pattern): caffeinate, the dispatcher (which pauses its workers on
-    battery), the exit marker."""
+def mac_script(home: str, python: str, argv: list[str], out: str, cap: float | None = None) -> str:
+    """The Mac's detached launcher (Round 31's pattern plus fix C point 5): the AC check text, `caffeinate` while the
+    dispatcher lives (it pauses its workers on battery), and `guard_shell`, which gives the Mac the Linux unit's three
+    guarantees without systemd: bounded files, workers frozen at the frozen cap, and no worker outliving its
+    dispatcher. Generate it on the Mac, so `cap` subtracts the Mac's own charged time."""
     inner = " ".join(shlex.quote(x) for x in [python, "-u", "scripts/round32_dispatch.py", *argv])
+    guard = guard_shell(inner, out, cap).replace('d=$!\n', 'd=$!\ncaffeinate -i -w "$d" >/dev/null 2>&1 &\n', 1)
     return ("#!/bin/bash\n# Round 32 dispatcher (scripts/round32_dispatch.py mac-script); exit code in OUT.exit\n"
             f"cd {shlex.quote(home)} || exit 99\n"
-            f"pmset -g batt > {shlex.quote(out + '_launch_pmset.txt')}\n"
-            f"caffeinate -i {inner} > {shlex.quote(out + '.log')} 2>&1\n"
-            f"echo $? > {shlex.quote(out + '.exit')}\n")
+            f"pmset -g batt > {shlex.quote(out + '_launch_pmset.txt')}\n" + guard)
 
 
 def charge(host_ledger: Path, source: Path, host: str, root: Path | None = None) -> dict:
@@ -1105,12 +1202,14 @@ def main(argv=None) -> int:
     if a.cmd == "launch-linux":
         import subprocess
         host = f"{a.platform}:{socket.gethostname()}"
-        runtime = deadline_seconds(a.hard_hours, a.forecast_hours, prior_active(a.host_ledger, host)) + STOP_GRACE
-        cmd = linux_unit_cmd(a.unit, a.python, run_argv(a), a.out, runtime)
+        cap = deadline_seconds(a.hard_hours, a.forecast_hours, prior_active(a.host_ledger, host))
+        cmd = linux_unit_cmd(a.unit, a.python, run_argv(a), a.out, cap)
         print(" ".join(shlex.quote(x) for x in cmd))
         return subprocess.run(cmd, cwd=ROOT).returncode
     if a.cmd == "mac-script":
-        a.script.write_text(mac_script(a.home, a.python, run_argv(a), str(a.out)))
+        host = f"{a.platform}:{socket.gethostname()}"
+        cap = deadline_seconds(a.hard_hours, a.forecast_hours, prior_active(a.host_ledger, host))
+        a.script.write_text(mac_script(a.home, a.python, run_argv(a), str(a.out), cap))
         print(f"ssh mac 'nohup bash {a.script} >/dev/null 2>&1 &'")
         return 0
     return run(a.mode, a.out, a.platform, a.workers, a.hard_hours, a.forecast_hours, a.cap_receipt,

@@ -647,15 +647,17 @@ def round32_list_path(name: str):
 
 
 def round32_list(name: str) -> list[dict[str, str]]:
-    """The rows of a committed Round 32 list, refused (SystemExit) unless its bytes hash to the pinned sha256."""
+    """The rows of a committed Round 32 list, refused (SystemExit) unless its bytes hash to the pinned sha256. The file
+    is read and hashed at every call, so the rows returned are the bytes checked now, never rows memoized before the
+    file changed (Round 32 code review r3 item 4, fix A point 15); only the parse of the pinned bytes is memoized."""
     import csv
     import hashlib
     import io
+    raw = round32_list_path(name).read_bytes()
+    sha = hashlib.sha256(raw).hexdigest()
+    if sha != ROUND32_LIST_SHA256[name]:
+        raise Round32ReservedDeal(f"Round 32 list {name}: sha256 {sha} is not the pinned {ROUND32_LIST_SHA256[name]}")
     if name not in _round32_memo:
-        raw = round32_list_path(name).read_bytes()
-        sha = hashlib.sha256(raw).hexdigest()
-        if sha != ROUND32_LIST_SHA256[name]:
-            raise Round32ReservedDeal(f"Round 32 list {name}: sha256 {sha} is not the pinned {ROUND32_LIST_SHA256[name]}")
         _round32_memo[name] = list(csv.DictReader(io.StringIO(raw.decode()), delimiter="\t"))
     return _round32_memo[name]
 

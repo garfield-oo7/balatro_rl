@@ -166,27 +166,35 @@ class CaptureUnreadable(Exception):
 
 def load_capture(g: dict, capture_dir: Path) -> dict | None:
     """The game's capture parts, each verified against the sha256 its line binds; None when the line binds none.
-    Raises CaptureUnreadable for a missing, altered or malformed part."""
+    Raises CaptureUnreadable for a missing, altered or malformed part, with a stable code that names the part and its
+    file relative to the capture folder, never the folder (code review r3 item 4: staging and publication give the same
+    evidence)."""
     parts = (g.get("round32") or {}).get("parts") or {}
     if not parts:
         return None
     out = {}
     for part, meta in parts.items():
+        rel = meta.get("file") if isinstance(meta, dict) else None
+        if not isinstance(rel, str) or not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
+            raise CaptureUnreadable(f"capture part {part}: unreadable (no relative file)")
+        f = Path(capture_dir) / rel
         try:
-            f = Path(capture_dir) / meta["file"]
             raw = f.read_bytes()
-        except (OSError, KeyError, TypeError) as e:
-            raise CaptureUnreadable(f"capture part {part}: {type(e).__name__}: {e}") from None
+        except FileNotFoundError:
+            raise CaptureUnreadable(f"capture part {part} ({rel}): unreadable (missing)") from None
+        except OSError as e:
+            raise CaptureUnreadable(f"capture part {part} ({rel}): unreadable ({type(e).__name__})") from None
         if hashlib.sha256(raw).hexdigest() != meta.get("sha256"):
-            raise CaptureUnreadable(f"{f}: not the bytes the line binds")
+            raise CaptureUnreadable(f"capture part {part} ({rel}): unreadable (not the bytes the line binds)")
         try:
             out[part] = json.loads(gzip.decompress(raw))
         except (OSError, ValueError, EOFError) as e:
-            raise CaptureUnreadable(f"{f}: not a gzip JSON part ({type(e).__name__})") from None
+            raise CaptureUnreadable(f"capture part {part} ({rel}): unreadable (not gzip JSON: {type(e).__name__})") \
+                from None
         out[part + "_path"] = f
     for part in ("records", "public", "hidden"):
         if not isinstance(out.get(part), dict):
-            raise CaptureUnreadable(f"no {part} part")
+            raise CaptureUnreadable(f"capture part {part}: unreadable (not declared)")
     return out
 
 
@@ -847,14 +855,23 @@ def passed(res: dict) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------ accepted games
-# A dispatcher OUT (scripts/round32_dispatch.py): `ledger.jsonl` (one row per finished, failed, terminated, late or
-# capped game), `invalid.json` (written when an archive, reference or identity mismatch invalidates the pass), and
-# `manifest.json` (written at every exit). Unchecked outputs stay under `<cell>/staged/`; a game reaches `<cell>/ckpt/`,
-# `<cell>/capture/` and `<cell>/coverage/` only after its archive gate passed, and its ledger row (status "pass") is
-# the immutable acceptance record: the line's sha256, each capture part's file and sha256, and the coverage receipt's
-# file and sha256. Every reader goes through `accepted_games`.
-RUN_READABLE = ("complete", "capped", "interrupted", "incomplete")
+# A dispatcher OUT (scripts/round32_dispatch.py): `launch.json` (the binding every attempt must match), `ledger.jsonl`
+# (one row per finished, failed, crashed, terminated, late or capped game), `invalid.json` (written when an archive,
+# reference or identity mismatch invalidates the pass), and `manifest.json` (written at every exit of `run`). Each
+# attempt on the OUT is one host-ledger row that opens it, a `start` (a launch) or a `refuse` (a same-binding resume the
+# caps refused), and a launch closes with exactly one `stop` (written by `run`) or `settle` (a killed launch charged
+# after its processes were verified gone). Unchecked outputs stay under `<cell>/staged/`; a game reaches `<cell>/ckpt/`,
+# `<cell>/capture/` and `<cell>/coverage/` only after its archive gate passed, and its ledger row (status "pass") is the
+# immutable acceptance record: the line's sha256, each capture part's file and sha256 (or its bound absence), and the
+# coverage receipt's file and sha256. Every reader of accepted games goes through `accepted_games`, and every reader of
+# the run's state through `run_status`.
+MODE_CELLS = {"identity": ("off", "on"), "production": ("census", "rest")}   # the cells a launch of each mode writes
 CAPPED = ("deadline", "disk_cap")
+FINAL = ("complete", "capped")          # the dispositions certification (complete) and the analysis may use
+RUN_STATES = ("invalid", "refused", "unlaunched", "open", "incomplete", "inconsistent", "interrupted", "capped",
+              "complete")
+DISPOSITION = {"interrupted": "resumable"}   # A2 item 1: an interrupted run is resumable, never a final prefix
+RAISES = ("invalid", "refused", "unlaunched", "open", "incomplete")   # states the snapshot refuses outright
 
 
 def ledger_rows(out: Path) -> list[dict]:
@@ -862,28 +879,124 @@ def ledger_rows(out: Path) -> list[dict]:
     return [json.loads(x) for x in led.read_text().splitlines() if x.strip()] if led.exists() else []
 
 
-def run_status(out: Path) -> dict:
-    """The run's status: "invalid" (an archive, reference or identity mismatch: `invalid.json` or a failed ledger row),
-    "capped" (closed by the deadline or the disk cap), "interrupted" (a worker crash stopped the launch: amendment A2
-    item 1; resumable, its accepted games stand), "complete", or "incomplete" (still running, or closed early without a
-    failure). Only an invalid run is unreadable; a capped or interrupted run keeps its accepted games (plan 3.1)."""
-    out = Path(out)
+def _invalid(out: Path, rows: list[dict]) -> dict | None:
+    """The first failure that invalidates the pass (`invalid.json`, else the first failed ledger row), or None."""
+    if (out / "invalid.json").exists():
+        return json.loads((out / "invalid.json").read_text())
+    return next((r for r in rows if r.get("status") == "fail"), None)
+
+
+def _this_platform() -> str:
+    return "mac" if sys.platform == "darwin" else "linux"
+
+
+def run_status(out: Path, host_ledger: Path | None = None) -> dict:
+    """The one state of a dispatcher OUT (code review r3, process note: every reader calls this function and none parses
+    ledger rows itself). Derived from the OUT's files and the bound host ledger (`host_ledger` overrides the binding's:
+    the one explicitly bound copy of another machine's campaign ledger, `round32_dispatch.ledger_failures`):
+    - "invalid": `invalid.json` or a failed acceptance row (an archive, reference, identity or pin mismatch);
+    - "refused": evidence that contradicts the launch binding: an acceptance row of a cell this mode never writes, an
+      attempt at another head, mode or host, a launch closed twice, a stop or settle with no start, or (identity) a
+      host ledger that is not the campaign ledger and a launch row without its mode;
+    - "unlaunched": no binding, or no attempt of this OUT in the host ledger;
+    - "open": a launch with no stop or settle row (still running, or killed and not yet settled);
+    then, from the latest attempt (the last `start` or `refuse` row of this OUT, in ledger order):
+    - "capped": a `refuse` row (a same-binding resume the caps refused: its `cap` evidence), or a stop closed by the
+      deadline or the disk cap;
+    - "interrupted": a launch closed `interrupted` (a worker crash, a broken pipe, a worker EOF) or settled (killed);
+      resumable while the caps permit (A2 item 1), so its disposition is "resumable", never final;
+    - "inconsistent": a stop whose manifest is another attempt's or names another closure (non-final);
+    - "complete": a stop closed `complete` with a complete manifest; "incomplete": any other stop.
+    Returns {"status", "disposition" (`DISPOSITION` applied: what the snapshot and the readers see), "why", "mode",
+    "platform", "head", "host", "host_ledger", "attempt" (the latest attempt's run ID), "closure" ("stop", "settle" or
+    "refusal"), "closed", "attempts" (run IDs in ledger order), "charge_seconds" (active seconds the attempts charged),
+    "cap" (the refusal's cap evidence), "ledger_sha256"}."""
+    out = Path(out).expanduser().resolve()
     rows = ledger_rows(out)
-    led = out / "ledger.jsonl"
-    base = {"ledger_sha256": hashlib.sha256(led.read_bytes()).hexdigest() if led.exists() else None}
-    if (out / "invalid.json").exists() or any(r.get("status") == "fail" for r in rows):
-        why = json.loads((out / "invalid.json").read_text()) if (out / "invalid.json").exists() else \
-            next(r for r in rows if r.get("status") == "fail")
-        return {**base, "status": "invalid", "why": why}
-    man = json.loads((out / "manifest.json").read_text()) if (out / "manifest.json").exists() else {}
-    closed = man.get("closed")
-    if man.get("complete"):
-        return {**base, "status": "complete", "closed": closed}
-    if closed == "interrupted":                         # amendment A2 item 1: a worker crash; resumable, not invalid
-        return {**base, "status": "interrupted", "closed": closed}
-    if closed in CAPPED or any(r.get("status") in ("terminated", "late", "disk_cap") for r in rows):
-        return {**base, "status": "capped", "closed": closed}
-    return {**base, "status": "incomplete", "closed": closed}
+    led_f = out / "ledger.jsonl"
+    st: dict = {"status": None, "disposition": None, "why": None, "mode": None, "platform": None, "head": None,
+                "host": None, "host_ledger": None, "attempt": None, "closure": None, "closed": None, "attempts": [],
+                "charge_seconds": 0.0, "cap": None,
+                "ledger_sha256": hashlib.sha256(led_f.read_bytes()).hexdigest() if led_f.exists() else None}
+
+    def done(status: str, why=None) -> dict:
+        st.update(status=status, disposition=DISPOSITION.get(status, status), why=why)
+        return st
+    if (bad := _invalid(out, rows)) is not None:
+        return done("invalid", bad)
+    if not (out / "launch.json").exists():
+        return done("unlaunched", "no launch binding")
+    bind = json.loads((out / "launch.json").read_text())
+    mode, platform, head = bind.get("mode"), bind.get("platform"), bind.get("head")
+    st.update(mode=mode, platform=platform, head=head)
+    if mode not in MODE_CELLS:
+        return done("refused", f"the launch binding's mode {mode!r} is not {' or '.join(MODE_CELLS)}")
+    if foreign := sorted({str(r.get("cell")) for r in rows} - set(MODE_CELLS[mode])):
+        return done("refused", f"the acceptance ledger holds rows of cell {foreign}, which a {mode} launch never writes")
+    led = Path(str(host_ledger or bind.get("host_ledger") or "")).expanduser()
+    st["host_ledger"] = str(led)
+    strict = mode == "identity"                    # what certification binds: the campaign ledger, full launch rows
+    if strict:
+        import round32_dispatch as D
+        if bad := D.ledger_failures(led, _this_platform(), platform):
+            return done("refused", bad[0])
+    lines = [x for x in _host_lines(led) if x.get("out") and _same_path(x["out"], out)]
+    opens = [x for x in lines if x.get("event") in ("start", "refuse")]
+    ends: dict = {}
+    for x in lines:
+        if x.get("event") in ("stop", "settle"):
+            if x.get("run_id") in ends:
+                return done("refused", f"launch {x.get('run_id')} is closed twice in {led}")
+            ends[x.get("run_id")] = x
+    if stray := sorted(set(ends) - {x.get("run_id") for x in opens if x.get("event") == "start"}, key=str):
+        return done("refused", f"launch {stray[0]} has a stop or settle row and no start row in {led}")
+    if not opens:
+        return done("unlaunched", f"no launch of this OUT in {led}")
+    hosts, attempts = set(), []
+    for a in opens:
+        rid, end = a.get("run_id"), (ends.get(a.get("run_id")) if a.get("event") == "start" else a)
+        host = a.get("host")
+        if a.get("head") != head or not str(host or "").startswith(f"{platform}:"):
+            return done("refused", f"launch {rid} ran on {host} at {a.get('head')}, not {platform} at {head}")
+        for x in (a, end):
+            m = None if x is None else x.get("mode")
+            if x is not None and ((strict and m is None) or (m is not None and m != mode)):
+                return done("refused", f"launch {rid}'s {x.get('event')} row is for mode {m!r}, not {mode}")
+        if end is not None and end.get("host") != host:
+            return done("refused", f"launch {rid} started on {host} and closed on {end.get('host')}")
+        hosts.add(host)
+        attempts.append({"run_id": rid, "end": end,
+                         "closure": None if end is None else "refusal" if a.get("event") == "refuse" else end["event"]})
+    if len(hosts) != 1:
+        return done("refused", f"the launches ran on more than one host: {sorted(hosts, key=str)}")
+    if still := [a["run_id"] for a in attempts if a["closure"] is None]:
+        return done("open", f"launch {still[0]} has no stop row in {led}: the run is not finalized")
+    latest = attempts[-1]
+    end = latest["end"]
+    st.update(host=hosts.pop(), attempt=latest["run_id"], closure=latest["closure"],
+              attempts=[a["run_id"] for a in attempts],
+              charge_seconds=sum(float(a["end"].get("active_seconds") or 0.0) for a in attempts
+                                 if a["closure"] in ("stop", "settle")))
+    if latest["closure"] == "refusal":
+        st.update(closed=end.get("why"), cap=end.get("cap"))
+        return done("capped", "a same-binding resume the caps refused")
+    if latest["closure"] == "settle":
+        st["closed"] = "settled"
+        return done("interrupted", "the latest launch was killed and settled")
+    closed = st["closed"] = end.get("closed")
+    mf = out / "manifest.json"
+    man = json.loads(mf.read_text()) if mf.exists() else {}
+    if man.get("run_id") != latest["run_id"] or man.get("closed") != closed or \
+            bool(man.get("complete")) != (closed == "complete"):
+        return done("inconsistent", f"the manifest (run {man.get('run_id')}, closed {man.get('closed')!r}) is not the "
+                                    f"latest attempt's (run {latest['run_id']}, closed {closed!r})")
+    if closed == "complete":
+        return done("complete")
+    if closed in CAPPED:
+        return done("capped")
+    if closed == "interrupted":
+        return done("interrupted", "a worker crash, broken pipe or worker exit interrupted the latest launch")
+    return done("incomplete", f"the latest launch closed {closed!r}")
 
 
 def _verify_file(f: Path, sha: str | None, what: str) -> bytes:
@@ -898,12 +1011,13 @@ def _verify_file(f: Path, sha: str | None, what: str) -> bytes:
 def accepted_games(out: Path, cell: str = "block") -> dict[tuple[int, int], dict]:
     """The games a dispatcher OUT accepted in one cell ("block", "census" and "rest" are production; "off" and "on"
     identity), each re-verified against its acceptance record: {(copy, deal): {"line", "ledger", "capture_dir",
-    "coverage"}}. Refuses (ValueError) an invalid run, a game accepted twice, and any accepted file that is missing or
-    not the bytes its record binds (the line, each capture part, the coverage receipt and the line hash it names)."""
+    "coverage"}}. Refuses (ValueError) an invalid pass, a game accepted twice, and any accepted file that is missing or
+    not the bytes its record binds (the line, each capture part, the coverage receipt and the line hash it names). A
+    part the record binds as absent (`absent`: missing when the game was published, code review r3 item 4) must still
+    be absent. Reads no host-ledger evidence: the run's state is `run_status`'s."""
     out = Path(out)
-    st = run_status(out)
-    if st["status"] == "invalid":
-        raise ValueError(f"{out}: the pass is invalid ({json.dumps(st['why'])[:300]}); nothing is read")
+    if (bad := _invalid(out, ledger_rows(out))) is not None:
+        raise ValueError(f"{out}: the pass is invalid ({json.dumps(bad)[:300]}); nothing is read")
     cells = ("block", "census", "rest") if cell in ("block", "census", "rest") else (cell,)
     sub = "" if cell in ("block", "census", "rest") else cell
     games: dict[tuple[int, int], dict] = {}
@@ -922,7 +1036,14 @@ def accepted_games(out: Path, cell: str = "block") -> dict[tuple[int, int], dict
         parts = (line.get("round32") or {}).get("parts") or {}
         if parts != (r.get("parts") or {}):
             raise ValueError(f"{out}: game {key}: the line's capture parts are not the acceptance record's")
+        absent = r.get("absent") or []
+        if not set(absent) <= set(parts):
+            raise ValueError(f"{out}: game {key}: the record binds the absence of a part the line does not declare")
         for part, meta in parts.items():
+            if part in absent:
+                if (base / "capture" / str(meta.get("file"))).exists():
+                    raise ValueError(f"{out}: game {key}: capture part {part}, bound absent, now exists")
+                continue
             _verify_file(base / "capture" / meta["file"], meta["sha256"], f"capture part {part}")
         cov = None
         if line["round32"]["capture"]:               # every capture-on line has a receipt, parts or not (r2 B4)
@@ -932,19 +1053,34 @@ def accepted_games(out: Path, cell: str = "block") -> dict[tuple[int, int], dict
             if cov.get("record_sha256") != r["sha256"] or set(cov.get("fields") or {}) != set(COVERAGE_FIELDS) or \
                     [cov.get("copy"), cov.get("deal")] != list(key):
                 raise ValueError(f"{out}: game {key}: the coverage receipt is stale (another line, game or field set)")
+            if absent and not all(cov["fields"][f] for f in COVERAGE_FIELDS):
+                raise ValueError(f"{out}: game {key}: a part is bound absent but the receipt passes a field")
         elif r.get("coverage") is not None:
             raise ValueError(f"{out}: game {key}: a capture-off line with a coverage receipt")
         games[key] = {"line": line, "ledger": r, "capture_dir": base / "capture", "coverage": cov}
     return games
 
 
+def coverage_receipt(key: tuple[int, int], g: dict, capture_dir: Path) -> dict[str, list[str]]:
+    """The coverage verdict of one capture-on line, the same wherever its parts sit (code review r3 item 4): the
+    staging gate and the snapshot's recheck both call this. A part that is missing, altered or malformed fails every
+    field with a stable code naming the part, never a path. A pinned-list refusal propagates (SystemExit)."""
+    lab = f"copy {key[0]} deal {key[1]}"
+    try:
+        cap = load_capture(g, Path(capture_dir))
+    except CaptureUnreadable as e:                    # unreadable capture data blocks every field (plan 5(c))
+        return {f: [f"{lab}: {e}"[:500]] for f in COVERAGE_FIELDS}
+    try:
+        return coverage_failures(key, g, cap)
+    except Exception as e:  # noqa: BLE001 (a checker error is a field failure)
+        return {f: [f"{lab}: coverage could not run ({type(e).__name__})"] for f in COVERAGE_FIELDS}
+
+
 # ------------------------------------------------------------------------------------------------ the snapshot
 # A finalized accepted-run snapshot (code review r2 B1 and B4): the one view of a dispatcher OUT that certification,
 # the production receipt, the prefix and the analysis driver read. It is rebuilt from the files every time, never read
-# from a summary.
+# from a summary; its disposition is `run_status`'s.
 SNAPSHOT_SCHEMA = "round32-accepted-snapshot-v1"
-FINAL = ("complete", "capped", "interrupted")   # interrupted: A2 item 1 (production uses its checked prefix
-#                                                   only when the caps prevent a resume; certification needs complete)
 
 
 def _sha_file(f: Path) -> str | None:
@@ -952,87 +1088,61 @@ def _sha_file(f: Path) -> str | None:
 
 
 def _host_lines(path: Path) -> list[dict]:
-    return [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()] if Path(path).exists() else []
+    return [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()] if Path(path).is_file() else []
 
 
 def _same_path(a, b) -> bool:
     return Path(str(a)).expanduser().resolve() == Path(str(b)).expanduser().resolve()
 
 
-def accepted_snapshot(out: Path, recheck_coverage: bool = False) -> dict:
-    """The finalized accepted-run snapshot of a dispatcher OUT. Returns {"doc": the JSON-ready snapshot, "games":
-    {cell: accepted_games(out, cell)}} after checking, from the files:
-    - the run path: OUT holds `launch.json` (its binding), `manifest.json` (written at exit) and `ledger.jsonl`;
-    - the disposition: the run status (`run_status`) is in FINAL, "complete", "capped" or "interrupted" (an invalid or
-      incomplete run refuses);
-    - the launches: every run ID that accepted a game, and the manifest's run ID, has a start and a stop row in the
-      bound host ledger for this OUT, on one host of the launch platform and at the launch head; no launch on this OUT
-      is still open (a start row without its stop);
-    - every accepted game re-verified (`accepted_games`: the line, each capture part and the coverage receipt against
-      the acceptance ledger row); with `recheck_coverage`, the coverage checks re-run on the accepted parts and their
-      result equal to the receipt's.
+def accepted_snapshot(out: Path, recheck_coverage: bool = False, host_ledger: Path | None = None) -> dict:
+    """The accepted-run snapshot of a dispatcher OUT. Returns {"doc": the JSON-ready snapshot, "games": {cell:
+    accepted_games(out, cell)}} after checking, from the files:
+    - the state (`run_status`, with `host_ledger` as its override): an invalid, refused, unlaunched, open or incomplete
+      run raises; a complete, capped, resumable (interrupted) or inconsistent run is read, and only complete and capped
+      are final (`FINAL`): every reader refuses the others;
+    - every run ID that accepted a game is an attempt of this OUT in the bound host ledger;
+    - every accepted game re-verified (`accepted_games`); with `recheck_coverage`, `coverage_receipt` re-run on the
+      accepted parts and equal to the receipt's.
     `doc` (schema `round32-accepted-snapshot-v1`): {"schema", "out", "mode", "platform", "head", "host",
-    "host_ledger", "run_ids", "manifest_run_id", "disposition", "closed", "ledger_sha256", "launch_sha256",
-    "cells": {cell: {"copy:deal": {"line_sha256", "parts": {part: sha256}, "coverage_sha256" (None: capture off),
-    "coverage": {field: bool pass} (None: capture off), "run_id"}}}, "digest"}; `digest` is the sha256 of the
-    canonical doc without it. Production OUTs have one cell, "production" (the census and rest rows together);
-    identity OUTs "off" and "on". Raises ValueError when any check fails."""
+    "host_ledger", "run_ids", "manifest_run_id" (the latest attempt), "disposition", "closed", "closure",
+    "ledger_sha256", "launch_sha256", "cells": {cell: {"copy:deal": {"line_sha256", "parts": {part: sha256},
+    "coverage_sha256" (None: capture off), "coverage": {field: bool pass} (None: capture off), "run_id"}}}, "digest"};
+    `digest` is the sha256 of the canonical doc without it. Production OUTs have one cell, "production" (the census and
+    rest rows together); identity OUTs "off" and "on". Raises ValueError when any check fails."""
     out = Path(out).expanduser().resolve()
-    files = {n: out / n for n in ("launch.json", "manifest.json", "ledger.jsonl")}
-    st = run_status(out)
+    st = run_status(out, host_ledger)
     if st["status"] == "invalid":
         raise ValueError(f"{out}: the pass is invalid ({json.dumps(st['why'])[:300]}); nothing is read")
-    if missing := [n for n, f in files.items() if not f.exists()]:
-        raise ValueError(f"{out}: not a finished dispatcher OUT (no {', '.join(missing)})")
-    if st["status"] not in FINAL:
-        raise ValueError(f"{out}: the run is {st['status']}, not finalized ({' or '.join(FINAL)})")
-    bind = json.loads(files["launch.json"].read_text())
-    man = json.loads(files["manifest.json"].read_text())
-    mode, platform, head = bind.get("mode"), bind.get("platform"), bind.get("head")
-    if man.get("mode") != mode or man.get("head") != head or man.get("platform") != platform:
-        raise ValueError(f"{out}: the manifest's mode, head or platform is not the launch binding's")
+    if st["status"] == "unlaunched" and not all((out / n).exists() for n in ("launch.json", "manifest.json")):
+        raise ValueError(f"{out}: not a finished dispatcher OUT ({st['why']})")
+    if st["status"] in RAISES:
+        raise ValueError(f"{out}: the run is {st['status']}, not finalized: {st['why']}"[:1000])
+    mode = st["mode"]
     cells = {"production": "block"} if mode == "production" else {"off": "off", "on": "on"}
     games = {c: accepted_games(out, cell) for c, cell in cells.items()}
-    led = Path(str(bind.get("host_ledger") or "")).expanduser()
-    lines = [x for x in _host_lines(led) if x.get("out") and _same_path(x["out"], out)]
-    starts = {x.get("run_id"): x for x in lines if x.get("event") == "start"}
-    stops = {x.get("run_id"): x for x in lines if x.get("event") == "stop"}
-    if still := sorted(set(starts) - set(stops)):
-        raise ValueError(f"{out}: launch {still[0]} has no stop row in {led}: the run is not finalized")
-    run_ids = sorted({g["ledger"].get("run_id") for c in games.values() for g in c.values()} |
-                     {man.get("run_id")}, key=str)
-    hosts = set()
-    for rid in run_ids:
-        a, b = starts.get(rid), stops.get(rid)
-        if a is None or b is None:
-            raise ValueError(f"{out}: launch {rid!r} has no start and stop rows for this OUT in {led}")
-        if a.get("head") != head or a.get("host") != b.get("host") or \
-                not str(a.get("host", "")).startswith(f"{platform}:"):
-            raise ValueError(f"{out}: launch {rid} ran on {a.get('host')} at {a.get('head')}, not {platform} at {head}")
-        hosts.add(a["host"])
-    if len(hosts) != 1:
-        raise ValueError(f"{out}: the launches ran on more than one host: {sorted(hosts)}")
+    accepting = {g["ledger"].get("run_id") for c in games.values() for g in c.values()}
+    if stray := sorted(accepting - set(st["attempts"]), key=str):
+        raise ValueError(f"{out}: launch {stray[0]!r} accepted games but is no attempt of this OUT in "
+                         f"{st['host_ledger']}")
     doc_cells: dict = {}
     for c, acc in games.items():
         doc_cells[c] = {}
         for key, g in sorted(acc.items()):
             r, cov = g["ledger"], g["coverage"]
-            if recheck_coverage and cov is not None:
-                try:
-                    again = coverage_failures(key, g["line"], load_capture(g["line"], g["capture_dir"]))
-                except CaptureUnreadable as e:
-                    again = {f: [str(e)] for f in COVERAGE_FIELDS}
-                if canonical(again) != canonical(cov["fields"]):
-                    raise ValueError(f"{out}: game {key}: coverage re-run on the accepted parts is not its receipt's")
+            if recheck_coverage and cov is not None and \
+                    canonical(coverage_receipt(key, g["line"], g["capture_dir"])) != canonical(cov["fields"]):
+                raise ValueError(f"{out}: game {key}: coverage re-run on the accepted parts is not its receipt's")
             doc_cells[c][f"{key[0]}:{key[1]}"] = {
                 "line_sha256": r["sha256"], "parts": {p: m["sha256"] for p, m in (r.get("parts") or {}).items()},
                 "coverage_sha256": None if cov is None else r["coverage"]["sha256"],
                 "coverage": None if cov is None else {f: not v for f, v in cov["fields"].items()},
                 "run_id": r.get("run_id")}
-    doc = {"schema": SNAPSHOT_SCHEMA, "out": str(out), "mode": mode, "platform": platform, "head": head,
-           "host": hosts.pop(), "host_ledger": str(led), "run_ids": run_ids, "manifest_run_id": man.get("run_id"),
-           "disposition": st["status"], "closed": st.get("closed"), "ledger_sha256": st["ledger_sha256"],
-           "launch_sha256": _sha_file(files["launch.json"]), "cells": doc_cells}
+    doc = {"schema": SNAPSHOT_SCHEMA, "out": str(out), "mode": mode, "platform": st["platform"], "head": st["head"],
+           "host": st["host"], "host_ledger": st["host_ledger"],
+           "run_ids": sorted(accepting | {st["attempt"]}, key=str), "manifest_run_id": st["attempt"],
+           "disposition": st["disposition"], "closed": st["closed"], "closure": st["closure"],
+           "ledger_sha256": st["ledger_sha256"], "launch_sha256": _sha_file(out / "launch.json"), "cells": doc_cells}
     doc["digest"] = hashlib.sha256(canonical(doc).encode()).hexdigest()
     return {"doc": doc, "games": games}
 
@@ -1041,7 +1151,7 @@ def verify_snapshot(doc: dict) -> list[str]:
     """A saved snapshot doc against its OUT now: the snapshot rebuilt from the files must be the same (its digest).
     Empty when it still holds."""
     try:
-        again = accepted_snapshot(Path(doc["out"]))["doc"]
+        again = accepted_snapshot(Path(doc["out"]), host_ledger=doc.get("host_ledger"))["doc"]
     except (ValueError, KeyError, TypeError, OSError) as e:
         return [f"the snapshot cannot be rebuilt: {e}"[:500]]
     return [] if again.get("digest") == doc.get("digest") else \
@@ -1086,11 +1196,14 @@ def prefix_report(out: Path, snapshot: dict | None = None) -> dict:
     """The checked census and prefix per coverage field (schema `round32-prefix-v1`), computed from the finalized
     accepted-run snapshot of a production OUT (code review r2 B4: never from a printed status). A field's `blocked`
     games are accepted games whose coverage failed that field, with their design weight. Raises ValueError for a run
-    the snapshot refuses (invalid, incomplete, or not production)."""
+    the snapshot refuses (invalid, incomplete, or not production) and for a run that is not final (`FINAL`: a resumable
+    interrupted run has no prefix until a refused resume caps it, A2 item 1)."""
     snap = snapshot or accepted_snapshot(out)
     doc = snap["doc"]
     if doc["mode"] != "production":
         raise ValueError(f"{doc['out']}: a prefix is computed for a production run only, not {doc['mode']}")
+    if doc["disposition"] not in FINAL:
+        raise ValueError(f"{doc['out']}: the run is {doc['disposition']}, not final ({' or '.join(FINAL)}): no prefix")
     acc = doc["cells"]["production"]
     design = {(int(r["copy"]), int(r["deal"])): float(r["design_weight"]) for r in rss.round32_list("sample")}
     fields = {}

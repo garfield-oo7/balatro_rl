@@ -18,7 +18,7 @@ statuses, estimates and readouts, bound to its inputs:
 5. Before writing, the snapshot is rebuilt (`rebuild`) and must have the same digest; the result is written as JSON
    bound to the snapshot, list, document, conversion and code digests and to its own digest (`verify_result`).
 
-Usage: round32_phase1.py OUT --json RESULT.json [--recheck-coverage] [--allow-dirty]
+Usage: round32_phase1.py OUT --json RESULT.json [--no-recheck-coverage] [--allow-dirty]
 """
 from __future__ import annotations
 
@@ -198,10 +198,12 @@ def rule_summary(target: str, acc: R.Acceptance, snap: Snapshot) -> dict:
 
 def run(snapshot: dict, *, rebuild: Callable[[], dict] | None = None, labels: tuple[dict, str] | None = None,
         conv: dict | None = None, load: Callable[[AcceptedGame, dict], dict] = default_load,
-        docs: dict | None = None, pins: dict | None = None, code: dict | None = None) -> dict:
+        docs: dict | None = None, pins: dict | None = None, code: dict | None = None,
+        provenance: dict | None = None) -> dict:
     """The Phase 1 result for one snapshot (module docstring). `rebuild` re-derives the snapshot from the run's files
-    just before the result is returned and must give the same digest. `labels` (rows, sha256), `conv`, `load`,
-    `docs`, `pins` and `code` replace the pinned inputs in fixtures."""
+    just before the result is returned and must give the same digest. `provenance` is how the snapshot was read
+    (fix D point 2: {"recheck_coverage", "checker_head"}), recorded under `inputs.snapshot`. `labels` (rows, sha256),
+    `conv`, `load`, `docs`, `pins` and `code` replace the pinned inputs in fixtures."""
     snap = adapt(snapshot)
     labs, list_sha = labels if labels is not None else sample_labels()
     if missing := sorted(set(snap.games) - set(labs)):
@@ -227,7 +229,7 @@ def run(snapshot: dict, *, rebuild: Callable[[], dict] | None = None, labels: tu
     result = {"schema": SCHEMA,
               "inputs": {"snapshot": {"digest": snap.digest, "out": snap.out, "disposition": snap.disposition,
                                       "ledger_sha256": snap.ledger_sha256, "capture_head": snap.head,
-                                      "games": len(snap.games)},
+                                      "games": len(snap.games), **(provenance or {})},
                          "lists": {"sample": list_sha}, "documents": digests, "conversion_sha256": sha(conv),
                          "code": code if code is not None else code_head()},
               "rules": rules, "table": table, "estimates": est, "readouts": ro}
@@ -245,7 +247,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("out", help="the production dispatcher OUT")
     ap.add_argument("--json", required=True, help="where to write the result")
-    ap.add_argument("--recheck-coverage", action="store_true", help="re-run coverage on every accepted game")
+    ap.add_argument("--no-recheck-coverage", dest="recheck_coverage", action="store_false",
+                    help="skip re-running coverage on every accepted game (fix D point 2: on by default; recorded)")
     ap.add_argument("--allow-dirty", action="store_true", help="run with uncommitted driver or rules code")
     a = ap.parse_args(argv)
     import round32_check as C
@@ -254,9 +257,10 @@ def main(argv=None) -> int:
     code = code_head()
     if code["dirty"] and not a.allow_dirty:
         raise SystemExit(f"uncommitted changes to {', '.join(CODE)}: commit them (the result binds the head)")
-    get = lambda: C.accepted_snapshot(Path(a.out), recheck_coverage=a.recheck_coverage)  # noqa: E731
-    try:
-        res = run(get(), rebuild=lambda: C.accepted_snapshot(Path(a.out)), code=code)
+    prov = {"recheck_coverage": a.recheck_coverage, "checker_head": code["head"]}   # one checkout: driver and checker
+    try:                       # the second read (`rebuild`) checks the bindings and disposition, not coverage again
+        res = run(C.accepted_snapshot(Path(a.out), recheck_coverage=a.recheck_coverage),
+                  rebuild=lambda: C.accepted_snapshot(Path(a.out), recheck_coverage=False), code=code, provenance=prov)
     except (Refused, ValueError) as e:
         raise SystemExit(f"refused: {e}") from None
     Path(a.json).write_text(json.dumps(res, indent=1, sort_keys=True))

@@ -165,7 +165,7 @@ def test_launch_and_settlement_hold_the_host_ledger_lock(tmp_path):
     with D.ledger_lock(led), D.ledger_lock(led):                    # re-entrant within one process
         pass
     src = Path(D.__file__).read_text()
-    run_src = src[src.index("def run(mode"):src.index("    cutoff = DISK_CAP")]
+    run_src = src[src.index("def run(mode"):src.index("    def log(e: dict)")]     # r3: the cut-off moved up
     assert run_src.index("lock.__enter__()") < run_src.index("unaccounted(") < run_src.index('"event": "start"') \
         < run_src.index("lock.__exit__")
 
@@ -176,7 +176,7 @@ def test_writes_between_disk_samples_are_bounded(tmp_path):
     import subprocess
     assert D.DISK_MARGIN == D.FILE_LIMIT * D.FILES_PER_GAME
     src = Path(D.__file__).read_text()
-    assert "cutoff = DISK_CAP - DISK_MARGIN * workers - LOG_LIMIT" in src
+    assert "cutoff = DISK_CAP - DISK_MARGIN * workers - LOG_LIMIT * TAIL_FILES" in src     # r3 item 6: every tail file
     wm = src[src.index("def worker_main"):src.index("win: dict[str, float] = {}")]
     assert "setrlimit(resource.RLIMIT_FSIZE, (FILE_LIMIT, FILE_LIMIT))" in wm
     r = subprocess.run([sys.executable, "-c", (
@@ -529,7 +529,9 @@ def test_identity_pairs_are_compared_as_each_on_record_arrives(tmp_path, stub_ch
     assert check_one(out, missing, staged_game(out, missing))[0].startswith("identity: ")   # no accepted off line
 
 
-def test_an_empty_or_partial_identity_report_never_certifies(tmp_path, stub_checks):
+def test_an_empty_or_partial_identity_report_never_certifies(tmp_path, stub_checks, monkeypatch):
+    led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
     out = tmp_path / "o"
     out.mkdir()
     (out / "ledger.jsonl").write_text("")
@@ -541,10 +543,11 @@ def test_an_empty_or_partial_identity_report_never_certifies(tmp_path, stub_chec
         check_one(out, job, f)
         finish(out, job, f, [])
     assert D.identity_report(out, False, [1])["pass"] is False                # no manifest yet: incomplete
-    smoke = D.identity_report(out, False, [1], "complete")
+    finalize(out, "identity", led, walk=[1])          # r3: the status is the run state's (a complete stop), no override
+    smoke = D.identity_report(out, False, [1])
     assert smoke["pass"] is True and smoke["certification"] is False and smoke["pairs"] == 1
     assert smoke["coverage"]["masks"] == {"pass": 1, "fail": []}
-    assert D.identity_report(out, True, None, "complete")["pass"] is False     # 1 of the 30 frozen pairs
+    assert D.identity_report(out, True, None)["pass"] is False                 # 1 of the 30 frozen pairs
 
 
 # ------------------------------------------------------------------------------------------------ the snapshot
@@ -553,17 +556,18 @@ MODELS3 = {1: "a", 2: "b", 3: "c"}
 
 def finalize(out: Path, mode: str, led: Path, head: str = "h0", platform: str = "linux", run_id: str = "r1",
              host: str = "linux:h", walk=None, complete: bool = True, closed: str | None = None) -> None:
-    """The files a dispatcher exit leaves: the launch binding, the manifest and the launch's start and stop rows."""
+    """The files a dispatcher exit leaves: the launch binding, the manifest and the launch's start and stop rows, in the
+    form `run` writes them (code review r3: the run state reads each row's mode and the stop's closure)."""
     out.mkdir(parents=True, exist_ok=True)
     (out / "ledger.jsonl").touch()
+    closed = closed or ("complete" if complete else "deadline")
     bind = {"mode": mode, "head": head, "platform": platform, "models": {str(k): v for k, v in MODELS3.items()},
             "list_sha256": D.list_pins(), "walk": walk, "host_ledger": str(led.resolve()), "arm": D.ARM}
     (out / "launch.json").write_text(json.dumps(bind))
-    (out / "manifest.json").write_text(json.dumps({**bind, "run_id": run_id, "complete": complete,
-                                                   "closed": closed or ("complete" if complete else "deadline")}))
+    (out / "manifest.json").write_text(json.dumps({**bind, "run_id": run_id, "complete": complete, "closed": closed}))
     for ev in ("start", "stop"):
-        D.append_ledger(led, {"event": ev, "run_id": run_id, "host": host, "out": str(out.resolve()), "head": head,
-                              "active_seconds": 100.0})
+        D.append_ledger(led, {"event": ev, "run_id": run_id, "host": host, "mode": mode, "out": str(out.resolve()),
+                              "head": head, "active_seconds": 100.0, **({"closed": closed} if ev == "stop" else {})})
 
 
 def identity_out(tmp_path, led, keys=None, name="ident", **kw) -> Path:
@@ -578,10 +582,11 @@ def identity_out(tmp_path, led, keys=None, name="ident", **kw) -> Path:
     return out
 
 
-def test_an_empty_acceptance_ledger_never_certifies(tmp_path):
+def test_an_empty_acceptance_ledger_never_certifies(tmp_path, monkeypatch):
     """Code review r2 B1, the review's probe: a manifest that claims 30 passing pairs, an empty acceptance ledger and a
     start and a stop row in the host ledger. The certification is rebuilt from the accepted files and refuses."""
     led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)          # r3: an identity run is read from the campaign ledger only
     out = tmp_path / "noncert"
     finalize(out, "identity", led)
     man = json.loads((out / "manifest.json").read_text())
@@ -595,6 +600,7 @@ def test_a_certification_is_rebuilt_from_the_accepted_files(tmp_path, stub_check
     """Code review r2 B1: exactly the 30 pinned keys in each cell, the on/off comparison and the coverage re-run on the
     accepted parts, the start and stop rows of every accepting launch on the right host and head."""
     led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)          # r3: an identity run is read from the campaign ledger only
     out = identity_out(tmp_path, led)
     args = ("linux", "h0", MODELS3, D.list_pins(), led)
     bad, ev = D.certification(out, *args)
@@ -612,8 +618,9 @@ def test_a_certification_is_rebuilt_from_the_accepted_files(tmp_path, stub_check
 
 @pytest.mark.parametrize("damage", ["extra_key", "missing_key", "walk", "open_launch", "foreign_run", "incomplete",
                                     "invalid"])
-def test_a_certification_refuses_anything_but_the_frozen_complete_run(tmp_path, stub_checks, damage):
+def test_a_certification_refuses_anything_but_the_frozen_complete_run(tmp_path, stub_checks, damage, monkeypatch):
     led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)          # r3: an identity run is read from the campaign ledger only
     keys = D.identity_keys()
     if damage == "missing_key":
         out = identity_out(tmp_path, led, keys[:-1])
@@ -634,11 +641,14 @@ def test_a_certification_refuses_anything_but_the_frozen_complete_run(tmp_path, 
 
 
 def test_an_interrupted_production_run_keeps_its_checked_prefix_and_an_interrupted_identity_never_certifies(
-        tmp_path, stub_checks):
-    """Amendment A2 item 1: a production run closed by a worker crash is final for the analysis (its accepted games and
-    their prefix read through the snapshot, disposition "interrupted"); an identity batch closed the same way does not
-    certify, since certification needs all 30 checked pairs and disposition complete."""
+        tmp_path, stub_checks, monkeypatch):
+    """Amendment A2 item 1, as code review r3 item 7 reads it: a production run closed by a worker crash is resumable
+    while the caps permit, so the snapshot reads it ("resumable", its accepted games kept) but no prefix is computed
+    from it until a refused resume caps it (`test_interrupted_prefix_requires_cap_refusal_and_uses_latest_attempt`);
+    an identity batch closed the same way does not certify, since certification needs all 30 checked pairs and
+    disposition complete."""
     led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
     out = tmp_path / "prod"
     for r in rss.round32_list("sample")[:2]:
         job = D.Job(int(r["copy"]), int(r["deal"]), "census")
@@ -647,13 +657,13 @@ def test_an_interrupted_production_run_keeps_its_checked_prefix_and_an_interrupt
         finish(out, job, f, [])
     finalize(out, "production", led, complete=False, closed="interrupted")
     snap = C.accepted_snapshot(out)
-    assert snap["doc"]["disposition"] == "interrupted" and len(snap["games"]["production"]) == 2
-    assert D.main(["prefix", str(out)]) == 0
-    assert C.read_prefix(out / "prefix.json")["run"]["status"] == "interrupted"
+    assert snap["doc"]["disposition"] == "resumable" and len(snap["games"]["production"]) == 2
+    with pytest.raises(SystemExit, match="not final"):
+        D.main(["prefix", str(out)])
     ident = identity_out(tmp_path, led, complete=False, closed="interrupted")
-    assert C.accepted_snapshot(ident)["doc"]["disposition"] == "interrupted"
+    assert C.accepted_snapshot(ident)["doc"]["disposition"] == "resumable"
     bad = D.certification_failures(ident, "linux", "h0", MODELS3, D.list_pins(), led)
-    assert any("interrupted" in x for x in bad), bad
+    assert any("resumable" in x for x in bad), bad
 
 
 def test_the_snapshot_refuses_an_unfinished_or_changed_run(tmp_path, stub_checks):
@@ -670,7 +680,7 @@ def test_the_snapshot_refuses_an_unfinished_or_changed_run(tmp_path, stub_checks
     finalize(out, "production", led, complete=False, closed="incomplete")
     with pytest.raises(ValueError, match="incomplete"):
         C.accepted_snapshot(out)
-    finalize(out, "production", led, complete=False, closed="deadline", run_id="r1")
+    finalize(out, "production", led, complete=False, closed="deadline", run_id="r2")   # r3: a resume is a new attempt
     snap = C.accepted_snapshot(out)
     doc = snap["doc"]
     assert doc["disposition"] == "capped" and set(doc["cells"]) == {"production"} and len(snap["games"]["production"]) == 2
@@ -973,13 +983,14 @@ def test_run_charges_the_host_ledger_and_skips_accepted_games_on_resume(tmp_path
 def test_launchers_carry_the_exit_marker():
     cmd = D.linux_unit_cmd("round32-identity", "/py", ["run", "identity", "--out", "/o"], Path("/o"))
     assert cmd[:4] == ["systemd-run", "--user", "--unit=round32-identity", "--same-dir"]
-    assert "echo $? > /o.exit" in cmd[-1] and "nice -n 10" in cmd[-1]
-    cmd = D.linux_unit_cmd("round32-identity", "/py", ["run"], Path("/o"), 3600.2)     # code review r2 B5
-    for p in ("KillMode=control-group", f"LimitFSIZE={D.LOG_LIMIT}", "RuntimeMaxSec=3601"):
+    assert "echo $rc > /o.exit" in cmd[-1] and "nice -n 10" in cmd[-1]
+    cmd = D.linux_unit_cmd("round32-identity", "/py", ["run"], Path("/o"), 3600.2)     # code review r2 B5, r3 item 6
+    assert "cap=3600;" in cmd[-1]                     # the guard freezes the workers at the cap, no grace
+    for p in ("KillMode=control-group", f"LimitFSIZE={D.LOG_LIMIT}", f"RuntimeMaxSec={3601 + int(D.STOP_GRACE)}"):
         assert cmd[cmd.index(p) - 1] == "-p"
     assert "--setenv=ROUND32_UNIT=round32-identity.service" in cmd
     s = D.mac_script("/home/x", "/py", ["run", "production", "--out", "jobs/out"], "jobs/out")
-    assert "caffeinate -i" in s and "echo $? > jobs/out.exit" in s and "pmset -g batt" in s
+    assert "caffeinate -i" in s and "echo $rc > jobs/out.exit" in s and "pmset -g batt" in s
 
 
 def test_launch_refuses_a_preset_admission(monkeypatch):
