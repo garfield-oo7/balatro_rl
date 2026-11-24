@@ -1,4 +1,4 @@
-# Round 32 amendment A2 v3 (24 Nov 2026): crash rule, capture mask reads, Phase 1 estimate definitions
+# Round 32 amendment A2 v4 FROZEN (24 Nov 2026): crash rule, capture mask reads, Phase 1 estimate definitions
 
 **Source.** The fresh Sol code review r2 (`advisor/round32_code_review_sol_r2.md`) found five points where the frozen
 plan v4 (sha256 3945a7c15515f20f...) is silent or ambiguous, and ruled AMENDMENT NEEDED on each. Each point could
@@ -17,6 +17,11 @@ fallback exception text.
   - **Disclosure:** Opus's round 2 replacement, with its fix A bullet replaced by Sol's round 2 fix A bullet, which is
     the fuller one. Opus's text meets Sol's two requested edits: fix A's qualifying walks, and item 2's reliance on the
     smoke on/off identity. It has no elision.
+
+- **v4 (FROZEN)** follows round 3 (`advisor/round32_A2_sol_r3.md`, `advisor/round32_A2_opus_r3.md`). Both seats AGREE
+  on item 3 and on everything else except one paragraph of the disclosure. Both seats name the same replacement for
+  that paragraph, Sol's text, which claims only what the recorded launches and reads show. v4 applies it verbatim.
+  Opus asked that the paragraph after it (items 6, 2, 1 and 3-5) keep v3's text, and Sol proposed no change to it.
 
 **Not amendment text.** Item 2 needs three changes in fix C, which both seats name:
 1. Drop the recorder's wrapper re-read (`round32_capture.py:450-451`).
@@ -115,9 +120,10 @@ named by subject.
 >   `facts/cr_sol2_probe.py` on them. The probe prints coverage failures under mutation, the archive and captured
 >   CashOut counts, and the row's array fields.
 >
-> No other Phase 1 game has been played or read. The only Round 32 checkpoint files on Linux are these games; the
-> campaign log has no Mac launch since the freeze, and the build and fix reports state no Mac access. Fix C may play at
-> most 3 more smoke games of `identity30.tsv` (`fix_brief_C.md`). Their copy-deals are added here when played.
+> The recorded Round 32 Phase 1 launches and reads cover these three unique copy-deals. The Linux checkpoint inventory
+> and host ledger agree with the reports. The campaign log records no Mac launch since the freeze, and the build and fix
+> reports record no Mac access. Fix C may play at most 3 more smoke games from `identity30.tsv` under `fix_brief_C.md`.
+> Add their copy-deals and what was read here when played.
 >
 > Item 6 was written because the 2.9 ratio showed that the plan's "list's share of K11's exposure" can exceed 1. Its
 > replacement uses a common anchor and attributes a subset of one denominator, a definition that applies at any
@@ -138,4 +144,4 @@ named by subject.
 paragraph above says. A1 stays frozen as written; this note and the campaign log record the correction.
 
 **Review.** Both seats rule AGREE or give verbatim replacement text, for at most 3 rounds. After that, the more
-conservative text is applied and logged. This is round 3, the last.
+conservative text is applied and logged. Round 3 was the last. A2 v4 is frozen with both seats' texts.
