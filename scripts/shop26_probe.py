@@ -23,8 +23,11 @@ step counter. The +500k milestone holds the weights after update 195 (code_facts
 
     python scripts/shop26_probe.py check --lineage s1 [--out-root OUT]
     python scripts/shop26_probe.py probe --model ZIP --lineage s1 [--out-root OUT] [--out JSON]
-    python scripts/shop26_probe.py took --model RUN/ckpt/ppo_<parent+500000>_steps.zip --lineage s1
-    python scripts/shop26_probe.py stayed --model OT_RUN/final.zip --p-model P_RUN/final.zip --lineage s1
+    python scripts/shop26_probe.py took --lineage s1 [--root ROOT]     # shop26cot_s1's +500k milestone (update 195)
+    python scripts/shop26_probe.py stayed --lineage s1 [--root ROOT]   # shop26cot_s1 and shop26cp_s1 final.zip
+
+(took) and (stayed) take no file: `gate_models` reads the lineage's admitted lane artifacts (shop26_stage_c.lane_copy;
+Sol code review r1 finding 4). `probe --model` reads any checkpoint, for diagnostics only.
 """
 from __future__ import annotations
 
@@ -78,6 +81,44 @@ def bound_updates(zip_path) -> dict:
             raise SystemExit(f"{z}: shop_teacher.jsonl update {done} is at {r['num_timesteps']}, not {anchor + done * rollout}")
     return {"completed_updates": int(done), "num_timesteps": ts, "n_updates": n_up, "anchor": int(anchor),
             "rollout": rollout, "source": source}
+
+
+def gate_models(gate: str, lineage: str, root=None) -> dict:
+    """The (took) and (stayed) inputs: the lineage's admitted lane artifacts, never arbitrary files (Sol code review r1
+    finding 4). The OT copy and, for (stayed), its matched P copy must pass `shop26_stage_c.lane_copy` (arm, lineage,
+    seed, parent, fresh start, full budget, lane records; run folders under `root`, default the repository); the OT
+    teacher log must hold the teacher step of update 195, the off row at 196 and no teacher step after it. (took) reads
+    the +500k milestone, bound to update 195 by its sidecar; (stayed) both copies' final.zip, bound to the full 391
+    updates. Runs before any model or Stage B file is read; SystemExit on any failure."""
+    import shop26_stage_c as sc
+    k = int(lineage[1:])
+    ot = sc.lane_copy(f"shop26cot_s{k}+ov2", root)
+    log = ot["run_dir"] / "shop_teacher.jsonl"
+    rows = {int(r["update"]): r for r in map(json.loads, log.read_text().splitlines())} if log.is_file() else {}
+    on, off = rows.get(TOOK_UPDATE, {}), rows.get(TOOK_UPDATE + 1, {})
+    if (not on or on.get("teacher") == "off" or off.get("teacher") != "off"
+            or any(u > TOOK_UPDATE and r.get("teacher") != "off" for u, r in rows.items())):
+        raise SystemExit(f"({gate}) {lineage}: {log} does not show the teacher's update-{TOOK_UPDATE} step and its off "
+                         f"row at {TOOK_UPDATE + 1}")
+    if gate == "took":
+        z = ot["run_dir"] / "ckpt" / f"ppo_{ot['anchor'] + 500_000}_steps.zip"
+        if not z.is_file():
+            raise SystemExit(f"(took) {lineage}: the +500k milestone {z} is missing")
+        b = bound_updates(z)
+        if (b["source"], b["completed_updates"]) != ("sidecar", TOOK_UPDATE):
+            raise SystemExit(f"(took) {lineage}: the +500k milestone holds update {b['completed_updates']}, not "
+                             f"{TOOK_UPDATE}")
+        return {"model": z, "bound": b}
+    p = sc.lane_copy(f"shop26cp_s{k}+ov2", root)
+    out = {}
+    for name, c in (("", ot), ("p_", p)):
+        z = c["run_dir"] / "final.zip"
+        b = bound_updates(z)
+        if (b["source"], b["num_timesteps"], b["completed_updates"]) != ("final", c["final_steps"],
+                                                                         sc.C1_FINAL // sc.C1_ROLLOUT):
+            raise SystemExit(f"(stayed) {lineage}: {z} is bound to {b}, not the full budget")
+        out |= {f"{name}model": z, f"{name}bound": b}
+    return out
 
 
 def cell_flags(out_root, lineage: str, files: list[str]) -> dict:
@@ -493,17 +534,19 @@ def main() -> None:
         s.add_argument("--out-root", default=str(bank.DEFAULT_OUT_ROOT))
         s.add_argument("--listing", default=str(bank.LISTING))
         s.add_argument("--out", default=None, help="write the readout(s) as JSON here")
-        if name != "check":
-            s.add_argument("--model", required=True)
-        if name == "stayed":
-            s.add_argument("--p-model", required=True, help="the matched P copy's final.zip")
+        if name == "probe":
+            s.add_argument("--model", required=True, help="any checkpoint (diagnostics; never a gate)")
+        if name in ("took", "stayed"):
+            s.add_argument("--root", default=None, help="the tree holding the lane copies' run folders (default: "
+                           "this repository); the gate reads the lineage's admitted OT (and P) artifacts")
     a = p.parse_args()
     listing = Path(a.listing)
     if a.cmd == "check":
         c = checked_states(a.out_root, a.lineage, listing)
         print(json.dumps({"lineage": a.lineage, **c["check"], "beside": c["beside_check"]}))
         return
-    r = readout(a.model, a.lineage, a.out_root, listing)
+    gm = gate_models(a.cmd, a.lineage, a.root) if a.cmd in ("took", "stayed") else {"model": a.model}
+    r = readout(gm["model"], a.lineage, a.out_root, listing)
     res = {"readout": r}
     line = f"{a.lineage} updates {r['bound']['completed_updates']} ({r['bound']['source']})"
     for g, s in r["summary"].items():
@@ -518,7 +561,7 @@ def main() -> None:
     if a.cmd == "stayed":
         if r["bound"]["source"] != "final":
             raise SystemExit("(stayed) reads final.zip")
-        rp = readout(a.p_model, a.lineage, a.out_root, listing)
+        rp = readout(gm["p_model"], a.lineage, a.out_root, listing)
         if rp["bound"]["source"] != "final":
             raise SystemExit("(stayed) compares with the matched P copy's final.zip")
         pm = rp["summary"]["blueprint_sale_full"]["median"]

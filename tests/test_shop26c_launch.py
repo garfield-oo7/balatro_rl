@@ -61,8 +61,15 @@ def _admit(monkeypatch, root: Path, manifest: Path, sha: str, agents: list[str],
 
 
 def test_the_c1_manifest_is_accepted_by_check_manifest_and_the_admission(tmp_path, monkeypatch, capsys):
+    """The nine C1 copies as finished lane copies (test_shop26c_admission.fake_copy: trainer manifest, final.zip
+    counters, lane records), since a counted C1 manifest admits only those (Sol code review r1 finding 2)."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    from test_shop26c_admission import fake_copy
     root = tmp_path / "root"
-    models = _models(root, AGENTS)
+    for a in AGENTS:
+        run, k = a.split("+")[0].rsplit("_s", 1)
+        fake_copy(root, run, int(k))
+    models = {a: hashlib.sha256((root / rsp.agent_row(a)[0]).read_bytes()).hexdigest() for a in AGENTS}
     out = tmp_path / "c1.json"
     monkeypatch.setattr(sc, "ROOT", root)
     sc.main(["manifest", "--stage", "C1", "--agents", *AGENTS, "--arms", "AO1C",
@@ -112,7 +119,9 @@ def test_refusals(tmp_path):
             sc.build_manifest(stage, agents, arms, deals, root=root)
     with pytest.raises(SystemExit, match="runs backwards"):
         sc.parse_deals(["971999-971000"])
-    doc = sc.build_manifest("C1", [a], ["AO1C"], {a: [971000]}, root=root)
+    with pytest.raises(SystemExit, match="manifest.json missing"):   # a stand-in model is no C1 copy (finding 2)
+        sc.build_manifest("C1", [a], ["AO1C"], {a: C1_DEALS}, root=root)
+    doc = sc.build_manifest("fixture", [a], ["AO1C"], {a: [989000]}, root=root)
     out = tmp_path / "m.json"
     out.write_text("an earlier manifest")
     with pytest.raises(SystemExit, match="never replaced"):

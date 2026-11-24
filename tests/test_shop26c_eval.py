@@ -258,6 +258,49 @@ def test_held_blueprint_targets_entry_and_ao1_at_ante_1(mf, shop0):
     assert not [o for o in row["c_opp"] if o["step"] == 0]                       # nothing on the first shelf
 
 
+ACORN_DEAL = 989005          # fixture block: Amber Acorn moves the Blueprint to the right edge at SelectBlind (asserted)
+
+
+@pytest.fixture(scope="module")
+def acorn0(mf):
+    """Deal 989005's first blind select with Amber Acorn forced as the blind on deck and Blueprint, Joker, Cavendish
+    added in that order (the setup of tests/test_shop09_transitions.py's Amber Acorn case)."""
+    from balatro_wrappers import run_wrapper_of
+    from evaluate import make_env
+    _, flags = mf
+    env = make_env(**flags)
+    rw = run_wrapper_of(env)
+    env.reset(seed=ACORN_DEAL)
+    g = rw.env.live_game._g                                                                 # noqa: SLF001
+    g.apply_setup(json.dumps({"op": "force_boss", "key": "bl_final_acorn"}))
+    for k in (jor.BLUEPRINT, "j_joker", "j_cavendish"):
+        g.debug_add(k, None, None, None)
+    rw.cache.invalidate()
+    return copy.deepcopy(rs3.snapshot_of(rw.cache).d), s26.rebuild_state(rw)
+
+
+def plan_select(rw, table, m, memo):
+    """Select the blind on deck at the first blind-select decision; the model plays the rest."""
+    if memo.get("done") or rw._phase() != "blind_select":                                  # noqa: SLF001
+        return None
+    memo["done"] = 1
+    return next(k for k, fa in enumerate(table) if int(fa.action_type) == 2 and m[k])
+
+
+def test_live_entry_is_read_on_the_board_the_blind_is_played_with(mf, acorn0):
+    """Sol code review r1 finding 1: Amber Acorn shuffles the jokers at SelectBlind. Before the select the Blueprint
+    copies Joker; after it the Blueprint sits at the right edge and copies nothing. The entry (and the (games) and
+    (kept) counts) read the board after the select; the pre-select order stays as a diagnostic."""
+    row, _ = _game(mf, acorn0, "AO1C", plan_select)
+    e = row["c_entries"][0]
+    assert (e["step"], e["blind"], e["key"]) == (0, "Boss", jor.BLUEPRINT)
+    assert e["live"] == 0 and e["target_sid"] == "-" and e["board_sids"].split()[-1] == str(e["sid"])
+    assert (e["pre_live"], e["pre_target_key"], e["pre_sids"].split()[0]) == (1, "j_joker", str(e["sid"]))
+    assert e["face_down"] == 1
+    ent = [x for x in row["c_entries"] if x["key"] == jor.BLUEPRINT]
+    assert row["c_bp_entries"] == len(ent) and row["c_bp_live_entries"] == sum(int(x["live"]) for x in ent)
+
+
 def test_offer_lost_at_exit_and_on_reroll(mf, shop0):
     start = (_state(shop0[0], ["j_joker"], "j_blueprint"), shop0[1])
     row, _ = _game(mf, start, "AO1C", plan_exit)
@@ -441,12 +484,19 @@ def test_check_manifest_accepts_and_refuses(tmp_path, mf):
         sc.check_manifest(doc, [AGENT], ["AO1C", "AO1SC"], models)
     with pytest.raises(SystemExit, match="do not play in stage C1"):         # Stage B arm on a Stage C manifest
         sc.check_manifest(dict(doc, stage="C1", cells=[[AGENT, "AO26"]]), [AGENT], ["AO26"], models)
-    c1 = dict(doc, stage="C1", deals={AGENT: [971000, 973999]})
-    assert sc.check_manifest(c1, [AGENT], ["AO1C"], models) == {AGENT: [971000, 973999]}
+    # Sol code review r1 finding 2: the counted stages admit their roles only (tests/test_shop26c_admission.py has the
+    # C1 lane copies); the parent model scans, and plays no counted AO1C cell
+    c1 = dict(doc, stage="C1", deals={AGENT: list(range(971000, 972000))})
+    with pytest.raises(SystemExit, match="not a C1 lane copy"):
+        sc.check_manifest(c1, [AGENT], ["AO1C"], models)
     probe = dict(doc, stage="probe", cells=[[AGENT, "AO1C"], [AGENT, "AO1SC"]], deals={AGENT: [925500, 926999]})
-    assert sc.check_manifest(probe, [AGENT], ["AO1C", "AO1SC"], models)
+    with pytest.raises(SystemExit, match="not a C1 lane copy"):
+        sc.check_manifest(probe, [AGENT], ["AO1C", "AO1SC"], models)
+    scan = dict(doc, stage="probe", cells=[[AGENT, "AO1SC"]], deals={AGENT: [925500, 926999]})
+    assert sc.check_manifest(scan, [AGENT], ["AO1SC"], models) == {AGENT: [925500, 926999]}
     c2 = dict(doc, stage="C2", deals={AGENT: [934000, 938999, 939999]})   # prereg 5.4: parent lists + ordinary block
-    assert sc.check_manifest(c2, [AGENT], ["AO1C"], models) == {AGENT: [934000, 938999, 939999]}
+    with pytest.raises(SystemExit, match="amendment"):
+        sc.check_manifest(c2, [AGENT], ["AO1C"], models)
     with pytest.raises(SystemExit, match="outside stage C2O"):               # C2-O plays the ordinary blocks only
         sc.check_manifest(dict(doc, stage="C2O", deals={AGENT: [934000]}), [AGENT], ["AO1C"], models)
     with pytest.raises(SystemExit, match="outside stage C2"):
@@ -496,6 +546,25 @@ def test_route_crosses_are_refused(tmp_path, monkeypatch, mf):
         assert arm not in rss.ROUND31_ARMS
 
 
+def test_c1_record_needs_the_cohort_receipt(tmp_path, monkeypatch, mf):
+    """Sol code review r1 finding 2: a C1 result is recorded only with the cohort receipt (`shop26_stage_c.py close`);
+    the receipt goes with a C1 record and nowhere else. Admission is stubbed to a C1 manifest (no C1 copy exists)."""
+    import rust_shop_panel as rsp
+    f, sha, doc = _manifest(tmp_path, ["AO1C"], (989000,))
+    argv = ["--agents", AGENT, "--arms", "AO1C", "--stage-c-manifest", str(f), "--stage-c-manifest-sha256", sha]
+    rec = ["--record", "--record-from", str(tmp_path / "results.json")]
+    monkeypatch.setattr(rsp, "stage_c_admission", lambda args: (dict(doc, stage="C1"), {AGENT: [989000]}))
+    with pytest.raises(SystemExit, match="only with the cohort receipt"):
+        _main(monkeypatch, [*argv, *rec])
+    monkeypatch.setattr(rsp, "stage_c_admission", lambda args: (doc, {AGENT: [989000]}))
+    with pytest.raises(SystemExit, match="only C1 rows take one"):
+        _main(monkeypatch, [*argv, *rec, "--stage-c-cohort", str(f), "--stage-c-cohort-sha256", sha])
+    with pytest.raises(SystemExit, match="with --record --record-from only"):
+        _main(monkeypatch, [*argv, "--out", str(tmp_path / "out"), "--stage-c-cohort", str(f),
+                            "--stage-c-cohort-sha256", sha])
+    assert not (tmp_path / "out").exists()
+
+
 def test_stage_c_run_restart_and_record(tmp_path, monkeypatch, mf):
     """Accepted: a fixture run of both Stage C arms; the result binds the manifest; a restart resumes; another
     manifest into the same --out is refused; --record needs ao_check to pass."""
@@ -529,6 +598,26 @@ def test_stage_c_run_restart_and_record(tmp_path, monkeypatch, mf):
     (tmp_path / "bad.json").write_text(json.dumps(bad))
     with pytest.raises(SystemExit, match="joker reorder rule"):
         _main(monkeypatch, [*argv, "--record", "--record-from", str(tmp_path / "bad.json")])
+    # Sol code review r1 finding 3: a cell whose embedded identity (model sha256, flags) or whose thresholds conflict
+    # with the launch binding is refused before ao_check and the export, though the envelope binds the manifest
+    for name, mutate in [
+        ("sha", lambda d: d["results"][0]["identity"].update(model_sha256="0" * 64)),
+        ("flags", lambda d: d["results"][1]["identity"]["flags"].update(obs_version="v1")),
+        ("model", lambda d: d["results"][0].update(model="runs/elsewhere/final.zip")),
+        ("thresholds", lambda d: d["thresholds"].update(reserve=999)),
+    ]:
+        bad = copy.deepcopy(data)
+        mutate(bad)
+        assert ao_check.failures(bad) == []                               # the AO evidence alone would pass
+        (tmp_path / f"bad_{name}.json").write_text(json.dumps(bad))
+        with pytest.raises(SystemExit, match="conflicts with the launch binding"):
+            _main(monkeypatch, [*argv, "--record", "--record-from", str(tmp_path / f"bad_{name}.json")])
+    import rust_shop_panel as rsp
+    with pytest.raises(SystemExit, match="conflicts with the launch binding"):  # the same check runs before a launch
+        bad = copy.deepcopy(data)                                             # writes its result
+        bad["results"][0]["identity"]["model_sha256"] = "0" * 64
+        rsp.stage_c_verify(bad, data["stage_c"], data["thresholds"], "launch")
+    rsp.stage_c_verify(json.loads(json.dumps(data)), data["stage_c"], data["thresholds"], "launch")   # round trip
     with pytest.raises(SystemExit, match="does not bind this manifest"):
         _main(monkeypatch, ["--agents", AGENT, "--arms", "AO1C", "AO1SC", "--stage-c-manifest", str(f2),
                             "--stage-c-manifest-sha256", sha2, "--record", "--record-from", str(out / "results.json")])
