@@ -17,6 +17,7 @@ unchanged. Nothing ran on the Mac. Everything ran on Linux with `nice -n 10`, co
 | `ee5e03d36` | B3: coverage rebuilds whole records per family |
 | `f1265b72b` | B3: r2's probes as regression tests on the probe's own game |
 | `4764528e9` | B5: ledger lock, verified settlement, unit limits, bounded writes |
+| `87bf1f157` | B5 settle process scan; A2 item 1 interrupted production and identity test; fixture visit probe |
 | (next commit) | this report |
 
 ## How "fails before" was shown
@@ -31,9 +32,11 @@ run against the old code. Results:
   where the fix gives `terminated`), the worker-crash test, the old heartbeat-based `settle`, and the launcher test.
 - `tests/test_round32.py`, the new B2, B3 and A2 tests: **18 failed, 3 passed** at `ad3b532b2`. All 8 allowlist
   cases fail, as do the write and read boundary tests, both mask tests, both every-leaf sweeps, and three of the five
-  fixture probes (dealt rank, helper in both copies, erased CashOuts). Two fixture probes passed there. The visit edit
-  was caught by the old AO step count only because this fixture's exit has AO swaps. The deleted-rerolls edit is the
-  review's own control: it failed reconcile at r2 too (review r2 line 85).
+  fixture probes (dealt rank, helper in both copies, erased CashOuts). In that first run the fixture visit probe passed
+  at `ad3b532b2`: it edited an exit whose visit has AO swaps, and the old AO step count caught that. `87bf1f157`
+  points it at an exit with no AO swaps, as on the probe's own game; it then fails at `ad3b532b2` (**4 of
+  the 5 fixture probes fail before**) and passes now. The deleted-rerolls edit is the review's own control: it failed
+  reconcile at r2 too (review r2 line 85), so it passes at both heads.
 - `test_code_review_r2_probes_on_the_probes_own_game` runs the probe's exact edits on the game the probe used, fix A's
   saved smoke 1:980607, copied read-only into `runs/round32_fixa_smoke/walk1_13`, sha256 equal file by file. The test
   skips when the copy is absent. At `ad3b532b2`: **4 failed, 1 passed**. Dealt rank, visit, helper in both copies and
@@ -41,7 +44,7 @@ run against the old code. Results:
 - The r2 probe itself (`cr_sol2_probe.py`, adapted to this checkout, on fix A's saved smoke game 980607): at
   `ad3b532b2` the dealt-rank, visit, helper and CashOut edits passed coverage, `load_public` returned the file with
   the unreferenced RNG blob, and the empty-ledger certification returned `[]`. At the final head each fails its field
-  (below). r2's B6 Walk probe is on the rules side (open point 2).
+  (below). r2's B6 Walk probe is on the rules side (open point 3).
 
 ## Items
 
@@ -171,10 +174,17 @@ run against the old code. Results:
   the start row. `settle` and `charge` hold it too, so two launches can never see the same remaining budget.
 - **Verified termination, conservative bound.** The start row now records `pid`, `boot_id` and `unit` (the systemd unit
   from `ROUND32_UNIT`). `settle` charges a run only on the host it ran on, and only after verifying it ended: another
-  boot, or in this boot the dispatcher PID dead, no process naming its OUT, and its unit inactive. The charge is the
-  wall time from the start row to the unit's `InactiveEnterTimestamp`, or to now when systemd has none. Wall time is at
-  least the active time, so the bound is conservative. The old charge (last heartbeat plus one interval) could
-  undercount a run that kept working.
+  boot, or in this boot the dispatcher PID dead, no process whose `--out` resolves to its OUT (resolved against the
+  process's working directory, so a relative `--out` is found), and its unit inactive. The charge is the wall time
+  from the start row to the unit's `InactiveEnterTimestamp` when systemd still holds the unit, else to now. The
+  launcher's units are `--collect`, so systemd forgets a unit once it ends: on the real smoke unit `unit_end` returned
+  `(False, None)`, and in practice settle charges to now. The timestamp parse works on a unit systemd keeps (a failed
+  probe unit without `--collect`: `(False, 1795511315.0)`). Wall time to now is at least the active time, so the bound
+  is conservative; the overcharge grows with the delay before settling. The old charge (last heartbeat plus one
+  interval) could undercount a run that kept working.
+- **Rows written before this fix.** A start row with no `pid` can be settled only from another boot: in the same boot
+  settle refuses it. The campaign ledger had no open start row when this pass began (`unaccounted` was empty), and
+  every row from now on carries `pid`.
 - **The unit bounds the run.** `linux_unit_cmd` adds `-p KillMode=control-group`, `-p LimitFSIZE=LOG_LIMIT`,
   `-p RuntimeMaxSec=<deadline + STOP_GRACE>` and `--setenv=ROUND32_UNIT=<unit>.service`. `main launch` computes the
   deadline from the ledger before launching. The unit's shell still writes the exit marker, and the dispatcher still
@@ -182,9 +192,12 @@ run against the old code. Results:
 - **Bounded writes between disk scans.** Each worker sets `RLIMIT_FSIZE = FILE_LIMIT`. Python ignores SIGXFSZ, so a
   write past the limit fails with `EFBIG` and the game fails; it cannot grow the disk. A game writes at most
   `FILES_PER_GAME` files: its line, 4 capture parts and a crash record (fix A's real smoke games wrote 6). So
-  `DISK_MARGIN = FILE_LIMIT x FILES_PER_GAME` bounds one in-flight game between two samples. The cut-off is
+  `DISK_MARGIN = FILE_LIMIT x FILES_PER_GAME` bounds one in-flight game between two samples. The disk is re-sampled
+  whenever a game finishes (`Dispatcher._finish`, before acceptance), and a worker gets a new game only after that, so
+  each worker plays at most one game between two samples. The cut-off is
   `DISK_CAP - DISK_MARGIN x workers - LOG_LIMIT`, and the ledger lock file counts toward the cap.
 - **Tests.** `test_settle_refuses_until_the_run_is_verified_ended` (3 cases),
+  `test_settle_finds_a_live_run_process_however_its_out_was_typed` (the real process scan on real processes),
   `test_settle_charges_a_conservative_bound_to_the_verified_end`, `test_launch_and_settlement_hold_the_host_ledger_lock`
   (a second process holds the lock; settlement waits for it), `test_writes_between_disk_samples_are_bounded` (a real
   `EFBIG` under `RLIMIT_FSIZE`), `test_launchers_carry_the_exit_marker` (the unit properties),
@@ -211,12 +224,14 @@ run against the old code. Results:
   Submissions stop, in-flight work is terminated, the time is charged (the stop row), and the manifest closes as
   `"interrupted"`. `run_status` reports `interrupted`.
 - A resume is allowed if the caps permit (the usual deadline and disk checks). In production, `FINAL` includes
-  `interrupted`, so when the caps prevent a resume the checked prefix of the interrupted run is used. An identity batch
+  `interrupted`, so the checked prefix of an interrupted run can be read. Whether the caps prevent a resume is not
+  checked in code (interpretation 9). An identity batch
   still needs all 30 checked pairs: certification requires disposition `complete`.
 - Only a pin failure, the isolation assertion, an archive mismatch or an on/off mismatch invalidates the pass.
 - A resume under a different binding is rejected before anything is written, and the pass's disposition stays as it
   was.
 - **Tests.** `test_a_worker_crash_interrupts_the_launch_and_a_resume_finishes_it`,
+  `test_an_interrupted_production_run_keeps_its_checked_prefix_and_an_interrupted_identity_never_certifies`,
   `test_a_pin_failure_or_an_isolation_assertion_in_a_worker_invalidates_the_pass[pin, isolation]`,
   `test_a_resume_under_another_binding_leaves_the_disposition_intact`.
 
@@ -240,7 +255,7 @@ run against the old code. Results:
 2. **`EVAL_PAYLOAD_KEYS`**: the frozen key set of an `rr_log` evaluation payload. A key outside it fails `firings`.
 3. **R pair statistics are not compared** (`a`, `status`, `mean_old`, `mean_new`, `wins`, `r`, `lb`). The archive holds
    no per-pair evidence for them. The pair count must equal `preflight_attempts`, `(i, slot)` must be unique, the
-   passing count must equal `passing`, and the sale and buy must resolve against the state. Open point 1.
+   passing count must equal `passing`, and the sale and buy must resolve against the state. Open point 2.
 4. **Visit rule**: visit = `start_shop` + the number of beaten blinds whose `end_step` < step, where `start_shop` is 1
    when the game starts in an installed shop (the fixture) and 0 otherwise. Checked on 224 real rows.
 5. **R pair keys**: `i` is the sold joker's board index and `slot` the shelf slot.
@@ -249,15 +264,19 @@ run against the old code. Results:
 8. **`IDLE_TYPES`** {15..20} and **`CARD_SELECT`** {0, 1} copy `balatro_wrappers`' constants, so the checker needs no
    wrapper import. The wrapper rebuild masks the idle types from the table mask. It does not model `bell_guard` or
    swap masking; on the real games it matched every kind a row.
-9. **`FINAL = ("complete", "capped", "interrupted")`**: production may read an interrupted run's checked prefix (A2
-   item 1); certification needs `complete`.
+9. **`FINAL = ("complete", "capped", "interrupted")`**: the snapshot accepts an interrupted production run without
+   checking A2's condition "only if the caps prevent a resume". The snapshot records disposition `interrupted`, so the
+   analysis driver and the coordinator see it and decide; the code does not judge whether a resume still fits the
+   caps. Certification needs `complete`.
 10. **Another platform's ledger** is accepted only at `HOST_LEDGER`'s path on that host (a Mac certification read on
     Linux names the Mac's path).
 11. **`FILE_LIMIT = 4 MB`** (RLIMIT_FSIZE per worker file; the largest real file is under 0.5 MB), **`FILES_PER_GAME =
     8`** (6 seen), **`DISK_MARGIN = 32 MB`** per in-flight game, **`LOG_LIMIT = 16 MB`** (the unit's LimitFSIZE),
     **`STOP_GRACE = 900 s`** past the deadline before `RuntimeMaxSec` kills the unit.
-12. **Settlement bound**: wall time from the start row to the unit's `InactiveEnterTimestamp`, else to now. It holds
-    for the Linux unit. A Mac run has no unit, so its settle charges to now.
+12. **Settlement bound**: wall time from the start row to now, in practice, because the launcher's `--collect` units
+    leave no timestamp once they end (the `InactiveEnterTimestamp` branch fires only for a unit systemd keeps). The
+    bound never undercharges; it overcharges by the delay before settling. A Mac run has no unit either.
+14. **A pre-fix start row** (no `pid`) settles only from another boot.
 13. **`ISOLATION_ASSERT`** is matched by text in the worker's error. If `_captured`'s message changes, the test
     `test_a_pin_failure_or_an_isolation_assertion_in_a_worker_invalidates_the_pass[isolation]` fails.
 
@@ -289,15 +308,25 @@ round32_dispatch.py run identity --out runs/round32_fixc_smoke/walk13 --platform
 
 All on Linux, `py-rust023`, `nice -n 10`, cores 0-3:
 - `tests/test_round32.py`: 93 passed (7 min 33 s) at `4764528e9`; the 5 probe tests added in `f1265b72b` pass.
-- `tests/test_round32_rules.py`, `tests/test_ao_rule.py`, `tests/test_round32_dispatch.py`,
-  `tests/test_round31_dispatch.py`: 210 passed.
+- At `87bf1f157`: `tests/test_round32_dispatch.py`, `tests/test_round31_dispatch.py`, `tests/test_round32_rules.py`,
+  `tests/test_ao_rule.py`, `tests/test_round31.py`, `tests/test_round30.py`: **338 passed**, none skipped (8 min 22 s).
+  `test_round31.py` and `test_round30.py` cover the other routes through the changed `rust_scripted_shop._play_seed`.
+- At `87bf1f157`: the 10 r2 probe tests in `tests/test_round32.py` pass. The rest of the file is unchanged since the
+  93-pass run except for the visit probe's row choice.
 - `tests/test_round32_rules.py` is unedited and passes against the new capture and checker.
 
 ## Open points
 
-1. R pair statistics (interpretation 3) are not rebuilt; a changed `mean_new` alone passes coverage. Rebuilding them
+1. **The wrapper "not applicable" value is `None`** (interpretation 1), not the string A2 item 2's text names. The
+   coordinator should reconcile it with the analysis checkout, which is editing `round32_rules.mask_layers` now: either
+   the rules side reads `None` as not applicable, or the capture switches to the string once the rules accept it.
+2. R pair statistics (interpretation 3) are not rebuilt; a changed `mean_new` alone passes coverage. Rebuilding them
    needs R's evaluation inputs, which the archive line does not hold.
-2. The B6 Walk probe in r2 is on the rules side (`round32_rules.py`, the analysis checkout), not here.
-3. A2 items 3-6 belong to the analysis checkout and are not implemented here.
-4. The Mac launcher has no systemd unit: a Mac settle charges to now, and the Mac has no `RuntimeMaxSec`. The Mac is
+3. The B6 Walk probe in r2 is on the rules side (`round32_rules.py`, the analysis checkout), not here.
+4. A2 items 3-6 belong to the analysis checkout and are not implemented here.
+5. The Mac launcher has no systemd unit: a Mac settle charges to now, and the Mac has no `RuntimeMaxSec`. The Mac is
    not used in this pass.
+6. Interpretation 9: whether the caps prevent a resume of an interrupted production run is a judgment for the
+   coordinator; the snapshot only exposes the disposition.
+7. The settle changes after the smoke (`run_processes` resolving `--out`) touch only settlement, which the smoke did not
+   exercise (it stopped cleanly), so the smoke was not rerun.
