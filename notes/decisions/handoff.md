@@ -1,4 +1,42 @@
-# Handoff (updated 24 Nov 2026 about 23:00 SGT by the Round 32 thread; Phase 1 production running on the Mac)
+# Handoff (updated 25 Nov 2026 about 06:30 SGT by the Round 32 Phase 1 thread; Phase 1 DONE; Phase 2 roster FROZEN)
+
+## Current: Round 32 Phase 2 (capped same-state estimate), handed to a new thread
+- **Phase 1: done and reviewed.**
+  - Capture: 1,655 of 1,655 games on the Mac at capture head `cb467126a`, run `20261124T145450-767ddae5`, 5.09 h
+    active, 437 MB.
+  - Raw output: `~/personal_projects/balatro_rl/runs/round32_phase1/phase1_mac` on both hosts, sha256-verified
+    (`phase1_mac.SHA256SUMS`).
+  - Result v2: `round32/results/phase1_table_v2.tsv`, `phase1_result_v2.json.gz`, digest 6420081d.... v1 is kept,
+    along with the diff `phase1_diff_v1_v2.json`.
+  - Reviews: the fresh Sol result review r1 was NOT SOUND (blank card set; fix F); r2 was SOUND.
+- **Phase 2 roster:** FROZEN in `round32/phase2_roster.md`. Late window only: K1, K2, K4, K5, K7, K9, K11, K12. It
+  includes the full-cap allocation for the code to reproduce.
+- **Frozen texts:** plan v4 (section 6 is the Phase 2 specification), amendments A1 v2 and A2 v4, and the lever
+  decision. Read `round32/disclosure_addendum.md` for later reads of Phase 1 data.
+- **Process lesson:** `round32/process_note_review_rounds.md`.
+  - Brief each fix as a property; write the acceptance tests in a separate child before any fix.
+  - Split review stages by what they gate.
+  - Freeze interpretations as reviewed amendments before any fix brief.
+  - Run analysis from a checkout that holds the notes; capture from the pinned capture head.
+- **Code:** `round32` at `5f4c3b9e3` or later holds the capture head's code plus the analysis fix.
+  - Capture head: `cb467126a` (`t3/round32-r3fix`).
+  - Mac job copies: `jobs/round32/run` (capture head) and `jobs/round32/analysis` (round32).
+  - Linux worktree: `round32-r3`, scratch. The coordinator's notes worktree is `round32`.
+- **Mac:** shop26 Stage C holds it for training and evaluation (log rows). Write a mac-claim row before any Round 32
+  Mac launch, and fit around their waves. Do not merge `shop26-stageC-build` into round32. Its native/ change moves
+  the obs digest, so Stage C's merge waits for Round 32's close.
+- **Next, in the Phase 2 thread:**
+  1. Phase 2 build per plan section 6, for the frozen roster only.
+  2. Fresh Sol code review, with tests written by a separate child first.
+  3. The 20-firing RR78 replay gate, then timing and D.
+  4. The Phase 2 runs on the Mac, capped at 6 Mac h.
+  5. Statuses and the rule table.
+  6. Round 32 close-out (protocol step 7) and hand-off (step 8).
+- **Heartbeat:** the scheduled task `scheduled-task:edaca7cd-...` is bound to the Phase 1 thread. Move or recreate it
+  in the Phase 2 thread before its first long unit.
+- **Open owner decisions:** none.
+
+# (earlier header) Handoff (updated 24 Nov 2026 about 23:00 SGT by the Round 32 thread; Phase 1 production running on the Mac)
 
 ## Current: Round 32 (shop-records facts pass): Phase 1 capture running
 - **Plan and amendments:**
