@@ -2218,10 +2218,11 @@ STAGE_C_FOREIGN = ("deal_list", "expect", "lh_deal_list", "list_sha256", "round2
 STAGE_C_RESULT = "shop26 stage C result"
 
 
-def stage_c_admission(args) -> tuple[dict, dict[str, dict]]:
+def stage_c_admission(args) -> tuple[dict, dict[str, list[int]]]:
     """The Stage C launch manifest checked before any game (prereg section 6): its bytes against the logged sha256,
     then `shop26_stage_c.check_manifest` (stage, cells = --agents x --arms, Stage C arms only, each deal inside its
-    stage's blocks, model and code sha256s); every other route's flags are refused. Returns (manifest, cells)."""
+    stage's blocks, model and code sha256s) and every other experiment's reserved blocks per (copy, arm, deal); every
+    other route's flags are refused. Returns (manifest, {agent: ordered deals})."""
     import hashlib
 
     import rust_scripted_shop as rss
@@ -2241,43 +2242,45 @@ def stage_c_admission(args) -> tuple[dict, dict[str, dict]]:
         raise SystemExit(f"shop26 Stage C: {args.stage_c_manifest} is not the logged sha256 {args.stage_c_manifest_sha256}")
     doc = json.loads(raw)
     shas = {a: hashlib.sha256((ROOT / agent_row(a)[0]).read_bytes()).hexdigest() for a in dict.fromkeys(args.agents)}
-    cells = sc.check_manifest(doc, args.agents, args.arms, shas)
-    for c in cells.values():                           # every reserved block of the other experiments, per copy
-        for deal in c["deals"]:
-            rss.check_deal(deal, c["arm"], c["agent"])
-    return doc, cells
+    lists = sc.check_manifest(doc, args.agents, args.arms, shas)
+    for agent, deals in lists.items():
+        for arm in args.arms:
+            for deal in deals:
+                rss.check_deal(deal, arm, agent)
+    return doc, lists
 
 
-def stage_c_binding(args, doc: dict, cells: dict[str, dict]) -> dict:
-    """What the launch and the result bind (prereg section 6): the manifest's sha256, stage, cells with their ordered
-    deal lists, models and code, and each cell's identity digest."""
+def stage_c_binding(args, doc: dict, lists: dict[str, list[int]]) -> dict:
+    """What the launch and the result bind (prereg section 6): the manifest's sha256, stage, cells, ordered deal lists
+    (and their hash), models and code, and each cell's identity digest."""
     import hashlib
-    idents = {k: hashlib.sha256(json.dumps(identity(*agent_row(c["agent"]), c["arm"]), sort_keys=True).encode())
-              .hexdigest() for k, c in cells.items()}
+    idents = {f"{a}|{m}": hashlib.sha256(json.dumps(identity(*agent_row(a), m), sort_keys=True).encode()).hexdigest()
+              for a in args.agents for m in args.arms}
     return {"tool": STAGE_C_RESULT, "manifest_sha256": args.stage_c_manifest_sha256, "stage": doc["stage"],
-            "cells": {k: c["deals"] for k, c in cells.items()}, "models": doc["models"], "code": doc["code"],
-            "identities": idents}
+            "cells": sorted(idents), "lists": lists, "list_sha256": deal_list_sha(lists), "models": doc["models"],
+            "code": doc["code"], "identities": idents}
 
 
 def stage_c_main(args) -> None:
-    """shop26 Stage C route: launch (`--out`, a resumable checkpoint pinned by `<out>/stage_c.json`; counts and timing
-    only, the readouts open the rows) or `--record --record-from <out>/results.json(.gz)` (the result must bind the
-    same manifest, and `ao_check` must pass before anything is written)."""
+    """shop26 Stage C route: launch (`--out`, a resumable checkpoint pinned by `<out>/manifest.json`, whose layout
+    finalize_panel.py reads; counts and timing only, the readouts open the rows) or `--record --record-from
+    <out>/results.json(.gz)` (the result must bind the same manifest, and `ao_check` must pass before anything is
+    written)."""
     import ao_check
     import rust_scripted_shop as rss
-    doc, cells = stage_c_admission(args)
+    doc, lists = stage_c_admission(args)
     th = asdict(rss.THRESHOLDS)
+    bind = stage_c_binding(args, doc, lists)
     if args.record_from:
         if not args.record or args.out:
             raise SystemExit("shop26 Stage C: --record-from needs --record and no --out")
         from raw_files import read_bytes
         data = json.loads(read_bytes(args.record_from))
-        want = stage_c_binding(args, doc, cells)
-        if data.get("stage_c") != want:
-            raise SystemExit(f"shop26 Stage C: {args.record_from} does not bind this manifest, its cells, models, code "
-                             f"and identities")
-        got = {f"{r['agent']}|{r['arm']}": sorted(int(x["seed"]) for x in r["rows"]) for r in data["results"]}
-        if got != {k: sorted(v) for k, v in want["cells"].items()}:
+        if data.get("stage_c") != bind or data.get("deal_list_sha256") != bind["list_sha256"]:
+            raise SystemExit(f"shop26 Stage C: {args.record_from} does not bind this manifest, its cells, lists, models, "
+                             f"code and identities")
+        got = sorted((r["agent"], r["arm"], [int(x["seed"]) for x in r["rows"]]) for r in data["results"])
+        if got != sorted((a, m, sorted(lists[a])) for a in args.agents for m in args.arms):
             raise SystemExit(f"shop26 Stage C: {args.record_from} does not hold each cell's deals once each")
         ao_check.refuse(data, str(args.record_from))     # AGENTS.md: no Stage C row is recorded without AO evidence
         record_results(args, data["results"], data["thresholds"])
@@ -2289,24 +2292,24 @@ def stage_c_main(args) -> None:
     if args.fresh and Path(args.out).exists():
         raise SystemExit(f"--fresh needs a new --out directory ({args.out} exists)")
     out = Path(args.out)
-    bind = {**stage_c_binding(args, doc, cells), "chunks": args.chunks}
-    pin = out / "stage_c.json"
+    man = {"deals": {"lists": lists, "list_sha256": bind["list_sha256"]}, "agents": list(args.agents),
+           "arms": list(args.arms), "chunks": args.chunks, "stage_c": bind}
+    pin = out / "manifest.json"
     if pin.exists():
-        if json.loads(pin.read_text()) != bind:
+        if json.loads(pin.read_text()) != man:
             raise SystemExit(f"{pin}: this start differs from the pinned Stage C launch; use a new --out")
     else:
         out.mkdir(parents=True, exist_ok=True)
-        pin.write_text(json.dumps(bind, indent=1, sort_keys=True))
+        pin.write_text(json.dumps(man, indent=1, sort_keys=True))
     from machine import cap_torch_threads, resolve_workers
     args.workers = resolve_workers(args.workers)
-    jobs = [(c["agent"], c["arm"], len(c["deals"]), tuple(c["deals"]), th) for c in cells.values()]
+    jobs = [(a, m, len(lists[a]), tuple(lists[a]), th) for a in args.agents for m in args.arms]
     ckpt = str(out / "ckpt")
     with ProcessPoolExecutor(args.workers, initializer=cap_torch_threads, initargs=(args.worker_threads,)) as pool:
         results = merge_chunks(list(pool.map(_run_job_ckpt, [(j, ckpt, t, False) for j, t in chunk_jobs(jobs, args.chunks)])))
-    lists = {k: c["deals"] for k, c in cells.items()}
     json.dump({"thresholds": th, "seed_offset": None, "n": sum(len(v) for v in lists.values()),
-               "deal_list_sha256": deal_list_sha(lists), "stage_c": stage_c_binding(args, doc, cells),
-               "results": results}, open(out / "results.json", "w"))
+               "deal_list_sha256": bind["list_sha256"], "stage_c": bind, "results": results},
+              open(out / "results.json", "w"))
     print(f"shop26 Stage C stage {doc['stage']}; manifest {args.stage_c_manifest_sha256[:12]}")
     for res in results:
         n = len(res["rows"])

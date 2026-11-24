@@ -292,16 +292,36 @@ def test_k_ao1_ranking_matches_the_rerank_script(shop0):
 
 
 # ------------------------------------------------------------------------------------------------ admission
-def _manifest(tmp_path, cells, stage="fixture", name="m.json"):
+def _manifest(tmp_path, arms, deals, stage="fixture", name="m.json"):
     from rust_shop_panel import agent_row
-    agents = sorted({c[0] for c in cells})
-    doc = {"tool": sc.MANIFEST_TOOL, "stage": stage,
-           "cells": [{"agent": a, "arm": m, "deals": list(d)} for a, m, d in cells],
-           "models": {a: hashlib.sha256((ROOT / agent_row(a)[0]).read_bytes()).hexdigest() for a in agents},
+    doc = {"tool": sc.MANIFEST_TOOL, "stage": stage, "cells": [[AGENT, m] for m in arms],
+           "deals": {AGENT: list(deals)},
+           "models": {AGENT: hashlib.sha256((ROOT / agent_row(AGENT)[0]).read_bytes()).hexdigest()},
            "code": sc.code_pins()}
     f = tmp_path / name
     f.write_text(json.dumps(doc))
     return f, hashlib.sha256(f.read_bytes()).hexdigest(), doc
+
+
+def test_code_files_cover_stage_c_games(mf):
+    """Every project module a Stage C game imports (one AO1C and one AO1SC game through run_job, in a fresh process)
+    is pinned in `shop26_stage_c.CODE_FILES`, which the launch manifest binds."""
+    import os
+    import subprocess
+    code = (
+        "import sys, json; from pathlib import Path; from dataclasses import asdict\n"
+        f"sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
+        "import rust_scripted_shop as rss\n"
+        "from rust_shop_panel import run_job\n"
+        f"for arm in ('AO1C', 'AO1SC'): run_job(({AGENT!r}, arm, 1, ({DEAL},), asdict(rss.THRESHOLDS)))\n"
+        f"here = Path({str(ROOT / 'scripts')!r}).resolve()\n"
+        "print(json.dumps(sorted({Path(m.__file__).name for m in list(sys.modules.values())\n"
+        "      if getattr(m, '__file__', None) and Path(m.__file__).resolve().parent == here})))\n")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    ran = set(json.loads(out.stdout.strip().splitlines()[-1]))
+    assert "shop26_stage_c.py" in ran
+    assert ran - {"machine.py", "raw_files.py"} <= set(sc.CODE_FILES), sorted(ran - set(sc.CODE_FILES))
 
 
 def test_fixture_block_is_clear_of_every_reservation():
@@ -319,17 +339,17 @@ def test_fixture_block_is_clear_of_every_reservation():
 
 
 def test_check_manifest_accepts_and_refuses(tmp_path, mf):
-    f, sha, doc = _manifest(tmp_path, [(AGENT, "AO1C", (989000, 989001))])
+    f, sha, doc = _manifest(tmp_path, ["AO1C"], (989000, 989001))
     models = dict(doc["models"])
-    cells = sc.check_manifest(doc, [AGENT], ["AO1C"], models)
-    assert cells == {f"{AGENT}|AO1C": {"agent": AGENT, "arm": "AO1C", "deals": [989000, 989001]}}
+    assert sc.check_manifest(doc, [AGENT], ["AO1C"], models) == {AGENT: [989000, 989001]}
     bad = [
         (dict(doc, stage="C1"), "outside stage C1"),
-        (dict(doc, stage="C2scan"), "does not play in stage C2scan"),
+        (dict(doc, stage="C2scan"), "do not play in stage C2scan"),
         (dict(doc, stage="C9"), "is not one of"),
-        (dict(doc, cells=[dict(doc["cells"][0], arm="AO26")]), "does not play"),
-        (dict(doc, cells=[dict(doc["cells"][0], deals=[989000, 989000])]), "a deal twice"),
-        (dict(doc, cells=[dict(doc["cells"][0], deals=[972018])]), "outside stage fixture"),
+        (dict(doc, cells=[[AGENT, "AO1C"], [AGENT, "AO1C"]]), "are not the manifest's cells"),
+        (dict(doc, deals={AGENT: [989000, 989000]}), "a deal twice"),
+        (dict(doc, deals={AGENT: [972018]}), "outside stage fixture"),
+        (dict(doc, deals={}), "are not --agents"),
         (dict(doc, code={**doc["code"], "rust_shop_panel.py": "0" * 64}), "code sha256"),
         (dict(doc, extra=1), "needs exactly"),
     ]
@@ -340,8 +360,14 @@ def test_check_manifest_accepts_and_refuses(tmp_path, mf):
         sc.check_manifest(doc, [AGENT], ["AO1C"], {AGENT: "0" * 64})
     with pytest.raises(SystemExit, match="are not the manifest's cells"):
         sc.check_manifest(doc, [AGENT], ["AO1C", "AO1SC"], models)
-    c1 = dict(doc, stage="C1", cells=[dict(doc["cells"][0], deals=[971000, 973999])])
-    assert sc.check_manifest(c1, [AGENT], ["AO1C"], models)
+    with pytest.raises(SystemExit, match="do not play in stage C1"):         # Stage B arm on a Stage C manifest
+        sc.check_manifest(dict(doc, stage="C1", cells=[[AGENT, "AO26"]]), [AGENT], ["AO26"], models)
+    c1 = dict(doc, stage="C1", deals={AGENT: [971000, 973999]})
+    assert sc.check_manifest(c1, [AGENT], ["AO1C"], models) == {AGENT: [971000, 973999]}
+    probe = dict(doc, stage="probe", cells=[[AGENT, "AO1C"], [AGENT, "AO1SC"]], deals={AGENT: [925500, 926999]})
+    assert sc.check_manifest(probe, [AGENT], ["AO1C", "AO1SC"], models)
+    with pytest.raises(SystemExit, match="outside stage C2"):                # prereg 5.4 C2 lists: see W3 report
+        sc.check_manifest(dict(doc, stage="C2", deals={AGENT: [934000]}), [AGENT], ["AO1C"], models)
 
 
 def _main(monkeypatch, argv):
@@ -353,7 +379,7 @@ def _main(monkeypatch, argv):
 def test_route_crosses_are_refused(tmp_path, monkeypatch, mf):
     """Stage C arms off the Stage C route, Stage B arms and flags on it, and a wrong manifest hash: each refused
     before any game or file."""
-    f, sha, _ = _manifest(tmp_path, [(AGENT, "AO1C", (989000,))])
+    f, sha, _ = _manifest(tmp_path, ["AO1C"], (989000,))
     lst = tmp_path / "list.txt"
     lst.write_text(f"{AGENT} 989000\n")
     out = tmp_path / "out"
@@ -386,14 +412,14 @@ def test_stage_c_run_restart_and_record(tmp_path, monkeypatch, mf):
     manifest into the same --out is refused; --record needs ao_check to pass."""
     import reevaluate
     deals = (989000, 989001)
-    f, sha, _ = _manifest(tmp_path, [(AGENT, "AO1C", deals), (AGENT, "AO1SC", deals)])
+    f, sha, _ = _manifest(tmp_path, ["AO1C", "AO1SC"], deals)
     out = tmp_path / "out"
     argv = ["--agents", AGENT, "--arms", "AO1C", "AO1SC", "--stage-c-manifest", str(f), "--stage-c-manifest-sha256",
             sha, "--workers", "1"]
     _main(monkeypatch, [*argv, "--out", str(out)])
     data = json.loads((out / "results.json").read_text())
     assert data["stage_c"]["manifest_sha256"] == sha and data["stage_c"]["stage"] == "fixture"
-    assert data["deal_list_sha256"] and data["n"] == 4
+    assert data["deal_list_sha256"] == data["stage_c"]["list_sha256"] and data["n"] == 2
     for r in data["results"]:
         assert [x["seed"] for x in r["rows"]] == list(deals) and r["ao_log"]
         assert set(sc.STREAMS[rss.ARMS[r["arm"]]["s26c"]]) <= set(r)
@@ -401,7 +427,7 @@ def test_stage_c_run_restart_and_record(tmp_path, monkeypatch, mf):
     import ao_check
     assert ao_check.failures(data) == []
     _main(monkeypatch, [*argv, "--out", str(out)])                        # restart: every game cached
-    f2, sha2, _ = _manifest(tmp_path, [(AGENT, "AO1C", deals[:1]), (AGENT, "AO1SC", deals[:1])], name="m2.json")
+    f2, sha2, _ = _manifest(tmp_path, ["AO1C", "AO1SC"], deals[:1], name="m2.json")
     with pytest.raises(SystemExit, match="differs from the pinned Stage C launch"):
         _main(monkeypatch, ["--agents", AGENT, "--arms", "AO1C", "AO1SC", "--stage-c-manifest", str(f2),
                             "--stage-c-manifest-sha256", sha2, "--workers", "1", "--out", str(out)])
@@ -422,3 +448,6 @@ def test_stage_c_run_restart_and_record(tmp_path, monkeypatch, mf):
     folder = data_dir / "shop_baseline" / f"{AGENT}+shopAO1C"
     assert (folder / "c_opp.csv").exists() and (folder / "ao_firings.csv").exists()
     assert (data_dir / "shop_baseline" / f"{AGENT}+shopAO1SC" / "s26_exits.csv").exists()
+    import finalize_panel as fp                                           # close-out: finalize reads the pin
+    assert "results.json" in fp.finalize(out)
+    _main(monkeypatch, [*argv, "--record", "--record-from", str(out / "results.json.gz"), "--overwrite"])

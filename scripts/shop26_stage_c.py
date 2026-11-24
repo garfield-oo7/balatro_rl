@@ -369,45 +369,39 @@ STAGE_BLOCKS: dict[str, dict[str, tuple[tuple[int, int], ...]]] = {
     "C2": {"AO1C": ((939000, 939999), (974000, 974999))},
     "fixture": {"AO1C": (FIXTURE,), "AO1SC": (FIXTURE,)},
 }
-MANIFEST_KEYS = ("tool", "stage", "cells", "models", "code")
+MANIFEST_KEYS = ("tool", "stage", "cells", "deals", "models", "code")
 MANIFEST_TOOL = "shop26 stage C launch"
 
 
-def arm_of(flags: dict) -> str:
-    return str(flags.get("s26c", ""))
-
-
-def check_manifest(doc: dict, agents: list[str], arms: list[str], model_sha: dict[str, str]) -> dict[str, dict]:
+def check_manifest(doc: dict, agents: list[str], arms: list[str], model_sha: dict[str, str]) -> dict[str, list[int]]:
     """The Stage C launch manifest against the command line, the model files and the code on disk (prereg section 6).
-    Returns {"agent|arm": {"agent", "arm", "deals"}} in manifest order; SystemExit on any mismatch. `doc`:
-    {"tool": MANIFEST_TOOL, "stage": one of STAGE_BLOCKS, "cells": [{"agent", "arm", "deals": [ordered deals]}],
-    "models": {agent: sha256 of its model file}, "code": {file: sha256} over CODE_FILES}."""
+    `doc`: {"tool": MANIFEST_TOOL, "stage": one of STAGE_BLOCKS, "cells": [[agent, arm], ...] (exactly --agents x
+    --arms), "deals": {agent: [its ordered deals, played by each of its arms]}, "models": {agent: sha256 of its model
+    file}, "code": {file: sha256} over CODE_FILES}. Every deal must lie in the stage's blocks for every arm of the run.
+    Returns the deal lists {agent: deals}; SystemExit on any mismatch."""
     if not isinstance(doc, dict) or sorted(doc) != sorted(MANIFEST_KEYS) or doc.get("tool") != MANIFEST_TOOL:
         raise SystemExit(f"Stage C: the manifest needs exactly {MANIFEST_KEYS} with tool {MANIFEST_TOOL!r}")
     stage = doc["stage"]
     if stage not in STAGE_BLOCKS:
         raise SystemExit(f"Stage C: stage {stage!r} is not one of {sorted(STAGE_BLOCKS)}")
-    cells: dict[str, dict] = {}
-    for c in doc["cells"]:
-        key = f"{c['agent']}|{c['arm']}"
-        if key in cells:
-            raise SystemExit(f"Stage C: cell {key} twice in the manifest")
-        deals = [int(x) for x in c["deals"]]
-        if not deals or len(set(deals)) != len(deals):
-            raise SystemExit(f"Stage C: cell {key} has an empty list or a deal twice")
-        blocks = STAGE_BLOCKS[stage].get(c["arm"])
-        if blocks is None:
-            raise SystemExit(f"Stage C: arm {c['arm']} does not play in stage {stage} "
-                             f"(stage arms {sorted(STAGE_BLOCKS[stage])})")
-        out = [x for x in deals if not any(lo <= x <= hi for lo, hi in blocks)]
-        if out:
-            raise SystemExit(f"Stage C: cell {key} deals {out[:5]} outside stage {stage}'s blocks {blocks}")
-        cells[key] = {"agent": c["agent"], "arm": c["arm"], "deals": deals}
+    cells = [f"{a}|{m}" for a, m in doc["cells"]]
     want = sorted(f"{a}|{m}" for a in agents for m in arms)
-    if sorted(cells) != want:
-        raise SystemExit(f"Stage C: --agents x --arms {want} are not the manifest's cells {sorted(cells)}")
-    if sorted(doc["models"]) != sorted(set(agents)):
-        raise SystemExit(f"Stage C: the manifest's models {sorted(doc['models'])} are not --agents")
+    if len(set(cells)) != len(cells) or sorted(cells) != want:
+        raise SystemExit(f"Stage C: --agents x --arms {want} are not the manifest's cells {cells}")
+    if bad := [m for m in arms if m not in STAGE_BLOCKS[stage]]:
+        raise SystemExit(f"Stage C: arms {bad} do not play in stage {stage} (stage arms {sorted(STAGE_BLOCKS[stage])})")
+    if sorted(doc["deals"]) != sorted(set(agents)) or sorted(doc["models"]) != sorted(set(agents)):
+        raise SystemExit(f"Stage C: the manifest's deal lists {sorted(doc['deals'])} and models "
+                         f"{sorted(doc['models'])} are not --agents")
+    lists = {a: [int(x) for x in doc["deals"][a]] for a in agents}
+    for a, deals in lists.items():
+        if not deals or len(set(deals)) != len(deals):
+            raise SystemExit(f"Stage C: {a} has an empty list or a deal twice")
+        for m in arms:
+            blocks = STAGE_BLOCKS[stage][m]
+            out = [x for x in deals if not any(lo <= x <= hi for lo, hi in blocks)]
+            if out:
+                raise SystemExit(f"Stage C: {a} {m} deals {out[:5]} outside stage {stage}'s blocks {blocks}")
     bad = sorted(a for a in agents if doc["models"][a] != model_sha[a])
     if bad:
         raise SystemExit(f"Stage C: model sha256 differs from the manifest for {bad}")
@@ -415,4 +409,4 @@ def check_manifest(doc: dict, agents: list[str], arms: list[str], model_sha: dic
     if doc["code"] != pins:
         diff = sorted(k for k in set(pins) | set(doc["code"]) if pins.get(k) != doc["code"].get(k))
         raise SystemExit(f"Stage C: code sha256 differs from the manifest for {diff}")
-    return cells
+    return lists

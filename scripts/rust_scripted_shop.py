@@ -43,7 +43,6 @@ import shop_search_rule as sr
 import voucher_rule as vr
 import copier_trade_rule as kr
 import shop26_stage_b as s26
-import shop26_stage_c as sc
 from hand_combos import structural_combos
 
 HAND_TYPES = ["High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush", "Full House", "Four of a Kind",
@@ -1191,8 +1190,11 @@ class ShopController:
         self.g26 = s26.Game26(arm=arm)                 # shop26: recorder rows, AO2 log, snapshots, labels per game
         self.k_tracker = kr.Tracker(self.k, self.kfam)  # shop26: K's once-per-game state and the Kk mask
         self.s26c = ARMS[arm].get("s26c", "")           # shop26 Stage C: "rec" (AO1C) or "scan" (AO1SC)
-        self.c26 = sc.GameC() if self.s26c == "rec" else None   # Stage C: the Blueprint recorder per game
-        self.k_ao1 = {k: "" for k in sc.K_AO1_FIELDS}   # Stage C scan: K's AO1 choice at the first eligible exit
+        self.c26, self.k_ao1 = None, {}                 # Stage C: the Blueprint recorder; the scan's K-in-AO1 log
+        if self.s26c:                                    # (shop26_stage_c imported for Stage C arms only)
+            import shop26_stage_c as sc
+            self.c26 = sc.GameC() if self.s26c == "rec" else None
+            self.k_ao1 = {k: "" for k in sc.K_AO1_FIELDS}
         self.rule_visits = sr.VisitCounter()           # shop05: k (AM) or r (AR) per shop visit
         self.last_bound = False
         self.rule_counts: dict[str, int] = {}
@@ -2136,6 +2138,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 a = jor.next_round_index(table, env.action_masks())
         if ctrl.s26c == "scan" and decision is None and snap is not None and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND and s26.in_scope(phase, snap.d):   # Stage C scan
+            import shop26_stage_c as sc
             sc.scan_exit(env, rw, ctrl, seed, steps, obs, mask, table, snap, phase)
         if ctrl.ao2 and decision is None and snap is not None and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND and s26.in_scope(phase, snap.d):   # shop26 AO2
