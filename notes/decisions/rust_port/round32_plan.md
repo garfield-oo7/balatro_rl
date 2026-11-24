@@ -119,17 +119,19 @@ RR78, R and AO helper step, `phase0_code.md` G1), the capture adds a **post-rese
    trade) and the per-draw arrays are excluded (Sol r2 R2-1). The ineligible counts; RR78's stop reason, firing key,
    reroll count and next decision per firing; AO's reason and swaps per firing. The observed proposal and the action
    are kept separate; at scripted points network-mask membership is "not applicable" when no network mask was produced.
-6. **Private replay fixtures** (Sol r2 R2-3): for the 20 RR78 replay anchors of section 6.2, a lossless pre-firing
-   engine snapshot with the original deal and visit ordinal, the pre-step hash and the resolved helper trace, stored
-   apart from the artifact. Only the replay checker reads them. They count toward the disk cap.
 4. **Decision-state artifact** `round32-state-v1`, one record per decision point, keyed by (copy, deal, step,
    within-step order, point kind). Two parts in separate files: **public** (section 2, an allowlisted schema) and
    **hidden** (RNG, run seed, deck order, hidden targets, raw pool flags). Within a game, a part equal to the previous
    record's (pool, hand levels, board, consumables) is stored once by content hash. Every decision row carries one
    public-artifact reference and its hash. The scorer loader reads the public part only and refuses a record without
-   that hash.
+   that hash. **Lossless split**: the public and hidden parts reassemble into a state whose engine hash equals the trace
+   hash at that point, so any later Phase 2 design can rebuild the exact state for checks (never for scoring).
 5. **Offer fates**: for every offer instance, the decision points where it was on the shelf, the cash at each, and its
    fate, with reroll and exit fates distinct.
+
+6. **Private replay fixtures** (Sol r2 R2-3): for the 20 RR78 replay anchors of section 6.2, a lossless pre-firing
+   engine snapshot with the original deal and visit ordinal, the pre-step hash and the resolved helper trace, stored
+   apart from the artifact. Only the replay checker reads them. They count toward the disk cap.
 
 No valuation or simulator call runs during capture (item 4). The recorder takes the table and the masks the loop and
 the helpers already hold (`rw.action_table`, `inner.last_mask`, the base mask and the network mask `m`) and otherwise
@@ -267,7 +269,10 @@ qualify in both) (Q1, both seats AGREE).
   reroll has its shelf), at the proposed exit and the post-scripted exit, each checked against the step trace and the
   shelf transitions; pack contents and dealt hand at every pack decision; BuyCard, BuyAndUse, redemptions, pack opens
   and picks reconciled one to one with their resolved events, reroll and exit fates distinct; the scorer loader cannot
-  read a hidden part. A missing field makes the affected exposure **unknown**; the game keeps its weight in the
+  read a hidden part; every artifact record's public and hidden parts reassemble to the trace hash at its step (the
+  lossless split); every RR78 firing has its firing key, reroll count and each next decision; the private replay
+  fixtures exist for every anchor of `lists/rr78_replay20.tsv` among accepted games, each with its pre-step hash equal
+  to the trace. A missing field makes the affected exposure **unknown**; the game keeps its weight in the
   coverage bounds. A coverage failure stops that field; a blocked field never counts as zero exposure.
 
 ## 6. Phase 2: capped same-state estimate (only for rules passing the Phase 1 gate)
@@ -299,16 +304,17 @@ reconstructed state with the same analysis draw.
   replace the recorded first decision. Every recorded entity and target is resolved through its captured identity
   (`sort_id`s). A refusal of a required control action makes the draw unsupported. The table reports how often the
   treatment cannot execute the subsequent baseline action.
-- **An RR78 first action is computed, never replayed** (Opus r2 N1). It is "RR78 fires" at a kind (a) NextRound
-  proposal in RR78's scope, and "RR78 continues its firing" at a kind (b) point. In both arms the adapter computes it
-  from the arm's own state: cash, floor (max(25, interest_cap)), reroll count, stop rules. The treatment never takes a
-  recorded RR78 step that RR78's rules refuse in the treatment's state. A network first action (any other kind (a)
-  action) is replayed by entity and target identity.
-- **Control identity at the anchor** (Sol r2 R2-2): the capture records the RR78 firing key, reroll count and next
-  decision (a reroll, a committed sale-plus-buy trade executed as a unit, or a stop). In the control, the adapter's
-  computed first RR78 decision must equal the recorded one; a draw where it does not is unsupported (counted with its
-  weight). After an executed reroll both arms use the adapter for later decisions. After a completed trade or a stop:
-  AO v1, then NextRound. A stop carries no purchase. RR78 never restarts from zero at kind (b).
+- **RR78 at the anchor** (Sol r2 R2-2; Q13). The capture records, for every RR78 firing, the firing key, the reroll
+  count and each next decision (a reroll, a committed sale-plus-buy trade, or a stop). When the baseline's first
+  action is RR78's (a kind (a) NextRound proposal in RR78's scope, or a kind (b) point), the **recorded first RR78
+  decision** is that recorded next decision. The control executes it: the reroll, or the committed trade as a unit; if
+  the reroll fails its frozen floor (max(25, interest_cap)), cap or legality checks, or either trade leg cannot be
+  executed as recorded, that draw is unsupported. The treatment attempts the same decision after the rule action under
+  the same checks on the treatment's own state (so it never takes a reroll below RR78's floor, Opus r2 N1's case); if it
+  can no longer execute, RR78 continues from the treatment's current state and reroll count through the adapter. After
+  an executed reroll both arms use the adapter for later decisions. After a completed trade or a recorded stop: AO v1,
+  then NextRound. A stop carries no purchase. RR78 never restarts from zero at kind (b). A network first action (any
+  other kind (a) action) is replayed by entity and target identity.
 - **Packs**: after a non-exit network action that opened a pack, that baseline-opened pack is closed with SkipPack in
   either arm. A pack opened by the candidate uses the candidate's frozen selector until it closes. For an already open
   pack comparison, the first pick or skip is compared, then SkipPack if the pack remains open. The pack's return phase is
@@ -329,40 +335,37 @@ reconstructed state with the same analysis draw.
 - **Exit sequence**: RR78 (rule R with the frozen rr78 config, floor, cap and stop rules) if the next blind is in Antes
   4-8, then AO v1, then NextRound. RR78 fires at most once per arm in the qualifying visit; at a kind (b) point the
   firing continues from the arm's own state and keeps its reroll count.
-- **RR78 on a bare `Game`** is a Phase 2 build deliverable: `evaluate` and RR78's stop rules run on a bare `Game` with
-  engine actions. **Replay gate**: before Phase 2 uses it, it must reproduce 20 archived RR78 firings, bound before
-  capture: the first 15 in `sample.tsv` run order and within-game visit order, plus the first five distinct firings in
-  the same order that end in a trade and are not already among them. Their lossless pre-firing snapshots are private
-  replay fixtures (section 3.2 item 6). The checker requires the reconstructed full state's initial hash, and the
-  sequence of actions and post-step hashes, to match. Only the replay checker reads the fixtures; an unavailable
-  fixture leaves the gate incomplete. **Second check** (Opus r2 N1): the same 20 firings run from the reconstructed
-  public state (section 6.1) must give the same first R evaluation (outcome, eligible pairs, chosen pair) and the same
-  first stop or step, with gate J, `owns_stone` and the sellable set read from the reconstructed `Game` (sellable jokers
-  from `SellCard(area='jokers')`; a test checks the set is non-empty on a full board). Either check failing has the same
-  consequence. The 20 anchors are frozen now in `round32/lists/rr78_replay20.tsv` (sha256
-  a4e2feee505a325e997b533972cd9fef2827e3029265a3755c8ad0bd64ad07a9; `facts/rr78_replay_list.py`): the first 15
-  firings in run and visit order, the first 5 trade firings, then each stop reason in the sample (cap5, cash_joker,
-  floor, illegal, outcome, swap) covered by substitution (cash_joker and illegal replaced two floor firings). Thirteen
-  of the 20 come from one game (run order 1); the stop reasons, not the games, are what the set covers. Both checks run
-  as the first Phase 2 build step, as soon as those games are accepted in Phase 1 (Opus should-fix 3). The Phase 2 scoring process reads the public artifacts and declared control
-  descriptors only.
-- **R's estimator seed in the qualifying visit** (Opus r2 N1; Q13): the one live play used, `deal x 100 + visit` of
-  the recorded game and the qualifying visit (`replacement_rule.py:281-282`), the same in both arms and throughout the
-  firing. It seeds only R's own hand sampling from the order-free public pool (`pool_of`, `:213-225`); it reads no
-  engine RNG, deck order or future shelf. With it the control's RR78 at the recorded shelf reproduces the recorded
-  decision (Opus r2: raw and reconstructed Round 24 states gave identical R results in 87 of 87; with the seed shifted
-  by 7 deals, 35 of 87 changed). **Sensitivity** (Sol r2 R2-3): every Phase 2 estimate is also computed with R's
-  surrogate deal integer = the first eight bytes, big-endian, of SHA-256 of `round32-rr78-v1:<bank>:<draw>`, and the
-  table reports both; a rule whose status differs between the two is unresolved with reason "R seed sensitivity". Gate J,
-Stone and sellability inputs are recomputed from the modelled state, with fixtures for the first-action branches and
-  for resuming at a nonzero reroll count. If the check fails, every state whose V includes RR78 is **unscorable** with reason "control lacks RR78", and
-  its estimate without RR78 is reported only as a sensitivity. **This is a single point of failure**: every exit in
-  Antes 4-8 runs RR78, so a failed adapter leaves nearly every Phase 2 state unscorable and every rule unresolved.
-  Probe (`facts/r_bare.py`): R's `evaluate` ran on 87 sanitized Round 24 shop-exit snapshots from a bare `Game` with 0
-  errors, but the probe read sellable jokers as `SellJoker` while a bare `Game` offers `SellCard(area='jokers')`, so
-  its sellable set was empty and it never reached the estimator (Opus r2 premise 2). With that fixed, 35 of 87 states
-  reached the estimator with 0 errors, and raw and reconstructed states agreed under the recorded seed (Opus r2). It
-  shows the code runs, not that it reproduces RR78.
+- **RR78 on a bare `Game`** (the adapter) is a Phase 2 build deliverable: `evaluate` and RR78's stop rules run on a bare
+  `Game` with engine actions; gate J, Stone and sellability inputs are recomputed from the modelled state (sellable
+  jokers from `SellCard(area='jokers')`, with a test that the set is non-empty on a full board), with fixtures for the
+  first-action branches and for resuming at a nonzero reroll count.
+- **R's estimator seed in scoring** (Sol r2 R2-3; Q13): R's surrogate deal integer is the first eight bytes, big-endian,
+  of SHA-256 of `round32-rr78-v1:<bank>:<draw>`; the qualifying visit's ordinal is the same in both arms; the same
+  surrogate deal is used throughout the firing. The original deal seed is reserved for the replay checker. Because the
+  control's first RR78 decision is the recorded one (above), the surrogate seed affects only later RR78 decisions, whose
+  shelves the analysis RNG draws anyway.
+- **Replay gate** (Sol r2 R2-3, Opus r2 N1). The 20 anchors are frozen now in `round32/lists/rr78_replay20.tsv` (sha256
+  a4e2feee505a325e997b533972cd9fef2827e3029265a3755c8ad0bd64ad07a9; `facts/rr78_replay_list.py`): the first 15 archived
+  firings in `sample.tsv` run and within-game visit order, the first 5 trade firings not among them, then each stop
+  reason in the sample (cap5, cash_joker, floor, illegal, outcome, swap) covered by substitution (cash_joker and illegal
+  replaced two floor firings). Thirteen come from one game (run order 1); the set covers stop reasons, not games. Their
+  lossless pre-firing snapshots are private replay fixtures (section 3.2 item 6). **Check 1**: from the fixture, the
+  adapter with the original deal seed gives the same initial hash and the same sequence of actions and post-step hashes
+  as the recorded firing. **Check 2**: from the reconstructed public state (section 6.1), with the original deal seed
+  (checker only), the adapter gives the same first R evaluation (outcome, eligible pairs, chosen pair) and the same first
+  stop or step. Only the replay checker reads the fixtures and the original seed; the Phase 2 scoring process reads the
+  public artifacts and declared control descriptors only. An unavailable fixture leaves the gate incomplete. Both
+  checks run as the first Phase 2 build step, as soon as those games are accepted in Phase 1 (Opus r2 should-fix 3).
+- **If the replay gate fails**, every state whose V includes an adapter-run RR78 decision is **unscorable** with reason
+  "control lacks RR78", and its estimate without RR78 is reported only as a sensitivity. **This is a single point of
+  failure**: every exit in Antes 4-8 runs RR78, so a failed gate leaves nearly every Phase 2 state unscorable and every
+  rule unresolved.
+- **Probes** (feasibility only, not fidelity): `facts/r_bare.py` (output `facts/r_bare.out`) runs R's `evaluate` on
+  sanitized Round 24 shop-exit snapshots from a bare `Game` with sellable jokers from `SellCard`; `facts/r_seed.py`
+  (output `facts/r_seed.out`, Opus r2's script) compares raw and reconstructed states under the recorded seed and under
+  a shifted seed. Rerun here: 87 states, 0 errors; outcomes no_pass 62, no_offer 15, free_slot 5, swap 5; 35
+  states reached the estimator; raw and reconstructed states gave identical R results in 87 of 87 under the recorded
+  seed, and 52 of 87 under a seed shifted by 7 deals (the chosen pair changed in 4).
 - **AO v1 on a bare `Game`**: `joker_order_rule.board_ctx`, `classify`, `noop_reason`, `target` and `swap_plan` read
   the public snapshot; the swaps are engine `SwapJokersLeft` actions. Probe (`facts/ao_bare.py`, 260 sanitized Round 24
   shop-exit states): 254 of 254 reorderable boards reached AO's target order; 6 were no-op boards. If the build cannot
@@ -382,8 +385,8 @@ Stone and sellability inputs are recomputed from the modelled state, with fixtur
   shelf order; no reroll, pack, voucher, Planet or Tarot; AO v1; NextRound. No RR78 in later shops. Every blind is
   selected (no skips).
 - **What P32 cannot value (Opus B2, verbatim in substance):** S32 turns cash into play only by buying a joker into a
-  free slot. In the sample the board is full at 95.7-99.5% of Ante 4-8 blind entries (`advisor/round32_plan_opus_r1.md`
-  B2). So after the qualifying visit, cash kept or saved has almost no use under P32. For a rule whose main effect is
+  free slot. In the sample the board is full at 95.7-99.5% of Ante 4-8 blind entries (`facts/board_full.py`,
+  output `facts/board_full.out`, Opus r1's script rerun here: Ante 4 95.7%, 5 98.1%, 6 98.7%, 7 98.9%, 8 99.5%). So after the qualifying visit, cash kept or saved has almost no use under P32. For a rule whose main effect is
   cash at later shops (K12; K11 when the voucher is Seed Money, Reroll Surplus, Clearance Sale or Overstock), E counts
   mainly what the qualifying visit's V does with that cash (RR78's rerolls and trades), plus the rare later free slot
   or cash-dependent joker. K11 is reported by voucher key with the mechanism P32 estimates (for example Crystal Ball's
@@ -548,10 +551,12 @@ writer); `scripts/rust_scripted_shop.py` (Round 32 admission for exactly `sample
 parameter at the C1 hook points, the post-reset hash; no rule-module change); `scripts/rust_shop_panel.py` (Round 32
 route records, side files, resume refusal); `scripts/round32_dispatch.py` (Linux units, the Mac launcher, cap
 enforcement); `scripts/round32_check.py` (archive replay, on/off comparator, coverage); `scripts/round32_rules.py`
-(section 4's triggers, choices and the qualifying walk as pure functions of the public state; Phase 1 counts and
-gates); `tests/test_round32.py`. Minimum tests: the admission refuses outside the list and the reserved ranges; reads
+(section 4's triggers, choices and the qualifying walk as pure functions of the public state, the fixture-verified
+targeted-tuple resolver, the certain/possible exposure bounds; Phase 1 counts and gates); `tests/test_round32.py`. The
+capture also writes the RR78 firing records and the private replay fixtures (section 3.2 items 3 and 6) and the
+lossless artifact split. Minimum tests: the admission refuses outside the list and the reserved ranges; reads
 are neutral (`isolation_state` unchanged around every capture call); on/off identity on one fixture game with an RR78
-reroll and an AO swap; coverage; the mask classes on a fixture shop; each resolver on fixtures; `tests/test_ao_rule.py`
+reroll and an AO swap; coverage, including the lossless split and the replay fixtures; the mask classes on a fixture shop; each resolver on fixtures; `tests/test_ao_rule.py`
 with the new route constant. Pinned files stay unchanged (`tests/test_round30.py:147-156`).
 
 Phase 2 build (after Phase 1, reviewed before it runs, frozen against section 6): the reconstruction map and its build
@@ -580,11 +585,19 @@ Ante 8 Boss with the scored-only estimate beside it; **Q10** K12's exit goes str
 (both seats' text); **Q11** the roster rule in section 6.5 with no exception (Sol R2-5 and Opus N4 agree); **Q12** pooled
 within-rule AUC per target (Sol R2-6, the stricter of the two; Opus agreed to pooling).
 
-Open for round 3:
-- **Q13 R's estimator seed in the qualifying visit.** v3 uses the recorded `deal x 100 + visit` (Opus r2 N1: R's own
-  policy seed over the order-free public pool, reading no engine RNG; it makes the control reproduce the recorded RR78
-  decision, 87/87 against 52/87 with a shifted seed) and reports every estimate under Sol r2's surrogate seed as a
-  sensitivity, with a status that differs between the two made unresolved. AGREE, or replacement text.
+Open for round 3 (two conflicts between the seats' r2 texts; v3 takes Sol's in both, for the reason given):
+- **Q13a The control's first RR78 decision.** *Sol r2 R2-2*: the control executes the recorded next RR78 decision
+  (reroll, trade as a unit, or stop); the treatment attempts it under RR78's floor, cap and legality checks, else RR78
+  continues from its state. *Opus r2 N1*: an RR78 first action is never replayed; the adapter computes it in both arms
+  from each arm's state, with the recorded seed. **v3 takes Sol's text** (section 6.2 "RR78 at the anchor"): it needs no
+  deal-derived input in scoring, and the "same checks" clause covers Opus's case (a treatment that spent cash never
+  takes a reroll below RR78's floor). Opus: AGREE, or replacement text.
+- **Q13b R's estimator seed in scoring.** *Sol r2 R2-3*: a surrogate deal integer from SHA-256 of
+  `round32-rr78-v1:<bank>:<draw>`, the original deal seed only in the replay checker. *Opus r2 N1*: the recorded
+  `deal x 100 + visit`, so the control reproduces the recorded decision. **v3 takes Sol's text**: lever item 4 bars
+  live-RNG inputs to the scorer, and the recorded seed is built from the deal's own seed number; under Q13a the
+  control's first RR78 decision is the recorded one whatever the seed, so the seed only touches later decisions on
+  shelves the analysis RNG draws. Opus: AGREE, or replacement text.
 
 ## 14. Changes in v2 (plan council round 1)
 
@@ -613,12 +626,14 @@ condition, V's precedence and replay rules, the RR78 adapter's frozen replay set
 ## 15. Changes in v3 (plan council round 2)
 
 Both seats DISAGREE in r2 (`advisor/round32_plan_sol_r2.md` R2-1 to R2-6, `advisor/round32_plan_opus_r2.md` N1 to N4).
-Every blocking text is taken; the one conflict (R's seed) is Q13.
+Every blocking text is taken except where the two seats' texts conflict: the control's first RR78 decision and R's
+scoring seed, where v3 takes Sol's R2-2 / R2-3 text over Opus's N1 (Q13a, Q13b). Opus N1's other parts (the treatment
+never takes a step RR78 refuses; the second, public-state replay check; the seed stated) are taken.
 - Sol R2-1: scalar-only R pair rows (no `post` snapshot, no draw arrays); proposal and action separate; separate
   legality, table, network-mask and exclusion fields with a fixture-verified tuple resolver and "unknown" tuples;
   certain/possible exposure bounds for unknown points, recurrence and the winner ledger (3.2, 3.3, 4.1).
-- Sol R2-2 with Opus N1-N3: arms and transitions rewritten: RR78 first actions computed from each arm's state, the
-  control's computed RR78 decision checked against the recorded one, trades as a unit, baseline-opened packs closed
+- Sol R2-2 with Opus N1-N3: arms and transitions rewritten: the control executes the recorded first RR78 decision and
+  the treatment attempts it under RR78's checks, trades as a unit, baseline-opened packs closed
   with SkipPack, return phases, K12 straight to the exit sequence, kind (c) ordering, K13's qualifying visit without
   S32 purchases and K13 limited to visits the baseline leaves with a free slot (4.3, 6.2).
 - Sol R2-3 with Opus N1: private replay fixtures for the 20 anchors (3.2 item 6), the anchors frozen now in
@@ -629,6 +644,9 @@ Every blocking text is taken; the one conflict (R's seed) is Q13.
 - Sol R2-5 with Opus N4: the scoring roster and W_1 in 6.5, the reserved winner frame with m / M, the stratum estimator
   and the [-1, +1] missing-data bounds (6.5).
 - Sol R2-6: within-rule pooled AUC with support and coverage bounds; Opus should-fix 5's de-duplication (6.4).
+- After an advisor-tool check of the patched text: a full read-through (3.2 order, 5(c) and 11 carry the new capture
+  duties), the lossless split of the artifact (3.2, 5(c)), the hybrid seed rule dropped for Sol's text, Q13a/Q13b with
+  both texts, and the probes reproduced into `facts/` (`r_bare`, `r_seed`, `board_full`, with outputs).
 - Should-fix taken: zero-length prefix (3.1); interest "unavailable" (3.2); K11 by voucher key and mechanism, and the
   softened cash sentence (6.3); the r_bare correction (6.2); kind (c) order; W label "not scored (horizon)"; L_V
   upgraded tiers; early-row status by item 9 (3.4); the adapter checks run first in the Phase 2 build.

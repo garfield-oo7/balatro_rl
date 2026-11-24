@@ -10,7 +10,7 @@ for f in sorted(glob.glob('/home/lostcase/personal_projects/balatro_rl/archive/r
         s = rc.sanitize(ex['snapshot'], "R32R")
         g = rs.game_from_dict(s)
         d = g.to_dict()
-        sellable = sorted({a.idx for a in g.legal_actions() if type(a).__name__ == 'SellJoker'})
+        sellable = sorted({int(a.card_index) for a in g.legal_actions() if type(a).__name__ == 'SellCard' and a.area == 'jokers'})
         try:
             fr = rr.evaluate(d, sellable=sellable, hidden=False, owns_stone=False, deal=int(D['deal']), visit=int(ex['visit']))
             out[fr.outcome] += 1
