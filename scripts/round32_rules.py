@@ -706,7 +706,13 @@ def loss_cell(label: dict) -> int | None:
 # ------------------------------------------------------------------------------------------------ acceptance
 # The coverage fields (round32_check.COVERAGE_FIELDS) each rule reads: every rule reads decision rows and their public
 # states; purchase rules the shelves, offer ids and fates; pack rules the packs and the reconciled picks.
+COVERAGE_FIELDS = ("decisions", "offer_ids", "shelves", "packs", "reconcile", "hidden", "boundary", "firings",
+                   "fixtures", "masks", "values")       # round32_check.COVERAGE_FIELDS (a test pins the equality)
 COMMON_FIELDS = ("decisions", "hidden", "boundary", "masks", "values")
+# The fields a mask class reads (code review r2 B7: classify only after they pass): the table and resolved action
+# (decisions), the mask layers and targeting facts (masks), the dealt hand a tuple is checked on (packs), and RR78's
+# recorded decision (firings).
+MASK_FIELDS = ("decisions", "masks", "packs", "firings")
 RULE_FIELDS = {**{r: (*COMMON_FIELDS, "offer_ids", "shelves", "reconcile") for r in PURCHASE},
                **{r: (*COMMON_FIELDS, "packs", "reconcile") for r in PACK},
                "K12": (*COMMON_FIELDS, "offer_ids", "reconcile"),
@@ -969,8 +975,9 @@ ABSENT_LEGAL = (21, rc.BUY_AND_USE)                  # legal independently of th
 
 
 def mask_layers(row: dict) -> tuple[str | None, str | None, str | None]:
-    """(base, wrapper, network) mask bits over the row's table; None where the row recorded no such layer, and
-    "n/a" for the network at a scripted point (kinds b and c)."""
+    """(base, wrapper, network) mask bits over the row's table; None where the row recorded no such layer, and "n/a"
+    where the layer does not apply: the network at a scripted point (kinds b and c), and the wrapper wherever the
+    capture marks it not applicable (amendment A2 item 2: kind b, and kind c unless a helper's loop computed it)."""
     m = row.get("masks")
     if m is not None:
         base, wrap, net = m.get("base"), m.get("wrapper"), m.get("network")
@@ -978,16 +985,28 @@ def mask_layers(row: dict) -> tuple[str | None, str | None, str | None]:
         base, wrap, net = (row.get(LEGACY_MASK_FIELDS[x]) for x in ("base", "wrapper", "network"))
     if net in (None, "not_applicable") and row.get("kind") in ("b", "c"):
         net = "n/a"
+    if wrap == "not_applicable" or (wrap is None and row.get("kind") in ("b", "c")):
+        wrap = "n/a"
     return base, wrap, net
+
+
+TARGET_AREA = {rc.USE: "consumables", rc.PICK: "pack_cards"}
 
 
 def _tuple_fact(row: dict, t: int, e: int | None, cards) -> str | None:
     """A targeted tuple's engine legality from the captured facts alone, whether or not the table holds it: "legal",
-    "illegal" or "unknown"; None when the query names no cards."""
-    if cards is None:
+    "illegal" or "unknown"; None for an action that takes no tuple. A use or pick whose entity needs targets (or is
+    Aura, which the table expands per hand card) needs its selected tuple: without one in the query it is "unknown"
+    (code review r2 B7), and so is an entity with no target facts."""
+    area = TARGET_AREA.get(t)
+    if area is None or e is None:
         return None
-    area = "consumables" if t == rc.USE else "pack_cards" if t == rc.PICK else None
-    tuples = None if area is None or e is None else legal_tuples(row, area, e)
+    info = next((x for x in (row.get("targeting") or {}).get(area) or [] if x.get("i") == e), None)
+    if info is None or "error" in info:
+        return "unknown"
+    if cards is None:
+        return "unknown" if (info.get("needs") or info.get("key") == "c_aura") else None
+    tuples = legal_tuples(row, area, e)
     if tuples is None:
         return "unknown"
     return "legal" if tuple(cards) in tuples else "illegal"
@@ -1015,14 +1034,34 @@ def scripted_context(row: dict, firings: dict | None) -> dict | None:
                 "inel": {c: int(v) for c, v in er.items() if c.startswith("inel_") and v not in ("", None)}}
     if row.get("kind") == "c":
         return {"point": "post_scripted_exit", "next": "NextRound"}
+    if row.get("kind") == "b":                         # an RR78 point whose firing facts were not recorded
+        return {"point": "rr78", "firing": None, "k": row.get("rr_k"), "next": None, "stop": None, "outcome": None,
+                "inel": {}}
     return None
+
+
+def scripted_decision(row: dict, scripted: dict | None, t: int, e: int | None, cards, i: int | None) -> str | None:
+    """Whether the script's recorded decision at this row took the queried action ("taken") or excluded it
+    ("excluded"), read from the row's resolved action, apart from any policy mask (code review r2 B7); "n/a" where no
+    script decides (a plain network point); None when the decision was not recorded."""
+    if scripted is None:
+        return "n/a"
+    res = row.get("resolved")
+    if not res or res.get("type") is None:
+        return None
+    if i is not None and res.get("index") is not None:
+        took = res["index"] == i and res["type"] == t
+    else:
+        took = res["type"] == t and res.get("entity") == e and (res.get("cards") or None) == (list(cards) if cards else None)
+    return "taken" if took else "excluded"
 
 
 def action_facts(row: dict, t: int, e: int | None = None, cards=None, firings: dict | None = None) -> dict:
     """Plan 3.3's separate facts for one queried action at one decision row, from reads only: engine legality (type
-    mask, entity mask and, for a targeted tuple, the resolver's independent check even when the table holds it), table
-    presence, base- and network-mask membership ("n/a" for the network at a scripted point) and the scripted
-    decision there. `firings`: the game's rr_firings by key (records), for R's and RR78's facts."""
+    mask, entity mask and, for a targeted type, the resolver's independent check of the selected tuple, even when the
+    table holds it), table presence, base, wrapper and network membership ("n/a" where a layer does not apply), the
+    scripted point (RR78's and R's facts) and the script's recorded decision there (`scripted_decision`). `firings`:
+    the game's rr_firings by key (records), for R's and RR78's facts."""
     tg = row.get("targeting") or {}
     tm = tg.get("type_mask")
     type_legal = None if tm is None else (t < len(tm) and tm[t] == "1")
@@ -1041,16 +1080,18 @@ def action_facts(row: dict, t: int, e: int | None = None, cards=None, firings: d
         return None if i is None or m is None or i >= len(m) else m[i] == "1"
     b, w, n = (bit(m) for m in layers)
     return {"type_legal": type_legal, "entity_legal": ent, "tuple": tup, "engine_legal": legal, "table_index": i,
-            "base": b, "wrapper": w, "network": n, "scripted": scripted}
+            "base": b, "wrapper": w, "network": n, "scripted": scripted,
+            "scripted_decision": scripted_decision(row, scripted, t, e, cards, i)}
 
 
 def classify(f: dict, row: dict, t: int) -> str:
     """Plan 3.3's class from the separate facts: engine_illegal, unknown, legal_absent (legality established
     independently of the table: types 21 and 22, sells at round_eval), base_masked (in the table, base mask off),
-    wrapper_masked (base on, network off: plan 3.3; the facts say whether RunWrapper's mask or the policy's took it),
-    rule_excluded (a scripted point's alternative: RR78's stop or R's choice, or the post-scripted exit; the reason is
-    in the facts), scripted (the action the script took there; RR78 and AO act under the base mask), available (every
-    layer on)."""
+    wrapper_masked (in the table, base on, network off: plan 3.3 defines it by the network mask, so the wrapper layer,
+    recorded as its own fact and often not applicable, never decides it), available (base and network on), and at a
+    scripted point (no network mask: kinds b and c) scripted or rule_excluded from the script's recorded decision. At
+    a kind a point where RR78 fired the class follows the network; the script's decision is the separate
+    `scripted_decision` fact."""
     if f["engine_legal"] is False:
         return "engine_illegal"
     if f["engine_legal"] is None:
@@ -1064,12 +1105,26 @@ def classify(f: dict, row: dict, t: int) -> str:
     if not f["base"]:
         return "base_masked"
     if f["network"] == "n/a":
-        res = row.get("resolved") or {}
-        took = res.get("index") == f["table_index"] and res.get("type") == t
-        return "scripted" if took else "rule_excluded"
-    if f["wrapper"] is None or f["network"] is None:
+        return {"taken": "scripted", "excluded": "rule_excluded"}.get(f["scripted_decision"], "unknown")
+    if f["network"] is None:
         return "unknown"
-    return "available" if f["wrapper"] and f["network"] else "wrapper_masked"
+    return "available" if f["network"] else "wrapper_masked"
+
+
+def absent_legal(row: dict) -> list[tuple[int, int | None]]:
+    """The actions whose legality is established independently of the table (plan 3.3) and that the table does not
+    hold: RerollBoss (21), each BuyAndUse (22) entity, and sells at round_eval, legal by the captured masks."""
+    tg = row.get("targeting") or {}
+    tm = tg.get("type_mask") or ""
+    out: list[tuple[int, int | None]] = []
+    types = [21, rc.BUY_AND_USE] + ([rc.SELL_JOKER, rc.SELL_CONS] if row.get("phase") == "round_eval" else [])
+    for t in types:
+        if t >= len(tm) or tm[t] != "1":
+            continue
+        em = (tg.get("entity_masks") or {}).get(str(t))
+        ents = [None] if t == 21 else [i for i, x in enumerate(em or "") if x == "1"]
+        out += [(t, x) for x in ents if in_table(row, t, x) is None]
+    return out
 
 
 def mask_class(row: dict, t: int, e: int | None = None, cards=None, firings: dict | None = None) -> str:
@@ -1082,10 +1137,11 @@ NAMED_CELLS = ("A5_Big", "A5_Boss", "A6_Big", "A6_Boss", "A7_Big", "A7_Boss", "A
 
 
 def scopes(games: list[dict], acc: "Acceptance | None") -> dict[str, tuple[list[dict], dict]]:
-    """Plan 3.4's scopes, each with its games and what it left out: `all` (every game read), `sample` (the accepted
-    complete-deal prefix of the 500 deals, every copy: the 1,500-game sample at the full prefix; rates per game) and
-    `census` (the accepted Ante 8 Boss arrivals: exact counts). Without an acceptance (a one-off read) the sample and
-    census follow the labels alone and say so."""
+    """Plan 3.4's scopes, each with its members and what it left out. `sample`: the accepted complete-deal prefix of
+    the 500 deals, every copy (the 1,500-game sample at the full prefix; rates per game). `census`: the accepted Ante 8
+    Boss arrivals (exact counts), marked partial while an arrival is missing or blocked. `all`: every game passed in,
+    never checked. A scope holds only games the acceptance weighs (code review r2 B8). Without an acceptance (a one-off
+    read) every scope follows the labels and is unchecked."""
     key = {(g["copy"], g["deal"]): g for g in games}
     if acc is None:
         lab = lambda g: g.get("label") or {}                            # noqa: E731
@@ -1094,13 +1150,14 @@ def scopes(games: list[dict], acc: "Acceptance | None") -> dict[str, tuple[list[
                 "census": ([g for g in games if _arrival(lab(g))], {"checked": False})}
     ok = {k for k in acc.weights if k in key}
     deals = set(acc.prefix_deals)
-    want_s = {k for k, lab in acc.labels.items() if k[1] in deals} or {k for k in ok if k[1] in deals}
+    want_s = {k for k in acc.labels if k[1] in deals} | {k for k in acc.weights if k[1] in deals}
     want_c = {k for k, lab in acc.labels.items() if _arrival(lab)} | set(acc.blocked)
-    return {"all": (games, {"checked": True}),
+    return {"all": (games, {"checked": False}),
             "sample": ([key[k] for k in sorted(want_s & ok)],
                        {"checked": True, "deals": len(deals), "excluded": len(want_s - ok)}),
             "census": ([key[k] for k in sorted(want_c & ok)],
-                       {"checked": True, "census_complete": acc.census_complete, "excluded": len(want_c - ok)})}
+                       {"checked": True, "census_complete": acc.census_complete, "partial": not acc.census_complete,
+                        "excluded": len(want_c - ok)})}
 
 
 def groups(label: dict, copy_: int) -> list[str]:
@@ -1124,18 +1181,62 @@ def _ante(row: dict | None) -> str:
     return "?" if i is None else str(i // 3 + 1)
 
 
+def checked(g: dict, fields) -> bool:
+    """Whether a game's coverage receipt passes every named field (a game without one is unchecked)."""
+    cov = g.get("coverage") or {}
+    return all(cov.get(f) is True for f in fields)
+
+
+def _r_rank(p: dict):
+    """R's ranking of scored pairs (replacement_rule.py, `rank`): the highest mean score, then the lower bound, then
+    the joker index and shelf slot."""
+    return (-float(p.get("mean_new") or 0.0), -float(p.get("lb") or 0.0), p.get("i") or 0, p.get("slot") or 0)
+
+
+def exit_record(g: dict, f: dict, pairs: list[dict], ante: str) -> dict:
+    """One exit's R headroom (plan 3.4, item 7) from its firing's first evaluation, reconciled with its pair rows
+    (code review r2 B8): the pair count, the passing count, whether the best pair passes and its keys must agree.
+    The best pair is R's own: the best passing pair, else the best scored pair."""
+    e0 = f["evals"][0]
+    ev = e0.get("eval") or {}
+    mine = [p for p in pairs if p.get("firing") == f["key"] and p.get("k") == 0]
+    scored = [p for p in mine if p.get("status") in ("pass", "fail")]
+    passing = sorted((p for p in scored if p.get("passes") is True), key=_r_rank)
+    best = passing[0] if passing else (sorted(scored, key=_r_rank)[0] if scored else None)
+    mismatch = []
+    if e0.get("pairs") is not None and len(mine) != e0["pairs"]:
+        mismatch.append("pairs")
+    if int(ev.get("passing") or 0) != len(passing):
+        mismatch.append("passing")
+    if best is not None:
+        if int(ev.get("best_passes") or 0) != int(bool(best.get("passes"))):
+            mismatch.append("best_passes")
+        for c in ("sell_key", "buy_key"):
+            if c in ev and ev[c] != best.get(c):
+                mismatch.append(c)
+    elif int(ev.get("best_passes") or 0):
+        mismatch.append("best_passes")
+    return {"copy": g["copy"], "deal": g["deal"], "firing": f["key"], "ante": ante, "outcome": e0.get("outcome"),
+            "pairs_legal": ev.get("pairs_legal"), "passing": ev.get("passing"), "best_passes": ev.get("best_passes"),
+            "stop": f.get("stop"), "reconciled": not mismatch, "mismatch": mismatch,
+            "best_pair": None if best is None else {c: best.get(c) for c in (
+                "sell_key", "buy_key", "cost", "r", "lb", "mean_new", "passes", "status")}}
+
+
 def game_readout(g: dict) -> tuple[list[tuple[str, str, float]], list[dict]]:
-    """One game's plan 3.4 observations as (next-blind ante, metric, value), over its logical decisions; and its
-    per-exit R headroom rows."""
+    """One game's plan 3.4 observations as (next-blind ante, metric, value), and its per-exit R records. Metrics by
+    point kind read the original decision rows; coalescing serves the qualifying walk only (code review r2 B8). Mask
+    classes are computed only when the game's coverage passes MASK_FIELDS (else each row counts as unchecked), and
+    include the actions legal but absent from the table (`absent_legal`)."""
     from collections import Counter
     rec = g["records"]
-    raw = sorted(rec["decisions"], key=lambda r: r["row"])
-    rows = coalesce(raw)
-    by_id = {r["row"]: r for r in raw}
+    rows = sorted(rec["decisions"], key=lambda r: r["row"])
+    by_id = {r["row"]: r for r in rows}
     by_step: dict[int, dict] = {}
-    for r in raw:
+    for r in rows:
         by_step.setdefault(r["step"], r)
     firings = {f["key"]: f for f in rec.get("rr_firings") or []}
+    masks_ok = checked(g, MASK_FIELDS)
     obs: Counter = Counter()
 
     def add(row, metric, v=1.0):
@@ -1171,8 +1272,14 @@ def game_readout(g: dict) -> tuple[list[tuple[str, str, float]], list[dict]]:
                 add(r, f"pack:{pk['kind']}:pick:{picked['set'] if picked else '?'}")
             elif res.get("type") == rc.SKIP_PACK:
                 add(r, f"pack:{pk['kind']}:skip")
-        for (t, e, cards) in r.get("table") or []:
-            add(r, f"mask:{k}:{mask_class(r, t, e, cards, firings)}")
+        if not masks_ok:
+            add(r, f"mask:{k}:unchecked")
+        else:
+            for (t, e, cards) in r.get("table") or []:
+                add(r, f"mask:{k}:{mask_class(r, t, e, cards, firings)}")
+            for (t, e) in absent_legal(r):
+                add(r, f"mask:{k}:{mask_class(r, t, e, None, firings)}")
+                add(r, f"absent:{k}:{t}")
         prev = r
     for x in rec.get("executed") or []:                   # reroll spending: one observation per executed reroll step
         if x["type"] != rc.REROLL:
@@ -1191,68 +1298,67 @@ def game_readout(g: dict) -> tuple[list[tuple[str, str, float]], list[dict]]:
                 if o["area"] == "shop_jokers":
                     add(by_id.get(s["row"]), f"reroll_shelf:{who}:{o['set']}")
     for c in rec.get("cashouts") or []:                   # the interest actually accrued, keyed by the next blind
-        r = next((x for x in raw if x["step"] > c["step"]), None)
+        r = next((x for x in rows if x["step"] > c["step"]), None)
         add(r, "interest_accrued:cashouts")
         add(r, "interest_accrued:dollars", c["interest"])
     exits = []
-    for f in firings.values():                            # RR78 stops; R's exit evaluation (k = 0)
-        r0 = by_id.get(f["evals"][0].get("decision_row")) if f.get("evals") else by_id.get(None)
+    for f in firings.values():                            # RR78 stops; R's exit evaluation (k = 0), reconciled
+        r0 = by_id.get(f["evals"][0].get("decision_row")) if f.get("evals") else None
         add(r0, f"rr78:stop:{f['stop']}")
         if not f.get("evals"):
             continue
-        e0 = f["evals"][0]
-        ev = e0.get("eval") or {}
+        x = exit_record(g, f, rec.get("r_pairs") or [], _ante(r0))
+        exits.append(x)
         add(r0, "r:exits")
-        add(r0, f"r:outcome:{e0.get('outcome')}")
+        if not x["reconciled"]:
+            add(r0, "r:exits_unreconciled")
+            continue
+        ev = f["evals"][0].get("eval") or {}
+        add(r0, f"r:outcome:{x['outcome']}")
         for c in ("pairs_legal", "passing", "best_passes"):
             add(r0, f"r:{c}", float(ev.get(c) or 0))
         for c, v in ev.items():
             if c.startswith("inel_") and v not in ("", None):
                 add(r0, f"r:{c}", float(v))
-        pairs = [p for p in rec.get("r_pairs") or [] if p["firing"] == f["key"] and p["k"] == 0
-                 and isinstance(p.get("r"), (int, float))]
-        best = max(pairs, key=lambda p: p["r"], default=None)
-        exits.append({"copy": g["copy"], "deal": g["deal"], "firing": f["key"], "ante": _ante(r0),
-                      "outcome": e0.get("outcome"), "pairs_legal": ev.get("pairs_legal"), "passing": ev.get("passing"),
-                      "best_passes": ev.get("best_passes"), "stop": f["stop"],
-                      "best_pair": None if best is None else {c: best.get(c) for c in (
-                          "sell_key", "buy_key", "cost", "r", "lb", "passes", "status")}})
     return [(a, m, v) for (a, m), v in obs.items()], exits
 
 
 def readouts(games: list[dict], acceptance: "Acceptance | None" = None) -> dict:
-    """Plan 3.4's descriptive readouts. Per scope (`scopes`: `all` games read; the 1,500-game `sample` (the accepted
-    prefix), as rates per sample game; the exact Ante 8 Boss `census`; gated by `acceptance`, normally
-    `rule_acceptance("readouts", ...)`, with each scope's left-out count) and per comparison group (all, copy, won, lost at / cleared each named cell):
-    the number of games (the denominator) and, by next-blind ante, each metric's total and its rate per game in the
-    group. Metrics: offers seen and fates by set and pack kind, voucher offers by key, cash and interest (displayed and
-    actually accrued at the next CashOut) at each point kind, interest accrued per CashOut, reroll spending by executed
-    reroll step (network and RR78) and what each new shelf held, pack contents and picks, mask classes, RR78 stops,
-    R's exit evaluation (pairs, passing pairs, best passes, ineligible classes). `r_exits`: R's per-exit headroom with
-    the best-scored pair."""
+    """Plan 3.4's descriptive readouts. Per scope (`scopes`: the 1,500-game `sample` (the accepted prefix), as rates
+    per sample game; the exact Ante 8 Boss `census`, partial while an arrival is missing; `all`, every game passed in,
+    unchecked), each computed from its own members only (code review r2 B8), with its own per-exit R records
+    (`r_exits`) and denominators, and per comparison group (all, copy, won, lost at / cleared each named cell): the
+    number of games and, by next-blind ante, each metric's total and rate per game. A game the unchecked `all` scope
+    cannot read is counted there (`unreadable`) and never stops another scope. Metrics: offers seen and fates by set
+    and pack kind, voucher offers by key, cash and interest (displayed and accrued at the next CashOut) at each point
+    kind, interest accrued per CashOut, reroll spending by executed reroll step (network and RR78) and what each new
+    shelf held, pack contents and picks, mask classes (with the legal-but-absent queries), RR78 stops, R's reconciled
+    exit evaluation."""
     out: dict[str, Any] = {}
-    exits = []
-    per_game = {}
-    for g in games:
-        obs, ex = game_readout(g)
-        per_game[(g["copy"], g["deal"])] = obs
-        exits += ex
     for scope, (members, meta) in scopes(games, acceptance).items():
-        sel = [(g, per_game[(g["copy"], g["deal"])]) for g in members]
         n: dict[str, int] = {}
         tot: dict[str, dict] = {}
-        for g, obs in sel:
+        exits, bad = [], 0
+        for g in members:
+            try:
+                obs, ex = game_readout(g)
+            except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+                if meta["checked"]:
+                    raise                                  # an accepted game that cannot be read is a defect, not data
+                bad += 1
+                continue
+            exits += ex
             for grp in groups(g.get("label") or {}, g["copy"]):
                 n[grp] = n.get(grp, 0) + 1
                 t = tot.setdefault(grp, {})
                 for a, m, v in obs:
                     t.setdefault(a, {}).setdefault(m, 0.0)
                     t[a][m] += v
-        out[scope] = {"games": len(sel), **meta, "groups": {
+        out[scope] = {"games": sum(1 for _ in members) - bad, **meta, **({"unreadable": bad} if not meta["checked"]
+                                                                         else {}), "r_exits": exits, "groups": {
             grp: {"games": n[grp], "by_ante": {a: {m: {"total": v, "per_game": v / n[grp]} for m, v in sorted(ms.items())}
                                                for a, ms in sorted(tot[grp].items())}}
             for grp in sorted(n)}}
-    out["r_exits"] = exits
     return out
 
 

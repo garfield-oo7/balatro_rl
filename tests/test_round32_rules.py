@@ -540,7 +540,7 @@ def test_mask_facts_are_separate_and_the_network_is_not_a_rule():
     old_b = row(kind="b", table=[[5, None, None], [6, None, None]], base_mask="11", wrapper_mask=None, net_mask=None,
                 rr_firing="1:1:9:40", rr_k=1, rr_next="stop:floor")
     fo = R.action_facts(old_b, rc.REROLL, firings={"1:1:9:40": firing})
-    assert fo["scripted"]["next"] == "stop:floor" and fo["network"] == "n/a" and fo["wrapper"] is None
+    assert fo["scripted"]["next"] == "stop:floor" and fo["network"] == "n/a" and fo["wrapper"] == "n/a"  # A2 item 2
     assert R.mask_class(old_b, rc.REROLL, firings={"1:1:9:40": firing}) == "rule_excluded"
     no_base = row(table=[[5, None, None]], wrapper_mask="1", net_mask="1")
     assert R.mask_class(no_base, rc.REROLL) == "unknown"
@@ -741,11 +741,11 @@ def test_readouts_scopes_groups_and_executed_reroll_spending():
             interest_next_cashout="unavailable", resolved=rr, rr_firing="1:1:6:10", rr_k=1)
     firing = {"key": "1:1:6:10", "stop": "floor", "spend": 5, "evals": [
         {"k": 0, "next": "reroll", "outcome": "no_pass", "decision_row": 0,
-         "eval": {"pairs_legal": 3, "passing": 0, "best_passes": 1, "inel_class": 2, "inel_stone": 0}}]}
+         "eval": {"pairs_legal": 3, "passing": 0, "best_passes": 0, "inel_class": 2, "inel_stone": 0}}]}
     pairs = [{"firing": "1:1:6:10", "k": 0, "sell_key": "j_a", "buy_key": "j_b", "cost": 4, "r": 0.1, "lb": -1,
-              "passes": False, "status": "fail"},
+              "mean_new": 1.0, "passes": False, "status": "fail"},
              {"firing": "1:1:6:10", "k": 0, "sell_key": "j_c", "buy_key": "j_d", "cost": 5, "r": 0.3, "lb": -2,
-              "passes": False, "status": "fail"}]
+              "mean_new": 2.0, "passes": False, "status": "fail"}]       # fix D: R ranks by mean score (B8)
     lost = {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": "0"}
     g1 = rgame(1, 1, lost, [a, b], executed=[{"step": 10, "type": 5, "rule": "RR"}],
                cashouts=[{"step": 4, "interest": 3}], firings=[firing], pairs=pairs)
@@ -762,8 +762,8 @@ def test_readouts_scopes_groups_and_executed_reroll_spending():
     cen = out["census"]["groups"]
     assert cen["won"]["games"] == cen["cleared:A8_Boss"]["games"] == cen["cleared:A7_Boss"]["games"] == 1
     assert cen["all"]["by_ante"]["8"]["cash:a:dollars"] == {"total": 30.0, "per_game": 30.0}
-    ex = out["r_exits"]
-    assert len(ex) == 1 and ex[0]["best_pair"]["buy_key"] == "j_d" and ex[0]["pairs_legal"] == 3
+    ex = out["sample"]["r_exits"]
+    assert len(ex) == 1 and ex[0]["best_pair"]["buy_key"] == "j_d" and ex[0]["pairs_legal"] == 3 and ex[0]["reconciled"]
 
 
 def test_phase1_estimates_ratio_sensitivity_bootstrap_and_k11_share():
@@ -933,3 +933,156 @@ def test_unknown_weight_per_quantity_includes_unresolved_points_whose_bounds_agr
     assert st["emax_horizon"]["lower"] == st["emax_horizon"]["upper"] > 0
     assert st["unknown_weight"]["horizon"] == {"bounds_differ": 0.0, "unresolved_agree": 2.0}
     assert st["unknown_weight"]["winner"] == {"bounds_differ": 0.0, "unresolved_agree": 0.0}  # not a winner
+
+
+# ------------------------------------------------------------------------------------------------ fix D: B7 rules side
+ALL_PASS = {f: True for f in getattr(R, "COVERAGE_FIELDS", ())}
+
+
+def test_a_targeted_type_without_its_selected_tuple_stays_unknown():
+    """r2 B7: a PickPackCard of a card that needs targets is unknown when the query names no cards, even though the
+    entity is legal; an untargeted pick (needs no targets) is decided by the entity masks alone."""
+    h = [card(13), card(7)]
+    r = pack_row(h, "c_magician", 1, 2)
+    r["targeting"]["entity_masks"]["14"] = "1"
+    f = R.action_facts(r, rc.PICK, 0)
+    assert f["entity_legal"] is True and f["tuple"] == "unknown" and f["engine_legal"] is None
+    assert R.mask_class(r, rc.PICK, 0) == "unknown"
+    assert R.action_facts(r, rc.PICK, 0, (0,))["tuple"] == "legal"
+    planet = pack_row(h, "c_venus", 0, 0, needs=False)
+    planet["targeting"]["entity_masks"]["14"] = "1"
+    assert R.action_facts(planet, rc.PICK, 0)["tuple"] is None
+    assert R.action_facts(planet, rc.PICK, 0)["engine_legal"] is True
+    gone = pack_row(h, "c_magician", 1, 2)
+    gone["targeting"]["pack_cards"] = []                      # no target facts for the entity: unknown, never legal
+    gone["targeting"]["entity_masks"]["14"] = "1"
+    assert R.action_facts(gone, rc.PICK, 0)["tuple"] == "unknown"
+
+
+def test_the_wrapper_layer_not_applicable_never_makes_an_action_unknown():
+    """r2 B7 and A2 item 2: the wrapper mask is "not applicable" at kind b and usually at kind c, and may be absent at
+    kind a; plan 3.3's wrapper_masked is defined by the network mask, so neither turns a class into unknown."""
+    tab = [[5, None, None], [6, None, None]]
+    for wrapper in (None, "not_applicable"):
+        a = row(table=tab, masks={"base": "11", "wrapper": wrapper, "network": "10"})
+        assert (R.mask_class(a, rc.REROLL), R.mask_class(a, rc.NEXT_ROUND)) == ("available", "wrapper_masked")
+        assert R.action_facts(a, rc.REROLL)["wrapper"] == ("n/a" if wrapper else None)
+        for kind in ("b", "c"):
+            s = row(kind=kind, table=tab, masks={"base": "11", "wrapper": wrapper, "network": "not_applicable"},
+                    resolved={"index": 1, "type": 6, "rule": "", "entity_sid": None, "card_sids": None})
+            assert (R.mask_class(s, rc.REROLL), R.mask_class(s, rc.NEXT_ROUND)) == ("rule_excluded", "scripted")
+
+
+def test_scripted_exclusion_comes_from_the_recorded_decision_apart_from_the_policy_mask():
+    """r2 B7: at a kind a exit proposal where RR78 fired, the network's mask and RR78's recorded decision are separate
+    facts: the class follows the network; the scripted fact says which action the script took and which it excluded."""
+    se = {"rule": "RR78", "firing": "1:1:9:40", "k": 0, "outcome": "no_pass", "next": "reroll", "inel": {}}
+    a = row(table=[[5, None, None], [6, None, None], [8, 0, None]], masks={"base": "111", "wrapper": "111",
+            "network": "011"}, scripted_exclusions=se, proposal={"type": 6},
+            resolved={"index": 0, "type": 5, "rule": "RR", "entity_sid": None, "card_sids": None})
+    f = R.action_facts(a, rc.REROLL)
+    assert f["network"] is False and f["scripted_decision"] == "taken"
+    assert R.action_facts(a, rc.BUY, 0)["scripted_decision"] == "excluded"
+    assert R.mask_class(a, rc.REROLL) == "wrapper_masked" and R.mask_class(a, rc.BUY, 0) == "available"
+    plain = row(table=[[5, None, None]], masks={"base": "1", "wrapper": "1", "network": "1"})
+    assert R.action_facts(plain, rc.REROLL)["scripted_decision"] == "n/a"
+    blank = row(kind="b", table=[[5, None, None]], masks={"base": "1", "wrapper": None, "network": "not_applicable"},
+                resolved=None)
+    assert R.action_facts(blank, rc.REROLL)["scripted_decision"] is None and R.mask_class(blank, rc.REROLL) == "unknown"
+
+
+def _mrow(**kw):
+    tm = "".join("1" if t in (5, 6, 8, 21, 22) else "0" for t in range(23))
+    return row(table=[[5, None, None], [6, None, None], [8, 0, None]], masks={"base": "111", "wrapper": "111",
+               "network": "111"}, ante=6, blinds_beaten=15,
+               targeting={"type_mask": tm, "entity_masks": {"8": "10", "22": "11"}, "card_mask": "", "min_select": 1,
+                          "max_select": 5, "forced_card": None, "consumables": [], "pack_cards": []}, **kw)
+
+
+def test_readouts_query_the_legal_but_absent_actions_and_need_the_mask_coverage():
+    """r2 B7: the readout asks about the independently established absent cases (RerollBoss and every legal
+    BuyAndUse entity, absent from the table), not only table entries; it classifies only a game whose mask coverage
+    fields pass, and reports an unchecked game's rows as unchecked."""
+    lab = {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": "0", "hash_rank": "1"}
+    g = rgame(1, 1, lab, [_mrow(row=0)])
+    g["coverage"] = dict(ALL_PASS)
+    obs = {m: v for _, m, v in R.game_readout(g)[0]}
+    assert obs["mask:a:available"] == 3 and obs["mask:a:legal_absent"] == 3      # RerollBoss, BuyAndUse 0 and 1
+    assert obs["absent:a:21"] == 1 and obs["absent:a:22"] == 2
+    g["coverage"]["masks"] = False
+    obs = {m: v for _, m, v in R.game_readout(g)[0]}
+    assert obs["mask:a:unchecked"] == 1 and not any(m.startswith("mask:a:available") for m in obs)
+    del g["coverage"]
+    obs = {m: v for _, m, v in R.game_readout(g)[0]}
+    assert obs["mask:a:unchecked"] == 1
+
+
+def test_the_rules_coverage_fields_are_the_checkers():
+    import round32_check as C
+    assert R.COVERAGE_FIELDS == C.COVERAGE_FIELDS
+    assert set(R.MASK_FIELDS) <= set(C.COVERAGE_FIELDS) and all(set(v) <= set(C.COVERAGE_FIELDS)
+                                                                  for v in R.RULE_FIELDS.values())
+
+
+# ------------------------------------------------------------------------------------------------ fix D: B8 readouts
+def test_readout_metrics_by_point_kind_come_from_the_original_rows():
+    """r2 B8: a kind c exit with no scripted step repeats its kind a proposal (same step, state and action). The walk
+    coalesces them; the readout keeps both point kinds."""
+    res = {"index": 0, "type": 6, "rule": "", "entity_sid": None, "card_sids": None}
+    a = row(row=0, kind="a", step=30, public_sha256="s", resolved=res, ante=6, blinds_beaten=15, dollars=20)
+    c = row(row=1, kind="c", step=30, public_sha256="s", resolved=res, ante=6, blinds_beaten=15, dollars=20)
+    lab = {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": "0"}
+    obs = {m: v for _, m, v in R.game_readout(rgame(1, 1, lab, [a, c]))[0]}
+    assert obs["cash:a:points"] == 1 and obs["cash:c:points"] == 1 and obs["cash:c:dollars"] == 20
+
+
+def _pair(firing, i, r, lb, mean_new, passes):
+    return {"firing": firing, "k": 0, "i": i, "slot": 0, "sell_key": f"j_s{i}", "buy_key": f"j_b{i}", "cost": 4,
+            "r": r, "lb": lb, "mean_new": mean_new, "passes": passes, "status": "pass" if passes else "fail"}
+
+
+def test_per_exit_trade_readouts_are_checked_against_the_r_pairs():
+    """r2 B8: an exit's readout (pairs, passing pairs, best pair) is reconciled with its pair rows: the best pair is
+    R's own ranking (passing pairs first, then the highest mean score), and an exit whose summary disagrees with its
+    pairs is reported unreconciled and kept out of the R metrics."""
+    key = "1:1:6:10"
+    firing = lambda ev: {"key": key, "stop": "floor", "evals": [  # noqa: E731
+        {"k": 0, "next": "stop:floor", "outcome": ev.pop("outcome"), "decision_row": 0, "pairs": 2, "eval": ev}]}
+    pairs = [_pair(key, 0, 0.9, -1.0, 1.0, False), _pair(key, 1, 0.2, 0.1, 2.0, True)]
+    ok = {"outcome": "swap", "pairs_legal": 2, "passing": 1, "best_passes": 1, "sell_key": "j_s1", "buy_key": "j_b1"}
+    lab = {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": "0"}
+    r0 = row(row=0, step=10, ante=6, blinds_beaten=15, rr_firing=key)
+    g = rgame(1, 1, lab, [r0], firings=[firing(dict(ok))], pairs=pairs)
+    obs, exits = R.game_readout(g)
+    assert len(exits) == 1 and exits[0]["reconciled"] and exits[0]["best_pair"]["buy_key"] == "j_b1"
+    assert {m: v for _, m, v in obs}["r:passing"] == 1
+    bad = rgame(1, 1, lab, [r0], firings=[firing(dict(ok, passing=2))], pairs=pairs)
+    obs, exits = R.game_readout(bad)
+    assert not exits[0]["reconciled"] and "passing" in exits[0]["mismatch"]
+    o = {m: v for _, m, v in obs}
+    assert o["r:exits_unreconciled"] == 1 and "r:passing" not in o
+
+
+def test_each_scope_is_its_checked_population_and_a_blocked_game_cannot_crash_it():
+    """r2 B8: the sample and census hold only their accepted games, each with its own exit records; a blocked game
+    (here with unreadable records) neither enters them nor crashes them; a census with a blocked arrival is partial;
+    the `all` scope is never labelled checked."""
+    lab = lambda arr, rank: {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": arr,  # noqa: E731
+                             "hash_rank": str(rank)}
+    labels = {(1, 1): lab("0", 1), (2, 1): lab("1", 1), (1, 2): lab("0", 2), (3, 3): lab("1", 3)}
+    key = "1:1:6:10"
+    fir = {"key": key, "stop": "floor", "evals": [{"k": 0, "next": "stop:floor", "outcome": "no_pass",
+                                                     "decision_row": 0, "pairs": 0,
+                                                     "eval": {"pairs_legal": 0, "passing": 0, "best_passes": 0}}]}
+    games = [rgame(c, d, labels[(c, d)], [row(row=0, ante=6, blinds_beaten=15, rr_firing=key if c == 1 else None)],
+                   firings=[fir] if c == 1 else []) for c, d in [(1, 1), (2, 1)]]
+    for g in games:
+        g["coverage"] = dict(ALL_PASS)
+    broken = {"copy": 1, "deal": 2, "label": labels[(1, 2)], "records": {}, "states": {}}
+    acc = R.Acceptance({(1, 1): 1000.0, (2, 1): 1.0}, {(3, 3): (1.0, labels[(3, 3)])}, False, None, labels,
+                       prefix_deals=(1,))
+    out = R.readouts(games + [broken], acc)
+    assert out["all"]["checked"] is False and out["all"]["unreadable"] == 1
+    assert out["sample"]["checked"] and out["sample"]["games"] == 2 and len(out["sample"]["r_exits"]) == 1
+    assert out["census"]["games"] == 1 and out["census"]["partial"] and out["census"]["r_exits"] == []
+    assert "r_exits" not in out                          # no unscoped exit list
