@@ -72,3 +72,22 @@ Both children work in the existing `round32-r3` worktree, one after the other, s
 24 Nov the owner's clean-up thread removed the finished Round 32 worktrees: the build, fix A, fix B and
 round32-fixes. Their branches are on origin. The surviving smoke captures were copied, with sha256, to
 `~/personal_projects/balatro_rl/runs/round32_phase1/saved_smokes/`.
+
+## r3 acceptance (24 Nov 2026), the capture head `dc1805e2a` on `t3/round32-r3fix`
+
+Fix E made the r3 tests pass at `29da29b72`; `fix_report_E.md` has the details. The coordinator checked it:
+- **Linux, full suite** (test_round32, _dispatch, _rules, _phase1, test_ao_rule, test_round31_dispatch, test_round31,
+  test_round30) at `29da29b72`: 539 passed. The 3 skips are the `mac_only` tests.
+- **Mac, at `dc1805e2a`** (job copy `jobs/round32/run`): the 3 `mac_only` tests pass, and `center_pin_failures()` is
+  `[]`. The only change from `29da29b72` is test cleanup. `_kill` tolerates EPERM for a process group that has
+  already exited on macOS. No assertion changed. Before that change, one test raised in its `finally` after its
+  assertion had passed.
+- **Sol r3's probe scripts, rerun unchanged** in place. Fix C's worktree still holds the paths they name.
+  - `probe_dispatch.py`: 9 of 9 PASS, with `tests/` on the path.
+  - `probe_r2.py`: 6 of 6 PASS.
+  - `probe.py`: 15 of 16 PASS. `reject_changed_r_pair_statistic` fails: it edits `r_pairs[0]`, which on this game
+    is not the archived best pair. A coordinator probe confirmed that the edit leaves that exit's readout reconciled.
+    Sol r3's own ruling on fix C point 2 accepts this case: "For other pairs, accept the recorded statistics as
+    capture-sourced... The archived line has no independent per-pair scores." The probe's best-pair variant,
+    `reject_changed_best_pair_stat_in_readout`, passes. This is logged as consistent with the reviewer's own ruling,
+    not as a judgment call.
