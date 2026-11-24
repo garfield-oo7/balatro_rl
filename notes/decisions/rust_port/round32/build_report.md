@@ -403,3 +403,82 @@ every part). Should-fix 2: B3. Should-fix 3: rows carry `next_blind` and `next_c
 states (`next_blind_of`), joined by coverage field `values` to the archived blinds stream
 (`test_next_blind_is_keyed_from_the_public_blind_progression`). A synthetic tag pack has no visit and its dealt hand in
 order (`test_a_tag_pack_row_has_no_visit_and_its_dealt_hand_in_order`).
+
+### Smoke on real captures (3 games of `identity30.tsv`, Linux, `nice -n 10`, cores 0-3)
+
+The capture code (`round32_capture.py`, `rust_scripted_shop.py`, `rust_shop_panel.py`) last changed at `32dd53bb6`; no
+later commit touches those files. Both runs used the shared host ledger.
+
+| Run | Head | Games | Workers | Active s | Closed |
+|---|---|---|---|---|---|
+| `runs/round32_fixa_smoke/walk4` (14:56-15:04 SGT) | `32dd53bb6` | 980254 copy 1, off then on | 1 | 482.9 | complete, exit 0 |
+| `runs/round32_fixa_smoke/walk1_13` (15:05-15:22 SGT) | `1026c82c3` | 980052 and 980607 copy 1, off then on | 2 | 995.1 | complete, exit 0 |
+
+- Archive replay: 6 of 6 games pass (the gate, and `round32_check.py archive OUT --cell on` again on the accepted
+  games).
+- On/off identity: 3 of 3 pairs pass in the gate as each `on` game arrived, and again in the report.
+- Coverage: all 11 fields pass on all 3 games (980607 holds the 13 RR78 replay fixtures of visits 9-21).
+- The review's five mutations and a missing referenced record, applied to each real accepted capture
+  (`round32_check.coverage_failures` on a copy): every one now fails. Empty helpers and evaluations fail `firings`
+  (and `fixtures` on 980607); zeroed type masks fail `masks`; emptied shelves fail `shelves`; every fate set to bought
+  with no events fails `reconcile`; the `rng` object moved public fails `hidden`; emptied RR78 payloads fail
+  `firings` (and `fixtures`); a missing public record fails `decisions`, `offer_ids`, `shelves`, `packs`, `hidden`,
+  `boundary` and `values`, with no exception.
+- Bytes per game (gzip parts): 980052 64,229; 980254 93,318; 980607 203,682 with fixtures. The public parts are
+  about 1 KB smaller than the build's (the five paths now hidden). The three games' outputs take 1.55 MB in all.
+- Seconds per game, off / on: 980052 417.8 / 571.2, 980254 217.4 / 260.1, 980607 313.8 / 358.3. The load average was
+  about 10 on 8 cores from other work, and the regression suite shared cores 0-3 during these runs, so these numbers
+  do not price the capture.
+- Host ledger `~/personal_projects/balatro_rl/runs/round32_phase1/host_ledger.jsonl` (host `linux:lostcase`): the build
+  smoke charged (1,985.5 s), then these two runs (start, heartbeats, stop). Charged Phase 1 time on Linux so far:
+  3,463.5 active seconds (0.96 h).
+
+### Tests
+
+- At `93977da` (the capture, checker and dispatcher fixes; later commits change only the dispatcher's identity report
+  status, its tests and this report): `test_ao_rule`, `test_round31`, `test_round31_check`, `test_round31_dispatch`,
+  `test_round30`, `test_rs_shop_panel`, `test_round32`, `test_round32_dispatch`, `test_round32_rules`: **457 passed,
+  3 skipped, 0 failed** (570 s; log `runs/round32_fixa_smoke/suite_93977da.log`). The skips are the build's: the
+  opt-in archive sweep and two tests needing `runs/shop02_s1/final.zip`.
+- Fix B's module `tests/test_round32_rules.py` passes unedited against the new capture (46 passed).
+- At `1026c82c3` plus this report: `test_round32`, `test_round32_dispatch`, `test_round32_rules`, `test_ao_rule`: 179 passed (58 s).
+
+### Open points (Fix A)
+
+1. **A file outside this worktree.** The shared Linux host ledger lives at
+   `~/personal_projects/balatro_rl/runs/round32_phase1/host_ledger.jsonl` (git-ignored `runs/` of the home checkout).
+   This fix wrote it: the build smoke's charge and the two smoke runs. Production and the identity certification
+   should use the same file (the default). On the Mac, the Mac's own ledger at the same home-relative path.
+2. **Constants introduced, for review:** `DISK_MARGIN` 16 MB per in-flight game (the largest capture-on game here wrote 0.47 MB: line and parts),
+   `HEARTBEAT_EVERY` 60 s, and the settle rule (last heartbeat plus 60 s, or wall time from start to the newest output
+   file when no heartbeat was written).
+3. **A worker error invalidates the pass.** As in the build and Round 31, a game whose worker crashes or refuses is a
+   failed game: dispatch closes and `invalid.json` is written. The plan names only archive and identity mismatches.
+   The conservative reading is kept; a reviewer may prefer to treat a crash as a capped game.
+4. **No reprice formula in code.** The plan gives none. The receipt binds a reprice note (file and sha256) that the
+   coordinator writes from the paired identity timings, and `make-receipt --reprice` requires it.
+5. **The mask reads are calls.** The capture calls `rw.env.action_masks` and `env.action_masks` through callables the
+   loop binds, so the module's AST ban on the name does not see them. Plan 3.2 says the recorder takes the masks the
+   loop and helpers "already hold". The base read is the function RR78 and AO call at the same states (it returns a
+   copy of `_MASK_TABLE[n]`, pure), the wrapper read is the loop's own `RunWrapper.action_masks` (reads only); every
+   wrapper in the production stack forwards it; both run inside the isolation assert; on/off identity holds on the 3
+   real games. Holding the masks without a call would need edits to `replacement_rule.py` and `joker_order_rule.py`,
+   which the brief forbids.
+6. **Mac production is untested.** The receipt stores home-relative paths, so the Linux certification output and the
+   Linux host ledger must be copied (rsync from an explicit list, sha256 checked) to the same paths under the Mac's
+   home before `make-receipt` and the Mac launch. No Mac access in this fix.
+7. **Identity certification and coverage.** A certification passes on archive acceptance and on/off identity;
+   coverage is per-field evidence in the report (`coverage: {field: {pass, fail}}`). Whether a certification with a
+   failing coverage field may authorize production is the coordinator's call; the prefix file blocks that field in
+   production either way.
+8. **Type checks at read only.** The capture refuses a public record at write only for structure (paths, sorted pools,
+   held-joker targets). A value of an unexpected type is written, refused by `load_public`, and fails coverage field
+   `hidden`, so its bytes survive for an offline recheck.
+9. **The build smoke's outputs are not reusable.** They lack `masks`, `next_blind` and `scripted_exclusions` and carry
+   the five old public paths, so the new coverage fails them on `hidden`, `masks`, `values` and `firings`.
+10. **Fix B's side.** B6, B8 and the rule-module half of B7 (`mask_class` on the separate facts) are fix B's. It reads
+    the contract above: coverage field names, `read_prefix`, `accepted_games`, the `masks` and `scripted_exclusions`
+    fields.
+11. **The identity certification and production must be at the same head.** `certification_failures` requires the
+    certification's head to equal the launch head, as the review asks; any commit after the certification needs a new
+    certification.
