@@ -47,15 +47,15 @@ def short_blocks(monkeypatch):
 STREAM_KEYS = ("events", "hand_events", "blinds", "hands", "game_end", "af_changes", "af_sales", "ao_log", *sc.COLUMNS)
 
 
-def job(real: dict, agent: str, deals: list[int]) -> dict:
-    """An AO1C job of `agent` over `deals`: the fixture games in turn, each with its deal number rewritten."""
+def job(real: dict, agent: str, deals: list[int], src: tuple[int, ...] = SRC) -> dict:
+    """An AO1C job of `agent` over `deals`: the fixture games `src` in turn, each with its deal number rewritten."""
     out = {**{k: v for k, v in real.items() if k not in ("rows", *STREAM_KEYS)}, "agent": agent,
            "rows": [], **{k: [] for k in STREAM_KEYS}}
     for i, d in enumerate(deals):
-        src = SRC[i % len(SRC)]
-        out["rows"].append(dict(copy.deepcopy(next(x for x in real["rows"] if x["seed"] == src)), seed=d))
+        src_d = src[i % len(src)]
+        out["rows"].append(dict(copy.deepcopy(next(x for x in real["rows"] if x["seed"] == src_d)), seed=d))
         for k in STREAM_KEYS:
-            out[k] += [dict(copy.deepcopy(e), seed=d) for e in real.get(k, []) if e["seed"] == src]
+            out[k] += [dict(copy.deepcopy(e), seed=d) for e in real.get(k, []) if e["seed"] == src_d]
     return out
 
 
@@ -134,6 +134,59 @@ def test_an_invalid_copy_holds_its_contrast_and_an_invalid_p_both(real, bad, hel
             assert v["verdict"] == "counted" and v["no_collapse"]["pass"] and v["no_collapse"]["p_games"] == 30
     assert rec["complete"] == (bad is None)
     assert json.loads(json.dumps(rec)) == rec                     # the receipt survives its own read-back
+
+
+def test_sol_r3_f3_missing_ao_log_and_unreconciled_blueprint_rows_are_not_counted(real):
+    """Sol code review r3 finding 3, its fixture: a complete two-block P/O cohort with no `ao_log`, positive
+    `c_bp_acquired` and empty `c_acq` streams was counted and gave an eligible C2-O receipt. Each defect alone now
+    makes the copy invalid, so O and OT are HOLD and C2-O is not eligible."""
+    for defect in ("sol", "no_ao_log", "bp_acquired", "bp_sold", "bp_entries", "bp_live", "opportunity", "ao_firings",
+                   "ao_changed", "no_stream"):
+        d = doc(real, {a: B1 + B2 for a in COPIES})
+        for r in d["results"]:
+            if defect in ("sol", "no_ao_log"):
+                del r["ao_log"]
+            if defect in ("sol", "bp_acquired"):
+                for x in r["rows"]:
+                    x["c_bp_acquired"] = 1
+                r["c_acq"] = []
+            if defect == "bp_sold":
+                r["rows"][0]["c_bp_sold"] = 1
+            if defect == "bp_entries":
+                r["rows"][0]["c_bp_entries"] = 2
+            if defect == "bp_live":
+                r["rows"][0]["c_bp_live_entries"] = 1
+            if defect == "opportunity":
+                r["rows"][0].update(c_opportunity=1, c_opportunity_fate="bought")
+            if defect == "ao_firings":
+                r["rows"][0]["ao_firings"] += 1
+            if defect == "ao_changed":
+                r["rows"][0]["ao_changing_firings"] += 1
+            if defect == "no_stream":
+                del r["c_entries"]
+        rec = close_of([d])
+        assert rec["arms"]["O"]["verdict"].startswith("HOLD"), defect
+        assert rec["arms"]["OT"]["verdict"].startswith("HOLD") and not rec["complete"], defect
+        with pytest.raises(SystemExit, match="not eligible"):
+            sc.c2o_eligibility(rec, "c" * 64)
+
+
+def test_sol_r3_f3_the_ao_check_reads_each_comparisons_union(real):
+    """Sol code review r3 finding 3: the shared AO check runs over the complete cohort data of each counted comparison.
+    A shard whose games never changed the order still counts when AO moved jokers in the union; a comparison whose
+    union holds no reorder event is HOLD with the check's failure."""
+    quiet = {a: job(real, a, B2, src=(989001,)) for a in COPIES}          # deal 989001: AO fires, never changes
+    assert all(not any(int(e["changed"]) for e in j["ao_log"]) and j["ao_log"] for j in quiet.values())
+    first = doc(real, {a: B1 for a in COPIES})
+    second = dict(doc(real, {a: B2 for a in COPIES}, tag="n"), results=list(quiet.values()))
+    rec = close_of([first, second])
+    assert rec["arms"]["O"]["verdict"] == rec["arms"]["OT"]["verdict"] == "counted" and rec["complete"]
+    flat = dict(doc(real, {a: B1 for a in COPIES}), results=[job(real, a, B1, src=(989001,)) for a in COPIES])
+    rec = close_of([flat, second])
+    for arm in ("O", "OT"):
+        assert rec["arms"][arm]["verdict"].startswith("HOLD") and "none changed" in " ".join(rec["arms"][arm]["ao"])
+    with pytest.raises(SystemExit, match="not eligible"):
+        sc.c2o_eligibility(rec, "c" * 64)
 
 
 def test_the_close_counts_blinds_over_both_blocks_and_shards(real):
