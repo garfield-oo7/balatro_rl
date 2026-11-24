@@ -1,4 +1,4 @@
-# Round 32 amendment A2 review brief (both seats, round 1)
+# Round 32 amendment A2 review brief (both seats; round 2 addendum at the end)
 
 Review `notes/decisions/rust_port/round32/amendment_A2.md` (v1). Repository root
 `/home/lostcase/.t3/worktrees/balatro_rl/round32` (branch `round32`). It holds six texts the fresh Sol code review r2
@@ -23,3 +23,13 @@ Output (absolute path under the root above, do not commit):
 
 First line exactly `AGREE` or `DISAGREE`, then a ruling per item with replacement text where needed, then the premises
 you verified. End with one line starting `RECOMMENDATION:`.
+
+## Round 2 (24 Nov 2026)
+
+v2 is in the same file. Its header says which seat's text each item took. Read both round 1 notes,
+`advisor/round32_A2_sol.md` and `advisor/round32_A2_opus.md`. For each item and for the disclosure, rule AGREE or
+give verbatim replacement text. Where v2 took the other seat's text over yours, say whether you accept it. Rule only
+on the deltas.
+
+Output: `advisor/round32_A2_sol_r2.md` or `advisor/round32_A2_opus_r2.md` (same directory). The first line and the
+limits are as in round 1.
