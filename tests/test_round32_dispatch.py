@@ -30,7 +30,7 @@ def test_jobs_in_run_order_and_identity_pairs():
     assert [c for c, _ in ident] == ["off", "on"] and [len(js) for _, js in ident] == [30, 30]
     assert [j.key for j in ident[0][1]] == [j.key for j in ident[1][1]]
     assert not any(j.capture for j in ident[0][1]) and all(j.capture for j in ident[1][1])
-    assert [len(js) for _, js in D.jobs_for("identity", 3)] == [3, 3]
+    assert [[j.deal for j in js] for _, js in D.jobs_for("identity", [1, 13])] == [[980052, 980607]] * 2
 
 
 def test_admission_binds_the_pinned_sample():
@@ -131,12 +131,12 @@ def test_resume_refuses_another_binding_or_a_failed_pass(tmp_path):
     (out / "ledger.jsonl").write_text("")
     kw = dict(skip_host_checks=True, runner_factory=lambda: None)
     with pytest.raises(SystemExit, match="different"):
-        D.run("identity", out, "linux", 1, 22.0, None, None, None, tmp_path / "h.jsonl", 1, **kw)
+        D.run("identity", out, "linux", 1, 22.0, None, None, None, tmp_path / "h.jsonl", [1], **kw)
     h, _ = D.r31d.head()
     (out / "launch.json").write_text(json.dumps({**bind, "head": h}))
     (out / "ledger.jsonl").write_text(json.dumps({"status": "fail", "copy": 1, "deal": 980052}) + "\n")
     with pytest.raises(SystemExit, match="failed game"):
-        D.run("identity", out, "linux", 1, 22.0, None, None, None, tmp_path / "h.jsonl", 1, **kw)
+        D.run("identity", out, "linux", 1, 22.0, None, None, None, tmp_path / "h.jsonl", [1], **kw)
 
 
 @pytest.mark.skipif(not MODELS, reason="needs the three shop13c finals in runs/")
@@ -144,7 +144,7 @@ def test_run_writes_the_ledgers_and_skips_accepted_games_on_resume(tmp_path):
     """A simulated identity run of one pair (no game): the ledger, host ledger and manifest are written; a resume
     plays nothing more."""
     out, led = tmp_path / "out", tmp_path / "h.jsonl"
-    (deal_copy,) = [j.key for j in D.jobs_for("identity", 1)[0][1]]
+    (deal_copy,) = [j.key for j in D.jobs_for("identity", [1])[0][1]]
     sim = Sim({deal_copy[1]: 5})
     files = {}
 
@@ -175,12 +175,12 @@ def test_run_writes_the_ledgers_and_skips_accepted_games_on_resume(tmp_path):
         return sim
     kw = dict(skip_host_checks=True, runner_factory=factory, check=lambda j, r, b: [], clock=sim.clock,
               sleep=sim.sleep, power=sim.power, dispatcher_kw={"call": sim.call, "tick": 1.0, "power_every": 1.0})
-    rc = D.run("identity", out, "linux", 1, 22.0, None, None, None, led, 1, **kw)
+    rc = D.run("identity", out, "linux", 1, 22.0, None, None, None, led, [1], **kw)
     man = json.loads((out / "manifest.json").read_text())
     assert man["complete"] and man["n_records"] == 2 and len(D.host_ledger_lines(led)) == 1
     assert rc == 1 and man["identity"]["pairs"] == 1                 # the stand-in lines are not a real on/off pair
     n = len(sim.started)
-    D.run("identity", out, "linux", 1, 22.0, None, None, None, led, 1, **kw)
+    D.run("identity", out, "linux", 1, 22.0, None, None, None, led, [1], **kw)
     assert len(sim.started) == n and len(D.host_ledger_lines(led)) == 2
 
 
@@ -202,4 +202,4 @@ def test_launch_refuses_a_preset_admission(monkeypatch):
 
 def test_hard_cap_above_the_plan_refuses(tmp_path):
     with pytest.raises(SystemExit, match="passes the plan"):
-        D.run("identity", tmp_path / "o", "mac", 1, 7.0, None, None, None, tmp_path / "h", 1, skip_host_checks=True)
+        D.run("identity", tmp_path / "o", "mac", 1, 7.0, None, None, None, tmp_path / "h", [1], skip_host_checks=True)

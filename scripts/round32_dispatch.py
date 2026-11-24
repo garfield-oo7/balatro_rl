@@ -29,7 +29,7 @@ OUT.exit`) and prints the ssh line that starts it; the power rule (AGENTS.md) is
 Usage:
   python scripts/round32_dispatch.py run {identity,production} --out OUT --platform {linux,mac} --workers W
       --hard-hours H [--forecast-hours F --cap-receipt FILE --cap-receipt-sha256 SHA] [--host-ledger FILE]
-      [--games N]                                  # identity: the first N games of identity30 (the build smoke)
+      [--walk I [I ...]]                           # identity: only these identity30 walk indexes (the build smoke)
   python scripts/round32_dispatch.py launch-linux ... (the run arguments)   # a systemd user unit
   python scripts/round32_dispatch.py mac-script --name NAME --home DIR --python PY ... (the run arguments)
   python scripts/round32_dispatch.py prefix OUT [--json FILE]                # plan 3.1 prefix acceptance per field
@@ -94,14 +94,16 @@ def admission() -> dict:
     return {**ADMISSION, "sha256": rss.ROUND32_LIST_SHA256["sample"]}
 
 
-def jobs_for(mode: str, games: int | None = None) -> list[tuple[str, list[Job]]]:
-    """Production: every sample game in run order, one cell. Identity: the identity games (or the first `games` of
-    them) with the capture off, then on (two cells, the second opened after the first passed)."""
+def jobs_for(mode: str, walk: list[int] | None = None) -> list[tuple[str, list[Job]]]:
+    """Production: every sample game in run order, one cell. Identity: the identity games (or those with the given
+    walk indexes) with the capture off, then on (two cells, the second opened after the first passed)."""
     import rust_scripted_shop as rss
     if mode == "production":
         rows = sorted(rss.round32_list("sample"), key=lambda r: int(r["run_order"]))
         return [("block", [Job(int(r["copy"]), int(r["deal"]), "block") for r in rows])]
-    rows = sorted(rss.round32_list("identity30"), key=lambda r: int(r["walk_index"]))[:games]
+    rows = sorted(rss.round32_list("identity30"), key=lambda r: int(r["walk_index"]))
+    if walk is not None:
+        rows = [r for r in rows if int(r["walk_index"]) in set(walk)]
     return [(c, [Job(int(r["copy"]), int(r["deal"]), c) for r in rows]) for c in ("off", "on")]
 
 
@@ -300,10 +302,10 @@ def preset_env_failures() -> list[str]:
 
 
 def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast: float | None,
-        receipt: Path | None, receipt_sha: str | None, host_ledger: Path, games: int | None = None,
+        receipt: Path | None, receipt_sha: str | None, host_ledger: Path, walk: list[int] | None = None,
         runner_factory=None, check=None, clock=time.monotonic, sleep=time.sleep, power=None,
         skip_host_checks: bool = False, dispatcher_kw: dict | None = None) -> int:
-    """One launch or resume (module docstring). The keyword arguments after `games` are test seams: a fake runner,
+    """One launch or resume (module docstring). The keyword arguments after `walk` are test seams: a fake runner,
     checker, clock, power probe and the scheduler's helper call."""
     h, dirty = r31d.head()
     if not skip_host_checks:
@@ -322,7 +324,7 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
         plog.append({"event": "launch_pmset", "pmset": line, "t": time.time()})
         if "AC Power" not in line:
             raise SystemExit(f"the Mac is not on AC ({line!r}): ask the owner (AGENTS.md power rule) before a launch")
-    cells = jobs_for(mode, games)
+    cells = jobs_for(mode, walk)
     bind = json.loads(json.dumps(binding(mode, [c for c, _ in cells], platform, h)))   # as launch.json holds it
     out.mkdir(parents=True, exist_ok=True)
     lf = out / "launch.json"
@@ -377,7 +379,7 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
                "disk_bytes": d.disk_seen, "power_log": plog, **{k: v for k, v in summary.items() if k != "records"},
                "n_records": len(d.records)}
         if mode == "identity":
-            man["identity"] = identity_report(out, [j for _, js in jobs_for(mode, games) for j in js if j.cell == "on"])
+            man["identity"] = identity_report(out, [j for _, js in jobs_for(mode, walk) for j in js if j.cell == "on"])
         (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True, default=str))
     print(json.dumps({k: man.get(k) for k in ("mode", "closed", "complete", "active_seconds")}))
     ok = summary["complete"] and (mode != "identity" or man["identity"]["pass"])
@@ -460,8 +462,8 @@ def run_argv(a) -> list[str]:
         argv += ["--forecast-hours", str(a.forecast_hours)]
     if a.cap_receipt:
         argv += ["--cap-receipt", str(a.cap_receipt), "--cap-receipt-sha256", a.cap_receipt_sha256]
-    if a.games:
-        argv += ["--games", str(a.games)]
+    if a.walk:
+        argv += ["--walk", *map(str, a.walk)]
     return argv
 
 
@@ -498,7 +500,7 @@ def main(argv=None) -> int:
         p.add_argument("--cap-receipt", type=Path)
         p.add_argument("--cap-receipt-sha256")
         p.add_argument("--host-ledger", type=Path, default=None)
-        p.add_argument("--games", type=int)
+        p.add_argument("--walk", type=int, nargs="+")
     run_args(sub.add_parser("run"))
     lp = sub.add_parser("launch-linux")
     run_args(lp)
@@ -524,8 +526,8 @@ def main(argv=None) -> int:
             Path(a.json).write_text(text)
         print(json.dumps({f: {k: v for k, v in r.items() if k != "weights"} for f, r in res.items()}, indent=1))
         return 0
-    if a.games is not None and a.mode != "identity":
-        raise SystemExit("--games is for the identity smoke only")
+    if a.walk is not None and a.mode != "identity":
+        raise SystemExit("--walk is for the identity smoke only")
     if a.host_ledger is None:
         a.host_ledger = a.out.parent / "round32_host_time.jsonl"
     if a.cmd == "launch-linux":
@@ -538,7 +540,7 @@ def main(argv=None) -> int:
         print(f"ssh mac 'nohup bash {a.script} >/dev/null 2>&1 &'")
         return 0
     return run(a.mode, a.out, a.platform, a.workers, a.hard_hours, a.forecast_hours, a.cap_receipt,
-               a.cap_receipt_sha256, a.host_ledger, a.games)
+               a.cap_receipt_sha256, a.host_ledger, a.walk)
 
 
 if __name__ == "__main__":
