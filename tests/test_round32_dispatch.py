@@ -1411,7 +1411,7 @@ def _kill(pid: int | None, group: bool = False) -> None:
     if pid:
         try:
             (os.killpg if group else os.kill)(pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):   # macOS: EPERM for a group that has already exited
             pass
 
 
