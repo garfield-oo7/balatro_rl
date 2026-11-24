@@ -267,13 +267,22 @@ def test_fixture_stage_admits_stand_in_models(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------------ the cohort close
+def game(seed: int) -> dict:
+    """A lost game's row with the fields the close's validity check reads (no blind beaten, one agent step);
+    tests/test_shop26c_close.py checks validity on real fixture games."""
+    return {"seed": seed, "blinds": 0, "won": 0, "c_blinds_end": 0, "masked_taken": 0, "dead_end": 0, "steps": 1,
+            "engine_steps": 1, "agent_steps": 1, "rule_swaps": 0}
+
+
 def shard(cells: dict[str, list[int]], code="c", ident=None, th=None) -> dict:
     """A C1 results document (only the fields the close reads): cells {agent: deals}, arm AO1C."""
     return {"thresholds": th or {"t": 1},
             "stage_c": {"stage": "C1", "manifest_sha256": "m" * 64, "code": {"x": code},
                         "cells": sorted(f"{a}|AO1C" for a in cells),
                         "identities": {f"{a}|AO1C": (ident or {}).get(a, a) for a in cells}},
-            "results": [{"agent": a, "arm": "AO1C", "rows": [{"seed": x} for x in ds]} for a, ds in cells.items()]}
+            "results": [{"agent": a, "arm": "AO1C", "rows": [game(x) for x in ds],
+                         "game_end": [{"seed": x, "outcome": "lost", "steps": 1} for x in ds]}
+                        for a, ds in cells.items()]}
 
 
 def copies(*runs, blocks=B1 + B2) -> dict[str, list[int]]:

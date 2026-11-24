@@ -1,0 +1,236 @@
+"""shop26 Stage C1 cohort close (prereg shop26/stageC_prereg.md 5.1 route 1 and 5.3; plan shop26_plan.md section 7,
+notes/minimum_tests.md item 4): the counted validity of every game before a counted verdict (Sol code review r2 new
+finding 1), and the one export of each cell from the validated union of its shards (new finding 2).
+
+Shards are built from two real AO1C fixture games (deals 989000 and 989001 of shop13c_s1, played once per module) with
+their deal numbers rewritten in every row and stream; the fixed C1 blocks are shortened to five deals each. The re-admission
+of each shard (rust_shop_panel.stage_c_reverify: lane copies, identities) is stubbed; tests/test_shop26c_admission.py and
+tests/test_shop26c_eval.py cover it."""
+from __future__ import annotations
+
+import copy
+import csv
+import hashlib
+import json
+import sys
+from dataclasses import asdict
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import rust_scripted_shop as rss  # noqa: E402
+import rust_shop_panel as rsp  # noqa: E402
+import shop26_stage_c as sc  # noqa: E402
+
+AGENT = "shop13c_s1+ov2"
+SRC = (989000, 989001)
+SHORT = ((971000, 971004), (973000, 973004))
+B1, B2 = list(range(971000, 971005)), list(range(973000, 973005))
+COPIES = list(sc.C1_COPIES)
+
+
+@pytest.fixture(scope="module")
+def real():
+    """The two fixture games on AO1C, as run_job returns them (one job)."""
+    if not (ROOT / rsp.agent_row(AGENT)[0]).exists():
+        pytest.skip("model absent")
+    return rsp.run_job((AGENT, "AO1C", len(SRC), SRC, asdict(rss.THRESHOLDS)))
+
+
+@pytest.fixture(autouse=True)
+def short_blocks(monkeypatch):
+    monkeypatch.setattr(sc, "C1_BLOCKS", SHORT)
+
+
+STREAM_KEYS = ("events", "hand_events", "blinds", "hands", "game_end", "af_changes", "af_sales", "ao_log", *sc.COLUMNS)
+
+
+def job(real: dict, agent: str, deals: list[int]) -> dict:
+    """An AO1C job of `agent` over `deals`: the fixture games in turn, each with its deal number rewritten."""
+    out = {**{k: v for k, v in real.items() if k not in ("rows", *STREAM_KEYS)}, "agent": agent,
+           "rows": [], **{k: [] for k in STREAM_KEYS}}
+    for i, d in enumerate(deals):
+        src = SRC[i % len(SRC)]
+        out["rows"].append(dict(copy.deepcopy(next(x for x in real["rows"] if x["seed"] == src)), seed=d))
+        for k in STREAM_KEYS:
+            out[k] += [dict(copy.deepcopy(e), seed=d) for e in real.get(k, []) if e["seed"] == src]
+    return out
+
+
+def doc(real: dict, cells: dict[str, list[int]], tag: str = "m") -> dict:
+    """A C1 results document with the fields the close and the record route read."""
+    return {"thresholds": asdict(rss.THRESHOLDS), "seed_offset": None, "n": sum(map(len, cells.values())),
+            "stage_c": {"stage": "C1", "manifest_sha256": tag * 64, "code": {"x": "c"},
+                        "cells": sorted(f"{a}|AO1C" for a in cells), "identities": {f"{a}|AO1C": "i" for a in cells}},
+            "results": [job(real, a, ds) for a, ds in cells.items()]}
+
+
+def close_of(docs: list[dict]) -> dict:
+    return sc.cohort([(f"s{i}", f"{i}" * 64, d) for i, d in enumerate(docs)])
+
+
+# ------------------------------------------------------------------------------------------------ validity
+def test_the_real_fixture_games_are_valid(real):
+    assert sc.validity(real) == []
+    r = job(real, COPIES[0], B1 + B2)
+    assert sc.validity(r) == [] and len(r["rows"]) == 10
+
+
+def _first(r: dict, k: str) -> dict:
+    return next(e for e in r[k] if e["seed"] == r["rows"][0]["seed"])
+
+
+DEFECTS = {
+    "masked": (lambda r: r["rows"][0].update(masked_taken=1), "masked action"),
+    "dead_end": (lambda r: r["rows"][0].update(dead_end=1), "dead end"),
+    "dead_end_row": (lambda r: _first(r, "game_end").update(outcome="dead_end"), "dead end"),
+    "truncated": (lambda r: _first(r, "game_end").update(outcome="truncated"), "truncation"),
+    "two_ends": (lambda r: r["game_end"].append(dict(r["game_end"][0])), "one valid end"),
+    "no_end": (lambda r: r["game_end"].pop(0), "one valid end"),
+    "won_disagrees": (lambda r: r["rows"][0].update(won=1), "one valid end"),
+    "blinds": (lambda r: r["rows"][0].update(blinds=r["rows"][0]["blinds"] + 1), "blinds reconciled"),
+    "recorder_clock": (lambda r: r["rows"][0].update(c_blinds_end=0), "blinds reconciled"),
+    "agent_steps": (lambda r: r["rows"][0].update(agent_steps=r["rows"][0]["agent_steps"] + 1), "steps reconciled"),
+    "end_steps": (lambda r: _first(r, "game_end").update(steps=0), "steps reconciled"),
+    "twice": (lambda r: r["rows"].append(dict(r["rows"][0])), "twice"),
+    "stray_stream": (lambda r: r["blinds"].append(dict(r["blinds"][0], seed=1)), "outside the cell"),
+}
+
+
+@pytest.mark.parametrize("defect", DEFECTS)
+def test_validity_names_each_defect(real, defect):
+    r = copy.deepcopy(real)
+    fn, why = DEFECTS[defect]
+    fn(r)
+    bad = sc.validity(r)
+    assert bad and any(why in p for p in bad), bad
+
+
+def test_no_collapse_is_exact_at_the_margin():
+    assert sc.no_collapse((1330, 100), (1297, 100))["pass"]                  # 0.33 below: passes
+    assert not sc.no_collapse((1330, 100), (1296, 100))["pass"]              # 0.34 below: fails
+    assert sc.no_collapse((0, 6000), (0, 6000)) == {"p_blinds": 0, "p_games": 6000, "arm_blinds": 0, "arm_games": 6000,
+                                                    "diff": 0.0, "pass": True}
+
+
+# ------------------------------------------------------------------------------------------------ the close
+@pytest.mark.parametrize("bad,held", [(None, ()), ("shop26co_s2+ov2", ("O",)), ("shop26cot_s3+ov2", ("OT",)),
+                                      ("shop26cp_s1+ov2", ("O", "OT"))])
+@pytest.mark.parametrize("defect", ["masked", "dead_end", "truncated", "blinds", "agent_steps"])
+def test_an_invalid_copy_holds_its_contrast_and_an_invalid_p_both(real, bad, held, defect):
+    """Sol code review r2 new finding 1: a nine-copy, two-block cohort with one game marked masked, dead end, truncated,
+    or with unreconciled blinds or steps is not counted for the contrasts that copy enters."""
+    d = doc(real, {a: B1 + B2 for a in COPIES})
+    if bad is not None:
+        DEFECTS[defect][0](next(r for r in d["results"] if r["agent"] == bad))
+    rec = close_of([d])
+    for arm in ("O", "OT"):
+        v = rec["arms"][arm]
+        if arm in held:
+            assert v["verdict"].startswith("HOLD") and v["invalid"] == [f"{bad}|AO1C"] and v["no_collapse"] is None
+        else:
+            assert v["verdict"] == "counted" and v["no_collapse"]["pass"] and v["no_collapse"]["p_games"] == 30
+    assert rec["complete"] == (bad is None)
+    assert json.loads(json.dumps(rec)) == rec                     # the receipt survives its own read-back
+
+
+def test_the_close_counts_blinds_over_both_blocks_and_shards(real):
+    docs = [doc(real, {a: B1 for a in COPIES}), doc(real, {a: B2 for a in COPIES}, tag="n")]
+    rec = close_of(docs)
+    one = sum(x["blinds"] for b in (B1, B2) for x in job(real, COPIES[0], b)["rows"])
+    assert all(c["games"] == 10 and c["blinds"] == one and c["valid"] for c in rec["cells"].values())
+    assert rec["arms"]["O"]["no_collapse"]["p_blinds"] == 3 * one
+
+
+# ------------------------------------------------------------------------------------------------ the export
+def _main(monkeypatch, argv):
+    monkeypatch.setattr(sys, "argv", ["rust_shop_panel.py", *argv])
+    rsp.main()
+
+
+def _closed(tmp_path, monkeypatch, docs: list[dict]) -> tuple[Path, str]:
+    """The shards on disk, closed into a receipt by the real `close` (re-admission stubbed); (receipt, sha256)."""
+    monkeypatch.setattr(rsp, "stage_c_reverify", lambda data, where: None)
+    paths = []
+    for i, d in enumerate(docs):
+        p = tmp_path / f"out{i}/results.json"
+        p.parent.mkdir()
+        p.write_text(json.dumps(d))
+        paths.append(str(p))
+    rec = sc.close(paths, rsp.stage_c_reverify)
+    out = tmp_path / "cohort.json"
+    return out, sc.write_receipt(out, rec)
+
+
+def _record(monkeypatch, agents, receipt, sha, *extra):
+    _main(monkeypatch, ["--agents", *agents, "--arms", "AO1C", "--record", "--stage-c-cohort", str(receipt),
+                        "--stage-c-cohort-sha256", sha, "--entry", "test", *extra])
+
+
+def _rows(path: Path) -> list[dict]:
+    return list(csv.DictReader(open(path)))
+
+
+def test_a_split_cell_is_exported_once_with_both_blocks(tmp_path, monkeypatch, real):
+    """Sol code review r2 new finding 2: two shards, one per block, closed into one receipt; the record route exports
+    each cell once from their union: runs, streams and the summary rows hold both blocks; a second export with
+    --overwrite writes the same union."""
+    import reevaluate
+    data = tmp_path / "data"
+    monkeypatch.setattr(reevaluate, "data_dir", lambda: data)
+    receipt, sha = _closed(tmp_path, monkeypatch, [doc(real, {a: B1 for a in COPIES}),
+                                                   doc(real, {a: B2 for a in COPIES}, tag="n")])
+    agents = COPIES[:3]
+    for extra in ((), ("--overwrite",)):
+        _record(monkeypatch, agents, receipt, sha, *extra)
+        for a in agents:
+            folder = data / "shop_baseline" / f"{a}+shopAO1C"
+            assert sorted(int(x["seed"]) for x in _rows(folder / "runs.csv")) == B1 + B2
+            assert {int(x["seed"]) for x in _rows(folder / "game_end.csv")} == set(B1 + B2)
+            assert {int(x["seed"]) for x in _rows(folder / "blinds.csv")} == set(B1 + B2)
+            assert {int(x["seed"]) for x in _rows(folder / "ao_firings.csv")} == set(B1 + B2)
+            assert (folder / "c_opp.csv").exists()
+            assert sorted(int(x["seed"]) for x in _rows(data / "per_seed.csv") if x["agent"] == f"{a}+shopAO1C") \
+                == B1 + B2
+            (s,) = [x for x in _rows(data / "eval_summary.csv") if x["agent"] == f"{a}+shopAO1C"]
+            assert int(s["n_seeds"]) == 10
+    with pytest.raises(SystemExit, match="refusing to overwrite"):           # without --overwrite: never replaced
+        _record(monkeypatch, agents, receipt, sha)
+
+
+@pytest.mark.parametrize("why", ["one block", "invalid"])
+def test_a_cell_off_its_validated_union_is_not_exported(tmp_path, monkeypatch, real, why):
+    """A cell holding one block only, or with an invalid game, is not exported (so no export can write one block, and
+    no --overwrite can replace a two-block cell with one); nothing is written."""
+    import reevaluate
+    data = tmp_path / "data"
+    monkeypatch.setattr(reevaluate, "data_dir", lambda: data)
+    second = doc(real, {a: B2 for a in COPIES if a != COPIES[0] or why == "invalid"}, tag="n")
+    if why == "invalid":
+        DEFECTS["masked"][0](second["results"][0])
+    receipt, sha = _closed(tmp_path, monkeypatch, [doc(real, {a: B1 for a in COPIES}), second])
+    with pytest.raises(SystemExit, match="complete and valid"):
+        _record(monkeypatch, COPIES[:2], receipt, sha)
+    assert not data.exists()
+    _record(monkeypatch, COPIES[1:3], receipt, sha)                          # the complete, valid cells still export
+    assert (data / "shop_baseline" / f"{COPIES[1]}+shopAO1C" / "runs.csv").exists()
+
+
+def test_the_record_route_refuses_a_changed_shard_or_a_wrong_receipt(tmp_path, monkeypatch, real):
+    import reevaluate
+    monkeypatch.setattr(reevaluate, "data_dir", lambda: tmp_path / "data")
+    receipt, sha = _closed(tmp_path, monkeypatch, [doc(real, {a: B1 + B2 for a in COPIES})])
+    with pytest.raises(SystemExit, match="logged sha256"):
+        _record(monkeypatch, COPIES[:1], receipt, "0" * 64)
+    with pytest.raises(SystemExit, match="not a cell of the cohort"):
+        _record(monkeypatch, [AGENT], receipt, sha)
+    p = tmp_path / "out0/results.json"
+    d = json.loads(p.read_text())
+    d["results"][0]["rows"].pop()
+    p.write_text(json.dumps(d))
+    with pytest.raises(SystemExit, match="no longer holds"):
+        _record(monkeypatch, COPIES[:1], receipt, sha)
+    assert not (tmp_path / "data").exists()
+    assert hashlib.sha256(receipt.read_bytes()).hexdigest() == sha

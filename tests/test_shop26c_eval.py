@@ -547,21 +547,27 @@ def test_route_crosses_are_refused(tmp_path, monkeypatch, mf):
 
 
 def test_c1_record_needs_the_cohort_receipt(tmp_path, monkeypatch, mf):
-    """Sol code review r1 finding 2: a C1 result is recorded only with the cohort receipt (`shop26_stage_c.py close`);
-    the receipt goes with a C1 record and nowhere else. Admission is stubbed to a C1 manifest (no C1 copy exists)."""
+    """Sol code review r1 finding 2, r2 new finding 2: C1 rows are recorded only from the cohort receipt
+    (`shop26_stage_c.py close`), each cell once from the union of its shards (tests/test_shop26c_close.py), never from one
+    launch's result; the receipt goes with that route and nowhere else. Admission is stubbed to a C1 manifest (no C1 copy
+    exists)."""
     import rust_shop_panel as rsp
     f, sha, doc = _manifest(tmp_path, ["AO1C"], (989000,))
     argv = ["--agents", AGENT, "--arms", "AO1C", "--stage-c-manifest", str(f), "--stage-c-manifest-sha256", sha]
     rec = ["--record", "--record-from", str(tmp_path / "results.json")]
+    cohort = ["--stage-c-cohort", str(f), "--stage-c-cohort-sha256", sha]
     monkeypatch.setattr(rsp, "stage_c_admission", lambda args: (dict(doc, stage="C1"), {AGENT: [989000]}))
-    with pytest.raises(SystemExit, match="only with the cohort receipt"):
-        _main(monkeypatch, [*argv, *rec])
+    for extra in ((), cohort):
+        with pytest.raises(SystemExit, match="only from the cohort receipt"):
+            _main(monkeypatch, [*argv, *rec, *extra])
     monkeypatch.setattr(rsp, "stage_c_admission", lambda args: (doc, {AGENT: [989000]}))
     with pytest.raises(SystemExit, match="only C1 rows take one"):
-        _main(monkeypatch, [*argv, *rec, "--stage-c-cohort", str(f), "--stage-c-cohort-sha256", sha])
-    with pytest.raises(SystemExit, match="with --record --record-from only"):
-        _main(monkeypatch, [*argv, "--out", str(tmp_path / "out"), "--stage-c-cohort", str(f),
-                            "--stage-c-cohort-sha256", sha])
+        _main(monkeypatch, [*argv, *rec, *cohort])
+    with pytest.raises(SystemExit, match="C1 record route only"):
+        _main(monkeypatch, [*argv, "--out", str(tmp_path / "out"), *cohort])
+    for extra in (["--out", str(tmp_path / "out")], ["--record-from", str(tmp_path / "results.json")], []):
+        with pytest.raises(SystemExit, match="--stage-c-cohort-sha256 SHA only"):   # the receipt route: --record only
+            _main(monkeypatch, ["--agents", AGENT, "--arms", "AO1C", *cohort, *extra])
     assert not (tmp_path / "out").exists()
 
 

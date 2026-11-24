@@ -44,11 +44,13 @@ classes, with forced removals and games ending inside the window kept apart.
 
 The counted stages admit only their roles (`check_roles`: frozen parents for AO1SC, admitted C1 lane copies for AO1C,
 no C2 copy before its amendment); `fixture` admits stand-ins. C1 launches may be sharded (by copy, by whole block);
-a C1 result counts only through the cohort close, whose receipt the C1 record route requires:
+a C1 result counts only through the cohort close, which checks every game's validity (`validity`, plan section 7) and
+computes the (no collapse) line, and whose receipt the C1 record route takes alone: each complete, valid cell is
+exported once, from the union of its shards (Sol code review r2 new findings 1 and 2):
 
     python scripts/shop26_stage_c.py close --results OUT1/results.json OUT2/results.json ... --out COHORT.json
-    python scripts/rust_shop_panel.py ... --record --record-from OUT1/results.json --stage-c-cohort COHORT.json \
-        --stage-c-cohort-sha256 SHA
+    python scripts/rust_shop_panel.py --agents ... --arms AO1C --record --stage-c-cohort COHORT.json \
+        --stage-c-cohort-sha256 SHA --entry ...
 """
 from __future__ import annotations
 
@@ -610,16 +612,92 @@ def check_manifest(doc: dict, agents: list[str], arms: list[str], model_sha: dic
     return lists
 
 
+# ------------------------------------------------------------------------------------------------ validity
+#: the per-game streams of an AO1C cell whose rows must each belong to a game of the cell
+VALIDITY_STREAMS = ("game_end", "blinds", "hands", "events", "hand_events", "ao_log", *COLUMNS)
+WIN_BLINDS = 24
+
+
+def validity(r: dict) -> list[str]:
+    """Plan section 7 and minimum_tests item 4 on one AO1C cell's games (a results.json job; Sol code review r2 new
+    finding 1): one row per game, and per game one end (`game_end`) whose outcome is won or lost and agrees with the
+    row's `won`; no masked action taken, no dead end, no truncation; the blinds reconciled (the beaten-blind rows, the
+    row's `blinds`, the recorder's `c_blinds_end`; at most 24, and a win at 24); the steps reconciled (the row's `steps`
+    = `engine_steps` = `agent_steps` + AO's `rule_swaps` = the game-end row's `steps`); every stream row belongs to a
+    game of the cell. Identity, model and deal membership are stage_c_verify's. Returns the problems (empty: valid)."""
+    rows: dict[int, dict] = {}
+    twice = []
+    for x in r["rows"]:
+        d = int(x["seed"])
+        twice += [d] if d in rows else []
+        rows[d] = x
+    ends: dict[int, list[dict]] = {}
+    for e in r.get("game_end", []):
+        ends.setdefault(int(e["seed"]), []).append(e)
+    beaten: dict[int, int] = {}
+    for b in r.get("blinds", []):
+        beaten[int(b["seed"])] = beaten.get(int(b["seed"]), 0) + int(b["outcome"] == "beaten")
+
+    def one_end(d: int, x: dict) -> bool:
+        e = ends.get(d, [])
+        return len(e) == 1 and e[0]["outcome"] in ("won", "lost") and (e[0]["outcome"] == "won") == bool(x["won"])
+
+    def steps_ok(d: int, x: dict) -> bool:
+        try:
+            s = int(x["steps"])
+            return (s == int(x["engine_steps"]) == int(x["agent_steps"]) + int(x["rule_swaps"])
+                    == int(ends[d][0]["steps"]) and int(x["agent_steps"]) >= 0)
+        except (KeyError, IndexError, TypeError, ValueError):
+            return False
+
+    tests = {
+        "one valid end per game (won or lost, agreeing with the row)": lambda d, x: one_end(d, x),
+        "no masked action taken": lambda d, x: int(x.get("masked_taken", 1)) == 0,
+        "no dead end": lambda d, x: int(x.get("dead_end", 1)) == 0
+        and not any(e["outcome"] == "dead_end" for e in ends.get(d, [])),
+        "no truncation": lambda d, x: not any(e["outcome"] == "truncated" for e in ends.get(d, [])),
+        "blinds reconciled (beaten-blind rows = blinds = c_blinds_end <= 24; a win at 24)":
+            lambda d, x: beaten.get(d, 0) == int(x["blinds"]) == int(x.get("c_blinds_end", -1)) <= WIN_BLINDS
+            and (not x["won"] or int(x["blinds"]) == WIN_BLINDS),
+        "steps reconciled (steps = engine_steps = agent_steps + rule_swaps = the game end's steps)": steps_ok,
+    }
+    out = [f"deals played twice: {sorted(set(twice))[:5]}"] if twice else []
+    for what, ok in tests.items():
+        bad = [d for d, x in sorted(rows.items()) if not ok(d, x)]
+        if bad:
+            out.append(f"{what}: fails on {len(bad)} games {bad[:5]}")
+    stray = sorted({(k, int(e["seed"])) for k in VALIDITY_STREAMS for e in r.get(k, []) if int(e["seed"]) not in rows})
+    if stray:
+        out.append(f"stream rows of games outside the cell: {stray[:5]}")
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ the C1 cohort close
+NO_COLLAPSE = (-33, 100)                 # prereg 5.1 (no collapse): the arm's mean blinds at most 0.33 below P's
+
+
+def no_collapse(p: tuple[int, int], a: tuple[int, int]) -> dict:
+    """Prereg 5.1 (no collapse) on the fixed C1 sample, pooled over lineages: (sum of blinds, games) of P's three copies
+    and of the arm's; passes when the arm's mean is at most 0.33 below P's (exact integer comparison)."""
+    (sp, n_p), (sa, n_a) = p, a
+    num, den = NO_COLLAPSE
+    return {"p_blinds": sp, "p_games": n_p, "arm_blinds": sa, "arm_games": n_a,
+            "diff": round(sa / n_a - sp / n_p, 6), "pass": den * (sa * n_p - sp * n_a) >= num * n_a * n_p}
+
+
 def cohort(shards: list[tuple[str, str, dict]]) -> dict:
     """The C1 cohort close (prereg 5.1 route 1, 5.3): `shards` = (path, sha256 of the decompressed content, results
     document) of C1 launches, each already re-admitted (rust_shop_panel.stage_c_reverify). Refuses a non-C1 shard, mixed
     code pins or thresholds, two identities for one cell and a (cell, deal) twice. Per C1 copy, the deals played in each
-    fixed block; per candidate arm (O, OT), "counted" only when its three copies and the three matched P copies hold
-    both blocks complete, else HOLD (insufficient evidence; survivor contrasts descriptive only)."""
+    fixed block and the counted validity of its games (`validity`; Sol code review r2 new finding 1); per candidate arm
+    (O, OT), "counted" only when its three copies and the three matched P copies hold both blocks complete and valid,
+    else HOLD (insufficient evidence; survivor contrasts descriptive only): an invalid candidate copy holds its own
+    contrast, an invalid P copy both. A counted arm gets its (no collapse) line (`no_collapse`)."""
     code = th = None
     ident: dict[str, str] = {}
     deals: dict[str, set[int]] = {}
+    problems: dict[str, list[str]] = {}
+    blinds: dict[str, int] = {}
     out = []
     for path, sha, data in shards:
         b = data["stage_c"]
@@ -639,22 +717,31 @@ def cohort(shards: list[tuple[str, str, dict]]) -> dict:
             if len(set(got)) != len(got) or seen & set(got):
                 raise SystemExit(f"Stage C close: {cell} plays a deal twice ({path})")
             seen |= set(got)
+            problems.setdefault(cell, []).extend(f"{path}: {p}" for p in validity(r))
+            blinds[cell] = blinds.get(cell, 0) + sum(int(x["blinds"]) for x in r["rows"])
         out.append({"path": str(path), "content_sha256": sha, "manifest_sha256": b["manifest_sha256"],
                     "cells": sorted(b["cells"])})
     cells = {}
     for a in C1_COPIES:
-        got = deals.get(f"{a}|AO1C", set())
+        cell = f"{a}|AO1C"
+        got = deals.get(cell, set())
         blocks = {f"{lo}-{hi}": len(got & set(range(lo, hi + 1))) for lo, hi in C1_BLOCKS}
-        cells[f"{a}|AO1C"] = {"blocks": blocks, "complete": all(blocks[f"{lo}-{hi}"] == hi - lo + 1
-                                                                for lo, hi in C1_BLOCKS)}
+        cells[cell] = {"blocks": blocks, "complete": all(blocks[f"{lo}-{hi}"] == hi - lo + 1 for lo, hi in C1_BLOCKS),
+                       "valid": not problems.get(cell), "problems": problems.get(cell, []), "games": len(got),
+                       "blinds": blinds.get(cell, 0)}
     arms = {}
     for cand in ("O", "OT"):
-        need = [c for c in cells if C1_RUNS[c.split("_s")[0]][0] in ("P", cand)]
-        missing = [c for c in need if not cells[c]["complete"]]
-        arms[cand] = {"missing": missing, "verdict": "counted" if not missing else
-                      "HOLD: incomplete cohort (prereg 5.1 route 1); its contrasts are descriptive only"}
+        need = {arm: [c for c in cells if C1_RUNS[c.split("_s")[0]][0] == arm] for arm in ("P", cand)}
+        missing = [c for cs in need.values() for c in cs if not cells[c]["complete"]]
+        invalid = [c for cs in need.values() for c in cs if not cells[c]["valid"]]
+        held = missing or invalid
+        pooled = {arm: (sum(cells[c]["blinds"] for c in cs), sum(cells[c]["games"] for c in cs))
+                  for arm, cs in need.items()}
+        arms[cand] = {"missing": missing, "invalid": invalid, "verdict": "counted" if not held else
+                      "HOLD: incomplete or invalid cohort (prereg 5.1 route 1); its contrasts are descriptive only",
+                      "no_collapse": None if held else no_collapse(pooled["P"], pooled[cand])}
     return {"tool": COHORT_TOOL, "shards": out, "cells": cells, "arms": arms,
-            "complete": all(c["complete"] for c in cells.values())}
+            "complete": all(c["complete"] and c["valid"] for c in cells.values())}
 
 
 def close(paths: list[str], reverify) -> dict:
@@ -674,14 +761,15 @@ def write_receipt(path: str | Path, receipt: dict) -> str:
     return write_manifest(path, receipt)
 
 
-def check_receipt(path: str | Path, sha: str, content_sha: str, close_fn) -> dict:
-    """The C1 record route's cohort check: the receipt is the logged one, names the result being recorded (by the
-    sha256 of its content), and closing its shards again gives the same receipt. Returns the receipt."""
+def check_receipt(path: str | Path, sha: str, content_sha: str | None, close_fn) -> dict:
+    """The cohort receipt check: the receipt is the logged one, names the result `content_sha` (the sha256 of a
+    result's content; None: no single result), and closing its shards again gives the same receipt. Returns it."""
     raw = Path(path).read_bytes()
     if hashlib.sha256(raw).hexdigest() != sha:
         raise SystemExit(f"Stage C: {path} is not the logged sha256 {sha}")
     rec = json.loads(raw)
-    if rec.get("tool") != COHORT_TOOL or content_sha not in [s["content_sha256"] for s in rec["shards"]]:
+    if rec.get("tool") != COHORT_TOOL or (content_sha is not None
+                                          and content_sha not in [s["content_sha256"] for s in rec["shards"]]):
         raise SystemExit(f"Stage C: the cohort receipt {path} does not name this result (content {content_sha[:12]})")
     if close_fn([s["path"] for s in rec["shards"]]) != rec:
         raise SystemExit(f"Stage C: the cohort receipt {path} no longer holds for its shards; close the cohort again")
