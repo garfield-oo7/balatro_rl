@@ -5,7 +5,8 @@ VERDICT: DISAGREE
 Reviewed: `rust_port/shop26/stageC_prereg.md` DRAFT v2 at 9fc4b0361, both round-1 reviews, the two AO1-carry scripts
 and outputs under `shop26/stageC/facts/`, plan v4.1 and the Stage B code that wrote the labels. I ran three read-only
 diagnostics on Linux (at most 2 cores, `nice -n 19`, no games played) on the saved Stage B outputs under
-`~/personal_projects/balatro_rl/jobs/shop26/run/out`. Appendix A gives each one. I wrote nothing except this file.
+`~/personal_projects/balatro_rl/jobs/shop26/run/out`. Appendix A gives each one. I wrote nothing except this file. I did not run the `benchmark-checklist` or `unslop`
+skills on this file; each number names its source or the check that made it.
 
 Two blocking objections. The first is a bug in the new sale re-rank diagnostic: every "same sale under AO1" number in
 section 4.1 comes from a truncated candidate set. The second is the bank-source ruling (question 2): I rule for B. The
@@ -64,7 +65,7 @@ fixed run is trustworthy. The corrected counts:
 **Defect.** The draft proposes A. A filters the AO2 bank on two conditions: the copier is live under AO1, and K
 ranked in AO1 order picks the same sale. Neither condition tests whether the trade **pays** under AO1. Plan 3.5 made
 the Stage B gate a spending gate in the reorder used for everything after it ("One reorder is used for everything
-after this point", `shop26_plan.md:151-154`). The owner changed that reorder to AO1 after the gate passed, so the gate
+after this point", `shop26_plan.md:153`). The owner changed that reorder to AO1 after the gate passed, so the gate
 no longer covers the world OT trains in. The new facts show how much changed:
 - **Idle copiers.** 50 of 405 fitting Blueprint trades leave the Blueprint idle under AO1. Under AO2 it is 5
   (`out/ao1_carry.txt`).
@@ -73,17 +74,26 @@ no longer covers the world OT trains in. The new facts show how much changed:
   written after the reorder at `rust_scripted_shop.py:2208-2216`). On the probe paths it is 47 of 144. Typical
   moves are from Blue Joker, Banner, Ice Cream or Misprint to a plain Mult joker such as Half Joker, Abstract Joker
   or Gros Michel.
-  - At Antes 3-8, AO2 departs from AO v1's order only when its estimator scores the new order higher
-    (`joker_order_rule.py:599-640`). There, AO1's target is the one AO2's estimator rated lower.
-    That is 68 of 298 fitting trades and 33 of 109 probe trades at Antes 3-8.
+  - At Antes 3-8, AO2 departs from AO v1's order by its protect-live rule (keep the live order) or when its
+    estimator beats AO v1's order by its margin (`joker_order_rule.py:599-640`). So there, AO1's target is one that
+    AO2 chose to move away from. I did not split these by AO2's status. That is 68 of 298 fitting trades and 33 of
+    109 probe trades at Antes 3-8.
   - At Antes 1-2, AO2 kept non-copier boards in the live order, so a changed target there carries no such meaning.
     Its value is unmeasured. That is 20 of 55 fitting and 14 of 35 probe trades.
 - **Different sales.** With the bug fixed, AO1-ranked K picks a different sale on 38 of 344 Blueprint fitting sale
   trades (R2-B1).
 
-Taken together, V (+0.83, an AO2 number) covers well only the trades that keep the same sale, stay live and keep the
-same target. Those are 265 of 405 fitting Blueprint trades (77 / 95 / 93 by lineage), or 65%. A cannot say whether
-the rest of its 328 trades pay. B measures that in the world OT trains in.
+Taken together, the trades on which AO1 repeats the AO2 trade exactly (same sale, live, same target) are 265 of
+405 fitting Blueprint trades (65%; 77 / 95 / 93 by lineage). They are 265 of the 328 trades A would fit (81%). For
+the other 63, A has no value evidence at all.
+
+A stricter A, which adds a same-target filter, would still clear the floors: fitting 77 / 95 / 93, full-board pairs
+58 / 79 / 82, full-board probe paths 20 / 23 / 28 (appendix A). It does not change my ruling. Even on same-target
+trades, V was measured in AO2 games, and those games took different paths from Ante 1 (orders at Antes 1-2, cash,
+later shops). Also, V is a stratum average, and a subset chosen after the fact has no measured V of its own. The
+ruling rests on plan 3.5 tying the spending gate to the training reorder, and on V being unmeasured in AO1 games,
+not on the 65%. If Sol rules A in round 2, that stricter A (live, same sale, same target, counts from the fixed
+script) is the form I could accept in round 3.
 
 B is cheap next to what it guards. It costs about 2-2.5 Mac h plus a readout (`stageC_prereg.md:161-166`). OT's own
 C1 slice costs about the same (three of nine lanes, and three of nine copies' evaluation, section 7). C2 on OT costs
@@ -98,7 +108,8 @@ holds OT. B also gives an AO1-native bank: AO1 states at Antes 1-2, and AO1's sa
 paragraph in 4.1:
 > "B (council r2). The three parents re-scan 922000-926999 under AO1 (Antes 1-8), with the shadow recorder. The
 > Blueprint-only stratum is selected as in plan 3.4. The one extension, 927000-929999, is decided by plan 3.4's counts
-> alone. Kk+AO1 and Kf+AO1 play the selected deals with K ranking in AO1 order. Plan 3.5's coverage and V rules decide
+> alone, with one family: the extension is added if the AO1 scan has fewer than 150 Blueprint-only eligible games in
+> total, or any lineage has fewer than 40 in its fitting range. Kk+AO1 and Kf+AO1 play the selected deals with K ranking in AO1 order. Plan 3.5's coverage and V rules decide
 > OT's route mechanically: coverage missing after the extension gives HOLD for OT; V for Blueprint at or below zero
 > gives STOP for OT; otherwise OT runs, reported as 'value confirmed' or 'value not confirmed'. **AO1-live filter,
 > frozen before the re-scan:** a trade's labels enter the bank only when the bought copier, on the post-trade board
@@ -112,6 +123,9 @@ Add two scheduling rules to section 6:
   seeds and machine (the Mac), not by wall time. Training is deterministic given seeds, so a later OT wave changes
   nothing."
 - "No C1 readout of any arm opens before B's route is recorded in the campaign log."
+
+In section 8, move 927000-929999 from "not used by Stage C" to "reserved for B's one extension", and reserve it
+in the freeze row with the other blocks.
 
 Remove A from section 11 and section 13's open item. Under B, R2-B1's fix still matters: if anyone cites the
 same-sale numbers, they must come from the fixed script.
@@ -141,9 +155,9 @@ same-sale numbers, they must come from the fixed script.
 ### 1. Are my round-1 blocking objections resolved?
 
 - **B1 (AO1-carry): resolved in design, not in numbers.** v2 adopts the AO1-live filter and adds a same-sale
-  condition. The live half is correct: `ao1_carry.py` gives the same counts as round 1, and I re-derived them
-  independently. The same-sale half rests on the buggy script (R2-B1). Under B the live filter must be written into
-  B's text before the re-scan (R2-B2); v2's B paragraph does not carry it.
+  condition. The live half is correct: `ao1_carry.py` gives the same counts as my round-1 run, and check 3's
+  join to `k_log` gives the same live counts again (it uses the same AO1 logic, so it is not independent).
+  The same-sale half rests on the buggy script (R2-B1). Under B the live filter must be written into B's text before the re-scan (R2-B2); v2's B paragraph does not carry it.
 - **B2 (share bought zero by construction): resolved.** An opportunity is now the first shop decision at which an
   eligible offer is visible (5.3), and its fate is followed by sort id. In round 1, I proposed a buy-rate condition
   for (games). Sol's point stands: each policy changes which offers it sees, so the rate stays descriptive. I accept
@@ -161,7 +175,8 @@ check).
 **B.** The reasons are in R2-B2:
 - Plan 3.5 ties the spending gate to the reorder used in training, and the owner has since changed it to AO1.
 - The value-relevant shifts are now measured. 12% of fitting Blueprint trades leave the copier idle. A quarter of
-  the trades that stay live get a different target. AO1-ranked K picks a different sale more often than v2 says.
+  the trades that stay live get a different target. AO1-ranked K picks a different sale on 38 of 344
+  Blueprint fitting sale trades, not 22.
 - B is cheap next to OT's C1 and C2 cost, and P and O need not wait.
 
 **The new diagnostic.**
@@ -228,12 +243,12 @@ states with more than one copier offer 0.
 
 **Check 2: the re-rank with the fixed candidate set.** `ao1_sale_rerank.py` with one change:
 `alt_j = [int(l["table"][k][1]) for k in l["alt_sales"] if int(l["table"][k][0]) == 9]`, used in place of
-`l["alt_sales"]`; AO2 sanity on every 5th file; run in two shards by file index (about 25 min per shard).
+`l["alt_sales"]`; AO2 sanity on every 5th file; run in two shards by file index.
 - AO2 sanity on the full set: Blueprint 91 of 91, Brainstorm 75 of 75.
 - Same sale under AO1:
   - Blueprint fitting 306 of 344, probe 116 of 130.
   - Brainstorm fitting 258 of 280, probe 81 of 92.
-- Joined with check 1's live flag:
+- Joined with the AO1-live flag (as in `ao1_carry.py`):
   - AO1-consistent fitting Blueprint trades 101 / 113 / 114.
   - Full-board pairs 77 / 90 / 98.
   - Full-board probe paths 30 / 33 / 33.
