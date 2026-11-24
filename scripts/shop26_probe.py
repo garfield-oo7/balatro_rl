@@ -196,6 +196,46 @@ def firing_state(row: dict, labs: list[dict], source: str) -> dict:
             "alt_sales": lab0["alt_sales"], "k_sale": lab0["row"] if lab0["kind"] == "sale" else None, "meta": {}}
 
 
+def exit_states(out_root, lineage: str) -> list[dict]:
+    """Plan section 4 readout 2's probe-block exits: every recorded exit of the lineage's Kk side files on a probe deal
+    with a copier on offer at which K made no trade, one state per copier offered, identified by its `s26_exits` row
+    (observation, mask and table saved as hashes only)."""
+    import gzip
+    lo, hi = bank.DEALS["probe"]
+    out = []
+    for cell in sorted(Path(out_root).glob("KkAO2_*")):
+        side = sorted((cell / "side" / f"shop13c_{lineage}+ov2_KkAO2").glob("*.json.gz"))
+        side = [f for f in side if lo <= int(f.name.split(".")[0]) <= hi]
+        if not side:
+            continue
+        res = json.loads((cell / "results.json").read_text())["results"]
+        rows = {(int(r["seed"]), int(r["step"])): r for a in res if a["agent"] == f"shop13c_{lineage}+ov2"
+                for r in a["s26_exits"]}
+        for f in side:
+            x = json.loads(gzip.open(f, "rt").read())
+            traded = {lab["step"] for lab in x["labels"]}
+            for snap in x["snapshots"]:
+                d = snap["d"]
+                for c in d["areas"]["shop_jokers"]:
+                    if c.get("center") not in (bank.BLUEPRINT, bank.BRAINSTORM) or snap["step"] in traded:
+                        continue
+                    r = rows.get((int(x["deal"]), int(snap["step"])))
+                    if r is None:
+                        raise SystemExit(f"shop26 probe: {f} step {snap['step']} has no s26_exits row in {cell.name}")
+                    full = len(d["areas"]["jokers"]) >= int(d["game"].get("joker_slots", 5))
+                    out.append({"source": "exit", "name": f"{f.relative_to(out_root)}@{snap['step']}",
+                                "lineage": lineage, "deal": int(x["deal"]), "copier": c["center"],
+                                "copier_sid": int(c["sort_id"]),
+                                "group": f"{c['center'][2:]}_{'full' if full else 'free'}", "d": d,
+                                "rebuild": snap["rebuild"],
+                                "want": {k: r[k] for k in ("obs_sha", "mask_sha", "table_sha")}, "alt_sales": None,
+                                "k_sale": None,
+                                "meta": {"ante": int(d["round_resets"]["ante"]), "dollars": int(d["game"]["dollars"]),
+                                         "cost": int(c["costs"]["cost"]), "k_eligible": int(r["k_eligible"]),
+                                         "offer_reasons": r["offer_reasons"]}})
+    return out
+
+
 def _reproduces(rb, want: dict) -> dict[str, bool]:
     import shop26_stage_b as s26
     mask, table = rb.mask(), s26.table_rows(rb.table())

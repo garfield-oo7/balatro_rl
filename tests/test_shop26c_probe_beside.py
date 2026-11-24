@@ -134,6 +134,27 @@ def test_excluded_paths_load_from_the_side_files(tmp_path):
     assert pr.firing_state(row, labs, status)["k_sale"] == labs[0]["row"]
 
 
+# ------------------------------------------------------------------------------------------------ exits, K no trade
+def test_exit_states_where_k_did_not_trade():
+    states = pr.exit_states(OUT, "s1")
+    assert [(st["deal"], st["name"].split("@")[1], st["copier"], st["group"]) for st in states] == [
+        (926803, "9", bank.BLUEPRINT, "blueprint_free"), (926803, "132", bank.BLUEPRINT, "blueprint_full")]
+    assert states[0]["meta"]["dollars"] < states[0]["meta"]["cost"]           # Ante 1: Blueprint not affordable
+    summary, rebuilt = pr.alt_sale_check(FLAGS, states)
+    assert summary["states"] == 2 and summary["alt_rebuilds"] == len(rebuilt[1]["sales"]) > 0
+    assert rebuilt[0]["direct_row"] is None and rebuilt[0]["sales"] == []      # nothing held, nothing affordable
+    assert rebuilt[1]["direct_reason"] == "no_buy_row"                         # a full board: only a sale opens it
+    assert pr.exit_states(OUT, "s2") == []
+
+
+@pytest.mark.parametrize("what", ["obs_sha", "mask_sha", "table_sha"])
+def test_exit_states_fail_on_a_changed_hash(what):
+    st = copy.deepcopy(pr.exit_states(OUT, "s1")[1])
+    st["want"][what] = "0" * 64
+    with pytest.raises(SystemExit, match=f"saved-state check: exit .*does not reproduce.*'{what.split('_')[0]}': False"):
+        pr.alt_sale_check(FLAGS, [st])
+
+
 # ------------------------------------------------------------------------------------------------ all-sale P(acquire)
 def test_all_sale_acquire_is_the_f4b_sum_and_holds_k_path():
     firings = _firings()
