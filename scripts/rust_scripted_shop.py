@@ -1936,6 +1936,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
     obs, info = env.reset(seed=seed)
     if reset_hash is not None:                       # Round 32: the post-reset hash (plan 3.2)
         reset_hash.append(rw.cache.game.state_hash())
+    if capture is not None:                          # Round 32 (code review r1 B7): the base and wrapper mask reads
+        capture.bind_reads(base=rw.env.action_masks, wrapper=env.action_masks)
     ctrl.start(seed)
     dct = ctrl.dc_tracker                            # Round 30 DC (None in every other arm)
     if dct is not None:

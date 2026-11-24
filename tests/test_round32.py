@@ -272,15 +272,214 @@ def test_lossless_split_reassembles_to_the_boundary_hash(game):
 
 
 def test_public_part_holds_only_allowlisted_paths(game):
+    """Code review r1 B2: the public part holds the section 2 allowlist only (the schema tag, the phase, the slot counts
+    and interest_amount are hidden); the decision rows keep the phase, the slot counts and the interest inputs."""
     out = game["out"]
-    allowed = {rc._key(p) for p in (*rc.PUBLIC_ALLOWLIST, *rc.EXTRA_PUBLIC)} | \
-        {f"current_round/{f}" for f in rc.ROUND_TARGETS}                # noqa: SLF001
+    allowed = {rc._key(p) for p in rc.PUBLIC_ALLOWLIST} | {f"current_round/{f}" for f in rc.ROUND_TARGETS}  # noqa: SLF001
     for rec in out["public"]["records"]:
-        assert set(rec["parts"]) <= allowed
+        assert set(rec["parts"]) <= allowed, set(rec["parts"]) - allowed
     for rec in out["hidden"]["records"]:
-        assert {"rng", "run", "sets", "sim"} <= set(rec["parts"]["tree"])
+        assert {"rng", "run", "sets", "sim", "schema", "phase"} <= set(rec["parts"]["tree"])
         sets = out["hidden"]["blobs"][rec["parts"]["tree"]["sets"]]
         assert "used_vouchers" not in sets and {"used_jokers", "pool_flags"} <= set(sets)
+        hg = out["hidden"]["blobs"][rec["parts"]["tree"]["game"]]
+        assert {"joker_slots", "consumable_slots", "interest_amount"} <= set(hg) and "dollars" not in hg
+    for r in out["records"]["decisions"]:
+        assert r["phase"] in ("shop", "pack_opening") and isinstance(r["joker_slots"], int)
+        assert isinstance(r["consumable_slots"], int) and isinstance(r["interest_amount"], int)
+        assert not r.get("public_schema_failures")
+
+
+def _state0(game):
+    return rc.record_state(game["out"]["public"], None, 0)[0]
+
+
+@pytest.mark.parametrize("edit", [
+    lambda st, h: st.update(rng=h["tree"]["rng"]),                                    # the RNG made public
+    lambda st, h: st.update(schema="round32"),                                        # a path outside the allowlist
+    lambda st, h: st.update({"areas/deck": list(reversed(st["areas/deck"]))}),        # the deck in its dealt order
+    lambda st, h: st.update({"current_round/idol_card": {"rank": "Ace"}}),            # an unheld joker's target
+    lambda st, h: st.update({"game/dollars": "60"}),                                  # a value of the wrong type
+    lambda st, h: st.update({"areas/jokers": [{"center": "j_joker"}]}),               # a card without its sort_id
+])
+def test_public_schema_refuses_a_record_outside_the_frozen_schema(game, edit):
+    st = _state0(game)
+    assert rc.public_schema_failures(st) == []
+    h = rc.record_state(game["out"]["public"], game["out"]["hidden"], 0)[1]
+    bad = dict(st)
+    edit(bad, h)
+    assert rc.public_schema_failures(bad)
+
+
+def test_load_public_refuses_a_part_that_moves_hidden_data_public(game, tmp_path):
+    """The review's probe: move the whole `rng` object into the public part (blob store and reference hash updated).
+    The scorer's loader refuses the file; a blob whose key is not its value's hash is refused too."""
+    files = rc.write_parts(tmp_path, "shop13c_s1+ov2", 797001, game["out"])
+    pub = copy.deepcopy(game["out"]["public"])
+    hid = game["out"]["hidden"]
+    for pr, hr in zip(pub["records"], hid["records"]):
+        h = hr["parts"]["tree"]["rng"]
+        pr["parts"]["rng"] = h
+        pub["blobs"][h] = hid["blobs"][h]
+    import gzip
+    leak = tmp_path / "public" / "leak.json.gz"
+    leak.write_bytes(gzip.compress(json.dumps(pub).encode()))
+    with pytest.raises(PermissionError, match="frozen schema"):
+        rc.load_public(leak)
+    forged = copy.deepcopy(game["out"]["public"])
+    h0 = next(iter(forged["blobs"]))
+    forged["blobs"][h0] = {"forged": True}
+    fake = tmp_path / "public" / "forged.json.gz"
+    fake.write_bytes(gzip.compress(json.dumps(forged).encode()))
+    with pytest.raises(PermissionError, match="frozen schema"):
+        rc.load_public(fake)
+    assert rc.load_public(tmp_path / files["public"]["file"])["records"]
+
+
+def test_mask_layers_are_separate_read_facts(game):
+    """Code review r1 B7: the base mask is read from the engine (the table prefix), the wrapper mask is the wrapper's
+    (idle swaps off), and the network mask is the policy mask at kind a and "not applicable" at the scripted kinds b
+    and c, where the base and wrapper masks are still read."""
+    rows = game["out"]["records"]["decisions"]
+    swaps = 0
+    for r in rows:
+        m = r["masks"]
+        n = len(r["table"])
+        assert m["base_read"] and m["base_prefix"] and m["base"] == "1" * n and r["base_mask"] == m["base"]
+        assert isinstance(m["wrapper"], str) and len(m["wrapper"]) == n
+        if r["kind"] == "a":
+            assert len(m["network"]) == n and r["net_mask"] == m["network"]
+        else:
+            assert m["network"] == "not_applicable" and r["net_mask"] is None
+        for i, (t, e, c) in enumerate(r["table"]):
+            if t in (rc.SWAP_L, rc.SWAP_R) and r["phase"] == "shop":
+                assert m["base"][i] == "1" and m["wrapper"][i] == "0"            # wrapper-masked, engine-legal
+                swaps += 1
+    assert swaps and {r["kind"] for r in rows} == {"a", "b", "c"}
+
+
+def test_scripted_exclusions_are_recorded_apart_from_the_masks(game):
+    """R's ineligible classes and RR78's next decision ride on the rows that start or continue a firing (kinds a and
+    b); every other row has none."""
+    rec = game["out"]["records"]
+    linked = {}
+    for f in rec["rr_firings"]:
+        for e in f["evals"]:
+            linked[e["decision_row"]] = (f["key"], e)
+    for r in rec["decisions"]:
+        x = r["scripted_exclusions"]
+        if r["row"] not in linked:
+            assert x is None, r["row"]
+            continue
+        key, e = linked[r["row"]]
+        assert x["rule"] == "RR78" and x["firing"] == key and x["k"] == e["k"] and x["next"] == e["next"]
+        assert set(x["inel"]) == {"class", "neg_capacity", "reserve", "stone", "unaffordable"}
+        assert r["kind"] == ("a" if e["k"] == 0 else "b")
+
+
+def test_parts_are_byte_reproducible(game, tmp_path):
+    """Should-fix 1 and point 19: a second capture of the same game writes the same bytes for every part (a fixed gzip
+    timestamp; no R evaluation timing in the records)."""
+    cap = rc.Capture(1, 797001, anchors={1: {"visit": "1", "step": "0", "firing_stop": "swap"}})
+    play(fixture_snap(), cap)
+    a = rc.write_parts(tmp_path / "a", "shop13c_s1+ov2", 797001, game["out"])
+    b = rc.write_parts(tmp_path / "b", "shop13c_s1+ov2", 797001, cap.finish())
+    assert {k: v["sha256"] for k, v in a.items()} == {k: v["sha256"] for k, v in b.items()}
+    for f in game["out"]["records"]["rr_firings"]:
+        assert all("seconds" not in e["eval"] for e in f["evals"])
+
+
+def test_next_blind_is_keyed_from_the_public_blind_progression(game):
+    """Should-fix 3: each row carries the next blind's ordinal and cell, from the state's ante and blind states."""
+    pub = game["out"]["public"]
+    for r in game["out"]["records"]["decisions"]:
+        st = rc.record_state(pub, None, r["public_ref"])[0]
+        bs = st["round_resets/blind_states"]
+        slot = next(s for s in ("Small", "Big", "Boss") if bs[s] not in ("Defeated", "Skipped"))
+        a = st["round_resets/ante"]
+        assert r["next_cell"] == f"A{a}_{slot}" and r["next_blind"] == (a - 1) * 3 + ("Small", "Big", "Boss").index(slot) + 1
+    assert rc.next_blind_of({"round_resets": {"ante": 8, "blind_states": {"Small": "Defeated", "Big": "Defeated",
+                                                                         "Boss": "Upcoming"}}}) == (24, "A8_Boss")
+    assert rc.next_blind_of({"round_resets": {"ante": 3, "blind_states": {"Small": "Skipped", "Big": "Upcoming",
+                                                                         "Boss": "Upcoming"}}}) == (8, "A3_Big")
+    assert rc.next_blind_of({}) == (None, None)
+
+
+@pytest.fixture
+def arcana():
+    """A real engine state: the Ante 5 shop of tests/test_shop06_af.base_shop with an Arcana pack, opened (contents
+    Strength, Temperance, The Fool; an eight-card dealt hand), the capture's reads bound as in the play loop."""
+    import rust_shop_state as rs3
+    import test_rs_support as S
+    import test_shop06_af as t6
+    from balatro_wrappers import RunWrapper, make_base_env
+    g = S.game_from_snap(copy.deepcopy(t6.base_shop(ante=5)))
+    g.debug_add("p_arcana_normal_1")
+    rw = RunWrapper(make_base_env())
+    env = t6.Install(rw, g.to_dict(), S)
+    env.reset(seed=797001)
+    env.step(next(i for i, a in enumerate(rw.action_table) if int(a.action_type) == rc.OPEN and a.entity_target == 1))
+    cap = rc.Capture(1, 797001)
+    cap.bind_reads(base=rw.env.action_masks, wrapper=env.action_masks)
+    return {"rw": rw, "env": env, "cap": cap, "d": lambda: rs3.snapshot_of(rw.cache).d}
+
+
+def test_pick_pack_card_legality_and_identity_on_the_engine(arcana):
+    """Point 14: at an opened Arcana pack the recorded mask facts make each PickPackCard entry engine-legal (type 14 on,
+    its entity on, a targeted card's tuple within the engine's selection bounds), the descriptor resolves the entity
+    and the target cards to their sort_ids, and executing it acts on exactly those cards."""
+    rw, env, cap = arcana["rw"], arcana["env"], arcana["cap"]
+    d = arcana["d"]()
+    table, mask = rw.action_table, env.action_masks()
+    i_pick = next(i for i, a in enumerate(table) if int(a.action_type) == rc.PICK and a.card_target)
+    cap.decision(rw, step=1, phase="pack_opening", visit=1, d=d, table=table, wrapper_mask=mask, net_mask=mask,
+                 proposal=i_pick)
+    r = cap.rows[-1]
+    tg = r["targeting"]
+    assert tg["type_mask"][rc.PICK] == "1" and r["masks"]["network"] != "not_applicable"
+    pack = d["areas"]["pack_cards"]
+    infos = {x["i"]: x for x in tg["pack_cards"]}
+    picks = [(i, t, e, c) for i, (t, e, c) in enumerate(r["table"]) if t == rc.PICK]
+    assert {e for _, _, e, _ in picks} == set(range(len(pack)))
+    for i, t, e, c in picks:
+        assert tg["entity_masks"][str(rc.PICK)][e] == "1" and r["masks"]["base"][i] == "1"
+        info = infos[e]
+        if info["needs"]:
+            assert c and info["min"] <= len(c) <= info["max"], (info, c)
+        else:
+            assert c is None
+    strength = next(x for x in tg["pack_cards"] if x["key"] == "c_strength")
+    assert strength["needs"] and not infos[next(e for e in infos if infos[e]["key"] == "c_fool")]["needs"]
+    prop = r["proposal"]
+    fa = table[i_pick]
+    assert prop["entity_sid"] == int(pack[fa.entity_target]["sort_id"]) and prop["entity_key"] == "c_strength"
+    hand = d["areas"]["hand"]
+    assert prop["card_sids"] == [int(hand[k]["sort_id"]) for k in fa.card_target]
+    before = {int(c["sort_id"]): c["base"]["value"] for c in hand}
+    env.step(i_pick)
+    after_d = arcana["d"]()
+    after = {int(c["sort_id"]): c["base"]["value"] for a in ("hand", "deck", "discard")
+             for c in after_d["areas"].get(a) or []}                     # the pack closed: its hand went back
+    changed = {sid for sid in before if after.get(sid) != before[sid]}
+    assert changed == set(prop["card_sids"])                                 # Strength raised exactly those cards
+    assert prop["entity_sid"] not in {int(c["sort_id"]) for c in after_d["areas"]["pack_cards"]}
+
+
+def test_a_tag_pack_row_has_no_visit_and_its_dealt_hand_in_order(arcana):
+    """Should-fix 3: a pack opened outside a shop visit (a tag's pack returns to blind select) is a kind a row with no
+    visit, its dealt hand in displayed order, and its next blind from the public blind progression."""
+    rw, env, cap = arcana["rw"], arcana["env"], arcana["cap"]
+    d = copy.deepcopy(arcana["d"]())
+    d["pack"]["return_phase"] = "blind_select"
+    table, mask = rw.action_table, env.action_masks()
+    cap.decision(rw, step=7, phase="pack_opening", visit=3, d=d, table=table, wrapper_mask=mask, net_mask=mask,
+                 proposal=0)
+    r = cap.rows[-1]
+    assert r["kind"] == "a" and r["visit"] is None and r["pack"]["return_phase"] == "blind_select"
+    assert [c["sort_id"] for c in r["pack"]["dealt_hand"]] == [int(c["sort_id"]) for c in d["areas"]["hand"]]
+    assert len(r["pack"]["dealt_hand"]) == 8 and r["next_cell"] == rc.next_blind_of(d)[1] and r["next_blind"]
+    pub = cap.finish()["public"]
+    assert rc.record_state(pub, None, r["public_ref"])[0]["areas/hand"] == rc.jsonable(d["areas"]["hand"])
 
 
 def test_split_hides_deck_order_and_unheld_round_targets():

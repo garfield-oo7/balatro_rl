@@ -52,7 +52,8 @@ ENTITY_AREA = {BUY: "shop_jokers", BUY_AND_USE: "shop_jokers", SELL_JOKER: "joke
 SHELF_AREAS = ("shop_jokers", "shop_booster", "shop_vouchers")
 
 # The public allowlist (plan section 2): snapshot path -> the section 2 phrase that names it. A path not named here goes
-# to the hidden part. EXTRA_PUBLIC (paths section 2 does not name) is listed in the build report as an open point.
+# to the hidden part (code review r1 B2: the schema tag, the phase, the slot counts and `interest_amount` are hidden; the
+# decision rows carry the phase, the slot counts and the interest inputs, and each part file carries its schema tag).
 PUBLIC_ALLOWLIST: dict[tuple[str, ...], str] = {
     ("areas", "jokers"): "the board in order with editions, stickers, counters and sale values",
     ("areas", "consumables"): "consumables",
@@ -77,13 +78,6 @@ PUBLIC_ALLOWLIST: dict[tuple[str, ...], str] = {
     ("round_resets", "blind_states"): "the shown blind choices and current boss",
     ("round_resets", "blind_tags"): "tags",
     ("tags",): "tags",
-}
-EXTRA_PUBLIC: dict[tuple[str, ...], str] = {
-    ("schema",): "snapshot format tag (no game content)",
-    ("phase",): "the decision's phase (shop, pack_opening): the state shape",
-    ("game", "joker_slots"): "joker slots (decision rows: slots used and free; K13's free slot)",
-    ("game", "consumable_slots"): "consumable slots (decision rows; K1 and K4's free consumable slot)",
-    ("game", "interest_amount"): "interest per $5 (decision rows: the interest the displayed cash would earn)",
 }
 MULTISET_PATHS = (("areas", "deck"), ("areas", "discard"))
 # Per-round targets: public only while the named joker is on the board (plan section 2).
@@ -146,7 +140,7 @@ def split(d: dict) -> tuple[dict[str, Any], dict[str, Any]]:
     tree = copy.deepcopy(d)
     public: dict[str, Any] = {}
     perm: dict[str, list[int]] = {}
-    for path in (*PUBLIC_ALLOWLIST, *EXTRA_PUBLIC):
+    for path in PUBLIC_ALLOWLIST:
         ok, v = _get(d, path)
         if not ok:
             continue
@@ -167,6 +161,49 @@ def split(d: dict) -> tuple[dict[str, Any], dict[str, Any]]:
             _pop(tree, path)
             public[_key(path)] = copy.deepcopy(v)
     return public, {"tree": tree, "perm": perm}
+
+
+# The frozen public schema (plan section 2): each allowlisted path's JSON type. Areas are lists of cards (dicts with an
+# integer sort_id); deck and discard are unordered multisets, stored sorted by canonical card text; the four per-round
+# targets are public only while their joker is held.
+_LIST, _DICT, _INT, _STR = (list,), (dict,), (int,), (str,)
+PUBLIC_TYPES: dict[str, tuple] = {
+    "areas/jokers": _LIST, "areas/consumables": _LIST, "areas/shop_jokers": _LIST, "areas/shop_booster": _LIST,
+    "areas/shop_vouchers": _LIST, "areas/pack_cards": _LIST, "areas/hand": _LIST, "areas/deck": _LIST,
+    "areas/discard": _LIST, "sets/used_vouchers": _LIST, "hands": _DICT, "game/dollars": _INT,
+    "game/interest_cap": _INT, "current_round/reroll_cost": _INT, "current_round/free_rerolls": _INT,
+    "pack": (dict, type(None)), "round_resets/ante": _INT, "game/blind_on_deck": (str, type(None)),
+    "blind": (dict, type(None)), "round_resets/blind_choices": _DICT, "round_resets/blind_states": _DICT,
+    "round_resets/blind_tags": _DICT, "tags": _LIST}
+assert set(PUBLIC_TYPES) == {"/".join(p) for p in PUBLIC_ALLOWLIST}
+
+
+def public_schema_failures(public: dict[str, Any]) -> list[str]:
+    """The expanded public record against the frozen schema (code review r1 B2): only allowlisted paths, each of its
+    type; every area a list of cards with integer sort_ids; deck and discard in canonical sorted (unordered) form; a
+    per-round target only while its joker is on the board. Empty when the record conforms."""
+    bad = []
+    targets = {f"current_round/{f}": j for f, j in ROUND_TARGETS.items()}
+    for k in sorted(set(public) - set(PUBLIC_TYPES) - set(targets)):
+        bad.append(f"public path {k} is not in the allowlist")
+    for k, types in PUBLIC_TYPES.items():
+        if k in public and (not isinstance(public[k], types) or isinstance(public[k], bool)):
+            bad.append(f"public path {k} is a {type(public[k]).__name__}, not {'/'.join(t.__name__ for t in types)}")
+    for k, v in public.items():
+        if k.startswith("areas/") and isinstance(v, list) and not all(
+                isinstance(c, dict) and isinstance(c.get("sort_id"), int) and not isinstance(c.get("sort_id"), bool)
+                for c in v):
+            bad.append(f"public area {k} holds an entry that is not a card with an integer sort_id")
+    for path in MULTISET_PATHS:
+        v = public.get(_key(path))
+        if isinstance(v, list) and [canon(c) for c in v] != sorted(canon(c) for c in v):
+            bad.append(f"public {_key(path)} is not in its unordered (sorted) form")
+    jokers = public.get("areas/jokers") if isinstance(public.get("areas/jokers"), list) else []
+    held = {str(j.get("center")) for j in jokers if isinstance(j, dict)}
+    for k, j in targets.items():
+        if k in public and j not in held:
+            bad.append(f"public {k} while {j} is not held")
+    return bad
 
 
 def reassemble(public: dict[str, Any], hidden: dict[str, Any]) -> dict:
@@ -218,6 +255,22 @@ def card_brief(c: dict) -> dict:
     if base:
         out.update(rank=base.get("value"), suit=base.get("suit"))
     return out
+
+
+BLIND_SLOTS = ("Small", "Big", "Boss")
+
+
+def next_blind_of(d: dict) -> tuple[int | None, str | None]:
+    """The next blind played from a state's public blind progression (plan section 2: every decision is keyed to the
+    next blind actually played): the ante and the first of Small, Big, Boss not yet defeated or skipped. Returns its
+    ordinal (1-24) and cell (`A<ante>_<slot>`); (None, None) when the state names none. The checker joins both to the
+    archived blinds stream (coverage field `values`)."""
+    rr = d.get("round_resets") or {}
+    states, ante = rr.get("blind_states") or {}, rr.get("ante")
+    slot = next((s for s in BLIND_SLOTS if states.get(s) not in ("Defeated", "Skipped")), None)
+    if slot is None or not isinstance(ante, int) or isinstance(ante, bool) or ante < 1:
+        return None, None
+    return (ante - 1) * 3 + BLIND_SLOTS.index(slot) + 1, f"A{ante}_{slot}"
 
 
 def shelf_of(d: dict) -> list[dict]:
@@ -311,6 +364,13 @@ class Capture:
         self._rr: dict | None = None                  # the firing in progress
         self._last_shop_visit = -1
         self._after_reroll = False                    # the last executed shop action was a network Reroll
+        self._reads: dict | None = None               # the loop's mask reads (bind_reads)
+
+    def bind_reads(self, *, base, wrapper) -> None:
+        """The play loop's mask reads (code review r1 B7): `base()` is the engine base mask that RR78 and AO hold
+        (`CompatGymEnv.action_masks`, the table prefix) and `wrapper()` the wrapper's mask (`RunWrapper.action_masks`).
+        Both are pure reads; each call runs inside the hook's isolation assert."""
+        self._reads = {"base": base, "wrapper": wrapper}
 
     # -------------------------------------------------------------------------------- rows
     def _row(self, kind: str, rw, step: int, phase: str, visit: int | None, d: dict, table, wrapper_mask, net_mask,
@@ -320,6 +380,9 @@ class Capture:
         order = self._order.get(step, 0)
         self._order[step] = order + 1
         public, hidden = split(dj)
+        schema_bad = public_schema_failures(public)
+        if schema_bad:                                # refused at the write boundary: nothing goes public
+            public, hidden = {}, {"tree": dj, "perm": {}}
         pparts = {k: self.pub_store.put(v) for k, v in public.items()}
         hparts = {"tree": {k: self.hid_store.put(v) for k, v in hidden["tree"].items()},
                   "perm": self.hid_store.put(hidden["perm"])}
@@ -332,6 +395,8 @@ class Capture:
         dollars, cap, amount = int(g.get("dollars", 0)), int(g.get("interest_cap", 0)), int(g.get("interest_amount", 1))
         no_int = bool((dj.get("modifiers") or {}).get("no_interest"))
         n_tab = len(table)
+        masks = self._masks(kind, n_tab, wrapper_mask, net_mask)
+        next_blind, next_cell = next_blind_of(dj)
         row = {"copy": self.copy, "deal": self.deal, "row": len(self.rows), "kind": kind, "phase": phase,
                "visit": visit, "step": int(step), "order": order,
                "ante": int((dj.get("round_resets") or {}).get("ante", 0) or 0), "blind_on_deck": g.get("blind_on_deck"),
@@ -355,13 +420,35 @@ class Capture:
                    "dealt_hand": [card_brief(c) for c in areas.get("hand") or []]},
                "proposal": proposal, "resolved": None,
                "targeting": {**mask_facts(getattr(rw.env, "last_mask", None)), **target_info(game, dj)},
-               "table": table_rows(table), "base_mask": "1" * n_tab,
+               "table": table_rows(table), "base_mask": masks["base"],
                "wrapper_mask": None if wrapper_mask is None else bits(wrapper_mask[:n_tab]),
                "net_mask": None if net_mask is None else bits(net_mask[:n_tab]),
+               "masks": masks, "scripted_exclusions": None,
+               "next_blind": next_blind, "next_cell": next_cell,
                "public_ref": ref, "public_sha256": public_sha(pparts)}
+        if schema_bad:
+            row["public_schema_failures"] = schema_bad
         self.rows.append(row)
         self._pending.append(row)
         return row
+
+    def _masks(self, kind: str, n_tab: int, wrapper_mask, net_mask) -> dict:
+        """The three mask layers as separate facts (plan 3.3; code review r1 B7): `base` the engine base mask read at
+        this state (the table prefix: every table entry is engine-legal), `wrapper` the wrapper's mask (held by the
+        loop at kind a, read at kinds b and c), `network` the policy mask `m` at kind a and "not_applicable" at the
+        scripted kinds b and c, where no network mask is produced. `base_prefix` is True when the base mask read is
+        exactly the table prefix; `base_read` False only when no read was bound (a hand-made row in a test)."""
+        reads = self._reads
+        if reads is not None:
+            raw = [bool(x) for x in reads["base"]()]
+            base, prefix = bits(raw[:n_tab]), (not any(raw[n_tab:]) and len(raw) >= n_tab)
+        else:
+            base, prefix = "1" * n_tab, True
+        if wrapper_mask is None and reads is not None:
+            wrapper_mask = reads["wrapper"]()
+        return {"base": base, "base_prefix": bool(prefix), "base_read": reads is not None,
+                "wrapper": None if wrapper_mask is None else bits(wrapper_mask[:n_tab]),
+                "network": bits(net_mask[:n_tab]) if (kind == "a" and net_mask is not None) else "not_applicable"}
 
     def _shelf_row(self, row: dict, reason: str) -> None:
         self.shelves.append({"row": row["row"], "step": row["step"], "order": row["order"], "kind": row["kind"],
@@ -441,9 +528,14 @@ class Capture:
         evals = []
         for k, ev in enumerate(fired.evals):
             nxt = "reroll" if k < n_rr else ("trade" if fired.swap_k == k else f"stop:{fired.stop}")
-            erow = {c: v for c, v in (ev.row or {}).items() if isinstance(v, (int, float, str, bool)) or v is None}
+            erow = {c: v for c, v in (ev.row or {}).items()
+                    if (isinstance(v, (int, float, str, bool)) or v is None) and c not in EVAL_TIMING}
             evals.append({"k": k, "rerolls_before": k, "outcome": ev.outcome, "next": nxt,
-                          "decision_row": rr["rows"].get(k), "eval": erow})
+                          "decision_row": rr["rows"].get(k), "pairs": len(ev.pairs), "eval": erow})
+            if rr["rows"].get(k) is not None:            # R's ineligible classes and RR78's next decision (plan 3.3)
+                self.rows[rr["rows"][k]]["scripted_exclusions"] = {
+                    "rule": "RR78", "firing": key, "k": k, "outcome": ev.outcome, "next": nxt,
+                    "inel": {c[len("inel_"):]: erow.get(c) for c in sorted(erow) if c.startswith("inel_")}}
             for p in ev.pairs:
                 self.r_pairs.append({"firing": key, "k": k, **{c: p.get(c) for c in R_PAIR_FIELDS}})
         hashes = [h for _, h in fired.trace]
@@ -518,6 +610,7 @@ class Capture:
         return {"records": records, "public": public, "hidden": hidden, "fixtures": self.fixtures}
 
 
+EVAL_TIMING = ("seconds",)          # wall-clock fields of an R evaluation: never recorded (code review r1 point 19)
 R_PAIR_FIELDS = ("i", "slot", "sell_key", "sell_sid", "buy_key", "buy_sid", "cost", "sell_value", "a", "status",
                  "mean_old", "mean_new", "wins", "r", "lb", "passes")
 
@@ -600,9 +693,8 @@ def write_parts(base, agent: str, deal: int, out: dict) -> dict[str, dict]:
         d.mkdir(parents=True, exist_ok=True)
         name = f"{agent}_{int(deal)}.json.gz"
         tmp = d / f".{name}.tmp"
-        with gzip.open(tmp, "wt") as f:
-            f.write(json.dumps(v, separators=(",", ":")))
-        raw = tmp.read_bytes()
+        raw = gzip.compress(json.dumps(v, separators=(",", ":")).encode(), mtime=0)   # reproducible bytes
+        tmp.write_bytes(raw)
         os.replace(tmp, d / name)
         got[part] = {"file": f"{sub}/{name}", "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}
     return got
@@ -618,7 +710,26 @@ def load_public(path) -> dict:
     doc = json.loads(gzip.open(p, "rt").read())
     if doc.get("schema") != SCHEMA + "/public":
         raise PermissionError(f"{p}: not a public part ({doc.get('schema')})")
+    if bad := public_doc_failures(doc):              # the read boundary (code review r1 B2)
+        raise PermissionError(f"{p}: the public part does not conform to the frozen schema: {bad[0]}")
     return doc
+
+
+def public_doc_failures(doc: dict) -> list[str]:
+    """A public part file against the frozen schema: every blob's key is the sha256 of its value, every record's
+    parts name stored blobs, and every expanded record conforms (`public_schema_failures`)."""
+    bad = []
+    blobs = doc.get("blobs")
+    if not isinstance(blobs, dict) or not isinstance(doc.get("records"), list):
+        return ["no blob store or record list"]
+    bad += [f"blob {h[:12]} does not hash to its key" for h, v in blobs.items() if sha(v) != h]
+    for i, r in enumerate(doc["records"]):
+        parts = r.get("parts") if isinstance(r, dict) else None
+        if not isinstance(parts, dict) or any(h not in blobs for h in parts.values()):
+            bad.append(f"record {i} names a part that is not stored")
+            continue
+        bad += [f"record {i}: {x}" for x in public_schema_failures({k: blobs[h] for k, h in parts.items()})]
+    return bad
 
 
 def load_part(path) -> dict:
