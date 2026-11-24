@@ -1,0 +1,141 @@
+{
+ "charged": [],
+ "forecast_hours": 5.85,
+ "hard_hours": 6.0,
+ "head": "cb467126a80e8b218f2ce74a86009c667aa24d3e",
+ "host": "mac:Mac.lan",
+ "host_ledger": "~/personal_projects/balatro_rl/runs/round32_phase1/host_ledger.jsonl",
+ "identity": [
+  {
+   "coverage": {
+    "boundary": {
+     "fail": [],
+     "pass": 30
+    },
+    "decisions": {
+     "fail": [],
+     "pass": 30
+    },
+    "firings": {
+     "fail": [],
+     "pass": 30
+    },
+    "fixtures": {
+     "fail": [],
+     "pass": 30
+    },
+    "hidden": {
+     "fail": [],
+     "pass": 30
+    },
+    "masks": {
+     "fail": [],
+     "pass": 30
+    },
+    "offer_ids": {
+     "fail": [],
+     "pass": 30
+    },
+    "packs": {
+     "fail": [],
+     "pass": 30
+    },
+    "reconcile": {
+     "fail": [],
+     "pass": 30
+    },
+    "shelves": {
+     "fail": [],
+     "pass": 30
+    },
+    "values": {
+     "fail": [],
+     "pass": 30
+    }
+   },
+   "host_ledger": "~/personal_projects/balatro_rl/runs/round32_phase1/host_ledger_linux.jsonl",
+   "ledger_sha256": "f1d76f51bc2b9502b8df0e76bc8461041905448e072cdc4289a77e6de770f3ab",
+   "manifest_sha256": "36ba013b1c75f6a1ed9eaab952fc0dfb774a4bc75fee0cacd577f8fca607560b",
+   "out": "~/personal_projects/balatro_rl/runs/round32_phase1/identity_linux2",
+   "platform": "linux",
+   "run_ids": [
+    "20261124T133057-3d66ebd3"
+   ],
+   "snapshot_digest": "08e3c3ce5738feeca8a4c772aee7a5b3cbc1d62b1975b4fb26a9b89fb27d0892"
+  },
+  {
+   "coverage": {
+    "boundary": {
+     "fail": [],
+     "pass": 30
+    },
+    "decisions": {
+     "fail": [],
+     "pass": 30
+    },
+    "firings": {
+     "fail": [],
+     "pass": 30
+    },
+    "fixtures": {
+     "fail": [],
+     "pass": 30
+    },
+    "hidden": {
+     "fail": [],
+     "pass": 30
+    },
+    "masks": {
+     "fail": [],
+     "pass": 30
+    },
+    "offer_ids": {
+     "fail": [],
+     "pass": 30
+    },
+    "packs": {
+     "fail": [],
+     "pass": 30
+    },
+    "reconcile": {
+     "fail": [],
+     "pass": 30
+    },
+    "shelves": {
+     "fail": [],
+     "pass": 30
+    },
+    "values": {
+     "fail": [],
+     "pass": 30
+    }
+   },
+   "host_ledger": "~/personal_projects/balatro_rl/runs/round32_phase1/host_ledger.jsonl",
+   "ledger_sha256": "f6aece6fb6936aafc4c743e0727a2a52c2796bd8eee2f2ec79c6fc429de354ce",
+   "manifest_sha256": "009b9097344e3e78bbd4951fdd04fa9ee8a2601d0303a6dde71b4ff85a12433a",
+   "out": "~/personal_projects/balatro_rl/runs/round32_phase1/identity_mac2",
+   "platform": "mac",
+   "run_ids": [
+    "20261124T133054-802efed1"
+   ],
+   "snapshot_digest": "ce7828574a1b8612db325a8861f867dbbe2b3f25ba0211f3e5d4b90011202a86"
+  }
+ ],
+ "list_sha256": {
+  "identity30": "ae6d73719d6ddb4115360a5728a910859e70775b9bdd77809633670139f0d156",
+  "rr78_replay20": "a4e2feee505a325e997b533972cd9fef2827e3029265a3755c8ad0bd64ad07a9",
+  "sample": "42037e3a5220b0973cdb30e94391b2c9752680675408c9c681910a7debd5f41a"
+ },
+ "made_at": 1795532038.9647849,
+ "models": {
+  "1": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+  "2": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+  "3": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce"
+ },
+ "platform": "mac",
+ "reprice": {
+  "file": "~/personal_projects/balatro_rl/runs/round32_phase1/reprice_note.md",
+  "sha256": "7b4ea7e5b6403451ede535b733f301401d2f6b559c3a694176c38acb67a25d26"
+ },
+ "schema": "round32-cap-receipt-v1"
+}
