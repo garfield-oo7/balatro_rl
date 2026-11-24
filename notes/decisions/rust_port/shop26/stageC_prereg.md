@@ -36,7 +36,7 @@ training, and (OT) a teacher also shows the sale-then-buy; and, after that, does
   keep their own Blueprints (2 of 29 sold within one blind), but sell 71% of the Blueprints rule K forced on them (39%
   at the first shop after the buy; s2 79%, s1 18%, s3 17%; data_facts 2). All of Kk - Kf (+0.70) comes from those
   sales: +0.99 blinds per sold game, exactly 0 on kept games.
-- **O (reorder alone).** In training a bought joker now lands where the reorder puts it, so a Blueprint can copy from
+- **O (reorder alone, AO1).** In training a bought joker now lands where AO1 puts it, so a Blueprint can copy from
   Ante 1. That may raise Blueprint's learned value, but the agent meets about 23 Blueprint games per +1M steps at the
   parents' rate (1.9 per 1,000 x about 12,000 games), so the forecast is a small or unmeasurable change in buying.
 - **OT (buy teacher).** The bank shows buys only, never a keep or a decline. The nearer Stage B guide for a buy-only
@@ -121,7 +121,7 @@ Each candidate arm (O and OT) is read on its own against the matched P copy of e
 it is not only a step towards OT.**
 - (took) and (stayed) are teacher-probe lines: they apply to OT only.
 - For O and OT: (games) Blueprint acquisitions (shop buys and pack picks) and blind entries holding a Blueprint with a
-  live target, per 1,000 games, above the matched P copy in each lineage; (kept) at most 25% of the arm's Blueprint
+  live target (live under AO1, the reorder the game ran), per 1,000 games, above the matched P copy in each lineage; (kept) at most 25% of the arm's Blueprint
   acquisitions sold within one blind, and at least half of the blind entries that hold a Blueprint hold it with a live
   target; (no collapse) pooled mean blinds at most 0.33 below P's.
 - Brainstorm is printed beside every line and never clears or blocks one.
@@ -131,7 +131,7 @@ The bank never shows keeping or declining (0 of 598 eligible Blueprint offers ca
 data_facts 4). Options for the council (none chosen here):
 - K0: as approved. Buy teacher only; (kept) measures keeping.
 - K1: a keep term in OT's teacher on the same schedule: a loss that lowers the probability of selling a held copier
-  whose target is live under the reorder, computed on rollout states in shop and pack phases. It is a policy loss,
+  whose target is live under AO1, computed on rollout states in shop and pack phases. It is a policy loss,
   never a reward; whether a rule-conditioned loss counts as a teacher under the project's rules is for the council.
 - K2: a scripted keep rule (Kk's sale mask) in training and evaluation for a separate arm. Keeping then holds by
   construction, and the arm measures buying only.
@@ -168,6 +168,8 @@ unspent block until the count is met. The council fixes the count, the block and
 - Proposal: the Stage C build head gets its own expected identities. Before any probe readout, `Rebuilt` at the build
   head must reproduce every saved label's observation sha256, mask and table (1,336 fitting + 492 probe labels) and
   every probe path's sale-to-buy step (116 paths). Any mismatch: rebuild in a job copy at 97fa9d015 instead.
+  This rebuild replays the Stage B games as they were played, under AO2 and the Stage B arms, whatever
+  `REORDER_TRAIN` is: it proves the saved states, not AO1. Checking the labels under AO1 is council item AO1-carry.
 - Every s26 arm is fenced to Stage B deals (`shop26_stage_b.py:59-64`). Stage C adds its own arms and deal permission;
   the Stage B fence stays as it is.
 - **Reorder rule (AGENTS.md "Joker reorder: never drop it", owner 22 Nov):** every Stage C evaluation arm sets `ao` or
@@ -185,10 +187,10 @@ unspent block until the count is met. The council fixes the count, the block and
 - Training: the Mac only (section 3). Evaluation: the Mac when idle and on charge; Linux as fallback and as the
   identity partner for the evaluation arms (a short Linux-Mac identity on a few deals before Linux plays any counted
   game). Every launch logs `ssh mac uptime` and `pmset -g batt`.
-- Round 29's Stage B is done (HELPS, 23 Nov); its descriptive panel holds the Mac for about 3 hours once it launches. Stage C needs about two days of
-  build before any job. The two take the Mac in turn: each launch writes a `mac-claim` row in the campaign log, and
-  neither thread starts a Mac job while the other's claim is open. Never stop the other's job.
-- Estimated Stage C cost on the Mac: C1 training about 1.5-1.8 h (more for AO2 lanes), C1 evaluation about 1.1-1.9 h per
+- Other experiments share the Mac (Rounds 29-31 are done; Round 32 is a facts pass on spent deals, 24 Nov). Stage C
+  needs about two days of build before any job. Threads take the Mac in turn: each launch writes a `mac-claim` row in
+  the campaign log, and no thread starts a Mac job while another's claim is open. Never stop another thread's job.
+- Estimated Stage C cost on the Mac: C1 training about 1.5-1.8 h (AO1 costs about 1 ms a call, measured again at the smoke), C1 evaluation about 1.1-1.9 h per
   1,000 games per copy, more if section 5.3 adds deals.
 
 ## 8. Deals
@@ -224,7 +226,12 @@ that shape it:
   copier games) and its deal selection are fixed before any game.
 
 ## 11. Open items
-Owner round 2 is answered (R2-1 A: `REORDER_TRAIN = AO1`; R2-2 A: almost never sells). Council: K; section 5.3's count rule; O's blinds design and the C2 precision freeze; fitting Brainstorm
+Owner round 2 is answered (R2-1 A: `REORDER_TRAIN = AO1`; R2-2 A: almost never sells). Council:
+- **AO1-carry** (new with R2-1): the bank's 1,336 labels, the 492 probe labels, the 116 probe paths and Stage B's
+  "C1: value confirmed" route were all made under AO2, while Stage C trains and evaluates under AO1. Are the labels
+  still valid buy targets under AO1 (does the bought copier have a live target under AO1 on the label's board)? Does
+  the plan need a label and probe re-check under AO1 as a post-freeze gate before training, and what fails it?
+- K; section 5.3's count rule; O's blinds design and the C2 precision freeze; fitting Brainstorm
 rows; seeds; the identity route of section 6; the AO2-vs-AO test design.
 
 ## 12. Differences from plan v4.1
@@ -232,6 +239,7 @@ rows; seeds; the identity route of section 6; the AO2-vs-AO test design.
   only on OT's lines.
 - The reorder in training runs from Ante 1 (owner). With `REORDER_TRAIN = AO1` (owner, R2-1), training and evaluation use AO1, not
   AO2 as Stage B's O2 record says; the teacher's labels and probe states were made in AO2 games, and the C2 parent rule
-  and screens would be re-based on AO1.
+  and screens are re-based on AO1. Whether the AO2-made labels, probe states and Stage B's "value confirmed" route
+  carry over to AO1, and what check proves it, is council item AO1-carry (section 11).
 - AO2 enters no baseline until its own test passes (section 10).
 - Training is on the Mac only, after a native module build (none exists today).
