@@ -740,10 +740,12 @@ def check_manifest(doc: dict, agents: list[str], arms: list[str], model_sha: dic
 # ------------------------------------------------------------------------------------------------ validity
 #: the per-game streams of an AO1C cell whose rows must each belong to a game of the cell
 VALIDITY_STREAMS = ("game_end", "blinds", "hands", "events", "hand_events", "ao_log", *COLUMNS)
+#: the same for an AO1SC (parent scan) cell: no Blueprint recorder, Stage B's exit rows
+SCAN_STREAMS = ("game_end", "blinds", "hands", "events", "hand_events", "ao_log", "s26_exits")
 WIN_BLINDS = 24
 
 
-def validity(r: dict) -> list[str]:
+def validity(r: dict, scan: bool = False) -> list[str]:
     """Plan section 7 and minimum_tests item 4 on one AO1C cell's games (a results.json job; Sol code review r2 new
     finding 1): one row per game, and per game one end (`game_end`) whose outcome is won or lost and agrees with the
     row's `won`; no masked action taken, no dead end, no truncation; the blinds reconciled (the beaten-blind rows, the
@@ -752,7 +754,10 @@ def validity(r: dict) -> list[str]:
     game of the cell. Sol code review r3 finding 3: every stream of VALIDITY_STREAMS is present, and the row's gate
     counts agree with the game's stream rows (AO's firings, changing firings and swaps with its `ao_log`; the Blueprint
     acquisitions, sales, entries, live entries and opportunity with `c_acq`, `c_sales`, `c_entries`, `c_opp`).
-    Identity, model and deal membership are stage_c_verify's. Returns the problems (empty: valid)."""
+    Identity, model and deal membership are stage_c_verify's. With `scan` (an AO1SC cell, the parent scans; Sol code
+    review r3 finding 6) the same checks on SCAN_STREAMS, without the recorder's clock and Blueprint counts. Returns the
+    problems (empty: valid)."""
+    streams = SCAN_STREAMS if scan else VALIDITY_STREAMS
     rows: dict[int, dict] = {}
     twice = []
     for x in r["rows"]:
@@ -811,25 +816,40 @@ def validity(r: dict) -> list[str]:
         and not any(e["outcome"] == "dead_end" for e in ends.get(d, [])),
         "no truncation": lambda d, x: not any(e["outcome"] == "truncated" for e in ends.get(d, [])),
         "blinds reconciled (beaten-blind rows = blinds = c_blinds_end <= 24; a win at 24)":
-            lambda d, x: beaten.get(d, 0) == int(x["blinds"]) == int(x.get("c_blinds_end", -1)) <= WIN_BLINDS
-            and (not x["won"] or int(x["blinds"]) == WIN_BLINDS),
+            lambda d, x: beaten.get(d, 0) == int(x["blinds"]) == int(x["blinds"] if scan else x.get("c_blinds_end", -1))
+            <= WIN_BLINDS and (not x["won"] or int(x["blinds"]) == WIN_BLINDS),
         "steps reconciled (steps = engine_steps = agent_steps + rule_swaps = the game end's steps)": steps_ok,
         "AO reconciled (ao_log rows = ao_firings, changed rows = ao_changing_firings, their swaps = ao_swaps = "
         "rule_swaps)": ao_ok,
         "Blueprint gate counts reconciled with the recorder streams (c_bp_acquired, c_bp_sold, c_bp_entries, "
         "c_bp_live_entries, c_opportunity and its fate)": blueprint_ok,
     }
-    gone = [k for k in VALIDITY_STREAMS if k not in r]
+    if scan:
+        tests = {k: v for k, v in tests.items() if not k.startswith("Blueprint")}
+    gone = [k for k in streams if k not in r]
     out = [f"streams missing from the cell: {gone}"] if gone else []
     out += [f"deals played twice: {sorted(set(twice))[:5]}"] if twice else []
     for what, ok in tests.items():
         bad = [d for d, x in sorted(rows.items()) if not ok(d, x)]
         if bad:
             out.append(f"{what}: fails on {len(bad)} games {bad[:5]}")
-    stray = sorted({(k, int(e["seed"])) for k in VALIDITY_STREAMS for e in r.get(k, []) if int(e["seed"]) not in rows})
+    stray = sorted({(k, int(e["seed"])) for k in streams for e in r.get(k, []) if int(e["seed"]) not in rows})
     if stray:
         out.append(f"stream rows of games outside the cell: {stray[:5]}")
     return out
+
+
+# ------------------------------------------------------------------------------------------------ recording destinations
+#: Sol code review r3 finding 6: each sample is recorded in its own folder, `reevaluate.data_dir()/shop26c/<sample>`
+#: (shop_baseline/ and the summary CSVs inside it), keyed on (stage, arm), so no export can replace another sample's
+#: folder or summary rows: the C1 fixed blocks, the probe-block screen, the AO1 probe-block parent scan, the C2 parent
+#: scan, C2-O, the conditional C2, and the fixture route (stand-ins and smokes, diagnostic only). Every sample but the
+#: fixture is counted: its cells pass `validity` before anything is written.
+SAMPLES = {("C1", "AO1C"): "C1", ("probe", "AO1C"): "probe_screen", ("probe", "AO1SC"): "probe_scan",
+           ("C2scan", "AO1SC"): "c2_scan", ("C2O", "AO1C"): "C2O", ("C2", "AO1C"): "C2",
+           ("fixture", "AO1C"): "fixture", ("fixture", "AO1SC"): "fixture"}
+DIAGNOSTIC_SAMPLES = ("fixture",)
+RECORD_FOLDER = "shop26c"
 
 
 # ------------------------------------------------------------------------------------------------ the two machines

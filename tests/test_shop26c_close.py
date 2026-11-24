@@ -338,15 +338,15 @@ def test_a_split_cell_is_exported_once_with_both_blocks(tmp_path, monkeypatch, r
     for extra in ((), ("--overwrite",)):
         _record(monkeypatch, agents, receipt, sha, *extra)
         for a in agents:
-            folder = data / "shop_baseline" / f"{a}+shopAO1C"
+            folder = data / "shop26c/C1/shop_baseline" / f"{a}+shopAO1C"
             assert sorted(int(x["seed"]) for x in _rows(folder / "runs.csv")) == B1 + B2
             assert {int(x["seed"]) for x in _rows(folder / "game_end.csv")} == set(B1 + B2)
             assert {int(x["seed"]) for x in _rows(folder / "blinds.csv")} == set(B1 + B2)
             assert {int(x["seed"]) for x in _rows(folder / "ao_firings.csv")} == set(B1 + B2)
             assert (folder / "c_opp.csv").exists()
-            assert sorted(int(x["seed"]) for x in _rows(data / "per_seed.csv") if x["agent"] == f"{a}+shopAO1C") \
+            assert sorted(int(x["seed"]) for x in _rows(data / "shop26c/C1/per_seed.csv") if x["agent"] == f"{a}+shopAO1C") \
                 == B1 + B2
-            (s,) = [x for x in _rows(data / "eval_summary.csv") if x["agent"] == f"{a}+shopAO1C"]
+            (s,) = [x for x in _rows(data / "shop26c/C1/eval_summary.csv") if x["agent"] == f"{a}+shopAO1C"]
             assert int(s["n_seeds"]) == 10
     with pytest.raises(SystemExit, match="refusing to overwrite"):           # without --overwrite: never replaced
         _record(monkeypatch, agents, receipt, sha)
@@ -367,7 +367,7 @@ def test_a_cell_off_its_validated_union_is_not_exported(tmp_path, monkeypatch, r
         _record(monkeypatch, COPIES[:2], receipt, sha)
     assert not data.exists()
     _record(monkeypatch, COPIES[1:3], receipt, sha)                          # the complete, valid cells still export
-    assert (data / "shop_baseline" / f"{COPIES[1]}+shopAO1C" / "runs.csv").exists()
+    assert (data / "shop26c/C1/shop_baseline" / f"{COPIES[1]}+shopAO1C" / "runs.csv").exists()
 
 
 def test_the_record_route_refuses_a_changed_shard_or_a_wrong_receipt(tmp_path, monkeypatch, real):
@@ -434,10 +434,11 @@ def _exports(data: Path, agent: str, arm: str) -> dict[str, list[int]]:
             for p in sorted(data.rglob(f"{agent}+shop{arm}"))}
 
 
-def test_sol_r3_f6_a_screen_export_never_replaces_the_c1_export(tmp_path, monkeypatch, real):
+@pytest.mark.parametrize("extra", [("--overwrite",), ()])
+def test_sol_r3_f6_a_screen_export_never_replaces_the_c1_export(tmp_path, monkeypatch, real, extra):
     """Sol code review r3 finding 6, its collision: the C1 copy's validated two-block export, then its sparse
-    probe-block screen through the non-C1 `--record-from`, without and with --overwrite. The screen went to the same
-    folder and summary key (refused, then replacing the C1 export). Each sample now has its own destination; the C1
+    probe-block screen through the non-C1 `--record-from`, with and without --overwrite. The screen went to the same
+    folder and summary key (replacing the C1 export, or refused). Each sample now has its own destination; the C1
     export keeps both blocks and its summary row."""
     import reevaluate
     data = tmp_path / "data"
@@ -445,13 +446,12 @@ def test_sol_r3_f6_a_screen_export_never_replaces_the_c1_export(tmp_path, monkey
     a = COPIES[0]
     receipt, sha = _closed(tmp_path, monkeypatch, [doc(real, {c: B1 + B2 for c in COPIES})])
     _record(monkeypatch, [a], receipt, sha)
-    for extra in (("--overwrite",), ()):
-        _record_from(tmp_path, monkeypatch, "probe", [job(real, a, SCREEN)], *extra)
-        ex = _exports(data, a, "AO1C")
-        assert sorted(ex.values()) == [SCREEN, B1 + B2], ex                    # two samples, two folders
-        c1 = next(k for k, v in ex.items() if v == B1 + B2)
-        summary = [x for x in _rows(data / Path(c1).parent.parent / "eval_summary.csv") if x["agent"] == f"{a}+shopAO1C"]
-        assert [int(x["n_seeds"]) for x in summary] == [10]                   # the C1 summary key keeps its row
+    _record_from(tmp_path, monkeypatch, "probe", [job(real, a, SCREEN)], *extra)
+    ex = _exports(data, a, "AO1C")
+    assert sorted(ex.values()) == [SCREEN, B1 + B2], ex                        # two samples, two folders
+    c1 = next(k for k, v in ex.items() if v == B1 + B2)
+    summary = [x for x in _rows(data / Path(c1).parent.parent / "eval_summary.csv") if x["agent"] == f"{a}+shopAO1C"]
+    assert [int(x["n_seeds"]) for x in summary] == [10]                       # the C1 summary key keeps its row
 
 
 @pytest.mark.parametrize("first,second,arm", [("probe", "C2scan", "AO1SC"), ("C2O", "C2", "AO1C")])
