@@ -44,3 +44,31 @@ Probe saved as `facts/cr_sol2_probe.py` (it needs the fix A smoke output, which 
    a review passes on AGREE, at most 3 rounds, then the owner). If r3 is FIX:
    - The coordinator applies each required change whose acceptance is a named probe. The probe becomes a test.
    - Anything that needs judgment goes to Agam with options and a recommendation.
+
+## Round 3 (24 Nov 2026): FIX on all three stages
+
+Code review r3 (`advisor/round32_code_review_sol_r3.md`) returned FIX for identity, capture and gates: 11 blocking
+items, no amendment needed. Briefing properties closed B6, the capture mask reads and A2 items 3-5. B1-B5 stayed
+open on new members of the same families:
+- certification accepting synthetic archive-free lines and a stale or wrong-mode stop;
+- open key sets under `ability.extra` and editions;
+- orphan artifact records;
+- coverage evidence that is path-dependent;
+- broken-pipe and settlement lifecycles;
+- deadline grace and aggregate disk.
+
+**Cause.** The fixer wrote its own acceptance tests, so each test covered the cases the fixer thought of. Four
+readers derive a run's state from ledger rows separately: certification, the snapshot, the prefix reader and the
+driver.
+
+**What follows, as pre-declared: no round 4.**
+1. A child that fixes nothing turns Sol r3's probe scripts (`facts/cr_sol3/`) into the 11 named tests, shows them
+   red at add9def31, and commits them first.
+2. The fix child may not edit those assertions. It writes one checker function that returns the latest attempt's
+   disposition with its host and charge evidence, and every reader calls it.
+3. Acceptance is the named tests green plus Sol r3's probe scripts rerun unchanged.
+
+Both children work in the existing `round32-r3` worktree, one after the other, so no new 4 GB copy is made. On
+24 Nov the owner's clean-up thread removed the finished Round 32 worktrees: the build, fix A, fix B and
+round32-fixes. Their branches are on origin. The surviving smoke captures were copied, with sha256, to
+`~/personal_projects/balatro_rl/runs/round32_phase1/saved_smokes/`.
