@@ -69,13 +69,15 @@ def tracked_plain(root: Path) -> dict[str, str]:
 def read_inventory(path: Path = INVENTORY) -> tuple[str, list[dict]]:
     lines = gzip.decompress(path.read_bytes()).decode().splitlines()
     base = lines[0].removeprefix("# base ")
-    assert lines[1].split("\t") == list(COLUMNS), f"{path}: bad header"
+    if lines[1].split("\t") != list(COLUMNS):
+        raise ValueError(f"{path}: bad header")
     return base, [dict(zip(COLUMNS, x.split("\t"))) for x in lines[2:]]
 
 
 def cmd_inventory(root: Path, inv: Path) -> int:
     if inv.exists():
-        print(f"{inv} exists; convert resumes from it (remove it only after a full rollback)")
+        print(f"{inv} exists; convert resumes from it (remove it only after a full rollback). A later pass writes its "
+              f"own inventory: --inventory notes/decisions/<experiment>/csv_gz_inventory.tsv.gz")
         return 1
     rows, bad = [], []
     for rel, blob in sorted(tracked_plain(root).items()):
@@ -193,7 +195,9 @@ def cmd_rollback(root: Path, inv: Path) -> int:
             if not p.exists():
                 p.write_bytes(gzip.decompress(gz.read_bytes()))
             gz.unlink()
-    print(f"rolled back {len(plan)} files; the inventory {inv} can now be removed")
+    paths = [str(x.relative_to(root)) for pair in plan for x in pair]
+    git("reset", "-q", "--pathspec-from-file=-", root=root, stdin="\n".join(paths))   # unstage a `convert --git`
+    print(f"rolled back {len(plan)} files (working tree and index); the inventory {inv} can now be removed")
     return 0
 
 
@@ -230,12 +234,13 @@ def _literal_lines(path: Path, text: str) -> set[int]:
     return out
 
 
-GUARD_FILES = ("scripts/raw_files.py", "scripts/gzip_data_csv.py", "tests/test_data_csv_gz.py")
+GUARD_FILES = ("scripts/raw_files.py", "scripts/gzip_data_csv.py", "tests/test_data_csv_gz.py",
+               "notes/decisions/data_csv_gz/trial/")      # the guard itself and its trial tooling
 
 
 def scan_files(root: Path) -> list[str]:
     tracked = git("ls-files", "scripts", "tests", "notes", "logs", root=root).split()
-    return [f for f in tracked if f.endswith(SCAN_SUFFIXES) and f not in GUARD_FILES]
+    return [f for f in tracked if f.endswith(SCAN_SUFFIXES) and not f.startswith(GUARD_FILES)]
 
 
 def frozen(root: Path) -> dict[str, str]:

@@ -25,11 +25,12 @@ on `main` while Round 32 runs. The branch carries code, tests and docs only; no 
    `raw_files` (with no bare `exists`/`glob`/`open` beside it) or is in `reader_audit.tsv` with its disposition. A new or
    edited line fails, so a reader merged later (Round 32's included) is caught. `scripts/gzip_data_csv.py audit` prints
    the unaudited lines.
-6. **Frozen scripts.** 31 executables (`frozen.tsv`: 29 under `notes/` and `logs/`, plus `scripts/shop01_lanes.sh` and
-   `shop01b_lanes.sh`, which run `logs/shop01_readouts.py`) reproduce old notes and read plain CSVs. They are pinned
-   by git blob id and not migrated. To rerun one, check out its `last_commit` (or any commit before the conversion
-   commit) in a job copy; some also need retained inputs outside git (Round 28's `data_facts.py` reads `runs/`
-   outputs and named refs). Editing one removes it from the frozen set and puts it under the guard.
+6. **Frozen scripts.** 31 executables (`frozen.tsv`, with a mechanical `outside_inputs` column: 29 under `notes/` and
+   `logs/`, plus `scripts/shop01_lanes.sh` and `shop01b_lanes.sh`, which run `logs/shop01_readouts.py`) reproduce old
+   notes and read plain CSVs. They are pinned by git blob id and not migrated. To rerun one, check out its
+   `last_commit` (or any commit before the conversion commit) in a job copy; some also need retained inputs outside
+   git (Round 28's `data_facts.py` reads `runs/` outputs and named refs). Editing one removes it from the frozen set
+   and puts it under the guard.
 7. **Conversion tool**, `scripts/gzip_data_csv.py`: `inventory` (every tracked plain cell CSV with its HEAD blob id,
    written atomically before any change; refuses a locally modified file or an existing `.csv.gz`), `convert [--git]`
    (verified gzip, then the plain file is removed; `--git` stages exactly those pairs; a rerun resumes), `verify`
@@ -68,7 +69,10 @@ minutes, `verify` 13 seconds. Raw figures: `trial/du.txt`, `gz_sizes.tsv.gz`.
   - Every Linux failure also fails on the Mac at the old commit `3f68a6bff`: none is caused by this change. The full
     suite takes hours on the shared box (9% in 40 minutes), so the 91 files are the ones that can see the change.
 - **Offline readers** before and after conversion (`trial/readers_before_after.sh`, outputs in
-  `trial/readers_before/` and `readers_after/`), byte-identical: `boss_list.py --check` (3,785 boss pairs agree),
+  `trial/readers_before/` and `readers_after/`), byte-identical. Readers that need raw results or models outside git
+  (`shop_offers_check`, `shop06_check`'s exposure line, `shop20_facts records`) are not in this list; they are covered
+  by the guard and by their tests in the 91-file comparison (`panel_compare` also ran on a real gz recording, below).
+  The ones that ran: `boss_list.py --check` (3,785 boss pairs agree),
   `shop16_check.py obelisk`, `shop20_board_facts.py` (1,361-line board table), `round29_check` repo pins (the pinned
   `fill.csv` hashes match through `content_sha256`), and a pass reading every cell CSV (2,752 logical files, same
   paths, row counts and row hashes). The `._*` AppleDouble files are skipped by design; a raw `glob("*.csv")` also
@@ -85,45 +89,69 @@ minutes, `verify` 13 seconds. Raw figures: `trial/du.txt`, `gz_sizes.tsv.gz`.
 
 ## Landing at the start of Round 33
 
-Run from the main checkout (`~/personal_projects/balatro_rl`) on the Linux box, after Round 32 has closed and merged
-its own close-out head into `main` and `jackdaw-rust-upgrade`. Times below are SGT.
+Do it in a worktree of its own (the main checkout stays on `main` and serves `site/`), on the Linux box, after Round 32
+has closed and merged its own close-out head into `main` and `jackdaw-rust-upgrade`. Report times in SGT.
+
+**1. Merge** (in a fresh worktree on a branch from `origin/jackdaw-rust-upgrade`, e.g. `t3/round33-csv-gz`):
 
 ```bash
-cd ~/personal_projects/balatro_rl
 git fetch origin
-git checkout jackdaw-rust-upgrade && git pull --ff-only
-R32=$(git rev-parse HEAD)                         # record this Round 32 close-out SHA in the commit message
+R32=$(git rev-parse origin/jackdaw-rust-upgrade)  # the Round 32 close-out head; goes in the commit message
 git merge --no-ff origin/data-csv-gz              # plain merge; expected conflict at most scripts/rust_shop_panel.py
                                                   # (Round 32 edits route_records/run_job, this branch _write_csv/record)
-PY=~/.cache/jdvenvs/py-rust023/bin/python         # Mac: .venvs/py-rust023/bin/python
-$PY -m pytest -q tests/test_data_csv_gz.py        # the guard: migrate any Round 32 reader it lists, then rerun
-$PY scripts/gzip_data_csv.py audit                # 0 unaudited lines
-$PY scripts/gzip_data_csv.py inventory            # writes notes/decisions/data_csv_gz/inventory.tsv.gz
-du -sm data                                       # before
-$PY scripts/gzip_data_csv.py convert --git        # about 4 minutes; stages exactly the converted pairs
-$PY scripts/gzip_data_csv.py verify               # every file decompresses to its inventoried blob id; then check
-du -sm data                                       # after
+ln -s ~/.cache/jdvenvs .venvs                     # this worktree's Python (Mac: the home's .venvs)
+export PY=.venvs/py-rust023/bin/python T=notes/decisions/data_csv_gz/trial OUT=/tmp/csv_gz_landing
+$PY -m pytest -q tests/test_data_csv_gz.py        # the guard: migrate any Round 32 reader it lists, commit, rerun
 ```
 
-Then, before committing: the 91 test files on the converted tree compared with the same files on the unconverted
-merge (`trial/junit_compare.py`), `trial/readers_before_after.sh` before and after, and `build_results_page.py`
-(`git diff --quiet site/`). The inventory must be committed with the conversion. Then:
+**2. Before the conversion**, on the merged tree (about 45 minutes):
+
+```bash
+$T/readers_before_after.sh $OUT/before
+$PY -m pytest -q -p no:cacheprovider --junitxml=$OUT/before.xml $(cat $T/test_files_91.txt)
+du -sm data
+```
+
+**3. Convert** (about 4 minutes):
+
+```bash
+$PY scripts/gzip_data_csv.py inventory            # writes notes/decisions/data_csv_gz/inventory.tsv.gz
+$PY scripts/gzip_data_csv.py convert --git        # stages exactly the converted pairs
+$PY scripts/gzip_data_csv.py verify               # every file decompresses to its inventoried git blob id; then check
+du -sm data
+```
+
+If `inventory` refuses, nothing was changed: fix what it names (a locally modified CSV, an existing `.csv.gz`) and
+rerun it. If anything after `convert` fails, `$PY scripts/gzip_data_csv.py rollback` restores the plain files and the
+index from the inventory, and refuses if any file no longer matches it.
+
+**4. After the conversion**, the same checks must match:
+
+```bash
+$T/readers_before_after.sh $OUT/after && diff -r $OUT/before $OUT/after          # no output
+$PY -m pytest -q -p no:cacheprovider --junitxml=$OUT/after.xml $(cat $T/test_files_91.txt)
+python3 $T/junit_compare.py $OUT/before.xml $OUT/after.xml                       # changed 0
+$PY scripts/build_results_page.py && git diff --quiet -- site/ && echo page identical
+```
+
+**5. Commit and land** (one conversion commit, on both branches):
 
 ```bash
 git add notes/decisions/data_csv_gz/inventory.tsv.gz
 git commit -m "Convert shop_baseline CSVs to .csv.gz (data_csv_gz), on Round 32 close-out $R32"
-git push origin jackdaw-rust-upgrade
-git checkout main && git pull --ff-only && git merge --no-ff jackdaw-rust-upgrade && git push origin main
+git push origin HEAD:jackdaw-rust-upgrade
+cd ~/personal_projects/balatro_rl                 # main checkout, on main
+git pull --ff-only && git merge --no-ff origin/jackdaw-rust-upgrade && git push origin main
 ```
 
-One conversion commit lands on both branches. On a merge conflict in a data file, or if `inventory` refuses, stop:
-`rollback` restores the plain files from the inventory. Other checkouts shrink when they check out the new head.
-Round 32 recordings made after the merge from an older job copy may still write plain CSVs; `gzip_data_csv.py check`
-(minimum tests item 6, campaign step 7) finds them, and `inventory` / `convert --git` / `verify` converts them.
+Other checkouts shrink when they check out the new head. A recording made after the landing from an older job copy
+may still write plain CSVs; `gzip_data_csv.py check` (minimum tests item 6, campaign step 7) finds them; commit them
+plain, then convert them with `inventory`, `convert --git` and `verify`, each with
+`--inventory notes/decisions/<experiment>/csv_gz_inventory.tsv.gz` (the first inventory stays as the record).
 
-After landing: remove finished worktrees by AGENTS.md "Finished worktrees" (six existed on 24 Nov). The Round 32
-worktrees `round32-r3` and `t3/round32-fix-c` held git-ignored `runs/` files on 24 Nov, which go through retention
-first.
+After landing, remove finished worktrees by AGENTS.md "Finished worktrees", the landing worktree included. On 24 Nov
+the Round 32 worktrees `round32-r3` and `t3/round32-fix-c` held git-ignored `runs/` files, which go through
+retention first.
 
 ## Notes
 

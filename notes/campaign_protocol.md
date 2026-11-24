@@ -76,8 +76,8 @@ README row, failure analysis, next hypothesis); the show-me-your-work audit and 
 `notes/decisions/<experiment>/retention.md` (finals, milestones, raw record, their sha256, where each lives); copy
 what git cannot carry to the other machine over ssh (explicit file list, sha256 checked); move the kept files to
 `archive/<experiment>/`; remove the `jobs/<experiment>/` copies; run `scripts/gzip_data_csv.py check` (a recording
-from an old job copy can still leave plain CSVs in `shop_baseline`; convert them with `gzip_data_csv.py inventory`,
-`convert --git`, `verify`); print `scripts/disk_report.py` into the close-out row. Then remove each finished worktree
+from an old job copy can still leave plain CSVs in `shop_baseline`: commit them plain, then convert them with
+`gzip_data_csv.py inventory|convert --git|verify --inventory notes/decisions/<experiment>/csv_gz_inventory.tsv.gz`); print `scripts/disk_report.py` into the close-out row. Then remove each finished worktree
 of the experiment and delete its local branch, by the checks in AGENTS.md "Finished worktrees"; list each removed
 path and branch in the close-out row. **Done when** all of that is committed and the handoff (step 8) is written.
 

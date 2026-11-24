@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Section 6.2 of plan.md: offline readers on recorded shop_baseline folders, run before and after the trial conversion.
-# Usage: notes/decisions/data_csv_gz/trial/readers_before_after.sh OUTDIR   (from the repository root)
+# Usage: [PY=python] notes/decisions/data_csv_gz/trial/readers_before_after.sh OUTDIR   (from the repository root)
 set -u
 OUT=$1; mkdir -p "$OUT"
-PY=.venvs/py-rust023/bin/python
+PY=${PY:-.venvs/py-rust023/bin/python}
+"$PY" -c "import jackdaw" || { echo "no working Python at PY=$PY" >&2; exit 2; }
 run() { local name=$1; shift; echo "== $name: $*" >&2; "$@" > "$OUT/$name.txt" 2>&1; echo "exit $?" >> "$OUT/$name.txt"; }
 run boss_list   $PY scripts/boss_list.py --deals 966000-966599 --check data/round27_rr78_966000/shop_baseline
 run obelisk     $PY scripts/shop16_check.py obelisk --arms AO LH2AO

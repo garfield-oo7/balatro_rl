@@ -296,3 +296,49 @@ def test_csv_tree_lists_logical_paths_recursively(tmp_path):
     (tmp_path / "a" / "b" / ".hands.csv.gz.tmp").write_bytes(b"x")
     (tmp_path / "a" / "note.json").write_text("{}")
     assert [str(p.relative_to(tmp_path)) for p in rf.csv_tree(tmp_path)] == ["a/b/blinds.csv", "top.csv"]
+
+
+def test_rollback_after_git_convert_restores_the_index(tmp_path):
+    r = _repo(tmp_path)
+    assert _run(r, "inventory") == 0 and _run(r, "convert", "--git") == 0 and _run(r, "rollback") == 0
+    st = subprocess.run(["git", "-C", str(r), "status", "--porcelain"], capture_output=True, text=True).stdout
+    assert st.strip().splitlines() == ["?? notes/"], st                  # only the inventory is left
+
+
+def test_guard_stream_list_covers_every_recorded_stream():
+    src = (gd.ROOT / "scripts" / "rust_shop_panel.py").read_text()
+    written = set(__import__("re").findall(r'"(\w+)\.csv\.gz"', src))
+    assert written and written <= set(gd.STREAMS), written - set(gd.STREAMS)
+
+
+def _synthetic_job(**kw):
+    import rust_shop_panel as panel
+    ident = {"model_sha256": "f" * 64, "engine": {}, "flags": {}}
+    row = {"seed": 796541, "blinds": 3, "ante": 2, "won": False, "steps": 50, "visits": []}
+    return {"agent": "a", "arm": "A", "model": "m.zip", "identity": ident, "rows": [row], "seconds": 1.0,
+            "events": [], "hand_events": [], **{k: [] for k in (*panel.RECORDER_STREAMS, *panel.AF_STREAMS)}, **kw}
+
+
+def test_record_writes_gz_replaces_plain_and_removes_offers_in_both_forms(tmp_path):
+    import rust_shop_panel as panel
+    d = tmp_path / "shop_baseline" / "a+ownshop"
+    d.mkdir(parents=True)
+    _old_write_csv(d / "events.csv", ROWS)                              # an earlier plain recording
+    _old_write_csv(d / "offers.csv", ROWS)
+    panel.record([_synthetic_job(offer_log=True, offers=[])], {}, "t", out=tmp_path, overwrite=True)
+    assert not [p.name for p in d.iterdir() if p.name.endswith(".csv")]
+    assert rf.read_bytes(d / "offers.csv").startswith(b"seed")
+    _old_write_csv(d / "offers.csv", ROWS)                              # a stale plain twin is refused, not mixed
+    with pytest.raises(FileExistsError):
+        panel.record([_synthetic_job(offer_log=True, offers=[])], {}, "t", out=tmp_path, overwrite=True)
+    (d / "offers.csv").unlink()
+    panel.record([_synthetic_job()], {}, "t", out=tmp_path, overwrite=True)
+    assert not rf.exists(d / "offers.csv")
+    (d / "offers.csv").write_text("seed\n")                             # plain only, no offer log: removed too
+    panel.record([_synthetic_job()], {}, "t", out=tmp_path, overwrite=True)
+    assert not rf.exists(d / "offers.csv")
+
+
+def test_allowlist_has_no_stale_rows():
+    stale = set(gd.allowlist()) - set(gd.audit())
+    assert not stale, f"reader_audit.tsv rows whose line no longer exists: {sorted(stale)[:10]}"

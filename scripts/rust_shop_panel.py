@@ -618,14 +618,10 @@ def summarize(res: dict) -> dict:
 
 def _write_csv(path: Path, rows: list[dict], columns: tuple = ()) -> None:
     """Always (re)writes the file: an empty stream gives a header-only file, so no earlier recording's rows survive
-    (Sol r2 finding 4). A `.csv.gz` name writes the same bytes gzipped (raw_files.write_csv_gz; data_csv_gz)."""
-    if str(path).endswith(".csv.gz"):
-        from raw_files import write_csv_gz
-        return write_csv_gz(path, rows, columns)
-    with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(dict.fromkeys([*columns, *(k for r in rows for k in r)])) or ["seed"])
-        w.writeheader()
-        w.writerows(rows)
+    (Sol r2 finding 4). Recorded streams are `<name>.csv.gz` (raw_files.write_csv_gz; data_csv_gz): the bytes the
+    plain writer wrote, gzipped; a plain name is refused."""
+    from raw_files import write_csv_gz
+    write_csv_gz(path, rows, columns)
 
 
 def baseline_folder(out: Path, agent: str, arm: str, ownshop: str = "+ownshop") -> Path:
