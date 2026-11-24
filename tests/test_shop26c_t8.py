@@ -5,7 +5,7 @@ byte-identical firings, game traces and panel identities. The golden file was wr
 Identities: every arm of the golden. An `s26` arm's identity also pins the code sha256s of the files a Stage B game
 runs (`shop26_stage_b.CODE_FILES`), which Stage C edits by design, so that one block is left out of the comparison;
 so is `obs.v2_digest`, which hashes `native/crates/balatro_native/src/*.rs` (changed by Stage C's scripted step).
-The `engine` block (the installed jackdaw wheel, which differs between the Linux box and the Mac) is left out too.
+The `engine` block (the installed jackdaw wheel) and `s26.deps` (Python and torch builds) differ between the Linux box and the Mac, so they are left out too.
 The identity hashes were rewritten with these blocks left out, computed on a checkout of 948b553ba.
 Games: fixture deals 989000-989099 (the Stage C fixture block). Deal 989000 holds an Ante 2 exit with several jokers
 that AO1 would reorder (the test fails if a legacy arm fired there)."""
@@ -42,7 +42,7 @@ def identities() -> dict[str, str]:
             out[arm] = f"error {type(e).__name__}"
             continue
         if "s26" in ident:
-            ident["s26"] = {k: v for k, v in ident["s26"].items() if k != "code"}
+            ident["s26"] = {k: v for k, v in ident["s26"].items() if k not in ("code", "deps")}   # deps: per machine
         if "v2_digest" in (ident.get("obs") or {}):   # hashes native/*.rs, which Stage C's step_one_scripted changes
             ident["obs"] = {k: v for k, v in ident["obs"].items() if k != "v2_digest"}
         ident.pop("engine", None)                     # the jackdaw wheel: per machine (Linux / macOS), pinned elsewhere
