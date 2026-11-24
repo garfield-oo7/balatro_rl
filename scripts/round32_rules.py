@@ -536,10 +536,11 @@ class Walk:
 
     @property
     def first_rows(self) -> list[int]:
-        """Every row that could be the first actionable decision: a candidate row no later than the latest possible
-        row of the earliest-ending certain candidate."""
-        stop = min((max(c.rows) for c in self.candidates if c.certain), default=None)
-        return sorted({r for c in self.candidates for r in c.rows if stop is None or r <= stop})
+        """Every row that could be the first actionable decision (code review r2 B6). A decision selects at most one
+        offer, so each row serves at most one candidate. Row x is feasible when some candidate c lists x and every
+        other certain candidate whose head lies before x can claim its own later row (a bipartite matching over the
+        rows after x, x excluded). A non-certain candidate may not exist (an unknown fate or no certain selection)."""
+        return sorted({x for c in self.candidates for x in c.rows if _feasible_first(self.candidates, c, x)})
 
     @property
     def anchors(self) -> set[int]:
@@ -566,6 +567,24 @@ class Walk:
     def possible(self) -> list[int]:
         """Rows that may be qualifying points, other than `certain`."""
         return sorted({r for c in self.candidates for r in c.rows} - set(self.certain))
+
+
+def _feasible_first(cands: list[Candidate], c: Candidate, x: int) -> bool:
+    """Whether row x can be the first point with x serving candidate c: every other certain candidate whose head
+    (its certain selection) lies before x claims a distinct row after x (Kuhn's augmenting paths)."""
+    need = [d for d in cands if d is not c and d.certain and d.rows[0] < x]
+    claim: dict[int, int] = {}                         # row -> index into need
+
+    def augment(i: int, seen: set[int]) -> bool:
+        for y in need[i].rows:
+            if y <= x or y in seen:
+                continue
+            seen.add(y)
+            if y not in claim or augment(claim[y], seen):
+                claim[y] = i
+                return True
+        return False
+    return all(augment(i, set()) for i in range(len(need)))
 
 
 def k13_exit_free(rows: list[dict]) -> dict[Any, bool]:
@@ -777,24 +796,36 @@ def unit(rule: str, window: str, game: dict | None, label: dict, key: tuple[int,
     term = terminal_cell(label)
     if game is None:
         F, exists, n_cert, n_cand, first, possible = set(range(lo_w, min(hi_w, term) + 1)), False, 0, 1, None, []
+        settled = not F
     else:
         w = walk(rule, window, game)
         F, exists = w.anchors, w.exists
         n_cert, n_cand = sum(c.certain for c in w.candidates), len(w.candidates)
         first = None if w.first is None else w.keys[w.first]
         possible = [w.keys[r] for r in w.first_rows]
+        # settled: no point can exist, or one certainly exists at one row keyed to one cell
+        settled = not w.candidates or (first is not None and len(F) == 1)
     loss, won = loss_cell(label), str(label.get("won")) == "1"
     reach = [f <= loss <= horizon(f)[1] for f in F] if loss is not None else []
     out_h = [horizon(f)[1] < A8_BOSS for f in F]
     return {"key": key, "copy": key[0], "deal": key[1], "blocked": game is None, "loss": loss, "won": won,
-            "anchors": sorted(F), "exists": exists, "first": first, "possible_first": possible,
+            "anchors": sorted(F), "exists": exists, "first": first, "possible_first": possible, "settled": settled,
             "appear": {"lower": exists, "upper": bool(F)},
             "horizon": {"lower": exists and bool(reach) and all(reach), "upper": any(reach)},
             "all": {"lower": exists and loss is not None and bool(F) and max(F) <= loss,
                     "upper": loss is not None and bool(F) and min(F) <= loss},
-            "recur": {"certain": n_cert >= 2, "possible": n_cand >= 2 or (game is None and bool(F))},
-            "winner": {"certain": won and exists, "possible": won and bool(F)},
+            # distinct certain candidates are distinct points (a row selects one offer); the possible count is an upper
+            # bound, since offers competing for one unresolved row are counted once each
+            "recur": {"lower": n_cert >= 2, "upper": n_cand >= 2 or (game is None and bool(F))},
+            "winner": {"lower": won and exists, "upper": won and bool(F)},
             "w1": {"lower": won and exists and bool(F) and all(out_h), "upper": won and any(out_h)}}
+
+
+# The quantities a unit carries as (lower, upper) bits, and which games each applies to (unknown weight is published
+# per quantity, code review r2 B6): exposure and recurrence for every game, the loss ceilings for lost games, the
+# winner ledger and W_1 for won games.
+QUANTITIES = {"appear": lambda u: True, "recur": lambda u: True, "horizon": lambda u: u["loss"] is not None,
+              "all": lambda u: u["loss"] is not None, "winner": lambda u: u["won"], "w1": lambda u: u["won"]}
 
 
 def aggregate(rule: str, window: str, units: list[dict], weights: dict, conv: dict) -> dict:
@@ -808,10 +839,11 @@ def aggregate(rule: str, window: str, units: list[dict], weights: dict, conv: di
     deals = {b: set() for b in B}
     per_copy: dict[int, dict] = {}
     cells: dict[str, dict] = {}
-    recur = {"certain": 0, "possible": 0}
+    recur = {"certain": 0, "possible_upper_bound": 0}
     winners = {"certain": [], "possible": []}
     w1 = dict.fromkeys(B, 0.0)
-    blocked = unknown = 0.0
+    blocked = 0.0
+    unknown = {q: {"bounds_differ": 0.0, "unresolved_agree": 0.0} for q in QUANTITIES}
     games = []
     for u in units:
         wt = float(weights.get(u["key"], 0.0))
@@ -819,6 +851,14 @@ def aggregate(rule: str, window: str, units: list[dict], weights: dict, conv: di
             continue
         if u["blocked"]:
             blocked += wt
+        else:
+            for q, applies in QUANTITIES.items():
+                if not applies(u):
+                    continue
+                if u[q]["lower"] != u[q]["upper"]:
+                    unknown[q]["bounds_differ"] += wt
+                elif not u["settled"]:
+                    unknown[q]["unresolved_agree"] += wt
         pc = per_copy.setdefault(u["copy"], {"games": 0, "lower": 0, "upper": 0})
         pc["games"] += 1
         for b in B:
@@ -826,11 +866,12 @@ def aggregate(rule: str, window: str, units: list[dict], weights: dict, conv: di
                 copies[b].add(u["copy"])
                 deals[b].add(u["deal"])
                 pc[b] += 1
-        recur["certain"] += u["recur"]["certain"]
-        recur["possible"] += u["recur"]["possible"]
-        for s in ("certain", "possible"):
-            if u["winner"][s] and (s == "certain" or not u["winner"]["certain"]):
-                winners[s].append(list(u["key"]))
+        recur["certain"] += u["recur"]["lower"]
+        recur["possible_upper_bound"] += u["recur"]["upper"]
+        if u["winner"]["lower"]:
+            winners["certain"].append(list(u["key"]))
+        elif u["winner"]["upper"]:
+            winners["possible"].append(list(u["key"]))
         for b in B:
             w1[b] += 100.0 * wt / WORLD_GAMES * u["w1"][b]
         if u["anchors"]:
@@ -844,8 +885,6 @@ def aggregate(rule: str, window: str, units: list[dict], weights: dict, conv: di
             c_all[b] += f * u["all"][b]
             if u["horizon"][b]:
                 cells.setdefault(cell, dict.fromkeys(B, 0.0))[b] += wt
-        if not u["blocked"] and u["horizon"]["upper"] and not u["horizon"]["lower"]:
-            unknown += wt
     return {"rule": rule, "window": window, "copies": {b: sorted(v) for b, v in copies.items()},
             "deals": {b: len(v) for b, v in deals.items()}, "per_copy": dict(sorted(per_copy.items())),
             "emax_horizon": c_h, "emax_all": c_all, "cells": dict(sorted(cells.items(), key=lambda x: cell_index(x[0]))),

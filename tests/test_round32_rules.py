@@ -625,7 +625,7 @@ def test_unknown_next_blind_is_bounded_by_the_terminal_cell_not_dropped():
          "records": {"decisions": [r], "offers": []}, "states": {}}
     st = R.exposure("K2", "late", [g], {(1, 1): 1}, conv_all())
     assert st["emax_horizon"]["lower"] == 0 and st["emax_horizon"]["upper"] > 0
-    assert st["emax_all"]["upper"] > 0 and st["unknown_weight"] == 1
+    assert st["emax_all"]["upper"] > 0 and st["unknown_weight"]["horizon"]["bounds_differ"] == 1
     early = {"copy": 1, "deal": 2, "label": {"won": "0", "end_cell": "A2_Big"},
              "records": {"decisions": [dict(r, row=0)], "offers": []}, "states": {}}
     assert R.walk("K2", "late", early).anchors == set()               # it never reached the late window
@@ -667,7 +667,7 @@ def test_alternatives_for_one_offer_are_not_recurrence_and_duplicates_coalesce()
                                                              if k != "8"}}            # legality unknown
     g = game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}])
     st = R.exposure("K1", "mid", [g], {(1, 980001): 1}, conv_all())
-    assert st["recurrence"] == {"certain": 0, "possible": 0}
+    assert st["recurrence"] == {"certain": 0, "possible_upper_bound": 0}
     w = R.walk("K1", "mid", g)
     assert [c.rows for c in w.candidates] == [(0, 1, 2)] and w.exists
     res = {"type": 6, "rule": "", "entity_sid": None, "card_sids": None}
@@ -834,3 +834,102 @@ def test_next_blind_prefers_the_checked_next_cell():
     """Fix A's `next_cell` (checked by the `values` coverage field) keys a row's next blind when present."""
     assert R.next_blind(row(blinds_beaten=12, ante=5, next_cell="A5_Big")) == 13
     assert R.next_blind(row(blinds_beaten=12, ante=5)) == 12
+
+
+# ------------------------------------------------------------------------------------------------ fix D: B6 feasibility
+def test_r2_probe_one_unresolved_row_cannot_supersede_two_certain_selections():
+    """Code review r2 B6 (facts/cr_sol2_probe.py, verbatim): offers A and B are certainly selected at rows 1 and 2, C
+    at row 3, and row 4 could select A or B but not both. Row 3 can never be the first point."""
+    w = R.Walk((9, 17), [R.Candidate((1, 4), True, 10), R.Candidate((2, 4), True, 20),
+                         R.Candidate((3,), True, 30)], {i: (i + 9, i + 9) for i in range(1, 5)})
+    assert w.first_rows == [1, 2]
+    assert w.anchors == {10, 11}
+
+
+def _brute_first(cands) -> set[int]:
+    """The definition, by enumeration: every row serves at most one candidate it lists (beyond a certain candidate's
+    head, which is its own); a certain candidate exists, any other may not; a candidate's point is the last row it
+    is served; the first point is the earliest existing point."""
+    import itertools as it
+    rows = sorted({r for c in cands for r in c.rows})
+    owners = {r: [i for i, c in enumerate(cands) if r in c.rows] for r in rows}
+    out = set()
+    for assign in it.product(*[[None, *owners[r]] for r in rows]):
+        served = {i: [r for r, o in zip(rows, assign) if o == i] for i in range(len(cands))}
+        for exist in it.product(*[[True] if c.certain else [False, True] for c in cands]):
+            pts = []
+            ok = True
+            for i, c in enumerate(cands):
+                if not exist[i]:
+                    continue
+                s = served[i]
+                if c.certain and c.rows[0] not in s:
+                    ok = False                       # a certain head is always its own candidate's selection
+                    break
+                if not s:
+                    ok = False if c.certain else ok
+                    continue
+                pts.append(max(s))
+            if ok and pts:
+                out.add(min(pts))
+    return out
+
+
+def test_first_rows_equal_the_enumerated_definition_on_random_walks():
+    """Property (r2 B6): the feasible first rows equal the brute-force enumeration of every exclusive assignment."""
+    import random
+    rng = random.Random(32)
+    for _ in range(600):
+        n_rows = rng.randint(1, 7)
+        n = rng.randint(1, 4)
+        specs = [(rng.random() < 0.6, rng.randrange(n_rows)) for _ in range(n)]
+        heads = {h for certain, h in specs if certain}
+        if len(heads) < sum(c for c, _ in specs):
+            continue                                     # two certain selections never share a row
+        cands = []
+        for o, (certain, h) in enumerate(specs):
+            # a certain head selects exactly its own offer, so it is never another candidate's row
+            tail = [r for r in range(h + 1, n_rows) if r not in heads and rng.random() < 0.5]
+            rows = (h, *tail) if certain else tuple(sorted({r for r in (h, *tail) if r not in heads}))
+            if rows:
+                cands.append(R.Candidate(rows, certain, o))
+        if not cands:
+            continue
+        w = R.Walk((0, 23), cands, {r: (r, r) for r in range(n_rows)})
+        assert set(w.first_rows) == _brute_first(cands), cands
+
+
+def test_recurrence_counts_distinct_certain_candidates_and_labels_the_upper_bound():
+    """r2 B6: two certain offers are two points even while their rows are unresolved; the possible count is an
+    upper bound and says so."""
+    a, b = offer("shop_jokers", 0, "c_mercury", "Planet", 3), offer("shop_jokers", 1, "c_mercury", "Planet", 3)
+    rows = [row(row=0, step=10, blinds_beaten=12, ante=5, shelf=[a]), row(row=1, step=11, blinds_beaten=12, ante=5, shelf=[b]),
+            row(row=2, step=12, blinds_beaten=12, ante=5, shelf=[a, b])]
+    g = game(rows, [{"sort_id": a["sort_id"], "fate": "left_at_exit"}, {"sort_id": b["sort_id"], "fate": "left_at_exit"}])
+    del g["states"][2]                                   # row 2 could select a or b (one of them)
+    st = R.exposure("K1", "mid", [g], {(1, 980001): 1}, conv_all())
+    assert st["recurrence"] == {"certain": 1, "possible_upper_bound": 1}
+    w = R.walk("K1", "mid", g)
+    assert [c.rows for c in w.candidates] == [(0, 2), (1, 2)] and w.first_rows == [0, 1]
+
+
+def test_unknown_weight_per_quantity_includes_unresolved_points_whose_bounds_agree():
+    """r2 B6: unknown weight is published for each quantity. An uncertain winner is unknown for the winner ledger; a
+    loss reached from every possible anchor is unknown for the horizon bound when the first point is unresolved, even
+    though the bound itself agrees."""
+    pl = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    win = game(k1_rows(1, pl, start_blind=15), [{"sort_id": pl["sort_id"], "fate": "unknown"}],
+               end_cell="A8_Boss", won="1", deal=2)
+    st = R.exposure("K1", "mid", [win], {(1, 2): 1.0}, conv_all())
+    assert st["winners"] == {"certain": [], "possible": [[1, 2]]}
+    assert st["unknown_weight"]["winner"] == {"bounds_differ": 1.0, "unresolved_agree": 0.0}
+    rows = k1_rows(2, pl, start_blind=15)                                  # A6 Small; the loss is A6 Big
+    rows[1]["targeting"] = {**rows[1]["targeting"], "entity_masks": {k: v for k, v in
+                                                                     rows[1]["targeting"]["entity_masks"].items() if k != "8"}}
+    g = game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}], end_cell="A6_Big", deal=3)
+    w = R.walk("K1", "mid", g)
+    assert w.first_rows == [0, 1] and w.first is None and w.exists
+    st = R.exposure("K1", "mid", [g], {(1, 3): 2.0}, conv_all())
+    assert st["emax_horizon"]["lower"] == st["emax_horizon"]["upper"] > 0
+    assert st["unknown_weight"]["horizon"] == {"bounds_differ": 0.0, "unresolved_agree": 2.0}
+    assert st["unknown_weight"]["winner"] == {"bounds_differ": 0.0, "unresolved_agree": 0.0}  # not a winner
