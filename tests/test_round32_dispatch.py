@@ -574,3 +574,9 @@ def test_launch_refuses_a_preset_admission(monkeypatch):
     monkeypatch.delenv(rss.ROUND31_ADMISSION_ENV)
     monkeypatch.delenv(rss.ROUND32_ADMISSION_ENV, raising=False)
     assert D.preset_env_failures() == []
+
+
+def test_stored_paths_are_home_relative_so_a_copied_certification_is_found():
+    p = Path.home() / "personal_projects" / "balatro_rl" / "jobs" / "x" / "identity"
+    assert D.portable(p) == "~/personal_projects/balatro_rl/jobs/x/identity" and D.local(D.portable(p)) == p.resolve()
+    assert D.portable("/opt/elsewhere") == "/opt/elsewhere"

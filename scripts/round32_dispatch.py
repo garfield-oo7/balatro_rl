@@ -114,6 +114,21 @@ class Job:
         return "" if self.cell in ("block", *PRODUCTION_CELLS) else self.cell
 
 
+def portable(p) -> str:
+    """A path as the ledgers and receipts store it: home-relative (`~/...`) when under the home directory, so a Linux
+    certification copied to the same place under the Mac's home is found there (rsync; AGENTS.md)."""
+    p = Path(p).expanduser().resolve()
+    try:
+        return "~/" + str(p.relative_to(Path.home().resolve()))
+    except ValueError:
+        return str(p)
+
+
+def local(s) -> Path:
+    """A stored path on this machine (the inverse of `portable`)."""
+    return Path(str(s)).expanduser().resolve()
+
+
 def finite_positive(x) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and x > 0
 
@@ -360,7 +375,7 @@ def host_outputs(path: Path, host: str) -> set[Path]:
             continue
         for o in [x.get("out"), *(x.get("outs") or [])]:
             if o:
-                o = Path(o)
+                o = local(o)
                 outs |= {o, Path(f"{o}.log"), Path(f"{o}.exit"), Path(f"{o}_launch_pmset.txt")}
     return outs
 
@@ -435,7 +450,7 @@ def certification_failures(out: Path, platform: str, head: str, models: dict, li
         bad.append(f"{out}: not a passing certification of the frozen {IDENTITY_PAIRS} identity pairs")
     if C.run_status(out)["status"] != "complete":
         bad.append(f"{out}: the identity run is {C.run_status(out)['status']}, not complete")
-    runs = [x for x in host_ledger_lines(host_ledger) if x.get("out") == str(out.resolve())]
+    runs = [x for x in host_ledger_lines(host_ledger) if x.get("out") and local(x["out"]) == out.resolve()]
     if not any(x.get("event") == "start" for x in runs) or not any(x.get("event") == "stop" for x in runs):
         bad.append(f"{out}: the identity run is not charged in the host ledger {host_ledger}")
     return bad
@@ -459,14 +474,15 @@ def receipt_failures(raw: bytes | None, sha: str | None, platform: str, hard: fl
     bad += limit_failures(platform, doc.get("hard_hours"), doc.get("forecast_hours"))
     want = {"schema": RECEIPT_SCHEMA, "platform": platform, "hard_hours": hard, "forecast_hours": forecast}
     if head is not None:
-        want.update(head=head, list_sha256=list_pins(), host_ledger=str(Path(host_ledger).resolve()),
-                    models={str(k): v for k, v in (models or {}).items()})
+        want.update(head=head, list_sha256=list_pins(), models={str(k): v for k, v in (models or {}).items()})
     bad += [f"the cap receipt's {k} is {doc.get(k)!r}, not {v!r}" for k, v in want.items() if doc.get(k) != v]
+    if head is not None and (not doc.get("host_ledger") or local(doc["host_ledger"]) != local(host_ledger)):
+        bad.append(f"the cap receipt's host ledger {doc.get('host_ledger')!r} is not this launch's {host_ledger}")
     if head is None or bad:
         return bad
     rp = doc.get("reprice") or {}
-    if not rp.get("file") or not Path(rp["file"]).exists() or \
-            hashlib.sha256(Path(rp["file"]).read_bytes()).hexdigest() != rp.get("sha256"):
+    if not rp.get("file") or not local(rp["file"]).exists() or \
+            hashlib.sha256(local(rp["file"]).read_bytes()).hexdigest() != rp.get("sha256"):
         bad.append("the cap receipt binds no reprice file, or the file is not the bytes it binds")
     lines = host_ledger_lines(host_ledger)
     charged = {x.get("source_sha256") for x in lines if x.get("event") == "charge"}
@@ -477,8 +493,8 @@ def receipt_failures(raw: bytes | None, sha: str | None, platform: str, hard: fl
         if x is None:
             bad.append(f"the cap receipt binds no {p} identity certification")
             continue
-        bad += certification_failures(Path(x["out"]), p, head, models or {}, list_pins(),
-                                      Path(x.get("host_ledger") or host_ledger), x.get("manifest_sha256"))
+        bad += certification_failures(local(x["out"]), p, head, models or {}, list_pins(),
+                                      local(x.get("host_ledger") or host_ledger), x.get("manifest_sha256"))
     return bad
 
 
@@ -493,15 +509,15 @@ def make_receipt(out: Path, platform: str, hard: float, forecast: float, identit
     for o in identity_outs:
         man = json.loads((Path(o) / "manifest.json").read_text())
         p = man.get("platform")
-        ledger = Path(man.get("host_ledger") or host_ledger)
+        ledger = local(man.get("host_ledger") or host_ledger)
         if bad := certification_failures(Path(o), p, h, models, list_pins(), ledger):
             raise SystemExit("; ".join(bad))
-        idents.append({"platform": p, "out": str(Path(o).resolve()), "host_ledger": str(ledger.resolve()),
+        idents.append({"platform": p, "out": portable(o), "host_ledger": portable(ledger),
                        "manifest_sha256": hashlib.sha256((Path(o) / "manifest.json").read_bytes()).hexdigest()})
     doc = {"schema": RECEIPT_SCHEMA, "platform": platform, "hard_hours": hard, "forecast_hours": forecast, "head": h,
            "models": {str(k): v for k, v in models.items()}, "list_sha256": list_pins(),
-           "host_ledger": str(Path(host_ledger).resolve()), "charged": list(charged), "identity": idents,
-           "reprice": {"file": str(Path(reprice).resolve()),
+           "host_ledger": portable(host_ledger), "charged": list(charged), "identity": idents,
+           "reprice": {"file": portable(reprice),
                        "sha256": hashlib.sha256(Path(reprice).read_bytes()).hexdigest()}}
     raw = json.dumps(doc, indent=1, sort_keys=True).encode()
     Path(out).write_bytes(raw)
@@ -515,7 +531,7 @@ def binding(mode: str, capture_cells: list[str], platform: str, h: str, walk: li
     platform, the identity subset, the host ledger and the production receipt."""
     return {"mode": mode, "head": h, "capture": capture_cells, "models": model_pins(), "arm": ARM,
             "list_sha256": list_pins(), "platform": platform, "walk": None if walk is None else sorted(walk),
-            "host_ledger": None if host_ledger is None else str(Path(host_ledger)), "cap_receipt_sha256": receipt_sha}
+            "host_ledger": None if host_ledger is None else portable(host_ledger), "cap_receipt_sha256": receipt_sha}
 
 
 def preset_env_failures() -> list[str]:
@@ -581,7 +597,7 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
     if deadline <= 0:
         raise SystemExit(f"{host} has no active time left under the cap ({prior / 3600:.2f} h spent)")
     run_id = f"{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}-{uuid.uuid4().hex[:8]}"
-    append_ledger(host_ledger, {"event": "start", "run_id": run_id, "host": host, "mode": mode, "out": str(out),
+    append_ledger(host_ledger, {"event": "start", "run_id": run_id, "host": host, "mode": mode, "out": portable(out),
                                 "t": time.time(), "head": h})
     cutoff = DISK_CAP - DISK_MARGIN * workers
 
@@ -603,7 +619,7 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
             f.write(json.dumps(r, sort_keys=True) + "\n")
 
     def heartbeat(active: float) -> None:
-        append_ledger(host_ledger, {"event": "heartbeat", "run_id": run_id, "host": host, "out": str(out),
+        append_ledger(host_ledger, {"event": "heartbeat", "run_id": run_id, "host": host, "out": portable(out),
                                     "active_seconds": active, "t": time.time()})
     env = {"ROUND32_ADMISSION": json.dumps(admission())}
     runner = (runner_factory or (lambda: Runner(workers, out, env)))()
@@ -622,7 +638,7 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
     finally:
         runner.close()
         active = float(summary.get("active_seconds") or d.active(clock()))
-        append_ledger(host_ledger, {"event": "stop", "run_id": run_id, "host": host, "mode": mode, "out": str(out),
+        append_ledger(host_ledger, {"event": "stop", "run_id": run_id, "host": host, "mode": mode, "out": portable(out),
                                     "start": t_start, "end": time.time(), "active_seconds": active,
                                     "closed": summary.get("closed"), "games": len(d.records)})
         man = {**bind, "workers": workers, "hard_hours": hard, "forecast_hours": forecast,
@@ -774,7 +790,7 @@ def charge(host_ledger: Path, source: Path, host: str, root: Path | None = None)
     if not mine:
         raise SystemExit(f"{source}: no charged line of host {host}")
     root = Path(root or os.getcwd())
-    outs = sorted({str((root / x["out"]).resolve()) for x in mine if x.get("out")})
+    outs = sorted({portable(root / x["out"]) for x in mine if x.get("out")})
     doc = {"event": "charge", "host": host, "source": str(Path(source).resolve()), "source_sha256": sha,
            "active_seconds": sum(float(x.get("active_seconds") or 0.0) for x in mine), "runs": len(mine),
            "outs": outs, "t": time.time()}
@@ -793,7 +809,7 @@ def settle(host_ledger: Path, run_id: str) -> dict:
     if beats:
         active, basis = max(beats) + HEARTBEAT_EVERY, "last heartbeat + one interval"
     else:
-        newest = max((os.lstat(os.path.join(r, f)).st_mtime for r, _d, fs in os.walk(start["out"]) for f in fs),
+        newest = max((os.lstat(os.path.join(r, f)).st_mtime for r, _d, fs in os.walk(local(start["out"])) for f in fs),
                      default=float(start["t"]))
         active, basis = max(0.0, newest - float(start["t"])), "wall time to the newest output file"
     doc = {"event": "settle", "run_id": run_id, "host": start["host"], "mode": start.get("mode"), "out": start["out"],
