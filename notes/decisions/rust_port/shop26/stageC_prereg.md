@@ -1,8 +1,8 @@
-# shop26 Stage C pre-registration — DRAFT v0 (22 Nov 2026), not frozen, not reviewed
+# shop26 Stage C pre-registration — DRAFT v1 (24 Nov 2026), not frozen, in council round 1
 
-Planning only. Nothing here runs until this file is frozen after its council (Sol `gpt-6.2-sol` xhigh + Opus 5.5 high).
-Council round 1 waits for the owner's answer to question R2-1 (`owner_questions.md`, round 2), because that answer
-changes the recipe of the required arm.
+Planning only. Nothing here runs until this file is frozen after its council (Sol `gpt-6.2-sol` high, normal speed,
+per the owner's 24 Nov rule; + Opus 5.5 high). The owner answered round 2 on 24 Nov (about 20:45 SGT): R2-1 **A**
+(`REORDER_TRAIN = AO1`) and R2-2 **A** (he almost never sells a Blueprint that copies a strong joker).
 
 Inputs: the approved plan `rust_port/shop26_plan.md` v4.1 (sections 4-9; owner "A, A, A", 19 Nov 17:30 SGT); Stage B
 records `shop26/stageB/records/` (route "C1: value confirmed", bank 1,336 labels sha256 1f6f13cf...); gate council
@@ -53,15 +53,16 @@ training, and (OT) a teacher also shows the sale-then-buy; and, after that, does
 | `O` | P + the reorder `REORDER_TRAIN` at every shop exit from Ante 1, as a free scripted move | **REQUIRED** (owner, 22 Nov) |
 | `OT` | O + the copier teacher (plan section 4) | approved candidate |
 
-- **`REORDER_TRAIN` is one named parameter, settled by owner question R2-1 before council r1:**
-  - `AO1` (default; the owner's text taken literally): AO VERSION 1's decision rule (`joker_order_rule.py`, score S,
+- **`REORDER_TRAIN = AO1`** (owner, R2-1 answer A, 24 Nov 2026). The parameter stays named so code and records say
+  which reorder ran; AO2 is listed only as the alternative the owner did not pick.
+  - `AO1` (**chosen**; the owner's text taken literally): AO VERSION 1's decision rule (`joker_order_rule.py`, score S,
     keys S, P, M, R) run at shop exits of **Antes 1-8**. AO v1's scope today is Antes 3-8 (`joker_order_rule.py:53`),
     so AO1 is a new variant, never built or measured at Antes 1-2. Cost per call about 1 ms. It leaves more copiers
     idle than AO2 (158 vs 41 of 3,236 copier copies on the same Stage B boards; o2 record).
-  - `AO2` (Stage B's frozen family record, `records/o2.json`): already Antes 1-8; equals AO v1 on boards without a
+  - `AO2` (not chosen; Stage B's frozen family record, `records/o2.json`): already Antes 1-8; equals AO v1 on boards without a
     copier in Antes 3-8; in Antes 1-2 it moves only copier boards. About 0.6 s per copier board on Linux (code_facts 7);
     an estimated 40-150% slower O and OT lanes, measured at the smoke.
-  - If `AO1` is chosen, Stage B's O2 record ("AO2 replaces AO in evaluation, training, K's ranking and the labels") is
+  - Because `AO1` is chosen, Stage B's O2 record ("AO2 replaces AO in evaluation, training, K's ranking and the labels") is
     superseded for Stage C by the owner's decision, and this is logged as an owner amendment. The bank, the probe
     states, the parent-selection rule and Stage B's live-target counts were all made under AO2; section 12 lists what
     that changes.
@@ -133,7 +134,11 @@ data_facts 4). Options for the council (none chosen here):
   whose target is live under the reorder, computed on rollout states in shop and pack phases. It is a policy loss,
   never a reward; whether a rule-conditioned loss counts as a teacher under the project's rules is for the council.
 - K2: a scripted keep rule (Kk's sale mask) in training and evaluation for a separate arm. Keeping then holds by
-  construction, and the arm measures buying only. Owner question R2-2 asks how he plays here.
+  construction, and the arm measures buying only.
+
+Owner input (R2-2 answer A, 24 Nov): he **almost never** sells a Blueprint that copies a strong joker. So keeping is
+the target behaviour: in (kept), selling a copier whose target is live under AO1 counts against the arm, and the
+council judges K0, K1 and K2 on whether they teach that keeping without a reward term. The choice stays the council's.
 Kk-state labels are not usable as they stand: at Kk exits only hashes are saved, and the agent chose with the sale
 masked (data_facts 3).
 
@@ -219,14 +224,13 @@ that shape it:
   copier games) and its deal selection are fixed before any game.
 
 ## 11. Open items
-Owner (round 2, `owner_questions.md`): R2-1 `REORDER_TRAIN` (blocking); R2-2 how he plays a held Blueprint (refining
-question K). Council: K; section 5.3's count rule; O's blinds design and the C2 precision freeze; fitting Brainstorm
+Owner round 2 is answered (R2-1 A: `REORDER_TRAIN = AO1`; R2-2 A: almost never sells). Council: K; section 5.3's count rule; O's blinds design and the C2 precision freeze; fitting Brainstorm
 rows; seeds; the identity route of section 6; the AO2-vs-AO test design.
 
 ## 12. Differences from plan v4.1
 - Arm O is required and gets its own mechanism verdict (owner, 22 Nov); plan section 4 preferred OT and let O advance
   only on OT's lines.
-- The reorder in training runs from Ante 1 (owner). If `REORDER_TRAIN = AO1`, training and evaluation use AO1, not
+- The reorder in training runs from Ante 1 (owner). With `REORDER_TRAIN = AO1` (owner, R2-1), training and evaluation use AO1, not
   AO2 as Stage B's O2 record says; the teacher's labels and probe states were made in AO2 games, and the C2 parent rule
   and screens would be re-based on AO1.
 - AO2 enters no baseline until its own test passes (section 10).
