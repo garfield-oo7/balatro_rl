@@ -994,3 +994,311 @@ def test_stored_paths_are_home_relative_so_a_copied_certification_is_found():
     p = Path.home() / "personal_projects" / "balatro_rl" / "jobs" / "x" / "identity"
     assert D.portable(p) == "~/personal_projects/balatro_rl/jobs/x/identity" and D.local(D.portable(p)) == p.resolve()
     assert D.portable("/opt/elsewhere") == "/opt/elsewhere"
+
+
+# ------------------------------------------------------------------------------------------------ code review r3
+# Acceptance tests written before the r3 fixes (round32/test_brief_r3.md): each fails at add9def31 for the defect the
+# review names. The fix may not edit these assertions. Host-ledger rows here have the shape `run` writes (start: mode,
+# head, pid, boot_id, unit; stop: mode, closed, active_seconds), never the reduced rows of `finalize` above.
+_REAL_ARCHIVE = C.archive_failures                     # captured at import, before any fixture stubs it
+
+
+def launch_rows(led: Path, out: Path, run_id: str, mode: str, *, head: str = "h0", host: str = HERE,
+                closed: str | None = "complete", active: float = 100.0) -> None:
+    """One launch's start row and, unless `closed` is None (a killed launch), its stop row, as `run` writes them."""
+    D.append_ledger(led, {"event": "start", "run_id": run_id, "host": host, "mode": mode, "out": D.portable(out),
+                          "t": 1000.0, "head": head, "pid": 999999999, "boot_id": D.boot_id(), "unit": None})
+    if closed is not None:
+        D.append_ledger(led, {"event": "stop", "run_id": run_id, "host": host, "mode": mode, "out": D.portable(out),
+                              "start": 1000.0, "end": 1000.0 + active, "active_seconds": active, "closed": closed,
+                              "games": 0})
+
+
+def finalize_real(out: Path, mode: str, led: Path, *, run_id: str = "r1", head: str = "h0", host: str = HERE,
+                  complete: bool = True, closed: str | None = None, walk=None, rows: bool = True) -> None:
+    """The files a dispatcher exit leaves (launch binding, manifest) and the launch's host-ledger rows."""
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "ledger.jsonl").touch()
+    closed = closed or ("complete" if complete else "deadline")
+    bind = {"mode": mode, "head": head, "platform": "linux", "models": {str(k): v for k, v in MODELS3.items()},
+            "list_sha256": D.list_pins(), "walk": walk, "host_ledger": str(led.resolve()), "arm": D.ARM}
+    (out / "launch.json").write_text(json.dumps(bind))
+    (out / "manifest.json").write_text(json.dumps({**bind, "run_id": run_id, "complete": complete, "closed": closed}))
+    if rows:
+        launch_rows(led, out, run_id, mode, head=head, host=host, closed=closed)
+
+
+def accept(out: Path, job: D.Job, run_id: str = "r1", trace: bool = True) -> dict:
+    """One game staged, gated and published with its acceptance row (comparisons as the caller stubs them)."""
+    f = staged_game(out, job)
+    if trace:                                         # an archive-shaped field set, so the real comparison can run
+        line = json.loads(f.read_text())
+        line.update(trace=[], events=[])
+        f.write_text(json.dumps(line))
+    assert check_one(out, job, f) == []
+    return finish(out, job, f, [], run_id=run_id)
+
+
+def ident_real(tmp_path: Path, led: Path, name: str = "ident", **kw) -> Path:
+    out = tmp_path / name
+    for cell in ("off", "on"):
+        for key in D.identity_keys():
+            accept(out, D.Job(*key, cell))
+    finalize_real(out, "identity", led, **kw)
+    return out
+
+
+def _certify(out, led):
+    return D.certification_failures(out, "linux", "h0", MODELS3, D.list_pins(), led)
+
+
+CERT_DAMAGE = ["archive", "wrong_mode_stop", "error_stop", "stale_manifest", "foreign_cell_row"]
+
+
+@pytest.mark.parametrize("damage", CERT_DAMAGE)
+def test_certification_rejects_equal_non_archive_lines_and_stale_or_wrong_mode_stop(tmp_path, stub_checks,
+                                                                                      monkeypatch, damage):
+    """Code review r3 item 1 (B1, fix A point 14). Each case is the clean certification with one change:
+    - archive: the 60 accepted lines are equal off and on but are not archive replays (empty traces). Certification
+      re-runs the pinned archive comparison on every accepted identity line;
+    - wrong_mode_stop / error_stop: the launch's host rows are for another mode, or its stop says `error` while the
+      manifest claims complete;
+    - stale_manifest: the complete manifest is from r1, and a later attempt r2 on the same output ended interrupted
+      without writing a manifest: the manifest's run is not the latest final attempt;
+    - foreign_cell_row: the acceptance ledger holds a row of a production cell, which no identity launch writes."""
+    led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
+    out = ident_real(tmp_path, led)
+    assert _certify(out, led) == []                                     # control: the clean run certifies
+    if damage == "archive":
+        monkeypatch.setattr(C, "archive_failures", _REAL_ARCHIVE)
+    elif damage in ("wrong_mode_stop", "error_stop"):
+        led.write_text("")
+        launch_rows(led, out, "r1", "production" if damage == "wrong_mode_stop" else "identity",
+                    closed="complete" if damage == "wrong_mode_stop" else "error")
+    elif damage == "stale_manifest":
+        launch_rows(led, out, "r2", "identity", closed="interrupted", active=5.0)
+    else:
+        rows = C.ledger_rows(out)
+        stray = {**rows[0], "cell": "census"}
+        (out / "ledger.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows + [stray]))
+    bad = _certify(out, led)
+    assert bad, f"item 1: certification accepts the {damage} case"
+
+
+@pytest.mark.parametrize("case", ["malformed_gzip", "missing_declared_part"])
+def test_unreadable_capture_receipt_survives_publication_and_recheck(tmp_path, stub_checks, monkeypatch, case):
+    """Code review r3 item 4 (B4, fix A point 15). A capture-on game whose part is malformed gzip, or whose declared
+    part is missing from staging, is a coverage failure of every field, not a pass failure. Its coverage evidence is
+    the same wherever the files sit (stable codes, relative part names), so `publish` accepts the checked line and
+    receipt (binding the missing part's absence) and the snapshot's coverage recheck equals the receipt."""
+    led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
+    out = tmp_path / "prod"
+    r0 = rss.round32_list("sample")[0]
+    job = D.Job(int(r0["copy"]), int(r0["deal"]), "census")
+    f = staged_game(out, job)
+    line = json.loads(f.read_text())
+    meta = line["round32"]["parts"]["records"]
+    part = f.parent / "capture" / meta["file"]
+    if case == "malformed_gzip":
+        part.write_bytes(b"not a gzip stream")
+        meta.update(sha256=hashlib.sha256(part.read_bytes()).hexdigest(), bytes=part.stat().st_size)
+    else:
+        part.unlink()
+    f.write_text(json.dumps(line))
+    assert check_one(out, job, f) == []                                 # a coverage failure, never a pass failure
+    staged_receipt = json.loads((f.parent / "coverage.json").read_text())
+    assert all(staged_receipt["fields"][x] for x in C.COVERAGE_FIELDS)
+    try:
+        finish(out, job, f, [])
+    except Exception as e:  # noqa: BLE001
+        pytest.fail(f"item 4: publish aborts on a game whose capture bytes are unreadable ({type(e).__name__})")
+    finalize_real(out, "production", led, complete=False, closed="deadline")
+    try:
+        snap = C.accepted_snapshot(out, recheck_coverage=True)
+    except ValueError as e:
+        pytest.fail(f"item 4: the coverage recheck of the published game is not its receipt ({str(e)[:160]})")
+    assert job.key in snap["games"]["production"]
+    assert not any(snap["doc"]["cells"]["production"][f"{job.copy}:{job.deal}"]["coverage"].values())
+    msgs = []
+    for folder in ("stage", "published"):                              # Sol's probe: relocation-independent evidence
+        d = tmp_path / folder
+        d.mkdir()
+        (d / "r").write_bytes(b"bad")
+        doc = {"round32": {"capture": True, "parts": {"records": {"file": "r",
+                                                                  "sha256": hashlib.sha256(b"bad").hexdigest()}}}}
+        with pytest.raises(C.CaptureUnreadable) as e:
+            C.load_capture(doc, d)
+        msgs.append(str(e.value))
+    assert msgs[0] == msgs[1], "item 4: the unreadable-part evidence names the folder it was read from"
+
+
+def _eof_on_idle(sim, worker: int, at: float):
+    orig = sim.poll
+    sent = {"done": False}
+
+    def poll():
+        out = orig()
+        if not sent["done"] and sim.t >= at:
+            sent["done"] = True
+            out.append((worker, D.Result(False, error=f"worker {worker} exited (EOF on its pipe)")))
+        return out
+    sim.poll = poll
+
+
+@pytest.mark.parametrize("case", ["broken_send", "idle_worker_eof"])
+def test_broken_worker_send_interrupts_and_kills_inflight(case):
+    """Code review r3 item 5 (B5, A2 item 1). A worker pipe that breaks when a game is submitted, or a worker that exits
+    (EOF) with no game in flight, is an interrupted launch: submissions stop, every in-flight game is terminated at
+    once (not drained) and the launch closes `interrupted`, never Round 31's `worker_exit`."""
+    if case == "broken_send":                                            # Sol's probe
+        sim = Sim({1: 2, 2: 2})
+        prior = sim.start
+
+        def broken_send(w, job):
+            if job.deal == 2:
+                raise BrokenPipeError("simulated worker exit at send")
+            prior(w, job)
+        sim.start = broken_send
+        summ = sim_disp(sim, [D.Job(1, i, "block") for i in (1, 2)], workers=2, deadline=None).run()
+        inflight = 1
+    else:
+        sim = Sim({1: 100})
+        _eof_on_idle(sim, 1, at=5.0)
+        summ = sim_disp(sim, [D.Job(1, 1, "block")], workers=2, deadline=None).run()
+        inflight = 1
+    assert summ["closed"] == "interrupted", f"item 5: a {case} closes the launch {summ['closed']!r}, not interrupted"
+    assert sim.terminated == [inflight], f"item 5: the in-flight game is drained, not terminated, after a {case}"
+
+
+def test_broken_worker_send_interrupts_and_kills_inflight_through_run(tmp_path, stub_checks, monkeypatch):
+    """Code review r3 item 5 through `run`: the broken submission charges the launch's active time and leaves an
+    interrupted, resumable output (manifest, run status and the host stop row agree)."""
+    led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
+    if not MODELS:
+        monkeypatch.setattr(D, "model_pins", lambda: MODELS3)
+    (k1, k2) = [j.key for j in D.jobs_for("identity", [1, 13])[0][1]]
+    sim = Sim({k1[1]: 5, k2[1]: 50})
+    out, files, jobs = tmp_path / "out", {}, {}
+
+    def factory():
+        orig_poll = sim.poll
+
+        def start(w, job):
+            if job.deal == k2[1]:
+                raise BrokenPipeError("simulated worker exit at send")
+            files[w], jobs[w] = staged_game(out.resolve(), job), job
+            Sim.start(sim, w, job)
+
+        def poll():
+            return [(w, D.Result(True, str(files[w]), r.t0, r.t1, r.seconds, t_commit=r.t_commit))
+                    for w, r in orig_poll()]
+        sim.start, sim.poll, sim.close = start, poll, lambda: None
+        return sim
+    sim.dur[k1[1]] = 100
+    D.run("identity", out, "linux", 2, 22.0, None, None, None, led, [1, 13], skip_host_checks=True,
+          runner_factory=factory, clock=sim.clock, sleep=sim.sleep, power=sim.power,
+          dispatcher_kw={"call": sim.call, "tick": 1.0, "power_every": 1.0})
+    man = json.loads((out / "manifest.json").read_text())
+    stop = [x for x in D.host_ledger_lines(led) if x["event"] == "stop"]
+    assert (man["closed"], C.run_status(out)["status"], stop[-1]["closed"]) == ("interrupted",) * 3, \
+        f"item 5: a broken submission closes the launch {man['closed']!r}, not interrupted"
+    assert sim.terminated and stop[-1]["active_seconds"] > 0
+
+
+@pytest.mark.parametrize("case", ["killed_settled_resumed", "settled_latest_attempt"])
+def test_settled_attempt_allows_same_binding_resume_and_final_snapshot(tmp_path, stub_checks, monkeypatch, case):
+    """Code review r3 item 5 (B5, A2 item 1). `settle` is terminal host evidence for a killed launch:
+    - killed_settled_resumed: launch r1 accepted games and was killed (a start row, no stop, no manifest); `settle`
+      charged it; a same-binding resume r2 finished the walk. The final snapshot reads both launches and is complete;
+    - settled_latest_attempt (Sol's probe): after a finalized capped launch, a later attempt was started and settled
+      with no game; the snapshot is still readable, and the disposition follows that latest attempt (not complete)."""
+    led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
+    ended = dict(now=lambda: 5000.0, alive=lambda pid: False, unit=lambda u: (False, None), procs=lambda o: [])
+    if case == "settled_latest_attempt":
+        out = tmp_path / "prod"
+        for r in rss.round32_list("sample")[:2]:
+            accept(out, D.Job(int(r["copy"]), int(r["deal"]), "census"))
+        finalize_real(out, "production", led, complete=False, closed="deadline")
+        assert C.accepted_snapshot(out)["doc"]["disposition"] == "capped"           # control
+        launch_rows(led, out, "settled", "production", closed=None)
+        D.settle(led, "settled", **ended)
+        try:
+            doc = C.accepted_snapshot(out)["doc"]
+        except ValueError as e:
+            pytest.fail(f"item 5: a settled latest attempt does not close the snapshot ({str(e)[:160]})")
+        assert doc["disposition"] != "complete"
+        return
+    if not MODELS:
+        monkeypatch.setattr(D, "model_pins", lambda: MODELS3)
+    out = (tmp_path / "out").resolve()
+    (k1, k2) = [j.key for j in D.jobs_for("identity", [1, 13])[0][1]]
+    h = D.r31d.head()[0]
+    out.mkdir(parents=True)
+    (out / "launch.json").write_text(json.dumps(D.binding("identity", ["off", "on"], "linux", h, [1, 13],
+                                                          led.resolve(), None), indent=1, sort_keys=True))
+    for job in (D.Job(*k1, "off"), D.Job(*k2, "off"), D.Job(*k1, "on")):
+        accept(out, job, trace=False)                                   # launch r1's accepted games
+    launch_rows(led, out, "r1", "identity", head=h, closed=None)         # r1 killed: no stop, no manifest
+    assert [x["run_id"] for x in D.unaccounted(led, HERE)] == ["r1"]
+    D.settle(led, "r1", **ended)
+    code, out2, _ = sim_run(tmp_path, monkeypatch, [1, 13], {k1[1]: 5, k2[1]: 9}, out=out)
+    assert code == 0 and C.run_status(out)["status"] == "complete"      # the resume finished the walk
+    try:
+        doc = C.accepted_snapshot(out)["doc"]
+    except ValueError as e:
+        pytest.fail(f"item 5: the settled launch r1 keeps the resumed output from a final snapshot ({str(e)[:160]})")
+    assert doc["disposition"] == "complete" and "r1" in doc["run_ids"]
+
+
+def _receipt_setup(tmp_path, monkeypatch, stub):
+    led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
+    monkeypatch.setattr(D, "model_pins", lambda: MODELS3)
+    monkeypatch.setattr(D.r31d, "head", lambda: ("h0", False))
+    monkeypatch.setattr(D.socket, "gethostname", lambda: "h")
+    lin = tmp_path / "ident"
+    for cell in ("off", "on"):
+        for key in D.identity_keys():
+            accept(lin, D.Job(*key, cell))
+    finalize_real(lin, "identity", led, host="linux:h")
+    D.append_ledger(led, {"event": "charge", "host": "linux:h", "source_sha256": "c" * 64, "t": 1.0,
+                          "active_seconds": 600.0, "runs": 1, "outs": []})
+    rp = tmp_path / "reprice.md"
+    rp.write_text("paired identity timings; forecast 18.3 h")
+    sha = D.make_receipt(tmp_path / "receipt.json", "linux", 22.0, 18.3, [lin], led, rp)
+    return led, (tmp_path / "receipt.json").read_bytes(), sha
+
+
+@pytest.mark.parametrize("case", ["foreign_host", "charge_amount", "sibling_ledger"])
+def test_receipt_cannot_omit_charges_by_substituting_host_or_sibling_ledger(tmp_path, stub_checks, monkeypatch, case):
+    """Code review r3 item 8 (B1, B5). The production receipt is bound to the real launch host and the canonical
+    campaign ledger:
+    - foreign_host: a receipt naming another host with an empty charge list, while the real host has a charge before
+      the receipt was made, is refused;
+    - charge_amount: the receipt checks each charge row with its amount; a charge whose amount changed after the
+      receipt was made is refused;
+    - sibling_ledger: a certification read from an arbitrary file beside the campaign ledger is refused (only the
+      canonical ledger or one explicitly bound copy of it)."""
+    led, raw, sha = _receipt_setup(tmp_path, monkeypatch, stub_checks)
+    args = ("linux", 22.0, 18.3, "h0", led, MODELS3)
+    assert D.receipt_failures(raw, sha, *args) == []                    # control: the honest receipt holds
+    assert D.ledger_failures(led, "linux", "linux") == []
+    if case == "foreign_host":
+        doc = json.loads(raw)
+        doc.update(host="linux:wrong-host", charged=[])
+        raw = json.dumps(doc).encode()
+        bad = D.receipt_failures(raw, hashlib.sha256(raw).hexdigest(), *args)
+    elif case == "charge_amount":
+        lines = D.host_ledger_lines(led)
+        for x in lines:
+            if x.get("event") == "charge":
+                x["active_seconds"] = 1.0
+        led.write_text("".join(json.dumps(x, sort_keys=True) + "\n" for x in lines))
+        bad = D.receipt_failures(raw, sha, *args)
+    else:
+        bad = D.ledger_failures(tmp_path / "same-dir.jsonl", "mac", "linux")
+    assert bad, f"item 8: the receipt check accepts the {case} case"
