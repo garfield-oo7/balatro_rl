@@ -572,6 +572,26 @@ def test_stage_c_run_restart_and_record(tmp_path, monkeypatch, mf):
     (tmp_path / "bad.json").write_text(json.dumps(bad))
     with pytest.raises(SystemExit, match="joker reorder rule"):
         _main(monkeypatch, [*argv, "--record", "--record-from", str(tmp_path / "bad.json")])
+    # Sol code review r1 finding 3: a cell whose embedded identity (model sha256, flags) or whose thresholds conflict
+    # with the launch binding is refused before ao_check and the export, though the envelope binds the manifest
+    for name, mutate in [
+        ("sha", lambda d: d["results"][0]["identity"].update(model_sha256="0" * 64)),
+        ("flags", lambda d: d["results"][1]["identity"]["flags"].update(obs_version="v1")),
+        ("model", lambda d: d["results"][0].update(model="runs/elsewhere/final.zip")),
+        ("thresholds", lambda d: d["thresholds"].update(reserve=999)),
+    ]:
+        bad = copy.deepcopy(data)
+        mutate(bad)
+        assert ao_check.failures(bad) == []                               # the AO evidence alone would pass
+        (tmp_path / f"bad_{name}.json").write_text(json.dumps(bad))
+        with pytest.raises(SystemExit, match="conflicts with the launch binding"):
+            _main(monkeypatch, [*argv, "--record", "--record-from", str(tmp_path / f"bad_{name}.json")])
+    import rust_shop_panel as rsp
+    with pytest.raises(SystemExit, match="conflicts with the launch binding"):  # the same check runs before a launch
+        bad = copy.deepcopy(data)                                             # writes its result
+        bad["results"][0]["identity"]["model_sha256"] = "0" * 64
+        rsp.stage_c_verify(bad, data["stage_c"], data["thresholds"], "launch")
+    rsp.stage_c_verify(json.loads(json.dumps(data)), data["stage_c"], data["thresholds"], "launch")   # round trip
     with pytest.raises(SystemExit, match="does not bind this manifest"):
         _main(monkeypatch, ["--agents", AGENT, "--arms", "AO1C", "AO1SC", "--stage-c-manifest", str(f2),
                             "--stage-c-manifest-sha256", sha2, "--record", "--record-from", str(out / "results.json")])

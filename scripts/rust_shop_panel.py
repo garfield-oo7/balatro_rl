@@ -2258,15 +2258,44 @@ def stage_c_admission(args) -> tuple[dict, dict[str, list[int]]]:
     return doc, lists
 
 
+def identity_digest(ident: dict) -> str:
+    """sha256 of a cell identity (`identity`) as sorted-key JSON; equal for a fresh identity and one read back."""
+    import hashlib
+    return hashlib.sha256(json.dumps(ident, sort_keys=True).encode()).hexdigest()
+
+
 def stage_c_binding(args, doc: dict, lists: dict[str, list[int]]) -> dict:
     """What the launch and the result bind (prereg section 6): the manifest's sha256, stage, cells, ordered deal lists
     (and their hash), models and code, and each cell's identity digest."""
-    import hashlib
-    idents = {f"{a}|{m}": hashlib.sha256(json.dumps(identity(*agent_row(a), m), sort_keys=True).encode()).hexdigest()
-              for a in args.agents for m in args.arms}
+    idents = {f"{a}|{m}": identity_digest(identity(*agent_row(a), m)) for a in args.agents for m in args.arms}
     return {"tool": STAGE_C_RESULT, "manifest_sha256": args.stage_c_manifest_sha256, "stage": doc["stage"],
             "cells": sorted(idents), "lists": lists, "list_sha256": deal_list_sha(lists), "models": doc["models"],
             "code": doc["code"], "identities": idents}
+
+
+def stage_c_verify(data: dict, bind: dict, th: dict, where: str) -> None:
+    """A Stage C result against the launch binding, before it is written and before `--record-from` exports it (Sol
+    code review r1 finding 3): the envelope binds this manifest (stage, cells, lists, models, code, identities), its
+    thresholds are the launch's, each cell plays its deals once each, and every cell's own provenance (the digest of
+    its embedded identity, its model sha256 and model path, which the export writes) is the binding's. SystemExit on
+    any conflict, whatever the AO evidence says."""
+    if data.get("stage_c") != bind or data.get("deal_list_sha256") != bind["list_sha256"]:
+        raise SystemExit(f"shop26 Stage C: {where} does not bind this manifest, its cells, lists, models, code and "
+                         f"identities")
+    if data.get("thresholds") != th:
+        raise SystemExit(f"shop26 Stage C: {where}: thresholds {data.get('thresholds')} conflicts with the launch "
+                         f"binding {th}")
+    got = sorted((r["agent"], r["arm"], sorted(int(x["seed"]) for x in r["rows"])) for r in data["results"])
+    if got != sorted((a, m, sorted(bind["lists"][a])) for a, m in (c.split("|") for c in bind["cells"])):
+        raise SystemExit(f"shop26 Stage C: {where} does not hold each cell's deals once each")
+    for r in data["results"]:
+        cell = f"{r['agent']}|{r['arm']}"
+        bad = [k for k, ok in (("identity digest", identity_digest(r["identity"]) == bind["identities"][cell]),
+                               ("model sha256", r["identity"].get("model_sha256") == bind["models"][r["agent"]]),
+                               ("model path", r.get("model") == agent_row(r["agent"])[0])) if not ok]
+        if bad:
+            raise SystemExit(f"shop26 Stage C: {where}: cell {cell} ({', '.join(bad)}) conflicts with the launch "
+                             f"binding")
 
 
 def stage_c_main(args) -> None:
@@ -2284,12 +2313,7 @@ def stage_c_main(args) -> None:
             raise SystemExit("shop26 Stage C: --record-from needs --record and no --out")
         from raw_files import read_bytes
         data = json.loads(read_bytes(args.record_from))
-        if data.get("stage_c") != bind or data.get("deal_list_sha256") != bind["list_sha256"]:
-            raise SystemExit(f"shop26 Stage C: {args.record_from} does not bind this manifest, its cells, lists, models, "
-                             f"code and identities")
-        got = sorted((r["agent"], r["arm"], [int(x["seed"]) for x in r["rows"]]) for r in data["results"])
-        if got != sorted((a, m, sorted(lists[a])) for a in args.agents for m in args.arms):
-            raise SystemExit(f"shop26 Stage C: {args.record_from} does not hold each cell's deals once each")
+        stage_c_verify(data, bind, th, str(args.record_from))
         ao_check.refuse(data, str(args.record_from))     # AGENTS.md: no Stage C row is recorded without AO evidence
         record_results(args, data["results"], data["thresholds"])
         return
@@ -2315,9 +2339,11 @@ def stage_c_main(args) -> None:
     ckpt = str(out / "ckpt")
     with ProcessPoolExecutor(args.workers, initializer=cap_torch_threads, initargs=(args.worker_threads,)) as pool:
         results = merge_chunks(list(pool.map(_run_job_ckpt, [(j, ckpt, t, False) for j, t in chunk_jobs(jobs, args.chunks)])))
-    json.dump({"thresholds": th, "seed_offset": None, "n": sum(len(v) for v in lists.values()),
-               "deal_list_sha256": bind["list_sha256"], "stage_c": bind, "results": results},
-              open(out / "results.json", "w"))
+    data = {"thresholds": th, "seed_offset": None, "n": sum(len(v) for v in lists.values()),
+            "deal_list_sha256": bind["list_sha256"], "stage_c": bind, "results": results}
+    stage_c_verify(json.loads(json.dumps(data)), stage_c_binding(args, doc, lists), th, f"{out} (before results.json)")
+    with open(out / "results.json", "w") as f:
+        json.dump(data, f)
     print(f"shop26 Stage C stage {doc['stage']}; manifest {args.stage_c_manifest_sha256[:12]}")
     for res in results:
         n = len(res["rows"])
