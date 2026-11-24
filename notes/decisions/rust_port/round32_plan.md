@@ -1,10 +1,11 @@
-# Round 32 plan: the shop-records facts pass (v2, DRAFT for plan council round 2)
+# Round 32 plan: the shop-records facts pass (v3, DRAFT for plan council round 3, the last)
 
 Pre-registration for Round 32 (campaign protocol step 2). It starts from the council's agreed text,
 `round32/lever_decision.md` items 1-12, which binds this plan wherever the two differ. Phase 0 facts:
 `round32/facts/phase0_code.md`, `round32/facts/phase0_data.md` (script `phase0_joins.py`, output `phase0_joins.out`),
 and two probes in `round32/facts/` (`ao_bare.py`, `rr_intermediate.py`). Plan council round 1:
-`advisor/round32_plan_{sol,opus}_r1.md` (both DISAGREE); section 14 lists what v2 changed. Campaign log:
+`advisor/round32_plan_{sol,opus}_r1.md`, round 2: `advisor/round32_plan_{sol,opus}_r2.md` (all DISAGREE); sections
+14-15 list what v2 and v3 changed. Campaign log:
 `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`.
 
 ## 0. Summary
@@ -94,7 +95,8 @@ measured exposure and effect instead of guesses (item 12).
 - **Capped stop** (Sol B6): only completed, checked games are accepted. Prefix weights apply only after all 341
   arrival games pass their archive and coverage checks for the field in question; then the longest complete-deal
   prefix of the 500 deals is accepted (including deals already complete through the arrival census), and each
-  non-arrival game carries 1,000 / k. With an incomplete census, missing coverage is reported and the combined
+  non-arrival game carries 1,000 / k. A complete census with a zero-length complete-deal prefix supports the census
+  readout and withholds the combined gate. With an incomplete census, missing coverage is reported and the combined
   exposure gates are withheld.
 
 ### 3.2 Records
@@ -102,8 +104,8 @@ Beside the existing streams (`events` with `step`, `hand_events`, `blinds`, `han
 `lhf_exec`, `rr_log`, `rr_track`, the row) and the per-step `trace` (step, action, post-step engine hash, covering every
 RR78, R and AO helper step, `phase0_code.md` G1), the capture adds a **post-reset hash** and:
 1. **Decision rows**, one per decision point: copy, deal, phase, visit, point kind, step, within-step order, ante and
-   cell of the next archived blind; cash, interest cap and the interest the cash would earn, the interest actually
-   accrued at the next CashOut; reroll price and free rerolls; joker and consumable slots used and free; held cards'
+   cell of the next archived blind; cash, interest cap and the interest the displayed cash would earn, and separately
+   the interest actually accrued at the next CashOut ("unavailable" when the game ends before it); reroll price and free rerolls; joker and consumable slots used and free; held cards'
    sale values; the shelf (per offer: `sort_id`, area, slot, key, set, cost, edition, stickers); an opened pack (kind,
    contents with `sort_id`s, ordered dealt hand, picks remaining, return phase); the network's proposal and the next
    resolved action (table index, type, entity and card indices with the `sort_id`s they resolve to, rule label);
@@ -112,8 +114,14 @@ RR78, R and AO helper step, `phase0_code.md` G1), the capture adds a **post-rese
    scripted-rule exclusions separately (section 3.3).
 2. **Shelf rows** at visit entry, after every reroll (network and RR78), at the network's proposed exit and at the
    post-scripted exit.
-3. **R rows**: every pair of every R check (`q_fired.evals[k].pairs` after `fire_rr` returns, arrays dropped) and the
-   ineligible counts; RR78's stop reason per firing; AO's reason and swaps per firing.
+3. **R rows**: every pair of every R check (`q_fired.evals[k].pairs` after `fire_rr` returns), **scalar fields only**:
+   the pair's identities, costs, status and summary statistics; `post` (a full simulator snapshot after the trial
+   trade) and the per-draw arrays are excluded (Sol r2 R2-1). The ineligible counts; RR78's stop reason, firing key,
+   reroll count and next decision per firing; AO's reason and swaps per firing. The observed proposal and the action
+   are kept separate; at scripted points network-mask membership is "not applicable" when no network mask was produced.
+6. **Private replay fixtures** (Sol r2 R2-3): for the 20 RR78 replay anchors of section 6.2, a lossless pre-firing
+   engine snapshot with the original deal and visit ordinal, the pre-step hash and the resolved helper trace, stored
+   apart from the artifact. Only the replay checker reads them. They count toward the disk cap.
 4. **Decision-state artifact** `round32-state-v1`, one record per decision point, keyed by (copy, deal, step,
    within-step order, point kind). Two parts in separate files: **public** (section 2, an allowlisted schema) and
    **hidden** (RNG, run seed, deck order, hidden targets, raw pool flags). Within a game, a part equal to the previous
@@ -129,11 +137,13 @@ only the `&self` reads measured neutral in `phase0_code.md` C2; it never calls `
 `Game.check` or `preview_play`.
 
 ### 3.3 Mask classes (from reads only)
-For each table entry and each engine-legal action at a decision point: **engine-illegal** (off in
-`last_mask.type_mask` or `entity_masks`); **engine-legal, absent from the table** (types 21 and 22, sells at
-`round_eval`, subsampled combos); **in the table, wrapper-masked** (base mask True, network mask False);
-**rule-excluded** (R's `inel_*` classes, RR78 stops); **unknown** wherever the captured constraints cannot establish
-engine legality (for example a legal entity whose card combination was not enumerated). The build tests each class on
+Engine legality, table presence, network-mask membership and scripted exclusion are recorded as **separate fields**
+(Sol r2 R2-1). The type and entity masks can establish exclusion (**engine-illegal**: off in `last_mask.type_mask` or
+`entity_masks`). For a targeted tuple, legality is established from captured facts by an offline, fixture-verified
+resolver; the tuple is **unknown** if the captured facts cannot resolve its legality, even if the entity is legal or
+the tuple appears in the table. An action is recorded as **legal but absent from the table** only when its legality is
+established independently of table presence (types 21 and 22, sells at `round_eval`). **Wrapper-masked**: in the table,
+base mask True, network mask False. **Rule-excluded**: R's `inel_*` classes, RR78 stops. The build tests each class on
 a fixture shop. Known from Phase 0: RedeemVoucher is in the table and legal whenever affordable and was never chosen
 (G3); a card-targeting Tarot gets table entries only where a hand exists (a blind, or an opened Arcana or Spectral
 pack), not in the shop (`scripts/compat_env.py:309-321`, read by both seats; the build confirms it on a fixture).
@@ -144,8 +154,9 @@ the named cells (Ante 5 Big and Boss, 6 Big and Boss, 7 Big and Boss, 8 Boss) an
 offers seen and their fates by set and pack kind; cash and interest at each point kind; reroll spending (network and
 RR78) and what each reroll's new shelf held; pack contents and picks; voucher offers by key; the mask classes seen;
 R's per-exit headroom (pairs, passing pairs, best pair) as the joker-trade report (item 7). Each class also gets a
-**Phase 1-only early row** (Antes 2-3): exposure only, status unresolved, reason "unvalidated horizon" (Opus
-should-fix 10).
+**Phase 1-only early row** (Antes 2-3): exposure only; status by item 9's rule: failed when adequate coverage shows the
+all-later E_max below the floor, otherwise unresolved, reason "unvalidated horizon" (Opus r1 should-fix 10, r2
+should-fix 7).
 
 ## 4. Candidate rules (frozen with this plan, before any Phase 1 data)
 
@@ -163,11 +174,21 @@ qualify in both) (Q1, both seats AGREE).
   trigger holds and its frozen choice names that offer. The rule **qualifies** at the last decision point at which it
   selected that offer and the action was legal, provided the offer's archived fate is unbought (or unopened).
 - **Opened-pack rules** (K3, K6, K8, K10): at a pack decision whose pack holds an eligible legal pick, the rule
-  qualifies when the baseline's resolved pick (with targets) or skip differs from the rule's.
+  qualifies only against a recorded PickPackCard or SkipPack, when the baseline's pick (compared by offer and
+  target-card identities) or skip differs from the rule's. K3, K6 and K10 apply the consumable through PickPackCard,
+  which executes its effect once (jackdaw v0.2.3 `packs.rs:209-214`). Other recorded actions in the pack phase (a sell,
+  a use of a held consumable) are not qualifying points.
+- For purchase and open rules, the walk finds the last legal selection within the rule's window and uses the offer's
+  complete archived fate.
 - **K12**: the public predicate applies to the network's resolved action and its displayed debit at that point.
 - A game's **first actionable decision** for a rule is its earliest qualifying point in the window. Duplicate points
-  with the same state and resolved action are coalesced. An earlier point with a missing field that could have
-  qualified makes the first point **unknown** (it keeps its weight in the coverage bounds).
+  with the same state and resolved action are coalesced.
+- **Unknowns** (Sol r2 R2-1): the first qualifying state is **unknown** when any unresolved record could change it,
+  including, for purchase and open rules, a later point that could supersede the last selection of a previously
+  selected offer, and an unknown offer fate. For each exposure gate the table reports the lower bound from certain
+  exposures and the upper bound including every possible exposure, using the archived terminal cell and the possible
+  anchors to bound horizon coverage. The same certain/possible split applies to recurrence and the winner ledger. An
+  unknown can neither create a pass nor justify a failure.
 - **Appears in a copy** means the copy has a qualifying point (both seats AGREE), not that the baseline acted.
 
 ### 4.2 Shared terms (frozen)
@@ -179,24 +200,26 @@ qualify in both) (Q1, both seats AGREE).
 - **Fits T\*** (a playing card): rank-group hands (High Card uses the highest rank present; Pair, Two Pair, Three of a
   Kind, Full House, Four of a Kind, Five of a Kind use the preferred rank): the card has that rank. Straight: the card's
   rank is in the five-rank window (ace-low allowed) with the highest distinct-rank coverage in the pool, ties to the
-  higher closing rank. Flush: the card has the preferred suit. Straight Flush, Flush House, Flush Five: either the
-  rank test or the suit test.
+  higher closing rank. Flush: the card has the preferred suit. Straight Flush: the straight-window test or the suit
+  test. Flush House and Flush Five: the preferred-rank test or the suit test.
 - **Affordable**: cost <= cash. **Free consumable slot**: consumables held < slots. Ties between eligible offers or
   picks: the rule's stated priority, then displayed area order.
-- **Targeting (U_T)**: only engine-legal target tuples, ties by displayed hand positions. Enhancing Tarots (Magician,
-  Empress, Hierophant, Lovers, Chariot, Justice, Devil, Tower): prefer tuples with the most cards of the preferred rank.
-  Strength: prefer tuples that produce the preferred rank. Suit Tarots (Star, Moon, Sun, World): the output suit must be
-  the preferred suit; choose cards outside it. Hanged Man: the lowest ranks outside the preferred rank first. Death:
-  the lowest eligible receiver and the rightmost donor of the preferred rank (the engine copies the rightmost
-  highlighted card). Aura and Cryptid: a card of the preferred rank. Spectrals without selected targets use the
-  engine's untargeted action. A targeted card with no legal preferred tuple falls to the next eligible pack card in its
-  list; if none, the rule skips (in a pack it opened) or has no qualifying pick.
+- **Targeting (U_T)** (Sol r2 R2-4): only engine-legal target tuples. Enhancing Tarots (Magician, Empress, Hierophant,
+  Lovers, Chariot, Justice, Devil, Tower): require a legal tuple with at least one card of the preferred rank and
+  maximize that count. Strength: require at least one card that would become the preferred rank and maximize that
+  count. Hanged Man: eligible cards outside the preferred rank, lowest ranks first. Suit Tarots (Star, Moon, Sun, World):
+  the preferred output suit, targets outside it. Death: a rightmost donor of the preferred rank and the lowest-rank
+  eligible receiver. Aura and Cryptid: require the preferred rank. Remaining ties by the tuple of displayed hand
+  positions. A targeted effect with no tuple satisfying its rule is **unavailable** if the recorded facts prove the
+  absence, and **unknown** otherwise. Untargeted effects (and Spectrals without selected targets) use their engine
+  action. K5 and K6 take the first eligible L_T card in displayed pack order; K9 and K10 take L_S list order, then
+  displayed pack order; a pack opened by the rule skips when no eligible card remains.
 - **L_T** = Magician, Empress, Hierophant, Lovers, Chariot, Justice, Strength, Hanged Man, Death, Devil, Tower, Star,
   Moon, Sun, World. **L_S**, in order: Black Hole, Familiar, Grim, Incantation, Talisman, Deja Vu, Trance, Medium,
   Cryptid, Aura; never Ankh, Hex, Wraith, Immolate, Ectoplasm, Ouija or Sigil.
 - **L_V** (K11 vouchers, Opus should-fix 4): Grabber, Wasteful, Paint Brush, Crystal Ball, Seed Money, Reroll Surplus,
-  Clearance Sale, Overstock, Telescope, Planet Merchant, Tarot Merchant, Hone, Magic Trick (and their upgraded tiers
-  when offered). Never Hieroglyph or Petroglyph (they move the ante back, so "the same blind" is undefined), Director's
+  Clearance Sale, Overstock, Telescope, Planet Merchant, Tarot Merchant, Hone, Magic Trick (upgraded tiers
+  cannot appear in Phase 1: the baseline never redeems a voucher). Never Hieroglyph or Petroglyph (they move the ante back, so "the same blind" is undefined), Director's
   Cut (acts through RerollBoss, which the table skips) or Blank. The readout reports every offered voucher key and the
   list's share of K11's exposure.
 
@@ -205,9 +228,9 @@ qualify in both) (Q1, both seats AGREE).
 | # | Class | Trigger and choice (public, at a decision point) | Action and pick / use rule |
 |---|---|---|---|
 | K1 | Top-hand Planet | shelf holds the Planet of T\*, affordable, free consumable slot | buy it; use it at once in the shop |
-| K2 | Celestial pack, left | shelf holds a Celestial pack, affordable | open it; at each pick: the Planet of T\* first, then by hand level, engine hand order, pack order; skip if no Planet is legal; use each pick at once |
+| K2 | Celestial pack, left | shelf holds a Celestial pack, affordable | open it; at each pick: the Planet of T\* first, then other Planets by highest displayed hand level, canonical engine hand order, displayed pack order; skip if no Planet is legal (a picked Planet applies through PickPackCard) |
 | K3 | Celestial pick, opened | an opened Celestial pack holds the Planet of T\* | pick it, use at once |
-| K4 | Deck-fixing Tarot | shelf holds an L_T Tarot, affordable, free consumable slot | buy and hold; at the first hand of the next blind only, use it on U_T if a legal preferred tuple exists, else keep it unused |
+| K4 | Deck-fixing Tarot | shelf holds an L_T Tarot, affordable, free consumable slot | buy and hold; before the first play or discard of the next blind, try U_T once on visible targets; keep it unused if no legal preferred tuple exists |
 | K5 | Arcana pack, left | shelf holds an Arcana pack, affordable | open it; at each pick: the first L_T Tarot with a legal preferred tuple, used on U_T; else skip |
 | K6 | Arcana pick, opened | an opened Arcana pack holds an L_T Tarot with a legal preferred tuple | pick and use it on U_T |
 | K7 | Standard pack, left | shelf holds a Standard pack, affordable | open it; at each pick: the first card with an enhancement, seal or edition that fits T\*; else skip |
@@ -216,7 +239,7 @@ qualify in both) (Q1, both seats AGREE).
 | K10 | Spectral pick, opened | an opened Spectral pack holds such an L_S card | pick and use it |
 | K11 | Voucher | shelf holds an L_V voucher with cost <= cash - 25 | redeem it |
 | K12 | $25 threshold | the network's resolved Reroll or BuyCard takes cash from >= 25 to < 25 | do not take it; propose exit instead |
-| K13 | Free-slot joker | a joker slot is free; the first affordable legal joker in displayed shelf order (the named offer); qualifies only where the baseline's action at that point neither buys a joker nor picks one from a pack (Opus B4) | buy it (AO v1 orders it) |
+| K13 | Free-slot joker | a joker slot is free; the first affordable legal joker in displayed shelf order (the named offer); qualifies only where the baseline's action at that point neither buys a joker nor picks one from a pack (Opus B4), and only in a visit the baseline leaves with a joker slot still free (a retrospective label, like an offer's fate; never a trigger input; Opus r2 N2) | buy it (AO v1 orders it) |
 
 - For an opened-pack rule, after its first pick both arms take SkipPack if the pack is still open (Sol B4).
 - K12 is a threshold rule: the crossing is the trigger; the change in interest is an outcome (Sol should-fix).
@@ -268,41 +291,78 @@ qualify in both) (Q1, both seats AGREE).
   state around each simulation; it does not replace the hidden-partition test.
 
 ### 6.2 The arms and the rest of the visit (Opus B1, Sol B2)
-**The two arms differ only by the rule's action.** Both start from the reconstructed state at the qualifying point,
-with the same analysis seed, and share one rest-of-visit policy **V**.
-- **Control**: the baseline's first action (section 2), then V.
-- **Treatment**: the rule's action with its pick/use rule, then the baseline's first action if it is still legal and
-  affordable, then V. Two rules replace the first action instead of preceding it: an opened-pack rule's pick replaces
-  the baseline's pick or skip, and K12's exit proposal replaces the baseline's Reroll or BuyCard. (This reads item 8's
-  "a purchase before a network or RR78 reroll" as "the purchase, then the same reroll", Opus B1; see Q8.)
-- **V**, the same in both arms. It is keyed to the **point kind and the baseline's first action**, in both arms, even
-  when the treatment can no longer take that action (then the treatment skips it and V continues). The point kind
-  governs where two bullets could apply:
-  - **kind (c)**: the remaining picks of any pack the treatment opened (its pick rule), then AO v1 re-run if the board
-    changed, then NextRound. No S32 and no second RR78. Left-pack rules (K2, K5, K7, K9) usually anchor here, because
-    packs are never rerolled;
-  - **kind (b)**, or a kind (a) NextRound proposal in RR78's scope: the rest of that exit sequence, no S32;
-  - **kind (a), any other first action** (a buy, sell, reroll, pack open, use, or a NextRound outside RR78's scope):
-    S32 on the shelf the arm faces, then the exit sequence;
-  - **inside a pack** (opened-pack rules, kind (a) in `pack_opening`): after the compared pick, SkipPack in both arms,
-    then by return phase: S32 and the exit sequence if the pack returns to a shop, P32 from blind select.
-- **What is replayed.** Only the control's first action is the recorded one, replayed by entity and target identity
-  (`sort_id`s). Every later step in both arms is computed on the arm's own reconstructed state: RR78 by the adapter,
-  AO v1 by its order function, S32 and P32 by their rules. At a kind (b) point, RR78's next step is recomputed by the
-  adapter from the arm's state (the shelf is the recorded one, so R's check sees the same offers).
+**The two arms differ only by the rule's action** (Sol r2 R2-2, verbatim in substance). Both arms start at the same
+reconstructed state with the same analysis draw.
+- **Control** takes the recorded first decision (section 2). **Treatment** executes the candidate action and its
+  immediate pick or use sequence, then attempts the recorded first decision if that action remains legal and affordable
+  (item 8 read as "the purchase, then the same reroll"; Q8 agreed by both seats in r2). The opened-pack rules and K12
+  replace the recorded first decision. Every recorded entity and target is resolved through its captured identity
+  (`sort_id`s). A refusal of a required control action makes the draw unsupported. The table reports how often the
+  treatment cannot execute the subsequent baseline action.
+- **An RR78 first action is computed, never replayed** (Opus r2 N1). It is "RR78 fires" at a kind (a) NextRound
+  proposal in RR78's scope, and "RR78 continues its firing" at a kind (b) point. In both arms the adapter computes it
+  from the arm's own state: cash, floor (max(25, interest_cap)), reroll count, stop rules. The treatment never takes a
+  recorded RR78 step that RR78's rules refuse in the treatment's state. A network first action (any other kind (a)
+  action) is replayed by entity and target identity.
+- **Control identity at the anchor** (Sol r2 R2-2): the capture records the RR78 firing key, reroll count and next
+  decision (a reroll, a committed sale-plus-buy trade executed as a unit, or a stop). In the control, the adapter's
+  computed first RR78 decision must equal the recorded one; a draw where it does not is unsupported (counted with its
+  weight). After an executed reroll both arms use the adapter for later decisions. After a completed trade or a stop:
+  AO v1, then NextRound. A stop carries no purchase. RR78 never restarts from zero at kind (b).
+- **Packs**: after a non-exit network action that opened a pack, that baseline-opened pack is closed with SkipPack in
+  either arm. A pack opened by the candidate uses the candidate's frozen selector until it closes. For an already open
+  pack comparison, the first pick or skip is compared, then SkipPack if the pack remains open. The pack's return phase is
+  followed before any shop action: S32 before the exit sequence if the compared action returns to or leaves the shop
+  open; directly to P32 if the pack returns to blind select.
+- **K12** is the one rule whose treatment V is keyed to its own action (Opus r2 N3, Sol r2 R2-2): the treatment's exit
+  proposal enters the exit sequence directly, with no S32 (RR78 keeps cash at or above max(25, interest_cap) and an R
+  trade keeps the $25 reserve, so the line holds). The control takes
+  the recorded Reroll or BuyCard, then S32, then the exit sequence. An explicit exit proposal never runs S32 first
+  (Q10 as Sol r2).
+- **Other kind (a) non-exit first actions** (a buy, sell, reroll, use): S32 on the shelf the arm faces, then the exit
+  sequence.
+- **K13's qualifying visit** (Opus r2 N2): in both arms S32 buys no joker in the qualifying visit, so V there is the
+  exit sequence alone; later shops run S32 unchanged.
+- **Kind (c)**: RR78 has finished. Any pack opened by the candidate is resolved by its selector, then AO v1 is applied
+  to the resulting state (also when the joker list is unchanged), then NextRound, taken last (Opus r2 should-fix 1).
+  No S32 and no further RR78.
 - **Exit sequence**: RR78 (rule R with the frozen rr78 config, floor, cap and stop rules) if the next blind is in Antes
   4-8, then AO v1, then NextRound. RR78 fires at most once per arm in the qualifying visit; at a kind (b) point the
   firing continues from the arm's own state and keeps its reroll count.
 - **RR78 on a bare `Game`** is a Phase 2 build deliverable: `evaluate` and RR78's stop rules run on a bare `Game` with
-  engine actions. Before Phase 2 uses it, it must reproduce 20 recorded RR78 firings from captured kind (a) states
-  (the full captured state with the hidden part loaded, for this check only, never a scorer input): the same actions
-  and the same post-step hashes. The 20 are frozen now: the first 15 kind (a) RR78 firings in `sample.tsv` run order
-  among accepted Phase 1 games, plus the first 5 firings in that order that end in an R trade and are not already among
-  them. If the check fails, every state whose V includes RR78 is **unscorable** with reason "control lacks RR78", and
+  engine actions. **Replay gate**: before Phase 2 uses it, it must reproduce 20 archived RR78 firings, bound before
+  capture: the first 15 in `sample.tsv` run order and within-game visit order, plus the first five distinct firings in
+  the same order that end in a trade and are not already among them. Their lossless pre-firing snapshots are private
+  replay fixtures (section 3.2 item 6). The checker requires the reconstructed full state's initial hash, and the
+  sequence of actions and post-step hashes, to match. Only the replay checker reads the fixtures; an unavailable
+  fixture leaves the gate incomplete. **Second check** (Opus r2 N1): the same 20 firings run from the reconstructed
+  public state (section 6.1) must give the same first R evaluation (outcome, eligible pairs, chosen pair) and the same
+  first stop or step, with gate J, `owns_stone` and the sellable set read from the reconstructed `Game` (sellable jokers
+  from `SellCard(area='jokers')`; a test checks the set is non-empty on a full board). Either check failing has the same
+  consequence. The 20 anchors are frozen now in `round32/lists/rr78_replay20.tsv` (sha256
+  a4e2feee505a325e997b533972cd9fef2827e3029265a3755c8ad0bd64ad07a9; `facts/rr78_replay_list.py`): the first 15
+  firings in run and visit order, the first 5 trade firings, then each stop reason in the sample (cap5, cash_joker,
+  floor, illegal, outcome, swap) covered by substitution (cash_joker and illegal replaced two floor firings). Thirteen
+  of the 20 come from one game (run order 1); the stop reasons, not the games, are what the set covers. Both checks run
+  as the first Phase 2 build step, as soon as those games are accepted in Phase 1 (Opus should-fix 3). The Phase 2 scoring process reads the public artifacts and declared control
+  descriptors only.
+- **R's estimator seed in the qualifying visit** (Opus r2 N1; Q13): the one live play used, `deal x 100 + visit` of
+  the recorded game and the qualifying visit (`replacement_rule.py:281-282`), the same in both arms and throughout the
+  firing. It seeds only R's own hand sampling from the order-free public pool (`pool_of`, `:213-225`); it reads no
+  engine RNG, deck order or future shelf. With it the control's RR78 at the recorded shelf reproduces the recorded
+  decision (Opus r2: raw and reconstructed Round 24 states gave identical R results in 87 of 87; with the seed shifted
+  by 7 deals, 35 of 87 changed). **Sensitivity** (Sol r2 R2-3): every Phase 2 estimate is also computed with R's
+  surrogate deal integer = the first eight bytes, big-endian, of SHA-256 of `round32-rr78-v1:<bank>:<draw>`, and the
+  table reports both; a rule whose status differs between the two is unresolved with reason "R seed sensitivity". Gate J,
+Stone and sellability inputs are recomputed from the modelled state, with fixtures for the first-action branches and
+  for resuming at a nonzero reroll count. If the check fails, every state whose V includes RR78 is **unscorable** with reason "control lacks RR78", and
   its estimate without RR78 is reported only as a sensitivity. **This is a single point of failure**: every exit in
   Antes 4-8 runs RR78, so a failed adapter leaves nearly every Phase 2 state unscorable and every rule unresolved.
-  Probe (`facts/r_bare.py`): R's `evaluate` ran on 87 sanitized Round 24 shop-exit snapshots from a bare `Game`, with
-  0 errors (outcomes no_pass 67, no_offer 15, free_slot 5). That shows it runs, not that it reproduces RR78.
+  Probe (`facts/r_bare.py`): R's `evaluate` ran on 87 sanitized Round 24 shop-exit snapshots from a bare `Game` with 0
+  errors, but the probe read sellable jokers as `SellJoker` while a bare `Game` offers `SellCard(area='jokers')`, so
+  its sellable set was empty and it never reached the estimator (Opus r2 premise 2). With that fixed, 35 of 87 states
+  reached the estimator with 0 errors, and raw and reconstructed states agreed under the recorded seed (Opus r2). It
+  shows the code runs, not that it reproduces RR78.
 - **AO v1 on a bare `Game`**: `joker_order_rule.board_ctx`, `classify`, `noop_reason`, `target` and `swap_plan` read
   the public snapshot; the swaps are engine `SwapJokersLeft` actions. Probe (`facts/ao_bare.py`, 260 sanitized Round 24
   shop-exit states): 254 of 254 reorderable boards reached AO's target order; 6 were no-op boards. If the build cannot
@@ -310,8 +370,14 @@ with the same analysis seed, and share one rest-of-visit policy **V**.
 - Unsupported anchors and action refusals are counted with their weight and reason.
 
 ### 6.3 Continuation policy P32 (named, fixed, public; both arms; after the qualifying visit)
-- **Hands**: Round 24's preview-best-play `policy_step` (`scripts/round24_clear.py:75-93`) with its own preview seed
-  from the analysis seed and decision index; no consumable use except a card the rule arm holds under its own use rule.
+- **Hands** (Sol r2 R2-3): for fully visible hands and boards, Round 24's preview-best-play sequence
+  (`scripts/round24_clear.py:75-93`) on a **preview copy** with a separate seed per decision; the preview copy uses the
+  public view, a fresh RNG and an unseen deck independently ordered from the preview seed. If a card in the hand or on
+  the joker board is face-down, the policy takes the first legal play tuple in displayed position order, ordered first by
+  tuple length, using only public selection constraints. K4 tries only visible targets. If a public action or preview
+  cannot be reconstructed, the draw is unsupported. The build tests choice invariance when hidden card identities,
+  unseen order and RNG vary with the public view fixed. The simulated engine still resolves the selected action with its
+  own hidden state. No consumable use except a card the rule arm holds under its own use rule.
 - **Each later shop, rule S32**: cash out; while a joker slot is free, buy the first affordable joker in displayed
   shelf order; no reroll, pack, voucher, Planet or Tarot; AO v1; NextRound. No RR78 in later shops. Every blind is
   selected (no skips).
@@ -319,7 +385,9 @@ with the same analysis seed, and share one rest-of-visit policy **V**.
   free slot. In the sample the board is full at 95.7-99.5% of Ante 4-8 blind entries (`advisor/round32_plan_opus_r1.md`
   B2). So after the qualifying visit, cash kept or saved has almost no use under P32. For a rule whose main effect is
   cash at later shops (K12; K11 when the voucher is Seed Money, Reroll Surplus, Clearance Sale or Overstock), E counts
-  only what the qualifying visit's V does with that cash (RR78's rerolls and trades). If its E is below the floor, the
+  mainly what the qualifying visit's V does with that cash (RR78's rerolls and trades), plus the rare later free slot
+  or cash-dependent joker. K11 is reported by voucher key with the mechanism P32 estimates (for example Crystal Ball's
+  extra slot has no use under S32; Overstock can change the current shelf; later reroll savings are unmeasured). If its E is below the floor, the
   reason reported is "P32 cannot value cash after the qualifying visit". The rule table reports each rule's mean cash
   difference between the arms at the qualifying visit's exit beside E, and marks other mechanisms P32 disables (for
   example future reroll savings) as unmeasured.
@@ -329,31 +397,56 @@ with the same analysis seed, and share one rest-of-visit policy **V**.
   next blind through the following ante's Boss, capped at the Ante 8 Boss. Every draw records one reach-and-clear
   result per target; earlier termination is a failed reach-and-clear; a path whose antes repeat or relabel so the
   target cannot be identified is unsupported for that draw.
-- **AUC** (item 8: "for that target"): for each target cell, pooled over the sampled units of every passing rule
-  (the control arm continues the baseline's own decision in every rule), bank A control estimates against archived
-  outcomes, design-weighted Mann-Whitney with half credit for ties; both labels present, at least 10 units per label,
-  and AUC >= 0.70. The per-rule AUC is reported where a rule has 10 units per label (Q12). Only validated
-  targets contribute to E; the Phase 1 ceiling within reach is recomputed on validated reach, and a rule that then
-  falls below the floor is unresolved with reason "unvalidated horizon". Counts and deal-level uncertainty are reported.
+- **AUC** (Sol r2 R2-6): for each target cell, bank A control scores against the archived clear and terminal-loss
+  labels. Weighted clear/loss pairs are compared **within each rule** for that cell, half credit for ties, and pooled by
+  summing the weighted concordance numerators and pair-weight denominators across those rule frames; a unit entering
+  a cell's pooled frame through several rules has its weight divided by the number of contributing rules (Opus r2
+  should-fix 5). Validation needs at
+  least 10 distinct scored copy-deals per label among the contributing frames and a pooled within-rule AUC >= 0.70. A
+  rule may use the cell only if its frame contributed both labels; where a rule has at least 10 distinct copy-deals per
+  label, its own AUC must also reach 0.70. Per-rule and cell support, deal-level intervals and coverage are reported.
+  The validation result is bounded by letting missing comparisons take any concordance in [0, 1] with the logged frame
+  and design weights; if coverage could change validation, that target is unvalidated for the affected rule.
+  Within-reach E_max and E are recomputed on each rule's validated cells; a rule that then falls below the floor is
+  unresolved with reason "unvalidated horizon".
 
 ### 6.5 Sampling (Sol B5)
 - **Loss unit**: a rule's first qualifying state in a game whose archived terminal loss cell (its one target) lies
   within the horizon. **Clear unit**: a (state, target) pair from the same rule and copy, where the game cleared that
   target within the horizon; a clear game can appear in several cell frames, and each selected pair counts against the
   clear cap even when its simulation is reused.
-- **Caps**: at most 600 loss units and 600 clear units in total. Integer quotas: each passing rule gets an equal share
+- **Scoring roster** (Sol r2 R2-5, Opus r2 N4; Q11): frozen before timing and logged before any allocation. A rule
+  gets Phase 2 slots only when it passes the Phase 1 gate and the upper bound on its provisional E_max minus W_1 is at
+  least 0.363. W_1 = 100 x (the census weights of the certainly triggered winners whose horizon does not include the
+  Ante 8 Boss) / 3,000 points; winners carry weight 1, so each counts 1/30 point. Each such winner has no usable Ante 8
+  Boss estimate, so section 7 counts it fully at risk whatever Phase 2 finds, and since E <= E_max the rule cannot pass.
+  The test applies to every rule, K11 and K12 included; there is no exception. Excluded rules are reported with reason
+  "winner risk (outside the horizon)", with E_max, W_1 and their triggered winners. From D6's horizon bounds a rule can
+  carry about 9 such winners at a first action at Ante 4, 47 at Ante 5 and 93 at Ante 6 before W_1 decides; Phase 1
+  decides which mid rules keep their slots. Quotas and validation use the roster only.
+- **Caps**: at most 600 loss units and 600 clear units in total. Integer quotas: each rule with slots gets an equal share
   of each cap, remainders in rule-id order, unused slots redistributed the same way until the budget or the frame is
-  used up. Within a rule's clear quota, Ante 8 Boss slots for that rule's triggered winners are reserved first (hash
-  order if they exceed it). The remaining clear slots and all loss slots are allocated by copy x target cell: if the
+  used up. Within a rule's clear quota, a **reserved winner frame** holds the rule's in-horizon Ante 8 Boss winner
+  units; if it selects m of M by the frozen hash, their inclusion probability is m / M, and the frame is excluded from
+  the ordinary clear allocation. The remaining clear slots and all loss slots are allocated by copy x target cell: if the
   quota covers min(available, 5) per stratum, that is assigned first; otherwise one per stratum in descending
   design-weighted size (copy then cell order as ties), cycling up to the minimum while slots remain; the residual goes
   by capped largest remainders in proportion to the remaining design-weighted frame. Ranking inside each frame uses the
   hash `round32-phase2-v1:<rule>:<copy>:<deal>:<target>:<label>`. Every frame count, quota and inclusion probability is
   logged before scoring. Each unit's weight is its design weight over its inclusion probability; a non-empty stratum
   with zero allocation carries its weight into the unknown contribution.
-- **Winners**: every triggered winner is in the winner ledger and is charged once, at the Ante 8 Boss. A winner
-  without a usable Ante 8 Boss estimate (out of horizon, unsampled, missing or refused) counts as fully at risk under
-  the bound. W estimated from the scored winners (weight over inclusion probability) is reported beside the bound (Q9).
+- **Winners**: every triggered winner is in the winner ledger and is charged once, at the Ante 8 Boss, with its census
+  weight. A winner without a usable Ante 8 Boss estimate (out of horizon, unsampled, missing or refused), and every
+  possibly triggered winner, counts as fully at risk under the bound. Inverse-probability weights are used only for the
+  separate scored-winner estimate (reported beside the bound, Q9 agreed) and the clear validation frame. Where W comes
+  from winners outside the horizon, the row says "triggered winners not scored (horizon)" beside the number.
+- **Estimator and missing data** (Sol r2 R2-5): for each allocated stratum, the fixed Phase 1 stratum weight times the
+  weighted sample mean of the paired draw changes, with the allocated sample as the denominator and each missing pair
+  of draws kept at its prespecified draw weight. Each missing draw's change is bounded by [-1, +1]; a stratum with zero
+  allocation gets its full Phase 1 stratum weight on that interval. The same bounds carry through signed E in each bank.
+  A gate stays unresolved when coverage can change the direction, the E floor or the winner-risk check. A capped
+  interruption keeps every allocated but unfinished unit as missing. If proportional quota reduction cannot fund any
+  valid allocation at the smallest D, the timing shortfall is reported and Phase 2 is unresolved.
 - `isolation_state` is asserted around every continuation.
 
 ### 6.6 Banks, draws, timing
@@ -479,26 +572,19 @@ From the two Phase 0 notes' "Files read" lists and the council notes:
 - No shelf, offer or pack content of any Phase 1 game beyond the RR78 joker-offer counts above has been read. No
   rule's exposure has been measured.
 
-## 13. Questions for plan council round 2
+## 13. Council questions: settled and open
 
-- **Q8 Treatment order.** Section 6.2 takes Opus's reading (the rule's action, then the baseline's first action if
-  still legal and affordable). Sol r1 B2 had the rule's action instead of the baseline's action, with a direct exit
-  for exit anchors. AGREE with 6.2, or replacement text.
-- **Q9 Winner risk for mid-window rules.** Charging every triggered winner at the Ante 8 Boss and counting a winner
-  outside the horizon as fully at risk (Sol B5) means a mid-window rule triggered in many winners fails the winner
-  check by construction (about 1.67 points per 50 such winners; Opus should-fix 3), so it can be at best unresolved
-  ("winner risk"). The plan keeps this and reports W from scored winners beside it. AGREE, or replacement text.
-- **Q10 K12 under V.** K12's treatment proposes exit, which in Antes 4-8 runs RR78 (the baseline system's own exit),
-  rather than Sol's "immediate AO and NextRound". AGREE, or replacement text.
+Settled in round 2 (both seats): **Q8** the treatment inserts the rule's action before the same first decision when
+still legal (Sol accepted the insertion estimand; RR78 first actions are computed, N1); **Q9** winners charged at the
+Ante 8 Boss with the scored-only estimate beside it; **Q10** K12's exit goes straight to the exit sequence, no S32
+(both seats' text); **Q11** the roster rule in section 6.5 with no exception (Sol R2-5 and Opus N4 agree); **Q12** pooled
+within-rule AUC per target (Sol R2-6, the stricter of the two; Opus agreed to pooling).
 
-- **Q11 Which rules get Phase 2 slots.** For a mid-window rule every triggered winner lies outside the horizon, so
-  under section 7 its winner bound is known from Phase 1: W = (triggered winners) / 30 points (winners carry weight 1).
-  A rule with provisional E_max - W < 0.363 cannot pass. The plan gives such a rule **no Phase 2 slots**: it is
-  unresolved with reason "winner risk (outside the horizon)", and its slots go to the others. K12 and the four cash
-  vouchers keep their slots, because the qualifying visit's V (RR78's rerolls and trades) can use the cash. AGREE, or
-  replacement text.
-- **Q12 AUC frame.** Pooled per target cell across passing rules (section 6.4), because a rule-by-cell frame of 600
-  units split over several rules may hold under 10 per label. AGREE, or replacement text.
+Open for round 3:
+- **Q13 R's estimator seed in the qualifying visit.** v3 uses the recorded `deal x 100 + visit` (Opus r2 N1: R's own
+  policy seed over the order-free public pool, reading no engine RNG; it makes the control reproduce the recorded RR78
+  decision, 87/87 against 52/87 with a shifted seed) and reports every estimate under Sol r2's surrogate seed as a
+  sensitivity, with a status that differs between the two made unresolved. AGREE, or replacement text.
 
 ## 14. Changes in v2 (plan council round 1)
 
@@ -523,3 +609,26 @@ condition, V's precedence and replay rules, the RR78 adapter's frozen replay set
 - Should-fix taken: item 3's sentence; provisional Phase 1 ceiling; the item 12 columns and multiplicity count
   (section 8); conditional wording of the D6 bounds; full hashes printed; early Phase 1-only rows; hidden targets drawn
   from the analysis seed.
+
+## 15. Changes in v3 (plan council round 2)
+
+Both seats DISAGREE in r2 (`advisor/round32_plan_sol_r2.md` R2-1 to R2-6, `advisor/round32_plan_opus_r2.md` N1 to N4).
+Every blocking text is taken; the one conflict (R's seed) is Q13.
+- Sol R2-1: scalar-only R pair rows (no `post` snapshot, no draw arrays); proposal and action separate; separate
+  legality, table, network-mask and exclusion fields with a fixture-verified tuple resolver and "unknown" tuples;
+  certain/possible exposure bounds for unknown points, recurrence and the winner ledger (3.2, 3.3, 4.1).
+- Sol R2-2 with Opus N1-N3: arms and transitions rewritten: RR78 first actions computed from each arm's state, the
+  control's computed RR78 decision checked against the recorded one, trades as a unit, baseline-opened packs closed
+  with SkipPack, return phases, K12 straight to the exit sequence, kind (c) ordering, K13's qualifying visit without
+  S32 purchases and K13 limited to visits the baseline leaves with a free slot (4.3, 6.2).
+- Sol R2-3 with Opus N1: private replay fixtures for the 20 anchors (3.2 item 6), the anchors frozen now in
+  `lists/rr78_replay20.tsv` covering all six stop reasons, the second (public-state) replay check, the public-only
+  preview copy and the face-down fallback for hand play (6.2, 6.3).
+- Sol R2-4: opened-pack rules compare only PickPackCard / SkipPack; pick orders; U_T as requirements; unavailable vs
+  unknown targets; Straight Flush / Flush House / Flush Five tests; K4's single attempt (4.1-4.3).
+- Sol R2-5 with Opus N4: the scoring roster and W_1 in 6.5, the reserved winner frame with m / M, the stratum estimator
+  and the [-1, +1] missing-data bounds (6.5).
+- Sol R2-6: within-rule pooled AUC with support and coverage bounds; Opus should-fix 5's de-duplication (6.4).
+- Should-fix taken: zero-length prefix (3.1); interest "unavailable" (3.2); K11 by voucher key and mechanism, and the
+  softened cash sentence (6.3); the r_bare correction (6.2); kind (c) order; W label "not scored (horizon)"; L_V
+  upgraded tiers; early-row status by item 9 (3.4); the adapter checks run first in the Phase 2 build.
