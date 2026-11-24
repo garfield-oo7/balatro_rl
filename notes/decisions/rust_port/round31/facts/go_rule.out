@@ -1,0 +1,6 @@
+Delta=0.008667 s=0.117117 r_c=1.0276 c=105.85 trigger games=1245 t=137.87
+base: N=1432 H=25.33 h  pass=False
+Delta x0.75: N=2546 H=45.03 h  pass=False
+s x1.25: N=2238 H=39.59 h  pass=False
+t x1.25: N=1432 H=27.55 h  pass=False
+wins gained by copy {'copy1': 0, 'copy2': 0, 'copy3': 0} net wins 0 (b) needs >= 9

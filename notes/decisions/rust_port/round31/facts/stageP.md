@@ -35,7 +35,8 @@ and no leak or isolation assert fired.
   3, 3, 3 and 9 blinds; 9 of the 26 come from one game (copy 3, deal 980481).
 - **Ante 8 Boss.** No save: 0 of the 152 archived candidates, and 0 of the 152 games where LD acted, over 107
   distinct deals. The exact binomial 95% interval, 0 to 2.4%, is descriptive only, because copies share deals. The
-  checker's deal-cluster interval reads [0, 0], an artifact of zero events; it gives no useful upper bound.
+  checker's deal-cluster interval reads [0, 0], an artifact of zero events; it gives no useful upper bound. Treating
+  the 107 deals as the units, the Clopper-Pearson upper 95% bound is 3.4% (1 - 0.025^(1/107)).
 - **LD's action.** About 2.7 discards per acted game (3,377 / 1,231); it keeps digging while hands stay at one and
   the conditions hold. At the Ante 8 Boss: 537 discards over 152 games (3.5 per game). Ranker levels: C1 on nearly
   all rows, C2 on 1, the first-largest fallback on 8, none 0. The pilot shows how often this rule's digs cleared;
@@ -67,14 +68,30 @@ games); n = 1,245; f = 1.42. N = ceil((2.8 s / Δ)^2), H(N) = 1.10 x (N / 1,000)
 - **(b) fails**: 0 net wins in the 3,000 pairs (needs at least 9, wins in at least 2 copies).
 - Validity stops clear and the pilot complete: yes.
 
-Computed by hand from `pilot_check.json` (no tool computes the go rule); the script and its output are in the campaign
-log row.
+Computed from `pilot_check.json` by `facts/go_rule.py` (output `facts/go_rule.out`); no build tool computes the go rule.
+Both council seats recomputed it independently from the raw records and got the same values.
 
 ## What it means
 
-LD does what it was built to do. It never cost a blind (0 paired losses in 1,245 replays), and it saved 9 losing last
-hands. But the effect is small: about 0.009 blinds per deal. None of the saves turned into a win, and it never saved
+LD does what it was built to do: it saved 9 losing last hands. The 0 paired losses confirm that the bound held. They
+are not separate evidence of safety, because LD acts only in a blind the control already loses. But the effect is small: about 0.009 blinds per deal. None of the saves turned into a win, and it never saved
 an Ante 8 Boss. A fresh test that could detect a gain this small would need about 1,400 deals and 25 Mac hours, more
 than the plan allows. The lever-decision exposure (1,245 trigger games, 152 at the Ante 8 Boss) was right. What the
 pilot adds is the save rate: when every searched option already scores 0 on the last hand, digging cleared the blind
 in 9 of 1,245 games. The pilot does not show why the new cards so rarely made a clearing hand.
+
+## Verdict council (protocol step 6)
+
+Fresh Sol (`advisor/round31_verdict_sol_r1.md`) and Opus (`advisor/round31_verdict_opus_r1.md`) both **AGREE**: adopt
+nothing; Round 31 closes with its facts and pilot readouts; the offer collection goes to a separate shop-records facts
+pass. Both recomputed Δ, s, t and H(N) from the raw records and matched. Should-fix items are applied above. Other
+findings, as the Opus seat reported them (not pre-registered, descriptive):
+- Over all 3,377 LD actions, U's route split is static preview 2,528 and high board 849.
+- LD tried the Ante 8 Boss 154 times (152 trigger games plus 2 reached after an earlier save) and never cleared it.
+  One extra blind beyond the 9 saves was cleared by LD after a save (Ante 8 Big, copy 2, deal 980218); it is inside
+  the 26 blinds gained.
+- At the Ante 8 Boss the median U / need is 0.23, against 0.61 in the games LD saved; saves rise from 2 of 361 below
+  0.2 to 3 of 41 at 0.8-1.0. The losing late hands usually reach about a quarter of the need, so the shortfall is in
+  the build, not in the last hand's cards.
+- Gate (a) still fails without the largest single gain (copy 3, deal 980481: H = 20.5 h) and with the measured
+  elapsed factor in place of the frozen 1.42 (H = 19.2 h).
