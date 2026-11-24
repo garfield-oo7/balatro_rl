@@ -346,10 +346,11 @@ def test_mask_classes_from_reads():
     r = row(table=[[5, None, None], [15, 0, None], [8, 0, None], [6, None, None]],
             wrapper_mask="1011", net_mask="1010")
     r["targeting"]["type_mask"] = "".join("0" if t == 12 else "1" for t in range(23))
+    r["targeting"]["entity_masks"].update({"22": "11000000", "15": "10000000"})   # B7: no entity mask is unknown
     assert R.mask_class(r, 12, 0) == "engine_illegal"
     assert R.mask_class(r, 22, 1) == "legal_absent"
-    assert R.mask_class(r, 15, 0) == "wrapper_masked"
-    assert R.mask_class(r, 6) == "rule_excluded"
+    assert R.mask_class(r, 15, 0) == "base_masked"                     # review r1 B7: the base mask is off
+    assert R.mask_class(r, 6) == "wrapper_masked"                      # base on, network off (plan 3.3), not a rule
     assert R.mask_class(r, 5) == "available"
     r["targeting"]["entity_masks"]["8"] = "0" * 8
     assert R.mask_class(r, 8, 0) == "engine_illegal"
@@ -398,7 +399,7 @@ def test_mask_classes_on_a_fixture_shop(engine_rows):
     assert not any(t == rc.USE for t, _, _ in table)                   # the held Magician: no shop-phase table entry
     assert R.mask_class(r, rc.USE, 0, cards=(0,)) == "engine_illegal"  # type 11 is off in the shop's type mask
     assert R.mask_class(r, rc.REDEEM, 0) == "available"
-    assert R.mask_class(r, rc.SWAP_R, 0) == "wrapper_masked"
+    assert R.mask_class(r, rc.SWAP_R, 0) == "base_masked"              # in the table, off in the env's mask
     assert R.mask_class(r, rc.SWAP_L, 0) == "engine_illegal"           # the leftmost joker cannot move left
     assert R.mask_class(r, rc.BUY_AND_USE, 0) == "engine_illegal"     # a joker cannot be bought and used
     assert r["shelf"][2]["key"] == "c_mercury" and not any(t == rc.BUY_AND_USE for t, _, _ in table)
@@ -494,3 +495,97 @@ def test_death_allows_a_receiver_of_the_preferred_rank():
                      0, ctx_k()) == R.Tuple_("tuple", (0, 1))
     d = [card(3), card(13), card(5), card(13)]
     assert R.resolve("c_death", pack_row(d, "c_death", 2, 2), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (0, 3))
+
+
+# ------------------------------------------------------------------------------------------------ fix B: B7 mask facts
+def test_mask_facts_are_separate_and_the_network_is_not_a_rule():
+    """Review r1 B7: legality, table presence, base and network membership and the scripted decision are separate
+    facts; a network-masked action is wrapper-masked; an RR78 or post-scripted point has no network layer ("n/a") and
+    its alternatives are rule-excluded, with RR78's stop and R's ineligible classes in the facts."""
+    r = row(table=[[5, None, None], [15, 0, None], [8, 0, None], [6, None, None]], wrapper_mask="1011", net_mask="1010")
+    f = R.action_facts(r, 6)
+    assert (f["engine_legal"], f["table_index"], f["base"], f["network"], f["scripted"]) == (True, 3, True, False, None)
+    firing = {"key": "1:1:9:40", "stop": "floor", "evals": [
+        {"k": 0, "next": "reroll", "outcome": "no_pass", "eval": {"inel_class": 2, "inel_reserve": 1}},
+        {"k": 1, "next": "stop:floor", "outcome": "no_offer", "eval": {"inel_class": 0}}]}
+    b = row(kind="b", table=[[5, None, None], [8, 0, None], [6, None, None]], wrapper_mask="111", net_mask=None,
+            rr_firing="1:1:9:40", rr_k=1, rr_next="stop:floor",
+            resolved={"index": 2, "type": 6, "rule": "", "entity_sid": None, "card_sids": None})
+    fb = R.action_facts(b, rc.REROLL, firings={"1:1:9:40": firing})
+    assert fb["network"] == "n/a" and fb["scripted"]["next"] == "stop:floor" and fb["scripted"]["stop"] == "floor"
+    assert R.mask_class(b, rc.REROLL, firings={"1:1:9:40": firing}) == "rule_excluded"
+    assert R.mask_class(b, rc.NEXT_ROUND) == "scripted"
+    a = row(table=[[5, None, None], [6, None, None]], wrapper_mask="11", net_mask="11", rr_firing="1:1:9:40")
+    fa = R.action_facts(a, rc.REROLL, firings={"1:1:9:40": firing})
+    assert fa["network"] is True and fa["scripted"]["inel"] == {"inel_class": 2, "inel_reserve": 1}
+    c = row(kind="c", table=[[5, None, None], [6, None, None]], wrapper_mask="11", net_mask=None,
+            resolved={"index": 1, "type": 6, "rule": "", "entity_sid": None, "card_sids": None})
+    assert R.mask_class(c, rc.REROLL) == "rule_excluded" and R.mask_class(c, rc.NEXT_ROUND) == "scripted"
+    assert R.action_facts(c, rc.REROLL)["scripted"] == {"point": "post_scripted_exit", "next": "NextRound"}
+    no_base = row(table=[[5, None, None]], wrapper_mask=None, net_mask=None)
+    assert R.mask_class(no_base, rc.REROLL) == "unknown"
+
+
+@pytest.fixture(scope="module")
+def magician_pick():
+    """A real opened Arcana pack (the base_shop fixture) whose first card is The Magician: the capture's row, the
+    environment and the table, at the pack decision."""
+    import copy
+
+    import rust_shop_state as rs3
+    import test_rs_support as S
+    import test_shop06_af as t6
+    from balatro_wrappers import RunWrapper, make_base_env
+    g = S.game_from_snap(copy.deepcopy(t6.base_shop(ante=5)))
+    g.debug_add("p_arcana_normal_1")
+    rw = RunWrapper(make_base_env())
+    env = t6.Install(rw, g.to_dict(), S)
+    env.reset(seed=797001)
+    env.step(next(i for i, a in enumerate(rw.action_table) if int(a.action_type) == rc.OPEN and a.entity_target == 1))
+    rw.cache.game.debug_add("c_magician")
+    snap = rw.cache.game.to_dict()
+    snap["areas"]["pack_cards"][0] = snap["areas"]["consumables"].pop()       # The Magician as pack card 0
+    rw = RunWrapper(make_base_env())
+    env = t6.Install(rw, snap, S)
+    env.reset(seed=797001)
+    cap = rc.Capture(1, 797001)
+    d = rs3.snapshot_of(rw.cache).d
+    mask = env.action_masks()
+    cap._row("a", rw, 1, str(d["phase"]), 1, d, rw.action_table, mask, mask, None)  # noqa: SLF001
+    doc = cap.finish()
+    return cap.rows[-1], rc.record_state(doc["public"], None, 0)[0], env, rw
+
+
+def test_pack_pick_facts_on_the_engine(magician_pick):
+    """Review r1 B7 and open point 14: an actual PickPackCard with targets. The resolver's tuple is legal, in the
+    table and available, the engine accepts it and applies it to the cards it names; a tuple over the card's maximum
+    is engine-illegal and the engine refuses it; with the target facts unresolved, a tuple the table holds is unknown,
+    not available."""
+    import jackdaw.engine.actions as A
+    r, st, env, rw = magician_pick
+    assert r["phase"] == "pack_opening" and r["pack"]["contents"][0]["key"] == "c_magician"
+    ctx = R.context(st)
+    assert ctx["rank"] == 14 and r["pack"]["dealt_hand"][0]["rank"] == "Ace"
+    u = R.resolve("c_magician", r, "pack_cards", 0, ctx)
+    assert u == R.Tuple_("tuple", (0,))
+    ev = R.evaluate("K6", r, st, ctx)
+    assert ev.status == "select" and ev.action == (rc.PICK, 0, [0]) and ev.legal is True
+    f = R.action_facts(r, rc.PICK, 0, (0,))
+    assert (f["tuple"], f["engine_legal"], f["base"], f["network"]) == ("legal", True, True, True)
+    assert R.mask_class(r, rc.PICK, 0, (0,)) == "available"
+    game = rw.cache.game
+    assert game.check(A.PickPackCard(0, (0,))) is None
+    assert R.action_facts(r, rc.PICK, 0, (0, 1, 2))["tuple"] == "illegal"
+    assert R.mask_class(r, rc.PICK, 0, (0, 1, 2)) == "engine_illegal"
+    assert game.check(A.PickPackCard(0, (0, 1, 2))) is not None
+    ace = r["pack"]["dealt_hand"][0]["sort_id"]
+    i = next(i for i, a in enumerate(rw.action_table) if int(a.action_type) == rc.PICK and a.entity_target == 0
+             and a.card_target is not None and tuple(a.card_target) == (0,))
+    env.step(i)
+    after = {int(c["sort_id"]): c for c in game.to_dict()["areas"]["deck"] + game.to_dict()["areas"]["hand"]}
+    assert after[ace]["center"] == "m_lucky"                            # The Magician applied to the Ace it named
+    broken = {**r, "targeting": {**r["targeting"], "pack_cards": [{"i": 0, "error": "no info"},
+                                                                  *r["targeting"]["pack_cards"][1:]]}}
+    fb = R.action_facts(broken, rc.PICK, 0, (0,))
+    assert fb["table_index"] is not None and fb["tuple"] == "unknown"
+    assert R.mask_class(broken, rc.PICK, 0, (0,)) == "unknown"         # in the table, still unresolved

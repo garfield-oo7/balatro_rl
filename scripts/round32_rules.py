@@ -12,7 +12,8 @@ only by the qualifying walk, never by a trigger. Nothing here plays, simulates o
 - **Phase 1 (3.4, 6.5, 7):** the conversion table recomputed from the world's outcomes (`conversion_table`), exposure
   counts and E_max within the horizon (provisional) and over all later cells with certain/possible bounds, appearance,
   recurrence, the winner ledger and W_1 (the roster test), the early rows and the statuses (`phase1_table`).
-- **Mask classes (3.3):** `mask_class(row, type, entity, cards)` from reads only.
+- **Mask facts (3.3):** `action_facts(row, type, entity, cards)` (legality, table, base and network
+  membership, the scripted decision, each separately) and `mask_class`, derived from them.
 - **Readouts (3.4):** `readouts(games)`.
 
 A game here is {"copy", "deal", "records" (the capture's records part), "states" (row id -> the row's public part),
@@ -688,41 +689,106 @@ def phase1_table(games: list[dict], weights: dict, conv: dict, missing: dict | N
     return out
 
 
-# ------------------------------------------------------------------------------------------------ mask classes
-def mask_class(row: dict, t: int, e: int | None = None, cards=None) -> str:
-    """Plan 3.3, from reads only: "engine_illegal" (off in type_mask or the entity mask), "unknown" (a targeted tuple
-    the facts cannot resolve), "legal_absent" (legal independently of the table and not in it: types 21 and 22, sells
-    at round_eval), "wrapper_masked" (in the table, base mask on, wrapper mask off), "rule_excluded" (wrapper mask on,
-    network mask off), "available" (in the table and in the network's mask)."""
+# ------------------------------------------------------------------------------------------------ mask facts
+# The row fields that hold plan 3.3's mask layers (the one place their names live). At eabbfa947 the capture records
+# `env.action_masks()` (the plan's base mask) as `wrapper_mask` and the policy mask the network acts under as
+# `net_mask`; its `base_mask` is table membership only. Fix A renames them: rewire this accessor, nothing else.
+MASK_FIELDS = {"base": "wrapper_mask", "network": "net_mask"}
+ABSENT_LEGAL = (21, rc.BUY_AND_USE)                  # legal independently of the table (plan 3.3), with sells at round_eval
+
+
+def mask_layers(row: dict) -> tuple[str | None, str | None]:
+    """(base, network) mask bits over the row's table; None where the row recorded no such layer."""
+    return row.get(MASK_FIELDS["base"]), row.get(MASK_FIELDS["network"])
+
+
+def _tuple_fact(row: dict, t: int, e: int | None, cards) -> str | None:
+    """A targeted tuple's engine legality from the captured facts alone, whether or not the table holds it: "legal",
+    "illegal" or "unknown"; None when the query names no cards."""
+    if cards is None:
+        return None
+    area = "consumables" if t == rc.USE else "pack_cards" if t == rc.PICK else None
+    tuples = None if area is None or e is None else legal_tuples(row, area, e)
+    if tuples is None:
+        return "unknown"
+    return "legal" if tuple(cards) in tuples else "illegal"
+
+
+def scripted_context(row: dict, firings: dict | None) -> dict | None:
+    """The scripted decision at a row the network does not decide: an RR78 decision (the exit proposal that fired it,
+    or a kind b post-reroll shelf) with R's evaluation there (outcome, ineligible-pair counts by class) and RR78's
+    next step ("reroll", "trade" or "stop:<reason>"); the post-scripted exit (kind c), where only NextRound runs."""
+    key = row.get("rr_firing")
+    if key is not None:
+        f = (firings or {}).get(key)
+        k = int(row.get("rr_k") or 0)
+        ev = (f or {}).get("evals") or []
+        e = ev[k] if k < len(ev) else {}
+        er = e.get("eval") or {}
+        return {"point": "rr78", "firing": key, "k": k, "next": e.get("next", row.get("rr_next")),
+                "stop": (f or {}).get("stop"), "outcome": e.get("outcome"),
+                "inel": {c: int(v) for c, v in er.items() if c.startswith("inel_") and v not in ("", None)}}
+    if row.get("kind") == "c":
+        return {"point": "post_scripted_exit", "next": "NextRound"}
+    return None
+
+
+def action_facts(row: dict, t: int, e: int | None = None, cards=None, firings: dict | None = None) -> dict:
+    """Plan 3.3's separate facts for one queried action at one decision row, from reads only: engine legality (type
+    mask, entity mask and, for a targeted tuple, the resolver's independent check even when the table holds it), table
+    presence, base- and network-mask membership ("n/a" for the network at a scripted point) and the scripted
+    decision there. `firings`: the game's rr_firings by key (records), for R's and RR78's facts."""
     tg = row.get("targeting") or {}
     tm = tg.get("type_mask")
-    if tm is None:
-        return "unknown"
-    if t >= len(tm) or tm[t] != "1":
-        return "engine_illegal"
-    if e is not None:
-        leg = entity_legal(row, t, e)
-        if leg is False:
-            return "engine_illegal"
-        if leg is None and str(t) in (tg.get("entity_masks") or {}):
-            return "unknown"
+    type_legal = None if tm is None else (t < len(tm) and tm[t] == "1")
+    ent = None if e is None else entity_legal(row, t, e)
+    tup = _tuple_fact(row, t, e, cards)
+    parts = [type_legal] + ([ent] if e is not None else []) + \
+        ([None if tup == "unknown" else tup == "legal"] if tup is not None else [])
+    legal = False if False in parts else (None if None in parts else True)
     i = in_table(row, t, e, cards)
-    if cards is not None and i is None:
-        area = "consumables" if t == rc.USE else "pack_cards" if t == rc.PICK else None
-        tuples = None if area is None else legal_tuples(row, area, e)
-        if tuples is None:
-            return "unknown"
-        return "engine_illegal" if tuple(cards) not in tuples else "unknown"
+    base, net = mask_layers(row)
+    scripted = scripted_context(row, firings)
     if i is None:
-        if t in (21, 22) or (t in (rc.SELL_JOKER, rc.SELL_CONS) and row["phase"] == "round_eval"):
+        b = n = None
+    else:
+        b = None if base is None or i >= len(base) else base[i] == "1"
+        n = "n/a" if (net is None and row.get("kind") in ("b", "c")) else \
+            (None if net is None or i >= len(net) else net[i] == "1")
+    return {"type_legal": type_legal, "entity_legal": ent, "tuple": tup, "engine_legal": legal, "table_index": i,
+            "base": b, "network": n, "scripted": scripted}
+
+
+def classify(f: dict, row: dict, t: int) -> str:
+    """Plan 3.3's class from the separate facts: engine_illegal, unknown, legal_absent (legality established
+    independently of the table: types 21 and 22, sells at round_eval), base_masked (in the table, base mask off),
+    wrapper_masked (base on, network off), rule_excluded (a scripted point's alternative: RR78's stop or R's choice,
+    or the post-scripted exit; the reason is in the facts), scripted (the action the script took there), available
+    (base and network on)."""
+    if f["engine_legal"] is False:
+        return "engine_illegal"
+    if f["engine_legal"] is None:
+        return "unknown"
+    if f["table_index"] is None:
+        if t in ABSENT_LEGAL or (t in (rc.SELL_JOKER, rc.SELL_CONS) and row.get("phase") == "round_eval"):
             return "legal_absent"
         return "unknown"
-    wm, nm = row.get("wrapper_mask"), row.get("net_mask")
-    if wm is not None and wm[i] == "0":
-        return "wrapper_masked"
-    if nm is not None and nm[i] == "0":
-        return "rule_excluded"
-    return "available"
+    if f["base"] is None:
+        return "unknown"
+    if not f["base"]:
+        return "base_masked"
+    if f["network"] == "n/a":
+        res = row.get("resolved") or {}
+        took = res.get("index") == f["table_index"] and res.get("type") == t
+        return "scripted" if took else "rule_excluded"
+    if f["network"] is None:
+        return "unknown"
+    return "available" if f["network"] else "wrapper_masked"
+
+
+def mask_class(row: dict, t: int, e: int | None = None, cards=None, firings: dict | None = None) -> str:
+    """Plan 3.3's class of one action at one row (`classify` of `action_facts`)."""
+    return classify(action_facts(row, t, e, cards, firings), row, t)
 
 
 # ------------------------------------------------------------------------------------------------ readouts
@@ -745,6 +811,7 @@ def readouts(games: list[dict], subset: Callable[[dict], bool] = lambda g: True)
             out[f"offers/{g['copy']}/{a}"][f"{o['area']}:{kind}:{o['fate']}"] += 1
             if o["area"] == "shop_vouchers":
                 out["vouchers"][o["key"]] += 1
+        firings = {f["key"]: f for f in rec.get("rr_firings") or []}
         for r in rec["decisions"]:
             i = next_blind(r)
             a = "?" if i is None else i // 3 + 1
@@ -762,7 +829,7 @@ def readouts(games: list[dict], subset: Callable[[dict], bool] = lambda g: True)
                 elif res.get("type") == rc.SKIP_PACK:
                     out[f"pack/{r['pack']['kind']}"]["skip"] += 1
             for (t, e, cards) in r.get("table") or []:
-                out[f"mask/{r['kind']}"][mask_class(r, t, e, cards)] += 1
+                out[f"mask/{r['kind']}"][mask_class(r, t, e, cards, firings)] += 1
             res = r.get("resolved") or {}
             if res.get("type") == rc.REROLL:
                 who = "rr78" if res.get("rule") == "RR" else "network"
