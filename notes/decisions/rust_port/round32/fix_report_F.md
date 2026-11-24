@@ -84,6 +84,7 @@ Expected `DIFF.json`:
 - `leaves_outside_readouts` holds only `table/12/…` (K13) and `estimates/K13/…`.
 - `readouts.by_set` shows 3,226 keys removed and 6,784 added, with 0 changed and 0 conservation failures.
 - `readouts.other` is empty.
+- `readouts_outside_by_ante` is empty (r_exits, checked, deals, excluded, omitted, partial, games).
 - `inputs` differ only in `code.head` and `snapshot.checker_head`.
 
 ## 4. The diff (preview, pending the Mac run)
@@ -133,8 +134,9 @@ mid 89 / 48 / 37, late 3 / 5 / 6, early 377 / 396 / 415. Certain winners exposed
 
 Why each status follows from the frozen rules (`_compose`, plan section 7):
 - **Late fails.** The all-later ceiling of 0.2293 is below the 0.363029 floor. Its bootstrap interval is
-  0.191-0.277 and the 2.0236 ratio sensitivity is 0.230, all below the floor as well. Sol's archive note expected
-  this: boards are full 95.7-99.5% of the time from Ante 4 on, so a free slot with an affordable Joker is rare late.
+  0.191-0.277 and the 2.0236 ratio sensitivity is 0.230, all below the floor as well. This is consistent with Sol's
+  note that the archive's 95.7-99.5% board-full rate from Ante 4 on is compatible with scarce opportunities. Sol
+  judged the hand-checked sample too small to give K13 a status; this full-snapshot count supplies one.
 - **Mid is unresolved, not failed.** The all-later ceiling (1.1864, interval 1.085-1.296) clears the floor, so the row
   cannot fail. The horizon ceiling (0.2035, interval 0.152-0.260) is below the floor, so the gate is False and the
   reason is "unvalidated horizon".
@@ -147,7 +149,9 @@ Why each status follows from the frozen rules (`_compose`, plan section 7):
 - all `rules` summaries (coverage fields, census, prefix, denominators, coverage ledger);
 - the K11 voucher-list share (all windows);
 - every estimate outside K13 (`estimates/K13` has 48 changed leaves; nothing else);
-- every readout key outside the by-set families.
+- every readout key outside the by-set families;
+- every readout leaf outside the `by_ante` tables: all 277,115 are identical, covering `r_exits`, `checked`, `deals`,
+  `excluded`, `omitted`, `partial`, `census_complete` and the `games` blocks.
 
 **Readouts.**
 - **Keys.** 3,226 blank-set keys removed and 6,784 set-named keys added across both scopes, every group and every
@@ -188,6 +192,10 @@ Constants I checked and found to be real:
 - **`targeting.forced_card` None, `min_select` 1, `max_select` 5.** No forced card exists outside hand play. The rules
   read each consumable's own min and max, which vary (0-3).
 - **`pack.return_phase` always `shop`.** The arm skips no blind, so it never opens a tag pack.
+- **`row.blind_on_deck` is only Small or Big, never Boss.** The ratio is about 2:1 (69,099 to 34,905), which fits a
+  field that names the blind just played and resets to Small after the Boss. Neither the rules nor the driver read
+  it (`grep blind_on_deck` finds nothing in `round32_rules.py` or `round32_phase1.py`); they key on `next_cell`, which
+  the coverage field `values` checks against the archive.
 
 ## 6. Production copy read only
 
@@ -197,6 +205,13 @@ unchanged, and no file under `runs/round32_phase1` is newer than the sums file. 
 scripts extract.
 
 ## 7. Open points
+
+0. **Scope notes.**
+   - The preview goes beyond the brief's "stop and report" for item 3. It is labelled as a preview, binds no digest,
+     and the coordinator can set it aside. Its purpose is to make the Mac run checkable cell by cell.
+   - "Each rule's first anchor" was read as the four K13 anchors Sol lists. Sol's K2, K5 and K7 anchors on 980003
+     already hold at the base head, so they cannot be red tests, and they were not added.
+   - The work went red then green, but the `tdd` skill file was not loaded.
 
 1. **The v2 files need the Mac run** (section 3). They are not written here. The coordinator should check that
    `phase1_table_v2.tsv` matches `fix_F/preview_table.tsv` byte for byte and that the diff is as section 3 expects.

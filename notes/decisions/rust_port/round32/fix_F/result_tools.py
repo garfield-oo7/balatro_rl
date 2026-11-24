@@ -147,6 +147,18 @@ def _same_cell(a, b) -> bool:
     return _same(a, b)
 
 
+def readouts_outside_by_ante(old: dict, new: dict) -> list[tuple[str, object, object]]:
+    """Every readout leaf outside the groups' by_ante tables (r_exits, checked, deals, excluded, omitted, partial,
+    games, census_complete, each group's games) that differs."""
+    def strip(r):
+        r = json.loads(json.dumps(r))
+        for sc in r.values():
+            for g in (sc.get("groups") or {}).values():
+                g.pop("by_ante", None)
+        return r
+    return deep_diff(strip(old["readouts"]), strip(new["readouts"]), skip=())
+
+
 def table_diff(old: dict, new: dict) -> list[tuple]:
     a = {(r["rule"], r["window"]): r for r in rows(old)}
     b = {(r["rule"], r["window"]): r for r in rows(new)}
@@ -175,7 +187,8 @@ def main(argv) -> int:
         print(json.dumps({"inputs": [(p, a, b) for p, a, b in deep_diff(old.get("inputs") or {}, new.get("inputs") or {}, skip=())],
                           "table": table_diff(old, new),
                           "leaves_outside_readouts": deep_diff(old, new),
-                          "readouts": readout_diff(old, new)}, indent=1, default=str))
+                          "readouts": readout_diff(old, new),
+                          "readouts_outside_by_ante": readouts_outside_by_ante(old, new)}, indent=1, default=str))
         return 0
     raise SystemExit(__doc__)
 

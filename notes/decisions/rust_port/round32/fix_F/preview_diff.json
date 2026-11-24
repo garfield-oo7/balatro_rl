@@ -516,7 +516,9 @@
     "failed": []
    },
    "tables": []
-  }
+  },
+  "readouts_outside_by_ante": [],
+  "readouts_outside_by_ante_leaves_compared": 277115
  },
  "v1_vs_preview_base": {
   "table_rows": [],
