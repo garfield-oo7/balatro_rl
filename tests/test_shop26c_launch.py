@@ -85,6 +85,17 @@ def test_the_c1_manifest_is_accepted_by_check_manifest_and_the_admission(tmp_pat
     assert got == doc and lists == {a: C1_DEALS for a in AGENTS}
 
 
+def test_build_manifest_checks_the_tree_it_hashed(tmp_path):
+    """Sol code review r2 (non-blocking): build_manifest's `root` reaches check_manifest, so the C1 copies under that
+    tree are the ones admitted (the repository's runs/ holds none)."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    from test_shop26c_admission import fake_copy
+    root = tmp_path / "root"
+    fake_copy(root, "shop26co", 2)
+    doc = sc.build_manifest("C1", [AGENTS[4]], ["AO1C"], {AGENTS[4]: C1_DEALS}, root=root)
+    assert doc["models"] == {AGENTS[4]: hashlib.sha256((root / rsp.agent_row(AGENTS[4])[0]).read_bytes()).hexdigest()}
+
+
 def test_a_per_agent_deal_list(tmp_path, monkeypatch):
     root = tmp_path / "root"
     agents = AGENTS[:2]
