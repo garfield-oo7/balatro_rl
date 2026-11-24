@@ -300,13 +300,21 @@ def game(seed: int) -> dict:
             "c_opportunity": 0, "c_opportunity_fate": ""}
 
 
+LINUX = {"engine": {"version": "0.2.3", "wheel": "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl",
+                    "wheel_sha256": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8"},
+         "deps": {"python": "3.13.16", **sc.APPROVED_DEPS, "torch": "2.14.1+cpu"}}
+
+
 def shard(cells: dict[str, list[int]], code="c", ident=None, th=None) -> dict:
-    """A C1 results document (only the fields the close reads): cells {agent: deals}, arm AO1C."""
+    """A C1 results document (only the fields the close reads): cells {agent: deals}, arm AO1C, each cell's identity
+    (its model stands for the rest) played on the Linux box; `ident` {agent: model} changes a cell's identity."""
     return {"thresholds": th or {"t": 1},
             "stage_c": {"stage": "C1", "manifest_sha256": "m" * 64, "code": {"x": code},
                         "cells": sorted(f"{a}|AO1C" for a in cells),
                         "identities": {f"{a}|AO1C": (ident or {}).get(a, a) for a in cells}},
             "results": [{"agent": a, "arm": "AO1C", "rows": [game(x) for x in ds],
+                         "identity": {"model_sha256": (ident or {}).get(a, a), "engine": LINUX["engine"],
+                                      "s26c": {"deps": LINUX["deps"]}},
                          "game_end": [{"seed": x, "outcome": "lost", "steps": 2} for x in ds],
                          "ao_log": [{"seed": x, "changed": 1, "swaps": 1} for x in ds],
                          **{k: [] for k in ("blinds", "hands", "events", "hand_events", *sc.COLUMNS)}}

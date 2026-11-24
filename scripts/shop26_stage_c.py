@@ -832,6 +832,58 @@ def validity(r: dict) -> list[str]:
     return out
 
 
+# ------------------------------------------------------------------------------------------------ the two machines
+# Sol code review r3 finding 4. Prereg 7: evaluation runs on the Mac, with Linux as fallback and identity partner, so a
+# cell's shards may come from both. A cell identity holds two machine-dependent parts, the engine (`engine`: version,
+# wheel and its sha256) and the dependency versions (`s26c.deps`); everything else (model, flags, AO, recorder, obs
+# digest, code pins, thresholds) is the same on both. Each shard is checked against the environment it records, which
+# must be an approved one: an official jackdaw 0.2.3 wheel (balatro_wrappers.OFFICIAL_WHEELS, by name and sha256) and
+# requirements-rust.txt's pins by public version (a local label such as "+cpu" is dropped), Python 3.13.
+APPROVED_DEPS = {"jackdaw": "0.2.3", "torch": "2.14.1", "numpy": "2.5.4", "stable-baselines3": "2.9.0",
+                 "sb3-contrib": "2.9.0", "gymnasium": "1.4.0"}
+APPROVED_PYTHON = "3.13"
+
+
+def environment(ident: dict) -> dict:
+    """The machine-dependent part of a cell identity: {"engine": ..., "deps": ...}."""
+    return {"engine": ident.get("engine"), "deps": (ident.get("s26c") or {}).get("deps")}
+
+
+def with_environment(ident: dict, env: dict) -> dict:
+    """`ident` with its machine-dependent part replaced by `env` (a copy)."""
+    out = copy.deepcopy(ident)
+    out["engine"] = copy.deepcopy(env["engine"])
+    if "s26c" in out:
+        out["s26c"]["deps"] = copy.deepcopy(env["deps"])
+    return out
+
+
+def core_identity(ident: dict) -> str:
+    """sha256 of a cell identity without its machine-dependent part (equal for one cell on either machine)."""
+    return hashlib.sha256(json.dumps(with_environment(ident, {"engine": None, "deps": None}),
+                                     sort_keys=True).encode()).hexdigest()
+
+
+def environment_problems(env: dict) -> list[str]:
+    """Why `env` is not an approved evaluation environment (empty: approved)."""
+    from balatro_wrappers import OFFICIAL_WHEELS
+    eng, deps, out = env.get("engine") or {}, env.get("deps") or {}, []
+    if not (eng.get("version") == "0.2.3" and OFFICIAL_WHEELS.get(eng.get("wheel")) == eng.get("wheel_sha256")
+            and sorted(eng) == ["version", "wheel", "wheel_sha256"]):
+        out.append(f"engine {eng} is not an official jackdaw 0.2.3 wheel")
+    public = {k: str(v).split("+")[0] for k, v in deps.items()}
+    if sorted(deps) != sorted(["python", *APPROVED_DEPS]) or any(public[k] != v for k, v in APPROVED_DEPS.items()) \
+            or not public.get("python", "").startswith(APPROVED_PYTHON + "."):
+        out.append(f"dependency versions {deps} are not requirements-rust.txt's (Python {APPROVED_PYTHON})")
+    return out
+
+
+def check_environment(env: dict, where: str) -> None:
+    if bad := environment_problems(env):
+        raise SystemExit(f"Stage C: {where} was not played in an approved evaluation environment (the official wheels "
+                         f"and requirements-rust.txt): {'; '.join(bad)}")
+
+
 # ------------------------------------------------------------------------------------------------ the C1 cohort close
 NO_COLLAPSE = (-33, 100)                 # prereg 5.1 (no collapse): the arm's mean blinds at most 0.33 below P's
 
@@ -848,7 +900,9 @@ def no_collapse(p: tuple[int, int], a: tuple[int, int]) -> dict:
 def cohort(shards: list[tuple[str, str, dict]]) -> dict:
     """The C1 cohort close (prereg 5.1 route 1, 5.3): `shards` = (path, sha256 of the decompressed content, results
     document) of C1 launches, each already re-admitted (rust_shop_panel.stage_c_reverify). Refuses a non-C1 shard, mixed
-    code pins or thresholds, two identities for one cell and a (cell, deal) twice. Per C1 copy, the deals played in each
+    code pins or thresholds, a shard outside the approved evaluation environments, two identities for one cell
+    outside the machine-dependent part (`core_identity`; Sol code review r3 finding 4: a Mac block and a Linux block
+    of one copy close together, each shard's environment kept in the receipt) and a (cell, deal) twice. Per C1 copy, the deals played in each
     fixed block and the counted validity of its games (`validity`; Sol code review r2 new finding 1); per candidate arm
     (O, OT), "counted" only when its three copies and the three matched P copies hold both blocks complete and valid,
     and `ao_check` passes on the union of those six cells' shards (`ao`: its failures; Sol code review r3 finding 3),
@@ -870,9 +924,13 @@ def cohort(shards: list[tuple[str, str, dict]]) -> dict:
         if th is not None and data["thresholds"] != th:
             raise SystemExit(f"Stage C close: {path} has other thresholds than the shards before it")
         code, th = b["code"], data["thresholds"]
+        envs = []
         for r in data["results"]:
             cell = f"{r['agent']}|{r['arm']}"
-            if ident.setdefault(cell, b["identities"][cell]) != b["identities"][cell]:
+            env = environment(r["identity"])         # Sol code review r3 finding 4: each shard under its own approved
+            check_environment(env, f"{path} {cell}")  # environment; one cell, one identity outside it
+            envs.append(env)
+            if ident.setdefault(cell, core_identity(r["identity"])) != core_identity(r["identity"]):
                 raise SystemExit(f"Stage C close: {cell} has two identities across shards ({path})")
             got = [int(x["seed"]) for x in r["rows"]]
             seen = deals.setdefault(cell, set())
@@ -882,8 +940,11 @@ def cohort(shards: list[tuple[str, str, dict]]) -> dict:
             problems.setdefault(cell, []).extend(f"{path}: {p}" for p in validity(r))
             jobs.setdefault(cell, []).append(r)
             blinds[cell] = blinds.get(cell, 0) + sum(int(x["blinds"]) for x in r["rows"])
+        if any(e != envs[0] for e in envs):
+            raise SystemExit(f"Stage C close: {path} records more than one evaluation environment (one launch, one "
+                             f"machine)")
         out.append({"path": str(path), "content_sha256": sha, "manifest_sha256": b["manifest_sha256"],
-                    "cells": sorted(b["cells"])})
+                    "cells": sorted(b["cells"]), "environment": envs[0] if envs else None})
     cells = {}
     for a in C1_COPIES:
         cell = f"{a}|AO1C"

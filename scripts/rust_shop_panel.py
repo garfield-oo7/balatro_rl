@@ -2329,10 +2329,16 @@ def identity_digest(ident: dict) -> str:
     return hashlib.sha256(json.dumps(ident, sort_keys=True).encode()).hexdigest()
 
 
-def stage_c_binding(args, doc: dict, lists: dict[str, list[int]]) -> dict:
+def stage_c_binding(args, doc: dict, lists: dict[str, list[int]], envs: dict[str, dict] | None = None) -> dict:
     """What the launch and the result bind (prereg section 6): the manifest's sha256, stage, cells, ordered deal lists
-    (and their hash), models and code, and each cell's identity digest."""
-    idents = {f"{a}|{m}": identity_digest(identity(*agent_row(a), m)) for a in args.agents for m in args.arms}
+    (and their hash), models and code, and each cell's identity digest; with `envs` ({cell: environment}, a finished
+    result re-admitted), each identity under the environment its cell recorded (Sol code review r3 finding 4)."""
+    import shop26_stage_c as sc
+    idents = {}
+    for a in args.agents:
+        for m in args.arms:
+            ident = identity(*agent_row(a), m)
+            idents[f"{a}|{m}"] = identity_digest(ident if envs is None else sc.with_environment(ident, envs[f"{a}|{m}"]))
     return {"tool": STAGE_C_RESULT, "manifest_sha256": args.stage_c_manifest_sha256, "stage": doc["stage"],
             "cells": sorted(idents), "lists": lists, "list_sha256": deal_list_sha(lists), "models": doc["models"],
             "code": doc["code"], "identities": idents,
@@ -2367,7 +2373,9 @@ def stage_c_verify(data: dict, bind: dict, th: dict, where: str) -> None:
 def stage_c_reverify(data: dict, where: str) -> None:
     """A finished Stage C result re-admitted from its own binding with today's files (the C1 cohort close): the launch
     manifest's checks (`shop26_stage_c.check_manifest`: roles, lane copies, blocks, model and code sha256s) on the bound
-    stage, cells, lists, models and code, then `stage_c_verify` against a binding recomputed from the model files."""
+    stage, cells, lists, models and code, then `stage_c_verify` against a binding recomputed from the model files, each
+    cell's identity under the environment it recorded when that is an approved one (Sol code review r3 finding 4: a
+    shard from the other evaluation machine is checked against its own launch, not the closing machine's)."""
     import hashlib
     from types import SimpleNamespace
 
@@ -2381,8 +2389,15 @@ def stage_c_reverify(data: dict, where: str) -> None:
     #                                                                     the close is C1's and has no receipt bytes)
     shas = {a: hashlib.sha256((ROOT / agent_row(a)[0]).read_bytes()).hexdigest() for a in agents}
     lists = sc.check_manifest(doc, agents, arms, shas)
+    envs = {}                                         # Sol code review r3 finding 4: each cell under the environment
+    for r in data["results"]:                         # it was played in (an approved one), not the closing machine's
+        cell = f"{r['agent']}|{r['arm']}"
+        envs[cell] = sc.environment(r.get("identity") or {})
+        sc.check_environment(envs[cell], f"{where} {cell}")
+    if sorted(envs) != sorted(b["cells"]):
+        raise SystemExit(f"shop26 Stage C: {where} does not hold each bound cell once")
     ns = SimpleNamespace(agents=agents, arms=arms, stage_c_manifest_sha256=b["manifest_sha256"])
-    stage_c_verify(data, stage_c_binding(ns, doc, lists), asdict(rss.THRESHOLDS), where)
+    stage_c_verify(data, stage_c_binding(ns, doc, lists, envs), asdict(rss.THRESHOLDS), where)
 
 
 def stage_c_main(args) -> None:
