@@ -631,3 +631,75 @@ Added 25 Nov 2026 at the coordinator's request, under the same rules. New probes
   - No visit-entry record has a positive increase.
 - *Revised G9.* The rule "0 while a free reroll shows" is exact except in those 6 mid-visit records. They are
   derivable only from the visit's recorded paid-reroll count (records, not public), or must be marked unscorable.
+
+## 12. Sizing A3 item 2's Fortune Teller clause (Round 24 only)
+
+Added 25 Nov 2026 at the coordinator's request, under the A3 v3 item 1 firewall. The probe
+`facts/phase2/ft_clause_probe.py` (output `ft_clause_probe.out`) reads only the Round 24 development states:
+`archive/round24/replay_{952000,c2,c3}/exits/`, 1,350 games (3 copies x 450 deals, 952000-952449) and 8,764 shop
+exits. It opens no Phase 1 production, smoke or fixture state and no `rr78_replay20` firing record.
+
+**How this data differs from Phase 2.** The Round 24 arm is LH2RAOa4. It runs R once per exit at k = 0, in Antes 4-6
+only, with no RR78 rerolls. So every count below is per k = 0 R evaluation in Antes 4-6. Ante 7-8 figures are
+extrapolations.
+
+**12.1 Base rate** (Part 1; FT = Fortune Teller, SAT = Satellite).
+
+| Ante | R evaluations | FT on board | SAT on board | FT offered | FT in an eligible pair | Any clause |
+|---|---:|---:|---:|---:|---:|---:|
+| 4 | 3,573 | 43 | 0 | 60 | 51 | 94 (2.63%) |
+| 5 | 3,119 | 34 | 3 | 49 | 41 | 78 (2.50%) |
+| 6 | 2,072 | 21 | 0 | 34 | 34 | 55 (2.65%) |
+| all | 8,764 | 98 (1.12%) | 3 (0.03%) | 143 | 126 (1.44%) | 227 (2.59%) |
+
+- *Definitions.* "FT in an eligible pair" means R reaches its pairs and some pair that passes `ineligible` buys FT,
+  using the exit's recorded sellable set. That is an R trial on a board holding FT. "Any clause" means FT or SAT is on
+  the board, or FT is in an eligible pair.
+- *Reached the estimator* (Part 3, from the recorded `r_row.current_attempt`): all 126 FT-pair exits, 55 of the 98
+  FT-on-board exits, and none of the 3 SAT exits.
+- *Trial rate.* An R trial on a board holding FT happens at 126 + 55 = 181 exits, 2.07% per evaluation. The two sets
+  are disjoint in practice, since a held FT is not offered again (**inferred**).
+- *Game level* (Part 4): 139 of 1,350 games (10.3%) have at least one clause exit. Games average 6.5 R evaluations.
+- *By ante.* The rate is flat across Antes 4-6, from 2.50% to 2.65%.
+
+**12.2 Effect at those 227 evaluations** (Part 2). R ran on three states each:
+- raw: the captured snapshot;
+- A: the public part over a fresh run, the 14 game-level fields copied back, and `consumeable_usage` empty, as A3
+  initializes it;
+- B: A plus the hidden `consumeable_usage` and `last_tarot_planet`.
+
+Results:
+- *Decisions.* A and B gave the same outcome, the same eligible pair set, the same chosen pair and the same next step
+  in 227 of 227. Both also equal raw in 227 of 227.
+- *Pair statistics* differed in 13 of 227 evaluations, all of them FT-pair cases where a Tarot had been used before
+  (Part 3: 13 of 126 FT-pair exits had a Tarot used; 0 of 98 FT-on-board exits did). Only the pairs that buy FT moved.
+  - With usage empty, their mean score after the trade is 3% to 45% lower. For example, at deal 952045, visit 16,
+    selling Fibonacci for FT scores 1,343.9 with usage empty and 2,182.1 with the hidden usage.
+  - All 13 were `no_pass` under both A and B, and those pairs were `fail` both ways (`ft_clause_probe.out`).
+- *FT on the board did not matter here.* No FT-on-board exit had a Tarot used, so its Fortune Teller added 0 mult in
+  both states.
+- *Conclusion for this data.* Leaving `consumeable_usage` empty never changed an R decision. A3's clause turns these
+  evaluations into missing mass whose decisions in fact matched. In this arm the clause costs coverage without
+  removing an observed error.
+
+**12.3 What that implies for Phase 2 (inferred).**
+- *Chance that the 49-evaluation replay gate holds at least one clause evaluation.* The formula is 1 - (1 - p)^n.
+  - Independent evaluations, n = 49: 72% at the clause rate (2.59%), 64% at the trial rate (2.07%), 51% at the
+    FT-pair rate (1.44%).
+  - Independence overstates this. The 49 evaluations come from 20 firings in 6 games (`lists/rr78_replay20.tsv`), and
+    a board's Fortune Teller persists across k and across visits.
+  - Treating the 20 firings as independent at the k = 0 clause rate gives 41%. Treating the 6 games as independent at
+    the game-level rate (10.3%) gives 48%.
+  - A range of about 40-50% is the better estimate. None of this reads the 20 firings themselves.
+- *Share of Ante 7-8 shop-exit R evaluations lost as missing mass.*
+  - The Antes 4-6 rate is flat, so about 2.6% per k = 0 evaluation, assuming the same arm mix. A state holding FT or
+    SAT is unscorable outright (all draws missing).
+  - FT in an eligible pair at k = 0 removes every draw of that pair, because the k = 0 shelf is fixed by the public
+    state.
+  - At k >= 1 the shelf is redrawn per draw, which adds roughly 1.4% per extra evaluation. Phase 1 averages 2.02
+    evaluations per firing (`rr_timing_probe.out`: 29,586 / 14,613).
+  - So about 2.6% + 1.0 x 1.4%, roughly 4% of Ante 7-8 firings, would carry clause mass.
+  - Not counted: draws where an arm acquires FT or SAT later in the horizon (S32 buys), which the clause also stops.
+- *A caveat on the arm.* The Round 24 arm used Tarots rarely: 0 of 98 FT boards had a Tarot used. Section 1 shows the
+  Phase 1 baseline has a Tarot used in 4,969 of 104,004 records. So the decision-equality result in 12.2 may not carry
+  over where FT and Tarot use coincide. The base rate in 12.1 depends on FT appearing, not on Tarot use.

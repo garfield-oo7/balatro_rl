@@ -1,0 +1,74 @@
+ante 4 {'evaluations': 3573, 'ft_board': 43, 'sat_board': 0, 'ft_offer': 60, 'ft_trial': 51, 'any_clause': 94}
+ante 5 {'evaluations': 3119, 'ft_board': 34, 'sat_board': 3, 'ft_offer': 49, 'ft_trial': 41, 'any_clause': 78}
+ante 6 {'evaluations': 2072, 'ft_board': 21, 'sat_board': 0, 'ft_offer': 34, 'ft_trial': 34, 'any_clause': 55}
+all antes {'evaluations': 8764, 'ft_board': 98, 'sat_board': 3, 'ft_offer': 143, 'ft_trial': 126, 'any_clause': 227}
+  differs: replay_952000 952005 15 ante 6 ['ft_trial'] tarots used 1 | A no_pass None m_old 7868.25 | B no_pass None m_old 7868.25
+     pair ('j_blue_joker', 'j_fortune_teller') A (3870.75, 'fail') B (4232.4375, 'fail')
+     pair ('j_cavendish', 'j_fortune_teller') A (2622.75, 'fail') B (2886.3125, 'fail')
+     pair ('j_flower_pot', 'j_fortune_teller') A (5709.75, 'fail') B (6291.9375, 'fail')
+     pair ('j_odd_todd', 'j_fortune_teller') A (5833.4062, 'fail') B (6446.0625, 'fail')
+     pair ('j_raised_fist', 'j_fortune_teller') A (1832.0625, 'fail') B (2619.5625, 'fail')
+  differs: replay_952000 952045 16 ante 6 ['ft_trial'] tarots used 2 | A no_pass None m_old 6973.71875 | B no_pass None m_old 6973.71875
+     pair ('j_banner', 'j_fortune_teller') A (3411.2188, 'fail') B (3823.7188, 'fail')
+     pair ('j_duo', 'j_fortune_teller') A (3894.25, 'fail') B (4370.3125, 'fail')
+     pair ('j_fibonacci', 'j_fortune_teller') A (1343.9375, 'fail') B (2182.125, 'fail')
+     pair ('j_splash', 'j_fortune_teller') A (4384.9688, 'fail') B (4997.4062, 'fail')
+  differs: replay_952000 952082 16 ante 6 ['ft_trial'] tarots used 1 | A no_pass None m_old 20728.4375 | B no_pass None m_old 20728.4375
+     pair ('j_abstract', 'j_fortune_teller') A (10360.625, 'fail') B (11051.8125, 'fail')
+     pair ('j_banner', 'j_fortune_teller') A (10385.9375, 'fail') B (10732.125, 'fail')
+     pair ('j_juggler', 'j_fortune_teller') A (13104.9375, 'fail') B (13762.7812, 'fail')
+  differs: replay_952000 952145 12 ante 5 ['ft_trial'] tarots used 1 | A no_pass None m_old 3767.15625 | B no_pass None m_old 3767.15625
+     pair ('j_abstract', 'j_fortune_teller') A (2637.7812, 'fail') B (2699.0, 'fail')
+     pair ('j_ice_cream', 'j_fortune_teller') A (2881.9062, 'fail') B (2930.4688, 'fail')
+     pair ('j_raised_fist', 'j_fortune_teller') A (3292.8438, 'fail') B (3355.9688, 'fail')
+     pair ('j_shoot_the_moon', 'j_fortune_teller') A (3470.4375, 'fail') B (3534.0625, 'fail')
+  differs: replay_952000 952199 12 ante 5 ['ft_trial'] tarots used 1 | A no_pass None m_old 6205.65625 | B no_pass None m_old 6205.65625
+     pair ('j_blue_joker', 'j_fortune_teller') A (3430.7812, 'fail') B (3559.8438, 'fail')
+     pair ('j_half', 'j_fortune_teller') A (2669.1562, 'fail') B (2920.0312, 'fail')
+     pair ('j_ice_cream', 'j_fortune_teller') A (4596.7812, 'fail') B (4769.8438, 'fail')
+     pair ('j_odd_todd', 'j_fortune_teller') A (5306.4688, 'fail') B (5500.4375, 'fail')
+     pair ('j_onyx_agate', 'j_fortune_teller') A (5078.2812, 'fail') B (5309.25, 'fail')
+  differs: replay_952000 952272 10 ante 4 ['ft_trial'] tarots used 1 | A no_pass None m_old 6720.65625 | B no_pass None m_old 6720.65625
+     pair ('j_hanging_chad', 'j_fortune_teller') A (4418.9062, 'fail') B (4531.625, 'fail')
+     pair ('j_misprint', 'j_fortune_teller') A (5099.375, 'fail') B (5248.6562, 'fail')
+     pair ('j_scholar', 'j_fortune_teller') A (4011.4688, 'fail') B (4140.25, 'fail')
+     pair ('j_walkie_talkie', 'j_fortune_teller') A (3767.2812, 'fail') B (3859.5625, 'fail')
+  differs: replay_952000 952366 14 ante 5 ['ft_trial'] tarots used 1 | A no_pass None m_old 9627.9375 | B no_pass None m_old 9627.9375
+     pair ('j_joker', 'j_fortune_teller') A (5057.8125, 'fail') B (5384.25, 'fail')
+     pair ('j_raised_fist', 'j_fortune_teller') A (6861.6875, 'fail') B (7188.125, 'fail')
+     pair ('j_shoot_the_moon', 'j_fortune_teller') A (7984.25, 'fail') B (8312.0625, 'fail')
+     pair ('j_stuntman', 'j_fortune_teller') A (2938.9688, 'fail') B (3031.7188, 'fail')
+  differs: replay_952000 952394 10 ante 4 ['ft_trial'] tarots used 1 | A no_pass None m_old 4147.34375 | B no_pass None m_old 4147.34375
+     pair ('j_abstract', 'j_fortune_teller') A (1564.5312, 'fail') B (1735.8438, 'fail')
+     pair ('j_lusty_joker', 'j_fortune_teller') A (3707.5312, 'fail') B (3881.5312, 'fail')
+     pair ('j_mad', 'j_fortune_teller') A (3615.4688, 'fail') B (3787.7188, 'fail')
+     pair ('j_scary_face', 'j_fortune_teller') A (3503.2812, 'fail') B (3647.7812, 'fail')
+  differs: replay_952000 952414 13 ante 5 ['ft_trial'] tarots used 1 | A no_pass None m_old 21706.5625 | B no_pass None m_old 21706.5625
+     pair ('j_abstract', 'j_fortune_teller') A (15603.6875, 'fail') B (16010.4375, 'fail')
+     pair ('j_banner', 'j_fortune_teller') A (8125.9062, 'fail') B (8312.1875, 'fail')
+     pair ('j_gros_michel', 'j_fortune_teller') A (11534.8438, 'fail') B (11941.625, 'fail')
+     pair ('j_odd_todd', 'j_fortune_teller') A (16741.4375, 'fail') B (17054.9062, 'fail')
+     pair ('j_ramen', 'j_fortune_teller') A (11797.3438, 'fail') B (12018.4688, 'fail')
+  differs: replay_952000 952439 12 ante 5 ['ft_trial'] tarots used 1 | A no_pass None m_old 9793.78125 | B no_pass None m_old 9793.78125
+     pair ('j_half', 'j_fortune_teller') A (6972.7812, 'fail') B (7246.2812, 'fail')
+     pair ('j_ice_cream', 'j_fortune_teller') A (4430.5625, 'fail') B (4556.5, 'fail')
+     pair ('j_odd_todd', 'j_fortune_teller') A (8035.9688, 'fail') B (8214.6562, 'fail')
+     pair ('j_swashbuckler', 'j_fortune_teller') A (4779.8438, 'fail') B (5000.7188, 'fail')
+  differs: replay_c2 952106 16 ante 6 ['ft_trial'] tarots used 1 | A no_pass None m_old 9189.84375 | B no_pass None m_old 9189.84375
+     pair ('j_abstract', 'j_fortune_teller') A (6118.1562, 'fail') B (6298.8438, 'fail')
+     pair ('j_blue_joker', 'j_fortune_teller') A (3751.9688, 'fail') B (3828.6562, 'fail')
+     pair ('j_ice_cream', 'j_fortune_teller') A (8096.2812, 'fail') B (8261.9688, 'fail')
+  differs: replay_c2 952414 13 ante 5 ['ft_trial'] tarots used 3 | A no_pass None m_old 22965.9375 | B no_pass None m_old 22965.9375
+     pair ('j_abstract', 'j_fortune_teller') A (16373.1562, 'fail') B (17691.375, 'fail')
+     pair ('j_banner', 'j_fortune_teller') A (8698.0, 'fail') B (9315.1875, 'fail')
+     pair ('j_gros_michel', 'j_fortune_teller') A (11980.1875, 'fail') B (13298.3438, 'fail')
+     pair ('j_hanging_chad', 'j_fortune_teller') A (16335.625, 'fail') B (17270.3438, 'fail')
+     pair ('j_ramen', 'j_fortune_teller') A (11777.6875, 'fail') B (12454.0, 'fail')
+  differs: replay_c3 952431 10 ante 4 ['ft_trial'] tarots used 1 | A no_pass None m_old 13171.6875 | B no_pass None m_old 13171.6875
+     pair ('j_half', 'j_fortune_teller') A (3374.3125, 'fail') B (3856.3125, 'fail')
+     pair ('j_ice_cream', 'j_fortune_teller') A (10397.125, 'fail') B (10782.1875, 'fail')
+     pair ('j_jolly', 'j_fortune_teller') A (10371.3125, 'fail') B (10849.375, 'fail')
+     pair ('j_stuntman', 'j_fortune_teller') A (7051.7812, 'fail') B (7291.5312, 'fail')
+{'all:A!=B:choice': 0, 'all:A!=B:next': 0, 'all:A!=B:outcome': 0, 'all:A!=B:pairs': 0, 'all:A!=B:stats': 13, 'all:A!=raw:choice': 0, 'all:A!=raw:next': 0, 'all:A!=raw:outcome': 0, 'all:A!=raw:pairs': 0, 'all:B!=raw:choice': 0, 'all:B!=raw:next': 0, 'all:B!=raw:outcome': 0, 'all:B!=raw:pairs': 0, 'all:n': 227, 'ft_board:A!=B:choice': 0, 'ft_board:A!=B:next': 0, 'ft_board:A!=B:outcome': 0, 'ft_board:A!=B:pairs': 0, 'ft_board:A!=B:stats': 0, 'ft_board:A!=raw:choice': 0, 'ft_board:A!=raw:next': 0, 'ft_board:A!=raw:outcome': 0, 'ft_board:A!=raw:pairs': 0, 'ft_board:B!=raw:choice': 0, 'ft_board:B!=raw:next': 0, 'ft_board:B!=raw:outcome': 0, 'ft_board:B!=raw:pairs': 0, 'ft_board:n': 98, 'ft_trial:A!=B:choice': 0, 'ft_trial:A!=B:next': 0, 'ft_trial:A!=B:outcome': 0, 'ft_trial:A!=B:pairs': 0, 'ft_trial:A!=B:stats': 13, 'ft_trial:A!=raw:choice': 0, 'ft_trial:A!=raw:next': 0, 'ft_trial:A!=raw:outcome': 0, 'ft_trial:A!=raw:pairs': 0, 'ft_trial:B!=raw:choice': 0, 'ft_trial:B!=raw:next': 0, 'ft_trial:B!=raw:outcome': 0, 'ft_trial:B!=raw:pairs': 0, 'ft_trial:n': 126, 'sat_board:A!=B:choice': 0, 'sat_board:A!=B:next': 0, 'sat_board:A!=B:outcome': 0, 'sat_board:A!=B:pairs': 0, 'sat_board:A!=B:stats': 0, 'sat_board:A!=raw:choice': 0, 'sat_board:A!=raw:next': 0, 'sat_board:A!=raw:outcome': 0, 'sat_board:A!=raw:pairs': 0, 'sat_board:B!=raw:choice': 0, 'sat_board:B!=raw:next': 0, 'sat_board:B!=raw:outcome': 0, 'sat_board:B!=raw:pairs': 0, 'sat_board:n': 3}
+part 3: {'ft_board:estimator': 55, 'ft_board:estimator_and_tarot_used': 0, 'ft_board:n': 98, 'ft_board:tarot_used': 0, 'ft_trial:estimator': 126, 'ft_trial:estimator_and_tarot_used': 13, 'ft_trial:n': 126, 'ft_trial:tarot_used': 13, 'sat_board:estimator': 0, 'sat_board:estimator_and_tarot_used': 0, 'sat_board:n': 3, 'sat_board:tarot_used': 0}
+part 4: games 1350 with a clause exit 139
