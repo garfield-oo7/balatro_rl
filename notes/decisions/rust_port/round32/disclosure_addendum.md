@@ -15,3 +15,12 @@ this file. Each entry gives the copy-deals and what was read.
    - Reopened fix C's saved pair (copy 1 of 980607) and a copy of fix A's pair, and played no game.
    - Ran archive, on/off, coverage, snapshot, adapter and readout reconciliation checks, and mutation probes.
    - Printed no rule count, exposure value or gate outcome.
+4. **Phase 2 stage 1 tests child and coordinator** (25 Nov 2026, after A3 v3 and A4 v3 froze).
+   - The tests-only child read the saved fix C smoke of copy 1 of 980607 (already disclosed) to build P7's fixture
+     tests and reported that firing `1:980607:16:111` (a `rr78_replay20.tsv` anchor) has Fortune Teller on the shelf
+     with a full board, so R's k = 0 evaluation trial-scores pairs that buy it. Under A3 item 2 such an evaluation is
+     unscorable, which makes Check 2 incomplete.
+   - The coordinator confirmed it on the same smoke record: that firing's evaluations (k = 0, 1, 2; outcomes, next
+     steps, pair counts) and the five k = 0 `r_pairs` that buy Fortune Teller, with their statistics (status, means,
+     r, lb). No production capture, fixture or other Check 2 evaluation was opened. No rebuild or checker was run on
+     any Phase 1 state.
