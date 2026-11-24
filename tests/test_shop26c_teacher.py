@@ -92,3 +92,171 @@ def test_real_bank_label_counts():
         s = bank.summary(labels)
         assert (s["labels"], s["blueprint_buy"], s["blueprint_sale"]) == (n, bp_buy, bp_sale), lin
         assert all(bank.DEALS["fit"][0] <= x["deal"] <= bank.DEALS["fit"][1] for x in labels)
+
+
+# ------------------------------------------------------------------------------------------------ teacher
+import shop_teacher as st  # noqa: E402
+
+
+def _fixture_labels() -> list[dict]:
+    return (bank.firing_labels(_row("fit", 922025), OUT, "fit") + bank.firing_labels(_row("probe", 925554), OUT, "probe")
+            + bank.firing_labels(_row("probe", 925551), OUT, "probe"))
+
+
+def _manifest_labels(lineage: str) -> tuple[np.ndarray, np.ndarray]:
+    """The fit manifest's labels in the loader's order (a direct firing is one buy row, a sale firing a sale and a
+    buy row): copier and kind only, no side files."""
+    copier, kind = [], []
+    for r in bank.manifests()["fit"]:
+        if r["lineage"] == lineage:
+            for k in (["buy"] if r["type"] == "direct" else ["sale", "buy"]):
+                copier.append(r["copier"])
+                kind.append(k)
+    return np.array(copier), np.array(kind)
+
+
+@pytest.mark.parametrize("which", [0, 1])                     # the sale label, then the buy label
+def test_masked_ce_and_its_gradient_on_saved_labels(which):
+    import torch as th
+    from sb3_contrib.common.maskable.distributions import MaskableCategorical
+    lab = bank.firing_labels(_row("fit", 922025), OUT, "fit")[which]
+    assert lab["kind"] == ("sale", "buy")[which]
+    raw = th.randn(1, bank.MASK_LEN, generator=th.Generator().manual_seed(which), requires_grad=True)
+    dist = MaskableCategorical(logits=raw)
+    dist.apply_masking(lab["mask"][None])
+    loss = st.shop_ce(dist.logits, th.tensor([lab["row"]])).sum()
+    loss.backward()
+    z = raw.detach().numpy()[0]
+    legal = lab["mask"]
+    p = np.where(legal, np.exp(z - z[legal].max()), 0.0)
+    p /= p.sum()
+    assert np.isclose(loss.item(), -np.log(p[lab["row"]]), atol=1e-4)
+    want = p.copy()
+    want[lab["row"]] -= 1.0                                   # d CE / d logit = softmax over the mask - one-hot
+    assert np.allclose(raw.grad.numpy()[0], want, atol=1e-5)
+    assert np.abs(raw.grad.numpy()[0][~legal]).max() < 1e-6   # masked rows: no gradient (float32 rounding only)
+    assert legal.sum() > 2                                    # NextRound and other rows compete with the label
+
+
+@pytest.mark.skipif(not PARENT.exists(), reason="shop13c_s1 final not copied into runs/")
+def test_masked_ce_through_the_parent_policy():
+    import torch as th
+    from sb3_contrib import MaskablePPO
+    model = MaskablePPO.load(str(PARENT), device="cpu")
+    data = bank.stack(bank.firing_labels(_row("fit", 922025), OUT, "fit"))
+    st.check_spaces(model, data)
+    pol = model.policy
+    for i in range(2):                                        # sale, then buy
+        pol.zero_grad()
+        obs, mask = st.tensors(pol.device, data, np.array([i]))
+        dist = pol.get_distribution(obs, action_masks=mask)
+        ce = st.shop_ce(dist.distribution.logits, th.as_tensor(data["label"][[i]]))
+        ce.sum().backward()
+        assert np.isclose(float(ce), -np.log(float(dist.distribution.probs[0, data["label"][i]])), rtol=1e-4)
+        assert float(ce) > 0 and np.isfinite(float(ce))
+        head = sum(float(q.grad.abs().sum()) for q in pol.head_parameters() if q.grad is not None)
+        assert head > 0, data["kind"][i]                      # the shop head learns from a shop label
+
+
+@pytest.mark.parametrize("lineage", ["s1", "s2", "s3"])
+def test_batch_composition_on_the_fit_manifest(lineage):
+    copier, kind = _manifest_labels(lineage)
+    n = len(copier)
+    assert n == {"s1": 276, "s2": 344, "s3": 278}[lineage]
+    seed = 80 + int(lineage[1])                               # C1's PPO seed K + 80
+    seen = set()
+    for u in range(1, st.LAST_UPDATE + 1):
+        idx = st.batch_indices(copier, kind, seed, u)
+        c = st.composition(copier, kind, idx)
+        assert len(set(idx.tolist())) == len(idx) == min(256, n)                  # without replacement
+        assert c["blueprint"] * 2 >= c["n"] and c["blueprint_sale"] >= 1 and c["blueprint_buy"] >= 1
+        assert np.array_equal(idx, st.batch_indices(copier, kind, seed, u))      # a fixed seeded order
+        seen.update(idx.tolist())
+    assert seen == set(range(n))                              # every label is fitted over the schedule
+    assert not np.array_equal(st.batch_indices(copier, kind, seed, 1), st.batch_indices(copier, kind, seed, 2))
+
+
+def test_batch_repair_is_minimal():
+    """Only what is short changes: a batch the seeded order already satisfies is its first b rows."""
+    copier = np.array([bank.BLUEPRINT] * 6 + [bank.BRAINSTORM] * 6)
+    kind = np.array(["sale", "buy"] * 6)
+    for u in range(1, 40):
+        order = np.random.default_rng([st.TAG, 3, u]).permutation(12)
+        idx = st.batch_indices(copier, kind, 3, u, size=6)
+        first = np.sort(order[:6])
+        c = st.composition(copier, kind, first)
+        if c["blueprint"] >= 3 and c["blueprint_sale"] and c["blueprint_buy"]:
+            assert np.array_equal(idx, first)
+        else:
+            assert len(set(idx) - set(first)) == len(set(first) - set(idx)) > 0
+            assert st.composition(copier, kind, idx)["blueprint"] >= 3
+
+
+def _label_env(obs: dict):
+    """A tiny env with the labels' observation space and 640 actions (every row legal): enough for MaskablePPO.learn."""
+    import gymnasium as gym
+
+    class Env(gym.Env):
+        observation_space = gym.spaces.Dict({k: gym.spaces.Box(-np.inf, np.inf, v.shape, np.float32)
+                                             for k, v in obs.items()})
+        action_space = gym.spaces.Discrete(bank.MASK_LEN)
+
+        def reset(self, seed=None, options=None):
+            super().reset(seed=seed)
+            self.t = 0
+            return obs, {}
+
+        def step(self, a):
+            self.t += 1
+            return obs, 0.0, self.t >= 4, False, {}
+
+        def action_masks(self):
+            return np.ones(bank.MASK_LEN, dtype=bool)
+
+    return Env()
+
+
+def _tiny_model(labels):
+    from sb3_contrib import MaskablePPO
+    return MaskablePPO("MultiInputPolicy", _label_env(labels[0]["obs"]), n_steps=8, batch_size=8, n_epochs=1, seed=0,
+                       device="cpu", policy_kwargs={"net_arch": [8]})
+
+
+def _adam_steps(model) -> int:
+    q = next(iter(model.policy.parameters()))
+    return int(model.policy.optimizer.state[q]["step"])
+
+
+def test_teacher_steps_through_update_195_and_never_after(tmp_path):
+    labels = _fixture_labels()
+    model = _tiny_model(labels)
+    log = tmp_path / "shop_teacher.jsonl"
+    st.hook(model, bank.stack(labels), seed=81, log_path=log)
+    st._TEACHERS[id(model)]["update"] = st.LAST_UPDATE - 2    # as if 193 updates had run
+    model.learn(4 * 8)                                        # updates 194, 195, 196, 197
+    rows = [json.loads(x) for x in log.read_text().splitlines()]
+    assert [r["update"] for r in rows] == [194, 195, 196]
+    assert all("ce" in r for r in rows[:2]) and rows[2]["teacher"] == "off"
+    assert rows[1]["batch"]["n"] == 5 and rows[1]["agree"]["copier"]["blueprint"] is not None
+    assert set(rows[1]["agree"]["dtype"]) == {"direct", "sale", "buy"} and set(rows[1]["agree"]["ante"]) == {"1-2", "3-8"}
+    assert _adam_steps(model) == 4 + 2                       # 4 PPO minibatch steps + teacher steps at 194 and 195 only
+    assert st._TEACHERS[id(model)]["update"] == 197
+    with pytest.raises(RuntimeError):
+        st.hook(model, bank.stack(labels), seed=81, log_path=log)
+
+
+def test_trainer_flags():
+    import train_ppo_baseline as tp
+    p = tp.build_parser()
+    plain = p.parse_args(["--native", "--init-from", "m.zip"])
+    assert not any(k.startswith("shop_teacher") for k in vars(plain))      # absent: args and manifests unchanged
+    ok = ["--init-from", "m.zip", "--shop-teacher", "OUT", "--shop-teacher-lineage", "s2"]
+    a = p.parse_args(ok)
+    tp.check_args(p, a)
+    assert (a.shop_teacher, a.shop_teacher_lineage) == ("OUT", "s2")
+    for bad in (["--init-from", "m.zip", "--shop-teacher", "OUT"],                          # lineage missing
+                ["--resume", "m.zip", "--shop-teacher", "OUT", "--shop-teacher-lineage", "s2"],   # never resumes
+                ["--shop-teacher", "OUT", "--shop-teacher-lineage", "s2"],                    # needs a parent
+                [*ok, "--teacher-labels", "x"]):                                              # one teacher only
+        with pytest.raises(SystemExit):
+            tp.check_args(p, p.parse_args(bad))

@@ -462,6 +462,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--teacher-target", choices=("v1", "v2"), default=argparse.SUPPRESS,
                    help="shop18: the imitation target, v2 = exact slots the network can see (lh_teacher.teacher_nll_v2); "
                    "absent = v1 (shop12's loss, and the manifest stays shop12's)")
+    # shop26 Stage C arm OT (scripts/shop_teacher.py): the copier teacher on the AO1-consistent bank, updates 1-195 only.
+    # Absent from args unless given (plain manifests and the plain trainer unchanged).
+    p.add_argument("--shop-teacher", default=argparse.SUPPRESS, metavar="OUT_ROOT", help="shop26 OT: the Stage B out root "
+                   "holding KkAO2_{tranche,rest}/side (read-only); the bank is checked against its pins before training")
+    p.add_argument("--shop-teacher-lineage", choices=("s1", "s2", "s3"), default=argparse.SUPPRESS,
+                   help="shop26 OT: the parent's lineage, whose fitting labels the teacher uses")
     # shop13 (scripts/late_starts.py): late-game training starts by deterministic replay of a bank of Ante 4+ states of
     # training-only deals; never a reward term. Absent from args unless given (plain manifests and the plain trainer unchanged).
     p.add_argument("--late-starts", default=argparse.SUPPRESS, help="shop13: bank folder from late_starts.py record (needs --native, v2)")
@@ -537,6 +543,10 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
         p.error("--teacher-coef/-steps/-batch/-target need --teacher-labels")
     if hasattr(args, "teacher_labels") and not (args.resume or args.init_from):
         p.error("--teacher-labels needs --init-from or --resume (shop12 continues trained copies)")
+    if hasattr(args, "shop_teacher") != hasattr(args, "shop_teacher_lineage"):
+        p.error("--shop-teacher and --shop-teacher-lineage go together")
+    if hasattr(args, "shop_teacher") and (args.resume or not args.init_from or hasattr(args, "teacher_labels")):
+        p.error("--shop-teacher needs --init-from, and refuses --resume (a lane restarts from its parent) and --teacher-labels")
     if args.native:
         bad = [f for f, on in (("--raw", args.raw), ("--legacy-encoding", args.legacy_encoding), ("--hand-features", args.hand_features),
                                 ("--scored-menu", args.scored_menu), ("--shop C", args.shop != "none"), ("--shop-pool", bool(args.shop_pool)))
@@ -873,6 +883,15 @@ def main() -> None:
         print(f"teacher: {teach['n_train']} training labels, {teach['n_heldout']} held out, digest {teach['digest'][:12]}")
     elif manifest.get("teacher"):
         raise SystemExit("this run trained with a teacher: a recovery needs the same --teacher-* flags")
+    if manifest.get("shop_teacher"):                     # shop26 OT: --resume is refused, so this is a recovery attempt
+        raise SystemExit("this run trained with the shop teacher: an OT lane restarts from its parent, never resumes")
+    if hasattr(args, "shop_teacher"):                    # the bank is checked (pins, floors, every label) before learn
+        import shop_teacher
+        manifest["shop_teacher"] = shop_teacher.attach(model, args.shop_teacher, args.shop_teacher_lineage, args.seed,
+                                                       out / "shop_teacher.jsonl")
+        (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+        print(f"shop teacher: {manifest['shop_teacher']['n_labels']} labels of {args.shop_teacher_lineage}, "
+              f"updates 1-{shop_teacher.LAST_UPDATE}, bank {manifest['shop_teacher']['sha256']['fit'][:12]}")
     callbacks = [
         stats_callback(dead_end_log=out / "dead_ends.jsonl"),
     ]
