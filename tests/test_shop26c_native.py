@@ -1,4 +1,4 @@
-"""shop26 Stage C W1 acceptance tests T1, T2, T3, T5, T6 (record mode and trainer flags), T7, T9 (`stageC_prereg.md`
+"""shop26 Stage C W1 acceptance tests T1, T2, T3, T4, T5, T6 (record mode and trainer flags), T7, T9 (`stageC_prereg.md`
 section 3, each a launch blocker; build design `shop26/stageC/build/design.md` W1). T6's golden records of the native
 env (flag off, base module against the W1 module) are `stageC/build/golden_w1.py`, a two-module run outside pytest.
 
@@ -264,6 +264,76 @@ def test_t1_no_step_penalty():
         assert x["dec"].moves, f"{name}: AO1 must move this board"
         assert not x["L"][2][0] and not x["V"][2][0] and not (x["py"][2] or x["py"][3])
         assert x["L"][1][0] == x["V"][1][0] == np.float32(x["py"][1]) == np.float32(-0.02), name
+
+
+#: T4 pins, taken at the pre-Stage-C base 9db93b3e6: the native reward unit (`obscompat.rs` R_* constants and the reward
+#: terms of `after_step_from`, base `after_step`) and the evaluation route's `RunWrapper.step` (its reward)
+REWARD_UNIT_SHA256 = "b0b2aac6bebdebb3b2652501d8b2c80e7ef86b4684f4e2f9ff2d189529b1f681"
+RUNWRAPPER_STEP_SHA256 = "c06774876d2268a3782435502419a2f454c0949b6f33f39e73bc2b222fb77058"
+
+
+def reward_unit(src: str) -> str:
+    """The R_* constants block and the reward terms (blind, ante, win/loss, truncation) of the step's reward."""
+    consts = src[src.index("pub const R_BLIND"):src.index("\n", src.index("pub const R_TRUNCATION"))]
+    i = src.index('if self.prev_phase == "selecting_hand"', src.index("fn after_step_from("))
+    return consts + "\n" + src[i:src.index("Ok((reward, terminated, truncated))", i)]
+
+
+def test_t4_reward_code_unchanged():
+    """T4, the code half (prereg section 3; Sol code review r1 finding 5): no new reward term. The native reward unit
+    is byte-identical to the pre-Stage-C base (only its start value moved into `after_step_from`'s `r0`), its only two
+    callers start from R_STEP (an agent step) and 0.0 (a scripted step, as the evaluation route's `scripted`), and the
+    evaluation route's RunWrapper.step is the base's."""
+    import hashlib
+    import inspect
+    import re
+
+    import balatro_wrappers as bw
+    src = (ROOT / "native/crates/balatro_native/src/obscompat.rs").read_text()
+    assert hashlib.sha256(reward_unit(src).encode()).hexdigest() == REWARD_UNIT_SHA256
+    assert sorted(re.findall(r"self\.after_step_from\(([^,]+),", src)) == ["0.0", "R_STEP"]
+    assert hashlib.sha256(inspect.getsource(bw.RunWrapper.step).encode()).hexdigest() == RUNWRAPPER_STEP_SHA256
+
+
+def test_t4_reward_trace_with_the_layer_on():
+    """T4, the behaviour half (Sol code review r1 finding 5). Covers: the training route with the layer on
+    (`JokerOrderLayer` mode ao1, the trainer's `--joker-layer ao1`) against the evaluation route (`Py`, the AO exit at
+    AO1's scope), lockstep on T5's Ante 1 copier board (`a1_copier_3moves`, hand size 9): the AO1 exit (three scripted
+    moves, then NextRound), then continued play (SelectBlind when legal, else `menu_driver`) to the episode end. At
+    every step env 0's reward equals the evaluation route's and the whole state is equal (`assert_same`). Reference
+    trace (18 steps): step 0 the exit (three moves, R_STEP alone), step 3 the Ante 1 Boss beaten (R_STEP + R_BLIND +
+    R_ANTE = 1.98), step 17 the loss (R_STEP + R_LOSS = -1.02), every other step R_STEP. Does not cover: Antes 3-8
+    rewards after an exit (T1 and T5 cover those exits), truncation at the cap (T2), the dead-end reward, or a win
+    (R_WIN), which this board does not reach."""
+    L = jol.JokerOrderLayer(make_vec(2, "T4"), "ao1")
+    py = Py()
+    L.seed(SHOP_DEAL)
+    L.reset()
+    to_shop(py, [(L.venv, 0)])
+    obs = install(py, [(L.venv, 0)], board_text("a1_copier_3moves", hand_size=9))
+    dec = jor.decide(jol.snapshot_of(L.venv, 0))
+    assert len(dec.moves) == 3
+    rng = np.random.default_rng(SHOP_DEAL + 4)
+    trace, a, done = [], index_of(L.venv, 0, NEXT_ROUND), False
+    for step in range(600):
+        L.step_async(np.array([a, int(np.flatnonzero(L.venv.mask_of(1))[0])]))
+        obs_L, r_L, d_L, i_L = L.step_wait()
+        (obs, r_py, te, tr, _), fired = py.step(a)
+        assert np.float32(r_py) == r_L[0], (step, r_py, r_L[0])
+        assert bool(d_L[0]) == (te or tr), step
+        trace.append((step, float(r_py), fired is not None and fired.swaps))
+        if te or tr:
+            done = True
+            break
+        assert_same(py, L.venv, 0, obs, row(obs_L, 0), f"T4 step {step}")
+        m, t = py.r.mask(), py.r.table()
+        sel = [k for k in np.flatnonzero(m) if t[k][0] == SELECT]
+        a = int(sel[0]) if sel else S.menu_driver(rng, m, t, obs)
+    L.close()
+    assert trace[0][2] == 3 and trace[0][1] == pytest.approx(-0.02)            # the exit: 3 moves, NextRound's reward
+    assert done and te and not tr                                               # the episode ends: a loss
+    # the reference trace (both routes): every other step pays R_STEP alone
+    assert [(s, round(r, 6)) for s, r, _ in trace if abs(r + 0.02) > 1e-9] == [(3, 1.98), (17, -1.02)]
 
 
 @pytest.mark.parametrize("name,hand_size", T5_BOARDS)
