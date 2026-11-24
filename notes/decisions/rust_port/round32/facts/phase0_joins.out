@@ -1,0 +1,912 @@
+load.world_outs_read	40
+load.world_outs_all_equal_readout	1
+load.world_games	3000
+load.world_played_treatment	1282
+load.world_control_fill	1718
+load.ckpt_files_bound	480
+load.ckpt_files_sha256_match_archive_pins	480
+load.ckpt_games_matched	3000
+load.ckpt_vs_world_stream_mismatches	0
+load.integrity_mismatch_games.ao_changing	0
+load.integrity_mismatch_games.ao_firings	0
+load.integrity_mismatch_games.ao_swaps	0
+load.integrity_mismatch_games.engine_steps	0
+load.integrity_mismatch_games.rr_evaluations	0
+load.integrity_mismatch_games.rr_rerolls	0
+load.integrity_mismatch_games.rr_spend	0
+load.integrity_mismatch_games.rr_steps	0
+load.integrity_mismatch_games.rr_swaps	0
+load.integrity_mismatch_games.visit_net_reroll_spend	0
+load.integrity_mismatch_games.visit_net_rerolls	0
+load.integrity_mismatch_games.visit_packs_opened	0
+D1.world_deals	1000
+D1.sample_games	1655
+D1.sample_deals	599
+D1.sample_games_copy1	544
+D1.sample_games_copy2	542
+D1.sample_games_copy3	569
+D1.a8_boss_arrivals	341
+D1.a8_boss_arrivals_inside_500	186
+D1.a8_boss_arrivals_extra_deals	99
+D1.a8_boss_arrivals_won	105
+D1.a8_boss_arrivals_lost	236
+D1.games_on_500_deals	1500
+D1.non_arrival_games	1314
+D1.design_weight_sum	2969
+D1.sample_wins	105
+D1.sample_played_treatment	745
+D1.sample_control_fill	910
+D1.sample_archive_files	474
+D1.first_deal_in_hash_order	980052
+D1.500th_deal_in_hash_order	980064
+D1.sample_tsv_sha256	42037e3a5220b0973cdb30e94391b2c9752680675408c9c681910a7debd5f41a
+D2.world_wins	105
+D2.world.A1_Small	losses=23 arrivals=3000 clears=2977 win_given_clear=0.0353 conversion=0.0176 ceiling=0.0135
+D2.sample_weighted.A1_Small	losses_w=18 arrivals_w=2969 clears_w=2951 ceiling_world_conv=0.0106 conversion_sample=0.0178 ceiling_sample_conv=0.0107
+D2.world.A1_Big	losses=19 arrivals=2977 clears=2958 win_given_clear=0.0355 conversion=0.0177 ceiling=0.0112
+D2.sample_weighted.A1_Big	losses_w=14 arrivals_w=2951 clears_w=2937 ceiling_world_conv=0.0083 conversion_sample=0.0179 ceiling_sample_conv=0.0083
+D2.world.A1_Boss	losses=36 arrivals=2958 clears=2922 win_given_clear=0.0359 conversion=0.0180 ceiling=0.0216
+D2.sample_weighted.A1_Boss	losses_w=38 arrivals_w=2937 clears_w=2899 ceiling_world_conv=0.0228 conversion_sample=0.0181 ceiling_sample_conv=0.0229
+D2.world.A2_Small	losses=9 arrivals=2922 clears=2913 win_given_clear=0.0360 conversion=0.0180 ceiling=0.0054
+D2.sample_weighted.A2_Small	losses_w=8 arrivals_w=2899 clears_w=2891 ceiling_world_conv=0.0048 conversion_sample=0.0182 ceiling_sample_conv=0.0048
+D2.world.A2_Big	losses=14 arrivals=2913 clears=2899 win_given_clear=0.0362 conversion=0.0181 ceiling=0.0085
+D2.sample_weighted.A2_Big	losses_w=12 arrivals_w=2891 clears_w=2879 ceiling_world_conv=0.0072 conversion_sample=0.0182 ceiling_sample_conv=0.0073
+D2.world.A2_Boss	losses=76 arrivals=2899 clears=2823 win_given_clear=0.0372 conversion=0.0186 ceiling=0.0471
+D2.sample_weighted.A2_Boss	losses_w=86 arrivals_w=2879 clears_w=2793 ceiling_world_conv=0.0533 conversion_sample=0.0188 ceiling_sample_conv=0.0539
+D2.world.A3_Small	losses=4 arrivals=2823 clears=2819 win_given_clear=0.0372 conversion=0.0186 ceiling=0.0025
+D2.sample_weighted.A3_Small	losses_w=2 arrivals_w=2793 clears_w=2791 ceiling_world_conv=0.0012 conversion_sample=0.0188 ceiling_sample_conv=0.0013
+D2.world.A3_Big	losses=17 arrivals=2819 clears=2802 win_given_clear=0.0375 conversion=0.0187 ceiling=0.0106
+D2.sample_weighted.A3_Big	losses_w=18 arrivals_w=2791 clears_w=2773 ceiling_world_conv=0.0112 conversion_sample=0.0189 ceiling_sample_conv=0.0114
+D2.world.A3_Boss	losses=106 arrivals=2802 clears=2696 win_given_clear=0.0389 conversion=0.0195 ceiling=0.0688
+D2.sample_weighted.A3_Boss	losses_w=116 arrivals_w=2773 clears_w=2657 ceiling_world_conv=0.0753 conversion_sample=0.0198 ceiling_sample_conv=0.0764
+D2.world.A4_Small	losses=6 arrivals=2696 clears=2690 win_given_clear=0.0390 conversion=0.0195 ceiling=0.0039
+D2.sample_weighted.A4_Small	losses_w=2 arrivals_w=2657 clears_w=2655 ceiling_world_conv=0.0013 conversion_sample=0.0198 ceiling_sample_conv=0.0013
+D2.world.A4_Big	losses=37 arrivals=2690 clears=2653 win_given_clear=0.0396 conversion=0.0198 ceiling=0.0244
+D2.sample_weighted.A4_Big	losses_w=34 arrivals_w=2655 clears_w=2621 ceiling_world_conv=0.0224 conversion_sample=0.0200 ceiling_sample_conv=0.0227
+D2.world.A4_Boss	losses=167 arrivals=2653 clears=2486 win_given_clear=0.0422 conversion=0.0211 ceiling=0.1176
+D2.sample_weighted.A4_Boss	losses_w=168 arrivals_w=2621 clears_w=2453 ceiling_world_conv=0.1183 conversion_sample=0.0214 ceiling_sample_conv=0.1199
+D2.world.A5_Small	losses=22 arrivals=2486 clears=2464 win_given_clear=0.0426 conversion=0.0213 ceiling=0.0156
+D2.sample_weighted.A5_Small	losses_w=20 arrivals_w=2453 clears_w=2433 ceiling_world_conv=0.0142 conversion_sample=0.0216 ceiling_sample_conv=0.0144
+D2.world.A5_Big	losses=107 arrivals=2464 clears=2357 win_given_clear=0.0445 conversion=0.0223 ceiling=0.0794
+D2.sample_weighted.A5_Big	losses_w=100 arrivals_w=2433 clears_w=2333 ceiling_world_conv=0.0742 conversion_sample=0.0225 ceiling_sample_conv=0.0750
+D2.world.A5_Boss	losses=475 arrivals=2357 clears=1882 win_given_clear=0.0558 conversion=0.0279 ceiling=0.4417
+D2.sample_weighted.A5_Boss	losses_w=478 arrivals_w=2333 clears_w=1855 ceiling_world_conv=0.4445 conversion_sample=0.0283 ceiling_sample_conv=0.4509
+D2.world.A6_Small	losses=21 arrivals=1882 clears=1861 win_given_clear=0.0564 conversion=0.0282 ceiling=0.0197
+D2.sample_weighted.A6_Small	losses_w=18 arrivals_w=1855 clears_w=1837 ceiling_world_conv=0.0169 conversion_sample=0.0286 ceiling_sample_conv=0.0171
+D2.world.A6_Big	losses=273 arrivals=1861 clears=1588 win_given_clear=0.0661 conversion=0.0331 ceiling=0.3009
+D2.sample_weighted.A6_Big	losses_w=270 arrivals_w=1837 clears_w=1567 ceiling_world_conv=0.2975 conversion_sample=0.0335 ceiling_sample_conv=0.3015
+D2.world.A6_Boss	losses=606 arrivals=1588 clears=982 win_given_clear=0.1069 conversion=0.0535 ceiling=1.0799
+D2.sample_weighted.A6_Boss	losses_w=600 arrivals_w=1567 clears_w=967 ceiling_world_conv=1.0692 conversion_sample=0.0543 ceiling_sample_conv=1.0858
+D2.world.A7_Small	losses=35 arrivals=982 clears=947 win_given_clear=0.1109 conversion=0.0554 ceiling=0.0647
+D2.sample_weighted.A7_Small	losses_w=32 arrivals_w=967 clears_w=935 ceiling_world_conv=0.0591 conversion_sample=0.0561 ceiling_sample_conv=0.0599
+D2.world.A7_Big	losses=241 arrivals=947 clears=706 win_given_clear=0.1487 conversion=0.0744 ceiling=0.5974
+D2.sample_weighted.A7_Big	losses_w=240 arrivals_w=935 clears_w=695 ceiling_world_conv=0.5949 conversion_sample=0.0755 ceiling_sample_conv=0.6043
+D2.world.A7_Boss	losses=323 arrivals=706 clears=383 win_given_clear=0.2742 conversion=0.1371 ceiling=1.4758
+D2.sample_weighted.A7_Boss	losses_w=310 arrivals_w=695 clears_w=385 ceiling_world_conv=1.4164 conversion_sample=0.1364 ceiling_sample_conv=1.4091
+D2.world.A8_Small	losses=5 arrivals=383 clears=378 win_given_clear=0.2778 conversion=0.1389 ceiling=0.0231
+D2.sample_weighted.A8_Small	losses_w=8 arrivals_w=385 clears_w=377 ceiling_world_conv=0.0370 conversion_sample=0.1393 ceiling_sample_conv=0.0371
+D2.world.A8_Big	losses=37 arrivals=378 clears=341 win_given_clear=0.3079 conversion=0.1540 ceiling=0.1899
+D2.sample_weighted.A8_Big	losses_w=36 arrivals_w=377 clears_w=341 ceiling_world_conv=0.1848 conversion_sample=0.1540 ceiling_sample_conv=0.1848
+D2.world.A8_Boss	losses=236 arrivals=341 clears=105 win_given_clear=1.0000 conversion=1.0000 ceiling=7.8667
+D2.sample_weighted.A8_Boss	losses_w=236 arrivals_w=341 clears_w=105 ceiling_world_conv=7.8667 conversion_sample=1.0000 ceiling_sample_conv=7.8667
+D2.world.sum_ceilings	12.4900
+D2.sample_weighted.sum_ceilings_world_conv	12.4123
+D2.sample_weighted.sum_ceilings_sample_conv	12.4476
+D2.floor_points	0.363029
+D3.ante1.buy.net.Joker	total=2323 s1=802 s2=776 s3=745
+D3.ante1.buy.net.Joker.$	total=10585 s1=3608 s2=3549 s3=3428
+D3.ante1.buy.net.Planet	total=117 s1=71 s2=19 s3=27
+D3.ante1.buy.net.Planet.$	total=351 s1=213 s2=57 s3=81
+D3.ante1.buy.net.Tarot	total=3 s1=3 s2=0 s3=0
+D3.ante1.buy.net.Tarot.$	total=9 s1=9 s2=0 s3=0
+D3.ante1.hand_phase.SellJoker	total=2 s1=0 s2=0 s3=2
+D3.ante1.interest_paid	total=429 s1=101 s2=151 s3=177
+D3.ante1.pack_open.arcana	total=4 s1=4 s2=0 s3=0
+D3.ante1.pack_open.arcana.$	total=18 s1=18 s2=0 s3=0
+D3.ante1.pack_open.buffoon	total=1702 s1=553 s2=529 s3=620
+D3.ante1.pack_open.buffoon.$	total=7106 s1=2300 s2=2210 s3=2596
+D3.ante1.pack_open.celestial	total=43 s1=40 s2=0 s3=3
+D3.ante1.pack_open.celestial.$	total=196 s1=182 s2=0 s3=14
+D3.ante1.pack_open.spectral	total=1 s1=0 s2=1 s3=0
+D3.ante1.pack_open.spectral.$	total=6 s1=0 s2=6 s3=0
+D3.ante1.pack_open.standard	total=9 s1=7 s2=1 s3=1
+D3.ante1.pack_open.standard.$	total=36 s1=28 s2=4 s3=4
+D3.ante1.pack_pick.buffoon.Joker	total=1673 s1=520 s2=530 s3=623
+D3.ante1.pack_pick.celestial.Planet	total=42 s1=39 s2=0 s3=3
+D3.ante1.pack_pick.spectral.Spectral	total=1 s1=0 s2=1 s3=0
+D3.ante1.pack_pick.standard.Default	total=2 s1=2 s2=0 s3=0
+D3.ante1.pack_pick.standard.Enhanced	total=4 s1=3 s2=0 s3=1
+D3.ante1.pack_skip.arcana	total=4 s1=4 s2=0 s3=0
+D3.ante1.pack_skip.buffoon	total=49 s1=40 s2=5 s3=4
+D3.ante1.pack_skip.celestial	total=1 s1=1 s2=0 s3=0
+D3.ante1.pack_skip.standard	total=3 s1=2 s2=1 s3=0
+D3.ante1.reroll.net	total=236 s1=54 s2=101 s3=81
+D3.ante1.reroll.net.$	total=1006 s1=176 s2=490 s3=340
+D3.ante1.sell.net.pack_opening	total=2 s1=2 s2=0 s3=0
+D3.ante1.sell.net.shop	total=19 s1=10 s2=1 s3=8
+D3.ante1.use.shop.Planet	total=117 s1=70 s2=20 s3=27
+D3.ante1.use.shop.Tarot	total=3 s1=3 s2=0 s3=0
+D3.ante1.use_key.shop.Planet.c_earth	total=3 s1=2 s2=0 s3=1
+D3.ante1.use_key.shop.Planet.c_jupiter	total=2 s1=0 s2=2 s3=0
+D3.ante1.use_key.shop.Planet.c_mercury	total=34 s1=23 s2=2 s3=9
+D3.ante1.use_key.shop.Planet.c_neptune	total=1 s1=1 s2=0 s3=0
+D3.ante1.use_key.shop.Planet.c_pluto	total=2 s1=2 s2=0 s3=0
+D3.ante1.use_key.shop.Planet.c_saturn	total=23 s1=11 s2=3 s3=9
+D3.ante1.use_key.shop.Planet.c_uranus	total=49 s1=29 s2=12 s3=8
+D3.ante1.use_key.shop.Planet.c_venus	total=3 s1=2 s2=1 s3=0
+D3.ante1.use_key.shop.Tarot.c_wheel_of_fortune	total=3 s1=3 s2=0 s3=0
+D3.ante1.visits	total=3285 s1=1078 s2=1076 s3=1131
+D3.ante2.buy.net.Joker	total=3311 s1=1089 s2=1059 s3=1163
+D3.ante2.buy.net.Joker.$	total=15998 s1=5222 s2=5129 s3=5647
+D3.ante2.buy.net.Planet	total=229 s1=148 s2=35 s3=46
+D3.ante2.buy.net.Planet.$	total=687 s1=444 s2=105 s3=138
+D3.ante2.buy.net.Tarot	total=8 s1=8 s2=0 s3=0
+D3.ante2.buy.net.Tarot.$	total=24 s1=24 s2=0 s3=0
+D3.ante2.interest_paid	total=4105 s1=1189 s2=1310 s3=1606
+D3.ante2.pack_open.arcana	total=9 s1=6 s2=1 s3=2
+D3.ante2.pack_open.arcana.$	total=40 s1=28 s2=4 s3=8
+D3.ante2.pack_open.buffoon	total=601 s1=186 s2=209 s3=206
+D3.ante2.pack_open.buffoon.$	total=3056 s1=944 s2=1058 s3=1054
+D3.ante2.pack_open.celestial	total=80 s1=75 s2=3 s3=2
+D3.ante2.pack_open.celestial.$	total=372 s1=352 s2=12 s3=8
+D3.ante2.pack_open.spectral	total=2 s1=2 s2=0 s3=0
+D3.ante2.pack_open.spectral.$	total=12 s1=12 s2=0 s3=0
+D3.ante2.pack_open.standard	total=11 s1=5 s2=3 s3=3
+D3.ante2.pack_open.standard.$	total=52 s1=22 s2=12 s3=18
+D3.ante2.pack_pick.arcana.Tarot	total=1 s1=0 s2=1 s3=0
+D3.ante2.pack_pick.buffoon.Joker	total=617 s1=194 s2=205 s3=218
+D3.ante2.pack_pick.celestial.Planet	total=81 s1=76 s2=3 s3=2
+D3.ante2.pack_pick.spectral.Spectral	total=2 s1=2 s2=0 s3=0
+D3.ante2.pack_pick.standard.Default	total=4 s1=1 s2=2 s3=1
+D3.ante2.pack_pick.standard.Enhanced	total=7 s1=4 s2=1 s3=2
+D3.ante2.pack_skip.arcana	total=8 s1=6 s2=0 s3=2
+D3.ante2.pack_skip.buffoon	total=40 s1=12 s2=21 s3=7
+D3.ante2.reroll.net	total=1019 s1=256 s2=375 s3=388
+D3.ante2.reroll.net.$	total=4571 s1=943 s2=1837 s3=1791
+D3.ante2.sell.net.pack_opening	total=12 s1=0 s2=7 s3=5
+D3.ante2.sell.net.shop	total=460 s1=143 s2=124 s3=193
+D3.ante2.use.shop.Planet	total=236 s1=153 s2=37 s3=46
+D3.ante2.use.shop.Tarot	total=14 s1=10 s2=3 s3=1
+D3.ante2.use_key.shop.Planet.c_earth	total=7 s1=7 s2=0 s3=0
+D3.ante2.use_key.shop.Planet.c_jupiter	total=3 s1=2 s2=1 s3=0
+D3.ante2.use_key.shop.Planet.c_mars	total=2 s1=1 s2=1 s3=0
+D3.ante2.use_key.shop.Planet.c_mercury	total=57 s1=34 s2=5 s3=18
+D3.ante2.use_key.shop.Planet.c_neptune	total=3 s1=2 s2=1 s3=0
+D3.ante2.use_key.shop.Planet.c_pluto	total=11 s1=11 s2=0 s3=0
+D3.ante2.use_key.shop.Planet.c_saturn	total=33 s1=24 s2=2 s3=7
+D3.ante2.use_key.shop.Planet.c_uranus	total=104 s1=57 s2=26 s3=21
+D3.ante2.use_key.shop.Planet.c_venus	total=16 s1=15 s2=1 s3=0
+D3.ante2.use_key.shop.Tarot.c_high_priestess	total=4 s1=2 s2=2 s3=0
+D3.ante2.use_key.shop.Tarot.c_temperance	total=2 s1=1 s2=1 s3=0
+D3.ante2.use_key.shop.Tarot.c_wheel_of_fortune	total=8 s1=7 s2=0 s3=1
+D3.ante2.visits	total=4846 s1=1596 s2=1585 s3=1665
+D3.ante3.ao_changed	total=371 s1=118 s2=111 s3=142
+D3.ante3.ao_firing	total=4690 s1=1532 s2=1542 s3=1616
+D3.ante3.ao_swaps	total=871 s1=303 s2=254 s3=314
+D3.ante3.buy.net.Joker	total=2098 s1=646 s2=678 s3=774
+D3.ante3.buy.net.Joker.$	total=11108 s1=3411 s2=3562 s3=4135
+D3.ante3.buy.net.Planet	total=298 s1=159 s2=28 s3=111
+D3.ante3.buy.net.Planet.$	total=882 s1=471 s2=78 s3=333
+D3.ante3.buy.net.Tarot	total=31 s1=23 s2=7 s3=1
+D3.ante3.buy.net.Tarot.$	total=93 s1=69 s2=21 s3=3
+D3.ante3.hand_phase.SellJoker	total=1 s1=0 s2=0 s3=1
+D3.ante3.interest_paid	total=13472 s1=4415 s2=4488 s3=4569
+D3.ante3.pack_open.arcana	total=1 s1=0 s2=1 s3=0
+D3.ante3.pack_open.arcana.$	total=4 s1=0 s2=4 s3=0
+D3.ante3.pack_open.buffoon	total=207 s1=85 s2=62 s3=60
+D3.ante3.pack_open.buffoon.$	total=1066 s1=436 s2=314 s3=316
+D3.ante3.pack_open.celestial	total=22 s1=17 s2=5 s3=0
+D3.ante3.pack_open.celestial.$	total=96 s1=82 s2=14 s3=0
+D3.ante3.pack_open.spectral	total=2 s1=2 s2=0 s3=0
+D3.ante3.pack_open.spectral.$	total=12 s1=12 s2=0 s3=0
+D3.ante3.pack_open.standard	total=6 s1=4 s2=2 s3=0
+D3.ante3.pack_open.standard.$	total=30 s1=22 s2=8 s3=0
+D3.ante3.pack_pick.buffoon.Joker	total=214 s1=88 s2=63 s3=63
+D3.ante3.pack_pick.celestial.Planet	total=22 s1=17 s2=5 s3=0
+D3.ante3.pack_pick.spectral.Spectral	total=2 s1=2 s2=0 s3=0
+D3.ante3.pack_pick.standard.Default	total=3 s1=2 s2=1 s3=0
+D3.ante3.pack_pick.standard.Enhanced	total=3 s1=2 s2=1 s3=0
+D3.ante3.pack_skip.arcana	total=1 s1=0 s2=1 s3=0
+D3.ante3.pack_skip.buffoon	total=18 s1=9 s2=6 s3=3
+D3.ante3.reroll.net	total=1329 s1=302 s2=341 s3=686
+D3.ante3.reroll.net.$	total=6341 s1=1318 s2=1660 s3=3363
+D3.ante3.sell.net.pack_opening	total=21 s1=5 s2=6 s3=10
+D3.ante3.sell.net.shop	total=1373 s1=448 s2=446 s3=479
+D3.ante3.use.shop.Planet	total=316 s1=176 s2=28 s3=112
+D3.ante3.use.shop.Tarot	total=22 s1=19 s2=2 s3=1
+D3.ante3.use_key.shop.Planet.c_earth	total=8 s1=6 s2=2 s3=0
+D3.ante3.use_key.shop.Planet.c_jupiter	total=4 s1=4 s2=0 s3=0
+D3.ante3.use_key.shop.Planet.c_mars	total=2 s1=2 s2=0 s3=0
+D3.ante3.use_key.shop.Planet.c_mercury	total=102 s1=58 s2=0 s3=44
+D3.ante3.use_key.shop.Planet.c_neptune	total=12 s1=11 s2=0 s3=1
+D3.ante3.use_key.shop.Planet.c_pluto	total=7 s1=5 s2=0 s3=2
+D3.ante3.use_key.shop.Planet.c_saturn	total=36 s1=20 s2=2 s3=14
+D3.ante3.use_key.shop.Planet.c_uranus	total=137 s1=62 s2=24 s3=51
+D3.ante3.use_key.shop.Planet.c_venus	total=8 s1=8 s2=0 s3=0
+D3.ante3.use_key.shop.Tarot.c_emperor	total=1 s1=1 s2=0 s3=0
+D3.ante3.use_key.shop.Tarot.c_hermit	total=4 s1=2 s2=2 s3=0
+D3.ante3.use_key.shop.Tarot.c_high_priestess	total=10 s1=9 s2=0 s3=1
+D3.ante3.use_key.shop.Tarot.c_judgement	total=1 s1=1 s2=0 s3=0
+D3.ante3.use_key.shop.Tarot.c_temperance	total=2 s1=2 s2=0 s3=0
+D3.ante3.use_key.shop.Tarot.c_wheel_of_fortune	total=4 s1=4 s2=0 s3=0
+D3.ante3.visits	total=4690 s1=1532 s2=1542 s3=1616
+D3.ante4.ao_changed	total=286 s1=98 s2=99 s3=89
+D3.ante4.ao_firing	total=4478 s1=1469 s2=1476 s3=1533
+D3.ante4.ao_swaps	total=578 s1=208 s2=190 s3=180
+D3.ante4.buy.net.Joker	total=1413 s1=435 s2=487 s3=491
+D3.ante4.buy.net.Joker.$	total=7666 s1=2349 s2=2619 s3=2698
+D3.ante4.buy.net.Planet	total=300 s1=151 s2=39 s3=110
+D3.ante4.buy.net.Planet.$	total=894 s1=453 s2=114 s3=327
+D3.ante4.buy.net.Tarot	total=47 s1=38 s2=9 s3=0
+D3.ante4.buy.net.Tarot.$	total=141 s1=114 s2=27 s3=0
+D3.ante4.buy.rtrade.Joker	total=677 s1=243 s2=241 s3=193
+D3.ante4.buy.rtrade.Joker.$	total=3484 s1=1258 s2=1248 s3=978
+D3.ante4.hand_phase.SellJoker	total=11 s1=0 s2=4 s3=7
+D3.ante4.interest_paid	total=19829 s1=6606 s2=6713 s3=6510
+D3.ante4.pack_open.arcana	total=2 s1=2 s2=0 s3=0
+D3.ante4.pack_open.arcana.$	total=10 s1=10 s2=0 s3=0
+D3.ante4.pack_open.buffoon	total=81 s1=31 s2=28 s3=22
+D3.ante4.pack_open.buffoon.$	total=436 s1=158 s2=148 s3=130
+D3.ante4.pack_open.celestial	total=22 s1=13 s2=9 s3=0
+D3.ante4.pack_open.celestial.$	total=104 s1=64 s2=40 s3=0
+D3.ante4.pack_open.spectral	total=1 s1=1 s2=0 s3=0
+D3.ante4.pack_open.spectral.$	total=6 s1=6 s2=0 s3=0
+D3.ante4.pack_open.standard	total=5 s1=2 s2=3 s3=0
+D3.ante4.pack_open.standard.$	total=24 s1=12 s2=12 s3=0
+D3.ante4.pack_pick.buffoon.Joker	total=75 s1=32 s2=20 s3=23
+D3.ante4.pack_pick.celestial.Planet	total=22 s1=13 s2=9 s3=0
+D3.ante4.pack_pick.spectral.Spectral	total=1 s1=1 s2=0 s3=0
+D3.ante4.pack_pick.standard.Default	total=3 s1=1 s2=2 s3=0
+D3.ante4.pack_pick.standard.Enhanced	total=3 s1=2 s2=1 s3=0
+D3.ante4.pack_skip.arcana	total=2 s1=2 s2=0 s3=0
+D3.ante4.pack_skip.buffoon	total=19 s1=4 s2=11 s3=4
+D3.ante4.pack_skip.celestial	total=1 s1=1 s2=0 s3=0
+D3.ante4.r_eval	total=9617 s1=3421 s2=3301 s3=2895
+D3.ante4.r_eval.free_slot	total=179 s1=97 s2=39 s3=43
+D3.ante4.r_eval.no_offer	total=1047 s1=369 s2=370 s3=308
+D3.ante4.r_eval.no_pass	total=7714 s1=2712 s2=2651 s3=2351
+D3.ante4.r_eval.swap	total=677 s1=243 s2=241 s3=193
+D3.ante4.reroll.net	total=1559 s1=309 s2=508 s3=742
+D3.ante4.reroll.net.$	total=7620 s1=1495 s2=2483 s3=3642
+D3.ante4.reroll.rr78	total=5139 s1=1952 s2=1825 s3=1362
+D3.ante4.reroll.rr78.$	total=30414 s1=11448 s2=10839 s3=8127
+D3.ante4.rr_firing	total=4478 s1=1469 s2=1476 s3=1533
+D3.ante4.rr_firing.n_offers>=1	total=3770 s1=1224 s2=1232 s3=1314
+D3.ante4.rr_firing_stop.cap5	total=75 s1=30 s2=30 s3=15
+D3.ante4.rr_firing_stop.cash_joker	total=535 s1=117 s2=181 s3=237
+D3.ante4.rr_firing_stop.floor	total=2980 s1=975 s2=974 s3=1031
+D3.ante4.rr_firing_stop.illegal	total=32 s1=7 s2=11 s3=14
+D3.ante4.rr_firing_stop.outcome	total=179 s1=97 s2=39 s3=43
+D3.ante4.rr_firing_stop.swap	total=677 s1=243 s2=241 s3=193
+D3.ante4.sell.net.pack_opening	total=13 s1=3 s2=4 s3=6
+D3.ante4.sell.net.shop	total=1187 s1=376 s2=409 s3=402
+D3.ante4.sell.rtrade.shop	total=677 s1=243 s2=241 s3=193
+D3.ante4.use.shop.Planet	total=321 s1=172 s2=39 s3=110
+D3.ante4.use.shop.Tarot	total=33 s1=30 s2=2 s3=1
+D3.ante4.use_key.shop.Planet.c_earth	total=8 s1=8 s2=0 s3=0
+D3.ante4.use_key.shop.Planet.c_jupiter	total=5 s1=4 s2=0 s3=1
+D3.ante4.use_key.shop.Planet.c_mars	total=21 s1=14 s2=7 s3=0
+D3.ante4.use_key.shop.Planet.c_mercury	total=76 s1=38 s2=0 s3=38
+D3.ante4.use_key.shop.Planet.c_neptune	total=21 s1=21 s2=0 s3=0
+D3.ante4.use_key.shop.Planet.c_pluto	total=18 s1=17 s2=1 s3=0
+D3.ante4.use_key.shop.Planet.c_saturn	total=34 s1=12 s2=2 s3=20
+D3.ante4.use_key.shop.Planet.c_uranus	total=128 s1=49 s2=28 s3=51
+D3.ante4.use_key.shop.Planet.c_venus	total=10 s1=9 s2=1 s3=0
+D3.ante4.use_key.shop.Tarot.c_fool	total=1 s1=1 s2=0 s3=0
+D3.ante4.use_key.shop.Tarot.c_hermit	total=3 s1=3 s2=0 s3=0
+D3.ante4.use_key.shop.Tarot.c_high_priestess	total=11 s1=11 s2=0 s3=0
+D3.ante4.use_key.shop.Tarot.c_judgement	total=4 s1=3 s2=1 s3=0
+D3.ante4.use_key.shop.Tarot.c_temperance	total=7 s1=6 s2=0 s3=1
+D3.ante4.use_key.shop.Tarot.c_wheel_of_fortune	total=7 s1=6 s2=1 s3=0
+D3.ante4.visits	total=4478 s1=1469 s2=1476 s3=1533
+D3.ante5.ao_changed	total=319 s1=91 s2=112 s3=116
+D3.ante5.ao_firing	total=4121 s1=1354 s2=1364 s3=1403
+D3.ante5.ao_swaps	total=637 s1=180 s2=209 s3=248
+D3.ante5.buy.net.Joker	total=968 s1=306 s2=325 s3=337
+D3.ante5.buy.net.Joker.$	total=5402 s1=1649 s2=1844 s3=1909
+D3.ante5.buy.net.Planet	total=315 s1=160 s2=45 s3=110
+D3.ante5.buy.net.Planet.$	total=945 s1=480 s2=135 s3=330
+D3.ante5.buy.net.Tarot	total=63 s1=48 s2=15 s3=0
+D3.ante5.buy.net.Tarot.$	total=189 s1=144 s2=45 s3=0
+D3.ante5.buy.rtrade.Joker	total=502 s1=181 s2=169 s3=152
+D3.ante5.buy.rtrade.Joker.$	total=2752 s1=1000 s2=904 s3=848
+D3.ante5.hand_phase.SellJoker	total=18 s1=0 s2=9 s3=9
+D3.ante5.interest_paid	total=19661 s1=6492 s2=6576 s3=6593
+D3.ante5.pack_open.arcana	total=2 s1=1 s2=1 s3=0
+D3.ante5.pack_open.arcana.$	total=8 s1=4 s2=4 s3=0
+D3.ante5.pack_open.buffoon	total=71 s1=25 s2=27 s3=19
+D3.ante5.pack_open.buffoon.$	total=362 s1=134 s2=130 s3=98
+D3.ante5.pack_open.celestial	total=18 s1=4 s2=14 s3=0
+D3.ante5.pack_open.celestial.$	total=90 s1=18 s2=72 s3=0
+D3.ante5.pack_open.standard	total=14 s1=4 s2=10 s3=0
+D3.ante5.pack_open.standard.$	total=70 s1=26 s2=44 s3=0
+D3.ante5.pack_pick.buffoon.Joker	total=54 s1=23 s2=16 s3=15
+D3.ante5.pack_pick.celestial.Planet	total=19 s1=3 s2=16 s3=0
+D3.ante5.pack_pick.standard.Default	total=6 s1=0 s2=6 s3=0
+D3.ante5.pack_pick.standard.Enhanced	total=8 s1=3 s2=5 s3=0
+D3.ante5.pack_skip.arcana	total=2 s1=1 s2=1 s3=0
+D3.ante5.pack_skip.buffoon	total=22 s1=5 s2=12 s3=5
+D3.ante5.pack_skip.celestial	total=1 s1=1 s2=0 s3=0
+D3.ante5.pack_skip.standard	total=1 s1=1 s2=0 s3=0
+D3.ante5.r_eval	total=8351 s1=3059 s2=2747 s3=2545
+D3.ante5.r_eval.free_slot	total=69 s1=28 s2=24 s3=17
+D3.ante5.r_eval.no_offer	total=824 s1=306 s2=268 s3=250
+D3.ante5.r_eval.no_pass	total=6956 s1=2544 s2=2286 s3=2126
+D3.ante5.r_eval.swap	total=502 s1=181 s2=169 s3=152
+D3.ante5.reroll.net	total=1596 s1=280 s2=601 s3=715
+D3.ante5.reroll.net.$	total=7848 s1=1339 s2=2975 s3=3534
+D3.ante5.reroll.rr78	total=4230 s1=1705 s2=1383 s3=1142
+D3.ante5.reroll.rr78.$	total=23816 s1=9563 s2=7778 s3=6475
+D3.ante5.rr_firing	total=4121 s1=1354 s2=1364 s3=1403
+D3.ante5.rr_firing.n_offers>=1	total=3591 s1=1165 s2=1193 s3=1233
+D3.ante5.rr_firing_stop.cap5	total=8 s1=5 s2=3 s3=0
+D3.ante5.rr_firing_stop.cash_joker	total=645 s1=146 s2=211 s3=288
+D3.ante5.rr_firing_stop.floor	total=2872 s1=983 s2=954 s3=935
+D3.ante5.rr_firing_stop.illegal	total=25 s1=11 s2=3 s3=11
+D3.ante5.rr_firing_stop.outcome	total=69 s1=28 s2=24 s3=17
+D3.ante5.rr_firing_stop.swap	total=502 s1=181 s2=169 s3=152
+D3.ante5.sell.net.pack_opening	total=4 s1=0 s2=0 s3=4
+D3.ante5.sell.net.shop	total=794 s1=252 s2=272 s3=270
+D3.ante5.sell.rtrade.shop	total=502 s1=181 s2=169 s3=152
+D3.ante5.use.shop.Planet	total=358 s1=197 s2=51 s3=110
+D3.ante5.use.shop.Tarot	total=57 s1=49 s2=8 s3=0
+D3.ante5.use_key.shop.Planet.c_earth	total=11 s1=10 s2=0 s3=1
+D3.ante5.use_key.shop.Planet.c_jupiter	total=3 s1=3 s2=0 s3=0
+D3.ante5.use_key.shop.Planet.c_mars	total=15 s1=13 s2=2 s3=0
+D3.ante5.use_key.shop.Planet.c_mercury	total=99 s1=55 s2=2 s3=42
+D3.ante5.use_key.shop.Planet.c_neptune	total=22 s1=22 s2=0 s3=0
+D3.ante5.use_key.shop.Planet.c_pluto	total=28 s1=27 s2=0 s3=1
+D3.ante5.use_key.shop.Planet.c_saturn	total=38 s1=10 s2=4 s3=24
+D3.ante5.use_key.shop.Planet.c_uranus	total=128 s1=43 s2=43 s3=42
+D3.ante5.use_key.shop.Planet.c_venus	total=14 s1=14 s2=0 s3=0
+D3.ante5.use_key.shop.Tarot.c_fool	total=9 s1=4 s2=5 s3=0
+D3.ante5.use_key.shop.Tarot.c_hermit	total=6 s1=5 s2=1 s3=0
+D3.ante5.use_key.shop.Tarot.c_high_priestess	total=17 s1=17 s2=0 s3=0
+D3.ante5.use_key.shop.Tarot.c_judgement	total=4 s1=2 s2=2 s3=0
+D3.ante5.use_key.shop.Tarot.c_temperance	total=3 s1=3 s2=0 s3=0
+D3.ante5.use_key.shop.Tarot.c_wheel_of_fortune	total=18 s1=18 s2=0 s3=0
+D3.ante5.visits	total=4121 s1=1354 s2=1364 s3=1403
+D3.ante6.ao_changed	total=185 s1=70 s2=63 s3=52
+D3.ante6.ao_firing	total=3141 s1=1031 s2=1025 s3=1085
+D3.ante6.ao_swaps	total=343 s1=132 s2=109 s3=102
+D3.ante6.buy.net.Joker	total=538 s1=166 s2=186 s3=186
+D3.ante6.buy.net.Joker.$	total=2957 s1=874 s2=1028 s3=1055
+D3.ante6.buy.net.Planet	total=254 s1=131 s2=37 s3=86
+D3.ante6.buy.net.Planet.$	total=762 s1=393 s2=111 s3=258
+D3.ante6.buy.net.Tarot	total=50 s1=38 s2=11 s3=1
+D3.ante6.buy.net.Tarot.$	total=150 s1=114 s2=33 s3=3
+D3.ante6.buy.rtrade.Joker	total=231 s1=80 s2=79 s3=72
+D3.ante6.buy.rtrade.Joker.$	total=1329 s1=474 s2=442 s3=413
+D3.ante6.hand_phase.SellJoker	total=11 s1=0 s2=7 s3=4
+D3.ante6.interest_paid	total=15225 s1=4980 s2=5017 s3=5228
+D3.ante6.pack_open.arcana	total=6 s1=6 s2=0 s3=0
+D3.ante6.pack_open.arcana.$	total=36 s1=36 s2=0 s3=0
+D3.ante6.pack_open.buffoon	total=43 s1=12 s2=17 s3=14
+D3.ante6.pack_open.buffoon.$	total=226 s1=58 s2=88 s3=80
+D3.ante6.pack_open.celestial	total=17 s1=9 s2=8 s3=0
+D3.ante6.pack_open.celestial.$	total=90 s1=48 s2=42 s3=0
+D3.ante6.pack_open.standard	total=16 s1=5 s2=11 s3=0
+D3.ante6.pack_open.standard.$	total=74 s1=30 s2=44 s3=0
+D3.ante6.pack_pick.buffoon.Joker	total=22 s1=6 s2=8 s3=8
+D3.ante6.pack_pick.celestial.Planet	total=18 s1=10 s2=8 s3=0
+D3.ante6.pack_pick.standard.Default	total=5 s1=1 s2=4 s3=0
+D3.ante6.pack_pick.standard.Enhanced	total=12 s1=5 s2=7 s3=0
+D3.ante6.pack_skip.arcana	total=6 s1=6 s2=0 s3=0
+D3.ante6.pack_skip.buffoon	total=23 s1=6 s2=10 s3=7
+D3.ante6.r_eval	total=6216 s1=2268 s2=2009 s3=1939
+D3.ante6.r_eval.free_slot	total=34 s1=17 s2=12 s3=5
+D3.ante6.r_eval.no_offer	total=591 s1=228 s2=181 s3=182
+D3.ante6.r_eval.no_pass	total=5360 s1=1943 s2=1737 s3=1680
+D3.ante6.r_eval.swap	total=231 s1=80 s2=79 s3=72
+D3.ante6.reroll.net	total=1341 s1=257 s2=542 s3=542
+D3.ante6.reroll.net.$	total=6680 s1=1259 s2=2723 s3=2698
+D3.ante6.reroll.rr78	total=3075 s1=1237 s2=984 s3=854
+D3.ante6.reroll.rr78.$	total=17355 s1=6918 s2=5593 s3=4844
+D3.ante6.rr_firing	total=3141 s1=1031 s2=1025 s3=1085
+D3.ante6.rr_firing.n_offers>=1	total=2770 s1=891 s2=918 s3=961
+D3.ante6.rr_firing_stop.cap5	total=11 s1=4 s2=5 s3=2
+D3.ante6.rr_firing_stop.cash_joker	total=637 s1=139 s2=203 s3=295
+D3.ante6.rr_firing_stop.floor	total=2214 s1=785 s2=724 s3=705
+D3.ante6.rr_firing_stop.illegal	total=14 s1=6 s2=2 s3=6
+D3.ante6.rr_firing_stop.outcome	total=34 s1=17 s2=12 s3=5
+D3.ante6.rr_firing_stop.swap	total=231 s1=80 s2=79 s3=72
+D3.ante6.sell.net.pack_opening	total=2 s1=0 s2=1 s3=1
+D3.ante6.sell.net.shop	total=438 s1=139 s2=148 s3=151
+D3.ante6.sell.rtrade.shop	total=231 s1=80 s2=79 s3=72
+D3.ante6.use.shop.Planet	total=277 s1=151 s2=40 s3=86
+D3.ante6.use.shop.Tarot	total=42 s1=33 s2=7 s3=2
+D3.ante6.use_key.shop.Planet.c_earth	total=10 s1=8 s2=0 s3=2
+D3.ante6.use_key.shop.Planet.c_jupiter	total=4 s1=4 s2=0 s3=0
+D3.ante6.use_key.shop.Planet.c_mars	total=15 s1=11 s2=4 s3=0
+D3.ante6.use_key.shop.Planet.c_mercury	total=69 s1=40 s2=0 s3=29
+D3.ante6.use_key.shop.Planet.c_neptune	total=18 s1=18 s2=0 s3=0
+D3.ante6.use_key.shop.Planet.c_pluto	total=30 s1=29 s2=1 s3=0
+D3.ante6.use_key.shop.Planet.c_saturn	total=36 s1=15 s2=4 s3=17
+D3.ante6.use_key.shop.Planet.c_uranus	total=94 s1=25 s2=31 s3=38
+D3.ante6.use_key.shop.Planet.c_venus	total=1 s1=1 s2=0 s3=0
+D3.ante6.use_key.shop.Tarot.c_fool	total=5 s1=2 s2=3 s3=0
+D3.ante6.use_key.shop.Tarot.c_hermit	total=7 s1=6 s2=1 s3=0
+D3.ante6.use_key.shop.Tarot.c_high_priestess	total=10 s1=10 s2=0 s3=0
+D3.ante6.use_key.shop.Tarot.c_judgement	total=3 s1=0 s2=3 s3=0
+D3.ante6.use_key.shop.Tarot.c_temperance	total=6 s1=4 s2=0 s3=2
+D3.ante6.use_key.shop.Tarot.c_wheel_of_fortune	total=11 s1=11 s2=0 s3=0
+D3.ante6.visits	total=3141 s1=1031 s2=1025 s3=1085
+D3.ante7.ao_changed	total=93 s1=32 s2=29 s3=32
+D3.ante7.ao_firing	total=1810 s1=583 s2=570 s3=657
+D3.ante7.ao_swaps	total=183 s1=58 s2=55 s3=70
+D3.ante7.buy.net.Joker	total=201 s1=56 s2=64 s3=81
+D3.ante7.buy.net.Joker.$	total=1157 s1=317 s2=374 s3=466
+D3.ante7.buy.net.Planet	total=159 s1=83 s2=20 s3=56
+D3.ante7.buy.net.Planet.$	total=474 s1=249 s2=60 s3=165
+D3.ante7.buy.net.Tarot	total=29 s1=24 s2=5 s3=0
+D3.ante7.buy.net.Tarot.$	total=87 s1=72 s2=15 s3=0
+D3.ante7.buy.rtrade.Joker	total=115 s1=43 s2=37 s3=35
+D3.ante7.buy.rtrade.Joker.$	total=699 s1=252 s2=221 s3=226
+D3.ante7.hand_phase.SellJoker	total=13 s1=0 s2=10 s3=3
+D3.ante7.hand_phase.UseConsumable	total=3 s1=0 s2=3 s3=0
+D3.ante7.interest_paid	total=8755 s1=2821 s2=2803 s3=3131
+D3.ante7.pack_open.arcana	total=4 s1=4 s2=0 s3=0
+D3.ante7.pack_open.arcana.$	total=24 s1=24 s2=0 s3=0
+D3.ante7.pack_open.buffoon	total=20 s1=5 s2=10 s3=5
+D3.ante7.pack_open.buffoon.$	total=106 s1=26 s2=52 s3=28
+D3.ante7.pack_open.celestial	total=8 s1=3 s2=5 s3=0
+D3.ante7.pack_open.celestial.$	total=34 s1=14 s2=20 s3=0
+D3.ante7.pack_open.spectral	total=2 s1=2 s2=0 s3=0
+D3.ante7.pack_open.spectral.$	total=12 s1=12 s2=0 s3=0
+D3.ante7.pack_open.standard	total=4 s1=0 s2=3 s3=1
+D3.ante7.pack_open.standard.$	total=18 s1=0 s2=12 s3=6
+D3.ante7.pack_pick.buffoon.Joker	total=8 s1=3 s2=2 s3=3
+D3.ante7.pack_pick.celestial.Planet	total=8 s1=3 s2=5 s3=0
+D3.ante7.pack_pick.standard.Default	total=1 s1=0 s2=1 s3=0
+D3.ante7.pack_pick.standard.Enhanced	total=3 s1=0 s2=2 s3=1
+D3.ante7.pack_skip.arcana	total=4 s1=4 s2=0 s3=0
+D3.ante7.pack_skip.buffoon	total=13 s1=2 s2=9 s3=2
+D3.ante7.pack_skip.spectral	total=2 s1=2 s2=0 s3=0
+D3.ante7.r_eval	total=3448 s1=1269 s2=1090 s3=1089
+D3.ante7.r_eval.free_slot	total=15 s1=5 s2=4 s3=6
+D3.ante7.r_eval.no_offer	total=325 s1=111 s2=104 s3=110
+D3.ante7.r_eval.no_pass	total=2993 s1=1110 s2=945 s3=938
+D3.ante7.r_eval.swap	total=115 s1=43 s2=37 s3=35
+D3.ante7.reroll.net	total=789 s1=166 s2=314 s3=309
+D3.ante7.reroll.net.$	total=3946 s1=819 s2=1587 s3=1540
+D3.ante7.reroll.rr78	total=1638 s1=686 s2=520 s3=432
+D3.ante7.reroll.rr78.$	total=9294 s1=3883 s2=2970 s3=2441
+D3.ante7.rr_firing	total=1810 s1=583 s2=570 s3=657
+D3.ante7.rr_firing.n_offers>=1	total=1626 s1=524 s2=508 s3=594
+D3.ante7.rr_firing_stop.cap5	total=10 s1=5 s2=4 s3=1
+D3.ante7.rr_firing_stop.cash_joker	total=516 s1=104 s2=165 s3=247
+D3.ante7.rr_firing_stop.floor	total=1137 s1=425 s2=355 s3=357
+D3.ante7.rr_firing_stop.illegal	total=17 s1=1 s2=5 s3=11
+D3.ante7.rr_firing_stop.outcome	total=15 s1=5 s2=4 s3=6
+D3.ante7.rr_firing_stop.swap	total=115 s1=43 s2=37 s3=35
+D3.ante7.sell.net.pack_opening	total=1 s1=0 s2=0 s3=1
+D3.ante7.sell.net.shop	total=157 s1=46 s2=55 s3=56
+D3.ante7.sell.rtrade.shop	total=115 s1=43 s2=37 s3=35
+D3.ante7.use.shop.Planet	total=175 s1=98 s2=22 s3=55
+D3.ante7.use.shop.Tarot	total=24 s1=21 s2=3 s3=0
+D3.ante7.use_key.shop.Planet.c_earth	total=7 s1=5 s2=0 s3=2
+D3.ante7.use_key.shop.Planet.c_jupiter	total=2 s1=2 s2=0 s3=0
+D3.ante7.use_key.shop.Planet.c_mars	total=9 s1=9 s2=0 s3=0
+D3.ante7.use_key.shop.Planet.c_mercury	total=45 s1=26 s2=1 s3=18
+D3.ante7.use_key.shop.Planet.c_neptune	total=13 s1=13 s2=0 s3=0
+D3.ante7.use_key.shop.Planet.c_pluto	total=12 s1=10 s2=0 s3=2
+D3.ante7.use_key.shop.Planet.c_saturn	total=15 s1=5 s2=1 s3=9
+D3.ante7.use_key.shop.Planet.c_uranus	total=67 s1=24 s2=20 s3=23
+D3.ante7.use_key.shop.Planet.c_venus	total=5 s1=4 s2=0 s3=1
+D3.ante7.use_key.shop.Tarot.c_fool	total=3 s1=1 s2=2 s3=0
+D3.ante7.use_key.shop.Tarot.c_hermit	total=3 s1=3 s2=0 s3=0
+D3.ante7.use_key.shop.Tarot.c_high_priestess	total=7 s1=7 s2=0 s3=0
+D3.ante7.use_key.shop.Tarot.c_judgement	total=1 s1=0 s2=1 s3=0
+D3.ante7.use_key.shop.Tarot.c_temperance	total=4 s1=4 s2=0 s3=0
+D3.ante7.use_key.shop.Tarot.c_wheel_of_fortune	total=6 s1=6 s2=0 s3=0
+D3.ante7.visits	total=1810 s1=583 s2=570 s3=657
+D3.ante8.ao_changed	total=37 s1=14 s2=7 s3=16
+D3.ante8.ao_firing	total=1063 s1=329 s2=316 s3=418
+D3.ante8.ao_swaps	total=74 s1=24 s2=12 s3=38
+D3.ante8.buy.net.Joker	total=89 s1=31 s2=22 s3=36
+D3.ante8.buy.net.Joker.$	total=493 s1=164 s2=134 s3=195
+D3.ante8.buy.net.Planet	total=89 s1=38 s2=6 s3=45
+D3.ante8.buy.net.Planet.$	total=267 s1=114 s2=18 s3=135
+D3.ante8.buy.net.Tarot	total=15 s1=9 s2=6 s3=0
+D3.ante8.buy.net.Tarot.$	total=45 s1=27 s2=18 s3=0
+D3.ante8.buy.rtrade.Joker	total=54 s1=23 s2=15 s3=16
+D3.ante8.buy.rtrade.Joker.$	total=325 s1=137 s2=84 s3=104
+D3.ante8.hand_phase.SellJoker	total=61 s1=0 s2=46 s3=15
+D3.ante8.interest_paid	total=5095 s1=1579 s2=1515 s3=2001
+D3.ante8.pack_open.arcana	total=1 s1=0 s2=1 s3=0
+D3.ante8.pack_open.arcana.$	total=4 s1=0 s2=4 s3=0
+D3.ante8.pack_open.buffoon	total=8 s1=4 s2=3 s3=1
+D3.ante8.pack_open.buffoon.$	total=40 s1=22 s2=12 s3=6
+D3.ante8.pack_open.celestial	total=3 s1=1 s2=2 s3=0
+D3.ante8.pack_open.celestial.$	total=16 s1=4 s2=12 s3=0
+D3.ante8.pack_open.standard	total=5 s1=0 s2=5 s3=0
+D3.ante8.pack_open.standard.$	total=20 s1=0 s2=20 s3=0
+D3.ante8.pack_pick.buffoon.Joker	total=2 s1=1 s2=1 s3=0
+D3.ante8.pack_pick.celestial.Planet	total=4 s1=1 s2=3 s3=0
+D3.ante8.pack_pick.standard.Default	total=3 s1=0 s2=3 s3=0
+D3.ante8.pack_pick.standard.Enhanced	total=2 s1=0 s2=2 s3=0
+D3.ante8.pack_skip.arcana	total=1 s1=0 s2=1 s3=0
+D3.ante8.pack_skip.buffoon	total=6 s1=3 s2=2 s3=1
+D3.ante8.r_eval	total=1954 s1=716 s2=576 s3=662
+D3.ante8.r_eval.free_slot	total=3 s1=1 s2=1 s3=1
+D3.ante8.r_eval.no_offer	total=190 s1=70 s2=49 s3=71
+D3.ante8.r_eval.no_pass	total=1707 s1=622 s2=511 s3=574
+D3.ante8.r_eval.swap	total=54 s1=23 s2=15 s3=16
+D3.ante8.reroll.net	total=453 s1=78 s2=202 s3=173
+D3.ante8.reroll.net.$	total=2268 s1=394 s2=1020 s3=854
+D3.ante8.reroll.rr78	total=891 s1=387 s2=260 s3=244
+D3.ante8.reroll.rr78.$	total=5098 s1=2211 s2=1521 s3=1366
+D3.ante8.rr_firing	total=1063 s1=329 s2=316 s3=418
+D3.ante8.rr_firing.n_offers>=1	total=962 s1=298 s2=290 s3=374
+D3.ante8.rr_firing_stop.cap5	total=10 s1=6 s2=4 s3=0
+D3.ante8.rr_firing_stop.cash_joker	total=375 s1=74 s2=109 s3=192
+D3.ante8.rr_firing_stop.floor	total=614 s1=223 s2=184 s3=207
+D3.ante8.rr_firing_stop.illegal	total=7 s1=2 s2=3 s3=2
+D3.ante8.rr_firing_stop.outcome	total=3 s1=1 s2=1 s3=1
+D3.ante8.rr_firing_stop.swap	total=54 s1=23 s2=15 s3=16
+D3.ante8.sell.net.shop	total=75 s1=26 s2=19 s3=30
+D3.ante8.sell.rtrade.shop	total=54 s1=23 s2=15 s3=16
+D3.ante8.use.shop.Planet	total=94 s1=42 s2=7 s3=45
+D3.ante8.use.shop.Tarot	total=9 s1=8 s2=1 s3=0
+D3.ante8.use_key.shop.Planet.c_earth	total=2 s1=2 s2=0 s3=0
+D3.ante8.use_key.shop.Planet.c_jupiter	total=1 s1=1 s2=0 s3=0
+D3.ante8.use_key.shop.Planet.c_mars	total=5 s1=4 s2=1 s3=0
+D3.ante8.use_key.shop.Planet.c_mercury	total=28 s1=12 s2=0 s3=16
+D3.ante8.use_key.shop.Planet.c_neptune	total=3 s1=3 s2=0 s3=0
+D3.ante8.use_key.shop.Planet.c_pluto	total=6 s1=6 s2=0 s3=0
+D3.ante8.use_key.shop.Planet.c_saturn	total=14 s1=2 s2=0 s3=12
+D3.ante8.use_key.shop.Planet.c_uranus	total=32 s1=10 s2=6 s3=16
+D3.ante8.use_key.shop.Planet.c_venus	total=3 s1=2 s2=0 s3=1
+D3.ante8.use_key.shop.Tarot.c_fool	total=1 s1=0 s2=1 s3=0
+D3.ante8.use_key.shop.Tarot.c_hermit	total=2 s1=2 s2=0 s3=0
+D3.ante8.use_key.shop.Tarot.c_high_priestess	total=2 s1=2 s2=0 s3=0
+D3.ante8.use_key.shop.Tarot.c_temperance	total=3 s1=3 s2=0 s3=0
+D3.ante8.use_key.shop.Tarot.c_wheel_of_fortune	total=1 s1=1 s2=0 s3=0
+D3.ante8.visits	total=1063 s1=329 s2=316 s3=418
+D3.ante1.cash.entry	n=3285 p10=7 p25=8 p50=9 p75=9 p90=12
+D3.ante1.cash.exit_post_rr	n=3285 p10=0 p25=1 p50=3 p75=5 p90=7
+D3.ante2.cash.entry	n=4846 p10=8 p25=10 p50=13 p75=16 p90=20
+D3.ante2.cash.exit_post_rr	n=4846 p10=2 p25=5 p50=8 p75=12 p90=16
+D3.ante3.cash.entry	n=4690 p10=13 p25=18 p50=26 p75=34 p90=43
+D3.ante3.cash.exit_post_rr	n=4690 p10=8 p25=14 p50=22 p75=31 p90=40
+D3.ante4.cash.entry	n=4478 p10=23 p25=35 p50=39 p75=46 p90=57
+D3.ante4.cash.exit_post_rr	n=4478 p10=18 p25=25 p50=28 p75=31 p90=45
+D3.ante4.cash.exit_pre_rr	n=4478 p10=18 p25=30 p50=37 p75=44 p90=55
+D3.ante5.cash.entry	n=4121 p10=34 p25=37 p50=39 p75=42 p90=66
+D3.ante5.cash.exit_post_rr	n=4121 p10=25 p25=26 p50=28 p75=30 p90=61
+D3.ante5.cash.exit_pre_rr	n=4121 p10=27 p25=32 p50=37 p75=41 p90=62
+D3.ante6.cash.entry	n=3141 p10=35 p25=36 p50=39 p75=43 p90=96
+D3.ante6.cash.exit_post_rr	n=3141 p10=25 p25=26 p50=28 p75=31 p90=92
+D3.ante6.cash.exit_pre_rr	n=3141 p10=28 p25=33 p50=37 p75=42 p90=93
+D3.ante7.cash.entry	n=1810 p10=35 p25=37 p50=39 p75=80 p90=134
+D3.ante7.cash.exit_post_rr	n=1810 p10=25 p25=27 p50=29 p75=74 p90=130
+D3.ante7.cash.exit_pre_rr	n=1810 p10=29 p25=34 p50=38 p75=76 p90=130
+D3.ante8.cash.entry	n=1063 p10=35 p25=37 p50=40 p75=126 p90=166
+D3.ante8.cash.exit_post_rr	n=1063 p10=25 p25=27 p50=29 p75=122 p90=161
+D3.ante8.cash.exit_pre_rr	n=1063 p10=29 p25=34 p50=39 p75=123 p90=161
+D3.total.ao_changed	1291
+D3.total.ao_firing	19303
+D3.total.ao_swaps	2686
+D3.total.buy.net.Joker	10941
+D3.total.buy.net.Joker.$	55366
+D3.total.buy.net.Planet	1761
+D3.total.buy.net.Planet.$	5262
+D3.total.buy.net.Tarot	246
+D3.total.buy.net.Tarot.$	738
+D3.total.buy.rtrade.Joker	1579
+D3.total.buy.rtrade.Joker.$	8589
+D3.total.hand_phase.SellJoker	117
+D3.total.hand_phase.UseConsumable	3
+D3.total.interest_paid	86571
+D3.total.pack_open.arcana	29
+D3.total.pack_open.arcana.$	144
+D3.total.pack_open.buffoon	2733
+D3.total.pack_open.buffoon.$	12398
+D3.total.pack_open.celestial	213
+D3.total.pack_open.celestial.$	998
+D3.total.pack_open.spectral	8
+D3.total.pack_open.spectral.$	48
+D3.total.pack_open.standard	70
+D3.total.pack_open.standard.$	324
+D3.total.pack_pick.arcana.Tarot	1
+D3.total.pack_pick.buffoon.Joker	2665
+D3.total.pack_pick.celestial.Planet	216
+D3.total.pack_pick.spectral.Spectral	6
+D3.total.pack_pick.standard.Default	27
+D3.total.pack_pick.standard.Enhanced	42
+D3.total.pack_skip.arcana	28
+D3.total.pack_skip.buffoon	190
+D3.total.pack_skip.celestial	3
+D3.total.pack_skip.spectral	2
+D3.total.pack_skip.standard	4
+D3.total.r_eval	29586
+D3.total.r_eval.free_slot	300
+D3.total.r_eval.no_offer	2977
+D3.total.r_eval.no_pass	24730
+D3.total.r_eval.swap	1579
+D3.total.reroll.net	8322
+D3.total.reroll.net.$	40280
+D3.total.reroll.rr78	14973
+D3.total.reroll.rr78.$	85977
+D3.total.rr_firing	14613
+D3.total.rr_firing.n_offers>=1	12719
+D3.total.rr_firing_stop.cap5	114
+D3.total.rr_firing_stop.cash_joker	2708
+D3.total.rr_firing_stop.floor	9817
+D3.total.rr_firing_stop.illegal	95
+D3.total.rr_firing_stop.outcome	300
+D3.total.rr_firing_stop.swap	1579
+D3.total.rr_interest_cap_not_25	0
+D3.total.sell.net.pack_opening	55
+D3.total.sell.net.shop	4503
+D3.total.sell.rtrade.shop	1579
+D3.total.use.shop.Planet	1894
+D3.total.use.shop.Tarot	204
+D3.total.use_key.shop.Planet.c_earth	56
+D3.total.use_key.shop.Planet.c_jupiter	24
+D3.total.use_key.shop.Planet.c_mars	69
+D3.total.use_key.shop.Planet.c_mercury	510
+D3.total.use_key.shop.Planet.c_neptune	93
+D3.total.use_key.shop.Planet.c_pluto	114
+D3.total.use_key.shop.Planet.c_saturn	229
+D3.total.use_key.shop.Planet.c_uranus	739
+D3.total.use_key.shop.Planet.c_venus	60
+D3.total.use_key.shop.Tarot.c_emperor	1
+D3.total.use_key.shop.Tarot.c_fool	19
+D3.total.use_key.shop.Tarot.c_hermit	25
+D3.total.use_key.shop.Tarot.c_high_priestess	61
+D3.total.use_key.shop.Tarot.c_judgement	13
+D3.total.use_key.shop.Tarot.c_temperance	27
+D3.total.use_key.shop.Tarot.c_wheel_of_fortune	58
+D3.total.visits	27434
+D3.per_visit_1500.ante5.lost	entry_cash=40.719 net.BuyCard.Joker=0.233 net.BuyCard.Planet=0.078 net.BuyCard.Tarot=0.016 net.OpenBooster.Booster=0.027 net.Reroll.-=0.409 net.UseConsumable.Planet=0.089 net.UseConsumable.Tarot=0.015 rr78.Reroll=1.063 rtrade=0.118 visits=3503
+D3.per_visit_1500.ante5.won	entry_cash=62.261 net.BuyCard.Joker=0.216 net.BuyCard.Planet=0.065 net.BuyCard.Tarot=0.020 net.OpenBooster.Booster=0.026 net.Reroll.-=0.209 net.UseConsumable.Planet=0.092 net.UseConsumable.Tarot=0.020 rr78.Reroll=0.641 rtrade=0.105 visits=153
+D3.per_visit_1500.ante6.lost	entry_cash=44.283 net.BuyCard.Joker=0.181 net.BuyCard.Planet=0.086 net.BuyCard.Tarot=0.016 net.OpenBooster.Booster=0.028 net.Reroll.-=0.466 net.UseConsumable.Planet=0.093 net.UseConsumable.Tarot=0.014 rr78.Reroll=1.017 rtrade=0.065 visits=2523
+D3.per_visit_1500.ante6.won	entry_cash=78.680 net.BuyCard.Joker=0.098 net.BuyCard.Planet=0.052 net.BuyCard.Tarot=0.039 net.Reroll.-=0.242 net.UseConsumable.Planet=0.085 net.UseConsumable.Tarot=0.033 rr78.Reroll=0.647 rtrade=0.118 visits=153
+D3.per_visit_1500.ante7.lost	entry_cash=51.310 net.BuyCard.Joker=0.114 net.BuyCard.Planet=0.099 net.BuyCard.Tarot=0.017 net.OpenBooster.Booster=0.023 net.Reroll.-=0.487 net.UseConsumable.Planet=0.109 net.UseConsumable.Tarot=0.015 rr78.Reroll=0.973 rtrade=0.057 visits=1192
+D3.per_visit_1500.ante7.won	entry_cash=94.222 net.BuyCard.Joker=0.111 net.BuyCard.Planet=0.046 net.BuyCard.Tarot=0.033 net.OpenBooster.Booster=0.020 net.Reroll.-=0.255 net.UseConsumable.Planet=0.072 net.UseConsumable.Tarot=0.020 rr78.Reroll=0.732 rtrade=0.085 visits=153
+D3.per_visit_1500.ante8.lost	entry_cash=58.903 net.BuyCard.Joker=0.081 net.BuyCard.Planet=0.090 net.BuyCard.Tarot=0.020 net.OpenBooster.Booster=0.009 net.Reroll.-=0.483 net.UseConsumable.Planet=0.101 net.UseConsumable.Tarot=0.013 rr78.Reroll=1.007 rtrade=0.036 visits=445
+D3.per_visit_1500.ante8.won	entry_cash=107.000 net.BuyCard.Joker=0.046 net.BuyCard.Planet=0.078 net.OpenBooster.Booster=0.007 net.Reroll.-=0.314 net.UseConsumable.Planet=0.078 rr78.Reroll=0.745 rtrade=0.046 visits=153
+D4.r29.offers_stream_nonempty_games	0
+D4.r29.streams	af_changes af_sales ao_log blinds events game_end hand_events hands lh_log offers rr_log rr_track seconds_per_game
+D4.r29.rr_eval_rows	50048
+D4.r29.rr_eval_rows_with_buy_key	28132
+D4.r29.rr_eval_antes	4:17463 5:14899 6:10608 7:5051 8:2027
+D4.r29.event_columns	action ante cost dollars key phase rule seed set
+D4.r31.shadow_captures	423
+D4.r31.capture_phases	selecting_hand:423
+D4.r31.capture_nonempty_shop_areas	shop_jokers:0 shop_booster:0 shop_vouchers:0 pack_cards:0
+D4.r31.capture_top_keys	best_score d deal draws forced k mask out path row step table
+D4.r31.smoke.ckpt_games	36
+D4.r31.smoke.offers_nonempty	0
+D4.r31.smoke.games_with_trace	36
+D4.r31.smoke.streams	af_changes af_sales ao_log blinds events game_end hand_events hands ld_log lh_log lhf_exec rr_log rr_track seconds trace
+D4.r31.smoke.results_jobs_with_offers	0
+D4.r31.pilot.ckpt_games	1305
+D4.r31.pilot.offers_nonempty	0
+D4.r31.pilot.games_with_trace	1305
+D4.r31.pilot.streams	af_changes af_sales ao_log blinds events game_end hand_events hands ld_log lh_log lhf_exec rr_log rr_track seconds trace
+D4.r31.pilot.results_jobs_with_offers	0
+D4.r31.shadow.ckpt_games	467
+D4.r31.shadow.offers_nonempty	0
+D4.r31.shadow.games_with_trace	467
+D4.r31.shadow.streams	af_changes af_sales ao_log blinds events game_end hand_events hands ld_log lh_log lhf_exec rr_log rr_track seconds trace
+D4.r31.shadow.results_jobs_with_offers	0
+D5.taken.pack_opening.PickPackCard.network	2957
+D5.taken.pack_opening.SellJoker.network	55
+D5.taken.pack_opening.SkipPack.network	227
+D5.taken.selecting_hand.SellJoker.hand_events	117
+D5.taken.selecting_hand.UseConsumable.hand_events	3
+D5.taken.shop.BuyCard.RAO	1579
+D5.taken.shop.BuyCard.network	12948
+D5.taken.shop.NextRound.network	27434
+D5.taken.shop.OpenBooster.network	3053
+D5.taken.shop.Reroll.RR	14973
+D5.taken.shop.Reroll.network	8322
+D5.taken.shop.SellJoker.RAO	1579
+D5.taken.shop.SellJoker.network	4503
+D5.taken.shop.SwapJokersLeft_or_Right.AO_ao_log	2686
+D5.taken.shop.UseConsumable.network	2098
+D5.action_type.00.PlayHand	shop_and_pack_events=0
+D5.action_type.01.Discard	shop_and_pack_events=0
+D5.action_type.02.SelectBlind	shop_and_pack_events=0
+D5.action_type.03.SkipBlind	shop_and_pack_events=0
+D5.action_type.04.CashOut	shop_and_pack_events=0
+D5.action_type.05.Reroll	shop_and_pack_events=23295
+D5.action_type.06.NextRound	shop_and_pack_events=27434
+D5.action_type.07.SkipPack	shop_and_pack_events=227
+D5.action_type.08.BuyCard	shop_and_pack_events=14527
+D5.action_type.09.SellJoker	shop_and_pack_events=6137
+D5.action_type.10.SellConsumable	shop_and_pack_events=0
+D5.action_type.11.UseConsumable	shop_and_pack_events=2098
+D5.action_type.12.RedeemVoucher	shop_and_pack_events=0
+D5.action_type.13.OpenBooster	shop_and_pack_events=3053
+D5.action_type.14.PickPackCard	shop_and_pack_events=2957
+D5.action_type.15.SwapJokersLeft	shop_and_pack_events=0 ao_log_swaps_direction_not_recorded=2686
+D5.action_type.16.SwapJokersRight	shop_and_pack_events=0 ao_log_swaps_direction_not_recorded=2686
+D5.action_type.17.SwapHandLeft	shop_and_pack_events=0
+D5.action_type.18.SwapHandRight	shop_and_pack_events=0
+D5.action_type.19.SortHandRank	shop_and_pack_events=0
+D5.action_type.20.SortHandSuit	shop_and_pack_events=0
+D5.action_type.21.RerollBoss	shop_and_pack_events=0
+D5.action_type.22.BuyAndUse	shop_and_pack_events=0
+D6.economy.visits_below_cap_any_recorded_step	12082
+D6.economy.visits_below_cap_network_decision	12082
+D6.economy.visits_below_cap_only_at_scripted_or_post_rr_rows	0
+D6.sample_weighted.generic_any_shop.A1	E_max_all_later=12.4018 E_max_horizon=0.0964 losing_games_w=2846 pass_all_later=1 pass_horizon=0
+D6.sample_weighted.generic_any_shop.A1.by_cell	A1_Big:14 A1_Boss:38 A2_Small:8 A2_Big:12 A2_Boss:86 A3_Small:2 A3_Big:18 A3_Boss:116 A4_Small:2 A4_Big:34 A4_Boss:168 A5_Small:20 A5_Big:100 A5_Boss:478 A6_Small:18 A6_Big:270 A6_Boss:600 A7_Small:32 A7_Big:240 A7_Boss:310 A8_Small:8 A8_Big:36 A8_Boss:236
+D6.sample_weighted.generic_any_shop.A2	E_max_all_later=12.3707 E_max_horizon=0.1531 losing_games_w=2794 pass_all_later=1 pass_horizon=0
+D6.sample_weighted.generic_any_shop.A2.by_cell	A2_Small:8 A2_Big:12 A2_Boss:86 A3_Small:2 A3_Big:18 A3_Boss:116 A4_Small:2 A4_Big:34 A4_Boss:168 A5_Small:20 A5_Big:100 A5_Boss:478 A6_Small:18 A6_Big:270 A6_Boss:600 A7_Small:32 A7_Big:240 A7_Boss:310 A8_Small:8 A8_Big:36 A8_Boss:236
+D6.sample_weighted.generic_any_shop.A3	E_max_all_later=12.3054 E_max_horizon=0.2298 losing_games_w=2688 pass_all_later=1 pass_horizon=0
+D6.sample_weighted.generic_any_shop.A3.by_cell	A3_Small:2 A3_Big:18 A3_Boss:116 A4_Small:2 A4_Big:34 A4_Boss:168 A5_Small:20 A5_Big:100 A5_Boss:478 A6_Small:18 A6_Big:270 A6_Boss:600 A7_Small:32 A7_Big:240 A7_Boss:310 A8_Small:8 A8_Big:36 A8_Boss:236
+D6.sample_weighted.generic_any_shop.A4	E_max_all_later=12.2176 E_max_horizon=0.6749 losing_games_w=2552 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.generic_any_shop.A4.by_cell	A4_Small:2 A4_Big:34 A4_Boss:168 A5_Small:20 A5_Big:100 A5_Boss:478 A6_Small:18 A6_Big:270 A6_Boss:600 A7_Small:32 A7_Big:240 A7_Boss:310 A8_Small:8 A8_Big:36 A8_Boss:236
+D6.sample_weighted.generic_any_shop.A5	E_max_all_later=12.0756 E_max_horizon=1.9166 losing_games_w=2348 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.generic_any_shop.A5.by_cell	A5_Small:20 A5_Big:100 A5_Boss:478 A6_Small:18 A6_Big:270 A6_Boss:600 A7_Small:32 A7_Big:240 A7_Boss:310 A8_Small:8 A8_Big:36 A8_Boss:236
+D6.sample_weighted.generic_any_shop.A6	E_max_all_later=11.5427 E_max_horizon=3.4542 losing_games_w=1750 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.generic_any_shop.A6.by_cell	A6_Small:18 A6_Big:270 A6_Boss:600 A7_Small:32 A7_Big:240 A7_Boss:310 A8_Small:8 A8_Big:36 A8_Boss:236
+D6.sample_weighted.generic_any_shop.A7	E_max_all_later=10.1589 E_max_horizon=10.1589 losing_games_w=862 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.generic_any_shop.A7.by_cell	A7_Small:32 A7_Big:240 A7_Boss:310 A8_Small:8 A8_Big:36 A8_Boss:236
+D6.sample_weighted.generic_any_shop.A8	E_max_all_later=8.0885 E_max_horizon=8.0885 losing_games_w=280 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.generic_any_shop.A8.by_cell	A8_Small:8 A8_Big:36 A8_Boss:236
+D6.sample_weighted.economy_cash_below_cap_any_recorded_step.A1	E_max_all_later=12.4018 E_max_horizon=0.0964 losing_games_w=2846 pass_all_later=1 pass_horizon=0
+D6.sample_weighted.economy_cash_below_cap_any_recorded_step.A2	E_max_all_later=12.3671 E_max_horizon=0.1531 losing_games_w=2792 pass_all_later=1 pass_horizon=0
+D6.sample_weighted.economy_cash_below_cap_any_recorded_step.A3	E_max_all_later=9.4271 E_max_horizon=0.5315 losing_games_w=2239 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_any_recorded_step.A4	E_max_all_later=3.0609 E_max_horizon=1.0979 losing_games_w=826 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_any_recorded_step.A5	E_max_all_later=2.2166 E_max_horizon=1.2681 losing_games_w=472 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_any_recorded_step.A6	E_max_all_later=1.5539 E_max_horizon=1.2437 losing_games_w=266 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_any_recorded_step.A7	E_max_all_later=1.1433 E_max_horizon=1.1433 losing_games_w=106 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_any_recorded_step.A8	E_max_all_later=0.7411 E_max_horizon=0.7411 losing_games_w=29 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_network_decision.A1	E_max_all_later=12.4018 E_max_horizon=0.0964 losing_games_w=2846 pass_all_later=1 pass_horizon=0
+D6.sample_weighted.economy_cash_below_cap_network_decision.A2	E_max_all_later=12.3671 E_max_horizon=0.1531 losing_games_w=2792 pass_all_later=1 pass_horizon=0
+D6.sample_weighted.economy_cash_below_cap_network_decision.A3	E_max_all_later=9.4271 E_max_horizon=0.5315 losing_games_w=2239 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_network_decision.A4	E_max_all_later=3.0609 E_max_horizon=1.0979 losing_games_w=826 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_network_decision.A5	E_max_all_later=2.2166 E_max_horizon=1.2681 losing_games_w=472 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_network_decision.A6	E_max_all_later=1.5539 E_max_horizon=1.2437 losing_games_w=266 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_network_decision.A7	E_max_all_later=1.1433 E_max_horizon=1.1433 losing_games_w=106 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_network_decision.A8	E_max_all_later=0.7411 E_max_horizon=0.7411 losing_games_w=29 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_at_entry.A1	E_max_all_later=12.4018 E_max_horizon=0.0964 losing_games_w=2846 pass_all_later=1 pass_horizon=0
+D6.sample_weighted.economy_cash_below_cap_at_entry.A2	E_max_all_later=12.3610 E_max_horizon=0.1519 losing_games_w=2788 pass_all_later=1 pass_horizon=0
+D6.sample_weighted.economy_cash_below_cap_at_entry.A3	E_max_all_later=8.2193 E_max_horizon=0.3895 losing_games_w=1969 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_at_entry.A4	E_max_all_later=2.1982 E_max_horizon=0.7653 losing_games_w=555 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_at_entry.A5	E_max_all_later=1.2203 E_max_horizon=0.9718 losing_games_w=261 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_at_entry.A6	E_max_all_later=1.0412 E_max_horizon=0.9412 losing_games_w=144 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_at_entry.A7	E_max_all_later=0.8624 E_max_horizon=0.8624 losing_games_w=71 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.economy_cash_below_cap_at_entry.A8	E_max_all_later=0.6308 E_max_horizon=0.6308 losing_games_w=24 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.rr_exit_joker_offer_seen.A1	E_max_all_later=12.2176 E_max_horizon=0.6749 losing_games_w=2552 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.rr_exit_joker_offer_seen.A2	E_max_all_later=12.2176 E_max_horizon=0.6749 losing_games_w=2552 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.rr_exit_joker_offer_seen.A3	E_max_all_later=12.2176 E_max_horizon=0.6749 losing_games_w=2552 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.rr_exit_joker_offer_seen.A4	E_max_all_later=12.2176 E_max_horizon=0.6749 losing_games_w=2552 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.rr_exit_joker_offer_seen.A5	E_max_all_later=12.0660 E_max_horizon=1.9253 losing_games_w=2336 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.rr_exit_joker_offer_seen.A6	E_max_all_later=11.5367 E_max_horizon=3.4482 losing_games_w=1744 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.rr_exit_joker_offer_seen.A7	E_max_all_later=10.1416 E_max_horizon=10.1416 losing_games_w=854 pass_all_later=1 pass_horizon=1
+D6.sample_weighted.rr_exit_joker_offer_seen.A8	E_max_all_later=8.0792 E_max_horizon=8.0792 losing_games_w=278 pass_all_later=1 pass_horizon=1
+D6.world.generic_any_shop.A1	E_max_all_later=12.4764 E_max_horizon=0.0938 losing_games_w=2872 pass_all_later=1 pass_horizon=0
+D6.world.generic_any_shop.A2	E_max_all_later=12.4436 E_max_horizon=0.1429 losing_games_w=2817 pass_all_later=1 pass_horizon=0
+D6.world.generic_any_shop.A3	E_max_all_later=12.3827 E_max_horizon=0.2278 losing_games_w=2718 pass_all_later=1 pass_horizon=0
+D6.world.generic_any_shop.A4	E_max_all_later=12.3008 E_max_horizon=0.6826 losing_games_w=2591 pass_all_later=1 pass_horizon=1
+D6.world.generic_any_shop.A5	E_max_all_later=12.1549 E_max_horizon=1.9373 losing_games_w=2381 pass_all_later=1 pass_horizon=1
+D6.world.generic_any_shop.A6	E_max_all_later=11.6181 E_max_horizon=3.5384 losing_games_w=1777 pass_all_later=1 pass_horizon=1
+D6.world.generic_any_shop.A7	E_max_all_later=10.2176 E_max_horizon=10.2176 losing_games_w=877 pass_all_later=1 pass_horizon=1
+D6.world.generic_any_shop.A8	E_max_all_later=8.0797 E_max_horizon=8.0797 losing_games_w=278 pass_all_later=1 pass_horizon=1
+D6.context.A5_Big.games	50
+D6.context.A5_Big.last_shop_entry_cash	n=50 p10=17 p25=34 p50=36 p75=39 p90=40
+D6.context.A5_Big.last_shop_exit_cash_post_rr	n=50 p10=14 p25=25 p50=28 p75=29 p90=30
+D6.context.A5_Big.last_shop_entry_below_cap	8
+D6.context.A5_Big.top_hand_known	50
+D6.context.A5_Big.top_hand_levelled_by_planet	17
+D6.context.A5_Boss.games	239
+D6.context.A5_Boss.last_shop_entry_cash	n=239 p10=29 p25=35 p50=37 p75=39 p90=42
+D6.context.A5_Boss.last_shop_exit_cash_post_rr	n=239 p10=20 p25=25 p50=27 p75=29 p90=30
+D6.context.A5_Boss.last_shop_entry_below_cap	20
+D6.context.A5_Boss.top_hand_known	239
+D6.context.A5_Boss.top_hand_levelled_by_planet	53
+D6.context.A6_Big.games	135
+D6.context.A6_Big.last_shop_entry_cash	n=135 p10=29 p25=34 p50=36 p75=39 p90=41
+D6.context.A6_Big.last_shop_exit_cash_post_rr	n=135 p10=21 p25=25 p50=27 p75=29 p90=30
+D6.context.A6_Big.last_shop_entry_below_cap	6
+D6.context.A6_Big.top_hand_known	135
+D6.context.A6_Big.top_hand_levelled_by_planet	45
+D6.context.A6_Boss.games	300
+D6.context.A6_Boss.last_shop_entry_cash	n=300 p10=34 p25=35 p50=37 p75=39 p90=52
+D6.context.A6_Boss.last_shop_exit_cash_post_rr	n=300 p10=25 p25=26 p50=28 p75=30 p90=32
+D6.context.A6_Boss.last_shop_entry_below_cap	13
+D6.context.A6_Boss.top_hand_known	300
+D6.context.A6_Boss.top_hand_levelled_by_planet	78
+D6.context.A7_Big.games	120
+D6.context.A7_Big.last_shop_entry_cash	n=120 p10=29 p25=34 p50=36 p75=38 p90=42
+D6.context.A7_Big.last_shop_exit_cash_post_rr	n=120 p10=22 p25=25 p50=27 p75=29 p90=36
+D6.context.A7_Big.last_shop_entry_below_cap	10
+D6.context.A7_Big.top_hand_known	120
+D6.context.A7_Big.top_hand_levelled_by_planet	31
+D6.context.A7_Boss.games	155
+D6.context.A7_Boss.last_shop_entry_cash	n=155 p10=34 p25=36 p50=38 p75=46 p90=104
+D6.context.A7_Boss.last_shop_exit_cash_post_rr	n=155 p10=25 p25=26 p50=28 p75=30 p90=92
+D6.context.A7_Boss.last_shop_entry_below_cap	5
+D6.context.A7_Boss.top_hand_known	155
+D6.context.A7_Boss.top_hand_levelled_by_planet	41
+D6.context.A8_Boss.games	236
+D6.context.A8_Boss.last_shop_entry_cash	n=236 p10=34 p25=36 p50=38 p75=116 p90=152
+D6.context.A8_Boss.last_shop_exit_cash_post_rr	n=236 p10=25 p25=27 p50=29 p75=109 p90=148
+D6.context.A8_Boss.last_shop_entry_below_cap	13
+D6.context.A8_Boss.top_hand_known	236
+D6.context.A8_Boss.top_hand_levelled_by_planet	76
+D6.levels_check.captures	423
+D6.levels_check.captures_with_level_above_1	261
+D6.levels_check.levels_differ.with_pack_picks.arm	27
+D6.levels_check.levels_differ.with_pack_picks.space_or_burnt_joker	2
+D6.levels_check.levels_differ.with_pack_picks.unexplained	7
+D6.levels_check.levels_equal.with_pack_picks	387
+D6.levels_check.levels_equal.without_pack_picks	354
+D6.levels_check.usage_equal.with_pack_picks	423
+D6.levels_check.usage_equal.without_pack_picks	377
+D6b.first.network_buy	copy=1 deal=980052 walk=1
+D6b.first.network_reroll	copy=1 deal=980052 walk=1
+D6b.first.rr78_reroll_no_trade	copy=1 deal=980254 walk=4
+D6b.first.rr78_reroll_then_trade	copy=1 deal=980254 walk=4
+D6b.first.pack_open_and_pick	copy=1 deal=980052 walk=1
+D6b.first.real_ao_swap	copy=1 deal=980254 walk=4
+D6b.first.ante8_loss	copy=1 deal=980607 walk=13
+D6b.first.win	copy=3 deal=980442 walk=21
+D6b.first.source_played_treatment	copy=1 deal=980112 walk=7
+D6b.first.source_control_fill	copy=1 deal=980052 walk=1
+D6b.pairs	30
+D6b.required_features_covered	10
+D6b.deals	10
+D6b.max_walk_index	30
+D6b.games_covering.network_buy	29
+D6b.games_covering.network_reroll	28
+D6b.games_covering.rr78_reroll_no_trade	17
+D6b.games_covering.rr78_reroll_then_trade	12
+D6b.games_covering.pack_open_and_pick	30
+D6b.games_covering.real_ao_swap	8
+D6b.games_covering.ante8_loss	1
+D6b.games_covering.win	1
+D6b.games_covering.source_played_treatment	11
+D6b.games_covering.source_control_fill	19
+D6b.sample_games_with_feature	network_buy:1636 network_reroll:1456 rr78_reroll_no_trade:1213 rr78_reroll_then_trade:688 pack_open_and_pick:1544 real_ao_swap:680 ante8_loss:258 win:105 source_played_treatment:745 source_control_fill:910
+D6b.identity30_tsv_sha256	ae6d73719d6ddb4115360a5728a910859e70775b9bdd77809633670139f0d156
+D6c.shop_visits	mean=16.58 p95=23 max=23 total=27434 games=1655
+D6c.network_shop_decisions	mean=35.26 p95=53 max=78 total=58358 games=1655
+D6c.pack_decisions	mean=1.96 p95=4 max=9 total=3239 games=1655
+D6c.rr78_helper_steps	mean=10.96 p95=28 max=49 total=18131 games=1655
+D6c.rr78_rerolls	mean=9.05 p95=24 max=45 total=14973 games=1655
+D6c.r_trade_checks	mean=17.88 p95=39 max=60 total=29586 games=1655
+D6c.rr_firings	mean=8.83 p95=15 max=15 total=14613 games=1655
+D6c.ao_steps	mean=1.62 p95=7 max=17 total=2686 games=1655
+D6c.ao_firings	mean=11.66 p95=18 max=18 total=19303 games=1655
+D6c.all_shop_and_pack_decisions	mean=49.80 p95=77 max=100 total=82414 games=1655
+D7.all.mean_seconds	103.01
+D7.all.sum_seconds	309035.3
+D7.sample.mean_seconds	104.00
+D7.sample.sum_seconds	172118.0
+D7.all.copy1.mean_seconds	106.08 n=1000
+D7.sample.copy1.mean_seconds	105.90 n=544
+D7.all.copy2.mean_seconds	102.74 n=1000
+D7.sample.copy2.mean_seconds	102.78 n=542
+D7.all.copy3.mean_seconds	100.22 n=1000
+D7.sample.copy3.mean_seconds	103.34 n=569
+D7.all.end_ante1.mean_seconds	0.69 n=78
+D7.sample.end_ante1.mean_seconds	0.70 n=35
+D7.all.end_ante2.mean_seconds	1.55 n=99
+D7.sample.end_ante2.mean_seconds	1.57 n=53
+D7.all.end_ante3.mean_seconds	2.13 n=127
+D7.sample.end_ante3.mean_seconds	2.08 n=68
+D7.all.end_ante4.mean_seconds	56.50 n=210
+D7.sample.end_ante4.mean_seconds	55.43 n=102
+D7.all.end_ante5.mean_seconds	91.09 n=604
+D7.sample.end_ante5.mean_seconds	88.40 n=299
+D7.all.end_ante6.mean_seconds	119.68 n=900
+D7.sample.end_ante6.mean_seconds	119.23 n=444
+D7.all.end_ante7.mean_seconds	143.58 n=599
+D7.sample.end_ante7.mean_seconds	144.65 n=291
+D7.all.end_ante8.mean_seconds	125.22 n=383
+D7.sample.end_ante8.mean_seconds	123.28 n=363
+D7.sample.won.mean_seconds	98.18 n=105
+D7.forecast.after_341_arrivals	worker_s=41540 mac_h=1.04 linux_h=4.24
+D7.forecast.after_100_deals	worker_s=68536 mac_h=1.71 linux_h=7.00
+D7.forecast.after_250_deals	worker_s=107257 mac_h=2.68 linux_h=10.96
+D7.forecast.after_400_deals	worker_s=144822 mac_h=3.62 linux_h=14.80
+D7.forecast.after_500_deals	worker_s=172118 mac_h=4.30 linux_h=17.59
+D7.forecast.all_3000	mac_h=7.73 linux_h=31.58
+D7.rates	mac=s*1.08/12/3600 linux=s*2.7*1.09/8/3600 (inherited from the lever councils)
