@@ -210,13 +210,13 @@ def _machine(monkeypatch, wheel: str, sha: str | None = None, torch: str = "2.14
     monkeypatch.setattr(s26, "dep_versions", lambda: deps)
 
 
-def _fixture_result(real: dict) -> dict:
+def _fixture_result(real: dict, msha: str = "m" * 64) -> dict:
     """A bound fixture-stage result of the two AO1C games, launched on this process's machine: the binding and each
     cell's identity as rust_shop_panel.stage_c_main writes them."""
     from types import SimpleNamespace
     lists = {AGENT: list(SRC)}
     doc = sc.build_manifest("fixture", [AGENT], ["AO1C"], lists)
-    ns = SimpleNamespace(agents=[AGENT], arms=["AO1C"], stage_c_manifest_sha256="m" * 64)
+    ns = SimpleNamespace(agents=[AGENT], arms=["AO1C"], stage_c_manifest_sha256=msha)
     bind = rsp.stage_c_binding(ns, doc, lists)
     r = dict(copy.deepcopy(real), identity=rsp.identity(*rsp.agent_row(AGENT), "AO1C"))
     return json.loads(json.dumps({"thresholds": asdict(rss.THRESHOLDS), "seed_offset": None, "n": len(SRC),
@@ -253,6 +253,24 @@ def test_sol_r3_f4_a_shard_from_an_unapproved_environment_is_refused(real, monke
         r["identity"] = copy.deepcopy(data["results"][0]["identity"])
     with pytest.raises(SystemExit, match=why):
         close_of([d])
+
+
+def test_r3_f4_a_shard_from_the_other_machine_records_through_the_non_c1_route(tmp_path, monkeypatch, real):
+    """The non-C1 `--record-from` checks the result against the environment each cell recorded, as the close does: a
+    Mac-launched result records on the Linux box, its identity kept as launched."""
+    import reevaluate
+    for k in rsp.SCORER_OVERRIDES:
+        monkeypatch.delenv(k, raising=False)
+    f = tmp_path / "m.json"
+    msha = sc.write_manifest(f, sc.build_manifest("fixture", [AGENT], ["AO1C"], {AGENT: list(SRC)}))
+    with monkeypatch.context() as m:
+        _machine(m, MAC_WHEEL)
+        (tmp_path / "r.json").write_text(json.dumps(_fixture_result(real, msha)))
+    monkeypatch.setattr(reevaluate, "data_dir", lambda: tmp_path / "data")
+    _main(monkeypatch, ["--agents", AGENT, "--arms", "AO1C", "--stage-c-manifest", str(f), "--stage-c-manifest-sha256",
+                        msha, "--record", "--record-from", str(tmp_path / "r.json"), "--entry", "test"])
+    ident = json.loads((tmp_path / f"data/shop26c/fixture/shop_baseline/{AGENT}+shopAO1C/identity.json").read_text())
+    assert ident["engine"]["wheel"] == MAC_WHEEL
 
 
 def test_sol_r3_f4_a_mac_block_and_a_linux_block_close_as_one_cohort(real, monkeypatch):

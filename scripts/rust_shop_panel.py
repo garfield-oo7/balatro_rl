@@ -2435,6 +2435,7 @@ def stage_c_main(args) -> None:
     written)."""
     import ao_check
     import rust_scripted_shop as rss
+    import shop26_stage_c as sc
     if args.stage_c_cohort and not (args.stage_c_manifest or args.stage_c_manifest_sha256):
         stage_c_record_cohort(args)                      # C1 rows: from the cohort receipt's validated union
         return
@@ -2450,6 +2451,11 @@ def stage_c_main(args) -> None:
                              "manifest), and only C1 rows take one")
         from raw_files import read_bytes
         data = json.loads(read_bytes(args.record_from))
+        envs = {f"{r['agent']}|{r['arm']}": sc.environment(r.get("identity") or {}) for r in data.get("results", [])}
+        if sorted(envs) == sorted(bind.get("cells", [])):  # Sol code review r3 finding 4: each cell under the approved
+            for cell, env in envs.items():                 # environment it was played in, not the recording machine's
+                sc.check_environment(env, f"{args.record_from} {cell}")
+            bind = stage_c_binding(args, doc, lists, envs)
         stage_c_verify(data, bind, th, str(args.record_from))
         ao_check.refuse(data, str(args.record_from))     # AGENTS.md: no Stage C row is recorded without AO evidence
         stage_c_record(args, data["results"], data["thresholds"], doc["stage"])
