@@ -167,10 +167,54 @@ def split(d: dict) -> tuple[dict[str, Any], dict[str, Any]]:
 # an exact shape mirroring the engine's serializer (jackdaw 0.2.3+scoreapi `crates/jackdaw-core/src/snapshot.rs`:
 # `card_json`, `ability_json`, `edition_json`, `blind_json`, `hands_json`, `pack_json`, `export`), whose importer
 # itself refuses any unknown key at any level. A dict shape lists its required keys and its optional keys; any other
-# key fails. `ability.extra` is the one value whose keys depend on the card (the center's config table): the reader
-# accepts a scalar or a flat table of scalars there, and the engine import in coverage field `boundary` checks its
-# keys against the center.
+# key fails. `ability.extra` is the one value whose keys depend on the card: it is resolved against the pinned center's
+# config (code review r3 item 2), the rule the engine's own import applies (`snapshot.rs` `extra_from`: the center's
+# exact key set), with each value of the center value's kind. An edition's kind is one of the pinned EDITION_KINDS.
 NUM, INT, STR, BOOL, NONE = "num", "int", "str", "bool", "none"
+CENTERS_SHA256 = "6de51cf3751ad957baf50fbe2ac632644b4f0178e82674e7f2e818e1befb5d71"   # jackdaw 0.2.3 centers.json
+EDITION_KINDS = ("foil", "holo", "polychrome", "negative")   # jackdaw-core `card.rs` EditionKind names
+_CENTER_EXTRA: dict[str, Any] = {}
+
+
+def center_extras() -> dict[str, Any]:
+    """{center key: its config `extra`} from the installed engine's centers table, refused (SystemExit) unless the
+    file's bytes are the pinned CENTERS_SHA256. A center without a config extra maps to None (serialized null)."""
+    if not _CENTER_EXTRA:
+        from jackdaw.engine import data
+        raw = (data.DATA_DIR / "centers.json").read_bytes()
+        if hashlib.sha256(raw).hexdigest() != CENTERS_SHA256:
+            raise SystemExit("jackdaw centers.json is not the pinned center table (CENTERS_SHA256)")
+        for k, c in json.loads(raw).items():
+            cfg = c.get("config") if isinstance(c, dict) else None
+            _CENTER_EXTRA[k] = cfg.get("extra") if isinstance(cfg, dict) else None
+    return _CENTER_EXTRA
+
+
+def _kind(x: Any) -> str:
+    if isinstance(x, bool):
+        return BOOL
+    if (isinstance(x, (int, float))) or x in NONFINITE:
+        return NUM
+    return STR if isinstance(x, str) else NONE if x is None else "other"
+
+
+def extra_failures(center: Any, v: Any, where: str) -> list[str]:
+    """A card's `ability.extra` against its pinned center's config extra (code review r3 item 2): null for a center
+    with none; a number for a numeric one; the center's own string for a string one; for a table, exactly the
+    center's keys, each value of the kind (number, string, bool) of the center's value."""
+    ex = center_extras()
+    if not isinstance(center, str) or center not in ex:
+        return [f"{where}: center {str(center)[:40]!r} is not a pinned center"]
+    want = ex[center]
+    if isinstance(want, dict):
+        if not isinstance(v, dict) or "$f" in v:
+            return [f"{where}: not the center's extra table"]
+        if set(v) != set(want):
+            return [f"{where}: keys {sorted(v)[:6]} are not the center's {sorted(want)[:6]}"]
+        return [f"{where}.{k}: {_kind(v[k])} is not the center's {_kind(want[k])}" for k in sorted(want)
+                if _kind(v[k]) != _kind(want[k])][:3]
+    ok = v is None if want is None else v == want if isinstance(want, str) else _kind(v) == _kind(want)
+    return [] if ok else [f"{where}: {_kind(v)} is not the center's {_kind(want)} extra"]
 
 
 def _shape(req: dict, opt: dict | None = None) -> tuple:
@@ -195,12 +239,12 @@ _ABILITY = _shape({**{k: NUM for k in _ABILITY_NUMS}, "extra": "extra", "forced_
                    "loyalty_remaining": NUM, "to_do_poker_hand": STR, "couponed": ("const", True),
                    "played_this_ante": ("const", True), "perma_debuff": ("const", True),
                    "queue_negative_removal": ("const", True)})
-CARD = _shape({"sort_id": INT, "center": STR, "front": _one(STR, NONE), "base": _one(_BASE, NONE),
+CARD = ("card", _shape({"sort_id": INT, "center": STR, "front": _one(STR, NONE), "base": _one(_BASE, NONE),
                "ability": _ABILITY, "edition": _one("edition", NONE), "seal": _one(STR, NONE), "debuff": BOOL,
                "added_to_deck": BOOL, "facing": ("enum", ("front", "back")),
                "costs": _shape({"base_cost": NUM, "extra_cost": NUM, "cost": NUM, "sell_cost": NUM}),
                "stickers": _shape({"eternal": BOOL, "perishable": BOOL, "perish_tally": _one(NUM, NONE),
-                                   "rental": BOOL, "pinned": BOOL})})
+                                   "rental": BOOL, "pinned": BOOL})}))
 HAND_NAMES = ("Flush Five", "Flush House", "Five of a Kind", "Straight Flush", "Four of a Kind", "Full House", "Flush",
               "Straight", "Three of a Kind", "Two Pair", "Pair", "High Card")
 SLOTS = {"Small": STR, "Big": STR, "Boss": STR}
@@ -245,16 +289,17 @@ def shape_failures(v: Any, shape: Any, where: str) -> list[str]:
         ok = isinstance(v, bool)
     elif shape == NONE:
         ok = v is None
-    elif shape == "extra":                  # a scalar, or a flat table of scalars (keys checked by the engine import)
-        scalar = (lambda x: x is None or isinstance(x, (int, float, str, bool)) or x in NONFINITE)
-        ok = scalar(v) or (isinstance(v, dict) and "$f" not in v and
-                           all(isinstance(x, (int, float, str, bool)) or x in NONFINITE for x in v.values()))
-    elif shape == "edition":                # {"type": kind, kind: true, chips/mult/x_mult optional}
+    elif shape == "extra":                  # resolved against the card's center by the enclosing "card" shape
+        return []
+    elif shape == "edition":                # {"type": kind, kind: true, chips/mult/x_mult optional} (`edition_json`)
         kind = v.get("type") if isinstance(v, dict) else None
-        if not isinstance(kind, str) or kind in ("type", "chips", "mult", "x_mult"):
-            return [f"{where}: not an edition"]
+        if kind not in EDITION_KINDS:
+            return [f"{where}: not an edition of a pinned kind"]
         return shape_failures(v, _shape({"type": STR, kind: ("const", True)},
                                         {"chips": NUM, "mult": NUM, "x_mult": NUM}), where)
+    elif shape[0] == "card":                # the card's exact shape, then its extra against its center
+        bad = shape_failures(v, shape[1], where)
+        return bad or extra_failures(v["center"], v["ability"]["extra"], f"{where}.ability.extra")
     elif shape[0] == "const":
         ok = v is shape[1]
     elif shape[0] == "enum":
