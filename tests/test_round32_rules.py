@@ -633,8 +633,10 @@ def test_unknown_next_blind_is_bounded_by_the_terminal_cell_not_dropped():
 
 def test_empty_or_withheld_input_never_fails():
     """Review r1 B6: an empty combined input, an incomplete census or a zero-length prefix withholds the gate."""
-    for acc in ({}, R.Acceptance({}, {}, True, 0), R.Acceptance({}, {(1, 5): (1.0, {"won": "0", "end_cell": "A2_Big"})},
-                                                                 False, None)):
+    for c in R.phase1_table([], {}, conv_all()):                       # the probe's empty input
+        assert {w["status"] for w in c["windows"]} == {"unresolved"}
+    for acc in (R.Acceptance({}, {}, True, 0), R.Acceptance({}, {(1, 5): (1.0, {"won": "0", "end_cell": "A2_Big"})},
+                                                            False, None)):
         for c in R.phase1_table([], acc, conv_all()):
             for w in c["windows"]:
                 assert w["status"] == "unresolved" and w["reason"].startswith("incomplete coverage"), (acc, w)
@@ -649,10 +651,10 @@ def test_first_anchors_are_a_set_not_an_interval():
     r1 = row(row=1, step=20, blinds_beaten=17, ante=6, shelf=[b])
     g = game([r0, r1], [{"sort_id": a["sort_id"], "fate": "unknown"}, {"sort_id": b["sort_id"], "fate": "left_at_exit"}],
              end_cell="A6_Big")
-    w = R.walk("K1", "mid", g)
-    assert w.exists and w.anchors == {9, 17} and w.first is None
     st = R.exposure("K1", "mid", [g], {(1, 980001): 1}, conv_all())
     assert st["emax_horizon"]["upper"] == 0 and st["emax_all"]["upper"] > 0 and st["emax_all"]["lower"] == 0
+    w = R.walk("K1", "mid", g)
+    assert w.exists and w.anchors == {9, 17} and w.first is None
 
 
 def test_alternatives_for_one_offer_are_not_recurrence_and_duplicates_coalesce():
@@ -664,10 +666,10 @@ def test_alternatives_for_one_offer_are_not_recurrence_and_duplicates_coalesce()
         r["targeting"] = {**r["targeting"], "entity_masks": {k: v for k, v in r["targeting"]["entity_masks"].items()
                                                              if k != "8"}}            # legality unknown
     g = game(rows, [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}])
-    w = R.walk("K1", "mid", g)
-    assert [c.rows for c in w.candidates] == [(0, 1, 2)] and w.exists
     st = R.exposure("K1", "mid", [g], {(1, 980001): 1}, conv_all())
     assert st["recurrence"] == {"certain": 0, "possible": 0}
+    w = R.walk("K1", "mid", g)
+    assert [c.rows for c in w.candidates] == [(0, 1, 2)] and w.exists
     res = {"type": 6, "rule": "", "entity_sid": None, "card_sids": None}
     a = row(row=0, kind="a", step=30, public_sha256="s", resolved=res, shelf=[pl])
     c = row(row=1, kind="c", step=30, public_sha256="s", resolved=res, shelf=[pl])
