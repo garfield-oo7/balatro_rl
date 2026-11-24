@@ -348,8 +348,11 @@ def route_records() -> dict[str, bool]:
     import rust_scripted_shop as rss
     r31 = rss.round31_admission() is not None
     r32 = rss.round32_admission() is not None
-    return {"steps": rss.round29_admission() is not None or rss.round30_admission() is not None or r31 or r32,
-            "trace": r31 or r32, "reset_hash": r32}
+    out = {"steps": rss.round29_admission() is not None or rss.round30_admission() is not None or r31 or r32,
+           "trace": r31 or r32}
+    if r32:                                              # the Round 29-31 routes keep their two-key shape
+        out["reset_hash"] = True
+    return out
 
 
 def round32_line_failures(path, d: dict, capture: bool, capture_dir) -> list[str]:
@@ -420,7 +423,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     path = None
     rec_route = route_records()                          # Round 29 / 30 / 31 routes: hand events carry their step
     r29_steps = rec_route["steps"]                       # (Round 29 section 5, Round 30 5.3); Round 31: the trace too
-    r32 = rec_route["reset_hash"]                        # Round 32 route S: post-reset hash, capture flag, parts
+    r32 = rec_route.get("reset_hash", False)                      # Round 32 route S: post-reset hash, capture flag, parts
     if capture and capture_dir is None:
         if not ckpt:
             raise SystemExit(f"{agent} {arm}: the Round 32 capture needs --ckpt or a capture directory")
