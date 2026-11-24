@@ -1,12 +1,16 @@
-# shop26 Stage C pre-registration — DRAFT v3 (24 Nov 2026), not frozen, for council round 3
+# shop26 Stage C pre-registration — FROZEN v3 (24 Nov 2026)
 
-Planning only. Nothing here runs until this file is frozen after its council (Sol `gpt-6.2-sol` high, normal speed,
-per the owner's 24 Nov rule; + Opus 5.5 high; at most 3 rounds, then the more conservative option, logged). The
-owner answered round 2 on 24 Nov (about 20:45 SGT): R2-1 **A** (`REORDER_TRAIN = AO1`) and R2-2 **A** (he almost never
-sells a Blueprint that copies a strong joker).
+**Frozen 24 Nov 2026, about 23:20 SGT,** after council round 3: Sol (`gpt-6.2-sol` high, normal speed, per the
+owner's 24 Nov rule) and Opus 5.5 high both AGREE with 0 blocking objections; their non-blocking edits are applied. The
+sha256 of this file is in the freeze row of the campaign log. Changes after this point go through a logged amendment.
+Next: the build on its own branch (native `step_one_scripted`, the layer, the teacher loader, the recorder, the probe
+tool, the Stage C admission, tests T1-T9, the clean-clone regression), then the smoke and the Mac module build. No job
+runs before the build's acceptance checks pass and a `mac-claim` row is written. The owner answered round 2 on 24 Nov
+(about 20:45 SGT): R2-1 **A** (`REORDER_TRAIN = AO1`) and R2-2 **A** (he almost never sells a Blueprint that copies a
+strong joker).
 
-v2 answers council round 1 (`advisor/shop26_stageC_{sol,opus}_r1.md`: both DISAGREE, Sol 6 blocking, Opus 3
-blocking). Section 13 lists every round-1 objection and where it landed.
+Council: round 1 (both DISAGREE), round 2 (both DISAGREE), round 3 (both AGREE, 0 blocking):
+`advisor/shop26_stageC_{sol,opus}_r{1,2,3}.md`. Sections 13 and 14 list every objection and where it landed.
 
 Inputs: the approved plan `rust_port/shop26_plan.md` v4.1 (sections 4-9; owner "A, A, A", 19 Nov 17:30 SGT); Stage B
 records `shop26/stageB/records/` (route "C1: value confirmed", bank 1,336 labels sha256 1f6f13cf...); gate council
@@ -24,7 +28,7 @@ the full-cohort rule, crash recovery) applies as written in plan v4.1.
   the agent buys and keeps Blueprint (mechanism readout), then on blinds. Also plan a dedicated AO2-vs-AO test on the
   current baseline (AO2 is NOT going into the baseline until that test passes)." Item 1 of that decision was not
   relayed to this thread. From the record it is the guard the audit's question 1 proposed, now AGENTS.md "Joker reorder:
-  never drop it" (owner, 22 Nov), which every Stage C arm follows (sections 2 and 6).
+  never drop it" (owner, 22 Nov 00:00 SGT; `notes/decisions/handoff.md:459`), which every Stage C arm follows (sections 2 and 6).
 - **24 Nov 2026, round 2:** R2-1 A: the reorder in training (O, OT) and in C1's evaluation of every arm is AO1 (AO v1's
   rule at Antes 1-8). R2-2 A: he almost never sells a Blueprint that copies a strong joker.
 - 21 Nov 23:25 SGT: planning only until frozen and reviewed; delete nothing without Agam's path-list approval
@@ -46,7 +50,8 @@ training, and (OT) a teacher also shows the sale-then-buy; and, after that, does
   (data_facts 2). All of Kk - Kf (+0.70) comes from those sales.
 - **O (AO1 alone).** In training a bought joker now lands where AO1 puts it, so a Blueprint can copy from Ante 1. AO1
   leaves some bought Blueprints idle: on Stage B's Kk trades, 50 of 405 fitting Blueprint trades end with no live target
-  under AO1, against 5 under AO2 (`out/ao1_carry.txt`). At the parents' rate the agent meets about 23 Blueprint games
+  under AO1, against 5 under AO2 (`out/ao1_carry.txt`); on 353 trades live under both, AO1 copies a different joker
+  in 88 (Opus r2). At the parents' rate the agent meets about 23 Blueprint games
   per +1M steps, so the forecast is a small or unmeasurable change in buying.
 - **OT (buy teacher).** The bank shows buys only. The nearer Stage B guide for a buy-only teacher is Kf - base (+0.13,
   CI -0.14..+0.40), not V (+0.83); both are AO2 numbers.
@@ -78,7 +83,7 @@ training, and (OT) a teacher also shows the sale-then-buy; and, after that, does
   the lane log.
 - **Seeds (C2 and C2-O).** An ordered, disjoint seed-slot table, prelisted at the freeze, keyed by (arm, lineage,
   slot): slots 1-10 for each of P, O and OT in each lineage (90 slots). Slot (a, K, i) has PPO seed 100 + 5 x index
-  (index = its position in the table; numeric reset ranges seed..seed+4, no overlap) and prefix `TRAIN{seed}x`. Slots
+  (index = its 0-based position in the table, so the first slot has seed 100; numeric reset ranges seed..seed+4, no overlap) and prefix `TRAIN{seed}x`. Slots
   are used in order; C2-O uses slots 1-5 of the P and O cells; the conditional C2 uses slots 1-n of its two cells. The
   table is checked against code_facts 2, the manifest search above and every evaluation block.
 
@@ -156,8 +161,8 @@ AO1-consistent when AO1-ranked K makes the recorded trade, the bought copier is 
 the AO2 target recorded at that exit. The same rule applies to Brainstorm. The teacher fits only AO1-consistent trades
 (a pair's sale and buy labels together); (took) and (stayed) read the AO1-consistent full-board probe paths. Frozen
 counts (`out/ao1_k_rerank.txt`; per-firing list `out/ao1_k_rerank_list.json`, sha256 27c9887a...). The freeze receipt pins
-the listing, the exact fit and probe manifests derived from it, the AO2 reproduction (99 of 99 sampled) and the refusal
-counters (0 scoring failures, 0 preflight refusals):
+the listing, the exact fit and probe manifests derived from it, the AO2 reproduction (99 of 99 sampled firings, every
+10th file: 82 of them sales, 79 with more than one candidate) and the refusal counters (0 scoring failures, 0 preflight refusals):
 
 | Blueprint, AO1-consistent | s1 | s2 | s3 | Plan 3.6 floor |
 |---|---|---|---|---|
@@ -173,7 +178,8 @@ that AO1-ranked K would also make, with the same copied joker as in the game whe
 spending gate to "one reorder used for everything"; the owner's R2-1 answer moved training and evaluation to AO1, so
 this is one plan amendment in two parts: the owner chose the reorder (AO1, R2-1), and the council decided how that
 choice changes the spending gate: **V = +0.83 under AO2 is the historical spending gate for C1, and AO1 is the live
-test**, measured by OT's own C1 lines and, if it advances, C2. The value of the trade under AO1 is unmeasured, the states
+test**. V is an AO2 average over the whole Blueprint-only stratum, with no measured value for the kept subset. AO1 is
+measured by OT's own C1 lines and, if it advances, C2. The value of the trade under AO1 is unmeasured, the states
 come from AO2 games (AO1 play could reach different shops), and an AO1-compatible target can still be weak.
 
 **Fallback if round 3 does not converge (the more conservative option): B, an AO1 re-scan bank** (Opus r2, Sol r1).
@@ -188,7 +194,7 @@ count-only extension, and its games are in the budget. Cost:
 about 18,000 games, about 2-2.5 Mac h at W=12, plus a readout and its review.
 
 **Either way:** the same floors (per lineage at least 40 fitting Blueprint trades, 20 full-board pairs, 10 full-board
-probe paths); the loader recomputes the subset with committed code before the first update and refuses on any count or
+probe paths); on the Mac, in the OT lane's job copy, the loader recomputes the subset with committed code before the first update and refuses on any count or
 hash mismatch, or a missed floor; a missed floor holds OT only. **P and O never wait on this gate.**
 
 ### 4.2 Fitting
@@ -363,7 +369,7 @@ reading and counts as p = 1 in the family.
 | Step | Games or lanes | Mac hours |
 |---|---|---|
 | AO1 probe-block parent scan (section 8) | 4,500 games | about 0.6 |
-| Bank re-scan, only under fallback B (4.1) | about 18,000 games | about 2-2.5 |
+| Bank re-scan, only under fallback B (4.1) | about 18,000 games, plus up to 3 x 3,000 extension games (927000-929999) if B's extension fires | about 2-2.5, plus about 1 |
 | C1 training | 9 lanes | about 1.5-1.8 |
 | C1 evaluation, both blocks | 9 copies x 2,000 = 18,000 games | about 2.2-3.8 |
 | C1 screens and probes | a few hundred games; forward passes | under 0.5 |
@@ -377,7 +383,7 @@ reading and counts as p = 1 in the family.
 - The log to row 1179 shows no game in these blocks; 972000-972029 are spent fixtures. Each production block is reserved
   once, by exact range, in the freeze row, after a fresh log check.
 - Not used by Stage C: 944000-949999 (the AO2-vs-AO candidate), 983000-985999 and 953000-955999 (released by Round 30,
-  kept out), the spent 980000-980999 and 988006, and 927000-929999 (unspent).
+  kept out), the spent 980000-980999 and 988006, and 927000-929999 (unspent; reserved only if fallback B runs).
 
 ## 9. Storage and disk (nothing is removed)
 - `jobs/shop26/run/out` (3.5 GB) is the only copy of Stage B's games and side files. Before Stage C relies on a Mac copy,
@@ -407,8 +413,7 @@ Owner: "AO2 is NOT going into the baseline until that test passes." It gets its 
   test-time effect on the baseline is unmeasured.
 
 ## 11. Open items
-- Council round 3 (the last): the bank (4.1, the AO1-consistent bank, or fallback B), the ordered route (5.1), the
-  joint C2 rule (5.4), and every r2 disposition in section 13.
+- Council: closed (round 3, both AGREE). The bank is the AO1-consistent bank (4.1); fallback B is not used.
 - Before the freeze: the campaign log is re-checked for the deal blocks and for experiments pinning the obs v2 digest.
 
 ## 12. Differences from plan v4.1
@@ -451,7 +456,7 @@ Owner: "AO2 is NOT going into the baseline until that test passes." It gets its 
 | Objection | Disposition | Where |
 |---|---|---|
 | Sol r2-1 and Opus R2-B1: `alt_sales` read as held indices | confirmed and fixed: `ao1_k_rerank.py` rebuilds K's full set from the saved table and mask; hard checks (count equals `n_trades`, recorded trade present) pass on all 982 firings; AO2 reproduces 99 of 99 sampled; full board by `joker_slots`; liveness on the real post-buy snapshot. Both seats' corrected counts agree (101/113/114 live and same trade) | 4.1 |
-| Opus R2-B2: bank source B | partly accepted: v3 takes Opus's stricter A (adds the same-target condition, 77/95/94) and Sol's framing (AO2 V as the historical spending gate, AO1 the live test, an owner amendment of plan 3.5); B is the written fallback, scanning all copier strata (Sol r2) | 4.1, 8 |
+| Opus R2-B2: bank source B | partly accepted: v3 takes Opus's stricter A (adds the same-target condition; committed counts 77/95/94, where Opus r2 estimated 77/95/93 and 20/23/28 probe paths, the difference being the target comparison) and Sol's framing (AO2 V as the historical spending gate, AO1 the live test, one amendment of plan 3.5 in two parts: the owner chose AO1, the council kept AO2's V as the historical gate); B is the written fallback, scanning all copier strata (Sol r2) | 4.1, 8 |
 | Sol r2-2: the C1 table can contradict itself | accepted: an ordered route (cohort, harm, buying, teacher lines, keeping); OT's gates apply to OT only; P and O play both blocks if OT is held | 5.1 |
 | Sol r2-3: joint C2 design | accepted: an ordered seed-slot table (10 slots per arm and lineage); C2-O on slots 1-5; conditional C2 on slots 1-n; Holm on two-sided p-values; power at 0.025 when C2-O is scheduled; 6n - 6 df; an invalid endpoint counts as p = 1 | 2, 5.4 |
 | Sol r2 non-blocking | accepted: opportunity wording, Wilson interval descriptive, OT - O contrast kept, the 944000 fallback removed, T6 provenance, AO2 and AO1 value both published | 3, 5.1, 5.3, 5.4, 4.1 |

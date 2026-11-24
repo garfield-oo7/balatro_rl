@@ -461,6 +461,11 @@
   `tests/test_ao_rule.py` (minimum test 5), `scripts/ao_check.py`, and the `finalize_panel.py` refusal.
 - **AO2 is not in the baseline.** A dedicated AO2 vs AO test comes first. The shop26 Stage C thread plans it
   (`shop26/stageC_prereg.md` draft: LHF2RR78AOa4 vs LHF2RR78AO2a4, which needs code and its own LHF admission).
+- **shop26 Stage C plan FROZEN (24 Nov, about 23:20 SGT):** `shop26/stageC_prereg.md` v3, council r3 Sol + Opus AGREE.
+  Arms P, O (AO1 at Antes 1-8 as a free scripted move, owner R2-1) and OT (AO1-consistent copier buy teacher), K0. C1 plays
+  971000-971999 and 973000-973999 for every copy; C2-O (939000-939999 + 974000-974999) and conditional C2 (scan
+  934000-938999) as frozen; 944000-949999 stays for the separate AO2-vs-AO test. Next: the build on its own branch; no
+  Mac job before its acceptance checks and a `mac-claim` row.
 - **Heartbeat:** no Round 29 heartbeat appears in the T3 scheduled-task list (checked 23 Nov about 04:30 SGT; only two
   old disabled tasks are listed). The campaign log's last heartbeat mention is "re-enabled" at the second resume
   (22 Nov); it records no deletion. Nothing is running for Round 29 on either machine.
