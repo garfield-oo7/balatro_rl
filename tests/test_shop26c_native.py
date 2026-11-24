@@ -16,7 +16,7 @@ against `BaseEnv.max_steps` (`env.rs` `step`: `truncated = step_count >= max_ste
 step_count` means the same on both routes and a scripted step leaves it unchanged.
 
 **States.** Each test plays deal 926004 in lockstep on every route to its first shop (`menu_driver`, pinned: 4 steps),
-then installs a saved Stage B shop state (`tests/fixtures/shop26c_boards.json.gz`, 16 snapshots from
+then installs a saved Stage B shop state (`tests/fixtures/shop26c_boards.json.gz`, 18 snapshots from
 `jobs/shop26/run/out/*/side/`, each with its source) by `replace_state` on both routes (`PyRoute.inject`,
 `NativeVecEnv.inject_snapshot_of`), with the table generator as it is. Both routes must then be equal (hash, table
 generator, table, mask, observation, counters) before the transition under test.
@@ -54,7 +54,7 @@ from native_vec_env import NativeVecEnv  # noqa: E402
 
 FLAGS = dict(honest_menu=True, discard_menu=True, actions=640, shop_actions=True, obs_version="v2")
 SHOP_DEAL = 926004                      # menu_driver reaches its first shop in 4 steps (asserted)
-NEXT_ROUND, SELECT, SWAP_L, SWAP_R, SORT_RANK, SELL_JOKER = 6, 2, 15, 16, 19, 9
+NEXT_ROUND, SELECT, SWAP_L, SWAP_R, SORT_RANK, SELL_JOKER, REROLL = 6, 2, 15, 16, 19, 9, 5
 BOARDS = json.load(gzip.open(ROOT / "tests/fixtures/shop26c_boards.json.gz"))
 MOVING = sorted(k for k, b in BOARDS.items() if b["moves"] > 0)
 
@@ -165,11 +165,14 @@ def inject(py: Py | None, vecs: list[tuple[NativeVecEnv, int]], text: str) -> di
 
 
 def install(py: Py | None, vecs: list[tuple[NativeVecEnv, int]], text: str) -> dict:
-    """`inject`, one agent SwapJokersLeft on every route, `inject` again. The injection leaves RunWrapper's fields as
-    they were (`NativeEnv::inject_snapshot`, `PyRoute.inject`), so a board of a later ante would pay the ante reward
-    at its first step; the agent step takes it on every route alike, and the second injection restores the board."""
+    """`inject`, one agent step that stays in the shop on every route (SwapJokersLeft 1, else Reroll, else selling
+    joker 0), `inject` again. The injection leaves RunWrapper's fields as they were (`NativeEnv::inject_snapshot`,
+    `PyRoute.inject`), so a board of a later ante would pay the ante reward at its first step; the agent step takes it
+    on every route alike, and the second injection restores the board."""
     inject(py, vecs, text)
-    a = index_of(vecs[0][0], vecs[0][1], SWAP_L, 1)
+    vec, i = vecs[0]
+    table = [(x[0], x[1]) for x in vec.table_of(i)]
+    a = next(k for want in ((SWAP_L, 1), (REROLL, None), (SELL_JOKER, 0)) for k, x in enumerate(table) if x == want)
     if py is not None:
         py.r.env.step(a)
     for vec, i in vecs:
@@ -276,6 +279,8 @@ def test_t5_same_as_evaluation(name, hand_size):
     assert fired is not None and fired.swaps == len(dec.moves) == x["counts0"]["swaps"] > 0
     assert x["after"] == dec.target_sids != x["before"]
     assert x["counts0"]["exits"] == x["counts0"]["firings"] == x["counts0"]["changing"] == 1
+    copier = int(any(k in BOARDS[name]["jokers"].split() for k in jor.COPIERS))
+    assert x["counts0"]["exits_holding_copier"] == x["counts0"]["game_held_copier"] == copier
     # env 0 equal to the evaluation route (assert_same ran on hash, generator, table, mask, obs, counters); info:
     info_L = {k: v for k, v in x["L"][3][0].items() if k != "TimeLimit.truncated"}
     info_py = x["py"][4]
@@ -468,7 +473,7 @@ def test_t3_layer_never_writes_the_callers_actions():
 # ------------------------------------------------------------------------------------------------------ T7
 def test_t7_ao1_decision_identity():
     """T7: AO1's decision from the native snapshot (the layer's `decode`) equals the evaluation route's (`to_dict`) on
-    the 16 saved shop states of Antes 1-2 and 3-8: the same snapshot (also equal to jackdaw's own `_from_json` decode),
+    the 18 saved shop states of Antes 1-2 and 3-8: the same snapshot (also equal to jackdaw's own `_from_json` decode),
     the same `classify` of every joker, 0 unreadable, the same no-op reason, choice and moves; both equal the decision
     on the saved snapshot itself."""
     vec = make_vec(1, "T7")
@@ -585,6 +590,66 @@ def test_t9_settled_order_equals_target_on_every_moving_board():
     L.close()
 
 
+# ------------------------------------------------------------------------------------------------------ exposure
+def test_copier_exposure_counters(tmp_path):
+    """The copier exposure readouts count the agent's own sale (outside the shop too), shop buy and pack pick of a
+    copier by the sampled entry's card, and reach the done step's info and the JSONL line, then reset."""
+    log = tmp_path / "jl.jsonl"
+    # sale at blind select, after an AO1 exit from a copier board; the sale is the 7th step and the cap is 7
+    L = jol.JokerOrderLayer(make_vec(1, "EX", max_steps=7), "ao1", log)
+    L.seed(SHOP_DEAL)
+    L.reset()
+    to_shop(None, [(L.venv, 0)])
+    install(None, [(L.venv, 0)], board_text("a1_copier_3moves"))
+    L.step_async(np.array([index_of(L.venv, 0, NEXT_ROUND)]))
+    L.step_wait()
+    assert L.venv.phase_of(0) == "blind_select"
+    k = [c["center"] for c in jol.snapshot_of(L.venv, 0)["areas"]["jokers"]].index(jor.BRAINSTORM)
+    sale = index_of(L.venv, 0, SELL_JOKER, k)
+    assert L.action_masks()[0][sale], "SellJoker is legal for the agent at blind select"
+    L.step_async(np.array([sale]))
+    _, _, dones, infos = L.step_wait()
+    assert dones[0] and infos[0]["TimeLimit.truncated"]
+    want = {**dict.fromkeys(jol.READOUT_KEYS, 0), "jl/exits": 1, "jl/firings": 1, "jl/changing": 1, "jl/swaps": 3,
+            "jl/would_change": 1, "jl/sell_brainstorm": 1, "jl/exits_holding_copier": 1, "jl/game_held_copier": 1}
+    assert {k: infos[0][k] for k in jol.READOUT_KEYS} == want
+    rows = [json.loads(x) for x in log.read_text().splitlines()]
+    assert rows[0] == {"event": "reset", "deals": [str(SHOP_DEAL)]}
+    end = rows[1]
+    assert end["event"] == "episode_end" and end["deal"] == str(SHOP_DEAL) and end["truncated"]
+    assert {f"jl/{k}": end[k] for k in jol.COUNTERS} == want
+    assert all(v == 0 for v in L._counts[0].values()) and L._deal[0] == L.venv.game_seed_of(0) != str(SHOP_DEAL)  # noqa: SLF001
+    L.close()
+    # a shop buy of a Blueprint, and a pick of a Brainstorm from an opened Buffoon pack
+    L = jol.JokerOrderLayer(make_vec(1, "EX2"), "ao1")
+    L.seed(SHOP_DEAL)
+    L.reset()
+    to_shop(None, [(L.venv, 0)])
+    install(None, [(L.venv, 0)], board_text("buy_blueprint"))
+    e = [c["center"] for c in jol.snapshot_of(L.venv, 0)["areas"]["shop_jokers"]].index(jor.BLUEPRINT)
+    L.step_async(np.array([index_of(L.venv, 0, 8, e)]))
+    L.step_wait()
+    assert jor.BLUEPRINT in [c["center"] for c in jol.snapshot_of(L.venv, 0)["areas"]["jokers"]]
+    install(None, [(L.venv, 0)], board_text("buffoon_pack"))
+    d = jol.snapshot_of(L.venv, 0)
+    pack = [c["center"] for c in d["areas"]["shop_booster"]].index("p_buffoon_normal_2")
+    brainstorm = copy.deepcopy(d["areas"]["shop_jokers"][[c["center"] for c in d["areas"]["shop_jokers"]].index(jor.BRAINSTORM)])
+    L.step_async(np.array([index_of(L.venv, 0, 13, pack)]))     # OpenBooster: an agent step through the layer
+    L.step_wait()
+    d = jol.snapshot_of(L.venv, 0)
+    assert d["phase"] == "pack_opening"
+    brainstorm["sort_id"] = d["areas"]["pack_cards"][0]["sort_id"]
+    d["areas"]["pack_cards"][0] = brainstorm                     # the pack shows a Brainstorm first
+    L.venv.inject_snapshot_of(0, json.dumps(_to_json(d)))
+    L.step_async(np.array([index_of(L.venv, 0, 14, 0)]))
+    L.step_wait()
+    assert jor.BRAINSTORM in [c["center"] for c in jol.snapshot_of(L.venv, 0)["areas"]["jokers"]]
+    c = L._counts[0]  # noqa: SLF001
+    assert (c["buy_blueprint"], c["pick_brainstorm"], c["game_held_copier"]) == (1, 1, 1)
+    assert sum(c[f"{kind}_{n}"] for kind in jol.KIND.values() for n in jol.COPIER_NAMES.values()) == 2
+    L.close()
+
+
 # ------------------------------------------------------------------------------------------------------ T6
 def test_t6_record_mode_steps_nothing():
     """T6 (arm P's control validity): mode `record` returns the plain vector's outputs exactly (observations,
@@ -638,7 +703,7 @@ def test_t6_trainer_flag_absent_changes_nothing():
     args = p.parse_args(f_flags + ["--joker-layer", "ao1"])
     assert args.joker_layer == "ao1"
     tpb.check_args(p, args)
-    for extra in (["--am-rule"], ["--shop-swaps"], ["--pack-rules"], ["--spectral-nudge", "0.25"]):
+    for extra in (["--am-rule"], ["--shop-swaps"], ["--pack-rules"], ["--spectral-nudge", "0.25"], ["--late-starts", "x"]):
         with pytest.raises(SystemExit):
             tpb.check_args(p, p.parse_args(f_flags + ["--joker-layer", "ao1"] + extra))
     with pytest.raises(SystemExit):

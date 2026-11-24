@@ -41,7 +41,7 @@ import joker_order_rule as jor
 
 LAYER_VERSION = 1
 MODES = ("ao1", "record")
-SHOP, PACK = "shop", "pack_opening"
+SHOP = "shop"
 BUY, SELL_JOKER, PICK = 8, 9, 14
 AREA = {BUY: "shop_jokers", SELL_JOKER: "jokers", PICK: "pack_cards"}
 KIND = {BUY: "buy", SELL_JOKER: "sell", PICK: "pick"}
@@ -130,19 +130,16 @@ class JokerOrderLayer(VecEnvWrapper):
 
     # ---- the sampled action
     def _before_step(self, i: int, acts: np.ndarray) -> None:
-        phase = self.venv.phase_of(i)
-        if phase not in (SHOP, PACK):
-            return
-        types = bytes(self.venv._vec.table_types_one(i))  # noqa: SLF001 (one byte per table entry)
+        types = self.venv._vec.table_types_one(i)  # noqa: SLF001 (one byte per table entry)
         a = int(acts[i])
         if a >= len(types):
             return
         t = types[a]
-        if t in AREA:
+        if t in AREA:                                   # a sale can come in any phase, a buy or a pick in the shop
             self._exposure(i, snapshot_of(self.venv, i), t, a)
-        elif phase == SHOP and t == jor.NEXT_ROUND:
+        elif t == jor.NEXT_ROUND and self.venv.phase_of(i) == SHOP:
             d = snapshot_of(self.venv, i)
-            if jor.in_scope(phase, d, jor.ANTES_AO1):
+            if jor.in_scope(SHOP, d, jor.ANTES_AO1):
                 acts[i] = self._exit(i, d)
 
     def _exposure(self, i: int, d: dict, t: int, a: int) -> None:
