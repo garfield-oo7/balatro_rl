@@ -182,3 +182,24 @@ def test_the_driver_hashes_like_the_checker():
     import round32_check as C
     x = {"b": [1, {"z": None, "a": 2.5}], "a": "x"}
     assert P.canonical(x) == C.canonical(x)
+
+
+def test_the_real_sample_list_gives_the_plans_design():
+    """The pinned sample.tsv through `rule_acceptance` with every game accepted and passing: 341 arrivals, k = k' =
+    500, the weights sum to 2,969 (plan 3.1) and the ledger is empty; one failing non-arrival stops the prefix just
+    before its deal's hash rank."""
+    labs, pin = P.sample_labels()
+    assert pin.startswith("42037e3a5220") and len(labs) == 1655
+    cov = {k: dict(ALL) for k in labs}
+    for t in P.TARGETS:
+        acc = R.rule_acceptance(t, cov, labs)
+        assert not acc.withheld() and acc.k == acc.archive.k == 500 and not acc.ledger and not acc.archive.blocked
+        assert sum(1 for k in acc.weights if R._arrival(labs[k])) == 341            # noqa: SLF001
+        assert sum(acc.weights.values()) == pytest.approx(341 + 1000 * 1314 / 500)
+    assert 341 + 2 * 1314 == 2969                                                 # the design weights (plan 3.1)
+    k = next(k for k, lab in labs.items() if lab["a8_boss_arrival"] == "0" and int(lab["hash_rank"]) > 100)
+    cov[k]["shelves"] = False
+    acc = R.rule_acceptance("K1", cov, labs)
+    ranks = sorted({int(lab["hash_rank"]) for lab in labs.values() if lab["in_500"] == "1"})
+    assert acc.k == ranks.index(int(labs[k]["hash_rank"])) and acc.archive.k == 500
+    assert list(acc.ledger) == [k] and acc.ledger[k]["design_weight"] == 2.0

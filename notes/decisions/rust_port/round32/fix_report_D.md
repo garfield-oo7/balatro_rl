@@ -7,10 +7,20 @@ the new `scripts/round32_phase1.py`, `tests/test_round32_rules.py`, the new `tes
 report. The capture head (fix C's files) is untouched. Everything ran on Linux with `nice -n 10`, cores 0-3 and
 `py-rust023`.
 
-**No game was played, and no saved smoke capture was read.** Every test uses hand-made rows, small synthetic labels
-and fixture snapshots. The only real capture output any test touches is the fixture game that
-`tests/test_round32.py::test_rules_read_the_captured_fixture_game` captures itself (deal 797001, outside the sample).
-A2's disclosure list needs no addition from this work.
+**No game was played.** The unit tests use hand-made rows, small synthetic labels and fixture snapshots.
+
+**One new read of saved captures (add it to A2's disclosure).** After the advisor asked for a check on real records,
+the fix A smoke captures were read, read only: the capture-on cells of `round32_fixa_smoke/walk1_13` and `walk4`.
+These are copy 1 of deals 980607, 980052 and 980254, all three already listed in A2's disclosure. Each receipt's
+verdicts were attached as coverage. Then `game_readout`, `phase1_table` (one-game acceptance) and `phase1_estimates`
+ran on them, through the scratch script `smoke_counts.py`. Only match counts and timings were printed:
+- all 3 games pass the mask fields, and 0 of 224 decision rows are unchecked;
+- 30 of 30 exits reconcile with their pair rows;
+- each estimate equals its table cell, 156 of 156 per game;
+- per game, the readout takes at most 0.01 s, the table 0.02-0.06 s and the estimates 0.04-0.10 s (Linux, `nice -n
+  10`, one game each; scenarios not exercised, since a one-game acceptance has no archive prefix).
+
+No rule count, exposure value, mask-class count or gate outcome was printed or read.
 
 | Commit | Item |
 |---|---|
@@ -228,11 +238,14 @@ fail by design:
     record's, and a doc naming a game with no accepted line;
   - `test_a_run_that_changes_before_publication_is_refused`;
   - `test_documents_must_hash_to_their_frozen_pins`;
-  - `test_the_driver_hashes_like_the_checker`.
-- **Against fix C's real function.** In a scratch copy of fix C's tree at `337c0f9fe` with this branch's two
+  - `test_the_driver_hashes_like_the_checker`;
+  - `test_the_real_sample_list_gives_the_plans_design`: the pinned sample.tsv with every game passing gives 341
+    arrivals, k = k' = 500, weights summing to 341 + 2 x 1,314 = 2,969 and an empty ledger for every rule and the
+    readouts; one failing non-arrival stops K1's prefix just before its deal and enters the ledger at weight 2.
+- **Against fix C's real function.** In a scratch copy of fix C's tree (see "Tests" for the head) with this branch's two
   scripts, fix C's own test helpers built a capped production OUT of 3 sample games (no game played, archive and
   coverage stubbed as in fix C's tests). `adapt(round32_check.accepted_snapshot(OUT))` read it, its digest matched,
-  and the same OUT refused once its manifest said incomplete: 1 passed. The scratch copy is outside the repository.
+  and the same OUT refused once its manifest said incomplete. The scratch copy is outside the repository.
 
 ### The adapter's interface
 
@@ -266,7 +279,7 @@ round32_check.accepted_snapshot(OUT)`.
    resolved action, the mask layers and targeting facts, the dealt hand, and RR78's recorded decision.
 4. **Absent-legal set (B7).** RerollBoss (21), BuyAndUse (22) per legal entity, and SellJoker and SellConsumable at
    `round_eval`, each only when legal by the captured masks and absent from the table (plan 3.3, `phase0_code.md` G3).
-5. **R's best pair (B8)** is `replacement_rule.py`'s rank (passing first, then mean score, lower bound, index, slot),
+5. **R's best pair (B8)** is the rank in `replacement_rule.evaluate` (line 543), which `fire_rr` calls; `_rank` at line 1030 is the same key. Passing first, then mean score, lower bound, index, slot,
    not the highest `r` as before. The exit check compares the pair count, the passing count, `best_passes` and the
    best pair's keys.
 6. **Bootstrap seeding (A2 item 4).** "Seed 32, the same draws within each accepted prefix" is read as a generator
@@ -293,7 +306,7 @@ round32_check.accepted_snapshot(OUT)`.
 
 ## Tests
 
-- **At `dae68b54c`:** `tests/test_round32_rules.py`, `tests/test_round32_phase1.py`, `tests/test_round32.py`,
+- **At this branch's head:** `tests/test_round32_rules.py`, `tests/test_round32_phase1.py`, `tests/test_round32.py`,
   `tests/test_round32_dispatch.py` and `tests/test_ao_rule.py`. The result is in the table below.
 - **Red-first.** This branch's `tests/test_round32_rules.py` run against the `ad3b532b2` rules module (a scratch copy
   imported first) gives the failure count in the table below. Every new B6, B7, B8 and A2 test above is among the
@@ -301,7 +314,7 @@ round32_check.accepted_snapshot(OUT)`.
 
 | Run | Result |
 |---|---|
-| Full set at `dae68b54c` | 227 passed, 3 skipped, 0 failed (180 s). The skips are `test_round32_dispatch.py:102`, `:520` and `:542`, which need the three shop13c finals in `runs/`, not present in this worktree |
+| Full set at `bbeddaabc` (before the real-list test) | 227 passed, 3 skipped, 0 failed (180 s). The skips are `test_round32_dispatch.py:102`, `:520` and `:542`, which need the three shop13c finals in `runs/`, not present in this worktree |
 | Rules tests against `ad3b532b2` | 26 failed, 56 passed: the 19 new tests and the 7 older tests whose assertions changed (listed under each item) |
 
 ## Open points
