@@ -250,6 +250,26 @@ def test_record_needs_a_receipt_that_names_the_shard_and_still_holds(tmp_path):
         sc.check_receipt(rec, sha, "1" * 64, close)
 
 
+def test_close_binds_each_shard_by_its_content_also_after_finalize(tmp_path):
+    """`close` re-admits each file (here a stub that records the call) and binds it by the sha256 of its content, which
+    finalize_panel's .gz keeps; a receipt written before the finalize still holds after it."""
+    import gzip
+    import hashlib
+    doc = shard(copies("shop26cp", "shop26co", "shop26cot"))
+    f = tmp_path / "out/results.json"
+    f.parent.mkdir()
+    f.write_text(json.dumps(doc))
+    seen = []
+    rec = sc.close([str(f)], lambda d, p: seen.append(p))
+    assert seen == [str(f)] and rec["complete"]
+    assert rec["shards"][0]["content_sha256"] == hashlib.sha256(f.read_bytes()).hexdigest()
+    sha = sc.write_receipt(tmp_path / "cohort.json", rec)
+    f.with_name("results.json.gz").write_bytes(gzip.compress(f.read_bytes()))
+    f.unlink()
+    assert sc.check_receipt(tmp_path / "cohort.json", sha, rec["shards"][0]["content_sha256"],
+                            lambda paths: sc.close(paths, lambda d, p: None)) == rec
+
+
 # ------------------------------------------------------------------------------------------------ probe gates
 # Sol code review r1 finding 4: (took) and (stayed) read the admitted lane artifacts of one lineage (the OT copy, and for
 # (stayed) its matched P copy), never arbitrary zips; the general `probe` command keeps taking any checkpoint.
