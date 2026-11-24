@@ -145,13 +145,14 @@ def play(snap, cap=None, arm: str = "RRAO", seed: int = 797001):
     from balatro_wrappers import RunWrapper, make_base_env
     rw = RunWrapper(make_base_env())
     ev, trace, rh = [], [], []
-    saved = rss.check_deal
-    rss.check_deal = lambda *a, **k: None
+    saved = rss.check_deal, rss.round32_admission
+    rss.check_deal = lambda *a, **k: None                      # a fixture state, never a listed deal
+    rss.round32_admission = lambda: {"route": "S"}             # route S's live event steps
     try:
         row = rss.play_seed(t6.Install(rw, snap, S), t6.PrefModel(rw), rss.ShopController(arm), seed, ev,
                             trace=trace, capture=cap, reset_hash=rh)
     finally:
-        rss.check_deal = saved
+        rss.check_deal, rss.round32_admission = saved
     return {"row": row, "events": ev, "trace": [list(x) for x in trace], "reset_hash": rh[0]}
 
 
@@ -340,3 +341,68 @@ def test_interest_fields(game):
     assert all(r["interest_now"] == min(r["dollars"] // 5, r["interest_cap"] // 5) * r["interest_amount"]
                for r in rows if r["dollars"] >= 5)
     assert any(r["interest_next_cashout"] != "unavailable" for r in rows)
+
+
+# ------------------------------------------------------------------------------------------------ the checker
+ANCHOR = {1: {"visit": "1", "step": "0", "firing_stop": "swap", "rerolls": "4"}}
+
+
+@pytest.fixture(scope="module")
+def checked(game, tmp_path_factory):
+    """The fixture game as a Round 32 line plus its capture parts on disk."""
+    on = game["on"]
+    base = tmp_path_factory.mktemp("cap")
+    parts = rc.write_parts(base, "shop13c_s1+ov2", 797001, game["out"])
+    row = dict(on["row"])
+    g = {"row": row, "events": on["events"], "trace": on["trace"], "reset_hash": on["reset_hash"],
+         "rr_log": row["rr_log"], "ao_log": row["ao_log"], "round32": {"capture": True, "parts": parts}}
+    import round32_check as C
+    return C, g, base
+
+
+def test_coverage_passes_on_the_fixture_game(checked):
+    C, g, base = checked
+    cap = C.load_capture(g, base)
+    res = C.coverage_failures((1, 797001), g, cap, anchors=ANCHOR)
+    assert res == {f: [] for f in C.COVERAGE_FIELDS}, res
+
+
+def _broken(C, g, base, edit):
+    cap = copy.deepcopy(C.load_capture(g, base))
+    gg = copy.deepcopy(g)
+    edit(gg, cap)
+    return {f: v for f, v in C.coverage_failures((1, 797001), gg, cap, anchors=ANCHOR).items() if v}
+
+
+@pytest.mark.parametrize("field,edit", [
+    ("decisions", lambda g, c: c["records"]["decisions"].pop(1)),                      # a kind b row lost
+    ("decisions", lambda g, c: c["records"]["decisions"][0].update(public_sha256="0" * 64)),
+    ("offer_ids", lambda g, c: c["records"]["decisions"][0]["shelf"][0].update(sort_id=-1)),
+    ("shelves", lambda g, c: c["records"]["shelves"].pop(0)),
+    ("reconcile", lambda g, c: c["records"]["executed"].pop(next(i for i, x in enumerate(c["records"]["executed"])
+                                                                 if x["type"] == rc.BUY))),
+    ("reconcile", lambda g, c: c["records"]["offers"][0].update(fate="unknown")),
+    ("boundary", lambda g, c: g.update(reset_hash="f" * 64)),
+    ("firings", lambda g, c: c["records"]["rr_firings"][0]["evals"][0].update(next="stop:floor")),
+    ("fixtures", lambda g, c: c.update(fixtures=[])),
+    ("fixtures", lambda g, c: c["fixtures"][0]["helper_trace"][0].update(hash_after="0" * 64)),
+])
+def test_coverage_catches_each_planted_defect(checked, field, edit):
+    C, g, base = checked
+    assert field in _broken(C, g, base, edit)
+
+
+def test_onoff_comparator(game):
+    import round32_check as C
+    off = {**game["off"], "round32": {"capture": False, "parts": {}}, "seconds": 1.0}
+    on = {**game["on"], "round32": {"capture": True, "parts": {"records": {}}}, "seconds": 2.0}
+    assert C.onoff_failures("g", off, on) == []
+    assert C.onoff_failures("g", off, {**on, "reset_hash": "0" * 64})
+    bad_trace = copy.deepcopy(on)
+    bad_trace["trace"][-1][2] = "0" * 64
+    assert C.onoff_failures("g", off, bad_trace)
+    bad_ev = copy.deepcopy(on)
+    bad_ev["events"][0]["dollars"] += 1
+    assert C.onoff_failures("g", off, bad_ev) == ["g: field events differs"]
+    assert C.onoff_failures("g", off, {**on, "extra": 1})
+    assert C.onoff_failures("g", on, off)                         # flags reversed
