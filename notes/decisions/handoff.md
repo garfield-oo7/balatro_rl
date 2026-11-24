@@ -1,19 +1,39 @@
-# Handoff (updated 24 Nov 2026 by the Round 32 thread; plan v4 FROZEN; Phase 1 build running)
+# Handoff (updated 24 Nov 2026 about 23:00 SGT by the Round 32 thread; Phase 1 production running on the Mac)
 
-## Current: Round 32 (shop-records facts pass): plan FROZEN; Phase 1 build delegated
-- **Pre-registration:** `rust_port/round32_plan.md` v4 FROZEN (sha256 3945a7c15515f20f...; council r1-r3 notes
-  `advisor/round32_plan_{sol,opus}_r{1,2,3}.md`; after r3 every remaining blocking seat text applied verbatim, none
-  conflicting). Lever text `rust_port/round32/lever_decision.md`. Campaign log rows 24 Nov (start ... freeze, launch).
-- **Phase 0 facts:** `round32/facts/phase0_{code,data}.md`, `phase0_joins.py/.out`, probes (`ao_bare`, `r_bare`,
-  `r_seed`, `board_full`, `rr_intermediate`). Lists: `round32/lists/sample.tsv` (1,655 games), `identity30.tsv`,
-  `rr78_replay20.tsv`.
-- **Running:** the Phase 1 build child (T3 delegated task "Round 32 Phase 1 build", Opus 5.5 high, own worktree,
-  branch `t3/round32-build` from round32 fce05df88; brief `round32/build_brief.md`). Its completion wakes the Round 32
-  thread. Nothing runs on either machine. No heartbeat yet (arm one before the first long unit).
-- **Next:** read the build report and diff; fresh Sol code review (rounds until PASS); merge into round32; minimum
-  tests; identity batch (Linux on/off 30 pairs, then the Mac); reprice; Phase 1 on the Mac (idle, AC; mac-claim row;
-  coordinate with shop26 Stage C); Phase 1 gates and roster; Phase 2 build and review; Phase 2.
-- **Open owner decisions:** none for Round 32. (The Round 31 removal list stays with the Round 31 close-out thread.)
+## Current: Round 32 (shop-records facts pass): Phase 1 capture running
+- **Plan and amendments:**
+  - `rust_port/round32_plan.md` v4 FROZEN.
+  - Amendment A1 v2 FROZEN.
+  - Amendment A2 v4 FROZEN (`round32/amendment_A2.md`, sha256 39659fda...).
+  - Later Phase 1 reads are listed in `round32/disclosure_addendum.md`.
+- **Code:** the capture head is `cb467126a` on `t3/round32-r3fix`, merged into `round32`.
+  - Code reviews r1-r3 (Sol) all returned FIX. No round 4 was held: the route was pre-declared in
+    `round32/process_note_review_rounds.md`, and acceptance was the r3 named tests green plus Sol r3's probes rerun
+    unchanged (30 of 31 pass; the one failure is a case Sol r3 accepted).
+  - After acceptance, one more fix (`cb467126a`, macOS EPERM in `ProcessRunner`) needed fresh identity runs at that
+    head.
+- **Identity:** certified on both hosts at `cb467126a`: 30 of 30 pairs, and 11 of 11 coverage fields on all 30.
+  - Linux run `20261124T133057-3d66ebd3`, output `runs/round32_phase1/identity_linux2`.
+  - Mac run `20261124T133054-802efed1`, output `identity_mac2`.
+  - Outputs are under `~/personal_projects/balatro_rl/runs/round32_phase1/` on each host.
+- **Reprice:** `round32/reprice_note.md` (sha256 7b4ea7e5...). The Mac forecast is 5.85 h, against a 6 h cap. The
+  Linux forecast is 36.4 h, past its 22 h cap, so production runs on the Mac. The receipt is `round32/receipt_mac.json`
+  (sha256 c7ecaaad...).
+- **Running:** Phase 1 production on the Mac, launched 22:55 SGT.
+  - Job copy `jobs/round32/run`, OUT `runs/round32_phase1/phase1_mac`, exit marker `phase1_mac.exit`.
+  - W=10, active cap 20,687 s.
+  - The census of 341 arrivals runs first, then a barrier, then the rest.
+  - A background watch and the 2 h heartbeat (scheduled task bound to the Round 32 thread) wake the thread.
+- **Next:**
+  1. When it exits, finalize the run and take the snapshot.
+  2. Build the analysis checkout: `t3/round32-analysis` is merged into `cb467126a`'s tree, and the driver is
+     `scripts/round32_phase1.py`.
+  3. Run the Phase 1 driver: gates, statuses, roster.
+  4. Report the Phase 1 results.
+  5. Phase 2 build and review (section 6), only for rules that pass.
+- **Worktrees:** on 24 Nov the owner's clean-up thread removed the finished Round 32 worktrees. The saved smokes are
+  in `runs/round32_phase1/saved_smokes/`.
+- **Open owner decisions:** none for Round 32.
 
 # (earlier header) Handoff (updated 24 Nov 2026 about 11:15 SGT, by the Round 31 close-out thread; Round 31 CLOSED; Round 32 lever chosen)
 
