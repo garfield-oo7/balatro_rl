@@ -54,7 +54,8 @@ ROUTE_RECORDS = ("reset_hash", "round32")
 ONOFF_DROP = ("seconds", "round32", "file")
 TIMING_KEYS = r29.c25.TIMING_KEYS
 COVERAGE_FIELDS = ("decisions", "offer_ids", "shelves", "packs", "reconcile", "hidden", "boundary", "firings",
-                   "fixtures")
+                   "fixtures", "masks", "values")
+PREFIX_SCHEMA = "round32-prefix-v1"
 canonical = r29.canonical
 SHOP_PHASES = ("shop", "pack_opening")
 NAMES = {"BuyCard": rc.BUY, "BuyAndUse": rc.BUY_AND_USE, "RedeemVoucher": rc.REDEEM, "OpenBooster": rc.OPEN,
@@ -413,6 +414,142 @@ def game_failures(key: tuple[int, int], g: dict, capture_dir: Path | None, check
 
 def passed(res: dict) -> bool:
     return not res["archive"] and not any((res.get("coverage") or {}).values())
+
+
+# ------------------------------------------------------------------------------------------------ accepted games
+# A dispatcher OUT (scripts/round32_dispatch.py): `ledger.jsonl` (one row per finished, failed, terminated, late or
+# capped game), `invalid.json` (written when an archive, reference or identity mismatch invalidates the pass), and
+# `manifest.json` (written at every exit). Unchecked outputs stay under `<cell>/staged/`; a game reaches `<cell>/ckpt/`,
+# `<cell>/capture/` and `<cell>/coverage/` only after its archive gate passed, and its ledger row (status "pass") is
+# the immutable acceptance record: the line's sha256, each capture part's file and sha256, and the coverage receipt's
+# file and sha256. Every reader goes through `accepted_games`.
+RUN_READABLE = ("complete", "capped", "incomplete")
+CAPPED = ("deadline", "disk_cap")
+
+
+def ledger_rows(out: Path) -> list[dict]:
+    led = Path(out) / "ledger.jsonl"
+    return [json.loads(x) for x in led.read_text().splitlines() if x.strip()] if led.exists() else []
+
+
+def run_status(out: Path) -> dict:
+    """The run's status: "invalid" (an archive, reference or identity mismatch: `invalid.json` or a failed ledger row),
+    "capped" (closed by the deadline or the disk cap), "complete", or "incomplete" (still running, or closed early
+    without a failure). Only an invalid run is unreadable; a capped run keeps its accepted games (plan 3.1)."""
+    out = Path(out)
+    rows = ledger_rows(out)
+    led = out / "ledger.jsonl"
+    base = {"ledger_sha256": hashlib.sha256(led.read_bytes()).hexdigest() if led.exists() else None}
+    if (out / "invalid.json").exists() or any(r.get("status") == "fail" for r in rows):
+        why = json.loads((out / "invalid.json").read_text()) if (out / "invalid.json").exists() else \
+            next(r for r in rows if r.get("status") == "fail")
+        return {**base, "status": "invalid", "why": why}
+    man = json.loads((out / "manifest.json").read_text()) if (out / "manifest.json").exists() else {}
+    closed = man.get("closed")
+    if closed in CAPPED or any(r.get("status") in ("terminated", "late", "disk_cap") for r in rows):
+        return {**base, "status": "capped", "closed": closed}
+    if man.get("complete"):
+        return {**base, "status": "complete", "closed": closed}
+    return {**base, "status": "incomplete", "closed": closed}
+
+
+def _verify_file(f: Path, sha: str | None, what: str) -> bytes:
+    if not f.exists():
+        raise ValueError(f"{f}: {what} missing")
+    raw = f.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != sha:
+        raise ValueError(f"{f}: {what} is not the bytes its acceptance record binds")
+    return raw
+
+
+def accepted_games(out: Path, cell: str = "block") -> dict[tuple[int, int], dict]:
+    """The games a dispatcher OUT accepted in one cell ("block", "census" and "rest" are production; "off" and "on"
+    identity), each re-verified against its acceptance record: {(copy, deal): {"line", "ledger", "capture_dir",
+    "coverage"}}. Refuses (ValueError) an invalid run, a game accepted twice, and any accepted file that is missing or
+    not the bytes its record binds (the line, each capture part, the coverage receipt and the line hash it names)."""
+    out = Path(out)
+    st = run_status(out)
+    if st["status"] == "invalid":
+        raise ValueError(f"{out}: the pass is invalid ({json.dumps(st['why'])[:300]}); nothing is read")
+    cells = ("block", "census", "rest") if cell in ("block", "census", "rest") else (cell,)
+    sub = "" if cell in ("block", "census", "rest") else cell
+    games: dict[tuple[int, int], dict] = {}
+    for r in ledger_rows(out):
+        if r.get("status") != "pass" or r.get("cell", "block") not in cells:
+            continue
+        key = (int(r["copy"]), int(r["deal"]))
+        if key in games:
+            raise ValueError(f"{out}: game {key} accepted twice")
+        base = out / sub
+        raw = _verify_file(base / "ckpt" / Path(r["file"]).name, r.get("sha256"), "accepted line")
+        line = json.loads(raw)
+        if (int(line["row"]["seed"]), bool((line.get("round32") or {}).get("capture"))) != \
+                (key[1], bool(r.get("capture", cell != "off"))):
+            raise ValueError(f"{out}: game {key}: the accepted line is not this game or capture flag")
+        parts = (line.get("round32") or {}).get("parts") or {}
+        if parts != (r.get("parts") or {}):
+            raise ValueError(f"{out}: game {key}: the line's capture parts are not the acceptance record's")
+        for part, meta in parts.items():
+            _verify_file(base / "capture" / meta["file"], meta["sha256"], f"capture part {part}")
+        cov = None
+        if parts:
+            c = r.get("coverage") or {}
+            cov = json.loads(_verify_file(base / "coverage" / Path(str(c.get("file"))).name, c.get("sha256"),
+                                          "coverage receipt"))
+            if cov.get("record_sha256") != r["sha256"] or set(cov.get("fields") or {}) != set(COVERAGE_FIELDS):
+                raise ValueError(f"{out}: game {key}: the coverage receipt is stale (another line or field set)")
+        games[key] = {"line": line, "ledger": r, "capture_dir": base / "capture", "coverage": cov}
+    return games
+
+
+# ------------------------------------------------------------------------------------------------ the prefix file
+def _pair(s: str) -> tuple[int, int]:
+    a, b = s.split(":")
+    return int(a), int(b)
+
+
+def read_prefix(path) -> dict:
+    """The checked census and accepted prefix (plan 3.1) that `round32_dispatch.py prefix OUT` writes to
+    `OUT/prefix.json` (schema `round32-prefix-v1`), validated, with every game key as a (copy, deal) tuple. Returns
+    {"out", "run", "fields": {field: {"census_complete", "census_missing", "k", "prefix_deals", "combined_gate",
+    "weights", "blocked"}}} for every field of COVERAGE_FIELDS:
+    - `census_complete`: all 341 Ante 8 Boss arrivals are accepted and pass this field's coverage;
+    - `census_missing`: the arrivals that are not (list of keys);
+    - `k`: the accepted complete-deal prefix of the 500 deals in hash order (None with an incomplete census);
+      `prefix_deals` its deals in order;
+    - `combined_gate`: census complete and k > 0 (a zero-length prefix supports the census readout only);
+    - `weights`: {key: weight} (arrivals 1.0, each prefix non-arrival 1000 / k), None with an incomplete census;
+    - `blocked`: {key: design weight (1 arrival, 2 other)} of the accepted games whose coverage failed this field; their
+      exposure is unknown, never zero, and keeps that weight in the coverage bounds.
+    Refuses (ValueError) a file of another schema or a malformed one, and a run whose status is not valid or capped."""
+    import math
+    doc = json.loads(Path(path).read_text())
+    if doc.get("schema") != PREFIX_SCHEMA:
+        raise ValueError(f"{path}: schema {doc.get('schema')!r} is not {PREFIX_SCHEMA}")
+    run = doc.get("run") or {}
+    if run.get("status") not in RUN_READABLE:
+        raise ValueError(f"{path}: run status {run.get('status')!r} (an invalid pass gives no prefix)")
+    fields = doc.get("fields") or {}
+    if set(fields) != set(COVERAGE_FIELDS):
+        raise ValueError(f"{path}: fields {sorted(fields)} are not {list(COVERAGE_FIELDS)}")
+    out = {}
+    for f, x in fields.items():
+        w = x.get("weights")
+        complete, k = bool(x.get("census_complete")), x.get("k")
+        if complete != (w is not None) or complete != (k is not None):
+            raise ValueError(f"{path}: field {f}: census, k and weights disagree")
+        if bool(x.get("combined_gate")) != (complete and k > 0):
+            raise ValueError(f"{path}: field {f}: combined_gate is not 'census complete and k > 0'")
+        weights = None if w is None else {_pair(s): float(v) for s, v in w.items()}
+        if weights is not None and not all(math.isfinite(v) and v > 0 for v in weights.values()):
+            raise ValueError(f"{path}: field {f}: a weight is not finite and positive")
+        blocked = {_pair(s): float(v) for s, v in (x.get("blocked") or {}).items()}
+        if not all(v in (1.0, 2.0) for v in blocked.values()):
+            raise ValueError(f"{path}: field {f}: a blocked design weight is not 1 or 2")
+        out[f] = {"census_complete": complete, "census_missing": [tuple(m) for m in x.get("census_missing") or []],
+                  "k": k, "prefix_deals": [int(d) for d in x.get("prefix_deals") or []],
+                  "combined_gate": bool(x.get("combined_gate")), "weights": weights, "blocked": blocked}
+    return {"out": doc.get("out"), "run": run, "fields": out}
 
 
 def main(argv=None) -> int:

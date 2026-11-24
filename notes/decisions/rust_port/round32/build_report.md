@@ -226,3 +226,50 @@ should confirm or reject each.
     evaluation, read from `q_fired`) changes between runs, so its sha256 does too. The on/off comparator compares the
     lines, not the parts, so identity is not affected. If the reviewer wants reproducible parts, the capture can drop
     `seconds` from the firing records.
+
+## Fix A (code review r1: capture, checker, dispatch)
+
+Branch `t3/round32-fix-a` from `t3/round32-build` at `eabbfa947`. Brief: `fix_brief_A.md` on `round32`. Review:
+`advisor/round32_code_review_sol_r1.md`. Fix B owns `scripts/round32_rules.py`; this branch does not edit it.
+
+### Contract for fix B (fixed first, so the rule module can read it)
+
+**Coverage fields** (`round32_check.COVERAGE_FIELDS`): `decisions`, `offer_ids`, `shelves`, `packs`, `reconcile`,
+`hidden`, `boundary`, `firings`, `fixtures`, plus two new ones: `masks` (type, entity and card masks, targeting facts
+and the base, wrapper and network masks of every row, checked against the table and the resolved actions) and `values`
+(cash, slots, held counts, interest inputs and the next-blind ordinal and cell, checked against the reassembled state
+and the archived blind progression). A failing field is blocked for that game; the game keeps its design weight.
+
+**The prefix file** `OUT/prefix.json` (written by `round32_dispatch.py prefix OUT`; schema `round32-prefix-v1`), read
+with `round32_check.read_prefix(path)`, which validates it and returns game keys as `(copy, deal)` tuples:
+
+```
+{"schema": "round32-prefix-v1", "out": "<OUT>",
+ "run": {"status": "complete" | "capped" | "incomplete", "closed": ..., "ledger_sha256": ...},
+ "fields": {"<field>": {"census_complete": bool,
+                        "census_missing": [[copy, deal], ...],      # arrivals not accepted or failing the field
+                        "k": int | null,                            # complete-deal prefix of the 500 deals
+                        "prefix_deals": [deal, ...],                # those deals in hash order
+                        "combined_gate": bool,                      # census complete and k > 0
+                        "weights": {"copy:deal": w} | null,         # arrivals 1, prefix non-arrivals 1000 / k
+                        "blocked": {"copy:deal": 1 | 2}}}}          # accepted games failing the field, design weight
+```
+
+An invalid run (an archive, reference or identity mismatch) writes no prefix file, and `read_prefix` refuses one whose
+status is not readable. A capped run keeps its accepted census and prefix.
+
+**Accepted games.** Every reader of a dispatcher OUT goes through `round32_check.accepted_games(out, cell)`, which
+refuses an invalid run and re-verifies each game's line, capture parts and coverage receipt against its ledger row
+(the acceptance record). It returns `{(copy, deal): {"line", "ledger", "capture_dir", "coverage"}}`; pass `line` and
+`capture_dir` to `round32_rules.load_game`.
+
+**Mask fields on decision rows** (added; the old keys stay with their old meaning for the rule module):
+- `masks`: `{"base": bits, "wrapper": bits, "network": bits | "not_applicable"}`. `base` is the engine base mask read
+  at that state (`CompatGymEnv.action_masks`, the table prefix: every table entry is engine-legal), `wrapper` is
+  `RunWrapper.action_masks` (idle and forced-card masking), `network` is the policy mask `m` at kind (a) and
+  `"not_applicable"` at kinds (b) and (c). `base_mask`, `wrapper_mask` and `net_mask` (None at kinds b and c) stay.
+- `scripted_exclusions`: None, or at a row that starts or continues an RR78 firing `{"rule": "RR78", "firing", "k",
+  "outcome", "next", "inel": {class: count}}` (R's ineligible classes at evaluation k, and RR78's next decision: a
+  reroll, a trade or `stop:<reason>`).
+- `next_blind` (ordinal 1-24 of the next blind played) and `next_cell` (`A<ante>_<Small|Big|Boss>`), checked by the
+  `values` coverage field against the archived blinds stream.
