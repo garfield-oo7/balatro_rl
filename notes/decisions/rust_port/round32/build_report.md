@@ -452,7 +452,7 @@ later commit touches those files. Both runs used the shared host ledger.
 - Next-blind join over the archive: every one of the 1,655 sample games ends on a blind (1,550 lost, 105 beaten, the
   105 wins; no dead end), so every shop or pack row has a later blind to join and the `values` field cannot fail on a
   game that ends in a shop.
-- At `1026c82c3` plus this report: `test_round32`, `test_round32_dispatch`, `test_round32_rules`, `test_ao_rule`: 179 passed (58 s).
+- At `c14da5d49` (the last code change): `test_round32`, `test_round32_dispatch`, `test_round32_rules`, `test_ao_rule`: 181 passed, 0 failed (56 s).
 
 ### Open points (Fix A)
 
