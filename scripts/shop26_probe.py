@@ -148,6 +148,129 @@ def summarise(rows: list[dict]) -> dict:
     return out
 
 
+# ------------------------------------------------------------------------------------------------ beside the gate
+# Prereg 5.1 "Printed beside, never gating" and section 6 "the alternate-sale rebuilds"; plan 3.6 and section 4
+# readouts 1-2. A probe state is one shop decision with a copier on offer:
+#   {"source", "name", "lineage", "deal", "copier", "copier_sid", "group", "d", "rebuild",
+#    "want": saved identity ({"obs_sha", "mask_true", "table"} or the exit row's {"obs_sha", "mask_sha", "table_sha"}),
+#    "alt_sales": the saved legal SellJoker rows (None: an exit, read from the rebuilt table),
+#    "k_sale": K's sale row or None, "meta": what is printed with it}
+
+
+def firing_state(row: dict, labs: list[dict], source: str) -> dict:
+    """The probe state of a K firing: its first label's saved decision (the exit state before K's first step)."""
+    lab0 = labs[0]
+    return {"source": source, "name": f"{row['file']}#{row['label_index']}", "lineage": row["lineage"],
+            "deal": int(row["deal"]), "copier": row["copier"], "copier_sid": int(lab0["copier_sid"]),
+            "group": group_of(row), "d": lab0["d"], "rebuild": lab0["rebuild"],
+            "want": {"obs_sha": lab0["obs_sha"], "mask_true": lab0["mask_true"], "table": lab0["table"]},
+            "alt_sales": lab0["alt_sales"], "k_sale": lab0["row"] if lab0["kind"] == "sale" else None, "meta": {}}
+
+
+def _reproduces(rb, want: dict) -> dict[str, bool]:
+    import shop26_stage_b as s26
+    mask, table = rb.mask(), s26.table_rows(rb.table())
+    out = {"obs": s26.obs_sha(rb.obs) == want["obs_sha"]}
+    if "mask_true" in want:
+        out.update(mask=np.flatnonzero(mask).tolist() == list(want["mask_true"]),
+                   table=json.dumps(table) == json.dumps(want["table"]))
+    else:                                             # an exit saved as hashes only (`shop26_stage_b.at_exit`)
+        out.update(mask=s26._sha(mask.tobytes()) == want["mask_sha"], table=s26._sha(table) == want["table_sha"])  # noqa: SLF001
+    return out
+
+
+def copier_buy_row(rb, copier_sid: int) -> tuple[int | None, str]:
+    """The rebuilt state's BuyCard row of the copier (its shop slot by sort id) when it exists and is legal, else
+    (None, reason)."""
+    import copier_trade_rule as kr
+    import rust_shop_state as rs3
+    d = rs3.snapshot_of(rb.rw.cache).d
+    if d.get("phase") != "shop":
+        return None, "left_shop"
+    sids = [int(c["sort_id"]) for c in d["areas"]["shop_jokers"]]
+    if copier_sid not in sids:
+        return None, "copier_gone"
+    k = sids.index(copier_sid)
+    rows = [i for i, fa in enumerate(rb.table()) if int(fa.action_type) == kr.BUY and fa.entity_target is not None
+            and int(fa.entity_target) == k]
+    if not rows:
+        return None, "no_buy_row"
+    return (rows[0], "") if rb.mask()[rows[0]] else (None, "buy_row_illegal")
+
+
+def rebuild_sales(flags: dict, st: dict) -> dict:
+    """Section 6's alternate-sale rebuilds for one probe state: every rebuild (`shop26_stage_b.Rebuilt`) must reproduce
+    the saved decision (else SystemExit), the saved alternate sales must be exactly the legal SellJoker rows of the
+    saved table and mask, and each sale is stepped as a scripted step on its own fresh rebuild. A sale after which the
+    copier's BuyCard row is missing or illegal is kept with its reason. Returns the pre-sale observation and mask, the
+    direct BuyCard row, and per sale the post-sale observation, mask and BuyCard row."""
+    import copier_trade_rule as kr
+    import shop26_stage_b as s26
+    where = f"{st['source']} {st['name']}"
+
+    def fresh():
+        rb = s26.Rebuilt(flags, st["d"], st["rebuild"])
+        same = _reproduces(rb, st["want"])
+        if not all(same.values()):
+            raise SystemExit(f"saved-state check: {where} rebuild does not reproduce its saved state {same}")
+        return rb
+
+    rb = fresh()
+    table, mask = s26.table_rows(rb.table()), rb.mask()
+    legal = [k for k, t in enumerate(table) if mask[k] and t[0] == kr.SELL_JOKER]
+    alt = legal if st["alt_sales"] is None else [int(k) for k in st["alt_sales"]]
+    if alt != legal:
+        raise SystemExit(f"saved-state check: {where} alternate sales {alt} are not the legal SellJoker rows {legal}")
+    held = [c["center"] for c in st["d"]["areas"]["jokers"]]
+    direct_row, direct_reason = copier_buy_row(rb, st["copier_sid"])
+    out = {"obs": rb.obs, "mask": mask, "direct_row": direct_row, "direct_reason": direct_reason, "sales": []}
+    for s in alt:
+        rb = fresh()
+        rb.step(s, scripted=True)
+        row, reason = copier_buy_row(rb, st["copier_sid"])
+        out["sales"].append({"row": s, "sold": held[table[s][1]], "obs": rb.obs, "mask": rb.mask(), "buy_row": row,
+                             "reason": reason})
+    return out
+
+
+def alt_sale_check(flags: dict, states: list[dict]) -> tuple[dict, list[dict]]:
+    """`rebuild_sales` on every state: the counts (sales whose copier BuyCard row is not reached, by reason) and the
+    rebuilt states the all-sale probe reads."""
+    import collections
+    rebuilt = [rebuild_sales(flags, st) for st in states]
+    why = collections.Counter(s["reason"] for r in rebuilt for s in r["sales"] if s["reason"])
+    n = sum(len(r["sales"]) for r in rebuilt)
+    return ({"states": len(states), "alt_rebuilds": n, "reach_buy": n - sum(why.values()),
+             "not_reached": dict(sorted(why.items())), "ok": True}, rebuilt)
+
+
+def masked_probs(policy, obs: dict, mask: np.ndarray) -> np.ndarray:
+    """P(row | obs, mask) under `policy`, normalised in float64 over the legal rows (F4b's `dist`)."""
+    import torch as th
+    o, _ = policy.obs_to_tensor(obs)
+    with th.no_grad():
+        lg = policy.get_distribution(o, action_masks=mask[None]).distribution.logits[0].double()
+    p = th.exp(lg - th.logsumexp(lg, 0)).numpy()
+    p[~mask[:len(p)]] = 0.0
+    return p
+
+
+def acquire(policy, st: dict, rb: dict) -> dict:
+    """F4b's one-decision P(acquire) at a probe state: P(direct buy of the copier) + the sum over the legal sales of
+    P(that sale) x P(buy the copier after it). `k_term` is K's own sale's term (None without a K sale)."""
+    p0 = masked_probs(policy, rb["obs"], rb["mask"])
+    p_direct = float(p0[rb["direct_row"]]) if rb["direct_row"] is not None else 0.0
+    sales = []
+    for s in rb["sales"]:
+        p_buy = float(masked_probs(policy, s["obs"], s["mask"])[s["buy_row"]]) if s["buy_row"] is not None else 0.0
+        sales.append({"row": s["row"], "sold": s["sold"], "p_sale": float(p0[s["row"]]), "p_buy": p_buy,
+                      "reason": s["reason"]})
+    p_sales = float(sum(x["p_sale"] * x["p_buy"] for x in sales))
+    k = [x["p_sale"] * x["p_buy"] for x in sales if x["row"] == st["k_sale"]]
+    return {"p_direct": p_direct, "direct_reason": rb["direct_reason"], "p_sales": p_sales,
+            "p_acquire": p_direct + p_sales, "k_term": k[0] if k else None, "sales": sales}
+
+
 def readout(model_zip, lineage: str, out_root, listing_path: Path = bank.LISTING) -> dict:
     """Bind, check the saved states, then probe: the per-copy readout of one checkpoint."""
     from sb3_contrib import MaskablePPO

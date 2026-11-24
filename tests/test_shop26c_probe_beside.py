@@ -1,0 +1,120 @@
+"""shop26 Stage C probe, the readouts printed beside the (took)/(stayed) gate (stageC_prereg.md 4.1, 5.1 "Printed
+beside, never gating", section 6 "the alternate-sale rebuilds"; plan 3.6 and section 4 readouts 1-2): the extended
+saved-state check, the all-sale P(acquire), the AO1-excluded probe states, the probe-block exits where K did not trade,
+and the weak-board fixtures. Fixtures: tests/fixtures/shop26c (see make_probe_fixtures.py there)."""
+from __future__ import annotations
+
+import copy
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import shop26_bank as bank  # noqa: E402
+import shop26_probe as pr  # noqa: E402
+
+FIX = ROOT / "tests/fixtures/shop26c"
+OUT = FIX / "out"
+FLAGS = json.loads((FIX / "flags.json").read_text())
+
+
+def _row(split: str, deal: int) -> dict:
+    return next(r for r in bank.manifests()[split] if r["deal"] == deal and r["lineage"] == "s1")
+
+
+def _firings() -> list:
+    return [(r, bank.firing_labels(r, OUT, "probe", keep_state=True)) for r in (_row("probe", 925554), _row("probe", 925551))]
+
+
+def _states() -> list[dict]:
+    return [pr.firing_state(r, labs, "probe") for r, labs in _firings()]
+
+
+def _tiny_policy(obs: dict):
+    import gymnasium as gym
+    from sb3_contrib import MaskablePPO
+
+    class Env(gym.Env):
+        observation_space = gym.spaces.Dict({k: gym.spaces.Box(-np.inf, np.inf, np.asarray(v).shape, np.float32)
+                                             for k, v in obs.items()})
+        action_space = gym.spaces.Discrete(bank.MASK_LEN)
+
+        def reset(self, seed=None, options=None):
+            return obs, {}
+
+        def step(self, a):
+            return obs, 0.0, True, False, {}
+
+    m = MaskablePPO("MultiInputPolicy", Env(), n_steps=8, batch_size=8, seed=0, device="cpu", policy_kwargs={"net_arch": [8]})
+    m.policy.set_training_mode(False)
+    return m.policy
+
+
+def _p(policy, obs, mask) -> np.ndarray:
+    """P(row | obs, mask) one state at a time, independently of `masked_probs`."""
+    import torch as th
+    o = {k: th.as_tensor(np.asarray(v)[None]) for k, v in obs.items()}
+    with th.no_grad():
+        z = policy.get_distribution(o).distribution.logits[0].double().numpy()
+    q = np.where(mask, np.exp(z - z[mask].max()), 0.0)
+    return q / q.sum()
+
+
+# ------------------------------------------------------------------------------------------------ saved-state check
+def test_alternate_sale_rebuilds_pass_on_saved_states():
+    states = _states()
+    summary, rebuilt = pr.alt_sale_check(FLAGS, states)
+    n_alt = [len(st["alt_sales"]) for st in states]
+    assert (summary["states"], summary["alt_rebuilds"], summary["ok"]) == (2, sum(n_alt), True)
+    assert summary["reach_buy"] + sum(summary["not_reached"].values()) == sum(n_alt)
+    sale = rebuilt[0]                                         # 925554: a full board, K sold row 4 and bought Blueprint
+    assert sale["direct_row"] is None and sale["direct_reason"] == "no_buy_row"
+    assert [s["row"] for s in sale["sales"]] == [2, 3, 4, 5, 6] and all(s["buy_row"] is not None for s in sale["sales"])
+    _, buy = _firings()[0][1]
+    k = next(s for s in sale["sales"] if s["row"] == states[0]["k_sale"])
+    import shop26_stage_b as s26
+    assert s26.obs_sha(k["obs"]) == buy["obs_sha"] and k["buy_row"] == buy["row"]   # K's sale reaches the saved buy
+    direct = rebuilt[1]                                       # 925551: a direct buy, the copier's row legal now
+    assert direct["direct_row"] == _firings()[1][1][0]["row"]
+
+
+@pytest.mark.parametrize("what", ["extra_row", "dropped_row", "other_row", "state"])
+def test_alternate_sale_rebuilds_fail_on_a_tampered_state(what):
+    st = copy.deepcopy(_states()[0])
+    if what == "extra_row":                                   # Reroll listed as a sale
+        st["alt_sales"] = [0] + st["alt_sales"]
+    elif what == "dropped_row":                               # K's own sale left out
+        st["alt_sales"] = [k for k in st["alt_sales"] if k != st["k_sale"]]
+    elif what == "other_row":                                 # a sale moved to a row of another kind
+        st["alt_sales"] = st["alt_sales"][:-1] + [st["alt_sales"][-1] + 1]
+    else:                                                     # the saved pre-sale state is not what the rebuild gives
+        st["want"] = {**st["want"], "obs_sha": "0" * 64}
+    with pytest.raises(SystemExit, match="saved-state check: probe .*" +
+                       ("does not reproduce" if what == "state" else "alternate sales")):
+        pr.alt_sale_check(FLAGS, [st])
+
+
+# ------------------------------------------------------------------------------------------------ all-sale P(acquire)
+def test_all_sale_acquire_is_the_f4b_sum_and_holds_k_path():
+    firings = _firings()
+    states = _states()
+    _, rebuilt = pr.alt_sale_check(FLAGS, states)
+    policy = _tiny_policy(firings[0][1][0]["obs"])
+    paths = pr.path_probabilities(policy, firings)
+    for st, rb, path in zip(states, rebuilt, paths):
+        a = pr.acquire(policy, st, rb)
+        p0 = _p(policy, rb["obs"], rb["mask"])
+        want_direct = p0[rb["direct_row"]] if rb["direct_row"] is not None else 0.0
+        want_sales = sum(p0[s["row"]] * (_p(policy, s["obs"], s["mask"])[s["buy_row"]] if s["buy_row"] is not None else 0)
+                         for s in rb["sales"])
+        assert np.isclose(a["p_direct"], want_direct, rtol=1e-6) and np.isclose(a["p_sales"], want_sales, rtol=1e-6)
+        assert np.isclose(a["p_acquire"], want_direct + want_sales, rtol=1e-6)
+        if st["k_sale"] is not None:                          # K's term = the gate's path probability on saved obs
+            assert np.isclose(a["k_term"], path["p"], rtol=1e-4)
+        else:                                                 # a direct path: the direct term is the path
+            assert a["k_term"] is None and np.isclose(a["p_direct"], path["p"], rtol=1e-4)
+        assert a["p_acquire"] >= path["p"] * (1 - 1e-4)
