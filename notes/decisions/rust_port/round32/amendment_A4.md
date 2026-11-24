@@ -1,6 +1,6 @@
-# Round 32 amendment A4 v2 DRAFT (25 Nov 2026): arms, P32, allocation details and statuses
+# Round 32 amendment A4 v3 DRAFT (25 Nov 2026): arms, P32, allocation details and statuses
 
-**Status.** Draft for council round 2 (Sol + Opus), in the same rounds as A3, at most 3. Each seat answers per item:
+**Status.** Draft for council round 3 (the last) (Sol + Opus), in the same rounds as A3, at most 3. Each seat answers per item:
 AGREE, or a verbatim replacement text. After round 3 the more conservative text is applied and logged. A4 gates
 Phase 2 build stage 2 (V, P32 and S32, targets and AUC, the allocator's stratum details, timing and D), not stage 1.
 
@@ -11,6 +11,8 @@ plan, A1 v2, A2 v4 and A3 stands.
 **History.** v1 (commit 9a2e04178) was the coordinator's draft. Round 1 (`advisor/round32_A3A4_sol_r1.md`,
 `advisor/round32_A3A4_opus_r1.md`): both seats AGREE on items 2-5 and DISAGREE on items 1 and 6-10. v2 uses seat text
 only, with each item's source named, as in A3 v2.
+
+**v3** (round 2): Opus AGREE on every item; Sol DISAGREE on item 10 only. v3 takes Sol r2's item 10 verbatim (a readout that enters no gate). Items 1-9 are agreed by both seats and unchanged.
 
 ## 1. Treatment refusal outside RR78 (G4; plan 6.2 first bullet)
 
@@ -134,8 +136,7 @@ because A3 v2 item 5 takes Opus's reading (no paid-reroll count; Opus r1 item 9)
 
 ## 10. Section 7 readouts
 
-*Source:* Sol r1 item 10 verbatim. It covers Opus r1 item 10's point (no non-winner clears at the Ante 8 Boss: Sol's
-definition excludes winning copy-deals) and adds the grouped deal resample.
+*Source:* Sol r2 item 10 verbatim (round 2: Opus AGREE on v2; Sol added bounds for unscored units and zero-allocation frames, and fixed the bootstrap deal list). A readout; it enters no gate.
 
 > A bank B E of exactly zero does not match a passing bank A sign. Apply section 6.5's direction bounds when coverage
 > can change the sign.
@@ -144,14 +145,16 @@ definition excludes winning copy-deals) and adds the grouped deal resample.
 > archived copy-deal did not win. Estimate each cell's harm as the sum of each such unit's design weight divided by
 > inclusion probability times the positive part of minus its paired change. Use the bank A paired changes and the same
 > cell conversion as E. Multiply the sum across cells by 100/3,000 and show it as the subtraction from E minus W.
-> Report coverage. Where a paired change is incomplete, also show the harm bounds from the prescribed missing-pair
-> weights. This readout enters no gate.
+> Report coverage and harm bounds. For each allocated non-winner clear unit, bound its bank A paired change using
+> every missing pair at its prescribed weight, including units with no scored pairs. Apply the harm function to the
+> two endpoints in reverse order. Include the non-winner portion of each zero-allocation clear frame at its full
+> Phase 1 design weight with harm per unit in [0, 1]. Apply the same cell conversion and scaling to the bounds.
+> This readout enters no gate.
 >
-> For Phase 2 intervals, draw deals with replacement from the distinct deals represented by the allocated frames and
-> relevant winner ledgers, keeping the number of deals in each draw equal to that set's size. In each replicate give
-> every copy and every repeated observation of the same deal the same multiplicity across all strata, frames, banks,
-> and ledgers. Keep the original inclusion weights, allocated stratum denominators for E, pooled multiplicities,
-> validated cells, and zero-allocation mass fixed. For AUC apply the multiplicities to the weighted clear-loss pairs and
-> recompute their total weight. Mark an AUC replicate with no eligible comparison undefined and report how many such
-> replicates occurred. Use 2,000 draws, seed 32, and the 2.5th and 97.5th percentiles for the readouts. The intervals
-> enter no gate.
+> For Phase 2 intervals, draw deals with replacement from the union of distinct deals in the allocated units and
+> relevant winner ledgers. Draw as many deals per replicate as there are distinct deals in that union. Give every
+> copy and repeated observation of a deal the same multiplicity across strata, frames, banks, and ledgers. Keep
+> the original inclusion weights, allocated stratum denominators for E, pooled frame membership counts, validated
+> cells, and zero-allocation mass fixed. For AUC apply the multiplicity of each observation to its weight and
+> recompute the total pair weight. Mark an AUC replicate with no eligible comparison undefined and report the
+> count. Use 2,000 draws, seed 32, and the 2.5th and 97.5th percentiles for the readouts. The intervals enter no gate.

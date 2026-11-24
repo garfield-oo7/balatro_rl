@@ -1,6 +1,6 @@
-# Round 32 amendment A3 v2 DRAFT (25 Nov 2026): reconstruction and the replay gate
+# Round 32 amendment A3 v3 DRAFT (25 Nov 2026): reconstruction and the replay gate
 
-**Status.** Draft for council round 2 (Sol + Opus), at most 3 rounds. Each seat answers per item: AGREE, or a
+**Status.** Draft for council round 3 (the last) (Sol + Opus), at most 3 rounds. Each seat answers per item: AGREE, or a
 verbatim replacement text. After round 3 the more conservative text is applied and logged. Nothing in Phase 2 build
 stage 1 that depends on these items is briefed before A3 freezes.
 
@@ -16,6 +16,8 @@ already covers the other's point, it is used verbatim. Where each seat adds a po
 joined sentence by sentence, with the joins named. Where they conflict, the more conservative text is taken and the
 conflict is named.
 
+**v3** (round 2: `advisor/round32_A3A4_sol_r2.md`, `advisor/round32_A3A4_opus_r2.md`). Sol DISAGREE on items 3 and 4, AGREE on the rest; Opus DISAGREE on items 1 and 5, AGREE on the rest. v3 takes each replacing seat's round 2 text verbatim for items 1, 3, 4 and 5 (each was agreed by the other seat in its v2 form, and each replacement only narrows or clarifies it). Items 2, 6 and the disclosure are agreed by both seats and unchanged.
+
 **Pre-declared before the gate runs.** These readings are frozen before the adapter is run on any of the 49 Check 2
 evaluations from a reconstructed state. If either check misses, plan 6.2's branch applies ("control lacks RR78"); no
 reading in A3 or in the map is revised after the gate has run.
@@ -24,32 +26,34 @@ The texts below replace or extend the named plan clauses. Everything else in the
 
 ## 1. Game-level parameters (G1; plan 6.1, "private simulator fields are rebuilt from public state ...")
 
-*Source:* Sol r1 item 1 verbatim, with two edits for consistency with items 5 and 6 (the words "the visit facts in
-item 5," are removed because item 5 now takes Opus's reading; `current_round.most_played_poker_hand` is added to the
-check list under item 6's rule), then Opus r1 item 1's development firewall, verbatim (its last four sentences, from
-"Each formula cites").
+*Source:* Opus r2 item 1 verbatim (round 2: Sol AGREE on v2 item 1; Opus replaced it to restore the visit facts, name where `most_played_poker_hand` is checked, and bar a second freeze after any checker or replay run).
 
 > The reconstruction map lists the exact reconstruction formula for each game-level parameter used by the
 > continuation or by R. It uses the allowlisted public part and fixed defaults. The check list includes
 > `game.hand_size`, `joker_slots`, `consumable_slots`, `bankrupt_at`, `interest_amount`, `probabilities_normal`,
 > `round`, `hands_played`, `first_shop_buffoon`, `current_round.voucher`, `current_round.reroll_cost_increase`,
-> `current_round.most_played_poker_hand` where item 6 requires it, and the private `round_resets` fields, including
-> hands, discards, blind ante, base reroll cost and temporary overrides. Freeze the exact path list with the map.
-> Declared approximations and analysis draws stay subject to their own rules.
+> `current_round.most_played_poker_hand` at an anchor where item 6 derives it (the shop immediately after a Boss), and
+> the private `round_resets` fields, including hands, discards, blind ante, base reroll cost and temporary overrides.
+> Freeze the exact path list with the map. Declared approximations and analysis draws stay subject to their own rules.
 >
 > Before dispatch, a separate checker applies the same map to every allocated anchor and all 49 Check 2 states. It
-> compares the exact fields to the captured snapshot and checks the required source fields for completeness. A
-> missing input, missing checker result, or unequal exact field makes the state unscorable with reason
-> "reconstruction gap". Keep the allocated weight in the missing-data bounds. Only the dispatcher receives the verdict
-> and reason. The scoring worker reconstructs the state from the public artifact, declared descriptor and analysis
-> draw. No hidden value, failed-field direction or magnitude, or repair enters the worker. Test scorer invariance
-> against changes to the hidden partition with the dispatched input held fixed. Test separately that changing an
-> exact field in the hidden partition produces a rejection in the checker.
+> compares the exact fields to the captured snapshot and checks the required source fields and the descriptor's visit
+> facts (item 5) for completeness. A missing input, missing checker result, or unequal exact field makes the state
+> unscorable with reason "reconstruction gap". Keep the allocated weight in the missing-data bounds. Only the
+> dispatcher receives the verdict and reason. The scoring worker reconstructs the state from the public artifact,
+> declared descriptor and analysis draw. No hidden value, failed-field direction or magnitude, or repair enters the
+> worker. Test scorer invariance against changes to the hidden partition with the dispatched input held fixed. Test
+> separately that changing an exact field in the hidden partition produces a rejection in the checker.
 >
 > Each formula cites the engine rule it follows (file and line) and holds no per-state value. Before the map is frozen
 > (item 6), no rebuild is compared with any Phase 1 hidden part beyond what the facts note already disclosed (pooled
 > field-level counts, and the smoke game's probes listed in the disclosure). Formulas are developed on the Round 24
 > development states only. The checker first runs on a Check 2 state or a selected unit's anchor after the freeze.
+> Before the freeze, the tests in this item run only on the Round 24 development states or on synthetic states. What
+> item 6 and item 3 freeze (the map, its implementing revision, the checker inputs and the comparison rules) is frozen
+> once. None of it is revised after the checker or either replay check has run on any Phase 1 state. A gap the checker
+> finds makes the affected states unscorable and is not repaired. Stage 2 code that changes none of these frozen
+> objects may still be added.
 
 ## 2. Private consumable history (G2; plan 6.1, "... depends on an unreconstructable flag or private history is unscorable")
 
@@ -69,12 +73,11 @@ later Fool uses.
 
 ## 3. Check 2's comparison and unscorable evaluations (G3; plan 6.2 "Replay gate", Check 2)
 
-*Source:* Sol r1 item 3 verbatim. It covers Opus r1 item 3's point (bank A, draw 0, no rerun) and adds the trade legs,
-the meaning of "chosen pair", and retention of the first verdict.
+*Source:* Sol r2 item 3 verbatim (round 2: Opus AGREE on v2; Sol made the first verdict binding even when incomplete, and restated Check 1's initial-hash comparison).
 
 > Check 2 requires one result for each of the 49 evaluations in the frozen 20 firings. Reconstruct each evaluation at
 > its own decision row with the map and the fixed analysis draw `round32-p2-A:0`, with the same suffixes as scoring.
-> Use the original deal and visit only for the adapter's R estimator in the checker. Use the recorded reroll count.
+> Use the original deal and visit only for the adapter's R estimator in Check 2. Use the recorded reroll count.
 > The archived evaluation and next action are comparison data.
 >
 > Compare the outcome, the full set of eligible pair identities and the chosen pair. Compare the next resolved action
@@ -83,38 +86,31 @@ the meaning of "chosen pair", and retention of the first verdict.
 > pair does not count as a choice. Report pair statistics as diagnostics outside the comparison.
 >
 > A missing, duplicate, ambiguous or unscorable evaluation, an unavailable required comparison, or any mismatch
-> prevents the gate from passing. Run and account for both checks against the full frozen list. Report failures and
-> incomplete comparisons separately and apply the same section 6.2 failure branch to either. Check 1 still runs on the
-> full fixture with the original deal and visit and checks every required action and post-step hash. Freeze the map,
-> checker inputs and comparison rules before running the gate. Retain the first complete verdict.
+> prevents the gate from passing. Run and account for both checks against the full frozen list. Check 1 runs on the
+> full fixture with the original deal and visit. Compare its initial hash, its full ordered sequence of resolved
+> helper actions, and each post-step hash. Freeze the map, checker inputs and comparison rules before running the
+> gate. Report failures and incomplete comparisons separately. The first gate verdict is binding, including an
+> incomplete verdict. Apply the same section 6.2 failure branch to either failure or incompleteness.
 
 ## 4. The per-round targets (G7; plan 6.1, "drawn from the analysis seed (suffix `:targets`)")
 
-*Source:* Opus r1 item 4 verbatim, then Sol r1 item 4's last two sentences verbatim ("Record the exact algorithm in
-the map." and "An unavailable held target fails reconstruction."). **Conflict:** for Ancient Joker, Sol uses the
-fresh Red Deck `ancient_card` as the prior suit and applies the engine's exclusion; Opus draws uniformly over the four
-suits as a declared approximation. Both are approximations of a hidden prior suit; Opus's is taken because it states
-the approximation instead of substituting a fixed wrong prior. Seats may contest this in round 2.
+*Source:* Sol r2 item 4 verbatim (round 2: Opus AGREE on v2, with a note on the word "separate"; Sol's text keeps the uniform Ancient Joker draw and states independent draws with replacement, as the engine does).
 
-> Where a per-round target's joker is not held, the target is drawn once per draw, before either arm acts, and is the
-> same in both arms. The generator is seeded by the draw's analysis seed string plus `:targets` and is listed in the
-> map (item 6). The distributions follow the engine's round-reset rules (`jd:round.rs:228-320`). The Idol's suit and
-> rank, Mail-In Rebate's rank and Castle's suit each come from a separate non-Stone playing card of the reconstructed
-> pool, chosen uniformly, with cards in canonical `sort_id` order (item 6). If the pool has no non-Stone card, the
-> engine's fallbacks apply: Ace of Spades, Ace and Spades. Ancient Joker's suit is uniform over the four suits. This
-> is a declared approximation, because the engine excludes the current suit, which is hidden. The draws are made in
-> this order: Idol, Mail-In Rebate, Ancient Joker, Castle. Record the exact algorithm in the map. An unavailable held
-> target fails reconstruction.
+> Preserve each target's public value while its joker is held. An unavailable held target fails reconstruction.
+> For each target whose joker is absent, draw the target once per draw before either arm acts. Both arms receive the
+> same target. Seed a separate target generator with the draw's analysis seed string plus `:targets`. Freeze the
+> exact algorithm in the map under item 6.
+>
+> For The Idol's suit and rank, Mail-In Rebate's rank and Castle's suit, sample a card uniformly from the full
+> reconstructed non-Stone playing-card pool in canonical `sort_id` order. Sample independently with replacement
+> across these targets. For an empty pool, use the engine's fallbacks of Ace of Spades for The Idol, Ace for
+> Mail-In Rebate, and Spades for Castle. Draw Ancient Joker's suit uniformly from the four suits as a declared
+> approximation to the engine's reset, which excludes its hidden prior suit. Process the absent targets in this order:
+> Idol, Mail-In Rebate, Ancient Joker, Castle.
 
 ## 5. State shapes and the visit facts (G8, G9; plan 6.1 "Build gate")
 
-*Source:* Sol r1 item 5's first paragraph verbatim; then Sol r1 item 5's second paragraph, first two sentences,
-verbatim (the firing key stays in the dispatcher, because the raw key is `copy:deal:visit:step`,
-`round32_capture.py:673`); then Opus r1 item 5's reroll-increase sentences verbatim. **Conflict:** Sol derives the
-increase from the visit's earlier paid-reroll count; Opus drops that count (a visit record, not public state, and
-not among plan 6.2's descriptor inputs) and lets the checker mark the non-derivable states unscorable. Sol r1 itself
-names Opus's reading as the more conservative one ("would refuse all free-reroll anchors whose increase cannot be
-derived from the artifact alone"), so it is taken. A4 item 9 follows.
+*Source:* Opus r2 item 5 verbatim (round 2: Sol AGREE on v2; Opus scoped "only" to the facts the firing-key join yields, for consistency with A4 item 9).
 
 > Build and test reconstruction for the shop anchor shape used by the frozen roster and replay gate. Before scoring,
 > verify the shape of every roster frame anchor without changing any frame, allocation or gate member. A pack opened
@@ -122,8 +118,9 @@ derived from the artifact alone"), so it is taken. A4 item 9 follows.
 > checks both refusals. Packs that open after an arm begins are live engine states. Preserve every unsupported
 > anchor's allocated weight and count an unsupported replay evaluation as an incomplete check under item 3.
 >
-> Join the archived firing key inside the dispatcher or replay checker. Pass the worker only the visit ordinal and,
-> when applicable, the recorded RR78 reroll count and next resolved decision.
+> Join the archived firing key inside the dispatcher or replay checker. Of the facts that join yields, pass the worker
+> only the visit ordinal and, when applicable, the recorded RR78 reroll count and next resolved decision; A4 item 9
+> lists the full descriptor. These visit facts are subject to item 1's completeness check.
 >
 > The reroll-cost increase is the public reroll price minus `round_resets.reroll_cost` when no free reroll shows, and
 > 0 when a free reroll shows (exact at visit entry: `jd:flow.rs:86-100`, `jd:shop.rs:208-212`). Item 1's checker
