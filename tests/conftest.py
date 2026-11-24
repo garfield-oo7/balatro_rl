@@ -25,3 +25,14 @@ def pytest_runtest_makereport(item, call):
     rep.outcome = "failed"
     reason = rep.longrepr[2] if isinstance(rep.longrepr, tuple) and len(rep.longrepr) == 3 else rep.longrepr
     rep.longrepr = f"JRU_GATE=1: skipped gate test counts as a failure ({reason})"
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "mac_only: needs real macOS (the coordinator runs it on the Mac); skipped "
+                                       "elsewhere")
+
+
+def pytest_runtest_setup(item):
+    import sys
+    if item.get_closest_marker("mac_only") is not None and sys.platform != "darwin":
+        pytest.skip("mac_only: needs real macOS; run it on the Mac")
