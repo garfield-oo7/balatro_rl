@@ -225,6 +225,8 @@ def game_checker(out: Path) -> Callable[[Job, Result, bytes], list[str]]:
 
     def check(job: Job, res: Result, data: bytes) -> list[str]:
         lab = f"{job.agent} deal {job.deal}"
+        if bad := list_pin_failures():               # a later pin mismatch is a run-level refusal (fix A point 15)
+            return [f"pin: {x}" for x in bad]
         try:
             g = json.loads(data)
             same = int(g["row"]["seed"]) == job.deal and bool((g.get("round32") or {}).get("capture")) == job.capture
@@ -250,7 +252,11 @@ def game_checker(out: Path) -> Callable[[Job, Result, bytes], list[str]]:
             try:
                 cap = C.load_capture(g, Path(res.file).parent / "capture")
                 cov = C.coverage_failures(job.key, g, cap)
-            except BaseException as e:  # noqa: BLE001 (any coverage error is a field failure, never a pass failure)
+            except C.CaptureUnreadable as e:            # unreadable capture data blocks every field (plan 5(c))
+                cov = {f: [f"{lab}: {e}"[:500]] for f in C.COVERAGE_FIELDS}
+            except SystemExit as e:                     # a pinned-list refusal (the fixture-list read): run level
+                return [f"pin: {lab}: coverage refused a pinned input ({e})"[:2000]]
+            except Exception as e:  # noqa: BLE001 (a checker error is a field failure; interrupts propagate)
                 cov = {f: [f"{lab}: coverage could not run ({type(e).__name__}: {e})"[:500]] for f in C.COVERAGE_FIELDS}
             (Path(res.file).parent / "coverage.json").write_text(json.dumps(
                 {"copy": job.copy, "deal": job.deal, "record_sha256": hashlib.sha256(data).hexdigest(),
@@ -273,7 +279,7 @@ def publish(out: Path, job: Job, r: dict) -> dict:
         dst.parent.mkdir(parents=True, exist_ok=True)
         os.replace(staged.parent / "capture" / meta["file"], dst)
     cov = None
-    if parts:
+    if job.capture:                                    # every capture-on line, parts or not (code review r2 B4)
         dst = base / "coverage" / f"{job.agent}_{job.deal}.json"
         dst.parent.mkdir(parents=True, exist_ok=True)
         os.replace(staged.parent / "coverage.json", dst)
@@ -328,6 +334,20 @@ class Dispatcher(r31d.Dispatcher):
             self.closed = self.closed or "disk_cap"
             return True
         return super().expired()
+
+    def _finish(self, w: int, res: Result) -> bool:
+        """Round 31's check of one finished game, plus (code review r2 B1): a gate mismatch (the checker failed a game
+        whose worker returned a record) terminates every in-flight game at once instead of draining it. A worker error
+        (`res.ok` False) keeps Round 31's handling (amendment A2 decides it)."""
+        more = super()._finish(w, res)
+        last = self.records[-1] if self.records else None
+        if res.ok and last is not None and last["status"] == "fail" and self.inflight:
+            self.runner.terminate()
+            for w2, (job, t) in sorted(self.inflight.items()):
+                self._record(self._rec(job, w2, t, None, "terminated", ["terminated after a gate mismatch"]))
+            self.inflight.clear()
+            self.log({"event": "terminate", "why": "gate mismatch", "t": self.clock()})
+        return more
 
     def _record(self, r: dict) -> None:
         if r["status"] == "pass":                        # the cut-off before accepting (code review r1 B5)
@@ -418,50 +438,113 @@ def model_pins() -> dict[int, str]:
     return out
 
 
-def list_pins() -> dict[str, str]:
+LISTS = ("sample", "identity30", "rr78_replay20")
+
+
+def list_pin_failures() -> list[str]:
+    """The three Round 32 list files re-hashed from their bytes now (never a memo): each must be its pinned sha256
+    (fix A point 15: verified before any job starts and again at every game's gate)."""
     import rust_scripted_shop as rss
-    return {n: rss.ROUND32_LIST_SHA256[n] for n in ("sample", "identity30", "rr78_replay20")}
+    bad = []
+    for n in LISTS:
+        f = rss.round32_list_path(n)
+        got = hashlib.sha256(f.read_bytes()).hexdigest() if f.exists() else None
+        if got != rss.ROUND32_LIST_SHA256[n]:
+            bad.append(f"list {n}: sha256 {got} is not the pinned {rss.ROUND32_LIST_SHA256[n]}")
+    return bad
+
+
+def list_pins() -> dict[str, str]:
+    """The pinned sha256 of each list, after checking each file's bytes against it (refuses a mismatch)."""
+    import rust_scripted_shop as rss
+    if bad := list_pin_failures():
+        raise SystemExit("; ".join(bad))
+    return {n: rss.ROUND32_LIST_SHA256[n] for n in LISTS}
+
+
+def certification(out: Path, platform: str, head: str, models: dict, lists: dict, host_ledger: Path,
+                  want_sha: str | None = None) -> tuple[list[str], dict]:
+    """An identity certification, rebuilt from its accepted files (code review r2 B1; never read from the manifest's
+    report): the finalized accepted-run snapshot of OUT (`round32_check.accepted_snapshot`, with the coverage checks
+    re-run on the accepted parts and equal to their receipts) at this platform and head, bound to `host_ledger`;
+    the launch binding names these models and lists and no walk; each of the `off` and `on` cells holds exactly the
+    frozen 30 identity keys; every pair's on/off comparison, recomputed, passes; and the run is complete. With
+    `want_sha`, the manifest must be those bytes. Returns (failures, evidence): evidence holds the snapshot digest, the
+    acceptance-ledger digest, the manifest sha256, the run IDs and the coverage tally per field, for the receipt."""
+    import round32_check as C
+    out = Path(out).expanduser().resolve()
+    mf = out / "manifest.json"
+    if not mf.exists():
+        return [f"{out}: no identity manifest"], {}
+    if want_sha is not None and hashlib.sha256(mf.read_bytes()).hexdigest() != want_sha:
+        return [f"{mf}: not the bytes the receipt binds"], {}
+    try:
+        snap = C.accepted_snapshot(out, recheck_coverage=True)
+    except ValueError as e:
+        return [f"{out}: {e}"[:1000]], {}
+    doc, games = snap["doc"], snap["games"]
+    bind = json.loads((out / "launch.json").read_text())
+    bad = []
+    want = {"mode": "identity", "platform": platform, "head": head, "models": {str(k): v for k, v in models.items()},
+            "list_sha256": lists, "walk": None}
+    got = {"mode": doc["mode"], "platform": doc["platform"], "head": doc["head"],
+           "models": {str(k): v for k, v in (bind.get("models") or {}).items()}, "list_sha256": bind.get("list_sha256"),
+           "walk": bind.get("walk")}
+    bad += [f"{out}: identity {k} is {got[k]!r}, not {v!r}" for k, v in want.items() if got[k] != v]
+    if not C._same_path(doc["host_ledger"], host_ledger):  # noqa: SLF001
+        bad.append(f"{out}: the identity run is bound to {doc['host_ledger']}, not the host ledger {host_ledger}")
+    if doc["disposition"] != "complete":
+        bad.append(f"{out}: the identity run is {doc['disposition']}, not complete")
+    keys = set(identity_keys())
+    for cell in ("off", "on"):
+        have = set(games[cell])
+        if have != keys:
+            bad.append(f"{out}: the {cell} cell holds {len(have & keys)} of the {IDENTITY_PAIRS} frozen identity "
+                       f"keys and {len(have - keys)} others")
+    tally = {f: {"pass": 0, "fail": []} for f in C.COVERAGE_FIELDS}
+    for key in sorted(keys & set(games["off"]) & set(games["on"])):
+        if fails := C.onoff_failures(f"copy {key[0]} deal {key[1]}", games["off"][key]["line"],
+                                     games["on"][key]["line"]):
+            bad.append(f"{out}: identity pair {key} differs: {fails[0]}"[:500])
+        for f, ok in (doc["cells"]["on"][f"{key[0]}:{key[1]}"]["coverage"] or {}).items():
+            if ok:
+                tally[f]["pass"] += 1
+            else:
+                tally[f]["fail"].append(list(key))
+    ev = {"snapshot_digest": doc["digest"], "ledger_sha256": doc["ledger_sha256"],
+          "manifest_sha256": hashlib.sha256(mf.read_bytes()).hexdigest(), "run_ids": doc["run_ids"],
+          "host": doc["host"], "coverage": tally}
+    return bad, ev
 
 
 def certification_failures(out: Path, platform: str, head: str, models: dict, lists: dict, host_ledger: Path,
                            want_sha: str | None = None) -> list[str]:
-    """An identity certification output, reopened (never trusted from a copy): its manifest (and, with `want_sha`,
-    its bytes) and its report pass on the frozen 30 pairs at this head, models and lists on the platform; the run is
-    not invalid; and the run's start and stop lines are in the bound host ledger."""
-    import round32_check as C
-    out = Path(out)
-    mf = out / "manifest.json"
-    if not mf.exists():
-        return [f"{out}: no identity manifest"]
-    raw = mf.read_bytes()
-    if want_sha is not None and hashlib.sha256(raw).hexdigest() != want_sha:
-        return [f"{mf}: not the bytes the receipt binds"]
-    man = json.loads(raw)
-    rep = man.get("identity") or {}
-    bad = []
-    want = {"mode": "identity", "platform": platform, "head": head, "models": {str(k): v for k, v in models.items()},
-            "list_sha256": lists, "walk": None}
-    got = {"mode": man.get("mode"), "platform": man.get("platform"), "head": man.get("head"),
-           "models": {str(k): v for k, v in (man.get("models") or {}).items()}, "list_sha256": man.get("list_sha256"),
-           "walk": man.get("walk")}
-    bad += [f"{out}: identity {k} is {got[k]!r}, not {v!r}" for k, v in want.items() if got[k] != v]
-    if not (rep.get("certification") and rep.get("pass") and rep.get("pairs") == IDENTITY_PAIRS and
-            [tuple(k) for k in rep.get("keys") or []] == identity_keys()):
-        bad.append(f"{out}: not a passing certification of the frozen {IDENTITY_PAIRS} identity pairs")
-    if C.run_status(out)["status"] != "complete":
-        bad.append(f"{out}: the identity run is {C.run_status(out)['status']}, not complete")
-    runs = [x for x in host_ledger_lines(host_ledger) if x.get("out") and local(x["out"]) == out.resolve()]
-    if not any(x.get("event") == "start" for x in runs) or not any(x.get("event") == "stop" for x in runs):
-        bad.append(f"{out}: the identity run is not charged in the host ledger {host_ledger}")
-    return bad
+    return certification(out, platform, head, models, lists, host_ledger, want_sha)[0]
+
+
+def ledger_failures(host_ledger: Path, platform: str, own: str) -> list[str]:
+    """The campaign ledger rule (code review r2 B5): certification and production charge the campaign host ledger
+    (`HOST_LEDGER`, one per machine), never a fresh file. A certification made on the other machine (`own` != this
+    platform: the Linux certification read on the Mac) is read from its copy beside the campaign ledger."""
+    want = Path(HOST_LEDGER).expanduser().resolve()
+    got = Path(host_ledger).expanduser().resolve()
+    ok = got == want if own == platform else got.parent == want.parent
+    return [] if ok else [f"{host_ledger} is not the campaign host ledger {want} (code review r2 B5)"]
+
+
+def charge_sources(host_ledger: Path, host: str | None = None, until: float | None = None) -> list[str]:
+    return sorted(x.get("source_sha256") for x in host_ledger_lines(host_ledger) if x.get("event") == "charge" and
+                  (host is None or x.get("host") == host) and (until is None or float(x.get("t", 0.0)) <= until))
 
 
 def receipt_failures(raw: bytes | None, sha: str | None, platform: str, hard: float, forecast: float | None,
                      head: str | None = None, host_ledger: Path | None = None, models: dict | None = None) -> list[str]:
     """Production's cap receipt (frozen after the identity reprice), validated against this launch: its bytes hash to
     the given sha256; it names this platform, hard cap and forecast (finite, positive, within the cap), this head, the
-    models, the lists and the bound host ledger; every ledger it charged is in that ledger; and each identity
-    certification it binds (Linux, and the Mac for Mac production) passes `certification_failures`."""
+    models, the lists and the campaign host ledger; its charges are exactly the ledger's charge lines up to the
+    receipt's time (both directions); and each identity certification it binds (Linux, and the Mac for Mac
+    production) is rebuilt from its files (`certification`) with the same manifest, snapshot digest and acceptance
+    ledger digest the receipt bound."""
     if raw is None or sha is None or forecast is None:
         return ["production needs --cap-receipt, --cap-receipt-sha256 and --forecast-hours (plan section 9)"]
     if hashlib.sha256(raw).hexdigest() != sha:
@@ -480,43 +563,58 @@ def receipt_failures(raw: bytes | None, sha: str | None, platform: str, hard: fl
         bad.append(f"the cap receipt's host ledger {doc.get('host_ledger')!r} is not this launch's {host_ledger}")
     if head is None or bad:
         return bad
+    bad += ledger_failures(host_ledger, platform, platform)
     rp = doc.get("reprice") or {}
     if not rp.get("file") or not local(rp["file"]).exists() or \
             hashlib.sha256(local(rp["file"]).read_bytes()).hexdigest() != rp.get("sha256"):
         bad.append("the cap receipt binds no reprice file, or the file is not the bytes it binds")
-    lines = host_ledger_lines(host_ledger)
-    charged = {x.get("source_sha256") for x in lines if x.get("event") == "charge"}
-    bad += [f"the charged ledger {s} is not in {host_ledger}" for s in doc.get("charged") or [] if s not in charged]
+    made = doc.get("made_at")
+    if not finite_positive(made):
+        bad.append("the cap receipt has no time it was made")
+    elif sorted(doc.get("charged") or []) != charge_sources(host_ledger, doc.get("host"), made):
+        bad.append(f"the cap receipt's charges are not the charge lines of {host_ledger} when it was made")
     idents = {x.get("platform"): x for x in doc.get("identity") or []}
     for p in ["linux"] + (["mac"] if platform == "mac" else []):
         x = idents.get(p)
         if x is None:
             bad.append(f"the cap receipt binds no {p} identity certification")
             continue
-        bad += certification_failures(local(x["out"]), p, head, models or {}, list_pins(),
-                                      local(x.get("host_ledger") or host_ledger), x.get("manifest_sha256"))
+        led = local(x.get("host_ledger") or host_ledger)
+        bad += ledger_failures(led, platform, p)
+        fails, ev = certification(local(x["out"]), p, head, models or {}, list_pins(), led, x.get("manifest_sha256"))
+        bad += fails
+        if not fails and (ev["snapshot_digest"], ev["ledger_sha256"]) != (x.get("snapshot_digest"),
+                                                                          x.get("ledger_sha256")):
+            bad.append(f"the {p} certification's accepted files changed since the receipt bound them")
     return bad
 
 
 def make_receipt(out: Path, platform: str, hard: float, forecast: float, identity_outs: list[Path],
-                 host_ledger: Path, charged: list[str], reprice: Path) -> str:
-    """Write the production receipt from checked identity outputs (each reopened and verified); returns its sha256."""
+                 host_ledger: Path, reprice: Path) -> str:
+    """Write the production receipt from identity certifications rebuilt from their files (`certification`): each
+    binds its manifest sha256, snapshot digest and acceptance-ledger digest. The charges are the campaign ledger's
+    charge lines of this host now. Returns the receipt's sha256."""
     h, dirty = r31d.head()
     models = model_pins()
-    if bad := limit_failures(platform, hard, forecast):
+    if bad := limit_failures(platform, hard, forecast) + ledger_failures(host_ledger, platform, platform):
         raise SystemExit("; ".join(bad))
+    host = f"{platform}:{socket.gethostname()}"
     idents = []
     for o in identity_outs:
-        man = json.loads((Path(o) / "manifest.json").read_text())
-        p = man.get("platform")
-        ledger = local(man.get("host_ledger") or host_ledger)
-        if bad := certification_failures(Path(o), p, h, models, list_pins(), ledger):
-            raise SystemExit("; ".join(bad))
+        bind = json.loads((Path(o) / "launch.json").read_text())
+        p = bind.get("platform")
+        ledger = local(bind.get("host_ledger") or host_ledger)
+        fails, ev = certification(Path(o), p, h, models, list_pins(), ledger)
+        if fails or (bad := ledger_failures(ledger, platform, p)):
+            raise SystemExit("; ".join(fails or bad))
         idents.append({"platform": p, "out": portable(o), "host_ledger": portable(ledger),
-                       "manifest_sha256": hashlib.sha256((Path(o) / "manifest.json").read_bytes()).hexdigest()})
+                       "manifest_sha256": ev["manifest_sha256"], "snapshot_digest": ev["snapshot_digest"],
+                       "ledger_sha256": ev["ledger_sha256"], "run_ids": ev["run_ids"], "coverage": ev["coverage"]})
+    made = time.time()
     doc = {"schema": RECEIPT_SCHEMA, "platform": platform, "hard_hours": hard, "forecast_hours": forecast, "head": h,
            "models": {str(k): v for k, v in models.items()}, "list_sha256": list_pins(),
-           "host_ledger": portable(host_ledger), "charged": list(charged), "identity": idents,
+           "host_ledger": portable(host_ledger), "host": host, "made_at": made,
+           "charged": charge_sources(host_ledger, host, made), "identity": idents,
            "reprice": {"file": portable(reprice),
                        "sha256": hashlib.sha256(Path(reprice).read_bytes()).hexdigest()}}
     raw = json.dumps(doc, indent=1, sort_keys=True).encode()
@@ -558,6 +656,9 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
         raise SystemExit("; ".join(bad))
     if mode == "production" and walk is not None:
         raise SystemExit("--walk is for the identity smoke only")
+    list_pins()                                        # every list file against its pin before any job (point 15)
+    if bad := ledger_failures(host_ledger, platform, platform):
+        raise SystemExit("; ".join(bad))
     host = f"{platform}:{socket.gethostname()}"
     host_ledger, out = Path(host_ledger).resolve(), Path(out).resolve()   # the ledger names outputs absolutely
     if pend := unaccounted(host_ledger, host):
@@ -610,11 +711,18 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
 
     def on_record(r: dict) -> None:
         job = Job(r["copy"], r["deal"], r["cell"])
+        r["run_id"] = run_id
         if r["status"] == "pass":
             r.update(publish(out, job, r))
         elif r["status"] == "fail":                  # persisted before the ledger row (code review r1 B4)
-            (out / "invalid.json").write_text(json.dumps({"game": [r["copy"], r["deal"]], "cell": r["cell"],
-                                                          "failures": r["failures"], "t": time.time()}, indent=1))
+            first = {"game": [r["copy"], r["deal"]], "cell": r["cell"], "run_id": run_id, "failures": r["failures"],
+                     "t": time.time()}
+            try:                                     # the earliest failure is kept; a later one never replaces it
+                with open(out / "invalid.json", "x") as f:
+                    f.write(json.dumps(first, indent=1))
+                log({"event": "first_failure", **first})
+            except FileExistsError:
+                pass
         with open(out / "ledger.jsonl", "a") as f:
             f.write(json.dumps(r, sort_keys=True) + "\n")
 
@@ -645,6 +753,8 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
                "deadline_seconds": deadline, "prior_active_seconds": prior, "disk_cutoff": cutoff,
                "disk_bytes": d.disk_seen, "power_log": plog, "run_id": run_id,
                **{k: v for k, v in summary.items() if k != "records"}, "n_records": len(d.records)}
+        if (out / "invalid.json").exists():          # the earliest failure, with its game key and run ID
+            man["first_failure"] = json.loads((out / "invalid.json").read_text())
         if mode == "identity":                         # the status this exit gives (the manifest is not yet written)
             status = "invalid" if (out / "invalid.json").exists() else "complete" if summary.get("complete") else \
                 "capped" if summary.get("closed") in C.CAPPED else "incomplete"
@@ -688,63 +798,6 @@ def identity_report(out: Path, certification: bool, walk: list[int] | None = Non
     rep["pass"] = rep["pairs"] == len(want) and not rep["failures"] and rep["run_status"] == "complete" and \
         (not certification or (want == identity_keys() and rep["pairs"] == IDENTITY_PAIRS))
     return rep
-
-
-# ------------------------------------------------------------------------------------------------ prefix acceptance
-def prefix_weights(passing: Callable[[tuple[int, int]], bool]) -> dict:
-    """Plan 3.1 (Sol B6) for one field: `passing(key)` is True when the game is accepted and passes that field's
-    coverage. Returns {"census_complete", "census_missing", "k", "prefix_deals", "combined_gate", "weights"}: when
-    all 341 Ante 8 Boss arrivals pass, the longest complete-deal prefix of the 500 deals in hash order (k deals,
-    arrival-complete deals included) is accepted, arrivals weigh 1 and each prefix non-arrival game 1,000 / k; a
-    zero-length prefix keeps the census weights and withholds the combined gate; with an incomplete census the combined
-    weights are withheld (`weights` None) and the missing games are listed."""
-    import rust_scripted_shop as rss
-    rows = rss.round32_list("sample")
-    arrivals = [(int(r["copy"]), int(r["deal"])) for r in rows if r["a8_boss_arrival"] == "1"]
-    missing = [k for k in arrivals if not passing(k)]
-    if missing:
-        return {"census_complete": False, "census_missing": missing, "k": None, "prefix_deals": [],
-                "combined_gate": False, "weights": None}
-    by_deal: dict[int, list[dict]] = {}
-    for r in rows:
-        if r["in_500"] == "1":
-            by_deal.setdefault(int(r["deal"]), []).append(r)
-    order = sorted(by_deal, key=lambda d: int(by_deal[d][0]["hash_rank"]))
-    k = 0
-    for d in order:
-        if not all(passing((int(r["copy"]), d)) for r in by_deal[d]):
-            break
-        k += 1
-    weights = {key: 1.0 for key in arrivals}
-    for d in order[:k]:
-        for r in by_deal[d]:
-            if r["a8_boss_arrival"] != "1":
-                weights[(int(r["copy"]), d)] = 1000.0 / k
-    return {"census_complete": True, "census_missing": [], "k": k, "prefix_deals": order[:k], "combined_gate": k > 0,
-            "weights": weights}
-
-
-def prefix_report(out: Path) -> dict:
-    """The checked census and prefix per coverage field of a production OUT (schema `round32-prefix-v1`; read it with
-    `round32_check.read_prefix`). Refuses an invalid pass. A field's `blocked` games are accepted games whose coverage
-    failed that field, with their design weight."""
-    import round32_check as C
-    import rust_scripted_shop as rss
-    st = C.run_status(out)
-    if st["status"] == "invalid":
-        raise SystemExit(f"{out}: the pass is invalid; no prefix is read")
-    acc = C.accepted_games(out, "block")
-    design = {(int(r["copy"]), int(r["deal"])): float(r["design_weight"]) for r in rss.round32_list("sample")}
-    fields = {}
-    for field in C.COVERAGE_FIELDS:
-        ok = {k for k, g in acc.items() if g["coverage"] is not None and not g["coverage"]["fields"][field]}
-        p = prefix_weights(lambda k, ok=ok: k in ok)
-        fields[field] = {**p, "census_missing": [list(x) for x in p["census_missing"]],
-                         "weights": None if p["weights"] is None else
-                         {f"{a}:{b}": w for (a, b), w in sorted(p["weights"].items())},
-                         "blocked": {f"{a}:{b}": design[(a, b)] for (a, b) in sorted(set(acc) - ok)}}
-    return {"schema": C.PREFIX_SCHEMA, "out": str(out),
-            "run": {k: st.get(k) for k in ("status", "closed", "ledger_sha256")}, "fields": fields}
 
 
 # ------------------------------------------------------------------------------------------------ launchers
@@ -856,7 +909,6 @@ def main(argv=None) -> int:
     rp.add_argument("--forecast-hours", type=float, required=True)
     rp.add_argument("--identity-out", type=Path, nargs="+", required=True)
     rp.add_argument("--host-ledger", type=Path, default=HOST_LEDGER)
-    rp.add_argument("--charged", nargs="*", default=[])
     rp.add_argument("--reprice", type=Path, required=True)
     cp = sub.add_parser("charge")
     cp.add_argument("--from", dest="source", type=Path, required=True)
@@ -870,14 +922,18 @@ def main(argv=None) -> int:
     if a.cmd == "worker":
         return worker_main(a.out)
     if a.cmd == "prefix":
-        res = prefix_report(a.out)
+        import round32_check as C
+        try:
+            res = C.prefix_report(a.out)
+        except ValueError as e:
+            raise SystemExit(str(e)) from None
         (a.out / "prefix.json").write_text(json.dumps(res, indent=1, sort_keys=True))
         print(json.dumps({f: {k: v for k, v in r.items() if k not in ("weights", "blocked", "prefix_deals")}
                           for f, r in res["fields"].items()}, indent=1))
         return 0
     if a.cmd == "make-receipt":
         print(make_receipt(a.out, a.platform, a.hard_hours, a.forecast_hours, a.identity_out, a.host_ledger,
-                           a.charged, a.reprice))
+                           a.reprice))
         return 0
     if a.cmd == "charge":
         print(json.dumps(charge(a.host_ledger, a.source, a.host, a.root)))

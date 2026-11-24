@@ -100,16 +100,18 @@ def test_charge_imports_an_earlier_ledger_once(tmp_path):
 
 
 @needs_models
-def test_an_unaccounted_retry_refuses_the_launch(tmp_path):
+def test_an_unaccounted_retry_refuses_the_launch(tmp_path, monkeypatch):
     import socket
     led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
     led.write_text(json.dumps({"event": "start", "run_id": "r9", "host": f"linux:{socket.gethostname()}",
                                "out": "x", "t": 0.0}) + "\n")
     with pytest.raises(SystemExit, match="settle"):
         D.run("identity", tmp_path / "o", "linux", 1, 22.0, None, None, None, led, [1], skip_host_checks=True)
 
 
-def test_hard_cap_above_the_plan_refuses(tmp_path):
+def test_hard_cap_above_the_plan_refuses(tmp_path, monkeypatch):
+    monkeypatch.setattr(D, "HOST_LEDGER", tmp_path / "h")
     with pytest.raises(SystemExit, match="passes the plan"):
         D.run("identity", tmp_path / "o", "mac", 1, 7.0, None, None, None, tmp_path / "h", [1], skip_host_checks=True)
     with pytest.raises(SystemExit, match="cap"):
@@ -214,11 +216,11 @@ def staged_game(out: Path, job: D.Job, n: int = 0, capture: bool | None = None) 
     return f
 
 
-def finish(out: Path, job: D.Job, f: Path, fails: list[str], status: str | None = None) -> dict:
+def finish(out: Path, job: D.Job, f: Path, fails: list[str], status: str | None = None, run_id: str = "r1") -> dict:
     """What the dispatcher does with one checked game: its record, published when it passed, then its ledger row."""
     data = f.read_bytes()
     r = {"copy": job.copy, "deal": job.deal, "cell": job.cell, "status": status or ("fail" if fails else "pass"),
-         "failures": fails, "file": str(f), "sha256": hashlib.sha256(data).hexdigest()}
+         "failures": fails, "file": str(f), "sha256": hashlib.sha256(data).hexdigest(), "run_id": run_id}
     if r["status"] == "pass":
         r = D.publish(out, job, r)
     elif r["status"] == "fail":
@@ -299,7 +301,7 @@ def test_an_archive_failure_returns_at_once_and_invalidates_the_pass(tmp_path, s
     with pytest.raises(ValueError, match="invalid"):
         C.accepted_games(out, "census")                 # a later mismatch invalidates earlier acceptances too
     with pytest.raises(SystemExit, match="invalid"):
-        D.prefix_report(out)
+        D.main(["prefix", str(out)])
     assert not (out / "ckpt" / fb.name).exists()
 
 
@@ -338,18 +340,73 @@ def test_an_unreadable_capture_is_a_coverage_failure_of_every_field(tmp_path, mo
     assert all(cov[x] for x in C.COVERAGE_FIELDS)
 
 
-@pytest.mark.parametrize("exc", [RuntimeError("boom"), SystemExit("list pin refused")])
-def test_an_error_in_the_coverage_checks_is_a_field_failure_not_a_pass_failure(tmp_path, stub_checks, monkeypatch, exc):
+def test_an_error_in_the_coverage_checks_is_a_field_failure_not_a_pass_failure(tmp_path, stub_checks, monkeypatch):
     out = tmp_path / "o"
     job = D.Job(1, 980607, "census")
 
     def raises(*a, **k):
-        raise exc
+        raise RuntimeError("boom")
     monkeypatch.setattr(C, "coverage_failures", raises)
     f = staged_game(out, job)
     assert check_one(out, job, f) == []
     cov = json.loads((f.parent / "coverage.json").read_text())["fields"]
     assert all(cov[x] for x in C.COVERAGE_FIELDS)
+
+
+def test_a_pin_refusal_or_an_interrupt_is_never_turned_into_missing_fields(tmp_path, stub_checks, monkeypatch):
+    """Fix A point 15 (code review r2): a pinned-list refusal at the fixture-list read is a run-level failure of the
+    gate (the pass is invalid), and an interrupt propagates; neither becomes a blocked coverage field."""
+    out = tmp_path / "o"
+    job = D.Job(1, 980607, "census")
+
+    def pin(*a, **k):
+        raise SystemExit("Round 32 list rr78_replay20: sha256 x is not the pinned y")
+    monkeypatch.setattr(C, "coverage_failures", pin)
+    f = staged_game(out, job)
+    fails = check_one(out, job, f)
+    assert fails and fails[0].startswith("pin: ") and not (f.parent / "coverage.json").exists()
+
+    def interrupt(*a, **k):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(C, "coverage_failures", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        check_one(out, job, staged_game(out, job, 1))
+
+
+def test_a_list_changed_after_launch_fails_the_next_gate(tmp_path, stub_checks, monkeypatch):
+    """Fix A point 15: the list files are re-hashed at every gate (never a memo), so a list edited after the launch
+    check refuses the next game."""
+    out = tmp_path / "o"
+    job = D.Job(1, 980607, "census")
+    assert D.list_pin_failures() == []
+    fake = tmp_path / "identity30.tsv"
+    fake.write_text("edited\n")
+    real = rss.round32_list_path
+    monkeypatch.setattr(rss, "round32_list_path", lambda n: fake if n == "identity30" else real(n))
+    fails = check_one(out, job, staged_game(out, job))
+    assert fails and fails[0].startswith("pin: list identity30")
+    with pytest.raises(SystemExit, match="identity30"):
+        D.list_pins()
+
+
+def test_a_capture_on_line_with_no_parts_keeps_its_all_failed_receipt(tmp_path, monkeypatch):
+    """Code review r2 B4: a capture-on line with no capture parts is accepted with a persisted coverage receipt that
+    fails every field; `accepted_games` requires it."""
+    monkeypatch.setattr(C, "archive_failures", lambda key, g, **k: [])
+    out = tmp_path / "o"
+    job = D.Job(1, 980607, "census")
+    f = staged_game(out, job)
+    line = json.loads(f.read_text())
+    line["round32"]["parts"] = {}
+    f.write_text(json.dumps(line))
+    assert check_one(out, job, f) == []
+    r = finish(out, job, f, [])
+    assert r["coverage"] is not None and (out / r["coverage"]["file"]).exists()
+    acc = C.accepted_games(out, "census")[job.key]
+    assert all(acc["coverage"]["fields"][x] for x in C.COVERAGE_FIELDS)
+    (out / r["coverage"]["file"]).unlink()
+    with pytest.raises(ValueError, match="coverage receipt missing"):
+        C.accepted_games(out, "census")
 
 
 def test_identity_pairs_are_compared_as_each_on_record_arrives(tmp_path, stub_checks, monkeypatch):
@@ -388,101 +445,233 @@ def test_an_empty_or_partial_identity_report_never_certifies(tmp_path, stub_chec
     assert D.identity_report(out, True, None, "complete")["pass"] is False     # 1 of the 30 frozen pairs
 
 
-# ------------------------------------------------------------------------------------------------ the receipt
-def fake_certification(tmp_path, platform, head, models, ledger, passing=True) -> Path:
-    out = tmp_path / f"ident_{platform}"
-    out.mkdir()
-    keys = [list(k) for k in D.identity_keys()]
-    man = {"mode": "identity", "platform": platform, "head": head, "models": {str(k): v for k, v in models.items()},
-           "list_sha256": D.list_pins(), "walk": None, "complete": True, "closed": "complete",
-           "identity": {"certification": True, "pass": passing, "pairs": 30, "keys": keys}}
-    (out / "manifest.json").write_text(json.dumps(man))
-    (out / "ledger.jsonl").write_text("")
+# ------------------------------------------------------------------------------------------------ the snapshot
+MODELS3 = {1: "a", 2: "b", 3: "c"}
+
+
+def finalize(out: Path, mode: str, led: Path, head: str = "h0", platform: str = "linux", run_id: str = "r1",
+             host: str = "linux:h", walk=None, complete: bool = True, closed: str | None = None) -> None:
+    """The files a dispatcher exit leaves: the launch binding, the manifest and the launch's start and stop rows."""
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "ledger.jsonl").touch()
+    bind = {"mode": mode, "head": head, "platform": platform, "models": {str(k): v for k, v in MODELS3.items()},
+            "list_sha256": D.list_pins(), "walk": walk, "host_ledger": str(led.resolve()), "arm": D.ARM}
+    (out / "launch.json").write_text(json.dumps(bind))
+    (out / "manifest.json").write_text(json.dumps({**bind, "run_id": run_id, "complete": complete,
+                                                   "closed": closed or ("complete" if complete else "deadline")}))
     for ev in ("start", "stop"):
-        D.append_ledger(ledger, {"event": ev, "run_id": f"id-{platform}", "host": f"{platform}:h",
-                                 "out": str(out.resolve()), "active_seconds": 100.0})
+        D.append_ledger(led, {"event": ev, "run_id": run_id, "host": host, "out": str(out.resolve()), "head": head,
+                              "active_seconds": 100.0})
+
+
+def identity_out(tmp_path, led, keys=None, name="ident", **kw) -> Path:
+    out = tmp_path / name
+    for cell in ("off", "on"):
+        for key in (D.identity_keys() if keys is None else keys):
+            job = D.Job(*key, cell)
+            f = staged_game(out, job)
+            assert check_one(out, job, f) == []
+            finish(out, job, f, [])
+    finalize(out, "identity", led, **kw)
     return out
 
 
-def receipt(tmp_path, ledger, idents, **kw) -> tuple[bytes, str]:
-    models = {1: "a", 2: "b", 3: "c"}
-    rp = tmp_path / "reprice.md"
-    if not rp.exists():
-        rp.write_text("paired identity timings; forecast 18.3 h")
-    doc = {"schema": D.RECEIPT_SCHEMA, "platform": "linux", "hard_hours": 22.0, "forecast_hours": 18.3,
-           "head": "h0", "models": {str(k): v for k, v in models.items()}, "list_sha256": D.list_pins(),
-           "host_ledger": str(ledger.resolve()), "charged": [], "identity": [
-               {"platform": p, "out": str(o.resolve()), "host_ledger": str(ledger.resolve()),
-                "manifest_sha256": hashlib.sha256((o / "manifest.json").read_bytes()).hexdigest()}
-               for p, o in idents.items()],
-           "reprice": {"file": str(rp), "sha256": hashlib.sha256(rp.read_bytes()).hexdigest()}, **kw}
-    raw = json.dumps(doc).encode()
-    return raw, hashlib.sha256(raw).hexdigest()
-
-
-def test_the_receipt_binds_a_reopened_certification(tmp_path):
+def test_an_empty_acceptance_ledger_never_certifies(tmp_path):
+    """Code review r2 B1, the review's probe: a manifest that claims 30 passing pairs, an empty acceptance ledger and a
+    start and a stop row in the host ledger. The certification is rebuilt from the accepted files and refuses."""
     led = tmp_path / "h.jsonl"
-    models = {1: "a", 2: "b", 3: "c"}
-    lin = fake_certification(tmp_path, "linux", "h0", models, led)
-    raw, sha = receipt(tmp_path, led, {"linux": lin})
-    args = ("linux", 22.0, 18.3, "h0", led, models)
+    out = tmp_path / "noncert"
+    finalize(out, "identity", led)
+    man = json.loads((out / "manifest.json").read_text())
+    man["identity"] = {"certification": True, "pass": True, "pairs": 30, "keys": [list(k) for k in D.identity_keys()]}
+    (out / "manifest.json").write_text(json.dumps(man))
+    bad = D.certification_failures(out, "linux", "h0", MODELS3, D.list_pins(), led)
+    assert any("0 of the 30 frozen identity keys" in x for x in bad), bad
+
+
+def test_a_certification_is_rebuilt_from_the_accepted_files(tmp_path, stub_checks, monkeypatch):
+    """Code review r2 B1: exactly the 30 pinned keys in each cell, the on/off comparison and the coverage re-run on the
+    accepted parts, the start and stop rows of every accepting launch on the right host and head."""
+    led = tmp_path / "h.jsonl"
+    out = identity_out(tmp_path, led)
+    args = ("linux", "h0", MODELS3, D.list_pins(), led)
+    bad, ev = D.certification(out, *args)
+    assert bad == [] and ev["ledger_sha256"] and ev["coverage"]["masks"] == {"pass": 30, "fail": []}
+    assert D.certification_failures(out, "linux", "h1", MODELS3, D.list_pins(), led)          # another head
+    assert D.certification_failures(out, "mac", "h0", MODELS3, D.list_pins(), led)            # another host
+    assert D.certification_failures(out, *args[:-1], tmp_path / "fresh.jsonl")                # another ledger
+    monkeypatch.setattr(C, "onoff_failures", lambda lab, a, b: ["traces differ"])
+    assert any("differs" in x for x in D.certification_failures(out, *args))                  # on/off recomputed
+    monkeypatch.setattr(C, "onoff_failures", lambda lab, a, b: [])
+    monkeypatch.setattr(C, "coverage_failures", lambda key, g, cap, anchors=None: {
+        **{f: [] for f in C.COVERAGE_FIELDS}, "masks": ["x"]})
+    assert any("receipt" in x for x in D.certification_failures(out, *args))                  # coverage re-run
+
+
+@pytest.mark.parametrize("damage", ["extra_key", "missing_key", "walk", "open_launch", "foreign_run", "incomplete",
+                                    "invalid"])
+def test_a_certification_refuses_anything_but_the_frozen_complete_run(tmp_path, stub_checks, damage):
+    led = tmp_path / "h.jsonl"
+    keys = D.identity_keys()
+    if damage == "missing_key":
+        out = identity_out(tmp_path, led, keys[:-1])
+    elif damage == "extra_key":
+        out = identity_out(tmp_path, led, keys + [(2, 980999)])
+    else:
+        out = identity_out(tmp_path, led, walk=[1] if damage == "walk" else None,
+                           complete=damage != "incomplete", closed="incomplete" if damage == "incomplete" else None)
+    if damage == "open_launch":
+        D.append_ledger(led, {"event": "start", "run_id": "r2", "host": "linux:h", "out": str(out), "head": "h0"})
+    elif damage == "foreign_run":                     # a game accepted by a launch with no rows in the host ledger
+        rows = C.ledger_rows(out)
+        rows[0]["run_id"] = "elsewhere"
+        (out / "ledger.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    elif damage == "invalid":
+        (out / "invalid.json").write_text("{}")
+    assert D.certification_failures(out, "linux", "h0", MODELS3, D.list_pins(), led)
+
+
+def test_the_snapshot_refuses_an_unfinished_or_changed_run(tmp_path, stub_checks):
+    led = tmp_path / "h.jsonl"
+    out = tmp_path / "prod"
+    rows = rss.round32_list("sample")
+    for r in rows[:2]:
+        job = D.Job(int(r["copy"]), int(r["deal"]), "census")
+        f = staged_game(out, job)
+        check_one(out, job, f)
+        finish(out, job, f, [])
+    with pytest.raises(ValueError, match="not a finished"):
+        C.accepted_snapshot(out)                         # still running: no launch binding or manifest
+    finalize(out, "production", led, complete=False, closed="incomplete")
+    with pytest.raises(ValueError, match="incomplete"):
+        C.accepted_snapshot(out)
+    finalize(out, "production", led, complete=False, closed="deadline", run_id="r1")
+    snap = C.accepted_snapshot(out)
+    doc = snap["doc"]
+    assert doc["disposition"] == "capped" and set(doc["cells"]) == {"production"} and len(snap["games"]["production"]) == 2
+    assert C.verify_snapshot(doc) == []
+    job = D.Job(int(rows[2]["copy"]), int(rows[2]["deal"]), "census")
+    f = staged_game(out, job)
+    check_one(out, job, f)
+    finish(out, job, f, [])                              # a resume accepted one more game
+    assert C.verify_snapshot(doc)
+    D.append_ledger(led, {"event": "start", "run_id": "r3", "host": "linux:h", "out": str(out), "head": "h0"})
+    with pytest.raises(ValueError, match="no stop row"):
+        C.accepted_snapshot(out)
+
+
+def test_the_receipt_binds_certifications_rebuilt_from_their_files(tmp_path, stub_checks, monkeypatch):
+    led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
+    monkeypatch.setattr(D, "model_pins", lambda: MODELS3)
+    monkeypatch.setattr(D.r31d, "head", lambda: ("h0", False))
+    monkeypatch.setattr(D.socket, "gethostname", lambda: "h")
+    lin = identity_out(tmp_path, led)
+    rp = tmp_path / "reprice.md"
+    rp.write_text("paired identity timings; forecast 18.3 h")
+    sha = D.make_receipt(tmp_path / "receipt.json", "linux", 22.0, 18.3, [lin], led, rp)
+    raw = (tmp_path / "receipt.json").read_bytes()
+    args = ("linux", 22.0, 18.3, "h0", led, MODELS3)
     assert D.receipt_failures(raw, sha, *args) == []
     assert D.receipt_failures(raw, "0" * 64, *args)                              # other bytes
-    assert D.receipt_failures(raw, sha, "linux", 22.0, 18.3, "h1", led, models)  # another head
-    assert D.receipt_failures(raw, sha, "linux", 22.0, 18.3, "h0", tmp_path / "other.jsonl", models)
-    assert D.receipt_failures(raw, sha, "mac", 6.0, 4.5, "h0", led, models)      # Mac production: no Mac identity
-    r23, s23 = receipt(tmp_path, led, {"linux": lin}, forecast_hours=23.0)
-    assert D.receipt_failures(r23, s23, "linux", 22.0, 23.0, "h0", led, models)   # the review's 23 h receipt
-    rc_, sc_ = receipt(tmp_path, led, {"linux": lin}, charged=["f" * 64])
-    assert D.receipt_failures(rc_, sc_, *args)                                   # a charge not in the ledger
-    rn, sn = receipt(tmp_path, led, {"linux": lin}, reprice=None)
-    assert D.receipt_failures(rn, sn, *args)                                     # no reprice bound
-    (tmp_path / "reprice.md").write_text("changed")
+    assert D.receipt_failures(raw, sha, "linux", 22.0, 18.3, "h1", led, MODELS3)  # another head
+    assert D.receipt_failures(raw, sha, "mac", 6.0, 4.5, "h0", led, MODELS3)      # Mac production: no Mac identity
+    doc = json.loads(raw)
+    for k, v in (("forecast_hours", 23.0), ("charged", ["f" * 64]), ("reprice", None), ("made_at", None)):
+        r2 = json.dumps({**doc, k: v}).encode()
+        assert D.receipt_failures(r2, hashlib.sha256(r2).hexdigest(), *args), k
+    D.append_ledger(led, {"event": "charge", "host": "linux:h", "source_sha256": "e" * 64, "t": doc["made_at"] - 1})
+    assert D.receipt_failures(raw, sha, *args)                                   # a charge the receipt omitted
+    lines = led.read_text().splitlines()[:-1]
+    led.write_text("\n".join(lines) + "\n")
+    assert D.receipt_failures(raw, sha, *args) == []
+    rp.write_text("changed")
     assert D.receipt_failures(raw, sha, *args)                                   # the reprice changed under it
-    (tmp_path / "reprice.md").write_text("paired identity timings; forecast 18.3 h")
-    (lin / "manifest.json").write_text((lin / "manifest.json").read_text().replace('"pass": true', '"pass": false'))
-    assert D.receipt_failures(raw, sha, *args)                                   # the manifest changed under it
+    rp.write_text("paired identity timings; forecast 18.3 h")
+    job = D.Job(*D.identity_keys()[0], "on")
+    rows = C.ledger_rows(lin)
+    rows.append(rows[-1])                                                        # the acceptance ledger changed
+    (lin / "ledger.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert D.receipt_failures(raw, sha, *args)
     assert D.receipt_failures(None, None, "linux", 22.0, None)
+    other = tmp_path / "other.jsonl"
+    assert D.ledger_failures(other, "linux", "linux") and D.ledger_failures(led, "linux", "linux") == []
+    del job
 
 
-def test_a_certification_is_refused_when_it_is_not_the_frozen_run(tmp_path):
+# ------------------------------------------------------------------------------------------------ first failure
+def test_a_gate_mismatch_terminates_in_flight_work_instead_of_draining_it():
+    """Code review r2 B1: Round 31's scheduler closes submissions on a failed game but lets in-flight games finish
+    (`round31_dispatch.py:303-311,335-365`). Round 32 terminates them at once."""
+    sim = Sim({1: 10, 2: 50, 3: 50})
+    out = sim_disp(sim, [D.Job(1, d, "block") for d in (1, 2, 3)], workers=3, deadline=None,
+                   check=lambda j, r, b: ["mismatch"] if j.deal == 1 else []).run()
+    assert out["closed"] == "failure"
+    assert [(r["deal"], r["status"]) for r in out["records"]] == [(1, "fail"), (2, "terminated"), (3, "terminated")]
+    assert sim.terminated
+
+
+def test_the_earliest_failure_is_kept_with_its_game_and_run_id(tmp_path, monkeypatch):
+    """Should-fix 1 (code review r2): the first failure goes to invalid.json, the manifest and the log, with its game
+    key and run ID; a later failure while the scheduler shuts down never replaces it. Here a worker error comes first
+    (Round 31's handling, which amendment A2 decides, lets the other game finish) and the other game then fails its
+    gate."""
     led = tmp_path / "h.jsonl"
-    models = {1: "a", 2: "b", 3: "c"}
-    out = fake_certification(tmp_path, "linux", "h0", models, led, passing=False)
-    assert D.certification_failures(out, "linux", "h0", models, D.list_pins(), led)
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
+    if not MODELS:
+        monkeypatch.setattr(D, "model_pins", lambda: MODELS3)
+    (k1, k2) = [j.key for j in D.jobs_for("identity", [1, 13])[0][1]]
+    sim = Sim({k1[1]: 5, k2[1]: 9})
+    files, jobs = {}, {}
+    out = tmp_path / "out"
+
+    def factory():
+        orig_poll = sim.poll
+
+        def start(w, job):
+            files[w], jobs[w] = staged_game(out.resolve(), job), job
+            Sim.start(sim, w, job)
+
+        def poll():
+            return [(w, D.Result(False, error="worker crashed") if jobs[w].key == k1 else
+                     D.Result(True, str(files[w]), r.t0, r.t1, r.seconds, t_commit=r.t_commit))
+                    for w, r in orig_poll()]
+        sim.start, sim.poll, sim.close = start, poll, lambda: None
+        return sim
+    kw = dict(skip_host_checks=True, runner_factory=factory, clock=sim.clock, sleep=sim.sleep, power=sim.power,
+              check=lambda job, res, data: [f"archive: later failure {job.deal}"],
+              dispatcher_kw={"call": sim.call, "tick": 1.0, "power_every": 1.0})
+    assert D.run("identity", out, "linux", 2, 22.0, None, None, None, led, [1, 13], **kw) == 1
+    rows = C.ledger_rows(out)
+    assert [(r["deal"], r["status"]) for r in rows] == [(k1[1], "fail"), (k2[1], "fail")]
+    first = json.loads((out / "invalid.json").read_text())
     man = json.loads((out / "manifest.json").read_text())
-    man["identity"]["pass"] = True
-    man["walk"] = [1, 4, 13]
-    (out / "manifest.json").write_text(json.dumps(man))
-    assert any("walk" in x for x in D.certification_failures(out, "linux", "h0", models, D.list_pins(), led))
-    man["walk"] = None
-    (out / "manifest.json").write_text(json.dumps(man))
-    assert D.certification_failures(out, "linux", "h0", models, D.list_pins(), led) == []
-    assert D.certification_failures(out, "linux", "h0", models, D.list_pins(), tmp_path / "fresh.jsonl")
-    (out / "invalid.json").write_text("{}")
-    assert D.certification_failures(out, "linux", "h0", models, D.list_pins(), led)
+    assert first["game"] == list(k1) and "worker crashed" in first["failures"][0] and first["run_id"] == man["run_id"]
+    assert man["first_failure"] == first and all(r["run_id"] == man["run_id"] for r in rows)
+    log = json.loads((out / "power_log.json").read_text())
+    assert [e["game"] for e in log if e["event"] == "first_failure"] == [list(k1)]
 
 
 # ------------------------------------------------------------------------------------------------ prefix
 def test_prefix_weights_census_first():
     rows = rss.round32_list("sample")
     arrivals = {(int(r["copy"]), int(r["deal"])) for r in rows if r["a8_boss_arrival"] == "1"}
-    full = D.prefix_weights(lambda k: True)
+    full = C.prefix_weights(lambda k: True)
     assert full["census_complete"] and full["k"] == 500 and full["combined_gate"]
     assert sum(full["weights"].values()) == 2969 and all(full["weights"][k] == 1.0 for k in arrivals)
     some = next(iter(arrivals))
-    miss = D.prefix_weights(lambda k: k != some)
+    miss = C.prefix_weights(lambda k: k != some)
     assert not miss["census_complete"] and miss["weights"] is None and miss["census_missing"] == [some]
     assert not miss["combined_gate"]
     by_rank = sorted({int(r["deal"]): int(r["hash_rank"]) for r in rows if r["in_500"] == "1"}.items(),
                      key=lambda x: x[1])
     tenth = by_rank[10][0]
-    cut = D.prefix_weights(lambda k: not (k[1] == tenth and k not in arrivals))
+    cut = C.prefix_weights(lambda k: not (k[1] == tenth and k not in arrivals))
     nonarr10 = sum(1 for r in rows if r["in_500"] == "1" and int(r["deal"]) in {d for d, _ in by_rank[:10]}
                    and r["a8_boss_arrival"] != "1")
     assert cut["k"] == 10 and sum(cut["weights"].values()) == pytest.approx(len(arrivals) + nonarr10 * 100.0)
     assert cut["prefix_deals"] == [d for d, _ in by_rank[:10]]
-    zero = D.prefix_weights(lambda k: k in arrivals)
+    zero = C.prefix_weights(lambda k: k in arrivals)
     first = by_rank[0][0]
     if not all((int(r["copy"]), first) in arrivals for r in rows if int(r["deal"]) == first):
         assert zero["census_complete"] and zero["k"] == 0 and set(zero["weights"]) == arrivals
@@ -490,19 +679,23 @@ def test_prefix_weights_census_first():
 
 
 def test_the_prefix_file_round_trips_through_the_reader(tmp_path, stub_checks, monkeypatch):
-    """The contract with fix B: `prefix OUT` writes OUT/prefix.json; `round32_check.read_prefix` validates it and
-    gives tuples. A capped run is readable; its accepted games failing a field are `blocked` with their weight."""
-    out = tmp_path / "o"
+    """The contract with the rules: `prefix OUT` writes OUT/prefix.json; `round32_check.read_prefix` recomputes it from
+    the finalized snapshot and gives tuples. A capped run is readable; its accepted games failing a field are
+    `blocked` with their weight. A file that differs from the recomputation, or a run changed since, refuses (code
+    review r2 B4)."""
+    out, led = tmp_path / "o", tmp_path / "h.jsonl"
     rows = rss.round32_list("sample")
     some = [(int(r["copy"]), int(r["deal"])) for r in rows[:3]]
     monkeypatch.setattr(C, "coverage_failures", lambda key, *a, **kw: {
         **{f: [] for f in C.COVERAGE_FIELDS}, "values": ["x"] if key == some[1] else []})
-    for k in some:
+    for k in some[:2]:
         job = D.Job(*k, "census")
         f = staged_game(out, job)
         check_one(out, job, f)
         finish(out, job, f, [])
-    (out / "manifest.json").write_text(json.dumps({"closed": "deadline", "complete": False}))
+    with pytest.raises(SystemExit, match="not a finished"):
+        D.main(["prefix", str(out)])                   # no prefix for a run still going
+    finalize(out, "production", led, complete=False, closed="deadline")
     assert D.main(["prefix", str(out)]) == 0
     doc = C.read_prefix(out / "prefix.json")
     assert doc["run"]["status"] == "capped" and set(doc["fields"]) == set(C.COVERAGE_FIELDS)
@@ -512,16 +705,26 @@ def test_the_prefix_file_round_trips_through_the_reader(tmp_path, stub_checks, m
     bad = json.loads((out / "prefix.json").read_text())
     bad["fields"]["values"]["combined_gate"] = True
     (tmp_path / "bad.json").write_text(json.dumps(bad))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="stale or altered"):
         C.read_prefix(tmp_path / "bad.json")
+    job = D.Job(*some[2], "census")                     # the run resumed and accepted another game
+    f = staged_game(out, job)
+    check_one(out, job, f)
+    finish(out, job, f, [])
+    with pytest.raises(ValueError, match="stale or altered"):
+        C.read_prefix(out / "prefix.json")
+    (out / "invalid.json").write_text("{}")             # invalidated after the file was written
+    with pytest.raises(ValueError, match="invalid"):
+        C.read_prefix(out / "prefix.json")
 
 
 # ------------------------------------------------------------------------------------------------ run
 @needs_models
-def test_resume_refuses_another_binding_or_a_failed_pass(tmp_path):
+def test_resume_refuses_another_binding_or_a_failed_pass(tmp_path, monkeypatch):
     out = tmp_path / "out"
     out.mkdir()
     led = tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
     h, _ = D.r31d.head()
     bind = D.binding("identity", ["off", "on"], "linux", h, [1], led.resolve(), None)
     (out / "launch.json").write_text(json.dumps({**bind, "head": "deadbeef"}))
@@ -530,7 +733,7 @@ def test_resume_refuses_another_binding_or_a_failed_pass(tmp_path):
     with pytest.raises(SystemExit, match="different"):
         D.run("identity", out, "linux", 1, 22.0, None, None, None, led, [1], **kw)
     (out / "launch.json").write_text(json.dumps(bind))
-    with pytest.raises(SystemExit, match="different"):
+    with pytest.raises(SystemExit, match="campaign host ledger"):   # code review r2 B5: never a fresh ledger
         D.run("identity", out, "linux", 1, 22.0, None, None, None, tmp_path / "fresh.jsonl", [1], **kw)
     with pytest.raises(SystemExit, match="different"):
         D.run("identity", out, "linux", 1, 22.0, None, None, None, led, [1, 4], **kw)
@@ -540,11 +743,12 @@ def test_resume_refuses_another_binding_or_a_failed_pass(tmp_path):
 
 
 @needs_models
-def test_run_charges_the_host_ledger_and_skips_accepted_games_on_resume(tmp_path, stub_checks):
+def test_run_charges_the_host_ledger_and_skips_accepted_games_on_resume(tmp_path, stub_checks, monkeypatch):
     """A simulated identity smoke of one pair through the real gate (comparisons stubbed): the games are staged,
     checked, published and accepted; the host ledger gets start and stop lines; the report is a smoke, never a
     certification; a resume plays nothing more."""
     out, led = tmp_path / "out", tmp_path / "h.jsonl"
+    monkeypatch.setattr(D, "HOST_LEDGER", led)
     (key,) = [j.key for j in D.jobs_for("identity", [1])[0][1]]
     sim = Sim({key[1]: 5})
     files: dict = {}

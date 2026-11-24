@@ -813,27 +813,197 @@ def accepted_games(out: Path, cell: str = "block") -> dict[tuple[int, int], dict
         for part, meta in parts.items():
             _verify_file(base / "capture" / meta["file"], meta["sha256"], f"capture part {part}")
         cov = None
-        if parts:
+        if line["round32"]["capture"]:               # every capture-on line has a receipt, parts or not (r2 B4)
             c = r.get("coverage") or {}
             cov = json.loads(_verify_file(base / "coverage" / Path(str(c.get("file"))).name, c.get("sha256"),
                                           "coverage receipt"))
-            if cov.get("record_sha256") != r["sha256"] or set(cov.get("fields") or {}) != set(COVERAGE_FIELDS):
-                raise ValueError(f"{out}: game {key}: the coverage receipt is stale (another line or field set)")
+            if cov.get("record_sha256") != r["sha256"] or set(cov.get("fields") or {}) != set(COVERAGE_FIELDS) or \
+                    [cov.get("copy"), cov.get("deal")] != list(key):
+                raise ValueError(f"{out}: game {key}: the coverage receipt is stale (another line, game or field set)")
+        elif r.get("coverage") is not None:
+            raise ValueError(f"{out}: game {key}: a capture-off line with a coverage receipt")
         games[key] = {"line": line, "ledger": r, "capture_dir": base / "capture", "coverage": cov}
     return games
 
 
+# ------------------------------------------------------------------------------------------------ the snapshot
+# A finalized accepted-run snapshot (code review r2 B1 and B4): the one view of a dispatcher OUT that certification,
+# the production receipt, the prefix and the analysis driver read. It is rebuilt from the files every time, never read
+# from a summary.
+SNAPSHOT_SCHEMA = "round32-accepted-snapshot-v1"
+FINAL = ("complete", "capped")
+
+
+def _sha_file(f: Path) -> str | None:
+    return hashlib.sha256(Path(f).read_bytes()).hexdigest() if Path(f).exists() else None
+
+
+def _host_lines(path: Path) -> list[dict]:
+    return [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()] if Path(path).exists() else []
+
+
+def _same_path(a, b) -> bool:
+    return Path(str(a)).expanduser().resolve() == Path(str(b)).expanduser().resolve()
+
+
+def accepted_snapshot(out: Path, recheck_coverage: bool = False) -> dict:
+    """The finalized accepted-run snapshot of a dispatcher OUT. Returns {"doc": the JSON-ready snapshot, "games":
+    {cell: accepted_games(out, cell)}} after checking, from the files:
+    - the run path: OUT holds `launch.json` (its binding), `manifest.json` (written at exit) and `ledger.jsonl`;
+    - the disposition: the run status (`run_status`) is "complete" or "capped" (an invalid or incomplete run refuses);
+    - the launches: every run ID that accepted a game, and the manifest's run ID, has a start and a stop row in the
+      bound host ledger for this OUT, on one host of the launch platform and at the launch head; no launch on this OUT
+      is still open (a start row without its stop);
+    - every accepted game re-verified (`accepted_games`: the line, each capture part and the coverage receipt against
+      the acceptance ledger row); with `recheck_coverage`, the coverage checks re-run on the accepted parts and their
+      result equal to the receipt's.
+    `doc` (schema `round32-accepted-snapshot-v1`): {"schema", "out", "mode", "platform", "head", "host",
+    "host_ledger", "run_ids", "manifest_run_id", "disposition", "closed", "ledger_sha256", "launch_sha256",
+    "cells": {cell: {"copy:deal": {"line_sha256", "parts": {part: sha256}, "coverage_sha256" (None: capture off),
+    "coverage": {field: bool pass} (None: capture off), "run_id"}}}, "digest"}; `digest` is the sha256 of the
+    canonical doc without it. Production OUTs have one cell, "production" (the census and rest rows together);
+    identity OUTs "off" and "on". Raises ValueError when any check fails."""
+    out = Path(out).expanduser().resolve()
+    files = {n: out / n for n in ("launch.json", "manifest.json", "ledger.jsonl")}
+    st = run_status(out)
+    if st["status"] == "invalid":
+        raise ValueError(f"{out}: the pass is invalid ({json.dumps(st['why'])[:300]}); nothing is read")
+    if missing := [n for n, f in files.items() if not f.exists()]:
+        raise ValueError(f"{out}: not a finished dispatcher OUT (no {', '.join(missing)})")
+    if st["status"] not in FINAL:
+        raise ValueError(f"{out}: the run is {st['status']}, not finalized ({' or '.join(FINAL)})")
+    bind = json.loads(files["launch.json"].read_text())
+    man = json.loads(files["manifest.json"].read_text())
+    mode, platform, head = bind.get("mode"), bind.get("platform"), bind.get("head")
+    if man.get("mode") != mode or man.get("head") != head or man.get("platform") != platform:
+        raise ValueError(f"{out}: the manifest's mode, head or platform is not the launch binding's")
+    cells = {"production": "block"} if mode == "production" else {"off": "off", "on": "on"}
+    games = {c: accepted_games(out, cell) for c, cell in cells.items()}
+    led = Path(str(bind.get("host_ledger") or "")).expanduser()
+    lines = [x for x in _host_lines(led) if x.get("out") and _same_path(x["out"], out)]
+    starts = {x.get("run_id"): x for x in lines if x.get("event") == "start"}
+    stops = {x.get("run_id"): x for x in lines if x.get("event") == "stop"}
+    if still := sorted(set(starts) - set(stops)):
+        raise ValueError(f"{out}: launch {still[0]} has no stop row in {led}: the run is not finalized")
+    run_ids = sorted({g["ledger"].get("run_id") for c in games.values() for g in c.values()} |
+                     {man.get("run_id")}, key=str)
+    hosts = set()
+    for rid in run_ids:
+        a, b = starts.get(rid), stops.get(rid)
+        if a is None or b is None:
+            raise ValueError(f"{out}: launch {rid!r} has no start and stop rows for this OUT in {led}")
+        if a.get("head") != head or a.get("host") != b.get("host") or \
+                not str(a.get("host", "")).startswith(f"{platform}:"):
+            raise ValueError(f"{out}: launch {rid} ran on {a.get('host')} at {a.get('head')}, not {platform} at {head}")
+        hosts.add(a["host"])
+    if len(hosts) != 1:
+        raise ValueError(f"{out}: the launches ran on more than one host: {sorted(hosts)}")
+    doc_cells: dict = {}
+    for c, acc in games.items():
+        doc_cells[c] = {}
+        for key, g in sorted(acc.items()):
+            r, cov = g["ledger"], g["coverage"]
+            if recheck_coverage and cov is not None:
+                try:
+                    again = coverage_failures(key, g["line"], load_capture(g["line"], g["capture_dir"]))
+                except CaptureUnreadable as e:
+                    again = {f: [str(e)] for f in COVERAGE_FIELDS}
+                if canonical(again) != canonical(cov["fields"]):
+                    raise ValueError(f"{out}: game {key}: coverage re-run on the accepted parts is not its receipt's")
+            doc_cells[c][f"{key[0]}:{key[1]}"] = {
+                "line_sha256": r["sha256"], "parts": {p: m["sha256"] for p, m in (r.get("parts") or {}).items()},
+                "coverage_sha256": None if cov is None else r["coverage"]["sha256"],
+                "coverage": None if cov is None else {f: not v for f, v in cov["fields"].items()},
+                "run_id": r.get("run_id")}
+    doc = {"schema": SNAPSHOT_SCHEMA, "out": str(out), "mode": mode, "platform": platform, "head": head,
+           "host": hosts.pop(), "host_ledger": str(led), "run_ids": run_ids, "manifest_run_id": man.get("run_id"),
+           "disposition": st["status"], "closed": st.get("closed"), "ledger_sha256": st["ledger_sha256"],
+           "launch_sha256": _sha_file(files["launch.json"]), "cells": doc_cells}
+    doc["digest"] = hashlib.sha256(canonical(doc).encode()).hexdigest()
+    return {"doc": doc, "games": games}
+
+
+def verify_snapshot(doc: dict) -> list[str]:
+    """A saved snapshot doc against its OUT now: the snapshot rebuilt from the files must be the same (its digest).
+    Empty when it still holds."""
+    try:
+        again = accepted_snapshot(Path(doc["out"]))["doc"]
+    except (ValueError, KeyError, TypeError, OSError) as e:
+        return [f"the snapshot cannot be rebuilt: {e}"[:500]]
+    return [] if again.get("digest") == doc.get("digest") else \
+        [f"{doc['out']}: the accepted run changed since the snapshot (digest {str(doc.get('digest'))[:12]} -> "
+         f"{again['digest'][:12]})"]
+
+
 # ------------------------------------------------------------------------------------------------ the prefix file
+def prefix_weights(passing) -> dict:
+    """Plan 3.1 (Sol B6) for one field: `passing(key)` is True when the game is accepted and passes that field's
+    coverage. Returns {"census_complete", "census_missing", "k", "prefix_deals", "combined_gate", "weights"}: when
+    all 341 Ante 8 Boss arrivals pass, the longest complete-deal prefix of the 500 deals in hash order (k deals,
+    arrival-complete deals included) is accepted, arrivals weigh 1 and each prefix non-arrival game 1,000 / k; a
+    zero-length prefix keeps the census weights and withholds the combined gate; with an incomplete census the combined
+    weights are withheld (`weights` None) and the missing games are listed."""
+    rows = rss.round32_list("sample")
+    arrivals = [(int(r["copy"]), int(r["deal"])) for r in rows if r["a8_boss_arrival"] == "1"]
+    missing = [k for k in arrivals if not passing(k)]
+    if missing:
+        return {"census_complete": False, "census_missing": missing, "k": None, "prefix_deals": [],
+                "combined_gate": False, "weights": None}
+    by_deal: dict[int, list[dict]] = {}
+    for r in rows:
+        if r["in_500"] == "1":
+            by_deal.setdefault(int(r["deal"]), []).append(r)
+    order = sorted(by_deal, key=lambda d: int(by_deal[d][0]["hash_rank"]))
+    k = 0
+    for d in order:
+        if not all(passing((int(r["copy"]), d)) for r in by_deal[d]):
+            break
+        k += 1
+    weights = {key: 1.0 for key in arrivals}
+    for d in order[:k]:
+        for r in by_deal[d]:
+            if r["a8_boss_arrival"] != "1":
+                weights[(int(r["copy"]), d)] = 1000.0 / k
+    return {"census_complete": True, "census_missing": [], "k": k, "prefix_deals": order[:k], "combined_gate": k > 0,
+            "weights": weights}
+
+
+def prefix_report(out: Path, snapshot: dict | None = None) -> dict:
+    """The checked census and prefix per coverage field (schema `round32-prefix-v1`), computed from the finalized
+    accepted-run snapshot of a production OUT (code review r2 B4: never from a printed status). A field's `blocked`
+    games are accepted games whose coverage failed that field, with their design weight. Raises ValueError for a run
+    the snapshot refuses (invalid, incomplete, or not production)."""
+    snap = snapshot or accepted_snapshot(out)
+    doc = snap["doc"]
+    if doc["mode"] != "production":
+        raise ValueError(f"{doc['out']}: a prefix is computed for a production run only, not {doc['mode']}")
+    acc = doc["cells"]["production"]
+    design = {(int(r["copy"]), int(r["deal"])): float(r["design_weight"]) for r in rss.round32_list("sample")}
+    fields = {}
+    for field in COVERAGE_FIELDS:
+        ok = {_pair(k) for k, g in acc.items() if g["coverage"] is not None and g["coverage"][field]}
+        p = prefix_weights(lambda k, ok=ok: k in ok)
+        fields[field] = {**p, "census_missing": [list(x) for x in p["census_missing"]],
+                         "weights": None if p["weights"] is None else
+                         {f"{a}:{b}": w for (a, b), w in sorted(p["weights"].items())},
+                         "blocked": {f"{a}:{b}": design[(a, b)] for (a, b) in sorted({_pair(k) for k in acc} - ok)}}
+    return {"schema": PREFIX_SCHEMA, "out": doc["out"], "snapshot_digest": doc["digest"],
+            "run": {"status": doc["disposition"], "closed": doc["closed"], "ledger_sha256": doc["ledger_sha256"]},
+            "fields": fields}
+
+
 def _pair(s: str) -> tuple[int, int]:
     a, b = s.split(":")
     return int(a), int(b)
 
 
-def read_prefix(path) -> dict:
-    """The checked census and accepted prefix (plan 3.1) that `round32_dispatch.py prefix OUT` writes to
-    `OUT/prefix.json` (schema `round32-prefix-v1`), validated, with every game key as a (copy, deal) tuple. Returns
-    {"out", "run", "fields": {field: {"census_complete", "census_missing", "k", "prefix_deals", "combined_gate",
-    "weights", "blocked"}}} for every field of COVERAGE_FIELDS:
+def read_prefix(path, snapshot: dict | None = None) -> dict:
+    """The checked census and accepted prefix (plan 3.1) of `OUT/prefix.json` (schema `round32-prefix-v1`, written by
+    `round32_dispatch.py prefix OUT`), recomputed from the finalized accepted-run snapshot of the OUT it names (or the
+    given `snapshot`) and refused unless the file equals the recomputation (code review r2 B4: the file's printed status
+    and digest are never trusted; an OUT invalidated, resumed or changed since the file was written refuses). Returns
+    {"out", "run", "snapshot_digest", "fields": {field: {"census_complete", "census_missing", "k", "prefix_deals",
+    "combined_gate", "weights", "blocked"}}} for every field of COVERAGE_FIELDS, game keys as (copy, deal) tuples:
     - `census_complete`: all 341 Ante 8 Boss arrivals are accepted and pass this field's coverage;
     - `census_missing`: the arrivals that are not (list of keys);
     - `k`: the accepted complete-deal prefix of the 500 deals in hash order (None with an incomplete census);
@@ -842,35 +1012,27 @@ def read_prefix(path) -> dict:
     - `weights`: {key: weight} (arrivals 1.0, each prefix non-arrival 1000 / k), None with an incomplete census;
     - `blocked`: {key: design weight (1 arrival, 2 other)} of the accepted games whose coverage failed this field; their
       exposure is unknown, never zero, and keeps that weight in the coverage bounds.
-    Refuses (ValueError) a file of another schema or a malformed one, and a run whose status is not valid or capped."""
-    import math
+    Raises ValueError for a file of another schema, one that differs from the recomputation, or a run the snapshot
+    refuses."""
     doc = json.loads(Path(path).read_text())
-    if doc.get("schema") != PREFIX_SCHEMA:
-        raise ValueError(f"{path}: schema {doc.get('schema')!r} is not {PREFIX_SCHEMA}")
-    run = doc.get("run") or {}
-    if run.get("status") not in RUN_READABLE:
-        raise ValueError(f"{path}: run status {run.get('status')!r} (an invalid pass gives no prefix)")
-    fields = doc.get("fields") or {}
-    if set(fields) != set(COVERAGE_FIELDS):
-        raise ValueError(f"{path}: fields {sorted(fields)} are not {list(COVERAGE_FIELDS)}")
-    out = {}
-    for f, x in fields.items():
-        w = x.get("weights")
-        complete, k = bool(x.get("census_complete")), x.get("k")
-        if complete != (w is not None) or complete != (k is not None):
-            raise ValueError(f"{path}: field {f}: census, k and weights disagree")
-        if bool(x.get("combined_gate")) != (complete and k > 0):
-            raise ValueError(f"{path}: field {f}: combined_gate is not 'census complete and k > 0'")
-        weights = None if w is None else {_pair(s): float(v) for s, v in w.items()}
-        if weights is not None and not all(math.isfinite(v) and v > 0 for v in weights.values()):
-            raise ValueError(f"{path}: field {f}: a weight is not finite and positive")
-        blocked = {_pair(s): float(v) for s, v in (x.get("blocked") or {}).items()}
-        if not all(v in (1.0, 2.0) for v in blocked.values()):
-            raise ValueError(f"{path}: field {f}: a blocked design weight is not 1 or 2")
-        out[f] = {"census_complete": complete, "census_missing": [tuple(m) for m in x.get("census_missing") or []],
-                  "k": k, "prefix_deals": [int(d) for d in x.get("prefix_deals") or []],
-                  "combined_gate": bool(x.get("combined_gate")), "weights": weights, "blocked": blocked}
-    return {"out": doc.get("out"), "run": run, "fields": out}
+    if not isinstance(doc, dict) or doc.get("schema") != PREFIX_SCHEMA:
+        raise ValueError(f"{path}: schema {doc.get('schema') if isinstance(doc, dict) else None!r} is not "
+                         f"{PREFIX_SCHEMA}")
+    snap = snapshot or accepted_snapshot(Path(str(doc.get("out"))))
+    if snap["doc"]["out"] != doc.get("out"):
+        raise ValueError(f"{path}: names {doc.get('out')}, not the snapshot's {snap['doc']['out']}")
+    fresh = prefix_report(Path(snap["doc"]["out"]), snap)
+    if canonical(fresh) != canonical(doc):
+        raise ValueError(f"{path}: not the prefix of the accepted run now (stale or altered); rewrite it with "
+                         f"`round32_dispatch.py prefix`")
+    fields = {}
+    for f, x in fresh["fields"].items():
+        fields[f] = {"census_complete": x["census_complete"],
+                     "census_missing": [tuple(m) for m in x["census_missing"]], "k": x["k"],
+                     "prefix_deals": [int(d) for d in x["prefix_deals"]], "combined_gate": x["combined_gate"],
+                     "weights": None if x["weights"] is None else {_pair(k): float(v) for k, v in x["weights"].items()},
+                     "blocked": {_pair(k): float(v) for k, v in x["blocked"].items()}}
+    return {"out": fresh["out"], "run": fresh["run"], "snapshot_digest": fresh["snapshot_digest"], "fields": fields}
 
 
 def _games(out: Path, cell: str, raw: bool) -> dict[tuple[int, int], tuple[dict, Path]]:
