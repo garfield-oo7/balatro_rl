@@ -428,25 +428,59 @@ def test_load_public_refuses_a_part_that_moves_hidden_data_public(game, tmp_path
 
 
 def test_mask_layers_are_separate_read_facts(game):
-    """Code review r1 B7: the base mask is read from the engine (the table prefix), the wrapper mask is the wrapper's
-    (idle swaps off), and the network mask is the policy mask at kind a and "not applicable" at the scripted kinds b
-    and c, where the base and wrapper masks are still read."""
+    """Amendment A2 item 2: the base mask is copied at every boundary through the loop's pure table-prefix read; the
+    wrapper mask (idle swaps off) only where the loop computed it for the same state: kind a, the last kind b row of a
+    firing that ended on a reroll, and kind c; elsewhere None (not applicable). The network mask is the policy mask at
+    kind a and "not applicable" at the scripted kinds b and c."""
     rows = game["out"]["records"]["decisions"]
-    swaps = 0
+    firings = {f["key"]: f for f in game["out"]["records"]["rr_firings"]}
+    swaps, na = 0, 0
     for r in rows:
         m = r["masks"]
         n = len(r["table"])
         assert m["base_read"] and m["base_prefix"] and m["base"] == "1" * n and r["base_mask"] == m["base"]
-        assert isinstance(m["wrapper"], str) and len(m["wrapper"]) == n
+        f = firings.get(r.get("rr_firing")) if r["kind"] == "b" else None
+        last_b = f is not None and r["step"] == f["step"] + f["steps"]
+        if r["kind"] in ("a", "c") or last_b:
+            assert isinstance(m["wrapper"], str) and len(m["wrapper"]) == n and r["wrapper_mask"] == m["wrapper"]
+        else:
+            assert m["wrapper"] is None and r["wrapper_mask"] is None
+            na += 1
         if r["kind"] == "a":
             assert len(m["network"]) == n and r["net_mask"] == m["network"]
         else:
             assert m["network"] == "not_applicable" and r["net_mask"] is None
         for i, (t, e, c) in enumerate(r["table"]):
-            if t in (rc.SWAP_L, rc.SWAP_R) and r["phase"] == "shop":
+            if t in (rc.SWAP_L, rc.SWAP_R) and r["phase"] == "shop" and m["wrapper"] is not None:
                 assert m["base"][i] == "1" and m["wrapper"][i] == "0"            # wrapper-masked, engine-legal
                 swaps += 1
     assert swaps and {r["kind"] for r in rows} == {"a", "b", "c"}
+
+
+def test_the_recorder_makes_no_wrapper_or_network_mask_call(monkeypatch):
+    """Amendment A2 item 2: the capture binds only the pure table-prefix read; the wrapper's `action_masks` is never
+    called from a capture hook."""
+    import inspect
+    assert list(inspect.signature(rc.Capture.bind_reads).parameters) == ["self", "base"]
+    from balatro_wrappers import RunWrapper
+    calls = {"in_hook": 0}
+    real_mask, real_hook = RunWrapper.action_masks, rss._captured
+    depth = {"n": 0}
+
+    def counted(self):
+        calls["in_hook"] += depth["n"] > 0
+        return real_mask(self)
+
+    def hooked(*a, **k):
+        depth["n"] += 1
+        try:
+            return real_hook(*a, **k)
+        finally:
+            depth["n"] -= 1
+    monkeypatch.setattr(RunWrapper, "action_masks", counted)
+    monkeypatch.setattr(rss, "_captured", hooked)
+    play(fixture_snap(), rc.Capture(1, 797001))
+    assert calls["in_hook"] == 0
 
 
 def test_scripted_exclusions_are_recorded_apart_from_the_masks(game):
@@ -511,7 +545,7 @@ def arcana():
     env.reset(seed=797001)
     env.step(next(i for i, a in enumerate(rw.action_table) if int(a.action_type) == rc.OPEN and a.entity_target == 1))
     cap = rc.Capture(1, 797001)
-    cap.bind_reads(base=rw.env.action_masks, wrapper=env.action_masks)
+    cap.bind_reads(base=rw.env.action_masks)
     return {"rw": rw, "env": env, "cap": cap, "d": lambda: rs3.snapshot_of(rw.cache).d}
 
 

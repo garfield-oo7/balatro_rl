@@ -1937,7 +1937,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
     if reset_hash is not None:                       # Round 32: the post-reset hash (plan 3.2)
         reset_hash.append(rw.cache.game.state_hash())
     if capture is not None:                          # Round 32 (code review r1 B7): the base and wrapper mask reads
-        capture.bind_reads(base=rw.env.action_masks, wrapper=env.action_masks)
+        capture.bind_reads(base=rw.env.action_masks)  # A2 item 2: the pure table-prefix read only
     ctrl.start(seed)
     dct = ctrl.dc_tracker                            # Round 30 DC (None in every other arm)
     if dct is not None:
@@ -2078,6 +2078,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 hand_over_8 += int(round(float(obs["global"][15]) * 15) > 8)
                 cards_over_8 += int(round(float(obs["global"][15]) * 15) <= 8 and len(hand) > 8)
                 table_full += int(len(table) >= len(mask))
+        held_wrapper = mask if decision is None else None   # Round 32 (A2 item 2): the latest wrapper mask computed
         if capture is not None and decision is None and phase in SHOP_PHASES:   # Round 32 kind a, before its action
             _captured(rw, seed, steps, capture.decision, rw, step=steps, phase=phase, visit=len(ctrl.visits), d=snap.d,
                       table=table, wrapper_mask=mask, net_mask=m, proposal=int(a))
@@ -2174,12 +2175,15 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 scripted_trace(trace, q_fired.trace, steps)
             if q_fired.swap is not None:                 # retention only for an executed swap (plan section 3 step 7)
                 ctrl.rr_tracker.swapped_rr(q_fired, ohr.blinds_done(env))
+            rr_wrapper = None
             if q_fired.steps:                            # NextRound re-resolved from the final table, no policy call
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
-                a = jor.next_round_index(table, env.action_masks())
+                held_wrapper = rr_wrapper = env.action_masks()
+                a = jor.next_round_index(table, held_wrapper)
             if capture is not None:                      # Round 32: the last kind b row, firing record, R pairs
-                _captured(rw, seed, steps, capture.after_rr, rw, step=steps, d=snap.d, fired=q_fired)
+                _captured(rw, seed, steps, capture.after_rr, rw, step=steps, d=snap.d, fired=q_fired,
+                          wrapper_mask=rr_wrapper)
             if ctrl.b1 and rao.b1_trigger(q_fired):     # Round 28 B1: RR78 stopped on its floor at exit 23
 
                 def b1_step(s, fa_b, _st=[steps]):       # trade steps "B1" (visit stats as R's), rerolls "B1R" (kept
@@ -2255,11 +2259,12 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             if fired.swaps:                              # NextRound re-resolved from the final table, no policy call
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
-                a = jor.next_round_index(table, env.action_masks())
+                held_wrapper = env.action_masks()
+                a = jor.next_round_index(table, held_wrapper)
         if capture is not None and decision is None and phase == "shop" and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND:   # Round 32 kind c: after RR78 and AO
             _captured(rw, seed, steps, capture.post_scripted, rw, step=steps, visit=len(ctrl.visits), d=snap.d,
-                      table=table, wrapper_mask=None)
+                      table=table, wrapper_mask=held_wrapper)
         fa = table[int(a)] if int(a) < len(table) else None
         if ctrl.deck and fa is not None:
             if decision is None and phase == "selecting_hand" and int(fa.action_type) == 0 and fa.card_target:

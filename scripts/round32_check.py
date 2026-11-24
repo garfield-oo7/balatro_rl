@@ -660,7 +660,8 @@ def _masks(G: _Game, bad: list) -> None:
             bad.append(f"{lab}: row {r['row']}: the resolved action is off in the engine type mask")
         net = m.get("network")
         if not (m.get("base_read") is True and m.get("base_prefix") is True and m.get("base") == "1" * n and
-                r.get("base_mask") == m["base"] and _bits(m.get("wrapper"), n) and
+                r.get("base_mask") == m["base"] and
+                (_bits(m.get("wrapper"), n) or (m.get("wrapper") is None and r["kind"] == "b")) and
                 (net == "not_applicable" if r["kind"] != "a" else (_bits(net, n) and r.get("net_mask") == net))):
             bad.append(f"{lab}: row {r['row']} base, wrapper or network mask is missing or malformed")
 
@@ -744,7 +745,7 @@ def passed(res: dict) -> bool:
 # `<cell>/capture/` and `<cell>/coverage/` only after its archive gate passed, and its ledger row (status "pass") is
 # the immutable acceptance record: the line's sha256, each capture part's file and sha256, and the coverage receipt's
 # file and sha256. Every reader goes through `accepted_games`.
-RUN_READABLE = ("complete", "capped", "incomplete")
+RUN_READABLE = ("complete", "capped", "interrupted", "incomplete")
 CAPPED = ("deadline", "disk_cap")
 
 
@@ -769,6 +770,8 @@ def run_status(out: Path) -> dict:
     closed = man.get("closed")
     if man.get("complete"):
         return {**base, "status": "complete", "closed": closed}
+    if closed == "interrupted":                         # amendment A2 item 1: a worker crash; resumable, not invalid
+        return {**base, "status": "interrupted", "closed": closed}
     if closed in CAPPED or any(r.get("status") in ("terminated", "late", "disk_cap") for r in rows):
         return {**base, "status": "capped", "closed": closed}
     return {**base, "status": "incomplete", "closed": closed}
@@ -831,7 +834,8 @@ def accepted_games(out: Path, cell: str = "block") -> dict[tuple[int, int], dict
 # the production receipt, the prefix and the analysis driver read. It is rebuilt from the files every time, never read
 # from a summary.
 SNAPSHOT_SCHEMA = "round32-accepted-snapshot-v1"
-FINAL = ("complete", "capped")
+FINAL = ("complete", "capped", "interrupted")   # interrupted: A2 item 1 (production uses its checked prefix
+#                                                   only when the caps prevent a resume; certification needs complete)
 
 
 def _sha_file(f: Path) -> str | None:

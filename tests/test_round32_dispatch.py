@@ -611,19 +611,17 @@ def test_a_gate_mismatch_terminates_in_flight_work_instead_of_draining_it():
     assert sim.terminated
 
 
-def test_the_earliest_failure_is_kept_with_its_game_and_run_id(tmp_path, monkeypatch):
-    """Should-fix 1 (code review r2): the first failure goes to invalid.json, the manifest and the log, with its game
-    key and run ID; a later failure while the scheduler shuts down never replaces it. Here a worker error comes first
-    (Round 31's handling, which amendment A2 decides, lets the other game finish) and the other game then fails its
-    gate."""
+def sim_run(tmp_path, monkeypatch, walk, durations, *, errors=None, check=None, pins=None, out=None):
+    """One simulated identity launch through `run` (comparisons stubbed by the caller): `errors[deal]` makes that game's
+    worker return an error instead of a record; `pins()` the dispatcher's pin re-check."""
     led = tmp_path / "h.jsonl"
     monkeypatch.setattr(D, "HOST_LEDGER", led)
     if not MODELS:
         monkeypatch.setattr(D, "model_pins", lambda: MODELS3)
-    (k1, k2) = [j.key for j in D.jobs_for("identity", [1, 13])[0][1]]
-    sim = Sim({k1[1]: 5, k2[1]: 9})
+    sim = Sim(durations)
     files, jobs = {}, {}
-    out = tmp_path / "out"
+    out = out or tmp_path / "out"
+    errors = errors or {}
 
     def factory():
         orig_poll = sim.poll
@@ -633,23 +631,88 @@ def test_the_earliest_failure_is_kept_with_its_game_and_run_id(tmp_path, monkeyp
             Sim.start(sim, w, job)
 
         def poll():
-            return [(w, D.Result(False, error="worker crashed") if jobs[w].key == k1 else
+            return [(w, D.Result(False, error=errors[jobs[w].deal]) if jobs[w].deal in errors else
                      D.Result(True, str(files[w]), r.t0, r.t1, r.seconds, t_commit=r.t_commit))
                     for w, r in orig_poll()]
         sim.start, sim.poll, sim.close = start, poll, lambda: None
         return sim
     kw = dict(skip_host_checks=True, runner_factory=factory, clock=sim.clock, sleep=sim.sleep, power=sim.power,
-              check=lambda job, res, data: [f"archive: later failure {job.deal}"],
-              dispatcher_kw={"call": sim.call, "tick": 1.0, "power_every": 1.0})
-    assert D.run("identity", out, "linux", 2, 22.0, None, None, None, led, [1, 13], **kw) == 1
+              check=check, dispatcher_kw={"call": sim.call, "tick": 1.0, "power_every": 1.0,
+                                          **({"pins": pins} if pins else {})})
+    code = D.run("identity", out, "linux", 2, 22.0, None, None, None, led, walk, **kw)
+    return code, out, sim
+
+
+def test_the_earliest_failure_is_kept_with_its_game_and_run_id(tmp_path, stub_checks, monkeypatch):
+    """Should-fix 1 (code review r2): the first failure goes to invalid.json, the manifest and the log, with its game
+    key and run ID; the other in-flight game is terminated, never drained into a second failure."""
+    (k1, k2) = [j.key for j in D.jobs_for("identity", [1, 13])[0][1]]
+    code, out, _ = sim_run(tmp_path, monkeypatch, [1, 13], {k1[1]: 5, k2[1]: 9},
+                           check=lambda job, res, data: [f"archive: mismatch {job.deal}"])
+    assert code == 1
     rows = C.ledger_rows(out)
-    assert [(r["deal"], r["status"]) for r in rows] == [(k1[1], "fail"), (k2[1], "fail")]
+    assert [(r["deal"], r["status"]) for r in rows] == [(k1[1], "fail"), (k2[1], "terminated")]
     first = json.loads((out / "invalid.json").read_text())
     man = json.loads((out / "manifest.json").read_text())
-    assert first["game"] == list(k1) and "worker crashed" in first["failures"][0] and first["run_id"] == man["run_id"]
-    assert man["first_failure"] == first and all(r["run_id"] == man["run_id"] for r in rows)
+    assert first["game"] == list(k1) and first["failures"] == [f"archive: mismatch {k1[1]}"]
+    assert first["run_id"] == man["run_id"] and man["first_failure"] == first
+    assert all(r["run_id"] == man["run_id"] for r in rows)
     log = json.loads((out / "power_log.json").read_text())
     assert [e["game"] for e in log if e["event"] == "first_failure"] == [list(k1)]
+
+
+def test_a_worker_crash_interrupts_the_launch_and_a_resume_finishes_it(tmp_path, stub_checks, monkeypatch):
+    """Amendment A2 item 1: a worker crash before a checked result leaves the game unaccepted, stops submissions,
+    terminates in-flight work, charges the active time and records an interrupted launch (never an invalid pass). A
+    resume of the same bound output replays the crashed game."""
+    (k1, k2) = [j.key for j in D.jobs_for("identity", [1, 13])[0][1]]
+    code, out, sim = sim_run(tmp_path, monkeypatch, [1, 13], {k1[1]: 5, k2[1]: 9},
+                             errors={k1[1]: "RuntimeError: the engine panicked"})
+    assert code == 1 and not (out / "invalid.json").exists() and sim.terminated
+    rows = C.ledger_rows(out)
+    assert [(r["deal"], r["status"]) for r in rows] == [(k1[1], "crash"), (k2[1], "terminated")]
+    st = C.run_status(out)
+    man = json.loads((out / "manifest.json").read_text())
+    assert st["status"] == "interrupted" and man["closed"] == "interrupted" and "first_failure" not in man
+    led = tmp_path / "h.jsonl"
+    stop = [x for x in D.host_ledger_lines(led) if x["event"] == "stop"]
+    assert len(stop) == 1 and stop[0]["active_seconds"] > 0 and stop[0]["closed"] == "interrupted"
+    assert D.certification_failures(
+        out, "linux", D.r31d.head()[0], D.model_pins(), D.list_pins(), led)       # interrupted: never certifies
+    code, out, sim = sim_run(tmp_path, monkeypatch, [1, 13], {k1[1]: 5, k2[1]: 9}, out=out)
+    assert code == 0 and C.run_status(out)["status"] == "complete"
+    assert set(C.accepted_games(out, "off")) == set(C.accepted_games(out, "on")) == {k1, k2}
+
+
+@pytest.mark.parametrize("case", ["pin", "isolation"])
+def test_a_pin_failure_or_an_isolation_assertion_in_a_worker_invalidates_the_pass(tmp_path, stub_checks, monkeypatch,
+                                                                                   case):
+    """Amendment A2 item 1: a verified input-pin failure (the dispatcher re-checks the pins when a worker errs) or a
+    capture isolation assertion invalidates the pass; in-flight work is terminated."""
+    (k1, k2) = [j.key for j in D.jobs_for("identity", [1, 13])[0][1]]
+    err = "SystemExit: list moved" if case == "pin" else \
+        f"AssertionError: {D.ISOLATION_ASSERT} (seed {k1[1]}, step 40)"
+    code, out, _ = sim_run(tmp_path, monkeypatch, [1, 13], {k1[1]: 5, k2[1]: 9}, errors={k1[1]: err},
+                           pins=(lambda: ["list sample: sha256 x is not the pinned y"]) if case == "pin" else None)
+    assert code == 1 and C.run_status(out)["status"] == "invalid"
+    first = json.loads((out / "invalid.json").read_text())
+    assert first["game"] == list(k1) and (first["failures"][0].count("pin: ") if case == "pin" else
+                                          D.ISOLATION_ASSERT in first["failures"][0])
+    assert [r["status"] for r in C.ledger_rows(out)] == ["fail", "terminated"]
+
+
+def test_a_resume_under_another_binding_leaves_the_disposition_intact(tmp_path, stub_checks, monkeypatch):
+    """Amendment A2 item 1: an attempted resume with a different binding is rejected and leaves the existing pass's
+    files and disposition as they were."""
+    (k1, k2) = [j.key for j in D.jobs_for("identity", [1, 13])[0][1]]
+    code, out, _ = sim_run(tmp_path, monkeypatch, [1, 13], {k1[1]: 5, k2[1]: 9},
+                           errors={k1[1]: "RuntimeError: boom"})
+    before = {f.name: f.read_bytes() for f in out.iterdir() if f.is_file()}
+    led_before = (tmp_path / "h.jsonl").read_bytes()
+    with pytest.raises(SystemExit, match="different"):
+        sim_run(tmp_path, monkeypatch, [1], {k1[1]: 5}, out=out)
+    assert {f.name: f.read_bytes() for f in out.iterdir() if f.is_file()} == before
+    assert (tmp_path / "h.jsonl").read_bytes() == led_before and C.run_status(out)["status"] == "interrupted"
 
 
 # ------------------------------------------------------------------------------------------------ prefix

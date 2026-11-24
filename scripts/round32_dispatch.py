@@ -88,6 +88,7 @@ IDENTITY_PAIRS = 30
 RECEIPT_SCHEMA = "round32-cap-receipt-v1"
 PRODUCTION_CELLS = ("census", "rest")
 Result, Call, ProcessRunner, overlap = r31d.Result, r31d.Call, r31d.ProcessRunner, r31d.overlap
+ISOLATION_ASSERT = "Round 32 capture changed the game or a generator"   # rust_scripted_shop._captured's assert
 
 
 @dataclasses.dataclass(frozen=True)
@@ -310,10 +311,12 @@ class Dispatcher(r31d.Dispatcher):
     are terminated, and a game that finished over it is recorded "disk_cap", not accepted."""
 
     def __init__(self, *a, disk: Callable[[], int] = lambda: 0, disk_cap: int = DISK_CAP,
-                 heartbeat: Callable[[float], None] = lambda s: None, **kw) -> None:
+                 heartbeat: Callable[[float], None] = lambda s: None, pins: Callable[[], list[str]] = lambda: [],
+                 **kw) -> None:
         super().__init__(*a, **kw)
         self.disk, self.disk_cap, self._disk_t, self.disk_seen = disk, disk_cap, None, 0
         self.heartbeat, self._beat = heartbeat, 0.0
+        self.pins = pins
 
     def _cell_done(self, i: int) -> bool:
         """Round 31's test keyed by (copy, deal) alone; identity mode plays the same games in two cells, so a record
@@ -336,18 +339,43 @@ class Dispatcher(r31d.Dispatcher):
         return super().expired()
 
     def _finish(self, w: int, res: Result) -> bool:
-        """Round 31's check of one finished game, plus (code review r2 B1): a gate mismatch (the checker failed a game
-        whose worker returned a record) terminates every in-flight game at once instead of draining it. A worker error
-        (`res.ok` False) keeps Round 31's handling (amendment A2 decides it)."""
+        """Round 31's check of one finished game, with amendment A2 item 1 and code review r2 B1:
+        - a worker error that is not a verified input-pin failure (the dispatcher re-checks every list and model pin
+          now) or a capture isolation assertion is a crash: the game is unaccepted (status "crash"), submissions stop,
+          in-flight work is terminated and the launch closes "interrupted" (resumable; never invalid);
+        - a pin failure, an isolation assertion, or a gate mismatch (archive or on/off) fails the game and invalidates
+          the pass, and in-flight work is terminated at once instead of drained."""
+        if not res.ok:
+            job, t = self.inflight[w]
+            pins = self.pins()
+            if not pins and ISOLATION_ASSERT not in (res.error or ""):
+                del self.inflight[w]
+                self._record(self._rec(job, w, t, res, "crash", [
+                    f"{job.agent} deal {job.deal}: worker crash before a checked result: {res.error}"[:2000]]))
+                self.closed = self.closed or "interrupted"
+                self.log({"event": "close", "why": "interrupted", "game": list(job.key), "t": self.clock()})
+                self.idle.append(w)
+                self._terminate_inflight("worker crash")
+                if self.expired():
+                    self._expire()
+                    return False
+                return True
+            if pins:
+                res = dataclasses.replace(res, error=f"pin: {'; '.join(pins)} (worker: {res.error})"[:2000])
         more = super()._finish(w, res)
         last = self.records[-1] if self.records else None
-        if res.ok and last is not None and last["status"] == "fail" and self.inflight:
-            self.runner.terminate()
-            for w2, (job, t) in sorted(self.inflight.items()):
-                self._record(self._rec(job, w2, t, None, "terminated", ["terminated after a gate mismatch"]))
-            self.inflight.clear()
-            self.log({"event": "terminate", "why": "gate mismatch", "t": self.clock()})
+        if last is not None and last["status"] == "fail":
+            self._terminate_inflight("gate mismatch" if res.ok else "invalidating worker error")
         return more
+
+    def _terminate_inflight(self, why: str) -> None:
+        if not self.inflight:
+            return
+        self.runner.terminate()
+        for w2, (job, t) in sorted(self.inflight.items()):
+            self._record(self._rec(job, w2, t, None, "terminated", [f"terminated: {why}"]))
+        self.inflight.clear()
+        self.log({"event": "terminate", "why": why, "t": self.clock()})
 
     def _record(self, r: dict) -> None:
         if r["status"] == "pass":                        # the cut-off before accepting (code review r1 B5)
@@ -426,6 +454,14 @@ def limit_failures(platform: str, hard: float, forecast: float | None) -> list[s
 
 
 # ------------------------------------------------------------------------------------------------ the receipt
+def model_pin_failures() -> list[str]:
+    try:
+        model_pins()
+    except SystemExit as e:
+        return [str(e)]
+    return []
+
+
 def model_pins() -> dict[int, str]:
     import round29_check as r29
     out = {}
@@ -734,7 +770,8 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
     d = Dispatcher([c for c in cells if c[1]] or [("block", [])], workers, barriers=True,
                    deadline=deadline, clock=clock, runner=runner, check=check or game_checker(out),
                    power=power or r31d.power_probe(platform), sleep=sleep, log=log, on_record=on_record, disk=disk,
-                   disk_cap=cutoff, heartbeat=heartbeat, **(dispatcher_kw or {}))
+                   disk_cap=cutoff, heartbeat=heartbeat,
+                   **{"pins": lambda: list_pin_failures() + model_pin_failures(), **(dispatcher_kw or {})})
     t_start = time.time()
     summary: dict = {"records": d.records, "closed": "error", "complete": False, "active_seconds": 0.0}
     try:
@@ -757,6 +794,7 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
             man["first_failure"] = json.loads((out / "invalid.json").read_text())
         if mode == "identity":                         # the status this exit gives (the manifest is not yet written)
             status = "invalid" if (out / "invalid.json").exists() else "complete" if summary.get("complete") else \
+                "interrupted" if summary.get("closed") == "interrupted" else \
                 "capped" if summary.get("closed") in C.CAPPED else "incomplete"
             man["identity"] = identity_report(out, walk is None, walk, status)
         (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True, default=str))

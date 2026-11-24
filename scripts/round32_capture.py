@@ -471,11 +471,12 @@ class Capture:
         self._after_reroll = False                    # the last executed shop action was a network Reroll
         self._reads: dict | None = None               # the loop's mask reads (bind_reads)
 
-    def bind_reads(self, *, base, wrapper) -> None:
-        """The play loop's mask reads (code review r1 B7): `base()` is the engine base mask that RR78 and AO hold
-        (`CompatGymEnv.action_masks`, the table prefix) and `wrapper()` the wrapper's mask (`RunWrapper.action_masks`).
-        Both are pure reads; each call runs inside the hook's isolation assert."""
-        self._reads = {"base": base, "wrapper": wrapper}
+    def bind_reads(self, *, base) -> None:
+        """The play loop's pure table-prefix read (amendment A2 item 2): `base()` is the engine base mask that RR78 and
+        AO hold (`CompatGymEnv.action_masks`, the table prefix), called inside the hook's isolation assert. The
+        recorder makes no wrapper or network mask call: those masks come from the loop, only when it has already
+        computed them for the same engine state."""
+        self._reads = {"base": base}
 
     # -------------------------------------------------------------------------------- rows
     def _row(self, kind: str, rw, step: int, phase: str, visit: int | None, d: dict, table, wrapper_mask, net_mask,
@@ -538,19 +539,19 @@ class Capture:
         return row
 
     def _masks(self, kind: str, n_tab: int, wrapper_mask, net_mask) -> dict:
-        """The three mask layers as separate facts (plan 3.3; code review r1 B7): `base` the engine base mask read at
-        this state (the table prefix: every table entry is engine-legal), `wrapper` the wrapper's mask (held by the
-        loop at kind a, read at kinds b and c), `network` the policy mask `m` at kind a and "not_applicable" at the
-        scripted kinds b and c, where no network mask is produced. `base_prefix` is True when the base mask read is
-        exactly the table prefix; `base_read` False only when no read was bound (a hand-made row in a test)."""
+        """The three mask layers as separate facts (plan 3.3; amendment A2 item 2): `base` the engine base mask at this
+        boundary, copied through the loop's pure table-prefix read (every table entry is engine-legal); `wrapper` the
+        wrapper's mask only when the loop already computed it for this engine state (kind a; the last kind b row after
+        RR78's steps; kind c), else None (not applicable: the rules read None as no such layer); `network` the policy
+        mask `m` used for the decision at kind a and "not_applicable" at the scripted kinds b and c. `base_prefix` is
+        True when the base mask read is exactly the table prefix; `base_read` False only when no read was bound (a
+        hand-made row in a test)."""
         reads = self._reads
         if reads is not None:
             raw = [bool(x) for x in reads["base"]()]
             base, prefix = bits(raw[:n_tab]), (not any(raw[n_tab:]) and len(raw) >= n_tab)
         else:
             base, prefix = "1" * n_tab, True
-        if wrapper_mask is None and reads is not None:
-            wrapper_mask = reads["wrapper"]()
         return {"base": base, "base_prefix": bool(prefix), "base_read": reads is not None,
                 "wrapper": None if wrapper_mask is None else bits(wrapper_mask[:n_tab]),
                 "network": bits(net_mask[:n_tab]) if (kind == "a" and net_mask is not None) else "not_applicable"}
@@ -618,13 +619,14 @@ class Capture:
         if rr["last_reroll"]:
             rr["k"] += 1
 
-    def after_rr(self, rw, *, step: int, d: dict, fired) -> None:
-        """After `fire_rr` returns (`step`: the step counter after the firing): the last post-reroll shelf, the firing
-        record with each evaluation's reroll count and next decision, R's scalar pair rows, the fixture."""
+    def after_rr(self, rw, *, step: int, d: dict, fired, wrapper_mask=None) -> None:
+        """After `fire_rr` returns (`step`: the step counter after the firing): the last post-reroll shelf (with the
+        wrapper mask the loop computed after RR78's steps, A2 item 2), the firing record with each evaluation's reroll
+        count and next decision, R's scalar pair rows, the fixture."""
         rr = self._rr
         assert rr is not None
         if rr["last_reroll"]:
-            row = self._row("b", rw, step, "shop", rr["visit"], d, rw.action_table, None, None, None)
+            row = self._row("b", rw, step, "shop", rr["visit"], d, rw.action_table, wrapper_mask, None, None)
             row["rr_k"] = rr["k"]
             rr["rows"][rr["k"]] = row["row"]
             self._shelf_row(row, "after_rr78_reroll")
