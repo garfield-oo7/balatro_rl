@@ -14,20 +14,29 @@ action and post-step hash, RR78, R and AO helper steps included), and every othe
 `ONOFF_DROP` at the top level and the pinned timing keys (`shop25_check.TIMING_KEYS`) at any depth. The off line's
 capture flag is False, the on line's True.
 
-**(c) Coverage.** Per game and per field (`COVERAGE_FIELDS`); a failing field is blocked, never zero exposure:
-`decisions` (a row with its public reference and hash at every decision point, reconciled with the events, rr_log and
-ao_log), `offer_ids` (each shelf offer and resolved entity resolves to its area and slot in the row's state),
-`shelves` (entry, after every reroll, proposed and post-scripted exit, each against the trace, and the shelf
-transitions), `packs` (contents and dealt hand at every pack decision), `reconcile` (buys, redemptions, opens and picks
-one to one with their events; fates distinct and known), `hidden` (the scorer loader refuses a hidden part),
-`boundary` (every artifact record reassembles to the pre-action boundary hash), `firings` (each RR78 firing's key,
-reroll count and next decisions against rr_log and the trace), `fixtures` (each anchor's fixture: lossless, initial
-hash at the archived firing step, helper actions and hashes against the trace).
+**(c) Coverage.** Per game and per field (`COVERAGE_FIELDS`); a failing field is blocked, never zero exposure, and
+the game keeps its weight. No check raises: missing or malformed capture data is a failure of the field it blocks.
+`decisions` (one row per decision point with its artifact record pair, key and hash; resolved and proposed descriptors
+equal to their table entries and the trace; actions equal to their events; exit, RR78 and AO steps reconciled),
+`offer_ids` (each shelf offer, resolved entity and target card resolves to its area, slot and sort_id in the row's
+state), `shelves` (each shelf row equal to the shelf of its decision row's state; entry, every reroll, proposed and
+post-scripted exit; the shelf transitions), `packs` (contents, dealt hand, kind, picks and return phase against the
+state, at every row), `reconcile` (buys, redemptions, opens and picks one to one with their events; every shown offer
+has a fate record whose points are the rows that show it and whose fate events each match an executed action and the
+shelf), `hidden` (the scorer loader refuses a hidden part; the public part conforms to the frozen schema; blob hashes;
+the partition: no allowlisted path in the hidden part, order permutations), `boundary` (every record reassembles to the
+pre-action boundary hash), `firings` (each RR78 firing's key, evaluations, payloads and R pair counts against rr_log,
+links to its decision rows, its complete helper range against the trace), `fixtures` (each anchor's fixture: one per
+visit, lossless, initial hash at the archived firing step, helper sequence equal to the firing's and the trace's),
+`masks` (engine mask facts, targeting facts and the base, wrapper and network masks against the table and the resolved
+action), `values` (cash, slots, held counts, sale values and interest inputs against the reassembled state and the
+cash-outs; the next blind against the archived blinds stream).
 
-Usage:
-  python scripts/round32_check.py archive OUT [--json FILE]          # (a) every game under OUT/ckpt
-  python scripts/round32_check.py coverage OUT [--json FILE]         # (c) every game, capture parts under OUT/capture
-  python scripts/round32_check.py onoff OFF_OUT ON_OUT [--json FILE] # (b) paired games
+Usage (a dispatcher OUT: its accepted games only, re-verified; an invalid pass refuses; `--raw` reads an ad-hoc folder):
+  python scripts/round32_check.py archive OUT [--cell CELL] [--json FILE]   # (a) every accepted game
+  python scripts/round32_check.py coverage OUT [--cell CELL] [--json FILE]  # (c) every accepted capture-on game
+  python scripts/round32_check.py onoff OUT [--json FILE]                   # (b) an identity OUT's accepted pairs
+  python scripts/round32_check.py onoff OFF_OUT ON_OUT --raw                # (b) two ad-hoc folders
 """
 from __future__ import annotations
 
@@ -864,27 +873,48 @@ def read_prefix(path) -> dict:
     return {"out": doc.get("out"), "run": run, "fields": out}
 
 
+def _games(out: Path, cell: str, raw: bool) -> dict[tuple[int, int], tuple[dict, Path]]:
+    """{key: (line, capture dir)}: a dispatcher OUT's accepted games (re-verified; an invalid pass refuses), or, with
+    `raw`, every line under OUT/ckpt (an ad-hoc folder, outside any acceptance)."""
+    if raw:
+        return {k: (g, Path(out) / "capture") for k, g in read_games(Path(out)).items()}
+    if not (Path(out) / "ledger.jsonl").exists():
+        raise SystemExit(f"{out}: no dispatcher ledger; pass --raw to read an ad-hoc folder")
+    try:
+        return {k: (x["line"], x["capture_dir"]) for k, x in accepted_games(Path(out), cell).items()}
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("mode", choices=("archive", "coverage", "onoff"))
     ap.add_argument("out")
-    ap.add_argument("on_out", nargs="?")
+    ap.add_argument("on_out", nargs="?", help="onoff --raw: the capture-on folder")
+    ap.add_argument("--cell", default="block", help="the dispatcher cell (block = production)")
+    ap.add_argument("--raw", action="store_true", help="read lines outside a dispatcher's acceptance")
     ap.add_argument("--json")
     a = ap.parse_args(argv)
     res: dict = {}
     if a.mode == "onoff":
-        off, on = read_games(Path(a.out)), read_games(Path(a.on_out))
+        if a.raw:
+            off, on = _games(Path(a.out), "off", True), _games(Path(a.on_out), "on", True)
+        else:
+            off, on = _games(Path(a.out), "off", False), _games(Path(a.out), "on", False)
         if set(off) != set(on):
             raise SystemExit(f"off and on hold different games: {sorted(set(off) ^ set(on))[:5]}")
-        res = {f"{k[0]}:{k[1]}": onoff_failures(f"copy {k[0]} deal {k[1]}", off[k], on[k]) for k in sorted(off)}
+        res = {f"{k[0]}:{k[1]}": onoff_failures(f"copy {k[0]} deal {k[1]}", off[k][0], on[k][0]) for k in sorted(off)}
     else:
-        games = read_games(Path(a.out))
+        games = _games(Path(a.out), a.cell, a.raw)
         for k in sorted(games):
-            g = games[k]
+            g, cdir = games[k]
             if a.mode == "archive":
                 res[f"{k[0]}:{k[1]}"] = archive_failures(k, g)
             else:
-                res[f"{k[0]}:{k[1]}"] = coverage_failures(k, g, load_capture(g, Path(a.out) / "capture"))
+                try:
+                    res[f"{k[0]}:{k[1]}"] = coverage_failures(k, g, load_capture(g, cdir))
+                except CaptureUnreadable as e:
+                    res[f"{k[0]}:{k[1]}"] = {f: [str(e)] for f in COVERAGE_FIELDS}
     bad = {k: v for k, v in res.items() if (any(v.values()) if isinstance(v, dict) else v)}
     print(json.dumps({"mode": a.mode, "games": len(res), "failing": len(bad), "failures": bad}, indent=1)[:20000])
     if a.json:
