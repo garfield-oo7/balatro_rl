@@ -353,14 +353,14 @@ def test_horizon_and_cells():
 
 # ------------------------------------------------------------------------------------------------ mask classes
 def test_mask_classes_from_reads():
-    r = row(table=[[5, None, None], [15, 0, None], [8, 0, None], [6, None, None]],
+    r = row(table=[[5, None, None], [15, 0, None], [8, 0, None], [6, None, None]], base_mask="1111",
             wrapper_mask="1011", net_mask="1010")
     r["targeting"]["type_mask"] = "".join("0" if t == 12 else "1" for t in range(23))
     r["targeting"]["entity_masks"].update({"22": "11000000", "15": "10000000"})   # B7: no entity mask is unknown
     assert R.mask_class(r, 12, 0) == "engine_illegal"
     assert R.mask_class(r, 22, 1) == "legal_absent"
-    assert R.mask_class(r, 15, 0) == "base_masked"                     # review r1 B7: the base mask is off
-    assert R.mask_class(r, 6) == "wrapper_masked"                      # base on, network off (plan 3.3), not a rule
+    assert R.mask_class(r, 15, 0) == "wrapper_masked"
+    assert R.mask_class(r, 6) == "wrapper_masked"                      # B7: base on, network off (plan 3.3), not a rule
     assert R.mask_class(r, 5) == "available"
     r["targeting"]["entity_masks"]["8"] = "0" * 8
     assert R.mask_class(r, 8, 0) == "engine_illegal"
@@ -409,7 +409,7 @@ def test_mask_classes_on_a_fixture_shop(engine_rows):
     assert not any(t == rc.USE for t, _, _ in table)                   # the held Magician: no shop-phase table entry
     assert R.mask_class(r, rc.USE, 0, cards=(0,)) == "engine_illegal"  # type 11 is off in the shop's type mask
     assert R.mask_class(r, rc.REDEEM, 0) == "available"
-    assert R.mask_class(r, rc.SWAP_R, 0) == "base_masked"              # in the table, off in the env's mask
+    assert R.mask_class(r, rc.SWAP_R, 0) == "wrapper_masked"
     assert R.mask_class(r, rc.SWAP_L, 0) == "engine_illegal"           # the leftmost joker cannot move left
     assert R.mask_class(r, rc.BUY_AND_USE, 0) == "engine_illegal"     # a joker cannot be bought and used
     assert r["shelf"][2]["key"] == "c_mercury" and not any(t == rc.BUY_AND_USE for t, _, _ in table)
@@ -509,30 +509,40 @@ def test_death_allows_a_receiver_of_the_preferred_rank():
 
 # ------------------------------------------------------------------------------------------------ fix B: B7 mask facts
 def test_mask_facts_are_separate_and_the_network_is_not_a_rule():
-    """Review r1 B7: legality, table presence, base and network membership and the scripted decision are separate
-    facts; a network-masked action is wrapper-masked; an RR78 or post-scripted point has no network layer ("n/a") and
-    its alternatives are rule-excluded, with RR78's stop and R's ineligible classes in the facts."""
-    r = row(table=[[5, None, None], [15, 0, None], [8, 0, None], [6, None, None]], wrapper_mask="1011", net_mask="1010")
+    """Review r1 B7: legality, table presence, the base, wrapper and network layers and the scripted decision are
+    separate facts; a network-masked action is wrapper-masked (plan 3.3), not rule-excluded; at an RR78 or
+    post-scripted point (fix A's `masks`, network "not_applicable", and `scripted_exclusions`) the alternatives are
+    rule-excluded with RR78's next step and R's ineligible classes in the facts. A kind b row as eabbfa947 captured
+    it (no wrapper layer) stays unknown."""
+    r = row(table=[[5, None, None], [15, 0, None], [8, 0, None], [6, None, None]], base_mask="1111",
+            wrapper_mask="1011", net_mask="1010")
     f = R.action_facts(r, 6)
-    assert (f["engine_legal"], f["table_index"], f["base"], f["network"], f["scripted"]) == (True, 3, True, False, None)
-    firing = {"key": "1:1:9:40", "stop": "floor", "evals": [
-        {"k": 0, "next": "reroll", "outcome": "no_pass", "eval": {"inel_class": 2, "inel_reserve": 1}},
-        {"k": 1, "next": "stop:floor", "outcome": "no_offer", "eval": {"inel_class": 0}}]}
-    b = row(kind="b", table=[[5, None, None], [8, 0, None], [6, None, None]], wrapper_mask="111", net_mask=None,
-            rr_firing="1:1:9:40", rr_k=1, rr_next="stop:floor",
-            resolved={"index": 2, "type": 6, "rule": "", "entity_sid": None, "card_sids": None})
-    fb = R.action_facts(b, rc.REROLL, firings={"1:1:9:40": firing})
+    assert (f["engine_legal"], f["table_index"], f["base"], f["wrapper"], f["network"], f["scripted"]) == \
+        (True, 3, True, True, False, None)
+    assert R.mask_class(r, 6) == "wrapper_masked"
+    se = {"rule": "RR78", "firing": "1:1:9:40", "k": 1, "outcome": "no_offer", "next": "stop:floor",
+          "inel": {"inel_class": 2, "inel_reserve": 1}}
+    b = row(kind="b", table=[[5, None, None], [8, 0, None], [6, None, None]],
+            masks={"base": "111", "wrapper": "101", "network": "not_applicable"}, scripted_exclusions=se,
+            resolved={"index": 2, "type": 6, "rule": "RR", "entity_sid": None, "card_sids": None})
+    fb = R.action_facts(b, rc.REROLL)
     assert fb["network"] == "n/a" and fb["scripted"]["next"] == "stop:floor" and fb["scripted"]["stop"] == "floor"
-    assert R.mask_class(b, rc.REROLL, firings={"1:1:9:40": firing}) == "rule_excluded"
-    assert R.mask_class(b, rc.NEXT_ROUND) == "scripted"
-    a = row(table=[[5, None, None], [6, None, None]], wrapper_mask="11", net_mask="11", rr_firing="1:1:9:40")
-    fa = R.action_facts(a, rc.REROLL, firings={"1:1:9:40": firing})
-    assert fa["network"] is True and fa["scripted"]["inel"] == {"inel_class": 2, "inel_reserve": 1}
-    c = row(kind="c", table=[[5, None, None], [6, None, None]], wrapper_mask="11", net_mask=None,
+    assert fb["scripted"]["inel"] == {"inel_class": 2, "inel_reserve": 1}
+    assert R.mask_class(b, rc.REROLL) == "rule_excluded" and R.mask_class(b, rc.NEXT_ROUND) == "scripted"
+    c = row(kind="c", table=[[5, None, None], [6, None, None]],
+            masks={"base": "11", "wrapper": "11", "network": "not_applicable"},
             resolved={"index": 1, "type": 6, "rule": "", "entity_sid": None, "card_sids": None})
     assert R.mask_class(c, rc.REROLL) == "rule_excluded" and R.mask_class(c, rc.NEXT_ROUND) == "scripted"
     assert R.action_facts(c, rc.REROLL)["scripted"] == {"point": "post_scripted_exit", "next": "NextRound"}
-    no_base = row(table=[[5, None, None]], wrapper_mask=None, net_mask=None)
+    firing = {"key": "1:1:9:40", "stop": "floor", "evals": [
+        {"k": 0, "next": "reroll", "outcome": "no_pass", "eval": {"inel_class": 2}},
+        {"k": 1, "next": "stop:floor", "outcome": "no_offer", "eval": {"inel_class": 0}}]}
+    old_b = row(kind="b", table=[[5, None, None], [6, None, None]], base_mask="11", wrapper_mask=None, net_mask=None,
+                rr_firing="1:1:9:40", rr_k=1, rr_next="stop:floor")
+    fo = R.action_facts(old_b, rc.REROLL, firings={"1:1:9:40": firing})
+    assert fo["scripted"]["next"] == "stop:floor" and fo["network"] == "n/a" and fo["wrapper"] is None
+    assert R.mask_class(old_b, rc.REROLL, firings={"1:1:9:40": firing}) == "rule_excluded"
+    no_base = row(table=[[5, None, None]], wrapper_mask="1", net_mask="1")
     assert R.mask_class(no_base, rc.REROLL) == "unknown"
 
 
@@ -783,3 +793,42 @@ def test_phase1_estimates_ratio_sensitivity_bootstrap_and_k11_share():
     assert R.K11_ANY not in R.RULES and len(R.RULES) == 13
     held = R.phase1_estimates([], R.Acceptance({}, {}, False, None), conv, {})
     assert held["K1"] == {"withheld": "census incomplete"} and held["k11_list_share"] == {}
+
+
+def test_scopes_follow_the_accepted_prefix_and_census():
+    """Advisor check on B8: under a capped prefix the sample is the accepted prefix deals' games only (every copy),
+    the census the accepted arrivals; what each scope left out is reported. Without an acceptance the scopes say they
+    follow the labels unchecked."""
+    lab = lambda arr, rank: {"won": "0", "end_cell": "A6_Big", "in_500": "1", "a8_boss_arrival": arr,  # noqa: E731
+                             "hash_rank": str(rank)}
+    labels = {(1, 1): lab("0", 1), (2, 1): lab("1", 1), (1, 2): lab("0", 2), (2, 2): lab("1", 2)}
+    games = [rgame(c, d, labels[(c, d)], [row(row=0, ante=6, blinds_beaten=15)]) for c, d in labels]
+    full = {"census_complete": True, "census_missing": [], "k": 1, "prefix_deals": [1, 2],
+            "weights": {(1, 1): 1000.0, (2, 1): 1.0, (2, 2): 1.0}, "blocked": {(1, 2): 2.0}}
+    acc = R.rule_acceptance("readouts", {f: full for f in R.RULE_FIELDS["readouts"]}, labels)
+    assert acc.prefix_deals == (1,) and acc.weights == {(1, 1): 1000.0, (2, 1): 1.0, (2, 2): 1.0}
+    out = R.readouts(games, acc)
+    assert (out["sample"]["games"], out["sample"]["excluded"], out["sample"]["deals"]) == (2, 0, 1)
+    assert (out["census"]["games"], out["census"]["excluded"]) == (2, 0) and out["all"]["games"] == 4
+    assert R.readouts(games)["sample"] == {**R.readouts(games)["sample"], "checked": False, "games": 4}
+
+
+def test_plain_weights_are_unchecked_and_census_deals_stay_fixed():
+    """Advisor check on B6/B8: weights no coverage check produced withhold every gate (never `failed` from one
+    unchecked game); the bootstrap resamples only the prefix deals, so a census-only design has no spread."""
+    pl = offer("shop_jokers", 0, "c_mercury", "Planet", 3)
+    g = game(k1_rows(1, pl, start_blind=15), [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}], end_cell="A2_Big")
+    for c in R.phase1_table([g], {(1, 980001): 1.0}, conv_all()):
+        assert {w["status"] for w in c["windows"]} == {"unresolved"}
+        assert {w["reason"] for w in c["windows"]} == {"incomplete coverage (unchecked input)"}
+    win = game(k1_rows(1, pl, start_blind=15), [{"sort_id": pl["sort_id"], "fate": "left_at_exit"}],
+               end_cell="A6_Big", deal=7)
+    acc = R.Acceptance({(1, 7): 1.0}, {}, True, 1, {(1, 7): {"a8_boss_arrival": "1"}}, prefix_deals=())
+    e = R.phase1_estimates([win], acc, conv_all(), acc.labels)["K1"]["mid"]["emax_horizon"]["lower"]
+    assert e["estimate"] > 0 and e["interval"] == [pytest.approx(e["estimate"])] * 2
+
+
+def test_next_blind_prefers_the_checked_next_cell():
+    """Fix A's `next_cell` (checked by the `values` coverage field) keys a row's next blind when present."""
+    assert R.next_blind(row(blinds_beaten=12, ante=5, next_cell="A5_Big")) == 13
+    assert R.next_blind(row(blinds_beaten=12, ante=5)) == 12

@@ -433,8 +433,11 @@ def _k12(row: dict) -> Eval:
 
 # ------------------------------------------------------------------------------------------------ the walk
 def next_blind(row: dict) -> int | None:
-    """The ordinal (0-23) of the next blind actually played: the blinds beaten so far (no blind is ever skipped in
-    this arm, phase0_data.md D1), checked against the row's ante."""
+    """The ordinal (0-23) of the next blind actually played: the capture's `next_cell` (checked against the archived
+    blinds by the `values` coverage field) when the row has it, else the blinds beaten so far (no blind is ever skipped
+    in this arm, phase0_data.md D1), checked against the row's ante."""
+    if row.get("next_cell"):
+        return cell_index(row["next_cell"])
     n = row.get("blinds_beaten")
     if n is None or n < 0 or n > A8_BOSS:
         return None
@@ -684,10 +687,11 @@ def loss_cell(label: dict) -> int | None:
 # ------------------------------------------------------------------------------------------------ acceptance
 # The coverage fields (round32_check.COVERAGE_FIELDS) each rule reads: every rule reads decision rows and their public
 # states; purchase rules the shelves, offer ids and fates; pack rules the packs and the reconciled picks.
-COMMON_FIELDS = ("decisions", "hidden", "boundary")
+COMMON_FIELDS = ("decisions", "hidden", "boundary", "masks", "values")
 RULE_FIELDS = {**{r: (*COMMON_FIELDS, "offer_ids", "shelves", "reconcile") for r in PURCHASE},
                **{r: (*COMMON_FIELDS, "packs", "reconcile") for r in PACK},
-               "K12": (*COMMON_FIELDS, "offer_ids", "reconcile")}
+               "K12": (*COMMON_FIELDS, "offer_ids", "reconcile"),
+               "readouts": (*COMMON_FIELDS, "offer_ids", "shelves", "packs", "reconcile", "firings")}
 
 
 def _arrival(label: dict) -> bool:
@@ -703,15 +707,21 @@ class Acceptance:
     - `blocked`: (copy, deal) -> (design weight, sample.tsv label) of every design game without usable fields (a
       census arrival that failed); it keeps its weight in the upper bounds, never counts as zero exposure;
     - `census_complete`, `k`: the census flag and the complete-deal prefix length (None while the census is
-      incomplete)."""
+      incomplete); `prefix_deals`: those k deals (the sampled deals the bootstrap resamples and the sample readout
+      covers);
+    - `checked`: False for weights that no coverage check produced (one-off reads): the gate is then withheld."""
     weights: dict
     blocked: dict
     census_complete: bool
     k: int | None
     labels: dict = field(default_factory=dict)          # (copy, deal) -> sample.tsv label, for accepted games unread
+    prefix_deals: tuple = ()
+    checked: bool = True
 
     def withheld(self) -> str:
         """Why the combined gate is withheld ("" when it is not): plan 3.1."""
+        if not self.checked:
+            return "unchecked input"
         if not self.census_complete:
             return "census incomplete"
         if not self.k:
@@ -720,15 +730,24 @@ class Acceptance:
 
     @classmethod
     def complete(cls, weights: dict) -> "Acceptance":
-        """Every listed game accepted with a complete census (fixtures and one-off reads)."""
-        return cls(dict(weights), {}, True, len({d for _, d in weights}) or None)
+        """Every listed game accepted with a complete census and every deal sampled (test fixtures)."""
+        deals = tuple(sorted({d for _, d in weights}))
+        return cls(dict(weights), {}, True, len(deals) or None, prefix_deals=deals)
+
+    @classmethod
+    def unchecked(cls, weights: dict) -> "Acceptance":
+        """Weights no coverage check produced (a one-off read): exposure is reported, every gate withheld."""
+        deals = tuple(sorted({d for _, d in weights}))
+        return cls(dict(weights), {}, False, None, prefix_deals=deals, checked=False)
 
 
 def rule_acceptance(rule: str, per_field: dict[str, dict], labels: dict) -> Acceptance:
-    """One rule's acceptance from the per-field prefix results (`round32_dispatch.prefix_weights` shape: census flag,
-    census_missing, k, weights) and the sample.tsv labels by (copy, deal). The rule's prefix is the shortest of its
-    fields' (a deal is complete for the rule when every game passes every field), its census the union of their
-    misses."""
+    """One rule's acceptance from the per-field results of `round32_check.read_prefix(path)["fields"]` (census flag,
+    census_missing, k, prefix_deals, weights; keys as (copy, deal) or "copy:deal") and the sample.tsv labels by (copy,
+    deal). The rule's prefix is the shortest of its fields' (a deal is complete for the rule when every game passes
+    every field), its census the union of their misses; a missing census arrival is blocked at weight 1. The prefix's
+    accepted games failing a field cannot exist (their deal would end the prefix); the per-field `blocked` games
+    beyond the prefix are not added, since the 1,000 / k weights already stand for their deals (fix report B)."""
     def key(x):
         return tuple(int(v) for v in (x.split(":") if isinstance(x, str) else x))
     res = [per_field[f] for f in RULE_FIELDS[rule]]
@@ -740,7 +759,13 @@ def rule_acceptance(rule: str, per_field: dict[str, dict], labels: dict) -> Acce
     k = min(int(r["k"]) for r in res)
     keys = set.intersection(*({key(x) for x in (r["weights"] or {})} for r in res)) if res else set()
     weights = {g: 1.0 if g in arrivals else 1000.0 / k for g in sorted(keys) if g in arrivals or k}
-    return Acceptance(weights, blocked, True, k, labels)
+    order = next((r["prefix_deals"] for r in res if r.get("prefix_deals") is not None and len(r["prefix_deals"]) >= k),
+                 None)
+    if order is None:                                    # no prefix_deals given: the 500 deals in hash order
+        ranks = {int(d): int(lab["hash_rank"]) for (_, d), lab in labels.items()
+                 if str(lab.get("in_500")) == "1" and lab.get("hash_rank") not in (None, "")}
+        order = sorted(ranks, key=ranks.get)
+    return Acceptance(weights, blocked, True, k, labels, tuple(int(d) for d in order[:k]))
 
 
 # ------------------------------------------------------------------------------------------------ exposure
@@ -875,9 +900,9 @@ def _label(acc: Acceptance, key) -> dict:
 def phase1_table(games: list[dict], acceptance, conv: dict) -> list[dict]:
     """Every rule's class row: its mid and late window rows and the Phase 1-only early row, with statuses.
     `acceptance`: an `Acceptance` for every rule, a callable rule -> `Acceptance` (rule-specific coverage), or a
-    {(copy, deal): weight} map read as `Acceptance.complete`."""
+    {(copy, deal): weight} map read as `Acceptance.unchecked` (exposure reported, gates withheld)."""
     if not callable(acceptance) and not isinstance(acceptance, Acceptance):
-        acceptance = Acceptance.complete(acceptance)
+        acceptance = Acceptance.unchecked(acceptance)
     by_key = {(g["copy"], g["deal"]): g for g in games}
     out = []
     for rule in RULES:
@@ -897,16 +922,24 @@ def phase1_table(games: list[dict], acceptance, conv: dict) -> list[dict]:
 
 
 # ------------------------------------------------------------------------------------------------ mask facts
-# The row fields that hold plan 3.3's mask layers (the one place their names live). At eabbfa947 the capture records
-# `env.action_masks()` (the plan's base mask) as `wrapper_mask` and the policy mask the network acts under as
-# `net_mask`; its `base_mask` is table membership only. Fix A renames them: rewire this accessor, nothing else.
-MASK_FIELDS = {"base": "wrapper_mask", "network": "net_mask"}
+# The row fields that hold plan 3.3's mask layers (the one place their names live): fix A's `masks` {base, wrapper,
+# network} (network "not_applicable" at kinds b and c), else the eabbfa947 keys (`base_mask` the table prefix,
+# `wrapper_mask` RunWrapper's mask, None at kinds b and c, `net_mask` the policy mask).
+LEGACY_MASK_FIELDS = {"base": "base_mask", "wrapper": "wrapper_mask", "network": "net_mask"}
 ABSENT_LEGAL = (21, rc.BUY_AND_USE)                  # legal independently of the table (plan 3.3), with sells at round_eval
 
 
-def mask_layers(row: dict) -> tuple[str | None, str | None]:
-    """(base, network) mask bits over the row's table; None where the row recorded no such layer."""
-    return row.get(MASK_FIELDS["base"]), row.get(MASK_FIELDS["network"])
+def mask_layers(row: dict) -> tuple[str | None, str | None, str | None]:
+    """(base, wrapper, network) mask bits over the row's table; None where the row recorded no such layer, and
+    "n/a" for the network at a scripted point (kinds b and c)."""
+    m = row.get("masks")
+    if m is not None:
+        base, wrap, net = m.get("base"), m.get("wrapper"), m.get("network")
+    else:
+        base, wrap, net = (row.get(LEGACY_MASK_FIELDS[x]) for x in ("base", "wrapper", "network"))
+    if net in (None, "not_applicable") and row.get("kind") in ("b", "c"):
+        net = "n/a"
+    return base, wrap, net
 
 
 def _tuple_fact(row: dict, t: int, e: int | None, cards) -> str | None:
@@ -925,6 +958,12 @@ def scripted_context(row: dict, firings: dict | None) -> dict | None:
     """The scripted decision at a row the network does not decide: an RR78 decision (the exit proposal that fired it,
     or a kind b post-reroll shelf) with R's evaluation there (outcome, ineligible-pair counts by class) and RR78's
     next step ("reroll", "trade" or "stop:<reason>"); the post-scripted exit (kind c), where only NextRound runs."""
+    se = row.get("scripted_exclusions")
+    if se is not None:                                 # fix A's capture: RR78's decision recorded on the row
+        nxt = str(se.get("next") or "")
+        return {"point": "rr78", "firing": se.get("firing"), "k": se.get("k"), "next": se.get("next"),
+                "stop": nxt[5:] if nxt.startswith("stop:") else None, "outcome": se.get("outcome"),
+                "inel": dict(se.get("inel") or {})}
     key = row.get("rr_firing")
     if key is not None:
         f = (firings or {}).get(key)
@@ -954,24 +993,25 @@ def action_facts(row: dict, t: int, e: int | None = None, cards=None, firings: d
         ([None if tup == "unknown" else tup == "legal"] if tup is not None else [])
     legal = False if False in parts else (None if None in parts else True)
     i = in_table(row, t, e, cards)
-    base, net = mask_layers(row)
+    layers = mask_layers(row)
     scripted = scripted_context(row, firings)
-    if i is None:
-        b = n = None
-    else:
-        b = None if base is None or i >= len(base) else base[i] == "1"
-        n = "n/a" if (net is None and row.get("kind") in ("b", "c")) else \
-            (None if net is None or i >= len(net) else net[i] == "1")
+
+    def bit(m):
+        if m == "n/a":
+            return "n/a"
+        return None if i is None or m is None or i >= len(m) else m[i] == "1"
+    b, w, n = (bit(m) for m in layers)
     return {"type_legal": type_legal, "entity_legal": ent, "tuple": tup, "engine_legal": legal, "table_index": i,
-            "base": b, "network": n, "scripted": scripted}
+            "base": b, "wrapper": w, "network": n, "scripted": scripted}
 
 
 def classify(f: dict, row: dict, t: int) -> str:
     """Plan 3.3's class from the separate facts: engine_illegal, unknown, legal_absent (legality established
     independently of the table: types 21 and 22, sells at round_eval), base_masked (in the table, base mask off),
-    wrapper_masked (base on, network off), rule_excluded (a scripted point's alternative: RR78's stop or R's choice,
-    or the post-scripted exit; the reason is in the facts), scripted (the action the script took there), available
-    (base and network on)."""
+    wrapper_masked (base on, network off: plan 3.3; the facts say whether RunWrapper's mask or the policy's took it),
+    rule_excluded (a scripted point's alternative: RR78's stop or R's choice, or the post-scripted exit; the reason is
+    in the facts), scripted (the action the script took there; RR78 and AO act under the base mask), available (every
+    layer on)."""
     if f["engine_legal"] is False:
         return "engine_illegal"
     if f["engine_legal"] is None:
@@ -988,9 +1028,9 @@ def classify(f: dict, row: dict, t: int) -> str:
         res = row.get("resolved") or {}
         took = res.get("index") == f["table_index"] and res.get("type") == t
         return "scripted" if took else "rule_excluded"
-    if f["network"] is None:
+    if f["wrapper"] is None or f["network"] is None:
         return "unknown"
-    return "available" if f["network"] else "wrapper_masked"
+    return "available" if f["wrapper"] and f["network"] else "wrapper_masked"
 
 
 def mask_class(row: dict, t: int, e: int | None = None, cards=None, firings: dict | None = None) -> str:
@@ -1000,9 +1040,28 @@ def mask_class(row: dict, t: int, e: int | None = None, cards=None, firings: dic
 
 # ------------------------------------------------------------------------------------------------ readouts
 NAMED_CELLS = ("A5_Big", "A5_Boss", "A6_Big", "A6_Boss", "A7_Big", "A7_Boss", "A8_Boss")
-SCOPES = {"all": lambda lab: True,                                       # every game read (one-off reads, fixtures)
-          "sample": lambda lab: str(lab.get("in_500")) == "1",           # the 1,500-game sample: rates per game
-          "census": _arrival}                                            # the Ante 8 Boss census: exact counts
+
+
+def scopes(games: list[dict], acc: "Acceptance | None") -> dict[str, tuple[list[dict], dict]]:
+    """Plan 3.4's scopes, each with its games and what it left out: `all` (every game read), `sample` (the accepted
+    complete-deal prefix of the 500 deals, every copy: the 1,500-game sample at the full prefix; rates per game) and
+    `census` (the accepted Ante 8 Boss arrivals: exact counts). Without an acceptance (a one-off read) the sample and
+    census follow the labels alone and say so."""
+    key = {(g["copy"], g["deal"]): g for g in games}
+    if acc is None:
+        lab = lambda g: g.get("label") or {}                            # noqa: E731
+        return {"all": (games, {"checked": False}),
+                "sample": ([g for g in games if str(lab(g).get("in_500")) == "1"], {"checked": False}),
+                "census": ([g for g in games if _arrival(lab(g))], {"checked": False})}
+    ok = {k for k in acc.weights if k in key}
+    deals = set(acc.prefix_deals)
+    want_s = {k for k, lab in acc.labels.items() if k[1] in deals} or {k for k in ok if k[1] in deals}
+    want_c = {k for k, lab in acc.labels.items() if _arrival(lab)} | set(acc.blocked)
+    return {"all": (games, {"checked": True}),
+            "sample": ([key[k] for k in sorted(want_s & ok)],
+                       {"checked": True, "deals": len(deals), "excluded": len(want_s - ok)}),
+            "census": ([key[k] for k in sorted(want_c & ok)],
+                       {"checked": True, "census_complete": acc.census_complete, "excluded": len(want_c - ok)})}
 
 
 def groups(label: dict, copy_: int) -> list[str]:
@@ -1122,9 +1181,10 @@ def game_readout(g: dict) -> tuple[list[tuple[str, str, float]], list[dict]]:
     return [(a, m, v) for (a, m), v in obs.items()], exits
 
 
-def readouts(games: list[dict]) -> dict:
-    """Plan 3.4's descriptive readouts. Per scope (`all` games read; the 1,500-game `sample`, as rates per sample
-    game; the exact Ante 8 Boss `census`) and per comparison group (all, copy, won, lost at / cleared each named cell):
+def readouts(games: list[dict], acceptance: "Acceptance | None" = None) -> dict:
+    """Plan 3.4's descriptive readouts. Per scope (`scopes`: `all` games read; the 1,500-game `sample` (the accepted
+    prefix), as rates per sample game; the exact Ante 8 Boss `census`; gated by `acceptance`, normally
+    `rule_acceptance("readouts", ...)`, with each scope's left-out count) and per comparison group (all, copy, won, lost at / cleared each named cell):
     the number of games (the denominator) and, by next-blind ante, each metric's total and its rate per game in the
     group. Metrics: offers seen and fates by set and pack kind, voucher offers by key, cash and interest (displayed and
     actually accrued at the next CashOut) at each point kind, interest accrued per CashOut, reroll spending by executed
@@ -1133,13 +1193,13 @@ def readouts(games: list[dict]) -> dict:
     the best-scored pair."""
     out: dict[str, Any] = {}
     exits = []
-    per_game = []
+    per_game = {}
     for g in games:
         obs, ex = game_readout(g)
-        per_game.append((g, obs))
+        per_game[(g["copy"], g["deal"])] = obs
         exits += ex
-    for scope, keep in SCOPES.items():
-        sel = [(g, obs) for g, obs in per_game if keep(g.get("label") or {})]
+    for scope, (members, meta) in scopes(games, acceptance).items():
+        sel = [(g, per_game[(g["copy"], g["deal"])]) for g in members]
         n: dict[str, int] = {}
         tot: dict[str, dict] = {}
         for g, obs in sel:
@@ -1149,7 +1209,7 @@ def readouts(games: list[dict]) -> dict:
                 for a, m, v in obs:
                     t.setdefault(a, {}).setdefault(m, 0.0)
                     t[a][m] += v
-        out[scope] = {"games": len(sel), "groups": {
+        out[scope] = {"games": len(sel), **meta, "groups": {
             grp: {"games": n[grp], "by_ante": {a: {m: {"total": v, "per_game": v / n[grp]} for m, v in sorted(ms.items())}
                                                for a, ms in sorted(tot[grp].items())}}
             for grp in sorted(n)}}
@@ -1183,14 +1243,14 @@ def phase1_estimates(games: list[dict], acceptance, conv: dict, labels: dict, dr
                      seed: int = 32) -> dict:
     """Per rule-window: E_max (within the horizon and over all later cells, lower and upper) at the design weights,
     the ratio-calibrated sensitivity (2.0236), and a deal-cluster bootstrap interval (2,000 draws, seed 32; 2.5 and
-    97.5 percentiles). The bootstrap resamples the accepted prefix deals with all their copies; deals outside the 500
-    (census arrivals only) carry no sampling error and stay fixed (fix report B). K11's voucher-list share: K11's
+    97.5 percentiles). The bootstrap resamples the accepted prefix deals (`prefix_deals`) with all their copies; census
+    arrivals on other deals carry no sampling error and stay fixed (fix report B). K11's voucher-list share: K11's
     E_max over the same with any voucher (`K11_any`, a readout, never a rule), both published beside the ratio: an
     off-list voucher can move the first anchor earlier and so shrink the horizon, so the ratio can pass 1. Withheld
     gates are reported, not estimated."""
     import numpy as np
     if not callable(acceptance) and not isinstance(acceptance, Acceptance):
-        acceptance = Acceptance.complete(acceptance)
+        acceptance = Acceptance.unchecked(acceptance)
     by_key = {(g["copy"], g["deal"]): g for g in games}
     rng = np.random.default_rng(seed)
     out: dict[str, Any] = {}
@@ -1201,7 +1261,7 @@ def phase1_estimates(games: list[dict], acceptance, conv: dict, labels: dict, dr
             out[rule] = {"withheld": acc.withheld()}
             continue
         sens = ratio_weights(acc, labels)
-        sampled = sorted({k[1] for k in acc.weights if str(labels.get(k, {}).get("in_500", "1")) == "1"})
+        sampled = sorted(set(acc.prefix_deals))
         pk = (tuple(sorted(acc.weights)), tuple(sampled))
         if pk not in plans:                                # one set of draws per accepted design, shared by its rules
             idx = rng.integers(0, len(sampled), size=(draws, len(sampled))) if sampled else np.zeros((draws, 0), int)
