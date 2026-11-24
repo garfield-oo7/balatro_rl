@@ -1442,3 +1442,27 @@ def test_readout_scope_carries_sample_partial_and_omitted_counts():
     full = R.Acceptance({k: 1.0 for k in keys}, {}, True, 500, labels, prefix_deals=tuple(range(1, 501)))
     s = R.readouts(games, full)["sample"]
     assert s.get("partial") is False and s.get("omitted") == 0
+
+
+def test_card_set_comes_from_the_pinned_center_table():
+    assert R.card_set("j_vampire") == "Joker" and R.card_set("c_venus") == "Planet"
+    assert R.card_set("p_buffoon_normal_1") == "Booster" and R.card_set("c_base") == "Default"
+    for key in ("", None, "soul", "j_not_a_center"):                  # no set in the table: unknown, never blank
+        assert R.card_set(key) == R.UNKNOWN_SET
+
+
+def test_with_sets_fills_every_brief_and_refuses_a_disagreeing_set():
+    o = {"area": "shop_jokers", "slot": 0, "sort_id": 7, "key": "j_vampire", "set": "", "cost": 7}
+    rec = {"decisions": [{"board": [{"key": "j_egg", "set": ""}], "consumables": [], "shelf": [o],
+                          "pack": {"contents": [{"key": "c_mars", "set": ""}], "dealt_hand": [{"key": "", "set": ""}]}}],
+           "shelves": [{"offers": [dict(o)]}], "offers": [{"sort_id": 7, "key": "j_vampire", "set": ""}]}
+    R.with_sets(rec)
+    d = rec["decisions"][0]
+    assert [d["board"][0]["set"], d["shelf"][0]["set"], d["pack"]["contents"][0]["set"],
+            d["pack"]["dealt_hand"][0]["set"], rec["shelves"][0]["offers"][0]["set"], rec["offers"][0]["set"]] == \
+        ["Joker", "Joker", "Planet", R.UNKNOWN_SET, "Joker", "Joker"]
+    assert R.with_sets({"decisions": [], "offers": [{"key": "j_vampire", "set": "Joker"}]})["offers"][0]["set"] == "Joker"
+    with pytest.raises(ValueError, match="center table"):
+        R.with_sets({"decisions": [], "offers": [{"key": "j_vampire", "set": "Tarot"}]})
+    with pytest.raises(ValueError, match="center table"):
+        R.with_sets({"decisions": [], "offers": [{"key": "j_not_a_center", "set": "Joker"}]})

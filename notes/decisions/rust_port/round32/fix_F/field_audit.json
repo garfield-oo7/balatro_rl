@@ -1,0 +1,917 @@
+{
+ "games": 1655,
+ "fields": {
+  "brief.board.cost": {
+   "4": 145799,
+   "5": 144226,
+   "6": 49556,
+   "7": 36147,
+   "8": 25327,
+   "3": 16698,
+   "9": 9761,
+   "10": 7653,
+   "2": 4468,
+   "11": 2265,
+   "1": 1661,
+   "13": 847,
+   "<distinct>": 14,
+   "<total>": 445039
+  },
+  "brief.board.edition": {
+   "None": 380952,
+   "<dict len 3>": 60164,
+   "<dict len 2>": 3923,
+   "<distinct>": 3,
+   "<total>": 445039
+  },
+  "brief.board.key": {
+   "<key>": 445039,
+   "<distinct>": 1,
+   "<total>": 445039
+  },
+  "brief.board.rank": {
+   "'<absent>'": 445039,
+   "<distinct>": 1,
+   "<total>": 445039
+  },
+  "brief.board.seal": {
+   "None": 445039,
+   "<distinct>": 1,
+   "<total>": 445039
+  },
+  "brief.board.sell_cost": {
+   "2": 287672,
+   "3": 84920,
+   "4": 35119,
+   "1": 22792,
+   "5": 10206,
+   "6": 1890,
+   "8": 179,
+   "7": 152,
+   "11": 132,
+   "20": 122,
+   "26": 116,
+   "29": 116,
+   "<distinct>": 68,
+   "<total>": 445039
+  },
+  "brief.board.set": {
+   "Joker": 445039,
+   "<distinct>": 1,
+   "<total>": 445039
+  },
+  "brief.board.stickers": {
+   "<dict len 5>": 445039,
+   "<distinct>": 1,
+   "<total>": 445039
+  },
+  "brief.board.suit": {
+   "'<absent>'": 445039,
+   "<distinct>": 1,
+   "<total>": 445039
+  },
+  "brief.consumables.cost": {
+   "3": 6614,
+   "0": 7,
+   "<distinct>": 2,
+   "<total>": 6621
+  },
+  "brief.consumables.edition": {
+   "None": 6621,
+   "<distinct>": 1,
+   "<total>": 6621
+  },
+  "brief.consumables.key": {
+   "<key>": 6621,
+   "<distinct>": 1,
+   "<total>": 6621
+  },
+  "brief.consumables.rank": {
+   "'<absent>'": 6621,
+   "<distinct>": 1,
+   "<total>": 6621
+  },
+  "brief.consumables.seal": {
+   "None": 6621,
+   "<distinct>": 1,
+   "<total>": 6621
+  },
+  "brief.consumables.sell_cost": {
+   "1": 6621,
+   "<distinct>": 1,
+   "<total>": 6621
+  },
+  "brief.consumables.set": {
+   "Tarot": 4660,
+   "Planet": 1961,
+   "<distinct>": 2,
+   "<total>": 6621
+  },
+  "brief.consumables.stickers": {
+   "<dict len 5>": 6621,
+   "<distinct>": 1,
+   "<total>": 6621
+  },
+  "brief.consumables.suit": {
+   "'<absent>'": 6621,
+   "<distinct>": 1,
+   "<total>": 6621
+  },
+  "brief.offers.fate": {
+   "left_at_exit": 122819,
+   "rerolled_away": 43361,
+   "bought": 14527,
+   "not_picked": 4901,
+   "opened": 3053,
+   "picked": 2957,
+   "<distinct>": 6,
+   "<total>": 191618
+  },
+  "brief.offers.set": {
+   "Joker": 79866,
+   "Booster": 54868,
+   "Voucher": 27434,
+   "Planet": 14910,
+   "Tarot": 14259,
+   "Default": 146,
+   "Enhanced": 100,
+   "Spectral": 35,
+   "<distinct>": 8,
+   "<total>": 191618
+  },
+  "brief.pack.contents.cost": {
+   "4": 2660,
+   "5": 1828,
+   "6": 1406,
+   "3": 1169,
+   "7": 501,
+   "8": 332,
+   "1": 332,
+   "10": 65,
+   "2": 58,
+   "9": 51,
+   "0": 13,
+   "11": 12,
+   "<distinct>": 14,
+   "<total>": 8436
+  },
+  "brief.pack.contents.edition": {
+   "None": 8141,
+   "<dict len 3>": 277,
+   "<dict len 2>": 18,
+   "<distinct>": 3,
+   "<total>": 8436
+  },
+  "brief.pack.contents.key": {
+   "<key>": 8436,
+   "<distinct>": 1,
+   "<total>": 8436
+  },
+  "brief.pack.contents.rank": {
+   "'<absent>'": 8178,
+   "'6'": 28,
+   "'Queen'": 23,
+   "'7'": 22,
+   "'3'": 22,
+   "'10'": 21,
+   "'2'": 20,
+   "'Ace'": 19,
+   "'King'": 19,
+   "'8'": 19,
+   "'Jack'": 18,
+   "'9'": 17,
+   "<distinct>": 14,
+   "<total>": 8436
+  },
+  "brief.pack.contents.seal": {
+   "None": 8384,
+   "'Blue'": 18,
+   "'Red'": 14,
+   "'Gold'": 13,
+   "'Purple'": 7,
+   "<distinct>": 5,
+   "<total>": 8436
+  },
+  "brief.pack.contents.sell_cost": {
+   "2": 4488,
+   "3": 1907,
+   "1": 1572,
+   "4": 383,
+   "5": 77,
+   "6": 9,
+   "<distinct>": 6,
+   "<total>": 8436
+  },
+  "brief.pack.contents.set": {
+   "Joker": 7217,
+   "Planet": 810,
+   "Default": 155,
+   "Tarot": 116,
+   "Enhanced": 103,
+   "Spectral": 35,
+   "<distinct>": 6,
+   "<total>": 8436
+  },
+  "brief.pack.contents.stickers": {
+   "<dict len 5>": 8436,
+   "<distinct>": 1,
+   "<total>": 8436
+  },
+  "brief.pack.contents.suit": {
+   "'<absent>'": 8178,
+   "'Spades'": 74,
+   "'Clubs'": 71,
+   "'Diamonds'": 58,
+   "'Hearts'": 55,
+   "<distinct>": 5,
+   "<total>": 8436
+  },
+  "brief.pack.dealt_hand.cost": {
+   "1": 319,
+   "<distinct>": 1,
+   "<total>": 319
+  },
+  "brief.pack.dealt_hand.edition": {
+   "None": 319,
+   "<distinct>": 1,
+   "<total>": 319
+  },
+  "brief.pack.dealt_hand.key": {
+   "<key>": 319,
+   "<distinct>": 1,
+   "<total>": 319
+  },
+  "brief.pack.dealt_hand.rank": {
+   "'6'": 30,
+   "'Jack'": 30,
+   "'2'": 28,
+   "'10'": 28,
+   "'7'": 25,
+   "'8'": 24,
+   "'9'": 24,
+   "'5'": 23,
+   "'4'": 23,
+   "'3'": 22,
+   "'King'": 22,
+   "'Queen'": 22,
+   "<distinct>": 13,
+   "<total>": 319
+  },
+  "brief.pack.dealt_hand.seal": {
+   "None": 319,
+   "<distinct>": 1,
+   "<total>": 319
+  },
+  "brief.pack.dealt_hand.sell_cost": {
+   "1": 319,
+   "<distinct>": 1,
+   "<total>": 319
+  },
+  "brief.pack.dealt_hand.set": {
+   "Default": 319,
+   "<distinct>": 1,
+   "<total>": 319
+  },
+  "brief.pack.dealt_hand.stickers": {
+   "<dict len 5>": 319,
+   "<distinct>": 1,
+   "<total>": 319
+  },
+  "brief.pack.dealt_hand.suit": {
+   "'Diamonds'": 88,
+   "'Hearts'": 87,
+   "'Spades'": 79,
+   "'Clubs'": 65,
+   "<distinct>": 4,
+   "<total>": 319
+  },
+  "brief.shelf.area": {
+   "'shop_booster'": 197294,
+   "'shop_jokers'": 178143,
+   "'shop_vouchers'": 104004,
+   "<distinct>": 3,
+   "<total>": 479441
+  },
+  "brief.shelf.cost": {
+   "4": 167472,
+   "10": 105028,
+   "6": 85009,
+   "3": 55565,
+   "5": 30722,
+   "8": 21826,
+   "7": 9613,
+   "1": 1381,
+   "2": 1268,
+   "9": 1101,
+   "11": 201,
+   "0": 132,
+   "<distinct>": 16,
+   "<total>": 479441
+  },
+  "brief.shelf.edition": {
+   "None": 474631,
+   "<dict len 3>": 4509,
+   "<dict len 2>": 301,
+   "<distinct>": 3,
+   "<total>": 479441
+  },
+  "brief.shelf.key": {
+   "<key>": 479441,
+   "<distinct>": 1,
+   "<total>": 479441
+  },
+  "brief.shelf.rank": {
+   "'<absent>'": 479441,
+   "<distinct>": 1,
+   "<total>": 479441
+  },
+  "brief.shelf.seal": {
+   "None": 479441,
+   "<distinct>": 1,
+   "<total>": 479441
+  },
+  "brief.shelf.sell_cost": {
+   "2": 198194,
+   "5": 105229,
+   "3": 94622,
+   "1": 58346,
+   "4": 22927,
+   "6": 119,
+   "7": 4,
+   "<distinct>": 7,
+   "<total>": 479441
+  },
+  "brief.shelf.set": {
+   "Booster": 197294,
+   "Joker": 126783,
+   "Voucher": 104004,
+   "Tarot": 26206,
+   "Planet": 25154,
+   "<distinct>": 5,
+   "<total>": 479441
+  },
+  "brief.shelf.slot": {
+   "0": 309261,
+   "1": 170180,
+   "<distinct>": 2,
+   "<total>": 479441
+  },
+  "brief.shelf.stickers": {
+   "<dict len 5>": 479441,
+   "<distinct>": 1,
+   "<total>": 479441
+  },
+  "brief.shelf.suit": {
+   "'<absent>'": 479441,
+   "<distinct>": 1,
+   "<total>": 479441
+  },
+  "brief.shelves.offers.set": {
+   "Booster": 204774,
+   "Joker": 133450,
+   "Voucher": 105597,
+   "Tarot": 28248,
+   "Planet": 26623,
+   "<distinct>": 5,
+   "<total>": 498692
+  },
+  "row.ante": {
+   "4": 19205,
+   "5": 16845,
+   "2": 16444,
+   "3": 15369,
+   "1": 12928,
+   "6": 12467,
+   "7": 6870,
+   "8": 3876,
+   "<distinct>": 8,
+   "<total>": 104004
+  },
+  "row.base_mask": {
+   "'111111111111111111'": 33164,
+   "'1111111111111111111'": 23399,
+   "'11111111111111111'": 9717,
+   "'11111111111111111111'": 6287,
+   "'11111111111111'": 3410,
+   "'11111'": 3053,
+   "'1111111111111111'": 2906,
+   "'111111'": 2744,
+   "'11111111'": 2469,
+   "'11111111111'": 2386,
+   "'111111111111111111111'": 2031,
+   "'1111111111111'": 1603,
+   "<distinct>": 51,
+   "<total>": 104004
+  },
+  "row.blind_on_deck": {
+   "'Small'": 69099,
+   "'Big'": 34905,
+   "<distinct>": 2,
+   "<total>": 104004
+  },
+  "row.blinds_beaten": {
+   "1": 7488,
+   "9": 6509,
+   "10": 6409,
+   "11": 6287,
+   "3": 5661,
+   "12": 5644,
+   "13": 5608,
+   "14": 5593,
+   "2": 5440,
+   "4": 5439,
+   "5": 5344,
+   "7": 5183,
+   "<distinct>": 23,
+   "<total>": 104004
+  },
+  "row.consumable_slots": {
+   "2": 104004,
+   "<distinct>": 1,
+   "<total>": 104004
+  },
+  "row.consumables_held": {
+   "0": 98181,
+   "1": 5025,
+   "2": 798,
+   "<distinct>": 3,
+   "<total>": 104004
+  },
+  "row.dollars": {
+   "27": 3783,
+   "28": 3720,
+   "26": 3712,
+   "29": 3624,
+   "30": 3604,
+   "5": 3525,
+   "25": 3481,
+   "9": 3284,
+   "31": 2764,
+   "36": 2614,
+   "37": 2602,
+   "35": 2562,
+   "<distinct>": 258,
+   "<total>": 104004
+  },
+  "row.free_rerolls": {
+   "0": 103596,
+   "1": 408,
+   "<distinct>": 2,
+   "<total>": 104004
+  },
+  "row.interest_amount": {
+   "1": 103889,
+   "2": 115,
+   "<distinct>": 2,
+   "<total>": 104004
+  },
+  "row.interest_cap": {
+   "25": 104004,
+   "<distinct>": 1,
+   "<total>": 104004
+  },
+  "row.interest_next_cashout": {
+   "5": 53985,
+   "0": 15378,
+   "1": 11805,
+   "2": 6817,
+   "'unavailable'": 6635,
+   "3": 4700,
+   "4": 4615,
+   "10": 65,
+   "8": 4,
+   "<distinct>": 9,
+   "<total>": 104004
+  },
+  "row.interest_now": {
+   "5": 62180,
+   "1": 13430,
+   "0": 9684,
+   "2": 8212,
+   "3": 5709,
+   "4": 4710,
+   "10": 71,
+   "6": 7,
+   "8": 1,
+   "<distinct>": 9,
+   "<total>": 104004
+  },
+  "row.joker_slots": {
+   "5": 100130,
+   "6": 3825,
+   "7": 49,
+   "<distinct>": 3,
+   "<total>": 104004
+  },
+  "row.jokers_held": {
+   "5": 66940,
+   "4": 13932,
+   "3": 6507,
+   "2": 6392,
+   "1": 4647,
+   "6": 2893,
+   "0": 2650,
+   "7": 43,
+   "<distinct>": 8,
+   "<total>": 104004
+  },
+  "row.kind": {
+   "'a'": 61597,
+   "'c'": 27434,
+   "'b'": 14973,
+   "<distinct>": 3,
+   "<total>": 104004
+  },
+  "row.net_mask": {
+   "None": 42407,
+   "'111111111100000000'": 15967,
+   "'1111111111100000000'": 10936,
+   "'11111111111000000'": 7086,
+   "'11111111111100000000'": 3537,
+   "'111111'": 2380,
+   "'11111111110000'": 1744,
+   "'1111111111000000'": 1694,
+   "'11111111100'": 1120,
+   "'111'": 1088,
+   "'11111111100000000'": 1064,
+   "'1111111'": 1032,
+   "<distinct>": 103,
+   "<total>": 104004
+  },
+  "row.next_blind": {
+   "2": 7488,
+   "10": 6509,
+   "11": 6409,
+   "12": 6287,
+   "4": 5661,
+   "13": 5644,
+   "14": 5608,
+   "15": 5593,
+   "3": 5440,
+   "5": 5439,
+   "6": 5344,
+   "8": 5183,
+   "<distinct>": 23,
+   "<total>": 104004
+  },
+  "row.next_cell": {
+   "'A1_Big'": 7488,
+   "'A4_Small'": 6509,
+   "'A4_Big'": 6409,
+   "'A4_Boss'": 6287,
+   "'A2_Small'": 5661,
+   "'A5_Small'": 5644,
+   "'A5_Big'": 5608,
+   "'A5_Boss'": 5593,
+   "'A1_Boss'": 5440,
+   "'A2_Big'": 5439,
+   "'A2_Boss'": 5344,
+   "'A3_Big'": 5183,
+   "<distinct>": 23,
+   "<total>": 104004
+  },
+  "row.order": {
+   "0": 79035,
+   "1": 24969,
+   "<distinct>": 2,
+   "<total>": 104004
+  },
+  "row.pack.choices_remaining": {
+   "1": 3101,
+   "2": 138,
+   "<distinct>": 2,
+   "<total>": 3239
+  },
+  "row.pack.dealt": {
+   "[]": 3199,
+   "<list len 8>": 39,
+   "<list len 7>": 1,
+   "<distinct>": 3,
+   "<total>": 3239
+  },
+  "row.pack.kind": {
+   "'Buffoon'": 2907,
+   "'Celestial'": 219,
+   "'Standard'": 73,
+   "'Arcana'": 32,
+   "'Spectral'": 8,
+   "<distinct>": 5,
+   "<total>": 3239
+  },
+  "row.pack.return_phase": {
+   "'shop'": 3239,
+   "<distinct>": 1,
+   "<total>": 3239
+  },
+  "row.phase": {
+   "'shop'": 100765,
+   "'pack_opening'": 3239,
+   "<distinct>": 2,
+   "<total>": 104004
+  },
+  "row.reroll_cost": {
+   "5": 62250,
+   "6": 25179,
+   "7": 13231,
+   "8": 1944,
+   "9": 699,
+   "0": 408,
+   "10": 255,
+   "11": 38,
+   "<distinct>": 8,
+   "<total>": 104004
+  },
+  "row.resolved.card_sids": {
+   "None": 104004,
+   "<distinct>": 1,
+   "<total>": 104004
+  },
+  "row.resolved.entity_sid": {
+   "None": 75925,
+   "56": 1384,
+   "59": 1207,
+   "58": 1177,
+   "61": 897,
+   "53": 897,
+   "54": 862,
+   "66": 855,
+   "60": 823,
+   "65": 765,
+   "70": 596,
+   "71": 533,
+   "<distinct>": 190,
+   "<total>": 104004
+  },
+  "row.resolved.rule": {
+   "''": 86566,
+   "'RR'": 14973,
+   "'RAO'": 1579,
+   "'AO'": 886,
+   "<distinct>": 4,
+   "<total>": 104004
+  },
+  "row.resolved.type": {
+   "6": 52403,
+   "5": 23295,
+   "8": 12948,
+   "9": 6137,
+   "13": 3053,
+   "14": 2957,
+   "11": 2098,
+   "15": 886,
+   "7": 227,
+   "<distinct>": 9,
+   "<total>": 104004
+  },
+  "row.scripted_exclusions": {
+   "None": 74418,
+   "<dict len 6>": 29586,
+   "<distinct>": 2,
+   "<total>": 104004
+  },
+  "row.step": {
+   "7": 1598,
+   "6": 1593,
+   "5": 1209,
+   "8": 1100,
+   "13": 1046,
+   "14": 929,
+   "25": 915,
+   "12": 899,
+   "29": 894,
+   "28": 885,
+   "27": 885,
+   "24": 884,
+   "<distinct>": 208,
+   "<total>": 104004
+  },
+  "row.targeting.card_mask": {
+   "''": 103964,
+   "'11111111'": 39,
+   "'1111111'": 1,
+   "<distinct>": 3,
+   "<total>": 104004
+  },
+  "row.targeting.consumables[].error": {
+   "'<absent>'": 6621,
+   "<distinct>": 1,
+   "<total>": 6621
+  },
+  "row.targeting.consumables[].i": {
+   "0": 5823,
+   "1": 798,
+   "<distinct>": 2,
+   "<total>": 6621
+  },
+  "row.targeting.consumables[].key": {
+   "'c_judgement'": 1726,
+   "'c_uranus'": 745,
+   "'c_fool'": 554,
+   "'c_mercury'": 517,
+   "'c_heirophant'": 408,
+   "'c_moon'": 370,
+   "'c_sun'": 322,
+   "'c_saturn'": 233,
+   "'c_star'": 229,
+   "'c_lovers'": 208,
+   "'c_hanged_man'": 146,
+   "'c_high_priestess'": 140,
+   "<distinct>": 28,
+   "<total>": 6621
+  },
+  "row.targeting.consumables[].max": {
+   "0": 4599,
+   "3": 940,
+   "2": 633,
+   "1": 449,
+   "<distinct>": 4,
+   "<total>": 6621
+  },
+  "row.targeting.consumables[].min": {
+   "0": 4599,
+   "1": 1985,
+   "2": 37,
+   "<distinct>": 3,
+   "<total>": 6621
+  },
+  "row.targeting.consumables[].needs": {
+   "False": 4599,
+   "True": 2022,
+   "<distinct>": 2,
+   "<total>": 6621
+  },
+  "row.targeting.entity_masks": {
+   "<dict len 5>": 38881,
+   "<dict len 6>": 23828,
+   "<dict len 7>": 23345,
+   "<dict len 3>": 7025,
+   "<dict len 4>": 5599,
+   "<dict len 2>": 2222,
+   "<dict len 1>": 1478,
+   "<dict len 8>": 1279,
+   "<dict len 9>": 341,
+   "{}": 6,
+   "<distinct>": 10,
+   "<total>": 104004
+  },
+  "row.targeting.forced_card": {
+   "None": 104004,
+   "<distinct>": 1,
+   "<total>": 104004
+  },
+  "row.targeting.max_select": {
+   "5": 104004,
+   "<distinct>": 1,
+   "<total>": 104004
+  },
+  "row.targeting.min_select": {
+   "1": 104004,
+   "<distinct>": 1,
+   "<total>": 104004
+  },
+  "row.targeting.pack_cards[].error": {
+   "'<absent>'": 8436,
+   "<distinct>": 1,
+   "<total>": 8436
+  },
+  "row.targeting.pack_cards[].i": {
+   "0": 3239,
+   "1": 3239,
+   "2": 1111,
+   "3": 744,
+   "4": 103,
+   "<distinct>": 5,
+   "<total>": 8436
+  },
+  "row.targeting.pack_cards[].key": {
+   "'c_base'": 155,
+   "'j_business'": 119,
+   "'j_clever'": 115,
+   "'j_delayed_grat'": 114,
+   "'j_gluttenous_joker'": 111,
+   "'j_credit_card'": 110,
+   "'j_popcorn'": 110,
+   "'j_8_ball'": 110,
+   "'j_even_steven'": 108,
+   "'j_mystic_summit'": 108,
+   "'j_juggler'": 107,
+   "'j_golden'": 105,
+   "<distinct>": 196,
+   "<total>": 8436
+  },
+  "row.targeting.pack_cards[].max": {
+   "0": 8352,
+   "1": 37,
+   "2": 27,
+   "3": 20,
+   "<distinct>": 4,
+   "<total>": 8436
+  },
+  "row.targeting.pack_cards[].min": {
+   "0": 8352,
+   "1": 76,
+   "2": 8,
+   "<distinct>": 3,
+   "<total>": 8436
+  },
+  "row.targeting.pack_cards[].needs": {
+   "False": 8352,
+   "True": 84,
+   "<distinct>": 2,
+   "<total>": 8436
+  },
+  "row.targeting.type_mask": {
+   "'00000110010011011000000'": 33921,
+   "'00000110110011011000001'": 21240,
+   "'00000110110011011000000'": 19696,
+   "'00000010010000011000000'": 4886,
+   "'00000110110001011000000'": 3646,
+   "'00000110110001011000001'": 2063,
+   "'00000110010001011000000'": 1832,
+   "'00000110011011011000000'": 1631,
+   "'00000001010000111000000'": 1381,
+   "'00000110011111011000000'": 1344,
+   "'00000110100001000000000'": 1035,
+   "'00000001000000100000000'": 961,
+   "<distinct>": 111,
+   "<total>": 104004
+  },
+  "row.visit": {
+   "1": 7488,
+   "9": 6509,
+   "10": 6409,
+   "11": 6287,
+   "3": 5661,
+   "12": 5644,
+   "13": 5608,
+   "14": 5593,
+   "2": 5440,
+   "4": 5439,
+   "5": 5344,
+   "7": 5183,
+   "<distinct>": 23,
+   "<total>": 104004
+  },
+  "row.wrapper_mask": {
+   "'111111111100000000'": 29320,
+   "'1111111111100000000'": 20439,
+   "'11111111111000000'": 7755,
+   "None": 7375,
+   "'11111111111100000000'": 5625,
+   "'111111'": 2545,
+   "'1111111111000000'": 2377,
+   "'11111111110000'": 2032,
+   "'11100'": 2029,
+   "'11111111100000000'": 1905,
+   "'1111111110000'": 1359,
+   "'111111111110000000000'": 1233,
+   "<distinct>": 103,
+   "<total>": 104004
+  },
+  "state.hands.level": {
+   "<int>": 1248048,
+   "<distinct>": 1,
+   "<total>": 1248048
+  },
+  "state.hands.played": {
+   "<int>": 1248048,
+   "<distinct>": 1,
+   "<total>": 1248048
+  },
+  "state.pool.base.id": {
+   "<value>": 5412323,
+   "<distinct>": 1,
+   "<total>": 5412323
+  },
+  "state.pool.base.suit": {
+   "<value>": 5412323,
+   "<distinct>": 1,
+   "<total>": 5412323
+  },
+  "state.pool.base.value": {
+   "<value>": 5412323,
+   "<distinct>": 1,
+   "<total>": 5412323
+  },
+  "state.pool.center": {
+   "<value>": 5412323,
+   "<distinct>": 1,
+   "<total>": 5412323
+  },
+  "state.pool.edition": {
+   "None": 5412197,
+   "<dict len 3>": 126,
+   "<distinct>": 2,
+   "<total>": 5412323
+  },
+  "state.pool.seal": {
+   "None": 5411859,
+   "'Red'": 203,
+   "'Blue'": 193,
+   "'Purple'": 40,
+   "'Gold'": 28,
+   "<distinct>": 5,
+   "<total>": 5412323
+  }
+ }
+}
