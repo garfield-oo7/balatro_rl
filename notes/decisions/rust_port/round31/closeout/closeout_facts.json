@@ -1,0 +1,269 @@
+{
+ "a8_boss": {
+  "deal_level_cp_upper_95": 0.03388799947401144,
+  "games_with_ld_there": 154,
+  "ld_actions_there": 545,
+  "saved": 0,
+  "trigger_deals": 107,
+  "trigger_games": 152
+ },
+ "blinds_gained": 26,
+ "by_copy": {
+  "copy1": {
+   "blinds_gained": 10,
+   "saves": 5,
+   "wins_gained": 0
+  },
+  "copy2": {
+   "blinds_gained": 3,
+   "saves": 1,
+   "wins_gained": 0
+  },
+  "copy3": {
+   "blinds_gained": 13,
+   "saves": 3,
+   "wins_gained": 0
+  }
+ },
+ "clears_after_a_save": [
+  {
+   "ante": 8,
+   "blind_no": 23,
+   "copy": 2,
+   "deal": 980218,
+   "slot": "Big"
+  }
+ ],
+ "deal_blinds": {
+  "deals": 1000,
+  "mean": 0.008666666666666666,
+  "sd": 0.11711696311686187
+ },
+ "games_with_ld": 1231,
+ "largest_deal": {
+  "blinds": 9,
+  "deal": 980481
+ },
+ "ld_actions": 3377,
+ "ld_discards": 3377,
+ "paired_losses": 0,
+ "pairs": 1305,
+ "route_of_executed_actions": {
+  "high": 849,
+  "preview": 2528
+ },
+ "save_deal_sums": [
+  1,
+  1,
+  1,
+  2,
+  3,
+  3,
+  3,
+  3,
+  9
+ ],
+ "save_deals": 9,
+ "save_rate_by_first_u_over_need": [
+  {
+   "games": 361,
+   "hi": 0.2,
+   "lo": 0.0,
+   "saves": 2
+  },
+  {
+   "games": 403,
+   "hi": 0.4,
+   "lo": 0.2,
+   "saves": 1
+  },
+  {
+   "games": 297,
+   "hi": 0.6,
+   "lo": 0.4,
+   "saves": 1
+  },
+  {
+   "games": 129,
+   "hi": 0.8,
+   "lo": 0.6,
+   "saves": 2
+  },
+  {
+   "games": 41,
+   "hi": 1.0,
+   "lo": 0.8,
+   "saves": 3
+  }
+ ],
+ "saves": 9,
+ "saves_by_cell": {
+  "a5_boss": {
+   "blinds": 15,
+   "saves": 3
+  },
+  "a6_big": {
+   "blinds": 2,
+   "saves": 2
+  },
+  "a6_boss": {
+   "blinds": 2,
+   "saves": 1
+  },
+  "a7_big": {
+   "blinds": 1,
+   "saves": 1
+  },
+  "a7_boss": {
+   "blinds": 6,
+   "saves": 2
+  }
+ },
+ "trigger_games": 1245,
+ "u_over_need_first_ld_row": {
+  "a8_boss_triggers": {
+   "median": 0.22970849999999998,
+   "n": 152,
+   "q1": 0.13064525,
+   "q3": 0.42498274999999996
+  },
+  "all_triggers": {
+   "median": 0.324315,
+   "n": 1231,
+   "q1": 0.174238,
+   "q3": 0.496748
+  },
+  "saved_games": {
+   "median": 0.607016,
+   "n": 9,
+   "q1": 0.286989,
+   "q3": 0.832892
+  }
+ },
+ "wins_gained": 0,
+ "world_end_cells": {
+  "a1_big": 19,
+  "a1_boss": 36,
+  "a1_small": 23,
+  "a2_big": 14,
+  "a2_boss": 76,
+  "a2_small": 9,
+  "a3_big": 17,
+  "a3_boss": 106,
+  "a3_small": 4,
+  "a4_big": 37,
+  "a4_boss": 167,
+  "a4_small": 6,
+  "a5_big": 107,
+  "a5_boss": 475,
+  "a5_small": 22,
+  "a6_big": 273,
+  "a6_boss": 606,
+  "a6_small": 21,
+  "a7_big": 241,
+  "a7_boss": 323,
+  "a7_small": 35,
+  "a8_big": 37,
+  "a8_boss": 236,
+  "a8_small": 5,
+  "won": 105
+ },
+ "world_gap_chips_over_target_ante5_8": {
+  "a5_big": {
+   "at_least_0.8": 57,
+   "below_half": 8,
+   "median": 0.8102424242424242,
+   "n": 107,
+   "q1": 0.6706666666666666,
+   "q3": 0.9158787878787878
+  },
+  "a5_boss": {
+   "at_least_0.8": 153,
+   "below_half": 123,
+   "median": 0.6863181818181818,
+   "n": 475,
+   "q1": 0.49322727272727274,
+   "q3": 0.8495
+  },
+  "a5_small": {
+   "at_least_0.8": 12,
+   "below_half": 3,
+   "median": 0.8390454545454545,
+   "n": 22,
+   "q1": 0.6330454545454546,
+   "q3": 0.9504318181818181
+  },
+  "a6_big": {
+   "at_least_0.8": 128,
+   "below_half": 31,
+   "median": 0.7913333333333333,
+   "n": 273,
+   "q1": 0.6311666666666667,
+   "q3": 0.8912333333333333
+  },
+  "a6_boss": {
+   "at_least_0.8": 179,
+   "below_half": 147,
+   "median": 0.6952875000000001,
+   "n": 606,
+   "q1": 0.507803125,
+   "q3": 0.8240749999999999
+  },
+  "a6_small": {
+   "at_least_0.8": 14,
+   "below_half": 2,
+   "median": 0.87085,
+   "n": 21,
+   "q1": 0.745725,
+   "q3": 0.9586
+  },
+  "a7_big": {
+   "at_least_0.8": 98,
+   "below_half": 27,
+   "median": 0.7609904761904762,
+   "n": 241,
+   "q1": 0.6188190476190476,
+   "q3": 0.8542190476190477
+  },
+  "a7_boss": {
+   "at_least_0.8": 90,
+   "below_half": 84,
+   "median": 0.6794571428571429,
+   "n": 323,
+   "q1": 0.4925285714285714,
+   "q3": 0.8137142857142857
+  },
+  "a7_small": {
+   "at_least_0.8": 18,
+   "below_half": 2,
+   "median": 0.8340571428571428,
+   "n": 35,
+   "q1": 0.6417142857142857,
+   "q3": 0.8886571428571428
+  },
+  "a8_big": {
+   "at_least_0.8": 20,
+   "below_half": 6,
+   "median": 0.8169866666666666,
+   "n": 37,
+   "q1": 0.6930066666666667,
+   "q3": 0.8736666666666667
+  },
+  "a8_boss": {
+   "at_least_0.8": 36,
+   "below_half": 109,
+   "median": 0.5243800000000001,
+   "n": 236,
+   "q1": 0.3504075,
+   "q3": 0.7148
+  },
+  "a8_small": {
+   "at_least_0.8": 2,
+   "below_half": 1,
+   "median": 0.72172,
+   "n": 5,
+   "q1": 0.42353,
+   "q3": 0.87281
+  }
+ }
+}
