@@ -1,0 +1,36 @@
+{
+ "readout": {
+  "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s1/final.zip",
+  "lineage": "s1",
+  "bound": {
+   "completed_updates": 20,
+   "num_timesteps": 6057472,
+   "n_updates": 24640,
+   "anchor": 6006272,
+   "rollout": 2560,
+   "source": "final"
+  },
+  "summary": {
+   "blueprint_sale_full": {
+    "n": 21,
+    "median": 0.0002011127959354337,
+    "median_log10": -3.6965602962488298
+   },
+   "blueprint_direct": {
+    "n": 9,
+    "median": 0.011898357421159744,
+    "median_log10": -1.9245129892095147
+   },
+   "blueprint_sale_free": {
+    "n": 0,
+    "median": null,
+    "median_log10": null
+   },
+   "brainstorm": {
+    "n": 20,
+    "median": 0.136324627884294,
+    "median_log10": -0.8682796905749455
+   }
+  }
+ }
+}
