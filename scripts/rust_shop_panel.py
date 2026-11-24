@@ -173,9 +173,10 @@ LHF_STREAMS = ("lhf_exec",)                             # Round 29 LHF only: the
 R30_STREAMS = ("dc_entries", "dc_exec")                 # Round 30 routes, both arms: visit entries, executed actions
 DC_STREAMS = ("dc_log",)                                # Round 30 DC only: purchase, reroll, Retcon, diagnostic, gates
 LD_STREAMS = ("ld_log",)                                # Round 31 LD only: LD and declined rows at candidate states
+C26_STREAMS = ("c_acq", "c_sales", "c_removed", "c_entries", "c_shop", "c_opp", "c_visits", "c_packs")   # Stage C AO1C
 STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
            *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS,
-           *R30_STREAMS, *DC_STREAMS, *LD_STREAMS)
+           *R30_STREAMS, *DC_STREAMS, *LD_STREAMS, *C26_STREAMS)
 
 
 def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
@@ -190,7 +191,15 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
             *(RR_STREAMS if rss.rr_arm(arm) else ()), *(S26_STREAMS if rss.ARMS[arm].get("s26") else ()),
             *(B1_STREAMS if rss.b1_arm(arm) else ()), *(LHF_STREAMS if rss.lhf_arm(arm) else ()),
             *(R30_STREAMS if (rss.dc_arm(arm) or rss.round30_admission() is not None) else ()),
-            *(DC_STREAMS if rss.dc_arm(arm) else ()), *(LD_STREAMS if rss.ld_arm(arm) else ()))
+            *(DC_STREAMS if rss.dc_arm(arm) else ()), *(LD_STREAMS if rss.ld_arm(arm) else ()),
+            *(stage_c_streams(arm) if rss.stage_c_arm(arm) else ()))
+
+
+def stage_c_streams(arm: str) -> tuple[str, ...]:
+    """shop26 Stage C: the recorder's streams (AO1C) or the scan's exit rows (AO1SC)."""
+    import rust_scripted_shop as rss
+    import shop26_stage_c as sc
+    return sc.STREAMS[rss.ARMS[arm]["s26c"]]
 
 
 def owner_arm(arm: str) -> bool:
@@ -282,7 +291,7 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     out["recorder"] = br.CONFIG                                          # shop06 G1, every arm
     if rss.ARMS[arm].get("ao"):                                          # shop07 AO: rule version and value table
         import joker_order_rule as jor
-        out["ao"] = jor.config()
+        out["ao"] = jor.config(rss.ARMS[arm].get("ao_antes", jor.ANTES))   # shop26 Stage C: AO1's scope by flag
     if rss.ARMS[arm].get("lh"):                                          # shop07 LH: the full lookahead configuration
         out["lh"] = rss.lh_config(arm)                                   # shop20: a variant arm carries its own
     if rss.lhf_arm(arm):                                                 # Round 29 LHF: its block + the module hash
@@ -338,6 +347,11 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
                       **({"k": kr.config(rss.ARMS[arm]["k"], rss.ARMS[arm]["kfam"])} if rss.ARMS[arm].get("k") else {}),
                       "thresholds": asdict(rss.ARM_THRESHOLDS[arm] if rss.ARMS[arm]["scripted"] else rss.THRESHOLDS),
                       "code": s26.code_pins(), "deps": s26.dep_versions()}        # Sol r2 M1: bound to the expectation
+    if rss.stage_c_arm(arm):                                            # shop26 Stage C: recorder or scan, code pins
+        import shop26_stage_b as s26
+        import shop26_stage_c as sc
+        out["s26c"] = {"config": sc.config(rss.ARMS[arm]["s26c"]), "thresholds": asdict(rss.THRESHOLDS),
+                       "code": sc.code_pins(), "deps": s26.dep_versions()}
     return out
 
 
@@ -361,6 +375,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     from sb3_contrib import MaskablePPO
     model_path, flags = agent_row(agent)
     ident = identity(model_path, flags, arm)
+    strict = bool(rss.ARMS[arm].get("s26") or rss.stage_c_arm(arm))   # shop26 Stage B and C: fail-closed cache
     if rss.ARMS[arm].get("rao"):                        # shop21: R plays only its frozen config (tests may change it)
         import replacement_rule as rao
         if rao.ACTIVE != rao.CONFIG:
@@ -403,9 +418,9 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                         raise SystemExit(f"{path} line {i + 1} is not a whole JSON line ({e}); the cell cannot be "
                                          f"resumed: restart the whole --out from its deal list into a new --out")
                     if d.get("thresholds") == th and d.get("identity") == ident:
-                        if rss.ARMS[arm].get("s26") and d["row"]["seed"] in done:      # Sol r2 M1: one line per deal
+                        if strict and d["row"]["seed"] in done:      # Sol r2 M1: one line per deal
                             raise SystemExit(f"{path}: deal {d['row']['seed']} cached twice; use a new --out")
-                        if rss.ARMS[arm].get("s26") and not all(isinstance(d.get(k), list)
+                        if strict and not all(isinstance(d.get(k), list)
                                                                 for k in ("events", "hand_events")):
                             raise SystemExit(f"{path}: deal {d['row']['seed']} cached without its event streams")
                         if rec_route["trace"] and not isinstance(d.get("trace"), list):
@@ -419,10 +434,10 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                             raise SystemExit(f"{bad[0]}; a Round 29 route records every hand event's step; use a new "
                                              f"--out")
                         done[d["row"]["seed"]] = d
-                    elif d.get("thresholds") == th or rss.ARMS[arm].get("s26"):    # shop26: every line must match
+                    elif d.get("thresholds") == th or strict:    # shop26: every line must match
                         raise SystemExit(f"{path}: cached games from another model, engine, flags or thresholds; use a new --out")
     side_dir = None if not ckpt else Path(ckpt).parent / "side" / f"{agent}_{arm}"   # shop26 snapshots and labels
-    if rss.ARMS[arm].get("s26") and done:                # shop26: a game counts only with its rows and side record
+    if strict and done:                                  # shop26: a game counts only with its rows and side record
         stray = sorted(set(done) - set(deals))
         if stray:
             raise SystemExit(f"{path}: cached games {stray[:5]} outside this cell's deal list; use a new --out")
@@ -529,7 +544,7 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS, *R30_STREAMS, *DC_STREAMS)}}
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS, *R30_STREAMS, *DC_STREAMS, *C26_STREAMS)}}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):
@@ -701,6 +716,11 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
             _write_csv(d / "s26_exits.csv", r["s26_exits"], s26.EXIT_COLUMNS)
             _write_csv(d / "ao2_log.csv", r["ao2_log"], jor.AO2_COLUMNS)
             _write_csv(d / "k_log.csv", r["k_log"], kr.LOG_COLUMNS)
+        if rss.stage_c_arm(r["arm"]):                    # shop26 Stage C: the recorder's or the scan's streams
+            import shop26_stage_b as s26
+            import shop26_stage_c as sc
+            for name in stage_c_streams(r["arm"]):
+                _write_csv(d / f"{name}.csv", r[name], s26.EXIT_COLUMNS if name == "s26_exits" else sc.COLUMNS[name])
         if r["identity"]["flags"].get("shop_swaps"):    # shop08: the agent-swap log, shop_swaps agents only
             import shop_swap_rule as ssr
             _write_csv(d / "swaps.csv", r["swap_log"], ssr.SWAP_COLUMNS)
@@ -847,6 +867,10 @@ def main() -> None:
                        ("verdict", "the Stage B readout with verdict HELPS (the panel route)")):
         p.add_argument(f"--round30-{name}", default=None, help=f"Round 30: {what}")
         p.add_argument(f"--round30-{name}-sha256", default=None, help=f"Round 30: the logged sha256 of --round30-{name}")
+    p.add_argument("--stage-c-manifest", default=None, help="shop26 Stage C: the launch manifest (JSON; "
+                   "shop26_stage_c.check_manifest) binding the stage, cells, models, code and ordered deal lists; puts "
+                   "the run on the Stage C route (AO1C / AO1SC only)")
+    p.add_argument("--stage-c-manifest-sha256", default=None, help="shop26 Stage C: the logged sha256 of the manifest")
     args = p.parse_args()
     import rust_scripted_shop as rss
     if rss.ROUND30_ADMISSION_ENV in os.environ:        # Round 30: the admission comes from round30_precheck only
@@ -855,6 +879,11 @@ def main() -> None:
         raise SystemExit(f"{rss.ROUND28_ADMISSION_ENV} is set in the environment; only the Round 28 precheck sets it")
     if rss.ROUND29_ADMISSION_ENV in os.environ:        # Round 29: the admission comes from round29_precheck only
         raise SystemExit(f"{rss.ROUND29_ADMISSION_ENV} is set in the environment; only the Round 29 precheck sets it")
+    if args.stage_c_manifest or args.stage_c_manifest_sha256:   # shop26 Stage C: its own route, before every other
+        stage_c_main(args)                             # (the generic --deal-list path is Stage B's)
+        return
+    if any(rss.stage_c_arm(a) for a in args.arms):
+        raise SystemExit("shop26 Stage C: arms AO1C and AO1SC play only on the Stage C route (--stage-c-manifest)")
     r30 = any(getattr(args, k) for k in ROUND30_FLAGS)
     if r30 and any(getattr(args, k) for k in ROUND29_FLAGS):
         raise SystemExit("Round 30: --round30-production is mutually exclusive with the Round 29 flags")
@@ -2178,6 +2207,112 @@ def check_results_for_record(data: dict, path: str, agents: list[str], arms: lis
         if sorted(int(x["seed"]) for x in r["rows"]) != list(range(offset, offset + seeds)):
             raise SystemExit(f"{path}: {r['agent']} {r['arm']} does not cover the deals once each")
     return data["thresholds"], data["results"]
+
+
+# ------------------------------------------------------------------------------------------------ shop26 Stage C route
+STAGE_C_FOREIGN = ("deal_list", "expect", "lh_deal_list", "list_sha256", "round27_production", "round27_head",
+                   "round28_production", "round28_head", "round28_sizing", "sizing_sha256", "round28_verdict",
+                   "verdict_sha256", "round28_receipt", "receipt_sha256", "round28_amendment", "amendment_sha256",
+                   "aov_production", "shop20_production", "shop21_production", "shop22_production",
+                   "shop25_production", "export_arm_a", "offer_log")
+STAGE_C_RESULT = "shop26 stage C result"
+
+
+def stage_c_admission(args) -> tuple[dict, dict[str, dict]]:
+    """The Stage C launch manifest checked before any game (prereg section 6): its bytes against the logged sha256,
+    then `shop26_stage_c.check_manifest` (stage, cells = --agents x --arms, Stage C arms only, each deal inside its
+    stage's blocks, model and code sha256s); every other route's flags are refused. Returns (manifest, cells)."""
+    import hashlib
+
+    import rust_scripted_shop as rss
+    import shop26_stage_c as sc
+    foreign = [k for k in (*STAGE_C_FOREIGN, *ROUND29_FLAGS, *ROUND30_FLAGS) if getattr(args, k, None)]
+    if foreign:
+        raise SystemExit(f"shop26 Stage C: the Stage C route takes no {sorted(foreign)} (Stage B and round routes)")
+    if not (args.stage_c_manifest and args.stage_c_manifest_sha256):
+        raise SystemExit("shop26 Stage C: --stage-c-manifest needs its logged --stage-c-manifest-sha256")
+    if bad := [a for a in args.arms if not rss.stage_c_arm(a)]:
+        raise SystemExit(f"shop26 Stage C: arms {bad} are not Stage C arms ({rss.SHOP26C_ARMS} only)")
+    over = [k for k in SCORER_OVERRIDES if k in os.environ]
+    if over:
+        raise SystemExit(f"shop26 Stage C: a Stage C run starts without scorer overrides; unset {over}")
+    raw = Path(args.stage_c_manifest).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != args.stage_c_manifest_sha256:
+        raise SystemExit(f"shop26 Stage C: {args.stage_c_manifest} is not the logged sha256 {args.stage_c_manifest_sha256}")
+    doc = json.loads(raw)
+    shas = {a: hashlib.sha256((ROOT / agent_row(a)[0]).read_bytes()).hexdigest() for a in dict.fromkeys(args.agents)}
+    cells = sc.check_manifest(doc, args.agents, args.arms, shas)
+    for c in cells.values():                           # every reserved block of the other experiments, per copy
+        for deal in c["deals"]:
+            rss.check_deal(deal, c["arm"], c["agent"])
+    return doc, cells
+
+
+def stage_c_binding(args, doc: dict, cells: dict[str, dict]) -> dict:
+    """What the launch and the result bind (prereg section 6): the manifest's sha256, stage, cells with their ordered
+    deal lists, models and code, and each cell's identity digest."""
+    import hashlib
+    idents = {k: hashlib.sha256(json.dumps(identity(*agent_row(c["agent"]), c["arm"]), sort_keys=True).encode())
+              .hexdigest() for k, c in cells.items()}
+    return {"tool": STAGE_C_RESULT, "manifest_sha256": args.stage_c_manifest_sha256, "stage": doc["stage"],
+            "cells": {k: c["deals"] for k, c in cells.items()}, "models": doc["models"], "code": doc["code"],
+            "identities": idents}
+
+
+def stage_c_main(args) -> None:
+    """shop26 Stage C route: launch (`--out`, a resumable checkpoint pinned by `<out>/stage_c.json`; counts and timing
+    only, the readouts open the rows) or `--record --record-from <out>/results.json(.gz)` (the result must bind the
+    same manifest, and `ao_check` must pass before anything is written)."""
+    import ao_check
+    import rust_scripted_shop as rss
+    doc, cells = stage_c_admission(args)
+    th = asdict(rss.THRESHOLDS)
+    if args.record_from:
+        if not args.record or args.out:
+            raise SystemExit("shop26 Stage C: --record-from needs --record and no --out")
+        from raw_files import read_bytes
+        data = json.loads(read_bytes(args.record_from))
+        want = stage_c_binding(args, doc, cells)
+        if data.get("stage_c") != want:
+            raise SystemExit(f"shop26 Stage C: {args.record_from} does not bind this manifest, its cells, models, code "
+                             f"and identities")
+        got = {f"{r['agent']}|{r['arm']}": sorted(int(x["seed"]) for x in r["rows"]) for r in data["results"]}
+        if got != {k: sorted(v) for k, v in want["cells"].items()}:
+            raise SystemExit(f"shop26 Stage C: {args.record_from} does not hold each cell's deals once each")
+        ao_check.refuse(data, str(args.record_from))     # AGENTS.md: no Stage C row is recorded without AO evidence
+        record_results(args, data["results"], data["thresholds"])
+        return
+    if args.record:
+        raise SystemExit("shop26 Stage C: rows are recorded from a finished out (--record --record-from), after ao_check")
+    if not args.out:
+        raise SystemExit("shop26 Stage C: a Stage C run needs --out")
+    if args.fresh and Path(args.out).exists():
+        raise SystemExit(f"--fresh needs a new --out directory ({args.out} exists)")
+    out = Path(args.out)
+    bind = {**stage_c_binding(args, doc, cells), "chunks": args.chunks}
+    pin = out / "stage_c.json"
+    if pin.exists():
+        if json.loads(pin.read_text()) != bind:
+            raise SystemExit(f"{pin}: this start differs from the pinned Stage C launch; use a new --out")
+    else:
+        out.mkdir(parents=True, exist_ok=True)
+        pin.write_text(json.dumps(bind, indent=1, sort_keys=True))
+    from machine import cap_torch_threads, resolve_workers
+    args.workers = resolve_workers(args.workers)
+    jobs = [(c["agent"], c["arm"], len(c["deals"]), tuple(c["deals"]), th) for c in cells.values()]
+    ckpt = str(out / "ckpt")
+    with ProcessPoolExecutor(args.workers, initializer=cap_torch_threads, initargs=(args.worker_threads,)) as pool:
+        results = merge_chunks(list(pool.map(_run_job_ckpt, [(j, ckpt, t, False) for j, t in chunk_jobs(jobs, args.chunks)])))
+    lists = {k: c["deals"] for k, c in cells.items()}
+    json.dump({"thresholds": th, "seed_offset": None, "n": sum(len(v) for v in lists.values()),
+               "deal_list_sha256": deal_list_sha(lists), "stage_c": stage_c_binding(args, doc, cells),
+               "results": results}, open(out / "results.json", "w"))
+    print(f"shop26 Stage C stage {doc['stage']}; manifest {args.stage_c_manifest_sha256[:12]}")
+    for res in results:
+        n = len(res["rows"])
+        print(json.dumps({"agent": res["agent"], "arm": res["arm"], "games": n, "seconds": round(res["seconds"], 1),
+                          "masked_taken": sum(int(x.get("masked_taken", 0)) for x in res["rows"]),
+                          "dead_end": sum(int(x.get("dead_end", 0)) for x in res["rows"])}))
 
 
 if __name__ == "__main__":
