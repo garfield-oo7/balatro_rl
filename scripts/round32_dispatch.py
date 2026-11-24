@@ -250,8 +250,8 @@ def game_checker(out: Path) -> Callable[[Job, Result, bytes], list[str]]:
             try:
                 cap = C.load_capture(g, Path(res.file).parent / "capture")
                 cov = C.coverage_failures(job.key, g, cap)
-            except C.CaptureUnreadable as e:
-                cov = {f: [f"{lab}: {e}"[:500]] for f in C.COVERAGE_FIELDS}
+            except BaseException as e:  # noqa: BLE001 (any coverage error is a field failure, never a pass failure)
+                cov = {f: [f"{lab}: coverage could not run ({type(e).__name__}: {e})"[:500]] for f in C.COVERAGE_FIELDS}
             (Path(res.file).parent / "coverage.json").write_text(json.dumps(
                 {"copy": job.copy, "deal": job.deal, "record_sha256": hashlib.sha256(data).hexdigest(),
                  "fields": cov}, indent=1, sort_keys=True))

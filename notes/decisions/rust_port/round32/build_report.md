@@ -426,9 +426,13 @@ later commit touches those files. Both runs used the shared host ledger.
   `boundary` and `values`, with no exception.
 - Bytes per game (gzip parts): 980052 64,229; 980254 93,318; 980607 203,682 with fixtures. The public parts are
   about 1 KB smaller than the build's (the five paths now hidden). The three games' outputs take 1.55 MB in all.
-- Seconds per game, off / on: 980052 417.8 / 571.2, 980254 217.4 / 260.1, 980607 313.8 / 358.3. The load average was
-  about 10 on 8 cores from other work, and the regression suite shared cores 0-3 during these runs, so these numbers
-  do not price the capture.
+- Seconds per game, off / on: 980052 417.8 / 571.2, 980254 217.4 / 260.1, 980607 313.8 / 358.3 (on 14-37% slower).
+  Measured on the fixture game with no other job of mine (3 repeats, cores 0-3): the capture hooks, isolation asserts
+  included, take 30-34 ms per decision row (0.30-0.34 s on a 9.2-9.3 s game). At that rate 980607's 110 rows cost
+  about 3.5 s and 980052's 48 rows about 1.6 s, under 2% of either game (inferred). The paired slow-down is load, not
+  capture: the load average on 8 cores was about 11 at 14:50 SGT and 26 at 15:34 SGT from other work, the off and on
+  cells ran at different times, and the regression suite shared cores 0-3 from 14:55 to 15:05 SGT (walk4's on cell and
+  the first minute of walk1_13). These numbers do not price the capture; the paired identity batch reprices it.
 - Host ledger `~/personal_projects/balatro_rl/runs/round32_phase1/host_ledger.jsonl` (host `linux:lostcase`): the build
   smoke charged (1,985.5 s), then these two runs (start, heartbeats, stop). Charged Phase 1 time on Linux so far:
   3,463.5 active seconds (0.96 h).
@@ -440,7 +444,14 @@ later commit touches those files. Both runs used the shared host ledger.
   `test_round30`, `test_rs_shop_panel`, `test_round32`, `test_round32_dispatch`, `test_round32_rules`: **457 passed,
   3 skipped, 0 failed** (570 s; log `runs/round32_fixa_smoke/suite_93977da.log`). The skips are the build's: the
   opt-in archive sweep and two tests needing `runs/shop02_s1/final.zip`.
-- Fix B's module `tests/test_round32_rules.py` passes unedited against the new capture (46 passed).
+- Fix B's module `tests/test_round32_rules.py` at `eabbfa947` passes unedited against the new capture (46 passed).
+- Fix B's branch (`origin/t3/round32-fix-b` at `066e53222`): its `round32_rules.py` and `test_round32_rules.py` with
+  this branch's capture, checker and dispatcher, in a scratch copy: `test_round32_rules` and `test_round32` 137 passed,
+  1 skipped. Its `load_game` and every rule and window's `walk` run on the three accepted smoke games read through
+  `accepted_games`.
+- Next-blind join over the archive: every one of the 1,655 sample games ends on a blind (1,550 lost, 105 beaten, the
+  105 wins; no dead end), so every shop or pack row has a later blind to join and the `values` field cannot fail on a
+  game that ends in a shop.
 - At `1026c82c3` plus this report: `test_round32`, `test_round32_dispatch`, `test_round32_rules`, `test_ao_rule`: 179 passed (58 s).
 
 ### Open points (Fix A)
@@ -482,3 +493,14 @@ later commit touches those files. Both runs used the shared host ledger.
 11. **The identity certification and production must be at the same head.** `certification_failures` requires the
     certification's head to equal the launch head, as the review asks; any commit after the certification needs a new
     certification.
+12. **A corrected checker cannot change an accepted game's coverage.** The receipts are bound in the acceptance
+    records and the prefix reads them, so a checker fix after the 30-pair certification needs a new certification (point
+    11) and, in production, a new pass. The 30-pair batch is the first test of the new checks at scale (3 games so far).
+13. **The forecast must be at most the cap on the Mac too.** The plan states the refusal for Linux; `limit_failures`
+    applies it on both platforms.
+14. **The receipt trusts the certification's report.** `receipt_failures` reopens the manifest (bound by sha256), its
+    run status and its ledger lines, but takes the on/off result from the manifest's identity report rather than
+    comparing the 30 pairs again.
+15. **A coverage error never invalidates the pass.** Any exception in the gate's coverage half (a `SystemExit` from a
+    list pin included) is a failure of every coverage field for that game, and the game is accepted
+    (`test_an_error_in_the_coverage_checks_is_a_field_failure_not_a_pass_failure`).

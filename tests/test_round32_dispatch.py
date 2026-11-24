@@ -338,6 +338,20 @@ def test_an_unreadable_capture_is_a_coverage_failure_of_every_field(tmp_path, mo
     assert all(cov[x] for x in C.COVERAGE_FIELDS)
 
 
+@pytest.mark.parametrize("exc", [RuntimeError("boom"), SystemExit("list pin refused")])
+def test_an_error_in_the_coverage_checks_is_a_field_failure_not_a_pass_failure(tmp_path, stub_checks, monkeypatch, exc):
+    out = tmp_path / "o"
+    job = D.Job(1, 980607, "census")
+
+    def raises(*a, **k):
+        raise exc
+    monkeypatch.setattr(C, "coverage_failures", raises)
+    f = staged_game(out, job)
+    assert check_one(out, job, f) == []
+    cov = json.loads((f.parent / "coverage.json").read_text())["fields"]
+    assert all(cov[x] for x in C.COVERAGE_FIELDS)
+
+
 def test_identity_pairs_are_compared_as_each_on_record_arrives(tmp_path, stub_checks, monkeypatch):
     """Code review r1 B1: the on line is compared with its accepted off line in the gate; a mismatch fails the game
     (closing dispatch, invalidating the pass) before any further dispatch."""
