@@ -2,8 +2,10 @@
 shop26_plan.md section 4), with stub children: no real training, no real gate check.
 
 The lane runs from a copy in a temporary tree, as tests/test_shop10_lanes.py runs shop10's: its PY is a stub that sends
-the trainer and the gate checks to fakes and runs everything else on this interpreter with a fake balatro_native and a
-fake jackdaw version first on PYTHONPATH; `sleep` is a stub on PATH. The fake start models are small zips, so the copy's
+the trainer and the gate checks to fakes, the seed-slot receipt check (`shop26_stage_c.py authorize`) to this
+repository's own module, and runs everything else on this interpreter with a fake balatro_native and a fake jackdaw
+version first on PYTHONPATH; `sleep` is a stub on PATH. The fake trainer writes the artifact lines the real one writes
+(train_ppo_baseline.record_artifact; tests/test_shop26c_teacher.py checks the real ones against the lane's reader). The fake start models are small zips, so the copy's
 three parent pins are replaced by their sha256s (the real pins are tested against shop26_check.MODEL_SHA256, and against
 the real parents when a copy of them is on disk)."""
 from __future__ import annotations
@@ -33,7 +35,7 @@ REAL_PARENTS = (ROOT / f"runs/jackdaw_{JD}",
 ARM_FLAGS = {"shop26cp": "--joker-layer record", "shop26co": "--joker-layer ao1",
              "shop26cot": "--joker-layer ao1 --shop-teacher {kk} --shop-teacher-lineage s{k}"}
 OVERRIDES = ("DRY", "PYTHONPATH", "LANE_STEPS", "GATE_EVERY", "NENVS", "TORCH_THREADS", "NATIVE_THREADS",
-             "ALLOW_RESTART", "KK_OUT", "BALATRO_DEAL_LOG")
+             "ALLOW_RESTART", "KK_OUT", "BALATRO_DEAL_LOG", "C2_RECEIPT", "C2_RECEIPT_SHA256")
 
 FAKE_TRAINER = r'''
 import hashlib, json, math, os, sys, zipfile
@@ -153,6 +155,7 @@ case "$1" in
   scripts/train_ppo_baseline.py) shift; exec "{sys.executable}" "{fake}/fake_trainer.py" "$@" ;;
   scripts/shop02_checks.py) shift; exec "{sys.executable}" "{fake}/fake_checks.py" "$@" ;;
   scripts/hand_drift.py) exit 0 ;;
+  scripts/shop26_stage_c.py) shift; exec env -u PYTHONPATH "{sys.executable}" "{ROOT}/scripts/shop26_stage_c.py" "$@" ;;
 esac
 exec "{sys.executable}" "$@"
 ''')

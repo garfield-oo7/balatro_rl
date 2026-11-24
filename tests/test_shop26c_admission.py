@@ -58,11 +58,11 @@ def _zip(path: Path, data: dict) -> None:
         z.writestr("data", json.dumps(data))
 
 
-def write_record(root: Path, agent: str) -> dict:
+def write_record(root: Path, agent: str, receipt: bytes | None = None) -> dict:
     """The trainer's artifact lines (train_ppo_baseline.record_artifact: every zip, sidecar, final.zip and teacher log
     of the folder; a stand-in hash for a gate milestone the fixture does not hold), the gate passes naming the artifact
     each checked, and the lane's completion record (shop26c_mac_lanes.sh lane_record), over the copy's files as they
-    are now."""
+    are now. `receipt`: the family receipt a seed-slot lane trained under (default: the one already recorded)."""
     run, k = agent.split("+")[0].rsplit("_s", 1)
     k = int(k)
     d = (root / agent_row(agent)[0]).parent
@@ -80,16 +80,19 @@ def write_record(root: Path, agent: str) -> dict:
     files = [f for f in sc.record_files(anchor, arm_of(run)[1]) if (d / f).is_file()]
     rec = {"tool": sc.LANE_RECORD_TOOL, "run": run, "lineage": k, "seed": seed_of(run, k), "start": anchor,
            "lane_steps": 1_000_000, "gate_every": 250_000, "files": {f: sc.sha256_of(d / f) for f in files},
-           "gates": {f: sc.sha256_of(g / f) for f in sc.production_gates(k, anchor)}, "waived": []}
+           "gates": {f: sc.sha256_of(g / f) for f in sc.production_gates(k, anchor)}, "waived": [],
+           "receipt": ({"sha256": hashlib.sha256(receipt).hexdigest()} if receipt is not None else
+                       json.loads((g / "lane_done").read_text()).get("receipt") if (g / "lane_done").is_file() else None)}
     (g / "lane_done").write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n")
     return rec
 
 
-def fake_copy(root: Path, run: str = "shop26cot", k: int = 1, final: int | None = None) -> str:
+def fake_copy(root: Path, run: str = "shop26cot", k: int = 1, final: int | None = None,
+              receipt: bytes | None = None) -> str:
     """A finished C1 lane copy as the trainer and shop26c_mac_lanes.sh leave it: trainer manifest, final.zip, the +500k
     milestone (the weights after update 195, bound by its sidecar), the teacher log of OT (updates 1-195 and the off
     row at 196), the production gate records and the completion record `lane_done`; each zip names its copy, so two
-    copies' zips differ. Returns the agent name."""
+    copies' zips differ. A seed-slot copy names the family `receipt` it trained under. Returns the agent name."""
     agent = f"{run}_s{k}+ov2"
     d = (root / agent_row(agent)[0]).parent
     d.mkdir(parents=True)
@@ -124,7 +127,7 @@ def fake_copy(root: Path, run: str = "shop26cot", k: int = 1, final: int | None 
     for name in sc.production_gates(k, anchor):
         if not (g / name).exists():
             (g / name).write_text("" if name.endswith(".pass") else '{"check": "stop", "fired": []}\nexit 0\n')
-    write_record(root, agent)
+    write_record(root, agent, receipt)
     return agent
 
 

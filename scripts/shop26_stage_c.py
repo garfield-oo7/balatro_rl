@@ -45,8 +45,11 @@ classes, with forced removals and games ending inside the window kept apart.
 The counted stages admit only their roles (`check_roles`: frozen parents for AO1SC, admitted C1 lane copies for AO1C
 in C1 and the probe screens, and in C2O and C2 only the seed-slot copies their receipt schedules); `fixture` admits
 stand-ins. C2-O's receipt is its eligibility, from the C1 cohort receipt (prereg 5.4); the conditional C2's is the
-approved amendment (cohort and per-lineage lists; `c2_receipt` reads it, so no code edit is needed). A C2O or C2
-manifest binds the receipt's sha256, and the panel takes the file with its logged sha256:
+approved amendment (approval, the scheduled family, both screens passed, cohort, the parent-selected lists and the
+ordinary block: `amendment_problems`; `c2_receipt` reads it, so no code edit is needed). The same receipt, checked by
+sha256, schedules each full-budget seed-slot lane before its first step (`authorize`; Sol code review r3 finding 5), and
+admission takes a copy only under the receipt it trained with. A C2O or C2 manifest binds the receipt's sha256, and the
+panel takes the file with its logged sha256:
 
     python scripts/shop26_stage_c.py c2o-eligibility --cohort COHORT.json --cohort-sha256 SHA --out ELIG.json
     python scripts/shop26_stage_c.py manifest --stage C2O --agents shop26c2p1_s1+ov2 ... --arms AO1C \
@@ -67,6 +70,7 @@ import argparse
 import copy
 import hashlib
 import json
+import re
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -655,21 +659,85 @@ def lane_copy(agent: str, root: Path | None = None, model_sha: str | None = None
             "anchor": anchor, "final_steps": anchor + C1_FINAL, "manifest": m, "record": rec}
 
 
+#: prereg 5.4 and plan 6, the conditional C2's frozen design as its amendment must carry it (Sol code review r3 finding 5)
+C2_PARENT_BLOCK = (934000, 938999)        # the parents' fresh scan block: each lineage's parent-selected list
+C2_ORDINARY = (939000, 939999)            # the ordinary block, played in full by every C2 copy (the HURTS guard)
+FAMILY_ALPHA = {("C2",): 0.05, ("C2O", "C2"): 0.025}   # the scheduled family: one endpoint at 0.05, both under Holm
+OVERLAP_SHARE = (1, 5)                    # overlap screen: at least 20% of each lineage's listed probe-block deals
+PRECISION_TAU, PRECISION_POWER, PRECISION_PAIRS = 0.25, 0.80, 30   # precision screen: tau binds, 80% power, 30 pairs
+LINEAGES = ("s1", "s2", "s3")
+
+
+def _hex64(x) -> bool:
+    return isinstance(x, str) and re.fullmatch(r"[0-9a-f]{64}", x) is not None
+
+
+def amendment_problems(doc: dict) -> list[str]:
+    """Why `doc` is not an approved conditional-C2 amendment (prereg 5.4, plan 6; Sol code review r3 finding 5). It must
+    carry: tool AMENDMENT_TOOL, stage C2, `approved` true; the advancing `arm` (O or OT) and `n` (5-10); the scheduled
+    `family` ({"endpoints": ["C2"] at alpha 0.05, or ["C2O", "C2"] at 0.025 with "c2o_receipt_sha256", the C2-O
+    eligibility receipt whose slots C2 shares}); both `screens` passed (overlap: per lineage a numerator and a non-zero
+    denominator with numerator/denominator at least 20%; precision: tau 0.25, the family's alpha, this n, power at least
+    0.80, at least 30 paired deals per lineage); the `cohort` {"P": [1..n], arm: [1..n]}; `parent_lists` {"s1", "s2",
+    "s3"}: each lineage's non-empty parent-selected list inside C2_PARENT_BLOCK, every deal once; and `ordinary`
+    [939000, 939999], the ordinary block (both lists required). Empty: approved."""
+    out = []
+    if doc.get("tool") != AMENDMENT_TOOL or doc.get("stage") != "C2":
+        out.append(f"tool {AMENDMENT_TOOL!r}, stage C2")
+    if doc.get("approved") is not True:
+        out.append("approved true (the logged council approval)")
+    arm, n = doc.get("arm"), doc.get("n")
+    if arm not in ("O", "OT") or type(n) is not int or not 5 <= n <= 10:
+        out.append("arm O or OT, n 5-10")
+    elif doc.get("cohort") != {"P": list(range(1, n + 1)), arm: list(range(1, n + 1))}:
+        out.append("cohort {P: [1..n], arm: [1..n]}")
+    fam = doc.get("family") if isinstance(doc.get("family"), dict) else {}
+    ends = tuple(fam.get("endpoints") or ())
+    alpha = FAMILY_ALPHA.get(ends)
+    if alpha is None or fam.get("alpha") != alpha or ("C2O" in ends) != _hex64(fam.get("c2o_receipt_sha256")):
+        out.append("family: endpoints [C2] at alpha 0.05, or [C2O, C2] at 0.025 with the C2-O receipt's sha256")
+    scr = doc.get("screens") if isinstance(doc.get("screens"), dict) else {}
+    ov = scr.get("overlap") if isinstance(scr.get("overlap"), dict) else {}
+    ol = ov.get("lineages") if isinstance(ov.get("lineages"), dict) else {}
+    num, den = OVERLAP_SHARE
+    if not (ov.get("pass") is True and sorted(ol) == list(LINEAGES) and all(
+            isinstance(v, dict) and type(v.get("numerator")) is int and type(v.get("denominator")) is int
+            and v["denominator"] > 0 and den * v["numerator"] >= num * v["denominator"] for v in ol.values())):
+        out.append("overlap screen passed (per lineage numerator / denominator >= 20%, denominator > 0)")
+    pc = scr.get("precision") if isinstance(scr.get("precision"), dict) else {}
+    pairs = pc.get("paired_deals") if isinstance(pc.get("paired_deals"), dict) else {}
+    if not (pc.get("pass") is True and pc.get("tau") == PRECISION_TAU and alpha is not None and pc.get("alpha") == alpha
+            and pc.get("n") == n and isinstance(pc.get("power"), (int, float)) and pc["power"] >= PRECISION_POWER
+            and sorted(pairs) == list(LINEAGES)
+            and all(type(v) is int and v >= PRECISION_PAIRS for v in pairs.values())):
+        out.append("precision screen passed (tau 0.25, the family's alpha, this n, power >= 0.80, >= 30 paired deals "
+                   "per lineage)")
+    lists = doc.get("parent_lists") if isinstance(doc.get("parent_lists"), dict) else {}
+    lo, hi = C2_PARENT_BLOCK
+    if not (sorted(lists) == list(LINEAGES) and all(
+            isinstance(v, list) and v and all(type(x) is int and lo <= x <= hi for x in v) and len(set(v)) == len(v)
+            for v in lists.values())):
+        out.append(f"parent_lists s1-s3: each lineage's non-empty list inside {lo}-{hi}, every deal once")
+    if doc.get("ordinary") != list(C2_ORDINARY):
+        out.append(f"ordinary {list(C2_ORDINARY)}: the ordinary block")
+    return out
+
+
 def c2_receipt(stage: str, raw: bytes) -> dict[str, Any]:
-    """The receipt a C2O or C2 launch binds (Sol code review r2 finding 4), parsed and checked: {"cohort": {arm: [slots]},
-    "lists": {"sK": [deals]} or None}. Only the fields named here are read; any other key is ignored.
+    """The receipt a C2O or C2 launch or lane binds (Sol code review r2 finding 4, r3 finding 5), parsed and checked:
+    {"tool", "sha256" (of `raw`), "cohort": {arm: [slots]}, "lists": {"sK": [deals]} or None, "family"}. Only the
+    fields named here are read; any other key is ignored.
     - C2O: the eligibility receipt `c2o-eligibility` writes from a complete, valid C1 close (prereg 5.4): tool
       ELIGIBILITY_TOOL, stage C2O, eligible true, O's verdict counted, its (no collapse) line recomputed from the
       receipt's own counts and passing, and the frozen cohort: slots 1-5 of the P and O cells.
-    - C2: the conditional C2's approved amendment (prereg 5.4, plan 6): tool AMENDMENT_TOOL, stage C2, arm O or OT,
-      n from 5 to 10, cohort exactly {"P": [1..n], arm: [1..n]}, and lists {"s1", "s2", "s3"}: each lineage's
-      non-empty ordered deal list, every deal once and inside the C2 stage's blocks. Each C2 copy plays its lineage's
-      list exactly."""
+    - C2: the approved conditional-C2 amendment (`amendment_problems`). Each C2 copy plays its lineage's
+      parent-selected list, then the ordinary block 939000-939999, in that order."""
     try:
         doc = json.loads(raw)
         assert isinstance(doc, dict)
     except (ValueError, AssertionError):
         raise SystemExit(f"Stage C: the {stage} receipt is not a JSON object") from None
+    sha = hashlib.sha256(raw).hexdigest()
     if stage == "C2O":
         nc = doc.get("no_collapse") or {}
         try:
@@ -682,20 +750,52 @@ def c2_receipt(stage: str, raw: bytes) -> dict[str, Any]:
             raise SystemExit("Stage C: the C2O receipt is not a C2-O eligibility receipt (`shop26_stage_c.py "
                              "c2o-eligibility`: a complete, valid C1 O and P cohort whose (no collapse) line passed; "
                              f"cohort {C2O_COHORT})")
-        return {"cohort": C2O_COHORT, "lists": None}
-    arm, n, cohort, lists = doc.get("arm"), doc.get("n"), doc.get("cohort"), doc.get("lists")
-    ok = (doc.get("tool") == AMENDMENT_TOOL and doc.get("stage") == "C2" and arm in ("O", "OT")
-          and type(n) is int and 5 <= n <= 10 and cohort == {"P": list(range(1, n + 1)), arm: list(range(1, n + 1))}
-          and isinstance(lists, dict) and sorted(lists) == ["s1", "s2", "s3"])
-    blocks = STAGE_BLOCKS["C2"]["AO1C"]
-    if ok:
-        for v in lists.values():
-            ok = ok and isinstance(v, list) and bool(v) and all(type(x) is int for x in v) \
-                and len(set(v)) == len(v) and all(any(lo <= x <= hi for lo, hi in blocks) for x in v)
-    if not ok:
-        raise SystemExit(f"Stage C: the C2 receipt is not an approved C2 amendment (tool {AMENDMENT_TOOL!r}, stage C2, "
-                         f"arm O or OT, n 5-10, cohort {{P: [1..n], arm: [1..n]}}, lists s1-s3 inside {blocks})")
-    return {"cohort": cohort, "lists": lists}
+        return {"tool": ELIGIBILITY_TOOL, "sha256": sha, "cohort": C2O_COHORT, "lists": None, "family": None}
+    if bad := amendment_problems(doc):
+        raise SystemExit(f"Stage C: the C2 receipt is not an approved C2 amendment: it needs {'; '.join(bad)}")
+    ordinary = list(range(C2_ORDINARY[0], C2_ORDINARY[1] + 1))
+    return {"tool": AMENDMENT_TOOL, "sha256": sha, "cohort": doc["cohort"],
+            "lists": {s: [*doc["parent_lists"][s], *ordinary] for s in LINEAGES},
+            "family": {"endpoints": list(doc["family"]["endpoints"]), "alpha": doc["family"]["alpha"],
+                       "c2o_receipt_sha256": doc["family"].get("c2o_receipt_sha256")}}
+
+
+def shared_slot(rc: dict, arm: str, slot: int) -> bool:
+    """A seed slot the conditional C2 shares with a scheduled C2-O (prereg 5.4: P's slots 1-5, and O's when O
+    advances): it trains once, under the C2-O eligibility receipt, and both endpoints read that copy."""
+    return rc["tool"] == AMENDMENT_TOOL and "C2O" in rc["family"]["endpoints"] and slot in C2O_COHORT.get(arm, [])
+
+
+def authorize_slot(run: str, k: int, raw: bytes) -> dict[str, Any]:
+    """Sol code review r3 finding 5: the family decision that schedules a full-budget seed-slot lane, checked before
+    its first step (DRY included): the C2-O eligibility receipt for a C2-O slot, the approved conditional-C2 amendment
+    for a C2 slot; a slot it shares with a scheduled C2-O trains under the C2-O receipt only, so the shared copy (and its
+    seeds) is the same for both endpoints. Returns {"tool", "sha256"}; SystemExit when the receipt does not schedule the
+    slot."""
+    if run not in C2_RUNS or k not in (1, 2, 3):
+        raise SystemExit(f"Stage C: {run} s{k} is not a seed-slot lane (C1 lanes take no receipt)")
+    arm, slot = C2_RUNS[run]
+    try:
+        tool = json.loads(raw).get("tool")
+    except (ValueError, AttributeError):
+        tool = None
+    rc = c2_receipt({ELIGIBILITY_TOOL: "C2O", AMENDMENT_TOOL: "C2"}.get(tool, "C2"), raw)
+    if slot not in rc["cohort"].get(arm, []):
+        raise SystemExit(f"Stage C: {run} (arm {arm}, slot {slot}) is not scheduled by the receipt's cohort "
+                         f"{rc['cohort']}")
+    if shared_slot(rc, arm, slot):
+        raise SystemExit(f"Stage C: {run} (arm {arm}, slot {slot}) is shared with the scheduled C2-O; it trains under "
+                         f"the C2-O eligibility receipt the amendment names ({rc['family']['c2o_receipt_sha256'][:12]})")
+    return {"tool": rc["tool"], "sha256": rc["sha256"]}
+
+
+def lane_receipt_ok(c: dict, stage: str, rc: dict) -> bool:
+    """A seed-slot copy (lane_copy's facts) was trained under the receipt that schedules it for `stage`: for C2O the
+    eligibility receipt; for C2 the amendment, or the C2-O receipt the amendment names for a shared slot."""
+    got = (c["record"].get("receipt") or {}).get("sha256")
+    if stage == "C2" and shared_slot(rc, c["arm"], c["slot"]):
+        return got == rc["family"]["c2o_receipt_sha256"]
+    return got == rc["sha256"]
 
 
 def check_roles(stage: str, agents: list[str], arms: list[str], model_sha: dict[str, str],
@@ -719,7 +819,9 @@ def check_roles(stage: str, agents: list[str], arms: list[str], model_sha: dict[
                 if role["slot"] not in receipt["cohort"].get(role["arm"], []):
                     raise SystemExit(f"Stage C: {a} (arm {role['arm']}, slot {role['slot']}) is not scheduled in the "
                                      f"{stage} receipt's cohort {receipt['cohort']}")
-                lane_copy(a, root, model_sha[a])
+                if not lane_receipt_ok(lane_copy(a, root, model_sha[a]), stage, receipt):
+                    raise SystemExit(f"Stage C: {a} was not trained under the receipt that schedules it for {stage} "
+                                     f"(its lane_done receipt; Sol code review r3 finding 5)")
             else:
                 if c1_role(a) is None:
                     raise SystemExit(f"Stage C: {a} is not a C1 lane copy; stage {stage} AO1C plays only those "
@@ -734,7 +836,8 @@ def check_roles(stage: str, agents: list[str], arms: list[str], model_sha: dict[
         raise SystemExit(f"Stage C: C2-O copies play 939000-939999 then 974000-974999 in full (prereg 5.4; a launch "
                          f"is sharded by copy only, so each cell is one result; {bad})")
     if stage == "C2" and (bad := [a for a in agents if lists[a] != receipt["lists"][f"s{lane_role(a)['k']}"]]):
-        raise SystemExit(f"Stage C: a C2 copy plays its lineage's list of the amendment exactly, in order ({bad})")
+        raise SystemExit(f"Stage C: a C2 copy plays its lineage's list of the amendment exactly: its parent-selected "
+                         f"list, then the ordinary block 939000-939999, in order ({bad})")
 
 
 def check_manifest(doc: dict, agents: list[str], arms: list[str], model_sha: dict[str, str],
@@ -1169,7 +1272,19 @@ def main(argv: list[str] | None = None) -> None:
     e.add_argument("--cohort", required=True, help="the C1 cohort receipt (`close`)")
     e.add_argument("--cohort-sha256", required=True, help="its logged sha256")
     e.add_argument("--out", required=True, help="the new eligibility receipt (an existing file is refused)")
+    z = sub.add_parser("authorize", help="the family receipt that schedules a full-budget seed-slot lane (the lane "
+                       "calls it before its first step; Sol code review r3 finding 5)")
+    z.add_argument("--run", required=True, help="the seed-slot run shop26c2<arm><slot>")
+    z.add_argument("--lineage", required=True, type=int, choices=(1, 2, 3))
+    z.add_argument("--receipt", required=True, help="the C2-O eligibility receipt or the approved C2 amendment")
+    z.add_argument("--receipt-sha256", required=True, help="its logged sha256")
     args = p.parse_args(argv)
+    if args.cmd == "authorize":
+        raw = Path(args.receipt).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != args.receipt_sha256:
+            raise SystemExit(f"Stage C: {args.receipt} is not the logged sha256 {args.receipt_sha256}")
+        print(json.dumps(authorize_slot(args.run, args.lineage, raw), sort_keys=True))
+        return
     if args.cmd in ("close", "c2o-eligibility"):
         from rust_shop_panel import stage_c_reverify
         if args.cmd == "c2o-eligibility":        # the receipt must still hold: its shards re-closed, each re-admitted

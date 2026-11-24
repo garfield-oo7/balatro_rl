@@ -15,9 +15,12 @@
 # C2-O and the conditional C2 (prereg 2 and 5.4; "lane checks and checkpoints as C1"): the seed-slot copies train with
 # the same recipe and checks from the same parent, as run shop26c2<arm><slot> (arm p, o or ot; slot 1-10), with the PPO
 # seed and prefix TRAIN{seed}x of row (arm, sK, slot) of shop26/stageC/seed_slots.tsv (seed_of). C2-O is
-# `shop26c2p<slot>` and `shop26c2o<slot>`, slots 1-5, K = 1, 2, 3 (30 lanes). The lane does not read the C2-O
-# eligibility or the C2 amendment: evaluation admission does (shop26_stage_c.check_roles), and a slot outside them is
-# never admitted.
+# `shop26c2p<slot>` and `shop26c2o<slot>`, slots 1-5, K = 1, 2, 3 (30 lanes). A full-budget seed-slot lane starts (DRY
+# included) only with the logged family decision that schedules its slot (Sol code review r3 finding 5): C2_RECEIPT, the
+# C2-O eligibility receipt for a C2-O slot or the approved conditional-C2 amendment for a C2 slot, with its logged
+# C2_RECEIPT_SHA256 (`shop26_stage_c.py authorize`: the receipt's checks, the slot in its cohort, a slot shared with a
+# scheduled C2-O only under the C2-O receipt). The completion record names the receipt; evaluation admission
+# (shop26_stage_c.check_roles) admits a slot only under the receipt that schedules it. C1 lanes take no receipt.
 # A copy of scripts/shop19_mac_lanes.sh (its record stays as it ran) with these changes only:
 # - RUN is shop26cp, shop26co or shop26cot; arm_args gives the arm's flags above; logs under logs/shop26c/;
 # - every arm: PPO seed K+80 (seed_of; prefix TRAIN{K+80}x through --seed-in-prefix; first-reset deals K+80..K+84);
@@ -98,6 +101,19 @@ fi
 if [ "$LANE_STEPS" -eq "$PROD_STEPS" ] && [ "$GATE_EVERY" -ne "$PROD_GATE_EVERY" ]; then
   echo "a full-budget lane runs the production gate schedule (every $PROD_GATE_EVERY); GATE_EVERY=$GATE_EVERY is for a short smoke only: refuse to start"; exit 2
 fi
+case "$RUN" in                     # the family decision that schedules a seed-slot lane (header; r3 finding 5)
+  shop26c2*)
+    if [ "$LANE_STEPS" -eq "$PROD_STEPS" ] || [ -n "${C2_RECEIPT:-}" ]; then
+      if [ -z "${C2_RECEIPT:-}" ] || [ -z "${C2_RECEIPT_SHA256:-}" ]; then
+        echo "a full-budget seed-slot lane starts only with its family receipt: C2_RECEIPT (the C2-O eligibility receipt or the approved conditional-C2 amendment) and its logged C2_RECEIPT_SHA256: refuse to start"; exit 2
+      fi
+      for k in "$@"; do
+        "$PY" scripts/shop26_stage_c.py authorize --run "$RUN" --lineage "$k" --receipt "$C2_RECEIPT" \
+            --receipt-sha256 "$C2_RECEIPT_SHA256" > /dev/null || { echo "$RUN s$k: the receipt $C2_RECEIPT does not schedule this slot: refuse to start"; exit 2; }
+      done
+    fi ;;
+  *) [ -z "${C2_RECEIPT:-}${C2_RECEIPT_SHA256:-}" ] || { echo "C1 lanes take no receipt: refuse to start"; exit 2; } ;;
+esac
 ROLLOUT=2560                       # the frozen loaded n_steps x n_envs
 DEAL_LOG_N=2                       # deal_names.txt: each env's first reset and its first autoreset
 LOG=logs/shop26c/${RUN}_lanes.log
@@ -298,7 +314,7 @@ lane_record() {
 from pathlib import Path
 d, g, run = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 k, seed, start, steps, every = (int(x) for x in sys.argv[4:9])
-teacher, need = sys.argv[9] == "1", sys.argv[10:]
+teacher, receipt, need = sys.argv[9] == "1", sys.argv[10], sys.argv[11:]
 m = start + 500000
 extra = [f"ckpt/ppo_{m}_steps.zip", f"ckpt/ppo_{m}_steps.json", *(["shop_teacher.jsonl"] if teacher else [])]
 want = ["manifest.json", "artifacts.jsonl", "final.zip", *(extra if steps == 1000000 else [f for f in extra if (d / f).is_file()])]
@@ -310,11 +326,12 @@ if missing:
 sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
 rec = {"tool": "shop26 stage C lane record", "run": run, "lineage": k, "seed": seed, "start": start, "lane_steps": steps,
        "gate_every": every, "files": {f: sha(d / f) for f in want}, "gates": {f: sha(g / f) for f in gates},
-       "waived": sorted(f for f in need if f.endswith(".pass") and (d.parent / f"{run}_gate_{f[:-5]}.waived").is_file())}
+       "waived": sorted(f for f in need if f.endswith(".pass") and (d.parent / f"{run}_gate_{f[:-5]}.waived").is_file()),
+       "receipt": {"sha256": receipt} if receipt else None}
 (g / "lane_done.tmp").write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n")
 os.replace(g / "lane_done.tmp", g / "lane_done")
 print("final.zip " + rec["files"]["final.zip"])' "$dir" "$GATES" "$RUN" "$k" "$(seed_of "$k")" "$START" "$LANE_STEPS" \
-      "$GATE_EVERY" "$TEACHER" "$@") || rc=$?
+      "$GATE_EVERY" "$TEACHER" "${C2_RECEIPT_SHA256:-}" "$@") || rc=$?
   if [ "$rc" -ne 0 ]; then say "${RUN}_s$k: no lane_done ($out)"; exit 1; fi
   say "${RUN}_s$k completion record: $out"
 }
