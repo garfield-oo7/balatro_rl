@@ -406,3 +406,33 @@ def test_onoff_comparator(game):
     assert C.onoff_failures("g", off, bad_ev) == ["g: field events differs"]
     assert C.onoff_failures("g", off, {**on, "extra": 1})
     assert C.onoff_failures("g", on, off)                         # flags reversed
+
+
+# ------------------------------------------------------------------------------------------------ the rules on a real game
+def test_rules_read_the_captured_fixture_game(checked):
+    """The rule module on real capture output (not hand-made rows): `load_game` reads the line's parts, every row has
+    a public state whose shared terms resolve, every offer carries a fate the walk reads, and every rule and window
+    walks, evaluates, tabulates and reads out without raising."""
+    import round32_rules as R
+    _, g, base = checked
+    rec = rc.load_part(base / g["round32"]["parts"]["records"]["file"])
+    last = max(r["blinds_beaten"] for r in rec["decisions"])
+    label = {"end_cell": R.cell_name(min(last, 23)), "won": "0"}
+    game = R.load_game(g, base, label)
+    rows = game["records"]["decisions"]
+    assert rows and set(game["states"]) == {r["row"] for r in rows}
+    for r in rows:
+        ctx = R.context(game["states"][r["row"]])
+        assert ctx["t_star"] in R.HAND_ORDER and ctx["rank"] is not None and ctx["suit"] in R.SUIT_ORDER, r["row"]
+        for rule in R.RULES:
+            assert R.evaluate(rule, r, game["states"][r["row"]], ctx).status in ("select", "no", "unknown")
+    fates = {"bought", "opened", "redeemed", "picked", "rerolled_away", "left_at_exit", "not_picked", "unknown"}
+    assert game["records"]["offers"] and all(o["fate"] in fates for o in game["records"]["offers"])
+    for rule in R.RULES:
+        for window in R.WINDOWS:
+            R.walk(rule, window, game)
+    conv = R.conversion_table([(24, 1)] * 5 + [(c, 0) for c in range(24)])
+    table = R.phase1_table([game], {(1, 797001): 1.0}, conv)
+    assert {x["rule"] for x in table} == set(R.RULES)
+    out = R.readouts([game])
+    assert out and any(out.values())

@@ -127,7 +127,8 @@ def test_resolver_suits_spectrals_forced_and_unknowns():
     assert R.resolve("c_sun", pack_row(h, "c_sun", 1, 3), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (1, 2, 3))
     assert R.resolve("c_star", pack_row(h, "c_star", 1, 3), "pack_cards", 0, ctx_k()).status == "unavailable"
     a = [card(13, edition={"type": "foil"}), card(13), card(4)]
-    assert R.resolve("c_aura", pack_row(a, "c_aura", 1, 1), "pack_cards", 0, ctx_k()) == R.Tuple_("tuple", (1,))
+    assert R.resolve("c_aura", pack_row(a, "c_aura", 0, 0, needs=False), "pack_cards", 0, ctx_k()) == \
+        R.Tuple_("tuple", (1,))                                            # the engine reports Aura untargeted
     assert R.resolve("c_talisman", pack_row(a, "c_talisman", 1, 1, mask={2}), "pack_cards", 0, ctx_k()) == \
         R.Tuple_("tuple", (2,))
     assert R.resolve("c_black_hole", pack_row(a, "c_black_hole", 0, 0, needs=False), "pack_cards", 0, ctx_k()) == \
@@ -422,12 +423,40 @@ def test_legal_tuples_match_the_engine_table_at_an_arcana_pack(engine_rows):
             else:
                 assert want == [()]
     ctx = R.context(st)
+    assert [c["rank"] + c["suit"][0] for c in r["pack"]["dealt_hand"]] == \
+        ["AceD", "QueenH", "JackH", "JackD", "10D", "7S", "5S", "2C"]
+    assert ctx == {"t_star": "Two Pair", "rank": 14, "suit": "Spades", "window": (10, 11, 12, 13, 14)}
     strength = next(x for x in r["targeting"]["pack_cards"] if x["key"] == "c_strength")
-    res = R.resolve("c_strength", r, "pack_cards", strength["i"], ctx)
-    if res.status == "tuple":
-        assert (rc.PICK, strength["i"], res.cards) in table
-    ev = R.evaluate("K6", r, st)
-    assert ev.status in ("select", "no", "unknown")
-    if ev.status == "select":
-        assert ev.action in {(t, e, None if c is None else list(c)) for t, e, c in table} | \
-            {(t, e, c) for t, e, c in table}
+    assert R.resolve("c_strength", r, "pack_cards", strength["i"], ctx) == R.Tuple_("unavailable")   # no King to raise
+    held = R.resolve("c_magician", r, "consumables", 0, ctx)
+    assert held == R.Tuple_("tuple", (0,)) and (rc.USE, 0, held.cards) in table          # the Ace, the only one
+    assert [c["key"] for c in r["pack"]["contents"]] == ["c_strength", "c_temperance", "c_fool"]
+    assert R.evaluate("K6", r, st).status == "no"        # Strength unavailable; Temperance and Fool are not in L_T
+
+
+@pytest.mark.parametrize("key", [*R.L_T, *R.L_S])
+def test_legal_tuples_match_the_engine_table_for_every_listed_consumable(key):
+    """Each L_T and L_S card held at an opened Arcana pack: the resolver's legal tuples are exactly the table's card
+    tuples for that consumable (Aura included: the engine reports it untargeted and the table expands it)."""
+    import copy
+
+    import rust_shop_state as rs3
+    import test_rs_support as S
+    import test_shop06_af as t6
+    from balatro_wrappers import RunWrapper, make_base_env
+    g = S.game_from_snap(copy.deepcopy(t6.base_shop(ante=5)))
+    g.debug_add("p_arcana_normal_1")
+    g.debug_add(key)
+    rw = RunWrapper(make_base_env())
+    env = t6.Install(rw, g.to_dict(), S)
+    env.reset(seed=797001)
+    env.step(next(i for i, a in enumerate(rw.action_table) if int(a.action_type) == rc.OPEN and a.entity_target == 1))
+    cap = rc.Capture(1, 797001)
+    d = rs3.snapshot_of(rw.cache).d
+    mask = env.action_masks()
+    cap._row("a", rw, 1, str(d["phase"]), 1, d, rw.action_table, mask, mask, None)  # noqa: SLF001
+    r = cap.rows[-1]
+    assert r["phase"] == "pack_opening" and r["targeting"]["consumables"][0]["key"] == key
+    got = {tuple(a.card_target) if a.card_target is not None else () for a in rw.action_table
+           if int(a.action_type) == rc.USE and a.entity_target == 0}
+    assert got and got == set(R.legal_tuples(r, "consumables", 0))

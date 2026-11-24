@@ -186,16 +186,20 @@ class Tuple_:
 
 def legal_tuples(row: dict, area: str, e: int) -> list[tuple[int, ...]] | None:
     """Every engine-legal target tuple of the consumable at `area`[e], from captured facts only: the hand positions
-    the card mask allows, the consumable's min and max targets, the forced card. None when the facts are missing."""
+    the card mask allows, the consumable's min and max targets, the forced card. Aura reports no targets to
+    `consumable_target_info`, and the project's table (`compat_env` AURA_EXPAND) offers it on each hand card without
+    an edition; its tuples are those. None when the facts are missing."""
     tg = row.get("targeting") or {}
     info = next((x for x in tg.get(area) or [] if x.get("i") == e), None)
     cm = tg.get("card_mask")
     if info is None or "error" in info or cm is None:
         return None
+    hand = ((row.get("pack") or {}).get("dealt_hand")) or []
     if not info["needs"]:
+        if info.get("key") == "c_aura":                 # compat_env AURA_EXPAND (edit c): one entry per unedited card
+            return [(i,) for i, c in enumerate(hand) if not c.get("edition")]
         return [()]
     lo, hi = max(int(info["min"]), 1), int(info["max"])
-    hand = ((row.get("pack") or {}).get("dealt_hand")) or []
     if len(cm) != len(hand):
         return None
     sel = [i for i, b in enumerate(cm) if b == "1"]
