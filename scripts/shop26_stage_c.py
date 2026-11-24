@@ -411,6 +411,9 @@ PARENT_STEPS = {1: 6_006_272, 2: 6_005_872, 3: 6_006_272}
 #: C1 lane runs (scripts/shop26c_mac_lanes.sh): arm, the trainer's --joker-layer mode, the copier teacher
 C1_RUNS = {"shop26cp": ("P", "record", False), "shop26co": ("O", "ao1", False), "shop26cot": ("OT", "ao1", True)}
 C1_STEPS, C1_FINAL, C1_ROLLOUT, C1_ENVS = 1_000_000, 1_000_960, 2560, 5   # code_facts 2: 391 rollouts of 2,560
+C1_GATES = (250_000, 500_000, 750_000)   # the lane's production gate milestones after the parent (plan 4 lane checks)
+C1_MILESTONE = 500_000                   # the +500k milestone: the weights after update 195 (prereg 4.2)
+LANE_RECORD_TOOL = "shop26 stage C lane record"                           # shop26c_mac_lanes.sh lane_record
 C1_BLOCKS = ((971000, 971999), (973000, 973999))                          # prereg 5.3: the fixed sample
 _B = [list(range(lo, hi + 1)) for lo, hi in C1_BLOCKS]
 C1_LISTS = (_B[0], _B[1], _B[0] + _B[1])                                  # whole blocks, in order (shards allowed)
@@ -428,13 +431,47 @@ def c1_role(agent: str) -> tuple[str, int] | None:
     return next(((run, k) for run in C1_RUNS for k in (1, 2, 3) if agent == f"{run}_s{k}+ov2"), None)
 
 
-def lane_copy(agent: str, root: Path | None = None) -> dict[str, Any]:
+def production_gates(k: int, anchor: int) -> list[str]:
+    """The gate records of a full-budget lane (shop26c_mac_lanes.sh, plan 4 lane checks; Sol code review r2 finding 3):
+    untrunk, update health and the S1-S3 readout at parent + 250k, + 500k and + 750k, untrunk and the readout at final,
+    and the first-deal readout."""
+    out = []
+    for t in (*(anchor + g for g in C1_GATES), "final"):
+        out += [f"untrunk_s{k}_{t}.pass", *([f"health_s{k}_{t}.pass"] if t != "final" else []), f"stop_s{k}_{t}.readout"]
+    return [*out, f"deals_s{k}.readout"]
+
+
+def record_files(anchor: int, teacher: bool) -> list[str]:
+    """The run-folder files a full-budget lane's completion record binds: the trainer manifest, final.zip, the +500k
+    milestone (the weights after update 195) and its sidecar, and the teacher log of a teacher arm."""
+    m = anchor + C1_MILESTONE
+    return ["manifest.json", "final.zip", f"ckpt/ppo_{m}_steps.zip", f"ckpt/ppo_{m}_steps.json",
+            *(["shop_teacher.jsonl"] if teacher else [])]
+
+
+def sha256_of(p: Path) -> str:
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+
+def check_record_file(c: dict, rel: str) -> Path:
+    """The run-folder file `rel` of an admitted copy `c` (lane_copy's facts), after checking its sha256 against the
+    copy's completion record; SystemExit when it is missing or differs."""
+    p = c["run_dir"] / rel
+    want = c["record"]["files"].get(rel)
+    if want is None or not p.is_file() or sha256_of(p) != want:
+        raise SystemExit(f"Stage C: {c['agent']}: {p} is not the file its completion record (lane_done) binds")
+    return p
+
+
+def lane_copy(agent: str, root: Path | None = None, model_sha: str | None = None) -> dict[str, Any]:
     """A C1 copy's run folder (its reevaluate greedy row's folder under `root`) against its preregistration (prereg 2,
     4.2, 6; plan 4 "Start", "Recipe", lane checks; plan 7): the trainer manifest names the lineage's frozen parent as a
     fresh `--init-from` start (no --resume, no recovery), the arm's layer mode and teacher, PPO seed K+80 with the deal
     prefix TRAIN{K+80}x (`--seed-in-prefix`, `--reseed`) and first deals K+80..K+84, the full budget (timesteps parent +
-    1,000,000; final.zip at parent + 1,000,960, rollout 2,560); the lane wrote `lane_done` and a matching first-deal
-    readout. Returns the copy's facts; SystemExit on any failure."""
+    1,000,000; final.zip at parent + 1,000,960, rollout 2,560); a matching first-deal readout; and the lane's completion
+    record `lane_done` (Sol code review r2): this copy, the full budget on the production gate schedule with every gate
+    record, and the sha256 of the files read here (manifest, final.zip, gate records; `model_sha`, the hash the evaluator
+    computed, must be the record's final.zip). Returns the copy's facts, the record included; SystemExit on any failure."""
     from rust_shop_panel import agent_row
     role = c1_role(agent)
     if role is None:
@@ -448,6 +485,12 @@ def lane_copy(agent: str, root: Path | None = None) -> dict[str, Any]:
     for p in (d / "manifest.json", model, gates / "lane_done", gates / f"deals_s{k}.readout"):
         if not p.is_file():
             raise SystemExit(f"Stage C: {agent}: {p} missing (a C1 copy is admitted only with its lane's records)")
+    try:
+        rec = json.loads((gates / "lane_done").read_text())
+        assert isinstance(rec, dict) and rec.get("tool") == LANE_RECORD_TOOL
+    except (ValueError, AssertionError):
+        raise SystemExit(f"Stage C: {agent}: {gates / 'lane_done'} is not a lane completion record") from None
+    files, grec = rec.get("files") or {}, rec.get("gates") or {}
     m = json.loads((d / "manifest.json").read_text())
     a = m.get("args") or {}
     jl = m.get("joker_layer") or {}
@@ -479,11 +522,26 @@ def lane_copy(agent: str, root: Path | None = None) -> dict[str, Any]:
                    and r.get("want_first_reset") == want
                    and all(str(r.get("first_autoreset", {}).get(str(i), "")).startswith(f"TRAIN{seed}x{i}_")
                            for i in range(C1_ENVS))))
+    need = production_gates(k, anchor)
+    checks += [
+        (f"completion record of {run} s{k} (seed {seed}, start {anchor})",
+         (rec.get("run"), rec.get("lineage"), rec.get("seed"), rec.get("start")) == (run, k, seed, anchor)),
+        (f"budget and schedule in the completion record: {C1_STEPS} steps, gates every {C1_GATES[0]}",
+         (rec.get("lane_steps"), rec.get("gate_every")) == (C1_STEPS, C1_GATES[0])),
+        ("the production gate records in the completion record and on disk (untrunk, update health and S1-S3 at +250k, "
+         "+500k, +750k; final)", sorted(grec) == sorted(need)
+         and all((gates / g).is_file() and sha256_of(gates / g) == grec[g] for g in need)),
+        ("the completion record binds the manifest, final.zip, the +500k milestone and its sidecar"
+         + (" and the teacher log" if teacher else ""), sorted(files) == sorted(record_files(anchor, teacher))),
+        ("final.zip and the manifest are the files the completion record binds",
+         files.get("final.zip") == sha256_of(model) and files.get("manifest.json") == sha256_of(d / "manifest.json")
+         and (model_sha is None or model_sha == files.get("final.zip"))),
+    ]
     bad = [what for what, ok in checks if not ok]
     if bad:
         raise SystemExit(f"Stage C: {agent} ({d}) is not its preregistered C1 copy: {'; '.join(bad)}")
     return {"agent": agent, "run_dir": d, "arm": arm, "lineage": k, "seed": seed, "anchor": anchor,
-            "final_steps": anchor + C1_FINAL, "manifest": m}
+            "final_steps": anchor + C1_FINAL, "manifest": m, "record": rec}
 
 
 def check_roles(stage: str, agents: list[str], arms: list[str], model_sha: dict[str, str],
@@ -502,7 +560,7 @@ def check_roles(stage: str, agents: list[str], arms: list[str], model_sha: dict[
                 raise SystemExit(f"Stage C: no {stage} copy is admitted yet; the C2 amendment (plan 6, prereg 5.4) "
                                  f"lists them and this table ({a})")
             else:
-                lane_copy(a, root)
+                lane_copy(a, root, model_sha[a])
     if stage == "C1":
         bad = [a for a in agents if lists[a] not in C1_LISTS]
         if bad:

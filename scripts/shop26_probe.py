@@ -86,24 +86,35 @@ def bound_updates(zip_path) -> dict:
 def gate_models(gate: str, lineage: str, root=None) -> dict:
     """The (took) and (stayed) inputs: the lineage's admitted lane artifacts, never arbitrary files (Sol code review r1
     finding 4). The OT copy and, for (stayed), its matched P copy must pass `shop26_stage_c.lane_copy` (arm, lineage,
-    seed, parent, fresh start, full budget, lane records; run folders under `root`, default the repository); the OT
-    teacher log must hold the teacher step of update 195, the off row at 196 and no teacher step after it. (took) reads
-    the +500k milestone, bound to update 195 by its sidecar; (stayed) both copies' final.zip, bound to the full 391
-    updates. Runs before any model or Stage B file is read; SystemExit on any failure."""
+    seed, parent, fresh start, full budget, lane records; run folders under `root`, default the repository), and every
+    file read here must be the one the copy's completion record binds by sha256 (r2): the +500k milestone, its sidecar,
+    the teacher log, final.zip. The OT teacher log must hold the teacher step of update 195 at parent + 195 x 2,560
+    steps (the sidecar's last update), at or before the +500k save, the off row at 196 after it, and no teacher step
+    after 195. (took) reads the +500k milestone, bound to update 195 by its sidecar; (stayed) both copies' final.zip,
+    bound to the full 391 updates. Runs before any model or Stage B file is read; SystemExit on any failure."""
     import shop26_stage_c as sc
     k = int(lineage[1:])
     ot = sc.lane_copy(f"shop26cot_s{k}+ov2", root)
-    log = ot["run_dir"] / "shop_teacher.jsonl"
-    rows = {int(r["update"]): r for r in map(json.loads, log.read_text().splitlines())} if log.is_file() else {}
+    anchor, roll, m = ot["anchor"], sc.C1_ROLLOUT, ot["anchor"] + sc.C1_MILESTONE
+    log = sc.check_record_file(ot, "shop_teacher.jsonl")         # every file read here is the one the OT lane's
+    side = json.loads(sc.check_record_file(ot, f"ckpt/ppo_{m}_steps.json").read_text())   # completion record binds
+    rows = {int(r["update"]): r for r in map(json.loads, log.read_text().splitlines())}
     on, off = rows.get(TOOK_UPDATE, {}), rows.get(TOOK_UPDATE + 1, {})
     if (not on or on.get("teacher") == "off" or off.get("teacher") != "off"
             or any(u > TOOK_UPDATE and r.get("teacher") != "off" for u, r in rows.items())):
         raise SystemExit(f"({gate}) {lineage}: {log} does not show the teacher's update-{TOOK_UPDATE} step and its off "
                          f"row at {TOOK_UPDATE + 1}")
+    t_on, t_off = anchor + TOOK_UPDATE * roll, anchor + (TOOK_UPDATE + 1) * roll
+    if not (int(on["num_timesteps"]) == t_on == int((side.get("updates") or [[0, -1]])[-1][1])
+            <= int(side["num_timesteps"]) < int(off["num_timesteps"]) == t_off):
+        raise SystemExit(f"({gate}) {lineage}: the teacher's update-{TOOK_UPDATE} step (at {on.get('num_timesteps')}) "
+                         f"and its off row at {TOOK_UPDATE + 1} (at {off.get('num_timesteps')}) do not bracket the +500k "
+                         f"save (at {side.get('num_timesteps')}, last update {(side.get('updates') or [[None]])[-1][:2]})")
     if gate == "took":
-        z = ot["run_dir"] / "ckpt" / f"ppo_{ot['anchor'] + 500_000}_steps.zip"
+        z = ot["run_dir"] / "ckpt" / f"ppo_{m}_steps.zip"
         if not z.is_file():
             raise SystemExit(f"(took) {lineage}: the +500k milestone {z} is missing")
+        sc.check_record_file(ot, f"ckpt/ppo_{m}_steps.zip")
         b = bound_updates(z)
         if (b["source"], b["completed_updates"]) != ("sidecar", TOOK_UPDATE):
             raise SystemExit(f"(took) {lineage}: the +500k milestone holds update {b['completed_updates']}, not "
@@ -112,7 +123,7 @@ def gate_models(gate: str, lineage: str, root=None) -> dict:
     p = sc.lane_copy(f"shop26cp_s{k}+ov2", root)
     out = {}
     for name, c in (("", ot), ("p_", p)):
-        z = c["run_dir"] / "final.zip"
+        z = sc.check_record_file(c, "final.zip")
         b = bound_updates(z)
         if (b["source"], b["num_timesteps"], b["completed_updates"]) != ("final", c["final_steps"],
                                                                          sc.C1_FINAL // sc.C1_ROLLOUT):

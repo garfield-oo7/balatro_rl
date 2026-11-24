@@ -55,7 +55,8 @@ RUN=${1:?$USAGE}; shift
 [ "$#" -ge 1 ] || { echo "$USAGE"; exit 2; }
 case "$RUN" in shop26cp|shop26co|shop26cot) ;; *) echo "RUN must be one of shop26cp/shop26co/shop26cot"; exit 2 ;; esac
 for k in "$@"; do case "$k" in 1|2|3) ;; *) echo "K must be 1, 2 or 3 (got $k)"; exit 2 ;; esac; done
-if [ "$RUN" = shop26cot ]; then
+case "$RUN" in shop26cot) TEACHER=1 ;; *) TEACHER="" ;; esac
+if [ -n "$TEACHER" ]; then
   [ -n "${KK_OUT:-}" ] || { echo "KK_OUT is required for shop26cot (the Stage B out root holding KkAO2_tranche/side and KkAO2_rest/side)"; exit 2; }
   [ -d "$KK_OUT" ] || { echo "KK_OUT $KK_OUT is not a directory: refuse to start"; exit 2; }
   case "$KK_OUT" in *[[:space:]]*) echo "KK_OUT must not hold whitespace (the trainer command is word-split)"; exit 2 ;; esac
@@ -74,8 +75,17 @@ PARENT_SHA256_2=e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02
 PARENT_SHA256_3=68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce   # shop13c_s3/final.zip
 START=""                           # per copy, from its start model (start_of); TOTAL = START + LANE_STEPS
 TOTAL=""
-LANE_STEPS=${LANE_STEPS:-1000000}  # LANE_STEPS and GATE_EVERY: smoke only (shorter run, gates every 50k)
-GATE_EVERY=${GATE_EVERY:-250000}
+PROD_STEPS=1000000                 # the frozen budget (plan 4) and its gate schedule: untrunk and update health at
+PROD_GATE_EVERY=250000             # START + 250k, + 500k and + 750k (Sol code review r2 finding 3)
+LANE_STEPS=${LANE_STEPS:-$PROD_STEPS}       # LANE_STEPS and GATE_EVERY: smoke only (a shorter run may gate at another
+GATE_EVERY=${GATE_EVERY:-$PROD_GATE_EVERY}  # cadence); a full-budget lane runs the production schedule, never an override
+case "$LANE_STEPS$GATE_EVERY" in *[!0-9]*) echo "LANE_STEPS and GATE_EVERY must be whole numbers: refuse to start"; exit 2 ;; esac
+if [ "$LANE_STEPS" -gt "$PROD_STEPS" ]; then
+  echo "LANE_STEPS $LANE_STEPS is above the frozen budget $PROD_STEPS: refuse to start"; exit 2
+fi
+if [ "$LANE_STEPS" -eq "$PROD_STEPS" ] && [ "$GATE_EVERY" -ne "$PROD_GATE_EVERY" ]; then
+  echo "a full-budget lane runs the production gate schedule (every $PROD_GATE_EVERY); GATE_EVERY=$GATE_EVERY is for a short smoke only: refuse to start"; exit 2
+fi
 ROLLOUT=2560                       # the frozen loaded n_steps x n_envs
 DEAL_LOG_N=2                       # deal_names.txt: each env's first reset and its first autoreset
 LOG=logs/shop26c/${RUN}_lanes.log
@@ -197,6 +207,40 @@ deal_check() {                      # deal_check K DIR END: a mismatched first-d
   fi
 }
 
+# lane_record K DIR NEED...: the completion record, written last and atomically as GATES/lane_done (Sol code review r2,
+# round 1 finding 4): the copy (run, lineage, seed, start), its budget and gate cadence, the sha256 of the trainer
+# manifest, final.zip, the +500k milestone and its sidecar, the teacher log (OT), and of every gate record NEED plus the
+# first-deal readout; gates waived by an amendment are listed. A missing record, or at full budget a missing milestone,
+# sidecar or teacher log, leaves no lane_done. Admission (shop26_stage_c.lane_copy) and the probe gates check the files
+# they read against this record.
+lane_record() {
+  local k=$1 dir=$2 out rc=0
+  shift 2
+  out=$($PY -c 'import hashlib, json, os, sys
+from pathlib import Path
+d, g, run = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+k, seed, start, steps, every = (int(x) for x in sys.argv[4:9])
+teacher, need = sys.argv[9] == "1", sys.argv[10:]
+m = start + 500000
+extra = [f"ckpt/ppo_{m}_steps.zip", f"ckpt/ppo_{m}_steps.json", *(["shop_teacher.jsonl"] if teacher else [])]
+want = ["manifest.json", "final.zip", *(extra if steps == 1000000 else [f for f in extra if (d / f).is_file()])]
+gates = [*need, f"deals_s{k}.readout"]
+missing = [f for f in want if not (d / f).is_file()] + [f for f in gates if not (g / f).is_file()]
+if missing:
+    print("missing: " + " ".join(missing))
+    sys.exit(1)
+sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+rec = {"tool": "shop26 stage C lane record", "run": run, "lineage": k, "seed": seed, "start": start, "lane_steps": steps,
+       "gate_every": every, "files": {f: sha(d / f) for f in want}, "gates": {f: sha(g / f) for f in gates},
+       "waived": sorted(f for f in need if (d.parent / f"{run}_gate_{f[:-5]}.waived").is_file())}
+(g / "lane_done.tmp").write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n")
+os.replace(g / "lane_done.tmp", g / "lane_done")
+print("final.zip " + rec["files"]["final.zip"])' "$dir" "$GATES" "$RUN" "$k" "$(seed_of "$k")" "$START" "$LANE_STEPS" \
+      "$GATE_EVERY" "$TEACHER" "$@") || rc=$?
+  if [ "$rc" -ne 0 ]; then say "${RUN}_s$k: no lane_done ($out)"; exit 1; fi
+  say "${RUN}_s$k completion record: $out"
+}
+
 drift() {                           # drift K MODEL TAG: monitoring only, never stops the lane
   [ -e "$DRIFT_STATES/s$1.npz" ] || return 0
   $PY scripts/hand_drift.py --model "$2" --k "$1" --out "logs/shop26c/drift_${RUN}_s$1_$3.json" \
@@ -284,10 +328,14 @@ train() {                           # train K: one seed under the watcher
     $PY $cmd >> "$TLOG" 2>&1 &
     TRAINER=$!
   fi
-  local required=""                 # the milestone gates this run must pass: every target at or below TOTAL
-  for t in $((START + GATE_EVERY)) $((START + 2 * GATE_EVERY)) $((START + 3 * GATE_EVERY)); do
-    if [ "$t" -le "$TOTAL" ]; then required="$required $t"; fi
-  done
+  local required=""                 # the milestone gates this run must pass: the production schedule at full budget,
+  if [ "$LANE_STEPS" -eq "$PROD_STEPS" ]; then    # else (a smoke) every cadence target at or below TOTAL
+    required="$((START + 250000)) $((START + 500000)) $((START + 750000))"
+  else
+    for t in $((START + GATE_EVERY)) $((START + 2 * GATE_EVERY)) $((START + 3 * GATE_EVERY)); do
+      if [ "$t" -le "$TOTAL" ]; then required="$required $t"; fi
+    done
+  fi
   for t in $required; do
     while [ ! -e "$dir/ckpt/ppo_${t}_steps.json" ]; do
       deal_check "$k" "$dir" 0
@@ -311,16 +359,15 @@ train() {                           # train K: one seed under the watcher
   check "untrunk_s${k}_final" $PY scripts/shop02_checks.py untrunk "$base" "$dir/final.zip" || stop_seed "$name" "$dir" final
   if [ ! -e "$GATES/drift_final.done" ]; then drift "$k" "$dir/final.zip" final; touch "$GATES/drift_final.done"; fi
   readout "stop_s${k}_final" $PY scripts/shop02_checks.py stop "$dir" "$TOTAL" "$START" --s2-noswap "$S2ARM"
-  local g missing=""                # lane_done only with every required gate's pass record and every readout record
+  local g need=""                   # lane_done only with every required gate's pass record and every readout record
   for t in $required final; do
     for g in untrunk health; do
       if [ "$t" = final ] && [ "$g" != untrunk ]; then continue; fi
-      [ -e "$GATES/${g}_s${k}_$t.pass" ] || missing="$missing ${g}_s${k}_$t"
+      need="$need ${g}_s${k}_$t.pass"
     done
-    [ -e "$GATES/stop_s${k}_$t.readout" ] || missing="$missing stop_s${k}_$t.readout"
+    need="$need stop_s${k}_$t.readout"
   done
-  if [ -n "$missing" ]; then say "$name: gates without a record:$missing; not done"; exit 1; fi
-  touch "$GATES/lane_done"
+  lane_record "$k" "$dir" $need
   unlock "$name"
   trap - EXIT INT TERM
   say "done $name"

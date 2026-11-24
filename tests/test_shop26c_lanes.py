@@ -36,7 +36,7 @@ OVERRIDES = ("DRY", "PYTHONPATH", "LANE_STEPS", "GATE_EVERY", "NENVS", "TORCH_TH
              "ALLOW_RESTART", "KK_OUT", "BALATRO_DEAL_LOG")
 
 FAKE_TRAINER = r'''
-import json, math, os, sys, zipfile
+import hashlib, json, math, os, sys, zipfile
 from pathlib import Path
 a = sys.argv[1:]
 def opt(n, d=None):
@@ -48,7 +48,22 @@ out.mkdir()                                           # the real trainer refuses
 src = json.loads(zipfile.ZipFile(opt("--init-from")).read("data"))
 n_envs, seed, T = int(opt("--n-envs")), int(opt("--seed")), int(opt("--timesteps"))
 c = src["num_timesteps"]
-(out / "manifest.json").write_text(json.dumps({"args": {"seed": seed}, "milestone_anchor": c}))
+teacher = opt("--shop-teacher")
+args = {"init_from": opt("--init-from"), "seed": seed, "seed_in_prefix": "--seed-in-prefix" in a,
+        "reseed": "--reseed" in a, "resume": None, "timesteps": T, "n_envs": n_envs, "n_steps": src["n_steps"],
+        "joker_layer": opt("--joker-layer"),
+        **({"shop_teacher": teacher, "shop_teacher_lineage": opt("--shop-teacher-lineage")} if teacher else {})}
+(out / "manifest.json").write_text(json.dumps({          # the fields shop26_stage_c.lane_copy reads, as the trainer
+    "args": args, "milestone_anchor": c, "effective": {"seed": seed},       # writes them
+    "init_from": {"path": args["init_from"], "sha256": hashlib.sha256(open(args["init_from"], "rb").read()).hexdigest()},
+    "joker_layer": {"mode": args["joker_layer"], "first_deals": [str(seed + i) for i in range(n_envs)]},
+    **({"shop_teacher": {"lineage": args["shop_teacher_lineage"]}} if teacher else {})}))
+B = src["n_steps"] * n_envs
+if teacher:                                           # the teacher's log: updates 1-195, the off row at 196
+    with open(out / "shop_teacher.jsonl", "w") as f:
+        for u in range(1, 197):
+            f.write(json.dumps({"update": u, "num_timesteps": c + u * B,
+                                **({"teacher": "off"} if u == 196 else {"ce": 1.0})}) + "\n")
 shift = int(os.environ.get("FAKE_DEAL_SHIFT", "0"))
 prefix_seed = os.environ.get("FAKE_PREFIX_SEED", str(seed))
 if os.environ.get("BALATRO_DEAL_LOG") and not os.environ.get("FAKE_NO_DEALS"):
@@ -57,16 +72,18 @@ if os.environ.get("BALATRO_DEAL_LOG") and not os.environ.get("FAKE_NO_DEALS"):
             f.write(f"env {i} deal 0 {seed + i + shift} (first reset, num_timesteps {c})\n")
         for i in range(n_envs):
             f.write(f"env {i} deal 1 TRAIN{prefix_seed}x{i}_1 (autoreset, num_timesteps {c + 100 + i})\n")
-def save(p, n):
+def save(p, n):                                       # each lane's zips differ (the run name is in them)
     with zipfile.ZipFile(p, "w") as z:
-        z.writestr("data", json.dumps({"num_timesteps": n, "n_steps": src["n_steps"], "n_envs": n_envs}))
-B = src["n_steps"] * n_envs
+        z.writestr("data", json.dumps({"num_timesteps": n, "n_steps": src["n_steps"], "n_envs": n_envs,
+                                       "_n_updates": 10 * ((n - c) // B), "fake_run": opt("--run-name")}))
 final = c + B * math.ceil((T - c) / B)
 (out / "ckpt").mkdir()
 nxt = c + 50000
 while nxt <= final:
     save(out / "ckpt" / f"ppo_{nxt}_steps.zip", nxt)
-    (out / "ckpt" / f"ppo_{nxt}_steps.json").write_text(json.dumps({"milestone": nxt, "num_timesteps": nxt, "updates": []}))
+    last = c + B * ((nxt - c) // B)
+    (out / "ckpt" / f"ppo_{nxt}_steps.json").write_text(json.dumps(
+        {"milestone": nxt, "num_timesteps": nxt, "anchor": c, "updates": [[10 * ((nxt - c) // B), last, 0.01, 0.1]]}))
     nxt += 50000
 save(out / "final.zip", final)
 print(f"done: fake to {final}")
@@ -353,6 +370,60 @@ def test_a_deal_mismatch_or_missing_record_is_a_fault_without_lane_done(lane, fa
 def test_the_lane_refuses_a_module_other_than_the_pin(lane):
     r = lane.run("shop26cp", 1, MODULE_SHA256="0" * 64)
     assert r.returncode == 2 and "refuse to start" in r.stdout and not lane.trainer_calls()
+
+
+# ------------------------------------------------------------------------------------------------ the production schedule
+@pytest.mark.parametrize("extra", [{"GATE_EVERY": 1_000_001}, {"GATE_EVERY": 50_000},
+                                   {"LANE_STEPS": 1_000_000, "GATE_EVERY": 250_001}, {"LANE_STEPS": 1_000_001}])
+def test_a_full_budget_lane_refuses_a_cadence_override(lane, extra):
+    """Sol code review r2 finding 3: a full-budget lane runs the frozen gate schedule (+250k, +500k, +750k with update
+    health); a cadence override is for a short smoke only, and no lane runs past the frozen budget."""
+    for dry in ("1", "<unset>"):
+        r = lane.run("shop26co", 1, DRY=dry, **extra)
+        assert r.returncode == 2 and "refuse to start" in r.stdout + r.stderr, r.stdout + r.stderr
+    assert not lane.trainer_calls() and not (lane.runs / "shop26co_s1").exists()
+
+
+def _admit(lane: Lane, monkeypatch, run: str, k: int = 1) -> dict:
+    """shop26_stage_c.lane_copy on a copy this lane trained (the fake parents' sha256s stand in for the pins), with the
+    sha256 of the final.zip on disk as the evaluator's model hash."""
+    import shop26_stage_c as sc
+    monkeypatch.setattr(sc, "PARENT_SHA256", {kk: _sha(lane.runs / f"shop13c_s{kk}/final.zip") for kk in (1, 2, 3)})
+    return sc.lane_copy(f"{run}_s{k}+ov2", lane.root, model_sha=_sha(lane.runs / f"{run}_s{k}/final.zip"))
+
+
+def test_a_full_budget_copy_records_its_artifacts_and_is_admitted(lane, monkeypatch):
+    """Sol code review r2 (round 1 finding 4, finding 3): lane_done is the completion record, with the sha256 of every
+    artifact the evaluation and the probe gates read and the production gate records; admission accepts it, and refuses
+    the other lane's same-budget final.zip swapped into the folder with every record left in place."""
+    for run in ("shop26co", "shop26cot"):
+        r = lane.run(run, 1)
+        assert r.returncode == 0, r.stderr + lane.lane_log(run)
+    s, m = STARTS[1], STARTS[1] + 500_000
+    d = lane.runs / "shop26cot_s1"
+    rec = json.loads((lane.runs / "shop26cot_s1.gates/lane_done").read_text())
+    assert rec["files"] == {f: _sha(d / f) for f in ("manifest.json", "final.zip", f"ckpt/ppo_{m}_steps.zip",
+                                                     f"ckpt/ppo_{m}_steps.json", "shop_teacher.jsonl")}
+    assert (rec["run"], rec["lineage"], rec["seed"], rec["start"]) == ("shop26cot", 1, 81, s)
+    assert (rec["lane_steps"], rec["gate_every"], rec["waived"]) == (1_000_000, 250_000, [])
+    assert {f"health_s1_{s + t}.pass" for t in (250_000, 500_000, 750_000)} <= set(rec["gates"])
+    assert _admit(lane, monkeypatch, "shop26cot")["record"] == rec
+    _admit(lane, monkeypatch, "shop26co")
+    shutil.copyfile(lane.runs / "shop26co_s1/final.zip", d / "final.zip")
+    with pytest.raises(SystemExit, match="completion record"):
+        _admit(lane, monkeypatch, "shop26cot")
+
+
+@pytest.mark.parametrize("extra", [SMOKE, {"LANE_STEPS": 999_999, "GATE_EVERY": 1_000_001}])
+def test_a_short_budget_copy_is_never_admitted(lane, monkeypatch, extra):
+    """A smoke budget may override the cadence (999,999 steps still lands final.zip on +1,000,960); its record names the
+    budget and the schedule it ran, and admission refuses it."""
+    r = lane.run("shop26cp", 1, **extra)
+    assert r.returncode == 0, r.stderr + lane.lane_log("shop26cp")
+    rec = json.loads((lane.runs / "shop26cp_s1.gates/lane_done").read_text())
+    assert (rec["lane_steps"], rec["gate_every"]) == (extra["LANE_STEPS"], extra["GATE_EVERY"])
+    with pytest.raises(SystemExit, match="budget"):
+        _admit(lane, monkeypatch, "shop26cp")
 
 
 @pytest.mark.parametrize("k", (1, 2, 3))
