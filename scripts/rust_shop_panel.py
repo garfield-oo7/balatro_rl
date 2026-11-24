@@ -52,8 +52,10 @@ checkpoint, `summarize`, `--record`, the arm A check) over builder A's `rust_scr
   one ordered deal list per agent inside the stage's blocks (`shop26_stage_c.STAGE_BLOCKS`), the model and code
   sha256s; `<out>/manifest.json` pins the launch for restarts and finalize_panel.py, results.json carries the same
   `stage_c` binding; counts and timing only at the end. Rows are recorded only by `--record --record-from <out>/
-  results.json(.gz)` with the same manifest, after `ao_check` passes. Stage C arms are refused on every other route,
-  and every other route's flags and arms on this one.
+  results.json(.gz)` with the same manifest, after `ao_check` passes; C1 rows only from the cohort receipt
+  (`--record --stage-c-cohort C --stage-c-cohort-sha256 SHA`, no manifest: each complete, valid cell once, from the
+  union of its shards). Stage C arms are refused on every other route, and every other route's flags and arms on this
+  one.
 - Not ported: `--pilot`, `--versus`, the stage-2 report; the shop recipes' verdicts use logs/shop01c_primary.py.
 """
 from __future__ import annotations
@@ -879,9 +881,13 @@ def main() -> None:
                    "shop26_stage_c.check_manifest) binding the stage, cells, models, code and ordered deal lists; puts "
                    "the run on the Stage C route (AO1C / AO1SC only)")
     p.add_argument("--stage-c-manifest-sha256", default=None, help="shop26 Stage C: the logged sha256 of the manifest")
-    p.add_argument("--stage-c-cohort", default=None, help="shop26 Stage C1 --record-from: the cohort receipt "
-                   "(shop26_stage_c.py close) naming this result; a C1 result counts only with both fixed blocks")
+    p.add_argument("--stage-c-cohort", default=None, help="shop26 Stage C1 --record: the cohort receipt "
+                   "(shop26_stage_c.py close); each complete, valid C1 cell of --agents x --arms is exported once from "
+                   "the union of the receipt's shards (no manifest, no --record-from)")
     p.add_argument("--stage-c-cohort-sha256", default=None, help="shop26 Stage C1: the logged sha256 of the receipt")
+    p.add_argument("--stage-c-receipt", default=None, help="shop26 Stage C2O / C2: the C2-O eligibility receipt "
+                   "(shop26_stage_c.py c2o-eligibility) or the approved C2 amendment that the manifest binds")
+    p.add_argument("--stage-c-receipt-sha256", default=None, help="shop26 Stage C2O / C2: its logged sha256")
     args = p.parse_args()
     import rust_scripted_shop as rss
     if rss.ROUND30_ADMISSION_ENV in os.environ:        # Round 30: the admission comes from round30_precheck only
@@ -890,7 +896,8 @@ def main() -> None:
         raise SystemExit(f"{rss.ROUND28_ADMISSION_ENV} is set in the environment; only the Round 28 precheck sets it")
     if rss.ROUND29_ADMISSION_ENV in os.environ:        # Round 29: the admission comes from round29_precheck only
         raise SystemExit(f"{rss.ROUND29_ADMISSION_ENV} is set in the environment; only the Round 29 precheck sets it")
-    if args.stage_c_manifest or args.stage_c_manifest_sha256 or args.stage_c_cohort or args.stage_c_cohort_sha256:
+    if args.stage_c_manifest or args.stage_c_manifest_sha256 or args.stage_c_cohort or args.stage_c_cohort_sha256 \
+            or args.stage_c_receipt or args.stage_c_receipt_sha256:
         stage_c_main(args)                             # (the generic --deal-list path is Stage B's)
         return
     if any(rss.stage_c_arm(a) for a in args.arms):
@@ -2229,6 +2236,56 @@ STAGE_C_FOREIGN = ("deal_list", "expect", "lh_deal_list", "list_sha256", "round2
 STAGE_C_RESULT = "shop26 stage C result"
 
 
+def stage_c_refuse_foreign(args) -> None:
+    foreign = [k for k in (*STAGE_C_FOREIGN, *ROUND29_FLAGS, *ROUND30_FLAGS) if getattr(args, k, None)]
+    if foreign:
+        raise SystemExit(f"shop26 Stage C: the Stage C route takes no {sorted(foreign)} (Stage B and round routes)")
+
+
+def stage_c_record_cohort(args) -> None:
+    """The C1 record route (prereg 5.3; Sol code review r2 new finding 2): `--record --stage-c-cohort C
+    --stage-c-cohort-sha256 SHA --agents ... --arms AO1C`, no manifest and no --record-from. The receipt must be the
+    logged one and still hold (its shards re-closed, each re-admitted); each named cell is exported once, from the union
+    of its rows and streams over every shard of the receipt (each shard read by the content sha256 the receipt names),
+    and only when the receipt has it complete (both fixed blocks) and valid. So no export holds one block, and an
+    --overwrite cannot replace a two-block cell with fewer games. `ao_check` passes on the union before anything is
+    written."""
+    import hashlib
+
+    import ao_check
+    import shop26_stage_c as sc
+    from raw_files import read_bytes
+    stage_c_refuse_foreign(args)
+    if not args.record or args.out or args.record_from or not args.stage_c_cohort_sha256 or args.stage_c_receipt \
+            or args.stage_c_receipt_sha256:
+        raise SystemExit("shop26 Stage C: C1 rows are recorded with --record --stage-c-cohort C --stage-c-cohort-sha256 "
+                         "SHA only (no --out, no --record-from, no manifest)")
+    rec = sc.check_receipt(args.stage_c_cohort, args.stage_c_cohort_sha256, None,
+                           lambda paths: sc.close(paths, stage_c_reverify))
+    want = [f"{a}|{m}" for a in args.agents for m in args.arms]
+    if off := [c for c in want if c not in rec["cells"]]:
+        raise SystemExit(f"shop26 Stage C: {off} is not a cell of the cohort receipt {args.stage_c_cohort}")
+    if bad := [c for c in want if not (rec["cells"][c]["complete"] and rec["cells"][c]["valid"])]:
+        raise SystemExit(f"shop26 Stage C: {bad} are not complete and valid in the cohort receipt (both fixed blocks, "
+                         f"every game valid); nothing is recorded")
+    parts, th = [], None
+    for s in rec["shards"]:
+        raw = read_bytes(s["path"])
+        if hashlib.sha256(raw).hexdigest() != s["content_sha256"]:
+            raise SystemExit(f"shop26 Stage C: {s['path']} is not the content the cohort receipt binds")
+        data = json.loads(raw)
+        th = data["thresholds"]
+        parts += [r for r in data["results"] if f"{r['agent']}|{r['arm']}" in want]
+    results = merge_chunks(parts)
+    full = sorted(d for lo, hi in sc.C1_BLOCKS for d in range(lo, hi + 1))
+    if sorted((r["agent"], r["arm"]) for r in results) != sorted(tuple(c.split("|")) for c in want) or any(
+            sorted(int(x["seed"]) for x in r["rows"]) != full for r in results):
+        raise SystemExit("shop26 Stage C: the union of the receipt's shards is not each cell's two fixed blocks")
+    ao_check.refuse({"results": results}, str(args.stage_c_cohort))
+    print(f"shop26 Stage C C1 cohort: {json.dumps({k: v['verdict'] for k, v in rec['arms'].items()})}")
+    record_results(args, results, th)
+
+
 def stage_c_admission(args) -> tuple[dict, dict[str, list[int]]]:
     """The Stage C launch manifest checked before any game (prereg section 6): its bytes against the logged sha256,
     then `shop26_stage_c.check_manifest` (stage, cells = --agents x --arms, Stage C arms only, each deal inside its
@@ -2238,9 +2295,7 @@ def stage_c_admission(args) -> tuple[dict, dict[str, list[int]]]:
 
     import rust_scripted_shop as rss
     import shop26_stage_c as sc
-    foreign = [k for k in (*STAGE_C_FOREIGN, *ROUND29_FLAGS, *ROUND30_FLAGS) if getattr(args, k, None)]
-    if foreign:
-        raise SystemExit(f"shop26 Stage C: the Stage C route takes no {sorted(foreign)} (Stage B and round routes)")
+    stage_c_refuse_foreign(args)
     if not (args.stage_c_manifest and args.stage_c_manifest_sha256):
         raise SystemExit("shop26 Stage C: --stage-c-manifest needs its logged --stage-c-manifest-sha256")
     if bad := [a for a in args.arms if not rss.stage_c_arm(a)]:
@@ -2252,8 +2307,15 @@ def stage_c_admission(args) -> tuple[dict, dict[str, list[int]]]:
     if hashlib.sha256(raw).hexdigest() != args.stage_c_manifest_sha256:
         raise SystemExit(f"shop26 Stage C: {args.stage_c_manifest} is not the logged sha256 {args.stage_c_manifest_sha256}")
     doc = json.loads(raw)
+    receipt, path, sha = None, getattr(args, "stage_c_receipt", None), getattr(args, "stage_c_receipt_sha256", None)
+    if path or sha:                                    # C2O / C2: the receipt the manifest binds
+        if not (path and sha):
+            raise SystemExit("shop26 Stage C: --stage-c-receipt needs its logged --stage-c-receipt-sha256")
+        receipt = Path(path).read_bytes()
+        if hashlib.sha256(receipt).hexdigest() != sha:
+            raise SystemExit(f"shop26 Stage C: {path} is not the logged sha256 {sha}")
     shas = {a: hashlib.sha256((ROOT / agent_row(a)[0]).read_bytes()).hexdigest() for a in dict.fromkeys(args.agents)}
-    lists = sc.check_manifest(doc, args.agents, args.arms, shas)
+    lists = sc.check_manifest(doc, args.agents, args.arms, shas, ROOT, receipt)
     for agent, deals in lists.items():
         for arm in args.arms:
             for deal in deals:
@@ -2273,7 +2335,8 @@ def stage_c_binding(args, doc: dict, lists: dict[str, list[int]]) -> dict:
     idents = {f"{a}|{m}": identity_digest(identity(*agent_row(a), m)) for a in args.agents for m in args.arms}
     return {"tool": STAGE_C_RESULT, "manifest_sha256": args.stage_c_manifest_sha256, "stage": doc["stage"],
             "cells": sorted(idents), "lists": lists, "list_sha256": deal_list_sha(lists), "models": doc["models"],
-            "code": doc["code"], "identities": idents}
+            "code": doc["code"], "identities": idents,
+            **({"receipt": doc["receipt"]} if "receipt" in doc else {})}     # C2O / C2: the receipt's sha256
 
 
 def stage_c_verify(data: dict, bind: dict, th: dict, where: str) -> None:
@@ -2314,7 +2377,8 @@ def stage_c_reverify(data: dict, where: str) -> None:
     pairs = [c.split("|") for c in b["cells"]]
     agents, arms = list(dict.fromkeys(a for a, _ in pairs)), list(dict.fromkeys(m for _, m in pairs))
     doc = {"tool": sc.MANIFEST_TOOL, "stage": b["stage"], "cells": pairs, "deals": b["lists"], "models": b["models"],
-           "code": b["code"]}
+           "code": b["code"], **({"receipt": b["receipt"]} if "receipt" in b else {})}   # (a C2 result is refused:
+    #                                                                     the close is C1's and has no receipt bytes)
     shas = {a: hashlib.sha256((ROOT / agent_row(a)[0]).read_bytes()).hexdigest() for a in agents}
     lists = sc.check_manifest(doc, agents, arms, shas)
     ns = SimpleNamespace(agents=agents, arms=arms, stage_c_manifest_sha256=b["manifest_sha256"])
@@ -2328,34 +2392,30 @@ def stage_c_main(args) -> None:
     written)."""
     import ao_check
     import rust_scripted_shop as rss
+    if args.stage_c_cohort and not (args.stage_c_manifest or args.stage_c_manifest_sha256):
+        stage_c_record_cohort(args)                      # C1 rows: from the cohort receipt's validated union
+        return
     doc, lists = stage_c_admission(args)
     th = asdict(rss.THRESHOLDS)
     bind = stage_c_binding(args, doc, lists)
     if args.record_from:
         if not args.record or args.out:
             raise SystemExit("shop26 Stage C: --record-from needs --record and no --out")
-        c1 = doc["stage"] == "C1"
-        if c1 != bool(args.stage_c_cohort and args.stage_c_cohort_sha256):
-            raise SystemExit("shop26 Stage C: C1 rows are recorded only with the cohort receipt (shop26_stage_c.py close; "
-                             "--stage-c-cohort and --stage-c-cohort-sha256), and only C1 rows take one")
-        import hashlib
-
-        import shop26_stage_c as sc
+        if doc["stage"] == "C1" or args.stage_c_cohort or args.stage_c_cohort_sha256:
+            raise SystemExit("shop26 Stage C: C1 rows are recorded only from the cohort receipt, each cell once from "
+                             "the union of its shards (--record --stage-c-cohort C --stage-c-cohort-sha256 SHA, no "
+                             "manifest), and only C1 rows take one")
         from raw_files import read_bytes
-        raw = read_bytes(args.record_from)
-        data = json.loads(raw)
+        data = json.loads(read_bytes(args.record_from))
         stage_c_verify(data, bind, th, str(args.record_from))
-        if c1:                                           # prereg 5.3: a C1 result counts only with its cohort's close
-            rec = sc.check_receipt(args.stage_c_cohort, args.stage_c_cohort_sha256, hashlib.sha256(raw).hexdigest(),
-                                   lambda paths: sc.close(paths, stage_c_reverify))
-            print(f"shop26 Stage C C1 cohort: {json.dumps({k: v['verdict'] for k, v in rec['arms'].items()})}")
         ao_check.refuse(data, str(args.record_from))     # AGENTS.md: no Stage C row is recorded without AO evidence
         record_results(args, data["results"], data["thresholds"])
         return
     if args.record:
         raise SystemExit("shop26 Stage C: rows are recorded from a finished out (--record --record-from), after ao_check")
     if args.stage_c_cohort or args.stage_c_cohort_sha256:
-        raise SystemExit("shop26 Stage C: the cohort receipt goes with --record --record-from only")
+        raise SystemExit("shop26 Stage C: the cohort receipt goes with the C1 record route only (--record "
+                         "--stage-c-cohort C --stage-c-cohort-sha256 SHA, no manifest)")
     if not args.out:
         raise SystemExit("shop26 Stage C: a Stage C run needs --out")
     if args.fresh and Path(args.out).exists():

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -24,18 +25,74 @@ B1, B2 = list(range(971000, 972000)), list(range(973000, 974000))
 JD = "0.2.3+scoreapi.597d581"
 PARENT = "shop13c_s{k}+ov2"
 ARM = {"shop26cp": ("record", False), "shop26co": ("ao1", False), "shop26cot": ("ao1", True)}
+SLOT_RUN = re.compile(r"shop26c2(p|o|ot)(10|[1-9])")
+SLOT_ARM = {"p": "P", "o": "O", "ot": "OT"}
+SEED_TSV = ROOT / "notes/decisions/rust_port/shop26/stageC/seed_slots.tsv"
+
+
+def arm_of(run: str) -> tuple[str, bool]:
+    """(--joker-layer mode, teacher) of a C1 run or a seed-slot run shop26c2<arm><slot>."""
+    m = SLOT_RUN.fullmatch(run)
+    return ARM[run] if m is None else ARM[{"p": "shop26cp", "o": "shop26co", "ot": "shop26cot"}[m.group(1)]]
+
+
+def seed_of(run: str, k: int) -> int:
+    """The copy's PPO seed: K+80 for C1, else its row of the frozen seed_slots.tsv (read here, not through the code
+    under test)."""
+    m = SLOT_RUN.fullmatch(run)
+    if m is None:
+        return k + 80
+    want = (SLOT_ARM[m.group(1)], f"s{k}", m.group(2))
+    rows = [line.split("\t") for line in SEED_TSV.read_text().splitlines()[1:]]
+    (seed,) = [int(r[4]) for r in rows if (r[1], r[2], r[3]) == want]
+    return seed
+
+
+ROLL = 2560
+
+
+def _zip(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("data", json.dumps(data))
+
+
+def write_record(root: Path, agent: str) -> dict:
+    """The lane's completion record (shop26c_mac_lanes.sh lane_record) over the copy's files as they are now."""
+    run, k = agent.split("+")[0].rsplit("_s", 1)
+    k = int(k)
+    d = (root / agent_row(agent)[0]).parent
+    g = d.with_name(d.name + ".gates")
+    anchor = sc.PARENT_STEPS[k]
+    files = [f for f in sc.record_files(anchor, arm_of(run)[1]) if (d / f).is_file()]
+    rec = {"tool": sc.LANE_RECORD_TOOL, "run": run, "lineage": k, "seed": seed_of(run, k), "start": anchor,
+           "lane_steps": 1_000_000, "gate_every": 250_000, "files": {f: sc.sha256_of(d / f) for f in files},
+           "gates": {f: sc.sha256_of(g / f) for f in sc.production_gates(k, anchor)}, "waived": []}
+    (g / "lane_done").write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n")
+    return rec
 
 
 def fake_copy(root: Path, run: str = "shop26cot", k: int = 1, final: int | None = None) -> str:
-    """A finished C1 lane copy as the trainer and shop26c_mac_lanes.sh leave it; returns its agent name."""
+    """A finished C1 lane copy as the trainer and shop26c_mac_lanes.sh leave it: trainer manifest, final.zip, the +500k
+    milestone (the weights after update 195, bound by its sidecar), the teacher log of OT (updates 1-195 and the off
+    row at 196), the production gate records and the completion record `lane_done`; each zip names its copy, so two
+    copies' zips differ. Returns the agent name."""
     agent = f"{run}_s{k}+ov2"
     d = (root / agent_row(agent)[0]).parent
     d.mkdir(parents=True)
-    anchor, seed = sc.PARENT_STEPS[k], k + 80
-    with zipfile.ZipFile(d / "final.zip", "w") as z:
-        z.writestr("data", json.dumps({"num_timesteps": anchor + (sc.C1_FINAL if final is None else final),
-                                       "n_steps": 512, "n_envs": 5, "_n_updates": 10_000}))
-    mode, teacher = ARM[run]
+    anchor, seed = sc.PARENT_STEPS[k], seed_of(run, k)
+    _zip(d / "final.zip", {"num_timesteps": anchor + (sc.C1_FINAL if final is None else final), "n_steps": 512,
+                           "n_envs": 5, "_n_updates": 3910, "fixture_copy": agent})
+    m = anchor + sc.C1_MILESTONE
+    _zip(d / f"ckpt/ppo_{m}_steps.zip", {"num_timesteps": m, "_n_updates": 1950, "n_steps": 512, "n_envs": 5,
+                                          "fixture_copy": agent})
+    (d / f"ckpt/ppo_{m}_steps.json").write_text(json.dumps(
+        {"milestone": m, "num_timesteps": m, "anchor": anchor, "updates": [[1950, anchor + 195 * ROLL, 0.01, 0.1]]}))
+    mode, teacher = arm_of(run)
+    if teacher:
+        rows = [{"update": u, "num_timesteps": anchor + u * ROLL, "ce": 1.0} for u in range(1, 196)]
+        rows.append({"update": 196, "num_timesteps": anchor + 196 * ROLL, "teacher": "off"})
+        (d / "shop_teacher.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     args = {"seed": seed, "seed_in_prefix": True, "reseed": True, "resume": None, "n_envs": 5, "n_steps": 512,
             "init_from": agent_row(PARENT.format(k=k))[0], "timesteps": anchor + 1_000_000, "joker_layer": mode,
             **({"shop_teacher": "/kk", "shop_teacher_lineage": f"s{k}"} if teacher else {})}
@@ -46,21 +103,28 @@ def fake_copy(root: Path, run: str = "shop26cot", k: int = 1, final: int | None 
     (d / "manifest.json").write_text(json.dumps(man))
     g = d.with_name(d.name + ".gates")
     g.mkdir()
-    (g / "lane_done").touch()
     (g / f"deals_s{k}.readout").write_text(json.dumps(
         {"first_reset": {str(i): str(seed + i) for i in range(5)},
          "first_autoreset": {str(i): f"TRAIN{seed}x{i}_1" for i in range(5)},
          "want_first_reset": {str(i): str(seed + i) for i in range(5)}, "want_prefix": f"TRAIN{seed}x", "match": True},
         sort_keys=True) + "\n")
+    for name in sc.production_gates(k, anchor):
+        if not (g / name).exists():
+            (g / name).write_text("" if name.endswith(".pass") else '{"check": "stop", "fired": []}\nexit 0\n')
+    write_record(root, agent)
     return agent
 
 
 def edit(root: Path, agent: str, name: str, fn) -> None:
+    """Edit a JSON record of the copy and write the completion record again over the edited files (the edit is then
+    caught by what the record means, not by its hash)."""
     d = (root / agent_row(agent)[0]).parent
     p = d / "manifest.json" if name == "manifest" else d.with_name(d.name + ".gates") / name
     doc = json.loads(p.read_text())
     fn(doc)
     p.write_text(json.dumps(doc))
+    if name != "lane_done":
+        write_record(root, agent)
 
 
 def doc_of(stage: str, agents: list[str], arms: list[str], deals: list[int], models: dict[str, str]) -> dict:
@@ -68,8 +132,13 @@ def doc_of(stage: str, agents: list[str], arms: list[str], deals: list[int], mod
             "deals": {a: list(deals) for a in agents}, "models": models, "code": sc.code_pins()}
 
 
+def model_shas(root: Path, agents: list[str]) -> dict[str, str]:
+    """What the evaluator hashes: each agent's model file under `root` (a stand-in hash where there is none)."""
+    return {a: sc.sha256_of(p) if (p := root / agent_row(a)[0]).is_file() else "f" * 64 for a in agents}
+
+
 def check(root, stage, agents, arms, deals, models=None):
-    models = models or {a: "f" * 64 for a in agents}
+    models = models or model_shas(root, agents)
     return sc.check_manifest(doc_of(stage, agents, arms, deals, models), agents, arms, models, root=root)
 
 
@@ -122,9 +191,11 @@ def test_c1_and_probe_screens_refuse_a_parent(tmp_path):
 
 
 @pytest.mark.parametrize("stage,deals", [("C2O", [939000]), ("C2", [934000])])
-def test_c2_cells_wait_for_their_amendment(tmp_path, stage, deals):
+def test_c2_cells_wait_for_their_receipt(tmp_path, stage, deals):
+    """A C2O or C2 manifest binds its receipt (the C2-O eligibility or the approved C2 amendment); without one nothing
+    is admitted (tests/test_shop26c_c2.py has the receipts)."""
     agent = fake_copy(tmp_path, "shop26co", 1)
-    with pytest.raises(SystemExit, match="amendment"):
+    with pytest.raises(SystemExit, match="receipt"):
         check(tmp_path, stage, [agent], ["AO1C"], deals)
 
 
@@ -147,6 +218,13 @@ REFUSALS = [
     (f"deals_s1.readout", lambda r: r.update(match=False), "first-deal"),
     (f"deals_s1.readout", lambda r: r.update(want_prefix="TRAIN99x"), "first-deal"),
     (f"deals_s1.readout", lambda r: r["first_reset"].update({"0": "1"}), "first-deal"),
+    # Sol code review r2 finding 3: the full budget on the production gate schedule, every gate record present
+    ("lane_done", lambda r: r.update(gate_every=1_000_001), "schedule"),
+    ("lane_done", lambda r: r.update(lane_steps=102_400), "budget"),
+    ("lane_done", lambda r: r["gates"].pop(f"health_s1_{sc.PARENT_STEPS[1] + 500_000}.pass"), "gate records"),
+    ("lane_done", lambda r: r.update(run="shop26co"), "completion record of"),
+    ("lane_done", lambda r: r.update(seed=82), "completion record of"),
+    ("lane_done", lambda r: r["files"].pop("shop_teacher.jsonl"), "teacher log"),
 ]
 
 
@@ -176,6 +254,30 @@ def test_c1_refuses_a_copy_without_lane_evidence(tmp_path, gone):
         check(tmp_path, "C1", [agent], ["AO1C"], B1)
 
 
+@pytest.mark.parametrize("what", ["final.zip", "manifest.json", "gate"])
+def test_c1_refuses_a_file_its_completion_record_does_not_bind(tmp_path, what):
+    """Sol code review r2 (round 1 finding 4): the other arm's same-budget final.zip (or manifest) of the same lineage
+    swapped into the folder with every record left in place is refused, as is a gate record changed after the lane."""
+    agent, other = fake_copy(tmp_path, "shop26cot", 1), fake_copy(tmp_path, "shop26co", 1)
+    check(tmp_path, "C1", [agent], ["AO1C"], B1)
+    d, o = ((tmp_path / agent_row(a)[0]).parent for a in (agent, other))
+    if what == "gate":
+        (d.with_name(d.name + ".gates") / f"untrunk_s1_{sc.PARENT_STEPS[1] + 250_000}.pass").write_text("x")
+    else:
+        (d / what).write_bytes((o / what).read_bytes())
+    with pytest.raises(SystemExit, match="completion record|gate records"):
+        check(tmp_path, "C1", [agent], ["AO1C"], B1)
+
+
+def test_c1_refuses_a_copy_without_a_completion_record(tmp_path):
+    """An empty lane_done (the marker before Sol code review r2) is not a completion record."""
+    agent = fake_copy(tmp_path, "shop26cp", 2)
+    d = (tmp_path / agent_row(agent)[0]).parent
+    (d.with_name(d.name + ".gates") / "lane_done").write_text("")
+    with pytest.raises(SystemExit, match="not a lane completion record"):
+        check(tmp_path, "C1", [agent], ["AO1C"], B1)
+
+
 def test_c1_refuses_a_smoke_with_lane_done(tmp_path):
     """The smoke artifact the review named: a short-budget folder under a C1 copy's name, with lane_done."""
     agent = fake_copy(tmp_path, "shop26cot", 1, final=102_400)
@@ -189,13 +291,22 @@ def test_fixture_stage_admits_stand_in_models(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------------ the cohort close
+def game(seed: int) -> dict:
+    """A lost game's row with the fields the close's validity check reads (no blind beaten, one agent step);
+    tests/test_shop26c_close.py checks validity on real fixture games."""
+    return {"seed": seed, "blinds": 0, "won": 0, "c_blinds_end": 0, "masked_taken": 0, "dead_end": 0, "steps": 1,
+            "engine_steps": 1, "agent_steps": 1, "rule_swaps": 0}
+
+
 def shard(cells: dict[str, list[int]], code="c", ident=None, th=None) -> dict:
     """A C1 results document (only the fields the close reads): cells {agent: deals}, arm AO1C."""
     return {"thresholds": th or {"t": 1},
             "stage_c": {"stage": "C1", "manifest_sha256": "m" * 64, "code": {"x": code},
                         "cells": sorted(f"{a}|AO1C" for a in cells),
                         "identities": {f"{a}|AO1C": (ident or {}).get(a, a) for a in cells}},
-            "results": [{"agent": a, "arm": "AO1C", "rows": [{"seed": x} for x in ds]} for a, ds in cells.items()]}
+            "results": [{"agent": a, "arm": "AO1C", "rows": [game(x) for x in ds],
+                         "game_end": [{"seed": x, "outcome": "lost", "steps": 1} for x in ds]}
+                        for a, ds in cells.items()]}
 
 
 def copies(*runs, blocks=B1 + B2) -> dict[str, list[int]]:
@@ -275,25 +386,13 @@ def test_close_binds_each_shard_by_its_content_also_after_finalize(tmp_path):
 # (stayed) its matched P copy), never arbitrary zips; the general `probe` command keeps taking any checkpoint.
 import shop26_probe as pr  # noqa: E402
 
-ROLL = 2560
-
-
 def probe_copies(root: Path, k: int = 1) -> tuple[Path, Path]:
     """An OT copy with its +500k milestone (the weights after update 195, bound by its sidecar) and teacher log
-    (updates 1-195 and the off row at 196), and the matched P copy; returns both run folders."""
+    (updates 1-195 and the off row at 196), the matched P copy, and the O copy of the same lineage (its zips have the
+    same counters); returns the OT and P run folders."""
     ot, p = fake_copy(root, "shop26cot", k), fake_copy(root, "shop26cp", k)
-    a = sc.PARENT_STEPS[k]
-    d = (root / agent_row(ot)[0]).parent
-    (d / "ckpt").mkdir()
-    m = a + 500_000
-    with zipfile.ZipFile(d / f"ckpt/ppo_{m}_steps.zip", "w") as z:
-        z.writestr("data", json.dumps({"num_timesteps": m, "_n_updates": 1950, "n_steps": 512, "n_envs": 5}))
-    (d / f"ckpt/ppo_{m}_steps.json").write_text(json.dumps(
-        {"milestone": m, "num_timesteps": m, "anchor": a, "updates": [[1950, a + 195 * ROLL, 0.01, 0.1]]}))
-    rows = [{"update": u, "num_timesteps": a + u * ROLL, "ce": 1.0} for u in range(1, 196)]
-    rows.append({"update": 196, "num_timesteps": a + 196 * ROLL, "teacher": "off"})
-    (d / "shop_teacher.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    return d, (root / agent_row(p)[0]).parent
+    fake_copy(root, "shop26co", k)
+    return (root / agent_row(ot)[0]).parent, (root / agent_row(p)[0]).parent
 
 
 def test_took_and_stayed_read_the_admitted_lane_artifacts(tmp_path):
@@ -306,9 +405,15 @@ def test_took_and_stayed_read_the_admitted_lane_artifacts(tmp_path):
     assert s["bound"]["completed_updates"] == s["p_bound"]["completed_updates"] == 391
 
 
+def _rerecord(d: Path) -> None:
+    """The copy's completion record written again over its edited files (so the edit meets the content checks)."""
+    write_record(d.parents[2], d.name + "+ov2")
+
+
 def _log_rows(d: Path, fn) -> None:
     rows = [json.loads(x) for x in (d / "shop_teacher.jsonl").read_text().splitlines()]
     (d / "shop_teacher.jsonl").write_text("".join(json.dumps(r) + "\n" for r in fn(rows)))
+    _rerecord(d)
 
 
 def _zip_bytes(n: int) -> bytes:
@@ -321,11 +426,35 @@ def _zip_bytes(n: int) -> bytes:
 
 def _manifest_edit(d: Path, **kw) -> None:
     (d / "manifest.json").write_text(json.dumps({**json.loads((d / "manifest.json").read_text()), **kw}))
+    _rerecord(d)
+
+
+M1 = sc.PARENT_STEPS[1] + sc.C1_MILESTONE
+
+
+def _sidecar_edit(d: Path, **kw) -> None:
+    p = d / f"ckpt/ppo_{M1}_steps.json"
+    p.write_text(json.dumps({**json.loads(p.read_text()), **kw}))
+    _rerecord(d)
+
+
+def _from_o(ot: Path, rel: str) -> None:
+    """The same-lineage O copy's file (same counters, another lane) put in place of OT's, OT's records left intact."""
+    (ot / rel).write_bytes((ot.with_name(ot.name.replace("shop26cot", "shop26co")) / rel).read_bytes())
 
 
 GATE_REFUSALS = [
-    ("took", lambda ot, p: (ot / f"ckpt/ppo_{sc.PARENT_STEPS[1] + 500_000}_steps.zip").unlink(), "milestone"),
-    ("took", lambda ot, p: (ot / "shop_teacher.jsonl").unlink(), "update-195"),
+    # Sol code review r2 (round 1 finding 4): a same-budget file of the O lane in OT's folder, the records intact
+    ("took", lambda ot, p: _from_o(ot, f"ckpt/ppo_{M1}_steps.zip"), "completion record"),
+    ("stayed", lambda ot, p: _from_o(ot, "final.zip"), "completion record"),
+    ("took", lambda ot, p: (ot / f"ckpt/ppo_{M1}_steps.json").write_text("{}"), "completion record"),
+    # the teacher's update-195 step comes at or before the +500k save (its sidecar's last update) and its off row after
+    ("took", lambda ot, p: _log_rows(ot, lambda r: [dict(x, num_timesteps=x["num_timesteps"] + 2560)
+                                                    if x["update"] in (195, 196) else x for x in r]), "bracket"),
+    ("took", lambda ot, p: _sidecar_edit(ot, num_timesteps=M1 + 5120), "bracket"),
+    ("stayed", lambda ot, p: _sidecar_edit(ot, updates=[[1940, M1 - 3 * 2560 + 1280, 0.01, 0.1]]), "bracket"),
+    ("took", lambda ot, p: (ot / f"ckpt/ppo_{M1}_steps.zip").unlink(), "milestone"),
+    ("took", lambda ot, p: (ot / "shop_teacher.jsonl").unlink(), "completion record"),
     ("took", lambda ot, p: _log_rows(ot, lambda r: [x for x in r if x["update"] != 195]), "update-195"),
     ("took", lambda ot, p: _log_rows(ot, lambda r: [x for x in r if x["update"] != 196]), "update-195"),
     ("took", lambda ot, p: _log_rows(ot, lambda r: r + [{"update": 197, "num_timesteps": 0, "ce": 1.0}]),

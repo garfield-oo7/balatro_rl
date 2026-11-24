@@ -12,6 +12,12 @@
 # Waves (prereg 6, plan 4 "Start"): one lineage's P, O and OT per wave, side by side on the Mac, in the order K = 1, 2, 3;
 # a wave starts when the three lanes of the wave before have ended. Wave K is three lane processes:
 #   scripts/shop26c_mac_lanes.sh shop26cp K;  scripts/shop26c_mac_lanes.sh shop26co K;  KK_OUT=... scripts/shop26c_mac_lanes.sh shop26cot K
+# C2-O and the conditional C2 (prereg 2 and 5.4; "lane checks and checkpoints as C1"): the seed-slot copies train with
+# the same recipe and checks from the same parent, as run shop26c2<arm><slot> (arm p, o or ot; slot 1-10), with the PPO
+# seed and prefix TRAIN{seed}x of row (arm, sK, slot) of shop26/stageC/seed_slots.tsv (seed_of). C2-O is
+# `shop26c2p<slot>` and `shop26c2o<slot>`, slots 1-5, K = 1, 2, 3 (30 lanes). The lane does not read the C2-O
+# eligibility or the C2 amendment: evaluation admission does (shop26_stage_c.check_roles), and a slot outside them is
+# never admitted.
 # A copy of scripts/shop19_mac_lanes.sh (its record stays as it ran) with these changes only:
 # - RUN is shop26cp, shop26co or shop26cot; arm_args gives the arm's flags above; logs under logs/shop26c/;
 # - every arm: PPO seed K+80 (seed_of; prefix TRAIN{K+80}x through --seed-in-prefix; first-reset deals K+80..K+84);
@@ -50,13 +56,18 @@ set -euo pipefail
 set -m                              # job control: the trainer gets its own process group (its forkserver and env
                                     # workers inherit it), so stopping the lane kills the whole tree
 cd "$(dirname "$0")/.."
-USAGE="usage: shop26c_mac_lanes.sh shop26cp|shop26co|shop26cot K [K ...]"
+USAGE="usage: shop26c_mac_lanes.sh shop26cp|shop26co|shop26cot|shop26c2{p,o,ot}{1..10} K [K ...]"
 RUN=${1:?$USAGE}; shift
 [ "$#" -ge 1 ] || { echo "$USAGE"; exit 2; }
-case "$RUN" in shop26cp|shop26co|shop26cot) ;; *) echo "RUN must be one of shop26cp/shop26co/shop26cot"; exit 2 ;; esac
+case "$RUN" in
+  shop26cp|shop26co|shop26cot) ;;
+  shop26c2p[1-9]|shop26c2p10|shop26c2o[1-9]|shop26c2o10|shop26c2ot[1-9]|shop26c2ot10) ;;
+  *) echo "RUN must be one of shop26cp/shop26co/shop26cot or a seed-slot run shop26c2{p,o,ot}{1..10}"; exit 2 ;;
+esac
 for k in "$@"; do case "$k" in 1|2|3) ;; *) echo "K must be 1, 2 or 3 (got $k)"; exit 2 ;; esac; done
-if [ "$RUN" = shop26cot ]; then
-  [ -n "${KK_OUT:-}" ] || { echo "KK_OUT is required for shop26cot (the Stage B out root holding KkAO2_tranche/side and KkAO2_rest/side)"; exit 2; }
+case "$RUN" in shop26cot|shop26c2ot*) TEACHER=1 ;; *) TEACHER="" ;; esac
+if [ -n "$TEACHER" ]; then
+  [ -n "${KK_OUT:-}" ] || { echo "KK_OUT is required for the OT arm (the Stage B out root holding KkAO2_tranche/side and KkAO2_rest/side)"; exit 2; }
   [ -d "$KK_OUT" ] || { echo "KK_OUT $KK_OUT is not a directory: refuse to start"; exit 2; }
   case "$KK_OUT" in *[[:space:]]*) echo "KK_OUT must not hold whitespace (the trainer command is word-split)"; exit 2 ;; esac
 fi
@@ -74,8 +85,17 @@ PARENT_SHA256_2=e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02
 PARENT_SHA256_3=68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce   # shop13c_s3/final.zip
 START=""                           # per copy, from its start model (start_of); TOTAL = START + LANE_STEPS
 TOTAL=""
-LANE_STEPS=${LANE_STEPS:-1000000}  # LANE_STEPS and GATE_EVERY: smoke only (shorter run, gates every 50k)
-GATE_EVERY=${GATE_EVERY:-250000}
+PROD_STEPS=1000000                 # the frozen budget (plan 4) and its gate schedule: untrunk and update health at
+PROD_GATE_EVERY=250000             # START + 250k, + 500k and + 750k (Sol code review r2 finding 3)
+LANE_STEPS=${LANE_STEPS:-$PROD_STEPS}       # LANE_STEPS and GATE_EVERY: smoke only (a shorter run may gate at another
+GATE_EVERY=${GATE_EVERY:-$PROD_GATE_EVERY}  # cadence); a full-budget lane runs the production schedule, never an override
+case "$LANE_STEPS$GATE_EVERY" in *[!0-9]*) echo "LANE_STEPS and GATE_EVERY must be whole numbers: refuse to start"; exit 2 ;; esac
+if [ "$LANE_STEPS" -gt "$PROD_STEPS" ]; then
+  echo "LANE_STEPS $LANE_STEPS is above the frozen budget $PROD_STEPS: refuse to start"; exit 2
+fi
+if [ "$LANE_STEPS" -eq "$PROD_STEPS" ] && [ "$GATE_EVERY" -ne "$PROD_GATE_EVERY" ]; then
+  echo "a full-budget lane runs the production gate schedule (every $PROD_GATE_EVERY); GATE_EVERY=$GATE_EVERY is for a short smoke only: refuse to start"; exit 2
+fi
 ROLLOUT=2560                       # the frozen loaded n_steps x n_envs
 DEAL_LOG_N=2                       # deal_names.txt: each env's first reset and its first autoreset
 LOG=logs/shop26c/${RUN}_lanes.log
@@ -83,13 +103,22 @@ NENVS=${NENVS:-5}
 TORCH_THREADS=${TORCH_THREADS:-2}
 TRAIN="--shop-actions --discard-menu --actions 640 --seed-in-prefix --native --native-threads ${NATIVE_THREADS:-4} --obs-version v2 --resume-lr 1e-4 --resume-ent-coef 0.01 --n-envs $NENVS --torch-threads $TORCH_THREADS --reseed"
 S2ARM=control
-seed_of() { echo $(( $1 + 80 )); }  # seed_of K: the PPO seed of every arm (prereg 2: K+80, prefix TRAIN{K+80}x)
+seed_of() {                         # seed_of K: the PPO seed (prefix TRAIN{seed}x). C1, every arm: K+80 (prereg 2). A
+  local a slot                      # seed-slot run: row (arm, sK, slot) of shop26/stageC/seed_slots.tsv, whose 0-based
+  case "$RUN" in                    # index i = arm x 30 + (K-1) x 10 + slot - 1 (arms P, O, OT) gives seed 100 + 5i
+    shop26cp|shop26co|shop26cot) echo $(( $1 + 80 )); return ;;
+    shop26c2ot*) a=2; slot=${RUN#shop26c2ot} ;;
+    shop26c2o*) a=1; slot=${RUN#shop26c2o} ;;
+    shop26c2p*) a=0; slot=${RUN#shop26c2p} ;;
+  esac
+  echo $(( 100 + 5 * (a * 30 + ($1 - 1) * 10 + slot - 1) ))
+}
 parent_sha_of() { case "$1" in 1) echo "$PARENT_SHA256_1" ;; 2) echo "$PARENT_SHA256_2" ;; 3) echo "$PARENT_SHA256_3" ;; esac; }
-arm_args() {                        # arm_args K: the arm's trainer flags
+arm_args() {                        # arm_args K: the arm's trainer flags (a seed-slot run: its arm's, as C1's)
   case "$RUN" in
-    shop26cp) echo "--joker-layer record" ;;
-    shop26co) echo "--joker-layer ao1" ;;
-    shop26cot) echo "--joker-layer ao1 --shop-teacher $KK_OUT --shop-teacher-lineage s$1" ;;
+    shop26cp|shop26c2p*) echo "--joker-layer record" ;;
+    shop26cot|shop26c2ot*) echo "--joker-layer ao1 --shop-teacher $KK_OUT --shop-teacher-lineage s$1" ;;
+    shop26co|shop26c2o*) echo "--joker-layer ao1" ;;
   esac
 }
 keep_args() {                       # keep_args START: newest two, plus the plan's four milestones as absolute steps
@@ -197,6 +226,40 @@ deal_check() {                      # deal_check K DIR END: a mismatched first-d
   fi
 }
 
+# lane_record K DIR NEED...: the completion record, written last and atomically as GATES/lane_done (Sol code review r2,
+# round 1 finding 4): the copy (run, lineage, seed, start), its budget and gate cadence, the sha256 of the trainer
+# manifest, final.zip, the +500k milestone and its sidecar, the teacher log (OT), and of every gate record NEED plus the
+# first-deal readout; gates waived by an amendment are listed. A missing record, or at full budget a missing milestone,
+# sidecar or teacher log, leaves no lane_done. Admission (shop26_stage_c.lane_copy) and the probe gates check the files
+# they read against this record.
+lane_record() {
+  local k=$1 dir=$2 out rc=0
+  shift 2
+  out=$($PY -c 'import hashlib, json, os, sys
+from pathlib import Path
+d, g, run = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+k, seed, start, steps, every = (int(x) for x in sys.argv[4:9])
+teacher, need = sys.argv[9] == "1", sys.argv[10:]
+m = start + 500000
+extra = [f"ckpt/ppo_{m}_steps.zip", f"ckpt/ppo_{m}_steps.json", *(["shop_teacher.jsonl"] if teacher else [])]
+want = ["manifest.json", "final.zip", *(extra if steps == 1000000 else [f for f in extra if (d / f).is_file()])]
+gates = [*need, f"deals_s{k}.readout"]
+missing = [f for f in want if not (d / f).is_file()] + [f for f in gates if not (g / f).is_file()]
+if missing:
+    print("missing: " + " ".join(missing))
+    sys.exit(1)
+sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+rec = {"tool": "shop26 stage C lane record", "run": run, "lineage": k, "seed": seed, "start": start, "lane_steps": steps,
+       "gate_every": every, "files": {f: sha(d / f) for f in want}, "gates": {f: sha(g / f) for f in gates},
+       "waived": sorted(f for f in need if f.endswith(".pass") and (d.parent / f"{run}_gate_{f[:-5]}.waived").is_file())}
+(g / "lane_done.tmp").write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n")
+os.replace(g / "lane_done.tmp", g / "lane_done")
+print("final.zip " + rec["files"]["final.zip"])' "$dir" "$GATES" "$RUN" "$k" "$(seed_of "$k")" "$START" "$LANE_STEPS" \
+      "$GATE_EVERY" "$TEACHER" "$@") || rc=$?
+  if [ "$rc" -ne 0 ]; then say "${RUN}_s$k: no lane_done ($out)"; exit 1; fi
+  say "${RUN}_s$k completion record: $out"
+}
+
 drift() {                           # drift K MODEL TAG: monitoring only, never stops the lane
   [ -e "$DRIFT_STATES/s$1.npz" ] || return 0
   $PY scripts/hand_drift.py --model "$2" --k "$1" --out "logs/shop26c/drift_${RUN}_s$1_$3.json" \
@@ -284,10 +347,14 @@ train() {                           # train K: one seed under the watcher
     $PY $cmd >> "$TLOG" 2>&1 &
     TRAINER=$!
   fi
-  local required=""                 # the milestone gates this run must pass: every target at or below TOTAL
-  for t in $((START + GATE_EVERY)) $((START + 2 * GATE_EVERY)) $((START + 3 * GATE_EVERY)); do
-    if [ "$t" -le "$TOTAL" ]; then required="$required $t"; fi
-  done
+  local required=""                 # the milestone gates this run must pass: the production schedule at full budget,
+  if [ "$LANE_STEPS" -eq "$PROD_STEPS" ]; then    # else (a smoke) every cadence target at or below TOTAL
+    required="$((START + 250000)) $((START + 500000)) $((START + 750000))"
+  else
+    for t in $((START + GATE_EVERY)) $((START + 2 * GATE_EVERY)) $((START + 3 * GATE_EVERY)); do
+      if [ "$t" -le "$TOTAL" ]; then required="$required $t"; fi
+    done
+  fi
   for t in $required; do
     while [ ! -e "$dir/ckpt/ppo_${t}_steps.json" ]; do
       deal_check "$k" "$dir" 0
@@ -311,16 +378,15 @@ train() {                           # train K: one seed under the watcher
   check "untrunk_s${k}_final" $PY scripts/shop02_checks.py untrunk "$base" "$dir/final.zip" || stop_seed "$name" "$dir" final
   if [ ! -e "$GATES/drift_final.done" ]; then drift "$k" "$dir/final.zip" final; touch "$GATES/drift_final.done"; fi
   readout "stop_s${k}_final" $PY scripts/shop02_checks.py stop "$dir" "$TOTAL" "$START" --s2-noswap "$S2ARM"
-  local g missing=""                # lane_done only with every required gate's pass record and every readout record
+  local g need=""                   # lane_done only with every required gate's pass record and every readout record
   for t in $required final; do
     for g in untrunk health; do
       if [ "$t" = final ] && [ "$g" != untrunk ]; then continue; fi
-      [ -e "$GATES/${g}_s${k}_$t.pass" ] || missing="$missing ${g}_s${k}_$t"
+      need="$need ${g}_s${k}_$t.pass"
     done
-    [ -e "$GATES/stop_s${k}_$t.readout" ] || missing="$missing stop_s${k}_$t.readout"
+    need="$need stop_s${k}_$t.readout"
   done
-  if [ -n "$missing" ]; then say "$name: gates without a record:$missing; not done"; exit 1; fi
-  touch "$GATES/lane_done"
+  lane_record "$k" "$dir" $need
   unlock "$name"
   trap - EXIT INT TERM
   say "done $name"
