@@ -61,6 +61,48 @@ L_V = ("v_grabber", "v_wasteful", "v_paint_brush", "v_crystal_ball", "v_seed_mon
        "v_magic_trick")
 PACK_KINDS = ("Celestial", "Arcana", "Standard", "Spectral", "Buffoon")
 STONE = "m_stone"
+UNKNOWN_SET = "unknown"
+
+
+# ------------------------------------------------------------------------------------------------ card sets
+@functools.lru_cache(maxsize=1)
+def center_sets() -> dict[str, str]:
+    """{center key: its set} from the installed engine's centers.json, refused (ValueError) unless the file's bytes
+    are the pinned table the capture checks (`round32_capture.CENTERS_SHA256`). The Rust public snapshot carries no
+    card set, so the capture's briefs leave it blank (fix brief F); the center key it does carry names it."""
+    import hashlib
+    import json
+    from jackdaw.engine import data
+    raw = (data.DATA_DIR / "centers.json").read_bytes()
+    if hashlib.sha256(raw).hexdigest() != rc.CENTERS_SHA256:
+        raise ValueError("jackdaw centers.json is not the pinned center table (round32_capture.CENTERS_SHA256)")
+    return {k: str(c.get("set") or UNKNOWN_SET) for k, c in json.loads(raw).items() if isinstance(c, dict)}
+
+
+def card_set(key) -> str:
+    """A card's set from its center key; `unknown` for an empty key or a center the table gives no set."""
+    return center_sets().get(str(key or ""), UNKNOWN_SET)
+
+
+def with_sets(rec: dict) -> dict:
+    """Fills `set` on every card brief of a records part (decision rows' board, consumables, shelf and pack cards; the
+    shelves log; the offer ledger) from its center key, in place. A captured non-empty set that is not the table's is
+    refused (ValueError)."""
+    def briefs():
+        for r in rec.get("decisions") or []:
+            yield from (*(r.get("board") or []), *(r.get("consumables") or []), *(r.get("shelf") or []))
+            pk = r.get("pack") or {}
+            yield from (*(pk.get("contents") or []), *(pk.get("dealt_hand") or []))
+        for s in rec.get("shelves") or []:
+            yield from s.get("offers") or []
+        yield from rec.get("offers") or []
+    for c in briefs():
+        want = card_set(c.get("key"))
+        if c.get("set") not in (None, "", want):
+            raise ValueError(f"card {c.get('sort_id')} ({c.get('key')!r}): captured set {c['set']!r} is not the "
+                             f"center table's {want!r}")
+        c["set"] = want
+    return rec
 
 
 # ------------------------------------------------------------------------------------------------ public facts
@@ -1622,10 +1664,10 @@ def phase1_estimates(games: list[dict], acceptance, conv: dict, labels: dict | N
 # ------------------------------------------------------------------------------------------------ loading
 def load_game(line: dict, capture_dir, label: dict) -> dict:
     """A game from its Round 32 line, its capture parts (records and public only; the hidden part is never read
-    here) and its sample.tsv row."""
+    here) and its sample.tsv row. Every card brief's set is derived from its center key (`with_sets`)."""
     from pathlib import Path
     parts = (line.get("round32") or {}).get("parts") or {}
-    rec = rc.load_part(Path(capture_dir) / parts["records"]["file"])
+    rec = with_sets(rc.load_part(Path(capture_dir) / parts["records"]["file"]))
     pub = rc.load_public(Path(capture_dir) / parts["public"]["file"])
     states = {r["row"]: rc.record_state(pub, None, r["public_ref"])[0] for r in rec["decisions"]}
     return {"copy": rec["copy"], "deal": rec["deal"], "records": rec, "states": states, "label": label}
