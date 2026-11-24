@@ -32,7 +32,11 @@
 #   and first autoreset deal into RUN_sK/deal_names.txt) and, once every env has both lines, logs them with the expected
 #   deals K+80..K+84 and prefix TRAIN{K+80}x and a match or MISMATCH verdict (RUN_sK.gates/deals_sK.readout), a readout
 #   for the launch check, never a stop;
-# - DRY=1 prints the exact trainer command line (the same text the lane runs).
+# - DRY=1 prints the exact trainer command line (cmd_of builds it once; the lane runs the same text);
+# - the native route only: the NATIVE switch and its --subproc branch are gone (Stage C trains on the native module);
+# - check is split into run_check (the exit-4 retry), check (a gate: pass or fire) and readout (S1-S3: record only);
+#   the start model's missing or unreadable cases go through refuse() (lane log and stderr);
+# - KK_OUT must not hold whitespace (the command is word-split, as shop19's was, which bash 3.2 needs).
 # ALLOW_RESTART=1 after a stopped copy and *.waived gate files stay as shop19 had them (each needs an amendment row).
 # shop19's header, for the rest:
 # shop19 (notes/decisions/rust_port/shop19_plan.md section 2; Sol plan r1): training lane for the plain +1M continuations

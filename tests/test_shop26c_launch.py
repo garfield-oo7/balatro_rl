@@ -129,3 +129,24 @@ def test_the_cli_writes_nothing_on_a_refusal(tmp_path, monkeypatch):
         sc.main(["manifest", "--stage", "C1", "--agents", AGENTS[0], "--arms", "AO1C", "--deals", "939000",
                  "--out", str(out)])
     assert not out.exists()
+
+
+def test_the_route_binds_a_stand_in_c1_copy(tmp_path, monkeypatch):
+    """rust_shop_panel.identity on each arm's copy folder (the parent's final.zip and its v2 training manifest with a
+    joker_layer section as stand-ins): the row's trained obs version agrees with the manifest and the AO1C identity
+    builds."""
+    src = ROOT / "runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1"
+    if not (src / "final.zip").exists() or not (src / "manifest.json").exists():
+        pytest.skip("no copy of shop13c_s1 (final.zip and manifest.json) under runs/")
+    root = tmp_path / "root"
+    for run in RUNS:
+        d = root / Path(rsp.agent_row(f"{run}_s1+ov2")[0]).parent
+        d.mkdir(parents=True)
+        (d / "final.zip").write_bytes((src / "final.zip").read_bytes())
+        m = json.loads((src / "manifest.json").read_text())
+        (d / "manifest.json").write_text(json.dumps({**m, "joker_layer": {"mode": "ao1"}}))
+    monkeypatch.setattr(rsp, "ROOT", root)
+    sha = hashlib.sha256((src / "final.zip").read_bytes()).hexdigest()
+    for run in RUNS:
+        ident = rsp.identity(*rsp.agent_row(f"{run}_s1+ov2"), "AO1C")
+        assert ident["model_sha256"] == sha and ident["flags"]["obs_version"] == "v2" and "ao" in ident

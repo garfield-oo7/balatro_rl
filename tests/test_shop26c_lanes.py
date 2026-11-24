@@ -341,3 +341,21 @@ def test_a_deal_mismatch_is_a_logged_readout(lane):
 def test_the_lane_refuses_a_module_other_than_the_pin(lane):
     r = lane.run("shop26cp", 1, MODULE_SHA256="0" * 64)
     assert r.returncode == 2 and "refuse to start" in r.stdout and not lane.trainer_calls()
+
+
+@pytest.mark.parametrize("k", (1, 2, 3))
+def test_keep_ckpt_keeps_every_gate_and_the_probe_checkpoint(lane, k):
+    """The DRY line's retention through the trainer's own pruning rule (train_ppo_baseline.ckpt_to_prune), one save
+    at a time as the milestone callback writes them: the gate milestones +250k, +500k (the probe checkpoint after
+    update 195) and +750k survive to the end, so the lane's gates find them however late it polls."""
+    import train_ppo_baseline as t
+    words = shlex.split(lane.dry("shop26co", k))
+    args = t.build_parser().parse_args(words[words.index("scripts/train_ppo_baseline.py") + 1:])
+    start = STARTS[k]
+    on_disk: list[int] = []
+    for i in range(1, 21):                                            # milestones START + 50k .. START + 1M
+        on_disk.append(start + i * 50_000)
+        drop = t.ckpt_to_prune(on_disk, set(on_disk), args.keep_ckpt, 1_000_000, start, keep_at=tuple(args.keep_ckpt_at))
+        on_disk = [s for s in on_disk if s not in drop]
+        assert {start + d for d in (250_000, 500_000, 750_000) if d <= i * 50_000} <= set(on_disk)
+    assert set(on_disk) == {start + d for d in (250_000, 500_000, 750_000, 950_000, 1_000_000)}
