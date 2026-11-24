@@ -849,16 +849,46 @@ def _r2_no_rerolls(g, c):
     ("game", ("decisions",), _r2_visit),                     # an exit row's visit
     ("game", ("firings", "fixtures"), _r2_helper_both_copies),   # a helper's identity in the firing and the fixture
     ("game", ("values",), _r2_erased_cashouts),              # every CashOut erased with the row values
-    ("game", ("reconcile",), _r2_no_rerolls),                # the executed rerolls deleted
+    ("game", ("reconcile",), _r2_no_rerolls),                # the executed rerolls deleted (r2's control: it failed
+    #                                                           reconcile at ad3b532b2 too, review r2 line 85)
 ])
 def test_code_review_r2_probes_fail_their_field(request, which, fields, edit):
-    """Code review r2 B3: the review's probes, each passing coverage at ad3b532b2, now fail the field they alter."""
+    """Code review r2 B3: the review's probes on the fixture games fail the field they alter. At ad3b532b2 the dealt
+    rank, helper and CashOut edits passed coverage here; the visit edit was caught by the old AO step count only
+    because this fixture exit has AO swaps (the probe's own game, below, has none)."""
     C, g, base = request.getfixturevalue("checked" if which == "game" else "pack_game")
     cap = copy.deepcopy(C.load_capture(g, base))
     gg = copy.deepcopy(g)
     edit(gg, cap)
     got = {f for f, v in C.coverage_failures((1, 797001), gg, cap, anchors=ANCHOR if which == "game" else {}).items()
            if v}
+    assert set(fields) <= got, got
+
+
+FIXA_SMOKE = ROOT / "runs" / "round32_fixa_smoke" / "walk1_13"   # fix A's saved smoke, the r2 probe's input (git-ignored)
+
+
+@pytest.mark.skipif(not (FIXA_SMOKE / "ledger.jsonl").exists(), reason="fix A's saved smoke output is not in runs/")
+@pytest.mark.parametrize("fields,edit", [
+    (("packs",), _r2_dealt_rank),
+    (("decisions",), _r2_visit),
+    (("firings", "fixtures"), _r2_helper_both_copies),
+    (("values",), _r2_erased_cashouts),
+    (("reconcile",), _r2_no_rerolls),                 # r2's control: caught at ad3b532b2 too (review r2 line 85)
+])
+def test_code_review_r2_probes_on_the_probes_own_game(fields, edit):
+    """Code review r2 B3, exactly as `round32/facts/cr_sol2_probe.py` ran it: the same edits on the real game the probe
+    used (fix A's saved smoke, copy-deal 1:980607, capture on). At ad3b532b2 the first four edits passed coverage (the
+    fifth, deleted rerolls, is the review's control and failed reconcile then too); now each fails its field. The capture predates A2, so only its kind c wrapper masks fail before any edit."""
+    import round32_check as C
+    key = (1, 980607)
+    acc = C.accepted_games(FIXA_SMOKE, "on")[key]
+    g = acc["line"]
+    clean = {f for f, v in C.coverage_failures(key, g, C.load_capture(g, acc["capture_dir"])).items() if v}
+    assert clean <= {"masks"}, clean
+    cap = copy.deepcopy(C.load_capture(g, acc["capture_dir"]))
+    edit(g, cap)
+    got = {f for f, v in C.coverage_failures(key, g, cap).items() if v}
     assert set(fields) <= got, got
 
 
