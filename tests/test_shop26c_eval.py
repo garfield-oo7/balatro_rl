@@ -484,12 +484,19 @@ def test_check_manifest_accepts_and_refuses(tmp_path, mf):
         sc.check_manifest(doc, [AGENT], ["AO1C", "AO1SC"], models)
     with pytest.raises(SystemExit, match="do not play in stage C1"):         # Stage B arm on a Stage C manifest
         sc.check_manifest(dict(doc, stage="C1", cells=[[AGENT, "AO26"]]), [AGENT], ["AO26"], models)
-    c1 = dict(doc, stage="C1", deals={AGENT: [971000, 973999]})
-    assert sc.check_manifest(c1, [AGENT], ["AO1C"], models) == {AGENT: [971000, 973999]}
+    # Sol code review r1 finding 2: the counted stages admit their roles only (tests/test_shop26c_admission.py has the
+    # C1 lane copies); the parent model scans, and plays no counted AO1C cell
+    c1 = dict(doc, stage="C1", deals={AGENT: list(range(971000, 972000))})
+    with pytest.raises(SystemExit, match="not a C1 lane copy"):
+        sc.check_manifest(c1, [AGENT], ["AO1C"], models)
     probe = dict(doc, stage="probe", cells=[[AGENT, "AO1C"], [AGENT, "AO1SC"]], deals={AGENT: [925500, 926999]})
-    assert sc.check_manifest(probe, [AGENT], ["AO1C", "AO1SC"], models)
+    with pytest.raises(SystemExit, match="not a C1 lane copy"):
+        sc.check_manifest(probe, [AGENT], ["AO1C", "AO1SC"], models)
+    scan = dict(doc, stage="probe", cells=[[AGENT, "AO1SC"]], deals={AGENT: [925500, 926999]})
+    assert sc.check_manifest(scan, [AGENT], ["AO1SC"], models) == {AGENT: [925500, 926999]}
     c2 = dict(doc, stage="C2", deals={AGENT: [934000, 938999, 939999]})   # prereg 5.4: parent lists + ordinary block
-    assert sc.check_manifest(c2, [AGENT], ["AO1C"], models) == {AGENT: [934000, 938999, 939999]}
+    with pytest.raises(SystemExit, match="amendment"):
+        sc.check_manifest(c2, [AGENT], ["AO1C"], models)
     with pytest.raises(SystemExit, match="outside stage C2O"):               # C2-O plays the ordinary blocks only
         sc.check_manifest(dict(doc, stage="C2O", deals={AGENT: [934000]}), [AGENT], ["AO1C"], models)
     with pytest.raises(SystemExit, match="outside stage C2"):
@@ -537,6 +544,25 @@ def test_route_crosses_are_refused(tmp_path, monkeypatch, mf):
         with pytest.raises(SystemExit):
             rss.check_deal(980000, arm, AGENT)
         assert arm not in rss.ROUND31_ARMS
+
+
+def test_c1_record_needs_the_cohort_receipt(tmp_path, monkeypatch, mf):
+    """Sol code review r1 finding 2: a C1 result is recorded only with the cohort receipt (`shop26_stage_c.py close`);
+    the receipt goes with a C1 record and nowhere else. Admission is stubbed to a C1 manifest (no C1 copy exists)."""
+    import rust_shop_panel as rsp
+    f, sha, doc = _manifest(tmp_path, ["AO1C"], (989000,))
+    argv = ["--agents", AGENT, "--arms", "AO1C", "--stage-c-manifest", str(f), "--stage-c-manifest-sha256", sha]
+    rec = ["--record", "--record-from", str(tmp_path / "results.json")]
+    monkeypatch.setattr(rsp, "stage_c_admission", lambda args: (dict(doc, stage="C1"), {AGENT: [989000]}))
+    with pytest.raises(SystemExit, match="only with the cohort receipt"):
+        _main(monkeypatch, [*argv, *rec])
+    monkeypatch.setattr(rsp, "stage_c_admission", lambda args: (doc, {AGENT: [989000]}))
+    with pytest.raises(SystemExit, match="only C1 rows take one"):
+        _main(monkeypatch, [*argv, *rec, "--stage-c-cohort", str(f), "--stage-c-cohort-sha256", sha])
+    with pytest.raises(SystemExit, match="with --record --record-from only"):
+        _main(monkeypatch, [*argv, "--out", str(tmp_path / "out"), "--stage-c-cohort", str(f),
+                            "--stage-c-cohort-sha256", sha])
+    assert not (tmp_path / "out").exists()
 
 
 def test_stage_c_run_restart_and_record(tmp_path, monkeypatch, mf):

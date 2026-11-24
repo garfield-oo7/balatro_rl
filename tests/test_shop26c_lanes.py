@@ -50,12 +50,13 @@ n_envs, seed, T = int(opt("--n-envs")), int(opt("--seed")), int(opt("--timesteps
 c = src["num_timesteps"]
 (out / "manifest.json").write_text(json.dumps({"args": {"seed": seed}, "milestone_anchor": c}))
 shift = int(os.environ.get("FAKE_DEAL_SHIFT", "0"))
-if os.environ.get("BALATRO_DEAL_LOG"):
+prefix_seed = os.environ.get("FAKE_PREFIX_SEED", str(seed))
+if os.environ.get("BALATRO_DEAL_LOG") and not os.environ.get("FAKE_NO_DEALS"):
     with open(out / "deal_names.txt", "w") as f:
         for i in range(n_envs):
             f.write(f"env {i} deal 0 {seed + i + shift} (first reset, num_timesteps {c})\n")
         for i in range(n_envs):
-            f.write(f"env {i} deal 1 TRAIN{seed}x{i}_1 (autoreset, num_timesteps {c + 100 + i})\n")
+            f.write(f"env {i} deal 1 TRAIN{prefix_seed}x{i}_1 (autoreset, num_timesteps {c + 100 + i})\n")
 def save(p, n):
     with zipfile.ZipFile(p, "w") as z:
         z.writestr("data", json.dumps({"num_timesteps": n, "n_steps": src["n_steps"], "n_envs": n_envs}))
@@ -289,7 +290,7 @@ def test_a_fresh_copy_trains_and_passes_every_gate(lane, run):
     assert not any(n.startswith("stop_") and n.endswith(".pass") for n in g)
     deals = json.loads((lane.runs / f"{run}_s1.gates/deals_s1.readout").read_text())
     assert deals["match"] and deals["want_prefix"] == "TRAIN81x" and deals["first_reset"]["4"] == "85"
-    assert "deals s1 match (readout)" in lane.lane_log(run) and f"done {run}_s1" in lane.lane_log(run)
+    assert "deals s1 match: " in lane.lane_log(run) and f"done {run}_s1" in lane.lane_log(run)
     assert not (lane.runs / f"{run}_s1.lock").exists()
 
 
@@ -331,11 +332,22 @@ def test_a_rollout_other_than_2560_stops_the_copy(lane):
     assert list(lane.runs.glob("shop26cp_gate_rollout_s3_*.fired")) and list(lane.runs.glob("shop26cp_s3_stopped_*"))
 
 
-def test_a_deal_mismatch_is_a_logged_readout(lane):
-    r = lane.run("shop26cp", 2, FAKE_DEAL_SHIFT=1, **SMOKE)
-    assert r.returncode == 0 and (lane.runs / "shop26cp_s2.gates/lane_done").exists()
-    deals = json.loads((lane.runs / "shop26cp_s2.gates/deals_s2.readout").read_text())
-    assert not deals["match"] and "deals s2 MISMATCH (readout)" in lane.lane_log("shop26cp")
+@pytest.mark.parametrize("fault", [{"FAKE_DEAL_SHIFT": 1}, {"FAKE_PREFIX_SEED": 99}, {"FAKE_NO_DEALS": 1}])
+def test_a_deal_mismatch_or_missing_record_is_a_fault_without_lane_done(lane, fault):
+    """Plan 7 (Sol code review r1 finding 2): a first-reset deal other than K+80..K+84, an autoreset prefix other than
+    TRAIN{K+80}x, or no complete first-deal record is an implementation fault: the copy ends without lane_done, and a
+    rerun (which finds final.zip) ends the same way without training again."""
+    for attempt in (1, 2):
+        r = lane.run("shop26cp", 2, **fault, **SMOKE)
+        assert r.returncode == 1, (attempt, r.stderr + lane.lane_log("shop26cp"))
+        assert not (lane.runs / "shop26cp_s2.gates/lane_done").exists()
+        assert lane.lane_log("shop26cp").count("FAULT shop26cp_s2") == attempt
+    assert len(lane.trainer_calls()) == 1
+    readout = lane.runs / "shop26cp_s2.gates/deals_s2.readout"
+    if "FAKE_NO_DEALS" in fault:
+        assert not readout.exists()
+    else:
+        assert not json.loads(readout.read_text())["match"] and "deals s2 MISMATCH" in lane.lane_log("shop26cp")
 
 
 def test_the_lane_refuses_a_module_other_than_the_pin(lane):

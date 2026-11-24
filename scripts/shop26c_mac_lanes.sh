@@ -30,8 +30,10 @@
 #   ends its own copy only;
 # - the deal readout: the lane exports BALATRO_DEAL_LOG=2 (train_ppo_baseline.DEAL_LOG_ENV: each env's first-reset deal
 #   and first autoreset deal into RUN_sK/deal_names.txt) and, once every env has both lines, logs them with the expected
-#   deals K+80..K+84 and prefix TRAIN{K+80}x and a match or MISMATCH verdict (RUN_sK.gates/deals_sK.readout), a readout
-#   for the launch check, never a stop;
+#   deals K+80..K+84 and prefix TRAIN{K+80}x and a match or MISMATCH verdict (RUN_sK.gates/deals_sK.readout). A
+#   MISMATCH, or no complete record when training ends, is an implementation fault (plan 7; Sol code review r1 finding
+#   2): deal_check ends the copy without lane_done, also on a rerun that finds final.zip. It is not a gate (nothing waives
+#   it); shop26_stage_c.lane_copy admits a C1 copy only with lane_done and a matching record;
 # - DRY=1 prints the exact trainer command line (cmd_of builds it once; the lane runs the same text);
 # - the native route only: the NATIVE switch and its --subproc branch are gone (Stage C trains on the native module);
 # - check is split into run_check (the exit-4 retry), check (a gate: pass or fire) and readout (S1-S3: record only);
@@ -161,8 +163,11 @@ readout() {                         # readout NAME CMD...: S1-S3, a readout and 
 }
 
 deal_readout() {                    # deal_readout K DIR: once every env has its first-reset and first-autoreset lines,
-  local k=$1 dir=$2 out             # log them against K+80..K+84 and TRAIN{K+80}x (a readout); 1 while incomplete
-  [ -e "$GATES/deals_s$k.readout" ] && return 0
+  local k=$1 dir=$2 out             # log them against K+80..K+84 and TRAIN{K+80}x; 0 when the record matches, 2 when
+  if [ -e "$GATES/deals_s$k.readout" ]; then   # it does not, 1 while incomplete (read from the file on every call)
+    if grep -q '"match": true' "$GATES/deals_s$k.readout"; then return 0; fi
+    return 2
+  fi
   [ -e "$dir/deal_names.txt" ] || return 1
   out=$($PY -c 'import json, re, sys
 seed, n = int(sys.argv[2]), int(sys.argv[3])
@@ -179,7 +184,17 @@ ok = all(first.get(i) == want[i] and auto.get(i, "").startswith(f"{prefix}{i}_")
 print(json.dumps({"first_reset": first, "first_autoreset": auto, "want_first_reset": want, "want_prefix": prefix,
                   "match": ok}, sort_keys=True))' "$dir/deal_names.txt" "$(seed_of "$k")" "$NENVS") || return 1
   echo "$out" > "$GATES/deals_s$k.readout"
-  case "$out" in *'"match": true'*) say "deals s$k match (readout): $out" ;; *) say "deals s$k MISMATCH (readout): $out" ;; esac
+  case "$out" in *'"match": true'*) say "deals s$k match: $out"; return 0 ;; *) say "deals s$k MISMATCH: $out"; return 2 ;; esac
+}
+
+deal_check() {                      # deal_check K DIR END: a mismatched first-deal record (or, at END=1, none) is an
+  local rc=0                        # implementation fault (plan 7): the copy ends here, without lane_done (the EXIT
+  deal_readout "$1" "$2" || rc=$?   # trap stops the trainer); never a gate, so nothing can waive it
+  if [ "$rc" -eq 2 ] || { [ "$rc" -eq 1 ] && [ "$3" = 1 ]; }; then
+    say "FAULT ${RUN}_s$1: first-reset deals $(seed_of "$1")..$(( $(seed_of "$1") + NENVS - 1 )) and prefix TRAIN$(seed_of "$1")x not confirmed ($([ "$rc" -eq 2 ] && echo "mismatch: $GATES/deals_s$1.readout" || echo "no complete record in $2/deal_names.txt")); no lane_done (plan section 7)"
+    echo "FAULT ${RUN}_s$1: first-deal record (see $LOG)" >&2
+    exit 1
+  fi
 }
 
 drift() {                           # drift K MODEL TAG: monitoring only, never stops the lane
@@ -275,7 +290,7 @@ train() {                           # train K: one seed under the watcher
   done
   for t in $required; do
     while [ ! -e "$dir/ckpt/ppo_${t}_steps.json" ]; do
-      deal_readout "$k" "$dir" || true
+      deal_check "$k" "$dir" 0
       if [ -z "$TRAINER" ] || ! kill -0 "$TRAINER" 2>/dev/null; then break; fi
       nap 60
     done
@@ -290,7 +305,7 @@ train() {                           # train K: one seed under the watcher
     TRAINER=""
   fi
   [ -e "$dir/final.zip" ] || { say "$name: no final.zip after training"; exit 1; }
-  deal_readout "$k" "$dir" || say "deals s$k: deal_names.txt incomplete at the end (readout missing)"
+  deal_check "$k" "$dir" 1           # also on a rerun that finds final.zip: no lane_done without a matching record
   say "trained $name: $(tail -n 1 "$TLOG" 2>/dev/null)"
   check_rollouts "$k" "$dir"        # every milestone checkpoint and final.zip
   check "untrunk_s${k}_final" $PY scripts/shop02_checks.py untrunk "$base" "$dir/final.zip" || stop_seed "$name" "$dir" final
