@@ -391,12 +391,16 @@ def fake_certification(tmp_path, platform, head, models, ledger, passing=True) -
 
 def receipt(tmp_path, ledger, idents, **kw) -> tuple[bytes, str]:
     models = {1: "a", 2: "b", 3: "c"}
+    rp = tmp_path / "reprice.md"
+    if not rp.exists():
+        rp.write_text("paired identity timings; forecast 18.3 h")
     doc = {"schema": D.RECEIPT_SCHEMA, "platform": "linux", "hard_hours": 22.0, "forecast_hours": 18.3,
            "head": "h0", "models": {str(k): v for k, v in models.items()}, "list_sha256": D.list_pins(),
            "host_ledger": str(ledger.resolve()), "charged": [], "identity": [
                {"platform": p, "out": str(o.resolve()), "host_ledger": str(ledger.resolve()),
                 "manifest_sha256": hashlib.sha256((o / "manifest.json").read_bytes()).hexdigest()}
-               for p, o in idents.items()], **kw}
+               for p, o in idents.items()],
+           "reprice": {"file": str(rp), "sha256": hashlib.sha256(rp.read_bytes()).hexdigest()}, **kw}
     raw = json.dumps(doc).encode()
     return raw, hashlib.sha256(raw).hexdigest()
 
@@ -416,6 +420,11 @@ def test_the_receipt_binds_a_reopened_certification(tmp_path):
     assert D.receipt_failures(r23, s23, "linux", 22.0, 23.0, "h0", led, models)   # the review's 23 h receipt
     rc_, sc_ = receipt(tmp_path, led, {"linux": lin}, charged=["f" * 64])
     assert D.receipt_failures(rc_, sc_, *args)                                   # a charge not in the ledger
+    rn, sn = receipt(tmp_path, led, {"linux": lin}, reprice=None)
+    assert D.receipt_failures(rn, sn, *args)                                     # no reprice bound
+    (tmp_path / "reprice.md").write_text("changed")
+    assert D.receipt_failures(raw, sha, *args)                                   # the reprice changed under it
+    (tmp_path / "reprice.md").write_text("paired identity timings; forecast 18.3 h")
     (lin / "manifest.json").write_text((lin / "manifest.json").read_text().replace('"pass": true', '"pass": false'))
     assert D.receipt_failures(raw, sha, *args)                                   # the manifest changed under it
     assert D.receipt_failures(None, None, "linux", 22.0, None)

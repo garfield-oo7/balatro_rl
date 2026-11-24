@@ -32,7 +32,8 @@ game that finishes over the cut-off is not accepted (status "disk_cap").
 
 **Production receipt** (`make-receipt`; plan section 9, frozen after the identity reprice): platform, hard cap and
 revised forecast (finite, positive, at most the cap), the head, models, lists, the host ledger, the charged ledgers,
-and the identity certification output(s) by manifest sha256: Linux always, and the Mac too for Mac production.
+the reprice note (file and sha256: the paired timings and the forecast drawn from them), and the identity
+certification output(s) by manifest sha256: Linux always, and the Mac too for Mac production.
 Production reopens each manifest and requires a passing certification of the frozen 30 pairs at the same head, models
 and lists, accepted in the bound host ledger.
 
@@ -47,7 +48,7 @@ Usage:
   python scripts/round32_dispatch.py mac-script --name NAME --home DIR --python PY ... (the run arguments)
   python scripts/round32_dispatch.py prefix OUT                                 # writes OUT/prefix.json (plan 3.1)
   python scripts/round32_dispatch.py make-receipt --out FILE --platform P --hard-hours H --forecast-hours F
-      --identity-out OUT [OUT] [--host-ledger FILE] [--charged SHA ...] [--reprice FILE]
+      --identity-out OUT [OUT] --reprice FILE [--host-ledger FILE] [--charged SHA ...]
   python scripts/round32_dispatch.py charge --from OLD_LEDGER --host HOST [--root DIR] [--host-ledger FILE]
   python scripts/round32_dispatch.py settle --run-id ID [--host-ledger FILE]
 """
@@ -463,6 +464,10 @@ def receipt_failures(raw: bytes | None, sha: str | None, platform: str, hard: fl
     bad += [f"the cap receipt's {k} is {doc.get(k)!r}, not {v!r}" for k, v in want.items() if doc.get(k) != v]
     if head is None or bad:
         return bad
+    rp = doc.get("reprice") or {}
+    if not rp.get("file") or not Path(rp["file"]).exists() or \
+            hashlib.sha256(Path(rp["file"]).read_bytes()).hexdigest() != rp.get("sha256"):
+        bad.append("the cap receipt binds no reprice file, or the file is not the bytes it binds")
     lines = host_ledger_lines(host_ledger)
     charged = {x.get("source_sha256") for x in lines if x.get("event") == "charge"}
     bad += [f"the charged ledger {s} is not in {host_ledger}" for s in doc.get("charged") or [] if s not in charged]
@@ -478,7 +483,7 @@ def receipt_failures(raw: bytes | None, sha: str | None, platform: str, hard: fl
 
 
 def make_receipt(out: Path, platform: str, hard: float, forecast: float, identity_outs: list[Path],
-                 host_ledger: Path, charged: list[str], reprice: Path | None) -> str:
+                 host_ledger: Path, charged: list[str], reprice: Path) -> str:
     """Write the production receipt from checked identity outputs (each reopened and verified); returns its sha256."""
     h, dirty = r31d.head()
     models = model_pins()
@@ -496,8 +501,8 @@ def make_receipt(out: Path, platform: str, hard: float, forecast: float, identit
     doc = {"schema": RECEIPT_SCHEMA, "platform": platform, "hard_hours": hard, "forecast_hours": forecast, "head": h,
            "models": {str(k): v for k, v in models.items()}, "list_sha256": list_pins(),
            "host_ledger": str(Path(host_ledger).resolve()), "charged": list(charged), "identity": idents,
-           "reprice": None if reprice is None else {"file": str(reprice),
-                                                    "sha256": hashlib.sha256(Path(reprice).read_bytes()).hexdigest()}}
+           "reprice": {"file": str(Path(reprice).resolve()),
+                       "sha256": hashlib.sha256(Path(reprice).read_bytes()).hexdigest()}}
     raw = json.dumps(doc, indent=1, sort_keys=True).encode()
     Path(out).write_bytes(raw)
     return hashlib.sha256(raw).hexdigest()
@@ -834,7 +839,7 @@ def main(argv=None) -> int:
     rp.add_argument("--identity-out", type=Path, nargs="+", required=True)
     rp.add_argument("--host-ledger", type=Path, default=HOST_LEDGER)
     rp.add_argument("--charged", nargs="*", default=[])
-    rp.add_argument("--reprice", type=Path)
+    rp.add_argument("--reprice", type=Path, required=True)
     cp = sub.add_parser("charge")
     cp.add_argument("--from", dest="source", type=Path, required=True)
     cp.add_argument("--host", required=True)
