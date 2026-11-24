@@ -386,3 +386,114 @@ def test_the_record_route_refuses_a_changed_shard_or_a_wrong_receipt(tmp_path, m
         _record(monkeypatch, COPIES[:1], receipt, sha)
     assert not (tmp_path / "data").exists()
     assert hashlib.sha256(receipt.read_bytes()).hexdigest() == sha
+
+
+# ------------------------------------------------------------------------------------------------ one destination per sample
+@pytest.fixture(scope="module")
+def real_scan():
+    """The two fixture games on AO1SC (the AO1 parent scan), as run_job returns them."""
+    if not (ROOT / rsp.agent_row(AGENT)[0]).exists():
+        pytest.skip("model absent")
+    return rsp.run_job((AGENT, "AO1SC", len(SRC), SRC, asdict(rss.THRESHOLDS)))
+
+
+SCAN_KEYS = ("events", "hand_events", "blinds", "hands", "game_end", "af_changes", "af_sales", "ao_log", "s26_exits")
+
+
+def scan_job(real_scan: dict, agent: str, deals: list[int]) -> dict:
+    out = {**{k: v for k, v in real_scan.items() if k not in ("rows", *SCAN_KEYS)}, "agent": agent, "rows": [],
+           **{k: [] for k in SCAN_KEYS}}
+    for i, d in enumerate(deals):
+        src = SRC[i % len(SRC)]
+        out["rows"].append(dict(copy.deepcopy(next(x for x in real_scan["rows"] if x["seed"] == src)), seed=d))
+        for k in SCAN_KEYS:
+            out[k] += [dict(copy.deepcopy(e), seed=d) for e in real_scan.get(k, []) if e["seed"] == src]
+    return out
+
+
+def _record_from(tmp_path, monkeypatch, stage: str, results: list[dict], *extra, tag: str = "") -> None:
+    """The non-C1 record route (`--record --record-from`) on a `stage` result holding `results`, the admission and
+    the binding check stubbed as tests/test_shop26c_eval.py's record tests stub them (the copies here are stand-ins)."""
+    f = tmp_path / f"{stage}{tag}.json"
+    f.write_text(json.dumps({"thresholds": asdict(rss.THRESHOLDS), "results": results}))
+    agents = list(dict.fromkeys(r["agent"] for r in results))
+    arms = list(dict.fromkeys(r["arm"] for r in results))
+    monkeypatch.setattr(rsp, "stage_c_admission", lambda args: ({"stage": stage}, {a: [] for a in agents}))
+    monkeypatch.setattr(rsp, "stage_c_binding", lambda args, doc, lists, envs=None: {})
+    monkeypatch.setattr(rsp, "stage_c_verify", lambda data, bind, th, where: None)
+    _main(monkeypatch, ["--agents", *agents, "--arms", *arms, "--stage-c-manifest", "m", "--stage-c-manifest-sha256",
+                        "s", "--record", "--record-from", str(f), "--entry", "test", *extra])
+
+
+SCREEN = [925500, 925501]
+
+
+def _exports(data: Path, agent: str, arm: str) -> dict[str, list[int]]:
+    """Every exported copy of (agent, arm) under the data folder: {its folder: its deals}."""
+    return {str(p.relative_to(data)): sorted(int(x["seed"]) for x in _rows(p / "runs.csv"))
+            for p in sorted(data.rglob(f"{agent}+shop{arm}"))}
+
+
+def test_sol_r3_f6_a_screen_export_never_replaces_the_c1_export(tmp_path, monkeypatch, real):
+    """Sol code review r3 finding 6, its collision: the C1 copy's validated two-block export, then its sparse
+    probe-block screen through the non-C1 `--record-from`, without and with --overwrite. The screen went to the same
+    folder and summary key (refused, then replacing the C1 export). Each sample now has its own destination; the C1
+    export keeps both blocks and its summary row."""
+    import reevaluate
+    data = tmp_path / "data"
+    monkeypatch.setattr(reevaluate, "data_dir", lambda: data)
+    a = COPIES[0]
+    receipt, sha = _closed(tmp_path, monkeypatch, [doc(real, {c: B1 + B2 for c in COPIES})])
+    _record(monkeypatch, [a], receipt, sha)
+    for extra in (("--overwrite",), ()):
+        _record_from(tmp_path, monkeypatch, "probe", [job(real, a, SCREEN)], *extra)
+        ex = _exports(data, a, "AO1C")
+        assert sorted(ex.values()) == [SCREEN, B1 + B2], ex                    # two samples, two folders
+        c1 = next(k for k, v in ex.items() if v == B1 + B2)
+        summary = [x for x in _rows(data / Path(c1).parent.parent / "eval_summary.csv") if x["agent"] == f"{a}+shopAO1C"]
+        assert [int(x["n_seeds"]) for x in summary] == [10]                   # the C1 summary key keeps its row
+
+
+@pytest.mark.parametrize("first,second,arm", [("probe", "C2scan", "AO1SC"), ("C2O", "C2", "AO1C")])
+def test_sol_r3_f6_parent_scans_and_shared_c2_slots_keep_one_export_each(tmp_path, monkeypatch, real, real_scan,
+                                                                         first, second, arm):
+    """Sol code review r3 finding 6: the two AO1 parent scans of one parent, and a seed-slot copy shared by C2-O and the
+    conditional C2, export to separate destinations; neither replaces the other, with or without --overwrite."""
+    import reevaluate
+    data = tmp_path / "data"
+    monkeypatch.setattr(reevaluate, "data_dir", lambda: data)
+    agent = AGENT if arm == "AO1SC" else "shop26c2p1_s1+ov2"
+    deals = {"probe": [925500, 925501], "C2scan": [934000, 934001], "C2O": [939000, 974000],
+             "C2": [934005, 939000, 939001]}
+    make = (lambda ds: scan_job(real_scan, agent, ds)) if arm == "AO1SC" else (lambda ds: job(real, agent, ds))
+    _record_from(tmp_path, monkeypatch, first, [make(deals[first])])
+    for extra in ((), ("--overwrite",)):
+        _record_from(tmp_path, monkeypatch, second, [make(deals[second])], *extra, tag="2")
+        assert sorted(_exports(data, agent, arm).values()) == sorted([deals[first], deals[second]])
+
+
+@pytest.mark.parametrize("stage,arm", [("probe", "AO1C"), ("probe", "AO1SC"), ("C2scan", "AO1SC"), ("C2O", "AO1C"),
+                                       ("C2", "AO1C")])
+def test_sol_r3_f6_a_counted_sample_is_validated_before_any_export(tmp_path, monkeypatch, real, real_scan, stage, arm):
+    """Sol code review r3 finding 6: the non-C1 route skipped the per-game validity of a counted sample. A masked
+    action in one game now refuses the export, and nothing is written."""
+    import reevaluate
+    data = tmp_path / "data"
+    monkeypatch.setattr(reevaluate, "data_dir", lambda: data)
+    r = scan_job(real_scan, AGENT, [925500, 925501]) if arm == "AO1SC" else job(real, COPIES[0], [925500, 925501])
+    r["rows"][0]["masked_taken"] = 1
+    with pytest.raises(SystemExit, match="masked action"):
+        _record_from(tmp_path, monkeypatch, stage, [r])
+    assert not data.exists()
+
+
+def test_a_second_sample_into_one_destination_is_refused_even_with_overwrite(tmp_path, monkeypatch, real):
+    """Within one sample's destination, --overwrite rewrites the same deals only; a cell with other deals is refused."""
+    import reevaluate
+    data = tmp_path / "data"
+    monkeypatch.setattr(reevaluate, "data_dir", lambda: data)
+    _record_from(tmp_path, monkeypatch, "probe", [job(real, COPIES[0], SCREEN)])
+    _record_from(tmp_path, monkeypatch, "probe", [job(real, COPIES[0], SCREEN)], "--overwrite", tag="2")
+    with pytest.raises(SystemExit, match="other deals"):
+        _record_from(tmp_path, monkeypatch, "probe", [job(real, COPIES[0], [925502])], "--overwrite", tag="3")
+    assert list(_exports(data, COPIES[0], "AO1C").values()) == [SCREEN]
