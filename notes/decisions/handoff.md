@@ -1,4 +1,58 @@
-# Handoff (updated 23 Nov 2026 about 22:00 SGT, by the Round 30 close-out thread; Round 30 closed; Round 31 lever chosen)
+# Handoff (updated 24 Nov 2026 about 10:55 SGT, by the Round 31 LD thread; pilot done, verdict "adopt nothing"; close-out next)
+
+## Current: Round 31 (LD, the last-hand dig): verdict ADOPT NOTHING by the frozen rule; close-out (protocol step 7) next
+- **Pre-registration:** `rust_port/round31_plan.md` v3 FROZEN (sha256 9999c71a...) + `round31/amendment_A1.md`.
+  Campaign log `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (Round 31 rows 23-24 Nov).
+- **Build:** scripts `ld_rule.py`, `round31_check.py`, `round31_dispatch.py`, `round31_lists.py` and tests; code
+  review r5 PASS (`advisor/round31_code_review_sol_r{1..5}.md`), merged to round31 (c268e5012); run head `c236e8c12`
+  (plus a test-only fix to the Round 30 golden test; `round31/build_report.md` "Mac minimum tests").
+- **Stage F: all pass, closed** by a fresh Sol review (`advisor/round31_stageF_sol.md`, CLOSE). Report
+  `round31/facts/stageF.md` (F7 engine/power; F1/F2/F4 tests; F3(a-b) `facts/stageF_F3ab.md`, no exclusions; F6
+  shadow 467/467, F3(c) 334/334; F5 p99 0.109 s; F8 smoke 36/36, R = 5.56 h, receipt c9ed0b4f...).
+- **Stage P pilot (Mac, 05:48-10:15 SGT 24 Nov, 4.45 active h, no pauses): complete, stops 1-9 clear.** Report
+  `round31/facts/stageP.md`, data `facts/pilot_check.json`, go rule `facts/go_rule.py` / `go_rule.out`. 1,245 trigger
+  games, 3,377 LD discards, 9 saves, 26 blinds gained, 0 wins gained, 0 paired losses, Ante 8 Boss 0/152; deal-level
+  blinds mean 0.00867 (sd 0.117). Go rule: (a) H = 25.33 h > 16 at base and every sensitivity; (b) 0 net wins < 9.
+- **Verdict council r1** (fresh Sol + Opus, `advisor/round31_verdict_{sol,opus}_r1.md`): both AGREE. **Adopt
+  nothing.** Round 31 closes with its facts and pilot readouts. The offer collection goes to a separate shop-records
+  facts pass (both seats recommend it as the next experiment; Opus: scope it to the Ante 7-8 Boss scoring gap; drop
+  further LD variants). LHF2RR78AOa4 stays the baseline.
+- **Heartbeat:** deleted (scheduled-task:55128d66...). **Nothing running** on either machine. The Mac is free (shop26
+  Stage C thread told).
+
+### What the close-out thread does (protocol step 7)
+1. AGENTS.md "After every training run": data rows (export scripts; the CSVs are the only place numbers live), lab
+   notebook entry (next number after 70; plain language; the primer section that explains it), results page rebuild
+   and republish (URLs in README), README row; give Agam the published URLs.
+2. Failure analysis and next hypothesis: start from the council notes (U/need at the Ante 8 Boss median 0.23 vs 0.61
+   in saved games, per Opus; check it before using it). Propose the shop-records facts pass as the next experiment
+   with its hypothesis; it goes to its own Sol + Opus council.
+3. show-me-your-work trail audit and an independent fresh-Sol trail review with an "Attention" section.
+4. Storage step: `round31_dispatch.py merge` on the pilot out, then `scripts/ao_check.py` and
+   `scripts/finalize_panel.py` on the merged panel (plan section 4: treat the cells as one panel; never feed one cell
+   alone), and finalize the shadow and smoke outs too if the tools accept them. Pilot out about 245 MB, shadow 87 MB,
+   smoke 7 MB, all on the Mac only under `~/personal_projects/balatro_rl/jobs/round31/out/`. Write
+   `rust_port/round31/retention.md`; second-copy Mac-only files to Linux `~/balatro_backup/from_mac/round31/` (explicit
+   list, sha256); move kept files to `archive/round31/` on the Mac; `scripts/disk_report.py` into the close-out row.
+5. Removal request: a path list in `retention.md` (Mac `jobs/round31/{run,out,*.sh}`, Linux round31 worktrees no
+   longer needed); **remove nothing until Agam approves it.**
+6. Merge round31 into jackdaw-rust-upgrade and main (plain merge), pull the main checkout so the site serves the new
+   page; update this handoff; launch the next experiment's thread (Opus 5.5 high) per step 8.
+
+### Open owner decisions
+- None now. The close-out's removal list will need Agam's approval.
+
+### Machines and standing instructions
+- Mac when idle and on charge (pmset AC line + Mac-claim row; on battery ask Agam with a 5-minute timer, else Linux);
+  Linux for identity checks and fallback; deletions only with Agam's path-list approval; times in SGT; joker reorder
+  never drops; AO2 out of the baseline; Sol + Opus council decides moves; pstack poteto-mode for code; new threads
+  Opus 5.5 high; every sub-agent at high effort. Linux Python `~/.cache/jdvenvs/py-rust023/bin/python`; Mac
+  `~/personal_projects/balatro_rl/.venvs/py-rust023/bin/python`. On the Mac, three minimum tests fail for known,
+  pre-existing reasons (two Linux-only Round 30 fixtures; the Round 29 pin-archive test expects the Linux
+  `archive/round27/from_mac` layout).
+- The Mac's shop13c `manifest.json` files live in `archive/jru/shop19_work/aov/runs/...` (finals in shop20_work).
+
+# (earlier header) Handoff (updated 23 Nov 2026 about 22:00 SGT, by the Round 30 close-out thread; Round 30 closed; Round 31 lever chosen)
 
 ## Current: Round 31 (LD, the last-hand dig): lever chosen by the council; next is the facts plan (protocol step 2)
 - **Lever:** `rust_port/round31/lever_decision.md` (read first). When LH v2 or LHF's plain path faces its last hand
