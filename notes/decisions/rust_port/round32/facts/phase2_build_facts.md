@@ -376,9 +376,9 @@ artifact, so each of these needs an amendment or a recorded one-line ruling.
 **G5. The face-down rule** (6.3, `round32_plan.md:414-416`).
 - *Clause.* "The first legal play tuple in displayed position order, ordered first by tuple length".
 - *Readings.* Ascending length, which plays one card at position 0, or descending length.
-- *Why it matters.* Several late bosses turn cards face down (**inferred** from game knowledge, not read in the engine
-  this session): Amber Acorn, an Ante 8 showdown boss, turns the jokers face down, and The House, The Wheel, The Mark and
-  The Fish turn hand cards face down. Under the ascending reading, such hands are played one card at a time in both
+- *Why it matters.* Several late bosses turn cards face down, as read in the engine (section 11.3): Amber Acorn, an
+  Ante 8 showdown boss, turns the jokers face down, and The House, The Wheel, The Mark and The Fish turn hand cards face
+  down. Under the ascending reading, such hands are played one card at a time in both
   arms, which drives many Ante 8 Boss draws to a loss.
 - *The text favours ascending.* Freeze it and report the share of face-down decisions, since AUC validation is where it
   shows.
@@ -404,8 +404,8 @@ artifact, so each of these needs an amendment or a recorded one-line ruling.
   shop states. A ruling avoids building two unused shapes.
 
 **G9. Free-reroll states** (6.1). `reroll_cost_increase` is not derivable from the public part while a free reroll is
-available. That covers 408 records in 81 games. The source of those free rerolls was not read (**inferred**: jokers or
-tags, since no voucher is ever held).
+available. That covers 408 records in 81 games. Section 11.4 narrows it to 6 records (Chaos the Clown is the source,
+`jd:flow.rs:99`).
 - *Readings.* Derive the increase from the visit's recorded reroll count (records, not public), or mark the state
   unscorable.
 - *The text favours* unscorable ("private history"). That moves status mass, so a ruling is needed.
@@ -493,8 +493,7 @@ a Credit Card holder go into debt (`spendable_dollars` subtracts `bankrupt_at`, 
 `bankrupt_at` differs from the default in 162 games. Attributing that to Credit Card is **inferred**. The text is
 explicit (4.2), so use it. The choice can change a later buy for those games, so the map should record it.
 
-**Unexplained: tags held in 3 games** (86 records). `phase0_data.md` D1 says the arm never skips a blind, and skips
-are where tags come from. The source was not traced.
+**Tags held in 3 games** (86 records): explained in section 11.1 (Diet Cola sales).
 
 ## Probes (`notes/decisions/rust_port/round32/facts/phase2/`)
 
@@ -548,3 +547,87 @@ Two inline one-off checks were not saved as scripts: the key walk of `phase1_res
 - `round32/results/phase1_result_v2.json.gz`: schema; late-window `games` and `prefix` for the 8 roster rules.
 - Saved smoke `saved_smokes/round32_fixc_smoke/walk13/on/capture/` (980607 copy 1).
 - Round 24 exit sidecars `archive/round24/replay_c2/exits/` (first 15 files).
+
+## 11. Follow-ups (before A3)
+
+Added 25 Nov 2026 at the coordinator's request, under the same rules. New probes are `tags_probe.py`,
+`reroll_increase_probe.py` and `continuation_probe.py` in `facts/phase2/`, with their `.out` files.
+
+**11.1 Tags in 3 games: a Diet Cola sale, not a skip.**
+- *Sources.* The engine creates a tag in three places:
+  - a blind skip, which also adds 1 to `game.skips` (`jd:select.rs:80-89`);
+  - selling Diet Cola, which queues a Double Tag (`jd:joker/batch_e.rs:114-120`);
+  - the Anaglyph Deck after a boss (`jd:tags.rs:325-332`), which is not in play on Red Deck.
+- *The three games.* 980272 copy 1, 980387 copy 1 and 980425 copy 3 hold only `tag_double`. Each has `game.skips` 0 in
+  every record and exactly one Diet Cola sale in its event stream (`tags_probe.out`).
+- *M8's premise holds.* Hidden `game.round` equals the next-blind ordinal (1-24) minus 1 in all 104,004 Phase 1
+  records, these three games included. The next-blind ordinal comes from the public `round_resets.ante` and
+  `round_resets.blind_states` (`round32_capture.next_blind_of`, `:413-423`). No other public field is needed.
+- *Held Double Tag.* It is public (`tags`). Under P32 no tag is ever gained, so it never fires.
+
+**11.2 One continuation on a public-only rebuild: every step is legal, and no derived field bit.**
+- *Setup* (`continuation_probe.py`). The disclosed smoke game, copy 1 of 980607, fix C capture. The kind c shop exit
+  of each of Antes 4-8 (5 states) is rebuilt from its public part only, over a fresh Red Deck run, with the derivations
+  in the script's docstring:
+  - `hand_size`, `round_resets.hands` and `discards`, `bankrupt_at`, `interest_amount` and `probabilities_normal`
+    follow `add_to_deck` (`jd:cards.rs:94-135`);
+  - `joker_slots` and `consumable_slots` are the base plus Negative cards (`jd:cards.rs:136-144`);
+  - `round`, `first_shop_buffoon`, `hands_played`, `current_round.voucher`, `reroll_cost_increase` and
+    `sets.used_jokers` as in M8 and section 1.
+- *Comparison.* The same chain ran on the hidden-reassembled state of each record. Both got the same fresh RNG and
+  the same deck order, so any difference comes from hidden fields.
+- *Derived equals hidden* in all 5 states for these fields: `round`, `first_shop_buffoon`, `hands_played`,
+  `hand_size`, `joker_slots`, `consumable_slots`, `bankrupt_at`, `interest_amount`, `probabilities_normal`,
+  `round_resets.{hands, discards, blind_ante, reroll_cost}`, `current_round.{voucher, reroll_cost_increase}`,
+  `sets.used_jokers`.
+- *Not derived and left at the fresh default:* `game.unused_discards`, `game.last_hand_played`,
+  `current_round.hands_played`, and in 4 of 5 states `current_round.most_played_poker_hand`.
+- *Chain.* NextRound, SelectBlind, the blind under `round24_clear.policy_step` (1-2 plays, cleared every time),
+  CashOut, one S32-like shop, NextRound, then SelectBlind legal. Every step was legal in all 10 runs. At Ante 4 the
+  board had a free slot and S32 bought a joker.
+- *No difference.* The rebuilt and hidden runs gave the same phase, dollars, round, dealt hand size, hands and
+  discards left, joker count, shelf (boosters, voucher, jokers), blind and `first_shop_buffoon` after every step
+  (`continuation_probe.out`, `continuation_probe_antes.out`). So no forced Buffoon pack, no wrong hand count and no
+  wrong voucher appeared.
+- *Why the non-derived fields did not bite, from the source.* `unused_discards` feeds only the Garbage Tag
+  (`jd:tags.rs:155`, `jd:round.rs:42`). `last_hand_played` feeds only a Blue Seal's Planet at round end
+  (`jd:event.rs:313`), and a hand is always played before that.
+- *Limits.*
+  - One game. No Ectoplasm, Fortune Teller or Satellite was on the board.
+  - The next shop was in the same ante, so a new ante's voucher draw was not exercised.
+  - Only the fields above were compared, not whole states.
+
+**11.3 Face-down sources, read in the engine (replaces G5's inferred list).**
+- *Jokers.* Amber Acorn flips every joker face down when the blind is set, if the board is not empty
+  (`jd:blind.rs:135-140`). Defeating the blind flips them back (`jd:blind.rs:543-549`). Amber Acorn is a showdown
+  boss, so it can appear only at Ante 8 (`jd:select.rs:172-176`).
+- *Hand cards.* `stay_flipped` decides it for each card drawn to the hand (`jd:blind.rs:439-468`; called at
+  `jd:flow.rs:223` and `:303-316`), and only while the boss is active, not disabled (`jd:blind.rs:67-72`):
+  - The Wheel: each card with probability `probabilities_normal / 7`;
+  - The House: every card drawn before the first hand or discard;
+  - The Mark: face cards, with Pareidolia counting every card;
+  - The Fish: cards drawn after the first hand (`blind.prepped`);
+  - the `flipped_cards` challenge modifier, which Red Deck does not set.
+- *Deck and discard* are face down by area (`jd:area.rs:250-253`). That is not a public-view issue: the plan's pool is
+  an unordered multiset.
+- *Other.* The only other `Facing::Back` writer outside snapshot import is card creation into the deck
+  (`jd:run.rs:858-864`). No joker or consumable flips cards.
+- *Consequence for R.* `pv.gate_j` (a face-down joker) can trigger only under Amber Acorn, and
+  only during the blind, never in a shop.
+
+**11.4 G9: the reroll-cost increase is zero at shop entry.**
+- *Engine.*
+  - `new_round_body` sets `reroll_cost_increase = 0` at every blind start (`jd:flow.rs:86-100`).
+  - The only increment is in `calculate_reroll_cost` with `skip_increment` false (`jd:cards.rs:402-421`).
+  - The only caller passing false is a reroll that used no free reroll (`reroll_body`, `jd:shop.rs:208-212`).
+  - Nothing rerolls between blind start and shop entry, so the increase is 0 when a shop visit starts.
+- *How it can be positive while a free reroll shows.* Free rerolls are spent before paid ones (`jd:shop.rs:210-211`).
+  So `free_rerolls > 0` with a positive increase needs a Chaos the Clown gained after a paid reroll in the same visit
+  (`jd:cards.rs:116-119`).
+- *Counts* (`reroll_increase_probe.out`, all 104,004 records):
+  - Without a free reroll, `increase = reroll_cost - base` holds in 103,596 of 103,596 records.
+  - With a free reroll, the increase is 0 in 402 records: 244 at visit entry (68 games) and 158 mid-visit (77 games).
+  - It is positive in 6 records (6 games), all mid-visit.
+  - No visit-entry record has a positive increase.
+- *Revised G9.* The rule "0 while a free reroll shows" is exact except in those 6 mid-visit records. They are
+  derivable only from the visit's recorded paid-reroll count (records, not public), or must be marked unscorable.

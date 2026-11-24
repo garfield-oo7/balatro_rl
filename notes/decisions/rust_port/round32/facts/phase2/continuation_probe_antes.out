@@ -1,0 +1,28 @@
+== ante 4
+state: ante 4 kind c next cell A4_Small jokers 4
+derived == hidden: {'game/round': True, 'game/first_shop_buffoon': True, 'game/hands_played': True, 'game/unused_discards': False, 'game/last_hand_played': False, 'game/hand_size': True, 'game/joker_slots': True, 'game/consumable_slots': True, 'game/bankrupt_at': True, 'game/interest_amount': True, 'game/probabilities_normal': True, 'round_resets/hands': True, 'round_resets/discards': True, 'round_resets/blind_ante': True, 'round_resets/reroll_cost': True, 'current_round/voucher': True, 'current_round/reroll_cost_increase': True, 'current_round/hands_played': False, 'current_round/most_played_poker_hand': True, 'sets/used_jokers': True}
+rebuilt steps legal: True steps 7 | hidden steps legal: True steps 7
+last rebuilt step: SelectBlind legal True | last hidden step: SelectBlind legal True
+== ante 5
+state: ante 5 kind c next cell A5_Small jokers 5
+derived == hidden: {'game/round': True, 'game/first_shop_buffoon': True, 'game/hands_played': True, 'game/unused_discards': False, 'game/last_hand_played': False, 'game/hand_size': True, 'game/joker_slots': True, 'game/consumable_slots': True, 'game/bankrupt_at': True, 'game/interest_amount': True, 'game/probabilities_normal': True, 'round_resets/hands': True, 'round_resets/discards': True, 'round_resets/blind_ante': True, 'round_resets/reroll_cost': True, 'current_round/voucher': True, 'current_round/reroll_cost_increase': True, 'current_round/hands_played': False, 'current_round/most_played_poker_hand': False, 'sets/used_jokers': True}
+rebuilt steps legal: True steps 6 | hidden steps legal: True steps 6
+last rebuilt step: SelectBlind legal True | last hidden step: SelectBlind legal True
+== ante 7
+state: ante 7 kind c next cell A7_Small jokers 5
+derived == hidden: {'game/round': True, 'game/first_shop_buffoon': True, 'game/hands_played': True, 'game/unused_discards': False, 'game/last_hand_played': False, 'game/hand_size': True, 'game/joker_slots': True, 'game/consumable_slots': True, 'game/bankrupt_at': True, 'game/interest_amount': True, 'game/probabilities_normal': True, 'round_resets/hands': True, 'round_resets/discards': True, 'round_resets/blind_ante': True, 'round_resets/reroll_cost': True, 'current_round/voucher': True, 'current_round/reroll_cost_increase': True, 'current_round/hands_played': False, 'current_round/most_played_poker_hand': False, 'sets/used_jokers': True}
+rebuilt steps legal: True steps 7 | hidden steps legal: True steps 7
+last rebuilt step: SelectBlind legal True | last hidden step: SelectBlind legal True
+== ante 8
+state: ante 8 kind c next cell A8_Small jokers 5
+derived == hidden: {'game/round': True, 'game/first_shop_buffoon': True, 'game/hands_played': True, 'game/unused_discards': False, 'game/last_hand_played': False, 'game/hand_size': True, 'game/joker_slots': True, 'game/consumable_slots': True, 'game/bankrupt_at': True, 'game/interest_amount': True, 'game/probabilities_normal': True, 'round_resets/hands': True, 'round_resets/discards': True, 'round_resets/blind_ante': True, 'round_resets/reroll_cost': True, 'current_round/voucher': True, 'current_round/reroll_cost_increase': True, 'current_round/hands_played': False, 'current_round/most_played_poker_hand': False, 'sets/used_jokers': True}
+rebuilt steps legal: True steps 7 | hidden steps legal: True steps 7
+last rebuilt step: SelectBlind legal True | last hidden step: SelectBlind legal True
+== ante 4
+rebuilt step labels: ['NextRound', 'SelectBlind', 'play0', 'CashOut', 'BuyCard0', 'NextRound2', 'SelectBlind legal']
+== ante 6
+rebuilt step labels: ['NextRound', 'SelectBlind', 'play0', 'CashOut', 'NextRound2', 'SelectBlind legal']
+== ante 7
+rebuilt step labels: ['NextRound', 'SelectBlind', 'play0', 'play1', 'CashOut', 'NextRound2', 'SelectBlind legal']
+== ante 8
+rebuilt step labels: ['NextRound', 'SelectBlind', 'play0', 'play1', 'CashOut', 'NextRound2', 'SelectBlind legal']

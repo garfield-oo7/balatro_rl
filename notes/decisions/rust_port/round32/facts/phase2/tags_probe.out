@@ -1,0 +1,5 @@
+shop13c_s1+ov2_980272 tags ['tag_double'] game.skips values [0] events: {'diet_cola_sale_event': 1} round == ordinal: 78 of 78
+shop13c_s1+ov2_980387 tags ['tag_double'] game.skips values [0] events: {'diet_cola_sale_event': 1} round == ordinal: 59 of 59
+shop13c_s3+ov2_980425 tags ['tag_double'] game.skips values [0] events: {'diet_cola_sale_event': 1} round == ordinal: 87 of 87
+all records: round == next-blind ordinal - 1: 104004 of 104004
+round minus next-blind ordinal (1-24), all records: {'round_minus_ordinal=-1': 104004}
