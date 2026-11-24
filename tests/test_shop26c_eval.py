@@ -445,8 +445,12 @@ def test_check_manifest_accepts_and_refuses(tmp_path, mf):
     assert sc.check_manifest(c1, [AGENT], ["AO1C"], models) == {AGENT: [971000, 973999]}
     probe = dict(doc, stage="probe", cells=[[AGENT, "AO1C"], [AGENT, "AO1SC"]], deals={AGENT: [925500, 926999]})
     assert sc.check_manifest(probe, [AGENT], ["AO1C", "AO1SC"], models)
-    with pytest.raises(SystemExit, match="outside stage C2"):                # prereg 5.4 C2 lists: see W3 report
-        sc.check_manifest(dict(doc, stage="C2", deals={AGENT: [934000]}), [AGENT], ["AO1C"], models)
+    c2 = dict(doc, stage="C2", deals={AGENT: [934000, 938999, 939999]})   # prereg 5.4: parent lists + ordinary block
+    assert sc.check_manifest(c2, [AGENT], ["AO1C"], models) == {AGENT: [934000, 938999, 939999]}
+    with pytest.raises(SystemExit, match="outside stage C2O"):               # C2-O plays the ordinary blocks only
+        sc.check_manifest(dict(doc, stage="C2O", deals={AGENT: [934000]}), [AGENT], ["AO1C"], models)
+    with pytest.raises(SystemExit, match="outside stage C2"):
+        sc.check_manifest(dict(doc, stage="C2", deals={AGENT: [974000]}), [AGENT], ["AO1C"], models)
 
 
 def _main(monkeypatch, argv):

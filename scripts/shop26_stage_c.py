@@ -368,7 +368,8 @@ STAGE_BLOCKS: dict[str, dict[str, tuple[tuple[int, int], ...]]] = {
     "C1": {"AO1C": ((971000, 971999), (973000, 973999))},
     "probe": {"AO1SC": ((925500, 926999),), "AO1C": ((925500, 926999),)},
     "C2scan": {"AO1SC": ((934000, 938999),)},
-    "C2": {"AO1C": ((939000, 939999), (974000, 974999))},
+    "C2O": {"AO1C": ((939000, 939999), (974000, 974999))},     # prereg 5.4 C2-O: the two ordinary blocks
+    "C2": {"AO1C": ((934000, 938999), (939000, 939999))},      # prereg 5.4 conditional C2: parent lists + ordinary block
     "fixture": {"AO1C": (FIXTURE,), "AO1SC": (FIXTURE,)},
 }
 MANIFEST_KEYS = ("tool", "stage", "cells", "deals", "models", "code")
