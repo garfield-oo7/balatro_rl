@@ -1340,3 +1340,243 @@ def test_changed_fixture_pin_after_gate_precheck_invalidates_pass(tmp_path, stub
     f = staged_game(out, job)
     fails = check_one(out, job, f)
     assert fails, "item 4: a list changed between the gate's pin pre-check and the fixture read still passes the gate"
+
+
+# ------------------------------------------------------------------------------------------------ r3: bounds (item 6)
+# The launcher tests run the real launcher (a transient systemd user unit on Linux; the generated Mac script, on Linux
+# with `caffeinate` and `pmset` shims or on the Mac itself) around a stand-in dispatcher: a script given as `--python`
+# that starts one worker child and then stalls or dies. No game is played. Enforcement is therefore tested at the
+# launcher, outside the dispatcher process: a dispatcher that does not respond cannot be relied on to stop its workers.
+CAP_HOURS = 0.002                                     # a 7.2 s active-time cap
+SLACK = 8.0                                           # seconds allowed past the cap for the enforcement to act
+
+STANDIN = """#!/bin/bash
+# Stands in for the dispatcher the launcher starts: one worker child, then {how}.
+out=""; while [ $# -gt 0 ]; do [ "$1" = "--out" ] && out="$2"; shift; done
+sleep 600 &
+echo $! > "$out.worker_pid"
+{tail}
+"""
+STALL = "sleep 600"
+DIE = "kill -9 $$"
+WRITE = "head -c {n} /dev/zero; mkdir -p \"$out\"; head -c {n} /dev/zero > \"$out/big.bin\"; sleep 600"
+
+
+def standin(tmp_path: Path, how: str, tail: str) -> Path:
+    f = tmp_path / f"standin_{how}"
+    f.write_text(STANDIN.format(how=how, tail=tail))
+    f.chmod(0o755)
+    return f
+
+
+def _pid(out: Path, wait: float = 10.0) -> int:
+    import time as _t
+    f = Path(f"{out}.worker_pid")
+    t0 = _t.monotonic()
+    while not (f.exists() and f.read_text().strip()) and _t.monotonic() - t0 < wait:
+        _t.sleep(0.1)
+    if not f.exists():
+        pytest.fail("the launcher never started the stand-in dispatcher")
+    return int(f.read_text().strip())
+
+
+def _running(pid: int) -> bool:
+    """The worker still runs: it exists and is not stopped (frozen) or a zombie."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:
+        st = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+    except OSError:
+        import subprocess
+        st = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[:1]
+    return st not in ("T", "t", "Z", "X", "")
+
+
+def _kill(pid: int | None, group: bool = False) -> None:
+    """Kill a test process (with `group`, its whole session's process group: the launcher and its stand-in)."""
+    import signal
+    if pid:
+        try:
+            (os.killpg if group else os.kill)(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+import os  # noqa: E402
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the Linux launcher is a systemd user unit")
+def test_stalled_dispatcher_cannot_keep_workers_past_hard_cap(tmp_path):
+    """Code review r3 item 6 (B5). The Linux launcher stops (or freezes) every worker of the run at the frozen
+    active-time cap, independently of the dispatcher: with a dispatcher that stalls after starting its worker, the
+    worker no longer runs a few seconds after a 7.2 s cap (at add9def31 the unit kills only at the cap plus
+    STOP_GRACE, 900 s later). Cleanup time after the workers stop is the launcher's to allow."""
+    import subprocess
+    import time as _t
+    import uuid as _u
+    out, led = tmp_path / "out", tmp_path / "h.jsonl"
+    unit = f"r32test-{_u.uuid4().hex[:10]}"
+    py = standin(tmp_path, "a stall", STALL)
+    pid = None
+    t0 = _t.monotonic()
+    try:
+        assert D.main(["launch-linux", "identity", "--out", str(out), "--platform", "linux", "--workers", "1",
+                       "--hard-hours", str(CAP_HOURS), "--host-ledger", str(led), "--unit", unit,
+                       "--python", str(py)]) == 0
+        pid = _pid(out)
+        while _running(pid) and _t.monotonic() - t0 < CAP_HOURS * 3600 + SLACK:
+            _t.sleep(0.5)
+        alive = _running(pid)
+        assert not alive, "item 6: a stalled dispatcher keeps its worker running past the frozen active-time cap"
+    finally:
+        subprocess.run(["systemctl", "--user", "stop", f"{unit}.service"], capture_output=True)
+        _kill(pid)
+
+
+def _mac_run(tmp_path: Path, how: str, tail: str, sim: bool, extra: list[str] | None = None):
+    """Write the Mac launcher with `mac-script` and start it as the Mac would (detached bash). On Linux, `caffeinate`
+    runs its command and `pmset` reports AC power (shims on PATH). Returns (process, OUT)."""
+    import subprocess
+    out = tmp_path / "out"
+    script = tmp_path / "launch.sh"
+    py = standin(tmp_path, how, tail)
+    assert D.main(["mac-script", "identity", "--out", str(out), "--platform", "mac", "--workers", "1",
+                   "--hard-hours", str(CAP_HOURS), "--host-ledger", str(tmp_path / "h.jsonl"), "--home", str(ROOT),
+                   "--python", str(py), "--script", str(script), *(extra or [])]) == 0
+    env = dict(os.environ)
+    if sim:
+        shims = tmp_path / "shims"
+        shims.mkdir()
+        (shims / "caffeinate").write_text("#!/bin/bash\nwhile [ \"${1#-}\" != \"$1\" ]; do shift; done\nexec \"$@\"\n")
+        (shims / "pmset").write_text("#!/bin/bash\necho \"Now drawing from 'AC Power'\"\n")
+        for f in shims.iterdir():
+            f.chmod(0o755)
+        env["PATH"] = f"{shims}:{env['PATH']}"
+    p = subprocess.Popen(["bash", str(script)], env=env, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return p, out
+
+
+MAC_ROUTES = [pytest.param(True, id="linux_sim"), pytest.param(False, id="mac", marks=pytest.mark.mac_only)]
+
+
+@pytest.mark.parametrize("sim", MAC_ROUTES)
+def test_mac_dead_dispatcher_cannot_leave_surviving_worker(tmp_path, sim):
+    """Code review r3, fix C point 5 (Mac production route). The Mac launcher verifies that the run's worker group
+    dies with its dispatcher: a dispatcher killed outright (SIGKILL, no cleanup of its own) leaves no worker running
+    once the launcher has finished."""
+    import time as _t
+    pid = None
+    p, out = _mac_run(tmp_path, "an abrupt death", DIE, sim)
+    try:
+        pid = _pid(out)
+        p.wait(timeout=30)
+        t0 = _t.monotonic()
+        while _running(pid) and _t.monotonic() - t0 < 5:
+            _t.sleep(0.2)
+        alive = _running(pid)
+        assert not alive, "fix C point 5: a dead Mac dispatcher leaves its worker running"
+    finally:
+        _kill(pid)
+        _kill(p.pid, group=True)
+
+
+@pytest.mark.parametrize("sim", MAC_ROUTES)
+def test_mac_launcher_enforces_the_active_time_cap(tmp_path, sim):
+    """Code review r3, fix C point 5. The Mac launcher enforces the frozen active-time cap itself: with a dispatcher
+    that stalls after starting its worker, the worker no longer runs a few seconds after a 7.2 s cap (wall time is a
+    conservative bound on active time)."""
+    import time as _t
+    pid = None
+    p, out = _mac_run(tmp_path, "a stall", STALL, sim)
+    t0 = _t.monotonic()
+    try:
+        pid = _pid(out)
+        while _running(pid) and _t.monotonic() - t0 < CAP_HOURS * 3600 + SLACK:
+            _t.sleep(0.5)
+        alive = _running(pid)
+        assert not alive, "fix C point 5: the Mac launcher lets a stalled run's worker run past the active-time cap"
+    finally:
+        _kill(pid)
+        _kill(p.pid, group=True)
+
+
+@pytest.mark.parametrize("sim", MAC_ROUTES)
+def test_mac_launcher_bounds_its_output_writes(tmp_path, sim, monkeypatch):
+    """Code review r3, fix C point 5 and item 6: the Mac launcher bounds the run's writes as the Linux unit's
+    LimitFSIZE does: the launcher log and each file the dispatcher writes stop at LOG_LIMIT (here lowered to 100 kB),
+    so the cut-off's reserve holds on the Mac too."""
+    import time as _t
+    monkeypatch.setattr(D, "LOG_LIMIT", 100_000)
+    pid = None
+    p, out = _mac_run(tmp_path, "writes past the limit", WRITE.format(n=300_000), sim)
+    try:
+        pid = _pid(out)
+        t0 = _t.monotonic()
+        big = out / "big.bin"
+        while _t.monotonic() - t0 < 5 and not (big.exists() and big.stat().st_size >= 300_000):
+            _t.sleep(0.2)
+        log = Path(f"{out}.log")
+        sizes_ok = (not log.exists() or log.stat().st_size <= 100_000) and \
+            (not big.exists() or big.stat().st_size <= 100_000)
+        assert sizes_ok, "fix C point 5: the Mac launcher lets one output file grow past LOG_LIMIT"
+    finally:
+        _kill(pid)
+        _kill(p.pid, group=True)
+
+
+def test_aggregate_output_growth_cannot_cross_cap_between_checks(tmp_path, stub_checks, monkeypatch):
+    """Code review r3 item 6 (B5). The 1 GB cap is cumulative over every output of the host. With a lowered test cap,
+    two workers each writing their full allowance (FILES_PER_GAME files of FILE_LIMIT bytes) per game, the dispatcher's
+    own coverage receipts (near LOG_LIMIT each), its ledger, power log and manifest, an earlier attempt's output, and
+    the launcher log growing to LOG_LIMIT after the last sample, the total never passes the cap, whatever the cap's
+    value across a sweep (at add9def31 the cut-off reserves only the workers and one launcher file)."""
+    FL, FPG, LL, W = 1000, 8, 4000, 2
+    over = []
+    for cap in range(50_000, 150_001, 2_500):
+        base = tmp_path / f"cap{cap}"
+        led = base / "h.jsonl"
+        monkeypatch.setattr(D, "HOST_LEDGER", led)
+        if not MODELS:
+            monkeypatch.setattr(D, "model_pins", lambda: MODELS3)
+        for k, v in dict(FILE_LIMIT=FL, FILES_PER_GAME=FPG, DISK_MARGIN=FL * FPG, LOG_LIMIT=LL, DISK_CAP=cap,
+                         DISK_EVERY=10**9).items():
+            monkeypatch.setattr(D, k, v)
+        monkeypatch.setattr(C, "coverage_failures", lambda key, g, c, anchors=None: {
+            f: (["x" * 3400] if f == "masks" else []) for f in C.COVERAGE_FIELDS})
+        out = (base / "out").resolve()
+        prior = (base / "earlier").resolve()                            # an earlier attempt's output, with a retry
+        (prior / "staged" / "a1").mkdir(parents=True)
+        (prior / "staged" / "a1" / "line.jsonl").write_bytes(b"r" * FL)
+        D.append_ledger(led, {"event": "start", "run_id": "r0", "host": HERE, "mode": "identity",
+                              "out": D.portable(prior), "t": 0.0})
+        D.append_ledger(led, {"event": "stop", "run_id": "r0", "host": HERE, "mode": "identity",
+                              "out": D.portable(prior), "active_seconds": 1.0, "closed": "interrupted"})
+        sim = Sim({j.deal: 5 for j in D.jobs_for("identity")[0][1]})
+        files = {}
+
+        def factory(sim=sim, out=out, files=files):
+            orig_poll = sim.poll
+
+            def start(w, job):
+                f = staged_game(out, job)
+                for i in range(FPG - 1):
+                    (f.parent / f"pad{i}").write_bytes(b"p" * FL)
+                files[w] = f
+                Sim.start(sim, w, job)
+
+            def poll():
+                return [(w, D.Result(True, str(files[w]), r.t0, r.t1, r.seconds, t_commit=r.t_commit))
+                        for w, r in orig_poll()]
+            sim.start, sim.poll, sim.close = start, poll, lambda: None
+            return sim
+        D.run("identity", out, "linux", W, 22.0, None, None, None, led, None, skip_host_checks=True,
+              runner_factory=factory, clock=sim.clock, sleep=sim.sleep, power=sim.power,
+              dispatcher_kw={"call": sim.call, "tick": 1.0, "power_every": 1.0})
+        Path(f"{out}.log").write_bytes(b"l" * LL)                       # the launcher log, after the last sample
+        total = sum(D.dir_bytes(p) for p in D.host_outputs(led, HERE) | {out} if p.exists())
+        if total > cap:
+            over.append(cap)
+    assert not over, f"item 6: the host's outputs pass a lowered cap at {len(over)} of 41 cap values"
