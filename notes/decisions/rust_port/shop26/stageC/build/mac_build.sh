@@ -54,9 +54,11 @@ log "base module $(shasum -a 256 "$M"/pyroot_base/balatro_native/_native*.so)"
 # 4. parents into the job copy (explicit copy, pinned sha256)
 for k in 1 2 3; do
   d=runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s$k; mkdir -p "$d"
-  [ -e "$d/final.zip" ] || cp "$A/shop20_work/run/$d/final.zip" "$A/shop20_work/run/$d/manifest.json" "$d/"
+  [ -e "$d/final.zip" ] || cp "$A/shop19_work/aov/$d/final.zip" "$A/shop19_work/aov/$d/manifest.json" "$d/"
 done
 shasum -a 256 runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s*/final.zip | tee -a "$S"
+shasum -a 256 runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s*/final.zip | awk '{print $1}' | tr '\n' ' ' | grep -q \
+  "^164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20 e0a25f7e0112" || { log "FAIL parent sha256"; exit 1; }
 
 # 5. T6 golden: base vs Stage C module, same checkout and driver
 G=notes/decisions/rust_port/shop26/stageC/build/golden_w1.py
