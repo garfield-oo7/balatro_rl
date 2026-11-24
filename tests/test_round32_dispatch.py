@@ -367,10 +367,11 @@ def test_an_empty_or_partial_identity_report_never_certifies(tmp_path, stub_chec
         f = staged_game(out, job)
         check_one(out, job, f)
         finish(out, job, f, [])
-    smoke = D.identity_report(out, False, [1])
+    assert D.identity_report(out, False, [1])["pass"] is False                # no manifest yet: incomplete
+    smoke = D.identity_report(out, False, [1], "complete")
     assert smoke["pass"] is True and smoke["certification"] is False and smoke["pairs"] == 1
     assert smoke["coverage"]["masks"] == {"pass": 1, "fail": []}
-    assert D.identity_report(out, True)["pass"] is False                       # 1 of the 30 frozen pairs
+    assert D.identity_report(out, True, None, "complete")["pass"] is False     # 1 of the 30 frozen pairs
 
 
 # ------------------------------------------------------------------------------------------------ the receipt
@@ -552,6 +553,7 @@ def test_run_charges_the_host_ledger_and_skips_accepted_games_on_resume(tmp_path
     man = json.loads((out / "manifest.json").read_text())
     assert rc_ == 0 and man["complete"] and man["n_records"] == 2 and man["walk"] == [1]
     assert man["identity"]["pass"] and not man["identity"]["certification"]
+    assert man["identity"]["run_status"] == "complete" == C.run_status(out)["status"]
     assert [x["event"] for x in D.host_ledger_lines(led)] == ["start", "stop"] and D.unaccounted(led, "linux:" +
                                                                                                  __import__("socket").gethostname()) == []
     assert set(C.accepted_games(out, "on")) == {key} and (out / "on" / "coverage").is_dir()

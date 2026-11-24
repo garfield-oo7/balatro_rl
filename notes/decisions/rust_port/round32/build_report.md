@@ -191,8 +191,10 @@ should confirm or reject each.
 6. **Recurrence** has no number in the plan; built as a game with at least two qualifying points (certain: two certain
    points; possible: certain plus possible points at least two).
 7. **K12** is evaluated at kind (a) rows only (the network's resolved action), not at RR78's helper steps.
-8. **Kind (c) rows** record `wrapper_mask` and `net_mask` as null: the post-scripted exit has no network mask read.
-   `interest_next_cashout` is recorded as "unavailable", because no read gives it without simulating.
+8. **Kind (c) rows** (amended in Fix A, review point 8): the network mask is not applicable at the post-scripted
+   exit, so `net_mask` is null and `masks.network` is "not_applicable"; the engine base mask and the wrapper mask are
+   read and kept (`masks.base`, `masks.wrapper`). `interest_next_cashout` is filled retrospectively at every point kind
+   from the next recorded CashOut, and is "unavailable" only for a game that ends before one.
 9. **The archive reference** for checker (a) is the world game read from the checkpoint file that `sample.tsv` binds,
    checked against the bound sha256, rather than a fresh `round30_check.world()` call. The rules' conversion table does
    use `world()`.
@@ -264,12 +266,140 @@ refuses an invalid run and re-verifies each game's line, capture parts and cover
 `capture_dir` to `round32_rules.load_game`.
 
 **Mask fields on decision rows** (added; the old keys stay with their old meaning for the rule module):
-- `masks`: `{"base": bits, "wrapper": bits, "network": bits | "not_applicable"}`. `base` is the engine base mask read
-  at that state (`CompatGymEnv.action_masks`, the table prefix: every table entry is engine-legal), `wrapper` is
-  `RunWrapper.action_masks` (idle and forced-card masking), `network` is the policy mask `m` at kind (a) and
-  `"not_applicable"` at kinds (b) and (c). `base_mask`, `wrapper_mask` and `net_mask` (None at kinds b and c) stay.
+- `masks`: `{"base": bits, "base_prefix": bool, "base_read": bool, "wrapper": bits, "network": bits |
+  "not_applicable"}`. `base` is the engine base mask read at that state (`CompatGymEnv.action_masks`, the table
+  prefix: every table entry is engine-legal), over the table's entries; `base_prefix` is True when the read mask is
+  exactly the table prefix; `base_read` is False only on a hand-made row (a test that calls `Capture._row` without the
+  loop's reads, where `base` is the table prefix by construction). `wrapper` is `RunWrapper.action_masks` (idle and
+  forced-card masking: held by the loop at kind a, read at kinds b and c), `network` is the policy mask `m` at kind (a)
+  and `"not_applicable"` at kinds (b) and (c). `base_mask` (= `masks.base`), `wrapper_mask` (None at kinds b and c)
+  and `net_mask` (None at kinds b and c) stay.
 - `scripted_exclusions`: None, or at a row that starts or continues an RR78 firing `{"rule": "RR78", "firing", "k",
   "outcome", "next", "inel": {class: count}}` (R's ineligible classes at evaluation k, and RR78's next decision: a
   reroll, a trade or `stop:<reason>`).
 - `next_blind` (ordinal 1-24 of the next blind played) and `next_cell` (`A<ante>_<Small|Big|Boss>`), checked by the
   `values` coverage field against the archived blinds stream.
+
+### Item by item
+
+Each fix has a regression test that fails at `eabbfa947` (run against that commit's scripts in a scratch copy of the
+tree) and passes at this branch's head.
+
+**B1, identity as a required, durable launch gate** (`round32_dispatch.py`).
+- Certification and smoke are separate. `run identity` without `--walk` is the certification of the frozen 30 pairs;
+  `--walk` is a smoke whose report says `certification: false`. An empty `--walk` selection refuses.
+- The `on` cell's gate compares each game with its accepted `off` line as soon as it arrives
+  (`game_checker`). A mismatch, or a missing `off` line, fails the game; dispatch closes and `OUT/invalid.json`
+  persists the invalidation before the ledger row. A resume and every reader refuse the pass.
+- The identity report lists the keys, pairs, failures, archive acceptance (both cells through `accepted_games`), the
+  run status, and coverage per field (`{"pass": n, "fail": [keys]}`) from the `on` cell's receipts. It passes only
+  with every expected pair, no failure and a valid run; it certifies only for the frozen 30 keys.
+- Production requires a receipt (`make-receipt`) that names the platform, hard cap, forecast, head, models, lists,
+  host ledger, charged ledgers, reprice note and identity certifications by manifest sha256 (Linux; also the Mac for
+  Mac production). `receipt_failures` reopens each manifest and recomputes: a passing certification of the frozen 30
+  pairs at the launch head, models and lists, `walk` null, run status complete, its start and stop lines in the bound
+  host ledger.
+- Tests: `test_identity_pairs_are_compared_as_each_on_record_arrives`,
+  `test_an_empty_or_partial_identity_report_never_certifies`, `test_the_receipt_binds_a_reopened_certification`,
+  `test_a_certification_is_refused_when_it_is_not_the_frozen_run`, `test_jobs_in_run_order_census_first_and_identity_pairs`.
+
+**B2, the public allowlist at write and read** (`round32_capture.py`, `round32_check.py`).
+- The five `EXTRA_PUBLIC` paths are hidden. The rows keep `phase`, `joker_slots`, `consumable_slots`,
+  `interest_amount` and the interest fields; each part file keeps its schema tag.
+- `PUBLIC_TYPES` is the frozen schema; `public_schema_failures` checks only-allowlisted paths, the sorted deck and
+  discard, the held-joker condition of the four per-round targets, and (readers) types and card sort_ids.
+- At write the capture refuses a structurally invalid public record: the row's public part is left empty, the
+  snapshot goes whole to the hidden part, and the row carries `public_schema_failures`. At read `load_public` refuses a
+  file whose blob hashes or any expanded record fail. Coverage field `hidden` checks the schema, blob hashes of both
+  parts, the partition (no allowlisted path in the hidden tree, held-joker targets) and the order permutations.
+- The review's probe (the `rng` object moved public, reference hash updated) now fails coverage field `hidden`, and
+  `load_public` refuses the file.
+- Tests: `test_public_part_holds_only_allowlisted_paths`, `test_public_schema_refuses_a_record_outside_the_frozen_schema`
+  (6 cases), `test_load_public_refuses_a_part_that_moves_hidden_data_public`,
+  `test_the_write_boundary_enforces_structure_and_the_readers_enforce_types`, coverage case `_rng_public`.
+
+**B3, coverage reconciles what Phase 1 uses** (`round32_check.py`).
+- Two fields are new: `masks` and `values` (see the contract above).
+- Coverage never raises. An unreadable capture (missing part, other bytes, bad gzip) fails every field
+  (`CaptureUnreadable`); each field's check runs under its own guard, so malformed or missing data fails that field
+  and the game keeps its weight. The maps a game needs (trace hashes, trace indexes, expanded states) are built once
+  per game (should-fix 2).
+- What each field now reconciles, beyond the build: `decisions` checks record counts, keys and order, resolved and
+  proposed descriptors against the table, and each action's type and key against its event; `offer_ids` checks target
+  cards' sort_ids; `shelves` checks each shelf row against the shelf of its decision row's state; `packs` checks every
+  row (pack present or absent, contents, kind, picks, return phase); `reconcile` checks that each shown offer has a
+  fate record whose points are the rows that show it, whose last event is its fate, and whose events each match an
+  executed action and the shelf, and that no row shows it after its fate; `firings` checks the evaluation count, each
+  payload against its rr_log row, R pair rows against `preflight_attempts`, links to decision rows and their
+  `scripted_exclusions`, and the helper range (consecutive steps from the firing step, reroll count, trace);
+  `fixtures` checks one fixture per visit, its game, its firing, and its helper trace equal to the firing's complete
+  helper sequence.
+- The review's five mutations and a missing referenced record now fail: tests `_drop_helpers`, `_zero_type_masks`,
+  `_empty_shelves`, `_all_bought`, `_rng_public`, `_empty_rr_payloads` in `test_coverage_catches_each_planted_defect`
+  (25 cases), `test_malformed_or_missing_capture_data_is_a_coverage_failure_not_a_crash` (5 cases),
+  `test_an_unreadable_capture_fails_every_coverage_field`.
+
+**B4, quarantine and coverage attached to the accepted run** (`round32_dispatch.py`, `round32_check.py`).
+- Workers play into `<cell>/staged/<attempt>/`. Only a passing game is published to `ckpt/`, `capture/` and
+  `coverage/`, and its ledger row (sha256 of the line, each part and the coverage receipt) is the acceptance record.
+- `round32_check.accepted_games` is the one accessor. It refuses an invalid run and re-verifies every bound file and
+  the receipt's line hash. The resume, the identity report, the prefix report and the checker's command line use it
+  (`--raw` for an ad-hoc folder).
+- `run_status` is "invalid" (archive, reference or identity mismatch: `invalid.json` or a failed row), "capped"
+  (deadline or disk cut-off), "complete" or "incomplete". A capped run stays readable.
+- The gate returns at once on an archive mismatch, with no coverage. A refused archive reference (`SystemExit` from
+  the bound-file check) is an archive failure, never a dispatcher crash. A coverage defect is a field failure and the
+  game is accepted.
+- Tests: `test_a_passing_game_is_published_with_its_acceptance_record`, `test_accepted_games_reverifies_every_bound_file`
+  (5 cases), `test_an_archive_failure_returns_at_once_and_invalidates_the_pass`,
+  `test_a_refused_archive_reference_is_an_archive_failure_not_a_crash`, `test_a_coverage_failure_is_accepted_and_kept_apart`,
+  `test_an_unreadable_capture_is_a_coverage_failure_of_every_field`, `test_resume_refuses_another_binding_or_a_failed_pass`.
+
+**B5, budget bound to the run, and census-first dispatch** (`round32_dispatch.py`).
+- One host ledger per machine, `~/personal_projects/balatro_rl/runs/round32_phase1/host_ledger.jsonl` (the default,
+  bound in `launch.json` and the receipt). Each run writes a start line before its first game, a heartbeat of active
+  seconds every 60 s, and a stop line at exit. A start without a stop refuses the next launch until `settle` charges it
+  (last heartbeat plus one interval, or wall time to the newest output file). `charge` imports an earlier ledger once.
+- Limits are finite and positive, the hard cap is at most the plan's, and the forecast is at most the cap: the review's
+  23 h Linux receipt refuses.
+- The disk cap counts every output the ledger names on the host, with its launcher log, exit marker and pmset text,
+  and the ledger itself. Dispatch closes at `1 GB - 16 MB x workers`, and the disk is measured again before a game is
+  accepted, so a game finishing over the cut-off is "disk_cap", not accepted.
+- Production runs two cells, `census` (rows 1-341) and `rest`, with a barrier. A capped exit keeps the census and its
+  prefix weights.
+- `prefix OUT` writes `OUT/prefix.json`, read by `round32_check.read_prefix` (contract above). Each field carries
+  `prefix_deals`, `combined_gate` and `blocked` (accepted games failing that field, with their design weight).
+- Resume binds the walk, the host ledger and the receipt sha256 as well as the build's binding.
+- Tests: `test_limits_are_finite_positive_and_the_forecast_within_the_cap` (12 cases),
+  `test_host_ledger_charges_every_run_smoke_and_settlement`, `test_charge_imports_an_earlier_ledger_once`,
+  `test_an_unaccounted_retry_refuses_the_launch`, `test_a_game_over_the_cut_off_is_not_accepted_between_samples`,
+  `test_disk_cap_closes_dispatch_and_terminates_in_flight_games`, `test_census_first_no_rest_game_starts_before_the_census_passed`,
+  `test_a_capped_exit_after_the_census_keeps_the_census`, `test_heartbeats_record_active_time`,
+  `test_the_prefix_file_round_trips_through_the_reader`, `test_run_charges_the_host_ledger_and_skips_accepted_games_on_resume`,
+  `test_stored_paths_are_home_relative_so_a_copied_certification_is_found`.
+
+**B7, capture side** (`round32_capture.py`, `rust_scripted_shop.py`).
+- The play loop binds two mask reads to the capture after reset: `rw.env.action_masks` (the engine base mask that AO
+  and RR78 use) and `env.action_masks` (the wrapper mask the loop uses). Each call runs inside the hook's isolation
+  assert. Every wrapper in the production stack (`CrashCaptureWrapper`, `ShopActionsWrapper`, `HandSummaryWrapper`)
+  only forwards `action_masks`, and `RunWrapper.action_masks` masks idle types and the Bell's forced card from reads.
+- `masks` holds the three layers apart; `scripted_exclusions` holds R's ineligible classes and RR78's next decision at
+  each evaluation's row.
+- Tests: `test_mask_layers_are_separate_read_facts` (swaps are base-legal and wrapper-masked; network "not_applicable"
+  at kinds b and c), `test_scripted_exclusions_are_recorded_apart_from_the_masks`, and the on/off identity test, which
+  passes with the reads bound.
+
+**Review point 14** (engine-backed PickPackCard legality and identity), in `tests/test_round32.py`:
+`test_pick_pack_card_legality_and_identity_on_the_engine`. At a real opened Arcana pack, each PickPackCard entry is on
+in the recorded type and entity masks and within the engine's selection bounds. Strength's descriptor resolves the
+pack card and the target cards to their sort_ids, and executing it raises exactly those cards' ranks.
+
+**Review points 8, 10, 12, 13, 19 and should-fix 1-3.** Point 8: open point 8 above is amended (base and wrapper masks
+kept at kind c; the interest wording). Point 10: B1, B3 and B4. Point 12: B5's disk. Point 13: the build smoke's two
+runs (1,985.5 active seconds) are charged in the shared Linux ledger (`charge`, source sha256 `411faf60...`), and this
+fix's smoke runs on that ledger. Point 19 and should-fix 1: parts are written with gzip mtime 0 and R evaluation
+records carry no `seconds` (`test_parts_are_byte_reproducible`: two captures of the same game give identical sha256 for
+every part). Should-fix 2: B3. Should-fix 3: rows carry `next_blind` and `next_cell` from the state's ante and blind
+states (`next_blind_of`), joined by coverage field `values` to the archived blinds stream
+(`test_next_blind_is_keyed_from_the_public_blind_progression`). A synthetic tag pack has no visit and its dealt hand in
+order (`test_a_tag_pack_row_has_no_visit_and_its_dealt_hand_in_order`).

@@ -645,15 +645,17 @@ def run(mode: str, out: Path, platform: str, workers: int, hard: float, forecast
                "deadline_seconds": deadline, "prior_active_seconds": prior, "disk_cutoff": cutoff,
                "disk_bytes": d.disk_seen, "power_log": plog, "run_id": run_id,
                **{k: v for k, v in summary.items() if k != "records"}, "n_records": len(d.records)}
-        if mode == "identity":
-            man["identity"] = identity_report(out, walk is None, walk)
+        if mode == "identity":                         # the status this exit gives (the manifest is not yet written)
+            status = "invalid" if (out / "invalid.json").exists() else "complete" if summary.get("complete") else \
+                "capped" if summary.get("closed") in C.CAPPED else "incomplete"
+            man["identity"] = identity_report(out, walk is None, walk, status)
         (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True, default=str))
     print(json.dumps({k: man.get(k) for k in ("mode", "closed", "complete", "active_seconds")}))
     ok = summary["complete"] and (mode != "identity" or man["identity"]["pass"])
     return 0 if ok else 1
 
 
-def identity_report(out: Path, certification: bool, walk: list[int] | None = None) -> dict:
+def identity_report(out: Path, certification: bool, walk: list[int] | None = None, status: str | None = None) -> dict:
     """Plan 5(b): each identity pair off against on (already compared as each `on` game arrived; compared again
     here), the archive acceptance of both cells, coverage per field from the `on` cell's receipts, and the reprice
     inputs (per-game seconds and capture bytes). `certification` is True only for the full frozen 30-pair run; a
@@ -662,7 +664,7 @@ def identity_report(out: Path, certification: bool, walk: list[int] | None = Non
     want = identity_keys() if certification else [j.key for j in jobs_for("identity", walk)[0][1]]
     rep = {"certification": bool(certification), "keys": [list(k) for k in want], "expected": len(want), "pairs": 0,
            "failures": {}, "coverage": {f: {"pass": 0, "fail": []} for f in C.COVERAGE_FIELDS}, "seconds": [],
-           "bytes": [], "run_status": C.run_status(out)["status"]}
+           "bytes": [], "run_status": status or C.run_status(out)["status"]}
     try:
         off, on = C.accepted_games(out, "off"), C.accepted_games(out, "on")
     except ValueError as e:
@@ -683,7 +685,7 @@ def identity_report(out: Path, certification: bool, walk: list[int] | None = Non
         rep["bytes"].append({"copy": key[0], "deal": key[1], "line_off": len(json.dumps(a)),
                              "line_on": len(json.dumps(b)),
                              **{p: m["bytes"] for p, m in (b["round32"]["parts"] or {}).items()}})
-    rep["pass"] = rep["pairs"] == len(want) and not rep["failures"] and rep["run_status"] != "invalid" and \
+    rep["pass"] = rep["pairs"] == len(want) and not rep["failures"] and rep["run_status"] == "complete" and \
         (not certification or (want == identity_keys() and rep["pairs"] == IDENTITY_PAIRS))
     return rep
 
