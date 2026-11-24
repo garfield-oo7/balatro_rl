@@ -10,12 +10,16 @@ this report changed. Nothing under `scripts/` changed.
   It ran without `-x`, took 534 s, and played no games.
 - The code under test is `add9def31`, unchanged. Tests were classified as old or new by function name against the
   `add9def31` test files.
-- **Existing tests: 268 passed, 0 failed.** That count includes the five saved-pair tests
-  (`test_code_review_r2_probes_on_the_probes_own_game[...]`), which skipped at `add9def31` and now run from the
-  durable saved copy. The baseline at `add9def31` was 263 passed and 5 skipped.
-  - The full run reported 267 passed and 1 failed. The failure was `test_the_write_boundary_runs_the_readers_validator`:
-    a text replacement in my item 2 edit had deleted one line of that test. Commit `5f6583885` restores the line, and
-    the test passes again.
+- **Existing tests: 268 passed, 0 failed (measured).**
+  - The full four-file run at `c2c9dd3f8` gave 267 old passed and 1 old failed:
+    `test_the_write_boundary_runs_the_readers_validator`. A text replacement in my item 2 edit had deleted one line of
+    that test; commit `5f6583885` restores it.
+  - At the final head I reran the two files changed since then, `tests/test_round32.py` and
+    `tests/test_round32_phase1.py`: 112 old passed and 29 new failed. The dispatch and rules test files are unchanged
+    since `c2c9dd3f8`, where their 156 old tests passed.
+  - The 268 include the five saved-pair tests (`test_code_review_r2_probes_on_the_probes_own_game[...]`), which
+    skipped at `add9def31` and now run from the durable saved copy. The baseline at `add9def31` was 263 passed and 5
+    skipped.
 - **New tests: 70 failed and 3 skipped.** The three skipped tests are the `mac_only` variants, which need real macOS.
   Every failure is an assertion that names the defect. None is an import error or a missing fixture.
 - **Saved captures.**
