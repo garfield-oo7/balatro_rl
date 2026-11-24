@@ -216,7 +216,7 @@ qualify in both) (Q1, both seats AGREE).
 | K10 | Spectral pick, opened | an opened Spectral pack holds such an L_S card | pick and use it |
 | K11 | Voucher | shelf holds an L_V voucher with cost <= cash - 25 | redeem it |
 | K12 | $25 threshold | the network's resolved Reroll or BuyCard takes cash from >= 25 to < 25 | do not take it; propose exit instead |
-| K13 | Free-slot joker | a joker slot is free; the first affordable legal joker in displayed shelf order (the named offer) | buy it (AO v1 orders it) |
+| K13 | Free-slot joker | a joker slot is free; the first affordable legal joker in displayed shelf order (the named offer); qualifies only where the baseline's action at that point neither buys a joker nor picks one from a pack (Opus B4) | buy it (AO v1 orders it) |
 
 - For an opened-pack rule, after its first pick both arms take SkipPack if the pack is still open (Sol B4).
 - K12 is a threshold rule: the crossing is the trigger; the change in interest is an outcome (Sol should-fix).
@@ -275,22 +275,34 @@ with the same analysis seed, and share one rest-of-visit policy **V**.
   affordable, then V. Two rules replace the first action instead of preceding it: an opened-pack rule's pick replaces
   the baseline's pick or skip, and K12's exit proposal replaces the baseline's Reroll or BuyCard. (This reads item 8's
   "a purchase before a network or RR78 reroll" as "the purchase, then the same reroll", Opus B1; see Q8.)
-- **V**, the same in both arms, by the first action:
-  - after a non-exit network action (a buy, sell, reroll, pack open, use): S32 on the shelf the arm faces, then the
-    exit sequence;
-  - when the first action is part of the exit (a NextRound proposal in RR78's scope, or RR78's next step at a kind (b)
-    point): the rest of that exit sequence, with no S32;
-  - at a kind (c) point: NextRound only, with AO v1 re-run first if the treatment changed the board;
-  - after a pack comparison: the remaining picks follow the same rule in both arms (SkipPack for an opened-pack rule),
-    then dispatch by return phase: S32 and the exit sequence if the pack returns to a shop, P32 from blind select.
+- **V**, the same in both arms. It is keyed to the **point kind and the baseline's first action**, in both arms, even
+  when the treatment can no longer take that action (then the treatment skips it and V continues). The point kind
+  governs where two bullets could apply:
+  - **kind (c)**: the remaining picks of any pack the treatment opened (its pick rule), then AO v1 re-run if the board
+    changed, then NextRound. No S32 and no second RR78. Left-pack rules (K2, K5, K7, K9) usually anchor here, because
+    packs are never rerolled;
+  - **kind (b)**, or a kind (a) NextRound proposal in RR78's scope: the rest of that exit sequence, no S32;
+  - **kind (a), any other first action** (a buy, sell, reroll, pack open, use, or a NextRound outside RR78's scope):
+    S32 on the shelf the arm faces, then the exit sequence;
+  - **inside a pack** (opened-pack rules, kind (a) in `pack_opening`): after the compared pick, SkipPack in both arms,
+    then by return phase: S32 and the exit sequence if the pack returns to a shop, P32 from blind select.
+- **What is replayed.** Only the control's first action is the recorded one, replayed by entity and target identity
+  (`sort_id`s). Every later step in both arms is computed on the arm's own reconstructed state: RR78 by the adapter,
+  AO v1 by its order function, S32 and P32 by their rules. At a kind (b) point, RR78's next step is recomputed by the
+  adapter from the arm's state (the shelf is the recorded one, so R's check sees the same offers).
 - **Exit sequence**: RR78 (rule R with the frozen rr78 config, floor, cap and stop rules) if the next blind is in Antes
   4-8, then AO v1, then NextRound. RR78 fires at most once per arm in the qualifying visit; at a kind (b) point the
   firing continues from the arm's own state and keeps its reroll count.
 - **RR78 on a bare `Game`** is a Phase 2 build deliverable: `evaluate` and RR78's stop rules run on a bare `Game` with
   engine actions. Before Phase 2 uses it, it must reproduce 20 recorded RR78 firings from captured kind (a) states
   (the full captured state with the hidden part loaded, for this check only, never a scorer input): the same actions
-  and the same post-step hashes. If it fails, every state whose V includes RR78 is **unscorable** with reason "control
-  lacks RR78", and its estimate without RR78 is reported only as a sensitivity.
+  and the same post-step hashes. The 20 are frozen now: the first 15 kind (a) RR78 firings in `sample.tsv` run order
+  among accepted Phase 1 games, plus the first 5 firings in that order that end in an R trade and are not already among
+  them. If the check fails, every state whose V includes RR78 is **unscorable** with reason "control lacks RR78", and
+  its estimate without RR78 is reported only as a sensitivity. **This is a single point of failure**: every exit in
+  Antes 4-8 runs RR78, so a failed adapter leaves nearly every Phase 2 state unscorable and every rule unresolved.
+  Probe (`facts/r_bare.py`): R's `evaluate` ran on 87 sanitized Round 24 shop-exit snapshots from a bare `Game`, with
+  0 errors (outcomes no_pass 67, no_offer 15, free_slot 5). That shows it runs, not that it reproduces RR78.
 - **AO v1 on a bare `Game`**: `joker_order_rule.board_ctx`, `classify`, `noop_reason`, `target` and `swap_plan` read
   the public snapshot; the swaps are engine `SwapJokersLeft` actions. Probe (`facts/ao_bare.py`, 260 sanitized Round 24
   shop-exit states): 254 of 254 reorderable boards reached AO's target order; 6 were no-op boards. If the build cannot
@@ -317,8 +329,10 @@ with the same analysis seed, and share one rest-of-visit policy **V**.
   next blind through the following ante's Boss, capped at the Ante 8 Boss. Every draw records one reach-and-clear
   result per target; earlier termination is a failed reach-and-clear; a path whose antes repeat or relabel so the
   target cannot be identified is unsupported for that draw.
-- **AUC**: for each rule and target cell, bank A control estimates against archived outcomes, design-weighted
-  Mann-Whitney with half credit for ties; both labels present and AUC >= 0.70 on the applicable frame. Only validated
+- **AUC** (item 8: "for that target"): for each target cell, pooled over the sampled units of every passing rule
+  (the control arm continues the baseline's own decision in every rule), bank A control estimates against archived
+  outcomes, design-weighted Mann-Whitney with half credit for ties; both labels present, at least 10 units per label,
+  and AUC >= 0.70. The per-rule AUC is reported where a rule has 10 units per label (Q12). Only validated
   targets contribute to E; the Phase 1 ceiling within reach is recomputed on validated reach, and a rule that then
   falls below the floor is unresolved with reason "unvalidated horizon". Counts and deal-level uncertainty are reported.
 
@@ -477,10 +491,20 @@ From the two Phase 0 notes' "Files read" lists and the council notes:
 - **Q10 K12 under V.** K12's treatment proposes exit, which in Antes 4-8 runs RR78 (the baseline system's own exit),
   rather than Sol's "immediate AO and NextRound". AGREE, or replacement text.
 
+- **Q11 Which rules get Phase 2 slots.** For a mid-window rule every triggered winner lies outside the horizon, so
+  under section 7 its winner bound is known from Phase 1: W = (triggered winners) / 30 points (winners carry weight 1).
+  A rule with provisional E_max - W < 0.363 cannot pass. The plan gives such a rule **no Phase 2 slots**: it is
+  unresolved with reason "winner risk (outside the horizon)", and its slots go to the others. K12 and the four cash
+  vouchers keep their slots, because the qualifying visit's V (RR78's rerolls and trades) can use the cash. AGREE, or
+  replacement text.
+- **Q12 AUC frame.** Pooled per target cell across passing rules (section 6.4), because a rule-by-cell frame of 600
+  units split over several rules may hold under 10 per label. AGREE, or replacement text.
+
 ## 14. Changes in v2 (plan council round 1)
 
 Both seats DISAGREE in r1 (`advisor/round32_plan_sol_r1.md`, `advisor/round32_plan_opus_r1.md`). Where they differed,
-v2 takes the more complete text and lists the conflicts as Q8-Q10.
+v2 takes the more complete text and lists the conflicts as Q8-Q10. An advisor-tool check of v2 added K13's no-joker
+condition, V's precedence and replay rules, the RR78 adapter's frozen replay set and failure consequence, and Q11-Q12.
 - Sol B1 (capture): decision-point keys, proposal vs resolved action, targeting constraints, sale values, accrued
   interest, tag packs, the "unknown" mask class, the coverage rules, quarantine (sections 2, 3.2, 3.3, 5).
 - Sol B2 / Opus B1 (control and exit contract): the baseline's first action per point kind, offer fate as a
