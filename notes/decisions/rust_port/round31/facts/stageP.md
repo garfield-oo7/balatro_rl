@@ -79,7 +79,7 @@ LD action, the checker compared supported bounds with the corresponding executed
 action, the matching control play ended the run without clearing that blind (close-out wording, Sol trail review). But the effect is small: about 0.009 blinds per deal. None of the saves turned into a win, and it never saved
 an Ante 8 Boss. A fresh test that could detect a gain this small would need about 1,400 deals and 25 Mac hours, more
 than the plan allows. The lever-decision exposure (1,245 trigger games, 152 at the Ante 8 Boss) was right. What the
-pilot adds is the save rate: when every searched option already scores 0 on the last hand, digging cleared the blind
+pilot adds is the save rate: when every searched option already has a value of zero on the last hand, digging cleared the blind
 in 9 of 1,245 games. The pilot does not show why the new cards so rarely made a clearing hand.
 
 ## Verdict council (protocol step 6)
@@ -93,7 +93,9 @@ findings, as the Opus seat reported them (not pre-registered, descriptive):
   One extra blind beyond the 9 saves was cleared by LD after a save (Ante 8 Big, copy 2, deal 980218); it is inside
   the 26 blinds gained.
 - At the Ante 8 Boss the median U / need is 0.23, against 0.61 in the games LD saved; saves rise from 2 of 361 below
-  0.2 to 3 of 41 at 0.8-1.0. The losing late hands usually reach about a quarter of the need, so the shortfall is in
-  the build, not in the last hand's cards.
+  0.2 to 3 of 41 at 0.8-1.0. At the first LD discard, the median U/need was 0.32 across the 1,231 games in which LD acted
+  and 0.23 across the 152 Ante 8 Boss trigger games. Round 29's 236 Ante 8 Boss losses scored a median 52% of the
+  target across the whole blind. These observations motivate checking earlier shop opportunities (close-out wording,
+  Sol trail review).
 - Gate (a) still fails without the largest single gain (copy 3, deal 980481: H = 20.5 h) and with the measured
   elapsed factor in place of the frozen 1.42 (H = 19.2 h).

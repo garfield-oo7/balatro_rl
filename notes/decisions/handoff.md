@@ -1,4 +1,4 @@
-# Handoff (updated 24 Nov 2026, by the Round 31 close-out thread; Round 31 CLOSED; Round 32 lever chosen)
+# Handoff (updated 24 Nov 2026 about 11:15 SGT, by the Round 31 close-out thread; Round 31 CLOSED; Round 32 lever chosen)
 
 ## Current: Round 32 (shop-records facts pass): lever chosen by the council; next is pick-up and the pre-registration (protocol steps 1-2)
 - **Lever:** `rust_port/round32/lever_decision.md` (read first; it holds the agreed 12-item text). A spent-deal facts
@@ -35,11 +35,12 @@
   four launchers (about 4.8 GB); Linux worktrees `t3-c20f8c85-d5161de4c845ab70`, `t3-b4754545-7eccd4a96193b5cd`,
   `t3-ff5350f9-38266c1cdb4e6124`, `round31-fix3` (about 16.6 GB), `/tmp/round31_cr_sol4/checkout` and the 14 listed
   `/tmp/round31_*` scratch folders. Approve as written (recommended) or keep. On approval, recheck each path against
-  the inventory, remove exactly that list, and add a "Removals done" section to the retention note. The close-out
-  thread asked Agam; whichever thread receives the answer acts on it.
+  the inventory, remove exactly that list, and add a "Removals done" section to the retention note. The Round 31 close-out thread asked Agam and acts on the answer (it stays open for that); the answer does not block
+  Round 32.
 
 ### Next steps (Round 32 thread)
-1. Pick-up (protocol step 1); `uptime -s` on both machines; nothing should be running.
+1. Pick-up (protocol step 1) in a new worktree on a new branch `round32` from `origin/jackdaw-rust-upgrade` (main is the
+   same commit); `uptime -s` on both machines; nothing should be running.
 2. Phase 0 joins on Linux (no games), then the pre-registration from `round32/lever_decision.md` with expected disk use,
    its own Sol + Opus plan council and freeze (protocol step 2).
 3. Build under pstack poteto-mode (capture fields, the decision-state artifact, Round 32 LHF admission, identity

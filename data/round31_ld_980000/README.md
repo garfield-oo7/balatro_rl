@@ -14,7 +14,7 @@ by Round 29 and Round 30, so every number here is descriptive.
 
 | Column | Meaning |
 |---|---|
-| `kind` | `trigger` (1,245): the archived game ended on a last hand where every searched play scored 0 with a discard left, outside the LHF hidden path. `none` (40) and `hidden_only` (20): screen checks that LD should leave alone |
+| `kind` | `trigger` (1,245): the archived game ended on a last hand where every searched play had a value of zero with a discard left, outside the LHF hidden path. `none` (40) and `hidden_only` (20): screen checks that LD should leave alone |
 | `cell`, `trigger_blind_key` | the trigger blind (for example `a8_boss`) and its key; empty for screen checks |
 | `world_blinds`, `world_won`, `ld_blinds`, `ld_won` | blinds beaten and win (1 at 24 blinds) in the archived control and in the LD replay |
 | `blinds_diff`, `win_diff` | LD minus control |

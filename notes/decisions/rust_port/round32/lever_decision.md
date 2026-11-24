@@ -12,8 +12,9 @@ option). Briefs `round32/lever_brief.md`, `lever_brief_r2.md`, `lever_brief_r3.m
 - r2: Sol DISAGREE (4, 8, 9), Opus DISAGREE (9 with 8 and 11).
 - r3: **Opus AGREE** (five non-blocking sentences); **Sol DISAGREE, blocking item 9 only** (a class that passes the
   Phase 1 ceiling but falls below the plan floor had no status). After 3 rounds the more conservative option is taken:
-  **Sol's r3 item 9 replacement, verbatim**, which also covers Opus's r3 point 2. The other r3 points are non-blocking
-  and the two seats agree on them; they are folded in below (items 3, 6, 8, 10).
+  **Sol's r3 item 9 replacement, verbatim**, which also covers Opus's r3 point 2. The other r3 points are non-blocking and
+  are folded in below: items 3, 8 and 10 (both seats gave the same point) and item 6's ante or state condition in a
+  trigger (Opus only; compatible with Sol's r3 'freeze each candidate's trigger and first-action rule').
 
 The pre-registration of Round 32 starts from this text. Items 1-12 are the r3 brief's items with these changes.
 
