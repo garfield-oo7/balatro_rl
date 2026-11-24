@@ -1,4 +1,5 @@
-"""AO1-carry check 2 (council r1, Sol objection 1): would K pick the same sale if it ranked trades in AO1's order?
+"""SUPERSEDED by ao1_k_rerank.py (council r2, Sol objection 1: alt_sales are action-table rows, not held indices).
+AO1-carry check 2 (council r1, Sol objection 1): would K pick the same sale if it ranked trades in AO1's order?
 
 Read-only. For every sale-funded copier trade in the Kk side files (pair_valid sale labels), rebuild K's candidate
 trades for the same copier offer from the saved pre-sale state (the recorded sale plus `alt_sales`), rank them with K's
