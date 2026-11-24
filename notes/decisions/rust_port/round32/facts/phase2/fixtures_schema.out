@@ -1,0 +1,14 @@
+fixture files 6
+fixtures 20 anchors 20 anchors with a fixture 20 extra 0
+fixture keys ['anchor', 'copy', 'deal', 'firing', 'helper_trace', 'pre_hash', 'rerolls', 'schema', 'snapshot', 'step', 'stop', 'visit']
+helper_trace entry keys ['card_sids', 'cards', 'entity', 'entity_key', 'entity_sid', 'hash_after', 'index', 'rule', 'step', 'trace_index', 'type']
+snapshot top-level keys ['areas', 'blind', 'consumeable_usage', 'current_round', 'game', 'hands', 'modifiers', 'pack', 'phase', 'rng', 'round_bonus', 'round_resets', 'run', 'schema', 'sets', 'sim', 'starting_params', 'tags']
+anchor evaluations 49 reaching the estimator 29 trades 5 (plan: 49, 29, 5) True
+rr_firings keys ['copy', 'deal', 'evals', 'evaluations', 'helpers', 'key', 'rerolls', 'spend', 'step', 'steps', 'stop', 'swap_k', 'visit']
+evals[k] keys ['decision_row', 'eval', 'k', 'next', 'outcome', 'pairs', 'rerolls_before']
+records keys ['ao_firings', 'cashouts', 'copy', 'deal', 'decisions', 'executed', 'offers', 'r_pairs', 'rr_firings', 'schema', 'shelves']
+r_pairs keys ['a', 'buy_key', 'buy_sid', 'cost', 'firing', 'i', 'k', 'lb', 'mean_new', 'mean_old', 'passes', 'r', 'sell_key', 'sell_sid', 'sell_value', 'slot', 'status', 'wins']
+decision row keys ['ante', 'base_mask', 'blind_on_deck', 'blinds_beaten', 'board', 'consumable_sale_values', 'consumable_slots', 'consumables', 'consumables_held', 'copy', 'deal', 'dollars', 'free_rerolls', 'interest_amount', 'interest_cap', 'interest_next_cashout', 'interest_now', 'joker_sale_values', 'joker_slots', 'jokers_held', 'kind', 'masks', 'net_mask', 'next_blind', 'next_cell', 'order', 'pack', 'phase', 'proposal', 'public_ref', 'public_sha256', 'reroll_cost', 'resolved', 'row', 'scripted_exclusions', 'shelf', 'step', 'table', 'targeting', 'visit', 'wrapper_mask']
+hidden tree top-level keys ['areas', 'consumeable_usage', 'current_round', 'game', 'modifiers', 'phase', 'rng', 'round_bonus', 'round_resets', 'run', 'schema', 'sets', 'sim', 'starting_params']
+public paths seen in one game ['areas/consumables', 'areas/deck', 'areas/discard', 'areas/hand', 'areas/jokers', 'areas/pack_cards', 'areas/shop_booster', 'areas/shop_jokers', 'areas/shop_vouchers', 'blind', 'current_round/free_rerolls', 'current_round/reroll_cost', 'game/blind_on_deck', 'game/dollars', 'game/interest_cap', 'hands', 'pack', 'round_resets/ante', 'round_resets/blind_choices', 'round_resets/blind_states', 'round_resets/blind_tags', 'sets/used_vouchers', 'tags']
+anchor evaluations with a kind a (k=0) / kind b (k>=1) decision row and a public_ref: 49 without: 0

@@ -1,0 +1,15 @@
+records: 104004 games: 1655
+  consumables_used>0: records 39171, games 1036
+  fortune_teller_or_satellite_held: records 918, games 38
+  free_rerolls: records 408, games 81
+  game/bankrupt_at!=default: records 2818, games 162
+  game/ecto_minus!=default: records 41, games 1
+  game/hand_size!=default: records 8080, games 215
+  game/interest_amount!=default: records 115, games 7
+  game/joker_slots!=default: records 3874, games 112
+  game/probabilities_normal!=default: records 39, games 7
+  last_tarot_planet_set: records 39102, games 1035
+  round_resets/discards!=default: records 1532, games 46
+  round_resets/hands!=default: records 72, games 7
+  tags_held: records 86, games 3
+  tarots_used>0: records 4969, games 175

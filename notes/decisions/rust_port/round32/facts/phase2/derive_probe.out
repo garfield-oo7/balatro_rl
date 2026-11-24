@@ -1,0 +1,2 @@
+{'records': 110, 'used_eq_visible': 110, 'visible_subset_used': 110, 'used_minus_visible_nonempty': 0, 'voucher_on_shelf': 110, 'cr_voucher_eq_shelf': 110, 'no_free_reroll': 101, 'increase_derivable': 101}
+pool_flags keys seen: ['gros_michel_extinct']

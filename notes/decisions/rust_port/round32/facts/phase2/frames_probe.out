@@ -1,0 +1,20 @@
+K1 settled_first/min_anchor: loss True clear True reserve True | settled_first/each_anchor: loss True clear True reserve True | certain_any/min_anchor: loss True clear True reserve True | certain_any/each_anchor: loss True clear True reserve True | possible_any/min_anchor: loss True clear True reserve True | possible_any/each_anchor: loss True clear True reserve True
+K2 settled_first/min_anchor: loss True clear True reserve True | settled_first/each_anchor: loss True clear True reserve True | certain_any/min_anchor: loss True clear True reserve True | certain_any/each_anchor: loss True clear True reserve True | possible_any/min_anchor: loss True clear True reserve True | possible_any/each_anchor: loss True clear True reserve True
+K4 settled_first/min_anchor: loss True clear True reserve True | settled_first/each_anchor: loss True clear True reserve True | certain_any/min_anchor: loss True clear True reserve True | certain_any/each_anchor: loss True clear True reserve True | possible_any/min_anchor: loss True clear True reserve True | possible_any/each_anchor: loss True clear True reserve True
+K5 settled_first/min_anchor: loss True clear True reserve True | settled_first/each_anchor: loss True clear True reserve True | certain_any/min_anchor: loss True clear True reserve True | certain_any/each_anchor: loss True clear True reserve True | possible_any/min_anchor: loss True clear True reserve True | possible_any/each_anchor: loss True clear True reserve True
+K7 settled_first/min_anchor: loss True clear True reserve True | settled_first/each_anchor: loss True clear True reserve True | certain_any/min_anchor: loss True clear True reserve True | certain_any/each_anchor: loss True clear True reserve True | possible_any/min_anchor: loss True clear True reserve True | possible_any/each_anchor: loss True clear True reserve True
+K9 settled_first/min_anchor: loss True clear True reserve True | settled_first/each_anchor: loss True clear True reserve True | certain_any/min_anchor: loss True clear True reserve True | certain_any/each_anchor: loss True clear True reserve True | possible_any/min_anchor: loss True clear True reserve True | possible_any/each_anchor: loss True clear True reserve True
+K11 settled_first/min_anchor: loss True clear True reserve True | settled_first/each_anchor: loss True clear True reserve True | certain_any/min_anchor: loss True clear True reserve True | certain_any/each_anchor: loss True clear True reserve True | possible_any/min_anchor: loss True clear True reserve True | possible_any/each_anchor: loss True clear True reserve True
+K12 settled_first/min_anchor: loss True clear True reserve True | settled_first/each_anchor: loss True clear True reserve True | certain_any/min_anchor: loss True clear True reserve True | certain_any/each_anchor: loss True clear True reserve True | possible_any/min_anchor: loss True clear True reserve True | possible_any/each_anchor: loss True clear True reserve True
+K1 slots match: True
+K2 slots match: True
+K4 slots match: True
+K5 slots match: True
+K7 slots match: True
+K9 slots match: True
+K11 slots match: True
+K12 slots match: True
+prefix k == 500 and non-arrival weight 2.0 for every roster rule: True
+sample.tsv design_weight is 1 for arrivals and 2 otherwise: True
+K1 15 ordinary clear strata: True
+K9 15 ordinary clear strata: True

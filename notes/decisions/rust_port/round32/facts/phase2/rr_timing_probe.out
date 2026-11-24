@@ -1,0 +1,2 @@
+{'games': 1655, 'rr_seconds': 4543.445500000002, 'rr_firings': 14613.0, 'rr_evaluations': 29586.0, 'rr_current_attempts': 16742.0, 'seconds': 178173.06509981793, 'steps': 215138}
+rr_seconds per firing 0.311, per evaluation 0.154, per estimator evaluation 0.271; game seconds per engine step 0.8282
