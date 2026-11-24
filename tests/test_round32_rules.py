@@ -709,16 +709,17 @@ def test_blocked_games_keep_their_weight_and_publish_the_anchor_keys():
 
 
 def test_rule_acceptance_takes_the_shortest_prefix_of_the_rule_fields():
-    """Review r1 B6: the checked census and prefix wired into each rule's own coverage fields."""
-    labels = {(1, 1): {"a8_boss_arrival": "1"}, (2, 2): {"a8_boss_arrival": "0"}, (3, 3): {"a8_boss_arrival": "0"}}
-    full = {"census_complete": True, "census_missing": [], "k": 2, "weights": {"1:1": 1.0, "2:2": 500.0, "3:3": 500.0}}
-    short = {"census_complete": True, "census_missing": [], "k": 1, "weights": {"1:1": 1.0, "2:2": 1000.0}}
-    per = {f: full for f in R.RULE_FIELDS["K1"]} | {"packs": short}
-    assert R.rule_acceptance("K1", per, labels).weights == {(1, 1): 1.0, (2, 2): 500.0, (3, 3): 500.0}
-    k3 = R.rule_acceptance("K3", per, labels)
-    assert k3.weights == {(1, 1): 1.0, (2, 2): 1000.0} and k3.k == 1 and not k3.withheld()
-    bad = {"census_complete": False, "census_missing": [[1, 1]], "k": None, "weights": None}
-    k12 = R.rule_acceptance("K12", per | {"offer_ids": bad}, labels)
+    """Review r1 B6, migrated to per-game coverage (fix D): the checked census and prefix wired into each rule's own
+    coverage fields; a field the rule does not read never shortens its prefix."""
+    lab = lambda arr, rank: {"a8_boss_arrival": arr, "in_500": "1", "hash_rank": str(rank)}  # noqa: E731
+    labels = {(1, 1): lab("1", 1), (2, 2): lab("0", 2), (3, 3): lab("0", 3)}
+    cov = {k: dict(ALL_PASS) for k in labels}
+    cov[(3, 3)]["packs"] = False
+    assert R.rule_acceptance("K1", cov, labels).weights == {(1, 1): 1.0, (2, 2): 1000 / 3, (3, 3): 1000 / 3}
+    k3 = R.rule_acceptance("K3", cov, labels)
+    assert k3.weights == {(1, 1): 1.0, (2, 2): 500.0} and k3.k == 2 and not k3.withheld()
+    cov[(1, 1)]["offer_ids"] = False
+    k12 = R.rule_acceptance("K12", cov, labels)
     assert k12.withheld() == "census incomplete" and k12.blocked == {(1, 1): (1.0, labels[(1, 1)])}
 
 
@@ -806,9 +807,9 @@ def test_scopes_follow_the_accepted_prefix_and_census():
                              "hash_rank": str(rank)}
     labels = {(1, 1): lab("0", 1), (2, 1): lab("1", 1), (1, 2): lab("0", 2), (2, 2): lab("1", 2)}
     games = [rgame(c, d, labels[(c, d)], [row(row=0, ante=6, blinds_beaten=15)]) for c, d in labels]
-    full = {"census_complete": True, "census_missing": [], "k": 1, "prefix_deals": [1, 2],
-            "weights": {(1, 1): 1000.0, (2, 1): 1.0, (2, 2): 1.0}, "blocked": {(1, 2): 2.0}}
-    acc = R.rule_acceptance("readouts", {f: full for f in R.RULE_FIELDS["readouts"]}, labels)
+    cov = {k: dict(ALL_PASS) for k in labels}
+    cov[(1, 2)]["shelves"] = False                         # fix D: per-game coverage (deal 2 ends the prefix)
+    acc = R.rule_acceptance("readouts", cov, labels)
     assert acc.prefix_deals == (1,) and acc.weights == {(1, 1): 1000.0, (2, 1): 1.0, (2, 2): 1.0}
     out = R.readouts(games, acc)
     assert (out["sample"]["games"], out["sample"]["excluded"], out["sample"]["deals"]) == (2, 0, 1)
@@ -1160,3 +1161,95 @@ def test_k11_list_share_is_a_subset_of_one_unrestricted_voucher_walk():
                         prefix_deals=(1, 2, 3))
     sh3 = R.phase1_estimates([off_first, on_list, unknown], acc3, conv_all(), labels)["k11_list_share"]["mid"]
     assert sh3["emax_all"]["lower"] == pytest.approx(1 / 3) and sh3["emax_all"]["upper"] == pytest.approx(2 / 3)
+
+
+# ------------------------------------------------------------------------------------------------ fix D: A2 item 3
+def _labels3():
+    """Two arrivals on deal 9 (outside the 500) and deal 1, and three 500-deals in hash order 1, 2, 3."""
+    lab = lambda arr, d, rank, end="A6_Big": {"won": "0", "end_cell": end, "in_500": "1" if rank else "0",  # noqa
+                                              "a8_boss_arrival": arr, "hash_rank": str(rank) if rank else "",
+                                              "design_weight": "1" if arr == "1" else "2"}
+    return {(1, 9): lab("1", 9, None, "A8_Boss"), (1, 1): lab("1", 1, 1, "A8_Boss"), (2, 1): lab("0", 1, 1),
+            (1, 2): lab("0", 2, 2), (2, 2): lab("0", 2, 2), (1, 3): lab("0", 3, 3)}
+
+
+def test_rule_acceptance_from_per_game_coverage_with_the_archive_prefix_and_ledger():
+    """A2 item 3, first paragraph: a rule's prefix is the longest complete-deal prefix whose games pass every one of
+    its fields; the archive-checked prefix k' needs only acceptance; a non-arrival blocked on a rule field is reported
+    in the coverage ledger with its design weight and failed fields, not added to the prefix weights."""
+    labels = _labels3()
+    cov = {k: dict(ALL_PASS) for k in labels}
+    cov[(2, 2)]["packs"] = False                           # a pack-field failure on deal 2
+    k1 = R.rule_acceptance("K1", cov, labels)               # K1 does not read packs
+    assert (k1.k, k1.prefix_deals, k1.archive.k) == (3, (1, 2, 3), 3) and k1.ledger == {}
+    k3 = R.rule_acceptance("K3", cov, labels)
+    assert (k3.k, k3.prefix_deals) == (1, (1,)) and not k3.withheld()
+    assert k3.weights == {(1, 9): 1.0, (1, 1): 1.0, (2, 1): 1000.0}
+    assert (k3.archive.k, k3.archive.deals) == (3, (1, 2, 3))
+    assert k3.archive.weights == {(1, 9): 1.0, (1, 1): 1.0, **{k: 1000 / 3 for k in [(2, 1), (1, 2), (1, 3)]}}
+    assert k3.archive.blocked == {(2, 2): labels[(2, 2)]}
+    assert k3.ledger == {(2, 2): {"design_weight": 2.0, "fields": ["packs"], "label": labels[(2, 2)]}}
+    del cov[(1, 3)]                                         # deal 3 not accepted: the archive prefix stops at 2
+    assert R.rule_acceptance("K3", cov, labels).archive.k == 2
+    cov[(1, 9)]["masks"] = False                            # a census arrival blocked: census incomplete, gate withheld
+    k12 = R.rule_acceptance("K12", cov, labels)
+    assert k12.withheld() == "census incomplete" and k12.blocked == {(1, 9): (1.0, labels[(1, 9)])}
+
+
+def test_decisions_are_three_valued():
+    base = {"window": "mid", "copies": {"lower": [1, 2, 3], "upper": [1, 2, 3]}, "deals": {"lower": 12, "upper": 12},
+            "emax_horizon": {"lower": 0.5, "upper": 0.6}, "emax_all": {"lower": 1.0, "upper": 1.0},
+            "w1": {"lower": 0.0, "upper": 0.0}}
+    assert R.decisions(base) == {"failed": False, "gate": True, "roster": True}
+    assert R.decisions({**base, "w1": {"lower": 0.0, "upper": 0.3}})["roster"] is None
+    assert R.decisions({**base, "w1": {"lower": 0.3, "upper": 0.3}})["roster"] is False
+    assert R.decisions({**base, "emax_horizon": {"lower": 0.1, "upper": 0.6}}) == \
+        {"failed": False, "gate": None, "roster": None}
+    assert R.decisions({**base, "emax_horizon": {"lower": 0.1, "upper": 0.2}})["gate"] is False
+    assert R.decisions({**base, "emax_all": {"lower": 0.1, "upper": 0.2}})["failed"] is True
+    assert R.decisions({**base, "window": "early", "emax_all": {"lower": 0, "upper": 0.1}}) == \
+        {"failed": True, "gate": None, "roster": None}
+
+
+def test_a_decision_coverage_could_change_is_withheld_as_incomplete_coverage():
+    """A2 item 3, second paragraph: each decision (gate, failed, roster) is recomputed in the lower and upper
+    scenarios; a determinate base decision that changes or becomes indeterminate is withheld with reason "incomplete
+    coverage" (never "unvalidated horizon"), the early row included."""
+    base = {"window": "mid", "copies": {"lower": [1, 2, 3], "upper": [1, 2, 3]}, "deals": {"lower": 12, "upper": 12},
+            "emax_horizon": {"lower": 0.5, "upper": 0.6}, "emax_all": {"lower": 1.0, "upper": 1.0},
+            "w1": {"lower": 0.0, "upper": 0.0}}
+    same = {"lower": base, "upper": base}
+    assert R.status(base, "", same)["status"] == "phase1_pass"
+    low = {**base, "emax_horizon": {"lower": 0.3, "upper": 0.6}}
+    st = R.status(base, "", {"lower": low, "upper": base})
+    assert (st["status"], st["gate"], st["reason"]) == ("unresolved", None, "incomplete coverage")
+    assert st["coverage_test"]["gate"] == {"base": True, "lower": None, "upper": True, "withheld": True}
+    dead = {**base, "emax_horizon": {"lower": 0.0, "upper": 0.0}, "emax_all": {"lower": 0.0, "upper": 0.0}}
+    up = {**dead, "emax_all": {"lower": 0.0, "upper": 0.5}}
+    assert R.status(dead, "", {"lower": dead, "upper": dead})["status"] == "failed"
+    st = R.status(dead, "", {"lower": dead, "upper": up})
+    assert (st["status"], st["reason"]) == ("unresolved", "incomplete coverage")
+    early = {**dead, "window": "early"}
+    assert R.status(early, "", {"lower": early, "upper": {**up, "window": "early"}})["reason"] == "incomplete coverage"
+    assert R.status({**early, "emax_all": {"lower": 0, "upper": 0.5}})["reason"] == "unvalidated horizon"
+
+
+def test_phase1_table_runs_the_coverage_test_on_the_archive_prefix():
+    """A2 item 3 end to end on the rules side: no exposure on the field-checked prefix (k = 1) would fail K3, but a
+    non-arrival blocked on `packs` in deal 2 could appear with a reachable loss: in the upper scenario (k' = 3) the
+    all-later ceiling clears the floor, so `failed` is withheld; the lower scenario alone would keep it."""
+    labels = _labels3()
+    cov = {k: dict(ALL_PASS) for k in labels}
+    cov[(2, 2)]["packs"] = False
+    games = [game([], [], end_cell=labels[k]["end_cell"], copy_=k[0], deal=k[1]) for k in labels]   # K1 reads (2, 2)
+    for g in games:
+        g["label"] = labels[(g["copy"], g["deal"])]
+    acc = R.rule_acceptance("K3", cov, labels)
+    t = {c["rule"]: c for c in R.phase1_table(games, lambda r: R.rule_acceptance(r, cov, labels), conv_all())}
+    mid = t["K3"]["windows"][0]
+    assert mid["emax_all"]["upper"] == 0 and (mid["status"], mid["reason"]) == ("unresolved", "incomplete coverage")
+    assert mid["coverage_test"]["failed"] == {"base": True, "lower": True, "upper": False, "withheld": True}
+    assert mid["scenarios"]["upper"]["emax_all"]["upper"] > R.FLOOR and mid["prefix"] == {"k": 1, "archive_k": 3}
+    assert t["K1"]["windows"][0]["status"] == "failed"     # K1 reads no pack field: nothing blocked
+    assert acc.ledger and t["K3"]["coverage_ledger"] == [{"copy": 2, "deal": 2, "design_weight": 2.0,
+                                                          "fields": ["packs"], "end_cell": "A6_Big", "won": "0"}]

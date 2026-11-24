@@ -726,27 +726,43 @@ def _arrival(label: dict) -> bool:
 
 
 @dataclass(frozen=True)
+class ArchivePrefix:
+    """A2 item 3's archive-checked prefix for one rule: the longest prefix of complete deals (of the 500, hash order)
+    whose games are all accepted (completed and archive-checked), whatever their coverage. `weights`: the census at 1
+    and each non-arrival of those k deals that passes the rule's fields at 1,000 / k; `blocked`: each non-arrival of
+    those deals that fails one (key -> sample.tsv label), at 1,000 / k in the scenarios."""
+    k: int
+    deals: tuple
+    weights: dict
+    blocked: dict
+
+
+@dataclass(frozen=True)
 class Acceptance:
-    """What the checked capture supports for one rule (plan 3.1, 5(c)). The interface the round32_check reader (fix A)
-    fills, per rule:
+    """What the checked capture supports for one rule (plan 3.1, 5(c), A2 item 3), built by `rule_acceptance` from
+    each accepted game's coverage receipt:
     - `weights`: (copy, deal) -> design weight of every accepted game whose rule fields all pass (census arrivals 1,
-      complete-prefix non-arrivals 1,000 / k);
-    - `blocked`: (copy, deal) -> (design weight, sample.tsv label) of every design game without usable fields (a
-      census arrival that failed); it keeps its weight in the upper bounds, never counts as zero exposure;
+      prefix non-arrivals 1,000 / k);
+    - `blocked`: (copy, deal) -> (design weight, sample.tsv label) of each census arrival without usable fields; it
+      keeps its weight in the upper bounds, never counts as zero exposure;
     - `census_complete`, `k`: the census flag and the complete-deal prefix length (None while the census is
-      incomplete); `prefix_deals`: those k deals (the sampled deals the bootstrap resamples and the sample readout
-      covers);
-    - `checked`: False for weights that no coverage check produced (one-off reads): the gate is then withheld."""
+      incomplete); `prefix_deals`: those k deals (the deals the bootstrap resamples and the sample readout covers);
+    - `archive`: the archive-checked prefix for the coverage test (`ArchivePrefix`);
+    - `ledger`: the coverage ledger, each accepted non-arrival failing a rule field -> {design_weight, fields, label}
+      (reported apart, never added to the prefix weights);
+    - `checked`: False for weights no coverage check produced (one-off reads): every gate is then withheld."""
     weights: dict
     blocked: dict
     census_complete: bool
     k: int | None
-    labels: dict = field(default_factory=dict)          # (copy, deal) -> sample.tsv label, for accepted games unread
+    labels: dict = field(default_factory=dict)          # (copy, deal) -> sample.tsv label
     prefix_deals: tuple = ()
     checked: bool = True
+    archive: ArchivePrefix | None = None
+    ledger: dict = field(default_factory=dict)
 
     def withheld(self) -> str:
-        """Why the combined gate is withheld ("" when it is not): plan 3.1."""
+        """Why the combined gate is withheld ("" when it is not): plan 3.1, A2 item 3."""
         if not self.checked:
             return "unchecked input"
         if not self.census_complete:
@@ -768,31 +784,58 @@ class Acceptance:
         return cls(dict(weights), {}, False, None, prefix_deals=deals, checked=False)
 
 
-def rule_acceptance(rule: str, per_field: dict[str, dict], labels: dict) -> Acceptance:
-    """One rule's acceptance from the per-field results of `round32_check.read_prefix(path)["fields"]` (census flag,
-    census_missing, k, prefix_deals, weights; keys as (copy, deal) or "copy:deal") and the sample.tsv labels by (copy,
-    deal). The rule's prefix is the shortest of its fields' (a deal is complete for the rule when every game passes
-    every field), its census the union of their misses; a missing census arrival is blocked at weight 1. The prefix's
-    accepted games failing a field cannot exist (their deal would end the prefix); the per-field `blocked` games
-    beyond the prefix are not added, since the 1,000 / k weights already stand for their deals (fix report B)."""
-    def key(x):
-        return tuple(int(v) for v in (x.split(":") if isinstance(x, str) else x))
-    res = [per_field[f] for f in RULE_FIELDS[rule]]
-    missing = {key(m) for r in res for m in r.get("census_missing") or []}
-    blocked = {m: (1.0, labels.get(m, {})) for m in missing}
-    arrivals = {k for k, lab in labels.items() if _arrival(lab)}
-    if not all(r["census_complete"] for r in res):
-        return Acceptance({k: 1.0 for k in sorted(arrivals - missing)}, blocked, False, None, labels)
-    k = min(int(r["k"]) for r in res)
-    keys = set.intersection(*({key(x) for x in (r["weights"] or {})} for r in res)) if res else set()
-    weights = {g: 1.0 if g in arrivals else 1000.0 / k for g in sorted(keys) if g in arrivals or k}
-    order = next((r["prefix_deals"] for r in res if r.get("prefix_deals") is not None and len(r["prefix_deals"]) >= k),
-                 None)
-    if order is None:                                    # no prefix_deals given: the 500 deals in hash order
-        ranks = {int(d): int(lab["hash_rank"]) for (_, d), lab in labels.items()
-                 if str(lab.get("in_500")) == "1" and lab.get("hash_rank") not in (None, "")}
-        order = sorted(ranks, key=ranks.get)
-    return Acceptance(weights, blocked, True, k, labels, tuple(int(d) for d in order[:k]))
+def _prefix_order(labels: dict) -> list[tuple[int, list]]:
+    """The 500 deals in hash order, each with its copies' keys."""
+    by: dict[int, list] = {}
+    rank: dict[int, int] = {}
+    for key, lab in labels.items():
+        if str(lab.get("in_500")) == "1":
+            by.setdefault(key[1], []).append(key)
+            rank[key[1]] = int(lab["hash_rank"])
+    return [(d, sorted(by[d])) for d in sorted(by, key=rank.get)]
+
+
+def _leading(order: list, ok: Callable[[tuple], bool]) -> int:
+    k = 0
+    for _, keys in order:
+        if not all(ok(x) for x in keys):
+            break
+        k += 1
+    return k
+
+
+def rule_acceptance(rule: str, coverage: dict, labels: dict) -> Acceptance:
+    """One rule's acceptance (plan 3.1 "Capped stop", A2 item 3) from the accepted games' coverage receipts
+    (`coverage`: (copy, deal) -> {field: True when it passes}; a game absent from it was not accepted) and the
+    sample.tsv labels of every listed game. A game is usable for the rule when it is accepted and passes every field in
+    RULE_FIELDS[rule]. The census is complete when every Ante 8 Boss arrival is usable; the rule's prefix is the
+    longest complete-deal prefix of usable games; the archive prefix the longest of accepted games."""
+    fields = RULE_FIELDS[rule]
+    fails = {k: [f for f in fields if (c or {}).get(f) is not True] for k, c in coverage.items()}
+    usable = lambda k: k in fails and not fails[k]                  # noqa: E731
+    arrivals = sorted(k for k, lab in labels.items() if _arrival(lab))
+    ledger = {k: {"design_weight": float(labels[k].get("design_weight") or 2), "fields": f, "label": labels[k]}
+              for k, f in sorted(fails.items()) if f and not _arrival(labels.get(k, {}))}
+    missing = [k for k in arrivals if not usable(k)]
+    if missing:
+        return Acceptance({k: 1.0 for k in arrivals if usable(k)}, {k: (1.0, labels[k]) for k in missing}, False,
+                          None, labels, ledger=ledger)
+    order = _prefix_order(labels)
+    k = _leading(order, usable)
+    ka = _leading(order, lambda x: x in coverage)
+    weights = {a: 1.0 for a in arrivals}
+    for _, keys in order[:k]:
+        weights.update({x: 1000.0 / k for x in keys if not _arrival(labels[x])})
+    aw, ab = {a: 1.0 for a in arrivals}, {}
+    for _, keys in order[:ka]:
+        for x in keys:
+            if not _arrival(labels[x]):
+                if usable(x):
+                    aw[x] = 1000.0 / ka
+                else:
+                    ab[x] = labels[x]
+    return Acceptance(weights, {}, True, k, labels, tuple(d for d, _ in order[:k]),
+                      archive=ArchivePrefix(ka, tuple(d for d, _ in order[:ka]), aw, ab), ledger=ledger)
 
 
 # ------------------------------------------------------------------------------------------------ exposure
@@ -908,32 +951,72 @@ def exposure(rule: str, window: str, games: list[dict], weights: dict, conv: dic
     return aggregate(rule, window, units, weights, conv)
 
 
-def status(row: dict, withheld: str = "") -> dict:
-    """Phase 1 status of one rule-window row (plan 7 item 9, 6.5). With the combined gate withheld (3.1) a row is
-    unresolved, never failed. A row fails only when the accepted design's upper all-later E_max is below the floor.
-    Early rows are exposure only. The Phase 1 gate passes on the certain bounds; the roster test (6.5) then needs the
-    upper provisional E_max minus W_1 at the floor: certainly met with W_1's upper bound, else excluded ("winner
-    risk"), or open while W_1's bounds straddle it."""
+def decisions(row: dict) -> dict:
+    """The three Phase 1 decisions of one rule-window row, each three-valued (True, False, None when the bounds leave
+    it open): `failed` (plan 7: the upper all-later E_max below the floor), `gate` (plan 7: in all three copies, on at
+    least 10 deals and E_max >= the floor on the certain bounds; False when even the possible bounds miss it), and
+    `roster` (plan 6.5, review r2 Fix B ruling 8: given a passing gate, the upper provisional E_max minus W_1 at the
+    floor with W_1's upper bound, failing with its lower bound, open between). Early rows carry `failed` only."""
+    failed = row["emax_all"]["upper"] < FLOOR
+    if row["window"] == "early":
+        return {"failed": failed, "gate": None, "roster": None}
+    eh = row["emax_horizon"]
+    if len(row["copies"]["lower"]) == 3 and row["deals"]["lower"] >= MIN_DEALS and eh["lower"] >= FLOOR:
+        gate = True
+    elif len(row["copies"]["upper"]) == 3 and row["deals"]["upper"] >= MIN_DEALS and eh["upper"] >= FLOOR:
+        gate = None
+    else:
+        gate = False
+    roster = None
+    if gate:
+        roster = True if eh["upper"] - row["w1"]["upper"] >= FLOOR else \
+            (False if eh["upper"] - row["w1"]["lower"] < FLOOR else None)
+    return {"failed": failed, "gate": gate, "roster": roster}
+
+
+def status(row: dict, withheld: str = "", scenarios: dict | None = None) -> dict:
+    """Phase 1 status of one rule-window row (plan 7 item 9, 6.5, A2 item 3). With the combined gate withheld (3.1) a
+    row is unresolved, never failed. `scenarios`: the row recomputed on the archive-checked prefix with blocked
+    non-arrivals unexposed ("lower") and possibly exposed ("upper"). Each decision that is determinate on the row and
+    changes or becomes indeterminate in a scenario is withheld, reason "incomplete coverage" (`coverage_test` shows
+    the three values). Then: failed only on the upper all-later ceiling; early rows are exposure only ("unvalidated
+    horizon"); the gate passes on the certain bounds and the roster test decides phase1_pass, "winner risk (outside
+    the horizon)" or, while W_1 straddles it, "incomplete coverage (W_1)"."""
     if withheld:
         return {"status": "unresolved", "gate": None, "roster": None, "reason": f"incomplete coverage ({withheld})"}
-    if row["emax_all"]["upper"] < FLOOR:
+    d = decisions(row)
+    tripped: set[str] = set()
+    test = {}
+    for name, alt in ((n, decisions(r)) for n, r in (scenarios or {}).items()):
+        for q in d:
+            test.setdefault(q, {"base": d[q]})[name] = alt[q]
+    for q, t in test.items():
+        t["withheld"] = t["base"] is not None and any(v != t["base"] for n, v in t.items() if n != "base")
+        if t["withheld"]:
+            tripped.add(q)
+            d[q] = None
+    out = _compose(row, d, tripped)
+    return {**out, "coverage_test": test} if scenarios else out
+
+
+def _compose(row: dict, d: dict, tripped: set) -> dict:
+    cover = "incomplete coverage"
+    if d["failed"] is True:
         return {"status": "failed", "gate": False, "roster": None, "reason": "all-later E_max below the floor"}
     if row["window"] == "early":
-        return {"status": "unresolved", "gate": None, "roster": None, "reason": "unvalidated horizon"}
-    appear = len(row["copies"]["lower"]) == 3 and row["deals"]["lower"] >= MIN_DEALS
-    if appear and row["emax_horizon"]["lower"] >= FLOOR:
-        e = row["emax_horizon"]["upper"]
-        if e - row["w1"]["upper"] >= FLOOR:
+        return {"status": "unresolved", "gate": None, "roster": None,
+                "reason": cover if "failed" in tripped else "unvalidated horizon"}
+    if d["gate"] is True:
+        if d["roster"] is True:
             return {"status": "phase1_pass", "gate": True, "roster": True, "reason": ""}
-        if e - row["w1"]["lower"] < FLOOR:
+        if d["roster"] is False:
             return {"status": "unresolved", "gate": True, "roster": False, "reason": "winner risk (outside the horizon)"}
-        return {"status": "unresolved", "gate": True, "roster": None, "reason": "incomplete coverage (W_1)"}
-    could = len(row["copies"]["upper"]) == 3 and row["deals"]["upper"] >= MIN_DEALS and \
-        row["emax_horizon"]["upper"] >= FLOOR
-    if could:
-        return {"status": "unresolved", "gate": None, "roster": None, "reason": "incomplete coverage"}
+        return {"status": "unresolved", "gate": True, "roster": None,
+                "reason": cover if "roster" in tripped else "incomplete coverage (W_1)"}
+    if d["gate"] is None:
+        return {"status": "unresolved", "gate": None, "roster": None, "reason": cover}
     return {"status": "unresolved", "gate": False, "roster": None,
-            "reason": "unvalidated horizon" if row["emax_horizon"]["upper"] < FLOOR
+            "reason": cover if tripped else "unvalidated horizon" if row["emax_horizon"]["upper"] < FLOOR
             else "appearance below the gate (copies or deals)"}
 
 
@@ -944,9 +1027,27 @@ def _label(acc: Acceptance, key) -> dict:
     return acc.labels[key]
 
 
+def _scenario_rows(rule: str, window: str, acc: Acceptance, by_key: dict, conv: dict) -> dict:
+    """A2 item 3's two recomputations on the archive-checked prefix: blocked non-arrivals unexposed ("lower") or
+    possibly exposed for their copy and deal with their archived loss in each ceiling an anchor could reach
+    ("upper"); every other game keeps its certain and possible bounds."""
+    ar = acc.archive
+    units = [unit(rule, window, by_key[k], by_key[k]["label"], k) if k in by_key else
+             unit(rule, window, None, _label(acc, k), k) for k in ar.weights]
+    w = {**ar.weights, **{k: 1000.0 / ar.k for k in ar.blocked}}
+    up = [unit(rule, window, None, lab, k) for k, lab in ar.blocked.items()]
+    return {"lower": aggregate(rule, window, units, w, conv), "upper": aggregate(rule, window, units + up, w, conv)}
+
+
+def _ledger_rows(acc: Acceptance) -> list[dict]:
+    return [{"copy": k[0], "deal": k[1], "design_weight": v["design_weight"], "fields": v["fields"],
+             "end_cell": v["label"].get("end_cell"), "won": v["label"].get("won")} for k, v in acc.ledger.items()]
+
+
 def phase1_table(games: list[dict], acceptance, conv: dict) -> list[dict]:
-    """Every rule's class row: its mid and late window rows and the Phase 1-only early row, with statuses.
-    `acceptance`: an `Acceptance` for every rule, a callable rule -> `Acceptance` (rule-specific coverage), or a
+    """Every rule's class row: its mid and late window rows and the Phase 1-only early row, with statuses, the prefix
+    each used (k and the archive-checked k'), the coverage test's scenario rows, and the coverage ledger.
+    `acceptance`: a callable rule -> `Acceptance` (rule-specific coverage), one `Acceptance` for every rule, or a
     {(copy, deal): weight} map read as `Acceptance.unchecked` (exposure reported, gates withheld)."""
     if not callable(acceptance) and not isinstance(acceptance, Acceptance):
         acceptance = Acceptance.unchecked(acceptance)
@@ -958,13 +1059,17 @@ def phase1_table(games: list[dict], acceptance, conv: dict) -> list[dict]:
         weights = {**acc.weights, **{k: w for k, (w, _) in acc.blocked.items()}}
         rows = []
         for window in ("mid", "late", "early"):
-            units = [unit(rule, window, by_key[k], by_key[k]["label"], k) for k in acc.weights if k in by_key]
-            units += [unit(rule, window, None, lab, k) for k, (_, lab) in acc.blocked.items()]
-            units += [unit(rule, window, None, _label(acc, k), k) for k in acc.weights if k not in by_key]
+            units = _units(rule, window, acc, by_key) + [unit(rule, window, None, lab, k)
+                                                         for k, (_, lab) in acc.blocked.items()]
             r = aggregate(rule, window, units, weights, conv)
-            r.update(status(r, why), withheld=why, k=acc.k, census_complete=acc.census_complete)
+            sc = _scenario_rows(rule, window, acc, by_key, conv) if acc.archive is not None and not why else None
+            r.update(status(r, why, sc), withheld=why, k=acc.k, census_complete=acc.census_complete,
+                     prefix={"k": acc.k, "archive_k": None if acc.archive is None else acc.archive.k})
+            if sc is not None:
+                r["scenarios"] = {n: {q: x[q] for q in ("copies", "deals", "emax_horizon", "emax_all", "w1",
+                                                         "blocked_weight")} for n, x in sc.items()}
             rows.append(r)
-        out.append({"rule": rule, "windows": rows})
+        out.append({"rule": rule, "windows": rows, "coverage_ledger": _ledger_rows(acc)})
     return out
 
 
