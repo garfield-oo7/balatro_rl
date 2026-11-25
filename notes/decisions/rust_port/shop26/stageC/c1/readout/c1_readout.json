@@ -958,12 +958,12 @@
   ],
   "jl_root": "/tmp/claude-1000/-home-lostcase-personal-projects-balatro-rl/15c76a64-9a33-4709-bf6c-3623b0b489da/scratchpad/jl_all",
   "probes": [
-   "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/took_s1.json",
-   "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/took_s2.json",
-   "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/took_s3.json",
-   "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s1.json",
-   "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s2.json",
-   "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s3.json"
+   "notes/decisions/rust_port/shop26/stageC/c1/probes/took_s1.json",
+   "notes/decisions/rust_port/shop26/stageC/c1/probes/took_s2.json",
+   "notes/decisions/rust_port/shop26/stageC/c1/probes/took_s3.json",
+   "notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s1.json",
+   "notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s2.json",
+   "notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s3.json"
   ]
  },
  "exposure": {
@@ -1309,7 +1309,7 @@
  },
  "probes": [
   {
-   "path": "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/took_s1.json",
+   "path": "notes/decisions/rust_port/shop26/stageC/c1/probes/took_s1.json",
    "lineage": "s1",
    "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s1/ckpt/ppo_6506272_steps.zip",
    "bound": {
@@ -1345,7 +1345,7 @@
    "took": false
   },
   {
-   "path": "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/took_s2.json",
+   "path": "notes/decisions/rust_port/shop26/stageC/c1/probes/took_s2.json",
    "lineage": "s2",
    "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s2/ckpt/ppo_6505872_steps.zip",
    "bound": {
@@ -1381,7 +1381,7 @@
    "took": false
   },
   {
-   "path": "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/took_s3.json",
+   "path": "notes/decisions/rust_port/shop26/stageC/c1/probes/took_s3.json",
    "lineage": "s3",
    "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s3/ckpt/ppo_6506272_steps.zip",
    "bound": {
@@ -1417,7 +1417,7 @@
    "took": false
   },
   {
-   "path": "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s1.json",
+   "path": "notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s1.json",
    "lineage": "s1",
    "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s1/final.zip",
    "bound": {
@@ -1476,7 +1476,7 @@
    }
   },
   {
-   "path": "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s2.json",
+   "path": "notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s2.json",
    "lineage": "s2",
    "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s2/final.zip",
    "bound": {
@@ -1535,7 +1535,7 @@
    }
   },
   {
-   "path": "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s3.json",
+   "path": "notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s3.json",
    "lineage": "s3",
    "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s3/final.zip",
    "bound": {

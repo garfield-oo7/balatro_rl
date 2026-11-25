@@ -178,19 +178,23 @@ def games_line(cells: dict) -> dict:
 # ------------------------------------------------------------------------------------------------ 3. (kept)
 def kept_line(cells: dict, arm: str) -> dict:
     """Prereg 5.1 (kept), Blueprint only, pooled over the arm's copies; classes from the frozen `classify_window`."""
-    cls, sales, ent = [], {}, []
+    cls, ent, at_sale = [], [], []
     for (a, _), cell in ordered(cells):
         if a != arm:
             continue
         ends = {d: int(r["c_blinds_end"]) for d, r in cell["rows"].items()}
-        cls += [c for c in sc.classify_window(cell["c_acq"], cell["c_removed"], ends) if c["key"] == BP]
-        for s in sorted(cell["c_sales"], key=lambda s: int(s["step"])):
-            sales.setdefault((int(s["seed"]), int(s["sid"])), s)
+        mine = [c for c in sc.classify_window(cell["c_acq"], cell["c_removed"], ends) if c["key"] == BP]
+        cls += mine
+        # the sale snapshot of a sold_within copier, joined within this copy at its removal step (sort ids repeat
+        # across games, and the same (deal, sort id) can occur in another copy of the arm)
+        gone = {(int(r["seed"]), int(r["sid"])): int(r["step"]) for r in cell["c_removed"] if r["how"] == "sold"}
+        sales = {(int(s["seed"]), int(s["sid"]), int(s["step"])): s for s in cell["c_sales"]}
+        at_sale += [sales.get((int(c["seed"]), int(c["sid"]), gone.get((int(c["seed"]), int(c["sid"])), -1)))
+                    for c in mine if c["class"] == "sold_within"]
         ent += [e for e in cell["c_entries"] if e["key"] == BP]
     n, count = len(cls), Counter(c["class"] for c in cls)
     sold = count["sold_within"]
     live = sum(int(e["live"]) for e in ent)
-    at_sale = [sales.get((int(c["seed"]), int(c["sid"]))) for c in cls if c["class"] == "sold_within"]
     found = [s for s in at_sale if s is not None]
     sold_ok, live_ok = 4 * sold <= n, len(ent) > 0 and 2 * live >= len(ent)
     return {"arm": arm, "copies": sum(a == arm for a, _ in cells), "acq": n,

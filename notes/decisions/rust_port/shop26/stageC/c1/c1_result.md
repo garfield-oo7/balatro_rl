@@ -1,6 +1,7 @@
 # shop26 Stage C1 result and route (25 Nov 2026, run thread)
 
-Interim until the fresh Sol review of this file (`advisor/shop26_stageC_c1_result_sol.md`) agrees.
+Reviewed by a fresh Sol (gpt-6.2-sol, high): **AGREE, 0 blocking** (`advisor/shop26_stageC_c1_result_sol.md`; it
+recomputed every number below from the raw shards). Its non-blocking notes are applied here.
 
 ## Sources
 - Frozen prereg `shop26/stageC_prereg.md` (sha256 d2e8fd03...), sections 5.1 (route), 5.3, 5.4.
@@ -76,14 +77,33 @@ interval (deals resampled jointly across lineages, copies fixed):
 Wins, 6,000 games per arm (descriptive): P 103 (1.72%), O 139 (2.32%), OT 131 (2.18%).
 
 What this does and does not mean:
-- These are three trained copies per arm on fixed deals. The interval counts deal noise only and treats the copies as
-  fixed. Copy-to-copy spread at +1M steps has been large in this project (shop19 copy sd about 0.14-0.24). So O's
-  +0.43 is a strong hint, not a verdict.
-- C2-O is the pre-registered verdict for O's blinds: 30 new copies, 2,000 new ordinary deals, copies as the unit.
-- O does not buy more Blueprints, so its gain, if real, must come from elsewhere. That is in line with AO1 reordering
-  every board from Ante 1 during training, which changes what PPO sees in every game, not only copier games.
-- OT - O is negative in every lineage. The teacher bought more Blueprints and cost blinds against O. This is descriptive
-  (one copy per lineage), and it does not isolate why.
+- O averaged 0.434 more blinds than P on these deals, across the three trained lineage pairs. The interval reflects
+  deal variation for these copies only: the copies are held fixed, and copy-to-copy spread at +1M steps has been large
+  in this project (shop19 copy sd about 0.14-0.24). C2-O, with 30 new copies and 2,000 new ordinary deals and copies as
+  the unit, tests whether the gain repeats with freshly trained copies. It is the pre-registered verdict for O's blinds.
+- Blueprint's part in O's gain is open. O bought 19 and picked 2 Blueprints, against P's 12 and 4. It missed the
+  all-three-lineage acquisition gate, but it had more live Blueprint blind entries than P in every lineage. AO1 reorders
+  every board from Ante 1 in training, so it changes what PPO sees in every game, not only copier games (a guess, not
+  tested here).
+- OT acquired more Blueprints than P and averaged 0.333 fewer blinds than O in these copies (one copy per lineage; this
+  does not isolate why). The OT sales describe compatibility at one board order; how strong the target was, and why
+  the sale happened, remain open.
+
+## What the teacher bank rests on (prereg 4.1, stated for every write-up)
+
+Each kept label is a legal, funded decision at a real shop state that AO1-ranked K would also make, with the same copied
+joker as in the game where V was measured. The probe states and labels come from AO2 games (Stage B), and AO1 play could
+reach different shops. V = +0.83 belongs to the whole AO2 Blueprint-only stratum. The value of the retained subset under
+AO1 is unknown, and an AO1-compatible target can still be weak.
+
+## Training exposure (plan section 4 readout 5)
+
+Per arm over 3 x 1,000,000 steps (`c1_readout.txt` section 7), Blueprint buys / picks / sales per 100k steps: P 1.6 /
+1.6 / 1.5, O 1.3 / 1.7 / 1.4, OT 7.6 / 1.9 / 7.1. Games holding either copier per 100k steps: P 27.8, O 29.0, OT 48.0.
+The layer's logs count games holding either copier, so the plan's absolute count of Blueprint-holding training games
+cannot be read from them. That count serves the 100-game split of the "took but did not stay" branch. This cohort went
+through "did not take", whose next diagnosis is the implementation and the teacher's agreement on its fitting labels
+(`shop_teacher.jsonl`).
 
 ## Opportunity readout (prereg 5.3, descriptive)
 
