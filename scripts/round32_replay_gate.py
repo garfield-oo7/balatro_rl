@@ -1,5 +1,5 @@
 """Round 32 Phase 2 replay gate: Check 1 and Check 2 over `lists/rr78_replay20.tsv` (plan 6.2 as amended by A3 v3
-item 3 and A5 v3 option (ii); build stage 1 brief deliverable 5; code review r1 G1-G6).
+item 3 and A5 v3 option (ii); build stage 1 brief deliverable 5; code review r1 G1-G6 and r2 G1-G6c).
 
     python scripts/round32_replay_gate.py --verdict OUT.json --capture OUT/capture --campaign-log LOG.tsv \
         [--replay-list notes/decisions/rust_port/round32/lists/rr78_replay20.tsv]
@@ -9,16 +9,31 @@ item 3 and A5 v3 option (ii); build stage 1 brief deliverable 5; code review r1 
 - the last campaign-log row of phase "freeze" carrying `gate_head=<40 hex>` and `map_sha256=<64 hex>` names the
   repository HEAD, and every file the gate loads from `scripts/` (`implementation_files`), the map and the list are the
   bytes of that commit (`git ls-tree HEAD`), and the map hashes to map_sha256;
-- the verdict does not exist, and the freeze scope's claim is free (`_claim`).
+- every loaded `scripts/` module runs the code of its verified source (`_stale_loaded_code`, r2 G5): no bytecode file
+  the source loader would accept, under any cache prefix or invalidation mode, holds other code. The CLI goes
+  further: before it imports any `scripts/` module it installs a loader that compiles each from its source bytes and
+  never reads or writes a `.pyc` (`_source_only_imports`);
+- the OUT verifies (`input_snapshot`: `accepted_games` and the capture folder its rows bind, r2 G6c), before any
+  claim is spent;
+- the verdict does not exist, and the claim is free (`_claim`).
 
-**One binding execution per freeze** (G6). A freeze scope is the campaign log and the frozen (gate_head, map_sha256).
-Its claims are directories under `<campaign log>.gate-claims/`, made with `mkdir` (exclusive, so concurrent runs in
-threads or processes get exactly one winner): `attempt-1`, `attempt-2` (the one pre-declared retry) and `published`.
-The winning run writes its start marker `<verdict>.started` (`.retry.started` for the retry) holding its inputs,
-computes everything in memory, prints no per-evaluation result, and publishes the verdict once: a temporary file in
-the verdict's folder renamed onto the verdict, refused if a verdict appeared meanwhile. The first verdict, complete or
-incomplete, binds. The retry runs only after an attempt that published nothing, with a campaign-log row of phase
-"gate_retry" naming the same gate_head and map_sha256, at the same verdict path and inputs.
+**One binding execution per freeze and input** (r2 G6a, G6b). The claim is keyed on content, not on paths: the frozen
+(gate_head, map_sha256), the pinned list digest and the OUT's verified input snapshot. It lives in the repository's
+git common directory, `round32-gate-claims/inputs/<key>/`, so a copied or moved campaign log, verdict path or OUT
+resolves to the same claim, and removing the log's or the verdict's folder frees nothing. A second index,
+`round32-gate-claims/outs/<freeze and OUT path>/`, names each input snapshot this freeze has claimed at one OUT
+location; a run over the same OUT whose accepted inputs changed since an attempt is refused. A run takes an exclusive
+lock (`flock`) on both folders and holds it through computation and publication, so no other run, thread or process,
+gets past the claim while an attempt runs; the lock ends when the attempt returns, raises or its process dies. Under
+the lock, state is made with `mkdir`: `attempt-1` (with a folder named by the digest of its verdict, capture and
+campaign-log paths), `attempt-2` (the one pre-declared retry) and `published`. The winning run writes its start marker
+`<verdict>.started` (`.retry.started` for the retry) holding its inputs, computes everything in memory, prints no
+per-evaluation result, refuses to publish if the input snapshot changed during the run, and publishes the verdict
+once: a temporary file in the verdict's folder renamed onto the verdict, refused if a verdict appeared meanwhile. The
+first verdict, complete or incomplete, binds. The retry runs only after attempt 1 ended without a verdict, with a
+campaign-log row of phase "gate_retry" naming the same gate_head and map_sha256, over the same input snapshot and
+the same verdict, capture and campaign-log paths. A refused run spends neither the attempt nor the retry. The claim
+is per machine (per repository): a run on another machine's clone has its own registry.
 
 **Inputs from acceptance** (G3). `capture` is the `capture/` folder of the production dispatcher OUT. The games are
 `round32_check.accepted_games(OUT, "census")`, each re-verified against its acceptance row, and every part is read at
@@ -66,7 +81,32 @@ import subprocess
 import sys
 from pathlib import Path
 
-import replacement_rule as rr
+
+def _source_only_imports(scripts: Path) -> None:
+    """The CLI's import path (code review r2 G5): every `scripts/` module this process imports from now on is compiled
+    from its source bytes, never read from a `.pyc` (whatever its invalidation mode or cache prefix), and none is
+    written. Installed before the gate imports any `scripts/` module; `run` still verifies what was loaded."""
+    from importlib.machinery import SOURCE_SUFFIXES, FileFinder, SourceFileLoader
+
+    class SourceOnlyLoader(SourceFileLoader):
+        round32_source_only = True
+
+        def path_stats(self, path):                 # without stats, SourceLoader.get_code compiles the source
+            raise OSError("a verified scripts/ module is compiled from its source, never from bytecode")
+
+    def hook(path):
+        if Path(path or ".").resolve() != scripts:
+            raise ImportError("not the scripts folder")
+        return FileFinder(path, (SourceOnlyLoader, SOURCE_SUFFIXES))
+
+    sys.path_hooks.insert(0, hook)
+    sys.path_importer_cache.clear()
+
+
+if __name__ == "__main__":
+    _source_only_imports(Path(__file__).resolve().parent)
+
+import replacement_rule as rr  # noqa: E402 (after the CLI's import path, G5)
 import round32_capture as rc
 import round32_check as acceptance
 import round32_p2_check as checker
@@ -782,6 +822,75 @@ def _blob(raw: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
 
 
+def _pyc_code(cfile: Path, source: Path, src: bytes):
+    """The code object the standard source loader would take from `cfile` for `source` (CPython's validation: magic,
+    then a timestamp pyc's source mtime and size, or a hash pyc's source hash unless unchecked), or None when it would
+    compile the source instead."""
+    import _imp
+    import marshal
+    from importlib.util import MAGIC_NUMBER, source_hash
+    try:
+        data = cfile.read_bytes()
+    except OSError:
+        return None
+    if len(data) < 16 or data[:4] != MAGIC_NUMBER:
+        return None
+    flags = int.from_bytes(data[4:8], "little")
+    if flags & 1:
+        mode = _imp.check_hash_based_pycs
+        if mode != "never" and (flags & 2 or mode == "always") and data[8:16] != source_hash(src):
+            return None
+    else:
+        st = source.stat()
+        if int.from_bytes(data[8:12], "little") != int(st.st_mtime) & 0xFFFFFFFF or \
+                int.from_bytes(data[12:16], "little") != st.st_size & 0xFFFFFFFF:
+            return None
+    try:
+        return marshal.loads(data[16:])
+    except (EOFError, ValueError, TypeError):
+        return _UNREADABLE                          # bytecode the loader cannot read is never the source's code
+
+
+_UNREADABLE = object()
+
+
+@functools.lru_cache(maxsize=256)
+def _source_code(src: bytes, path: str):
+    return compile(src, path, "exec", dont_inherit=True)
+
+
+def _stale_loaded_code() -> list[str]:
+    """Every loaded `scripts/` module (the `implementation_files` this process holds) whose code may not be its source's
+    (code review r2 G5): loaded by a loader other than the source loader, or with a bytecode file the source loader
+    would accept (any cache prefix, any invalidation mode) whose code is not the compile of the source bytes. A script
+    run as `__main__` and a module the CLI's source-only loader compiled run their source."""
+    from importlib.machinery import SourceFileLoader
+    from importlib.util import cache_from_source
+    scripts, bad = (SOURCE / "scripts").resolve(), []
+    for name, m in list(sys.modules.items()):
+        f = getattr(m, "__file__", None)
+        if not f or Path(f).resolve().parent != scripts:
+            continue
+        p, spec = Path(f).resolve(), getattr(m, "__spec__", None)
+        loader = getattr(spec, "loader", None)
+        if p.suffix != ".py":
+            bad.append(f"{name} (loaded from {p.name})")
+        elif spec is None:
+            if name != "__main__":
+                bad.append(f"{name} (no import spec)")
+        elif getattr(loader, "round32_source_only", False):
+            continue
+        elif type(loader) is not SourceFileLoader:
+            bad.append(f"{name} (loader {type(loader).__name__})")
+        else:
+            src = p.read_bytes()
+            for c in dict.fromkeys(x for x in (spec.cached, cache_from_source(str(p))) if x):
+                code = _pyc_code(Path(c), p, src)
+                if code is not None and code != _source_code(src, str(p)):
+                    bad.append(f"{name} (bytecode {c})")
+    return bad
+
+
 def _refuse_unless_frozen(verdict: Path, campaign_log: Path) -> tuple[str, str]:
     """The freeze checks (module docstring): (gate_head, map_sha256), or GateRefused naming the cause."""
     gate_head, map_sha = _freeze_row(campaign_log, "freeze")[-1]
@@ -803,6 +912,9 @@ def _refuse_unless_frozen(verdict: Path, campaign_log: Path) -> tuple[str, str]:
     if changed:
         raise GateRefused(f"{len(changed)} implementing, map or list files are not the bytes of the frozen gate_head "
                           f"{gate_head}: {changed[:5]}")
+    if stale := _stale_loaded_code():
+        raise GateRefused(f"{len(stale)} loaded scripts/ modules are not the code of their verified source at the "
+                          f"frozen gate_head {gate_head}: {stale[:5]}")
     if hashlib.sha256((ROOT / MAP_REL).read_bytes()).hexdigest() != map_sha:
         raise GateRefused(f"the sha256 of {Path(MAP_REL).name} is not the frozen map_sha256 {map_sha}")
     if verdict.exists():
@@ -828,51 +940,110 @@ def _freeze_row(campaign_log: Path, phase: str) -> list[tuple[str, str]]:
 
 
 # ------------------------------------------------------------------------------------------------ one execution (G6)
+SNAPSHOT_SCHEMA = "round32-gate-inputs-v1"
+CLAIMS = "round32-gate-claims"
+
+
+def input_snapshot(capture) -> str:
+    """The digest of the OUT's verified acceptance input (code review r2 G6b): `capture` must be the capture folder
+    of an OUT that `round32_check.accepted_games(OUT, "census")` verifies (ValueError otherwise), and the digest covers
+    the accepted membership and each game's acceptance row, which binds its line, every capture part or its absence,
+    and its coverage receipt by sha256. Files outside the receipts do not enter it. An OUT that accepted no game has
+    no content to name it, so its digest names its capture folder's resolved path."""
+    capture = Path(capture)
+    games = _verified_out(capture)
+    body = {"schema": SNAPSHOT_SCHEMA, "games": [[list(k), games[k]["ledger"]] for k in sorted(games)]}
+    if not games:
+        body["empty_capture"] = str(capture.resolve())
+    return hashlib.sha256(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _claims_root() -> Path:
+    """The persistent claim registry: `round32-gate-claims/` in the git common directory of ROOT, shared by every
+    worktree of the repository, outside any path the caller chooses."""
+    common = Path(_git("rev-parse", "--git-common-dir").strip())
+    return (common if common.is_absolute() else ROOT / common).resolve() / CLAIMS
+
+
+def _digest(**fields) -> str:
+    return hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
+
+
 def _write_new(path: Path, text: str) -> None:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
     with os.fdopen(fd, "w") as f:
         f.write(text)
 
 
-def _claim(frozen: tuple[str, str], verdict: Path, capture: Path, campaign_log: Path) -> tuple[Path, Path]:
-    """The freeze scope's exclusive claim (module docstring): (scope folder, start marker written), or GateRefused."""
+def _hold(folder: Path) -> int | None:
+    """An exclusive lock on `folder` (made if missing) for as long as this run holds the returned descriptor, or None
+    when another run holds it. The lock ends with the descriptor: when the run returns or raises (`_release`), or
+    when its process dies."""
+    import fcntl
+    folder.mkdir(parents=True, exist_ok=True)
+    fd = os.open(folder, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        return None
+    return fd
+
+
+def _release(held: list) -> None:
+    for fd in held:
+        os.close(fd)
+
+
+def _claim(frozen: tuple[str, str], snapshot: str, verdict: Path, capture: Path, campaign_log: Path, held: list) -> Path:
+    """The freeze's exclusive claim on one verified input (module docstring): its claim folder, with the start marker
+    written and both locks appended to `held`, or GateRefused (nothing spent)."""
     gate_head, map_sha = frozen
-    log = Path(campaign_log).resolve()
-    scope = log.parent / f"{log.name}.gate-claims" / hashlib.sha256(f"{gate_head}:{map_sha}".encode()).hexdigest()[:24]
+    key = _digest(gate_head=gate_head, map_sha256=map_sha, list_sha256=LIST_SHA256, inputs=snapshot)
+    out = _digest(gate_head=gate_head, map_sha256=map_sha, list_sha256=LIST_SHA256,
+                  out=str(Path(capture).resolve().parent))
+    root = _claims_root()
+    claim, by_out = root / "inputs" / key, root / "outs" / out
+    for folder in (by_out, claim):
+        fd = _hold(folder)
+        if fd is None:
+            raise GateRefused("another gate run holds this freeze's claim on these inputs: an attempt is running")
+        held.append(fd)
+    if others := sorted(p.name for p in by_out.iterdir() if p.name != key):
+        raise GateRefused(f"this freeze's gate ran on this OUT over other accepted inputs (claim {others[0][:16]}): its "
+                          "input snapshot changed since that attempt")
+    if (claim / "published").exists():
+        raise GateRefused("this freeze's verdict over these inputs is published: the first gate verdict binds")
+    paths = _digest(verdict=str(verdict.resolve()), capture=str(Path(capture).resolve()),
+                    campaign_log=str(Path(campaign_log).resolve()))
     inputs = json.dumps({"gate_head": gate_head, "map_sha256": map_sha, "list_sha256": LIST_SHA256,
-                         "campaign_log": str(log), "capture": str(Path(capture).resolve()),
-                         "verdict": str(verdict.resolve())}, sort_keys=True) + "\n"
+                         "input_snapshot": snapshot, "claim": str(claim), "campaign_log": str(Path(campaign_log).resolve()),
+                         "capture": str(Path(capture).resolve()), "verdict": str(verdict.resolve())},
+                        sort_keys=True) + "\n"
     first, retry = verdict.with_name(verdict.name + ".started"), verdict.with_name(verdict.name + ".retry.started")
-    if not (scope / "attempt-1").exists():
+    if not (claim / "attempt-1").exists():
         if first.exists():
             raise GateRefused(f"{first.name} exists without this freeze's claim: a gate started there")
-        scope.mkdir(parents=True, exist_ok=True)
-        try:
-            (scope / "attempt-1").mkdir()
-        except FileExistsError:
-            raise GateRefused("another run claimed this freeze") from None
+        (by_out / key).mkdir(exist_ok=True)
+        (claim / "attempt-1").mkdir()
+        (claim / "attempt-1" / paths).mkdir()
         _write_new(first, inputs)
-        return scope, first
-    if (scope / "published").exists():
-        raise GateRefused("this freeze's verdict is published: the first gate verdict binds")
+        return claim
+    # attempt 1 ended (this run holds its lock) without publishing
     if not _freeze_row(campaign_log, "gate_retry").count(frozen):
-        raise GateRefused(f"this freeze's attempt ({first.name}) published no verdict; one rerun needs a gate_retry "
-                          "row naming the same gate_head and map_sha256")
-    try:
-        same = first.read_text() == inputs
-    except OSError:
-        same = False
-    if not same:
-        raise GateRefused(f"the retry reruns the first attempt's inputs at its verdict path ({first.name})")
-    try:
-        (scope / "attempt-2").mkdir()
-    except FileExistsError:
-        raise GateRefused("this freeze's one retry is used") from None
+        raise GateRefused(f"this freeze's attempt published no verdict; one rerun needs a gate_retry row naming the "
+                          f"same gate_head and map_sha256")
+    if not (claim / "attempt-1" / paths).exists():
+        raise GateRefused(f"the retry reruns the first attempt at its verdict, capture and campaign-log paths "
+                          f"({first.name})")
+    if (claim / "attempt-2").exists() or retry.exists():
+        raise GateRefused("this freeze's one retry is used")
+    (claim / "attempt-2").mkdir()
     _write_new(retry, inputs)
-    return scope, retry
+    return claim
 
 
-def _publish(verdict: Path, out: dict, scope: Path) -> None:
+def _publish(verdict: Path, out: dict, claim: Path) -> None:
     """The verdict once: a temporary file in its folder renamed onto it, refused if a verdict appeared meanwhile."""
     tmp = verdict.with_name(f".{verdict.name}.tmp")
     tmp.write_text(json.dumps(out, sort_keys=True, default=str) + "\n")
@@ -880,18 +1051,25 @@ def _publish(verdict: Path, out: dict, scope: Path) -> None:
         os.remove(tmp)
         raise GateRefused(f"{verdict.name} appeared during the run: the first published verdict binds")
     os.rename(tmp, verdict)
-    (scope / "published").mkdir(exist_ok=True)
+    (claim / "published").mkdir(exist_ok=True)
 
 
 def run(*, verdict, capture, replay_list, campaign_log) -> dict:
     """The gate (module docstring). Returns the verdict it wrote."""
-    verdict, campaign_log = Path(verdict), Path(campaign_log)
+    verdict, capture, campaign_log = Path(verdict), Path(capture), Path(campaign_log)
     raw = _pinned_list(Path(replay_list))
     frozen = _refuse_unless_frozen(verdict, campaign_log)
-    scope, _ = _claim(frozen, verdict, Path(capture), campaign_log)
-    rows = list(csv.DictReader(io.StringIO(raw.decode()), delimiter="\t"))
-    out = compute(Path(capture), rows)
-    _publish(verdict, out, scope)
+    snapshot = input_snapshot(capture)                 # the OUT verifies before any claim is spent (r2 G6c)
+    held: list = []
+    try:
+        claim = _claim(frozen, snapshot, verdict, capture, campaign_log, held)
+        rows = list(csv.DictReader(io.StringIO(raw.decode()), delimiter="\t"))
+        out = compute(capture, rows)
+        if input_snapshot(capture) != snapshot:
+            raise GateRefused("the OUT's accepted inputs changed during the run: no verdict over other inputs")
+        _publish(verdict, out, claim)
+    finally:
+        _release(held)
     return out
 
 
