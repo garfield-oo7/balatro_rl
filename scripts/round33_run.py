@@ -600,7 +600,8 @@ def watch_parent(poll: float) -> None:
 
 def driver_ticks(out: Path) -> threading.Event:
     """Append `wall<TAB>monotonic` to OUT/driver_tick.tsv now (after closing a torn line a killed driver left) and every
-    wd.DRIVER_TICK seconds from a daemon thread, each line flushed and synced, until the returned event is set."""
+    wd.DRIVER_TICK seconds from a daemon thread, each line flushed and synced, until the returned event is set. A tick
+    that fails ends the process (exit 71)."""
     path, stop = Path(out) / wd.DRIVER_TICKS, threading.Event()
     torn = path.exists() and path.stat().st_size > 0 and wd.last_byte(path) != b"\n"
     f = open(path, "a")
@@ -613,9 +614,14 @@ def driver_ticks(out: Path) -> threading.Event:
         os.fsync(f.fileno())
 
     def loop() -> None:
-        with f:
-            while not stop.wait(wd.DRIVER_TICK):
-                tick()
+        try:
+            with f:
+                while not stop.wait(wd.DRIVER_TICK):
+                    tick()
+        except BaseException as e:                        # no tick, no bound: the driver ends, its workers follow
+            print(f"round33: the driver tick failed ({type(e).__name__}: {e}); the run stops here", file=sys.stderr,
+                  flush=True)
+            os._exit(71)
     tick()
     threading.Thread(target=loop, name="round33-driver-tick", daemon=True).start()
     return stop
@@ -741,6 +747,15 @@ def verify(out: Path, doc: dict, data: dict) -> list[str]:
     return bad
 
 
+def results_text(data: dict) -> str:
+    """json.dumps(data), byte for byte, with `data["results"]` (its last key) encoded one copy at a time: one encoder
+    call over a whole b1 run (1.75 GB) holds the GIL for about 6 s on Linux, which would stall the driver tick."""
+    if list(data)[-1] != "results":
+        raise ValueError("results must be the last key")
+    head = json.dumps({**data, "results": []})            # ... "results": []}
+    return head[:-2] + ", ".join(json.dumps(r) for r in data["results"]) + head[-2:]
+
+
 def write_atomic(out: Path, name: str, text: str) -> None:
     """OUT/name through a flushed temporary file; refused once the watchdog has capped OUT."""
     out = Path(out)
@@ -801,7 +816,7 @@ def play_out(out: Path, sha256: str | None = None, i0: dict | None = None) -> di
     if bad := verify(out, doc, data):
         write_atomic(out, "invalid.json", json.dumps({"problems": bad}, indent=1) + "\n")
         raise SystemExit("round33: the finished run fails its checks:\n  " + "\n  ".join(bad))
-    text = json.dumps(data)
+    text = results_text(data)
     write_atomic(out, "results.json", text)
     games = sum(len(r["rows"]) for r in results)
     ck = ckpt_sha256(out)                                 # the records verify() read, bound for certify
@@ -860,7 +875,8 @@ def certify(out: Path) -> dict:
     man = json.loads((out / "manifest.json").read_text())
     if done.get("manifest_sha256") != manifest_sha(out):
         raise SystemExit(f"round33: done.json's manifest_sha256 is not OUT's manifest ({manifest_sha(out)})")
-    if not isinstance(man, dict) or (done.get("kind"), done.get("arm")) != (man.get("kind"), man.get("arm")):
+    if not isinstance(man, dict) or man.get("kind") not in KIND_ARMS \
+            or (done.get("kind"), done.get("arm")) != (man.get("kind"), man.get("arm")):
         raise SystemExit(f"round33: done.json's kind and arm {done.get('kind'), done.get('arm')} are not the "
                          f"manifest's")
     ck = ckpt_sha256(out)

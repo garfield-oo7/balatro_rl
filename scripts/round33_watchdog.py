@@ -24,7 +24,8 @@ every resumed segment (Sol r1 finding 8, Sol r2 finding 10; build_design.md Inte
   `crash_tail` row after it; the tail runs from the last readable row, which is earlier. If the crashed segment's
   child group still runs, its last row is the `spawn` row (no child known), or any other ledger line is unreadable,
   the accounting is uncertain: the watchdog refuses to start (exit 4). `audit` (round33_run.certify) refuses a ledger
-  that is uncertain in any of these ways.
+  that is uncertain in any of these ways. A command that cannot be spawned closes its segment with an `exit` row
+  (exit 4).
 - At the time cap, or when the bytes under OUT (`tree_bytes`) exceed the disk cap, it writes OUT/capped.json with
   the reason, sends TERM (and CONT, if paused) to the child's group, then KILL after the grace period, and exits 3. A
   child that exits with OUT over the disk cap, or after the time cap, is capped the same way. A capped OUT never starts
@@ -288,7 +289,14 @@ class Watchdog:
                                               "disk_bytes": self.disk_cap})}
         self.log("spawn", 0.0, size)                      # a watchdog lost before `start` leaves this row: refused
         last = time.monotonic()                           # active time starts just before the spawn (Interface v2 G)
-        proc = subprocess.Popen(cmd, start_new_session=True, env=env)
+        try:
+            proc = subprocess.Popen(cmd, start_new_session=True, env=env)
+        except OSError as e:                              # nothing ran: close the segment, never leave it at `spawn`
+            counted = time.monotonic() - last
+            self.active += counted
+            self.log("exit", counted, size)
+            print(f"round33 watchdog: {cmd[0]} did not start ({e})", file=sys.stderr, flush=True)
+            return self.finish(REFUSED_EXIT)
         self.child = proc.pid
         write_json(out / INFO, {"pid": os.getpid(), "child": proc.pid, "segment": self.segment, "tick": self.tick})
         self.log("start", 0.0, size)
