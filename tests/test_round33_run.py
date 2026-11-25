@@ -99,7 +99,7 @@ def test_evidence_runs_admit_their_frozen_lists(mac_i0, kind, arm, n_agents, n_d
 
 @needs_model
 def test_fixture_manifest_pins_and_readmits(tmp_path):
-    doc = R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000, 989001]})
+    doc = R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000, 989001]}, chunk_games=1)
     sha = R.write_manifest(tmp_path, doc)
     assert sha == hashlib.sha256((tmp_path / "manifest.json").read_bytes()).hexdigest()
     assert R.write_manifest(tmp_path, doc) == sha                         # the same pin again: unchanged
@@ -116,7 +116,7 @@ def test_manifest_cli_reads_an_agent_deal_list(tmp_path):
     lst = tmp_path / "list.txt"
     lst.write_text(f"# fixture\n{P1} 989003\n{P1} 989001\n")
     R.main(["manifest", "--out", str(tmp_path / "o"), "--kind", "fixture", "--arm", "AO1C", "--workers", "2",
-            "--time-cap", "600", "--disk-cap", "100000000", "--deal-list", str(lst)])
+            "--time-cap", "600", "--disk-cap", "100000000", "--deal-list", str(lst), "--chunk-games", "1"])
     assert R.admit(tmp_path / "o")["deals"]["lists"] == {P1: [989003, 989001]}
 
 
@@ -207,7 +207,8 @@ def test_fixture_refuses_every_deal_outside_its_block(pins, deal):
 
 def test_i0_admits_fit_deals_only(pins):
     _, deals = R.allocation()
-    R.check_manifest(R.build_manifest("I0", "RAO1C", 11, 900, 10**8, {P1: deals[:8], "shop26c2p2_s1+ov2": deals[192:200]}))
+    R.check_manifest(R.build_manifest("I0", "RAO1C", 11, 900, 10**8, {P1: deals[:8], "shop26c2p2_s1+ov2": deals[192:200]},
+                                      chunk_games=1))
     for bad in (deals[200], deals[299], 939000 if 939000 not in deals[:200] else 940000, 989000):
         refused(R.build_manifest("I0", "AO1C", 11, 900, 10**8, {P1: [deals[0], bad]}), "fit deals only")
 

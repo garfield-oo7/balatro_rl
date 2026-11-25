@@ -32,9 +32,13 @@ never given (GB = 10^9 bytes):
 | (b1) | 9000 s | 1.25 x the Mac report's bytes per game x 15,000 |
 | (b2) | 5400 s | 1.25 x the Mac report's bytes per game x 7,500 |
 
-The arm fits only when games x the Mac price (worker-s per game) <= Mac time cap x the Mac report's W, and the launch
-host's bytes per game x games <= the disk cap. On Linux the time cap is Mac cap x (Mac games/s / Linux games/s), with
-games/s = W / price on each host. Prices and bytes are read as exact decimals; every derived cap is floored.
+Cap fit (Interface v2 F), with the launch host's W, price p (worker-s per game), final write f (seconds for its priced
+output of n games) and bytes per game: games x p / W + games x f / n <= the time cap, and games x bytes per game <= the
+disk cap. On the Mac the time cap is the table's. On Linux, games/s = W / p on each host; the Mac rate comes from the
+Mac I0 report, or for (a) only with no Mac report from the pinned reference 11/7.0; the arm needs Mac cap x Mac
+games/s >= games, and the Linux time cap is Mac cap x Mac games/s / Linux games/s rounded up, the fit above checked
+under it. Prices and bytes are read as exact decimals; the disk cap is floored. A chunk size that leaves fewer than
+min(W, games) chunks is refused, so every run plays on its W workers.
 """
 from __future__ import annotations
 
@@ -116,6 +120,8 @@ KIND_CHECKS = {"a": BLOCKING_CHECKS, "b1": BLOCKING_CHECKS,
 MAC_TIME_CAP = {"a": 1800, "b1": 9000, "b2": 5400}       # prereg 7: 0.5, 2.5 and 1.5 active Mac hours
 A_DISK_CAP = 500_000_000                                # prereg 7: (a)'s fixed 0.5 GB (GB = 10^9 bytes)
 DISK_MARGIN = Fraction(5, 4)                            # prereg 7: (b1), (b2) disk cap = 1.25 x bytes per game x games
+#: prereg 7, Q5: the pinned Mac reference in games/s, used only with no Mac I0 report; (a) only (b1 and b2 never fit it)
+PINNED_MAC_RATE = {"a": Fraction(11, 7)}
 TYPE_NAMES = {str: "str", int: "int", list: "list", dict: "dict", bool: "bool", None: "null"}
 
 
@@ -356,7 +362,6 @@ def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) 
                          f"from it")
     sha, rep = load_i0(i0["report"], "I0 report")
     here = i0_price(rep, kind, "I0 report")
-    price, bpg = here.worker_s, here.bytes_per_game
     if rep["host"]["id"] != host_id():
         raise SystemExit(f"round33: the I0 report's host {rep['host']['id']} is not this host {host_id()}")
     env = runtime_env()
@@ -366,28 +371,37 @@ def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) 
     if rep["workers"] != workers:
         raise SystemExit(f"round33: W={workers} is not the I0 report's worker count {rep['workers']} (its price holds "
                          f"at that count only)")
-    on_mac = host_id() == HOST_PINS["mac"]
-    if on_mac:
+    mac_cap, mac_sha, mac = MAC_TIME_CAP[kind], None, here
+    if host_id() == HOST_PINS["mac"]:
         if i0.get("mac_report"):
             raise SystemExit("round33: a Mac launch binds its own I0 report only (no --mac-i0-report)")
-        mac_sha, mac_w, mac_price, mac_bpg = None, workers, price, bpg
+        time_cap = mac_cap
     else:
-        if not i0.get("mac_report"):
-            raise SystemExit(f"round33: a Linux launch of ({kind}) needs the Mac I0 report too (--mac-i0-report; "
-                             f"prereg 7: the Mac price decides whether the arm can run here)")
-        mac_sha, mac = load_i0(i0["mac_report"], "Mac I0 report")
-        if mac["host"]["id"] != HOST_PINS["mac"]:
-            raise SystemExit(f"round33: the Mac I0 report's host {mac['host']['id']} is not the Mac {HOST_PINS['mac']}")
-        m = i0_price(mac, kind, "Mac I0 report")
-        mac_w, mac_price, mac_bpg = m.workers, m.worker_s, m.bytes_per_game
-    mac_cap = MAC_TIME_CAP[kind]
-    if games * mac_price > mac_cap * mac_w:
-        raise SystemExit(f"round33: ({kind}) does not fit: {games} games x {float(mac_price)} worker-s (Mac I0) > "
-                         f"{mac_cap} s x {mac_w} Mac workers")
-    disk = A_DISK_CAP if kind == "a" else math.floor(DISK_MARGIN * mac_bpg * games)
-    if bpg * games > disk:
-        raise SystemExit(f"round33: ({kind}) does not fit its disk cap: {games} games x {float(bpg)} bytes > {disk}")
-    time_cap = mac_cap if on_mac else math.floor(Fraction(mac_cap) * mac_w * price / (mac_price * workers))
+        if i0.get("mac_report"):
+            mac_sha, rep_mac = load_i0(i0["mac_report"], "Mac I0 report")
+            if rep_mac["host"]["id"] != HOST_PINS["mac"]:
+                raise SystemExit(f"round33: the Mac I0 report's host {rep_mac['host']['id']} is not the Mac "
+                                 f"{HOST_PINS['mac']}")
+            mac = i0_price(rep_mac, kind, "Mac I0 report")
+            mac_rate = Fraction(mac.workers) / mac.worker_s
+        elif kind in PINNED_MAC_RATE:
+            mac_rate = PINNED_MAC_RATE[kind]
+        else:
+            raise SystemExit(f"round33: a Linux launch of ({kind}) needs the Mac I0 report (--mac-i0-report); the "
+                             f"pinned reference route is (a)'s only (prereg 7)")
+        if mac_cap * mac_rate < games:
+            raise SystemExit(f"round33: ({kind}) does not fit: Mac cap {mac_cap} s x Mac {float(mac_rate):.4f} games/s "
+                             f"< {games} games (Linux never runs an arm the Mac could not finish)")
+        time_cap = math.ceil(mac_cap * mac_rate * here.worker_s / workers)      # Mac cap x Mac rate / Linux rate
+    need = games * here.worker_s / workers + games * here.finish_seconds / here.games
+    if need > time_cap:
+        raise SystemExit(f"round33: ({kind}) does not fit: {games} games x {float(here.worker_s)} worker-s / {workers} "
+                         f"workers + the final write {games} x {float(here.finish_seconds)} s / {here.games} priced "
+                         f"games = {float(need):.1f} s > the time cap {time_cap} s")
+    disk = A_DISK_CAP if kind == "a" else math.floor(DISK_MARGIN * mac.bytes_per_game * games)
+    if here.bytes_per_game * games > disk:
+        raise SystemExit(f"round33: ({kind}) does not fit its disk cap: {games} games x "
+                         f"{float(here.bytes_per_game)} bytes > {disk}")
     return {"caps": {"time_seconds": int(time_cap), "disk_bytes": int(disk)}, "i0_report_sha256": sha,
             "i0_mac_report_sha256": mac_sha}
 
@@ -445,6 +459,11 @@ def check_manifest(doc: dict, i0: dict | None = None) -> None:
     for k in ("workers", "chunk_games"):
         if type(doc[k]) is not int or doc[k] < 1:
             raise SystemExit(f"round33: {k} must be a positive integer ({doc[k]!r})")
+    n_games = sum(len(v) for v in deals["lists"].values())
+    n_chunks = sum(-(-len(v) // doc["chunk_games"]) for v in deals["lists"].values())     # chunks()'s count
+    if n_chunks < min(doc["workers"], n_games):
+        raise SystemExit(f"round33: chunk_games {doc['chunk_games']} gives {n_chunks} chunks for {n_games} games, fewer "
+                         f"than min(W={doc['workers']}, games); the run would not play on all W workers")
     caps = doc["caps"]
     if not isinstance(caps, dict) or sorted(caps) != ["disk_bytes", "time_seconds"] \
             or not all(type(v) is int and v > 0 for v in caps.values()):
