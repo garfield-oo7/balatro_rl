@@ -548,7 +548,8 @@ def test_ledger_snapshot(built, tmp_path):
 
     Probe `ledger_snapshot`: the snapshot claims two rows, zero bytes and digest "0" x 64 while the genuine prefix is
     supplied. Members: no prefix supplied (scoring log and receipt-backed shortfall); one byte of the prefix changed;
-    the prefix's last line dropped with the snapshot's bytes and digest restamped; the snapshot's charged seconds
+    the prefix's last line dropped with the snapshot's bytes and digest restamped; the snapshot's row count raised by
+    1 (only the count differs from the prefix); the snapshot's charged seconds
     raised by 1 (hard cap raised by 1 too, so the remaining cap stays the cap less the charges); the prefix's charge
     row given another `out` (restamped). At the review head `load` takes no `ledger_prefix`: that is reported. The
     genuine prefixes are the guards of `test_ledger_snapshot_genuine_prefix`."""
@@ -591,6 +592,7 @@ def test_ledger_snapshot(built, tmp_path):
         _restamp(r, rows, log)
         _sync(r, log)
     members = {"one prefix byte changed": flip, "prefix's last line dropped, snapshot restamped": drop_line,
+               "snapshot rows + 1": _dlog_edit(lambda log: log["ledger"].update(rows=log["ledger"]["rows"] + 1)),
                "snapshot charged seconds + 1": _dlog_edit(charged_more),
                "prefix charge row differs from the embedded row": other_out}
     for i, (label, edit) in enumerate(members.items()):
@@ -718,7 +720,9 @@ def test_malformed_finished_records(built, tmp_path):
     Probe `malformed_finished_records` on the genuine published unit: bank A draw 1's `draw` is true; bank A draw 0 is
     marked unsupported ("private history", cash difference null) with its cleared cell records kept. Members: draw 1's
     `draw` is 1.0; bank B draw 0 unsupported with only the control's cells unsupported. Guard: the genuine unit, with
-    the dispatcher's unsupported draws (4, 13, 22, 31 of each bank in the frozen form), loads and scores."""
+    the dispatcher's unsupported draws (4, 13, 22, 31 of each bank in the frozen form), loads and scores, and the
+    estimate records their stop reason ("private history") as a positive missing mass in K2's coverage causes. The
+    guard pins that the draws stay valid and count as missing; it does not pin their exact weight."""
     g = built("full")
     bad, n = [], 1
     r = _reader(g, tmp_path, "guard")
@@ -730,7 +734,9 @@ def test_malformed_finished_records(built, tmp_path):
                              for c in doc["pairs"]["A"][i][arm]["results"].values()), \
             "test construction: the genuine unit has no frozen-form unsupported draw"
         try:
-            L.score(got)
+            cov = L.score(got)["rules"]["K2"]["coverage"]
+            if not any((v.get("causes") or {}).get("private history", 0) > 0 for v in cov.values()):
+                bad.append(f"guard: the unsupported draws are not missing mass in K2's coverage causes: {cov}")
         except Exception as e:  # noqa: BLE001
             bad.append(f"guard: the genuine unit does not score ({type(e).__name__}: {e})")
 
