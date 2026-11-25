@@ -80,7 +80,6 @@ CHECK2_DRAW = "round32-p2-A:0"
 EXPECTED_EVALS, EXPECTED_FIRINGS, FRESH_MAX = 49, 20, 20
 DISCLOSED = ((1, 980052), (1, 980254), (1, 980607))               # A5 Freeze reading 2
 NEXT_ROUND = {"type": "NextRound", "entity_sid": None, "target_sids": []}
-INCOMPLETE = ("unavailable", "unscorable", "ambiguous")
 FRESH_DEFINITION = ("every R evaluation k of an RR78 firing in a Phase 1 game the production dispatcher OUT accepted "
                     "(round32_check.accepted_games, records read at the bytes the acceptance row binds) whose decision "
                     "row has ante 4-8 and a board holding neither Fortune Teller nor Satellite, and whose r_pairs rows "
