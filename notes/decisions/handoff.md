@@ -1,5 +1,35 @@
 # Handoff (updated 24 Nov 2026 about 11:15 SGT, by the Round 31 close-out thread; Round 31 CLOSED; Round 32 lever chosen)
 
+## shop26 Stage C: CLOSED (added 26 Nov 2026 about 00:00 SGT by the Stage C close-out thread; Round 32's sections below are unchanged)
+- **Experiment:** `rust_port/shop26/stageC_prereg.md` (frozen v3, sha256 d2e8fd03...). Campaign log
+  `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (Stage C rows from 2026-11-21T15:27Z). Heartbeat: deleted.
+  Branch `shop26-stageC-build` (worktree `shop26c-run`; log rows also on `jackdaw-rust-upgrade` via `shop26c-log`).
+- **Results (both Sol AGREE):** C1 (`stageC/c1/c1_result.md`): O NO BUYING CHANGE; OT bought more Blueprints in all
+  three lineages but the teacher did not take; no conditional C2. C2-O (`stageC/c2o/c2o_result.md`): **UNRESOLVED**,
+  B_O -0.030 blinds, 95% CI [-0.181, +0.122], p 0.69, 15 against 15 copies; C1's +0.434 did not repeat. Stage C
+  yields no confirmed blinds gain. Recorded rows `data/jackdaw_0.2.3/shop26c/{C1,C2O}`.
+- **Close-out:** lab-notebook entry **72** (number agreed with Round 32, which takes 73), results card
+  (`shop26c_table()`), README row, failure facts (`stageC/closeout/failure_facts.{py,txt,json}`), trail audit
+  (`closeout/trail_audit.md`), fresh Sol trail review (`advisor/shop26_stageC_closeout_trail_sol.md`).
+- **Merge hold:** do not merge `shop26-stageC-build` into `jackdaw-rust-upgrade` or main, and do not merge round32 into
+  it. The Round 33 lever council merges both (plain merges). Expected conflicts, all additive (keep both sides):
+  `site/lab_notebook.html` (entry 72 before the footer; Round 32's 73 goes after it), README results table,
+  `scripts/build_results_page.py` (RUST_CARD intro and obs-v2 sentences, the `__SHOP26C_TABLE__` placeholder and its
+  replace in `main()`), this file, the campaign TSV. Rebuild the page after the merge, then publish from main
+  (README has the URLs). Also recheck the Stage C digest note (log 21:32:00Z 24 Nov: the merge was held until Round 32
+  closes because a Round 32 check pins obs v2 digest 7d6e2895).
+- **Next step: the Round 33 lever council** (Sol + Opus), reading Round 32's result and Stage C's proposal
+  `stageC/closeout/next_step_proposal.md`. Owner direction (25 Nov): give the learned (agentic) shop a better try.
+  Stage C recommends teaching the learned shop to spend from the score-checked trade rules R/RR (the learned shop holds
+  a median $76 entering Ante 5 shops and $153 at Ante 8; 74-75% of Ante 8 visits enter with $50 or more and buy
+  nothing); a repaired copier teacher is not recommended as a blinds lever (Stage B's all-game ceiling +0.049); drop
+  AO1-in-training as a lever. Sizing: 15 against 15 copies detects about 0.21 blinds. No new Stage C experiment or
+  thread unless the owner or the council asks.
+- **Storage:** `stageC/retention.md`. Copies (Mac `archive/shop26c/` by `cp -c`, Linux second copies, Linux
+  `archive/shop26/stageB/`) run after Round 32 releases the Mac. Compression (F1 Linux C2-O copy, F2 Mac archive outs)
+  and the removal list wait for Agam's approval. The Stage C close-out thread does them and stays open until done.
+- **Not Stage C's:** the AO2-vs-AO baseline test (prereg section 10; AO2 and AO1 stay out of the baseline).
+
 ## Current: Round 32 (shop-records facts pass): lever chosen by the council; next is pick-up and the pre-registration (protocol steps 1-2)
 - **Lever:** `rust_port/round32/lever_decision.md` (read first; it holds the agreed 12-item text). A spent-deal facts
   pass on LHF2RR78AOa4 (AO v1): 1,655 games on 599 deals (every copy on 500 hash-chosen deals of 980000-980999 plus
