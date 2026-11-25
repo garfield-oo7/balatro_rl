@@ -1,0 +1,7 @@
+Running as unit: round32-replay-gate.service; invocation ID: fafe48d6900a4b2abfcedb934d249e2a
+          Finished with result: success
+Main processes terminated with: code=exited, status=0/SUCCESS
+               Service runtime: 1min 21.333s
+             CPU time consumed: 1min 20.415s
+                   Memory peak: 1.6G (swap: 0B)
+exit 0
