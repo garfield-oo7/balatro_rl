@@ -473,27 +473,18 @@ def fully_scored_negative(row: dict) -> bool:
             and int(row["scored"]) == int(row["eligible"]))
 
 
-def could_hide_positive(row: dict, degenerate: bool = True) -> bool:
+def could_hide_positive(row: dict) -> bool:
     """Prereg Q1's "unresolved" at one non-swap exit: R's answer rests on missing scoring, so a pass could be hidden.
     True when the current board's score failed (`current_fail`), or an eligible pair failed its pre-flight or its
-    score, or scored degenerate (the build design's reading; `degenerate=False` gives the reading that leaves it
-    out), or (defensively) at a `no_pass` exit some eligible pair has no status at all. R's own refusals before any scoring
-    (`free_slot`, `no_offer`, `hidden`, `stone`, `no_pass` with no eligible pair) are R's actual answer, so they hide
-    nothing. The chosen-pair mask check cannot hide a positive in a finished run: a mask rejection stops the run
-    (prereg 3(a) step 4), and `check_r33_row` refuses such a row."""
+    score, or scored degenerate, or (defensively) at a `no_pass` exit some eligible pair has no status at all. R's own
+    refusals before any scoring (`free_slot`, `no_offer`, `hidden`, `stone`, `no_pass` with no eligible pair) are R's
+    actual answer, so they hide nothing. The chosen-pair mask check cannot hide a positive in a finished run: a mask
+    rejection stops the run (prereg 3(a) step 4), and `check_r33_row` refuses such a row."""
     if row["outcome"] == "swap":
         return False
-    fails = ("preflight_fail", "scorer_fail") + (("degenerate",) if degenerate else ())
     accounted = int(row["scored"]) + sum(int(row[k]) for k in SCORE_FAILS)
-    return (row["outcome"] == "current_fail" or int(row["current_fail"]) > 0 or any(int(row[k]) > 0 for k in fails)
+    return (row["outcome"] == "current_fail" or int(row["current_fail"]) > 0 or any(int(row[k]) > 0 for k in SCORE_FAILS)
             or (row["outcome"] == "no_pass" and accounted < int(row["eligible"])))
-
-
-def r_refused_unscored(row: dict) -> bool:
-    """An exit where R answered without scoring a pair (`free_slot`, `no_offer`, `hidden`, `stone`, or `no_pass` with no
-    eligible pair). Used only for the alternative reading of Q2's "unscored qualifying exit" (reported, not gated)."""
-    return row["outcome"] in ("free_slot", "no_offer", "hidden", "stone") or (
-        row["outcome"] == "no_pass" and int(row["eligible"]) == 0)
 
 
 def check_r33_row(row: dict) -> None:
@@ -516,25 +507,10 @@ def check_r33_row(row: dict) -> None:
 class CopyDeal(NamedTuple):
     """One run (a) copy-deal's class. `status`: positive (P), unresolved (U), negative (N, confirmed) or none.
     `exit`: the positive exit or the kept negative exit (else None). `first_pass_qualifying`: whether the game's first
-    `swap` row (any logged exit, Antes 4-8) is a qualifying one (None: R never passes; descriptive, Q1).
-    `status_no_degenerate` and `status_strict_q2`: the status under the two other readings (reported, not gated)."""
+    `swap` row (any logged exit, Antes 4-8) is a qualifying one (None: R never passes; descriptive, Q1)."""
     status: str
     exit: dict | None
     first_pass_qualifying: bool | None
-    status_no_degenerate: str
-    status_strict_q2: str
-
-
-def _status(q: list[dict], degenerate: bool = True, strict_q2: bool = False) -> tuple[str, dict | None]:
-    pos = next((r for r in q if r["outcome"] == "swap"), None)
-    if pos is not None:
-        return "positive", pos
-    if any(could_hide_positive(r, degenerate) for r in q):
-        return "unresolved", None
-    neg = next((r for r in q if fully_scored_negative(r)), None)
-    if neg is None or (strict_q2 and any(r_refused_unscored(r) for r in q)):
-        return "none", None
-    return "negative", neg
 
 
 def classify(rows: list[dict]) -> CopyDeal:
@@ -542,18 +518,25 @@ def classify(rows: list[dict]) -> CopyDeal:
     - Positive: some qualifying exit has outcome `swap` (R's actual chosen pair passes; its masks are all 1 by
       `check_r33_row`). The earliest such exit is kept.
     - Unresolved (U): not positive, and some qualifying exit `could_hide_positive`.
-    - Confirmed negative (N): neither, and some qualifying exit is `fully_scored_negative`; the first is kept. A
-      copy-deal with any qualifying exit that could hide a positive is never confirmed (U is decided first), so
-      "unscored" in Q2 is read as "scoring R needed is missing" (the same exits as U).
-    - None: the rest (no qualifying exit, or only exits where R refused before scoring).
+    - Confirmed negative (N): neither, and every qualifying exit (at least one) is `fully_scored_negative`; the first
+      is kept. Q2: "a copy-deal with any unscored qualifying exit never counts", so an R refusal before scoring
+      (`free_slot`, `no_offer`, `hidden`, `stone`, `no_pass` with no eligible pair) hides no pass (it is not U) but
+      still keeps the copy-deal out of N.
+    - None: the rest.
     Antes 7-8 exits are never qualifying, so they enter only `first_pass_qualifying`."""
     for r in rows:
         check_r33_row(r)
     q = [r for r in rows if is_qualifying(r)]
     first = next((r for r in rows if r["outcome"] == "swap"), None)
-    status, kept = _status(q)
-    return CopyDeal(status, kept, None if first is None else is_qualifying(first), _status(q, degenerate=False)[0],
-                    _status(q, strict_q2=True)[0])
+    first_q = None if first is None else is_qualifying(first)
+    pos = next((r for r in q if r["outcome"] == "swap"), None)
+    if pos is not None:
+        return CopyDeal("positive", pos, first_q)
+    if any(could_hide_positive(r) for r in q):
+        return CopyDeal("unresolved", None, first_q)
+    if q and all(fully_scored_negative(r) for r in q):
+        return CopyDeal("negative", q[0], first_q)
+    return CopyDeal("none", None, first_q)
 
 
 def floor(c: int, u: int, t: int) -> str:
@@ -592,17 +575,9 @@ def gates_12(classes: dict[tuple[str, int], CopyDeal]) -> dict:
     negs = [(f"N[{lin},probe]", n("negative", lin, "probe"), GATE1_NEG,
              "pass" if n("negative", lin, "probe") >= GATE1_NEG else "stop") for lin in LINEAGES]
     g2 = floor(P, U, GATE2_P)
-    alt = {}
-    for field in ("status_no_degenerate", "status_strict_q2"):
-        moved: dict[str, int] = {}
-        for (agent, d), c in classes.items():
-            if getattr(c, field) != c.status:
-                k = f"{lineage(agent)}/{split[d]}: {c.status}->{getattr(c, field)}"
-                moved[k] = moved.get(k, 0) + 1
-        alt[field] = dict(sorted(moved.items()))
     return {"P": P, "U": U, "gate1_floors": g1, "gate1_negatives": negs,
             "gate1": worst([x[-1] for x in g1] + [x[-1] for x in negs]), "gate2": ("P", P, U, GATE2_P, g2),
-            "counts": {"/".join(k): v for k, v in sorted(cnt.items())}, "other_readings_moved": alt,
+            "counts": {"/".join(k): v for k, v in sorted(cnt.items())},
             "first_pass_qualifying": sum(c.first_pass_qualifying is True for c in classes.values())}
 
 
@@ -810,7 +785,6 @@ def cmd_gates(a) -> int:
         print(f"  {name} = {c} against {t} (direct): {r}")
     print("gate 2: P = {1} (U {2}) against {3}: {4}".format(*g12["gate2"]))
     print("counts:", g12["counts"])
-    print("other readings, copy-deals moved:", g12["other_readings_moved"])
     print("first R pass at a qualifying exit (descriptive):", g12["first_pass_qualifying"])
     if g3["problems"]:
         print("gate 3: unresolved", g3["problems"])

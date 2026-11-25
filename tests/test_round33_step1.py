@@ -422,11 +422,10 @@ def test_exit_predicates():
     hide = [r33_row("current_fail", current_fail=1, eligible=3, scored=0), r33_row(preflight_fail=1, scored=2),
             r33_row(scorer_fail=1, scored=2), r33_row(degenerate=3, scored=0), r33_row(scored=2)]
     assert all(r33.could_hide_positive(r) for r in hide)
-    assert not r33.could_hide_positive(r33_row(degenerate=3, scored=0), degenerate=False)
     for outcome in ("free_slot", "no_offer", "hidden", "stone"):
         r = r33_row(outcome, current_attempt=0, eligible=0, scored=0, pairs_legal=0)
-        assert not r33.could_hide_positive(r) and r33.r_refused_unscored(r)
-    assert r33.r_refused_unscored(r33_row(current_attempt=0, eligible=0, scored=0))
+        assert not r33.could_hide_positive(r) and not r33.fully_scored_negative(r)
+    assert not r33.could_hide_positive(r33_row(current_attempt=0, eligible=0, scored=0))
     assert not r33.could_hide_positive(r33_row("swap", preflight_fail=1, scored=2))
 
 
@@ -454,7 +453,7 @@ def test_classify():
                       r33_row("swap", visit=20, ante=7, r_guard=0, **nonqual())])
     assert (c.status, c.first_pass_qualifying) == ("none", False)
     c = r33.classify([r33_row(visit=9), r33_row(visit=10, degenerate=3, scored=0, fully_scored_negative=0)])
-    assert (c.status, c.status_no_degenerate) == ("unresolved", "negative")
+    assert c.status == "unresolved"
     assert r33.classify([]).status == "none"
     with pytest.raises(ValueError):
         r33.classify([r33_row("swap", post_base_ok=0)])
@@ -499,7 +498,7 @@ def fake_classes(per_cell: dict[tuple[str, str], dict[str, int]]) -> dict:
             statuses = [st for st, k in per_cell.get((r33.lineage(agent), s), {}).items() for _ in range(k)]
             statuses += ["none"] * (len(deals) - len(statuses))
             for d, st in zip(deals, statuses):
-                out[(agent, d)] = r33.CopyDeal(st, None, None, st, st)
+                out[(agent, d)] = r33.CopyDeal(st, None, None)
     return out
 
 
