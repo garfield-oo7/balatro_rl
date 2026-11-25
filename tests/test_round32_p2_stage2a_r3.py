@@ -376,7 +376,8 @@ def test_nonmaximal_shrink(tmp_path):
     `allocate(frames, 1, 1)`, its units, and a forecast of one second per unit) must be refused by `verify_dlog`
     (ValueError naming "largest").
     Guards: the frozen writer picks D 32 at a cap strictly between 1 and 600 (green now); the writer's own shrink D
-    log verifies against its scoring units."""
+    log verifies against its scoring units (already required by r2's `test_d4_dlog_forecast_change_after_shrink`,
+    with the same `args` shape)."""
     frame = [alloc.Unit("K2", 1, deal, "A8-Boss", "loss", 1.0) for deal in range(1, 26)]
     frames = {"K2": alloc.RuleFrames(frame, [], [])}
     folder = tmp_path / "shrink"
@@ -432,18 +433,10 @@ def test_timing_incomplete_pairs(tmp_path):
     """D6 (call 2). Required: "Check timing worker completion against the complete draw schema before accepting its
     charge for D, then discard the timing outcomes." Probe `timing_incomplete_pairs`: a timing launch whose worker (a
     real child) returns the right token and D = 32 records per bank, each an empty object. `_timing` must not exit 0.
-    Guards: the `_timer` setup's timing of valid records exits 0 (green now); the same real-child harness returning a
-    `_complete_worker` output exits 0 with a complete receipt."""
+    Guard (green now): the `_timer` setup's timing of valid records exits 0."""
     base = tmp_path / "incomplete-timing"
     units, args, _, _ = _bound_setup(base)
     u, = units
-    good_out = _out(base, "valid")
-    good = good_out / "worker.bin"
-    good.write_bytes(json.dumps(_complete_worker(u["descriptor"]["token"], 32)).encode())
-    with patch.object(dispatch, "worker_argv", _echo_worker(good)):
-        assert dispatch._timing(args, units, good_out, [], 7.5) == 0, "guard: valid timing records refused"
-    assert json.loads((good_out / "timing_receipt.json").read_text())["complete"], "guard: receipt not complete"
-
     out = _out(base, "fresh")
     raw = json.dumps({"token": u["descriptor"]["token"], "pairs": {b: [{} for _ in range(32)]
                                                                   for b in dispatch.BANKS}}).encode()

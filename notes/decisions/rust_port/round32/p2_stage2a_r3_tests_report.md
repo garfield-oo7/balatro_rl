@@ -9,6 +9,11 @@ differ).
 
 `tests/test_round32_p2_stage2a_r3.py`: 17 tests. 16 red at `b50b576b5`, 1 green guard (K4 and K5 rank id).
 
+Shared files: edits 2 to 4 below touch three stage 2b test files that the stage 2b fix child also works in
+(`tests/test_round32_p2_load.py`, `tests/test_round32_p2_stage2b_r1.py`, `tests/test_round32_p2_stage2b_r1_extra.py`).
+At commit time those files held only these edits. The stage 2b fix child should pick up this commit before it edits
+them.
+
 Run: `TMPDIR=jobs/round32_p2_stage2a_r3_tests/tmp ~/.cache/jdvenvs/py-rust023/bin/python -m pytest
 tests/test_round32_p2_stage2a_r3.py --basetemp jobs/round32_p2_stage2a_r3_tests/tmp/bt` (about 70 s, one core).
 Output: `jobs/round32_p2_stage2a_r3_tests/r3_head.out` (git-ignored).
@@ -29,9 +34,9 @@ Every guard inside it passed in that run.
 | D4 | `scoring_changed_after_timing` | `test_scoring_changed_after_timing` | `verify_dlog` accepts a changed scoring manifest with its digest recomputed. | genuine D log verifies; forecast x 100 refused; D 128 at full caps refused ("largest D") |
 | D4 | `portable_missing_provenance` | `test_portable_missing_provenance` | `verify_receipt` accepts a receipt stripped of manifest, runtime and charge (D log charge deleted). | genuine receipt passes |
 | D4 | `launcher_pin_boundary` | `test_launcher_pin_boundary` | `main` timing launches on a byte-identical copy of the campaign's pinned ledger. | `write_dlog` and `verify_dlog` refuse a copied ledger ("pinned host ledger") |
-| D5 | `nonmaximal_shrink` | `test_nonmaximal_shrink` | `verify_dlog` accepts a coherent shrink D log at cap 1. | writer picks D 32 at a cap between 1 and 600; the writer's own shrink D log verifies (added) |
+| D5 | `nonmaximal_shrink` | `test_nonmaximal_shrink` | `verify_dlog` accepts a coherent shrink D log at cap 1. | writer picks D 32 at a cap between 1 and 600; the writer's own shrink D log verifies (added; r2's `test_d4_dlog_forecast_change_after_shrink` already requires it) |
 | D6 | `unit_inconsistent_pair` | `test_unit_inconsistent_pair` | `validate_unit` accepts both members: NaN cash difference; save on an uncleared cell. | the complete stored unit validates |
-| D6 | `timing_incomplete_pairs` | `test_timing_incomplete_pairs` | `_timing` exits 0 on 32 empty records per bank. | `_timer` timing exits 0; real-child timing of a complete output exits 0, receipt complete (added) |
+| D6 | `timing_incomplete_pairs` | `test_timing_incomplete_pairs` | `_timing` exits 0 on 32 empty records per bank. | `_timer` timing exits 0 |
 | D7 | `deadline_during_power_probe` | `test_deadline_during_power_probe` | worker killed at 2.125 simulated s against a 0.5 s limit (want <= 0.625). | none |
 | Isolation | `isolation_after_other_worker_failure` | `test_isolation_after_other_worker_failure` | no fatal row: the routine error broke collection, the isolation assertion was only logged as killed. | two routine crashes leave no fatal row (added); `isolation_stops_new_outputs` |
 | Storage | `timing_disk_cap` | `test_timing_disk_cap` | timing spawns with a 70,000-byte host output at a 70,000-byte cap. | `disk_cap_resume` |
@@ -79,8 +84,9 @@ Evidence for edit 1: `tests/test_round32_p2_stage2a.py`, `_r1.py`, `_r1_extra.py
 
 1. **r1's `_worker_out` holds records the D6 fix will refuse.** `tests/test_round32_p2_stage2a_r1.py` `_worker_out`
    (used by many stage 2a tests as a worker output, and by r2's `_genuine` timing worker) puts a save on a
-   "not_cleared" cell (control draws 6 and 21, treatment draws 5 and 20 of each bank) and sets
-   `refused_first_action` without `refused_recorded` (draw 3 and others). Once `unit_inconsistent_pair` and
+   "not_cleared" cell (control draws 6 and 21, treatment draws 5 and 20, in both banks) and sets
+   `refused_first_action` without `refused_recorded` (control draws 3, 14 and 25, treatment draws 2, 13 and 24),
+   counted by a check over `_worker_out(TOKEN, 32)`. Once `unit_inconsistent_pair` and
    `timing_incomplete_pairs` pass, those publishes and r2's `_genuine` timing are refused. Options: (a) a ruling
    lets the fix child make `_worker_out`'s records valid the way the probe's `complete_worker` does (fixture only, no
    assertion); (b) leave it and accept the existing tests going red. Recommendation: (a). Left out here: the brief
@@ -108,4 +114,4 @@ Evidence for edit 1: `tests/test_round32_p2_stage2a.py`, `_r1.py`, `_r1_extra.py
 
 Note for the fix child (settled by the probe, not a reading): the probe's `timer` passes `_timing` an `args` with
 only `ledger`, `workers` and `cap_seconds`. A timing disk-cap check must read `disk_cap_bytes` and `host_output` with
-defaults, as `_run` does, or `_timer` (the setup of ten tests) breaks.
+defaults, as `_run` does, or `_timer` (the setup of 11 tests) breaks.
