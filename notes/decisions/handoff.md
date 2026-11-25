@@ -1,6 +1,25 @@
-# Handoff (updated 26 Nov 2026 about 02:05 SGT by the Round 32 Phase 2 thread; Round 32 CLOSED; next: Round 33 lever council)
+# Handoff (updated 26 Nov 2026 about 03:05 SGT by the Round 33 thread; lever chosen; merge published; next: Step 1 pre-registration)
 
-## Current: Round 33 lever council (choice of lever), not started
+## Current: Round 33 (R current-shelf teacher, Step 1 facts), pre-registration next
+- **Lever:** `rust_port/round33/lever_decision.md` (council passed r3: Sol AGREE, Opus AGREE). Teach the learned shop
+  R's current-shelf joker upgrades, gated by a no-training Step 1 on spent 939000-939999 with the 15 Stage C P copies:
+  (a) shadow R count (900 games), (b1) RAO1C gating arm (15,000 games), (b2) RR78AO1C facts only (7,500 games). Stop
+  gates T2 1-4. RRL is facts only. Nothing trains in Step 1.
+- **Thread:** the Round 33 thread (branch `round33`, worktree `round33-1f71c1ca1ad317c3`). Campaign log
+  `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`.
+- **Heartbeat:** `scheduled-task:b498b046-661d-45e7-b2b3-7ac50cc8fc69`, every 2 h, bound to the Round 33 thread.
+- **Merge done:** `round32` and `shop26-stageC-build` merged into `round33`; `main` and `jackdaw-rust-upgrade`
+  fast-forwarded to 4f60b4ee2; tailnet results page and notebook serve entries 72 and 73. obs v2 digest is now
+  c700a58e (Stage C native/).
+- **Running:** nothing on either machine.
+- **Open owner decisions:** none for Round 33. The Round 32 removal list stays with the Round 32 Phase 2 thread; Stage
+  C's compression and removal list stay with the Stage C close-out thread.
+- **Next:** Step 1 facts and pre-registration (protocol step 2) with its Sol + Opus plan council and freeze, then the
+  build (pstack poteto-mode), identity batch, and the runs on the Mac when idle and on AC.
+
+# (earlier header) Handoff (updated 26 Nov 2026 about 02:05 SGT by the Round 32 Phase 2 thread; Round 32 CLOSED; next: Round 33 lever council)
+
+## Round 33 lever council (choice of lever): DONE (see the section above)
 - **Experiment:** none running. Round 32 is closed (below). The next thread runs the Round 33 lever council under
   AGENTS.md "Autonomy": a Sol (codex `gpt-6.2-sol`, high, normal speed) + Opus (`claude-opus-5-5`, high) council, at
   most 3 rounds, more conservative text if they still disagree. Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`
