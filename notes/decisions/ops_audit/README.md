@@ -27,6 +27,20 @@ and measured. Nothing was deleted, moved, compressed or finalized.
   Smokes are cheap (each 7.5 min or less). Review loops, setup failures found at launch and a 68 h wait for the
   owner cost more.
 
+## Who owns which clean-up
+
+- **shop26 (Stage B and C) paths** belong to the shop26 Stage C close-out thread:
+  `notes/decisions/rust_port/shop26/stageC/retention.md` on `origin/shop26-stageC-build`. That covers Mac `jobs/shop26c`,
+  `jobs/shop26/build`, Linux `jobs/shop26`, `~/balatro_backup/shop26c_c2o_linux`, the C2-O compression (F1, F2) and the
+  worktrees `shop26-run-…`, `shop26-stageC-…` and `shop26-stageC-build-…`. This audit proposes no removal of those paths.
+  On 26 Nov this thread sent that one five possible last copies its lists did not name: Mac `jobs/shop26c/build/logs/shop26c/`
+  and `build/runs/`, the git-ignored probe logs in `shop26c-run`, a sha256 check for `kk_out/`, and the cloned run07/08
+  logs, which are not unique.
+- **Round 32 worktrees** (`round32-r3`, `t3-7b5c…` round32-fix-c, `t3-f495…` round32-analysis) and `jobs/round32/gate` are
+  for Round 32's close-out.
+- What is left for an ops housekeeping round: older backup trees (`~/balatro_backup/from_mac/jru`, 20 GB), unfinalized
+  older panels in the main checkout (`jobs/` aside), `.cache/jru_score_api`, and the Round 33 CSV conversion.
+
 ## Corrections after the Sol review (26 Nov)
 
 Sol re-read `time_audit.md` and corrected these figures, which the first status reply to the owner had quoted:
