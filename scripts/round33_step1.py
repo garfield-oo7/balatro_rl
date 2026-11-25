@@ -18,10 +18,13 @@ Step 1 verdict. Certification is `round33_run.certify` alone (build_design.md "I
 gates read an output's games only from the checkpoint bytes its done.json certifies, and record that
 `ckpt_set_sha256` and the `archive_sha256` of the C2-O files they read. A gate is unresolved unless its outputs are
 certified and carry passing verdicts bound to the same checkpoints and archive files (gates 1-2: I1 and I3; gate 3:
-I2 and I3). `--diagnostic` skips certification, rosters and verdict files and prints "DIAGNOSTIC, NOT A VERDICT".
+I2 and I3). Every read of a C2-O file, diagnostics included, is authenticated against the pinned Stage C inventory
+(amendment A1, `iter_copy`). `--diagnostic` skips certification, rosters and verdict files and prints "DIAGNOSTIC, NOT
+A VERDICT"; it never skips the inventory check.
 """
 from __future__ import annotations
 
+import functools
 import glob
 import gzip
 import hashlib
@@ -103,6 +106,10 @@ def lineage(agent: str) -> str:
 #: facts 2.1: the Linux copy of the C2-O control records (Mac shards m1-m4), 8 parts per copy
 ARCHIVE = Path.home() / "balatro_backup/from_mac/shop26c/c2o/c2o"
 ARCHIVE_ARM, ARCHIVE_PARTS = "AO1C", 8
+#: amendment A1 "C2-O provenance": the Stage C close-out inventory of the Mac archive (`sha256sum` lines; the C2-O
+#: records are `./out/c2o/<shard>/ckpt/<name>.jsonl`), committed and pinned here by the sha256 of the file itself
+INVENTORY = Path(__file__).resolve().parents[1] / "notes/decisions/disk/backup/shop26c/mac_archive_shop26c.sha256.gz"
+INVENTORY_SHA256 = "fff2b88ae379665caa83cfc649865fd92306749b230e0dd7ff5a4cb3df127fac"
 
 
 def open_lines(path: Path) -> Iterator[str]:
@@ -122,6 +129,22 @@ def files_sha256(files: dict[str, str]) -> str:
     """Interface v2 A and B: sha256 of the sorted `"<name>\t<sha256>\n"` lines of a {name: sha256} map (done.json's
     `ckpt_set_sha256` over its `ckpt_sha256`; `archive_sha256` over the archive files read)."""
     return _sha("".join(f"{k}\t{v}\n" for k, v in sorted(files.items())))
+
+
+@functools.cache
+def c2o_inventory() -> dict[str, str]:
+    """{`./out/c2o/<shard>/ckpt/<name>.jsonl`: sha256} of the C2-O records in the pinned Stage C inventory. SystemExit
+    unless the inventory file hashes to INVENTORY_SHA256."""
+    data = INVENTORY.read_bytes()
+    if (sha := hashlib.sha256(data).hexdigest()) != INVENTORY_SHA256:
+        raise SystemExit(f"{INVENTORY}: sha256 {sha} is not the pinned Stage C inventory {INVENTORY_SHA256}")
+    lines = (line.split("  ", 1) for line in gzip.decompress(data).decode().splitlines())
+    return {name: sha for sha, name in lines if re.fullmatch(r"\./out/c2o/c2o_m\d+/ckpt/[^/]+\.jsonl", name)}
+
+
+def inventory_key(path: Path) -> str:
+    """A C2-O part file's inventory key, whatever the archive root: `./out/c2o/<shard>/ckpt/<name>.jsonl`."""
+    return f"./out/c2o/{path.parent.parent.name}/ckpt/{path.name.removesuffix('.gz')}"
 
 
 def copy_files(agent: str, root: Path = ARCHIVE) -> list[Path]:
@@ -144,15 +167,26 @@ def iter_copy(agent: str, root: Path = ARCHIVE, deals: Iterable[int] | None = No
     """(deal, parsed game) over one copy's archived games, in file order, optionally only `deals`. Refuses a duplicate
     deal, a game whose model sha256 is not the copy's pin, and a requested deal that is missing.
 
+    Amendment A1 "C2-O provenance", on every read (diagnostics included): the copy's parts must be exactly the
+    inventory's parts for the copy, and each part's decompressed bytes must hash to the inventory's sha256 for its key
+    (`inventory_key`); otherwise SystemExit naming the file. Each part is read once per call, and its games are parsed
+    from the bytes that were hashed.
+
     `read` (Interface v2 B) collects {part path relative to `root`, without `.gz`: sha256 of its decompressed bytes}
-    for `archive_sha256`. Each part is read once and its games are parsed from the bytes that were hashed; a part read
-    again with other bytes raises ValueError."""
+    for `archive_sha256`; a part read again with other bytes raises ValueError."""
     want = None if deals is None else set(deals)
     seen: set[int] = set()
-    for path in copy_files(agent, root):
+    inventory = c2o_inventory()
+    files = copy_files(agent, root)
+    listed = {k for k in inventory if k.rsplit("/", 1)[1].startswith(f"{agent}_{ARCHIVE_ARM}_part")}
+    if (keys := {inventory_key(p) for p in files}) != listed:
+        raise SystemExit(f"{agent}: parts {sorted(keys)} under {root} are not the Stage C inventory's {sorted(listed)}")
+    for path in files:
         data = read_bytes(path)
+        if (sha := hashlib.sha256(data).hexdigest()) != inventory[inventory_key(path)]:
+            raise SystemExit(f"{path}: sha256 {sha} is not the Stage C inventory's {inventory[inventory_key(path)]}")
         if read is not None:
-            key, sha = str(path.relative_to(root)).removesuffix(".gz"), hashlib.sha256(data).hexdigest()
+            key = str(path.relative_to(root)).removesuffix(".gz")
             if read.setdefault(key, sha) != sha:
                 raise ValueError(f"{path} changed between two reads ({read[key]}, then {sha})")
         for line in data.decode().split("\n"):

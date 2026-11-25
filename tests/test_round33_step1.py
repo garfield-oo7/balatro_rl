@@ -54,6 +54,7 @@ needs_archive = pytest.mark.skipif(not HAVE_ARCHIVE, reason=f"C2-O archive absen
 
 #: the Stage C inventory entries of the synthetic archive a test wrote (`register`); empty: the real, pinned inventory
 SYNTH_INVENTORY: dict[str, str] = {}
+REAL_INVENTORY = r33.c2o_inventory
 
 
 @pytest.fixture(autouse=True)
@@ -61,9 +62,7 @@ def synthetic_inventory(monkeypatch):
     """A test that writes a synthetic archive authenticates its reads against that archive's own inventory
     (`register`), never merged with the real one (the keys collide); every other test reads the real inventory."""
     SYNTH_INVENTORY.clear()
-    real = getattr(r33, "c2o_inventory", None)
-    monkeypatch.setattr(r33, "c2o_inventory", lambda: dict(SYNTH_INVENTORY) if SYNTH_INVENTORY else real(),
-                        raising=False)
+    monkeypatch.setattr(r33, "c2o_inventory", lambda: dict(SYNTH_INVENTORY) if SYNTH_INVENTORY else REAL_INVENTORY())
 
 
 def register(root: Path) -> Path:
@@ -123,6 +122,36 @@ def test_reader_refuses_bad_archives(tmp_path):
         json.dumps(mini_game(939001, "shop26c2p1_s2+ov2")) + "\n")
     register(root)
     with pytest.raises(ValueError, match="pin"):
+        r33.index_copy(AGENT, root)
+
+
+def test_inventory_is_the_pinned_stage_c_list(monkeypatch):
+    """Amendment A1: the C2-O records of the committed Stage C inventory, 30 copies x 8 parts over four shards, read
+    only when the file hashes to its pin."""
+    inv = REAL_INVENTORY()
+    assert len(inv) == 240 and all(k.startswith("./out/c2o/c2o_m") and k.endswith(".jsonl") for k in inv)
+    assert [sum(k.startswith(f"./out/c2o/c2o_m{m}/") for k in inv) for m in (1, 2, 3, 4)] == [64, 64, 56, 56]
+    monkeypatch.setattr(r33, "INVENTORY_SHA256", "0" * 64)
+    with pytest.raises(SystemExit, match="pinned Stage C inventory"):
+        REAL_INVENTORY.__wrapped__()
+
+
+def test_reader_reads_only_the_inventory_parts(tmp_path):
+    """A copy's parts must be exactly the inventory's parts for that copy (amendment A1): a part the inventory does
+    not list, or a part it lists that the read does not find, refuses; a changed part refuses, naming it."""
+    root = write_archive(tmp_path, {0: [939000], 1: [939001]})
+    key = f"./out/c2o/c2o_m1/ckpt/{AGENT}_AO1C_part1of8.jsonl"
+    sha = SYNTH_INVENTORY.pop(key)
+    with pytest.raises(SystemExit, match="not the Stage C inventory"):
+        r33.index_copy(AGENT, root)
+    SYNTH_INVENTORY[key] = sha
+    SYNTH_INVENTORY[key.replace("c2o_m1", "c2o_m2")] = sha
+    with pytest.raises(SystemExit, match="not the Stage C inventory"):
+        r33.index_copy(AGENT, root)
+    register(root)
+    assert sorted(r33.index_copy(AGENT, root)) == [939000, 939001]
+    (root / f"c2o_m1/ckpt/{AGENT}_AO1C_part1of8.jsonl").write_text(json.dumps(mini_game(939002)) + "\n")
+    with pytest.raises(SystemExit, match=r"part1of8\.jsonl: sha256 .* not the Stage C inventory"):
         r33.index_copy(AGENT, root)
 
 
@@ -1365,6 +1394,26 @@ def test_archive_reproduces_facts7_table():
     assert len(per) == 900
     assert r33.qualifying_table(per, r33.checked_allocation()) == r33.FACTS7
     assert sum(bool(q) for q in per.values()) == r33.FACTS7_POOLED
+
+
+@needs_archive
+def test_real_inventory_refuses_a_changed_or_moved_part(tmp_path):
+    """Against the real inventory: a slot-1 copy whose part 0 holds only its first game refuses, naming the part; the
+    copy unchanged under another shard name (absent from the inventory) refuses."""
+    src = r33.copy_files(AGENT)
+    bad = tmp_path / "changed/c2o_m1/ckpt"
+    bad.mkdir(parents=True)
+    (bad / src[0].name).write_bytes(r33.read_bytes(src[0]).split(b"\n", 1)[0] + b"\n")
+    for p in src[1:]:
+        (bad / p.name).symlink_to(p)
+    with pytest.raises(SystemExit, match=r"part0of8\.jsonl: sha256 .* not the Stage C inventory"):
+        r33.index_copy(AGENT, tmp_path / "changed")
+    moved = tmp_path / "moved/c2o_m4/ckpt"
+    moved.mkdir(parents=True)
+    for p in src:
+        (moved / p.name).symlink_to(p)
+    with pytest.raises(SystemExit, match="not the Stage C inventory"):
+        r33.index_copy(AGENT, tmp_path / "moved")
 
 
 @needs_archive
