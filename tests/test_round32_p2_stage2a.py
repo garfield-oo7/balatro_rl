@@ -16,7 +16,9 @@ the same public part, descriptor and draw, against a test-side reference built f
 the plan's S32. A step the reference cannot explain fails the test; outcomes, exit cash, the preview counter and the
 flags are derived from the replay, never read from the result's own labels.
 
-Interfaces bound here (the brief leaves these open; each is a reading chosen here and binds the build):
+Interfaces bound here (the brief leaves these open; each is a reading chosen here and binds the build). Amendment A6 v3
+(`notes/decisions/rust_port/round32/amendment_A6.md`, frozen 25 Nov 2026) freezes the score-relevant readings; the items
+it decides are named where they bind ("A6 n").
 
 B1 `round32_p2_arms.play_pair(public, descriptor, bank, draw) -> dict` (JSON-able). `public` is an expanded public record
    (`round32_capture.split(snapshot)[0]`), `descriptor` the stage 1 descriptor (A4 item 9) with "cells" (A4 item 5
@@ -30,25 +32,29 @@ B1 `round32_p2_arms.play_pair(public, descriptor, bank, draw) -> dict` (JSON-abl
             "results": {cell: {"outcome": "cleared" | "not_cleared" | "unsupported", "reason": str | None,
                                "save": bool}} with exactly the requested cells,
             "exit_cash": dollars when the qualifying visit's NextRound is stepped (int) | None,
-            "flags": {"refused_recorded": bool, "face_down": bool, "bones_save": bool},
+            "flags": {"refused_recorded", "refused_rr78", "refused_first_action", "face_down", "bones_save"} (bools;
+                      refused_recorded is the OR of the two refusal kinds, which the table reports separately, A6 6),
             "hand_decisions": the arm's P32 hand-decision count (plays and discards)}
      STEP = {"action": a `jackdaw.engine.actions` class name, "fields": dataclasses.asdict(action) (lists allowed for
              tuples, None and [] equal for target fields), "hash": state_hash after the step}
-   A pair whose either arm meets an unsupported condition is "unsupported" with that condition's reason, and every cell
-   of both arms is then "unsupported" (no score). A map refusal (`Unsupported`, `Unscorable`) is returned the same way
-   with the map's reason, never raised. Reasons: "private history" (A3 item 2 as amended by A5, A3 item 6's Ox clause),
-   "control refusal: <guard>" for a refused required control action (plan 6.2), "outside horizon" for a requested cell
-   outside the horizon (pair status unaffected).
-B2 The trace of an arm is the whole draw: the qualifying visit, then P32 from the next blind until the first state that
-   is `game_over` or the `round_eval` of the horizon's last blind (no CashOut after it). The requested cells only label
-   results (A4 item 9): changing them leaves both traces identical.
+   A pair whose either arm meets an unsupported condition stops there (A6 7): it is "unsupported" with that condition's
+   reason, the traces may end at that point, and every cell of both arms is "unsupported" (no score). A map refusal
+   (`Unsupported`, `Unscorable`) is returned the same way with the map's own message, never raised. Pair reasons
+   (A6 12): "private history" (A3 items 2 and 6 as amended by A5; A6 11's Ox), "control refusal: <guard>" for a refused
+   required control action (plan 6.2), and this reference's own strings for the other stops: "blind progression"
+   (A6 21), "unknown targeting" (A6 22), "unreconstructable preview" (A4 item 6). "outside horizon" marks only a
+   requested cell outside the horizon (pair status unaffected).
+B2 The trace of an arm is the whole draw (A6 7): the qualifying visit, then P32 from the next blind until the first state
+   that is `game_over` or the `round_eval` of the horizon's last blind (no CashOut after it). Each blind's cell is bound
+   at entry and must be the next cell of the horizon (A6 21). The requested cells only label results (A4 item 9):
+   changing them leaves both traces identical.
 B3 `round32_p2_arms.isolation_state(public, descriptor) -> hashable`: the process RNG states (`random`, numpy's global
    generator) and the canonical bytes of the two inputs. `play_pair` raises AssertionError when it changes around a
    continuation (plan 6.5, section 10). AO v1 is applied through `round32_rr_bare.ao_apply` (stage 1, imported).
 B4 `round32_p2_arms.u_t(game, area, index) -> tuple[int, ...] | None`: U_T (plan 4.2 with A1) for the consumable at
    `area`[index] on the game's visible hand: the chosen tuple of hand positions, () for an untargeted card, None when
    no legal preferred tuple exists. `round32_p2_arms.pack_pick(rule, game)`: the next PickPackCard or SkipPack of the
-   rule's frozen pack selector (K2, K5, K7, K9) at an open pack.
+   rule's frozen pack selector (K2, K5, K7, K9) at an open pack, from the pack's current public state (A6 22).
 B5 `round32_p2_policy.hand_decision(game, draw_seed, t)`: the P32 PlayHand or Discard at hand decision t (A4 items 2
    and 6); it does not step or change `game`. `round32_p2_policy.s32_buys(game) -> list`: S32's buys on the shelf, each
    stepped on `game` and returned. `round32_p2_policy.horizon(public) -> [cell]`: the horizon's cells in order.
@@ -56,41 +62,67 @@ B6 `round32_p2_dispatch`:
    - `work_units(allocation) -> [{"rule", "copy", "deal", "hash", "units": [A4 unit keys]}]`: one per rule and anchor
      (rule, copy, deal) holding a selected unit of either label, ordered by its smallest selected unit hash, ties by
      numeric rule id (A4 item 8).
-   - `prepare(rule, docs, first) -> {"ok", "reason", "public", "descriptor"}`: the join and the scorability gate for
-     one anchor. `docs` is one game's {"records", "public", "hidden"} documents (the capture writer's shapes, as
-     `round32_replay_gate` reads them); `first` the Phase 1 decision key [step, order, kind]. Not ok: "reconstruction
-     gap", "unsupported" or "private history", with "public" and "descriptor" None.
+   - `prepare(rule, docs, first, gate) -> {"ok", "reason", "public", "descriptor"}`: the join and the scorability gate
+     for one anchor. `docs` is one game's {"records", "public", "hidden"} documents (the capture writer's shapes, as
+     `round32_replay_gate` reads them); `first` the Phase 1 decision key [step, order, kind]; `gate` the replay gate's
+     verdict, "pass", "fail" or "incomplete". Not ok (A6 12): the checker's "reconstruction gap", "unsupported" or
+     "private history", or "control lacks RR78" (plan 6.2) when the gate is not "pass" and the anchor's visit runs an
+     adapter RR78 decision; "public" and "descriptor" are then None.
    - `choose_D(receipt, remaining_cap, workers, frames=None) -> {"D", "loss_cap", "clear_cap", "work_units",
-     "forecast_seconds", "shortfall"}`; `frames` defaults to `round32_p2_alloc.load_frames()`. Raises ValueError on
-     an incomplete receipt or one without positive measured time.
-   - `deny(roots)`: installs, in the calling process, a refusal of every open or listing under `roots`.
+     "forecast_seconds", "shortfall", "workers", "host"}`; `frames` defaults to `round32_p2_alloc.load_frames()`;
+     `remaining_cap` is the hard cap less every launch charge (A6 17). The forecast counts every allocated work unit
+     and divides by the receipt's unit count (A6 4, 18). D fits when forecast <= 0.8 x remaining_cap (A6 2). If D = 32
+     does not fit at the full caps, the caps c = 599, 598, ..., 1 are tried in turn with `allocate(frames, c, c)`; the
+     first with at least one work unit whose D = 32 forecast fits is taken; none gives a shortfall with D None (A6 3).
+     Raises ValueError on a receipt that is incomplete, lacks a field, has D other than 32, banks other than A and B,
+     a timed unit without active seconds, non-positive or non-finite times, or a worker count other than `workers`
+     (A6 18). It never changes the receipt.
+   - `deny(roots)`: installs, in the calling process, a refusal of every open or listing under `roots` (A6 15).
    - `worker_argv(deny) -> [str]`: the argv of one scoring worker process, `--deny ROOT` for each root; the
-     dispatcher spawns every worker through this module attribute. The worker reads one JSON object
-     {"public", "descriptor", "D"} on stdin and writes {"token", "pairs": {"A": [pair], "B": [pair]}} on stdout,
-     pairs for draws 0..D-1.
-   - CLI `round32_p2_dispatch.py {timing,run} --units UNITS.json --out OUT --workers W --cap-seconds S
-     [--forecast-seconds F] [--d-log DLOG.json] [--deny ROOT ...]`, also callable as `main(argv)`. UNITS.json is a list
-     of {"unit", "rule", "hash", "copy", "deal", "firing", "public", "descriptor"} (dispatcher-private). timing plays
-     the first 20 by (hash, numeric rule) at D = 32; run plays every unit at the "D" of DLOG.json. OUT holds
-     `units/<unit>.json` (run mode: {"unit", "token", "pairs"}), `ledger.jsonl` (one row per worker process:
-     {"unit", "host", "mode", "active_seconds", "status"}), `timing_receipt.json` (timing mode: {"complete", "D",
-     "workers", "units", "active_seconds": {unit: s}, "sum_active_seconds", "wall_seconds"}) and, last, `exit.json`
-     ({"mode", "status": "complete" | "capped", "finished", "missing"}). The ledger's active seconds count against
-     S across runs.
+     dispatcher spawns every worker through this module attribute, with no inherited descriptor beyond stdin, stdout
+     and stderr (A6 15). The worker reads one JSON object {"public", "descriptor", "D"} on stdin and writes {"token",
+     "pairs": {"A": [pair], "B": [pair]}} on stdout, pairs for draws 0..D-1.
+   - CLI `round32_p2_dispatch.py {timing,run} --units UNITS.json --out OUT --ledger LEDGER.jsonl --workers W
+     --cap-seconds S [--d-log DLOG.json] [--deny ROOT ...]`, also callable as `main(argv)`.
+     UNITS.json lists the allocation's work units after `prepare`: {"unit", "rule", "hash", "copy", "deal", "firing",
+     "ok", "reason", "public", "descriptor"} (dispatcher-private; "public" and "descriptor" None when not ok). A unit
+     that is not ok is never played; exit.json lists it under "refused" with its reason (A6 18).
+     timing: the timing list is the first 20 ok units by (hash, numeric rule id), or every ok unit if fewer, played at
+     D = 32 with both banks; no ok unit is a shortfall (exit status "shortfall", no complete receipt). It writes
+     `timing_receipt.json` {"complete", "D": 32, "banks": ["A", "B"], "workers", "host" (socket.gethostname()),
+     "units": [the timing list in order], "active_seconds": {unit: s}, "sum_active_seconds", "wall_seconds"}.
+     run: DLOG.json is the allocation log, `choose_D`'s result; a run whose host or --workers differs from it is
+     refused. Every ok unit is played at its "D". OUT keeps a binding of the implementation, units, banks, D, forecast
+     and caps; a later run on the same OUT with the same binding reuses only finished units, and with another binding
+     is refused, spawning nothing and changing no unit file (A6 20).
+     Every worker is denied the --deny roots and the dispatcher's units file, allocation log and OUT (A6 15).
+     OUT holds `units/<unit>.json` (run mode: {"unit", "token", "pairs"}), `workers.jsonl` (one diagnostic row per
+     worker process: {"unit", "pid", "host", "mode", "active_seconds", "status"}) and, last, `exit.json` ({"mode",
+     "status": "complete" | "capped" | "interrupted" | "failed" | "refused" | "shortfall", "finished", "missing",
+     "refused"}). LEDGER.jsonl is the host's launch ledger, shared by every timing and run launch: one row per launch
+     that spawned a worker, {"mode", "host", "wall_seconds", "status"}, charged from the first worker spawn to the last
+     worker's end. The hard cap S is spent by the sum of every row's wall_seconds; per-worker seconds are never summed
+     against it (A6 17). In run mode the sum of run-mode rows also stops at 1.5 x DLOG's forecast_seconds. At the
+     earlier limit dispatch stops, in-flight workers are killed and unfinished units are missing. SIGTERM to the
+     dispatcher kills in-flight workers, charges the launch and exits "interrupted" (unfinished units stay for a
+     resume). A worker that ends non-zero without being killed by the dispatcher (an isolation AssertionError) stops
+     Phase 2: in-flight workers are killed, nothing more is dispatched, the exit status is "failed" (A6 20).
 
 Readings of the brief, stated where they bind:
-- Q1. The null rule (rule and candidate None) is the brief's "candidate replaced by the recorded first decision": the
-  treatment then runs the control's route, so the two arms must be identical. A candidate equal to the recorded action
-  would make the treatment attempt it twice (plan 6.2 first bullet).
+- Q1. The null rule is rule and candidate None (A6 16): the treatment runs the control's route (the recorded first
+  decision on engine legality alone, RR78 refusals unsupported), so the two arms must be identical. A candidate equal
+  to the recorded action is not the null rule.
 - Q4/Q5. In the qualifying visit, S32 means its buy loop on the shelf the arm faces, then the exit sequence; at kind (c)
-  and for K12's treatment there is none. A tag-opened pack in a later shop is closed with SkipPack. K1 is BuyCard then
-  UseConsumable, or BuyAndUse (facts E4). A refused recorded RR78 decision in the treatment, and a refused recorded
-  first action (A4 item 1), both set "refused_recorded".
-- Q6. A blind is cleared when the arm reaches `round_eval` after it, a Mr. Bones save included (A4 item 3); the save is
-  the chips at `round_eval` below the blind's requirement at its first hand.
-- Q8. "fits" in the D rule is tested only away from equality (just below and just above each boundary). A valid shrunk
-  allocation is one `round32_p2_alloc.allocate` returns; the shrink takes the largest integer cap c < 600 with both
-  caps c that fits at D = 32.
+  and for K12's treatment there is none. A tag-opened pack is closed with SkipPack (A6 1). K1 is BuyAndUse when the
+  engine accepts it, else BuyCard then UseConsumable (A6 5). After a supported candidate sequence, a non-null treatment
+  replays the recorded first decision only if the engine accepts it and its debit (the current offer's price or the
+  current reroll cost, a free reroll no debit) is at most the displayed cash; otherwise it is refused under A4 item 1
+  (A6 19). K4's use is one try at the first hand decision of the next blind (A6 9). Pack selectors read the pack's
+  current state at every pick (A6 13, 22).
+- Q6/Q7. A blind is cleared when the arm reaches `round_eval` after it, a Mr. Bones save included (A4 item 3, A6 8); the
+  save is the chips at `round_eval` below the blind's requirement. The Ox is checked on the active blind after
+  SelectBlind: enabled with an inexact value is "private history", disabled (Chicot) is scored (A6 11).
+- Q8. "fits" is forecast <= 0.8 x the remaining cap, tested at equality and on both sides (A6 2).
 """
 from __future__ import annotations
 
@@ -105,6 +137,7 @@ import json
 import os
 import random
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -354,12 +387,6 @@ class _Unsupported(Exception):
     """The reference met an unsupported condition (its reason is args[0])."""
 
 
-@dataclasses.dataclass(frozen=True)
-class _Alt:
-    """Several acceptable next actions (K1's two use paths); the replay sends back the one taken."""
-    options: tuple
-
-
 _TARGET_FIELDS = ("card_indices", "target_indices")
 
 
@@ -375,8 +402,7 @@ def _act(step: dict):
 
 
 def _matches(got, want) -> bool:
-    opts = want.options if isinstance(want, _Alt) else (want,)
-    return any(_norm(got) == _norm(w) for w in opts)
+    return _norm(got) == _norm(want)
 
 
 def _face_down(d: dict) -> bool:
@@ -396,8 +422,14 @@ def _ref_hand(g, draw_seed: str, t: int):
         raise _Unsupported("no legal play")
     e = copy.deepcopy(d)
     e["areas"]["deck"] = pm.preview_deck(d["areas"]["deck"], draw_seed, t)
-    kind, idx = r24.policy_step(None, e, f"{draw_seed}/P{t}")
-    return A.PlayHand(card_indices=tuple(idx)) if kind == "play" else A.Discard(card_indices=tuple(idx))
+    try:
+        kind, idx = r24.policy_step(None, e, f"{draw_seed}/P{t}")
+    except Exception as ex:  # noqa: BLE001
+        raise _Unsupported("unreconstructable preview") from ex
+    a = A.PlayHand(card_indices=tuple(idx)) if kind == "play" else A.Discard(card_indices=tuple(idx))
+    if g.check(a) is not None:                     # A4 item 6: action legality not reconstructable on the live arm
+        raise _Unsupported("unreconstructable preview")
+    return a
 
 
 def _state_of(d: dict) -> dict:
@@ -429,7 +461,9 @@ _PLANET_HAND = {v: k for k, v in rules.PLANET.items()}
 
 
 def _ref_pick(g, rule: str):
-    """The next pick of the candidate's pack selector (plan 4.3 K2, K5, K7, K9; 4.2 ties)."""
+    """The next pick of the candidate's pack selector (plan 4.3 K2, K5, K7, K9; 4.2 ties) on the pack's current public
+    state (A6 22: K7's fit recomputed after each pick). A U_T fact that is unknown ahead of the chosen card, or with no
+    chosen card, is unsupported (A6 22, as `round32_rules`' pack evaluation)."""
     d = g.to_dict()
     cont, st = d["areas"]["pack_cards"], _state_of(d)
     ctx = rules.context(st)
@@ -447,11 +481,17 @@ def _ref_pick(g, rule: str):
             if a := legal(e):
                 return a
     elif rule == "K5":
+        unknown = False
         for e, c in enumerate(cont):
             if c["center"] in rules.L_T:
                 u = _ref_ut(g, "pack_cards", e)
+                unknown = unknown or u.status == "unknown"
                 if u.status == "tuple" and (a := legal(e, u.cards)):
+                    if unknown:
+                        raise _Unsupported("unknown targeting")
                     return a
+        if unknown:
+            raise _Unsupported("unknown targeting")
     elif rule == "K7":
         for e, c in enumerate(cont):
             b = rc.card_brief(c)
@@ -459,12 +499,18 @@ def _ref_pick(g, rule: str):
             if special and b.get("rank") is not None and rules.fits_brief(b, st, ctx) and (a := legal(e)):
                 return a
     elif rule == "K9":
+        unknown = False
         for key in rules.L_S:
             for e, c in enumerate(cont):
                 if c["center"] == key:
                     u = _ref_ut(g, "pack_cards", e)
+                    unknown = unknown or u.status == "unknown"
                     if u.status in ("tuple", "untargeted") and (a := legal(e, u.cards)):
+                        if unknown:
+                            raise _Unsupported("unknown targeting")
                         return a
+        if unknown:
+            raise _Unsupported("unknown targeting")
     else:
         raise KeyError(rule)
     return A.SkipPack()
@@ -503,12 +549,13 @@ def _ref_ao(g):
 
 def _ref_rr78(g, bank, draw, visit, rerolls, recorded, arm, ctx):
     """One RR78 firing (plan 6.2): the recorded decision under the hard guards, else the adapter; a guard refusal in
-    the control is unsupported, in the treatment the adapter runs from the same count."""
+    the control (and the null treatment, A6 16) is unsupported, in a rule's treatment the adapter runs from the same
+    count (A6 6: a refused recorded RR78 decision)."""
     f = rb.fire(g.clone(), _surrogate(bank, draw), visit, rerolls, recorded)
     if f.refusal is not None and f.refusal != rb.PRIVATE_HISTORY:
-        if arm == "control":
+        if ctx["ctl"]:
             raise _Unsupported(f"control refusal: {f.refusal}")
-        ctx["refused"] = True
+        ctx["refused_rr78"] = True
         f = rb.fire(g.clone(), _surrogate(bank, draw), visit, rerolls, None)
     for x in f.actions:
         yield x["action"]
@@ -533,9 +580,12 @@ def _ref_exit(g, bank, draw, visit, rerolls, recorded, arm, ctx, rr78: bool = Tr
 def _ref_candidate(g, desc: dict, ctx: dict):
     rule, cand = desc["rule"], desc["candidate"]
     a = pm.engine_action(cand, g.to_dict()["areas"], "candidate")
-    if rule == "K1":
-        got = yield _Alt((A.BuyAndUse(shop_index=a.shop_index, target_indices=()), A.BuyCard(shop_index=a.shop_index)))
-        if isinstance(got, A.BuyCard):
+    if rule == "K1":                                   # A6 5: BuyAndUse when the engine accepts it
+        both = A.BuyAndUse(shop_index=a.shop_index, target_indices=())
+        if g.check(both) is None:
+            yield both
+        else:
+            yield A.BuyCard(shop_index=a.shop_index)
             i = next(i for i, c in enumerate(g.to_dict()["areas"]["consumables"])
                      if int(c["sort_id"]) == cand["entity_sid"])
             yield A.UseConsumable(card_index=i, target_indices=())
@@ -550,6 +600,21 @@ def _ref_candidate(g, desc: dict, ctx: dict):
             yield _ref_pick(g, rule)
     else:
         raise KeyError(rule)
+
+
+def _debit(g, a) -> int:
+    """A6 19: the cash an action takes in the current state: the rebound offer's current price, or the current reroll
+    cost with a free reroll as no debit; 0 for an action with no debit."""
+    d = g.to_dict()
+    if isinstance(a, (A.BuyCard, A.BuyAndUse)):
+        return int(d["areas"]["shop_jokers"][a.shop_index]["costs"]["cost"])
+    if isinstance(a, A.OpenBooster):
+        return int(d["areas"]["shop_booster"][a.card_index]["costs"]["cost"])
+    if isinstance(a, A.RedeemVoucher):
+        return int(d["areas"]["shop_vouchers"][a.card_index]["costs"]["cost"])
+    if isinstance(a, A.Reroll):
+        return 0 if int(d["current_round"]["free_rerolls"]) > 0 else int(d["current_round"]["reroll_cost"])
+    return 0
 
 
 def _ref_qualifying(g, desc: dict, bank: str, draw: int, arm: str, ctx: dict):
@@ -573,12 +638,15 @@ def _ref_qualifying(g, desc: dict, bank: str, draw: int, arm: str, ctx: dict):
         legal = g.check(a) is None
     except pm.Malformed:
         a, legal = None, False
+    if legal and not ctx["ctl"]:                       # A6 19: a non-null treatment also needs debit <= cash
+        debit = _debit(g, a)
+        legal = debit <= int(g.to_dict()["game"]["dollars"])
     if legal:
         yield a
-    elif arm == "control":
+    elif ctx["ctl"]:
         raise _Unsupported("control refusal: first action")
     else:
-        ctx["refused"] = True
+        ctx["refused_first"] = True
     if g.to_dict()["phase"] == "pack_opening":
         yield A.SkipPack()
     yield from _ref_s32(g)
@@ -596,19 +664,26 @@ def _ref_p32(g, public: dict, bank: str, draw: int, arm: str, ctx: dict):
         if ph == "blind_select":
             _, c = rc.next_blind_of(d)
             cell = c.replace("_", "-")
-            if d["round_resets"]["blind_choices"].get(cell.split("-")[1]) == "bl_ox" and not exact:
-                raise _Unsupported("private history")
+            k = len(ctx["entered"])
+            if k >= len(hz) or cell != hz[k]:            # A6 21: each entry is the horizon's next cell
+                raise _Unsupported("blind progression")
+            ctx["entered"].append(cell)
             ctx["blind"], ctx["target"] = cell, None
             yield A.SelectBlind()
+            b = g.to_dict()["blind"]                     # A6 11: the active blind after SelectBlind
+            if b.get("key") == "bl_ox" and not b.get("disabled") and not exact:
+                raise _Unsupported("private history")
         elif ph == "selecting_hand":
             if ctx["target"] is None:
                 ctx["target"] = float(d["blind"]["chips"])
             if arm == "treatment" and ctx.get("k4") is not None and first_blind:
                 first_blind = False
                 i = next((i for i, c in enumerate(d["areas"]["consumables"]) if int(c["sort_id"]) == ctx["k4"]), None)
-                u = None if i is None else _ref_ut_tuple(g, "consumables", i)
-                if u is not None:
-                    yield A.UseConsumable(card_index=i, target_indices=u)
+                u = None if i is None else _ref_ut(g, "consumables", i)
+                if u is not None and u.status == "unknown":     # A6 22
+                    raise _Unsupported("unknown targeting")
+                if u is not None and u.status in ("tuple", "untargeted"):
+                    yield A.UseConsumable(card_index=i, target_indices=tuple(u.cards))
                     continue
             first_blind = False
             ctx["face_down"] = ctx.get("face_down", False) or _face_down(d)
@@ -634,6 +709,11 @@ def _ref_p32(g, public: dict, bank: str, draw: int, arm: str, ctx: dict):
             raise _Unsupported(f"phase {ph}")
 
 
+def _ctx(desc: dict, arm: str) -> dict:
+    return {"cleared": [], "saves": [], "exit_cash": None, "refused_rr78": False, "refused_first": False,
+            "face_down": False, "t": 0, "entered": [], "ctl": arm == "control" or desc["rule"] is None}
+
+
 def _ref_arm(g, public, desc, bank, draw, arm, ctx):
     yield from _ref_qualifying(g, desc, bank, draw, arm, ctx)
     yield from _ref_p32(g, public, bank, draw, arm, ctx)
@@ -644,7 +724,7 @@ def _replay(public: dict, desc: dict, bank: str, draw: int, arm: str, trace) -> 
     "unsupported", "complete", "cleared", "saves", "exit_cash", "refused", "face_down", "t"}."""
     built = _rebuild(public, desc, bank, draw)
     g = built.game
-    ctx = {"cleared": [], "saves": [], "exit_cash": None, "refused": False, "face_down": False, "t": 0}
+    ctx = _ctx(desc, arm)
     out = {"problems": [], "start_hash": g.state_hash(), "unsupported": None, "complete": False}
     gen = _ref_arm(g, public, built.descriptor, bank, draw, arm, ctx)
     if not isinstance(trace, list):
@@ -688,13 +768,12 @@ def _ref_run(public: dict, desc: dict, bank: str, draw: int, arm: str) -> dict:
     """The reference played forward (test construction only): {"trace", "unsupported", "cleared", "saves", ...}."""
     built = _rebuild(public, desc, bank, draw)
     g = built.game
-    ctx = {"cleared": [], "saves": [], "exit_cash": None, "refused": False, "face_down": False, "t": 0,
-           "unsupported": None, "trace": []}
+    ctx = {**_ctx(desc, arm), "unsupported": None, "trace": []}
     gen = _ref_arm(g, public, built.descriptor, bank, draw, arm, ctx)
     try:
         want = next(gen)
         while True:
-            a = want.options[0] if isinstance(want, _Alt) else want
+            a = want
             g.step(a)
             ctx["trace"].append({"action": type(a).__name__, "fields": dataclasses.asdict(a), "hash": g.state_hash()})
             want = gen.send(a)
@@ -707,7 +786,7 @@ def _ref_run(public: dict, desc: dict, bank: str, draw: int, arm: str) -> dict:
 
 # ------------------------------------------------------------------------------------------------ checking a pair
 ARM_KEYS = ("start_hash", "trace", "results", "exit_cash", "flags", "hand_decisions")
-FLAG_KEYS = ("refused_recorded", "face_down", "bones_save")
+FLAG_KEYS = ("refused_recorded", "refused_rr78", "refused_first_action", "face_down", "bones_save")
 
 
 def _shape(pair, desc: dict) -> list[str]:
@@ -806,8 +885,9 @@ def _check_pair_now(public: dict, desc: dict, bank: str, draw: int, pair) -> lis
             if (got["outcome"], got["reason"]) != want or bool(got["save"]) != (cell in r["saves"]):
                 bad.append(f"{tag} {arm} {cell}: {got}, replay gives outcome {want[0]!r} reason {want[1]!r} "
                            f"save {cell in r['saves']}")
-        want_flags = {"refused_recorded": bool(r["refused"]), "face_down": bool(r["face_down"]),
-                      "bones_save": bool(r["saves"])}
+        want_flags = {"refused_recorded": bool(r["refused_rr78"] or r["refused_first"]),
+                      "refused_rr78": bool(r["refused_rr78"]), "refused_first_action": bool(r["refused_first"]),
+                      "face_down": bool(r["face_down"]), "bones_save": bool(r["saves"])}
         if {k: bool(v) for k, v in a["flags"].items()} != want_flags:
             bad.append(f"{tag} {arm}: flags {a['flags']}, replay gives {want_flags}")
         if a["exit_cash"] != r["exit_cash"]:
@@ -850,9 +930,11 @@ def _run_cases(prop: str, m, cases: list, draws=DRAWS) -> tuple[list, int, dict]
 # ------------------------------------------------------------------------------------------------ anchor families
 def _kind_cases() -> list:
     """(name, public, descriptor) for every anchor kind and first-action family, null rule (Round 24 exits moved to
-    the shop before the Ante 7 Big blind, the roster's late window): exit kind (a) with a recorded stop, a recorded reroll and a recorded trade; kind (b) at
-    reroll counts 1 and 2; kind (c); non-exit kind (a) BuyCard of a joker into a free slot, Reroll, SellCard of a
-    consumable, OpenBooster (the baseline-opened pack closed with SkipPack), SwapJokersLeft."""
+    the shop before the Ante 7 Big blind, the roster's late window): exit kind (a) with a recorded stop, a recorded
+    reroll and a recorded trade; kind (b) at reroll counts 1 and 2; kind (c); non-exit kind (a) BuyCard of a joker
+    into a free slot, Reroll, SellCard of a consumable, OpenBooster (the baseline-opened pack closed with SkipPack),
+    SwapJokersLeft, and a Reroll the engine allows into Credit Card debt (A6 16, 19: the null treatment takes it as
+    the control does)."""
     out = []
     i, j = _find_full_board()
     pub = _late(_pub(i, j, 60), "Big", 7)
@@ -883,6 +965,7 @@ def _kind_cases() -> list:
     out.append(("non-exit OpenBooster", pub, _desc(v, first=_action("OpenBooster", pack["sort_id"]), cells=hz)))
     out.append(("non-exit SwapJokersLeft", pub,
                 _desc(v, first=_action("SwapJokersLeft", pub["areas/jokers"][1]["sort_id"]), cells=hz)))
+    out.append(("non-exit Reroll into Credit Card debt", *_credit_case(3)))
     return out
 
 
@@ -937,6 +1020,19 @@ def _find_trade(files: int = 60):
                 sell, buy = f.evals[0]["chosen"]
                 return p, ex["visit"], ids[sell], ids[buy]
     return None
+
+
+def _credit_case(dollars: int, free: int = 0, rule: str | None = None) -> tuple:
+    """(public, descriptor): development exit 85/2 (Credit Card held, so the engine spends down to -$20), moved to the
+    shop before the Ante 7 Big blind, a Tarot of L_T at $3 added to the shelf, `free` free rerolls; the recorded first
+    decision is a Reroll ($5 unless free). `rule` "K4" makes the Tarot the candidate; None is the null rule."""
+    pub = _late(_pub(85, 2, dollars), "Big", 7)
+    assert "j_credit_card" in {c["center"] for c in pub["areas/jokers"]}, "test construction: 85/2 lost Credit Card"
+    pub["areas/shop_jokers"] = pub["areas/shop_jokers"] + [_shelf_card("c_magician", 990020, 3)]
+    pub["current_round/free_rerolls"] = free
+    cand = _candidate("K4", pub) if rule else None
+    assert rule is None or (cand or {}).get("entity_sid") == 990020, "test construction: K4 does not select the Tarot"
+    return pub, _desc(_ex(85, 2)["visit"], first=_action("Reroll"), rule=rule, cand=cand, cells=_horizon(pub))
 
 
 # ------------------------------------------------------------------------------------------------ Q1
@@ -1261,6 +1357,40 @@ def test_q5_treatment_executes_the_rule(rule):
     _fail("Q5", bad, n, f"{rule} pairs whose treatment is not the section 4.3 sequence")
 
 
+def test_q5_recorded_first_decision_needs_engine_legality_and_cash():
+    """Q5 (A6 16, 19; A4 item 1): the recorded first decision is a $5 Reroll under Credit Card. At $3 the control
+    rerolls into debt and the null treatment does the same (identical arms). K4's treatment buys its $3 Tarot first:
+    at $4 the Reroll ($5 > $1 left) is refused although the engine would allow it, and the arm continues with
+    refused_first_action set; with a free reroll, or at $9, it rerolls. Every pair replays against the reference."""
+    m = _need("Q5", "round32_p2_arms", "play_pair")
+    _need_dev()
+    cases = [("debt, null rule", *_credit_case(3)), ("debt, K4", *_credit_case(4, rule="K4")),
+             ("free reroll, K4", *_credit_case(4, free=1, rule="K4")), ("affordable, K4", *_credit_case(9, rule="K4"))]
+    g = _rebuild(cases[0][1], cases[0][2], "A", 0).game
+    g.step(A.Reroll())
+    assert int(g.to_dict()["game"]["dollars"]) < 0, "Q5 test construction: the control's Reroll is not into debt"
+    bad, n, out = _run_cases("Q5", m, cases, draws=(("A", 0),))
+    want = {"debt, K4": (["BuyCard"], True), "free reroll, K4": (["BuyCard", "Reroll"], False),
+            "affordable, K4": (["BuyCard", "Reroll"], False)}
+    for (name, bank, draw), pair in out.items():
+        c, t = pair.get("control") or {}, pair.get("treatment") or {}
+        names = [s.get("action") for s in t.get("trace") or []]
+        if name == "debt, null rule":
+            if c.get("trace") != t.get("trace") or c.get("flags") != t.get("flags") or \
+                    [s.get("action") for s in (c.get("trace") or [])][:1] != ["Reroll"]:
+                bad.append(f"{name}: the null treatment does not take the control's Reroll into debt")
+            continue
+        steps, refused = want[name]
+        if names[:len(steps)] != steps or (len(steps) == 1 and names[1:2] == ["Reroll"]):
+            bad.append(f"{name}: treatment starts {names[:3]}, want {steps} then no Reroll" if refused else
+                       f"{name}: treatment starts {names[:3]}, want {steps}")
+        flags = t.get("flags") or {}
+        if bool(flags.get("refused_first_action")) != refused or flags.get("refused_rr78") or \
+                bool(flags.get("refused_recorded")) != refused:
+            bad.append(f"{name}: flags {flags}")
+    _fail("Q5", bad, n, "recorded first decisions not replayed under A6 19")
+
+
 def _hand_game(i: int, j: int, edit=None):
     g = _rebuild(_pub(i, j), _desc(_ex(i, j)["visit"]), "A", 0).game
     g.step(A.NextRound())
@@ -1336,7 +1466,8 @@ def test_q5_pack_selectors_k2_and_k7():
     """Q5: `pack_pick` equals the frozen selector on synthetic open packs. K2: the Planet of T* first wherever it is,
     else the highest displayed hand level, then canonical engine hand order, then displayed order; SkipPack with no
     Planet. K7: the first card with an enhancement, seal or edition that fits T* (a plain fitting card and a special
-    card that does not fit come first); SkipPack when none fits."""
+    card that does not fit come first); SkipPack when none fits; on a two-pick pack the fit is recomputed after the
+    first pick (A6 22, `_k7_two_picks`)."""
     m = _need("Q5", "round32_p2_arms", "pack_pick")
     _need_dev()
     planets = [k for k in _CARDS() if k in _PLANET_HAND]
@@ -1379,7 +1510,45 @@ def test_q5_pack_selectors_k2_and_k7():
         n += 1
         if not _matches(m.pack_pick("K7", g), _ref_pick(g, "K7")):
             bad.append(f"K7 {order}: {m.pack_pick('K7', g)!r}, selector {_ref_pick(g, 'K7')!r}")
+    g = _pack_state("Standard", _k7_two_picks)
+    c2 = rc.card_brief(g.to_dict()["areas"]["pack_cards"][1])
+    st0 = _state_of(g.to_dict())
+    assert rules.fits_brief(c2, st0, rules.context(st0)), "Q5 test construction: the second card does not fit at first"
+    first = m.pack_pick("K7", g)
+    n += 1
+    if not _matches(first, A.PickPackCard(card_index=0, target_indices=())):
+        bad.append(f"K7 two picks, first: {first!r}, selector picks the Queen of Hearts (index 0)")
+    else:
+        g.step(first)
+        assert g.to_dict()["phase"] == "pack_opening" and _matches(_ref_pick(g, "K7"), A.SkipPack()), \
+            "Q5 test construction: the first pick did not move the preferred rank"
+        second = m.pack_pick("K7", g)
+        n += 1
+        if not _matches(second, A.SkipPack()):
+            bad.append(f"K7 two picks, second: {second!r}; after the Queen the King no longer fits (A6 22: SkipPack)")
     _fail("Q5", bad, n, "pack picks that differ from the frozen selectors")
+
+
+def _k7_two_picks(d: dict) -> list:
+    """A Mega Standard pack (two picks) on a synthetic pool where T* is Flush House, Kings and Queens tie at two each
+    (preferred rank King, ties to the higher) and Hearts lead: a special Queen of Hearts (fits by suit), then a
+    special King of Clubs (fits by rank). Picking the Queen makes Queens the preferred rank, so the King stops
+    fitting (A6 22: K7's fit is recomputed after each pick)."""
+    by = {(int(c["base"]["id"]), c["base"]["suit"]): c for c in d["areas"]["deck"] if c.get("base")}
+    need = [(13, "Spades"), (13, "Clubs"), (12, "Hearts"), (12, "Diamonds"), (2, "Hearts"), (3, "Hearts"),
+            (4, "Hearts")]
+    assert all(k in by for k in need), "Q5 test construction: the deck lacks a needed card"
+    d["areas"]["deck"] = [copy.deepcopy(by[k]) for k in need]
+    d["areas"]["hand"], d["areas"]["discard"] = [], []
+    d["hands"]["Flush House"]["played"] = 10 ** 4
+    d["pack"]["choices_remaining"] = 2
+    st = _state_of(d)
+    ctx = rules.context(st)
+    assert (ctx["t_star"], ctx["rank"], ctx["suit"]) == ("Flush House", 13, "Hearts"), \
+        f"Q5 test construction: context {ctx}"
+    queen = dict(copy.deepcopy(by[(12, "Hearts")]), center="m_mult")
+    king = dict(copy.deepcopy(by[(13, "Clubs")]), center="m_bonus")
+    return [queen, king]
 
 
 # ------------------------------------------------------------------------------------------------ Q6
@@ -1449,7 +1618,7 @@ def test_q6_a_mr_bones_save_is_a_clear():
 
 # ------------------------------------------------------------------------------------------------ Q7
 def _q7_cases() -> list:
-    """(name, public, descriptor, expected reason or None where the reference decides per draw)."""
+    """(name, public, descriptor, expected reason or None where the reference decides per draw, draws)."""
     out = []
     ft = rc.split(_ex(0, 0)["snapshot"])[0]                     # Fortune Teller on the shelf, full board
     assert "j_fortune_teller" in {c["center"] for c in ft["areas/shop_jokers"]}, "Q7 test construction: 0/0 changed"
@@ -1499,22 +1668,52 @@ def _q7_cases() -> list:
     poor = _pub(i, j, 4)
     out.append(("refused recorded reroll below the floor", poor,
                 _desc(_ex(i, j)["visit"], rr78={**STOP, "next": "reroll"}, cells=_horizon(poor)), "control refusal"))
-    return out
+    later, ldesc = _ft_later_shop()
+    out.append(("S32 buys Fortune Teller in a later shop", later, ldesc, "private history", (("A", 22),)))
+    return [x if len(x) == 5 else (*x, DRAWS) for x in out]
+
+
+def _ft_later_shop() -> tuple:
+    """(public, descriptor) pinned for draw A:22: development exit 4/0 (a free joker slot) with $150 and no private
+    joker on the shelf, moved to the shop before the Ante 2 Small blind, kind (c): S32 buys Fortune Teller in a later
+    shop of that draw (A3 item 2)."""
+    fi, fj = 4, 0
+    base = _pub(fi, fj, 150)
+    base["areas/shop_jokers"] = [c for c in base["areas/shop_jokers"] if c["center"] not in PRIVATE]
+    assert _plain(base) and len(base["areas/jokers"]) < 5, "Q7 test construction: 4/0 changed"
+    pub = _late(base, "Small", 2)
+    return pub, _desc(_ex(fi, fj)["visit"], kind="c", cells=_horizon(pub))
+
+
+def _chicot(pub: dict) -> dict:
+    """`pub` with its last joker replaced by Chicot (every Boss Blind disabled)."""
+    p = copy.deepcopy(pub)
+    c = copy.deepcopy(p["areas/jokers"][-1])
+    c.update(center="j_chicot", sort_id=990010, edition=None)
+    c["ability"]["extra"] = None
+    p["areas/jokers"] = p["areas/jokers"][:-1] + [c]
+    return p
 
 
 def test_q7_unsupported_conditions_carry_their_reason_and_no_score():
-    """Q7: Fortune Teller or Satellite held at the anchor or acquired in either arm (S32, a recorded trade), an R trial
-    on a Fortune Teller board, The Fool in the recorded first action (UseConsumable, BuyAndUse), an active Ox before an
-    exact `most_played_poker_hand`, and a refused required control action (a recorded reroll at the cap or below the
-    floor) make the pair "unsupported" with the frozen reason, and no cell of either arm carries an outcome. An Ox at
-    a post-Boss anchor (an exact value) is scored."""
+    """Q7 (A6 7, 11, 12): Fortune Teller or Satellite held at the anchor or acquired in either arm (S32 in the
+    qualifying visit or in a later shop, a recorded trade), an R trial on a Fortune Teller board, The Fool in the
+    recorded first action (UseConsumable, BuyAndUse), an enabled Ox, checked on the active blind after SelectBlind,
+    before an exact `most_played_poker_hand`, and a refused required control action (a recorded reroll at the cap or
+    below the floor) make the pair "unsupported" with the frozen reason, the pair stops there, and no cell of either
+    arm carries an outcome. An Ox at a post-Boss anchor (an exact value) and an Ox that Chicot disables are scored."""
     m = _need("Q7", "round32_p2_arms", "play_pair")
     _need_dev()
     cases = _q7_cases()
+    later = next(x for x in cases if x[0] == "S32 buys Fortune Teller in a later shop")
+    rep = _ref_run(later[1], later[2], "A", 22, "control")
+    names = [s["action"] for s in rep["trace"]]
+    assert rep["unsupported"] == "private history" and "CashOut" in names and names[-1] == "BuyCard", \
+        f"Q7 test construction: the pinned later-shop Fortune Teller draw gives {rep['unsupported']}"
     bad, n = [], 0
-    for name, pub, desc, reason in cases:
+    for name, pub, desc, reason, draws in cases:
         hits = 0
-        for bank, draw in DRAWS:
+        for bank, draw in draws:
             n += 1
             try:
                 pair = _play(m, pub, desc, bank, draw)
@@ -1530,7 +1729,7 @@ def test_q7_unsupported_conditions_carry_their_reason_and_no_score():
                 bad.append(f"{name} {bank}:{draw}: status {pair.get('status') if isinstance(pair, dict) else pair!r}"
                            ", not unsupported")
         if reason is None and not hits and not any(_ref_run(pub, desc, b, d, a)["unsupported"]
-                                                   for b, d in DRAWS for a in ("control", "treatment")):
+                                                   for b, d in draws for a in ("control", "treatment")):
             raise AssertionError(f"Q7 test construction: {name} is supported at every test draw")
     i, j = _find_full_board()
     post = _late(_pub(i, j), "Small", 8, "bl_ox")
@@ -1538,6 +1737,14 @@ def test_q7_unsupported_conditions_carry_their_reason_and_no_score():
     pair = _play(m, post, desc, "A", 0)
     n += 1
     bad += [f"post-Boss Ox {p}" for p in _check_pair(post, desc, "A", 0, pair)]
+    off = _chicot(_late(_pub(i, j), "Boss", 8, "bl_ox"))
+    odesc = _desc(_ex(i, j)["visit"], rr78=STOP, cells=["A8-Boss"])
+    assert _ref_run(off, odesc, "A", 0, "control")["unsupported"] is None, "Q7 test construction: Chicot's Ox stops"
+    pair = _play(m, off, odesc, "A", 0)
+    n += 1
+    bad += [f"Ox disabled by Chicot {p}" for p in _check_pair(off, odesc, "A", 0, pair)]
+    if not isinstance(pair, dict) or pair.get("status") != "ok":
+        bad.append(f"Ox disabled by Chicot: status {pair.get('status') if isinstance(pair, dict) else pair!r}, not ok")
     _fail("Q7", bad, n, "unsupported conditions without their reason, or scored")
 
 
@@ -1702,12 +1909,12 @@ def test_q2_prepared_input_ignores_hidden_leaves_and_capture_identities():
     row = docs["records"]["decisions"][0]
     rule = _selecting_rule(docs, row)
     assert rule, "Q8 test construction: no roster rule selects at the exit row"
-    base = d.prepare(rule, copy.deepcopy(docs), _first(row))
+    base = d.prepare(rule, copy.deepcopy(docs), _first(row), "pass")
     assert base["ok"], f"Q2: prepare refused a clean anchor ({base['reason']})"
     copy_ = int(docs["records"]["copy"])
     bad, n = [], 0
     renamed = _relabel(copy.deepcopy(docs), (copy_, deal), (3, 987654321))
-    other = d.prepare(rule, renamed, _first(row))
+    other = d.prepare(rule, renamed, _first(row), "pass")
     n += 1
     if not other["ok"] or _strip_token([other["public"], other["descriptor"]]) != \
             _strip_token([base["public"], base["descriptor"]]):
@@ -1744,7 +1951,7 @@ def test_q2_prepared_input_ignores_hidden_leaves_and_capture_identities():
         h = rc.sha(v)
         mutated["hidden"]["blobs"][h] = v
         mutated["hidden"]["records"][int(row["public_ref"])]["parts"]["tree"][k] = h
-        got = d.prepare(rule, mutated, _first(row))
+        got = d.prepare(rule, mutated, _first(row), "pass")
         n += 1
         if not got["ok"]:
             continue                                     # a leaf the checker compares: refused, never repaired
@@ -1848,15 +2055,24 @@ def test_q2_a_worker_cannot_open_or_list_capture_fixture_or_archive_paths(tmp_pa
 # ------------------------------------------------------------------------------------------------ CLI harness
 _WRAP = r"""
 import json, os, sys
+fds = []
+for x in os.listdir("/proc/self/fd"):
+    try:
+        fds.append([int(x), os.readlink(f"/proc/self/fd/{x}")])
+    except OSError:
+        pass
 log, real = sys.argv[1], json.loads(sys.argv[2])
 data = sys.stdin.buffer.read()
 pid = os.getpid()
 with open(os.path.join(log, f"{pid}.stdin"), "wb") as f:
     f.write(data)
 with open(os.path.join(log, f"{pid}.json"), "w") as f:
-    json.dump({"argv": real, "pid": pid}, f)
+    json.dump({"argv": real, "pid": pid, "fds": fds}, f)
+if "isofail" in json.loads(data)["descriptor"]["token"]:
+    raise AssertionError("isolation_state changed around a continuation")
 fd = os.open(os.path.join(log, f"{pid}.stdin"), os.O_RDONLY)
 os.dup2(fd, 0)
+os.close(fd)
 os.execv(real[0], real)
 """
 
@@ -1875,23 +2091,42 @@ def _cheap_anchor(n: int = 4) -> tuple:
     return tuple(out)
 
 
-def _units(names: list[str], *, slow: str | None = None) -> list[dict]:
+def _instant_anchor() -> tuple:
+    """A unit whose every pair the map refuses at once (Satellite held: "private history"): a worker that costs only
+    its start-up."""
+    sat = copy.deepcopy(_pub(1, 0))
+    card = copy.deepcopy(_CARDS()["j_satellite"])
+    card["sort_id"] = 990001
+    sat["areas/jokers"] = sat["areas/jokers"][:-1] + [card]
+    return sat, _ex(1, 0)["visit"]
+
+
+def _units(names: list[str], *, slow: str | None = None, instant: bool = False) -> list[dict]:
     out = []
     anchors = _cheap_anchor()
     for n, name in enumerate(names):
         i, pub = anchors[n % len(anchors)]
+        visit = _ex(i, 0)["visit"]
         if name == slow:
             pub = _pub(1, 0)
+        if instant:
+            pub, visit = _instant_anchor()
         out.append({"unit": name, "rule": "K2", "hash": hashlib.sha256(name.encode()).hexdigest(), "copy": 1 + n % 3,
-                    "deal": 900000000 + n, "firing": f"{1 + n % 3}:{900000000 + n}:9:60",
-                    "public": pub, "descriptor": _desc(_ex(i, 0)["visit"], rr78=STOP, token=f"tok-{n:04d}-{name[:3]}",
+                    "deal": 900000000 + n, "firing": f"{1 + n % 3}:{900000000 + n}:9:60", "ok": True, "reason": None,
+                    "public": pub, "descriptor": _desc(visit, rr78=STOP, token=f"tok-{n:04d}-{name[:3]}",
                                                        cells=["A8-Boss"] if name != slow else _horizon(pub))})
     return out
 
 
+def _refused(name: str, reason: str = "reconstruction gap") -> dict:
+    return {"unit": name, "rule": "K2", "hash": hashlib.sha256(name.encode()).hexdigest(), "copy": 1, "deal": 900000999,
+            "firing": "1:900000999:9:60", "ok": False, "reason": reason, "public": None, "descriptor": None}
+
+
 def _cli(d, monkeypatch, tmp_path, mode: str, units: list, *, workers: int = 2, cap: float = 600.0,
-         forecast: float | None = None, D: int = 32, deny=(), out=None, log=None):
-    """Runs the dispatcher in this process with every worker spawned through a logging wrapper (stdin and pid)."""
+         forecast: float = 1e9, D: int = 32, deny=(), out=None, log=None, ledger=None, dlog: dict | None = None):
+    """Runs the dispatcher in this process with every worker spawned through a logging wrapper (stdin, pid, open
+    descriptors). Returns (OUT, spawns, wall seconds, {"units", "d_log", "ledger"} paths)."""
     log = Path(log or tmp_path / f"spawn-{time.monotonic_ns()}")
     log.mkdir(parents=True, exist_ok=True)
     wrap = tmp_path / "wrap.py"
@@ -1903,12 +2138,15 @@ def _cli(d, monkeypatch, tmp_path, mode: str, units: list, *, workers: int = 2, 
     monkeypatch.setattr(d, "worker_argv", logged)
     uf = tmp_path / f"units-{time.monotonic_ns()}.json"
     uf.write_text(json.dumps(units))
-    dl = tmp_path / "dlog.json"
-    dl.write_text(json.dumps({"D": D}))
+    dl = tmp_path / f"dlog-{time.monotonic_ns()}.json"
+    dl.write_text(json.dumps(dlog if dlog is not None else
+                             {"D": D, "loss_cap": 600, "clear_cap": 600, "work_units": len(units),
+                              "forecast_seconds": forecast, "shortfall": False, "workers": workers,
+                              "host": socket.gethostname()}))
     out = Path(out or tmp_path / "OUT")
-    argv = [mode, "--units", str(uf), "--out", str(out), "--workers", str(workers), "--cap-seconds", str(cap)]
-    if forecast is not None:
-        argv += ["--forecast-seconds", str(forecast)]
+    led = Path(ledger or tmp_path / "ledger.jsonl")
+    argv = [mode, "--units", str(uf), "--out", str(out), "--ledger", str(led), "--workers", str(workers),
+            "--cap-seconds", str(cap)]
     if mode == "run":
         argv += ["--d-log", str(dl)]
     for r in deny:
@@ -1923,12 +2161,17 @@ def _cli(d, monkeypatch, tmp_path, mode: str, units: list, *, workers: int = 2, 
     spawns = [json.loads(p.read_text()) for p in sorted(log.glob("*.json"))]
     for s in spawns:
         s["stdin"] = (log / f"{s['pid']}.stdin").read_bytes()
-    return out, spawns, time.monotonic() - t0
+    return out, spawns, time.monotonic() - t0, {"units": str(uf), "d_log": str(dl), "ledger": str(led)}
 
 
-def _ledger(out: Path) -> list[dict]:
-    p = out / "ledger.jsonl"
+def _jsonl(p: Path) -> list[dict]:
+    p = Path(p)
     return [json.loads(x) for x in p.read_text().splitlines() if x.strip()] if p.exists() else []
+
+
+def _exit(out: Path) -> dict:
+    p = Path(out) / "exit.json"
+    return json.loads(p.read_text()) if p.exists() else {}
 
 
 def _alive(pid: int) -> bool:
@@ -1939,20 +2182,27 @@ def _alive(pid: int) -> bool:
     return st.split(")")[-1].split()[0] not in ("Z", "X")
 
 
+def _has_deny(argv: list, root: str) -> bool:
+    want = os.path.realpath(str(root))
+    return any(argv[i] == "--deny" and os.path.realpath(argv[i + 1]) == want for i in range(len(argv) - 1))
+
+
 def test_q2_worker_stdin_is_the_public_input_alone(monkeypatch, tmp_path, capfd):
-    """Q2: two units whose public part and descriptor are equal apart from the routing token, and whose copy, deal and
-    firing key differ, send workers stdin that is exactly {"public", "descriptor", "D"}, equal apart from the token,
-    with no copy, deal, firing key or path in it; their outputs are equal apart from the token; each worker got the
-    dispatcher's --deny roots."""
+    """Q2 (A6 15, 18): two units whose public part and descriptor are equal apart from the routing token, and whose
+    copy, deal and firing key differ, send workers stdin that is exactly {"public", "descriptor", "D"}, equal apart from
+    the token, with no copy, deal, firing key or path in it; their outputs are equal apart from the token. Each worker
+    is denied the --deny roots, the units file, the allocation log and OUT, and inherits no descriptor beyond 0, 1 and
+    2. A unit that failed `prepare` is not played and is listed under "refused" with its reason."""
     d = _need("Q2", "round32_p2_dispatch", "main", "worker_argv")
     _need_dev()
     units = _units(["twin-a", "twin-b"])
     units[1]["public"], units[1]["descriptor"] = copy.deepcopy(units[0]["public"]), \
         dict(copy.deepcopy(units[0]["descriptor"]), token="tok-other")
+    units.append(_refused("refused-c"))
     deny = [str(tmp_path / "capture"), str(tmp_path / "fixtures")]
-    out, spawns, _ = _cli(d, monkeypatch, tmp_path, "run", units, deny=deny)
+    out, spawns, _, paths = _cli(d, monkeypatch, tmp_path, "run", units, deny=deny)
     bad = []
-    assert len(spawns) == 2, f"Q2: {len(spawns)} worker spawns for 2 units"
+    assert len(spawns) == 2, f"Q2: {len(spawns)} worker spawns for 2 playable units and 1 refused unit"
     payloads = [json.loads(s["stdin"]) for s in spawns]
     for s, p in zip(spawns, payloads):
         if sorted(p) != ["D", "descriptor", "public"]:
@@ -1962,16 +2212,22 @@ def test_q2_worker_stdin_is_the_public_input_alone(monkeypatch, tmp_path, capfd)
             for ident in (str(u["deal"]), u["firing"], u["unit"], str(tmp_path)):
                 if ident in text:
                     bad.append(f"worker stdin holds {ident!r}")
-        for root in deny:
-            if not any(s["argv"][i] == "--deny" and s["argv"][i + 1] == root for i in range(len(s["argv"]) - 1)):
+        for root in (*deny, paths["units"], paths["d_log"], str(out)):
+            if not _has_deny(s["argv"], root):
                 bad.append(f"a worker was spawned without --deny {root}")
+        extra = [f for f in s.get("fds", []) if f[0] > 2]
+        if extra:
+            bad.append(f"a worker inherited descriptors {extra}")
     if _strip_token(payloads[0]) != _strip_token(payloads[1]):
         bad.append("the two workers' stdin differ apart from the routing token")
-    res = [json.loads((out / "units" / f"{u['unit']}.json").read_text()) for u in units
+    res = [json.loads((out / "units" / f"{u['unit']}.json").read_text()) for u in units[:2]
            if (out / "units" / f"{u['unit']}.json").exists()]
     if len(res) != 2 or _strip_token(res[0]["pairs"]) != _strip_token(res[1]["pairs"]):
         bad.append("the two units' outputs differ apart from the routing token (or are missing)")
-    _fail("Q2", bad, 6, "worker inputs that are not the public input alone")
+    ex = _exit(out)
+    if (ex.get("refused") or {}) != {"refused-c": "reconstruction gap"} or (out / "units" / "refused-c.json").exists():
+        bad.append(f"the refused unit: exit marker refused {ex.get('refused')}")
+    _fail("Q2", bad, 9, "worker inputs that are not the public input alone")
 
 
 # ------------------------------------------------------------------------------------------------ Q8: units and D
@@ -2031,45 +2287,61 @@ def test_q8_work_units_group_anchors_in_cross_rule_hash_order():
 
 def _receipt(n: int = 20, wall: float = 100.0, active: float = 700.0, workers: int = 8) -> dict:
     per = {f"u{i:02d}": active / n for i in range(n)}
-    return {"complete": True, "D": 32, "workers": workers, "units": list(per), "active_seconds": per,
-            "sum_active_seconds": active, "wall_seconds": wall}
+    return {"complete": True, "D": 32, "banks": ["A", "B"], "workers": workers, "host": "timing-host",
+            "units": list(per), "active_seconds": per, "sum_active_seconds": active, "wall_seconds": wall}
 
 
 def test_q8_choose_D_at_every_boundary():
-    """Q8 (plan 6.6, A4 item 8): the forecast is mean active seconds per timing unit x D/32 x the allocated work-unit
-    count / workers x (wall x workers / summed active), so D is the largest of 256, 128, 64, 32 whose forecast fits
-    0.8 x the remaining cap. Just below and just above each boundary, for three worker counts and active totals."""
+    """Q8 (plan 6.6, A6 2 and 4): the forecast is mean active seconds per timing unit x D/32 x the allocated work-unit
+    count / workers x (wall x workers / summed active), so D is the largest of 256, 128, 64, 32 whose forecast is at
+    most 0.8 x the remaining cap. At equality (exact binary values, so every arrangement of the formula is exact) D
+    fits; just below and just above each boundary, for three worker counts and active totals. The result carries the
+    receipt's worker count and host."""
     d = _need("Q8", "round32_p2_dispatch", "choose_D")
     frames = _frames()
     N = len(_ref_work_units(alloc.allocate(frames)))
     bad, n = [], 0
+
+    def check(tag, rec, cap, want, f_want):
+        nonlocal n
+        got = d.choose_D(copy.deepcopy(rec), cap, rec["workers"], frames=frames)
+        n += 1
+        if want is None:
+            if got["D"] != 32 or got["loss_cap"] >= 600:
+                bad.append(f"{tag}: got D {got['D']} caps {got['loss_cap']} (want a shrink)")
+        elif got["D"] != want or (got["loss_cap"], got["clear_cap"]) != (600, 600) or got["shortfall"]:
+            bad.append(f"{tag}: got {got['D']}, caps {got['loss_cap']}, {got['clear_cap']}; want D={want} at the full "
+                       "caps")
+        elif abs(float(got["forecast_seconds"]) - f_want) > 1e-9 * f_want:
+            bad.append(f"{tag}: forecast {got['forecast_seconds']}, want {f_want}")
+        elif got["work_units"] != N or got.get("workers") != rec["workers"] or got.get("host") != rec["host"]:
+            bad.append(f"{tag}: work_units {got['work_units']} (allocation {N}), workers {got.get('workers')}, "
+                       f"host {got.get('host')!r}")
     for workers, active in ((8, 700.0), (12, 2000.0), (3, 90.0)):
         rec = _receipt(wall=100.0, active=active, workers=workers)
         for D in (256, 128, 64, 32):
             f = 100.0 * D / 32 * N / 20
-            for side, cap, want in (("fits", f / 0.8 * 1.001, D), ("misses", f / 0.8 * 0.999, D // 2)):
-                got = d.choose_D(copy.deepcopy(rec), cap, workers, frames=frames)
-                n += 1
-                if want >= 32:
-                    if got["D"] != want or (got["loss_cap"], got["clear_cap"]) != (600, 600) or got["shortfall"]:
-                        bad.append(f"W={workers} D={D} {side}: got {got['D']}, caps {got['loss_cap']}, "
-                                   f"{got['clear_cap']}; want D={want} at the full caps")
-                    elif abs(float(got["forecast_seconds"]) - 100.0 * want / 32 * N / 20) > 1e-6 * f:
-                        bad.append(f"W={workers} D={D} {side}: forecast {got['forecast_seconds']}")
-                    elif got["work_units"] != N:
-                        bad.append(f"W={workers} D={D} {side}: work_units {got['work_units']}, allocation has {N}")
-                elif got["D"] != 32 or got["loss_cap"] >= 600:
-                    bad.append(f"W={workers} D=32 misses: got D {got['D']} caps {got['loss_cap']} (want a shrink)")
-    _fail("Q8", bad, n, "receipts where D does not follow plan 6.6")
+            check(f"W={workers} D={D} fits", rec, f / 0.8 * 1.001, D, f)
+            check(f"W={workers} D={D} misses", rec, f / 0.8 * 0.999, D // 2 if D > 32 else None,
+                  100.0 * (D // 2) / 32 * N / 20)
+    rec = _receipt(n=16, wall=64.0, active=512.0, workers=8)          # forecast(D) = 4 N D / 32, all exact
+    for D in (256, 128, 64, 32):
+        f = 64.0 * D / 32 * N / 16
+        cap = 5.0 * N * D / 32                                         # 0.8 x cap == f exactly
+        assert 0.8 * cap == f and f / 0.8 == cap and 5 * f == 4 * cap, "Q8 test construction: inexact equality"
+        check(f"equality D={D}", rec, cap, D, f)
+    _fail("Q8", bad, n, "receipts where D does not follow plan 6.6 and A6 2")
 
 
 def test_q8_choose_D_shrinks_to_the_largest_fitting_cap_or_reports_a_shortfall():
-    """Q8 (A4 item 8): when D = 32 does not fit, both caps shrink to the largest common integer cap c < 600 whose
-    allocation fits at D = 32 (targets c in 97, 110, 233, where floor(600 x c / 600) != c in floating point); when no
-    cap fits, the result is a shortfall with D None."""
+    """Q8 (A6 3, 18): when D = 32 does not fit, the caps 599 down to 1 are tried in turn and the first allocation with
+    a work unit whose D = 32 forecast fits is taken, both caps c (targets c in 97, 110, 233, where floor(600 x c / 600)
+    != c in floating point). The forecast counts every allocated work unit and keeps the receipt's timing list (its
+    unit count), and the receipt is unchanged. When no cap fits, the result is a shortfall with D None."""
     d = _need("Q8", "round32_p2_dispatch", "choose_D")
     frames = _frames()
     rec = _receipt()
+    keep = copy.deepcopy(rec)
     count = {c: len(_ref_work_units(alloc.allocate(frames, c, c))) for c in range(1, 600)}
     bad, n = [], 0
     for target in (97, 110, 233):
@@ -2077,48 +2349,60 @@ def test_q8_choose_D_shrinks_to_the_largest_fitting_cap_or_reports_a_shortfall()
             raise AssertionError(f"Q8 test construction: the work-unit count is flat at cap {target}")
         f_t, f_next = 100.0 * count[target] / 20, 100.0 * count[target + 1] / 20
         cap = (f_t + f_next) / 2 / 0.8
-        want = max(c for c in count if 100.0 * count[c] / 20 <= 0.8 * cap)
-        got = d.choose_D(copy.deepcopy(rec), cap, 8, frames=frames)
+        want = next(c for c in range(599, 0, -1) if count[c] >= 1 and 100.0 * count[c] / 20 <= 0.8 * cap)
+        got = d.choose_D(rec, cap, 8, frames=frames)
         n += 1
         if (got["D"], got["loss_cap"], got["clear_cap"], got["shortfall"]) != (32, want, want, False):
             bad.append(f"target {want}: got D {got['D']}, caps {got['loss_cap']}/{got['clear_cap']}, "
                        f"shortfall {got['shortfall']}")
-    got = d.choose_D(copy.deepcopy(rec), 100.0 * count[1] / 20 / 0.8 * 0.5, 8, frames=frames)
+        elif got["work_units"] != count[want] or abs(float(got["forecast_seconds"]) - 100.0 * count[want] / 20) > 1e-6:
+            bad.append(f"target {want}: work_units {got['work_units']} (want {count[want]}), forecast "
+                       f"{got['forecast_seconds']} (want {100.0 * count[want] / 20})")
+        if rec != keep:
+            bad.append(f"target {want}: choose_D changed the receipt")
+    got = d.choose_D(rec, 100.0 * count[1] / 20 / 0.8 * 0.5, 8, frames=frames)
     n += 1
     if got["D"] is not None or not got["shortfall"]:
         bad.append(f"no cap fits: got D {got['D']}, shortfall {got['shortfall']}")
-    _fail("Q8", bad, n, "shrink or shortfall results that differ from A4 item 8")
+    _fail("Q8", bad, n, "shrink or shortfall results that differ from A6 3")
 
 
-def test_q8_choose_D_requires_a_complete_receipt_with_measured_time():
-    """Q8 (A4 item 8): an incomplete receipt, zero or negative active or wall seconds, no timed unit, or a missing
-    field raises ValueError before any D is set."""
+def test_q8_choose_D_requires_a_complete_bound_receipt_with_measured_time():
+    """Q8 (A6 18): an incomplete receipt, zero, negative or infinite active or wall seconds, no timed unit, a timed
+    unit without active seconds, D other than 32, banks other than A and B, a scoring worker count other than the
+    receipt's, or a missing field raises ValueError before any D is set."""
     d = _need("Q8", "round32_p2_dispatch", "choose_D")
     frames = _frames()
     good = _receipt()
-    cases = {"incomplete": {**good, "complete": False}, "zero active": {**good, "sum_active_seconds": 0.0},
-             "negative wall": {**good, "wall_seconds": -1.0}, "zero wall": {**good, "wall_seconds": 0.0},
-             "no units": {**good, "units": [], "active_seconds": {}}}
+    cases = {"incomplete": ({**good, "complete": False}, 8), "zero active": ({**good, "sum_active_seconds": 0.0}, 8),
+             "negative wall": ({**good, "wall_seconds": -1.0}, 8), "zero wall": ({**good, "wall_seconds": 0.0}, 8),
+             "infinite wall": ({**good, "wall_seconds": float("inf")}, 8),
+             "no units": ({**good, "units": [], "active_seconds": {}}, 8),
+             "a unit without active seconds": ({**good, "units": good["units"] + ["u99"]}, 8),
+             "timed at D 16": ({**good, "D": 16}, 8), "one bank": ({**good, "banks": ["A"]}, 8),
+             "scoring workers differ": (good, 12)}
     for k in good:
-        cases[f"missing {k}"] = {x: v for x, v in good.items() if x != k}
+        cases[f"missing {k}"] = ({x: v for x, v in good.items() if x != k}, 8)
     bad = []
-    for name, rec in cases.items():
+    for name, (rec, workers) in cases.items():
         try:
-            got = d.choose_D(rec, 1e9, 8, frames=frames)
+            got = d.choose_D(copy.deepcopy(rec), 1e9, workers, frames=frames)
             bad.append(f"{name}: accepted (D {got.get('D') if isinstance(got, dict) else got})")
         except ValueError:
             pass
         except Exception as e:  # noqa: BLE001
             bad.append(f"{name}: raised {type(e).__name__}, not ValueError")
-    _fail("Q8", bad, len(cases), "receipts accepted without complete measured time")
+    _fail("Q8", bad, len(cases), "receipts accepted without a complete bound measurement")
 
 
 # ------------------------------------------------------------------------------------------------ Q8: the join
 def test_q8_prepare_gates_every_anchor_and_holds_the_m2_ruling():
-    """Q8: `prepare` returns the worker input for a clean kind (a) exit and kind (b) point, with the archived RR78
-    visit facts (count k, next decision, legs) in the descriptor and the rule's candidate; it returns "reconstruction
-    gap" and no input when the firing record is absent, when the firing's evaluation names another decision row, or
-    when an exact hidden field differs (the scorability checker gates every anchor)."""
+    """Q8 (A6 12): with a passing replay gate, `prepare` returns the worker input for a clean kind (a) exit and kind (b)
+    point, with the archived RR78 visit facts (count k, next decision, legs) in the descriptor and the rule's candidate;
+    it returns "reconstruction gap" and no input when the firing record is absent, when the firing's evaluation names
+    another decision row, or when an exact hidden field differs (the scorability checker gates every anchor). With a
+    failed or incomplete replay gate, both anchors (a recorded reroll, then adapter decisions) are "control lacks
+    RR78" (plan 6.2)."""
     d = _need("Q8", "round32_p2_dispatch", "prepare")
     _need_dev()
     docs, key, deal, nev = _capture_docs()
@@ -2129,7 +2413,7 @@ def test_q8_prepare_gates_every_anchor_and_holds_the_m2_ruling():
     bad, n = [], 0
     for k in (0, 1):
         row = rows[firing["evals"][k]["decision_row"]]
-        got = d.prepare(rule, copy.deepcopy(docs), _first(row))
+        got = d.prepare(rule, copy.deepcopy(docs), _first(row), "pass")
         n += 1
         if not got["ok"]:
             bad.append(f"k={k}: refused ({got['reason']})")
@@ -2173,23 +2457,33 @@ def test_q8_prepare_gates_every_anchor_and_holds_the_m2_ruling():
             x = copy.deepcopy(docs)
             fn(x)
             row = rows[firing["evals"][k]["decision_row"]]
-            got = d.prepare(rule, x, _first(row))
+            got = d.prepare(rule, x, _first(row), "pass")
             n += 1
             if got["ok"] or got["reason"] != "reconstruction gap" or got["public"] is not None or \
                     got["descriptor"] is not None:
                 bad.append(f"{name} at k={k}: ok {got['ok']}, reason {got['reason']!r}")
+    assert firing["evals"][0]["next"] == "reroll", "Q8 test construction: the firing does not reroll"
+    for verdict in ("fail", "incomplete"):
+        for k in (0, 1):
+            row = rows[firing["evals"][k]["decision_row"]]
+            got = d.prepare(rule, copy.deepcopy(docs), _first(row), verdict)
+            n += 1
+            if got["ok"] or got["reason"] != "control lacks RR78" or got["public"] is not None or \
+                    got["descriptor"] is not None:
+                bad.append(f"replay gate {verdict} at k={k}: ok {got['ok']}, reason {got['reason']!r}")
     _fail("Q8", bad, n, "anchors joined or gated against the M2 ruling")
 
 
 # ------------------------------------------------------------------------------------------------ Q8: the CLI
-def test_q8_timing_mode_withholds_outcomes_and_writes_a_receipt(monkeypatch, tmp_path, capfd):
-    """Q8 (A4 item 8): timing mode plays the first 20 units by hash (here all 3) at D = 32 with both banks, writes no
-    outcome to stdout, stderr or any file under OUT, and writes a complete receipt (units, per-unit and summed active
-    seconds, batch wall seconds, D 32, the worker count), a ledger row per worker and an exit marker."""
+def test_q8_timing_mode_withholds_outcomes_and_writes_a_bound_receipt(monkeypatch, tmp_path, capfd):
+    """Q8 (A4 item 8, A6 17-18): timing mode plays its units (here all 3) at D = 32 with both banks, writes no outcome
+    to stdout, stderr or any file under OUT, and writes a complete receipt bound to the list, host, worker count and
+    settings (units in order, per-unit and summed active seconds, batch wall seconds), a worker row per worker, one
+    timing row in the launch ledger and an exit marker."""
     d = _need("Q8", "round32_p2_dispatch", "main", "worker_argv")
     _need_dev()
     units = _units(["t-one", "t-two", "t-three"])
-    out, spawns, wall = _cli(d, monkeypatch, tmp_path, "timing", units, workers=3)
+    out, spawns, wall, paths = _cli(d, monkeypatch, tmp_path, "timing", units, workers=3)
     cap = capfd.readouterr()
     bad = []
     for word in OUTCOMES:
@@ -2199,84 +2493,218 @@ def test_q8_timing_mode_withholds_outcomes_and_writes_a_receipt(monkeypatch, tmp
             if p.is_file() and word.encode() in p.read_bytes():
                 bad.append(f"an outcome ({word!r}) is in {p.relative_to(out)}")
     rec = json.loads((out / "timing_receipt.json").read_text()) if (out / "timing_receipt.json").exists() else {}
-    if not rec.get("complete") or rec.get("D") != 32 or rec.get("workers") != 3 or \
-            sorted(rec.get("units") or []) != sorted(u["unit"] for u in units):
-        bad.append(f"receipt {json.dumps({k: rec.get(k) for k in ('complete', 'D', 'workers', 'units')})}")
-    elif abs(sum(rec["active_seconds"].values()) - rec["sum_active_seconds"]) > 1e-6 or \
+    order = [u["unit"] for u in sorted(units, key=lambda u: (u["hash"], alloc.rule_order(u["rule"])))]
+    if not rec.get("complete") or rec.get("D") != 32 or rec.get("workers") != 3 or rec.get("units") != order or \
+            rec.get("banks") != ["A", "B"] or rec.get("host") != socket.gethostname():
+        bad.append(f"receipt {json.dumps({k: rec.get(k) for k in ('complete', 'D', 'workers', 'units', 'banks', 'host')})}")
+    elif sorted(rec["active_seconds"]) != sorted(order) or \
+            abs(sum(rec["active_seconds"].values()) - rec["sum_active_seconds"]) > 1e-6 or \
             not 0 < rec["wall_seconds"] <= wall + 1 or rec["sum_active_seconds"] <= 0:
         bad.append("receipt times are inconsistent")
     if sorted(json.loads(s["stdin"])["D"] for s in spawns) != [32, 32, 32]:
         bad.append(f"timing workers did not play D = 32: {[json.loads(s['stdin']).get('D') for s in spawns]}")
-    if len(_ledger(out)) != 3:
-        bad.append(f"{len(_ledger(out))} ledger rows for 3 workers")
-    ex = json.loads((out / "exit.json").read_text()) if (out / "exit.json").exists() else {}
+    if len(_jsonl(out / "workers.jsonl")) != 3:
+        bad.append(f"{len(_jsonl(out / 'workers.jsonl'))} worker rows for 3 workers")
+    led = _jsonl(paths["ledger"])
+    if len(led) != 1 or led[0].get("mode") != "timing" or not 0 < float(led[0].get("wall_seconds", 0)) <= wall + 1:
+        bad.append(f"launch ledger {led}")
+    ex = _exit(out)
     if ex.get("mode") != "timing" or ex.get("status") != "complete":
         bad.append(f"exit marker {ex}")
-    _fail("Q8", bad, 8, "timing-mode outputs that leak outcomes or lack the receipt")
+    _fail("Q8", bad, 9, "timing-mode outputs that leak outcomes or lack the bound receipt")
 
 
-def test_q8_cap_kills_in_flight_work_and_resume_reruns_only_unfinished_units(monkeypatch, tmp_path):
-    """Q8 (plan 9, 10; A2 item 1): with one worker and a hard cap shorter than the slow unit, the dispatcher finishes
-    the cheap unit, kills the slow one in flight (its process is gone, no output, the unit listed missing, its elapsed
-    time charged), and writes a capped exit marker. A rerun on the same OUT with more cap skips the finished unit
-    (no worker for it, its file unchanged) and runs the rest. A third run whose cap the ledger has already spent
-    dispatches nothing."""
+def test_q8_timing_list_is_the_first_20_units_that_pass_prepare(monkeypatch, tmp_path):
+    """Q8 (A6 18): of 24 units, three of the first 20 by hash refused by `prepare` and two sharing a hash (K9 listed
+    before K2), the timing list is the first 20 that pass, by hash then numeric rule id: exactly those are spawned and
+    the receipt lists them in that order. With no unit passing, timing spawns nothing and reports a shortfall."""
     d = _need("Q8", "round32_p2_dispatch", "main", "worker_argv")
     _need_dev()
-    units = _units(["fast-one", "slow-two", "fast-three"], slow="slow-two")
-    out = tmp_path / "OUT"
+    names = [f"tl-{i:02d}" for i in range(24)]
+    units = _units(names, instant=True)
+    for k, u in enumerate(units):
+        u["descriptor"]["token"] = f"tok-tl-{k:02d}"
+    order = sorted(units, key=lambda u: u["hash"])
+    order[5]["hash"] = order[4]["hash"]
+    order[4]["rule"], order[5]["rule"] = "K9", "K2"
+    for u in (order[1], order[8], order[13]):
+        u.update(ok=False, reason="reconstruction gap", public=None, descriptor=None)
+    want = [u["unit"] for u in sorted(units, key=lambda u: (u["hash"], alloc.rule_order(u["rule"]))) if u["ok"]][:20]
+    assert want.index(order[5]["unit"]) < want.index(order[4]["unit"]), "Q8 test construction: tie order"
+    random.Random(7).shuffle(units)
+    out, spawns, _, _ = _cli(d, monkeypatch, tmp_path, "timing", units, workers=4)
+    bad = []
+    by_tok = {u["descriptor"]["token"]: u["unit"] for u in units if u["ok"]}
+    got = sorted(by_tok.get(json.loads(s["stdin"])["descriptor"]["token"], "?") for s in spawns)
+    if got != sorted(want):
+        bad.append(f"spawned {len(got)} units {got[:4]}...; the first 20 passing units are {sorted(want)[:4]}...")
+    rec = json.loads((out / "timing_receipt.json").read_text()) if (out / "timing_receipt.json").exists() else {}
+    if rec.get("units") != want or not rec.get("complete"):
+        bad.append(f"receipt units {rec.get('units')}, want {want}")
+    none = [_refused(f"tz-{i}") for i in range(3)]
+    out2, sp2, _, _ = _cli(d, monkeypatch, tmp_path, "timing", none, workers=2, out=tmp_path / "OUT2")
+    rec2 = out2 / "timing_receipt.json"
+    if sp2 or _exit(out2).get("status") != "shortfall" or (rec2.exists() and json.loads(rec2.read_text()).get("complete")):
+        bad.append(f"no passing unit: {len(sp2)} spawns, exit marker {_exit(out2)}")
+    _fail("Q8", bad, 3, "timing lists that are not the first 20 units passing prepare")
+
+
+def test_q8_cap_kills_in_flight_work_and_a_spent_ledger_dispatches_nothing(monkeypatch, tmp_path):
+    """Q8 (plan 9, A6 17): with two workers and a hard cap shorter than the slow unit, the dispatcher finishes the
+    cheap unit, kills the slow one in flight (its process is gone, no output, the unit missing) and writes a capped exit
+    marker; the launch ledger charges the launch its wall seconds from first spawn to last end (about the cap). A
+    second launch on the same ledger and cap, whose remaining cap the first launch spent, dispatches nothing."""
+    d = _need("Q8", "round32_p2_dispatch", "main", "worker_argv")
+    _need_dev()
+    units = _units(["fast-one", "slow-two"], slow="slow-two")
     t_fast = _time_unit(d, monkeypatch, tmp_path, units[0])
     cap1 = t_fast + 6.0
-    out, sp1, wall1 = _cli(d, monkeypatch, tmp_path, "run", units, workers=1, cap=cap1, out=out)
+    out, sp1, wall1, paths = _cli(d, monkeypatch, tmp_path, "run", units, workers=2, cap=cap1)
     bad = []
-    ex1 = json.loads((out / "exit.json").read_text()) if (out / "exit.json").exists() else {}
+    ex1 = _exit(out)
     done = lambda u: (out / "units" / f"{u}.json").exists()           # noqa: E731
     if ex1.get("status") != "capped" or "slow-two" not in (ex1.get("missing") or []):
-        bad.append(f"first run exit marker {ex1}")
+        bad.append(f"first launch exit marker {ex1}")
     if not done("fast-one") or done("slow-two"):
-        bad.append(f"first run outputs: fast-one {done('fast-one')}, slow-two {done('slow-two')}")
+        bad.append(f"first launch outputs: fast-one {done('fast-one')}, slow-two {done('slow-two')}")
     for s in sp1:
         if _alive(s["pid"]):
             bad.append(f"worker {s['pid']} is still running after the cap")
-    charged = sum(float(r["active_seconds"]) for r in _ledger(out))
-    if not cap1 - 1.0 <= charged <= cap1 + 5.0 or wall1 > cap1 + 10:
-        bad.append(f"first run charged {charged:.1f} s for a cap of {cap1:.1f} s (wall {wall1:.1f} s)")
+    led = _jsonl(paths["ledger"])
+    charged = sum(float(r["wall_seconds"]) for r in led)
+    if len(led) != 1 or not cap1 - 1.0 <= charged <= cap1 + 5.0 or wall1 > cap1 + 10:
+        bad.append(f"first launch: {len(led)} ledger rows charging {charged:.1f} s for a cap of {cap1:.1f} s "
+                   f"(wall {wall1:.1f} s)")
     first_bytes = (out / "units" / "fast-one.json").read_bytes() if done("fast-one") else b""
-    units2 = [u for u in units if u["unit"] != "slow-two"] + [_units(["slow-two"])[0]]
-    out, sp2, _ = _cli(d, monkeypatch, tmp_path, "run", units2, workers=2, cap=cap1 + 600, out=out)
-    toks = [json.loads(s["stdin"])["descriptor"]["token"] for s in sp2]
-    if units[0]["descriptor"]["token"] in toks or len(sp2) != 2:
-        bad.append(f"rerun spawned {len(sp2)} workers, tokens {toks} (the finished unit must be skipped)")
-    if not all(done(u["unit"]) for u in units) or (out / "units" / "fast-one.json").read_bytes() != first_bytes:
-        bad.append("rerun did not finish the rest or rewrote the finished unit")
-    ex2 = json.loads((out / "exit.json").read_text()) if (out / "exit.json").exists() else {}
-    if ex2.get("status") != "complete":
-        bad.append(f"rerun exit marker {ex2}")
-    spent = sum(float(r["active_seconds"]) for r in _ledger(out))
-    out3 = tmp_path / "OUT"
-    extra = _units(["late-four"])
-    _, sp3, _ = _cli(d, monkeypatch, tmp_path, "run", units2 + extra, workers=1, cap=spent * 0.99, out=out3)
-    ex3 = json.loads((out3 / "exit.json").read_text()) if (out3 / "exit.json").exists() else {}
-    if sp3 or ex3.get("status") != "capped" or "late-four" not in (ex3.get("missing") or []):
-        bad.append(f"a run past the ledger's cap spawned {len(sp3)} workers, marker {ex3}")
-    _fail("Q8", bad, 9, "cap, kill and resume behaviour that differs from plan 9-10")
+    _, sp2, _, _ = _cli(d, monkeypatch, tmp_path, "run", units, workers=2, cap=cap1, out=out, ledger=paths["ledger"])
+    ex2 = _exit(out)
+    if sp2 or ex2.get("status") != "capped" or "slow-two" not in (ex2.get("missing") or []):
+        bad.append(f"a launch past the ledger's cap spawned {len(sp2)} workers, marker {ex2}")
+    if done("fast-one") and (out / "units" / "fast-one.json").read_bytes() != first_bytes:
+        bad.append("the second launch rewrote a finished unit")
+    _fail("Q8", bad, 7, "cap and kill behaviour that differs from plan 9 and A6 17")
 
 
 def _time_unit(d, monkeypatch, tmp_path, unit: dict) -> float:
-    """Wall seconds of one cheap unit run alone (sizes the cap of the kill test)."""
-    out, _, wall = _cli(d, monkeypatch, tmp_path, "run", [dict(unit, unit="probe")], workers=1,
-                        out=tmp_path / "OUT-probe")
+    """Wall seconds of one cheap unit run alone (sizes a cap), on its own ledger and OUT."""
+    tag = time.monotonic_ns()
+    out, _, wall, _ = _cli(d, monkeypatch, tmp_path, "run", [dict(unit, unit="probe")], workers=1,
+                           out=tmp_path / f"OUT-probe-{tag}", ledger=tmp_path / f"ledger-probe-{tag}.jsonl")
     return wall
 
 
+def test_q8_the_cap_counts_launch_wall_seconds_not_summed_worker_seconds(monkeypatch, tmp_path):
+    """Q8 (A6 17): three cheap units on three workers charge the launch its wall seconds (one ledger row, at most the
+    launch's wall), while the worker rows record each worker's active seconds. A second launch whose cap leaves room
+    for one unit after the launch charges, but not after the summed worker seconds, still runs its unit."""
+    d = _need("Q8", "round32_p2_dispatch", "main", "worker_argv")
+    _need_dev()
+    out, _, wall, paths = _cli(d, monkeypatch, tmp_path, "run", _units(["par-a", "par-b", "par-c"]), workers=3)
+    led = _jsonl(paths["ledger"])
+    rows = _jsonl(out / "workers.jsonl")
+    L = sum(float(r["wall_seconds"]) for r in led)
+    A_ = sum(float(r["active_seconds"]) for r in rows)
+    bad = []
+    if len(led) != 1 or not 0 < L <= wall + 1 or len(rows) != 3 or not all(r.get("pid") for r in rows):
+        bad.append(f"ledger {led}, {len(rows)} worker rows (wall {wall:.1f} s)")
+        _fail("Q8", bad, 2, "launch charges that are not launch wall seconds")
+    if A_ < 1.8 * L:
+        raise AssertionError(f"Q8 test construction: three workers did not overlap (summed {A_:.1f} s, launch {L:.1f} s)")
+    cap = L + 0.9 * (A_ - L)
+    out2, sp2, _, _ = _cli(d, monkeypatch, tmp_path, "run", _units(["par-d"]), workers=1, cap=cap,
+                           out=tmp_path / "OUT2", ledger=paths["ledger"])
+    if len(sp2) != 1 or _exit(out2).get("status") != "complete":
+        bad.append(f"a cap of {cap:.1f} s after a {L:.1f} s launch (workers summed {A_:.1f} s): {len(sp2)} spawns, "
+                   f"marker {_exit(out2)}")
+    _fail("Q8", bad, 2, "launch charges that are not launch wall seconds")
+
+
+_DISPATCH_CHILD = ("import sys; sys.path.insert(0, sys.argv[1]); import round32_p2_dispatch as d; "
+                   "sys.exit(d.main(sys.argv[2:]) or 0)")
+
+
+def test_q8_resume_reuses_finished_units_only_under_the_same_binding(monkeypatch, tmp_path):
+    """Q8 (A6 17, 20): a run interrupted by SIGTERM after its first unit kills the worker in flight, charges the launch
+    and exits "interrupted". A resume with the same units, allocation log and cap spawns workers only for the
+    unfinished units, leaves the finished file unchanged and completes. A rerun with another D, another unit input, or
+    a worker count other than the allocation log's is refused: no worker, no unit file changed."""
+    d = _need("Q8", "round32_p2_dispatch", "main", "worker_argv")
+    _need_dev()
+    units = _units(["res-one", "res-two", "res-three"])
+    out, led = tmp_path / "OUT", tmp_path / "ledger.jsonl"
+    uf, dl = tmp_path / "units-first.json", tmp_path / "dlog-first.json"
+    uf.write_text(json.dumps(units))
+    dlog = {"D": 32, "loss_cap": 600, "clear_cap": 600, "work_units": 3, "forecast_seconds": 1e9, "shortfall": False,
+            "workers": 1, "host": socket.gethostname()}
+    dl.write_text(json.dumps(dlog))
+    argv = ["run", "--units", str(uf), "--out", str(out), "--ledger", str(led), "--workers", "1", "--cap-seconds",
+            "3600", "--d-log", str(dl)]
+    p = subprocess.Popen([sys.executable, "-c", _DISPATCH_CHILD, str(ROOT / "scripts"), *argv])
+    t0 = time.monotonic()
+    while not list((out / "units").glob("*.json")) and p.poll() is None and time.monotonic() - t0 < 600:
+        time.sleep(0.05)
+    p.send_signal(signal.SIGTERM)
+    p.wait(timeout=120)
+    first = {f.name: f.read_bytes() for f in (out / "units").glob("*.json")}
+    if not first or len(first) == 3:
+        raise AssertionError(f"Q8 test construction: {len(first)} of 3 units finished before the interruption")
+    bad = []
+    if _exit(out).get("status") != "interrupted":
+        bad.append(f"interrupted run's exit marker {_exit(out)}")
+    if any(_alive(int(r["pid"])) for r in _jsonl(out / "workers.jsonl") if r.get("pid")):
+        bad.append("a worker outlived the interruption")
+    if len(_jsonl(led)) != 1 or float(_jsonl(led)[0].get("wall_seconds", 0)) <= 0:
+        bad.append(f"the interrupted launch is not charged: ledger {_jsonl(led)}")
+    _, sp, _, _ = _cli(d, monkeypatch, tmp_path, "run", units, workers=1, cap=3600, out=out, ledger=led, dlog=dlog)
+    toks = sorted(json.loads(s["stdin"])["descriptor"]["token"] for s in sp)
+    want = sorted(u["descriptor"]["token"] for u in units if f"{u['unit']}.json" not in first)
+    if toks != want:
+        bad.append(f"resume spawned {toks}, want only the unfinished {want}")
+    if any((out / "units" / name).read_bytes() != b for name, b in first.items()) or _exit(out).get("status") != "complete":
+        bad.append(f"resume rewrote a finished unit or did not complete ({_exit(out)})")
+    after = {f.name: f.read_bytes() for f in (out / "units").glob("*.json")}
+    changed = copy.deepcopy(units)
+    changed[1]["public"]["game/dollars"] = int(changed[1]["public"]["game/dollars"]) + 1
+    for name, kw in (("another D", {"units": units, "dlog": {**dlog, "D": 16}}),
+                     ("another unit input", {"units": changed, "dlog": dlog}),
+                     ("a worker count other than the allocation log's", {"units": units, "dlog": dlog, "workers": 2})):
+        _, sp3, _, _ = _cli(d, monkeypatch, tmp_path, "run", kw["units"], workers=kw.get("workers", 1), cap=3600,
+                            out=out, ledger=led, dlog=kw["dlog"])
+        now = {f.name: f.read_bytes() for f in (out / "units").glob("*.json")}
+        if sp3 or now != after or _exit(out).get("status") != "refused":
+            bad.append(f"{name}: {len(sp3)} spawns, unit files changed {now != after}, marker {_exit(out)}")
+    _fail("Q8", bad, 8, "resume behaviour that differs from A6 20")
+
+
+def test_q8_an_isolation_failure_stops_phase_2(monkeypatch, tmp_path):
+    """Q8 (A6 20): a worker that ends on an isolation AssertionError stops Phase 2: the other worker in flight is
+    killed, no further unit is dispatched, no unit file is written and the exit status is "failed"."""
+    d = _need("Q8", "round32_p2_dispatch", "main", "worker_argv")
+    _need_dev()
+    units = _units(["iso-a", "iso-b", "iso-c", "iso-d"])
+    units[0]["descriptor"]["token"] = "tok-isofail"
+    for k, u in enumerate(units):
+        u["hash"] = f"{k:064x}"
+    out, sp, _, _ = _cli(d, monkeypatch, tmp_path, "run", units, workers=2)
+    bad = []
+    toks = [json.loads(s["stdin"])["descriptor"]["token"] for s in sp]
+    if "tok-isofail" not in toks or len(sp) > 2:
+        bad.append(f"spawned {toks} (the failing unit, at most one other in flight)")
+    if any(_alive(s["pid"]) for s in sp) or list((out / "units").glob("*.json")):
+        bad.append("a worker outlived the failure or a unit file was written")
+    if _exit(out).get("status") != "failed":
+        bad.append(f"exit marker {_exit(out)}")
+    _fail("Q8", bad, 3, "isolation failures that did not stop Phase 2")
+
+
 def test_q8_dispatch_stops_at_one_and_a_half_times_the_forecast(monkeypatch, tmp_path):
-    """Q8 (plan 9): with a forecast whose 1.5x is far below the hard cap, a run of a slow unit is stopped at 1.5 x the
-    forecast: the worker is killed, the unit is missing, the exit marker says capped."""
+    """Q8 (plan 9, A6 17): with an allocation-log forecast whose 1.5x is far below the hard cap, a run of a slow unit is
+    stopped at 1.5 x the forecast: the worker is killed, the unit is missing, the exit marker says capped."""
     d = _need("Q8", "round32_p2_dispatch", "main", "worker_argv")
     _need_dev()
     units = _units(["slow-only"], slow="slow-only")
-    out, sp, wall = _cli(d, monkeypatch, tmp_path, "run", units, workers=1, cap=3600.0, forecast=3.0)
-    ex = json.loads((out / "exit.json").read_text()) if (out / "exit.json").exists() else {}
+    out, sp, wall, _ = _cli(d, monkeypatch, tmp_path, "run", units, workers=1, cap=3600.0, forecast=3.0)
+    ex = _exit(out)
     bad = []
     if ex.get("status") != "capped" or "slow-only" not in (ex.get("missing") or []) or \
             (out / "units" / "slow-only.json").exists():
