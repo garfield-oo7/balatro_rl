@@ -8,9 +8,15 @@ Usage:
     python scripts/round33_step1.py allocation [--out TSV]
     python scripts/round33_step1.py archive-check [--archive DIR]
     python scripts/round33_step1.py i0-games [--archive DIR] [--out TSV]
-    python scripts/round33_step1.py compare NEW_CKPT_DIR --arm plain|R|RR [--archive DIR]
-    python scripts/round33_step1.py i3 A_CKPT_DIR B1_CKPT_DIR
-    python scripts/round33_step1.py gates A_CKPT_DIR B1_CKPT_DIR [--archive DIR] [--b1-admitted]
+    python scripts/round33_step1.py compare OUT --check I1|I2|I4 [--archive DIR] [--diagnostic]
+    python scripts/round33_step1.py compare OUT --check I0 --roster PLAYED_TSV [--archive DIR] [--diagnostic]
+    python scripts/round33_step1.py i3 A_OUT B1_OUT [--diagnostic]
+    python scripts/round33_step1.py gates A_OUT B1_OUT [--archive DIR] [--diagnostic]
+
+`compare` and `i3` write their verdict next to the output (`<OUT>.<check>.json`; I3 next to B1_OUT). `gates` is the
+Step 1 verdict: a gate is unresolved unless its outputs are certified (done.json, exit 0, not capped or invalid,
+validity and ao_check passed) and carry passing verdicts for the same results (gates 1-2: I1 and I3; gate 3: I2 and
+I3). `--diagnostic` skips rosters, admission and verdict files and prints "DIAGNOSTIC, NOT A VERDICT".
 """
 from __future__ import annotations
 
@@ -585,10 +591,11 @@ def worst(results: Iterable[str]) -> str:
 GATE1_P, GATE1_FIT, GATE1_PROBE, GATE1_NEG, GATE2_P = 180, 30, 15, 15, 264
 
 
-def gates_12(classes: dict[tuple[str, int], CopyDeal]) -> dict:
+def gates_12(classes: dict[tuple[str, int], CopyDeal], blockers: list[str]) -> dict:
     """Gates 1 and 2 (prereg section 6) from run (a)'s 900 classified copy-deals (3 slot-1 copies x the allocation).
     Each floor on a confirmed positive count uses `floor` with the matching U (pooled or per lineage and split); each
-    N[l,probe] is compared with 15 directly."""
+    N[l,probe] is compared with 15 directly. Any `blockers` (why (a) is not admitted evidence: `evidence`) make both
+    gates unresolved, which stops (Q4, Q8); the counts are still reported."""
     split = checked_allocation()
     want = {(a, d) for a in SLOT1 for d in split}
     if set(classes) != want:
@@ -607,9 +614,10 @@ def gates_12(classes: dict[tuple[str, int], CopyDeal]) -> dict:
     g1 = [(name, c, u, t, floor(c, u, t)) for name, c, u, t in floors]
     negs = [(f"N[{lin},probe]", n("negative", lin, "probe"), GATE1_NEG,
              "pass" if n("negative", lin, "probe") >= GATE1_NEG else "stop") for lin in LINEAGES]
-    g2 = floor(P, U, GATE2_P)
-    return {"P": P, "U": U, "gate1_floors": g1, "gate1_negatives": negs,
-            "gate1": worst([x[-1] for x in g1] + [x[-1] for x in negs]), "gate2": ("P", P, U, GATE2_P, g2),
+    g1_result = "unresolved" if blockers else worst([x[-1] for x in g1] + [x[-1] for x in negs])
+    g2 = "unresolved" if blockers else floor(P, U, GATE2_P)
+    return {"P": P, "U": U, "gate1_floors": g1, "gate1_negatives": negs, "blockers": list(blockers),
+            "gate1": g1_result, "gate2": ("P", P, U, GATE2_P, g2),
             "counts": {"/".join(k): v for k, v in sorted(cnt.items())},
             "first_pass_qualifying": sum(c.first_pass_qualifying is True for c in classes.values())}
 
@@ -643,21 +651,19 @@ def within_lineage(values: dict[str, Any]) -> tuple[dict[str, Any], Any, float, 
     return means, sum(means.values()) / len(means), (ss / df) ** 0.5, df
 
 
-def gate3(b1: dict[str, dict[int, int]], c2o: dict[str, dict[int, int]], admitted: bool) -> dict:
+def gate3(b1: dict[str, dict[int, int]], c2o: dict[str, dict[int, int]], blockers: list[str]) -> dict:
     """Gate 3 (prereg section 6) from per-copy {deal: row.blinds} of RAO1C (b1) and the C2-O archive. D_c is the mean
     paired difference over 939000-939999 and D the mean of the three lineage means, both exact Fractions, so the stop
     test and the conflict line decide on the exact paired effect; s_w, SE = s_w / sqrt(15) and the t(12) 95% interval
     are floats (reported, not gated). Stop if D < +0.24. Unresolved unless b1 is complete (the 15 pinned copies, 5
-    per lineage, each on all 1000 deals, on both sides) and `admitted` (the caller's verdict that the 15,000 games
-    passed validity, I2 and I3 within the cap)."""
+    per lineage, each on all 1000 deals, on both sides) and `blockers` is empty (`evidence`: b1 certified within its
+    cap with validity, I2 and I3 passing)."""
     want = set(B1_DEALS)
-    problems = []
+    problems = list(blockers)
     for name, side in (("b1", b1), ("C2-O", c2o)):
         if set(side) != set(PINS):
             problems.append(f"{name}: copies {sorted(set(side) ^ set(PINS))} missing or extra")
         problems += [f"{name} {a}: {len(want ^ set(v))} deals missing or extra" for a, v in side.items() if set(v) != want]
-    if not admitted:
-        problems.append("b1 not admitted (validity, I2, I3 or the cap)")
     if problems:
         return {"result": "unresolved", "problems": problems}
     d_c = {a: Fraction(sum(b1[a][d] - c2o[a][d] for d in want), len(want)) for a in PINS}
@@ -727,6 +733,203 @@ def conflict(gate2_result: str, d: Fraction | None) -> bool:
     return gate2_result != "pass" and d is not None and d >= CONFLICT_D
 
 
+# ------------------------------------------------------------------------------------------------ evidence
+#: prereg sections 3-4: the identity checks, the arm each compares as, and their frozen copy-deal rosters
+IDENTITY_ARMS = {"I0": "plain", "I1": "plain", "I2": "R", "I4": "RR"}
+B2_DEALS = range(939000, 939500)
+RESULTS = ("results.json", "results.json.gz")
+DIAGNOSTIC = "DIAGNOSTIC, NOT A VERDICT"
+Key = tuple[str, int]
+
+
+def roster(check: str) -> list[Key]:
+    """The frozen copy-deal roster of an identity check: I1 and I3 the slot-1 copies x the 300 allocation deals
+    (copy-major, rank order), I2 the 15 copies x 939000-939999, I4 the 15 copies x 939000-939499 (PINS order). I0's
+    roster is the rows actually played (`i0_roster`)."""
+    if check in ("I1", "I3"):
+        return [(a, d) for a in SLOT1 for d in checked_allocation()]
+    return [(a, d) for a in PINS for d in {"I2": B1_DEALS, "I4": B2_DEALS}[check]]
+
+
+def roster_sha256(keys: list[Key]) -> str:
+    return _sha("agent\tdeal\n" + "".join(f"{a}\t{d}\n" for a, d in keys))
+
+
+def i0_roster(path: Path, root: Path = ARCHIVE) -> list[Key]:
+    """I0's roster from a TSV in `i0_text`'s shape holding the rows of the frozen I0 list actually played. Each row must
+    be a row of the frozen list (rebuilt from the archive and checked against I0_SHA256), with no duplicate."""
+    frozen = i0_from_archive(root)
+    if _sha(i0_text(frozen)) != I0_SHA256:
+        raise ValueError(f"the I0 list rebuilt from {root} does not hash to the frozen {I0_SHA256}")
+    lines = Path(path).read_text().splitlines()
+    if not lines or lines[0] != i0_text([]).rstrip("\n"):
+        raise ValueError(f"{path}: not an I0 list (header {lines[:1]})")
+    rows = [(int(o), a, int(d), p) for o, a, d, p in (line.split("\t") for line in lines[1:])]
+    if len(set(rows)) != len(rows) or len({(a, d) for _, a, d, _ in rows}) != len(rows):
+        raise ValueError(f"{path}: duplicate rows")
+    if bad := [r for r in rows if r not in set(frozen)]:
+        raise ValueError(f"{path}: {len(bad)} rows are not rows of the frozen I0 list, e.g. {bad[:3]}")
+    return [(a, d) for _, a, d, _ in rows]
+
+
+def results_sha256(out: Path) -> str | None:
+    """sha256 of OUT's results file as stored (results.json, or finalize_panel's results.json.gz); None unless exactly
+    one exists."""
+    hits = [Path(out) / n for n in RESULTS if (Path(out) / n).is_file()]
+    return hashlib.sha256(hits[0].read_bytes()).hexdigest() if len(hits) == 1 else None
+
+
+def verdict_path(out: Path, check: str) -> Path:
+    """A check's verdict file, next to OUT (like the watchdog's OUT.exit): `<OUT>.<check>.json`."""
+    out = Path(out)
+    return out.parent / f"{out.name}.{check}.json"
+
+
+def identity_verdict(out: Path, check: str, keys: list[Key] | None, root: Path = ARCHIVE) -> dict:
+    """I0 (i), I1, I2 or I4 on OUT's games against their C2-O records (`identity_check` with the check's arm). With a
+    roster `keys`, the games must be exactly those copy-deals: a missing, extra or duplicate copy-deal, an unknown
+    model, a missing or ambiguous results file and any difference are failures, and the verdict passes only with
+    none. `keys` None is the diagnostic: whatever games OUT holds, no roster and no results file required. Archive
+    records are held one copy at a time."""
+    arm, failures = IDENTITY_ARMS[check], []
+    if keys is not None and len(set(keys)) != len(keys):
+        failures.append(f"the {check} roster has duplicate copy-deals")
+    want = None if keys is None else set(keys)
+    rsha = results_sha256(out)
+    if keys is not None and rsha is None:
+        failures.append(f"{out}: needs exactly one of {RESULTS}")
+    held: tuple[str, dict[int, str]] = ("", {})
+    seen: list[Key] = []
+    per: dict[str, list[int]] = {}
+    try:
+        for agent, d, g in iter_run(out):
+            if want is not None and (agent, d) not in want:
+                failures.append(f"{agent} {d}: not in the {check} roster")
+                continue
+            seen.append((agent, d))
+            if held[0] != agent:
+                held = (agent, index_copy(agent, root))
+            p = [f"deal {d} not in the archive"] if d not in held[1] else identity_check(g, json.loads(held[1][d]), arm)
+            c = per.setdefault(agent, [0, 0])
+            c[0] += 1
+            c[1] += not p
+            if p:
+                failures.append(f"{agent} {d}: {p[:4]}")
+    except (OSError, ValueError) as e:
+        failures.append(f"{out}: {e}")
+    seen_set = set(seen)
+    if keys is not None and (missing := [k for k in keys if k not in seen_set]):
+        failures.append(f"{len(missing)} roster copy-deals missing, e.g. {missing[:3]}")
+    return {"check": check, "out": str(out), "results_sha256": rsha,
+            "roster_sha256": None if keys is None else roster_sha256(keys), "n": len(seen if keys is None else keys),
+            "equal": sum(c[1] for c in per.values()), "per_copy": per, "n_failures": len(failures),
+            "failures": failures[:20], "pass": not failures}
+
+
+def i3_verdict(a_out: Path, b1_out: Path) -> dict:
+    """I3 (prereg section 4) on the frozen roster (`roster("I3")`): (a)'s first shadow pass at an R guard exit against
+    b1's first executed trade, per copy-deal. A b1 game whose first firing fails its binding (`first_scripted_row`)
+    is a failure. Both results files must exist; the verdict is written next to b1's OUT."""
+    keys = roster("I3")
+    want, failures = set(keys), []
+    a_side: dict[Key, Trade | None] = {}
+    b_side: dict[Key, Trade | None] = {}
+    for name, out, side, first in (("(a)", a_out, a_side, a_first_pass), ("b1", b1_out, b_side, b1_first_trade)):
+        if results_sha256(out) is None:
+            failures.append(f"{name} {out}: needs exactly one of {RESULTS}")
+        try:
+            for ag, d, g in iter_run(out):
+                if (ag, d) in want:
+                    try:
+                        side[(ag, d)] = first(g)
+                    except ValueError as e:
+                        failures.append(f"{name} {ag} {d}: {e}")
+        except (OSError, ValueError) as e:
+            failures.append(f"{name} {out}: {e}")
+    failures += i3(a_side, b_side)
+    return {"check": "I3", "out": str(b1_out), "results_sha256": results_sha256(b1_out), "a_out": str(a_out),
+            "a_results_sha256": results_sha256(a_out), "roster_sha256": roster_sha256(keys), "n": len(keys),
+            "equal": sum(k in a_side and k in b_side and a_side[k] == b_side[k] for k in keys),
+            "trades": [sum(v is not None for v in s.values()) for s in (a_side, b_side)],
+            "n_failures": len(failures), "failures": failures[:20], "pass": not failures}
+
+
+def certify(out: Path, kind: str) -> list[str]:
+    """Why OUT is not a certified, completed evidence output of `kind` (empty: certified, prereg section 7): OUT/done.json
+    present; no OUT/capped.json and no OUT/invalid.json; the watchdog's exit file OUT.exit reads 0; done.json's
+    `results_sha256` is the sha256 of OUT's results file as stored; its `validity` is [] and `ao_check` "pass";
+    manifest.json's `kind` is `kind`."""
+    out, problems = Path(out), []
+
+    def load(name: str) -> dict | None:
+        try:
+            doc = json.loads((out / name).read_text())
+        except (OSError, ValueError) as e:
+            problems.append(f"{out / name}: {e}")
+            return None
+        if not isinstance(doc, dict):
+            problems.append(f"{out / name}: not a JSON object")
+            return None
+        return doc
+
+    done, manifest = load("done.json"), load("manifest.json")
+    problems += [f"{out / n} exists" for n in ("capped.json", "invalid.json") if (out / n).exists()]
+    exit_file = out.parent / f"{out.name}.exit"
+    try:
+        code = exit_file.read_text().strip()
+    except OSError:
+        code = None
+    if code != "0":
+        problems.append(f"{exit_file} reads {code!r}, not '0'")
+    rsha = results_sha256(out)
+    if rsha is None:
+        problems.append(f"{out}: needs exactly one of {RESULTS}")
+    if done is not None:
+        if rsha is None or done.get("results_sha256") != rsha:
+            problems.append(f"{out / 'done.json'}: results_sha256 {done.get('results_sha256')} is not the results "
+                            f"file's {rsha}")
+        if done.get("validity") != []:
+            problems.append(f"{out / 'done.json'}: validity {done.get('validity')!r}, not []")
+        if done.get("ao_check") != "pass":
+            problems.append(f"{out / 'done.json'}: ao_check {done.get('ao_check')!r}, not 'pass'")
+    if manifest is not None and manifest.get("kind") != kind:
+        problems.append(f"{out / 'manifest.json'}: kind {manifest.get('kind')!r}, not {kind!r}")
+    return problems
+
+
+def verdict_problems(out: Path, check: str, a_out: Path | None = None) -> list[str]:
+    """Why the `check` verdict next to OUT does not admit OUT (empty: admitted): it must be readable, name `check`,
+    pass, and carry OUT's current results sha256 and the frozen roster's sha256; I3's also (a)'s results sha256."""
+    path = verdict_path(out, check)
+    try:
+        v = json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        return [f"{check}: no readable verdict {path}: {e}"]
+    if not isinstance(v, dict):
+        return [f"{check}: {path} is not a JSON object"]
+    rsha, problems = results_sha256(out), []
+    if v.get("check") != check or v.get("pass") is not True:
+        problems.append(f"{check}: {path} is not a passing {check} verdict")
+    if rsha is None or v.get("results_sha256") != rsha:
+        problems.append(f"{check}: {path} is for results {v.get('results_sha256')}, OUT's are {rsha}")
+    if v.get("roster_sha256") != roster_sha256(roster(check)):
+        problems.append(f"{check}: {path} was not run on the frozen {check} roster")
+    if a_out is not None:
+        a_sha = results_sha256(a_out)
+        if a_sha is None or v.get("a_results_sha256") != a_sha:
+            problems.append(f"{check}: {path} is for (a) results {v.get('a_results_sha256')}, (a)'s are {a_sha}")
+    return problems
+
+
+def evidence(a_out: Path, b1_out: Path) -> tuple[list[str], list[str]]:
+    """The Step 1 verdict's admission of its outputs: (blockers for gates 1-2, blockers for gate 3). (a) needs a
+    certified `a` output and passing I1 and I3 verdicts; b1 a certified `b1` output and passing I2 and I3 verdicts
+    (an I3 failure leaves both runs unresolved, prereg section 4). Any blocker makes the gate unresolved."""
+    i3_problems = verdict_problems(b1_out, "I3", a_out)
+    return (certify(a_out, "a") + verdict_problems(a_out, "I1") + i3_problems,
+            certify(b1_out, "b1") + verdict_problems(b1_out, "I2") + i3_problems)
+
+
 # ------------------------------------------------------------------------------------------------ CLI
 def _write(path: str | None, text: str) -> None:
     if path:
@@ -767,49 +970,84 @@ def cmd_i0_games(a) -> int:
     return 0 if _sha(text) == I0_SHA256 else 1
 
 
+def _print_verdict(v: dict) -> None:
+    for f in v["failures"]:
+        print(f"  {f}")
+    for agent, (n, eq) in sorted(v.get("per_copy", {}).items()):
+        print(f"{agent}: {eq} of {n} games equal")
+    print(f"{v['check']}: {v['equal']} of {v['n']} {'games' if v['roster_sha256'] is None else 'roster copy-deals'} "
+          f"equal, {v['n_failures']} failures: {'pass' if v['pass'] else 'FAIL'}")
+
+
+def _write_verdict(v: dict) -> None:
+    path = verdict_path(Path(v["out"]), v["check"])
+    path.write_text(json.dumps(v, indent=1, sort_keys=True) + "\n")
+    print(f"verdict {path}")
+
+
 def cmd_compare(a) -> int:
-    """Streams the new games one at a time against the current copy's archive, held as raw lines (one copy at a
-    time; the driver's checkpoint files are per copy, so each copy's archive is read once)."""
-    held: tuple[str, dict[int, str]] = ("", {})
-    per: dict[str, list[int]] = {}
-    for agent, d, g in iter_run(Path(a.new)):
-        if held[0] != agent:
-            held = (agent, index_copy(agent, Path(a.archive)))
-        n_bad = per.setdefault(agent, [0, 0])
-        n_bad[0] += 1
-        if d not in held[1]:
-            p = [f"deal {d} not in the archive"]
-        else:
-            p = identity_check(g, json.loads(held[1][d]), a.arm)
-        if p:
-            n_bad[1] += 1
-            print(f"{agent} {d}: {p[:4]}")
-    for agent, (n, bad) in sorted(per.items()):
-        print(f"{agent}: {n - bad} of {n} games equal")
-    n, bad = sum(v[0] for v in per.values()), sum(v[1] for v in per.values())
-    print(f"identity ({a.arm}): {n - bad} of {n} games equal")
-    return int(bad > 0)
+    """An identity verdict on OUT's games against the C2-O archive, written next to OUT; --diagnostic compares
+    whatever OUT holds and writes nothing."""
+    out, root = Path(a.out), Path(a.archive)
+    if a.diagnostic:
+        print(DIAGNOSTIC)
+        v = identity_verdict(out, a.check, None, root)
+        _print_verdict(v)
+        print(DIAGNOSTIC)
+        return int(not v["pass"])
+    if (a.check == "I0") != (a.roster is not None):
+        raise SystemExit("compare: --roster (the I0 rows played) is required for I0 and only for I0")
+    v = identity_verdict(out, a.check, i0_roster(Path(a.roster), root) if a.check == "I0" else roster(a.check), root)
+    _print_verdict(v)
+    _write_verdict(v)
+    return int(not v["pass"])
 
 
 def cmd_i3(a) -> int:
-    split = checked_allocation()
-    a_side = {(ag, d): a_first_pass(g) for ag, d, g in iter_run(Path(a.a_dir)) if ag in SLOT1 and d in split}
-    b_side = {(ag, d): b1_first_trade(g) for ag, d, g in iter_run(Path(a.b1_dir)) if ag in SLOT1 and d in split}
-    out = i3(a_side, b_side)
-    print("I3:", "pass" if not out else "FAIL", out, f"(trades: (a) {sum(v is not None for v in a_side.values())}, "
-          f"b1 {sum(v is not None for v in b_side.values())})")
-    return int(bool(out))
+    v = i3_verdict(Path(a.a_out), Path(a.b1_out))
+    if a.diagnostic:
+        print(DIAGNOSTIC)
+    print("I3:", "pass" if v["pass"] else "FAIL", v["failures"], f"(trades: (a) {v['trades'][0]}, b1 {v['trades'][1]})")
+    if a.diagnostic:
+        print(DIAGNOSTIC)
+    else:
+        _write_verdict(v)
+    return int(not v["pass"])
 
 
 def cmd_gates(a) -> int:
-    rows = {(ag, d): g["r33_log"] for ag, d, g in iter_run(Path(a.a_dir))}
-    cross = qualifying_cross_check(rows, archive_qualifying_all(Path(a.archive)))
-    g12 = gates_12({k: classify(v) for k, v in rows.items()})
+    """Gates 1-3 as the Step 1 verdict: each gate is unresolved unless its outputs are admitted (`evidence`) and the
+    qualifying cross-check holds. --diagnostic skips the admission and labels the output."""
+    a_out, b1_out, root = Path(a.a_out), Path(a.b1_out), Path(a.archive)
+    if a.diagnostic:
+        print(DIAGNOSTIC)
+    a_block, b_block = ([], []) if a.diagnostic else evidence(a_out, b1_out)
+    cross: list[str] = []
+    try:
+        rows = {(ag, d): g["r33_log"] for ag, d, g in iter_run(a_out)}
+        cross = qualifying_cross_check(rows, archive_qualifying_all(root))
+        g12 = gates_12({k: classify(v) for k, v in rows.items()}, a_block + cross)
+    except (OSError, ValueError) as e:
+        if a.diagnostic:
+            raise
+        a_block.append(f"(a) unreadable: {e}")
+        g12 = {"gate1": "unresolved", "gate1_floors": [], "gate1_negatives": [], "gate2": ("P", "-", "-", GATE2_P,
+               "unresolved"), "counts": {}, "first_pass_qualifying": "-"}
     b1: dict[str, dict[int, int]] = {}
-    for ag, d, g in iter_run(Path(a.b1_dir)):
-        b1.setdefault(ag, {})[d] = int(g["row"]["blinds"])
-    c2o = {ag: {d: int(g["row"]["blinds"]) for d, g in iter_copy(ag, Path(a.archive), B1_DEALS)} for ag in PINS}
-    g3 = gate3(b1, c2o, a.b1_admitted)
+    try:
+        for ag, d, g in iter_run(b1_out):
+            b1.setdefault(ag, {})[d] = int(g["row"]["blinds"])
+    except (OSError, ValueError) as e:
+        if a.diagnostic:
+            raise
+        b_block.append(f"b1 unreadable: {e}")
+    c2o = {ag: {d: int(g["row"]["blinds"]) for d, g in iter_copy(ag, root, B1_DEALS)} for ag in PINS}
+    g3 = gate3(b1, c2o, b_block)
+    for name, block in (("(a), gates 1-2", a_block), ("b1, gate 3", b_block)):
+        if not a.diagnostic:
+            print(f"evidence {name}:", "admitted" if not block else "NOT ADMITTED, unresolved")
+        for problem in block:
+            print(f"  {problem}")
     print("qualifying cross-check against the archive:", "equal" if not cross else cross)
     print("gate 1:", g12["gate1"])
     for name, c, u, t, r in g12["gate1_floors"]:
@@ -828,7 +1066,10 @@ def cmd_gates(a) -> int:
               f"s_w {g3['s_w']:.4f}, "
               f"SE {g3['SE']:.4f}, df {g3['df']}, t(12) 95% [{lo:+.4f}, {hi:+.4f}]")
     print("conflict (gate 2 stops while D >= +0.317):", conflict(g12["gate2"][-1], g3.get("D")))
-    return int(bool(cross))
+    if a.diagnostic:
+        print(DIAGNOSTIC)
+        return int(bool(cross))
+    return int(bool(a_block or b_block or cross))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -842,19 +1083,22 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("i0-games")
     s.add_argument("--archive", default=str(ARCHIVE))
     s.add_argument("--out")
+    diag = dict(action="store_true", help=f"skip rosters, admission and verdict files; prints '{DIAGNOSTIC}'")
     s = sub.add_parser("compare")
-    s.add_argument("new", help="a new run's checkpoint folder")
-    s.add_argument("--arm", choices=("plain", "R", "RR"), required=True)
+    s.add_argument("out", help="a run's output folder OUT (games read from its checkpoint files)")
+    s.add_argument("--check", choices=tuple(IDENTITY_ARMS), required=True)
+    s.add_argument("--roster", help="I0 only: TSV of the frozen I0 list rows actually played (i0-games format)")
     s.add_argument("--archive", default=str(ARCHIVE))
+    s.add_argument("--diagnostic", **diag)
     s = sub.add_parser("i3")
-    s.add_argument("a_dir")
-    s.add_argument("b1_dir")
+    s.add_argument("a_out")
+    s.add_argument("b1_out")
+    s.add_argument("--diagnostic", **diag)
     s = sub.add_parser("gates")
-    s.add_argument("a_dir")
-    s.add_argument("b1_dir")
+    s.add_argument("a_out")
+    s.add_argument("b1_out")
     s.add_argument("--archive", default=str(ARCHIVE))
-    s.add_argument("--b1-admitted", action="store_true",
-                   help="b1's 15,000 games passed validity, I2 and I3 within the cap (else gate 3 is unresolved)")
+    s.add_argument("--diagnostic", **diag)
     a = p.parse_args(argv)
     return {"allocation": cmd_allocation, "archive-check": cmd_archive_check, "i0-games": cmd_i0_games,
             "compare": cmd_compare, "i3": cmd_i3, "gates": cmd_gates}[a.cmd](a)

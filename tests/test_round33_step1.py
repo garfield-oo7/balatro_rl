@@ -556,7 +556,7 @@ def test_q2_any_unscored_qualifying_exit_blocks_the_negative():
     split = r33.checked_allocation()
     key = next(k for k, c in classes.items() if k[0] == AGENT and split[k[1]] == "probe" and c.status == "none")
     classes[key] = r33.classify([dict(REFUSED[1], visit=9), r33_row(visit=10)])
-    assert ("N[s1,probe]", 14, 15, "stop") in r33.gates_12(classes)["gate1_negatives"]
+    assert ("N[s1,probe]", 14, 15, "stop") in r33.gates_12(classes, [])["gate1_negatives"]
 
 
 #: the row replacement_rule.evaluate writes for one eligible pair on a finite all-zero current board (mean <= 0):
@@ -580,7 +580,7 @@ def test_degenerate_exit_hides_no_pass_but_blocks_the_negative():
                             ("s3", "fit"): {"positive": 87}})
     key = next(k for k, c in classes.items() if c.status == "none")
     classes[key] = r33.classify([DEGENERATE])
-    assert r33.gates_12(classes)["gate2"] == ("P", 263, 0, 264, "stop")
+    assert r33.gates_12(classes, [])["gate2"] == ("P", 263, 0, 264, "stop")
 
 
 def test_floor_table():
@@ -609,27 +609,27 @@ def fake_classes(per_cell: dict[tuple[str, str], dict[str, int]]) -> dict:
 
 def test_gates_12():
     cell = {"fit": {"positive": 70, "unresolved": 2}, "probe": {"positive": 20, "negative": 15, "unresolved": 1}}
-    g = r33.gates_12(fake_classes({(lin, s): v for lin in r33.LINEAGES for s, v in cell.items()}))
+    g = r33.gates_12(fake_classes({(lin, s): v for lin in r33.LINEAGES for s, v in cell.items()}), [])
     assert (g["P"], g["U"]) == (270, 9)
     assert g["gate1"] == "pass" and g["gate2"] == ("P", 270, 9, 264, "pass")
     cell["fit"]["positive"] = 66                    # P 258, U 9: 258 + 9 >= 264, unresolved
-    g = r33.gates_12(fake_classes({(lin, s): v for lin in r33.LINEAGES for s, v in cell.items()}))
+    g = r33.gates_12(fake_classes({(lin, s): v for lin in r33.LINEAGES for s, v in cell.items()}), [])
     assert g["gate2"][-1] == "unresolved" and g["gate1"] == "pass"
     cells = {(lin, s): dict(v) for lin in r33.LINEAGES for s, v in cell.items()}
     cells[("s2", "probe")]["negative"] = 14        # N compared with 15 directly, U never borrowed
     cells[("s2", "probe")]["unresolved"] = 50
-    g = r33.gates_12(fake_classes(cells))
+    g = r33.gates_12(fake_classes(cells), [])
     assert g["gate1"] == "stop" and ("N[s2,probe]", 14, 15, "stop") in g["gate1_negatives"]
     cells = {(lin, s): dict(v) for lin in r33.LINEAGES for s, v in cell.items()}
     cells[("s3", "fit")] = {"positive": 29, "unresolved": 1}
-    g = r33.gates_12(fake_classes(cells))
+    g = r33.gates_12(fake_classes(cells), [])
     assert ("P[s3,fit]", 29, 1, 30, "unresolved") in g["gate1_floors"] and g["gate1"] == "unresolved"
     cells[("s3", "fit")] = {"positive": 28, "unresolved": 1}
-    assert r33.gates_12(fake_classes(cells))["gate1"] == "stop"
+    assert r33.gates_12(fake_classes(cells), [])["gate1"] == "stop"
     partial = fake_classes(cells)
     partial.pop(next(iter(partial)))
     with pytest.raises(ValueError, match="900"):
-        r33.gates_12(partial)
+        r33.gates_12(partial, [])
 
 
 def test_qualifying_cross_check():
@@ -676,7 +676,7 @@ def blinds_side(shift: dict[str, float]) -> dict[str, dict[int, int]]:
 def test_gate3():
     c2o = blinds_side({})
     effects = {a: 0.2 + 0.02 * i for i, a in enumerate(r33.PINS)}      # D_c from 0.20 to 0.48
-    g = r33.gate3(blinds_side(effects), c2o, admitted=True)
+    g = r33.gate3(blinds_side(effects), c2o, [])
     d_c = {a: round(1000 * v) / 1000 for a, v in effects.items()}
     assert g["D_c"] == pytest.approx(d_c)
     lm = {lin: sum(v for a, v in d_c.items() if r33.lineage(a) == lin) / 5 for lin in r33.LINEAGES}
@@ -685,15 +685,15 @@ def test_gate3():
     assert (g["s_w"], g["SE"], g["df"]) == (pytest.approx(s_w), pytest.approx(s_w / 15 ** 0.5), 12)
     assert g["ci95"] == pytest.approx((g["D"] - 2.1788 * g["SE"], g["D"] + 2.1788 * g["SE"]))
     assert g["result"] == "pass"
-    assert r33.gate3(blinds_side({a: 0.239 for a in r33.PINS}), c2o, True)["result"] == "stop"
-    assert r33.gate3(blinds_side({a: 0.24 for a in r33.PINS}), c2o, True)["result"] == "pass"
-    assert r33.gate3(blinds_side(effects), c2o, admitted=False)["result"] == "unresolved"
+    assert r33.gate3(blinds_side({a: 0.239 for a in r33.PINS}), c2o, [])["result"] == "stop"
+    assert r33.gate3(blinds_side({a: 0.24 for a in r33.PINS}), c2o, [])["result"] == "pass"
+    assert r33.gate3(blinds_side(effects), c2o, ["b1 not certified"])["result"] == "unresolved"
     short = blinds_side(effects)
     short[AGENT].pop(939999)
-    assert r33.gate3(short, c2o, True)["result"] == "unresolved"
+    assert r33.gate3(short, c2o, [])["result"] == "unresolved"
     short = blinds_side(effects)
     short.pop(AGENT)
-    assert r33.gate3(short, c2o, True)["result"] == "unresolved"
+    assert r33.gate3(short, c2o, [])["result"] == "unresolved"
     assert r33.conflict("stop", Fraction(317, 1000)) and r33.conflict("unresolved", Fraction(2, 5))
     assert not r33.conflict("stop", Fraction(316, 1000)) and not r33.conflict("pass", Fraction(1, 2))
     assert not r33.conflict("stop", None)
@@ -708,9 +708,9 @@ def test_gate3_decides_on_the_exact_paired_effect():
     """Sol r1 probe EXACT_INTEGER_BOUNDARY: 3,600 paired blinds over 15,000 games is exactly +0.24 (pass), and 4,755
     is exactly +0.317 (the conflict line), although the float lineage means land just below both."""
     c2o = counts_side([0] * 15)
-    g = r33.gate3(counts_side([156, 288, 295, 180, 332, 244, 199, 175, 314, 163, 241, 140, 335, 292, 246]), c2o, True)
+    g = r33.gate3(counts_side([156, 288, 295, 180, 332, 244, 199, 175, 314, 163, 241, 140, 335, 292, 246]), c2o, [])
     assert g["D"] == Fraction(6, 25) and g["result"] == "pass"
-    g = r33.gate3(counts_side([305, 227, 386, 282, 398, 236, 389, 411, 173, 288, 411, 200, 366, 185, 498]), c2o, True)
+    g = r33.gate3(counts_side([305, 227, 386, 282, 398, 236, 389, 411, 173, 288, 411, 200, 366, 185, 498]), c2o, [])
     assert g["D"] == Fraction(317, 1000) and g["result"] == "pass"
     assert r33.conflict("stop", g["D"]) and r33.conflict("unresolved", g["D"])
 
@@ -783,10 +783,11 @@ def test_cli_compare(tmp_path):
     (tmp_path / "ckpt/x.jsonl").write_text("".join(json.dumps(g) + "\n" for g in games))
     other = next(iter(r33.iter_copy("shop26c2p1_s2+ov2", deals=[939207])))[1]
     (tmp_path / "ckpt/y.jsonl").write_text(json.dumps(other) + "\n")
-    p = run_cli("compare", str(tmp_path), "--arm", "plain")
+    p = run_cli("compare", str(tmp_path), "--check", "I1", "--diagnostic")
     assert p.returncode == 1 and "row.blinds differs" in p.stdout, p.stdout + p.stderr
     assert f"{AGENT}: 2 of 3 games equal" in p.stdout and "shop26c2p1_s2+ov2: 1 of 1 games equal" in p.stdout
-    assert "identity (plain): 3 of 4 games equal" in p.stdout
+    assert "I1: 3 of 4 games equal" in p.stdout and p.stdout.count(r33.DIAGNOSTIC) == 2
+    assert not r33.verdict_path(tmp_path, "I1").exists()
 
 
 @needs_archive
@@ -905,7 +906,8 @@ def test_certify(tmp_path):
         brk(out)
         assert r33.certify(out, "b1"), name
     out = certified(tmp_path / "gz", "a")            # finalize_panel's .gz is read as bytes, like results.json
-    (out / "results.json").rename(out / "results.json.gz")
+    (out / "results.json.gz").write_bytes(gzip.compress((out / "results.json").read_bytes()))
+    (out / "results.json").unlink()
     assert r33.certify(out, "a")
     patch_json(out / "done.json", results_sha256=hashlib.sha256((out / "results.json.gz").read_bytes()).hexdigest())
     assert r33.certify(out, "a") == []
