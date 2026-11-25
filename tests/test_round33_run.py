@@ -392,14 +392,65 @@ def test_linux_needs_the_mac_report_and_converts_the_cap(pins, tmp_path):
         evidence(tmp_path / "o2", "b1", 7, lin, small)
     mac = i0_report(tmp_path / "mac15.json", "mac", 15, price=7.8, bpg=200000)
     doc = evidence(tmp_path / "o3", "b1", 7, lin, mac)
-    # Linux cap = Mac cap x (Mac games/s / Linux games/s) = 9000 x (15 / 7.8) / (7 / 15.0)
-    assert doc["caps"] == {"time_seconds": 37087, "disk_bytes": 200000 * 15000 * 5 // 4}
+    # Linux cap = Mac cap x (Mac games/s / Linux games/s) = 9000 x (15 / 7.8) / (7 / 15.0) = 37087.9, rounded up
+    assert doc["caps"] == {"time_seconds": 37088, "disk_bytes": 200000 * 15000 * 5 // 4}
     assert doc["i0_mac_report_sha256"] == hashlib.sha256(mac.read_bytes()).hexdigest()
     big = i0_report(tmp_path / "linuxbig.json", "linux", 7, price=15.0, bpg=260000)   # 260000 > 1.25 x 200000
     with pytest.raises(SystemExit, match="disk cap"):
         evidence(tmp_path / "o4", "b1", 7, big, mac)
     with pytest.raises(SystemExit, match="Mac I0 report.*host"):
         evidence(tmp_path / "o5", "b1", 7, lin, lin)
+
+
+def test_untimed_finish_probe(pins, on_mac, tmp_path):
+    """Sol r2 finding 7 (UNTIMED_FINISH), Interface v2 F: the fit counts the final write, games x finish_seconds /
+    priced_games. 12 workers at 7.2 worker-s fill b1's 9000 s exactly, so any final write breaks the fit; at 13 workers
+    (8307.7 s of play) 1.0 s per 24 priced games fits (+625 s) and 1.2 s does not (+750 s)."""
+    assert evidence(tmp_path / "o1", "b1", 12, i0_report(tmp_path / "m1.json", "mac", 12, price=7.2))
+    with pytest.raises(SystemExit, match="does not fit"):
+        evidence(tmp_path / "o2", "b1", 12, i0_report(tmp_path / "m2.json", "mac", 12, price=7.2, finish=0.01))
+    assert evidence(tmp_path / "o3", "b1", 13, i0_report(tmp_path / "m3.json", "mac", 13, price=7.2, finish=1.0))
+    with pytest.raises(SystemExit, match="does not fit"):
+        evidence(tmp_path / "o4", "b1", 13, i0_report(tmp_path / "m4.json", "mac", 13, price=7.2, finish=1.2))
+
+
+def test_floored_linux_fit_probe(pins, tmp_path):
+    """Sol r2 finding 7 (FLOORED_LINUX_FIT): Mac 12 workers at 7.2 worker-s (5/3 games/s, exactly b1's 15,000 games in
+    9000 s); Linux 7 workers at 6.0 worker-s needs 15,000 x 6 / 7 = 12,857.14 s. The Linux cap is rounded up (12,858;
+    floored, 7 workers would get 89,999 of the 90,000 worker-s) and the Linux fit, final write included, is checked
+    under it."""
+    mac = i0_report(tmp_path / "mac.json", "mac", 12, price=7.2)
+    doc = evidence(tmp_path / "o1", "b1", 7, i0_report(tmp_path / "l1.json", "linux", 7, price=6.0), mac)
+    assert doc["caps"]["time_seconds"] == 12858 and doc["caps"]["time_seconds"] * 7 >= 15000 * 6
+    with pytest.raises(SystemExit, match="does not fit"):                 # + 15,000 x 0.01 / 24 = 6.25 s > 12,858
+        evidence(tmp_path / "o2", "b1", 7, i0_report(tmp_path / "l2.json", "linux", 7, price=6.0, finish=0.01), mac)
+
+
+def test_chunk_concurrency_probe(pins):
+    """Sol r2 finding 7 (CHUNK_CONCURRENCY), driver side: a chunk size that leaves fewer than min(W, games) chunks
+    (W workers would not all play) is refused: 24 I0 games at W=15 in chunks of 25 (3 chunks) or 2 (12 chunks)."""
+    _, deals = R.allocation()
+    lists = {P1: deals[:8], "shop26c2p1_s2+ov2": deals[8:16], "shop26c2p1_s3+ov2": deals[16:24]}
+    for cg in (25, 2):
+        refused(R.build_manifest("I0", "RAO1C", 15, 900, 10**8, lists, chunk_games=cg), "chunk")
+    R.check_manifest(R.build_manifest("I0", "RAO1C", 15, 900, 10**8, lists, chunk_games=1))
+    refused(R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000, 989001]}), "chunk")
+    R.check_manifest(R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000]}))     # 1 game: 1 chunk
+
+
+def test_pinned_a_fallback_probe(pins, tmp_path):
+    """Sol r2 finding 8 (PINNED_A_FALLBACK), Interface v2 F: with no Mac I0 report, Linux (a) uses the pinned Mac
+    reference 11/7.0 games/s (1800 s x 11/7 = 2,829 games >= 900) with its Linux I0 price, disk projection and fit;
+    b1 and b2 never do. A Mac report, when given, decides instead."""
+    lin = i0_report(tmp_path / "lin.json", "linux", 2, price=7.0, bpg=215479.5)
+    doc = evidence(tmp_path / "o1", "a", 2, lin)
+    # Linux cap = 1800 x (11 / 7) / (2 / 7.0) = 9900
+    assert doc["caps"] == {"time_seconds": 9900, "disk_bytes": 500_000_000} and doc["i0_mac_report_sha256"] is None
+    for kind in ("b1", "b2"):
+        with pytest.raises(SystemExit, match="Mac I0 report"):
+            evidence(tmp_path / f"o{kind}", kind, 2, lin)
+    mac = i0_report(tmp_path / "mac.json", "mac", 15, price=7.5)          # 2 games/s: 1800 x 2 / (2 / 7.0) = 12600
+    assert evidence(tmp_path / "o2", "a", 2, lin, mac)["caps"]["time_seconds"] == 12600
 
 
 def test_a_disk_projection_must_fit_half_a_gigabyte(pins, on_mac, tmp_path):
