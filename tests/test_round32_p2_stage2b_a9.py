@@ -52,7 +52,10 @@ BOSS, SMALL = "A8-Boss", "A8-Small"
 GAP = "reconstruction gap"
 FLOOR = Fraction("0.363029")
 S = Fraction(1, 30)                      # 100/3000: win-rate points per Phase 1 census weight
-CONVS = estimator._conversions(sf.CONV)  # Boss 1 at every conversion; Small 1/4 main, 1/2 undiscounted, 1/8 heavier
+# A7 item 15 conversions of `sf.CONV`: the Boss 1 at every conversion; Small 1/4 main, 2 x main undiscounted, main / 2
+# heavier. Written out so the tests do not depend on a private helper of the estimator.
+CONVS = {BOSS: {"main": 1.0, "undiscounted": 1.0, "heavier": 1.0},
+         SMALL: {"main": 0.25, "undiscounted": 0.5, "heavier": 0.125}}
 CONVERSIONS = ("main", "undiscounted", "heavier")
 SUPPORT_MIN, AUC_MIN = 10, 0.70          # A7 item 7 gates
 draws = sf.draws
@@ -60,9 +63,9 @@ draws = sf.draws
 
 # ------------------------------------------------------------------------------------------------ worlds
 def _k1_boss(w, losses=14, change=draws(0, 3), B=None, winner=False):
-    """K1 A8-Boss: `losses` unit-weight losses and 10 clears that score in every draw (AUC 1)."""
+    """K1 A8-Boss: `losses` unit-weight losses and 10 clears that score in every draw (AUC 1). Returns the clears."""
     w.add("K1", "loss", 1, range(100, 100 + losses), BOSS, 1, change, B)
-    w.add("K1", "clear", 1, range(200, 210), BOSS, 1, draws(4, 4), winner=winner)
+    return w.add("K1", "clear", 1, range(200, 210), BOSS, 1, draws(4, 4), winner=winner)
 
 
 def _small_clears(w):
@@ -180,11 +183,14 @@ def own_auc_active():
     return w, []
 
 
-def helpful_cell(ea):
+def helpful_cell(ea, harmed_winners=0):
     """Boss 12 losses at +3/4 (3/10, E_max 2/5); Small 12 losses at +1/4 (contribution +1/40, E_max 1/10). The tests refuse
-    one Small clear. All-later E_max `ea`."""
+    one Small clear. All-later E_max `ea`. With `harmed_winners`, the Boss clears are winners and that many lose every
+    clear in the treatment (W = harmed_winners / 30, as the A8 tests' `_ew_world`)."""
     w = sf.World()
-    _k1_boss(w, losses=12)
+    boss = _k1_boss(w, losses=12, winner=bool(harmed_winners))
+    for u in boss[:harmed_winners]:
+        w.set(u, draws(4, 0))
     w.add("K1", "loss", 1, range(300, 312), SMALL, 1, draws(0, 1))
     c = _small_clears(w)
     _emax(w, ea)
@@ -228,6 +234,7 @@ WORLDS = {
     "helpful_cell_0.52": lambda: helpful_cell(Fraction("0.52")),
     "helpful_cell_0.47": lambda: helpful_cell(Fraction("0.47")),
     "helpful_cell_0.60": lambda: helpful_cell(Fraction("0.6")),
+    "helpful_cell_0.60_W": lambda: helpful_cell(Fraction("0.6"), harmed_winners=2),
     "conv_bank_A": conv_bank_A,
     "conv_bank_B": conv_bank_B,
 }
@@ -472,8 +479,9 @@ def test_guard_cells_outside_the_additional_case_stay_out(world):
 @pytest.mark.parametrize("world, credit, eligible", [
     ("helpful_cell_0.52", Fraction(2, 100), False),
     ("helpful_cell_0.47", Fraction(-3, 100), False),
+    ("helpful_cell_0.60_W", Fraction(1, 10), False),
     ("helpful_cell_0.60", Fraction(1, 10), True),
-], ids=["red-short-credit", "red-negative-credit", "guard-enough-credit"])
+], ids=["red-short-credit", "red-negative-credit", "red-credit-minus-W", "guard-enough-credit"])
 def test_outside_credit_subtracts_every_pilot_cells_emax(world, credit, eligible):
     """A9 item 1: "The outside credit is the published A7 outside ceiling less the sum of E_max over all pilot coverage
     cells. Subtract after the published ceiling's zero clamp. Keep a negative result."
@@ -483,6 +491,9 @@ def test_outside_credit_subtracts_every_pilot_cells_emax(world, credit, eligible
     yes (3/10 + x - 2/5 >= floor); upper 13/40 below the floor; both banks positive.
     - x = 0.52: credit 0.02, lower 0.320 < floor. A8 item 3 code: 3/10 + 0.12 = 0.42, eligible. Red.
     - x = 0.47: credit -0.03 (kept negative), lower 0.270. Code: 0.37, eligible. Red.
+    - x = 0.60 with two Boss winners harmed in every treatment draw (W = 1/15): lower 0.400 reaches the floor, but
+      0.400 - 1/15 = 0.333 does not ("Require this endpoint to reach the floor both before and after subtracting the
+      frozen W bound"). Code: 3/10 + 0.2 - 1/15 = 0.433, eligible. Red.
     - x = 0.60: credit 0.10, lower 0.400: eligible under both. Guard.
     The clamp order and "keep a negative result" cannot change eligibility (see the report), so only the subtraction
     over all pilot coverage cells is tested."""
@@ -491,6 +502,9 @@ def test_outside_credit_subtracts_every_pilot_cells_emax(world, credit, eligible
     assert _cell_state(r) == (False, True), f"fixture: Small (validated, coverage case) {_cell_state(r)}"
     assert _close(ref["credit"], credit) and ref["fails"] == (set() if eligible else {"lower"}), f"fixture: {ref}"
     assert _close(ref["upper"], Fraction(13, 40)) and r["outside_reach_closes_gap"] is True
+    W = Fraction(1, 15) if world.endswith("_W") else 0
+    assert _close(r["W"]["bound"], W) and (W == 0 or ref["lower"] >= FLOOR > ref["lower"] - float(W)), \
+        f"fixture: W {r['W']['bound']}, lower {ref['lower']}"
     if eligible:
         assert r["direct_pilot_eligible"] is True
     else:
@@ -532,7 +546,8 @@ def _flat(lo, hi=None, eb=None) -> dict:
 
 
 EXPECTED = {
-    # (world, mode): E per conversion, E_B main, outside ceiling, plausibility. W = 0 and status unresolved everywhere.
+    # (world, mode): E per conversion, E_B main, outside ceiling, plausibility, W (0 unless given). Status unresolved
+    # everywhere.
     ("sol_probe", "none"): {**_SOL_BEFORE, "out": F(47, 75) - F(17, 30), "plaus": False},
     ("sol_probe", "refused"): {**_flat(F(7, 20)), "out": F(47, 75) - F(7, 15), "plaus": True},
     ("positive_control", "none"): {**_SOL_BEFORE, "out": F(9, 10) - F(17, 30), "plaus": True},
@@ -566,6 +581,7 @@ EXPECTED = {
     ("helpful_cell_0.52", "refused"): {**_flat(F(3, 10)), "out": F("0.52") - F(2, 5), "plaus": True},
     ("helpful_cell_0.47", "refused"): {**_flat(F(3, 10)), "out": F("0.47") - F(2, 5), "plaus": True},
     ("helpful_cell_0.60", "refused"): {**_flat(F(3, 10)), "out": F("0.6") - F(2, 5), "plaus": True},
+    ("helpful_cell_0.60_W", "refused"): {**_flat(F(3, 10)), "out": F("0.6") - F(2, 5), "plaus": True, "W": F(1, 15)},
     ("conv_bank_A", "refused"): {**_flat(F(3, 10)), "out": F(1) - F(2, 5), "plaus": True},
     ("conv_bank_B", "refused"): {**_flat(F(7, 20), eb=(F(7, 60),) * 2), "out": F(9, 10) - F(7, 15), "plaus": True},
 }
@@ -577,10 +593,11 @@ def test_guard_published_values_do_not_move(world, mode):
     and status as frozen." "It changes no status."
 
     Every world and mode used above, with hand-derived values (Boss at conversion 1; Small at 1/4, 1/2 and 1/8; S =
-    1/30 per census weight). E at all three conversions, E_B at main, W 0, the outside ceiling (all-later E_max less
+    1/30 per census weight). E at all three conversions, E_B at main, W, the outside ceiling (all-later E_max less
     E_max on validated cells), the plausibility answer, and status "unresolved". Every row here is unresolved, so this
     guard cannot see a pass or fail flip; the stage 2b suites cover those statuses. The reason is not pinned: the
-    concurrent r2 fix may change its wording, and A9 writes its note to `exposure["note"]`."""
+    concurrent r2 fix may change its wording, and A9 writes its note to `exposure["note"]`. Only the K1 row is read;
+    the K2 rows of the fourth world and of the item 3 worlds are not pinned."""
     want = EXPECTED[(world, mode)]
     r = _row(world, mode)
     bad = []
@@ -591,8 +608,8 @@ def test_guard_published_values_do_not_move(world, mode):
     got = (r["E_B"]["main"]["lower"], r["E_B"]["main"]["upper"])
     if not all(_close(g, x) for g, x in zip(got, want["E_B"])):
         bad.append(f"E_B {got}, want {tuple(float(x) for x in want['E_B'])}")
-    if not _close(r["W"]["bound"], 0):
-        bad.append(f"W {r['W']['bound']}, want 0")
+    if not _close(r["W"]["bound"], want.get("W", 0)):
+        bad.append(f"W {r['W']['bound']}, want {float(want.get('W', 0))}")
     if not _close(r["exposure"]["outside_ceiling"], want["out"]):
         bad.append(f"outside ceiling {r['exposure']['outside_ceiling']}, want {float(want['out'])}")
     if r["outside_reach_closes_gap"] is not want["plaus"]:
