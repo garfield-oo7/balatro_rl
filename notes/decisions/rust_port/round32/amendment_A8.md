@@ -1,6 +1,6 @@
-# Round 32 amendment A8 v1 DRAFT (25 Nov 2026): coverage-case cells in the pass rule, and the failure veto
+# Round 32 amendment A8 v2 DRAFT (25 Nov 2026): coverage-case cells in the pass rule, and the failure veto
 
-**Status.** DRAFT for the Sol + Opus council. There are at most 3 rounds; if the seats still disagree after that, the
+**Status.** DRAFT v2 for council round 2. Round 1: Sol AGREE on v1 (chose the draft failure veto, `advisor/round32_A8_sol_r1.md`); Opus DISAGREE on wording of item 1 (the reason mass rule; the five rules named) and item 2 (adopt the more conservative alternative; no status effect on the roster, every all-later E_max upper bound is at least 0.4011), `advisor/round32_A8_opus_r1.md`. v2 takes Opus's text for both. For the Sol + Opus council. There are at most 3 rounds; if the seats still disagree after that, the
 more conservative text is adopted. A8 answers the two AMENDMENT NEEDED items from the Sol code review of stage 2b
 (`advisor/round32_p2s2b_code_review_sol_r1.md`). It sits below A7 and amends A7 items 2 and 18 and stage 2b build call
 9. No Phase 2 run has started, and no Phase 2 outcome has been read.
@@ -33,17 +33,23 @@ item 2 says the coverage-case counterfactual "changes reasons only". Opus r3 rea
    - For E and E minus W this reduces to a single worst case: the lower bound over the validated cells, plus the sum
      of min(0, lower contribution) over the coverage-case cells.
    - For direction, every such set must give a fixed and matching sign in both banks under A7 item 4.
-   - If a check fails only through coverage-case cells, the rule is unresolved, with the coverage reason of A7 item 2.
-     The detail names the cells.
+   - If a check fails only through coverage-case cells, the rule is unresolved. Take the first such check in A7 item
+     2's order (the E floor, E minus the frozen W bound, then direction). Its mass is the unknown AUC mass of the
+     coverage-case cells whose lower contribution is negative in that check, plus the unknown loss mass of every cell
+     in that worst case: bank A for E and E minus W, and the bank whose sign is not fixed for direction. Zero-allocation
+     units count as "incomplete coverage". Use A7 item 2's weighting, larger-mass-first order and tie rule, and count
+     each draw once. The detail names those cells. This mass rule changes reasons and details only.
    - This makes a pass harder and never easier. Reasons and readouts otherwise stay as A7 says.
+   - On the frozen roster this can apply to the non-Boss cells of K2, K4, K5, K7 and K11, which can be coverage cases
+     through their zero-allocation clear frames (A7 item 2, build call 14). Item 1 counts zero-allocation coverage cases
+     whatever item 2 decides.
 2. **Failure veto** (clarifies A7 items 1 and 2, and build call 10).
    - Sol accepted build call 10 for genuine open checks. When allocated units are refused, unsupported or unfinished
      and a coverage check is open, a below-ceiling row stays unresolved, not failed. The stage 2b E3 fixture with six
      refused clears encodes this, and it stands.
-   - The question is a coverage case that only units from a zero-allocation stratum could resolve. This Phase 2 can
-     never score those units under the frozen allocation. Reading: such a case does not veto a failure. "Adequate
-     coverage" (plan 7) is coverage the frozen allocation can supply, and A7 item 2 says the counterfactual changes
-     reasons only. The detail still names the cell.
-
-   **Alternative for the council (more conservative):** any open coverage case, including one that only zero-allocation
-   units could resolve, vetoes a failure, and the row stays unresolved with the coverage reason.
+   - The question is a coverage case that only units from a zero-allocation stratum could resolve. Reading: any open
+     coverage case vetoes a failure, including one that only zero-allocation units could resolve. The row stays
+     unresolved with the coverage reason of A7 item 2, and the detail names the cell. Plan 7 never drops unallocated
+     mass, and item 1 counts the same cases, so both items use one definition. On the frozen roster no row can fail,
+     since every all-later E_max upper bound is at least 0.4011, above the floor. The reading governs the code and the
+     synthetic fixtures only.
