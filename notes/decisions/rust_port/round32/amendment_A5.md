@@ -1,8 +1,6 @@
-# Round 32 amendment A5 v2 DRAFT (25 Nov 2026): R's trial trades and Fortune Teller
+# Round 32 amendment A5 v3 FROZEN (25 Nov 2026): R's trial trades and Fortune Teller
 
-**Status.** Draft for the two-seat council (Sol + Opus), at most 3 rounds; each seat answers AGREE or gives verbatim
-replacement text. **Default:** if the seats do not both AGREE on a replacement by round 3, A3 v3 stands unchanged
-(the more conservative option), and plan 6.2's failure branch follows whatever the gate finds.
+**Status.** FROZEN 25 Nov 2026 after council round 3: Sol `(ii)` (also accepts iii), Opus `(ii)` (also accepts i) (`advisor/round32_A5_sol_r3.md`, `advisor/round32_A5_opus_r3.md`). Option (ii) is adopted: A3 v3 item 2's first paragraph is replaced by the v2 text (section "v2"), followed by the fresh-validation-set paragraph of option (ii). The binding readings are in section "Freeze" at the end.
 
 **Why now.** A3 v3 item 2 (frozen) makes a Check 2 evaluation unscorable when an R trial evaluates a board holding
 Fortune Teller, and A3 item 3 makes an unscorable evaluation keep the replay gate from passing. The clause's base rate
@@ -102,3 +100,23 @@ to the same one, it is adopted; otherwise A3 v3 stands.
 > set is reported separately, and it has no other use.
 
 - **(iii) A3 v3 stands** (the default).
+
+## Freeze (25 Nov 2026)
+
+**Adopted text.** Both seats chose (ii). A3 v3 item 2's first paragraph is replaced by the two quote blocks of
+section "v2" (Opus r1's text), followed by option (ii)'s quote block. A3 v3 item 2's second paragraph and every other
+A3 v3 item stand.
+
+**Binding readings, from the round 3 seat notes (each is the stricter of the seats' readings, fixed before any
+member is selected):**
+1. An empty fresh set leaves the prerequisite unmet: the gate is incomplete (Sol r3; Opus r3 flagged the gap).
+2. "Fresh" excludes, before hashing, every copy-deal named in the Round 32 disclosure records (`disclosure_addendum.md`,
+   A2's disclosure, A3's disclosure): copy 1 of 980052, 980254 and 980607, as well as the six replay games. Sol r3
+   reads a selected row whose comparison data was already inspected as failing the freshness condition; excluding
+   those rows from the population applies that reading without leaving a known-incomplete member in the set.
+3. The gate report gives the fresh set's population definition and size, lists every evaluation the Check 2
+   exception applied to (in the 49 and in the fresh set), names firing `1:980607:16:111` as the trigger seen before
+   A5, and states that the coordinator saw its Fortune Teller pair statistics (Opus r1-r3).
+4. The selector is tested before the freeze row on synthetic or Round 24 records only (Opus r3). It runs on Phase 1
+   records only inside the gate run.
+5. A5 is the last change before the stage 1 freeze row. Anything else the gate finds binds under A3 item 3.
