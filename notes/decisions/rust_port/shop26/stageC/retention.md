@@ -1,0 +1,94 @@
+# shop26 retention (Stage B and Stage C close-out storage step; draft 25 Nov 2026, about 23:45 SGT)
+
+Status: **plan and requests only. Nothing has been copied to an archive, compressed or removed yet.** The copies run
+when Round 32 releases the Mac (its scoring run holds it until about 06:00 SGT 26 Nov; until then this thread runs
+only `ls`, `du` and small `scp` there). Compression and removal wait for Agam's approval of the exact lists below.
+
+Stage C played only on the Mac. Stage B played on Linux; its out has a verified second copy on the Mac. The prereg
+(section 9) deferred Stage B's storage to this close-out, so both stages are here.
+
+## Committed record (git, branch shop26-stageC-build)
+
+- Recorded rows: `data/jackdaw_0.2.3/shop26c/C1/` (9 copies x 2,000 games) and `C2O/` (30 copies x 2,000 games):
+  eval_summary, eval_histogram, per_seed and the per-copy recorder folders (CSVs over 1 MB gzipped `-n -9`).
+- Stage C decisions: `stageC_prereg.md` (frozen, d2e8fd03...), `stageC/freeze_receipt.md`, `seed_slots.tsv`,
+  `c1/` (result, readout, probes, manifests, cohort and C2-O eligibility receipts, the OT teacher logs with SHA256SUMS),
+  `c2o/` (result, endpoint, manifests, shards, queue script), `closeout/` (failure facts, next-step proposal), this file.
+- Stage B: `stageB_prereg.md`, `stageB/` (lists, records, checks), `stageC/storage/stageB_out.sha256.gz` (5,292 files).
+- Lab-notebook entries 65 and 72, the results cards, the README rows.
+
+## Raw record and where each copy lives (today)
+
+| What | Original | Second copy today |
+|---|---|---|
+| C1 official evaluation outs `c1_s{1,2,3}` (results.json, manifest, 24 ckpt JSONL each), logs, exits, `c1_cohort.json`, SHA256SUMS | Mac `jobs/shop26c/out/c1/official/` (3.2 GB) | Linux `~/balatro_backup/from_mac/shop26c/c1_official/` holds the results.json and manifests plus the receipt (8 files, 1.6 GB; the ckpt JSONL repeat the same games) |
+| C1 probe outputs (official venv and the identical first run) | Mac `jobs/shop26c/out/c1/probes_official/`, `probes/` | the readouts are in git (`c1/probes/`) |
+| C2-O evaluation outs `c2o_m{1..4}` (results.json, ckpt JSONL), logs, exits, manifests, `c2o_eligibility.json`, `c2o_filelist.txt`, `c2o_SHA256SUMS` | Mac `jobs/shop26c/out/c2o/` and `out/` (11 GB, 262 files) | Linux `~/balatro_backup/from_mac/shop26c/c2o/` (262 files, sha256 checked) |
+| 39 trained copies: `shop26c{p,o,ot}_s{1,2,3}` (C1) and `shop26c2{p,o}{1..5}_s{1,2,3}` (C2-O): final.zip, milestone ckpt, manifest, joker_layer, artifacts, tb, OT's shop_teacher.jsonl; and their `.gates` folders | Mac `jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/` (1.9 GB with the three pinned shop13c parents) | Linux this worktree's `runs/` holds the 30 C2-O copies (759 files, sha256 checked) and `shop26co_s1` final.zip + manifest only. **The other 8 C1 copies, all `.gates` folders and the C1 milestone checkpoints (incl. OT's update-195 probe checkpoints) are Mac-only.** |
+| Lane logs (C1 and C2-O training, queue log, exit files) | Mac `jobs/shop26c/run/logs/` (68 MB) and `jobs/shop26c/c2o_queue.sh` | none |
+| Stage C training module build: wheels `dist_base`, `dist_c`, `golden_{base,c}.jsonl`, build/run/tests logs, STATUS | Mac `jobs/shop26c/module/` (1.9 GB in all; the rest is `venv`, `uvcache`, `target*`, `pyroot*`, rebuildable from `stageC/build/mac_build.sh`) | none |
+| Build smokes | Mac `jobs/shop26c/build/out/` | none |
+| Stage B probe-rebuild subset (`KkAO2_rest`, `KkAO2_tranche`) | Mac `jobs/shop26c/kk_out/` (275 MB), a copy of part of Stage B's out | Stage B's out (next row) |
+| Stage B out (scan, AO2, Kk and Kf tranche and rest, checks), fixtures, logs | Linux `~/personal_projects/balatro_rl/jobs/shop26/run/` (3.5 GB; out 5,292 files) | Mac `~/balatro_backup/from_linux/shop26_run_out/` (5,292 files, list `stageC/storage/stageB_out.sha256.gz`) |
+| The inadmissible first C1 evaluation (local training build of jackdaw; per deal identical to the official run, log row 01:25:38Z 25 Nov; no comparison output committed) | Mac `jobs/shop26c/out/c1/c1_s{1,2,3}` (3.3 GB) | none |
+| Partial, unread Linux C2-O shard (320 games, stopped 07:30Z 25 Nov) | Linux `~/balatro_backup/shop26c_c2o_linux/` (31 MB) | none |
+
+## Plan for the copies (no approval needed: copy, never move)
+
+1. **Mac archive** `~/personal_projects/balatro_rl/archive/shop26c/` by `cp -c` (APFS clones, no extra space until the
+   originals go), then `shasum -a 256` of every file into a list committed under `notes/decisions/disk/backup/shop26c/`:
+   `out/c1/official/`, `out/c1/probes_official/`, `out/c1/probes/`, `out/c2o/` and the three `out/c2o*` files,
+   the 39 copies and their `.gates` folders from `run/runs/...`, `run/logs/`, `c2o_queue.sh`, the module wheels,
+   golden files, logs and STATUS, `build/out/`. Not archived: `kk_out/` (Stage B's out holds it), the module's venv,
+   uvcache, target and pyroot folders (rebuildable), the shop13c parents (in `archive/jru/`), the job copies' code
+   (in git).
+2. **Linux second copy** of every Mac-only item in step 1 into `~/balatro_backup/from_mac/shop26c/` (models, gates,
+   milestone checkpoints, lane logs, module wheels and golden files, build smokes, probe outputs, the C1 ckpt JSONL),
+   explicit file list, sha256 checked against the Mac list.
+3. **Linux archive** `~/personal_projects/balatro_rl/archive/shop26/stageB/`: a copy of `jobs/shop26/run/` and
+   `jobs/shop26/smoke/`, the out checked against `stageB_out.sha256.gz` (5,292 files).
+4. **Inadmissible C1 outs:** a committed per-deal comparison against the official outs (blinds, won, steps, every
+   recorder stream), so the "identical" line rests on a file, before they go on the removal list.
+5. `scripts/disk_report.py` on both machines into the close-out row.
+
+## Compression request (needs Agam's approval: it removes the uncompressed originals after a verified read-back)
+
+`scripts/finalize_panel.py OUT` writes `results.json.gz` and `ckpt/*.jsonl.gz`, reads each back, records the original
+sha256 and size in `OUT/finalized.json`, runs the joker-reorder check, and only then removes the uncompressed files.
+
+- **F1 (Linux, can run now):** `~/balatro_backup/from_mac/shop26c/c2o/c2o/c2o_m1`, `c2o_m2`, `c2o_m3`, `c2o_m4`. Frees
+  about 10 GB on Linux; the Mac keeps the uncompressed originals until F2. The run thread asked this already and
+  recommended yes.
+- **F2 (Mac, after step 1 and 2 are verified):** the archive copies `archive/shop26c/out/c1/official/c1_s1`, `c1_s2`,
+  `c1_s3` and `archive/shop26c/out/c2o/c2o_m1`, `c2o_m2`, `c2o_m3`, `c2o_m4`.
+- Stage B's outs stay uncompressed: Stage C's probe rebuilds read them, and they are 3.5 GB.
+
+## Removal request (needs Agam's approval; each item only after its named check passes)
+
+Mac:
+
+| Path | What | Size | Removed only after |
+|---|---|---|---|
+| `jobs/shop26c/out/c1/c1_s1`, `c1_s2`, `c1_s3` | inadmissible first C1 evaluation | 3.3 GB | step 4's comparison is committed and shows every deal identical |
+| `jobs/shop26c` (everything else: `build`, `kk_out`, `module`, `out`, `run`, `c2o_queue.sh`) | Stage C job copies and raw outs | about 28 GB nominal | step 1's archive list and step 2's Linux copy verify; `run/data/jackdaw_0.2.3/shop26c/` byte-equal to the committed rows; each job copy's code head on origin |
+| `jobs/shop26/build` | Stage B-era Mac build copy (head 0314a13b; its untracked `expected_identity_mac.json` equals the committed file, sha256 1711e0a4...; `runs/` holds the three shop13c parents, which are in `archive/jru/`) | 4.0 GB | head on origin rechecked |
+
+Linux:
+
+| Path | What | Size | Removed only after |
+|---|---|---|---|
+| `~/personal_projects/balatro_rl/jobs/shop26` | Stage B job copy and out | 3.5 GB | step 3's archive copy verifies against `stageB_out.sha256.gz` |
+| `~/balatro_backup/shop26c_c2o_linux` | partial, unread C2-O shard (320 games) | 31 MB | none needed: never read, its copies were replayed on the Mac |
+| worktree `~/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123` (branch shop26-run, b3d53168f) | Stage B run worktree | 4.1 GB | clean, no ignored files besides caches (checked 25 Nov); head in origin/jackdaw-rust-upgrade |
+| worktree `~/.t3/worktrees/balatro_rl/shop26-stageC-f8e822f7e1c468e4` (branch shop26-stageC, d8af37cdc) | Stage C planning worktree | 4.1 GB | clean, no ignored files besides caches; head in origin/jackdaw-rust-upgrade |
+| worktree `~/.t3/worktrees/balatro_rl/shop26-stageC-build-f87d13dd86fccff2` (branch shop26-stageC-build, 072b924d3) | Stage C build worktree | 4.4 GB | clean; head on origin/shop26-stageC-build; ignored files are `runs/` (the three shop13c parents, in `archive/jru/`) and `native/target`, `native/third_party` (build output) |
+
+Kept: this close-out worktree `shop26c-run` (its `runs/` holds the Linux copy of the C2-O models) and `shop26c-log`
+until the Round 33 lever council merges Stage C; branches; the archives and second copies above.
+
+Before any removal: recheck each path against `notes/decisions/disk/backup/` so a last copy is never removed, then
+remove exactly the approved list and add a "Removals done" section here.
+
+Approving everything frees about 35 GB nominal on the Mac (less in practice: the job copies are APFS clones) and
+about 23 GB on Linux (12.6 GB of worktrees, 3.5 GB of Stage B job copy, about 10 GB from F1, less the 3.5 GB
+Stage B archive copy).
