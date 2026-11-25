@@ -876,7 +876,7 @@ def _stale_loaded_code() -> list[str]:
         if p.suffix != ".py":
             bad.append(f"{name} (loaded from {p.name})")
         elif spec is None:
-            if name != "__main__":
+            if m is not sys.modules.get("__main__"):   # the script itself (multiprocessing aliases it __mp_main__)
                 bad.append(f"{name} (no import spec)")
         elif getattr(loader, "round32_source_only", False):
             continue
