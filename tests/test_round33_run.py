@@ -494,6 +494,10 @@ def test_fixture_run_resumes_and_finalizes(tmp_path, monkeypatch):
     assert done["worker_s_per_game"] > 0 and done["bytes"] == W.tree_bytes(out) - (out / "done.json").stat().st_size
     data = json.loads((out / "results.json").read_text())
     assert data["seed_offset"] is None and data["round33"]["manifest_sha256"] == R.manifest_sha(out)
+    # Sol r1 finding 4, driver side: done.json binds the results bytes and states the checks it passed
+    assert done["results_sha256"] == hashlib.sha256((out / "results.json").read_bytes()).hexdigest()
+    assert (done["validity"], done["ao_check"], done["kind"], done["arm"]) == ([], "pass", "fixture", "AO1C")
+    assert json.loads((out / "done.json").read_text()) == done
     assert [x["seed"] for x in data["results"][0]["rows"]] == [989000, 989001]
     ckpt = sorted(p.name for p in (out / "ckpt").iterdir())
     assert ckpt == [f"{P1}_AO1C_part0of2.jsonl", f"{P1}_AO1C_part1of2.jsonl"]
