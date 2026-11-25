@@ -471,3 +471,134 @@ All Round 32 suites ran in one go after the code commit `8a5a9e14b`, from 20:21 
   tests. Of these, the two P8 tests and `test_a5_verdict_...` were deselected without need (see "Open for the
   coordinator"). The firewall breach in the first baseline is also there.
 - **Data read.** Synthetic data only. No Phase 2 run folder was opened.
+
+## A9 fix
+
+Brief: `p2_stage2b_a9_fix_brief.md`, with its five binding coordinator rulings and added items 6-8. Amendment: A9 v3
+FROZEN (`amendment_A9.md`) and its two freeze clarifications. Commits: `8fe3a1d6d` (L9 red test), `f64cc97cb` (L9
+check), `1d87a3ef8` (A9). No stage 2a script, stage 1 file, allocator, Phase 1 file or `round32_p2_campaign.py` was
+edited. No existing assertion was edited. **Two older guards are red, and that needs a coordinator ruling (below).**
+
+### Change
+
+- **A9, `scripts/round32_p2_estimate.py`.**
+  - The validation loop records which cells are pilot coverage cells. That is every A7 item 2 coverage case, plus
+    any unvalidated cell that meets three conditions: possible pooled support and the pooled AUC upper bound meet the
+    gates, and the allocated own frame holds both labels. When allocated support at the frozen allocation turns the
+    own-rule AUC check on, the own AUC upper bound must also reach 0.70.
+  - When E is usable, the plausibility answer is yes and there is at least one pilot coverage cell, `_a9_failures`
+    runs A9's three checks: lower endpoint, upper endpoint, and direction at every conversion. Direct eligibility
+    holds only when none fails.
+  - With no pilot coverage cells, the A7 item 12 / A8 item 3 test is unchanged.
+  - When a check fails, `exposure["note"]` names each failing check, with its numbers, and the pilot coverage cells.
+  - E, E_B, W, the outside ceiling, the plausibility answer, status, reason, `coverage_case` and the coverage masses
+    are unchanged. No output key was added (ruling 4).
+- **Rule table.** No change needed. `round32_p2_table.py` already prints `exposure["note"]` after "direct pilot
+  eligible". A render of the refused probe row printed: "... direct pilot eligible no. ... A9: not eligible for a
+  direct pilot over pilot coverage cells A8-Small: lower endpoint 0.335, 0.335 less the W bound, floor 0.363029"
+  (`jobs/round32_p2_stage2b_a9_fix/scratch/table.py`).
+- **L9 duplicate row, `scripts/round32_p2_load.py`.**
+  - The red test came first (`tests/test_round32_p2_stage2b_a9_extra.py`, 4 red and 2 guards, committed alone). It
+    appends a second row carrying the receipt's launch id to the archived prefix, restamps the snapshot, and raises
+    the rows, the charged seconds and the hard cap. It does this for the `full` and `receipt_shortfall` fixtures, with
+    two kinds of row: an exact copy of the charge row, and a run-mode copy. The guard appends a row with another
+    launch id and must load.
+  - `check_ledger_prefix` now runs `dispatch.charge_failure(receipt, rows)` over the prefix rows and requires
+    `(None, charge.index)`.
+
+### New judgment calls
+
+48. **Pilot coverage cells** are computed beside `coverage_case`, never in place of it, so A7 item 2's coverage
+    reasons and masses do not move. "Allocated own frame contains both labels" means `rule_allocated` at least 1 for
+    each label (tests report, reading 6). A refused or unfinished unit counts as allocated. Activation by allocated
+    support is the existing `own_active` (at least 10 allocated of each label), per freeze clarification 2. A pilot
+    cell with N 0 is still named. Its contribution and its E_max are both 0.
+49. **Outside credit.** The credit is the published `outside` (already clamped at zero) less the sum of E_max over
+    every pilot coverage cell. A cell's E_max is 100/3000 x main conversion x weighted N. A negative credit is kept. It
+    is not published (ruling 4).
+    - Why the untested half cannot change eligibility (tests report, reading 4): a yes answer needs E's upper bound
+      below the floor and a published ceiling above zero. The lower endpoint is then at most E's upper bound plus the
+      credit, so a credit at or below zero fails the lower check whether or not it is clamped again.
+50. **Signs at exactly zero** follow A7 item 4 as frozen (ruling 5; the code comment at the check says so). The
+    existing `signs` gives the allowed sign set, zero included.
+    - A range is fixed when its set holds one sign. Two fixed, equal sets match, so two ranges at exactly zero match.
+    - A bank at exactly zero never matches a positive bank.
+    - The tests' `_reference` reads zero as not fixed. No world reaches that case.
+51. **A9 replaces A8 item 3's lower test; it is not added to it.** Whenever there is a pilot coverage cell, direct
+    eligibility is "no A9 check fails". This loses nothing: the pilot cells include every coverage case, and the
+    credit subtracts non-negative E_max. So A9's lower endpoint is never above A8 item 3's, and the A8 test is implied.
+    The A9 checks run only when E is usable and the plausibility answer is yes. In every other row, eligibility was
+    already False and the note is unchanged.
+52. **No subset enumeration.** A9's own formulas, the sums of min(0, lower) and max(0, upper), already give the worst
+    subset:
+    - the lowest lower endpoint and the highest upper endpoint for those two checks;
+    - for direction, the lowest lower end and the highest upper end of any subset's range.
+    The credit and W are the same for every subset.
+53. **Direction at every conversion** (ruling 2). At main, undiscounted and heavier, each bank's validated range is
+    recomputed from the cells: the validated cells with N > 0, as `e_of` uses. The pilot contributions use that
+    conversion.
+54. **Note wording** (ruling 3; nothing pinned): "A9: not eligible for a direct pilot over pilot coverage cells
+    <cells>: " and then each failing check, separated by "; ":
+    - "lower endpoint x, y less the W bound, floor f";
+    - "upper endpoint x not strictly below the floor";
+    - "direction not one matching fixed sign in both banks at the <conversions> conversion".
+    No other wording uses the tokens "lower", "upper" or "direction". When every A9 check passes, the note keeps its
+    earlier value, which is empty for a yes answer.
+55. **L9 uses the full `charge_failure`, not a uniqueness check alone.** It also checks the charge row's mode,
+    status, host, wall seconds and the two digests against the receipt, as the frozen `verify_dlog` does on the real
+    ledger. The fixtures' charge rows (`charge_of`) carry those fields, and the load, r1, r1 extra and r2 suites pass
+    (86 passed with the new file).
+
+### Open for the coordinator: two A8-era guards contradict A9
+
+Both are guards written under A8 item 3's arithmetic. A9 amends that arithmetic, so both now give False where they
+assert True. I edited neither (brief rule).
+
+| Test | Member | A8 item 3 | A9 v3 |
+|---|---|---|---|
+| `test_round32_p2_stage2b_a8.py::test_direct_pilot_eligibility_uses_the_coverage_case_worst_case` | "guard large ceiling": Small refused, all-later E_max 0.6 | 9/40 + 0.2 = 0.425, eligible | credit 0.2 - 0.1 (Small's E_max) = 0.1; lower 9/40 + 0.1 = 0.325 < floor |
+| `test_round32_p2_stage2b_r1_extra.py::test_direct_pilot_winner_risk_uses_the_coverage_case_endpoint` | the W = 0 guard, all-later E_max 0.55 | 9/40 + 0.15 = 0.375, eligible | credit 0.05; lower 0.275 < floor |
+
+- **Full coverage.** In the A8 guard world at 0.6, full coverage is not eligible: plausibility is False and the
+  outside ceiling is 0.1. One refused Small clear then made it eligible under A8 item 3. That is the refusal route A9
+  was frozen to block.
+- **The r1 extra member with W = 1/30 still passes, but for a different reason.** Under A9 it fails the lower
+  endpoint before W is subtracted (0.275), so it no longer isolates winner risk.
+- **Option (my recommendation):** a setup-only change that raises each world's all-later E_max by Small's E_max of
+  0.1. Checked in scratch (`jobs/round32_p2_stage2b_a9_fix/scratch/guards.py`), not applied:
+  - A8 guard at 0.7: eligible.
+  - r1 extra at 0.65: W = 0 gives eligible at 0.375. W = 1/30 gives not eligible on the W bound alone, at 0.375
+    before W and 0.3417 after it, so the member isolates winner risk again.
+  - The assertion texts and docstrings quote 0.425 and 0.375, so the change needs a ruling either way.
+- **Other `direct_pilot_eligible is True` assertions.** The only other one is `test_round32_p2_stage2b.py:1137`, and
+  it passes.
+
+### Final counts
+
+One run of every Round 32 suite, after the A9 commit `1d87a3ef8`, from 20:58 to 21:20 SGT (12:58 to 13:20 UTC). The
+head stayed at `1d87a3ef8` throughout. Linux, `taskset -c 0-3`; `--basetemp` and `TMPDIR` under
+`jobs/round32_p2_stage2b_a9_fix/`. Command: `jobs/round32_p2_stage2b_a9_fix/final.sh`. Log:
+`jobs/round32_p2_stage2b_a9_fix/final.log`.
+
+| Suite | Result |
+|---|---|
+| `tests/test_round32_p2_stage2b_a9.py` | 57 passed (14 red before) |
+| `tests/test_round32_p2_stage2b_a9_extra.py` | 6 passed (4 red before the L9 check) |
+| Every `tests/test_round32*.py` except `test_round32.py` and `test_round32_real.py`, with the r2 report's nine stage 1 saved-smoke tests deselected | 713 passed, 6 skipped, 9 deselected, 3 failed, 1322 s |
+
+The three failures:
+- `test_round32_dispatch.py::test_charge_imports_an_earlier_ledger_once`: **environment-only**. It is the known `~/...`
+  path-form failure, recorded in the build counts, r1 and r2. This change touches none of its files.
+- The two A8-era guards above, which A9 supersedes.
+
+G6 passed, because no commit landed during the run.
+
+**Firewall.** These were not run:
+- `tests/test_round32.py` and `tests/test_round32_real.py`;
+- the nine stage 1 tests the r2 report lists, which reach `runs/round32_phase1/saved_smokes` through `_fixtures`,
+  `_need_fixtures` or `_fixture`.
+
+**Data read.** Synthetic data only. Nothing under `runs/round32_phase1/` or `runs/round32_phase2/` was opened.
+
+**Leftovers** (git-ignored): `jobs/round32_p2_stage2b_a9_fix/` holds the logs, the pytest temp folders and the two
+scratch scripts.
