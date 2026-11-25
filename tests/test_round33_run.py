@@ -840,12 +840,25 @@ def exit_code(out: Path) -> str:
     return W.exit_path(out).read_text().strip()
 
 
+def started_child(out: Path) -> int:
+    """The child pid of the running segment's `start` row, once the watchdog has logged it (never 0: a signal to
+    process group 0 would hit the test itself)."""
+    for _ in range(500):
+        rows = ledger(out) if (out / W.LEDGER).exists() else []
+        if rows and rows[-1]["event"] != "spawn" and any(r["event"] == "start" for r in rows):
+            child = int([r for r in rows if r["event"] == "start"][-1]["child"])
+            assert child > 0
+            return child
+        time.sleep(0.01)
+    raise AssertionError("the watchdog never logged its start row")
+
+
 def test_watchdog_passes_a_finished_child_and_its_exit_code(tmp_path):
     out = tmp_path / "out"
     proc = watchdog(out, "import time, sys; time.sleep(0.6); sys.exit(5)")
     assert proc.returncode == 5 and exit_code(out) == "5" and not (out / W.CAPPED).exists()
     rows = ledger(out)
-    assert rows[0]["event"] == "start" and rows[-1]["event"] == "exit" and len(rows) >= 5
+    assert [r["event"] for r in rows[:2]] == ["spawn", "start"] and rows[-1]["event"] == "exit" and len(rows) >= 6
     assert 0.5 < float(rows[-1]["active"]) < 1.5
     assert sum(float(r["counted"]) for r in rows) == pytest.approx(float(rows[-1]["active"]), abs=0.01)
 
@@ -935,7 +948,7 @@ def test_watchdog_counts_a_pause_made_by_hand(tmp_path):
     out = tmp_path / "out"
     proc = watchdog(out, "import time; [time.sleep(0.05) for _ in range(30)]", wait=False)
     time.sleep(0.5)
-    child = int(ledger(out)[0]["child"])
+    child = started_child(out)
     os.kill(proc.pid, signal.SIGSTOP)
     os.killpg(child, signal.SIGSTOP)
     time.sleep(1.5)
@@ -954,7 +967,7 @@ def test_watchdog_under_nohup_ignores_a_hangup(tmp_path):
     proc = subprocess.Popen(cmd, preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN))
     time.sleep(0.4)
     os.kill(proc.pid, signal.SIGHUP)
-    os.killpg(int(ledger(out)[0]["child"]), signal.SIGHUP)
+    os.killpg(started_child(out), signal.SIGHUP)
     assert proc.wait(timeout=30) == 0 and exit_code(out) == "0"
 
 
@@ -1092,10 +1105,7 @@ def test_active_gap_probe(tmp_path):
     0.1 s). The delay is active time (monotonic deltas, no gap rule): the run is capped, never a success."""
     out = tmp_path / "out"
     proc = watchdog(out, "import time; time.sleep(0.8)", time_cap="0.5", wait=False)
-    for _ in range(200):                                                 # the child has started
-        if (out / W.LEDGER).exists():
-            break
-        time.sleep(0.01)
+    started_child(out)                                                   # the child has started
     os.kill(proc.pid, signal.SIGSTOP)
     time.sleep(1.0)
     os.kill(proc.pid, signal.SIGCONT)
