@@ -393,8 +393,8 @@ def test_linux_needs_the_mac_report_and_converts_the_cap(pins, tmp_path):
         evidence(tmp_path / "o2", "b1", 7, lin, small)
     mac = i0_report(tmp_path / "mac15.json", "mac", 15, price=7.8, bpg=200000)
     doc = evidence(tmp_path / "o3", "b1", 7, lin, mac)
-    # Linux cap = Mac cap x (Mac games/s / Linux games/s) = 9000 x (15 / 7.8) / (7 / 15.0) = 37087.9, rounded up
-    assert doc["caps"] == {"time_seconds": 37088, "disk_bytes": 200000 * 15000 * 5 // 4}
+    # Linux cap = Mac cap x (Mac games/s / Linux games/s) = 9000 x (15 / 7.8) / (7 / 15.0) = 37087.9, floored
+    assert doc["caps"] == {"time_seconds": 37087, "disk_bytes": 200000 * 15000 * 5 // 4}
     assert doc["i0_mac_report_sha256"] == hashlib.sha256(mac.read_bytes()).hexdigest()
     big = i0_report(tmp_path / "linuxbig.json", "linux", 7, price=15.0, bpg=260000)   # 260000 > 1.25 x 200000
     with pytest.raises(SystemExit, match="disk cap"):
@@ -415,16 +415,25 @@ def test_untimed_finish_probe(pins, on_mac, tmp_path):
         evidence(tmp_path / "o4", "b1", 13, i0_report(tmp_path / "m4.json", "mac", 13, price=7.2, finish=1.2))
 
 
-def test_floored_linux_fit_probe(pins, tmp_path):
-    """Sol r2 finding 7 (FLOORED_LINUX_FIT): Mac 12 workers at 7.2 worker-s (5/3 games/s, exactly b1's 15,000 games in
-    9000 s); Linux 7 workers at 6.0 worker-s needs 15,000 x 6 / 7 = 12,857.14 s. The Linux cap is rounded up (12,858;
-    floored, 7 workers would get 89,999 of the 90,000 worker-s) and the Linux fit, final write included, is checked
-    under it."""
-    mac = i0_report(tmp_path / "mac.json", "mac", 12, price=7.2)
-    doc = evidence(tmp_path / "o1", "b1", 7, i0_report(tmp_path / "l1.json", "linux", 7, price=6.0), mac)
-    assert doc["caps"]["time_seconds"] == 12858 and doc["caps"]["time_seconds"] * 7 >= 15000 * 6
-    with pytest.raises(SystemExit, match="does not fit"):                 # + 15,000 x 0.01 / 24 = 6.25 s > 12,858
-        evidence(tmp_path / "o2", "b1", 7, i0_report(tmp_path / "l2.json", "linux", 7, price=6.0, finish=0.01), mac)
+def test_linux_exact_cap_probe(pins, tmp_path):
+    """Sol r3 finding 4 (LINUX_EXACT_CAP), A1 "Linux eligibility": b1 at Mac W=12, 7.2 worker-s fills 9000 s exactly, so
+    the Mac's own final write (0.01 s per 24 games: +6.25 s) breaks the Mac fit and Linux never runs it. With no Mac
+    final write, the Linux cap is floor(9000 x (12 / 7.2) / (7 / 6.0)) = floor(12,857.14) = 12,857 s, and Linux W=7 at
+    6.0 worker-s needs 12,857.14 s: refused, never rounded up to fit."""
+    lin = i0_report(tmp_path / "l1.json", "linux", 7, price=6.0)
+    with pytest.raises(SystemExit, match="does not fit"):
+        evidence(tmp_path / "o1", "b1", 7, lin, i0_report(tmp_path / "m1.json", "mac", 12, price=7.2, finish=0.01))
+    with pytest.raises(SystemExit, match="does not fit"):
+        evidence(tmp_path / "o2", "b1", 7, lin, i0_report(tmp_path / "m2.json", "mac", 12, price=7.2))
+    doc = evidence(tmp_path / "o3", "b1", 7, i0_report(tmp_path / "l3.json", "linux", 7, price=5.9),
+                   i0_report(tmp_path / "m3.json", "mac", 12, price=7.2))
+    assert doc["caps"]["time_seconds"] == 90000 * 59 // 7 // 59 == 12857               # floored, Linux fit 12,642.9 s
+
+
+def test_more_workers_than_games_probe(pins):
+    """Sol r3 finding 4: W workers cannot all be priced or play on fewer than W games; W > games is refused."""
+    refused(R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000]}, chunk_games=1), "games")
+    R.check_manifest(R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000, 989001]}, chunk_games=1))
 
 
 def test_chunk_concurrency_probe(pins):
@@ -436,7 +445,7 @@ def test_chunk_concurrency_probe(pins):
         refused(R.build_manifest("I0", "RAO1C", 15, 900, 10**8, lists, chunk_games=cg), "chunk")
     R.check_manifest(R.build_manifest("I0", "RAO1C", 15, 900, 10**8, lists, chunk_games=1))
     refused(R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000, 989001]}), "chunk")
-    R.check_manifest(R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000]}))     # 1 game: 1 chunk
+    R.check_manifest(R.build_manifest("fixture", "AO1C", 1, 600, 10**8, {P1: [989000]}))     # 1 game: 1 chunk
 
 
 def test_pinned_a_fallback_probe(pins, tmp_path):
