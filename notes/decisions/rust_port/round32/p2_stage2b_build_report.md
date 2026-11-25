@@ -420,11 +420,26 @@ No other existing test broke.
 - **Firewall breach in my first baseline run.** My first baseline ran `tests/test_round32*.py` without the r1
   exclusions, and `tests/test_round32.py` ran. Its saved-smoke tests read
   `~/personal_projects/balatro_rl/runs/round32_phase1/saved_smokes/` (read-only, the git-ignored smoke captures, not
-  Phase 1 results). I stopped the run at about 35%, before `tests/test_round32_real.py`. Nothing was written there.
-  The final run below leaves out every test that reads that folder.
+  Phase 1 results). The log shows 252 tests run when I stopped it. The collection order puts that inside
+  `tests/test_round32_p2_campaign.py` (`test_round32.py` 118, dispatch 100, alloc 28, then campaign), so it never
+  reached stage 1 or `tests/test_round32_real.py`. Nothing was written there. The final run below leaves out every
+  test that reads that folder.
 - **Stage 1 tests that read saved smokes.** The r1 report deselected only P6 from `tests/test_round32_p2_stage1.py`.
-  P7 and some A5, P8 and P10 tests also read the saved smokes under `runs/round32_phase1/` through `SMOKE_FIXTURES`
-  (`Path.home()`), so the r1 run likely read them too. The final run below deselects all nine.
+  These tests also read the saved smokes under `runs/round32_phase1/` through `SMOKE_FIXTURES` (`Path.home()`),
+  so the r1 run likely read them too: the three P7 tests, P10 and `test_a5_scoring_path_cannot_enter_check2_mode`.
+  They reach the folder through `_fixtures`, `_need_fixtures` or `_fixture`. I listed every caller of those three
+  helpers, and no stage 1 r1-r3 file calls them. The final run deselected nine tests: those five, P6, and three more
+  that a first text scan caught by mistake. The two P8 tests and `test_a5_verdict_reports_the_exception_and_the_fresh_set`
+  use the synthetic `_fresh_fixture` and could run.
+- **L9 replays only part of the frozen snapshot check.** `verify_dlog` also runs `charge_failure` over the ledger
+  rows, so exactly one row may carry the receipt's launch id. `check_ledger_prefix` compares only the row at
+  `charge.index`. A probe on the r2 `full` fixture
+  (`jobs/round32_p2_stage2b_r2_fix/probe/test_dup_launch.py`) appended a second copy of the charge row to the
+  prefix, restamped the snapshot, and raised rows, charged seconds and the hard cap to match. It loads. The fix is one
+  check in `check_ledger_prefix`: `dispatch.charge_failure(receipt, rows) == (None, charge.index)`. It is outside
+  this brief's tests, so it is not made here.
+- **Leftovers.** `jobs/round32_p2_stage2b_r2_fix/` (git-ignored) keeps the logs, the pytest temp folders, the probe
+  and `load_backup.py`, a copy of the edited `test_round32_p2_load.py` made while I checked call 40. Left in place.
 
 ### Final counts
 
@@ -444,13 +459,15 @@ All Round 32 suites ran in one go after the code commit `8a5a9e14b`, from 20:21 
     and in r1. This change touches none of its files.
   - `tests/test_round32_p2_stage1_r1.py::test_G6_one_execution_per_freeze_across_processes` failed because other
     threads committed during the run (the A9 tests, `c6b1316c1` to `07070faca`, 20:25 to 20:40 SGT), so the gate
-    refused on a moved head. Rerun alone at `07070faca`, it passed. Those commits add only
+    likely refused on a moved head; the worktree is shared, so that is the likely cause, not a shown one. Rerun
+    alone at `07070faca`, it passed. Those commits add only
     `tests/test_round32_p2_stage2b_a9.py` under `scripts/` and `tests/`. That file did not exist when the run
     started, so it was not collected; it is the A9 tests child's red suite.
 - **Left out by the firewall.** These were not run: `tests/test_round32_real.py` and `tests/test_round32.py`
-  (`runs/round32_phase1/`), and nine tests of `tests/test_round32_p2_stage1.py` that read
+  (`runs/round32_phase1/`), and nine tests of `tests/test_round32_p2_stage1.py` that a text scan linked to
   `runs/round32_phase1/saved_smokes`: `test_a5_scoring_path_cannot_enter_check2_mode`,
   `test_a5_verdict_reports_the_exception_and_the_fresh_set`, `test_p10_smoke_visit_16_is_refused_without_exact_history`,
   `test_p6_rebuild_is_independent_of_deal_copy_paths_and_token`, the three `test_p7_*` tests and the two `test_p8_*`
-  tests. The firewall breach in the first baseline is under "Open for the coordinator".
+  tests. Of these, the two P8 tests and `test_a5_verdict_...` were deselected without need (see "Open for the
+  coordinator"). The firewall breach in the first baseline is also there.
 - **Data read.** Synthetic data only. No Phase 2 run folder was opened.
