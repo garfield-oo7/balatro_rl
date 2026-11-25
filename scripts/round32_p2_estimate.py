@@ -1176,8 +1176,14 @@ def _pilot(r, units, D, out, phase1) -> dict:
         if w.get("mode") == "run" and w.get("status") == "ok" and w.get("unit") in names:
             s = w.get("active_seconds")
             # Sol 2b r2 E7: a boolean is not a measurement (bool is an int subclass).
-            if isinstance(s, (int, float)) and not isinstance(s, bool) and math.isfinite(s) and s > 0:
-                secs[w["unit"]] = float(s)
+            if isinstance(s, (int, float)) and not isinstance(s, bool):
+                # Sol 2b r3: an integer too large for a float (10**400) is not a usable timing either.
+                try:
+                    s = float(s)
+                except OverflowError:
+                    continue
+                if math.isfinite(s) and s > 0:
+                    secs[w["unit"]] = s
     if not secs:
         return {**base, "subtotal": None, "why": "no successful run-mode timing for this rule"}
     mean = sum(secs[k] for k in sorted(secs)) / len(secs)

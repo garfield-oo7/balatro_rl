@@ -300,7 +300,8 @@ def check_ledger_prefix(dlog: dict, prefix) -> None:
     if ch is None:
         return
     if not isinstance(ch, dict) or not _int(ch.get("index")) or not 0 <= ch["index"] < len(rows) or \
-            rows[ch["index"]] != ch.get("row"):
+            rc.canon(rows[ch["index"]]) != rc.canon(ch.get("row")):
+        # Sol r3 L9: compare as canonical JSON, so a type change Python equality hides (true or 1.0 for 1) is refused.
         _fail("the D log's charge row is not the archived ledger prefix's row at its index")
     # A9 fix brief item 6 (r2 fix report, decision 2): replay the frozen `verify_dlog`'s `charge_failure` over the
     # prefix rows, so exactly one row carries the receipt's launch id, and it is the row at the charge's index.
