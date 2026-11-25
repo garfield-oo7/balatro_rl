@@ -224,11 +224,16 @@ def _frozen_order(games: list[tuple], weight: str = "2") -> list[dict]:
     return dispatch.work_units(alloc.allocate(alloc.frames(_phase1(games), _sample(games, weight))))
 
 
+_CTX: dict = {}       # stage 2a r2 ruling 1: the latest manifest, the test's host ledger and its genuine receipts
+
+
 def _write_units(tmp: Path, games, docs_of, *, check=None, name="units.json", weight="2"):
     write_units = _writer("round32_p2_units", "write_units")
     out = tmp / name
     rows = write_units(_phase1(games), out, sample_rows=_sample(games, weight), docs_of=docs_of, gate="pass",
                        check=check or (lambda a: []))
+    _CTX.clear()
+    _CTX.update(tmp=tmp, rows=rows, ledger=tmp / "dlog.json.ledger.jsonl", receipts={})
     return rows, out
 
 
@@ -237,16 +242,30 @@ def _sha(v) -> str:
 
 
 def _receipt(names: list[str], *, wall: float = 20.0, workers: int = 1, **over) -> dict:
-    per = {u: wall / max(1, len(names)) for u in names}
-    r = {"complete": True, "D": 32, "banks": ["A", "B"], "workers": workers, "host": socket.gethostname(),
-         "units": list(names), "active_seconds": per, "sum_active_seconds": sum(per.values()), "wall_seconds": wall,
-         "implementation": dispatch.implementation()}
+    """Stage 2a r2 ruling 1: the genuine receipt of an exact-wall timing launch (`cases._exact_timing`) of the latest
+    manifest on the test's host ledger, one launch per wall and worker count; `names` and `over` replace its timed
+    units and fields where they differ (a receipt the writer must refuse)."""
+    key = (wall, workers)
+    if key not in _CTX["receipts"]:
+        _CTX["receipts"][key] = cases._exact_timing(_CTX["rows"], _CTX["ledger"],
+                                                    _CTX["tmp"] / f"TIMING-{len(_CTX['receipts'])}", wall=wall,
+                                                    workers=workers)
+    r = copy.deepcopy(_CTX["receipts"][key])
+    if list(names) != r["units"]:
+        per = {u: wall / max(1, len(names)) for u in names}
+        r.update(units=list(names), active_seconds=per, sum_active_seconds=sum(per.values()))
     r.update(over)
     return r
 
 
 def _ledger(path: Path, rows: list[dict]) -> Path:
     path.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+    return path
+
+
+def _append_ledger(path: Path, rows: list[dict]) -> Path:
+    with open(path, "a") as f:
+        f.write("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
     return path
 
 
@@ -455,7 +474,7 @@ def _timing_case(tmp: Path):
 def _dlog_call(tmp: Path, receipt, rows, frames, *, ledger_rows=(), cap=1e6, workers=1, units_of=None,
                name="dlog.json", allocation=None):
     write_dlog = _writer("round32_p2_dlog", "write_dlog")
-    ledger = _ledger(tmp / f"{name}.ledger.jsonl", list(ledger_rows))
+    ledger = _append_ledger(_CTX["ledger"], list(ledger_rows))      # r2 ruling 1: the one host ledger of the receipt
     return write_dlog(receipt, ledger, allocation or alloc.allocate(frames), frames=frames, units=rows,
                       units_of=units_of or (lambda a: pytest.fail("units_of called without a shrink")),
                       cap_seconds=cap, workers=workers, out=tmp / name, units_out=tmp / f"{name}.units.json")
@@ -530,12 +549,12 @@ def test_dlog_logs_caps_forecast_order_quotas_and_zero_strata(tmp_path):
     adoc = {"log": a.log, "weights": a.weights}
     ledger = tmp_path / "dlog.json.ledger.jsonl"
     want = {"D": 256, "loss_cap": 600, "clear_cap": 600, "work_units": 25, "shortfall": False, "workers": 1,
-            "host": socket.gethostname(), "remaining_cap_seconds": 994.0, "cap_seconds": 1000.0,
+            "host": socket.gethostname(), "remaining_cap_seconds": 974.0, "cap_seconds": 1000.0,
             "receipt": receipt, "receipt_sha256": _sha(receipt), "allocation_sha256": _sha(adoc),
             "timing_units_sha256": _sha(rows), "units_sha256": _sha(rows), "order": [r["unit"] for r in rows],
             "zero_strata": [s for s in a.log["strata"] if s["n"] == 0],
-            "ledger": {"path": str(ledger.resolve()), "rows": 3, "bytes": len(ledger.read_bytes()),
-                       "sha256": hashlib.sha256(ledger.read_bytes()).hexdigest(), "charged_seconds": 6.0},
+            "ledger": {"path": str(ledger.resolve()), "rows": 4, "bytes": len(ledger.read_bytes()),
+                       "sha256": hashlib.sha256(ledger.read_bytes()).hexdigest(), "charged_seconds": 26.0},
             "implementation": dispatch.implementation()}
     bad = [f"{k}: {dl.get(k)!r}, want {v!r}" for k, v in want.items()
            if json.loads(json.dumps(dl.get(k))) != json.loads(json.dumps(v))]
@@ -575,7 +594,7 @@ def test_dlog_shrink_prepares_new_anchors_and_keeps_refusals(tmp_path):
     def units_of(allocation):
         seen.append(allocation)
         return dispatch.build_units(allocation, docs_of, lambda r, cc, dd: first[(cc, dd)], "pass")
-    dl = _dlog_call(tmp_path, receipt, rows, frames, cap=10.0, units_of=units_of)
+    dl = _dlog_call(tmp_path, receipt, rows, frames, cap=30.0, units_of=units_of)   # r2: 20 s charged, 10 s left
     scoring = json.loads((tmp_path / "dlog.json.units.json").read_text()) \
         if (tmp_path / "dlog.json.units.json").exists() else []
     bad = []

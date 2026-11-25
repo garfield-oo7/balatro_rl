@@ -251,6 +251,7 @@ def _trade_docs():
     n = len(f["evals"])
     last = f["evals"][-1]
     last.update(next="trade", outcome="swap")
+    docs["records"]["decisions"][last["decision_row"]]["scripted_exclusions"].update(next="trade", outcome="swap")
     last.setdefault("eval", {}).update(outcome="swap", sell_sid=sell, buy_sid=buy)
     f.update(stop="swap", swap_k=n - 1)
     base = dict(f["helpers"][0])
@@ -307,9 +308,7 @@ def test_no_unit_file_after_an_isolation_failure_or_a_forecast_stop(tmp_path):
                                        ("forecast stop", ["sleep", "30"], 0.4, "capped")):
         sub = tmp_path / name.replace(" ", "_")
         sub.mkdir()
-        units, args, out, dl = r1._bound_setup(sub)
-        dl = dict(dl, forecast_seconds=forecast)
-        Path(args.d_log).write_text(json.dumps(dl))
+        units, args, out, dl = r1._bound_setup(sub, forecast=forecast)            # r2 ruling 1: a genuine D log
         t0 = time.monotonic()
         with patch.object(dispatch, "worker_argv", lambda roots, argv=argv: argv):
             dispatch._run(args, dispatch._ordered(units), out, [], 0, 0)

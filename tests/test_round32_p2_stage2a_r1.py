@@ -212,18 +212,26 @@ def _args(out: Path, dlog: Path, ledger: Path, units_file: Path | None = None, *
                            disk_cap_bytes=disk_cap)
 
 
-def _bound_setup(tmp: Path, *, token: str = TOKEN):
-    """(units, args, out, dlog doc) for one ok K2 unit under a bound D log at D = 32."""
+def _bound_setup(tmp: Path, *, token: str = TOKEN, forecast: float | None = None):
+    """(units, args, out, dlog doc) for one ok K2 unit under a genuine D log at D = 32 (stage 2a r2 ruling 1): an
+    exact-wall timing launch on the run's own ledger (`cases._exact_timing`), then `round32_p2_dlog.write_dlog`. The
+    timing charges 7.5 s of a 20 s hard cap (forecast 7.5 s, 12.5 s remaining), or `forecast` s of a 3 x `forecast`
+    hard cap (2 x `forecast` remaining, so 1.5 x the forecast binds first)."""
+    import round32_p2_dlog as dlog_mod
     tmp.mkdir(parents=True, exist_ok=True)
-    allocation = _one_unit_allocation()
+    frames = {"K2": alloc.RuleFrames([alloc.Unit("K2", 1, 2, "A8-Boss", "loss", 1.0)], [], [])}
+    allocation = alloc.allocate(frames)
     units = _unit_rows(allocation, token)
     ledger = tmp / "ledger.jsonl"
-    dlog = _bound_dlog(units, allocation, _receipt([units[0]["unit"]]), ledger)
+    wall, remaining = (7.5, 12.5) if forecast is None else (float(forecast), 2.0 * float(forecast))
+    receipt = cases._exact_timing(units, ledger, tmp / "TIMING", wall=wall)
     dpath = tmp / "dlog.json"
-    dpath.write_text(json.dumps(dlog))
+    dlog = dlog_mod.write_dlog(receipt, ledger, allocation, frames=frames, units=units, units_of=None,
+                               cap_seconds=wall + remaining, workers=1, out=dpath, units_out=tmp / "scoring.json")
+    assert dlog.get("D") == 32, f"test construction: the genuine D log chose D {dlog.get('D')}"
     out = tmp / "OUT"
     (out / "units").mkdir(parents=True, exist_ok=True)
-    return units, _args(out, dpath, ledger), out, dlog
+    return units, _args(out, dpath, ledger, cap=wall + remaining), out, dlog
 
 
 def _on_done_of(args, kwargs):
@@ -465,6 +473,8 @@ def _entered(ante: int, slot: str, key: str) -> dict:
 def _evaluated(entered: dict) -> dict:
     out = copy.deepcopy(entered)
     out["phase"] = "round_eval"
+    if entered["game"]["blind_on_deck"] == "Boss":     # stage 2a r2 (Sol r2 call 7): the pinned engine reads ante + 1
+        out["round_resets"]["ante"] += 1
     out["game"]["chips"] = 100
     return out
 
@@ -794,7 +804,7 @@ def test_d3_descriptor_leak(tmp_path):
     its public part and descriptor."""
     cases._need_dev()
     public, visit = cases._instant_anchor()
-    base = cases._desc(visit, token="opaque", cells=["A8-Boss"])
+    base = cases._desc(visit, token="opaque", cells=["A8-Boss"], rr78=cases.STOP)   # r2 A5: an in-scope exit's RR78
 
     def nested(u):
         u["descriptor"]["first_action"]["archive_path"] = "synthetic-source"

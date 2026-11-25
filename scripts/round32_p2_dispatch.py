@@ -14,12 +14,15 @@ Data shapes:
   "detail", "public", "descriptor"}], one per work unit after `prepare` (`build_units`); "detail" keeps a refusal's
   message (the map's, or the join's) on the dispatcher side (A6 item 12). Written by `round32_p2_units.write_units`.
 - RECEIPT (`timing_receipt.json`): {"complete", "D": 32, "banks": ["A", "B"], "workers", "host", "units",
-  "active_seconds": {unit: s}, "sum_active_seconds", "wall_seconds", "implementation"}.
+  "active_seconds": {unit: s}, "sum_active_seconds", "wall_seconds", "implementation", "units_sha256" (the full
+  manifest timed), "runtime", "charge": {"ledger": resolved path, "launch": id}} (Sol r2 D4, ruling 6).
 - D LOG (`choose_D`'s keys {"D", "loss_cap", "clear_cap", "work_units", "forecast_seconds", "shortfall", "workers",
   "host", "remaining_cap_seconds"}, bound by `round32_p2_dlog` to the receipt, the allocation, the units and the ledger:
   the DLOG spec of `tests/test_round32_p2_writers.py`). `_run` scores only under a D log that `verify_dlog` accepts.
-- LEDGER.jsonl (one per host, shared by every launch): {"mode", "host", "wall_seconds", "status"} per launch that
-  spawned a worker, charged from the first spawn to the last worker's end (A6 item 17).
+- LEDGER.jsonl (one per host, shared by every launch): {"mode", "host", "wall_seconds", "status", "launch", "out",
+  "todo_sha256", "active_sha256"[, "fatal"]} per launch that spawned a worker, charged from the first spawn to the last
+  worker's end less the battery pauses inside it (A6 item 17). "out" lists the host's outputs for the cumulative disk
+  cap; "fatal" records an isolation failure, which bars every later launch on that ledger (A6 item 20, ruling 3).
 - OUT: `binding.json` (run), `units/<unit>.json.gz` (UNIT FILE, run only), `workers.jsonl` ({"unit", "pid", "host",
   "mode", "active_seconds", "status"}), `timing_receipt.json` (timing), and last `exit.json` ({"mode", "status":
   complete | capped | interrupted | failed | refused | shortfall, "finished", "missing", "refused", "error"}).
@@ -27,8 +30,10 @@ Data shapes:
   "units", "cells", "D", "pairs": {"A": [RECORD] * D, "B": [RECORD] * D}}. RECORD is the worker's PAIR without its
   token, with "bank" and "draw"; each ARM keeps every key, except that "start_hash" and "trace" are kept only for
   draws 0-3 of each bank (`SAMPLED_DRAWS`, fixed in advance; the storage ruling under Sol r1's "Stored output and
-  disk"). A publish that would take OUT past `--disk-cap-bytes` is not written, and a launch does not start when OUT
-  is already past it.
+  disk"). The disk cap counts the host's outputs (every ledger row's "out", `--host-output` folders and
+  `OUT/inventory.json`) plus OUT (plan 9, Sol r2): a publish that would pass `--disk-cap-bytes` is not written, a launch
+  does not start at the cap, and a resume cannot raise the first launch's cap (ruling 4). `unit_problems` (wrapped by
+  the portable `validate_unit`) checks every stored unit on publication and on resume (Sol r2 D6).
 
 Workers are separate processes (`worker_argv`, looked up on this module at each spawn) with stdin, stdout and stderr
 only. Each installs `deny` on its --deny roots before it reads stdin. The dispatcher always adds the frozen roots
@@ -41,8 +46,9 @@ public schemas and `round32_p2_arms.route_failure`); the worker checks again. A 
 One loop owns a launch, holding an exclusive `flock` on the host ledger (a second launch on that ledger refuses at
 once, ruling 5): it spawns up to W workers, reaps them, and stops at the earlier of the hard cap less every ledger
 charge and, in run mode, 1.5 x the logged forecast less the run-mode charges; SIGTERM stops it too. Both are rechecked
-before every spawn. A stop kills the workers in flight and leaves their units missing. A worker that ends non-zero without being killed (an isolation
-AssertionError) stops Phase 2: status "failed" (A6 item 20). Timing mode discards worker output (outcomes withheld).
+right before every process is created. A stop kills the workers in flight and leaves their units missing. A worker
+that ends non-zero without being killed ends the launch "failed"; an isolation AssertionError also stops Phase 2 on that
+host ledger (A6 item 20). Timing mode discards worker output (outcomes withheld).
 """
 from __future__ import annotations
 

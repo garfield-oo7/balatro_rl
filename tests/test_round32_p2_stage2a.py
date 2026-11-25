@@ -2138,26 +2138,117 @@ def _refused(name: str, reason: str = "reconstruction gap") -> dict:
 
 
 _BOUND: dict = {}
+_FIXTURE_CHARGE: dict = {}                     # resolved ledger -> seconds the fixture's own timing launches charged
 
 
-def _bound_dlog(core: dict, units: list, ledger, cap: float) -> dict:
-    """`core` (the D log's choose_D keys) bound to its inputs through `round32_p2_dlog.assemble` (stage 2a r1 ruling 1):
-    a synthetic one-unit allocation and a complete receipt of the first passing units, this host and code. The same
-    inputs on the same ledger give the same D log, so a rerun on one OUT keeps its binding."""
+def _exact_timing(units: list, ledger, out, *, wall: float, workers: int = 1, cap: float = 1e12) -> dict:
+    """A real timing launch through `round32_p2_dispatch.main` on `ledger` (stage 2a r2 ruling 1: the genuine receipt
+    and ledger charge a D log needs), whose workers are process doubles that answer at once with a valid timing output
+    on a frozen clock, so the launch charges exactly `wall` seconds. Returns the receipt."""
+    from types import SimpleNamespace
+    from unittest.mock import patch as _patch
+    import round32_p2_dispatch as disp
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    uf = out.parent / f"{out.name}.units.json"
+    uf.write_text(json.dumps(units))
+
+    class _Double:
+        def __init__(self, u, argv, payload):
+            job = json.loads(payload)
+            self.unit, self.t0 = u, disp.time.monotonic()
+            self.box = {"out": json.dumps({"token": job["descriptor"]["token"],
+                                           "pairs": {b: [{}] * int(job["D"]) for b in ("A", "B")}}).encode(),
+                        "err": b""}
+            self.p = SimpleNamespace(poll=lambda: 0, pid=0, returncode=0, wait=lambda *a, **k: 0)
+            self.thread = SimpleNamespace(join=lambda *a, **k: None)
+
+        def ended(self):
+            return self.t0 + wall
+
+        def kill(self):
+            pass
+
+        def signal(self, sig):
+            pass
+    with _patch.object(disp, "_Proc", _Double), _patch.object(disp.time, "monotonic", lambda: 0.0), \
+            _patch.object(disp.time, "sleep", lambda t: None):
+        disp.main(["timing", "--units", str(uf), "--out", str(out), "--ledger", str(ledger), "--workers", str(workers),
+                   "--cap-seconds", repr(float(cap))])
+    receipt = json.loads((out / "timing_receipt.json").read_text())
+    assert receipt.get("complete") and receipt.get("wall_seconds") == wall, \
+        f"test construction: the exact timing launch did not complete at {wall} s ({receipt})"
+    return receipt
+
+
+def _allocation_units(units: list) -> tuple:
+    """(frames, allocation, rows): one allocated work unit per row of `units`, in the rows' dispatch order (stage 2a
+    r2 ruling 1): each row takes the identity (rule, copy, deal, hash, units) of the work unit at its position, so the
+    rows are an allocation's own work units, with their names, inputs and dispatch order kept."""
+    import round32_p2_dispatch as disp
+    ordered = disp._ordered(copy.deepcopy(units))
+    n, picked, deal = len(ordered), [], 700000000
+    for i, u in enumerate(ordered):
+        lo, hi = i * 2 ** 256 // n, (i + 1) * 2 ** 256 // n
+        while True:
+            deal += 1
+            unit = alloc.Unit(u["rule"], 1, deal, "A8-Boss", "loss", 1.0)
+            if lo <= int(unit.hash, 16) < hi:
+                break
+        picked.append(unit)
+    frames: dict = {}
+    for unit in picked:
+        frames.setdefault(unit.rule, alloc.RuleFrames([], [], [])).loss.append(unit)
+    allocation = alloc.allocate(frames)
+    work = disp.work_units(allocation)
+    assert len(work) == n, f"test construction: {len(work)} allocated work units for {n} rows"
+    rows = [dict(u, rule=w["rule"], copy=w["copy"], deal=w["deal"], hash=w["hash"], units=w["units"])
+            for u, w in zip(ordered, work)]
+    assert [r["unit"] for r in disp._ordered(copy.deepcopy(rows))] == [u["unit"] for u in ordered], \
+        "test construction: the allocated identities changed the dispatch order"
+    return frames, allocation, rows
+
+
+def _genuine_run_inputs(core: dict, units: list, ledger, cap: float) -> tuple:
+    """(rows, D log, hard cap) for a run of `units` on `ledger` under a genuine D log (stage 2a r2 ruling 1): the rows
+    take allocated identities (`_allocation_units`), an exact-wall timing launch (`_exact_timing`) charges the ledger,
+    and `round32_p2_dlog.write_dlog` sets D = 32 from that receipt. The test's `cap` is the hard cap less the charges
+    the test itself made: the fixture's own timing charges are added to the hard cap the run is given. With no
+    forecast (`core`'s forecast 1e8 or more) the forecast is 0.75 of the remaining cap, so the hard cap binds first;
+    with a forecast F the remaining cap is 2 F, so 1.5 x F binds first. A spent cap gives no D log (the run exits
+    capped). The same rows, ledger, cap, worker count and forecast give the same D log, so a rerun keeps its binding.
+    `core`'s D and host, where they differ from the genuine D log's, replace them (a D log the run must refuse)."""
+    from fractions import Fraction
     import round32_p2_dispatch as disp
     import round32_p2_dlog as dlog_mod
-    ordered = disp._ordered(copy.deepcopy(units))
-    key = (os.path.realpath(str(ledger)), rc.canon(core), rc.sha(ordered), float(cap))
+    led = os.path.realpath(str(ledger))
+    fc, workers = core.get("forecast_seconds"), core["workers"]
+    given = fc is not None and fc < 1e8
+    ident = sorted(units, key=lambda u: u["unit"])
+    key = (led, rc.canon([[u["unit"], u["ok"], u.get("reason"), u.get("public"), u.get("descriptor")] for u in ident]),
+           float(cap), workers, fc if given else None)
     if key not in _BOUND:
-        names = [u["unit"] for u in ordered if u["ok"]][:20] or ["timing-unit"]
-        per = {u: 1.0 / len(names) for u in names}
-        receipt = {"complete": True, "D": 32, "banks": ["A", "B"], "workers": core["workers"], "host": core["host"],
-                   "units": names, "active_seconds": per, "sum_active_seconds": sum(per.values()),
-                   "wall_seconds": 1.0, "implementation": disp.implementation()}
-        allocation = alloc.allocate({"K2": alloc.RuleFrames([alloc.Unit("K2", 1, 2, "A8-Boss", "loss", 1.0)], [], [])})
-        _BOUND[key] = dlog_mod.assemble(core, receipt=receipt, allocation=allocation, timing_units=ordered,
-                                        units=ordered, ledger=ledger, cap_seconds=float(cap))
-    return _BOUND[key]
+        frames, allocation, rows = _allocation_units(units)
+        fixture = _FIXTURE_CHARGE.get(led, 0.0)
+        prior = sum(float(r["wall_seconds"]) for r in disp._jsonl(Path(ledger)))
+        n, timed = len(rows), min(disp.TIMING_UNITS, sum(1 for r in rows if r["ok"]))
+        F, R = (float(fc), 2 * float(fc)) if given else (0.75 * (cap - (prior - fixture)), cap - (prior - fixture))
+        if R <= 0 or timed == 0:
+            _BOUND[key] = (rows, {}, float(cap) + fixture)
+        else:
+            W = float(Fraction(F) * timed / n)
+            tout = Path(ledger).parent / f"TIMING-fixture-{time.monotonic_ns()}"
+            receipt = _exact_timing(rows, ledger, tout, wall=W, workers=workers)
+            _FIXTURE_CHARGE[led] = fixture + W
+            hard = prior + W + R if given else float(cap) + fixture + W
+            dl = dlog_mod.write_dlog(receipt, ledger, allocation, frames=frames, units=rows, units_of=None,
+                                     cap_seconds=hard, workers=workers, out=tout / "dlog.json",
+                                     units_out=tout / "scoring.json")
+            assert dl.get("D") == 32, f"test construction: the genuine D log chose D {dl.get('D')}"
+            _BOUND[key] = (rows, dl, hard)
+    rows, dl, hard = _BOUND[key]
+    over = {k: core[k] for k in ("D", "host") if dl and k in core and core[k] != dl.get(k)}
+    return copy.deepcopy(rows), (dict(dl, **over) if dl else {}), hard
 
 
 def _cli(d, monkeypatch, tmp_path, mode: str, units: list, *, workers: int = 2, cap: float = 600.0,
@@ -2172,18 +2263,22 @@ def _cli(d, monkeypatch, tmp_path, mode: str, units: list, *, workers: int = 2, 
 
     def logged(*a, **k):
         return [sys.executable, str(wrap), str(log), json.dumps(real(*a, **k))]
-    monkeypatch.setattr(d, "worker_argv", logged)
     uf = tmp_path / f"units-{time.monotonic_ns()}.json"
-    uf.write_text(json.dumps(units))
     dl = tmp_path / f"dlog-{time.monotonic_ns()}.json"
     out = Path(out or tmp_path / "OUT")
     led = Path(ledger or tmp_path / "ledger.jsonl")
     core = dlog if dlog is not None else {"D": D, "loss_cap": 600, "clear_cap": 600, "work_units": len(units),
                                           "forecast_seconds": forecast, "shortfall": False, "workers": workers,
                                           "host": socket.gethostname()}
-    dl.write_text(json.dumps(_bound_dlog(core, units, led, cap) if mode == "run" else core))
+    if mode == "run":                                  # stage 2a r2 ruling 1: a genuine D log on the run's ledger
+        units, bound, cap = _genuine_run_inputs(core, units, led, cap)
+        dl.write_text(json.dumps(bound))
+    else:
+        dl.write_text(json.dumps(core))
+    uf.write_text(json.dumps(units))
+    monkeypatch.setattr(d, "worker_argv", logged)
     argv = [mode, "--units", str(uf), "--out", str(out), "--ledger", str(led), "--workers", str(workers),
-            "--cap-seconds", str(cap)]
+            "--cap-seconds", repr(float(cap))]
     if mode == "run":
         argv += ["--d-log", str(dl)]
     for r in deny:
@@ -2628,7 +2723,7 @@ def test_q8_cap_kills_in_flight_work_and_a_spent_ledger_dispatches_nothing(monke
     for s in sp1:
         if _alive(s["pid"]):
             bad.append(f"worker {s['pid']} is still running after the cap")
-    led = _jsonl(paths["ledger"])
+    led = [r for r in _jsonl(paths["ledger"]) if r.get("mode") == "run"]     # r2 ruling 1: run-mode rows only
     charged = sum(float(r["wall_seconds"]) for r in led)
     if len(led) != 1 or not cap1 - 1.0 <= charged <= cap1 + 5.0 or wall1 > cap1 + 10:
         bad.append(f"first launch: {len(led)} ledger rows charging {charged:.1f} s for a cap of {cap1:.1f} s "
@@ -2658,7 +2753,7 @@ def test_q8_the_cap_counts_launch_wall_seconds_not_summed_worker_seconds(monkeyp
     d = _need("Q8", "round32_p2_dispatch", "main", "worker_argv")
     _need_dev()
     out, _, wall, paths = _cli(d, monkeypatch, tmp_path, "run", _units(["par-a", "par-b", "par-c"]), workers=3)
-    led = _jsonl(paths["ledger"])
+    led = [r for r in _jsonl(paths["ledger"]) if r.get("mode") == "run"]     # r2 ruling 1: run-mode rows only
     rows = _jsonl(out / "workers.jsonl")
     L = sum(float(r["wall_seconds"]) for r in led)
     A_ = sum(float(r["active_seconds"]) for r in rows)
@@ -2692,12 +2787,13 @@ def test_q8_resume_reuses_finished_units_only_under_the_same_binding(monkeypatch
     units = _units(["res-one", "res-two", "res-three"])
     out, led = tmp_path / "OUT", tmp_path / "ledger.jsonl"
     uf, dl = tmp_path / "units-first.json", tmp_path / "dlog-first.json"
-    uf.write_text(json.dumps(units))
     dlog = {"D": 32, "loss_cap": 600, "clear_cap": 600, "work_units": 3, "forecast_seconds": 1e9, "shortfall": False,
             "workers": 1, "host": socket.gethostname()}
-    dl.write_text(json.dumps(_bound_dlog(dlog, units, led, 3600.0)))
+    units, bound, hard = _genuine_run_inputs(dlog, units, led, 3600.0)          # r2 ruling 1: a genuine D log
+    uf.write_text(json.dumps(units))
+    dl.write_text(json.dumps(bound))
     argv = ["run", "--units", str(uf), "--out", str(out), "--ledger", str(led), "--workers", "1", "--cap-seconds",
-            "3600", "--d-log", str(dl)]
+            repr(hard), "--d-log", str(dl)]
     p = subprocess.Popen([sys.executable, "-c", _DISPATCH_CHILD, str(ROOT / "scripts"), *argv])
     t0 = time.monotonic()
     while not list((out / "units").glob("*.json.gz")) and p.poll() is None and time.monotonic() - t0 < 600:
@@ -2712,7 +2808,8 @@ def test_q8_resume_reuses_finished_units_only_under_the_same_binding(monkeypatch
         bad.append(f"interrupted run's exit marker {_exit(out)}")
     if any(_alive(int(r["pid"])) for r in _jsonl(out / "workers.jsonl") if r.get("pid")):
         bad.append("a worker outlived the interruption")
-    if len(_jsonl(led)) != 1 or float(_jsonl(led)[0].get("wall_seconds", 0)) <= 0:
+    runs = [r for r in _jsonl(led) if r.get("mode") == "run"]                 # r2 ruling 1: run-mode rows only
+    if len(runs) != 1 or float(runs[0].get("wall_seconds", 0)) <= 0:
         bad.append(f"the interrupted launch is not charged: ledger {_jsonl(led)}")
     _, sp, _, _ = _cli(d, monkeypatch, tmp_path, "run", units, workers=1, cap=3600, out=out, ledger=led, dlog=dlog)
     toks = sorted(json.loads(s["stdin"])["descriptor"]["token"] for s in sp)
@@ -2733,7 +2830,8 @@ def test_q8_resume_reuses_finished_units_only_under_the_same_binding(monkeypatch
         now = {f.name: f.read_bytes() for f in (out / "units").glob("*.json.gz")}
         if sp3 or now != after or _exit(out).get("status") != "refused":
             bad.append(f"{name}: {len(sp3)} spawns, unit files changed {now != after}, marker {_exit(out)}")
-    charge = float(_jsonl(led)[0].get("wall_seconds", 0)) if _jsonl(led) else 0.0
+    runs = [r for r in _jsonl(led) if r.get("mode") == "run"]                 # r2 ruling 1: run-mode rows only
+    charge = float(runs[0].get("wall_seconds", 0)) if runs else 0.0
     o5, sp5, _, _ = _cli(d, monkeypatch, tmp_path, "run", _units(["res-late"], instant=True), workers=1,
                          cap=0.9 * charge, out=tmp_path / "OUT-late", ledger=led)
     if sp5 or _exit(o5).get("status") != "capped":
