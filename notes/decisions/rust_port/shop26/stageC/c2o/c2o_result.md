@@ -1,6 +1,8 @@
 # shop26 Stage C2-O result (25 Nov 2026, run thread)
 
-Status: computed by the frozen-rule endpoint script, awaiting a fresh Sol review.
+Reviewed by a fresh Sol (gpt-6.2-sol, high): **AGREE, 0 blocking** (`rust_port/advisor/shop26_stageC_c2o_result_sol.md`;
+it recomputed B_O -0.02967, SE 0.07335, t -0.40444, p 0.68947, 95% CI [-0.18106, +0.12173] from the per-deal rows).
+Its three non-blocking wording notes are applied here.
 
 ## Sources
 - Frozen prereg `shop26/stageC_prereg.md` (sha256 d2e8fd03...), section 5.4 "C2-O" and "Joint decision rule", section 2
@@ -69,20 +71,22 @@ Cell means of copy means (5 copies each):
 Wins (descriptive, not a verdict): P 560 of 30,000 (1.87%), O 666 of 30,000 (2.22%).
 
 ## What this does and does not mean
-- **Training with AO1 did not change blinds beaten in a way 30 fresh copies can detect.** At this copy-to-copy spread,
-  a true effect of about +0.21 blinds or more would probably have shown (80% power). The interval runs from -0.18 to
-  +0.12, which rules out an effect as large as C1's single-copy +0.434.
-- **C1's +0.434 was copy luck.** The three C1 O copies averaged 15.058 / 14.870 / 15.085. In C2-O, no O cell mean
-  reaches 14.75, and every O copy ranges from 14.04 to 14.85. C1 used different deals (971xxx, 973xxx), but the C1 P
-  copies (14.686 / 14.718 / 14.307) sit inside C2-O's P range, so the C1 O copies sit at the top of the spread. The C1
-  write-up already warned of this: the C1 interval held copies fixed, and copy sd at +1M steps is 0.14-0.24.
+- **Training with AO1 did not change blinds beaten by an amount this test could detect.** The observed interval,
+  under the pre-registered analysis, runs from about -0.18 to +0.12 blinds per game: losses up to about 0.18 and gains
+  up to about 0.12 are still consistent with the data. Separately, the test's sensitivity at the realised copy spread is
+  about 0.21 blinds at 80% power (0.2142 by noncentral t; this describes repeated experiments at that spread, not this
+  result's range).
+- **C1's +0.434 did not replicate.** +0.434 lies outside the C2-O interval for these lineages and deals. Its cause
+  remains unresolved. Descriptively, the three C1 O copies (15.058 / 14.870 / 15.086) sit above every C2-O O copy
+  (14.04 to 14.85), while the C1 P copies (14.686 / 14.718 / 14.308) sit inside the C2-O P range (14.28 to 14.96).
+  Training-copy variation is a plausible explanation, but the cohorts and deal blocks differ, so the design cannot
+  split the gap between copy and deal variation.
 - **Wins are slightly higher for O, but this is not a verdict.** The win rate was not a pre-registered C2-O endpoint;
   the 106-win gap is descriptive only.
-- **What this leaves open:** UNRESOLVED is not "no effect". An effect smaller than about 0.2 blinds, in either
-  direction, is not excluded.
 
 ## Stage C outcome (both stages)
 - O (AO1 in training): C1 found NO BUYING CHANGE (the (games) line failed). C2-O blinds: **UNRESOLVED**.
 - OT (O + copier teacher): C1 found a buying change (the (games) line passed in all three lineages), but the teacher
   **did not take** (the (took) line failed). OT gets no conditional C2.
-- No arm reached PASS, and nothing is carried as a confirmed gain.
+- No arm reached the overall C1 mechanism PASS, and Stage C yielded **no confirmed blinds gain**. OT's C1
+  buying result (more Blueprints bought, more blinds entered with a live Blueprint than P) stands as recorded.
