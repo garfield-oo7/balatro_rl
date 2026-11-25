@@ -1,6 +1,52 @@
-# Handoff (updated 26 Nov 2026 about 03:05 SGT by the Round 33 thread; lever chosen; merge published; next: Step 1 pre-registration)
+# Handoff (updated 26 Nov 2026 about 03:45 SGT by the Round 33 lever/plan thread; Step 1 FROZEN; next: build and runs in a new thread)
 
-## Current: Round 33 (R current-shelf teacher, Step 1 facts), pre-registration next
+## Current: Round 33 Step 1 (R current-shelf teacher, facts step): FROZEN, build next
+- **Pre-registration:** `rust_port/round33/step1_prereg.md` **v3 FROZEN**, sha256 8a2851f0... (full hash and head in the
+  campaign log freeze row 2026-11-25T19:37:48Z). Read it end to end first; then `round33/lever_decision.md` (lever
+  council, passed r3), `round33/facts/step1_facts.md` (with corrections C1-C4), plan council notes
+  `advisor/round33_plan_{sol,opus}_r{1,2}.md` (passed r2, both AGREE).
+- **Campaign log:** `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (Round 33 rows from 2026-11-25T18:04:20Z).
+- **The clock:** an arm not started within 72 h of the freeze row is unresolved (prereg sections 7-8), and an
+  unresolved (a) or (b1) stops the teacher. **Deadline: 29 Nov 2026 03:37 SGT** (28 Nov 19:37:48Z) for starting (a),
+  (b1) and (b2). Budget build, review and I0 against it.
+- **What Step 1 is:** no training, spent deals 939000-939999, the 15 Stage C P copies `shop26c2p{1..5}_s{1,2,3}+ov2`.
+  (a) shadow R count on the slot-1 copies x 300 hash-ordered deals (900 games); (b1) RAO1C, all 15 x 1,000 (gating);
+  (b2) RR78AO1C, 15 x 939000-939499 (facts only). Gates T2 1-3 in prereg section 6. Mac is the launch host (section 7).
+- **Build (prereg sections 3, 8, 12; pstack poteto-mode; builders in their own worktrees):** suggested units, each
+  ending in a check (advisor, Fable tool, 26 Nov):
+  1. Plain AO1C at this head with no new code: reproduce a few archived C2-O games exactly with the comparator that
+     I0-I4 need (two scripts differ from C2-O's pins and the Round 33 merge touched the AO exit line; the 320/320 Linux
+     match was at Stage C's head). Keep development runs off the frozen 939000 allocation (the C2-O archive also has
+     974000-974999) so no gate number is seen early; the fixture smoke block is 989000-989099.
+  2. Arms RAO1C, RR78AO1C and the shadow arm with their own route admission (validity step count for R/RR steps;
+     `tests/test_ao_rule.py` passing).
+  3. The shadow check with isolation and the chosen-pair mask assertion.
+  4. The gate script on synthetic logs, with the allocation list hash pinned (2470e6fe...).
+  5. The cap watchdog on the run host (time and disk, through the final write, across resumes).
+  Review per section 12: full fresh-Sol review (at most 3 rounds) only for admission, I0-I4, isolation and mask
+  assertion, step reconciliation and gate arithmetic; one round for low-impact input validation. Fixes briefed as
+  properties; a probe-named fix under 10 lines goes to one child (red test, then fix).
+- **Machines:** Mac idle and on AC at 03:39 SGT 26 Nov (up 30 days). Mac launches: pmset line, mac-claim row (worker
+  count, caps, host id, after I0 each arm's price); check the shop26 Stage C close-out thread's Mac use first (its
+  storage copies). Host ids pinned: Mac IOPlatformUUID 0C954A82-D967-5DA6-9D85-A6A71A8941BC, Linux /etc/machine-id
+  ac75ff33f4294166a162f854b16a56d8. Job copies `jobs/round33/{build,run}` (APFS clones of a pushed head); the 15 models
+  by explicit copy with sha256 (facts 2.3).
+- **Heartbeat:** the lever/plan thread's `b498b046` is deleted at hand-off; arm a new one bound to the new thread
+  before the first long unit.
+- **Merge state:** `round33` holds round32 and shop26-stageC-build; `main` and `jackdaw-rust-upgrade` are at 4f60b4ee2
+  (tailnet pages serve entries 72 and 73). The local `jackdaw-rust-upgrade` branch in worktree `shop26c-log` is behind
+  origin.
+- **Known test failure (pre-existing):** `tests/test_round30.py::test_worker_checks_admission_before_reset_and_before_cached_rows`
+  needs `runs/` models absent from worktrees; fails identically before the merge.
+- **Open owner decisions:** none for Round 33. The Round 32 removal list stays with the Round 32 Phase 2 thread;
+  Stage C's compression (F1/F2) and removal list stay with the Stage C close-out thread (no dependency on Step 1, Q13).
+- **Next steps (new thread):** pick-up (protocol step 1) -> build -> minimum tests -> fixture smoke -> I0 on the Mac ->
+  (a), I1 -> (b1), I2/I3 -> (b2), I4 -> gates and readouts -> fresh Sol result review -> routing (prereg section 10)
+  -> close-out (protocol step 7).
+
+# (earlier header) Handoff (updated 26 Nov 2026 about 03:05 SGT by the Round 33 thread; lever chosen; merge published)
+
+## Round 33 lever chosen (superseded by the section above)
 - **Lever:** `rust_port/round33/lever_decision.md` (council passed r3: Sol AGREE, Opus AGREE). Teach the learned shop
   R's current-shelf joker upgrades, gated by a no-training Step 1 on spent 939000-939999 with the 15 Stage C P copies:
   (a) shadow R count (900 games), (b1) RAO1C gating arm (15,000 games), (b2) RR78AO1C facts only (7,500 games). Stop
