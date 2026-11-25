@@ -1,7 +1,8 @@
 # Round 32 process note: why the build took so many review rounds (close-out, 26 Nov 2026)
 
-Round 32 ran 46 advisor reviews and about 400 commits between 24 and 26 Nov 2026 for a measurement that ran 2 h 21 min
-on the Mac and resolved nothing. This note records why, for the next design. It is a post-mortem, not a verdict on any
+Round 32's Phase 2 filed 46 advisor seat reports. The branch holds 330 reachable commits from `3f68a6bff` through this
+note, 197 of them since the Phase 1 hand-off. The Phase 2 scoring run charged 8,459 s (about 2 h 21 min; 2 h 22 min
+with the timing launch) on the Mac and resolved nothing. This note records why, for the next design. It is a post-mortem, not a verdict on any
 one reviewer.
 
 ## What happened
@@ -21,12 +22,13 @@ one reviewer.
 
 ## Rules for the next same-state design
 
-1. **Before the freeze, compute what the design can resolve.** For each target cell, the allocation-only best-case
-   lower bound of every validation gate at the frozen allocation. Drop or re-allocate cells that cannot pass; if no
-   cell can pass, do not build.
-2. **Spend review where the outcome can move.** Rank reviews by whether a finding could change a status. Defensive
-   validation of self-produced artifacts (the loader's refusal of malformed receipts) gets one review round and a
-   named-probe rule, not three.
+1. **Make feasibility the first design gate.** Before the freeze, compute for each target cell at the frozen
+   allocation: the minimum label support, the attainable pooled and own-rule AUC bounds (allocation-only, every pair of
+   two allocated units credited), and the best possible rule-level ceiling after winner charges. Check a plausible
+   missing-draw width separately. Drop or re-allocate cells that cannot pass; if no cell can pass, do not build.
+2. **Spend review where the outcome can move.** Rank reviews by whether a finding could change a status. Low-impact
+   malformed-input cases get one review round and a named-probe rule, not three. Keep full review of cross-stage
+   provenance, acceptance and refusal, where a defect could admit the wrong evidence.
 3. **Amendments for cases that can occur.** Before a council round on an edge reading, check with the frozen
    allocation whether any rule can reach the case. A9's pilot eligibility needed a usable E, which no rule could have.
 4. **Keep tests-first, merge the hops for one-line fixes.** A probe-named fix under 10 lines may go to one child that

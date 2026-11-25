@@ -32,7 +32,7 @@ Each pin is `{path, sha256, bytes}`, made from the bytes on that host by `record
 | `phase1_result` | `notes/decisions/rust_port/round32/results/phase1_result_v2.json.gz` in the checkout | its `digest` field is `6420081d775c2f56f7c48e5c6e9b20594e3a63b29984d75501527aedc974cef2` (`phase2_roster.md`), and `round32_phase1.verify_result` recomputes it |
 | `sample` | `notes/decisions/rust_port/round32/lists/sample.tsv` in the checkout | sha256 is the result's `inputs.lists.sample` (`42037e3a...`) |
 | `coverage` | `<Phase 1 OUT>/ledger.jsonl` | sha256 is the result's `inputs.snapshot.ledger_sha256` (`9b9c4f47...`) |
-| `gate` | `notes/decisions/rust_port/round32/facts/phase2_gate/gate_pin.json` in the checkout (naming `replay_gate_verdict.json`) | sha256 `cfb3311e288e82508d8eb249c643f0e5335d07b962173d168f5b017407d0f054`, and `pass` is true with no failures and nothing incomplete |
+| `gate` | `notes/decisions/rust_port/round32/facts/phase2_gate/gate_pin.json` in the checkout (naming `replay_gate_verdict.json`) | the pin's own sha256 `705f20d2666c374440b5695bd955d287471fb2c0bdc59ecc094508f45e5dae78` (`verdict` "pass"); it names the source verdict `replay_gate_verdict.json`, whose sha256 is `cfb3311e288e82508d8eb249c643f0e5335d07b962173d168f5b017407d0f054` with `pass` true, no failures and nothing incomplete (corrected 26 Nov 2026 after the trail review) |
 | `capture_index` | `<DIR>/capture_index.json`, written by `record` | built from `round32_check.accepted_games(OUT)`; the accepted game count equals the result's `inputs.snapshot.games` (1655) |
 
 Why these files:

@@ -277,7 +277,7 @@ def round32_table() -> str:
             'target blind cell, the replays had to pass a validation test in that cell: the replayed clear chances had '
             'to rank the games that cleared the blind above the games that lost it (an AUC lower bound of 0.70, with '
             'missing draws counted at their worst). No cell passed. Five cells could not pass at the frozen allocation, '
-            'and at the Ante 8 Boss the lower bound was 0.640. So every late rule is unresolved with reason '
+            'and at the Ante 8 Boss the lower bound was 0.640. So all eight late rules scored in Phase 2 are unresolved, reason '
             '&ldquo;unvalidated horizon&rdquo;. Round 32 gives no win-rate estimate, no ranking of the rules and no '
             'eligible pilot. The rule table keeps its effect and W columns as unvalidated diagnostics, and this page '
             'leaves them out. Next: the Round 33 lever council.</p>')
