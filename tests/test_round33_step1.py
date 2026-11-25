@@ -407,6 +407,174 @@ def test_validity_variant():
         r33.validity(r, "RAO")
 
 
+# ------------------------------------------------------------------------------------------------ gates 1-2
+def nonqual(**kw):
+    return dict(qualifying=0, **kw)
+
+
+def test_exit_predicates():
+    assert r33.fully_scored_negative(r33_row())
+    assert not r33.could_hide_positive(r33_row())
+    for kw in [dict(current_attempt=0, eligible=0, scored=0, pairs_legal=0), dict(scored=2),
+               dict(preflight_fail=1, scored=2), dict(degenerate=3, scored=0)]:
+        assert not r33.fully_scored_negative(r33_row(**kw)), kw
+    hide = [r33_row("current_fail", current_fail=1, eligible=3, scored=0), r33_row(preflight_fail=1, scored=2),
+            r33_row(scorer_fail=1, scored=2), r33_row(degenerate=3, scored=0), r33_row(scored=2)]
+    assert all(r33.could_hide_positive(r) for r in hide)
+    assert not r33.could_hide_positive(r33_row(degenerate=3, scored=0), degenerate=False)
+    for outcome in ("free_slot", "no_offer", "hidden", "stone"):
+        r = r33_row(outcome, current_attempt=0, eligible=0, scored=0, pairs_legal=0)
+        assert not r33.could_hide_positive(r) and r33.r_refused_unscored(r)
+    assert r33.r_refused_unscored(r33_row(current_attempt=0, eligible=0, scored=0))
+    assert not r33.could_hide_positive(r33_row("swap", preflight_fail=1, scored=2))
+
+
+def test_check_r33_row_refuses_untrusted_rows():
+    r33.check_r33_row(r33_row())
+    r33.check_r33_row(r33_row("swap"))
+    for bad in [r33_row(qualifying=0), r33_row(dollars=24), r33_row(fully_scored_negative=0),
+                r33_row(scored=2), r33_row("swap", post_policy_ok=0), r33_row("swap", pre_mask_ok=""),
+                r33_row("maybe"), r33_row(ante=7, qualifying=0, fully_scored_negative=1)]:
+        with pytest.raises(ValueError):
+            r33.check_r33_row(bad)
+
+
+def test_classify():
+    c = r33.classify([r33_row("swap", visit=8, **nonqual(agent_joker_buys=1)), r33_row(visit=9),
+                      r33_row("swap", visit=10)])
+    assert (c.status, c.exit["visit"], c.first_pass_qualifying) == ("positive", 10, False)
+    c = r33.classify([r33_row(preflight_fail=1, scored=2, fully_scored_negative=0), r33_row("swap", visit=11)])
+    assert c.status == "positive" and c.first_pass_qualifying is True
+    c = r33.classify([r33_row(visit=9), r33_row(visit=10, scorer_fail=1, scored=2, fully_scored_negative=0)])
+    assert (c.status, c.exit) == ("unresolved", None)
+    c = r33.classify([r33_row("no_offer", visit=9, current_attempt=0, eligible=0, scored=0, fully_scored_negative=0),
+                      r33_row(visit=10), r33_row(visit=11)])
+    assert (c.status, c.exit["visit"], c.status_strict_q2) == ("negative", 10, "none")
+    c = r33.classify([r33_row(visit=9, **nonqual(n_jokers=4)),
+                      r33_row("swap", visit=20, ante=7, r_guard=0, **nonqual())])
+    assert (c.status, c.first_pass_qualifying) == ("none", False)
+    c = r33.classify([r33_row(visit=9), r33_row(visit=10, degenerate=3, scored=0, fully_scored_negative=0)])
+    assert (c.status, c.status_no_degenerate) == ("unresolved", "negative")
+    assert r33.classify([]).status == "none"
+    with pytest.raises(ValueError):
+        r33.classify([r33_row("swap", post_base_ok=0)])
+
+
+def test_floor_table():
+    assert r33.floor(264, 0, 264) == "pass"
+    assert r33.floor(263, 0, 264) == "stop"
+    assert r33.floor(200, 63, 264) == "stop"
+    assert r33.floor(200, 64, 264) == "unresolved"
+    assert r33.floor(263, 500, 264) == "unresolved"
+    assert r33.worst(["pass", "unresolved", "pass"]) == "unresolved"
+    assert r33.worst(["unresolved", "stop"]) == "stop"
+
+
+def fake_classes(per_cell: dict[tuple[str, str], dict[str, int]]) -> dict:
+    """900 copy-deals with the given status counts per (lineage, split); the rest 'none'."""
+    split = r33.checked_allocation()
+    out = {}
+    for agent in r33.SLOT1:
+        for s in ("fit", "probe"):
+            deals = [d for d in split if split[d] == s]
+            statuses = [st for st, k in per_cell.get((r33.lineage(agent), s), {}).items() for _ in range(k)]
+            statuses += ["none"] * (len(deals) - len(statuses))
+            for d, st in zip(deals, statuses):
+                out[(agent, d)] = r33.CopyDeal(st, None, None, st, st)
+    return out
+
+
+def test_gates_12():
+    cell = {"fit": {"positive": 70, "unresolved": 2}, "probe": {"positive": 20, "negative": 15, "unresolved": 1}}
+    g = r33.gates_12(fake_classes({(lin, s): v for lin in r33.LINEAGES for s, v in cell.items()}))
+    assert (g["P"], g["U"]) == (270, 9)
+    assert g["gate1"] == "pass" and g["gate2"] == ("P", 270, 9, 264, "pass")
+    cell["fit"]["positive"] = 66                    # P 258, U 9: 258 + 9 >= 264, unresolved
+    g = r33.gates_12(fake_classes({(lin, s): v for lin in r33.LINEAGES for s, v in cell.items()}))
+    assert g["gate2"][-1] == "unresolved" and g["gate1"] == "pass"
+    cells = {(lin, s): dict(v) for lin in r33.LINEAGES for s, v in cell.items()}
+    cells[("s2", "probe")]["negative"] = 14        # N compared with 15 directly, U never borrowed
+    cells[("s2", "probe")]["unresolved"] = 50
+    g = r33.gates_12(fake_classes(cells))
+    assert g["gate1"] == "stop" and ("N[s2,probe]", 14, 15, "stop") in g["gate1_negatives"]
+    cells = {(lin, s): dict(v) for lin in r33.LINEAGES for s, v in cell.items()}
+    cells[("s3", "fit")] = {"positive": 29, "unresolved": 1}
+    g = r33.gates_12(fake_classes(cells))
+    assert ("P[s3,fit]", 29, 1, 30, "unresolved") in g["gate1_floors"] and g["gate1"] == "unresolved"
+    cells[("s3", "fit")] = {"positive": 28, "unresolved": 1}
+    assert r33.gates_12(fake_classes(cells))["gate1"] == "stop"
+    partial = fake_classes(cells)
+    partial.pop(next(iter(partial)))
+    with pytest.raises(ValueError, match="900"):
+        r33.gates_12(partial)
+
+
+def test_qualifying_cross_check():
+    key = (AGENT, 939207)
+    rows = [r33_row(visit=10, ante=4), r33_row(visit=11, ante=5, **nonqual(dollars=3))]
+    assert r33.qualifying_cross_check({key: rows}, {key: [(10, 4)]}) == []
+    assert r33.qualifying_cross_check({key: rows}, {key: [(10, 4), (11, 5)]})
+    assert r33.qualifying_cross_check({key: rows}, {})
+
+
+# ------------------------------------------------------------------------------------------------ gate 3
+def test_t12_quantile():
+    import math
+    nu = 12
+    c = math.gamma((nu + 1) / 2) / (math.sqrt(nu * math.pi) * math.gamma(nu / 2))
+    pdf = lambda x: c * (1 + x * x / nu) ** (-(nu + 1) / 2)  # noqa: E731
+    n, b = 20000, r33.T12_975
+    h = b / n
+    area = h / 3 * (pdf(0) + pdf(b) + sum((4 if i % 2 else 2) * pdf(i * h) for i in range(1, n)))
+    assert abs(0.5 + area - 0.975) < 2e-6
+
+
+def test_within_lineage_reproduces_c2o_spread():
+    import csv
+    sums: dict[str, list[int]] = {}
+    with open(ROOT / "data/jackdaw_0.2.3/shop26c/C2O/per_seed.csv") as f:
+        for row in csv.DictReader(f):
+            if row["agent"].startswith("shop26c2p") and 939000 <= int(row["seed"]) <= 939999:
+                sums.setdefault(row["agent"], []).append(int(row["blinds"]))
+    assert len(sums) == 15 and all(len(v) == 1000 for v in sums.values())
+    means, pooled, sd, df = r33.within_lineage({a: sum(v) / len(v) for a, v in sums.items()})
+    assert (round(pooled, 4), round(sd, 4), df) == (14.7228, 0.2283, 12)
+
+
+def blinds_side(shift: dict[str, float]) -> dict[str, dict[int, int]]:
+    """Per pinned copy: deal -> blinds, with copy a's blinds raised by 1 on the first round(1000 * shift[a]) deals."""
+    out = {}
+    for a in r33.PINS:
+        k = round(1000 * shift.get(a, 0))
+        out[a] = {d: 10 + (d % 3) + (1 if d - 939000 < k else 0) for d in r33.B1_DEALS}
+    return out
+
+
+def test_gate3():
+    c2o = blinds_side({})
+    effects = {a: 0.2 + 0.02 * i for i, a in enumerate(r33.PINS)}      # D_c from 0.20 to 0.48
+    g = r33.gate3(blinds_side(effects), c2o, admitted=True)
+    d_c = {a: round(1000 * v) / 1000 for a, v in effects.items()}
+    assert g["D_c"] == pytest.approx(d_c)
+    lm = {lin: sum(v for a, v in d_c.items() if r33.lineage(a) == lin) / 5 for lin in r33.LINEAGES}
+    s_w = (sum((v - lm[r33.lineage(a)]) ** 2 for a, v in d_c.items()) / 12) ** 0.5
+    assert g["D"] == pytest.approx(sum(d_c.values()) / 15) == pytest.approx(sum(lm.values()) / 3)
+    assert (g["s_w"], g["SE"], g["df"]) == (pytest.approx(s_w), pytest.approx(s_w / 15 ** 0.5), 12)
+    assert g["ci95"] == pytest.approx((g["D"] - 2.1788 * g["SE"], g["D"] + 2.1788 * g["SE"]))
+    assert g["result"] == "pass"
+    assert r33.gate3(blinds_side({a: 0.239 for a in r33.PINS}), c2o, True)["result"] == "stop"
+    assert r33.gate3(blinds_side({a: 0.24 for a in r33.PINS}), c2o, True)["result"] == "pass"
+    assert r33.gate3(blinds_side(effects), c2o, admitted=False)["result"] == "unresolved"
+    short = blinds_side(effects)
+    short[AGENT].pop(939999)
+    assert r33.gate3(short, c2o, True)["result"] == "unresolved"
+    short = blinds_side(effects)
+    short.pop(AGENT)
+    assert r33.gate3(short, c2o, True)["result"] == "unresolved"
+    assert r33.conflict("stop", 0.317) and r33.conflict("unresolved", 0.4)
+    assert not r33.conflict("stop", 0.316) and not r33.conflict("pass", 0.5) and not r33.conflict("stop", None)
+
+
 @needs_archive
 def test_compare_on_real_archive_games():
     split = r33.checked_allocation()

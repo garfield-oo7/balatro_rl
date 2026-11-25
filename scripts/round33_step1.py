@@ -455,3 +455,207 @@ def validity(r: dict, arm: str) -> list[str]:
         out.append(f"steps reconciled (steps = engine_steps = agent_steps + rule_swaps + {extra} = the game end's "
                    f"steps): fails on {len(bad)} games {bad[:5]}")
     return out
+
+
+# ------------------------------------------------------------------------------------------------ gates 1-2 (run (a))
+R_OUTCOMES = ("free_slot", "no_offer", "hidden", "stone", "no_pass", "current_fail", "swap")
+SCORE_FAILS = ("preflight_fail", "scorer_fail", "degenerate")
+MASKS = ("pre_mask_ok", "post_policy_ok", "post_base_ok")
+
+
+def fully_scored_negative(row: dict) -> bool:
+    """Prereg Q2 at one exit: R found no pass on a scored current board (`current_attempt` 1, `current_fail` 0), with at
+    least one eligible pair and every eligible pair scored pass/fail (no pre-flight failure, scorer failure or
+    degenerate score; `scored == eligible`)."""
+    return (row["outcome"] == "no_pass" and int(row["current_attempt"]) == 1 and int(row["current_fail"]) == 0
+            and int(row["eligible"]) >= 1 and all(int(row[k]) == 0 for k in SCORE_FAILS)
+            and int(row["scored"]) == int(row["eligible"]))
+
+
+def could_hide_positive(row: dict, degenerate: bool = True) -> bool:
+    """Prereg Q1's "unresolved" at one non-swap exit: R's answer rests on missing scoring, so a pass could be hidden.
+    True when the current board's score failed (`current_fail`), or an eligible pair failed its pre-flight or its
+    score, or scored degenerate (the build design's reading; `degenerate=False` gives the reading that leaves it
+    out), or (defensively) at a `no_pass` exit some eligible pair has no status at all. R's own refusals before any scoring
+    (`free_slot`, `no_offer`, `hidden`, `stone`, `no_pass` with no eligible pair) are R's actual answer, so they hide
+    nothing. The chosen-pair mask check cannot hide a positive in a finished run: a mask rejection stops the run
+    (prereg 3(a) step 4), and `check_r33_row` refuses such a row."""
+    if row["outcome"] == "swap":
+        return False
+    fails = ("preflight_fail", "scorer_fail") + (("degenerate",) if degenerate else ())
+    accounted = int(row["scored"]) + sum(int(row[k]) for k in SCORE_FAILS)
+    return (row["outcome"] == "current_fail" or int(row["current_fail"]) > 0 or any(int(row[k]) > 0 for k in fails)
+            or (row["outcome"] == "no_pass" and accounted < int(row["eligible"])))
+
+
+def r_refused_unscored(row: dict) -> bool:
+    """An exit where R answered without scoring a pair (`free_slot`, `no_offer`, `hidden`, `stone`, or `no_pass` with no
+    eligible pair). Used only for the alternative reading of Q2's "unscored qualifying exit" (reported, not gated)."""
+    return row["outcome"] in ("free_slot", "no_offer", "hidden", "stone") or (
+        row["outcome"] == "no_pass" and int(row["eligible"]) == 0)
+
+
+def check_r33_row(row: dict) -> None:
+    """Refuses (ValueError) an `r33_log` row the gates cannot trust: an unknown outcome, a stored `qualifying` or
+    `fully_scored_negative` flag that disagrees with its own fields, an R guard flag outside Antes 4-6, or a `swap`
+    row whose three mask results are not all 1 (a finished run cannot hold one; the assertion stops the run)."""
+    where = f"r33_log row (seed {row.get('seed')}, visit {row.get('visit')})"
+    if row["outcome"] not in R_OUTCOMES:
+        raise ValueError(f"{where}: unknown outcome {row['outcome']!r}")
+    if int(row["qualifying"]) != int(is_qualifying(row)):
+        raise ValueError(f"{where}: qualifying flag {row['qualifying']} disagrees with its fields")
+    if int(row["fully_scored_negative"]) != int(fully_scored_negative(row)):
+        raise ValueError(f"{where}: fully_scored_negative flag {row['fully_scored_negative']} disagrees with its fields")
+    if int(row["r_guard"]) == 1 and int(row["ante"]) not in QUAL_ANTES:
+        raise ValueError(f"{where}: r_guard 1 at ante {row['ante']}")
+    if row["outcome"] == "swap" and any(str(row[k]) != "1" for k in MASKS):
+        raise ValueError(f"{where}: swap with mask results {[row[k] for k in MASKS]}")
+
+
+class CopyDeal(NamedTuple):
+    """One run (a) copy-deal's class. `status`: positive (P), unresolved (U), negative (N, confirmed) or none.
+    `exit`: the positive exit or the kept negative exit (else None). `first_pass_qualifying`: whether the game's first
+    `swap` row (any logged exit, Antes 4-8) is a qualifying one (None: R never passes; descriptive, Q1).
+    `status_no_degenerate` and `status_strict_q2`: the status under the two other readings (reported, not gated)."""
+    status: str
+    exit: dict | None
+    first_pass_qualifying: bool | None
+    status_no_degenerate: str
+    status_strict_q2: str
+
+
+def _status(q: list[dict], degenerate: bool = True, strict_q2: bool = False) -> tuple[str, dict | None]:
+    pos = next((r for r in q if r["outcome"] == "swap"), None)
+    if pos is not None:
+        return "positive", pos
+    if any(could_hide_positive(r, degenerate) for r in q):
+        return "unresolved", None
+    neg = next((r for r in q if fully_scored_negative(r)), None)
+    if neg is None or (strict_q2 and any(r_refused_unscored(r) for r in q)):
+        return "none", None
+    return "negative", neg
+
+
+def classify(rows: list[dict]) -> CopyDeal:
+    """Prereg 3(a) and Q1/Q2 on one copy-deal's `r33_log` rows (every Antes 4-8 shop exit, in play order).
+    - Positive: some qualifying exit has outcome `swap` (R's actual chosen pair passes; its masks are all 1 by
+      `check_r33_row`). The earliest such exit is kept.
+    - Unresolved (U): not positive, and some qualifying exit `could_hide_positive`.
+    - Confirmed negative (N): neither, and some qualifying exit is `fully_scored_negative`; the first is kept. A
+      copy-deal with any qualifying exit that could hide a positive is never confirmed (U is decided first), so
+      "unscored" in Q2 is read as "scoring R needed is missing" (the same exits as U).
+    - None: the rest (no qualifying exit, or only exits where R refused before scoring).
+    Antes 7-8 exits are never qualifying, so they enter only `first_pass_qualifying`."""
+    for r in rows:
+        check_r33_row(r)
+    q = [r for r in rows if is_qualifying(r)]
+    first = next((r for r in rows if r["outcome"] == "swap"), None)
+    status, kept = _status(q)
+    return CopyDeal(status, kept, None if first is None else is_qualifying(first), _status(q, degenerate=False)[0],
+                    _status(q, strict_q2=True)[0])
+
+
+def floor(c: int, u: int, t: int) -> str:
+    """Prereg section 6 floor: C >= T passes; C + U < T stops; otherwise unresolved (which stops)."""
+    return "pass" if c >= t else ("stop" if c + u < t else "unresolved")
+
+
+def worst(results: Iterable[str]) -> str:
+    rs = list(results)
+    return "stop" if "stop" in rs else ("unresolved" if "unresolved" in rs else "pass")
+
+
+GATE1_P, GATE1_FIT, GATE1_PROBE, GATE1_NEG, GATE2_P = 180, 30, 15, 15, 264
+
+
+def gates_12(classes: dict[tuple[str, int], CopyDeal]) -> dict:
+    """Gates 1 and 2 (prereg section 6) from run (a)'s 900 classified copy-deals (3 slot-1 copies x the allocation).
+    Each floor on a confirmed positive count uses `floor` with the matching U (pooled or per lineage and split); each
+    N[l,probe] is compared with 15 directly."""
+    split = checked_allocation()
+    want = {(a, d) for a in SLOT1 for d in split}
+    if set(classes) != want:
+        raise ValueError(f"run (a) needs exactly the 900 copy-deals: {len(want - set(classes))} missing, "
+                         f"{len(set(classes) - want)} extra")
+    cnt: dict[tuple, int] = {}
+    for (agent, d), c in classes.items():
+        for cellkey in ((c.status,), (c.status, lineage(agent), split[d])):
+            cnt[cellkey] = cnt.get(cellkey, 0) + 1
+    n = lambda *k: cnt.get(k, 0)  # noqa: E731
+    P, U = n("positive"), n("unresolved")
+    floors = [("P", P, U, GATE1_P)]
+    for lin in LINEAGES:
+        floors.append((f"P[{lin},fit]", n("positive", lin, "fit"), n("unresolved", lin, "fit"), GATE1_FIT))
+        floors.append((f"P[{lin},probe]", n("positive", lin, "probe"), n("unresolved", lin, "probe"), GATE1_PROBE))
+    g1 = [(name, c, u, t, floor(c, u, t)) for name, c, u, t in floors]
+    negs = [(f"N[{lin},probe]", n("negative", lin, "probe"), GATE1_NEG,
+             "pass" if n("negative", lin, "probe") >= GATE1_NEG else "stop") for lin in LINEAGES]
+    g2 = floor(P, U, GATE2_P)
+    alt = {}
+    for field in ("status_no_degenerate", "status_strict_q2"):
+        moved: dict[str, int] = {}
+        for (agent, d), c in classes.items():
+            if getattr(c, field) != c.status:
+                k = f"{lineage(agent)}/{split[d]}: {c.status}->{getattr(c, field)}"
+                moved[k] = moved.get(k, 0) + 1
+        alt[field] = dict(sorted(moved.items()))
+    return {"P": P, "U": U, "gate1_floors": g1, "gate1_negatives": negs,
+            "gate1": worst([x[-1] for x in g1] + [x[-1] for x in negs]), "gate2": ("P", P, U, GATE2_P, g2),
+            "counts": {"/".join(k): v for k, v in sorted(cnt.items())}, "other_readings_moved": alt,
+            "first_pass_qualifying": sum(c.first_pass_qualifying is True for c in classes.values())}
+
+
+def qualifying_cross_check(classes_rows: dict[tuple[str, int], list[dict]],
+                           arch: dict[tuple[str, int], list[tuple[int, int]]]) -> list[str]:
+    """Run (a) equals C2-O (I1), so the qualifying exits flagged in `r33_log` must be the ones the archive filter finds
+    (unit 7): per copy-deal, the (visit, ante) sets must match. A mismatch is reported, never reconciled."""
+    bad = [(k, sorted((int(r["visit"]), int(r["ante"])) for r in rows if int(r["qualifying"]) == 1), arch.get(k))
+           for k, rows in classes_rows.items()
+           if sorted((int(r["visit"]), int(r["ante"])) for r in rows if int(r["qualifying"]) == 1) != arch.get(k)]
+    return [f"qualifying exits differ from the archive filter on {len(bad)} copy-deals, e.g. {bad[:3]}"] if bad else []
+
+
+# ------------------------------------------------------------------------------------------------ gate 3 (run (b1))
+T12_975 = 2.1788          # t(12) 0.975 quantile (2.178813), df 12 = 15 copies - 3 lineages
+GATE3_MIN, CONFLICT_D = 0.24, 0.317
+B1_DEALS = range(939000, 940000)
+
+
+def within_lineage(values: dict[str, float]) -> tuple[dict[str, float], float, float, int]:
+    """(lineage means, pooled mean with equal lineage weights, pooled within-lineage sd, df) of per-copy values:
+    s_w^2 = sum over lineages l and copies c of (v_c - mean_l)^2 / (copies - lineages)."""
+    by: dict[str, list[float]] = {}
+    for agent, v in values.items():
+        by.setdefault(lineage(agent), []).append(v)
+    means = {lin: sum(v) / len(v) for lin, v in sorted(by.items())}
+    df = len(values) - len(by)
+    ss = sum((v - means[lineage(a)]) ** 2 for a, v in values.items())
+    return means, sum(means.values()) / len(means), (ss / df) ** 0.5, df
+
+
+def gate3(b1: dict[str, dict[int, int]], c2o: dict[str, dict[int, int]], admitted: bool) -> dict:
+    """Gate 3 (prereg section 6) from per-copy {deal: row.blinds} of RAO1C (b1) and the C2-O archive. D_c is the mean
+    paired difference over 939000-939999; D the mean of the three lineage means; s_w, SE = s_w / sqrt(15), the t(12)
+    95% interval (reported, not gated). Stop if D < +0.24. Unresolved unless b1 is complete (the 15 pinned copies, 5
+    per lineage, each on all 1000 deals, on both sides) and `admitted` (the caller's verdict that the 15,000 games
+    passed validity, I2 and I3 within the cap)."""
+    want = set(B1_DEALS)
+    problems = []
+    for name, side in (("b1", b1), ("C2-O", c2o)):
+        if set(side) != set(PINS):
+            problems.append(f"{name}: copies {sorted(set(side) ^ set(PINS))} missing or extra")
+        problems += [f"{name} {a}: {len(want ^ set(v))} deals missing or extra" for a, v in side.items() if set(v) != want]
+    if not admitted:
+        problems.append("b1 not admitted (validity, I2, I3 or the cap)")
+    if problems:
+        return {"result": "unresolved", "problems": problems}
+    d_c = {a: sum(b1[a][d] - c2o[a][d] for d in want) / len(want) for a in PINS}
+    means, d, s_w, df = within_lineage(d_c)
+    se = s_w / len(d_c) ** 0.5
+    return {"result": "stop" if d < GATE3_MIN else "pass", "D": d, "D_l": means, "D_c": d_c, "s_w": s_w, "df": df,
+            "SE": se, "ci95": (d - T12_975 * se, d + T12_975 * se), "problems": []}
+
+
+def conflict(gate2_result: str, d: float | None) -> bool:
+    """The close-out conflict line: gate 2 stops the teacher (a stop, or unresolved, which stops) while D >= +0.317."""
+    return gate2_result != "pass" and d is not None and d >= CONFLICT_D
