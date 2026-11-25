@@ -1,9 +1,6 @@
-# Round 32 amendment A7 v3 DRAFT (25 Nov 2026): stage 2b readings (estimator, statuses, rule table)
+# Round 32 amendment A7 v3 FROZEN (25 Nov 2026): stage 2b readings (estimator, statuses, rule table)
 
-**Status.** DRAFT v3 for council round 3, the last (after it, the more conservative text is adopted). Round 2: Opus DISAGREE on item 2 only (`advisor/round32_A7_opus_r2.md`); Sol DISAGREE on items 1, 2, 5, 9, 10, 11, 14, 16, 17 (`advisor/round32_A7_sol_r2.md`). v3 takes Sol r2's replacement text for those items, joins Opus r2's item 2 bullet and its gaps A-C, and adds item 18 from Sol r2's further choices. Earlier history: v2 was the draft for council round 2. Round 1 had Sol DISAGREE on items 1-5, 7, 9, 11, 12, 14 and 15
-(`advisor/round32_A7_sol_r1.md`) and Opus DISAGREE on items 1-3, 5-7, 9, 11-14 (`advisor/round32_A7_opus_r1.md`).
-v2 takes each seat's replacement text. Where the two differ, it takes the more conservative one, or joins them where
-they are compatible. The source is named under each item.
+**Status.** FROZEN 25 Nov 2026 after council round 3, the last: Opus AGREE (`advisor/round32_A7_opus_r3.md`); Sol DISAGREE on items 2 and 14 only, with replacement text (`advisor/round32_A7_sol_r3.md`). By the route, the more conservative text is adopted: Sol r3's text for items 2 and 14 (stricter: it names more unknown mass, and rejects an inconsistent exit marker). Item 19 records Sol r3's and Opus r3's further clarifications, none of which can change a status. Rounds 1 and 2: `advisor/round32_A7_{sol,opus}_r{1,2}.md`. Later changes need a new reviewed amendment.
 
 A7 settles the 15 "reading needed" items raised by the stage 2b tests-only child (`tests/test_round32_p2_stage2b.py`,
 `eed86852a`, 51 tests, red), plus the choices the seats added. It touches no stage 1 or 2a behaviour. No Phase 2 run
@@ -26,7 +23,7 @@ text governs.
 > Start with the primary reason. If there are other reasons or details, put them in one pair of parentheses, separated by the literal separator `"; "`.
 
 ### 2. Which unknown mass gives each coverage reason
-*Source: Sol r2 (both banks for direction; validation in the diagnostic), with Opus r2's coverage-case definition for validation.*
+*Source: Sol r2 (both banks for direction; validation in the diagnostic). Final text: Sol r3's two bullets for coverage cases (joint test across cells), which replace Opus r2's single-cell bullet; Sol's is the more conservative (it names more unknown mass). It changes reasons only.*
 
 > Use all unknown mass together to test whether coverage can change a gate. For E and E minus the frozen W bound, use bank A loss changes at their prescribed endpoints. For direction, use the sign sets of both banks. For validation, use bank A's support and AUC bounds in item 7. Keep the item 17 winner coverage readout separate from these gates.
 >
@@ -34,13 +31,8 @@ text governs.
 >
 > "Reconstruction gap" covers units refused with exactly that normalized reason. "Incomplete coverage" covers every other unknown cause, including unsupported, private history, control refusal, control lacks RR78, outside horizon, unfinished, and unallocated. When both kinds appear in the first open check, list the larger mass in census-weight units first. A tie goes to "reconstruction gap". Give both masses in the detail. Keep weights per cause visible for all checks, including checks whose result is fixed.
 >
-> - Validation is also a route by which coverage changes a gate. A cell is a coverage case when it is unvalidated for
->   the rule (6.4) and some completion of the unknown units in its AUC inputs (missing, refused, unsupported or
->   unallocated clear and loss units in the contributing frames) would validate it. A cell unvalidated with no unknown
->   unit in its AUC inputs, such as a rule frame with no clear unit, is not a coverage case. When adding a coverage
->   case cell's E contribution at its upper bound would bring E's upper bound to the floor, the unknown mass in that
->   cell's AUC inputs joins the bank A loss mass for naming, by the same kinds and the same tie rule. The detail names
->   the cell. This is for naming only: item 3's gate results and item 12's answers do not change.
+> - For the coverage explanation, a cell is a coverage case when resolving unknown AUC evidence could make it meet the pooled support, own-label and applicable AUC requirements together. Include missing, refused, unsupported and zero-allocation evidence in this counterfactual. A frame with no eligible unit for a required label cannot gain that label through coverage. Zero-allocation units supply no observed support in the actual validation.
+> - For the E floor explanation, test the positive upper E contributions of coverage-case cells jointly. If the current E upper bound is below the floor and adding these contributions can reach it, include the unknown AUC mass of the cells that can contribute to closing the gap, including cells needed together. Name those cells. Combine their causes with the applicable bank A loss causes using the same weighting and tie rule. Count a draw only once within the same mass total. This is a coverage explanation. Keep actual validation, E, status and pilot eligibility unchanged.
 
 ### 3. Point estimates and gate bounds
 *Source: Sol r1 (the scored-only point and the full-range gate test). Opus r1's "same side of the threshold" is the
@@ -223,16 +215,19 @@ the labelled continuation-only subtotal.*
 > - `outside_reach_closes_gap` holds item 12's plausibility answer. Direct-pilot eligibility gets its own field,
 >   `direct_pilot_eligible`. The E7 undefined-count assertion names the statistic it checks.
 >
+> - The in-memory output carries D explicitly as `out["D"]`, and S1 documents the optional `vouchers` argument. The
+>   pair-length assertion checks against that explicit D. E7 checks the rule-cell undefined count by name.
+>
 > No existing assertion is weakened.
 
 ### 14. Input checks
-*Source: Sol r2 (reproduce the allocation; account for every unit; explicit D).*
+*Source: Sol r2 (reproduce the allocation; account for every unit; explicit D). Final text: the exit paragraph is Sol r3's (refusals bound to the prepared rows), the stricter reading.*
 
 > The loader verifies the recomputed Phase 1 result digest against the roster. Reproduce the allocation from the frozen Phase 1 frames and the logged caps using the frozen allocator. Verify the quotas, selected target keys, and inclusion weights against the scoring allocation supplied to the loader. Verify that the logged work-unit count matches the reproduced allocation.
 >
 > Check the binding's canonical prepared-row hash, banks, D log and launch cap against the scoring inputs. Use the accepted launch implementation identity where it is checked. The estimator's current source tree is not the scoring identity. Match prepared rows to the frozen work units by name, rule, copy, deal, and full hash. For prepared rows also match the descriptor target cells. Attach each work unit's selected keys from the reproduced allocation for the pure estimator.
 >
-> Check that the exit marker accounts for every work unit once as finished, refused, or missing. Require the result files to match the finished set. Check finished documents and pairs against their bound unit, token, banks, and scheduled D. Reject discrepancies. A complete marker permits refusals but no unfinished units. A capped marker retains unfinished allocations as missing.
+> Require the exit marker's refused map to equal the map of bound prepared rows with `ok=false`, including each normalized reason. Require finished and missing to be disjoint, duplicate-free lists that together account for exactly the bound rows with `ok=true`. Require the result files to match the finished set. Check each finished document and pair against the bound unit and token. Check the bank keys and each ordered bank list against scheduled D. Reject discrepancies. A complete marker permits prepared refusals and requires an empty missing list. A capped marker retains unfinished allocations as missing.
 >
 > Supply D explicitly with the checked inputs. The pure estimator requires a run-mode complete or capped marker and verifies both pair-list lengths against that D. The synthetic fixture supplies its own D. Reject interrupted output until it resumes to an allowed stop. Reject failed, refused, timing-mode, or markerless output. Handle a documented timing shortfall outside `estimate` as "incomplete coverage (timing shortfall)" for every roster rule.
 
@@ -267,7 +262,7 @@ the labelled continuation-only subtotal.*
 
 
 ### 18. Further readouts
-*New in v3. Source: Sol r2, "Other choices to settle before the build". None enters a gate.*
+*New in v3. Source: Sol r2, "Other choices to settle before the build". The first two bullets act on validation and on E's bounds in the direction plan 6.4 fixes; the third is a readout (Opus r3 correction).*
 
 > - **AUC with no scored comparison.** The point is null. Keep [0, 1] bounds when the prespecified missing
 >   comparisons have positive weight. If the full denominator is zero, the bounds are unavailable and the cell cannot
@@ -279,3 +274,14 @@ the labelled continuation-only subtotal.*
 > - **Net harm readout.** Section 7's E minus W minus matched non-winner clear harm uses the frozen W charge. With
 >   interval endpoints, subtract the harm upper bound from E's lower bound, and the harm lower bound from E's upper
 >   bound. It stays out of the pass check.
+
+### 19. Readout clarifications at the freeze
+*Source: Sol r3 "Other open choices" (Opus r3 AGREE on v3). None can change a status.*
+
+> - If the bound units file carries selected `units` keys, compare them with the reproduced keys before attaching the
+>   checked list. In the current format, the bank key and list position identify the draw.
+> - Item 7's reported own-rule AUC bounds keep zero-allocation population mass when it gives positive pair weight.
+>   That mass supplies no observed support and does not activate the own-AUC check.
+> - For bootstrap intervals on differences (item 8), resample the per-winner charges of the frozen W bound with the
+>   same deal multiplicities as E and harm. Each charge's usability and census weight stay fixed. The unresampled W
+>   bound stays in the gate and in item 18's bounds.
