@@ -19,7 +19,8 @@ Every path is an argument; nothing defaults to a run folder. `load` raises Value
    `accepted_implementation` when given, and a boolean shortfall flag (L2).
 4. A documented timing shortfall (L2, ruling 2) gives every roster rule "incomplete coverage (timing shortfall)"
    without reading OUT or calling `estimate` (item 14's last sentence). It needs the no-scoring D log form (no D,
-   caps, forecast, units digest or order), the frozen full-cap allocation, the bound prepared manifest (the units file,
+   caps, forecast, units digest or order), the frozen full-cap allocation, the bound prepared manifest
+   (`prepared_path` or `--prepared` when given, else the units file, since a shortfall writes no scoring units file;
    bound by `timing_units_sha256`) and its disposition: with no receipt, no `ok` row in the manifest ("no prepared
    unit"); with a receipt, `round32_p2_dlog.verify_receipt`, the receipt's units the first 20 passing manifest units,
    and `choose_D` rerun on the receipt, the remaining cap and the frozen frames finding no fit ("no fitting
@@ -77,8 +78,11 @@ def _fail(why: str):
 
 def _json(path) -> object:
     p = Path(path)
-    data = p.read_bytes()
-    return json.loads(gzip.decompress(data) if p.suffix == ".gz" else data)
+    try:
+        data = p.read_bytes()
+        return json.loads(gzip.decompress(data) if p.suffix == ".gz" else data)
+    except (OSError, EOFError, ValueError) as e:
+        _fail(f"{p} cannot be read as JSON: {e}")
 
 
 def roster_digest(path=ROSTER_MD) -> str:
@@ -355,14 +359,16 @@ def load(result: dict, sample, out_dir, units_path, dlog_path, *, roster_md=ROST
     check_identity(dlog["implementation"], accepted_implementation)
     if not isinstance(dlog["shortfall"], bool):
         _fail(f"the shortfall flag {dlog['shortfall']!r} is not a boolean")
-    stored = _json(units_path)
     roster = sorted(frames, key=alloc.rule_order)
     if dlog["shortfall"]:
+        # A shortfall writes no scoring units file: the manifest is `prepared_path`, else the units file given.
+        stored = _json(prepared_path if prepared_path is not None else units_path)
         check_shortfall(dlog, frames, stored, roster_check=roster_check)
         return {"shortfall": True, "rules": {r: {"status": "unresolved", "reason": SHORTFALL} for r in roster}}
     if isinstance(dlog["D"], bool) or dlog["D"] not in dispatch.D_CHOICES:
         _fail(f"D {dlog['D']!r} is not one of {dispatch.D_CHOICES}")
     D = int(dlog["D"])
+    stored = _json(units_path)
     dlogmod.verify_receipt(dlog["receipt"], dlog)
     a = check_allocation(frames, dlog, roster_check=roster_check)
     rows = check_rows(stored, a)

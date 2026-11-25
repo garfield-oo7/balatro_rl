@@ -5,7 +5,9 @@
    eligibility. A7 item 12 applies W to "that same augmented lower endpoint", so the endpoint is E's lower bound plus
    the coverage-case correction plus the outside ceiling.
 2. Ruling 2, the "no prepared unit" disposition: a shortfall D log with no receipt loads only when the bound prepared
-   manifest has no `ok` row.
+   manifest has no `ok` row; a shortfall reads the manifest from `prepared_path` when no units file exists.
+3. Ruling 1, the production sample route: a pinned file by path or bytes.
+4. L5 through `score`: reproduced keys beside documents that store none.
 
 Synthetic data only: the `World` of `tests/test_round32_p2_stage2b.py` and the `Case` of `tests/test_round32_p2_load.py`.
 
@@ -15,6 +17,7 @@ jobs/round32_p2_stage2b_r1_fix/tmp` (Linux, at most 4 cores).
 from __future__ import annotations
 
 import copy
+import hashlib
 import sys
 from fractions import Fraction
 from pathlib import Path
@@ -32,6 +35,7 @@ import round32_p2_estimate as estimator  # noqa: E402
 import round32_p2_load as L  # noqa: E402
 import test_round32_p2_load as lf  # noqa: E402
 import test_round32_p2_stage2b as sf  # noqa: E402
+import test_round32_p2_stage2b_r1 as t1  # noqa: E402
 
 BOSS, SMALL = "A8-Boss", "A8-Small"
 GAP = "reconstruction gap"
@@ -115,3 +119,69 @@ def test_no_prepared_unit_shortfall_needs_a_manifest_with_no_passing_row(tmp_pat
     _no_receipt_shortfall(c, refuse_all=False)
     with pytest.raises(ValueError, match="without a timing receipt while prepared units pass"):
         c.load()
+
+
+def _pin_file(c: lf.Case, path: Path) -> bytes:
+    """Write the case's sample rows as a tab-separated file and pin the synthetic result to its raw bytes, as
+    `round32_phase1` pins `lists/sample.tsv` (`rust_scripted_shop.ROUND32_LIST_SHA256`)."""
+    data = L._tsv(c.sample)                                                # noqa: SLF001
+    path.write_bytes(data)
+    c.result["inputs"]["lists"] = {"sample": hashlib.sha256(data).hexdigest()}
+    c.result.pop("digest", None)
+    c.result["digest"] = lf.p1.sha(c.result)
+    c.roster.write_text(f"Frozen against the result digest `{c.result['digest']}`.\n")
+    return data
+
+
+def _load(c: lf.Case, sample, **kw):
+    return L.load(c.result, sample, c.out, c.tmp / "units.json", c.tmp / "dlog.json", roster_md=c.roster,
+                  conversion=c.conv, roster_check=False, **kw)
+
+
+def test_production_sample_route_binds_the_file_bytes(tmp_path):
+    """Ruling 1 (L6): "`load` takes the sample as a path or bytes. It hashes the bytes against the pin, then parses
+    them." A pinned file loads by path and by bytes and gives the same weights as the rows; one changed byte is
+    refused; a path under a result that pins no sample is refused (only synthetic rows load unpinned)."""
+    c = lf.Case(tmp_path)
+    want = c.load()["phase1"]["weights"]
+    p = tmp_path / "sample.tsv"
+    data = _pin_file(c, p)
+    assert _load(c, p)["phase1"]["weights"] == want
+    assert _load(c, data)["phase1"]["weights"] == want
+    bad = data.replace(b"\t2\n", b"\t3\n", 1)
+    assert bad != data
+    with pytest.raises(ValueError, match="do not hash"):
+        _load(c, bad)
+    c.result["inputs"].pop("lists")
+    c.result.pop("digest")
+    c.result["digest"] = lf.p1.sha(c.result)
+    c.roster.write_text(f"Frozen against the result digest `{c.result['digest']}`.\n")
+    with pytest.raises(ValueError, match="pins no sample"):
+        _load(c, p)
+
+
+def test_shortfall_reads_the_prepared_manifest_without_a_units_file(tmp_path):
+    """Ruling 2: a shortfall writes no scoring units file, so the loader takes the prepared manifest. With
+    `prepared_path` given and no units file, the no-fitting-allocation shortfall loads; a missing units file without
+    it is a ValueError, not an OSError."""
+    c = t1._case(tmp_path)
+    t1._shortfall_form(c)
+    prepared = tmp_path / "prepared.json"
+    (c.tmp / "units.json").rename(prepared)
+    got = _load(c, c.sample, prepared_path=prepared)
+    assert got["shortfall"] is True and set(got["rules"]) == {"K1", "K11"}
+    with pytest.raises(ValueError, match="cannot be read"):
+        _load(c, c.sample)
+
+
+def test_score_accepts_reproduced_keys_beside_documents_without_keys(tmp_path):
+    """L5: "After validation, attach the reproduced keys to the estimator's input." With no stored keys, the unit
+    documents carry `units: null`; `score` accepts the attached keys and scores every roster rule."""
+    c = t1._case(tmp_path)
+    for row in c.rows:
+        row.pop("units")
+    c.dlog["units_sha256"] = rc.sha(dispatch._ordered(copy.deepcopy(c.rows)))          # noqa: SLF001
+    c.dlog["timing_units_sha256"] = c.dlog["units_sha256"]
+    c.write()
+    est = L.score(c.load())
+    assert sorted(est["rules"]) == ["K1", "K11"]

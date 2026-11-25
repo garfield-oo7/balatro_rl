@@ -183,17 +183,19 @@ def _markdown(est: dict, rows: list) -> str:
            f"run exit {est['exit']['status']} ({est['exit']['finished']} finished, {est['exit']['missing']} missing, "
            f"{est['exit']['refused']} refused work units). Bootstrap {est['bootstrap']['draws']} draws, seed "
            f"{est['bootstrap']['seed']}; intervals and readouts enter no gate.", "",
-           "| Rule | Window | Status | Reason | E main [bounds] | E interval | E_B main | W bound | W scored | W note | "
+           "| Rule | Window | Status | Reason | Phase 1 all-later E_max | Phase 1 exposure (by copy; by cell) | "
+           "E main [bounds] | E interval | E_B main | W bound | W scored | W note | "
            "Harm | Refused and unknown weight | Refused (all / RR78 / first action) |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for x in rows:
+        p1 = f"{x['emax_all']} | {x['exposure_by_copy']}; {x['exposure_by_cell']}"
         if x["rule"] in rules and x["window"] == rules[x["rule"]]["window"]:
-            out.append(f"| {x['rule']} | {x['window']} | {x['status']} | {x['reason'] or '-'} | {_f(x['E_main'])} "
+            out.append(f"| {x['rule']} | {x['window']} | {x['status']} | {x['reason'] or '-'} | {p1} | {_f(x['E_main'])} "
                        f"{x['E_main_bounds']} | {x['E_main_interval']} | {_f(x['E_B_main'])} | {_f(x['W_bound'])} | "
                        f"{_f(x['W_scored'])} | {x['W_note'] or '-'} | {x['harm']} | {_f(x['refused_unknown_weight'])} | "
                        f"{x['refused_recorded']} / {x['refused_rr78']} / {x['refused_first_action']} |")
         else:
-            out.append(f"| {x['rule']} | {x['window']} | {x['status']} | {x['reason'] or '-'} | {NA} | {NA} | {NA} | "
+            out.append(f"| {x['rule']} | {x['window']} | {x['status']} | {x['reason'] or '-'} | {p1} | {NA} | {NA} | {NA} | "
                        f"{NA} | {NA} | - | {NA} | {NA} | {NA} |")
     out += ["", f"Rules tested: 26 (plus 13 early rows). Late rows passing: {passing}.", ""]
     out += [f"- {n}" for n in NOTES]
