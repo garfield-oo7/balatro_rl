@@ -361,6 +361,29 @@ def test_timing_dlog_run_end_to_end_at_the_full_caps(tmp_path):
         camp.write_dlog(c.dir, **c.expect)
 
 
+def test_dlog_saves_the_ledger_prefix_the_loader_needs(tmp_path):
+    """Stage 2b r2 L9 needs the archived prefix of the host ledger that the D log's snapshot records
+    (`round32_p2_load.check_ledger_prefix`). `dlog` saves it beside the D log at once; later charges on the ledger
+    leave it unchanged; `run` refuses a missing or altered prefix."""
+    import round32_p2_load as p2load
+    c = _campaign(tmp_path)
+    _timed(c, None)
+    dl = camp.write_dlog(c.dir, **c.expect)
+    prefix = c.dir / camp.LEDGER_PREFIX
+    data = prefix.read_bytes()
+    assert len(data) == dl["ledger"]["bytes"] > 0 and hashlib.sha256(data).hexdigest() == dl["ledger"]["sha256"]
+    p2load.check_ledger_prefix(dl, prefix)
+    with open(c.record["ledger"], "a") as f:                  # the scoring run charges the same ledger later
+        f.write(json.dumps({"mode": "run", "wall_seconds": 5.0}) + "\n")
+    assert camp.run(c.dir, **c.expect)[2] == "run"
+    prefix.write_bytes(data[:-1] + b" ")
+    with pytest.raises(camp.CampaignError, match="ledger prefix"):
+        camp.run(c.dir, **c.expect)
+    prefix.unlink()
+    with pytest.raises(camp.CampaignError, match="ledger prefix"):
+        camp.run(c.dir, **c.expect)
+
+
 def test_dlog_shrink_works_through_the_gate_pin(tmp_path):
     """Coordinator ruling 25 Nov 2026 (option b). A shrink prepares units through the frozen
     `round32_p2_loaders.units_of`, which reads a top-level "verdict" key. The record pins the gate pin
