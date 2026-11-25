@@ -2695,7 +2695,7 @@ def test_q8_resume_reuses_finished_units_only_under_the_same_binding(monkeypatch
     uf.write_text(json.dumps(units))
     dlog = {"D": 32, "loss_cap": 600, "clear_cap": 600, "work_units": 3, "forecast_seconds": 1e9, "shortfall": False,
             "workers": 1, "host": socket.gethostname()}
-    dl.write_text(json.dumps(dlog))
+    dl.write_text(json.dumps(_bound_dlog(dlog, units, led, 3600.0)))
     argv = ["run", "--units", str(uf), "--out", str(out), "--ledger", str(led), "--workers", "1", "--cap-seconds",
             "3600", "--d-log", str(dl)]
     p = subprocess.Popen([sys.executable, "-c", _DISPATCH_CHILD, str(ROOT / "scripts"), *argv])
