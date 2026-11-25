@@ -176,9 +176,32 @@ def test_compare_equal_and_timing_only():
     assert r33.compare(twin(g), g) == []                 # NaN survives the round trip
     n = twin(g)
     n["seconds"] = 9.0
-    n["row"]["visits"][1]["decision_seconds"] = 3.0
-    n["row"]["visits"][0]["valuation_seconds"] = 2.0
     assert r33.compare(n, g) == []
+
+
+def test_visit_timing_dropped_only_when_zero_on_both_sides():
+    """Sol r1 finding 9: section 4 drops the zero-valued visits[].valuation_seconds and decision_seconds; a nonzero
+    value on either side is compared, in the whole game and in the prefix."""
+    g = toy_game()
+    for field in r33.VISIT_TIMING:
+        n = twin(g)
+        n["row"]["visits"][0][field] = 1.0
+        assert r33.compare(n, g) == ["row.visits[0] differs"], field
+        assert r33.compare(n, g, r33.Cut(3, 2, 2)) == ["row.visits[0] differs"], field
+        assert r33.compare(g, n) == ["row.visits[0] differs"], field
+        assert r33.compare(n, twin(n)) == []
+        del n["row"]["visits"][0][field]
+        assert r33.compare(n, g) == ["row.visits[0] differs"], field
+
+
+@needs_archive
+def test_visit_timing_on_a_real_game():
+    """Sol r1 probe NONZERO_VISIT_TIMING: archived 939207 with one zero decision_seconds changed to 1."""
+    arch = dict(r33.iter_copy(AGENT, deals=[939207]))[939207]
+    assert arch["row"]["visits"][0]["decision_seconds"] == 0
+    n = twin(arch)
+    n["row"]["visits"][0]["decision_seconds"] = 1
+    assert r33.compare(n, arch) == ["row.visits[0] differs"]
 
 
 def test_compare_fails_on_archived_fields_and_streams():
