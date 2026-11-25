@@ -11,18 +11,32 @@ and measured. Nothing was deleted, moved, compressed or finalized.
 
 ## Findings in brief
 
-- **Nothing is compressed yet.** The `data-csv-gz` branch (24 Nov) is built but waits for Round 33. The finished
-  shop26 panels are still plain JSON on the Mac, and an 11 GB plain copy of them was rsynced to Linux.
+- **Compression is partial; the big items are still plain.** Round 31's merged panels were finalized, and shop26
+  C2-O's 180 recorder CSVs were gzipped at about 23:19 SGT on 25 Nov. Still plain: the tracked `data/` CSVs (the
+  `data-csv-gz` branch, built 24 Nov, waits for Round 33) and the finished shop26 panels on the Mac, plus their
+  11 GB copy on Linux (compressing that copy is a pending question in the shop26 Stage C close-out thread).
 - **Linux:** 13 full copies of the 4 GB git-tracked `data/` folder (about 52 GB). ext4 cannot share identical
   files between copies, so each copy costs the full 4 GB. Six worktrees look finished and fully pushed (about
   25 GB). The backups hold 23 GB of plain text that gzip shrinks about 30 times.
 - **Mac:** 574 GiB free, so it has no space problem. Job copies are APFS clones, so `du` overstates their real
-  cost. The real bulk is about 21 GB of plain raw results. C1 is stored twice: the rejected first run and the
-  official rerun.
+  cost. The real bulk is about 21 GB of plain raw results. C1 is stored twice: the inadmissible first run (wrong
+  Python setup, already on the close-out removal list; Mac-only, so it is the only copy) and the official rerun.
 - **Time:** games took about half of Round 31 and shop26 Stages B and C. Round 32 took much longer to build: its
-  Phase 2 spent 17 h with no counted game. The Mac sat idle about 18 h of 46 while code was built and reviewed.
+  Phase 2 spent 17 h with no counted game. The Mac sat idle up to about 18 h of 46 while code was built and reviewed
+  (an upper bound: it assumes the Mac was available whenever no log row says otherwise).
   Smokes are cheap (each 7.5 min or less). Review loops, setup failures found at launch and a 68 h wait for the
   owner cost more.
+
+## Corrections after the Sol review (26 Nov)
+
+Sol re-read `time_audit.md` and corrected these figures, which the first status reply to the owner had quoted:
+- Round 32 Phase 1: counted production was about 5.1 of 19.1 h (27%). The 30% included identity runs.
+- Round 32 Phase 2 scoring: forecast to finish about 02:50 SGT on 26 Nov (Round 32 log row 1296). 06:00 SGT is the end
+  of the Mac hold window, not the forecast.
+- shop26 Stage B: 14 council rounds plus one advisor call (not 15 council rounds).
+- The 68 h wait on the owner: only about 24 h had the owner's question as the sole named blocker, and it was a question
+  the owner had reserved for Stage C (planning-only approval, main:1004, 1009), not only a clash between two rules.
+- The 18 h of idle Mac time is an upper bound, as above.
 
 ## Owner decisions (asked 26 Nov 2026; answers recorded below when given)
 
@@ -35,6 +49,7 @@ and measured. Nothing was deleted, moved, compressed or finalized.
    check script and a ready Mac job queue? Recommended: yes, and measure the result.
 5. Mac storage: compress finished panels at each close-out, starting with shop26, and leave old files for later?
    Or a bulk pass now? Recommended: at close-outs.
-6. One housekeeping approval round with exact path lists (finished worktrees, finalizing C2-O and C1, the
-   rejected C1 run)? Or only the Round 33 CSV conversion? Recommended: one round.
+6. One housekeeping approval round with exact path lists (finished worktrees, finalizing C2-O and C1, and a
+   decision on the inadmissible C1 run, which is the only copy)? Or only the Round 33 CSV conversion? Recommended:
+   one round.
 7. Land `data-csv-gz` at the start of Round 33 as planned, or earlier? Recommended: as planned.

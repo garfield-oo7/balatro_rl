@@ -1,21 +1,29 @@
-# Storage facts, both machines (ops audit, 25 Nov 2026, measured 23:10-23:45 SGT)
+# Storage facts, both machines (ops audit, 25 Nov 2026, measured 23:10-23:35 SGT)
 
 Read-only measurements. Nothing was deleted, moved or compressed. Sizes are `du` unless noted (GB = 10^9 bytes
 where a script summed bytes, otherwise `du -h` units).
 
-## 1. Is "every run zipped" on Linux? Not yet.
+## 1. Is "every run zipped" on Linux? Partly; the big items are not.
 
-- No compression process was running on either machine (`ps`, 23:11 SGT). No `.gz/.zst/.xz/.zip/.tar` file was
-  created under `~` in the last 6 hours except test fixtures, the disk-review manifests and Round 32's test outputs
-  (`round32/jobs/p2s2b_cr_sol3/*/result.json.gz`).
-- The work the owner most likely means is the **`data-csv-gz` branch** (built 24 Nov 2026, 9 commits, last
-  `d3d8e3960` at 19:41 SGT). It gzips the per-game CSVs under `data/**/shop_baseline/` (4,067 MB -> 200 MB in its
-  trial) and routes every reader through `scripts/raw_files.py`. Its README says it lands **at the start of Round 33**,
-  after Round 32 closes; nothing is converted on `main` yet (`git show origin/data-csv-gz:notes/decisions/data_csv_gz/README.md`).
-- `scripts/finalize_panel.py` (gzip level 9 of `results.json` and `ckpt/*.jsonl`, verified read-back) exists, but the
-  latest panels are not finalized: shop26 C2-O (4 x ~1.3-1.5 GB `results.json` + ~1.5 GB ckpt each) and C1 are plain
-  on the Mac, and a plain 11 GB copy of C2-O was being rsynced to Linux at the time of the audit (it finished at
-  about 11 GB; Linux free space fell from 174 to 164 GB during the audit).
+What **is** compressed (checked 23:30 SGT):
+- About 14,600 small compressed files (0.8 GB) in the main checkout from earlier passes.
+- Round 31's three merged panels were finalized with `finalize_panel.py` (473.5 -> 35.8 MB etc.; campaign log row
+  1157, 24 Nov), though its raw shard outputs stay plain.
+- shop26 C2-O's 180 recorder CSVs over 1 MB were gzipped when recorded, about 23:19 SGT 25 Nov
+  (`shop26c-run/data/jackdaw_0.2.3/shop26c/C2O/shop_baseline/*`; `origin/jackdaw-rust-upgrade` campaign log row 1237).
+
+What is **not** compressed:
+- No compression process was running on Linux (`ps`, 23:11 SGT) or on the Mac (`ps`, 23:30 SGT). Apart from those
+  180 CSVs, no compressed file was created in the last 6 hours under the main checkout or `~/balatro_backup`.
+- The tracked per-game CSVs in `data/` (3.1 GB per checkout). The **`data-csv-gz` branch** (built 24 Nov, last commit
+  `d3d8e3960`, 19:41 SGT) converts them (4,067 MB -> 200 MB in its trial), but by design it lands **at the start of
+  Round 33**, after Round 32 closes.
+- The finished shop26 panels: C2-O (4 x ~1.3-1.5 GB `results.json` + ~1.5 GB ckpt each) and C1 are plain on the
+  Mac, and the 11 GB C2-O copy on Linux (`~/balatro_backup/from_mac/shop26c/c2o/`) is plain. The owner asked the run
+  thread to compress it before sending; it was too late (copy 9.1 of 11 GB done). Whether to compress the Linux copy
+  is a pending question owned by the **shop26 Stage C close-out** thread (campaign log row 1239).
+- Free space fell from 174 GB (about 23:10 SGT) to 164-166 GB during the audit: the last ~2 GB of that copy, this
+  audit's own new worktree (4.1 GB, created 23:11 SGT: every new Linux worktree costs about 4 GB) and Round 32's work.
 
 ## 2. Linux box (ext4, 468 GB, 164 GB free at 23:45 SGT)
 
@@ -71,7 +79,7 @@ files: C2-O 11.3, `from_mac/jru/shop19_work` 3.6, `shop18_work` 2.2, C1 1.7), Ro
 - Real unique bulk is the raw outputs: **20.8 GB of uncompressed text over 1 MB** in the home (1,080 files), of
   which shop26c `out` is 17 GB, plus 4.3 GB in `~/balatro_backup`.
 - **C1 exists twice on the Mac:** `jobs/shop26c/out/c1/c1_s{1,2,3}` and `out/c1/official/c1_s{1,2,3}` (sizes differ,
-  556,981,191 vs 556,981,038 bytes for s1; the official set is the later run). About 3.2 GB including ckpt.
+  556,981,191 vs 556,981,038 bytes for s1; the official set is the later run; the first run was launched in the wrong Python setup and rejected, campaign log rows 1213-1214). About 3.2 GB including ckpt. The first run exists **only on the Mac** (Linux mirrors only `c1_official`).
 - The Mac has no space problem: 574 GiB free.
 
 ## 4. Compression measurements (Linux, one core, `nice -n 19`)
@@ -95,7 +103,7 @@ only about 14x while zstd -3 is 35x and 5x faster. Python 3.13 has no stdlib zst
 | Remove the 6 finished, fully pushed worktrees (owner approval, path list) | ~25 GB (overlaps the row above) | n/a |
 | `finalize_panel.py` on finished panels (C2-O, C1, scan_initial, older backups) | ~20 GB of 23 GB in backup + ~5 GB in main | ~19 GB |
 | Gzip retired backup trees (`from_mac/jru` 20 GB, mostly text) | ~15 GB | n/a |
-| Remove superseded C1 first run (`out/c1/c1_s*`), after checking it is not cited | n/a | ~3 GB |
+| Rejected C1 first run (`out/c1/c1_s*`): **Mac-only, the only copy**; needs a second copy or an explicit owner decision to discard | n/a | ~3 GB |
 
 Every removal still needs the second-copy check against `notes/decisions/disk/backup/*.sha256` and the owner's
 approval of an exact path list (AGENTS.md "Clean-up approvals").
