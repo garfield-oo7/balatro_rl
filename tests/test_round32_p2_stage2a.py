@@ -1984,7 +1984,7 @@ def _bump(v):
 
 
 _DENY_CHILD = r"""
-import gzip, io, json, os, sys
+import glob, gzip, io, json, os, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import round32_p2_dispatch as d
@@ -2003,13 +2003,26 @@ tries = {
     "relative path": lambda: (os.chdir(str(cap.parent)), open(os.path.join(cap.name, "records", "g.json.gz"), "rb").read()),
     "os.listdir": lambda: os.listdir(str(cap / "records")),
     "os.scandir": lambda: list(os.scandir(str(fix))),
+    "Path.iterdir": lambda: list((cap / "records").iterdir()),
     "archive": lambda: open(Path(roots[2]) / "a.json.gz", "rb").read(),
+}
+silent = {                                       # these swallow the PermissionError: they must return no entry
+    "os.walk": lambda: [x for _, ds, fs in os.walk(str(cap)) for x in ds + fs],
+    "glob": lambda: glob.glob(str(cap / "records" / "*")) + glob.glob(str(fix / "*")),
+    "Path.rglob": lambda: list(fix.rglob("*")),
 }
 out = {}
 for name, fn in tries.items():
     try:
         fn()
         out[name] = "opened"
+    except PermissionError:
+        out[name] = "denied"
+    except Exception as e:
+        out[name] = "error " + type(e).__name__
+for name, fn in silent.items():
+    try:
+        out[name] = "denied" if not fn() else "listed"
     except PermissionError:
         out[name] = "denied"
     except Exception as e:
@@ -2024,10 +2037,11 @@ print(json.dumps(out))
 
 
 def test_q2_a_worker_cannot_open_or_list_capture_fixture_or_archive_paths(tmp_path):
-    """Q2: in a process where `deny(roots)` ran (what every worker does with its `--deny` roots), every way of reading
-    a file or listing a folder under a capture, fixture or archive root is refused with PermissionError (builtin open,
-    os.open, gzip, pathlib, io, a bytes path, a symlink into the root, a dot-dot path, a relative path, listdir,
-    scandir); a file outside the roots still opens. `worker_argv` passes each root as `--deny ROOT`."""
+    """Q2 (A6 15): in a process where `deny(roots)` ran (what every worker does with its `--deny` roots), every way of
+    reading a file or listing a folder under a capture, fixture or archive root is refused with PermissionError
+    (builtin open, os.open, gzip, pathlib, io, a bytes path, a symlink into the root, a dot-dot path, a relative path,
+    listdir, scandir, Path.iterdir), and os.walk, glob and Path.rglob return no entry; a file outside the roots still
+    opens. `worker_argv` passes each root as `--deny ROOT`."""
     d = _need("Q2", "round32_p2_dispatch", "deny", "worker_argv")
     cap, fix, arc = tmp_path / "capture", tmp_path / "fixtures", tmp_path / "archive"
     for p, name in ((cap / "records", "g.json.gz"), (fix, "f.json.gz"), (arc, "a.json.gz")):
@@ -2476,10 +2490,12 @@ def test_q8_prepare_gates_every_anchor_and_holds_the_m2_ruling():
 
 # ------------------------------------------------------------------------------------------------ Q8: the CLI
 def test_q8_timing_mode_withholds_outcomes_and_writes_a_bound_receipt(monkeypatch, tmp_path, capfd):
-    """Q8 (A4 item 8, A6 17-18): timing mode plays its units (here all 3) at D = 32 with both banks, writes no outcome
-    to stdout, stderr or any file under OUT, and writes a complete receipt bound to the list, host, worker count and
-    settings (units in order, per-unit and summed active seconds, batch wall seconds), a worker row per worker, one
-    timing row in the launch ledger and an exit marker."""
+    """Q8 (A4 item 8, A6 15, 17-18): timing mode plays its units (here all 3) at D = 32 with both banks, writes no
+    outcome to stdout, stderr or any file under OUT, and writes a complete receipt bound to the list, host, worker
+    count and settings (units in order, per-unit and summed active seconds, batch wall seconds), a worker row per
+    worker, one timing row in the launch ledger and an exit marker; its workers are denied the units file and OUT.
+    The timing charge spends the hard cap of a later run on the same ledger but not that run's 1.5 x forecast limit.
+    A timing launch cut by the cap leaves no complete receipt."""
     d = _need("Q8", "round32_p2_dispatch", "main", "worker_argv")
     _need_dev()
     units = _units(["t-one", "t-two", "t-three"])
@@ -2511,7 +2527,26 @@ def test_q8_timing_mode_withholds_outcomes_and_writes_a_bound_receipt(monkeypatc
     ex = _exit(out)
     if ex.get("mode") != "timing" or ex.get("status") != "complete":
         bad.append(f"exit marker {ex}")
-    _fail("Q8", bad, 9, "timing-mode outputs that leak outcomes or lack the bound receipt")
+    for s in spawns:
+        for root in (paths["units"], str(out)):
+            if not _has_deny(s["argv"], root):
+                bad.append(f"a timing worker was spawned without --deny {root}")
+    T = sum(float(r.get("wall_seconds", 0)) for r in led)
+    if T > 0:                                        # A6 17: timing launches spend the same hard cap
+        o2, sp2, _, _ = _cli(d, monkeypatch, tmp_path, "run", _units(["after-t"], instant=True), workers=1,
+                             cap=0.9 * T, out=tmp_path / "OUT-after", ledger=paths["ledger"])
+        if sp2 or _exit(o2).get("status") != "capped":
+            bad.append(f"a run whose cap the timing launch spent: {len(sp2)} spawns, marker {_exit(o2)}")
+        o3, sp3, _, _ = _cli(d, monkeypatch, tmp_path, "run", _units(["after-u"], instant=True), workers=1,
+                             cap=3600.0, forecast=0.4 * T, out=tmp_path / "OUT-after2", ledger=paths["ledger"])
+        if len(sp3) != 1 or _exit(o3).get("status") != "complete":
+            bad.append(f"timing rows counted toward the 1.5 x forecast limit: {len(sp3)} spawns, marker {_exit(o3)}")
+    o4, _, _, _ = _cli(d, monkeypatch, tmp_path, "timing", _units(["t-slow"], slow="t-slow"), workers=1, cap=3.0,
+                       out=tmp_path / "OUT-cut", ledger=tmp_path / "ledger-cut.jsonl")
+    r4 = o4 / "timing_receipt.json"
+    if (r4.exists() and json.loads(r4.read_text()).get("complete")) or _exit(o4).get("status") != "capped":
+        bad.append(f"an interrupted timing launch left a complete receipt or marker {_exit(o4)}")
+    _fail("Q8", bad, 14, "timing-mode outputs that leak outcomes or lack the bound receipt")
 
 
 def test_q8_timing_list_is_the_first_20_units_that_pass_prepare(monkeypatch, tmp_path):
@@ -2627,7 +2662,8 @@ def test_q8_resume_reuses_finished_units_only_under_the_same_binding(monkeypatch
     """Q8 (A6 17, 20): a run interrupted by SIGTERM after its first unit kills the worker in flight, charges the launch
     and exits "interrupted". A resume with the same units, allocation log and cap spawns workers only for the
     unfinished units, leaves the finished file unchanged and completes. A rerun with another D, another unit input, or
-    a worker count other than the allocation log's is refused: no worker, no unit file changed."""
+    a worker count or host other than the allocation log's is refused: no worker, no unit file changed. The
+    interrupted launch's charge spends the cap of a later launch on the same ledger."""
     d = _need("Q8", "round32_p2_dispatch", "main", "worker_argv")
     _need_dev()
     units = _units(["res-one", "res-two", "res-three"])
@@ -2667,13 +2703,19 @@ def test_q8_resume_reuses_finished_units_only_under_the_same_binding(monkeypatch
     changed[1]["public"]["game/dollars"] = int(changed[1]["public"]["game/dollars"]) + 1
     for name, kw in (("another D", {"units": units, "dlog": {**dlog, "D": 16}}),
                      ("another unit input", {"units": changed, "dlog": dlog}),
-                     ("a worker count other than the allocation log's", {"units": units, "dlog": dlog, "workers": 2})):
+                     ("a worker count other than the allocation log's", {"units": units, "dlog": dlog, "workers": 2}),
+                     ("a host other than the allocation log's", {"units": units, "dlog": {**dlog, "host": "other-host"}})):
         _, sp3, _, _ = _cli(d, monkeypatch, tmp_path, "run", kw["units"], workers=kw.get("workers", 1), cap=3600,
                             out=out, ledger=led, dlog=kw["dlog"])
         now = {f.name: f.read_bytes() for f in (out / "units").glob("*.json")}
         if sp3 or now != after or _exit(out).get("status") != "refused":
             bad.append(f"{name}: {len(sp3)} spawns, unit files changed {now != after}, marker {_exit(out)}")
-    _fail("Q8", bad, 8, "resume behaviour that differs from A6 20")
+    charge = float(_jsonl(led)[0].get("wall_seconds", 0)) if _jsonl(led) else 0.0
+    o5, sp5, _, _ = _cli(d, monkeypatch, tmp_path, "run", _units(["res-late"], instant=True), workers=1,
+                         cap=0.9 * charge, out=tmp_path / "OUT-late", ledger=led)
+    if sp5 or _exit(o5).get("status") != "capped":
+        bad.append(f"a run whose cap the interrupted launch spent: {len(sp5)} spawns, marker {_exit(o5)}")
+    _fail("Q8", bad, 10, "resume behaviour that differs from A6 17 and 20")
 
 
 def test_q8_an_isolation_failure_stops_phase_2(monkeypatch, tmp_path):
