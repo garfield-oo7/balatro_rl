@@ -504,7 +504,7 @@ def test_exit_predicates():
                dict(preflight_fail=1, scored=2), dict(degenerate=3, scored=0)]:
         assert not r33.fully_scored_negative(r33_row(**kw)), kw
     hide = [r33_row("current_fail", current_fail=1, eligible=3, scored=0), r33_row(preflight_fail=1, scored=2),
-            r33_row(scorer_fail=1, scored=2), r33_row(scored=2)]
+            r33_row(scorer_fail=1, scored=2)]
     assert all(r33.could_hide_positive(r) for r in hide)
     for outcome in ("free_slot", "no_offer", "hidden", "stone"):
         r = r33_row(outcome, current_attempt=0, eligible=0, scored=0, pairs_legal=0)
@@ -536,7 +536,8 @@ def test_classify():
     c = r33.classify([r33_row(visit=9, **nonqual(n_jokers=4)),
                       r33_row("swap", visit=20, ante=7, r_guard=0, **nonqual())])
     assert (c.status, c.first_pass_qualifying) == ("none", False)
-    c = r33.classify([r33_row(visit=9), r33_row(visit=10, degenerate=3, scored=0, fully_scored_negative=0)])
+    c = r33.classify([r33_row(visit=9), r33_row(visit=10, degenerate=3, scored=0, fully_scored_negative=0,
+                                                current_mean=0.0)])
     assert c.status == "none"                       # degenerate: hides no pass, blocks the negative
     assert r33.classify([]).status == "none"
     with pytest.raises(ValueError):
@@ -564,7 +565,7 @@ def test_q2_any_unscored_qualifying_exit_blocks_the_negative():
 
 #: the row replacement_rule.evaluate writes for one eligible pair on a finite all-zero current board (mean <= 0):
 #: the pair is `degenerate`, never `scorer_fail` (tests/test_shop21.py, "finite mean(old) <= 0")
-DEGENERATE = r33_row(eligible=1, scored=0, degenerate=1, fully_scored_negative=0)
+DEGENERATE = r33_row(eligible=1, scored=0, degenerate=1, fully_scored_negative=0, current_mean=0.0)
 
 
 def test_degenerate_exit_hides_no_pass_but_blocks_the_negative():
@@ -572,7 +573,8 @@ def test_degenerate_exit_hides_no_pass_but_blocks_the_negative():
     relative-margin test, so the exit is not U (with P = 263 and no other U, gate 2 is a definite stop). It is not
     fully scored, so it still keeps the copy-deal out of N. The same holds for a pre-flight or scorer failure at that
     exit: had it scored, it would have been degenerate too."""
-    mixed = r33_row(eligible=3, scored=0, degenerate=1, preflight_fail=1, scorer_fail=1, fully_scored_negative=0)
+    mixed = r33_row(eligible=3, scored=0, degenerate=1, preflight_fail=1, scorer_fail=1, fully_scored_negative=0,
+                    current_mean=0.0)
     for exit_ in (DEGENERATE, mixed):
         assert not r33.could_hide_positive(exit_)
         assert r33.classify([exit_]).status == "none"

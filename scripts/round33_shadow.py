@@ -12,8 +12,9 @@ copy's base mask and post-sale policy mask; restore the three generator states; 
 A policy mask that rejects the sale or the buy raises AssertionError (a mask defect); the copy's base mask refusing the
 buy raises `replacement_rule.HalfSwap`, as b1's `execute` would. Either stops the run.
 
-**Logs.** `r33_log`, one row per call (`COLUMNS`; the field meanings are build_design.md's table), and the row fields
-`r33_calls`, `r33_swaps`, `r33_seconds`. A row's `receipt` is "" or, at the game's first qualifying swap (kind
+**Logs.** `r33_log`, one row per call (`COLUMNS`; the field meanings are build_design.md's table; `current_mean` is
+the unrounded mean of R's current-board scores, `evaluate`'s m_old, or "" when the board was not scored), and the row
+fields `r33_calls`, `r33_swaps`, `r33_seconds`. A row's `receipt` is "" or, at the game's first qualifying swap (kind
 "positive") and its first qualifying fully scored negative (kind "negative"), the state receipt: the exit snapshot
 gzipped and base64-encoded, `rebuild_state`, the live observation's sha256, and (positive) the true entries of the
 pre-sale and post-sale policy masks.
@@ -33,9 +34,9 @@ import rust_shop_state as rs3
 import shop26_stage_b as s26
 
 COLUMNS = ("seed", "visit", "ante", "step", "events_before", "r_guard", "dollars", "n_jokers", "agent_joker_sales",
-           "agent_joker_buys", "qualifying", "outcome", "current_attempt", "current_fail", "pairs_legal", "eligible",
-           "preflight_fail", "scorer_fail", "degenerate", "passing", "scored", "sell_sid", "sell_key", "buy_sid",
-           "buy_key", "buy_slot", "pre_mask_ok", "post_policy_ok", "post_base_ok", "sale_action", "buy_action",
+           "agent_joker_buys", "qualifying", "outcome", "current_attempt", "current_fail", "current_mean",
+           "pairs_legal", "eligible", "preflight_fail", "scorer_fail", "degenerate", "passing", "scored", "sell_sid",
+           "sell_key", "buy_sid", "buy_key", "buy_slot", "pre_mask_ok", "post_policy_ok", "post_base_ok", "sale_action", "buy_action",
            "fully_scored_negative", "receipt", "seconds")
 QUALIFY_ANTES = (4, 5, 6)
 MIN_JOKERS = 5
@@ -159,7 +160,8 @@ def shadow_exit(env, rw, ctrl, seed: int, step: int, obs, mask, table, snap, pha
                    eligible=int(r["pairs_legal"]) - sum(int(r[f"inel_{x}"]) for x in rao.REASONS),
                    preflight_fail=int(r["preflight_fail"]), scorer_fail=int(r["scorer_fail"]),
                    degenerate=int(r["degenerate"]), passing=int(r["passing"]),
-                   scored=sum(p.get("status") in ("pass", "fail") for p in rec.pairs))
+                   scored=sum(p.get("status") in ("pass", "fail") for p in rec.pairs),
+                   current_mean="" if rec.old is None else float(rec.old.mean()))
         row["qualifying"] = int(qualifying(row["ante"], row["n_jokers"], row["dollars"], sales, buys))
         row["fully_scored_negative"] = int(fully_scored_negative(row))
         kept = None

@@ -24,6 +24,7 @@ import glob
 import gzip
 import hashlib
 import json
+import math
 import re
 from collections.abc import Iterable, Iterator
 from fractions import Fraction
@@ -492,47 +493,78 @@ SCORE_FAILS = ("preflight_fail", "scorer_fail", "degenerate")
 MASKS = ("pre_mask_ok", "post_policy_ok", "post_base_ok")
 
 
+def current_mean(row: dict) -> float | None:
+    """The row's `current_mean` (Interface v2 C): the finite mean of R's current-board scores, None for "" (the board
+    was not scored). KeyError when the field is missing; ValueError for anything but "" or a finite JSON number."""
+    v = row["current_mean"]
+    if v == "":
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        raise ValueError(f"current_mean {v!r} is neither \"\" nor a finite number")
+    return float(v)
+
+
 def fully_scored_negative(row: dict) -> bool:
-    """Prereg Q2 at one exit: R found no pass on a scored current board (`current_attempt` 1, `current_fail` 0), with at
-    least one eligible pair and every eligible pair scored pass/fail (no pre-flight failure, scorer failure or
-    degenerate score; `scored == eligible`)."""
+    """Prereg Q2 at one exit: R found no pass on a scored current board (`current_attempt` 1, `current_fail` 0) with a
+    positive mean, with at least one eligible pair and every eligible pair scored pass/fail (no pre-flight failure,
+    scorer failure or degenerate score; `scored == eligible`). A board with mean <= 0 is never fully scored."""
     return (row["outcome"] == "no_pass" and int(row["current_attempt"]) == 1 and int(row["current_fail"]) == 0
-            and int(row["eligible"]) >= 1 and all(int(row[k]) == 0 for k in SCORE_FAILS)
-            and int(row["scored"]) == int(row["eligible"]))
+            and (current_mean(row) or 0.0) > 0 and int(row["eligible"]) >= 1
+            and all(int(row[k]) == 0 for k in SCORE_FAILS) and int(row["scored"]) == int(row["eligible"]))
 
 
 def could_hide_positive(row: dict) -> bool:
-    """Prereg Q1's "unresolved" at one non-swap exit: missing scoring could change R's answer to a pass. True when the
-    current board's score failed (`current_fail`), or an eligible pair failed its pre-flight or its score, or
-    (defensively) at a `no_pass` exit some eligible pair has no status at all.
+    """Prereg Q1's "unresolved" at one exit (Interface v2 C): missing scoring could change R's answer to a pass. True
+    only when the current board's score failed (`current_fail` 1), or the current mean is positive and an eligible pair
+    failed its pre-flight or its score (`preflight_fail`, `scorer_fail`). Never at a `swap` exit.
 
-    Not at an exit with a `degenerate` pair. `replacement_rule.evaluate` counts a pair degenerate only when the current
-    board's mean score, computed once per exit and checked finite (else `current_fail`), is <= 0. R's relative margin
-    `mean_new / mean_old - 1` is then undefined and no pair at that exit can pass; a pair that failed its pre-flight or
-    score there would have been degenerate too. Such an exit hides no pass, but it is not fully scored, so it still
-    keeps the copy-deal out of N (`classify`).
+    The current mean decides, not which candidates returned a score (Sol r2 finding 9). In
+    `scripts/replacement_rule.py` `evaluate`, the current board is scored once per exit (line 487, finite-checked at
+    488-489, else `current_fail`); the scores are kept as `rec.old` (line 494, the shadow's `current_mean` is their
+    mean) and m_old is taken at line 495, before the first pre-flight (the pair loop at line 497). A pair passes only
+    through R's relative margin `mean_new / m_old - 1` (computed at line 523, tested at line 539), which exists only
+    when m_old > 0 (line 521; otherwise the pair is `degenerate`). So with `current_mean` <= 0 no candidate can pass,
+    whatever its pre-flight or score did, and the exit hides no positive. It is not fully scored either, so it
+    keeps its copy-deal out of N (`classify`).
 
     R's own refusals before any scoring (`free_slot`, `no_offer`, `hidden`, `stone`, `no_pass` with no eligible pair)
-    are R's actual answer, so they hide nothing. The chosen-pair mask check cannot hide a positive in a finished run: a
-    mask rejection stops the run (prereg 3(a) step 4), and `check_r33_row` refuses such a row."""
+    are R's actual answer, so they hide nothing. A scored board leaves no eligible pair without a status
+    (`check_r33_row`). The chosen-pair mask check cannot hide a positive in a finished run: a mask rejection stops the
+    run (prereg 3(a) step 4), and `check_r33_row` refuses such a row."""
     if row["outcome"] == "swap":
         return False
-    if row["outcome"] == "current_fail" or int(row["current_fail"]) > 0:
+    if int(row["current_fail"]) == 1:
         return True
-    if int(row["degenerate"]) > 0:
-        return False
-    accounted = int(row["scored"]) + sum(int(row[k]) for k in SCORE_FAILS)
-    return (int(row["preflight_fail"]) > 0 or int(row["scorer_fail"]) > 0
-            or (row["outcome"] == "no_pass" and accounted < int(row["eligible"])))
+    m = current_mean(row)
+    return m is not None and m > 0 and (int(row["preflight_fail"]) > 0 or int(row["scorer_fail"]) > 0)
 
 
 def check_r33_row(row: dict) -> None:
-    """Refuses (ValueError) an `r33_log` row the gates cannot trust: an unknown outcome, a stored `qualifying` or
-    `fully_scored_negative` flag that disagrees with its own fields, an R guard flag outside Antes 4-6, or a `swap`
-    row whose three mask results are not all 1 (a finished run cannot hold one; the assertion stops the run)."""
+    """Refuses (ValueError) an `r33_log` row the gates cannot trust: an unknown outcome; a missing or malformed
+    `current_mean`, or one that disagrees with the row (a number exactly when the board was scored, `current_attempt`
+    1 and `current_fail` 0); `current_fail` disagreeing with the outcome; on a scored board, eligible pairs without a
+    status (`scored + preflight_fail + scorer_fail + degenerate != eligible`), a degenerate pair with a positive mean,
+    a scored pair or a `swap` with a mean <= 0 (`evaluate` cannot write these); a stored `qualifying` or
+    `fully_scored_negative` flag that disagrees with its own fields; an R guard flag outside Antes 4-6; or a `swap` row
+    whose three mask results are not all 1 (a finished run cannot hold one; the assertion stops the run)."""
     where = f"r33_log row (seed {row.get('seed')}, visit {row.get('visit')})"
     if row["outcome"] not in R_OUTCOMES:
         raise ValueError(f"{where}: unknown outcome {row['outcome']!r}")
+    if "current_mean" not in row:
+        raise ValueError(f"{where}: no current_mean (Interface v2 C)")
+    m = current_mean(row)
+    scored_board = int(row["current_attempt"]) == 1 and int(row["current_fail"]) == 0
+    if (m is not None) != scored_board:
+        raise ValueError(f"{where}: current_mean {row['current_mean']!r} disagrees with current_attempt "
+                         f"{row['current_attempt']} and current_fail {row['current_fail']}")
+    if (row["outcome"] == "current_fail") != (int(row["current_fail"]) == 1):
+        raise ValueError(f"{where}: outcome {row['outcome']} with current_fail {row['current_fail']}")
+    if scored_board:
+        n = {k: int(row[k]) for k in ("eligible", "scored", *SCORE_FAILS)}
+        if n["scored"] + sum(n[k] for k in SCORE_FAILS) != n["eligible"]:
+            raise ValueError(f"{where}: eligible pairs without a status {n}")
+        if (m > 0 and n["degenerate"]) or (m <= 0 and (n["scored"] or row["outcome"] == "swap")):
+            raise ValueError(f"{where}: current_mean {m} with {n} and outcome {row['outcome']}")
     if int(row["qualifying"]) != int(is_qualifying(row)):
         raise ValueError(f"{where}: qualifying flag {row['qualifying']} disagrees with its fields")
     if int(row["fully_scored_negative"]) != int(fully_scored_negative(row)):
