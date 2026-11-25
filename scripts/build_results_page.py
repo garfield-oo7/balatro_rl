@@ -242,6 +242,47 @@ def round31_table() -> str:
             'opportunities in the shops before the late bosses.</p>')
 
 
+ROUND32_CLASSES = {"K1": "Top-hand Planet", "K2": "Celestial pack, left", "K4": "Deck-fixing Tarot",
+                   "K5": "Arcana pack, left", "K7": "Standard pack, left", "K9": "Spectral pack, left",
+                   "K11": "Voucher", "K12": "$25 threshold"}   # plan v4 section 4.3, the Phase 2 roster's classes
+
+
+def round32_table() -> str:
+    """Round 32's card table (entry 73), from data/round32_phase2_rule_table.tsv: the status and the primary reason of
+    each late rule Phase 2 scored, and a count of the other rows by window and status. The effect, E and W columns stay
+    out: no target cell validated, so they are unvalidated diagnostics (Sol's result review)."""
+    from html import escape
+    with open(DATA / "round32_phase2_rule_table.tsv", newline="") as f:
+        rows = list(csv.DictReader(f, delimiter="\t"))
+    roster = [r for r in rows if r["window"] == "late" and r["rule"] in ROUND32_CLASSES]
+    primary = lambda r: r["reason"].split(" (coverage")[0]                       # noqa: E731
+    lines = "".join(f'<tr><td>{r["rule"]} ({escape(ROUND32_CLASSES[r["rule"]])})</td><td>{escape(r["status"])}</td>'
+                    f'<td>{escape(primary(r))}</td></tr>' for r in roster)
+    rest: dict[tuple, list[str]] = {}
+    for r in rows:
+        if r not in roster:
+            rest.setdefault((r["window"], r["status"], primary(r)), []).append(r["rule"])
+    order = {"late": 0, "mid": 1, "early": 2}
+    other = "; ".join(f"{w}, {', '.join(ks)}: {escape(s)}, {escape(why)}"
+                      for (w, s, why), ks in sorted(rest.items(), key=lambda kv: (order[kv[0][0]], kv[0][1])))
+    return ('<div class="tablewrap"><table>'
+            '<tr><th>Round 32 (no training, no agent change), a facts pass on the shop records: Phase 2 replayed the '
+            'shop state where each late-window rule (next blind in Ante 7 or 8) would first have acted, with and '
+            'without the rule, from the 1,655 recorded LHF2RR78AOa4 games on spent deals 980000&ndash;980999 '
+            '(1,075 states, 128 draws per arm, on the Mac)</th><th>Status</th><th>Reason</th></tr>'
+            + lines +
+            f'<tr><td colspan=3>Other rows, inherited from Phase 1 and given no Phase 2 slots (E_max is the Phase 1 exposure ceiling): {other}.</td></tr>'
+            '</table></div>'
+            '<p class="read"><b>How to read it (entry 73).</b> Before Phase 2 could credit a rule with an effect in a '
+            'target blind cell, the replays had to pass a validation test in that cell: the replayed clear chances had '
+            'to rank the games that cleared the blind above the games that lost it (an AUC lower bound of 0.70, with '
+            'missing draws counted at their worst). No cell passed. Five cells could not pass at the frozen allocation, '
+            'and at the Ante 8 Boss the lower bound was 0.640. So every late rule is unresolved with reason '
+            '&ldquo;unvalidated horizon&rdquo;. Round 32 gives no win-rate estimate, no ranking of the rules and no '
+            'eligible pilot. The rule table keeps its effect and W columns as unvalidated diagnostics, and this page '
+            'leaves them out. Next: the Round 33 lever council.</p>')
+
+
 PAGE_METRICS = ("mean_blinds_beaten", "entropy_loss", "explained_variance")
 
 
@@ -265,7 +306,7 @@ def main() -> None:
     html = TEMPLATE
     for old, new in UPGRADES:
         html = html.replace(f"__UPGRADE_ROWS_{old}_{new}__", upgrade_table(old, new))
-    html = html.replace("__RUST_CARD__", RUST_CARD.replace("__ROUND31_TABLE__", round31_table()))
+    html = html.replace("__RUST_CARD__", RUST_CARD.replace("__ROUND31_TABLE__", round31_table()).replace("__ROUND32_TABLE__", round32_table()))
     html = html.replace("__UPGRADE_NOTE_42404f6__", UPGRADE_NOTE_42404f6).replace("__UPGRADE_READ_42404f6__", UPGRADE_READ_42404f6)
     html = (html.replace("__DATA__", payload).replace("__DATE__", date.today().strftime("%-d %b %Y"))
 
@@ -281,9 +322,10 @@ RUST_CARD = (
     '<p class="note">jackdaw rebuilt the game in Rust (0.2.3). A compatibility layer, checked number for number against '
     '42404f6 on thousands of recorded states, lets the existing networks play it unchanged, so the first Rust training '
     'continues shop02 (shop03, hand play unfrozen, and the control shop02x) instead of starting from scratch. '
-    'shop03 is the first agent trained on Rust (10 Nov, entry 43), shop04 the second (10 Nov, entry 44), shop05 step 1 a test-time shop rule on shop04c (11 Nov, entry 45), shop06 a test-time ban on two jokers plus a per-blind recorder (11 Nov, entry 46), shop07 a test-time joker-order rule (11 Nov, entry 47), shop08 the first training with joker moves unmasked, evaluated with that rule on (12 Nov, entry 48), shop09 the shop04c copies replayed on obs v2, the observation fixed to show only what a player can see (13 Nov, entry 49), shop10 the shop04c copies trained 1M more steps on obs v2 (14 Nov, entry 50), shop11 those copies (shop10v) with the lookahead hand player and the joker-order rule at test time, a 2&times;2 (14 Nov, entry 51), shop12 the shop10v copies trained 1M more steps with LH v2 as a hand-play teacher against a plain continuation (14 Nov, entry 52), shop13 the shop12c copies trained 1M more steps with half the training games started from a saved Ante 4+ state against a plain continuation (14 Nov, entry 53), shop14 the owner&rsquo;s shop habits as a test-time shop rule (OH) on the shop13c copies, with no training (14 Nov, entry 54), shop15 the parts of OH measured one at a time on the same copies (14 Nov, entry 55), shop16 the owner&rsquo;s xMult joker picks as a test-time buy filter on the same copies (14 Nov, entry 56), shop17 the lookahead hand player (LH v2) with AO on the same copies, confirmed on fresh deals (15 Nov, entry 57), shop18 the same copies trained 1M more steps with teacher v2, a hand-play teacher with targets the network can see, against two plain continuations (15 Nov, entry 58), shop19 eighteen new plain continuations of the same copies, half replaying their lineage&rsquo;s training deals and half on fresh ones, plus a test-time voucher rule (15 Nov, entry 59), shop20 the lookahead hand player started at Ante 4 instead of Ante 5 on the same copies, with no training (16 Nov, entry 60), shop21 a test-time rule that replaces one joker at the shop exit in Antes 4&ndash;6 when a whole-board score check says the new board is clearly stronger, on the same copies with that hand player, with no training (17 Nov, entry 61), shop22 the same rule scored against the coming boss instead of a neutral Small Blind, stopped before its main test because too few games changed (18 Nov, entry 62), shop25 a test-time rule that rerolls the shop at the exit in Antes 4&ndash;6 when R finds no passing trade and runs R&rsquo;s score check on the new offers, spending only money above the interest cap, with no training (20 Nov, entry 64), shop26 Stage B what a copy joker (Blueprint, Brainstorm) is worth to the same copies when a scripted rule buys one, with no training, an interim result before shop26&rsquo;s training stage (20 Nov, entry 65), Round 27 the same rule RR also at the Ante 7&ndash;8 shops (RR78), with no training (20 Nov, entry 66), Round 28 a pilot of B1, RR78 spending down to $0 at the last shop before the Ante 8 Boss, stopped by its go rule, with no training (21 Nov, entry 67); Round 29 LHF, the lookahead hand player also at the four face-down-card bosses, from public information, with no training (23 Nov, entry 68); Round 30 DC, a scripted rule that buys the Director&rsquo;s Cut voucher and rerolls three deadly Ante 8 Bosses, stopped at Stage A by its harm rule, with no training (23 Nov, entry 70); Round 31 LD, a last-hand discard when every searched play has a value of zero, a pilot on spent deals stopped by its go rule, with no training (24 Nov, entry 71); every row below this card is still 42404f6 or older. '
-    'The Round 31, Round 30, Round 29, Round 28, Round 27, shop26, shop25, shop22, shop21, shop20, shop19, shop18, shop17, shop16, shop15, shop14, shop13, shop12, shop11, shop10 and shop09 tables are played on obs v2. Every table below them is obs v1: the observation those copies trained on, which leaked some hidden information (entry 49).</p>'
+    'shop03 is the first agent trained on Rust (10 Nov, entry 43), shop04 the second (10 Nov, entry 44), shop05 step 1 a test-time shop rule on shop04c (11 Nov, entry 45), shop06 a test-time ban on two jokers plus a per-blind recorder (11 Nov, entry 46), shop07 a test-time joker-order rule (11 Nov, entry 47), shop08 the first training with joker moves unmasked, evaluated with that rule on (12 Nov, entry 48), shop09 the shop04c copies replayed on obs v2, the observation fixed to show only what a player can see (13 Nov, entry 49), shop10 the shop04c copies trained 1M more steps on obs v2 (14 Nov, entry 50), shop11 those copies (shop10v) with the lookahead hand player and the joker-order rule at test time, a 2&times;2 (14 Nov, entry 51), shop12 the shop10v copies trained 1M more steps with LH v2 as a hand-play teacher against a plain continuation (14 Nov, entry 52), shop13 the shop12c copies trained 1M more steps with half the training games started from a saved Ante 4+ state against a plain continuation (14 Nov, entry 53), shop14 the owner&rsquo;s shop habits as a test-time shop rule (OH) on the shop13c copies, with no training (14 Nov, entry 54), shop15 the parts of OH measured one at a time on the same copies (14 Nov, entry 55), shop16 the owner&rsquo;s xMult joker picks as a test-time buy filter on the same copies (14 Nov, entry 56), shop17 the lookahead hand player (LH v2) with AO on the same copies, confirmed on fresh deals (15 Nov, entry 57), shop18 the same copies trained 1M more steps with teacher v2, a hand-play teacher with targets the network can see, against two plain continuations (15 Nov, entry 58), shop19 eighteen new plain continuations of the same copies, half replaying their lineage&rsquo;s training deals and half on fresh ones, plus a test-time voucher rule (15 Nov, entry 59), shop20 the lookahead hand player started at Ante 4 instead of Ante 5 on the same copies, with no training (16 Nov, entry 60), shop21 a test-time rule that replaces one joker at the shop exit in Antes 4&ndash;6 when a whole-board score check says the new board is clearly stronger, on the same copies with that hand player, with no training (17 Nov, entry 61), shop22 the same rule scored against the coming boss instead of a neutral Small Blind, stopped before its main test because too few games changed (18 Nov, entry 62), shop25 a test-time rule that rerolls the shop at the exit in Antes 4&ndash;6 when R finds no passing trade and runs R&rsquo;s score check on the new offers, spending only money above the interest cap, with no training (20 Nov, entry 64), shop26 Stage B what a copy joker (Blueprint, Brainstorm) is worth to the same copies when a scripted rule buys one, with no training, an interim result before shop26&rsquo;s training stage (20 Nov, entry 65), Round 27 the same rule RR also at the Ante 7&ndash;8 shops (RR78), with no training (20 Nov, entry 66), Round 28 a pilot of B1, RR78 spending down to $0 at the last shop before the Ante 8 Boss, stopped by its go rule, with no training (21 Nov, entry 67); Round 29 LHF, the lookahead hand player also at the four face-down-card bosses, from public information, with no training (23 Nov, entry 68); Round 30 DC, a scripted rule that buys the Director&rsquo;s Cut voucher and rerolls three deadly Ante 8 Bosses, stopped at Stage A by its harm rule, with no training (23 Nov, entry 70); Round 31 LD, a last-hand discard when every searched play has a value of zero, a pilot on spent deals stopped by its go rule, with no training (24 Nov, entry 71); Round 32 a facts pass on the shop records that replayed late-game shop rules from the same states with and without each rule, where no rule could be judged because no target blind passed the validation test, with no training (26 Nov, entry 73); every row below this card is still 42404f6 or older. '
+    'The Round 32, Round 31, Round 30, Round 29, Round 28, Round 27, shop26, shop25, shop22, shop21, shop20, shop19, shop18, shop17, shop16, shop15, shop14, shop13, shop12, shop11, shop10 and shop09 tables are played on obs v2. Every table below them is obs v1: the observation those copies trained on, which leaked some hidden information (entry 49).</p>'
     '__ROUND31_TABLE__'
+    '__ROUND32_TABLE__'
     '<div class="tablewrap"><table>'
     '<tr><th>Round 30 (no training), STOPPED AT STAGE A (harm rule S2): the shop13c copies with LHF2RR78DCAOa4 (LHF2RR78AOa4 plus DC: buy Director&rsquo;s Cut at the first shop visit where it is available with $35 or more on entry (a later shop in the same ante can qualify), then pay $10 to reroll Violet Vessel, Amber Acorn or Crimson Heart at the Ante 8 Boss) against LHF2RR78AOa4 (the baseline), every cell played on obs v2, on the Mac; the 533 purchase games on spent deals 980000&ndash;980999 against the Round 29 record (1,000 deals, zero-filled)</th>'
     '<th class=num>Purchases</th><th class=num>Boss rerolls (floor)</th><th class=num>H_A: blinds before the Ante 8 Boss, DC &minus; baseline</th><th class=num>Wins gained / lost (in-sample)</th></tr>'
