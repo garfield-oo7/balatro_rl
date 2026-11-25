@@ -1,6 +1,6 @@
-# Round 32 amendment A8 v2 DRAFT (25 Nov 2026): coverage-case cells in the pass rule, and the failure veto
+# Round 32 amendment A8 v2 FROZEN (25 Nov 2026): coverage-case cells in the pass rule, and the failure veto
 
-**Status.** DRAFT v2 for council round 2. Round 1: Sol AGREE on v1 (chose the draft failure veto, `advisor/round32_A8_sol_r1.md`); Opus DISAGREE on wording of item 1 (the reason mass rule; the five rules named) and item 2 (adopt the more conservative alternative; no status effect on the roster, every all-later E_max upper bound is at least 0.4011), `advisor/round32_A8_opus_r1.md`. v2 takes Opus's text for both. For the Sol + Opus council. There are at most 3 rounds; if the seats still disagree after that, the
+**Status.** FROZEN 25 Nov 2026 after council round 2: Sol AGREE (`advisor/round32_A8_sol_r2.md`), Opus AGREE (`advisor/round32_A8_opus_r2.md`). Round 1: `advisor/round32_A8_{sol,opus}_r1.md`. v2 took Opus r1's text for both items; item 2 is the more conservative alternative, which both seats accepted. Item 3 records the freeze clarifications and one conservative addition (see its source line). Later changes need a new reviewed amendment. There are at most 3 rounds; if the seats still disagree after that, the
 more conservative text is adopted. A8 answers the two AMENDMENT NEEDED items from the Sol code review of stage 2b
 (`advisor/round32_p2s2b_code_review_sol_r1.md`). It sits below A7 and amends A7 items 2 and 18 and stage 2b build call
 9. No Phase 2 run has started, and no Phase 2 outcome has been read.
@@ -53,3 +53,16 @@ item 2 says the coverage-case counterfactual "changes reasons only". Opus r3 rea
      mass, and item 1 counts the same cases, so both items use one definition. On the frozen roster no row can fail,
      since every all-later E_max upper bound is at least 0.4011, above the floor. The reading governs the code and the
      synthetic fixtures only.
+
+3. **Freeze clarifications and pilot eligibility.** *Source: Opus r2 ("clarifications to record at the freeze", and a
+   note for the coordinator). Neither seat objected to the clarifications, and none of them changes a status. The last
+   bullet is adopted at the freeze because it is the more conservative reading: it makes pilot eligibility harder and
+   never easier, and it changes no status. The stage 2b code review checks it.*
+   - **Direction mass:** item 1's "the bank whose sign is not fixed" reads as "each bank whose sign is not fixed" (A7
+     item 2).
+   - **Conversion:** item 1's E contribution bounds are at the main conversion, as E's gate is (plan 7).
+   - **Precedence:** A8 governs where it says it amends or clarifies an A7 item or build call. A7 governs everything
+     else.
+   - **Direct-pilot eligibility** (A7 item 12): use E's lower bound plus the sum of min(0, lower contribution) over
+     the coverage-case cells, as in item 1. A refusal that removes a harmful cell then cannot make a pilot eligible.
+     Only one pilot is allowed, so a wrong yes would spend it.
