@@ -1,0 +1,1597 @@
+{
+ "header": "shop26 Stage C C1 readouts per frozen prereg 5.1 (mechanism), 5.3 (fixed sample, opportunity) and 5.4 (blinds). The ordered route of 5.1 is applied by the run thread from these lines and the cohort receipt; the authoritative (no collapse) line is the cohort receipt's.",
+ "stages": [
+  "/home/lostcase/balatro_backup/from_mac/shop26c/c1_official/c1_s1/results.json: C1",
+  "/home/lostcase/balatro_backup/from_mac/shop26c/c1_official/c1_s2/results.json: C1",
+  "/home/lostcase/balatro_backup/from_mac/shop26c/c1_official/c1_s3/results.json: C1"
+ ],
+ "coverage": {
+  "copies": {
+   "P|s1": {
+    "971000-971999": 1000,
+    "973000-973999": 1000,
+    "outside": 0
+   },
+   "P|s2": {
+    "971000-971999": 1000,
+    "973000-973999": 1000,
+    "outside": 0
+   },
+   "P|s3": {
+    "971000-971999": 1000,
+    "973000-973999": 1000,
+    "outside": 0
+   },
+   "O|s1": {
+    "971000-971999": 1000,
+    "973000-973999": 1000,
+    "outside": 0
+   },
+   "O|s2": {
+    "971000-971999": 1000,
+    "973000-973999": 1000,
+    "outside": 0
+   },
+   "O|s3": {
+    "971000-971999": 1000,
+    "973000-973999": 1000,
+    "outside": 0
+   },
+   "OT|s1": {
+    "971000-971999": 1000,
+    "973000-973999": 1000,
+    "outside": 0
+   },
+   "OT|s2": {
+    "971000-971999": 1000,
+    "973000-973999": 1000,
+    "outside": 0
+   },
+   "OT|s3": {
+    "971000-971999": 1000,
+    "973000-973999": 1000,
+    "outside": 0
+   }
+  },
+  "fixed_sample": true
+ },
+ "gate_reading": "fixed sample (both blocks, all nine copies)",
+ "per_copy": {
+  "P|s1": {
+   "agent": "shop26cp_s1+ov2",
+   "games": 2000,
+   "mean_blinds": 14.686,
+   "wins": 28,
+   "blueprint": {
+    "acq": 9,
+    "buy": 6,
+    "pick": 3,
+    "acq_per_1k": 4.5,
+    "entries": 35,
+    "entries_per_1k": 17.5,
+    "live_entries": 32,
+    "live_per_1k": 16.0
+   },
+   "brainstorm": {
+    "acq": 57,
+    "buy": 55,
+    "pick": 2,
+    "acq_per_1k": 28.5,
+    "entries": 333,
+    "entries_per_1k": 166.5,
+    "live_entries": 329,
+    "live_per_1k": 164.5
+   },
+   "reconcile_ok": true
+  },
+  "P|s2": {
+   "agent": "shop26cp_s2+ov2",
+   "games": 2000,
+   "mean_blinds": 14.718,
+   "wins": 29,
+   "blueprint": {
+    "acq": 3,
+    "buy": 2,
+    "pick": 1,
+    "acq_per_1k": 1.5,
+    "entries": 37,
+    "entries_per_1k": 18.5,
+    "live_entries": 36,
+    "live_per_1k": 18.0
+   },
+   "brainstorm": {
+    "acq": 52,
+    "buy": 41,
+    "pick": 11,
+    "acq_per_1k": 26.0,
+    "entries": 440,
+    "entries_per_1k": 220.0,
+    "live_entries": 433,
+    "live_per_1k": 216.5
+   },
+   "reconcile_ok": true
+  },
+  "P|s3": {
+   "agent": "shop26cp_s3+ov2",
+   "games": 2000,
+   "mean_blinds": 14.3075,
+   "wins": 46,
+   "blueprint": {
+    "acq": 4,
+    "buy": 4,
+    "pick": 0,
+    "acq_per_1k": 2.0,
+    "entries": 26,
+    "entries_per_1k": 13.0,
+    "live_entries": 23,
+    "live_per_1k": 11.5
+   },
+   "brainstorm": {
+    "acq": 77,
+    "buy": 70,
+    "pick": 7,
+    "acq_per_1k": 38.5,
+    "entries": 601,
+    "entries_per_1k": 300.5,
+    "live_entries": 581,
+    "live_per_1k": 290.5
+   },
+   "reconcile_ok": true
+  },
+  "O|s1": {
+   "agent": "shop26co_s1+ov2",
+   "games": 2000,
+   "mean_blinds": 15.058,
+   "wins": 33,
+   "blueprint": {
+    "acq": 8,
+    "buy": 7,
+    "pick": 1,
+    "acq_per_1k": 4.0,
+    "entries": 41,
+    "entries_per_1k": 20.5,
+    "live_entries": 38,
+    "live_per_1k": 19.0
+   },
+   "brainstorm": {
+    "acq": 74,
+    "buy": 71,
+    "pick": 3,
+    "acq_per_1k": 37.0,
+    "entries": 404,
+    "entries_per_1k": 202.0,
+    "live_entries": 394,
+    "live_per_1k": 197.0
+   },
+   "reconcile_ok": true
+  },
+  "O|s2": {
+   "agent": "shop26co_s2+ov2",
+   "games": 2000,
+   "mean_blinds": 14.8695,
+   "wins": 42,
+   "blueprint": {
+    "acq": 3,
+    "buy": 2,
+    "pick": 1,
+    "acq_per_1k": 1.5,
+    "entries": 37,
+    "entries_per_1k": 18.5,
+    "live_entries": 37,
+    "live_per_1k": 18.5
+   },
+   "brainstorm": {
+    "acq": 81,
+    "buy": 69,
+    "pick": 12,
+    "acq_per_1k": 40.5,
+    "entries": 685,
+    "entries_per_1k": 342.5,
+    "live_entries": 678,
+    "live_per_1k": 339.0
+   },
+   "reconcile_ok": true
+  },
+  "O|s3": {
+   "agent": "shop26co_s3+ov2",
+   "games": 2000,
+   "mean_blinds": 15.0855,
+   "wins": 64,
+   "blueprint": {
+    "acq": 10,
+    "buy": 10,
+    "pick": 0,
+    "acq_per_1k": 5.0,
+    "entries": 80,
+    "entries_per_1k": 40.0,
+    "live_entries": 76,
+    "live_per_1k": 38.0
+   },
+   "brainstorm": {
+    "acq": 99,
+    "buy": 88,
+    "pick": 11,
+    "acq_per_1k": 49.5,
+    "entries": 845,
+    "entries_per_1k": 422.5,
+    "live_entries": 827,
+    "live_per_1k": 413.5
+   },
+   "reconcile_ok": true
+  },
+  "OT|s1": {
+   "agent": "shop26cot_s1+ov2",
+   "games": 2000,
+   "mean_blinds": 14.606,
+   "wins": 29,
+   "blueprint": {
+    "acq": 17,
+    "buy": 12,
+    "pick": 5,
+    "acq_per_1k": 8.5,
+    "entries": 65,
+    "entries_per_1k": 32.5,
+    "live_entries": 61,
+    "live_per_1k": 30.5
+   },
+   "brainstorm": {
+    "acq": 82,
+    "buy": 74,
+    "pick": 8,
+    "acq_per_1k": 41.0,
+    "entries": 512,
+    "entries_per_1k": 256.0,
+    "live_entries": 501,
+    "live_per_1k": 250.5
+   },
+   "reconcile_ok": true
+  },
+  "OT|s2": {
+   "agent": "shop26cot_s2+ov2",
+   "games": 2000,
+   "mean_blinds": 14.784,
+   "wins": 46,
+   "blueprint": {
+    "acq": 13,
+    "buy": 11,
+    "pick": 2,
+    "acq_per_1k": 6.5,
+    "entries": 42,
+    "entries_per_1k": 21.0,
+    "live_entries": 41,
+    "live_per_1k": 20.5
+   },
+   "brainstorm": {
+    "acq": 105,
+    "buy": 94,
+    "pick": 11,
+    "acq_per_1k": 52.5,
+    "entries": 830,
+    "entries_per_1k": 415.0,
+    "live_entries": 822,
+    "live_per_1k": 411.0
+   },
+   "reconcile_ok": true
+  },
+  "OT|s3": {
+   "agent": "shop26cot_s3+ov2",
+   "games": 2000,
+   "mean_blinds": 14.623,
+   "wins": 56,
+   "blueprint": {
+    "acq": 20,
+    "buy": 19,
+    "pick": 1,
+    "acq_per_1k": 10.0,
+    "entries": 81,
+    "entries_per_1k": 40.5,
+    "live_entries": 72,
+    "live_per_1k": 36.0
+   },
+   "brainstorm": {
+    "acq": 116,
+    "buy": 105,
+    "pick": 11,
+    "acq_per_1k": 58.0,
+    "entries": 909,
+    "entries_per_1k": 454.5,
+    "live_entries": 888,
+    "live_per_1k": 444.0
+   },
+   "reconcile_ok": true
+  }
+ },
+ "games": {
+  "rule": "(games) per lineage: Blueprint acquisitions (buy + pick) per 1,000 games > matched P's AND live Blueprint blind entries per 1,000 games > matched P's (both strict); the arm line passes only when all three lineages s1-s3 are present and each passes",
+  "O": {
+   "lineages": {
+    "s1": {
+     "present": true,
+     "acq_per_1k": 4.0,
+     "p_acq_per_1k": 4.5,
+     "live_per_1k": 19.0,
+     "p_live_per_1k": 16.0,
+     "acq_more": false,
+     "live_more": true,
+     "pass": false
+    },
+    "s2": {
+     "present": true,
+     "acq_per_1k": 1.5,
+     "p_acq_per_1k": 1.5,
+     "live_per_1k": 18.5,
+     "p_live_per_1k": 18.0,
+     "acq_more": false,
+     "live_more": true,
+     "pass": false
+    },
+    "s3": {
+     "present": true,
+     "acq_per_1k": 5.0,
+     "p_acq_per_1k": 2.0,
+     "live_per_1k": 38.0,
+     "p_live_per_1k": 11.5,
+     "acq_more": true,
+     "live_more": true,
+     "pass": true
+    }
+   },
+   "arm": "FAIL"
+  },
+  "OT": {
+   "lineages": {
+    "s1": {
+     "present": true,
+     "acq_per_1k": 8.5,
+     "p_acq_per_1k": 4.5,
+     "live_per_1k": 30.5,
+     "p_live_per_1k": 16.0,
+     "acq_more": true,
+     "live_more": true,
+     "pass": true
+    },
+    "s2": {
+     "present": true,
+     "acq_per_1k": 6.5,
+     "p_acq_per_1k": 1.5,
+     "live_per_1k": 20.5,
+     "p_live_per_1k": 18.0,
+     "acq_more": true,
+     "live_more": true,
+     "pass": true
+    },
+    "s3": {
+     "present": true,
+     "acq_per_1k": 10.0,
+     "p_acq_per_1k": 2.0,
+     "live_per_1k": 36.0,
+     "p_live_per_1k": 11.5,
+     "acq_more": true,
+     "live_more": true,
+     "pass": true
+    }
+   },
+   "arm": "PASS"
+  }
+ },
+ "kept": {
+  "P": {
+   "arm": "P",
+   "copies": 3,
+   "acq": 16,
+   "classes": {
+    "sold_within": 4,
+    "forced_within": 0,
+    "ended_within": 4,
+    "kept": 8
+   },
+   "observed": 12,
+   "observed_share": 0.75,
+   "sold_within_share": 0.25,
+   "sold_line": true,
+   "entries": 98,
+   "live_entries": 91,
+   "live_share": 0.928571,
+   "live_line": true,
+   "verdict": "HOLD: under 30",
+   "sales": {
+    "sold_within": 4,
+    "with_sale_row": 4,
+    "ao1_live": 2,
+    "live": 1,
+    "ao1_live_share": 0.5,
+    "live_share": 0.25,
+    "target_keys": {
+     "-": 3,
+     "j_seeing_double": 1
+    },
+    "ao1_target_keys": {
+     "-": 2,
+     "j_joker": 1,
+     "j_seeing_double": 1
+    }
+   }
+  },
+  "O": {
+   "arm": "O",
+   "copies": 3,
+   "acq": 21,
+   "classes": {
+    "sold_within": 1,
+    "forced_within": 0,
+    "ended_within": 3,
+    "kept": 17
+   },
+   "observed": 18,
+   "observed_share": 0.857143,
+   "sold_within_share": 0.047619,
+   "sold_line": true,
+   "entries": 158,
+   "live_entries": 151,
+   "live_share": 0.955696,
+   "live_line": true,
+   "verdict": "HOLD: under 30",
+   "sales": {
+    "sold_within": 1,
+    "with_sale_row": 1,
+    "ao1_live": 1,
+    "live": 1,
+    "ao1_live_share": 1.0,
+    "live_share": 1.0,
+    "target_keys": {
+     "j_swashbuckler": 1
+    },
+    "ao1_target_keys": {
+     "j_swashbuckler": 1
+    }
+   }
+  },
+  "OT": {
+   "arm": "OT",
+   "copies": 3,
+   "acq": 50,
+   "classes": {
+    "sold_within": 14,
+    "forced_within": 0,
+    "ended_within": 6,
+    "kept": 30
+   },
+   "observed": 44,
+   "observed_share": 0.88,
+   "sold_within_share": 0.28,
+   "sold_line": false,
+   "entries": 188,
+   "live_entries": 174,
+   "live_share": 0.925532,
+   "live_line": true,
+   "verdict": "FAIL",
+   "sales": {
+    "sold_within": 14,
+    "with_sale_row": 14,
+    "ao1_live": 8,
+    "live": 1,
+    "ao1_live_share": 0.571429,
+    "live_share": 0.071429,
+    "target_keys": {
+     "-": 13,
+     "j_droll": 1
+    },
+    "ao1_target_keys": {
+     "-": 6,
+     "j_jolly": 1,
+     "j_misprint": 1,
+     "j_drivers_license": 1,
+     "j_seeing_double": 1,
+     "j_droll": 1,
+     "j_abstract": 1,
+     "j_duo": 1,
+     "j_swashbuckler": 1
+    }
+   }
+  }
+ },
+ "trace": {
+  "copies": {
+   "P|s1": {
+    "reached_live": 5,
+    "reached_not_live": 2,
+    "sold_first": 2,
+    "forced_first": 0,
+    "game_ended_first": 0
+   },
+   "P|s2": {
+    "reached_live": 2,
+    "reached_not_live": 1,
+    "sold_first": 0,
+    "forced_first": 0,
+    "game_ended_first": 0
+   },
+   "P|s3": {
+    "reached_live": 3,
+    "reached_not_live": 1,
+    "sold_first": 0,
+    "forced_first": 0,
+    "game_ended_first": 0
+   },
+   "O|s1": {
+    "reached_live": 6,
+    "reached_not_live": 2,
+    "sold_first": 0,
+    "forced_first": 0,
+    "game_ended_first": 0
+   },
+   "O|s2": {
+    "reached_live": 3,
+    "reached_not_live": 0,
+    "sold_first": 0,
+    "forced_first": 0,
+    "game_ended_first": 0
+   },
+   "O|s3": {
+    "reached_live": 8,
+    "reached_not_live": 2,
+    "sold_first": 0,
+    "forced_first": 0,
+    "game_ended_first": 0
+   },
+   "OT|s1": {
+    "reached_live": 10,
+    "reached_not_live": 4,
+    "sold_first": 3,
+    "forced_first": 0,
+    "game_ended_first": 0
+   },
+   "OT|s2": {
+    "reached_live": 5,
+    "reached_not_live": 1,
+    "sold_first": 7,
+    "forced_first": 0,
+    "game_ended_first": 0
+   },
+   "OT|s3": {
+    "reached_live": 13,
+    "reached_not_live": 5,
+    "sold_first": 2,
+    "forced_first": 0,
+    "game_ended_first": 0
+   }
+  },
+  "arms": {
+   "P": {
+    "reached_live": 10,
+    "reached_not_live": 4,
+    "sold_first": 2
+   },
+   "O": {
+    "reached_live": 17,
+    "reached_not_live": 4
+   },
+   "OT": {
+    "reached_live": 28,
+    "reached_not_live": 10,
+    "sold_first": 12
+   }
+  }
+ },
+ "opportunity": {
+  "copies": {
+   "P|s1": {
+    "opportunities": 142,
+    "deals_with_two": 0,
+    "fates": {
+     "bought": 6,
+     "lost_reroll": 32,
+     "lost_exit": 104,
+     "lost_other": 0,
+     "game_end": 0
+    },
+    "bought": 6,
+    "buy_share": 0.042254,
+    "wilson95": [
+     0.019507,
+     0.089114
+    ],
+    "visits_seen": 157,
+    "visits_eligible": 147,
+    "visits_bought": 6,
+    "pack_shown": 12,
+    "pack_picked": 3
+   },
+   "P|s2": {
+    "opportunities": 136,
+    "deals_with_two": 0,
+    "fates": {
+     "bought": 2,
+     "lost_reroll": 19,
+     "lost_exit": 115,
+     "lost_other": 0,
+     "game_end": 0
+    },
+    "bought": 2,
+    "buy_share": 0.014706,
+    "wilson95": [
+     0.004042,
+     0.052032
+    ],
+    "visits_seen": 151,
+    "visits_eligible": 142,
+    "visits_bought": 2,
+    "pack_shown": 23,
+    "pack_picked": 1
+   },
+   "P|s3": {
+    "opportunities": 128,
+    "deals_with_two": 0,
+    "fates": {
+     "bought": 4,
+     "lost_reroll": 21,
+     "lost_exit": 103,
+     "lost_other": 0,
+     "game_end": 0
+    },
+    "bought": 4,
+    "buy_share": 0.03125,
+    "wilson95": [
+     0.012218,
+     0.077598
+    ],
+    "visits_seen": 143,
+    "visits_eligible": 132,
+    "visits_bought": 4,
+    "pack_shown": 11,
+    "pack_picked": 0
+   },
+   "O|s1": {
+    "opportunities": 162,
+    "deals_with_two": 0,
+    "fates": {
+     "bought": 7,
+     "lost_reroll": 47,
+     "lost_exit": 108,
+     "lost_other": 0,
+     "game_end": 0
+    },
+    "bought": 7,
+    "buy_share": 0.04321,
+    "wilson95": [
+     0.021086,
+     0.086495
+    ],
+    "visits_seen": 178,
+    "visits_eligible": 167,
+    "visits_bought": 7,
+    "pack_shown": 16,
+    "pack_picked": 1
+   },
+   "O|s2": {
+    "opportunities": 156,
+    "deals_with_two": 0,
+    "fates": {
+     "bought": 2,
+     "lost_reroll": 48,
+     "lost_exit": 106,
+     "lost_other": 0,
+     "game_end": 0
+    },
+    "bought": 2,
+    "buy_share": 0.012821,
+    "wilson95": [
+     0.003523,
+     0.045535
+    ],
+    "visits_seen": 174,
+    "visits_eligible": 160,
+    "visits_bought": 2,
+    "pack_shown": 17,
+    "pack_picked": 1
+   },
+   "O|s3": {
+    "opportunities": 155,
+    "deals_with_two": 0,
+    "fates": {
+     "bought": 10,
+     "lost_reroll": 38,
+     "lost_exit": 107,
+     "lost_other": 0,
+     "game_end": 0
+    },
+    "bought": 10,
+    "buy_share": 0.064516,
+    "wilson95": [
+     0.035418,
+     0.114678
+    ],
+    "visits_seen": 168,
+    "visits_eligible": 159,
+    "visits_bought": 10,
+    "pack_shown": 12,
+    "pack_picked": 0
+   },
+   "OT|s1": {
+    "opportunities": 144,
+    "deals_with_two": 0,
+    "fates": {
+     "bought": 12,
+     "lost_reroll": 43,
+     "lost_exit": 89,
+     "lost_other": 0,
+     "game_end": 0
+    },
+    "bought": 12,
+    "buy_share": 0.083333,
+    "wilson95": [
+     0.048311,
+     0.140008
+    ],
+    "visits_seen": 159,
+    "visits_eligible": 147,
+    "visits_bought": 12,
+    "pack_shown": 13,
+    "pack_picked": 5
+   },
+   "OT|s2": {
+    "opportunities": 133,
+    "deals_with_two": 0,
+    "fates": {
+     "bought": 11,
+     "lost_reroll": 26,
+     "lost_exit": 96,
+     "lost_other": 0,
+     "game_end": 0
+    },
+    "bought": 11,
+    "buy_share": 0.082707,
+    "wilson95": [
+     0.046808,
+     0.142034
+    ],
+    "visits_seen": 146,
+    "visits_eligible": 138,
+    "visits_bought": 11,
+    "pack_shown": 24,
+    "pack_picked": 2
+   },
+   "OT|s3": {
+    "opportunities": 136,
+    "deals_with_two": 0,
+    "fates": {
+     "bought": 19,
+     "lost_reroll": 39,
+     "lost_exit": 78,
+     "lost_other": 0,
+     "game_end": 0
+    },
+    "bought": 19,
+    "buy_share": 0.139706,
+    "wilson95": [
+     0.091298,
+     0.207909
+    ],
+    "visits_seen": 149,
+    "visits_eligible": 139,
+    "visits_bought": 19,
+    "pack_shown": 10,
+    "pack_picked": 1
+   }
+  },
+  "arms": {
+   "P": {
+    "opportunities": 406,
+    "bought": 12,
+    "visits_seen": 451,
+    "visits_eligible": 421,
+    "visits_bought": 12,
+    "pack_shown": 46,
+    "pack_picked": 4,
+    "fates": {
+     "bought": 12,
+     "lost_reroll": 72,
+     "lost_exit": 322,
+     "lost_other": 0,
+     "game_end": 0
+    },
+    "buy_share": 0.029557,
+    "wilson95": [
+     0.016987,
+     0.050945
+    ],
+    "status": "adequate",
+    "by_lineage": {
+     "s1": 142,
+     "s2": 136,
+     "s3": 128
+    }
+   },
+   "O": {
+    "opportunities": 473,
+    "bought": 19,
+    "visits_seen": 520,
+    "visits_eligible": 486,
+    "visits_bought": 19,
+    "pack_shown": 45,
+    "pack_picked": 2,
+    "fates": {
+     "bought": 19,
+     "lost_reroll": 133,
+     "lost_exit": 321,
+     "lost_other": 0,
+     "game_end": 0
+    },
+    "buy_share": 0.040169,
+    "wilson95": [
+     0.025864,
+     0.061883
+    ],
+    "status": "adequate",
+    "by_lineage": {
+     "s1": 162,
+     "s2": 156,
+     "s3": 155
+    }
+   },
+   "OT": {
+    "opportunities": 413,
+    "bought": 42,
+    "visits_seen": 454,
+    "visits_eligible": 424,
+    "visits_bought": 42,
+    "pack_shown": 47,
+    "pack_picked": 8,
+    "fates": {
+     "bought": 42,
+     "lost_reroll": 108,
+     "lost_exit": 263,
+     "lost_other": 0,
+     "game_end": 0
+    },
+    "buy_share": 0.101695,
+    "wilson95": [
+     0.076119,
+     0.134612
+    ],
+    "status": "adequate",
+    "by_lineage": {
+     "s1": 144,
+     "s2": 133,
+     "s3": 136
+    }
+   }
+  }
+ },
+ "blinds": {
+  "O-P": {
+   "lineages": [
+    "s1",
+    "s2",
+    "s3"
+   ],
+   "deals": 2000,
+   "paired_deals": {
+    "s1": 2000,
+    "s2": 2000,
+    "s3": 2000
+   },
+   "per_lineage": {
+    "s1": 0.372,
+    "s2": 0.1515,
+    "s3": 0.778
+   },
+   "equal_lineage_mean": 0.433833,
+   "ci95": [
+    0.306996,
+    0.560837
+   ],
+   "method": "paired deal-cluster bootstrap over the deals common to every cell of the contrast, percentile, 10000 resamples, numpy default_rng(20261125), chunks of 500"
+  },
+  "OT-P": {
+   "lineages": [
+    "s1",
+    "s2",
+    "s3"
+   ],
+   "deals": 2000,
+   "paired_deals": {
+    "s1": 2000,
+    "s2": 2000,
+    "s3": 2000
+   },
+   "per_lineage": {
+    "s1": -0.08,
+    "s2": 0.066,
+    "s3": 0.3155
+   },
+   "equal_lineage_mean": 0.1005,
+   "ci95": [
+    -0.0225,
+    0.224175
+   ],
+   "method": "paired deal-cluster bootstrap over the deals common to every cell of the contrast, percentile, 10000 resamples, numpy default_rng(20261125), chunks of 500"
+  },
+  "OT-O": {
+   "lineages": [
+    "s1",
+    "s2",
+    "s3"
+   ],
+   "deals": 2000,
+   "paired_deals": {
+    "s1": 2000,
+    "s2": 2000,
+    "s3": 2000
+   },
+   "per_lineage": {
+    "s1": -0.452,
+    "s2": -0.0855,
+    "s3": -0.4625
+   },
+   "equal_lineage_mean": -0.333333,
+   "ci95": [
+    -0.457171,
+    -0.205833
+   ],
+   "method": "paired deal-cluster bootstrap over the deals common to every cell of the contrast, percentile, 10000 resamples, numpy default_rng(20261125), chunks of 500"
+  }
+ },
+ "no_collapse": {
+  "O": {
+   "p_blinds": 87423,
+   "p_games": 6000,
+   "arm_blinds": 90026,
+   "arm_games": 6000,
+   "diff": 0.433833,
+   "pass": true
+  },
+  "OT": {
+   "p_blinds": 87423,
+   "p_games": 6000,
+   "arm_blinds": 88026,
+   "arm_games": 6000,
+   "diff": 0.1005,
+   "pass": true
+  }
+ },
+ "inputs": {
+  "results": [
+   "/home/lostcase/balatro_backup/from_mac/shop26c/c1_official/c1_s1/results.json",
+   "/home/lostcase/balatro_backup/from_mac/shop26c/c1_official/c1_s2/results.json",
+   "/home/lostcase/balatro_backup/from_mac/shop26c/c1_official/c1_s3/results.json"
+  ],
+  "jl_root": "/tmp/claude-1000/-home-lostcase-personal-projects-balatro-rl/15c76a64-9a33-4709-bf6c-3623b0b489da/scratchpad/jl_all",
+  "probes": [
+   "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/took_s1.json",
+   "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/took_s2.json",
+   "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/took_s3.json",
+   "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s1.json",
+   "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s2.json",
+   "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s3.json"
+  ]
+ },
+ "exposure": {
+  "steps_per_lane": 1000000,
+  "runs": {
+   "shop26co_s1": {
+    "arm": "O",
+    "lineage": "s1",
+    "episodes": 9249,
+    "total": {
+     "buy_blueprint": 14,
+     "pick_blueprint": 24,
+     "sell_blueprint": 15,
+     "buy_brainstorm": 160,
+     "pick_brainstorm": 33,
+     "sell_brainstorm": 80,
+     "game_held_copier": 231,
+     "exits": 128996,
+     "firings": 128996,
+     "changing": 6185,
+     "blinds": 129094,
+     "truncated": 0
+    },
+    "per_100k": {
+     "buy_blueprint": 1.4,
+     "pick_blueprint": 2.4,
+     "sell_blueprint": 1.5,
+     "buy_brainstorm": 16.0,
+     "pick_brainstorm": 3.3,
+     "sell_brainstorm": 8.0,
+     "game_held_copier": 23.1
+    }
+   },
+   "shop26co_s2": {
+    "arm": "O",
+    "lineage": "s2",
+    "episodes": 9332,
+    "total": {
+     "buy_blueprint": 12,
+     "pick_blueprint": 12,
+     "sell_blueprint": 18,
+     "buy_brainstorm": 198,
+     "pick_brainstorm": 56,
+     "sell_brainstorm": 69,
+     "game_held_copier": 279,
+     "exits": 130084,
+     "firings": 130084,
+     "changing": 6170,
+     "blinds": 130196,
+     "truncated": 0
+    },
+    "per_100k": {
+     "buy_blueprint": 1.2,
+     "pick_blueprint": 1.2,
+     "sell_blueprint": 1.8,
+     "buy_brainstorm": 19.8,
+     "pick_brainstorm": 5.6,
+     "sell_brainstorm": 6.9,
+     "game_held_copier": 27.9
+    }
+   },
+   "shop26co_s3": {
+    "arm": "O",
+    "lineage": "s3",
+    "episodes": 9478,
+    "total": {
+     "buy_blueprint": 13,
+     "pick_blueprint": 16,
+     "sell_blueprint": 9,
+     "buy_brainstorm": 280,
+     "pick_brainstorm": 53,
+     "sell_brainstorm": 16,
+     "game_held_copier": 361,
+     "exits": 132024,
+     "firings": 132024,
+     "changing": 5907,
+     "blinds": 132218,
+     "truncated": 0
+    },
+    "per_100k": {
+     "buy_blueprint": 1.3,
+     "pick_blueprint": 1.6,
+     "sell_blueprint": 0.9,
+     "buy_brainstorm": 28.0,
+     "pick_brainstorm": 5.3,
+     "sell_brainstorm": 1.6,
+     "game_held_copier": 36.1
+    }
+   },
+   "shop26cot_s1": {
+    "arm": "OT",
+    "lineage": "s1",
+    "episodes": 9211,
+    "total": {
+     "buy_blueprint": 59,
+     "pick_blueprint": 23,
+     "sell_blueprint": 66,
+     "buy_brainstorm": 359,
+     "pick_brainstorm": 41,
+     "sell_brainstorm": 233,
+     "game_held_copier": 473,
+     "exits": 124858,
+     "firings": 124858,
+     "changing": 6871,
+     "blinds": 124947,
+     "truncated": 0
+    },
+    "per_100k": {
+     "buy_blueprint": 5.9,
+     "pick_blueprint": 2.3,
+     "sell_blueprint": 6.6,
+     "buy_brainstorm": 35.9,
+     "pick_brainstorm": 4.1,
+     "sell_brainstorm": 23.3,
+     "game_held_copier": 47.3
+    }
+   },
+   "shop26cot_s2": {
+    "arm": "OT",
+    "lineage": "s2",
+    "episodes": 9814,
+    "total": {
+     "buy_blueprint": 61,
+     "pick_blueprint": 14,
+     "sell_blueprint": 64,
+     "buy_brainstorm": 276,
+     "pick_brainstorm": 56,
+     "sell_brainstorm": 92,
+     "game_held_copier": 405,
+     "exits": 130638,
+     "firings": 130638,
+     "changing": 5996,
+     "blinds": 130749,
+     "truncated": 0
+    },
+    "per_100k": {
+     "buy_blueprint": 6.1,
+     "pick_blueprint": 1.4,
+     "sell_blueprint": 6.4,
+     "buy_brainstorm": 27.6,
+     "pick_brainstorm": 5.6,
+     "sell_brainstorm": 9.2,
+     "game_held_copier": 40.5
+    }
+   },
+   "shop26cot_s3": {
+    "arm": "OT",
+    "lineage": "s3",
+    "episodes": 9362,
+    "total": {
+     "buy_blueprint": 108,
+     "pick_blueprint": 20,
+     "sell_blueprint": 84,
+     "buy_brainstorm": 397,
+     "pick_brainstorm": 45,
+     "sell_brainstorm": 80,
+     "game_held_copier": 561,
+     "exits": 127472,
+     "firings": 127472,
+     "changing": 6832,
+     "blinds": 127624,
+     "truncated": 0
+    },
+    "per_100k": {
+     "buy_blueprint": 10.8,
+     "pick_blueprint": 2.0,
+     "sell_blueprint": 8.4,
+     "buy_brainstorm": 39.7,
+     "pick_brainstorm": 4.5,
+     "sell_brainstorm": 8.0,
+     "game_held_copier": 56.1
+    }
+   },
+   "shop26cp_s1": {
+    "arm": "P",
+    "lineage": "s1",
+    "episodes": 9662,
+    "total": {
+     "buy_blueprint": 17,
+     "pick_blueprint": 27,
+     "sell_blueprint": 22,
+     "buy_brainstorm": 172,
+     "pick_brainstorm": 26,
+     "sell_brainstorm": 96,
+     "game_held_copier": 243,
+     "exits": 128939,
+     "firings": 0,
+     "changing": 0,
+     "blinds": 129007,
+     "truncated": 0
+    },
+    "per_100k": {
+     "buy_blueprint": 1.7,
+     "pick_blueprint": 2.7,
+     "sell_blueprint": 2.2,
+     "buy_brainstorm": 17.2,
+     "pick_brainstorm": 2.6,
+     "sell_brainstorm": 9.6,
+     "game_held_copier": 24.3
+    }
+   },
+   "shop26cp_s2": {
+    "arm": "P",
+    "lineage": "s2",
+    "episodes": 9795,
+    "total": {
+     "buy_blueprint": 11,
+     "pick_blueprint": 4,
+     "sell_blueprint": 7,
+     "buy_brainstorm": 159,
+     "pick_brainstorm": 52,
+     "sell_brainstorm": 52,
+     "game_held_copier": 227,
+     "exits": 131950,
+     "firings": 0,
+     "changing": 0,
+     "blinds": 132025,
+     "truncated": 0
+    },
+    "per_100k": {
+     "buy_blueprint": 1.1,
+     "pick_blueprint": 0.4,
+     "sell_blueprint": 0.7,
+     "buy_brainstorm": 15.9,
+     "pick_brainstorm": 5.2,
+     "sell_brainstorm": 5.2,
+     "game_held_copier": 22.7
+    }
+   },
+   "shop26cp_s3": {
+    "arm": "P",
+    "lineage": "s3",
+    "episodes": 9737,
+    "total": {
+     "buy_blueprint": 20,
+     "pick_blueprint": 16,
+     "sell_blueprint": 15,
+     "buy_brainstorm": 286,
+     "pick_brainstorm": 45,
+     "sell_brainstorm": 29,
+     "game_held_copier": 364,
+     "exits": 131311,
+     "firings": 0,
+     "changing": 0,
+     "blinds": 131481,
+     "truncated": 0
+    },
+    "per_100k": {
+     "buy_blueprint": 2.0,
+     "pick_blueprint": 1.6,
+     "sell_blueprint": 1.5,
+     "buy_brainstorm": 28.6,
+     "pick_brainstorm": 4.5,
+     "sell_brainstorm": 2.9,
+     "game_held_copier": 36.4
+    }
+   }
+  },
+  "arms": {
+   "P": {
+    "runs": 3,
+    "episodes": 29194,
+    "total": {
+     "buy_blueprint": 48,
+     "pick_blueprint": 47,
+     "sell_blueprint": 44,
+     "buy_brainstorm": 617,
+     "pick_brainstorm": 123,
+     "sell_brainstorm": 177,
+     "game_held_copier": 834,
+     "exits": 392200,
+     "firings": 0,
+     "changing": 0,
+     "blinds": 392513,
+     "truncated": 0
+    },
+    "per_100k_per_lane": {
+     "buy_blueprint": 1.6,
+     "pick_blueprint": 1.567,
+     "sell_blueprint": 1.467,
+     "buy_brainstorm": 20.567,
+     "pick_brainstorm": 4.1,
+     "sell_brainstorm": 5.9,
+     "game_held_copier": 27.8
+    }
+   },
+   "O": {
+    "runs": 3,
+    "episodes": 28059,
+    "total": {
+     "buy_blueprint": 39,
+     "pick_blueprint": 52,
+     "sell_blueprint": 42,
+     "buy_brainstorm": 638,
+     "pick_brainstorm": 142,
+     "sell_brainstorm": 165,
+     "game_held_copier": 871,
+     "exits": 391104,
+     "firings": 391104,
+     "changing": 18262,
+     "blinds": 391508,
+     "truncated": 0
+    },
+    "per_100k_per_lane": {
+     "buy_blueprint": 1.3,
+     "pick_blueprint": 1.733,
+     "sell_blueprint": 1.4,
+     "buy_brainstorm": 21.267,
+     "pick_brainstorm": 4.733,
+     "sell_brainstorm": 5.5,
+     "game_held_copier": 29.033
+    }
+   },
+   "OT": {
+    "runs": 3,
+    "episodes": 28387,
+    "total": {
+     "buy_blueprint": 228,
+     "pick_blueprint": 57,
+     "sell_blueprint": 214,
+     "buy_brainstorm": 1032,
+     "pick_brainstorm": 142,
+     "sell_brainstorm": 405,
+     "game_held_copier": 1439,
+     "exits": 382968,
+     "firings": 382968,
+     "changing": 19699,
+     "blinds": 383320,
+     "truncated": 0
+    },
+    "per_100k_per_lane": {
+     "buy_blueprint": 7.6,
+     "pick_blueprint": 1.9,
+     "sell_blueprint": 7.133,
+     "buy_brainstorm": 34.4,
+     "pick_brainstorm": 4.733,
+     "sell_brainstorm": 13.5,
+     "game_held_copier": 47.967
+    }
+   }
+  },
+  "note": "game_held_copier = training games that held either copier (Blueprint or Brainstorm); the logs do not give the Blueprint-holding count of plan readout 5's 100-game routing rule"
+ },
+ "probes": [
+  {
+   "path": "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/took_s1.json",
+   "lineage": "s1",
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s1/ckpt/ppo_6506272_steps.zip",
+   "bound": {
+    "completed_updates": 195,
+    "num_timesteps": 6506272,
+    "n_updates": 26390,
+    "anchor": 6006272,
+    "rollout": 2560,
+    "source": "sidecar"
+   },
+   "summary": {
+    "blueprint_sale_full": {
+     "n": 21,
+     "median": 0.0086453348615112,
+     "median_log10": -2.0632181804478926
+    },
+    "blueprint_direct": {
+     "n": 9,
+     "median": 0.3298874795436859,
+     "median_log10": -0.4816341672320878
+    },
+    "blueprint_sale_free": {
+     "n": 0,
+     "median": null,
+     "median_log10": null
+    },
+    "brainstorm": {
+     "n": 20,
+     "median": 0.3734447351042611,
+     "median_log10": -0.4278495069659007
+    }
+   },
+   "took": false
+  },
+  {
+   "path": "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/took_s2.json",
+   "lineage": "s2",
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s2/ckpt/ppo_6505872_steps.zip",
+   "bound": {
+    "completed_updates": 195,
+    "num_timesteps": 6505872,
+    "n_updates": 26380,
+    "anchor": 6005872,
+    "rollout": 2560,
+    "source": "sidecar"
+   },
+   "summary": {
+    "blueprint_sale_full": {
+     "n": 24,
+     "median": 0.013495185725931447,
+     "median_log10": -1.8772671980800555
+    },
+    "blueprint_direct": {
+     "n": 8,
+     "median": 0.6788638532161713,
+     "median_log10": -0.17092137942621158
+    },
+    "blueprint_sale_free": {
+     "n": 2,
+     "median": 0.0006792867912898248,
+     "median_log10": -3.460096655679761
+    },
+    "brainstorm": {
+     "n": 22,
+     "median": 0.09932412121729972,
+     "median_log10": -1.0065614084009182
+    }
+   },
+   "took": false
+  },
+  {
+   "path": "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/took_s3.json",
+   "lineage": "s3",
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s3/ckpt/ppo_6506272_steps.zip",
+   "bound": {
+    "completed_updates": 195,
+    "num_timesteps": 6506272,
+    "n_updates": 26390,
+    "anchor": 6006272,
+    "rollout": 2560,
+    "source": "sidecar"
+   },
+   "summary": {
+    "blueprint_sale_full": {
+     "n": 28,
+     "median": 0.03366998919414721,
+     "median_log10": -1.47324691814975
+    },
+    "blueprint_direct": {
+     "n": 4,
+     "median": 0.5987962782382965,
+     "median_log10": -0.23590848140300794
+    },
+    "blueprint_sale_free": {
+     "n": 2,
+     "median": 0.0004130690646545634,
+     "median_log10": -5.507477661522609
+    },
+    "brainstorm": {
+     "n": 13,
+     "median": 0.2164619520170632,
+     "median_log10": -0.6646184294777473
+    }
+   },
+   "took": false
+  },
+  {
+   "path": "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s1.json",
+   "lineage": "s1",
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s1/final.zip",
+   "bound": {
+    "completed_updates": 391,
+    "num_timesteps": 7007232,
+    "n_updates": 28350,
+    "anchor": 6006272,
+    "rollout": 2560,
+    "source": "final"
+   },
+   "summary": {
+    "blueprint_sale_full": {
+     "n": 21,
+     "median": 9.458687869759366e-05,
+     "median_log10": -4.02416910571731
+    },
+    "blueprint_direct": {
+     "n": 9,
+     "median": 0.0545429065823555,
+     "median_log10": -1.2632617222975173
+    },
+    "blueprint_sale_free": {
+     "n": 0,
+     "median": null,
+     "median_log10": null
+    },
+    "brainstorm": {
+     "n": 20,
+     "median": 0.1843434899718408,
+     "median_log10": -0.7760534713988915
+    }
+   },
+   "stayed": false,
+   "p_model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cp_s1/final.zip",
+   "p_summary": {
+    "blueprint_sale_full": {
+     "n": 21,
+     "median": 5.169052402880501e-06,
+     "median_log10": -5.2865890650142635
+    },
+    "blueprint_direct": {
+     "n": 9,
+     "median": 0.013254040852189064,
+     "median_log10": -1.877651695141259
+    },
+    "blueprint_sale_free": {
+     "n": 0,
+     "median": null,
+     "median_log10": null
+    },
+    "brainstorm": {
+     "n": 20,
+     "median": 0.007582460014954939,
+     "median_log10": -2.123146253458262
+    }
+   }
+  },
+  {
+   "path": "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s2.json",
+   "lineage": "s2",
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s2/final.zip",
+   "bound": {
+    "completed_updates": 391,
+    "num_timesteps": 7006832,
+    "n_updates": 28340,
+    "anchor": 6005872,
+    "rollout": 2560,
+    "source": "final"
+   },
+   "summary": {
+    "blueprint_sale_full": {
+     "n": 24,
+     "median": 1.2198242157100084e-05,
+     "median_log10": -4.914669961907808
+    },
+    "blueprint_direct": {
+     "n": 8,
+     "median": 0.023827027529478073,
+     "median_log10": -1.718423818591619
+    },
+    "blueprint_sale_free": {
+     "n": 2,
+     "median": 8.571363215055775e-09,
+     "median_log10": -11.435039608395467
+    },
+    "brainstorm": {
+     "n": 22,
+     "median": 0.00981883328575095,
+     "median_log10": -2.0115363963123483
+    }
+   },
+   "stayed": false,
+   "p_model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cp_s2/final.zip",
+   "p_summary": {
+    "blueprint_sale_full": {
+     "n": 24,
+     "median": 3.7843420006773145e-09,
+     "median_log10": -8.42683917456366
+    },
+    "blueprint_direct": {
+     "n": 8,
+     "median": 3.0779249415857635e-05,
+     "median_log10": -5.7285178193713815
+    },
+    "blueprint_sale_free": {
+     "n": 2,
+     "median": 7.435039833591666e-12,
+     "median_log10": -16.724289438622215
+    },
+    "brainstorm": {
+     "n": 22,
+     "median": 0.0001454848004582461,
+     "median_log10": -3.8491421123644347
+    }
+   }
+  },
+  {
+   "path": "/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run/notes/decisions/rust_port/shop26/stageC/c1/probes/stayed_s3.json",
+   "lineage": "s3",
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s3/final.zip",
+   "bound": {
+    "completed_updates": 391,
+    "num_timesteps": 7007232,
+    "n_updates": 28350,
+    "anchor": 6006272,
+    "rollout": 2560,
+    "source": "final"
+   },
+   "summary": {
+    "blueprint_sale_full": {
+     "n": 28,
+     "median": 0.00015748144130215986,
+     "median_log10": -3.826505865421608
+    },
+    "blueprint_direct": {
+     "n": 4,
+     "median": 0.4936087727546692,
+     "median_log10": -0.3184590512544413
+    },
+    "blueprint_sale_free": {
+     "n": 2,
+     "median": 0.0007665729456065072,
+     "median_log10": -6.227006384176212
+    },
+    "brainstorm": {
+     "n": 13,
+     "median": 0.10085129340428267,
+     "median_log10": -0.996318527647142
+    }
+   },
+   "stayed": false,
+   "p_model": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop26cp_s3/final.zip",
+   "p_summary": {
+    "blueprint_sale_full": {
+     "n": 28,
+     "median": 2.618374431689178e-10,
+     "median_log10": -10.537306362570103
+    },
+    "blueprint_direct": {
+     "n": 4,
+     "median": 0.007632192689925432,
+     "median_log10": -2.1178336905268544
+    },
+    "blueprint_sale_free": {
+     "n": 2,
+     "median": 5.002108126685688e-05,
+     "median_log10": -14.047604165542511
+    },
+    "brainstorm": {
+     "n": 13,
+     "median": 0.00020918635294966438,
+     "median_log10": -3.6794666516975956
+    }
+   }
+  }
+ ]
+}
