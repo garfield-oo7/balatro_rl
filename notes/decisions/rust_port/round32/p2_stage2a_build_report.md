@@ -130,6 +130,11 @@ No test was edited, skipped or weakened. Nothing failed to pass.
 
     The test covers only recorded rerolls. A later amendment changes this one function. Each ARM's `adapter_rr78`
     flag records what each draw actually ran.
+
+    **Moot since the gate passed.** The coordinator reported the binding replay gate verdict as "pass" (`2a529f631`),
+    so production `prepare` calls use gate "pass" and this branch never fires. Deferred reading (2) is moot. The
+    function stays only because the frozen Q8 test requires the fail and incomplete refusals. Nothing was built or
+    tested on this path beyond that test.
 12. **A rule that does not select at the anchor.** If `rules.evaluate(rule, row, public)` is not "select" at the
     anchor, the result is "reconstruction gap", because the frozen candidate cannot be built.
 13. **The recorded first action at kind (a).** If the row's proposal is NextRound, the first action is NextRound,
