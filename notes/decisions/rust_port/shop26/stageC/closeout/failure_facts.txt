@@ -1,0 +1,73 @@
+shop26 Stage C close-out failure facts (descriptive, post hoc; never a verdict). Script failure_facts.py.
+
+A. OT copier teacher: greedy agreement on all fitting labels, measured after each teacher step
+  s1: 195 teacher steps (one per PPO update, updates 1-195); cross-entropy change over the last 20 steps -0.1285
+    update   1: ce 8.254 all 0.047 | Blueprint 0.007 Brainstorm 0.088 | direct 0.000 sale 0.025 buy 0.083
+    update  50: ce 2.414 all 0.344 | Blueprint 0.058 Brainstorm 0.635 | direct 0.500 sale 0.198 buy 0.446
+    update 100: ce 1.829 all 0.406 | Blueprint 0.122 Brainstorm 0.693 | direct 0.618 sale 0.322 buy 0.430
+    update 150: ce 1.368 all 0.500 | Blueprint 0.309 Brainstorm 0.693 | direct 0.706 sale 0.355 buy 0.587
+    update 195: ce 1.326 all 0.598 | Blueprint 0.511 Brainstorm 0.686 | direct 0.824 sale 0.355 buy 0.777
+  s2: 195 teacher steps (one per PPO update, updates 1-195); cross-entropy change over the last 20 steps -0.099
+    update   1: ce 8.770 all 0.177 | Blueprint 0.000 Brainstorm 0.367 | direct 0.000 sale 0.012 buy 0.360
+    update  50: ce 3.190 all 0.308 | Blueprint 0.140 Brainstorm 0.488 | direct 0.375 sale 0.061 buy 0.549
+    update 100: ce 2.276 all 0.427 | Blueprint 0.230 Brainstorm 0.639 | direct 0.562 sale 0.183 buy 0.658
+    update 150: ce 1.891 all 0.523 | Blueprint 0.388 Brainstorm 0.669 | direct 0.812 sale 0.213 buy 0.805
+    update 195: ce 1.706 all 0.558 | Blueprint 0.416 Brainstorm 0.711 | direct 0.812 sale 0.274 buy 0.817
+  s3: 195 teacher steps (one per PPO update, updates 1-195); cross-entropy change over the last 20 steps -0.1128
+    update   1: ce 8.576 all 0.155 | Blueprint 0.011 Brainstorm 0.418 | direct 0.000 sale 0.015 buy 0.304
+    update  50: ce 2.983 all 0.302 | Blueprint 0.100 Brainstorm 0.673 | direct 0.250 sale 0.237 buy 0.370
+    update 100: ce 2.405 all 0.360 | Blueprint 0.150 Brainstorm 0.745 | direct 0.250 sale 0.289 buy 0.437
+    update 150: ce 1.864 all 0.453 | Blueprint 0.300 Brainstorm 0.735 | direct 0.375 sale 0.370 buy 0.541
+    update 195: ce 1.415 all 0.601 | Blueprint 0.511 Brainstorm 0.765 | direct 0.875 sale 0.452 buy 0.733
+
+B. Probe factors on the frozen full-board Blueprint probe paths (held out from fitting)
+  took_s1    updates 195: n 21, median P(sale) 0.0449, median P(buy | after sale) 0.3519, median joint 0.00865; direct buy n 9 median 0.3299
+  took_s2    updates 195: n 24, median P(sale) 0.0249, median P(buy | after sale) 0.5826, median joint 0.01350; direct buy n 8 median 0.6789
+  took_s3    updates 195: n 28, median P(sale) 0.1661, median P(buy | after sale) 0.5431, median joint 0.03367; direct buy n 4 median 0.5988
+  stayed_s1  updates 391: n 21, median P(sale) 0.0033, median P(buy | after sale) 0.0470, median joint 0.00009; direct buy n 9 median 0.0545
+  stayed_s2  updates 391: n 24, median P(sale) 0.0006, median P(buy | after sale) 0.0197, median joint 0.00001; direct buy n 8 median 0.0238
+  stayed_s3  updates 391: n 28, median P(sale) 0.0036, median P(buy | after sale) 0.0911, median joint 0.00016; direct buy n 4 median 0.4936
+
+C. C2-O games: 30 copies, games {'O': 30000, 'P': 30000}, wins {'O': 666, 'P': 560}
+  arm P: losses 29440
+    loss share by ante: {1: 0.0248, 2: 0.0312, 3: 0.0431, 4: 0.1372, 5: 0.3068, 6: 0.2673, 7: 0.1388, 8: 0.0508}
+    top losing blinds (count, share of games): [('Ante 5 Boss', 6333, 0.2111), ('Ante 6 Boss', 4994, 0.1665), ('Ante 4 Boss', 3258, 0.1086), ('Ante 6 Big', 2395, 0.0798), ('Ante 7 Boss', 2315, 0.0772), ('Ante 5 Big', 2139, 0.0713), ('Ante 7 Big', 1511, 0.0504), ('Ante 8 Boss', 1192, 0.0397)]
+    losing blind, median chips / target by ante: {1: 0.784, 2: 0.751, 3: 0.769, 4: 0.767, 5: 0.765, 6: 0.765, 7: 0.774, 8: 0.591}
+    losing blinds scoring under half the target: 0.2044
+    shop entry dollars, median by ante: {1: 9, 2: 14, 3: 28.0, 4: 53.0, 5: 76, 6: 97.0, 7: 122, 8: 153}
+    shop entry dollars, 90th percentile by ante: {1: 12, 2: 22, 3: 45, 4: 73, 5: 100, 6: 128, 7: 157, 8: 193}
+    per shop visit by ante:
+      ante 1: {'joker_buys': 0.69, 'joker_sales': 0.009, 'planet_buys': 0.026, 'tarot_buys': 0.002, 'pack_picks': 0.514, 'packs_opened': 0.516, 'rerolls': 0.07, 'reroll_spend': 0.254, 'no_joker_planet_or_pack': 0.116, 'rich_no_joker_planet_or_pack': 0.0, 'visits': 59409}
+      ante 2: {'joker_buys': 0.686, 'joker_sales': 0.095, 'planet_buys': 0.041, 'tarot_buys': 0.001, 'pack_picks': 0.119, 'packs_opened': 0.122, 'rerolls': 0.223, 'reroll_spend': 0.955, 'no_joker_planet_or_pack': 0.315, 'rich_no_joker_planet_or_pack': 0.0, 'visits': 87369}
+      ante 3: {'joker_buys': 0.44, 'joker_sales': 0.298, 'planet_buys': 0.049, 'tarot_buys': 0.003, 'pack_picks': 0.043, 'packs_opened': 0.051, 'rerolls': 0.216, 'reroll_spend': 0.998, 'no_joker_planet_or_pack': 0.528, 'rich_no_joker_planet_or_pack': 0.031, 'visits': 84798}
+      ante 4: {'joker_buys': 0.375, 'joker_sales': 0.33, 'planet_buys': 0.074, 'tarot_buys': 0.008, 'pack_picks': 0.023, 'packs_opened': 0.038, 'rerolls': 0.328, 'reroll_spend': 1.613, 'no_joker_planet_or_pack': 0.581, 'rich_no_joker_planet_or_pack': 0.353, 'visits': 80258}
+      ante 5: {'joker_buys': 0.355, 'joker_sales': 0.311, 'planet_buys': 0.088, 'tarot_buys': 0.01, 'pack_picks': 0.017, 'packs_opened': 0.039, 'rerolls': 0.474, 'reroll_spend': 2.373, 'no_joker_planet_or_pack': 0.591, 'rich_no_joker_planet_or_pack': 0.531, 'visits': 65869}
+      ante 6: {'joker_buys': 0.287, 'joker_sales': 0.239, 'planet_buys': 0.1, 'tarot_buys': 0.01, 'pack_picks': 0.013, 'packs_opened': 0.041, 'rerolls': 0.562, 'reroll_spend': 2.828, 'no_joker_planet_or_pack': 0.638, 'rich_no_joker_planet_or_pack': 0.616, 'visits': 38678}
+      ante 7: {'joker_buys': 0.19, 'joker_sales': 0.155, 'planet_buys': 0.098, 'tarot_buys': 0.011, 'pack_picks': 0.009, 'packs_opened': 0.037, 'rerolls': 0.549, 'reroll_spend': 2.759, 'no_joker_planet_or_pack': 0.723, 'rich_no_joker_planet_or_pack': 0.695, 'visits': 16395}
+      ante 8: {'joker_buys': 0.146, 'joker_sales': 0.119, 'planet_buys': 0.093, 'tarot_buys': 0.01, 'pack_picks': 0.004, 'packs_opened': 0.028, 'rerolls': 0.482, 'reroll_spend': 2.431, 'no_joker_planet_or_pack': 0.775, 'rich_no_joker_planet_or_pack': 0.742, 'visits': 5835}
+    interest per game, mean $: 45.378; games by largest one-round interest (base interest is at most $5 a round, reached at $25): {0: 588, 1: 933, 2: 718, 3: 650, 4: 617, 5: 26197, 6: 10, 8: 8, 10: 91}
+    RedeemVoucher actions per 1,000 games (top 8): {}
+    jokers held at the end (count: games): {0: 501, 1: 379, 2: 483, 3: 653, 4: 3102, 5: 23208, 6: 1615, 7: 59}
+    Blueprint opportunity fates: {'lost_exit': 1223, 'lost_reroll': 356, 'bought': 32}
+    copier acquisitions per 1,000 games: {'j_blueprint buy': 1.07, 'j_blueprint pick': 1.13, 'j_brainstorm buy': 28.73, 'j_brainstorm other': 0.03, 'j_brainstorm pick': 4.7}
+  arm O: losses 29334
+    loss share by ante: {1: 0.0258, 2: 0.0327, 3: 0.0447, 4: 0.1414, 5: 0.3066, 6: 0.2598, 7: 0.1347, 8: 0.0544}
+    top losing blinds (count, share of games): [('Ante 5 Boss', 6252, 0.2084), ('Ante 6 Boss', 4754, 0.1585), ('Ante 4 Boss', 3297, 0.1099), ('Ante 6 Big', 2427, 0.0809), ('Ante 7 Boss', 2202, 0.0734), ('Ante 5 Big', 2108, 0.0703), ('Ante 7 Big', 1499, 0.05), ('Ante 8 Boss', 1295, 0.0432)]
+    losing blind, median chips / target by ante: {1: 0.782, 2: 0.748, 3: 0.748, 4: 0.746, 5: 0.754, 6: 0.761, 7: 0.781, 8: 0.585}
+    losing blinds scoring under half the target: 0.2241
+    shop entry dollars, median by ante: {1: 9, 2: 14.0, 3: 30, 4: 55, 5: 78, 6: 100, 7: 125.0, 8: 155.0}
+    shop entry dollars, 90th percentile by ante: {1: 12, 2: 22, 3: 46, 4: 74, 5: 101, 6: 128, 7: 158, 8: 192}
+    per shop visit by ante:
+      ante 1: {'joker_buys': 0.701, 'joker_sales': 0.009, 'planet_buys': 0.026, 'tarot_buys': 0.001, 'pack_picks': 0.504, 'packs_opened': 0.51, 'rerolls': 0.061, 'reroll_spend': 0.226, 'no_joker_planet_or_pack': 0.109, 'rich_no_joker_planet_or_pack': 0.0, 'visits': 59413}
+      ante 2: {'joker_buys': 0.684, 'joker_sales': 0.105, 'planet_buys': 0.031, 'tarot_buys': 0.001, 'pack_picks': 0.123, 'packs_opened': 0.125, 'rerolls': 0.176, 'reroll_spend': 0.733, 'no_joker_planet_or_pack': 0.315, 'rich_no_joker_planet_or_pack': 0.0, 'visits': 87328}
+      ante 3: {'joker_buys': 0.461, 'joker_sales': 0.319, 'planet_buys': 0.036, 'tarot_buys': 0.002, 'pack_picks': 0.049, 'packs_opened': 0.056, 'rerolls': 0.201, 'reroll_spend': 0.925, 'no_joker_planet_or_pack': 0.517, 'rich_no_joker_planet_or_pack': 0.031, 'visits': 84619}
+      ante 4: {'joker_buys': 0.391, 'joker_sales': 0.343, 'planet_buys': 0.059, 'tarot_buys': 0.005, 'pack_picks': 0.025, 'packs_opened': 0.037, 'rerolls': 0.319, 'reroll_spend': 1.567, 'no_joker_planet_or_pack': 0.581, 'rich_no_joker_planet_or_pack': 0.375, 'visits': 79865}
+      ante 5: {'joker_buys': 0.362, 'joker_sales': 0.312, 'planet_buys': 0.073, 'tarot_buys': 0.008, 'pack_picks': 0.017, 'packs_opened': 0.034, 'rerolls': 0.442, 'reroll_spend': 2.21, 'no_joker_planet_or_pack': 0.601, 'rich_no_joker_planet_or_pack': 0.551, 'visits': 65109}
+      ante 6: {'joker_buys': 0.298, 'joker_sales': 0.245, 'planet_buys': 0.089, 'tarot_buys': 0.007, 'pack_picks': 0.013, 'packs_opened': 0.031, 'rerolls': 0.509, 'reroll_spend': 2.561, 'no_joker_planet_or_pack': 0.646, 'rich_no_joker_planet_or_pack': 0.63, 'visits': 38195}
+      ante 7: {'joker_buys': 0.197, 'joker_sales': 0.159, 'planet_buys': 0.087, 'tarot_buys': 0.008, 'pack_picks': 0.009, 'packs_opened': 0.028, 'rerolls': 0.492, 'reroll_spend': 2.484, 'no_joker_planet_or_pack': 0.73, 'rich_no_joker_planet_or_pack': 0.706, 'visits': 16638}
+      ante 8: {'joker_buys': 0.139, 'joker_sales': 0.111, 'planet_buys': 0.092, 'tarot_buys': 0.007, 'pack_picks': 0.004, 'packs_opened': 0.021, 'rerolls': 0.448, 'reroll_spend': 2.263, 'no_joker_planet_or_pack': 0.781, 'rich_no_joker_planet_or_pack': 0.75, 'visits': 6448}
+    interest per game, mean $: 46.08; games by largest one-round interest (base interest is at most $5 a round, reached at $25): {0: 593, 1: 870, 2: 651, 3: 557, 4: 550, 5: 26482, 6: 10, 8: 5, 10: 97}
+    RedeemVoucher actions per 1,000 games (top 8): {}
+    jokers held at the end (count: games): {0: 529, 1: 453, 2: 620, 3: 810, 4: 3385, 5: 22587, 6: 1547, 7: 69}
+    Blueprint opportunity fates: {'lost_exit': 1198, 'bought': 43, 'lost_reroll': 326}
+    copier acquisitions per 1,000 games: {'j_blueprint buy': 1.43, 'j_blueprint pick': 1.33, 'j_brainstorm buy': 33.43, 'j_brainstorm other': 0.03, 'j_brainstorm pick': 5.3}

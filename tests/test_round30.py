@@ -145,15 +145,22 @@ def crash(tmp_path):
 
 # ------------------------------------------------------------------------------------------- D1 integrity
 def test_d1_no_diff_to_native_v2_or_baseline_files_since_the_freeze_and_digests_hold():
+    """Round 30's integrity pins, with the one approved native change (tests/closed_round_digest.py): the v2 Python
+    sources and the baseline files equal the freeze; native/ equals the freeze or, exactly, shop26 Stage C's native
+    commit, and the v2 digest is the frozen one or Stage C's accordingly."""
+    import closed_round_digest as crd
     import lhf_rule
     import public_view as pv
     import replacement_rule as rao
-    files = ["native/", *[f"scripts/{f}" for f in pv.V2_SOURCES],
+    files = [*[f"scripts/{f}" for f in pv.V2_SOURCES],
              *[f"scripts/{f}" for f in ("lookahead_hand_rule.py", "lhf_rule.py", "rust_baselines.py", "obs_compat.py",
                                         "blind_recorder.py", "crash_capture.py")]]
     out = subprocess.run(["git", "diff", "--stat", FREEZE, "--", *files], cwd=ROOT, capture_output=True, text=True)
     assert out.returncode == 0 and out.stdout.strip() == "", out.stdout + out.stderr
-    assert pv.digest() == V2 and rao.rr78_config()["digest"] == RR78 and lhf_rule.module_sha256() == LHF
+    nat = subprocess.run(["git", "diff", "--stat", FREEZE, "--", "native/"], cwd=ROOT, capture_output=True, text=True)
+    assert nat.returncode == 0 and (nat.stdout.strip() == "" or crd.native_is_stage_c()), nat.stdout + nat.stderr
+    assert pv.digest() == crd.approved_v2() and (pv.digest() == V2) == (nat.stdout.strip() == "")
+    assert rao.rr78_config()["digest"] == RR78 and lhf_rule.module_sha256() == LHF
 
 
 def test_d1_route_is_outside_the_network_table_mask_and_schema(crash):
@@ -701,6 +708,10 @@ def test_real_games_pass_every_unstubbed_checker_gate(monkeypatch, tmp_path):
     assert C.d7b_other({(1, ACORN): t}) == []                                                # finding 3 live
     assert C.diag_reconciliation({(1, ACORN): t}) == {"games": 1, "differ": []}
     assert C.end_to_end_failures("c live", c, c, archive=False) == C.machine_failures("t", t, t) == []
+    import closed_round_digest as crd                 # archived identities hold the frozen v2 digest; live the approved one
+    import round29_check as r29c
+    _want = r29c.want_identity                        # the checkers stay strict; only the test's expectation moves
+    monkeypatch.setattr(r29c, "want_identity", lambda k, arm: crd.with_live_v2(_want(k, arm)))
     assert C.pin_failures({(1, ACORN): t}, lambda f: "linux", lambda f: r28.recorded_identity(1).get("thresholds")) == []
     assert C.pin_failures({(1, ACORN): c}, lambda f: "linux", lambda f: r28.recorded_identity(1).get("thresholds")) == []
     L = C.f1_list()

@@ -1,0 +1,215 @@
+{
+  "tool": "shop26 stage C1 cohort",
+  "shards": [
+    {
+      "path": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/out/c1/official/c1_s1/results.json",
+      "content_sha256": "07731d04b4bea7ad87effc170048bc48b166e80852489f605799017a9a27b39a",
+      "manifest_sha256": "31a943e80f9221cd7019fe8d72448e90fe48b12b51fdb405cb3ebede18e03e62",
+      "cells": [
+        "shop26co_s1+ov2|AO1C",
+        "shop26cot_s1+ov2|AO1C",
+        "shop26cp_s1+ov2|AO1C"
+      ],
+      "environment": {
+        "engine": {
+          "version": "0.2.3",
+          "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+          "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+        },
+        "deps": {
+          "python": "3.13.14",
+          "jackdaw": "0.2.3",
+          "torch": "2.14.1",
+          "numpy": "2.5.4",
+          "stable-baselines3": "2.9.0",
+          "sb3-contrib": "2.9.0",
+          "gymnasium": "1.4.0"
+        }
+      }
+    },
+    {
+      "path": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/out/c1/official/c1_s2/results.json",
+      "content_sha256": "4e15bb2f382f51a8bbf9e45eec010701b0abff18c8fd4498ae1abe63c6c4365f",
+      "manifest_sha256": "50afcaab27eb69eef9138ee466cd46e7e6ae36ef80a025b38f153ae4c24c7fa5",
+      "cells": [
+        "shop26co_s2+ov2|AO1C",
+        "shop26cot_s2+ov2|AO1C",
+        "shop26cp_s2+ov2|AO1C"
+      ],
+      "environment": {
+        "engine": {
+          "version": "0.2.3",
+          "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+          "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+        },
+        "deps": {
+          "python": "3.13.14",
+          "jackdaw": "0.2.3",
+          "torch": "2.14.1",
+          "numpy": "2.5.4",
+          "stable-baselines3": "2.9.0",
+          "sb3-contrib": "2.9.0",
+          "gymnasium": "1.4.0"
+        }
+      }
+    },
+    {
+      "path": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/out/c1/official/c1_s3/results.json",
+      "content_sha256": "bb8d4c3ab110aa5a2770592a3a0b3e2828b7ea78139c84e5236d8bd585a60328",
+      "manifest_sha256": "91071ffc5f6e6e86d6ab7a84e23fe1d4f8e286b57e91d1c8206ef4fcf69d364c",
+      "cells": [
+        "shop26co_s3+ov2|AO1C",
+        "shop26cot_s3+ov2|AO1C",
+        "shop26cp_s3+ov2|AO1C"
+      ],
+      "environment": {
+        "engine": {
+          "version": "0.2.3",
+          "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+          "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+        },
+        "deps": {
+          "python": "3.13.14",
+          "jackdaw": "0.2.3",
+          "torch": "2.14.1",
+          "numpy": "2.5.4",
+          "stable-baselines3": "2.9.0",
+          "sb3-contrib": "2.9.0",
+          "gymnasium": "1.4.0"
+        }
+      }
+    }
+  ],
+  "cells": {
+    "shop26cp_s1+ov2|AO1C": {
+      "blocks": {
+        "971000-971999": 1000,
+        "973000-973999": 1000
+      },
+      "complete": true,
+      "valid": true,
+      "problems": [],
+      "games": 2000,
+      "blinds": 29372
+    },
+    "shop26cp_s2+ov2|AO1C": {
+      "blocks": {
+        "971000-971999": 1000,
+        "973000-973999": 1000
+      },
+      "complete": true,
+      "valid": true,
+      "problems": [],
+      "games": 2000,
+      "blinds": 29436
+    },
+    "shop26cp_s3+ov2|AO1C": {
+      "blocks": {
+        "971000-971999": 1000,
+        "973000-973999": 1000
+      },
+      "complete": true,
+      "valid": true,
+      "problems": [],
+      "games": 2000,
+      "blinds": 28615
+    },
+    "shop26co_s1+ov2|AO1C": {
+      "blocks": {
+        "971000-971999": 1000,
+        "973000-973999": 1000
+      },
+      "complete": true,
+      "valid": true,
+      "problems": [],
+      "games": 2000,
+      "blinds": 30116
+    },
+    "shop26co_s2+ov2|AO1C": {
+      "blocks": {
+        "971000-971999": 1000,
+        "973000-973999": 1000
+      },
+      "complete": true,
+      "valid": true,
+      "problems": [],
+      "games": 2000,
+      "blinds": 29739
+    },
+    "shop26co_s3+ov2|AO1C": {
+      "blocks": {
+        "971000-971999": 1000,
+        "973000-973999": 1000
+      },
+      "complete": true,
+      "valid": true,
+      "problems": [],
+      "games": 2000,
+      "blinds": 30171
+    },
+    "shop26cot_s1+ov2|AO1C": {
+      "blocks": {
+        "971000-971999": 1000,
+        "973000-973999": 1000
+      },
+      "complete": true,
+      "valid": true,
+      "problems": [],
+      "games": 2000,
+      "blinds": 29212
+    },
+    "shop26cot_s2+ov2|AO1C": {
+      "blocks": {
+        "971000-971999": 1000,
+        "973000-973999": 1000
+      },
+      "complete": true,
+      "valid": true,
+      "problems": [],
+      "games": 2000,
+      "blinds": 29568
+    },
+    "shop26cot_s3+ov2|AO1C": {
+      "blocks": {
+        "971000-971999": 1000,
+        "973000-973999": 1000
+      },
+      "complete": true,
+      "valid": true,
+      "problems": [],
+      "games": 2000,
+      "blinds": 29246
+    }
+  },
+  "arms": {
+    "O": {
+      "missing": [],
+      "invalid": [],
+      "ao": [],
+      "verdict": "counted",
+      "no_collapse": {
+        "p_blinds": 87423,
+        "p_games": 6000,
+        "arm_blinds": 90026,
+        "arm_games": 6000,
+        "diff": 0.433833,
+        "pass": true
+      }
+    },
+    "OT": {
+      "missing": [],
+      "invalid": [],
+      "ao": [],
+      "verdict": "counted",
+      "no_collapse": {
+        "p_blinds": 87423,
+        "p_games": 6000,
+        "arm_blinds": 88026,
+        "arm_games": 6000,
+        "diff": 0.1005,
+        "pass": true
+      }
+    }
+  },
+  "complete": true
+}

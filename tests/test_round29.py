@@ -966,7 +966,8 @@ def test_arm_identity_block_and_baseline_digests(monkeypatch):
     assert [a for a, v in rss.ARMS.items() if v.get("lhf")] == [TREAT, "LHF2RR78DCAOa4", "LHF2RR78LDAOa4",
                                                                  "LHF2RR78LDsAOa4"] and rss.lhf_arm(TREAT) \
         and not rss.lhf_arm(CTRL)              # Round 30's DC and Round 31's LD arms are LHF2RR78AOa4 plus `dc` / `ld`
-    assert pv.digest().startswith("7d6e2895") and rao.rr_config()["digest"].startswith("c0a5989a")
+    import closed_round_digest as crd               # obs v2: frozen 7d6e2895, or shop26 Stage C's exact c700a58e
+    assert pv.digest() == crd.approved_v2() and rao.rr_config()["digest"].startswith("c0a5989a")
     assert rao.rr78_config()["digest"].startswith("8c0bc928")
     assert hashlib.sha256(json.dumps(rss.lh_config(CTRL), sort_keys=True).encode()).hexdigest() == LH_BLOCK_SHA
     assert rss.lh_config(TREAT) == rss.lh_config(CTRL)
@@ -1595,7 +1596,8 @@ def test_whole_lhf_games_against_the_recorded_control(monkeypatch, tmp_path):
     res = rsp.run_job((S1, TREAT, len(deals), deals, asdict(rss.THRESHOLDS)), ckpt=str(tmp_path / "ck"))
     rec = json.loads(CONTROL_ARCHIVE.read_text())
     ctl = next(x for x in rec["results"] if x["agent"] == S1 and x["arm"] == CTRL)
-    assert ctl["identity"] == rsp.identity(*rsp.agent_row(S1), CTRL)
+    import closed_round_digest as crd               # the archive holds the frozen v2 digest; live holds the approved one
+    assert crd.with_live_v2(ctl["identity"]) == rsp.identity(*rsp.agent_row(S1), CTRL)
     assert set(seen["record_step"]) == {True}
     of = lambda src, k, s: [e for e in src.get(k, []) if e.get("seed") == s]  # noqa: E731
     lhf_fields = {"lhf_decisions", "lhf_hidden", "lhf_plain", "lhf_asides", "lhf_live_checks"}
@@ -1612,6 +1614,8 @@ def test_whole_lhf_games_against_the_recorded_control(monkeypatch, tmp_path):
         assert norm(of(res, k, s)) == norm(of(ctl, k, s)), k
     # 963014: The Mark (unchanged), then The Fish (changed, M non-empty)
     import round29_check as C
+    _want = C.want_identity                         # the checker stays strict; only the test's expectation moves
+    monkeypatch.setattr(C, "want_identity", lambda k, arm: crd.with_live_v2(_want(k, arm)))
     s = 963014
     row = next(r for r in res["rows"] if r["seed"] == s)
     f_rows = [r for r in of(res, "lh_log", s) if r.get("lhf") == 1]

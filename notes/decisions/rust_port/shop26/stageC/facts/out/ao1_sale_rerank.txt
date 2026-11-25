@@ -1,0 +1,174 @@
+('j_blueprint', 'fit', 'ao1_choice_live_ao1') 308
+('j_blueprint', 'fit', 'ao1_same_sale') 322
+('j_blueprint', 'fit', 'n') 344
+('j_blueprint', 'fit', 'one_candidate') 31
+('j_blueprint', 'fit', 'recorded_live_and_same') 287
+('j_blueprint', 'fit', 'recorded_live_ao1') 303
+('j_blueprint', 'probe', 'ao1_choice_live_ao1') 115
+('j_blueprint', 'probe', 'ao1_same_sale') 122
+('j_blueprint', 'probe', 'n') 130
+('j_blueprint', 'probe', 'one_candidate') 14
+('j_blueprint', 'probe', 'recorded_live_and_same') 107
+('j_blueprint', 'probe', 'recorded_live_ao1') 112
+('j_blueprint', 's1', 'fit', 'sale_free', 'ao1_choice_live_ao1') 4
+('j_blueprint', 's1', 'fit', 'sale_free', 'ao1_same_sale') 8
+('j_blueprint', 's1', 'fit', 'sale_free', 'n') 8
+('j_blueprint', 's1', 'fit', 'sale_free', 'one_candidate') 6
+('j_blueprint', 's1', 'fit', 'sale_free', 'recorded_live_and_same') 4
+('j_blueprint', 's1', 'fit', 'sale_free', 'recorded_live_ao1') 4
+('j_blueprint', 's1', 'fit', 'sale_full', 'ao1_choice_live_ao1') 89
+('j_blueprint', 's1', 'fit', 'sale_full', 'ao1_same_sale') 88
+('j_blueprint', 's1', 'fit', 'sale_full', 'n') 99
+('j_blueprint', 's1', 'fit', 'sale_full', 'one_candidate') 3
+('j_blueprint', 's1', 'fit', 'sale_full', 'recorded_live_and_same') 79
+('j_blueprint', 's1', 'fit', 'sale_full', 'recorded_live_ao1') 86
+('j_blueprint', 's1', 'probe', 'sale_free', 'ao1_choice_live_ao1') 2
+('j_blueprint', 's1', 'probe', 'sale_free', 'ao1_same_sale') 3
+('j_blueprint', 's1', 'probe', 'sale_free', 'n') 5
+('j_blueprint', 's1', 'probe', 'sale_free', 'one_candidate') 3
+('j_blueprint', 's1', 'probe', 'sale_free', 'recorded_live_and_same') 0
+('j_blueprint', 's1', 'probe', 'sale_free', 'recorded_live_ao1') 0
+('j_blueprint', 's1', 'probe', 'sale_full', 'ao1_choice_live_ao1') 32
+('j_blueprint', 's1', 'probe', 'sale_full', 'ao1_same_sale') 35
+('j_blueprint', 's1', 'probe', 'sale_full', 'n') 36
+('j_blueprint', 's1', 'probe', 'sale_full', 'one_candidate') 2
+('j_blueprint', 's1', 'probe', 'sale_full', 'recorded_live_and_same') 31
+('j_blueprint', 's1', 'probe', 'sale_full', 'recorded_live_ao1') 32
+('j_blueprint', 's2', 'fit', 'sale_free', 'ao1_choice_live_ao1') 4
+('j_blueprint', 's2', 'fit', 'sale_free', 'ao1_same_sale') 10
+('j_blueprint', 's2', 'fit', 'sale_free', 'n') 10
+('j_blueprint', 's2', 'fit', 'sale_free', 'one_candidate') 7
+('j_blueprint', 's2', 'fit', 'sale_free', 'recorded_live_and_same') 4
+('j_blueprint', 's2', 'fit', 'sale_free', 'recorded_live_ao1') 4
+('j_blueprint', 's2', 'fit', 'sale_full', 'ao1_choice_live_ao1') 98
+('j_blueprint', 's2', 'fit', 'sale_full', 'ao1_same_sale') 101
+('j_blueprint', 's2', 'fit', 'sale_full', 'n') 105
+('j_blueprint', 's2', 'fit', 'sale_full', 'one_candidate') 4
+('j_blueprint', 's2', 'fit', 'sale_full', 'recorded_live_and_same') 94
+('j_blueprint', 's2', 'fit', 'sale_full', 'recorded_live_ao1') 96
+('j_blueprint', 's2', 'probe', 'sale_free', 'ao1_choice_live_ao1') 2
+('j_blueprint', 's2', 'probe', 'sale_free', 'ao1_same_sale') 4
+('j_blueprint', 's2', 'probe', 'sale_free', 'n') 4
+('j_blueprint', 's2', 'probe', 'sale_free', 'one_candidate') 3
+('j_blueprint', 's2', 'probe', 'sale_free', 'recorded_live_and_same') 2
+('j_blueprint', 's2', 'probe', 'sale_free', 'recorded_live_ao1') 2
+('j_blueprint', 's2', 'probe', 'sale_full', 'ao1_choice_live_ao1') 38
+('j_blueprint', 's2', 'probe', 'sale_full', 'ao1_same_sale') 39
+('j_blueprint', 's2', 'probe', 'sale_full', 'n') 41
+('j_blueprint', 's2', 'probe', 'sale_full', 'one_candidate') 2
+('j_blueprint', 's2', 'probe', 'sale_full', 'recorded_live_and_same') 36
+('j_blueprint', 's2', 'probe', 'sale_full', 'recorded_live_ao1') 38
+('j_blueprint', 's3', 'fit', 'sale_free', 'ao1_choice_live_ao1') 3
+('j_blueprint', 's3', 'fit', 'sale_free', 'ao1_same_sale') 4
+('j_blueprint', 's3', 'fit', 'sale_free', 'n') 4
+('j_blueprint', 's3', 'fit', 'sale_free', 'one_candidate') 4
+('j_blueprint', 's3', 'fit', 'sale_free', 'recorded_live_and_same') 3
+('j_blueprint', 's3', 'fit', 'sale_free', 'recorded_live_ao1') 3
+('j_blueprint', 's3', 'fit', 'sale_full', 'ao1_choice_live_ao1') 110
+('j_blueprint', 's3', 'fit', 'sale_full', 'ao1_same_sale') 111
+('j_blueprint', 's3', 'fit', 'sale_full', 'n') 118
+('j_blueprint', 's3', 'fit', 'sale_full', 'one_candidate') 7
+('j_blueprint', 's3', 'fit', 'sale_full', 'recorded_live_and_same') 103
+('j_blueprint', 's3', 'fit', 'sale_full', 'recorded_live_ao1') 110
+('j_blueprint', 's3', 'probe', 'sale_free', 'ao1_choice_live_ao1') 4
+('j_blueprint', 's3', 'probe', 'sale_free', 'ao1_same_sale') 4
+('j_blueprint', 's3', 'probe', 'sale_free', 'n') 5
+('j_blueprint', 's3', 'probe', 'sale_free', 'one_candidate') 3
+('j_blueprint', 's3', 'probe', 'sale_free', 'recorded_live_and_same') 3
+('j_blueprint', 's3', 'probe', 'sale_free', 'recorded_live_ao1') 3
+('j_blueprint', 's3', 'probe', 'sale_full', 'ao1_choice_live_ao1') 37
+('j_blueprint', 's3', 'probe', 'sale_full', 'ao1_same_sale') 37
+('j_blueprint', 's3', 'probe', 'sale_full', 'n') 39
+('j_blueprint', 's3', 'probe', 'sale_full', 'one_candidate') 1
+('j_blueprint', 's3', 'probe', 'sale_full', 'recorded_live_and_same') 35
+('j_blueprint', 's3', 'probe', 'sale_full', 'recorded_live_ao1') 37
+('j_blueprint', 'sanity_ao2_reproduces') 48
+('j_blueprint', 'sanity_n') 48
+('j_blueprint', 'sold_passes_filter') 474
+('j_brainstorm', 'fit', 'ao1_choice_live_ao1') 280
+('j_brainstorm', 'fit', 'ao1_same_sale') 272
+('j_brainstorm', 'fit', 'n') 280
+('j_brainstorm', 'fit', 'one_candidate') 27
+('j_brainstorm', 'fit', 'recorded_live_and_same') 272
+('j_brainstorm', 'fit', 'recorded_live_ao1') 278
+('j_brainstorm', 'probe', 'ao1_choice_live_ao1') 92
+('j_brainstorm', 'probe', 'ao1_same_sale') 87
+('j_brainstorm', 'probe', 'n') 92
+('j_brainstorm', 'probe', 'one_candidate') 6
+('j_brainstorm', 'probe', 'recorded_live_and_same') 87
+('j_brainstorm', 'probe', 'recorded_live_ao1') 92
+('j_brainstorm', 's1', 'fit', 'sale_free', 'ao1_choice_live_ao1') 8
+('j_brainstorm', 's1', 'fit', 'sale_free', 'ao1_same_sale') 8
+('j_brainstorm', 's1', 'fit', 'sale_free', 'n') 8
+('j_brainstorm', 's1', 'fit', 'sale_free', 'one_candidate') 5
+('j_brainstorm', 's1', 'fit', 'sale_free', 'recorded_live_and_same') 8
+('j_brainstorm', 's1', 'fit', 'sale_free', 'recorded_live_ao1') 8
+('j_brainstorm', 's1', 'fit', 'sale_full', 'ao1_choice_live_ao1') 89
+('j_brainstorm', 's1', 'fit', 'sale_full', 'ao1_same_sale') 87
+('j_brainstorm', 's1', 'fit', 'sale_full', 'n') 89
+('j_brainstorm', 's1', 'fit', 'sale_full', 'one_candidate') 4
+('j_brainstorm', 's1', 'fit', 'sale_full', 'recorded_live_and_same') 87
+('j_brainstorm', 's1', 'fit', 'sale_full', 'recorded_live_ao1') 89
+('j_brainstorm', 's1', 'probe', 'sale_free', 'ao1_choice_live_ao1') 2
+('j_brainstorm', 's1', 'probe', 'sale_free', 'ao1_same_sale') 2
+('j_brainstorm', 's1', 'probe', 'sale_free', 'n') 2
+('j_brainstorm', 's1', 'probe', 'sale_free', 'one_candidate') 2
+('j_brainstorm', 's1', 'probe', 'sale_free', 'recorded_live_and_same') 2
+('j_brainstorm', 's1', 'probe', 'sale_free', 'recorded_live_ao1') 2
+('j_brainstorm', 's1', 'probe', 'sale_full', 'ao1_choice_live_ao1') 34
+('j_brainstorm', 's1', 'probe', 'sale_full', 'ao1_same_sale') 30
+('j_brainstorm', 's1', 'probe', 'sale_full', 'n') 34
+('j_brainstorm', 's1', 'probe', 'sale_full', 'one_candidate') 0
+('j_brainstorm', 's1', 'probe', 'sale_full', 'recorded_live_and_same') 30
+('j_brainstorm', 's1', 'probe', 'sale_full', 'recorded_live_ao1') 34
+('j_brainstorm', 's2', 'fit', 'sale_free', 'ao1_choice_live_ao1') 12
+('j_brainstorm', 's2', 'fit', 'sale_free', 'ao1_same_sale') 12
+('j_brainstorm', 's2', 'fit', 'sale_free', 'n') 12
+('j_brainstorm', 's2', 'fit', 'sale_free', 'one_candidate') 10
+('j_brainstorm', 's2', 'fit', 'sale_free', 'recorded_live_and_same') 12
+('j_brainstorm', 's2', 'fit', 'sale_free', 'recorded_live_ao1') 12
+('j_brainstorm', 's2', 'fit', 'sale_full', 'ao1_choice_live_ao1') 96
+('j_brainstorm', 's2', 'fit', 'sale_full', 'ao1_same_sale') 94
+('j_brainstorm', 's2', 'fit', 'sale_full', 'n') 96
+('j_brainstorm', 's2', 'fit', 'sale_full', 'one_candidate') 3
+('j_brainstorm', 's2', 'fit', 'sale_full', 'recorded_live_and_same') 94
+('j_brainstorm', 's2', 'fit', 'sale_full', 'recorded_live_ao1') 95
+('j_brainstorm', 's2', 'probe', 'sale_free', 'ao1_choice_live_ao1') 3
+('j_brainstorm', 's2', 'probe', 'sale_free', 'ao1_same_sale') 3
+('j_brainstorm', 's2', 'probe', 'sale_free', 'n') 3
+('j_brainstorm', 's2', 'probe', 'sale_free', 'one_candidate') 3
+('j_brainstorm', 's2', 'probe', 'sale_free', 'recorded_live_and_same') 3
+('j_brainstorm', 's2', 'probe', 'sale_free', 'recorded_live_ao1') 3
+('j_brainstorm', 's2', 'probe', 'sale_full', 'ao1_choice_live_ao1') 27
+('j_brainstorm', 's2', 'probe', 'sale_full', 'ao1_same_sale') 27
+('j_brainstorm', 's2', 'probe', 'sale_full', 'n') 27
+('j_brainstorm', 's2', 'probe', 'sale_full', 'one_candidate') 0
+('j_brainstorm', 's2', 'probe', 'sale_full', 'recorded_live_and_same') 27
+('j_brainstorm', 's2', 'probe', 'sale_full', 'recorded_live_ao1') 27
+('j_brainstorm', 's3', 'fit', 'sale_free', 'ao1_choice_live_ao1') 7
+('j_brainstorm', 's3', 'fit', 'sale_free', 'ao1_same_sale') 7
+('j_brainstorm', 's3', 'fit', 'sale_free', 'n') 7
+('j_brainstorm', 's3', 'fit', 'sale_free', 'one_candidate') 4
+('j_brainstorm', 's3', 'fit', 'sale_free', 'recorded_live_and_same') 7
+('j_brainstorm', 's3', 'fit', 'sale_free', 'recorded_live_ao1') 7
+('j_brainstorm', 's3', 'fit', 'sale_full', 'ao1_choice_live_ao1') 68
+('j_brainstorm', 's3', 'fit', 'sale_full', 'ao1_same_sale') 64
+('j_brainstorm', 's3', 'fit', 'sale_full', 'n') 68
+('j_brainstorm', 's3', 'fit', 'sale_full', 'one_candidate') 1
+('j_brainstorm', 's3', 'fit', 'sale_full', 'recorded_live_and_same') 64
+('j_brainstorm', 's3', 'fit', 'sale_full', 'recorded_live_ao1') 67
+('j_brainstorm', 's3', 'probe', 'sale_free', 'ao1_choice_live_ao1') 2
+('j_brainstorm', 's3', 'probe', 'sale_free', 'ao1_same_sale') 2
+('j_brainstorm', 's3', 'probe', 'sale_free', 'n') 2
+('j_brainstorm', 's3', 'probe', 'sale_free', 'one_candidate') 0
+('j_brainstorm', 's3', 'probe', 'sale_free', 'recorded_live_and_same') 2
+('j_brainstorm', 's3', 'probe', 'sale_free', 'recorded_live_ao1') 2
+('j_brainstorm', 's3', 'probe', 'sale_full', 'ao1_choice_live_ao1') 24
+('j_brainstorm', 's3', 'probe', 'sale_full', 'ao1_same_sale') 23
+('j_brainstorm', 's3', 'probe', 'sale_full', 'n') 24
+('j_brainstorm', 's3', 'probe', 'sale_full', 'one_candidate') 1
+('j_brainstorm', 's3', 'probe', 'sale_full', 'recorded_live_and_same') 23
+('j_brainstorm', 's3', 'probe', 'sale_full', 'recorded_live_ao1') 24
+('j_brainstorm', 'sanity_ao2_reproduces') 34
+('j_brainstorm', 'sanity_n') 34
+('j_brainstorm', 'sold_passes_filter') 372

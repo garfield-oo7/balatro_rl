@@ -229,6 +229,34 @@ impl PyNativeVecEnv {
         Ok((obs_dict(py, &s.obs)?, s.reward, s.terminated, s.truncated, info_dict(py, &s.info)?))
     }
 
+    /// shop26 Stage C: env i alone, one scripted SwapJokersLeft at index `a` moving the joker `sort_id`
+    /// (`NativeEnv::step_scripted`: no step cost, no agent step, the cap raised by one; fails closed). No autoreset.
+    #[allow(clippy::type_complexity)]
+    fn step_one_scripted<'py>(
+        &mut self,
+        py: Python<'py>,
+        i: usize,
+        a: usize,
+        sort_id: u32,
+    ) -> PyResult<(Bound<'py, PyDict>, f64, bool, bool, Bound<'py, PyDict>)> {
+        let i = self.index(i)?;
+        let s = self.vec()?.env(i).step_scripted(a, sort_id).map_err(err)?;
+        Ok((obs_dict(py, &s.obs)?, s.reward, s.terminated, s.truncated, info_dict(py, &s.info)?))
+    }
+
+    /// shop26 Stage C: env i's current step cap (`BalatroEnvironment._max_steps`; scripted steps raise it).
+    fn max_steps(&self, i: usize) -> PyResult<u64> {
+        let i = self.index(i)?;
+        Ok(self.vec()?.env(i).base.max_steps)
+    }
+
+    /// Tests only, not a training path: `NativeEnv::inject_snapshot` on env i (G9 injection; same phase required).
+    fn inject_snapshot_one<'py>(&mut self, py: Python<'py>, i: usize, snapshot_text: &str) -> PyResult<Bound<'py, PyDict>> {
+        let i = self.index(i)?;
+        let o = self.vec()?.env(i).inject_snapshot(snapshot_text).map_err(err)?;
+        obs_dict(py, &o)
+    }
+
     /// shop08: the action type of every table entry of env i, one byte each (a fresh bytearray; the shop swap layer's
     /// invariant check reads it every decision, `table_tuples_one` only when it needs entities).
     fn table_types_one<'py>(&self, py: Python<'py>, i: usize) -> PyResult<Bound<'py, PyByteArray>> {

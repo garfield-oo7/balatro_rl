@@ -1,0 +1,56 @@
+shop26 Stage C2-O endpoint per frozen prereg 5.4 (family: C2-O alone, two-sided alpha 0.05)
+deal list: 2000 deals 939000..974999
+
+1. cohort (full-cohort rule): 30 of 30 required copies present, 2000 deals each, 30 complete and valid: COMPLETE
+   not checked here: a copy resumed from a checkpoint (plan 6 full-cohort rule) and each cell's model and identity binding; the verdict is confirmatory only if the lane records show no required copy was resumed and the results passed the export's binding check
+
+2. primary endpoint B_O (copies as the unit, pooled within-cell variance)
+  primary: B_O -0.030  SE 0.073  t -0.404  df 24  p 0.6895  95% CI [-0.181, 0.122]
+  per lineage d_K: s1 -0.224  s2 0.024  s3 0.110
+  pooled copy sd 0.201; 80%-power detectable difference at this sd 0.214 (normal-approximation form (t_.975,df + t_.80,df) x SE, df 24)
+  VERDICT: UNRESOLVED (no significant difference)  (family p 0.6895)
+  prereg 5.4 sensitivity (quoted, alpha 0.05, 80% power): about +0.13 at copy sd 0.144 and +0.24 at 0.237. Those sds are shop19 copy-mean sds on 1,000 deals. Derived here, not prereg text: the quoted figures equal (t_.975,24 + t_.80,24) x sqrt(2 x (sd^2 - 0.0119/2) / 15), the deal part halved for 2,000 deals. The realised sd above is measured on 2,000 deals and already holds its deal part.
+
+3. descriptive (never verdicts)
+  per copy (every present copy): games, mean blinds, wins (PPO seed); every line after it is over the complete, valid copies
+   P|1|1     2000 14.727 w29  (seed 100)
+   P|1|2     2000 14.325 w32  (seed 105)
+   P|1|3     2000 14.725 w32  (seed 110)
+   P|1|4     2000 14.953 w42  (seed 115)
+   P|1|5     2000 14.704 w35  (seed 120)
+   P|2|1     2000 14.931 w23  (seed 150)
+   P|2|2     2000 14.651 w22  (seed 155)
+   P|2|3     2000 14.556 w23  (seed 160)
+   P|2|4     2000 14.959 w31  (seed 165)
+   P|2|5     2000 14.427 w39  (seed 170)
+   P|3|1     2000 14.725 w66  (seed 200)
+   P|3|2     2000 14.284 w41  (seed 205)
+   P|3|3     2000 14.604 w50  (seed 210)
+   P|3|4     2000 14.623 w48  (seed 215)
+   P|3|5     2000 14.393 w47  (seed 220)
+   O|1|1     2000 14.728 w36  (seed 250)
+   O|1|2     2000 14.592 w38  (seed 255)
+   O|1|3     2000 14.348 w42  (seed 260)
+   O|1|4     2000 14.039 w24  (seed 265)
+   O|1|5     2000 14.607 w30  (seed 270)
+   O|2|1     2000 14.740 w42  (seed 300)
+   O|2|2     2000 14.732 w36  (seed 305)
+   O|2|3     2000 14.776 w46  (seed 310)
+   O|2|4     2000 14.694 w36  (seed 315)
+   O|2|5     2000 14.703 w37  (seed 320)
+   O|3|1     2000 14.664 w65  (seed 350)
+   O|3|2     2000 14.390 w55  (seed 355)
+   O|3|3     2000 14.611 w60  (seed 360)
+   O|3|4     2000 14.662 w58  (seed 365)
+   O|3|5     2000 14.854 w61  (seed 370)
+  per cell (arm|lineage): copies, mean of copy means, sd
+   P|s1  5 14.687 sd 0.226
+   P|s2  5 14.705 sd 0.233
+   P|s3  5 14.526 sd 0.181
+   O|s1  5 14.463 sd 0.274
+   O|s2  5 14.729 sd 0.033
+   O|s3  5 14.636 sd 0.166
+  per block B_O: 939000-939999 -0.013  974000-974999 -0.046
+  wins per arm: P 560/30000 (0.0187)  O 666/30000 (0.0222)
+  unequal-variance sensitivity (separate cell variances, Welch-Satterthwaite df): B_O -0.030 SE 0.073 df 17.9 p 0.6907 95% CI [-0.184, 0.124]
+  deal-only sensitivity over 2000 common deals: B_O -0.030 95% [-0.085, 0.028] (percentile, 10000 resamples of whole deals, numpy default_rng(20261125); copies fixed, so it ignores copy-to-copy variance)

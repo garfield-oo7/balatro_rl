@@ -1,0 +1,100 @@
+shop26 Stage C C1 readouts per frozen prereg 5.1 (mechanism), 5.3 (fixed sample, opportunity) and 5.4 (blinds). The ordered route of 5.1 is applied by the run thread from these lines and the cohort receipt; the authoritative (no collapse) line is the cohort receipt's.
+stages: /home/lostcase/balatro_backup/from_mac/shop26c/c1_official/c1_s1/results.json: C1, /home/lostcase/balatro_backup/from_mac/shop26c/c1_official/c1_s2/results.json: C1, /home/lostcase/balatro_backup/from_mac/shop26c/c1_official/c1_s3/results.json: C1; reading: fixed sample (both blocks, all nine copies)
+
+coverage (deals per block, outside the blocks):
+  P|s1   971000-971999 1000  973000-973999 1000  outside 0
+  P|s2   971000-971999 1000  973000-973999 1000  outside 0
+  P|s3   971000-971999 1000  973000-973999 1000  outside 0
+  O|s1   971000-971999 1000  973000-973999 1000  outside 0
+  O|s2   971000-971999 1000  973000-973999 1000  outside 0
+  O|s3   971000-971999 1000  973000-973999 1000  outside 0
+  OT|s1  971000-971999 1000  973000-973999 1000  outside 0
+  OT|s2  971000-971999 1000  973000-973999 1000  outside 0
+  OT|s3  971000-971999 1000  973000-973999 1000  outside 0
+
+1. per copy (Blueprint | Brainstorm): games, mean blinds, wins; acq (buy/pick) per 1k; entries per 1k; live entries per 1k
+  P|s1    2000 14.686 w28  BP 9 (6/3) 4.5/1k ent 17.5 live 16.0 | BS 57 (55/2) 28.5/1k ent 166.5 live 164.5
+  P|s2    2000 14.718 w29  BP 3 (2/1) 1.5/1k ent 18.5 live 18.0 | BS 52 (41/11) 26.0/1k ent 220.0 live 216.5
+  P|s3    2000 14.307 w46  BP 4 (4/0) 2.0/1k ent 13.0 live 11.5 | BS 77 (70/7) 38.5/1k ent 300.5 live 290.5
+  O|s1    2000 15.058 w33  BP 8 (7/1) 4.0/1k ent 20.5 live 19.0 | BS 74 (71/3) 37.0/1k ent 202.0 live 197.0
+  O|s2    2000 14.870 w42  BP 3 (2/1) 1.5/1k ent 18.5 live 18.5 | BS 81 (69/12) 40.5/1k ent 342.5 live 339.0
+  O|s3    2000 15.085 w64  BP 10 (10/0) 5.0/1k ent 40.0 live 38.0 | BS 99 (88/11) 49.5/1k ent 422.5 live 413.5
+  OT|s1   2000 14.606 w29  BP 17 (12/5) 8.5/1k ent 32.5 live 30.5 | BS 82 (74/8) 41.0/1k ent 256.0 live 250.5
+  OT|s2   2000 14.784 w46  BP 13 (11/2) 6.5/1k ent 21.0 live 20.5 | BS 105 (94/11) 52.5/1k ent 415.0 live 411.0
+  OT|s3   2000 14.623 w56  BP 20 (19/1) 10.0/1k ent 40.5 live 36.0 | BS 116 (105/11) 58.0/1k ent 454.5 live 444.0
+
+2. (games) per lineage: Blueprint acquisitions (buy + pick) per 1,000 games > matched P's AND live Blueprint blind entries per 1,000 games > matched P's (both strict); the arm line passes only when all three lineages s1-s3 are present and each passes
+  O  s1: acq 4.0 vs P 4.5, live 19.0 vs P 16.0: fail
+  O  s2: acq 1.5 vs P 1.5, live 18.5 vs P 18.0: fail
+  O  s3: acq 5.0 vs P 2.0, live 38.0 vs P 11.5: pass
+  O  arm (games): FAIL
+  OT s1: acq 8.5 vs P 4.5, live 30.5 vs P 16.0: pass
+  OT s2: acq 6.5 vs P 1.5, live 20.5 vs P 18.0: pass
+  OT s3: acq 10.0 vs P 2.0, live 36.0 vs P 11.5: pass
+  OT arm (games): PASS
+
+3. (kept), Blueprint, pooled per arm: n >= 30; sold within one blind <= 25%; live entries >= 50% of Blueprint entries (P is the reference)
+  P  n 16 sold_within 4 (0.250) live 91/98 (0.929): reference, not a gate
+       forced_within 0 ended_within 4 kept 8 observed share 0.750; at the sold_within sales (4 rows): AO1-live 0.500 live 0.250 targets {'-': 3, 'j_seeing_double': 1} AO1 targets {'-': 2, 'j_joker': 1, 'j_seeing_double': 1}
+  O  n 21 sold_within 1 (0.048) live 151/158 (0.956): HOLD: under 30
+       forced_within 0 ended_within 3 kept 17 observed share 0.857; at the sold_within sales (1 rows): AO1-live 1.000 live 1.000 targets {'j_swashbuckler': 1} AO1 targets {'j_swashbuckler': 1}
+  OT n 50 sold_within 14 (0.280) live 174/188 (0.926): FAIL
+       forced_within 0 ended_within 6 kept 30 observed share 0.880; at the sold_within sales (14 rows): AO1-live 0.571 live 0.071 targets {'-': 13, 'j_droll': 1} AO1 targets {'-': 6, 'j_jolly': 1, 'j_misprint': 1, 'j_drivers_license': 1, 'j_seeing_double': 1, 'j_droll': 1, 'j_abstract': 1, 'j_duo': 1, 'j_swashbuckler': 1}
+
+4. Blueprint trace (acquisition -> next blind entry): reached_live / reached_not_live / sold_first / forced_first / game_ended_first
+  P      10 / 4 / 2 / 0 / 0
+  O      17 / 4 / 0 / 0 / 0
+  OT     28 / 10 / 12 / 0 / 0
+  P|s1   5 / 2 / 2 / 0 / 0
+  P|s2   2 / 1 / 0 / 0 / 0
+  P|s3   3 / 1 / 0 / 0 / 0
+  O|s1   6 / 2 / 0 / 0 / 0
+  O|s2   3 / 0 / 0 / 0 / 0
+  O|s3   8 / 2 / 0 / 0 / 0
+  OT|s1  10 / 4 / 3 / 0 / 0
+  OT|s2  5 / 1 / 7 / 0 / 0
+  OT|s3  13 / 5 / 2 / 0 / 0
+
+5. opportunity (prereg 5.3, descriptive): opportunities, bought, buy share [Wilson 95%], fates; visits seen/eligible/bought; pack shown/picked
+  P  406 (adequate, by lineage {'s1': 142, 's2': 136, 's3': 128}) bought 12 0.030 [0.016987, 0.050945] {'bought': 12, 'lost_reroll': 72, 'lost_exit': 322, 'lost_other': 0, 'game_end': 0}; visits 451/421/12; packs 46/4
+  O  473 (adequate, by lineage {'s1': 162, 's2': 156, 's3': 155}) bought 19 0.040 [0.025864, 0.061883] {'bought': 19, 'lost_reroll': 133, 'lost_exit': 321, 'lost_other': 0, 'game_end': 0}; visits 520/486/19; packs 45/2
+  OT 413 (adequate, by lineage {'s1': 144, 's2': 133, 's3': 136}) bought 42 0.102 [0.076119, 0.134612] {'bought': 42, 'lost_reroll': 108, 'lost_exit': 263, 'lost_other': 0, 'game_end': 0}; visits 454/424/42; packs 47/8
+  P|s1   142 bought 6 0.042 [0.019507, 0.089114]
+  P|s2   136 bought 2 0.015 [0.004042, 0.052032]
+  P|s3   128 bought 4 0.031 [0.012218, 0.077598]
+  O|s1   162 bought 7 0.043 [0.021086, 0.086495]
+  O|s2   156 bought 2 0.013 [0.003523, 0.045535]
+  O|s3   155 bought 10 0.065 [0.035418, 0.114678]
+  OT|s1  144 bought 12 0.083 [0.048311, 0.140008]
+  OT|s2  133 bought 11 0.083 [0.046808, 0.142034]
+  OT|s3  136 bought 19 0.140 [0.091298, 0.207909]
+
+6. blinds (prereg 5.4, descriptive): per lineage, equal-lineage mean, paired deal-cluster 95% interval
+  O-P: s1 0.372 s2 0.151 s3 0.778; mean 0.434 [0.307, 0.561] over 2000 deals
+  OT-P: s1 -0.080 s2 0.066 s3 0.316; mean 0.101 [-0.022, 0.224] over 2000 deals
+  OT-O: s1 -0.452 s2 -0.086 s3 -0.463; mean -0.333 [-0.457, -0.206] over 2000 deals (OT-O descriptive)
+  (no collapse) O: 0.434 >= -0.33: PASS (authoritative: the cohort receipt)
+  (no collapse) OT: 0.101 >= -0.33: PASS (authoritative: the cohort receipt)
+
+7. training exposure (per 100k steps, 1,000,000 steps per lane): BP buy/pick/sell, BS buy/pick/sell, games holding either copier
+  shop26co_s1    eps 9249 14(1.4) 24(2.4) 15(1.5) 160(16.0) 33(3.3) 80(8.0) 231(23.1)
+  shop26co_s2    eps 9332 12(1.2) 12(1.2) 18(1.8) 198(19.8) 56(5.6) 69(6.9) 279(27.9)
+  shop26co_s3    eps 9478 13(1.3) 16(1.6) 9(0.9) 280(28.0) 53(5.3) 16(1.6) 361(36.1)
+  shop26cot_s1   eps 9211 59(5.9) 23(2.3) 66(6.6) 359(35.9) 41(4.1) 233(23.3) 473(47.3)
+  shop26cot_s2   eps 9814 61(6.1) 14(1.4) 64(6.4) 276(27.6) 56(5.6) 92(9.2) 405(40.5)
+  shop26cot_s3   eps 9362 108(10.8) 20(2.0) 84(8.4) 397(39.7) 45(4.5) 80(8.0) 561(56.1)
+  shop26cp_s1    eps 9662 17(1.7) 27(2.7) 22(2.2) 172(17.2) 26(2.6) 96(9.6) 243(24.3)
+  shop26cp_s2    eps 9795 11(1.1) 4(0.4) 7(0.7) 159(15.9) 52(5.2) 52(5.2) 227(22.7)
+  shop26cp_s3    eps 9737 20(2.0) 16(1.6) 15(1.5) 286(28.6) 45(4.5) 29(2.9) 364(36.4)
+  arm P          eps 29194 48(1.6) 47(1.6) 44(1.5) 617(20.6) 123(4.1) 177(5.9) 834(27.8)
+  arm O          eps 28059 39(1.3) 52(1.7) 42(1.4) 638(21.3) 142(4.7) 165(5.5) 871(29.0)
+  arm OT         eps 28387 228(7.6) 57(1.9) 214(7.1) 1032(34.4) 142(4.7) 405(13.5) 1439(48.0)
+  game_held_copier = training games that held either copier (Blueprint or Brainstorm); the logs do not give the Blueprint-holding count of plan readout 5's 100-game routing rule
+
+8. probes (passed through from shop26_probe.py took / stayed; not computed here)
+  probe s1 sidecar updates 195: blueprint_sale_full median 0.0086453348615112 (n 21) took False
+  probe s2 sidecar updates 195: blueprint_sale_full median 0.013495185725931447 (n 24) took False
+  probe s3 sidecar updates 195: blueprint_sale_full median 0.03366998919414721 (n 28) took False
+  probe s1 final updates 391: blueprint_sale_full median 9.458687869759366e-05 (n 21); P median 5.169052402880501e-06 stayed False
+  probe s2 final updates 391: blueprint_sale_full median 1.2198242157100084e-05 (n 24); P median 3.7843420006773145e-09 stayed False
+  probe s3 final updates 391: blueprint_sale_full median 0.00015748144130215986 (n 28); P median 2.618374431689178e-10 stayed False
