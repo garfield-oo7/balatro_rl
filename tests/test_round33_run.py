@@ -980,7 +980,7 @@ def test_watchdog_under_nohup_ignores_a_hangup(tmp_path):
 
 
 FINISHED_CHILD = r"""
-import hashlib, json, pathlib
+import hashlib, json, os, pathlib, sys
 o = pathlib.Path(OUT)
 (o / 'ckpt').mkdir(parents=True, exist_ok=True)
 (o / 'manifest.json').write_text(json.dumps({'kind': KIND, 'arm': 'RAO1C',
@@ -995,15 +995,56 @@ r = json.dumps({'results': [], 'pad': 'x' * PAD})
 d = {'kind': KIND, 'arm': 'RAO1C', 'validity': [], 'ao_check': 'pass',
      'manifest_sha256': hashlib.sha256((o / 'manifest.json').read_bytes()).hexdigest(),
      'results_sha256': hashlib.sha256(r.encode()).hexdigest(), 'ckpt_sha256': ck,
-     'ckpt_set_sha256': hashlib.sha256(''.join(f'{k}\t{v}\n' for k, v in sorted(ck.items())).encode()).hexdigest()}
+     'ckpt_set_sha256': hashlib.sha256(''.join(f'{k}\t{v}\n' for k, v in sorted(ck.items())).encode()).hexdigest(),
+     'segment': json.loads(os.environ.get('ROUND33_WATCHDOG', '{}')).get('segment')}
 (o / 'done.json').write_text(json.dumps(d))
+sys.exit(CODE)
 """
 
 
-def finished_child(out: Path, pad: int = 0, kind: str = "b1") -> str:
+def finished_child(out: Path, pad: int = 0, kind: str = "b1", code: int = 0) -> str:
     """A child that writes a finished b1-like OUT (a manifest with its kind and caps, two checkpoints, results, and a
-    done.json bound to all three) and exits 0; `pad` bytes of results push OUT over a disk cap on the final write."""
-    return f"OUT, PAD, KIND = {str(out)!r}, {pad}, {kind!r}\n" + FINISHED_CHILD
+    done.json bound to all three and to its watchdog segment, as the driver writes it) and exits `code`; `pad` bytes of
+    results push OUT over a disk cap on the final write."""
+    return f"OUT, PAD, KIND, CODE = {str(out)!r}, {pad}, {kind!r}, {code}\n" + FINISHED_CHILD
+
+
+def driver_child(out: Path) -> str:
+    """The real driver, `round33_run.py run --out OUT`, as a watchdog's child."""
+    return (f"import sys; sys.path.insert(0, {str(ROOT / 'scripts')!r}); import round33_run as R; "
+            f"R.main(['run', '--out', {str(out)!r}])")
+
+
+def test_noop_recert_probe(tmp_path):
+    """Sol r3 finding 1 (NOOP_RECERT): a child writes a finished receipt, then exits 17. A later watchdog segment that
+    runs the real driver on the same OUT must not turn that into a success: the driver exits non-zero on a done OUT,
+    and certify needs the producing segment's own successful exit, which no later segment can supply."""
+    out = tmp_path / "out"
+    assert watchdog(out, finished_child(out, code=17)).returncode == 17
+    with pytest.raises(SystemExit):
+        R.certify(out)
+    second = watchdog(out, driver_child(out))
+    assert second.returncode not in (0, W.CAPPED_EXIT)
+    with pytest.raises(SystemExit):
+        R.certify(out)
+
+
+def test_a_done_out_is_never_rerun_and_certifies_by_its_own_segment(tmp_path):
+    """The producing segment's exit decides certification: a later no-op segment (the driver exits non-zero on a done
+    OUT) leaves a certified OUT certified; done.json names its segment, and an unwatched receipt never certifies once a
+    ledger exists."""
+    out = tmp_path / "out"
+    assert watchdog(out, finished_child(out)).returncode == 0
+    done = R.certify(out)
+    assert done["segment"] == 1
+    assert watchdog(out, driver_child(out)).returncode not in (0, W.CAPPED_EXIT)
+    assert R.certify(out) == done
+    (out / "done.json").write_text(json.dumps({**done, "segment": 2}))      # a segment that did not succeed
+    with pytest.raises(SystemExit, match="segment"):
+        R.certify(out)
+    (out / "done.json").write_text(json.dumps({**done, "segment": None}))
+    with pytest.raises(SystemExit, match="segment|watchdog"):
+        R.certify(out)
 
 
 def test_cap_exit_disagrees_probe(tmp_path):
