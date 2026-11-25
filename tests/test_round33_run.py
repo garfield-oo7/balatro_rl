@@ -6,7 +6,11 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
+import signal
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -15,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import round33_run as R  # noqa: E402
+import round33_watchdog as W  # noqa: E402
 import rust_scripted_shop as rss  # noqa: E402
 
 P1 = "shop26c2p1_s1+ov2"
@@ -215,3 +220,143 @@ def test_pin_and_admit_refusals(b1, tmp_path):
     with pytest.raises(SystemExit, match="git HEAD"):                    # never pinned when admission fails
         R.write_manifest(tmp_path / "x", {**b1, "git": "0" * 40})
     assert not (tmp_path / "x").exists()
+
+
+# ------------------------------------------------------------------------------------------------ the cap watchdog
+WATCHDOG = ROOT / "scripts" / "round33_watchdog.py"
+TICK = "0.1"                                   # gap rule: an increment over 0.3 s counts 0
+
+
+def watchdog(out: Path, child: str, time_cap="60", disk_cap="100000000", grace="1", wait=True):
+    cmd = [sys.executable, str(WATCHDOG), "--out", str(out), "--time-cap", time_cap, "--disk-cap", disk_cap,
+           "--tick", TICK, "--grace", grace, "--", sys.executable, "-c", child]
+    proc = subprocess.Popen(cmd)
+    if wait:
+        proc.wait(timeout=60)
+    return proc
+
+
+def ledger(out: Path) -> list[dict]:
+    lines = (out / W.LEDGER).read_text().splitlines()
+    assert lines[0].split("\t") == list(W.COLUMNS)
+    return [dict(zip(W.COLUMNS, x.split("\t"))) for x in lines[1:]]
+
+
+def exit_code(out: Path) -> str:
+    return W.exit_path(out).read_text().strip()
+
+
+def test_watchdog_passes_a_finished_child_and_its_exit_code(tmp_path):
+    out = tmp_path / "out"
+    proc = watchdog(out, "import time, sys; time.sleep(0.6); sys.exit(5)")
+    assert proc.returncode == 5 and exit_code(out) == "5" and not (out / W.CAPPED).exists()
+    rows = ledger(out)
+    assert rows[0]["event"] == "start" and rows[-1]["event"] == "exit" and len(rows) >= 5
+    assert 0.5 < float(rows[-1]["active"]) < 1.5
+    assert sum(float(r["counted"]) for r in rows) == pytest.approx(float(rows[-1]["active"]), abs=0.01)
+
+
+def test_watchdog_tells_the_child_its_caps(tmp_path):
+    out = tmp_path / "out"
+    child = f"import os; open({str(tmp_path / 'env.json')!r}, 'w').write(os.environ['{W.ENV}'])"
+    assert watchdog(out, child, time_cap="77", disk_cap="1234").returncode == 0
+    assert json.loads((tmp_path / "env.json").read_text()) == {"out": str(out.resolve()), "time_seconds": 77.0,
+                                                                "disk_bytes": 1234}
+
+
+def test_watchdog_stops_the_child_group_at_the_time_cap(tmp_path):
+    out = tmp_path / "out"
+    t0 = time.time()
+    proc = watchdog(out, "import time; time.sleep(30)", time_cap="1.0")
+    assert proc.returncode == W.CAPPED_EXIT and time.time() - t0 < 5
+    cap = json.loads((out / W.CAPPED).read_text())
+    assert cap["reason"] == "time" and 1.0 <= cap["active_seconds"] < 1.3
+    assert exit_code(out) == str(-signal.SIGTERM)
+
+
+def test_watchdog_kills_a_child_that_ignores_term(tmp_path):
+    out = tmp_path / "out"
+    child = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)"
+    proc = watchdog(out, child, time_cap="0.5", grace="0.5")
+    assert proc.returncode == W.CAPPED_EXIT and exit_code(out) == str(-signal.SIGKILL)
+
+
+def test_watchdog_stops_the_child_at_the_disk_cap(tmp_path):
+    out = tmp_path / "out"
+    child = f"import time; open({str(out / 'big.bin')!r}, 'wb').write(b'x' * 2_000_000); time.sleep(30)"
+    proc = watchdog(out, child, disk_cap="1000000")
+    cap = json.loads((out / W.CAPPED).read_text())
+    assert proc.returncode == W.CAPPED_EXIT and cap["reason"] == "disk" and cap["bytes"] >= 2_000_000
+
+
+def test_watchdog_covers_the_final_write_and_kills_orphans(tmp_path):
+    """A child that leaves a grandchild in its group and exits right after writing over the disk cap: capped, and
+    the grandchild is killed."""
+    out = tmp_path / "out"
+    pidf = tmp_path / "grandchild.pid"
+    child = (f"import subprocess, sys, time; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']);"
+             f"open({str(pidf)!r}, 'w').write(str(p.pid)); time.sleep(0.3);"
+             f"open({str(out / 'results.json')!r}, 'wb').write(b'x' * 2_000_000)")
+    proc = watchdog(out, child, disk_cap="1000000")
+    assert proc.returncode == W.CAPPED_EXIT and exit_code(out) == "0"
+    assert json.loads((out / W.CAPPED).read_text())["reason"] == "disk"
+    pid = int(pidf.read_text())
+    time.sleep(0.2)
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
+
+
+def test_watchdog_resumes_the_sum_across_segments_and_caps_the_total(tmp_path):
+    out = tmp_path / "out"
+    assert watchdog(out, "import time; time.sleep(0.6)").returncode == 0
+    first = float(ledger(out)[-1]["active"])
+    assert watchdog(out, "import time; time.sleep(0.6)").returncode == 0
+    rows = ledger(out)
+    assert {r["segment"] for r in rows} == {"1", "2"}
+    assert float(rows[-1]["active"]) == pytest.approx(first + 0.6, abs=0.35)
+    assert [r["counted"] for r in rows if r["event"] == "start"] == ["0.000", "0.000"]
+    assert len(list(tmp_path.glob("out.exit.*"))) == 1 and exit_code(out) == "0"      # the stale exit file kept aside
+    total = float(rows[-1]["active"])
+    t0 = time.time()
+    assert watchdog(out, "import time; time.sleep(30)", time_cap=str(total + 0.5)).returncode == W.CAPPED_EXIT
+    assert time.time() - t0 < 3
+    assert json.loads((out / W.CAPPED).read_text())["active_seconds"] == pytest.approx(total + 0.5, abs=0.2)
+
+
+def test_watchdog_never_restarts_a_capped_run(tmp_path):
+    out = tmp_path / "out"
+    watchdog(out, "import time; time.sleep(30)", time_cap="0.3")
+    marker = tmp_path / "started"
+    proc = watchdog(out, f"open({str(marker)!r}, 'w')")
+    assert proc.returncode == W.CAPPED_EXIT and not marker.exists() and exit_code(out) == "refused: capped"
+    out2 = tmp_path / "out2"                                            # a ledger already at the cap: capped at start
+    out2.mkdir()
+    (out2 / W.LEDGER).write_text("\t".join(W.COLUMNS) + "\nx\t0\t1\ttick\t5\t5.000\t0\t1\n")
+    assert watchdog(out2, f"open({str(marker)!r}, 'w')", time_cap="5").returncode == W.CAPPED_EXIT
+    assert not marker.exists() and json.loads((out2 / W.CAPPED).read_text())["reason"] == "time"
+
+
+def test_watchdog_does_not_count_a_sigstop_pause(tmp_path):
+    """The watchdog and the child's group stopped together for 1.5 s: the pause is one gap over 3 ticks, counted 0."""
+    out = tmp_path / "out"
+    proc = watchdog(out, "import time; [time.sleep(0.05) for _ in range(30)]", wait=False)
+    time.sleep(0.5)
+    child = int(ledger(out)[0]["child"])
+    os.kill(proc.pid, signal.SIGSTOP)
+    os.killpg(child, signal.SIGSTOP)
+    time.sleep(1.5)
+    os.killpg(child, signal.SIGCONT)
+    os.kill(proc.pid, signal.SIGCONT)
+    assert proc.wait(timeout=30) == 0
+    rows = ledger(out)
+    assert max(float(r["epoch"]) for r in rows) - min(float(r["epoch"]) for r in rows) > 2.5
+    assert 1.2 < float(rows[-1]["active"]) < 2.2                         # about 1.5 s of play, the 1.5 s pause dropped
+    assert any(r["counted"] == "0.000" and r["event"] != "start" for r in rows)
+
+
+def test_tree_bytes_is_the_apparent_size(tmp_path):
+    (tmp_path / "a").write_bytes(b"x" * 10)
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d" / "b").write_bytes(b"y" * 5)
+    (tmp_path / "link").symlink_to(tmp_path / "a")
+    assert W.tree_bytes(tmp_path) == 15
