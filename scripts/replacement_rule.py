@@ -613,11 +613,10 @@ def execute(env, rw, rec: Firing, seed: int, step: int, on_step: Callable | None
     assert rw._agent_steps == ag0, f"R: agent steps changed (seed {seed})"   # noqa: SLF001
 
 
-def fire(env, rw, seed: int, step: int, visit: int, cfg: Config | None = None, on_step: Callable | None = None) -> Firing:
-    """One firing at an agent NextRound in scope (the caller checks `in_scope` and the choice). Scores (read-only,
-    isolation asserted), then executes the chosen pair."""
+def decide(env, rw, seed: int, step: int, visit: int, cfg: Config | None = None) -> Firing:
+    """R's decision on the live exit, read-only (isolation asserted): the base-mask `sellable`, gate J and the Stone
+    check read from the live game, then `evaluate`. `fire` executes what this returns; Round 33's shadow only reads it."""
     import rust_scripted_shop as rss
-    t0 = time.perf_counter()
     cfg = ACTIVE if cfg is None else cfg
     d = rs3.snapshot_of(rw.cache).d
     table = rw.action_table
@@ -632,6 +631,14 @@ def fire(env, rw, seed: int, step: int, visit: int, cfg: Config | None = None, o
                    isolation=lambda: rss.isolation_state(rw))
     assert rss.isolation_state(rw) == iso, f"R: scoring changed the live game or a generator (seed {seed}, step {step})"
     rec.row.update(step=step, blinds_done=ohr.blinds_done(env))
+    return rec
+
+
+def fire(env, rw, seed: int, step: int, visit: int, cfg: Config | None = None, on_step: Callable | None = None) -> Firing:
+    """One firing at an agent NextRound in scope (the caller checks `in_scope` and the choice): `decide`, then the
+    chosen pair executed."""
+    t0 = time.perf_counter()
+    rec = decide(env, rw, seed, step, visit, cfg)
     if rec.outcome == "swap":
         execute(env, rw, rec, seed, step, on_step)
     rec.row["seconds"] = round(time.perf_counter() - t0, 4)
