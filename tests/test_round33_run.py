@@ -274,6 +274,150 @@ def test_pin_and_admit_refusals(b1, tmp_path):
     assert not (tmp_path / "x").exists()
 
 
+# ------------------------------------------------------------------------------------------------ the I0 binding
+GAMES = {"a": 900, "b1": 15000, "b2": 7500}
+KIND_ARM = {"a": "SHAO1C", "b1": "RAO1C", "b2": "RR78AO1C"}
+
+
+def i0_report(path: Path, host: str, workers: int, price=7.0, bpg=200000, **top) -> Path:
+    """An I0 report (the round33_i0 schema) for this checkout and runtime on `host` ('mac' or 'linux'): every arm passes
+    at `price` worker-s and `bpg` bytes per game; `top` overrides top-level fields."""
+    import shop26_stage_b as s26
+    from balatro_wrappers import engine_provenance
+    eng = engine_provenance()
+    arms = {a: {"pass": True, "checks": {}, "games": 24, "price_worker_s": price, "bytes_per_game": bpg,
+                "coverage": {}, "results_sha256": "0" * 64} for a in R.ALL_ARMS}
+    doc = {"tool": "round33 i0", "git_head": R.git_head(), "code_pins": R.code_pins(),
+           "host": {"id": R.HOST_PINS[host], "name": host}, "machine": "test", "workers": workers,
+           "engine": {k: eng[k] for k in ("version", "wheel", "wheel_sha256")}, "deps": s26.dep_versions(),
+           "i0_list_sha256": "1" * 64, "arms": arms, "pass": True, **top}
+    path.write_text(json.dumps(doc, indent=1))
+    return path
+
+
+@pytest.fixture
+def on_mac(monkeypatch):
+    monkeypatch.setattr(R, "host_id", lambda: R.HOST_PINS["mac"])
+
+
+def evidence(out: Path, kind: str, workers: int, report: Path, mac: Path | None = None, caps=()) -> dict:
+    """`round33_run.py manifest` for an evidence run bound to its I0 report(s); the admitted manifest."""
+    argv = ["manifest", "--out", str(out), "--kind", kind, "--arm", KIND_ARM[kind], "--workers", str(workers),
+            "--i0-report", str(report), *(["--mac-i0-report", str(mac)] if mac else []), *caps]
+    R.main(argv)
+    return json.loads((out / "manifest.json").read_text())
+
+
+def test_frozen_inputs_probe_free_caps_are_refused(pins, tmp_path):
+    """Sol r1 finding 6 (FROZEN_INPUTS): 999,999 s and 999,999,999,999 bytes for an evidence arm never admit; caps are
+    derived from the frozen table and I0."""
+    for kind in ("a", "b1", "b2"):
+        with pytest.raises(SystemExit, match="derived|I0 report"):
+            R.main(["manifest", "--out", str(tmp_path / kind), "--kind", kind, "--arm", KIND_ARM[kind], "--workers",
+                    "11", "--time-cap", "999999", "--disk-cap", "999999999999"])
+        assert not (tmp_path / kind / "manifest.json").exists()
+
+
+@pytest.mark.parametrize("kind,time_cap", [("a", 1800), ("b1", 9000), ("b2", 5400)])
+def test_mac_caps_are_the_frozen_table(pins, on_mac, tmp_path, kind, time_cap):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, price=7.5, bpg=200001)
+    doc = evidence(tmp_path / "o", kind, 15, rep)
+    disk = 500_000_000 if kind == "a" else 200001 * GAMES[kind] * 5 // 4
+    assert doc["caps"] == {"time_seconds": time_cap, "disk_bytes": disk}
+    assert doc["i0_report_sha256"] == hashlib.sha256(rep.read_bytes()).hexdigest()
+    assert doc["i0_mac_report_sha256"] is None
+    assert R.admit(tmp_path / "o", i0={"report": rep})["caps"] == doc["caps"]
+
+
+@pytest.mark.parametrize("workers,price,ok", [(12, 7.2, True), (13, 7.8, True), (12, 7.2001, False), (11, 7.2, False)])
+def test_mac_worker_count_must_fit_the_price_exactly(pins, on_mac, tmp_path, workers, price, ok):
+    """Prereg 8: W >= games x price / cap seconds, decided exactly (12 workers at 7.2 worker-s is b1's boundary)."""
+    rep = i0_report(tmp_path / "mac.json", "mac", workers, price=price)
+    if ok:
+        assert evidence(tmp_path / "o", "b1", workers, rep)["caps"]["time_seconds"] == 9000
+    else:
+        with pytest.raises(SystemExit, match="does not fit"):
+            evidence(tmp_path / "o", "b1", workers, rep)
+
+
+def test_mac_workers_must_be_the_priced_count(pins, on_mac, tmp_path):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    with pytest.raises(SystemExit, match="worker count"):
+        evidence(tmp_path / "o", "b1", 16, rep)
+
+
+def test_linux_needs_the_mac_report_and_converts_the_cap(pins, tmp_path):
+    lin = i0_report(tmp_path / "linux.json", "linux", 7, price=15.0, bpg=210000)
+    with pytest.raises(SystemExit, match="Mac I0 report"):
+        evidence(tmp_path / "o1", "b1", 7, lin)
+    small = i0_report(tmp_path / "mac11.json", "mac", 11, price=7.2)       # 11 x 9000 / 7.2 = 13,750 < 15,000
+    with pytest.raises(SystemExit, match="does not fit"):
+        evidence(tmp_path / "o2", "b1", 7, lin, small)
+    mac = i0_report(tmp_path / "mac15.json", "mac", 15, price=7.8, bpg=200000)
+    doc = evidence(tmp_path / "o3", "b1", 7, lin, mac)
+    # Linux cap = Mac cap x (Mac games/s / Linux games/s) = 9000 x (15 / 7.8) / (7 / 15.0)
+    assert doc["caps"] == {"time_seconds": 37087, "disk_bytes": 200000 * 15000 * 5 // 4}
+    assert doc["i0_mac_report_sha256"] == hashlib.sha256(mac.read_bytes()).hexdigest()
+    big = i0_report(tmp_path / "linuxbig.json", "linux", 7, price=15.0, bpg=260000)   # 260000 > 1.25 x 200000
+    with pytest.raises(SystemExit, match="disk cap"):
+        evidence(tmp_path / "o4", "b1", 7, big, mac)
+    with pytest.raises(SystemExit, match="Mac I0 report.*host"):
+        evidence(tmp_path / "o5", "b1", 7, lin, lin)
+
+
+def test_a_disk_projection_must_fit_half_a_gigabyte(pins, on_mac, tmp_path):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, bpg=555556)          # 555,556 x 900 > 5 x 10^8
+    with pytest.raises(SystemExit, match="disk cap"):
+        evidence(tmp_path / "o", "a", 15, rep)
+
+
+def test_env_not_bound_probe(pins, on_mac, tmp_path, monkeypatch):
+    """Sol r1 finding 6 (ENV_NOT_BOUND): an admitted manifest no longer admits once the runtime engine or deps differ
+    from the I0 report's."""
+    import balatro_wrappers as bw
+    import shop26_stage_b as s26
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    evidence(tmp_path / "o", "b1", 15, rep)
+    real_eng, real_deps = bw.engine_provenance, s26.dep_versions
+    monkeypatch.setattr(bw, "engine_provenance", lambda: {**real_eng(), "wheel_sha256": "e" * 64})
+    with pytest.raises(SystemExit, match="engine"):
+        R.admit(tmp_path / "o", i0={"report": rep})
+    monkeypatch.setattr(bw, "engine_provenance", real_eng)
+    monkeypatch.setattr(s26, "dep_versions", lambda: {**real_deps(), "torch": "9.9.9"})
+    with pytest.raises(SystemExit, match="deps"):
+        R.admit(tmp_path / "o", i0={"report": rep})
+
+
+@pytest.mark.parametrize("change,match", [
+    ({"tool": "round33 step1"}, "tool"), ({"pass": False}, "pass"), ({"git_head": "0" * 40}, "git"),
+    ({"workers": 14}, "worker count"), ({"host": {"id": "x", "name": "mac"}}, "host"),
+    ({"code_pins": {"round33_run.py": "0" * 64}}, "code"), ({"workers": "15"}, "'workers' must be int"),
+    ({"arms": {}}, "RAO1C"), ({"arms": {"RAO1C": {"pass": False, "price_worker_s": 7.0, "bytes_per_game": 1}}}, "pass"),
+    ({"arms": {"RAO1C": {"pass": True, "price_worker_s": 0, "bytes_per_game": 1}}}, "price_worker_s"),
+    ({"arms": {"RAO1C": {"pass": True, "price_worker_s": "NaN", "bytes_per_game": 1}}}, "price_worker_s"),
+    ({"arms": {"RAO1C": {"pass": True, "price_worker_s": 7.0, "bytes_per_game": True}}}, "bytes_per_game")])
+def test_an_i0_report_that_does_not_bind_is_refused(pins, on_mac, tmp_path, change, match):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, **change)
+    with pytest.raises(SystemExit, match=match):
+        evidence(tmp_path / "o", "b1", 15, rep)
+
+
+def test_report_sha_is_bound(pins, on_mac, tmp_path):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    evidence(tmp_path / "o", "b1", 15, rep)
+    rep.write_text(rep.read_text() + " ")                                 # the same report, other bytes
+    with pytest.raises(SystemExit, match="i0_report_sha256"):
+        R.admit(tmp_path / "o", i0={"report": rep})
+    with pytest.raises(SystemExit, match="I0 report"):
+        R.admit(tmp_path / "o")
+
+
+def test_evidence_caps_given_by_hand_are_refused(pins, on_mac, tmp_path):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    with pytest.raises(SystemExit, match="derived"):
+        evidence(tmp_path / "o", "b1", 15, rep, caps=("--time-cap", "9000", "--disk-cap", "3750000000"))
+
+
 # ------------------------------------------------------------------------------------------------ the run
 def test_evidence_runs_start_only_under_their_watchdog(b1, tmp_path, monkeypatch):
     R.write_manifest(tmp_path, b1)
