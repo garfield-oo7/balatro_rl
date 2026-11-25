@@ -1,7 +1,17 @@
-# Round 32 amendment A9 v2 DRAFT (25 Nov 2026): outside credit for direct-pilot eligibility
+# Round 32 amendment A9 v3 DRAFT (25 Nov 2026): outside credit for direct-pilot eligibility
 
-**Status.** DRAFT v2 for council round 2. In round 1 both seats returned DISAGREE (`advisor/round32_A9_{sol,opus}_r1.md`). Each found the same two further refusal routes: a direction mismatch that resolves, and an E that stops straddling the floor. Each gave a replacement text, and the two are compatible. For the Sol + Opus council. At most 3 rounds; after that, the more conservative text is adopted. A9
-answers the AMENDMENT NEEDED item of the Sol stage 2b code review r2 (`advisor/round32_p2s2b_code_review_sol_r2.md`).
+**Status.** DRAFT v3 for council round 3, the last. After round 3, if the seats still disagree, the more conservative
+text is adopted.
+- Round 1: both seats DISAGREE (`advisor/round32_A9_{sol,opus}_r1.md`). Both found two further refusal routes (a
+  direction mismatch that resolves, and an E that stops straddling the floor). v2 took Opus r1's replacement.
+- Round 2: Opus AGREE (`advisor/round32_A9_opus_r2.md`). Sol DISAGREE (`advisor/round32_A9_sol_r2.md`) with a fourth
+  route: an unallocated stratum activates the own-rule AUC check in A7's coverage counterfactual while the same check
+  is inactive at the frozen allocation. Refusing one clear of another rule can then turn a validated harmful cell into
+  an unvalidated cell that is not a coverage case, and v2 drops its negative contribution. v3 adopts Sol r2's
+  replacement text verbatim: the checks run over "pilot coverage cells", the A7 coverage cases plus unvalidated cells
+  that could validate at the frozen allocation. It is stricter than v2 at every point.
+
+A9 answers the AMENDMENT NEEDED item of the Sol stage 2b code review r2 (`advisor/round32_p2s2b_code_review_sol_r2.md`).
 It sits below A8 and amends A8 item 3's last bullet, for direct-pilot eligibility only. It changes no status, and no
 Phase 2 outcome has been read.
 
@@ -19,30 +29,16 @@ does not achieve it.
 
 ## Item
 
-*Source: Opus r1's replacement. It states Sol r1's replacement in full: every subset has usable E, a bank A upper bound below the floor, and one outside credit, and it adds the clamp order and the E_max formula. Where the two differ, the Opus text is the stricter, since its lower check counts a positive lower contribution as zero.*
+*Source: Sol r2's replacement text, verbatim (`advisor/round32_A9_sol_r2.md`, lines 35-44).*
 
-1. **Direct-pilot eligibility over coverage cases** (amends A8 item 3's last bullet).
-   - A7 item 12's direct test keeps all its conditions: usable E, a yes plausibility answer, and the augmented lower
-     endpoint at least the floor, also after the frozen W bound is subtracted. This item adds conditions and removes
-     none.
-   - The test must hold for the validated cells and for every set formed by adding any subset of the coverage-case
-     cells. Each added cell enters with its own E contribution bounds in each bank, at the main conversion, and its
-     E_max leaves the outside credit. W is unchanged. This gives three checks, all required.
-   - **Lower endpoint.** E's lower bound, plus the sum of min(0, lower contribution) over the coverage-case cells,
-     plus the outside ceiling, minus the sum of the coverage-case cells' E_max, is at least the floor. The same
-     endpoint minus the frozen W bound is also at least the floor (A7 item 12). The outside ceiling is A7 item 12's,
-     clamped at zero as published. The subtraction comes after that clamp and is not clamped again. A cell's E_max is
-     computed as the validated E_max terms are: 100 x (weighted N / 3,000) x the main conversion. This check is
-     stricter than the subset worst case, because it counts a positive lower contribution as zero.
-   - **Upper endpoint.** E's upper bound, plus the sum of max(0, upper contribution) over the coverage-case cells, is
-     below the floor. Otherwise E could reach the floor once coverage resolves, and A7 item 12's straddle line
-     applies: coverage leaves the need for a horizon pilot unresolved.
-   - **Direction.** In each bank, the range runs from E's lower bound plus the sum of min(0, lower contribution) over
-     the coverage-case cells, to E's upper bound plus the sum of max(0, upper contribution) over them. Each bank's
-     range has a fixed sign, and the two banks' signs are equal (A7 item 4). This is A8 item 1's direction check. It
-     applies whether or not the rule clears the E floor.
-   - With no coverage-case cells, these checks equal A7 item 12's test.
-   - The published outside-reach ceiling and the plausibility answer are unchanged. They keep A7 item 12 and A8 item 3
-     as written. When the plausibility answer is yes but one of these checks fails, the row's note names the check
-     and the coverage-case cells.
+1. **Direct-pilot eligibility over pilot coverage cells** (amends A8 item 3's last bullet).
+
+   - Keep A7 item 12's conditions. Direct eligibility requires usable E, a yes plausibility answer, and an augmented lower endpoint that reaches the floor both before and after subtracting the frozen W bound.
+   - Pilot coverage cells include every A7 item 2 coverage-case cell. Also include any unvalidated cell whose possible pooled support and pooled AUC upper bound meet the pooled gates, and whose allocated own frame contains both labels. For this additional case, apply the own-rule AUC activation test to the frozen allocation under A7 item 7. If it is active, require the own-rule AUC upper bound to reach its gate.
+   - Test the validated cells and every set formed by adding any subset of the pilot coverage cells. Use each added cell's E contribution bounds in each bank at the main conversion. Use the same outside credit and the same frozen W bound for every subset. The three checks below are required.
+   - **Lower endpoint.** Add E's validated-cell lower bound, the sum of min(0, lower contribution) over the pilot coverage cells, and the outside credit. Use bank A for the contribution. Require this endpoint to reach the floor both before and after subtracting the frozen W bound. The outside credit is the published A7 outside ceiling less the sum of E_max over all pilot coverage cells. Subtract after the published ceiling's zero clamp. Keep a negative result. Compute each cell's E_max as 100 × (weighted N / 3,000) × the main conversion.
+   - **Upper endpoint.** E's bank A upper bound plus the sum of max(0, upper contribution) over the pilot coverage cells must be strictly below the floor. Otherwise coverage can leave the need for a horizon pilot unresolved.
+   - **Direction.** For each bank, add the sum of min(0, lower contribution) over the pilot coverage cells to that bank's validated-cell lower bound. Add the sum of max(0, upper contribution) over those cells to that bank's validated-cell upper bound. Each range must have a fixed sign under A7 item 4. The two signs must match. Apply this check at every E level.
+   - With no pilot coverage cells, use the A7 item 12 test.
+   - Keep reported E, W, the published outside-reach ceiling, the published plausibility answer, and status as frozen. When plausibility is yes and an added check fails, name the check and the pilot coverage cells in the row's note.
    - This makes eligibility harder and never easier. It changes no status.
