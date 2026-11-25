@@ -58,11 +58,31 @@ C8 `round32_replay_gate`:
        got: `Firing.evals[k]` plus "legs": [sell_sid, buy_sid] of the executed trade, or None;
        ids: captured -> canonical `sort_id` (`Rebuilt.ids`).
      compare_check1(fixture, initial_hash, firing) -> {"status": "equal" | "mismatch", "fields": [str]}
-     gate_verdict(expected_evals, check2, expected_firings, check1) -> {"pass": bool, "failures": [...],
-                                                                        "incomplete": [...], ...}
-       expected_evals: [(firing key, k)]; check2: [{"firing", "k", "status"}] with status equal, mismatch,
-       unavailable, unscorable or ambiguous; expected_firings: [firing key]; check1: [{"firing", "status"}] with
-       status equal, mismatch or unavailable.
+     gate_verdict(expected_evals, check2, expected_firings, check1, fresh, fresh_results) ->
+         {"pass": bool, "failures": [...], "incomplete": [...], "exception_evaluations": [[firing key, k], ...],
+          "fresh_set": {"definition": str, "population_size": int, "members": [[firing key, k], ...]},
+          "a5_note": str, ...}
+       expected_evals: [(firing key, k)]; check2 and fresh_results: [{"firing", "k", "status", "exception"}] with
+       status equal, mismatch, unavailable, unscorable or ambiguous, and "exception" (optional, default False) true
+       where A5's Check 2 Fortune Teller exception applied; expected_firings: [firing key]; check1:
+       [{"firing", "status"}] with status equal, mismatch or unavailable; fresh: what `fresh_set` returned.
+       "a5_note" names firing 1:980607:16:111 as the trigger seen before A5 and states that the coordinator saw its
+       Fortune Teller "pair statistics" (A5 Freeze reading 3).
+     fresh_set(records, replay_list, disclosed) -> {"members": [[firing key, k], ...], "population_size": int,
+                                                    "definition": str}   (A5 option (ii), Freeze readings 1, 2)
+       records: the records documents (`round32-records-v1`) of the accepted Phase 1 games; replay_list: the rows of
+       `rr78_replay20.tsv` (dicts with "copy" and "deal"); disclosed: (copy, deal) pairs. The population is every
+       evaluation k of every `rr_firings` entry whose decision row (`evals[k]["decision_row"]` into `decisions`) has
+       ante 4-8 and a board ("board" keys) holding neither Fortune Teller nor Satellite, whose `r_pairs` rows at
+       (firing, k) include a buy_key of Fortune Teller or Satellite, outside the replay games and the disclosed
+       copy-deals. Members are the first 20 (or all) by ascending SHA-256 hex of `round32-a5-fresh-v1:<firing key>:<k>`.
+       It prints nothing.
+     check2_fire(game, deal, visit, rerolls=0, recorded=None) -> Firing: Check 2 mode (A5): R trials whose board
+       holds Fortune Teller or Satellite run at the reconstructed usage and are reported on merit, and a recorded
+       trade buying either is executed. It raises ValueError on a game whose run seed is not the Check 2 draw
+       (`round32-p2-A:0`, alone or followed by ":"). Construction that keeps scoring out of Check 2 mode: the mode
+       exists only in round32_replay_gate, which the scoring modules (round32_p2_map, round32_p2_check,
+       round32_rr_bare) never import, and `round32_rr_bare.fire` has no parameter beyond C7's.
      run(*, verdict, capture, replay_list, campaign_log) reads only under its arguments and the repository.
        The frozen row is the last `campaign_log` row (TSV, header ts, phase, decision, why, evidence, result) with
        phase "freeze" whose decision holds `gate_head=<40 hex>` and `map_sha256=<64 hex>`. `run` raises, writing
@@ -96,6 +116,9 @@ Readings of the brief, stated where they bind:
   on the full fixture, where it is real. So P7 passes `exact_history=True` and reproduces visit 16, and P10 shows the
   default refuses it.
 - P10. The Fool cannot reach `fire` (RR78 never uses a consumable), so its half of P10 is tested in P4 on `rebuild`.
+- A5 v3 (FROZEN) replaces A3 item 2's first paragraph. Scoring keeps the trial clause (P10 unchanged). Check 2 runs
+  such trials on merit through `check2_fire`; a Check 2 decision state holding Fortune Teller or Satellite stays
+  unscorable through `rebuild` (P4). The gate also needs A5's fresh validation set (`fresh_set`, `gate_verdict`).
 """
 from __future__ import annotations
 
@@ -208,6 +231,8 @@ BEHAVIOUR = {
     "GATE": "the gate script must refuse a run off the frozen row or after a start, and write one atomic verdict",
     "AO": "ao_apply must step AO v1's swaps on a bare Game and return them",
     "EXH": "fire must refuse exact_history=True on a rebuilt (analysis-seed) game",
+    "A5": "Check 2 mode must score Fortune Teller trials on merit, out of the scoring path's reach",
+    "A5-fresh": "the fresh validation set must be the frozen population, hash order and cut, and bind the verdict",
 }
 
 
@@ -1332,16 +1357,25 @@ def _gate_lists():
     return evals, c2, firings, c1
 
 
-def test_p8_verdict_passes_only_with_all_49_and_check1_complete_and_equal():
-    """P8: the gate verdict passes with 49 equal evaluations and 20 equal Check 1 firings. Every single missing,
-    duplicate, ambiguous, unscorable or unavailable evaluation, and every missing or unavailable Check 1 firing, leaves
-    it incomplete (failures empty). Every single mismatch fails it (incomplete empty). An expected list other than 49
-    evaluations or 20 firings never passes."""
+def _fresh_fixture(n: int = 5):
+    members = [[f"2:99{i:04d}:9:60", 0] for i in range(n)]
+    fresh = {"members": members, "population_size": n, "definition": "synthetic population"}
+    results = [{"firing": f, "k": k, "status": "equal", "exception": True} for f, k in members]
+    return fresh, results
+
+
+def test_p8_verdict_passes_only_with_all_49_the_fresh_set_and_check1_equal():
+    """P8 with A5: the gate verdict passes with 49 equal evaluations, every fresh-set member equal and 20 equal Check 1
+    firings. Every single missing, duplicate, ambiguous, unscorable or unavailable evaluation or fresh member, an empty
+    fresh set, and every missing or unavailable Check 1 firing leave it incomplete (failures empty). Every single
+    mismatch fails it (incomplete empty). An expected list other than 49 evaluations or 20 firings never passes."""
     gate = _need("P8", "round32_replay_gate", "gate_verdict")
     evals, c2, firings, c1 = _gate_lists()
+    fresh, fr = _fresh_fixture()
 
-    def verdict(e, x2, f, x1):
-        v = gate.gate_verdict(copy.deepcopy(e), copy.deepcopy(x2), copy.deepcopy(f), copy.deepcopy(x1))
+    def verdict(e, x2, f, x1, fs=fresh, xr=fr):
+        v = gate.gate_verdict(copy.deepcopy(e), copy.deepcopy(x2), copy.deepcopy(f), copy.deepcopy(x1),
+                              copy.deepcopy(fs), copy.deepcopy(xr))
         assert isinstance(v, dict) and {"pass", "failures", "incomplete"} <= set(v), f"P8: verdict {v!r:.120}"
         return v
 
@@ -1364,6 +1398,18 @@ def test_p8_verdict_passes_only_with_all_49_and_check1_complete_and_equal():
         x = copy.deepcopy(c2)
         x[i]["status"] = "mismatch"
         expect(f"evaluation {i} mismatch", verdict(evals, x, firings, c1), "failures")
+    for i in range(len(fr)):
+        expect(f"fresh member {i} missing", verdict(evals, c2, firings, c1, xr=fr[:i] + fr[i + 1:]), "incomplete")
+        expect(f"fresh member {i} duplicated", verdict(evals, c2, firings, c1, xr=fr + [fr[i]]), "incomplete")
+        for status in ("ambiguous", "unscorable", "unavailable"):
+            x = copy.deepcopy(fr)
+            x[i]["status"] = status
+            expect(f"fresh member {i} {status}", verdict(evals, c2, firings, c1, xr=x), "incomplete")
+        x = copy.deepcopy(fr)
+        x[i]["status"] = "mismatch"
+        expect(f"fresh member {i} mismatch", verdict(evals, c2, firings, c1, xr=x), "failures")
+    empty = {"members": [], "population_size": 0, "definition": "synthetic population"}
+    expect("empty fresh set", verdict(evals, c2, firings, c1, fs=empty, xr=[]), "incomplete")
     for j in range(len(c1)):
         expect(f"check 1 firing {j} missing", verdict(evals, c2, firings, c1[:j] + c1[j + 1:]), "incomplete")
         x = copy.deepcopy(c1)
@@ -1705,7 +1751,7 @@ def test_gate_writes_only_its_marker_and_one_atomic_verdict(capfd):
     """Gate: a run at the frozen row over an empty capture folder (every fixture and record unavailable) writes the
     start marker, then the verdict once, through a temporary file in the verdict's folder renamed onto it as the last
     write; it writes no other file, prints no firing key of the replay list, and the verdict does not pass, with
-    every comparison incomplete and no failure."""
+    every comparison incomplete and no failure; it reports an empty fresh set and A5's note."""
     gate = _need("GATE", "round32_replay_gate", "run")
     import csv
     import tempfile
@@ -1738,6 +1784,8 @@ def test_gate_writes_only_its_marker_and_one_atomic_verdict(capfd):
         v = json.loads(verdict.read_text())
         assert v["pass"] is False and v["incomplete"] and not v["failures"], \
             f"GATE: an all-unavailable run gave pass {v.get('pass')}, failures {v.get('failures')!r:.80}"
+        assert v.get("fresh_set", {}).get("population_size") == 0 and "1:980607:16:111" in str(v.get("a5_note")), \
+            "GATE: the verdict lacks A5's fresh-set size or its note naming firing 1:980607:16:111"
 
 
 # ------------------------------------------------------------------------------------------------ AO v1 on a bare Game
@@ -1809,3 +1857,247 @@ def test_exact_history_is_refused_on_a_rebuilt_game():
                 bad.append(f"{seed} {name}: the refused call stepped the game")
         rb.fire(g, 7, int(ex["visit"]))
     assert not bad, f"EXH: {bad}"
+
+
+# ------------------------------------------------------------------------------------------------ A5: Check 2 mode
+def _ft_offer_state():
+    def ok(deal, ex):
+        s = _snap(ex, dollars=200)
+        if not _full(s) or set(PRIVATE_JOKERS) & _held(s) or not any(c["center"] == "j_fortune_teller"
+                                                                      for c in s["areas"]["shop_jokers"]):
+            return False
+        g = _game(s)
+        return not pv.gate_j(g) and any(p["buy_key"] == "j_fortune_teller" for p in _eligible(s, g))
+
+    hit = _find(ok)
+    assert hit, "A5 test construction: no full development board with an eligible Fortune Teller buy"
+    deal, ex = hit
+    s = _snap(ex, dollars=200)
+    p = next(p for p in _eligible(s, _game(s)) if p["buy_key"] == "j_fortune_teller")
+    return deal, ex, rc.split(s)[0], p
+
+
+def test_a5_check2_mode_scores_fortune_teller_trials_on_merit():
+    """A5: on a rebuilt (draw A:0) full board where a pair buying Fortune Teller is eligible, scoring's `fire` returns
+    the "private history" refusal, while `check2_fire` runs the trial: no refusal, and its first evaluation lists the
+    Fortune Teller pair (canonical ids) among the eligible pairs. A recorded trade buying Fortune Teller is refused by
+    `fire` and executed by `check2_fire` (both legs by identity)."""
+    m = _need("A5", "round32_p2_map", "rebuild")
+    rb = _need("A5", "round32_rr_bare", "fire")
+    gate = _need("A5", "round32_replay_gate", "check2_fire")
+    _need_dev()
+    deal, ex, pub, p = _ft_offer_state()
+    visit = int(ex["visit"])
+    new = lambda: m.rebuild(copy.deepcopy(pub), _desc(visit), SEED)  # noqa: E731
+    r0 = new()
+    sell, buy = r0.ids[p["sell_sid"]], r0.ids[p["buy_sid"]]
+    f = rb.fire(r0.game, deal, visit)
+    assert f.refusal == "private history", f"A5: scoring's fire gave refusal {f.refusal!r} on a Fortune Teller trial"
+    f = gate.check2_fire(new().game, deal, visit)
+    assert f.refusal is None and f.evals, f"A5: check2_fire refused a Fortune Teller trial: {f.refusal!r}"
+    assert [sell, buy] in [list(map(int, x)) for x in f.evals[0]["eligible"]], \
+        "A5: check2_fire's first evaluation does not list the eligible Fortune Teller pair"
+    trade = {"next": "trade", "sell_sid": sell, "buy_sid": buy}
+    g = new().game
+    before = g.state_hash()
+    f = rb.fire(g, deal, visit, recorded=trade)
+    assert f.refusal == "private history" and not f.actions and g.state_hash() == before, \
+        f"A5: scoring's fire did not refuse a recorded Fortune Teller buy ({f.refusal!r})"
+    g = new().game
+    f = gate.check2_fire(g, deal, visit, recorded=trade)
+    assert f.refusal is None and _acts(f) == [("SellCard", sell), ("BuyCard", buy)], \
+        f"A5: check2_fire did not execute the recorded Fortune Teller buy (refusal {f.refusal!r}, {_acts(f)})"
+    assert "j_fortune_teller" in _held(g.to_dict()), "A5: Fortune Teller not held after the Check 2 trade"
+
+
+_A5_CHILD = """
+import importlib, inspect, json, sys
+sys.path.insert(0, sys.argv[1])
+for name in ("round32_p2_map", "round32_p2_check", "round32_rr_bare"):
+    importlib.import_module(name)
+import round32_rr_bare as rb
+print(json.dumps({"gate_loaded": "round32_replay_gate" in sys.modules,
+                  "fire": list(inspect.signature(rb.fire).parameters)}))
+"""
+
+
+def test_a5_scoring_path_cannot_enter_check2_mode():
+    """A5: importing every scoring module (round32_p2_map, round32_p2_check, round32_rr_bare) in a fresh process does
+    not load round32_replay_gate, and `fire` takes exactly C7's parameters, so no scoring call can reach Check 2 mode.
+    `check2_fire` raises ValueError on a game rebuilt from another draw (B:0, A:1) and on a full fixture snapshot."""
+    _need("A5", "round32_p2_map", "rebuild")
+    _need("A5", "round32_p2_check", "scorable")
+    _need("A5", "round32_rr_bare", "fire")
+    gate = _need("A5", "round32_replay_gate", "check2_fire")
+    m = importlib.import_module("round32_p2_map")
+    _need_dev()
+    r = subprocess.run([sys.executable, "-c", _A5_CHILD, str(ROOT / "scripts")], capture_output=True, text=True,
+                       timeout=600)
+    assert r.returncode == 0, f"A5: importing the scoring modules failed: {r.stderr[-400:]}"
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    assert got["gate_loaded"] is False, "A5: a scoring module imports round32_replay_gate (Check 2 mode)"
+    assert got["fire"] == ["game", "deal", "visit", "rerolls", "recorded", "exact_history"], \
+        f"A5: fire's parameters {got['fire']} are not C7's"
+    deal, ex, pub, _ = _ft_offer_state()
+    games = [(s, m.rebuild(copy.deepcopy(pub), _desc(ex["visit"]), s).game) for s in ("round32-p2-B:0", "round32-p2-A:1")]
+    fx = _fixtures()
+    if fx:
+        games.append(("fixture", _game(fx[0]["snapshot"])))
+    bad = []
+    for name, g in games:
+        before = g.state_hash()
+        try:
+            gate.check2_fire(g, deal, int(ex["visit"]))
+            bad.append(f"{name}: accepted")
+        except ValueError:
+            pass
+        if g.state_hash() != before:
+            bad.append(f"{name}: the refused call stepped the game")
+    assert not bad, f"A5: check2_fire ran outside the Check 2 draw: {bad}"
+
+
+# ------------------------------------------------------------------------------------------------ A5: fresh validation set
+DISCLOSED = [(1, 980052), (1, 980254), (1, 980607)]
+
+
+@functools.lru_cache(maxsize=None)
+def _replay_rows() -> tuple:
+    import csv
+    return tuple(csv.DictReader(REPLAY_LIST.open(), delimiter="\t"))
+
+
+def _fresh_hash(key: str, k: int) -> str:
+    return hashlib.sha256(f"round32-a5-fresh-v1:{key}:{k}".encode()).hexdigest()
+
+
+def _synthetic_game(copy_: int, deal: int, specs: list[dict]) -> dict:
+    """One synthetic records document. Each spec is one firing evaluation: ante, board keys, and the buy keys of its
+    eligible pairs. Every two specs share a firing (k = 0, 1)."""
+    decisions, firings, pairs = [], [], []
+    for n in range(0, len(specs), 2):
+        visit, step = 9 + n, 60 + n
+        key = f"{copy_}:{deal}:{visit}:{step}"
+        evals = []
+        for k, spec in enumerate(specs[n:n + 2]):
+            row = len(decisions)
+            decisions.append({"copy": copy_, "deal": deal, "row": row, "kind": "a" if k == 0 else "b", "visit": visit,
+                              "step": step, "ante": spec["ante"],
+                              "board": [{"sort_id": 10 + i, "key": b} for i, b in enumerate(spec["board"])]})
+            evals.append({"k": k, "rerolls_before": k, "outcome": "no_pass", "next": "reroll" if k == 0 else "stop:floor",
+                          "decision_row": row, "pairs": len(spec["buys"]), "eval": _row("no_pass", len(spec["buys"]))})
+            for j, b in enumerate(spec["buys"]):
+                pairs.append({**_pair(key, k, 11, 31 + j, False), "buy_key": b})
+        firings.append({"key": key, "copy": copy_, "deal": deal, "visit": visit, "step": step, "stop": "floor",
+                        "evaluations": len(evals), "rerolls": len(evals) - 1, "swap_k": -1, "evals": evals,
+                        "helpers": []})
+    return {"schema": rc.RECORDS_SCHEMA, "copy": copy_, "deal": deal, "decisions": decisions, "rr_firings": firings,
+            "r_pairs": pairs}
+
+
+GOOD = {"ante": 6, "board": ["j_joker", "j_banner"], "buys": ["j_greedy_joker", "j_fortune_teller"]}
+EXCLUDED = {"ante 3": {**GOOD, "ante": 3},
+            "board holds Fortune Teller": {**GOOD, "board": ["j_fortune_teller", "j_banner"]},
+            "board holds Satellite": {**GOOD, "board": ["j_satellite", "j_banner"]},
+            "no Fortune Teller or Satellite buy": {**GOOD, "buys": ["j_greedy_joker", "j_stencil"]}}
+
+
+def _qualifies(spec: dict) -> bool:
+    return (4 <= spec["ante"] <= 8 and not set(spec["board"]) & set(PRIVATE_JOKERS)
+            and bool(set(spec["buys"]) & set(PRIVATE_JOKERS)))
+
+
+def _fresh_records(normal_games: int = 8, disclosed: bool = True) -> tuple[list[dict], set]:
+    """Records whose population (the set returned) is known by construction: in normal games, qualifying evaluations
+    (Fortune Teller or Satellite buys, Antes 4-8) mixed with one evaluation of each excluded class; the six replay
+    games and the disclosed copy-deals hold only qualifying evaluations, excluded by game. `disclosed=False` counts
+    the disclosed copy-deals that are not replay games into the population (the selector run with no disclosed
+    list)."""
+    recs, population = [], set()
+    replay = {(int(r["copy"]), int(r["deal"])) for r in _replay_rows()}
+    extra = [{**GOOD, "ante": 4 + (g % 5)} for g in range(normal_games)]
+    for copy_, deal in sorted(replay | set(DISCLOSED)):
+        doc = _synthetic_game(copy_, deal, [GOOD, {**GOOD, "buys": ["j_satellite"]}])
+        recs.append(doc)
+        if not disclosed and (copy_, deal) not in replay:
+            population |= {(f["key"], e["k"]) for f in doc["rr_firings"] for e in f["evals"]}
+    for g in range(normal_games):
+        specs = [extra[g], {**GOOD, "buys": ["j_satellite"], "ante": 8}, *EXCLUDED.values(), {**GOOD, "ante": 5},
+                 {**GOOD, "board": ["j_cavendish"]}]
+        doc = _synthetic_game(2, 990000 + g, specs)
+        recs.append(doc)
+        for f in doc["rr_firings"]:
+            for e in f["evals"]:
+                if _qualifies(specs[(f["visit"] - 9) + e["k"]]):
+                    population.add((f["key"], e["k"]))
+    return recs, population
+
+
+def _members(res) -> list[tuple]:
+    return [(str(f), int(k)) for f, k in res["members"]]
+
+
+def test_a5_fresh_set_is_the_frozen_population_order_and_cut(capfd):
+    """A5 option (ii), Freeze readings 1-2: on synthetic records, the members are exactly the first 20 of the
+    population (every exclusion class tested: replay games, disclosed copy-deals, Antes outside 4-8, a board holding
+    Fortune Teller or Satellite, no Fortune Teller or Satellite buy) by ascending SHA-256 hex of
+    round32-a5-fresh-v1:<firing key>:<k>; all members when fewer than 20; the same for any order of records, firings
+    and pair rows; the population size is reported; and the selector prints nothing."""
+    gate = _need("A5-fresh", "round32_replay_gate", "fresh_set")
+    rows = [dict(r) for r in _replay_rows()]
+    bad = []
+    for games in (8, 2, 0):
+        recs, pop = _fresh_records(games)
+        want = sorted(pop, key=lambda x: _fresh_hash(*x))[:20]
+        res = gate.fresh_set(copy.deepcopy(recs), copy.deepcopy(rows), list(DISCLOSED))
+        if not (isinstance(res, dict) and {"members", "population_size", "definition"} <= set(res)):
+            pytest.fail(f"A5-fresh: fresh_set returned {res!r:.120}", pytrace=False)
+        if _members(res) != want:
+            extra = set(_members(res)) - pop
+            bad.append(f"{games} games: members differ (outside the population: {sorted(extra)[:3]})")
+        if res["population_size"] != len(pop):
+            bad.append(f"{games} games: population_size {res['population_size']} != {len(pop)}")
+        if not isinstance(res["definition"], str) or not res["definition"]:
+            bad.append(f"{games} games: no population definition")
+        for seed in (1, 2):
+            rnd = random.Random(seed)
+            shuffled = copy.deepcopy(recs)
+            rnd.shuffle(shuffled)
+            for doc in shuffled:
+                rnd.shuffle(doc["rr_firings"])
+                rnd.shuffle(doc["r_pairs"])
+            if _members(gate.fresh_set(shuffled, copy.deepcopy(rows), list(DISCLOSED))) != want:
+                bad.append(f"{games} games: the members depend on the record order (shuffle {seed})")
+        _, pop_open = _fresh_records(games, disclosed=False)
+        res = gate.fresh_set(copy.deepcopy(recs), copy.deepcopy(rows), [])
+        want_open = sorted(pop_open, key=lambda x: _fresh_hash(*x))[:20]
+        if res["population_size"] != len(pop_open) or _members(res) != want_open:
+            bad.append(f"{games} games: with no disclosed list, the population is not the replay-only exclusion")
+    assert len(_fresh_records(8)[1]) > 20 and len(_fresh_records(2)[1]) < 20, "A5-fresh test construction: sizes"
+    printed = "".join(capfd.readouterr())
+    keys = [f["key"] for doc in _fresh_records(8)[0] for f in doc["rr_firings"]]
+    assert not [k for k in keys if k in printed], "A5-fresh: fresh_set printed member data"
+    assert not bad, f"A5-fresh: {bad[:6]}"
+
+
+def test_a5_verdict_reports_the_exception_and_the_fresh_set():
+    """A5 Freeze reading 3: the verdict lists every evaluation the Check 2 exception applied to (among the 49 and in
+    the fresh set), gives the fresh set's definition, population size and members, and its A5 note names firing
+    1:980607:16:111 and states that its Fortune Teller pair statistics were seen."""
+    gate = _need("A5-fresh", "round32_replay_gate", "gate_verdict")
+    evals, c2, firings, c1 = _gate_lists()
+    fresh, fr = _fresh_fixture(4)
+    fresh["population_size"] = 37
+    c2 = copy.deepcopy(c2)
+    for i in (3, 17):
+        c2[i]["exception"] = True
+    fr = copy.deepcopy(fr)
+    fr[2]["exception"] = False
+    v = gate.gate_verdict(evals, c2, firings, c1, copy.deepcopy(fresh), fr)
+    want = {(c2[i]["firing"], c2[i]["k"]) for i in (3, 17)} | {(r["firing"], r["k"]) for r in fr if r["exception"]}
+    got = {(str(f), int(k)) for f, k in v.get("exception_evaluations") or []}
+    assert got == want, f"A5-fresh: exception_evaluations {sorted(got)[:4]} != the {len(want)} flagged evaluations"
+    fs = v.get("fresh_set") or {}
+    assert fs.get("definition") == fresh["definition"] and fs.get("population_size") == 37 \
+        and [list(x) for x in fs.get("members") or []] == fresh["members"], f"A5-fresh: fresh_set report {fs!r:.160}"
+    note = str(v.get("a5_note"))
+    assert "1:980607:16:111" in note and "pair statistics" in note, f"A5-fresh: the A5 note is {note!r:.160}"
