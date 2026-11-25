@@ -507,8 +507,10 @@ def test_fixture_run_resumes_and_finalizes(tmp_path, monkeypatch):
     ao_check.refuse(data, "fixture")
     fin = tmp_path / "fin"
     shutil.copytree(out, fin)
+    assert sorted(done["ckpt_sha256"]) == ckpt and R.certify(out) == done
     finalize_panel.finalize(fin)
     assert (fin / "results.json.gz").exists()
+    assert R.certify(fin) == done                                          # the .gz forms bind the same bytes
 
     (out / "results.json").unlink()                                       # a run stopped before its final write
     (out / "done.json").unlink()

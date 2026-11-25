@@ -49,6 +49,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import round33_watchdog as wd  # noqa: E402  (standard library only, like this module at import)
+
 TOOL = "round33 step1"
 ALL_ARMS = ("AO1C", "SHAO1C", "RAO1C", "RR78AO1C")
 KIND_ARMS = {"a": ("SHAO1C",), "b1": ("RAO1C",), "b2": ("RR78AO1C",), "I0": ALL_ARMS, "fixture": ALL_ARMS}
@@ -440,7 +442,6 @@ def admit(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
 def check_watchdog(out: Path, doc: dict) -> None:
     """Runs (a), (b1), (b2) start only under round33_watchdog.py with the manifest's caps on this OUT (prereg 7:
     enforcement through completion and the final write); any run under a watchdog must match its caps."""
-    import round33_watchdog as wd
     env = os.environ.get(wd.ENV)
     if env is None:
         if doc["kind"] in EVIDENCE_KINDS:
@@ -529,7 +530,6 @@ def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
     import multiprocessing as mp
     from concurrent.futures import FIRST_EXCEPTION, ProcessPoolExecutor, wait
 
-    import round33_watchdog as wd
     from rust_shop_panel import merge_chunks
     args = [(job, str(Path(out) / "ckpt"), tag) for job, tag in chunks(doc)]
     ctx = mp.get_context()
@@ -600,7 +600,6 @@ def verify(out: Path, doc: dict, data: dict) -> list[str]:
 
 def write_atomic(out: Path, name: str, text: str) -> None:
     """OUT/name through a flushed temporary file; refused once the watchdog has capped OUT."""
-    import round33_watchdog as wd
     out = Path(out)
     tmp = out / f"{name}.tmp"
     with open(tmp, "w") as f:
@@ -615,14 +614,14 @@ def write_atomic(out: Path, name: str, text: str) -> None:
 
 def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     """Admit, play (resuming), verify, then write OUT/results.json and OUT/done.json (atomically, in that order;
-    done.json holds the results' sha256, the validity problems, [] here, and ao_check "pass"). A capped OUT, or an
+    done.json holds the results' sha256, every checkpoint's sha256 and the set's, the validity problems, [] here, and
+    ao_check "pass"). A capped OUT, or an
     unresolved one (OUT/invalid.json: a failed chunk or check), is refused, even with a done.json; a done OUT is left
     as it is."""
     import time
     from dataclasses import asdict
 
     import machine
-    import round33_watchdog as wd
     import rust_scripted_shop as rss
     out = Path(out)
     if (out / wd.CAPPED).exists():
@@ -650,9 +649,11 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     text = json.dumps(data)
     write_atomic(out, "results.json", text)
     games = sum(len(r["rows"]) for r in results)
+    ck = ckpt_sha256(out)                                 # the records verify() read, bound for certify
     size = wd.tree_bytes(out)
     done = {"manifest_sha256": msha, "kind": doc["kind"], "arm": doc["arm"], "games": games, "played": played,
             "results_sha256": hashlib.sha256(text.encode()).hexdigest(), "validity": bad, "ao_check": "pass",
+            "ckpt_sha256": ck, "ckpt_set_sha256": ckpt_set_sha256(ck),
             "cached": games - played, "workers": doc["workers"], "chunks": len(chunks(doc)),
             "wall_seconds": round(time.time() - t0, 3), "finish_seconds": round(time.time() - t1, 3),
             "worker_seconds": round(worker_s, 3), "worker_s_per_game": round(worker_s / played, 3) if played else None,
@@ -663,12 +664,37 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     return done
 
 
+def ckpt_sha256(out: Path) -> dict[str, str]:
+    """{checkpoint name: sha256 of its bytes} over every file under OUT/ckpt: `<name>.jsonl`, or finalize_panel's
+    `<name>.jsonl.gz` (hashed decompressed, under the `.jsonl` name). SystemExit on any other entry, or on both forms of
+    one checkpoint with different bytes."""
+    import gzip
+    got: dict[str, str] = {}
+    d = Path(out) / "ckpt"
+    for f in sorted(d.iterdir()) if d.is_dir() else []:
+        if f.is_file() and f.name.endswith(".jsonl"):
+            name, data = f.name, f.read_bytes()
+        elif f.is_file() and f.name.endswith(".jsonl.gz"):
+            name, data = f.name[:-3], gzip.decompress(f.read_bytes())
+        else:
+            raise SystemExit(f"round33: {f} is not a checkpoint (.jsonl or .jsonl.gz); the ckpt set is not exact")
+        if got.setdefault(name, sha := hashlib.sha256(data).hexdigest()) != sha:
+            raise SystemExit(f"round33: {name} and its .gz under {d} differ")
+    return got
+
+
+def ckpt_set_sha256(digests: dict[str, str]) -> str:
+    """sha256 of the sorted `<name>\\t<sha256>\\n` lines (Interface v2 A)."""
+    return hashlib.sha256("".join(f"{k}\t{v}\n" for k, v in sorted(digests.items())).encode()).hexdigest()
+
+
 def certify(out: Path) -> dict:
     """OUT's done.json when OUT is a finished, uncapped, valid run, else SystemExit: no capped.json or invalid.json;
-    done.json bound to OUT's manifest and results.json bytes, with no validity problems and ao_check "pass"; and, for
-    an evidence run or any run under the watchdog (a ledger exists), a readable ledger whose last segment ended with
-    its exit row and OUT.exit 0, so the cap verdict covers the final write (Sol r1 finding 8)."""
-    import round33_watchdog as wd
+    done.json bound to OUT's manifest (its kind and arm), the results.json bytes and every checkpoint (`ckpt_sha256`,
+    the exact set, `ckpt_set_sha256`), with no validity problems and ao_check "pass"; and, for an evidence run by its
+    manifest or any run under the watchdog (a ledger exists), a readable ledger whose last segment ended with its exit
+    row and OUT.exit 0, so the cap verdict covers the final write. The one certifier: round33_step1's gates call it
+    (Interface v2 A, B)."""
     out = Path(out)
     for name, why in ((wd.CAPPED, "capped"), ("invalid.json", "unresolved")):
         if (out / name).exists():
@@ -676,8 +702,16 @@ def certify(out: Path) -> dict:
     if not (out / "done.json").exists():
         raise SystemExit(f"round33: {out} has no done.json; not finished")
     done = json.loads((out / "done.json").read_text())
+    man = json.loads((out / "manifest.json").read_text())
     if done.get("manifest_sha256") != manifest_sha(out):
         raise SystemExit(f"round33: done.json's manifest_sha256 is not OUT's manifest ({manifest_sha(out)})")
+    if not isinstance(man, dict) or (done.get("kind"), done.get("arm")) != (man.get("kind"), man.get("arm")):
+        raise SystemExit(f"round33: done.json's kind and arm {done.get('kind'), done.get('arm')} are not the "
+                         f"manifest's")
+    ck = ckpt_sha256(out)
+    if done.get("ckpt_sha256") != ck or done.get("ckpt_set_sha256") != ckpt_set_sha256(ck):
+        raise SystemExit(f"round33: the checkpoints under {out / 'ckpt'} are not the ones done.json binds "
+                         f"(ckpt_sha256, ckpt_set_sha256)")
     gz = out / "results.json.gz"                          # finalize_panel.py's compressed form
     if not (out / "results.json").exists() and gz.exists():
         import gzip
@@ -689,7 +723,7 @@ def certify(out: Path) -> dict:
     if done.get("validity") != [] or done.get("ao_check") != "pass":
         raise SystemExit(f"round33: done.json records validity {done.get('validity')} and ao_check "
                          f"{done.get('ao_check')}")
-    if done.get("kind") in EVIDENCE_KINDS or (out / wd.LEDGER).exists():
+    if man["kind"] in EVIDENCE_KINDS or (out / wd.LEDGER).exists():
         led = wd.read_ledger(out)                         # SystemExit on an unreadable ledger: uncertain accounting
         if led.last is None or led.last["event"] != "exit" or led.torn:
             raise SystemExit(f"round33: {out / wd.LEDGER} does not end with its watchdog's exit row; uncertain "
