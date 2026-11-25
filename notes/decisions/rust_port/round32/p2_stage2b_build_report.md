@@ -338,3 +338,119 @@ Final code commit `e76e126d7`. Linux, 4 cores (`taskset -c 0-3`), `--basetemp` u
   was run.
 - **Data read.** No run folder was opened. To check that the real result pins its sample, I read the `inputs` keys of
   the frozen Phase 1 result under `notes/.../results/` (`phase1_result_v2.json.gz`), which the loader test also reads.
+
+## r2 fixes
+
+Brief: `p2_stage2b_r2_fix_brief.md`, with its seven binding coordinator rulings. Review:
+`advisor/round32_p2s2b_code_review_sol_r2.md`. Tests: `tests/test_round32_p2_stage2b_r2.py` (12, all red at
+`61ec3250e`, no assertion edited). Code commit `8a5a9e14b`. Amendment A9 is not implemented: `pilot_refusal_flip`
+still makes a pilot eligible, as the review describes. No stage 2a script, stage 1 file, allocator, Phase 1 file or
+`round32_p2_campaign.py` was edited.
+
+### Change per finding
+
+| Finding | Change |
+|---|---|
+| E7 | `_pilot` takes a worker row's `active_seconds` only when it is a number and not a boolean (`bool` is an `int` subclass). The finite, positive guard stays. |
+| T2 | The Markdown cell table has two new columns, "AUC rule bootstrap interval" and "AUC pooled bootstrap interval". Each shows the cell's `interval` as `[lo, hi]` at 6 significant figures, or "unavailable" when it is absent. The TSV is unchanged (ruling 3). |
+| L7 | The loader reruns `choose_D` on the verified receipt, the D log's remaining cap and worker count, and the frozen frames, passed explicitly. It compares D, both caps, the work-unit count, the forecast, the shortfall flag and the complete `shrink_search` with the D log's (`check_choice`). This applies to scoring logs at the full caps, on a shrink, and on a receipt-backed shortfall. `full_work_units` must equal the work-unit count of the reproduced full-cap allocation in all three D log forms (`check_full_count`). |
+| L8 | Every D log with a receipt goes through `check_provenance`. The embedded charge row goes through `round32_p2_dispatch.binding_failure`. The receipt's `charge.ledger` must equal the snapshot's `path` as text; neither is resolved or opened. The receipt must record a non-empty runtime. In a scoring run, the run binding must carry a `runtime` that is not null and equals the receipt's. |
+| L9 | New input `load(..., ledger_prefix=None)`, with CLI `--ledger-prefix`. It takes bytes, or a path to a file. It is required whenever the D log embeds a receipt (a scoring run or a receipt-backed shortfall). Without a receipt it is optional, and checked when given (ruling 2). `check_ledger_prefix` checks the prefix length against `ledger.bytes` and its SHA-256 against `ledger.sha256`. It parses the JSON lines, ignoring blank lines. The row count must equal `ledger.rows`, the sum of `wall_seconds` must equal `ledger.charged_seconds`, and the row at `charge.index` must equal `charge.row`. The snapshot's `path` stays metadata. |
+| L10 | Every D log must carry `charge`, `full_work_units` and `shrink_search`. A missing key is refused (ruling 6). The no-receipt shortfall also needs `charge` null, `shrink_search` `[]` and the reproduced full count. `check_rows` refuses a refused row whose reason is not one of A6 item 12's four normalized prepared refusals: "reconstruction gap", "unsupported", "private history", "control lacks RR78". It covers the scoring rows, the full-cap manifest on a shrink and a shortfall's manifest, so the check runs before the exit map or the shortfall disposition is used. |
+| L11 | After `validate_unit`, every stored draw position must be a JSON integer, so `true` and `1.0` are refused. Every cell of both arms of an unsupported pair must be "unsupported". The check runs one way only: an ok pair may still hold an unsupported cell (A6 item 12, "outside horizon"). Cell reasons are not compared with the pair's (ruling 4). The dispatcher's genuinely unsupported draws load and score as missing mass. |
+| L12 | Every implementation digest must fully match `[0-9a-f]{64}` (ruling 5). The check against `accepted_implementation`, when given, is unchanged. No current source file is read. |
+
+### New judgment calls
+
+40. **`retimed` keeps the charge row in step.** Ruling 1 does not name the helper `tests/test_round32_p2_load.py::retimed`.
+    After L8, `test_round32_p2_stage2b_r1.py::test_optional_keys` and
+    `test_round32_p2_stage2b_r1_extra.py::test_score_accepts_reproduced_keys_beside_documents_without_keys` went red.
+    The helper changed the receipt's `units_sha256` after `charge_of` had built the row, so the row's
+    `manifest_sha256` was stale. I checked this by reverting the helper line: both tests fail with "embedded timing
+    charge refused". The helper is setup-only: the ledger row binds the manifest it timed. It now also sets the
+    charge row's `manifest_sha256`, and `Case.write` restamps the prefix. No test body was edited.
+41. **The fixture's snapshot is stamped on every `Case.write`.** `stamp_ledger` builds the prefix from the embedded
+    charge row at its index, adding a run row for any recorded charge beyond it. It restamps `rows`, `bytes` and
+    `sha256`, and keeps `path` and `charged_seconds`. It never raises on a malformed D log. No existing test edits
+    those snapshot fields. A future test that does must write `dlog.json` directly, or `write` restamps them.
+42. **T2 label (ruling 7).** Two separate columns, named "AUC rule bootstrap interval" and "AUC pooled bootstrap
+    interval", formatted with `_show`.
+43. **Required D log keys.** The loader requires `charge`, `full_work_units` and `shrink_search` in every form, the
+    scoring form included, because `assemble` always writes all three. Ruling 6 names only the no-receipt form.
+44. **Runtime.** The binding's runtime must be present, not null, and equal to the receipt's. Every receipt, the
+    shortfall's included, must record a non-empty runtime map. `runtime()` is never called.
+45. **Prefix arithmetic.** The charged seconds are compared exactly, summed in file order as `_ledger` and
+    `verify_dlog` sum them. A prefix row without a numeric `wall_seconds` is refused. Every prefix failure is a
+    ValueError, including an unreadable path.
+46. **Receipt-backed shortfall.** The older "not a timing shortfall" check stays ahead of `check_choice`, so its
+    message is kept. `check_choice` then requires the exact no-fit result and the full 599-entry search.
+47. **Refusal reasons are exact strings.** A6 item 12's pair-level reasons ("control refusal: <guard>", map
+    messages) apply to pair records, not to prepared rows, so they are not accepted here.
+
+### Test edits (all setup-only)
+
+1. `tests/test_round32_p2_load.py` (ruling 1):
+   - `charge_of`'s row carries `manifest_sha256` (the receipt's `units_sha256`) and `settings`
+     (`round32_p2_dispatch.charge_settings`) (L8).
+   - `Case`'s run binding carries the receipt's runtime instead of `{"python": "x"}` (L8).
+   - `Case._dlog` adds `shrink_search: []`, the search `choose_D` gives at the full caps (L7). Its fake snapshot
+     (rows 1, bytes 80, sha256 "0" x 64) is replaced by fields that `Case.write` stamps from a genuine prefix.
+   - New `stamp_ledger` and `Case.prefix`. `Case.write` writes the prefix, and `Case.load` passes it as
+     `ledger_prefix` (L9).
+   - `test_timing_shortfall_gives_every_roster_rule_the_shortfall_reason` sets `shrink_search` to `choose_D`'s
+     search before `case.write()` (L7, the form at line 274).
+   - `retimed` also updates the charge row's `manifest_sha256` (call 40).
+2. `tests/test_round32_p2_stage2b_r1.py` (ruling 1):
+   - `_case`: the fake snapshot fields are left for `Case.write` to stamp (L9).
+   - `_shortfall_form` sets `shrink_search` to `choose_D`'s search (L7, the form at line 629).
+3. `tests/test_round32_p2_stage2b_r1_extra.py` (ruling 1):
+   - `_no_receipt_shortfall` sets `charge=None` and `shrink_search=[]` (L10).
+   - `_load` passes `c.prefix` as `ledger_prefix` (L9).
+
+No other existing test broke.
+
+### Open for the coordinator
+
+- **No producer archives the prefix.** No frozen script writes the archived ledger prefix as a handoff file. A real
+  scoring load now needs one: the first `dlog["ledger"]["bytes"]` bytes of the host ledger, as they stood when
+  `write_dlog` ran, with `--ledger-prefix`. The r2 tests build it by hand. The dispatcher and the launch driver are
+  frozen, so I did not add it. The launch runbook (or a later stage) must copy those bytes right after the D log is
+  written, before any run launch appends to the ledger. The bytes can also be cut later from the ledger, because
+  the ledger is append-only.
+- **Firewall breach in my first baseline run.** My first baseline ran `tests/test_round32*.py` without the r1
+  exclusions, and `tests/test_round32.py` ran. Its saved-smoke tests read
+  `~/personal_projects/balatro_rl/runs/round32_phase1/saved_smokes/` (read-only, the git-ignored smoke captures, not
+  Phase 1 results). I stopped the run at about 35%, before `tests/test_round32_real.py`. Nothing was written there.
+  The final run below leaves out every test that reads that folder.
+- **Stage 1 tests that read saved smokes.** The r1 report deselected only P6 from `tests/test_round32_p2_stage1.py`.
+  P7 and some A5, P8 and P10 tests also read the saved smokes under `runs/round32_phase1/` through `SMOKE_FIXTURES`
+  (`Path.home()`), so the r1 run likely read them too. The final run below deselects all nine.
+
+### Final counts
+
+All Round 32 suites ran in one go after the code commit `8a5a9e14b`, from 20:21 to 20:43 SGT. Linux, 4 cores
+(`taskset -c 0-3`), `--basetemp` and `TMPDIR` under `jobs/round32_p2_stage2b_r2_fix/`. The command and log are at
+`jobs/round32_p2_stage2b_r2_fix/final.log`.
+
+| Suite | Result |
+|---|---|
+| `tests/test_round32_p2_stage2b_r2.py` | 12 passed (all red before) |
+| `tests/test_round32_p2_stage2b.py`, `_a8`, `_r1`, `_r1_extra`, `tests/test_round32_p2_load.py` | all passed (175 tests) |
+| Every `tests/test_round32*.py` except `test_round32.py` and `test_round32_real.py`, with nine stage 1 saved-smoke tests deselected | 650 passed, 6 skipped, 9 deselected, 2 failed, 1340 s |
+
+- **The two failures, neither from this change.**
+  - `tests/test_round32_dispatch.py::test_charge_imports_an_earlier_ledger_once` is environment-only. It is the
+    known path-form failure: a `~/...` path against the absolute path, already recorded in the build's test counts
+    and in r1. This change touches none of its files.
+  - `tests/test_round32_p2_stage1_r1.py::test_G6_one_execution_per_freeze_across_processes` failed because other
+    threads committed during the run (the A9 tests, `c6b1316c1` to `07070faca`, 20:25 to 20:40 SGT), so the gate
+    refused on a moved head. Rerun alone at `07070faca`, it passed. Those commits add only
+    `tests/test_round32_p2_stage2b_a9.py` under `scripts/` and `tests/`. That file did not exist when the run
+    started, so it was not collected; it is the A9 tests child's red suite.
+- **Left out by the firewall.** These were not run: `tests/test_round32_real.py` and `tests/test_round32.py`
+  (`runs/round32_phase1/`), and nine tests of `tests/test_round32_p2_stage1.py` that read
+  `runs/round32_phase1/saved_smokes`: `test_a5_scoring_path_cannot_enter_check2_mode`,
+  `test_a5_verdict_reports_the_exception_and_the_fresh_set`, `test_p10_smoke_visit_16_is_refused_without_exact_history`,
+  `test_p6_rebuild_is_independent_of_deal_copy_paths_and_token`, the three `test_p7_*` tests and the two `test_p8_*`
+  tests. The firewall breach in the first baseline is under "Open for the coordinator".
+- **Data read.** Synthetic data only. No Phase 2 run folder was opened.
