@@ -219,3 +219,91 @@ Run on Linux at `9b8b75c0e`, 4 cores (`taskset -c 0-3`), with `--basetemp` and `
 The one failure is `tests/test_round32_dispatch.py::test_charge_imports_an_earlier_ledger_once`. That is the Phase 1
 dispatcher's test, and this build touches none of its files. It compares a path written with `~` against the absolute
 path, because the basetemp sits under the home folder. It is a path-form issue in that test, not a 2b regression.
+
+## r1 fixes
+
+Brief: `p2_stage2b_r1_fix_brief.md`, with both sets of binding coordinator rulings. Review:
+`advisor/round32_p2s2b_code_review_sol_r1.md`. Amendment: A8 v2 FROZEN. The loader work started after the stage 2a
+r2 fix child committed `validate_unit` and `verify_receipt` (`e44725ac5`).
+
+### Change per finding
+
+| Finding | Change |
+|---|---|
+| E1 | A rule's frame at a cell contributes to the pool only when it holds at least one clear unit and one loss unit, allocated or zero-allocation (rulings 5 and 6). Only contributing frames enter pooled possible support and the pooled bootstrap union. Observed support also needs one allocated clear and one allocated loss in the frame. The membership divisor and the zero-allocation comparison bounds are unchanged. |
+| E2 | The unknown AUC evidence of a cell is the rule's own frame plus every contributing pooled frame. A draw or a zero-allocation stratum counts once, so a draw shared with the loss check counts once. A closed validation check shows the evidence of every cell of the rule. The validation detail names each coverage-case cell with the requirement that leaves it open: "pooled support", "pooled AUC", "own-label support" or "own AUC" (for example "coverage cases: A8-Boss by pooled support"). The E-floor helping detail uses the same form. |
+| E3 | The estimator no longer reads the descriptor. It requires a document token, and checks a pair token against it when present. A document with `units: null` skips the key comparison (A7 item 19). The loader binds the document token to the descriptor through `validate_unit`. |
+| E4 | `net` carries `estimate` = E's scored-only point − W bound − scored-only harm point, None with no validated cell. The bounds are unchanged. |
+| E5 | The K11 voucher section always has an `unknown` row (zeros when every unit has a voucher). The zero-allocation mass stays in `unknown_share`. The cash caveat now rides only on the below-floor reason; the old JC9 fallback onto the primary reason is gone. |
+| E6 | The pilot subtotal uses only worker rows whose `host` equals the bound host (`out.timing.host`, from the D log). A row with no `host` is not a timing source (ruling 7). No usable row leaves the subtotal unavailable. |
+| T1 | The per-rule Markdown now has: the Phase 1 exposure by copy and by cell, E_max on validated cells, all-later and in-horizon E_max; one line per E readout (Main, Undiscounted, Heavier) and E_B with "Scored-only point", bounds and bootstrap interval; the net point, bounds and interval; W and harm; AUC bounds and the pooled and rule observed support per cell; counted refusal flags apart from the refusal-flag target-unit mass, the loss unknown target-unit mass by bank, and clear and winner unknown mass by bank; the continuation subtotal "in worker-seconds". Every unavailable value prints "unavailable" (`_show`). |
+| L1 | `finished` and `missing` must be present, duplicate-free lists of strings, and `refused` a map, before the set checks. |
+| L2 | The shortfall flag must be a boolean. A shortfall needs the documented form (no D, caps, forecast, units digest or order), the frozen full-cap allocation, the prepared manifest (the units file) bound by `timing_units_sha256`, and remaining cap = hard cap − recorded ledger charges. Its disposition (ruling 2): with no receipt, no `ok` manifest row, `work_units` the full-cap count and `receipt_sha256` the digest of null; with a receipt, `work_units` 0, `verify_receipt`, the receipt's units the first 20 passing manifest units, and `choose_D` (given the loader's frames) finding no fit. OUT is not read. |
+| L3 | The D log's implementation must be a non-empty map of names to digests, equal to `accepted_implementation` when given. The loader calls `round32_p2_dlog.verify_receipt(dlog["receipt"], dlog)` once, looked up at call time. It reads no current tree, host or ledger. |
+| L4 | Each finished document goes through `round32_p2_dispatch.validate_unit(doc, {"unit": stored row, "D": D})`, looked up at call time. That covers cells, token, positions, records and flags. The loader adds a pair-token check, since stored pairs carry no token and `unit_problems` does not check one. |
+| L5 | Stored rows need not carry `units`. A stored key list must equal the reproduced one. The binding, the D log's units digest and `timing_units_sha256` are checked against the stored rows. The estimator's input rows carry the reproduced keys (`attach_keys`). |
+| L6 | `load` takes the sample as a path, bytes or synthetic rows (ruling 1). A path or bytes is hashed against `inputs.lists.sample`, then parsed, and refused if the result pins no sample. Rows are the explicit synthetic route: unpinned they load as given; under a pin they must hash, written as tab-separated text, to the pin. That parse alone feeds the frames, winner weights and qualifying weights. `main` passes the path. |
+| Ruling 9 | The receipt's units must be the first 20 passing units of the full-cap prepared manifest in frozen order. At the full caps the units file is that manifest. On a shrink, `load` needs `prepared_path` (CLI `--prepared`), checked against the full-cap allocation and `timing_units_sha256`; without it a shrink is refused. |
+| A8 item 1 | For a row whose pass checks all hold on the validated cells, the worst case adds min(0, lower contribution) of every coverage-case cell to E's lower bound (main conversion). E floor, then E − W, then direction: the first that fails makes the row unresolved. That check alone is open, with mass = the unknown AUC evidence of the harmful coverage-case cells + the loss unknown mass of the validated loss cells and those cells (bank A for E and E − W; each bank whose sign is not fixed for direction). The detail names the cells. Direction reduces per bank to lower + Σ min(0, lo) and upper + Σ max(0, hi); the sign is fixed only if that interval stays strictly on one side, or is exactly zero. Reported E, E_B, direction and the validated set are unchanged. |
+| A8 item 2 | No change: any coverage case keeps the validation check open, which already vetoes a failure. |
+| A8 item 3 and reading 6 | `direct_pilot_eligible` uses E's lower bound + Σ min(0, lower contribution) over coverage-case cells + the outside ceiling, both for the floor and for the winner-risk check (− W). The plausibility answer is unchanged. |
+
+### New judgment calls
+
+30. **A8 item 1 scope.** Item 1 decides only rows whose pass checks all hold on the validated cells (usable, E's lower
+    bound and E − W at or above the floor). When a validated check is already open, A7's reasons stand. The status is
+    the same either way.
+31. **E1 symmetry.** A frame with no loss unit is excluded like a frame with no clear unit, since it cannot supply a
+    comparison either.
+32. **E1 bootstrap union.** A frame whose clears are all zero-allocation still contributes (it supplies comparison
+    bounds), so its allocated deals stay in the pooled bootstrap union.
+33. **E2 clause names.** "pooled support", "pooled AUC", "own-label support", "own AUC", joined with "and", with the
+    cell first and "by" between ("A8-Boss by pooled support"). No parentheses, so the call 8 format holds.
+34. **A8 direction mass.** Draws are identified by bank: a bank A AUC draw and a bank B loss draw of the same unit are
+    different draws and both count. A cell moves a bank's sign when its lower contribution is negative (positive
+    sign), its upper contribution is positive (negative sign), or either (zero sign).
+35. **T1 formats (ruling 8).** Floats to 6 significant figures in the per-rule lines, 4 decimals in the cell tables,
+    booleans as yes/no, None as "unavailable". Labels: "Counted refusal flags" against "target-unit mass".
+36. **Ruling 3.** The D log records its ledger as path, rows, bytes, sha256 and charged seconds, not the bytes, so no
+    offline check can compare rows and seconds against bytes. The loader relies on `verify_receipt` as committed: it
+    checks the remaining cap against the recorded charged seconds and the forecast arithmetic, and reads no ledger.
+37. **No-receipt shortfall form.** It follows `write_dlog`: `work_units` is the full-cap count, not 0, and the receipt
+    digest is that of null.
+38. **L6 without a pin.** A path or bytes with no pin in the result is refused. Only synthetic rows load unpinned.
+39. **E3 document token.** The estimator now requires a non-empty document token. The dispatcher always writes one.
+
+### Test edits
+
+1. `tests/test_round32_p2_load.py::Case._dlog`, setup only (ruling 0). It now builds a complete timing receipt (wall
+   300 s over the first 20 passing units), the forecast `choose_D` gives for it (720 s), and a ledger record charging
+   100 s at a path that does not exist, as the r1 file's `_case` does. No assertion changed.
+
+No other existing test was edited. The r1 and A8 files are unchanged. A8 consequence recheck after the r1 fixes: all
+97 stage 2b tests, the 39 loader tests and the 24 r1 tests pass, so no existing "passes" assertion flipped.
+
+New file `tests/test_round32_p2_stage2b_r1_extra.py` (2 tests):
+- reading 6: one losing winner makes the old endpoint eligible and A8's not (checked red with the old formula);
+- the no-prepared-unit shortfall loads over an all-refused manifest and is refused when a row passes.
+
+### Final counts
+
+Code commit `2b39e0081`. Linux, 4 cores (`taskset -c 0-3`), `--basetemp` under `jobs/round32_p2_stage2b_r1_fix/`.
+
+| Suite | Result |
+|---|---|
+| `tests/test_round32_p2_stage2b_r1.py` | 24 passed (all red before) |
+| `tests/test_round32_p2_stage2b_a8.py` | 10 passed (6 red before) |
+| `tests/test_round32_p2_stage2b.py` | 97 passed |
+| `tests/test_round32_p2_load.py` | 39 passed, including the real conversion-table check |
+| `tests/test_round32_p2_stage2b_r1_extra.py` (new) | 2 passed |
+| Those five, stage 1 (base, r1, r2, r3) and dispatch, at `2b39e0081` | 340 passed, 6 skipped, 1 failed, 1 deselected, 620 s |
+| Every other Round 32 suite (stage 2a, r1, r1 extra, r2, writers, alloc, map vectors, phase1, rules), before the commit | passed |
+
+- **The one failure.** It is `tests/test_round32_dispatch.py::test_charge_imports_an_earlier_ledger_once`, the
+  path-form failure the build's test counts already record. This change touches none of its files.
+- **Stage 1 before the commit.** In the first full run, with the three scripts uncommitted, 14 stage 1 gate tests
+  failed. The gate refuses while implementing files differ from the bytes at HEAD. After the commit they all pass.
+- **Left out by the firewall.** `tests/test_round32_real.py` and `tests/test_round32.py` read
+  `runs/round32_phase1/`, and so does
+  `tests/test_round32_p2_stage1.py::test_p6_rebuild_is_independent_of_deal_copy_paths_and_token`, which opens the
+  saved smokes. None of the three was run.
