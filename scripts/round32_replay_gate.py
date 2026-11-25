@@ -23,15 +23,18 @@ incomplete, binds. The retry runs only after an attempt that published nothing, 
 **Inputs from acceptance** (G3). `capture` is the `capture/` folder of the production dispatcher OUT. The games are
 `round32_check.accepted_games(OUT, "census")`, each re-verified against its acceptance row, and every part is read at
 the path its row binds and parsed from bytes that hash to the bound sha256 (`_accepted_part`); a part changed after
-acceptance stops the run. Replay and fresh inputs come only from accepted games.
+acceptance stops the run. Replay and fresh inputs come only from accepted games, and an accepted game's records
+document must name that game (its copy and deal, every firing key, every decision row; `_foreign`, r2 G3), or the
+fresh population is unknown.
 
 - **Check 1** (per firing): the fixture's full snapshot, `round32_rr_bare.fire(exact_history=True)` with the original
-  deal and visit; the initial hash, the ordered helper actions (type and entity sort id), every post-step hash and the
+  deal and visit; the initial hash, the ordered helper actions (type, entity sort id and card selection, r2 G1),
+  every post-step hash and the
   stop compare with the fixture. A fixture or archived firing whose stop and reroll count are not its replay-list
   row's (`firing_stop`, `rerolls`) makes that firing's comparisons unavailable (`_listed`).
 - **Check 2** (per evaluation k, 49 in all; `_check2`): the evaluation's decision row is bound to its firing, visit,
-  count, point (the kind (a) exit at k = 0, the kind (b) post-reroll point at k >= 1), artifact keys and public digest
-  (`bound_decision`, G2). Its public part is rebuilt by the frozen map with draw `round32-p2-A:0`, after the
+  count, point (the kind (a) exit at k = 0, the kind (b) post-reroll point at k >= 1), artifact keys (each full key one
+  record per artifact document, r2 G2) and public digest (`bound_decision`, G2). Its public part is rebuilt by the frozen map with draw `round32-p2-A:0`, after the
   scorability checker passes it with the archived RR78 visit facts; then `check2_fire` runs with the original deal and
   visit at count k and never sees the archived decision. Outcome, the full eligible set, the chosen pair, both trade
   legs and the next decision compare with the archive through the canonical rebinding (`compare_evaluation`), which
@@ -40,8 +43,9 @@ acceptance stops the run. Replay and fresh inputs come only from accepted games.
   Satellite runs at the reconstructed usage and is compared on merit, and a chosen or recorded trade buying either
   executes. A decision state holding either joker stays "private history". The scoring modules never import this module.
 - **A5's fresh validation set** (`fresh_set`), evaluated like Check 2, must also match. A missing or ambiguous
-  selection fact, or an accepted game whose records part is absent or unreadable, leaves the population unknown:
-  `fresh_set["incomplete"]`, and the verdict does not pass (G4).
+  selection fact, an evaluation whose r_pairs rows are not its archived `pairs` count with distinct pair identities
+  (r2 G4), or an accepted game whose records part is absent, unreadable or another game's, leaves the population
+  unknown: `fresh_set["incomplete"]`, and the verdict does not pass (G4).
 
 Statuses: a comparison is "equal", "mismatch" (a failure), or "unavailable", "unscorable" or "ambiguous" (incomplete).
 An unexpected exception inside one comparison is recorded as "unavailable" with its type: incomplete, never a pass.
@@ -180,6 +184,7 @@ def check2_fire(game, deal: int, visit: int, rerolls: int = 0, recorded: dict | 
 FIRING_KEYS = ("key", "stop", "swap_k", "rerolls", "evaluations", "evals", "helpers")
 EVAL_KEYS = ("k", "rerolls_before", "outcome", "next", "decision_row", "pairs", "eval")
 PAIR_KEYS = ("firing", "k", "sell_sid", "buy_sid")
+HELPER_KEYS = ("type", "entity_sid", "cards", "card_sids")      # the resolved action's full shape (code review r2 G1)
 ROW_COUNTS = tuple(c for c in rr.PAIR_COUNTS if c == "pairs_legal" or c.startswith("inel_"))
 
 
@@ -192,7 +197,7 @@ def archived_firing(firing, r_pairs) -> dict:
       and integer pair counts; a swap outcome is the trade branch and its row names the chosen pair;
     - the firing: `rerolls` n-1, `stop` the last decision's ("swap" for a trade), `swap_k` its k or -1;
     - helpers in order: one Reroll (no entity) per reroll decision, then for a trade one sale then one buy whose
-      entities are the chosen pair;
+      entities are the chosen pair; none carries a card selection (`cards` and `card_sids` present and None, r2 G1);
     - the firing's r_pairs rows: each at an evaluation k, integer ids, a unique (sale, buy) identity per k, as many as
       the evaluation's `pairs`.
     Returns {"key", "copy", "deal", "visit", "step", "evals": [{**evaluation, "rows": pair rows}], "legs"}."""
@@ -230,7 +235,8 @@ def archived_firing(firing, r_pairs) -> dict:
     _need(isinstance(helpers, list), "firing: helpers not a list")
     want = [rc.REROLL] * (n - 1) + ([rc.SELL_JOKER, rc.BUY] if is_trade else [])
     for i, h in enumerate(helpers):
-        _fields(h, ("type", "entity_sid"), f"helper {i}")
+        _fields(h, HELPER_KEYS, f"helper {i}")
+        _need(h["cards"] is None and h["card_sids"] is None, f"helper {i}: a Reroll, sale or buy with a card selection")
     _need([h["type"] for h in helpers] == want, f"firing: helper types {[h['type'] for h in helpers]} are not {want}")
     _need(all(h["entity_sid"] is None for h in helpers[:n - 1]), "firing: a reroll helper names an entity")
     legs = None
@@ -295,12 +301,19 @@ def compare_evaluation(firing: dict, k: int, r_pairs: list, got: dict, ids: dict
 
 
 def compare_check1(fixture: dict, initial_hash: str, firing) -> dict:
-    """Check 1 (A3 item 3): the initial hash, every resolved helper action (type, entity sort id) in order, each
-    post-step hash and the stop."""
+    """Check 1 (A3 item 3): the initial hash, every resolved helper action in order with its full shape (type, entity
+    sort id and card selection: the adapter's Reroll, SellCard and BuyCard carry none, code review r2 G1), each
+    post-step hash and the stop. A fixture helper lacking a shape field is "unavailable"; `index`, `trace_index` and
+    `step` are wrapper metadata and not compared."""
     helper_types = {rc.REROLL: "Reroll", rc.SELL_JOKER: "SellCard", rc.BUY: "BuyCard"}
     trace = fixture["helper_trace"]
-    want = [(helper_types.get(int(h["type"])), h["entity_sid"]) for h in trace]
-    have = [(type(a["action"]).__name__, a["entity_sid"]) for a in firing.actions]
+    try:
+        for i, h in enumerate(trace):
+            _fields(h, HELPER_KEYS, f"fixture helper {i}")
+    except ArchiveGap as e:
+        return {"status": e.status, "fields": ["fixture"], "why": str(e)}
+    want = [(helper_types.get(int(h["type"])), h["entity_sid"], h["cards"], h["card_sids"]) for h in trace]
+    have = [(type(a["action"]).__name__, a["entity_sid"], None, None) for a in firing.actions]
     fields = [name for name, bad in (("initial_hash", initial_hash != fixture["pre_hash"]),
                                      ("refusal", firing.refusal is not None),
                                      ("actions", have != want),
@@ -316,8 +329,9 @@ def bound_decision(docs: dict, key: str, k: int, deal: int) -> dict:
     valid (`archived_firing`); its evaluation's decision row is unique and is that firing's point at count k (the
     capture writer's row): same copy, deal and visit, step = firing step + k, phase shop, kind "a" with the NextRound
     exit proposal at k = 0, kind "b" with `rr_k` = k and no proposal at k >= 1, linked to the firing (`rr_firing`, and
-    `rr_next` and `scripted_exclusions` where present). Its `public_ref` names a public and a hidden record whose keys
-    are [copy, deal, step, order, kind] of the row, whose blobs hash to their names, and whose parts hash to the row's
+    `rr_next` and `scripted_exclusions` where present). Its full key [copy, deal, step, order, kind] names exactly one
+    record in each artifact document ("ambiguous" otherwise, code review r2 G2), and its `public_ref` names that public
+    and hidden record, whose blobs hash to their names, and whose parts hash to the row's
     `public_sha256`. Returns {"record", "firing", "evaluation", "row", "public", "hidden", "rr78"}: the archived
     firing as stored and validated, and `rr78`, the archived visit facts (count k and the recorded decision) for the
     checker only."""
@@ -357,8 +371,10 @@ def bound_decision(docs: dict, key: str, k: int, deal: int) -> dict:
           "an artifact document is not this game's")
     for name, doc in (("public", public), ("hidden", hidden)):
         recs = doc.get("records")
-        _need(_int(ref) and isinstance(recs, list) and 0 <= ref < len(recs) and isinstance(doc.get("blobs"), dict),
-              f"{name} record {ref} absent")
+        _need(isinstance(recs, list), f"{name} records absent")
+        same = sum(1 for r in recs if isinstance(r, dict) and r.get("key") == want_key)
+        _need(same <= 1, f"{same} {name} records under the full key {want_key}", "ambiguous")      # r2 G2
+        _need(_int(ref) and 0 <= ref < len(recs) and isinstance(doc.get("blobs"), dict), f"{name} record {ref} absent")
         _fields(recs[ref], ("key", "parts"), f"{name} record {ref}")
         _need(recs[ref]["key"] == want_key, f"{name} record {ref}: key {recs[ref]['key']} is not {want_key}")
     pparts, hparts = public["records"][ref]["parts"], hidden["records"][ref]["parts"]
@@ -481,11 +497,15 @@ def fresh_hash(key: str, k: int) -> str:
     return hashlib.sha256(f"round32-a5-fresh-v1:{key}:{int(k)}".encode()).hexdigest()
 
 
-def selection_facts(doc) -> tuple[tuple[int, int], list[tuple[str, int]]]:
-    """((copy, deal), [(firing key, k) of each evaluation that qualifies]) of one records document, or ArchiveGap
-    when a fact the selection needs is missing or ambiguous: every firing (unique key of this game) and evaluation
-    (unique k, an integer `decision_row` naming exactly one decision row with an integer ante and a board of keyed
-    cards), and every r_pairs row (firing, k and buy_key of an evaluation of this game)."""
+def selection_facts(doc) -> tuple[tuple[int, int], list[tuple[str, int]], list[str]]:
+    """((copy, deal), [(firing key, k) of each evaluation that qualifies], gaps) of one records document, or
+    ArchiveGap when a fact the selection needs is missing or ambiguous: every firing (unique key of this game) and
+    evaluation (unique k, an integer `decision_row` naming exactly one decision row with an integer ante and a board
+    of keyed cards), and every r_pairs row (firing, k and buy_key of an evaluation of this game). `gaps` names each
+    evaluation whose pair evidence is not complete (code review r2 G4): its r_pairs rows must number its archived
+    `pairs` and carry distinct integer (sell_sid, buy_sid) identities. Without that, an evaluation that looks
+    nonqualifying may have lost the row that qualifies it, so the population is unknown; an evaluation whose present
+    rows already qualify it is still selected (rows only add private buys)."""
     d = _fields(doc, ("copy", "deal", "decisions", "rr_firings", "r_pairs"), "records document")
     _ints(d, ("copy", "deal"), "records document")
     _need(all(isinstance(d[x], list) for x in ("decisions", "rr_firings", "r_pairs")), "records lists malformed")
@@ -494,6 +514,7 @@ def selection_facts(doc) -> tuple[tuple[int, int], list[tuple[str, int]]]:
         _need(isinstance(r, dict) and _int(r.get("row")), "a decision row without an integer row id")
         rows.setdefault(r["row"], []).append(r)
     evals: dict[tuple[str, int], dict] = {}
+    counts: dict[tuple[str, int], object] = {}
     for f in d["rr_firings"]:
         _fields(f, ("key", "evals"), "firing")
         _need(_key_parts(f["key"])[:2] == (d["copy"], d["deal"]), f"firing {f['key']} is not this game's")
@@ -510,14 +531,24 @@ def selection_facts(doc) -> tuple[tuple[int, int], list[tuple[str, int]]]:
                   all(isinstance(b, dict) and isinstance(b.get("key"), str) for b in row["board"]),
                   f"decision row {e['decision_row']}: ante or board malformed")
             evals[(f["key"], e["k"])] = row
+            counts[(f["key"], e["k"])] = e.get("pairs")
     buys: dict[tuple[str, int], set] = {}
+    rows_of: dict[tuple[str, int], list] = {x: [] for x in evals}
     for p in d["r_pairs"]:
         _fields(p, ("firing", "k", "buy_key"), "r_pairs row")
         _need((p["firing"], p["k"]) in evals, f"r_pairs row of an unknown evaluation {p['firing']} k={p['k']}")
         buys.setdefault((p["firing"], p["k"]), set()).add(str(p["buy_key"]))
+        rows_of[(p["firing"], p["k"])].append(p)
+    gaps = []
+    for (f, k), ps in rows_of.items():                  # the pair evidence is complete (code review r2 G4)
+        ids = [(p.get("sell_sid"), p.get("buy_sid")) for p in ps]
+        if not _int(counts[(f, k)]) or counts[(f, k)] != len(ps):
+            gaps.append(f"evaluation {f} k={k}: {len(ps)} r_pairs rows, archived pairs {counts[(f, k)]!r}")
+        elif not all(_int(a) and _int(b) for a, b in ids) or len(set(ids)) != len(ids):
+            gaps.append(f"evaluation {f} k={k}: r_pairs pair identities missing or repeated")
     qual = [x for x, row in evals.items() if 4 <= row["ante"] <= 8 and not {b["key"] for b in row["board"]} &
             set(rb.PRIVATE) and buys.get(x, set()) & set(rb.PRIVATE)]
-    return (d["copy"], d["deal"]), qual
+    return (d["copy"], d["deal"]), qual, gaps
 
 
 def fresh_set(records: list, replay_list: list, disclosed, unknown: list | None = None) -> dict:
@@ -531,7 +562,7 @@ def fresh_set(records: list, replay_list: list, disclosed, unknown: list | None 
         if game in out_games:
             continue
         try:
-            game, qual = selection_facts(doc)
+            game, qual, partial = selection_facts(doc)
         except ArchiveGap as e:
             gaps.append(f"records document {n} ({game}): {e}")
             continue
@@ -539,6 +570,7 @@ def fresh_set(records: list, replay_list: list, disclosed, unknown: list | None 
             gaps.append(f"game {game}: two records documents")
             continue
         seen.add(game)
+        gaps += [f"game {game}: {why}" for why in partial]
         population |= set(qual)
     ranked = sorted(population, key=lambda x: fresh_hash(*x))
     return {"members": [list(x) for x in ranked[:FRESH_MAX]], "population_size": len(ranked),
@@ -588,6 +620,36 @@ def _load(games: dict, key: tuple, errors: list) -> dict:
     return out
 
 
+def _verified_out(capture: Path) -> dict:
+    """The accepted games of `capture`'s OUT (`round32_check.accepted_games(OUT, "census")`, each re-verified against
+    its acceptance row), refused (ValueError) unless `capture` is the capture folder those rows bind."""
+    capture = Path(capture)
+    games = acceptance.accepted_games(capture.parent, "census")
+    if any(Path(g["capture_dir"]).resolve() != capture.resolve() for g in games.values()):
+        raise ValueError(f"{capture} is not the capture folder of its OUT's acceptance rows")
+    return games
+
+
+def _foreign(doc, key: tuple[int, int]) -> str | None:
+    """Why an accepted game's records document is not that game's (code review r2 G3), or None: its integer copy and
+    deal, every firing key and every decision row's copy and deal name the acceptance key."""
+    if not isinstance(doc, dict) or not (_int(doc.get("copy")) and _int(doc.get("deal"))):
+        return "the records document has no integer copy and deal"
+    if (doc["copy"], doc["deal"]) != key:
+        return f"the records document names game {doc['copy']}:{doc['deal']}"
+    for f in doc.get("rr_firings") if isinstance(doc.get("rr_firings"), list) else []:
+        try:
+            game = _key_parts(f.get("key") if isinstance(f, dict) else None)[:2]
+        except ArchiveGap:
+            return "a firing record without a copy:deal:visit:step key"
+        if game != key:
+            return f"firing {f['key']} is another game's"
+    for r in doc.get("decisions") if isinstance(doc.get("decisions"), list) else []:
+        if isinstance(r, dict) and [r.get("copy", key[0]), r.get("deal", key[1])] != list(key):
+            return f"decision row {r.get('row')!r} is another game's"
+    return None
+
+
 def _slim(doc):
     """What `selection_facts` reads of one records document, keeping malformed structures as they are."""
     def keep(v, keys):
@@ -605,9 +667,9 @@ def _slim(doc):
         d["rr_firings"] = [keep(f, ("key", "evals")) for f in d["rr_firings"]]
         for f in d["rr_firings"]:
             if isinstance(f, dict) and isinstance(f.get("evals"), list):
-                f["evals"] = [keep(e, ("k", "decision_row")) for e in f["evals"]]
+                f["evals"] = [keep(e, ("k", "decision_row", "pairs")) for e in f["evals"]]
     if isinstance(d.get("r_pairs"), list):
-        d["r_pairs"] = [keep(p, ("firing", "k", "buy_key")) for p in d["r_pairs"]]
+        d["r_pairs"] = [keep(p, ("firing", "k", "buy_key", "sell_sid", "buy_sid")) for p in d["r_pairs"]]
     return d
 
 
@@ -618,9 +680,7 @@ def compute(capture: Path, replay_rows: list) -> dict:
     game that is not accepted, or whose part is absent or unreadable, makes its comparisons unavailable; an accepted
     game outside the exclusions whose records part is absent or unreadable leaves the fresh population unknown."""
     capture = Path(capture)
-    games = acceptance.accepted_games(capture.parent, "census")
-    if any(Path(g["capture_dir"]).resolve() != capture.resolve() for g in games.values()):
-        raise ValueError(f"{capture} is not the capture folder of its OUT's acceptance rows")
+    games = _verified_out(capture)
     errors: list = []
     replay = {(int(r["copy"]), int(r["deal"])): None for r in replay_rows}
     for key in replay:
@@ -633,7 +693,8 @@ def compute(capture: Path, replay_rows: list) -> dict:
         if key in out_games:
             continue
         doc, why = _accepted_part(games[key], "records")
-        if doc is None:
+        why = why or _foreign(doc, key)
+        if why:
             unknown.append(f"copy {key[0]} deal {key[1]}: {why}")
         else:
             records.append(_slim(doc))
