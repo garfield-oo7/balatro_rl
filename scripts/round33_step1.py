@@ -180,7 +180,8 @@ def iter_copy(agent: str, root: Path = ARCHIVE, deals: Iterable[int] | None = No
     files = copy_files(agent, root)
     listed = {k for k in inventory if k.rsplit("/", 1)[1].startswith(f"{agent}_{ARCHIVE_ARM}_part")}
     if (keys := {inventory_key(p) for p in files}) != listed:
-        raise SystemExit(f"{agent}: parts {sorted(keys)} under {root} are not the Stage C inventory's {sorted(listed)}")
+        raise SystemExit(f"{agent}: parts under {root} are not the Stage C inventory's: not listed "
+                         f"{sorted(keys - listed)}, listed but not read {sorted(listed - keys)}")
     for path in files:
         data = read_bytes(path)
         if (sha := hashlib.sha256(data).hexdigest()) != inventory[inventory_key(path)]:

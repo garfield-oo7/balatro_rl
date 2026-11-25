@@ -142,11 +142,12 @@ def test_reader_reads_only_the_inventory_parts(tmp_path):
     root = write_archive(tmp_path, {0: [939000], 1: [939001]})
     key = f"./out/c2o/c2o_m1/ckpt/{AGENT}_AO1C_part1of8.jsonl"
     sha = SYNTH_INVENTORY.pop(key)
-    with pytest.raises(SystemExit, match="not the Stage C inventory"):
+    with pytest.raises(SystemExit, match=r"not listed \['\./out/c2o/c2o_m1/ckpt/.*part1of8\.jsonl'\], listed but not "
+                                         r"read \[\]"):
         r33.index_copy(AGENT, root)
     SYNTH_INVENTORY[key] = sha
     SYNTH_INVENTORY[key.replace("c2o_m1", "c2o_m2")] = sha
-    with pytest.raises(SystemExit, match="not the Stage C inventory"):
+    with pytest.raises(SystemExit, match=r"not listed \[\], listed but not read \['\./out/c2o/c2o_m2/ckpt/.*part1of8"):
         r33.index_copy(AGENT, root)
     register(root)
     assert sorted(r33.index_copy(AGENT, root)) == [939000, 939001]
@@ -1177,10 +1178,10 @@ def test_finalized_gz_records_keep_their_binding(tmp_path, monkeypatch, capsys):
 
 
 def test_control_drift_is_refused(tmp_path, monkeypatch, capsys):
-    """Sol r3 probe CONTROL_DRIFT: a non-slot-1 control shard altered before I2 (one `row.blinds` + 1, which moves gate
-    3 from pass at 6/25 to stop at 3599/15000), with an I2 verdict freshly bound to the altered archive. Every formal
-    read of a C2-O file is authenticated against the Stage C inventory, so the identity checks' reader, the gates and a
-    diagnostic all refuse, naming the file."""
+    """Sol r3 probe CONTROL_DRIFT: a non-slot-1 control shard altered before I2 (one `row.blinds` + 1; by arithmetic,
+    gate 3 moves from pass at 6/25 to stop at 3599/15000), with an I2 verdict freshly bound to the altered archive.
+    Every formal read of a C2-O file is authenticated against the Stage C inventory, so the identity checks' reader, the
+    gates and a diagnostic all refuse, naming the file."""
     stub_certify(monkeypatch)
     root, a_out, b1_out = r2_fixture(tmp_path)
     assert GATE3_PASS in gates_out(capsys, a_out, b1_out, root)[1]
