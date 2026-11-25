@@ -685,3 +685,204 @@ artifacts only. Linux, with `taskset`. Twice during the build I broke the 4-core
 on cores 4-7 while a stage 2a run held 0-3 (about 2 minutes), and a short scope probe ran on cores 4-5 during that
 run. The final runs used cores 0-3 only. pytest `--basetemp` was under `jobs/round32_p2_stage2a_r2_fix/` throughout;
 `TMPDIR` was set there from the writers run onward, including every final run.
+
+## r3 fixes (25 Nov 2026)
+
+**Goal.** Close Sol's stage 2a review r3, the last round (`notes/decisions/advisor/round32_p2s2a_code_review_sol_r3.md`),
+under the fix brief `p2_stage2a_r3_fix_brief.md` and its 5 binding coordinator rulings. Bar:
+`tests/test_round32_p2_stage2a_r3.py` (17 tests) green with no assertion edited, and every other Round 32 suite green.
+Code commit on `round32` (not pushed): `cbbffa198`. The report commit follows it and changes only this file.
+
+### Per probe, what changed
+
+**Arms** (`round32_p2_arms.py`)
+- **A5, `route_outside_scope`.** `_rr_route_failure` refuses a kind (b) descriptor whose public state is outside
+  RR78's scope (Antes 4-8): "kind (b) outside RR78's scope". `route_failure` is the one check behind `prepare`, worker
+  admission (`input_failure`, before spawn and again in the worker) and arm entry (`play_pair`), so all three refuse
+  it. Without a public state the scope check is skipped, as for kind (a). The in-scope kind (b) and the out-of-scope
+  kind (a) exit without RR78 facts are still admitted. Ruling 5: `tests/test_round32_p2_stage2a_r3_extra.py` checks
+  `prepare` on the capture case's kind (b) row.
+
+**Dispatcher, join and loaders** (`round32_p2_dispatch.py`, `round32_p2_loaders.py`)
+- **D1, `m2_shop_phase`.** `_rr78_facts` requires the firing's decision row to be in phase "shop" (stage 1's
+  shop-phase identity, as the gate's `bound_decision` checks). A non-shop row is now "reconstruction gap" before the
+  map runs.
+- **D2, `capture_schema`.** `docs_of` refuses a part whose schema tag is not the capture writer's for that part
+  (`round32-records-v1`, `round32-state-v1/public`, `round32-state-v1/hidden`). The public part must also pass
+  `round32_capture.public_doc_failures`, the reader's own validator. A refused part gives None, so `build_units` keeps
+  one refused row with its weight.
+- **D3 and D4, `uncovered_capture_root` and `launcher_pin_boundary` (ruling 2).** `main` requires
+  `--campaign PATH` in timing and run modes. `_campaign` reads the record and builds `Pins` (every pin is checked).
+  It refuses (exit 2) on a broken pin, and on a `--ledger` that is not the pinned host ledger (a copy elsewhere is
+  refused). From the record it takes the ledger (`--ledger` is now optional), the deny roots (`Pins.deny_roots()`,
+  added to the worker roots) and the campaign's outputs (added to `--host-output` for the disk cap). All of this
+  happens before anything is written under OUT. The two r3 tests pass because `main` refuses without a campaign.
+  The positive control is in the extra file.
+- **D4, `receipt_changed_after_timing`.** A timing launch's ledger row now carries `manifest_sha256` (the digest of
+  the full-cap manifest it was given) and `settings` ({"D", "banks", "workers"}), through a new `bind` keyword on
+  `_launch`. `binding_failure` checks both against the receipt. `write_dlog` and `verify_dlog` call it on the real
+  ledger row. A receipt whose manifest digest was changed after timing is refused: "the ledger's charge row did not
+  time this receipt's manifest and settings".
+- **D4, `scoring_changed_after_timing`.** `verify_dlog` runs `_scoring_failures`. At the full caps, the D log's
+  scoring manifest digest must equal its timed manifest digest, and the receipt's units must be the first 20 passing
+  units of the scoring units, in order.
+- **D4, `portable_missing_provenance` (call 6, rulings 3 and 4).** `dlog_failures` (behind `verify_receipt`) now runs
+  `_provenance_failures` for every embedded receipt, a shortfall's included, before the shortfall return:
+  - the receipt carries all of `RECEIPT_BINDING_KEYS`, else "the receipt lacks its D4 provenance";
+  - the timed manifest digest is the D log's `timing_units_sha256`;
+  - the D log carries a charge row, and it is the receipt's completed timing launch (`charge_failure`);
+  - ruling 3: the charge row's index is below the recorded ledger row count, and its seconds are at most the recorded
+    charged seconds.
+  A D log with no receipt (the no-prepared-unit shortfall) is unchanged. The stage 2b loader validates that form
+  itself.
+- **D5, `nonmaximal_shrink`.** `choose_D` now returns `shrink_search`: [[cap, work units], ...] for every cap it tried,
+  from 599 down to the cap taken (empty at the full caps). `assemble` copies it into the D log. On a shrink,
+  `verify_dlog` requires the search to list every cap from 599 down to the D log's cap, one entry each, ending at the
+  scoring work-unit count. No higher cap in it may allocate a work unit whose D = 32 forecast fits 0.8 x the
+  remaining cap. Otherwise: "the shrink cap ... is not shown to be the largest cap that fits". The probe's cap 1 D log
+  carries the writer's own search (through `core`), which shows a higher cap fits, so it is refused. The writer's own
+  shrink D log still verifies (r2's `test_d4_dlog_forecast_change_after_shrink`). See judgment call 1.
+- **D6, `unit_inconsistent_pair`.** `unit_problems` (behind publish, resume and the portable `validate_unit`) adds:
+  - an ok pair's cash difference must be finite (NaN and infinity are refused);
+  - a cell's save only on a cleared cell;
+  - `refused_recorded` exactly `refused_rr78 or refused_first_action`.
+  These are the three rules ruling 1 names, and nothing more.
+- **D6, `timing_incomplete_pairs` (call 2).** A timing unit counts as finished only when its output, stored as a unit
+  (`_unit_doc`), has no `unit_problems` at D = 32. Its outcomes are then discarded, as before. Empty pair records no
+  longer complete a timing launch.
+- **D7, `deadline_during_power_probe`.** `power()` now runs on its own thread (`_probe`), at most one probe at a time,
+  scheduled every POWER_EVERY seconds on `time.perf_counter` (the probe's own cadence). While a probe is outstanding:
+  - the loop dispatches nothing;
+  - it keeps reaping workers and stopping them at the deadline;
+  - it waits on the probe's event at most POLL (0.02 s) a pass, instead of sleeping.
+  Pause and ledger bookkeeping stay on the loop thread. A blocked `pmset` no longer holds a worker past the deadline.
+  Result processing (`on_done`) stays on the loop thread. The deadline is rechecked after it and before every spawn,
+  as before.
+- **Isolation, `isolation_after_other_worker_failure` (call 3).** The reaping loop no longer breaks at the first failed
+  completion. It inspects every worker that ended in the pass, and keeps the first isolation failure as `fatal`.
+  Teardown also inspects each worker still listed as running (one that ended failed before the kill). Two routine
+  crashes still leave no fatal row, so they stay retryable.
+- **Storage, `timing_disk_cap`, `disk_replacement_peak`, `disk_untracked_attempt` (call 9).**
+  - Timing applies the same cumulative cap as scoring before it launches. It reads `disk_cap_bytes` and
+    `host_output` with defaults, as the brief notes for the probe's `_timer`.
+  - A new host output registry beside the ledger (`LEDGER.jsonl.outputs.jsonl`, `_registry`) records every OUT that
+    a timing or run attempt writes to. The attempt registers OUT before it writes anything, whether or not it
+    spawns. `_inventory` counts the registry.
+  - A publish is refused when the host bytes now, plus the new payload, plus DISK_HEADROOM pass the cap. The bytes
+    now include the old file, which stays on disk until the new one replaces it.
+  - Launches (timing and run) do not start within DISK_HEADROOM (16 KiB) of the cap. The headroom covers the
+    diagnostics a launch writes (exit marker, worker rows).
+
+### Test edits (setup only; no assertion changed)
+
+Ruling 1, valid worker records:
+- `tests/test_round32_p2_stage2a_r1.py` `_arm_out` (behind `_worker_out`, and so r2's `_genuine`):
+  - a save only when the cell is cleared (`draw % 5 == 1 and draw % 3 != 0`);
+  - `bones_save` follows the save;
+  - `refused_recorded` is `refused_rr78 or refused_first_action`.
+  Cash was already finite.
+
+Ruling 2, the campaign pin at launch:
+- `tests/test_round32_p2_stage2a.py`:
+  - a new helper, `_campaign_argv(ledger)`, writes a synthetic pinned campaign beside the ledger: five pinned files,
+    an empty capture index, that ledger and no outputs;
+  - `_exact_timing`, `_cli` and the subprocess argv of `test_q8_resume_reuses_finished_units_only_under_the_same_binding`
+    now pass it.
+- `tests/test_round32_p2_stage2a_r1.py` `test_storage_disk_cap_refuses_a_launch_past_it`: its argv passes it.
+- `tests/test_round32_p2_stage2a_r1_extra.py`: the `main` calls in
+  `test_ruling4_frozen_roots_come_from_their_owning_modules_and_reach_every_worker` and
+  `test_ruling5_a_second_launch_on_one_host_ledger_refuses_at_once` pass it.
+- `tests/test_round32_p2_stage2a_r2.py` `_main`: adds `--campaign` for the argv's ledger to every timing and run call.
+  This covers `_genuine` and every r2 launch.
+
+Ruling 3, ledger totals in the loader fixtures:
+- `tests/test_round32_p2_load.py`:
+  - a new helper, `charged(dlog, seconds)`, sets the recorded charge and makes the hard cap that charge plus the
+    remaining cap;
+  - `Case._dlog` charges 300 s (was 100 s) against a 1200 s cap (was 1000 s). The remaining 900 s, D and the
+    forecast are unchanged;
+  - `test_timing_shortfall_gives_every_roster_rule_the_shortfall_reason` calls `charged` with its receipt's wall.
+- `tests/test_round32_p2_stage2b_r1.py`: `_case` calls `lf.charged(c.dlog, WALL)` (300 s), and `_shortfall_form`
+  calls `lf.charged(c.dlog, wall)`.
+
+New tests, in `tests/test_round32_p2_stage2a_r3_extra.py` (3):
+- `test_ruling2_a_pinned_timing_launch_runs_on_the_pinned_ledger_with_covering_roots`: a pinned timing launch reaches
+  `_launch` once on the pinned ledger, with and without `--ledger`. Its roots cover every pinned file, capture part,
+  the ledger and every output (the W3 criterion).
+- `test_ruling2_no_campaign_a_ledger_copy_or_a_broken_pin_never_launches`: a ledger copy, no campaign, or a changed
+  pin never reaches `_launch` and writes nothing under OUT. Guard: the pinned ledger launches.
+- `test_ruling5_prepare_refuses_a_kind_b_anchor_outside_rr78_scope`: `prepare` gives "reconstruction gap" with the
+  scope refusal as its detail.
+
+### New judgment calls
+
+1. **D5 evidence rides in the D log.** The probe gives `verify_dlog` no frames. The guard needs the writer's own
+   shrink D log to verify with the same `args`. So scoring admission checks the writer's recorded cap search against
+   the receipt's forecast and the remaining cap. It does not recompute the search from trusted frozen frames. A forger
+   who rewrites `shrink_search` too is not caught. What would close it: recompute `choose_D` at the launch boundary
+   from the campaign's pinned Phase 1 result and sample list. Not done here: the run fixtures' D logs come from
+   hand-built frames that no pinned Phase 1 result reproduces.
+2. **The manifest and settings binding is checked on the host only.** `write_dlog` and `verify_dlog` read the real
+   ledger row and require `manifest_sha256` and `settings`. The portable check does not require them on the embedded
+   charge row. `tests/test_round32_p2_load.py` `charge_of` builds that row with a fixed key set, and changing it is
+   outside rulings 3 and 4 (the brief says to stop and report such a break). If the coordinator wants the portable
+   check to require them, it is a two-key setup edit to `charge_of` plus one call in `_provenance_failures`.
+3. **Probe cadence on `time.perf_counter`.** The probe is scheduled on the elapsed clock, not on `time.monotonic`
+   (the budget clock). In production both are real time. The r3 probe advances only the patched budget clock, and
+   any probe at fake time 0.125 would jump it 2 s, so a cadence on that clock cannot pass. Dispatch waits for an
+   outstanding probe, so `test_deadline_is_rechecked_after_a_power_probe` (probe on every pass) still spawns one unit.
+4. **Deny roots are the pinned files' folders, not a capture root.** `Pins.deny_roots()` returns each capture part's
+   folder. The launch roots cover every capture file (the writers' W3 criterion), but not the capture root folder
+   itself, so the probe's literal "root or an ancestor" holds only because no launch happens without a campaign. I
+   did not widen roots to parent folders, because a parent can be broad enough to deny the worker's own code.
+5. **What `main` takes from the campaign.** It takes the ledger, the deny roots and the outputs. It does not check the
+   units file against the pins (`--units` is still trusted at launch). Run mode is covered through the D log, which
+   binds the units. Timing is covered through the receipt's manifest digest and `write_dlog`'s check that the units
+   are the frozen allocation's work units. Rebuilding the units from the pins at launch was out of scope.
+6. **DISK_HEADROOM = 16 KiB.** A fixed allowance for diagnostics. It is small enough that r3's 50,000-byte
+   `disk_cap_resume` guard still launches. It does not bound `workers.jsonl` growth over a long run. Every publish
+   re-measures OUT, so that growth is counted as it happens.
+7. **A failed batch still publishes its successful completions.** After one worker fails, the other completions of
+   the same pass are still processed, so a successful one is published. The launch still ends "failed".
+
+### Test results
+
+One run of every Round 32 suite file at `cbbffa198`, after the code commit, with no other agent active. Linux, four
+groups in parallel, each pinned to one core (cores 0-3). `--basetemp` and `TMPDIR` were under
+`jobs/round32_p2_stage2a_r3_fix/final/`. Logs: `jobs/round32_p2_stage2a_r3_fix/final/g0.out` to `g3.out` (git-ignored).
+
+| Suite | Result |
+|---|---|
+| `tests/test_round32_p2_stage2a_r3.py` | 17 passed (no edit) |
+| `tests/test_round32_p2_stage2a_r3_extra.py` | 3 passed (new) |
+| `tests/test_round32_p2_stage2a.py` | 39 passed, 1 failed (environment, below) |
+| `tests/test_round32_p2_stage2a_r1.py` + `_r1_extra.py` | 35 passed (26 + 9) |
+| `tests/test_round32_p2_stage2a_r2.py` | 17 passed |
+| `tests/test_round32_p2_writers.py` | 15 passed |
+| `tests/test_round32_p2_load.py`, `_stage2b.py`, `_stage2b_a8.py`, `_stage2b_r1.py`, `_stage2b_r1_extra.py` | 175 passed (39 + 97 + 10 + 24 + 5) |
+| `tests/test_round32.py`, `_dispatch.py`, `_p2_alloc.py`, `_p2_map_vectors.py`, `_p2_stage1.py` and `_r1`-`_r3`, `_phase1.py`, `_real.py`, `_rules.py` | 458 passed, 6 skipped, 1 failed (pre-existing, below) |
+| All 23 Round 32 files | 759 passed, 6 skipped, 2 failed |
+
+The two failures are not from this fix:
+- **Environment only:** `test_round32_p2_stage2a.py::test_q8_cap_kills_in_flight_work_and_a_spent_ledger_dispatches_nothing`.
+  The test sizes its cap from one worker run alone, then runs two real workers in parallel. Pinned to one core,
+  the two workers shared it and both reached the cap (killed at 15.9 s). The r2 final runs gave this file cores 0-3.
+  Rerun alone at `cbbffa198` on cores 0-2: passed (`final/q8_rerun.out`).
+- **Pre-existing:** `test_round32_dispatch.py::test_charge_imports_an_earlier_ledger_once`. A ledger path is shown as
+  `~/.t3/...` where the test expects `/home/...`. This is the failure the r2 report already lists at `2497fa94f`. It
+  is in the Phase 1 dispatcher, which this fix does not touch.
+- The 6 skips need the shop13c finals in `runs/` (3) or a real Mac (3).
+
+The 14 stage 1 replay-gate tests that failed in r2's run (scripts differing from HEAD) pass here, because the run
+came after the commit.
+
+During the build, a first pass of the stage 2a, writers and stage 2b suites ran before the ruling 2 and 3 fixture
+edits, and the old fixtures failed as expected (no campaign; 100 s against 300 s). After the edits: r1 35, r2 and
+writers 32, stage 2b and loader 175, all passed.
+
+### Firewall
+
+Synthetic inputs, the writer-shaped capture documents of the stage 2a tests and Round 24 development states only.
+Nothing under `runs/round32_phase1/` or `runs/round32_phase2/` was opened. Linux, with `taskset`. `--basetemp` and
+`TMPDIR` were under `jobs/round32_p2_stage2a_r3_fix/` throughout. Once I broke the 4-core limit: the 7-second
+extra-file run used core 4 while four suite groups held cores 0-3. The final run used cores 0-3 only.
