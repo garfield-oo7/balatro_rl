@@ -641,8 +641,12 @@ def test_cli_compare(tmp_path):
     games = [g for _, g in r33.iter_copy(AGENT, deals=[939207, 939325, 939270])]
     games[2]["row"]["blinds"] += 1
     (tmp_path / "ckpt/x.jsonl").write_text("".join(json.dumps(g) + "\n" for g in games))
+    other = next(iter(r33.iter_copy("shop26c2p1_s2+ov2", deals=[939207])))[1]
+    (tmp_path / "ckpt/y.jsonl").write_text(json.dumps(other) + "\n")
     p = run_cli("compare", str(tmp_path), "--arm", "plain")
-    assert p.returncode == 1 and "2 of 3 games equal" in p.stdout and "row.blinds differs" in p.stdout
+    assert p.returncode == 1 and "row.blinds differs" in p.stdout, p.stdout + p.stderr
+    assert f"{AGENT}: 2 of 3 games equal" in p.stdout and "shop26c2p1_s2+ov2: 1 of 1 games equal" in p.stdout
+    assert "identity (plain): 3 of 4 games equal" in p.stdout
 
 
 @needs_archive
@@ -682,7 +686,6 @@ def test_cli_gates_end_to_end(tmp_path):
     assert "cross-check against the archive: equal" in p.stdout
     assert f"gate 2: P = {expect_p} (U 0)" in p.stdout
     assert "gate 3: D = +0.2500 against +0.24: pass" in p.stdout and "s_w 0.0000" in p.stdout
-    print(p.stdout)
 
 
 @needs_archive

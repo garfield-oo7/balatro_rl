@@ -756,17 +756,25 @@ def cmd_i0_games(a) -> int:
 
 
 def cmd_compare(a) -> int:
-    games: dict[str, dict[int, dict]] = {}
+    """Streams the new games one at a time against the current copy's archive, held as raw lines (one copy at a
+    time; the driver's checkpoint files are per copy, so each copy's archive is read once)."""
+    held: tuple[str, dict[int, str]] = ("", {})
+    per: dict[str, list[int]] = {}
     for agent, d, g in iter_run(Path(a.new)):
-        games.setdefault(agent, {})[d] = g
-    bad = n = 0
-    for agent, by in sorted(games.items()):
-        for d, arch in iter_copy(agent, Path(a.archive), by):
-            n += 1
-            p = identity_check(by[d], arch, a.arm)
-            if p:
-                bad += 1
-                print(f"{agent} {d}: {p[:4]}")
+        if held[0] != agent:
+            held = (agent, index_copy(agent, Path(a.archive)))
+        n_bad = per.setdefault(agent, [0, 0])
+        n_bad[0] += 1
+        if d not in held[1]:
+            p = [f"deal {d} not in the archive"]
+        else:
+            p = identity_check(g, json.loads(held[1][d]), a.arm)
+        if p:
+            n_bad[1] += 1
+            print(f"{agent} {d}: {p[:4]}")
+    for agent, (n, bad) in sorted(per.items()):
+        print(f"{agent}: {n - bad} of {n} games equal")
+    n, bad = sum(v[0] for v in per.values()), sum(v[1] for v in per.values())
     print(f"identity ({a.arm}): {n - bad} of {n} games equal")
     return int(bad > 0)
 
