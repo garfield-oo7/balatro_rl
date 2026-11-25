@@ -628,7 +628,9 @@ def test_r33_row_needs_its_current_mean():
                 r33_row(current_mean=float("inf")), r33_row("swap", current_mean=0.0),
                 r33_row("swap", current_mean=-1.0), r33_row(scored=2, fully_scored_negative=0),
                 r33_row(eligible=3, scored=0, degenerate=3, fully_scored_negative=0),
-                r33_row(eligible=3, scored=3, current_mean=0.0, fully_scored_negative=0)]:
+                r33_row(eligible=3, scored=3, current_mean=0.0, fully_scored_negative=0),
+                r33_row(current_attempt=0, current_mean=""), dict(cfail, current_fail=2),
+                r33_row(current_attempt=2, current_mean=""), dict(unscored, current_fail=1, outcome="current_fail")]:
         with pytest.raises(ValueError):
             r33.check_r33_row(bad)
 
@@ -931,10 +933,11 @@ def finish(out: Path, kind: str, games: list[dict], parts: int = 2) -> dict:
     for name, data in files.items():
         (out / "ckpt" / name).write_bytes(data)
     (out / "results.json").write_text(json.dumps({"kind": kind, "results": []}))
-    (out / "manifest.json").write_text(json.dumps({"kind": kind}))
+    arm = {"a": "SHAO1C", "b1": "RAO1C", "b2": "RR78AO1C", "I0": "AO1C"}[kind]
+    (out / "manifest.json").write_text(json.dumps({"kind": kind, "arm": arm}))
     Path(f"{out}.exit").write_text("0\n")
     ck = _sha_map(files)
-    done = {"kind": kind, "validity": [], "ao_check": "pass",
+    done = {"kind": kind, "arm": arm, "validity": [], "ao_check": "pass",
             "results_sha256": hashlib.sha256((out / "results.json").read_bytes()).hexdigest(),
             "manifest_sha256": hashlib.sha256((out / "manifest.json").read_bytes()).hexdigest(),
             "ckpt_sha256": ck, "ckpt_set_sha256": _set_sha(ck)}
@@ -1088,6 +1091,46 @@ def test_gates_need_verdicts_bound_to_the_certified_records(tmp_path, monkeypatc
     for kw in (dict(kind="b2"), dict(ckpt_set_sha256=other), dict(ckpt_sha256={"b1_part0of2.jsonl": other})):
         blocked(lambda: patch_json(b1_out / "done.json", **kw), lambda: (b1_out / "done.json").write_text(done),
                 ["b1, gate 3"])
+
+
+def test_finalized_gz_records_keep_their_binding(tmp_path, monkeypatch, capsys):
+    """finalize_panel can compress checkpoints and archive parts between the verdicts and the gates: the bindings are
+    over decompressed bytes under the `.jsonl` name, so gate 3 still passes at 6/25 with the same verdicts. A changed
+    `.gz` and both forms of one checkpoint side by side are refused."""
+    stub_certify(monkeypatch)
+    root, a_out, b1_out = r2_fixture(tmp_path)
+    for f in sorted((b1_out / "ckpt").glob("*.jsonl")):
+        f.with_name(f.name + ".gz").write_bytes(gzip.compress(f.read_bytes()))
+        f.unlink()
+    part = root / f"c2o_m1/ckpt/{r33.SLOT1[0]}_AO1C_part0of8.jsonl"
+    part.with_name(part.name + ".gz").write_bytes(gzip.compress(part.read_bytes()))
+    part.unlink()
+    assert GATE3_PASS in gates_out(capsys, a_out, b1_out, root)[1]
+    gz = b1_out / "ckpt/b1_part1of2.jsonl.gz"
+    good = gz.read_bytes()
+    gz.write_bytes(gzip.compress(gzip.decompress(good).replace(b'"blinds": ', b'"blinds":  ', 1)))
+    code, out = gates_out(capsys, a_out, b1_out, root)
+    assert code == 1 and "gate 3: unresolved" in out and "not done.json's certified" in out, out
+    gz.write_bytes(good)
+    (b1_out / "ckpt/b1_part1of2.jsonl").write_bytes(gzip.decompress(good))
+    code, out = gates_out(capsys, a_out, b1_out, root)
+    assert code == 1 and "gate 3: unresolved" in out and "not a single certified checkpoint file" in out, out
+
+
+def test_a_certifier_error_is_a_refusal(tmp_path, monkeypatch, capsys):
+    """round33_run.certify raises plain errors too (a missing manifest or results file, unreadable JSON): each is a
+    refusal that leaves the gates unresolved, never a traceback."""
+    root, a_out, b1_out = r2_fixture(tmp_path)
+    import round33_run
+    for err in (FileNotFoundError("manifest.json"), ValueError("Expecting value"), None):
+        def certify(out, err=err):
+            if err is None:
+                return ["not", "a", "dict"]
+            raise err
+        monkeypatch.setattr(round33_run, "certify", certify)
+        code, out = gates_out(capsys, a_out, b1_out, root)
+        assert code == 1 and "gate 1: unresolved" in out and "gate 3: unresolved" in out, out
+        assert "evidence b1, gate 3: NOT ADMITTED" in out and "certify" in out, out
 
 
 def test_verdicts_route_failures_to_their_gates(tmp_path, monkeypatch, capsys):

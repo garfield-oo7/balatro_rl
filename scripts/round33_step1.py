@@ -155,7 +155,7 @@ def iter_copy(agent: str, root: Path = ARCHIVE, deals: Iterable[int] | None = No
             key, sha = str(path.relative_to(root)).removesuffix(".gz"), hashlib.sha256(data).hexdigest()
             if read.setdefault(key, sha) != sha:
                 raise ValueError(f"{path} changed between two reads ({read[key]}, then {sha})")
-        for line in data.decode().splitlines():
+        for line in data.decode().split("\n"):
             if not line.strip():
                 continue
             g = json.loads(line)
@@ -225,7 +225,7 @@ def iter_certified(out: Path, ckpt_sha256: dict[str, str]) -> Iterator[tuple[str
             data = read_bytes(p)
             if (sha := hashlib.sha256(data).hexdigest()) != ckpt_sha256[name]:
                 raise ValueError(f"{p}: sha256 {sha} is not done.json's certified {ckpt_sha256[name]}")
-            yield p, data.decode().splitlines()
+            yield p, data.decode().split("\n")
     yield from _games(sources())
 
 
@@ -598,8 +598,10 @@ def could_hide_positive(row: dict) -> bool:
 
 
 def check_r33_row(row: dict) -> None:
-    """Refuses (ValueError) an `r33_log` row the gates cannot trust: an unknown outcome; a missing or malformed
-    `current_mean`, or one that disagrees with the row (a number exactly when the board was scored, `current_attempt`
+    """Refuses (ValueError) an `r33_log` row the gates cannot trust: an unknown outcome; `current_attempt` or
+    `current_fail` outside 0/1, a failure without an attempt, or an attempt that disagrees with `eligible` >= 1 (R
+    scores the current board exactly when some pair is eligible); a missing or malformed `current_mean`, or one that
+    disagrees with the row (a number exactly when the board was scored, `current_attempt`
     1 and `current_fail` 0); `current_fail` disagreeing with the outcome; on a scored board, eligible pairs without a
     status (`scored + preflight_fail + scorer_fail + degenerate != eligible`), a degenerate pair with a positive mean,
     a scored pair or a `swap` with a mean <= 0 (`evaluate` cannot write these); a stored `qualifying` or
@@ -611,7 +613,11 @@ def check_r33_row(row: dict) -> None:
     if "current_mean" not in row:
         raise ValueError(f"{where}: no current_mean (Interface v2 C)")
     m = current_mean(row)
-    scored_board = int(row["current_attempt"]) == 1 and int(row["current_fail"]) == 0
+    attempt, cfail = int(row["current_attempt"]), int(row["current_fail"])
+    if attempt not in (0, 1) or cfail not in (0, 1) or cfail > attempt or attempt != int(int(row["eligible"]) >= 1):
+        raise ValueError(f"{where}: current_attempt {attempt} and current_fail {cfail} with eligible {row['eligible']} "
+                         f"(R scores the current board exactly when some pair is eligible)")
+    scored_board = attempt == 1 and cfail == 0
     if (m is not None) != scored_board:
         raise ValueError(f"{where}: current_mean {row['current_mean']!r} disagrees with current_attempt "
                          f"{row['current_attempt']} and current_fail {row['current_fail']}")
@@ -870,14 +876,16 @@ def verdict_path(out: Path, check: str) -> Path:
 
 
 def certified_done(out: Path, kind: str) -> tuple[dict | None, list[str]]:
-    """OUT's done.json from `round33_run.certify`, the only certifier (Interface v2 A and B; SystemExit is a refusal),
-    when its `kind` is `kind` and its `ckpt_set_sha256` is `files_sha256` of its `ckpt_sha256` map: (done, []), else
-    (None, why). The readers then take OUT's games from those certified bytes only (`iter_certified`)."""
+    """OUT's done.json from `round33_run.certify`, the only certifier (Interface v2 A and B; SystemExit or any other
+    error is a refusal), when its `kind` is `kind` and its `ckpt_set_sha256` is `files_sha256` of its `ckpt_sha256`
+    map: (done, []), else (None, why). The readers then take OUT's games from those certified bytes only (`iter_certified`)."""
     import round33_run   # the driver; importing it loads no engine module
     try:
         done = round33_run.certify(Path(out))
-    except SystemExit as e:
-        return None, [f"{out}: not certified by round33_run.certify: {e}"]
+    except (SystemExit, Exception) as e:  # noqa: BLE001 (any refusal or error of the certifier: not certified)
+        return None, [f"{out}: not certified by round33_run.certify: {type(e).__name__}: {e}"]
+    if not isinstance(done, dict):
+        return None, [f"{out}: round33_run.certify returned {type(done).__name__}, not done.json's object"]
     ck = done.get("ckpt_sha256")
     if done.get("kind") != kind:
         return None, [f"{out}: done.json kind {done.get('kind')!r}, not {kind!r}"]
