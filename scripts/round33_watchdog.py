@@ -14,8 +14,10 @@ every resumed segment (Sol r1 finding 8):
   which stops or continues the child's group itself, logs `pause` and `resume` rows, and counts nothing in between.
   Stopping the processes by hand is counted as active time.
 - A segment whose ledger does not end with an `exit` row (the watchdog crashed) adds one of that segment's ticks for
-  the unrecorded tail (two after a torn last line) in a `crash_tail` row. If that segment's child group still runs, or
-  any other ledger line is unreadable, the accounting is uncertain: the watchdog refuses to start (exit 4).
+  the unrecorded tail (two after a torn last line, closed by a newline and acknowledged by the `crash_tail` row after
+  it). round33_run.py stops its games within a second of losing its watchdog, so the tail is bounded. If that
+  segment's child group still runs, or any other ledger line is unreadable, the accounting is uncertain: the watchdog
+  refuses to start (exit 4).
 - At the time cap, or when the bytes under OUT (`tree_bytes`) exceed the disk cap, it writes OUT/capped.json with
   the reason, sends TERM (and CONT, if paused) to the child's group, then KILL after the grace period, and exits 3. A
   child that exits with OUT over the disk cap, or after the time cap, is capped the same way. A capped OUT never starts
@@ -88,7 +90,7 @@ def read_ledger(out: Path) -> Ledger:
     lines = p.read_text().splitlines()
     if not lines or lines[0].split("\t") != list(COLUMNS):
         raise SystemExit(f"round33 watchdog: {p}: the ledger header is not {COLUMNS}; uncertain accounting")
-    last, torn = None, False
+    rows = []
     for n, line in enumerate(lines[1:], 2):
         parts = line.split("\t")
         try:
@@ -97,11 +99,16 @@ def read_ledger(out: Path) -> Ledger:
             row = dict(zip(COLUMNS, parts))
             int(row["segment"]), int(row["child"]), float(row["active"]), float(row["counted"]), float(row["tick"])
         except ValueError as e:
-            if n == len(lines):
-                torn = True
-                continue
-            raise SystemExit(f"round33 watchdog: {p}:{n} is unreadable ({e}); uncertain accounting")
-        last = row
+            row = {"unreadable": f"{p}:{n} is unreadable ({e})"}
+        rows.append(row)
+    last, torn = None, False
+    for i, row in enumerate(rows):
+        if "unreadable" not in row:
+            last = row
+        elif i == len(rows) - 1:                         # a torn final line: the next segment counts it
+            torn = True
+        elif rows[i + 1].get("event") != "crash_tail":   # a torn line is acknowledged by the crash_tail after it
+            raise SystemExit(f"round33 watchdog: {row['unreadable']}; uncertain accounting")
     if last is None:
         return Ledger(0, 0.0, None, torn)
     return Ledger(int(last["segment"]), float(last["active"]), last, torn)
@@ -121,6 +128,12 @@ def kill_group(pgid: int, sig: int) -> None:
         os.killpg(pgid, sig)
     except (ProcessLookupError, PermissionError):
         pass
+
+
+def last_byte(path: Path) -> bytes:
+    with open(path, "rb") as f:
+        f.seek(-1, os.SEEK_END)
+        return f.read(1)
 
 
 def group_alive(pgid: int) -> bool:
@@ -144,9 +157,12 @@ class Watchdog:
     def log(self, event: str, counted: float, size: int) -> None:
         p = self.out / LEDGER
         new = not p.exists()
+        torn = not new and p.stat().st_size > 0 and last_byte(p) != b"\n"
         with open(p, "a") as f:
             if new:
                 f.write("\t".join(COLUMNS) + "\n")
+            elif torn:
+                f.write("\n")                            # close a torn line (a crash mid-write) first
             f.write(f"{utc()}\t{time.time():.3f}\t{self.segment}\t{event}\t{counted:.3f}\t{self.active:.3f}\t{size}\t"
                     f"{self.child}\t{self.tick}\n")
             f.flush()
@@ -224,11 +240,13 @@ class Watchdog:
             if reason is None and rc is None and self.request is not None:
                 if self.request == "pause" and not self.paused:
                     kill_group(proc.pid, signal.SIGSTOP)
-                    self.paused = True
-                    self.log("pause", 0.0, size)
+                    self.paused, now = True, time.monotonic()
+                    self.active += now - last             # the child ran until the STOP: counted
+                    self.log("pause", now - last, size)
+                    last = now
                 elif self.request == "resume" and self.paused:
                     kill_group(proc.pid, signal.SIGCONT)
-                    self.paused = False
+                    self.paused, last = False, time.monotonic()      # counting restarts at the CONT
                     self.log("resume", 0.0, size)
                 self.request = None
             if reason is None and (r := self.over(size, strict=rc is not None)
@@ -240,7 +258,7 @@ class Watchdog:
                     kill_group(proc.pid, signal.SIGTERM)
                     if self.paused:                       # a stopped group takes the TERM once continued
                         kill_group(proc.pid, signal.SIGCONT)
-                        self.paused = False
+                        self.paused, last = False, time.monotonic()
                         self.log("resume", 0.0, size)
                     deadline = time.time() + self.grace
             elif deadline is not None and rc is None and time.time() >= deadline:

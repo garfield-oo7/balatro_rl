@@ -84,6 +84,7 @@ KIND_LISTS = {"b1": list(SPENT), "b2": list(range(939000, 939500))}
 ALLOCATION_SHA256 = "2470e6fe4ddd0a4cf9fdbdb670fb0138e7bb330a12a85e72dfd03169df59e809"   # facts 7
 N_FIT, N_ALLOC = 200, 300
 CHUNK_GAMES = 25
+ORPHAN_POLL = 1.0                                     # seconds between the driver's looks at its watchdog (tick 10 s)
 ROUND33_FILES = ("round33_shadow.py", "round33_step1.py", "round33_run.py", "round33_watchdog.py", "round33_i0.py")
 #: the manifest's fields and their JSON types (check_types): a type; (str, None) str or null; (list, str) and (dict, str)
 #: a list of str and a dict of str values; a dict, a nested object with these typed fields
@@ -231,6 +232,8 @@ def load_i0(path: str | Path, what: str) -> tuple[str, dict]:
     if not isinstance(rep, dict) or (missing := sorted(set(I0_TYPES) - set(rep))):
         raise SystemExit(f"round33: the {what} {path} lacks {missing if isinstance(rep, dict) else list(I0_TYPES)}")
     check_types(rep, I0_TYPES, what)
+    if "id" not in rep["host"]:
+        raise SystemExit(f"round33: the {what} {path} has no host id")
     return hashlib.sha256(raw).hexdigest(), rep
 
 
@@ -520,18 +523,28 @@ def stop_pool(pool, stop) -> None:
 def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
     """Every chunk on one pool of `workers` processes; (merged results, worker-seconds, games played now). The first
     chunk that raises (identity, isolation, mask, HalfSwap, validity, execution: any exception) stops the arm (prereg
-    7): no further chunk starts, the workers are killed, OUT/invalid.json records the error, and SystemExit."""
+    7): no further chunk starts, the workers are killed, OUT/invalid.json records the error, and SystemExit. Under the
+    watchdog, a driver whose parent (the watchdog: run the driver as its direct child) has gone stops the pool and exits
+    within ORPHAN_POLL seconds, resumable (no invalid.json), so no game plays unwatched."""
     import multiprocessing as mp
     from concurrent.futures import FIRST_EXCEPTION, ProcessPoolExecutor, wait
 
+    import round33_watchdog as wd
     from rust_shop_panel import merge_chunks
     args = [(job, str(Path(out) / "ckpt"), tag) for job, tag in chunks(doc)]
     ctx = mp.get_context()
     stop = ctx.Event()
+    watched, parent = os.environ.get(wd.ENV) is not None, os.getppid()
     pool = ProcessPoolExecutor(doc["workers"], mp_context=ctx, initializer=pool_init, initargs=(stop,))
     try:
         futures = [pool.submit(play_chunk, a) for a in args]
-        wait(futures, return_when=FIRST_EXCEPTION)
+        while True:
+            done, pending = wait(futures, timeout=ORPHAN_POLL, return_when=FIRST_EXCEPTION)
+            if not pending or any(not f.cancelled() and f.exception() for f in done):
+                break
+            if watched and os.getppid() != parent:        # the watchdog died: no game plays unwatched
+                raise SystemExit(f"round33: the watchdog (pid {parent}) is gone; the run stops here and resumes "
+                                 f"under a new watchdog")
     except BaseException:
         stop_pool(pool, stop)
         raise
