@@ -493,3 +493,133 @@ not apply, because this pass trains and plays nothing.
 - After an attempt that wrote no verdict, append a `gate_retry` row naming the same `gate_head=` and `map_sha256=`,
   then rerun with the same `--verdict` and `--capture`.
 
+
+## r2 fixes (code review r2, Sol)
+
+**Goal.** Make the gate items of `advisor/round32_p2s1_code_review_sol_r2.md` (G1, G2, G3, G4, G5, G6a, G6b, G6c, and
+the CHANGE rulings on calls 7 and 11) hold as families. Review r2 passed the map, checker and adapter; only
+`scripts/round32_replay_gate.py` changed. Written by the r2 fix child (Opus 5.5, poteto-mode), 25 Nov 2026.
+
+**Result** (gate code final at `f5b764cd6`):
+1. `tests/test_round32_p2_stage1_r2.py`: 11 of 11 pass, unedited.
+2. At `5bb776436` (final gate code plus the evidence script), r2 11, r1 17, stage 1 40, vectors 2, alloc 28 and
+   `test_ao_rule.py` 11 gave 109 passed in 4 min 36 s. At `497566bea` (the gate before `f5b764cd6`, which changes only
+   the gate), every `tests/test_round32*.py` plus `test_ao_rule.py` gave 462 passed, 6 skipped and 35 failed. All 35
+   failures are in `test_round32_p2_stage2a.py`, which is red by design; its imports still load. The Phase 1 suites
+   load no gate code.
+3. Sol's probes, rerun unchanged at `5bb776436`: r2 `facts/p2s1_cr_sol2/probe.py` 9 of 9 GREEN, exit 0; r1
+   `facts/p2s1_cr_sol1/probe.py` 13 of 13 GREEN, exit 0.
+
+### Commits
+
+| Commit | Items |
+|---|---|
+| `491c53cb6` | G1-G4 (helper shape, one artifact record per full key, records joined to acceptance, complete pair evidence) |
+| `8ac5ff399` | G5, G6a, G6b, G6c (loaded-code check, source-only CLI imports, content-keyed locked claim, OUT verified first) |
+| `446fa1c0e` | G5: the `__main__` script under its multiprocessing alias `__mp_main__` |
+| `f5b764cd6` | G5: bytecode of implementation files not yet loaded; G6b: the start marker before the attempt is spent (final code) |
+| `5bb776436` | evidence: `facts/phase2/r2_claim_copy.py` (`.out`) |
+
+### Construction per item
+
+**G1. Full helper shape.** `HELPER_KEYS` = type, entity_sid, cards, card_sids. `archived_firing` requires all four on
+every helper, `cards` and `card_sids` None, and keeps its entity rules (a Reroll has none, a sale and a buy are the
+chosen pair). `compare_check1` makes a fixture helper lacking a shape field "unavailable" and compares
+(type, entity, cards, card_sids) with the adapter's (type, entity, None, None), so a selection, an entity on a Reroll
+or a sale or buy without one is a mismatch. `index`, `trace_index` and `step` are not compared.
+
+**G2. One record per full key.** `bound_decision` counts the records under the decision's full key
+[copy, deal, step, order, kind] in the public and in the hidden document before it reads `public_ref`; more than one
+is "ambiguous", for fixed and fresh comparisons alike.
+
+**G3. Records joined to their acceptance key.** In `compute`, before slimming and exclusion, `_foreign(doc, key)`
+requires the document's integer copy and deal, every firing key, and every decision row's copy and deal (where the
+row carries them) to name the accepted game. Otherwise the game goes to `unknown`, the fresh population is
+incomplete, and none of the document's evaluations is selected.
+
+**G4. Complete pair evidence.** `selection_facts` now returns `(game, qualifying, gaps)`. An evaluation's r_pairs rows
+must number its archived `pairs` and carry distinct integer (sell_sid, buy_sid) identities; `_slim` keeps those
+fields. Each evaluation that fails is a gap, so `fresh_set["incomplete"]` is truthy and the verdict cannot pass.
+
+**G5. Only verified code runs.**
+- The CLI: when the gate runs as `__main__`, `_source_only_imports` installs a path hook for `scripts/` before the
+  first `scripts/` import. Its loader's `path_stats` raises, so `SourceLoader.get_code` compiles every `scripts/`
+  module from its source bytes and never reads or writes a `.pyc`, whatever the prefix or invalidation mode. The
+  script itself always runs from its source.
+- Any other process: `_refuse_unless_frozen` (after the blob check) calls `_stale_loaded_code`. For each loaded
+  `scripts/` module it refuses a non-source loader, and refuses when a bytecode file at `__spec__.cached` or the
+  current cache path is one the source loader would accept (CPython's magic, timestamp and hash rules,
+  `check_hash_based_pycs` included) but its code differs from `compile(source)`. The same test covers implementation
+  files not yet loaded (imports inside functions: 27 files at import time), since `compute` could load them later.
+  The gate module is checked like the others, so a stale gate built from this source refuses itself.
+
+**G6a, G6b. Content-keyed claim (coordinator ruling).**
+- Key: sha256 of (gate_head, map_sha256, pinned list digest, `input_snapshot`).
+- Location: `<git common dir>/round32-gate-claims/inputs/<key>/` (for this repository,
+  `~/personal_projects/balatro_rl/.git/round32-gate-claims/`). It is outside every caller-chosen path and shared by all
+  worktrees. A copied or moved log, verdict path or OUT therefore resolves to the same claim, and removing the log's or
+  verdict's folder frees nothing.
+- `input_snapshot(capture)`: `_verified_out` (`accepted_games(OUT, "census")` plus the capture-folder binding), then
+  sha256 of the schema tag and the sorted `[game, acceptance row]` list. The row binds the line, every part or its
+  absence, and the coverage receipt by sha256. Files outside the receipts do not enter it.
+- Exclusive ownership: the run takes a non-blocking `flock` on the claim folder and holds it from the claim decision
+  through `compute` and publication. A thread or process that finds it held is refused, and the lock ends when the
+  attempt returns or raises (`finally`) or its process dies.
+- State under the lock is made only with `mkdir`, so the frozen "only its marker and one rename" test still holds:
+  `attempt-1/<digest of verdict, capture, log paths>`, `attempt-2` and `published`.
+- The retry needs, in order: attempt 1 ended (the lock is free), no `published`, a `gate_retry` row, and the same path
+  digest. The same snapshot is implied by the key.
+- A second index, `outs/<freeze, list, resolved OUT path>/<key>`, records each snapshot claimed at an OUT location. A
+  run over the same OUT whose snapshot differs from an earlier attempt's is refused at any verdict path. This closes
+  "change the OUT in place, rerun at a new verdict path", which the content key alone would admit as a new attempt 1.
+- After `compute`, the run re-takes the snapshot and refuses to publish if it changed.
+
+**G6c. Verify before claiming.** `run` computes `input_snapshot(capture)` after the freeze checks and before
+`_claim`. An OUT that does not verify, or a capture folder its rows do not bind, raises ValueError with no marker and no
+claim. Once the OUT is restored, the same freeze runs as attempt 1. A bound-absent part is admissible.
+
+### New judgment calls (for the reviewer)
+
+1. **Deviation from the binding ruling: path in the key for two cases.**
+   - An OUT that accepted no game has no content, so its snapshot names its capture folder's resolved path.
+   - The `outs` index is keyed by the OUT's path.
+
+   The r2 tests force the first. G6a builds several empty OUTs at one head and needs each to run as attempt 1. Under a
+   pure content key they would share one claim, and the second `published()` would be refused. A production OUT is
+   never empty. With games accepted, the key is content only: `facts/phase2/r2_claim_copy.out` shows a copy made after
+   publication, a copy made before attempt 1, and a moved OUT all refused.
+2. **The registry is persistent, shared, and makes reruns depend on temporary paths.** Test runs leave claim folders
+   beside the future production claim (about 200 per suite run), and nothing should clear them without care. A rerun at
+   the same head that reuses the same temporary paths finds its own claims. Measured: `pytest --basetemp=<fixed> -k G6a`
+   passed, then failed on the second run ("attempt 1 gave refused"). `/tmp` is tmpfs here, so pytest's
+   `pytest-of-<user>/pytest-N` numbering restarts after a reboot. Repeating the bar at the frozen head after a reboot
+   can therefore collide with claims from before it. The production claim cannot collide, because its snapshot is the
+   production OUT's rows.
+3. **Write access.** `run` needs write access to `<git common dir>/round32-gate-claims/`, which lies outside the
+   worktree. A reviewer sandboxed to the worktree gets a `PermissionError`, not a refusal.
+4. **The claim is per repository and per machine.** A clone on the Mac has its own registry, so the gate must run on
+   one named machine.
+5. **macOS `flock` is unverified.** `flock` on a directory works on Linux (measured by the tests). The Mac was
+   unreachable (ssh timed out), so the same check there was not run.
+6. **G5 limits.**
+   - The non-CLI check infers the loaded code from the bytecode on disk, so it cannot see a `.pyc` removed or replaced
+     after import. Only the CLI's source-only loader closes that.
+   - A valid stale `.pyc` beside a closure file the CLI never imports also refuses the run. This is conservative.
+   - Modules outside `scripts/` (jackdaw, the standard library) are not checked; the review does not raise them.
+7. **G4 keeps qualifying members under a gap.** A missing or contradicting pair count makes the population incomplete.
+   An evaluation whose present rows already show a Fortune Teller or Satellite buy is still selected, because rows only
+   add private buys. The r1 probe's minimal document (no `pairs`, no ids) must still yield its member. Under a gap the
+   verdict cannot pass anyway.
+8. **G1 mismatch or unavailable.** A fixture helper with a selection or a wrong entity is a Check 1 mismatch (a
+   failure). A missing shape field is "unavailable". In Check 2, any malformed archived helper is "unavailable",
+   because `archived_firing` validates the archive record before any comparison.
+9. **Marker before claim.** The start marker is written before `attempt-1` or `attempt-2` is made. A verdict folder
+   that cannot take the marker then spends nothing. A crash between the two leaves a marker without a claim, and that
+   verdict path refuses later runs (the frozen marker rule).
+10. **Snapshot recheck after `compute`.** A run whose OUT changed during `compute` spends its attempt and publishes
+    nothing. Its retry is then refused, because the OUT's snapshot differs from the claimed one (`outs` index), until
+    the OUT is restored.
+
+**How to run the gate (replaces the r1 notes on the claim).** The claim no longer lives beside the campaign log. The
+log may move. After an attempt with no verdict, add a `gate_retry` row and rerun with the same `--verdict`,
+`--capture` and `--campaign-log` paths, over an unchanged OUT, on the same machine and repository.
