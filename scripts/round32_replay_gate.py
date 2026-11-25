@@ -1034,8 +1034,9 @@ CLAIMS = "round32-gate-claims"
 
 
 def _snapshot(capture) -> tuple[dict, str]:
-    """(accepted games, input snapshot digest) of a verified OUT (code review r2 G6b, r3 G6a and G6c), or ValueError.
-    `capture` must be an existing directory, and the capture folder the acceptance rows bind (`_verified_out`). The
+    """(accepted games, input snapshot digest) of a verified OUT (code review r2 G6b, r3 G6a and G6c). `capture` must be
+    an existing directory (GateRefused otherwise) and the capture folder the acceptance rows bind (`_verified_out`,
+    ValueError otherwise). The
     digest is of the canonical verified inputs only: per accepted game, its key, its line's basename and sha256 (the
     line binds every capture part's path, sha256 and size), the parts it binds absent, and its coverage receipt's
     basename and sha256: exactly what `round32_check.accepted_games` reads. A path prefix the reader ignores, the
@@ -1043,7 +1044,7 @@ def _snapshot(capture) -> tuple[dict, str]:
     name it, so its digest names its capture folder's resolved path."""
     capture = Path(capture)
     if not capture.is_dir():
-        raise ValueError(f"{capture} is not an existing capture directory")
+        raise GateRefused(f"{capture} is not an existing capture directory: nothing to gate, nothing spent")
     games = _verified_out(capture)
     canon = []
     for k in sorted(games):
@@ -1059,7 +1060,8 @@ def _snapshot(capture) -> tuple[dict, str]:
 
 
 def input_snapshot(capture) -> str:
-    """The digest of the OUT's verified acceptance input (`_snapshot`); ValueError for an OUT that does not verify."""
+    """The digest of the OUT's verified acceptance input (`_snapshot`); GateRefused or ValueError for an OUT that does not
+    verify."""
     return _snapshot(capture)[1]
 
 
