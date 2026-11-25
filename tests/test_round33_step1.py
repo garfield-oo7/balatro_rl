@@ -420,7 +420,7 @@ def test_exit_predicates():
                dict(preflight_fail=1, scored=2), dict(degenerate=3, scored=0)]:
         assert not r33.fully_scored_negative(r33_row(**kw)), kw
     hide = [r33_row("current_fail", current_fail=1, eligible=3, scored=0), r33_row(preflight_fail=1, scored=2),
-            r33_row(scorer_fail=1, scored=2), r33_row(degenerate=3, scored=0), r33_row(scored=2)]
+            r33_row(scorer_fail=1, scored=2), r33_row(scored=2)]
     assert all(r33.could_hide_positive(r) for r in hide)
     for outcome in ("free_slot", "no_offer", "hidden", "stone"):
         r = r33_row(outcome, current_attempt=0, eligible=0, scored=0, pairs_legal=0)
@@ -453,7 +453,7 @@ def test_classify():
                       r33_row("swap", visit=20, ante=7, r_guard=0, **nonqual())])
     assert (c.status, c.first_pass_qualifying) == ("none", False)
     c = r33.classify([r33_row(visit=9), r33_row(visit=10, degenerate=3, scored=0, fully_scored_negative=0)])
-    assert c.status == "unresolved"
+    assert c.status == "none"                       # degenerate: hides no pass, blocks the negative
     assert r33.classify([]).status == "none"
     with pytest.raises(ValueError):
         r33.classify([r33_row("swap", post_base_ok=0)])
@@ -476,6 +476,30 @@ def test_q2_any_unscored_qualifying_exit_blocks_the_negative():
     key = next(k for k, c in classes.items() if k[0] == AGENT and split[k[1]] == "probe" and c.status == "none")
     classes[key] = r33.classify([dict(REFUSED[1], visit=9), r33_row(visit=10)])
     assert ("N[s1,probe]", 14, 15, "stop") in r33.gates_12(classes)["gate1_negatives"]
+
+
+#: the row replacement_rule.evaluate writes for one eligible pair on a finite all-zero current board (mean <= 0):
+#: the pair is `degenerate`, never `scorer_fail` (tests/test_shop21.py, "finite mean(old) <= 0")
+DEGENERATE = r33_row(eligible=1, scored=0, degenerate=1, fully_scored_negative=0)
+
+
+def test_degenerate_exit_hides_no_pass_but_blocks_the_negative():
+    """Sol r1 probe DEGENERATE_RULE: a finite nonpositive current mean means no pair at that exit can pass R's
+    relative-margin test, so the exit is not U (with P = 263 and no other U, gate 2 is a definite stop). It is not
+    fully scored, so it still keeps the copy-deal out of N. The same holds for a pre-flight or scorer failure at that
+    exit: had it scored, it would have been degenerate too."""
+    mixed = r33_row(eligible=3, scored=0, degenerate=1, preflight_fail=1, scorer_fail=1, fully_scored_negative=0)
+    for exit_ in (DEGENERATE, mixed):
+        assert not r33.could_hide_positive(exit_)
+        assert r33.classify([exit_]).status == "none"
+        assert r33.classify([r33_row(visit=9), dict(exit_, visit=10)]).status == "none"
+    assert r33.classify([DEGENERATE, r33_row("current_fail", visit=11, current_fail=1, scored=0, degenerate=0,
+                                             fully_scored_negative=0)]).status == "unresolved"
+    classes = fake_classes({("s1", "fit"): {"positive": 88}, ("s2", "fit"): {"positive": 88},
+                            ("s3", "fit"): {"positive": 87}})
+    key = next(k for k, c in classes.items() if c.status == "none")
+    classes[key] = r33.classify([DEGENERATE])
+    assert r33.gates_12(classes)["gate2"] == ("P", 263, 0, 264, "stop")
 
 
 def test_floor_table():
