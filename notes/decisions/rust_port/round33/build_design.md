@@ -152,3 +152,32 @@ The row also gets `r33_calls`, `r33_swaps` and `r33_seconds`.
 
 Review per prereg section 12: a fresh Sol full review (at most 3 rounds) of admission, I0-I4, shadow isolation and the
 mask assertion, the step reconciliation and the gate arithmetic; one round for input validation.
+
+## Changes after Sol build review r1 (26 Nov 2026, about 06:00 SGT)
+
+`advisor/round33_build_review_sol_r1.md` (FIX, 8 blocking). Each fix landed as a red test, then the fix (branches
+`r33-pure-fix1`, `r33-driver-fix1`), merged at `dbec3092d`. Where this section and the text above differ, this section
+wins.
+- **U** (gate 1-2, prereg Q1): a copy-deal with no positive where a qualifying exit has `current_fail`, or an eligible
+  pair's `preflight_fail` or `scorer_fail`, at an exit whose current mean is not degenerate. A `degenerate` exit (finite
+  current mean <= 0, so R's relative margin can never pass) does not enter U. The unit 6 text above is superseded.
+- **Confirmed negative** (prereg Q2): a copy-deal counts only when every qualifying exit is fully scored. Any R refusal
+  before scoring, any failure and any degenerate exit at a qualifying exit disqualify it.
+- **Gate 3 and the conflict line** decide on the exact rational effect; floats only for the SE and interval.
+- **Identity checks** need their exact frozen roster and write a verdict file `<OUT>.<check>.json` bound to the
+  results bytes. **Gates** need certified outputs (`round33_run.py certify`) and passing verdicts (a: I1 and I3; b1: I2
+  and I3); anything else is unresolved. `--diagnostic` is never a verdict.
+- **Prefix cut** is checked against the firing: the event at `events_before` is the firing's first action, its visit is
+  1 + the NextRound events before it, and `blinds_done` equals that visit with blinds 1..visit beaten.
+- **Launch binding:** an evidence manifest pins the I0 report's sha256 (and the Mac report's on Linux); admission checks
+  git head, code pins, host, runtime engine and deps, and W equal to the report's; caps are derived from the frozen
+  values and I0's price and bytes, never typed in. (a) on Linux now needs a Mac I0 report too (stricter than prereg 7's
+  pinned-reference route).
+- **Fatal error in a chunk** stops all game work for the arm at once and writes `invalid.json`.
+- **Watchdog:** active time is the sum of `time.monotonic()` steps (system sleep excluded by the clock), no gap rule;
+  a pause counts as paused only through `round33_watchdog.py pause|resume OUT`; a crashed segment adds one tick;
+  `OUT.exit` is the watchdog's code (3 capped). Launch as `nohup caffeinate <watchdog> -- <driver>`.
+- **I0 runner** (`round33_i0.py`, branch `r33-i0`): priced pass through the driver (kind I0) on the 24 base games, a
+  separate trace pass for (ii)-(iv), coverage extension 12 games at a time up to 60 per arm. Exit 0: all arms may
+  launch; 2: (a) may launch but b1 or b2 not; 1: none. A failure in AO1C, SHAO1C or RAO1C checks blocks every arm; a
+  failure in RR78AO1C or a coverage miss blocks that arm only.
