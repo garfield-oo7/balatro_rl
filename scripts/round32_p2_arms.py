@@ -119,6 +119,8 @@ def _ut(game, area: str, e: int) -> rules.Tuple_:
     tuples = rules.legal_tuples(row, area, e)
     if tuples is None:
         return rules.Tuple_("unknown")
+    if tuples == [()]:                                 # an untargeted card: its one use, if the engine accepts it
+        return rules.Tuple_("untargeted" if game.check(_use(area, e, ())) is None else "unavailable")
     legal = [t for t in tuples if game.check(_use(area, e, t)) is None]
     return _resolve_among(legal, d["areas"][area][e]["center"], row, area, e, rules.context(_state(d)))
 
