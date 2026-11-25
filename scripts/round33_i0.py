@@ -38,7 +38,10 @@ One command on the run host:
    `optimize`; per arm `roster_sha256`, `priced_games`, `finish_seconds`, `coverage_pass`, `checks`, `error`). Each
    run arm's `pass` is its launch decision (prereg "What a failure does"): an identity-check failure in AO1C
    (shared), SHAO1C or RAO1C blocks every run; one in RR78AO1C, or a coverage miss after 60 games, blocks that arm
-   only. A tracked file changed at the start or end of the batch blocks every run. Top-level `pass`: nothing blocks
+   only. An exception in RR78AO1C's own work (its trace pass and extension, its priced pass, its checks) becomes its
+   `error` and blocks (b2) only; one anywhere else, AO1C's games for RR78AO1C's extension included, stops the batch
+   with no report (OUT/i0_failed.json). The engine and dependency agreement covers every line played, RR78AO1C's
+   too, and stops the batch. A tracked file changed at the start or end of the batch blocks every run. Top-level `pass`: nothing blocks
    every run. Exit 0: (a), (b1) and (b2) all launch; 2: (a) launches and (b1) or (b2) does not, each of (b1) and (b2)
    launching by its own arm's `pass` (a (b2)-only failure exits 2 with RAO1C passing, so (a) and (b1) launch);
    1: nothing launches. Python run with -O is refused.
@@ -67,6 +70,7 @@ import round33_step1 as s1  # noqa: E402
 TOOL, DEV_TOOL = "round33 i0", "round33 i0 dev"
 ARMS = ("AO1C", "SHAO1C", "RAO1C", "RR78AO1C")
 RULE_KIND = {"RAO1C": "R", "RR78AO1C": "RR"}
+B2_ARM = "RR78AO1C"                   # its own exception fails (b2) only; any other arm's stops the batch
 COVERAGE_MIN = 2
 DEV_BLOCKS = (range(974000, 975000), range(989000, 989100))
 TRACE_CHUNK = 4                       # trace-pass games per job, so a small pool stays busy
@@ -626,50 +630,75 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
     arch: dict[Key, dict] = {}
     for a, deals in lists_of(rows).items():
         arch.update({(a, d): json.loads(x) for d, x in s1.index_copy(a, archive, deals).items()})
+    errors: dict[str, str | None] = dict.fromkeys(ARMS)
+
+    def own(arm: str, fn: Callable, *a):
+        """`arm`'s own work. In RR78AO1C an exception (SystemExit too) becomes the arm's `error`, fails (b2) only and
+        skips the arm's later work (prereg "What a failure does"); anywhere else it stops the batch."""
+        if arm != B2_ARM:
+            return fn(*a)
+        if errors[arm] is None:
+            try:
+                return fn(*a)
+            except (Exception, SystemExit) as e:          # noqa: BLE001
+                errors[arm] = f"{type(e).__name__}: {e}"
+                print(f"round33 i0 {arm}: {errors[arm]}; (b2) fails, the other arms go on", flush=True)
+        return None
+
+    def price_arm(arm: str) -> tuple[dict, dict[Key, dict]]:
+        lists = lists_of(rows[:n[arm]])
+        cg = chunk_games or auto_chunk_games(lists, workers)
+        print(f"round33 i0 priced {arm}: {n[arm]} games at W={workers}, chunk {cg}", flush=True)
+        return priced_pass(out / arm, arm, lists, workers, cg, time_cap, disk_cap), load_lines(out / arm / "ckpt")
+
+    def arm_checks(arm: str) -> tuple[dict, dict]:
+        """(checks, coverage) of a played and priced arm."""
+        ks = keys[:n[arm]]
+        if arm == "AO1C":
+            c = {"i": check_i([("priced", priced[arm]), ("trace", b.lines[arm])], arch)}
+        elif arm == "SHAO1C":
+            c = {"ii": check_ii(ks, b.traces[arm], b.traces["AO1C"], b.lines[arm])}
+        else:
+            c = {"iii": check_iii(arm, ks, b.traces[arm], b.traces["AO1C"], b.lines[arm]),
+                 "iv": check_iv(arm, ks, b.traces[arm], b.lines[arm], sale_reaches_buy),
+                 "info_unscripted_equals_c2o": info_unscripted(arm, ks, b.lines[arm], arch)}
+        c["passes_agree"] = passes_agree(arm, ks, priced[arm], b.lines[arm])
+        cov = coverage(arm, ks, b.lines[arm]) if arm in RULE_KIND else {}
+        return c, {**cov, "pass": cov["count"] >= COVERAGE_MIN} if cov else {}
+
     b = Batch(out, trace_workers)
-    n = {"SHAO1C": nb}
+    n: dict[str, int | None] = {"SHAO1C": nb}
     b.play("SHAO1C", keys[:nb])
     for arm in RULE_KIND:
-        n[arm] = b.extend(arm, keys, nb, ext_step)
-    n["AO1C"] = max(n["RAO1C"], n["RR78AO1C"])
+        n[arm] = own(arm, b.extend, arm, keys, nb, ext_step)
+    n["AO1C"] = max(n["RAO1C"], n["RR78AO1C"] or 0)      # AO1C's games for (iii), whatever RR78AO1C's fate: shared
     b.play("AO1C", keys[:n["AO1C"]])
-    price: dict[str, dict] = {}
+    price: dict[str, dict | None] = dict.fromkeys(ARMS)
     priced: dict[str, dict[Key, dict]] = {}
     with DevAdmission() if dev else contextlib.nullcontext():
         for arm in ARMS:
-            lists = lists_of(rows[:n[arm]])
-            cg = chunk_games or auto_chunk_games(lists, workers)
-            print(f"round33 i0 priced {arm}: {n[arm]} games at W={workers}, chunk {cg}", flush=True)
-            price[arm] = priced_pass(out / arm, arm, lists, workers, cg, time_cap, disk_cap)
-            priced[arm] = load_lines(out / arm / "ckpt")
-    ks = {arm: keys[:n[arm]] for arm in ARMS}
+            price[arm], priced[arm] = own(arm, price_arm, arm) or (None, {})
     engine, deps = same_identity([g for m in (*priced.values(), *b.lines.values()) for g in m.values()])
-    checks = {"AO1C": {"i": check_i([("priced", priced["AO1C"]), ("trace", b.lines["AO1C"])], arch)},
-              "SHAO1C": {"ii": check_ii(ks["SHAO1C"], b.traces["SHAO1C"], b.traces["AO1C"], b.lines["SHAO1C"])}}
-    for arm in RULE_KIND:
-        checks[arm] = {"iii": check_iii(arm, ks[arm], b.traces[arm], b.traces["AO1C"], b.lines[arm]),
-                       "iv": check_iv(arm, ks[arm], b.traces[arm], b.lines[arm], sale_reaches_buy),
-                       "info_unscripted_equals_c2o": info_unscripted(arm, ks[arm], b.lines[arm], arch)}
+    checks, cov = {}, {}
     for arm in ARMS:
-        checks[arm]["passes_agree"] = passes_agree(arm, ks[arm], priced[arm], b.lines[arm])
-    cov = {arm: coverage(arm, ks[arm], b.lines[arm]) for arm in RULE_KIND}
-    for c in cov.values():
-        c["pass"] = c["count"] >= COVERAGE_MIN
-    ident = {arm: all(c["pass"] for c in checks[arm].values() if c.get("gating", True)) for arm in ARMS}
+        checks[arm], cov[arm] = own(arm, arm_checks, arm) or ({}, {})
+    ident = {arm: errors[arm] is None and all(c["pass"] for c in checks[arm].values() if c.get("gating", True))
+             for arm in ARMS}
     clean = clean and tree_clean()
-    go = launches(ident, {arm: cov[arm]["pass"] for arm in RULE_KIND})
+    go = launches(ident, {arm: cov[arm].get("pass") is True for arm in RULE_KIND})
     if not clean:                                        # the batch did not measure the commit: nothing launches
         go = dict.fromkeys(go, False)
     arms = {}
     for arm in ARMS:                                     # an arm's pass is its launch decision (AO1C: its own check)
-        p = price[arm]
-        arms[arm] = {"pass": (ident["AO1C"] and clean) if arm == "AO1C" else go[RUN_OF[arm]], "error": None,
-                     "checks": checks[arm], "games": n[arm], "priced_games": p["games"],
-                     "roster_sha256": hashlib.sha256(s1.i0_text(rows[:n[arm]]).encode()).hexdigest(),
-                     "price_worker_s": p["worker_s_per_game"], "bytes_per_game": p["bytes_per_game"],
-                     "finish_seconds": p["finish_seconds"], "coverage": cov.get(arm, {}),
-                     "coverage_pass": cov[arm]["pass"] if arm in cov else True, "results_sha256": p["results_sha256"],
-                     "price": p}
+        p = price[arm] or {}
+        arms[arm] = {"pass": (ident["AO1C"] and clean) if arm == "AO1C" else go[RUN_OF[arm]], "error": errors[arm],
+                     "checks": checks[arm], "games": n[arm], "priced_games": p.get("games"),
+                     "roster_sha256": None if n[arm] is None else
+                     hashlib.sha256(s1.i0_text(rows[:n[arm]]).encode()).hexdigest(),
+                     "price_worker_s": p.get("worker_s_per_game"), "bytes_per_game": p.get("bytes_per_game"),
+                     "finish_seconds": p.get("finish_seconds"), "coverage": cov[arm],
+                     "coverage_pass": cov[arm].get("pass") is True if arm in RULE_KIND else True,
+                     "results_sha256": p.get("results_sha256"), "price": price[arm]}
     report = {"tool": DEV_TOOL if dev else TOOL, "git_head": r33.git_head(), "code_pins": r33.code_pins(),
               "host": {"id": r33.host_id(), "name": __import__("platform").node()}, "machine": machine.summary(),
               "workers": workers, "engine": engine, "deps": deps, "tree_clean": clean, "optimize": sys.flags.optimize,
