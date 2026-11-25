@@ -1,5 +1,5 @@
 """Round 32 Phase 2 replay gate: Check 1 and Check 2 over `lists/rr78_replay20.tsv` (plan 6.2 as amended by A3 v3
-item 3 and A5 v3 option (ii); build stage 1 brief deliverable 5; code review r1 G1-G6 and r2 G1-G6c).
+item 3 and A5 v3 option (ii); build stage 1 brief deliverable 5; code review r1 G1-G6, r2 G1-G6c and r3).
 
     python scripts/round32_replay_gate.py --verdict OUT.json --capture OUT/capture --campaign-log LOG.tsv \
         [--replay-list notes/decisions/rust_port/round32/lists/rr78_replay20.tsv]
@@ -9,16 +9,19 @@ item 3 and A5 v3 option (ii); build stage 1 brief deliverable 5; code review r1 
 - the last campaign-log row of phase "freeze" carrying `gate_head=<40 hex>` and `map_sha256=<64 hex>` names the
   repository HEAD, and every file the gate loads from `scripts/` (`implementation_files`), the map and the list are the
   bytes of that commit (`git ls-tree HEAD`), and the map hashes to map_sha256;
-- every loaded `scripts/` module runs the code of its verified source (`_stale_loaded_code`, r2 G5): no bytecode file
-  the source loader would accept, under any cache prefix or invalidation mode, holds other code. The CLI goes
-  further: before it imports any `scripts/` module it installs a loader that compiles each from its source bytes and
-  never reads or writes a `.pyc` (`_source_only_imports`);
-- the OUT verifies (`input_snapshot`: `accepted_games` and the capture folder its rows bind, r2 G6c), before any
-  claim is spent;
+- every loaded `scripts/` module runs the code of its verified source (`_unverified_code`, r2 and r3 G5). Importing
+  the gate (the CLI or any other process) first records the provenance of every `scripts/` module already loaded, the
+  gate included (`_provenance`: refused if a bytecode file the source loader would accept, under any cache prefix or
+  invalidation mode, holds other code), then installs a loader that compiles every later `scripts/` import from its
+  source bytes and never reads or writes a `.pyc` (`_source_only_imports`). A module loaded later by anything else is
+  refused. Bytecode changed, moved or removed after the import changes nothing;
+- `capture` is an existing directory and the OUT verifies (`input_snapshot`: `accepted_games` and the capture folder
+  its rows bind, r2 and r3 G6c), before any claim is spent;
 - the verdict does not exist, and the claim is free (`_claim`).
 
 **One binding execution per freeze and input** (r2 G6a, G6b). The claim is keyed on content, not on paths: the frozen
-(gate_head, map_sha256), the pinned list digest and the OUT's verified input snapshot. It lives in the repository's
+(gate_head, map_sha256), the pinned list digest and the OUT's verified input snapshot, which hashes only the canonical
+verified inputs (r3 G6a: line basename and sha256, bound absences, coverage basename and sha256). It lives in the repository's
 git common directory, `round32-gate-claims/inputs/<key>/`, so a copied or moved campaign log, verdict path or OUT
 resolves to the same claim, and removing the log's or the verdict's folder frees nothing. A second index,
 `round32-gate-claims/outs/<freeze and OUT path>/`, names each input snapshot this freeze has claimed at one OUT
@@ -27,10 +30,12 @@ lock (`flock`) on both folders and holds it through computation and publication,
 gets past the claim while an attempt runs; the lock ends when the attempt returns, raises or its process dies. Under
 the lock, state is made with `mkdir`: `attempt-1` (with a folder named by the digest of its verdict, capture and
 campaign-log paths), `attempt-2` (the one pre-declared retry) and `published`. The winning run writes its start marker
-`<verdict>.started` (`.retry.started` for the retry) holding its inputs, computes everything in memory, prints no
-per-evaluation result, refuses to publish if the input snapshot changed during the run, and publishes the verdict
-once: a temporary file in the verdict's folder renamed onto the verdict, refused if a verdict appeared meanwhile. The
-first verdict, complete or incomplete, binds. The retry runs only after attempt 1 ended without a verdict, with a
+`<verdict>.started` (`.retry.started` for the retry) holding its inputs, computes everything in memory over the games
+it verified and claimed (r3 G6b: `compute` reads the claimed acceptance rows, and every part read must hash to them),
+prints no per-evaluation result, refuses to publish if the input snapshot changed during the run, and publishes the
+verdict once: `publishing`, then a temporary file in the verdict's folder renamed onto the verdict (refused if a
+verdict appeared meanwhile), then `published`. The first verdict, complete or incomplete, binds, also when the
+process stopped after the rename and before `published`: the retry finds `publishing` with no temporary file. The retry runs only after attempt 1 ended without a verdict, with a
 campaign-log row of phase "gate_retry" naming the same gate_head and map_sha256, over the same input snapshot and
 the same verdict, capture and campaign-log paths. A refused run spends neither the attempt nor the retry. The claim
 is per machine (per repository): a run on another machine's clone has its own registry.
@@ -48,9 +53,9 @@ fresh population is unknown.
   stop compare with the fixture. A fixture or archived firing whose stop and reroll count are not its replay-list
   row's (`firing_stop`, `rerolls`) makes that firing's comparisons unavailable (`_listed`).
 - **Check 2** (per evaluation k, 49 in all; `_check2`): the evaluation's decision row is bound to its firing, visit,
-  count, point (the kind (a) exit at k = 0, the kind (b) post-reroll point at k >= 1), artifact keys (each full key one
-  record per artifact document, r2 G2) and public digest (`bound_decision`, G2). Its public part is rebuilt by the frozen map with draw `round32-p2-A:0`, after the
-  scorability checker passes it with the archived RR78 visit facts; then `check2_fire` runs with the original deal and
+  count, point (the kind (a) exit at k = 0, the kind (b) post-reroll point at k >= 1; one row at that full point, r3
+  G2), artifact keys (each full key one record per artifact document, r2 G2) and public digest (`bound_decision`,
+  G2). Its public part is rebuilt by the frozen map with draw `round32-p2-A:0`, after the scorability checker passes it with the archived RR78 visit facts; then `check2_fire` runs with the original deal and
   visit at count k and never sees the archived decision. Outcome, the full eligible set, the chosen pair, both trade
   legs and the next decision compare with the archive through the canonical rebinding (`compare_evaluation`), which
   first validates the archived firing as one consistent record (`archived_firing`, G1).
@@ -60,7 +65,9 @@ fresh population is unknown.
 - **A5's fresh validation set** (`fresh_set`), evaluated like Check 2, must also match. A missing or ambiguous
   selection fact, an evaluation whose r_pairs rows are not its archived `pairs` count with distinct pair identities
   (r2 G4), or an accepted game whose records part is absent, unreadable or another game's, leaves the population
-  unknown: `fresh_set["incomplete"]`, and the verdict does not pass (G4).
+  unknown: `fresh_set["incomplete"]`, and the verdict does not pass (G4). So do an incomplete firing inventory, a buy key that is
+  not a nonempty string, an in-scope evaluation without a private buy whose eligible set is short (R's current_fail
+  included), and a verified coverage receipt failing `firings` or `values` (r3 G4).
 
 Statuses: a comparison is "equal", "mismatch" (a failure), or "unavailable", "unscorable" or "ambiguous" (incomplete).
 An unexpected exception inside one comparison is recorded as "unavailable" with its type: incomplete, never a pass.
@@ -69,6 +76,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextvars
 import csv
 import functools
 import gzip
@@ -82,11 +90,82 @@ import sys
 from pathlib import Path
 
 
+def _pyc_code(cfile: Path, source: Path, src: bytes):
+    """The code object the standard source loader would take from `cfile` for `source` (CPython's validation: magic,
+    then a timestamp pyc's source mtime and size, or a hash pyc's source hash unless unchecked), or None when it would
+    compile the source instead."""
+    import _imp
+    import marshal
+    from importlib.util import MAGIC_NUMBER, source_hash
+    try:
+        data = cfile.read_bytes()
+    except OSError:
+        return None
+    if len(data) < 16 or data[:4] != MAGIC_NUMBER:
+        return None
+    flags = int.from_bytes(data[4:8], "little")
+    if flags & 1:
+        mode = _imp.check_hash_based_pycs
+        if mode != "never" and (flags & 2 or mode == "always") and data[8:16] != source_hash(src):
+            return None
+    else:
+        st = source.stat()
+        if int.from_bytes(data[8:12], "little") != int(st.st_mtime) & 0xFFFFFFFF or \
+                int.from_bytes(data[12:16], "little") != st.st_size & 0xFFFFFFFF:
+            return None
+    try:
+        return marshal.loads(data[16:])
+    except (EOFError, ValueError, TypeError):
+        return _UNREADABLE                          # bytecode the loader cannot read is never the source's code
+
+
+_UNREADABLE = object()
+
+
+@functools.lru_cache(maxsize=256)
+def _source_code(src: bytes, path: str):
+    return compile(src, path, "exec", dont_inherit=True)
+
+
+def _provenance(scripts: Path) -> dict[str, str | None]:
+    """At the gate's import (code review r3 G5): for every `scripts/` module already loaded, the gate itself included,
+    None when its code is its source's as far as the files on disk at this moment show, else why not: loaded from a
+    non-source file or by another loader, or a bytecode file at its cache path (any prefix, any invalidation mode)
+    that the source loader would accept holds other code. A module whose bytecode is gone by then shows nothing."""
+    from importlib.machinery import SourceFileLoader
+    from importlib.util import cache_from_source
+    out: dict[str, str | None] = {}
+    for name, m in list(sys.modules.items()):
+        f = getattr(m, "__file__", None)
+        if not f or Path(f).resolve().parent != scripts:
+            continue
+        p, spec = Path(f).resolve(), getattr(m, "__spec__", None)
+        loader, why = getattr(spec, "loader", None), None
+        if p.suffix != ".py":
+            why = f"loaded from {p.name}"
+        elif spec is None:
+            why = None if m is sys.modules.get("__main__") else "no import spec"
+        elif getattr(loader, "round32_source_only", False):
+            why = None
+        elif type(loader) is not SourceFileLoader:
+            why = f"loader {type(loader).__name__}"
+        else:
+            src = p.read_bytes()
+            for c in dict.fromkeys(x for x in (spec.cached, cache_from_source(str(p))) if x):
+                code = _pyc_code(Path(c), p, src)
+                if code is not None and code != _source_code(src, str(p)):
+                    why = f"bytecode {c} is not its source's"
+        out[name] = why
+    return out
+
+
 def _source_only_imports(scripts: Path) -> None:
-    """The CLI's import path (code review r2 G5): every `scripts/` module this process imports from now on is compiled
-    from its source bytes, never read from a `.pyc` (whatever its invalidation mode or cache prefix), and none is
-    written. Installed before the gate imports any `scripts/` module; `run` still verifies what was loaded."""
+    """Every `scripts/` module this process imports from now on is compiled from its source bytes, never read from a
+    `.pyc` (whatever its invalidation mode or cache prefix), and none is written (code review r2 and r3 G5). Installed
+    when the gate is imported, before it imports any other `scripts/` module."""
     from importlib.machinery import SOURCE_SUFFIXES, FileFinder, SourceFileLoader
+    if any(getattr(h, "round32_scripts", None) == scripts for h in sys.path_hooks):
+        return
 
     class SourceOnlyLoader(SourceFileLoader):
         round32_source_only = True
@@ -99,14 +178,16 @@ def _source_only_imports(scripts: Path) -> None:
             raise ImportError("not the scripts folder")
         return FileFinder(path, (SourceOnlyLoader, SOURCE_SUFFIXES))
 
+    hook.round32_scripts = scripts
     sys.path_hooks.insert(0, hook)
     sys.path_importer_cache.clear()
 
 
-if __name__ == "__main__":
-    _source_only_imports(Path(__file__).resolve().parent)
+_SCRIPTS = Path(__file__).resolve().parent
+_PROVENANCE = _provenance(_SCRIPTS)                 # before any other scripts/ import (r3 G5)
+_source_only_imports(_SCRIPTS)
 
-import replacement_rule as rr  # noqa: E402 (after the CLI's import path, G5)
+import replacement_rule as rr  # noqa: E402 (after the source-only import path, G5)
 import round32_capture as rc
 import round32_check as acceptance
 import round32_p2_check as checker
@@ -704,10 +785,18 @@ def _load(games: dict, key: tuple, errors: list) -> dict:
     return out
 
 
+_PINNED: contextvars.ContextVar = contextvars.ContextVar("round32_gate_pinned", default=None)
+
+
 def _verified_out(capture: Path) -> dict:
     """The accepted games of `capture`'s OUT (`round32_check.accepted_games(OUT, "census")`, each re-verified against
-    its acceptance row), refused (ValueError) unless `capture` is the capture folder those rows bind."""
+    its acceptance row), refused (ValueError) unless `capture` is the capture folder those rows bind. Inside `run`'s
+    computation it is the games `run` verified and claimed, whatever the ledger says meanwhile; every part is still
+    read from disk and must hash to the sha256 the claimed row binds (`_accepted_part`)."""
     capture = Path(capture)
+    pinned = _PINNED.get()
+    if pinned is not None and pinned[0] == capture.resolve():
+        return pinned[1]                              # the snapshot `run` verified and claimed (r3 G6b)
     games = acceptance.accepted_games(capture.parent, "census")
     if any(Path(g["capture_dir"]).resolve() != capture.resolve() for g in games.values()):
         raise ValueError(f"{capture} is not the capture folder of its OUT's acceptance rows")
@@ -874,85 +963,20 @@ def _blob(raw: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
 
 
-def _pyc_code(cfile: Path, source: Path, src: bytes):
-    """The code object the standard source loader would take from `cfile` for `source` (CPython's validation: magic,
-    then a timestamp pyc's source mtime and size, or a hash pyc's source hash unless unchecked), or None when it would
-    compile the source instead."""
-    import _imp
-    import marshal
-    from importlib.util import MAGIC_NUMBER, source_hash
-    try:
-        data = cfile.read_bytes()
-    except OSError:
-        return None
-    if len(data) < 16 or data[:4] != MAGIC_NUMBER:
-        return None
-    flags = int.from_bytes(data[4:8], "little")
-    if flags & 1:
-        mode = _imp.check_hash_based_pycs
-        if mode != "never" and (flags & 2 or mode == "always") and data[8:16] != source_hash(src):
-            return None
-    else:
-        st = source.stat()
-        if int.from_bytes(data[8:12], "little") != int(st.st_mtime) & 0xFFFFFFFF or \
-                int.from_bytes(data[12:16], "little") != st.st_size & 0xFFFFFFFF:
-            return None
-    try:
-        return marshal.loads(data[16:])
-    except (EOFError, ValueError, TypeError):
-        return _UNREADABLE                          # bytecode the loader cannot read is never the source's code
-
-
-_UNREADABLE = object()
-
-
-@functools.lru_cache(maxsize=256)
-def _source_code(src: bytes, path: str):
-    return compile(src, path, "exec", dont_inherit=True)
-
-
-def _stale_loaded_code() -> list[str]:
-    """Every `scripts/` module whose code may not be its source's (code review r2 G5). A loaded module: loaded by a
-    loader other than the source loader, or with a bytecode file the source loader would accept (any cache prefix, any
-    invalidation mode) whose code is not the compile of its source bytes; a script run as `__main__` and a module the
-    CLI's source-only loader compiled run their source. An implementation file not loaded yet (an import inside a
-    function): a bytecode file at its cache path that the source loader would accept with other code, since a later
-    import could load it. The check reads the bytecode on disk: it cannot see a file removed after its import."""
-    from importlib.machinery import SourceFileLoader
-    from importlib.util import cache_from_source
-    scripts, bad, seen = (SOURCE / "scripts").resolve(), [], set()
-
-    def stale(p: Path, cached) -> list[str]:
-        src = p.read_bytes()
-        out = []
-        for c in dict.fromkeys(x for x in (*cached, cache_from_source(str(p))) if x):
-            code = _pyc_code(Path(c), p, src)
-            if code is not None and code != _source_code(src, str(p)):
-                out.append(str(c))
-        return out
-
+def _unverified_code() -> list[str]:
+    """Every loaded `scripts/` module whose code the gate cannot trace to its source (code review r3 G5): one whose
+    provenance at the gate's import was not its source (`_PROVENANCE`), or one loaded later by anything but the
+    source-only loader. Bytecode changed, moved or removed after the import changes nothing."""
+    bad = [f"{name} ({why})" for name, why in _PROVENANCE.items() if why]
     for name, m in list(sys.modules.items()):
         f = getattr(m, "__file__", None)
-        if not f or Path(f).resolve().parent != scripts:
+        if name in _PROVENANCE or not f or Path(f).resolve().parent != _SCRIPTS:
             continue
-        p, spec = Path(f).resolve(), getattr(m, "__spec__", None)
-        loader = getattr(spec, "loader", None)
-        seen.add(p)
-        if p.suffix != ".py":
-            bad.append(f"{name} (loaded from {p.name})")
-        elif spec is None:
-            if m is not sys.modules.get("__main__"):   # the script itself (multiprocessing aliases it __mp_main__)
-                bad.append(f"{name} (no import spec)")
-        elif getattr(loader, "round32_source_only", False):
+        spec = getattr(m, "__spec__", None)
+        if spec is None and m is sys.modules.get("__main__"):     # the script itself (also aliased __mp_main__)
             continue
-        elif type(loader) is not SourceFileLoader:
-            bad.append(f"{name} (loader {type(loader).__name__})")
-        else:
-            bad += [f"{name} (bytecode {c})" for c in stale(p, (spec.cached,))]
-    for rel in implementation_files():
-        p = (SOURCE / rel).resolve()
-        if p not in seen and p.is_file():
-            bad += [f"{rel} (not loaded yet; bytecode {c})" for c in stale(p, ())]
+        if not getattr(getattr(spec, "loader", None), "round32_source_only", False):
+            bad.append(f"{name} (loaded after the gate, not from its source)")
     return bad
 
 
@@ -977,7 +1001,7 @@ def _refuse_unless_frozen(verdict: Path, campaign_log: Path) -> tuple[str, str]:
     if changed:
         raise GateRefused(f"{len(changed)} implementing, map or list files are not the bytes of the frozen gate_head "
                           f"{gate_head}: {changed[:5]}")
-    if stale := _stale_loaded_code():
+    if stale := _unverified_code():
         raise GateRefused(f"{len(stale)} loaded scripts/ modules are not the code of their verified source at the "
                           f"frozen gate_head {gate_head}: {stale[:5]}")
     if hashlib.sha256((ROOT / MAP_REL).read_bytes()).hexdigest() != map_sha:
@@ -1005,22 +1029,38 @@ def _freeze_row(campaign_log: Path, phase: str) -> list[tuple[str, str]]:
 
 
 # ------------------------------------------------------------------------------------------------ one execution (G6)
-SNAPSHOT_SCHEMA = "round32-gate-inputs-v1"
+SNAPSHOT_SCHEMA = "round32-gate-inputs-v2"
 CLAIMS = "round32-gate-claims"
 
 
-def input_snapshot(capture) -> str:
-    """The digest of the OUT's verified acceptance input (code review r2 G6b): `capture` must be the capture folder
-    of an OUT that `round32_check.accepted_games(OUT, "census")` verifies (ValueError otherwise), and the digest covers
-    the accepted membership and each game's acceptance row, which binds its line, every capture part or its absence,
-    and its coverage receipt by sha256. Files outside the receipts do not enter it. An OUT that accepted no game has
-    no content to name it, so its digest names its capture folder's resolved path."""
+def _snapshot(capture) -> tuple[dict, str]:
+    """(accepted games, input snapshot digest) of a verified OUT (code review r2 G6b, r3 G6a and G6c), or ValueError.
+    `capture` must be an existing directory, and the capture folder the acceptance rows bind (`_verified_out`). The
+    digest is of the canonical verified inputs only: per accepted game, its key, its line's basename and sha256 (the
+    line binds every capture part's path, sha256 and size), the parts it binds absent, and its coverage receipt's
+    basename and sha256: exactly what `round32_check.accepted_games` reads. A path prefix the reader ignores, the
+    row's JSON layout and files outside the receipts do not enter it. An OUT that accepted no game has no content to
+    name it, so its digest names its capture folder's resolved path."""
     capture = Path(capture)
+    if not capture.is_dir():
+        raise ValueError(f"{capture} is not an existing capture directory")
     games = _verified_out(capture)
-    body = {"schema": SNAPSHOT_SCHEMA, "games": [[list(k), games[k]["ledger"]] for k in sorted(games)]}
+    canon = []
+    for k in sorted(games):
+        row, cov = games[k]["ledger"], games[k]["ledger"].get("coverage") or {}
+        canon.append({"game": list(k), "line": [Path(str(row["file"])).name, row.get("sha256")],
+                      "absent": sorted(str(x) for x in row.get("absent") or []),
+                      "coverage": None if games[k]["coverage"] is None else
+                      [Path(str(cov.get("file"))).name, cov.get("sha256")]})
+    body = {"schema": SNAPSHOT_SCHEMA, "games": canon}
     if not games:
         body["empty_capture"] = str(capture.resolve())
-    return hashlib.sha256(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()
+    return games, hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
+def input_snapshot(capture) -> str:
+    """The digest of the OUT's verified acceptance input (`_snapshot`); ValueError for an OUT that does not verify."""
+    return _snapshot(capture)[1]
 
 
 def _claims_root() -> Path:
@@ -1101,6 +1141,10 @@ def _claim(frozen: tuple[str, str], snapshot: str, verdict: Path, capture: Path,
     if not (claim / "attempt-1" / paths).exists():
         raise GateRefused(f"the retry reruns the first attempt at its verdict, capture and campaign-log paths "
                           f"({first.name})")
+    if (claim / "publishing").exists() and not _tmp(verdict).exists():
+        (claim / "published").mkdir(exist_ok=True)    # attempt 1 renamed its verdict and stopped before recording it
+        raise GateRefused("this freeze's verdict over these inputs was published (renamed into place): the first gate "
+                          "verdict binds, wherever it is now")
     if (claim / "attempt-2").exists() or retry.exists():
         raise GateRefused("this freeze's one retry is used")
     _write_new(retry, inputs)
@@ -1108,13 +1152,21 @@ def _claim(frozen: tuple[str, str], snapshot: str, verdict: Path, capture: Path,
     return claim
 
 
+def _tmp(verdict: Path) -> Path:
+    return verdict.with_name(f".{verdict.name}.tmp")
+
+
 def _publish(verdict: Path, out: dict, claim: Path) -> None:
-    """The verdict once: a temporary file in its folder renamed onto it, refused if a verdict appeared meanwhile."""
-    tmp = verdict.with_name(f".{verdict.name}.tmp")
+    """The verdict once: a temporary file in its folder renamed onto it, refused if a verdict appeared meanwhile. The
+    registry records `publishing` before the rename and `published` after it (code review r3 G6b). A process that
+    stops between the two leaves `publishing` with its temporary file gone, which the retry reads as published; one
+    that stops before the rename leaves the temporary file, and its one retry still runs."""
+    tmp = _tmp(verdict)
     tmp.write_text(json.dumps(out, sort_keys=True, default=str) + "\n")
     if verdict.exists():
         os.remove(tmp)
         raise GateRefused(f"{verdict.name} appeared during the run: the first published verdict binds")
+    (claim / "publishing").mkdir(exist_ok=True)
     os.rename(tmp, verdict)
     (claim / "published").mkdir(exist_ok=True)
 
@@ -1124,12 +1176,16 @@ def run(*, verdict, capture, replay_list, campaign_log) -> dict:
     verdict, capture, campaign_log = Path(verdict), Path(capture), Path(campaign_log)
     raw = _pinned_list(Path(replay_list))
     frozen = _refuse_unless_frozen(verdict, campaign_log)
-    snapshot = input_snapshot(capture)                 # the OUT verifies before any claim is spent (r2 G6c)
+    games, snapshot = _snapshot(capture)               # the OUT verifies before any claim is spent (r2, r3 G6c)
     held: list = []
     try:
         claim = _claim(frozen, snapshot, verdict, capture, campaign_log, held)
         rows = list(csv.DictReader(io.StringIO(raw.decode()), delimiter="\t"))
-        out = compute(capture, rows)
+        token = _PINNED.set((capture.resolve(), games))
+        try:
+            out = compute(capture, rows)                # over the claimed snapshot (r3 G6b)
+        finally:
+            _PINNED.reset(token)
         if input_snapshot(capture) != snapshot:
             raise GateRefused("the OUT's accepted inputs changed during the run: no verdict over other inputs")
         _publish(verdict, out, claim)
