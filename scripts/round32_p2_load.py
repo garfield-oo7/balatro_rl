@@ -1,35 +1,56 @@
 """Round 32 Phase 2 loader: builds `round32_p2_estimate.estimate`'s inputs from the real files and checks them (A7 v3
-FROZEN item 14's loader paragraphs, item 5's `vouchers`, item 19's first clarification). Build stage 2b deliverable 3.
+FROZEN item 14's loader paragraphs, item 5's `vouchers`, item 19's first clarification; Sol 2b r1 L1-L6 and the r1 fix
+rulings). Build stage 2b deliverable 3.
 
-    load(result, sample_rows, out_dir, units_path, dlog_path, *, roster_md=..., conversion=None,
-         accepted_implementation=None, roster_check=True) -> {"shortfall": False, "out", "allocation", "phase1",
-                                                            "vouchers"} | {"shortfall": True, "rules": {...}}
+    load(result, sample, out_dir, units_path, dlog_path, *, roster_md=..., conversion=None,
+         accepted_implementation=None, roster_check=True, prepared_path=None)
+        -> {"shortfall": False, "out", "allocation", "phase1", "vouchers"} | {"shortfall": True, "rules": {...}}
     python scripts/round32_p2_load.py --result RESULT.json.gz --sample SAMPLE.tsv --out OUT --units UNITS.json \
-        --d-log DLOG.json --estimate ESTIMATE.json [--tsv TSV --md MD]
+        --d-log DLOG.json --estimate ESTIMATE.json [--prepared PREPARED.json] [--tsv TSV --md MD]
 
 Every path is an argument; nothing defaults to a run folder. `load` raises ValueError on the first failed check:
 1. The Phase 1 result's recomputed digest (`round32_phase1.verify_result`) and its equality with the roster's frozen
    digest (`phase2_roster.md`); the conversion table's sha256 against the result's `inputs.conversion_sha256`.
-2. The allocation, reproduced with `round32_p2_alloc.allocate` from the frozen frames (`round32_p2_alloc.frames` of
-   the result and the sample rows) at the D log's caps: its log (frame counts, quotas, strata, inclusion
-   probabilities), weights, zero-allocation strata and work-unit count against the D log's embedded allocation; at the
-   full caps the frozen roster table (`check_roster`) when `roster_check` is set.
-3. The binding: the canonical prepared-row hash of the units file in dispatch order (`_ordered`, as `_run` hashes
-   it), the banks, the D log and the launch cap, and the implementation identity the D log and its receipt record
-   (equal to `accepted_implementation` when given). The estimator's own source tree is not the scoring identity, so
-   `implementation()` and `verify_dlog` are not called.
-4. The prepared rows against the reproduced work units, by name, rule, copy, deal, full hash and selected unit keys;
-   for prepared rows also the descriptor's target cells.
-5. The exit marker (a run-mode complete or capped marker; its refused map, finished and missing lists against the
-   bound rows), the published unit files against the finished set, and each finished file
-   (`round32_p2_dispatch.read_unit`) against its bound row, token and D (`unit_problems`).
-A D log that records a timing shortfall gives every roster rule "incomplete coverage (timing shortfall)" without
-calling `estimate` (item 14's last sentence).
+2. The sample (L6, ruling 1): a path or bytes is hashed against the result's `inputs.lists.sample` and then parsed;
+   only that parse supplies the frames, winner weights and qualifying weights. A list of rows is the explicit
+   synthetic input for tests: it loads unpinned, and under a pin it must hash, written as tab-separated text (header
+   from the first row's keys, "\n" line ends), to the pin.
+3. The D log: every key, a real launch identity (a non-empty map of file names to digests; L3), equal to
+   `accepted_implementation` when given, and a boolean shortfall flag (L2).
+4. A documented timing shortfall (L2, ruling 2) gives every roster rule "incomplete coverage (timing shortfall)"
+   without reading OUT or calling `estimate` (item 14's last sentence). It needs the no-scoring D log form (no D,
+   caps, forecast, units digest or order), the frozen full-cap allocation, the bound prepared manifest (the units file,
+   bound by `timing_units_sha256`) and its disposition: with no receipt, no `ok` row in the manifest ("no prepared
+   unit"); with a receipt, `round32_p2_dlog.verify_receipt`, the receipt's units the first 20 passing manifest units,
+   and `choose_D` rerun on the receipt, the remaining cap and the frozen frames finding no fit ("no fitting
+   allocation").
+5. Otherwise: D in 256, 128, 64, 32; the receipt and the D log's arithmetic through the portable
+   `round32_p2_dlog.verify_receipt` (it reads no file, host, source tree or live ledger; L3, ruling 3); the allocation,
+   reproduced with `round32_p2_alloc.allocate` from the frozen frames at the D log's caps, against the D log's embedded
+   allocation (log, weights, zero-allocation strata, work-unit count), and at the full caps the frozen roster table
+   (`check_roster`) when `roster_check` is set; the receipt's units, the first 20 passing units of the full-cap
+   prepared manifest in frozen order (ruling 9: the units file at the full caps, `prepared_path` on a shrink).
+6. The prepared rows against the reproduced work units, by name, rule, copy, deal, full hash and, when stored, the
+   selected unit keys (L5: the keys are optional; the reproduced keys are attached afterwards); for prepared rows also
+   the descriptor's target cells.
+7. The binding: the canonical prepared-row hash of the stored rows in dispatch order (`_ordered`, as `_run` hashes
+   it), the banks, the D log and the launch cap, and the implementation identity (the D log's, its receipt's and the
+   binding's agree). The estimator's own source tree is not the scoring identity, so `implementation()` and
+   `verify_dlog` are not called.
+8. The exit marker (L1): a run-mode complete or capped marker whose `finished` and `missing` are present,
+   duplicate-free lists of names, which with its refused map account for the bound rows; the published unit files
+   against the finished set; each finished file (`round32_p2_dispatch.read_unit`) through the portable
+   `round32_p2_dispatch.validate_unit` against its stored row and D (L4), and any pair token against its document's
+   token.
+Both portable validators are looked up on their modules at call time.
 """
 from __future__ import annotations
 
 import argparse
+import csv
 import gzip
+import hashlib
+import io
 import json
 import re
 import sys
@@ -41,6 +62,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import round32_capture as rc  # noqa: E402
 import round32_p2_alloc as alloc  # noqa: E402
 import round32_p2_dispatch as dispatch  # noqa: E402
+import round32_p2_dlog as dlogmod  # noqa: E402
 import round32_phase1 as p1  # noqa: E402
 import round32_rules as rules  # noqa: E402
 
@@ -80,11 +102,15 @@ def check_result(result: dict, roster_md=ROSTER_MD, conversion: dict | None = No
     return conv
 
 
-def check_allocation(frames: dict, dlog: dict, *, roster_check: bool = True):
-    """Item 14: reproduce the allocation from the frozen frames and logged caps and verify it against the D log."""
+def check_allocation(frames: dict, dlog: dict, *, roster_check: bool = True, caps: tuple | None = None):
+    """Item 14: reproduce the allocation from the frozen frames and logged caps (`caps` overrides them: the full caps
+    for a shortfall) and verify it against the D log."""
     if roster_check and (diffs := alloc.check_roster(alloc.allocate(frames))):
         _fail("the full-cap allocation differs from the frozen roster: " + "; ".join(diffs[:4]))
-    a = alloc.allocate(frames, int(dlog["loss_cap"]), int(dlog["clear_cap"]))
+    loss, clear = caps if caps is not None else (dlog["loss_cap"], dlog["clear_cap"])
+    if not all(isinstance(c, int) and not isinstance(c, bool) for c in (loss, clear)):
+        _fail(f"the D log's caps {loss!r}, {clear!r} are not integers")
+    a = alloc.allocate(frames, loss, clear)
     adoc = dlog.get("allocation") or {}
     if rc.sha(adoc) != dlog.get("allocation_sha256"):
         _fail("the D log's embedded allocation does not hash to its allocation_sha256")
@@ -94,16 +120,19 @@ def check_allocation(frames: dict, dlog: dict, *, roster_check: bool = True):
         _fail("the reproduced inclusion weights or selected unit keys differ from the D log's")
     if rc.canon([s for s in a.log["strata"] if s["n"] == 0]) != rc.canon(dlog.get("zero_strata")):
         _fail("the zero-allocation strata differ from the D log's")
-    if dlog.get("work_units") != len(dispatch.work_units(a)):
-        _fail(f"the D log counts {dlog.get('work_units')} work units, the reproduced allocation "
-              f"{len(dispatch.work_units(a))}")
     return a
 
 
 def check_rows(units: list, a) -> list:
-    """Item 14: the prepared rows against the reproduced work units (name, rule, copy, deal, full hash, keys; for
-    prepared rows the descriptor's target cells). Returns the rows in dispatch order."""
-    rows = dispatch._ordered(list(units))                             # noqa: SLF001
+    """Item 14: the stored prepared rows against the reproduced work units (name, rule, copy, deal, full hash; the
+    selected keys when the row stores them, A7 item 19 and L5; for prepared rows the descriptor's target cells).
+    Returns the stored rows in dispatch order, unchanged."""
+    if not isinstance(units, list) or not all(isinstance(r, dict) for r in units):
+        _fail("the units file is not a list of rows")
+    try:
+        rows = dispatch._ordered(list(units))                         # noqa: SLF001
+    except (KeyError, TypeError, ValueError) as e:
+        _fail(f"the units file rows cannot be put in dispatch order: {e}")
     want = dispatch.work_units(a)
     if len(rows) != len(want):
         _fail(f"{len(rows)} prepared rows for {len(want)} work units")
@@ -112,7 +141,7 @@ def check_rows(units: list, a) -> list:
         if (r.get("unit"), r.get("rule"), r.get("copy"), r.get("deal"), r.get("hash")) != \
                 (name, w["rule"], w["copy"], w["deal"], w["hash"]):
             _fail(f"row {r.get('unit')!r} does not match work unit {name}")
-        if r.get("units") != w["units"]:
+        if "units" in r and r["units"] != w["units"]:
             _fail(f"row {name}: its selected unit keys differ from the reproduced allocation's")
         if not isinstance(r.get("ok"), bool):
             _fail(f"row {name}: no boolean ok")
@@ -125,15 +154,31 @@ def check_rows(units: list, a) -> list:
     return rows
 
 
+def attach_keys(rows: list, a) -> list:
+    """L5: copies of the checked rows carrying the reproduced selected keys (the estimator's input)."""
+    return [{**r, "units": list(w["units"])} for r, w in zip(rows, dispatch.work_units(a))]
+
+
+def check_identity(impl, accepted=None) -> None:
+    """L3: a real launch identity is a non-empty map of source file names to digests; equal to `accepted` if given."""
+    if not isinstance(impl, dict) or not impl or not all(isinstance(k, str) and k and isinstance(v, str) and v
+                                                         for k, v in impl.items()):
+        _fail(f"no real launch implementation identity: {impl!r}")
+    if accepted is not None and impl != accepted:
+        _fail("the launch implementation is not the accepted one")
+
+
 def check_binding(binding: dict, rows: list, dlog: dict, accepted_implementation=None) -> None:
     """Item 14: the binding's canonical prepared-row hash, banks, D log and launch cap; the implementation identity."""
+    if not isinstance(binding, dict):
+        _fail("the binding is not an object")
     problems = [why for bad, why in (
         (binding.get("units") != rc.sha(rows), "the prepared-row hash differs from the units file"),
         (binding.get("banks") != BANKS, f"banks {binding.get('banks')}"),
         (rc.canon(binding.get("d_log")) != rc.canon(dlog), "the bound D log differs from the D log file"),
         (binding.get("cap_seconds") != dlog.get("cap_seconds"), "the launch cap differs from the D log's"),
-        (dlog.get("units_sha256") != rc.sha(rows) or dlog.get("order") != [r["unit"] for r in rows],
-         "the D log's units digest or order differs from the units file"),
+        (dlog.get("units_sha256") != rc.sha(rows) or dlog.get("order") != [r["unit"] for r in rows] or
+         dlog.get("work_units") != len(rows), "the D log's units digest, order or count differs from the units file"),
         (binding.get("implementation") != dlog.get("implementation") or
          (dlog.get("receipt") or {}).get("implementation") != dlog.get("implementation"),
          "the launch implementation differs from the D log's or its receipt's"),
@@ -143,26 +188,74 @@ def check_binding(binding: dict, rows: list, dlog: dict, accepted_implementation
         _fail("binding refused: " + "; ".join(problems))
 
 
+def _names(ex: dict, key: str) -> list:
+    """L1: a present, duplicate-free list of unit names; ValueError otherwise."""
+    v = ex.get(key)
+    if not isinstance(v, list) or not all(isinstance(n, str) for n in v) or len(set(v)) != len(v):
+        _fail(f"the exit marker's {key} is not a duplicate-free list of unit names: {v!r}")
+    return v
+
+
 def check_exit(ex: dict, rows: list, files: set) -> None:
-    """Item 14: a run-mode complete or capped marker whose refused map, finished and missing lists account for the
-    bound rows; the published unit files match the finished set."""
+    """Item 14 and L1: a run-mode complete or capped marker whose refused map and present, duplicate-free finished and
+    missing lists account for the bound rows; the published unit files match the finished set."""
     if not isinstance(ex, dict) or ex.get("mode") != "run":
         _fail("no run-mode exit marker (markerless or timing-mode output)")
     if ex.get("status") == "interrupted":
         _fail("interrupted output: resume it to an allowed stop first")
     if ex.get("status") not in ("complete", "capped"):
         _fail(f"exit status {ex.get('status')!r} is not scored")
-    fin, mis = ex.get("finished") or [], ex.get("missing") or []
-    if len(set(fin)) != len(fin) or len(set(mis)) != len(mis) or set(fin) & set(mis):
-        _fail("finished and missing must be disjoint, duplicate-free lists")
+    fin, mis = _names(ex, "finished"), _names(ex, "missing")
+    if set(fin) & set(mis):
+        _fail("finished and missing must be disjoint")
     if set(fin) | set(mis) != {r["unit"] for r in rows if r["ok"]}:
         _fail("finished and missing do not account for exactly the rows with ok=true")
     if ex["status"] == "complete" and mis:
         _fail("a complete marker with units missing")
-    if ex.get("refused") != {r["unit"]: r["reason"] for r in rows if not r["ok"]}:
+    if not isinstance(ex.get("refused"), dict) or ex["refused"] != {r["unit"]: r["reason"] for r in rows if not r["ok"]}:
         _fail("the refused map differs from the bound rows with ok=false")
     if files != set(fin):
         _fail("the published unit files do not match the finished set")
+
+
+def check_receipt_units(receipt: dict, manifest: list) -> None:
+    """Ruling 9 (A6 item 18): the receipt timed the first 20 passing units of the full-cap manifest in frozen order."""
+    ok = [r["unit"] for r in dispatch._ordered(list(manifest)) if r["ok"]]          # noqa: SLF001
+    if not isinstance(receipt, dict) or receipt.get("units") != ok[:dispatch.TIMING_UNITS]:
+        _fail("the receipt's units are not the first 20 passing units of the full-cap prepared manifest")
+
+
+def check_shortfall(dlog: dict, frames: dict, stored, *, roster_check: bool) -> None:
+    """L2 and ruling 2: the documented no-scoring D log form, the frozen full-cap allocation, the bound prepared
+    manifest and the disposition that establishes the shortfall (module docstring, step 4)."""
+    form = {k: dlog.get(k) for k in ("D", "loss_cap", "clear_cap", "forecast_seconds", "units_sha256", "order")}
+    if form != {"D": None, "loss_cap": None, "clear_cap": None, "forecast_seconds": None, "units_sha256": None,
+                "order": []}:
+        _fail(f"a shortfall D log must carry no D, caps, forecast, units digest or order: {form}")
+    full = check_allocation(frames, dlog, roster_check=roster_check, caps=(alloc.CAP, alloc.CAP))
+    manifest = check_rows(stored, full)
+    if rc.sha(manifest) != dlog.get("timing_units_sha256"):
+        _fail("the prepared manifest is not the one the D log bound (timing_units_sha256)")
+    try:
+        rem, cap, charged = (float(dlog["remaining_cap_seconds"]), float(dlog["cap_seconds"]),
+                             float(dlog["ledger"]["charged_seconds"]))
+    except (KeyError, TypeError, ValueError):
+        _fail("the shortfall D log's cap or ledger charge is malformed")
+    if rem != cap - charged:
+        _fail("the remaining cap is not the hard cap less the recorded ledger charges")
+    receipt = dlog["receipt"]
+    if receipt is None:                                    # "no prepared unit"
+        if any(r["ok"] for r in manifest):
+            _fail("a shortfall without a timing receipt while prepared units pass")
+        if dlog.get("work_units") != len(manifest) or dlog.get("receipt_sha256") != rc.sha(None):
+            _fail("a no-prepared-unit shortfall must count the full-cap work units and bind no receipt")
+        return
+    if dlog.get("work_units") != 0:                       # "no fitting allocation"
+        _fail("a no-fitting-allocation shortfall must count no scoring work units")
+    dlogmod.verify_receipt(receipt, dlog)
+    check_receipt_units(receipt, manifest)
+    if not dispatch.choose_D(receipt, rem, dlog["workers"], frames)["shortfall"]:
+        _fail("the receipt fits an allocation within the remaining cap: not a timing shortfall")
 
 
 # ------------------------------------------------------------------------------------------------ inputs
@@ -184,10 +277,10 @@ def voucher_map(rows: list) -> dict:
     return got
 
 
-def phase1_inputs(result: dict, frames: dict, sample_rows: list, conv: dict) -> dict:
+def phase1_inputs(result: dict, frames: dict, rows: list, conv: dict) -> dict:
     """`estimate`'s `phase1`: the frames, conversion, table, the census weight of every winner in a roster rule's
     winner ledger, and each roster rule's summed design weight of certainly qualifying games (pilot cost)."""
-    dw = {(int(r["copy"]), int(r["deal"])): float(r["design_weight"]) for r in sample_rows}
+    dw = {(int(r["copy"]), int(r["deal"])): float(r["design_weight"]) for r in rows}
     weights, qual = {}, {}
     for t in result["table"]:
         for w in t["windows"]:
@@ -205,27 +298,83 @@ def phase1_inputs(result: dict, frames: dict, sample_rows: list, conv: dict) -> 
             "weights": weights, "qualifying": qual}
 
 
+def _tsv(rows: list) -> bytes:
+    """The synthetic rows as tab-separated text: header from the first row's keys, "\\n" line ends."""
+    if not rows:
+        return b""
+    stream = io.StringIO(newline="")
+    w = csv.DictWriter(stream, fieldnames=list(rows[0]), delimiter="\t", lineterminator="\n")
+    w.writeheader()
+    w.writerows(rows)
+    return stream.getvalue().encode()
+
+
+def sample_rows(result: dict, sample) -> list[dict]:
+    """L6 and ruling 1: the Phase 1 sample rows, bound to the result's `inputs.lists.sample` before parsing (module
+    docstring, step 2)."""
+    pin = ((result.get("inputs") or {}).get("lists") or {}).get("sample")
+    if isinstance(sample, (str, Path)):
+        data = Path(sample).read_bytes()
+    elif isinstance(sample, (bytes, bytearray)):
+        data = bytes(sample)
+    elif isinstance(sample, list) and all(isinstance(r, dict) for r in sample):
+        if pin is None:                                    # the explicit synthetic input
+            return [dict(r) for r in sample]
+        data = _tsv(sample)
+    else:
+        _fail("the sample is neither a path, bytes nor a list of synthetic rows")
+    if pin is None:
+        _fail("the Phase 1 result pins no sample (inputs.lists.sample): a sample file cannot be bound to it")
+    if hashlib.sha256(data).hexdigest() != pin:
+        _fail("the sample bytes do not hash to the result's inputs.lists.sample")
+    return list(csv.DictReader(io.StringIO(data.decode(), newline=""), delimiter="\t"))
+
+
 def _workers(out: Path) -> list:
     p = out / "workers.jsonl"
     return [json.loads(x) for x in p.read_text().splitlines() if x.strip()] if p.exists() else []
 
 
-def load(result: dict, sample_rows: list, out_dir, units_path, dlog_path, *, roster_md=ROSTER_MD,
-         conversion: dict | None = None, accepted_implementation=None, roster_check: bool = True) -> dict:
+def _read_unit(out: Path, name: str):
+    try:
+        return dispatch.read_unit(dispatch.unit_path(out, name))
+    except (OSError, EOFError, ValueError) as e:
+        _fail(f"unit file {name} cannot be read: {e}")
+
+
+def load(result: dict, sample, out_dir, units_path, dlog_path, *, roster_md=ROSTER_MD,
+         conversion: dict | None = None, accepted_implementation=None, roster_check: bool = True,
+         prepared_path=None) -> dict:
     out = Path(out_dir)
     conv = check_result(result, roster_md, conversion)
-    frames = alloc.frames(result, sample_rows)
+    rows_p1 = sample_rows(result, sample)
+    frames = alloc.frames(result, rows_p1)
     dlog = _json(dlog_path)
     if not isinstance(dlog, dict) or (missing := [k for k in dispatch.DLOG_KEYS if k not in dlog]):
         _fail(f"the D log lacks {missing if isinstance(dlog, dict) else dispatch.DLOG_KEYS}")
+    check_identity(dlog["implementation"], accepted_implementation)
+    if not isinstance(dlog["shortfall"], bool):
+        _fail(f"the shortfall flag {dlog['shortfall']!r} is not a boolean")
+    stored = _json(units_path)
     roster = sorted(frames, key=alloc.rule_order)
-    if dlog["shortfall"] is not False:
+    if dlog["shortfall"]:
+        check_shortfall(dlog, frames, stored, roster_check=roster_check)
         return {"shortfall": True, "rules": {r: {"status": "unresolved", "reason": SHORTFALL} for r in roster}}
-    if dlog["D"] not in dispatch.D_CHOICES:
-        _fail(f"D {dlog['D']} is not one of {dispatch.D_CHOICES}")
+    if isinstance(dlog["D"], bool) or dlog["D"] not in dispatch.D_CHOICES:
+        _fail(f"D {dlog['D']!r} is not one of {dispatch.D_CHOICES}")
     D = int(dlog["D"])
+    dlogmod.verify_receipt(dlog["receipt"], dlog)
     a = check_allocation(frames, dlog, roster_check=roster_check)
-    rows = check_rows(_json(units_path), a)
+    rows = check_rows(stored, a)
+    if (dlog["loss_cap"], dlog["clear_cap"]) == (alloc.CAP, alloc.CAP):
+        manifest = rows
+    elif prepared_path is None:
+        _fail("a shrunk run needs its full-cap prepared manifest (prepared_path) to bind the receipt's units")
+    else:
+        manifest = check_rows(_json(prepared_path), alloc.allocate(frames))
+    if rc.sha(manifest) != dlog["timing_units_sha256"]:
+        _fail("the full-cap prepared manifest is not the one the D log bound (timing_units_sha256)")
+    check_receipt_units(dlog["receipt"], manifest)
     check_binding(_json(out / "binding.json"), rows, dlog, accepted_implementation)
     ex = _json(out / "exit.json")
     files = {p.name[:-len(".json.gz")] for p in (out / "units").glob("*.json.gz") if not p.name.startswith(".")} \
@@ -234,14 +383,18 @@ def load(result: dict, sample_rows: list, out_dir, units_path, dlog_path, *, ros
     by = {r["unit"]: r for r in rows}
     results = {}
     for name in sorted(ex["finished"]):
-        doc = dispatch.read_unit(dispatch.unit_path(out, name))
-        if why := dispatch.unit_problems(doc, by[name], D):
-            _fail(f"unit file {name}: {'; '.join(why[:3])}")
+        doc = _read_unit(out, name)
+        dispatch.validate_unit(doc, {"unit": by[name], "D": D})
+        for b in BANKS:
+            for i, p in enumerate(doc["pairs"][b]):
+                if "token" in p and p["token"] != doc["token"]:
+                    _fail(f"unit file {name} {b}{i}: the pair token differs from its document's")
         results[name] = doc
     timing = {"workers": _workers(out), "host": dlog["host"], "worker_count": dlog["workers"]}
+    scored = attach_keys(rows, a)
     return {"shortfall": False,
-            "out": {"D": D, "units": rows, "results": results, "exit": ex, "timing": timing},
-            "allocation": a, "phase1": phase1_inputs(result, frames, sample_rows, conv),
+            "out": {"D": D, "units": scored, "results": results, "exit": ex, "timing": timing},
+            "allocation": a, "phase1": phase1_inputs(result, frames, rows_p1, conv),
             "vouchers": voucher_map(rows)}
 
 
@@ -253,16 +406,14 @@ def score(loaded: dict) -> dict:
 
 
 def main(argv=None) -> int:
-    import csv
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     for k in ("--result", "--sample", "--out", "--units", "--d-log", "--estimate"):
         ap.add_argument(k, required=True)
+    ap.add_argument("--prepared", help="the full-cap prepared manifest; needed on a shrink")
     ap.add_argument("--tsv")
     ap.add_argument("--md")
     a = ap.parse_args(argv)
-    with open(a.sample, newline="") as f:
-        sample = list(csv.DictReader(f, delimiter="\t"))
-    est = score(load(_json(a.result), sample, a.out, a.units, a.d_log))
+    est = score(load(_json(a.result), Path(a.sample), a.out, a.units, a.d_log, prepared_path=a.prepared))
     Path(a.estimate).write_text(json.dumps(est, sort_keys=True, indent=1) + "\n")
     if not est.get("shortfall") and (a.tsv or a.md):
         import round32_p2_table as tb

@@ -99,13 +99,24 @@ class Case:
     def _dlog(self) -> dict:
         ordered = dispatch._ordered(copy.deepcopy(self.rows))
         adoc = {"log": self.a.log, "weights": self.a.weights}
-        receipt = {"implementation": IMPL, "host": "box"}
-        return {"D": D, "loss_cap": 600, "clear_cap": 600, "work_units": len(ordered), "forecast_seconds": 10.0,
-                "shortfall": False, "workers": 2, "host": "box", "remaining_cap_seconds": 900.0, "cap_seconds": 1000.0,
+        # Setup only (stage 2b r1 fix ruling 0): a complete timing receipt (wall 300 s over the first 20 passing units)
+        # whose `choose_D` result is this D log (D 32 at the full caps, forecast 300 x 48 / 20 = 720 s, remaining cap
+        # 900 s of 1000 s), and a ledger record charging 100 s at a path that does not exist.
+        names = [u["unit"] for u in ordered if u["ok"]][:dispatch.TIMING_UNITS]
+        wall = 300.0
+        per = 2 * wall / len(names)
+        receipt = {"complete": True, "D": dispatch.TIMING_D, "banks": list(dispatch.BANKS), "workers": 2, "host": "box",
+                   "units": names, "active_seconds": dict.fromkeys(names, per), "sum_active_seconds": per * len(names),
+                   "wall_seconds": wall, "implementation": copy.deepcopy(IMPL)}
+        ledger = {"path": str((self.tmp / "no-such-host-ledger.jsonl").resolve()), "rows": 1, "bytes": 80,
+                  "sha256": "0" * 64, "charged_seconds": 100.0}
+        return {"D": D, "loss_cap": 600, "clear_cap": 600, "work_units": len(ordered),
+                "forecast_seconds": wall * len(ordered) / len(names), "shortfall": False, "workers": 2, "host": "box",
+                "remaining_cap_seconds": 900.0, "cap_seconds": 1000.0,
                 "receipt": receipt, "receipt_sha256": rc.sha(receipt), "allocation": adoc,
                 "allocation_sha256": rc.sha(adoc), "timing_units_sha256": rc.sha(ordered),
                 "units_sha256": rc.sha(ordered), "order": [u["unit"] for u in ordered],
-                "zero_strata": [s for s in self.a.log["strata"] if s["n"] == 0], "ledger": {},
+                "zero_strata": [s for s in self.a.log["strata"] if s["n"] == 0], "ledger": ledger,
                 "implementation": IMPL}
 
     def _pair(self, row: dict, b: str, i: int) -> dict:

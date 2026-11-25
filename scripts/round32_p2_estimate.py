@@ -111,13 +111,15 @@ def _check_doc(doc, row: dict, D: int) -> None:
     name = row["unit"]
     if not isinstance(doc, dict) or doc.get("unit") != name:
         _fail(f"{name}: the document names another unit")
-    desc = row.get("descriptor")
-    token = desc.get("token") if isinstance(desc, dict) else None
-    if token is not None and doc.get("token") != token:
-        _fail(f"{name}: the document token differs from the bound descriptor")
+    # Sol 2b r1 E3: the descriptor is ignored here; the loader binds the document token to it. A pair token, when
+    # present, must equal its document's token (below).
+    if not isinstance(doc.get("token"), str) or not doc["token"]:
+        _fail(f"{name}: the document has no token")
     if "D" in doc and doc["D"] != D:
         _fail(f"{name}: the document's D differs from the explicit D")
     for k in ("rule", "copy", "deal", "hash", "units"):
+        if k == "units" and doc.get(k) is None:
+            continue                           # A7 item 19: stored selected keys are optional
         if k in doc and doc[k] != row.get(k):
             _fail(f"{name}: the document's {k} differs from the bound row")
     pairs = doc.get("pairs")
@@ -443,15 +445,22 @@ def estimate(out, allocation, phase1, vouchers=None) -> dict:
                                                                                 "clear"].append(e)
     cells_of = {r: sorted({t for (rr, t) in entries if rr == r}, key=alloc.cell_order) for r in rule_list}
 
-    # Pooled AUC, support and its bootstrap per cell (across every rule's frames at the cell).
-    pooled = {}
+    # Pooled AUC, support and its bootstrap per cell, over the contributing frames at the cell (Sol 2b r1 E1, r1 fix
+    # rulings 5 and 6): a rule's frame at the cell contributes only when it holds at least one clear and one loss unit
+    # (allocated or zero-allocation), so it can supply a clear-loss comparison. Only those frames enter pooled possible
+    # support and the pooled bootstrap union; observed support also needs one allocated clear and one allocated loss in
+    # the frame (zero-allocation units add positive-weight comparison bounds but no observed support).
+    pooled, pooled_units = {}, {}
     for t in sorted({t for (_, t) in entries}, key=alloc.cell_order):
         groups = [(entries[(r, t)]["clear"], entries[(r, t)]["loss"]) for r in rule_list if (r, t) in entries]
+        groups = [(C, L) for C, L in groups if C and L]
         obs = {lab: set() for lab in ("clear", "loss")}
         poss = {lab: set() for lab in ("clear", "loss")}
         for C, L in groups:
+            observed = any(e.allocated for e in C) and any(e.allocated for e in L)
             for lab, es in (("clear", C), ("loss", L)):
-                obs[lab] |= {(e.copy, e.deal) for e in es if e.scored}
+                if observed:
+                    obs[lab] |= {(e.copy, e.deal) for e in es if e.scored}
                 poss[lab] |= {(e.copy, e.deal) for e in es}
         auc = _auc(groups, "wp")
         deals = [e.deal for C, L in groups for e in C + L if e.allocated]
@@ -460,11 +469,12 @@ def estimate(out, allocation, phase1, vouchers=None) -> dict:
             auc["interval"] = None
         pooled[t] = {"auc": auc, "undefined": undefined, "observed": {k: len(v) for k, v in obs.items()},
                      "possible": {k: len(v) for k, v in poss.items()}}
+        pooled_units[t] = [e for C, L in groups for e in C + L]
 
     results = {}
     for r in rule_list:
-        results[r] = _rule(r, D, data, allocation, frames[r], entries, cells_of[r], pooled, conv, table, weights,
-                           boot, docs, rows, vouchers, out, phase1)
+        results[r] = _rule(r, D, data, allocation, frames[r], entries, cells_of[r], pooled, pooled_units, conv, table,
+                           weights, boot, docs, rows, vouchers, out, phase1)
     return {"schema": "round32-phase2-estimate-v1", "D": D, "floor": FLOOR,
             "bootstrap": {"draws": DRAWS, "seed": SEED},
             "phase1": {"digest": phase1.get("digest"), "rows": _phase1_rows(table)},
@@ -473,8 +483,8 @@ def estimate(out, allocation, phase1, vouchers=None) -> dict:
             "rules": results}
 
 
-def _rule(r, D, data, allocation, f, entries, cells, pooled, conv, table, weights, boot, docs, rows, vouchers, out,
-          phase1) -> dict:
+def _rule(r, D, data, allocation, f, entries, cells, pooled, pooled_units, conv, table, weights, boot, docs, rows,
+          vouchers, out, phase1) -> dict:
     row = _roster_row(table, r)
     units = sorted((x for x in data.values() if x.u.rule == r), key=lambda x: x.u.key)
     strata = {k: st for k, st in allocation.strata.items() if k[0] == r}
@@ -482,7 +492,7 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, conv, table, weight
     by_key = {x.u.key: x for x in units}
 
     # ---- per-cell AUC and validation (6.4, A7 items 7, 18, 19)
-    cell_out, validated, coverage_case = {}, {}, {}
+    cell_out, validated, coverage_case, open_by = {}, {}, {}, {}
     rule_deals = sorted({x.u.deal for x in units} | {int(d) for _, d in row["winners"]["certain"]} |
                         {int(d) for _, d in row["winners"]["possible"]})
     for t in cells:
@@ -498,9 +508,13 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, conv, table, weight
         all_poss = {lab: len({(e.copy, e.deal) for e in es}) for lab, es in (("clear", C), ("loss", L))}
         pa = P["auc"]
         own_active = min(alloc_poss.values()) >= SUPPORT_MIN       # A7 item 7: observed or completable support
-        ok = (min(P["observed"].values()) >= SUPPORT_MIN and pa["lower"] is not None and pa["lower"] >= AUC_MIN and
-              min(obs.values()) >= 1 and
-              (not own_active or (own["lower"] is not None and own["lower"] >= AUC_MIN)))
+        # Sol 2b r1 E2: which requirement leaves the cell open, named in the coverage detail.
+        open_by[t] = [name for name, bad in (
+            ("pooled support", min(P["observed"].values()) < SUPPORT_MIN),
+            ("pooled AUC", pa["lower"] is None or pa["lower"] < AUC_MIN),
+            ("own-label support", min(obs.values()) < 1),
+            ("own AUC", own_active and (own["lower"] is None or own["lower"] < AUC_MIN))) if bad]
+        ok = not open_by[t]
         validated[t] = bool(ok)
         # A7 item 2: a coverage case could meet every requirement once all unknown evidence resolves.
         case = (not ok and min(P["possible"].values()) >= SUPPORT_MIN and pa["upper"] is not None and
@@ -706,8 +720,10 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, conv, table, weight
         harm_hi += SCALE * cv * hh
         harm_pt += SCALE * cv * hp
     harm = _bounded(harm_pt, harm_lo, harm_hi)
-    net = ({"lower": E["main"]["lower"] - W - harm_hi, "upper": E["main"]["upper"] - W - harm_lo}
-           if available else {"lower": None, "upper": None})
+    # Sol 2b r1 E4: E's scored-only point minus the frozen W bound minus scored-only harm; opposite-endpoint bounds.
+    net = (_bounded(None if E["main"]["estimate"] is None else E["main"]["estimate"] - W - harm_pt,
+                    E["main"]["lower"] - W - harm_hi, E["main"]["upper"] - W - harm_lo)
+           if available else dict(NONE3))
 
     # ---- bootstrap intervals (A7 items 8, 16, 19)
     union, M = boot.mult(rule_deals)
@@ -740,10 +756,12 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, conv, table, weight
         return got
 
     def auc_entries(t: str) -> dict:
+        """The unknown AUC evidence at cell t: the rule's own frame and every contributing pooled frame (Sol 2b r1 E2,
+        JC15); a draw or a zero-allocation stratum counts once."""
         got = {}
-        for e in entries[(r, t)]["clear"] + entries[(r, t)]["loss"]:
+        for e in entries[(r, t)]["clear"] + entries[(r, t)]["loss"] + pooled_units.get(t, []):
             if not e.allocated:
-                got[("stratum", e.skey)] = ("unallocated", IC, strata[e.skey].size)
+                got[("stratum", e.skey)] = ("unallocated", IC, allocation.strata[e.skey].size)
                 continue
             x = e.x
             for i in range(D):
@@ -752,7 +770,40 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, conv, table, weight
         return got
     cov_cells = [t for t in cells if coverage_case[t]]
     EL, EU = (E["main"]["lower"], E["main"]["upper"]) if available else (None, None)
-    checks, helping = {}, []
+
+    # A8 item 1 (and item 3): each coverage-case cell's E contribution bounds per bank at the main conversion; the
+    # worst case adds min(0, lower contribution) of every coverage-case cell to the validated lower bound.
+    def contrib(b: str, t: str, k: int) -> float:
+        return SCALE * _conv(conv, t)["main"] * cellsum[b][t][k] if cellsum[b][t][4] > 0 else 0.0
+    harmful_A = [t for t in cov_cells if contrib("A", t, 0) < 0]
+    EL_worst = EL + sum(contrib("A", t, 0) for t in harmful_A) if available else None
+    a8, a8_cells = None, []
+    if usable and EL >= FLOOR and EL - W >= FLOOR and cov_cells:
+        # JC30: item 1 decides only rows whose pass checks all hold on the validated cells.
+        if EL_worst < FLOOR or EL_worst - W < FLOOR:
+            a8 = "E floor" if EL_worst < FLOOR else "E minus W"
+            a8_cells = harmful_A
+            got = loss_entries("A", vloss + harmful_A)
+            for t in harmful_A:
+                got.update(auc_entries(t))
+        else:
+            got, loose = {}, []
+            for b, s in (("A", sA), ("B", sB)):
+                Eb = E["main"] if b == "A" else E_B["main"]
+                lo = Eb["lower"] + sum(min(0.0, contrib(b, t, 0)) for t in cov_cells)
+                hi = Eb["upper"] + sum(max(0.0, contrib(b, t, 2)) for t in cov_cells)
+                if lo > 0 or hi < 0 or lo == hi == 0:
+                    continue
+                moving = [t for t in cov_cells if (contrib(b, t, 0) < 0 and s != {-1}) or
+                          (contrib(b, t, 2) > 0 and s != {1})]
+                loose.append(b)
+                got.update(loss_entries(b, vloss + moving))
+                for t in moving:
+                    got.update(auc_entries(t))
+                a8_cells = sorted(set(a8_cells) | set(moving), key=alloc.cell_order)
+            if loose:
+                a8 = "direction"
+    checks, helping = ({a8: got} if a8 else {}), []
     lossA = loss_entries("A", vloss)
     if available and EL < FLOOR <= EU:
         checks["E floor"] = lossA
@@ -781,7 +832,8 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, conv, table, weight
         checks["validation"] = got
     all_checks = {"E floor": lossA, "E minus W": lossA,
                   "direction": {**loss_entries("A", vloss), **loss_entries("B", vloss)},
-                  "validation": {k: v for t in cov_cells for k, v in auc_entries(t).items()}}
+                  # Sol 2b r1 E2: a closed validation check still shows the unknown AUC evidence of every cell
+                  "validation": {k: v for t in cells for k, v in auc_entries(t).items()}}
     coverage = {c: {"open": c in checks, **_mass(checks.get(c, all_checks[c]))} for c in CHECKS}
 
     # ---- outside reach (A7 items 12 and 18)
@@ -793,7 +845,9 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, conv, table, weight
             plaus = None                      # JC1: coverage leaves the horizon-pilot need unresolved
         else:
             plaus = False
-        direct = bool(plaus) and EL + outside >= FLOOR and EL + outside - W >= FLOOR
+        # A8 item 3 (and the r1 fix brief's reading 6): the augmented lower endpoint, and its winner-risk check, start
+        # from E's lower bound plus min(0, lower contribution) of every coverage-case cell.
+        direct = bool(plaus) and EL_worst + outside >= FLOOR and EL_worst + outside - W >= FLOOR
         reach_note = ("E alone straddles the floor: coverage leaves the need for a horizon pilot unresolved"
                       if plaus is None else "")
     elif not available:
@@ -881,12 +935,12 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, conv, table, weight
         # Plan 7: "fails only when adequate coverage establishes" the ceiling (A7 item 10: strictly below the floor);
         # JC10: adequate means no item 2 check is open. JC6: a failed row gives only this reason.
         status, reason = "failed", FAILED
-    elif usable and EL >= FLOOR and EL - W_ok >= FLOOR:
+    elif usable and EL >= FLOOR and EL - W_ok >= FLOOR and a8 is None:
         status, reason = "passes", ""
     else:
         status = "unresolved"
         reason = _reason(r, emax_valid, cov_cells, checks, helping, available, usable, EL, EU, W, direction,
-                         int((row.get("recurrence") or {}).get("certain") or 0), vsec)
+                         int((row.get("recurrence") or {}).get("certain") or 0), vsec, open_by, a8, a8_cells)
 
     return {"window": row["window"], "status": status, "reason": reason, "cells": cell_out,
             "E": E, "E_B": E_B, "emax_validated": float(emax_valid), "emax_all": emax_all,
@@ -901,10 +955,17 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, conv, table, weight
             **({"vouchers": vsec} if vsec is not None else {})}
 
 
+def _open_str(cells, open_by: dict) -> str:
+    """Each cell with the requirements that leave it open (Sol 2b r1 E2), e.g. "A8-Boss by pooled support"."""
+    return ", ".join(f"{t} by {' and '.join(open_by[t])}" if open_by.get(t) else t
+                     for t in sorted(cells, key=alloc.cell_order))
+
+
 def _reason(r, emax_valid, cov_cells, checks, helping, available, usable, EL, EU, W, direction, recurrence,
-            vsec) -> str:
+            vsec, open_by, a8, a8_cells) -> str:
     """A7 item 1: each applicable reason once, "unvalidated horizon" first when it applies, then item 2's coverage
-    reasons from the first open check, direction mismatch, the below-floor reason, winner risk and recurrence."""
+    reasons from the first open check, direction mismatch, the below-floor reason, winner risk and recurrence. A8
+    item 1's failing check, when there is one, is the first open check and names its coverage-case cells."""
     parts: list[tuple[str, list]] = []
     if emax_valid < FLOOR:
         parts.append((UH, [f"coverage could change validation of {_cells_str(cov_cells)}"] if cov_cells else []))
@@ -914,10 +975,12 @@ def _reason(r, emax_valid, cov_cells, checks, helping, available, usable, EL, EU
         kinds = _kinds_in_order(m) or [IC]
         det = [f"{first} check open: reconstruction gap mass {_fmt(m['kinds'][RG])}, incomplete coverage mass "
                f"{_fmt(m['kinds'][IC])}"]
+        if first == a8:
+            det.append(f"coverage-case cells that can fail the {first} check: {_open_str(a8_cells, open_by)}")
         if first == "E floor" and helping:
-            det.append(f"coverage-case cells that could close the E floor gap: {_cells_str(helping)}")
+            det.append(f"coverage-case cells that could close the E floor gap: {_open_str(helping, open_by)}")
         if first == "validation":
-            det.append(f"coverage cases: {_cells_str(cov_cells)}")
+            det.append(f"coverage cases: {_open_str(cov_cells, open_by)}")
         if available and EL - W < FLOOR <= EU - W:
             det.append("winner-risk check open under coverage")
         parts.append((kinds[0], det))
@@ -929,17 +992,14 @@ def _reason(r, emax_valid, cov_cells, checks, helping, available, usable, EL, EU
         caveat = [f"cash caveat: Seed Money, Reroll Surplus, Clearance Sale or Overstock hold "
                   f"{_fmt(100 * vsec['cash_share'])}% of K11's in-horizon Phase 1 loss mass, unknown "
                   f"{_fmt(100 * vsec['unknown_share'])}%, and P32 does not value cash after the horizon"]
-    if usable and EU < FLOOR:
+    if usable and EU < FLOOR:                  # Sol 2b r1 E5, call 11: the caveat rides on this reason only
         parts.append((K12_CASH if r == "K12" else BELOW, caveat))
-        caveat = []
     if usable and W > 0 and EU >= FLOOR and EU - W < FLOOR:
         parts.append((WR, []))
     if recurrence > 0:
         parts.append((REC, [f"certain recurrence {recurrence}"]))
     if not parts:
         parts.append((IC, ["no specific reason found: unresolved by default"]))
-    if caveat:                                 # JC9: K11's caveat rides on its primary reason otherwise
-        parts[0] = (parts[0][0], parts[0][1] + caveat)
     primary = parts[0][0]
     rest = list(parts[0][1])
     for name, det in parts[1:]:
@@ -997,7 +1057,10 @@ def _face_saves(units: list, cells: list) -> tuple[dict, dict]:
 def _vouchers(r, units, strata, cellsum, vloss, conv, D, vouchers) -> dict:
     """A7 item 5: K11 by voucher key. Masses use item 15's fixed-stratum normalization (JC4); contributions use the K11
     scored-only point's cell and stratum weights and scored denominators."""
-    keys: dict[str, dict] = {}
+    def blank() -> dict:
+        return {"allocated_units": 0, "scored_units": 0, "allocated_mass": 0.0, "scored_mass": 0.0,
+                "E_contribution": 0.0, "_cn": 0.0, "_cd": 0.0}
+    keys: dict[str, dict] = {UNKNOWN: blank()}       # Sol 2b r1 E5: the unknown row is always present
     loss_units = [x for x in units if x.frame == "loss"]
     vmap = vouchers or {}
     sw = {}
@@ -1009,8 +1072,7 @@ def _vouchers(r, units, strata, cellsum, vloss, conv, D, vouchers) -> dict:
     for x in loss_units:
         key = vmap.get(x.work, UNKNOWN)
         key = key if isinstance(key, str) and key else UNKNOWN
-        s = keys.setdefault(key, {"allocated_units": 0, "scored_units": 0, "allocated_mass": 0.0, "scored_mass": 0.0,
-                                  "E_contribution": 0.0, "_cn": 0.0, "_cd": 0.0})
+        s = keys.setdefault(key, blank())
         s["allocated_units"] += 1
         s["allocated_mass"] += x.f * x.w
         scored = [v for v in x.delta["A"] if v is not None]
@@ -1051,8 +1113,12 @@ def _pilot(r, units, D, out, phase1) -> dict:
     if not isinstance(timing, dict) or not isinstance(timing.get("workers"), list) or qual is None:
         return {**base, "subtotal": None, "why": "no usable timing source or exposure denominator"}
     names = {x.work for x in units if x.state == "scored"}
+    host = timing.get("host")
     secs = {}
     for w in timing["workers"]:
+        # Sol 2b r1 E6, r1 fix ruling 7: only the bound host's rows are a timing source; a row without a host is not.
+        if not isinstance(w, dict) or not isinstance(host, str) or w.get("host") != host:
+            continue
         if w.get("mode") == "run" and w.get("status") == "ok" and w.get("unit") in names:
             s = w.get("active_seconds")
             if isinstance(s, (int, float)) and math.isfinite(s) and s > 0:

@@ -121,6 +121,59 @@ def _f(x, nd=4) -> str:
     return f"{x:.{nd}f}" if isinstance(x, float) else str(x)
 
 
+def _show(x) -> str:
+    """Any readout as owner-facing text: None reads "unavailable", floats to 6 significant figures, dicts as
+    "key value" pairs and lists in brackets (Sol 2b r1 T1)."""
+    if x is None:
+        return NA
+    if isinstance(x, bool):
+        return "yes" if x else "no"
+    if isinstance(x, float):
+        return f"{x:.6g}"
+    if isinstance(x, dict):
+        return "{" + ", ".join(f"{k} {_show(v)}" for k, v in x.items()) + "}"
+    if isinstance(x, (list, tuple)):
+        return "[" + ", ".join(_show(v) for v in x) + "]"
+    return str(x)
+
+
+def _range(b: dict) -> str:
+    return NA if b.get("lower") is None or b.get("upper") is None else f"[{_show(b['lower'])}, {_show(b['upper'])}]"
+
+
+def _e_lines(r: dict) -> list[str]:
+    """All three E readouts with their scored-only point, bounds and bootstrap interval, then E_B and the net."""
+    out = []
+    for c, label in (("main", "Main"), ("undiscounted", "Undiscounted"), ("heavier", "Heavier")):
+        e = r["E"][c]
+        out.append(f"- E, {label} conversion: Scored-only point {_show(e['estimate'])}; bounds {_range(e)}; "
+                   f"bootstrap interval {_show(e.get('interval'))}.")
+    eb, net = r["E_B"]["main"], r["net"]
+    out.append(f"- E_B, Main conversion: Scored-only point {_show(eb['estimate'])}; bounds {_range(eb)}; bootstrap "
+               f"interval {_show(eb.get('interval'))}.")
+    out.append(f"- Net E - W - harm: Scored-only point {_show(net.get('estimate'))}; bounds {_range(net)}; bootstrap "
+               f"interval {_show(r['intervals'].get('net'))}. E - W bootstrap interval "
+               f"{_show(r['intervals'].get('E_minus_W'))}; W bootstrap interval {_show(r['intervals'].get('W'))}.")
+    return out
+
+
+def _unknown_lines(r: dict) -> list[str]:
+    """A7 item 9: counted refusal flags kept apart from weighted unknown evidence (target-unit mass)."""
+    rec, rb = r["refused_recorded"], r["refused_recorded_bank"]
+    out = [f"- Counted refusal flags (treatment pairs; all / RR78 / first action): {rec['total']} / {rec['rr78']} / "
+           f"{rec['first_action']}; bank A {_show(rb['A'])}; bank B {_show(rb['B'])}.",
+           f"- Refusal-flag target-unit mass by bank and frame: {_show(r['refused_recorded_mass'])}."]
+    for b in ("A", "B"):
+        u = r["refused_unknown"][b]
+        out.append(f"- Loss unknown target-unit mass, bank {b}: {_show(u['mass'])} within validated reach (share "
+                   f"{_show(u['share'])}); unvalidated cells: unscored {_show(u['unvalidated_unscored_mass'])} of "
+                   f"{_show(u['unvalidated_total_mass'])}.")
+        cu = r["refused_unknown_clear"][b]
+        out.append(f"- Clear unknown mass, bank {b}: {_show(cu['clear'])}. Winner unknown mass, bank {b}: "
+                   f"{_show(cu['winner'])}.")
+    return out
+
+
 def _markdown(est: dict, rows: list) -> str:
     rules = est["rules"]
     late = [x for x in rows if x["window"] == "late" and x["rule"] in rules]
@@ -145,41 +198,54 @@ def _markdown(est: dict, rows: list) -> str:
     out += ["", f"Rules tested: 26 (plus 13 early rows). Late rows passing: {passing}.", ""]
     out += [f"- {n}" for n in NOTES]
     out += ["", "## Per rule", ""]
+    by_rule = {x["rule"]: x for x in rows if x["rule"] in rules and x["window"] == rules[x["rule"]]["window"]}
     for rule, r in rules.items():
         cash = r["cash"]
         pc = r["pilot_cost"]
         ex = r["exposure"]
+        x = by_rule.get(rule, {})
+        sub = NA if pc["subtotal"] is None else f"{pc['subtotal']:.1f}"
         out += [f"### {rule}", "",
-                f"- Direction {r['direction']}; outside-reach plausibility {r['outside_reach_closes_gap']}; direct "
-                f"pilot eligible {r['direct_pilot_eligible']}. Outside ceiling {_f(ex['outside_ceiling'])}; loss "
-                f"exposure in unvalidated in-horizon cells {_f(ex['unvalidated_in_horizon'])}; beyond the horizon "
-                f"{ex['beyond_horizon']}. {ex['note']}",
-                f"- Net E - W - harm {r['net']}; intervals {r['intervals']}.",
-                f"- Winner coverage readout (item 17): smallest charge {_f(r['winner_coverage']['charge'])}, largest "
-                f"{_f(r['winner_coverage']['charge_upper'])}, could differ {r['winner_coverage']['could_differ']}. "
-                f"Winner ledger {r['W']['ledger']}.",
-                f"- Cash difference at the qualifying exit (bank A): loss frame {_f(cash['loss']['mean'])} over "
-                f"{cash['loss']['pairs']} scored pairs; clear {_f(cash['clear']['mean'])}; winner "
-                f"{_f(cash['winner']['mean'])}; target-unit weighted {_f(cash['target_unit_weighted']['mean'])}.",
-                f"- Pilot cost: {pc['full_cost']}. Continuation-only subtotal "
-                f"{_f(pc['subtotal'], 1) if pc['subtotal'] is not None else NA}"
+                f"- Phase 1 exposure by copy {x.get('exposure_by_copy', NA)}; by cell {x.get('exposure_by_cell', NA)}. "
+                f"E_max on validated cells {_show(r['emax_validated'])}; all-later E_max {_range(r['emax_all'])}; "
+                f"in-horizon E_max {_range(ex['emax_horizon'] or {})}.",
+                f"- Direction {r['direction']}; outside-reach plausibility {_show(r['outside_reach_closes_gap'])}; "
+                f"direct pilot eligible {_show(r['direct_pilot_eligible'])}. Outside ceiling "
+                f"{_show(ex['outside_ceiling'])}; loss exposure in unvalidated in-horizon cells "
+                f"{_show(ex['unvalidated_in_horizon'])}; beyond the horizon {_range(ex['beyond_horizon'])}. "
+                f"{ex['note'] or ''}".rstrip(),
+                *_e_lines(r),
+                f"- W bound {_show(r['W']['bound'])}; W scored {_show(r['W']['scored'])}. Harm: Scored-only point "
+                f"{_show(r['harm']['estimate'])}; bounds {_range(r['harm'])}; bootstrap interval "
+                f"{_show(r['harm'].get('interval'))}.",
+                f"- Winner coverage readout (item 17): smallest charge {_show(r['winner_coverage']['charge'])}, "
+                f"largest {_show(r['winner_coverage']['charge_upper'])}, could differ "
+                f"{_show(r['winner_coverage']['could_differ'])}. Winner ledger {_show(r['W']['ledger'])}.",
+                f"- Cash difference at the qualifying exit (bank A): loss frame {_show(cash['loss']['mean'])} over "
+                f"{cash['loss']['pairs']} scored pairs; clear {_show(cash['clear']['mean'])}; winner "
+                f"{_show(cash['winner']['mean'])}; target-unit weighted {_show(cash['target_unit_weighted']['mean'])}.",
+                f"- Pilot cost: {pc['full_cost']}. Continuation-only subtotal in worker-seconds: {sub}"
                 f"{' (' + pc['why'] + ')' if pc['why'] else ''}; formula {pc['formula']}; inputs "
-                f"{pc.get('inputs', NA)}.",
+                f"{_show(pc.get('inputs'))}.",
                 f"- Coverage masses by check (item 2): " + "; ".join(
-                    f"{c} {'open' if v['open'] else 'closed'} {v['kinds']}" for c, v in r["coverage"].items()),
-                f"- Refused and unknown weight by bank: {r['refused_unknown']}.", ""]
-        out.append("| Cell | N | change A [lower, upper] | AUC rule | AUC pooled | validated | undefined (rule / "
+                    f"{c} {'open' if v['open'] else 'closed'} {_show(v['kinds'])}" for c, v in r["coverage"].items()),
+                *_unknown_lines(r), ""]
+        out.append("| Cell | N | change A [lower, upper] | AUC rule [bounds] | AUC pooled [bounds] | Pooled observed "
+                   "support (clear / loss) | Rule observed support (clear / loss) | validated | undefined (rule / "
                    "pooled) | face-down share (control / treatment) |")
-        out.append("|---|---|---|---|---|---|---|---|")
+        out.append("|---|---|---|---|---|---|---|---|---|---|")
         for t, c in r["cells"].items():
             fd = r["face_down"].get(t, {})
+            s = c["support"]
             out.append(f"| {t} | {_f(c['N'], 1)} | {_f(c['change_A']['estimate'])} [{_f(c['change_A']['lower'])}, "
-                       f"{_f(c['change_A']['upper'])}] | {_f(c['auc_rule']['estimate'])} | "
-                       f"{_f(c['auc_pooled']['estimate'])} | {c['validated']} | {c['auc_rule_undefined']} / "
-                       f"{c['auc_pooled_undefined']} | {_f((fd.get('control') or {}).get('share'))} / "
-                       f"{_f((fd.get('treatment') or {}).get('share'))} |")
+                       f"{_f(c['change_A']['upper'])}] | {_f(c['auc_rule']['estimate'])} {_range(c['auc_rule'])} | "
+                       f"{_f(c['auc_pooled']['estimate'])} {_range(c['auc_pooled'])} | "
+                       f"{s['pooled_observed']['clear']} / {s['pooled_observed']['loss']} | "
+                       f"{s['rule_observed']['clear']} / {s['rule_observed']['loss']} | {_show(c['validated'])} | "
+                       f"{c['auc_rule_undefined']} / {c['auc_pooled_undefined']} | "
+                       f"{_f((fd.get('control') or {}).get('share'))} / {_f((fd.get('treatment') or {}).get('share'))} |")
         out.append("")
-        out.append(f"Face-down share: {r['face_down']['label']}. Mr. Bones saves by cell: {r['saves']}.")
+        out.append(f"Face-down share: {r['face_down']['label']}. Mr. Bones saves by cell: {_show(r['saves'])}.")
         out.append("")
     if "K11" in rules and "vouchers" in rules["K11"]:
         v = rules["K11"]["vouchers"]
