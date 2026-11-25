@@ -123,16 +123,16 @@ def test_iii_cuts_at_the_first_rule_step():
     ev = [NR, {"rule": "RAO", "action": "SellJoker"}, {"rule": "RAO", "action": "BuyCard"}]
     g = game(rao=[{"outcome": "no_pass", "step": 3}, r_swap(5)], events=ev)
     after = trace()[:5] + [[s, 1, f"x{s}"] for s in range(5, 9)]      # differs from the rule step on: allowed
-    assert I.rule_cut(g, trace(), "R") == 5
-    r = I.check_iii("RAO1C", [K], {K: rec(trace())}, {K: rec(after)}, {K: g})
+    assert I.rule_cut(g, rec(trace(), marks=[5, 6]), "R") == 5
+    r = I.check_iii("RAO1C", [K], {K: rec(trace(), marks=[5, 6])}, {K: rec(after)}, {K: g})
     assert r["pass"] and r["games_with_rule_step"] == 1
     before = trace()
     before[4][1] = 99                                                    # a difference before the rule step fails
-    assert not I.check_iii("RAO1C", [K], {K: rec(before)}, {K: rec(trace())}, {K: g})["pass"]
+    assert not I.check_iii("RAO1C", [K], {K: rec(before, marks=[5, 6])}, {K: rec(trace())}, {K: g})["pass"]
     wrong = trace()
     wrong[5][2] = "not the sale"                                         # the log and the trace disagree
-    r = I.check_iii("RAO1C", [K], {K: rec(wrong)}, {K: rec(trace())}, {K: g})
-    assert not r["pass"] and "is not the first rule step" in r["failures"][0]
+    r = I.check_iii("RAO1C", [K], {K: rec(wrong, marks=[5, 6])}, {K: rec(trace())}, {K: g})
+    assert not r["pass"] and "is not the first scripted log row's" in r["failures"][0]
 
 
 def test_iii_rr_reroll_and_whole_trace_without_a_rule_step():
@@ -141,13 +141,38 @@ def test_iii_rr_reroll_and_whole_trace_without_a_rule_step():
           {"kind": "reroll", "outcome": "", "step": 4, "events_before": 1, "visit": 2, "blinds_done": 2, "action": 4,
            "hash_after": "h4"}]
     g = game(rr=rr, events=ev)
-    assert I.rule_cut(g, trace(), "RR") == 4
-    assert I.check_iii("RR78AO1C", [K], {K: rec(trace())}, {K: rec(trace()[:4] + trace(6, "y")[4:])}, {K: g})["pass"]
+    assert I.rule_cut(g, rec(trace(), marks=[4]), "RR") == 4
+    assert I.check_iii("RR78AO1C", [K], {K: rec(trace(), marks=[4])}, {K: rec(trace()[:4] + trace(6, "y")[4:])},
+                       {K: g})["pass"]
     plain = game(rr=[], events=[{"rule": ""}])
     t = trace()
     t[-1][2] = "late"
     assert not I.check_iii("RR78AO1C", [K], {K: rec(t)}, {K: rec(trace())}, {K: plain})["pass"]
     assert I.coverage("RR78AO1C", [K], {K: g})["count"] == 1
+
+
+def test_rule_marks_mark_only_r_and_rr_blocks():
+    """RuleMarks marks the entries a watched firing's own trace list appends; another block's entries (AO's), even
+    equal ones, never mark; the patches are undone on exit."""
+    from types import SimpleNamespace as NS
+
+    def scripted_trace(trace, entries, end):
+        entries = list(entries)
+        trace += [(end - len(entries) + i, sa, h) for i, (sa, h) in enumerate(entries)]
+    fire = lambda *a, **kw: NS(trace=[(5, "h5"), (6, "h6")])               # noqa: E731
+    rao, rss = NS(fire=fire, fire_rr=lambda *a, **kw: NS(trace=[(4, "h4")])), NS(scripted_trace=scripted_trace)
+    tr = [(0, 1, "h0"), (1, 2, "h1")]
+    with I.RuleMarks(rao, rss) as m:
+        rss.scripted_trace(tr, [(9, "ao")], 3)                              # AO: not a watched firing
+        r = rao.fire()
+        rss.scripted_trace(tr, list(r.trace), 5)                            # an equal copy is not the firing's list
+        rss.scripted_trace(tr, r.trace, 7)
+        q = rao.fire_rr()
+        rss.scripted_trace(tr, q.trace, 8)
+        assert m.idx == [5, 6, 7] and [tr[i][0] for i in m.idx] == [5, 6, 7]
+        m.new_game()
+        assert m.idx == [] and m.fired == []
+    assert rao.fire is fire and rss.scripted_trace is scripted_trace
 
 
 def rr_reroll_game(step, action, hash_after):

@@ -19,10 +19,11 @@ One command on the run host:
    (ii)  SHAO1C against AO1C per game: equal reset hash and equal (step, action, hash) trace; the shadow's isolation
          and mask assertions run inside the game and stop the batch when they fire;
    (iii) RAO1C and RR78AO1C against AO1C per game: equal reset hash, and equal trace before the first rule step. The
-         first rule step is the first trace entry whose step is the `step` of the game's first scripted log row
-         (`round33_step1.first_scripted_row`: R's first swap, RR's first reroll or swap); that entry's action and hash
-         must be the row's (sale_action, sale_hash) or (action, hash_after). A game with no such row compares its whole
-         trace;
+         first rule step comes from the live play: the first trace entry R's or RR's scripted block appended
+         (`RuleMarks`). The game's first scripted log row (`round33_step1.first_scripted_row`: R's first swap, RR's
+         first reroll or swap) must be that entry's (step, action, hash), its action and hash being the row's
+         (sale_action, sale_hash) or (action, hash_after). A game with neither a mark nor such a row compares its whole
+         trace; one with only one of them fails;
    (iv)  each executed R trade: `shop26_stage_b.sale_reaches_buy` on the captured sale and buy;
    info  RAO1C games with no trade and RR78AO1C games with no scripted action equal C2-O whole (not gating).
 5. **Coverage.** RAO1C needs 2 executed R trades, RR78AO1C 2 RR rerolls, over the arm's games. Short: the next games
@@ -175,9 +176,46 @@ class _StepSpy:
         return getattr(self._env, k)
 
 
+class RuleMarks:
+    """The trace indices R's and RR's scripted blocks append in the live play (Interface v2 H): `fire` and `fire_rr`
+    are watched for the firings they return, and `scripted_trace` marks the entries it appends when they are one of
+    those firings' own `trace` list (identity, so AO's, OH's, K's and every other block's entries never mark)."""
+
+    def __init__(self, rao, rss):
+        self.rao, self.rss, self.fired, self.idx = rao, rss, [], []
+        self.orig = {"fire": rao.fire, "fire_rr": rao.fire_rr, "scripted_trace": rss.scripted_trace}
+
+    def _watch(self, name):
+        def fire(*a, **kw):
+            f = self.orig[name](*a, **kw)
+            self.fired.append(f)
+            return f
+        return fire
+
+    def _scripted_trace(self, trace, entries, end):
+        n0 = len(trace)
+        self.orig["scripted_trace"](trace, entries, end)
+        if any(entries is f.trace for f in self.fired):
+            self.idx += range(n0, len(trace))
+
+    def new_game(self) -> None:
+        self.fired.clear()
+        self.idx.clear()
+
+    def __enter__(self):
+        self.rao.fire, self.rao.fire_rr = self._watch("fire"), self._watch("fire_rr")
+        self.rss.scripted_trace = self._scripted_trace
+        return self
+
+    def __exit__(self, *exc):
+        self.rao.fire, self.rao.fire_rr = self.orig["fire"], self.orig["fire_rr"]
+        self.rss.scripted_trace = self.orig["scripted_trace"]
+
+
 def trace_job(args: tuple) -> int:
-    """One trace-pass job in a worker: rust_shop_panel.run_job with play_seed given trace and reset_hash lists (and,
-    with `capture`, R's execute wrapped), one record per game appended to `side`. Patches are undone on return."""
+    """One trace-pass job in a worker: rust_shop_panel.run_job with play_seed given trace and reset_hash lists, R's and
+    RR's live rule steps marked (RuleMarks) and, with `capture`, R's execute wrapped; one record per game appended to
+    `side`. Patches are undone on return."""
     import numpy as np
 
     import replacement_rule as rao
@@ -188,14 +226,17 @@ def trace_job(args: tuple) -> int:
     orig_play, orig_exec = rss.play_seed, rao.execute
     trades: list[dict] = []
     n = [0]
+    marks = RuleMarks(rao, rss)
 
     def play(*a, trace=None, reset_hash=None, **kw):
         tr = [] if trace is None else trace
         rh = [] if reset_hash is None else reset_hash
         trades.clear()
+        marks.new_game()
         row = orig_play(*a, trace=tr, reset_hash=rh, **kw)
         rec = {"agent": job[0], "arm": job[1], "deal": int(a[3]), "reset_hash": rh[0],
-               "trace": [[s, None if x is None else int(x), h] for s, x, h in tr], "trades": list(trades)}
+               "trace": [[s, None if x is None else int(x), h] for s, x, h in tr], "trades": list(trades),
+               "rule_idx": list(marks.idx)}
         with open(side, "a") as f:
             f.write(json.dumps(rec) + "\n")
         n[0] += 1
@@ -224,7 +265,8 @@ def trace_job(args: tuple) -> int:
     if capture:
         rao.execute = execute
     try:
-        run_job(job, ckpt, tag, False)
+        with marks:
+            run_job(job, ckpt, tag, False)
     finally:
         rss.play_seed, rao.execute = orig_play, orig_exec
     return n[0]
@@ -342,18 +384,21 @@ def first_rule_action(row: dict) -> tuple[int, str]:
     return int(row["sale_action"]), str(row["sale_hash"])
 
 
-def rule_cut(game: dict, trace: list, kind: str) -> int | None:
-    """Index of the first rule step in `trace` (None: no scripted row). Raises ValueError when the log, the events
-    and the trace do not agree on it."""
-    row = s1.first_scripted_row(game, kind)
-    if row is None:
+def rule_cut(game: dict, rec: dict, kind: str) -> int | None:
+    """The first rule step's index in the trace-pass record `rec`: its first live mark (`rule_idx`, RuleMarks); None
+    when the live play made no rule step. Raises ValueError unless the game's first scripted log row (bound to its
+    events by `round33_step1.first_scripted_row`) is that entry's (step, action, hash), or, with no mark, there is no
+    such row."""
+    row, marks = s1.first_scripted_row(game, kind), rec["rule_idx"]
+    if row is None and not marks:
         return None
-    step = int(row["step"])
-    k = next((i for i, e in enumerate(trace) if e[0] == step), None)
-    if k is None:
-        raise ValueError(f"no trace entry at the first rule step {step}")
-    if (trace[k][1], trace[k][2]) != first_rule_action(row):
-        raise ValueError(f"trace entry {k} {trace[k]} is not the first rule step {first_rule_action(row)} at {step}")
+    if row is None or not marks:
+        raise ValueError(f"the log has {'a' if row else 'no'} first scripted row, the live play marked {len(marks)} "
+                         f"rule steps")
+    k, want = marks[0], [int(row["step"]), *first_rule_action(row)]
+    if list(rec["trace"][k]) != want:
+        raise ValueError(f"the first live rule step, trace entry {k} {rec['trace'][k]}, is not the first scripted log "
+                         f"row's {want}")
     return k
 
 
@@ -369,15 +414,15 @@ def check_iii(arm: str, keys: list[Key], rt: dict[Key, dict], ao: dict[Key, dict
         if rt[k]["reset_hash"] != ao[k]["reset_hash"]:
             fails.append(f"{k}: reset hash differs")
         try:
-            c = rule_cut(lines[k], rt[k]["trace"], kind)
+            c = rule_cut(lines[k], rt[k], kind)
         except ValueError as e:
             fails.append(f"{k}: {e}")
             continue
         a, b = (rt[k]["trace"], ao[k]["trace"]) if c is None else (rt[k]["trace"][:c], ao[k]["trace"][:c])
         cut_games += c is not None
-        if a != b or (c is not None and len(ao[k]["trace"]) < c):
+        if a != b:
             fails.append(f"{k}: trace before the first rule step (cut {c}) {trace_diff(a, b)}")
-    return result(len(keys), fails, games_with_rule_step=cut_games, rule="first scripted log row's step")
+    return result(len(keys), fails, games_with_rule_step=cut_games, rule="first live rule mark")
 
 
 def untimed(v):
