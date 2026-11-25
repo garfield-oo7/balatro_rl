@@ -575,6 +575,46 @@ def test_gate3():
     assert not r33.conflict("stop", 0.316) and not r33.conflict("pass", 0.5) and not r33.conflict("stop", None)
 
 
+# ------------------------------------------------------------------------------------------------ I0 game choice
+def test_i0_features():
+    g = toy_game()
+    assert r33.i0_features(g) == {"agent_buy", "agent_reroll", "ao_swap"}
+    g["events"].append(ev("SellJoker", phase="pack_opening"))
+    g["events"][0]["rule"] = "RAO"
+    g["ao_log"][1]["swaps"] = 0
+    assert r33.i0_features(g) == {"agent_sale", "agent_reroll"}
+
+
+def test_i0_games_rule():
+    fit = r33.fit_deals()
+    full = set(r33.I0_FEATURES)
+    feats = {(a, d): set() for a in r33.SLOT1 for d in fit}
+    for a in r33.SLOT1:
+        feats[(a, fit[0])] = full                      # s1: first 8 cover everything
+    feats[(r33.SLOT1[1], fit[0])] = {"agent_buy", "agent_reroll"}
+    feats[(r33.SLOT1[1], fit[3])] = {"agent_buy"}
+    feats[(r33.SLOT1[1], fit[12])] = {"agent_sale"}
+    feats[(r33.SLOT1[1], fit[30])] = {"ao_swap", "agent_sale"}
+    rows = r33.i0_games(feats, fit)
+    assert len(rows) == 60 and [r[0] for r in rows] == list(range(60))
+    base = {a: [d for _, x, d, p in rows if x == a and p == "base"] for a in r33.SLOT1}
+    assert base[r33.SLOT1[0]] == base[r33.SLOT1[2]] == fit[:8]
+    assert base[r33.SLOT1[1]] == [fit[i] for i in (0, 1, 2, 3, 4, 5, 12, 30)]
+    ext = [(a, d) for _, a, d, p in rows if p == "ext"]
+    assert ext[:4] == [(r33.SLOT1[1], fit[6]), (r33.SLOT1[1], fit[7]), (r33.SLOT1[0], fit[8]), (r33.SLOT1[1], fit[8])]
+    assert len(set(ext)) == 36 and not set(ext) & {(a, d) for a in base for d in base[a]}
+    feats[(r33.SLOT1[2], fit[0])] = {"agent_buy"}
+    with pytest.raises(ValueError, match="cover only"):
+        r33.i0_games(feats, fit)
+
+
+@needs_archive
+def test_i0_list_is_pinned():
+    rows = r33.i0_from_archive()
+    assert hashlib.sha256(r33.i0_text(rows).encode()).hexdigest() == r33.I0_SHA256
+    assert sum(p == "base" for *_, p in rows) == 24 and len(rows) == 60
+
+
 @needs_archive
 def test_compare_on_real_archive_games():
     split = r33.checked_allocation()

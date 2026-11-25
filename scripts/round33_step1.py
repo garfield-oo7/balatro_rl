@@ -656,6 +656,60 @@ def gate3(b1: dict[str, dict[int, int]], c2o: dict[str, dict[int, int]], admitte
             "SE": se, "ci95": (d - T12_975 * se, d + T12_975 * se), "problems": []}
 
 
+# ------------------------------------------------------------------------------------------------ I0 game choice
+I0_FEATURES = ("agent_sale", "agent_buy", "agent_reroll", "ao_swap")
+I0_PER_LINEAGE, I0_MAX_PER_ARM = 8, 60
+#: sha256 of `i0_text(i0_from_archive())`, computed from the C2-O archive on 26 Nov 2026 before any 939xxx game
+I0_SHA256 = "60364ca0d2e70ac20d0484620e92e46004be78e2be2f4434e3250b56b517816f"
+
+
+def i0_features(game: dict) -> set[str]:
+    """What an archived game covers for I0: an agent joker sale (an unlabelled `SellJoker` event, shop or pack), an
+    agent joker purchase (an unlabelled `BuyCard` event of set Joker), an agent reroll (an unlabelled `Reroll` event)
+    and an AO swap (an `ao_log` row with `swaps` > 0)."""
+    agent = [e for e in game["events"] if e["rule"] == ""]
+    out = {"agent_sale": any(e["action"] == "SellJoker" for e in agent),
+           "agent_buy": any(e["action"] == "BuyCard" and e["set"] == "Joker" for e in agent),
+           "agent_reroll": any(e["action"] == "Reroll" for e in agent),
+           "ao_swap": any(int(r["swaps"]) > 0 for r in game["ao_log"])}
+    return {k for k, v in out.items() if v}
+
+
+def i0_games(features: dict[tuple[str, int], set[str]], fit: list[int]) -> list[tuple[int, str, int, str]]:
+    """The I0 game list (prereg section 4, Q10), (order, agent, deal, part):
+    - base: per slot-1 copy (s1, s2, s3), 8 fit deals in fit-rank order. Walk the fit list in rank order and take a
+      deal when it covers a feature not yet covered (`I0_FEATURES`); then fill up to 8 with the lowest-ranked deals not
+      taken. When the first 8 fit deals already cover all four, that is exactly them. 24 games.
+    - extension: the remaining fit deals in rank order, interleaved by copy (rank r: s1, s2, s3), until the list holds
+      `I0_MAX_PER_ARM` = 60 games including the 24. The I0 runner plays a prefix of it per arm.
+    Raises if a copy cannot cover all four features in the 200 fit deals."""
+    rank = {d: i for i, d in enumerate(fit)}
+    out, taken = [], {}
+    for agent in SLOT1:
+        got, pick = set(), []
+        for d in fit:
+            if features[(agent, d)] - got:
+                got |= features[(agent, d)]
+                pick.append(d)
+        if got != set(I0_FEATURES):
+            raise ValueError(f"{agent}: the fit deals cover only {sorted(got)}")
+        pick += [d for d in fit if d not in pick][:I0_PER_LINEAGE - len(pick)]
+        taken[agent] = sorted(pick, key=rank.__getitem__)
+        out += [(agent, d, "base") for d in taken[agent]]
+    out += [(agent, d, "ext") for d in fit for agent in SLOT1 if d not in taken[agent]][:I0_MAX_PER_ARM - len(out)]
+    return [(i, a, d, p) for i, (a, d, p) in enumerate(out)]
+
+
+def i0_text(rows: list[tuple[int, str, int, str]]) -> str:
+    return "order\tagent\tdeal\tpart\n" + "".join(f"{i}\t{a}\t{d}\t{p}\n" for i, a, d, p in rows)
+
+
+def i0_from_archive(root: Path = ARCHIVE) -> list[tuple[int, str, int, str]]:
+    fit = fit_deals()
+    feats = {(agent, d): i0_features(g) for agent in SLOT1 for d, g in iter_copy(agent, root, fit)}
+    return i0_games(feats, fit)
+
+
 def conflict(gate2_result: str, d: float | None) -> bool:
     """The close-out conflict line: gate 2 stops the teacher (a stop, or unresolved, which stops) while D >= +0.317."""
     return gate2_result != "pass" and d is not None and d >= CONFLICT_D
