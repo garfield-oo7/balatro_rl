@@ -226,7 +226,19 @@ def test_capped_marker_keeps_unfinished_units_missing(case):
 
 
 def test_timing_shortfall_gives_every_roster_rule_the_shortfall_reason(case):
-    case.edit_json(case.tmp / "dlog.json", lambda d: d.update(shortfall=True, D=None))
+    """A7 item 14: "Handle a documented timing shortfall outside `estimate` as "incomplete coverage (timing
+    shortfall)" for every roster rule." The D log is the documented no-fitting-allocation form (`write_dlog` after
+    `choose_D` gives no D): a complete receipt whose wall time fits no D = 32 forecast, no D, caps, forecast or
+    scoring units. Sol r1 L2 (stage 2b review round 1) requires that form, so a flag flipped on a scoring log is no
+    longer a shortfall (`tests/test_round32_p2_stage2b_r1.py`)."""
+    ordered = dispatch._ordered(copy.deepcopy(case.rows))
+    names = [r["unit"] for r in ordered if r["ok"]][:dispatch.TIMING_UNITS]
+    receipt = {"complete": True, "D": dispatch.TIMING_D, "banks": list(dispatch.BANKS), "workers": case.dlog["workers"],
+               "host": case.dlog["host"], "units": names, "active_seconds": dict.fromkeys(names, 1.0),
+               "sum_active_seconds": float(len(names)), "wall_seconds": 1e9, "implementation": IMPL}
+    case.dlog.update(D=None, loss_cap=None, clear_cap=None, work_units=0, forecast_seconds=None, shortfall=True,
+                     receipt=receipt, receipt_sha256=rc.sha(receipt), units_sha256=None, order=[])
+    case.write()
     got = case.load()
     assert got["shortfall"] is True
     assert got["rules"] == {r: {"status": "unresolved", "reason": "incomplete coverage (timing shortfall)"}
