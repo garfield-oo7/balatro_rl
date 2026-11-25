@@ -27,8 +27,10 @@ One command on the run host:
    info  RAO1C games with no trade and RR78AO1C games with no scripted action equal C2-O whole (not gating).
 5. **Coverage.** RAO1C needs 2 executed R trades, RR78AO1C 2 RR rerolls, over the arm's games. Short: the next games
    of the I0 list (`--ext-step` at a time, trace pass only, with AO1C's trace for the same games) up to 60.
-6. **Report.** OUT/i0_report.json (written atomically) and OUT/i0_summary.txt. Exit 0: every arm passes; 2: (a) and
-   (b1) pass but RR78AO1C fails (b2 does not launch); 1: (a) or (b1) cannot launch.
+6. **Report.** OUT/i0_report.json (written atomically) and OUT/i0_summary.txt. Each run arm's `pass` is its launch
+   decision (prereg "What a failure does"): an identity-check failure in AO1C (shared), SHAO1C or RAO1C blocks every
+   run; one in RR78AO1C, or a coverage miss after 60 games, blocks that arm only. Top-level `pass`: nothing blocks
+   every run. Exit 0: (a), (b1) and (b2) all launch; 2: (a) launches, (b1) or (b2) does not; 1: nothing launches.
 
 Development off the frozen block: `--dev-list FILE` (an `i0_text` table) whose deals are all in 974000-974999 or
 989000-989099; the I0 admission's list rule is then widened to those deals in this process only, and the report's
@@ -447,11 +449,15 @@ def same_identity(games: list[dict]) -> tuple[dict, dict]:
     return json.loads(eng.pop()), json.loads(deps.pop())
 
 
-def launches(arms: dict) -> dict[str, bool]:
-    """Prereg "What a failure does": a failure in AO1C (shared), (a) or (b1) blocks every launch; a failure only in
-    (b2) leaves (a) and (b1)."""
-    ab = all(arms[x]["pass"] for x in ("AO1C", "SHAO1C", "RAO1C"))
-    return {"a": ab, "b1": ab, "b2": ab and arms["RR78AO1C"]["pass"]}
+RUN_OF = {"SHAO1C": "a", "RAO1C": "b1", "RR78AO1C": "b2"}
+
+
+def launches(identity_ok: dict[str, bool], coverage_ok: dict[str, bool]) -> dict[str, bool]:
+    """Prereg "What a failure does": an identity-check failure in AO1C (shared), (a) or (b1) blocks every launch; one
+    only in (b2) leaves (a) and (b1); a coverage miss after 60 games fails that arm only."""
+    ok = all(identity_ok[x] for x in ("AO1C", "SHAO1C", "RAO1C"))
+    return {"a": ok, "b1": ok and coverage_ok["RAO1C"],
+            "b2": ok and identity_ok["RR78AO1C"] and coverage_ok["RR78AO1C"]}
 
 
 # ------------------------------------------------------------------------------------------------ the batch
@@ -547,23 +553,21 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
                        "info_unscripted_equals_c2o": info_unscripted(arm, ks, b.lines[arm], arch)}
     checks["RAO1C"]["iv"] = check_iv(keys_all[:n_arm["RAO1C"]], b.traces["RAO1C"], b.lines["RAO1C"],
                                      priced["RAO1C"], sale_reaches_buy)
+    ident = {arm: all(c["pass"] for c in checks[arm].values() if c.get("gating", True)) for arm in ARMS}
+    go = launches(ident, {arm: cov[arm]["pass"] for arm in RULE_KIND})
     arms = {}
-    for arm in ARMS:
-        ok = all(c["pass"] for c in checks[arm].values() if c.get("gating", True))
-        c = cov.get(arm, {})
+    for arm in ARMS:                                     # an arm's pass is its launch decision (AO1C: its own check)
         checks[arm]["price"] = {**price[arm], "gating": False}
-        arms[arm] = {"pass": ok and c.get("pass", True), "checks": checks[arm],
-                     "games": len(base) if arm not in n_arm else n_arm[arm],
-                     "price_worker_s": price[arm]["worker_s_per_game"],
-                     "bytes_per_game": price[arm]["bytes_per_game"], "coverage": c,
+        arms[arm] = {"pass": ident["AO1C"] if arm == "AO1C" else go[RUN_OF[arm]], "checks": checks[arm],
+                     "games": n_arm.get(arm, len(base)), "price_worker_s": price[arm]["worker_s_per_game"],
+                     "bytes_per_game": price[arm]["bytes_per_game"], "coverage": cov.get(arm, {}),
                      "results_sha256": price[arm]["results_sha256"]}
-    go = launches(arms)
     report = {"tool": DEV_TOOL if dev else TOOL, "git_head": r33.git_head(), "code_pins": r33.code_pins(),
               "host": {"id": r33.host_id(), "name": __import__("platform").node()}, "machine": machine.summary(),
               "workers": workers, "engine": engine, "deps": deps,
               "i0_list_sha256": hashlib.sha256(s1.i0_text(rows).encode()).hexdigest(), "arms": arms,
-              "pass": go["a"] and go["b1"]}
-    code = 0 if all(go.values()) else 2 if report["pass"] else 1
+              "pass": go["a"]}                           # nothing blocks every run; arms[x].pass decides run x
+    code = 0 if all(go.values()) else 2 if go["a"] else 1
     write_report(out, report, go)
     return report, code
 

@@ -178,13 +178,13 @@ def test_iv_capture_check_ignores_timing_only():
 
 
 # ------------------------------------------------------------------------------------------------ report pieces
-def test_launch_rule_b2_alone_and_shared_failures():
-    arms = {a: {"pass": True} for a in I.ARMS}
-    assert I.launches(arms) == {"a": True, "b1": True, "b2": True}
-    arms["RR78AO1C"]["pass"] = False
-    assert I.launches(arms) == {"a": True, "b1": True, "b2": False}
-    arms["RAO1C"]["pass"] = False
-    assert I.launches(arms) == {"a": False, "b1": False, "b2": False}
+def test_launch_rule_b2_alone_coverage_alone_and_shared_failures():
+    ident, cov = {a: True for a in I.ARMS}, {"RAO1C": True, "RR78AO1C": True}
+    assert I.launches(ident, cov) == {"a": True, "b1": True, "b2": True}
+    assert I.launches(ident, {**cov, "RAO1C": False}) == {"a": True, "b1": False, "b2": True}   # coverage: that arm
+    assert I.launches({**ident, "RR78AO1C": False}, cov) == {"a": True, "b1": True, "b2": False}
+    for shared in ("AO1C", "SHAO1C", "RAO1C"):                                       # identity: every run
+        assert I.launches({**ident, shared: False}, cov) == {"a": False, "b1": False, "b2": False}
 
 
 def test_engine_and_deps_must_agree():
