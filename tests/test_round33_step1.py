@@ -1073,6 +1073,186 @@ def test_i3_verdict_round_trip(tmp_path):
     assert "pass" in p.stdout.split("I3:")[1].split()[0] and p.stdout.count(r33.DIAGNOSTIC) == 2, p.stdout
 
 
+# ------------------------------------------------------------------------------------------------ certified records (r2 F1)
+def _sha_map(files: dict[str, bytes]) -> dict[str, str]:
+    return {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}
+
+
+def _set_sha(m: dict[str, str]) -> str:
+    """Interface v2 A/B: sha256 of the sorted "<name>\\t<sha256>\\n" lines."""
+    return hashlib.sha256("".join(f"{k}\t{v}\n" for k, v in sorted(m.items())).encode()).hexdigest()
+
+
+def _archive_sha(root: Path, agents) -> str:
+    """Interface v2 B's archive_sha256 over the part files of `agents` (path relative to the archive root, without
+    .gz: sha256 of the decompressed bytes)."""
+    m = {}
+    for p in sorted(root.rglob("*.jsonl*")):
+        if any(p.name.startswith(f"{a}_AO1C_part") for a in agents):
+            data = gzip.decompress(p.read_bytes()) if p.name.endswith(".gz") else p.read_bytes()
+            m[str(p.relative_to(root)).removesuffix(".gz")] = hashlib.sha256(data).hexdigest()
+    return _set_sha(m)
+
+
+def finish(out: Path, kind: str, games: list[dict], parts: int = 2) -> dict:
+    """OUT as the driver finishes it (Interface v2 A): checkpoint files, results.json, manifest.json, OUT.exit 0, and
+    done.json binding the manifest, the results and every checkpoint file (`ckpt_sha256`, `ckpt_set_sha256`)."""
+    (out / "ckpt").mkdir(parents=True, exist_ok=True)
+    files = {f"{kind}_part{k}of{parts}.jsonl": "".join(json.dumps(g) + "\n" for g in games[k::parts]).encode()
+             for k in range(parts)}
+    for name, data in files.items():
+        (out / "ckpt" / name).write_bytes(data)
+    (out / "results.json").write_text(json.dumps({"kind": kind, "results": []}))
+    (out / "manifest.json").write_text(json.dumps({"kind": kind}))
+    Path(f"{out}.exit").write_text("0\n")
+    ck = _sha_map(files)
+    done = {"kind": kind, "validity": [], "ao_check": "pass",
+            "results_sha256": hashlib.sha256((out / "results.json").read_bytes()).hexdigest(),
+            "manifest_sha256": hashlib.sha256((out / "manifest.json").read_bytes()).hexdigest(),
+            "ckpt_sha256": ck, "ckpt_set_sha256": _set_sha(ck)}
+    (out / "done.json").write_text(json.dumps(done))
+    return done
+
+
+def bound_verdict(out: Path, check: str, archive: str | None, a_out: Path | None = None) -> None:
+    """A passing verdict next to OUT bound to OUT's certified checkpoints and the archive digest (and the r1 fields)."""
+    keys = r33.roster(check)
+    done = json.loads((out / "done.json").read_text())
+    v = {"check": check, "out": str(out), "pass": True, "roster_sha256": r33.roster_sha256(keys), "n": len(keys),
+         "equal": len(keys), "failures": [], "ckpt_set_sha256": done["ckpt_set_sha256"],
+         "results_sha256": hashlib.sha256((out / "results.json").read_bytes()).hexdigest()}
+    if archive is not None:
+        v["archive_sha256"] = archive
+    if a_out is not None:
+        v.update(a_out=str(a_out), a_ckpt_set_sha256=json.loads((a_out / "done.json").read_text())["ckpt_set_sha256"],
+                 a_results_sha256=hashlib.sha256((a_out / "results.json").read_bytes()).hexdigest())
+    r33.verdict_path(out, check).write_text(json.dumps(v))
+
+
+B1_PLUS = 240     # b1 blinds exceed the archive's by 1 on this many deals of every copy: D = 240/1000 = 6/25
+
+
+def r2_fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """Sol r2 probes CKPT_SWAP_WITH_SAME_HASH and GATE_CERTIFIER_MISMATCH: a synthetic C2-O archive of the 15 copies on
+    939000-939999; a complete (a) (900 games, no exits) and a complete b1 (15,000 games, D = 6/25 exactly), each
+    finished by the driver, with passing I1, I2 and I3 verdicts bound to those checkpoints and archive files."""
+    root = tmp_path / "arch"
+    for agent in r33.PINS:
+        d = root / "c2o_m1/ckpt"
+        d.mkdir(parents=True, exist_ok=True)
+        for k in range(8):
+            (d / f"{agent}_AO1C_part{k}of8.jsonl").write_text("".join(
+                json.dumps({"identity": {"model_sha256": r33.PINS[agent]},
+                            "row": {"seed": x, "blinds": x % 7, "visits": []}, "events": [], "ao_log": []}) + "\n"
+                for x in range(939000 + 125 * k, 939125 + 125 * k)))
+    a_out, b1_out = tmp_path / "a", tmp_path / "b1"
+    finish(a_out, "a", [{"identity": {"model_sha256": r33.PINS[a]}, "row": {"seed": d}, "r33_log": []}
+                        for a, d in r33.roster("I1")])
+    finish(b1_out, "b1", [{"identity": {"model_sha256": r33.PINS[a]},
+                           "row": {"seed": d, "blinds": d % 7 + (d - 939000 < B1_PLUS)}} for a, d in r33.roster("I2")])
+    bound_verdict(a_out, "I1", _archive_sha(root, r33.SLOT1))
+    bound_verdict(b1_out, "I2", _archive_sha(root, r33.PINS))
+    bound_verdict(b1_out, "I3", None, a_out)
+    return root, a_out, b1_out
+
+
+def stub_certify(monkeypatch) -> None:
+    """round33_run.certify as it answers for an OUT it certified: its done.json (the driver's own checks are
+    tests/test_round33_run.py's)."""
+    import round33_run
+
+    def certify(out):
+        p = Path(out) / "done.json"
+        if not p.exists():
+            raise SystemExit(f"round33: {out} has no done.json; not finished")
+        return json.loads(p.read_text())
+    monkeypatch.setattr(round33_run, "certify", certify)
+
+
+def gates_out(capsys, a_out: Path, b1_out: Path, root: Path) -> tuple[int, str]:
+    code = r33.main(["gates", str(a_out), str(b1_out), "--archive", str(root)])
+    return code, capsys.readouterr().out
+
+
+GATE3_PASS = "gate 3: D = +0.2400 (exact 6/25) against +0.24: pass"
+
+
+def test_ckpt_swap_with_same_hash_probe(tmp_path, monkeypatch, capsys):
+    """Sol r2 probe CKPT_SWAP_WITH_SAME_HASH (finding 1): gate 3 passes at exactly 6/25 on the certified b1. One
+    checkpoint blind count changed after certification, with results, manifest, done.json and verdicts fixed, used to
+    move gate 3 to a stop at 3599/15000; it must make gate 3 unresolved. The same holds for (a)'s rows and gates 1-2."""
+    stub_certify(monkeypatch)
+    root, a_out, b1_out = r2_fixture(tmp_path)
+    code, out = gates_out(capsys, a_out, b1_out, root)
+    assert GATE3_PASS in out and "evidence b1, gate 3: admitted" in out, out
+    assert "evidence (a), gates 1-2: admitted" in out and "gate 1: stop" in out, out
+    ck = b1_out / "ckpt/b1_part0of2.jsonl"
+    good = ck.read_bytes()
+    first = json.loads(good.splitlines()[0])
+    assert first["row"]["seed"] == 939000 and first["row"]["blinds"] == 939000 % 7 + 1
+    ck.write_bytes(good.replace(json.dumps(first).encode(), json.dumps({**first, "row": {
+        "seed": 939000, "blinds": 939000 % 7}}).encode(), 1))
+    code, out = gates_out(capsys, a_out, b1_out, root)
+    assert code == 1 and "gate 3: unresolved" in out and "3599/15000" not in out, out
+    ck.write_bytes(good)
+    assert GATE3_PASS in gates_out(capsys, a_out, b1_out, root)[1]
+    ca = a_out / "ckpt/a_part0of2.jsonl"
+    rows = ca.read_text().splitlines()
+    g = json.loads(rows[0])
+    g["r33_log"] = [r33_row("swap", ante=7, r_guard=0, **nonqual())]    # an Ante 7 pass: no gate count moves
+    ca.write_text("\n".join([json.dumps(g)] + rows[1:]) + "\n")
+    code, out = gates_out(capsys, a_out, b1_out, root)
+    assert code == 1 and "gate 1: unresolved" in out and "evidence (a), gates 1-2: NOT ADMITTED" in out, out
+
+
+def test_gate_certifier_mismatch_probe(tmp_path, capsys):
+    """Sol r2 probe GATE_CERTIFIER_MISMATCH (finding 1): with the real round33_run.certify, a finished b1 with no
+    watchdog ledger is refused by the driver, so the gates must refuse it too: one certifier."""
+    root, a_out, b1_out = r2_fixture(tmp_path)
+    import round33_run
+    with pytest.raises(SystemExit):
+        round33_run.certify(b1_out)
+    code, out = gates_out(capsys, a_out, b1_out, root)
+    assert code == 1 and "gate 3: unresolved" in out and "evidence b1, gate 3: NOT ADMITTED" in out, out
+    assert "gate 2: P" in out and "gate 1: unresolved" in out, out
+
+
+def test_gates_need_verdicts_bound_to_the_certified_records(tmp_path, monkeypatch, capsys):
+    """Interface v2 B: a verdict counts only when its ckpt_set_sha256 is the certified one of its output (both sides
+    for I3), and the archive_sha256 of I1 and I2 are the gate's own reads of the same archive copies. A changed
+    archive file, a stray checkpoint file, a wrong kind and an unbound done.json are refused."""
+    stub_certify(monkeypatch)
+    root, a_out, b1_out = r2_fixture(tmp_path)
+    other = "0" * 64
+
+    def blocked(edit, undo, which):
+        edit()
+        code, out = gates_out(capsys, a_out, b1_out, root)
+        undo()
+        assert code == 1 and all(f"evidence {w}: NOT ADMITTED" in out for w in which), (which, out)
+        assert GATE3_PASS in gates_out(capsys, a_out, b1_out, root)[1]
+
+    for path, field, which in ((r33.verdict_path(a_out, "I1"), "ckpt_set_sha256", ["(a), gates 1-2"]),
+                               (r33.verdict_path(a_out, "I1"), "archive_sha256", ["(a), gates 1-2"]),
+                               (r33.verdict_path(b1_out, "I2"), "ckpt_set_sha256", ["b1, gate 3"]),
+                               (r33.verdict_path(b1_out, "I2"), "archive_sha256", ["b1, gate 3"]),
+                               (r33.verdict_path(b1_out, "I3"), "ckpt_set_sha256", ["(a), gates 1-2", "b1, gate 3"]),
+                               (r33.verdict_path(b1_out, "I3"), "a_ckpt_set_sha256",
+                                ["(a), gates 1-2", "b1, gate 3"])):
+        text = path.read_text()
+        blocked(lambda: patch_json(path, **{field: other}), lambda: path.write_text(text), which)
+    part = root / f"c2o_m1/ckpt/{r33.SLOT1[1]}_AO1C_part3of8.jsonl"         # read by I1, I2 and gate 3's control
+    text = part.read_text()
+    blocked(lambda: part.write_text(text.replace('"blinds": ', '"blinds":  ', 1)), lambda: part.write_text(text),
+            ["(a), gates 1-2", "b1, gate 3"])
+    stray = b1_out / "ckpt/notes.txt"
+    blocked(lambda: stray.write_text(""), stray.unlink, ["b1, gate 3"])
+    done = (b1_out / "done.json").read_text()
+    for kw in (dict(kind="b2"), dict(ckpt_set_sha256=other), dict(ckpt_sha256={"b1_part0of2.jsonl": other})):
+        blocked(lambda: patch_json(b1_out / "done.json", **kw), lambda: (b1_out / "done.json").write_text(done),
+                ["b1, gate 3"])
+
+
 @needs_archive
 def test_cli_identity_subset_is_not_a_verdict(tmp_path):
     """Sol r1 probe IDENTITY_SUBSET: one unchanged C2-O game for slot-1 s1, deal 939207, is not an I1 pass; 899 roster
