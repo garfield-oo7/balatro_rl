@@ -386,14 +386,19 @@ def test_a5_rr_route_binding(tmp_path):
     the worker allowlist admits a kind (b) descriptor whose first action is Reroll, and an in-scope kind (a) exit with
     no recorded RR78 decision. On the in-scope capture anchor, each of eight route-breaking descriptors is refused by
     `input_failure` (the dispatcher's check before stdin, which the worker repeats) and raises ValueError at
-    `play_pair` (the production arm entry); `_launch` spawns no worker for the probe's kind (b) case. Guards: the four
-    valid routes pass `input_failure`, reach `play_pair`'s rebuild (stubbed to refuse) without ValueError, and the
+    `play_pair` (the production arm entry, ValueError or the map's `Malformed`, itself a ValueError); `_launch` spawns
+    no worker for the probe's kind (b) case. Guards: the four valid routes pass `input_failure`, reach `play_pair`'s
+    rebuild (stubbed to run the map's descriptor check, then refuse) without ValueError, and the
     kind (a) exit's launch reaches a spawn. Out-of-scope exits are left out (reading needed)."""
     public, valid, invalid = _routes()
     bad, n = [], 0
 
+    def rebuild_stub(pub, desc, seed):
+        pm.check_descriptor(desc)                            # the map's own schema check runs as in `rebuild`
+        raise pm.Unsupported("stub: stop after the entry check")
+
     def entry(desc):
-        with patch.object(arms.pm, "rebuild", side_effect=pm.Unsupported("stub: stop after the entry check")):
+        with patch.object(arms.pm, "rebuild", side_effect=rebuild_stub):
             try:
                 arms.play_pair(copy.deepcopy(public), copy.deepcopy(desc), "A", 0)
                 return None
@@ -448,7 +453,8 @@ def test_d1_m2_required_fields():
     exclusions whose next, rule, k, outcome or firing differ from the row's evaluation; a helper without `card_sids`,
     `cards` or `entity_sid`. For a trade firing whose final chosen sell or buy ID differs from the trade legs, every
     anchor sharing the firing (`_rr78_facts` at count 0, 1 and 2) is a gap. Guards: the clean anchor, scripted
-    exclusions that match, and the clean trade firing at every count are accepted."""
+    exclusions that match, and the clean trade firing at every count (its rows' scripted exclusions set to match the
+    trade evaluation) are accepted."""
     docs, row, firing, rule, first = r1._capture_case()
     ev0 = firing["evals"][0]
     match = {"rule": "RR78", "firing": firing["key"], "k": 0, "outcome": ev0["outcome"], "next": ev0["next"]}
@@ -477,6 +483,9 @@ def test_d1_m2_required_fields():
     td, _, legs = extra._trade_docs()
     tf = td["records"]["rr_firings"][0]
     rows = [_row_of(td, e["decision_row"]) for e in tf["evals"]]
+    for k, (e, r) in enumerate(zip(tf["evals"], rows)):       # `_trade_docs` leaves the last row's stop:floor record
+        r["scripted_exclusions"] = {"rule": "RR78", "firing": tf["key"], "k": k, "outcome": e["outcome"],
+                                    "next": e["next"]}
     for k, r in enumerate(rows):
         n += 1
         try:
@@ -598,7 +607,7 @@ def test_d4_dlog_unbound_budget(tmp_path):
     authorizes scoring. `write_dlog` refuses (ValueError, before `choose_D`): a well-formed hand-built receipt on an
     empty ledger (the probe); the genuine receipt with its ledger emptied, with its charge row's seconds changed, or
     with the charge row's mode changed to run. Guards: the genuine receipt on its ledger is accepted, also after a
-    later interrupted run charge was appended."""
+    later real run on the same ledger added its charge."""
     g = _genuine(tmp_path / "g")
     rows = dispatch._jsonl(g.ledger)
     assert len(rows) == 1 and rows[0].get("mode") == "timing", f"test construction: ledger {rows}"
@@ -624,7 +633,8 @@ def test_d4_dlog_unbound_budget(tmp_path):
     except ValueError as e:
         bad.append(f"guard: the genuine receipt on its ledger refused ({e})")
     n += 1
-    dispatch._append(g.ledger, {"mode": "run", "host": rows[0]["host"], "wall_seconds": 0.25, "status": "interrupted"})
+    _main(_run_argv(g, g.tmp / "OUT-later"), _sh(_worker_file(g.tmp, "wD", r1._worker_out(r1.TOKEN, g.D))))
+    assert len(dispatch._jsonl(g.ledger)) == 2, "test construction: the later run left no charge"
     try:
         _write(g, g.receipt, name="guard-later")
     except ValueError as e:
@@ -650,7 +660,7 @@ def test_d4_dlog_forecast_change(tmp_path):
     wall seconds doubled with its digest recomputed; another allocation (one more unit) with its digest recomputed;
     and through `main`, a run under the forecast-edited D log spawns no worker. Guards: the genuine D log verifies,
     also after a later run charge is appended to the ledger. A smaller D than the largest that fits, with a
-    self-consistent forecast, is left out (reading needed)."""
+    self-consistent forecast, is left out (reading needed). The later charge comes from a real run on the ledger."""
     g = _genuine(tmp_path / "g")
     args = _run_args(g, g.tmp / "OUT")
     bad, n = [], 1
@@ -691,7 +701,8 @@ def test_d4_dlog_forecast_change(tmp_path):
     if spawned:
         bad.append("a run under the forecast-edited D log spawned a worker")
     n += 1
-    dispatch._append(g.ledger, {"mode": "run", "host": g.dlog["host"], "wall_seconds": 0.1, "status": "interrupted"})
+    _main(_run_argv(g, g.tmp / "OUT-later"), _sh(w))
+    assert len(dispatch._jsonl(g.ledger)) >= 2, "test construction: the later run left no charge"
     if (why := _verifies(g.dlog, g.scoring, args)) is not None:
         bad.append(f"guard: a later run charge made the genuine D log refused ({why})")
     _report("D4", bad, n, "D log edits that verified")
@@ -814,11 +825,6 @@ def test_d6_incomplete_gzip_unit(tmp_path):
     u = copy.deepcopy(r1._unit_rows(r1._one_unit_allocation())[0])
     u["descriptor"]["cells"] = ["A8-Big", "A8-Boss"]
     D = 6
-    raw = json.loads(r1._worker_out(u["descriptor"]["token"], D))
-    for b in dispatch.BANKS:
-        for pair in raw["pairs"][b]:
-            for side in ("control", "treatment"):
-                pair[side]["results"]["A8-Big"] = dict(pair[side]["results"]["A8-Boss"])
     doc = _complete_doc(u, D)
     for b in dispatch.BANKS:
         for rec in doc["pairs"][b]:
@@ -1011,9 +1017,15 @@ def test_isolation_failure_then_resume(tmp_path):
     out = g.tmp / "OUT"
     healthy = _sh(_worker_file(g.tmp, "wD", r1._worker_out(r1.TOKEN, g.D)))
     bad, n = [], 4
+
+    def names_isolation(marker: dict) -> bool:
+        text = json.dumps(marker)
+        for p in (str(tmp_path), os.path.realpath(tmp_path)):
+            text = text.replace(p, "").replace(json.dumps(p)[1:-1], "")
+        return "isolation" in text
     _main(_run_argv(g, out), _ISOLATION)
     first = _exit(out)
-    if first.get("status") != "failed" or "isolation" not in json.dumps(first):
+    if first.get("status") != "failed" or not names_isolation(first):
         bad.append(f"the failed launch's exit marker does not name the isolation failure: {first}")
     spawned = []
     real = dispatch._Proc
@@ -1026,7 +1038,7 @@ def test_isolation_failure_then_resume(tmp_path):
     second = _exit(out)
     if spawned or _files(out):
         bad.append(f"a run after the isolation failure spawned {spawned}, unit files {_files(out)}")
-    if second.get("status") == "complete" or "isolation" not in json.dumps(second):
+    if second.get("status") == "complete" or not names_isolation(second):
         bad.append(f"the exit marker after the refused run: {second}")
     g2 = _genuine(tmp_path / "g2", cap=1000.0)
     out2 = g2.tmp / "OUT"

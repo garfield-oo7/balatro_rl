@@ -25,8 +25,8 @@ fix cannot over-refuse). Its docstring names them.
 | A3 `unknown_target_info` | `test_a3_unknown_target_info` | `int(None)` TypeError in `_ut` for K4, K5, K9 (6 of 9). |
 | A4 `ox_enabled_unknown_after_boss` | `test_a4_ox_enabled_unknown_after_boss` | Ox flag absent, None or "false" reaches hand policy (3 of 5). |
 | A4 `boss_eval_engine_contract`, ruling 7 | `test_a4_boss_eval_engine_contract` | A Boss `round_eval` at the entry ante credits A5-Boss and A8-Boss (2 of 6). The real-engine part is a guard and passes. |
-| A5 `rr_route_binding` | `test_a5_rr_route_binding` | 13 of 26: route-breaking descriptors admitted by `input_failure` and at `play_pair`; `_launch` spawns the probe's kind (b) Reroll case. |
-| D1 `m2_required_fields` (4 gaps + trade binding) | `test_d1_m2_required_fields` | 14 of 21: public doc without copy or deal; scripted exclusions differing in next, rule, k, outcome or firing; helper without `card_sids`, `cards` or `entity_sid`; final chosen sell or buy ID changed, accepted at counts 0 and 1. |
+| A5 `rr_route_binding` | `test_a5_rr_route_binding` | 9 of 26: four route-breaking descriptors (kind (b) with Reroll first, in-scope exit without RR78, kind (c) with Reroll first, kind (a) non-exit with RR78 facts) admitted by `input_failure` and at `play_pair`; `_launch` spawns the probe's kind (b) case. The other four are already refused by the map's descriptor check (guards). |
+| D1 `m2_required_fields` (4 gaps + trade binding) | `test_d1_m2_required_fields` | 14 of 21: public doc without copy or deal; scripted exclusions differing in next, rule, k, outcome or firing; helper without `card_sids`, `cards` or `entity_sid`; final chosen sell or buy ID changed, accepted at counts 0 and 1. The trade fixture's rows get scripted exclusions that match the trade (`_trade_docs` leaves `stop:floor` on the last row). |
 | D2 `malformed_capture_part` | `test_d2_malformed_capture_part` | 4 of 6: AttributeError or TypeError for records as list or string and decisions as an int; a join-failed row keeps the unverified row's firing. |
 | D4 `stale_timing_manifest` | `test_d4_stale_timing_manifest` | 4 of 5: a changed public cash, descriptor visit or cells under the same unit name, and another runtime, are accepted (D 256). |
 | D4 `dlog_unbound_budget` | `test_d4_dlog_unbound_budget` | 4 of 6: a hand-built receipt on an empty ledger, and the genuine receipt on an emptied, re-timed or re-moded ledger, are accepted (D 256). |
@@ -47,6 +47,7 @@ fix cannot over-refuse). Its docstring names them.
 
 The six loader test bodies were checked against a throwaway reference stub under `jobs/round32_p2_stage2a_r2_tests/stub/`
 (git-ignored, never under `scripts/`). All six passed with it, so the W3 interface in the writers header can be built.
+The nine old writers tests pass at this head with the call 4 edit.
 
 ## Notes on the probes
 
@@ -56,7 +57,11 @@ The six loader test bodies were checked against a throwaway reference stub under
 - Every r2 test that reaches scoring builds its D log the production way (`_genuine`): `main(["timing", ...])` on the
   run's own ledger with `sh` workers, then `write_dlog`. D and the forecast come from that D log. The probes' hand-built
   D logs (`r1._bound_setup`) would turn the isolation and disk tests green after D4 for the wrong reason.
-- The disk test makes its prior output with a real run on the same ledger. It does not pin an inventory mechanism.
+- The disk test makes its prior output with a real run on the same ledger. It requires `main` to find that prior OUT
+  from the host ledger (or a host inventory it keeps) with no extra argument. It does not pin the field or file.
+- The D4 guards' later charges come from real runs on the ledger, so they do not pin the ledger row shape.
+- The isolation test strips the test's own folder from the exit marker before it looks for "isolation".
+- To copy the column format, I read the first three lines of the frozen `lists/sample.tsv`. No test reads it.
 - Killing an `sh` worker leaves its `sleep` child holding the pipe, which adds about 30 s to the kill path. The slow
   worker in the isolation guard uses `exec sleep`. Production workers are single Python processes, so this does not
   affect them.
@@ -81,7 +86,11 @@ The six loader test bodies were checked against a throwaway reference stub under
      `test_dlog_changed_inputs_...`), with `_receipt` on uncharged ledgers;
    - r1 `_bound_setup` users (`test_d6_resume_incomplete`, the three storage tests) and the extra tests
      `test_ruling12_...` and `test_no_unit_file_...`;
-   - every `_cli` run-mode call in stage 2a, and `test_q8_resume_...`.
+   - every `_cli` run-mode call in stage 2a, and `test_q8_resume_...`;
+   - D1 too: `extra._trade_docs` leaves the last row's scripted exclusions at `stop:floor` after turning it into a
+     trade. If the fix checks scripted exclusions in `_rr78_facts`, the clean case of
+     `test_trade_leg_helpers_are_bound_to_the_chosen_pair` turns red. A one-line fixture fix in `_trade_docs` (set
+     them to the trade's outcome and next) is the remedy; it needs the same authorization.
 
    No helper-only change fixes `_cli`:
    - a verifiable D log needs a timing charge on the run's own ledger, and `test_q8_cap_kills_...`,

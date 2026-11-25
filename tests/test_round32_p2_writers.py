@@ -862,7 +862,9 @@ def _campaign(tmp: Path, games: list[tuple], *, capture_root: Path | None = None
         index["games"].append({"copy": c, "deal": d, "parts": {p: _pin(x) for p, x in paths.items()}})
     src = tmp / "accepted"
     src.mkdir(parents=True, exist_ok=True)
-    (src / "sample.tsv").write_text("\n".join("\t".join(r.values()) for r in _sample(games)) + "\n")
+    rows = _sample(games)
+    (src / "sample.tsv").write_text("\n".join("\t".join(r) for r in [list(rows[0]), *[list(r.values()) for r in rows]])
+                                    + "\n")
     (src / "coverage.json").write_text(json.dumps({"complete": True}))
     (src / "gate.json").write_text(json.dumps({"verdict": "pass"}))
     (src / "capture_index.json").write_text(json.dumps(index))
@@ -879,6 +881,10 @@ def _campaign(tmp: Path, games: list[tuple], *, capture_root: Path | None = None
               "capture_index": _pin(src / "capture_index.json"), "ledger": str(ledger),
               "outputs": [str(o) for o in outputs]}
     return record, parts
+
+
+_HOLDER = ("import fcntl, os, sys, time; fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT); "
+           "fcntl.flock(fd, fcntl.LOCK_EX); print('held', flush=True); time.sleep(float(sys.argv[2]))")
 
 
 def _loaders():
@@ -1053,8 +1059,8 @@ def test_loaders_deny_roots_cover_every_source_path(tmp_path):
 def test_loaders_one_locked_ledger_for_timing_and_scoring(tmp_path):
     """Loader contract and ruling 5. Required: "Use the same locked Mac ledger for timing and scoring." and D7: "Use one
     pinned host ledger for all launches." Two records naming the host ledger by its path and through a symlinked
-    folder give the same `Pins.ledger`, the resolved file; while a lock is held on one spelling, taking the lock on the
-    other raises `LedgerBusy` (one lock, one ledger, for timing and scoring alike)."""
+    folder give the same `Pins.ledger`, the resolved file; while another process holds the lock through one spelling,
+    taking the lock through the other raises `LedgerBusy` (one lock, one ledger, for timing and scoring alike)."""
     Pins, _, _, _ = _loaders()
     games = _games(2)
     record, _ = _campaign(tmp_path, games)
@@ -1065,12 +1071,15 @@ def test_loaders_one_locked_ledger_for_timing_and_scoring(tmp_path):
     bad, n = [], 2
     if Path(a.ledger) != Path(b.ledger) or str(a.ledger) != os.path.realpath(record["ledger"]):
         bad.append(f"two spellings of the ledger gave {a.ledger} and {b.ledger}")
-    with dispatch.ledger_lock(a.ledger):
-        dispatch._HELD.discard(os.path.realpath(str(a.ledger)))        # as if held by another process
-        try:
-            busy = _raises(dispatch.LedgerBusy, lambda: dispatch.ledger_lock(b.ledger).__enter__())
-        finally:
-            dispatch._HELD.add(os.path.realpath(str(a.ledger)))
+    import subprocess
+    holder = subprocess.Popen([sys.executable, "-c", _HOLDER, str(record["ledger"]), "30"], stdout=subprocess.PIPE,
+                              text=True)
+    try:
+        assert holder.stdout.readline().strip() == "held", "test construction: the holder did not take the lock"
+        busy = _raises(dispatch.LedgerBusy, lambda: dispatch.ledger_lock(b.ledger).__enter__())
+    finally:
+        holder.kill()
+        holder.wait()
     if not busy:
         bad.append("a lock on one spelling did not hold the other")
     _report("W3", bad, n, "ledgers that are not one locked file")
