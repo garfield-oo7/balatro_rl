@@ -156,10 +156,17 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # network plays the hands, no LH, no RR) with the Blueprint recorder; AO1SC = the AO1 parent scan (Stage B's
         # shadow recorder, K ranked in AO1 order, never stepped). Flag `s26c` (never `s26`: no Stage B fence applies)
         "AO1C": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1, s26c="rec"),
-        "AO1SC": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1, s26c="scan")}
+        "AO1SC": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1, s26c="scan"),
+        # Round 33 Step 1 (round33/step1_prereg.md section 3; build_design.md "Arms"): AO1C plus R's shadow (`r33sh`,
+        # round33_shadow: R decides at every Antes 4-8 exit and never acts), plus R (`rao`), plus RR78 (`rr78`)
+        "SHAO1C": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1, s26c="rec", r33sh=True),
+        "RAO1C": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1, s26c="rec", rao=True),
+        "RR78AO1C": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1, s26c="rec", rr78=True)}
 
 # shop26 Stage C: the arms the Stage C route plays (rust_shop_panel.py --stage-c-manifest); no other route plays them
 SHOP26C_ARMS = ("AO1C", "AO1SC")
+# Round 33 Step 1: the arms its runs (a), (b1) and (b2) play (scripts/round33_run.py)
+ROUND33_ARMS = ("SHAO1C", "RAO1C", "RR78AO1C")
 
 
 def stage_c_arm(arm: str) -> bool:

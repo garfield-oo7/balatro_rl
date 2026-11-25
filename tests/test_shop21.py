@@ -109,7 +109,8 @@ def test_config_digest_and_arms():
     assert rss.ARMS["RAO"] == {**rss.ARMS["AO"], "rao": True}
     assert rss.ARMS["LH2RAOa4"] == {**rss.ARMS["LH2AOa4"], "rao": True}
     assert rss.lh_config("LH2RAOa4") == rss.lh_config("LH2AOa4")
-    assert not any(v.get("rao") for k, v in rss.ARMS.items() if k not in ("RAO", "LH2RAOa4"))
+    assert rss.ARMS["RAO1C"] == {**rss.ARMS["AO1C"], "rao": True}                       # Round 33 Step 1 (b1)
+    assert not any(v.get("rao") for k, v in rss.ARMS.items() if k not in ("RAO", "LH2RAOa4", "RAO1C"))
 
 
 def test_identity_adds_only_the_rao_block(monkeypatch):

@@ -21,7 +21,7 @@ LEGACY = {"A", "B", "C", "D", "C2", "D2", "E2", "C2s", "C3", "AS", "AM", "AR", "
 # Route constants that must keep existing (a rename must not drop them from the scan below).
 PINNED_ROUTES = ("SHOP20_ARMS", "SHOP21_ARMS", "SHOP22_ARMS", "SHOP25_ARMS", "ROUND27_ARMS", "ROUND28_ARMS",
                  "ROUND29_ARMS", "ROUND29_ROUTE_ARMS", "ROUND30_ARMS", "ROUND30_ROUTE_ARMS", "ROUND31_ARMS",
-                 "ROUND31_ROUTE_ARMS", "ROUND32_ARMS", "ROUND32_ROUTE_ARMS")
+                 "ROUND31_ROUTE_ARMS", "ROUND32_ARMS", "ROUND32_ROUTE_ARMS", "ROUND33_ARMS")
 
 
 def _flatten(v) -> list[str]:
@@ -150,8 +150,8 @@ def test_stage_c_arms_reorder_with_the_ao1_scope_and_are_scanned():
     joins the legacy set, and SHOP26C_ARMS is one of the route constants the scan above reads."""
     import joker_order_rule as jor
     assert "rust_scripted_shop.SHOP26C_ARMS" in route_arms()
-    assert set(rss.SHOP26C_ARMS) == {a for a in rss.ARMS if rss.stage_c_arm(a)}
-    for arm in rss.SHOP26C_ARMS:
+    assert set(rss.SHOP26C_ARMS + rss.ROUND33_ARMS) == {a for a in rss.ARMS if rss.stage_c_arm(a)}   # Round 33 Step 1
+    for arm in rss.SHOP26C_ARMS + rss.ROUND33_ARMS:
         assert rss.ARMS[arm].get("ao") and tuple(rss.ARMS[arm]["ao_antes"]) == jor.ANTES_AO1
         assert arm not in ao_check.LEGACY_NO_REORDER_ARMS
 
