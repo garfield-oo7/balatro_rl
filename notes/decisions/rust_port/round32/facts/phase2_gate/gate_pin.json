@@ -1,0 +1,6 @@
+{
+ "note": "Gate pin for round32_p2_loaders.units_of, which reads a top-level verdict key. It names the binding replay-gate verdict (pass true, 0 failures, 0 incomplete; campaign-log verdict row 2026-11-25). Coordinator ruling: option (b), no frozen code change.",
+ "source": "replay_gate_verdict.json",
+ "source_sha256": "cfb3311e288e82508d8eb249c643f0e5335d07b962173d168f5b017407d0f054",
+ "verdict": "pass"
+}

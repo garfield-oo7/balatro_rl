@@ -19,8 +19,10 @@ DIR is one host's campaign folder (absolute paths, so one per host). It holds:
   - `coverage`: the Phase 1 OUT's `ledger.jsonl`, the immutable acceptance record that binds each accepted game's line,
     capture parts and coverage receipt (`round32_check`, "A dispatcher OUT" comment); its sha256 must be the result's
     `inputs.snapshot.ledger_sha256`;
-  - `gate`: the committed replay-gate verdict (`GATE_PATH`), sha256 `GATE_SHA256`, which must pass (`pass` true, no
-    failures, nothing incomplete);
+  - `gate`: the committed gate pin (`GATE_PIN_PATH`), {"verdict": "pass", "source", "source_sha256"}: the form
+    `round32_p2_loaders.units_of` reads (a top-level "verdict"). It must name the committed replay-gate verdict
+    (`GATE_PATH`, sha256 `GATE_SHA256`) beside it, which must pass (`pass` true, no failures, nothing incomplete).
+    Coordinator ruling 25 Nov 2026 (option b): the frozen loader is not changed;
   - `capture_index`: `DIR/capture_index.json`, written here from `round32_check.accepted_games(OUT)` (which re-verifies
     every accepted line, capture part and coverage receipt): one entry per accepted game with its records, public and
     hidden parts pinned by the acceptance record's sha256 and the size on disk. Its paths are absolute, so its sha256 is
@@ -71,6 +73,7 @@ import round32_p2_units as p2units  # noqa: E402
 ROSTER_DIGEST = "6420081d775c2f56f7c48e5c6e9b20594e3a63b29984d75501527aedc974cef2"   # round32/phase2_roster.md
 GATE_SHA256 = "cfb3311e288e82508d8eb249c643f0e5335d07b962173d168f5b017407d0f054"     # the committed gate verdict
 GATE_PATH = alloc.R32 / "facts" / "phase2_gate" / "replay_gate_verdict.json"
+GATE_PIN_PATH = alloc.R32 / "facts" / "phase2_gate" / "gate_pin.json"         # what the record pins as "gate"
 HARD_CAP_SECONDS = 6 * 3600.0          # plan section 9: Phase 2 "cap 6 Mac h"; Linux "not planned"
 PARTS = loaders.PARTS
 RECORD_SCHEMA = "round32-p2-campaign-v1"
@@ -118,23 +121,37 @@ def _sample_rows(data: bytes) -> list[dict]:
 
 
 # ------------------------------------------------------------------------------------------------ provenance
-def gate_verdict(gate_bytes: bytes, gate_sha256: str) -> str:
+def gate_verdict(gate_bytes: bytes, gate_sha256: str, source_dir=None) -> str:
     """"pass" for the committed replay-gate verdict, else CampaignError. The verdict file is
     `round32_replay_gate`'s: {"pass": not failures and not incomplete, "failures", "incomplete", ...}. Only the
-    binding PASS is wired; the fail and incomplete branches need an amendment (Sol r2 stage 2a review)."""
-    if _sha(gate_bytes) != gate_sha256:
-        raise CampaignError(f"the gate verdict's sha256 {_sha(gate_bytes)} is not the committed copy's {gate_sha256}")
+    binding PASS is wired; the fail and incomplete branches need an amendment (Sol r2 stage 2a review).
+
+    `gate_bytes` may also be the gate pin {"verdict": "pass", "source", "source_sha256"} (module docstring): then the
+    named source file beside it (in `source_dir`, default `GATE_PIN_PATH`'s folder) must hash to `gate_sha256` and
+    pass, and the pin's own `source_sha256` must equal `gate_sha256`."""
     try:
         doc = json.loads(gate_bytes)
     except ValueError:
         raise CampaignError("the gate verdict is not JSON") from None
+    if isinstance(doc, dict) and "verdict" in doc:
+        if doc.get("verdict") != "pass" or doc.get("source_sha256") != gate_sha256 \
+                or not isinstance(doc.get("source"), str) or "/" in doc["source"] or "\\" in doc["source"]:
+            raise CampaignError("the gate pin is not a pass pin naming the committed verdict")
+        src = Path(source_dir) if source_dir is not None else GATE_PIN_PATH.parent
+        try:
+            gate_bytes = (src / doc["source"]).read_bytes()
+        except OSError as e:
+            raise CampaignError(f"cannot read the gate pin's source verdict: {e}") from None
+        return gate_verdict(gate_bytes, gate_sha256)
+    if _sha(gate_bytes) != gate_sha256:
+        raise CampaignError(f"the gate verdict's sha256 {_sha(gate_bytes)} is not the committed copy's {gate_sha256}")
     if not isinstance(doc, dict) or doc.get("pass") is not True or doc.get("failures") or doc.get("incomplete"):
         raise CampaignError("the replay-gate verdict is not PASS")
     return "pass"
 
 
 def provenance(result_bytes: bytes, sample_bytes: bytes, coverage_bytes: bytes, gate_bytes: bytes, *,
-               roster_digest: str | None = None, gate_sha256: str | None = None) -> tuple[dict, str]:
+               roster_digest: str | None = None, gate_sha256: str | None = None, gate_dir=None) -> tuple[dict, str]:
     """(the Phase 1 result, the gate verdict) after the checks that tie the four pinned files to the reviewed roster:
     the result's digest is the roster's and recomputes; the sample list and the OUT's acceptance ledger are the bytes
     the result names; the gate verdict is the committed PASS. CampaignError otherwise."""
@@ -157,7 +174,7 @@ def provenance(result_bytes: bytes, sample_bytes: bytes, coverage_bytes: bytes, 
         raise CampaignError("the sample list is not the one the Phase 1 result names")
     if _sha(coverage_bytes) != snap.get("ledger_sha256"):
         raise CampaignError("the Phase 1 OUT's acceptance ledger is not the one the Phase 1 result's snapshot names")
-    return result, gate_verdict(gate_bytes, gate_sha256 or GATE_SHA256)
+    return result, gate_verdict(gate_bytes, gate_sha256 or GATE_SHA256, gate_dir)
 
 
 # ------------------------------------------------------------------------------------------------ capture index
@@ -200,7 +217,7 @@ def _forbidden_ledgers(out: Path) -> set[str]:
 
 
 def make_record(directory, phase1_out, *, ledger=None, prior_outputs=(), result=alloc.RESULT, sample=alloc.SAMPLE,
-                gate=GATE_PATH, roster_digest: str | None = None, gate_sha256: str | None = None) -> dict:
+                gate=GATE_PIN_PATH, roster_digest: str | None = None, gate_sha256: str | None = None) -> dict:
     """Write `DIR/capture_index.json` and `DIR/campaign.json` for this host (module docstring); returns the record."""
     import round32_check
     d = Path(directory).expanduser().resolve()
@@ -214,7 +231,7 @@ def make_record(directory, phase1_out, *, ledger=None, prior_outputs=(), result=
     except OSError as e:
         raise CampaignError(f"cannot read a pinned input: {e}") from None
     phase1, verdict = provenance(data["phase1_result"], data["sample"], data["coverage"], data["gate"],
-                                 roster_digest=roster_digest, gate_sha256=gate_sha256)
+                                 roster_digest=roster_digest, gate_sha256=gate_sha256, gate_dir=files["gate"].parent)
     games = round32_check.accepted_games(out, "block")
     want = phase1["inputs"]["snapshot"].get("games")
     if len(games) != want:
@@ -265,7 +282,8 @@ def load(directory, *, roster_digest: str | None = None, gate_sha256: str | None
         raise CampaignError(f"the record is {record.get('host')!r}'s; this host is {socket.gethostname()!r}")
     pins = loaders.Pins(record)
     phase1, verdict = provenance(pins.read("phase1_result"), pins.read("sample"), pins.read("coverage"),
-                                 pins.read("gate"), roster_digest=roster_digest, gate_sha256=gate_sha256)
+                                 pins.read("gate"), roster_digest=roster_digest, gate_sha256=gate_sha256,
+                                 gate_dir=Path(record["gate"]["path"]).parent)
     return SimpleNamespace(dir=d, record=record, pins=pins, phase1=phase1, gate=verdict,
                            sample_rows=_sample_rows(pins.read("sample")))
 
@@ -392,19 +410,9 @@ def write_dlog(directory, *, timing_out=None, **expect) -> dict:
             raise CampaignError(f"{timing_out} has no receipt and no exit marker: is the timing launch still running?")
     frames = alloc.frames(c.phase1, c.sample_rows)
     allocation = alloc.allocate(frames)
-    try:
-        return p2dlog.write_dlog(receipt, c.pins.ledger, allocation, frames=frames, units=units,
-                                 units_of=loaders.units_of(c.pins, c.gate), cap_seconds=s["cap_seconds"],
-                                 workers=s["workers"], out=c.dir / DLOG, units_out=c.dir / SCORING)
-    except loaders.PinError as e:
-        if "is not the pinned verdict" in str(e) and "verdict" not in json.loads(c.pins.read("gate")):
-            raise CampaignError(
-                "BLOCKER (frozen code): D needs a shrink, and the shrink prepares units through "
-                "round32_p2_loaders.units_of, which reads a top-level \"verdict\" key from the pinned gate file; the "
-                "committed replay-gate verdict has {\"pass\": true} and no \"verdict\" key, so units_of refuses "
-                f"({e}). Nothing was written. A coordinator ruling on the frozen loader or the gate pin is needed."
-            ) from None
-        raise
+    return p2dlog.write_dlog(receipt, c.pins.ledger, allocation, frames=frames, units=units,
+                             units_of=loaders.units_of(c.pins, c.gate), cap_seconds=s["cap_seconds"],
+                             workers=s["workers"], out=c.dir / DLOG, units_out=c.dir / SCORING)
 
 
 def run(directory, **expect) -> list[str]:

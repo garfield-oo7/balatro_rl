@@ -115,7 +115,10 @@ def _inputs(tmp: Path, games: list[tuple], out: Path, *, gate_doc=None) -> dict:
     (src / "phase1_result.json.gz").write_bytes(_gz(result))
     gate = json.dumps(gate_doc or {"pass": True, "failures": [], "incomplete": [], "accepted_games": len(games)})
     (src / "gate.json").write_bytes(gate.encode())
-    return {"result": src / "phase1_result.json.gz", "sample": src / "sample.tsv", "gate": src / "gate.json",
+    pin = {"verdict": "pass", "source": "gate.json", "source_sha256": _sha(gate.encode())}   # the committed pin's form
+    (src / "gate_pin.json").write_text(json.dumps(pin))
+    return {"result": src / "phase1_result.json.gz", "sample": src / "sample.tsv", "gate": src / "gate_pin.json",
+            "gate_source": src / "gate.json",
             "expect": {"roster_digest": result["digest"], "gate_sha256": _sha(gate.encode())}}
 
 
@@ -222,9 +225,15 @@ def _rewrite_result(s, edit):
     ("sample", lambda s: s.inp["sample"].write_bytes(s.inp["sample"].read_bytes() + b"\n"), "sample list"),
     ("acceptance ledger", lambda s: (s.out / "ledger.jsonl").write_text(
         (s.out / "ledger.jsonl").read_text() + "\n"), "acceptance ledger"),
-    ("gate sha256", lambda s: s.kw.update(gate_sha256="0" * 64), "committed copy"),
-    ("gate not pass", lambda s: (s.inp["gate"].write_text('{"pass": false, "failures": [1], "incomplete": []}'),
-                                 s.kw.update(gate_sha256=_sha(s.inp["gate"].read_bytes()))), "not PASS"),
+    ("gate sha256", lambda s: s.kw.update(gate_sha256="0" * 64), "not a pass pin naming the committed verdict"),
+    ("gate not pass", lambda s: (s.inp["gate_source"].write_text('{"pass": false, "failures": [1], "incomplete": []}'),
+                                 s.kw.update(gate_sha256=_sha(s.inp["gate_source"].read_bytes())),
+                                 s.inp["gate"].write_text(json.dumps({"verdict": "pass", "source": "gate.json",
+                                     "source_sha256": _sha(s.inp["gate_source"].read_bytes())}))), "not PASS"),
+    ("gate pin names another verdict", lambda s: s.inp["gate"].write_text(json.dumps(
+        {"verdict": "pass", "source": "gate.json", "source_sha256": "0" * 64})), "not a pass pin"),
+    ("gate pin not pass", lambda s: s.inp["gate"].write_text(json.dumps(
+        {"verdict": "fail", "source": "gate.json", "source_sha256": s.kw["gate_sha256"]})), "not a pass pin"),
     ("phase 1 ledger", lambda s: s.kw.update(ledger=s.out / "ledger.jsonl"), "Phase 1 ledger"),
 ])
 def test_record_refuses_inputs_that_are_not_the_reviewed_ones(tmp_path, case, mutate, why):
@@ -352,33 +361,29 @@ def test_timing_dlog_run_end_to_end_at_the_full_caps(tmp_path):
         camp.write_dlog(c.dir, **c.expect)
 
 
-def test_dlog_shrink_is_blocked_by_the_gate_file_shape(tmp_path):
-    """BLOCKER reproduction. A forecast that does not fit at the full caps needs a shrink, which prepares units
-    through the frozen `round32_p2_loaders.units_of`; that reads a top-level "verdict" key, and a gate verdict in the
-    committed file's shape ({"pass": true, ...}, no "verdict") makes it refuse. `dlog` reports the blocker and
-    writes nothing."""
+def test_dlog_shrink_works_through_the_gate_pin(tmp_path):
+    """Coordinator ruling 25 Nov 2026 (option b). A shrink prepares units through the frozen
+    `round32_p2_loaders.units_of`, which reads a top-level "verdict" key. The record pins the gate pin
+    {"verdict": "pass", "source", "source_sha256"}, which names the verdict file in the committed shape ({"pass": true},
+    no "verdict"). The shrunk allocation then prepares and the D log verifies for `run`."""
     c = _campaign(tmp_path)
     _timed(c, 20.0 + 15.0 / 0.8 * 0.5)          # 20 s charged; 0.8 x the rest fits about half the work units at D 32
-    with pytest.raises(camp.CampaignError, match="BLOCKER"):
-        camp.write_dlog(c.dir, **c.expect)
-    assert not (c.dir / camp.DLOG).exists() and not (c.dir / camp.SCORING).exists()
-    # another pin refusal inside units_of (a changed pin, not the verdict) passes through as itself
+    dl = camp.write_dlog(c.dir, **c.expect)
+    assert dl["shortfall"] is False and dl["D"] == dispatch.TIMING_D and dl["loss_cap"] < alloc.CAP
+    assert camp.run(c.dir, **c.expect)[2] == "run"
+
+
+def test_dlog_passes_other_pin_refusals_through(tmp_path):
+    """A pin refusal inside `units_of` (a changed pin) passes through as itself, and nothing is written."""
+    c = _campaign(tmp_path)
+    _timed(c, 20.0 + 15.0 / 0.8 * 0.5)
     def changed(pins, gate):
         def build(allocation):
             raise loaders.PinError("capture_index: the bytes at the pinned path are not the pinned artifact")
         return build
     with patch.object(camp.loaders, "units_of", changed), pytest.raises(loaders.PinError, match="capture_index"):
         camp.write_dlog(c.dir, **c.expect)
-
-
-def test_dlog_shrink_works_when_the_gate_pin_carries_a_verdict_key(tmp_path):
-    """Contrast to the blocker: with a gate file that also carries {"verdict": "pass"} the same shrink prepares the
-    shrunk allocation through `units_of` and the D log verifies for `run`. Only the gate file's shape differs."""
-    c = _campaign(tmp_path, gate_doc={"pass": True, "failures": [], "incomplete": [], "verdict": "pass"})
-    _timed(c, 20.0 + 15.0 / 0.8 * 0.5)
-    dl = camp.write_dlog(c.dir, **c.expect)
-    assert dl["shortfall"] is False and dl["D"] == dispatch.TIMING_D and dl["loss_cap"] < alloc.CAP
-    assert camp.run(c.dir, **c.expect)[2] == "run"
+    assert not (c.dir / camp.DLOG).exists()
 
 
 def test_dlog_and_run_refuse_without_their_inputs(tmp_path):

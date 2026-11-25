@@ -4,27 +4,24 @@ The exact command sequence for the coordinator, from the pinned Phase 1 inputs t
 the Mac. The driver is `scripts/round32_p2_campaign.py`; it only wires the frozen stage 2a modules (frozen at
 `cbbffa198`). Brief: `round32/p2_launch_wiring_brief.md`. Tests: `tests/test_round32_p2_campaign.py`.
 
-## Blocker: the shrink path refuses the committed gate file
+## The gate pin (coordinator ruling, 25 Nov 2026: option b)
 
-**Read this first.** The frozen loader `round32_p2_loaders.units_of` reads a top-level `"verdict"` key from the pinned
-gate file and refuses unless it equals the gate string. The committed replay-gate verdict
-(`facts/phase2_gate/replay_gate_verdict.json`, sha256 `cfb3311e...f054`) is `round32_replay_gate`'s format:
-`{"pass": true, "failures": [], "incomplete": [], ...}`. It has no `"verdict"` key.
+The frozen loader `round32_p2_loaders.units_of` reads a top-level `"verdict"` key from the pinned gate file. The
+binding replay-gate verdict (`facts/phase2_gate/replay_gate_verdict.json`, sha256 `cfb3311e...f054`) has
+`{"pass": true, ...}` and no `"verdict"` key. The ruling leaves frozen code unchanged. The record pins
+`facts/phase2_gate/gate_pin.json`:
 
-What this breaks and what it does not:
-- `record`, `units`, `timing` and `run` do not read the gate's content through the loaders. `Pins`, `write_units` and
-  the dispatcher's `_campaign` check only its sha256 and size. These steps work.
-- `dlog` calls `units_of` only when D needs a shrink, that is when the forecast at the full caps does not fit even at
-  D = 32. Then `units_of` raises `PinError`. The driver catches it, writes nothing and reports `BLOCKER (frozen code)`.
-  At the full caps `dlog` works.
-- Reproduced on synthetic files: `test_dlog_shrink_is_blocked_by_the_gate_file_shape`. The contrast test
-  `test_dlog_shrink_works_when_the_gate_pin_carries_a_verdict_key` shows that only the file's shape differs.
+```json
+{"verdict": "pass", "source": "replay_gate_verdict.json", "source_sha256": "cfb3311e...f054"}
+```
 
-The driver pins the committed file as the brief says. It does not pin a driver-written verdict file instead, and it
-does not change the loader: either is a ruling on frozen material. The coordinator rules before a launch that might
-shrink. The two options are (a) amend `units_of` to read the replay gate's `pass` field, or (b) pin a reviewed
-`{"verdict": "pass", ...}` file whose provenance names the committed verdict. The forecast at the full caps is known
-only after timing, so this must be settled before `dlog` runs.
+Its sha256 is `705f20d2666c374440b5695bd955d287471fb2c0bdc59ecc094508f45e5dae78`. The driver's `gate_verdict` checks:
+- the pin is a pass pin;
+- the pin names the committed verdict's sha256;
+- the source file beside it hashes to that value and passes.
+
+The shrink path then prepares through `units_of`; see `test_dlog_shrink_works_through_the_gate_pin`. Judgment calls 1
+and 15 below describe the blocker as it stood before this ruling.
 
 ## What each pin names
 
@@ -35,7 +32,7 @@ Each pin is `{path, sha256, bytes}`, made from the bytes on that host by `record
 | `phase1_result` | `notes/decisions/rust_port/round32/results/phase1_result_v2.json.gz` in the checkout | its `digest` field is `6420081d775c2f56f7c48e5c6e9b20594e3a63b29984d75501527aedc974cef2` (`phase2_roster.md`), and `round32_phase1.verify_result` recomputes it |
 | `sample` | `notes/decisions/rust_port/round32/lists/sample.tsv` in the checkout | sha256 is the result's `inputs.lists.sample` (`42037e3a...`) |
 | `coverage` | `<Phase 1 OUT>/ledger.jsonl` | sha256 is the result's `inputs.snapshot.ledger_sha256` (`9b9c4f47...`) |
-| `gate` | `notes/decisions/rust_port/round32/facts/phase2_gate/replay_gate_verdict.json` in the checkout | sha256 `cfb3311e288e82508d8eb249c643f0e5335d07b962173d168f5b017407d0f054`, and `pass` is true with no failures and nothing incomplete |
+| `gate` | `notes/decisions/rust_port/round32/facts/phase2_gate/gate_pin.json` in the checkout (naming `replay_gate_verdict.json`) | sha256 `cfb3311e288e82508d8eb249c643f0e5335d07b962173d168f5b017407d0f054`, and `pass` is true with no failures and nothing incomplete |
 | `capture_index` | `<DIR>/capture_index.json`, written by `record` | built from `round32_check.accepted_games(OUT)`; the accepted game count equals the result's `inputs.snapshot.games` (1655) |
 
 Why these files:
@@ -163,8 +160,8 @@ receipt, the pinned host ledger, the frozen full-cap allocation of the pinned re
 gate)` and the settings. It writes `$DIR/dlog.json` and `$DIR/scoring_units.json`, and refuses if `dlog.json`
 exists. Expected: a JSON with `D` (256, 128, 64 or 32), `loss_cap`, `clear_cap` (600 and 600 unless shrunk),
 `work_units`, `forecast_seconds`, `shortfall` false, `remaining_cap_seconds`, `workers` and `host`. A timing shortfall
-writes a shortfall D log and no scoring units; then there is no scoring launch. **If D needs a shrink, this step stops
-with the BLOCKER above and writes nothing.**
+writes a shortfall D log and no scoring units; then there is no scoring launch. **If D needs a shrink, it prepares the shrunk units
+through the gate pin above.**
 
 ### 6. Run (Mac)
 
