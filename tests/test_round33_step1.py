@@ -6,6 +6,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -573,6 +574,22 @@ def test_gate3():
     assert r33.gate3(short, c2o, True)["result"] == "unresolved"
     assert r33.conflict("stop", 0.317) and r33.conflict("unresolved", 0.4)
     assert not r33.conflict("stop", 0.316) and not r33.conflict("pass", 0.5) and not r33.conflict("stop", None)
+
+
+def counts_side(counts: list[int]) -> dict[str, dict[int, int]]:
+    """Per pinned copy (PINS order): deal -> blinds, raised by 1 on the copy's first counts[i] deals."""
+    return {a: {d: 10 + (d % 3) + (d - 939000 < k) for d in r33.B1_DEALS} for a, k in zip(r33.PINS, counts)}
+
+
+def test_gate3_decides_on_the_exact_paired_effect():
+    """Sol r1 probe EXACT_INTEGER_BOUNDARY: 3,600 paired blinds over 15,000 games is exactly +0.24 (pass), and 4,755
+    is exactly +0.317 (the conflict line), although the float lineage means land just below both."""
+    c2o = counts_side([0] * 15)
+    g = r33.gate3(counts_side([156, 288, 295, 180, 332, 244, 199, 175, 314, 163, 241, 140, 335, 292, 246]), c2o, True)
+    assert g["D"] == Fraction(6, 25) and g["result"] == "pass"
+    g = r33.gate3(counts_side([305, 227, 386, 282, 398, 236, 389, 411, 173, 288, 411, 200, 366, 185, 498]), c2o, True)
+    assert g["D"] == Fraction(317, 1000) and g["result"] == "pass"
+    assert r33.conflict("stop", g["D"]) and r33.conflict("unresolved", g["D"])
 
 
 # ------------------------------------------------------------------------------------------------ I0 game choice
