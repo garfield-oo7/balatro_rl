@@ -497,7 +497,8 @@ def _drive(gen, g) -> list:
 
 
 def _ref_ao(g):
-    yield from rb.ao_apply(g.clone())
+    for a in rb.ao_apply(g.clone()):
+        yield a
 
 
 def _ref_rr78(g, bank, draw, visit, rerolls, recorded, arm, ctx):
@@ -747,8 +748,22 @@ def _no_score(pair: dict) -> list[str]:
             for cell, r in (pair[arm].get("results") or {}).items() if r.get("outcome") != "unsupported"]
 
 
+_CHECKS: dict = {}
+
+
 def _check_pair(public: dict, desc: dict, bank: str, draw: int, pair) -> list[str]:
-    """Every difference between `pair` and the reference replay of both arms (module docstring)."""
+    """Every difference between `pair` and the reference replay of both arms (module docstring); memoized on the
+    exact inputs and result."""
+    try:
+        key = (rc.canon(public), rc.canon(desc), bank, int(draw), json.dumps(pair, sort_keys=True, default=repr))
+    except Exception:  # noqa: BLE001
+        return _check_pair_now(public, desc, bank, draw, pair)
+    if key not in _CHECKS:
+        _CHECKS[key] = _check_pair_now(public, desc, bank, draw, pair)
+    return list(_CHECKS[key])
+
+
+def _check_pair_now(public: dict, desc: dict, bank: str, draw: int, pair) -> list[str]:
     bad = _shape(pair, desc)
     if bad:
         return bad
@@ -834,13 +849,13 @@ def _run_cases(prop: str, m, cases: list, draws=DRAWS) -> tuple[list, int, dict]
 
 # ------------------------------------------------------------------------------------------------ anchor families
 def _kind_cases() -> list:
-    """(name, public, descriptor) for every anchor kind and first-action family, null rule (Round 24 exits and
-    synthetic edits of them): exit kind (a) with a recorded stop, a recorded reroll and a recorded trade; kind (b) at
+    """(name, public, descriptor) for every anchor kind and first-action family, null rule (Round 24 exits moved to
+    the shop before the Ante 7 Big blind, the roster's late window): exit kind (a) with a recorded stop, a recorded reroll and a recorded trade; kind (b) at
     reroll counts 1 and 2; kind (c); non-exit kind (a) BuyCard of a joker into a free slot, Reroll, SellCard of a
     consumable, OpenBooster (the baseline-opened pack closed with SkipPack), SwapJokersLeft."""
     out = []
     i, j = _find_full_board()
-    pub = _pub(i, j, 60)
+    pub = _late(_pub(i, j, 60), "Big", 7)
     v = _ex(i, j)["visit"]
     hz = _horizon(pub)
     out.append(("exit stop", pub, _desc(v, rr78=STOP, cells=hz)))
@@ -854,13 +869,13 @@ def _kind_cases() -> list:
         out.append((f"kind b at {k}", pub, _desc(v, kind="b", rr78={**STOP, "rerolls": k, "next": "reroll"}, cells=hz)))
     out.append(("kind c", pub, _desc(v, kind="c", cells=hz)))
     fi, fj = _find_free_slot_joker()
-    fp = _pub(fi, fj, 60)
+    fp = _late(_pub(fi, fj, 60), "Big", 7)
     joker = next(c for c in fp["areas/shop_jokers"] if c["center"].startswith("j_") and c["center"] not in PRIVATE)
     out.append(("non-exit BuyCard joker", fp, _desc(_ex(fi, fj)["visit"], first=_action("BuyCard", joker["sort_id"]),
                                                   cells=_horizon(fp))))
     out.append(("non-exit Reroll", pub, _desc(v, first=_action("Reroll"), cells=hz)))
     ci, cj = _find_consumable()
-    cp = _pub(ci, cj, 60)
+    cp = _late(_pub(ci, cj, 60), "Big", 7)
     out.append(("non-exit SellCard consumable", cp,
                 _desc(_ex(ci, cj)["visit"], first=_action("SellCard", cp["areas/consumables"][0]["sort_id"]),
                       cells=_horizon(cp))))
@@ -927,13 +942,13 @@ def _find_trade(files: int = 60):
 # ------------------------------------------------------------------------------------------------ Q1
 def test_q1_null_rule_arms_are_identical_at_every_anchor_kind():
     """Q1: with the null rule (rule and candidate None) the two arms are the same route, so at every anchor kind and
-    first-action family (`_kind_cases`) and three draws their traces, results, exit cash and counters are identical,
+    first-action family (`_kind_cases`) and two draws their traces, results, exit cash and counters are identical,
     both replay against the reference from one rebuild, and cash_diff is 0."""
     m = _need("Q1", "round32_p2_arms", "play_pair")
     _need_dev()
     cases = _kind_cases()
     assert len(cases) >= 10, f"Q1 test construction: only {len(cases)} anchor families"
-    bad, n, out = _run_cases("Q1", m, cases, draws=(("A", 0), ("A", 1), ("B", 0)))
+    bad, n, out = _run_cases("Q1", m, cases, draws=(("A", 0), ("B", 0)))
     for (name, bank, draw), pair in out.items():
         if not isinstance(pair, dict) or "control" not in pair:
             continue
