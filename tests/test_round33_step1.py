@@ -448,9 +448,8 @@ def test_classify():
     assert c.status == "positive" and c.first_pass_qualifying is True
     c = r33.classify([r33_row(visit=9), r33_row(visit=10, scorer_fail=1, scored=2, fully_scored_negative=0)])
     assert (c.status, c.exit) == ("unresolved", None)
-    c = r33.classify([r33_row("no_offer", visit=9, current_attempt=0, eligible=0, scored=0, fully_scored_negative=0),
-                      r33_row(visit=10), r33_row(visit=11)])
-    assert (c.status, c.exit["visit"], c.status_strict_q2) == ("negative", 10, "none")
+    c = r33.classify([r33_row(visit=9), r33_row(visit=10), r33_row(visit=11)])
+    assert (c.status, c.exit["visit"]) == ("negative", 9)
     c = r33.classify([r33_row(visit=9, **nonqual(n_jokers=4)),
                       r33_row("swap", visit=20, ante=7, r_guard=0, **nonqual())])
     assert (c.status, c.first_pass_qualifying) == ("none", False)
@@ -459,6 +458,25 @@ def test_classify():
     assert r33.classify([]).status == "none"
     with pytest.raises(ValueError):
         r33.classify([r33_row("swap", post_base_ok=0)])
+
+
+REFUSED = [r33_row(outcome, current_attempt=0, eligible=0, scored=0, pairs_legal=0, fully_scored_negative=0)
+           for outcome in ("free_slot", "no_offer", "hidden", "stone", "no_pass")]   # R answered before any scoring
+
+
+def test_q2_any_unscored_qualifying_exit_blocks_the_negative():
+    """Sol r1 probe ELIGIBLE / UNSCORED: frozen Q2, "a copy-deal with any unscored qualifying exit never counts". A
+    qualifying R refusal before scoring hides no pass (not U) but still keeps the copy-deal from N, before or after the
+    fully scored exit; with 14 other confirmed s1 probe negatives that copy-deal must not lift N[s1,probe] to 15."""
+    for refused in REFUSED:
+        for rows in ([dict(refused, visit=9), r33_row(visit=10)], [r33_row(visit=9), dict(refused, visit=10)]):
+            assert r33.classify(rows).status == "none", (refused["outcome"], rows[0]["visit"])
+    cells = {("s1", "probe"): {"negative": 14}}
+    classes = fake_classes(cells)
+    split = r33.checked_allocation()
+    key = next(k for k, c in classes.items() if k[0] == AGENT and split[k[1]] == "probe" and c.status == "none")
+    classes[key] = r33.classify([dict(REFUSED[1], visit=9), r33_row(visit=10)])
+    assert ("N[s1,probe]", 14, 15, "stop") in r33.gates_12(classes)["gate1_negatives"]
 
 
 def test_floor_table():
