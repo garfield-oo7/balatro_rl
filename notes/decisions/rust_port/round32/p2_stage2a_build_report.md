@@ -5,7 +5,20 @@
 arms and their continuation, target recording, and the dispatcher with worker isolation, caps, resume and the
 timing and D rule.
 
-**Commits** (branch `round32`, not pushed): `d8c1042cf` arms and policy, `f410c390a` dispatcher, then this report.
+**Commits** (branch `round32`, not pushed): `d8c1042cf` arms and policy, `f410c390a` dispatcher, `7902bb36f`
+dispatcher fixes (battery pause, charge on failure, stderr tail), and the report commits.
+
+## Not wired yet (the coordinator needs these before the timing batch)
+
+1. **No command writes UNITS.json from Phase 1 documents.** `build_units(allocation, docs_of, first_of, gate)` exists
+   and passed a smoke test on synthetic capture documents. The two loaders it takes are not written: one reads a
+   game's Phase 1 capture documents, the other reads the Phase 1 first-point key [step, order, kind] per (rule, copy,
+   deal). Writing them means opening Phase 1 files, which the firewall forbids.
+2. **No command writes DLOG.json.** `choose_D(receipt, remaining_cap, workers, frames)` returns the D log. Nothing yet
+   reads the receipt and the ledger, computes the remaining cap and writes the file. Without `frames`, `choose_D` calls
+   `alloc.load_frames()`, which opens the Phase 1 result. No test or probe called it that way.
+3. **Output size may pass plan 9's 1 GB cap.** See "Output size" below. The unit file format was left unchanged,
+   because stage 2b's needs are not known here.
 
 ## Modules
 
@@ -63,17 +76,33 @@ timing and D rule.
 - The CLI has `timing` and `run` modes. One loop owns each launch: spawning, reaping, the hard cap less every ledger
   charge, 1.5 x the forecast less the run-mode charges, SIGTERM, and kill on stop. The loop drains each worker's pipes
   in a thread.
-- OUT holds `binding.json`, `units/<unit>.json` (written to a temporary file, then renamed), `workers.jsonl`,
+- **Battery pause** (A6 item 17, plan 10). Every 30 s (Round 31's `POWER_EVERY`) the loop samples `power()`. On macOS
+  that is `pmset -g batt`, which must say AC Power; an error reads as battery. On battery the loop freezes every
+  worker (SIGSTOP), dispatches nothing, and resumes (SIGCONT) when AC returns. Paused time is left out of the ledger
+  charge, out of both limits and out of worker active seconds. Each pause and resume goes to `OUT/power.jsonl`.
+  Other hosts always run. A synthetic check (the probe patched to report battery for 5 s of a 13 s run, output under
+  `jobs/`) charged 7.3 s and logged one pause and one resume.
+- The ledger row is written in the loop's `finally`, so a launch is charged even when the dispatcher fails. A
+  dispatcher error while keeping a result counts as a failed worker, with its message. A failed worker's row keeps
+  the last 2000 characters of its stderr, so an isolation AssertionError can be told apart from other failures.
+- OUT holds `binding.json`, `power.jsonl`, `units/<unit>.json` (written to a temporary file, then renamed), `workers.jsonl`,
   `timing_receipt.json` and `exit.json`. The ledger gets one row per launch that spawned a worker.
 
 ## Test results
 
 | Suite | Result |
 |---|---|
-| `tests/test_round32_p2_stage2a.py` | 40 passed, 0 failed (358.7 s) |
-| stage 1 (`test_round32_p2_stage1.py`, `_r1`, `_r2`, `_r3`), `test_round32_p2_alloc.py`, `test_round32_p2_map_vectors.py`, `test_ao_rule.py` | 117 passed. In the combined run, `test_G5_programmatic_entry_refuses_code_it_cannot_trace_to_source` failed once with `OSError: [Errno 122] Disk quota exceeded`: the `/tmp` tmpfs has a per-user quota, and other projects' scratch folders were using it. Rerun alone, it passed. |
+| `tests/test_round32_p2_stage2a.py` | 40 passed, 0 failed. Final run at `7902bb36f` with `--basetemp` under `jobs/round32_p2_stage2a/` (off `/tmp`), clean, 292.4 s. |
+| stage 1 (`test_round32_p2_stage1.py`, `_r1`, `_r2`, `_r3`), `test_round32_p2_alloc.py`, `test_round32_p2_map_vectors.py`, `test_ao_rule.py` | 117 passed. Final run at `7902bb36f` with `--basetemp` under `jobs/`, clean, 321.9 s. |
 
-No test was edited, skipped or weakened. Nothing failed to pass.
+**Reruns after a write error.** One test was rerun after a write error:
+`test_round32_p2_stage1_r3.py::test_G5_programmatic_entry_refuses_code_it_cannot_trace_to_source`. In the first
+combined run (at `f410c390a`) it failed with `OSError: [Errno 122] Disk quota exceeded`. `/tmp` is a tmpfs with a
+per-user quota (`usrquota`), and other projects' scratch folders were using it. Rerun alone, it passed. Both final runs
+above put pytest's temporary folders under `jobs/` and had no write error. No other test was rerun after an error.
+
+No test was edited, skipped or weakened. Nothing failed to pass. No test exercises the "control lacks RR78" path
+beyond `test_q8_prepare_gates_every_anchor_and_holds_the_m2_ruling` (gate fail and incomplete), which passes.
 
 ## Judgment calls where the frozen texts are silent (for the reviewer)
 
@@ -131,6 +160,10 @@ No test was edited, skipped or weakened. Nothing failed to pass.
     The test covers only recorded rerolls. A later amendment changes this one function. Each ARM's `adapter_rr78`
     flag records what each draw actually ran.
 
+    The route classes beyond recorded rerolls, and the ARM's `adapter_rr78` flag, were written before the
+    coordinator's gate message and go beyond the frozen test. They are left as they are, because any trimmed form
+    would build in a reading of its own.
+
     **Moot since the gate passed.** The coordinator reported the binding replay gate verdict as "pass" (`2a529f631`),
     so production `prepare` calls use gate "pass" and this branch never fires. Deferred reading (2) is moot. The
     function stays only because the frozen Q8 test requires the fail and incomplete refusals. Nothing was built or
@@ -185,6 +218,39 @@ A follow-up in-process run of 8 draws per unit recorded what each unit plays.
   seconds per unit on this box at W = 4 under load, are the better guide to a unit that survives the horizon.
 - **Guess.** Allow 25-60 Linux active seconds per work unit at D = 32 for the forecast, scaled by D/32. The
   production timing receipt replaces this number.
+
+**Benchmark checklist** (a ballpark: one run of each unit).
+- **n and load.** Each unit ran once (n = 1), at load average 4.5 with another child on the box. Treat the numbers as
+  a ballpark, not a forecast.
+- **Limiter.** Simulation inside the worker: P32's preview-best-play previews every 1-5 card combination at each hand
+  decision, and RR78 runs R's estimator in the qualifying visit. Worker start-up is 0.61-0.68 s (3 runs: a worker
+  given 64 instant map refusals), about 1-3% of a unit.
+- **Errors (question 4).** The receipt is complete with 8 of 8 units. No worker failed. In the follow-up, 64 of 64
+  pairs were ok.
+- **Work happened (question 7).** The follow-up counted blinds selected and hand decisions from the traces (table
+  above).
+
+## Output size (plan 9: 1 GB cumulative per machine)
+
+- **Measured.** One run-mode unit at D = 32 (64 pairs, full traces) wrote 693,168 bytes for the 6-blind development
+  anchor (201,385 gzip) and 292,543 bytes for the 1-blind moved anchor (68,122 gzip). Output went under `jobs/`.
+- **Inferred.** A6 item 8's work units number at most 1,200, one per selected unit; anchors shared across clear targets
+  make it fewer. The exact count needs the Phase 1 frames, which were not read.
+
+| D | Raw MB per 6-blind unit | Raw GB at 1,200 units | Gzip GB at 1,200 units |
+|---:|---:|---:|---:|
+| 32 | 0.69 | 0.83 | 0.24 |
+| 64 | 1.39 | 1.66 | 0.48 |
+| 128 | 2.77 | 3.33 | 0.97 |
+
+- **What this means.** At D = 64 or more, the raw unit files can pass the 1 GB cap. The pre-registered estimate was
+  under 50 MB. Options for the coordinator:
+  - gzip the unit files (fits up to about D = 64-128);
+  - drop the per-step `hash` and `fields` from stored traces and keep the action names, outcomes and flags (a
+    stage 2b question);
+  - keep full traces for a fixed sample of draws only.
+
+  None of these was applied.
 
 ## Firewall
 
