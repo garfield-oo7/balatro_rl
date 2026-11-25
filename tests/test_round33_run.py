@@ -710,6 +710,141 @@ def test_watchdog_under_nohup_ignores_a_hangup(tmp_path):
     assert proc.wait(timeout=30) == 0 and exit_code(out) == "0"
 
 
+def finished_child(out: Path, pad: int = 0) -> str:
+    """A child that writes a finished b1-like OUT (manifest, results, done.json bound to both) and exits 0; `pad` bytes
+    of results push OUT over a disk cap on the final write."""
+    return (f"import hashlib, json, pathlib; o = pathlib.Path({str(out)!r});"
+            f"(o / 'manifest.json').write_text('{{}}');"
+            f"r = json.dumps({{'results': [], 'pad': 'x' * {pad}}}); (o / 'results.json').write_text(r);"
+            f"d = {{'kind': 'b1', 'arm': 'RAO1C', 'validity': [], 'ao_check': 'pass',"
+            f" 'manifest_sha256': hashlib.sha256((o / 'manifest.json').read_bytes()).hexdigest(),"
+            f" 'results_sha256': hashlib.sha256(r.encode()).hexdigest()}};"
+            f"(o / 'done.json').write_text(json.dumps(d))")
+
+
+def test_cap_exit_disagrees_probe(tmp_path):
+    """Sol r1 finding 8 (CAP_EXIT_DISAGREES): the child writes done.json, then exits 0 with OUT over the disk cap. OUT.exit
+    carries the watchdog's capped code, never the child's 0, and the done.json is not certifiable."""
+    out = tmp_path / "out"
+    proc = watchdog(out, finished_child(out, pad=2_000_000), disk_cap="1000000")
+    assert proc.returncode == W.CAPPED_EXIT and json.loads((out / W.CAPPED).read_text())["reason"] == "disk"
+    assert exit_code(out) == str(W.CAPPED_EXIT)
+    assert (out / "done.json").exists()
+    with pytest.raises(SystemExit, match="capped"):
+        R.certify(out)
+
+
+def test_a_clean_finished_out_certifies_and_a_changed_one_does_not(tmp_path):
+    out = tmp_path / "out"
+    assert watchdog(out, finished_child(out)).returncode == 0 and exit_code(out) == "0"
+    assert R.certify(out)["results_sha256"] == hashlib.sha256((out / "results.json").read_bytes()).hexdigest()
+    W.exit_path(out).write_text("1\n")
+    with pytest.raises(SystemExit, match="exit"):
+        R.certify(out)
+    W.exit_path(out).write_text("0\n")
+    (out / "results.json").write_text("{}")
+    with pytest.raises(SystemExit, match="results_sha256"):
+        R.certify(out)
+
+
+def test_capped_beats_done_in_run(b1, mac_i0, tmp_path):
+    """A done.json written before the final cap check never makes run() report the OUT as done."""
+    R.write_manifest(tmp_path, b1, mac_i0)
+    (tmp_path / "done.json").write_text('{"games": 15000}')
+    (tmp_path / W.CAPPED).write_text('{"reason": "disk"}')
+    with pytest.raises(SystemExit, match="capped"):
+        R.run(tmp_path, i0=mac_i0)
+
+
+def test_active_gap_probe(tmp_path):
+    """Sol r1 finding 8 (ACTIVE_GAP): the child finishes while the watchdog alone is held up for 1 s (cap 0.5 s, tick
+    0.1 s). The delay is active time (monotonic deltas, no gap rule): the run is capped, never a success."""
+    out = tmp_path / "out"
+    proc = watchdog(out, "import time; time.sleep(0.8)", time_cap="0.5", wait=False)
+    time.sleep(0.15)
+    os.kill(proc.pid, signal.SIGSTOP)
+    time.sleep(1.0)
+    os.kill(proc.pid, signal.SIGCONT)
+    assert proc.wait(timeout=30) == W.CAPPED_EXIT
+    cap = json.loads((out / W.CAPPED).read_text())
+    assert cap["reason"] == "time" and cap["active_seconds"] >= 1.0
+    assert exit_code(out) == str(W.CAPPED_EXIT)
+
+
+def test_pause_and_resume_commands_exclude_only_the_pause(tmp_path):
+    """`round33_watchdog.py pause OUT` stops the child's group and `resume OUT` continues it; the ledger records the
+    interval and it is not counted. The child's own work (30 x 0.05 s) is counted."""
+    out = tmp_path / "out"
+    beat = tmp_path / "beat"
+    child = (f"import time\nfor i in range(30):\n    open({str(beat)!r}, 'w').write(str(i)); time.sleep(0.05)")
+    proc = watchdog(out, child, wait=False)
+    time.sleep(0.5)
+    ctl = [sys.executable, str(WATCHDOG)]
+    assert subprocess.run([*ctl, "pause", str(out)], timeout=30).returncode == 0
+    held = beat.read_text()
+    time.sleep(1.5)
+    assert beat.read_text() == held                                      # the child's group is stopped
+    assert subprocess.run([*ctl, "resume", str(out)], timeout=30).returncode == 0
+    assert proc.wait(timeout=30) == 0 and exit_code(out) == "0"
+    rows = ledger(out)
+    events = [r["event"] for r in rows]
+    assert events.count("pause") == 1 and events.count("resume") == 1
+    t_pause = float(next(r["epoch"] for r in rows if r["event"] == "pause"))
+    t_resume = float(next(r["epoch"] for r in rows if r["event"] == "resume"))
+    assert t_resume - t_pause >= 1.4
+    wall = float(rows[-1]["epoch"]) - float(rows[0]["epoch"])
+    assert 1.2 < float(rows[-1]["active"]) < wall - 1.2
+
+
+def write_ledger(out: Path, rows: list[dict]) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    full = [{**{c: "0" for c in W.COLUMNS}, **r} for r in rows]
+    (out / W.LEDGER).write_text("\t".join(W.COLUMNS) + "\n" + "".join("\t".join(str(r[c]) for c in W.COLUMNS) + "\n"
+                                                                     for r in full))
+
+
+def test_a_crashed_segment_adds_one_tick_and_says_so(tmp_path):
+    """The previous watchdog died after a tick (no exit row) and its child group is gone: the new segment counts one of
+    the crashed segment's ticks for the unrecorded tail, in a ledger row of its own."""
+    out = tmp_path / "out"
+    dead = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
+    dead.wait()
+    write_ledger(out, [{"segment": 1, "event": "start", "active": "0.000", "child": dead.pid, "tick": "2.0"},
+                       {"segment": 1, "event": "tick", "counted": "2.000", "active": "2.000", "child": dead.pid,
+                        "tick": "2.0"}])
+    assert watchdog(out, "pass").returncode == 0
+    rows = ledger(out)
+    tail = [r for r in rows if r["event"] == "crash_tail"]
+    assert len(tail) == 1 and tail[0]["segment"] == "2" and float(tail[0]["counted"]) == pytest.approx(2.0)
+    assert float(rows[-1]["active"]) >= 4.0
+
+
+def test_a_crashed_segment_whose_child_still_runs_is_refused(tmp_path):
+    out = tmp_path / "out"
+    alive = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
+    try:
+        write_ledger(out, [{"segment": 1, "event": "tick", "active": "2.000", "child": alive.pid, "tick": "2.0"}])
+        marker = tmp_path / "started"
+        proc = watchdog(out, f"open({str(marker)!r}, 'w')")
+        assert proc.returncode not in (0, W.CAPPED_EXIT) and not marker.exists()
+        assert exit_code(out) == str(proc.returncode)
+    finally:
+        alive.kill()
+        alive.wait()
+
+
+def test_an_unreadable_ledger_refuses_to_run_and_to_certify(tmp_path):
+    out = tmp_path / "out"
+    assert watchdog(out, finished_child(out)).returncode == 0
+    lines = (out / W.LEDGER).read_text().splitlines(keepends=True)
+    (out / W.LEDGER).write_text("".join([lines[0], "garbage\n", *lines[1:]]))
+    with pytest.raises(SystemExit, match="ledger"):
+        R.certify(out)
+    marker = tmp_path / "started"
+    proc = watchdog(out, f"open({str(marker)!r}, 'w')")
+    assert proc.returncode not in (0, W.CAPPED_EXIT) and not marker.exists()
+
+
 def test_tree_bytes_is_the_apparent_size(tmp_path):
     (tmp_path / "a").write_bytes(b"x" * 10)
     (tmp_path / "d").mkdir()
