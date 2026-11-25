@@ -358,6 +358,7 @@ class World:
 
 
 def run_main(tmp_path, *extra, workers=2):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     f = tmp_path / "dev.tsv"
     f.write_text(i0_list(list(DEALS), ["base", "base", "ext", "ext"]))
     out = tmp_path / "out"
@@ -384,6 +385,42 @@ def test_extension_games_are_priced_and_the_report_binds_each_roster(tmp_path, m
         assert x["roster_sha256"] == hashlib.sha256(I.s1.i0_text(rows[:n]).encode()).hexdigest()
         assert all(isinstance(c["pass"], bool) for c in x["checks"].values())
     assert rep["arms"]["RAO1C"]["coverage_pass"] is True and rep["tree_clean"] is True and rep["optimize"] == 0
+
+
+def test_iv_checks_rr_trades_too(tmp_path, monkeypatch):
+    """Sol r2 RR_IV_MISSING: RR's swaps (R's execute, here after a reroll) are checked by (iv) like R's; a swap the
+    capture missed fails b2 only."""
+    games = world_games()
+    World(monkeypatch, games)
+    code, rep, _ = run_main(tmp_path / "ok")
+    checks = rep["arms"]["RR78AO1C"]["checks"]
+    assert code == 0 and "iv" in checks and checks["iv"]["pass"] and checks["iv"]["trades"] == 2
+    games["RR78AO1C"][(P1, 974001)][1]["trades"] = []                  # the capture missed an executed RR swap
+    World(monkeypatch, games)
+    code, rep, _ = run_main(tmp_path / "gap")
+    assert code == 2 and not rep["arms"]["RR78AO1C"]["checks"]["iv"]["pass"]
+    assert [rep["arms"][a]["pass"] for a in ("SHAO1C", "RAO1C", "RR78AO1C")] == [True, True, False]
+
+
+def test_priced_and_traced_plays_must_agree_in_every_game(tmp_path, monkeypatch):
+    """Sol r2 PRICED_TRADE_IGNORED: the priced RAO1C play of 974001 traded, the traced one did not. Every game of every
+    arm, traded or not, must be the same in both plays apart from timing."""
+    games = world_games()
+    k = (P1, 974001)
+    priced = {("RAO1C", k): game(974001, rao=[r_swap(5)], events=EV_R)}
+    World(monkeypatch, games, priced=priced)
+    code, rep, _ = run_main(tmp_path / "trade")
+    assert code == 1 and not rep["arms"]["RAO1C"]["checks"]["passes_agree"]["pass"]
+    timing = game(974001, rao=[{"outcome": "no_pass", "step": 3, "seconds": 9.0}])
+    timing["seconds"], timing["row"]["rao_seconds"] = 7.0, 3.0
+    World(monkeypatch, games, priced={("RAO1C", k): timing})
+    code, rep, _ = run_main(tmp_path / "timing")
+    assert code == 0 and all(rep["arms"][a]["checks"]["passes_agree"]["pass"] for a in I.ARMS)
+    other = game(974001)
+    other["row"]["steps"] = 11
+    World(monkeypatch, games, priced={("SHAO1C", k): other})
+    code, rep, _ = run_main(tmp_path / "shadow")
+    assert code == 1 and not rep["arms"]["SHAO1C"]["checks"]["passes_agree"]["pass"]
 
 
 def test_a_chunk_size_below_the_workers_is_refused_before_any_game(tmp_path, monkeypatch):
