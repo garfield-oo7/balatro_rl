@@ -2137,6 +2137,29 @@ def _refused(name: str, reason: str = "reconstruction gap") -> dict:
             "firing": "1:900000999:9:60", "ok": False, "reason": reason, "public": None, "descriptor": None}
 
 
+_BOUND: dict = {}
+
+
+def _bound_dlog(core: dict, units: list, ledger, cap: float) -> dict:
+    """`core` (the D log's choose_D keys) bound to its inputs through `round32_p2_dlog.assemble` (stage 2a r1 ruling 1):
+    a synthetic one-unit allocation and a complete receipt of the first passing units, this host and code. The same
+    inputs on the same ledger give the same D log, so a rerun on one OUT keeps its binding."""
+    import round32_p2_dispatch as disp
+    import round32_p2_dlog as dlog_mod
+    ordered = disp._ordered(copy.deepcopy(units))
+    key = (os.path.realpath(str(ledger)), rc.canon(core), rc.sha(ordered), float(cap))
+    if key not in _BOUND:
+        names = [u["unit"] for u in ordered if u["ok"]][:20] or ["timing-unit"]
+        per = {u: 1.0 / len(names) for u in names}
+        receipt = {"complete": True, "D": 32, "banks": ["A", "B"], "workers": core["workers"], "host": core["host"],
+                   "units": names, "active_seconds": per, "sum_active_seconds": sum(per.values()),
+                   "wall_seconds": 1.0, "implementation": disp.implementation()}
+        allocation = alloc.allocate({"K2": alloc.RuleFrames([alloc.Unit("K2", 1, 2, "A8-Boss", "loss", 1.0)], [], [])})
+        _BOUND[key] = dlog_mod.assemble(core, receipt=receipt, allocation=allocation, timing_units=ordered,
+                                        units=ordered, ledger=ledger, cap_seconds=float(cap))
+    return _BOUND[key]
+
+
 def _cli(d, monkeypatch, tmp_path, mode: str, units: list, *, workers: int = 2, cap: float = 600.0,
          forecast: float = 1e9, D: int = 32, deny=(), out=None, log=None, ledger=None, dlog: dict | None = None):
     """Runs the dispatcher in this process with every worker spawned through a logging wrapper (stdin, pid, open
@@ -2153,12 +2176,12 @@ def _cli(d, monkeypatch, tmp_path, mode: str, units: list, *, workers: int = 2, 
     uf = tmp_path / f"units-{time.monotonic_ns()}.json"
     uf.write_text(json.dumps(units))
     dl = tmp_path / f"dlog-{time.monotonic_ns()}.json"
-    dl.write_text(json.dumps(dlog if dlog is not None else
-                             {"D": D, "loss_cap": 600, "clear_cap": 600, "work_units": len(units),
-                              "forecast_seconds": forecast, "shortfall": False, "workers": workers,
-                              "host": socket.gethostname()}))
     out = Path(out or tmp_path / "OUT")
     led = Path(ledger or tmp_path / "ledger.jsonl")
+    core = dlog if dlog is not None else {"D": D, "loss_cap": 600, "clear_cap": 600, "work_units": len(units),
+                                          "forecast_seconds": forecast, "shortfall": False, "workers": workers,
+                                          "host": socket.gethostname()}
+    dl.write_text(json.dumps(_bound_dlog(core, units, led, cap) if mode == "run" else core))
     argv = [mode, "--units", str(uf), "--out", str(out), "--ledger", str(led), "--workers", str(workers),
             "--cap-seconds", str(cap)]
     if mode == "run":
@@ -2234,12 +2257,12 @@ def test_q2_worker_stdin_is_the_public_input_alone(monkeypatch, tmp_path, capfd)
             bad.append(f"a worker inherited descriptors {extra}")
     if _strip_token(payloads[0]) != _strip_token(payloads[1]):
         bad.append("the two workers' stdin differ apart from the routing token")
-    res = [json.loads((out / "units" / f"{u['unit']}.json").read_text()) for u in units[:2]
-           if (out / "units" / f"{u['unit']}.json").exists()]
+    res = [json.loads(gzip.decompress((out / "units" / f"{u['unit']}.json.gz").read_bytes())) for u in units[:2]
+           if (out / "units" / f"{u['unit']}.json.gz").exists()]
     if len(res) != 2 or _strip_token(res[0]["pairs"]) != _strip_token(res[1]["pairs"]):
         bad.append("the two units' outputs differ apart from the routing token (or are missing)")
     ex = _exit(out)
-    if (ex.get("refused") or {}) != {"refused-c": "reconstruction gap"} or (out / "units" / "refused-c.json").exists():
+    if (ex.get("refused") or {}) != {"refused-c": "reconstruction gap"} or (out / "units" / "refused-c.json.gz").exists():
         bad.append(f"the refused unit: exit marker refused {ex.get('refused')}")
     _fail("Q2", bad, 9, "worker inputs that are not the public input alone")
 
@@ -2597,7 +2620,7 @@ def test_q8_cap_kills_in_flight_work_and_a_spent_ledger_dispatches_nothing(monke
     out, sp1, wall1, paths = _cli(d, monkeypatch, tmp_path, "run", units, workers=2, cap=cap1)
     bad = []
     ex1 = _exit(out)
-    done = lambda u: (out / "units" / f"{u}.json").exists()           # noqa: E731
+    done = lambda u: (out / "units" / f"{u}.json.gz").exists()        # noqa: E731
     if ex1.get("status") != "capped" or "slow-two" not in (ex1.get("missing") or []):
         bad.append(f"first launch exit marker {ex1}")
     if not done("fast-one") or done("slow-two"):
@@ -2610,12 +2633,12 @@ def test_q8_cap_kills_in_flight_work_and_a_spent_ledger_dispatches_nothing(monke
     if len(led) != 1 or not cap1 - 1.0 <= charged <= cap1 + 5.0 or wall1 > cap1 + 10:
         bad.append(f"first launch: {len(led)} ledger rows charging {charged:.1f} s for a cap of {cap1:.1f} s "
                    f"(wall {wall1:.1f} s)")
-    first_bytes = (out / "units" / "fast-one.json").read_bytes() if done("fast-one") else b""
+    first_bytes = (out / "units" / "fast-one.json.gz").read_bytes() if done("fast-one") else b""
     _, sp2, _, _ = _cli(d, monkeypatch, tmp_path, "run", units, workers=2, cap=cap1, out=out, ledger=paths["ledger"])
     ex2 = _exit(out)
     if sp2 or ex2.get("status") != "capped" or "slow-two" not in (ex2.get("missing") or []):
         bad.append(f"a launch past the ledger's cap spawned {len(sp2)} workers, marker {ex2}")
-    if done("fast-one") and (out / "units" / "fast-one.json").read_bytes() != first_bytes:
+    if done("fast-one") and (out / "units" / "fast-one.json.gz").read_bytes() != first_bytes:
         bad.append("the second launch rewrote a finished unit")
     _fail("Q8", bad, 7, "cap and kill behaviour that differs from plan 9 and A6 17")
 
@@ -2677,11 +2700,11 @@ def test_q8_resume_reuses_finished_units_only_under_the_same_binding(monkeypatch
             "3600", "--d-log", str(dl)]
     p = subprocess.Popen([sys.executable, "-c", _DISPATCH_CHILD, str(ROOT / "scripts"), *argv])
     t0 = time.monotonic()
-    while not list((out / "units").glob("*.json")) and p.poll() is None and time.monotonic() - t0 < 600:
+    while not list((out / "units").glob("*.json.gz")) and p.poll() is None and time.monotonic() - t0 < 600:
         time.sleep(0.05)
     p.send_signal(signal.SIGTERM)
     p.wait(timeout=120)
-    first = {f.name: f.read_bytes() for f in (out / "units").glob("*.json")}
+    first = {f.name: f.read_bytes() for f in (out / "units").glob("*.json.gz")}
     if not first or len(first) == 3:
         raise AssertionError(f"Q8 test construction: {len(first)} of 3 units finished before the interruption")
     bad = []
@@ -2693,12 +2716,12 @@ def test_q8_resume_reuses_finished_units_only_under_the_same_binding(monkeypatch
         bad.append(f"the interrupted launch is not charged: ledger {_jsonl(led)}")
     _, sp, _, _ = _cli(d, monkeypatch, tmp_path, "run", units, workers=1, cap=3600, out=out, ledger=led, dlog=dlog)
     toks = sorted(json.loads(s["stdin"])["descriptor"]["token"] for s in sp)
-    want = sorted(u["descriptor"]["token"] for u in units if f"{u['unit']}.json" not in first)
+    want = sorted(u["descriptor"]["token"] for u in units if f"{u['unit']}.json.gz" not in first)
     if toks != want:
         bad.append(f"resume spawned {toks}, want only the unfinished {want}")
     if any((out / "units" / name).read_bytes() != b for name, b in first.items()) or _exit(out).get("status") != "complete":
         bad.append(f"resume rewrote a finished unit or did not complete ({_exit(out)})")
-    after = {f.name: f.read_bytes() for f in (out / "units").glob("*.json")}
+    after = {f.name: f.read_bytes() for f in (out / "units").glob("*.json.gz")}
     changed = copy.deepcopy(units)
     changed[1]["public"]["game/dollars"] = int(changed[1]["public"]["game/dollars"]) + 1
     for name, kw in (("another D", {"units": units, "dlog": {**dlog, "D": 16}}),
@@ -2707,7 +2730,7 @@ def test_q8_resume_reuses_finished_units_only_under_the_same_binding(monkeypatch
                      ("a host other than the allocation log's", {"units": units, "dlog": {**dlog, "host": "other-host"}})):
         _, sp3, _, _ = _cli(d, monkeypatch, tmp_path, "run", kw["units"], workers=kw.get("workers", 1), cap=3600,
                             out=out, ledger=led, dlog=kw["dlog"])
-        now = {f.name: f.read_bytes() for f in (out / "units").glob("*.json")}
+        now = {f.name: f.read_bytes() for f in (out / "units").glob("*.json.gz")}
         if sp3 or now != after or _exit(out).get("status") != "refused":
             bad.append(f"{name}: {len(sp3)} spawns, unit files changed {now != after}, marker {_exit(out)}")
     charge = float(_jsonl(led)[0].get("wall_seconds", 0)) if _jsonl(led) else 0.0

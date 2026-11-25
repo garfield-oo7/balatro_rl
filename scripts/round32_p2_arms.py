@@ -28,8 +28,11 @@ a refusal skipping it (A4 item 1; a recorded card no longer present is no longer
 treatment enters the exit sequence directly. The null rule (rule and candidate None) is the control's route (A6
 item 16). P32 (`round32_p2_policy.play_horizon`) then plays the horizon.
 
-An arm ends at its first unsupported condition (`round32_p2_policy.Stop`); each arm plays to its own end, and the pair
-is unsupported, with every cell unsupported, when either arm stopped (A6 item 7; the control's reason first). A map
+An arm ends at its first unsupported condition (`round32_p2_policy.Stop`), and the pair is unsupported, with every cell
+of both arms unsupported, when either arm stopped (A6 item 7). The control plays first; once it stops, the treatment
+does not act (Sol r1 A1): a rule's treatment is reported unplayed (no trace), the null rule's carries the control's
+identical record. A recorded first decision whose price or free-reroll fact is unknown stops the arm ("unknown
+price"). A descriptor whose rule, candidate and point kind are not one route raises ValueError (`route_failure`). A map
 refusal (`Unsupported`, `Unscorable`) is returned the same way with the map's message (A6 item 12).
 
 `isolation_state(public, descriptor)` is the process RNG states (`random`, numpy's global generator) and the canonical
@@ -219,18 +222,22 @@ def _candidate(arm: Arm, desc: dict) -> None:
         raise ValueError(f"{rule} is not a roster rule with a candidate sequence")
 
 
-def _debit(g, a) -> int:
-    """A6 item 19: the cash `a` takes in the current state (the rebound offer's price, the current reroll cost with a
-    free reroll as no debit, 0 for an action with no debit)."""
+def _debit(g, a) -> int | None:
+    """A6 item 19: the cash `a` takes in the current state: the rebound offer's price, the current reroll cost with a
+    free reroll as no debit, 0 for an action with no debit; None when a fact it needs is unknown."""
     d = g.to_dict()
-    if isinstance(a, (A.BuyCard, A.BuyAndUse)):
-        return int(d["areas"]["shop_jokers"][a.shop_index]["costs"]["cost"])
-    if isinstance(a, A.OpenBooster):
-        return int(d["areas"]["shop_booster"][a.card_index]["costs"]["cost"])
-    if isinstance(a, A.RedeemVoucher):
-        return int(d["areas"]["shop_vouchers"][a.card_index]["costs"]["cost"])
-    if isinstance(a, A.Reroll):
-        return 0 if int(d["current_round"]["free_rerolls"]) > 0 else int(d["current_round"]["reroll_cost"])
+    try:
+        if isinstance(a, (A.BuyCard, A.BuyAndUse)):
+            return int(d["areas"]["shop_jokers"][a.shop_index]["costs"]["cost"])
+        if isinstance(a, A.OpenBooster):
+            return int(d["areas"]["shop_booster"][a.card_index]["costs"]["cost"])
+        if isinstance(a, A.RedeemVoucher):
+            return int(d["areas"]["shop_vouchers"][a.card_index]["costs"]["cost"])
+        if isinstance(a, A.Reroll):
+            cr = d["current_round"]
+            return 0 if int(cr["free_rerolls"]) > 0 else int(cr["reroll_cost"])
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
     return 0
 
 
@@ -255,8 +262,15 @@ def _qualifying(arm: Arm, dr: _Draw, rule_arm: bool) -> None:
         legal = arm.game.check(a) is None
     except pm.Malformed:                               # its card is gone: no longer legal (coordinator ruling)
         a, legal = None, False
-    if legal and rule_arm:
-        legal = _debit(arm.game, a) <= int(arm.game.to_dict()["game"]["dollars"])
+    if legal and rule_arm:                             # A6 item 19: a free action on legality alone
+        debit = _debit(arm.game, a)
+        try:
+            cash = int(arm.game.to_dict()["game"]["dollars"])
+        except (KeyError, TypeError, ValueError):
+            cash = None
+        if debit is None or (debit > 0 and cash is None):
+            raise Stop("unknown price")                # an unknown required fact: the pair is missing
+        legal = debit == 0 or debit <= cash
     if legal:
         step(arm, a)
     elif not rule_arm:
@@ -281,7 +295,8 @@ def _k4_try(arm: Arm):
         raise Stop("unknown targeting")
     if u.status not in ("tuple", "untargeted"):
         return None
-    return need(arm.game, A.UseConsumable(card_index=i, target_indices=tuple(u.cards)))
+    use = A.UseConsumable(card_index=i, target_indices=tuple(u.cards))
+    return use if arm.game.check(use) is None else None       # no legal preferred use: keep the Tarot (Sol r1 A3)
 
 
 def _play(arm: Arm, dr: _Draw, public: dict, rule_arm: bool) -> None:
@@ -309,10 +324,39 @@ def _arm_out(arm: Arm | None, start: str | None, cells: list, hz: list, reason: 
             "adapter_rr78": arm.adapter_rr78}
 
 
+CANDIDATE_TYPE = {"K1": "BuyCard", "K4": "BuyCard", "K2": "OpenBooster", "K5": "OpenBooster", "K7": "OpenBooster",
+                  "K9": "OpenBooster", "K11": "RedeemVoucher", "K12": "NextRound"}      # plan 4.3's action per rule
+
+
+def route_failure(desc: dict) -> str | None:
+    """Why a descriptor's rule, candidate and point kind cannot be one route (plan 4.3, 6.2; A4 item 9; A6 item 16;
+    Sol r1 A5), or None. The null rule has rule and candidate None. A roster rule names its plan 4.3 action, with its
+    public entity (none for K12's NextRound) and no targets. K12 acts only on the network's own Reroll or BuyCard at
+    kind (a) (`round32_rules.evaluate`)."""
+    rule, cand = desc.get("rule"), desc.get("candidate")
+    if rule is None or cand is None:
+        return None if rule is None and cand is None else f"rule {rule!r} with candidate {cand!r}"
+    if rule not in ROSTER:
+        return f"rule {rule!r} is not on the Phase 2 roster"
+    if not isinstance(cand, dict) or cand.get("type") != CANDIDATE_TYPE[rule]:
+        return f"{rule}'s candidate is not {CANDIDATE_TYPE[rule]}"
+    e = cand.get("entity_sid")
+    if (e is None) != (rule == "K12") or (e is not None and (not isinstance(e, int) or isinstance(e, bool))):
+        return f"{rule}'s candidate entity {e!r}"
+    if cand.get("target_sids"):
+        return f"{rule}'s candidate carries targets"
+    if rule == "K12" and (desc.get("kind") != "a" or (desc.get("first_action") or {}).get("type")
+                          not in ("Reroll", "BuyCard")):
+        return "K12 outside the network's own Reroll or BuyCard at kind (a)"
+    return None
+
+
 def play_pair(public: dict, descriptor: dict, bank: str, draw: int) -> dict:
     """One paired draw (module docstring)."""
     if bank not in ("A", "B") or not isinstance(draw, int) or isinstance(draw, bool) or draw < 0:
         raise ValueError(f"bank {bank!r} draw {draw!r}: bank A or B and a draw index >= 0")
+    if why := route_failure(descriptor):
+        raise ValueError(f"inconsistent rule, candidate and point kind: {why}")
     token, cells = descriptor["token"], list(descriptor.get("cells") or [])
     try:
         built = pm.rebuild(copy.deepcopy(public), copy.deepcopy(descriptor), draw_seed(bank, draw))
@@ -322,11 +366,14 @@ def play_pair(public: dict, descriptor: dict, bank: str, draw: int) -> dict:
         return {"token": token, "status": "unsupported", "reason": why, "cash_diff": None, "control": out,
                 "treatment": copy.deepcopy(out)}
     hz = p32.horizon(public)
-    if descriptor["rule"] is not None and descriptor["rule"] not in ROSTER:
-        raise ValueError(f"rule {descriptor['rule']!r} is not on the Phase 2 roster")
     dr, start = _Draw(built, bank, draw), built.game.state_hash()
     arms = {}
     for name in ("control", "treatment"):
+        if name == "treatment" and arms["control"].stop is not None:
+            # A6 item 7 (Sol r1 A1): no arm acts after an unsupported condition. The null rule's treatment is the
+            # control's route, so it carries the control's record (Q1); a rule's treatment never starts.
+            arms[name] = arms["control"] if descriptor["rule"] is None else Arm(game=None)
+            break
         before = isolation_state(public, descriptor)
         arm = Arm(game=built.game.clone())
         _play(arm, dr, public, name == "treatment" and descriptor["rule"] is not None)
@@ -336,4 +383,4 @@ def play_pair(public: dict, descriptor: dict, bank: str, draw: int) -> dict:
     reason = next((a.stop for a in arms.values() if a.stop is not None), None)
     return {"token": token, "status": "ok" if reason is None else "unsupported", "reason": reason,
             "cash_diff": None if reason is not None else arms["treatment"].exit_cash - arms["control"].exit_cash,
-            **{name: _arm_out(a, start, cells, hz, reason) for name, a in arms.items()}}
+            **{name: copy.deepcopy(_arm_out(a, start, cells, hz, reason)) for name, a in arms.items()}}

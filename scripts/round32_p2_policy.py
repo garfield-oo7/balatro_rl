@@ -14,8 +14,9 @@ acquires either joker, by any route).
 
 P32 (`play_horizon`): every blind selected; at each hand decision `hand_decision` (A4 item 2's face-down rule, else
 Round 24's preview-best-play on A4 item 6's preview copy); each later shop runs S32 (`s32_next`), AO v1 and NextRound;
-a pack opened by a tag is skipped (A6 item 1). Each blind's cell is bound at entry and must be the horizon's next cell
-(A6 item 21). An enabled Ox after SelectBlind, before an exact `most_played_poker_hand`, is "private history" (A6 item
+a pack opened by a tag is skipped (A6 item 1). Each blind's cell is bound at entry and must be the horizon's next cell;
+after SelectBlind the settled ante and slot must be that cell, and the `round_eval` that credits it must belong to that
+entry (A6 item 21, Sol r1 A4). An enabled Ox after SelectBlind, before an exact `most_played_poker_hand`, is "private history" (A6 item
 11). The arm stops at the `round_eval` of the horizon's last blind or at game over (A6 item 7).
 """
 from __future__ import annotations
@@ -155,6 +156,29 @@ def ao_v1(arm: Arm) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ the horizon
+def _settled(d: dict) -> str | None:
+    """The cell of the blind a state is in after SelectBlind: its settled ante and the selected slot, which the
+    progression must also mark Current."""
+    try:
+        ante, slot = int(d["round_resets"]["ante"]), d["game"]["blind_on_deck"]
+        current = d["round_resets"]["blind_states"].get(slot)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    return f"A{ante}-{slot}" if slot in CELLS and current == "Current" else None
+
+
+def _evaluates(d: dict, cell: str) -> bool:
+    """A `round_eval` state belongs to the entry of `cell`: the same slot, still Current or now Defeated, at the
+    entry's ante (the engine has already advanced the ante after a Boss: A8-Boss reads ante 9 here)."""
+    ante, slot = int(cell[1:cell.index("-")]), cell[cell.index("-") + 1:]
+    try:
+        a, s = int(d["round_resets"]["ante"]), d["game"]["blind_on_deck"]
+        state = d["round_resets"]["blind_states"].get(slot)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return False
+    return s == slot and state in ("Current", "Defeated") and a in ((ante, ante + 1) if slot == "Boss" else (ante,))
+
+
 def play_horizon(arm: Arm, public: dict, draw_seed: str, first_hand: Callable[[Arm], Any] | None = None) -> None:
     """P32 from the state after the qualifying visit's NextRound (module docstring). `first_hand(arm)` may return one
     action to step before the first hand decision of the next blind (K4's try, A6 item 9)."""
@@ -175,7 +199,10 @@ def play_horizon(arm: Arm, public: dict, draw_seed: str, first_hand: Callable[[A
             arm.entered.append(cell)
             blind, target = cell, None
             step(arm, need(arm.game, A.SelectBlind()))
-            b = arm.game.to_dict()["blind"]
+            s = arm.game.to_dict()
+            if _settled(s) != cell:                             # A6 item 21: the blind actually entered
+                raise Stop("blind progression")
+            b = s["blind"]
             if b.get("key") == "bl_ox" and not b.get("disabled") and not exact:
                 raise Stop(PRIVATE_HISTORY)
         elif ph == "selecting_hand":
@@ -191,7 +218,7 @@ def play_horizon(arm: Arm, public: dict, draw_seed: str, first_hand: Callable[[A
             step(arm, hand_decision(arm.game, draw_seed, arm.hand_decisions))
             arm.hand_decisions += 1
         elif ph == "round_eval":
-            if blind is None or target is None:
+            if blind is None or target is None or not _evaluates(d, blind):
                 raise Stop("blind progression")
             arm.cleared.append(blind)
             if float(d["game"]["chips"]) < target:              # a Mr. Bones save (A4 item 3, A6 item 8)
