@@ -4,8 +4,8 @@
 
 The bare-Game adapter against the wrapper's own recorded R result: each Round 24 exit ran R once through the
 RunWrapper (`replacement_rule.fire`) and recorded `r_outcome`, `r_choice` and, for a swap, `r_row.sale_hash` and
-`buy_hash` (the engine hashes after the two live legs). Here `round32_rr_bare.run(policy=None, limit=1)` (exact history,
-the recorded deal and visit) runs on the raw snapshot; the outcome, the chosen pair and the two post-step hashes must
+`buy_hash` (the engine hashes after the two live legs). Here `round32_rr_bare.fire(exact_history=True)` (exact history,
+the recorded deal and visit; `run(policy=None, limit=1)` before code review r1) runs on the raw snapshot; the outcome, the chosen pair and the two post-step hashes must
 match. Prints counts only.
 """
 import sys, gzip, json, glob, collections, copy, time
@@ -19,7 +19,7 @@ for f in fs[lo:hi]:
     D = json.load(gzip.open(f)); deal = int(D['deal'])
     for ex in D['exits']:
         g = Game.from_dict(_from_json(copy.deepcopy(ex['snapshot'])))
-        fr = rb.run(g, deal, int(ex['visit']), policy=None, limit=1)
+        fr = rb.fire(g, deal, int(ex['visit']), exact_history=True)
         e = fr.evals[0]
         c['exits'] += 1
         c['outcome_equal'] += e['outcome'] == ex['r_outcome']

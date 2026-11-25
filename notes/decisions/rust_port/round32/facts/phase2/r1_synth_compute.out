@@ -1,0 +1,21 @@
+python r1_synth_compute.py OUT 6 (scripts at e7fd2bce8, unchanged since)
+6 Round 24 games, 28 replay firings, 105 replay evaluations
+check1 {'equal': 28} exceptions 0
+check2 {'equal': 105} exceptions 9
+fresh {'equal': 1} exceptions 1
+fresh population 1 members 1 incomplete [] accepted games 6
+failures []
+incomplete kinds {'105 expected evaluations, not 49': 1, '28 expected firings, not 20': 1}
+load errors []
+non-equal []
+
+python r1_synth_compute.py OUT 8 (scripts at e7fd2bce8, unchanged since)
+8 Round 24 games, 38 replay firings, 135 replay evaluations
+check1 {'equal': 38} exceptions 0
+check2 {'equal': 135} exceptions 10
+fresh {} exceptions 0
+fresh population 0 members 0 incomplete [] accepted games 8
+failures []
+incomplete kinds {'135 expected evaluations, not 49': 1, '38 expected firings, not 20': 1, 'empty fresh set (A5 Freeze reading 1)': 1}
+load errors []
+non-equal []

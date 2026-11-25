@@ -2,10 +2,12 @@
 
     python stage1_rehearsal.py LO HI   (from the worktree root; Round 24 copy-2 exit files LO..HI)
 
-Round 24 rehearsal of Check 2's mechanism: R's first evaluation on the raw state vs the public-only rebuild."""
+Round 24 rehearsal of Check 2's mechanism: R's first evaluation on the raw state (`round32_rr_bare.fire`, exact
+history) vs the public-only rebuild (`round32_replay_gate.check2_fire`); both were `run(policy=None)` before code review
+r1."""
 import sys, gzip, json, glob, collections, time, copy
 sys.path.insert(0,'scripts')
-import round32_capture as rc, round32_p2_map as m, round32_rr_bare as rb
+import round32_capture as rc, round32_p2_map as m, round32_rr_bare as rb, round32_replay_gate as gate
 from jackdaw.core.game import Game, _from_json
 fs=sorted(glob.glob('/home/lostcase/personal_projects/balatro_rl/archive/round24/replay_c2/exits/*.json.gz'))
 lo,hi=int(sys.argv[1]),int(sys.argv[2])
@@ -19,8 +21,8 @@ for f in fs[lo:hi]:
         if rc.ROUND_TARGETS and {str(x['center']) for x in pub['areas/jokers']} & {'j_fortune_teller','j_satellite'}: c['private']+=1; continue
         r=m.rebuild(pub, desc(ex['visit']), "round32-p2-A:0")
         g0=Game.from_dict(_from_json(copy.deepcopy(ex['snapshot'])))
-        fr=rb.run(g0, deal, int(ex['visit']), policy=None)
-        fb=rb.run(r.game, deal, int(ex['visit']), policy=None)
+        fr=rb.fire(g0, deal, int(ex['visit']), exact_history=True)
+        fb=gate.check2_fire(r.game, deal, int(ex['visit']))
         c['states']+=1
         e0,e1=fr.evals[0],fb.evals[0]
         ids=r.ids
