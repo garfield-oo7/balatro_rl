@@ -112,3 +112,18 @@ remove exactly the approved list and add a "Removals done" section here.
 Approving everything frees about 35 GB nominal on the Mac (less in practice: the job copies are APFS clones) and
 about 23 GB on Linux (12.6 GB of worktrees, 3.5 GB of Stage B job copy, about 10 GB from F1, less the 3.5 GB
 Stage B archive copy).
+
+## Copies done (Linux-side, 26 Nov 2026 about 00:00 SGT; nothing removed)
+
+- Source inventory of Linux `jobs/shop26` (5,415 files, sha256): `notes/decisions/disk/backup/shop26c/linux_jobs_shop26_source.sha256.gz`.
+  Its `run/out` matches `stageC/storage/stageB_out.sha256.gz` (5,292 files, `sha256sum -c` OK).
+- Linux `archive/shop26/stageB/{run,smoke}`: copy of `jobs/shop26/run` and `jobs/shop26/smoke`; all 5,415 files verify
+  against the source inventory.
+- Mac second copies (small, `rsync` then `shasum -c` on the Mac): Stage B logs, fixtures and smokes (119 files) in
+  `~/balatro_backup/from_linux/shop26_stageB_extra/` (list `shop26_stageB_extra.sha256` beside it); the Stage B out's
+  Mac copy was already in `~/balatro_backup/from_linux/shop26_run_out/`.
+- The partial Linux C2-O shard and its log (9 files): Linux `archive/shop26c/c2o_l1_partial/` and Mac
+  `~/balatro_backup/from_linux/shop26c_c2o_l1_partial/`, both verified; list
+  `notes/decisions/disk/backup/shop26c/linux_c2o_l1_partial_source.sha256.gz`.
+- Still to do after the Mac release: Mac archive (step 1), Linux second copies of the Mac-only items (step 2), the
+  refused-run comparison and archive (step 4), then F1/F2 and removals as approved.
