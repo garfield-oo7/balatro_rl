@@ -275,7 +275,7 @@ def archived_firing(firing, r_pairs) -> dict:
     _need(isinstance(helpers, list), "firing: helpers not a list")
     want = [rc.REROLL] * (n - 1) + ([rc.SELL_JOKER, rc.BUY] if is_trade else [])
     for i, h in enumerate(helpers):
-        _fields(h, HELPER_KEYS, f"helper {i}")
+        _helper_domain(h, f"helper {i}")
         _need(h["cards"] is None and h["card_sids"] is None, f"helper {i}: a Reroll, sale or buy with a card selection")
     _need([h["type"] for h in helpers] == want, f"firing: helper types {[h['type'] for h in helpers]} are not {want}")
     _need(all(h["entity_sid"] is None for h in helpers[:n - 1]), "firing: a reroll helper names an entity")
@@ -340,19 +340,32 @@ def compare_evaluation(firing: dict, k: int, r_pairs: list, got: dict, ids: dict
     return {"status": "mismatch" if fields else "equal", "fields": fields}
 
 
+def _helper_domain(h, where: str) -> dict:
+    """One archived helper's shape and identity domain (code review r2 and r3 G1), or ArchiveGap: the four shape fields
+    present; `type` an int (not a bool, float or string) naming Reroll, SellCard or BuyCard; `entity_sid` None for a
+    Reroll and an int for a sale or buy. A card selection is compared, not refused here."""
+    _fields(h, HELPER_KEYS, where)
+    _need(_int(h["type"]) and h["type"] in (rc.REROLL, rc.SELL_JOKER, rc.BUY), f"{where}: type {h['type']!r} is not "
+          "an integer Reroll, SellCard or BuyCard type")
+    _need(h["entity_sid"] is None if h["type"] == rc.REROLL else _int(h["entity_sid"]),
+          f"{where}: entity_sid {h['entity_sid']!r} is not {'null' if h['type'] == rc.REROLL else 'an integer'}")
+    return h
+
+
 def compare_check1(fixture: dict, initial_hash: str, firing) -> dict:
     """Check 1 (A3 item 3): the initial hash, every resolved helper action in order with its full shape (type, entity
     sort id and card selection: the adapter's Reroll, SellCard and BuyCard carry none, code review r2 G1), each
-    post-step hash and the stop. A fixture helper lacking a shape field is "unavailable"; `index`, `trace_index` and
-    `step` are wrapper metadata and not compared."""
+    post-step hash and the stop. A fixture helper lacking a shape field or outside the identity domain
+    (`_helper_domain`, r3 G1) is "unavailable"; `index`, `trace_index` and `step` are wrapper metadata and not
+    compared."""
     helper_types = {rc.REROLL: "Reroll", rc.SELL_JOKER: "SellCard", rc.BUY: "BuyCard"}
     trace = fixture["helper_trace"]
     try:
         for i, h in enumerate(trace):
-            _fields(h, HELPER_KEYS, f"fixture helper {i}")
+            _helper_domain(h, f"fixture helper {i}")
     except ArchiveGap as e:
         return {"status": e.status, "fields": ["fixture"], "why": str(e)}
-    want = [(helper_types.get(int(h["type"])), h["entity_sid"], h["cards"], h["card_sids"]) for h in trace]
+    want = [(helper_types[h["type"]], h["entity_sid"], h["cards"], h["card_sids"]) for h in trace]
     have = [(type(a["action"]).__name__, a["entity_sid"], None, None) for a in firing.actions]
     fields = [name for name, bad in (("initial_hash", initial_hash != fixture["pre_hash"]),
                                      ("refusal", firing.refusal is not None),
@@ -391,6 +404,10 @@ def bound_decision(docs: dict, key: str, k: int, deal: int) -> dict:
     _need(len(rows) == 1, f"{len(rows)} decision rows {ev['decision_row']}", "ambiguous")
     row = _fields(rows[0], ("copy", "deal", "visit", "step", "order", "kind", "phase", "proposal", "rr_firing",
                             "public_ref", "public_sha256"), "decision row")
+    point = [row["copy"], row["deal"], row["step"], row["order"], row["kind"]]
+    at = sum(1 for r in records["decisions"] if isinstance(r, dict) and
+             [r.get(x) for x in ("copy", "deal", "step", "order", "kind")] == point)
+    _need(at == 1, f"{at} decision rows at the full capture point {point}", "ambiguous")          # r3 G2
     kind = "a" if k == 0 else "b"
     _need([row["copy"], row["deal"], row["visit"], row["step"], row["phase"], row["kind"], row["rr_firing"]]
           == [copy_, gdeal, visit, step + k, "shop", kind, key],
@@ -542,10 +559,14 @@ def selection_facts(doc) -> tuple[tuple[int, int], list[tuple[str, int]], list[s
     ArchiveGap when a fact the selection needs is missing or ambiguous: every firing (unique key of this game) and
     evaluation (unique k, an integer `decision_row` naming exactly one decision row with an integer ante and a board
     of keyed cards), and every r_pairs row (firing, k and buy_key of an evaluation of this game). `gaps` names each
-    evaluation whose pair evidence is not complete (code review r2 G4): its r_pairs rows must number its archived
-    `pairs` and carry distinct integer (sell_sid, buy_sid) identities. Without that, an evaluation that looks
-    nonqualifying may have lost the row that qualifies it, so the population is unknown; an evaluation whose present
-    rows already qualify it is still selected (rows only add private buys)."""
+    evaluation or firing whose evidence is not complete (code review r2 and r3 G4):
+    - a firing's evaluations must be exactly k = 0 .. `evaluations` - 1 (the writer's declared count);
+    - an evaluation's r_pairs rows must number its archived `pairs`, carry distinct integer (sell_sid, buy_sid)
+      identities, and carry a nonempty string `buy_key` each;
+    - an evaluation in scope on its row (Ante 4-8, no Fortune Teller or Satellite on the board) whose present rows
+      show no private buy counts as nonqualifying only when its eligible set is complete (`_eligible_count`: the R
+      row's pairs_legal minus inel_*, which R's current_fail leaves short).
+    An evaluation whose present rows already qualify it is selected even under a gap (rows only add private buys)."""
     d = _fields(doc, ("copy", "deal", "decisions", "rr_firings", "r_pairs"), "records document")
     _ints(d, ("copy", "deal"), "records document")
     _need(all(isinstance(d[x], list) for x in ("decisions", "rr_firings", "r_pairs")), "records lists malformed")
@@ -555,6 +576,7 @@ def selection_facts(doc) -> tuple[tuple[int, int], list[tuple[str, int]], list[s
         rows.setdefault(r["row"], []).append(r)
     evals: dict[tuple[str, int], dict] = {}
     counts: dict[tuple[str, int], object] = {}
+    r_rows: dict[tuple[str, int], object] = {}
     for f in d["rr_firings"]:
         _fields(f, ("key", "evals"), "firing")
         _need(_key_parts(f["key"])[:2] == (d["copy"], d["deal"]), f"firing {f['key']} is not this game's")
@@ -572,23 +594,44 @@ def selection_facts(doc) -> tuple[tuple[int, int], list[tuple[str, int]], list[s
                   f"decision row {e['decision_row']}: ante or board malformed")
             evals[(f["key"], e["k"])] = row
             counts[(f["key"], e["k"])] = e.get("pairs")
-    buys: dict[tuple[str, int], set] = {}
+            r_rows[(f["key"], e["k"])] = e.get("eval")
     rows_of: dict[tuple[str, int], list] = {x: [] for x in evals}
     for p in d["r_pairs"]:
-        _fields(p, ("firing", "k", "buy_key"), "r_pairs row")
+        _fields(p, ("firing", "k"), "r_pairs row")
         _need((p["firing"], p["k"]) in evals, f"r_pairs row of an unknown evaluation {p['firing']} k={p['k']}")
-        buys.setdefault((p["firing"], p["k"]), set()).add(str(p["buy_key"]))
         rows_of[(p["firing"], p["k"])].append(p)
     gaps = []
-    for (f, k), ps in rows_of.items():                  # the pair evidence is complete (code review r2 G4)
+    for f in d["rr_firings"]:                           # the firing's evaluation inventory (code review r3 G4)
+        ks, n = sorted(e["k"] for e in f["evals"]), f.get("evaluations")
+        if not (_int(n) and n >= 1 and ks == list(range(n))):
+            gaps.append(f"firing {f['key']}: evaluations k={ks} are not 0..evaluations-1 (evaluations {n!r})")
+    qual = []
+    for x, row in evals.items():
+        (f, k), ps = x, rows_of[x]
         ids = [(p.get("sell_sid"), p.get("buy_sid")) for p in ps]
-        if not _int(counts[(f, k)]) or counts[(f, k)] != len(ps):
-            gaps.append(f"evaluation {f} k={k}: {len(ps)} r_pairs rows, archived pairs {counts[(f, k)]!r}")
+        keys = [p.get("buy_key") for p in ps]
+        known = {b for b in keys if isinstance(b, str) and b}
+        if len([b for b in keys if isinstance(b, str) and b]) != len(keys):          # r3 G4: usable buy identities
+            gaps.append(f"evaluation {f} k={k}: an r_pairs buy_key is not a nonempty string")
+        if not _int(counts[x]) or counts[x] != len(ps):                              # r2 G4
+            gaps.append(f"evaluation {f} k={k}: {len(ps)} r_pairs rows, archived pairs {counts[x]!r}")
         elif not all(_int(a) and _int(b) for a, b in ids) or len(set(ids)) != len(ids):
             gaps.append(f"evaluation {f} k={k}: r_pairs pair identities missing or repeated")
-    qual = [x for x, row in evals.items() if 4 <= row["ante"] <= 8 and not {b["key"] for b in row["board"]} &
-            set(rb.PRIVATE) and buys.get(x, set()) & set(rb.PRIVATE)]
+        if not (4 <= row["ante"] <= 8) or {b["key"] for b in row["board"]} & set(rb.PRIVATE):
+            continue                                    # out of scope on its own row's facts
+        if known & set(rb.PRIVATE):
+            qual.append(x)                              # a present private buy establishes it
+        elif not _eligible_count(r_rows[x], len(ps)):  # r3 G4: in scope, nonqualifying only if its set is complete
+            gaps.append(f"evaluation {f} k={k}: its eligible set is not complete ({len(ps)} rows), so its "
+                        "qualification is not established")
     return (d["copy"], d["deal"]), qual, gaps
+
+
+def _eligible_count(row, n: int) -> bool:
+    """R recorded every eligible pair: `n` rows equal its row's pairs_legal minus the inel_* counts. False when the row
+    is missing or malformed, or R stopped (current_fail) before recording the pairs it counted."""
+    return isinstance(row, dict) and all(_int(row.get(c)) for c in ROW_COUNTS) and \
+        n == row["pairs_legal"] - sum(row[c] for c in ROW_COUNTS if c.startswith("inel_"))
 
 
 def fresh_set(records: list, replay_list: list, disclosed, unknown: list | None = None) -> dict:
@@ -619,6 +662,7 @@ def fresh_set(records: list, replay_list: list, disclosed, unknown: list | None 
 
 # ------------------------------------------------------------------------------------------------ accepted inputs (G3)
 PARTS = ("records", "public", "hidden", "fixtures")
+SELECTION_FIELDS = ("firings", "values")   # coverage fields over firing completeness, pair identities, ante and board
 
 
 def _parse(part: str, raw: bytes):
@@ -704,10 +748,13 @@ def _slim(doc):
             if isinstance(r, dict) and isinstance(r.get("board"), list):
                 r["board"] = [keep(b, ("key",)) for b in r["board"]]
     if isinstance(d.get("rr_firings"), list):
-        d["rr_firings"] = [keep(f, ("key", "evals")) for f in d["rr_firings"]]
+        d["rr_firings"] = [keep(f, ("key", "evals", "evaluations")) for f in d["rr_firings"]]
         for f in d["rr_firings"]:
             if isinstance(f, dict) and isinstance(f.get("evals"), list):
-                f["evals"] = [keep(e, ("k", "decision_row", "pairs")) for e in f["evals"]]
+                f["evals"] = [keep(e, ("k", "decision_row", "pairs", "eval")) for e in f["evals"]]
+                for e in f["evals"]:
+                    if isinstance(e, dict) and isinstance(e.get("eval"), dict):
+                        e["eval"] = keep(e["eval"], ROW_COUNTS)
     if isinstance(d.get("r_pairs"), list):
         d["r_pairs"] = [keep(p, ("firing", "k", "buy_key", "sell_sid", "buy_sid")) for p in d["r_pairs"]]
     return d
@@ -731,6 +778,11 @@ def compute(capture: Path, replay_rows: list) -> dict:
     records, unknown = [], []
     for key in sorted(games):
         if key in out_games:
+            continue
+        fields = (games[key].get("coverage") or {}).get("fields") or {}
+        if failed := [x for x in SELECTION_FIELDS if fields.get(x)]:                  # r3 G4
+            unknown.append(f"copy {key[0]} deal {key[1]}: its verified coverage receipt fails {failed}, which put "
+                           "the game's selection facts in doubt")
             continue
         doc, why = _accepted_part(games[key], "records")
         why = why or _foreign(doc, key)
