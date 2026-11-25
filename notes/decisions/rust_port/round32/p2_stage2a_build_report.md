@@ -454,3 +454,234 @@ Synthetic inputs, the writer-shaped capture documents of the stage 2a tests and 
 Nothing under `runs/round32_phase1/` or `runs/round32_phase2/` was opened. No arm, rebuild, writer or dispatcher ran on
 a Phase 1 state, and the writers were not run on real Phase 1 data. Linux, at most 4 cores (`taskset`). pytest
 `--basetemp` and `TMPDIR` were under `jobs/round32_p2_stage2a_r1_fix/`.
+
+## r2 fixes (25 Nov 2026)
+
+**Goal.** Close Sol's stage 2a review r2 (`notes/decisions/advisor/round32_p2s2a_code_review_sol_r2.md`) under the fix
+brief `p2_stage2a_r2_fix_brief.md` and its 6 coordinator rulings. Build the portable validators and the loaders.
+Commits on `round32` (not pushed): `e44725ac5` (code and loaders), `c4b5ba2bc` (test setup edits, dispatcher
+docstring), `b50b576b5` (an untargeted card the engine refuses, found in the advisor's final check) and the report
+commit.
+
+### Bar conflict first: one writers test needed literal changes
+
+`tests/test_round32_p2_writers.py::test_dlog_logs_caps_forecast_order_quotas_and_zero_strata` asserted a 3-row ledger,
+6.0 charged seconds, 994.0 s remaining and a 20.0 s receipt wall. A receipt bound to its own ledger charge (D4) cannot
+meet all four: the 20 s timing launch is itself a ledger row. I kept the receipt-to-charge equality and changed three
+literals: `"rows": 3` to 4, `"charged_seconds": 6.0` to 26.0, `"remaining_cap_seconds": 994.0` to 974.0. The forecast
+literal (20.0 x 256/32 x 25/20) and `"cap_seconds": 1000.0` are unchanged. The alternative was to add the fixture's
+timing charge to the hard cap (then `cap_seconds` becomes 1020.0 and the rows and charged seconds still change), so
+three edits is the smallest change. Ruling 1 covers row counts only for run-mode rows; this edit goes beyond it.
+
+Two more test edits fall outside ruling 1's list. Each follows a frozen requirement the r2 tests also assert:
+- `tests/test_round32_p2_stage2a_r1.py::_evaluated` (used by `test_a4_blind_relabel`) built a Boss `round_eval` at the
+  entry ante. Sol r2 call 7 (CHANGE) and the r2 test `test_a4_boss_eval_engine_contract` require ante + 1 on the
+  pinned engine, so the guard "settles on the Ante 8 Boss" went red. The fixture now raises the ante by one for a Boss
+  evaluation (2 lines). The assertion is unchanged.
+- `tests/test_round32_p2_stage2a_r1.py::test_d3_descriptor_leak` built its clean unit as an in-scope kind (a) exit
+  (`_instant_anchor`, Ante 4) with no RR78 facts. Sol r2 A5 and `test_a5_rr_route_binding` require that route to be
+  refused before stdin, so the positive control went red. The clean descriptor now carries `rr78=cases.STOP` (count
+  0, the recorded stop), one argument. The assertion is unchanged.
+
+### Per finding, what changed
+
+**Arms and policy** (`round32_p2_arms.py`, `round32_p2_policy.py`)
+- **A3 legality.** `_ut(game, area, e)` now applies the engine's action check to every visible tuple before U_T's
+  ranking: `UseConsumable` for a consumable, `PickPackCard` for a pack card. It runs the frozen
+  `round32_rules.resolve` code over only the accepted tuples, through a copy of the function whose `legal_tuples`
+  returns that list (judgment call 1). K4 keeps the Tarot, and K5 and K9 move to the next card or skip the pack, only
+  when no accepted tuple is a preferred one. An untargeted card is "untargeted" when the engine accepts its use and
+  "unavailable" when it refuses it (so K9 moves on, not "unknown targeting"). `u_t` uses the same ranking.
+- **A3 unknown target info.** A target-info result that is not two integers and a boolean is "unknown"; K4, K5 and K9
+  then stop with "unknown targeting". Before, `int(None)` raised TypeError.
+- **A4 Ox.** After SelectBlind an Ox whose `disabled` flag is not a boolean (absent, None, a string) stops the arm with
+  "private history", even with an exact hand (A6 item 11).
+- **A4 Boss evaluation.** `_evaluates` credits a Boss only at `round_eval` with ante = entry ante + 1, the slot still
+  bound. A Small or Big blind still needs the entry ante. The cell stays keyed to the entry ante.
+- **A5 routes.** `route_failure(desc, public=None)` now checks the point kind, first action and RR78 facts for every
+  descriptor, the null rule included: kind (b) needs NextRound first and its decision at count >= 1; kind (c) needs
+  NextRound first and no RR78 facts; a kind (a) non-exit carries no RR78 facts; an in-scope kind (a) exit needs its
+  decision at count 0; an out-of-scope exit carries none (ruling 5). Scope comes from `public`
+  (`public_in_scope`). `input_failure` (before stdin and again in the worker), `play_pair` (the arm entry) and
+  `prepare` all pass `public`.
+
+**Dispatcher, timing and D** (`round32_p2_dispatch.py`, `round32_p2_dlog.py`)
+- **D1.** `_anchor` requires the public document's own copy and deal. `_rr78_facts` requires a row's scripted
+  exclusions, when recorded, to be the firing's evaluation at that count (rule RR78, firing key, k, outcome, next),
+  every helper to have the full shape (`type`, `step`, `entity_sid`, `card_sids`, `cards`), and, for a firing that
+  ends in a trade, the final chosen pair to be the trade legs for every anchor of that firing (counts 0, 1, 2), not
+  only the trade row.
+- **D2.** `build_units` reads the firing key only through `_verified_firing`, which re-runs the join; a refused row
+  with "reconstruction gap" has no firing. A records document that is a list or a string, or whose decisions are an
+  integer or a dict, gives one refused row with the work unit's identity, not a crash.
+- **D4 receipt.** The timing receipt now carries `units_sha256` (the full manifest it timed), `runtime` and
+  `charge` = {"ledger": the resolved ledger path, "launch": id}. Every ledger row now carries `launch`, `out`,
+  `todo_sha256` (the unit names) and `active_sha256` (the finished units' active seconds). `write_dlog` refuses,
+  before `choose_D`, a receipt whose manifest digest is not that of the units given, whose runtime is not
+  `runtime()`, whose ledger is not the given path (ruling 6: a byte-identical copy elsewhere is refused), or whose
+  launch does not have exactly one complete timing row on that ledger with the receipt's host, wall seconds, units
+  and active seconds. The row is found by its launch id, so later charges do not matter.
+- **D4 D log.** The D log adds `charge` ({"index", "row"}, the charge row verbatim) and `full_work_units`. These keys
+  are outside `DLOG_KEYS`, which stage 2b's loader reads, so its fixtures are unaffected. `verify_dlog` now also
+  checks: the arithmetic in `dlog_failures` (below); the receipt's D4 provenance present and its runtime equal to this
+  one's; the embedded allocation's own work units (from its selected unit keys) equal to the units given; the pinned
+  ledger path in the receipt, the D log and the run; the recorded ledger bytes' row count and charged seconds; and the
+  recorded charge row at its index, matching the receipt.
+- **D4 arithmetic and ruling 2** (`dlog_failures`, pure). Remaining cap = hard cap less the recorded charged seconds,
+  exactly. Forecast = the cancelled formula of the receipt's wall, D and the work-unit count, exactly. The forecast
+  fits 0.8 x the remaining cap. At the full caps no larger D fits (ruling 2). A shrink must be D = 32 at one equal cap
+  below 600, and the full-cap forecast at D = 32 must not fit (A6 item 3). When the receipt carries its provenance,
+  the D log's full-cap evidence (`timing_units_sha256`) is the timed manifest, and the embedded charge row is the
+  receipt's.
+- **D6.** `unit_problems` now requires the doc's cells to be the unit's requested cells, and per record: the pair
+  reason (a string for an unsupported pair, None for an ok one) and cash difference (a number for an ok pair, None for
+  an unsupported one); per arm (`_arm_problems`): results naming exactly the requested cells, each with an outcome in
+  {cleared, not_cleared, unsupported}, a reason key (string or None) and a boolean save; exactly the five boolean
+  flags; exit cash (integer or None); hand decisions (integer >= 0); adapter use (boolean); start hash and trace
+  exactly on draws 0-3. It runs on publication and on resume.
+- **D7 deadline.** The deadline is rechecked after each power probe and right before process creation, after the
+  payload and the worker argv are built. A unit not spawned stays pending.
+- **D7 pauses.** Battery pauses are kept as intervals. A worker's active seconds and the launch charge subtract only
+  the pause time inside their own interval, so a pause before the first spawn is not charged.
+- **D7 teardown.** Every worker in flight is killed even when one kill raises. The SIGTERM handler is restored. A
+  teardown error marks the launch "failed", the charge is still written, and the first error is re-raised.
+- **Isolation (ruling 3).** A worker that ends non-zero with an AssertionError naming `isolation_state changed` writes
+  `fatal` on its ledger row. `_run` and `_timing` refuse any later launch on that host ledger, in the same OUT or a new
+  one, with an exit marker that names the failure. The failed launch's own marker names it too. Any other worker
+  crash still ends the launch "failed" but is not fatal; the run may resume.
+- **Cumulative disk cap.** `_run` counts every output folder the host ledger's launches wrote (`out` on each row),
+  every `--host-output` folder (new flag, for Phase 1 outputs) and every folder in `OUT/inventory.json` (written at
+  each launch, so a resume keeps it), plus OUT. It refuses a launch when that total is at the cap, and a publish that
+  would pass it.
+- **Ruling 4.** The binding stores the first launch's `disk_cap_bytes`. A resume with a higher value is refused; a
+  lower one applies.
+- **Hard cap before D log.** When the D log does not verify and the hard cap is already spent, `_run` exits "capped"
+  instead of "refused" (nothing could run). The isolation refusal still comes first (judgment call 4).
+
+**Portable validators**
+- `round32_p2_dispatch.validate_unit(doc, bound)`: ValueError on any D6 violation; `bound` = {"unit": the UNITS row,
+  "D": int}. It wraps `unit_problems`, which stage 2b already calls.
+- `round32_p2_dlog.verify_receipt(receipt, dlog)`: ValueError listing every `dlog_failures` item. It reads no file
+  and does not compare against the current host, tree or ledger.
+
+**Loaders** (`scripts/round32_p2_loaders.py`, new): `Pins`, `PinError`, `docs_of`, `units_of` to the W3 header.
+`Pins(record)` checks every pin when built; `read` re-checks sha256 and size each time. `docs_of` resolves a game only
+through the pinned capture index and checks each part's pin before parsing, then that every document, decision row and
+artifact record names that game. `units_of` re-checks every campaign pin and the gate verdict (PinError), then runs
+`build_units` with the pinned first keys. `deny_roots` returns the resolved folders of every pinned file, capture
+part, the ledger and every output. `inventory(prior)` counts every file under the listed outputs plus the prior
+inventory's. Tested on synthetic pinned artifacts only.
+
+### Test edits under ruling 1
+
+All are setup edits. Assertions are unchanged except the three literals above.
+- `tests/test_round32_p2_stage2a.py`:
+  - New fixture helpers `_exact_timing`, `_allocation_units` and `_genuine_run_inputs`, replacing `_bound_dlog`.
+  - `_cli` run mode now builds its D log the production way: allocated identities, an exact-wall timing launch through
+    `main` on the run's own ledger, then `write_dlog` (judgment call 2).
+  - `test_q8_cap_kills_...` and `test_q8_the_cap_counts_...`: the ledger rows counted are run-mode rows only.
+  - `test_q8_resume_...`: setup through `_genuine_run_inputs`, the subprocess run gets the hard cap that function
+    gives, and both ledger reads use run-mode rows only.
+- `tests/test_round32_p2_stage2a_r1.py`: `_bound_setup` makes a genuine D log at D = 32 (7.5 s timing charge, 20 s
+  hard cap, so the `--cap-seconds 20` in the extra tests still matches), with a `forecast` option. Plus the two edits
+  outside ruling 1 listed above.
+- `tests/test_round32_p2_stage2a_r1_extra.py`: `_trade_docs` sets the last row's scripted exclusions to the trade (one
+  line). `test_no_unit_file_...` asks `_bound_setup` for its forecast instead of editing the D log after writing.
+- `tests/test_round32_p2_writers.py`: `_write_units` records the manifest and the test's ledger; `_receipt` returns
+  the genuine receipt of an exact-wall timing launch on that ledger, with the requested names and fields replacing its
+  own where they differ; `_dlog_call` appends its ledger rows to that ledger instead of writing a new file.
+  `test_dlog_shrink_...` passes a 30 s hard cap (its 20 s timing charge plus the 10 s remaining its docstring
+  states). The three `test_dlog_logs_...` literals above.
+
+### New judgment calls
+
+1. **A3 ranking without touching the frozen module.** `round32_rules.resolve` reads `legal_tuples` from its module
+   globals. `_resolve_among` calls a copy of the function, built with `types.FunctionType` from the same code object,
+   whose globals map returns the engine-accepted tuples. `round32_rules` is not edited or patched at runtime. The
+   alternative, copying the ranking rules into the arms module, would let the two drift.
+2. **Exact-wall timing in the fixtures.** Under ruling 2, a D = 32 log needs a forecast between 0.4 and 0.8 of the
+   remaining cap, and the timing wall is the forecast x timed/allocated. A real timing on the run's ledger therefore
+   takes about as long as the run it sizes. The fixtures run `main(["timing"])` with `_Proc` doubles that answer at
+   once and a frozen clock, so the ledger charge, receipt and D log are produced by the production code with a wall the
+   test chooses. In `_cli` the fixture's own timing charges are added to the hard cap the run gets, so each test's
+   `cap` still means the budget left after the charges the test itself made. With no forecast the D log's forecast is
+   0.75 of the remaining cap (the hard cap binds first); with a forecast F the remaining cap is 2F (1.5F binds first).
+3. **Isolation detection.** A worker failure is an isolation failure when its stderr holds an AssertionError with
+   `isolation_state changed` (the message `play_pair` raises). Any other crash keeps the old "failed" status but is
+   not fatal (ruling 3), so `test_no_unit_file_...`'s `exit 1` worker still reads "failed".
+4. **Exit precedence.** Isolation stop, then the D log ("capped" if it fails while the hard cap is spent, else
+   "refused"), then the allowlist, then the binding and the raised disk cap, then the disk inventory.
+5. **Receipt binds active seconds.** The charge row carries a digest of the finished units' active seconds, so a
+   receipt whose timed units or active seconds are edited no longer matches its charge
+   (`test_d4_dlog_forecast_change_after_shrink`: after a shrink the first 20 scoring units are the timed ones, so only
+   the active seconds differed).
+6. **What `verify_receipt` requires.** It always checks the receipt (complete for the D log's workers, its digest,
+   host and a non-empty implementation) and the D log's arithmetic. It checks the D4 provenance (manifest digest and
+   charge row) only when the receipt carries those fields; `verify_dlog` requires them always. So a hand-built receipt
+   with consistent arithmetic, like stage 2b r1's `_case`, passes the portable check. I ran
+   `test_portable_receipt_validator` once: 1 passed. That run used the stage 2b agent's uncommitted
+   `round32_p2_load.py` in the shared worktree, so it is a check of compatibility, not of their final code. Stage 2b's
+   own suites read `DLOG_KEYS` and `unit_problems`; both stay compatible (`DLOG_KEYS` unchanged, the new keys
+   separate).
+7. **Ruling 3 wording.** The ruling says a non-isolation crash "leaves the run interrupted". I read that as "not fatal,
+   may resume" and kept the exit status "failed", because `test_no_unit_file_...` asserts "failed" for an `exit 1`
+   worker.
+8. **Out-of-scope exit route (ruling 5)** is checked only when `public` is given; `route_failure(desc)` without it
+   admits an exit at count 0 or with no facts.
+9. **Disk inventory.** Prior outputs come from the ledger rows' `out`, which only launches that spawned a worker write.
+   A refused run's binding and exit files are not counted until a later launch on that OUT spawns.
+
+### Left open or untested (for the coordinator and Sol r3)
+
+- **Sol call 12 (CHANGE), uncovered source roots.** The dispatcher still does not refuse a launch whose actual source
+  folders are not covered. `Pins.deny_roots()` returns the covering roots; the launcher must pass each as `--deny`.
+  The dispatcher itself does not read the pin record.
+- **Shrink cap.** `verify_dlog` checks a shrink's D, equal caps and that the full caps did not fit, but cannot
+  re-derive that the cap is the largest that fits: it has no frames. `write_dlog` computes it with `choose_D`.
+- **Rulings implemented without a test that runs them:** ruling 2 (a smaller D than the largest that fits), ruling 4
+  (a raised disk cap on resume), ruling 5 (an out-of-scope exit with RR78 facts), ruling 6 at `write_dlog` (a copy of
+  the ledger elsewhere), and the new-OUT half of ruling 3. The r2 tests leave these out as "reading needed".
+- **New surface:** the `--host-output` flag, `OUT/inventory.json`, the extra ledger row fields, the receipt's
+  provenance fields, the D log's `charge` and `full_work_units`, and `validate_unit`'s `bound` shape.
+
+### Still not wired (replaces the r1 list)
+
+The loaders exist and are tested on synthetic pins. Still to wire, by the coordinator after review: a pin record for
+the accepted artifacts; passing `Pins.deny_roots()` as `--deny` and the Phase 1 output folders as `--host-output`;
+and handing the writers the parsed Phase 1 result, the sample rows, `docs_of(pins)` and `units_of(pins, gate)`.
+
+### Test results
+
+Final runs at `b50b576b5`, Linux, cores 0-3 (`taskset`), `--basetemp` and `TMPDIR` under
+`jobs/round32_p2_stage2a_r2_fix/`. Logs: `jobs/round32_p2_stage2a_r2_fix/final/` (git-ignored).
+
+| Suite | Result |
+|---|---|
+| `tests/test_round32_p2_stage2a_r2.py` | 17 passed (no edit) |
+| `tests/test_round32_p2_writers.py` | 15 passed (9 old, 6 loader) |
+| `tests/test_round32_p2_stage2a.py` | 40 passed |
+| `tests/test_round32_p2_stage2a_r1.py` | 26 passed |
+| `tests/test_round32_p2_stage2a_r1_extra.py` | 9 passed |
+| The five files above together | 107 passed, 715 s |
+| The other Round 32 suites (`test_round32.py`, `test_round32_dispatch.py`, `_p2_alloc`, `_p2_load`, `_p2_map_vectors`, stage 1 and `_r1`-`_r3`, `_p2_stage2b`, `_phase1`, `_real`, `_rules`, `test_ao_rule.py`) | 591 passed, 6 skipped, 15 failed, 940 s |
+
+The 15 failures are not from this fix:
+- 14 are stage 1 replay-gate tests. The gate refuses because `round32_p2_estimate.py` and `round32_p2_load.py` are
+  not the bytes of HEAD: another agent (stage 2b) has uncommitted edits to them in the shared worktree. In a clean
+  checkout of `b50b576b5` (a temporary `git worktree` under `jobs/`, removed after) all 14 passed.
+- `test_round32_dispatch.py::test_charge_imports_an_earlier_ledger_once` fails at the base `2497fa94f` too: a ledger
+  path is shown as `~/.t3/...` where the test expects `/home/...`. It is the Phase 1 dispatcher, which this fix does
+  not touch.
+
+Reruns. A first final run at `c4b5ba2bc` was stopped when the advisor's final check found the untargeted-card bug;
+everything above was rerun once at `b50b576b5`. While building, the 7 `_cli` tests failed under the old hand-built D
+logs (expected under D4) and passed after the fixture switch.
+
+### Firewall
+
+Synthetic inputs, the writer-shaped capture documents of the stage 2a tests and Round 24 development states only.
+Nothing under `runs/round32_phase1/` or `runs/round32_phase2/` was opened. The loaders ran on synthetic pinned
+artifacts only. Linux, with `taskset`. Twice during the build I broke the 4-core limit: the r1 and extra suites ran
+on cores 4-7 while a stage 2a run held 0-3 (about 2 minutes), and a short scope probe ran on cores 4-5 during that
+run. The final runs used cores 0-3 only. pytest `--basetemp` was under `jobs/round32_p2_stage2a_r2_fix/` throughout;
+`TMPDIR` was set there from the writers run onward, including every final run.
