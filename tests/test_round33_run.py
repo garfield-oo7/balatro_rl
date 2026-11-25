@@ -395,7 +395,8 @@ def i0_report(path: Path, where: str, w: int, price=7.0, bpg=200000, finish=0, a
            "i0_list_sha256": I0_LIST_SHA256, "tree_clean": True, "optimize": 0, "arms": arms, "pass": True, **top}
     folder = path.parent / path.stem
     folder.mkdir(parents=True)
-    rep = {**doc, "workers": w, "host": {"id": R.HOST_PINS[where], "name": where}}
+    rep = {**doc, "workers": doc["workers"] if type(doc["workers"]) is int else w,
+           "host": {"id": R.HOST_PINS[where], "name": where}}
     for a, x in arms.items():
         if isinstance(x, dict) and x.get("error") is None:
             priced_output(folder / a, a, x, rep, (outputs or {}).get(a, {}))
@@ -569,7 +570,7 @@ def test_an_i0_report_that_does_not_bind_is_refused(pins, on_mac, tmp_path, chan
 
 
 @pytest.mark.parametrize("claim,measured", [
-    ({"price_worker_s": 0.01, "bytes_per_game": 1}, {}),                  # the probe: a cheap price, nothing measured so
+    ({"price_worker_s": 0.01, "bytes_per_game": 1}, {"price": 7.0, "bpg": 200000}),     # the probe: a cheap claim
     ({}, {"price": 9.202}),                                              # the output measured another price
     ({}, {"bpg": 250000}),                                               # ... other bytes
     ({}, {"finish": 4.5}),                                               # ... another final write
@@ -654,7 +655,7 @@ def test_nonfrozen_report_probe(pins, on_mac, tmp_path):
     ({}, {"RAO1C": {"roster_sha256": "2" * 64}}, "roster"),
     ({}, {"RAO1C": {"roster_sha256": roster_sha(23), "priced_games": 23}}, "roster"),       # short of the 24 base
     ({}, {"RAO1C": {"priced_games": 8}}, "priced_games"),
-    ({}, {"RAO1C": {"roster_sha256": roster_sha(30), "priced_games": 24}}, "priced_games"),
+    ({}, {"RAO1C": {"roster_sha256": roster_sha(30), "priced_games": 24}}, "roster|priced_games"),
     ({}, {"RAO1C": {"priced_games": 24.0}}, "priced_games"),
     ({}, {"RAO1C": {"coverage_pass": False}}, "coverage"),
     ({}, {"RAO1C": {"error": "AssertionError: mask"}}, "error"),
@@ -674,7 +675,7 @@ def test_an_i0_report_must_be_the_frozen_complete_batch(pins, on_mac, tmp_path, 
 
 
 @pytest.mark.parametrize("kind,arm,ok", [
-    ("a", {"RAO1C": {"coverage_pass": False}}, True),                                  # b1's coverage miss: b1 only
+    ("a", {"RAO1C": {"coverage_pass": False, "coverage": {"count": 1}}}, True),      # b1's coverage miss: b1 only
     ("b1", {"RAO1C": {"coverage_pass": False}}, False),
     ("a", {"RAO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": False}, "passes_agree": {"pass": True}}}},
      False),                                                                            # RAO1C's checks block every run
@@ -688,8 +689,8 @@ def test_an_i0_report_must_be_the_frozen_complete_batch(pins, on_mac, tmp_path, 
     ("b2", {"RR78AO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": False}, "passes_agree": {"pass": True}}}},
      False),
     ("b2", {"RR78AO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": True}}}}, False),
-    ("b1", {"RAO1C": {"roster_sha256": roster_sha(36), "priced_games": 36}}, True),    # an extended, fully priced arm
-    ("b2", {"RR78AO1C": {"roster_sha256": roster_sha(60), "priced_games": 60}}, True)])
+    ("b1", {"RAO1C": {"roster_sha256": roster_sha(36), "priced_games": 36, "games": 36}}, True),   # extended, priced
+    ("b2", {"RR78AO1C": {"roster_sha256": roster_sha(60), "priced_games": 60, "games": 60}}, True)])
 def test_each_run_reads_the_blocking_checks_and_its_own(pins, on_mac, tmp_path, kind, arm, ok):
     rep = i0_report(tmp_path / "mac.json", "mac", 15, arm=arm)
     if ok:

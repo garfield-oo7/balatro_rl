@@ -18,9 +18,11 @@ the manifest's caps.
 
 **The I0 binding** (prereg 7 and 8; Sol r1 finding 6). An evidence run (a, b1, b2) is admitted only against the I0
 report of its launch host (`--i0-report`, round33_i0.py's output), and on Linux also the Mac's (`--mac-i0-report`).
-The manifest pins each report's sha256. A report binds as `i0_price` says (build_design.md Interface v2 D, E): the
-complete frozen batch (the committed list's hash, the arm's roster a prefix of it with every game priced, the blocking
-checks and the arm's own passing), made with plain Python from a clean tree at this run's git head and code pins. The
+A report binds as `i0_price` says (build_design.md Interface v2 D, E): the complete frozen batch (the committed list's
+hash, the blocking checks and the arm's own passing), made with plain Python from a clean tree at this run's git head
+and code pins. The report is an index (Sol r3 finding 3): every number admission uses (roster, price, bytes, final
+write, coverage, W) is re-derived from the certified priced outputs in the report's own folder (`<folder>/<arm>`) and
+must equal the report's. The manifest pins each report's sha256 and those outputs' `ckpt_set_sha256`. The
 launch host's report must also have this host's id, this runtime's engine and deps (`runtime_env`, the
 `identity.engine` and `identity.s26c.deps` a worker records) and the run's worker count W. An evidence launch needs a
 clean tree itself, and no Round 33 process (admission or pool worker) runs under `python -O`. The caps are derived,
@@ -102,7 +104,8 @@ MANIFEST_TYPES = {"tool": str, "kind": str, "arm": str, "arms": (list, str), "ag
                   "deals": {"lists": dict, "list_sha256": str}, "allocation_sha256": (str, None), "code": (dict, str),
                   "git": str, "host": {"id": str, "name": str}, "workers": int, "chunk_games": int,
                   "caps": {"time_seconds": int, "disk_bytes": int}, "i0_report_sha256": (str, None),
-                  "i0_mac_report_sha256": (str, None)}
+                  "i0_mac_report_sha256": (str, None),
+                  "i0_ckpt_set_sha256": (dict, str)}
 MANIFEST_KEYS = tuple(MANIFEST_TYPES)
 
 #: the I0 report (round33_i0.py; build_design.md Interface v2 D) top-level fields admission reads (None: any type)
@@ -285,23 +288,104 @@ class Price(NamedTuple):
     games: int
 
 
-def i0_rosters() -> dict[str, int]:
-    """{roster_sha256: n} for n = 24..60: the first n rows of the committed frozen I0 list (the 24 base rows, then an
-    extension prefix) as `round33_step1.i0_text` writes them. SystemExit unless the file hashes to I0_SHA256."""
+def i0_roster(lists: dict[str, list[int]]) -> tuple[str, int]:
+    """(roster_sha256, n) of a priced output's deal lists: the first n rows of the committed frozen I0 list (the 24
+    base rows, then an extension prefix), as `round33_step1.i0_text` writes them, grouped by agent in list order as
+    round33_i0 hands them to the driver. SystemExit unless the file hashes to I0_SHA256 and some n in 24..60 gives
+    exactly `lists`."""
     import round33_step1 as s1
     raw = I0_LIST.read_bytes()
     if hashlib.sha256(raw).hexdigest() != s1.I0_SHA256:
         raise SystemExit(f"round33: {I0_LIST} does not hash to the frozen I0 list {s1.I0_SHA256}")
     lines = raw.decode().splitlines(keepends=True)
-    return {hashlib.sha256("".join(lines[:1 + n]).encode()).hexdigest(): n for n in range(I0_BASE, len(lines))}
+    want: dict[str, list[int]] = {}
+    for n, line in enumerate(lines[1:], 1):
+        _, agent, deal, _ = line.rstrip("\n").split("\t")
+        want.setdefault(agent, []).append(int(deal))
+        if n >= I0_BASE and want == lists:
+            return hashlib.sha256("".join(lines[:1 + n]).encode()).hexdigest(), n
+    raise SystemExit(f"round33: the priced output's games {sum(len(v) for v in lists.values())} are not the frozen I0 "
+                     f"list's 24 base rows plus an extension prefix")
 
 
-def i0_price(rep: dict, kind: str, what: str) -> Price:
-    """Run `kind`'s arm price from an I0 report that admits it (Interface v2 D, E), else SystemExit: tool "round33 i0"
-    passing, made with plain Python from a clean tree at this run's git head and code pins, on the frozen I0 list; the
-    arm passing with no error, its numbers exact and in range, its roster the frozen list's 24 base rows plus an
-    extension prefix with `priced_games` its length, coverage passed for b1 and b2; and every check KIND_CHECKS names
-    passing (AO1C i, SHAO1C ii and RAO1C iii, iv, passes_agree for every run; RR78AO1C's for b2)."""
+#: the row field each rule arm's I0 coverage counts (prereg 4 I0: executed R trades, RR rerolls)
+COVERAGE_FIELD = {"RAO1C": "rao_swaps", "RR78AO1C": "rr_rerolls"}
+COVERAGE_MIN = 2
+
+
+def i0_measure(out: Path) -> dict:
+    """An I0 priced output's measurements, from its certified records (`certify`, then the checkpoint lines it bound):
+    its manifest and deal lists, games (every one played in this output), worker-s per game (done.json's, at least
+    the games' own in-game seconds), bytes per game ((checkpoint + results bytes) / games, from the certified bytes,
+    one decimal), the final-write seconds, the results and checkpoint-set sha256, and for a rule arm its coverage count
+    (COVERAGE_FIELD summed over the games). round33_i0's report takes its price from here and admission re-derives it
+    from here (Sol r3 finding 3)."""
+    import gzip
+
+    import round33_step1 as s1
+    out = Path(out)
+    done = certify(out)
+    man = json.loads((out / "manifest.json").read_text())
+    games = {(a, d): g for a, d, g in s1.iter_certified(out, done["ckpt_sha256"])}
+    lists = man["deals"]["lists"]
+    if man["kind"] != "I0" or sorted(games) != sorted((a, d) for a, v in lists.items() for d in v) \
+            or done["played"] != done["games"] or done["games"] != len(games):
+        raise SystemExit(f"round33: {out} is not a whole I0 priced output (kind {man['kind']}, {len(games)} certified "
+                         f"games, done.json {done['played']} of {done['games']} played)")
+    in_game = sum(float(g["seconds"]) for g in games.values())
+    if not done["worker_seconds"] >= in_game:
+        raise SystemExit(f"round33: {out}: done.json's worker_seconds {done['worker_seconds']} is less than its games' "
+                         f"own {in_game:.3f} s")
+    ckpt = sum(len(s1.read_bytes(p)) for p in (out / "ckpt").iterdir())
+    res = out / "results.json"
+    results = res.stat().st_size if res.exists() else len(gzip.decompress((out / "results.json.gz").read_bytes()))
+    field = COVERAGE_FIELD.get(man["arm"])
+    return {"manifest": man, "lists": lists, "games": len(games), "worker_s_per_game": done["worker_s_per_game"],
+            "bytes_per_game": round((ckpt + results) / len(games), 1), "finish_seconds": done["finish_seconds"],
+            "results_sha256": done["results_sha256"], "ckpt_set_sha256": done["ckpt_set_sha256"],
+            "coverage": None if field is None else sum(int(g["row"][field]) for g in games.values())}
+
+
+def same(report, derived) -> bool:
+    """A report field (numbers read as exact decimals) equals a derived value (JSON floats compared as their decimal)."""
+    if type(derived) is float:
+        return type(report) in (int, Fraction) and Fraction(report) == Fraction(repr(derived))
+    return type(report) is type(derived) and report == derived
+
+
+def i0_derived(rep: dict, arm: str, what: str, folder: Path) -> str:
+    """Refuse unless report arm `arm`'s fields equal what its priced output `folder/arm` measured (i0_measure: certified,
+    played at the report's W, git head, code pins and host, on a frozen I0 roster); its ckpt_set_sha256."""
+    got = i0_measure(folder / arm)
+    man, x = got["manifest"], rep["arms"][arm]
+    if (man["arm"], man["workers"], man["git"], man["code"], man["host"]["id"]) != \
+            (arm, rep["workers"], rep["git_head"], rep["code_pins"], rep["host"]["id"]):
+        raise SystemExit(f"round33: the {what}'s {arm} priced output {folder / arm} is not that arm's at the report's W, "
+                         f"git head, code pins and host")
+    roster, n = i0_roster(got["lists"])
+    derived = {"roster_sha256": roster, "priced_games": n, "games": n, "price_worker_s": got["worker_s_per_game"],
+               "bytes_per_game": got["bytes_per_game"], "finish_seconds": got["finish_seconds"],
+               "results_sha256": got["results_sha256"]}
+    if got["coverage"] is not None:
+        derived["coverage_pass"] = got["coverage"] >= COVERAGE_MIN
+        if not isinstance(x.get("coverage"), dict) or not same(x["coverage"].get("count"), got["coverage"]):
+            raise SystemExit(f"round33: the {what}'s {arm} coverage {x.get('coverage')} is not its certified priced "
+                             f"output's {got['coverage']} ({COVERAGE_FIELD[arm]})")
+    for k, v in derived.items():
+        if not same(x.get(k), v):
+            raise SystemExit(f"round33: the {what}'s {arm} {k} {x.get(k)!r} is not its certified priced output's {v!r} "
+                             f"({folder / arm})")
+    return got["ckpt_set_sha256"]
+
+
+def i0_price(rep: dict, kind: str, what: str, folder: Path) -> tuple[Price, dict[str, str]]:
+    """Run `kind`'s arm price from an I0 report that admits it (Interface v2 D, E), and {arm: ckpt_set_sha256} of the
+    priced outputs it read, else SystemExit: tool "round33 i0" passing, made with plain Python from a clean tree at
+    this run's git head and code pins, on the frozen I0 list; the arm passing with no error, its numbers in range,
+    coverage passed for b1 and b2; every check KIND_CHECKS names passing (AO1C i, SHAO1C ii and RAO1C iii, iv,
+    passes_agree for every run; RR78AO1C's for b2). The report is an index (Sol r3 finding 3): the check verdicts are
+    the report's, and every number is its arms' priced outputs' in the report's own folder, `folder/<arm>`
+    (round33_i0's layout), each certified and re-derived (i0_derived) for every arm KIND_CHECKS names."""
     import round33_step1 as s1
     arm = KIND_ARMS[kind][0]
     if rep["tool"] != I0_TOOL:
@@ -335,13 +419,6 @@ def i0_price(rep: dict, kind: str, what: str) -> Price:
             raise SystemExit(f"round33: the {what}'s {arm} {k} must be a {'positive' if low == 0 else 'non-negative'} "
                              f"number, not {v!r}")
         num[k] = Fraction(v)
-    n = i0_rosters().get(x.get("roster_sha256"))
-    if n is None:
-        raise SystemExit(f"round33: the {what}'s {arm} roster_sha256 {x.get('roster_sha256')} is not the frozen I0 "
-                         f"list's 24 base rows plus an extension prefix")
-    if type(x.get("priced_games")) is not int or x["priced_games"] != n:
-        raise SystemExit(f"round33: the {what}'s {arm} priced_games {x.get('priced_games')!r} is not its roster's {n} "
-                         f"games (the price covers every game of the arm)")
     if kind != "a" and x.get("coverage_pass") is not True:
         raise SystemExit(f"round33: the {what}'s {arm} coverage did not pass (coverage_pass {x.get('coverage_pass')!r})")
     for a, names in KIND_CHECKS[kind].items():
@@ -350,7 +427,9 @@ def i0_price(rep: dict, kind: str, what: str) -> Price:
             got = checks.get(c) if isinstance(checks, dict) else None
             if not isinstance(got, dict) or got.get("pass") is not True:
                 raise SystemExit(f"round33: the {what}'s {a} check {c} does not pass ({got!r}); run ({kind}) needs it")
-    return Price(rep["workers"], num["price_worker_s"], num["bytes_per_game"], num["finish_seconds"], n)
+    sets = {a: i0_derived(rep, a, what, Path(folder)) for a in KIND_CHECKS[kind]}
+    return Price(rep["workers"], num["price_worker_s"], num["bytes_per_game"], num["finish_seconds"],
+                 x["priced_games"]), sets
 
 
 def fit_seconds(games: int, p: Price) -> Fraction:
@@ -360,14 +439,15 @@ def fit_seconds(games: int, p: Price) -> Fraction:
 
 
 def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) -> dict:
-    """The I0 binding of an evidence run (the module docstring): the manifest's `caps`, `i0_report_sha256` and
-    `i0_mac_report_sha256`, from the report(s) at the paths `i0` names ("report", and on Linux "mac_report")."""
+    """The I0 binding of an evidence run (the module docstring): the manifest's `caps`, `i0_report_sha256`,
+    `i0_mac_report_sha256` and `i0_ckpt_set_sha256` (each read priced output's, the Mac's as "mac/<arm>"), from the
+    report(s) at the paths `i0` names ("report", and on Linux "mac_report")."""
     i0 = i0 or {}
     if not i0.get("report"):
         raise SystemExit(f"round33: run ({kind}) needs its launch host's I0 report (--i0-report); its caps are derived "
                          f"from it")
     sha, rep = load_i0(i0["report"], "I0 report")
-    here = i0_price(rep, kind, "I0 report")
+    here, sets = i0_price(rep, kind, "I0 report", Path(i0["report"]).parent)
     if rep["host"]["id"] != host_id():
         raise SystemExit(f"round33: the I0 report's host {rep['host']['id']} is not this host {host_id()}")
     env = runtime_env()
@@ -388,7 +468,8 @@ def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) 
             if rep_mac["host"]["id"] != HOST_PINS["mac"]:
                 raise SystemExit(f"round33: the Mac I0 report's host {rep_mac['host']['id']} is not the Mac "
                                  f"{HOST_PINS['mac']}")
-            mac = i0_price(rep_mac, kind, "Mac I0 report")
+            mac, mac_sets = i0_price(rep_mac, kind, "Mac I0 report", Path(i0["mac_report"]).parent)
+            sets.update({f"mac/{a}": v for a, v in mac_sets.items()})
             mac_rate, mac_need = Fraction(mac.workers) / mac.worker_s, fit_seconds(games, mac)
         elif kind in PINNED_MAC_RATE:
             mac_rate = PINNED_MAC_RATE[kind]
@@ -410,7 +491,7 @@ def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) 
         raise SystemExit(f"round33: ({kind}) does not fit its disk cap: {games} games x "
                          f"{float(here.bytes_per_game)} bytes > {disk}")
     return {"caps": {"time_seconds": int(time_cap), "disk_bytes": int(disk)}, "i0_report_sha256": sha,
-            "i0_mac_report_sha256": mac_sha}
+            "i0_mac_report_sha256": mac_sha, "i0_ckpt_set_sha256": sets}
 
 
 def check_manifest(doc: dict, i0: dict | None = None) -> None:
@@ -476,7 +557,7 @@ def check_manifest(doc: dict, i0: dict | None = None) -> None:
             or not all(type(v) is int and v > 0 for v in caps.values()):
         raise SystemExit(f"round33: caps needs positive integer time_seconds and disk_bytes ({caps})")
     if kind not in EVIDENCE_KINDS:
-        if doc["i0_report_sha256"] is not None or doc["i0_mac_report_sha256"] is not None:
+        if doc["i0_report_sha256"] is not None or doc["i0_mac_report_sha256"] is not None or doc["i0_ckpt_set_sha256"]:
             raise SystemExit(f"round33: a {kind} run binds no I0 report")
         return
     if not tree_clean(ROOT, [f"scripts/{f}" for f in sorted(doc["code"])]):
@@ -484,7 +565,7 @@ def check_manifest(doc: dict, i0: dict | None = None) -> None:
                          f"{doc['git']}, or a pinned code file is untracked); commit first")
     games = sum(len(v) for v in deals["lists"].values())
     want = i0_envelope(kind, arm, doc["workers"], games, i0)
-    for k in ("i0_report_sha256", "i0_mac_report_sha256"):
+    for k in ("i0_report_sha256", "i0_mac_report_sha256", "i0_ckpt_set_sha256"):
         if doc[k] != want[k]:
             raise SystemExit(f"round33: the manifest's {k} {doc[k]} is not the given report's {want[k]}")
     if caps != want["caps"]:
@@ -498,7 +579,7 @@ def build_manifest(kind: str, arm: str, workers: int, time_cap: int | None = Non
     """The manifest of one run: (a), (b1), (b2) from their frozen rules (no `lists`) with caps derived from the I0
     report(s) `i0` names (no caps given); `fixture` and `I0` from `lists` and the given caps."""
     refuse_optimized("admission")
-    bound = {"i0_report_sha256": None, "i0_mac_report_sha256": None}
+    bound = {"i0_report_sha256": None, "i0_mac_report_sha256": None, "i0_ckpt_set_sha256": {}}
     if kind in EVIDENCE_KINDS:
         if lists is not None:
             raise SystemExit(f"round33: run ({kind}) takes its copies and deals from the frozen rules, not a list")
@@ -517,7 +598,7 @@ def build_manifest(kind: str, arm: str, workers: int, time_cap: int | None = Non
             "allocation_sha256": allocation()[0] if kind == "a" else None, "code": code_pins(), "git": git_head(),
             "host": host(), "workers": workers, "chunk_games": chunk_games,
             "caps": {"time_seconds": time_cap, "disk_bytes": disk_cap}, "i0_report_sha256": bound["i0_report_sha256"],
-            "i0_mac_report_sha256": bound["i0_mac_report_sha256"]}
+            "i0_mac_report_sha256": bound["i0_mac_report_sha256"], "i0_ckpt_set_sha256": bound["i0_ckpt_set_sha256"]}
 
 
 def write_manifest(out: Path, doc: dict, i0: dict | None = None) -> str:

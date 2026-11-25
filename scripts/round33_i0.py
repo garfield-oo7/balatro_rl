@@ -170,9 +170,9 @@ def check_chunks(lists: dict[str, list[int]], workers: int, chunk_games: int) ->
 
 def priced_pass(out: Path, arm: str, lists: dict[str, list[int]], workers: int, chunk_games: int,
                 time_cap: int, disk_cap: int) -> dict:
-    """One arm's whole roster through the real driver (kind I0): manifest, admission, run. Returns its price fields
-    (from OUT/done.json: games, played, worker_s_per_game, ckpt_bytes, results_bytes, chunks, wall_seconds,
-    finish_seconds)."""
+    """One arm's whole roster through the real driver (kind I0): manifest, admission, run. Returns its price fields,
+    measured from the certified output by `round33_run.i0_measure` (the same function admission re-derives them with:
+    games, worker_s_per_game, bytes_per_game, finish_seconds, results_sha256), and done.json's chunks and wall time."""
     doc = r33.build_manifest("I0", arm, workers, time_cap, disk_cap, lists, chunk_games)
     games = sum(len(v) for v in lists.values())
     if len(r33.chunks(doc)) < workers:
@@ -180,16 +180,13 @@ def priced_pass(out: Path, arm: str, lists: dict[str, list[int]], workers: int, 
                          f"W={workers}")
     r33.write_manifest(out, doc)
     done = r33.run(out)
-    if done["played"] != done["games"] or done["games"] != games:
-        raise SystemExit(f"round33 i0: {out} played {done['played']} of {done['games']} games, {games} listed; its "
-                         f"price is partial (new --out)")
+    m = r33.i0_measure(out)
+    if m["games"] != games:
+        raise SystemExit(f"round33 i0: {out} measured {m['games']} games, {games} listed (new --out)")
     game_s = sum(float(g.get("seconds", 0.0)) for _, _, g in s1.iter_run(Path(out) / "ckpt"))
-    return {"games": games, "worker_s_per_game": done["worker_s_per_game"],
-            "games_per_s": round(workers / done["worker_s_per_game"], 4),
-            "bytes_per_game": round((done["ckpt_bytes"] + done["results_bytes"]) / games, 1),
-            "in_game_s_per_game": round(game_s / games, 3), "workers": workers, "chunk_games": chunk_games,
-            "chunks": done["chunks"], "wall_seconds": done["wall_seconds"], "finish_seconds": done["finish_seconds"],
-            "results_sha256": hashlib.sha256((Path(out) / "results.json").read_bytes()).hexdigest()}
+    return {**{k: m[k] for k in ("games", "worker_s_per_game", "bytes_per_game", "finish_seconds", "results_sha256")},
+            "games_per_s": round(workers / m["worker_s_per_game"], 4), "in_game_s_per_game": round(game_s / games, 3),
+            "workers": workers, "chunk_games": chunk_games, "chunks": done["chunks"], "wall_seconds": done["wall_seconds"]}
 
 
 # ------------------------------------------------------------------------------------------------ trace pass (workers)
