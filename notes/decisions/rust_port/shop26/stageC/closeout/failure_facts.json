@@ -1,0 +1,688 @@
+{
+ "teacher": {
+  "s1": {
+   "teacher_steps": 195,
+   "last_update": 195,
+   "off_row": [
+    {
+     "update": 196,
+     "num_timesteps": 6508032,
+     "teacher": "off"
+    }
+   ],
+   "snapshots": {
+    "1": {
+     "ce": 8.25364,
+     "all": 0.0471,
+     "blueprint": 0.0072,
+     "brainstorm": 0.0876,
+     "dtype_direct": 0.0,
+     "dtype_sale": 0.0248,
+     "dtype_buy": 0.0826
+    },
+    "50": {
+     "ce": 2.41427,
+     "all": 0.3442,
+     "blueprint": 0.0576,
+     "brainstorm": 0.635,
+     "dtype_direct": 0.5,
+     "dtype_sale": 0.1983,
+     "dtype_buy": 0.4463
+    },
+    "100": {
+     "ce": 1.82905,
+     "all": 0.4058,
+     "blueprint": 0.1223,
+     "brainstorm": 0.6934,
+     "dtype_direct": 0.6176,
+     "dtype_sale": 0.3223,
+     "dtype_buy": 0.4298
+    },
+    "150": {
+     "ce": 1.36768,
+     "all": 0.5,
+     "blueprint": 0.3094,
+     "brainstorm": 0.6934,
+     "dtype_direct": 0.7059,
+     "dtype_sale": 0.3554,
+     "dtype_buy": 0.5868
+    },
+    "195": {
+     "ce": 1.32617,
+     "all": 0.5978,
+     "blueprint": 0.5108,
+     "brainstorm": 0.6861,
+     "dtype_direct": 0.8235,
+     "dtype_sale": 0.3554,
+     "dtype_buy": 0.7769
+    }
+   },
+   "ce_change_last_20": -0.1285
+  },
+  "s2": {
+   "teacher_steps": 195,
+   "last_update": 195,
+   "off_row": [
+    {
+     "update": 196,
+     "num_timesteps": 6507632,
+     "teacher": "off"
+    }
+   ],
+   "snapshots": {
+    "1": {
+     "ce": 8.77002,
+     "all": 0.1773,
+     "blueprint": 0.0,
+     "brainstorm": 0.3675,
+     "dtype_direct": 0.0,
+     "dtype_sale": 0.0122,
+     "dtype_buy": 0.3598
+    },
+    "50": {
+     "ce": 3.19032,
+     "all": 0.3081,
+     "blueprint": 0.1404,
+     "brainstorm": 0.488,
+     "dtype_direct": 0.375,
+     "dtype_sale": 0.061,
+     "dtype_buy": 0.5488
+    },
+    "100": {
+     "ce": 2.27555,
+     "all": 0.4273,
+     "blueprint": 0.2303,
+     "brainstorm": 0.6386,
+     "dtype_direct": 0.5625,
+     "dtype_sale": 0.1829,
+     "dtype_buy": 0.6585
+    },
+    "150": {
+     "ce": 1.89063,
+     "all": 0.5233,
+     "blueprint": 0.3876,
+     "brainstorm": 0.6687,
+     "dtype_direct": 0.8125,
+     "dtype_sale": 0.2134,
+     "dtype_buy": 0.8049
+    },
+    "195": {
+     "ce": 1.70583,
+     "all": 0.5581,
+     "blueprint": 0.4157,
+     "brainstorm": 0.7108,
+     "dtype_direct": 0.8125,
+     "dtype_sale": 0.2744,
+     "dtype_buy": 0.8171
+    }
+   },
+   "ce_change_last_20": -0.099
+  },
+  "s3": {
+   "teacher_steps": 195,
+   "last_update": 195,
+   "off_row": [
+    {
+     "update": 196,
+     "num_timesteps": 6508032,
+     "teacher": "off"
+    }
+   ],
+   "snapshots": {
+    "1": {
+     "ce": 8.57614,
+     "all": 0.1547,
+     "blueprint": 0.0111,
+     "brainstorm": 0.4184,
+     "dtype_direct": 0.0,
+     "dtype_sale": 0.0148,
+     "dtype_buy": 0.3037
+    },
+    "50": {
+     "ce": 2.98293,
+     "all": 0.3022,
+     "blueprint": 0.1,
+     "brainstorm": 0.6735,
+     "dtype_direct": 0.25,
+     "dtype_sale": 0.237,
+     "dtype_buy": 0.3704
+    },
+    "100": {
+     "ce": 2.40466,
+     "all": 0.3597,
+     "blueprint": 0.15,
+     "brainstorm": 0.7449,
+     "dtype_direct": 0.25,
+     "dtype_sale": 0.2889,
+     "dtype_buy": 0.437
+    },
+    "150": {
+     "ce": 1.86351,
+     "all": 0.4532,
+     "blueprint": 0.3,
+     "brainstorm": 0.7347,
+     "dtype_direct": 0.375,
+     "dtype_sale": 0.3704,
+     "dtype_buy": 0.5407
+    },
+    "195": {
+     "ce": 1.41545,
+     "all": 0.6007,
+     "blueprint": 0.5111,
+     "brainstorm": 0.7653,
+     "dtype_direct": 0.875,
+     "dtype_sale": 0.4519,
+     "dtype_buy": 0.7333
+    }
+   },
+   "ce_change_last_20": -0.1128
+  }
+ },
+ "probes": {
+  "took_s1": {
+   "model_updates": 195,
+   "n_sale_paths": 21,
+   "median_p_sale": 0.04487113282084465,
+   "median_p_buy_after_sale": 0.35185953974723816,
+   "median_joint": 0.0086453348615112,
+   "n_direct": 9,
+   "median_direct_buy": 0.3298874795436859
+  },
+  "took_s2": {
+   "model_updates": 195,
+   "n_sale_paths": 24,
+   "median_p_sale": 0.024946428835392,
+   "median_p_buy_after_sale": 0.5826429426670074,
+   "median_joint": 0.013495185725931447,
+   "n_direct": 8,
+   "median_direct_buy": 0.6788638532161713
+  },
+  "took_s3": {
+   "model_updates": 195,
+   "n_sale_paths": 28,
+   "median_p_sale": 0.1661263331770897,
+   "median_p_buy_after_sale": 0.5431342273950577,
+   "median_joint": 0.03366998919414721,
+   "n_direct": 4,
+   "median_direct_buy": 0.5987962782382965
+  },
+  "stayed_s1": {
+   "model_updates": 391,
+   "n_sale_paths": 21,
+   "median_p_sale": 0.003341340459883213,
+   "median_p_buy_after_sale": 0.04704059287905693,
+   "median_joint": 9.458687869759366e-05,
+   "n_direct": 9,
+   "median_direct_buy": 0.0545429065823555
+  },
+  "stayed_s2": {
+   "model_updates": 391,
+   "n_sale_paths": 24,
+   "median_p_sale": 0.0006217982445377856,
+   "median_p_buy_after_sale": 0.019728563260287046,
+   "median_joint": 1.2198242157100084e-05,
+   "n_direct": 8,
+   "median_direct_buy": 0.023827027529478073
+  },
+  "stayed_s3": {
+   "model_updates": 391,
+   "n_sale_paths": 28,
+   "median_p_sale": 0.003598016919568181,
+   "median_p_buy_after_sale": 0.09105009585618973,
+   "median_joint": 0.00015748144130215986,
+   "n_direct": 4,
+   "median_direct_buy": 0.4936087727546692
+  }
+ },
+ "games": {
+  "copies": 30,
+  "games": {
+   "O": 30000,
+   "P": 30000
+  },
+  "wins": {
+   "O": 666,
+   "P": 560
+  },
+  "arms": {
+   "P": {
+    "losses": 29440,
+    "loss_share_by_ante": {
+     "1": 0.0248,
+     "2": 0.0312,
+     "3": 0.0431,
+     "4": 0.1372,
+     "5": 0.3068,
+     "6": 0.2673,
+     "7": 0.1388,
+     "8": 0.0508
+    },
+    "top_losing_blinds": [
+     [
+      "Ante 5 Boss",
+      6333,
+      0.2111
+     ],
+     [
+      "Ante 6 Boss",
+      4994,
+      0.1665
+     ],
+     [
+      "Ante 4 Boss",
+      3258,
+      0.1086
+     ],
+     [
+      "Ante 6 Big",
+      2395,
+      0.0798
+     ],
+     [
+      "Ante 7 Boss",
+      2315,
+      0.0772
+     ],
+     [
+      "Ante 5 Big",
+      2139,
+      0.0713
+     ],
+     [
+      "Ante 7 Big",
+      1511,
+      0.0504
+     ],
+     [
+      "Ante 8 Boss",
+      1192,
+      0.0397
+     ]
+    ],
+    "losing_blind_score_share_median_by_ante": {
+     "1": 0.784,
+     "2": 0.751,
+     "3": 0.769,
+     "4": 0.767,
+     "5": 0.765,
+     "6": 0.765,
+     "7": 0.774,
+     "8": 0.591
+    },
+    "losing_blind_under_half": 0.2044,
+    "shop_dollars_in_median_by_ante": {
+     "1": 9,
+     "2": 14,
+     "3": 28.0,
+     "4": 53.0,
+     "5": 76,
+     "6": 97.0,
+     "7": 122,
+     "8": 153
+    },
+    "shop_dollars_in_p90_by_ante": {
+     "1": 12,
+     "2": 22,
+     "3": 45,
+     "4": 73,
+     "5": 100,
+     "6": 128,
+     "7": 157,
+     "8": 193
+    },
+    "per_visit_by_ante": {
+     "1": {
+      "joker_buys": 0.69,
+      "joker_sales": 0.009,
+      "planet_buys": 0.026,
+      "pack_picks": 0.514,
+      "packs_opened": 0.516,
+      "rerolls": 0.07,
+      "reroll_spend": 0.254,
+      "no_purchase": 0.116,
+      "rich_no_purchase": 0.0,
+      "visits": 59409
+     },
+     "2": {
+      "joker_buys": 0.686,
+      "joker_sales": 0.095,
+      "planet_buys": 0.041,
+      "pack_picks": 0.119,
+      "packs_opened": 0.122,
+      "rerolls": 0.223,
+      "reroll_spend": 0.955,
+      "no_purchase": 0.315,
+      "rich_no_purchase": 0.0,
+      "visits": 87369
+     },
+     "3": {
+      "joker_buys": 0.44,
+      "joker_sales": 0.298,
+      "planet_buys": 0.049,
+      "pack_picks": 0.043,
+      "packs_opened": 0.051,
+      "rerolls": 0.216,
+      "reroll_spend": 0.998,
+      "no_purchase": 0.528,
+      "rich_no_purchase": 0.031,
+      "visits": 84798
+     },
+     "4": {
+      "joker_buys": 0.375,
+      "joker_sales": 0.33,
+      "planet_buys": 0.074,
+      "pack_picks": 0.023,
+      "packs_opened": 0.038,
+      "rerolls": 0.328,
+      "reroll_spend": 1.613,
+      "no_purchase": 0.581,
+      "rich_no_purchase": 0.353,
+      "visits": 80258
+     },
+     "5": {
+      "joker_buys": 0.355,
+      "joker_sales": 0.311,
+      "planet_buys": 0.088,
+      "pack_picks": 0.017,
+      "packs_opened": 0.039,
+      "rerolls": 0.474,
+      "reroll_spend": 2.373,
+      "no_purchase": 0.591,
+      "rich_no_purchase": 0.531,
+      "visits": 65869
+     },
+     "6": {
+      "joker_buys": 0.287,
+      "joker_sales": 0.239,
+      "planet_buys": 0.1,
+      "pack_picks": 0.013,
+      "packs_opened": 0.041,
+      "rerolls": 0.562,
+      "reroll_spend": 2.828,
+      "no_purchase": 0.638,
+      "rich_no_purchase": 0.616,
+      "visits": 38678
+     },
+     "7": {
+      "joker_buys": 0.19,
+      "joker_sales": 0.155,
+      "planet_buys": 0.098,
+      "pack_picks": 0.009,
+      "packs_opened": 0.037,
+      "rerolls": 0.549,
+      "reroll_spend": 2.759,
+      "no_purchase": 0.723,
+      "rich_no_purchase": 0.695,
+      "visits": 16395
+     },
+     "8": {
+      "joker_buys": 0.146,
+      "joker_sales": 0.119,
+      "planet_buys": 0.093,
+      "pack_picks": 0.004,
+      "packs_opened": 0.028,
+      "rerolls": 0.482,
+      "reroll_spend": 2.431,
+      "no_purchase": 0.775,
+      "rich_no_purchase": 0.742,
+      "visits": 5835
+     }
+    },
+    "interest_per_game_mean": 45.378,
+    "games_by_largest_round_interest": {
+     "0": 588,
+     "1": 933,
+     "2": 718,
+     "3": 650,
+     "4": 617,
+     "5": 26197,
+     "6": 10,
+     "8": 8,
+     "10": 91
+    },
+    "voucher_buys_per_1k": {},
+    "jokers_at_end": {
+     "0": 501,
+     "1": 379,
+     "2": 483,
+     "3": 653,
+     "4": 3102,
+     "5": 23208,
+     "6": 1615,
+     "7": 59
+    },
+    "blueprint_opportunity_fates": {
+     "lost_exit": 1223,
+     "lost_reroll": 356,
+     "bought": 32
+    },
+    "copier_acquisitions_per_1k": {
+     "j_blueprint buy": 1.07,
+     "j_blueprint pick": 1.13,
+     "j_brainstorm buy": 28.73,
+     "j_brainstorm other": 0.03,
+     "j_brainstorm pick": 4.7
+    }
+   },
+   "O": {
+    "losses": 29334,
+    "loss_share_by_ante": {
+     "1": 0.0258,
+     "2": 0.0327,
+     "3": 0.0447,
+     "4": 0.1414,
+     "5": 0.3066,
+     "6": 0.2598,
+     "7": 0.1347,
+     "8": 0.0544
+    },
+    "top_losing_blinds": [
+     [
+      "Ante 5 Boss",
+      6252,
+      0.2084
+     ],
+     [
+      "Ante 6 Boss",
+      4754,
+      0.1585
+     ],
+     [
+      "Ante 4 Boss",
+      3297,
+      0.1099
+     ],
+     [
+      "Ante 6 Big",
+      2427,
+      0.0809
+     ],
+     [
+      "Ante 7 Boss",
+      2202,
+      0.0734
+     ],
+     [
+      "Ante 5 Big",
+      2108,
+      0.0703
+     ],
+     [
+      "Ante 7 Big",
+      1499,
+      0.05
+     ],
+     [
+      "Ante 8 Boss",
+      1295,
+      0.0432
+     ]
+    ],
+    "losing_blind_score_share_median_by_ante": {
+     "1": 0.782,
+     "2": 0.748,
+     "3": 0.748,
+     "4": 0.746,
+     "5": 0.754,
+     "6": 0.761,
+     "7": 0.781,
+     "8": 0.585
+    },
+    "losing_blind_under_half": 0.2241,
+    "shop_dollars_in_median_by_ante": {
+     "1": 9,
+     "2": 14.0,
+     "3": 30,
+     "4": 55,
+     "5": 78,
+     "6": 100,
+     "7": 125.0,
+     "8": 155.0
+    },
+    "shop_dollars_in_p90_by_ante": {
+     "1": 12,
+     "2": 22,
+     "3": 46,
+     "4": 74,
+     "5": 101,
+     "6": 128,
+     "7": 158,
+     "8": 192
+    },
+    "per_visit_by_ante": {
+     "1": {
+      "joker_buys": 0.701,
+      "joker_sales": 0.009,
+      "planet_buys": 0.026,
+      "pack_picks": 0.504,
+      "packs_opened": 0.51,
+      "rerolls": 0.061,
+      "reroll_spend": 0.226,
+      "no_purchase": 0.109,
+      "rich_no_purchase": 0.0,
+      "visits": 59413
+     },
+     "2": {
+      "joker_buys": 0.684,
+      "joker_sales": 0.105,
+      "planet_buys": 0.031,
+      "pack_picks": 0.123,
+      "packs_opened": 0.125,
+      "rerolls": 0.176,
+      "reroll_spend": 0.733,
+      "no_purchase": 0.315,
+      "rich_no_purchase": 0.0,
+      "visits": 87328
+     },
+     "3": {
+      "joker_buys": 0.461,
+      "joker_sales": 0.319,
+      "planet_buys": 0.036,
+      "pack_picks": 0.049,
+      "packs_opened": 0.056,
+      "rerolls": 0.201,
+      "reroll_spend": 0.925,
+      "no_purchase": 0.517,
+      "rich_no_purchase": 0.031,
+      "visits": 84619
+     },
+     "4": {
+      "joker_buys": 0.391,
+      "joker_sales": 0.343,
+      "planet_buys": 0.059,
+      "pack_picks": 0.025,
+      "packs_opened": 0.037,
+      "rerolls": 0.319,
+      "reroll_spend": 1.567,
+      "no_purchase": 0.581,
+      "rich_no_purchase": 0.375,
+      "visits": 79865
+     },
+     "5": {
+      "joker_buys": 0.362,
+      "joker_sales": 0.312,
+      "planet_buys": 0.073,
+      "pack_picks": 0.017,
+      "packs_opened": 0.034,
+      "rerolls": 0.442,
+      "reroll_spend": 2.21,
+      "no_purchase": 0.601,
+      "rich_no_purchase": 0.551,
+      "visits": 65109
+     },
+     "6": {
+      "joker_buys": 0.298,
+      "joker_sales": 0.245,
+      "planet_buys": 0.089,
+      "pack_picks": 0.013,
+      "packs_opened": 0.031,
+      "rerolls": 0.509,
+      "reroll_spend": 2.561,
+      "no_purchase": 0.646,
+      "rich_no_purchase": 0.63,
+      "visits": 38195
+     },
+     "7": {
+      "joker_buys": 0.197,
+      "joker_sales": 0.159,
+      "planet_buys": 0.087,
+      "pack_picks": 0.009,
+      "packs_opened": 0.028,
+      "rerolls": 0.492,
+      "reroll_spend": 2.484,
+      "no_purchase": 0.73,
+      "rich_no_purchase": 0.706,
+      "visits": 16638
+     },
+     "8": {
+      "joker_buys": 0.139,
+      "joker_sales": 0.111,
+      "planet_buys": 0.092,
+      "pack_picks": 0.004,
+      "packs_opened": 0.021,
+      "rerolls": 0.448,
+      "reroll_spend": 2.263,
+      "no_purchase": 0.781,
+      "rich_no_purchase": 0.75,
+      "visits": 6448
+     }
+    },
+    "interest_per_game_mean": 46.08,
+    "games_by_largest_round_interest": {
+     "0": 593,
+     "1": 870,
+     "2": 651,
+     "3": 557,
+     "4": 550,
+     "5": 26482,
+     "6": 10,
+     "8": 5,
+     "10": 97
+    },
+    "voucher_buys_per_1k": {},
+    "jokers_at_end": {
+     "0": 529,
+     "1": 453,
+     "2": 620,
+     "3": 810,
+     "4": 3385,
+     "5": 22587,
+     "6": 1547,
+     "7": 69
+    },
+    "blueprint_opportunity_fates": {
+     "lost_exit": 1198,
+     "bought": 43,
+     "lost_reroll": 326
+    },
+    "copier_acquisitions_per_1k": {
+     "j_blueprint buy": 1.43,
+     "j_blueprint pick": 1.33,
+     "j_brainstorm buy": 33.43,
+     "j_brainstorm other": 0.03,
+     "j_brainstorm pick": 5.3
+    }
+   }
+  }
+ }
+}
