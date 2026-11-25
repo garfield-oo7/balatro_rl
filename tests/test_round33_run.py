@@ -1245,6 +1245,75 @@ def test_an_unreadable_driver_tick_falls_back_to_the_resume_wall(tmp_path, ticks
     assert crash_tail(out)["source"] == "resume_wall"
 
 
+LATE_CRASH = r"""
+import os, sys, time
+sys.path.insert(0, SCRIPTS)
+import round33_watchdog as W
+ledger = os.path.join(OUT, W.LEDGER)
+
+def last_event():
+    try:
+        with open(ledger) as f:
+            lines = f.read().splitlines()
+        return lines[-1].split('\t')[3] if len(lines) > 1 else ''
+    except OSError:
+        return ''
+
+real_bytes, real_json, real_fsync, slowed = W.tree_bytes, W.write_json, os.fsync, []
+
+def slow_bytes(p):                     # the first disk walk after the child's start row is held up
+    if TARGET == 'tick' and not slowed and os.path.exists(ledger) and '\tstart\t' in open(ledger).read():
+        slowed.append(1)
+        time.sleep(DELAY)
+    return real_bytes(p)
+
+def slow_json(p, d):                   # watchdog.json, written between the spawn and the start row
+    if TARGET == 'start' and p.name == W.INFO:
+        time.sleep(DELAY)
+    real_json(p, d)
+
+def crash_fsync(fd):                   # the watchdog dies as soon as the TARGET row is on disk
+    real_fsync(fd)
+    if last_event() == TARGET:
+        os._exit(9)
+
+W.tree_bytes, W.write_json, os.fsync = slow_bytes, slow_json, crash_fsync
+sys.exit(W.main(['--out', OUT, '--time-cap', '60', '--disk-cap', '100000000', '--tick', '0.1', '--', sys.executable,
+                 '-c', CHILD]))
+"""
+
+
+def group_gone(pgid: int, timeout: float = 10.0) -> None:
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try:
+            os.killpg(pgid, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.02)
+    raise AssertionError(f"process group {pgid} still runs")
+
+
+@pytest.mark.parametrize("target", ["tick", "start"])
+def test_late_crash_tick_probe(tmp_path, target):
+    """Sol r3 finding 2 (LATE_CRASH_TICK), for every row type that carries a sample: the watchdog is held up 1.5 s
+    between taking its sample and writing the row (the disk walk after a tick's sample; watchdog.json before the start
+    row), then dies as soon as that row is on disk. The child works 2.0 s in all. The resumed watchdog, on a 1.8 s cap,
+    must charge the whole time since the row's own sample, so the run is capped."""
+    out, done = tmp_path / "out", tmp_path / "child_done"
+    child = f"import time; time.sleep(2.0); open({str(done)!r}, 'w')"
+    code = f"SCRIPTS, OUT, TARGET, DELAY, CHILD = {str(ROOT / 'scripts')!r}, {str(out)!r}, {target!r}, 1.5, {child!r}\n"
+    assert subprocess.run([sys.executable, "-c", code + LATE_CRASH], timeout=60).returncode == 9
+    assert ledger(out)[-1]["event"] == target
+    for _ in range(500):
+        if done.exists():
+            break
+        time.sleep(0.01)
+    group_gone(int([r for r in ledger(out) if r["event"] == "start"][-1]["child"]))
+    assert watchdog(out, "pass", time_cap="1.8").returncode == W.CAPPED_EXIT
+    assert json.loads((out / W.CAPPED).read_text())["active_seconds"] >= 2.0
+
+
 def test_watchdog_startup_gap_probe(tmp_path):
     """Sol r2 finding 10 (WATCHDOG_STARTUP_GAP): the watchdog is held up 0.5 s writing watchdog.json after the spawn;
     the child's 0.25 s of work against a 0.15 s cap is still counted from just before the spawn, so the run is
