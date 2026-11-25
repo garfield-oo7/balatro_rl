@@ -404,6 +404,7 @@ def test_env_not_bound_probe(pins, on_mac, tmp_path, monkeypatch):
     ({"tool": "round33 step1"}, "tool"), ({"pass": False}, "pass"), ({"git_head": "0" * 40}, "git"),
     ({"workers": 14}, "worker count"), ({"host": {"id": "x", "name": "mac"}}, "host"),
     ({"code_pins": {"round33_run.py": "0" * 64}}, "code"), ({"workers": "15"}, "'workers' must be int"),
+    ({"host": {"name": "mac"}}, "host"),
     ({"arms": {}}, "RAO1C"), ({"arms": {"RAO1C": {"pass": False, "price_worker_s": 7.0, "bytes_per_game": 1}}}, "pass"),
     ({"arms": {"RAO1C": {"pass": True, "price_worker_s": 0, "bytes_per_game": 1}}}, "price_worker_s"),
     ({"arms": {"RAO1C": {"pass": True, "price_worker_s": "NaN", "bytes_per_game": 1}}}, "price_worker_s"),
@@ -525,6 +526,11 @@ def test_fixture_run_resumes_and_finalizes(tmp_path, monkeypatch):
     assert "steps not reconciled" in (out / "invalid.json").read_text()
 
 
+FORK = pytest.mark.skipif(__import__("multiprocessing").get_context().get_start_method() != "fork",
+                          reason="the synthetic run_job reaches the workers by fork only")
+
+
+@FORK
 @pytest.mark.parametrize("workers", [1, 2])
 def test_pool_assertion_probe_stops_every_later_chunk(tmp_path, monkeypatch, workers):
     """Sol r1 finding 7 (POOL_ASSERTION): four synthetic chunks, the first raises a mask assertion. No later chunk
@@ -557,6 +563,40 @@ def test_pool_assertion_probe_stops_every_later_chunk(tmp_path, monkeypatch, wor
     assert took < 10, f"play returned after {took:.1f} s: later or in-flight chunks kept playing"
     assert "policy mask rejects" in json.loads((out / "invalid.json").read_text())["error"]
     assert not (out / "results.json").exists()
+
+
+@FORK
+def test_the_driver_stops_when_its_watchdog_dies(tmp_path, monkeypatch):
+    """Under a watchdog, the driver whose parent (the watchdog) has gone stops its pool and exits non-zero within a
+    second or two, so no game plays unwatched (a relaunched watchdog counts one tick for the gap). The OUT stays
+    resumable: no invalid.json."""
+    import rust_shop_panel as rsp
+    started = tmp_path / "started.txt"
+
+    def fake_run_job(job, ckpt, tag, offer_log):
+        with open(started, "a") as f:
+            f.write(tag + "\n")
+        time.sleep(5)
+        return {"agent": job[0], "arm": job[1], "identity": {}, "rows": [], "seconds": 0.0}
+    monkeypatch.setattr(rsp, "run_job", fake_run_job)
+    deals = [989000, 989001, 989002, 989003]
+    monkeypatch.setattr(R, "chunks", lambda doc: [((P1, "AO1C", 1, (d,), {}), f"_part{i}of4")
+                                                  for i, d in enumerate(deals)])
+    monkeypatch.setenv(W.ENV, json.dumps({"out": str(tmp_path / "out")}))
+    real, calls = os.getppid(), []
+
+    def getppid():
+        calls.append(1)
+        return real if len(calls) == 1 else 1                            # the watchdog is gone after the first look
+    monkeypatch.setattr(os, "getppid", getppid)
+    out = tmp_path / "out"
+    out.mkdir()
+    t0 = time.time()
+    with pytest.raises(SystemExit, match="watchdog"):
+        R.play(out, {"deals": {"lists": {P1: deals}}, "workers": 2, "arm": "AO1C", "chunk_games": 1})
+    assert time.time() - t0 < 4
+    assert set(started.read_text().split()) <= {"_part0of4", "_part1of4"}
+    assert not (out / "invalid.json").exists() and not (out / "results.json").exists()
 
 
 def test_an_invalid_out_never_starts_again(b1, mac_i0, tmp_path):
@@ -766,7 +806,10 @@ def test_active_gap_probe(tmp_path):
     0.1 s). The delay is active time (monotonic deltas, no gap rule): the run is capped, never a success."""
     out = tmp_path / "out"
     proc = watchdog(out, "import time; time.sleep(0.8)", time_cap="0.5", wait=False)
-    time.sleep(0.15)
+    for _ in range(200):                                                 # the child has started
+        if (out / W.LEDGER).exists():
+            break
+        time.sleep(0.01)
     os.kill(proc.pid, signal.SIGSTOP)
     time.sleep(1.0)
     os.kill(proc.pid, signal.SIGCONT)
@@ -836,6 +879,22 @@ def test_a_crashed_segment_whose_child_still_runs_is_refused(tmp_path):
     finally:
         alive.kill()
         alive.wait()
+
+
+def test_a_torn_last_line_is_closed_and_the_ledger_stays_readable(tmp_path):
+    """A crash mid-write leaves a torn last line: the next segment starts a fresh line, counts two of the crashed
+    segment's ticks, and the ledger then reads (run, certify, pause) as before."""
+    out = tmp_path / "out"
+    write_ledger(out, [{"segment": 1, "event": "start", "active": "0.000", "tick": "1.5"},
+                       {"segment": 1, "event": "tick", "counted": "1.500", "active": "1.500", "tick": "1.5"}])
+    with open(out / W.LEDGER, "a") as f:
+        f.write("2026-11-26T00:00:00Z\t17956\t1\tti")                  # torn
+    assert watchdog(out, "pass").returncode == 0
+    led = W.read_ledger(out)
+    assert led.last["event"] == "exit" and led.last["segment"] == "2" and not led.torn
+    tail = [r for r in ledger(out) if r.get("event") == "crash_tail"]
+    assert len(tail) == 1 and float(tail[0]["counted"]) == pytest.approx(3.0)
+    assert watchdog(out, "pass").returncode == 0                          # a third segment reads it too
 
 
 def test_an_unreadable_ledger_refuses_to_run_and_to_certify(tmp_path):
