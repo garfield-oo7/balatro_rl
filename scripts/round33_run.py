@@ -34,11 +34,11 @@ never given (GB = 10^9 bytes):
 
 Cap fit (Interface v2 F), with the launch host's W, price p (worker-s per game), final write f (seconds for its priced
 output of n games) and bytes per game: games x p / W + games x f / n <= the time cap, and games x bytes per game <= the
-disk cap. On the Mac the time cap is the table's. On Linux, games/s = W / p on each host; the Mac rate comes from the
-Mac I0 report, or for (a) only with no Mac report from the pinned reference 11/7.0; the arm needs Mac cap x Mac
-games/s >= games, and the Linux time cap is Mac cap x Mac games/s / Linux games/s rounded up, the fit above checked
-under it. Prices and bytes are read as exact decimals; the disk cap is floored. A chunk size that leaves fewer than
-min(W, games) chunks is refused, so every run plays on its W workers.
+disk cap. On the Mac the time cap is the table's. On Linux (amendment A1 "Linux eligibility") the Mac fit must hold
+first, at the Mac report's W, p, f and n (for (a) with no Mac report: games / (11/7.0 games/s) <= 1800 s); the Linux
+time cap is floor(Mac cap x Mac games/s / Linux games/s), games/s = W / p on each host, and the Linux fit must hold
+under it. Prices and bytes are read as exact decimals; the disk cap is floored. W > games, or fewer chunks than W, is
+refused, so every run plays on its W workers.
 """
 from __future__ import annotations
 
@@ -354,6 +354,12 @@ def i0_price(rep: dict, kind: str, what: str) -> Price:
     return Price(rep["workers"], num["price_worker_s"], num["bytes_per_game"], num["finish_seconds"], n)
 
 
+def fit_seconds(games: int, p: Price) -> Fraction:
+    """Seconds an arm of `games` games needs at an I0 price: games x worker-s / W, plus the final write, games x finish
+    seconds / priced games (Interface v2 F; amendment A1 "Linux eligibility")."""
+    return games * p.worker_s / p.workers + games * p.finish_seconds / p.games
+
+
 def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) -> dict:
     """The I0 binding of an evidence run (the module docstring): the manifest's `caps`, `i0_report_sha256` and
     `i0_mac_report_sha256`, from the report(s) at the paths `i0` names ("report", and on Linux "mac_report")."""
@@ -384,17 +390,18 @@ def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) 
                 raise SystemExit(f"round33: the Mac I0 report's host {rep_mac['host']['id']} is not the Mac "
                                  f"{HOST_PINS['mac']}")
             mac = i0_price(rep_mac, kind, "Mac I0 report")
-            mac_rate = Fraction(mac.workers) / mac.worker_s
+            mac_rate, mac_need = Fraction(mac.workers) / mac.worker_s, fit_seconds(games, mac)
         elif kind in PINNED_MAC_RATE:
             mac_rate = PINNED_MAC_RATE[kind]
+            mac_need = games / mac_rate
         else:
             raise SystemExit(f"round33: a Linux launch of ({kind}) needs the Mac I0 report (--mac-i0-report); the "
                              f"pinned reference route is (a)'s only (prereg 7)")
-        if mac_cap * mac_rate < games:
-            raise SystemExit(f"round33: ({kind}) does not fit: Mac cap {mac_cap} s x Mac {float(mac_rate):.4f} games/s "
-                             f"< {games} games (Linux never runs an arm the Mac could not finish)")
-        time_cap = math.ceil(mac_cap * mac_rate * here.worker_s / workers)      # Mac cap x Mac rate / Linux rate
-    need = games * here.worker_s / workers + games * here.finish_seconds / here.games
+        if mac_need > mac_cap:
+            raise SystemExit(f"round33: ({kind}) does not fit: on the Mac it needs {float(mac_need):.2f} s, final write "
+                             f"included, > its cap {mac_cap} s (Linux never runs an arm the Mac could not finish)")
+        time_cap = math.floor(mac_cap * mac_rate * here.worker_s / workers)     # Mac cap x Mac rate / Linux rate
+    need = fit_seconds(games, here)
     if need > time_cap:
         raise SystemExit(f"round33: ({kind}) does not fit: {games} games x {float(here.worker_s)} worker-s / {workers} "
                          f"workers + the final write {games} x {float(here.finish_seconds)} s / {here.games} priced "
@@ -462,9 +469,9 @@ def check_manifest(doc: dict, i0: dict | None = None) -> None:
             raise SystemExit(f"round33: {k} must be a positive integer ({doc[k]!r})")
     n_games = sum(len(v) for v in deals["lists"].values())
     n_chunks = sum(-(-len(v) // doc["chunk_games"]) for v in deals["lists"].values())     # chunks()'s count
-    if n_chunks < min(doc["workers"], n_games):
-        raise SystemExit(f"round33: chunk_games {doc['chunk_games']} gives {n_chunks} chunks for {n_games} games, fewer "
-                         f"than min(W={doc['workers']}, games); the run would not play on all W workers")
+    if doc["workers"] > n_games or n_chunks < doc["workers"]:
+        raise SystemExit(f"round33: W={doc['workers']} workers for {n_games} games in {n_chunks} chunks (chunk_games "
+                         f"{doc['chunk_games']}); every worker needs a chunk (W <= games, chunks >= W)")
     caps = doc["caps"]
     if not isinstance(caps, dict) or sorted(caps) != ["disk_bytes", "time_seconds"] \
             or not all(type(v) is int and v > 0 for v in caps.values()):

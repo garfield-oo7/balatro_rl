@@ -14,7 +14,7 @@ One command on the run host:
    roster is a prefix of the list: SHAO1C the base games; RAO1C and RR78AO1C the base games plus the extension their
    coverage needs (step 5); AO1C the longer of those two.
 3. **Priced pass.** Per arm (AO1C, SHAO1C, RAO1C, RR78AO1C), its whole roster through the real driver, kind I0
-   (`round33_run` manifest and run) at W workers into OUT/<arm>/, in at least min(W, games) chunks (a `--chunk-games`
+   (`round33_run` manifest and run) at W <= games workers into OUT/<arm>/, in at least W chunks (a `--chunk-games`
    that gives fewer is refused before any game). Price over every game of the roster: the driver's mean end-to-end
    worker-s per game; bytes per game: (checkpoint + results.json bytes) / games; the driver's final-write seconds.
 4. **Checks** (prereg section 4 I0):
@@ -160,12 +160,12 @@ def auto_chunk_games(lists: dict[str, list[int]], workers: int) -> int:
 
 
 def check_chunks(lists: dict[str, list[int]], workers: int, chunk_games: int) -> None:
-    """Refuses a chunk size that gives the driver fewer than min(W, games) chunks (round33_run.chunks: ceil(len /
-    chunk_games) per copy), so the priced pass runs W workers at once (Sol r2 finding 7)."""
+    """Refuses W > games and a chunk size that gives the driver fewer than W chunks (round33_run.chunks: ceil(len /
+    chunk_games) per copy), so the priced pass runs W workers at once (Sol r2 finding 7, r3 finding 4)."""
     games, n = sum(len(v) for v in lists.values()), sum(-(-len(v) // chunk_games) for v in lists.values())
-    if n < min(workers, games):
-        raise SystemExit(f"round33 i0: --chunk-games {chunk_games} gives {n} driver chunks for {games} games, fewer "
-                         f"than min(W={workers}, games); the price would not be measured at W")
+    if workers > games or n < workers:
+        raise SystemExit(f"round33 i0: W={workers} for {games} games in {n} driver chunks (--chunk-games "
+                         f"{chunk_games}); the price is measured at W only with W <= games and chunks >= W")
 
 
 def priced_pass(out: Path, arm: str, lists: dict[str, list[int]], workers: int, chunk_games: int,
@@ -175,7 +175,7 @@ def priced_pass(out: Path, arm: str, lists: dict[str, list[int]], workers: int, 
     finish_seconds)."""
     doc = r33.build_manifest("I0", arm, workers, time_cap, disk_cap, lists, chunk_games)
     games = sum(len(v) for v in lists.values())
-    if len(r33.chunks(doc)) < min(workers, games):
+    if len(r33.chunks(doc)) < workers:
         raise SystemExit(f"round33 i0: {arm}: the driver builds {len(r33.chunks(doc))} chunks for {games} games at "
                          f"W={workers}")
     r33.write_manifest(out, doc)

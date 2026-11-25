@@ -425,9 +425,8 @@ def test_linux_exact_cap_probe(pins, tmp_path):
         evidence(tmp_path / "o1", "b1", 7, lin, i0_report(tmp_path / "m1.json", "mac", 12, price=7.2, finish=0.01))
     with pytest.raises(SystemExit, match="does not fit"):
         evidence(tmp_path / "o2", "b1", 7, lin, i0_report(tmp_path / "m2.json", "mac", 12, price=7.2))
-    doc = evidence(tmp_path / "o3", "b1", 7, i0_report(tmp_path / "l3.json", "linux", 7, price=5.9),
-                   i0_report(tmp_path / "m3.json", "mac", 12, price=7.2))
-    assert doc["caps"]["time_seconds"] == 90000 * 59 // 7 // 59 == 12857               # floored, Linux fit 12,642.9 s
+    doc = evidence(tmp_path / "o3", "b1", 7, lin, i0_report(tmp_path / "m3.json", "mac", 13, price=7.2))
+    assert doc["caps"]["time_seconds"] == 13928       # floor(9000 x (13 / 7.2) / (7 / 6.0)) = floor(13,928.57) >= 12,857.14
 
 
 def test_more_workers_than_games_probe(pins):
