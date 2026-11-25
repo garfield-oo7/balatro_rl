@@ -281,13 +281,37 @@ r2 fix child committed `validate_unit` and `verify_receipt` (`e44725ac5`).
 No other existing test was edited. The r1 and A8 files are unchanged. A8 consequence recheck after the r1 fixes: all
 97 stage 2b tests, the 39 loader tests and the 24 r1 tests pass, so no existing "passes" assertion flipped.
 
-New file `tests/test_round32_p2_stage2b_r1_extra.py` (2 tests):
+New file `tests/test_round32_p2_stage2b_r1_extra.py` (5 tests):
 - reading 6: one losing winner makes the old endpoint eligible and A8's not (checked red with the old formula);
-- the no-prepared-unit shortfall loads over an all-refused manifest and is refused when a row passes.
+- the no-prepared-unit shortfall loads over an all-refused manifest and is refused when a row passes;
+- the production sample route: a file pinned to its raw bytes loads by path and by bytes, one changed byte is
+  refused, and a path under an unpinned result is refused;
+- a shortfall reads the manifest from `prepared_path` when no units file exists;
+- `score` accepts the reproduced keys beside unit documents that store none.
+
+### Follow-up after the advisor check (`e76e126d7`)
+
+- A shortfall writes no scoring units file, so `load` reads the manifest from `prepared_path` when given, else from the
+  units file. An unreadable or missing input file is a ValueError.
+- The summary table gains "Phase 1 all-later E_max" and "Phase 1 exposure (by copy; by cell)" columns, so non-roster
+  rows show their ceiling and exposure in the Markdown too, not only in the TSV.
+- The pin is the sha256 of the raw `lists/sample.tsv` bytes (`round32_phase1.sample_labels` takes
+  `rust_scripted_shop.ROUND32_LIST_SHA256["sample"]`), and `round32_list` parses it with `csv.DictReader` on the
+  decoded text, as `sample_rows` does.
+
+### Open for the coordinator
+
+- **Ruling 3, second sentence.** "They check that snapshot's rows and seconds against its own bytes" is not
+  implemented. The D log's ledger record carries no bytes, only path, rows, byte count, sha256 and charged seconds
+  (call 36).
+- **Shrink route.** The shrink path through `prepared_path` (ruling 9) has no test. Every fixture is at the full caps.
+
+
 
 ### Final counts
 
-Code commit `2b39e0081`. Linux, 4 cores (`taskset -c 0-3`), `--basetemp` under `jobs/round32_p2_stage2b_r1_fix/`.
+Final code commit `e76e126d7`. Linux, 4 cores (`taskset -c 0-3`), `--basetemp` under
+`jobs/round32_p2_stage2b_r1_fix/`.
 
 | Suite | Result |
 |---|---|
@@ -295,15 +319,22 @@ Code commit `2b39e0081`. Linux, 4 cores (`taskset -c 0-3`), `--basetemp` under `
 | `tests/test_round32_p2_stage2b_a8.py` | 10 passed (6 red before) |
 | `tests/test_round32_p2_stage2b.py` | 97 passed |
 | `tests/test_round32_p2_load.py` | 39 passed, including the real conversion-table check |
-| `tests/test_round32_p2_stage2b_r1_extra.py` (new) | 2 passed |
-| Those five, stage 1 (base, r1, r2, r3) and dispatch, at `2b39e0081` | 340 passed, 6 skipped, 1 failed, 1 deselected, 620 s |
-| Every other Round 32 suite (stage 2a, r1, r1 extra, r2, writers, alloc, map vectors, phase1, rules), before the commit | passed |
+| `tests/test_round32_p2_stage2b_r1_extra.py` (new) | 5 passed |
+| Those five, stage 1 (base, r1, r2, r3) and dispatch, at `e76e126d7` | 342 passed, 6 skipped, 2 failed, 1 deselected, 567 s |
+| Every other Round 32 suite (stage 2a, r1, r1 extra, r2, writers, alloc, map vectors, phase1, rules) | passed, once, at `2b39e0081`'s code before that commit |
 
-- **The one failure.** It is `tests/test_round32_dispatch.py::test_charge_imports_an_earlier_ledger_once`, the
-  path-form failure the build's test counts already record. This change touches none of its files.
-- **Stage 1 before the commit.** In the first full run, with the three scripts uncommitted, 14 stage 1 gate tests
-  failed. The gate refuses while implementing files differ from the bytes at HEAD. After the commit they all pass.
+- **The two failures.**
+  - `tests/test_round32_dispatch.py::test_charge_imports_an_earlier_ledger_once` is the path-form failure already
+    recorded in the build's test counts. This change touches none of its files.
+  - `tests/test_round32_p2_stage1.py::test_p8_gate_refuses_a_second_run` failed because another thread committed
+    `0d378e943` during the run, so the gate saw a moved head. Rerun alone, it passed.
+- **The other suites.** They import none of the three scripts. They ran before the stage 2a child's later
+  dispatcher commits, while its test edits were still uncommitted.
+- **Stage 1 before the commit.** In that first full run, with the scripts uncommitted, 14 stage 1 gate tests failed,
+  because the gate refuses while implementing files differ from HEAD. Committed, they pass.
 - **Left out by the firewall.** `tests/test_round32_real.py` and `tests/test_round32.py` read
   `runs/round32_phase1/`, and so does
-  `tests/test_round32_p2_stage1.py::test_p6_rebuild_is_independent_of_deal_copy_paths_and_token`, which opens the
-  saved smokes. None of the three was run.
+  `tests/test_round32_p2_stage1.py::test_p6_rebuild_is_independent_of_deal_copy_paths_and_token`. None of the three
+  was run.
+- **Data read.** No run folder was opened. To check that the real result pins its sample, I read the `inputs` keys of
+  the frozen Phase 1 result under `notes/.../results/` (`phase1_result_v2.json.gz`), which the loader test also reads.
