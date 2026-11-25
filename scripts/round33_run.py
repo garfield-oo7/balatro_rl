@@ -1,0 +1,448 @@
+"""Round 33 Step 1 run driver (round33/step1_prereg.md sections 3, 7, 8; round33/build_design.md "Driver and watchdog").
+
+Two commands, both on one output folder OUT:
+
+    python scripts/round33_run.py manifest --out OUT --kind KIND --arm ARM --workers W --time-cap S --disk-cap B \
+        [--deal-list FILE] [--chunk-games 25]
+    python scripts/round33_watchdog.py --out OUT --time-cap S --disk-cap B -- \
+        python scripts/round33_run.py run --out OUT [--manifest-sha256 SHA]
+
+`manifest` writes OUT/manifest.json after the same admission `run` applies. Runs (a), (b1) and (b2) take their copies
+and deals from the frozen rules; `fixture` and `I0` take an 'agent deal' list (`--deal-list`). `run` admits OUT's
+manifest against the model files, the code, the git head and this host before any game, then plays every listed game
+on W workers, resumable by game (rust_shop_panel.run_job's checkpoint), and writes OUT/results.json (the list form
+finalize_panel.py reads) and OUT/done.json. Runs (a), (b1) and (b2) start only under round33_watchdog.py with the
+manifest's caps.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+TOOL = "round33 step1"
+ALL_ARMS = ("AO1C", "SHAO1C", "RAO1C", "RR78AO1C")
+KIND_ARMS = {"a": ("SHAO1C",), "b1": ("RAO1C",), "b2": ("RR78AO1C",), "I0": ALL_ARMS, "fixture": ALL_ARMS}
+EVIDENCE_KINDS = ("a", "b1", "b2")                    # the three runs: rule-built lists, started under the watchdog
+
+#: round33/facts/step1_facts.md section 2.3: final.zip sha256 of the 15 Stage C P copies
+MODEL_PINS = {
+    "shop26c2p1_s1+ov2": "501157b2bb9cd9d7a39f6e3519faeff519a23a6a027faecdb769f6e664238ced",
+    "shop26c2p1_s2+ov2": "b7634714a2bd845c2ca73f20349fc8afd88a7078b74993f1e76143a45e94654e",
+    "shop26c2p1_s3+ov2": "ff72003af1cc6a644bc1bb994b9bc76f9e51228d8f044ec60ff1e2ea1d47ae7b",
+    "shop26c2p2_s1+ov2": "76cf9dc67b567b27872e6be12fbd18698a282b3a01ee4eaa7e1454f72edaf0a8",
+    "shop26c2p2_s2+ov2": "76040d19414e320ad8ad55a1d06756c8ce4945c24dcb18791281623d0e152f76",
+    "shop26c2p2_s3+ov2": "cf17d4da4ae0aeb2db5916804212d2d80a64133b02c71ee555e5b37a70b68f61",
+    "shop26c2p3_s1+ov2": "f8b4b9dcc1646a1dece904d3c750f4836449d149d24e67dea6411c78ce3cc9fc",
+    "shop26c2p3_s2+ov2": "21d857316e0e8c6d6ec8494bc7b0ca5340e9e2ff1765c7be88151e43fdd9a798",
+    "shop26c2p3_s3+ov2": "409ccc55c2ae0a3fe3050f9d655863ebc2900cd74bfabf74131e7b855927d9c3",
+    "shop26c2p4_s1+ov2": "66adf8eb4e7e77ad07df3ed36c3775c3e5197aa7f5b7042efa508672ea4e30aa",
+    "shop26c2p4_s2+ov2": "b2d18d366e221b39422e21e60aa4b2148d02d4558ba44df3e144e38ae4b23903",
+    "shop26c2p4_s3+ov2": "14953328410a0dd71378719d4112773675e88ea8b69f29ea1ef17caa8d1de5ff",
+    "shop26c2p5_s1+ov2": "b08a1e91ad10369d8f85f743f7d43f6000377ffba290d5aeef4d27fdf3580fea",
+    "shop26c2p5_s2+ov2": "ddf70330948bb76d094cd344b0326f663e38824e8df28a0c011b437cd0118fe6",
+    "shop26c2p5_s3+ov2": "33d6bbd7f671dda8c893c586acfc9da0e2feeb38c6cdd65936136a2f2f3a2215",
+}
+SLOT1 = ("shop26c2p1_s1+ov2", "shop26c2p1_s2+ov2", "shop26c2p1_s3+ov2")
+KIND_AGENTS = {"a": SLOT1, "b1": tuple(MODEL_PINS), "b2": tuple(MODEL_PINS)}
+
+#: prereg section 8 (Q11): the stable host ids; the host name is recorded, never compared
+HOST_PINS = {"mac": "0C954A82-D967-5DA6-9D85-A6A71A8941BC", "linux": "ac75ff33f4294166a162f854b16a56d8"}
+
+SPENT = range(939000, 940000)                         # C2-O's spent block: the evidence runs' only deals
+FIXTURE = range(989000, 989100)                       # the fixture smoke's block (never evidence)
+KIND_LISTS = {"b1": list(SPENT), "b2": list(range(939000, 939500))}
+ALLOCATION_SHA256 = "2470e6fe4ddd0a4cf9fdbdb670fb0138e7bb330a12a85e72dfd03169df59e809"   # facts 7
+N_FIT, N_ALLOC = 200, 300
+CHUNK_GAMES = 25
+ROUND33_FILES = ("round33_shadow.py", "round33_step1.py", "round33_run.py", "round33_watchdog.py")
+MANIFEST_KEYS = ("tool", "kind", "arm", "arms", "agents", "models", "deals", "allocation_sha256", "code", "git", "host",
+                 "workers", "chunk_games", "caps")
+
+
+# ------------------------------------------------------------------------------------------------ the frozen inputs
+def allocation_text() -> str:
+    """Run (a)'s allocation (prereg 3(a), facts 7): 939000-939999 by ascending sha256("round33-r-shadow-v1:<deal>"),
+    ranks 0-199 fit and 200-299 probe, as the text `rank\\tdeal\\tsplit` rows under that header."""
+    order = sorted(SPENT, key=lambda d: hashlib.sha256(f"round33-r-shadow-v1:{d}".encode()).hexdigest())[:N_ALLOC]
+    return "rank\tdeal\tsplit\n" + "".join(f"{r}\t{d}\t{'fit' if r < N_FIT else 'probe'}\n" for r, d in enumerate(order))
+
+
+def allocation() -> tuple[str, list[int]]:
+    """(sha256 of the allocation text, its deals in rank order)."""
+    text = allocation_text()
+    return hashlib.sha256(text.encode()).hexdigest(), [int(r.split("\t")[1]) for r in text.splitlines()[1:]]
+
+
+def code_pins() -> dict[str, str]:
+    """sha256 of every file a Stage C game runs (shop26_stage_c.CODE_FILES) plus the Round 33 files present."""
+    import shop26_stage_c as sc
+    here = ROOT / "scripts"
+    return {**sc.code_pins(), **{f: hashlib.sha256((here / f).read_bytes()).hexdigest()
+                                 for f in ROUND33_FILES if (here / f).exists()}}
+
+
+def git_head() -> str:
+    g = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
+    if g.returncode != 0:
+        raise SystemExit(f"round33: git rev-parse failed: {g.stderr.strip()}")
+    return g.stdout.strip()
+
+
+def host_id() -> str:
+    """The Mac's IOPlatformUUID or Linux's /etc/machine-id."""
+    if sys.platform == "darwin":
+        out = subprocess.run(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True, text=True).stdout
+        for line in out.splitlines():
+            if '"IOPlatformUUID"' in line:
+                return line.split("=", 1)[1].strip().strip('"')
+        raise SystemExit("round33: no IOPlatformUUID in ioreg's output")
+    return Path("/etc/machine-id").read_text().strip()
+
+
+def model_sha(agent: str) -> str:
+    """sha256 of the agent's model file on disk (its greedy row in reevaluate.ROWS)."""
+    from rust_shop_panel import agent_row
+    return hashlib.sha256((ROOT / agent_row(agent)[0]).read_bytes()).hexdigest()
+
+
+def list_sha(lists: dict[str, list[int]]) -> str:
+    """rust_shop_panel.deal_list_sha: the hash finalize_panel.list_pairs checks."""
+    return hashlib.sha256(json.dumps(lists, sort_keys=True).encode()).hexdigest()
+
+
+def manifest_sha(out: Path) -> str:
+    return hashlib.sha256((Path(out) / "manifest.json").read_bytes()).hexdigest()
+
+
+# ------------------------------------------------------------------------------------------------ admission
+def check_lists(kind: str, agents: list[str], lists: dict) -> None:
+    """Each agent's ordered deal list against its kind's rule (prereg 3; build design "Driver and watchdog")."""
+    if not isinstance(lists, dict) or sorted(lists) != sorted(agents):          # (the pin sorts the keys)
+        raise SystemExit(f"round33: the deal lists {list(lists) if isinstance(lists, dict) else lists} are not the "
+                         f"agents {agents}")
+    if kind == "a":
+        want = allocation()[1]
+    elif kind in KIND_LISTS:
+        want = KIND_LISTS[kind]
+    for a, deals in lists.items():
+        if not isinstance(deals, list) or not deals or not all(type(d) is int for d in deals) \
+                or len(set(deals)) != len(deals):
+            raise SystemExit(f"round33: {a}'s deal list is empty, not integers, or has a deal twice")
+        if kind in EVIDENCE_KINDS and deals != want:
+            raise SystemExit(f"round33: run ({kind}) plays its frozen list in order; {a}'s list differs")
+        if kind == "fixture" and (bad := [d for d in deals if d not in FIXTURE]):
+            raise SystemExit(f"round33: the fixture plays 989000-989099 only; {a} lists {bad[:5]}")
+        if kind == "I0" and (bad := [d for d in deals if d not in allocation()[1][:N_FIT]]):
+            raise SystemExit(f"round33: I0 plays (a)'s fit deals only; {a} lists {bad[:5]}")
+
+
+def check_manifest(doc: dict) -> None:
+    """Every refusal of a Round 33 run, against the manifest alone and this checkout, model files and host. SystemExit
+    on the first mismatch; no game, engine or pool is touched."""
+    if not isinstance(doc, dict) or sorted(doc) != sorted(MANIFEST_KEYS) or doc["tool"] != TOOL:
+        raise SystemExit(f"round33: the manifest needs exactly {MANIFEST_KEYS} with tool {TOOL!r}")
+    kind, arm, agents = doc["kind"], doc["arm"], doc["agents"]
+    if kind not in KIND_ARMS:
+        raise SystemExit(f"round33: kind {kind!r} is not one of {sorted(KIND_ARMS)}")
+    if arm not in KIND_ARMS[kind] or doc["arms"] != [arm]:
+        raise SystemExit(f"round33: run {kind} plays arm {KIND_ARMS[kind]}, not {arm!r} (arms {doc['arms']})")
+    import rust_scripted_shop as rss
+    if arm not in rss.ARMS:
+        raise SystemExit(f"round33: arm {arm} is not in rust_scripted_shop.ARMS at this code")
+    if not isinstance(agents, list) or not agents or len(set(agents)) != len(agents) \
+            or (bad := [a for a in agents if a not in MODEL_PINS]):
+        raise SystemExit(f"round33: agents must be distinct pinned P copies; {agents}")
+    if kind in KIND_AGENTS and agents != list(KIND_AGENTS[kind]):
+        raise SystemExit(f"round33: run ({kind}) plays copies {list(KIND_AGENTS[kind])}, in order; not {agents}")
+    if doc["models"] != {a: MODEL_PINS[a] for a in agents}:
+        raise SystemExit("round33: the manifest's model sha256s are not the pinned ones (facts 2.3)")
+    if bad := [a for a in agents if model_sha(a) != MODEL_PINS[a]]:
+        raise SystemExit(f"round33: model files on disk differ from the pins for {bad}")
+    deals = doc["deals"]
+    if not isinstance(deals, dict) or sorted(deals) != ["list_sha256", "lists"]:
+        raise SystemExit("round33: deals needs exactly lists and list_sha256")
+    check_lists(kind, agents, deals["lists"])
+    if deals["list_sha256"] != list_sha(deals["lists"]):
+        raise SystemExit("round33: the deal lists do not hash to the manifest's list_sha256")
+    if kind == "a":
+        if doc["allocation_sha256"] != ALLOCATION_SHA256 or allocation()[0] != ALLOCATION_SHA256:
+            raise SystemExit(f"round33: run (a)'s allocation must hash to {ALLOCATION_SHA256} (manifest "
+                             f"{doc['allocation_sha256']}, recomputed {allocation()[0]})")
+    elif doc["allocation_sha256"] is not None:
+        raise SystemExit(f"round33: only run (a) binds the allocation hash (kind {kind})")
+    pins = code_pins()
+    if doc["code"] != pins:
+        diff = sorted(k for k in set(pins) | set(doc["code"]) if pins.get(k) != doc["code"].get(k))
+        raise SystemExit(f"round33: code sha256 differs from the manifest for {diff}")
+    if doc["git"] != git_head():
+        raise SystemExit(f"round33: git HEAD {git_head()} is not the manifest's {doc['git']}")
+    host = doc["host"]
+    if not isinstance(host, dict) or sorted(host) != ["id", "name"] or host["id"] not in HOST_PINS.values():
+        raise SystemExit(f"round33: host {host} is not one of the pinned hosts {HOST_PINS}")
+    if host["id"] != host_id():
+        raise SystemExit(f"round33: this host's id {host_id()} is not the manifest's {host['id']}")
+    for k in ("workers", "chunk_games"):
+        if type(doc[k]) is not int or doc[k] < 1:
+            raise SystemExit(f"round33: {k} must be a positive integer ({doc[k]!r})")
+    caps = doc["caps"]
+    if not isinstance(caps, dict) or sorted(caps) != ["disk_bytes", "time_seconds"] \
+            or not all(type(v) is int and v > 0 for v in caps.values()):
+        raise SystemExit(f"round33: caps needs positive integer time_seconds and disk_bytes ({caps})")
+
+
+def build_manifest(kind: str, arm: str, workers: int, time_cap: int, disk_cap: int,
+                   lists: dict[str, list[int]] | None = None, chunk_games: int = CHUNK_GAMES) -> dict:
+    """The manifest of one run: (a), (b1), (b2) from their frozen rules (no `lists`), `fixture` and `I0` from `lists`."""
+    if kind in EVIDENCE_KINDS:
+        if lists is not None:
+            raise SystemExit(f"round33: run ({kind}) takes its copies and deals from the frozen rules, not a list")
+        want = allocation()[1] if kind == "a" else KIND_LISTS[kind]
+        lists = {a: list(want) for a in KIND_AGENTS[kind]}
+    elif not lists:
+        raise SystemExit(f"round33: a {kind} run needs a deal list")
+    agents = list(lists)
+    return {"tool": TOOL, "kind": kind, "arm": arm, "arms": [arm], "agents": agents,
+            "models": {a: MODEL_PINS.get(a) for a in agents},
+            "deals": {"lists": lists, "list_sha256": list_sha(lists)},
+            "allocation_sha256": allocation()[0] if kind == "a" else None, "code": code_pins(), "git": git_head(),
+            "host": {"id": host_id(), "name": platform.node()}, "workers": workers, "chunk_games": chunk_games,
+            "caps": {"time_seconds": time_cap, "disk_bytes": disk_cap}}
+
+
+def write_manifest(out: Path, doc: dict) -> str:
+    """Admit `doc`, then pin it as OUT/manifest.json (an existing pin must be the same bytes). Returns its sha256."""
+    check_manifest(doc)
+    out = Path(out)
+    text = json.dumps(doc, indent=1, sort_keys=True) + "\n"
+    pin = out / "manifest.json"
+    if pin.exists():
+        if pin.read_text() != text:
+            raise SystemExit(f"{pin}: a different manifest is pinned here; use a new --out")
+    else:
+        out.mkdir(parents=True, exist_ok=True)
+        tmp = out / "manifest.json.tmp"
+        tmp.write_text(text)
+        os.replace(tmp, pin)
+    return manifest_sha(out)
+
+
+def admit(out: Path, sha256: str | None = None) -> dict:
+    """OUT/manifest.json, admitted (check_manifest), and its bytes' sha256 equal to `sha256` when given."""
+    pin = Path(out) / "manifest.json"
+    if not pin.exists():
+        raise SystemExit(f"{pin}: no manifest (round33_run.py manifest writes it)")
+    if sha256 is not None and manifest_sha(out) != sha256:
+        raise SystemExit(f"{pin}: sha256 {manifest_sha(out)} is not the logged {sha256}")
+    doc = json.loads(pin.read_text())
+    check_manifest(doc)
+    return doc
+
+
+# ------------------------------------------------------------------------------------------------ the run
+def check_watchdog(out: Path, doc: dict) -> None:
+    """Runs (a), (b1), (b2) start only under round33_watchdog.py with the manifest's caps on this OUT (prereg 7:
+    enforcement through completion and the final write); any run under a watchdog must match its caps."""
+    import round33_watchdog as wd
+    env = os.environ.get(wd.ENV)
+    if env is None:
+        if doc["kind"] in EVIDENCE_KINDS:
+            raise SystemExit(f"round33: run ({doc['kind']}) starts only under round33_watchdog.py with its caps")
+        return
+    w = json.loads(env)
+    want = {"out": str(Path(out).resolve()), "time_seconds": doc["caps"]["time_seconds"],
+            "disk_bytes": doc["caps"]["disk_bytes"]}
+    if w != want:
+        raise SystemExit(f"round33: the watchdog enforces {w}, the manifest needs {want}")
+
+
+def chunks(doc: dict) -> list[tuple[tuple, str]]:
+    """(run_job job, checkpoint tag) pairs: each copy's list in contiguous chunks of about `chunk_games` games, in
+    list order; the same manifest always gives the same tags, so a restart resumes every chunk's checkpoint."""
+    from dataclasses import asdict
+
+    import rust_scripted_shop as rss
+    from rust_shop_panel import chunk_jobs
+    th = asdict(rss.THRESHOLDS)
+    out = []
+    for a, deals in doc["deals"]["lists"].items():
+        k = -(-len(deals) // doc["chunk_games"])
+        out += chunk_jobs([(a, doc["arm"], len(deals), tuple(deals), th)], k)
+    return out
+
+
+def ckpt_lines(path: Path) -> int:
+    return sum(1 for line in open(path) if line.strip()) if path.exists() else 0
+
+
+def play_chunk(args: tuple) -> tuple[dict, float, int]:
+    """One chunk in a worker: (run_job's result, end-to-end seconds including the model load, games played now)."""
+    import time
+
+    from rust_shop_panel import run_job
+    job, ckpt, tag = args
+    path = Path(ckpt) / f"{job[0]}_{job[1]}{tag}.jsonl"
+    before, t0 = ckpt_lines(path), time.perf_counter()
+    res = run_job(job, ckpt, tag, False)
+    return res, time.perf_counter() - t0, ckpt_lines(path) - before
+
+
+def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
+    """Every chunk on one pool of `workers` processes; (merged results, worker-seconds, games played now)."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    from machine import cap_torch_threads
+    from rust_shop_panel import merge_chunks
+    args = [(job, str(Path(out) / "ckpt"), tag) for job, tag in chunks(doc)]
+    with ProcessPoolExecutor(doc["workers"], initializer=cap_torch_threads, initargs=(1,)) as pool:
+        got = list(pool.map(play_chunk, args))
+    parts = [r for r, _, _ in got]
+    merged = merge_chunks(parts)
+    check_merged(parts, merged)
+    return merged, sum(s for _, s, _ in got), sum(n for _, _, n in got)
+
+
+def check_merged(parts: list[dict], merged: list[dict]) -> None:
+    """Every list a chunk returned is whole in the merge: rust_shop_panel.merge_chunks extends only its STREAMS, so a
+    stream outside them would keep the first chunk's rows alone."""
+    for m in merged:
+        mine = [r for r in parts if (r["agent"], r["arm"]) == (m["agent"], m["arm"])]
+        for k in sorted({k for r in mine for k, v in r.items() if isinstance(v, list)}):
+            want = sum(len(r.get(k) or []) for r in mine)
+            if len(m.get(k) or []) != want:
+                raise SystemExit(f"round33: {m['agent']} {m['arm']}: merged {k} has {len(m.get(k) or [])} rows, its "
+                                 f"chunks {want} (rust_shop_panel.STREAMS must name it)")
+
+
+def validity(r: dict, arm: str) -> list[str]:
+    """Round 33's validity variant (round33_step1.validity_variant) when that module exists, else Stage C's."""
+    try:
+        import round33_step1
+    except ModuleNotFoundError as e:
+        if e.name != "round33_step1":
+            raise
+        import shop26_stage_c as sc
+        return sc.validity(r)
+    return round33_step1.validity_variant(r, arm)
+
+
+def verify(out: Path, doc: dict, data: dict) -> list[str]:
+    """The finished run before results.json: finalize_panel's list check (results and checkpoints against the pinned
+    lists), the pinned model in every identity, the joker reorder rule, and validity on every copy."""
+    import ao_check
+    import finalize_panel
+    finalize_panel.list_pairs(Path(out), data)
+    bad = [f"{r['agent']}: identity model {r['identity'].get('model_sha256')}" for r in data["results"]
+           if r["identity"].get("model_sha256") != MODEL_PINS[r["agent"]]]
+    bad += ao_check.failures(data)
+    for r in data["results"]:
+        bad += [f"{r['agent']} {r['arm']}: {x}" for x in validity(r, r["arm"])]
+    return bad
+
+
+def write_atomic(out: Path, name: str, text: str) -> None:
+    """OUT/name through a flushed temporary file; refused once the watchdog has capped OUT."""
+    import round33_watchdog as wd
+    out = Path(out)
+    tmp = out / f"{name}.tmp"
+    with open(tmp, "w") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    if (out / wd.CAPPED).exists():
+        tmp.unlink()
+        raise SystemExit(f"round33: {out / wd.CAPPED} exists; {name} is not written")
+    os.replace(tmp, out / name)
+
+
+def run(out: Path, sha256: str | None = None) -> dict:
+    """Admit, play (resuming), verify, then write OUT/results.json and OUT/done.json. A done OUT is left as it is; a
+    capped OUT is refused."""
+    import time
+    from dataclasses import asdict
+
+    import machine
+    import round33_watchdog as wd
+    import rust_scripted_shop as rss
+    out = Path(out)
+    if (out / "done.json").exists():
+        print(f"round33: {out} is done; nothing to do")
+        return json.loads((out / "done.json").read_text())
+    if (out / wd.CAPPED).exists():
+        raise SystemExit(f"round33: {out / wd.CAPPED} exists; a capped run never starts again")
+    doc = admit(out, sha256)
+    check_watchdog(out, doc)
+    msha = manifest_sha(out)
+    print(f"round33 run {doc['kind']} {doc['arm']}: {sum(len(v) for v in doc['deals']['lists'].values())} games on "
+          f"{doc['workers']} workers; manifest {msha}; [machine] {machine.summary()}", flush=True)
+    t0 = time.time()
+    results, worker_s, played = play(out, doc)
+    t1 = time.time()
+    data = {"thresholds": asdict(rss.THRESHOLDS), "seed_offset": None,
+            "n": sum(len(v) for v in doc["deals"]["lists"].values()), "deal_list_sha256": doc["deals"]["list_sha256"],
+            "round33": {"tool": TOOL, "kind": doc["kind"], "arm": doc["arm"], "manifest_sha256": msha},
+            "results": results}
+    if bad := verify(out, doc, data):
+        write_atomic(out, "invalid.json", json.dumps({"problems": bad}, indent=1) + "\n")
+        raise SystemExit("round33: the finished run fails its checks:\n  " + "\n  ".join(bad))
+    write_atomic(out, "results.json", json.dumps(data))
+    games = sum(len(r["rows"]) for r in results)
+    size = wd.tree_bytes(out)
+    done = {"manifest_sha256": msha, "kind": doc["kind"], "arm": doc["arm"], "games": games, "played": played,
+            "cached": games - played, "workers": doc["workers"], "chunks": len(chunks(doc)),
+            "wall_seconds": round(time.time() - t0, 3), "finish_seconds": round(time.time() - t1, 3),
+            "worker_seconds": round(worker_s, 3), "worker_s_per_game": round(worker_s / played, 3) if played else None,
+            "bytes": size, "bytes_per_game": round(size / games, 1), "results_bytes": (out / "results.json").stat().st_size,
+            "ckpt_bytes": wd.tree_bytes(out / "ckpt"), "machine": machine.summary()}
+    write_atomic(out, "done.json", json.dumps(done, indent=1, sort_keys=True) + "\n")
+    print(f"round33 done: {json.dumps(done, sort_keys=True)}", flush=True)
+    return done
+
+
+def read_list_file(path: str) -> dict[str, list[int]]:
+    """'agent deal' lines ('#' comments) -> agent -> deals in file order, agents in order of first appearance."""
+    lists: dict[str, list[int]] = {}
+    for n, line in enumerate(Path(path).read_text().splitlines(), 1):
+        line = line.split("#", 1)[0].strip()
+        if line:
+            parts = line.split()
+            if len(parts) != 2 or not parts[1].isdigit():
+                raise SystemExit(f"{path}:{n}: not an 'agent deal' line")
+            lists.setdefault(parts[0], []).append(int(parts[1]))
+    return lists
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    m = sub.add_parser("manifest", help="admit and pin OUT/manifest.json")
+    m.add_argument("--out", required=True, type=Path)
+    m.add_argument("--kind", required=True, choices=sorted(KIND_ARMS))
+    m.add_argument("--arm", required=True)
+    m.add_argument("--workers", required=True, type=int)
+    m.add_argument("--time-cap", required=True, type=int, help="active seconds")
+    m.add_argument("--disk-cap", required=True, type=int, help="bytes")
+    m.add_argument("--deal-list", default=None, help="fixture and I0: a file of 'agent deal' lines")
+    m.add_argument("--chunk-games", type=int, default=CHUNK_GAMES)
+    r = sub.add_parser("run", help="admit OUT's manifest, play every game (resuming), write results.json and done.json")
+    r.add_argument("--out", required=True, type=Path)
+    r.add_argument("--manifest-sha256", default=None, help="the logged sha256 of OUT/manifest.json")
+    a = p.parse_args(argv)
+    if a.cmd == "manifest":
+        lists = read_list_file(a.deal_list) if a.deal_list else None
+        doc = build_manifest(a.kind, a.arm, a.workers, a.time_cap, a.disk_cap, lists, a.chunk_games)
+        print(f"round33 manifest {a.out / 'manifest.json'} sha256 {write_manifest(a.out, doc)}")
+    else:
+        run(a.out, a.manifest_sha256)
+
+
+if __name__ == "__main__":
+    main()

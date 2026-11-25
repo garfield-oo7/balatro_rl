@@ -1,0 +1,719 @@
+"""Round 33 Step 1 pure functions (scripts/round33_step1.py). Archive-backed tests skip when the C2-O archive is absent."""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import round33_step1 as r33  # noqa: E402
+
+
+def test_allocation_reproduces_the_frozen_list():
+    rows = r33.allocation()
+    assert len(rows) == 300
+    assert hashlib.sha256(r33.allocation_text(rows).encode()).hexdigest() == r33.ALLOC_SHA256
+    fit = [d for _, d, s in rows if s == "fit"]
+    probe = [d for _, d, s in rows if s == "probe"]
+    assert (len(fit), len(probe)) == (200, 100)
+    assert fit[:5] == [939207, 939325, 939270, 939291, 939609]
+    assert probe[:5] == [939463, 939736, 939026, 939540, 939199]
+    assert r33.fit_deals() == fit
+
+
+def test_allocation_refuses_a_changed_list(monkeypatch):
+    monkeypatch.setattr(r33, "ALLOC_KEY", "round33-r-shadow-v2:{deal}")
+    try:
+        r33.checked_allocation()
+    except SystemExit as e:
+        assert "sha256" in str(e)
+    else:
+        raise AssertionError("a changed allocation was accepted")
+
+
+def test_module_imports_no_engine():
+    code = ("import sys; sys.path.insert(0, 'scripts'); import round33_step1; "
+            "bad = [m for m in sys.modules if m.split('.')[0] in ('jackdaw', 'torch', 'sb3_contrib', "
+            "'stable_baselines3', 'gymnasium', 'rust_scripted_shop', 'shop26_stage_c')]; print(bad); assert not bad")
+    subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=True)
+
+
+# ------------------------------------------------------------------------------------------------ archive reader
+AGENT = "shop26c2p1_s1+ov2"
+HAVE_ARCHIVE = (r33.ARCHIVE / "c2o_m1/ckpt").is_dir()
+needs_archive = pytest.mark.skipif(not HAVE_ARCHIVE, reason=f"C2-O archive absent at {r33.ARCHIVE}")
+
+
+def mini_game(deal: int, agent: str = AGENT) -> dict:
+    return {"identity": {"model_sha256": r33.PINS[agent]}, "row": {"seed": deal, "blinds": deal % 7}}
+
+
+def write_archive(root: Path, games_per_part: dict[int, list[int]], gz_parts=(), agent=AGENT, shard="c2o_m1"):
+    d = root / shard / "ckpt"
+    d.mkdir(parents=True, exist_ok=True)
+    for k in range(8):
+        text = "".join(json.dumps(mini_game(x, agent)) + "\n" for x in games_per_part.get(k, []))
+        p = d / f"{agent}_AO1C_part{k}of8.jsonl"
+        if k in gz_parts:
+            with gzip.open(str(p) + ".gz", "wt") as f:
+                f.write(text)
+        else:
+            p.write_text(text)
+    return root
+
+
+def test_reader_indexes_plain_and_gz_parts(tmp_path):
+    root = write_archive(tmp_path, {0: [939000, 939001], 3: [939002], 7: [974000]}, gz_parts=(3, 7))
+    idx = r33.index_copy(AGENT, root)
+    assert sorted(idx) == [939000, 939001, 939002, 974000]
+    assert json.loads(idx[939002])["row"]["blinds"] == 939002 % 7
+    assert dict(r33.iter_copy(AGENT, root, deals=[939001])).keys() == {939001}
+
+
+def test_reader_refuses_bad_archives(tmp_path):
+    root = write_archive(tmp_path / "dup", {0: [939000], 1: [939000]})
+    with pytest.raises(ValueError, match="twice"):
+        r33.index_copy(AGENT, root)
+    root = write_archive(tmp_path / "both", {0: [939000]})
+    with gzip.open(root / "c2o_m1/ckpt" / f"{AGENT}_AO1C_part0of8.jsonl.gz", "wt") as f:
+        f.write("")
+    with pytest.raises(FileNotFoundError, match="part 0"):
+        r33.index_copy(AGENT, root)
+    root = write_archive(tmp_path / "gap", {0: [939000]})
+    (root / "c2o_m1/ckpt" / f"{AGENT}_AO1C_part5of8.jsonl").unlink()
+    with pytest.raises(FileNotFoundError, match="part 5"):
+        r33.index_copy(AGENT, root)
+    root = write_archive(tmp_path / "missing", {0: [939000]})
+    with pytest.raises(ValueError, match="missing"):
+        r33.index_copy(AGENT, root, deals=[939000, 939001])
+    root = write_archive(tmp_path / "pin", {0: [939000]})
+    (root / "c2o_m1/ckpt" / f"{AGENT}_AO1C_part1of8.jsonl").write_text(
+        json.dumps(mini_game(939001, "shop26c2p1_s2+ov2")) + "\n")
+    with pytest.raises(ValueError, match="pin"):
+        r33.index_copy(AGENT, root)
+
+
+def test_iter_run_names_copies_by_model_pin(tmp_path):
+    (tmp_path / "ckpt").mkdir()
+    (tmp_path / "ckpt/any_name.jsonl").write_text(
+        json.dumps(mini_game(939000)) + "\n" + json.dumps(mini_game(939000, "shop26c2p2_s3+ov2")) + "\n")
+    assert [(a, d) for a, d, _ in r33.iter_run(tmp_path)] == [(AGENT, 939000), ("shop26c2p2_s3+ov2", 939000)]
+    (tmp_path / "ckpt/more.jsonl").write_text(json.dumps(mini_game(939000)) + "\n")
+    with pytest.raises(ValueError, match="twice"):
+        list(r33.iter_run(tmp_path))
+
+
+def test_lineage():
+    assert [r33.lineage(a) for a in r33.SLOT1] == ["s1", "s2", "s3"]
+    assert r33.lineage("shop26c2p4_s2+ov2+shopAO1C") == "s2"
+    assert sorted(r33.lineage(a) for a in r33.PINS) == ["s1"] * 5 + ["s2"] * 5 + ["s3"] * 5
+
+
+def ev(action, dollars=30, phase="shop", rule="", set_=""):
+    return {"seed": 939000, "ante": 0, "phase": phase, "action": action, "key": "", "set": set_, "cost": "",
+            "dollars": dollars, "rule": rule}
+
+
+def exit_game(visits: list[dict], events: list[dict], n_jokers: list[int]) -> dict:
+    return {"row": {"seed": 939000, "visits": visits},
+            "ao_log": [{"visit": v + 1, "n_jokers": n} for v, n in enumerate(n_jokers)], "events": events}
+
+
+def test_archive_qualifying_filter():
+    visits = [{"ante": a, "joker_buys": b} for a, b in [(3, 0), (4, 0), (4, 1), (5, 0), (6, 0), (6, 0), (7, 0)]]
+    events = [ev("NextRound"),                                   # 1: ante 3
+              ev("Reroll"), ev("NextRound"),                     # 2: qualifies
+              ev("BuyCard", set_="Joker"), ev("NextRound"),      # 3: joker_buys 1
+              ev("SellJoker", phase="pack_opening"), ev("NextRound"),   # 4: agent sale in a pack
+              ev("NextRound", dollars=24),                       # 5: $24
+              ev("NextRound"),                                   # 6: 4 jokers
+              ev("NextRound")]                                   # 7: ante 7
+    g = exit_game(visits, events, [5, 5, 5, 5, 5, 4, 5])
+    assert r33.archive_qualifying(g) == [(2, 4)]
+    g["events"][5] = ev("SellJoker", phase="pack_opening", rule="RAO")    # a scripted sale is not the agent's
+    assert r33.archive_qualifying(g) == [(2, 4), (4, 5)]
+    g["events"].pop()
+    with pytest.raises(ValueError, match="visits"):
+        r33.archive_qualifying(g)
+
+
+# ------------------------------------------------------------------------------------------------ comparator
+def toy_game() -> dict:
+    """A small game line with the archive's shape: 3 blinds (2 beaten), 2 shop visits, NaN in a visit field."""
+    nan = float("nan")
+    visit = lambda a: {"ante": a, "joker_buys": 0, "valuation_seconds": 0.0, "decision_seconds": 0.0,  # noqa: E731
+                       "best_vpd": nan}
+    return {
+        "thresholds": {"buy_bar": 0.01},
+        "identity": {"model_sha256": r33.PINS[AGENT], "engine": {"wheel": "mac.whl"}, "flags": {"actions": 640},
+                     "bell_guard": 1, "recorder": {"version": 1}, "ao": {"version": 1}, "obs": {"v": "v2"},
+                     "s26c": {"config": {"mode": "rec"}, "thresholds": {"t": 1}, "code": {"a.py": "x"},
+                              "deps": {"python": "3.13.1"}}},
+        "row": {"seed": 939000, "blinds": 2, "steps": 20, "visits": [visit(1), visit(1)]},
+        "events": [ev("BuyCard", set_="Joker"), ev("NextRound"), ev("Reroll"), ev("NextRound"), ev("BuyCard")],
+        "blinds": [{"blind_no": b, "outcome": o} for b, o in [(1, "beaten"), (2, "beaten"), (3, "lost")]],
+        "hands": [{"blind_no": b, "hand_no": h} for b, h in [(1, 1), (1, 2), (2, 1), (3, 1)]],
+        "ao_log": [{"visit": 1, "n_jokers": 1, "swaps": 0}, {"visit": 2, "n_jokers": 2, "swaps": 1}],
+        "c_acq": [{"seed": 939000, "key": "j_x"}],
+        "seconds": 1.5,
+    }
+
+
+def twin(g: dict) -> dict:
+    return json.loads(json.dumps(g))
+
+
+def test_compare_equal_and_timing_only():
+    g = toy_game()
+    assert r33.compare(twin(g), g) == []                 # NaN survives the round trip
+    n = twin(g)
+    n["seconds"] = 9.0
+    n["row"]["visits"][1]["decision_seconds"] = 3.0
+    n["row"]["visits"][0]["valuation_seconds"] = 2.0
+    assert r33.compare(n, g) == []
+
+
+def test_compare_fails_on_archived_fields_and_streams():
+    g = toy_game()
+    for path, value in [(("row", "blinds"), 3), (("row", "steps"), 21), (("events", 2, "action"), "SellJoker"),
+                        (("hands", 3, "hand_no"), 2), (("c_acq", 0, "key"), "j_y"),
+                        (("row", "visits", 1, "joker_buys"), 1), (("ao_log", 0, "swaps"), 1)]:
+        n = twin(g)
+        x = n
+        for p in path[:-1]:
+            x = x[p]
+        x[path[-1]] = value
+        assert r33.compare(n, g), path
+    n = twin(g)
+    del n["c_acq"]
+    assert r33.compare(n, g) == ["stream c_acq missing"]
+    n = twin(g)
+    del n["row"]["steps"]
+    assert r33.compare(n, g) == ["row.steps differs"]
+    n = twin(g)
+    n["events"].append(ev("NextRound"))
+    assert r33.compare(n, g)
+    n = twin(g)
+    n["row"]["visits"].pop()
+    assert r33.compare(n, g)
+
+
+def test_compare_ignores_new_streams_and_fields():
+    g = toy_game()
+    n = twin(g)
+    n["rao_log"] = [{"outcome": "no_pass"}]
+    n["r33_log"] = []
+    n["row"]["rao_swaps"] = 0
+    n["row"]["visits"][0]["new_field"] = 1
+    n["identity"]["rao"] = {"version": 1}
+    n["identity"]["s26c"]["r33"] = {"x": 1}
+    assert r33.compare(n, g) == []
+
+
+def test_compare_identity_keys():
+    g = toy_game()
+    for key in ("engine",):
+        n = twin(g)
+        n["identity"][key] = {"wheel": "linux.whl"}
+        assert r33.compare(n, g) == []
+    for key in ("code", "deps"):
+        n = twin(g)
+        n["identity"]["s26c"][key] = {"other": 1}
+        assert r33.compare(n, g) == []
+    for key in ("model_sha256", "flags", "bell_guard", "recorder", "ao", "obs"):
+        n = twin(g)
+        n["identity"][key] = "changed"
+        assert r33.compare(n, g) == [f"identity.{key} differs"]
+        assert r33.compare(n, g, r33.Cut(1, 1, 0)) == [f"identity.{key} differs"]
+    for key in ("config", "thresholds"):
+        n = twin(g)
+        n["identity"]["s26c"][key] = "changed"
+        assert r33.compare(n, g) == [f"identity.s26c.{key} differs"]
+    n = twin(g)
+    n["thresholds"]["buy_bar"] = 0.02
+    assert r33.compare(n, g) == ["thresholds differs"]
+    assert r33.compare(n, g, r33.Cut(1, 1, 0)) == ["thresholds differs"]
+
+
+def test_prefix_keeps_exactly_the_cut():
+    """Cut at the second shop (visit 2), with 3 events before the rule's events and blinds 1-2 done."""
+    g = toy_game()
+    cut = r33.Cut(events_before=3, visit=2, blinds_done=2)
+    after = [("events", 3, "action"), ("ao_log", 1, "swaps"), ("row", "visits", 1, "joker_buys"),
+             ("blinds", 2, "outcome"), ("hands", 3, "hand_no"), ("row", "blinds"), ("c_acq", 0, "key")]
+    before = [("events", 2, "action"), ("ao_log", 0, "swaps"), ("row", "visits", 0, "joker_buys"),
+              ("blinds", 1, "outcome"), ("hands", 2, "hand_no")]
+    for path in after + before:
+        n = twin(g)
+        x = n
+        for p in path[:-1]:
+            x = x[p]
+        x[path[-1]] = "changed"
+        assert bool(r33.compare(n, g, cut)) == (path in before), path
+    n = twin(g)
+    n["events"] = n["events"][:3] + [ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO")] + n["events"][3:]
+    n["ao_log"].append({"visit": 3, "n_jokers": 5, "swaps": 0})
+    n["blinds"].append({"blind_no": 4, "outcome": "beaten"})
+    n["row"]["visits"].append({"ante": 2})
+    del n["c_acq"]
+    assert r33.compare(n, g, cut) == []
+    with pytest.raises(ValueError):
+        r33.compare(n, g, r33.Cut(-1, 2, 2))
+
+
+def rao_row(outcome, eb=-1, visit=1, bd=0, **kw):
+    return {"outcome": outcome, "events_before": eb, "visit": visit, "blinds_done": bd, **kw}
+
+
+def test_first_scripted_event_b1():
+    g = toy_game()
+    g["rao_log"] = [rao_row("no_pass", 1), rao_row("free_slot", 3)]
+    assert r33.first_scripted(g, "R") is None
+    assert r33.identity_check(twin(g), toy_game(), "R") == []
+    g["rao_log"].append(rao_row("swap", 3, visit=2, bd=2))
+    g["events"][3:3] = [ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO")]
+    assert r33.first_scripted(g, "R") == r33.Cut(3, 2, 2)
+    assert r33.identity_check(g, toy_game(), "R") == []
+    assert r33.identity_check(g, toy_game(), "plain")      # the whole game differs
+    bad = twin(g)
+    bad["rao_log"][2]["events_before"] = 4
+    with pytest.raises(ValueError, match="events_before"):
+        r33.first_scripted(bad, "R")
+    assert r33.identity_check(bad, toy_game(), "R")
+    bad = twin(g)
+    bad["rao_log"][2]["outcome"] = "no_pass"
+    with pytest.raises(ValueError, match="no scripted row"):
+        r33.first_scripted(bad, "R")
+
+
+def test_first_scripted_event_b2():
+    g = toy_game()
+    rr = lambda kind, outcome, eb: {"kind": kind, "outcome": outcome, "events_before": eb, "visit": 2,  # noqa: E731
+                                    "blinds_done": 2}
+    g["rr_log"] = [rr("eval", "no_pass", 3)]
+    assert r33.first_scripted(g, "RR") is None
+    g["rr_log"] += [rr("reroll", "", 3), rr("eval", "swap", 3)]
+    g["events"][3:3] = [ev("Reroll", rule="RR"), ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO")]
+    assert r33.first_scripted(g, "RR") == r33.Cut(3, 2, 2)
+    g["rr_log"] = [rr("eval", "swap", 3)]
+    g["events"].pop(3)
+    assert r33.first_scripted(g, "RR") == r33.Cut(3, 2, 2)
+
+
+def r33_row(outcome="no_pass", **kw) -> dict:
+    """An r33_log row in the design's shape, defaulting to a qualifying, fully scored negative Ante 4 exit."""
+    row = {"seed": 939000, "visit": 10, "ante": 4, "step": 50, "events_before": 20, "r_guard": 1, "dollars": 30,
+           "n_jokers": 5, "agent_joker_sales": 0, "agent_joker_buys": 0, "qualifying": 1, "outcome": outcome,
+           "current_attempt": 1, "current_fail": 0, "pairs_legal": 4, "eligible": 3, "preflight_fail": 0,
+           "scorer_fail": 0, "degenerate": 0, "passing": 0, "scored": 3, "sell_sid": "", "sell_key": "",
+           "buy_sid": "", "buy_key": "", "buy_slot": "", "pre_mask_ok": "", "post_policy_ok": "",
+           "post_base_ok": "", "sale_action": "", "buy_action": "", "fully_scored_negative": 1, "receipt": "",
+           "seconds": 0.1}
+    if outcome == "swap":
+        row.update(passing=1, sell_sid=54, sell_key="j_a", buy_sid=99, buy_key="j_b", buy_slot=0, pre_mask_ok=1,
+                   post_policy_ok=1, post_base_ok=1, sale_action=300, buy_action=200, fully_scored_negative=0)
+    row.update(kw)
+    return row
+
+
+def test_i3_sides():
+    g = toy_game()
+    g["r33_log"] = [r33_row("swap", visit=9, r_guard=0, sell_sid=1, buy_sid=2),    # decision exit: not R guard
+                    r33_row("swap", visit=10, qualifying=0, agent_joker_buys=1),   # no eligibility filter
+                    r33_row("swap", visit=11)]
+    assert r33.a_first_pass(g) == (10, 54, 99)
+    g["rao_log"] = [rao_row("no_pass", 1), rao_row("swap", 3, visit=10, bd=2, sell_sid="54", buy_sid="99")]
+    g["events"][3:3] = [ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO")]
+    assert r33.b1_first_trade(g) == (10, 54, 99)
+
+
+def test_i3_both_or_neither():
+    keys = [(a, d) for a in r33.SLOT1 for d in r33.checked_allocation()]
+    a_side = {k: None for k in keys}
+    a_side[keys[5]] = (10, 54, 99)
+    b1_side = dict(a_side)
+    assert r33.i3(a_side, b1_side) == []
+    b1_side[keys[5]] = (10, 54, 98)
+    assert r33.i3(a_side, b1_side)
+    b1_side[keys[5]] = None
+    assert r33.i3(a_side, b1_side)
+    b1_side = dict(a_side)
+    b1_side[keys[7]] = (11, 1, 2)
+    assert r33.i3(a_side, b1_side)
+    b1_side = dict(a_side)
+    del b1_side[keys[0]]
+    assert "missing" in r33.i3(a_side, b1_side)[0]
+
+
+# ------------------------------------------------------------------------------------------------ validity variant
+def cell(rao_swaps=None, rr=None, agent_steps=90, rule_swaps=2) -> dict:
+    """A one-game AO1C cell that passes shop26_stage_c.validity's other checks; R or RR fields on request."""
+    import shop26_stage_c as s26c
+    extra = 0
+    row = {"seed": 939000, "won": 0, "masked_taken": 0, "dead_end": 0, "blinds": 2, "c_blinds_end": 2,
+           "agent_steps": agent_steps, "rule_swaps": rule_swaps, "ao_firings": 1, "ao_changing_firings": 1,
+           "ao_swaps": rule_swaps, "c_bp_acquired": 0, "c_bp_sold": 0, "c_bp_entries": 0, "c_bp_live_entries": 0,
+           "c_opportunity": 0, "c_opportunity_fate": ""}
+    if rao_swaps is not None:
+        row["rao_swaps"] = rao_swaps
+        extra = 2 * rao_swaps
+    if rr is not None:
+        row.update(rr_rerolls=rr[0], rr_swaps=rr[1], rr_steps=rr[0] + 2 * rr[1])
+        extra = row["rr_steps"]
+    steps = agent_steps + rule_swaps + extra
+    row.update(steps=steps, engine_steps=steps)
+    r = {"rows": [row], "game_end": [{"seed": 939000, "outcome": "lost", "steps": steps}],
+         "blinds": [{"seed": 939000, "outcome": o} for o in ("beaten", "beaten", "lost")],
+         "ao_log": [{"seed": 939000, "changed": 1, "swaps": rule_swaps}],
+         "hands": [], "events": [], "hand_events": []}
+    r.update({k: [] for k in s26c.COLUMNS})
+    return r
+
+
+def test_validity_variant():
+    import shop26_stage_c as s26c
+    plain = cell()
+    assert s26c.validity(plain) == [] == r33.validity(plain, "plain")
+    bad = cell()
+    bad["rows"][0]["engine_steps"] += 1
+    assert r33.validity(bad, "plain") == s26c.validity(bad) != []
+    assert s26c.validity(bad)[0].startswith(r33.STAGE_C_STEPS + ":")      # the line the variant replaces
+    r = cell(rao_swaps=1)
+    assert s26c.validity(r) and r33.validity(r, "R") == []
+    assert r33.validity(r, "RR")                                          # no rr_* fields
+    del r["rows"][0]["rao_swaps"]
+    assert r33.validity(r, "R")                                           # missing, not read as 0
+    r = cell(rao_swaps=0)
+    assert r33.validity(r, "R") == []
+    r = cell(rr=(3, 1))
+    assert s26c.validity(r) and r33.validity(r, "RR") == []
+    r["rows"][0]["rr_steps"] += 1
+    r["rows"][0]["steps"] = r["rows"][0]["engine_steps"] = r["game_end"][0]["steps"] = r["rows"][0]["steps"] + 1
+    assert r33.validity(r, "RR")                                          # rr_steps != rr_rerolls + 2 rr_swaps
+    r = cell(rao_swaps=1)
+    r["game_end"][0]["steps"] -= 1
+    assert r33.validity(r, "R")
+    r = cell(rao_swaps=1)
+    r["rows"][0]["masked_taken"] = 1
+    assert [p for p in r33.validity(r, "R") if p.startswith("no masked action")]
+    with pytest.raises(ValueError):
+        r33.validity(r, "RAO")
+
+
+# ------------------------------------------------------------------------------------------------ gates 1-2
+def nonqual(**kw):
+    return dict(qualifying=0, **kw)
+
+
+def test_exit_predicates():
+    assert r33.fully_scored_negative(r33_row())
+    assert not r33.could_hide_positive(r33_row())
+    for kw in [dict(current_attempt=0, eligible=0, scored=0, pairs_legal=0), dict(scored=2),
+               dict(preflight_fail=1, scored=2), dict(degenerate=3, scored=0)]:
+        assert not r33.fully_scored_negative(r33_row(**kw)), kw
+    hide = [r33_row("current_fail", current_fail=1, eligible=3, scored=0), r33_row(preflight_fail=1, scored=2),
+            r33_row(scorer_fail=1, scored=2), r33_row(degenerate=3, scored=0), r33_row(scored=2)]
+    assert all(r33.could_hide_positive(r) for r in hide)
+    assert not r33.could_hide_positive(r33_row(degenerate=3, scored=0), degenerate=False)
+    for outcome in ("free_slot", "no_offer", "hidden", "stone"):
+        r = r33_row(outcome, current_attempt=0, eligible=0, scored=0, pairs_legal=0)
+        assert not r33.could_hide_positive(r) and r33.r_refused_unscored(r)
+    assert r33.r_refused_unscored(r33_row(current_attempt=0, eligible=0, scored=0))
+    assert not r33.could_hide_positive(r33_row("swap", preflight_fail=1, scored=2))
+
+
+def test_check_r33_row_refuses_untrusted_rows():
+    r33.check_r33_row(r33_row())
+    r33.check_r33_row(r33_row("swap"))
+    for bad in [r33_row(qualifying=0), r33_row(dollars=24), r33_row(fully_scored_negative=0),
+                r33_row(scored=2), r33_row("swap", post_policy_ok=0), r33_row("swap", pre_mask_ok=""),
+                r33_row("maybe"), r33_row(ante=7, qualifying=0, fully_scored_negative=1)]:
+        with pytest.raises(ValueError):
+            r33.check_r33_row(bad)
+
+
+def test_classify():
+    c = r33.classify([r33_row("swap", visit=8, **nonqual(agent_joker_buys=1)), r33_row(visit=9),
+                      r33_row("swap", visit=10)])
+    assert (c.status, c.exit["visit"], c.first_pass_qualifying) == ("positive", 10, False)
+    c = r33.classify([r33_row(preflight_fail=1, scored=2, fully_scored_negative=0), r33_row("swap", visit=11)])
+    assert c.status == "positive" and c.first_pass_qualifying is True
+    c = r33.classify([r33_row(visit=9), r33_row(visit=10, scorer_fail=1, scored=2, fully_scored_negative=0)])
+    assert (c.status, c.exit) == ("unresolved", None)
+    c = r33.classify([r33_row("no_offer", visit=9, current_attempt=0, eligible=0, scored=0, fully_scored_negative=0),
+                      r33_row(visit=10), r33_row(visit=11)])
+    assert (c.status, c.exit["visit"], c.status_strict_q2) == ("negative", 10, "none")
+    c = r33.classify([r33_row(visit=9, **nonqual(n_jokers=4)),
+                      r33_row("swap", visit=20, ante=7, r_guard=0, **nonqual())])
+    assert (c.status, c.first_pass_qualifying) == ("none", False)
+    c = r33.classify([r33_row(visit=9), r33_row(visit=10, degenerate=3, scored=0, fully_scored_negative=0)])
+    assert (c.status, c.status_no_degenerate) == ("unresolved", "negative")
+    assert r33.classify([]).status == "none"
+    with pytest.raises(ValueError):
+        r33.classify([r33_row("swap", post_base_ok=0)])
+
+
+def test_floor_table():
+    assert r33.floor(264, 0, 264) == "pass"
+    assert r33.floor(263, 0, 264) == "stop"
+    assert r33.floor(200, 63, 264) == "stop"
+    assert r33.floor(200, 64, 264) == "unresolved"
+    assert r33.floor(263, 500, 264) == "unresolved"
+    assert r33.worst(["pass", "unresolved", "pass"]) == "unresolved"
+    assert r33.worst(["unresolved", "stop"]) == "stop"
+
+
+def fake_classes(per_cell: dict[tuple[str, str], dict[str, int]]) -> dict:
+    """900 copy-deals with the given status counts per (lineage, split); the rest 'none'."""
+    split = r33.checked_allocation()
+    out = {}
+    for agent in r33.SLOT1:
+        for s in ("fit", "probe"):
+            deals = [d for d in split if split[d] == s]
+            statuses = [st for st, k in per_cell.get((r33.lineage(agent), s), {}).items() for _ in range(k)]
+            statuses += ["none"] * (len(deals) - len(statuses))
+            for d, st in zip(deals, statuses):
+                out[(agent, d)] = r33.CopyDeal(st, None, None, st, st)
+    return out
+
+
+def test_gates_12():
+    cell = {"fit": {"positive": 70, "unresolved": 2}, "probe": {"positive": 20, "negative": 15, "unresolved": 1}}
+    g = r33.gates_12(fake_classes({(lin, s): v for lin in r33.LINEAGES for s, v in cell.items()}))
+    assert (g["P"], g["U"]) == (270, 9)
+    assert g["gate1"] == "pass" and g["gate2"] == ("P", 270, 9, 264, "pass")
+    cell["fit"]["positive"] = 66                    # P 258, U 9: 258 + 9 >= 264, unresolved
+    g = r33.gates_12(fake_classes({(lin, s): v for lin in r33.LINEAGES for s, v in cell.items()}))
+    assert g["gate2"][-1] == "unresolved" and g["gate1"] == "pass"
+    cells = {(lin, s): dict(v) for lin in r33.LINEAGES for s, v in cell.items()}
+    cells[("s2", "probe")]["negative"] = 14        # N compared with 15 directly, U never borrowed
+    cells[("s2", "probe")]["unresolved"] = 50
+    g = r33.gates_12(fake_classes(cells))
+    assert g["gate1"] == "stop" and ("N[s2,probe]", 14, 15, "stop") in g["gate1_negatives"]
+    cells = {(lin, s): dict(v) for lin in r33.LINEAGES for s, v in cell.items()}
+    cells[("s3", "fit")] = {"positive": 29, "unresolved": 1}
+    g = r33.gates_12(fake_classes(cells))
+    assert ("P[s3,fit]", 29, 1, 30, "unresolved") in g["gate1_floors"] and g["gate1"] == "unresolved"
+    cells[("s3", "fit")] = {"positive": 28, "unresolved": 1}
+    assert r33.gates_12(fake_classes(cells))["gate1"] == "stop"
+    partial = fake_classes(cells)
+    partial.pop(next(iter(partial)))
+    with pytest.raises(ValueError, match="900"):
+        r33.gates_12(partial)
+
+
+def test_qualifying_cross_check():
+    key = (AGENT, 939207)
+    rows = [r33_row(visit=10, ante=4), r33_row(visit=11, ante=5, **nonqual(dollars=3))]
+    assert r33.qualifying_cross_check({key: rows}, {key: [(10, 4)]}) == []
+    assert r33.qualifying_cross_check({key: rows}, {key: [(10, 4), (11, 5)]})
+    assert r33.qualifying_cross_check({key: rows}, {})
+
+
+# ------------------------------------------------------------------------------------------------ gate 3
+def test_t12_quantile():
+    import math
+    nu = 12
+    c = math.gamma((nu + 1) / 2) / (math.sqrt(nu * math.pi) * math.gamma(nu / 2))
+    pdf = lambda x: c * (1 + x * x / nu) ** (-(nu + 1) / 2)  # noqa: E731
+    n, b = 20000, r33.T12_975
+    h = b / n
+    area = h / 3 * (pdf(0) + pdf(b) + sum((4 if i % 2 else 2) * pdf(i * h) for i in range(1, n)))
+    assert abs(0.5 + area - 0.975) < 2e-6
+
+
+def test_within_lineage_reproduces_c2o_spread():
+    import csv
+    sums: dict[str, list[int]] = {}
+    with open(ROOT / "data/jackdaw_0.2.3/shop26c/C2O/per_seed.csv") as f:
+        for row in csv.DictReader(f):
+            if row["agent"].startswith("shop26c2p") and 939000 <= int(row["seed"]) <= 939999:
+                sums.setdefault(row["agent"], []).append(int(row["blinds"]))
+    assert len(sums) == 15 and all(len(v) == 1000 for v in sums.values())
+    means, pooled, sd, df = r33.within_lineage({a: sum(v) / len(v) for a, v in sums.items()})
+    assert (round(pooled, 4), round(sd, 4), df) == (14.7228, 0.2283, 12)
+
+
+def blinds_side(shift: dict[str, float]) -> dict[str, dict[int, int]]:
+    """Per pinned copy: deal -> blinds, with copy a's blinds raised by 1 on the first round(1000 * shift[a]) deals."""
+    out = {}
+    for a in r33.PINS:
+        k = round(1000 * shift.get(a, 0))
+        out[a] = {d: 10 + (d % 3) + (1 if d - 939000 < k else 0) for d in r33.B1_DEALS}
+    return out
+
+
+def test_gate3():
+    c2o = blinds_side({})
+    effects = {a: 0.2 + 0.02 * i for i, a in enumerate(r33.PINS)}      # D_c from 0.20 to 0.48
+    g = r33.gate3(blinds_side(effects), c2o, admitted=True)
+    d_c = {a: round(1000 * v) / 1000 for a, v in effects.items()}
+    assert g["D_c"] == pytest.approx(d_c)
+    lm = {lin: sum(v for a, v in d_c.items() if r33.lineage(a) == lin) / 5 for lin in r33.LINEAGES}
+    s_w = (sum((v - lm[r33.lineage(a)]) ** 2 for a, v in d_c.items()) / 12) ** 0.5
+    assert g["D"] == pytest.approx(sum(d_c.values()) / 15) == pytest.approx(sum(lm.values()) / 3)
+    assert (g["s_w"], g["SE"], g["df"]) == (pytest.approx(s_w), pytest.approx(s_w / 15 ** 0.5), 12)
+    assert g["ci95"] == pytest.approx((g["D"] - 2.1788 * g["SE"], g["D"] + 2.1788 * g["SE"]))
+    assert g["result"] == "pass"
+    assert r33.gate3(blinds_side({a: 0.239 for a in r33.PINS}), c2o, True)["result"] == "stop"
+    assert r33.gate3(blinds_side({a: 0.24 for a in r33.PINS}), c2o, True)["result"] == "pass"
+    assert r33.gate3(blinds_side(effects), c2o, admitted=False)["result"] == "unresolved"
+    short = blinds_side(effects)
+    short[AGENT].pop(939999)
+    assert r33.gate3(short, c2o, True)["result"] == "unresolved"
+    short = blinds_side(effects)
+    short.pop(AGENT)
+    assert r33.gate3(short, c2o, True)["result"] == "unresolved"
+    assert r33.conflict("stop", 0.317) and r33.conflict("unresolved", 0.4)
+    assert not r33.conflict("stop", 0.316) and not r33.conflict("pass", 0.5) and not r33.conflict("stop", None)
+
+
+# ------------------------------------------------------------------------------------------------ I0 game choice
+def test_i0_features():
+    g = toy_game()
+    assert r33.i0_features(g) == {"agent_buy", "agent_reroll", "ao_swap"}
+    g["events"].append(ev("SellJoker", phase="pack_opening"))
+    g["events"][0]["rule"] = "RAO"
+    g["ao_log"][1]["swaps"] = 0
+    assert r33.i0_features(g) == {"agent_sale", "agent_reroll"}
+
+
+def test_i0_games_rule():
+    fit = r33.fit_deals()
+    full = set(r33.I0_FEATURES)
+    feats = {(a, d): set() for a in r33.SLOT1 for d in fit}
+    for a in r33.SLOT1:
+        feats[(a, fit[0])] = full                      # s1: first 8 cover everything
+    feats[(r33.SLOT1[1], fit[0])] = {"agent_buy", "agent_reroll"}
+    feats[(r33.SLOT1[1], fit[3])] = {"agent_buy"}
+    feats[(r33.SLOT1[1], fit[12])] = {"agent_sale"}
+    feats[(r33.SLOT1[1], fit[30])] = {"ao_swap", "agent_sale"}
+    rows = r33.i0_games(feats, fit)
+    assert len(rows) == 60 and [r[0] for r in rows] == list(range(60))
+    base = {a: [d for _, x, d, p in rows if x == a and p == "base"] for a in r33.SLOT1}
+    assert base[r33.SLOT1[0]] == base[r33.SLOT1[2]] == fit[:8]
+    assert base[r33.SLOT1[1]] == [fit[i] for i in (0, 1, 2, 3, 4, 5, 12, 30)]
+    ext = [(a, d) for _, a, d, p in rows if p == "ext"]
+    assert ext[:4] == [(r33.SLOT1[1], fit[6]), (r33.SLOT1[1], fit[7]), (r33.SLOT1[0], fit[8]), (r33.SLOT1[1], fit[8])]
+    assert len(set(ext)) == 36 and not set(ext) & {(a, d) for a in base for d in base[a]}
+    feats[(r33.SLOT1[2], fit[0])] = {"agent_buy"}
+    with pytest.raises(ValueError, match="cover only"):
+        r33.i0_games(feats, fit)
+
+
+@needs_archive
+def test_i0_list_is_pinned():
+    rows = r33.i0_from_archive()
+    assert hashlib.sha256(r33.i0_text(rows).encode()).hexdigest() == r33.I0_SHA256
+    assert sum(p == "base" for *_, p in rows) == 24 and len(rows) == 60
+
+
+# ------------------------------------------------------------------------------------------------ CLI
+def run_cli(*args) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(ROOT / "scripts/round33_step1.py"), *args], cwd=ROOT,
+                          capture_output=True, text=True)
+
+
+def test_cli_allocation(tmp_path):
+    p = run_cli("allocation", "--out", str(tmp_path / "a.tsv"))
+    assert p.returncode == 0 and r33.ALLOC_SHA256 in p.stdout
+    assert hashlib.sha256((tmp_path / "a.tsv").read_bytes()).hexdigest() == r33.ALLOC_SHA256
+
+
+@needs_archive
+def test_cli_archive_check_and_i0():
+    p = run_cli("archive-check")
+    assert p.returncode == 0 and "787" in p.stdout and "DIFFERS" not in p.stdout
+    p = run_cli("i0-games")
+    assert p.returncode == 0 and r33.I0_SHA256 in p.stdout
+
+
+@needs_archive
+def test_cli_compare(tmp_path):
+    (tmp_path / "ckpt").mkdir()
+    games = [g for _, g in r33.iter_copy(AGENT, deals=[939207, 939325, 939270])]
+    games[2]["row"]["blinds"] += 1
+    (tmp_path / "ckpt/x.jsonl").write_text("".join(json.dumps(g) + "\n" for g in games))
+    other = next(iter(r33.iter_copy("shop26c2p1_s2+ov2", deals=[939207])))[1]
+    (tmp_path / "ckpt/y.jsonl").write_text(json.dumps(other) + "\n")
+    p = run_cli("compare", str(tmp_path), "--arm", "plain")
+    assert p.returncode == 1 and "row.blinds differs" in p.stdout, p.stdout + p.stderr
+    assert f"{AGENT}: 2 of 3 games equal" in p.stdout and "shop26c2p1_s2+ov2: 1 of 1 games equal" in p.stdout
+    assert "identity (plain): 3 of 4 games equal" in p.stdout
+
+
+@needs_archive
+def test_cli_gates_end_to_end(tmp_path):
+    """(a): r33_log rows built from the archive's own exits (a pass at the first qualifying exit when deal % 4 == 0,
+    else fully scored negatives); b1: C2-O blinds + 1 on deals with deal % 4 == 0 (D = +0.25 on every copy)."""
+    import csv
+    split = r33.checked_allocation()
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b1").mkdir()
+    lines, expect_p = [], 0
+    for agent in r33.SLOT1:
+        for d, g in r33.iter_copy(agent, deals=split):
+            rows, passed = [], False
+            for x in r33.archive_exits(g):
+                if x["ante"] < 4:
+                    continue
+                q = r33.is_qualifying(x)
+                swap = q and d % 4 == 0 and not passed
+                passed |= swap
+                rows.append(r33_row("swap" if swap else "no_pass", **x, qualifying=int(q),
+                                    r_guard=int(x["ante"] <= 6)))
+            expect_p += passed
+            lines.append(json.dumps({"identity": {"model_sha256": r33.PINS[agent]}, "row": {"seed": d},
+                                     "r33_log": rows}) + "\n")
+    (tmp_path / "a/a.jsonl").write_text("".join(lines))
+    blinds = {}
+    with open(ROOT / "data/jackdaw_0.2.3/shop26c/C2O/per_seed.csv") as f:
+        for row in csv.DictReader(f):
+            if row["agent"].startswith("shop26c2p") and 939000 <= int(row["seed"]) <= 939999:
+                blinds[(row["agent"].removesuffix("+shopAO1C"), int(row["seed"]))] = int(row["blinds"])
+    (tmp_path / "b1/b.jsonl").write_text("".join(
+        json.dumps({"identity": {"model_sha256": r33.PINS[a]}, "row": {"seed": d, "blinds": b + (d % 4 == 0)}}) + "\n"
+        for (a, d), b in blinds.items()))
+    p = run_cli("gates", str(tmp_path / "a"), str(tmp_path / "b1"), "--b1-admitted")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "cross-check against the archive: equal" in p.stdout
+    assert f"gate 2: P = {expect_p} (U 0)" in p.stdout
+    assert "gate 3: D = +0.2500 against +0.24: pass" in p.stdout and "s_w 0.0000" in p.stdout
+
+
+@needs_archive
+def test_compare_on_real_archive_games():
+    split = r33.checked_allocation()
+    games = dict(r33.iter_copy(AGENT, deals=list(split)[:5]))
+    for d, g in games.items():
+        assert r33.compare(twin(g), g) == [], d
+        blinds = sum(b["outcome"] == "beaten" for b in g["blinds"])
+        n = twin(g)
+        n["row"]["blinds"] += 1
+        assert r33.compare(n, g) == ["row.blinds differs"]
+        assert r33.compare(n, g, r33.Cut(len(g["events"]) - 1, len(g["row"]["visits"]), blinds)) == []
+    other = next(iter(r33.iter_copy("shop26c2p1_s2+ov2", deals=[d])))[1]
+    assert r33.compare(other, g)
+
+
+@needs_archive
+def test_archive_reproduces_facts7_table():
+    per = r33.archive_qualifying_all()
+    assert len(per) == 900
+    assert r33.qualifying_table(per, r33.checked_allocation()) == r33.FACTS7
+    assert sum(bool(q) for q in per.values()) == r33.FACTS7_POOLED
+
+
+@needs_archive
+def test_reader_on_the_real_archive_slot1_copy():
+    deals = [d for _, d, _ in r33.allocation()][:20]
+    got = dict(r33.iter_copy(AGENT, deals=deals))
+    assert sorted(got) == sorted(deals)
+    assert all(g["identity"]["model_sha256"] == r33.PINS[AGENT] for g in got.values())

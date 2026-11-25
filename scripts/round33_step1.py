@@ -1,0 +1,851 @@
+"""Round 33 Step 1: the engine-free pure functions (notes/decisions/rust_port/round33/build_design.md "Pure functions";
+the frozen pre-registration round33/step1_prereg.md v3 wins where they differ).
+
+No game is played here and no engine module is imported at module level. The only engine-touching import is
+`shop26_stage_c` inside `validity`, which needs the installed jackdaw package but no model.
+
+Usage:
+    python scripts/round33_step1.py allocation [--out TSV]
+    python scripts/round33_step1.py archive-check [--archive DIR]
+    python scripts/round33_step1.py i0-games [--archive DIR] [--out TSV]
+    python scripts/round33_step1.py compare NEW_CKPT_DIR --arm plain|R|RR [--archive DIR]
+    python scripts/round33_step1.py i3 A_CKPT_DIR B1_CKPT_DIR
+    python scripts/round33_step1.py gates A_CKPT_DIR B1_CKPT_DIR [--archive DIR] [--b1-admitted]
+"""
+from __future__ import annotations
+
+import glob
+import gzip
+import hashlib
+import json
+import re
+from collections.abc import Iterable, Iterator
+from pathlib import Path
+from typing import Any, NamedTuple
+
+# ------------------------------------------------------------------------------------------------ allocation
+#: prereg 3(a), facts 7: Sol's allocation of the spent block 939000-939999 for run (a)
+ALLOC_KEY = "round33-r-shadow-v1:{deal}"
+ALLOC_BLOCK = range(939000, 940000)
+N_FIT, N_PROBE = 200, 100
+ALLOC_SHA256 = "2470e6fe4ddd0a4cf9fdbdb670fb0138e7bb330a12a85e72dfd03169df59e809"
+
+
+def allocation() -> list[tuple[int, int, str]]:
+    """(rank, deal, split) for ranks 0-299: the block sorted by ascending sha256 of ALLOC_KEY; 0-199 fit, 200-299
+    probe."""
+    order = sorted(ALLOC_BLOCK, key=lambda d: hashlib.sha256(ALLOC_KEY.format(deal=d).encode()).hexdigest())
+    return [(i, d, "fit" if i < N_FIT else "probe") for i, d in enumerate(order[:N_FIT + N_PROBE])]
+
+
+def allocation_text(rows: list[tuple[int, int, str]]) -> str:
+    return "rank\tdeal\tsplit\n" + "".join(f"{i}\t{d}\t{s}\n" for i, d, s in rows)
+
+
+def checked_allocation() -> dict[int, str]:
+    """deal -> split, refusing to run if the list does not hash to the frozen ALLOC_SHA256."""
+    rows = allocation()
+    got = hashlib.sha256(allocation_text(rows).encode()).hexdigest()
+    if got != ALLOC_SHA256:
+        raise SystemExit(f"allocation sha256 {got} != frozen {ALLOC_SHA256}")
+    return {d: s for _, d, s in rows}
+
+
+def fit_deals() -> list[int]:
+    """The 200 fit deals in rank order."""
+    split = checked_allocation()
+    return [d for d, s in split.items() if s == "fit"]
+
+
+# ------------------------------------------------------------------------------------------------ copies
+#: facts 2.3: the 15 Stage C P finals, final.zip sha256 (equal in the C2-O manifests and both archive copies)
+PINS = {
+    "shop26c2p1_s1+ov2": "501157b2bb9cd9d7a39f6e3519faeff519a23a6a027faecdb769f6e664238ced",
+    "shop26c2p1_s2+ov2": "b7634714a2bd845c2ca73f20349fc8afd88a7078b74993f1e76143a45e94654e",
+    "shop26c2p1_s3+ov2": "ff72003af1cc6a644bc1bb994b9bc76f9e51228d8f044ec60ff1e2ea1d47ae7b",
+    "shop26c2p2_s1+ov2": "76cf9dc67b567b27872e6be12fbd18698a282b3a01ee4eaa7e1454f72edaf0a8",
+    "shop26c2p2_s2+ov2": "76040d19414e320ad8ad55a1d06756c8ce4945c24dcb18791281623d0e152f76",
+    "shop26c2p2_s3+ov2": "cf17d4da4ae0aeb2db5916804212d2d80a64133b02c71ee555e5b37a70b68f61",
+    "shop26c2p3_s1+ov2": "f8b4b9dcc1646a1dece904d3c750f4836449d149d24e67dea6411c78ce3cc9fc",
+    "shop26c2p3_s2+ov2": "21d857316e0e8c6d6ec8494bc7b0ca5340e9e2ff1765c7be88151e43fdd9a798",
+    "shop26c2p3_s3+ov2": "409ccc55c2ae0a3fe3050f9d655863ebc2900cd74bfabf74131e7b855927d9c3",
+    "shop26c2p4_s1+ov2": "66adf8eb4e7e77ad07df3ed36c3775c3e5197aa7f5b7042efa508672ea4e30aa",
+    "shop26c2p4_s2+ov2": "b2d18d366e221b39422e21e60aa4b2148d02d4558ba44df3e144e38ae4b23903",
+    "shop26c2p4_s3+ov2": "14953328410a0dd71378719d4112773675e88ea8b69f29ea1ef17caa8d1de5ff",
+    "shop26c2p5_s1+ov2": "b08a1e91ad10369d8f85f743f7d43f6000377ffba290d5aeef4d27fdf3580fea",
+    "shop26c2p5_s2+ov2": "ddf70330948bb76d094cd344b0326f663e38824e8df28a0c011b437cd0118fe6",
+    "shop26c2p5_s3+ov2": "33d6bbd7f671dda8c893c586acfc9da0e2feeb38c6cdd65936136a2f2f3a2215",
+}
+AGENT_OF_SHA = {v: k for k, v in PINS.items()}
+LINEAGES = ("s1", "s2", "s3")
+SLOT1 = tuple(f"shop26c2p1_{lin}+ov2" for lin in LINEAGES)   # run (a)'s copies, one per lineage
+
+
+def lineage(agent: str) -> str:
+    """A copy's lineage is its `_sK` suffix (`shop26c2p3_s2+ov2` and `...+ov2+shopAO1C` -> `s2`)."""
+    m = re.search(r"_(s[123])\+", agent)
+    if m is None:
+        raise ValueError(f"no lineage suffix in {agent!r}")
+    return m.group(1)
+
+
+# ------------------------------------------------------------------------------------------------ archive reader
+#: facts 2.1: the Linux copy of the C2-O control records (Mac shards m1-m4), 8 parts per copy
+ARCHIVE = Path.home() / "balatro_backup/from_mac/shop26c/c2o/c2o"
+ARCHIVE_ARM, ARCHIVE_PARTS = "AO1C", 8
+
+
+def open_lines(path: Path) -> Iterator[str]:
+    """The non-empty lines of a `.jsonl` or `.jsonl.gz` file."""
+    opener = gzip.open if path.name.endswith(".gz") else open
+    with opener(path, "rt") as f:
+        yield from (line for line in f if line.strip())
+
+
+def copy_files(agent: str, root: Path = ARCHIVE) -> list[Path]:
+    """The copy's 8 part files, one per part (`.jsonl` or `.jsonl.gz`; both present is refused), all in one shard."""
+    out = []
+    for k in range(ARCHIVE_PARTS):
+        stem = f"{agent}_{ARCHIVE_ARM}_part{k}of{ARCHIVE_PARTS}.jsonl"
+        hits = sorted(p for p in Path(root).glob(f"c2o_m*/ckpt/{glob.escape(stem)}*") if p.name in (stem, stem + ".gz"))
+        if len(hits) != 1:
+            raise FileNotFoundError(f"{agent}: part {k}: expected one of {stem}[.gz] under {root}, found "
+                                    f"{[str(h) for h in hits]}")
+        out.append(hits[0])
+    if len({p.parent for p in out}) != 1:
+        raise ValueError(f"{agent}: parts spread over several shards {sorted({str(p.parent) for p in out})}")
+    return out
+
+
+def iter_copy(agent: str, root: Path = ARCHIVE, deals: Iterable[int] | None = None) -> Iterator[tuple[int, dict]]:
+    """(deal, parsed game) over one copy's archived games, in file order, optionally only `deals`. Refuses a duplicate
+    deal, a game whose model sha256 is not the copy's pin, and a requested deal that is missing."""
+    want = None if deals is None else set(deals)
+    seen: set[int] = set()
+    for path in copy_files(agent, root):
+        for line in open_lines(path):
+            g = json.loads(line)
+            d = int(g["row"]["seed"])
+            if d in seen:
+                raise ValueError(f"{agent}: deal {d} appears twice in the archive")
+            seen.add(d)
+            if g["identity"]["model_sha256"] != PINS.get(agent):
+                raise ValueError(f"{agent}: deal {d} model sha256 {g['identity']['model_sha256']} is not the pin")
+            if want is None or d in want:
+                yield d, g
+    if want is not None and want - seen:
+        raise ValueError(f"{agent}: {len(want - seen)} deals missing from the archive, e.g. {sorted(want - seen)[:5]}")
+
+
+def index_copy(agent: str, root: Path = ARCHIVE, deals: Iterable[int] | None = None) -> dict[int, str]:
+    """deal -> the archived game as a JSON line (parse on demand with json.loads), so a whole copy stays small."""
+    return {d: json.dumps(g) for d, g in iter_copy(agent, root, deals)}
+
+
+def iter_run(ckpt: Path) -> Iterator[tuple[str, int, dict]]:
+    """(agent, deal, game) for every game line of a new run's checkpoint folder (`*.jsonl`, `*.jsonl.gz`, searched
+    recursively). The agent is named by the game's model sha256 through PINS, never by the file name. Refuses an
+    unknown model and a duplicate (agent, deal)."""
+    seen: set[tuple[str, int]] = set()
+    files = sorted(p for p in Path(ckpt).rglob("*") if p.name.endswith((".jsonl", ".jsonl.gz")))
+    if not files:
+        raise FileNotFoundError(f"no .jsonl or .jsonl.gz under {ckpt}")
+    for path in files:
+        for line in open_lines(path):
+            g = json.loads(line)
+            sha = g["identity"]["model_sha256"]
+            if sha not in AGENT_OF_SHA:
+                raise ValueError(f"{path}: model sha256 {sha} is not one of the 15 P pins")
+            key = (AGENT_OF_SHA[sha], int(g["row"]["seed"]))
+            if key in seen:
+                raise ValueError(f"{path}: {key} appears twice")
+            seen.add(key)
+            yield key[0], key[1], g
+
+
+# ------------------------------------------------------------------------------------------------ qualifying filter
+QUAL_ANTES = (4, 5, 6)
+MIN_JOKERS, MIN_DOLLARS = 5, 25
+
+
+def archive_exits(game: dict) -> list[dict]:
+    """One dict per shop exit (the agent's NextRound events, joined to `row.visits` and `ao_log` by visit number, as
+    facts 7 does): visit, ante, dollars at the NextRound event, n_jokers (`ao_log.n_jokers`, -1 without a row), the
+    agent's joker sales in the visit (unlabelled `SellJoker` events in the shop or a pack opened there) and
+    `joker_buys` of the visit."""
+    visits = game["row"]["visits"]
+    ao = {int(r["visit"]): r for r in game["ao_log"]}
+    out, sales = [], 0
+    for e in game["events"]:
+        if e["action"] == "SellJoker" and e["rule"] == "" and e["phase"] in ("shop", "pack_opening"):
+            sales += 1
+        if e["action"] != "NextRound":
+            continue
+        v = len(out) + 1
+        out.append({"visit": v, "ante": int(visits[v - 1]["ante"]), "dollars": int(e["dollars"]),
+                    "n_jokers": int(ao[v]["n_jokers"]) if v in ao else -1, "agent_joker_sales": sales,
+                    "agent_joker_buys": int(visits[v - 1]["joker_buys"])})
+        sales = 0
+    if len(out) != len(visits):
+        raise ValueError(f"deal {game['row']['seed']}: {len(out)} NextRound events but {len(visits)} visits")
+    return out
+
+
+def is_qualifying(x: dict) -> bool:
+    """Prereg 3(a): Ante 4-6, at least 5 held jokers, at least $25 at the exit, no agent joker sale or purchase in the
+    visit. `x` is an `archive_exits` dict or an `r33_log` row (same field names)."""
+    return (int(x["ante"]) in QUAL_ANTES and int(x["n_jokers"]) >= MIN_JOKERS and int(x["dollars"]) >= MIN_DOLLARS
+            and int(x["agent_joker_sales"]) == 0 and int(x["agent_joker_buys"]) == 0)
+
+
+def archive_qualifying(game: dict) -> list[tuple[int, int]]:
+    """(visit, ante) of the game's qualifying exits, from archive streams only."""
+    return [(x["visit"], x["ante"]) for x in archive_exits(game) if is_qualifying(x)]
+
+
+#: facts 7 (recomputed there; Sol r1's table): per slot-1 copy, copy-deals with any qualifying exit, and by ante
+FACTS7 = {
+    "shop26c2p1_s1+ov2": {"fit": 176, "probe": 91, "fit_ante": (153, 140, 89), "probe_ante": (81, 79, 53)},
+    "shop26c2p1_s2+ov2": {"fit": 174, "probe": 92, "fit_ante": (159, 139, 96), "probe_ante": (78, 72, 55)},
+    "shop26c2p1_s3+ov2": {"fit": 165, "probe": 89, "fit_ante": (148, 134, 93), "probe_ante": (82, 77, 47)},
+}
+FACTS7_POOLED = 787
+
+
+def qualifying_table(per_game: dict[tuple[str, int], list[tuple[int, int]]], split: dict[int, str]) -> dict:
+    """Facts 7's table from {(agent, deal): qualifying (visit, ante) list}: per agent, copy-deals with any qualifying
+    exit per split, and per split and ante."""
+    out: dict[str, dict] = {}
+    for (agent, deal), q in per_game.items():
+        t = out.setdefault(agent, {"fit": 0, "probe": 0, "fit_ante": [0, 0, 0], "probe_ante": [0, 0, 0]})
+        s = split[deal]
+        t[s] += int(bool(q))
+        for a in sorted({a for _, a in q}):
+            t[f"{s}_ante"][a - QUAL_ANTES[0]] += 1
+    return {a: {**t, "fit_ante": tuple(t["fit_ante"]), "probe_ante": tuple(t["probe_ante"])} for a, t in out.items()}
+
+
+def archive_qualifying_all(root: Path = ARCHIVE) -> dict[tuple[str, int], list[tuple[int, int]]]:
+    """{(agent, deal): qualifying exits} over run (a)'s 900 copy-deals, from the archive."""
+    split = checked_allocation()
+    return {(agent, d): archive_qualifying(g) for agent in SLOT1 for d, g in iter_copy(agent, root, split)}
+
+
+# ------------------------------------------------------------------------------------------------ identity comparator
+#: prereg section 4 / facts 2.2: timing-only fields, dropped before comparing
+TIMING_TOP = ("seconds",)
+VISIT_TIMING = ("valuation_seconds", "decision_seconds")
+#: identity keys left to the new route's manifest pins (host- and build-dependent); every other archived identity key
+#: (model_sha256, flags, bell_guard, recorder, ao, obs, s26c.config, s26c.thresholds) must match
+IDENTITY_FREE = ("engine",)
+S26C_FREE = ("code", "deps")
+SCRIPTED_RULES = ("RAO", "RR")
+
+
+class Cut(NamedTuple):
+    """A prefix cut at a game's first scripted event (its rule row's `events_before`, `visit`, `blinds_done`)."""
+    events_before: int
+    visit: int
+    blinds_done: int
+
+
+def canon(v: Any) -> str:
+    """Canonical JSON (sorted keys; NaN written as NaN), so two parsed NaNs compare equal."""
+    return json.dumps(v, sort_keys=True, separators=(",", ":"))
+
+
+def _identity_diffs(new: dict, arch: dict) -> list[str]:
+    out = []
+    for k, v in arch.items():
+        if k in IDENTITY_FREE:
+            continue
+        if k == "s26c":
+            nv = new.get("s26c") if isinstance(new.get("s26c"), dict) else {}
+            out += [f"identity.s26c.{j} differs" for j, w in v.items()
+                    if j not in S26C_FREE and (j not in nv or canon(nv[j]) != canon(w))]
+        elif k not in new or canon(new[k]) != canon(v):
+            out.append(f"identity.{k} differs")
+    return out
+
+
+def _visit(v: dict) -> dict:
+    return {k: x for k, x in v.items() if k not in VISIT_TIMING}
+
+
+def _visits_diffs(new: list, arch: list) -> list[str]:
+    """`row.visits` on the archived fields of each visit, timing dropped."""
+    if len(new) != len(arch):
+        return [f"row.visits: {len(new)} visits, archive {len(arch)}"]
+    return [f"row.visits[{i}] differs" for i, (n, a) in enumerate(zip(new, arch))
+            if canon({k: n.get(k, "<missing>") for k in _visit(a)}) != canon(_visit(a))]
+
+
+def _rows_diff(name: str, new: list, arch: list) -> list[str]:
+    if canon(new) == canon(arch):
+        return []
+    if not (isinstance(new, list) and isinstance(arch, list)):
+        return [f"{name} differs"]
+    first = next((i for i, (n, a) in enumerate(zip(new, arch)) if canon(n) != canon(a)), min(len(new), len(arch)))
+    return [f"{name}: {len(new)} rows, archive {len(arch)}; first difference at row {first}"]
+
+
+def compare(new: dict, arch: dict, cut: Cut | None = None) -> list[str]:
+    """Prereg section 4: the differences between a new game line and its C2-O archive line (empty: equal).
+
+    Whole game (`cut` None): every archived stream equal; `row` on its archived fields only, with
+    `visits[].valuation_seconds` / `decision_seconds` dropped; top-level `seconds` dropped; `identity` on every archived
+    key except `engine`, `s26c.code` and `s26c.deps`; new streams and fields ignored.
+
+    Prefix (`cut`): `identity` and `thresholds` as above, `events[:events_before]`, `ao_log` rows and `row.visits` of
+    visits before `cut.visit`, and the `blinds` and `hands` rows of blinds 1..`blinds_done` (a `hands` row belongs to
+    the blind with its `blind_no`). Nothing else is compared."""
+    out: list[str] = []
+    if cut is None:
+        for k, v in arch.items():
+            if k in TIMING_TOP:
+                continue
+            if k not in new:
+                out.append(f"stream {k} missing")
+            elif k == "identity":
+                out += _identity_diffs(new[k], v)
+            elif k == "row":
+                for f, w in v.items():
+                    if f == "visits":
+                        out += _visits_diffs(new[k].get("visits", []), w)
+                    elif f not in new[k] or canon(new[k][f]) != canon(w):
+                        out.append(f"row.{f} differs")
+            else:
+                out += _rows_diff(k, new[k], v)
+        return out
+    eb, visit, bd = cut
+    if eb < 0 or visit < 1 or bd < 0:
+        raise ValueError(f"bad cut {cut}")
+    out += _identity_diffs(new.get("identity", {}), arch["identity"])
+    if canon(new.get("thresholds")) != canon(arch["thresholds"]):
+        out.append("thresholds differs")
+    out += _rows_diff("events[:cut]", new["events"][:eb], arch["events"][:eb])
+    out += _rows_diff("ao_log[visit<cut]", [r for r in new["ao_log"] if int(r["visit"]) < visit],
+                      [r for r in arch["ao_log"] if int(r["visit"]) < visit])
+    out += _visits_diffs(new["row"]["visits"][:visit - 1], arch["row"]["visits"][:visit - 1])
+    for k in ("blinds", "hands"):
+        out += _rows_diff(f"{k}[blind_no<=cut]", [r for r in new[k] if int(r["blind_no"]) <= bd],
+                          [r for r in arch[k] if int(r["blind_no"]) <= bd])
+    return out
+
+
+def _is_scripted_row(row: dict, arm: str) -> bool:
+    if arm == "R":
+        return row["outcome"] == "swap"
+    return row["kind"] == "reroll" or (row["kind"] == "eval" and row["outcome"] == "swap")
+
+
+def first_scripted_row(game: dict, arm: str) -> dict | None:
+    """The game's first scripted rule row: the first `rao_log` row with outcome `swap` (arm "R", b1; an executed trade,
+    since `fire` executes every swap outcome or raises) or the first `rr_log` row that is a reroll or an executed swap
+    (arm "RR", b2). Cross-checked against `events`: the first event with rule RAO or RR must sit at that row's
+    `events_before`, and a game with no such row has no such event. Raises ValueError on a mismatch."""
+    stream = {"R": "rao_log", "RR": "rr_log"}[arm]
+    row = next((r for r in game[stream] if _is_scripted_row(r, arm)), None)
+    at = next((i for i, e in enumerate(game["events"]) if e["rule"] in SCRIPTED_RULES), None)
+    if row is None:
+        if at is not None:
+            raise ValueError(f"deal {game['row']['seed']}: event {at} has rule {game['events'][at]['rule']} but "
+                             f"{stream} has no scripted row")
+        return None
+    if at != int(row["events_before"]):
+        raise ValueError(f"deal {game['row']['seed']}: first scripted {stream} row has events_before "
+                         f"{row['events_before']}, the first RAO/RR event is at {at}")
+    return row
+
+
+def first_scripted(game: dict, arm: str) -> Cut | None:
+    """The prefix cut at the game's first scripted event (`first_scripted_row`), or None."""
+    row = first_scripted_row(game, arm)
+    return None if row is None else Cut(int(row["events_before"]), int(row["visit"]), int(row["blinds_done"]))
+
+
+def identity_check(new: dict, arch: dict, arm: str) -> list[str]:
+    """I1/I2/I4 for one game: arm "plain" (AO1C, the shadow) compares the whole game; "R" / "RR" cut at the first
+    scripted event, or compare whole when there is none."""
+    if arm == "plain":
+        return compare(new, arch)
+    try:
+        cut = first_scripted(new, arm)
+    except ValueError as e:
+        return [str(e)]
+    return compare(new, arch, cut)
+
+
+# ------------------------------------------------------------------------------------------------ I3
+Trade = tuple[int, int, int]   # (visit, sold sort id, bought sort id)
+
+
+def b1_first_trade(game: dict) -> Trade | None:
+    """b1's side of I3: the first executed `rao_log` firing (the same row as I2's cut)."""
+    row = first_scripted_row(game, "R")
+    return None if row is None else (int(row["visit"]), int(row["sell_sid"]), int(row["buy_sid"]))
+
+
+def a_first_pass(game: dict) -> Trade | None:
+    """(a)'s side of I3: the first `r33_log` row at an R guard exit (`r_guard` 1) whose outcome is `swap`, before either
+    eligibility filter (no qualifying or mask condition)."""
+    row = next((r for r in game["r33_log"] if int(r["r_guard"]) == 1 and r["outcome"] == "swap"), None)
+    return None if row is None else (int(row["visit"]), int(row["sell_sid"]), int(row["buy_sid"]))
+
+
+def i3(a_side: dict[tuple[str, int], Trade | None], b1_side: dict[tuple[str, int], Trade | None]) -> list[str]:
+    """Prereg section 4 I3, exact, on the 3 slot-1 copies x the 300 allocation deals: each copy-deal must be present on
+    both sides with both trades equal, or neither side trading. Returns the failures (empty: pass)."""
+    keys = [(a, d) for a in SLOT1 for d in checked_allocation()]
+    out = []
+    for name, side in (("(a)", a_side), ("b1", b1_side)):
+        missing = [k for k in keys if k not in side]
+        out += [f"{name}: {len(missing)} copy-deals missing, e.g. {missing[:3]}"] if missing else []
+    bad = [(k, a_side[k], b1_side[k]) for k in keys if k in a_side and k in b1_side and a_side[k] != b1_side[k]]
+    out += [f"{len(bad)} copy-deals differ (key, (a), b1), e.g. {bad[:3]}"] if bad else []
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ validity variant
+#: the text of shop26_stage_c.validity's step check, whose result line this variant replaces for the R and RR arms
+STAGE_C_STEPS = "steps reconciled (steps = engine_steps = agent_steps + rule_swaps = the game end's steps)"
+VALIDITY_ARMS = ("plain", "R", "RR")
+
+
+def scripted_steps(x: dict, arm: str) -> int:
+    """Rule steps outside AO's `rule_swaps`: 0 (plain AO1C, the shadow), 2 per R trade (`2 rao_swaps`), or RR's
+    `rr_steps`, which must equal `rr_rerolls + 2 rr_swaps`. A missing field raises KeyError (never read as 0)."""
+    if arm == "plain":
+        return 0
+    if arm == "R":
+        return 2 * int(x["rao_swaps"])
+    rr = int(x["rr_steps"])
+    if rr != int(x["rr_rerolls"]) + 2 * int(x["rr_swaps"]):
+        raise ValueError(f"rr_steps {rr} != rr_rerolls + 2 rr_swaps")
+    return rr
+
+
+def validity(r: dict, arm: str) -> list[str]:
+    """shop26_stage_c.validity on one cell (a results.json job) with the step check reconciled for Round 33's scripted
+    steps (facts 1.7, build design): `steps = engine_steps = agent_steps + rule_swaps + scripted_steps = the game
+    end's steps`, `agent_steps >= 0`. Every other check is shop26_stage_c's own. The plain arm is shop26_stage_c's
+    result unchanged."""
+    if arm not in VALIDITY_ARMS:
+        raise ValueError(f"arm {arm!r} not in {VALIDITY_ARMS}")
+    import shop26_stage_c as s26c   # imports the jackdaw engine package; kept out of module import
+    base = s26c.validity(r)
+    if arm == "plain":
+        return base
+    ends: dict[int, list[dict]] = {}
+    for e in r.get("game_end", []):
+        ends.setdefault(int(e["seed"]), []).append(e)
+
+    def ok(x: dict) -> bool:
+        try:
+            s = int(x["steps"])
+            return (s == int(x["engine_steps"]) == int(x["agent_steps"]) + int(x["rule_swaps"]) + scripted_steps(x, arm)
+                    == int(ends[int(x["seed"])][0]["steps"]) and int(x["agent_steps"]) >= 0)
+        except (KeyError, IndexError, TypeError, ValueError):
+            return False
+
+    out = [p for p in base if not p.startswith(STAGE_C_STEPS + ":")]
+    bad = sorted({int(x["seed"]) for x in r["rows"] if not ok(x)})
+    if bad:
+        extra = "2 rao_swaps" if arm == "R" else "rr_steps (= rr_rerolls + 2 rr_swaps)"
+        out.append(f"steps reconciled (steps = engine_steps = agent_steps + rule_swaps + {extra} = the game end's "
+                   f"steps): fails on {len(bad)} games {bad[:5]}")
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ gates 1-2 (run (a))
+R_OUTCOMES = ("free_slot", "no_offer", "hidden", "stone", "no_pass", "current_fail", "swap")
+SCORE_FAILS = ("preflight_fail", "scorer_fail", "degenerate")
+MASKS = ("pre_mask_ok", "post_policy_ok", "post_base_ok")
+
+
+def fully_scored_negative(row: dict) -> bool:
+    """Prereg Q2 at one exit: R found no pass on a scored current board (`current_attempt` 1, `current_fail` 0), with at
+    least one eligible pair and every eligible pair scored pass/fail (no pre-flight failure, scorer failure or
+    degenerate score; `scored == eligible`)."""
+    return (row["outcome"] == "no_pass" and int(row["current_attempt"]) == 1 and int(row["current_fail"]) == 0
+            and int(row["eligible"]) >= 1 and all(int(row[k]) == 0 for k in SCORE_FAILS)
+            and int(row["scored"]) == int(row["eligible"]))
+
+
+def could_hide_positive(row: dict, degenerate: bool = True) -> bool:
+    """Prereg Q1's "unresolved" at one non-swap exit: R's answer rests on missing scoring, so a pass could be hidden.
+    True when the current board's score failed (`current_fail`), or an eligible pair failed its pre-flight or its
+    score, or scored degenerate (the build design's reading; `degenerate=False` gives the reading that leaves it
+    out), or (defensively) at a `no_pass` exit some eligible pair has no status at all. R's own refusals before any scoring
+    (`free_slot`, `no_offer`, `hidden`, `stone`, `no_pass` with no eligible pair) are R's actual answer, so they hide
+    nothing. The chosen-pair mask check cannot hide a positive in a finished run: a mask rejection stops the run
+    (prereg 3(a) step 4), and `check_r33_row` refuses such a row."""
+    if row["outcome"] == "swap":
+        return False
+    fails = ("preflight_fail", "scorer_fail") + (("degenerate",) if degenerate else ())
+    accounted = int(row["scored"]) + sum(int(row[k]) for k in SCORE_FAILS)
+    return (row["outcome"] == "current_fail" or int(row["current_fail"]) > 0 or any(int(row[k]) > 0 for k in fails)
+            or (row["outcome"] == "no_pass" and accounted < int(row["eligible"])))
+
+
+def r_refused_unscored(row: dict) -> bool:
+    """An exit where R answered without scoring a pair (`free_slot`, `no_offer`, `hidden`, `stone`, or `no_pass` with no
+    eligible pair). Used only for the alternative reading of Q2's "unscored qualifying exit" (reported, not gated)."""
+    return row["outcome"] in ("free_slot", "no_offer", "hidden", "stone") or (
+        row["outcome"] == "no_pass" and int(row["eligible"]) == 0)
+
+
+def check_r33_row(row: dict) -> None:
+    """Refuses (ValueError) an `r33_log` row the gates cannot trust: an unknown outcome, a stored `qualifying` or
+    `fully_scored_negative` flag that disagrees with its own fields, an R guard flag outside Antes 4-6, or a `swap`
+    row whose three mask results are not all 1 (a finished run cannot hold one; the assertion stops the run)."""
+    where = f"r33_log row (seed {row.get('seed')}, visit {row.get('visit')})"
+    if row["outcome"] not in R_OUTCOMES:
+        raise ValueError(f"{where}: unknown outcome {row['outcome']!r}")
+    if int(row["qualifying"]) != int(is_qualifying(row)):
+        raise ValueError(f"{where}: qualifying flag {row['qualifying']} disagrees with its fields")
+    if int(row["fully_scored_negative"]) != int(fully_scored_negative(row)):
+        raise ValueError(f"{where}: fully_scored_negative flag {row['fully_scored_negative']} disagrees with its fields")
+    if int(row["r_guard"]) == 1 and int(row["ante"]) not in QUAL_ANTES:
+        raise ValueError(f"{where}: r_guard 1 at ante {row['ante']}")
+    if row["outcome"] == "swap" and not all(row[k] == 1 or row[k] == "1" for k in MASKS):
+        raise ValueError(f"{where}: swap with mask results {[row[k] for k in MASKS]}")
+
+
+class CopyDeal(NamedTuple):
+    """One run (a) copy-deal's class. `status`: positive (P), unresolved (U), negative (N, confirmed) or none.
+    `exit`: the positive exit or the kept negative exit (else None). `first_pass_qualifying`: whether the game's first
+    `swap` row (any logged exit, Antes 4-8) is a qualifying one (None: R never passes; descriptive, Q1).
+    `status_no_degenerate` and `status_strict_q2`: the status under the two other readings (reported, not gated)."""
+    status: str
+    exit: dict | None
+    first_pass_qualifying: bool | None
+    status_no_degenerate: str
+    status_strict_q2: str
+
+
+def _status(q: list[dict], degenerate: bool = True, strict_q2: bool = False) -> tuple[str, dict | None]:
+    pos = next((r for r in q if r["outcome"] == "swap"), None)
+    if pos is not None:
+        return "positive", pos
+    if any(could_hide_positive(r, degenerate) for r in q):
+        return "unresolved", None
+    neg = next((r for r in q if fully_scored_negative(r)), None)
+    if neg is None or (strict_q2 and any(r_refused_unscored(r) for r in q)):
+        return "none", None
+    return "negative", neg
+
+
+def classify(rows: list[dict]) -> CopyDeal:
+    """Prereg 3(a) and Q1/Q2 on one copy-deal's `r33_log` rows (every Antes 4-8 shop exit, in play order).
+    - Positive: some qualifying exit has outcome `swap` (R's actual chosen pair passes; its masks are all 1 by
+      `check_r33_row`). The earliest such exit is kept.
+    - Unresolved (U): not positive, and some qualifying exit `could_hide_positive`.
+    - Confirmed negative (N): neither, and some qualifying exit is `fully_scored_negative`; the first is kept. A
+      copy-deal with any qualifying exit that could hide a positive is never confirmed (U is decided first), so
+      "unscored" in Q2 is read as "scoring R needed is missing" (the same exits as U).
+    - None: the rest (no qualifying exit, or only exits where R refused before scoring).
+    Antes 7-8 exits are never qualifying, so they enter only `first_pass_qualifying`."""
+    for r in rows:
+        check_r33_row(r)
+    q = [r for r in rows if is_qualifying(r)]
+    first = next((r for r in rows if r["outcome"] == "swap"), None)
+    status, kept = _status(q)
+    return CopyDeal(status, kept, None if first is None else is_qualifying(first), _status(q, degenerate=False)[0],
+                    _status(q, strict_q2=True)[0])
+
+
+def floor(c: int, u: int, t: int) -> str:
+    """Prereg section 6 floor: C >= T passes; C + U < T stops; otherwise unresolved (which stops)."""
+    return "pass" if c >= t else ("stop" if c + u < t else "unresolved")
+
+
+def worst(results: Iterable[str]) -> str:
+    rs = list(results)
+    return "stop" if "stop" in rs else ("unresolved" if "unresolved" in rs else "pass")
+
+
+GATE1_P, GATE1_FIT, GATE1_PROBE, GATE1_NEG, GATE2_P = 180, 30, 15, 15, 264
+
+
+def gates_12(classes: dict[tuple[str, int], CopyDeal]) -> dict:
+    """Gates 1 and 2 (prereg section 6) from run (a)'s 900 classified copy-deals (3 slot-1 copies x the allocation).
+    Each floor on a confirmed positive count uses `floor` with the matching U (pooled or per lineage and split); each
+    N[l,probe] is compared with 15 directly."""
+    split = checked_allocation()
+    want = {(a, d) for a in SLOT1 for d in split}
+    if set(classes) != want:
+        raise ValueError(f"run (a) needs exactly the 900 copy-deals: {len(want - set(classes))} missing, "
+                         f"{len(set(classes) - want)} extra")
+    cnt: dict[tuple, int] = {}
+    for (agent, d), c in classes.items():
+        for cellkey in ((c.status,), (c.status, lineage(agent), split[d])):
+            cnt[cellkey] = cnt.get(cellkey, 0) + 1
+    n = lambda *k: cnt.get(k, 0)  # noqa: E731
+    P, U = n("positive"), n("unresolved")
+    floors = [("P", P, U, GATE1_P)]
+    for lin in LINEAGES:
+        floors.append((f"P[{lin},fit]", n("positive", lin, "fit"), n("unresolved", lin, "fit"), GATE1_FIT))
+        floors.append((f"P[{lin},probe]", n("positive", lin, "probe"), n("unresolved", lin, "probe"), GATE1_PROBE))
+    g1 = [(name, c, u, t, floor(c, u, t)) for name, c, u, t in floors]
+    negs = [(f"N[{lin},probe]", n("negative", lin, "probe"), GATE1_NEG,
+             "pass" if n("negative", lin, "probe") >= GATE1_NEG else "stop") for lin in LINEAGES]
+    g2 = floor(P, U, GATE2_P)
+    alt = {}
+    for field in ("status_no_degenerate", "status_strict_q2"):
+        moved: dict[str, int] = {}
+        for (agent, d), c in classes.items():
+            if getattr(c, field) != c.status:
+                k = f"{lineage(agent)}/{split[d]}: {c.status}->{getattr(c, field)}"
+                moved[k] = moved.get(k, 0) + 1
+        alt[field] = dict(sorted(moved.items()))
+    return {"P": P, "U": U, "gate1_floors": g1, "gate1_negatives": negs,
+            "gate1": worst([x[-1] for x in g1] + [x[-1] for x in negs]), "gate2": ("P", P, U, GATE2_P, g2),
+            "counts": {"/".join(k): v for k, v in sorted(cnt.items())}, "other_readings_moved": alt,
+            "first_pass_qualifying": sum(c.first_pass_qualifying is True for c in classes.values())}
+
+
+def qualifying_cross_check(classes_rows: dict[tuple[str, int], list[dict]],
+                           arch: dict[tuple[str, int], list[tuple[int, int]]]) -> list[str]:
+    """Run (a) equals C2-O (I1), so the qualifying exits flagged in `r33_log` must be the ones the archive filter finds
+    (unit 7): per copy-deal, the (visit, ante) sets must match. A mismatch is reported, never reconciled."""
+    bad = [(k, sorted((int(r["visit"]), int(r["ante"])) for r in rows if int(r["qualifying"]) == 1), arch.get(k))
+           for k, rows in classes_rows.items()
+           if sorted((int(r["visit"]), int(r["ante"])) for r in rows if int(r["qualifying"]) == 1) != arch.get(k)]
+    return [f"qualifying exits differ from the archive filter on {len(bad)} copy-deals, e.g. {bad[:3]}"] if bad else []
+
+
+# ------------------------------------------------------------------------------------------------ gate 3 (run (b1))
+T12_975 = 2.1788          # t(12) 0.975 quantile (2.178813), df 12 = 15 copies - 3 lineages
+GATE3_MIN, CONFLICT_D = 0.24, 0.317
+B1_DEALS = range(939000, 940000)
+
+
+def within_lineage(values: dict[str, float]) -> tuple[dict[str, float], float, float, int]:
+    """(lineage means, pooled mean with equal lineage weights, pooled within-lineage sd, df) of per-copy values:
+    s_w^2 = sum over lineages l and copies c of (v_c - mean_l)^2 / (copies - lineages)."""
+    by: dict[str, list[float]] = {}
+    for agent, v in values.items():
+        by.setdefault(lineage(agent), []).append(v)
+    means = {lin: sum(v) / len(v) for lin, v in sorted(by.items())}
+    df = len(values) - len(by)
+    ss = sum((v - means[lineage(a)]) ** 2 for a, v in values.items())
+    return means, sum(means.values()) / len(means), (ss / df) ** 0.5, df
+
+
+def gate3(b1: dict[str, dict[int, int]], c2o: dict[str, dict[int, int]], admitted: bool) -> dict:
+    """Gate 3 (prereg section 6) from per-copy {deal: row.blinds} of RAO1C (b1) and the C2-O archive. D_c is the mean
+    paired difference over 939000-939999; D the mean of the three lineage means; s_w, SE = s_w / sqrt(15), the t(12)
+    95% interval (reported, not gated). Stop if D < +0.24. Unresolved unless b1 is complete (the 15 pinned copies, 5
+    per lineage, each on all 1000 deals, on both sides) and `admitted` (the caller's verdict that the 15,000 games
+    passed validity, I2 and I3 within the cap)."""
+    want = set(B1_DEALS)
+    problems = []
+    for name, side in (("b1", b1), ("C2-O", c2o)):
+        if set(side) != set(PINS):
+            problems.append(f"{name}: copies {sorted(set(side) ^ set(PINS))} missing or extra")
+        problems += [f"{name} {a}: {len(want ^ set(v))} deals missing or extra" for a, v in side.items() if set(v) != want]
+    if not admitted:
+        problems.append("b1 not admitted (validity, I2, I3 or the cap)")
+    if problems:
+        return {"result": "unresolved", "problems": problems}
+    d_c = {a: sum(b1[a][d] - c2o[a][d] for d in want) / len(want) for a in PINS}
+    means, d, s_w, df = within_lineage(d_c)
+    se = s_w / len(d_c) ** 0.5
+    return {"result": "stop" if d < GATE3_MIN else "pass", "D": d, "D_l": means, "D_c": d_c, "s_w": s_w, "df": df,
+            "SE": se, "ci95": (d - T12_975 * se, d + T12_975 * se), "problems": []}
+
+
+# ------------------------------------------------------------------------------------------------ I0 game choice
+I0_FEATURES = ("agent_sale", "agent_buy", "agent_reroll", "ao_swap")
+I0_PER_LINEAGE, I0_MAX_PER_ARM = 8, 60
+#: sha256 of `i0_text(i0_from_archive())`, computed from the C2-O archive on 26 Nov 2026 before any 939xxx game
+I0_SHA256 = "60364ca0d2e70ac20d0484620e92e46004be78e2be2f4434e3250b56b517816f"
+
+
+def i0_features(game: dict) -> set[str]:
+    """What an archived game covers for I0: an agent joker sale (an unlabelled `SellJoker` event, shop or pack), an
+    agent joker purchase (an unlabelled `BuyCard` event of set Joker), an agent reroll (an unlabelled `Reroll` event)
+    and an AO swap (an `ao_log` row with `swaps` > 0)."""
+    agent = [e for e in game["events"] if e["rule"] == ""]
+    out = {"agent_sale": any(e["action"] == "SellJoker" for e in agent),
+           "agent_buy": any(e["action"] == "BuyCard" and e["set"] == "Joker" for e in agent),
+           "agent_reroll": any(e["action"] == "Reroll" for e in agent),
+           "ao_swap": any(int(r["swaps"]) > 0 for r in game["ao_log"])}
+    return {k for k, v in out.items() if v}
+
+
+def i0_games(features: dict[tuple[str, int], set[str]], fit: list[int]) -> list[tuple[int, str, int, str]]:
+    """The I0 game list (prereg section 4, Q10), (order, agent, deal, part):
+    - base: per slot-1 copy (s1, s2, s3), 8 fit deals in fit-rank order. Walk the fit list in rank order and take a
+      deal when it covers a feature not yet covered (`I0_FEATURES`); then fill up to 8 with the lowest-ranked deals not
+      taken. When the first 8 fit deals already cover all four, that is exactly them. 24 games.
+    - extension: the remaining fit deals in rank order, interleaved by copy (rank r: s1, s2, s3), until the list holds
+      `I0_MAX_PER_ARM` = 60 games including the 24. The I0 runner plays a prefix of it per arm.
+    Raises if a copy cannot cover all four features in the 200 fit deals."""
+    rank = {d: i for i, d in enumerate(fit)}
+    out, taken = [], {}
+    for agent in SLOT1:
+        got, pick = set(), []
+        for d in fit:
+            if features[(agent, d)] - got:
+                got |= features[(agent, d)]
+                pick.append(d)
+        if got != set(I0_FEATURES):
+            raise ValueError(f"{agent}: the fit deals cover only {sorted(got)}")
+        pick += [d for d in fit if d not in pick][:I0_PER_LINEAGE - len(pick)]
+        taken[agent] = sorted(pick, key=rank.__getitem__)
+        out += [(agent, d, "base") for d in taken[agent]]
+    out += [(agent, d, "ext") for d in fit for agent in SLOT1 if d not in taken[agent]][:I0_MAX_PER_ARM - len(out)]
+    return [(i, a, d, p) for i, (a, d, p) in enumerate(out)]
+
+
+def i0_text(rows: list[tuple[int, str, int, str]]) -> str:
+    return "order\tagent\tdeal\tpart\n" + "".join(f"{i}\t{a}\t{d}\t{p}\n" for i, a, d, p in rows)
+
+
+def i0_from_archive(root: Path = ARCHIVE) -> list[tuple[int, str, int, str]]:
+    fit = fit_deals()
+    feats = {(agent, d): i0_features(g) for agent in SLOT1 for d, g in iter_copy(agent, root, fit)}
+    return i0_games(feats, fit)
+
+
+def conflict(gate2_result: str, d: float | None) -> bool:
+    """The close-out conflict line: gate 2 stops the teacher (a stop, or unresolved, which stops) while D >= +0.317."""
+    return gate2_result != "pass" and d is not None and d >= CONFLICT_D
+
+
+# ------------------------------------------------------------------------------------------------ CLI
+def _write(path: str | None, text: str) -> None:
+    if path:
+        Path(path).write_text(text)
+        print(f"wrote {path}")
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def cmd_allocation(a) -> int:
+    rows = allocation()
+    checked_allocation()
+    print("fit first 5", [d for _, d, s in rows if s == "fit"][:5], "probe first 5",
+          [d for _, d, s in rows if s == "probe"][:5])
+    print("list sha256", _sha(allocation_text(rows)), "(frozen, checked)")
+    _write(a.out, allocation_text(rows))
+    return 0
+
+
+def cmd_archive_check(a) -> int:
+    per = archive_qualifying_all(Path(a.archive))
+    table = qualifying_table(per, checked_allocation())
+    for agent, t in table.items():
+        print(agent, t, "facts 7:", "equal" if t == FACTS7[agent] else f"DIFFERS {FACTS7[agent]}")
+    pooled = sum(bool(q) for q in per.values())
+    print("pooled copy-deals with a qualifying Ante 4-6 exit:", pooled, "(facts 7: 787)")
+    return 0 if table == FACTS7 and pooled == FACTS7_POOLED else 1
+
+
+def cmd_i0_games(a) -> int:
+    rows = i0_from_archive(Path(a.archive))
+    text = i0_text(rows)
+    print(text, end="")
+    print("I0 list sha256", _sha(text), "pinned" if _sha(text) == I0_SHA256 else f"DIFFERS from pin {I0_SHA256}")
+    _write(a.out, text)
+    return 0 if _sha(text) == I0_SHA256 else 1
+
+
+def cmd_compare(a) -> int:
+    """Streams the new games one at a time against the current copy's archive, held as raw lines (one copy at a
+    time; the driver's checkpoint files are per copy, so each copy's archive is read once)."""
+    held: tuple[str, dict[int, str]] = ("", {})
+    per: dict[str, list[int]] = {}
+    for agent, d, g in iter_run(Path(a.new)):
+        if held[0] != agent:
+            held = (agent, index_copy(agent, Path(a.archive)))
+        n_bad = per.setdefault(agent, [0, 0])
+        n_bad[0] += 1
+        if d not in held[1]:
+            p = [f"deal {d} not in the archive"]
+        else:
+            p = identity_check(g, json.loads(held[1][d]), a.arm)
+        if p:
+            n_bad[1] += 1
+            print(f"{agent} {d}: {p[:4]}")
+    for agent, (n, bad) in sorted(per.items()):
+        print(f"{agent}: {n - bad} of {n} games equal")
+    n, bad = sum(v[0] for v in per.values()), sum(v[1] for v in per.values())
+    print(f"identity ({a.arm}): {n - bad} of {n} games equal")
+    return int(bad > 0)
+
+
+def cmd_i3(a) -> int:
+    split = checked_allocation()
+    a_side = {(ag, d): a_first_pass(g) for ag, d, g in iter_run(Path(a.a_dir)) if ag in SLOT1 and d in split}
+    b_side = {(ag, d): b1_first_trade(g) for ag, d, g in iter_run(Path(a.b1_dir)) if ag in SLOT1 and d in split}
+    out = i3(a_side, b_side)
+    print("I3:", "pass" if not out else "FAIL", out, f"(trades: (a) {sum(v is not None for v in a_side.values())}, "
+          f"b1 {sum(v is not None for v in b_side.values())})")
+    return int(bool(out))
+
+
+def cmd_gates(a) -> int:
+    rows = {(ag, d): g["r33_log"] for ag, d, g in iter_run(Path(a.a_dir))}
+    cross = qualifying_cross_check(rows, archive_qualifying_all(Path(a.archive)))
+    g12 = gates_12({k: classify(v) for k, v in rows.items()})
+    b1: dict[str, dict[int, int]] = {}
+    for ag, d, g in iter_run(Path(a.b1_dir)):
+        b1.setdefault(ag, {})[d] = int(g["row"]["blinds"])
+    c2o = {ag: {d: int(g["row"]["blinds"]) for d, g in iter_copy(ag, Path(a.archive), B1_DEALS)} for ag in PINS}
+    g3 = gate3(b1, c2o, a.b1_admitted)
+    print("qualifying cross-check against the archive:", "equal" if not cross else cross)
+    print("gate 1:", g12["gate1"])
+    for name, c, u, t, r in g12["gate1_floors"]:
+        print(f"  {name} = {c} (U {u}) against {t}: {r}")
+    for name, c, t, r in g12["gate1_negatives"]:
+        print(f"  {name} = {c} against {t} (direct): {r}")
+    print("gate 2: P = {1} (U {2}) against {3}: {4}".format(*g12["gate2"]))
+    print("counts:", g12["counts"])
+    print("other readings, copy-deals moved:", g12["other_readings_moved"])
+    print("first R pass at a qualifying exit (descriptive):", g12["first_pass_qualifying"])
+    if g3["problems"]:
+        print("gate 3: unresolved", g3["problems"])
+    else:
+        lo, hi = g3["ci95"]
+        print(f"gate 3: D = {g3['D']:+.4f} against +0.24: {g3['result']}; D_l {g3['D_l']}; s_w {g3['s_w']:.4f}, "
+              f"SE {g3['SE']:.4f}, df {g3['df']}, t(12) 95% [{lo:+.4f}, {hi:+.4f}]")
+    print("conflict (gate 2 stops while D >= +0.317):", conflict(g12["gate2"][-1], g3.get("D")))
+    return int(bool(cross))
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("allocation")
+    s.add_argument("--out")
+    s = sub.add_parser("archive-check")
+    s.add_argument("--archive", default=str(ARCHIVE))
+    s = sub.add_parser("i0-games")
+    s.add_argument("--archive", default=str(ARCHIVE))
+    s.add_argument("--out")
+    s = sub.add_parser("compare")
+    s.add_argument("new", help="a new run's checkpoint folder")
+    s.add_argument("--arm", choices=("plain", "R", "RR"), required=True)
+    s.add_argument("--archive", default=str(ARCHIVE))
+    s = sub.add_parser("i3")
+    s.add_argument("a_dir")
+    s.add_argument("b1_dir")
+    s = sub.add_parser("gates")
+    s.add_argument("a_dir")
+    s.add_argument("b1_dir")
+    s.add_argument("--archive", default=str(ARCHIVE))
+    s.add_argument("--b1-admitted", action="store_true",
+                   help="b1's 15,000 games passed validity, I2 and I3 within the cap (else gate 3 is unresolved)")
+    a = p.parse_args(argv)
+    return {"allocation": cmd_allocation, "archive-check": cmd_archive_check, "i0-games": cmd_i0_games,
+            "compare": cmd_compare, "i3": cmd_i3, "gates": cmd_gates}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
