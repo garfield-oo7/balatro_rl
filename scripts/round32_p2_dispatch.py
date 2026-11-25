@@ -185,20 +185,22 @@ def _rr78_facts(docs: dict, row: dict) -> dict:
              == [copy_, deal], "firing of another game")
     _require(f.get("visit") == visit == row.get("visit") and f.get("step") == start, "firing visit or step differs")
     evals = f.get("evals")
-    _require(isinstance(evals, list) and evals and f.get("evaluations", len(evals)) == len(evals), "evaluations absent")
+    _require(isinstance(evals, list) and evals, "evaluations absent")
     n = len(evals)
     for j, e in enumerate(evals):
-        _require(isinstance(e, dict) and e.get("k") == j and e.get("rerolls_before", j) == j,
+        _require(isinstance(e, dict) and e.get("k") == j and e.get("rerolls_before") == j,
                  "evaluation count differs from its position")
         _require(e.get("next") in rb.NEXT_DECISIONS and (e["next"] == "reroll") == (j < n - 1),
                  f"evaluation {j}: decision {e.get('next')!r} (only the last ends the firing)")
-        _require("outcome" not in e or (e["outcome"] == "swap") == (e["next"] == "trade"), f"evaluation {j}: outcome")
+        r = e.get("eval")
+        _require(e.get("outcome") is not None and (e["outcome"] == "swap") == (e["next"] == "trade") and
+                 isinstance(r, dict) and r.get("outcome") == e["outcome"], f"evaluation {j}: outcome or R row")
     _require(len({e.get("decision_row") for e in evals}) == n, "two evaluations share a decision row")
     last = evals[-1]
     trade = last["next"] == "trade"
-    _require(f.get("rerolls", n - 1) == n - 1 and f.get("stop", "swap" if trade else last["next"][len("stop:"):])
-             == ("swap" if trade else last["next"][len("stop:"):]) and f.get("swap_k", n - 1 if trade else -1)
-             == (n - 1 if trade else -1), "firing count or stop differs from its evaluations")
+    _require(f.get("evaluations") == n and f.get("rerolls") == n - 1 and
+             f.get("stop") == ("swap" if trade else last["next"][len("stop:"):]) and
+             f.get("swap_k") == (n - 1 if trade else -1), "firing count or stop differs from its evaluations")
     evs = [(j, e) for j, e in enumerate(evals) if e.get("decision_row") == row.get("row")]
     _require(len(evs) == 1, f"{len(evs)} evaluations name decision row {row.get('row')}")
     k, e = evs[0]
@@ -222,9 +224,8 @@ def _rr78_facts(docs: dict, row: dict) -> dict:
     legs = [None, None]
     if e["next"] == "trade":
         legs = [helpers[k]["entity_sid"], helpers[k + 1]["entity_sid"]]
-        chosen = e.get("eval") or {}
-        _require([chosen.get("sell_sid", legs[0]), chosen.get("buy_sid", legs[1])] == legs,
-                 "trade legs are not the chosen pair")
+        chosen = e["eval"]
+        _require([chosen.get("sell_sid"), chosen.get("buy_sid")] == legs, "trade legs are not the chosen pair")
     facts = {"rerolls": k, "next": e["next"], "sell_sid": legs[0], "buy_sid": legs[1]}
     _require(rb.count_failure(k) is None and rb.decision_failure({x: facts[x] for x in rb.DECISION_KEYS}) is None,
              "RR78 facts outside their domain")
@@ -648,10 +649,12 @@ def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roo
         return r
 
     def halted() -> str | None:
-        """The stop that applies now: SIGTERM, then the earlier of the two limits (folded into `limit`)."""
+        """The stop that applies now: SIGTERM, then the earlier of the two limits (folded into `limit`), on time not
+        paused on battery (an open pause included, A6 item 17)."""
         if stop["term"]:
             return "interrupted"
-        if t_first is not None and time.monotonic() - t_first - paused >= limit:
+        now = time.monotonic()
+        if t_first is not None and now - t_first - paused - (now - paused_at if paused_at is not None else 0.0) >= limit:
             return "capped"
         return None
 

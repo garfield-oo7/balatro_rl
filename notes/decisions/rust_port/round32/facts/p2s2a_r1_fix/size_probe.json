@@ -1,0 +1,38 @@
+{
+ "K2 anchor 0 as captured": {
+  "full_raw": 646705,
+  "full_gzip": 195452,
+  "stored_raw": 149085,
+  "stored_gzip": 26810,
+  "blinds_per_control_arm": 6.0,
+  "ok_pairs": 64,
+  "seconds": 51.2
+ },
+ "K2 anchor 0 moved to the Ante 7 Big": {
+  "full_raw": 271034,
+  "full_gzip": 66102,
+  "stored_raw": 95612,
+  "stored_gzip": 9664,
+  "blinds_per_control_arm": 1.0,
+  "ok_pairs": 64,
+  "seconds": 19.0
+ },
+ "K4 anchor 0 as captured": {
+  "full_raw": 591298,
+  "full_gzip": 174161,
+  "stored_raw": 144301,
+  "stored_gzip": 24490,
+  "blinds_per_control_arm": 4.0,
+  "ok_pairs": 64,
+  "seconds": 52.6
+ },
+ "K4 anchor 0 moved to the Ante 7 Big": {
+  "full_raw": 252816,
+  "full_gzip": 60875,
+  "stored_raw": 93386,
+  "stored_gzip": 8938,
+  "blinds_per_control_arm": 1.0,
+  "ok_pairs": 64,
+  "seconds": 21.1
+ }
+}

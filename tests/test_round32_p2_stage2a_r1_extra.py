@@ -317,3 +317,30 @@ def test_no_unit_file_after_an_isolation_failure_or_a_forecast_stop(tmp_path):
         if r1._exit_status(out) != want or files or time.monotonic() - t0 > 10:
             bad.append(f"{name}: exit {r1._exit_status(out)}, unit files {files}, {time.monotonic() - t0:.1f} s")
     assert not bad, bad
+
+
+def test_an_open_battery_pause_does_not_spend_the_deadline(tmp_path):
+    """A6 item 17 and plan 10, kept through the D7 recheck: a battery pause longer than the limit (1.5 s against 1.0 s,
+    probed every 0.05 s, starting after the worker spawned) freezes the worker and is not charged, so the launch
+    completes; the ledger charge leaves the pause out, and one pause and one resume are logged."""
+    t = {"battery_from": None}
+
+    def power():
+        if not r1._Counted.started:
+            return True, "synthetic AC"
+        now = time.monotonic()
+        if t["battery_from"] is None:
+            t["battery_from"] = now
+        return now - t["battery_from"] > 1.5, "synthetic battery" if now - t["battery_from"] <= 1.5 else "synthetic AC"
+    worker = ["sh", "-c", "cat >/dev/null; sleep 0.4; echo done"]
+    t0 = time.monotonic()
+    with patch.object(dispatch, "_Proc", r1._counted()), patch.object(dispatch, "worker_argv", lambda roots: worker), \
+            patch.object(dispatch, "power", power), patch.object(dispatch, "POWER_EVERY", 0.05):
+        status, active = dispatch._launch("run", r1._todo(["one"]), 32, 1, 1.0, [], tmp_path, tmp_path / "ledger.jsonl",
+                                          lambda u, raw: True)
+    wall = time.monotonic() - t0
+    rows = dispatch._jsonl(tmp_path / "ledger.jsonl")
+    events = [r["event"] for r in dispatch._jsonl(tmp_path / "power.jsonl")]
+    assert status == "complete" and wall > 1.5 and rows and rows[-1]["wall_seconds"] < 1.0 and \
+        events == ["pause", "resume"] and active.get("one", 9) < 1.0, \
+        f"status {status}, wall {wall:.2f} s, ledger {rows}, power events {events}, active {active}"
