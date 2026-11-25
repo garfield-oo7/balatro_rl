@@ -1,13 +1,37 @@
-# Round 33 Step 1 pre-registration: v2 DRAFT (not frozen)
+# Round 33 Step 1 pre-registration: v3 FROZEN (26 Nov 2026; sha256 and head in the campaign log freeze row)
 
-Drafted 26 Nov 2026, about 03:10 SGT (v1), revised about 03:20 SGT (v2), by the Step 1 design sub-agent (Opus 5.5).
+Drafted 26 Nov 2026, about 03:10 SGT (v1), revised about 03:20 SGT (v2) and about 03:35 SGT (v3), by the Step 1
+design sub-agent (Opus 5.5).
 - **Agreed text:** `round33/lever_decision.md` (council passed at r3). T1 and T2 appear here in substance, and the gates
   verbatim.
 - **Facts:** `round33/facts/step1_facts.md`, cited below as "facts 1.4" and so on, with its "Corrections after plan
   council r1" section.
-- **Status:** a draft for plan council round 2. Section 13 records the round 1 decisions.
+- **Status:** the text to be frozen. The plan council passed at round 2 (Sol and Opus both AGREE, no blocked item).
+  The freeze itself (head, sha256, log row) is the coordinator's. Section 13 records the round 1 and round 2 decisions.
 
 ## Changelog
+
+**v3 (26 Nov 2026, about 03:35 SGT).** Folds in plan council round 2: `round33/plan_brief_r2.md` points 1-3,
+`advisor/round33_plan_sol_r2.md` (Sol) and `advisor/round33_plan_opus_r2.md` (Opus), both AGREE. Wording only: no
+gate value, allocation or lever text changed.
+- One host rule (section 7, used by sections 8, 9 and Q5/Q6): the Mac is the launch host for (a), (b1) and (b2); I0's
+  Mac price at the launch worker count replaces the pinned references; Linux only when the converted cap covers the
+  arm's full game count and its disk cap; otherwise the arm waits, and an arm not started within 72 h of the freeze
+  log row is unresolved. (Brief point 1; Sol and Opus accept.)
+- An arm's games/s is the launch worker count ÷ I0's mean end-to-end worker-s per game, not the batch's wall-clock
+  rate. The Linux rate cancels, so without a Mac I0 price (b1) and (b2) can never run on Linux; only (a) can. The Mac
+  worker count in that test is the one I0 measured at. (Opus r2 section 2)
+- Section 8's power rule no longer sends every arm to Linux on a no or no answer; it sends only an arm that Linux can
+  finish. (Opus r2 section 2; Sol r2 point 1)
+- (b1)'s pinned fallback reference is 11/7.2 games/s (was 11/6.8). Pinned references matter only when a Mac I0 price
+  is missing. (Brief point 2; Sol r2 point 2; Opus r2 section 3)
+- The chosen-pair mask rejection as a run-stopping assertion (section 3(a) step 4) is accepted unchanged; I0(ii) runs
+  the shadow with that assertion on. (Brief point 3; Sol r2 point 3; Opus r2 section 4)
+- Section 9: RR78's 2.75 s per game is time inside `fire_rr`, planning only (Sol r2 facts); I0's selection bias of
+  about 1.06-1.08x and the Mac worker-count launch condition (Opus r2 section 2).
+- Host ids pinned (section 8, Q11): Mac `IOPlatformUUID` 0C954A82-D967-5DA6-9D85-A6A71A8941BC, Linux
+  `/etc/machine-id` ac75ff33f4294166a162f854b16a56d8 (coordinator, 26 Nov about 03:25 SGT; brief r2 "Done since").
+  The Mac prices are now a launch step, not a freeze item.
 
 **v2 (26 Nov 2026, about 03:20 SGT).** Applies plan council round 1: `advisor/round33_plan_sol_r1.md` (Sol) and
 `advisor/round33_plan_opus_r1.md` (Opus), both DISAGREE. No gate value and no part of the lever changed.
@@ -165,7 +189,7 @@ rows of every blind completed before the affected shop, including the blind just
 
 | Check | When | What must hold |
 |---|---|---|
-| I0 identity batch | On the run host, at the build commit, before (a) and (b) | (i) AO1C equals its C2-O record on every game played: the merged head, two changed files. (ii) Shadow on against off: identical reset hash and per-step (step, action, post-step hash) trace, with isolation asserted around each shadow call. (iii) RAO1C and RR78AO1C traces equal the AO1C trace up to their first rule step. (iv) For each executed R trade, the `Rebuilt` copy stepped through the sale reproduces the live post-sale observation, mask and table. Games: 8 per lineage on the slot-1 copies (24), picked from the fit list to cover an agent sale, purchase, reroll and AO swap. If fewer than 2 R trades and 2 RR rerolls are covered, more games are added in hash order, up to 60 per arm. The batch also prices worker-s and bytes per game per arm (section 9). |
+| I0 identity batch | On the Mac, and on Linux before any Linux run (section 8 step 4), at the build commit, before (a) and (b) | (i) AO1C equals its C2-O record on every game played: the merged head, two changed files. (ii) Shadow on against off: identical reset hash and per-step (step, action, post-step hash) trace, with isolation asserted around each shadow call and the shadow's chosen-pair mask assertion on. (iii) RAO1C and RR78AO1C traces equal the AO1C trace up to their first rule step. (iv) For each executed R trade, the `Rebuilt` copy stepped through the sale reproduces the live post-sale observation, mask and table. Games: 8 per lineage on the slot-1 copies (24), picked from the fit list to cover an agent sale, purchase, reroll and AO swap. If fewer than 2 R trades and 2 RR rerolls are covered, more games are added in hash order, up to 60 per arm. The batch also prices each arm: mean end-to-end worker-s per game and bytes per game, on each host that plays a run, at that host's launch worker count. The Mac price replaces Q5's pinned references (sections 7 and 9). |
 | I1 (a) | When (a) completes | All 900 games equal their C2-O records. |
 | I2 (b1) | When (b1) completes | A game with no R trade equals its C2-O record throughout. A game with a trade equals it on the prefix. |
 | I3 cross-check | When (b1) completes (after I1) | Exact, on the three slot-1 copies x 300 deals. b1's side: the visit and the sold and bought sort ids of the first executed `rao_log` firing (the `events` rows lack the ids). (a)'s side: the first shadow pass at an R guard exit, before either eligibility filter (qualifying filter, policy masks). Every copy-deal must have both sides equal, or neither. A difference, or a side without a partner, is an I3 failure. |
@@ -294,9 +318,28 @@ Caps from T1:
   (`kill -STOP`) and sleep intervals are not counted.
 - **Bytes per game** (Q7): checkpoint plus final-result bytes, measured together by I0 for each arm, logged before
   launch.
-- **Linux conversion** (Q5): Linux cap = Mac cap x (Mac games/s ÷ Linux games/s), per arm, measured at the intended
-  worker counts when the Mac is available. If it is not, the Mac references pinned at freeze are 11/7.0, 11/6.8 and
-  11/8.1 games/s for (a), (b1) and (b2), and I0 prices the Linux side. The inputs are logged before launch.
+- **Host rule and Linux conversion** (Q5, Q6; plan council r2 point 1). This is the one host rule; sections 8 and 9
+  follow it.
+  - **The Mac is the launch host** for (a), (b1) and (b2).
+  - **An arm's games/s on a host** = that host's launch worker count ÷ I0's mean end-to-end worker-s per game for that
+    arm on that host at that worker count. It is not the wall-clock throughput of the I0 batch, which its slowest
+    games set.
+  - **Mac price.** I0 on the Mac measures each arm's price at the Mac launch worker count: the count `machine.py`
+    printed, which I0 actually ran at. That price replaces the pinned references below. The prices and worker counts
+    are logged before launch, the Mac count in the mac-claim row.
+  - **Linux cap** = Mac cap x (Mac games/s ÷ Linux games/s), per arm, in Linux wall hours. The watchdog enforces it.
+    A Linux launch therefore needs two I0 prices: the Mac one decides whether the arm can run there, and the Linux
+    one sets the cap.
+  - **Linux only when it can finish.** An arm may launch on Linux only when the power rule keeps the Mac unavailable
+    and the converted cap covers the arm's full game count, including the final write: Linux cap x Linux games/s =
+    Mac cap x Mac games/s >= the arm's games. I0's bytes per game must also project the whole arm within its disk
+    cap. The Linux rate cancels, so the time test holds exactly when the Mac, at I0's Mac price and worker count,
+    would finish the arm within its own cap. Linux never rescues an arm that does not fit on the Mac at that count.
+  - **Otherwise the arm waits** for the Mac. An arm not started within 72 h of the freeze log row is unresolved; for
+    (a) or (b1) that stops the teacher (Q4).
+  - **Pinned references** (fallback): 11/7.0, 11/7.2 and 11/8.1 games/s for (a), (b1) and (b2). They matter only when
+    a Mac I0 price is missing. Then (b1) and (b2) can never run on Linux: Mac cap x reference admits 13,750 of b1's
+    15,000 games and about 7,333 of b2's 7,500. Only (a) can (about 2,829 against 900).
 - **Enforcement:** the time and disk caps are enforced on the run host through completion and the final output write,
   including resumed work. A heartbeat alone does not enforce them.
 - **"Never cut"** means b1's copies and deals are never reduced. "Cut first" means that if I0's prices show the three
@@ -311,7 +354,7 @@ Caps from T1:
 1. Build on Linux, tests first.
 2. Minimum tests (`notes/minimum_tests.md` 1-3, 5).
 3. One smoke on the fixture block 989000-989099, with its own admission and output.
-4. I0 on the run host.
+4. I0 on the Mac (the launch host), and on Linux before any Linux run (section 7).
 5. (a). I1 when it completes.
 6. (b1). I2 and I3 as soon as it completes.
 7. (b2). I4 when it completes.
@@ -323,22 +366,33 @@ A shared identity defect found at any check blocks every dependent launch until 
 unresolved stays unresolved.
 
 **Host.**
-- The Mac when it is idle (`ssh mac uptime`, no project job) and on charge. It plays AO1C about 2.6 times cheaper per
-  game than Linux (facts 5.1).
-- Linux reproduces C2-O exactly (320/320 games, facts 3), so it is a valid fallback under Q5's conversion.
-- **One host per run** (Q6). All of b1 runs on one admitted host, at a worker count that fits its cap. Under the power
-  rule, wait for an allowed Mac slot or take the capped Linux route. If neither fits, b1 is unresolved.
-- Each run is pinned to its host by a **stable host id**: the Mac's `IOPlatformUUID`, verified and pinned before
-  freeze; Linux `/etc/machine-id` (Q11). The host name is recorded but never compared. I0 runs on every host that plays
-  a run.
-- **Workers:** sized from `scripts/machine.py` at each launch, and the price rechecked at that worker count. A split
-  panel on one host gives each process games in proportion to its workers (AGENTS.md).
+- **The Mac is the launch host** for (a), (b1) and (b2), run when it is idle (`ssh mac uptime`, no project job) and
+  on charge (section 7). It plays AO1C about 2.6 times cheaper per game than Linux (facts 5.1).
+- Linux reproduces C2-O exactly (320/320 games, facts 3). It is a fallback for an arm only under section 7's test:
+  the Mac is unavailable under the power rule and the converted cap covers the arm's full game count. Without a Mac
+  I0 price that holds for (a) only.
+- **One host per run** (Q6). All of an arm runs on one admitted host, at a worker count that fits its cap. If the arm
+  can neither launch on the Mac nor pass section 7's Linux test, it waits; an arm not started within 72 h of the
+  freeze log row is unresolved.
+- Each run is pinned to its host by a **stable host id** (Q11): the Mac's `IOPlatformUUID`
+  0C954A82-D967-5DA6-9D85-A6A71A8941BC, Linux `/etc/machine-id` ac75ff33f4294166a162f854b16a56d8 (read by the
+  coordinator, 26 Nov about 03:25 SGT). The host name is recorded but never compared. I0 runs on every host that
+  plays a run.
+- **Workers:** sized from `scripts/machine.py` at each launch, and the price rechecked at that worker count. An arm
+  launches on the Mac only at a worker count W at which I0's price for that arm fits its cap:
+  W >= games x I0's worker-s per game ÷ cap seconds. For b1 that is W >= 15,000 x price ÷ 9,000 s: for example 12
+  workers at 7.2 worker-s, 13 at 7.8. `machine.py` printed 11 on the Mac on 25 Nov (facts 5.4); C2-O ran at 15. If
+  `machine.py` allows fewer, b1 waits (section 7). A split panel on one host gives each process games in proportion
+  to its workers (AGENTS.md).
 
-**Mac power rule.** Before each Mac launch, run `ssh mac 'pmset -g batt'` and put the line in the launch row. On
-battery: ask the owner and start a 5-minute timer. With no answer or a no, run on Linux and log which happened.
+**Mac power rule.** Before each Mac launch, including I0, run `ssh mac 'pmset -g batt'` and put the line in the
+launch row. On battery: ask the owner and start a 5-minute timer. With no answer or a no, an arm runs on Linux only
+if it passes section 7's Linux test: (a) always, (b1) and (b2) only with a Mac I0 price that makes them fit.
+Otherwise it waits for the Mac, under the 72 h clause. Log which happened. This narrows AGENTS.md's Linux fallback to
+arms that Linux can finish within their caps (plan council r2 point 1).
 
-**mac-claim row.** It is written before I0 and holds the runs, workers, caps, host id and `pmset` line. A release row
-follows after the last run.
+**mac-claim row.** It is written before I0 and holds the runs, the Mac worker count, caps, host id and `pmset` line.
+After I0 it adds each arm's Mac price. A release row follows after the last run.
 
 **Monitoring.**
 - Each Mac run is launched with `nohup caffeinate` and an exit file, plus a Monitor until-loop over `ssh` on that
@@ -357,23 +411,27 @@ Priced from cited rates (facts 5 and corrections C2). **I0's end-to-end price de
 |---|---:|---|---|---|---|---|
 | I0 | about 100-180 | about 7 | about 0.02 | about 0.02 | | about 0.03 GB |
 | (a) | 900 | 6.3-7.0 | 0.14-0.16 | 0.11-0.12 | <= 22 worker-s | 0.2-0.35 GB |
-| (b1) | 15,000 | 5.8-7.2 | 2.20-2.72 | 1.61-2.00 | <= 6.60 worker-s | about 2.9-3.0 GB |
+| (b1) | 15,000 | 5.8-7.2 | 2.20-2.73 | 1.61-2.00 | <= 6.60 worker-s | about 2.9-3.0 GB |
 | (b2) | 7,500 | 7.3-8.1 | 1.38-1.53 | 1.01-1.13 | <= 7.92 worker-s | about 1.45-1.65 GB |
 | **Total** | | | **about 3.7-4.4** | **about 2.8-3.3** | | **about 4.6-5.0 GB raw**, about 0.5 GB after `finalize_panel.py` |
 
 - b1's range is AO1C's 5.06-5.68 worker-s plus shop21's paired end-to-end RAO minus AO, +0.750 to +1.506 s per game
   (older copies, AO; corrections C2). It is not the 0.87-0.92 s spent inside R. The lower end is optimistic: copy 3's
   end-to-end delta is below its time inside R.
-- b2's range adds RR78's 2.75 s per game. Whether that figure is time inside RR or end to end was not checked.
+- b2's range adds RR78's 2.75 s per game. That figure is time inside `fire_rr` (the probe sums `row.rr_seconds`
+  apart from whole-game seconds; Sol r2), not end to end. It is for planning only; I0's end-to-end price decides
+  launch.
 - At W=11 the upper ends of b1 and b2 are over their caps; at W=15 both fit. If I0 prices b1 over its cap at the
-  workers `machine.py` allows, b1 waits for a Mac slot that fits (Q6). If it prices b2 over its cap, b2 is cut.
-- **The Linux route cannot complete b1 or b2 with the pinned fallback references.** Q5's conversion lets the Linux run
-  play Mac cap x Mac games/s games: 2.5 h x 3,600 x 11/6.8 = about 14,560 games against b1's 15,000, and
-  1.5 h x 3,600 x 11/8.1 = about 7,330 against b2's 7,500. (a) fits (about 2,830 against 900). So b1 completes on
-  Linux only with a measured Mac reference at a higher worker count; with the pinned references it is unresolved by
-  construction. This is stated before the freeze (process rule 1); the values are Sol's Q5 text, not changed here.
-- **Q5's b1 reference is no longer the conservative one.** 11/6.8 games/s was v1's upper b1 price. After the reprice
-  the upper end is about 7.2 worker-s (11/7.2 games/s). Raised for plan council round 2; the value is unchanged here.
+  workers `machine.py` allows, b1 waits for a Mac slot that fits (Q6, section 8 Workers), under the 72 h clause. If
+  it prices b2 over its cap, b2 is cut.
+- **I0's game choice biases its price up a little** (Opus r2 scan of the C2-O archive, Mac `seconds`, six P copies).
+  I0's games are picked for coverage and mostly reach Ante 4; games with at least 9 blinds beaten cost 1.06-1.08
+  times the all-game mean. The price is used as measured, never discounted. The bias only uses headroom: b1 fits at
+  W=15 for any selection ratio up to 1.25 (9.0 ÷ 7.2); at about 7.2 x 1.08 = 7.8 worker-s it needs W >= 13.
+- **The Linux route** (section 7). The Linux run may play Mac cap x Mac games/s games. With a Mac I0 price for b1 of
+  7.2-7.8 worker-s at W=15, that is about 17,300-18,750 games against 15,000, so b1 can finish on Linux. Without a
+  Mac I0 price the pinned references admit 13,750 of b1's 15,000 games and about 7,333 of b2's 7,500, so neither can
+  run on Linux; (a) can (about 2,829 against 900). Stated before the freeze (process rule 1).
 - Job copies go in `jobs/round33/{build,run}` (APFS clones on the Mac). The 15 models add 107 MB.
 - Close-out: `finalize_panel.py` on every out, `retention.md`, a second copy on the other machine, `archive/round33/`.
 - Linux runs the build, tests, the comparator and the readouts: a few hours at most, 2 cores for the readouts.
@@ -406,7 +464,7 @@ Priced from cited rates (facts 5 and corrections C2). **I0's end-to-end price de
 | Full review, a fresh Sol, at most 3 rounds | Code where a defect could admit the wrong evidence or move a gate: data admission (deal lists, the 15 model pins, code pins, host id); the identity comparator and prefix rules (I0-I4); shadow isolation and the mask assertion; the step reconciliation; the gate script (section 6 counts, `U`, `N`, D, SE). | Named probes for provenance or parser cases that can change admission. |
 | One Sol round | Low-impact input validation of artifacts the code itself writes: manifest JSON types, malformed log rows, file read errors. | No second round unless that round finds a defect. |
 | Tests | The existing minimum checks and one fixture smoke. A fix under 10 lines named by a probe goes to one child, which commits the red test and then the fix. | |
-| Plan council | This draft goes to the Sol + Opus council (AGENTS.md Autonomy, at most 3 rounds). It freezes (sha256 + log row, naming the frozen head). | |
+| Plan council | Passed at round 2: Sol and Opus both AGREE (AGENTS.md Autonomy). The coordinator freezes v3 (sha256 + log row, naming the frozen head). | |
 
 Opus r1 would review shadow isolation and the mask checks in one round; Sol's full review is kept as the stricter text.
 
@@ -418,15 +476,26 @@ Opus r1 would review shadow isolation and the mask checks in one round; Sol's fu
 | Q2 | Which negatives count? | The first fully scored negative qualifying Ante 4-6 exit in a copy-deal with no R pass at a qualifying exit, confirmed only when unresolved scoring elsewhere in that copy-deal cannot hide an R pass. At the kept exit: a scored current board, at least one eligible pair, and complete, nondegenerate scores for every eligible pair. The 15-negative probe floor uses confirmed negatives only, without borrowing positive U. A copy-deal with any unscored qualifying exit never counts. | Sol Q2; Opus Q2 |
 | Q3 | Gate 4's measured spread | The larger of the AO1C and RAO1C within-lineage copy spreads, then the larger of that and 0.233. | Both accept |
 | Q4 | Does an unresolved (a) or b1 stop the teacher? | Yes. | Both accept |
-| Q5 | Cap conversion to Linux | Per arm: Mac cap x (Mac games/s ÷ Linux games/s), measured at the intended worker counts when available. If the Mac is unavailable, the conservative 11-worker Mac references are pinned before freeze (11/7.0, 11/6.8 and 11/8.1 games/s), and I0 prices the Linux side. Inputs logged before launch. | Sol Q5 |
-| Q6 | b1 over its cap at the available workers | All of b1 on one admitted host at a worker count that fits the cap: wait for an allowed Mac slot, or take Q5's capped Linux route when the power rule applies. If neither fits, b1 is unresolved. No uncharged Linux share. | Sol Q6 |
+| Q5 | Cap conversion to Linux | As amended by r2 point 1 (section 7): per arm, Linux cap = Mac cap x (Mac games/s ÷ Linux games/s), each games/s = launch workers ÷ I0's mean end-to-end worker-s per game on that host. I0's Mac price replaces the pinned references (11/7.0, 11/7.2 and 11/8.1 games/s), which apply only when no Mac I0 price exists. Inputs logged before launch. | Sol Q5; r2 point 1-2 |
+| Q6 | b1 over its cap at the available workers | As amended by r2 point 1: all of an arm on one admitted host at a worker count that fits the cap. Wait for an allowed Mac slot, or run on Linux only when section 7's test passes. An arm not started within 72 h of the freeze log row is unresolved. No uncharged Linux share. | Sol Q6; r2 point 1 |
 | Q7 | Disk-cap margin | 1.25 x for b1 and b2, over checkpoint plus final-result bytes measured together. (a) keeps its fixed 0.5 GB. | Sol Q7; Opus accepts 1.25 |
 | Q8 | One identity failure | The whole run is unresolved. The frozen allocation is kept. | Both accept |
 | Q9 | Stage C recorder and scripted steps | Keep the recorder's internal checks and reconcile scripted steps. Interpret recorder rows only before the first scripted action, including an RR reroll without a trade. | Sol Q9 |
 | Q10 | I0 games and coverage | 24 games, extended in the frozen order to at most 60 per arm. If coverage is still missing, the affected arm fails I0. A b2-only failure applies to b2 only. | Sol Q10 |
-| Q11 | Stable host id | Verify and pin the Mac's `IOPlatformUUID` before freeze; Linux uses `/etc/machine-id`. | Sol Q11 |
+| Q11 | Stable host id | Pinned: Mac `IOPlatformUUID` 0C954A82-D967-5DA6-9D85-A6A71A8941BC; Linux `/etc/machine-id` ac75ff33f4294166a162f854b16a56d8 (coordinator, 26 Nov about 03:25 SGT). | Sol Q11; brief r2 |
 | Q12 | The Linux partial shard read | Already disclosed in campaign row 1398 (25 Nov 19:05 UTC, 26 Nov 03:05 SGT). Diagnostic evidence only. No new row. | Sol Q12; Opus Q12 |
 | Q13 | Does F1 compression wait for Step 1? | No dependency. The comparator reads `.jsonl` and `.jsonl.gz`, and the Mac archive keeps the originals until F2. | Both |
 
-**Before the freeze (needs Mac access, run thread):** read and pin the Mac's `IOPlatformUUID` (`ioreg`, no sudo);
-pin the Q5 Mac references or measure them at the intended worker counts; recheck the deal ledger; name the frozen head.
+### Decisions (plan council r2)
+
+| # | Point | Decision | Source |
+|---|---|---|---|
+| R1 | Host and Linux route | The Mac is the launch host for (a), (b1) and (b2). I0's Mac price at the launch worker count replaces the pinned references, logged before launch. Linux only when the converted cap covers the arm's full game count (and its disk cap); otherwise the arm waits, and an arm not started within 72 h of the freeze log row is unresolved. Games/s is defined from I0's end-to-end worker-s per game; the Linux rate cancels. Text: section 7. | Brief r2 point 1; Sol and Opus accept; Opus r2 section 2 |
+| R2 | b1's pinned reference | 11/7.2 games/s (was 11/6.8). It matters only without a Mac I0 price, when b1 cannot run on Linux at either value. | Brief r2 point 2; Sol r2; Opus r2 section 3 |
+| R3 | Chosen-pair mask rejection | A run-stopping assertion, as in section 3(a) step 4. A base refusal of the rebuilt buy also stops the run. I0(ii) runs the shadow with the assertion on. | Brief r2 point 3; Sol r2; Opus r2 section 4 |
+
+**At the freeze (coordinator):** name the frozen head; recheck the deal ledger (section 11).
+
+**Launch steps (run thread), not freeze items:** the mac-claim row with the Mac worker count from `machine.py`; I0 on
+the Mac, giving each arm's Mac price and bytes per game; the section 8 worker-count condition for each arm; I0 on
+Linux before any Linux run.

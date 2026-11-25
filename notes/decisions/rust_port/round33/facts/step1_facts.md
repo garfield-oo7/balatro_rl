@@ -432,3 +432,12 @@ recomputed). The freeze names the head it freezes at.
 
 Section 6's Mac `IOPlatformUUID` is still unverified. It is a pre-freeze action that needs Mac access (prereg v2,
 section 13).
+
+### C4. After plan council r2 (26 Nov 2026, coordinator)
+
+- RR78's 2.75 s per game in `rr_timing_probe.out` is time inside `fire_rr` (Sol r2); I0's end-to-end price decides
+  the launch (prereg v3 section 7).
+- The Mac `IOPlatformUUID` is verified: 0C954A82-D967-5DA6-9D85-A6A71A8941BC (read 26 Nov about 03:25 SGT with
+  `ioreg -rd1 -c IOPlatformExpertDevice`); Linux `/etc/machine-id` ac75ff33f4294166a162f854b16a56d8. "Still open"
+  above is closed.
+- C2's b1 upper end at W=11 is 2.73 Mac h (15,000 x 7.2 / 11 / 3,600 = 2.727), not 2.72.
