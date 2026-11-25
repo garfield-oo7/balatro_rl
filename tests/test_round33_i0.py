@@ -23,6 +23,11 @@ def i0_list(deals, parts) -> str:
     return "order\tagent\tdeal\tpart\n" + "".join(f"{i}\t{P1}\t{d}\t{p}\n" for i, (d, p) in enumerate(zip(deals, parts)))
 
 
+#: one shop exit before the cut (visit 2 follows blinds 1-2, both beaten): the shape first_scripted_row checks
+NR = {"rule": "", "action": "NextRound"}
+BEATEN2 = [{"blind_no": 1, "outcome": "beaten"}, {"blind_no": 2, "outcome": "beaten"}]
+
+
 def trace(n=10, salt=""):
     return [[s, s % 7, f"h{s}{salt}"] for s in range(n)]
 
@@ -30,7 +35,7 @@ def trace(n=10, salt=""):
 def game(seed=974001, *, rao=None, rr=None, events=None, calls=3):
     g = {"identity": {"model_sha256": "m", "engine": {"v": 1}, "s26c": {"deps": {"jackdaw": "0.2.3"}, "code": {}}},
          "thresholds": {"t": 1}, "row": {"seed": seed, "steps": 10, "r33_calls": calls, "r33_swaps": 0},
-         "events": events if events is not None else [{"rule": ""}], "blinds": [], "hands": [], "ao_log": [],
+         "events": events if events is not None else [{"rule": ""}], "blinds": BEATEN2, "hands": [], "ao_log": [],
          "seconds": 1.0}
     if rao is not None:
         g["rao_log"] = rao
@@ -40,7 +45,7 @@ def game(seed=974001, *, rao=None, rr=None, events=None, calls=3):
 
 
 def r_swap(step=5, eb=1):
-    return {"outcome": "swap", "step": step, "events_before": eb, "visit": 2, "blinds_done": 3, "sale_action": step % 7,
+    return {"outcome": "swap", "step": step, "events_before": eb, "visit": 2, "blinds_done": 2, "sale_action": step % 7,
             "sale_hash": f"h{step}", "sell_sid": 11, "buy_sid": 22}
 
 
@@ -113,7 +118,7 @@ def test_ii_fails_a_perturbed_trace_or_reset_hash_and_a_silent_shadow():
 
 # ------------------------------------------------------------------------------------------------ (iii)
 def test_iii_cuts_at_the_first_rule_step():
-    ev = [{"rule": ""}, {"rule": "RAO"}, {"rule": "RAO"}]
+    ev = [NR, {"rule": "RAO", "action": "SellJoker"}, {"rule": "RAO", "action": "BuyCard"}]
     g = game(rao=[{"outcome": "no_pass", "step": 3}, r_swap(5)], events=ev)
     after = trace()[:5] + [[s, 1, f"x{s}"] for s in range(5, 9)]      # differs from the rule step on: allowed
     assert I.rule_cut(g, trace(), "R") == 5
@@ -129,9 +134,9 @@ def test_iii_cuts_at_the_first_rule_step():
 
 
 def test_iii_rr_reroll_and_whole_trace_without_a_rule_step():
-    ev = [{"rule": ""}, {"rule": "RR"}]
+    ev = [NR, {"rule": "RR", "action": "Reroll"}]
     rr = [{"kind": "eval", "outcome": "no_pass", "step": 4, "events_before": 1},
-          {"kind": "reroll", "outcome": "", "step": 4, "events_before": 1, "visit": 2, "blinds_done": 3, "action": 4,
+          {"kind": "reroll", "outcome": "", "step": 4, "events_before": 1, "visit": 2, "blinds_done": 2, "action": 4,
            "hash_after": "h4"}]
     g = game(rr=rr, events=ev)
     assert I.rule_cut(g, trace(), "RR") == 4
@@ -149,7 +154,7 @@ def trade(step=5, sid=(11, 22)):
 
 
 def test_iv_counts_trades_and_fails_a_miss_or_a_gap():
-    g = game(rao=[r_swap(5)], events=[{"rule": ""}, {"rule": "RAO"}])
+    g = game(rao=[r_swap(5)], events=[NR, {"rule": "RAO", "action": "SellJoker"}])
     ok = lambda a, s, b: True                                            # noqa: E731
     r = I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: g}, {K: g}, ok)
     assert r["pass"] and r["trades"] == 1
@@ -167,7 +172,7 @@ def test_iv_counts_trades_and_fails_a_miss_or_a_gap():
 
 
 def test_iv_capture_check_ignores_timing_only():
-    g = game(rao=[{**r_swap(5), "seconds": 0.5}], events=[{"rule": ""}, {"rule": "RAO"}])
+    g = game(rao=[{**r_swap(5), "seconds": 0.5}], events=[NR, {"rule": "RAO", "action": "SellJoker"}])
     g["row"]["rao_seconds"] = 1.0
     again = copy.deepcopy(g)
     again["row"]["rao_seconds"], again["rao_log"][0]["seconds"] = 2.0, 0.7     # a second play's timing
@@ -198,7 +203,7 @@ def test_engine_and_deps_must_agree():
 
 def test_info_unscripted_compares_only_games_without_a_rule_step():
     plain = game(rao=[{"outcome": "no_pass", "step": 3}])
-    traded = game(974002, rao=[r_swap(5)], events=[{"rule": ""}, {"rule": "RAO"}])
+    traded = game(974002, rao=[r_swap(5)], events=[NR, {"rule": "RAO", "action": "SellJoker"}])
     k2 = (P1, 974002)
     r = I.info_unscripted("RAO1C", [K, k2], {K: plain, k2: traded}, {K: copy.deepcopy(plain)})
     assert r["pass"] and r["games"] == 1 and r["gating"] is False
