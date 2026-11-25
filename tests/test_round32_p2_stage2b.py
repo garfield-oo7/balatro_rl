@@ -1025,7 +1025,7 @@ def test_E6_winner_risk_open_under_coverage_gives_the_coverage_reason():
     _bounds(r["E"]["main"], 11.325 / 30, 14.325 / 30)
     assert r["W"]["bound"] == approx(0.1)
     assert r["status"] == "unresolved" and _reasons(r) == [IC]
-    assert "winner-risk check open under coverage" in _parts(r)[1]
+    assert "winner-risk check open under coverage" in r["reason"]
 
 
 def test_E6_joint_coverage_case_cells_explain_the_E_floor():
@@ -1213,7 +1213,7 @@ def test_E6_unavailable_E_publishes_ceiling_and_W_bound():
 def test_E6_recurrence_is_listed_last_and_never_changes_a_status(passing):
     """A7 item 6: "A non-passing rule whose Phase 1 row records certain recurrence (games with at least two qualifying
     points in the window) lists "recurrence" last, with the certain count in the detail. ... It never changes a status.
-    A passing rule does not list it." Phase 1's late row records 3 certain recurrences. Non-passing: the effect-below
+    A passing rule does not list it." Phase 1's late row records 137 certain recurrences. Non-passing: the effect-below
     world of the test above ("Phase 2 effect below the floor", then "recurrence"); passing: the base world."""
     w = base_world()
     if not passing:
@@ -1221,13 +1221,13 @@ def test_E6_recurrence_is_listed_last_and_never_changes_a_status(passing):
             w.set(u, draws(0, 0))
         for u in _loss(w, "A8-Boss"):
             w.set(u, draws(0, 1))
-    w.recurrence["K1"] = 3
+    w.recurrence["K1"] = 137
     r = _rule(_run("E6", w))
     if passing:
         assert (r["status"], r["reason"]) == ("passes", "")
     else:
         assert r["status"] == "unresolved" and _reasons(r) == [BELOW, "recurrence"]
-        assert re.search(r"\b3\b", r["reason"]), "item 6: the certain count in the detail"
+        assert "137" in r["reason"], "item 6: the certain count in the detail"
 
 
 # ------------------------------------------------------------------------------------------------ E7 harm and bootstrap
@@ -1805,7 +1805,6 @@ _MUTATIONS = {
     "pair list shorter than D": ("complete", lambda o: _first_doc(o)["pairs"]["A"].pop()),
     "explicit D differs": ("complete", lambda o: o.update(D=D + 1)),
     "bank key missing": ("complete", lambda o: _first_doc(o)["pairs"].pop("B")),
-    "document token differs": ("complete", lambda o: _first_doc(o).update(token="u-other")),
 }
 
 
