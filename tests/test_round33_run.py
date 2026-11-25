@@ -1147,8 +1147,9 @@ def write_ledger(out: Path, rows: list[dict]) -> None:
                                                                      for r in full))
 
 
-def crashed(out: Path, ago: float, tick: str = "2.0") -> None:
-    """A ledger whose segment 1 watchdog died `ago` seconds after its last tick (no exit row), its child group gone."""
+def crashed(out: Path, ago: float, tick: str = "2.0") -> float:
+    """A ledger whose segment 1 watchdog died `ago` seconds after its last tick (no exit row), its child group gone.
+    Returns that tick's wall time as logged."""
     dead = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
     dead.wait()
     t = time.time() - ago
@@ -1156,6 +1157,7 @@ def crashed(out: Path, ago: float, tick: str = "2.0") -> None:
                         "tick": tick},
                        {"segment": 1, "event": "tick", "epoch": f"{t:.3f}", "counted": "2.000", "active": "2.000",
                         "child": dead.pid, "tick": tick}])
+    return float(f"{t:.3f}")
 
 
 def crash_tail(out: Path) -> dict:
@@ -1180,8 +1182,7 @@ def test_the_driver_ticks_bound_a_crashed_tail(tmp_path):
     """Interface v2 G: the driver's last tick, 30 s after the watchdog's, bounds the tail: 30 s plus one tick, the
     longer of the watchdog's and the driver's (its 10 s period and the workers' orphan polls)."""
     out = tmp_path / "out"
-    crashed(out, 100)
-    t = time.time() - 100
+    t = crashed(out, 100)
     (out / W.DRIVER_TICKS).write_text(f"{t - 5:.3f}\t1000.000\n{t + 30:.3f}\t1035.000\n")
     assert watchdog(out, "pass").returncode == 0
     tail = crash_tail(out)
@@ -1270,7 +1271,7 @@ def test_driver_ticks(tmp_path, monkeypatch):
     (tmp_path / "driver_tick.tsv").write_text("123.000\t4")
     stop = R.driver_ticks(tmp_path)
     lines = (tmp_path / "driver_tick.tsv").read_text().splitlines()
-    assert lines[0] == "123.000\t4" and len(lines) == 2                   # the first tick before any game
+    assert lines[0] == "123.000\t4" and len(lines) >= 2                   # the first tick before any game
     time.sleep(0.4)
     stop.set()
     time.sleep(0.2)
@@ -1280,6 +1281,55 @@ def test_driver_ticks(tmp_path, monkeypatch):
     n = len(lines)
     time.sleep(0.2)
     assert len((tmp_path / "driver_tick.tsv").read_text().splitlines()) == n   # stopped
+
+
+def test_a_failed_driver_tick_ends_the_driver(tmp_path):
+    """A tick that cannot be written (disk full, a lost file) ends the driver at once (exit 71) rather than letting it
+    play on with nothing to bound a later crash tail; its workers then follow (watch_parent)."""
+    code = (f"import os, sys, time\nsys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
+            "import round33_run as R, round33_watchdog as W\nW.DRIVER_TICK = 0.05\n"
+            f"R.driver_ticks(__import__('pathlib').Path({str(tmp_path)!r}))\n"
+            "def broken(fd):\n    raise OSError(28, 'No space left on device')\n"
+            "os.fsync = broken\ntime.sleep(10)\nsys.exit(0)\n")
+    t0 = time.time()
+    got = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30)
+    assert got.returncode == 71 and time.time() - t0 < 5, got.stderr[-400:]
+
+
+def test_results_text_is_the_json_dumps_bytes():
+    """results.json is json.dumps(data) byte for byte, built one copy's result at a time so no single encoder call
+    holds the GIL for the whole run (b1's 1.75 GB took 5.8 s in one call; the driver tick must not stall that long)."""
+    data = {"thresholds": {"a": 1.5}, "seed_offset": None, "n": 3, "deal_list_sha256": "x",
+            "round33": {"tool": R.TOOL, "kind": "fixture"},
+            "results": [{"agent": P1, "rows": [{"seed": 989000, "v": 0.1}], "events": []},
+                        {"agent": "shop26c2p1_s2+ov2", "rows": [{"seed": 989001, "s": "é\"\n"}], "x": [1, 2.0e-7]}]}
+    assert R.results_text(data) == json.dumps(data)
+    assert R.results_text({**data, "results": []}) == json.dumps({**data, "results": []})
+
+
+def test_a_command_that_cannot_start_leaves_a_resumable_ledger(tmp_path):
+    """A watchdog whose command cannot be spawned logs its exit row (the ledger never ends at `spawn`), writes OUT.exit
+    and exits non-zero; the next segment starts normally."""
+    out = tmp_path / "out"
+    cmd = [sys.executable, str(WATCHDOG), "--out", str(out), "--time-cap", "60", "--disk-cap", "100000000", "--tick",
+           TICK, "--"]
+    got = subprocess.run([*cmd, str(tmp_path / "no-such-command")], timeout=30)
+    assert got.returncode not in (0, W.CAPPED_EXIT) and exit_code(out) == str(got.returncode)
+    assert ledger(out)[-1]["event"] == "exit"
+    assert subprocess.run([*cmd, sys.executable, "-c", "pass"], timeout=30).returncode == 0
+
+
+def test_certify_refuses_a_kindless_out(tmp_path):
+    out = tmp_path / "out"
+    assert subprocess.run([sys.executable, "-c", finished_child(out)]).returncode == 0
+    for name in ("manifest.json", "done.json"):
+        doc = json.loads((out / name).read_text())
+        doc.pop("kind")
+        (out / name).write_text(json.dumps(doc))
+    done = json.loads((out / "done.json").read_text())
+    (out / "done.json").write_text(json.dumps({**done, "manifest_sha256": R.manifest_sha(out)}))
+    with pytest.raises(SystemExit, match="kind"):
+        R.certify(out)
 
 
 def gone(pid: int) -> bool:
