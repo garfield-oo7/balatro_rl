@@ -860,19 +860,32 @@ def _source_code(src: bytes, path: str):
 
 
 def _stale_loaded_code() -> list[str]:
-    """Every loaded `scripts/` module (the `implementation_files` this process holds) whose code may not be its source's
-    (code review r2 G5): loaded by a loader other than the source loader, or with a bytecode file the source loader
-    would accept (any cache prefix, any invalidation mode) whose code is not the compile of the source bytes. A script
-    run as `__main__` and a module the CLI's source-only loader compiled run their source."""
+    """Every `scripts/` module whose code may not be its source's (code review r2 G5). A loaded module: loaded by a
+    loader other than the source loader, or with a bytecode file the source loader would accept (any cache prefix, any
+    invalidation mode) whose code is not the compile of its source bytes; a script run as `__main__` and a module the
+    CLI's source-only loader compiled run their source. An implementation file not loaded yet (an import inside a
+    function): a bytecode file at its cache path that the source loader would accept with other code, since a later
+    import could load it. The check reads the bytecode on disk: it cannot see a file removed after its import."""
     from importlib.machinery import SourceFileLoader
     from importlib.util import cache_from_source
-    scripts, bad = (SOURCE / "scripts").resolve(), []
+    scripts, bad, seen = (SOURCE / "scripts").resolve(), [], set()
+
+    def stale(p: Path, cached) -> list[str]:
+        src = p.read_bytes()
+        out = []
+        for c in dict.fromkeys(x for x in (*cached, cache_from_source(str(p))) if x):
+            code = _pyc_code(Path(c), p, src)
+            if code is not None and code != _source_code(src, str(p)):
+                out.append(str(c))
+        return out
+
     for name, m in list(sys.modules.items()):
         f = getattr(m, "__file__", None)
         if not f or Path(f).resolve().parent != scripts:
             continue
         p, spec = Path(f).resolve(), getattr(m, "__spec__", None)
         loader = getattr(spec, "loader", None)
+        seen.add(p)
         if p.suffix != ".py":
             bad.append(f"{name} (loaded from {p.name})")
         elif spec is None:
@@ -883,11 +896,11 @@ def _stale_loaded_code() -> list[str]:
         elif type(loader) is not SourceFileLoader:
             bad.append(f"{name} (loader {type(loader).__name__})")
         else:
-            src = p.read_bytes()
-            for c in dict.fromkeys(x for x in (spec.cached, cache_from_source(str(p))) if x):
-                code = _pyc_code(Path(c), p, src)
-                if code is not None and code != _source_code(src, str(p)):
-                    bad.append(f"{name} (bytecode {c})")
+            bad += [f"{name} (bytecode {c})" for c in stale(p, (spec.cached,))]
+    for rel in implementation_files():
+        p = (SOURCE / rel).resolve()
+        if p not in seen and p.is_file():
+            bad += [f"{rel} (not loaded yet; bytecode {c})" for c in stale(p, ())]
     return bad
 
 
@@ -1024,10 +1037,10 @@ def _claim(frozen: tuple[str, str], snapshot: str, verdict: Path, capture: Path,
     if not (claim / "attempt-1").exists():
         if first.exists():
             raise GateRefused(f"{first.name} exists without this freeze's claim: a gate started there")
+        _write_new(first, inputs)                     # a verdict folder that cannot take the marker spends nothing
         (by_out / key).mkdir(exist_ok=True)
         (claim / "attempt-1").mkdir()
         (claim / "attempt-1" / paths).mkdir()
-        _write_new(first, inputs)
         return claim
     # attempt 1 ended (this run holds its lock) without publishing
     if not _freeze_row(campaign_log, "gate_retry").count(frozen):
@@ -1038,8 +1051,8 @@ def _claim(frozen: tuple[str, str], snapshot: str, verdict: Path, capture: Path,
                           f"({first.name})")
     if (claim / "attempt-2").exists() or retry.exists():
         raise GateRefused("this freeze's one retry is used")
-    (claim / "attempt-2").mkdir()
     _write_new(retry, inputs)
+    (claim / "attempt-2").mkdir()
     return claim
 
 
