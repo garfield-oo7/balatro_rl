@@ -24,14 +24,21 @@ the pinned jackdaw 0.2.3 source; its two commits past the tag change only `AGENT
 | A key outside `round32_capture.PUBLIC_SHAPES` at any level of `public`, a missing allowlisted path, a missing nested key, or a held per-round target whose public value is absent (A3 item 4) | `Malformed` (a `ValueError`) naming the key |
 | A descriptor key outside A4 item 9's allowlist at any level, or a missing required key (every key except the optional `cells`) | `Malformed` naming the key |
 | A descriptor sort id (first action, candidate, RR78 sell or buy) that matches no public card, or a captured sort id held by two cards | `Malformed` |
+| A first action whose entity is missing, spurious or outside the areas its type acts on (`round32_capture.describe`'s convention: SellCard the board or the consumables, BuyCard and BuyAndUse the shelf's jokers, UseConsumable the consumables, RedeemVoucher the vouchers, OpenBooster the boosters, PickPackCard the pack, the swaps their area), a target that is not a hand card, a target on a type that takes none, or SortHand (its mode is not in the descriptor) | `Malformed` |
+| RR78 visit facts outside their domain (`round32_rr_bare.decision_failure`): a reroll count that is not an int in 0-5, a next decision other than `reroll`, `trade` or `stop:<reason>` for a non-swap `RR_STOPS` reason (a swap is the trade branch), a trade without two int legs, a reroll or stop with a leg; a kind (b) point without RR78 facts; a count other than 0 at kind (a) or 0 at kind (b); RR78 facts at kind (c); a sale leg not on the board or a buy leg not on the shelf (`areas/jokers`, `areas/shop_jokers`) | `Malformed` |
 | Descriptor shape `pack_shop` or `pack_tag`, or a public `pack` that is not null (a pack opened from a shop or by a tag) | `Unsupported` (A3 item 5) |
 | A voucher in `sets/used_vouchers` (no Phase 1 record owns one; the map models no voucher effect) | `Unsupported` |
 | Fortune Teller or Satellite on the board | `Unscorable("private history")` (A3 item 2 as amended by A5) |
 | A first action or candidate of type `UseConsumable`, `BuyAndUse` or `PickPackCard` whose entity is The Fool | `Unscorable("private history")` |
-| The engine refuses to import the rebuilt snapshot, the rebuilt state does not split back to the rebound public part, or the first action's type is not legal at import | `Unscorable("reconstruction gap")` (A3 item 6) |
+| The engine refuses to import the rebuilt snapshot, the rebuilt state does not split back to the rebound public part, or the first action is not exactly one legal engine action of the rebuilt state: the action its type, entity and targets build must be in `legal_actions()`, or, for a targeted selection the table lists once with default targets, pass the engine's `Game.check` | `Unscorable("reconstruction gap")` (A3 item 6) |
 
 The checker maps `Malformed` to "reconstruction gap" (A3 item 1: a missing input), `Unsupported` to "unsupported",
 `Unscorable` to its own reason, and any other exception to "reconstruction gap" (a missing checker result).
+
+The Fool check runs before the action check. The candidate's references must resolve, and its legality is the arm's
+(stage 2). That an in-scope kind (a) exit proposal carries its recorded RR78 facts is checked where the firing key is
+joined: in the replay checker (`round32_replay_gate.bound_decision`) and, at stage 2, in the dispatcher. The frozen P5
+test passes kind (a) exits without RR78 facts through the checker.
 
 **Refusals in the horizon** (stage 1 builds the RR78 adapter's part; stage 2 builds the arms' part):
 - An R trial whose post-trade board holds Fortune Teller returns the adapter refusal "private history"
@@ -82,8 +89,10 @@ string.
 
 - **A held target** keeps its public value (`current_round/<target>` is public while its joker is held).
 - **An absent target** is drawn once per draw before either arm acts, from one stream seeded `<draw>:targets`, in this
-  order: Idol, Mail-In Rebate, Ancient Joker, Castle. Each absent target takes the stream's next draw. A held target
-  takes no draw.
+  order: Idol, Mail-In Rebate, Ancient Joker, Castle. An absent Ancient Joker target always takes the stream's next
+  draw. An absent Idol, Mail-In Rebate or Castle target takes the next draw only when the pool below is non-empty; with
+  an empty pool it takes its fixed fallback and no draw, so the next absent target takes that draw instead. A held
+  target takes no draw.
 - **The pool** for Idol, Mail-In Rebate and Castle is the reconstructed non-Stone playing cards (center not `m_stone`)
   of deck, hand and discard, in canonical sort-id order. The draw picks one card: index = draw mod pool size. Draws are
   independent, with replacement.
@@ -111,6 +120,8 @@ Status:
 - **exact**: in the checker's exact list (section 6).
 - **approx.**: a declared approximation (section 7).
 - **inert**: a default the engine resets or overwrites before any read in a shop continuation, or one no rule reads.
+- **fixed**: a value the shop shape or the Red Deck, White Stake run fixes. **fixed (domain)**: a default the engine
+  reads, exact because no jackdaw 0.2.3 state the map receives can hold another value (the row gives the reason).
 
 Throughout, "added" means held jokers and consumables with `added_to_deck` true.
 
@@ -127,7 +138,7 @@ Throughout, "added" means held jokers and consumables with `added_to_deck` true.
 | `schema` | default (`jackdaw.snapshot/1`) | fixed |
 | `consumeable_usage` | default `{by_key: {}, totals: {}}` (A3 item 2) | approx. |
 | `modifiers` | default `{}` (no challenge) | fixed |
-| `round_bonus/discards`, `round_bonus/next_hands` | default 0 | inert |
+| `round_bonus/discards`, `round_bonus/next_hands` | fixed default 0. The engine reads both at the start of the next blind (`jd:flow.rs:89-92`) and at cash-out (`jd:shop.rs:46-48`) before it clears them (`jd:flow.rs:101-102`), so they are not inert. They are exact on this map's domain, the states jackdaw 0.2.3 play produces: nothing in the engine writes them except the fresh-run default (`jd:run.rs:151`) and those clears, so every such state holds 0. A snapshot imported with another value (`jd:snapshot.rs:1119-1122`) is outside the domain | fixed (domain) |
 | `starting_params/*` | default (Red Deck: discards 4, hands 4, hand size 8, joker slots 5, consumable slots 2, dollars 4, reroll cost 5, ante scaling 1) | fixed |
 
 ### 5.2 Run and RNG
