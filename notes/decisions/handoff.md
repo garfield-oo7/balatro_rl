@@ -36,6 +36,10 @@
   in the Phase 2 thread before its first long unit.
 - **Open owner decisions:** none.
 
+## Standing owner direction (25 Nov 2026, Round 32 Phase 2 thread)
+- Keep shop26 Stage C and Round 32 separate until each closes; merge them at Round 33's lever council, which reads both results.
+- Give the agentic (learned) shop a better try: it has had very few tries. The Round 33 council brief carries this, so learned-shop levers get real weight beside scripted rules.
+
 # (earlier header) Handoff (updated 24 Nov 2026 about 23:00 SGT by the Round 32 thread; Phase 1 production running on the Mac)
 
 ## Current: Round 32 (shop-records facts pass): Phase 1 capture running
