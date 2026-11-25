@@ -591,12 +591,15 @@ The three failures:
   path-form failure, recorded in the build counts, r1 and r2. This change touches none of its files.
 - The two A8-era guards above, which A9 supersedes.
 
-G6 passed, because no commit landed during the run.
+G6 passed, and the head did not move during the run.
 
 **Firewall.** These were not run:
 - `tests/test_round32.py` and `tests/test_round32_real.py`;
 - the nine stage 1 tests the r2 report lists, which reach `runs/round32_phase1/saved_smokes` through `_fixtures`,
-  `_need_fixtures` or `_fixture`.
+  `_need_fixtures` or `_fixture`. A rescan scoped on every `def` finds that only those three helpers read
+  `SMOKE_FIXTURES`. Their only test callers are P7 fire, P7 resumes, P7 at the cap, P10 and
+  `test_a5_scoring_path_cannot_enter_check2_mode`, and all five were deselected. The other `runs/round32_phase1`
+  matches in `tests/` are forbidden-path traps (`FORBIDDEN`, `DENIED_ROOTS`), not readers.
 
 **Data read.** Synthetic data only. Nothing under `runs/round32_phase1/` or `runs/round32_phase2/` was opened.
 
