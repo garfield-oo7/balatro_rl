@@ -1,1 +1,0 @@
-{"error": "D log lacks ['cap_seconds', 'receipt', 'receipt_sha256', 'allocation', 'allocation_sha256', 'timing_units_sha256', 'units_sha256', 'order', 'zero_strata', 'ledger', 'implementation']: not bound to its inputs", "finished": [], "missing": ["K2-e561aac61eb8efc0"], "mode": "run", "refused": {}, "status": "refused"}
