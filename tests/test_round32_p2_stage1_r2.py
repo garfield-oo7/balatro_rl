@@ -71,6 +71,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
@@ -837,6 +838,12 @@ def _input_mutations() -> list:
             ("a coverage receipt re-bound", coverage)]
 
 
+def _fresh_registry(gate, base: Path):
+    """Claim-registry setup only (gate r3 route ruling Q1): one scenario's own fresh registry, shared by its runs."""
+    root = Path(base) / f"claims-{uuid.uuid4().hex}" / "round32-gate-claims"
+    return patch.object(gate, "_claims_root", lambda: root)
+
+
 def _base_out(out: Path) -> None:
     R1._accept(out, 2, 900110, {"records": R1._gz(T._synthetic_game(2, 900110, [T.GOOD]))})
     R1._accept(out, 2, 900112, {"records": R1._gz(T._synthetic_game(2, 900112, [T.GOOD, NONQ]))})
@@ -859,6 +866,8 @@ def test_G6b_retry_binds_the_verified_input_snapshot(tmp_path):
     for i, (name, fn, want) in enumerate(cases):
         sc = _layout(tmp_path, f"c{i}")
         _base_out(sc.outdir)
+        registry = _fresh_registry(gate, tmp_path)
+        registry.start()
         with patch.object(gate, "compute", side_effect=_crash):
             first = R1._run(gate, sc, sc.out / "verdict.json")
         assert first.startswith("raised RuntimeError"), f"G6b test construction: attempt 1 gave {first}"
@@ -872,6 +881,7 @@ def test_G6b_retry_binds_the_verified_input_snapshot(tmp_path):
         R1._retry_row(sc.log)
         with patch.object(gate, "compute", side_effect=R1._stub) as c:
             res = R1._run(gate, sc, sc.out / "verdict.json")
+        registry.stop()
         total += 1
         if res != want or c.called != (want == "ran"):
             bad.append(f"{name}: the retry {res}, want {want}")
@@ -959,6 +969,8 @@ def test_G6c_an_invalid_out_never_spends_the_claim(tmp_path):
     for i, (name, brk) in enumerate(_invalid_outs()):
         sc = _layout(tmp_path, f"b{i}")
         _base_out(sc.outdir)
+        registry = _fresh_registry(gate, tmp_path)
+        registry.start()
         restore = brk(sc.outdir)
         import round32_check as C
         with pytest.raises(ValueError):
@@ -974,12 +986,15 @@ def test_G6c_an_invalid_out_never_spends_the_claim(tmp_path):
         assert C.accepted_games(sc.outdir, "census"), f"G6c test construction: {name} was not restored"
         with patch.object(gate, "compute", side_effect=R1._stub) as c:
             res = R1._run(gate, sc, v)
+        registry.stop()
         if res != "ran" or not v.exists():
             bad.append(f"{name}: after the OUT was restored, attempt 1 gave {res}")
     sc = _layout(tmp_path, "other_capture")
     _base_out(sc.outdir)
     (sc.outdir / "capture2").mkdir()
     wrong = SimpleNamespace(**{**vars(sc), "capture": sc.outdir / "capture2"})
+    registry = _fresh_registry(gate, tmp_path)
+    registry.start()
     with patch.object(gate, "compute", side_effect=R1._stub) as c:
         res = R1._run(gate, wrong, sc.out / "verdict.json")
     total += 2
@@ -987,12 +1002,13 @@ def test_G6c_an_invalid_out_never_spends_the_claim(tmp_path):
         bad.append(f"a capture folder its rows do not bind: {res}, compute {c.called}")
     with patch.object(gate, "compute", side_effect=R1._stub) as c:
         res = R1._run(gate, sc, sc.out / "verdict.json")
+    registry.stop()
     if res != "ran":
         bad.append(f"after a refused wrong capture folder, attempt 1 at the right one: {res}")
     sc = _layout(tmp_path, "absent")
     _base_out(sc.outdir)
     R1._accept(sc.outdir, 2, 900113, {"records": None})
-    with patch.object(gate, "compute", side_effect=R1._stub) as c:
+    with _fresh_registry(gate, tmp_path), patch.object(gate, "compute", side_effect=R1._stub) as c:
         res = R1._run(gate, sc, sc.out / "verdict.json")
     total += 1
     if res != "ran" or not c.called:
