@@ -1,6 +1,6 @@
-# Round 32 amendment A7 v2 DRAFT (25 Nov 2026): stage 2b readings (estimator, statuses, rule table)
+# Round 32 amendment A7 v3 DRAFT (25 Nov 2026): stage 2b readings (estimator, statuses, rule table)
 
-**Status.** DRAFT v2 for council round 2. Round 1 had Sol DISAGREE on items 1-5, 7, 9, 11, 12, 14 and 15
+**Status.** DRAFT v3 for council round 3, the last (after it, the more conservative text is adopted). Round 2: Opus DISAGREE on item 2 only (`advisor/round32_A7_opus_r2.md`); Sol DISAGREE on items 1, 2, 5, 9, 10, 11, 14, 16, 17 (`advisor/round32_A7_sol_r2.md`). v3 takes Sol r2's replacement text for those items, joins Opus r2's item 2 bullet and its gaps A-C, and adds item 18 from Sol r2's further choices. Earlier history: v2 was the draft for council round 2. Round 1 had Sol DISAGREE on items 1-5, 7, 9, 11, 12, 14 and 15
 (`advisor/round32_A7_sol_r1.md`) and Opus DISAGREE on items 1-3, 5-7, 9, 11-14 (`advisor/round32_A7_opus_r1.md`).
 v2 takes each seat's replacement text. Where the two differ, it takes the more conservative one, or joins them where
 they are compatible. The source is named under each item.
@@ -15,44 +15,32 @@ text governs.
 ## Items
 
 ### 1. Status reasons
-*Source: Sol r1 (status first; failed reason; reason order never decides status) joined with Opus r1 (bounds, the
-winner-risk split, the string format).*
+*Source: Sol r2 (the full reason list kept when unvalidated horizon is primary; coverage order from item 2). Opus r2 AGREE on v2's substance.*
 
-> Determine the status before assigning reasons. Reason order never decides status. A passing row has an empty reason.
-> A failed row says "all-later E_max below the floor". A row outside the scoring roster carries its Phase 1 status and
-> reason.
+> Determine status before assigning reasons. A passing row has an empty reason. A failed roster row says "all-later E_max below the floor". A row outside the scoring roster keeps its Phase 1 status and reason.
 >
-> For an unresolved roster row:
-> - Read reasons from the bounds (item 3).
-> - If E_max on validated cells is below the floor (6.4), "unvalidated horizon" is the primary reason, whatever else
->   applies. When coverage made a cell unvalidated, the detail names the cell.
-> - Otherwise list every applicable reason in this order, with no duplicates: reconstruction gap, incomplete coverage
->   (item 2), direction mismatch (item 4), "Phase 2 effect below the floor" or the cash reason of item 5, winner risk,
->   recurrence (item 6). The first listed reason is the primary reason.
-> - "Phase 2 effect below the floor" applies when the usable E's upper bound is below the floor.
-> - "Winner risk" applies when W is above 0, E's upper bound is at least the floor, and E's upper bound minus the frozen
->   W bound is below the floor. When E's upper bound minus W is at least the floor but E's lower bound minus W is below
->   it, the open check is a coverage reason, with the detail "winner-risk check open under coverage".
-> - The reason string is the primary reason. If anything else applies, it is followed by " (", the other reasons and
->   the details separated by "; ", and ")". Example: "incomplete coverage (winner risk; unknown mass 0.41)".
+> For an unresolved roster row, list each applicable reason once. Put "unvalidated horizon" first when E_max on validated cells is below the floor. If coverage could change a cell's validation, name the cell in the detail. Then list the applicable coverage reasons in item 2's order, direction mismatch, the below-floor effect reason in item 5, winner risk, and recurrence. If unvalidated horizon is absent, use the first applicable reason as primary.
+>
+> The below-floor effect reason applies when usable E's upper bound is below the floor. "Winner risk" applies when E is usable, W is positive, E's upper bound reaches the floor, and E's upper bound minus the frozen W bound is below the floor. When E's upper bound minus W reaches the floor but its lower bound minus W does not, give the applicable coverage reason with detail "winner-risk check open under coverage".
+>
+> Start with the primary reason. If there are other reasons or details, put them in one pair of parentheses, separated by the literal separator `"; "`.
 
 ### 2. Which unknown mass gives each coverage reason
-*Source: Sol r1 (combined mass for the gate; per-cause weights) joined with Opus r1 (naming and primary by mass).*
+*Source: Sol r2 (both banks for direction; validation in the diagnostic), with Opus r2's coverage-case definition for validation.*
 
-> Use all unknown mass together when deciding whether coverage can change a gate. Test it on E, E - W, the direction
-> and validation, with every unknown draw at -1 and at +1 (plan 7).
+> Use all unknown mass together to test whether coverage can change a gate. For E and E minus the frozen W bound, use bank A loss changes at their prescribed endpoints. For direction, use the sign sets of both banks. For validation, use bank A's support and AUC bounds in item 7. Keep the item 17 winner coverage readout separate from these gates.
 >
-> If coverage can change a gate, name each kind present with nonzero mass in the bounds of the first open gate. The
-> gates are taken in this order: E's floor and E - W (bank A loss mass), then the direction (bank B loss mass), then
-> winner risk (winner mass in W).
-> - "Reconstruction gap" covers units refused with exactly that normalized reason (dispatcher `prepare` and the
->   checker, A6 item 12).
-> - "Incomplete coverage" covers every other unknown mass: unsupported, private history, control refusal, outside
->   horizon, unfinished and unallocated.
+> For the reason, take the first open check in this order: the E floor, E minus the frozen W bound, direction, then validation. For direction, include unknown loss mass from each bank with an open sign. For validation, identify the affected cell and the support or AUC check, and include its unknown clear and loss mass. Use the prescribed unit weights for the check. When a check is open only because the causes act together, report both.
 >
-> When both kinds are present, the kind with the larger mass in census-weight units is primary, and a tie goes to
-> "reconstruction gap". The detail gives each kind's mass. Per-cause weights stay visible even where no cause can
-> change a gate.
+> "Reconstruction gap" covers units refused with exactly that normalized reason. "Incomplete coverage" covers every other unknown cause, including unsupported, private history, control refusal, control lacks RR78, outside horizon, unfinished, and unallocated. When both kinds appear in the first open check, list the larger mass in census-weight units first. A tie goes to "reconstruction gap". Give both masses in the detail. Keep weights per cause visible for all checks, including checks whose result is fixed.
+>
+> - Validation is also a route by which coverage changes a gate. A cell is a coverage case when it is unvalidated for
+>   the rule (6.4) and some completion of the unknown units in its AUC inputs (missing, refused, unsupported or
+>   unallocated clear and loss units in the contributing frames) would validate it. A cell unvalidated with no unknown
+>   unit in its AUC inputs, such as a rule frame with no clear unit, is not a coverage case. When adding a coverage
+>   case cell's E contribution at its upper bound would bring E's upper bound to the floor, the unknown mass in that
+>   cell's AUC inputs joins the bank A loss mass for naming, by the same kinds and the same tie rule. The detail names
+>   the cell. This is for naming only: item 3's gate results and item 12's answers do not change.
 
 ### 3. Point estimates and gate bounds
 *Source: Sol r1 (the scored-only point and the full-range gate test). Opus r1's "same side of the threshold" is the
@@ -90,32 +78,15 @@ same test.*
 > bound and item 12's outside-reach answer.
 
 ### 5. K12 and the cash vouchers of K11
-*Source: Opus r1 (the `vouchers` input and the separate K11 section), with Sol r1's unknown-key clause.*
+*Source: Sol r2 (denominators, unknown share, engine ids), which keeps the Opus r1 input design.*
 
-> **K12.** When E's upper bound is below the floor, the reason is "P32 cannot value cash after the qualifying visit" in
-> place of "Phase 2 effect below the floor".
+> When usable E's upper bound is below the floor, use "P32 cannot value cash after the qualifying visit" for K12. Use "Phase 2 effect below the floor" for K11 and all other rules. Keep one E, one status, and one reason for K11.
 >
-> **K11 keeps one E, one status and one reason.** When its E's upper bound is below the floor, the reason is "Phase 2
-> effect below the floor". The detail adds "P32 cannot value cash after the qualifying visit (Seed Money, Reroll
-> Surplus, Clearance Sale, Overstock: x% of K11's loss mass)" whenever those four keys hold any of its allocated loss
-> mass.
+> For K11, add the cash caveat to that reason's detail when Seed Money, Reroll Surplus, Clearance Sale, or Overstock holds any allocated loss mass. Show their combined share of all K11's in-horizon Phase 1 loss mass. Weight their allocated loss units by item 15's fixed-stratum normalization, including those with unscored draws. Show the unknown share separately. Include zero-allocation strata in the unknown share.
 >
-> **K11 per voucher key.** K11 is also reported per voucher key, in a separate section of the markdown and the
-> estimate, not in `rows`. This section decides nothing. It shows:
-> - the allocated and scored loss units;
-> - their design-weighted mass;
-> - the scored-only E contribution;
-> - the cash difference;
-> - the mechanism P32 estimates, and the mechanisms it leaves unmeasured (6.3).
+> Report K11 by voucher key in a separate section of the markdown and the estimate. Keep the existing rule-window rows. For each key, show allocated and scored loss-unit counts and mass. A unit with a scored draw counts as a scored unit. Count only its scored draw weights in scored mass. Report each key's contribution to scored-only E using the same cell and stratum weights and scored denominators as the K11 point. Include the unknown key so the contributions sum to the K11 point when that point is available. Report cash difference using item 11's loss-frame draw weights. Name the mechanism P32 measures and any mechanism it leaves unmeasured. These readouts enter no gate.
 >
-> **The voucher key** is a named new input, `vouchers` ({unit name: key}). The loader builds it, not `estimate`.
-> - The key is the `center` of the `areas/shop_vouchers` entry in the unit row's public anchor whose sort id equals the
->   descriptor candidate's `entity_sid`. That field is public.
-> - `estimate` takes `vouchers` as an optional fourth argument, and still ignores `public` and `descriptor` (S1, E10).
-> - A unit without a resolvable key, including one refused before it had a public anchor, has key "unknown".
->
-> Weights and denominators come from the frozen K11 allocation. For other rules the reason is "Phase 2 effect below
-> the floor".
+> The loader supplies an optional fourth argument to `estimate`, `vouchers`, keyed by work-unit name. Get the key from `center` in the public `areas/shop_vouchers` entry whose `sort_id` equals the candidate's `entity_sid`. Use "unknown" for an absent or ambiguous join, including a refused unit with no public anchor. The estimator still ignores `public` and `descriptor`. Compare the cash keys using the engine IDs in `round32_rules.L_V`, including `v_overstock_norm` for Overstock.
 
 ### 6. Recurrence
 *Source: Opus r1 (inferred; it never changes a status). Sol r1 agreed that Phase 2 adds no recurrence test.*
@@ -167,36 +138,23 @@ same test.*
 > appearances in a replicate.
 
 ### 9. Refusal counts and the unknown weight
-*Source: Opus r1 (the count unit) and Sol r1 (target-frame weights; the unknown-weight column), with Opus r1's
-clear-and-winner number.*
+*Source: Sol r2. Opus r2 gap B: the single `refused_unknown_weight` field is bank A's mass, and `refused_recorded.total` is the union over both banks.*
 
-> **Counts.** Count treatment refusal flags once per work unit, bank and draw, however many unit keys the work unit
-> serves. Report each kind (the A4 item 1 skip, and the treatment's refusal of a recorded RR78 decision), their union,
-> and a breakdown by bank.
+> Count each treatment refusal flag once per rule, work unit, bank and draw. Report the A4 item 1 skip, refusal of a recorded RR78 decision, and their union. Keep the aggregate and bank details. For each flagged pair, add each selected target unit's design weight divided by its inclusion probability and D to that unit's own frame. Label this number target-unit mass. A supported skip stays scored. A later unsupported pair stays missing even if it carries a flag.
 >
-> **Allocation-adjusted refusal weights** are reported by bank and selected target frame. For a flagged pair, add each
-> selected target unit's Phase 1 design weight, divided by its inclusion probability and by D, to that unit's own
-> frame. Label the weights as target-unit mass. A supported skip stays scored. A later unsupported pair stays missing
-> even when it carries a refusal flag.
+> For "refused and unknown weight", report each bank's unscored loss draw mass within validated reach, including zero-allocation loss strata. Use the same census-weight normalization as E, before conversion and scaling. Divide by total loss mass in that reach for the share. A zero denominator gives an unavailable share. Keep the existing bank A aggregate field, and report unvalidated-cell loss mass separately.
 >
-> **"Refused and unknown weight"** (the table column) is reported by bank. It is the census-weight mass of unscored
-> selected loss draws (missing, unsupported, refused, outside horizon) plus zero-allocation loss strata within
-> validated reach.
-> - It uses the same normalized draw weights as the E bounds, before conversion and scaling.
-> - Its share is that mass divided by the total Phase 1 loss mass in that reach. A zero denominator gives an
->   unavailable share.
-> - The unvalidated-cell loss mass, the validation coverage and the winner coverage are reported separately.
-> - Beside it, a second number gives the same mass for the rule's clear and winner units.
+> Report ordinary-clear and reserved-winner target-unit mass by bank and target, including unvalidated cells. Use the same draw-weight normalization within each frame, with its own fixed population mass as denominator for the share. Keep zero-allocation frames fully unknown. Report validation support and the separate winner-ledger coverage beside these figures. The ledger partitions winners by usability and counts each winner once.
+>
+> The single `refused_unknown_weight` field holds bank A's mass. `refused_recorded.total` holds the union over both banks.
 
 ### 10. The floor
-*Source: v1, AGREED by both, wording corrected per Opus r1.*
+*Source: Sol r2 (strict inequality for the ceiling failure).*
 
-> The floor is `round32_rules.FLOOR` = 0.363029, the exact value plan 7 writes in brackets. It is the stricter
-> threshold for a pass. It is applied the same way to the pass check, the winner-risk check and the all-later ceiling
-> failure, and the comparisons are `>=`. The Phase 1 rows and roster stay authoritative.
+> Use `round32_rules.FLOOR` of 0.363029. The Phase 2 effect and winner-risk checks pass when their lower endpoints are at least that floor. A roster row can fail only when its frozen all-later E_max upper bound is strictly below that floor. At equality the ceiling does not establish a failure. Keep Phase 1 rows and the roster authoritative.
 
 ### 11. Table columns
-*Source: Sol r1 (cash per frame; face-down and saves; the pilot cost only when fully priced), with Opus r1's formula as
+*Source: pilot cost from Sol r2 (worker seconds, weighted exposure, unavailable without a source); the rest Sol r1 (cash per frame; face-down and saves; the pilot cost only when fully priced), with Opus r1's formula as
 the labelled continuation-only subtotal.*
 
 > **Cash difference.** Report bank A scored cash differences at the qualifying exit.
@@ -211,14 +169,9 @@ the labelled continuation-only subtotal.*
 >
 > **Mr. Bones saves.** Report each target's save count from its per-cell save flag.
 >
-> **Pilot cost.** Report it as an inferred active Mac wall-time estimate only when its inputs cover both arms of the
-> full 900-game paired pilot, including games that never qualify. State the planned worker count, workload, rate source
-> and assumptions.
-> - If only Phase 2 continuation timings are available, report a labelled continuation-only subtotal instead. It is
->   the rule's measured active seconds per work unit (from the run's `workers.jsonl`), divided by 2 x D, times the
->   rule's certain qualifying games per 900 from Phase 1. Its label says it covers play from the qualifying point only.
->   The formula and its inputs are printed beside it.
-> - Cost enters no gate.
+> **Pilot cost.** Report inferred active Mac wall time only when the inputs price both arms of all 900 paired pilot games, including games that never qualify. State the planned workers, workload, rate source, and assumptions.
+>
+> If only Mac continuation timings are available, report a continuation-only worker-seconds subtotal. Average the successful run-mode active worker seconds over distinct completed work units for the rule. Divide by 2 times D, then multiply by the estimated number of certain qualifying games per 900. Compute that count as 900 times the sum of the Phase 1 design weights of certainly qualifying games, divided by 3,000. Count each qualifying game once. Print the formula, host, worker count, and inputs. Report the subtotal unavailable if there is no usable timing source or exposure denominator. Cost enters no gate.
 >
 > **Rows.** Publish all class groups with their late, mid and early rows. Rows outside the scoring roster keep their
 > Phase 1 status and reason, and their Phase 2 fields are marked unavailable. The notes beside the table keep the
@@ -267,25 +220,21 @@ the labelled continuation-only subtotal.*
 > - Synthetic checks are added for: partial AUC support, joint missing causes, a zero outside ceiling, unequal draw
 >   weights, an invalid exit marker, and the `vouchers` input.
 >
+> - `outside_reach_closes_gap` holds item 12's plausibility answer. Direct-pilot eligibility gets its own field,
+>   `direct_pilot_eligible`. The E7 undefined-count assertion names the statistic it checks.
+>
 > No existing assertion is weakened.
 
 ### 14. Input checks
-*Source: Opus r1, which agrees with Sol r1.*
+*Source: Sol r2 (reproduce the allocation; account for every unit; explicit D).*
 
-> **The loader** checks three things before anything reaches `estimate`:
-> - the Phase 1 result's recomputed digest against the roster;
-> - the output's binding (A6 item 20) against the frozen allocation, work units, D and banks passed in, refusing a
->   mismatch;
-> - that the exit marker agrees with the result files. It supplies only complete, matching pair lists to `estimate`.
+> The loader verifies the recomputed Phase 1 result digest against the roster. Reproduce the allocation from the frozen Phase 1 frames and the logged caps using the frozen allocator. Verify the quotas, selected target keys, and inclusion weights against the scoring allocation supplied to the loader. Verify that the logged work-unit count matches the reproduced allocation.
 >
-> **`estimate`** refuses a unit whose bank pair lists are not both of length D.
-> - It accepts only a run-mode exit marker with status "complete" or "capped". A cap stop keeps the unfinished units
->   missing (6.5).
-> - It refuses an interrupted status (resume first, A6 item 20), a failed one (an isolation failure is a run failure,
->   A6 item 20), a refused one, a timing-mode marker, and an output with no exit marker.
+> Check the binding's canonical prepared-row hash, banks, D log and launch cap against the scoring inputs. Use the accepted launch implementation identity where it is checked. The estimator's current source tree is not the scoring identity. Match prepared rows to the frozen work units by name, rule, copy, deal, and full hash. For prepared rows also match the descriptor target cells. Attach each work unit's selected keys from the reproduced allocation for the pure estimator.
 >
-> **A timing shortfall** (6.5, A6 items 3 and 18) is reported outside `estimate`: every roster rule is unresolved,
-> with reason "incomplete coverage (timing shortfall)".
+> Check that the exit marker accounts for every work unit once as finished, refused, or missing. Require the result files to match the finished set. Check finished documents and pairs against their bound unit, token, banks, and scheduled D. Reject discrepancies. A complete marker permits refusals but no unfinished units. A capped marker retains unfinished allocations as missing.
+>
+> Supply D explicitly with the checked inputs. The pure estimator requires a run-mode complete or capped marker and verifies both pair-list lengths against that D. The synthetic fixture supplies its own D. Reject interrupted output until it resumes to an allowed stop. Reject failed, refused, timing-mode, or markerless output. Handle a documented timing shortfall outside `estimate` as "incomplete coverage (timing shortfall)" for every roster rule.
 
 ### 15. The stratum denominator
 *Source: Sol r1. The weighted mean of 6.5 differs from a count denominator when weights differ.*
@@ -301,16 +250,32 @@ the labelled continuation-only subtotal.*
 > full Phase 1 mass on [-1, +1]. Bootstrap replicates reuse the original denominators.
 
 ### 16. Bootstrap readout details
-*New in v2. Source: Sol r1, "Additional choices".*
+*Source: Sol r2 (fresh generator per union, as Opus r2 gap C also proposed).*
 
-> Each AUC readout (per rule, and pooled per cell) has its own count of undefined replicates. Its percentiles are taken
-> over its defined replicates only. Deals are drawn from the sorted list of deal ids with `numpy.random.default_rng(32)`.
-> Percentiles use `numpy.percentile` with its default linear method. All of this is fixed before any outcome is
-> loaded.
+> Use the item 8 unions. Include all allocated deals used by each statistic, including refused and unfinished units, and its relevant winner-ledger deals. Sort each union by numeric deal ID. Initialize `numpy.random.default_rng(32)` anew for each distinct sorted union. For a nonempty union of n deals, draw a 2,000 by n array of uniform integer indices in [0, n), with replacement. Reuse that array for statistics with the same union.
+>
+> Use each replicate's shared deal multiplicities on the original contributions. Keep E's allocated denominators fixed. For the scored-only E interval, also hold the original scored denominators and stratum weights fixed. Keep the original validation and zero-allocation mass fixed. For each AUC point, recompute the scored pair-weight denominator using the replicate multiplicities. Count undefined replicates separately for each rule-cell and pooled-cell AUC. An AUC replicate with no scored eligible pair is undefined. Use the 2.5th and 97.5th percentiles over defined replicates, with `numpy.percentile` and its default linear method. Report an unavailable interval when the point is unavailable, the union is empty, or there are no defined replicates. Intervals enter no gate.
 
 ### 17. Winner-risk coverage readout
-*New in v2. Source: Sol r1, "Additional choices".*
+*Source: Sol r2 (Opus r2 AGREE on v2's item; Sol's text is the stricter).*
 
-> The frozen full-loss W bound decides whether a rule may pass. Separately, a readout tracks whether unscored
-> in-horizon winners could change that check if their draws were known. A winner outside the horizon stays fully at
-> risk under the frozen rule, and scoring inside the horizon cannot remove that charge. The readout enters no gate.
+> The frozen full-loss W bound decides the winner-risk gate. For the separate coverage readout, hold the validated cells fixed. Charge every possible winner and every winner whose Ante 8 Boss lies beyond the horizon or does not validate at full census weight in both ends of this readout.
+>
+> For a certain in-horizon winner at a validated Ante 8 Boss, leave its known bank A changes fixed. Bound missing changes over the allocated denominator on [-1, +1]. An unsampled winner's paired mean ranges over [-1, +1]. Take the positive part of minus the upper mean to obtain the smallest possible harm. Count each winner once at its census weight. Sum and scale those charges as in section 7.
+>
+> Compare E minus this smaller diagnostic charge with E minus the frozen W charge over the same allowed E range. Report whether the result of the floor check could differ for some fixed E in that range. When E is unusable, report the diagnostic check as unavailable. State that the diagnostic holds validation fixed and enters no gate.
+
+
+### 18. Further readouts
+*New in v3. Source: Sol r2, "Other choices to settle before the build". None enters a gate.*
+
+> - **AUC with no scored comparison.** The point is null. Keep [0, 1] bounds when the prespecified missing
+>   comparisons have positive weight. If the full denominator is zero, the bounds are unavailable and the cell cannot
+>   validate through that frame alone. Keep known pooled support distinct from possible support.
+> - **Unmeasured exposure within a target name.** Hold the set of validated cells fixed when computing E's
+>   missing-draw bounds. Report loss exposure outside validated reach separately, including exposure whose qualifying
+>   point put the loss outside its playable horizon. Keep the known and possible Phase 1 exposure visible in item 12's
+>   ceiling readout.
+> - **Net harm readout.** Section 7's E minus W minus matched non-winner clear harm uses the frozen W charge. With
+>   interval endpoints, subtract the harm upper bound from E's lower bound, and the harm lower bound from E's upper
+>   bound. It stays out of the pass check.
