@@ -1,8 +1,13 @@
 """Round 32 Phase 2 dispatcher: work units, the capture join, D, and the timing and scoring launches (plan 6.2, 6.5,
 6.6, 9, 10; A3 items 1, 5; A4 items 8, 9; A6 items 2-4, 12, 15, 17, 18, 20). Build stage 2a deliverable 3.
 
-    python scripts/round32_p2_dispatch.py {timing,run} --units UNITS.json --out OUT --ledger LEDGER.jsonl \
-        --workers W --cap-seconds S [--d-log DLOG.json] [--deny ROOT ...] [--disk-cap-bytes N]
+    python scripts/round32_p2_dispatch.py {timing,run} --campaign CAMPAIGN.json --units UNITS.json --out OUT \
+        --workers W --cap-seconds S [--ledger LEDGER.jsonl] [--d-log DLOG.json] [--deny ROOT ...] \
+        [--disk-cap-bytes N] [--host-output DIR ...]
+
+CAMPAIGN.json is the pinned campaign record (`round32_p2_loaders.Pins`); the launch refuses without it, on a pin that
+no longer holds, or on a `--ledger` other than its pinned host ledger (`_campaign`, Sol r3 D3 and D4, coordinator
+ruling 2).
 
 Data shapes:
 - WORK UNIT (`work_units`): {"rule", "copy", "deal", "hash", "units": [A4 item 5 unit keys]}: one rule at one anchor
@@ -17,23 +22,28 @@ Data shapes:
   "active_seconds": {unit: s}, "sum_active_seconds", "wall_seconds", "implementation", "units_sha256" (the full
   manifest timed), "runtime", "charge": {"ledger": resolved path, "launch": id}} (Sol r2 D4, ruling 6).
 - D LOG (`choose_D`'s keys {"D", "loss_cap", "clear_cap", "work_units", "forecast_seconds", "shortfall", "workers",
-  "host", "remaining_cap_seconds"}, bound by `round32_p2_dlog` to the receipt, the allocation, the units and the ledger:
-  the DLOG spec of `tests/test_round32_p2_writers.py`). `_run` scores only under a D log that `verify_dlog` accepts.
+  "host", "remaining_cap_seconds", "shrink_search"}, bound by `round32_p2_dlog` to the receipt, the allocation, the
+  units and the ledger: the DLOG spec of `tests/test_round32_p2_writers.py`). `_run` scores only under a D log that
+  `verify_dlog` accepts.
 - LEDGER.jsonl (one per host, shared by every launch): {"mode", "host", "wall_seconds", "status", "launch", "out",
-  "todo_sha256", "active_sha256"[, "fatal"]} per launch that spawned a worker, charged from the first spawn to the last
-  worker's end less the battery pauses inside it (A6 item 17). "out" lists the host's outputs for the cumulative disk
-  cap; "fatal" records an isolation failure, which bars every later launch on that ledger (A6 item 20, ruling 3).
+  "todo_sha256", "active_sha256"[, "manifest_sha256", "settings"][, "fatal"]} per launch that spawned a worker (a timing
+  launch adds its manifest digest and settings {"D", "banks", "workers"}, Sol r3 D4), charged from the first spawn to
+  the last worker's end less the battery pauses inside it (A6 item 17). "out" lists the host's outputs for the
+  cumulative disk cap; "fatal" records an isolation failure, which bars every later launch on that ledger (A6 item 20,
+  ruling 3). Beside it, LEDGER.jsonl.outputs.jsonl (`_registry`) lists every OUT a timing or run attempt wrote to,
+  spawned or not (Sol r3 storage).
 - OUT: `binding.json` (run), `units/<unit>.json.gz` (UNIT FILE, run only), `workers.jsonl` ({"unit", "pid", "host",
   "mode", "active_seconds", "status"}), `timing_receipt.json` (timing), and last `exit.json` ({"mode", "status":
   complete | capped | interrupted | failed | refused | shortfall, "finished", "missing", "refused", "error"}).
 - UNIT FILE (gzipped JSON, published atomically, read by `read_unit`): {"unit", "token", "rule", "copy", "deal", "hash",
   "units", "cells", "D", "pairs": {"A": [RECORD] * D, "B": [RECORD] * D}}. RECORD is the worker's PAIR without its
-  token, with "bank" and "draw"; each ARM keeps every key, except that "start_hash" and "trace" are kept only for
-  draws 0-3 of each bank (`SAMPLED_DRAWS`, fixed in advance; the storage ruling under Sol r1's "Stored output and
-  disk"). The disk cap counts the host's outputs (every ledger row's "out", `--host-output` folders and
-  `OUT/inventory.json`) plus OUT (plan 9, Sol r2): a publish that would pass `--disk-cap-bytes` is not written, a launch
-  does not start at the cap, and a resume cannot raise the first launch's cap (ruling 4). `unit_problems` (wrapped by
-  the portable `validate_unit`) checks every stored unit on publication and on resume (Sol r2 D6).
+  token, with "bank" and "draw"; each ARM keeps every key, except that "start_hash" and "trace" are kept only for draws
+  0-3 of each bank (`SAMPLED_DRAWS`, fixed in advance; the storage ruling under Sol r1's "Stored output and disk"). The
+  disk cap counts the host's outputs (every ledger row's "out", the output registry, `--host-output` folders, the
+  campaign's outputs and `OUT/inventory.json`) plus OUT (plan 9, Sol r2 and r3): a publish whose peak (the new file
+  beside any old one, plus DISK_HEADROOM) would pass `--disk-cap-bytes` is not written, a timing or run launch does not
+  start within DISK_HEADROOM of the cap, and a resume cannot raise the first launch's cap (ruling 4). `unit_problems`
+  (wrapped by the portable `validate_unit`) checks every stored unit on publication and on resume (Sol r2 D6).
 
 Workers are separate processes (`worker_argv`, looked up on this module at each spawn) with stdin, stdout and stderr
 only. Each installs `deny` on its --deny roots before it reads stdin. The dispatcher always adds the frozen roots
@@ -89,6 +99,7 @@ OVERRUN = 1.5                                  # plan 9: stop at 1.5 x the logge
 POWER_EVERY = 30.0                             # seconds between battery probes (Round 31's interval scale)
 SAMPLED_DRAWS = 4                              # draws 0-3 of each bank keep their traces (storage ruling)
 DISK_CAP = 10 ** 9                             # plan 9: 1 GB cumulative output per machine (--disk-cap-bytes)
+DISK_HEADROOM = 16 * 1024                      # bytes kept free for a launch's diagnostics (exit, worker rows; Sol r3)
 GAP, LACKS_RR78 = checker.GAP, "control lacks RR78"
 GATE_VERDICTS = ("pass", "fail", "incomplete")
 RECEIPT_KEYS = ("complete", "D", "banks", "workers", "host", "units", "active_seconds", "sum_active_seconds",
@@ -178,7 +189,8 @@ def _key_parts(key) -> list:
 def _rr78_facts(docs: dict, row: dict) -> dict:
     """The archived RR78 visit facts of a kind (a) exit or kind (b) point (A4 item 9), bound like the gate's
     `bound_decision` (Sol r1 D1; r_pairs population and statistics stay replay-gate work): the one firing the row names,
-    keyed `copy:deal:visit:step` of this game, the row's visit and its start step; its evaluations k = 0..n-1 in
+    keyed `copy:deal:visit:step` of this game, the row's visit and its start step, the row in phase "shop" (Stage 1's
+    shop-phase identity, Sol r3 D1); its evaluations k = 0..n-1 in
     order with distinct rows, "reroll" exactly before the last, and the firing's count and stop fields; the one
     evaluation whose decision row is this row, at count k = the row's step less the start step; and the helpers: one
     Reroll naming no entity per reroll decision, at the firing step + i, then for a trade one sale and one buy naming
@@ -191,6 +203,7 @@ def _rr78_facts(docs: dict, row: dict) -> dict:
     _require([copy_, deal] == [records["copy"], records["deal"]] and [f.get("copy", copy_), f.get("deal", deal)]
              == [copy_, deal], "firing of another game")
     _require(f.get("visit") == visit == row.get("visit") and f.get("step") == start, "firing visit or step differs")
+    _require(row.get("phase") == "shop", f"the firing's decision row is in phase {row.get('phase')!r}, not the shop")
     evals = f.get("evals")
     _require(isinstance(evals, list) and evals, "evaluations absent")
     n = len(evals)
@@ -420,7 +433,9 @@ def choose_D(receipt: dict, remaining_cap: float, workers: int, frames=None) -> 
     float inputs), so a forecast equal to 0.8 x `remaining_cap` fits. D is the largest of 256, 128, 64, 32 whose
     forecast at the full caps fits; otherwise the equal integer caps 599, ..., 1 are tried with
     `round32_p2_alloc.allocate`, and the first with at least one work unit whose D = 32 forecast fits is taken; else a
-    timing shortfall. A complete receipt needs a nonempty allocated frame (ValueError otherwise)."""
+    timing shortfall. "shrink_search" records that search, [[cap, work units], ...] from 599 down to the cap taken
+    (empty at the full caps); the D log carries it so scoring admission can check that the cap is the largest that
+    fits (A6, Sol r3 D5). A complete receipt needs a nonempty allocated frame (ValueError otherwise)."""
     check_receipt(receipt, workers)
     if frames is None:
         frames = alloc.load_frames()
@@ -430,10 +445,13 @@ def choose_D(receipt: dict, remaining_cap: float, workers: int, frames=None) -> 
     def forecast(D: int, n: int) -> Fraction:
         return wall * D / TIMING_D * n / timed
 
+    search: list[list[int]] = []
+
     def result(D, cap, n, f) -> dict:
         return {"D": D, "loss_cap": cap, "clear_cap": cap, "work_units": n,
                 "forecast_seconds": None if f is None else float(f), "shortfall": D is None,
-                "workers": receipt["workers"], "host": receipt["host"], "remaining_cap_seconds": remaining_cap}
+                "workers": receipt["workers"], "host": receipt["host"], "remaining_cap_seconds": remaining_cap,
+                "shrink_search": search}
     n = len(work_units(alloc.allocate(frames, alloc.CAP, alloc.CAP)))
     if n < 1:
         raise ValueError("a timing receipt needs a nonempty allocated frame: the full caps allocate no work unit")
@@ -442,6 +460,7 @@ def choose_D(receipt: dict, remaining_cap: float, workers: int, frames=None) -> 
             return result(D, alloc.CAP, n, forecast(D, n))
     for c in range(alloc.CAP - 1, 0, -1):
         n = len(work_units(alloc.allocate(frames, c, c)))
+        search.append([c, n])
         if n >= 1 and forecast(TIMING_D, n) <= limit:
             return result(TIMING_D, c, n, forecast(TIMING_D, n))
     return result(None, None, 0, None)
@@ -655,28 +674,53 @@ def _isolation(w) -> str | None:
     return "isolation failure: " + line.strip()[-300:]
 
 
+def _probe() -> dict:
+    """One battery probe (`power()`) on its own thread (Sol r3 D7): a blocked `pmset` never stalls the launch loop.
+    Returns {"done": Event, "result": (ok, text)}; an error in the probe reads as battery (fail closed)."""
+    box: dict = {"done": threading.Event(), "result": None}
+
+    def run() -> None:
+        try:
+            box["result"] = power()
+        except Exception as e:  # noqa: BLE001
+            box["result"] = (False, f"power probe error {type(e).__name__}: {e}")
+        box["done"].set()
+    threading.Thread(target=run, daemon=True).start()
+    return box
+
+
+POLL = 0.02                                    # seconds: the launch loop's polling interval
+
+
 def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roots: list[str], out: Path,
-            ledger: Path, on_done, *, launch: str | None = None) -> tuple[str, dict]:
+            ledger: Path, on_done, *, launch: str | None = None, bind: dict | None = None) -> tuple[str, dict]:
     """Runs `todo` on up to `workers` processes until done or stopped (module docstring) and charges the launch to
     `ledger` (always, also when the dispatcher itself or a teardown step fails, and before any diagnostic write): wall
     seconds from the first spawn to the last worker's end, less the battery pauses inside that interval (A6 item 17,
     Sol r2 D7). The ledger row carries the launch id `launch`, OUT (the host output inventory) and the digests of the
-    unit names and of the finished units' active seconds; an isolation failure adds "fatal" (A6 item 20, coordinator ruling 3). Every worker input is checked
+    unit names and of the finished units' active seconds, plus `bind` (a timing launch's manifest and settings, Sol r3
+    D4); an isolation failure adds "fatal" (A6 item 20, coordinator ruling 3). Every worker input is checked
     against the allowlist before the first spawn (ValueError). The deadline and SIGTERM are rechecked at each pass,
-    after a power probe, and right before each process is created (after its payload and argv are built). Every
-    POWER_EVERY seconds `power()` is sampled; on battery the workers are frozen (SIGSTOP) and nothing is dispatched
-    until AC returns (SIGCONT). Teardown kills every worker in flight even when one kill fails, restores the SIGTERM
-    handler and charges the launch "failed" before re-raising. Returns (status, {unit: active seconds of finished
-    units}); a worker's active seconds run from its spawn to its own end, less the pauses inside that interval."""
+    after a power result, and right before each process is created (after its payload and argv are built). Every
+    POWER_EVERY seconds of elapsed time (`time.perf_counter`, the probe's own cadence) one `power()` probe runs on its
+    own thread (`_probe`, Sol r3 D7): while it is outstanding nothing is dispatched, but the loop keeps reaping workers
+    and stopping them at the deadline, waiting on the probe at most POLL seconds a pass. On battery the workers are
+    frozen (SIGSTOP) and nothing is dispatched until AC returns (SIGCONT). Every failed completion is inspected, also
+    when several workers end together and when a worker ended before teardown killed it, so an isolation failure is
+    never hidden behind another worker's routine crash (Sol r3 isolation). Teardown kills every worker in flight even
+    when one kill fails, restores the SIGTERM handler and charges the launch "failed" before re-raising. Result
+    processing (`on_done`) stays on the loop thread; the deadline is rechecked after it and before every spawn. Returns
+    (status, {unit: active seconds of finished units}); a worker's active seconds run from its spawn to its own end,
+    less the pauses inside that interval."""
     for u in todo:
         if why := input_failure(u.get("public"), u.get("descriptor")):
             raise ValueError(f"worker input of {u.get('unit')} refused before spawn: {why}")
-    roots = _roots(roots, out, ledger)
+    roots = _roots(roots, out, ledger, _registry(ledger))
     launch = launch or secrets.token_hex(12)
     host, active, running, pending, spawned = socket.gethostname(), {}, [], list(todo), []
     stop = {"term": False}
     pauses: list[list] = []                    # battery pauses [start, end or None], on the monotonic clock
-    t_first, status, probed, fatal = None, "failed", -math.inf, None
+    t_first, status, probed, fatal, probing = None, "failed", -math.inf, None, None
 
     def paused_in(a: float, b: float) -> float:
         tot = 0.0
@@ -718,24 +762,28 @@ def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roo
                 if (h := halted()) is not None:
                     status = h
                     break
-                now = time.monotonic()
-                if now - probed >= POWER_EVERY:
-                    probed = now
-                    ok, text = power()
-                    now = time.monotonic()
-                    on_battery = bool(pauses) and pauses[-1][1] is None
-                    if (not ok) != on_battery:
-                        for w in running:
-                            w.signal(signal.SIGSTOP if not ok else signal.SIGCONT)
-                        if not ok:
-                            pauses.append([now, None])
-                        else:
-                            pauses[-1][1] = now
-                        _append(out / "power.jsonl", {"event": "pause" if not ok else "resume", "power": text,
-                                                      "t": time.time()})
-                    if (h := halted()) is not None:        # a probe can block past the deadline (Sol r2 D7)
-                        status = h
-                        break
+                waited = False
+                if probing is None and time.perf_counter() - probed >= POWER_EVERY:
+                    probed, probing = time.perf_counter(), _probe()
+                if probing is not None:
+                    waited = True                          # the wait on the probe is this pass's pause
+                    if probing["done"].wait(POLL):
+                        ok, text = probing["result"]
+                        probing = None
+                        now = time.monotonic()
+                        on_battery = bool(pauses) and pauses[-1][1] is None
+                        if (not ok) != on_battery:
+                            for w in running:
+                                w.signal(signal.SIGSTOP if not ok else signal.SIGCONT)
+                            if not ok:
+                                pauses.append([now, None])
+                            else:
+                                pauses[-1][1] = now
+                            _append(out / "power.jsonl", {"event": "pause" if not ok else "resume", "power": text,
+                                                          "t": time.time()})
+                        if (h := halted()) is not None:    # rechecked after every power result (Sol r2 D7)
+                            status = h
+                            break
                 if pauses and pauses[-1][1] is None:
                     time.sleep(0.2)
                     continue
@@ -747,13 +795,14 @@ def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roo
                     except Exception as e:  # noqa: BLE001 (the dispatcher could not keep the result: a run failure)
                         ok, w.box["err"] = False, f"dispatcher: {type(e).__name__}: {e}".encode()
                     _append(out / "workers.jsonl", row(w, "ok" if ok else "failed"))
-                    if not ok:
-                        status, fatal = "failed", (_isolation(w) if w.p.returncode != 0 else None)
-                        break
+                    if not ok:                             # every completion of the batch is inspected (Sol r3)
+                        status = "failed"
+                        fatal = fatal or (_isolation(w) if w.p.returncode != 0 else None)
+                        continue
                     active[w.unit["unit"]] = active_of(w)
                 if status == "failed":
                     break
-                while pending and len(running) < workers:
+                while probing is None and pending and len(running) < workers:
                     if halted() is not None:
                         break
                     u = pending[0]
@@ -765,7 +814,8 @@ def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roo
                     running.append(_Proc(u, argv, payload))
                     spawned.append(running[-1])
                     t_first = running[-1].t0 if t_first is None else t_first
-                time.sleep(0.02)
+                if not waited:
+                    time.sleep(POLL)
         except BaseException:
             status = "failed"
             raise
@@ -782,6 +832,11 @@ def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roo
                 errors.append(e)
             if errors:
                 status = "failed"
+            for w in running:                          # a worker that ended failed before teardown (Sol r3 isolation)
+                try:
+                    fatal = fatal or _isolation(w)
+                except Exception:  # noqa: BLE001
+                    pass
             try:
                 if t_first is not None:            # the charge comes first: diagnostics may fail after it
                     ends = []
@@ -793,7 +848,8 @@ def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roo
                     end = max(ends)
                     r = {"mode": mode, "host": host, "wall_seconds": end - t_first - paused_in(t_first, end),
                          "status": status, "launch": launch, "out": os.path.realpath(str(out)),
-                         "todo_sha256": rc.sha([u["unit"] for u in todo]), "active_sha256": rc.sha(active)}
+                         "todo_sha256": rc.sha([u["unit"] for u in todo]), "active_sha256": rc.sha(active),
+                         **(bind or {})}
                     if fatal:
                         r["fatal"] = fatal
                     _append(ledger, r)
@@ -812,6 +868,20 @@ def _fatal(rows: list[dict]) -> str | None:
     """The isolation failure recorded on a host ledger, if any: it stops Phase 2 on that host (A6 item 20,
     coordinator ruling 3)."""
     return next((r["fatal"] for r in rows if isinstance(r, dict) and r.get("fatal")), None)
+
+
+def _registry(ledger) -> Path:
+    """The host output registry beside the host ledger: one row {"out"} for every OUT a timing or run attempt on that
+    ledger wrote to, whether or not it spawned a worker (Sol r3 storage: an attempt's exit artifact stays counted)."""
+    p = Path(ledger)
+    return p.with_name(p.name + ".outputs.jsonl")
+
+
+def _register(a, out: Path) -> None:
+    """Records OUT in the host output registry before the attempt writes anything to it."""
+    here, reg = os.path.realpath(str(out)), _registry(a.ledger)
+    if here not in _outputs(_jsonl(reg)):
+        _append(reg, {"out": here})
 
 
 def _outputs(rows: list[dict]) -> list[str]:
@@ -879,7 +949,8 @@ def _num(x) -> bool:
 
 def _arm_problems(arm, cells: list, sampled: bool) -> list[str]:
     """Why one stored ARM is incomplete for the readout (Sol r2 D6), empty when it is complete: results naming exactly
-    the requested cells, each {"outcome" in OUTCOMES, "reason" str or None, "save" bool}; the five flags as booleans;
+    the requested cells, each {"outcome" in OUTCOMES, "reason" str or None, "save" bool}, a save only on a cleared
+    cell; the five flags as booleans, "refused_recorded" exactly "refused_rr78" or "refused_first_action" (Sol r3 D6);
     exit cash (integer or None), hand decisions (integer >= 0) and adapter use (boolean); the start hash and trace
     exactly on the sampled draws."""
     if not isinstance(arm, dict):
@@ -893,10 +964,14 @@ def _arm_problems(arm, cells: list, sampled: bool) -> list[str]:
             if not isinstance(v, dict) or v.get("outcome") not in OUTCOMES or "reason" not in v or \
                     not (v["reason"] is None or isinstance(v["reason"], str)) or not isinstance(v.get("save"), bool):
                 out.append(f"cell {c}: outcome, reason or save record")
+            elif v["save"] and v["outcome"] != "cleared":
+                out.append(f"cell {c}: a save on a cell that was not cleared")
     flags = arm.get("flags")
     if not isinstance(flags, dict) or sorted(flags) != sorted(arms.FLAG_KEYS) or \
             not all(isinstance(flags[k], bool) for k in arms.FLAG_KEYS):
         out.append("flags")
+    elif flags["refused_recorded"] != (flags["refused_rr78"] or flags["refused_first_action"]):
+        out.append("refused_recorded is not refused_rr78 or refused_first_action")
     if "exit_cash" not in arm or not (arm["exit_cash"] is None or _int(arm["exit_cash"])):
         out.append("exit cash")
     if not _int(arm.get("hand_decisions")) or arm["hand_decisions"] < 0:
@@ -912,8 +987,8 @@ def _arm_problems(arm, cells: list, sampled: bool) -> list[str]:
 def unit_problems(doc, unit: dict, D: int) -> list[str]:
     """Why a stored unit cannot be reused for `unit` at D (Sol r1 and r2 D6), empty when it can: its identity, token,
     D and requested cells; both banks with exactly D records, each at its bank and draw; per record a pair status, a
-    reason (a string for an unsupported pair, None for an ok one) and a cash difference (a number for an ok pair,
-    None for an unsupported one); and both arms complete (`_arm_problems`) for exactly the unit's requested cells.
+    reason (a string for an unsupported pair, None for an ok one) and a cash difference (a finite number for an ok
+    pair, None for an unsupported one); and both arms complete (`_arm_problems`) for exactly the unit's requested cells.
     Applied on publication and on resume."""
     if not isinstance(doc, dict):
         return ["not an object"]
@@ -939,7 +1014,8 @@ def unit_problems(doc, unit: dict, D: int) -> list[str]:
             ok = r["status"] == "ok"
             if "reason" not in r or (r["reason"] is None) != ok or not (r["reason"] is None or isinstance(r["reason"], str)):
                 bad.append(f"{b}{i}: pair reason")
-            if "cash_diff" not in r or (ok and not _num(r["cash_diff"])) or (not ok and r["cash_diff"] is not None):
+            if "cash_diff" not in r or (ok and not (_num(r["cash_diff"]) and math.isfinite(r["cash_diff"]))) or \
+                    (not ok and r["cash_diff"] is not None):
                 bad.append(f"{b}{i}: pair cash difference")
             for side in ("control", "treatment"):
                 bad += [f"{b}{i} {side}: {why}" for why in _arm_problems(r.get(side), cells, i < SAMPLED_DRAWS)]
@@ -1024,14 +1100,29 @@ def charge_failure(receipt: dict, rows: list[dict]) -> tuple[str | None, int | N
     return None, hits[0]
 
 
+def charge_settings(receipt: dict) -> dict:
+    """The timing execution settings a timing launch's ledger row binds (Sol r3 D4): D, banks and worker count."""
+    return {"D": receipt.get("D"), "banks": list(receipt.get("banks") or []), "workers": receipt.get("workers")}
+
+
+def binding_failure(receipt: dict, row) -> str | None:
+    """Why a host ledger's charge row does not bind the receipt's timed manifest and execution settings (Sol r3 D4),
+    or None: the row's "manifest_sha256" is the receipt's `units_sha256` and its "settings" are `charge_settings`.
+    Checked where the real ledger is read (`round32_p2_dlog.write_dlog`, `verify_dlog`)."""
+    if not isinstance(row, dict) or row.get("manifest_sha256") != receipt.get("units_sha256") or \
+            row.get("settings") != charge_settings(receipt):
+        return "the ledger's charge row did not time this receipt's manifest and settings"
+    return None
+
+
 def dlog_failures(receipt, dlog: dict) -> list[str]:
     """The offline checks of a D log against its embedded receipt (Sol r2 D4, coordinator ruling 2; pure: no file,
     host, source tree or ledger is read): the receipt is complete for the D log's workers, hashes to its digest, names
     the D log's host and a non-empty implementation equal to the D log's; the remaining cap is the hard cap less the
     recorded ledger charges; the forecast is the cancelled formula of the receipt's wall seconds, D and the work-unit
     count, and fits 0.8 x the remaining cap; at the full caps no larger D fits, and a shrink is D = 32 at one equal cap
-    below 600 whose full-cap forecast at D = 32 does not fit; when the receipt carries its D4 provenance, the full-cap
-    evidence is the timed manifest and the embedded charge row is the receipt's."""
+    below 600 whose full-cap forecast at D = 32 does not fit; and, for every embedded receipt, its D4 provenance
+    (`_provenance_failures`)."""
     if not isinstance(dlog, dict):
         return ["the D log is not an object"]
     out = []
@@ -1046,6 +1137,7 @@ def dlog_failures(receipt, dlog: dict) -> list[str]:
         out.append("receipt host differs from the D log's")
     if not isinstance(impl, dict) or not impl or impl != dlog.get("implementation"):
         out.append("receipt implementation is empty or differs from the D log's")
+    out += _provenance_failures(receipt, dlog)
     if dlog.get("shortfall") is not False:
         return out
     try:
@@ -1076,16 +1168,30 @@ def dlog_failures(receipt, dlog: dict) -> list[str]:
             out.append("a shrink is not D 32 at one equal cap below 600")
         elif _int(full) and forecast(TIMING_D, full) <= limit:
             out.append("a shrink while the full caps fit at D 32")
-    if any(k in receipt for k in RECEIPT_BINDING_KEYS):
-        if receipt.get("units_sha256") != dlog.get("timing_units_sha256"):
-            out.append("the full-cap evidence is not the timed manifest")
-        ch = dlog.get("charge")
-        if not isinstance(ch, dict) or not _int(ch.get("index")):
-            out.append("the D log carries no charge row")
-        else:
-            why, _ = charge_failure(receipt, [None] * ch["index"] + [ch.get("row")])
-            if why:
-                out.append(why)
+    return out
+
+
+def _provenance_failures(receipt: dict, dlog: dict) -> list[str]:
+    """The D4 provenance every embedded receipt carries, a shortfall's included (Sol r3 D4 call 6, coordinator rulings
+    3 and 4; pure): the production receipt fields (`RECEIPT_BINDING_KEYS`); the full-cap evidence the timed manifest;
+    the D log's charge row the receipt's completed timing launch (`charge_failure`); and that row inside the recorded
+    ledger snapshot: its index below the recorded row count and its seconds at most the recorded charged seconds."""
+    if missing := [k for k in RECEIPT_BINDING_KEYS if k not in receipt]:
+        return [f"the receipt lacks its D4 provenance {missing}"]
+    out = []
+    if receipt.get("units_sha256") != dlog.get("timing_units_sha256"):
+        out.append("the full-cap evidence is not the timed manifest")
+    ch, led = dlog.get("charge"), dlog.get("ledger")
+    if not isinstance(ch, dict) or not _int(ch.get("index")) or ch["index"] < 0:
+        return out + ["the D log carries no charge row: the receipt's D4 provenance is incomplete"]
+    why, _ = charge_failure(receipt, [None] * ch["index"] + [ch.get("row")])
+    if why:
+        return out + [why]
+    rows, charged = (led.get("rows"), led.get("charged_seconds")) if isinstance(led, dict) else (None, None)
+    if not (_int(rows) and _num(charged)):
+        out.append("the D log records no ledger snapshot for its charge row")
+    elif ch["index"] >= rows or float(ch["row"]["wall_seconds"]) > charged:
+        out.append("the charge row is not inside the recorded ledger snapshot (row or charged seconds)")
     return out
 
 
@@ -1099,14 +1205,43 @@ def _alloc_work_units(adoc) -> list[tuple]:
                     sorted(ks)) for (r, c, d), ks in groups.items()))
 
 
+def _scoring_failures(dlog: dict, units: list[dict]) -> list[str]:
+    """The scoring inputs against the timing evidence (Sol r3 D4 and D5). At the full caps the scoring manifest is the
+    timed manifest and the receipt's units are its first 20 passing units in order. On a shrink the D log's
+    "shrink_search" (`choose_D`'s record) runs from cap 599 down to the D log's cap, one entry per cap, ends at the
+    scoring work-unit count, and no higher cap allocates a work unit whose D = 32 forecast fits 0.8 x the remaining
+    cap: the cap is the largest that fits (A6)."""
+    r, out = dlog["receipt"], []
+    loss = dlog["loss_cap"]
+    if [loss, dlog["clear_cap"]] == [alloc.CAP, alloc.CAP]:
+        if dlog["units_sha256"] != dlog["timing_units_sha256"]:
+            out.append("the scoring manifest is not the timed full-cap manifest")
+        if r["units"] != [u["unit"] for u in units if u.get("ok")][:TIMING_UNITS]:
+            out.append("the receipt's units are not the first passing units of the scoring manifest")
+        return out
+    wall, timed = Fraction(r["wall_seconds"]), len(r["units"])
+    limit = FIT * Fraction(dlog["remaining_cap_seconds"])
+    search = dlog.get("shrink_search")
+    want = list(range(alloc.CAP - 1, loss - 1, -1)) if _int(loss) else None
+    ok = want is not None and isinstance(search, list) and \
+        all(isinstance(x, list) and len(x) == 2 and all(_int(v) for v in x) for x in search) and \
+        [x[0] for x in search] == want and search[-1][1] == dlog["work_units"] and \
+        all(n < 1 or wall * n / timed > limit for _, n in search[:-1])    # the D = 32 forecast
+    if not ok:
+        out.append(f"the shrink cap {loss} is not shown to be the largest cap that fits (A6; shrink search)")
+    return out
+
+
 def verify_dlog(dlog, units: list[dict], a) -> None:
     """ValueError unless the D log binds this run's inputs (Sol r1 and r2 D4; the DLOG spec of the writers test): its
     host and workers; D in 256, 128, 64, 32 and no shortfall; the hard cap; the receipt and the arithmetic
     (`dlog_failures`), with the receipt's D4 provenance required and its runtime equal to this one's; the units
     (digest, order and count, in dispatch order) and the embedded allocation's own work units equal to them; the
-    allocation (digest, caps, zero-allocation strata); the one pinned host ledger (the receipt's, the D log's, and the
-    run's path; ruling 6), whose current bytes start with the recorded bytes, whose recorded rows and charged seconds
-    are those bytes', and whose recorded charge row is the receipt's."""
+    allocation (digest, caps, zero-allocation strata); the scoring inputs against the timing evidence
+    (`_scoring_failures`: the timed manifest at the full caps, the largest fitting cap on a shrink); the one pinned host
+    ledger (the receipt's, the D log's, and the run's path; ruling 6), whose current bytes start with the recorded
+    bytes, whose recorded rows and charged seconds are those bytes', and whose recorded charge row is the receipt's and
+    binds the receipt's timed manifest and settings (`binding_failure`, Sol r3 D4)."""
     if not isinstance(dlog, dict) or (missing := [k for k in DLOG_KEYS + DLOG_BINDING_KEYS if k not in dlog]):
         raise ValueError(f"D log lacks {missing if isinstance(dlog, dict) else DLOG_KEYS}: not bound to its inputs")
     impl = implementation()
@@ -1119,14 +1254,13 @@ def verify_dlog(dlog, units: list[dict], a) -> None:
         (dlog["implementation"] != impl, "implementation differs from this code")) if bad]
     r = dlog["receipt"]
     problems += dlog_failures(r, dlog)
-    if not problems:
-        if not all(k in r for k in RECEIPT_BINDING_KEYS):
-            problems.append("the receipt lacks its D4 provenance")
-        elif r["runtime"] != runtime():
-            problems.append("the receipt was timed under another runtime")
+    if not problems and r["runtime"] != runtime():
+        problems.append("the receipt was timed under another runtime")
     if rc.sha(units) != dlog["units_sha256"] or dlog["order"] != [u["unit"] for u in units] or \
             dlog["work_units"] != len(units):
         problems.append("units digest, order or count differs from the units given")
+    if not problems:
+        problems += _scoring_failures(dlog, units)
     adoc = dlog["allocation"]
     try:
         caps = adoc["log"]["caps"]
@@ -1160,6 +1294,8 @@ def verify_dlog(dlog, units: list[dict], a) -> None:
             elif not isinstance(ch, dict) or not _int(ch.get("index")) or not 0 <= ch["index"] < len(rows) or \
                     rows[ch["index"]] != ch.get("row") or charge_failure(r, rows) != (None, ch["index"]):
                 problems.append("the receipt's timing charge is not on the recorded ledger")
+            elif why := binding_failure(r, rows[ch["index"]]):
+                problems.append(why)
     except (KeyError, TypeError, ValueError, AttributeError):
         problems.append("ledger record malformed")
     if problems:
@@ -1178,20 +1314,37 @@ def _stopped(a, mode: str, units: list[dict], out: Path) -> int | None:
 def _timing(a, units: list[dict], out: Path, roots: list[str], spent: float) -> int:
     """Timing mode (A6 item 18): the first 20 passing units at D = 32, both banks. The receipt binds the full-cap
     manifest it was given (its digest), the runtime, and its completed launch charge on the one host ledger (the
-    ledger's resolved path and the launch id the ledger row carries; Sol r2 D4, ruling 6)."""
+    ledger's resolved path and the launch id the ledger row carries; Sol r2 D4, ruling 6); the ledger row binds the
+    manifest digest and the timing settings (Sol r3 D4). A unit counts as timed only when its output is a complete
+    stored unit (Sol r3 D6). Like scoring, timing registers OUT in the host output registry and does not start when
+    the host outputs and OUT, plus DISK_HEADROOM, reach the disk cap (Sol r3 storage)."""
+    _register(a, out)
     if (code := _stopped(a, "timing", units, out)) is not None:
         return code
     ok = [u for u in units if u["ok"]]
     if (out / "timing_receipt.json").exists():
         return _exit(out, "timing", "refused", units, set(), "a timing receipt already exists")
+    cap = getattr(a, "disk_cap_bytes", DISK_CAP)
+    _, other_bytes = _inventory(a, out)
+    if other_bytes + _out_size(out) + DISK_HEADROOM >= cap:          # the same cumulative cap as scoring (Sol r3)
+        return _exit(out, "timing", "refused", units, set(), f"the host outputs hold {other_bytes + _out_size(out)} "
+                                                             f"bytes, cap {cap} less {DISK_HEADROOM} bytes of headroom")
     if not ok:
         return _exit(out, "timing", "shortfall", units, set())
     todo = ok[:TIMING_UNITS]
     if bad := [u["unit"] for u in todo if input_failure(u["public"], u["descriptor"])]:
         return _exit(out, "timing", "refused", units, set(), f"worker inputs outside the allowlist: {bad[:4]}")
     launch = secrets.token_hex(12)
+    def done(u: dict, raw: bytes) -> bool:
+        """A timing unit counts only when its output is a complete stored unit (the D6 draw schema, Sol r3 D6); its
+        outcomes are then discarded (A6 item 18: outcomes withheld)."""
+        doc = _valid(raw, u, TIMING_D)
+        return doc is not None and not unit_problems(_unit_doc(u, doc, TIMING_D), u, TIMING_D)
+    manifest = rc.sha(units)
     status, active = _launch("timing", todo, TIMING_D, a.workers, a.cap_seconds - spent, roots, out, Path(a.ledger),
-                             lambda u, raw: _valid(raw, u, TIMING_D) is not None, launch=launch)
+                             done, launch=launch,
+                             bind={"manifest_sha256": manifest, "settings": {"D": TIMING_D, "banks": list(BANKS),
+                                                                             "workers": a.workers}})
     charged = [r for r in _jsonl(Path(a.ledger)) if r.get("launch") == launch]
     wall = float(charged[-1]["wall_seconds"]) if charged else None
     complete = status == "complete" and len(active) == len(todo)
@@ -1199,7 +1352,7 @@ def _timing(a, units: list[dict], out: Path, roots: list[str], spent: float) -> 
         "complete": complete, "D": TIMING_D, "banks": list(BANKS), "workers": a.workers,
         "host": socket.gethostname(), "units": [u["unit"] for u in todo], "active_seconds": active,
         "sum_active_seconds": sum(active.values()), "wall_seconds": wall, "implementation": implementation(),
-        "units_sha256": rc.sha(units), "runtime": runtime(),
+        "units_sha256": manifest, "runtime": runtime(),
         "charge": {"ledger": os.path.realpath(str(a.ledger)), "launch": launch}})
     return _exit(out, "timing", status, todo + [u for u in units if not u["ok"]], set(active),
                  _fatal(charged))
@@ -1207,16 +1360,17 @@ def _timing(a, units: list[dict], out: Path, roots: list[str], spent: float) -> 
 
 def _inventory(a, out: Path) -> tuple[list[str], int]:
     """The host output inventory other than OUT (plan 9's cumulative cap, Sol r2 "Cumulative disk cap"): every output
-    folder the host ledger's launches wrote, every `--host-output` folder (Phase 1 outputs), and every folder an
-    earlier attempt on OUT recorded (`OUT/inventory.json`, kept through resume); with their bytes now."""
+    folder the host ledger's launches wrote, every OUT an attempt on that ledger registered (`_registry`, spawned or
+    not; Sol r3), every `--host-output` folder (Phase 1 outputs, and the campaign's outputs through `main`), and every
+    folder an earlier attempt on OUT recorded (`OUT/inventory.json`, kept through resume); with their bytes now."""
     here = os.path.realpath(str(out))
     listed = list(getattr(a, "host_output", None) or [])
     try:
         listed += json.loads((out / "inventory.json").read_text())["outputs"]
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    outs = [o for o in dict.fromkeys([*_outputs(_jsonl(Path(a.ledger))), *map(lambda x: os.path.realpath(str(x)),
-                                                                              listed)]) if o != here]
+    outs = [o for o in dict.fromkeys([*_outputs(_jsonl(Path(a.ledger))), *_outputs(_jsonl(_registry(a.ledger))),
+                                      *map(lambda x: os.path.realpath(str(x)), listed)]) if o != here]
     return outs, sum(_out_size(Path(o)) for o in outs if os.path.isdir(o))
 
 
@@ -1224,8 +1378,10 @@ def _run(a, units: list[dict], out: Path, roots: list[str], spent: float, spent_
     """Run mode: refuses (spawning nothing) after an isolation failure on the host ledger, a D log that does not bind
     its inputs ("capped" instead when the hard cap is already spent), a worker input outside the allowlist, a binding
     other than OUT's (a raised disk cap included: the cap is held at the first launch's value, ruling 4), and a host
-    output inventory already at the disk cap; inherits only units that validate under a matching prior binding;
-    publishes each valid result atomically, unless the host inventory would pass the disk cap."""
+    output inventory already at the disk cap less DISK_HEADROOM; inherits only units that validate under a matching
+    prior binding; publishes each valid result atomically, unless the publish peak (the host inventory now, the new
+    file beside any old one, and DISK_HEADROOM) would pass the disk cap (Sol r3 storage)."""
+    _register(a, out)
     if (code := _stopped(a, "run", units, out)) is not None:
         return code
     try:
@@ -1251,9 +1407,9 @@ def _run(a, units: list[dict], out: Path, roots: list[str], spent: float, spent_
             return _exit(out, "run", "refused", units, set(), f"disk cap {cap} raised above the first launch's "
                                                                 f"{first_cap}")
     others, other_bytes = _inventory(a, out)
-    if other_bytes + _out_size(out) >= cap:
+    if other_bytes + _out_size(out) + DISK_HEADROOM >= cap:
         return _exit(out, "run", "refused", units, set(), f"the host outputs hold {other_bytes + _out_size(out)} "
-                                                          f"bytes, cap {cap}")
+                                                          f"bytes, cap {cap} less {DISK_HEADROOM} bytes of headroom")
     if not prior:
         _write(bpath, dict(binding, disk_cap_bytes=cap))
     _write(out / "inventory.json", {"outputs": others})
@@ -1279,8 +1435,8 @@ def _run(a, units: list[dict], out: Path, roots: list[str], spent: float, spent_
             return False
         data = gzip.compress(json.dumps(stored, sort_keys=True, separators=(",", ":")).encode(), mtime=0)
         path = unit_path(out, u["unit"])
-        have = other_bytes + _out_size(out) - (path.stat().st_size if path.exists() else 0)
-        if have + len(data) > cap:
+        # The publish peak: the new file is written beside the old one before it replaces it (Sol r3 storage).
+        if other_bytes + _out_size(out) + len(data) + DISK_HEADROOM > cap:
             errors.append(f"{u['unit']}: publishing {len(data)} bytes would take the host outputs past the disk cap "
                           f"{cap}")
             return False
@@ -1293,6 +1449,23 @@ def _run(a, units: list[dict], out: Path, roots: list[str], spent: float, spent_
     if fatal := _fatal(_jsonl(Path(a.ledger))):
         errors.insert(0, f"Phase 2 stopped: {fatal}")
     return _exit(out, "run", status, units, finished, "; ".join(errors) or None)
+
+
+def _campaign(a) -> tuple[object, list[str]]:
+    """The launch boundary's pinned inputs (Sol r3 D3 and D4, coordinator ruling 2), checked before anything is
+    written under OUT: `--campaign` names the pinned campaign record that `round32_p2_loaders.Pins` reads, and every
+    pin in it must hold. From it come the one host ledger (`--ledger`, when given, must resolve to it: a copy
+    elsewhere is refused, ruling 6), the worker deny roots (`Pins.deny_roots`: every pinned file, capture part,
+    the ledger and output folder) and the campaign's outputs, counted against the disk cap with `--host-output`.
+    Sets `a.ledger` and `a.host_output`; returns (pins, deny roots). ValueError (or OSError) refuses the launch."""
+    import round32_p2_loaders as loaders
+    record = json.loads(Path(a.campaign).read_text())
+    pins = loaders.Pins(record)
+    if a.ledger and os.path.realpath(str(a.ledger)) != str(pins.ledger):
+        raise ValueError(f"the ledger {a.ledger} is not the campaign's pinned host ledger {pins.ledger}")
+    a.ledger = str(pins.ledger)
+    a.host_output = [*(a.host_output or []), *record["outputs"]]
+    return pins, pins.deny_roots()
 
 
 def main(argv=None) -> int:
@@ -1308,17 +1481,23 @@ def main(argv=None) -> int:
     ap.add_argument("--disk-cap-bytes", type=int, default=DISK_CAP)
     ap.add_argument("--host-output", action="append", default=[],
                     help="a prior output folder on this host counted against the disk cap (Phase 1 outputs)")
+    ap.add_argument("--campaign", help="the pinned campaign record (`round32_p2_loaders.Pins`); timing and run need it")
     a = ap.parse_args(argv)
     if a.mode == "worker":
         return _worker(a.deny)
-    if not (a.units and a.out and a.ledger and a.workers and a.workers > 0 and a.cap_seconds is not None):
-        ap.error("timing and run need --units, --out, --ledger, --workers and --cap-seconds")
+    if not (a.units and a.out and a.campaign and a.workers and a.workers > 0 and a.cap_seconds is not None):
+        ap.error("timing and run need --units, --out, --campaign, --workers and --cap-seconds")
     if a.mode == "run" and not a.d_log:
         ap.error("run needs --d-log")
+    try:
+        pins, deny_roots = _campaign(a)
+    except (OSError, ValueError) as e:
+        print(f"round32_p2_dispatch: refused: {e}", file=sys.stderr)
+        return 2
     out = Path(a.out)
     (out / "units").mkdir(parents=True, exist_ok=True)
     units = _ordered(json.loads(Path(a.units).read_text()))
-    roots = _roots(a.deny, a.units, a.d_log, a.ledger, a.out)
+    roots = _roots([*a.deny, *deny_roots], a.units, a.d_log, a.ledger, a.out, _registry(a.ledger))
     try:
         with ledger_lock(a.ledger):
             ledger = _jsonl(Path(a.ledger))

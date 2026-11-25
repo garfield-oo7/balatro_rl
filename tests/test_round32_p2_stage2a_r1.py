@@ -256,12 +256,16 @@ class _FakeLaunch:
 
 
 def _arm_out(draw: int, *, big: str = "") -> dict:
+    # Stage 2a r3 fix ruling 1 (setup only): a valid D6 record, as the r3 probe's `complete_worker` makes it: a save
+    # only on a cleared cell (bones_save follows it) and refused_recorded the OR of the two refusal flags.
+    save = draw % 5 == 1 and draw % 3 != 0
     return {"start_hash": f"s{draw}", "trace": [{"action": "NextRound", "fields": {}, "hash": f"h{draw}{big}"}],
             "results": {"A8-Boss": {"outcome": "cleared" if draw % 3 else "not_cleared", "reason": None,
-                                    "save": draw % 5 == 1}},
-            "exit_cash": 10 + draw, "flags": {"refused_recorded": draw % 7 == 2, "refused_rr78": draw % 7 == 2,
+                                    "save": save}},
+            "exit_cash": 10 + draw, "flags": {"refused_recorded": draw % 7 == 2 or draw % 11 == 3,
+                                              "refused_rr78": draw % 7 == 2,
                                               "refused_first_action": draw % 11 == 3, "face_down": draw % 2 == 0,
-                                              "bones_save": draw % 5 == 1},
+                                              "bones_save": save},
             "hand_decisions": draw, "adapter_rr78": False}
 
 
@@ -1218,7 +1222,8 @@ def test_storage_disk_cap_refuses_a_launch_past_it(tmp_path):
         uf = Path(args.out).parent / "units.json"
         uf.write_text(json.dumps(units))
         argv = ["run", "--units", str(uf), "--out", str(out), "--ledger", args.ledger, "--workers", "1",
-                "--cap-seconds", "20", "--d-log", args.d_log, "--disk-cap-bytes", str(cap)]
+                "--cap-seconds", "20", "--d-log", args.d_log, "--disk-cap-bytes", str(cap),
+                *cases._campaign_argv(args.ledger)]                           # r3 fix ruling 2: the campaign pin
         fake = _FakeLaunch()
         n += 1
         try:

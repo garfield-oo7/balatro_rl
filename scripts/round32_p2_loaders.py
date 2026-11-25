@@ -16,10 +16,11 @@ Rules (Sol r2):
 - A pinned artifact is read only through `Pins.read`, which checks its sha256 and size; a new file at the expected
   path never substitutes for it (PinError, a ValueError). `Pins(record)` checks every pin once when built.
 - A game resolves only through the pinned capture index: one entry for the copy and deal, whose records, public and
-  hidden parts (gzipped JSON) match their own pins before they are parsed, and whose documents name that game (the
-  records, public and hidden documents' copy and deal, every decision row's and every artifact record's game). A
-  missing, resized, changed, unparseable or foreign part gives None: a refused row downstream, with its allocation
-  weight (`round32_p2_dispatch.build_units`).
+  hidden parts (gzipped JSON) match their own pins before they are parsed, whose documents carry the capture writer's
+  schema tag for their part (the public part also passes the reader's validator; Sol r3 D2), and whose documents name
+  that game (the records, public and hidden documents' copy and deal, every decision row's and every artifact record's
+  game). A missing, resized, changed, unparseable, foreign-schema or foreign-game part gives None: a refused row
+  downstream, with its allocation weight (`round32_p2_dispatch.build_units`).
 - `units_of` re-checks every campaign pin before it prepares anything: a changed Phase 1 result, sample list,
   coverage, gate verdict or capture index is a launch refusal (PinError), never a refused row. The gate verdict it is
   given must be the pinned one. The first keys come from the pinned Phase 1 result's roster windows
@@ -38,11 +39,13 @@ import json
 import os
 from pathlib import Path
 
+import round32_capture as rc
 import round32_p2_dispatch as dispatch
 import round32_p2_units as p2units
 
 PINNED = ("phase1_result", "sample", "coverage", "gate", "capture_index")
 PARTS = ("records", "public", "hidden")
+PART_SCHEMAS = {"records": rc.RECORDS_SCHEMA, "public": rc.SCHEMA + "/public", "hidden": rc.SCHEMA + "/hidden"}
 
 
 class PinError(ValueError):
@@ -123,9 +126,18 @@ class Pins:
 
 
 def _game_of(doc: dict, copy_: int, deal: int, part: str) -> bool:
-    """The document names game (copy, deal): its own copy and deal, and every decision row's or artifact record's."""
-    if not isinstance(doc, dict) or [doc.get("copy"), doc.get("deal")] != [copy_, deal]:
+    """The document is the capture writer's `part` of game (copy, deal): its schema tag is the writer's for that part
+    (the public part also passes `round32_capture.public_doc_failures`, the reader's validator; Sol r3 D2), and its
+    own copy and deal, and every decision row's or artifact record's, name that game."""
+    if not isinstance(doc, dict) or doc.get("schema") != PART_SCHEMAS[part] or \
+            [doc.get("copy"), doc.get("deal")] != [copy_, deal]:
         return False
+    if part == "public":
+        try:
+            if rc.public_doc_failures(doc):
+                return False
+        except (TypeError, ValueError, KeyError, AttributeError):       # a parseable but malformed document
+            return False
     items = doc.get("decisions") if part == "records" else doc.get("records")
     if not isinstance(items, list):
         return False

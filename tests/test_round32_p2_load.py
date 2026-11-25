@@ -56,6 +56,14 @@ def charge_of(receipt: dict, index: int = 0) -> dict:
                                     "active_sha256": rc.sha(receipt["active_seconds"])}}
 
 
+def charged(dlog: dict, seconds: float) -> None:
+    """Stage 2a r3 fix ruling 3, setup only: the D log's recorded ledger snapshot charges `seconds` (at least its
+    receipt's timing charge row), and the hard cap is that charge plus the recorded remaining cap, so the remaining cap
+    stays the hard cap less the recorded charges."""
+    dlog["ledger"]["charged_seconds"] = float(seconds)
+    dlog["cap_seconds"] = float(seconds) + float(dlog["remaining_cap_seconds"])
+
+
 def _conv() -> dict:
     t = {}
     for i in range(24):
@@ -126,7 +134,8 @@ class Case:
         adoc = {"log": self.a.log, "weights": self.a.weights}
         # Setup only (stage 2b r1 fix ruling 0): a complete timing receipt (wall 300 s over the first 20 passing units)
         # whose `choose_D` result is this D log (D 32 at the full caps, forecast 300 x 48 / 20 = 720 s, remaining cap
-        # 900 s of 1000 s), and a ledger record charging 100 s at a path that does not exist.
+        # 900 s of 1200 s), and a ledger record charging the timing launch's 300 s (stage 2a r3 fix ruling 3) at a path
+        # that does not exist.
         names = [u["unit"] for u in ordered if u["ok"]][:dispatch.TIMING_UNITS]
         wall = 300.0
         per = 2 * wall / len(names)
@@ -134,11 +143,11 @@ class Case:
                    "units": names, "active_seconds": dict.fromkeys(names, per), "sum_active_seconds": per * len(names),
                    "wall_seconds": wall, "implementation": copy.deepcopy(IMPL)}
         ledger = {"path": str((self.tmp / "no-such-host-ledger.jsonl").resolve()), "rows": 1, "bytes": 80,
-                  "sha256": "0" * 64, "charged_seconds": 100.0}
+                  "sha256": "0" * 64, "charged_seconds": 300.0}
         receipt = with_provenance(receipt, ordered, ledger["path"])          # stage 2a r3 D4: production fields
         return {"D": D, "loss_cap": 600, "clear_cap": 600, "work_units": len(ordered),
                 "forecast_seconds": wall * len(ordered) / len(names), "shortfall": False, "workers": 2, "host": "box",
-                "remaining_cap_seconds": 900.0, "cap_seconds": 1000.0,
+                "remaining_cap_seconds": 900.0, "cap_seconds": 1200.0,
                 "receipt": receipt, "receipt_sha256": rc.sha(receipt), "allocation": adoc,
                 "allocation_sha256": rc.sha(adoc), "timing_units_sha256": rc.sha(ordered),
                 "units_sha256": rc.sha(ordered), "order": [u["unit"] for u in ordered],
@@ -277,6 +286,7 @@ def test_timing_shortfall_gives_every_roster_rule_the_shortfall_reason(case):
     case.dlog.update(D=None, loss_cap=None, clear_cap=None, work_units=0, forecast_seconds=None, shortfall=True,
                      receipt=receipt, receipt_sha256=rc.sha(receipt), units_sha256=None, order=[],
                      charge=charge_of(receipt))
+    charged(case.dlog, receipt["wall_seconds"])                       # stage 2a r3 fix ruling 3: ledger totals
     case.write()
     got = case.load()
     assert got["shortfall"] is True

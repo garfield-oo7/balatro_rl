@@ -2141,6 +2141,26 @@ _BOUND: dict = {}
 _FIXTURE_CHARGE: dict = {}                     # resolved ledger -> seconds the fixture's own timing launches charged
 
 
+def _campaign_argv(ledger) -> list[str]:
+    """Stage 2a r3 fix ruling 2 (setup only): `["--campaign", PATH]` naming a synthetic pinned campaign record whose
+    host ledger is `ledger`, with no prior outputs and an empty capture index (every pin holds). Timing and run
+    launches through `round32_p2_dispatch.main` need a campaign record. Written beside the ledger."""
+    ledger = Path(ledger)
+    folder = ledger.parent / f"{ledger.name}.campaign"
+    folder.mkdir(parents=True, exist_ok=True)
+    files = {"phase1_result": ("phase1_result.json.gz", gzip.compress(b'{"table": []}', mtime=0)),
+             "sample": ("sample.tsv", b"copy\tdeal\twon\tend_cell\tdesign_weight\n"),
+             "coverage": ("coverage.json", b'{"complete": true}'), "gate": ("gate.json", b'{"verdict": "pass"}'),
+             "capture_index": ("capture_index.json", b'{"games": []}')}
+    record = {"ledger": str(ledger), "outputs": []}
+    for name, (fname, data) in files.items():
+        (folder / fname).write_bytes(data)
+        record[name] = {"path": str(folder / fname), "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+    path = folder / "campaign.json"
+    path.write_text(json.dumps(record))
+    return ["--campaign", str(path)]
+
+
 def _exact_timing(units: list, ledger, out, *, wall: float, workers: int = 1, cap: float = 1e12) -> dict:
     """A real timing launch through `round32_p2_dispatch.main` on `ledger` (stage 2a r2 ruling 1: the genuine receipt
     and ledger charge a D log needs), whose workers are process doubles that answer at once with a valid timing output
@@ -2186,7 +2206,7 @@ def _exact_timing(units: list, ledger, out, *, wall: float, workers: int = 1, ca
     with _patch.object(disp, "_Proc", _Double), _patch.object(disp.time, "monotonic", lambda: 0.0), \
             _patch.object(disp.time, "sleep", lambda t: None):
         disp.main(["timing", "--units", str(uf), "--out", str(out), "--ledger", str(ledger), "--workers", str(workers),
-                   "--cap-seconds", repr(float(cap))])
+                   "--cap-seconds", repr(float(cap)), *_campaign_argv(ledger)])    # r3 fix ruling 2: the campaign pin
     receipt = json.loads((out / "timing_receipt.json").read_text())
     assert receipt.get("complete") and receipt.get("wall_seconds") == wall, \
         f"test construction: the exact timing launch did not complete at {wall} s ({receipt})"
@@ -2290,7 +2310,7 @@ def _cli(d, monkeypatch, tmp_path, mode: str, units: list, *, workers: int = 2, 
     uf.write_text(json.dumps(units))
     monkeypatch.setattr(d, "worker_argv", logged)
     argv = [mode, "--units", str(uf), "--out", str(out), "--ledger", str(led), "--workers", str(workers),
-            "--cap-seconds", repr(float(cap))]
+            "--cap-seconds", repr(float(cap)), *_campaign_argv(led)]       # r3 fix ruling 2: the campaign pin
     if mode == "run":
         argv += ["--d-log", str(dl)]
     for r in deny:
@@ -2805,7 +2825,7 @@ def test_q8_resume_reuses_finished_units_only_under_the_same_binding(monkeypatch
     uf.write_text(json.dumps(units))
     dl.write_text(json.dumps(bound))
     argv = ["run", "--units", str(uf), "--out", str(out), "--ledger", str(led), "--workers", "1", "--cap-seconds",
-            repr(hard), "--d-log", str(dl)]
+            repr(hard), "--d-log", str(dl), *_campaign_argv(led)]          # r3 fix ruling 2: the campaign pin
     p = subprocess.Popen([sys.executable, "-c", _DISPATCH_CHILD, str(ROOT / "scripts"), *argv])
     t0 = time.monotonic()
     while not list((out / "units").glob("*.json.gz")) and p.poll() is None and time.monotonic() - t0 < 600:

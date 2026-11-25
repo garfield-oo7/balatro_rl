@@ -379,15 +379,18 @@ def _count(r) -> int | None:
 
 def _rr_route_failure(desc: dict, public: dict | None) -> str | None:
     """Why the point kind, first action and RR78 facts are not one plan 6.2 route (Sol r2 A5, coordinator ruling 5),
-    or None. Kind (b): NextRound first, the joined decision at its captured count >= 1. Kind (c): NextRound first (AO
-    v1 and NextRound), no RR78 facts. Kind (a) exit (NextRound first): in RR78's scope the joined decision at count 0;
-    out of scope no RR78 facts (scope is read from `public`; without it either is admitted here). Kind (a) non-exit:
-    no RR78 facts."""
+    or None. Kind (b): NextRound first, the joined decision at its captured count >= 1, inside RR78's scope (Sol r3
+    A5: outside it `_exit` would skip the joined decision; scope is read from `public`, and without it this scope check
+    is skipped). Kind (c): NextRound first (AO v1 and NextRound), no RR78 facts. Kind (a) exit (NextRound first): in
+    RR78's scope the joined decision at count 0; out of scope no RR78 facts (scope is read from `public`; without it
+    either is admitted here). Kind (a) non-exit: no RR78 facts."""
     kind, r = desc.get("kind"), desc.get("rr78")
     exit_ = (desc.get("first_action") or {}).get("type") == "NextRound"
     if kind == "b":
         if not exit_:
             return "kind (b) whose first action is not NextRound"
+        if public is not None and not public_in_scope(public):      # Sol r3 A5: no joined decision outside Antes 4-8
+            return "kind (b) outside RR78's scope (Antes 4-8)"
         return None if (_count(r) or 0) >= 1 else "kind (b) without its recorded decision at a count >= 1"
     if kind == "c":
         if not exit_:

@@ -128,6 +128,7 @@ def _case(tmp: Path) -> lf.Case:
     c.dlog["forecast_seconds"] = FORECAST
     c.dlog["ledger"] = {"path": str((tmp / "no-such-host-ledger.jsonl").resolve()), "rows": 1, "bytes": 80,
                         "sha256": "0" * 64, "charged_seconds": 100.0}
+    lf.charged(c.dlog, WALL)                                     # stage 2a r3 fix ruling 3: the timing charge's 300 s
     c.dlog["charge"] = lf.charge_of(c.dlog["receipt"])                    # stage 2a r3 D4: the receipt's charge row
     c.write()
     return c
@@ -632,6 +633,7 @@ def _shortfall_form(c: lf.Case, *, wall: float = 1e9) -> None:
     rec = _receipt(c, wall_seconds=wall)
     c.dlog.update(D=None, loss_cap=None, clear_cap=None, work_units=0, forecast_seconds=None, shortfall=True,
                   receipt=rec, receipt_sha256=rc.sha(rec), units_sha256=None, order=[], charge=lf.charge_of(rec))
+    lf.charged(c.dlog, wall)                                     # stage 2a r3 fix ruling 3: ledger totals
     c.write()
 
 

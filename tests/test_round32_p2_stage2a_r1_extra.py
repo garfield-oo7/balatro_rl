@@ -90,7 +90,8 @@ def test_ruling4_frozen_roots_come_from_their_owning_modules_and_reach_every_wor
     with patch.object(dispatch, "_Proc", side_effect=spawn):
         try:
             dispatch.main(["run", "--units", str(uf), "--out", str(out), "--ledger", args.ledger, "--workers", "1",
-                           "--cap-seconds", "20", "--d-log", args.d_log])
+                           "--cap-seconds", "20", "--d-log", args.d_log,
+                           *r1.cases._campaign_argv(args.ledger)])             # r3 fix ruling 2: the campaign pin
         except ValueError:
             pass
     if not got:
@@ -131,7 +132,8 @@ def test_ruling5_a_second_launch_on_one_host_ledger_refuses_at_once(tmp_path):
         uf.write_text(json.dumps(units))
         with patch.object(dispatch, "_Proc", side_effect=lambda *a: spawned.append(a)):
             code = dispatch.main(["run", "--units", str(uf), "--out", str(out), "--ledger", str(ledger), "--workers",
-                                  "1", "--cap-seconds", "20", "--d-log", args.d_log])
+                                  "1", "--cap-seconds", "20", "--d-log", args.d_log,
+                                  *r1.cases._campaign_argv(ledger)])           # r3 fix ruling 2: the campaign pin
         if code != 2 or spawned or (out / "exit.json").exists():
             bad.append(f"main under a held ledger: code {code}, {len(spawned)} spawns, exit marker "
                        f"{(out / 'exit.json').exists()}")

@@ -101,6 +101,8 @@ def _sh(out_file: Path, sleep: float = 0.0) -> list[str]:
 
 
 def _main(argv: list[str], worker: list[str]) -> int | None:
+    if argv[0] in ("timing", "run") and "--campaign" not in argv:      # r3 fix ruling 2 (setup): the campaign pin
+        argv = [*argv, *cases._campaign_argv(argv[argv.index("--ledger") + 1])]
     with patch.object(dispatch, "worker_argv", lambda roots, w=worker: list(w)):
         try:
             return dispatch.main(argv)
