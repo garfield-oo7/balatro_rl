@@ -370,13 +370,16 @@ def test_direct_pilot_eligibility_uses_the_coverage_case_worst_case():
     - Guard, full coverage, E_max all-later 0.52: E 9/40, outside 0.02: not eligible.
     - Probe, Small refused, 0.52: E 3/10, outside 0.12. The old rule: 3/10 + 0.12 = 0.42 >= floor, eligible. A8: 9/40 +
       0.12 = 0.345 < floor: not eligible. The plausibility answer (E's upper bound 3/10 + 0.12 >= floor) stays yes.
-    - Guard, Small refused, 0.6: outside 0.2, A8: 9/40 + 0.2 = 0.425 >= floor: still eligible."""
+    - Guard, Small refused, 0.7: outside 0.3. A9 v3 (FROZEN) removes the pilot coverage cell Small's E_max (12/30 x 1/4
+      = 0.1) from the outside credit: 9/40 + 0.3 - 0.1 = 0.425 >= floor: still eligible. (Was 0.6 before A9; raised by
+      the coordinator's A9-consequence ruling of 25 Nov 2026 so the guard keeps its purpose.)"""
     boss, small = S * 12 * Fraction(3, 4), S * 12 * Fraction(-3, 4) * CONV_SMALL
     assert (boss, boss + small) == (Fraction(3, 10), Fraction(9, 40))
-    x1, x2 = Fraction("0.52"), Fraction("0.6")
+    x1, x2 = Fraction("0.52"), Fraction("0.7")
+    emax_small = S * 12 * CONV_SMALL                      # A9: Small's E_max leaves the outside credit
     assert boss + small + (x1 - S * 15) < FLOOR
     assert boss + (x1 - S * 12) >= FLOOR > boss + small + (x1 - S * 12)
-    assert boss + small + (x2 - S * 12) >= FLOOR
+    assert boss + small + (x2 - S * 12 - emax_small) >= FLOOR
     bad, n = [], 3
     r = _run(_pilot_world(0.52, False))
     if r["direct_pilot_eligible"] is not False:
@@ -388,7 +391,7 @@ def test_direct_pilot_eligibility_uses_the_coverage_case_worst_case():
     if r["direct_pilot_eligible"] is not False:
         bad.append(f"probe: eligible {r['direct_pilot_eligible']}; A8 worst case {float(boss + small + x1 - S * 12)} "
                    f"is below the floor")
-    r = _run(_pilot_world(0.6, True))
+    r = _run(_pilot_world(0.7, True))
     if r["direct_pilot_eligible"] is not True:
         bad.append(f"guard large ceiling: eligible {r['direct_pilot_eligible']}, want True (0.425 >= floor)")
     _report("A8 item 3 pilot eligibility", bad, n, "pilots made eligible by a refused harmful cell")

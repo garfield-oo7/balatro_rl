@@ -69,23 +69,26 @@ def test_direct_pilot_winner_risk_uses_the_coverage_case_endpoint():
     eligibility. ... the endpoint is E's lower bound plus the coverage-case correction plus the outside ceiling."
 
     E = 3/10 on the validated Boss, worst case 3/10 - 3/40 = 9/40; E_max on validated cells 12/30; all-later E_max
-    0.55, so the outside ceiling is 0.15 and the plausibility answer is yes (3/10 + 0.15 >= floor).
+    0.65, so the outside ceiling is 0.25 and the plausibility answer is yes (3/10 + 0.25 >= floor). A9 v3 (FROZEN)
+    removes the pilot coverage cell Small's E_max (12/30 x 1/4 = 0.1) from the outside credit: credit 0.15. (Was 0.55
+    before A9; raised by the coordinator's A9-consequence ruling of 25 Nov 2026 so the test still isolates winner risk.)
     - One losing winner (W = 1/30): the E floor part holds (9/40 + 0.15 = 0.375), but the winner-risk part fails
-      (0.375 - 1/30 < floor): not eligible. The old endpoint (3/10 + 0.15 - 1/30 = 0.4167) would say eligible.
+      (0.375 - 1/30 < floor): not eligible. The old endpoint (3/10 + 0.25 - 1/30) would say eligible.
     - Guard, no losing winner (W = 0): 0.375 >= floor, eligible."""
-    e, worst, outside, W = S * 9, S * 9 + S * 12 * Fraction(-3, 4) * CONV_SMALL, Fraction("0.55") - S * 12, S
+    e, worst, outside, W = S * 9, S * 9 + S * 12 * Fraction(-3, 4) * CONV_SMALL, Fraction("0.65") - S * 12, S
+    credit = outside - S * 12 * CONV_SMALL                # A9: Small's E_max leaves the outside credit
     assert (e, worst) == (Fraction(3, 10), Fraction(9, 40))
     assert e < FLOOR <= e + outside
-    assert worst + outside >= FLOOR > worst + outside - W
+    assert worst + credit >= FLOOR > worst + credit - W
     assert e + outside - W >= FLOOR                       # the endpoint without item 3 would make the pilot eligible
-    r = _run(_winner_risk_world(1, 0.55))
+    r = _run(_winner_risk_world(1, 0.65))
     c = r["cells"][SMALL]
     assert not c["validated"] and c["coverage_case"], c
     assert abs(r["W"]["bound"] - float(W)) < 1e-9 and abs(r["E"]["main"]["lower"] - float(e)) < 1e-9, (r["W"], r["E"])
     assert abs(r["exposure"]["outside_ceiling"] - float(outside)) < 1e-9
     assert r["outside_reach_closes_gap"] is True
     assert r["direct_pilot_eligible"] is False
-    r = _run(_winner_risk_world(0, 0.55))
+    r = _run(_winner_risk_world(0, 0.65))
     assert r["W"]["bound"] == 0 and r["direct_pilot_eligible"] is True
 
 
