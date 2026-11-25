@@ -43,6 +43,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import random
+import types
 
 import jackdaw.engine.actions as A
 import numpy as np
@@ -73,19 +74,53 @@ def isolation_state(public: dict, descriptor: dict):
 
 
 # ------------------------------------------------------------------------------------------------ U_T and pack picks
+def _known_info(info) -> bool:
+    """The engine's target-info result (min, max, needs) is fully known: two integers and a boolean."""
+    if not isinstance(info, (tuple, list)) or len(info) != 3:
+        return False
+    lo, hi, needs = info
+    return all(isinstance(x, int) and not isinstance(x, bool) for x in (lo, hi)) and isinstance(needs, bool)
+
+
+def _resolve_among(tuples, key: str, row: dict, area: str, e: int, ctx: dict) -> rules.Tuple_:
+    """`round32_rules.resolve`'s own ranking code run over `tuples` in place of the captured-fact tuple list: the
+    frozen function is called with a globals map whose `legal_tuples` returns `tuples`. The frozen module is not
+    changed (Sol r2 A3: the engine check is applied to the eligible tuples before U_T's ranking)."""
+    scope = dict(rules.resolve.__globals__, legal_tuples=lambda *_: list(tuples))
+    ranked = types.FunctionType(rules.resolve.__code__, scope, rules.resolve.__name__, rules.resolve.__defaults__,
+                                rules.resolve.__closure__)
+    return ranked(key, row, area, e, ctx)
+
+
+def _use(area: str, e: int, t) -> object:
+    """The engine action that uses the consumable at `area`[e] on hand positions `t`."""
+    if area == "pack_cards":
+        return A.PickPackCard(card_index=e, target_indices=tuple(t))
+    return A.UseConsumable(card_index=e, target_indices=tuple(t))
+
+
 def _ut(game, area: str, e: int) -> rules.Tuple_:
     """U_T (plan 4.2 with A1) through `round32_rules.resolve` on facts read from the bare game: the engine's target
-    counts, the visible hand positions (a face-down card is never a target), the forced card."""
+    counts, the visible hand positions (a face-down card is never a target), the forced card. A target-info result
+    that is not fully known is "unknown" (A6 item 22). U_T ranks only the visible tuples whose use the engine's action
+    check accepts (Sol r2 A3: legality before the frozen ranking): "unavailable" when none is a preferred tuple."""
     d = game.to_dict()
-    lo, hi, needs = game._g.consumable_target_info(area, e)          # noqa: SLF001
+    info = game._g.consumable_target_info(area, e)                  # noqa: SLF001
+    if not _known_info(info):
+        return rules.Tuple_("unknown")
+    lo, hi, needs = info
     hand = d["areas"]["hand"]
-    row = {"targeting": {area: [{"i": e, "key": d["areas"][area][e]["center"], "min": int(lo), "max": int(hi),
-                                 "needs": bool(needs)}],
+    row = {"targeting": {area: [{"i": e, "key": d["areas"][area][e]["center"], "min": lo, "max": hi,
+                                 "needs": needs}],
                          "card_mask": "".join("0" if c.get("facing") == "back" else "1" for c in hand),
                          "forced_card": next((i for i, c in enumerate(hand)
                                               if (c.get("ability") or {}).get("forced_selection")), None)},
            "pack": {"dealt_hand": [rc.card_brief(c) for c in hand]}}
-    return rules.resolve(d["areas"][area][e]["center"], row, area, e, rules.context(_state(d)))
+    tuples = rules.legal_tuples(row, area, e)
+    if tuples is None:
+        return rules.Tuple_("unknown")
+    legal = [t for t in tuples if game.check(_use(area, e, t)) is None]
+    return _resolve_among(legal, d["areas"][area][e]["center"], row, area, e, rules.context(_state(d)))
 
 
 def _state(d: dict) -> dict:
@@ -294,9 +329,9 @@ def _k4_try(arm: Arm):
     if u.status == "unknown":
         raise Stop("unknown targeting")
     if u.status not in ("tuple", "untargeted"):
-        return None
+        return None                                    # no legal preferred use: keep the Tarot (Sol r1, r2 A3)
     use = A.UseConsumable(card_index=i, target_indices=tuple(u.cards))
-    return use if arm.game.check(use) is None else None       # no legal preferred use: keep the Tarot (Sol r1 A3)
+    return use if arm.game.check(use) is None else None
 
 
 def _play(arm: Arm, dr: _Draw, public: dict, rule_arm: bool) -> None:
@@ -328,14 +363,56 @@ CANDIDATE_TYPE = {"K1": "BuyCard", "K4": "BuyCard", "K2": "OpenBooster", "K5": "
                   "K9": "OpenBooster", "K11": "RedeemVoucher", "K12": "NextRound"}      # plan 4.3's action per rule
 
 
-def route_failure(desc: dict) -> str | None:
+def public_in_scope(public: dict) -> bool:
+    """RR78's scope on an expanded public record: the next blind is in Antes 4-8."""
+    o, _ = rc.next_blind_of({"round_resets": {"ante": public.get("round_resets/ante"),
+                                              "blind_states": public.get("round_resets/blind_states")}})
+    return o is not None and 4 <= (o - 1) // 3 + 1 <= 8
+
+
+def _count(r) -> int | None:
+    x = r.get("rerolls") if isinstance(r, dict) else None
+    return x if isinstance(x, int) and not isinstance(x, bool) else None
+
+
+def _rr_route_failure(desc: dict, public: dict | None) -> str | None:
+    """Why the point kind, first action and RR78 facts are not one plan 6.2 route (Sol r2 A5, coordinator ruling 5),
+    or None. Kind (b): NextRound first, the joined decision at its captured count >= 1. Kind (c): NextRound first (AO
+    v1 and NextRound), no RR78 facts. Kind (a) exit (NextRound first): in RR78's scope the joined decision at count 0;
+    out of scope no RR78 facts (scope is read from `public`; without it either is admitted here). Kind (a) non-exit:
+    no RR78 facts."""
+    kind, r = desc.get("kind"), desc.get("rr78")
+    exit_ = (desc.get("first_action") or {}).get("type") == "NextRound"
+    if kind == "b":
+        if not exit_:
+            return "kind (b) whose first action is not NextRound"
+        return None if (_count(r) or 0) >= 1 else "kind (b) without its recorded decision at a count >= 1"
+    if kind == "c":
+        if not exit_:
+            return "kind (c) whose first action is not NextRound"
+        return None if r is None else "kind (c) with RR78 facts"
+    if kind != "a":
+        return f"point kind {kind!r}"
+    if not exit_:
+        return None if r is None else "kind (a) non-exit with RR78 facts"
+    if public is None:
+        return None if r is None or _count(r) == 0 else "kind (a) exit whose recorded decision is not at count 0"
+    if public_in_scope(public):
+        return None if _count(r) == 0 else "in-scope kind (a) exit without its recorded decision at count 0"
+    return None if r is None else "out-of-scope kind (a) exit with RR78 facts"
+
+
+def route_failure(desc: dict, public: dict | None = None) -> str | None:
     """Why a descriptor's rule, candidate and point kind cannot be one route (plan 4.3, 6.2; A4 item 9; A6 item 16;
-    Sol r1 A5), or None. The null rule has rule and candidate None. A roster rule names its plan 4.3 action, with its
-    public entity (none for K12's NextRound) and no targets. K12 acts only on the network's own Reroll or BuyCard at
-    kind (a) (`round32_rules.evaluate`)."""
+    Sol r1 A5, Sol r2 A5), or None. The null rule has rule and candidate None. A roster rule names its plan 4.3 action,
+    with its public entity (none for K12's NextRound) and no targets. K12 acts only on the network's own Reroll or
+    BuyCard at kind (a) (`round32_rules.evaluate`). Every descriptor's kind, first action and RR78 facts must be one
+    route (`_rr_route_failure`, given the anchor's `public` for RR78's scope)."""
     rule, cand = desc.get("rule"), desc.get("candidate")
     if rule is None or cand is None:
-        return None if rule is None and cand is None else f"rule {rule!r} with candidate {cand!r}"
+        if not (rule is None and cand is None):
+            return f"rule {rule!r} with candidate {cand!r}"
+        return _rr_route_failure(desc, public)
     if rule not in ROSTER:
         return f"rule {rule!r} is not on the Phase 2 roster"
     if not isinstance(cand, dict) or cand.get("type") != CANDIDATE_TYPE[rule]:
@@ -348,14 +425,14 @@ def route_failure(desc: dict) -> str | None:
     if rule == "K12" and (desc.get("kind") != "a" or (desc.get("first_action") or {}).get("type")
                           not in ("Reroll", "BuyCard")):
         return "K12 outside the network's own Reroll or BuyCard at kind (a)"
-    return None
+    return _rr_route_failure(desc, public)
 
 
 def play_pair(public: dict, descriptor: dict, bank: str, draw: int) -> dict:
     """One paired draw (module docstring)."""
     if bank not in ("A", "B") or not isinstance(draw, int) or isinstance(draw, bool) or draw < 0:
         raise ValueError(f"bank {bank!r} draw {draw!r}: bank A or B and a draw index >= 0")
-    if why := route_failure(descriptor):
+    if why := route_failure(descriptor, public):
         raise ValueError(f"inconsistent rule, candidate and point kind: {why}")
     token, cells = descriptor["token"], list(descriptor.get("cells") or [])
     try:

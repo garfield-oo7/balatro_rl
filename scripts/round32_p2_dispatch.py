@@ -88,6 +88,7 @@ GATE_VERDICTS = ("pass", "fail", "incomplete")
 RECEIPT_KEYS = ("complete", "D", "banks", "workers", "host", "units", "active_seconds", "sum_active_seconds",
                 "wall_seconds")
 NR = {"type": "NextRound", "entity_sid": None, "target_sids": []}
+HELPER_KEYS = ("type", "step", "entity_sid", "card_sids", "cards")          # the capture writer's helper shape (D1)
 ACTION_NAMES = {rc.CASH_OUT: "CashOut", rc.REROLL: "Reroll", rc.NEXT_ROUND: "NextRound", rc.SKIP_PACK: "SkipPack",
                 rc.BUY: "BuyCard", rc.SELL_JOKER: "SellCard", rc.SELL_CONS: "SellCard", rc.USE: "UseConsumable",
                 rc.REDEEM: "RedeemVoucher", rc.OPEN: "OpenBooster", rc.PICK: "PickPackCard",
@@ -116,9 +117,7 @@ def _require(cond, why: str) -> None:
 
 
 def _in_scope(public: dict) -> bool:
-    o, _ = rc.next_blind_of({"round_resets": {"ante": public.get("round_resets/ante"),
-                                              "blind_states": public.get("round_resets/blind_states")}})
-    return o is not None and 4 <= (o - 1) // 3 + 1 <= 8
+    return arms.public_in_scope(public)
 
 
 def _int(x) -> bool:
@@ -142,6 +141,8 @@ def _anchor(docs: dict, first) -> tuple[dict, dict, dict]:
     row = rows[0]
     _require(sum(1 for r in records["decisions"] if isinstance(r, dict) and r.get("row") == row.get("row")) == 1,
              f"decision row id {row.get('row')!r} is not unique")
+    _require(isinstance(public, dict) and isinstance(hidden, dict), "an artifact document is not an object")
+    _require([public.get("copy"), public.get("deal")] == game, "the public artifact does not name this game")
     for name, doc in (("public", public), ("hidden", hidden)):
         _require([doc.get("copy", game[0]), doc.get("deal", game[1])] == game, f"the {name} artifact is another game's")
         _require(isinstance(doc.get("records"), list) and isinstance(doc.get("blobs"), dict), f"{name} artifact absent")
@@ -212,20 +213,27 @@ def _rr78_facts(docs: dict, row: dict) -> dict:
         _require(row.get("kind") == "b" and row.get("rr_k") == k and row.get("proposal") is None,
                  f"count {k} is not the kind (b) point")
     _require(row.get("rr_next") in (None, e["next"]), "rr_next is not the firing's")
+    sx = row.get("scripted_exclusions")
+    _require(sx is None or (isinstance(sx, dict) and [sx.get(x) for x in ("rule", "firing", "k", "outcome", "next")]
+                            == ["RR78", f["key"], k, e["outcome"], e["next"]]),
+             "scripted exclusions are not the firing's evaluation")
     helpers = f.get("helpers")
     want = [rc.REROLL] * (n - 1) + ([rc.SELL_JOKER, rc.BUY] if trade else [])
     _require(isinstance(helpers, list) and len(helpers) == len(want), f"{len(helpers or [])} helpers, want {len(want)}")
     for i, (h, t) in enumerate(zip(helpers, want)):
-        _require(isinstance(h, dict) and _int(h.get("type")) and h["type"] == t, f"helper {i}: type {h.get('type')!r}")
+        _require(isinstance(h, dict) and all(x in h for x in HELPER_KEYS), f"helper {i}: not the full helper shape")
+        _require(_int(h.get("type")) and h["type"] == t, f"helper {i}: type {h.get('type')!r}")
         _require(h.get("step") == start + i, f"helper {i}: step {h.get('step')!r}, want {start + i}")
         _require(h.get("cards") is None and h.get("card_sids") is None, f"helper {i}: a card selection")
         _require(h.get("entity_sid") is None if t == rc.REROLL else _int(h.get("entity_sid")),
                  f"helper {i}: entity {h.get('entity_sid')!r}")
     legs = [None, None]
-    if e["next"] == "trade":
-        legs = [helpers[k]["entity_sid"], helpers[k + 1]["entity_sid"]]
-        chosen = e["eval"]
-        _require([chosen.get("sell_sid"), chosen.get("buy_sid")] == legs, "trade legs are not the chosen pair")
+    if trade:                                          # every anchor sharing the firing binds its final trade (Sol r2 D1)
+        trade_legs = [helpers[n - 1]["entity_sid"], helpers[n]["entity_sid"]]
+        _require([last["eval"].get("sell_sid"), last["eval"].get("buy_sid")] == trade_legs,
+                 "trade legs are not the chosen pair")
+        if e["next"] == "trade":
+            legs = trade_legs
     facts = {"rerolls": k, "next": e["next"], "sell_sid": legs[0], "buy_sid": legs[1]}
     _require(rb.count_failure(k) is None and rb.decision_failure({x: facts[x] for x in rb.DECISION_KEYS}) is None,
              "RR78 facts outside their domain")
@@ -315,7 +323,7 @@ def prepare(rule: str, docs: dict, first, gate: str) -> dict:
         return _refused(chk["reason"], _map_detail(pub, desc, chk))
     if cand_gap is not None:
         return _refused(GAP, cand_gap)
-    if why := arms.route_failure(desc):
+    if why := arms.route_failure(desc, pub):
         return _refused(GAP, f"inconsistent rule, candidate and point kind: {why}")
     if control_lacks_rr78(gate, desc, pub):
         return _refused(LACKS_RR78)
@@ -332,6 +340,15 @@ def _docs_failure(docs, copy_, deal) -> str | None:
     if [docs["records"].get("copy"), docs["records"].get("deal")] != [copy_, deal]:
         return "the records part names no game"
     return None
+
+
+def _verified_firing(docs, first) -> str | None:
+    """The firing key of the anchor row, read only from a row the join verifies (Sol r2 D2); None otherwise."""
+    try:
+        row, _, _ = _anchor(docs, first)
+    except _GAPS:
+        return None
+    return row.get("rr_firing")
 
 
 def build_units(allocation, docs_of, first_of, gate: str) -> list[dict]:
@@ -355,11 +372,8 @@ def build_units(allocation, docs_of, first_of, gate: str) -> list[dict]:
             p = prepare(w["rule"], docs, first, gate)
         if p["ok"]:
             p["descriptor"]["cells"] = sorted({k.split(":")[4] for k in w["units"]}, key=alloc.cell_order)
-        rows = [] if first is None or not isinstance(docs, dict) else \
-            [r for r in (docs.get("records") or {}).get("decisions") or []
-             if isinstance(r, dict) and [r.get("step"), r.get("order"), r.get("kind")] == first]
         out.append({"unit": f"{w['rule']}-{w['hash'][:16]}", "rule": w["rule"], "hash": w["hash"], "copy": w["copy"],
-                    "deal": w["deal"], "firing": rows[0].get("rr_firing") if len(rows) == 1 else None,
+                    "deal": w["deal"], "firing": _verified_firing(docs, first) if p["reason"] != GAP else None,
                     "units": w["units"], "first": first, **p})
     return out
 
@@ -485,9 +499,9 @@ def input_failure(public, descriptor) -> str | None:
         pm.check_descriptor(descriptor)
         if not isinstance(descriptor.get("cells"), list) or not descriptor["cells"] or not descriptor["token"]:
             return "descriptor lacks its target cells or routing token"
-        if why := arms.route_failure(descriptor):
-            return why
         pm.check_public(public)
+        if why := arms.route_failure(descriptor, public):
+            return why
     except pm.Malformed as e:
         return str(e)
     return None
@@ -593,7 +607,7 @@ def ledger_lock(ledger):
 
 class _Proc:
     def __init__(self, unit: dict, argv: list[str], payload: bytes):
-        self.unit, self.t0, self.paused, self.t_end = unit, time.monotonic(), 0.0, None
+        self.unit, self.t0, self.t_end = unit, time.monotonic(), None
         self.p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   close_fds=True)
         self.box: dict = {}
@@ -623,27 +637,55 @@ class _Proc:
         return self.t_end if self.t_end is not None else time.monotonic()
 
 
+ISOLATION = b"isolation_state changed"        # the AssertionError text of `round32_p2_arms.play_pair`
+
+
+def _isolation(w) -> str | None:
+    """The isolation failure a failed worker reported (A6 item 20): its AssertionError line, else None."""
+    err = (w.box.get("err") or b"") if isinstance(getattr(w, "box", None), dict) else b""
+    if ISOLATION not in err or b"AssertionError" not in err:
+        return None
+    line = next((x for x in reversed(err.decode(errors="replace").splitlines()) if "AssertionError" in x), "")
+    return "isolation failure: " + line.strip()[-300:]
+
+
 def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roots: list[str], out: Path,
-            ledger: Path, on_done) -> tuple[str, dict]:
+            ledger: Path, on_done, *, launch: str | None = None) -> tuple[str, dict]:
     """Runs `todo` on up to `workers` processes until done or stopped (module docstring) and charges the launch to
-    `ledger` (always, also when the dispatcher itself fails, and before any diagnostic write): wall seconds from the
-    first spawn to the last worker's end, less the time paused on battery (A6 item 17). Every worker input is checked
-    against the allowlist before the first spawn (ValueError). The deadline and SIGTERM are rechecked before every
-    spawn, after result processing and after a power probe. Every POWER_EVERY seconds `power()` is sampled; on battery
-    the workers are frozen (SIGSTOP) and nothing is dispatched until AC returns (SIGCONT). Returns (status, {unit:
-    active seconds of finished units}); a worker's active seconds run to its own end and exclude paused time."""
+    `ledger` (always, also when the dispatcher itself or a teardown step fails, and before any diagnostic write): wall
+    seconds from the first spawn to the last worker's end, less the battery pauses inside that interval (A6 item 17,
+    Sol r2 D7). The ledger row carries the launch id `launch`, OUT (the host output inventory) and the digests of the
+    unit names and of the finished units' active seconds; an isolation failure adds "fatal" (A6 item 20, coordinator ruling 3). Every worker input is checked
+    against the allowlist before the first spawn (ValueError). The deadline and SIGTERM are rechecked at each pass,
+    after a power probe, and right before each process is created (after its payload and argv are built). Every
+    POWER_EVERY seconds `power()` is sampled; on battery the workers are frozen (SIGSTOP) and nothing is dispatched
+    until AC returns (SIGCONT). Teardown kills every worker in flight even when one kill fails, restores the SIGTERM
+    handler and charges the launch "failed" before re-raising. Returns (status, {unit: active seconds of finished
+    units}); a worker's active seconds run from its spawn to its own end, less the pauses inside that interval."""
     for u in todo:
         if why := input_failure(u.get("public"), u.get("descriptor")):
             raise ValueError(f"worker input of {u.get('unit')} refused before spawn: {why}")
     roots = _roots(roots, out, ledger)
+    launch = launch or secrets.token_hex(12)
     host, active, running, pending, spawned = socket.gethostname(), {}, [], list(todo), []
     stop = {"term": False}
-    t_first, status, paused, paused_at, probed = None, "failed", 0.0, None, -math.inf
+    pauses: list[list] = []                    # battery pauses [start, end or None], on the monotonic clock
+    t_first, status, probed, fatal = None, "failed", -math.inf, None
 
-    def row(w: _Proc, st: str) -> dict:
+    def paused_in(a: float, b: float) -> float:
+        tot = 0.0
+        for s0, s1 in pauses:
+            lo, hi = max(a, s0), min(b, b if s1 is None else s1)
+            tot += max(0.0, hi - lo)
+        return tot
+
+    def active_of(w) -> float:
         end = w.ended()
+        return end - w.t0 - paused_in(w.t0, end)
+
+    def row(w, st: str) -> dict:
         r = {"unit": w.unit["unit"], "pid": w.p.pid, "host": host, "mode": mode, "status": st,
-             "active_seconds": end - w.t0 - w.paused - (end - max(paused_at, w.t0) if paused_at is not None else 0.0)}
+             "active_seconds": active_of(w)}
         if st == "failed":
             r["error"] = (w.box.get("err") or b"").decode(errors="replace")[-2000:]
         return r
@@ -653,9 +695,10 @@ def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roo
         paused on battery (an open pause included, A6 item 17)."""
         if stop["term"]:
             return "interrupted"
-        now = time.monotonic()
-        if t_first is not None and now - t_first - paused - (now - paused_at if paused_at is not None else 0.0) >= limit:
-            return "capped"
+        if t_first is not None:
+            now = time.monotonic()
+            if now - t_first - paused_in(t_first, now) >= limit:
+                return "capped"
         return None
 
     with ledger_lock(ledger):
@@ -666,27 +709,28 @@ def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roo
                 return status, active
             status = "complete"
             while pending or running:
-                now = time.monotonic()
                 if (h := halted()) is not None:
                     status = h
                     break
+                now = time.monotonic()
                 if now - probed >= POWER_EVERY:
                     probed = now
                     ok, text = power()
                     now = time.monotonic()
-                    if (not ok) == (paused_at is None):
+                    on_battery = bool(pauses) and pauses[-1][1] is None
+                    if (not ok) != on_battery:
                         for w in running:
                             w.signal(signal.SIGSTOP if not ok else signal.SIGCONT)
                         if not ok:
-                            paused_at = now
+                            pauses.append([now, None])
                         else:
-                            paused += now - paused_at
-                            for w in running:
-                                w.paused += now - max(paused_at, w.t0)
-                            paused_at = None
+                            pauses[-1][1] = now
                         _append(out / "power.jsonl", {"event": "pause" if not ok else "resume", "power": text,
                                                       "t": time.time()})
-                if paused_at is not None:
+                    if (h := halted()) is not None:        # a probe can block past the deadline (Sol r2 D7)
+                        status = h
+                        break
+                if pauses and pauses[-1][1] is None:
                     time.sleep(0.2)
                     continue
                 for w in [w for w in running if w.p.poll() is not None]:
@@ -698,17 +742,21 @@ def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roo
                         ok, w.box["err"] = False, f"dispatcher: {type(e).__name__}: {e}".encode()
                     _append(out / "workers.jsonl", row(w, "ok" if ok else "failed"))
                     if not ok:
-                        status = "failed"
+                        status, fatal = "failed", (_isolation(w) if w.p.returncode != 0 else None)
                         break
-                    active[w.unit["unit"]] = w.ended() - w.t0 - w.paused
+                    active[w.unit["unit"]] = active_of(w)
                 if status == "failed":
                     break
                 while pending and len(running) < workers:
-                    if (h := halted()) is not None:        # rechecked before every spawn (Sol r1 D7)
+                    if halted() is not None:
                         break
-                    u = pending.pop(0)
+                    u = pending[0]
                     payload = json.dumps({"public": u["public"], "descriptor": u["descriptor"], "D": D}).encode()
-                    running.append(_Proc(u, worker_argv(roots), payload))
+                    argv = worker_argv(roots)
+                    if halted() is not None:                # rechecked right before process creation (Sol r2 D7)
+                        break
+                    pending.pop(0)
+                    running.append(_Proc(u, argv, payload))
                     spawned.append(running[-1])
                     t_first = running[-1].t0 if t_first is None else t_first
                 time.sleep(0.02)
@@ -716,18 +764,53 @@ def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roo
             status = "failed"
             raise
         finally:
-            for w in running:
-                w.kill()
-            signal.signal(signal.SIGTERM, old)
+            errors = []
+            for w in running:                          # every worker, even when one kill fails (Sol r2 D7)
+                try:
+                    w.kill()
+                except Exception as e:  # noqa: BLE001
+                    errors.append(e)
+            try:
+                signal.signal(signal.SIGTERM, old)
+            except Exception as e:  # noqa: BLE001
+                errors.append(e)
+            if errors:
+                status = "failed"
             try:
                 if t_first is not None:            # the charge comes first: diagnostics may fail after it
-                    end = max(w.ended() for w in spawned)
-                    charge = end - t_first - paused - (max(0.0, end - paused_at) if paused_at is not None else 0.0)
-                    _append(ledger, {"mode": mode, "host": host, "wall_seconds": charge, "status": status})
+                    ends = []
+                    for w in spawned:
+                        try:
+                            ends.append(w.ended())
+                        except Exception:  # noqa: BLE001
+                            ends.append(time.monotonic())
+                    end = max(ends)
+                    r = {"mode": mode, "host": host, "wall_seconds": end - t_first - paused_in(t_first, end),
+                         "status": status, "launch": launch, "out": os.path.realpath(str(out)),
+                         "todo_sha256": rc.sha([u["unit"] for u in todo]), "active_sha256": rc.sha(active)}
+                    if fatal:
+                        r["fatal"] = fatal
+                    _append(ledger, r)
             finally:
                 for w in running:
-                    _append(out / "workers.jsonl", row(w, "killed"))
+                    try:
+                        _append(out / "workers.jsonl", row(w, "killed"))
+                    except Exception:  # noqa: BLE001
+                        pass
+            if errors:
+                raise errors[0]
     return status, active
+
+
+def _fatal(rows: list[dict]) -> str | None:
+    """The isolation failure recorded on a host ledger, if any: it stops Phase 2 on that host (A6 item 20,
+    coordinator ruling 3)."""
+    return next((r["fatal"] for r in rows if isinstance(r, dict) and r.get("fatal")), None)
+
+
+def _outputs(rows: list[dict]) -> list[str]:
+    """Every output folder the host ledger's launches wrote (the host output inventory, plan 9)."""
+    return list(dict.fromkeys(r["out"] for r in rows if isinstance(r, dict) and isinstance(r.get("out"), str)))
 
 
 def _exit(out: Path, mode: str, status: str, units: list[dict], finished: set, error: str | None = None) -> int:
@@ -780,19 +863,63 @@ def _unit_doc(unit: dict, worker: dict, D: int) -> dict:
             "D": D, "pairs": pairs}
 
 
+OUTCOMES = ("cleared", "not_cleared", "unsupported")
+TRACE_KEYS = ("start_hash", "trace")
+
+
+def _num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def _arm_problems(arm, cells: list, sampled: bool) -> list[str]:
+    """Why one stored ARM is incomplete for the readout (Sol r2 D6), empty when it is complete: results naming exactly
+    the requested cells, each {"outcome" in OUTCOMES, "reason" str or None, "save" bool}; the five flags as booleans;
+    exit cash (integer or None), hand decisions (integer >= 0) and adapter use (boolean); the start hash and trace
+    exactly on the sampled draws."""
+    if not isinstance(arm, dict):
+        return ["not an object"]
+    out = []
+    res = arm.get("results")
+    if not isinstance(res, dict) or sorted(res) != sorted(cells):
+        out.append("results do not name exactly the requested cells")
+    else:
+        for c, v in res.items():
+            if not isinstance(v, dict) or v.get("outcome") not in OUTCOMES or "reason" not in v or \
+                    not (v["reason"] is None or isinstance(v["reason"], str)) or not isinstance(v.get("save"), bool):
+                out.append(f"cell {c}: outcome, reason or save record")
+    flags = arm.get("flags")
+    if not isinstance(flags, dict) or sorted(flags) != sorted(arms.FLAG_KEYS) or \
+            not all(isinstance(flags[k], bool) for k in arms.FLAG_KEYS):
+        out.append("flags")
+    if "exit_cash" not in arm or not (arm["exit_cash"] is None or _int(arm["exit_cash"])):
+        out.append("exit cash")
+    if not _int(arm.get("hand_decisions")) or arm["hand_decisions"] < 0:
+        out.append("hand decisions")
+    if not isinstance(arm.get("adapter_rr78"), bool):
+        out.append("adapter use")
+    if sampled != isinstance(arm.get("trace"), list) or sampled != ("start_hash" in arm) or \
+            (sampled and not (arm["start_hash"] is None or isinstance(arm["start_hash"], str))):
+        out.append("trace outside the draws 0-3 sample, or missing in it")
+    return out
+
+
 def unit_problems(doc, unit: dict, D: int) -> list[str]:
-    """Why a stored unit cannot be reused for `unit` at D (Sol r1 D6), empty when it can: its identity and token; both
-    banks with D records, each at its bank and draw, with a pair status and both arms; every arm's results naming
-    the same cells, all among the unit's target cells; traces exactly on draws 0-3."""
+    """Why a stored unit cannot be reused for `unit` at D (Sol r1 and r2 D6), empty when it can: its identity, token,
+    D and requested cells; both banks with exactly D records, each at its bank and draw; per record a pair status, a
+    reason (a string for an unsupported pair, None for an ok one) and a cash difference (a number for an ok pair,
+    None for an unsupported one); and both arms complete (`_arm_problems`) for exactly the unit's requested cells.
+    Applied on publication and on resume."""
     if not isinstance(doc, dict):
         return ["not an object"]
     bad = [f"{k} differs" for k in ("unit", "rule", "copy", "deal", "hash", "units") if doc.get(k) != unit.get(k)]
     if doc.get("token") != unit["descriptor"]["token"] or doc.get("D") != D:
         bad.append("token or D differs")
+    cells = list(unit["descriptor"].get("cells") or [])
+    if doc.get("cells") != cells or not cells:
+        bad.append("requested cells differ")
     pairs = doc.get("pairs")
     if not isinstance(pairs, dict) or sorted(pairs) != sorted(BANKS):
         return bad + ["banks differ"]
-    cells, allowed = None, set(unit["descriptor"].get("cells") or [])
     for b in BANKS:
         recs = pairs[b]
         if not isinstance(recs, list) or len(recs) != D:
@@ -803,20 +930,25 @@ def unit_problems(doc, unit: dict, D: int) -> list[str]:
                     r.get("status") not in ("ok", "unsupported"):
                 bad.append(f"{b}{i}: identity or status")
                 continue
+            ok = r["status"] == "ok"
+            if "reason" not in r or (r["reason"] is None) != ok or not (r["reason"] is None or isinstance(r["reason"], str)):
+                bad.append(f"{b}{i}: pair reason")
+            if "cash_diff" not in r or (ok and not _num(r["cash_diff"])) or (not ok and r["cash_diff"] is not None):
+                bad.append(f"{b}{i}: pair cash difference")
             for side in ("control", "treatment"):
-                arm = r.get(side)
-                res = arm.get("results") if isinstance(arm, dict) else None
-                if not isinstance(res, dict) or not set(res) <= allowed:
-                    bad.append(f"{b}{i} {side}: results")
-                    continue
-                cells = set(res) if cells is None else cells
-                if set(res) != cells:
-                    bad.append(f"{b}{i} {side}: results name other cells")
-                if (i < SAMPLED_DRAWS) != isinstance(arm.get("trace"), list):
-                    bad.append(f"{b}{i} {side}: trace outside the draws 0-3 sample, or missing in it")
+                bad += [f"{b}{i} {side}: {why}" for why in _arm_problems(r.get(side), cells, i < SAMPLED_DRAWS)]
             if len(bad) > 8:
                 return bad
     return bad
+
+
+def validate_unit(doc, bound) -> None:
+    """The portable unit validator (stage 2b): ValueError on any D6 violation of the stored unit `doc` against
+    `bound` = {"unit": its UNITS row, "D": the bound D}. Pure: reads no file, host or source tree."""
+    if not isinstance(bound, dict) or not isinstance(bound.get("unit"), dict) or not _int(bound.get("D")):
+        raise ValueError("validate_unit needs bound = {'unit': UNITS row, 'D': int}")
+    if why := unit_problems(doc, bound["unit"], bound["D"]):
+        raise ValueError("unit refused: " + "; ".join(why[:8]))
 
 
 def _out_size(out: Path) -> int:
@@ -863,13 +995,113 @@ def runtime() -> dict:
     return {"engine": balatro_wrappers.engine_provenance(), "python": sys.version, "executable": sys.executable}
 
 
+DLOG_BINDING_KEYS = ("charge", "full_work_units")   # D4 provenance, required by `write_dlog` and `verify_dlog` only
+RECEIPT_BINDING_KEYS = ("units_sha256", "runtime", "charge")
+
+
+def charge_failure(receipt: dict, rows: list[dict]) -> tuple[str | None, int | None]:
+    """(why the receipt's timing charge is not on `rows`, the charge row's index): the receipt names one completed
+    timing launch (`charge` = {"ledger", "launch"}) and exactly one ledger row carries that launch id, in timing mode,
+    complete, on the receipt's host, charging the receipt's wall seconds and active seconds for the receipt's timed
+    units (Sol r2 D4)."""
+    ch = receipt.get("charge") if isinstance(receipt, dict) else None
+    if not isinstance(ch, dict) or not isinstance(ch.get("launch"), str) or not ch["launch"]:
+        return "the receipt names no timing launch charge", None
+    hits = [i for i, r in enumerate(rows) if isinstance(r, dict) and r.get("launch") == ch["launch"]]
+    if len(hits) != 1:
+        return f"{len(hits)} ledger rows carry the receipt's launch charge", None
+    r = rows[hits[0]]
+    if [r.get("mode"), r.get("status"), r.get("host")] != ["timing", "complete", receipt.get("host")] or \
+            r.get("wall_seconds") != receipt.get("wall_seconds") or r.get("todo_sha256") != rc.sha(receipt.get("units")) \
+            or r.get("active_sha256") != rc.sha(receipt.get("active_seconds")):
+        return "the ledger's charge row is not this receipt's completed timing launch", hits[0]
+    return None, hits[0]
+
+
+def dlog_failures(receipt, dlog: dict) -> list[str]:
+    """The offline checks of a D log against its embedded receipt (Sol r2 D4, coordinator ruling 2; pure: no file,
+    host, source tree or ledger is read): the receipt is complete for the D log's workers, hashes to its digest, names
+    the D log's host and a non-empty implementation equal to the D log's; the remaining cap is the hard cap less the
+    recorded ledger charges; the forecast is the cancelled formula of the receipt's wall seconds, D and the work-unit
+    count, and fits 0.8 x the remaining cap; at the full caps no larger D fits, and a shrink is D = 32 at one equal cap
+    below 600 whose full-cap forecast at D = 32 does not fit; when the receipt carries its D4 provenance, the full-cap
+    evidence is the timed manifest and the embedded charge row is the receipt's."""
+    if not isinstance(dlog, dict):
+        return ["the D log is not an object"]
+    out = []
+    try:
+        check_receipt(receipt, dlog.get("workers"))
+    except ValueError as e:
+        return [str(e)]
+    impl = receipt.get("implementation")
+    if rc.sha(receipt) != dlog.get("receipt_sha256"):
+        out.append("receipt digest differs")
+    if receipt.get("host") != dlog.get("host"):
+        out.append("receipt host differs from the D log's")
+    if not isinstance(impl, dict) or not impl or impl != dlog.get("implementation"):
+        out.append("receipt implementation is empty or differs from the D log's")
+    if dlog.get("shortfall") is not False:
+        return out
+    try:
+        cap, rem = dlog["cap_seconds"], dlog["remaining_cap_seconds"]
+        charged = dlog["ledger"]["charged_seconds"]
+        D, n, f = dlog["D"], dlog["work_units"], dlog["forecast_seconds"]
+        loss, clear = dlog["loss_cap"], dlog["clear_cap"]
+        if not (_num(cap) and _num(rem) and _num(charged) and _num(f) and _int(n) and n >= 1 and D in D_CHOICES):
+            raise TypeError
+    except (KeyError, TypeError):
+        return out + ["D log arithmetic fields malformed"]
+    if rem != cap - charged:
+        out.append("remaining cap is not the hard cap less the recorded ledger charges")
+    wall, timed, limit = Fraction(receipt["wall_seconds"]), len(receipt["units"]), FIT * Fraction(rem)
+
+    def forecast(d: int, k: int) -> Fraction:
+        return wall * d / TIMING_D * k / timed
+    if f != float(forecast(D, n)):
+        out.append("forecast is not the receipt's cancelled forecast at D and the work-unit count")
+    if forecast(D, n) > limit:
+        out.append("forecast does not fit 0.8 x the remaining cap")
+    if [loss, clear] == [alloc.CAP, alloc.CAP]:
+        if any(forecast(d, n) <= limit for d in D_CHOICES if d > D):
+            out.append(f"D {D} is not the largest D whose forecast fits")
+    else:
+        full = dlog.get("full_work_units")
+        if D != TIMING_D or loss != clear or not (_int(loss) and 1 <= loss < alloc.CAP):
+            out.append("a shrink is not D 32 at one equal cap below 600")
+        elif _int(full) and forecast(TIMING_D, full) <= limit:
+            out.append("a shrink while the full caps fit at D 32")
+    if any(k in receipt for k in RECEIPT_BINDING_KEYS):
+        if receipt.get("units_sha256") != dlog.get("timing_units_sha256"):
+            out.append("the full-cap evidence is not the timed manifest")
+        ch = dlog.get("charge")
+        if not isinstance(ch, dict) or not _int(ch.get("index")):
+            out.append("the D log carries no charge row")
+        else:
+            why, _ = charge_failure(receipt, [None] * ch["index"] + [ch.get("row")])
+            if why:
+                out.append(why)
+    return out
+
+
+def _alloc_work_units(adoc) -> list[tuple]:
+    """The work units of an embedded allocation, from its selected unit keys (the weights' keys, A4 item 5)."""
+    groups: dict = {}
+    for k in adoc["weights"]:
+        parts = k.split(":")
+        groups.setdefault((parts[1], int(parts[2]), int(parts[3])), []).append(k)
+    return sorted(((min(hashlib.sha256(k.encode("ascii")).hexdigest() for k in ks), alloc.rule_order(r), r, c, d,
+                    sorted(ks)) for (r, c, d), ks in groups.items()))
+
+
 def verify_dlog(dlog, units: list[dict], a) -> None:
-    """ValueError unless the D log binds this run's inputs (Sol r1 D4; the DLOG spec of the writers test): its host
-    and workers; D in 256, 128, 64, 32 and no shortfall; the hard cap; the receipt (`check_receipt`, its digest, host
-    and implementation, equal to this code's); the units (digest, order and count, in dispatch order); the embedded
-    allocation (digest, caps, zero-allocation strata); the ledger (path, and the current file starting with the
-    recorded bytes)."""
-    if not isinstance(dlog, dict) or (missing := [k for k in DLOG_KEYS if k not in dlog]):
+    """ValueError unless the D log binds this run's inputs (Sol r1 and r2 D4; the DLOG spec of the writers test): its
+    host and workers; D in 256, 128, 64, 32 and no shortfall; the hard cap; the receipt and the arithmetic
+    (`dlog_failures`), with the receipt's D4 provenance required and its runtime equal to this one's; the units
+    (digest, order and count, in dispatch order) and the embedded allocation's own work units equal to them; the
+    allocation (digest, caps, zero-allocation strata); the one pinned host ledger (the receipt's, the D log's, and the
+    run's path; ruling 6), whose current bytes start with the recorded bytes, whose recorded rows and charged seconds
+    are those bytes', and whose recorded charge row is the receipt's."""
+    if not isinstance(dlog, dict) or (missing := [k for k in DLOG_KEYS + DLOG_BINDING_KEYS if k not in dlog]):
         raise ValueError(f"D log lacks {missing if isinstance(dlog, dict) else DLOG_KEYS}: not bound to its inputs")
     impl = implementation()
     problems = [why for bad, why in (
@@ -880,13 +1112,12 @@ def verify_dlog(dlog, units: list[dict], a) -> None:
         (not _positive(dlog["forecast_seconds"]), "forecast not finite and positive"),
         (dlog["implementation"] != impl, "implementation differs from this code")) if bad]
     r = dlog["receipt"]
-    try:
-        check_receipt(r, a.workers)
-    except ValueError as e:
-        problems.append(str(e))
-    else:
-        if rc.sha(r) != dlog["receipt_sha256"] or r.get("host") != dlog["host"] or r.get("implementation") != impl:
-            problems.append("receipt digest, host or implementation differs")
+    problems += dlog_failures(r, dlog)
+    if not problems:
+        if not all(k in r for k in RECEIPT_BINDING_KEYS):
+            problems.append("the receipt lacks its D4 provenance")
+        elif r["runtime"] != runtime():
+            problems.append("the receipt was timed under another runtime")
     if rc.sha(units) != dlog["units_sha256"] or dlog["order"] != [u["unit"] for u in units] or \
             dlog["work_units"] != len(units):
         problems.append("units digest, order or count differs from the units given")
@@ -894,25 +1125,56 @@ def verify_dlog(dlog, units: list[dict], a) -> None:
     try:
         caps = adoc["log"]["caps"]
         zero = [x for x in adoc["log"]["strata"] if x["n"] == 0]
-    except (KeyError, TypeError):
-        caps, zero = {}, None
+        derived = _alloc_work_units(adoc)
+    except (KeyError, TypeError, AttributeError, IndexError, ValueError):
+        caps, zero, derived = {}, None, None
     if rc.sha(adoc) != dlog["allocation_sha256"] or [dlog["loss_cap"], dlog["clear_cap"]] != \
             [caps.get("loss"), caps.get("clear")] or rc.canon(zero) != rc.canon(dlog["zero_strata"]):
         problems.append("allocation digest, caps or zero-allocation strata differ")
+    try:
+        mine = sorted((u["hash"], alloc.rule_order(u["rule"]), u["rule"], int(u["copy"]), int(u["deal"]),
+                       sorted(u["units"])) for u in units)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        mine = None
+    if derived is None or mine != derived:
+        problems.append("the embedded allocation's work units are not the units given")
     led, rec = Path(a.ledger), dlog["ledger"]
+    pinned = os.path.realpath(str(led))
     try:
         data = led.read_bytes() if led.exists() else b""
         n = int(rec["bytes"])
-        if rec["path"] != str(led.resolve()) or len(data) < n or hashlib.sha256(data[:n]).hexdigest() != rec["sha256"]:
-            problems.append("the ledger is not the one the D log recorded")
-    except (KeyError, TypeError, ValueError):
+        if rec["path"] != pinned or ((r.get("charge") or {}).get("ledger") if isinstance(r, dict) else None) != pinned \
+                or len(data) < n or hashlib.sha256(data[:n]).hexdigest() != rec["sha256"]:
+            problems.append("the ledger is not the one pinned host ledger the D log recorded")
+        else:
+            rows = [json.loads(x) for x in data[:n].decode().splitlines() if x.strip()]
+            ch = dlog["charge"]
+            if len(rows) != rec["rows"] or sum(float(x["wall_seconds"]) for x in rows) != rec["charged_seconds"]:
+                problems.append("the recorded ledger rows or charged seconds are not the ledger's")
+            elif not isinstance(ch, dict) or not _int(ch.get("index")) or not 0 <= ch["index"] < len(rows) or \
+                    rows[ch["index"]] != ch.get("row") or charge_failure(r, rows) != (None, ch["index"]):
+                problems.append("the receipt's timing charge is not on the recorded ledger")
+    except (KeyError, TypeError, ValueError, AttributeError):
         problems.append("ledger record malformed")
     if problems:
         raise ValueError("D log refused: " + "; ".join(problems))
 
 
 # ------------------------------------------------------------------------------------------------ modes
+def _stopped(a, mode: str, units: list[dict], out: Path) -> int | None:
+    """The exit of a launch refused because an isolation failure stopped Phase 2 on this host ledger (A6 item 20,
+    coordinator ruling 3: every further launch on that ledger, in any OUT), else None."""
+    if fatal := _fatal(_jsonl(Path(a.ledger))):
+        return _exit(out, mode, "refused", units, set(), f"Phase 2 stopped on this host ledger: {fatal}")
+    return None
+
+
 def _timing(a, units: list[dict], out: Path, roots: list[str], spent: float) -> int:
+    """Timing mode (A6 item 18): the first 20 passing units at D = 32, both banks. The receipt binds the full-cap
+    manifest it was given (its digest), the runtime, and its completed launch charge on the one host ledger (the
+    ledger's resolved path and the launch id the ledger row carries; Sol r2 D4, ruling 6)."""
+    if (code := _stopped(a, "timing", units, out)) is not None:
+        return code
     ok = [u for u in units if u["ok"]]
     if (out / "timing_receipt.json").exists():
         return _exit(out, "timing", "refused", units, set(), "a timing receipt already exists")
@@ -921,41 +1183,74 @@ def _timing(a, units: list[dict], out: Path, roots: list[str], spent: float) -> 
     todo = ok[:TIMING_UNITS]
     if bad := [u["unit"] for u in todo if input_failure(u["public"], u["descriptor"])]:
         return _exit(out, "timing", "refused", units, set(), f"worker inputs outside the allowlist: {bad[:4]}")
-    t0 = len(_jsonl(Path(a.ledger)))
+    launch = secrets.token_hex(12)
     status, active = _launch("timing", todo, TIMING_D, a.workers, a.cap_seconds - spent, roots, out, Path(a.ledger),
-                             lambda u, raw: _valid(raw, u, TIMING_D) is not None)
-    charged = _jsonl(Path(a.ledger))[t0:]
+                             lambda u, raw: _valid(raw, u, TIMING_D) is not None, launch=launch)
+    charged = [r for r in _jsonl(Path(a.ledger)) if r.get("launch") == launch]
     wall = float(charged[-1]["wall_seconds"]) if charged else None
     complete = status == "complete" and len(active) == len(todo)
     _write(out / "timing_receipt.json", {
         "complete": complete, "D": TIMING_D, "banks": list(BANKS), "workers": a.workers,
         "host": socket.gethostname(), "units": [u["unit"] for u in todo], "active_seconds": active,
-        "sum_active_seconds": sum(active.values()), "wall_seconds": wall, "implementation": implementation()})
-    return _exit(out, "timing", status, todo + [u for u in units if not u["ok"]], set(active))
+        "sum_active_seconds": sum(active.values()), "wall_seconds": wall, "implementation": implementation(),
+        "units_sha256": rc.sha(units), "runtime": runtime(),
+        "charge": {"ledger": os.path.realpath(str(a.ledger)), "launch": launch}})
+    return _exit(out, "timing", status, todo + [u for u in units if not u["ok"]], set(active),
+                 _fatal(charged))
+
+
+def _inventory(a, out: Path) -> tuple[list[str], int]:
+    """The host output inventory other than OUT (plan 9's cumulative cap, Sol r2 "Cumulative disk cap"): every output
+    folder the host ledger's launches wrote, every `--host-output` folder (Phase 1 outputs), and every folder an
+    earlier attempt on OUT recorded (`OUT/inventory.json`, kept through resume); with their bytes now."""
+    here = os.path.realpath(str(out))
+    listed = list(getattr(a, "host_output", None) or [])
+    try:
+        listed += json.loads((out / "inventory.json").read_text())["outputs"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    outs = [o for o in dict.fromkeys([*_outputs(_jsonl(Path(a.ledger))), *map(lambda x: os.path.realpath(str(x)),
+                                                                              listed)]) if o != here]
+    return outs, sum(_out_size(Path(o)) for o in outs if os.path.isdir(o))
 
 
 def _run(a, units: list[dict], out: Path, roots: list[str], spent: float, spent_run: float) -> int:
-    """Run mode: refuses (spawning nothing) a D log that does not bind its inputs, a worker input outside the
-    allowlist, a binding other than OUT's, and an OUT already past the disk cap; inherits only units that validate
-    under a matching prior binding; publishes each valid result atomically, unless it would pass the disk cap."""
+    """Run mode: refuses (spawning nothing) after an isolation failure on the host ledger, a D log that does not bind
+    its inputs ("capped" instead when the hard cap is already spent), a worker input outside the allowlist, a binding
+    other than OUT's (a raised disk cap included: the cap is held at the first launch's value, ruling 4), and a host
+    output inventory already at the disk cap; inherits only units that validate under a matching prior binding;
+    publishes each valid result atomically, unless the host inventory would pass the disk cap."""
+    if (code := _stopped(a, "run", units, out)) is not None:
+        return code
     try:
         dlog = json.loads(Path(a.d_log).read_text())
         verify_dlog(dlog, units, a)
     except (OSError, ValueError) as e:
+        if a.cap_seconds - spent <= 0:
+            return _exit(out, "run", "capped", units, set(), "the hard cap is spent")
         return _exit(out, "run", "refused", units, set(), str(e))
     if bad := [u["unit"] for u in units if u["ok"] and input_failure(u["public"], u["descriptor"])]:
         return _exit(out, "run", "refused", units, set(), f"worker inputs outside the allowlist: {bad[:4]}")
+    cap = getattr(a, "disk_cap_bytes", DISK_CAP)
     binding = {"implementation": implementation(), "runtime": runtime(), "units": rc.sha(units),
                "banks": list(BANKS), "d_log": dlog, "cap_seconds": a.cap_seconds}
     bpath = out / "binding.json"
     prior = bpath.exists()
-    if prior and json.loads(bpath.read_text()) != json.loads(json.dumps(binding)):
-        return _exit(out, "run", "refused", units, set(), "OUT holds another binding")
-    cap = getattr(a, "disk_cap_bytes", DISK_CAP)
-    if _out_size(out) >= cap:
-        return _exit(out, "run", "refused", units, set(), f"OUT already holds {_out_size(out)} bytes, cap {cap}")
+    if prior:
+        held = json.loads(bpath.read_text())
+        first_cap = held.pop("disk_cap_bytes", cap)
+        if held != json.loads(json.dumps(binding)):
+            return _exit(out, "run", "refused", units, set(), "OUT holds another binding")
+        if cap > first_cap:
+            return _exit(out, "run", "refused", units, set(), f"disk cap {cap} raised above the first launch's "
+                                                                f"{first_cap}")
+    others, other_bytes = _inventory(a, out)
+    if other_bytes + _out_size(out) >= cap:
+        return _exit(out, "run", "refused", units, set(), f"the host outputs hold {other_bytes + _out_size(out)} "
+                                                          f"bytes, cap {cap}")
     if not prior:
-        _write(bpath, binding)
+        _write(bpath, dict(binding, disk_cap_bytes=cap))
+    _write(out / "inventory.json", {"outputs": others})
     D = int(dlog["D"])
     finished = set()
     if prior:
@@ -978,9 +1273,10 @@ def _run(a, units: list[dict], out: Path, roots: list[str], spent: float, spent_
             return False
         data = gzip.compress(json.dumps(stored, sort_keys=True, separators=(",", ":")).encode(), mtime=0)
         path = unit_path(out, u["unit"])
-        have = _out_size(out) - (path.stat().st_size if path.exists() else 0)
+        have = other_bytes + _out_size(out) - (path.stat().st_size if path.exists() else 0)
         if have + len(data) > cap:
-            errors.append(f"{u['unit']}: publishing {len(data)} bytes would take OUT past the disk cap {cap}")
+            errors.append(f"{u['unit']}: publishing {len(data)} bytes would take the host outputs past the disk cap "
+                          f"{cap}")
             return False
         _publish(path, data)
         finished.add(u["unit"])
@@ -988,6 +1284,8 @@ def _run(a, units: list[dict], out: Path, roots: list[str], spent: float, spent_
     todo = [u for u in units if u["ok"] and u["unit"] not in finished]
     limit = min(a.cap_seconds - spent, OVERRUN * float(dlog["forecast_seconds"]) - spent_run)
     status, _ = _launch("run", todo, D, a.workers, limit, roots, out, Path(a.ledger), done) if todo else ("complete", {})
+    if fatal := _fatal(_jsonl(Path(a.ledger))):
+        errors.insert(0, f"Phase 2 stopped: {fatal}")
     return _exit(out, "run", status, units, finished, "; ".join(errors) or None)
 
 
@@ -1002,6 +1300,8 @@ def main(argv=None) -> int:
     ap.add_argument("--d-log")
     ap.add_argument("--deny", action="append", default=[])
     ap.add_argument("--disk-cap-bytes", type=int, default=DISK_CAP)
+    ap.add_argument("--host-output", action="append", default=[],
+                    help="a prior output folder on this host counted against the disk cap (Phase 1 outputs)")
     a = ap.parse_args(argv)
     if a.mode == "worker":
         return _worker(a.deny)

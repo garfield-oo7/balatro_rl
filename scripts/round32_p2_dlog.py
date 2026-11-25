@@ -8,16 +8,26 @@ scoring manifest; the W2 interface and the DLOG spec of `tests/test_round32_p2_w
 - `allocation` must be `allocate(frames)` (log and weights) and `units` the full-cap UNITS of its work units in their
   order (`round32_p2_units.write_units`);
 - the receipt must pass `check_receipt`, name this host and this code's `implementation()`, and list exactly the first
-  20 ok rows of `units` in order (all ok rows if fewer). No receipt while a row is ok is refused; with no ok row it
-  gives a shortfall D log and no scoring units;
+  20 ok rows of `units` in order (all ok rows if fewer). Before D is chosen it must also identify (Sol r2 D4) the full
+  manifest it timed (`units_sha256`, the digest of exactly these `units`), the runtime it was timed under
+  (`runtime`, equal to `round32_p2_dispatch.runtime()`), and its completed launch charge on the one pinned host
+  ledger (`charge` = {"ledger": the resolved path, "launch": the id its ledger row carries}): `ledger` must be that
+  path (a copy elsewhere is refused, ruling 6), and exactly one of its rows must be that launch's complete timing
+  charge of the receipt's wall seconds for its units, wherever it sits among later charges. No receipt while a row is
+  ok is refused; with no ok row it gives a shortfall D log and no scoring units;
 - the remaining cap is `cap_seconds` less every ledger charge (timing, run, interrupted and failed launches alike);
   D, the caps and the forecast come from `choose_D`; at the full caps the scoring units are `units`, on a shrink to
   cap c they are `units_of(allocate(frames, c, c))` (every newly selected anchor prepared, refusals kept).
 It writes the scoring units to `units_out` and the D log to `out`, each atomically, before any scoring launch.
 
 `assemble` binds `choose_D`'s keys (`core`) to the receipt, the scoring allocation, the timing and scoring units and
-the ledger as it is now (path, rows, bytes, sha256, charged seconds). `round32_p2_dispatch.verify_dlog` checks the same
-fields before it scores.
+the ledger as it is now (path, rows, bytes, sha256, charged seconds), with the receipt's charge row ("charge":
+{"index", "row"}) and the full-cap work-unit count ("full_work_units"). `round32_p2_dispatch.verify_dlog` checks the
+same fields before it scores.
+
+`verify_receipt(receipt, dlog)` is the portable check of a D log's receipt and arithmetic for a reader on another
+machine (stage 2b): `round32_p2_dispatch.dlog_failures`, which reads no file and does not compare against the current
+host, source tree or ledger. ValueError lists every failure.
 """
 from __future__ import annotations
 
@@ -40,6 +50,21 @@ def _ledger(path) -> dict:
             "charged_seconds": sum(float(r["wall_seconds"]) for r in rows)}
 
 
+def verify_receipt(receipt, dlog) -> None:
+    """The portable receipt and D-log provenance check (module docstring); ValueError on any failure."""
+    if why := dispatch.dlog_failures(receipt, dlog):
+        raise ValueError("timing receipt or D log refused: " + "; ".join(why))
+
+
+def _charge(receipt, ledger) -> dict | None:
+    """The receipt's charge row on `ledger` as {"index", "row"}, or None (no receipt, or no single charge row)."""
+    if not isinstance(receipt, dict):
+        return None
+    rows = dispatch._jsonl(Path(ledger))                              # noqa: SLF001
+    why, i = dispatch.charge_failure(receipt, rows)
+    return None if why or i is None else {"index": i, "row": rows[i]}
+
+
 def assemble(core: dict, *, receipt, allocation, timing_units: list[dict], units: list[dict] | None, ledger,
              cap_seconds: float) -> dict:
     """The DLOG of `core` (choose_D's keys; "remaining_cap_seconds" defaults to `cap_seconds` less the ledger's
@@ -54,7 +79,8 @@ def assemble(core: dict, *, receipt, allocation, timing_units: list[dict], units
                 "units_sha256": None if units is None else rc.sha(units),
                 "order": [] if units is None else [u["unit"] for u in units],
                 "zero_strata": [s for s in allocation.log["strata"] if s["n"] == 0], "ledger": led,
-                "implementation": dispatch.implementation()})
+                "implementation": dispatch.implementation(), "charge": _charge(receipt, ledger),
+                "full_work_units": len(timing_units)})
     return out
 
 
@@ -99,8 +125,13 @@ def write_dlog(receipt, ledger, allocation, *, frames, units: list[dict], units_
     problems = [why for bad, why in (
         (receipt.get("host") != socket.gethostname(), f"receipt host {receipt.get('host')!r}"),
         (receipt.get("implementation") != impl, "receipt implementation differs from this code"),
-        (receipt["units"] != ok[:dispatch.TIMING_UNITS], "receipt units are not the first 20 passing work units"))
-        if bad]
+        (receipt["units"] != ok[:dispatch.TIMING_UNITS], "receipt units are not the first 20 passing work units"),
+        (receipt.get("units_sha256") != rc.sha(units), "the receipt did not time this full-cap manifest"),
+        (receipt.get("runtime") != dispatch.runtime(), "the receipt was timed under another runtime"),
+        ((receipt.get("charge") or {}).get("ledger") != os.path.realpath(str(ledger)),
+         "the ledger is not the receipt's pinned host ledger")) if bad]
+    if not problems and (why := dispatch.charge_failure(receipt, dispatch._jsonl(Path(ledger)))[0]):   # noqa: SLF001
+        problems.append(why)
     if problems:
         raise ValueError("timing receipt refused: " + "; ".join(problems))
     core = dispatch.choose_D(receipt, remaining, workers, frames)

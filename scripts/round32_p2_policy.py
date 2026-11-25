@@ -169,14 +169,16 @@ def _settled(d: dict) -> str | None:
 
 def _evaluates(d: dict, cell: str) -> bool:
     """A `round_eval` state belongs to the entry of `cell`: the same slot, still Current or now Defeated, at the
-    entry's ante (the engine has already advanced the ante after a Boss: A8-Boss reads ante 9 here)."""
+    entry's ante for a Small or Big blind and at the entry's ante + 1 for a Boss (the pinned engine advances the ante
+    at the Boss's end before `round_eval`: A5-Boss reads ante 6, A8-Boss ante 9; Sol r2 A4 and call 7). The cell stays
+    keyed to the entry ante."""
     ante, slot = int(cell[1:cell.index("-")]), cell[cell.index("-") + 1:]
     try:
         a, s = int(d["round_resets"]["ante"]), d["game"]["blind_on_deck"]
         state = d["round_resets"]["blind_states"].get(slot)
     except (KeyError, TypeError, ValueError, AttributeError):
         return False
-    return s == slot and state in ("Current", "Defeated") and a in ((ante, ante + 1) if slot == "Boss" else (ante,))
+    return s == slot and state in ("Current", "Defeated") and a == (ante + 1 if slot == "Boss" else ante)
 
 
 def play_horizon(arm: Arm, public: dict, draw_seed: str, first_hand: Callable[[Arm], Any] | None = None) -> None:
@@ -203,8 +205,10 @@ def play_horizon(arm: Arm, public: dict, draw_seed: str, first_hand: Callable[[A
             if _settled(s) != cell:                             # A6 item 21: the blind actually entered
                 raise Stop("blind progression")
             b = s["blind"]
-            if b.get("key") == "bl_ox" and not b.get("disabled") and not exact:
-                raise Stop(PRIVATE_HISTORY)
+            if b.get("key") == "bl_ox":                         # A6 item 11 (Sol r2 A4): an Ox whose enabled
+                off = b.get("disabled")                         # status is not a boolean is unknown
+                if not isinstance(off, bool) or (not off and not exact):
+                    raise Stop(PRIVATE_HISTORY)
         elif ph == "selecting_hand":
             if target is None:
                 target = float(d["blind"]["chips"])
