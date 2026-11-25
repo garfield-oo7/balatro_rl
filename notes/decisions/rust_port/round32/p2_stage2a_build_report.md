@@ -691,7 +691,8 @@ run. The final runs used cores 0-3 only. pytest `--basetemp` was under `jobs/rou
 **Goal.** Close Sol's stage 2a review r3, the last round (`notes/decisions/advisor/round32_p2s2a_code_review_sol_r3.md`),
 under the fix brief `p2_stage2a_r3_fix_brief.md` and its 5 binding coordinator rulings. Bar:
 `tests/test_round32_p2_stage2a_r3.py` (17 tests) green with no assertion edited, and every other Round 32 suite green.
-Code commit on `round32` (not pushed): `cbbffa198`. The report commit follows it and changes only this file.
+Code commit on `round32` (not pushed): `cbbffa198`. The report commits that follow change only this file, so the
+counts below (run at `cbbffa198`) hold for the final head.
 
 ### Per probe, what changed
 
@@ -740,7 +741,8 @@ Code commit on `round32` (not pushed): `cbbffa198`. The report commit follows it
   `verify_dlog` requires the search to list every cap from 599 down to the D log's cap, one entry each, ending at the
   scoring work-unit count. No higher cap in it may allocate a work unit whose D = 32 forecast fits 0.8 x the
   remaining cap. Otherwise: "the shrink cap ... is not shown to be the largest cap that fits". The probe's cap 1 D log
-  carries the writer's own search (through `core`), which shows a higher cap fits, so it is refused. The writer's own
+  carries the writer's own search (through `core`), which stops at the writer's cap instead of running down to cap
+  1, so it is refused. The writer's own
   shrink D log still verifies (r2's `test_d4_dlog_forecast_change_after_shrink`). See judgment call 1.
 - **D6, `unit_inconsistent_pair`.** `unit_problems` (behind publish, resume and the portable `validate_unit`) adds:
   - an ok pair's cash difference must be finite (NaN and infinity are refused);
@@ -844,6 +846,20 @@ New tests, in `tests/test_round32_p2_stage2a_r3_extra.py` (3):
    re-measures OUT, so that growth is counted as it happens.
 7. **A failed batch still publishes its successful completions.** After one worker fails, the other completions of
    the same pass are still processed, so a successful one is published. The launch still ends "failed".
+8. **Result processing stays on the loop thread.** Sol's D7 names result processing as well as the power probe. Only
+   the probe moved off the loop. `on_done` (validate, compress, publish) still runs on the loop thread. The deadline is
+   rechecked after it and before every spawn, but a slow publish can hold a running worker past the deadline by the
+   length of that publish. No test covers that half.
+9. **The implementation hash now covers the loaders.** `main` imports `round32_p2_loaders` (inside `_campaign`), so
+   `implementation()`'s static import closure adds `round32_p2_loaders.py` and `round32_p2_units.py`, both stage 2a
+   files. No stage 2b script entered (checked against the parent commit). Receipts and bindings made before this
+   commit no longer match `implementation()`, as with any code change.
+10. **Deny roots at wiring time.** `main` now gives every worker `Pins.deny_roots()`: the folders of every pinned file,
+    capture part, the ledger and every output. For the coordinator's wiring: none of those folders may also hold the
+    worker's code (`scripts/`) or its Python setup, or the worker cannot start. This replaces r2's "Still not wired"
+    item about passing `Pins.deny_roots()` as `--deny` and the outputs as `--host-output`: `--campaign` does both.
+    Still to wire: the campaign record for the accepted artifacts, and handing the writers the parsed Phase 1 result,
+    the sample rows, `docs_of(pins)` and `units_of(pins, gate)`.
 
 ### Test results
 
@@ -862,6 +878,7 @@ groups in parallel, each pinned to one core (cores 0-3). `--basetemp` and `TMPDI
 | `tests/test_round32_p2_load.py`, `_stage2b.py`, `_stage2b_a8.py`, `_stage2b_r1.py`, `_stage2b_r1_extra.py` | 175 passed (39 + 97 + 10 + 24 + 5) |
 | `tests/test_round32.py`, `_dispatch.py`, `_p2_alloc.py`, `_p2_map_vectors.py`, `_p2_stage1.py` and `_r1`-`_r3`, `_phase1.py`, `_real.py`, `_rules.py` | 458 passed, 6 skipped, 1 failed (pre-existing, below) |
 | All 23 Round 32 files | 759 passed, 6 skipped, 2 failed |
+| `tests/test_ao_rule.py` (counted with Round 32 in r2's table; run separately at the same head) | 11 passed |
 
 The two failures are not from this fix:
 - **Environment only:** `test_round32_p2_stage2a.py::test_q8_cap_kills_in_flight_work_and_a_spent_ledger_dispatches_nothing`.
@@ -877,8 +894,8 @@ The 14 stage 1 replay-gate tests that failed in r2's run (scripts differing from
 came after the commit.
 
 During the build, a first pass of the stage 2a, writers and stage 2b suites ran before the ruling 2 and 3 fixture
-edits, and the old fixtures failed as expected (no campaign; 100 s against 300 s). After the edits: r1 35, r2 and
-writers 32, stage 2b and loader 175, all passed.
+edits and had failures. Its logs were overwritten by the rerun. Only those setup edits changed between the two
+passes. After them: r1 35, r2 and writers 32, stage 2b and loader 175, all passed.
 
 ### Firewall
 
