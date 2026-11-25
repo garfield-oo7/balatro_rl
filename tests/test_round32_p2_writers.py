@@ -613,6 +613,20 @@ def _run(out: Path, dlog_path: Path, units: list, ledger: Path, *, workers: int 
     return fake.calls
 
 
+def _restore(out: Path, files: dict) -> None:
+    """Put OUT/units back to `files`, so one case's outcome cannot leak into the next."""
+    for p in (out / "units").glob("*"):
+        if p.name not in files:
+            p.unlink()
+    for name, raw in files.items():
+        (out / "units" / name).write_bytes(raw)
+
+
+def _status(out: Path):
+    p = out / "exit.json"
+    return json.loads(p.read_text()).get("status") if p.exists() else None
+
+
 def _unit_bytes(out: Path) -> dict:
     return {p.name: p.read_bytes() for p in sorted((out / "units").glob("*"))}
 
@@ -621,10 +635,11 @@ def test_dlog_changed_inputs_cannot_authorize_scoring_or_inherit(tmp_path):
     """Writer "D log and scoring manifest". Required: "Verify the receipt's actual host, workers, settings, list, and
     implementation. ... Test that a changed receipt, ledger identity, allocation, caps, worker count, or runtime cannot
     silently authorize scoring or inherit finished files." A run under the written D log publishes its units (positive
-    control), and a rerun relaunches nothing. Then, on that OUT, a D log rewritten from a changed receipt or from
-    changed design weights, a D log with edited caps, another ledger file, another worker count and another
-    implementation each launch nothing and leave the unit files unchanged; on a fresh OUT, a D log whose embedded
-    receipt or allocation was edited after writing, or whose caps were edited, launches nothing."""
+    control), and a rerun relaunches nothing. One unit file is then removed, so an accepted rerun would launch it. On
+    that OUT, a D log rewritten from a changed receipt or from changed design weights, a D log with edited caps,
+    another ledger file, another worker count and another implementation each launch nothing, leave the unit files
+    unchanged and do not exit "complete". On a fresh OUT, a D log whose embedded receipt or allocation was edited
+    after writing, or whose caps were edited, and another ledger file, launch nothing."""
     games = _games(4)
     rows, _ = _write_units(tmp_path, games, _loader(games))
     frames = alloc.frames(_phase1(games), _sample(games))
@@ -640,6 +655,9 @@ def test_dlog_changed_inputs_cannot_authorize_scoring_or_inherit(tmp_path):
     again = _run(out, dpath, rows, ledger)
     if any(again) or _unit_bytes(out) != before:
         bad.append(f"positive control: a rerun relaunched {again} or changed unit files")
+    gone = sorted(before)[0]
+    (out / "units" / gone).unlink()                    # an accepted rerun would now launch; a refused one cannot
+    before = _unit_bytes(out)
     frames3 = alloc.frames(_phase1(games), _sample(games, weight="3"))
 
     def rewritten(name, **kw):
@@ -665,13 +683,18 @@ def test_dlog_changed_inputs_cannot_authorize_scoring_or_inherit(tmp_path):
             bad.append(f"{name}: test construction refused ({e})")
             continue
         calls = _run(out, dp, rows, led, workers=w)
-        if any(calls) or _unit_bytes(out) != before:
-            bad.append(f"{name}: launched {calls} or changed unit files on the existing OUT")
+        if any(calls) or _unit_bytes(out) != before or _status(out) == "complete":
+            bad.append(f"{name}: launched {calls}, changed unit files or exited complete on the existing OUT")
+        _restore(out, before)
     n += 1
     with patch.object(dispatch, "implementation", return_value={"round32_p2_dispatch.py": "0" * 64}):
         calls = _run(out, dpath, rows, ledger)
-    if any(calls) or _unit_bytes(out) != before:
-        bad.append(f"another implementation: launched {calls} on the existing OUT")
+    if any(calls) or _unit_bytes(out) != before or _status(out) == "complete":
+        bad.append(f"another implementation: launched {calls} or exited complete on the existing OUT")
+    n += 1
+    calls = _run(tmp_path / "FRESH-ledger", dpath, rows, other_ledger)
+    if any(calls):
+        bad.append(f"another ledger file: a fresh OUT launched {calls}")
     for name, edit in (("embedded receipt edited", lambda d: dict(d, receipt=dict(d["receipt"], wall_seconds=5.0))),
                        ("embedded allocation edited", lambda d: dict(d, allocation=dict(
                            d["allocation"], weights={k: v * 2 for k, v in d["allocation"]["weights"].items()}))),
@@ -686,7 +709,33 @@ def test_dlog_changed_inputs_cannot_authorize_scoring_or_inherit(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------------ descriptor privacy
-def _stdin_of(unit: dict) -> bytes | None:
+def _hidden_leaf(docs: dict, ref: int, keeps, tries: int = 40):
+    """(part, old digest, changed value) for one leaf of the anchor's hidden record outside the exact list (the Q2
+    test's leaf walk), whose change stored under its own digest keeps the verdict (`keeps(docs)`)."""
+    tree = docs["hidden"]["records"][ref]["parts"]["tree"]
+    exact = set(cases.pm.EXACT_FIELDS)
+    full = lambda k, p: "/".join([k, *map(str, p)])                       # noqa: E731
+    leaves = [(k, p) for k, h in tree.items() for p in cases._leaf_paths(docs["hidden"]["blobs"][h])
+              if not any(full(k, p) == x or full(k, p).startswith(x + "/") for x in exact)]
+    for k, p in leaves[::max(1, len(leaves) // tries)]:
+        v = copy.deepcopy(docs["hidden"]["blobs"][tree[k]])
+        if p:
+            parent = v
+            for x in p[:-1]:
+                parent = parent[x]
+            parent[p[-1]] = cases._bump(parent[p[-1]])
+        else:
+            v = cases._bump(v)
+        rekeyed = copy.deepcopy(docs)
+        nh = rc.sha(v)
+        rekeyed["hidden"]["blobs"][nh] = v
+        rekeyed["hidden"]["records"][ref]["parts"]["tree"][k] = nh
+        if keeps(rekeyed):
+            return k, tree[k], v
+    return None
+
+
+def _stdin_of(unit: dict, tmp: Path) -> bytes | None:
     got = []
 
     def spawn(u, argv, payload):
@@ -694,7 +743,7 @@ def _stdin_of(unit: dict) -> bytes | None:
         raise ValueError("stop at the worker boundary")
     with patch.object(dispatch, "_Proc", side_effect=spawn):
         try:
-            dispatch._launch("timing", [copy.deepcopy(unit)], 32, 1, 10, [], Path("."), Path(os.devnull), None)
+            dispatch._launch("timing", [copy.deepcopy(unit)], 32, 1, 10, [], tmp, tmp / "stdin.ledger.jsonl", None)
         except Exception:  # noqa: BLE001
             pass
     return got[0] if got else None
@@ -717,21 +766,9 @@ def test_units_descriptor_privacy_at_the_worker_boundary(tmp_path):
     docs, base, _ = _base()
     row0 = docs["records"]["decisions"][0]
     ref = row0["public_ref"]
-    tree = docs["hidden"]["records"][ref]["parts"]["tree"]
-    exact = set(cases.pm.EXACT_FIELDS)
     rule = cases._selecting_rule(docs, row0)
-    leaf = None
-    for k, h in tree.items():
-        if any(k == x or x.startswith(k + "/") or k.startswith(x + "/") for x in exact):
-            continue
-        v = cases._bump(copy.deepcopy(docs["hidden"]["blobs"][h]))
-        d2 = copy.deepcopy(docs)
-        nh = rc.sha(v)
-        d2["hidden"]["blobs"][nh] = v
-        d2["hidden"]["records"][ref]["parts"]["tree"][k] = nh
-        if dispatch.prepare(rule, d2, _key(row0), "pass")["ok"]:
-            leaf = (k, v)
-            break
+    found = _hidden_leaf(docs, ref, lambda d: dispatch.prepare(rule, d, _key(row0), "pass")["ok"])
+    leaf = None if found is None else (found[0], found[2])
     assert leaf, "test construction: no verdict-preserving hidden part"
 
     def hidden_leaf(d):
@@ -753,7 +790,7 @@ def test_units_descriptor_privacy_at_the_worker_boundary(tmp_path):
     rows_b, _ = _write_units(tmp_path, b, _loader(b, edits={b[0][:2]: hidden_leaf}), name="b.json")
     rows_x, _ = _write_units(tmp_path, x, _loader(x, edits={x[0][:2]: exact_field}), name="x.json")
     bad, n = [], 4
-    sa, sb = _stdin_of(rows_a[0]), _stdin_of(rows_b[0])
+    sa, sb = _stdin_of(rows_a[0], tmp_path), _stdin_of(rows_b[0], tmp_path)
     if sa is None or json.loads(sa).get("public") != rows_a[0]["public"]:
         bad.append("guard: the written row's public part did not reach stdin")
     if sa is None or sb is None or _strip(sa) != _strip(sb):
@@ -762,12 +799,12 @@ def test_units_descriptor_privacy_at_the_worker_boundary(tmp_path):
         bad.append("an exact hidden field change was not refused before spawn")
     extra = copy.deepcopy(rows_a[0])
     extra["descriptor"]["candidate"]["archive_path"] = "synthetic-source"
-    s = _stdin_of(extra)
+    s = _stdin_of(extra, tmp_path)
     if s is not None and b"synthetic-source" in s:
         bad.append("an extra nested descriptor field reached child stdin")
     n += 1
     missing = copy.deepcopy(rows_a[0])
     missing["descriptor"].pop("visit")
-    if _stdin_of(missing) is not None:
+    if _stdin_of(missing, tmp_path) is not None:
         bad.append("a descriptor missing its visit was spawned")
     _report("W1", bad, n, "descriptor privacy problems")

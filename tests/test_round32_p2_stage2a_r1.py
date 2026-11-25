@@ -37,11 +37,12 @@ receipt, units or allocation digests differ from its contents or inputs.
 Storage (coordinator ruling under the review's "Stored output and disk", no amendment):
 - `OUT/units/<unit>.json.gz`: gzipped JSON {"unit", "token", "rule", "copy", "deal", "hash", "units", "D",
   "pairs": {"A": [RECORD] * D, "B": [RECORD] * D}}, published atomically.
-- RECORD = {"bank", "draw", "status", "reason", "cash_diff", "control": ARM_RECORD, "treatment": ARM_RECORD}.
-  ARM_RECORD = {"results": {cell: {"outcome", "reason", "save"}}, "exit_cash", "flags": {"face_down",
-  "refused_rr78", "refused_first_action", ...}}, plus "start_hash" and "trace" (ordered actions, fields and step
-  hashes) for draws 0-3 of each bank only; for later draws both are absent or None. The sample is fixed and does not
-  depend on outcomes.
+- RECORD = {"bank", "draw", "status", "reason", "cash_diff", "control": ARM_RECORD, "treatment": ARM_RECORD}: the
+  worker's PAIR (`round32_p2_arms.play_pair`; its per-pair "token" may be dropped) with its bank and draw. ARM_RECORD
+  is the worker's ARM with every key kept ("results" per cell with outcome, reason and Mr. Bones save; "exit_cash";
+  the five "flags"; "hand_decisions"; "adapter_rr78"), except that "start_hash" and "trace" (ordered actions,
+  fields and step hashes) are kept for draws 0-3 of each bank only; for later draws both are absent or None. The
+  sample is fixed and does not depend on outcomes.
 - Resume validation reads the same format the writer writes.
 - `--disk-cap-bytes N` (`args.disk_cap_bytes`): before launch and at each publish, the cumulative size of OUT is
   checked against N; a launch past it does not start, and a publish past it is not written.
@@ -138,6 +139,23 @@ def _capture_case():
     return docs, row, firing, rule, first
 
 
+TOKEN = "u-" + "5a" * 12
+
+
+@functools.lru_cache(maxsize=None)
+def _prepared_cached():
+    docs, _, _, rule, first = _capture_case()
+    p = dispatch.prepare(rule, docs, first, "pass")
+    return p["public"], p["descriptor"]
+
+
+def _prepared(cells, token: str = TOKEN) -> tuple[dict, dict]:
+    """A real worker input: `prepare`'s public part and descriptor for the capture anchor, with `cells` and `token`."""
+    public, desc = copy.deepcopy(_prepared_cached())
+    desc["cells"], desc["token"] = list(cells), token
+    return public, desc
+
+
 def _sha(v) -> str:
     return hashlib.sha256(rc.canon(v).encode()).hexdigest()
 
@@ -147,13 +165,14 @@ def _one_unit_allocation():
     return alloc.allocate({"K2": alloc.RuleFrames([unit], [], [])})
 
 
-def _unit_rows(allocation, token: str = "opaque") -> list[dict]:
+def _unit_rows(allocation, token: str = TOKEN) -> list[dict]:
     rows = []
     for w in dispatch.work_units(allocation):
         cells = sorted({k.split(":")[4] for k in w["units"]}, key=alloc.cell_order)
+        public, desc = _prepared(cells, token)
         rows.append({"unit": f"{w['rule']}-{w['hash'][:16]}", "rule": w["rule"], "hash": w["hash"], "copy": w["copy"],
                      "deal": w["deal"], "firing": None, "units": w["units"], "ok": True, "reason": None,
-                     "public": {}, "descriptor": {"token": token, "cells": cells}})
+                     "public": public, "descriptor": desc})
     return rows
 
 
@@ -193,7 +212,7 @@ def _args(out: Path, dlog: Path, ledger: Path, units_file: Path | None = None, *
                            disk_cap_bytes=disk_cap)
 
 
-def _bound_setup(tmp: Path, *, token: str = "opaque"):
+def _bound_setup(tmp: Path, *, token: str = TOKEN):
     """(units, args, out, dlog doc) for one ok K2 unit under a bound D log at D = 32."""
     tmp.mkdir(parents=True, exist_ok=True)
     allocation = _one_unit_allocation()
@@ -258,6 +277,21 @@ def _worker_out(token: str, D: int, *, big: str = "") -> bytes:
 
 def _unit_paths(out: Path, name: str) -> list[Path]:
     return [out / "units" / f"{name}.json.gz", out / "units" / f"{name}.json"]
+
+
+def _published(out: Path, name: str) -> Path | None:
+    """The unit file the dispatcher published (gzip or plain), whichever exists."""
+    return next((p for p in _unit_paths(out, name) if p.exists()), None)
+
+
+def _load(p: Path) -> dict:
+    raw = p.read_bytes()
+    return json.loads(gzip.decompress(raw) if p.suffix == ".gz" else raw)
+
+
+def _store(p: Path, doc) -> None:
+    raw = json.dumps(doc).encode()
+    p.write_bytes(gzip.compress(raw) if p.suffix == ".gz" else raw)
 
 
 def _exit_status(out: Path) -> str | None:
@@ -467,10 +501,12 @@ def test_a4_blind_relabel():
 def test_a5_no_candidate():
     """A5 (plan 4.3, 6.2; A4 item 9; A6 item 16). Required: "Refuse inconsistent rule, candidate action, and point-kind
     combinations before a worker can score them. Both rule and candidate must be null for the null route. In the
-    production manifest, require the named rule action and its required public entity." `play_pair` raises
-    (ValueError or `round32_p2_map.Malformed`) or returns a non-ok pair for: K4 with no candidate (the probe), the
-    null rule with a candidate, K12 with no candidate, K4 with an OpenBooster candidate. `prepare` refuses an anchor
-    where the rule names its action but no public entity."""
+    production manifest, require the named rule action and its required public entity." Refused before play means
+    `play_pair` raises (ValueError or `round32_p2_map.Malformed`), or returns a non-ok pair in which neither arm took
+    a step (a reading of "before a worker can score them": at the head, K12 and K4-with-a-pack members end unsupported
+    only after play, for unrelated reasons). Members: K4 with no candidate (the probe), the null rule with a
+    candidate, K12 with no candidate, K4 with an OpenBooster candidate. `prepare` refuses an anchor where the rule
+    names its action but no public entity."""
     cases._need_dev()
     i, public = cases._cheap_anchor(1)[0]
     visit = cases._ex(i, 0)["visit"]
@@ -489,8 +525,9 @@ def test_a5_no_candidate():
             got = arms.play_pair(public, desc, "A", 0)
         except (ValueError, arms.pm.Malformed):
             continue
-        if got.get("status") == "ok":
-            bad.append(f"{name}: scored an ok pair")
+        steps = [len((got.get(s) or {}).get("trace") or []) for s in ("control", "treatment")]
+        if got.get("status") == "ok" or any(steps):
+            bad.append(f"{name}: pair {got.get('status')!r} ({got.get('reason')}) after {steps} steps")
     docs, row, _, rule, first = _capture_case()
     no_entity = SimpleNamespace(status="select", action=(rc.OPEN, 0), offer=None)
     with patch.object(dispatch.rules, "evaluate", return_value=no_entity):
@@ -584,6 +621,32 @@ def test_d1_join_wrong_step():
     _report("D1", bad, n, "decisions accepted against inconsistent helper evidence")
 
 
+def _hidden_leaf(docs: dict, ref: int, keeps, tries: int = 40):
+    """(part, old digest, changed value) for one leaf of the anchor's hidden record outside the exact list (the Q2
+    test's leaf walk), whose change stored under its own digest keeps the verdict (`keeps(docs)`)."""
+    tree = docs["hidden"]["records"][ref]["parts"]["tree"]
+    exact = set(cases.pm.EXACT_FIELDS)
+    full = lambda k, p: "/".join([k, *map(str, p)])                       # noqa: E731
+    leaves = [(k, p) for k, h in tree.items() for p in cases._leaf_paths(docs["hidden"]["blobs"][h])
+              if not any(full(k, p) == x or full(k, p).startswith(x + "/") for x in exact)]
+    for k, p in leaves[::max(1, len(leaves) // tries)]:
+        v = copy.deepcopy(docs["hidden"]["blobs"][tree[k]])
+        if p:
+            parent = v
+            for x in p[:-1]:
+                parent = parent[x]
+            parent[p[-1]] = cases._bump(parent[p[-1]])
+        else:
+            v = cases._bump(v)
+        rekeyed = copy.deepcopy(docs)
+        nh = rc.sha(v)
+        rekeyed["hidden"]["blobs"][nh] = v
+        rekeyed["hidden"]["records"][ref]["parts"]["tree"][k] = nh
+        if keeps(rekeyed):
+            return k, tree[k], v
+    return None
+
+
 def test_d1_join_wrong_blob():
     """D1. Required: "Verify referenced blob contents at the loader or join." A public part value changed under its
     old blob digest (the probe) and a hidden part value changed under its old digest are each a "reconstruction gap"
@@ -599,21 +662,8 @@ def test_d1_join_wrong_blob():
     n += 1
     if not _gap(got):
         bad.append(f"public value under the wrong digest: ok {got['ok']}, reason {got['reason']!r}")
-    tree = docs["hidden"]["records"][ref]["parts"]["tree"]
-    exact = set(cases.pm.EXACT_FIELDS)
-    found = None
-    for k, hk in tree.items():
-        if any(k == x or x.startswith(k + "/") or k.startswith(x + "/") for x in exact):
-            continue
-        v = cases._bump(copy.deepcopy(docs["hidden"]["blobs"][hk]))
-        rekeyed = copy.deepcopy(docs)
-        nh = rc.sha(v)
-        rekeyed["hidden"]["blobs"][nh] = v
-        rekeyed["hidden"]["records"][ref]["parts"]["tree"][k] = nh
-        if dispatch.prepare(rule, rekeyed, first, "pass")["ok"]:
-            found = (k, hk, v)
-            break
-    assert found, "test construction: no hidden part whose change keeps the verdict"
+    found = _hidden_leaf(docs, ref, lambda d: dispatch.prepare(rule, d, first, "pass")["ok"])
+    assert found, "test construction: no hidden leaf whose change keeps the verdict"
     k, hk, v = found
     d = copy.deepcopy(docs)
     d["hidden"]["blobs"][hk] = v
@@ -641,8 +691,8 @@ def test_d2_absent_anchor():
     """D2 (A3 items 1, 5; A6 items 12, 18). Required: "Keep one refused row for a missing first key, missing capture
     part, or mismatched copy-deal ... Keep all these units in the allocation and missing-data accounting."
     `build_units` keeps one refused "reconstruction gap" row, with its work unit's identity and no worker input, when
-    the first key is missing (the probe), the capture documents are missing, the public and hidden parts are missing,
-    or the first key names no decision row (guard)."""
+    the first key is missing (the probe), the capture documents are missing, the public and hidden parts are missing
+    (guard), or the first key names no decision row (guard)."""
     unit = alloc.Unit("K2", 1, 2, "A8-Boss", "loss", 1.0)
     allocation = alloc.allocate({"K2": alloc.RuleFrames([unit], [], [])})
     w = dispatch.work_units(allocation)[0]
@@ -736,7 +786,7 @@ def test_d2_missing_map_detail():
 
 
 # ------------------------------------------------------------------------------------------------ D3
-def test_d3_descriptor_leak():
+def test_d3_descriptor_leak(tmp_path):
     """D3 (A4 item 9, A6 item 15). Required: "Validate or project both public state and descriptor at the dispatcher
     boundary before spawn. Worker-side rejection is a second check." A source field outside the allowlist, nested in
     the first action (the probe), at the descriptor's top level, nested in the RR78 facts, or as an extra public key,
@@ -770,7 +820,7 @@ def test_d3_descriptor_leak():
             raise ValueError("stop at the worker boundary")
         with patch.object(dispatch, "_Proc", side_effect=spawn):
             try:
-                dispatch._launch("timing", [unit], 32, 1, 10, [], Path("."), Path(os.devnull), None)
+                dispatch._launch("timing", [unit], 32, 1, 10, [], tmp_path, tmp_path / "ledger.jsonl", None)
             except Exception:  # noqa: BLE001 (the recorder stops the launch; a refusal may raise)
                 pass
         n += 1
@@ -898,35 +948,53 @@ def test_d5_equality_fit():
 def test_d6_resume_incomplete(tmp_path):
     """D6 (A6 item 20). Required: "Reuse only parseable units with the expected identity, token, bank and draw counts,
     and pair and target structure. A unit without a matching prior binding cannot be inherited. Keep invalid and
-    unfinished units eligible for rerun within the remaining budget." Under a bound D log, after a first run that
-    finished nothing, a unit file that is incomplete (the probe), carries another token, or does not parse is rerun;
-    in a fresh OUT with no prior binding, a complete-looking unit file is rerun too. The bad file is written under
-    both the gzip and the plain name, so a format change cannot hide it."""
-    bad, n = [], 0
-    full_pair = json.loads(_worker_out("opaque", 1))["pairs"]["A"][0]
+    unfinished units eligible for rerun within the remaining budget." Under a bound D log, a run publishes its unit
+    (through the dispatcher's own writer); then the published file, in whatever format it has, is changed one way at
+    a time: bank B's records dropped (the probe's incomplete unit), a draw dropped from bank A, another token, another
+    unit name, a cell missing from one record's results, unparseable bytes. Each is rerun. The untouched file copied
+    into a fresh OUT with no prior binding is rerun too."""
+    def drop_b(doc):
+        doc["pairs"].pop("B")
 
-    def complete(tok):
-        return {"unit": None, "token": tok, "pairs": {b: [full_pair] * 32 for b in ("A", "B")}}
-    for name, content, prior in (
-            ("incomplete pairs under a valid binding", lambda u: {"unit": u, "token": "opaque", "pairs": {"A": []}},
-             True),
-            ("another token under a valid binding", lambda u: dict(complete("other"), unit=u), True),
-            ("unparseable file under a valid binding", None, True),
-            ("complete-looking file with no prior binding", lambda u: dict(complete("opaque"), unit=u), False)):
-        units, args, out, _ = _bound_setup(tmp_path / name.replace(" ", "_"))
+    def drop_draw(doc):
+        doc["pairs"]["A"] = doc["pairs"]["A"][:-1]
+
+    def token(doc):
+        doc["token"] = "u-" + "77" * 12
+
+    def name(doc):
+        doc["unit"] = "K2-ffffffffffffffff"
+
+    def cell(doc):
+        doc["pairs"]["A"][5]["control"]["results"] = {}
+    bad, n = [], 0
+    members = [("bank B dropped", drop_b), ("a draw dropped", drop_draw), ("another token", token),
+               ("another unit name", name), ("a cell missing", cell), ("unparseable bytes", None),
+               ("no prior binding", "fresh")]
+    for label, edit in members:
+        units, args, out, _ = _bound_setup(tmp_path / label.replace(" ", "_"))
         u = units[0]["unit"]
-        if prior:
-            with patch.object(dispatch, "_launch", _FakeLaunch()):
-                dispatch._run(args, dispatch._ordered(units), out, [], 0, 0)
-        raw = b"\x1f\x8b not json" if content is None else json.dumps(content(u)).encode()
-        (out / "units" / f"{u}.json").write_bytes(raw)
-        (out / "units" / f"{u}.json.gz").write_bytes(raw if content is None else gzip.compress(raw))
+        with patch.object(dispatch, "_launch", _FakeLaunch(raw_of=lambda unit: _worker_out(TOKEN, 32))):
+            dispatch._run(args, dispatch._ordered(units), out, [], 0, 0)
+        path = _published(out, u)
+        assert path is not None, f"test construction: {label}: the first run published nothing"
+        if edit == "fresh":
+            fresh = out.parent / "FRESH"
+            (fresh / "units").mkdir(parents=True)
+            (fresh / "units" / path.name).write_bytes(path.read_bytes())
+            out, args.out = fresh, str(fresh)
+        elif edit is None:
+            path.write_bytes(b"\x1f\x8b not json")
+        else:
+            doc = _load(path)
+            edit(doc)
+            _store(path, doc)
         fake = _FakeLaunch()
         with patch.object(dispatch, "_launch", fake):
             dispatch._run(args, dispatch._ordered(units), out, [], 0, 0)
         n += 1
         if not any(u in call for call in fake.calls):
-            bad.append(f"{name}: not rerun (launches {fake.calls}, exit {_exit_status(out)!r})")
+            bad.append(f"{label}: not rerun (launches {fake.calls}, exit {_exit_status(out)!r})")
     _report("D6", bad, n, "invalid or unbound unit files inherited on resume")
 
 
@@ -951,7 +1019,11 @@ def _counted(fail_at=None):
 
 
 def _todo(names) -> list[dict]:
-    return [{"unit": u, "public": {}, "descriptor": {"token": u}} for u in names]
+    out = []
+    for i, u in enumerate(names):
+        public, desc = _prepared(["A8-Boss"], f"u-{i:024x}")
+        out.append({"unit": u, "public": public, "descriptor": desc})
+    return out
 
 
 def _sigterm_guard():
@@ -1057,30 +1129,27 @@ def test_d7_wall_through_last_worker(tmp_path):
 
 # ------------------------------------------------------------------------------------------------ storage
 REQUIRED_FILE_KEYS = ("unit", "token", "rule", "copy", "deal", "hash", "units")
-FLAGS = ("face_down", "refused_rr78", "refused_first_action")
+TRACE_KEYS = ("trace", "start_hash")
 
 
 def _record_problems(rec: dict, want: dict, bank: str, draw: int) -> list[str]:
+    """The stored record keeps every key of the worker's pair (its "token" may be dropped) and of both arms, with the
+    trace and start hash only for draws 0-3."""
     out = []
     if rec.get("bank") != bank or rec.get("draw") != draw:
         out.append(f"{bank}{draw}: identity {rec.get('bank')!r}/{rec.get('draw')!r}")
-    for k in ("status", "reason"):
+    for k in ("status", "reason", "cash_diff"):
         if rec.get(k) != want[k]:
             out.append(f"{bank}{draw}: {k} {rec.get(k)!r}, worker {want[k]!r}")
-    cash = rec.get("cash_diff") == want["cash_diff"] or all(
-        (rec.get(s) or {}).get("exit_cash") == want[s]["exit_cash"] for s in ("control", "treatment"))
-    if not cash:
-        out.append(f"{bank}{draw}: neither the cash difference nor both exit cash kept")
     for s in ("control", "treatment"):
         arm, w = rec.get(s) or {}, want[s]
-        if arm.get("results") != w["results"]:
-            out.append(f"{bank}{draw} {s}: results {arm.get('results')!r}")
-        if any((arm.get("flags") or {}).get(f) != w["flags"][f] for f in FLAGS):
-            out.append(f"{bank}{draw} {s}: flags {arm.get('flags')!r}")
+        kept = {k: v for k, v in arm.items() if k not in TRACE_KEYS}
+        if kept != {k: v for k, v in w.items() if k not in TRACE_KEYS}:
+            out.append(f"{bank}{draw} {s}: arm record differs from the worker's: {sorted(kept)}")
         sampled = draw < 4
-        if sampled and (arm.get("trace") != w["trace"] or arm.get("start_hash") != w["start_hash"]):
+        if sampled and any(arm.get(k) != w[k] for k in TRACE_KEYS):
             out.append(f"{bank}{draw} {s}: sampled trace or start hash not kept")
-        if not sampled and (arm.get("trace") is not None or arm.get("start_hash") is not None):
+        if not sampled and any(arm.get(k) is not None for k in TRACE_KEYS):
             out.append(f"{bank}{draw} {s}: trace kept outside the draws 0-3 sample")
     return out
 
@@ -1089,13 +1158,13 @@ def test_storage_unit_files_keep_every_pair_record_and_only_sampled_traces(tmp_p
     """Storage ruling. Required: "Unit files are gzipped JSON. Every draw keeps its full pair record ... Full action
     traces ... are stored only for draws 0-3 in each bank. ... Resume validation and the reader agree on the format."
     A run under a bound D log at D = 32 publishes `units/<unit>.json.gz`: gzipped JSON with the unit join and, for
-    every draw of both banks, its bank and draw, pair status and reason, each arm's per-cell outcome, reason and Mr.
-    Bones save, the face-down and both refusal flags, and the cash difference (or both exit cash), equal to the
-    worker's; traces and start hashes only for draws 0-3. A second run under the same binding reuses that file
+    every draw of both banks, its bank and draw, pair status, reason and cash difference, and every arm key of the
+    worker's pair (per-cell outcome, reason and Mr. Bones save; exit cash; the five flags; hand decisions; adapter
+    use), equal to the worker's; traces and start hashes only for draws 0-3. A second run under the same binding reuses that file
     without relaunching it, and leaves it unchanged."""
     units, args, out, _ = _bound_setup(tmp_path / "store")
     u = units[0]
-    fake = _FakeLaunch(raw_of=lambda unit: _worker_out("opaque", 32))
+    fake = _FakeLaunch(raw_of=lambda unit: _worker_out(TOKEN, 32))
     with patch.object(dispatch, "_launch", fake):
         dispatch._run(args, dispatch._ordered(units), out, [], 0, 0)
     path = out / "units" / f"{u['unit']}.json.gz"
@@ -1105,9 +1174,9 @@ def test_storage_unit_files_keep_every_pair_record_and_only_sampled_traces(tmp_p
     except Exception as e:  # noqa: BLE001
         _report("storage", [f"{path.name}: not gzipped JSON ({type(e).__name__}: {e})"], 1, "unit file format")
     for k in REQUIRED_FILE_KEYS:
-        if doc.get(k) != (u[k] if k != "token" else "opaque"):
+        if doc.get(k) != (u[k] if k != "token" else TOKEN):
             bad.append(f"file key {k}: {doc.get(k)!r}")
-    want = json.loads(_worker_out("opaque", 32))["pairs"]
+    want = json.loads(_worker_out(TOKEN, 32))["pairs"]
     n = 1
     for b in ("A", "B"):
         recs = (doc.get("pairs") or {}).get(b) or []
@@ -1118,7 +1187,7 @@ def test_storage_unit_files_keep_every_pair_record_and_only_sampled_traces(tmp_p
             n += 1
             bad += _record_problems(rec, want[b][i], b, i)
     before = path.read_bytes()
-    again = _FakeLaunch(raw_of=lambda unit: _worker_out("opaque", 32))
+    again = _FakeLaunch(raw_of=lambda unit: _worker_out(TOKEN, 32))
     with patch.object(dispatch, "_launch", again):
         dispatch._run(args, dispatch._ordered(units), out, [], 0, 0)
     n += 1
@@ -1165,7 +1234,7 @@ def test_storage_disk_cap_refuses_a_publish_past_it(tmp_path):
         units, args, out, _ = _bound_setup(tmp_path / name.replace(" ", "_"))
         args.disk_cap_bytes = cap
         u = units[0]["unit"]
-        with patch.object(dispatch, "_launch", _FakeLaunch(raw_of=lambda unit: _worker_out("opaque", 32, big=big))):
+        with patch.object(dispatch, "_launch", _FakeLaunch(raw_of=lambda unit: _worker_out(TOKEN, 32, big=big))):
             try:
                 dispatch._run(args, dispatch._ordered(units), out, [], 0, 0)
             except Exception as e:  # noqa: BLE001
