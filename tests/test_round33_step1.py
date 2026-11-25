@@ -402,6 +402,9 @@ def r33_row(outcome="no_pass", **kw) -> dict:
         row.update(passing=1, sell_sid=54, sell_key="j_a", buy_sid=99, buy_key="j_b", buy_slot=0, pre_mask_ok=1,
                    post_policy_ok=1, post_base_ok=1, sale_action=300, buy_action=200, fully_scored_negative=0)
     row.update(kw)
+    if "current_mean" not in kw:      # the shadow's `current_mean`: R's current-board mean, "" when not scored
+        scored_board = int(row["current_attempt"]) == 1 and int(row["current_fail"]) == 0
+        row["current_mean"] = 0.75 if scored_board else ""
     return row
 
 
@@ -581,6 +584,51 @@ def test_degenerate_exit_hides_no_pass_but_blocks_the_negative():
     key = next(k for k, c in classes.items() if c.status == "none")
     classes[key] = r33.classify([DEGENERATE])
     assert r33.gates_12(classes, [])["gate2"] == ("P", 263, 0, 264, "stop")
+
+
+def test_degenerate_rule_reads_the_current_mean():
+    """Sol r2 probe DEGENERATE_RULE (finding 9; Interface v2 C): on a finite current board with mean 0, R's relative
+    margin cannot pass, so the exit hides no positive whatever its candidates did. With all five pre-flights forced to
+    fail there is no degenerate pair, yet the exit must stay out of U (and out of N): at P = 263 and no other U, gate 2
+    is a stop, not unresolved. The same failures on a positive current board are real unresolved scoring."""
+    forced = r33_row(eligible=5, pairs_legal=5, scored=0, preflight_fail=5, degenerate=0, fully_scored_negative=0,
+                     current_mean=0.0)
+    scorer = dict(forced, preflight_fail=0, scorer_fail=5)
+    for exit_ in (forced, scorer, r33_row(eligible=5, pairs_legal=5, scored=0, degenerate=5, fully_scored_negative=0,
+                                          current_mean=-0.5)):
+        assert not r33.could_hide_positive(exit_)
+        assert r33.classify([exit_]).status == "none"
+        assert r33.classify([r33_row(visit=9), dict(exit_, visit=10)]).status == "none"
+    classes = fake_classes({("s1", "fit"): {"positive": 88}, ("s2", "fit"): {"positive": 88},
+                            ("s3", "fit"): {"positive": 87}})
+    key = next(k for k, c in classes.items() if c.status == "none")
+    classes[key] = r33.classify([forced])
+    assert r33.gates_12(classes, [])["gate2"] == ("P", 263, 0, 264, "stop")
+    for hides in (dict(forced, current_mean=0.5), dict(scorer, current_mean=1e-9)):
+        assert r33.could_hide_positive(hides) and r33.classify([hides]).status == "unresolved"
+    classes[key] = r33.classify([dict(forced, current_mean=0.5)])
+    assert r33.gates_12(classes, [])["gate2"] == ("P", 263, 1, 264, "unresolved")
+
+
+def test_r33_row_needs_its_current_mean():
+    """Interface v2 C: a row without `current_mean`, or one whose `current_mean` disagrees with its own fields, is
+    refused; so is a scored board whose eligible pairs are not all accounted for (the rule "U only when ..." has no
+    defensive clause for them)."""
+    no_key = r33_row()
+    del no_key["current_mean"]
+    unscored = r33_row(current_attempt=0, eligible=0, scored=0, pairs_legal=0, fully_scored_negative=0)
+    cfail = r33_row("current_fail", current_fail=1, scored=0, fully_scored_negative=0)
+    for ok in (r33_row(), r33_row("swap"), unscored, cfail, r33_row(current_mean=3),
+               r33_row(eligible=2, scored=0, degenerate=2, fully_scored_negative=0, current_mean=0.0)):
+        r33.check_r33_row(ok)
+    for bad in [no_key, r33_row(current_mean=""), dict(unscored, current_mean=0.0), dict(cfail, current_mean=1.0),
+                r33_row(current_mean=True), r33_row(current_mean="0.75"), r33_row(current_mean=float("nan")),
+                r33_row(current_mean=float("inf")), r33_row("swap", current_mean=0.0),
+                r33_row("swap", current_mean=-1.0), r33_row(scored=2, fully_scored_negative=0),
+                r33_row(eligible=3, scored=0, degenerate=3, fully_scored_negative=0),
+                r33_row(eligible=3, scored=3, current_mean=0.0, fully_scored_negative=0)]:
+        with pytest.raises(ValueError):
+            r33.check_r33_row(bad)
 
 
 def test_floor_table():

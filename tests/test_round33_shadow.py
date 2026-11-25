@@ -83,3 +83,32 @@ def test_only_the_shadow_arm_builds_the_shadow():
     import rust_shop_panel as rsp
     assert "r33_log" in rsp.arm_streams("SHAO1C") and "r33_log" in rsp.STREAMS
     assert all("r33_log" not in rsp.arm_streams(a) for a in ("AO1C", "RAO1C", "RR78AO1C"))
+
+
+def _firing(outcome: str, old, *, eligible=5, current_fail=0, statuses=()) -> rao.Firing:
+    """A Firing in `replacement_rule.evaluate`'s shape: its row counts, per-pair statuses and `old` (the current-board
+    scores, None when the board was not scored)."""
+    row = {k: "" for k in rao.LOG_COLUMNS}
+    row.update(ante=5, dollars=30, n_jokers=5, current_attempt=int(eligible > 0), current_fail=current_fail,
+               pairs_legal=eligible, **{f"inel_{x}": 0 for x in rao.REASONS},
+               **{k: sum(s == k for s in statuses) for k in ("preflight_fail", "scorer_fail", "degenerate")},
+               passing=0)
+    return rao.Firing(outcome=outcome, row=row, pairs=[{"status": s} for s in statuses], old=old)
+
+
+@pytest.mark.parametrize("rec, want", [
+    (_firing("no_pass", np.zeros(32), statuses=["preflight_fail"] * 5), 0.0),       # Sol r2 probe DEGENERATE_RULE
+    (_firing("no_pass", np.zeros(32), statuses=["degenerate"] * 5), 0.0),
+    (_firing("no_pass", np.full(32, 1e-9), statuses=["fail"] * 4 + ["scorer_fail"]), 1e-9),   # unrounded, never 0
+    (_firing("no_pass", np.arange(32.0), statuses=["scorer_fail"] * 5), 15.5),
+    (_firing("current_fail", None, current_fail=1), ""),
+    (_firing("free_slot", None, eligible=0), "")])
+def test_shadow_row_records_the_current_mean(monkeypatch, rec, want):
+    """Interface v2 C (Sol r2 finding 9): every r33_log row carries `current_mean`, the finite mean of R's current-board
+    scores (`rec.old`, exactly `evaluate`'s m_old), or "" when the current board was not scored."""
+    monkeypatch.setattr(rao, "decide", lambda *a, **k: rec)
+    monkeypatch.setattr(rss, "isolation_state", lambda rw: 0)
+    ctrl = SimpleNamespace(r33=r33.Game(), visits=[{}] * 12)
+    row = r33.shadow_exit(None, None, ctrl, 974001, 300, None, None, None, None, "shop", True, 40)
+    assert set(row) == set(r33.COLUMNS) and "current_mean" in r33.COLUMNS
+    assert row["current_mean"] == want and type(row["current_mean"]) is type(want)
