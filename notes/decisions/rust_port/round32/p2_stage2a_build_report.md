@@ -263,7 +263,8 @@ on Linux only, with at most 4 workers. It produced no Phase 2 score and no rule 
 **Goal.** Close Sol's stage 2a review r1 (`notes/decisions/advisor/round32_p2s2a_code_review_sol_r1.md`) under the fix
 brief `p2_stage2a_r1_fix_brief.md` and its 12 coordinator rulings. Commits on `round32` (not pushed): `0b272e9cd` (code,
 writers, extra tests, stage 2a test edits under rulings 1 and 2), `bb2e04060` (one stage 2a setup line beyond the
-rulings, judgment call 1), and this report.
+rulings, judgment call 1), `bd6e6f5b1` (after the advisor's final check: an open battery pause no longer spends the
+deadline, firing fields required, size evidence copied under `facts/`), and the report commits.
 
 ### Per finding, what changed
 
@@ -317,7 +318,9 @@ rulings, judgment call 1), and this report.
 - **D7.** The deadline and SIGTERM are rechecked before every spawn, after result processing and after a power
   probe. Each worker's end is recorded when its pipes close (`_Proc.t_end`). Active seconds and the ledger charge end
   there, not after result processing. In cleanup the ledger charge is written first and diagnostics after it. Any
-  exception marks the launch "failed" in the ledger. Ruling 5: `ledger_lock` takes an exclusive `flock` on the host
+  exception marks the launch "failed" in the ledger. The deadline leaves out battery-paused time, an open pause
+  included (the advisor's final check found that the first version of the recheck counted an open pause; fixed in
+  `bd6e6f5b1`, with a test). Ruling 5: `ledger_lock` takes an exclusive `flock` on the host
   ledger for the whole launch. `main` takes it before reading the charges, and `_launch` takes it again (re-entrant
   in one process). A second launch raises LedgerBusy at once; `main` returns 2 and writes no exit marker.
 
@@ -380,7 +383,10 @@ rulings, judgment call 1), and this report.
     - `round32_check.ARCHIVE`'s parent (`~/personal_projects/balatro_rl/archive/round29`), and the same under this
       checkout;
     - plus OUT and the ledger (`_launch`), and the units file and the D log (`main`).
-    The `implementation()` closure now includes those modules too.
+    The `implementation()` closure now includes those modules too. The replay gate reads fixtures from the capture
+    folder it is given (`--capture`, each game's `capture_dir`), not from a constant. That folder is covered only
+    while the Phase 1 output lives under `runs/round32_phase1`. If it lives elsewhere, the coordinator passes it with
+    `--deny`.
 13. **`verify_dlog` extras.** It also requires the D log's `cap_seconds` to equal `--cap-seconds`, and its zero strata
     to match the allocation. It does not require the receipt's units to be among the scoring units (a shrink can drop
     them). `choose_D` does not compare timed and allocated counts (the D4 guard times 20 units against one).
@@ -391,8 +397,9 @@ rulings, judgment call 1), and this report.
     stops on an unknown fact ahead of the chosen card. The extra file pins it.
 17. **Trade-leg steps.** The sale is at start + n - 1 and the buy at start + n (`Capture.helper_step` records each
     helper at the step before it).
-18. **Optional firing fields.** An evaluation's "outcome" and its R row's chosen pair are compared when present; the
-    gate's `archived_firing` remains the full shape check.
+18. **Firing fields are required.** The firing's `evaluations`, `rerolls`, `stop` and `swap_k`, each evaluation's
+    `rerolls_before`, `outcome` and R row (with the same outcome), and a trade's chosen pair are required; a missing
+    one is a gap. Every frozen fixture has them, so no default was kept.
 19. **Stage 2b.** Its tests read {"unit", "token", "pairs"} in memory. The stored records now carry bank and draw,
     drop the per-pair token, and have no traces after draw 3. Stage 2b's reader of the gzipped files is outside this
     fix (ruling 9).
@@ -400,7 +407,7 @@ rulings, judgment call 1), and this report.
 ### Output size per unit (gzipped, draws 0-3 traced)
 
 Measured in process on Round 24 development anchors, D = 32, both banks (64 pairs), with the same `_unit_doc` the
-dispatcher stores (`jobs/round32_p2_stage2a_r1_fix/size_probe.py`, output `size_probe.json`). One run each.
+dispatcher stores (`round32/facts/p2s2a_r1_fix/size_probe.py`, output `size_probe.json`). One run each.
 
 | Unit | Blinds per arm | Full traces, gzip | Stored (draws 0-3 traced), raw | Stored, gzip |
 |---|---:|---:|---:|---:|
@@ -414,23 +421,32 @@ dispatcher stores (`jobs/round32_p2_stage2a_r1_fix/size_probe.py`, output `size_
   about 0.21 MB per unit, and at most 0.26 GB at the 1,200-unit bound. That is under the 1 GB cap before other
   outputs. The disk-cap check enforces the real limit either way.
 
+### Still not wired (for the coordinator)
+
+- The writers have no command line and no real loaders. The coordinator supplies the accepted Phase 1 result, the
+  sample rows, `docs_of` (accepted capture documents by copy and deal) and `units_of` (`build_units` with those
+  loaders) after review.
+- Stage 2b's reader of the gzipped unit files (ruling 9).
+
 ### Test results
 
-Final runs at `bb2e04060`, Linux, 2 cores each (`taskset`), `--basetemp` and `TMPDIR` under `jobs/`:
+Final runs at `bd6e6f5b1`, Linux, 2 cores each (`taskset`), `--basetemp` and `TMPDIR` under `jobs/`:
 
 | Suite | Result |
 |---|---|
 | `tests/test_round32_p2_stage2a.py` | 40 passed |
 | `tests/test_round32_p2_stage2a_r1.py` | 26 passed (no edit) |
 | `tests/test_round32_p2_writers.py` | 9 passed (no edit) |
-| `tests/test_round32_p2_stage2a_r1_extra.py` (new) | 8 passed |
-| The four files above together | 83 passed, 610.8 s |
-| stage 1 (`test_round32_p2_stage1.py`, `_r1`, `_r2`, `_r3`), `test_round32_p2_alloc.py`, `test_round32_p2_map_vectors.py`, `test_ao_rule.py` | 117 passed, 553.6 s |
+| `tests/test_round32_p2_stage2a_r1_extra.py` (new) | 9 passed |
+| The four files above together | 84 passed, 607.0 s |
+| stage 1 (`test_round32_p2_stage1.py`, `_r1`, `_r2`, `_r3`), `test_round32_p2_alloc.py`, `test_round32_p2_map_vectors.py`, `test_ao_rule.py` | 117 passed, 548.8 s |
 
 No final test was rerun after an environment error. While building, five stage 2a Q2/Q8 tests failed on a real bug:
 `_unit_doc` required a "units" key that stage 2a's synthetic units lack. After the fix those five passed, and the
 final runs above include them. The extra file's own first run had one failure in the test itself (an uncaught
-ValueError from its spawn stub); the test was fixed. Nothing was skipped or weakened.
+ValueError from its spawn stub); the test was fixed. A first full run at `bb2e04060` also passed (83 and 117); the
+advisor's final check then led to `bd6e6f5b1`, and both suites were rerun once at that head. Nothing was skipped or
+weakened.
 
 ### Firewall
 
