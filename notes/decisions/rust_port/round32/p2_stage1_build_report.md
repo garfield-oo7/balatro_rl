@@ -234,3 +234,242 @@ cd /tmp/round32_gate
 The script refuses to run if the verdict or `<verdict>.started` exists. It prints one line with no firing key. The
 gate runs 20 Check 1 firings, 49 Check 2 evaluations and up to 20 fresh members. Expect a few minutes on the Linux
 box, plus the time to read every records file once.
+
+## r1 fixes (code review r1, Sol)
+
+**Goal.** Make the 11 blocking properties of `advisor/round32_p2s1_code_review_sol_r1.md` (M1, M2, R1-R3, G1-G6) hold
+as families, not as Sol's examples, because the replay gate runs once at a frozen head.
+
+**Result.** The bar, at the final commit (counts below are measured at that commit, clean tree):
+1. `tests/test_round32_p2_stage1_r1.py`: 17 of 17 pass, unedited.
+2. `tests/test_round32_p2_stage1.py` (40), `test_round32_p2_map_vectors.py` (2), `test_round32_p2_alloc.py` (28),
+   the other `tests/test_round32*.py`, `tests/test_ao_rule.py` (11) and `tests/test_round30.py`: 482 passed, 10
+   skipped, 1 failed, and the failure needs a model file this worktree lacks (see "Tests" below).
+3. Sol's probe, `facts/p2s1_cr_sol1/probe.py`, rerun unchanged: 13 of 13 GREEN.
+
+No test or probe was edited. `rust_scripted_shop.py` and the other capture-head files are unchanged: the pinned list
+digest the tests bind (`ROUND32_LIST_SHA256["rr78_replay20"]`) was already there.
+
+Written by the r1 fix child (Opus 5.5, poteto-mode), 25 Nov 2026.
+
+### Commits
+
+| Commit | Items |
+|---|---|
+| `7f2f27552` | M1, M2, R1, R2, R3 (map, adapter; Check 2 mode moved into the gate) |
+| `e7fd2bce8` | G1-G6 (gate) |
+| `09fe3578d` | map document: action legality, RR78 facts, empty-pool draws, `round_bonus` domain |
+| `421c086a6` | development probes: writer-shaped `compute` rehearsal; the two stage 1 probes ported off the removed `run` |
+| `419ea73fb` | a dead gate constant removed (the final code) |
+| (this report's commit) | this section only |
+
+### Construction per item
+
+**M1. One exact legal engine action.** `round32_p2_map.engine_action` builds the `jackdaw.engine.actions` value of the
+rebound first action: the entity is looked up in the areas its type indexes (`ENTITY_AREAS`, `round32_capture.describe`'s
+convention), each target must be a distinct hand card (`TARGET_FIELDS`), and a type with no entity or no targets must
+carry none. A structural defect is `Malformed`. `_import_check` then requires that value to be in `legal_actions()`; a
+targeted selection, which the table lists once with default targets, must instead match a listed action of the same
+type and entity and pass the engine's own `Game.check` on a copy. Anything else is `Unscorable("reconstruction gap")`.
+The Fool check still runs first, in `_private_history`.
+
+**M2. Complete, consistent RR78 visit facts.** The decision domain is defined once, in `round32_rr_bare`
+(`count_failure`, `decision_failure`, `NEXT_DECISIONS` = reroll, trade, `stop:<RR_STOPS other than swap>`); the map,
+`fire` and `check2_fire` all call it. `check_descriptor` refuses a kind (b) point without facts, a count other than 0
+at kind (a) or 0 at kind (b), and facts at kind (c). `rebuild` refuses a sale leg that is not on `areas/jokers` or a
+buy leg that is not on `areas/shop_jokers` (`_rr78_areas`). `scorable` inherits all of it through `rebuild`.
+
+**Coordinator ruling on M2 (binding), for reviewer r2.** The frozen P5 test requires `scorable` to accept in-scope
+Ante 4-8 kind (a) exits without RR78 facts. So the rule "an in-scope kind (a) exit proposal carries valid recorded
+RR78 facts" is enforced where the firing key is joined: in the replay checker now, and in the stage 2 dispatcher
+later. In the gate, every Check 2 request and every fresh member builds its descriptor's `rr78` from its own validated
+archive row (`bound_decision`: count k, the archived next decision and trade legs), so `scorable` checks those facts
+on every Check 2 state, kind (a) exits included. `scorable` enforces everything else in M2: kind (b) facts, the
+domain of the fact set and the trade legs.
+
+**R1. The Fortune Teller trial never reaches the estimator.** In `fire`, R's pre-flight hook computes the trial board;
+if it holds Fortune Teller, the hook records the trial in its own list and raises `_ForbiddenTrial`, a
+`BaseException`, so `evaluate`'s per-pair `except Exception` cannot turn it into a pre-flight failure and the
+evaluation ends before the estimator scores that board. `fire` reads the refusal from the hook's list, not from the
+exception. Satellite trials are still scored in scoring. `check2_fire` uses its own hook, which records and never
+refuses.
+
+**R2. No relaxed firing in the scoring modules.** `round32_rr_bare.run`, `Policy` and `SCORING` are deleted. `fire` is
+the only function in the modules the scoring imports load that takes (game, deal, visit). Its one relaxation,
+`exact_history=True`, still raises on a rebuilt game and must be a bool. The adapter's shared blocks hold no guard
+policy (`check_inputs`, `holds_private`, `recorded_plan`, `apply_recorded`, `evaluation`, `trade`). `fire` composes the
+scoring guards from them, and `round32_replay_gate.check2_fire` composes A5's Check 2 mode. Boundary, for r2: a block
+makes no R decision by itself. `evaluation` runs whatever `evaluate` binding its caller passes, and `trade` and
+`apply_recorded` step only engine actions a caller could step directly. The relaxed composition exists only in the
+gate module, which no scoring module imports (frozen A5 test) and which the stage 2 worker is not given.
+
+**R3. Fail closed before any step.** `fire` and `check2_fire` call `check_inputs(rerolls, recorded)` first. It raises
+ValueError for a count that is not an int in 0-5 (bools refused) and for a decision outside the domain: keys not
+exactly next, sell_sid and buy_sid, an unknown or empty stop, `stop:swap`, a stray leg, a trade leg that is not an
+int, a non-dict. Valid but inadmissible decisions keep their frozen refusals (`cap5` for a recorded reroll at 5).
+
+**G1. One validated archived-firing record.** `archived_firing(firing, r_pairs)` is the only reader of an archived
+firing; `compare_evaluation` and `bound_decision` both use it. It checks the invariants of the record that
+`round32_capture.Capture.after_rr` writes from `fire_rr` (`replacement_rule.py:1487-1545`):
+- the key's copy, deal, visit and step equal any identity fields;
+- evaluations k = 0..n-1 in order, with n = `evaluations` >= 1, `rerolls_before` = k, distinct decision rows;
+- a decision in the domain that is "reroll" exactly before the last evaluation, with swap outcome if and only if trade;
+- each R row carries its evaluation's outcome and integer `pairs_legal` and `inel_*` counts, and a swap row carries
+  the chosen pair;
+- `rerolls` = n-1, `stop` the last decision's ("swap" for a trade), `swap_k` the trade's k or -1;
+- helpers: exactly one entity-free Reroll per reroll decision, then for a trade one sale and one buy whose entities
+  are the chosen pair;
+- the firing's r_pairs rows each name an evaluation of the firing, carry integer ids, are unique per k by (sale, buy),
+  and number that evaluation's `pairs`.
+
+Any defect is "unavailable" ("ambiguous" for a duplicated pair identity). The eligible-set completeness rule and the
+comparison are unchanged, except that an id outside the canonical map is now "unavailable" instead of a -1 mismatch.
+
+**G2. Check 2 bound to its own row.** `bound_decision(docs, key, k, deal)` binds:
+- the records document to the key's game and the deal argument;
+- a unique, valid firing record and its evaluation k;
+- a unique decision row that is that firing's point at count k: same copy, deal and visit, step = firing step + k,
+  phase shop, kind "a" with the NextRound exit proposal and no `rr_k` at k = 0, kind "b" with `rr_k` = k and no
+  proposal at k >= 1, `rr_firing` = key, and `rr_next` and `scripted_exclusions` equal to the firing's where present;
+- through `public_ref`, a public and a hidden record whose keys are the row's [copy, deal, step, order, kind], whose
+  blobs hash to their names, and whose parts hash to the row's `public_sha256`.
+
+`_check2` gives the checker the archived visit facts (in `rr78`). `check2_fire` gets the original deal, the firing's
+visit and count k, and never the archived decision.
+
+**G3. Acceptance-bound inputs.** `compute(capture, rows)` treats `capture.parent` as the production dispatcher OUT and
+reads `round32_check.accepted_games(OUT, "census")`. It refuses an OUT whose acceptance rows bind another capture
+folder. Each part is read only through `_accepted_part`: at the path the acceptance row binds, parsed from the very
+bytes whose sha256 is checked against the row (public parts also through `public_doc_failures`, the scorer's read
+boundary). Replay games and fresh members are loaded from accepted games only. A replay game that is not accepted
+leaves its comparisons unavailable and a load-error line. The fresh population is drawn from the accepted games'
+records alone, and the full accepted documents reach `_check1` and `_check2`.
+
+**G4. Unknown population is incomplete; the verdict binds its members.** `selection_facts(doc)` validates every fact
+the selection needs, for every evaluation of a non-excluded game, not only the qualifying ones:
+- unique firing keys of this game, unique k;
+- an integer `decision_row` naming exactly one row;
+- an integer ante and a board of keyed cards;
+- r_pairs rows with firing, k and buy_key of a known evaluation.
+
+`fresh_set` lists each failure, a game's document seen twice, and every accepted game whose records part is bound
+absent or unreadable (passed in by `compute`) under `incomplete`. `gate_verdict` passes only when the fresh set is not
+incomplete and its members are unique and number min(population, 20) > 0. The verdict's `fresh_set` carries
+`incomplete`, and every comparison is still listed.
+
+**G5. Frozen list and implementation.** `run` first hashes the replay list's bytes against the pin and parses the rows
+from those bytes. `_refuse_unless_frozen` then checks the head, and hashes every implementing file, the map and the
+list as git blobs against `git ls-tree HEAD` at `ROOT`. It checks both the checkout at `ROOT` and the files this
+process loaded. A missing, untracked or edited file refuses. The implementing files are the gate's static import
+closure over `scripts/` (imports inside functions included; 72 files today) plus every `scripts/` module this process
+loaded. That is a superset of the 47 files a fresh process loads. Untracked files elsewhere are ignored, since the
+probe makes temporary folders inside the repository.
+
+**G6. One execution per freeze.** The scope is the campaign log plus the frozen (gate_head, map_sha256). Its claims
+are directories under `<campaign log>.gate-claims/<scope>/`: `attempt-1`, `attempt-2` and `published`. `mkdir` is
+exclusive across threads and processes, so exactly one run wins. The winner writes `<verdict>.started` with `O_EXCL`,
+holding its inputs (head, map, list digest, log, capture and verdict paths). It publishes through a temporary file
+renamed onto the verdict, and refuses if a verdict appeared meanwhile. The retry needs four things:
+- no published verdict;
+- a `gate_retry` row naming the same gate_head and map_sha256;
+- the first attempt's marker at the same verdict path with identical inputs;
+- a free `attempt-2`.
+
+It writes `<verdict>.retry.started`. A `.started` marker without this freeze's claim still refuses, as the frozen
+gate test requires.
+
+**Map document.** It now states:
+- the action-legality and RR78-fact refusals;
+- that an empty pool's Idol, Mail-In Rebate and Castle fallbacks take no draw, while Ancient Joker always does
+  (checked: with an empty pool, Ancient Joker took the stream's first draw);
+- that `round_bonus` is fixed at 0 on the map's domain, with the engine reason: jackdaw 0.2.3 writes it only at the
+  fresh-run default (`jd:run.rs:151`) and the clears in `new_round` (`jd:flow.rs:101-102`), and reads it at the next
+  blind start and at cash-out before clearing.
+
+The status legend gains "fixed (domain)". The `exact-fields` block is unchanged.
+
+### New judgment calls (for reviewer r2)
+
+1. **M1 errors.** A structurally impossible action (wrong area, missing or spurious entity or target, SortHand, whose
+   mode the descriptor cannot carry) is `Malformed`. A well-formed action the rebuilt engine refuses is
+   `Unscorable("reconstruction gap")`. The checker reports both as "reconstruction gap".
+2. **M2 count by kind.** A kind (a) point's count is 0, a kind (b) point's is 1-5, and kind (c) carries no RR78 facts
+   (plan 6.2: kind (b) is the post-reroll point, kind (c) follows RR78). The frozen tests use only kind (a) at 0. A
+   kind (a) descriptor with a non-exit first action and RR78 facts stays accepted, because the frozen A3.6 tests use
+   one.
+3. **The map imports `round32_rr_bare`** for the one decision domain. Every scoring module was already loaded with it.
+4. **R1 abort.** The scoring hook ends R's evaluation at the first Fortune Teller trial, so no later pair is scored
+   either; the result is discarded with the refusal anyway. What counts as a trial is unchanged: a pre-flight that
+   succeeds.
+5. **`recorded_plan(forbid=...)`** keeps R's original refusal order: "private history" sits between `no_offer` and
+   `negative`. `fire` passes the private jokers, and `check2_fire` and exact history pass none. It steps nothing.
+6. **G2 step binding.** Row step = firing step + k is enforced. It is a writer invariant: helper i runs at step + i
+   (`rust_scripted_shop.py:2155-2166`), and the kind (b) row of k is written at the helper step after k rerolls or at
+   `after_rr` (`round32_capture.py:651-675`). Helper steps are not checked, because the frozen P8 fixtures give every
+   helper one step.
+7. **G3 refusal timing.** An invalid OUT, a part changed after acceptance, or an OUT whose rows bind another capture
+   folder raises inside `compute`, after the claim. The attempt then publishes nothing, so the one retry applies once
+   the inputs are valid again. I chose this over an incomplete verdict because `accepted_games` refuses the whole OUT,
+   and a part must be read as the bytes the acceptance row binds. An OUT with no ledger is an OUT with no accepted
+   games, which the frozen "one atomic verdict" test needs.
+8. **A5 open interpretation (Sol's note).** An accepted, non-excluded game whose records part is bound absent or
+   unreadable leaves the fresh set `incomplete`, so the gate cannot pass. No alternate frame is used; any proposal for
+   one goes to council.
+9. **Incomplete fresh set.** Members are still selected from the known part of the population and compared, so the
+   other comparisons are kept. The verdict cannot pass.
+10. **G5 scope.** The verified files are the repository files only. The interpreter and the jackdaw wheel are outside
+    this check; engine provenance stays the dispatcher's.
+11. **G6 scope and claim.**
+    - The scope does not include the capture path: a second capture under the same freeze is refused.
+    - The claims are directories, not files. That keeps the frozen "writes only its marker and one atomic verdict"
+      test true (it records file opens and renames), and `mkdir` is the exclusive operation.
+    - They live beside the campaign log, so the log's folder must persist between an attempt and its retry.
+12. **G6 publication window.** The frozen gate test requires the verdict to arrive by one final rename. So
+    publication is "check, then rename". Another gate run cannot race it: the freeze claim and the `O_EXCL` marker
+    per verdict path stop that. A writer outside the gate could still race the moment between the check and the
+    rename.
+13. **Development probes.** `facts/phase2/stage1_rehearsal.py` and `stage1_wrapper_check.py` called the removed `run`.
+    They now call `fire(exact_history=True)` on raw snapshots and `check2_fire` on rebuilds. A run on files 0-3 gave
+    the same counts as before. Their `.out` files are the earlier full runs and were not regenerated.
+
+### Development evidence (Round 24 states only)
+
+`facts/phase2/r1_synth_compute.py` (`.out`) builds a synthetic production OUT in the capture writer's shape, accepts
+every game with ledger, line and coverage receipt, and runs `compute`. This probes the r1 validators for false refusals
+on writer-shaped records:
+- 6 games: Check 1 28 of 28 equal, Check 2 105 of 105 equal (9 with the Fortune Teller exception), fresh 1 of 1
+  equal, no load error. These are the stage 1 rehearsal's counts, now through the acceptance reader and the row binding.
+- 8 games: Check 1 38 of 38, Check 2 135 of 135 equal (10 exceptions); the last two games held no qualifying
+  evaluation.
+
+The old `stage1_synth_gate.py` rows put every k at the firing step and lack `proposal` and `rr_firing`, so the r1
+binding would mark them unavailable. It is superseded by this probe.
+
+### Tests
+
+At `419ea73fb`, with a clean tree except this report, which is outside the gate's verified files:
+
+| Run | Result |
+|---|---|
+| `tests/test_round32_p2_stage1_r1.py` | 17 passed |
+| `facts/p2s1_cr_sol1/probe.py`, unchanged | 13 of 13 GREEN, exit 0 |
+| all `tests/test_round32*.py` (r1 17, stage 1 40, vectors 2, alloc 28, and the Phase 1 suites), `tests/test_ao_rule.py` (11), `tests/test_round30.py` | 482 passed, 10 skipped, 1 failed, in 8 min 8 s |
+
+**The one failure is environmental.** `test_round30.py::test_worker_checks_admission_before_reset_and_before_cached_rows`
+stops at `rust_shop_panel.py:224` because `runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/manifest.json` is missing.
+`runs/` is git-ignored, and this worktree has no models. The test imports none of the four stage 1 modules, and this
+fix changes no file it loads besides the three stage 1 scripts. `rust_scripted_shop.py` is unchanged, so the
+pinned-file checks pass.
+
+Minimum list (`notes/minimum_tests.md`): item 1 is the table above, and item 5 is `tests/test_ao_rule.py`. Items 2-4 do
+not apply, because this pass trains and plays nothing.
+
+**How to run the gate (replaces section 8's paths).**
+- `--capture` is the `capture/` folder of the production dispatcher OUT; its parent must hold `ledger.jsonl`.
+- `--campaign-log` is the log that holds the freeze row. Its folder receives `<log>.gate-claims/` and must persist,
+  because the one retry reads the first attempt's claim.
+- Run from a clean checkout at `gate_head`, as in section 8. Every loaded `scripts/` file, the map and the list must
+  be that commit's bytes.
+- After an attempt that wrote no verdict, append a `gate_retry` row naming the same `gate_head=` and `map_sha256=`,
+  then rerun with the same `--verdict` and `--capture`.
+
