@@ -61,6 +61,7 @@ D_CHOICES = (256, 128, 64, 32)
 TIMING_D, TIMING_UNITS = 32, 20
 FIT = 0.8                                      # A6 item 2: forecast <= 0.8 x remaining cap
 OVERRUN = 1.5                                  # plan 9: stop at 1.5 x the logged forecast
+POWER_EVERY = 30.0                             # seconds between battery probes (Round 31's interval scale)
 GAP, LACKS_RR78 = checker.GAP, "control lacks RR78"
 GATE_VERDICTS = ("pass", "fail", "incomplete")
 RECEIPT_KEYS = ("complete", "D", "banks", "workers", "host", "units", "active_seconds", "sum_active_seconds",
@@ -368,15 +369,26 @@ def _write(p: Path, doc) -> None:
     os.replace(tmp, p)
 
 
+def power() -> tuple[bool, str]:
+    """May workers run: on macOS `pmset -g batt` must say AC Power (an error or a stall reads as battery, fail closed);
+    other hosts always run. Plan 10: the Mac on battery pauses its job."""
+    if sys.platform != "darwin":
+        return True, f"{sys.platform}: no battery probe"
+    try:
+        text = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=10).stdout
+    except Exception as e:  # noqa: BLE001
+        return False, f"pmset error {type(e).__name__}: {e}"
+    return "AC Power" in text, " ".join(text.split())[:200]
+
+
 class _Proc:
     def __init__(self, unit: dict, argv: list[str], payload: bytes):
-        self.unit, self.t0 = unit, time.monotonic()
+        self.unit, self.t0, self.paused = unit, time.monotonic(), 0.0
         self.p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   close_fds=True)
         self.box: dict = {}
         self.thread = threading.Thread(target=self._talk, args=(payload,), daemon=True)
         self.thread.start()
-        self.killed = False
 
     def _talk(self, payload: bytes) -> None:
         try:
@@ -384,43 +396,78 @@ class _Proc:
         except Exception as e:  # noqa: BLE001 (a killed worker's pipes)
             self.box["out"], self.box["err"] = b"", repr(e).encode()
 
+    def signal(self, sig) -> None:
+        if self.p.poll() is None:
+            self.p.send_signal(sig)
+
     def kill(self) -> None:
         if self.p.poll() is None:
-            self.killed = True
             self.p.kill()
         self.p.wait()
         self.thread.join(timeout=30)
 
 
 def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roots: list[str], out: Path,
-            on_done) -> tuple[str, float | None, dict]:
-    """Runs `todo` on up to `workers` processes until done or stopped (module docstring). Returns (status, charged
-    wall seconds or None when nothing was spawned, {unit: active seconds of finished units})."""
+            ledger: Path, on_done) -> tuple[str, dict]:
+    """Runs `todo` on up to `workers` processes until done or stopped (module docstring) and charges the launch to
+    `ledger` (always, also when the dispatcher itself fails): wall seconds from the first spawn to the last worker's
+    end, less the time paused on battery (A6 item 17). Every POWER_EVERY seconds `power()` is sampled; on battery the
+    workers are frozen (SIGSTOP) and nothing is dispatched until AC returns (SIGCONT). Returns (status, {unit: active
+    seconds of finished units}); worker active seconds exclude paused time."""
     host, active, running, pending = socket.gethostname(), {}, [], list(todo)
     stop = {"term": False}
     old = signal.signal(signal.SIGTERM, lambda *_: stop.__setitem__("term", True))
-    t_first, status = None, "complete"
+    t_first, status, paused, paused_at, probed = None, "failed", 0.0, None, -math.inf
+
+    def row(w: _Proc, st: str, now: float) -> dict:
+        r = {"unit": w.unit["unit"], "pid": w.p.pid, "host": host, "mode": mode, "status": st,
+             "active_seconds": now - w.t0 - w.paused - (now - max(paused_at, w.t0) if paused_at is not None else 0.0)}
+        if st == "failed":
+            r["error"] = (w.box.get("err") or b"").decode(errors="replace")[-2000:]
+        return r
     try:
         if limit <= 0:
-            return "capped", None, active
+            status = "capped"
+            return status, active
+        status = "complete"
         while pending or running:
+            now = time.monotonic()
             if stop["term"]:
                 status = "interrupted"
                 break
-            if t_first is not None and time.monotonic() - t_first >= limit:
+            if now - probed >= POWER_EVERY:
+                probed = now
+                ok, text = power()
+                if (not ok) == (paused_at is None):
+                    for w in running:
+                        w.signal(signal.SIGSTOP if not ok else signal.SIGCONT)
+                    if not ok:
+                        paused_at = now
+                    else:
+                        paused += now - paused_at
+                        for w in running:
+                            w.paused += now - max(paused_at, w.t0)
+                        paused_at = None
+                    _append(out / "power.jsonl", {"event": "pause" if not ok else "resume", "power": text,
+                                                  "t": time.time()})
+            if paused_at is not None:
+                time.sleep(0.2)
+                continue
+            if t_first is not None and now - t_first - paused >= limit:
                 status = "capped"
                 break
             for w in [w for w in running if w.p.poll() is not None]:
                 running.remove(w)
                 w.thread.join()
-                secs = time.monotonic() - w.t0
-                ok = w.p.returncode == 0 and on_done(w.unit, w.box.get("out") or b"")
-                _append(out / "workers.jsonl", {"unit": w.unit["unit"], "pid": w.p.pid, "host": host, "mode": mode,
-                                                "active_seconds": secs, "status": "ok" if ok else "failed"})
+                try:
+                    ok = w.p.returncode == 0 and on_done(w.unit, w.box.get("out") or b"")
+                except Exception as e:  # noqa: BLE001 (the dispatcher could not keep the result: a run failure)
+                    ok, w.box["err"] = False, f"dispatcher: {type(e).__name__}: {e}".encode()
+                _append(out / "workers.jsonl", row(w, "ok" if ok else "failed", time.monotonic()))
                 if not ok:
                     status = "failed"
                     break
-                active[w.unit["unit"]] = secs
+                active[w.unit["unit"]] = time.monotonic() - w.t0 - w.paused
             if status == "failed":
                 break
             while pending and len(running) < workers:
@@ -432,10 +479,13 @@ def _launch(mode: str, todo: list[dict], D: int, workers: int, limit: float, roo
     finally:
         for w in running:
             w.kill()
-            _append(out / "workers.jsonl", {"unit": w.unit["unit"], "pid": w.p.pid, "host": host, "mode": mode,
-                                            "active_seconds": time.monotonic() - w.t0, "status": "killed"})
+            _append(out / "workers.jsonl", row(w, "killed", time.monotonic()))
         signal.signal(signal.SIGTERM, old)
-    return status, (time.monotonic() - t_first if t_first is not None else None), active
+        if t_first is not None:
+            end = time.monotonic()
+            charge = end - t_first - paused - (end - paused_at if paused_at is not None else 0.0)
+            _append(ledger, {"mode": mode, "host": host, "wall_seconds": charge, "status": status})
+    return status, active
 
 
 def _exit(out: Path, mode: str, status: str, units: list[dict], finished: set) -> int:
@@ -468,11 +518,11 @@ def _timing(a, units: list[dict], out: Path, roots: list[str], spent: float) -> 
     if not ok:
         return _exit(out, "timing", "shortfall", units, set())
     todo = ok[:TIMING_UNITS]
-    status, wall, active = _launch("timing", todo, TIMING_D, a.workers, a.cap_seconds - spent, roots, out,
-                                   lambda u, raw: _valid(raw, u, TIMING_D) is not None)
-    if wall is not None:
-        _append(Path(a.ledger), {"mode": "timing", "host": socket.gethostname(), "wall_seconds": wall,
-                                 "status": status})
+    t0 = len(_jsonl(Path(a.ledger)))
+    status, active = _launch("timing", todo, TIMING_D, a.workers, a.cap_seconds - spent, roots, out, Path(a.ledger),
+                             lambda u, raw: _valid(raw, u, TIMING_D) is not None)
+    charged = _jsonl(Path(a.ledger))[t0:]
+    wall = float(charged[-1]["wall_seconds"]) if charged else None
     complete = status == "complete" and len(active) == len(todo)
     _write(out / "timing_receipt.json", {
         "complete": complete, "D": TIMING_D, "banks": list(BANKS), "workers": a.workers,
@@ -501,9 +551,7 @@ def _run(a, units: list[dict], out: Path, roots: list[str], spent: float, spent_
         return doc is not None
     todo = [u for u in units if u["ok"] and u["unit"] not in _finished(out)]
     limit = min(a.cap_seconds - spent, OVERRUN * float(dlog["forecast_seconds"]) - spent_run)
-    status, wall, _ = _launch("run", todo, D, a.workers, limit, roots, out, done) if todo else ("complete", None, {})
-    if wall is not None:
-        _append(Path(a.ledger), {"mode": "run", "host": socket.gethostname(), "wall_seconds": wall, "status": status})
+    status, _ = _launch("run", todo, D, a.workers, limit, roots, out, Path(a.ledger), done) if todo else ("complete", {})
     return _exit(out, "run", status, units, _finished(out))
 
 
