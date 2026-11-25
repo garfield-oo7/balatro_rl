@@ -1,4 +1,55 @@
-# Handoff (updated 25 Nov 2026 about 06:30 SGT by the Round 32 Phase 1 thread; Phase 1 DONE; Phase 2 roster FROZEN)
+# Handoff (updated 26 Nov 2026 about 02:05 SGT by the Round 32 Phase 2 thread; Round 32 CLOSED; next: Round 33 lever council)
+
+## Current: Round 33 lever council (choice of lever), not started
+- **Experiment:** none running. Round 32 is closed (below). The next thread runs the Round 33 lever council under
+  AGENTS.md "Autonomy": a Sol (codex `gpt-6.2-sol`, high, normal speed) + Opus (`claude-opus-5-5`, high) council, at
+  most 3 rounds, more conservative text if they still disagree. Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`
+  (Round 32 rows on branch `round32`).
+- **Heartbeat:** deleted (Round 32's `2bfd5e09`). Arm a new one bound to the new thread before its first long unit.
+- **Running:** nothing on either machine for Round 32. The Mac was released to shop26 Stage C at 01:33 SGT 26 Nov.
+- **Council inputs, read all of them:**
+  1. Round 32 result: `round32/facts/phase2_result/facts.md` (with section 6), `advisor/round32_phase2_result_sol.md`
+     (RESULT SOUND), `round32/results/phase2_rule_table.md`, entry 73, `round32/closeout/process_note.md`.
+     Carry forward: eight unresolved late rules, zero validated cells, no win-rate estimate, no ranking, no pilot.
+     No per-cell change or W number is evidence (Sol's reporting rule).
+  2. shop26 Stage C's proposal (corrected version): `notes/decisions/rust_port/shop26/stageC/closeout/next_step_proposal.md`
+     on `origin/shop26-stageC-build` (entry 72 there). Recommended as a hypothesis: teach the learned shop
+     score-checked upgrades from rules R/RR, starting with a no-training same-state check on recorded AO1C shop
+     exits; drop AO1-in-training as its own lever. Round 32's shop records are the natural input to that check.
+  3. The owner's direction (25 Nov 2026): keep shop26 Stage C and Round 32 separate until each closes and merge them
+     at this council; "give the agentic shop a better try i think we have very few trys for that right now", so
+     learned-shop levers get real weight beside scripted rules.
+  4. The process lesson: any new same-state design passes a feasibility gate first (allocation-only label support,
+     attainable pooled and own-rule AUC bounds, best rule-level ceiling after winner charges, a plausible
+     missing-draw width) before its freeze.
+- **Merge hold:** `round32` and `shop26-stageC-build` merge at the Round 33 council, not before. Both add to the same
+  blocks (`site/lab_notebook.html` entry 72 then 73, the README results table, `scripts/build_results_page.py`
+  tables and placeholders, this file); keep both sides. `shop26-stageC-build`'s native/ change moves the obs digest.
+  After the merge, rebuild the results page, republish the page and notebook, and give the owner the URLs.
+- **Open owner decisions:**
+  - **Round 32 removal list** (`round32/closeout/retention.md`, "Proposed removals", seven items, about 21 GB Linux
+    and about 18 GB Mac, each under a per-file ignored-file check). Approve as written (recommended) or keep. The
+    Round 32 Phase 2 thread stays open for the answer; it does not block Round 33.
+- **Next steps (Round 33 thread):** pick-up (protocol step 1); the lever council over the inputs above; then the
+  merge; then the chosen lever's facts plan and pre-registration (protocol step 2).
+
+## Round 32 (shop-records facts pass): CLOSED (no rule judged; all late rules unresolved)
+- **Verdict (frozen rule):** all eight late rules K1, K2, K4, K5, K7, K9, K11, K12 are unresolved, reason
+  "unvalidated horizon"; Phase 1 statuses carry through for every other row (13 failed rows incl. K13 late). Nothing
+  adopted; LHF2RR78AOa4 stays the baseline.
+- **Why:** five target cells could not validate at the frozen allocation (allocation-only ceilings 0.0075-0.027; the
+  saturated winner reserves took 458 of 600 clear slots at the Ante 8 Boss); the Ante 8 Boss could and missed
+  (pooled AUC lower bound 0.640 vs the 0.70 gate; point 0.756).
+- **Run:** Mac, 23:12-01:33 SGT 25-26 Nov, D 128, 1,075 units, 8,459 s charged (8,520 s with timing). Record `mac_b`
+  (fresh record after the Mac's host name changed to `Mac.lan`).
+- **Reviews:** result review Sol SOUND (byte-for-byte recompute); trail review Sol FIX, all applied
+  (`advisor/round32_trail_review_sol.md`).
+- **Write-up:** entry 73, README row, results-page Round 32 table, all committed on `round32`, unpublished (merge
+  hold).
+- **Storage:** second copies made both ways (sha256); kept in place under `runs/round32_phase{1,2}/` because the
+  records pin absolute paths; removals wait for the owner.
+
+# (earlier header) Handoff (updated 25 Nov 2026 about 06:30 SGT by the Round 32 Phase 1 thread; Phase 1 DONE; Phase 2 roster FROZEN)
 
 ## Current: Round 32 Phase 2 (capped same-state estimate), handed to a new thread
 - **Phase 1: done and reviewed.**
