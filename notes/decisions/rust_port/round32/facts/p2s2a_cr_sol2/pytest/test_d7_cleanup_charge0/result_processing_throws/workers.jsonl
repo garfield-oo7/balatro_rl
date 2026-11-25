@@ -1,0 +1,1 @@
+{"active_seconds": 0.00273260404355824, "error": "dispatcher: ZeroDivisionError: division by zero", "host": "lostcase", "mode": "run", "pid": 1775592, "status": "failed", "unit": "one"}

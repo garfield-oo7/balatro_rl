@@ -1,0 +1,3 @@
+{"host": "h", "mode": "timing", "status": "complete", "wall_seconds": 3.0}
+{"host": "h", "mode": "timing", "status": "interrupted", "wall_seconds": 2.0}
+{"host": "h", "mode": "run", "status": "failed", "wall_seconds": 1.0}

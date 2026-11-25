@@ -1,0 +1,1 @@
+{"D": 32, "loss_cap": 600, "clear_cap": 600, "work_units": 1, "forecast_seconds": 10.0, "shortfall": false, "workers": 1, "host": "lostcase", "remaining_cap_seconds": 20.0}

@@ -1,0 +1,2 @@
+{"active_seconds": 0.005, "host": "lostcase", "mode": "run", "pid": 1, "status": "ok", "unit": "one"}
+{"active_seconds": 0.004999999999999893, "host": "lostcase", "mode": "run", "pid": 1, "status": "killed", "unit": "two"}

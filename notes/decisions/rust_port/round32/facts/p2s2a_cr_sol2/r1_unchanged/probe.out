@@ -1,0 +1,24 @@
+pair_stop: PASS
+zero_debit: PASS
+missing_price: PASS
+k4_known_illegal: PASS
+blind_relabel: PASS
+join_duplicate: PASS
+join_foreign: PASS
+join_wrong_step: PASS
+join_wrong_blob: PASS
+missing_map_detail: PASS
+absent_anchor: PASS
+normalized_shape: PASS
+descriptor_leak: PASS
+receipt_oversized: PASS
+receipt_against_empty_frame: PASS
+equality_fit: PASS
+resume_incomplete: PASS
+unbound_dlog: PASS
+cap_before_refill: RED ValueError: worker input of one refused before spawn: descriptor top level: required key 'token' is missing (keys ['token', 'shape', 'kind', 'visit', 'rule', 'candidate', 'first_action', 'rr78'])
+wrong_game_manifest: PASS
+no_candidate: PASS
+cleanup_charge: RED ValueError: worker input of one refused before spawn: descriptor top level: required key 'token' is missing (keys ['token', 'shape', 'kind', 'visit', 'rule', 'candidate', 'first_action', 'rr78'])
+wall_through_last_worker: RED ValueError: worker input of one refused before spawn: descriptor top level: required key 'token' is missing (keys ['token', 'shape', 'kind', 'visit', 'rule', 'candidate', 'first_action', 'rr78'])
+worker_process_identity: PASS

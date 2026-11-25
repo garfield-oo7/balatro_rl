@@ -1,0 +1,21 @@
+Artifacts: /home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2a_cr_sol2/probe-a468ms72
+  adapted cap_before_refill: PASS
+  adapted cleanup_charge: PASS
+  adapted wall_through_last_worker: PASS
+r1_launch_variants: PASS
+engine_legal_tuples: RED AssertionError: {'K4': None, 'K5': None, 'K9': None}
+unknown_target_info: RED TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'
+ox_enabled_unknown_after_boss: RED AssertionError: unknown enabled status reached hand policy: True
+rr_route_binding: RED AssertionError: worker accepted an unbound RR78 route
+m2_required_fields: RED AssertionError: ['public document identity absent', 'scripted RR row contradictory', 'reroll helper target fact absent', 'trade legs disagree with final R chosen pair']
+malformed_capture_part: RED AttributeError: 'list' object has no attribute 'get'
+stale_timing_manifest: RED AssertionError: the receipt verified after changing the timed public input under the same unit name
+dlog_unbound_budget: RED AssertionError: uncharged timing receipt authorized D=256
+dlog_forecast_change: RED AssertionError: the verified 1.5x limit can change without changing the measured receipt or allocation
+incomplete_gzip_unit: RED AssertionError: ['all allocated cells absent', 'target payload absent', 'flags absent']
+spawn_after_serialization_deadline: RED AssertionError: [0.0, 1.02]
+first_worker_after_battery: RED AssertionError: {'host': 'lostcase', 'mode': 'timing', 'status': 'complete', 'wall_seconds': -0.35000000000000003}
+  native entries at round_eval: [('A5-Boss', 6, 'Boss', 'Defeated'), ('A8-Boss', 9, 'Boss', 'Defeated')]
+boss_eval_engine_contract: RED AssertionError: accepted a non-advancing final Boss evaluation
+disk_counted_across_outputs: RED AssertionError: per-OUT check ignored another OUT
+isolation_failure_then_resume: RED AssertionError: resumed an isolation failure: {'error': None, 'finished': [], 'missing': ['K2-e561aac61eb8efc0'], 'mode': 'run', 'refused': {}, 'status': 'failed'}, [['K2-e561aac61eb8efc0']]
