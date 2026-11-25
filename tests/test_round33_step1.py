@@ -841,14 +841,13 @@ def test_cli_compare(tmp_path):
 
 
 @needs_archive
-def test_cli_gates_end_to_end(tmp_path):
+def test_cli_gates_end_to_end(tmp_path, monkeypatch, capsys):
     """(a): r33_log rows built from the archive's own exits (a pass at the first qualifying exit when deal % 4 == 0,
     else fully scored negatives); b1: C2-O blinds + 1 on deals with deal % 4 == 0 (D = +0.25 on every copy)."""
     import csv
+    stub_certify(monkeypatch)
     split = r33.checked_allocation()
-    (tmp_path / "a").mkdir()
-    (tmp_path / "b1").mkdir()
-    lines, expect_p = [], 0
+    a_games, expect_p = [], 0
     for agent in r33.SLOT1:
         for d, g in r33.iter_copy(agent, deals=split):
             rows, passed = [], False
@@ -861,219 +860,48 @@ def test_cli_gates_end_to_end(tmp_path):
                 rows.append(r33_row("swap" if swap else "no_pass", **x, qualifying=int(q),
                                     r_guard=int(x["ante"] <= 6)))
             expect_p += passed
-            lines.append(json.dumps({"identity": {"model_sha256": r33.PINS[agent]}, "row": {"seed": d},
-                                     "r33_log": rows}) + "\n")
-    (tmp_path / "a/a.jsonl").write_text("".join(lines))
+            a_games.append({"identity": {"model_sha256": r33.PINS[agent]}, "row": {"seed": d}, "r33_log": rows})
     blinds = {}
     with open(ROOT / "data/jackdaw_0.2.3/shop26c/C2O/per_seed.csv") as f:
         for row in csv.DictReader(f):
             if row["agent"].startswith("shop26c2p") and 939000 <= int(row["seed"]) <= 939999:
                 blinds[(row["agent"].removesuffix("+shopAO1C"), int(row["seed"]))] = int(row["blinds"])
-    (tmp_path / "b1/b.jsonl").write_text("".join(
-        json.dumps({"identity": {"model_sha256": r33.PINS[a]}, "row": {"seed": d, "blinds": b + (d % 4 == 0)}}) + "\n"
-        for (a, d), b in blinds.items()))
     a_out, b1_out = tmp_path / "a", tmp_path / "b1"
-    # Sol r1 probe NO_ADMISSION_ARTIFACTS: complete data without completion or identity verdicts never passes
-    p = run_cli("gates", str(a_out), str(b1_out))
-    assert p.returncode == 1, p.stdout + p.stderr
-    assert "gate 1: unresolved" in p.stdout and "gate 3: unresolved" in p.stdout, p.stdout
-    assert f"gate 2: P = {expect_p} (U 0) against 264: unresolved" in p.stdout
+    finish(a_out, "a", a_games)
+    finish(b1_out, "b1", [{"identity": {"model_sha256": r33.PINS[a]}, "row": {"seed": d, "blinds": b + (d % 4 == 0)}}
+                          for (a, d), b in blinds.items()])
+    for out in (a_out, b1_out):
+        (out / "done.json").rename(out / "done.later")
+    # Sol r1 probe NO_ADMISSION_ARTIFACTS: complete data without certification or identity verdicts never passes, and
+    # uncertified records are not read
+    code, out = gates_out(capsys, a_out, b1_out, r33.ARCHIVE)
+    assert code == 1 and "gate 1: unresolved" in out and "gate 3: unresolved" in out, out
+    assert "gate 2: P = - (U -) against 264: unresolved" in out and "not certified" in out, out
     # the same outputs read as a diagnostic: the arithmetic, labelled
-    p = run_cli("gates", str(a_out), str(b1_out), "--diagnostic")
-    assert p.stdout.count("DIAGNOSTIC, NOT A VERDICT") == 2, p.stdout + p.stderr
-    assert "gate 3: D = +0.2500 (exact 1/4) against +0.24: pass" in p.stdout
-    # certified outputs with passing verdicts for those exact results
-    for out, kind in ((a_out, "a"), (b1_out, "b1")):
-        certified(out, kind)
-    for out, check in ((a_out, "I1"), (b1_out, "I2"), (b1_out, "I3")):
-        passing_verdict(out, check, a_out)
-    p = run_cli("gates", str(a_out), str(b1_out))
-    assert p.returncode == 0, p.stdout + p.stderr
-    assert "cross-check against the archive: equal" in p.stdout and "DIAGNOSTIC" not in p.stdout
-    assert f"gate 2: P = {expect_p} (U 0)" in p.stdout
-    assert "gate 3: D = +0.2500 (exact 1/4) against +0.24: pass" in p.stdout and "s_w 0.0000" in p.stdout
+    assert r33.main(["gates", str(a_out), str(b1_out), "--diagnostic"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("DIAGNOSTIC, NOT A VERDICT") == 2 and f"gate 2: P = {expect_p} (U 0)" in out, out
+    assert "gate 3: D = +0.2500 (exact 1/4) against +0.24: pass" in out
+    # certified outputs with passing verdicts bound to those checkpoints and the archive files
+    for o in (a_out, b1_out):
+        (o / "done.later").rename(o / "done.json")
+    bound_verdict(a_out, "I1", _archive_sha(r33.ARCHIVE, r33.SLOT1))
+    bound_verdict(b1_out, "I2", _archive_sha(r33.ARCHIVE, r33.PINS))
+    bound_verdict(b1_out, "I3", None, a_out)
+    code, out = gates_out(capsys, a_out, b1_out, r33.ARCHIVE)
+    assert code == 0, out
+    assert "cross-check against the archive: equal" in out and "DIAGNOSTIC" not in out
+    assert f"gate 2: P = {expect_p} (U 0)" in out and _archive_sha(r33.ARCHIVE, r33.PINS) in out
+    assert "gate 3: D = +0.2500 (exact 1/4) against +0.24: pass" in out and "s_w 0.0000" in out
 
 
-# ------------------------------------------------------------------------------------------------ evidence (finding 4)
+# ------------------------------------------------------------------------------------------------ evidence (r2 finding 1)
 def patch_json(path: Path, **kw) -> None:
     d = json.loads(path.read_text())
     d.update(kw)
     path.write_text(json.dumps(d))
 
 
-def certified(out: Path, kind: str) -> Path:
-    """Make OUT a certified output of `kind` with the driver's names: results.json, done.json with its sha256,
-    `validity` [] and `ao_check` "pass", manifest.json of that kind, OUT.exit reading 0."""
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "results.json").write_text(json.dumps({"kind": kind, "results": []}))
-    sha = hashlib.sha256((out / "results.json").read_bytes()).hexdigest()
-    (out / "done.json").write_text(json.dumps({"kind": kind, "results_sha256": sha, "validity": [], "ao_check": "pass"}))
-    (out / "manifest.json").write_text(json.dumps({"kind": kind}))
-    Path(str(out) + ".exit").write_text("0\n")
-    return out
-
-
-def passing_verdict(out: Path, check: str, a_out: Path | None = None) -> Path:
-    """A passing identity verdict next to OUT for OUT's current results and the check's frozen roster."""
-    keys = r33.roster(check)
-    v = {"check": check, "out": str(out), "results_sha256": r33.results_sha256(out),
-         "roster_sha256": r33.roster_sha256(keys), "n": len(keys), "equal": len(keys), "failures": [], "pass": True}
-    if check == "I3":
-        v.update(a_out=str(a_out), a_results_sha256=r33.results_sha256(a_out))
-    path = r33.verdict_path(out, check)
-    path.write_text(json.dumps(v))
-    return path
-
-
-def test_frozen_rosters():
-    alloc = list(r33.checked_allocation())
-    assert r33.roster("I1") == r33.roster("I3") == [(a, d) for a in r33.SLOT1 for d in alloc]
-    assert r33.roster("I2") == [(a, d) for a in r33.PINS for d in range(939000, 940000)]
-    assert r33.roster("I4") == [(a, d) for a in r33.PINS for d in range(939000, 939500)]
-    assert len(set(r33.roster("I2"))) == 15000 and len(set(r33.roster("I4"))) == 7500
-    assert r33.verdict_path(Path("/x/runs/b1"), "I2") == Path("/x/runs/b1.I2.json")
-
-
-def test_certify(tmp_path):
-    assert r33.certify(certified(tmp_path / "ok", "b1"), "b1") == []
-    breaks = {
-        "no_done": lambda o: (o / "done.json").unlink(),
-        "capped": lambda o: (o / "capped.json").write_text("{}"),
-        "invalid": lambda o: (o / "invalid.json").write_text("{}"),
-        "exit_3": lambda o: Path(str(o) + ".exit").write_text("3\n"),
-        "no_exit": lambda o: Path(str(o) + ".exit").unlink(),
-        "results_changed": lambda o: (o / "results.json").write_text("{}"),
-        "no_results": lambda o: (o / "results.json").unlink(),
-        "two_results": lambda o: (o / "results.json.gz").write_bytes(gzip.compress(b"{}")),
-        "validity": lambda o: patch_json(o / "done.json", validity=["steps reconciled: fails"]),
-        "no_validity": lambda o: patch_json(o / "done.json", validity=None),
-        "ao_check": lambda o: patch_json(o / "done.json", ao_check="fail"),
-        "kind": lambda o: patch_json(o / "manifest.json", kind="b2"),
-        "no_manifest": lambda o: (o / "manifest.json").unlink(),
-    }
-    for name, brk in breaks.items():
-        out = certified(tmp_path / name, "b1")
-        brk(out)
-        assert r33.certify(out, "b1"), name
-    out = certified(tmp_path / "gz", "a")            # finalize_panel's .gz is read as bytes, like results.json
-    (out / "results.json.gz").write_bytes(gzip.compress((out / "results.json").read_bytes()))
-    (out / "results.json").unlink()
-    assert r33.certify(out, "a")
-    patch_json(out / "done.json", results_sha256=hashlib.sha256((out / "results.json.gz").read_bytes()).hexdigest())
-    assert r33.certify(out, "a") == []
-
-
-def test_evidence_routes_failures_to_unresolved(tmp_path):
-    a_out, b1_out = certified(tmp_path / "a", "a"), certified(tmp_path / "b1", "b1")
-    for out, check in ((a_out, "I1"), (b1_out, "I2"), (b1_out, "I3")):
-        passing_verdict(out, check, a_out)
-    assert r33.evidence(a_out, b1_out) == ([], [])
-    patch_json(r33.verdict_path(a_out, "I1"), **{"pass": False})
-    a_block, b_block = r33.evidence(a_out, b1_out)
-    assert a_block and not b_block
-    passing_verdict(a_out, "I1")
-    patch_json(r33.verdict_path(b1_out, "I2"), roster_sha256=r33.roster_sha256(r33.roster("I4")))
-    a_block, b_block = r33.evidence(a_out, b1_out)
-    assert b_block and not a_block
-    passing_verdict(b1_out, "I2")
-    patch_json(r33.verdict_path(b1_out, "I3"), a_results_sha256="0" * 64)   # I3 failure: both unresolved (section 4)
-    assert all(r33.evidence(a_out, b1_out))
-    passing_verdict(b1_out, "I3", a_out)
-    (b1_out / "results.json").write_text("{}")                           # verdicts and done.json name other results
-    a_block, b_block = r33.evidence(a_out, b1_out)
-    assert a_block and b_block
-    a_block, b_block = r33.evidence(tmp_path / "none", tmp_path / "none_b1")
-    assert a_block and b_block
-
-
-def test_gates_take_their_blockers():
-    cell = {"fit": {"positive": 70}, "probe": {"positive": 20, "negative": 15}}
-    classes = fake_classes({(lin, s): v for lin in r33.LINEAGES for s, v in cell.items()})
-    g = r33.gates_12(classes, [])
-    assert g["gate1"] == "pass" and g["gate2"][-1] == "pass"
-    g = r33.gates_12(classes, ["I1: no verdict"])
-    assert g["gate1"] == "unresolved" and g["gate2"][-1] == "unresolved"
-    c2o = counts_side([0] * 15)
-    assert r33.gate3(counts_side([500] * 15), c2o, [])["result"] == "pass"
-    assert r33.gate3(counts_side([500] * 15), c2o, ["b1 not certified"])["result"] == "unresolved"
-
-
-def mini_out(out: Path, keys: list[tuple[str, int]]) -> Path:
-    (out / "ckpt").mkdir(parents=True, exist_ok=True)
-    (out / "ckpt/part.jsonl").write_text("".join(json.dumps(mini_game(d, a)) + "\n" for a, d in keys))
-    (out / "results.json").write_text("{}")
-    return out
-
-
-def test_identity_verdict_needs_its_exact_roster(tmp_path):
-    root = write_archive(tmp_path / "arch", {0: [939000, 939001, 939002]})
-    keys = [(AGENT, 939000), (AGENT, 939001)]
-    v = r33.identity_verdict(mini_out(tmp_path / "ok", keys), "I1", keys, root)
-    assert (v["pass"], v["n"], v["equal"], v["failures"]) == (True, 2, 2, [])
-    assert v["roster_sha256"] == r33.roster_sha256(keys) and v["results_sha256"] == r33.results_sha256(tmp_path / "ok")
-    for name, played in (("missing", keys[:1]), ("extra", keys + [(AGENT, 939002)]), ("dup", keys + keys[:1])):
-        v = r33.identity_verdict(mini_out(tmp_path / name, played), "I1", keys, root)
-        assert not v["pass"] and v["failures"], name
-    out = mini_out(tmp_path / "noresults", keys)
-    (out / "results.json").unlink()
-    assert not r33.identity_verdict(out, "I1", keys, root)["pass"]
-    assert not r33.identity_verdict(tmp_path / "ok", "I1", keys + keys[:1], root)["pass"]   # a duplicate roster
-
-
-@needs_archive
-def test_identity_verdict_file_admits_its_output(tmp_path, monkeypatch):
-    """The verdict `compare` writes is the one `verdict_problems` reads: same names, same results and roster sha256."""
-    root = write_archive(tmp_path / "arch", {0: [939000, 939001]})
-    keys = [(AGENT, 939000), (AGENT, 939001)]
-    monkeypatch.setattr(r33, "roster", lambda check: keys)
-    out = mini_out(tmp_path / "a", keys)
-    r33._write_verdict(r33.identity_verdict(out, "I1", r33.roster("I1"), root))
-    assert r33.verdict_problems(out, "I1") == []
-    (out / "results.json").write_text('{"changed": 1}')
-    assert r33.verdict_problems(out, "I1")
-
-
-def i3_game(agent: str, deal: int, **streams) -> dict:
-    return {"identity": {"model_sha256": r33.PINS[agent]}, "row": {"seed": deal}, "r33_log": [], "rao_log": [],
-            "events": [], "blinds": [], **streams}
-
-
-def test_i3_verdict_round_trip(tmp_path):
-    """`i3` on (a) and b1 outputs: written next to b1, read back by `evidence`; a mis-bound b1 firing is a failure line,
-    not a traceback; a missing copy-deal fails."""
-    keys = r33.roster("I3")
-    a_out, b1_out = certified(tmp_path / "a", "a"), certified(tmp_path / "b1", "b1")
-    for out in (a_out, b1_out):
-        (out / "ckpt").mkdir()
-        (out / "ckpt/g.jsonl").write_text("".join(json.dumps(i3_game(a, d)) + "\n" for a, d in keys))
-    p = run_cli("i3", str(a_out), str(b1_out))
-    v = json.loads(r33.verdict_path(b1_out, "I3").read_text())
-    assert p.returncode == 0 and (v["pass"], v["n"], v["equal"]) == (True, 900, 900), p.stdout + p.stderr
-    passing_verdict(a_out, "I1")
-    passing_verdict(b1_out, "I2")
-    assert r33.evidence(a_out, b1_out) == ([], [])
-    # b1's first trade logged at visit 3 while its sale sits in visit 1's shop: a failure, both runs unresolved
-    (a, d) = keys[0]
-    bad = i3_game(a, d, rao_log=[rao_row("swap", 0, visit=3, bd=3, sell_sid=1, buy_sid=2)],
-                  events=[ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO"), ev("NextRound")],
-                  blinds=[{"blind_no": 1, "outcome": "beaten"}])
-    lines = [json.dumps(bad)] + [json.dumps(i3_game(x, y)) for x, y in keys[1:]]
-    (b1_out / "ckpt/g.jsonl").write_text("\n".join(lines) + "\n")
-    p = run_cli("i3", str(a_out), str(b1_out))
-    v = json.loads(r33.verdict_path(b1_out, "I3").read_text())
-    assert p.returncode == 1 and not v["pass"] and "Traceback" not in p.stderr
-    assert any("visit 3" in f for f in v["failures"]), v["failures"]
-    assert all(r33.evidence(a_out, b1_out))
-    (b1_out / "ckpt/g.jsonl").write_text("\n".join(lines[1:]) + "\n")
-    assert not r33.i3_verdict(a_out, b1_out)["pass"]
-    (b1_out / "ckpt/g.jsonl").write_text("".join(json.dumps(i3_game(a, d)) + "\n" for a, d in keys))
-    (b1_out / "results.json").unlink()                        # a diagnostic needs no results file
-    assert not r33.i3_verdict(a_out, b1_out)["pass"]
-    p = run_cli("i3", str(a_out), str(b1_out), "--diagnostic")
-    assert "pass" in p.stdout.split("I3:")[1].split()[0] and p.stdout.count(r33.DIAGNOSTIC) == 2, p.stdout
-
-
-# ------------------------------------------------------------------------------------------------ certified records (r2 F1)
 def _sha_map(files: dict[str, bytes]) -> dict[str, str]:
     return {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}
 
@@ -1177,6 +1005,15 @@ def gates_out(capsys, a_out: Path, b1_out: Path, root: Path) -> tuple[int, str]:
 GATE3_PASS = "gate 3: D = +0.2400 (exact 6/25) against +0.24: pass"
 
 
+def test_frozen_rosters():
+    alloc = list(r33.checked_allocation())
+    assert r33.roster("I1") == r33.roster("I3") == [(a, d) for a in r33.SLOT1 for d in alloc]
+    assert r33.roster("I2") == [(a, d) for a in r33.PINS for d in range(939000, 940000)]
+    assert r33.roster("I4") == [(a, d) for a in r33.PINS for d in range(939000, 939500)]
+    assert len(set(r33.roster("I2"))) == 15000 and len(set(r33.roster("I4"))) == 7500
+    assert r33.verdict_path(Path("/x/runs/b1"), "I2") == Path("/x/runs/b1.I2.json")
+
+
 def test_ckpt_swap_with_same_hash_probe(tmp_path, monkeypatch, capsys):
     """Sol r2 probe CKPT_SWAP_WITH_SAME_HASH (finding 1): gate 3 passes at exactly 6/25 on the certified b1. One
     checkpoint blind count changed after certification, with results, manifest, done.json and verdicts fixed, used to
@@ -1253,22 +1090,149 @@ def test_gates_need_verdicts_bound_to_the_certified_records(tmp_path, monkeypatc
                 ["b1, gate 3"])
 
 
+def test_verdicts_route_failures_to_their_gates(tmp_path, monkeypatch, capsys):
+    """Prereg section 4: a failing or missing I1 leaves gates 1-2 unresolved, I2 gate 3, I3 both; a verdict for
+    another roster never admits; an uncertified (a) also leaves gate 3 unresolved through I3."""
+    stub_certify(monkeypatch)
+    root, a_out, b1_out = r2_fixture(tmp_path)
+    cases = [(r33.verdict_path(a_out, "I1"), {"pass": False}, ["(a), gates 1-2"], ["b1, gate 3"]),
+             (r33.verdict_path(b1_out, "I2"), {"roster_sha256": r33.roster_sha256(r33.roster("I4"))},
+              ["b1, gate 3"], ["(a), gates 1-2"]),
+             (r33.verdict_path(b1_out, "I3"), {"pass": False}, ["(a), gates 1-2", "b1, gate 3"], []),
+             (r33.verdict_path(b1_out, "I3"), {"check": "I2"}, ["(a), gates 1-2", "b1, gate 3"], [])]
+    for path, kw, blocked, admitted in cases:
+        text = path.read_text()
+        patch_json(path, **kw)
+        out = gates_out(capsys, a_out, b1_out, root)[1]
+        path.write_text(text)
+        assert all(f"evidence {w}: NOT ADMITTED" in out for w in blocked), (kw, out)
+        assert all(f"evidence {w}: admitted" in out for w in admitted), (kw, out)
+    r33.verdict_path(a_out, "I1").rename(tmp_path / "I1.aside")
+    out = gates_out(capsys, a_out, b1_out, root)[1]
+    assert "evidence (a), gates 1-2: NOT ADMITTED" in out and "evidence b1, gate 3: admitted" in out, out
+    (tmp_path / "I1.aside").rename(r33.verdict_path(a_out, "I1"))
+    (a_out / "done.json").rename(tmp_path / "done.aside")
+    out = gates_out(capsys, a_out, b1_out, root)[1]
+    assert "evidence (a), gates 1-2: NOT ADMITTED" in out and "evidence b1, gate 3: NOT ADMITTED" in out, out
+    assert "gate 3: unresolved" in out and "gate 2: P = - (U -)" in out, out
+
+
+def test_gates_take_their_blockers():
+    cell = {"fit": {"positive": 70}, "probe": {"positive": 20, "negative": 15}}
+    classes = fake_classes({(lin, s): v for lin in r33.LINEAGES for s, v in cell.items()})
+    g = r33.gates_12(classes, [])
+    assert g["gate1"] == "pass" and g["gate2"][-1] == "pass"
+    g = r33.gates_12(classes, ["I1: no verdict"])
+    assert g["gate1"] == "unresolved" and g["gate2"][-1] == "unresolved"
+    c2o = counts_side([0] * 15)
+    assert r33.gate3(counts_side([500] * 15), c2o, [])["result"] == "pass"
+    assert r33.gate3(counts_side([500] * 15), c2o, ["b1 not certified"])["result"] == "unresolved"
+
+
+def test_identity_verdict_needs_its_exact_roster_and_certified_records(tmp_path, monkeypatch):
+    """A verdict reads only OUT's certified checkpoint bytes, needs exactly its roster, and records the certified
+    ckpt_set_sha256 and the archive_sha256 of the part files it read (Interface v2 B)."""
+    stub_certify(monkeypatch)
+    root = write_archive(tmp_path / "arch", {0: [939000, 939001, 939002]})
+    keys = [(AGENT, 939000), (AGENT, 939001)]
+
+    def out_of(name, played):
+        return tmp_path / name, finish(tmp_path / name, "a", [mini_game(d, a) for a, d in played])
+    out, done = out_of("ok", keys)
+    v = r33.identity_verdict(out, "I1", keys, root)
+    assert (v["pass"], v["n"], v["equal"], v["failures"]) == (True, 2, 2, [])
+    assert v["roster_sha256"] == r33.roster_sha256(keys) and v["ckpt_set_sha256"] == done["ckpt_set_sha256"]
+    assert v["archive_sha256"] == _archive_sha(root, [AGENT])
+    for name, played in (("missing", keys[:1]), ("extra", keys + [(AGENT, 939002)]), ("dup", keys + keys[:1])):
+        v = r33.identity_verdict(out_of(name, played)[0], "I1", keys, root)
+        assert not v["pass"] and v["failures"], name
+    assert not r33.identity_verdict(out, "I1", keys + keys[:1], root)["pass"]          # a duplicate roster
+    assert not r33.identity_verdict(out, "I2", keys, root)["pass"]                     # I2 reads a b1 output
+    ck = out / "ckpt/a_part1of2.jsonl"
+    good = ck.read_bytes()
+    ck.write_bytes(good.replace(b'"blinds": ', b'"blinds":  '))                       # changed after certification
+    v = r33.identity_verdict(out, "I1", keys, root)
+    assert not v["pass"] and any("certified" in f for f in v["failures"]), v["failures"]
+    ck.write_bytes(good)
+    (out / "done.json").rename(tmp_path / "done.aside")
+    v = r33.identity_verdict(out, "I1", keys, root)
+    assert not v["pass"] and v["ckpt_set_sha256"] is None and any("not certified" in f for f in v["failures"])
+    assert r33.identity_verdict(out, "I1", None, root)["pass"]                         # the diagnostic reads it all
+
+
 @needs_archive
-def test_cli_identity_subset_is_not_a_verdict(tmp_path):
-    """Sol r1 probe IDENTITY_SUBSET: one unchanged C2-O game for slot-1 s1, deal 939207, is not an I1 pass; 899 roster
-    copy-deals are missing."""
+def test_identity_verdict_file_admits_its_output(tmp_path, monkeypatch):
+    """The verdict `compare` writes is the one `verdict_problems` reads: same names, same checkpoint set and roster."""
+    stub_certify(monkeypatch)
+    root = write_archive(tmp_path / "arch", {0: [939000, 939001]})
+    keys = [(AGENT, 939000), (AGENT, 939001)]
+    monkeypatch.setattr(r33, "roster", lambda check: keys)
     out = tmp_path / "a"
-    (out / "ckpt").mkdir(parents=True)
-    g = dict(r33.iter_copy(AGENT, deals=[939207]))[939207]
-    (out / "ckpt/x.jsonl").write_text(json.dumps(g) + "\n")
-    (out / "results.json").write_text("{}")
-    p = run_cli("compare", str(out), "--check", "I1")
+    done = finish(out, "a", [mini_game(d, a) for a, d in keys])
+    r33._write_verdict(r33.identity_verdict(out, "I1", r33.roster("I1"), root))
+    bound = {"ckpt_set_sha256": done["ckpt_set_sha256"], "archive_sha256": _archive_sha(root, [AGENT])}
+    assert r33.verdict_problems(out, "I1", bound) == []
+    for k in bound:
+        assert r33.verdict_problems(out, "I1", {**bound, k: "0" * 64})
+        assert r33.verdict_problems(out, "I1", {**bound, k: None})
+
+
+def i3_game(agent: str, deal: int, **streams) -> dict:
+    return {"identity": {"model_sha256": r33.PINS[agent]}, "row": {"seed": deal}, "r33_log": [], "rao_log": [],
+            "events": [], "blinds": [], **streams}
+
+
+def test_i3_verdict_round_trip(tmp_path, monkeypatch, capsys):
+    """`i3` on certified (a) and b1 outputs: written next to b1 and bound to both certified checkpoint sets; a
+    mis-bound b1 firing is a failure line, not a traceback; a missing copy-deal and an uncertified side fail."""
+    stub_certify(monkeypatch)
+    keys = r33.roster("I3")
+    a_out, b1_out = tmp_path / "a", tmp_path / "b1"
+    done_a = finish(a_out, "a", [i3_game(a, d) for a, d in keys])
+    done_b = finish(b1_out, "b1", [i3_game(a, d) for a, d in keys])
+    assert r33.main(["i3", str(a_out), str(b1_out)]) == 0
+    v = json.loads(r33.verdict_path(b1_out, "I3").read_text())
+    assert (v["pass"], v["n"], v["equal"]) == (True, 900, 900), v
+    assert (v["ckpt_set_sha256"], v["a_ckpt_set_sha256"]) == (done_b["ckpt_set_sha256"], done_a["ckpt_set_sha256"])
+    assert r33.verdict_problems(b1_out, "I3", {"ckpt_set_sha256": done_b["ckpt_set_sha256"],
+                                               "a_ckpt_set_sha256": done_a["ckpt_set_sha256"]}) == []
+    # b1's first trade logged at visit 3 while its sale sits in visit 1's shop: a failure
+    (a, d) = keys[0]
+    bad = i3_game(a, d, rao_log=[rao_row("swap", 0, visit=3, bd=3, sell_sid=1, buy_sid=2)],
+                  events=[ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO"), ev("NextRound")],
+                  blinds=[{"blind_no": 1, "outcome": "beaten"}])
+    finish(b1_out, "b1", [bad] + [i3_game(x, y) for x, y in keys[1:]])
+    assert r33.main(["i3", str(a_out), str(b1_out)]) == 1
+    v = json.loads(r33.verdict_path(b1_out, "I3").read_text())
+    assert not v["pass"] and any("visit 3" in f for f in v["failures"]), v["failures"]
+    finish(b1_out, "b1", [i3_game(x, y) for x, y in keys[1:]])
+    assert not r33.i3_verdict(a_out, b1_out)["pass"]
+    finish(b1_out, "b1", [i3_game(x, y) for x, y in keys])
+    assert r33.i3_verdict(a_out, b1_out)["pass"]
+    (a_out / "done.json").rename(tmp_path / "done.aside")                    # an uncertified (a): no verdict
+    v = r33.i3_verdict(a_out, b1_out)
+    assert not v["pass"] and v["a_ckpt_set_sha256"] is None
+    capsys.readouterr()
+    assert r33.main(["i3", str(a_out), str(b1_out), "--diagnostic"]) == 0     # a diagnostic needs no certification
+    assert capsys.readouterr().out.count(r33.DIAGNOSTIC) == 2
+
+
+@needs_archive
+def test_cli_identity_subset_is_not_a_verdict(tmp_path, monkeypatch, capsys):
+    """Sol r1 probe IDENTITY_SUBSET: one unchanged C2-O game for slot-1 s1, deal 939207, in a certified (a) output is
+    not an I1 pass; 899 roster copy-deals are missing."""
+    stub_certify(monkeypatch)
+    out = tmp_path / "a"
+    done = finish(out, "a", [dict(r33.iter_copy(AGENT, deals=[939207]))[939207]], parts=1)
+    assert r33.main(["compare", str(out), "--check", "I1"]) == 1
     v = json.loads(r33.verdict_path(out, "I1").read_text())
-    assert p.returncode == 1 and (v["check"], v["n"], v["equal"], v["pass"]) == ("I1", 900, 1, False), p.stdout
+    assert (v["check"], v["n"], v["equal"], v["pass"]) == ("I1", 900, 1, False), v
     assert any("899" in f for f in v["failures"]) and v["roster_sha256"] == r33.roster_sha256(r33.roster("I1"))
-    assert v["results_sha256"] == hashlib.sha256(b"{}").hexdigest()
-    p = run_cli("compare", str(out), "--check", "I1", "--diagnostic")
-    assert "DIAGNOSTIC, NOT A VERDICT" in p.stdout and "1 of 1" in p.stdout, p.stdout + p.stderr
+    assert v["ckpt_set_sha256"] == done["ckpt_set_sha256"]
+    capsys.readouterr()
+    r33.main(["compare", str(out), "--check", "I1", "--diagnostic"])
+    out_text = capsys.readouterr().out
+    assert "DIAGNOSTIC, NOT A VERDICT" in out_text and "1 of 1" in out_text, out_text
 
 
 @needs_archive

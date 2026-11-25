@@ -14,9 +14,11 @@ Usage:
     python scripts/round33_step1.py gates A_OUT B1_OUT [--archive DIR] [--diagnostic]
 
 `compare` and `i3` write their verdict next to the output (`<OUT>.<check>.json`; I3 next to B1_OUT). `gates` is the
-Step 1 verdict: a gate is unresolved unless its outputs are certified (done.json, exit 0, not capped or invalid,
-validity and ao_check passed) and carry passing verdicts for the same results (gates 1-2: I1 and I3; gate 3: I2 and
-I3). `--diagnostic` skips rosters, admission and verdict files and prints "DIAGNOSTIC, NOT A VERDICT".
+Step 1 verdict. Certification is `round33_run.certify` alone (build_design.md "Interface v2" A and B): verdicts and
+gates read an output's games only from the checkpoint bytes its done.json certifies, and record that
+`ckpt_set_sha256` and the `archive_sha256` of the C2-O files they read. A gate is unresolved unless its outputs are
+certified and carry passing verdicts bound to the same checkpoints and archive files (gates 1-2: I1 and I3; gate 3:
+I2 and I3). `--diagnostic` skips certification, rosters and verdict files and prints "DIAGNOSTIC, NOT A VERDICT".
 """
 from __future__ import annotations
 
@@ -110,6 +112,18 @@ def open_lines(path: Path) -> Iterator[str]:
         yield from (line for line in f if line.strip())
 
 
+def read_bytes(path: Path) -> bytes:
+    """A `.jsonl` file's bytes, or a `.jsonl.gz` file's decompressed bytes."""
+    data = Path(path).read_bytes()
+    return gzip.decompress(data) if path.name.endswith(".gz") else data
+
+
+def files_sha256(files: dict[str, str]) -> str:
+    """Interface v2 A and B: sha256 of the sorted `"<name>\t<sha256>\n"` lines of a {name: sha256} map (done.json's
+    `ckpt_set_sha256` over its `ckpt_sha256`; `archive_sha256` over the archive files read)."""
+    return _sha("".join(f"{k}\t{v}\n" for k, v in sorted(files.items())))
+
+
 def copy_files(agent: str, root: Path = ARCHIVE) -> list[Path]:
     """The copy's 8 part files, one per part (`.jsonl` or `.jsonl.gz`; both present is refused), all in one shard."""
     out = []
@@ -125,13 +139,25 @@ def copy_files(agent: str, root: Path = ARCHIVE) -> list[Path]:
     return out
 
 
-def iter_copy(agent: str, root: Path = ARCHIVE, deals: Iterable[int] | None = None) -> Iterator[tuple[int, dict]]:
+def iter_copy(agent: str, root: Path = ARCHIVE, deals: Iterable[int] | None = None,
+              read: dict[str, str] | None = None) -> Iterator[tuple[int, dict]]:
     """(deal, parsed game) over one copy's archived games, in file order, optionally only `deals`. Refuses a duplicate
-    deal, a game whose model sha256 is not the copy's pin, and a requested deal that is missing."""
+    deal, a game whose model sha256 is not the copy's pin, and a requested deal that is missing.
+
+    `read` (Interface v2 B) collects {part path relative to `root`, without `.gz`: sha256 of its decompressed bytes}
+    for `archive_sha256`. Each part is read once and its games are parsed from the bytes that were hashed; a part read
+    again with other bytes raises ValueError."""
     want = None if deals is None else set(deals)
     seen: set[int] = set()
     for path in copy_files(agent, root):
-        for line in open_lines(path):
+        data = read_bytes(path)
+        if read is not None:
+            key, sha = str(path.relative_to(root)).removesuffix(".gz"), hashlib.sha256(data).hexdigest()
+            if read.setdefault(key, sha) != sha:
+                raise ValueError(f"{path} changed between two reads ({read[key]}, then {sha})")
+        for line in data.decode().splitlines():
+            if not line.strip():
+                continue
             g = json.loads(line)
             d = int(g["row"]["seed"])
             if d in seen:
@@ -145,21 +171,20 @@ def iter_copy(agent: str, root: Path = ARCHIVE, deals: Iterable[int] | None = No
         raise ValueError(f"{agent}: {len(want - seen)} deals missing from the archive, e.g. {sorted(want - seen)[:5]}")
 
 
-def index_copy(agent: str, root: Path = ARCHIVE, deals: Iterable[int] | None = None) -> dict[int, str]:
+def index_copy(agent: str, root: Path = ARCHIVE, deals: Iterable[int] | None = None,
+               read: dict[str, str] | None = None) -> dict[int, str]:
     """deal -> the archived game as a JSON line (parse on demand with json.loads), so a whole copy stays small."""
-    return {d: json.dumps(g) for d, g in iter_copy(agent, root, deals)}
+    return {d: json.dumps(g) for d, g in iter_copy(agent, root, deals, read)}
 
 
-def iter_run(ckpt: Path) -> Iterator[tuple[str, int, dict]]:
-    """(agent, deal, game) for every game line of a new run's checkpoint folder (`*.jsonl`, `*.jsonl.gz`, searched
-    recursively). The agent is named by the game's model sha256 through PINS, never by the file name. Refuses an
-    unknown model and a duplicate (agent, deal)."""
+def _games(sources: Iterable[tuple[Path, Iterable[str]]]) -> Iterator[tuple[str, int, dict]]:
+    """(agent, deal, game) for every game line of (path, lines) sources: the agent named by the game's model sha256
+    through PINS. Refuses an unknown model and a duplicate (agent, deal)."""
     seen: set[tuple[str, int]] = set()
-    files = sorted(p for p in Path(ckpt).rglob("*") if p.name.endswith((".jsonl", ".jsonl.gz")))
-    if not files:
-        raise FileNotFoundError(f"no .jsonl or .jsonl.gz under {ckpt}")
-    for path in files:
-        for line in open_lines(path):
+    for path, lines in sources:
+        for line in lines:
+            if not line.strip():
+                continue
             g = json.loads(line)
             sha = g["identity"]["model_sha256"]
             if sha not in AGENT_OF_SHA:
@@ -169,6 +194,39 @@ def iter_run(ckpt: Path) -> Iterator[tuple[str, int, dict]]:
                 raise ValueError(f"{path}: {key} appears twice")
             seen.add(key)
             yield key[0], key[1], g
+
+
+def iter_run(ckpt: Path) -> Iterator[tuple[str, int, dict]]:
+    """(agent, deal, game) for every game line of a new run's checkpoint folder (`*.jsonl`, `*.jsonl.gz`, searched
+    recursively), unverified (I0 and diagnostics; verdicts and gates read `iter_certified`). The agent is named by the
+    game's model sha256 through PINS, never by the file name. Refuses an unknown model and a duplicate (agent, deal)."""
+    files = sorted(p for p in Path(ckpt).rglob("*") if p.name.endswith((".jsonl", ".jsonl.gz")))
+    if not files:
+        raise FileNotFoundError(f"no .jsonl or .jsonl.gz under {ckpt}")
+    yield from _games((p, open_lines(p)) for p in files)
+
+
+def iter_certified(out: Path, ckpt_sha256: dict[str, str]) -> Iterator[tuple[str, int, dict]]:
+    """`iter_run` over OUT/ckpt bound to a certified done.json's `ckpt_sha256` (Interface v2 A and B). OUT/ckpt must
+    hold exactly the map's files, each `<name>` as itself or as finalize_panel's `<name>.gz`, and nothing else. Each
+    file is read once, and its decompressed bytes must hash to the map's entry before any game is parsed from those
+    same bytes. ValueError otherwise, so a checkpoint changed after certification is never read."""
+    ckpt, found = Path(out) / "ckpt", {}
+    for p in sorted(ckpt.iterdir()):
+        name = p.name.removesuffix(".gz")
+        if not p.is_file() or not name.endswith(".jsonl") or name in found:
+            raise ValueError(f"{p}: not a single certified checkpoint file")
+        found[name] = p
+    if set(found) != set(ckpt_sha256):
+        raise ValueError(f"{ckpt}: files {sorted(found)} are not done.json's ckpt_sha256 {sorted(ckpt_sha256)}")
+
+    def sources() -> Iterator[tuple[Path, list[str]]]:
+        for name, p in sorted(found.items()):
+            data = read_bytes(p)
+            if (sha := hashlib.sha256(data).hexdigest()) != ckpt_sha256[name]:
+                raise ValueError(f"{p}: sha256 {sha} is not done.json's certified {ckpt_sha256[name]}")
+            yield p, data.decode().splitlines()
+    yield from _games(sources())
 
 
 # ------------------------------------------------------------------------------------------------ qualifying filter
@@ -768,8 +826,9 @@ def conflict(gate2_result: str, d: Fraction | None) -> bool:
 # ------------------------------------------------------------------------------------------------ evidence
 #: prereg sections 3-4: the identity checks, the arm each compares as, and their frozen copy-deal rosters
 IDENTITY_ARMS = {"I0": "plain", "I1": "plain", "I2": "R", "I4": "RR"}
+#: the run kind (round33_run's manifest and done.json `kind`) whose output each check reads
+CHECK_KIND = {"I0": "I0", "I1": "a", "I2": "b1", "I4": "b2"}
 B2_DEALS = range(939000, 939500)
-RESULTS = ("results.json", "results.json.gz")
 DIAGNOSTIC = "DIAGNOSTIC, NOT A VERDICT"
 Key = tuple[str, int]
 
@@ -804,43 +863,67 @@ def i0_roster(path: Path, root: Path = ARCHIVE) -> list[Key]:
     return [(a, d) for _, a, d, _ in rows]
 
 
-def results_sha256(out: Path) -> str | None:
-    """sha256 of OUT's results file as stored (results.json, or finalize_panel's results.json.gz); None unless exactly
-    one exists."""
-    hits = [Path(out) / n for n in RESULTS if (Path(out) / n).is_file()]
-    return hashlib.sha256(hits[0].read_bytes()).hexdigest() if len(hits) == 1 else None
-
-
 def verdict_path(out: Path, check: str) -> Path:
     """A check's verdict file, next to OUT (like the watchdog's OUT.exit): `<OUT>.<check>.json`."""
     out = Path(out)
     return out.parent / f"{out.name}.{check}.json"
 
 
+def certified_done(out: Path, kind: str) -> tuple[dict | None, list[str]]:
+    """OUT's done.json from `round33_run.certify`, the only certifier (Interface v2 A and B; SystemExit is a refusal),
+    when its `kind` is `kind` and its `ckpt_set_sha256` is `files_sha256` of its `ckpt_sha256` map: (done, []), else
+    (None, why). The readers then take OUT's games from those certified bytes only (`iter_certified`)."""
+    import round33_run   # the driver; importing it loads no engine module
+    try:
+        done = round33_run.certify(Path(out))
+    except SystemExit as e:
+        return None, [f"{out}: not certified by round33_run.certify: {e}"]
+    ck = done.get("ckpt_sha256")
+    if done.get("kind") != kind:
+        return None, [f"{out}: done.json kind {done.get('kind')!r}, not {kind!r}"]
+    if not (isinstance(ck, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in ck.items())
+            and done.get("ckpt_set_sha256") == files_sha256(ck)):
+        return None, [f"{out}: done.json's ckpt_sha256 and ckpt_set_sha256 do not bind its checkpoint files"]
+    return done, []
+
+
+def _games_of(out: Path, kind: str | None, failures: list[str]) -> tuple[Iterator[tuple[str, int, dict]], str | None]:
+    """OUT's games and their certified `ckpt_set_sha256`. `kind` None (a diagnostic): every checkpoint under OUT/ckpt,
+    unverified, and None. Otherwise the certified games (`certified_done`, `iter_certified`), or none with the refusal
+    appended to `failures`."""
+    if kind is None:
+        return iter_run(Path(out) / "ckpt"), None
+    done, why = certified_done(out, kind)
+    failures += why
+    return (iter([]), None) if done is None else (iter_certified(out, done["ckpt_sha256"]), done["ckpt_set_sha256"])
+
+
 def identity_verdict(out: Path, check: str, keys: list[Key] | None, root: Path = ARCHIVE) -> dict:
     """I0 (i), I1, I2 or I4 on OUT's games against their C2-O records (`identity_check` with the check's arm). With a
-    roster `keys`, the games must be exactly those copy-deals: a missing, extra or duplicate copy-deal, an unknown
-    model, a missing or ambiguous results file and any difference are failures, and the verdict passes only with
-    none. `keys` None is the diagnostic: whatever games OUT holds, no roster and no results file required. Archive
-    records are held one copy at a time."""
+    roster `keys` (a verdict), OUT must be certified as the check's kind (`CHECK_KIND`) and its games are read from
+    the certified checkpoint bytes; the games must be exactly the roster's copy-deals: a refused certification, a
+    missing, extra or duplicate copy-deal, an unknown model and any difference are failures, and the verdict passes
+    only with none. It records the certified `ckpt_set_sha256` and the `archive_sha256` of the archive files it read
+    (Interface v2 B). `keys` None is the diagnostic: whatever games OUT/ckpt holds, unverified. Archive records are
+    held one copy at a time."""
     arm, failures = IDENTITY_ARMS[check], []
     if keys is not None and len(set(keys)) != len(keys):
         failures.append(f"the {check} roster has duplicate copy-deals")
     want = None if keys is None else set(keys)
-    rsha = results_sha256(out)
-    if keys is not None and rsha is None:
-        failures.append(f"{out}: needs exactly one of {RESULTS}")
     held: tuple[str, dict[int, str]] = ("", {})
     seen: list[Key] = []
     per: dict[str, list[int]] = {}
+    read: dict[str, str] = {}
+    ckpt_set = None
     try:
-        for agent, d, g in iter_run(out):
+        games, ckpt_set = _games_of(out, None if keys is None else CHECK_KIND[check], failures)
+        for agent, d, g in games:
             if want is not None and (agent, d) not in want:
                 failures.append(f"{agent} {d}: not in the {check} roster")
                 continue
             seen.append((agent, d))
             if held[0] != agent:
-                held = (agent, index_copy(agent, root))
+                held = (agent, index_copy(agent, root, read=read))
             p = [f"deal {d} not in the archive"] if d not in held[1] else identity_check(g, json.loads(held[1][d]), arm)
             c = per.setdefault(agent, [0, 0])
             c[0] += 1
@@ -852,7 +935,7 @@ def identity_verdict(out: Path, check: str, keys: list[Key] | None, root: Path =
     seen_set = set(seen)
     if keys is not None and (missing := [k for k in keys if k not in seen_set]):
         failures.append(f"{len(missing)} roster copy-deals missing, e.g. {missing[:3]}")
-    return {"check": check, "out": str(out), "results_sha256": rsha,
+    return {"check": check, "out": str(out), "ckpt_set_sha256": ckpt_set, "archive_sha256": files_sha256(read),
             "roster_sha256": None if keys is None else roster_sha256(keys), "n": len(seen if keys is None else keys),
             "equal": sum(c[1] for c in per.values()), "per_copy": per, "n_failures": len(failures),
             "failures": failures[:20], "pass": not failures}
@@ -861,16 +944,20 @@ def identity_verdict(out: Path, check: str, keys: list[Key] | None, root: Path =
 def i3_verdict(a_out: Path, b1_out: Path, diagnostic: bool = False) -> dict:
     """I3 (prereg section 4) on the frozen roster (`roster("I3")`): (a)'s first shadow pass at an R guard exit against
     b1's first executed trade, per copy-deal. A b1 game whose first firing fails its binding (`first_scripted_row`)
-    is a failure. Both results files must exist (not for a diagnostic); the verdict is written next to b1's OUT."""
+    is a failure. Both outputs must be certified (not for a diagnostic) and their games are read from the certified
+    checkpoint bytes; the verdict records both `ckpt_set_sha256` (b1's, and (a)'s as `a_ckpt_set_sha256`) and is
+    written next to b1's OUT."""
     keys = roster("I3")
     want, failures = set(keys), []
     a_side: dict[Key, Trade | None] = {}
     b_side: dict[Key, Trade | None] = {}
-    for name, out, side, first in (("(a)", a_out, a_side, a_first_pass), ("b1", b1_out, b_side, b1_first_trade)):
-        if not diagnostic and results_sha256(out) is None:
-            failures.append(f"{name} {out}: needs exactly one of {RESULTS}")
+    sets: dict[str, str | None] = {}
+    for name, out, kind, side, first in (("(a)", a_out, "a", a_side, a_first_pass),
+                                         ("b1", b1_out, "b1", b_side, b1_first_trade)):
+        sets[name] = None
         try:
-            for ag, d, g in iter_run(out):
+            games, sets[name] = _games_of(out, None if diagnostic else kind, failures)
+            for ag, d, g in games:
                 if (ag, d) in want:
                     try:
                         side[(ag, d)] = first(g)
@@ -879,59 +966,18 @@ def i3_verdict(a_out: Path, b1_out: Path, diagnostic: bool = False) -> dict:
         except (OSError, ValueError) as e:
             failures.append(f"{name} {out}: {e}")
     failures += i3(a_side, b_side)
-    return {"check": "I3", "out": str(b1_out), "results_sha256": results_sha256(b1_out), "a_out": str(a_out),
-            "a_results_sha256": results_sha256(a_out), "roster_sha256": roster_sha256(keys), "n": len(keys),
+    return {"check": "I3", "out": str(b1_out), "ckpt_set_sha256": sets["b1"], "a_out": str(a_out),
+            "a_ckpt_set_sha256": sets["(a)"], "roster_sha256": roster_sha256(keys), "n": len(keys),
             "equal": sum(k in a_side and k in b_side and a_side[k] == b_side[k] for k in keys),
             "trades": [sum(v is not None for v in s.values()) for s in (a_side, b_side)],
             "n_failures": len(failures), "failures": failures[:20], "pass": not failures}
 
 
-def certify(out: Path, kind: str) -> list[str]:
-    """Why OUT is not a certified, completed evidence output of `kind` (empty: certified, prereg section 7): OUT/done.json
-    present; no OUT/capped.json and no OUT/invalid.json; the watchdog's exit file OUT.exit reads 0; done.json's
-    `results_sha256` is the sha256 of OUT's results file as stored; its `validity` is [] and `ao_check` "pass";
-    manifest.json's `kind` is `kind`."""
-    out, problems = Path(out), []
-
-    def load(name: str) -> dict | None:
-        try:
-            doc = json.loads((out / name).read_text())
-        except (OSError, ValueError) as e:
-            problems.append(f"{out / name}: {e}")
-            return None
-        if not isinstance(doc, dict):
-            problems.append(f"{out / name}: not a JSON object")
-            return None
-        return doc
-
-    done, manifest = load("done.json"), load("manifest.json")
-    problems += [f"{out / n} exists" for n in ("capped.json", "invalid.json") if (out / n).exists()]
-    exit_file = out.parent / f"{out.name}.exit"
-    try:
-        code = exit_file.read_text().strip()
-    except OSError:
-        code = None
-    if code != "0":
-        problems.append(f"{exit_file} reads {code!r}, not '0'")
-    rsha = results_sha256(out)
-    if rsha is None:
-        problems.append(f"{out}: needs exactly one of {RESULTS}")
-    if done is not None:
-        if rsha is None or done.get("results_sha256") != rsha:
-            problems.append(f"{out / 'done.json'}: results_sha256 {done.get('results_sha256')} is not the results "
-                            f"file's {rsha}")
-        if done.get("validity") != []:
-            problems.append(f"{out / 'done.json'}: validity {done.get('validity')!r}, not []")
-        if done.get("ao_check") != "pass":
-            problems.append(f"{out / 'done.json'}: ao_check {done.get('ao_check')!r}, not 'pass'")
-    if manifest is not None and manifest.get("kind") != kind:
-        problems.append(f"{out / 'manifest.json'}: kind {manifest.get('kind')!r}, not {kind!r}")
-    return problems
-
-
-def verdict_problems(out: Path, check: str, a_out: Path | None = None) -> list[str]:
+def verdict_problems(out: Path, check: str, bound: dict[str, str | None]) -> list[str]:
     """Why the `check` verdict next to OUT does not admit OUT (empty: admitted): it must be readable, name `check`,
-    pass, and carry OUT's current results sha256 and the frozen roster's sha256; I3's also (a)'s results sha256."""
+    pass, carry the frozen roster's sha256, and carry each `bound` field (the certified `ckpt_set_sha256` of the
+    outputs it read, the gate's own `archive_sha256`) with the gate's value; a None value (nothing certified) never
+    admits."""
     path = verdict_path(out, check)
     try:
         v = json.loads(path.read_text())
@@ -939,27 +985,72 @@ def verdict_problems(out: Path, check: str, a_out: Path | None = None) -> list[s
         return [f"{check}: no readable verdict {path}: {e}"]
     if not isinstance(v, dict):
         return [f"{check}: {path} is not a JSON object"]
-    rsha, problems = results_sha256(out), []
+    problems = []
     if v.get("check") != check or v.get("pass") is not True:
         problems.append(f"{check}: {path} is not a passing {check} verdict")
-    if rsha is None or v.get("results_sha256") != rsha:
-        problems.append(f"{check}: {path} is for results {v.get('results_sha256')}, OUT's are {rsha}")
     if v.get("roster_sha256") != roster_sha256(roster(check)):
         problems.append(f"{check}: {path} was not run on the frozen {check} roster")
-    if a_out is not None:
-        a_sha = results_sha256(a_out)
-        if a_sha is None or v.get("a_results_sha256") != a_sha:
-            problems.append(f"{check}: {path} is for (a) results {v.get('a_results_sha256')}, (a)'s are {a_sha}")
+    problems += [f"{check}: {path} has {k} {v.get(k)}, the gate's is {w}" for k, w in bound.items()
+                 if w is None or v.get(k) != w]
     return problems
 
 
-def evidence(a_out: Path, b1_out: Path) -> tuple[list[str], list[str]]:
-    """The Step 1 verdict's admission of its outputs: (blockers for gates 1-2, blockers for gate 3). (a) needs a
-    certified `a` output and passing I1 and I3 verdicts; b1 a certified `b1` output and passing I2 and I3 verdicts
-    (an I3 failure leaves both runs unresolved, prereg section 4). Any blocker makes the gate unresolved."""
-    i3_problems = verdict_problems(b1_out, "I3", a_out)
-    return (certify(a_out, "a") + verdict_problems(a_out, "I1") + i3_problems,
-            certify(b1_out, "b1") + verdict_problems(b1_out, "I2") + i3_problems)
+def gates(a_out: Path, b1_out: Path, root: Path = ARCHIVE, diagnostic: bool = False) -> dict:
+    """The Step 1 verdict (prereg section 6): gates 1-2 from (a), gate 3 from b1, each unresolved unless its evidence
+    is admitted (Interface v2 B):
+    - (a) is certified as kind `a` and b1 as `b1` (`certified_done`), and the gates read their games only from the
+      certified checkpoint bytes (`iter_certified`); an uncertified output is not read;
+    - the I1 verdict (gates 1-2), I2 (gate 3) and I3 (both) pass on their frozen rosters, and each carries the
+      certified `ckpt_set_sha256` of what it read ((a)'s and b1's for I3);
+    - the C2-O records are read once here, for gate 3's control (the 15 copies on 939000-939999) and the qualifying
+      cross-check (the slot-1 copies); I1's `archive_sha256` must equal this read's slot-1 files and I2's its 15
+      copies' files;
+    - the qualifying cross-check holds.
+    `diagnostic` reads whatever OUT/ckpt holds and admits nothing. Returns the blockers, the gates, and the digests
+    of what the computation read."""
+    split = checked_allocation()
+    read: dict[str, dict[str, str]] = {ag: {} for ag in PINS}
+    c2o: dict[str, dict[int, int]] = {}
+    arch_q: dict[Key, list[tuple[int, int]]] = {}
+    for ag in PINS:
+        for d, g in iter_copy(ag, root, B1_DEALS, read[ag]):
+            c2o.setdefault(ag, {})[d] = int(g["row"]["blinds"])
+            if ag in SLOT1 and d in split:
+                arch_q[(ag, d)] = archive_qualifying(g)
+    archive = {"slot1": files_sha256({k: v for ag in SLOT1 for k, v in read[ag].items()}),
+               "control": files_sha256({k: v for ag in PINS for k, v in read[ag].items()})}
+    a_block: list[str] = []
+    b_block: list[str] = []
+    a_games, a_set = _games_of(a_out, None if diagnostic else "a", a_block)
+    b_games, b_set = _games_of(b1_out, None if diagnostic else "b1", b_block)
+    if not diagnostic:
+        i3_block = verdict_problems(b1_out, "I3", {"ckpt_set_sha256": b_set, "a_ckpt_set_sha256": a_set})
+        a_block += verdict_problems(a_out, "I1", {"ckpt_set_sha256": a_set, "archive_sha256": archive["slot1"]})
+        b_block += verdict_problems(b1_out, "I2", {"ckpt_set_sha256": b_set, "archive_sha256": archive["control"]})
+        a_block += i3_block
+        b_block += i3_block
+    cross: list[str] = []
+    g12 = {"gate1": "unresolved", "gate1_floors": [], "gate1_negatives": [],
+           "gate2": ("P", "-", "-", GATE2_P, "unresolved"), "counts": {}, "first_pass_qualifying": "-"}
+    try:
+        rows = {(ag, d): g["r33_log"] for ag, d, g in a_games}
+        if diagnostic or a_set is not None:
+            cross = qualifying_cross_check(rows, arch_q)
+            g12 = gates_12({k: classify(v) for k, v in rows.items()}, a_block + cross)
+    except (OSError, ValueError) as e:
+        if diagnostic:
+            raise
+        a_block.append(f"(a) unreadable: {e}")
+    b1: dict[str, dict[int, int]] = {}
+    try:
+        for ag, d, g in b_games:
+            b1.setdefault(ag, {})[d] = int(g["row"]["blinds"])
+    except (OSError, ValueError) as e:
+        if diagnostic:
+            raise
+        b_block.append(f"b1 unreadable: {e}")
+    return {"a_block": a_block, "b_block": b_block, "cross": cross, "g12": g12, "g3": gate3(b1, c2o, b_block),
+            "a_ckpt_set_sha256": a_set, "b1_ckpt_set_sha256": b_set, "archive_sha256": archive}
 
 
 # ------------------------------------------------------------------------------------------------ CLI
@@ -1048,38 +1139,19 @@ def cmd_i3(a) -> int:
 
 
 def cmd_gates(a) -> int:
-    """Gates 1-3 as the Step 1 verdict: each gate is unresolved unless its outputs are admitted (`evidence`) and the
+    """Gates 1-3 as the Step 1 verdict (`gates`): each gate is unresolved unless its evidence is admitted and the
     qualifying cross-check holds. --diagnostic skips the admission and labels the output."""
-    a_out, b1_out, root = Path(a.a_out), Path(a.b1_out), Path(a.archive)
     if a.diagnostic:
         print(DIAGNOSTIC)
-    a_block, b_block = ([], []) if a.diagnostic else evidence(a_out, b1_out)
-    cross: list[str] = []
-    try:
-        rows = {(ag, d): g["r33_log"] for ag, d, g in iter_run(a_out)}
-        cross = qualifying_cross_check(rows, archive_qualifying_all(root))
-        g12 = gates_12({k: classify(v) for k, v in rows.items()}, a_block + cross)
-    except (OSError, ValueError) as e:
-        if a.diagnostic:
-            raise
-        a_block.append(f"(a) unreadable: {e}")
-        g12 = {"gate1": "unresolved", "gate1_floors": [], "gate1_negatives": [], "gate2": ("P", "-", "-", GATE2_P,
-               "unresolved"), "counts": {}, "first_pass_qualifying": "-"}
-    b1: dict[str, dict[int, int]] = {}
-    try:
-        for ag, d, g in iter_run(b1_out):
-            b1.setdefault(ag, {})[d] = int(g["row"]["blinds"])
-    except (OSError, ValueError) as e:
-        if a.diagnostic:
-            raise
-        b_block.append(f"b1 unreadable: {e}")
-    c2o = {ag: {d: int(g["row"]["blinds"]) for d, g in iter_copy(ag, root, B1_DEALS)} for ag in PINS}
-    g3 = gate3(b1, c2o, b_block)
+    v = gates(Path(a.a_out), Path(a.b1_out), Path(a.archive), a.diagnostic)
+    a_block, b_block, cross, g12, g3 = v["a_block"], v["b_block"], v["cross"], v["g12"], v["g3"]
     for name, block in (("(a), gates 1-2", a_block), ("b1, gate 3", b_block)):
         if not a.diagnostic:
             print(f"evidence {name}:", "admitted" if not block else "NOT ADMITTED, unresolved")
         for problem in block:
             print(f"  {problem}")
+    print(f"read: (a) ckpt_set_sha256 {v['a_ckpt_set_sha256']}, b1 ckpt_set_sha256 {v['b1_ckpt_set_sha256']}, C2-O "
+          f"archive_sha256 {v['archive_sha256']['control']} (15 copies), {v['archive_sha256']['slot1']} (slot 1)")
     print("qualifying cross-check against the archive:", "equal" if not cross else cross)
     print("gate 1:", g12["gate1"])
     for name, c, u, t, r in g12["gate1_floors"]:
