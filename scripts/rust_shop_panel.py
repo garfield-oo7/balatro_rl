@@ -184,9 +184,10 @@ R30_STREAMS = ("dc_entries", "dc_exec")                 # Round 30 routes, both 
 DC_STREAMS = ("dc_log",)                                # Round 30 DC only: purchase, reroll, Retcon, diagnostic, gates
 LD_STREAMS = ("ld_log",)                                # Round 31 LD only: LD and declined rows at candidate states
 C26_STREAMS = ("c_acq", "c_sales", "c_removed", "c_entries", "c_shop", "c_opp", "c_visits", "c_packs")   # Stage C AO1C
+R33_STREAMS = ("r33_log",)                              # Round 33 Step 1 shadow only (the r33sh-flag arm)
 STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
            *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS,
-           *R30_STREAMS, *DC_STREAMS, *LD_STREAMS, *C26_STREAMS)
+           *R30_STREAMS, *DC_STREAMS, *LD_STREAMS, *C26_STREAMS, *R33_STREAMS)
 
 
 def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
@@ -202,7 +203,8 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
             *(B1_STREAMS if rss.b1_arm(arm) else ()), *(LHF_STREAMS if rss.lhf_arm(arm) else ()),
             *(R30_STREAMS if (rss.dc_arm(arm) or rss.round30_admission() is not None) else ()),
             *(DC_STREAMS if rss.dc_arm(arm) else ()), *(LD_STREAMS if rss.ld_arm(arm) else ()),
-            *(stage_c_streams(arm) if rss.stage_c_arm(arm) else ()))
+            *(stage_c_streams(arm) if rss.stage_c_arm(arm) else ()),
+            *(R33_STREAMS if rss.ARMS[arm].get("r33sh") else ()))
 
 
 def stage_c_streams(arm: str) -> tuple[str, ...]:
@@ -418,7 +420,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     model_path, flags = agent_row(agent)
     ident = identity(model_path, flags, arm)
     strict = bool(rss.ARMS[arm].get("s26") or rss.stage_c_arm(arm))   # shop26 Stage B and C: fail-closed cache
-    if rss.ARMS[arm].get("rao"):                        # shop21: R plays only its frozen config (tests may change it)
+    if rss.ARMS[arm].get("rao") or rss.ARMS[arm].get("r33sh"):   # shop21: R plays (Round 33: or decides) only its
+                                                                    # frozen config (tests may change it)
         import replacement_rule as rao
         if rao.ACTIVE != rao.CONFIG:
             raise SystemExit(f"{agent} {arm}: replacement_rule.ACTIVE {rao.ACTIVE} is not the frozen CONFIG")
@@ -605,7 +608,7 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS, *R30_STREAMS, *DC_STREAMS, *C26_STREAMS)}}
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS, *R30_STREAMS, *DC_STREAMS, *C26_STREAMS, *R33_STREAMS)}}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):

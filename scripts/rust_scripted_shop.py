@@ -1282,6 +1282,11 @@ class ShopController:
             import shop26_stage_c as sc
             self.c26 = sc.GameC() if self.s26c == "rec" else None
             self.k_ao1 = {k: "" for k in sc.K_AO1_FIELDS}
+        self.r33sh = ARMS[arm].get("r33sh", False)       # Round 33 Step 1: R's shadow (round33_shadow imported for it only)
+        self.r33 = None
+        if self.r33sh:
+            import round33_shadow
+            self.r33 = round33_shadow.Game()
         self.rule_visits = sr.VisitCounter()           # shop05: k (AM) or r (AR) per shop visit
         self.last_bound = False
         self.rule_counts: dict[str, int] = {}
@@ -2137,6 +2142,12 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
                 a = ohr.next_round_index(table, env.action_masks())
+        if ctrl.r33 is not None and snap is not None and int(a) < len(table) \
+                and int(table[int(a)].action_type) == NEXT_ROUND and rao.in_scope(phase, snap.d, rao.ANTES_78):
+            import round33_shadow                        # Round 33 shadow: R decides, never acts; before R and AO1
+            round33_shadow.shadow_exit(env, rw, ctrl, seed, steps, obs, mask, table, snap, phase,
+                                       decision is None and rao.in_scope(phase, snap.d),
+                                       -1 if events is None else len(events))
         if ctrl.rao and decision is None and snap is not None and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND and rao.in_scope(phase, snap.d):   # shop21 R, before AO
 
@@ -2324,6 +2335,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 ctrl.record_action(snap, phase, fa, rule)
                 if capture is not None and int(fa.action_type) == 4:   # Round 32: the interest accrued at CashOut
                     _captured(rw, seed, steps, capture.cashout, step=steps, interest=ctrl.interest[-1])
+                if ctrl.r33 is not None and phase in SHOP_PHASES and not rule:   # Round 33: the agent's joker trades
+                    ctrl.r33.note_agent(len(ctrl.visits), fa, snap.raw)
                 if dct is not None:                      # Round 30 DC: interest after the purchase; no Retcon ever
                     if int(fa.action_type) == 4:
                         dct.cash_out(ctrl.interest[-1])
@@ -2469,6 +2482,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                if ctrl.s26c == "scan" else {}),                                     # shop26 Stage C scan only
             **(ctrl.c26.row_fields(int(rw._blinds)) if ctrl.c26 is not None else {}),   # noqa: SLF001 (Stage C AO1C)
             **(ctrl.aov_tracker.row_fields() if ctrl.aov else {}),                    # shop19 AOV only
+            **({**ctrl.r33.row_fields(), "r33_log": ctrl.r33.log} if ctrl.r33 is not None else {}),   # Round 33 shadow
             **({**ctrl.rao_tracker.row_fields(), "rao_log": ctrl.rao_tracker.log,       # shop21 R only
                 "rao_track": ctrl.rao_tracker.track} if ctrl.rao else {}),
             **({**ctrl.rb_tracker.row_fields(), "rb_log": ctrl.rb_tracker.log,          # shop22 RB only
