@@ -295,6 +295,7 @@ def write_units(directory, *, check=alloc.check_roster, **expect) -> dict:
     data = path.read_bytes()
     rows = json.loads(data)
     summary = {**summarize(rows), "units_sha256": rc.sha(rows), "units_file_sha256": _sha(data),
+               "units_bytes": len(data),
                "gate": c.gate, "host": socket.gethostname()}
     _write_json(c.dir / SUMMARY, summary)
     return summary
@@ -329,8 +330,10 @@ def _settings(c, workers=None, cap_seconds=None, disk_cap_bytes=None, *, fix: bo
              "cap_seconds": float(HARD_CAP_SECONDS if cap_seconds is None else cap_seconds),
              "disk_cap_bytes": int(dispatch.DISK_CAP if disk_cap_bytes is None else disk_cap_bytes),
              "host": socket.gethostname(), "python": sys.executable}
-        if s["workers"] < 1 or s["cap_seconds"] <= 0 or s["disk_cap_bytes"] <= 0:
-            raise CampaignError(f"settings out of range: {s}")
+        if s["workers"] < 1 or not 0 < s["cap_seconds"] <= HARD_CAP_SECONDS or \
+                not 0 < s["disk_cap_bytes"] <= dispatch.DISK_CAP:
+            raise CampaignError(f"settings out of range: {s} (plan 9: no cap rises above {HARD_CAP_SECONDS} s or "
+                                f"{dispatch.DISK_CAP} bytes without a reviewed amendment)")
         _write_json(path, s)
     else:
         raise CampaignError(f"{path} is missing: run the timing step first")
@@ -394,7 +397,7 @@ def write_dlog(directory, *, timing_out=None, **expect) -> dict:
                                  units_of=loaders.units_of(c.pins, c.gate), cap_seconds=s["cap_seconds"],
                                  workers=s["workers"], out=c.dir / DLOG, units_out=c.dir / SCORING)
     except loaders.PinError as e:
-        if "verdict" not in json.loads(c.pins.read("gate")):
+        if "is not the pinned verdict" in str(e) and "verdict" not in json.loads(c.pins.read("gate")):
             raise CampaignError(
                 "BLOCKER (frozen code): D needs a shrink, and the shrink prepares units through "
                 "round32_p2_loaders.units_of, which reads a top-level \"verdict\" key from the pinned gate file; the "
@@ -505,7 +508,7 @@ def main(argv=None) -> int:
                 print("DIFFERENT", x)
             print("the two records pin the same artifacts" if not diffs else "the records DIFFER")
             return 1 if diffs else 0
-    except (ValueError, OSError) as e:          # CampaignError, PinError, or a frozen writer's refusal (roster, receipt)
+    except (ValueError, OSError) as e:          # CampaignError, PinError, or a frozen writer's refusal
         print(f"round32_p2_campaign: refused: {e}", file=sys.stderr)
         return 2
     return 0

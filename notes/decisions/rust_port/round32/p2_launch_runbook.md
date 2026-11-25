@@ -62,6 +62,13 @@ each `--prior-output`, for the disk inventory); `paths` (the driver's own files)
 | Phase 1 OUT (`$OUT`) | `~/personal_projects/balatro_rl/runs/round32_phase1/phase1_mac` | `~/personal_projects/balatro_rl/runs/round32_phase1/phase1_mac` (the original; the result's snapshot names `/Users/garfield007/...`) |
 | Campaign folder (`$DIR`) | `~/personal_projects/balatro_rl/runs/round32_phase2/linux` | `~/personal_projects/balatro_rl/runs/round32_phase2/mac` |
 
+**Not checked on a Mac.** Nothing in the Mac column was run on a Mac in this build: `$PY`, `$REPO`, `$OUT` and the
+ssh launch line below are unverified. Check each path exists before step 1.
+
+The committed Phase 1 result, sample list and gate verdict pass the driver's own provenance checks (checked on Linux
+outside the tests: the result's digest is the roster's and `verify_result` recomputes it, the sample's sha256 is the
+result's, and `gate_verdict` gives `pass`).
+
 Run every step on one host with the same `$PY` from `$REPO`. The timing receipt binds `runtime()` (the jackdaw wheel,
 the Python version and the interpreter path) and `implementation()` (the sha256 of every dispatcher-closure script).
 `dlog` and `run` refuse if either has changed. The same holds for the host name, which `settings.json`, the receipt
@@ -111,7 +118,7 @@ $PY scripts/round32_p2_campaign.py units --dir $DIR
 
 This runs `round32_p2_units.write_units` with `docs_of(pins)` at caps 600 and 600. That prepares every full-cap
 anchor and checks the frozen roster (`check_roster`). Expected: a JSON summary with `work_units`, `ok`, `refused`,
-`by_reason` (refusals only), `by_rule`, `units_sha256` and `units_file_sha256`. No outcome exists at this step. A
+`by_reason` (refusals only), `by_rule`, `units_sha256`, `units_file_sha256` and `units_bytes`. No outcome exists at this step. A
 roster difference exits 2 with `does not reproduce the frozen roster`, and Phase 2 stops before timing. UNITS is
 written once, because prepare draws a fresh routing token per unit. So the two hosts' `units_sha256` differ, and
 that is expected.
@@ -124,7 +131,7 @@ $PY scripts/round32_p2_campaign.py timing --dir $DIR [--workers W]
 
 The first call fixes `settings.json`: workers (default `machine.recommended_workers()` now), the hard cap (default
 21600 s, plan 9's 6 Mac hours) and the disk cap (default 1,000,000,000 bytes, `DISK_CAP`). Later calls must not
-change them. The call prints three lines:
+change them. Neither cap can be set above those values: plan 9 allows no cap rise without a reviewed amendment. The call prints three lines:
 1. `# <machine.py summary>`;
 2. `pmset -g batt   # must print: Now drawing from 'AC Power'` (on Linux: a note that no battery check applies);
 3. the exact command, for example
@@ -139,6 +146,7 @@ the launch row. Then launch the printed command detached, as Phase 1 did (`round
 ssh mac "cd $REPO && nohup sh -c 'caffeinate -i <printed command> > $DIR/timing_1.log 2>&1; echo \$? > $DIR/timing_1.exit' >/dev/null 2>&1 &"
 ```
 
+In this line `$REPO` and `$DIR` expand on Linux inside the double quotes, so set them to the Mac's paths first.
 Arm a Monitor until-loop on `ssh mac test -f $DIR/timing_1.exit` before ending the turn. Expected:
 `$DIR/timing_1/timing_receipt.json` with `"complete": true`, and `exit.json` with status `complete`. Another status
 (`refused`, `shortfall`, `capped`, `failed`) is read from `exit.json` before anything else is done. A second `timing`
@@ -193,7 +201,8 @@ binding refuses a changed D log, units, settings or runtime.
    it would add nothing.
 7. **Settings are fixed once, at the first `timing`.** `recommended_workers()` depends on the memory free at that
    moment, and `verify_dlog` refuses another worker count or hard cap once timing has been charged. The hard cap
-   defaults to plan 9's 21600 s and the disk cap to `DISK_CAP`.
+   defaults to plan 9's 21600 s and the disk cap to `DISK_CAP`; neither can be raised above those values. On Linux
+   `timing` prints the same 6-hour cap, which plan 9 sets for the Mac; the plan gives Linux no Phase 2 cap.
 8. **Write-once files.** `campaign.json`, `units.json` and `dlog.json` refuse a rewrite. Replacing one needs a new
    `$DIR`, or the owner's approval to remove the old file.
 9. **Timing OUTs are `timing_<n>`.** The step picks the first one without a receipt, or the next number.
@@ -205,11 +214,18 @@ binding refuses a changed D log, units, settings or runtime.
     sha256 of `ledger.jsonl` (`9b9c4f47...`) and of `launch.json`. Also read: the committed result's `inputs` and
     `digest`, and the committed gate verdict's top-level keys. No step ran on the real data and no Phase 2 outcome
     was computed.
+13. **`units.json` holds a public state per ok row and is not counted toward the 1 GB cap** (call 5). Its size is
+    in the summary (`units_bytes`) so the coordinator can add it to the disk report.
+14. **The "synthetic" capture documents are relabelled Round 24 development states**
+    (`archive/round24/replay_c2/exits`), as in the stage 2a tests. Where that archive is absent the tests that need it
+    skip.
+15. **The blocker catch is narrow.** `dlog` reports the BLOCKER only for the loader's verdict refusal on a gate file
+    without a `"verdict"` key. Any other `PinError` (a changed pin inside `units_of`) passes through as itself.
 
 ## Tests
 
-`tests/test_round32_p2_campaign.py`: 18 tests, all pass on Linux (4 cores, `--basetemp` and `TMPDIR` under
-`jobs/round32_p2_wiring/`, 27 s). They use synthetic files only: a synthetic Phase 1 OUT that `accepted_games`
+`tests/test_round32_p2_campaign.py`: 19 tests, all pass on Linux (4 cores, `--basetemp` and `TMPDIR` under
+`jobs/round32_p2_wiring/`, 29 s). They use synthetic files only: a synthetic Phase 1 OUT that `accepted_games`
 accepts, built from the stage 2a writer-shaped capture documents (Round 24 development states, relabelled). Digests
 and the roster check are injected as function arguments. Timing launches run through the real
 `round32_p2_dispatch.main` with worker doubles. A firewall refuses any open of the real Phase 1 and Phase 2 paths.
@@ -220,7 +236,8 @@ TMPDIR=$PWD/jobs/round32_p2_wiring/tmp taskset -c 0-3 ~/.cache/jdvenvs/py-rust02
 ```
 
 Covered: the record's pins and index; seven provenance refusals (roster digest, altered body, sample, acceptance
-ledger, gate sha256, gate not PASS, a Phase 1 ledger as host ledger); a changed accepted part; the units summary with
-a refused row; a changed pin and a roster difference; the timing command and fixed settings; timing, dlog and run end
-to end at the full caps; the shrink blocker and its contrast; missing inputs; compare across hosts, with a copied
+ledger, gate sha256, gate not PASS, a Phase 1 ledger as host ledger); a changed accepted part; the index's absent
+part and size check; the units summary with a refused row; a changed pin and a roster difference; the timing command,
+fixed settings and the cap ceilings; timing, dlog and run end
+to end at the full caps; the shrink blocker, its narrow catch and its contrast; missing inputs; compare across hosts, with a copied
 index and a tampered one; the CLI.

@@ -247,6 +247,22 @@ def test_record_refuses_an_out_whose_accepted_files_changed(tmp_path):
     assert not (tmp_path / "dir" / camp.CAMPAIGN).exists()
 
 
+def test_capture_index_leaves_out_an_absent_part_and_checks_sizes(tmp_path):
+    """A part the acceptance row binds absent is left out of the index (that game then gives a refused row through
+    `docs_of`); a part whose size on disk is not the row's `bytes` refuses."""
+    cap = tmp_path / "capture"
+    (cap / "records").mkdir(parents=True)
+    (cap / "records" / "r.json.gz").write_bytes(b"abc")
+    row = {"parts": {"records": {"file": "records/r.json.gz", "sha256": "s", "bytes": 3},
+                     "public": {"file": "public/p.json.gz", "sha256": "t", "bytes": 1}}, "absent": ["public"]}
+    idx = camp.capture_index(tmp_path, {(1, 5): {"ledger": row, "capture_dir": cap}})
+    assert idx["games"] == [{"copy": 1, "deal": 5, "parts": {"records": {
+        "path": str((cap / "records" / "r.json.gz").resolve()), "sha256": "s", "bytes": 3}}}]
+    row["parts"]["records"]["bytes"] = 4
+    with pytest.raises(camp.CampaignError, match="bytes on disk"):
+        camp.capture_index(tmp_path, {(1, 5): {"ledger": row, "capture_dir": cap}})
+
+
 # ------------------------------------------------------------------------------------------------ units
 def test_units_writes_the_full_cap_manifest_and_its_prepare_summary(tmp_path):
     """`units`: `write_units` on the pinned bytes; a capture part changed after the record gives a refused row
@@ -263,6 +279,7 @@ def test_units_writes_the_full_cap_manifest_and_its_prepare_summary(tmp_path):
     assert s["ok"] + s["refused"] == len(rows) and s["ok"] == sum(r["ok"] for r in rows)
     assert s["refused"] >= 1 and s["by_reason"].get(GAP, 0) >= 1
     assert sum(v["ok"] + v["refused"] for v in s["by_rule"].values()) == len(rows)
+    assert s["units_bytes"] == (c.dir / camp.UNITS).stat().st_size
     assert s["units_sha256"] == camp.rc.sha(rows) and s["units_file_sha256"] == _sha((c.dir / camp.UNITS).read_bytes())
     assert json.loads((c.dir / camp.SUMMARY).read_text()) == s
     with pytest.raises(camp.CampaignError, match="written once"):
@@ -285,14 +302,20 @@ def test_units_refuses_a_changed_pin_or_a_roster_difference(tmp_path):
 # ------------------------------------------------------------------------------------------------ timing, dlog, run
 def test_timing_prints_the_command_and_fixes_the_settings(tmp_path):
     """`timing` returns the exact dispatcher command (campaign, units, a fresh timing OUT, workers, hard cap, disk
-    cap) and fixes the settings once; another worker count or cap afterwards refuses."""
+    cap) and fixes the settings once; another worker count or cap afterwards refuses. Neither cap can rise above
+    plan 9's (6 h, 1 GB): that needs a reviewed amendment, not a flag."""
     c = _campaign(tmp_path)
     camp.write_units(c.dir, check=lambda a: [], **c.expect)
-    cmd = camp.timing(c.dir, workers=2, cap_seconds=1e6, **c.expect)
+    with pytest.raises(camp.CampaignError, match="out of range"):
+        camp.timing(c.dir, workers=2, cap_seconds=camp.HARD_CAP_SECONDS + 1, **c.expect)
+    with pytest.raises(camp.CampaignError, match="out of range"):
+        camp.timing(c.dir, workers=2, disk_cap_bytes=dispatch.DISK_CAP + 1, **c.expect)
+    assert not (c.dir / camp.SETTINGS).exists()
+    cmd = camp.timing(c.dir, workers=2, **c.expect)
     d = c.dir.resolve()
     assert cmd == [sys.executable, str(camp.SCRIPTS / "round32_p2_dispatch.py"), "timing",
                    "--campaign", str(d / camp.CAMPAIGN), "--units", str(d / camp.UNITS), "--out", str(d / "timing_1"),
-                   "--workers", "2", "--cap-seconds", "1000000.0", "--disk-cap-bytes", str(dispatch.DISK_CAP)]
+                   "--workers", "2", "--cap-seconds", "21600.0", "--disk-cap-bytes", str(dispatch.DISK_CAP)]
     assert json.loads((c.dir / camp.SETTINGS).read_text())["workers"] == 2
     assert camp.timing(c.dir, **c.expect) == cmd
     for kw in ({"workers": 3}, {"cap_seconds": 5.0}, {"disk_cap_bytes": 10}):
@@ -300,7 +323,7 @@ def test_timing_prints_the_command_and_fixes_the_settings(tmp_path):
             camp.timing(c.dir, **kw, **c.expect)
 
 
-def _timed(c, cap: float) -> list[str]:
+def _timed(c, cap: float | None) -> list[str]:
     camp.write_units(c.dir, check=lambda a: [], **c.expect)
     cmd = camp.timing(c.dir, workers=1, cap_seconds=cap, **c.expect)
     assert _launch(cmd) == 0
@@ -314,7 +337,7 @@ def test_timing_dlog_run_end_to_end_at_the_full_caps(tmp_path):
     ledger; the D log is at the full caps; `run` verifies it and prints the run command. A second timing step picks
     a new timing OUT; a second `dlog` refuses."""
     c = _campaign(tmp_path)
-    tcmd = _timed(c, 1e6)
+    tcmd = _timed(c, None)
     dl = camp.write_dlog(c.dir, **c.expect)
     assert dl["shortfall"] is False and (dl["loss_cap"], dl["clear_cap"]) == (alloc.CAP, alloc.CAP)
     assert dl["ledger"]["path"] == c.record["ledger"] and dl["charge"]["row"]["mode"] == "timing"
@@ -339,6 +362,13 @@ def test_dlog_shrink_is_blocked_by_the_gate_file_shape(tmp_path):
     with pytest.raises(camp.CampaignError, match="BLOCKER"):
         camp.write_dlog(c.dir, **c.expect)
     assert not (c.dir / camp.DLOG).exists() and not (c.dir / camp.SCORING).exists()
+    # another pin refusal inside units_of (a changed pin, not the verdict) passes through as itself
+    def changed(pins, gate):
+        def build(allocation):
+            raise loaders.PinError("capture_index: the bytes at the pinned path are not the pinned artifact")
+        return build
+    with patch.object(camp.loaders, "units_of", changed), pytest.raises(loaders.PinError, match="capture_index"):
+        camp.write_dlog(c.dir, **c.expect)
 
 
 def test_dlog_shrink_works_when_the_gate_pin_carries_a_verdict_key(tmp_path):
@@ -358,7 +388,7 @@ def test_dlog_and_run_refuse_without_their_inputs(tmp_path):
     camp.write_units(c.dir, check=lambda a: [], **c.expect)
     with pytest.raises(camp.CampaignError, match="timing step first"):
         camp.write_dlog(c.dir, **c.expect)
-    camp.timing(c.dir, workers=1, cap_seconds=1e6, **c.expect)
+    camp.timing(c.dir, workers=1, **c.expect)
     with pytest.raises(camp.CampaignError, match="D log"):
         camp.run(c.dir, **c.expect)
     with pytest.raises(ValueError, match="no timing receipt"):
@@ -409,7 +439,7 @@ def test_cli_prints_commands_and_refuses_cleanly(tmp_path, capsys):
     camp.write_units(c.dir, check=lambda a: [], **c.expect)
     with patch.object(camp, "ROSTER_DIGEST", c.expect["roster_digest"]), \
             patch.object(camp, "GATE_SHA256", c.expect["gate_sha256"]):
-        assert camp.main(["timing", "--dir", str(c.dir), "--workers", "1", "--cap-seconds", "1e6"]) == 0
+        assert camp.main(["timing", "--dir", str(c.dir), "--workers", "1"]) == 0
     lines = capsys.readouterr().out.strip().splitlines()
     assert lines[0].startswith("# ") and ("pmset" in lines[1] or "Linux" in lines[1])
     assert shlex.split(lines[2])[2] == "timing"
