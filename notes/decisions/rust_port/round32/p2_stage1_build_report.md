@@ -260,7 +260,8 @@ Written by the r1 fix child (Opus 5.5, poteto-mode), 25 Nov 2026.
 | `e7fd2bce8` | G1-G6 (gate) |
 | `09fe3578d` | map document: action legality, RR78 facts, empty-pool draws, `round_bonus` domain |
 | `421c086a6` | development probes: writer-shaped `compute` rehearsal; the two stage 1 probes ported off the removed `run` |
-| `419ea73fb` | a dead gate constant removed (the final code) |
+| `419ea73fb` | a dead gate constant removed |
+| `17178e0a1` | M1 untargeted uses (None targets); list-row reconciliation (call 19); `recorded_plan`'s `forbid` explicit; `stage1_synth_gate.py` marked retired (the final code) |
 | (this report's commit) | this section only |
 
 ### Construction per item
@@ -270,7 +271,12 @@ rebound first action: the entity is looked up in the areas its type indexes (`EN
 convention), each target must be a distinct hand card (`TARGET_FIELDS`), and a type with no entity or no targets must
 carry none. A structural defect is `Malformed`. `_import_check` then requires that value to be in `legal_actions()`; a
 targeted selection, which the table lists once with default targets, must instead match a listed action of the same
-type and entity and pass the engine's own `Game.check` on a copy. Anything else is `Unscorable("reconstruction gap")`.
+type and entity and pass the engine's own `Game.check` on a copy. The engine decodes an untargeted use as
+`target_indices=None`, so selections compare as tuples with None read as empty. Anything else is
+`Unscorable("reconstruction gap")`. `facts/phase2/r1_m1_legal_import.py` turns every legal action of 947 rebuilt
+development shop states (150 files) into a first-action descriptor. All 19,047 import, including 299 BuyAndUse and
+1 UseConsumable. Before the None fix, all 300 uses were refused; the r1 test asserts imports only for four types and
+did not catch it.
 The Fool check still runs first, in `_private_history`.
 
 **M2. Complete, consistent RR78 visit facts.** The decision domain is defined once, in `round32_rr_bare`
@@ -324,6 +330,12 @@ firing; `compare_evaluation` and `bound_decision` both use it. It checks the inv
 
 Any defect is "unavailable" ("ambiguous" for a duplicated pair identity). The eligible-set completeness rule and the
 comparison are unchanged, except that an id outside the canonical map is now "unavailable" instead of a -1 mismatch.
+
+**Call 19 (CHANGE), list against archive.** Each replay row's `firing_stop` and `rerolls` must equal its fixture's
+`stop` and `rerolls` (Check 1) and its archived firing's `stop` and `rerolls` (Check 2). On a mismatch, that firing's
+comparisons are "unavailable" (`_listed`). The expected evaluations still come from the digest-pinned list, so an
+archive with more or fewer evaluations than the list cannot compare equal. The row reaches `_check1` and `_check2` as
+an optional last argument; fresh members have no row.
 
 **G2. Check 2 bound to its own row.** `bound_decision(docs, key, k, deal)` binds:
 - the records document to the key's game and the deal argument;
@@ -401,13 +413,15 @@ The status legend gains "fixed (domain)". The `exact-fields` block is unchanged.
 4. **R1 abort.** The scoring hook ends R's evaluation at the first Fortune Teller trial, so no later pair is scored
    either; the result is discarded with the refusal anyway. What counts as a trial is unchanged: a pre-flight that
    succeeds.
-5. **`recorded_plan(forbid=...)`** keeps R's original refusal order: "private history" sits between `no_offer` and
-   `negative`. `fire` passes the private jokers, and `check2_fire` and exact history pass none. It steps nothing.
+5. **`recorded_plan(..., forbid)`** keeps R's original refusal order: "private history" sits between `no_offer` and
+   `negative`. The argument is required, so the relaxation is explicit at each call: `fire` passes the private
+   jokers (none under exact history), and `check2_fire` passes `forbid=()`. It steps nothing.
 6. **G2 step binding.** Row step = firing step + k is enforced. It is a writer invariant: helper i runs at step + i
    (`rust_scripted_shop.py:2155-2166`), and the kind (b) row of k is written at the helper step after k rerolls or at
    `after_rr` (`round32_capture.py:651-675`). Helper steps are not checked, because the frozen P8 fixtures give every
    helper one step.
-7. **G3 refusal timing.** An invalid OUT, a part changed after acceptance, or an OUT whose rows bind another capture
+7. **G3 refusal timing (coordinator: run `round32_check.accepted_games(OUT, "census")` on the production OUT
+   before launching the gate, because an invalid OUT now spends the first attempt).** An invalid OUT, a part changed after acceptance, or an OUT whose rows bind another capture
    folder raises inside `compute`, after the claim. The attempt then publishes nothing, so the one retry applies once
    the inputs are valid again. I chose this over an incomplete verdict because `accepted_games` refuses the whole OUT,
    and a part must be read as the bytes the acceptance row binds. An OUT with no ledger is an OUT with no accepted
@@ -428,7 +442,10 @@ The status legend gains "fixed (domain)". The `exact-fields` block is unchanged.
     publication is "check, then rename". Another gate run cannot race it: the freeze claim and the `O_EXCL` marker
     per verdict path stop that. A writer outside the gate could still race the moment between the check and the
     rename.
-13. **Development probes.** `facts/phase2/stage1_rehearsal.py` and `stage1_wrapper_check.py` called the removed `run`.
+13. **Exit-row visit.** The kind (a) row's visit and the firing key's visit are the same expression,
+    `len(ctrl.visits)` (`rust_scripted_shop.py:2085` for `capture.decision`, `:2170` for `before_rr`), so binding
+    the row's visit to the key holds on writer data.
+14. **Development probes.** `facts/phase2/stage1_rehearsal.py` and `stage1_wrapper_check.py` called the removed `run`.
     They now call `fire(exact_history=True)` on raw snapshots and `check2_fire` on rebuilds. A run on files 0-3 gave
     the same counts as before. Their `.out` files are the earlier full runs and were not regenerated.
 
@@ -443,22 +460,25 @@ on writer-shaped records:
   evaluation.
 
 The old `stage1_synth_gate.py` rows put every k at the firing step and lack `proposal` and `rr_firing`, so the r1
-binding would mark them unavailable. It is superseded by this probe.
+binding would mark them unavailable. It is marked retired in its docstring and kept for its `.out`; deleting it is
+the owner's call.
 
 ### Tests
 
-At `419ea73fb`, with a clean tree except this report, which is outside the gate's verified files:
+At `17178e0a1` (the final code), with a clean tree except this report, which is outside the gate's verified files.
+The same counts held at `419ea73fb`:
 
 | Run | Result |
 |---|---|
 | `tests/test_round32_p2_stage1_r1.py` | 17 passed |
 | `facts/p2s1_cr_sol1/probe.py`, unchanged | 13 of 13 GREEN, exit 0 |
-| all `tests/test_round32*.py` (r1 17, stage 1 40, vectors 2, alloc 28, and the Phase 1 suites), `tests/test_ao_rule.py` (11), `tests/test_round30.py` | 482 passed, 10 skipped, 1 failed, in 8 min 8 s |
+| all `tests/test_round32*.py` (r1 17, stage 1 40, vectors 2, alloc 28, and the Phase 1 suites), `tests/test_ao_rule.py` (11), `tests/test_round30.py` | 482 passed, 10 skipped, 1 failed, in 8 min 14 s |
+| `facts/phase2/r1_synth_compute.py OUT 6` (rows now carry `firing_stop`) | Check 1 28/28, Check 2 105/105 (9 exceptions), fresh 1/1 equal |
 
 **The one failure is environmental.** `test_round30.py::test_worker_checks_admission_before_reset_and_before_cached_rows`
 stops at `rust_shop_panel.py:224` because `runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/manifest.json` is missing.
 `runs/` is git-ignored, and this worktree has no models. The test imports none of the four stage 1 modules, and this
-fix changes no file it loads besides the three stage 1 scripts. `rust_scripted_shop.py` is unchanged, so the
+fix changes no file it loads besides the three stage 1 scripts. It was not rerun at the base commit. `rust_scripted_shop.py` is unchanged, so the
 pinned-file checks pass.
 
 Minimum list (`notes/minimum_tests.md`): item 1 is the table above, and item 5 is `tests/test_ao_rule.py`. Items 2-4 do

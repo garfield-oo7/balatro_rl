@@ -1,4 +1,4 @@
-python r1_synth_compute.py OUT 6 (scripts at e7fd2bce8, unchanged since)
+python r1_synth_compute.py OUT 6 (scripts at e7fd2bce8; rerun at 17178e0a1 with firing_stop in the rows: the same counts)
 6 Round 24 games, 28 replay firings, 105 replay evaluations
 check1 {'equal': 28} exceptions 0
 check2 {'equal': 105} exceptions 9
