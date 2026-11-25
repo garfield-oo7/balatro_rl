@@ -713,3 +713,131 @@ def i0_from_archive(root: Path = ARCHIVE) -> list[tuple[int, str, int, str]]:
 def conflict(gate2_result: str, d: float | None) -> bool:
     """The close-out conflict line: gate 2 stops the teacher (a stop, or unresolved, which stops) while D >= +0.317."""
     return gate2_result != "pass" and d is not None and d >= CONFLICT_D
+
+
+# ------------------------------------------------------------------------------------------------ CLI
+def _write(path: str | None, text: str) -> None:
+    if path:
+        Path(path).write_text(text)
+        print(f"wrote {path}")
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def cmd_allocation(a) -> int:
+    rows = allocation()
+    checked_allocation()
+    print("fit first 5", [d for _, d, s in rows if s == "fit"][:5], "probe first 5",
+          [d for _, d, s in rows if s == "probe"][:5])
+    print("list sha256", _sha(allocation_text(rows)), "(frozen, checked)")
+    _write(a.out, allocation_text(rows))
+    return 0
+
+
+def cmd_archive_check(a) -> int:
+    per = archive_qualifying_all(Path(a.archive))
+    table = qualifying_table(per, checked_allocation())
+    for agent, t in table.items():
+        print(agent, t, "facts 7:", "equal" if t == FACTS7[agent] else f"DIFFERS {FACTS7[agent]}")
+    pooled = sum(bool(q) for q in per.values())
+    print("pooled copy-deals with a qualifying Ante 4-6 exit:", pooled, "(facts 7: 787)")
+    return 0 if table == FACTS7 and pooled == FACTS7_POOLED else 1
+
+
+def cmd_i0_games(a) -> int:
+    rows = i0_from_archive(Path(a.archive))
+    text = i0_text(rows)
+    print(text, end="")
+    print("I0 list sha256", _sha(text), "pinned" if _sha(text) == I0_SHA256 else f"DIFFERS from pin {I0_SHA256}")
+    _write(a.out, text)
+    return 0 if _sha(text) == I0_SHA256 else 1
+
+
+def cmd_compare(a) -> int:
+    games: dict[str, dict[int, dict]] = {}
+    for agent, d, g in iter_run(Path(a.new)):
+        games.setdefault(agent, {})[d] = g
+    bad = n = 0
+    for agent, by in sorted(games.items()):
+        for d, arch in iter_copy(agent, Path(a.archive), by):
+            n += 1
+            p = identity_check(by[d], arch, a.arm)
+            if p:
+                bad += 1
+                print(f"{agent} {d}: {p[:4]}")
+    print(f"identity ({a.arm}): {n - bad} of {n} games equal")
+    return int(bad > 0)
+
+
+def cmd_i3(a) -> int:
+    split = checked_allocation()
+    a_side = {(ag, d): a_first_pass(g) for ag, d, g in iter_run(Path(a.a_dir)) if ag in SLOT1 and d in split}
+    b_side = {(ag, d): b1_first_trade(g) for ag, d, g in iter_run(Path(a.b1_dir)) if ag in SLOT1 and d in split}
+    out = i3(a_side, b_side)
+    print("I3:", "pass" if not out else "FAIL", out, f"(trades: (a) {sum(v is not None for v in a_side.values())}, "
+          f"b1 {sum(v is not None for v in b_side.values())})")
+    return int(bool(out))
+
+
+def cmd_gates(a) -> int:
+    rows = {(ag, d): g["r33_log"] for ag, d, g in iter_run(Path(a.a_dir))}
+    cross = qualifying_cross_check(rows, archive_qualifying_all(Path(a.archive)))
+    g12 = gates_12({k: classify(v) for k, v in rows.items()})
+    b1: dict[str, dict[int, int]] = {}
+    for ag, d, g in iter_run(Path(a.b1_dir)):
+        b1.setdefault(ag, {})[d] = int(g["row"]["blinds"])
+    c2o = {ag: {d: int(g["row"]["blinds"]) for d, g in iter_copy(ag, Path(a.archive), B1_DEALS)} for ag in PINS}
+    g3 = gate3(b1, c2o, a.b1_admitted)
+    print("qualifying cross-check against the archive:", "equal" if not cross else cross)
+    print("gate 1:", g12["gate1"])
+    for name, c, u, t, r in g12["gate1_floors"]:
+        print(f"  {name} = {c} (U {u}) against {t}: {r}")
+    for name, c, t, r in g12["gate1_negatives"]:
+        print(f"  {name} = {c} against {t} (direct): {r}")
+    print("gate 2: P = {1} (U {2}) against {3}: {4}".format(*g12["gate2"]))
+    print("counts:", g12["counts"])
+    print("other readings, copy-deals moved:", g12["other_readings_moved"])
+    print("first R pass at a qualifying exit (descriptive):", g12["first_pass_qualifying"])
+    if g3["problems"]:
+        print("gate 3: unresolved", g3["problems"])
+    else:
+        lo, hi = g3["ci95"]
+        print(f"gate 3: D = {g3['D']:+.4f} against +0.24: {g3['result']}; D_l {g3['D_l']}; s_w {g3['s_w']:.4f}, "
+              f"SE {g3['SE']:.4f}, df {g3['df']}, t(12) 95% [{lo:+.4f}, {hi:+.4f}]")
+    print("conflict (gate 2 stops while D >= +0.317):", conflict(g12["gate2"][-1], g3.get("D")))
+    return int(bool(cross))
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("allocation")
+    s.add_argument("--out")
+    s = sub.add_parser("archive-check")
+    s.add_argument("--archive", default=str(ARCHIVE))
+    s = sub.add_parser("i0-games")
+    s.add_argument("--archive", default=str(ARCHIVE))
+    s.add_argument("--out")
+    s = sub.add_parser("compare")
+    s.add_argument("new", help="a new run's checkpoint folder")
+    s.add_argument("--arm", choices=("plain", "R", "RR"), required=True)
+    s.add_argument("--archive", default=str(ARCHIVE))
+    s = sub.add_parser("i3")
+    s.add_argument("a_dir")
+    s.add_argument("b1_dir")
+    s = sub.add_parser("gates")
+    s.add_argument("a_dir")
+    s.add_argument("b1_dir")
+    s.add_argument("--archive", default=str(ARCHIVE))
+    s.add_argument("--b1-admitted", action="store_true",
+                   help="b1's 15,000 games passed validity, I2 and I3 within the cap (else gate 3 is unresolved)")
+    a = p.parse_args(argv)
+    return {"allocation": cmd_allocation, "archive-check": cmd_archive_check, "i0-games": cmd_i0_games,
+            "compare": cmd_compare, "i3": cmd_i3, "gates": cmd_gates}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

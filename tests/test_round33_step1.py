@@ -615,6 +615,76 @@ def test_i0_list_is_pinned():
     assert sum(p == "base" for *_, p in rows) == 24 and len(rows) == 60
 
 
+# ------------------------------------------------------------------------------------------------ CLI
+def run_cli(*args) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(ROOT / "scripts/round33_step1.py"), *args], cwd=ROOT,
+                          capture_output=True, text=True)
+
+
+def test_cli_allocation(tmp_path):
+    p = run_cli("allocation", "--out", str(tmp_path / "a.tsv"))
+    assert p.returncode == 0 and r33.ALLOC_SHA256 in p.stdout
+    assert hashlib.sha256((tmp_path / "a.tsv").read_bytes()).hexdigest() == r33.ALLOC_SHA256
+
+
+@needs_archive
+def test_cli_archive_check_and_i0():
+    p = run_cli("archive-check")
+    assert p.returncode == 0 and "787" in p.stdout and "DIFFERS" not in p.stdout
+    p = run_cli("i0-games")
+    assert p.returncode == 0 and r33.I0_SHA256 in p.stdout
+
+
+@needs_archive
+def test_cli_compare(tmp_path):
+    (tmp_path / "ckpt").mkdir()
+    games = [g for _, g in r33.iter_copy(AGENT, deals=[939207, 939325, 939270])]
+    games[2]["row"]["blinds"] += 1
+    (tmp_path / "ckpt/x.jsonl").write_text("".join(json.dumps(g) + "\n" for g in games))
+    p = run_cli("compare", str(tmp_path), "--arm", "plain")
+    assert p.returncode == 1 and "2 of 3 games equal" in p.stdout and "row.blinds differs" in p.stdout
+
+
+@needs_archive
+def test_cli_gates_end_to_end(tmp_path):
+    """(a): r33_log rows built from the archive's own exits (a pass at the first qualifying exit when deal % 4 == 0,
+    else fully scored negatives); b1: C2-O blinds + 1 on deals with deal % 4 == 0 (D = +0.25 on every copy)."""
+    import csv
+    split = r33.checked_allocation()
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b1").mkdir()
+    lines, expect_p = [], 0
+    for agent in r33.SLOT1:
+        for d, g in r33.iter_copy(agent, deals=split):
+            rows, passed = [], False
+            for x in r33.archive_exits(g):
+                if x["ante"] < 4:
+                    continue
+                q = r33.is_qualifying(x)
+                swap = q and d % 4 == 0 and not passed
+                passed |= swap
+                rows.append(r33_row("swap" if swap else "no_pass", **x, qualifying=int(q),
+                                    r_guard=int(x["ante"] <= 6)))
+            expect_p += passed
+            lines.append(json.dumps({"identity": {"model_sha256": r33.PINS[agent]}, "row": {"seed": d},
+                                     "r33_log": rows}) + "\n")
+    (tmp_path / "a/a.jsonl").write_text("".join(lines))
+    blinds = {}
+    with open(ROOT / "data/jackdaw_0.2.3/shop26c/C2O/per_seed.csv") as f:
+        for row in csv.DictReader(f):
+            if row["agent"].startswith("shop26c2p") and 939000 <= int(row["seed"]) <= 939999:
+                blinds[(row["agent"].removesuffix("+shopAO1C"), int(row["seed"]))] = int(row["blinds"])
+    (tmp_path / "b1/b.jsonl").write_text("".join(
+        json.dumps({"identity": {"model_sha256": r33.PINS[a]}, "row": {"seed": d, "blinds": b + (d % 4 == 0)}}) + "\n"
+        for (a, d), b in blinds.items()))
+    p = run_cli("gates", str(tmp_path / "a"), str(tmp_path / "b1"), "--b1-admitted")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "cross-check against the archive: equal" in p.stdout
+    assert f"gate 2: P = {expect_p} (U 0)" in p.stdout
+    assert "gate 3: D = +0.2500 against +0.24: pass" in p.stdout and "s_w 0.0000" in p.stdout
+    print(p.stdout)
+
+
 @needs_archive
 def test_compare_on_real_archive_games():
     split = r33.checked_allocation()
