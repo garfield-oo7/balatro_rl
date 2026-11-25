@@ -1,7 +1,7 @@
-"""Diagnostic (coordinator, after the run; no gate): pooled AUC lower bound per cell under three variants of the
-frozen estimator's concordance, on the real Phase 2 outputs. (a) frozen; (b) every non-missing pair concordant
-(best case: within-unit score ends cannot cost anything); (c) frozen ends but unscored draws counted at the unit's
-point (shows how much of the lower bound comes from within-unit missing draws)."""
+"""Diagnostic (coordinator, after the run; no gate): pooled AUC lower bound per cell under two variants of the
+frozen estimator's concordance, on the real Phase 2 outputs: (a) frozen; (b) every non-missing pair concordant (the
+ceiling given the observed support; within-unit score ends cost nothing). For the ceiling knowable before launch
+(every pair of two allocated units credited, scored or not), use Sol's `sol/check_result.py` (result review, 26 Nov)."""
 import sys, json, os
 import numpy as np
 sys.path.insert(0, "scripts")
