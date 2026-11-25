@@ -1,0 +1,2 @@
+python stage1_exact_check.py 450 at 711ae737a
+{'ok': 2850, 'allexact': 2850, 'raise Unscorable private history': 52} 81.0

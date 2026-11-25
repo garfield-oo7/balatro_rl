@@ -1,0 +1,13 @@
+== files 0 (run inline; printed output copied)
+{'states': 81, 'reached_estimator': 33, 'outcome_equal': 81, 'eligible_equal': 81, 'chosen_equal': 81, 'next_equal': 81, 'means_equal': 80, 'private': 6} 108.5
+[(952002, 13, ['means'], 'target jokers offered:', ['idol_card'])]
+== files 15-50
+{'states': 230, 'reached_estimator': 107, 'outcome_equal': 230, 'eligible_equal': 230, 'chosen_equal': 230, 'next_equal': 230, 'means_equal': 230, 'private': 9} 406.5
+[]
+== files 50-85
+{'states': 191, 'outcome_equal': 191, 'eligible_equal': 191, 'chosen_equal': 191, 'next_equal': 191, 'means_equal': 188, 'reached_estimator': 96} 363.2
+[(952050, 12, ['means'], 'target jokers offered:', ['idol_card']), (952059, 17, ['means'], 'target jokers offered:', ['idol_card']), (952063, 14, ['means'], 'target jokers offered:', ['idol_card'])]
+== files 85-120
+{'states': 236, 'reached_estimator': 123, 'outcome_equal': 236, 'eligible_equal': 236, 'chosen_equal': 236, 'next_equal': 236, 'means_equal': 233} 411.6
+[(952106, 16, ['means'], 'target jokers offered:', []), (952107, 15, ['means'], 'target jokers offered:', ['ancient_card']), (952112, 15, ['means'], 'target jokers offered:', ['ancient_card'])]
+== note: (952106, 16) offers Fortune Teller after a Tarot was used; its FT trial scores lower with empty usage (A5, facts section 12).

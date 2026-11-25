@@ -1,0 +1,8 @@
+python stage1_synth_gate.py OUT 6 at 711ae737a (6 Round 24 games, 28 firings, 105 evaluations; replay list = first 4 games)
+check1 Counter({'equal': 28}) exceptions 0
+check2 Counter({'equal': 105}) exceptions 9
+fresh Counter({'equal': 1}) exceptions 1
+fresh population 1 members 1 records_files 6
+failures []
+incomplete kinds Counter({'105 expected evaluations, not 49': 1, '28 expected firings, not 20': 1})
+non-equal []
