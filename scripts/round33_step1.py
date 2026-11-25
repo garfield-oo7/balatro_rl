@@ -826,16 +826,16 @@ def identity_verdict(out: Path, check: str, keys: list[Key] | None, root: Path =
             "failures": failures[:20], "pass": not failures}
 
 
-def i3_verdict(a_out: Path, b1_out: Path) -> dict:
+def i3_verdict(a_out: Path, b1_out: Path, diagnostic: bool = False) -> dict:
     """I3 (prereg section 4) on the frozen roster (`roster("I3")`): (a)'s first shadow pass at an R guard exit against
     b1's first executed trade, per copy-deal. A b1 game whose first firing fails its binding (`first_scripted_row`)
-    is a failure. Both results files must exist; the verdict is written next to b1's OUT."""
+    is a failure. Both results files must exist (not for a diagnostic); the verdict is written next to b1's OUT."""
     keys = roster("I3")
     want, failures = set(keys), []
     a_side: dict[Key, Trade | None] = {}
     b_side: dict[Key, Trade | None] = {}
     for name, out, side, first in (("(a)", a_out, a_side, a_first_pass), ("b1", b1_out, b_side, b1_first_trade)):
-        if results_sha256(out) is None:
+        if not diagnostic and results_sha256(out) is None:
             failures.append(f"{name} {out}: needs exactly one of {RESULTS}")
         try:
             for ag, d, g in iter_run(out):
@@ -1004,7 +1004,7 @@ def cmd_compare(a) -> int:
 
 
 def cmd_i3(a) -> int:
-    v = i3_verdict(Path(a.a_out), Path(a.b1_out))
+    v = i3_verdict(Path(a.a_out), Path(a.b1_out), a.diagnostic)
     if a.diagnostic:
         print(DIAGNOSTIC)
     print("I3:", "pass" if v["pass"] else "FAIL", v["failures"], f"(trades: (a) {v['trades'][0]}, b1 {v['trades'][1]})")

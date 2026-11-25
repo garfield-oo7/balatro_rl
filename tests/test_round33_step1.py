@@ -971,6 +971,59 @@ def test_identity_verdict_needs_its_exact_roster(tmp_path):
 
 
 @needs_archive
+def test_identity_verdict_file_admits_its_output(tmp_path, monkeypatch):
+    """The verdict `compare` writes is the one `verdict_problems` reads: same names, same results and roster sha256."""
+    root = write_archive(tmp_path / "arch", {0: [939000, 939001]})
+    keys = [(AGENT, 939000), (AGENT, 939001)]
+    monkeypatch.setattr(r33, "roster", lambda check: keys)
+    out = mini_out(tmp_path / "a", keys)
+    r33._write_verdict(r33.identity_verdict(out, "I1", r33.roster("I1"), root))
+    assert r33.verdict_problems(out, "I1") == []
+    (out / "results.json").write_text('{"changed": 1}')
+    assert r33.verdict_problems(out, "I1")
+
+
+def i3_game(agent: str, deal: int, **streams) -> dict:
+    return {"identity": {"model_sha256": r33.PINS[agent]}, "row": {"seed": deal}, "r33_log": [], "rao_log": [],
+            "events": [], "blinds": [], **streams}
+
+
+def test_i3_verdict_round_trip(tmp_path):
+    """`i3` on (a) and b1 outputs: written next to b1, read back by `evidence`; a mis-bound b1 firing is a failure line,
+    not a traceback; a missing copy-deal fails."""
+    keys = r33.roster("I3")
+    a_out, b1_out = certified(tmp_path / "a", "a"), certified(tmp_path / "b1", "b1")
+    for out in (a_out, b1_out):
+        (out / "ckpt").mkdir()
+        (out / "ckpt/g.jsonl").write_text("".join(json.dumps(i3_game(a, d)) + "\n" for a, d in keys))
+    p = run_cli("i3", str(a_out), str(b1_out))
+    v = json.loads(r33.verdict_path(b1_out, "I3").read_text())
+    assert p.returncode == 0 and (v["pass"], v["n"], v["equal"]) == (True, 900, 900), p.stdout + p.stderr
+    passing_verdict(a_out, "I1")
+    passing_verdict(b1_out, "I2")
+    assert r33.evidence(a_out, b1_out) == ([], [])
+    # b1's first trade logged at visit 3 while its sale sits in visit 1's shop: a failure, both runs unresolved
+    (a, d) = keys[0]
+    bad = i3_game(a, d, rao_log=[rao_row("swap", 0, visit=3, bd=3, sell_sid=1, buy_sid=2)],
+                  events=[ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO"), ev("NextRound")],
+                  blinds=[{"blind_no": 1, "outcome": "beaten"}])
+    lines = [json.dumps(bad)] + [json.dumps(i3_game(x, y)) for x, y in keys[1:]]
+    (b1_out / "ckpt/g.jsonl").write_text("\n".join(lines) + "\n")
+    p = run_cli("i3", str(a_out), str(b1_out))
+    v = json.loads(r33.verdict_path(b1_out, "I3").read_text())
+    assert p.returncode == 1 and not v["pass"] and "Traceback" not in p.stderr
+    assert any("visit 3" in f for f in v["failures"]), v["failures"]
+    assert all(r33.evidence(a_out, b1_out))
+    (b1_out / "ckpt/g.jsonl").write_text("\n".join(lines[1:]) + "\n")
+    assert not r33.i3_verdict(a_out, b1_out)["pass"]
+    (b1_out / "ckpt/g.jsonl").write_text("".join(json.dumps(i3_game(a, d)) + "\n" for a, d in keys))
+    (b1_out / "results.json").unlink()                        # a diagnostic needs no results file
+    assert not r33.i3_verdict(a_out, b1_out)["pass"]
+    p = run_cli("i3", str(a_out), str(b1_out), "--diagnostic")
+    assert "pass" in p.stdout.split("I3:")[1].split()[0] and p.stdout.count(r33.DIAGNOSTIC) == 2, p.stdout
+
+
+@needs_archive
 def test_cli_identity_subset_is_not_a_verdict(tmp_path):
     """Sol r1 probe IDENTITY_SUBSET: one unchanged C2-O game for slot-1 s1, deal 939207, is not an I1 pass; 899 roster
     copy-deals are missing."""
