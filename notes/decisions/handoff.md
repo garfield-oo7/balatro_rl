@@ -750,8 +750,9 @@
 - **Deals:** spent 922000-926999 (Stage B initial block), 972000-972009 (smoke), 972018 (smoke K arms), 972010-972029
   (tests; M1 fixture AO26/AO2 on Linux). Unspent: 927000-929999 (extension not taken), 934000-939999, 971000-971999,
   973000-973999.
-- **Next:** publish entry 65 and the results page (written on jackdaw-rust-upgrade, commits 31559ac9f, 478eb8e9c;
-  needs a main merge for the tailnet site, then the claude.ai pages) -> Stage C's own plan step, carrying both
+- **Published:** entry 65 and the results page are on `main` (merged by later threads) and served on the tailnet site;
+  the claude.ai copies are an archive since 24 Oct (README), so no republish (owner chose the merge, 25 Nov).
+- **Next:** Stage C's own plan step, carrying both
   gate seats' Stage C points (buy-only labels never teach keeping or declining; Kf +0.13 is the nearer guide for a
   buy-only teacher; Brainstorm rows in the bank; C2 effect size and power fixed before any C1 readout; AO2 inside
   training speed; code pin against Round 27) -> Stage B storage close-out when Stage C says what it needs.
