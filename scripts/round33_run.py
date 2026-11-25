@@ -50,7 +50,6 @@ import os
 import platform
 import subprocess
 import sys
-import threading
 import time
 from fractions import Fraction
 from pathlib import Path
@@ -598,55 +597,13 @@ class Stopped(RuntimeError):
 
 
 _STOP = None                                              # the pool's stop flag, in each worker (pool_init)
-
-
-def watch_parent(poll: float) -> None:
-    """A daemon thread that ends this process (exit 70) within `poll` seconds of its parent going, so a pool worker
-    never plays on after its driver is killed outright (the crash-tail bound, round33_watchdog)."""
-    parent = os.getppid()
-
-    def watch() -> None:
-        while os.getppid() == parent:
-            time.sleep(poll)
-        os._exit(70)
-    threading.Thread(target=watch, name="round33-parent-watch", daemon=True).start()
-
-
-def driver_ticks(out: Path) -> threading.Event:
-    """Append `wall<TAB>monotonic` to OUT/driver_tick.tsv now (after closing a torn line a killed driver left) and every
-    wd.DRIVER_TICK seconds from a daemon thread, each line flushed and synced, until the returned event is set. A tick
-    that fails ends the process (exit 71)."""
-    path, stop = Path(out) / wd.DRIVER_TICKS, threading.Event()
-    torn = path.exists() and path.stat().st_size > 0 and wd.last_byte(path) != b"\n"
-    f = open(path, "a")
-    if torn:
-        f.write("\n")
-
-    def tick() -> None:
-        f.write(f"{time.time():.3f}\t{time.monotonic():.3f}\n")
-        f.flush()
-        os.fsync(f.fileno())
-
-    def loop() -> None:
-        try:
-            with f:
-                while not stop.wait(wd.DRIVER_TICK):
-                    tick()
-        except BaseException as e:                        # no tick, no bound: the driver ends, its workers follow
-            print(f"round33: the driver tick failed ({type(e).__name__}: {e}); the run stops here", file=sys.stderr,
-                  flush=True)
-            os._exit(71)
-    tick()
-    threading.Thread(target=loop, name="round33-driver-tick", daemon=True).start()
-    return stop
+WATCHDOG_POLL = 1.0                                       # seconds between the driver's looks at its watchdog
 
 
 def pool_init(stop) -> None:
-    """Each worker: plain Python only (refuse_optimized), gone within wd.ORPHAN_POLL of its driver (watch_parent), one
-    torch thread, and the run's shared stop flag."""
+    """Each worker: plain Python only (refuse_optimized), one torch thread, and the run's shared stop flag."""
     global _STOP
     refuse_optimized("a pool worker")
-    watch_parent(wd.ORPHAN_POLL)
     from machine import cap_torch_threads
     cap_torch_threads(1)
     _STOP = stop
@@ -689,7 +646,7 @@ def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
     chunk that raises (identity, isolation, mask, HalfSwap, validity, execution: any exception) stops the arm (prereg
     7): no further chunk starts, the workers are killed, OUT/invalid.json records the error, and SystemExit. Under the
     watchdog, a driver whose parent (the watchdog: run the driver as its direct child) has gone stops the pool and exits
-    within wd.ORPHAN_POLL seconds, resumable (no invalid.json), so no game plays unwatched."""
+    within WATCHDOG_POLL seconds, resumable (no invalid.json), so no game plays unwatched."""
     import multiprocessing as mp
     from concurrent.futures import FIRST_EXCEPTION, ProcessPoolExecutor, wait
 
@@ -702,7 +659,7 @@ def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
     try:
         futures = [pool.submit(play_chunk, a) for a in args]
         while True:
-            done, pending = wait(futures, timeout=wd.ORPHAN_POLL, return_when=FIRST_EXCEPTION)
+            done, pending = wait(futures, timeout=WATCHDOG_POLL, return_when=FIRST_EXCEPTION)
             if not pending or any(not f.cancelled() and f.exception() for f in done):
                 break
             if watched and os.getppid() != parent:        # the watchdog died: no game plays unwatched
@@ -761,15 +718,6 @@ def verify(out: Path, doc: dict, data: dict) -> list[str]:
     return bad
 
 
-def results_text(data: dict) -> str:
-    """json.dumps(data), byte for byte, with `data["results"]` (its last key) encoded one copy at a time: one encoder
-    call over a whole b1 run (1.75 GB) holds the GIL for about 6 s on Linux, which would stall the driver tick."""
-    if list(data)[-1] != "results":
-        raise ValueError("results must be the last key")
-    head = json.dumps({**data, "results": []})            # ... "results": []}
-    return head[:-2] + ", ".join(json.dumps(r) for r in data["results"]) + head[-2:]
-
-
 def write_atomic(out: Path, name: str, text: str) -> None:
     """OUT/name through a flushed temporary file; refused once the watchdog has capped OUT."""
     out = Path(out)
@@ -785,20 +733,6 @@ def write_atomic(out: Path, name: str, text: str) -> None:
 
 
 def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
-    """`play_out`, and under the watchdog (its env set) OUT/driver_tick.tsv ticked from before admission through the
-    final write (driver_ticks), so a crashed watchdog's tail is bounded (round33_watchdog.crash_tail). The ticks go to
-    the watchdog's OUT; when that is not a folder, check_watchdog refuses before any game."""
-    watched = os.environ.get(wd.ENV)
-    wd_out = Path(json.loads(watched)["out"]) if watched is not None else None
-    stop = driver_ticks(wd_out) if wd_out is not None and wd_out.is_dir() else None
-    try:
-        return play_out(out, sha256, i0)
-    finally:
-        if stop is not None:
-            stop.set()
-
-
-def play_out(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     """Admit, play (resuming), verify, then write OUT/results.json and OUT/done.json (atomically, in that order;
     done.json holds the results' sha256, every checkpoint's sha256 and the set's, the validity problems, [] here, and
     ao_check "pass"). A capped OUT, or an unresolved one (OUT/invalid.json: a failed chunk or check), is refused, even
@@ -830,7 +764,7 @@ def play_out(out: Path, sha256: str | None = None, i0: dict | None = None) -> di
     if bad := verify(out, doc, data):
         write_atomic(out, "invalid.json", json.dumps({"problems": bad}, indent=1) + "\n")
         raise SystemExit("round33: the finished run fails its checks:\n  " + "\n  ".join(bad))
-    text = results_text(data)
+    text = json.dumps(data)
     write_atomic(out, "results.json", text)
     games = sum(len(r["rows"]) for r in results)
     ck = ckpt_sha256(out)                                 # the records verify() read, bound for certify

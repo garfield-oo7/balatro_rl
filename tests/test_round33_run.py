@@ -930,7 +930,7 @@ def test_watchdog_resumes_the_sum_across_segments_and_caps_the_total(tmp_path):
     rows = ledger(out)
     assert {r["segment"] for r in rows} == {"1", "2"}
     assert float(rows[-1]["active"]) == pytest.approx(first + 0.6, abs=0.35)
-    assert [r["counted"] for r in rows if r["event"] == "start"] == ["0.000", "0.000"]
+    assert all(float(r["counted"]) < 0.1 for r in rows if r["event"] == "start")       # spawn to start: counted
     assert len(list(tmp_path.glob("out.exit.*"))) == 1 and exit_code(out) == "0"      # the stale exit file kept aside
     total = float(rows[-1]["active"])
     t0 = time.time()
@@ -1188,22 +1188,23 @@ def test_pause_and_resume_commands_exclude_only_the_pause(tmp_path):
 
 def write_ledger(out: Path, rows: list[dict]) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    full = [{**{c: "0" for c in W.COLUMNS}, "source": "", **r} for r in rows]
+    full = [{**{c: "0" for c in W.COLUMNS}, "note": "", **r} for r in rows]
     (out / W.LEDGER).write_text("\t".join(W.COLUMNS) + "\n" + "".join("\t".join(str(r[c]) for c in W.COLUMNS) + "\n"
                                                                      for r in full))
 
 
-def crashed(out: Path, ago: float, tick: str = "2.0") -> float:
-    """A ledger whose segment 1 watchdog died `ago` seconds after its last tick (no exit row), its child group gone.
-    Returns that tick's wall time as logged."""
+def crashed(out: Path, ago: float, tick: str = "2.0", boot: str | None = None) -> float:
+    """A ledger whose segment 1 watchdog died `ago` seconds (by the recovery clock) after its last tick (no exit row),
+    its child group gone, on this boot unless `boot` is given. Returns that tick's recovery clock as logged."""
     dead = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
     dead.wait()
-    t = time.time() - ago
-    write_ledger(out, [{"segment": 1, "event": "start", "epoch": f"{t - 2:.3f}", "active": "0.000", "child": dead.pid,
-                        "tick": tick},
-                       {"segment": 1, "event": "tick", "epoch": f"{t:.3f}", "counted": "2.000", "active": "2.000",
-                        "child": dead.pid, "tick": tick}])
-    return float(f"{t:.3f}")
+    c, t = W.recovery_clock() - ago, time.time() - ago
+    boot = W.boot_id() if boot is None else boot
+    write_ledger(out, [{"segment": 1, "event": "start", "epoch": f"{t - 2:.3f}", "clock": f"{c - 2:.3f}",
+                        "boot": boot, "active": "0.000", "child": dead.pid, "tick": tick},
+                       {"segment": 1, "event": "tick", "epoch": f"{t:.3f}", "clock": f"{c:.3f}", "boot": boot,
+                        "counted": "2.000", "active": "2.000", "child": dead.pid, "tick": tick}])
+    return float(f"{c:.3f}")
 
 
 def crash_tail(out: Path) -> dict:
@@ -1212,37 +1213,32 @@ def crash_tail(out: Path) -> dict:
     return tail[0]
 
 
-def test_crash_tail_ledger_accepted_probe(tmp_path):
-    """Sol r2 finding 10 (CRASH_TAIL_LEDGER_ACCEPTED), Interface v2 G: the previous watchdog died 30 s after its last
-    tick and nothing bounds the driver's work since (no driver_tick.tsv). The tail is the resume wall time minus the
-    last tick's (>= 30 s), recorded with its source, so a 20 s cap is reached at once."""
+def test_a_crashed_tail_is_the_recovery_clock_rounded_up(tmp_path):
+    """Sol r3 finding 2, A1 "Crash recovery": the previous watchdog died 30.5 s (recovery clock) after its last row and
+    its group is gone; the tail is the recovery clock's advance since that row's own sample, rounded up to a whole
+    second (31 s here), so a 20 s cap is reached at once and nothing starts. The OUT never certifies (capped)."""
     out = tmp_path / "out"
-    crashed(out, 30)
+    c = crashed(out, 30.5)
     marker = tmp_path / "started"
     assert watchdog(out, f"open({str(marker)!r}, 'w')", time_cap="20").returncode == W.CAPPED_EXIT
     tail = crash_tail(out)
-    assert float(tail["counted"]) >= 30 and tail["source"] == "resume_wall" and not marker.exists()
+    assert float(tail["counted"]) == W.tail_seconds(f"{c:.3f}", tail["clock"]) >= 31 and not marker.exists()
 
 
-def test_the_driver_ticks_bound_a_crashed_tail(tmp_path):
-    """Interface v2 G: the driver's last tick, 30 s after the watchdog's, bounds the tail: 30 s plus one tick, the
-    longer of the watchdog's and the driver's (its 10 s period and the workers' orphan polls)."""
+@pytest.mark.parametrize("boot,ago,why", [("another-boot", 5, "boot id changed"), ("", 5, "boot id changed"),
+                                          (None, -100, "went backwards")])
+def test_a_tail_with_no_bound_never_runs_or_certifies(tmp_path, boot, ago, why):
+    """A crashed segment from another boot (or with no boot id), or one whose recovery clock reads higher than the
+    clock now, has no bound: an `unbounded` row with the reason, exit 4, no start, then or ever; audit refuses it."""
     out = tmp_path / "out"
-    t = crashed(out, 100)
-    (out / W.DRIVER_TICKS).write_text(f"{t - 5:.3f}\t1000.000\n{t + 30:.3f}\t1035.000\n")
-    assert watchdog(out, "pass").returncode == 0
-    tail = crash_tail(out)
-    assert tail["source"] == "driver_tick"
-    assert float(tail["counted"]) == pytest.approx(30 + max(2.0, W.DRIVER_TICK + 2 * W.ORPHAN_POLL), abs=0.01)
-
-
-@pytest.mark.parametrize("ticks", ["", "17000.0\t5\n17010.0\t", "nan\t1\n", "x\n"])
-def test_an_unreadable_driver_tick_falls_back_to_the_resume_wall(tmp_path, ticks):
-    out = tmp_path / "out"
-    crashed(out, 30)
-    (out / W.DRIVER_TICKS).write_text(ticks)
-    assert watchdog(out, "pass", time_cap="20").returncode == W.CAPPED_EXIT
-    assert crash_tail(out)["source"] == "resume_wall"
+    crashed(out, ago, boot=boot)
+    marker = tmp_path / "started"
+    for _ in range(2):
+        assert watchdog(out, f"open({str(marker)!r}, 'w')").returncode == W.REFUSED_EXIT and not marker.exists()
+    rows = ledger(out)
+    assert [r["event"] for r in rows].count("unbounded") == 1 and why in rows[-1]["note"]
+    with pytest.raises(SystemExit, match="bound"):
+        W.audit(out)
 
 
 LATE_CRASH = r"""
@@ -1351,18 +1347,29 @@ def certify_ledger(tmp_path: Path, rows: list[dict]) -> Path:
     return out
 
 
-SEG1_CRASHED = [{"segment": 1, "event": "spawn"}, {"segment": 1, "event": "start"},
-                {"segment": 1, "event": "tick", "counted": "5.000", "active": "5.000"}]
-SEG2 = [{"segment": 2, "event": "start", "active": "20.000"},
-        {"segment": 2, "event": "exit", "counted": "5.000", "active": "25.000"}]
+SEG1_CRASHED = [{"segment": 1, "event": "spawn", "boot": "b", "clock": "100.000"},
+                {"segment": 1, "event": "start", "boot": "b", "clock": "100.000"},
+                {"segment": 1, "event": "tick", "counted": "5.000", "active": "5.000", "boot": "b", "clock": "105.000"}]
+SEG2 = [{"segment": 2, "event": "start", "active": "20.000", "boot": "b", "clock": "121.000"},
+        {"segment": 2, "event": "exit", "counted": "5.000", "active": "25.000", "boot": "b", "clock": "126.000"}]
+
+
+def tail(counted="15.000", boot="b", clock="119.500", active="20.000") -> list[dict]:
+    return [{"segment": 2, "event": "crash_tail", "counted": counted, "active": active, "boot": boot, "clock": clock},
+            {"segment": 2, "event": "spawn", "active": active, "boot": "b", "clock": "120.000"}]
 
 
 @pytest.mark.parametrize("rows,ok", [
-    (SEG1_CRASHED + [{"segment": 2, "event": "crash_tail", "counted": "15.000", "active": "20.000",
-                      "source": "driver_tick"}, {"segment": 2, "event": "spawn", "active": "20.000"}] + SEG2, True),
+    (SEG1_CRASHED + tail() + SEG2, True),
     (SEG1_CRASHED + [{"segment": 2, "event": "spawn", "active": "5.000"}] + SEG2, False),        # an unbounded tail
-    (SEG1_CRASHED + [{"segment": 2, "event": "crash_tail", "counted": "15.000", "active": "20.000", "source": ""},
-                     {"segment": 2, "event": "spawn", "active": "20.000"}] + SEG2, False),       # a tail of no source
+    (SEG1_CRASHED + tail(counted="14.000") + SEG2, False),                # less than the clock's 14.5 s, rounded up
+    (SEG1_CRASHED + tail(boot="c") + SEG2, False),                        # a tail across a reboot
+    (SEG1_CRASHED + tail(boot="") + SEG2, False),                         # no boot id
+    (SEG1_CRASHED + tail(clock="104.000") + SEG2, False),                 # the recovery clock went backwards
+    (SEG1_CRASHED + [{"segment": 2, "event": "unbounded", "boot": "b", "clock": "119.000", "note": "x"}] + SEG2,
+     False),
+    ([{"segment": 1, "event": "spawn"}, {"segment": 1, "event": "start", "clock": "5.000"},
+      {"segment": 1, "event": "exit", "counted": "6.000", "active": "6.000", "clock": "4.000"}], False),  # backwards
     ([{"segment": 1, "event": "spawn"}, {"segment": 1, "event": "start"},
       {"segment": 1, "event": "exit", "counted": "61.000", "active": "61.000"}], False),          # over the 60 s cap
     ([{"segment": 1, "event": "spawn"}, {"segment": 1, "event": "start"},
@@ -1370,58 +1377,16 @@ SEG2 = [{"segment": 2, "event": "start", "active": "20.000"},
       {"segment": 3, "event": "spawn", "active": "6.000"}, {"segment": 3, "event": "start", "active": "6.000"},
       {"segment": 3, "event": "exit", "active": "6.000"}], False)])                               # a lost segment
 def test_certify_needs_bounded_accounting(tmp_path, rows, ok):
-    """Interface v2 G: certify audits the ledger; a crashed segment not followed by a bounded tail (a crash_tail row
-    with its source), a missing segment or a total over the manifest's time cap is uncertain or capped, never
-    certified."""
+    """Interface v2 G, A1 "Crash recovery": certify audits the ledger bytes; a crashed segment not followed by a
+    bounded tail (a crash_tail row on the same boot whose charge covers the recovery clock's advance, rounded up), an
+    unbounded row, a clock that went backwards, a missing segment or a total over the manifest's time cap is uncertain
+    or capped, never certified."""
     out = certify_ledger(tmp_path, rows)
     if ok:
         assert R.certify(out)["kind"] == "b1"
     else:
         with pytest.raises(SystemExit):
             R.certify(out)
-
-
-def test_driver_ticks(tmp_path, monkeypatch):
-    """Under the watchdog the driver appends `wall<TAB>monotonic` to OUT/driver_tick.tsv at once and every
-    DRIVER_TICK seconds until stopped, first closing a torn line a killed driver left."""
-    monkeypatch.setattr(W, "DRIVER_TICK", 0.05, raising=False)
-    (tmp_path / "driver_tick.tsv").write_text("123.000\t4")
-    stop = R.driver_ticks(tmp_path)
-    lines = (tmp_path / "driver_tick.tsv").read_text().splitlines()
-    assert lines[0] == "123.000\t4" and len(lines) >= 2                   # the first tick before any game
-    time.sleep(0.4)
-    stop.set()
-    time.sleep(0.2)
-    lines = (tmp_path / "driver_tick.tsv").read_text().splitlines()
-    assert len(lines) >= 5 and all(len(x.split("\t")) == 2 for x in lines[1:])
-    assert W.last_driver_tick(tmp_path) == pytest.approx(time.time(), abs=1.0)
-    n = len(lines)
-    time.sleep(0.2)
-    assert len((tmp_path / "driver_tick.tsv").read_text().splitlines()) == n   # stopped
-
-
-def test_a_failed_driver_tick_ends_the_driver(tmp_path):
-    """A tick that cannot be written (disk full, a lost file) ends the driver at once (exit 71) rather than letting it
-    play on with nothing to bound a later crash tail; its workers then follow (watch_parent)."""
-    code = (f"import os, sys, time\nsys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
-            "import round33_run as R, round33_watchdog as W\nW.DRIVER_TICK = 0.05\n"
-            f"R.driver_ticks(__import__('pathlib').Path({str(tmp_path)!r}))\n"
-            "def broken(fd):\n    raise OSError(28, 'No space left on device')\n"
-            "os.fsync = broken\ntime.sleep(10)\nsys.exit(0)\n")
-    t0 = time.time()
-    got = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30)
-    assert got.returncode == 71 and time.time() - t0 < 5, got.stderr[-400:]
-
-
-def test_results_text_is_the_json_dumps_bytes():
-    """results.json is json.dumps(data) byte for byte, built one copy's result at a time so no single encoder call
-    holds the GIL for the whole run (b1's 1.75 GB took 5.8 s in one call; the driver tick must not stall that long)."""
-    data = {"thresholds": {"a": 1.5}, "seed_offset": None, "n": 3, "deal_list_sha256": "x",
-            "round33": {"tool": R.TOOL, "kind": "fixture"},
-            "results": [{"agent": P1, "rows": [{"seed": 989000, "v": 0.1}], "events": []},
-                        {"agent": "shop26c2p1_s2+ov2", "rows": [{"seed": 989001, "s": "é\"\n"}], "x": [1, 2.0e-7]}]}
-    assert R.results_text(data) == json.dumps(data)
-    assert R.results_text({**data, "results": []}) == json.dumps({**data, "results": []})
 
 
 def test_a_command_that_cannot_start_leaves_a_resumable_ledger(tmp_path):
@@ -1447,35 +1412,6 @@ def test_certify_refuses_a_kindless_out(tmp_path):
     (out / "done.json").write_text(json.dumps({**done, "manifest_sha256": R.manifest_sha(out)}))
     with pytest.raises(SystemExit, match="kind"):
         R.certify(out)
-
-
-def gone(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return True
-    stat = Path(f"/proc/{pid}/stat")
-    return stat.exists() and stat.read_text().split(") ")[1].startswith("Z")
-
-
-@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork")
-def test_a_pool_worker_dies_with_its_driver(tmp_path):
-    """A worker whose driver is killed outright (no stop_pool) exits within an orphan poll, so its games end with the
-    driver's last tick (Interface v2 G's bound)."""
-    pidf = tmp_path / "worker.pid"
-    code = (f"import os, sys, time\nsys.path.insert(0, {str(ROOT / 'scripts')!r})\nimport round33_run as R\n"
-            "if os.fork() == 0:\n    R.watch_parent(0.05)\n"
-            f"    open({str(pidf)!r}, 'w').write(str(os.getpid()))\n    time.sleep(30)\n    os._exit(0)\n"
-            "time.sleep(0.5)\nos._exit(0)\n")
-    subprocess.run([sys.executable, "-c", code], timeout=30)
-    pid = int(pidf.read_text())
-    for _ in range(40):
-        if gone(pid):
-            break
-        time.sleep(0.05)
-    else:
-        os.kill(pid, signal.SIGKILL)
-        pytest.fail("the orphaned worker kept running")
 
 
 def test_a_crashed_segment_whose_child_still_runs_is_refused(tmp_path):
@@ -1504,7 +1440,7 @@ def test_a_torn_last_line_is_closed_and_the_ledger_stays_readable(tmp_path):
     led = W.read_ledger(out)
     assert led.last["event"] == "exit" and led.last["segment"] == "2" and not led.torn
     tail = [r for r in ledger(out) if r.get("event") == "crash_tail"]
-    assert len(tail) == 1 and float(tail[0]["counted"]) >= 5 and tail[0]["source"] == "resume_wall"
+    assert len(tail) == 1 and float(tail[0]["counted"]) >= 5
     assert watchdog(out, "pass").returncode == 0                          # a third segment reads it too
 
 
