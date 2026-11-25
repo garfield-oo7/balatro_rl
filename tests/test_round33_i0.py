@@ -49,8 +49,10 @@ def r_swap(step=5, eb=1):
             "sale_hash": f"h{step}", "sell_sid": 11, "buy_sid": 22}
 
 
-def rec(tr, reset="r0", trades=()):
-    return {"agent": P1, "deal": 974001, "reset_hash": reset, "trace": tr, "trades": list(trades)}
+def rec(tr, reset="r0", trades=(), marks=()):
+    """A trace-pass record; `marks` are the trace indices R's or RR's scripted blocks appended in the live play."""
+    return {"agent": P1, "deal": 974001, "reset_hash": reset, "trace": tr, "trades": list(trades),
+            "rule_idx": list(marks)}
 
 
 # ------------------------------------------------------------------------------------------------ the game list
@@ -146,6 +148,42 @@ def test_iii_rr_reroll_and_whole_trace_without_a_rule_step():
     t[-1][2] = "late"
     assert not I.check_iii("RR78AO1C", [K], {K: rec(t)}, {K: rec(trace())}, {K: plain})["pass"]
     assert I.coverage("RR78AO1C", [K], {K: g})["count"] == 1
+
+
+def rr_reroll_game(step, action, hash_after):
+    ev = [NR, {"rule": "RR", "action": "Reroll"}]
+    rr = [{"kind": "eval", "outcome": "no_pass", "step": step, "events_before": 1},
+          {"kind": "reroll", "outcome": "", "step": step, "events_before": 1, "visit": 2, "blinds_done": 2,
+           "action": action, "hash_after": hash_after}]
+    return game(rr=rr, events=ev)
+
+
+def test_iii_false_cut_probe_fails():
+    """Sol r2 FALSE_I0_CUT: RR first rerolled at trace entry 84 (the live marks); the logged row is pointed at entry 0
+    and the rule arm's trace changed at entry 83. The cut is the first live mark, so both the log and the prefix
+    fail."""
+    live, ao = trace(90), trace(90)
+    live[83][2] = "changed before the rule step"
+    forged = rr_reroll_game(0, 0, "h0")
+    r = I.check_iii("RR78AO1C", [K], {K: rec(live, marks=[84, 85])}, {K: rec(ao)}, {K: forged})
+    assert not r["pass"]
+    honest = rr_reroll_game(84, 84 % 7, "h84")
+    r = I.check_iii("RR78AO1C", [K], {K: rec(live, marks=[84, 85])}, {K: rec(ao)}, {K: honest})
+    assert not r["pass"] and "first difference at entry 83" in r["failures"][0]
+    r = I.check_iii("RR78AO1C", [K], {K: rec(trace(90), marks=[84, 85])}, {K: rec(ao)}, {K: honest})
+    assert r["pass"] and r["games_with_rule_step"] == 1
+
+
+def test_iii_log_and_live_marks_must_agree():
+    honest = rr_reroll_game(84, 84 % 7, "h84")
+    r = I.check_iii("RR78AO1C", [K], {K: rec(trace(90), marks=[])}, {K: rec(trace(90))}, {K: honest})
+    assert not r["pass"]                                                  # a logged rule step the live play never made
+    plain = game(rr=[], events=[{"rule": ""}])
+    r = I.check_iii("RR78AO1C", [K], {K: rec(trace(90), marks=[84])}, {K: rec(trace(90))}, {K: plain})
+    assert not r["pass"]                                                  # a live rule step the log never recorded
+    late = rr_reroll_game(85, 85 % 7, "h85")                              # the log names the second marked entry
+    r = I.check_iii("RR78AO1C", [K], {K: rec(trace(90), marks=[84, 85])}, {K: rec(trace(90))}, {K: late})
+    assert not r["pass"]
 
 
 # ------------------------------------------------------------------------------------------------ (iv)
