@@ -46,7 +46,7 @@ taught did not persist once the teacher stopped. The data do not isolate the swi
   Ante 8 $153 / $155. Base interest is at most $5 a round, reached at $25; the largest one-round interest was exactly
   $5 in 87-88% of games and above $5 in 109 (P) and 112 (O) games. Visits that entered with $50 or more and bought no
   joker or planet and opened no pack are 35-38% of all Ante 4 visits, 53-55% at Ante 5 and 74-75% at Ante 8 (shop
-  Tarot buys, not in that count, are about 0.01 per visit). No RedeemVoucher action in the 60,000 games.
+  Tarot buys, not in that count, are about 0.01 per visit). No RedeemVoucher action in the 60,000 games, though the action is not masked out for the network (Round 30's plan used its index in the live mask, `round30_plan.md:88`; shop19 tracked the model's own redemptions, `rust_scripted_shop.py:2188`).
 - **The board is usually full**: 77% (P) and 75% (O) of games end holding 5 jokers. Joker sales per visit fall from
   0.33-0.34 at Ante 4 to 0.11-0.12 at Ante 8, joker buys from 0.38-0.39 to 0.14-0.15.
 - **Copiers stay rare**: of about 1,600 first eligible Blueprint offers per copy-deal and arm, the agent bought 32 (P)

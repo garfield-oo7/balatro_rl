@@ -30,6 +30,8 @@
 - **Storage:** `stageC/retention.md`. Copies (Mac `archive/shop26c/` by `cp -c`, Linux second copies, Linux
   `archive/shop26/stageB/`) run after Round 32 releases the Mac. Compression (F1 Linux C2-O copy, F2 Mac archive outs)
   and the removal list wait for Agam's approval. The Stage C close-out thread does them and stays open until done.
+- **Storage exception:** Stage B's raw outs (`jobs/shop26/run/out`, 3.5 GB) are archived uncompressed, an exception to
+  protocol step 7, because Stage C's probe rebuilds read them as raw files (`stageC/retention.md`).
 - **Not Stage C's:** the AO2-vs-AO baseline test (prereg section 10; AO2 and AO1 stay out of the baseline).
 
 ## Current: Round 32 (shop-records facts pass): lever chosen by the council; next is pick-up and the pre-registration (protocol steps 1-2)
