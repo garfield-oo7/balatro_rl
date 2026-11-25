@@ -27,6 +27,18 @@ MODEL = ROOT / "runs" / "jackdaw_0.2.3+scoreapi.597d581" / "shop26c2p1_s1" / "fi
 needs_model = pytest.mark.skipif(not MODEL.exists(), reason="needs shop26c2p1_s1's final.zip in runs/")
 
 
+@pytest.fixture(autouse=True)
+def fixture_deals_only(monkeypatch):
+    """No test plays a deal outside 989000-989099 (939000-939999 is spent evidence) or on more than 2 processes."""
+    real = R.play
+
+    def guarded(out, doc):
+        bad = [d for v in doc["deals"]["lists"].values() for d in v if d not in R.FIXTURE]
+        assert not bad and doc["workers"] <= 2, f"a test tried to play {bad[:5]} on {doc['workers']} workers"
+        return real(out, doc)
+    monkeypatch.setattr(R, "play", guarded)
+
+
 @pytest.fixture
 def pins(monkeypatch):
     """Every pinned model reads as its pin (only slot 1 copy 1 is on this disk) and the Round 33 arms exist (the
@@ -222,8 +234,82 @@ def test_pin_and_admit_refusals(b1, tmp_path):
     assert not (tmp_path / "x").exists()
 
 
+# ------------------------------------------------------------------------------------------------ the run
+def test_evidence_runs_start_only_under_their_watchdog(b1, tmp_path, monkeypatch):
+    R.write_manifest(tmp_path, b1)
+    monkeypatch.delenv(W.ENV, raising=False)
+    with pytest.raises(SystemExit, match="only under round33_watchdog"):
+        R.run(tmp_path)
+    caps = {"out": str(tmp_path.resolve()), "time_seconds": 9000, "disk_bytes": 10**9}
+    for wrong in ({"time_seconds": 9001}, {"disk_bytes": 10**9 + 1}, {"out": str(tmp_path / "other")}):
+        monkeypatch.setenv(W.ENV, json.dumps({**caps, **wrong}))
+        with pytest.raises(SystemExit, match="the watchdog enforces"):
+            R.run(tmp_path)
+
+
+def test_a_capped_or_done_out_is_never_played(b1, tmp_path):
+    R.write_manifest(tmp_path, b1)
+    (tmp_path / W.CAPPED).write_text("{}")
+    with pytest.raises(SystemExit, match="capped run never starts again"):
+        R.run(tmp_path)
+    with pytest.raises(SystemExit, match="is not written"):
+        R.write_atomic(tmp_path, "results.json", "{}")
+    assert not (tmp_path / "results.json").exists() and not (tmp_path / "results.json.tmp").exists()
+    (tmp_path / "done.json").write_text('{"games": 15000}')
+    assert R.run(tmp_path) == {"games": 15000}
+
+
+def test_chunks_are_contiguous_and_cover_each_list_in_order(pins):
+    doc = R.build_manifest("b2", "RR78AO1C", 11, 5400, 10**9)
+    got = R.chunks(doc)
+    assert len(got) == 15 * 20 and all(len(job[3]) == 25 for job, _ in got)
+    p1 = [d for job, _ in got if job[0] == P1 for d in job[3]]
+    assert p1 == list(range(939000, 939500)) and got[0][1] == "_part0of20"
+
+
+@needs_model
+def test_fixture_run_resumes_and_finalizes(tmp_path, monkeypatch):
+    """Two fixture games on 2 workers, one per chunk: results.json in the list form finalize_panel and ao_check accept;
+    a restart replays no game; a failed check writes invalid.json and no results."""
+    import shutil
+
+    import ao_check
+    import finalize_panel
+    monkeypatch.delenv(W.ENV, raising=False)
+    out = tmp_path / "out"
+    R.write_manifest(out, R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989001, 989000]}, chunk_games=1))
+    done = R.run(out)
+    assert (done["games"], done["played"], done["cached"], done["workers"]) == (2, 2, 0, 2)
+    assert done["worker_s_per_game"] > 0 and done["bytes"] == W.tree_bytes(out) - (out / "done.json").stat().st_size
+    data = json.loads((out / "results.json").read_text())
+    assert data["seed_offset"] is None and data["round33"]["manifest_sha256"] == R.manifest_sha(out)
+    assert [x["seed"] for x in data["results"][0]["rows"]] == [989000, 989001]
+    ckpt = sorted(p.name for p in (out / "ckpt").iterdir())
+    assert ckpt == [f"{P1}_AO1C_part0of2.jsonl", f"{P1}_AO1C_part1of2.jsonl"]
+    ao_check.refuse(data, "fixture")
+    fin = tmp_path / "fin"
+    shutil.copytree(out, fin)
+    finalize_panel.finalize(fin)
+    assert (fin / "results.json.gz").exists()
+
+    (out / "results.json").unlink()                                       # a run stopped before its final write
+    (out / "done.json").unlink()
+    again = R.run(out)
+    assert (again["played"], again["cached"]) == (0, 2)
+    assert json.loads((out / "results.json").read_text())["results"][0]["rows"] == data["results"][0]["rows"]
+    assert [R.ckpt_lines(out / "ckpt" / n) for n in ckpt] == [1, 1]
+
+    (out / "results.json").unlink()
+    (out / "done.json").unlink()
+    monkeypatch.setattr(R, "validity", lambda r, arm: ["steps not reconciled on 1 game"])
+    with pytest.raises(SystemExit, match="fails its checks"):
+        R.run(out)
+    assert not (out / "results.json").exists() and not (out / "done.json").exists()
+    assert "steps not reconciled" in (out / "invalid.json").read_text()
+
+
 # ------------------------------------------------------------------------------------------------ the cap watchdog
-WATCHDOG = ROOT / "scripts" / "round33_watchdog.py"
+WATCHDOG =ROOT / "scripts" / "round33_watchdog.py"
 TICK = "0.1"                                   # gap rule: an increment over 0.3 s counts 0
 
 

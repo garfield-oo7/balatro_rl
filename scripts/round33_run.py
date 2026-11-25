@@ -247,6 +247,149 @@ def admit(out: Path, sha256: str | None = None) -> dict:
     return doc
 
 
+# ------------------------------------------------------------------------------------------------ the run
+def check_watchdog(out: Path, doc: dict) -> None:
+    """Runs (a), (b1), (b2) start only under round33_watchdog.py with the manifest's caps on this OUT (prereg 7:
+    enforcement through completion and the final write); any run under a watchdog must match its caps."""
+    import round33_watchdog as wd
+    env = os.environ.get(wd.ENV)
+    if env is None:
+        if doc["kind"] in EVIDENCE_KINDS:
+            raise SystemExit(f"round33: run ({doc['kind']}) starts only under round33_watchdog.py with its caps")
+        return
+    w = json.loads(env)
+    want = {"out": str(Path(out).resolve()), "time_seconds": doc["caps"]["time_seconds"],
+            "disk_bytes": doc["caps"]["disk_bytes"]}
+    if w != want:
+        raise SystemExit(f"round33: the watchdog enforces {w}, the manifest needs {want}")
+
+
+def chunks(doc: dict) -> list[tuple[tuple, str]]:
+    """(run_job job, checkpoint tag) pairs: each copy's list in contiguous chunks of about `chunk_games` games, in
+    list order; the same manifest always gives the same tags, so a restart resumes every chunk's checkpoint."""
+    from dataclasses import asdict
+
+    import rust_scripted_shop as rss
+    from rust_shop_panel import chunk_jobs
+    th = asdict(rss.THRESHOLDS)
+    out = []
+    for a, deals in doc["deals"]["lists"].items():
+        k = -(-len(deals) // doc["chunk_games"])
+        out += chunk_jobs([(a, doc["arm"], len(deals), tuple(deals), th)], k)
+    return out
+
+
+def ckpt_lines(path: Path) -> int:
+    return sum(1 for line in open(path) if line.strip()) if path.exists() else 0
+
+
+def play_chunk(args: tuple) -> tuple[dict, float, int]:
+    """One chunk in a worker: (run_job's result, end-to-end seconds including the model load, games played now)."""
+    import time
+
+    from rust_shop_panel import run_job
+    job, ckpt, tag = args
+    path = Path(ckpt) / f"{job[0]}_{job[1]}{tag}.jsonl"
+    before, t0 = ckpt_lines(path), time.perf_counter()
+    res = run_job(job, ckpt, tag, False)
+    return res, time.perf_counter() - t0, ckpt_lines(path) - before
+
+
+def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
+    """Every chunk on one pool of `workers` processes; (merged results, worker-seconds, games played now)."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    from machine import cap_torch_threads
+    from rust_shop_panel import merge_chunks
+    args = [(job, str(Path(out) / "ckpt"), tag) for job, tag in chunks(doc)]
+    with ProcessPoolExecutor(doc["workers"], initializer=cap_torch_threads, initargs=(1,)) as pool:
+        got = list(pool.map(play_chunk, args))
+    return merge_chunks([r for r, _, _ in got]), sum(s for _, s, _ in got), sum(n for _, _, n in got)
+
+
+def validity(r: dict, arm: str) -> list[str]:
+    """Round 33's validity variant (round33_step1.validity_variant) when that module exists, else Stage C's."""
+    try:
+        import round33_step1
+    except ModuleNotFoundError as e:
+        if e.name != "round33_step1":
+            raise
+        import shop26_stage_c as sc
+        return sc.validity(r)
+    return round33_step1.validity_variant(r, arm)
+
+
+def verify(out: Path, doc: dict, data: dict) -> list[str]:
+    """The finished run before results.json: finalize_panel's list check (results and checkpoints against the pinned
+    lists), the pinned model in every identity, the joker reorder rule, and validity on every copy."""
+    import ao_check
+    import finalize_panel
+    finalize_panel.list_pairs(Path(out), data)
+    bad = [f"{r['agent']}: identity model {r['identity'].get('model_sha256')}" for r in data["results"]
+           if r["identity"].get("model_sha256") != MODEL_PINS[r["agent"]]]
+    bad += ao_check.failures(data)
+    for r in data["results"]:
+        bad += [f"{r['agent']} {r['arm']}: {x}" for x in validity(r, r["arm"])]
+    return bad
+
+
+def write_atomic(out: Path, name: str, text: str) -> None:
+    """OUT/name through a flushed temporary file; refused once the watchdog has capped OUT."""
+    import round33_watchdog as wd
+    out = Path(out)
+    tmp = out / f"{name}.tmp"
+    with open(tmp, "w") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    if (out / wd.CAPPED).exists():
+        tmp.unlink()
+        raise SystemExit(f"round33: {out / wd.CAPPED} exists; {name} is not written")
+    os.replace(tmp, out / name)
+
+
+def run(out: Path, sha256: str | None = None) -> dict:
+    """Admit, play (resuming), verify, then write OUT/results.json and OUT/done.json. A done OUT is left as it is; a
+    capped OUT is refused."""
+    import time
+    from dataclasses import asdict
+
+    import machine
+    import round33_watchdog as wd
+    import rust_scripted_shop as rss
+    out = Path(out)
+    if (out / "done.json").exists():
+        print(f"round33: {out} is done; nothing to do")
+        return json.loads((out / "done.json").read_text())
+    if (out / wd.CAPPED).exists():
+        raise SystemExit(f"round33: {out / wd.CAPPED} exists; a capped run never starts again")
+    doc = admit(out, sha256)
+    check_watchdog(out, doc)
+    msha = manifest_sha(out)
+    print(f"round33 run {doc['kind']} {doc['arm']}: {sum(len(v) for v in doc['deals']['lists'].values())} games on "
+          f"{doc['workers']} workers; manifest {msha}; [machine] {machine.summary()}", flush=True)
+    t0 = time.time()
+    results, worker_s, played = play(out, doc)
+    data = {"thresholds": asdict(rss.THRESHOLDS), "seed_offset": None,
+            "n": sum(len(v) for v in doc["deals"]["lists"].values()), "deal_list_sha256": doc["deals"]["list_sha256"],
+            "round33": {"tool": TOOL, "kind": doc["kind"], "arm": doc["arm"], "manifest_sha256": msha},
+            "results": results}
+    if bad := verify(out, doc, data):
+        write_atomic(out, "invalid.json", json.dumps({"problems": bad}, indent=1) + "\n")
+        raise SystemExit("round33: the finished run fails its checks:\n  " + "\n  ".join(bad))
+    write_atomic(out, "results.json", json.dumps(data))
+    games = sum(len(r["rows"]) for r in results)
+    size = wd.tree_bytes(out)
+    done = {"manifest_sha256": msha, "kind": doc["kind"], "arm": doc["arm"], "games": games, "played": played,
+            "cached": games - played, "workers": doc["workers"], "wall_seconds": round(time.time() - t0, 3),
+            "worker_seconds": round(worker_s, 3), "worker_s_per_game": round(worker_s / played, 3) if played else None,
+            "bytes": size, "bytes_per_game": round(size / games, 1), "results_bytes": (out / "results.json").stat().st_size,
+            "ckpt_bytes": wd.tree_bytes(out / "ckpt"), "machine": machine.summary()}
+    write_atomic(out, "done.json", json.dumps(done, indent=1, sort_keys=True) + "\n")
+    print(f"round33 done: {json.dumps(done, sort_keys=True)}", flush=True)
+    return done
+
+
 def read_list_file(path: str) -> dict[str, list[int]]:
     """'agent deal' lines ('#' comments) -> agent -> deals in file order, agents in order of first appearance."""
     lists: dict[str, list[int]] = {}
@@ -272,11 +415,16 @@ def main(argv: list[str] | None = None) -> None:
     m.add_argument("--disk-cap", required=True, type=int, help="bytes")
     m.add_argument("--deal-list", default=None, help="fixture and I0: a file of 'agent deal' lines")
     m.add_argument("--chunk-games", type=int, default=CHUNK_GAMES)
+    r = sub.add_parser("run", help="admit OUT's manifest, play every game (resuming), write results.json and done.json")
+    r.add_argument("--out", required=True, type=Path)
+    r.add_argument("--manifest-sha256", default=None, help="the logged sha256 of OUT/manifest.json")
     a = p.parse_args(argv)
     if a.cmd == "manifest":
         lists = read_list_file(a.deal_list) if a.deal_list else None
         doc = build_manifest(a.kind, a.arm, a.workers, a.time_cap, a.disk_cap, lists, a.chunk_games)
         print(f"round33 manifest {a.out / 'manifest.json'} sha256 {write_manifest(a.out, doc)}")
+    else:
+        run(a.out, a.manifest_sha256)
 
 
 if __name__ == "__main__":
