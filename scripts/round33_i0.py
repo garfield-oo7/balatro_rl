@@ -8,9 +8,9 @@ One command on the run host:
 1. **Games.** The frozen I0 list (`round33_step1.i0_from_archive`, refused unless it hashes to `I0_SHA256`): 24 base
    games on the slot-1 copies, then the extension order, 60 games in all.
 2. **Trace pass** (unpriced) and **rosters.** Games through `rust_shop_panel.run_job` with `play_seed` given
-   `trace=[]` and `reset_hash=[]`, into OUT/trace/<arm>/<batch>/. For RAO1C, R's `execute` is wrapped: at the sale it
-   keeps the snapshot and `rebuild_state`; at the buy it keeps the live post-sale observation digest, policy mask
-   (`env.action_masks()`) and ordered table. Each arm's roster is a prefix of the list: SHAO1C the base games; RAO1C
+   `trace=[]` and `reset_hash=[]`, into OUT/trace/<arm>/<batch>/, R's and RR's rule steps marked (`RuleMarks`). For
+   RAO1C and RR78AO1C, R's `execute` is wrapped: at the sale it keeps the snapshot and `rebuild_state`; at the buy it
+   keeps the live post-sale observation digest, policy mask (`env.action_masks()`) and ordered table. Each arm's roster is a prefix of the list: SHAO1C the base games; RAO1C
    and RR78AO1C the base games plus the extension their coverage needs (step 5); AO1C the longer of those two.
 3. **Priced pass.** Per arm (AO1C, SHAO1C, RAO1C, RR78AO1C), its whole roster through the real driver, kind I0
    (`round33_run` manifest and run) at W workers into OUT/<arm>/, in at least min(W, games) chunks (a `--chunk-games`
@@ -26,7 +26,11 @@ One command on the run host:
          first reroll or swap) must be that entry's (step, action, hash), its action and hash being the row's
          (sale_action, sale_hash) or (action, hash_after). A game with neither a mark nor such a row compares its whole
          trace; one with only one of them fails;
-   (iv)  each executed R trade: `shop26_stage_b.sale_reaches_buy` on the captured sale and buy;
+   (iv)  each executed R trade in RAO1C and RR78AO1C (RR's swaps go through R's `execute`, at k=0 or after
+         rerolls): the captured trades are exactly the logged swaps, and `shop26_stage_b.sale_reaches_buy` holds on
+         each captured sale and buy;
+   passes_agree  every arm, every game of its roster: the priced and the traced line equal apart from timing (trades
+         and rerolls included, games with no trade too);
    info  RAO1C games with no trade and RR78AO1C games with no scripted action equal C2-O whole (not gating).
 5. **Coverage.** RAO1C needs 2 executed R trades, RR78AO1C 2 RR rerolls, over the arm's games. Short: the next games
    of the I0 list (`--ext-step` at a time) up to 60; AO1C plays the same games, and both arms price them (step 3).
@@ -317,7 +321,7 @@ def trace_pass(folder: Path, arm: str, lists: dict[str, list[int]], workers: int
     for a, deals in lists.items():
         for job, tag in chunk_jobs([(a, arm, len(deals), tuple(deals), th)], -(-len(deals) // TRACE_CHUNK)):
             args.append((job, str(folder / "ckpt"), tag, str(folder / "traces" / f"{a}_{arm}{tag}.jsonl"),
-                         arm == "RAO1C"))
+                         arm in RULE_KIND))
     with ProcessPoolExecutor(min(workers, len(args)), initializer=cap_torch_threads, initargs=(1,)) as pool:
         played = sum(pool.map(trace_job, args))
     want = sum(len(v) for v in lists.values())
@@ -455,20 +459,28 @@ def untimed(v):
     return [untimed(x) for x in v] if isinstance(v, list) else v
 
 
-def check_iv(keys: list[Key], rt: dict[Key, dict], lines: dict[Key, dict], priced: dict[Key, dict],
+def logged_swaps(game: dict, kind: str) -> list[dict]:
+    """The game's executed R trades as logged: R's `rao_log` swaps, or RR's `rr_log` eval rows that swapped (RR
+    executes them through R's `execute`, at k=0 or after rerolls)."""
+    if kind == "R":
+        return [r for r in game["rao_log"] if r["outcome"] == "swap"]
+    return [r for r in game["rr_log"] if r["kind"] == "eval" and r["outcome"] == "swap"]
+
+
+def check_iv(arm: str, keys: list[Key], rt: dict[Key, dict], lines: dict[Key, dict],
              reaches: Callable[[str, dict, dict], bool]) -> dict:
     """(iv): every executed R trade's captured sale, rebuilt and stepped, reaches the captured buy
-    (`reaches(agent, sale, buy)`, shop26_stage_b.sale_reaches_buy). The captured trades are exactly the game's rao_log
-    swaps, and a captured game equals its priced line (the capture left the game alone)."""
-    fails, trades = present(keys, ("RAO1C trace", rt), ("RAO1C line", lines)), 0
+    (`reaches(agent, sale, buy)`, shop26_stage_b.sale_reaches_buy). The captured trades are exactly the game's logged
+    swaps (`logged_swaps`). That the priced play made the same trades is `passes_agree`."""
+    fails, trades = present(keys, (f"{arm} trace", rt), (f"{arm} line", lines)), 0
     for k in keys:
         if k not in rt or k not in lines:
             continue
-        swaps = [r for r in lines[k]["rao_log"] if r["outcome"] == "swap"]
+        swaps = logged_swaps(lines[k], RULE_KIND[arm])
         got = rt[k]["trades"]
         if [(int(r["step"]), int(r["sell_sid"]), int(r["buy_sid"])) for r in swaps] != \
                 [(t["step"], t["sell_sid"], t["buy_sid"]) for t in got]:
-            fails.append(f"{k}: {len(got)} captured trades, rao_log has {len(swaps)} swaps (or they differ)")
+            fails.append(f"{k}: {len(got)} captured trades, the log has {len(swaps)} swaps (or they differ)")
             continue
         for t in got:
             trades += 1
@@ -478,9 +490,18 @@ def check_iv(keys: list[Key], rt: dict[Key, dict], lines: dict[Key, dict], price
                 ok, why = False, f"raised {type(e).__name__}: {e}; it does not reach"
             if not ok:
                 fails.append(f"{k} step {t['step']}: the rebuilt sale {why} the live buy")
-        if got and k in priced and (diff := s1.compare(untimed(lines[k]), untimed(priced[k]))):
-            fails.append(f"{k}: the captured game differs from its priced line {diff[:3]}")
     return result(len(keys), fails, trades=trades)
+
+
+def passes_agree(arm: str, keys: list[Key], priced: dict[Key, dict], traced: dict[Key, dict]) -> dict:
+    """Every game of the arm's roster, in both plays, equal apart from timing (`untimed`): the priced driver's line and
+    the trace pass's line, so the trades, rerolls and every other record (i)-(iv) read from one play are the other's."""
+    fails = present(keys, (f"{arm} priced line", priced), (f"{arm} traced line", traced))
+    for k in keys:
+        if k in priced and k in traced and (a := untimed(priced[k])) != (b := untimed(traced[k])):
+            diff = [x for x in sorted(set(a) | set(b)) if a.get(x) != b.get(x)]
+            fails.append(f"{k}: the priced and traced plays differ in {diff}")
+    return result(len(keys), fails)
 
 
 def coverage(arm: str, keys: list[Key], lines: dict[Key, dict]) -> dict:
@@ -627,11 +648,10 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
               "SHAO1C": {"ii": check_ii(ks["SHAO1C"], b.traces["SHAO1C"], b.traces["AO1C"], b.lines["SHAO1C"])}}
     for arm in RULE_KIND:
         checks[arm] = {"iii": check_iii(arm, ks[arm], b.traces[arm], b.traces["AO1C"], b.lines[arm]),
+                       "iv": check_iv(arm, ks[arm], b.traces[arm], b.lines[arm], sale_reaches_buy),
                        "info_unscripted_equals_c2o": info_unscripted(arm, ks[arm], b.lines[arm], arch)}
-    checks["RAO1C"]["iv"] = check_iv(ks["RAO1C"], b.traces["RAO1C"], b.lines["RAO1C"], priced["RAO1C"],
-                                     sale_reaches_buy)
     for arm in ARMS:
-        checks[arm]["games_present"] = result(n[arm], present(ks[arm], (f"{arm} priced line", priced[arm])))
+        checks[arm]["passes_agree"] = passes_agree(arm, ks[arm], priced[arm], b.lines[arm])
     cov = {arm: coverage(arm, ks[arm], b.lines[arm]) for arm in RULE_KIND}
     for c in cov.values():
         c["pass"] = c["count"] >= COVERAGE_MIN

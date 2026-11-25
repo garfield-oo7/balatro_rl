@@ -221,30 +221,37 @@ def trade(step=5, sid=(11, 22)):
 def test_iv_counts_trades_and_fails_a_miss_or_a_gap():
     g = game(rao=[r_swap(5)], events=[NR, {"rule": "RAO", "action": "SellJoker"}])
     ok = lambda a, s, b: True                                            # noqa: E731
-    r = I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: g}, {K: g}, ok)
+    r = I.check_iv("RAO1C", [K], {K: rec(trace(), trades=[trade()])}, {K: g}, ok)
     assert r["pass"] and r["trades"] == 1
-    assert not I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: g}, {K: g}, lambda a, s, b: False)["pass"]
+    assert not I.check_iv("RAO1C", [K], {K: rec(trace(), trades=[trade()])}, {K: g}, lambda a, s, b: False)["pass"]
 
     def boom(a, s, b):
         raise AssertionError("Rebuilt: enumeration moved the table generator")
-    assert not I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: g}, {K: g}, boom)["pass"]
-    assert not I.check_iv([K], {K: rec(trace(), trades=[])}, {K: g}, {K: g}, ok)["pass"]          # a capture gap
-    assert not I.check_iv([K], {K: rec(trace(), trades=[trade(sid=(11, 23))])}, {K: g}, {K: g}, ok)["pass"]
-    other = copy.deepcopy(g)
-    other["row"]["steps"] = 11                                           # the capture changed the game
-    assert not I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: g}, {K: other}, ok)["pass"]
+    assert not I.check_iv("RAO1C", [K], {K: rec(trace(), trades=[trade()])}, {K: g}, boom)["pass"]
+    assert not I.check_iv("RAO1C", [K], {K: rec(trace(), trades=[])}, {K: g}, ok)["pass"]          # a capture gap
+    assert not I.check_iv("RAO1C", [K], {K: rec(trace(), trades=[trade(sid=(11, 23))])}, {K: g}, ok)["pass"]
+    assert not I.check_iv("RAO1C", [K], {}, {K: g}, ok)["pass"]                                    # a missing game
     assert I.coverage("RAO1C", [K], {K: g})["count"] == 1
 
 
-def test_iv_capture_check_ignores_timing_only():
+def test_iv_reads_rr_swaps_after_rerolls():
+    g = game(rr=rr_log_with_swap(), events=EV_RR)
+    ok = lambda a, s, b: True                                                   # noqa: E731
+    r = I.check_iv("RR78AO1C", [K], {K: rec(trace(), trades=[trade(4)])}, {K: g}, ok)
+    assert r["pass"] and r["trades"] == 1
+    assert not I.check_iv("RR78AO1C", [K], {K: rec(trace(), trades=[])}, {K: g}, ok)["pass"]
+
+
+def test_passes_agree_ignores_timing_only():
     g = game(rao=[{**r_swap(5), "seconds": 0.5}], events=[NR, {"rule": "RAO", "action": "SellJoker"}])
     g["row"]["rao_seconds"] = 1.0
     again = copy.deepcopy(g)
     again["row"]["rao_seconds"], again["rao_log"][0]["seconds"] = 2.0, 0.7     # a second play's timing
-    ok = lambda a, s, b: True                                                   # noqa: E731
-    assert I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: again}, {K: g}, ok)["pass"]
+    assert I.passes_agree("RAO1C", [K], {K: again}, {K: g})["pass"]
     again["rao_log"][0]["lb"] = 0.1                                             # anything else is a difference
-    assert not I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: again}, {K: g}, ok)["pass"]
+    r = I.passes_agree("RAO1C", [K], {K: again}, {K: g})
+    assert not r["pass"] and "rao_log" in r["failures"][0]
+    assert not I.passes_agree("RAO1C", [K], {}, {K: g})["pass"]                 # a game one play lacks
 
 
 # ------------------------------------------------------------------------------------------------ report pieces
@@ -405,14 +412,13 @@ def test_iv_checks_rr_trades_too(tmp_path, monkeypatch):
 def test_priced_and_traced_plays_must_agree_in_every_game(tmp_path, monkeypatch):
     """Sol r2 PRICED_TRADE_IGNORED: the priced RAO1C play of 974001 traded, the traced one did not. Every game of every
     arm, traded or not, must be the same in both plays apart from timing."""
-    games = world_games()
+    games = world_games(r_swaps=(974000, 974002))                       # 974001: no trade in the traced play
     k = (P1, 974001)
-    priced = {("RAO1C", k): game(974001, rao=[r_swap(5)], events=EV_R)}
-    World(monkeypatch, games, priced=priced)
+    World(monkeypatch, games, priced={("RAO1C", k): game(974001, rao=[r_swap(5)], events=EV_R)})
     code, rep, _ = run_main(tmp_path / "trade")
     assert code == 1 and not rep["arms"]["RAO1C"]["checks"]["passes_agree"]["pass"]
-    timing = game(974001, rao=[{"outcome": "no_pass", "step": 3, "seconds": 9.0}])
-    timing["seconds"], timing["row"]["rao_seconds"] = 7.0, 3.0
+    timing = copy.deepcopy(games["RAO1C"][k][0])
+    timing["seconds"], timing["row"]["rao_seconds"], timing["rao_log"][0]["seconds"] = 7.0, 3.0, 9.0
     World(monkeypatch, games, priced={("RAO1C", k): timing})
     code, rep, _ = run_main(tmp_path / "timing")
     assert code == 0 and all(rep["arms"][a]["checks"]["passes_agree"]["pass"] for a in I.ARMS)
