@@ -11,12 +11,20 @@ the rebuilt state with the captured hidden part. It equals the map file's `exact
 
 Refusals: `Unsupported(reason)` for a state outside the shop shape (a pack opened from a shop or by a tag, an owned
 voucher); `Unscorable(reason)` for private history (A3 item 2 as amended by A5) or a failed import check;
-`Malformed(ValueError)` for an unknown or missing key at any level of `public` or `descriptor`, or a reference that
-does not match exactly one public card. Each carries its reason as `args[0]`.
+`Malformed(ValueError)` for an unknown or missing key at any level of `public` or `descriptor`, a reference that
+does not match exactly one public card, an action whose entity or targets are not in the areas its type acts on, or
+RR78 visit facts outside their domain (`round32_rr_bare.decision_failure`, the kind's reroll count, the trade legs'
+areas). Each carries its reason as `args[0]`.
+
+The recorded first action must be exactly one legal engine action of the rebuilt state (A3 item 6, code review r1 M1):
+its type, its entity resolved by `round32_capture.describe`'s area convention (`ENTITY_AREAS`) and its hand targets
+build one `jackdaw.engine.actions` value, which must be among `legal_actions()` or, for a targeted selection the table
+lists with default targets, pass the engine's own `Game.check`. The candidate's legality is the arm's (stage 2).
 """
 from __future__ import annotations
 
 import copy
+import dataclasses
 import hashlib
 import inspect
 import re
@@ -24,6 +32,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import round32_capture as rc
+import round32_rr_bare as rb
 import round32_rules as rules
 
 EXACT_FIELDS = [
@@ -47,8 +56,15 @@ SUITS = ("Spades", "Hearts", "Clubs", "Diamonds")                    # jd:round.
 PAIRS_ORDER = ("Flush House", "Full House", "Flush", "Pair", "High Card", "Straight Flush", "Straight", "Two Pair",
                "Flush Five", "Five of a Kind", "Three of a Kind", "Four of a Kind")   # jd:hand_eval.rs:67-80
 TARGETS = ("idol_card", "mail_card", "ancient_card", "castle_card")   # A3 item 4's processing order
-STOPS = ("swap", "cap5", "floor", "cash_joker", "illegal", "failure", "guard", "outcome")   # replacement_rule.RR_STOPS
 SHAPES, KINDS = ("shop", "pack_shop", "pack_tag"), ("a", "b", "c")
+# `round32_capture.describe`'s convention: the areas an action type's entity indexes (SellCard: its `area` field).
+ENTITY_AREAS = {"SellCard": ("jokers", "consumables"), "BuyCard": ("shop_jokers",), "BuyAndUse": ("shop_jokers",),
+                "UseConsumable": ("consumables",), "RedeemVoucher": ("shop_vouchers",), "OpenBooster": ("shop_booster",),
+                "PickPackCard": ("pack_cards",), "SwapJokersLeft": ("jokers",), "SwapJokersRight": ("jokers",),
+                "SwapHandLeft": ("hand",), "SwapHandRight": ("hand",)}
+TARGET_FIELDS = {"BuyAndUse": "target_indices", "UseConsumable": "target_indices", "PickPackCard": "target_indices",
+                 "PlayHand": "card_indices", "Discard": "card_indices"}     # hand targets, by position in `hand`
+RR78_LEG_AREAS = {"sell_sid": "jokers", "buy_sid": "shop_jokers"}        # a trade sells off the board, buys the shelf
 DESCRIPTOR_KEYS = ("token", "shape", "kind", "visit", "rule", "candidate", "first_action", "rr78")
 ACTION_KEYS = ("type", "entity_sid", "target_sids")
 RR78_KEYS = ("rerolls", "next", "sell_sid", "buy_sid")
@@ -161,15 +177,15 @@ def check_descriptor(desc: Any) -> None:
         raise Malformed("descriptor cells: not a list of strings")
     r = desc["rr78"]
     if r is None:
+        if desc["kind"] == "b":
+            raise Malformed("descriptor rr78: a kind (b) point carries its RR78 visit facts", ["descriptor/rr78"])
         return
     _keys(r, RR78_KEYS, "rr78")
-    nxt = r["next"]
-    ok_next = nxt in ("reroll", "trade") or (isinstance(nxt, str) and nxt.startswith("stop:") and nxt[5:] in STOPS)
-    sids_ok = all(x is None or _int(x) for x in (r["sell_sid"], r["buy_sid"]))
-    if not (_int(r["rerolls"]) and 0 <= r["rerolls"] <= 5 and ok_next and sids_ok):
-        raise Malformed("descriptor rr78: rerolls, next, sell_sid or buy_sid malformed")
-    if (nxt == "trade") != (r["sell_sid"] is not None and r["buy_sid"] is not None):
-        raise Malformed("descriptor rr78: a trade carries both sell_sid and buy_sid, any other decision neither")
+    if why := rb.count_failure(r["rerolls"]) or rb.decision_failure({k: r[k] for k in rb.DECISION_KEYS}):
+        raise Malformed(f"descriptor rr78: {why}")
+    if desc["kind"] == "c" or (desc["kind"] == "a") != (r["rerolls"] == 0):
+        raise Malformed(f"descriptor rr78: reroll count {r['rerolls']} at a kind ({desc['kind']}) point (an exit is "
+                        "count 0, a post-reroll point 1 or more, kind (c) has none)")
 
 
 def _diff(v: dict, req, opt, where: str) -> list[str]:
@@ -353,6 +369,14 @@ def rebind_descriptor(desc: dict, ids: dict) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ the rebuild
+def _rr78_areas(public: dict, desc: dict) -> None:
+    """A trade's legs are a board joker sold for a shelf card (review r1 M2): each leg in its area."""
+    r = desc["rr78"]
+    for leg, area in RR78_LEG_AREAS.items():
+        if r is not None and r[leg] is not None and r[leg] not in {int(c["sort_id"]) for c in public[f"areas/{area}"]}:
+            raise Malformed(f"descriptor rr78.{leg}: sort_id {r[leg]} is not in areas/{area}")
+
+
 def _private_history(public: dict, desc: dict) -> None:
     """A3 item 2 as amended by A5: Fortune Teller or Satellite held, or a recorded first decision (or the rule's
     candidate) that uses The Fool."""
@@ -383,6 +407,7 @@ def rebuild(public: dict, descriptor: dict, draw_seed: str) -> Rebuilt:
     if public["sets/used_vouchers"]:
         raise Unsupported("an owned voucher: the map models no voucher effect")
     _private_history(public, descriptor)
+    _rr78_areas(public, descriptor)
     ids = canonical_ids(public)
     desc = rebind_descriptor(descriptor, ids)
 
@@ -415,17 +440,62 @@ def rebuild(public: dict, descriptor: dict, draw_seed: str) -> Rebuilt:
 
 
 def _import_check(game, public: dict, ids: dict, desc: dict) -> None:
-    """A3 item 6: the visible areas split back to the rebound public part, and the recorded first action's type is
-    legal at import."""
+    """A3 item 6: the visible areas split back to the rebound public part, and the recorded first action is exactly
+    one legal engine action of the rebuilt state (module docstring)."""
     want = _rebind(public, ids)
     for key in rc.MULTISET_PATHS:
         k = rc._key(key)
         want[k] = sorted(want[k], key=rc.canon)
-    got = rc.split(game.to_dict())[0]
-    if rc.canon(got) != rc.canon(want):
+    d = game.to_dict()
+    if rc.canon(rc.split(d)[0]) != rc.canon(want):
         raise Unscorable("reconstruction gap")
-    if not any(type(a).__name__ == desc["first_action"]["type"] for a in game.legal_actions()):
-        raise Unscorable("reconstruction gap")
+    action = engine_action(desc["first_action"], d["areas"], "first_action")
+    legal = game.legal_actions()
+    if action in legal:
+        return
+    selection = TARGET_FIELDS.get(type(action).__name__)
+    if selection and getattr(action, selection) and game.check(action) is None and \
+            any(type(a) is type(action) and _sans(a, selection) == _sans(action, selection) for a in legal):
+        return                        # a selection the table lists once, with default targets (`legal_actions`)
+    raise Unscorable("reconstruction gap")
+
+
+def _sans(action, selection: str) -> dict:
+    return {k: v for k, v in dataclasses.asdict(action).items() if k != selection}
+
+
+def engine_action(a: dict, areas: dict, where: str):
+    """The `jackdaw.engine.actions` value of a rebound descriptor action on a state's areas: the entity found in the
+    areas its type indexes (`ENTITY_AREAS`), each target in `hand`. Malformed when the entity is missing, spurious or in
+    another area, a target is not a hand card, or the type has a field the descriptor cannot carry (SortHand's mode)."""
+    import jackdaw.engine.actions as acts
+    t, e, targets = a["type"], a["entity_sid"], a["target_sids"]
+    where_is = lambda sid, area: [i for i, c in enumerate(areas[area]) if int(c["sort_id"]) == sid]   # noqa: E731
+    fields: dict[str, Any] = {}
+    homes = ENTITY_AREAS.get(t, ())
+    if homes:
+        hits = [(area, i) for area in homes for i in where_is(e, area)] if e is not None else []
+        if len(hits) != 1:
+            raise Malformed(f"descriptor {where}: {t} needs its entity in {'/'.join(homes)} (entity {e})")
+        area, i = hits[0]
+        index = {"SellCard": "card_index", "BuyCard": "shop_index", "BuyAndUse": "shop_index"}.get(t, "card_index")
+        fields.update({"idx": i} if t.startswith("Swap") else {index: i})
+        if t == "SellCard":
+            fields["area"] = area
+    elif e is not None:
+        raise Malformed(f"descriptor {where}: {t} carries no entity (entity {e})")
+    selection = TARGET_FIELDS.get(t)
+    if selection:
+        pos = [where_is(x, "hand") for x in targets]
+        if any(len(p) != 1 for p in pos) or len(set(targets)) != len(targets):
+            raise Malformed(f"descriptor {where}: {t} targets {targets} are not distinct hand cards")
+        fields[selection] = tuple(p[0] for p in pos)
+    elif targets:
+        raise Malformed(f"descriptor {where}: {t} carries no targets (targets {targets})")
+    cls = getattr(acts, t)
+    if set(f.name for f in dataclasses.fields(cls)) != set(fields):
+        raise Malformed(f"descriptor {where}: {t} has fields the descriptor does not carry")
+    return cls(**fields)
 
 
 def _actions() -> tuple[str, ...]:

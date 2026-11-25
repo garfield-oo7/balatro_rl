@@ -17,7 +17,7 @@ verdict file, complete or incomplete, binds.
   `round32-p2-A:0` (after the scorability checker passes it), then `check2_fire` with the original deal and visit at
   the recorded reroll count k. Outcome, the full eligible set, the chosen pair, both trade legs and the next decision
   compare with the archive through the canonical rebinding (`compare_evaluation`).
-- **A5's Check 2 mode** lives only here (`CHECK2`): an R trial whose post-trade board holds Fortune Teller or Satellite
+- **A5's Check 2 mode** lives only here (`check2_fire`): an R trial whose post-trade board holds Fortune Teller or Satellite
   runs at the reconstructed usage and is compared on merit, and a chosen or recorded trade buying either executes. A
   decision state holding either joker stays "private history". The scoring modules never import this module.
 - **A5's fresh validation set** (`fresh_set`), evaluated like Check 2, must also match.
@@ -41,13 +41,13 @@ import round32_capture as rc
 import round32_p2_check as checker
 import round32_p2_map as pm
 import round32_rr_bare as rb
+import replacement_rule as rr
 from jackdaw.engine.actions import BuyCard, SellCard
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP_MD = ROOT / "notes" / "decisions" / "rust_port" / "round32" / "phase2_map.md"
 REPLAY_LIST = ROOT / "notes" / "decisions" / "rust_port" / "round32" / "lists" / "rr78_replay20.tsv"
 CHECK2_DRAW = "round32-p2-A:0"
-CHECK2 = rb.Policy(held=rb.PRIVATE, trial=(), acquire=())        # A5: trials and trades on merit; held stays refused
 EXPECTED_EVALS, EXPECTED_FIRINGS, FRESH_MAX = 49, 20, 20
 DISCLOSED = ((1, 980052), (1, 980254), (1, 980607))               # A5 Freeze reading 2
 AGENT = "shop13c_s{copy}+ov2"
@@ -71,12 +71,47 @@ class GateRefused(RuntimeError):
 # ------------------------------------------------------------------------------------------------ Check 2 mode
 def check2_fire(game, deal: int, visit: int, rerolls: int = 0, recorded: dict | None = None) -> rb.Firing:
     """A5's Check 2 mode on a game rebuilt with the Check 2 draw: the first R evaluation (after `recorded`, if given)
-    and the trade it commits; Fortune Teller and Satellite trials and trades on merit. Raises ValueError on any other
-    run seed (another draw, a full fixture snapshot)."""
+    and the trade it commits; Fortune Teller and Satellite trials and trades on merit, a board holding either refused.
+    Raises ValueError on any other run seed (another draw, a full fixture snapshot) and on inputs outside the RR78
+    domain. Composed here from the adapter's guard-free blocks, so the scoring modules hold no relaxed mode."""
     seed = rb.run_seed(game)
     if seed != CHECK2_DRAW and not seed.startswith(CHECK2_DRAW + ":"):
         raise ValueError(f"check2_fire: run seed {seed!r} is not the Check 2 draw {CHECK2_DRAW}")
-    return rb.run(game, deal, visit, rerolls, recorded, CHECK2, limit=1)
+    rb.check_inputs(rerolls, recorded)
+    out, k = rb.Firing(), rerolls
+    if rb.holds_private(game):
+        out.refusal = rb.PRIVATE_HISTORY
+        return out
+    if recorded is not None:
+        why, plan = rb.recorded_plan(game, k, recorded)
+        if why:
+            out.refusal = why
+            return out
+        k = rb.apply_recorded(game, out, k, recorded, plan)
+        if out.stop:
+            return out
+        if rb.holds_private(game):
+            out.refusal = rb.PRIVATE_HISTORY
+            return out
+    trials: list[set] = []
+
+    def pre(d0, i, c_sid, a):
+        post = rr.preflight(d0, i, c_sid, a)
+        trials.append({rr.key_of(c) for c in post["areas"]["jokers"]})
+        return post
+
+    ev, rec, stop = rb.evaluation(game, k, lambda d, **kw: rr.evaluate(d, deal=deal, visit=visit, cfg=rr.CONFIG,
+                                                                        pre=pre, **kw))
+    if any(t & set(rb.PRIVATE) for t in trials):
+        out.private_trials.append(0)
+    out.evals.append(ev)
+    if ev["next"] == "trade":
+        p = rec.choice
+        rb.trade(game, out, p["i"], p["buy_sid"], p["a"], p["post"])
+        out.stop = "swap"
+    else:
+        out.stop = stop
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ comparators
