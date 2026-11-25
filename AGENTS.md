@@ -83,7 +83,10 @@ it plays a late game about 3 times faster than the Linux box at W=8 (`round28/fa
 choice whenever a plan changes how much a stage plays. A plan frozen before this rule keeps its machines unless amended.
 Before a run or a panel, print `scripts/machine.py` and size `--workers` and concurrency from
 it: on the Linux box one training run already fills the cores, so seeds run one after the
-other, and 12 panel workers swapped. Code, data and notes move through git (commit, push,
+other, and 12 panel workers swapped. **When one panel is split into processes that run side by side, give each
+process games in proportion to its workers, so all of them finish together** (owner, 25 Nov 2026). Example: 60,000
+games on the Mac's 15 workers as 4 + 4 + 4 + 3 workers is 16,000 + 16,000 + 16,000 + 12,000 games. Shop26 Stage C2-O
+split them 16,000 / 16,000 / 14,000 / 14,000, and its 3-worker batch finished last. Code, data and notes move through git (commit, push,
 pull). Files git cannot carry (models, raw results) move over ssh with rsync from an explicit file list, never a
 whole-folder or deleting sync, and are checked by sha256 on arrival. No bundles. Never copy a Python setup between
 machines. Details and measurements: `README.md` "Python environment and
