@@ -25,6 +25,8 @@ import rust_scripted_shop as rss  # noqa: E402
 P1 = "shop26c2p1_s1+ov2"
 MODEL = ROOT / "runs" / "jackdaw_0.2.3+scoreapi.597d581" / "shop26c2p1_s1" / "final.zip"
 needs_model = pytest.mark.skipif(not MODEL.exists(), reason="needs shop26c2p1_s1's final.zip in runs/")
+FORK = pytest.mark.skipif(__import__("multiprocessing").get_context().get_start_method() != "fork",
+                          reason="the synthetic run_job reaches the workers by fork only")
 
 
 @pytest.fixture(autouse=True)
@@ -44,6 +46,7 @@ def pins(monkeypatch):
     """Every pinned model reads as its pin (only slot 1 copy 1 is on this disk) and the Round 33 arms exist (the
     engine owner adds them; a stand-in here, for admission only)."""
     monkeypatch.setattr(R, "model_sha", lambda a: R.MODEL_PINS[a])
+    monkeypatch.setattr(R, "tree_clean", lambda *a, **k: True, raising=False)   # the dev tree is dirty while editing
     for arm in R.ALL_ARMS:
         if arm not in rss.ARMS:
             monkeypatch.setitem(rss.ARMS, arm, dict(rss.ARMS["AO1C"]))
@@ -296,18 +299,40 @@ GAMES = {"a": 900, "b1": 15000, "b2": 7500}
 KIND_ARM = {"a": "SHAO1C", "b1": "RAO1C", "b2": "RR78AO1C"}
 
 
-def i0_report(path: Path, where: str, w: int, price=7.0, bpg=200000, **top) -> Path:
-    """An I0 report (the round33_i0 schema) for this checkout and runtime on `where` ("mac" or "linux") at `w` workers:
-    every arm passes at `price` worker-s and `bpg` bytes per game; `top` overrides top-level fields."""
+I0_LIST = ROOT / "notes" / "decisions" / "rust_port" / "round33" / "i0_list.tsv"
+I0_LIST_SHA256 = "60364ca0d2e70ac20d0484620e92e46004be78e2be2f4434e3250b56b517816f"
+ARM_CHECKS = {"AO1C": ("i",), "SHAO1C": ("ii",), "RAO1C": ("iii", "iv", "passes_agree"),
+              "RR78AO1C": ("iii", "iv", "passes_agree")}
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def roster_sha(n: int) -> str:
+    """Interface v2 D: sha256 of the `i0_text` of the first `n` rows of the frozen I0 list (24 base rows, then the
+    extension in order)."""
+    return sha("".join(I0_LIST.read_text().splitlines(keepends=True)[:1 + n]))
+
+
+def i0_report(path: Path, where: str, w: int, price=7.0, bpg=200000, finish=0, arm: dict | None = None,
+              **top) -> Path:
+    """An I0 report (Interface v2 D) for this checkout and runtime on `where` ("mac" or "linux") at `w` workers: every
+    arm passes every check on the 24 base games at `price` worker-s, `bpg` bytes and `finish` final-write seconds per
+    priced output; `arm` overrides fields of one arm ({arm: {field: value}}), `top` top-level fields."""
     import shop26_stage_b as s26
     from balatro_wrappers import engine_provenance
     eng = engine_provenance()
-    arms = {a: {"pass": True, "checks": {}, "games": 24, "price_worker_s": price, "bytes_per_game": bpg,
-                "coverage": {}, "results_sha256": "0" * 64} for a in R.ALL_ARMS}
+    arms = {a: {"pass": True, "checks": {c: {"pass": True} for c in ARM_CHECKS[a]}, "games": 24,
+                "price_worker_s": price, "bytes_per_game": bpg, "finish_seconds": finish, "priced_games": 24,
+                "roster_sha256": roster_sha(24), "coverage": {}, "coverage_pass": True, "error": None,
+                "results_sha256": "0" * 64} for a in R.ALL_ARMS}
+    for a, fields in (arm or {}).items():
+        arms[a] = {**arms[a], **fields}
     doc = {"tool": "round33 i0", "git_head": R.git_head(), "code_pins": R.code_pins(),
            "host": {"id": R.HOST_PINS[where], "name": where}, "machine": "test", "workers": w,
            "engine": {k: eng[k] for k in ("version", "wheel", "wheel_sha256")}, "deps": s26.dep_versions(),
-           "i0_list_sha256": "1" * 64, "arms": arms, "pass": True, **top}
+           "i0_list_sha256": I0_LIST_SHA256, "tree_clean": True, "optimize": 0, "arms": arms, "pass": True, **top}
     path.write_text(json.dumps(doc, indent=1))
     return path
 
@@ -431,6 +456,137 @@ def test_evidence_caps_given_by_hand_are_refused(pins, on_mac, tmp_path):
         evidence(tmp_path / "o", "b1", 15, rep, caps=("--time-cap", "9000", "--disk-cap", "3750000000"))
 
 
+def test_nonfrozen_report_probe(pins, on_mac, tmp_path):
+    """Sol r2 finding 2 (NONFROZEN_REPORT): a passing "round33 i0" report for the Mac at W=15 whose list hash and RAO1C
+    roster are a development list's, with 8 priced games and a one-trade coverage miss, never admits b1."""
+    dev = "order\tagent\tdeal\tpart\n" + "".join(f"{i}\t{P1}\t{974000 + i}\tbase\n" for i in range(8))
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, i0_list_sha256=sha(dev),
+                    arm={"RAO1C": {"roster_sha256": sha(dev), "priced_games": 8, "games": 8,
+                                   "coverage": {"r_trades": 1}, "coverage_pass": False}})
+    with pytest.raises(SystemExit, match="i0_list|roster|coverage"):
+        evidence(tmp_path / "o", "b1", 15, rep)
+    assert not (tmp_path / "o" / "manifest.json").exists()
+
+
+@pytest.mark.parametrize("top,arm,match", [
+    ({"i0_list_sha256": "1" * 64}, None, "i0_list_sha256"),
+    ({"tree_clean": False}, None, "tree_clean"), ({"tree_clean": "yes"}, None, "tree_clean"),
+    ({"optimize": 1}, None, "optimi"), ({"optimize": None}, None, "optimize"),
+    ({}, {"RAO1C": {"roster_sha256": "2" * 64}}, "roster"),
+    ({}, {"RAO1C": {"roster_sha256": roster_sha(23), "priced_games": 23}}, "roster"),       # short of the 24 base
+    ({}, {"RAO1C": {"priced_games": 8}}, "priced_games"),
+    ({}, {"RAO1C": {"roster_sha256": roster_sha(30), "priced_games": 24}}, "priced_games"),
+    ({}, {"RAO1C": {"priced_games": 24.0}}, "priced_games"),
+    ({}, {"RAO1C": {"coverage_pass": False}}, "coverage"),
+    ({}, {"RAO1C": {"error": "AssertionError: mask"}}, "error"),
+    ({}, {"AO1C": {"checks": {"i": {"pass": False}}}}, r"AO1C.*\bi\b"),
+    ({}, {"SHAO1C": {"checks": {}}}, r"SHAO1C.*\bii\b"),
+    ({}, {"RAO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": True}}}}, "passes_agree"),
+    ({}, {"RAO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": 1}, "passes_agree": {"pass": True}}}}, "iv"),
+    ({}, {"RAO1C": {"checks": {"iii": True, "iv": {"pass": True}, "passes_agree": {"pass": True}}}}, "iii"),
+    ({}, {"RAO1C": {"finish_seconds": -1}}, "finish_seconds"), ({}, {"RAO1C": {"finish_seconds": None}}, "finish")])
+def test_an_i0_report_must_be_the_frozen_complete_batch(pins, on_mac, tmp_path, top, arm, match):
+    """Interface v2 D and E: the frozen list, a clean tree and plain Python at I0; the arm's roster a prefix of the
+    frozen list (24 base rows, then extension rows) of `priced_games` rows; every blocking check and the arm's own
+    passing."""
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, arm=arm, **top)
+    with pytest.raises(SystemExit, match=match):
+        evidence(tmp_path / "o", "b1", 15, rep)
+
+
+@pytest.mark.parametrize("kind,arm,ok", [
+    ("a", {"RAO1C": {"coverage_pass": False}}, True),                                  # b1's coverage miss: b1 only
+    ("b1", {"RAO1C": {"coverage_pass": False}}, False),
+    ("a", {"RAO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": False}, "passes_agree": {"pass": True}}}},
+     False),                                                                            # RAO1C's checks block every run
+    ("b2", {"AO1C": {"checks": {"i": {"pass": False}}}}, False),
+    ("a", {"RR78AO1C": {"pass": False, "error": "RR only", "coverage_pass": False,
+                        "checks": {"iii": {"pass": False}}}}, True),                   # a b2-only failure: b2 only
+    ("b1", {"RR78AO1C": {"pass": False, "error": "RR only", "coverage_pass": False,
+                         "checks": {"iii": {"pass": False}}}}, True),
+    ("b2", {"RR78AO1C": {"error": "RR only"}}, False),
+    ("b2", {"RR78AO1C": {"coverage_pass": False}}, False),
+    ("b2", {"RR78AO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": False}, "passes_agree": {"pass": True}}}},
+     False),
+    ("b2", {"RR78AO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": True}}}}, False),
+    ("b1", {"RAO1C": {"roster_sha256": roster_sha(36), "priced_games": 36}}, True),    # an extended, fully priced arm
+    ("b2", {"RR78AO1C": {"roster_sha256": roster_sha(60), "priced_games": 60}}, True)])
+def test_each_run_reads_the_blocking_checks_and_its_own(pins, on_mac, tmp_path, kind, arm, ok):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, arm=arm)
+    if ok:
+        assert evidence(tmp_path / "o", kind, 15, rep)["kind"] == kind
+    else:
+        with pytest.raises(SystemExit):
+            evidence(tmp_path / "o", kind, 15, rep)
+
+
+def test_the_committed_i0_list_must_hash_to_the_pin(pins, on_mac, tmp_path, monkeypatch):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    bad = tmp_path / "i0_list.tsv"
+    bad.write_text(I0_LIST.read_text().replace("939207", "939208", 1))
+    monkeypatch.setattr(R, "I0_LIST", bad, raising=False)
+    with pytest.raises(SystemExit, match="i0_list.tsv"):
+        evidence(tmp_path / "o", "b1", 15, rep)
+
+
+def test_an_evidence_launch_needs_a_clean_tree(pins, on_mac, tmp_path, monkeypatch):
+    """Interface v2 E: the launch tree is clean (tracked files, and every pinned code file tracked), so the code pins
+    are the commit's. Development kinds do not need it."""
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    monkeypatch.setattr(R, "tree_clean", lambda *a, **k: False, raising=False)
+    with pytest.raises(SystemExit, match="clean"):
+        evidence(tmp_path / "o", "b1", 15, rep)
+    R.check_manifest(R.build_manifest("fixture", "AO1C", 1, 600, 10**8, {P1: [989000]}))
+
+
+def test_tree_clean_reads_git(tmp_path):
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True,
+                       capture_output=True)
+    git("init", "-q")
+    (tmp_path / "a.py").write_text("x = 1\n")
+    git("add", "a.py")
+    git("commit", "-q", "-m", "a")
+    assert R.tree_clean(tmp_path, ["a.py"])
+    (tmp_path / "a.py").write_text("x = 2\n")
+    assert not R.tree_clean(tmp_path, ["a.py"])                          # a tracked file changed
+    (tmp_path / "a.py").write_text("x = 1\n")
+    (tmp_path / "b.py").write_text("y = 1\n")
+    assert R.tree_clean(tmp_path, ["a.py"])                              # untracked files elsewhere are not code
+    assert not R.tree_clean(tmp_path, ["a.py", "b.py"])                  # a pinned code file is untracked
+
+
+def optimized(code: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, "-O", "-c", f"import sys; sys.path.insert(0, {str(ROOT / 'scripts')!r});"
+                           f"import round33_run as R; assert not __debug__; {code}"], capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("call", ["R.check_manifest({})", "R.pool_init(None)",
+                                  f"R.build_manifest('fixture', 'AO1C', 1, 600, 10**8, {{{P1!r}: [989000]}})"])
+def test_optimized_launch_admitted_probe(call):
+    """Sol r2 finding 3 (OPTIMIZED_LAUNCH_ADMITTED): under `python -O` (assertions stripped) admission and every pool
+    worker refuse before anything else."""
+    got = optimized(call)
+    assert got.returncode != 0 and "optimiz" in got.stderr, got.stderr[-800:]
+
+
+@FORK
+def test_a_worker_that_refuses_to_start_stops_the_run(tmp_path, monkeypatch):
+    """A pool initializer that refuses (an optimized worker) breaks the pool: the run stops non-zero with invalid.json,
+    it never hangs."""
+    def refuse(stop):
+        raise SystemExit("round33: a pool worker runs optimized")
+    monkeypatch.setattr(R, "pool_init", refuse)
+    monkeypatch.setattr(R, "chunks", lambda doc: [((P1, "AO1C", 1, (d,), {}), f"_part{i}of2")
+                                                  for i, d in enumerate([989000, 989001])])
+    out = tmp_path / "out"
+    out.mkdir()
+    t0 = time.time()
+    with pytest.raises(SystemExit):
+        R.play(out, {"deals": {"lists": {P1: [989000, 989001]}}, "workers": 2, "arm": "AO1C", "chunk_games": 1})
+    assert time.time() - t0 < 20 and (out / "invalid.json").exists()
+
+
 # ------------------------------------------------------------------------------------------------ the run
 def test_evidence_runs_start_only_under_their_watchdog(b1, mac_i0, tmp_path, monkeypatch):
     R.write_manifest(tmp_path, b1, mac_i0)
@@ -528,8 +684,6 @@ def test_fixture_run_resumes_and_finalizes(tmp_path, monkeypatch):
     assert "steps not reconciled" in (out / "invalid.json").read_text()
 
 
-FORK = pytest.mark.skipif(__import__("multiprocessing").get_context().get_start_method() != "fork",
-                          reason="the synthetic run_job reaches the workers by fork only")
 
 
 @FORK
