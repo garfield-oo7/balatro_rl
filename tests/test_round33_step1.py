@@ -307,6 +307,51 @@ def test_first_scripted_event_b2():
     assert r33.first_scripted(g, "RR") == r33.Cut(3, 2, 2)
 
 
+def r33_row(outcome="no_pass", **kw) -> dict:
+    """An r33_log row in the design's shape, defaulting to a qualifying, fully scored negative Ante 4 exit."""
+    row = {"seed": 939000, "visit": 10, "ante": 4, "step": 50, "events_before": 20, "r_guard": 1, "dollars": 30,
+           "n_jokers": 5, "agent_joker_sales": 0, "agent_joker_buys": 0, "qualifying": 1, "outcome": outcome,
+           "current_attempt": 1, "current_fail": 0, "pairs_legal": 4, "eligible": 3, "preflight_fail": 0,
+           "scorer_fail": 0, "degenerate": 0, "passing": 0, "scored": 3, "sell_sid": "", "sell_key": "",
+           "buy_sid": "", "buy_key": "", "buy_slot": "", "pre_mask_ok": "", "post_policy_ok": "",
+           "post_base_ok": "", "sale_action": "", "buy_action": "", "fully_scored_negative": 1, "receipt": "",
+           "seconds": 0.1}
+    if outcome == "swap":
+        row.update(passing=1, sell_sid=54, sell_key="j_a", buy_sid=99, buy_key="j_b", buy_slot=0, pre_mask_ok=1,
+                   post_policy_ok=1, post_base_ok=1, sale_action=300, buy_action=200, fully_scored_negative=0)
+    row.update(kw)
+    return row
+
+
+def test_i3_sides():
+    g = toy_game()
+    g["r33_log"] = [r33_row("swap", visit=9, r_guard=0, sell_sid=1, buy_sid=2),    # decision exit: not R guard
+                    r33_row("swap", visit=10, qualifying=0, agent_joker_buys=1),   # no eligibility filter
+                    r33_row("swap", visit=11)]
+    assert r33.a_first_pass(g) == (10, 54, 99)
+    g["rao_log"] = [rao_row("no_pass", 1), rao_row("swap", 3, visit=10, bd=2, sell_sid="54", buy_sid="99")]
+    g["events"][3:3] = [ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO")]
+    assert r33.b1_first_trade(g) == (10, 54, 99)
+
+
+def test_i3_both_or_neither():
+    keys = [(a, d) for a in r33.SLOT1 for d in r33.checked_allocation()]
+    a_side = {k: None for k in keys}
+    a_side[keys[5]] = (10, 54, 99)
+    b1_side = dict(a_side)
+    assert r33.i3(a_side, b1_side) == []
+    b1_side[keys[5]] = (10, 54, 98)
+    assert r33.i3(a_side, b1_side)
+    b1_side[keys[5]] = None
+    assert r33.i3(a_side, b1_side)
+    b1_side = dict(a_side)
+    b1_side[keys[7]] = (11, 1, 2)
+    assert r33.i3(a_side, b1_side)
+    b1_side = dict(a_side)
+    del b1_side[keys[0]]
+    assert "missing" in r33.i3(a_side, b1_side)[0]
+
+
 @needs_archive
 def test_compare_on_real_archive_games():
     split = r33.checked_allocation()

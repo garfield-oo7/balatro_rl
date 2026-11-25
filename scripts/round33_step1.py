@@ -339,11 +339,11 @@ def _is_scripted_row(row: dict, arm: str) -> bool:
     return row["kind"] == "reroll" or (row["kind"] == "eval" and row["outcome"] == "swap")
 
 
-def first_scripted(game: dict, arm: str) -> Cut | None:
-    """The cut at the game's first scripted event: the first `rao_log` row with outcome `swap` (arm "R", b1) or the
-    first `rr_log` row that is a reroll or an executed swap (arm "RR", b2). Cross-checked against `events`: the first
-    event with rule RAO or RR must sit at that row's `events_before`, and a game with no such row has no such event.
-    Raises ValueError on a mismatch."""
+def first_scripted_row(game: dict, arm: str) -> dict | None:
+    """The game's first scripted rule row: the first `rao_log` row with outcome `swap` (arm "R", b1; an executed trade,
+    since `fire` executes every swap outcome or raises) or the first `rr_log` row that is a reroll or an executed swap
+    (arm "RR", b2). Cross-checked against `events`: the first event with rule RAO or RR must sit at that row's
+    `events_before`, and a game with no such row has no such event. Raises ValueError on a mismatch."""
     stream = {"R": "rao_log", "RR": "rr_log"}[arm]
     row = next((r for r in game[stream] if _is_scripted_row(r, arm)), None)
     at = next((i for i, e in enumerate(game["events"]) if e["rule"] in SCRIPTED_RULES), None)
@@ -352,11 +352,16 @@ def first_scripted(game: dict, arm: str) -> Cut | None:
             raise ValueError(f"deal {game['row']['seed']}: event {at} has rule {game['events'][at]['rule']} but "
                              f"{stream} has no scripted row")
         return None
-    cut = Cut(int(row["events_before"]), int(row["visit"]), int(row["blinds_done"]))
-    if at != cut.events_before:
+    if at != int(row["events_before"]):
         raise ValueError(f"deal {game['row']['seed']}: first scripted {stream} row has events_before "
-                         f"{cut.events_before}, the first RAO/RR event is at {at}")
-    return cut
+                         f"{row['events_before']}, the first RAO/RR event is at {at}")
+    return row
+
+
+def first_scripted(game: dict, arm: str) -> Cut | None:
+    """The prefix cut at the game's first scripted event (`first_scripted_row`), or None."""
+    row = first_scripted_row(game, arm)
+    return None if row is None else Cut(int(row["events_before"]), int(row["visit"]), int(row["blinds_done"]))
 
 
 def identity_check(new: dict, arch: dict, arm: str) -> list[str]:
@@ -369,3 +374,33 @@ def identity_check(new: dict, arch: dict, arm: str) -> list[str]:
     except ValueError as e:
         return [str(e)]
     return compare(new, arch, cut)
+
+
+# ------------------------------------------------------------------------------------------------ I3
+Trade = tuple[int, int, int]   # (visit, sold sort id, bought sort id)
+
+
+def b1_first_trade(game: dict) -> Trade | None:
+    """b1's side of I3: the first executed `rao_log` firing (the same row as I2's cut)."""
+    row = first_scripted_row(game, "R")
+    return None if row is None else (int(row["visit"]), int(row["sell_sid"]), int(row["buy_sid"]))
+
+
+def a_first_pass(game: dict) -> Trade | None:
+    """(a)'s side of I3: the first `r33_log` row at an R guard exit (`r_guard` 1) whose outcome is `swap`, before either
+    eligibility filter (no qualifying or mask condition)."""
+    row = next((r for r in game["r33_log"] if int(r["r_guard"]) == 1 and r["outcome"] == "swap"), None)
+    return None if row is None else (int(row["visit"]), int(row["sell_sid"]), int(row["buy_sid"]))
+
+
+def i3(a_side: dict[tuple[str, int], Trade | None], b1_side: dict[tuple[str, int], Trade | None]) -> list[str]:
+    """Prereg section 4 I3, exact, on the 3 slot-1 copies x the 300 allocation deals: each copy-deal must be present on
+    both sides with both trades equal, or neither side trading. Returns the failures (empty: pass)."""
+    keys = [(a, d) for a in SLOT1 for d in checked_allocation()]
+    out = []
+    for name, side in (("(a)", a_side), ("b1", b1_side)):
+        missing = [k for k in keys if k not in side]
+        out += [f"{name}: {len(missing)} copy-deals missing, e.g. {missing[:3]}"] if missing else []
+    bad = [(k, a_side[k], b1_side[k]) for k in keys if k in a_side and k in b1_side and a_side[k] != b1_side[k]]
+    out += [f"{len(bad)} copy-deals differ (key, (a), b1), e.g. {bad[:3]}"] if bad else []
+    return out
