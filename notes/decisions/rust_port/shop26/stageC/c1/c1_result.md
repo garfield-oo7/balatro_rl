@@ -1,6 +1,6 @@
 # shop26 Stage C1 result and route (25 Nov 2026, run thread)
 
-Reviewed by a fresh Sol (gpt-6.2-sol, high): **AGREE, 0 blocking** (`advisor/shop26_stageC_c1_result_sol.md`; it
+Reviewed by a fresh Sol (gpt-6.2-sol, high): **AGREE, 0 blocking** (`rust_port/advisor/shop26_stageC_c1_result_sol.md`; it
 recomputed every number below from the raw shards). Its non-blocking notes are applied here.
 
 ## Sources
