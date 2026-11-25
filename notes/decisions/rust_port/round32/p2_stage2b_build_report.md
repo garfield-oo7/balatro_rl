@@ -610,14 +610,16 @@ scratch scripts.
 
 Brief: `p2_stage2b_r3_fix_brief.md` (the last round; coordinator ruling option A). Review:
 `advisor/round32_p2s2b_code_review_sol_r3.md` (loader FIX). Tests: `tests/test_round32_p2_stage2b_r3.py`
-(`cb247e611`), 14 tests, 11 red before. Commit: `79aa9b5d5`, on top of `3b8495dc3`. Only `scripts/round32_p2_load.py`
+(`cb247e611`), 14 tests, 11 red before. Commits: `79aa9b5d5` (both fixes) and `46544e0ba` (the loader comparison tightened after the advisor check), on top of
+`3b8495dc3`. Only `scripts/round32_p2_load.py`
 and `scripts/round32_p2_estimate.py` were edited. No test was edited.
 
 ### Change per probe
 
 - **`embedded_charge_type` (L9, the FIX).** `check_ledger_prefix` compared the archived prefix row at `charge.index`
-  with the D log's embedded charge row by Python equality, so `true`, `1.0` and `1` matched. It now compares
-  `rc.canon(rows[index])` with `rc.canon(charge.row)`: canonical JSON with sorted keys, which keeps the JSON type.
+  with the D log's embedded charge row by Python equality, so `true`, `1.0` and `1` matched. It now also compares
+  `rc.canon(rows[index])` with `rc.canon(charge.row)`, canonical JSON with sorted keys, which keeps the JSON type. A
+  row loads only when both comparisons agree (judgment call 56).
   The length, digest, row-count, charged-seconds, row-index and `charge_failure` replay checks are unchanged. All 8
   embedded-side members and both archived-side members now fail to load with a ValueError. The 3 guards still load,
   including the one with the keys in reverse order.
@@ -629,10 +631,13 @@ and `scripts/round32_p2_estimate.py` were edited. No test was edited.
 
 ### New judgment calls
 
-56. **Canonical JSON uses the loader's existing `rc.canon`, not a new structural equality.** The loader already
-    compares the allocation log, the weights and the zero strata through `rc.canon`. Using it here keeps one
-    definition of "same JSON". One comparison covers the embedded side and the archived side, so no separate
-    archived-side branch was needed.
+56. **Canonical JSON uses the loader's existing `rc.canon`, and Python equality stays beside it.** The loader
+    already compares the allocation log, the weights and the zero strata through `rc.canon`. But `rc.canon` first
+    passes values through jackdaw's `_to_json`, which writes a non-finite float as `{"$f": "inf"}` (or `"-inf"`,
+    `"nan"`). So canon alone gives the same string for a row holding `Infinity` and a row holding the literal dict
+    `{"$f": "inf"}`, a pair the old `!=` refused. The advisor flagged this, and a scratch probe confirmed it. The
+    check now refuses when either comparison differs, so nothing the base refused can load (`46544e0ba`). That probe
+    also checked that the collision pair is refused. One comparison covers the embedded and archived sides.
 57. **An unrepresentable integer is skipped like any unusable timing.** It does not replace an earlier usable row for
     the same unit, because the code skips the row before it writes to `secs`. That is what the probe member requires.
     The rule that the last usable row for a unit wins is unchanged. A negative overflow is skipped at the same point,
@@ -644,17 +649,22 @@ My first full run used `tests/test_round32_p2_*.py` without the r2 report's nine
 it had finished `tests/test_round32_p2_stage1.py` (168 tests passed, and that file runs from test 92 to test 131 in
 collection order). So the nine stage 1 tests that read
 `~/personal_projects/balatro_rl/runs/round32_phase1/saved_smokes/.../shop13c_s1+ov2_980607.json.gz` through
-`SMOKE_FIXTURES` ran once, and they read that fixture file. Nothing under `runs/round32_phase2/` was touched. No Phase 1
-or Phase 2 result was read or printed: the run was `pytest -q`, which prints only progress dots. That partial log
+`SMOKE_FIXTURES` ran once, and they read that fixture file. I did not check by a scan that nothing under `runs/round32_phase2/` was read. The A9 report's scan found
+the three saved-smoke helpers to be the only run-folder readers in `tests/`. No Phase 1 or Phase 2 result was printed: the run was `pytest -q`, which prints only progress dots. That partial log
 was deleted before I renamed it, so it no longer exists. The final run below deselects the nine tests, as the A9 fix
 did.
 
 ### Final counts
 
-One run after the last commit, at head `79aa9b5d5`, from 21:52 to 22:14 SGT (13:52 to 14:14 UTC). The head did not
-change during the run. Linux, `taskset -c 0-3`, with `--basetemp` and `TMPDIR` under `jobs/round32_p2_stage2b_r3_fix/`.
+One run after the last code commit, at head `46544e0ba`, from 22:16 to 22:38 SGT (14:16 to 14:38 UTC). The head did not
+change during the run. An earlier run at `79aa9b5d5` gave the same totals (log `final_79aa9b5d5.log`). Linux, `taskset -c 0-3`, with `--basetemp` and `TMPDIR` under `jobs/round32_p2_stage2b_r3_fix/`.
 Command: `jobs/round32_p2_stage2b_r3_fix/final.sh`. Log: `jobs/round32_p2_stage2b_r3_fix/final.log`. Total:
-**603 passed, 1 failed, 6 skipped, 9 deselected**, in 1340 s.
+**603 passed, 1 failed, 6 skipped, 9 deselected**, in 1337 s.
+
+The run was `-q`, so the log gives only the totals. The per-suite rows below are collection counts per file (from
+`--collect-only`), reconciled to those totals: the one failure and the skips are named in the log. Placing the 3
+`mac_only` skips in `test_round32_dispatch.py` is an inference. A grep finds the marker in that file and in no other
+suite of this run.
 
 | Suite | Result |
 |---|---|
@@ -671,6 +681,13 @@ Command: `jobs/round32_p2_stage2b_r3_fix/final.sh`. Log: `jobs/round32_p2_stage2
 - The failure, `test_round32_dispatch.py::test_charge_imports_an_earlier_ledger_once`, is **environment-only**: the
   known `~/...` path-form mismatch recorded in the build counts, r1, r2 and A9. This change touches none of its files.
 - The skips are 3 tests that need the shop13c finals in `runs/` and 3 `mac_only` tests.
+
+### Open for the coordinator
+
+- **Pre-existing loader edge, not fixed (outside the brief).** `check_ledger_prefix` sums `float(r["wall_seconds"])`
+  inside an `except` that does not list `OverflowError`. In a scratch call, a prefix row with `wall_seconds` of
+  `10**400` raised `OverflowError: int too large to convert to float`, not the loader's ValueError. This is the same
+  class of edge as the estimator one. It needs a doctored archive whose digest is restamped to match.
 
 **Data read.** Synthetic data only, apart from the incident above. `tests/test_round32.py` and
 `tests/test_round32_real.py` were not run.
