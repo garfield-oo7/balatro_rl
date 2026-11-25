@@ -474,6 +474,16 @@ def test_a_tree_changed_during_the_batch_blocks_every_launch(tmp_path, monkeypat
     assert not any(x["pass"] for x in rep["arms"].values())
 
 
+def test_a_commit_during_the_batch_blocks_every_launch(tmp_path, monkeypatch):
+    """A clean tree at both ends is not enough: the head (or the pinned code) moving mid-batch means part of the batch
+    played other code."""
+    World(monkeypatch, world_games())
+    heads = iter(["a" * 40, "b" * 40, "b" * 40])
+    monkeypatch.setattr(I.r33, "git_head", lambda: next(heads))
+    code, rep, _ = run_main(tmp_path)
+    assert code == 1 and rep["tree_clean"] is False and not any(x["pass"] for x in rep["arms"].values())
+
+
 def test_optimized_python_is_refused(tmp_path):
     import subprocess
     f = tmp_path / "dev.tsv"
