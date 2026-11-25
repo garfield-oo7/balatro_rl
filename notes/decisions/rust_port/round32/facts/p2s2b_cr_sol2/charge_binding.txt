@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol2/probes.py", line 418, in <module>
+    next(p for p in PROBES if p.__name__ == name)()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol2/probes.py", line 216, in charge_binding
+    assert not bad, f"accepted wrong embedded charge fields {bad}"
+           ^^^^^^^
+AssertionError: accepted wrong embedded charge fields [('manifest_sha256', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'), ('settings', {'D': 64, 'banks': ['A', 'B'], 'workers': 2}), ('manifest_sha256', None)]

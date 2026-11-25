@@ -1,0 +1,6 @@
+offline full caps: PASS
+refused: round32_p2_load: a shrunk run needs its full-cap prepared manifest (prepared_path) to bind the receipt's units
+refused: round32_p2_load: the full-cap prepared manifest is not the one the D log bound (timing_units_sha256)
+offline shrink: PASS
+offline shortfall, no prepared unit = False: PASS
+offline shortfall, no prepared unit = True: PASS

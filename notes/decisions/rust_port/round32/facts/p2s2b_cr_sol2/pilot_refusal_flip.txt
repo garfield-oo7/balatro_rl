@@ -1,0 +1,10 @@
+E=0.275 outside=0.060 plausible=False eligible=False
+E=0.350 outside=0.160 plausible=True eligible=True
+Traceback (most recent call last):
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol2/probes.py", line 383, in <module>
+    next(p for p in PROBES if p.__name__ == name)()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol2/probes.py", line 287, in pilot_refusal_flip
+    assert not after["direct_pilot_eligible"], "a refusal made a direct pilot eligible"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: a refusal made a direct pilot eligible

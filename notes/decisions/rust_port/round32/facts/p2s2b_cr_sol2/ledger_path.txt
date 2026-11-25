@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol2/probes.py", line 320, in <module>
+    base = lf.Case(Path(tempfile.mkdtemp(prefix="records-", dir=JOBS)))
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol2/probes.py", line 232, in ledger_path
+    rejects(lambda: offline(g))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol2/probes.py", line 60, in rejects
+    raise AssertionError("loader accepted inconsistent evidence")
+AssertionError: loader accepted inconsistent evidence

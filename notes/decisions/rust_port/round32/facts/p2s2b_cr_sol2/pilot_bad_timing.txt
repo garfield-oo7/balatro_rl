@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol2/probes.py", line 383, in <module>
+    next(p for p in PROBES if p.__name__ == name)()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol2/probes.py", line 316, in pilot_bad_timing
+    assert (cost["subtotal"] is None) == (s is True), cost
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'full_cost': 'unavailable: no input prices both arms of all 900 paired pilot games', 'formula': 'mean successful run-mode active worker seconds per completed work unit / (2 x D) x Q, Q = 900 x (summed design weight of certainly qualifying games) / 3000', 'note': 'cost enters no gate', 'subtotal': 3.75, 'why': '', 'inputs': {'host': 'recorded-mac', 'workers': 2, 'units': 1, 'mean_active_seconds': 1.0, 'D': 4, 'qualifying_weight': 100.0, 'Q': 30.0}}

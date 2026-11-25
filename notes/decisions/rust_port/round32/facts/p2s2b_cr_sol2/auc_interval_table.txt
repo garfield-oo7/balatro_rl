@@ -1,0 +1,9 @@
+expected intervals [[0.75, 1.0], [0.9656072453581679, 1.0]]
+Traceback (most recent call last):
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol2/probes.py", line 383, in <module>
+    next(p for p in PROBES if p.__name__ == name)()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol2/probes.py", line 305, in auc_interval_table
+    assert not missing, (missing, cell)
+           ^^^^^^^^^^^
+AssertionError: ([[0.75, 1.0], [0.9656072453581679, 1.0]], '| A8-Boss | 10.0 | 0.8000 [0.8000, 0.8000] | 0.9000 [0.9, 0.9] | 0.9875 [0.9875, 0.9875] | 80 / 80 | 10 / 10 | yes | 0 / 0 | 0.0000 / 0.0000 |')
