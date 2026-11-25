@@ -18,10 +18,13 @@ the manifest's caps.
 
 **The I0 binding** (prereg 7 and 8; Sol r1 finding 6). An evidence run (a, b1, b2) is admitted only against the I0
 report of its launch host (`--i0-report`, round33_i0.py's output), and on Linux also the Mac's (`--mac-i0-report`).
-The manifest pins each report's sha256. A report binds when its tool is "round33 i0", it and the arm pass, and its
-git head and code pins are this run's; the launch host's report must also have this host's id, this runtime's engine
-and deps (`runtime_env`, the `identity.engine` and `identity.s26c.deps` a worker records) and the run's worker count W.
-The caps are derived, never given (GB = 10^9 bytes):
+The manifest pins each report's sha256. A report binds as `i0_price` says (build_design.md Interface v2 D, E): the
+complete frozen batch (the committed list's hash, the arm's roster a prefix of it with every game priced, the blocking
+checks and the arm's own passing), made with plain Python from a clean tree at this run's git head and code pins. The
+launch host's report must also have this host's id, this runtime's engine and deps (`runtime_env`, the
+`identity.engine` and `identity.s26c.deps` a worker records) and the run's worker count W. An evidence launch needs a
+clean tree itself, and no Round 33 process (admission or pool worker) runs under `python -O`. The caps are derived,
+never given (GB = 10^9 bytes):
 
 | Run | Mac time cap | Disk cap |
 |---|---|---|
@@ -45,6 +48,7 @@ import subprocess
 import sys
 from fractions import Fraction
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -97,10 +101,18 @@ MANIFEST_TYPES = {"tool": str, "kind": str, "arm": str, "arms": (list, str), "ag
                   "i0_mac_report_sha256": (str, None)}
 MANIFEST_KEYS = tuple(MANIFEST_TYPES)
 
-#: the I0 report (round33_i0.py) fields admission reads (None: present, any type)
+#: the I0 report (round33_i0.py; build_design.md Interface v2 D) top-level fields admission reads (None: any type)
 I0_TOOL = "round33 i0"
 I0_TYPES = {"tool": str, "git_head": str, "code_pins": (dict, str), "host": {"id": str, "name": str}, "machine": None,
-            "workers": int, "engine": dict, "deps": (dict, str), "i0_list_sha256": str, "arms": dict, "pass": bool}
+            "workers": int, "engine": dict, "deps": (dict, str), "i0_list_sha256": str, "tree_clean": bool,
+            "optimize": int, "arms": dict, "pass": bool}
+#: the committed frozen I0 list (its sha256 is round33_step1.I0_SHA256): 24 base rows, then the extension in order
+I0_LIST = ROOT / "notes" / "decisions" / "rust_port" / "round33" / "i0_list.tsv"
+I0_BASE = 24
+#: Interface v2 E: the I0 checks every evidence run needs ({arm: check names}); b2 adds RR78AO1C's own
+BLOCKING_CHECKS = {"AO1C": ("i",), "SHAO1C": ("ii",), "RAO1C": ("iii", "iv", "passes_agree")}
+KIND_CHECKS = {"a": BLOCKING_CHECKS, "b1": BLOCKING_CHECKS,
+               "b2": {**BLOCKING_CHECKS, "RR78AO1C": ("iii", "iv", "passes_agree")}}
 MAC_TIME_CAP = {"a": 1800, "b1": 9000, "b2": 5400}       # prereg 7: 0.5, 2.5 and 1.5 active Mac hours
 A_DISK_CAP = 500_000_000                                # prereg 7: (a)'s fixed 0.5 GB (GB = 10^9 bytes)
 DISK_MARGIN = Fraction(5, 4)                            # prereg 7: (b1), (b2) disk cap = 1.25 x bytes per game x games
@@ -133,6 +145,24 @@ def git_head() -> str:
     if g.returncode != 0:
         raise SystemExit(f"round33: git rev-parse failed: {g.stderr.strip()}")
     return g.stdout.strip()
+
+
+def tree_clean(root: Path = ROOT, files: list[str] | tuple = ()) -> bool:
+    """No tracked file under `root` differs from HEAD (`git status --porcelain --untracked-files=no` is empty) and every
+    path in `files` is tracked, so working-tree hashes of those files are the commit's."""
+    st = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"], capture_output=True,
+                        text=True)
+    ls = subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", "--", *files], capture_output=True,
+                        text=True)
+    return st.returncode == 0 and st.stdout.strip() == "" and ls.returncode == 0
+
+
+def refuse_optimized(where: str) -> None:
+    """Python run with -O or PYTHONOPTIMIZE strips the assert statements that carry the isolation, mask and execution
+    checks (Sol r2 finding 3): refused."""
+    if sys.flags.optimize != 0 or not __debug__:
+        raise SystemExit(f"round33: {where} runs optimized Python (sys.flags.optimize {sys.flags.optimize}); its "
+                         f"assertions would not run; refused")
 
 
 def host_id() -> str:
@@ -239,24 +269,82 @@ def load_i0(path: str | Path, what: str) -> tuple[str, dict]:
     return hashlib.sha256(raw).hexdigest(), rep
 
 
-def i0_arm(rep: dict, arm: str, what: str) -> tuple[Fraction, Fraction]:
-    """The report's (price_worker_s, bytes_per_game) for `arm`, after its tool, its pass and the arm's pass."""
+class Price(NamedTuple):
+    """One host's I0 price of an arm (Interface v2 D): at `workers` W, mean end-to-end worker-s per game and bytes per
+    game over the `games` priced games, and the driver's final-write seconds for that priced output."""
+    workers: int
+    worker_s: Fraction
+    bytes_per_game: Fraction
+    finish_seconds: Fraction
+    games: int
+
+
+def i0_rosters() -> dict[str, int]:
+    """{roster_sha256: n} for n = 24..60: the first n rows of the committed frozen I0 list (the 24 base rows, then an
+    extension prefix) as `round33_step1.i0_text` writes them. SystemExit unless the file hashes to I0_SHA256."""
+    import round33_step1 as s1
+    raw = I0_LIST.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != s1.I0_SHA256:
+        raise SystemExit(f"round33: {I0_LIST} does not hash to the frozen I0 list {s1.I0_SHA256}")
+    lines = raw.decode().splitlines(keepends=True)
+    return {hashlib.sha256("".join(lines[:1 + n]).encode()).hexdigest(): n for n in range(I0_BASE, len(lines))}
+
+
+def i0_price(rep: dict, kind: str, what: str) -> Price:
+    """Run `kind`'s arm price from an I0 report that admits it (Interface v2 D, E), else SystemExit: tool "round33 i0"
+    passing, made with plain Python from a clean tree at this run's git head and code pins, on the frozen I0 list; the
+    arm passing with no error, its numbers exact and in range, its roster the frozen list's 24 base rows plus an
+    extension prefix with `priced_games` its length, coverage passed for b1 and b2; and every check KIND_CHECKS names
+    passing (AO1C i, SHAO1C ii and RAO1C iii, iv, passes_agree for every run; RR78AO1C's for b2)."""
+    import round33_step1 as s1
+    arm = KIND_ARMS[kind][0]
     if rep["tool"] != I0_TOOL:
         raise SystemExit(f"round33: the {what}'s tool is {rep['tool']!r}, not {I0_TOOL!r}")
     if rep["pass"] is not True:
         raise SystemExit(f"round33: the {what} does not pass")
-    a = rep["arms"].get(arm)
-    if not isinstance(a, dict) or a.get("pass") is not True:
-        raise SystemExit(f"round33: the {what} has no passing {arm} (arms {sorted(rep['arms'])})")
-    out = []
-    for k in ("price_worker_s", "bytes_per_game"):
-        v = a.get(k)
-        if type(v) not in (int, Fraction) or v <= 0:
-            raise SystemExit(f"round33: the {what}'s {arm} {k} must be a positive number, not {v!r}")
-        out.append(Fraction(v))
-    if type(rep["workers"]) is not int or rep["workers"] < 1:
+    if rep["optimize"] != 0:
+        raise SystemExit(f"round33: the {what} ran optimized Python (optimize {rep['optimize']}); its checks did not run")
+    if rep["tree_clean"] is not True:
+        raise SystemExit(f"round33: the {what} was not made from a clean tree (tree_clean {rep['tree_clean']})")
+    if rep["i0_list_sha256"] != s1.I0_SHA256:
+        raise SystemExit(f"round33: the {what}'s i0_list_sha256 {rep['i0_list_sha256']} is not the frozen I0 list's "
+                         f"{s1.I0_SHA256}")
+    if rep["git_head"] != git_head():
+        raise SystemExit(f"round33: the {what}'s git head {rep['git_head']} is not this run's {git_head()}")
+    pins = code_pins()
+    if rep["code_pins"] != pins:
+        diff = sorted(k for k in set(pins) | set(rep["code_pins"]) if pins.get(k) != rep["code_pins"].get(k))
+        raise SystemExit(f"round33: the {what}'s code pins differ from this run's for {diff}")
+    if rep["workers"] < 1:
         raise SystemExit(f"round33: the {what}'s worker count must be a positive integer ({rep['workers']!r})")
-    return out[0], out[1]
+    x = rep["arms"].get(arm)
+    if not isinstance(x, dict) or x.get("pass") is not True:
+        raise SystemExit(f"round33: the {what} has no passing {arm} (arms {sorted(rep['arms'])})")
+    if x.get("error") is not None:
+        raise SystemExit(f"round33: the {what}'s {arm} records an error: {x['error']!r}")
+    num = {}
+    for k, low in (("price_worker_s", 0), ("bytes_per_game", 0), ("finish_seconds", None)):
+        v = x.get(k)
+        if type(v) not in (int, Fraction) or (v <= 0 if low == 0 else v < 0):
+            raise SystemExit(f"round33: the {what}'s {arm} {k} must be a {'positive' if low == 0 else 'non-negative'} "
+                             f"number, not {v!r}")
+        num[k] = Fraction(v)
+    n = i0_rosters().get(x.get("roster_sha256"))
+    if n is None:
+        raise SystemExit(f"round33: the {what}'s {arm} roster_sha256 {x.get('roster_sha256')} is not the frozen I0 "
+                         f"list's 24 base rows plus an extension prefix")
+    if type(x.get("priced_games")) is not int or x["priced_games"] != n:
+        raise SystemExit(f"round33: the {what}'s {arm} priced_games {x.get('priced_games')!r} is not its roster's {n} "
+                         f"games (the price covers every game of the arm)")
+    if kind != "a" and x.get("coverage_pass") is not True:
+        raise SystemExit(f"round33: the {what}'s {arm} coverage did not pass (coverage_pass {x.get('coverage_pass')!r})")
+    for a, names in KIND_CHECKS[kind].items():
+        checks = rep["arms"][a].get("checks") if isinstance(rep["arms"].get(a), dict) else None
+        for c in names:
+            got = checks.get(c) if isinstance(checks, dict) else None
+            if not isinstance(got, dict) or got.get("pass") is not True:
+                raise SystemExit(f"round33: the {what}'s {a} check {c} does not pass ({got!r}); run ({kind}) needs it")
+    return Price(rep["workers"], num["price_worker_s"], num["bytes_per_game"], num["finish_seconds"], n)
 
 
 def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) -> dict:
@@ -267,13 +355,8 @@ def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) 
         raise SystemExit(f"round33: run ({kind}) needs its launch host's I0 report (--i0-report); its caps are derived "
                          f"from it")
     sha, rep = load_i0(i0["report"], "I0 report")
-    price, bpg = i0_arm(rep, arm, "I0 report")
-    if rep["git_head"] != git_head():
-        raise SystemExit(f"round33: the I0 report's git head {rep['git_head']} is not this run's {git_head()}")
-    pins = code_pins()
-    if rep["code_pins"] != pins:
-        diff = sorted(k for k in set(pins) | set(rep["code_pins"]) if pins.get(k) != rep["code_pins"].get(k))
-        raise SystemExit(f"round33: the I0 report's code pins differ from this run's for {diff}")
+    here = i0_price(rep, kind, "I0 report")
+    price, bpg = here.worker_s, here.bytes_per_game
     if rep["host"]["id"] != host_id():
         raise SystemExit(f"round33: the I0 report's host {rep['host']['id']} is not this host {host_id()}")
     env = runtime_env()
@@ -293,12 +376,10 @@ def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) 
             raise SystemExit(f"round33: a Linux launch of ({kind}) needs the Mac I0 report too (--mac-i0-report; "
                              f"prereg 7: the Mac price decides whether the arm can run here)")
         mac_sha, mac = load_i0(i0["mac_report"], "Mac I0 report")
-        mac_price, mac_bpg = i0_arm(mac, arm, "Mac I0 report")
         if mac["host"]["id"] != HOST_PINS["mac"]:
             raise SystemExit(f"round33: the Mac I0 report's host {mac['host']['id']} is not the Mac {HOST_PINS['mac']}")
-        if mac["git_head"] != rep["git_head"] or mac["code_pins"] != rep["code_pins"]:
-            raise SystemExit("round33: the Mac I0 report's git head or code pins are not this run's")
-        mac_w = mac["workers"]
+        m = i0_price(mac, kind, "Mac I0 report")
+        mac_w, mac_price, mac_bpg = m.workers, m.worker_s, m.bytes_per_game
     mac_cap = MAC_TIME_CAP[kind]
     if games * mac_price > mac_cap * mac_w:
         raise SystemExit(f"round33: ({kind}) does not fit: {games} games x {float(mac_price)} worker-s (Mac I0) > "
@@ -315,6 +396,7 @@ def check_manifest(doc: dict, i0: dict | None = None) -> None:
     """Every refusal of a Round 33 run, against the manifest, this checkout, model files, host and runtime, and for an
     evidence run its I0 report(s) at the paths `i0` names (i0_envelope). SystemExit on the first mismatch; no game,
     engine or pool is touched."""
+    refuse_optimized("admission")
     if not isinstance(doc, dict) or sorted(doc) != sorted(MANIFEST_KEYS):
         raise SystemExit(f"round33: the manifest needs exactly {MANIFEST_KEYS} with tool {TOOL!r}")
     check_types(doc, MANIFEST_TYPES, "manifest")
@@ -371,6 +453,9 @@ def check_manifest(doc: dict, i0: dict | None = None) -> None:
         if doc["i0_report_sha256"] is not None or doc["i0_mac_report_sha256"] is not None:
             raise SystemExit(f"round33: a {kind} run binds no I0 report")
         return
+    if not tree_clean(ROOT, [f"scripts/{f}" for f in sorted(doc["code"])]):
+        raise SystemExit(f"round33: run ({kind}) launches from a clean tree only (a tracked file differs from HEAD "
+                         f"{doc['git']}, or a pinned code file is untracked); commit first")
     games = sum(len(v) for v in deals["lists"].values())
     want = i0_envelope(kind, arm, doc["workers"], games, i0)
     for k in ("i0_report_sha256", "i0_mac_report_sha256"):
@@ -386,6 +471,7 @@ def build_manifest(kind: str, arm: str, workers: int, time_cap: int | None = Non
                    i0: dict | None = None) -> dict:
     """The manifest of one run: (a), (b1), (b2) from their frozen rules (no `lists`) with caps derived from the I0
     report(s) `i0` names (no caps given); `fixture` and `I0` from `lists` and the given caps."""
+    refuse_optimized("admission")
     bound = {"i0_report_sha256": None, "i0_mac_report_sha256": None}
     if kind in EVIDENCE_KINDS:
         if lists is not None:
@@ -481,8 +567,9 @@ _STOP = None                                              # the pool's stop flag
 
 
 def pool_init(stop) -> None:
-    """Each worker: one torch thread, and the run's shared stop flag."""
+    """Each worker: plain Python only (refuse_optimized), one torch thread, and the run's shared stop flag."""
     global _STOP
+    refuse_optimized("a pool worker")
     from machine import cap_torch_threads
     cap_torch_threads(1)
     _STOP = stop
