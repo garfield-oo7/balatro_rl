@@ -750,16 +750,31 @@ def test_watchdog_under_nohup_ignores_a_hangup(tmp_path):
     assert proc.wait(timeout=30) == 0 and exit_code(out) == "0"
 
 
-def finished_child(out: Path, pad: int = 0) -> str:
-    """A child that writes a finished b1-like OUT (manifest, results, done.json bound to both) and exits 0; `pad` bytes
-    of results push OUT over a disk cap on the final write."""
-    return (f"import hashlib, json, pathlib; o = pathlib.Path({str(out)!r});"
-            f"(o / 'manifest.json').write_text('{{}}');"
-            f"r = json.dumps({{'results': [], 'pad': 'x' * {pad}}}); (o / 'results.json').write_text(r);"
-            f"d = {{'kind': 'b1', 'arm': 'RAO1C', 'validity': [], 'ao_check': 'pass',"
-            f" 'manifest_sha256': hashlib.sha256((o / 'manifest.json').read_bytes()).hexdigest(),"
-            f" 'results_sha256': hashlib.sha256(r.encode()).hexdigest()}};"
-            f"(o / 'done.json').write_text(json.dumps(d))")
+FINISHED_CHILD = r"""
+import hashlib, json, pathlib
+o = pathlib.Path(OUT)
+(o / 'ckpt').mkdir(parents=True, exist_ok=True)
+(o / 'manifest.json').write_text(json.dumps({'kind': KIND, 'arm': 'RAO1C',
+                                             'caps': {'time_seconds': 60, 'disk_bytes': 100000000}}))
+ck = {}
+for n in ('a_RAO1C_part0of2.jsonl', 'a_RAO1C_part1of2.jsonl'):
+    b = (json.dumps({'seed': n}) + '\n').encode()
+    (o / 'ckpt' / n).write_bytes(b)
+    ck[n] = hashlib.sha256(b).hexdigest()
+r = json.dumps({'results': [], 'pad': 'x' * PAD})
+(o / 'results.json').write_text(r)
+d = {'kind': KIND, 'arm': 'RAO1C', 'validity': [], 'ao_check': 'pass',
+     'manifest_sha256': hashlib.sha256((o / 'manifest.json').read_bytes()).hexdigest(),
+     'results_sha256': hashlib.sha256(r.encode()).hexdigest(), 'ckpt_sha256': ck,
+     'ckpt_set_sha256': hashlib.sha256(''.join(f'{k}\t{v}\n' for k, v in sorted(ck.items())).encode()).hexdigest()}
+(o / 'done.json').write_text(json.dumps(d))
+"""
+
+
+def finished_child(out: Path, pad: int = 0, kind: str = "b1") -> str:
+    """A child that writes a finished b1-like OUT (a manifest with its kind and caps, two checkpoints, results, and a
+    done.json bound to all three) and exits 0; `pad` bytes of results push OUT over a disk cap on the final write."""
+    return f"OUT, PAD, KIND = {str(out)!r}, {pad}, {kind!r}\n" + FINISHED_CHILD
 
 
 def test_cap_exit_disagrees_probe(tmp_path):
@@ -790,6 +805,69 @@ def test_a_clean_finished_out_certifies_and_a_changed_one_does_not(tmp_path):
     (out / "results.json").write_text("{}")
     with pytest.raises(SystemExit, match="results_sha256"):
         R.certify(out)
+
+
+def test_ckpt_swap_with_same_hash_probe_certify_side(tmp_path):
+    """Sol r2 finding 1 (CKPT_SWAP_WITH_SAME_HASH), certify side (Interface v2 A): done.json binds every checkpoint's
+    bytes and the exact set; a changed, added, missing or stray file under ckpt is refused while results, manifest and
+    done.json stay fixed. finalize_panel's .jsonl.gz form certifies when its decompressed bytes are the bound ones."""
+    import gzip
+    out = tmp_path / "out"
+    assert watchdog(out, finished_child(out)).returncode == 0
+    assert R.certify(out)["ckpt_set_sha256"]
+    ck = out / "ckpt" / "a_RAO1C_part0of2.jsonl"
+    good = ck.read_bytes()
+    ck.write_bytes(good.replace(b"part0", b"part9"))                      # one game's record changed
+    with pytest.raises(SystemExit, match="ckpt"):
+        R.certify(out)
+    ck.write_bytes(good)
+    for name in ("b_RAO1C.jsonl", "notes.txt"):                          # an added checkpoint, a stray file
+        (out / "ckpt" / name).write_bytes(b"")
+        with pytest.raises(SystemExit, match="ckpt"):
+            R.certify(out)
+        (out / "ckpt" / name).unlink()
+    other = out / "ckpt" / "a_RAO1C_part1of2.jsonl"
+    os.replace(other, tmp_path / "aside")                                 # a missing checkpoint
+    with pytest.raises(SystemExit, match="ckpt"):
+        R.certify(out)
+    os.replace(tmp_path / "aside", other)
+    for f in sorted((out / "ckpt").glob("*.jsonl")):                     # finalize_panel's form
+        f.with_name(f.name + ".gz").write_bytes(gzip.compress(f.read_bytes()))
+        f.unlink()
+    assert R.certify(out)["kind"] == "b1"
+    gz = out / "ckpt" / "a_RAO1C_part0of2.jsonl.gz"
+    gz.write_bytes(gzip.compress(good.replace(b"part0", b"part9")))
+    with pytest.raises(SystemExit, match="ckpt"):
+        R.certify(out)
+    gz.write_bytes(gzip.compress(good))
+    done = json.loads((out / "done.json").read_text())
+    (out / "done.json").write_text(json.dumps({**done, "ckpt_set_sha256": "0" * 64}))
+    with pytest.raises(SystemExit, match="ckpt"):
+        R.certify(out)
+
+
+def test_gate_certifier_mismatch_probe_certify_side(tmp_path):
+    """Sol r2 finding 1 (GATE_CERTIFIER_MISMATCH), certify side: a finished b1 OUT with no watchdog ledger is never
+    certified, and neither is one whose done.json names another kind than its manifest (the manifest decides that
+    the ledger is required)."""
+    out = tmp_path / "out"
+    assert subprocess.run([sys.executable, "-c", finished_child(out)]).returncode == 0
+    with pytest.raises(SystemExit, match="ledger|exit row"):
+        R.certify(out)
+    done = json.loads((out / "done.json").read_text())
+    (out / "done.json").write_text(json.dumps({**done, "kind": "fixture"}))
+    with pytest.raises(SystemExit, match="kind|ledger|exit row"):
+        R.certify(out)
+
+
+def test_importing_the_driver_loads_no_engine():
+    """Interface v2 A: `import round33_run` (round33_step1 imports it for certify) loads no engine module."""
+    code = (f"import sys; sys.path.insert(0, {str(ROOT / 'scripts')!r}); import round33_run;"
+            "bad = [m for m in ('jackdaw', 'torch', 'sb3_contrib', 'stable_baselines3', 'rust_scripted_shop',"
+            " 'rust_shop_panel', 'shop26_stage_b', 'shop26_stage_c', 'balatro_wrappers') if m in sys.modules];"
+            "print(bad); sys.exit(1 if bad else 0)")
+    got = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert got.returncode == 0, got.stdout + got.stderr
 
 
 def test_capped_beats_done_in_run(b1, mac_i0, tmp_path):
