@@ -830,9 +830,14 @@ WATCHDOG =ROOT / "scripts" / "round33_watchdog.py"
 TICK = "0.1"
 
 
-def watchdog(out: Path, child: str, time_cap="60", disk_cap="100000000", grace="1", wait=True):
-    cmd = [sys.executable, str(WATCHDOG), "--out", str(out), "--time-cap", time_cap, "--disk-cap", disk_cap,
-           "--tick", TICK, "--grace", grace, "--", sys.executable, "-c", child]
+def watchdog(out: Path, child: str, time_cap="60", disk_cap="100000000", grace="1", wait=True, mac=False):
+    """The watchdog on `child`; `mac` runs it under the Mac host rule (round33_watchdog.MAC) on any host."""
+    args = ["--out", str(out), "--time-cap", time_cap, "--disk-cap", disk_cap, "--tick", TICK, "--grace", grace, "--",
+            sys.executable, "-c", child]
+    cmd = [sys.executable, str(WATCHDOG), *args]
+    if mac:                                       # the comment keeps `pause OUT` recognising its watchdog process
+        cmd = [sys.executable, "-c", f"# round33_watchdog.py\nimport sys; sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
+               f"import round33_watchdog as W; W.MAC = True; sys.exit(W.main({args!r}))"]
     proc = subprocess.Popen(cmd)
     if wait:
         proc.wait(timeout=60)
@@ -1161,20 +1166,21 @@ def test_active_gap_probe(tmp_path):
     assert exit_code(out) == str(W.CAPPED_EXIT)
 
 
-def test_pause_and_resume_commands_exclude_only_the_pause(tmp_path):
-    """`round33_watchdog.py pause OUT` stops the child's group and `resume OUT` continues it; the ledger records the
-    interval and it is not counted. The child's own work (30 x 0.05 s) is counted."""
-    out = tmp_path / "out"
-    beat = tmp_path / "beat"
-    child = (f"import time\nfor i in range(30):\n    open({str(beat)!r}, 'w').write(str(i)); time.sleep(0.05)")
-    proc = watchdog(out, child, wait=False)
+CTL = [sys.executable, str(WATCHDOG)]
+BEATS = "import time\nfor i in range(30):\n    open({beat!r}, 'w').write(str(i)); time.sleep(0.05)"
+
+
+def test_mac_pause_commands_exclude_only_the_pause(tmp_path):
+    """Mac rule (prereg 7, A1): `pause OUT` stops the child's group and `resume OUT` continues it; the ledger records
+    the interval and it is not counted. The child's own work (30 x 0.05 s) is counted."""
+    out, beat = tmp_path / "out", tmp_path / "beat"
+    proc = watchdog(out, BEATS.format(beat=str(beat)), wait=False, mac=True)
     time.sleep(0.5)
-    ctl = [sys.executable, str(WATCHDOG)]
-    assert subprocess.run([*ctl, "pause", str(out)], timeout=30).returncode == 0
+    assert subprocess.run([*CTL, "pause", str(out)], timeout=30).returncode == 0
     held = beat.read_text()
     time.sleep(1.5)
     assert beat.read_text() == held                                      # the child's group is stopped
-    assert subprocess.run([*ctl, "resume", str(out)], timeout=30).returncode == 0
+    assert subprocess.run([*CTL, "resume", str(out)], timeout=30).returncode == 0
     assert proc.wait(timeout=30) == 0 and exit_code(out) == "0"
     rows = ledger(out)
     events = [r["event"] for r in rows]
@@ -1184,6 +1190,50 @@ def test_pause_and_resume_commands_exclude_only_the_pause(tmp_path):
     assert t_resume - t_pause >= 1.4
     wall = float(rows[-1]["epoch"]) - float(rows[0]["epoch"])
     assert 1.2 < float(rows[-1]["active"]) < wall - 1.2
+
+
+def test_mac_a_hand_cont_inside_a_pause_is_charged(tmp_path):
+    """Mac rule: a pause the watchdog made, then continued by hand (`kill -CONT`): the child plays on, and that play is
+    charged, never excluded as part of the pause."""
+    out, beat = tmp_path / "out", tmp_path / "beat"
+    proc = watchdog(out, BEATS.format(beat=str(beat)), wait=False, mac=True)
+    time.sleep(0.3)
+    assert subprocess.run([*CTL, "pause", str(out)], timeout=30).returncode == 0
+    os.killpg(started_child(out), signal.SIGCONT)
+    assert proc.wait(timeout=30) == 0
+    assert float(ledger(out)[-1]["active"]) > 1.3                        # 1.5 s of work, all of it charged
+
+
+def test_mac_an_out_of_band_stop_is_charged_and_logged(tmp_path):
+    """Mac rule (council r3): a group stopped by hand, not by `pause OUT`, is charged as active time and logged as
+    `oob_pause` rows at the ticks that observed it stopped."""
+    out, beat = tmp_path / "out", tmp_path / "beat"
+    proc = watchdog(out, BEATS.format(beat=str(beat)), wait=False, mac=True)
+    time.sleep(0.3)
+    child = started_child(out)
+    os.killpg(child, signal.SIGSTOP)
+    time.sleep(1.0)
+    os.killpg(child, signal.SIGCONT)
+    assert proc.wait(timeout=30) == 0
+    rows = ledger(out)
+    oob = [r for r in rows if r["event"] == "oob_pause"]
+    assert len(oob) >= 5 and sum(float(r["counted"]) for r in oob) > 0.5
+    assert float(rows[-1]["active"]) > float(rows[-1]["epoch"]) - float(rows[0]["epoch"]) - 0.3
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="the Linux host rule")
+def test_linux_wall_pause_probe(tmp_path):
+    """Sol r3 finding 4 (LINUX_WALL_PAUSE): on Linux the cap is in wall hours, pauses included (A1). A 1.5 s cap, 0.3 s
+    of play, then a 1.5 s pause through `pause OUT`, then 0.7 s more play (1.0 s in all): the run is capped during the
+    pause, never a success."""
+    out, beat = tmp_path / "out", tmp_path / "beat"
+    proc = watchdog(out, BEATS.format(beat=str(beat)).replace("30", "20"), time_cap="1.5", wait=False)
+    time.sleep(0.3)
+    assert subprocess.run([*CTL, "pause", str(out)], timeout=30).returncode == 0
+    time.sleep(1.5)
+    subprocess.run([*CTL, "resume", str(out)], timeout=30, capture_output=True)
+    assert proc.wait(timeout=30) == W.CAPPED_EXIT
+    assert json.loads((out / W.CAPPED).read_text())["reason"] == "time"
 
 
 def write_ledger(out: Path, rows: list[dict]) -> None:
