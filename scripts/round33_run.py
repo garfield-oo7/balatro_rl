@@ -563,8 +563,15 @@ def check_watchdog(out: Path, doc: dict) -> None:
     w = json.loads(env)
     want = {"out": str(Path(out).resolve()), "time_seconds": doc["caps"]["time_seconds"],
             "disk_bytes": doc["caps"]["disk_bytes"]}
-    if w != want:
-        raise SystemExit(f"round33: the watchdog enforces {w}, the manifest needs {want}")
+    if {k: w.get(k) for k in want} != want or sorted(w) != sorted([*want, "segment"]) \
+            or type(w["segment"]) is not int or w["segment"] < 1:
+        raise SystemExit(f"round33: the watchdog enforces {w}, the manifest needs {want} and a segment number")
+
+
+def watchdog_segment() -> int | None:
+    """The watchdog segment this driver runs in (round33_watchdog's ROUND33_WATCHDOG `segment`), None unwatched."""
+    env = os.environ.get(wd.ENV)
+    return None if env is None else json.loads(env)["segment"]
 
 
 def chunks(doc: dict) -> list[tuple[tuple, str]]:
@@ -806,8 +813,8 @@ def play_out(out: Path, sha256: str | None = None, i0: dict | None = None) -> di
     if (out / "invalid.json").exists():
         raise SystemExit(f"round33: {out / 'invalid.json'} exists; an unresolved run never starts again")
     if (out / "done.json").exists():
-        print(f"round33: {out} is done; nothing to do")
-        return json.loads((out / "done.json").read_text())
+        raise SystemExit(f"round33: {out / 'done.json'} exists; a finished run is never run again (its producing "
+                         f"segment's exit decides certification: round33_run.py certify)")
     doc = admit(out, sha256, i0)
     check_watchdog(out, doc)
     msha = manifest_sha(out)
@@ -830,7 +837,7 @@ def play_out(out: Path, sha256: str | None = None, i0: dict | None = None) -> di
     size = wd.tree_bytes(out)
     done = {"manifest_sha256": msha, "kind": doc["kind"], "arm": doc["arm"], "games": games, "played": played,
             "results_sha256": hashlib.sha256(text.encode()).hexdigest(), "validity": bad, "ao_check": "pass",
-            "ckpt_sha256": ck, "ckpt_set_sha256": ckpt_set_sha256(ck),
+            "ckpt_sha256": ck, "ckpt_set_sha256": ckpt_set_sha256(ck), "segment": watchdog_segment(),
             "cached": games - played, "workers": doc["workers"], "chunks": len(chunks(doc)),
             "wall_seconds": round(time.time() - t0, 3), "finish_seconds": round(time.time() - t1, 3),
             "worker_seconds": round(worker_s, 3), "worker_s_per_game": round(worker_s / played, 3) if played else None,
@@ -868,10 +875,12 @@ def ckpt_set_sha256(digests: dict[str, str]) -> str:
 def certify(out: Path) -> dict:
     """OUT's done.json when OUT is a finished, uncapped, valid run, else SystemExit: no capped.json or invalid.json;
     done.json bound to OUT's manifest (its kind and arm), the results.json bytes and every checkpoint (`ckpt_sha256`,
-    the exact set, `ckpt_set_sha256`), with no validity problems and ao_check "pass"; and, for an evidence run by its
-    manifest or any run under the watchdog (a ledger exists), a readable ledger whose last segment ended with its exit
-    row and OUT.exit 0, so the cap verdict covers the final write. The one certifier: round33_step1's gates call it
-    (Interface v2 A, B)."""
+    the exact set, `ckpt_set_sha256`), with no validity problems and ao_check "pass"; and certified by the watchdog
+    segment that wrote done.json (its `segment`, Sol r3 finding 1): a bounded ledger (round33_watchdog.audit) holding
+    that segment's exit row with code 0 and active seconds within the manifest's time cap, so the cap verdict covers
+    its final write. A later segment cannot supply the success (the driver never reruns a done OUT). Only an unwatched
+    non-evidence run (no segment, no ledger) certifies without one. Reads OUT alone: no git head, host or path outside
+    it, so a copied OUT certifies anywhere. The one certifier: round33_step1's gates call it (Interface v2 A, B)."""
     out = Path(out)
     for name, why in ((wd.CAPPED, "capped"), ("invalid.json", "unresolved")):
         if (out / name).exists():
@@ -901,16 +910,18 @@ def certify(out: Path) -> dict:
     if done.get("validity") != [] or done.get("ao_check") != "pass":
         raise SystemExit(f"round33: done.json records validity {done.get('validity')} and ao_check "
                          f"{done.get('ao_check')}")
-    if man["kind"] in EVIDENCE_KINDS or (out / wd.LEDGER).exists():
-        active = wd.audit(out)                            # SystemExit on uncertain or unbounded accounting
-        cap = man.get("caps", {}).get("time_seconds") if isinstance(man.get("caps"), dict) else None
-        if type(cap) is not int or active > cap:
-            raise SystemExit(f"round33: {out / wd.LEDGER} records {active} active seconds against the manifest's time "
-                             f"cap {cap!r}")
-        ex = wd.exit_path(out)
-        code = ex.read_text().strip() if ex.exists() else None
-        if code != "0":
-            raise SystemExit(f"round33: {ex} reads {code!r}, not 0; the watchdog's exit verdict does not pass")
+    seg = done.get("segment")
+    if seg is None:
+        if man["kind"] in EVIDENCE_KINDS or (out / wd.LEDGER).exists():
+            raise SystemExit(f"round33: done.json names no watchdog segment; a run ({man['kind']}), or any OUT with a "
+                             f"ledger, certifies only by the segment that produced it")
+        return done
+    rows = wd.audit(out)                                  # SystemExit on uncertain or unbounded accounting
+    ends = [r for r in rows if r["event"] == "exit" and r["segment"] == str(seg)] if type(seg) is int else []
+    cap = man.get("caps", {}).get("time_seconds") if isinstance(man.get("caps"), dict) else None
+    if len(ends) != 1 or ends[0]["code"] != "0" or type(cap) is not int or float(ends[0]["active"]) > cap:
+        raise SystemExit(f"round33: done.json's segment {seg!r} has no exit row with code 0 within the manifest's time "
+                         f"cap {cap!r} in {out / wd.LEDGER} ({ends}); its producing segment did not succeed")
     return done
 
 

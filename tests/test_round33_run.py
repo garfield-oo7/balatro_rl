@@ -672,7 +672,8 @@ def test_a_capped_or_done_out_is_never_played(b1, mac_i0, tmp_path):
     done = tmp_path / "done_out"
     R.write_manifest(done, b1, mac_i0)
     (done / "done.json").write_text('{"games": 15000}')
-    assert R.run(done) == {"games": 15000}
+    with pytest.raises(SystemExit, match="never run again"):
+        R.run(done)
 
 
 def test_chunks_are_contiguous_and_cover_each_list_in_order(mac_i0):
@@ -876,7 +877,7 @@ def test_watchdog_tells_the_child_its_caps(tmp_path):
     child = f"import os; open({str(tmp_path / 'env.json')!r}, 'w').write(os.environ['{W.ENV}'])"
     assert watchdog(out, child, time_cap="77", disk_cap="1234").returncode == 0
     assert json.loads((tmp_path / "env.json").read_text()) == {"out": str(out.resolve()), "time_seconds": 77.0,
-                                                                "disk_bytes": 1234}
+                                                                "disk_bytes": 1234, "segment": 1}
 
 
 def test_watchdog_stops_the_child_group_at_the_time_cap(tmp_path):
@@ -1068,10 +1069,6 @@ def test_a_clean_finished_out_certifies_and_a_changed_one_does_not(tmp_path):
     os.replace(out / "results.json", tmp_path / "results.json.aside")
     assert R.certify(out)["kind"] == "b1"
     os.replace(tmp_path / "results.json.aside", out / "results.json")
-    W.exit_path(out).write_text("1\n")
-    with pytest.raises(SystemExit, match="exit"):
-        R.certify(out)
-    W.exit_path(out).write_text("0\n")
     (out / "results.json").write_text("{}")
     with pytest.raises(SystemExit, match="results_sha256"):
         R.certify(out)
@@ -1275,11 +1272,13 @@ def test_a_watchdog_lost_between_spawn_and_start_is_refused(tmp_path):
 
 
 def certify_ledger(tmp_path: Path, rows: list[dict]) -> Path:
-    """A finished b1 OUT (manifest cap 60 s) with the given ledger rows and OUT.exit 0."""
+    """A finished b1 OUT (manifest cap 60 s) with the given ledger rows (exit code 0 unless given), its done.json
+    naming the last row's segment."""
     out = tmp_path / "out"
     assert subprocess.run([sys.executable, "-c", finished_child(out)]).returncode == 0
     write_ledger(out, rows)
-    W.exit_path(out).write_text("0\n")
+    done = json.loads((out / "done.json").read_text())
+    (out / "done.json").write_text(json.dumps({**done, "segment": int(rows[-1]["segment"])}))
     return out
 
 
