@@ -18,10 +18,13 @@ the manifest's caps.
 
 **The I0 binding** (prereg 7 and 8; Sol r1 finding 6). An evidence run (a, b1, b2) is admitted only against the I0
 report of its launch host (`--i0-report`, round33_i0.py's output), and on Linux also the Mac's (`--mac-i0-report`).
-The manifest pins each report's sha256. A report binds when its tool is "round33 i0", it and the arm pass, and its
-git head and code pins are this run's; the launch host's report must also have this host's id, this runtime's engine
-and deps (`runtime_env`, the `identity.engine` and `identity.s26c.deps` a worker records) and the run's worker count W.
-The caps are derived, never given (GB = 10^9 bytes):
+The manifest pins each report's sha256. A report binds as `i0_price` says (build_design.md Interface v2 D, E): the
+complete frozen batch (the committed list's hash, the arm's roster a prefix of it with every game priced, the blocking
+checks and the arm's own passing), made with plain Python from a clean tree at this run's git head and code pins. The
+launch host's report must also have this host's id, this runtime's engine and deps (`runtime_env`, the
+`identity.engine` and `identity.s26c.deps` a worker records) and the run's worker count W. An evidence launch needs a
+clean tree itself, and no Round 33 process (admission or pool worker) runs under `python -O`. The caps are derived,
+never given (GB = 10^9 bytes):
 
 | Run | Mac time cap | Disk cap |
 |---|---|---|
@@ -29,9 +32,13 @@ The caps are derived, never given (GB = 10^9 bytes):
 | (b1) | 9000 s | 1.25 x the Mac report's bytes per game x 15,000 |
 | (b2) | 5400 s | 1.25 x the Mac report's bytes per game x 7,500 |
 
-The arm fits only when games x the Mac price (worker-s per game) <= Mac time cap x the Mac report's W, and the launch
-host's bytes per game x games <= the disk cap. On Linux the time cap is Mac cap x (Mac games/s / Linux games/s), with
-games/s = W / price on each host. Prices and bytes are read as exact decimals; every derived cap is floored.
+Cap fit (Interface v2 F), with the launch host's W, price p (worker-s per game), final write f (seconds for its priced
+output of n games) and bytes per game: games x p / W + games x f / n <= the time cap, and games x bytes per game <= the
+disk cap. On the Mac the time cap is the table's. On Linux, games/s = W / p on each host; the Mac rate comes from the
+Mac I0 report, or for (a) only with no Mac report from the pinned reference 11/7.0; the arm needs Mac cap x Mac
+games/s >= games, and the Linux time cap is Mac cap x Mac games/s / Linux games/s rounded up, the fit above checked
+under it. Prices and bytes are read as exact decimals; the disk cap is floored. A chunk size that leaves fewer than
+min(W, games) chunks is refused, so every run plays on its W workers.
 """
 from __future__ import annotations
 
@@ -43,11 +50,16 @@ import os
 import platform
 import subprocess
 import sys
+import threading
+import time
 from fractions import Fraction
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+
+import round33_watchdog as wd  # noqa: E402  (standard library only, like this module at import)
 
 TOOL = "round33 step1"
 ALL_ARMS = ("AO1C", "SHAO1C", "RAO1C", "RR78AO1C")
@@ -84,7 +96,6 @@ KIND_LISTS = {"b1": list(SPENT), "b2": list(range(939000, 939500))}
 ALLOCATION_SHA256 = "2470e6fe4ddd0a4cf9fdbdb670fb0138e7bb330a12a85e72dfd03169df59e809"   # facts 7
 N_FIT, N_ALLOC = 200, 300
 CHUNK_GAMES = 25
-ORPHAN_POLL = 1.0                                     # seconds between the driver's looks at its watchdog (tick 10 s)
 ROUND33_FILES = ("round33_shadow.py", "round33_step1.py", "round33_run.py", "round33_watchdog.py", "round33_i0.py")
 #: the manifest's fields and their JSON types (check_types): a type; (str, None) str or null; (list, str) and (dict, str)
 #: a list of str and a dict of str values; a dict, a nested object with these typed fields
@@ -95,13 +106,23 @@ MANIFEST_TYPES = {"tool": str, "kind": str, "arm": str, "arms": (list, str), "ag
                   "i0_mac_report_sha256": (str, None)}
 MANIFEST_KEYS = tuple(MANIFEST_TYPES)
 
-#: the I0 report (round33_i0.py) fields admission reads (None: present, any type)
+#: the I0 report (round33_i0.py; build_design.md Interface v2 D) top-level fields admission reads (None: any type)
 I0_TOOL = "round33 i0"
 I0_TYPES = {"tool": str, "git_head": str, "code_pins": (dict, str), "host": {"id": str, "name": str}, "machine": None,
-            "workers": int, "engine": dict, "deps": (dict, str), "i0_list_sha256": str, "arms": dict, "pass": bool}
+            "workers": int, "engine": dict, "deps": (dict, str), "i0_list_sha256": str, "tree_clean": bool,
+            "optimize": int, "arms": dict, "pass": bool}
+#: the committed frozen I0 list (its sha256 is round33_step1.I0_SHA256): 24 base rows, then the extension in order
+I0_LIST = ROOT / "notes" / "decisions" / "rust_port" / "round33" / "i0_list.tsv"
+I0_BASE = 24
+#: Interface v2 E: the I0 checks every evidence run needs ({arm: check names}); b2 adds RR78AO1C's own
+BLOCKING_CHECKS = {"AO1C": ("i",), "SHAO1C": ("ii",), "RAO1C": ("iii", "iv", "passes_agree")}
+KIND_CHECKS = {"a": BLOCKING_CHECKS, "b1": BLOCKING_CHECKS,
+               "b2": {**BLOCKING_CHECKS, "RR78AO1C": ("iii", "iv", "passes_agree")}}
 MAC_TIME_CAP = {"a": 1800, "b1": 9000, "b2": 5400}       # prereg 7: 0.5, 2.5 and 1.5 active Mac hours
 A_DISK_CAP = 500_000_000                                # prereg 7: (a)'s fixed 0.5 GB (GB = 10^9 bytes)
 DISK_MARGIN = Fraction(5, 4)                            # prereg 7: (b1), (b2) disk cap = 1.25 x bytes per game x games
+#: prereg 7, Q5: the pinned Mac reference in games/s, used only with no Mac I0 report; (a) only (b1 and b2 never fit it)
+PINNED_MAC_RATE = {"a": Fraction(11, 7)}
 TYPE_NAMES = {str: "str", int: "int", list: "list", dict: "dict", bool: "bool", None: "null"}
 
 
@@ -131,6 +152,24 @@ def git_head() -> str:
     if g.returncode != 0:
         raise SystemExit(f"round33: git rev-parse failed: {g.stderr.strip()}")
     return g.stdout.strip()
+
+
+def tree_clean(root: Path = ROOT, files: list[str] | tuple = ()) -> bool:
+    """No tracked file under `root` differs from HEAD (`git status --porcelain --untracked-files=no` is empty) and every
+    path in `files` is tracked, so working-tree hashes of those files are the commit's."""
+    st = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"], capture_output=True,
+                        text=True)
+    ls = subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", "--", *files], capture_output=True,
+                        text=True)
+    return st.returncode == 0 and st.stdout.strip() == "" and ls.returncode == 0
+
+
+def refuse_optimized(where: str) -> None:
+    """Python run with -O or PYTHONOPTIMIZE strips the assert statements that carry the isolation, mask and execution
+    checks (Sol r2 finding 3): refused."""
+    if sys.flags.optimize != 0 or not __debug__:
+        raise SystemExit(f"round33: {where} runs optimized Python (sys.flags.optimize {sys.flags.optimize}); its "
+                         f"assertions would not run; refused")
 
 
 def host_id() -> str:
@@ -237,24 +276,82 @@ def load_i0(path: str | Path, what: str) -> tuple[str, dict]:
     return hashlib.sha256(raw).hexdigest(), rep
 
 
-def i0_arm(rep: dict, arm: str, what: str) -> tuple[Fraction, Fraction]:
-    """The report's (price_worker_s, bytes_per_game) for `arm`, after its tool, its pass and the arm's pass."""
+class Price(NamedTuple):
+    """One host's I0 price of an arm (Interface v2 D): at `workers` W, mean end-to-end worker-s per game and bytes per
+    game over the `games` priced games, and the driver's final-write seconds for that priced output."""
+    workers: int
+    worker_s: Fraction
+    bytes_per_game: Fraction
+    finish_seconds: Fraction
+    games: int
+
+
+def i0_rosters() -> dict[str, int]:
+    """{roster_sha256: n} for n = 24..60: the first n rows of the committed frozen I0 list (the 24 base rows, then an
+    extension prefix) as `round33_step1.i0_text` writes them. SystemExit unless the file hashes to I0_SHA256."""
+    import round33_step1 as s1
+    raw = I0_LIST.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != s1.I0_SHA256:
+        raise SystemExit(f"round33: {I0_LIST} does not hash to the frozen I0 list {s1.I0_SHA256}")
+    lines = raw.decode().splitlines(keepends=True)
+    return {hashlib.sha256("".join(lines[:1 + n]).encode()).hexdigest(): n for n in range(I0_BASE, len(lines))}
+
+
+def i0_price(rep: dict, kind: str, what: str) -> Price:
+    """Run `kind`'s arm price from an I0 report that admits it (Interface v2 D, E), else SystemExit: tool "round33 i0"
+    passing, made with plain Python from a clean tree at this run's git head and code pins, on the frozen I0 list; the
+    arm passing with no error, its numbers exact and in range, its roster the frozen list's 24 base rows plus an
+    extension prefix with `priced_games` its length, coverage passed for b1 and b2; and every check KIND_CHECKS names
+    passing (AO1C i, SHAO1C ii and RAO1C iii, iv, passes_agree for every run; RR78AO1C's for b2)."""
+    import round33_step1 as s1
+    arm = KIND_ARMS[kind][0]
     if rep["tool"] != I0_TOOL:
         raise SystemExit(f"round33: the {what}'s tool is {rep['tool']!r}, not {I0_TOOL!r}")
     if rep["pass"] is not True:
         raise SystemExit(f"round33: the {what} does not pass")
-    a = rep["arms"].get(arm)
-    if not isinstance(a, dict) or a.get("pass") is not True:
-        raise SystemExit(f"round33: the {what} has no passing {arm} (arms {sorted(rep['arms'])})")
-    out = []
-    for k in ("price_worker_s", "bytes_per_game"):
-        v = a.get(k)
-        if type(v) not in (int, Fraction) or v <= 0:
-            raise SystemExit(f"round33: the {what}'s {arm} {k} must be a positive number, not {v!r}")
-        out.append(Fraction(v))
-    if type(rep["workers"]) is not int or rep["workers"] < 1:
+    if rep["optimize"] != 0:
+        raise SystemExit(f"round33: the {what} ran optimized Python (optimize {rep['optimize']}); its checks did not run")
+    if rep["tree_clean"] is not True:
+        raise SystemExit(f"round33: the {what} was not made from a clean tree (tree_clean {rep['tree_clean']})")
+    if rep["i0_list_sha256"] != s1.I0_SHA256:
+        raise SystemExit(f"round33: the {what}'s i0_list_sha256 {rep['i0_list_sha256']} is not the frozen I0 list's "
+                         f"{s1.I0_SHA256}")
+    if rep["git_head"] != git_head():
+        raise SystemExit(f"round33: the {what}'s git head {rep['git_head']} is not this run's {git_head()}")
+    pins = code_pins()
+    if rep["code_pins"] != pins:
+        diff = sorted(k for k in set(pins) | set(rep["code_pins"]) if pins.get(k) != rep["code_pins"].get(k))
+        raise SystemExit(f"round33: the {what}'s code pins differ from this run's for {diff}")
+    if rep["workers"] < 1:
         raise SystemExit(f"round33: the {what}'s worker count must be a positive integer ({rep['workers']!r})")
-    return out[0], out[1]
+    x = rep["arms"].get(arm)
+    if not isinstance(x, dict) or x.get("pass") is not True:
+        raise SystemExit(f"round33: the {what} has no passing {arm} (arms {sorted(rep['arms'])})")
+    if x.get("error") is not None:
+        raise SystemExit(f"round33: the {what}'s {arm} records an error: {x['error']!r}")
+    num = {}
+    for k, low in (("price_worker_s", 0), ("bytes_per_game", 0), ("finish_seconds", None)):
+        v = x.get(k)
+        if type(v) not in (int, Fraction) or (v <= 0 if low == 0 else v < 0):
+            raise SystemExit(f"round33: the {what}'s {arm} {k} must be a {'positive' if low == 0 else 'non-negative'} "
+                             f"number, not {v!r}")
+        num[k] = Fraction(v)
+    n = i0_rosters().get(x.get("roster_sha256"))
+    if n is None:
+        raise SystemExit(f"round33: the {what}'s {arm} roster_sha256 {x.get('roster_sha256')} is not the frozen I0 "
+                         f"list's 24 base rows plus an extension prefix")
+    if type(x.get("priced_games")) is not int or x["priced_games"] != n:
+        raise SystemExit(f"round33: the {what}'s {arm} priced_games {x.get('priced_games')!r} is not its roster's {n} "
+                         f"games (the price covers every game of the arm)")
+    if kind != "a" and x.get("coverage_pass") is not True:
+        raise SystemExit(f"round33: the {what}'s {arm} coverage did not pass (coverage_pass {x.get('coverage_pass')!r})")
+    for a, names in KIND_CHECKS[kind].items():
+        checks = rep["arms"][a].get("checks") if isinstance(rep["arms"].get(a), dict) else None
+        for c in names:
+            got = checks.get(c) if isinstance(checks, dict) else None
+            if not isinstance(got, dict) or got.get("pass") is not True:
+                raise SystemExit(f"round33: the {what}'s {a} check {c} does not pass ({got!r}); run ({kind}) needs it")
+    return Price(rep["workers"], num["price_worker_s"], num["bytes_per_game"], num["finish_seconds"], n)
 
 
 def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) -> dict:
@@ -265,13 +362,7 @@ def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) 
         raise SystemExit(f"round33: run ({kind}) needs its launch host's I0 report (--i0-report); its caps are derived "
                          f"from it")
     sha, rep = load_i0(i0["report"], "I0 report")
-    price, bpg = i0_arm(rep, arm, "I0 report")
-    if rep["git_head"] != git_head():
-        raise SystemExit(f"round33: the I0 report's git head {rep['git_head']} is not this run's {git_head()}")
-    pins = code_pins()
-    if rep["code_pins"] != pins:
-        diff = sorted(k for k in set(pins) | set(rep["code_pins"]) if pins.get(k) != rep["code_pins"].get(k))
-        raise SystemExit(f"round33: the I0 report's code pins differ from this run's for {diff}")
+    here = i0_price(rep, kind, "I0 report")
     if rep["host"]["id"] != host_id():
         raise SystemExit(f"round33: the I0 report's host {rep['host']['id']} is not this host {host_id()}")
     env = runtime_env()
@@ -281,30 +372,37 @@ def i0_envelope(kind: str, arm: str, workers: int, games: int, i0: dict | None) 
     if rep["workers"] != workers:
         raise SystemExit(f"round33: W={workers} is not the I0 report's worker count {rep['workers']} (its price holds "
                          f"at that count only)")
-    on_mac = host_id() == HOST_PINS["mac"]
-    if on_mac:
+    mac_cap, mac_sha, mac = MAC_TIME_CAP[kind], None, here
+    if host_id() == HOST_PINS["mac"]:
         if i0.get("mac_report"):
             raise SystemExit("round33: a Mac launch binds its own I0 report only (no --mac-i0-report)")
-        mac_sha, mac_w, mac_price, mac_bpg = None, workers, price, bpg
+        time_cap = mac_cap
     else:
-        if not i0.get("mac_report"):
-            raise SystemExit(f"round33: a Linux launch of ({kind}) needs the Mac I0 report too (--mac-i0-report; "
-                             f"prereg 7: the Mac price decides whether the arm can run here)")
-        mac_sha, mac = load_i0(i0["mac_report"], "Mac I0 report")
-        mac_price, mac_bpg = i0_arm(mac, arm, "Mac I0 report")
-        if mac["host"]["id"] != HOST_PINS["mac"]:
-            raise SystemExit(f"round33: the Mac I0 report's host {mac['host']['id']} is not the Mac {HOST_PINS['mac']}")
-        if mac["git_head"] != rep["git_head"] or mac["code_pins"] != rep["code_pins"]:
-            raise SystemExit("round33: the Mac I0 report's git head or code pins are not this run's")
-        mac_w = mac["workers"]
-    mac_cap = MAC_TIME_CAP[kind]
-    if games * mac_price > mac_cap * mac_w:
-        raise SystemExit(f"round33: ({kind}) does not fit: {games} games x {float(mac_price)} worker-s (Mac I0) > "
-                         f"{mac_cap} s x {mac_w} Mac workers")
-    disk = A_DISK_CAP if kind == "a" else math.floor(DISK_MARGIN * mac_bpg * games)
-    if bpg * games > disk:
-        raise SystemExit(f"round33: ({kind}) does not fit its disk cap: {games} games x {float(bpg)} bytes > {disk}")
-    time_cap = mac_cap if on_mac else math.floor(Fraction(mac_cap) * mac_w * price / (mac_price * workers))
+        if i0.get("mac_report"):
+            mac_sha, rep_mac = load_i0(i0["mac_report"], "Mac I0 report")
+            if rep_mac["host"]["id"] != HOST_PINS["mac"]:
+                raise SystemExit(f"round33: the Mac I0 report's host {rep_mac['host']['id']} is not the Mac "
+                                 f"{HOST_PINS['mac']}")
+            mac = i0_price(rep_mac, kind, "Mac I0 report")
+            mac_rate = Fraction(mac.workers) / mac.worker_s
+        elif kind in PINNED_MAC_RATE:
+            mac_rate = PINNED_MAC_RATE[kind]
+        else:
+            raise SystemExit(f"round33: a Linux launch of ({kind}) needs the Mac I0 report (--mac-i0-report); the "
+                             f"pinned reference route is (a)'s only (prereg 7)")
+        if mac_cap * mac_rate < games:
+            raise SystemExit(f"round33: ({kind}) does not fit: Mac cap {mac_cap} s x Mac {float(mac_rate):.4f} games/s "
+                             f"< {games} games (Linux never runs an arm the Mac could not finish)")
+        time_cap = math.ceil(mac_cap * mac_rate * here.worker_s / workers)      # Mac cap x Mac rate / Linux rate
+    need = games * here.worker_s / workers + games * here.finish_seconds / here.games
+    if need > time_cap:
+        raise SystemExit(f"round33: ({kind}) does not fit: {games} games x {float(here.worker_s)} worker-s / {workers} "
+                         f"workers + the final write {games} x {float(here.finish_seconds)} s / {here.games} priced "
+                         f"games = {float(need):.1f} s > the time cap {time_cap} s")
+    disk = A_DISK_CAP if kind == "a" else math.floor(DISK_MARGIN * mac.bytes_per_game * games)
+    if here.bytes_per_game * games > disk:
+        raise SystemExit(f"round33: ({kind}) does not fit its disk cap: {games} games x "
+                         f"{float(here.bytes_per_game)} bytes > {disk}")
     return {"caps": {"time_seconds": int(time_cap), "disk_bytes": int(disk)}, "i0_report_sha256": sha,
             "i0_mac_report_sha256": mac_sha}
 
@@ -313,6 +411,7 @@ def check_manifest(doc: dict, i0: dict | None = None) -> None:
     """Every refusal of a Round 33 run, against the manifest, this checkout, model files, host and runtime, and for an
     evidence run its I0 report(s) at the paths `i0` names (i0_envelope). SystemExit on the first mismatch; no game,
     engine or pool is touched."""
+    refuse_optimized("admission")
     if not isinstance(doc, dict) or sorted(doc) != sorted(MANIFEST_KEYS):
         raise SystemExit(f"round33: the manifest needs exactly {MANIFEST_KEYS} with tool {TOOL!r}")
     check_types(doc, MANIFEST_TYPES, "manifest")
@@ -361,6 +460,11 @@ def check_manifest(doc: dict, i0: dict | None = None) -> None:
     for k in ("workers", "chunk_games"):
         if type(doc[k]) is not int or doc[k] < 1:
             raise SystemExit(f"round33: {k} must be a positive integer ({doc[k]!r})")
+    n_games = sum(len(v) for v in deals["lists"].values())
+    n_chunks = sum(-(-len(v) // doc["chunk_games"]) for v in deals["lists"].values())     # chunks()'s count
+    if n_chunks < min(doc["workers"], n_games):
+        raise SystemExit(f"round33: chunk_games {doc['chunk_games']} gives {n_chunks} chunks for {n_games} games, fewer "
+                         f"than min(W={doc['workers']}, games); the run would not play on all W workers")
     caps = doc["caps"]
     if not isinstance(caps, dict) or sorted(caps) != ["disk_bytes", "time_seconds"] \
             or not all(type(v) is int and v > 0 for v in caps.values()):
@@ -369,6 +473,9 @@ def check_manifest(doc: dict, i0: dict | None = None) -> None:
         if doc["i0_report_sha256"] is not None or doc["i0_mac_report_sha256"] is not None:
             raise SystemExit(f"round33: a {kind} run binds no I0 report")
         return
+    if not tree_clean(ROOT, [f"scripts/{f}" for f in sorted(doc["code"])]):
+        raise SystemExit(f"round33: run ({kind}) launches from a clean tree only (a tracked file differs from HEAD "
+                         f"{doc['git']}, or a pinned code file is untracked); commit first")
     games = sum(len(v) for v in deals["lists"].values())
     want = i0_envelope(kind, arm, doc["workers"], games, i0)
     for k in ("i0_report_sha256", "i0_mac_report_sha256"):
@@ -384,6 +491,7 @@ def build_manifest(kind: str, arm: str, workers: int, time_cap: int | None = Non
                    i0: dict | None = None) -> dict:
     """The manifest of one run: (a), (b1), (b2) from their frozen rules (no `lists`) with caps derived from the I0
     report(s) `i0` names (no caps given); `fixture` and `I0` from `lists` and the given caps."""
+    refuse_optimized("admission")
     bound = {"i0_report_sha256": None, "i0_mac_report_sha256": None}
     if kind in EVIDENCE_KINDS:
         if lists is not None:
@@ -440,7 +548,6 @@ def admit(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
 def check_watchdog(out: Path, doc: dict) -> None:
     """Runs (a), (b1), (b2) start only under round33_watchdog.py with the manifest's caps on this OUT (prereg 7:
     enforcement through completion and the final write); any run under a watchdog must match its caps."""
-    import round33_watchdog as wd
     env = os.environ.get(wd.ENV)
     if env is None:
         if doc["kind"] in EVIDENCE_KINDS:
@@ -479,9 +586,53 @@ class Stopped(RuntimeError):
 _STOP = None                                              # the pool's stop flag, in each worker (pool_init)
 
 
+def watch_parent(poll: float) -> None:
+    """A daemon thread that ends this process (exit 70) within `poll` seconds of its parent going, so a pool worker
+    never plays on after its driver is killed outright (the crash-tail bound, round33_watchdog)."""
+    parent = os.getppid()
+
+    def watch() -> None:
+        while os.getppid() == parent:
+            time.sleep(poll)
+        os._exit(70)
+    threading.Thread(target=watch, name="round33-parent-watch", daemon=True).start()
+
+
+def driver_ticks(out: Path) -> threading.Event:
+    """Append `wall<TAB>monotonic` to OUT/driver_tick.tsv now (after closing a torn line a killed driver left) and every
+    wd.DRIVER_TICK seconds from a daemon thread, each line flushed and synced, until the returned event is set. A tick
+    that fails ends the process (exit 71)."""
+    path, stop = Path(out) / wd.DRIVER_TICKS, threading.Event()
+    torn = path.exists() and path.stat().st_size > 0 and wd.last_byte(path) != b"\n"
+    f = open(path, "a")
+    if torn:
+        f.write("\n")
+
+    def tick() -> None:
+        f.write(f"{time.time():.3f}\t{time.monotonic():.3f}\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+    def loop() -> None:
+        try:
+            with f:
+                while not stop.wait(wd.DRIVER_TICK):
+                    tick()
+        except BaseException as e:                        # no tick, no bound: the driver ends, its workers follow
+            print(f"round33: the driver tick failed ({type(e).__name__}: {e}); the run stops here", file=sys.stderr,
+                  flush=True)
+            os._exit(71)
+    tick()
+    threading.Thread(target=loop, name="round33-driver-tick", daemon=True).start()
+    return stop
+
+
 def pool_init(stop) -> None:
-    """Each worker: one torch thread, and the run's shared stop flag."""
+    """Each worker: plain Python only (refuse_optimized), gone within wd.ORPHAN_POLL of its driver (watch_parent), one
+    torch thread, and the run's shared stop flag."""
     global _STOP
+    refuse_optimized("a pool worker")
+    watch_parent(wd.ORPHAN_POLL)
     from machine import cap_torch_threads
     cap_torch_threads(1)
     _STOP = stop
@@ -491,7 +642,6 @@ def play_chunk(args: tuple) -> tuple[dict, float, int]:
     """One chunk in a worker: (run_job's result, end-to-end seconds including the model load, games played now). A
     chunk never starts once the stop flag is set, and a chunk that raises sets it before the error leaves the worker,
     so the chunk the pool already queued behind it cannot start either (Sol r1 finding 7)."""
-    import time
 
     from rust_shop_panel import run_job
     job, ckpt, tag = args
@@ -525,11 +675,10 @@ def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
     chunk that raises (identity, isolation, mask, HalfSwap, validity, execution: any exception) stops the arm (prereg
     7): no further chunk starts, the workers are killed, OUT/invalid.json records the error, and SystemExit. Under the
     watchdog, a driver whose parent (the watchdog: run the driver as its direct child) has gone stops the pool and exits
-    within ORPHAN_POLL seconds, resumable (no invalid.json), so no game plays unwatched."""
+    within wd.ORPHAN_POLL seconds, resumable (no invalid.json), so no game plays unwatched."""
     import multiprocessing as mp
     from concurrent.futures import FIRST_EXCEPTION, ProcessPoolExecutor, wait
 
-    import round33_watchdog as wd
     from rust_shop_panel import merge_chunks
     args = [(job, str(Path(out) / "ckpt"), tag) for job, tag in chunks(doc)]
     ctx = mp.get_context()
@@ -539,7 +688,7 @@ def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
     try:
         futures = [pool.submit(play_chunk, a) for a in args]
         while True:
-            done, pending = wait(futures, timeout=ORPHAN_POLL, return_when=FIRST_EXCEPTION)
+            done, pending = wait(futures, timeout=wd.ORPHAN_POLL, return_when=FIRST_EXCEPTION)
             if not pending or any(not f.cancelled() and f.exception() for f in done):
                 break
             if watched and os.getppid() != parent:        # the watchdog died: no game plays unwatched
@@ -598,9 +747,17 @@ def verify(out: Path, doc: dict, data: dict) -> list[str]:
     return bad
 
 
+def results_text(data: dict) -> str:
+    """json.dumps(data), byte for byte, with `data["results"]` (its last key) encoded one copy at a time: one encoder
+    call over a whole b1 run (1.75 GB) holds the GIL for about 6 s on Linux, which would stall the driver tick."""
+    if list(data)[-1] != "results":
+        raise ValueError("results must be the last key")
+    head = json.dumps({**data, "results": []})            # ... "results": []}
+    return head[:-2] + ", ".join(json.dumps(r) for r in data["results"]) + head[-2:]
+
+
 def write_atomic(out: Path, name: str, text: str) -> None:
     """OUT/name through a flushed temporary file; refused once the watchdog has capped OUT."""
-    import round33_watchdog as wd
     out = Path(out)
     tmp = out / f"{name}.tmp"
     with open(tmp, "w") as f:
@@ -614,15 +771,27 @@ def write_atomic(out: Path, name: str, text: str) -> None:
 
 
 def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
+    """`play_out`, and under the watchdog (its env set) OUT/driver_tick.tsv ticked from before admission through the
+    final write (driver_ticks), so a crashed watchdog's tail is bounded (round33_watchdog.crash_tail). The ticks go to
+    the watchdog's OUT; when that is not a folder, check_watchdog refuses before any game."""
+    watched = os.environ.get(wd.ENV)
+    wd_out = Path(json.loads(watched)["out"]) if watched is not None else None
+    stop = driver_ticks(wd_out) if wd_out is not None and wd_out.is_dir() else None
+    try:
+        return play_out(out, sha256, i0)
+    finally:
+        if stop is not None:
+            stop.set()
+
+
+def play_out(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     """Admit, play (resuming), verify, then write OUT/results.json and OUT/done.json (atomically, in that order;
-    done.json holds the results' sha256, the validity problems, [] here, and ao_check "pass"). A capped OUT, or an
-    unresolved one (OUT/invalid.json: a failed chunk or check), is refused, even with a done.json; a done OUT is left
-    as it is."""
-    import time
+    done.json holds the results' sha256, every checkpoint's sha256 and the set's, the validity problems, [] here, and
+    ao_check "pass"). A capped OUT, or an unresolved one (OUT/invalid.json: a failed chunk or check), is refused, even
+    with a done.json; a done OUT is left as it is."""
     from dataclasses import asdict
 
     import machine
-    import round33_watchdog as wd
     import rust_scripted_shop as rss
     out = Path(out)
     if (out / wd.CAPPED).exists():
@@ -647,12 +816,14 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     if bad := verify(out, doc, data):
         write_atomic(out, "invalid.json", json.dumps({"problems": bad}, indent=1) + "\n")
         raise SystemExit("round33: the finished run fails its checks:\n  " + "\n  ".join(bad))
-    text = json.dumps(data)
+    text = results_text(data)
     write_atomic(out, "results.json", text)
     games = sum(len(r["rows"]) for r in results)
+    ck = ckpt_sha256(out)                                 # the records verify() read, bound for certify
     size = wd.tree_bytes(out)
     done = {"manifest_sha256": msha, "kind": doc["kind"], "arm": doc["arm"], "games": games, "played": played,
             "results_sha256": hashlib.sha256(text.encode()).hexdigest(), "validity": bad, "ao_check": "pass",
+            "ckpt_sha256": ck, "ckpt_set_sha256": ckpt_set_sha256(ck),
             "cached": games - played, "workers": doc["workers"], "chunks": len(chunks(doc)),
             "wall_seconds": round(time.time() - t0, 3), "finish_seconds": round(time.time() - t1, 3),
             "worker_seconds": round(worker_s, 3), "worker_s_per_game": round(worker_s / played, 3) if played else None,
@@ -663,12 +834,37 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     return done
 
 
+def ckpt_sha256(out: Path) -> dict[str, str]:
+    """{checkpoint name: sha256 of its bytes} over every file under OUT/ckpt: `<name>.jsonl`, or finalize_panel's
+    `<name>.jsonl.gz` (hashed decompressed, under the `.jsonl` name). SystemExit on any other entry, or on both forms of
+    one checkpoint with different bytes."""
+    import gzip
+    got: dict[str, str] = {}
+    d = Path(out) / "ckpt"
+    for f in sorted(d.iterdir()) if d.is_dir() else []:
+        if f.is_file() and f.name.endswith(".jsonl"):
+            name, data = f.name, f.read_bytes()
+        elif f.is_file() and f.name.endswith(".jsonl.gz"):
+            name, data = f.name[:-3], gzip.decompress(f.read_bytes())
+        else:
+            raise SystemExit(f"round33: {f} is not a checkpoint (.jsonl or .jsonl.gz); the ckpt set is not exact")
+        if got.setdefault(name, sha := hashlib.sha256(data).hexdigest()) != sha:
+            raise SystemExit(f"round33: {name} and its .gz under {d} differ")
+    return got
+
+
+def ckpt_set_sha256(digests: dict[str, str]) -> str:
+    """sha256 of the sorted `<name>\\t<sha256>\\n` lines (Interface v2 A)."""
+    return hashlib.sha256("".join(f"{k}\t{v}\n" for k, v in sorted(digests.items())).encode()).hexdigest()
+
+
 def certify(out: Path) -> dict:
     """OUT's done.json when OUT is a finished, uncapped, valid run, else SystemExit: no capped.json or invalid.json;
-    done.json bound to OUT's manifest and results.json bytes, with no validity problems and ao_check "pass"; and, for
-    an evidence run or any run under the watchdog (a ledger exists), a readable ledger whose last segment ended with
-    its exit row and OUT.exit 0, so the cap verdict covers the final write (Sol r1 finding 8)."""
-    import round33_watchdog as wd
+    done.json bound to OUT's manifest (its kind and arm), the results.json bytes and every checkpoint (`ckpt_sha256`,
+    the exact set, `ckpt_set_sha256`), with no validity problems and ao_check "pass"; and, for an evidence run by its
+    manifest or any run under the watchdog (a ledger exists), a readable ledger whose last segment ended with its exit
+    row and OUT.exit 0, so the cap verdict covers the final write. The one certifier: round33_step1's gates call it
+    (Interface v2 A, B)."""
     out = Path(out)
     for name, why in ((wd.CAPPED, "capped"), ("invalid.json", "unresolved")):
         if (out / name).exists():
@@ -676,8 +872,17 @@ def certify(out: Path) -> dict:
     if not (out / "done.json").exists():
         raise SystemExit(f"round33: {out} has no done.json; not finished")
     done = json.loads((out / "done.json").read_text())
+    man = json.loads((out / "manifest.json").read_text())
     if done.get("manifest_sha256") != manifest_sha(out):
         raise SystemExit(f"round33: done.json's manifest_sha256 is not OUT's manifest ({manifest_sha(out)})")
+    if not isinstance(man, dict) or man.get("kind") not in KIND_ARMS \
+            or (done.get("kind"), done.get("arm")) != (man.get("kind"), man.get("arm")):
+        raise SystemExit(f"round33: done.json's kind and arm {done.get('kind'), done.get('arm')} are not the "
+                         f"manifest's")
+    ck = ckpt_sha256(out)
+    if done.get("ckpt_sha256") != ck or done.get("ckpt_set_sha256") != ckpt_set_sha256(ck):
+        raise SystemExit(f"round33: the checkpoints under {out / 'ckpt'} are not the ones done.json binds "
+                         f"(ckpt_sha256, ckpt_set_sha256)")
     gz = out / "results.json.gz"                          # finalize_panel.py's compressed form
     if not (out / "results.json").exists() and gz.exists():
         import gzip
@@ -689,11 +894,12 @@ def certify(out: Path) -> dict:
     if done.get("validity") != [] or done.get("ao_check") != "pass":
         raise SystemExit(f"round33: done.json records validity {done.get('validity')} and ao_check "
                          f"{done.get('ao_check')}")
-    if done.get("kind") in EVIDENCE_KINDS or (out / wd.LEDGER).exists():
-        led = wd.read_ledger(out)                         # SystemExit on an unreadable ledger: uncertain accounting
-        if led.last is None or led.last["event"] != "exit" or led.torn:
-            raise SystemExit(f"round33: {out / wd.LEDGER} does not end with its watchdog's exit row; uncertain "
-                             f"accounting")
+    if man["kind"] in EVIDENCE_KINDS or (out / wd.LEDGER).exists():
+        active = wd.audit(out)                            # SystemExit on uncertain or unbounded accounting
+        cap = man.get("caps", {}).get("time_seconds") if isinstance(man.get("caps"), dict) else None
+        if type(cap) is not int or active > cap:
+            raise SystemExit(f"round33: {out / wd.LEDGER} records {active} active seconds against the manifest's time "
+                             f"cap {cap!r}")
         ex = wd.exit_path(out)
         code = ex.read_text().strip() if ex.exists() else None
         if code != "0":

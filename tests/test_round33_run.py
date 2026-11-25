@@ -25,6 +25,8 @@ import rust_scripted_shop as rss  # noqa: E402
 P1 = "shop26c2p1_s1+ov2"
 MODEL = ROOT / "runs" / "jackdaw_0.2.3+scoreapi.597d581" / "shop26c2p1_s1" / "final.zip"
 needs_model = pytest.mark.skipif(not MODEL.exists(), reason="needs shop26c2p1_s1's final.zip in runs/")
+FORK = pytest.mark.skipif(__import__("multiprocessing").get_context().get_start_method() != "fork",
+                          reason="the synthetic run_job reaches the workers by fork only")
 
 
 @pytest.fixture(autouse=True)
@@ -44,6 +46,7 @@ def pins(monkeypatch):
     """Every pinned model reads as its pin (only slot 1 copy 1 is on this disk) and the Round 33 arms exist (the
     engine owner adds them; a stand-in here, for admission only)."""
     monkeypatch.setattr(R, "model_sha", lambda a: R.MODEL_PINS[a])
+    monkeypatch.setattr(R, "tree_clean", lambda *a, **k: True, raising=False)   # the dev tree is dirty while editing
     for arm in R.ALL_ARMS:
         if arm not in rss.ARMS:
             monkeypatch.setitem(rss.ARMS, arm, dict(rss.ARMS["AO1C"]))
@@ -96,7 +99,7 @@ def test_evidence_runs_admit_their_frozen_lists(mac_i0, kind, arm, n_agents, n_d
 
 @needs_model
 def test_fixture_manifest_pins_and_readmits(tmp_path):
-    doc = R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000, 989001]})
+    doc = R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000, 989001]}, chunk_games=1)
     sha = R.write_manifest(tmp_path, doc)
     assert sha == hashlib.sha256((tmp_path / "manifest.json").read_bytes()).hexdigest()
     assert R.write_manifest(tmp_path, doc) == sha                         # the same pin again: unchanged
@@ -113,7 +116,7 @@ def test_manifest_cli_reads_an_agent_deal_list(tmp_path):
     lst = tmp_path / "list.txt"
     lst.write_text(f"# fixture\n{P1} 989003\n{P1} 989001\n")
     R.main(["manifest", "--out", str(tmp_path / "o"), "--kind", "fixture", "--arm", "AO1C", "--workers", "2",
-            "--time-cap", "600", "--disk-cap", "100000000", "--deal-list", str(lst)])
+            "--time-cap", "600", "--disk-cap", "100000000", "--deal-list", str(lst), "--chunk-games", "1"])
     assert R.admit(tmp_path / "o")["deals"]["lists"] == {P1: [989003, 989001]}
 
 
@@ -204,7 +207,8 @@ def test_fixture_refuses_every_deal_outside_its_block(pins, deal):
 
 def test_i0_admits_fit_deals_only(pins):
     _, deals = R.allocation()
-    R.check_manifest(R.build_manifest("I0", "RAO1C", 11, 900, 10**8, {P1: deals[:8], "shop26c2p2_s1+ov2": deals[192:200]}))
+    R.check_manifest(R.build_manifest("I0", "RAO1C", 11, 900, 10**8, {P1: deals[:8], "shop26c2p2_s1+ov2": deals[192:200]},
+                                      chunk_games=1))
     for bad in (deals[200], deals[299], 939000 if 939000 not in deals[:200] else 940000, 989000):
         refused(R.build_manifest("I0", "AO1C", 11, 900, 10**8, {P1: [deals[0], bad]}), "fit deals only")
 
@@ -296,18 +300,40 @@ GAMES = {"a": 900, "b1": 15000, "b2": 7500}
 KIND_ARM = {"a": "SHAO1C", "b1": "RAO1C", "b2": "RR78AO1C"}
 
 
-def i0_report(path: Path, where: str, w: int, price=7.0, bpg=200000, **top) -> Path:
-    """An I0 report (the round33_i0 schema) for this checkout and runtime on `where` ("mac" or "linux") at `w` workers:
-    every arm passes at `price` worker-s and `bpg` bytes per game; `top` overrides top-level fields."""
+I0_LIST = ROOT / "notes" / "decisions" / "rust_port" / "round33" / "i0_list.tsv"
+I0_LIST_SHA256 = "60364ca0d2e70ac20d0484620e92e46004be78e2be2f4434e3250b56b517816f"
+ARM_CHECKS = {"AO1C": ("i",), "SHAO1C": ("ii",), "RAO1C": ("iii", "iv", "passes_agree"),
+              "RR78AO1C": ("iii", "iv", "passes_agree")}
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def roster_sha(n: int) -> str:
+    """Interface v2 D: sha256 of the `i0_text` of the first `n` rows of the frozen I0 list (24 base rows, then the
+    extension in order)."""
+    return sha("".join(I0_LIST.read_text().splitlines(keepends=True)[:1 + n]))
+
+
+def i0_report(path: Path, where: str, w: int, price=7.0, bpg=200000, finish=0, arm: dict | None = None,
+              **top) -> Path:
+    """An I0 report (Interface v2 D) for this checkout and runtime on `where` ("mac" or "linux") at `w` workers: every
+    arm passes every check on the 24 base games at `price` worker-s, `bpg` bytes and `finish` final-write seconds per
+    priced output; `arm` overrides fields of one arm ({arm: {field: value}}), `top` top-level fields."""
     import shop26_stage_b as s26
     from balatro_wrappers import engine_provenance
     eng = engine_provenance()
-    arms = {a: {"pass": True, "checks": {}, "games": 24, "price_worker_s": price, "bytes_per_game": bpg,
-                "coverage": {}, "results_sha256": "0" * 64} for a in R.ALL_ARMS}
+    arms = {a: {"pass": True, "checks": {c: {"pass": True} for c in ARM_CHECKS[a]}, "games": 24,
+                "price_worker_s": price, "bytes_per_game": bpg, "finish_seconds": finish, "priced_games": 24,
+                "roster_sha256": roster_sha(24), "coverage": {}, "coverage_pass": True, "error": None,
+                "results_sha256": "0" * 64} for a in R.ALL_ARMS}
+    for a, fields in (arm or {}).items():
+        arms[a] = {**arms[a], **fields}
     doc = {"tool": "round33 i0", "git_head": R.git_head(), "code_pins": R.code_pins(),
            "host": {"id": R.HOST_PINS[where], "name": where}, "machine": "test", "workers": w,
            "engine": {k: eng[k] for k in ("version", "wheel", "wheel_sha256")}, "deps": s26.dep_versions(),
-           "i0_list_sha256": "1" * 64, "arms": arms, "pass": True, **top}
+           "i0_list_sha256": I0_LIST_SHA256, "tree_clean": True, "optimize": 0, "arms": arms, "pass": True, **top}
     path.write_text(json.dumps(doc, indent=1))
     return path
 
@@ -367,14 +393,65 @@ def test_linux_needs_the_mac_report_and_converts_the_cap(pins, tmp_path):
         evidence(tmp_path / "o2", "b1", 7, lin, small)
     mac = i0_report(tmp_path / "mac15.json", "mac", 15, price=7.8, bpg=200000)
     doc = evidence(tmp_path / "o3", "b1", 7, lin, mac)
-    # Linux cap = Mac cap x (Mac games/s / Linux games/s) = 9000 x (15 / 7.8) / (7 / 15.0)
-    assert doc["caps"] == {"time_seconds": 37087, "disk_bytes": 200000 * 15000 * 5 // 4}
+    # Linux cap = Mac cap x (Mac games/s / Linux games/s) = 9000 x (15 / 7.8) / (7 / 15.0) = 37087.9, rounded up
+    assert doc["caps"] == {"time_seconds": 37088, "disk_bytes": 200000 * 15000 * 5 // 4}
     assert doc["i0_mac_report_sha256"] == hashlib.sha256(mac.read_bytes()).hexdigest()
     big = i0_report(tmp_path / "linuxbig.json", "linux", 7, price=15.0, bpg=260000)   # 260000 > 1.25 x 200000
     with pytest.raises(SystemExit, match="disk cap"):
         evidence(tmp_path / "o4", "b1", 7, big, mac)
     with pytest.raises(SystemExit, match="Mac I0 report.*host"):
         evidence(tmp_path / "o5", "b1", 7, lin, lin)
+
+
+def test_untimed_finish_probe(pins, on_mac, tmp_path):
+    """Sol r2 finding 7 (UNTIMED_FINISH), Interface v2 F: the fit counts the final write, games x finish_seconds /
+    priced_games. 12 workers at 7.2 worker-s fill b1's 9000 s exactly, so any final write breaks the fit; at 13 workers
+    (8307.7 s of play) 1.0 s per 24 priced games fits (+625 s) and 1.2 s does not (+750 s)."""
+    assert evidence(tmp_path / "o1", "b1", 12, i0_report(tmp_path / "m1.json", "mac", 12, price=7.2))
+    with pytest.raises(SystemExit, match="does not fit"):
+        evidence(tmp_path / "o2", "b1", 12, i0_report(tmp_path / "m2.json", "mac", 12, price=7.2, finish=0.01))
+    assert evidence(tmp_path / "o3", "b1", 13, i0_report(tmp_path / "m3.json", "mac", 13, price=7.2, finish=1.0))
+    with pytest.raises(SystemExit, match="does not fit"):
+        evidence(tmp_path / "o4", "b1", 13, i0_report(tmp_path / "m4.json", "mac", 13, price=7.2, finish=1.2))
+
+
+def test_floored_linux_fit_probe(pins, tmp_path):
+    """Sol r2 finding 7 (FLOORED_LINUX_FIT): Mac 12 workers at 7.2 worker-s (5/3 games/s, exactly b1's 15,000 games in
+    9000 s); Linux 7 workers at 6.0 worker-s needs 15,000 x 6 / 7 = 12,857.14 s. The Linux cap is rounded up (12,858;
+    floored, 7 workers would get 89,999 of the 90,000 worker-s) and the Linux fit, final write included, is checked
+    under it."""
+    mac = i0_report(tmp_path / "mac.json", "mac", 12, price=7.2)
+    doc = evidence(tmp_path / "o1", "b1", 7, i0_report(tmp_path / "l1.json", "linux", 7, price=6.0), mac)
+    assert doc["caps"]["time_seconds"] == 12858 and doc["caps"]["time_seconds"] * 7 >= 15000 * 6
+    with pytest.raises(SystemExit, match="does not fit"):                 # + 15,000 x 0.01 / 24 = 6.25 s > 12,858
+        evidence(tmp_path / "o2", "b1", 7, i0_report(tmp_path / "l2.json", "linux", 7, price=6.0, finish=0.01), mac)
+
+
+def test_chunk_concurrency_probe(pins):
+    """Sol r2 finding 7 (CHUNK_CONCURRENCY), driver side: a chunk size that leaves fewer than min(W, games) chunks
+    (W workers would not all play) is refused: 24 I0 games at W=15 in chunks of 25 (3 chunks) or 2 (12 chunks)."""
+    _, deals = R.allocation()
+    lists = {P1: deals[:8], "shop26c2p1_s2+ov2": deals[8:16], "shop26c2p1_s3+ov2": deals[16:24]}
+    for cg in (25, 2):
+        refused(R.build_manifest("I0", "RAO1C", 15, 900, 10**8, lists, chunk_games=cg), "chunk")
+    R.check_manifest(R.build_manifest("I0", "RAO1C", 15, 900, 10**8, lists, chunk_games=1))
+    refused(R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000, 989001]}), "chunk")
+    R.check_manifest(R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000]}))     # 1 game: 1 chunk
+
+
+def test_pinned_a_fallback_probe(pins, tmp_path):
+    """Sol r2 finding 8 (PINNED_A_FALLBACK), Interface v2 F: with no Mac I0 report, Linux (a) uses the pinned Mac
+    reference 11/7.0 games/s (1800 s x 11/7 = 2,829 games >= 900) with its Linux I0 price, disk projection and fit;
+    b1 and b2 never do. A Mac report, when given, decides instead."""
+    lin = i0_report(tmp_path / "lin.json", "linux", 2, price=7.0, bpg=215479.5)
+    doc = evidence(tmp_path / "o1", "a", 2, lin)
+    # Linux cap = 1800 x (11 / 7) / (2 / 7.0) = 9900
+    assert doc["caps"] == {"time_seconds": 9900, "disk_bytes": 500_000_000} and doc["i0_mac_report_sha256"] is None
+    for kind in ("b1", "b2"):
+        with pytest.raises(SystemExit, match="Mac I0 report"):
+            evidence(tmp_path / f"o{kind}", kind, 2, lin)
+    mac = i0_report(tmp_path / "mac.json", "mac", 15, price=7.5)          # 2 games/s: 1800 x 2 / (2 / 7.0) = 12600
+    assert evidence(tmp_path / "o2", "a", 2, lin, mac)["caps"]["time_seconds"] == 12600
 
 
 def test_a_disk_projection_must_fit_half_a_gigabyte(pins, on_mac, tmp_path):
@@ -429,6 +506,137 @@ def test_evidence_caps_given_by_hand_are_refused(pins, on_mac, tmp_path):
     rep = i0_report(tmp_path / "mac.json", "mac", 15)
     with pytest.raises(SystemExit, match="derived"):
         evidence(tmp_path / "o", "b1", 15, rep, caps=("--time-cap", "9000", "--disk-cap", "3750000000"))
+
+
+def test_nonfrozen_report_probe(pins, on_mac, tmp_path):
+    """Sol r2 finding 2 (NONFROZEN_REPORT): a passing "round33 i0" report for the Mac at W=15 whose list hash and RAO1C
+    roster are a development list's, with 8 priced games and a one-trade coverage miss, never admits b1."""
+    dev = "order\tagent\tdeal\tpart\n" + "".join(f"{i}\t{P1}\t{974000 + i}\tbase\n" for i in range(8))
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, i0_list_sha256=sha(dev),
+                    arm={"RAO1C": {"roster_sha256": sha(dev), "priced_games": 8, "games": 8,
+                                   "coverage": {"r_trades": 1}, "coverage_pass": False}})
+    with pytest.raises(SystemExit, match="i0_list|roster|coverage"):
+        evidence(tmp_path / "o", "b1", 15, rep)
+    assert not (tmp_path / "o" / "manifest.json").exists()
+
+
+@pytest.mark.parametrize("top,arm,match", [
+    ({"i0_list_sha256": "1" * 64}, None, "i0_list_sha256"),
+    ({"tree_clean": False}, None, "tree_clean"), ({"tree_clean": "yes"}, None, "tree_clean"),
+    ({"optimize": 1}, None, "optimi"), ({"optimize": None}, None, "optimize"),
+    ({}, {"RAO1C": {"roster_sha256": "2" * 64}}, "roster"),
+    ({}, {"RAO1C": {"roster_sha256": roster_sha(23), "priced_games": 23}}, "roster"),       # short of the 24 base
+    ({}, {"RAO1C": {"priced_games": 8}}, "priced_games"),
+    ({}, {"RAO1C": {"roster_sha256": roster_sha(30), "priced_games": 24}}, "priced_games"),
+    ({}, {"RAO1C": {"priced_games": 24.0}}, "priced_games"),
+    ({}, {"RAO1C": {"coverage_pass": False}}, "coverage"),
+    ({}, {"RAO1C": {"error": "AssertionError: mask"}}, "error"),
+    ({}, {"AO1C": {"checks": {"i": {"pass": False}}}}, r"AO1C.*\bi\b"),
+    ({}, {"SHAO1C": {"checks": {}}}, r"SHAO1C.*\bii\b"),
+    ({}, {"RAO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": True}}}}, "passes_agree"),
+    ({}, {"RAO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": 1}, "passes_agree": {"pass": True}}}}, "iv"),
+    ({}, {"RAO1C": {"checks": {"iii": True, "iv": {"pass": True}, "passes_agree": {"pass": True}}}}, "iii"),
+    ({}, {"RAO1C": {"finish_seconds": -1}}, "finish_seconds"), ({}, {"RAO1C": {"finish_seconds": None}}, "finish")])
+def test_an_i0_report_must_be_the_frozen_complete_batch(pins, on_mac, tmp_path, top, arm, match):
+    """Interface v2 D and E: the frozen list, a clean tree and plain Python at I0; the arm's roster a prefix of the
+    frozen list (24 base rows, then extension rows) of `priced_games` rows; every blocking check and the arm's own
+    passing."""
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, arm=arm, **top)
+    with pytest.raises(SystemExit, match=match):
+        evidence(tmp_path / "o", "b1", 15, rep)
+
+
+@pytest.mark.parametrize("kind,arm,ok", [
+    ("a", {"RAO1C": {"coverage_pass": False}}, True),                                  # b1's coverage miss: b1 only
+    ("b1", {"RAO1C": {"coverage_pass": False}}, False),
+    ("a", {"RAO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": False}, "passes_agree": {"pass": True}}}},
+     False),                                                                            # RAO1C's checks block every run
+    ("b2", {"AO1C": {"checks": {"i": {"pass": False}}}}, False),
+    ("a", {"RR78AO1C": {"pass": False, "error": "RR only", "coverage_pass": False,
+                        "checks": {"iii": {"pass": False}}}}, True),                   # a b2-only failure: b2 only
+    ("b1", {"RR78AO1C": {"pass": False, "error": "RR only", "coverage_pass": False,
+                         "checks": {"iii": {"pass": False}}}}, True),
+    ("b2", {"RR78AO1C": {"error": "RR only"}}, False),
+    ("b2", {"RR78AO1C": {"coverage_pass": False}}, False),
+    ("b2", {"RR78AO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": False}, "passes_agree": {"pass": True}}}},
+     False),
+    ("b2", {"RR78AO1C": {"checks": {"iii": {"pass": True}, "iv": {"pass": True}}}}, False),
+    ("b1", {"RAO1C": {"roster_sha256": roster_sha(36), "priced_games": 36}}, True),    # an extended, fully priced arm
+    ("b2", {"RR78AO1C": {"roster_sha256": roster_sha(60), "priced_games": 60}}, True)])
+def test_each_run_reads_the_blocking_checks_and_its_own(pins, on_mac, tmp_path, kind, arm, ok):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, arm=arm)
+    if ok:
+        assert evidence(tmp_path / "o", kind, 15, rep)["kind"] == kind
+    else:
+        with pytest.raises(SystemExit):
+            evidence(tmp_path / "o", kind, 15, rep)
+
+
+def test_the_committed_i0_list_must_hash_to_the_pin(pins, on_mac, tmp_path, monkeypatch):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    bad = tmp_path / "i0_list.tsv"
+    bad.write_text(I0_LIST.read_text().replace("939207", "939208", 1))
+    monkeypatch.setattr(R, "I0_LIST", bad, raising=False)
+    with pytest.raises(SystemExit, match="i0_list.tsv"):
+        evidence(tmp_path / "o", "b1", 15, rep)
+
+
+def test_an_evidence_launch_needs_a_clean_tree(pins, on_mac, tmp_path, monkeypatch):
+    """Interface v2 E: the launch tree is clean (tracked files, and every pinned code file tracked), so the code pins
+    are the commit's. Development kinds do not need it."""
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    monkeypatch.setattr(R, "tree_clean", lambda *a, **k: False, raising=False)
+    with pytest.raises(SystemExit, match="clean"):
+        evidence(tmp_path / "o", "b1", 15, rep)
+    R.check_manifest(R.build_manifest("fixture", "AO1C", 1, 600, 10**8, {P1: [989000]}))
+
+
+def test_tree_clean_reads_git(tmp_path):
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True,
+                       capture_output=True)
+    git("init", "-q")
+    (tmp_path / "a.py").write_text("x = 1\n")
+    git("add", "a.py")
+    git("commit", "-q", "-m", "a")
+    assert R.tree_clean(tmp_path, ["a.py"])
+    (tmp_path / "a.py").write_text("x = 2\n")
+    assert not R.tree_clean(tmp_path, ["a.py"])                          # a tracked file changed
+    (tmp_path / "a.py").write_text("x = 1\n")
+    (tmp_path / "b.py").write_text("y = 1\n")
+    assert R.tree_clean(tmp_path, ["a.py"])                              # untracked files elsewhere are not code
+    assert not R.tree_clean(tmp_path, ["a.py", "b.py"])                  # a pinned code file is untracked
+
+
+def optimized(code: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, "-O", "-c", f"import sys; sys.path.insert(0, {str(ROOT / 'scripts')!r});"
+                           f"import round33_run as R; assert not __debug__; {code}"], capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("call", ["R.check_manifest({})", "R.pool_init(None)",
+                                  f"R.build_manifest('fixture', 'AO1C', 1, 600, 10**8, {{{P1!r}: [989000]}})"])
+def test_optimized_launch_admitted_probe(call):
+    """Sol r2 finding 3 (OPTIMIZED_LAUNCH_ADMITTED): under `python -O` (assertions stripped) admission and every pool
+    worker refuse before anything else."""
+    got = optimized(call)
+    assert got.returncode != 0 and "optimiz" in got.stderr, got.stderr[-800:]
+
+
+@FORK
+def test_a_worker_that_refuses_to_start_stops_the_run(tmp_path, monkeypatch):
+    """A pool initializer that refuses (an optimized worker) breaks the pool: the run stops non-zero with invalid.json,
+    it never hangs."""
+    def refuse(stop):
+        raise SystemExit("round33: a pool worker runs optimized")
+    monkeypatch.setattr(R, "pool_init", refuse)
+    monkeypatch.setattr(R, "chunks", lambda doc: [((P1, "AO1C", 1, (d,), {}), f"_part{i}of2")
+                                                  for i, d in enumerate([989000, 989001])])
+    out = tmp_path / "out"
+    out.mkdir()
+    t0 = time.time()
+    with pytest.raises(SystemExit):
+        R.play(out, {"deals": {"lists": {P1: [989000, 989001]}}, "workers": 2, "arm": "AO1C", "chunk_games": 1})
+    assert time.time() - t0 < 20 and (out / "invalid.json").exists()
 
 
 # ------------------------------------------------------------------------------------------------ the run
@@ -507,8 +715,10 @@ def test_fixture_run_resumes_and_finalizes(tmp_path, monkeypatch):
     ao_check.refuse(data, "fixture")
     fin = tmp_path / "fin"
     shutil.copytree(out, fin)
+    assert sorted(done["ckpt_sha256"]) == ckpt and R.certify(out) == done
     finalize_panel.finalize(fin)
     assert (fin / "results.json.gz").exists()
+    assert R.certify(fin) == done                                          # the .gz forms bind the same bytes
 
     (out / "results.json").unlink()                                       # a run stopped before its final write
     (out / "done.json").unlink()
@@ -526,8 +736,6 @@ def test_fixture_run_resumes_and_finalizes(tmp_path, monkeypatch):
     assert "steps not reconciled" in (out / "invalid.json").read_text()
 
 
-FORK = pytest.mark.skipif(__import__("multiprocessing").get_context().get_start_method() != "fork",
-                          reason="the synthetic run_job reaches the workers by fork only")
 
 
 @FORK
@@ -632,12 +840,25 @@ def exit_code(out: Path) -> str:
     return W.exit_path(out).read_text().strip()
 
 
+def started_child(out: Path) -> int:
+    """The child pid of the running segment's `start` row, once the watchdog has logged it (never 0: a signal to
+    process group 0 would hit the test itself)."""
+    for _ in range(500):
+        rows = ledger(out) if (out / W.LEDGER).exists() else []
+        if rows and rows[-1]["event"] != "spawn" and any(r["event"] == "start" for r in rows):
+            child = int([r for r in rows if r["event"] == "start"][-1]["child"])
+            assert child > 0
+            return child
+        time.sleep(0.01)
+    raise AssertionError("the watchdog never logged its start row")
+
+
 def test_watchdog_passes_a_finished_child_and_its_exit_code(tmp_path):
     out = tmp_path / "out"
     proc = watchdog(out, "import time, sys; time.sleep(0.6); sys.exit(5)")
     assert proc.returncode == 5 and exit_code(out) == "5" and not (out / W.CAPPED).exists()
     rows = ledger(out)
-    assert rows[0]["event"] == "start" and rows[-1]["event"] == "exit" and len(rows) >= 5
+    assert [r["event"] for r in rows[:2]] == ["spawn", "start"] and rows[-1]["event"] == "exit" and len(rows) >= 6
     assert 0.5 < float(rows[-1]["active"]) < 1.5
     assert sum(float(r["counted"]) for r in rows) == pytest.approx(float(rows[-1]["active"]), abs=0.01)
 
@@ -727,7 +948,7 @@ def test_watchdog_counts_a_pause_made_by_hand(tmp_path):
     out = tmp_path / "out"
     proc = watchdog(out, "import time; [time.sleep(0.05) for _ in range(30)]", wait=False)
     time.sleep(0.5)
-    child = int(ledger(out)[0]["child"])
+    child = started_child(out)
     os.kill(proc.pid, signal.SIGSTOP)
     os.killpg(child, signal.SIGSTOP)
     time.sleep(1.5)
@@ -746,20 +967,35 @@ def test_watchdog_under_nohup_ignores_a_hangup(tmp_path):
     proc = subprocess.Popen(cmd, preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN))
     time.sleep(0.4)
     os.kill(proc.pid, signal.SIGHUP)
-    os.killpg(int(ledger(out)[0]["child"]), signal.SIGHUP)
+    os.killpg(started_child(out), signal.SIGHUP)
     assert proc.wait(timeout=30) == 0 and exit_code(out) == "0"
 
 
-def finished_child(out: Path, pad: int = 0) -> str:
-    """A child that writes a finished b1-like OUT (manifest, results, done.json bound to both) and exits 0; `pad` bytes
-    of results push OUT over a disk cap on the final write."""
-    return (f"import hashlib, json, pathlib; o = pathlib.Path({str(out)!r});"
-            f"(o / 'manifest.json').write_text('{{}}');"
-            f"r = json.dumps({{'results': [], 'pad': 'x' * {pad}}}); (o / 'results.json').write_text(r);"
-            f"d = {{'kind': 'b1', 'arm': 'RAO1C', 'validity': [], 'ao_check': 'pass',"
-            f" 'manifest_sha256': hashlib.sha256((o / 'manifest.json').read_bytes()).hexdigest(),"
-            f" 'results_sha256': hashlib.sha256(r.encode()).hexdigest()}};"
-            f"(o / 'done.json').write_text(json.dumps(d))")
+FINISHED_CHILD = r"""
+import hashlib, json, pathlib
+o = pathlib.Path(OUT)
+(o / 'ckpt').mkdir(parents=True, exist_ok=True)
+(o / 'manifest.json').write_text(json.dumps({'kind': KIND, 'arm': 'RAO1C',
+                                             'caps': {'time_seconds': 60, 'disk_bytes': 100000000}}))
+ck = {}
+for n in ('a_RAO1C_part0of2.jsonl', 'a_RAO1C_part1of2.jsonl'):
+    b = (json.dumps({'seed': n}) + '\n').encode()
+    (o / 'ckpt' / n).write_bytes(b)
+    ck[n] = hashlib.sha256(b).hexdigest()
+r = json.dumps({'results': [], 'pad': 'x' * PAD})
+(o / 'results.json').write_text(r)
+d = {'kind': KIND, 'arm': 'RAO1C', 'validity': [], 'ao_check': 'pass',
+     'manifest_sha256': hashlib.sha256((o / 'manifest.json').read_bytes()).hexdigest(),
+     'results_sha256': hashlib.sha256(r.encode()).hexdigest(), 'ckpt_sha256': ck,
+     'ckpt_set_sha256': hashlib.sha256(''.join(f'{k}\t{v}\n' for k, v in sorted(ck.items())).encode()).hexdigest()}
+(o / 'done.json').write_text(json.dumps(d))
+"""
+
+
+def finished_child(out: Path, pad: int = 0, kind: str = "b1") -> str:
+    """A child that writes a finished b1-like OUT (a manifest with its kind and caps, two checkpoints, results, and a
+    done.json bound to all three) and exits 0; `pad` bytes of results push OUT over a disk cap on the final write."""
+    return f"OUT, PAD, KIND = {str(out)!r}, {pad}, {kind!r}\n" + FINISHED_CHILD
 
 
 def test_cap_exit_disagrees_probe(tmp_path):
@@ -792,6 +1028,69 @@ def test_a_clean_finished_out_certifies_and_a_changed_one_does_not(tmp_path):
         R.certify(out)
 
 
+def test_ckpt_swap_with_same_hash_probe_certify_side(tmp_path):
+    """Sol r2 finding 1 (CKPT_SWAP_WITH_SAME_HASH), certify side (Interface v2 A): done.json binds every checkpoint's
+    bytes and the exact set; a changed, added, missing or stray file under ckpt is refused while results, manifest and
+    done.json stay fixed. finalize_panel's .jsonl.gz form certifies when its decompressed bytes are the bound ones."""
+    import gzip
+    out = tmp_path / "out"
+    assert watchdog(out, finished_child(out)).returncode == 0
+    assert R.certify(out)["ckpt_set_sha256"]
+    ck = out / "ckpt" / "a_RAO1C_part0of2.jsonl"
+    good = ck.read_bytes()
+    ck.write_bytes(good.replace(b"part0", b"part9"))                      # one game's record changed
+    with pytest.raises(SystemExit, match="ckpt"):
+        R.certify(out)
+    ck.write_bytes(good)
+    for name in ("b_RAO1C.jsonl", "notes.txt"):                          # an added checkpoint, a stray file
+        (out / "ckpt" / name).write_bytes(b"")
+        with pytest.raises(SystemExit, match="ckpt"):
+            R.certify(out)
+        (out / "ckpt" / name).unlink()
+    other = out / "ckpt" / "a_RAO1C_part1of2.jsonl"
+    os.replace(other, tmp_path / "aside")                                 # a missing checkpoint
+    with pytest.raises(SystemExit, match="ckpt"):
+        R.certify(out)
+    os.replace(tmp_path / "aside", other)
+    for f in sorted((out / "ckpt").glob("*.jsonl")):                     # finalize_panel's form
+        f.with_name(f.name + ".gz").write_bytes(gzip.compress(f.read_bytes()))
+        f.unlink()
+    assert R.certify(out)["kind"] == "b1"
+    gz = out / "ckpt" / "a_RAO1C_part0of2.jsonl.gz"
+    gz.write_bytes(gzip.compress(good.replace(b"part0", b"part9")))
+    with pytest.raises(SystemExit, match="ckpt"):
+        R.certify(out)
+    gz.write_bytes(gzip.compress(good))
+    done = json.loads((out / "done.json").read_text())
+    (out / "done.json").write_text(json.dumps({**done, "ckpt_set_sha256": "0" * 64}))
+    with pytest.raises(SystemExit, match="ckpt"):
+        R.certify(out)
+
+
+def test_gate_certifier_mismatch_probe_certify_side(tmp_path):
+    """Sol r2 finding 1 (GATE_CERTIFIER_MISMATCH), certify side: a finished b1 OUT with no watchdog ledger is never
+    certified, and neither is one whose done.json names another kind than its manifest (the manifest decides that
+    the ledger is required)."""
+    out = tmp_path / "out"
+    assert subprocess.run([sys.executable, "-c", finished_child(out)]).returncode == 0
+    with pytest.raises(SystemExit, match="ledger|exit row"):
+        R.certify(out)
+    done = json.loads((out / "done.json").read_text())
+    (out / "done.json").write_text(json.dumps({**done, "kind": "fixture"}))
+    with pytest.raises(SystemExit, match="kind|ledger|exit row"):
+        R.certify(out)
+
+
+def test_importing_the_driver_loads_no_engine():
+    """Interface v2 A: `import round33_run` (round33_step1 imports it for certify) loads no engine module."""
+    code = (f"import sys; sys.path.insert(0, {str(ROOT / 'scripts')!r}); import round33_run;"
+            "bad = [m for m in ('jackdaw', 'torch', 'sb3_contrib', 'stable_baselines3', 'rust_scripted_shop',"
+            " 'rust_shop_panel', 'shop26_stage_b', 'shop26_stage_c', 'balatro_wrappers') if m in sys.modules];"
+            "print(bad); sys.exit(1 if bad else 0)")
+    got = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert got.returncode == 0, got.stdout + got.stderr
+
+
 def test_capped_beats_done_in_run(b1, mac_i0, tmp_path):
     """A done.json written before the final cap check never makes run() report the OUT as done."""
     R.write_manifest(tmp_path, b1, mac_i0)
@@ -806,10 +1105,7 @@ def test_active_gap_probe(tmp_path):
     0.1 s). The delay is active time (monotonic deltas, no gap rule): the run is capped, never a success."""
     out = tmp_path / "out"
     proc = watchdog(out, "import time; time.sleep(0.8)", time_cap="0.5", wait=False)
-    for _ in range(200):                                                 # the child has started
-        if (out / W.LEDGER).exists():
-            break
-        time.sleep(0.01)
+    started_child(out)                                                   # the child has started
     os.kill(proc.pid, signal.SIGSTOP)
     time.sleep(1.0)
     os.kill(proc.pid, signal.SIGCONT)
@@ -846,25 +1142,223 @@ def test_pause_and_resume_commands_exclude_only_the_pause(tmp_path):
 
 def write_ledger(out: Path, rows: list[dict]) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    full = [{**{c: "0" for c in W.COLUMNS}, **r} for r in rows]
+    full = [{**{c: "0" for c in W.COLUMNS}, "source": "", **r} for r in rows]
     (out / W.LEDGER).write_text("\t".join(W.COLUMNS) + "\n" + "".join("\t".join(str(r[c]) for c in W.COLUMNS) + "\n"
                                                                      for r in full))
 
 
-def test_a_crashed_segment_adds_one_tick_and_says_so(tmp_path):
-    """The previous watchdog died after a tick (no exit row) and its child group is gone: the new segment counts one of
-    the crashed segment's ticks for the unrecorded tail, in a ledger row of its own."""
-    out = tmp_path / "out"
+def crashed(out: Path, ago: float, tick: str = "2.0") -> float:
+    """A ledger whose segment 1 watchdog died `ago` seconds after its last tick (no exit row), its child group gone.
+    Returns that tick's wall time as logged."""
     dead = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
     dead.wait()
-    write_ledger(out, [{"segment": 1, "event": "start", "active": "0.000", "child": dead.pid, "tick": "2.0"},
-                       {"segment": 1, "event": "tick", "counted": "2.000", "active": "2.000", "child": dead.pid,
-                        "tick": "2.0"}])
+    t = time.time() - ago
+    write_ledger(out, [{"segment": 1, "event": "start", "epoch": f"{t - 2:.3f}", "active": "0.000", "child": dead.pid,
+                        "tick": tick},
+                       {"segment": 1, "event": "tick", "epoch": f"{t:.3f}", "counted": "2.000", "active": "2.000",
+                        "child": dead.pid, "tick": tick}])
+    return float(f"{t:.3f}")
+
+
+def crash_tail(out: Path) -> dict:
+    tail = [r for r in ledger(out) if r["event"] == "crash_tail"]
+    assert len(tail) == 1 and tail[0]["segment"] == "2"
+    return tail[0]
+
+
+def test_crash_tail_ledger_accepted_probe(tmp_path):
+    """Sol r2 finding 10 (CRASH_TAIL_LEDGER_ACCEPTED), Interface v2 G: the previous watchdog died 30 s after its last
+    tick and nothing bounds the driver's work since (no driver_tick.tsv). The tail is the resume wall time minus the
+    last tick's (>= 30 s), recorded with its source, so a 20 s cap is reached at once."""
+    out = tmp_path / "out"
+    crashed(out, 30)
+    marker = tmp_path / "started"
+    assert watchdog(out, f"open({str(marker)!r}, 'w')", time_cap="20").returncode == W.CAPPED_EXIT
+    tail = crash_tail(out)
+    assert float(tail["counted"]) >= 30 and tail["source"] == "resume_wall" and not marker.exists()
+
+
+def test_the_driver_ticks_bound_a_crashed_tail(tmp_path):
+    """Interface v2 G: the driver's last tick, 30 s after the watchdog's, bounds the tail: 30 s plus one tick, the
+    longer of the watchdog's and the driver's (its 10 s period and the workers' orphan polls)."""
+    out = tmp_path / "out"
+    t = crashed(out, 100)
+    (out / W.DRIVER_TICKS).write_text(f"{t - 5:.3f}\t1000.000\n{t + 30:.3f}\t1035.000\n")
     assert watchdog(out, "pass").returncode == 0
-    rows = ledger(out)
-    tail = [r for r in rows if r["event"] == "crash_tail"]
-    assert len(tail) == 1 and tail[0]["segment"] == "2" and float(tail[0]["counted"]) == pytest.approx(2.0)
-    assert float(rows[-1]["active"]) >= 4.0
+    tail = crash_tail(out)
+    assert tail["source"] == "driver_tick"
+    assert float(tail["counted"]) == pytest.approx(30 + max(2.0, W.DRIVER_TICK + 2 * W.ORPHAN_POLL), abs=0.01)
+
+
+@pytest.mark.parametrize("ticks", ["", "17000.0\t5\n17010.0\t", "nan\t1\n", "x\n"])
+def test_an_unreadable_driver_tick_falls_back_to_the_resume_wall(tmp_path, ticks):
+    out = tmp_path / "out"
+    crashed(out, 30)
+    (out / W.DRIVER_TICKS).write_text(ticks)
+    assert watchdog(out, "pass", time_cap="20").returncode == W.CAPPED_EXIT
+    assert crash_tail(out)["source"] == "resume_wall"
+
+
+def test_watchdog_startup_gap_probe(tmp_path):
+    """Sol r2 finding 10 (WATCHDOG_STARTUP_GAP): the watchdog is held up 0.5 s writing watchdog.json after the spawn;
+    the child's 0.25 s of work against a 0.15 s cap is still counted from just before the spawn, so the run is
+    capped."""
+    out = tmp_path / "out"
+    code = (f"import sys, time\nsys.path.insert(0, {str(ROOT / 'scripts')!r})\nimport round33_watchdog as W\n"
+            "real = W.write_json\n"
+            "def slow(p, d):\n    if p.name == W.INFO:\n        time.sleep(0.5)\n    real(p, d)\n"
+            "W.write_json = slow\n"
+            f"sys.exit(W.main(['--out', {str(out)!r}, '--time-cap', '0.15', '--disk-cap', '100000000', '--tick', "
+            f"'0.1', '--', sys.executable, '-c', 'import time; time.sleep(0.25)']))\n")
+    assert subprocess.run([sys.executable, "-c", code], timeout=60).returncode == W.CAPPED_EXIT
+    cap = json.loads((out / W.CAPPED).read_text())
+    assert cap["reason"] == "time" and cap["active_seconds"] >= 0.25 and exit_code(out) == str(W.CAPPED_EXIT)
+
+
+def test_a_watchdog_lost_between_spawn_and_start_is_refused(tmp_path):
+    """A ledger ending in a `spawn` row (the watchdog died after it and before the child's start row) names no child
+    group to check: uncertain accounting, never resumed."""
+    out = tmp_path / "out"
+    write_ledger(out, [{"segment": 1, "event": "spawn", "epoch": f"{time.time():.3f}", "tick": "0.1"}])
+    marker = tmp_path / "started"
+    proc = watchdog(out, f"open({str(marker)!r}, 'w')")
+    assert proc.returncode == W.REFUSED_EXIT and not marker.exists()
+
+
+def certify_ledger(tmp_path: Path, rows: list[dict]) -> Path:
+    """A finished b1 OUT (manifest cap 60 s) with the given ledger rows and OUT.exit 0."""
+    out = tmp_path / "out"
+    assert subprocess.run([sys.executable, "-c", finished_child(out)]).returncode == 0
+    write_ledger(out, rows)
+    W.exit_path(out).write_text("0\n")
+    return out
+
+
+SEG1_CRASHED = [{"segment": 1, "event": "spawn"}, {"segment": 1, "event": "start"},
+                {"segment": 1, "event": "tick", "counted": "5.000", "active": "5.000"}]
+SEG2 = [{"segment": 2, "event": "start", "active": "20.000"},
+        {"segment": 2, "event": "exit", "counted": "5.000", "active": "25.000"}]
+
+
+@pytest.mark.parametrize("rows,ok", [
+    (SEG1_CRASHED + [{"segment": 2, "event": "crash_tail", "counted": "15.000", "active": "20.000",
+                      "source": "driver_tick"}, {"segment": 2, "event": "spawn", "active": "20.000"}] + SEG2, True),
+    (SEG1_CRASHED + [{"segment": 2, "event": "spawn", "active": "5.000"}] + SEG2, False),        # an unbounded tail
+    (SEG1_CRASHED + [{"segment": 2, "event": "crash_tail", "counted": "15.000", "active": "20.000", "source": ""},
+                     {"segment": 2, "event": "spawn", "active": "20.000"}] + SEG2, False),       # a tail of no source
+    ([{"segment": 1, "event": "spawn"}, {"segment": 1, "event": "start"},
+      {"segment": 1, "event": "exit", "counted": "61.000", "active": "61.000"}], False),          # over the 60 s cap
+    ([{"segment": 1, "event": "spawn"}, {"segment": 1, "event": "start"},
+      {"segment": 1, "event": "exit", "counted": "6.000", "active": "6.000"},
+      {"segment": 3, "event": "spawn", "active": "6.000"}, {"segment": 3, "event": "start", "active": "6.000"},
+      {"segment": 3, "event": "exit", "active": "6.000"}], False)])                               # a lost segment
+def test_certify_needs_bounded_accounting(tmp_path, rows, ok):
+    """Interface v2 G: certify audits the ledger; a crashed segment not followed by a bounded tail (a crash_tail row
+    with its source), a missing segment or a total over the manifest's time cap is uncertain or capped, never
+    certified."""
+    out = certify_ledger(tmp_path, rows)
+    if ok:
+        assert R.certify(out)["kind"] == "b1"
+    else:
+        with pytest.raises(SystemExit):
+            R.certify(out)
+
+
+def test_driver_ticks(tmp_path, monkeypatch):
+    """Under the watchdog the driver appends `wall<TAB>monotonic` to OUT/driver_tick.tsv at once and every
+    DRIVER_TICK seconds until stopped, first closing a torn line a killed driver left."""
+    monkeypatch.setattr(W, "DRIVER_TICK", 0.05, raising=False)
+    (tmp_path / "driver_tick.tsv").write_text("123.000\t4")
+    stop = R.driver_ticks(tmp_path)
+    lines = (tmp_path / "driver_tick.tsv").read_text().splitlines()
+    assert lines[0] == "123.000\t4" and len(lines) >= 2                   # the first tick before any game
+    time.sleep(0.4)
+    stop.set()
+    time.sleep(0.2)
+    lines = (tmp_path / "driver_tick.tsv").read_text().splitlines()
+    assert len(lines) >= 5 and all(len(x.split("\t")) == 2 for x in lines[1:])
+    assert W.last_driver_tick(tmp_path) == pytest.approx(time.time(), abs=1.0)
+    n = len(lines)
+    time.sleep(0.2)
+    assert len((tmp_path / "driver_tick.tsv").read_text().splitlines()) == n   # stopped
+
+
+def test_a_failed_driver_tick_ends_the_driver(tmp_path):
+    """A tick that cannot be written (disk full, a lost file) ends the driver at once (exit 71) rather than letting it
+    play on with nothing to bound a later crash tail; its workers then follow (watch_parent)."""
+    code = (f"import os, sys, time\nsys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
+            "import round33_run as R, round33_watchdog as W\nW.DRIVER_TICK = 0.05\n"
+            f"R.driver_ticks(__import__('pathlib').Path({str(tmp_path)!r}))\n"
+            "def broken(fd):\n    raise OSError(28, 'No space left on device')\n"
+            "os.fsync = broken\ntime.sleep(10)\nsys.exit(0)\n")
+    t0 = time.time()
+    got = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30)
+    assert got.returncode == 71 and time.time() - t0 < 5, got.stderr[-400:]
+
+
+def test_results_text_is_the_json_dumps_bytes():
+    """results.json is json.dumps(data) byte for byte, built one copy's result at a time so no single encoder call
+    holds the GIL for the whole run (b1's 1.75 GB took 5.8 s in one call; the driver tick must not stall that long)."""
+    data = {"thresholds": {"a": 1.5}, "seed_offset": None, "n": 3, "deal_list_sha256": "x",
+            "round33": {"tool": R.TOOL, "kind": "fixture"},
+            "results": [{"agent": P1, "rows": [{"seed": 989000, "v": 0.1}], "events": []},
+                        {"agent": "shop26c2p1_s2+ov2", "rows": [{"seed": 989001, "s": "é\"\n"}], "x": [1, 2.0e-7]}]}
+    assert R.results_text(data) == json.dumps(data)
+    assert R.results_text({**data, "results": []}) == json.dumps({**data, "results": []})
+
+
+def test_a_command_that_cannot_start_leaves_a_resumable_ledger(tmp_path):
+    """A watchdog whose command cannot be spawned logs its exit row (the ledger never ends at `spawn`), writes OUT.exit
+    and exits non-zero; the next segment starts normally."""
+    out = tmp_path / "out"
+    cmd = [sys.executable, str(WATCHDOG), "--out", str(out), "--time-cap", "60", "--disk-cap", "100000000", "--tick",
+           TICK, "--"]
+    got = subprocess.run([*cmd, str(tmp_path / "no-such-command")], timeout=30)
+    assert got.returncode not in (0, W.CAPPED_EXIT) and exit_code(out) == str(got.returncode)
+    assert ledger(out)[-1]["event"] == "exit"
+    assert subprocess.run([*cmd, sys.executable, "-c", "pass"], timeout=30).returncode == 0
+
+
+def test_certify_refuses_a_kindless_out(tmp_path):
+    out = tmp_path / "out"
+    assert subprocess.run([sys.executable, "-c", finished_child(out)]).returncode == 0
+    for name in ("manifest.json", "done.json"):
+        doc = json.loads((out / name).read_text())
+        doc.pop("kind")
+        (out / name).write_text(json.dumps(doc))
+    done = json.loads((out / "done.json").read_text())
+    (out / "done.json").write_text(json.dumps({**done, "manifest_sha256": R.manifest_sha(out)}))
+    with pytest.raises(SystemExit, match="kind"):
+        R.certify(out)
+
+
+def gone(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    stat = Path(f"/proc/{pid}/stat")
+    return stat.exists() and stat.read_text().split(") ")[1].startswith("Z")
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork")
+def test_a_pool_worker_dies_with_its_driver(tmp_path):
+    """A worker whose driver is killed outright (no stop_pool) exits within an orphan poll, so its games end with the
+    driver's last tick (Interface v2 G's bound)."""
+    pidf = tmp_path / "worker.pid"
+    code = (f"import os, sys, time\nsys.path.insert(0, {str(ROOT / 'scripts')!r})\nimport round33_run as R\n"
+            "if os.fork() == 0:\n    R.watch_parent(0.05)\n"
+            f"    open({str(pidf)!r}, 'w').write(str(os.getpid()))\n    time.sleep(30)\n    os._exit(0)\n"
+            "time.sleep(0.5)\nos._exit(0)\n")
+    subprocess.run([sys.executable, "-c", code], timeout=30)
+    pid = int(pidf.read_text())
+    for _ in range(40):
+        if gone(pid):
+            break
+        time.sleep(0.05)
+    else:
+        os.kill(pid, signal.SIGKILL)
+        pytest.fail("the orphaned worker kept running")
 
 
 def test_a_crashed_segment_whose_child_still_runs_is_refused(tmp_path):
@@ -882,18 +1376,18 @@ def test_a_crashed_segment_whose_child_still_runs_is_refused(tmp_path):
 
 
 def test_a_torn_last_line_is_closed_and_the_ledger_stays_readable(tmp_path):
-    """A crash mid-write leaves a torn last line: the next segment starts a fresh line, counts two of the crashed
-    segment's ticks, and the ledger then reads (run, certify, pause) as before."""
+    """A crash mid-write leaves a torn last line: the next segment starts a fresh line, counts the tail from the last
+    readable row (the torn row was later, so nothing is lost), and the ledger then reads (run, certify, pause) as
+    before."""
     out = tmp_path / "out"
-    write_ledger(out, [{"segment": 1, "event": "start", "active": "0.000", "tick": "1.5"},
-                       {"segment": 1, "event": "tick", "counted": "1.500", "active": "1.500", "tick": "1.5"}])
+    crashed(out, 5, tick="1.5")
     with open(out / W.LEDGER, "a") as f:
         f.write("2026-11-26T00:00:00Z\t17956\t1\tti")                  # torn
     assert watchdog(out, "pass").returncode == 0
     led = W.read_ledger(out)
     assert led.last["event"] == "exit" and led.last["segment"] == "2" and not led.torn
     tail = [r for r in ledger(out) if r.get("event") == "crash_tail"]
-    assert len(tail) == 1 and float(tail[0]["counted"]) == pytest.approx(3.0)
+    assert len(tail) == 1 and float(tail[0]["counted"]) >= 5 and tail[0]["source"] == "resume_wall"
     assert watchdog(out, "pass").returncode == 0                          # a third segment reads it too
 
 
