@@ -1,0 +1,9 @@
+RED helper_target_tuple: AssertionError: helper selection was ignored by Check 1=equal, Check 2=equal
+RED decision_artifact_uniqueness: AssertionError: a duplicate full capture key still produces Check 2 equality
+RED accepted_records_identity: AssertionError: a non-excluded accepted game's records name an excluded game and disappear from the fresh audit
+RED fresh_partial_pairs: AssertionError: missing qualifying pair rows shrank the fresh set to [['2:900110:9:60', 0]] and passed
+RED retry_while_running: AssertionError: two attempts reached compute while attempt 1 was still running
+RED duplicate_freeze_log: AssertionError: the same freeze row, capture and implementation ran twice via two log names
+RED retry_changed_inputs: AssertionError: the retry accepted a changed set of input receipts at the same path
+RED invalid_out_claim: AssertionError: an unverifiable OUT spent the first attempt
+RED stale_dependency_bytecode: AssertionError: ran stale bytecode
