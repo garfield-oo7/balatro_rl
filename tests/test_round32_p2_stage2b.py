@@ -37,7 +37,8 @@ S1 `round32_p2_estimate.estimate(out, allocation, phase1) -> dict`, a pure funct
                       and "winners" ({"certain": [[copy, deal]], "possible": [[copy, deal]]})),
         "weights":    {"<copy>:<deal>": census design weight} for every game in a roster rule's winner ledger}
      Unit targets use A4 item 5's "A7-Small" form; Phase 1 cells use "A7_Small". The roster window is the row with
-     "roster" true.
+     "roster" true. Phase 1 rows are taken as given: `estimate` does not re-derive the Phase 1 gate or the roster
+     (some fixtures hold a roster row whose E_max is below the floor, to reach the "failed" status).
 S2 The result is JSON-able (str keys) and holds at least:
      {"bootstrap": {"draws": 2000, "seed": 32},
       "rules": {rule: {
@@ -63,15 +64,25 @@ S2 The result is JSON-able (str keys) and holds at least:
    (no validated cell for E, no comparison for an AUC). E is in win-rate points; "lower" and "upper" set every missing
    paired change to -1 and +1 (plan section 7).
 S3 `round32_p2_table.table(estimate, tsv=None, md=None) -> (markdown, rows)`. `rows` is a list of dicts, one per
-   (rule, window) for each roster rule's late, mid and early windows, each holding every TABLE_COLUMNS key. With `tsv`
+   (rule, window) for the late, mid and early windows of each rule in the estimate, each holding every TABLE_COLUMNS
+   key. With `tsv`
    and `md` given it writes the rows as a tab-separated file (header = the row keys, one line per row) and the
    markdown as given; with neither given it writes nothing. Its CLI passes the `data/` and `round32/results/` paths.
    The markdown names every roster rule and, beside the table, states on one line the rules tested ("26" and
    "13 early rows"), the word "passing" followed by the number of late rows that pass, a "one-pilot" note, and
    "983000-985999" (plan 8).
 
+S4 Readings the tests do take, each from the text quoted at the test: an AUC control score is the share of a unit's
+   bank A control draws that clear its target (6.4 "compare bank A control scores"); a rule whose E_max on validated
+   cells falls below the floor gets "unvalidated horizon" whatever else applies (6.4 "A rule that then falls below the
+   floor is unresolved with reason "unvalidated horizon""); with no validated cell E is unavailable (None or 0) and
+   the row still publishes the ceiling and W (plan 7).
+
 Readings this file does not choose (left out; listed in the stage 2b test report as "reading needed"): the point
-estimate while mass is missing (only bounds are asserted then), the reason when several apply, "recurrence" in Phase 2,
+estimate while mass is missing (only bounds are asserted then), the reason when several apply outside 6.4's rule (by
+plan 7's letter the winner-risk check, E - W < floor, also fails whenever E is below the floor, so those tests accept
+either reason), which unknown mass gives "reconstruction gap" and which "incomplete coverage" (tests accept either),
+"recurrence" in Phase 2,
 K12's and K11's reason below the floor (plan 6.3), partly missing units in AUC, W and harm point values, the bootstrap
 deal union's scope, the weight unit of `refused_recorded` and of "refused and unknown weight", the floor's last digits
 (0.363 against `round32_rules.FLOOR` 0.363029; no fixture lands between them), the cash difference's averaging, pilot
@@ -102,6 +113,7 @@ D = 4
 CELLS = ("Small", "Big", "Boss")
 FLAG_KEYS = ("refused_recorded", "refused_rr78", "refused_first_action", "face_down", "bones_save")
 OUTSIDE = "outside horizon"
+COVERAGE_REASONS = ("incomplete coverage", "reconstruction gap")
 REASONS = ("incomplete coverage", "reconstruction gap", "unvalidated horizon", "Phase 2 effect below the floor",
            "winner risk", "recurrence")
 TABLE_COLUMNS = ("rule", "window", "status", "reason", "exposure_by_copy", "exposure_by_cell", "emax_validated",
@@ -674,7 +686,7 @@ def test_E5_direction(case, b_draws, want):
         assert r["status"] != "passes"
     if want == "unresolved":
         assert r["E_B"]["main"]["lower"] < 0 < r["E_B"]["main"]["upper"]
-        assert (r["status"], _reason(r)) == ("unresolved", "incomplete coverage")
+        assert r["status"] == "unresolved" and _reason(r) in COVERAGE_REASONS
 
 
 # ------------------------------------------------------------------------------------------------ E6 status
@@ -689,8 +701,9 @@ def test_E6_passes_when_every_gate_holds_at_every_bound():
 
 def test_E6_effect_below_floor():
     """Plan 7 status list: "Phase 2 effect below the floor". Validated E_max 20.4/30 clears the floor, E = 10 x 0.25 /
-    30 does not; no missing mass, W = 0, direction matches. Outside validated reach nothing is left (E_max all-later
-    equals E_max validated), so that exposure cannot close the gap."""
+    30 does not; no missing mass, W = 0, direction matches. By the letter of plan 7 the winner-risk check (E - W <
+    0.363) fails too, so either reason is accepted (reading needed: reason order). Outside validated reach nothing is
+    left (E_max all-later equals E_max validated), so that exposure cannot close the gap."""
     w = base_world()
     for u in _loss(w, "A7-Big") + _loss(w, "A8-Small"):
         w.set(u, draws(0, 0))
@@ -698,7 +711,8 @@ def test_E6_effect_below_floor():
         w.set(u, draws(0, 1))
     r = _rule(_run("E6", w))
     _point(r["E"]["main"], 2.5 / 30)
-    assert (r["status"], _reason(r)) == ("unresolved", "Phase 2 effect below the floor")
+    assert r["status"] == "unresolved"
+    assert _reason(r) in ("Phase 2 effect below the floor", "winner risk"), "both apply by plan 7's letter"
     assert r["outside_reach_closes_gap"] is False
 
 
@@ -714,12 +728,13 @@ def test_E6_winner_risk():
     assert (r["status"], _reason(r)) == ("unresolved", "winner risk")
 
 
-@pytest.mark.parametrize("how, reason", [("missing", "incomplete coverage"), ("refused", "reconstruction gap")])
-def test_E6_unknown_mass_that_can_change_the_floor(how, reason):
+@pytest.mark.parametrize("how", ["missing", "refused"])
+def test_E6_unknown_mass_that_can_change_the_floor(how):
     """Plan 7: "A rule stays unresolved ("incomplete coverage" or "reconstruction gap") when that unknown mass can
     change a gate." Four of A8-Small's 16 losses are unfinished in a capped run, or refused with "reconstruction
     gap": A8-Small's sum lies in [6 - 8, 6 + 8], so E lies in [10.7/30, 14.7/30] around the floor. A8-Small still
-    validates (12 scored losses; AUC lower bound 144/192)."""
+    validates (12 scored losses; AUC lower bound 144/192). Which of the two reasons each kind of mass gives is a
+    reading the tests leave open."""
     w = base_world()
     for u in _loss(w, "A8-Small")[:4]:
         if how == "missing":
@@ -730,7 +745,8 @@ def test_E6_unknown_mass_that_can_change_the_floor(how, reason):
     r = _rule(est)
     assert _cell(est, "A8-Small")["validated"] is True
     _bounds(r["E"]["main"], 10.7 / 30, 14.7 / 30)
-    assert (r["status"], _reason(r)) == ("unresolved", reason)
+    assert r["status"] == "unresolved"
+    assert _reason(r) in COVERAGE_REASONS
 
 
 def test_E6_fails_only_when_all_later_E_max_is_below_floor():
@@ -772,13 +788,14 @@ def test_E6_unvalidated_horizon_with_outside_reach_that_could_close_the_gap():
 def test_E6_unavailable_E_publishes_ceiling_and_W_bound():
     """Plan 7: "Where E is unavailable, the row publishes the ceiling and the winner-risk bound and says whether
     exposure outside validated reach could plausibly close the gap". No cell validates (every clear scores like the
-    losses): E is unavailable, W counts all 10 winners (Ante 8 Boss not validated), and the all-later ceiling
-    20.4/30 stays published."""
+    losses): E is unavailable (None, or the empty sum 0), W counts all 10 winners (Ante 8 Boss not validated), and the
+    all-later ceiling 20.4/30 stays published. E_max on validated cells is 0, below the floor: 6.4's "unvalidated
+    horizon"."""
     w = base_world()
     for u in _clear(w, "A7-Big") + _clear(w, "A8-Small") + _clear(w, "A8-Boss"):
         w.set(u, draws(0, 0))
     r = _rule(_run("E6", w))
-    assert r["E"]["main"]["estimate"] is None
+    assert r["E"]["main"]["estimate"] in (None, approx(0.0))
     assert r["emax_validated"] == approx(0.0)
     assert (r["emax_all"]["lower"], r["emax_all"]["upper"]) == (approx(BW_EMAX), approx(BW_EMAX))
     assert r["W"]["bound"] == approx(10 / 30)
@@ -930,9 +947,13 @@ def test_E8_refused_and_unsupported_never_become_scores(how):
         w.set(u, [None] * D)
     else:
         w.set(u, [OUTSIDE] * D)
-    r = _rule(_run("E8", w))
+    est = _run("E8", w)
+    r = _rule(est)
     _bounds(r["cells"]["A8-Small"]["change_A"], 5.5 / 32, 9.5 / 32)
     assert r["refused_unknown_weight"] > 0
+    _, rows = _table("E8", est)
+    (late,) = [x for x in rows if (x["rule"], x["window"]) == ("K1", "late")]
+    assert float(late["refused_unknown_weight"]) > 0, "brief E8: the weight appears in the table"
 
 
 def test_E8_complete_run_has_no_refused_or_unknown_weight():
@@ -1054,10 +1075,10 @@ def _rich_world() -> World:
 def _rich_expected(est: dict) -> None:
     """The rich world is the base world with four A8-Small losses unfinished (plan 6.5 bounds, as in E6), one refused
     A7-Big clear, a partly unsupported bank B loss and a treatment refusal flag: E in [10.7/30, 14.7/30], unresolved
-    for incomplete coverage."""
+    with a coverage reason."""
     r = _rule(est)
     _bounds(r["E"]["main"], 10.7 / 30, 14.7 / 30)
-    assert (r["status"], _reason(r)) == ("unresolved", "incomplete coverage")
+    assert r["status"] == "unresolved" and _reason(r) in COVERAGE_REASONS
 
 
 def _canon(x) -> str:
