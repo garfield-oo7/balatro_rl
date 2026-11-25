@@ -49,9 +49,26 @@ def pins(monkeypatch):
             monkeypatch.setitem(rss.ARMS, arm, dict(rss.ARMS["AO1C"]))
 
 
-def refused(doc: dict, match: str) -> None:
+def refused(doc: dict, match: str, i0: dict | None = None) -> None:
     with pytest.raises(SystemExit, match=match):
-        R.check_manifest(doc)
+        R.check_manifest(doc, i0)
+
+
+@pytest.fixture
+def on_mac(monkeypatch):
+    """This host reads as the Mac (the launch host), so one I0 report binds an evidence run."""
+    monkeypatch.setattr(R, "host_id", lambda: R.HOST_PINS["mac"])
+
+
+@pytest.fixture
+def mac_i0(pins, on_mac, tmp_path_factory) -> dict:
+    """A passing Mac I0 report for this checkout and runtime: 15 workers, 7.0 worker-s and 200,000 bytes per game."""
+    return {"report": i0_report(tmp_path_factory.mktemp("i0") / "mac.json", "mac", 15)}
+
+
+def ev(kind: str, i0: dict, workers: int = 15) -> dict:
+    """An evidence run's manifest, bound to the I0 report(s) `i0` names."""
+    return R.build_manifest(kind, KIND_ARM[kind], workers, i0=i0)
 
 
 # ------------------------------------------------------------------------------------------------ the frozen inputs
@@ -70,9 +87,9 @@ def test_this_host_is_pinned():
 # ------------------------------------------------------------------------------------------------ admission: accepted
 @pytest.mark.parametrize("kind,arm,n_agents,n_deals", [("a", "SHAO1C", 3, 300), ("b1", "RAO1C", 15, 1000),
                                                         ("b2", "RR78AO1C", 15, 500)])
-def test_evidence_runs_admit_their_frozen_lists(pins, kind, arm, n_agents, n_deals):
-    doc = R.build_manifest(kind, arm, 11, 9000, 10**9)
-    R.check_manifest(doc)
+def test_evidence_runs_admit_their_frozen_lists(mac_i0, kind, arm, n_agents, n_deals):
+    doc = R.build_manifest(kind, arm, 15, i0=mac_i0)
+    R.check_manifest(doc, mac_i0)
     assert len(doc["agents"]) == n_agents and all(len(v) == n_deals for v in doc["deals"]["lists"].values())
     assert doc["allocation_sha256"] == (R.ALLOCATION_SHA256 if kind == "a" else None)
 
@@ -102,8 +119,8 @@ def test_manifest_cli_reads_an_agent_deal_list(tmp_path):
 
 # ------------------------------------------------------------------------------------------------ admission: refusals
 @pytest.fixture
-def b1(pins):
-    return R.build_manifest("b1", "RAO1C", 11, 9000, 10**9)
+def b1(mac_i0):
+    return ev("b1", mac_i0)
 
 
 def test_refuses_structure(b1):
@@ -124,13 +141,13 @@ def test_refuses_an_arm_missing_from_the_code(b1, monkeypatch):
     refused(b1, "not in rust_scripted_shop.ARMS")
 
 
-def test_refuses_agents(b1, pins):
+def test_refuses_agents(b1, mac_i0):
     lists = b1["deals"]["lists"]
     refused({**b1, "agents": b1["agents"][:-1]}, "plays copies")                       # (b1) needs all 15
     refused({**b1, "agents": [*b1["agents"][1:], b1["agents"][0]]}, "plays copies")     # in order
     refused({**b1, "agents": [*b1["agents"], b1["agents"][0]]}, "distinct")
     refused({**b1, "agents": [*b1["agents"], "shop26c2o1_s1+ov2"]}, "distinct pinned")
-    a = R.build_manifest("a", "SHAO1C", 11, 1800, 5 * 10**8)
+    a = ev("a", mac_i0)
     refused({**a, "agents": ["shop26c2p2_s1+ov2", *a["agents"][1:]]}, "plays copies")
     fx = R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {"shop26c2o1_s1+ov2": [989000]})
     refused(fx, "distinct pinned")
@@ -148,22 +165,22 @@ def with_lists(doc: dict, lists: dict) -> dict:
             "deals": {"lists": lists, "list_sha256": R.list_sha(lists)}}
 
 
-def test_refuses_evidence_lists_other_than_the_frozen_ones(b1, pins):
+def test_refuses_evidence_lists_other_than_the_frozen_ones(b1, mac_i0):
     lists = copy.deepcopy(b1["deals"]["lists"])
     lists[P1] = lists[P1][::-1]
     refused(with_lists(b1, lists), "frozen list in order")
     lists[P1] = list(range(939000, 939999))
     refused(with_lists(b1, lists), "frozen list in order")
-    b2 = R.build_manifest("b2", "RR78AO1C", 11, 5400, 10**9)
+    b2 = ev("b2", mac_i0)
     lists = copy.deepcopy(b2["deals"]["lists"])
     lists[P1] = list(range(939000, 940000))
     refused(with_lists(b2, lists), "frozen list in order")
-    a = R.build_manifest("a", "SHAO1C", 11, 1800, 5 * 10**8)
+    a = ev("a", mac_i0)
     lists = copy.deepcopy(a["deals"]["lists"])
     lists[P1] = sorted(lists[P1])
     refused(with_lists(a, lists), "frozen list in order")
     with pytest.raises(SystemExit, match="frozen rules"):
-        R.build_manifest("b1", "RAO1C", 11, 9000, 10**9, {P1: [939000]})
+        R.build_manifest("b1", "RAO1C", 15, lists={P1: [939000]}, i0=mac_i0)
 
 
 def test_refuses_list_shape_and_hash(b1):
@@ -192,15 +209,15 @@ def test_i0_admits_fit_deals_only(pins):
         refused(R.build_manifest("I0", "AO1C", 11, 900, 10**8, {P1: [deals[0], bad]}), "fit deals only")
 
 
-def test_refuses_allocation_hash(pins, b1, monkeypatch):
-    a = R.build_manifest("a", "SHAO1C", 11, 1800, 5 * 10**8)
+def test_refuses_allocation_hash(mac_i0, b1, monkeypatch):
+    a = ev("a", mac_i0)
     refused({**a, "allocation_sha256": "0" * 64}, "allocation must hash")
     refused({**b1, "allocation_sha256": R.ALLOCATION_SHA256}, "only run \\(a\\)")
     monkeypatch.setattr(R, "allocation_text", lambda: "rank\tdeal\tsplit\n")
     refused(a, "allocation must hash|frozen list")
 
 
-def test_refuses_code_git_and_host(b1, monkeypatch):
+def test_refuses_code_git_and_host(b1, mac_i0):
     refused({**b1, "code": {**b1["code"], "rust_scripted_shop.py": "0" * 64}}, r"code sha256 differs .*rust_scripted_shop")
     refused({**b1, "code": {k: v for k, v in b1["code"].items() if k != "round33_run.py"}}, "round33_run.py")
     refused({**b1, "git": "0" * 40}, "git HEAD")
@@ -208,7 +225,7 @@ def test_refuses_code_git_and_host(b1, monkeypatch):
     refused({**b1, "host": {"id": b1["host"]["id"]}}, "not one of the pinned hosts")
     other = R.HOST_PINS["mac"] if b1["host"]["id"] == R.HOST_PINS["linux"] else R.HOST_PINS["linux"]
     refused({**b1, "host": {**b1["host"], "id": other}}, "this host's id")
-    R.check_manifest({**b1, "host": {**b1["host"], "name": "renamed"}})                # the name is never compared
+    R.check_manifest({**b1, "host": {**b1["host"], "name": "renamed"}}, mac_i0)        # the name is never compared
 
 
 def test_refuses_workers_chunks_and_caps(b1):
@@ -220,6 +237,38 @@ def test_refuses_workers_chunks_and_caps(b1):
     refused({**b1, "caps": {"time_seconds": 9000, "disk_bytes": 1.5e9}}, "caps")
 
 
+MALFORMED = [("tool", 1, "str"), ("kind", [], "str"), ("arm", [], "str"), ("arms", "AO1C", "list"),
+             ("agents", P1, "list"), ("models", [], "dict"), ("deals", [], "dict"), ("allocation_sha256", 1, "str or null"),
+             ("code", [], "dict"), ("git", 1, "str"), ("host", [], "dict"), ("workers", "2", "int"),
+             ("workers", True, "int"), ("chunk_games", 1.5, "int"), ("caps", [], "dict"),
+             ("host.id", 1, "str"), ("host.name", None, "str"), ("deals.lists", [], "dict"),
+             ("deals.list_sha256", 1, "str"), ("caps.time_seconds", "600", "int"), ("caps.disk_bytes", 1.5e8, "int"),
+             ("models.value", 1, "dict of str"), ("code.value", None, "dict of str"), ("agents.value", 1, "list of str")]
+
+
+@pytest.mark.parametrize("field,value,want", MALFORMED)
+def test_refuses_a_malformed_field_by_name_and_type(pins, field, value, want):
+    """Sol r1 finding 10 (MALFORMED_MANIFEST): a field of the wrong JSON type is refused at admission, naming the field
+    and its expected type; no TypeError or AttributeError escapes."""
+    doc = copy.deepcopy(R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000]}))
+    top, _, sub = field.partition(".")
+    if sub == "value":
+        doc[top] = [value] if isinstance(doc[top], list) else {k: value for k in doc[top]}
+    elif sub:
+        doc[top][sub] = value
+    else:
+        doc[top] = value
+    name = top if sub == "value" else field
+    try:
+        R.check_manifest(doc)
+    except SystemExit as e:
+        assert f"{name!r} must be {want}" in str(e), str(e)
+    except Exception as e:                                               # noqa: BLE001 (the probe's failure mode)
+        pytest.fail(f"{type(e).__name__} escaped admission: {e}")
+    else:
+        pytest.fail(f"{field}={value!r} admitted")
+
+
 def test_agent_order_survives_the_pin(pins, tmp_path):
     """The pin sorts JSON keys: a list file with p2 before p1 still admits from disk, agents in their given order."""
     _, deals = R.allocation()
@@ -228,47 +277,190 @@ def test_agent_order_survives_the_pin(pins, tmp_path):
     assert R.admit(tmp_path)["agents"] == ["shop26c2p2_s1+ov2", P1]
 
 
-def test_pin_and_admit_refusals(b1, tmp_path):
+def test_pin_and_admit_refusals(b1, mac_i0, tmp_path):
     with pytest.raises(SystemExit, match="no manifest"):
         R.admit(tmp_path)
-    sha = R.write_manifest(tmp_path, b1)
+    sha = R.write_manifest(tmp_path, b1, mac_i0)
     with pytest.raises(SystemExit, match="different manifest is pinned"):
-        R.write_manifest(tmp_path, {**b1, "workers": 12})
+        R.write_manifest(tmp_path, {**b1, "chunk_games": 26}, mac_i0)
     with pytest.raises(SystemExit, match="not the logged"):
-        R.admit(tmp_path, "0" * 64)
-    assert R.admit(tmp_path, sha)["kind"] == "b1"
+        R.admit(tmp_path, "0" * 64, mac_i0)
+    assert R.admit(tmp_path, sha, mac_i0)["kind"] == "b1"
     with pytest.raises(SystemExit, match="git HEAD"):                    # never pinned when admission fails
         R.write_manifest(tmp_path / "x", {**b1, "git": "0" * 40})
     assert not (tmp_path / "x").exists()
 
 
+# ------------------------------------------------------------------------------------------------ the I0 binding
+GAMES = {"a": 900, "b1": 15000, "b2": 7500}
+KIND_ARM = {"a": "SHAO1C", "b1": "RAO1C", "b2": "RR78AO1C"}
+
+
+def i0_report(path: Path, where: str, w: int, price=7.0, bpg=200000, **top) -> Path:
+    """An I0 report (the round33_i0 schema) for this checkout and runtime on `where` ("mac" or "linux") at `w` workers:
+    every arm passes at `price` worker-s and `bpg` bytes per game; `top` overrides top-level fields."""
+    import shop26_stage_b as s26
+    from balatro_wrappers import engine_provenance
+    eng = engine_provenance()
+    arms = {a: {"pass": True, "checks": {}, "games": 24, "price_worker_s": price, "bytes_per_game": bpg,
+                "coverage": {}, "results_sha256": "0" * 64} for a in R.ALL_ARMS}
+    doc = {"tool": "round33 i0", "git_head": R.git_head(), "code_pins": R.code_pins(),
+           "host": {"id": R.HOST_PINS[where], "name": where}, "machine": "test", "workers": w,
+           "engine": {k: eng[k] for k in ("version", "wheel", "wheel_sha256")}, "deps": s26.dep_versions(),
+           "i0_list_sha256": "1" * 64, "arms": arms, "pass": True, **top}
+    path.write_text(json.dumps(doc, indent=1))
+    return path
+
+
+def evidence(out: Path, kind: str, workers: int, report: Path, mac: Path | None = None, caps=()) -> dict:
+    """`round33_run.py manifest` for an evidence run bound to its I0 report(s); the admitted manifest."""
+    argv = ["manifest", "--out", str(out), "--kind", kind, "--arm", KIND_ARM[kind], "--workers", str(workers),
+            "--i0-report", str(report), *(["--mac-i0-report", str(mac)] if mac else []), *caps]
+    R.main(argv)
+    return json.loads((out / "manifest.json").read_text())
+
+
+def test_frozen_inputs_probe_free_caps_are_refused(pins, tmp_path):
+    """Sol r1 finding 6 (FROZEN_INPUTS): 999,999 s and 999,999,999,999 bytes for an evidence arm never admit; caps are
+    derived from the frozen table and I0."""
+    for kind in ("a", "b1", "b2"):
+        with pytest.raises(SystemExit, match="derived|I0 report"):
+            R.main(["manifest", "--out", str(tmp_path / kind), "--kind", kind, "--arm", KIND_ARM[kind], "--workers",
+                    "11", "--time-cap", "999999", "--disk-cap", "999999999999"])
+        assert not (tmp_path / kind / "manifest.json").exists()
+
+
+@pytest.mark.parametrize("kind,time_cap", [("a", 1800), ("b1", 9000), ("b2", 5400)])
+def test_mac_caps_are_the_frozen_table(pins, on_mac, tmp_path, kind, time_cap):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, price=7.5, bpg=200001)
+    doc = evidence(tmp_path / "o", kind, 15, rep)
+    disk = 500_000_000 if kind == "a" else 200001 * GAMES[kind] * 5 // 4
+    assert doc["caps"] == {"time_seconds": time_cap, "disk_bytes": disk}
+    assert doc["i0_report_sha256"] == hashlib.sha256(rep.read_bytes()).hexdigest()
+    assert doc["i0_mac_report_sha256"] is None
+    assert R.admit(tmp_path / "o", i0={"report": rep})["caps"] == doc["caps"]
+
+
+@pytest.mark.parametrize("workers,price,ok", [(12, 7.2, True), (13, 7.8, True), (12, 7.2001, False), (11, 7.2, False)])
+def test_mac_worker_count_must_fit_the_price_exactly(pins, on_mac, tmp_path, workers, price, ok):
+    """Prereg 8: W >= games x price / cap seconds, decided exactly (12 workers at 7.2 worker-s is b1's boundary)."""
+    rep = i0_report(tmp_path / "mac.json", "mac", workers, price=price)
+    if ok:
+        assert evidence(tmp_path / "o", "b1", workers, rep)["caps"]["time_seconds"] == 9000
+    else:
+        with pytest.raises(SystemExit, match="does not fit"):
+            evidence(tmp_path / "o", "b1", workers, rep)
+
+
+def test_mac_workers_must_be_the_priced_count(pins, on_mac, tmp_path):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    with pytest.raises(SystemExit, match="worker count"):
+        evidence(tmp_path / "o", "b1", 16, rep)
+
+
+def test_linux_needs_the_mac_report_and_converts_the_cap(pins, tmp_path):
+    lin = i0_report(tmp_path / "linux.json", "linux", 7, price=15.0, bpg=210000)
+    with pytest.raises(SystemExit, match="Mac I0 report"):
+        evidence(tmp_path / "o1", "b1", 7, lin)
+    small = i0_report(tmp_path / "mac11.json", "mac", 11, price=7.2)       # 11 x 9000 / 7.2 = 13,750 < 15,000
+    with pytest.raises(SystemExit, match="does not fit"):
+        evidence(tmp_path / "o2", "b1", 7, lin, small)
+    mac = i0_report(tmp_path / "mac15.json", "mac", 15, price=7.8, bpg=200000)
+    doc = evidence(tmp_path / "o3", "b1", 7, lin, mac)
+    # Linux cap = Mac cap x (Mac games/s / Linux games/s) = 9000 x (15 / 7.8) / (7 / 15.0)
+    assert doc["caps"] == {"time_seconds": 37087, "disk_bytes": 200000 * 15000 * 5 // 4}
+    assert doc["i0_mac_report_sha256"] == hashlib.sha256(mac.read_bytes()).hexdigest()
+    big = i0_report(tmp_path / "linuxbig.json", "linux", 7, price=15.0, bpg=260000)   # 260000 > 1.25 x 200000
+    with pytest.raises(SystemExit, match="disk cap"):
+        evidence(tmp_path / "o4", "b1", 7, big, mac)
+    with pytest.raises(SystemExit, match="Mac I0 report.*host"):
+        evidence(tmp_path / "o5", "b1", 7, lin, lin)
+
+
+def test_a_disk_projection_must_fit_half_a_gigabyte(pins, on_mac, tmp_path):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, bpg=555556)          # 555,556 x 900 > 5 x 10^8
+    with pytest.raises(SystemExit, match="disk cap"):
+        evidence(tmp_path / "o", "a", 15, rep)
+
+
+def test_env_not_bound_probe(pins, on_mac, tmp_path, monkeypatch):
+    """Sol r1 finding 6 (ENV_NOT_BOUND): an admitted manifest no longer admits once the runtime engine or deps differ
+    from the I0 report's."""
+    import balatro_wrappers as bw
+    import shop26_stage_b as s26
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    evidence(tmp_path / "o", "b1", 15, rep)
+    real_eng, real_deps = bw.engine_provenance, s26.dep_versions
+    monkeypatch.setattr(bw, "engine_provenance", lambda: {**real_eng(), "wheel_sha256": "e" * 64})
+    with pytest.raises(SystemExit, match="engine"):
+        R.admit(tmp_path / "o", i0={"report": rep})
+    monkeypatch.setattr(bw, "engine_provenance", real_eng)
+    monkeypatch.setattr(s26, "dep_versions", lambda: {**real_deps(), "torch": "9.9.9"})
+    with pytest.raises(SystemExit, match="deps"):
+        R.admit(tmp_path / "o", i0={"report": rep})
+
+
+@pytest.mark.parametrize("change,match", [
+    ({"tool": "round33 step1"}, "tool"), ({"pass": False}, "pass"), ({"git_head": "0" * 40}, "git"),
+    ({"workers": 14}, "worker count"), ({"host": {"id": "x", "name": "mac"}}, "host"),
+    ({"code_pins": {"round33_run.py": "0" * 64}}, "code"), ({"workers": "15"}, "'workers' must be int"),
+    ({"host": {"name": "mac"}}, "host"),
+    ({"arms": {}}, "RAO1C"), ({"arms": {"RAO1C": {"pass": False, "price_worker_s": 7.0, "bytes_per_game": 1}}}, "pass"),
+    ({"arms": {"RAO1C": {"pass": True, "price_worker_s": 0, "bytes_per_game": 1}}}, "price_worker_s"),
+    ({"arms": {"RAO1C": {"pass": True, "price_worker_s": "NaN", "bytes_per_game": 1}}}, "price_worker_s"),
+    ({"arms": {"RAO1C": {"pass": True, "price_worker_s": 7.0, "bytes_per_game": True}}}, "bytes_per_game")])
+def test_an_i0_report_that_does_not_bind_is_refused(pins, on_mac, tmp_path, change, match):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, **change)
+    with pytest.raises(SystemExit, match=match):
+        evidence(tmp_path / "o", "b1", 15, rep)
+
+
+def test_report_sha_is_bound(pins, on_mac, tmp_path):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    evidence(tmp_path / "o", "b1", 15, rep)
+    rep.write_text(rep.read_text() + " ")                                 # the same report, other bytes
+    with pytest.raises(SystemExit, match="i0_report_sha256"):
+        R.admit(tmp_path / "o", i0={"report": rep})
+    with pytest.raises(SystemExit, match="I0 report"):
+        R.admit(tmp_path / "o")
+
+
+def test_evidence_caps_given_by_hand_are_refused(pins, on_mac, tmp_path):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    with pytest.raises(SystemExit, match="derived"):
+        evidence(tmp_path / "o", "b1", 15, rep, caps=("--time-cap", "9000", "--disk-cap", "3750000000"))
+
+
 # ------------------------------------------------------------------------------------------------ the run
-def test_evidence_runs_start_only_under_their_watchdog(b1, tmp_path, monkeypatch):
-    R.write_manifest(tmp_path, b1)
+def test_evidence_runs_start_only_under_their_watchdog(b1, mac_i0, tmp_path, monkeypatch):
+    R.write_manifest(tmp_path, b1, mac_i0)
     monkeypatch.delenv(W.ENV, raising=False)
     with pytest.raises(SystemExit, match="only under round33_watchdog"):
-        R.run(tmp_path)
-    caps = {"out": str(tmp_path.resolve()), "time_seconds": 9000, "disk_bytes": 10**9}
-    for wrong in ({"time_seconds": 9001}, {"disk_bytes": 10**9 + 1}, {"out": str(tmp_path / "other")}):
+        R.run(tmp_path, i0=mac_i0)
+    caps = {"out": str(tmp_path.resolve()), "time_seconds": 9000, "disk_bytes": 3_750_000_000}
+    assert b1["caps"] == {k: caps[k] for k in ("time_seconds", "disk_bytes")}
+    for wrong in ({"time_seconds": 9001}, {"disk_bytes": 3_750_000_001}, {"out": str(tmp_path / "other")}):
         monkeypatch.setenv(W.ENV, json.dumps({**caps, **wrong}))
         with pytest.raises(SystemExit, match="the watchdog enforces"):
-            R.run(tmp_path)
+            R.run(tmp_path, i0=mac_i0)
 
 
-def test_a_capped_or_done_out_is_never_played(b1, tmp_path):
-    R.write_manifest(tmp_path, b1)
+def test_a_capped_or_done_out_is_never_played(b1, mac_i0, tmp_path):
+    R.write_manifest(tmp_path, b1, mac_i0)
     (tmp_path / W.CAPPED).write_text("{}")
     with pytest.raises(SystemExit, match="capped run never starts again"):
         R.run(tmp_path)
     with pytest.raises(SystemExit, match="is not written"):
         R.write_atomic(tmp_path, "results.json", "{}")
     assert not (tmp_path / "results.json").exists() and not (tmp_path / "results.json.tmp").exists()
-    (tmp_path / "done.json").write_text('{"games": 15000}')
-    assert R.run(tmp_path) == {"games": 15000}
+    done = tmp_path / "done_out"
+    R.write_manifest(done, b1, mac_i0)
+    (done / "done.json").write_text('{"games": 15000}')
+    assert R.run(done) == {"games": 15000}
 
 
-def test_chunks_are_contiguous_and_cover_each_list_in_order(pins):
-    doc = R.build_manifest("b2", "RR78AO1C", 11, 5400, 10**9)
+def test_chunks_are_contiguous_and_cover_each_list_in_order(mac_i0):
+    doc = ev("b2", mac_i0)
     got = R.chunks(doc)
     assert len(got) == 15 * 20 and all(len(job[3]) == 25 for job, _ in got)
     p1 = [d for job, _ in got if job[0] == P1 for d in job[3]]
@@ -305,6 +497,10 @@ def test_fixture_run_resumes_and_finalizes(tmp_path, monkeypatch):
     assert done["worker_s_per_game"] > 0 and done["bytes"] == W.tree_bytes(out) - (out / "done.json").stat().st_size
     data = json.loads((out / "results.json").read_text())
     assert data["seed_offset"] is None and data["round33"]["manifest_sha256"] == R.manifest_sha(out)
+    # Sol r1 finding 4, driver side: done.json binds the results bytes and states the checks it passed
+    assert done["results_sha256"] == hashlib.sha256((out / "results.json").read_bytes()).hexdigest()
+    assert (done["validity"], done["ao_check"], done["kind"], done["arm"]) == ([], "pass", "fixture", "AO1C")
+    assert json.loads((out / "done.json").read_text()) == done
     assert [x["seed"] for x in data["results"][0]["rows"]] == [989000, 989001]
     ckpt = sorted(p.name for p in (out / "ckpt").iterdir())
     assert ckpt == [f"{P1}_AO1C_part0of2.jsonl", f"{P1}_AO1C_part1of2.jsonl"]
@@ -330,9 +526,91 @@ def test_fixture_run_resumes_and_finalizes(tmp_path, monkeypatch):
     assert "steps not reconciled" in (out / "invalid.json").read_text()
 
 
+FORK = pytest.mark.skipif(__import__("multiprocessing").get_context().get_start_method() != "fork",
+                          reason="the synthetic run_job reaches the workers by fork only")
+
+
+@FORK
+@pytest.mark.parametrize("workers", [1, 2])
+def test_pool_assertion_probe_stops_every_later_chunk(tmp_path, monkeypatch, workers):
+    """Sol r1 finding 7 (POOL_ASSERTION): four synthetic chunks, the first raises a mask assertion. No later chunk
+    starts on the failing worker, an in-flight chunk on another worker is killed, OUT/invalid.json holds the error, no
+    results.json, and the driver exits non-zero within seconds (each other chunk would sleep 20 s)."""
+    import rust_shop_panel as rsp
+    started = tmp_path / "started.txt"
+
+    def fake_run_job(job, ckpt, tag, offer_log):
+        with open(started, "a") as f:
+            f.write(tag + "\n")
+        if tag == "_part0of4":
+            raise AssertionError("shadow: the policy mask rejects the chosen sale")
+        time.sleep(20)
+        return {"agent": job[0], "arm": job[1], "identity": {}, "rows": [], "seconds": 0.0}
+    monkeypatch.setattr(rsp, "run_job", fake_run_job)
+    deals = [989000, 989001, 989002, 989003]
+    monkeypatch.setattr(R, "chunks", lambda doc: [((P1, "AO1C", 1, (d,), {}), f"_part{i}of4")
+                                                  for i, d in enumerate(deals)])
+    doc = {"deals": {"lists": {P1: deals}}, "workers": workers, "arm": "AO1C", "chunk_games": 1}
+    out = tmp_path / "out"
+    out.mkdir()
+    t0 = time.time()
+    with pytest.raises(SystemExit) as e:
+        R.play(out, doc)
+    took = time.time() - t0
+    assert e.value.code not in (0, None)
+    tags = started.read_text().split()
+    assert "_part0of4" in tags and set(tags) <= ({"_part0of4"} if workers == 1 else {"_part0of4", "_part1of4"})
+    assert took < 10, f"play returned after {took:.1f} s: later or in-flight chunks kept playing"
+    assert "policy mask rejects" in json.loads((out / "invalid.json").read_text())["error"]
+    assert not (out / "results.json").exists()
+
+
+@FORK
+def test_the_driver_stops_when_its_watchdog_dies(tmp_path, monkeypatch):
+    """Under a watchdog, the driver whose parent (the watchdog) has gone stops its pool and exits non-zero within a
+    second or two, so no game plays unwatched (a relaunched watchdog counts one tick for the gap). The OUT stays
+    resumable: no invalid.json."""
+    import rust_shop_panel as rsp
+    started = tmp_path / "started.txt"
+
+    def fake_run_job(job, ckpt, tag, offer_log):
+        with open(started, "a") as f:
+            f.write(tag + "\n")
+        time.sleep(5)
+        return {"agent": job[0], "arm": job[1], "identity": {}, "rows": [], "seconds": 0.0}
+    monkeypatch.setattr(rsp, "run_job", fake_run_job)
+    deals = [989000, 989001, 989002, 989003]
+    monkeypatch.setattr(R, "chunks", lambda doc: [((P1, "AO1C", 1, (d,), {}), f"_part{i}of4")
+                                                  for i, d in enumerate(deals)])
+    monkeypatch.setenv(W.ENV, json.dumps({"out": str(tmp_path / "out")}))
+    real, calls = os.getppid(), []
+
+    def getppid():
+        calls.append(1)
+        return real if len(calls) == 1 else 1                            # the watchdog is gone after the first look
+    monkeypatch.setattr(os, "getppid", getppid)
+    out = tmp_path / "out"
+    out.mkdir()
+    t0 = time.time()
+    with pytest.raises(SystemExit, match="watchdog"):
+        R.play(out, {"deals": {"lists": {P1: deals}}, "workers": 2, "arm": "AO1C", "chunk_games": 1})
+    assert time.time() - t0 < 4
+    assert set(started.read_text().split()) <= {"_part0of4", "_part1of4"}
+    assert not (out / "invalid.json").exists() and not (out / "results.json").exists()
+
+
+def test_an_invalid_out_never_starts_again(b1, mac_i0, tmp_path):
+    """An unresolved run (OUT/invalid.json) stays unresolved: a second run never reaches done.json."""
+    R.write_manifest(tmp_path, b1, mac_i0)
+    (tmp_path / "invalid.json").write_text('{"error": "AssertionError: mask"}')
+    with pytest.raises(SystemExit, match="invalid.json"):
+        R.run(tmp_path, i0=mac_i0)
+    assert not (tmp_path / "done.json").exists()
+
+
 # ------------------------------------------------------------------------------------------------ the cap watchdog
 WATCHDOG =ROOT / "scripts" / "round33_watchdog.py"
-TICK = "0.1"                                   # gap rule: an increment over 0.3 s counts 0
+TICK = "0.1"
 
 
 def watchdog(out: Path, child: str, time_cap="60", disk_cap="100000000", grace="1", wait=True):
@@ -379,14 +657,14 @@ def test_watchdog_stops_the_child_group_at_the_time_cap(tmp_path):
     assert proc.returncode == W.CAPPED_EXIT and time.time() - t0 < 5
     cap = json.loads((out / W.CAPPED).read_text())
     assert cap["reason"] == "time" and 1.0 <= cap["active_seconds"] < 1.3
-    assert exit_code(out) == str(-signal.SIGTERM)
+    assert exit_code(out) == str(W.CAPPED_EXIT)            # the cap verdict, not the child's -SIGTERM
 
 
 def test_watchdog_kills_a_child_that_ignores_term(tmp_path):
     out = tmp_path / "out"
     child = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)"
     proc = watchdog(out, child, time_cap="0.5", grace="0.5")
-    assert proc.returncode == W.CAPPED_EXIT and exit_code(out) == str(-signal.SIGKILL)
+    assert proc.returncode == W.CAPPED_EXIT and exit_code(out) == str(W.CAPPED_EXIT)
 
 
 def test_watchdog_stops_the_child_at_the_disk_cap(tmp_path):
@@ -406,7 +684,7 @@ def test_watchdog_covers_the_final_write_and_kills_orphans(tmp_path):
              f"open({str(pidf)!r}, 'w').write(str(p.pid)); time.sleep(0.3);"
              f"open({str(out / 'results.json')!r}, 'wb').write(b'x' * 2_000_000)")
     proc = watchdog(out, child, disk_cap="1000000")
-    assert proc.returncode == W.CAPPED_EXIT and exit_code(out) == "0"
+    assert proc.returncode == W.CAPPED_EXIT and exit_code(out) == str(W.CAPPED_EXIT)
     assert json.loads((out / W.CAPPED).read_text())["reason"] == "disk"
     pid = int(pidf.read_text())
     time.sleep(0.2)
@@ -436,16 +714,16 @@ def test_watchdog_never_restarts_a_capped_run(tmp_path):
     watchdog(out, "import time; time.sleep(30)", time_cap="0.3")
     marker = tmp_path / "started"
     proc = watchdog(out, f"open({str(marker)!r}, 'w')")
-    assert proc.returncode == W.CAPPED_EXIT and not marker.exists() and exit_code(out) == "refused: capped"
+    assert proc.returncode == W.CAPPED_EXIT and not marker.exists() and exit_code(out) == str(W.CAPPED_EXIT)
     out2 = tmp_path / "out2"                                            # a ledger already at the cap: capped at start
-    out2.mkdir()
-    (out2 / W.LEDGER).write_text("\t".join(W.COLUMNS) + "\nx\t0\t1\ttick\t5\t5.000\t0\t1\n")
+    write_ledger(out2, [{"segment": 1, "event": "exit", "counted": "5", "active": "5.000", "tick": "0.1"}])
     assert watchdog(out2, f"open({str(marker)!r}, 'w')", time_cap="5").returncode == W.CAPPED_EXIT
     assert not marker.exists() and json.loads((out2 / W.CAPPED).read_text())["reason"] == "time"
 
 
-def test_watchdog_does_not_count_a_sigstop_pause(tmp_path):
-    """The watchdog and the child's group stopped together for 1.5 s: the pause is one gap over 3 ticks, counted 0."""
+def test_watchdog_counts_a_pause_made_by_hand(tmp_path):
+    """The watchdog and the child's group stopped by hand together for 1.5 s: counted (only `pause OUT` excludes a
+    pause), so the ledger never under-counts."""
     out = tmp_path / "out"
     proc = watchdog(out, "import time; [time.sleep(0.05) for _ in range(30)]", wait=False)
     time.sleep(0.5)
@@ -457,9 +735,7 @@ def test_watchdog_does_not_count_a_sigstop_pause(tmp_path):
     os.kill(proc.pid, signal.SIGCONT)
     assert proc.wait(timeout=30) == 0
     rows = ledger(out)
-    assert max(float(r["epoch"]) for r in rows) - min(float(r["epoch"]) for r in rows) > 2.5
-    assert 1.2 < float(rows[-1]["active"]) < 2.2                         # about 1.5 s of play, the 1.5 s pause dropped
-    assert any(r["counted"] == "0.000" and r["event"] != "start" for r in rows)
+    assert float(rows[-1]["active"]) > 2.5                               # about 1.5 s of play plus the 1.5 s stop
 
 
 def test_watchdog_under_nohup_ignores_a_hangup(tmp_path):
@@ -472,6 +748,165 @@ def test_watchdog_under_nohup_ignores_a_hangup(tmp_path):
     os.kill(proc.pid, signal.SIGHUP)
     os.killpg(int(ledger(out)[0]["child"]), signal.SIGHUP)
     assert proc.wait(timeout=30) == 0 and exit_code(out) == "0"
+
+
+def finished_child(out: Path, pad: int = 0) -> str:
+    """A child that writes a finished b1-like OUT (manifest, results, done.json bound to both) and exits 0; `pad` bytes
+    of results push OUT over a disk cap on the final write."""
+    return (f"import hashlib, json, pathlib; o = pathlib.Path({str(out)!r});"
+            f"(o / 'manifest.json').write_text('{{}}');"
+            f"r = json.dumps({{'results': [], 'pad': 'x' * {pad}}}); (o / 'results.json').write_text(r);"
+            f"d = {{'kind': 'b1', 'arm': 'RAO1C', 'validity': [], 'ao_check': 'pass',"
+            f" 'manifest_sha256': hashlib.sha256((o / 'manifest.json').read_bytes()).hexdigest(),"
+            f" 'results_sha256': hashlib.sha256(r.encode()).hexdigest()}};"
+            f"(o / 'done.json').write_text(json.dumps(d))")
+
+
+def test_cap_exit_disagrees_probe(tmp_path):
+    """Sol r1 finding 8 (CAP_EXIT_DISAGREES): the child writes done.json, then exits 0 with OUT over the disk cap. OUT.exit
+    carries the watchdog's capped code, never the child's 0, and the done.json is not certifiable."""
+    out = tmp_path / "out"
+    proc = watchdog(out, finished_child(out, pad=2_000_000), disk_cap="1000000")
+    assert proc.returncode == W.CAPPED_EXIT and json.loads((out / W.CAPPED).read_text())["reason"] == "disk"
+    assert exit_code(out) == str(W.CAPPED_EXIT)
+    assert (out / "done.json").exists()
+    with pytest.raises(SystemExit, match="capped"):
+        R.certify(out)
+
+
+def test_a_clean_finished_out_certifies_and_a_changed_one_does_not(tmp_path):
+    out = tmp_path / "out"
+    assert watchdog(out, finished_child(out)).returncode == 0 and exit_code(out) == "0"
+    assert R.certify(out)["results_sha256"] == hashlib.sha256((out / "results.json").read_bytes()).hexdigest()
+    import gzip                                                          # finalize_panel.py's form certifies too
+    (out / "results.json.gz").write_bytes(gzip.compress((out / "results.json").read_bytes()))
+    os.replace(out / "results.json", tmp_path / "results.json.aside")
+    assert R.certify(out)["kind"] == "b1"
+    os.replace(tmp_path / "results.json.aside", out / "results.json")
+    W.exit_path(out).write_text("1\n")
+    with pytest.raises(SystemExit, match="exit"):
+        R.certify(out)
+    W.exit_path(out).write_text("0\n")
+    (out / "results.json").write_text("{}")
+    with pytest.raises(SystemExit, match="results_sha256"):
+        R.certify(out)
+
+
+def test_capped_beats_done_in_run(b1, mac_i0, tmp_path):
+    """A done.json written before the final cap check never makes run() report the OUT as done."""
+    R.write_manifest(tmp_path, b1, mac_i0)
+    (tmp_path / "done.json").write_text('{"games": 15000}')
+    (tmp_path / W.CAPPED).write_text('{"reason": "disk"}')
+    with pytest.raises(SystemExit, match="capped"):
+        R.run(tmp_path, i0=mac_i0)
+
+
+def test_active_gap_probe(tmp_path):
+    """Sol r1 finding 8 (ACTIVE_GAP): the child finishes while the watchdog alone is held up for 1 s (cap 0.5 s, tick
+    0.1 s). The delay is active time (monotonic deltas, no gap rule): the run is capped, never a success."""
+    out = tmp_path / "out"
+    proc = watchdog(out, "import time; time.sleep(0.8)", time_cap="0.5", wait=False)
+    for _ in range(200):                                                 # the child has started
+        if (out / W.LEDGER).exists():
+            break
+        time.sleep(0.01)
+    os.kill(proc.pid, signal.SIGSTOP)
+    time.sleep(1.0)
+    os.kill(proc.pid, signal.SIGCONT)
+    assert proc.wait(timeout=30) == W.CAPPED_EXIT
+    cap = json.loads((out / W.CAPPED).read_text())
+    assert cap["reason"] == "time" and cap["active_seconds"] >= 1.0
+    assert exit_code(out) == str(W.CAPPED_EXIT)
+
+
+def test_pause_and_resume_commands_exclude_only_the_pause(tmp_path):
+    """`round33_watchdog.py pause OUT` stops the child's group and `resume OUT` continues it; the ledger records the
+    interval and it is not counted. The child's own work (30 x 0.05 s) is counted."""
+    out = tmp_path / "out"
+    beat = tmp_path / "beat"
+    child = (f"import time\nfor i in range(30):\n    open({str(beat)!r}, 'w').write(str(i)); time.sleep(0.05)")
+    proc = watchdog(out, child, wait=False)
+    time.sleep(0.5)
+    ctl = [sys.executable, str(WATCHDOG)]
+    assert subprocess.run([*ctl, "pause", str(out)], timeout=30).returncode == 0
+    held = beat.read_text()
+    time.sleep(1.5)
+    assert beat.read_text() == held                                      # the child's group is stopped
+    assert subprocess.run([*ctl, "resume", str(out)], timeout=30).returncode == 0
+    assert proc.wait(timeout=30) == 0 and exit_code(out) == "0"
+    rows = ledger(out)
+    events = [r["event"] for r in rows]
+    assert events.count("pause") == 1 and events.count("resume") == 1
+    t_pause = float(next(r["epoch"] for r in rows if r["event"] == "pause"))
+    t_resume = float(next(r["epoch"] for r in rows if r["event"] == "resume"))
+    assert t_resume - t_pause >= 1.4
+    wall = float(rows[-1]["epoch"]) - float(rows[0]["epoch"])
+    assert 1.2 < float(rows[-1]["active"]) < wall - 1.2
+
+
+def write_ledger(out: Path, rows: list[dict]) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    full = [{**{c: "0" for c in W.COLUMNS}, **r} for r in rows]
+    (out / W.LEDGER).write_text("\t".join(W.COLUMNS) + "\n" + "".join("\t".join(str(r[c]) for c in W.COLUMNS) + "\n"
+                                                                     for r in full))
+
+
+def test_a_crashed_segment_adds_one_tick_and_says_so(tmp_path):
+    """The previous watchdog died after a tick (no exit row) and its child group is gone: the new segment counts one of
+    the crashed segment's ticks for the unrecorded tail, in a ledger row of its own."""
+    out = tmp_path / "out"
+    dead = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
+    dead.wait()
+    write_ledger(out, [{"segment": 1, "event": "start", "active": "0.000", "child": dead.pid, "tick": "2.0"},
+                       {"segment": 1, "event": "tick", "counted": "2.000", "active": "2.000", "child": dead.pid,
+                        "tick": "2.0"}])
+    assert watchdog(out, "pass").returncode == 0
+    rows = ledger(out)
+    tail = [r for r in rows if r["event"] == "crash_tail"]
+    assert len(tail) == 1 and tail[0]["segment"] == "2" and float(tail[0]["counted"]) == pytest.approx(2.0)
+    assert float(rows[-1]["active"]) >= 4.0
+
+
+def test_a_crashed_segment_whose_child_still_runs_is_refused(tmp_path):
+    out = tmp_path / "out"
+    alive = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
+    try:
+        write_ledger(out, [{"segment": 1, "event": "tick", "active": "2.000", "child": alive.pid, "tick": "2.0"}])
+        marker = tmp_path / "started"
+        proc = watchdog(out, f"open({str(marker)!r}, 'w')")
+        assert proc.returncode not in (0, W.CAPPED_EXIT) and not marker.exists()
+        assert exit_code(out) == str(proc.returncode)
+    finally:
+        alive.kill()
+        alive.wait()
+
+
+def test_a_torn_last_line_is_closed_and_the_ledger_stays_readable(tmp_path):
+    """A crash mid-write leaves a torn last line: the next segment starts a fresh line, counts two of the crashed
+    segment's ticks, and the ledger then reads (run, certify, pause) as before."""
+    out = tmp_path / "out"
+    write_ledger(out, [{"segment": 1, "event": "start", "active": "0.000", "tick": "1.5"},
+                       {"segment": 1, "event": "tick", "counted": "1.500", "active": "1.500", "tick": "1.5"}])
+    with open(out / W.LEDGER, "a") as f:
+        f.write("2026-11-26T00:00:00Z\t17956\t1\tti")                  # torn
+    assert watchdog(out, "pass").returncode == 0
+    led = W.read_ledger(out)
+    assert led.last["event"] == "exit" and led.last["segment"] == "2" and not led.torn
+    tail = [r for r in ledger(out) if r.get("event") == "crash_tail"]
+    assert len(tail) == 1 and float(tail[0]["counted"]) == pytest.approx(3.0)
+    assert watchdog(out, "pass").returncode == 0                          # a third segment reads it too
+
+
+def test_an_unreadable_ledger_refuses_to_run_and_to_certify(tmp_path):
+    out = tmp_path / "out"
+    assert watchdog(out, finished_child(out)).returncode == 0
+    lines = (out / W.LEDGER).read_text().splitlines(keepends=True)
+    (out / W.LEDGER).write_text("".join([lines[0], "garbage\n", *lines[1:]]))
+    with pytest.raises(SystemExit, match="ledger"):
+        R.certify(out)
+    marker = tmp_path / "started"
+    proc = watchdog(out, f"open({str(marker)!r}, 'w')")
+    assert proc.returncode not in (0, W.CAPPED_EXIT) and not marker.exists()
 
 
 def test_tree_bytes_is_the_apparent_size(tmp_path):

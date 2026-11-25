@@ -1,19 +1,30 @@
 """Round 33 Step 1 cap watchdog (round33/step1_prereg.md section 7; build_design.md "Driver and watchdog").
 
     python scripts/round33_watchdog.py --out OUT --time-cap S --disk-cap B [--tick 10] [--grace 20] -- COMMAND...
+    python scripts/round33_watchdog.py pause OUT
+    python scripts/round33_watchdog.py resume OUT
 
 Runs COMMAND as a child in its own process group and enforces the run's caps through the child's last write, across
-every resumed segment:
-- Every tick (default 10 s) it appends a line to OUT/active_time.tsv (flushed). Active seconds are the sum of the tick
-  increments over every segment; an increment longer than 3 ticks counts 0 (the watchdog was paused with kill -STOP
-  or the machine slept). A new segment reads the ledger and continues the sum from its own start.
-- Pause a run by stopping the watchdog and the child's group together; a stopped child under a running watchdog is
-  counted.
+every resumed segment (Sol r1 finding 8):
+- Every tick (default 10 s) it appends a line to OUT/active_time.tsv (flushed). Active seconds are the sum of the
+  time.monotonic() deltas between consecutive ticks over every segment, with no gap rule: the monotonic clock stops
+  while macOS or Linux sleeps, and every other delay (a slow or stopped watchdog) counts. A new segment reads the
+  ledger and continues the sum.
+- A deliberate pause goes through `pause OUT` and `resume OUT`: they signal the watchdog (OUT/watchdog.json names it),
+  which stops or continues the child's group itself, logs `pause` and `resume` rows, and counts nothing in between.
+  Stopping the processes by hand is counted as active time.
+- A segment whose ledger does not end with an `exit` row (the watchdog crashed) adds one of that segment's ticks for
+  the unrecorded tail (two after a torn last line, closed by a newline and acknowledged by the `crash_tail` row after
+  it). round33_run.py stops its games within a second of losing its watchdog, so the tail is bounded. If that
+  segment's child group still runs, or any other ledger line is unreadable, the accounting is uncertain: the watchdog
+  refuses to start (exit 4).
 - At the time cap, or when the bytes under OUT (`tree_bytes`) exceed the disk cap, it writes OUT/capped.json with
-  the reason, sends TERM to the child's group, then KILL after the grace period, and exits 3. A child that exits with
-  OUT over the disk cap, or after the time cap, is capped the same way. A capped OUT never starts again.
+  the reason, sends TERM (and CONT, if paused) to the child's group, then KILL after the grace period, and exits 3. A
+  child that exits with OUT over the disk cap, or after the time cap, is capped the same way. A capped OUT never starts
+  again.
 - When the child has exited it sends KILL to the group once more (no orphan worker keeps playing), then writes OUT.exit
-  (a sibling of OUT) holding the child's exit code. A stale OUT.exit is renamed aside at start.
+  (a sibling of OUT) holding the watchdog's own exit code: 3 whenever OUT is capped, so OUT.exit always agrees with the
+  cap verdict; otherwise the child's code (128 + N for signal N). A stale OUT.exit is renamed aside at start.
 The child sees ROUND33_WATCHDOG = {"out", "time_seconds", "disk_bytes"} (JSON), which round33_run.py checks against
 its manifest. Standard library only.
 """
@@ -28,13 +39,16 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
 
 ENV = "ROUND33_WATCHDOG"
 LEDGER = "active_time.tsv"
 CAPPED = "capped.json"
-COLUMNS = ("utc", "epoch", "segment", "event", "counted", "active", "bytes", "child")
-GAP_TICKS = 3
+INFO = "watchdog.json"
+COLUMNS = ("utc", "epoch", "segment", "event", "counted", "active", "bytes", "child", "tick")
 CAPPED_EXIT = 3
+REFUSED_EXIT = 4
+PAUSE, RESUME = signal.SIGUSR1, signal.SIGUSR2
 
 
 def tree_bytes(path: Path) -> int:
@@ -60,19 +74,44 @@ def utc() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
-def read_ledger(out: Path) -> tuple[int, float]:
-    """(last segment, active seconds so far) from OUT/active_time.tsv; a torn last line is skipped."""
-    seg, active = 0, 0.0
-    p = out / LEDGER
-    if p.exists():
-        for line in p.read_text().splitlines()[1:]:
-            parts = line.split("\t")
-            if len(parts) == len(COLUMNS):
-                try:
-                    seg, active = max(seg, int(parts[2])), max(active, float(parts[5]))
-                except ValueError:
-                    continue
-    return seg, active
+class Ledger(NamedTuple):
+    segment: int                   # the last segment logged (0: none)
+    active: float                  # active seconds so far
+    last: dict | None              # the last readable row
+    torn: bool                     # the final line was torn (a crash mid-write)
+
+
+def read_ledger(out: Path) -> Ledger:
+    """OUT/active_time.tsv. SystemExit (uncertain accounting) on a wrong header or any unreadable line but a torn final
+    one."""
+    p = Path(out) / LEDGER
+    if not p.exists():
+        return Ledger(0, 0.0, None, False)
+    lines = p.read_text().splitlines()
+    if not lines or lines[0].split("\t") != list(COLUMNS):
+        raise SystemExit(f"round33 watchdog: {p}: the ledger header is not {COLUMNS}; uncertain accounting")
+    rows = []
+    for n, line in enumerate(lines[1:], 2):
+        parts = line.split("\t")
+        try:
+            if len(parts) != len(COLUMNS):
+                raise ValueError(f"{len(parts)} fields")
+            row = dict(zip(COLUMNS, parts))
+            int(row["segment"]), int(row["child"]), float(row["active"]), float(row["counted"]), float(row["tick"])
+        except ValueError as e:
+            row = {"unreadable": f"{p}:{n} is unreadable ({e})"}
+        rows.append(row)
+    last, torn = None, False
+    for i, row in enumerate(rows):
+        if "unreadable" not in row:
+            last = row
+        elif i == len(rows) - 1:                         # a torn final line: the next segment counts it
+            torn = True
+        elif rows[i + 1].get("event") != "crash_tail":   # a torn line is acknowledged by the crash_tail after it
+            raise SystemExit(f"round33 watchdog: {row['unreadable']}; uncertain accounting")
+    if last is None:
+        return Ledger(0, 0.0, None, torn)
+    return Ledger(int(last["segment"]), float(last["active"]), last, torn)
 
 
 def write_json(path: Path, doc: dict) -> None:
@@ -91,22 +130,41 @@ def kill_group(pgid: int, sig: int) -> None:
         pass
 
 
+def last_byte(path: Path) -> bytes:
+    with open(path, "rb") as f:
+        f.seek(-1, os.SEEK_END)
+        return f.read(1)
+
+
+def group_alive(pgid: int) -> bool:
+    if pgid <= 0:
+        return False
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 class Watchdog:
     def __init__(self, out: Path, time_cap: float, disk_cap: int, tick: float, grace: float):
         self.out, self.time_cap, self.disk_cap, self.tick, self.grace = out, time_cap, disk_cap, tick, grace
-        self.segment, self.active = read_ledger(out)
-        self.segment += 1
-        self.child = 0
-        self.signalled = 0
+        self.segment, self.active, self.child = 0, 0.0, 0
+        self.signalled, self.request, self.paused = 0, None, False
 
     def log(self, event: str, counted: float, size: int) -> None:
         p = self.out / LEDGER
         new = not p.exists()
+        torn = not new and p.stat().st_size > 0 and last_byte(p) != b"\n"
         with open(p, "a") as f:
             if new:
                 f.write("\t".join(COLUMNS) + "\n")
+            elif torn:
+                f.write("\n")                            # close a torn line (a crash mid-write) first
             f.write(f"{utc()}\t{time.time():.3f}\t{self.segment}\t{event}\t{counted:.3f}\t{self.active:.3f}\t{size}\t"
-                    f"{self.child}\n")
+                    f"{self.child}\t{self.tick}\n")
             f.flush()
             os.fsync(f.fileno())
 
@@ -122,6 +180,11 @@ class Watchdog:
         print(f"round33 watchdog: {reason} cap reached (active {self.active:.1f} s of {self.time_cap}, {size} bytes of "
               f"{self.disk_cap}); stopping the run", file=sys.stderr, flush=True)
 
+    def finish(self, code: int) -> int:
+        """OUT.exit holds the watchdog's own exit code."""
+        exit_path(self.out).write_text(f"{code}\n")
+        return code
+
     def run(self, cmd: list[str]) -> int:
         out, ex = self.out, exit_path(self.out)
         out.mkdir(parents=True, exist_ok=True)
@@ -129,36 +192,63 @@ class Watchdog:
             os.replace(ex, ex.with_name(f"{ex.name}.{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}"))
         if (out / CAPPED).exists():
             print(f"round33 watchdog: {out / CAPPED} exists; a capped run never starts again", file=sys.stderr)
-            ex.write_text("refused: capped\n")
-            return CAPPED_EXIT
+            return self.finish(CAPPED_EXIT)
+        try:
+            led = read_ledger(out)
+        except SystemExit as e:
+            print(e, file=sys.stderr)
+            return self.finish(REFUSED_EXIT)
+        self.segment, self.active = led.segment + 1, led.active
         size = tree_bytes(out)
+        if led.last is not None and led.last["event"] != "exit":         # the previous watchdog died mid-segment
+            if group_alive(int(led.last["child"])):
+                print(f"round33 watchdog: segment {led.segment} ended without an exit row and its child group "
+                      f"{led.last['child']} still runs; uncertain accounting, not started", file=sys.stderr)
+                return self.finish(REFUSED_EXIT)
+            tail = float(led.last["tick"]) * (2 if led.torn else 1)
+            self.active += tail
+            self.log("crash_tail", tail, size)            # segment N-1's unrecorded tail, counted as active
         if reason := self.over(size, strict=False):
             self.cap(reason, size)
-            ex.write_text("refused: capped\n")
-            return CAPPED_EXIT
+            return self.finish(CAPPED_EXIT)
         for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             if signal.getsignal(s) is not signal.SIG_IGN:      # nohup's ignored hangup stays ignored
                 signal.signal(s, lambda n, _f: setattr(self, "signalled", n))
+        signal.signal(PAUSE, lambda n, _f: setattr(self, "request", "pause"))
+        signal.signal(RESUME, lambda n, _f: setattr(self, "request", "resume"))
         env = {**os.environ, ENV: json.dumps({"out": str(out.resolve()), "time_seconds": self.time_cap,
                                               "disk_bytes": self.disk_cap})}
         proc = subprocess.Popen(cmd, start_new_session=True, env=env)
         self.child = proc.pid
+        write_json(out / INFO, {"pid": os.getpid(), "child": proc.pid, "segment": self.segment, "tick": self.tick})
         self.log("start", 0.0, size)
-        last, reason, deadline, rc = time.time(), None, None, None
+        last, reason, deadline, rc = time.monotonic(), None, None, None
         while rc is None:
             wait = self.tick if deadline is None else max(0.0, min(self.tick, deadline - time.time()))
-            if reason is None:
+            if reason is None and not self.paused:
                 wait = max(0.0, min(wait, self.time_cap - self.active))
             try:
                 rc = proc.wait(timeout=wait)
             except subprocess.TimeoutExpired:
                 pass
-            now = time.time()
-            dt, last = now - last, now
-            counted = dt if 0 <= dt <= GAP_TICKS * self.tick else 0.0
+            now = time.monotonic()
+            counted = 0.0 if self.paused else now - last
+            last = now
             self.active += counted
             size = tree_bytes(out)
-            self.log("exit" if rc is not None else "tick", counted, size)
+            self.log("exit" if rc is not None else ("paused" if self.paused else "tick"), counted, size)
+            if reason is None and rc is None and self.request is not None:
+                if self.request == "pause" and not self.paused:
+                    kill_group(proc.pid, signal.SIGSTOP)
+                    self.paused, now = True, time.monotonic()
+                    self.active += now - last             # the child ran until the STOP: counted
+                    self.log("pause", now - last, size)
+                    last = now
+                elif self.request == "resume" and self.paused:
+                    kill_group(proc.pid, signal.SIGCONT)
+                    self.paused, last = False, time.monotonic()      # counting restarts at the CONT
+                    self.log("resume", 0.0, size)
+                self.request = None
             if reason is None and (r := self.over(size, strict=rc is not None)
                                    or ("signal" if self.signalled and rc is None else None)):
                 reason = r
@@ -166,22 +256,54 @@ class Watchdog:
                     self.cap(r, size)
                 if rc is None:
                     kill_group(proc.pid, signal.SIGTERM)
+                    if self.paused:                       # a stopped group takes the TERM once continued
+                        kill_group(proc.pid, signal.SIGCONT)
+                        self.paused, last = False, time.monotonic()
+                        self.log("resume", 0.0, size)
                     deadline = time.time() + self.grace
             elif deadline is not None and rc is None and time.time() >= deadline:
                 kill_group(proc.pid, signal.SIGKILL)
         kill_group(proc.pid, signal.SIGKILL)               # orphans of the child's group (pool workers)
-        ex.write_text(f"{rc}\n")
         if reason == "signal":
-            return 128 + int(self.signalled)
-        if reason is not None:
-            return CAPPED_EXIT
-        return rc if rc >= 0 else 128 - rc
+            return self.finish(128 + int(self.signalled))
+        if reason is not None or (out / CAPPED).exists():
+            return self.finish(CAPPED_EXIT)
+        return self.finish(rc if rc >= 0 else 128 - rc)
+
+
+def control(out: Path, action: str, timeout: float | None = None) -> int:
+    """`pause OUT` / `resume OUT`: signal OUT's running watchdog and wait for its `pause` / `resume` ledger row."""
+    info_path = out / INFO
+    if not info_path.exists():
+        raise SystemExit(f"round33 watchdog: {info_path} does not exist; no watchdog has run on {out}")
+    info = json.loads(info_path.read_text())
+    led = read_ledger(out)
+    if led.last is None or int(led.last["segment"]) != info["segment"] or led.last["event"] == "exit":
+        raise SystemExit(f"round33 watchdog: segment {info['segment']} on {out} is not running")
+    ps = subprocess.run(["ps", "-o", "command=", "-p", str(info["pid"])], capture_output=True, text=True).stdout
+    if "round33_watchdog.py" not in ps:
+        raise SystemExit(f"round33 watchdog: process {info['pid']} is not {out}'s watchdog ({ps.strip()!r})")
+    rows = len((out / LEDGER).read_text().splitlines())
+    os.kill(info["pid"], PAUSE if action == "pause" else RESUME)
+    deadline = time.time() + (timeout if timeout is not None else 3 * float(info["tick"]) + 5)
+    while time.time() < deadline:
+        new = (out / LEDGER).read_text().splitlines()[rows:]
+        if any(line.split("\t")[3:4] == [action] for line in new):
+            print(f"round33 watchdog: {out} {action}d", flush=True)
+            return 0
+        if any(line.split("\t")[3:4] == ["exit"] for line in new):
+            break
+        time.sleep(0.05)
+    raise SystemExit(f"round33 watchdog: no {action} row on {out}; the run may have ended or already be {action}d")
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if len(argv) == 2 and argv[0] in ("pause", "resume"):
+        return control(Path(argv[1]), argv[0])
     if "--" not in argv:
-        raise SystemExit("usage: round33_watchdog.py --out OUT --time-cap S --disk-cap B [--tick T] [--grace G] -- CMD...")
+        raise SystemExit("usage: round33_watchdog.py --out OUT --time-cap S --disk-cap B [--tick T] [--grace G] -- CMD...\n"
+                         "       round33_watchdog.py pause|resume OUT")
     i = argv.index("--")
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--out", required=True, type=Path)
