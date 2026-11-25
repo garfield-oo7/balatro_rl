@@ -1,0 +1,804 @@
+seed,step,ante,blind,blinds_done,key,sid,board_sids,target_sid,target_key,live,face_down,pre_sids,pre_target_sid,pre_target_key,pre_live
+939000,82,4,Boss,11,j_brainstorm,116,54 87 99 116 92,54,j_bootstraps,1,0,54 87 99 116 92,54,j_bootstraps,1
+939000,86,5,Small,12,j_brainstorm,116,54 87 99 116 92,54,j_bootstraps,1,0,54 87 99 116 92,54,j_bootstraps,1
+939000,90,5,Big,13,j_brainstorm,116,54 87 99 116 92,54,j_bootstraps,1,0,54 87 99 116 92,54,j_bootstraps,1
+939000,94,5,Boss,14,j_brainstorm,116,54 87 99 116 92,54,j_bootstraps,1,0,54 87 99 116 92,54,j_bootstraps,1
+939000,104,6,Small,15,j_brainstorm,116,54 99 116 136 92,54,j_bootstraps,1,0,54 99 116 136 92,54,j_bootstraps,1
+939000,110,6,Big,16,j_brainstorm,116,54 99 116 136 92,54,j_bootstraps,1,0,54 99 116 136 92,54,j_bootstraps,1
+939000,115,6,Boss,17,j_brainstorm,116,54 99 116 136 92,54,j_bootstraps,1,0,54 99 116 136 92,54,j_bootstraps,1
+939000,125,7,Small,18,j_brainstorm,116,54 99 116 136 151 157,54,j_bootstraps,1,0,54 99 116 136 151 157,54,j_bootstraps,1
+939000,130,7,Big,19,j_brainstorm,116,54 99 116 136 151 157,54,j_bootstraps,1,0,54 99 116 136 151 157,54,j_bootstraps,1
+939000,137,7,Boss,20,j_brainstorm,116,54 99 116 136 151 157,54,j_bootstraps,1,0,54 99 116 136 151 157,54,j_bootstraps,1
+939000,143,8,Small,21,j_brainstorm,116,54 99 116 136 151 157,54,j_bootstraps,1,0,54 99 116 136 151 157,54,j_bootstraps,1
+939000,148,8,Big,22,j_brainstorm,116,54 99 116 136 151 157,54,j_bootstraps,1,0,54 99 116 136 151 157,54,j_bootstraps,1
+939000,156,8,Boss,23,j_brainstorm,116,54 99 116 136 151 157,54,j_bootstraps,1,0,54 99 116 136 151 157,54,j_bootstraps,1
+939010,126,6,Boss,17,j_brainstorm,147,116 60 119 147 100,116,j_swashbuckler,1,0,116 60 119 147 100,116,j_swashbuckler,1
+939018,60,4,Small,9,j_brainstorm,103,59 66 76 77 103,59,j_supernova,1,0,59 66 76 77 103,59,j_supernova,1
+939018,67,4,Big,10,j_brainstorm,103,66 76 77 103 104,66,j_jolly,1,0,66 76 77 103 104,66,j_jolly,1
+939018,73,4,Boss,11,j_brainstorm,103,66 76 77 103 104,66,j_jolly,1,0,66 76 77 103 104,66,j_jolly,1
+939023,52,3,Boss,8,j_brainstorm,93,54 59 69 79 93,54,j_arrowhead,1,0,54 59 69 79 93,54,j_arrowhead,1
+939023,64,4,Small,9,j_brainstorm,93,54 59 69 79 93,54,j_arrowhead,1,0,54 59 69 79 93,54,j_arrowhead,1
+939023,69,4,Big,10,j_brainstorm,93,54 59 69 79 93,54,j_arrowhead,1,0,54 59 69 79 93,54,j_arrowhead,1
+939023,74,4,Boss,11,j_brainstorm,93,54 59 69 79 93,54,j_arrowhead,1,0,54 59 69 79 93,54,j_arrowhead,1
+939023,83,5,Small,12,j_brainstorm,93,54 59 69 79 93,54,j_arrowhead,1,0,54 59 69 79 93,54,j_arrowhead,1
+939023,98,5,Big,13,j_brainstorm,93,126 54 59 69 93,126,j_gros_michel,1,0,126 54 59 69 93,126,j_gros_michel,1
+939023,105,5,Boss,14,j_brainstorm,93,54 59 69 93 128,54,j_arrowhead,1,0,54 59 69 93 128,54,j_arrowhead,1
+939056,45,3,Small,6,j_brainstorm,91,80 58 60 77 91,80,j_popcorn,1,0,80 58 60 77 91,80,j_popcorn,1
+939056,49,3,Big,7,j_brainstorm,91,80 58 60 77 91,80,j_popcorn,1,0,80 58 60 77 91,80,j_popcorn,1
+939056,53,3,Boss,8,j_brainstorm,91,80 58 60 77 91,80,j_popcorn,1,0,80 58 60 77 91,80,j_popcorn,1
+939056,60,4,Small,9,j_brainstorm,91,80 58 77 91 104,80,j_popcorn,1,0,80 58 77 91 104,80,j_popcorn,1
+939056,71,4,Big,10,j_brainstorm,91,113 58 77 91,113,j_misprint,1,0,113 58 77 91,113,j_misprint,1
+939056,79,4,Boss,11,j_brainstorm,91,113 58 77 91 122,113,j_misprint,1,0,113 58 77 91 122,113,j_misprint,1
+939056,98,5,Small,12,j_brainstorm,91,124 58 77 91 129,124,j_card_sharp,1,0,124 58 77 91 129,124,j_card_sharp,1
+939056,106,5,Big,13,j_brainstorm,91,124 58 77 91 129,124,j_card_sharp,1,0,124 58 77 91 129,124,j_card_sharp,1
+939056,112,5,Boss,14,j_brainstorm,91,124 58 77 91 129,124,j_card_sharp,1,0,124 58 77 91 129,124,j_card_sharp,1
+939056,119,6,Small,15,j_brainstorm,91,124 58 77 91 129,124,j_card_sharp,1,0,124 58 77 91 129,124,j_card_sharp,1
+939056,126,6,Big,16,j_brainstorm,91,124 58 77 91 129,124,j_card_sharp,1,0,124 58 77 91 129,124,j_card_sharp,1
+939056,133,6,Boss,17,j_brainstorm,91,124 58 77 91 129,124,j_card_sharp,1,0,124 58 77 91 129,124,j_card_sharp,1
+939064,39,2,Boss,5,j_brainstorm,85,58 62 72 78 85,58,j_raised_fist,1,0,58 62 72 78 85,58,j_raised_fist,1
+939064,45,3,Small,6,j_brainstorm,85,58 62 72 78 85,58,j_raised_fist,1,0,58 62 72 78 85,58,j_raised_fist,1
+939064,53,3,Big,7,j_brainstorm,85,58 62 78 85 91,58,j_raised_fist,1,0,58 62 78 85 91,58,j_raised_fist,1
+939064,58,3,Boss,8,j_brainstorm,85,58 62 78 85 91,58,j_raised_fist,1,0,58 62 78 85 91,58,j_raised_fist,1
+939064,65,4,Small,9,j_brainstorm,85,58 78 85 91 101,58,j_raised_fist,1,0,58 78 85 91 101,58,j_raised_fist,1
+939064,73,4,Big,10,j_brainstorm,85,58 78 85 91 101,58,j_raised_fist,1,0,58 78 85 91 101,58,j_raised_fist,1
+939064,84,4,Boss,11,j_brainstorm,85,58 78 85 91 101,58,j_raised_fist,1,0,58 78 85 91 101,58,j_raised_fist,1
+939064,98,5,Small,12,j_brainstorm,85,120 58 85 91 121,120,j_bootstraps,1,0,120 58 85 91 121,120,j_bootstraps,1
+939064,107,5,Big,13,j_brainstorm,85,120 85 91 121 125,120,j_bootstraps,1,0,120 85 91 121 125,120,j_bootstraps,1
+939077,41,2,Boss,5,j_brainstorm,80,63 53 59 73 80,63,j_green_joker,1,0,63 53 59 73 80,63,j_green_joker,1
+939077,49,3,Small,6,j_brainstorm,80,63 53 73 80 82,63,j_green_joker,1,0,63 53 73 80 82,63,j_green_joker,1
+939077,59,3,Big,7,j_brainstorm,80,88 63 53 80 82,88,j_misprint,1,0,88 63 53 80 82,88,j_misprint,1
+939077,66,3,Boss,8,j_brainstorm,80,63 53 80 82 93,63,j_green_joker,1,0,63 53 80 82 93,63,j_green_joker,1
+939077,74,4,Small,9,j_brainstorm,80,63 53 80 82 93,63,j_green_joker,1,0,63 53 80 82 93,63,j_green_joker,1
+939077,85,4,Big,10,j_brainstorm,80,102 63 80 82 93,102,j_swashbuckler,1,0,102 63 80 82 93,102,j_swashbuckler,1
+939077,90,4,Boss,11,j_brainstorm,80,102 63 80 82 93,102,j_swashbuckler,1,0,102 63 80 82 93,102,j_swashbuckler,1
+939077,95,5,Small,12,j_brainstorm,80,102 63 80 82 93,102,j_swashbuckler,1,0,102 63 80 82 93,102,j_swashbuckler,1
+939077,102,5,Big,13,j_brainstorm,80,102 63 80 82 93 123,102,j_swashbuckler,1,0,102 63 80 82 93 123,102,j_swashbuckler,1
+939077,109,5,Boss,14,j_brainstorm,80,102 63 80 82 93 123,102,j_swashbuckler,1,0,102 63 80 82 93 123,102,j_swashbuckler,1
+939077,120,6,Small,15,j_brainstorm,80,102 63 80 82 93 123,102,j_swashbuckler,1,0,102 63 80 82 93 123,102,j_swashbuckler,1
+939077,127,6,Big,16,j_brainstorm,80,102 63 80 82 93 123,102,j_swashbuckler,1,0,102 63 80 82 93 123,102,j_swashbuckler,1
+939077,134,6,Boss,17,j_brainstorm,80,102 63 80 82 93 123,102,j_swashbuckler,1,0,102 63 80 82 93 123,102,j_swashbuckler,1
+939077,142,7,Small,18,j_brainstorm,80,63 102 80 82 93 123,63,j_green_joker,1,0,63 102 80 82 93 123,63,j_green_joker,1
+939077,148,7,Big,19,j_brainstorm,80,63 102 80 82 93 123,63,j_green_joker,1,0,63 102 80 82 93 123,63,j_green_joker,1
+939077,156,7,Boss,20,j_brainstorm,80,63 102 80 82 93 123,63,j_green_joker,1,0,63 102 80 82 93 123,63,j_green_joker,1
+939135,36,2,Boss,5,j_brainstorm,77,65 61 60 75 77,65,j_swashbuckler,1,0,65 61 60 75 77,65,j_swashbuckler,1
+939135,40,3,Small,6,j_brainstorm,77,65 61 60 75 77,65,j_swashbuckler,1,0,65 61 60 75 77,65,j_swashbuckler,1
+939135,46,3,Big,7,j_brainstorm,77,65 61 60 77 88,65,j_swashbuckler,1,0,65 61 60 77 88,65,j_swashbuckler,1
+939135,51,3,Boss,8,j_brainstorm,77,65 61 60 77 88,65,j_swashbuckler,1,0,65 61 60 77 88,65,j_swashbuckler,1
+939135,62,4,Small,9,j_brainstorm,77,98 65 60 77 88,98,j_gros_michel,1,0,98 65 60 77 88,98,j_gros_michel,1
+939135,66,4,Big,10,j_brainstorm,77,98 65 60 77 88,98,j_gros_michel,1,0,98 65 60 77 88,98,j_gros_michel,1
+939135,72,4,Boss,11,j_brainstorm,77,98 65 60 77 88,98,j_gros_michel,1,0,98 65 60 77 88,98,j_gros_michel,1
+939135,80,5,Small,12,j_brainstorm,77,98 65 60 77 88,98,j_gros_michel,1,0,98 65 60 77 88,98,j_gros_michel,1
+939135,87,5,Big,13,j_brainstorm,77,65 60 77 88,65,j_swashbuckler,1,0,65 60 77 88,65,j_swashbuckler,1
+939139,84,5,Small,12,j_brainstorm,119,65 70 71 86 119,65,j_ice_cream,1,0,65 70 71 86 119,65,j_ice_cream,1
+939139,94,5,Big,13,j_brainstorm,119,70 71 86 119 126,70,j_scholar,1,0,70 71 86 119 126,70,j_scholar,1
+939139,107,5,Boss,14,j_brainstorm,119,129 70 71 119 126,129,j_seeing_double,1,0,129 70 71 119 126,129,j_seeing_double,1
+939187,64,4,Small,9,j_brainstorm,106,66 75 93 100 106,66,j_half,1,0,66 75 93 100 106,66,j_half,1
+939187,72,4,Big,10,j_brainstorm,106,66 75 93 106 110,66,j_half,1,0,66 75 93 106 110,66,j_half,1
+939187,76,4,Boss,11,j_brainstorm,106,66 75 93 106 110,66,j_half,1,0,66 75 93 106 110,66,j_half,1
+939187,86,5,Small,12,j_brainstorm,106,66 106 110 125,66,j_half,1,0,66 106 110 125,66,j_half,1
+939187,93,5,Big,13,j_brainstorm,106,66 106 110 125 133,66,j_half,1,0,66 106 110 125 133,66,j_half,1
+939187,103,5,Boss,14,j_brainstorm,106,66 106 140 110 133,66,j_half,1,0,66 106 140 110 133,66,j_half,1
+939187,112,6,Small,15,j_brainstorm,106,66 106 140 110 133,66,j_half,1,0,66 106 140 110 133,66,j_half,1
+939187,119,6,Big,16,j_brainstorm,106,66 106 140 110 133,66,j_half,1,0,66 106 140 110 133,66,j_half,1
+939187,129,6,Boss,17,j_brainstorm,106,66 106 140 110 133,66,j_half,1,0,66 106 140 110 133,66,j_half,1
+939201,59,4,Big,10,j_brainstorm,105,96 59 61 66 105,96,j_popcorn,1,0,96 59 61 66 105,96,j_popcorn,1
+939201,66,4,Boss,11,j_brainstorm,105,96 59 66 105 108,96,j_popcorn,1,0,96 59 66 105 108,96,j_popcorn,1
+939201,73,5,Small,12,j_brainstorm,105,66 96 59 105 108,66,j_mad,1,0,66 96 59 105 108,66,j_mad,1
+939201,84,5,Big,13,j_brainstorm,105,118 96 59 105 108,118,j_abstract,1,0,118 96 59 105 108,118,j_abstract,1
+939201,91,5,Boss,14,j_brainstorm,105,118 59 105 108 123,118,j_abstract,1,0,118 59 105 108 123,118,j_abstract,1
+939201,99,6,Small,15,j_brainstorm,105,118 59 105 123 127,118,j_abstract,1,0,118 59 105 123 127,118,j_abstract,1
+939201,104,6,Big,16,j_brainstorm,105,118 59 105 123 127,118,j_abstract,1,0,118 59 105 123 127,118,j_abstract,1
+939201,111,6,Boss,17,j_brainstorm,105,118 59 105 127 138,118,j_abstract,1,0,118 59 105 127 138,118,j_abstract,1
+939201,119,7,Small,18,j_brainstorm,105,118 59 105 127 138,118,j_abstract,1,0,118 59 105 127 138,118,j_abstract,1
+939201,126,7,Big,19,j_brainstorm,105,118 59 105 127 138,118,j_abstract,1,0,118 59 105 127 138,118,j_abstract,1
+939201,132,7,Boss,20,j_brainstorm,105,118 59 105 127 138,118,j_abstract,1,0,118 59 105 127 138,118,j_abstract,1
+939225,92,6,Big,16,j_brainstorm,134,75 78 87 102 134,75,j_half,1,0,75 78 87 102 134,75,j_half,1
+939225,99,6,Boss,17,j_brainstorm,134,75 78 87 102 134,75,j_half,1,0,75 78 87 102 134,75,j_half,1
+939230,88,5,Small,12,j_brainstorm,123,94 58 85 107 123,94,j_bootstraps,1,0,94 58 85 107 123,94,j_bootstraps,1
+939230,93,5,Big,13,j_brainstorm,123,94 58 85 107 123,94,j_bootstraps,1,0,94 58 85 107 123,94,j_bootstraps,1
+939230,99,5,Boss,14,j_brainstorm,123,94 58 85 107 123,94,j_bootstraps,1,0,94 58 85 107 123,94,j_bootstraps,1
+939230,107,6,Small,15,j_brainstorm,123,94 58 85 107 123,94,j_bootstraps,1,0,94 58 85 107 123,94,j_bootstraps,1
+939230,117,6,Big,16,j_brainstorm,123,94 58 107 123 143,94,j_bootstraps,1,0,94 58 107 123 143,94,j_bootstraps,1
+939230,124,6,Boss,17,j_brainstorm,123,94 58 107 123 143,94,j_bootstraps,1,0,94 58 107 123 143,94,j_bootstraps,1
+939230,133,7,Small,18,j_brainstorm,123,94 58 107 123 153,94,j_bootstraps,1,0,94 58 107 123 153,94,j_bootstraps,1
+939230,143,7,Big,19,j_brainstorm,123,94 58 107 123 153,94,j_bootstraps,1,0,94 58 107 123 153,94,j_bootstraps,1
+939230,154,7,Boss,20,j_brainstorm,123,94 58 107 123 153,94,j_bootstraps,1,0,94 58 107 123 153,94,j_bootstraps,1
+939241,93,5,Boss,14,j_brainstorm,129,95 59 75 113 129,95,j_trousers,1,0,95 59 75 113 129,95,j_trousers,1
+939241,103,6,Small,15,j_brainstorm,129,95 59 75 113 129,95,j_trousers,1,0,95 59 75 113 129,95,j_trousers,1
+939241,109,6,Big,16,j_brainstorm,129,95 59 75 113 129,95,j_trousers,1,0,95 59 75 113 129,95,j_trousers,1
+939261,86,5,Small,12,j_brainstorm,123,60 53 75 102 123,60,j_half,1,0,60 53 75 102 123,60,j_half,1
+939261,93,5,Big,13,j_brainstorm,123,60 53 75 102 123,60,j_half,1,0,60 53 75 102 123,60,j_half,1
+939267,21,2,Small,3,j_brainstorm,66,59 60 66,59,j_ice_cream,1,0,59 60 66,59,j_ice_cream,1
+939267,28,2,Big,4,j_brainstorm,66,59 60 66,59,j_ice_cream,1,0,59 60 66,59,j_ice_cream,1
+939267,37,2,Boss,5,j_brainstorm,66,59 60 66 82,59,j_ice_cream,1,0,59 60 66 82,59,j_ice_cream,1
+939267,43,3,Small,6,j_brainstorm,66,59 60 66 82 84,59,j_ice_cream,1,0,59 60 66 82 84,59,j_ice_cream,1
+939267,47,3,Big,7,j_brainstorm,66,59 60 66 82 84,59,j_ice_cream,1,0,59 60 66 82 84,59,j_ice_cream,1
+939267,56,3,Boss,8,j_brainstorm,66,59 60 66 82 84,59,j_ice_cream,1,0,59 60 66 82 84,59,j_ice_cream,1
+939267,73,4,Small,9,j_brainstorm,66,102 59 66 84 101,102,j_gros_michel,1,0,102 59 66 84 101,102,j_gros_michel,1
+939267,79,4,Big,10,j_brainstorm,66,102 59 66 84 101,102,j_gros_michel,1,0,102 59 66 84 101,102,j_gros_michel,1
+939267,91,4,Boss,11,j_brainstorm,66,102 66 84 101 113,102,j_gros_michel,1,0,102 66 84 101 113,102,j_gros_michel,1
+939267,104,5,Small,12,j_brainstorm,66,113 66 84 101 126,113,j_joker,1,0,113 66 84 101 126,113,j_joker,1
+939303,81,4,Big,10,j_brainstorm,108,59 65 80 108 90,59,j_abstract,1,0,59 65 80 108 90,59,j_abstract,1
+939303,87,4,Boss,11,j_brainstorm,108,59 65 80 108 90,59,j_abstract,1,0,59 65 80 108 90,59,j_abstract,1
+939303,98,5,Small,12,j_brainstorm,108,59 108 118 90 119,59,j_abstract,1,0,59 108 118 90 119,59,j_abstract,1
+939303,102,5,Big,13,j_brainstorm,108,59 108 118 90 119,59,j_abstract,1,0,59 108 118 90 119,59,j_abstract,1
+939303,108,5,Boss,14,j_brainstorm,108,59 108 118 90 119,59,j_abstract,1,0,59 108 118 90 119,59,j_abstract,1
+939303,113,6,Small,15,j_brainstorm,108,59 108 118 90 119,59,j_abstract,1,0,59 108 118 90 119,59,j_abstract,1
+939303,118,6,Big,16,j_brainstorm,108,59 108 118 90 119,59,j_abstract,1,0,59 108 118 90 119,59,j_abstract,1
+939303,125,6,Boss,17,j_brainstorm,108,59 108 118 90 119,59,j_abstract,1,0,59 108 118 90 119,59,j_abstract,1
+939303,134,7,Small,18,j_brainstorm,108,59 108 118 119 159,59,j_abstract,1,0,59 108 118 119 159,59,j_abstract,1
+939303,140,7,Big,19,j_brainstorm,108,59 108 118 119 159,59,j_abstract,1,0,59 108 118 119 159,59,j_abstract,1
+939303,150,7,Boss,20,j_brainstorm,108,59 108 118 119 159,59,j_abstract,1,0,59 108 118 119 159,59,j_abstract,1
+939303,159,8,Small,21,j_brainstorm,108,59 108 118 119 159,59,j_abstract,1,0,59 108 118 119 159,59,j_abstract,1
+939303,167,8,Big,22,j_brainstorm,108,59 108 118 119 159,59,j_abstract,1,0,59 108 118 119 159,59,j_abstract,1
+939303,178,8,Boss,23,j_brainstorm,108,59 108 118 159 195,59,j_abstract,1,0,59 108 118 159 195,59,j_abstract,1
+939322,9,1,Big,1,j_brainstorm,59,59,-,-,0,0,59,-,-,0
+939322,18,1,Boss,2,j_brainstorm,59,59 65,-,-,0,0,59 65,-,-,0
+939348,86,5,Boss,14,j_brainstorm,122,96 61 76 80 122,96,j_abstract,1,0,96 61 76 80 122,96,j_abstract,1
+939348,94,6,Small,15,j_brainstorm,122,96 61 76 80 122,96,j_abstract,1,0,96 61 76 80 122,96,j_abstract,1
+939348,101,6,Big,16,j_brainstorm,122,96 61 76 80 122,96,j_abstract,1,0,96 61 76 80 122,96,j_abstract,1
+939348,109,6,Boss,17,j_brainstorm,122,96 61 76 80 122,96,j_abstract,1,0,96 61 76 80 122,96,j_abstract,1
+939348,118,7,Small,18,j_brainstorm,122,96 61 76 80 122,96,j_abstract,1,0,96 61 76 80 122,96,j_abstract,1
+939348,124,7,Big,19,j_brainstorm,122,96 61 76 80 122,96,j_abstract,1,0,96 61 76 80 122,96,j_abstract,1
+939348,134,7,Boss,20,j_brainstorm,122,96 61 80 122 159,96,j_abstract,1,0,96 61 80 122 159,96,j_abstract,1
+939373,97,5,Small,12,j_brainstorm,118,117 59 76 118 65,117,j_gros_michel,1,0,117 59 76 118 65,117,j_gros_michel,1
+939373,107,5,Big,13,j_brainstorm,118,117 76 118 65 123,117,j_gros_michel,1,0,117 76 118 65 123,117,j_gros_michel,1
+939373,113,5,Boss,14,j_brainstorm,118,117 76 118 65 123,117,j_gros_michel,1,0,117 76 118 65 123,117,j_gros_michel,1
+939373,121,6,Small,15,j_brainstorm,118,117 76 118 65 123,117,j_gros_michel,1,0,117 76 118 65 123,117,j_gros_michel,1
+939373,127,6,Big,16,j_brainstorm,118,117 76 118 65 123,117,j_gros_michel,1,0,117 76 118 65 123,117,j_gros_michel,1
+939373,135,6,Boss,17,j_brainstorm,118,117 76 118 65 123,117,j_gros_michel,1,0,117 76 118 65 123,117,j_gros_michel,1
+939380,52,3,Boss,8,j_brainstorm,93,98 53 76 78 93,98,j_cavendish,1,0,98 53 76 78 93,98,j_cavendish,1
+939380,56,4,Small,9,j_brainstorm,93,98 53 76 78 93,98,j_cavendish,1,0,98 53 76 78 93,98,j_cavendish,1
+939380,60,4,Big,10,j_brainstorm,93,98 53 76 78 93,98,j_cavendish,1,0,98 53 76 78 93,98,j_cavendish,1
+939380,64,4,Boss,11,j_brainstorm,93,98 53 76 78 93,98,j_cavendish,1,0,98 53 76 78 93,98,j_cavendish,1
+939380,70,5,Small,12,j_brainstorm,93,98 53 76 78 93,98,j_cavendish,1,0,98 53 76 78 93,98,j_cavendish,1
+939380,76,5,Big,13,j_brainstorm,93,98 53 76 93 122,98,j_cavendish,1,0,98 53 76 93 122,98,j_cavendish,1
+939380,80,5,Boss,14,j_brainstorm,93,98 53 76 93 122,98,j_cavendish,1,0,98 53 76 93 122,98,j_cavendish,1
+939380,88,6,Small,15,j_brainstorm,93,98 53 76 93 122,98,j_cavendish,1,0,98 53 76 93 122,98,j_cavendish,1
+939380,95,6,Big,16,j_brainstorm,93,98 53 76 93 122,98,j_cavendish,1,0,98 53 76 93 122,98,j_cavendish,1
+939380,99,6,Boss,17,j_brainstorm,93,98 53 76 93 122,98,j_cavendish,1,0,98 53 76 93 122,98,j_cavendish,1
+939380,104,7,Small,18,j_brainstorm,93,98 53 76 93 122,98,j_cavendish,1,0,98 53 76 93 122,98,j_cavendish,1
+939380,108,7,Big,19,j_brainstorm,93,98 53 76 93 122,98,j_cavendish,1,0,98 53 76 93 122,98,j_cavendish,1
+939380,115,7,Boss,20,j_brainstorm,93,98 53 76 93 122,98,j_cavendish,1,0,98 53 76 93 122,98,j_cavendish,1
+939380,120,8,Small,21,j_brainstorm,93,98 53 76 93 122,98,j_cavendish,1,0,98 53 76 93 122,98,j_cavendish,1
+939380,125,8,Big,22,j_brainstorm,93,98 53 76 93 122,98,j_cavendish,1,0,98 53 76 93 122,98,j_cavendish,1
+939380,134,8,Boss,23,j_brainstorm,93,98 53 76 93 122,98,j_cavendish,1,0,98 53 76 93 122,98,j_cavendish,1
+939381,78,5,Small,12,j_brainstorm,115,87 58 76 100 115,87,j_half,1,0,87 58 76 100 115,87,j_half,1
+939381,82,5,Big,13,j_brainstorm,115,87 58 76 100 115,87,j_half,1,0,87 58 76 100 115,87,j_half,1
+939381,87,5,Boss,14,j_brainstorm,115,87 58 76 100 115,87,j_half,1,0,87 58 76 100 115,87,j_half,1
+939381,97,6,Small,15,j_brainstorm,115,87 58 76 100 115,87,j_half,1,0,87 58 76 100 115,87,j_half,1
+939381,103,6,Big,16,j_brainstorm,115,87 58 76 100 115,87,j_half,1,0,87 58 76 100 115,87,j_half,1
+939381,111,6,Boss,17,j_brainstorm,115,87 58 76 100 115,87,j_half,1,0,87 58 76 100 115,87,j_half,1
+939386,75,4,Boss,11,j_brainstorm,111,106 75 111 66 83,106,j_half,1,0,106 75 111 66 83,106,j_half,1
+939423,125,6,Big,16,j_brainstorm,158,144 61 79 123 158,144,j_half,1,0,144 61 79 123 158,144,j_half,1
+939428,127,6,Big,16,j_brainstorm,142,133 59 60 106 142,133,j_misprint,1,0,133 59 60 106 142,133,j_misprint,1
+939431,89,5,Big,13,j_brainstorm,128,115 61 87 104 128,115,j_swashbuckler,1,0,115 61 87 104 128,115,j_swashbuckler,1
+939431,97,5,Boss,14,j_brainstorm,128,115 61 87 104 128,115,j_swashbuckler,1,0,115 61 87 104 128,115,j_swashbuckler,1
+939432,51,4,Small,9,j_brainstorm,102,61 54 59 75 102,61,j_misprint,1,0,61 54 59 75 102,61,j_misprint,1
+939432,56,4,Big,10,j_brainstorm,102,61 54 59 75 102,61,j_misprint,1,0,61 54 59 75 102,61,j_misprint,1
+939432,61,4,Boss,11,j_brainstorm,102,61 54 59 75 102,61,j_misprint,1,0,61 54 59 75 102,61,j_misprint,1
+939433,49,3,Small,6,j_brainstorm,90,79 53 69 74 90 91,79,j_misprint,1,0,79 53 69 74 90 91,79,j_misprint,1
+939433,53,3,Big,7,j_brainstorm,90,79 53 69 74 90 91,79,j_misprint,1,0,79 53 69 74 90 91,79,j_misprint,1
+939433,59,3,Boss,8,j_brainstorm,90,79 53 74 90,79,j_misprint,1,0,79 53 74 90,79,j_misprint,1
+939433,68,4,Small,9,j_brainstorm,90,79 53 74 90,79,j_misprint,1,0,79 53 74 90,79,j_misprint,1
+939433,75,4,Big,10,j_brainstorm,90,79 53 74 90 115,79,j_misprint,1,0,79 53 74 90 115,79,j_misprint,1
+939433,81,4,Boss,11,j_brainstorm,90,79 53 74 90 115,79,j_misprint,1,0,79 53 74 90 115,79,j_misprint,1
+939433,89,5,Small,12,j_brainstorm,90,79 53 74 90 115 122,79,j_misprint,1,0,79 53 74 90 115 122,79,j_misprint,1
+939446,17,1,Boss,2,j_brainstorm,61,59 61,59,j_scary_face,1,0,59 61,59,j_scary_face,1
+939446,26,2,Small,3,j_brainstorm,61,66 59 61,66,j_popcorn,1,0,66 59 61,66,j_popcorn,1
+939446,31,2,Big,4,j_brainstorm,61,66 59 61 70,66,j_popcorn,1,0,66 59 61 70,66,j_popcorn,1
+939446,36,2,Boss,5,j_brainstorm,61,66 59 61 70 76,66,j_popcorn,1,0,66 59 61 70 76,66,j_popcorn,1
+939446,40,3,Small,6,j_brainstorm,61,66 59 61 70 76,66,j_popcorn,1,0,66 59 61 70 76,66,j_popcorn,1
+939446,44,3,Big,7,j_brainstorm,61,66 59 61 70 76,66,j_popcorn,1,0,66 59 61 70 76,66,j_popcorn,1
+939446,51,3,Boss,8,j_brainstorm,61,59 61 70 76 90,59,j_scary_face,1,0,59 61 70 76 90,59,j_scary_face,1
+939446,56,4,Small,9,j_brainstorm,61,59 61 70 76 90,59,j_scary_face,1,0,59 61 70 76 90,59,j_scary_face,1
+939446,64,4,Big,10,j_brainstorm,61,59 61 70 76 90,59,j_scary_face,1,0,59 61 70 76 90,59,j_scary_face,1
+939446,79,4,Boss,11,j_brainstorm,61,107 59 61 70 90,107,j_gros_michel,1,0,107 59 61 70 90,107,j_gros_michel,1
+939446,90,5,Small,12,j_brainstorm,61,115 107 61 70 90,115,j_half,1,0,115 107 61 70 90,115,j_half,1
+939446,98,5,Big,13,j_brainstorm,61,115 107 61 90 125,115,j_half,1,0,115 107 61 90 125,115,j_half,1
+939446,105,5,Boss,14,j_brainstorm,61,115 61 90 125 132,115,j_half,1,0,115 61 90 125 132,115,j_half,1
+939446,109,6,Small,15,j_brainstorm,61,115 61 90 125 132,115,j_half,1,0,115 61 90 125 132,115,j_half,1
+939446,117,6,Big,16,j_brainstorm,61,115 61 90 125 132,115,j_half,1,0,115 61 90 125 132,115,j_half,1
+939446,125,6,Boss,17,j_brainstorm,61,115 61 90 132 146,115,j_half,1,0,115 61 90 132 146,115,j_half,1
+939467,47,3,Big,7,j_brainstorm,92,59 65 67 87 92,59,j_raised_fist,1,0,59 65 67 87 92,59,j_raised_fist,1
+939467,51,3,Boss,8,j_brainstorm,92,59 65 67 87 92,59,j_raised_fist,1,0,59 65 67 87 92,59,j_raised_fist,1
+939467,65,4,Small,9,j_brainstorm,92,102 59 87 92 101,102,j_swashbuckler,1,0,102 59 87 92 101,102,j_swashbuckler,1
+939467,79,4,Big,10,j_brainstorm,92,106 102 87 92 107,106,j_gros_michel,1,0,106 102 87 92 107,106,j_gros_michel,1
+939467,83,4,Boss,11,j_brainstorm,92,106 102 87 92 107,106,j_gros_michel,1,0,106 102 87 92 107,106,j_gros_michel,1
+939467,88,5,Small,12,j_brainstorm,92,106 102 87 92 107,106,j_gros_michel,1,0,106 102 87 92 107,106,j_gros_michel,1
+939467,93,5,Big,13,j_brainstorm,92,106 102 87 92 107,106,j_gros_michel,1,0,106 102 87 92 107,106,j_gros_michel,1
+939467,98,5,Boss,14,j_brainstorm,92,106 102 87 92 107,106,j_gros_michel,1,0,106 102 87 92 107,106,j_gros_michel,1
+939467,104,6,Small,15,j_brainstorm,92,106 102 87 92 107,106,j_gros_michel,1,0,106 102 87 92 107,106,j_gros_michel,1
+939467,110,6,Big,16,j_brainstorm,92,106 102 87 92 107,106,j_gros_michel,1,0,106 102 87 92 107,106,j_gros_michel,1
+939467,116,6,Boss,17,j_brainstorm,92,106 102 87 92 107,106,j_gros_michel,1,0,106 102 87 92 107,106,j_gros_michel,1
+939467,125,7,Small,18,j_brainstorm,92,106 87 92 107 146,106,j_gros_michel,1,0,106 87 92 107 146,106,j_gros_michel,1
+939467,139,7,Big,19,j_brainstorm,92,157 87 92 107 156,157,j_popcorn,1,0,157 87 92 107 156,157,j_popcorn,1
+939467,146,7,Boss,20,j_brainstorm,92,157 87 92 107 156,157,j_popcorn,1,0,157 87 92 107 156,157,j_popcorn,1
+939516,45,3,Small,6,j_brainstorm,88,66 61 65 70 88,66,j_swashbuckler,1,0,66 61 65 70 88,66,j_swashbuckler,1
+939516,51,3,Big,7,j_brainstorm,88,66 65 70 88 90,66,j_swashbuckler,1,0,66 65 70 88 90,66,j_swashbuckler,1
+939516,55,3,Boss,8,j_brainstorm,88,66 65 70 88 90,66,j_swashbuckler,1,0,66 65 70 88 90,66,j_swashbuckler,1
+939516,60,4,Small,9,j_brainstorm,88,66 65 70 88 90,66,j_swashbuckler,1,0,66 65 70 88 90,66,j_swashbuckler,1
+939516,67,4,Big,10,j_brainstorm,88,66 65 88 90 104,66,j_swashbuckler,1,0,66 65 88 90 104,66,j_swashbuckler,1
+939516,72,4,Boss,11,j_brainstorm,88,66 65 88 90 104,66,j_swashbuckler,1,0,66 65 88 90 104,66,j_swashbuckler,1
+939516,79,5,Small,12,j_brainstorm,88,66 65 88 90 104,66,j_swashbuckler,1,0,66 65 88 90 104,66,j_swashbuckler,1
+939516,91,5,Big,13,j_brainstorm,88,121 66 65 88 90,121,j_gros_michel,1,0,121 66 65 88 90,121,j_gros_michel,1
+939516,96,5,Boss,14,j_brainstorm,88,121 66 65 88 90,121,j_gros_michel,1,0,121 66 65 88 90,121,j_gros_michel,1
+939533,31,2,Big,4,j_brainstorm,76,68 53 59 65 76,68,j_crazy,1,0,68 53 59 65 76,68,j_crazy,1
+939533,36,2,Boss,5,j_brainstorm,76,68 53 59 65 76,68,j_crazy,1,0,68 53 59 65 76,68,j_crazy,1
+939553,91,5,Big,13,j_brainstorm,125,83 99 105 116 125,83,j_misprint,1,0,83 99 105 116 125,83,j_misprint,1
+939553,100,5,Boss,14,j_brainstorm,125,83 99 105 116 125,83,j_misprint,1,0,83 99 105 116 125,83,j_misprint,1
+939557,66,4,Small,9,j_brainstorm,103,60 91 97 98 103,60,j_mystic_summit,1,0,60 91 97 98 103,60,j_mystic_summit,1
+939557,71,4,Big,10,j_brainstorm,103,60 91 97 98 103,60,j_mystic_summit,1,0,60 91 97 98 103,60,j_mystic_summit,1
+939557,78,4,Boss,11,j_brainstorm,103,91 97 98 103 114,91,j_even_steven,1,0,91 97 98 103 114,91,j_even_steven,1
+939557,84,5,Small,12,j_brainstorm,103,91 97 98 103 114 118,91,j_even_steven,1,0,91 97 98 103 114 118,91,j_even_steven,1
+939557,98,5,Big,13,j_brainstorm,103,125 97 98 103 114 118,125,j_gros_michel,1,0,125 97 98 103 114 118,125,j_gros_michel,1
+939557,112,5,Boss,14,j_brainstorm,103,138 125 98 103 114 118,138,j_abstract,1,0,138 125 98 103 114 118,138,j_abstract,1
+939557,121,6,Small,15,j_brainstorm,103,125 98 103 114 118 139,125,j_gros_michel,1,0,125 98 103 114 118 139,125,j_gros_michel,1
+939557,127,6,Big,16,j_brainstorm,103,125 98 103 114 118 139,125,j_gros_michel,1,0,125 98 103 114 118 139,125,j_gros_michel,1
+939557,135,6,Boss,17,j_brainstorm,103,125 98 103 114 118 139,125,j_gros_michel,1,0,125 98 103 114 118 139,125,j_gros_michel,1
+939557,144,7,Small,18,j_brainstorm,103,125 98 103 114 118 139,125,j_gros_michel,1,0,125 98 103 114 118 139,125,j_gros_michel,1
+939557,151,7,Big,19,j_brainstorm,103,125 98 103 114 118 139,125,j_gros_michel,1,0,125 98 103 114 118 139,125,j_gros_michel,1
+939629,34,2,Boss,5,j_brainstorm,78,59 53 77 78 66,59,j_half,1,0,59 53 77 78 66,59,j_half,1
+939629,38,3,Small,6,j_brainstorm,78,59 53 77 78 66,59,j_half,1,0,59 53 77 78 66,59,j_half,1
+939629,43,3,Big,7,j_brainstorm,78,59 53 77 78 66,59,j_half,1,0,59 53 77 78 66,59,j_half,1
+939629,48,3,Boss,8,j_brainstorm,78,59 53 77 78 66,59,j_half,1,0,59 53 77 78 66,59,j_half,1
+939629,54,4,Small,9,j_brainstorm,78,59 53 77 78 66,59,j_half,1,0,59 53 77 78 66,59,j_half,1
+939629,62,4,Big,10,j_brainstorm,78,59 53 77 78 66,59,j_half,1,0,59 53 77 78 66,59,j_half,1
+939644,22,2,Big,4,j_brainstorm,71,58 61 71,58,j_popcorn,1,0,58 61 71,58,j_popcorn,1
+939644,29,2,Boss,5,j_brainstorm,71,58 61 71 76 80,58,j_popcorn,1,0,58 61 71 76 80,58,j_popcorn,1
+939644,36,3,Small,6,j_brainstorm,71,61 71 76 80,61,j_smiley,1,0,61 71 76 80,61,j_smiley,1
+939644,43,3,Big,7,j_brainstorm,71,61 71 76 80 94,61,j_smiley,1,0,61 71 76 80 94,61,j_smiley,1
+939644,50,3,Boss,8,j_brainstorm,71,61 71 76 80 94,61,j_smiley,1,0,61 71 76 80 94,61,j_smiley,1
+939644,54,4,Small,9,j_brainstorm,71,61 71 76 80 94,61,j_smiley,1,0,61 71 76 80 94,61,j_smiley,1
+939644,59,4,Big,10,j_brainstorm,71,61 71 76 80 94,61,j_smiley,1,0,61 71 76 80 94,61,j_smiley,1
+939644,73,4,Boss,11,j_brainstorm,71,120 61 71 76 80,120,j_gros_michel,1,0,120 61 71 76 80,120,j_gros_michel,1
+939644,80,5,Small,12,j_brainstorm,71,120 61 71 76 80,120,j_gros_michel,1,0,120 61 71 76 80,120,j_gros_michel,1
+939644,93,5,Big,13,j_brainstorm,71,120 61 71 76 80,120,j_gros_michel,1,0,120 61 71 76 80,120,j_gros_michel,1
+939644,100,5,Boss,14,j_brainstorm,71,120 61 71 76 80,120,j_gros_michel,1,0,120 61 71 76 80,120,j_gros_michel,1
+939685,68,4,Small,9,j_brainstorm,103,90 53 54 104 103,90,j_half,1,0,90 53 54 104 103,90,j_half,1
+939685,73,4,Big,10,j_brainstorm,103,90 53 54 104 103,90,j_half,1,0,90 53 54 104 103,90,j_half,1
+939685,80,4,Boss,11,j_brainstorm,103,90 53 54 104 103,90,j_half,1,0,90 53 54 104 103,90,j_half,1
+939703,40,2,Boss,5,j_brainstorm,75,70 59 65 75 61,70,j_swashbuckler,1,0,70 59 65 75 61,70,j_swashbuckler,1
+939703,44,3,Small,6,j_brainstorm,75,70 59 65 75 61,70,j_swashbuckler,1,0,70 59 65 75 61,70,j_swashbuckler,1
+939703,55,3,Big,7,j_brainstorm,75,86 70 65 75 61,86,j_abstract,1,0,86 70 65 75 61,86,j_abstract,1
+939703,61,3,Boss,8,j_brainstorm,75,86 70 65 75 61,86,j_abstract,1,0,86 70 65 75 61,86,j_abstract,1
+939703,68,4,Small,9,j_brainstorm,75,86 70 65 75 61,86,j_abstract,1,0,86 70 65 75 61,86,j_abstract,1
+939703,73,4,Big,10,j_brainstorm,75,86 70 65 75 61,86,j_abstract,1,0,86 70 65 75 61,86,j_abstract,1
+939703,81,4,Boss,11,j_brainstorm,75,86 70 75 61 105,86,j_abstract,1,0,86 70 75 61 105,86,j_abstract,1
+939703,89,5,Small,12,j_brainstorm,75,86 70 75 61 105,86,j_abstract,1,0,86 70 75 61 105,86,j_abstract,1
+939703,97,5,Big,13,j_brainstorm,75,86 70 75 61 117,86,j_abstract,1,0,86 70 75 61 117,86,j_abstract,1
+939703,104,5,Boss,14,j_brainstorm,75,86 70 75 61 117,86,j_abstract,1,0,86 70 75 61 117,86,j_abstract,1
+939717,55,4,Big,10,j_brainstorm,101,61 71 76 96 101,61,j_swashbuckler,1,0,61 71 76 96 101,61,j_swashbuckler,1
+939717,63,4,Boss,11,j_brainstorm,101,61 71 96 101 106,61,j_swashbuckler,1,0,61 71 96 101 106,61,j_swashbuckler,1
+939717,72,5,Small,12,j_brainstorm,101,61 71 96 101 106,61,j_swashbuckler,1,0,61 71 96 101 106,61,j_swashbuckler,1
+939717,79,5,Big,13,j_brainstorm,101,61 71 96 101 117,61,j_swashbuckler,1,0,61 71 96 101 117,61,j_swashbuckler,1
+939717,87,5,Boss,14,j_brainstorm,101,61 71 96 101 117,61,j_swashbuckler,1,0,61 71 96 101 117,61,j_swashbuckler,1
+939736,49,3,Small,6,j_brainstorm,85,63 60 62 80 85,63,j_droll,1,0,63 60 62 80 85,63,j_droll,1
+939736,53,3,Big,7,j_brainstorm,85,63 60 62 80 85,63,j_droll,1,0,63 60 62 80 85,63,j_droll,1
+939736,60,3,Boss,8,j_brainstorm,85,63 60 62 80 85,63,j_droll,1,0,63 60 62 80 85,63,j_droll,1
+939736,70,4,Small,9,j_brainstorm,85,60 62 80 85 99,60,j_supernova,1,0,60 62 80 85 99,60,j_supernova,1
+939736,75,4,Big,10,j_brainstorm,85,60 62 80 85 99,60,j_supernova,1,0,60 62 80 85 99,60,j_supernova,1
+939759,111,5,Big,13,j_brainstorm,140,127 59 91 128 140,127,j_gros_michel,1,0,127 59 91 128 140,127,j_gros_michel,1
+939759,120,5,Boss,14,j_brainstorm,140,127 59 91 128 140,127,j_gros_michel,1,0,127 59 91 128 140,127,j_gros_michel,1
+939794,9,1,Big,1,j_brainstorm,59,59,-,-,0,0,59,-,-,0
+939794,19,1,Boss,2,j_brainstorm,59,60 59,60,j_trousers,1,0,60 59,60,j_trousers,1
+939794,28,2,Small,3,j_brainstorm,59,60 59 71 66,60,j_trousers,1,0,60 59 71 66,60,j_trousers,1
+939794,40,2,Big,4,j_brainstorm,59,77 60 59 71 66,77,j_swashbuckler,1,0,77 60 59 71 66,77,j_swashbuckler,1
+939794,50,2,Boss,5,j_brainstorm,59,80 77 60 59 71,80,j_gros_michel,1,0,80 77 60 59 71,80,j_gros_michel,1
+939794,57,3,Small,6,j_brainstorm,59,80 77 60 59 84,80,j_gros_michel,1,0,80 77 60 59 84,80,j_gros_michel,1
+939794,61,3,Big,7,j_brainstorm,59,80 77 60 59 84,80,j_gros_michel,1,0,80 77 60 59 84,80,j_gros_michel,1
+939794,67,3,Boss,8,j_brainstorm,59,80 77 60 59 84,80,j_gros_michel,1,0,80 77 60 59 84,80,j_gros_michel,1
+939794,71,4,Small,9,j_brainstorm,59,80 77 60 59 84,80,j_gros_michel,1,0,80 77 60 59 84,80,j_gros_michel,1
+939794,75,4,Big,10,j_brainstorm,59,80 77 60 59 84,80,j_gros_michel,1,0,80 77 60 59 84,80,j_gros_michel,1
+939794,83,4,Boss,11,j_brainstorm,59,60 80 77 59 84,60,j_trousers,1,0,60 80 77 59 84,60,j_trousers,1
+939794,89,5,Small,12,j_brainstorm,59,60 80 77 59 84,60,j_trousers,1,0,60 80 77 59 84,60,j_trousers,1
+939794,94,5,Big,13,j_brainstorm,59,60 80 77 59 84,60,j_trousers,1,0,60 80 77 59 84,60,j_trousers,1
+939794,105,5,Boss,14,j_brainstorm,59,60 77 59 130 84,60,j_trousers,1,0,60 77 59 130 84,60,j_trousers,1
+939794,112,6,Small,15,j_brainstorm,59,60 77 59 130 84,60,j_trousers,1,0,60 77 59 130 84,60,j_trousers,1
+939794,122,6,Big,16,j_brainstorm,59,60 77 59 130 142,60,j_trousers,1,0,60 77 59 130 142,60,j_trousers,1
+939836,28,2,Big,4,j_brainstorm,71,54 59 65 66 71,54,j_zany,1,0,54 59 65 66 71,54,j_zany,1
+939836,32,2,Boss,5,j_brainstorm,71,54 59 65 66 71,54,j_zany,1,0,54 59 65 66 71,54,j_zany,1
+939836,36,3,Small,6,j_brainstorm,71,54 59 65 66 71,54,j_zany,1,0,54 59 65 66 71,54,j_zany,1
+939836,40,3,Big,7,j_brainstorm,71,54 59 65 66 71,54,j_zany,1,0,54 59 65 66 71,54,j_zany,1
+939836,48,3,Boss,8,j_brainstorm,71,54 59 65 66 71,54,j_zany,1,0,54 59 65 66 71,54,j_zany,1
+939836,64,4,Small,9,j_brainstorm,71,101 59 65 66 71,101,j_misprint,1,0,101 59 65 66 71,101,j_misprint,1
+939836,71,4,Big,10,j_brainstorm,71,101 59 65 66 71,101,j_misprint,1,0,101 59 65 66 71,101,j_misprint,1
+939836,78,4,Boss,11,j_brainstorm,71,101 59 65 66 71,101,j_misprint,1,0,101 59 65 66 71,101,j_misprint,1
+939836,84,5,Small,12,j_brainstorm,71,101 59 65 66 71,101,j_misprint,1,0,101 59 65 66 71,101,j_misprint,1
+939836,92,5,Big,13,j_brainstorm,71,101 59 65 66 71,101,j_misprint,1,0,101 59 65 66 71,101,j_misprint,1
+939838,100,4,Boss,11,j_brainstorm,118,61 93 101 118 80,61,j_green_joker,1,0,61 93 101 118 80,61,j_green_joker,1
+939838,109,5,Small,12,j_brainstorm,118,61 101 118 124 80,61,j_green_joker,1,0,61 101 118 124 80,61,j_green_joker,1
+939838,118,5,Big,13,j_brainstorm,118,61 101 118 124 80,61,j_green_joker,1,0,61 101 118 124 80,61,j_green_joker,1
+939838,127,5,Boss,14,j_brainstorm,118,61 101 118 80 137,61,j_green_joker,1,0,61 101 118 80 137,61,j_green_joker,1
+939838,133,6,Small,15,j_brainstorm,118,61 101 118 80 137,61,j_green_joker,1,0,61 101 118 80 137,61,j_green_joker,1
+939857,46,3,Small,6,j_brainstorm,87,79 54 80 86 87,79,j_popcorn,1,0,79 54 80 86 87,79,j_popcorn,1
+939857,54,3,Big,7,j_brainstorm,87,86 79 54 80 87 91,86,j_misprint,1,0,86 79 54 80 87 91,86,j_misprint,1
+939857,59,3,Boss,8,j_brainstorm,87,86 79 54 80 87 91,86,j_misprint,1,0,86 79 54 80 87 91,86,j_misprint,1
+939857,64,4,Small,9,j_brainstorm,87,86 54 80 87 91 102,86,j_misprint,1,0,86 54 80 87 91 102,86,j_misprint,1
+939857,69,4,Big,10,j_brainstorm,87,86 54 80 87 91 102,86,j_misprint,1,0,86 54 80 87 91 102,86,j_misprint,1
+939857,74,4,Boss,11,j_brainstorm,87,86 54 80 87 91 102,86,j_misprint,1,0,86 54 80 87 91 102,86,j_misprint,1
+939857,82,5,Small,12,j_brainstorm,87,86 54 80 87 91 116,86,j_misprint,1,0,86 54 80 87 91 116,86,j_misprint,1
+939857,90,5,Big,13,j_brainstorm,87,86 54 80 87 91 122,86,j_misprint,1,0,86 54 80 87 91 122,86,j_misprint,1
+939857,96,5,Boss,14,j_brainstorm,87,86 54 80 87 91 122,86,j_misprint,1,0,86 54 80 87 91 122,86,j_misprint,1
+939860,37,2,Boss,5,j_blueprint,79,61 71 78 79 58,58,j_joker,1,0,61 71 78 79 58,58,j_joker,1
+939860,41,3,Small,6,j_blueprint,79,61 71 78 79 58,58,j_joker,1,0,61 71 78 79 58,58,j_joker,1
+939860,47,3,Big,7,j_blueprint,79,71 78 79 58 89,58,j_joker,1,0,71 78 79 58 89,58,j_joker,1
+939860,51,3,Boss,8,j_blueprint,79,71 78 79 58 89,58,j_joker,1,0,71 78 79 58 89,58,j_joker,1
+939860,55,4,Small,9,j_blueprint,79,71 78 79 58 89,58,j_joker,1,0,71 78 79 58 89,58,j_joker,1
+939860,59,4,Big,10,j_blueprint,79,71 78 79 58 89,58,j_joker,1,0,71 78 79 58 89,58,j_joker,1
+939860,64,4,Boss,11,j_blueprint,79,71 78 79 58 89,58,j_joker,1,0,71 78 79 58 89,58,j_joker,1
+939860,69,5,Small,12,j_blueprint,79,71 78 79 58 89,58,j_joker,1,0,71 78 79 58 89,58,j_joker,1
+939860,74,5,Big,13,j_blueprint,79,71 78 79 58 89,58,j_joker,1,0,71 78 79 58 89,58,j_joker,1
+939860,81,5,Boss,14,j_blueprint,79,71 78 79 58 89,58,j_joker,1,0,71 78 79 58 89,58,j_joker,1
+939860,89,6,Small,15,j_blueprint,79,71 78 79 58 89,58,j_joker,1,0,71 78 79 58 89,58,j_joker,1
+939860,98,6,Big,16,j_blueprint,79,71 79 58 89,58,j_joker,1,0,71 79 58 89,58,j_joker,1
+939866,22,2,Small,3,j_brainstorm,70,54 58 67 70,54,j_joker,1,0,54 58 67 70,54,j_joker,1
+939866,26,2,Big,4,j_brainstorm,70,54 58 67 70,54,j_joker,1,0,54 58 67 70,54,j_joker,1
+939866,30,2,Boss,5,j_brainstorm,70,54 58 67 70,54,j_joker,1,0,54 58 67 70,54,j_joker,1
+939866,37,3,Small,6,j_brainstorm,70,54 58 67 70,54,j_joker,1,0,54 58 67 70,54,j_joker,1
+939866,45,3,Big,7,j_brainstorm,70,54 58 67 70 92,54,j_joker,1,0,54 58 67 70 92,54,j_joker,1
+939866,53,3,Boss,8,j_brainstorm,70,54 58 67 70 92,54,j_joker,1,0,54 58 67 70 92,54,j_joker,1
+939882,21,2,Small,3,j_brainstorm,71,53 59 61 71,53,j_popcorn,1,0,53 59 61 71,53,j_popcorn,1
+939882,26,2,Big,4,j_brainstorm,71,53 59 61 71 73,53,j_popcorn,1,0,53 59 61 71 73,53,j_popcorn,1
+939882,32,2,Boss,5,j_brainstorm,71,61 53 59 71 73,61,j_jolly,1,0,61 53 59 71 73,61,j_jolly,1
+939882,42,3,Small,6,j_brainstorm,71,83 61 59 71 73,83,j_droll,1,0,83 61 59 71 73,83,j_droll,1
+939882,46,3,Big,7,j_brainstorm,71,83 61 59 71 73,83,j_droll,1,0,83 61 59 71 73,83,j_droll,1
+939882,52,3,Boss,8,j_brainstorm,71,83 61 71 73 93,83,j_droll,1,0,83 61 71 73 93,83,j_droll,1
+939882,57,4,Small,9,j_brainstorm,71,83 61 71 73 93,83,j_droll,1,0,83 61 71 73 93,83,j_droll,1
+939882,70,4,Big,10,j_brainstorm,71,102 61 71 93 103,102,j_misprint,1,0,102 61 71 93 103,102,j_misprint,1
+939882,74,4,Boss,11,j_brainstorm,71,102 61 71 93 103,102,j_misprint,1,0,102 61 71 93 103,102,j_misprint,1
+939882,81,5,Small,12,j_brainstorm,71,102 61 71 93 103,102,j_misprint,1,0,102 61 71 93 103,102,j_misprint,1
+939882,86,5,Big,13,j_brainstorm,71,102 61 71 93 103,102,j_misprint,1,0,102 61 71 93 103,102,j_misprint,1
+939882,94,5,Boss,14,j_brainstorm,71,102 71 93 103 127,102,j_misprint,1,0,102 71 93 103 127,102,j_misprint,1
+939882,100,6,Small,15,j_brainstorm,71,102 71 93 103 127,102,j_misprint,1,0,102 71 93 103 127,102,j_misprint,1
+939882,105,6,Big,16,j_brainstorm,71,102 71 93 103 127,102,j_misprint,1,0,102 71 93 103 127,102,j_misprint,1
+939882,112,6,Boss,17,j_brainstorm,71,102 71 93 103 127,102,j_misprint,1,0,102 71 93 103 127,102,j_misprint,1
+939882,122,7,Small,18,j_brainstorm,71,103 102 71 93 127,103,j_trousers,1,0,103 102 71 93 127,103,j_trousers,1
+939882,129,7,Big,19,j_brainstorm,71,103 102 71 93 127,103,j_trousers,1,0,103 102 71 93 127,103,j_trousers,1
+939882,138,7,Boss,20,j_brainstorm,71,103 102 71 93 127,103,j_trousers,1,0,103 102 71 93 127,103,j_trousers,1
+939882,145,8,Small,21,j_brainstorm,71,103 102 71 93 127,103,j_trousers,1,0,103 102 71 93 127,103,j_trousers,1
+939882,152,8,Big,22,j_brainstorm,71,103 102 71 93 127,103,j_trousers,1,0,103 102 71 93 127,103,j_trousers,1
+939882,160,8,Boss,23,j_brainstorm,71,103 102 71 93 127,103,j_trousers,1,0,103 102 71 93 127,103,j_trousers,1
+939916,64,3,Boss,8,j_brainstorm,95,94 61 66 87 95,94,j_abstract,1,0,94 61 66 87 95,94,j_abstract,1
+939916,68,4,Small,9,j_brainstorm,95,94 61 66 87 95,94,j_abstract,1,0,94 61 66 87 95,94,j_abstract,1
+939916,72,4,Big,10,j_brainstorm,95,94 61 66 87 95,94,j_abstract,1,0,94 61 66 87 95,94,j_abstract,1
+939916,77,4,Boss,11,j_brainstorm,95,94 61 66 87 95,94,j_abstract,1,0,94 61 66 87 95,94,j_abstract,1
+939916,82,5,Small,12,j_brainstorm,95,94 61 66 87 95,94,j_abstract,1,0,94 61 66 87 95,94,j_abstract,1
+939916,89,5,Big,13,j_brainstorm,95,94 61 66 87 95,94,j_abstract,1,0,94 61 66 87 95,94,j_abstract,1
+939916,99,5,Boss,14,j_brainstorm,95,94 61 95 127 87,94,j_abstract,1,0,94 61 95 127 87,94,j_abstract,1
+939942,110,5,Boss,14,j_brainstorm,144,60 102 104 144 67,60,j_abstract,1,0,60 102 104 144 67,60,j_abstract,1
+939953,133,6,Big,16,j_brainstorm,154,65 70 104 112 154,65,j_green_joker,1,0,65 70 104 112 154,65,j_green_joker,1
+939953,142,6,Boss,17,j_brainstorm,154,65 70 104 112 154,65,j_green_joker,1,0,65 70 104 112 154,65,j_green_joker,1
+939956,71,4,Boss,11,j_brainstorm,112,107 78 70 101 112,107,j_abstract,1,0,107 78 70 101 112,107,j_abstract,1
+939956,76,5,Small,12,j_brainstorm,112,107 78 70 101 112,107,j_abstract,1,0,107 78 70 101 112,107,j_abstract,1
+939956,82,5,Big,13,j_brainstorm,112,107 78 70 101 112,107,j_abstract,1,0,107 78 70 101 112,107,j_abstract,1
+939956,87,5,Boss,14,j_brainstorm,112,107 78 70 101 112,107,j_abstract,1,0,107 78 70 101 112,107,j_abstract,1
+939956,94,6,Small,15,j_brainstorm,112,107 78 70 101 112,107,j_abstract,1,0,107 78 70 101 112,107,j_abstract,1
+939956,103,6,Big,16,j_brainstorm,112,107 78 70 101 112,107,j_abstract,1,0,107 78 70 101 112,107,j_abstract,1
+939956,112,6,Boss,17,j_brainstorm,112,107 78 101 112 147,107,j_abstract,1,0,107 78 101 112 147,107,j_abstract,1
+939956,118,7,Small,18,j_brainstorm,112,107 78 101 112 147,107,j_abstract,1,0,107 78 101 112 147,107,j_abstract,1
+939956,124,7,Big,19,j_brainstorm,112,107 78 101 112 147,107,j_abstract,1,0,107 78 101 112 147,107,j_abstract,1
+939956,132,7,Boss,20,j_brainstorm,112,107 78 101 112 147,107,j_abstract,1,0,107 78 101 112 147,107,j_abstract,1
+939967,114,7,Big,19,j_brainstorm,145,60 58 81 145 116,60,j_abstract,1,0,60 58 81 145 116,60,j_abstract,1
+939967,125,7,Boss,20,j_brainstorm,145,60 81 145 116 150,60,j_abstract,1,0,60 81 145 116 150,60,j_abstract,1
+939967,134,8,Small,21,j_brainstorm,145,60 81 145 116 150,60,j_abstract,1,0,60 81 145 116 150,60,j_abstract,1
+939967,142,8,Big,22,j_brainstorm,145,60 81 145 116 150,60,j_abstract,1,0,60 81 145 116 150,60,j_abstract,1
+939967,148,8,Boss,23,j_brainstorm,145,60 81 145 116 150,60,j_abstract,1,0,60 81 145 116 150,60,j_abstract,1
+939975,46,3,Small,6,j_blueprint,84,67 79 80 84 58,58,j_green_joker,1,0,67 79 80 84 58,58,j_green_joker,1
+939975,50,3,Big,7,j_blueprint,84,67 79 80 84 58,58,j_green_joker,1,0,67 79 80 84 58,58,j_green_joker,1
+939975,55,3,Boss,8,j_blueprint,84,67 79 80 84 58,58,j_green_joker,1,0,67 79 80 84 58,58,j_green_joker,1
+939975,60,4,Small,9,j_blueprint,84,67 79 80 84 58,58,j_green_joker,1,0,67 79 80 84 58,58,j_green_joker,1
+939975,66,4,Big,10,j_blueprint,84,67 80 84 58 109,58,j_green_joker,1,0,67 80 84 58 109,58,j_green_joker,1
+939975,76,4,Boss,11,j_blueprint,84,67 80 84 58 109,58,j_green_joker,1,0,67 80 84 58 109,58,j_green_joker,1
+939975,84,5,Small,12,j_blueprint,84,67 80 84 58 109,58,j_green_joker,1,0,67 80 84 58 109,58,j_green_joker,1
+939975,96,5,Big,13,j_blueprint,84,80 58 84 132 109,132,j_cavendish,1,0,80 58 84 132 109,132,j_cavendish,1
+939975,100,5,Boss,14,j_blueprint,84,80 58 84 132 109,132,j_cavendish,1,0,80 58 84 132 109,132,j_cavendish,1
+939975,104,6,Small,15,j_blueprint,84,80 58 84 132 109,132,j_cavendish,1,0,80 58 84 132 109,132,j_cavendish,1
+939975,109,6,Big,16,j_blueprint,84,80 58 84 132 109,132,j_cavendish,1,0,80 58 84 132 109,132,j_cavendish,1
+939975,115,6,Boss,17,j_blueprint,84,80 58 84 132 109,132,j_cavendish,1,0,80 58 84 132 109,132,j_cavendish,1
+939975,119,7,Small,18,j_blueprint,84,80 58 84 132 109,132,j_cavendish,1,0,80 58 84 132 109,132,j_cavendish,1
+939975,123,7,Big,19,j_blueprint,84,80 58 84 132 109,132,j_cavendish,1,0,80 58 84 132 109,132,j_cavendish,1
+939975,127,7,Boss,20,j_blueprint,84,80 58 84 132 109,132,j_cavendish,1,0,80 58 84 132 109,132,j_cavendish,1
+939975,137,8,Small,21,j_blueprint,84,80 58 170 84 132,132,j_cavendish,1,0,80 58 170 84 132,132,j_cavendish,1
+939975,143,8,Big,22,j_blueprint,84,80 58 170 84 132,132,j_cavendish,1,0,80 58 170 84 132,132,j_cavendish,1
+939975,152,8,Boss,23,j_blueprint,84,84 132 58 170 181,132,j_cavendish,1,1,58 170 181 84 132,132,j_cavendish,1
+939978,37,3,Small,6,j_brainstorm,79,63 54 59 64 79,63,j_abstract,1,0,63 54 59 64 79,63,j_abstract,1
+939978,41,3,Big,7,j_brainstorm,79,63 54 59 64 79,63,j_abstract,1,0,63 54 59 64 79,63,j_abstract,1
+939978,45,3,Boss,8,j_brainstorm,79,63 54 59 64 79,63,j_abstract,1,0,63 54 59 64 79,63,j_abstract,1
+939978,49,4,Small,9,j_brainstorm,79,63 54 59 64 79,63,j_abstract,1,0,63 54 59 64 79,63,j_abstract,1
+939978,53,4,Big,10,j_brainstorm,79,63 54 59 64 79,63,j_abstract,1,0,63 54 59 64 79,63,j_abstract,1
+939978,59,4,Boss,11,j_brainstorm,79,63 54 59 64 79,63,j_abstract,1,0,63 54 59 64 79,63,j_abstract,1
+939978,66,5,Small,12,j_brainstorm,79,63 54 64 79 108,63,j_abstract,1,0,63 54 64 79 108,63,j_abstract,1
+939978,75,5,Big,13,j_brainstorm,79,63 54 64 79 113,63,j_abstract,1,0,63 54 64 79 113,63,j_abstract,1
+939978,80,5,Boss,14,j_brainstorm,79,63 54 64 79 113,63,j_abstract,1,0,63 54 64 79 113,63,j_abstract,1
+939978,86,6,Small,15,j_brainstorm,79,63 54 64 79 113,63,j_abstract,1,0,63 54 64 79 113,63,j_abstract,1
+939978,94,6,Big,16,j_brainstorm,79,63 54 64 79 113,63,j_abstract,1,0,63 54 64 79 113,63,j_abstract,1
+974001,84,5,Small,12,j_brainstorm,115,58 65 78 114 115,58,j_green_joker,1,0,58 65 78 114 115,58,j_green_joker,1
+974001,88,5,Big,13,j_brainstorm,115,58 65 78 114 115,58,j_green_joker,1,0,58 65 78 114 115,58,j_green_joker,1
+974001,94,5,Boss,14,j_brainstorm,115,58 65 78 114 115,58,j_green_joker,1,0,58 65 78 114 115,58,j_green_joker,1
+974001,103,6,Small,15,j_brainstorm,115,58 65 78 114 115,58,j_green_joker,1,0,58 65 78 114 115,58,j_green_joker,1
+974001,109,6,Big,16,j_brainstorm,115,58 65 78 114 115,58,j_green_joker,1,0,58 65 78 114 115,58,j_green_joker,1
+974001,115,6,Boss,17,j_brainstorm,115,58 65 78 114 115,58,j_green_joker,1,0,58 65 78 114 115,58,j_green_joker,1
+974001,126,7,Small,18,j_brainstorm,115,58 65 78 115 147,58,j_green_joker,1,0,58 65 78 115 147,58,j_green_joker,1
+974001,133,7,Big,19,j_brainstorm,115,58 65 78 115 147,58,j_green_joker,1,0,58 65 78 115 147,58,j_green_joker,1
+974001,142,7,Boss,20,j_brainstorm,115,58 65 78 115 147,58,j_green_joker,1,0,58 65 78 115 147,58,j_green_joker,1
+974001,149,8,Small,21,j_brainstorm,115,58 65 78 115 147,58,j_green_joker,1,0,58 65 78 115 147,58,j_green_joker,1
+974001,155,8,Big,22,j_brainstorm,115,58 65 78 115 147,58,j_green_joker,1,0,58 65 78 115 147,58,j_green_joker,1
+974001,163,8,Boss,23,j_brainstorm,115,58 65 78 115 147,58,j_green_joker,1,0,58 65 78 115 147,58,j_green_joker,1
+974006,41,3,Small,6,j_brainstorm,85,71 58 82 85 84,71,j_abstract,1,0,71 58 82 85 84,71,j_abstract,1
+974006,45,3,Big,7,j_brainstorm,85,71 58 82 85 84,71,j_abstract,1,0,71 58 82 85 84,71,j_abstract,1
+974006,52,3,Boss,8,j_brainstorm,85,71 58 85 84 94,71,j_abstract,1,0,71 58 85 84 94,71,j_abstract,1
+974006,56,4,Small,9,j_brainstorm,85,71 58 85 84 94,71,j_abstract,1,0,71 58 85 84 94,71,j_abstract,1
+974006,62,4,Big,10,j_brainstorm,85,71 58 85 94 104,71,j_abstract,1,0,71 58 85 94 104,71,j_abstract,1
+974006,72,4,Boss,11,j_brainstorm,85,109 71 58 85 94,109,j_half,1,0,109 71 58 85 94,109,j_half,1
+974006,76,5,Small,12,j_brainstorm,85,109 71 58 85 94,109,j_half,1,0,109 71 58 85 94,109,j_half,1
+974006,82,5,Big,13,j_brainstorm,85,109 71 58 85 94,109,j_half,1,0,109 71 58 85 94,109,j_half,1
+974006,88,5,Boss,14,j_brainstorm,85,109 71 58 85 94,109,j_half,1,0,109 71 58 85 94,109,j_half,1
+974006,94,6,Small,15,j_brainstorm,85,109 71 58 85 94,109,j_half,1,0,109 71 58 85 94,109,j_half,1
+974006,101,6,Big,16,j_brainstorm,85,109 71 58 85 94,109,j_half,1,0,109 71 58 85 94,109,j_half,1
+974006,109,6,Boss,17,j_brainstorm,85,109 71 58 85 94,109,j_half,1,0,109 71 58 85 94,109,j_half,1
+974006,118,7,Small,18,j_brainstorm,85,109 71 58 85 94,109,j_half,1,0,109 71 58 85 94,109,j_half,1
+974006,125,7,Big,19,j_brainstorm,85,109 71 58 85 94,109,j_half,1,0,109 71 58 85 94,109,j_half,1
+974010,40,3,Small,6,j_brainstorm,80,59 61 70 71 80,59,j_crafty,1,0,59 61 70 71 80,59,j_crafty,1
+974010,44,3,Big,7,j_brainstorm,80,59 61 70 71 80,59,j_crafty,1,0,59 61 70 71 80,59,j_crafty,1
+974010,49,3,Boss,8,j_brainstorm,80,59 61 70 71 80,59,j_crafty,1,0,59 61 70 71 80,59,j_crafty,1
+974010,59,4,Small,9,j_brainstorm,80,61 70 71 80 95,61,j_blue_joker,1,0,61 70 71 80 95,61,j_blue_joker,1
+974010,65,4,Big,10,j_brainstorm,80,61 70 71 80 95,61,j_blue_joker,1,0,61 70 71 80 95,61,j_blue_joker,1
+974010,72,4,Boss,11,j_brainstorm,80,61 70 71 80 95,61,j_blue_joker,1,0,61 70 71 80 95,61,j_blue_joker,1
+974010,84,5,Small,12,j_brainstorm,80,61 70 71 80 95,61,j_blue_joker,1,0,61 70 71 80 95,61,j_blue_joker,1
+974010,90,5,Big,13,j_brainstorm,80,61 70 71 80 95,61,j_blue_joker,1,0,61 70 71 80 95,61,j_blue_joker,1
+974010,104,5,Boss,14,j_brainstorm,80,61 70 71 80 95,61,j_blue_joker,1,0,61 70 71 80 95,61,j_blue_joker,1
+974123,50,3,Big,7,j_brainstorm,87,60 53 76 87 83,60,j_swashbuckler,1,0,60 53 76 87 83,60,j_swashbuckler,1
+974123,55,3,Boss,8,j_brainstorm,87,60 53 76 87 83,60,j_swashbuckler,1,0,60 53 76 87 83,60,j_swashbuckler,1
+974123,59,4,Small,9,j_brainstorm,87,60 53 76 87 83,60,j_swashbuckler,1,0,60 53 76 87 83,60,j_swashbuckler,1
+974123,64,4,Big,10,j_brainstorm,87,60 53 76 87 83,60,j_swashbuckler,1,0,60 53 76 87 83,60,j_swashbuckler,1
+974123,73,4,Boss,11,j_brainstorm,87,60 53 76 87 83,60,j_swashbuckler,1,0,60 53 76 87 83,60,j_swashbuckler,1
+974123,82,5,Small,12,j_brainstorm,87,60 53 76 87 83,60,j_swashbuckler,1,0,60 53 76 87 83,60,j_swashbuckler,1
+974123,95,5,Big,13,j_brainstorm,87,60 53 76 87 119,60,j_swashbuckler,1,0,60 53 76 87 119,60,j_swashbuckler,1
+974123,104,5,Boss,14,j_brainstorm,87,60 53 87 119 124,60,j_swashbuckler,1,0,60 53 87 119 124,60,j_swashbuckler,1
+974124,96,5,Big,13,j_brainstorm,117,107 82 113 117 78,107,j_half,1,0,107 82 113 117 78,107,j_half,1
+974124,105,5,Boss,14,j_brainstorm,117,107 82 117 123 78,107,j_half,1,0,107 82 117 123 78,107,j_half,1
+974127,81,5,Small,12,j_brainstorm,123,68 66 79 97 118 123,68,j_green_joker,1,0,68 66 79 97 118 123,68,j_green_joker,1
+974127,87,5,Big,13,j_brainstorm,123,68 66 79 97 118 123,68,j_green_joker,1,0,68 66 79 97 118 123,68,j_green_joker,1
+974127,93,5,Boss,14,j_brainstorm,123,68 66 79 97 118 123,68,j_green_joker,1,0,68 66 79 97 118 123,68,j_green_joker,1
+974127,98,6,Small,15,j_brainstorm,123,68 66 79 97 118 123,68,j_green_joker,1,0,68 66 79 97 118 123,68,j_green_joker,1
+974127,104,6,Big,16,j_brainstorm,123,68 66 79 97 118 123,68,j_green_joker,1,0,68 66 79 97 118 123,68,j_green_joker,1
+974127,111,6,Boss,17,j_brainstorm,123,68 66 79 97 118 123,68,j_green_joker,1,0,68 66 79 97 118 123,68,j_green_joker,1
+974127,119,7,Small,18,j_brainstorm,123,68 66 79 118 123 160,68,j_green_joker,1,0,68 66 79 118 123 160,68,j_green_joker,1
+974127,126,7,Big,19,j_brainstorm,123,68 79 118 123 160 165,68,j_green_joker,1,0,68 79 118 123 160 165,68,j_green_joker,1
+974127,132,7,Boss,20,j_brainstorm,123,68 79 118 123 160 165,68,j_green_joker,1,0,68 79 118 123 160 165,68,j_green_joker,1
+974129,40,2,Big,4,j_brainstorm,74,54 66 75 74,54,j_droll,1,0,54 66 75 74,54,j_droll,1
+974129,47,2,Boss,5,j_brainstorm,74,54 66 75 74,54,j_droll,1,0,54 66 75 74,54,j_droll,1
+974129,60,3,Small,6,j_brainstorm,74,54 75 74 86,54,j_droll,1,0,54 75 74 86,54,j_droll,1
+974129,68,3,Big,7,j_brainstorm,74,54 75 74 86,54,j_droll,1,0,54 75 74 86,54,j_droll,1
+974129,77,3,Boss,8,j_brainstorm,74,54 75 74 86 100,54,j_droll,1,0,54 75 74 86 100,54,j_droll,1
+974129,86,4,Small,9,j_brainstorm,74,75 54 74 86 100,75,j_trousers,1,0,75 54 74 86 100,75,j_trousers,1
+974129,94,4,Big,10,j_brainstorm,74,75 74 86 100 114,75,j_trousers,1,0,75 74 86 100 114,75,j_trousers,1
+974129,101,4,Boss,11,j_brainstorm,74,75 74 86 114 120,75,j_trousers,1,0,75 74 86 114 120,75,j_trousers,1
+974129,106,5,Small,12,j_brainstorm,74,75 74 86 114 120,75,j_trousers,1,0,75 74 86 114 120,75,j_trousers,1
+974129,111,5,Big,13,j_brainstorm,74,75 74 86 114 120,75,j_trousers,1,0,75 74 86 114 120,75,j_trousers,1
+974129,116,5,Boss,14,j_brainstorm,74,75 74 86 114 120,75,j_trousers,1,0,75 74 86 114 120,75,j_trousers,1
+974129,124,6,Small,15,j_brainstorm,74,75 74 86 114 120,75,j_trousers,1,0,75 74 86 114 120,75,j_trousers,1
+974129,138,6,Big,16,j_brainstorm,74,75 74 86 114 120,75,j_trousers,1,0,75 74 86 114 120,75,j_trousers,1
+974129,145,6,Boss,17,j_brainstorm,74,75 74 86 114 120,75,j_trousers,1,0,75 74 86 114 120,75,j_trousers,1
+974129,155,7,Small,18,j_brainstorm,74,75 74 86 114 120,75,j_trousers,1,0,75 74 86 114 120,75,j_trousers,1
+974129,166,7,Big,19,j_brainstorm,74,75 74 114 120 175,75,j_trousers,1,0,75 74 114 120 175,75,j_trousers,1
+974129,174,7,Boss,20,j_brainstorm,74,75 74 114 120 175,75,j_trousers,1,0,75 74 114 120 175,75,j_trousers,1
+974135,11,1,Big,1,j_brainstorm,58,58,-,-,0,0,58,-,-,0
+974135,20,1,Boss,2,j_brainstorm,58,58 60,-,-,0,0,58 60,-,-,0
+974135,29,2,Small,3,j_brainstorm,58,58 60 65,-,-,0,0,58 60 65,-,-,0
+974135,36,2,Big,4,j_brainstorm,58,58 60 65,-,-,0,0,58 60 65,-,-,0
+974135,47,2,Boss,5,j_brainstorm,58,78 58 60 65 77,78,j_swashbuckler,1,0,78 58 60 65 77,78,j_swashbuckler,1
+974135,51,3,Small,6,j_brainstorm,58,78 58 60 65 77,78,j_swashbuckler,1,0,78 58 60 65 77,78,j_swashbuckler,1
+974135,60,3,Big,7,j_brainstorm,58,78 58 60 77 87,78,j_swashbuckler,1,0,78 58 60 77 87,78,j_swashbuckler,1
+974135,71,3,Boss,8,j_brainstorm,58,94 78 58 77 87,94,j_abstract,1,0,94 78 58 77 87,94,j_abstract,1
+974135,75,4,Small,9,j_brainstorm,58,94 78 58 77 87,94,j_abstract,1,0,94 78 58 77 87,94,j_abstract,1
+974137,64,3,Boss,8,j_brainstorm,96,89 53 71 81 96,89,j_misprint,1,0,89 53 71 81 96,89,j_misprint,1
+974137,70,4,Small,9,j_brainstorm,96,89 53 71 81 96,89,j_misprint,1,0,89 53 71 81 96,89,j_misprint,1
+974137,75,4,Big,10,j_brainstorm,96,89 53 71 81 96,89,j_misprint,1,0,89 53 71 81 96,89,j_misprint,1
+974137,81,4,Boss,11,j_brainstorm,96,89 53 71 81 96,89,j_misprint,1,0,89 53 71 81 96,89,j_misprint,1
+974137,89,5,Small,12,j_brainstorm,96,89 53 71 81 96,89,j_misprint,1,0,89 53 71 81 96,89,j_misprint,1
+974137,104,5,Big,13,j_brainstorm,96,133 89 53 81 96,133,j_gros_michel,1,0,133 89 53 81 96,133,j_gros_michel,1
+974137,114,5,Boss,14,j_brainstorm,96,133 89 53 96 136,133,j_gros_michel,1,0,133 89 53 96 136,133,j_gros_michel,1
+974137,122,6,Small,15,j_brainstorm,96,133 89 96 136 144,133,j_gros_michel,1,0,133 89 96 136 144,133,j_gros_michel,1
+974137,129,6,Big,16,j_brainstorm,96,133 89 96 136 144,133,j_gros_michel,1,0,133 89 96 136 144,133,j_gros_michel,1
+974154,78,4,Boss,11,j_brainstorm,119,111 58 62 100 119,111,j_swashbuckler,1,0,111 58 62 100 119,111,j_swashbuckler,1
+974154,83,5,Small,12,j_brainstorm,119,111 58 62 100 119,111,j_swashbuckler,1,0,111 58 62 100 119,111,j_swashbuckler,1
+974154,94,5,Big,13,j_brainstorm,119,134 111 62 100 119,134,j_misprint,1,0,134 111 62 100 119,134,j_misprint,1
+974154,100,5,Boss,14,j_brainstorm,119,134 111 62 100 119,134,j_misprint,1,0,134 111 62 100 119,134,j_misprint,1
+974154,108,6,Small,15,j_brainstorm,119,134 111 62 100 119,134,j_misprint,1,0,134 111 62 100 119,134,j_misprint,1
+974154,114,6,Big,16,j_brainstorm,119,134 111 62 100 119,134,j_misprint,1,0,134 111 62 100 119,134,j_misprint,1
+974154,127,6,Boss,17,j_brainstorm,119,152 134 62 100 119,152,j_popcorn,1,0,152 134 62 100 119,152,j_popcorn,1
+974154,135,7,Small,18,j_brainstorm,119,152 134 62 100 119,152,j_popcorn,1,0,152 134 62 100 119,152,j_popcorn,1
+974154,146,7,Big,19,j_brainstorm,119,152 134 62 100 119,152,j_popcorn,1,0,152 134 62 100 119,152,j_popcorn,1
+974156,25,2,Big,4,j_brainstorm,71,58 60 71,58,j_droll,1,0,58 60 71,58,j_droll,1
+974156,31,2,Boss,5,j_brainstorm,71,58 60 71,58,j_droll,1,0,58 60 71,58,j_droll,1
+974193,35,2,Boss,5,j_brainstorm,79,59 68 73 80 79,59,j_crazy,1,0,59 68 73 80 79,59,j_crazy,1
+974193,42,3,Small,6,j_brainstorm,79,59 68 73 80 79,59,j_crazy,1,0,59 68 73 80 79,59,j_crazy,1
+974193,51,3,Big,7,j_brainstorm,79,73 68 80 79 90,73,j_mad,1,0,73 68 80 79 90,73,j_mad,1
+974193,58,3,Boss,8,j_brainstorm,79,73 80 79 90 94,73,j_mad,1,0,73 80 79 90 94,73,j_mad,1
+974193,63,4,Small,9,j_brainstorm,79,73 80 79 90 94,73,j_mad,1,0,73 80 79 90 94,73,j_mad,1
+974193,69,4,Big,10,j_brainstorm,79,73 80 79 90 94,73,j_mad,1,0,73 80 79 90 94,73,j_mad,1
+974193,74,4,Boss,11,j_brainstorm,79,73 80 79 90 94,73,j_mad,1,0,73 80 79 90 94,73,j_mad,1
+974193,80,5,Small,12,j_brainstorm,79,73 80 79 90 94,73,j_mad,1,0,73 80 79 90 94,73,j_mad,1
+974193,86,5,Big,13,j_brainstorm,79,73 80 79 90 94,73,j_mad,1,0,73 80 79 90 94,73,j_mad,1
+974193,96,5,Boss,14,j_brainstorm,79,73 80 79 90 129,73,j_mad,1,0,73 80 79 90 129,73,j_mad,1
+974197,78,4,Boss,11,j_brainstorm,115,59 100 106 114 113 115,59,j_raised_fist,1,0,59 100 106 114 113 115,59,j_raised_fist,1
+974197,84,5,Small,12,j_brainstorm,115,100 106 114 113 115 121,100,j_loyalty_card,1,0,100 106 114 113 115 121,100,j_loyalty_card,1
+974197,89,5,Big,13,j_brainstorm,115,100 106 114 113 115 121,100,j_loyalty_card,1,0,100 106 114 113 115 121,100,j_loyalty_card,1
+974197,94,5,Boss,14,j_brainstorm,115,100 106 114 113 115 121,100,j_loyalty_card,1,0,100 106 114 113 115 121,100,j_loyalty_card,1
+974197,100,6,Small,15,j_brainstorm,115,100 106 114 113 115 121,100,j_loyalty_card,1,0,100 106 114 113 115 121,100,j_loyalty_card,1
+974197,105,6,Big,16,j_brainstorm,115,100 106 114 113 115 121,100,j_loyalty_card,1,0,100 106 114 113 115 121,100,j_loyalty_card,1
+974197,112,6,Boss,17,j_brainstorm,115,100 106 114 113 115 121,100,j_loyalty_card,1,0,100 106 114 113 115 121,100,j_loyalty_card,1
+974197,120,7,Small,18,j_brainstorm,115,100 106 114 113 115 121,100,j_loyalty_card,1,0,100 106 114 113 115 121,100,j_loyalty_card,1
+974197,127,7,Big,19,j_brainstorm,115,100 106 114 113 115 121,100,j_loyalty_card,1,0,100 106 114 113 115 121,100,j_loyalty_card,1
+974219,13,1,Big,1,j_blueprint,58,58,-,-,0,0,58,-,-,0
+974219,25,1,Boss,2,j_blueprint,58,58 65,65,j_astronomer,0,0,58 65,65,j_astronomer,0
+974219,36,2,Small,3,j_blueprint,58,58 67 65 72,67,j_popcorn,1,0,58 67 65 72,67,j_popcorn,1
+974219,40,2,Big,4,j_blueprint,58,58 67 65 72,67,j_popcorn,1,0,58 67 65 72,67,j_popcorn,1
+974219,49,2,Boss,5,j_blueprint,58,58 72 67 65 80,72,j_mystic_summit,1,0,58 72 67 65 80,72,j_mystic_summit,1
+974219,60,3,Small,6,j_blueprint,58,58 67 65 80 85,67,j_popcorn,1,0,58 67 65 80 85,67,j_popcorn,1
+974219,66,3,Big,7,j_blueprint,58,58 67 80 85 92,67,j_popcorn,1,0,58 67 80 85 92,67,j_popcorn,1
+974219,74,3,Boss,8,j_blueprint,58,58 97 80 85 92,97,j_supernova,1,0,58 97 80 85 92,97,j_supernova,1
+974219,78,4,Small,9,j_blueprint,58,58 97 80 85 92,97,j_supernova,1,0,58 97 80 85 92,97,j_supernova,1
+974219,82,4,Big,10,j_blueprint,58,58 97 80 85 92,97,j_supernova,1,0,58 97 80 85 92,97,j_supernova,1
+974219,86,4,Boss,11,j_blueprint,58,58 97 80 85 92,97,j_supernova,1,0,58 97 80 85 92,97,j_supernova,1
+974219,91,5,Small,12,j_blueprint,58,58 97 80 85 92,97,j_supernova,1,0,58 97 80 85 92,97,j_supernova,1
+974219,95,5,Big,13,j_blueprint,58,58 97 80 85 92,97,j_supernova,1,0,58 97 80 85 92,97,j_supernova,1
+974219,104,5,Boss,14,j_blueprint,58,58 80 85 92 127,80,j_fibonacci,1,0,58 80 85 92 127,80,j_fibonacci,1
+974251,51,3,Big,7,j_brainstorm,84,78 84 64 59 83,78,j_half,1,0,78 84 64 59 83,78,j_half,1
+974251,55,3,Boss,8,j_brainstorm,84,78 84 64 59 83,78,j_half,1,0,78 84 64 59 83,78,j_half,1
+974316,75,5,Small,12,j_brainstorm,115,53 69 82 93 115,53,j_bootstraps,1,0,53 69 82 93 115,53,j_bootstraps,1
+974316,80,5,Big,13,j_brainstorm,115,53 69 82 93 115,53,j_bootstraps,1,0,53 69 82 93 115,53,j_bootstraps,1
+974316,86,5,Boss,14,j_brainstorm,115,53 69 82 93 115,53,j_bootstraps,1,0,53 69 82 93 115,53,j_bootstraps,1
+974335,36,2,Big,4,j_brainstorm,80,81 61 67 69 80,81,j_half,1,0,81 61 67 69 80,81,j_half,1
+974335,40,2,Boss,5,j_brainstorm,80,81 61 67 69 80,81,j_half,1,0,81 61 67 69 80,81,j_half,1
+974335,46,3,Small,6,j_brainstorm,80,81 61 67 69 80,81,j_half,1,0,81 61 67 69 80,81,j_half,1
+974335,52,3,Big,7,j_brainstorm,80,81 61 67 80 92,81,j_half,1,0,81 61 67 80 92,81,j_half,1
+974335,61,3,Boss,8,j_brainstorm,80,81 67 80 92 97,81,j_half,1,0,81 67 80 92 97,81,j_half,1
+974335,65,4,Small,9,j_brainstorm,80,81 67 80 92 97,81,j_half,1,0,81 67 80 92 97,81,j_half,1
+974335,69,4,Big,10,j_brainstorm,80,81 67 80 92 97,81,j_half,1,0,81 67 80 92 97,81,j_half,1
+974335,73,4,Boss,11,j_brainstorm,80,81 67 80 92 97,81,j_half,1,0,81 67 80 92 97,81,j_half,1
+974335,79,5,Small,12,j_brainstorm,80,81 67 80 92 97,81,j_half,1,0,81 67 80 92 97,81,j_half,1
+974335,83,5,Big,13,j_brainstorm,80,81 67 80 92 97,81,j_half,1,0,81 67 80 92 97,81,j_half,1
+974335,89,5,Boss,14,j_brainstorm,80,81 80 92 97 128,81,j_half,1,0,81 80 92 97 128,81,j_half,1
+974335,94,6,Small,15,j_brainstorm,80,81 80 92 97 128,81,j_half,1,0,81 80 92 97 128,81,j_half,1
+974335,99,6,Big,16,j_brainstorm,80,81 80 92 97 128,81,j_half,1,0,81 80 92 97 128,81,j_half,1
+974335,104,6,Boss,17,j_brainstorm,80,81 80 92 97 128,81,j_half,1,0,81 80 92 97 128,81,j_half,1
+974335,109,7,Small,18,j_brainstorm,80,81 80 92 97 128,81,j_half,1,0,81 80 92 97 128,81,j_half,1
+974335,114,7,Big,19,j_brainstorm,80,81 80 92 97 128,81,j_half,1,0,81 80 92 97 128,81,j_half,1
+974335,122,7,Boss,20,j_brainstorm,80,81 80 92 97 128,81,j_half,1,0,81 80 92 97 128,81,j_half,1
+974335,128,8,Small,21,j_brainstorm,80,81 80 92 97 128,81,j_half,1,0,81 80 92 97 128,81,j_half,1
+974335,135,8,Big,22,j_brainstorm,80,81 80 92 97 128,81,j_half,1,0,81 80 92 97 128,81,j_half,1
+974335,141,8,Boss,23,j_brainstorm,80,81 80 92 97 128,81,j_half,1,0,81 80 92 97 128,81,j_half,1
+974344,104,5,Boss,14,j_brainstorm,134,104 75 95 100 134,104,j_abstract,1,0,104 75 95 100 134,104,j_abstract,1
+974344,110,6,Small,15,j_brainstorm,134,104 75 95 100 134,104,j_abstract,1,0,104 75 95 100 134,104,j_abstract,1
+974344,118,6,Big,16,j_brainstorm,134,104 75 95 100 134,104,j_abstract,1,0,104 75 95 100 134,104,j_abstract,1
+974344,125,6,Boss,17,j_brainstorm,134,104 75 95 100 134,104,j_abstract,1,0,104 75 95 100 134,104,j_abstract,1
+974348,39,3,Small,6,j_brainstorm,88,58 66 75 83 88,58,j_walkie_talkie,1,0,58 66 75 83 88,58,j_walkie_talkie,1
+974348,43,3,Big,7,j_brainstorm,88,58 66 75 83 88,58,j_walkie_talkie,1,0,58 66 75 83 88,58,j_walkie_talkie,1
+974348,58,3,Boss,8,j_brainstorm,88,83 100 75 88 94,83,j_wily,1,0,83 100 75 88 94,83,j_wily,1
+974348,63,4,Small,9,j_brainstorm,88,83 100 75 88 94,83,j_wily,1,0,83 100 75 88 94,83,j_wily,1
+974348,68,4,Big,10,j_brainstorm,88,83 100 75 88 94,83,j_wily,1,0,83 100 75 88 94,83,j_wily,1
+974348,85,4,Boss,11,j_brainstorm,88,121 83 88 100 94,121,j_popcorn,1,0,121 83 88 100 94,121,j_popcorn,1
+974348,92,5,Small,12,j_brainstorm,88,121 83 88 100 94,121,j_popcorn,1,0,121 83 88 100 94,121,j_popcorn,1
+974348,103,5,Big,13,j_brainstorm,88,130 121 83 88 100,130,j_gros_michel,1,0,130 121 83 88 100,130,j_gros_michel,1
+974348,111,5,Boss,14,j_brainstorm,88,130 121 83 88 100,130,j_gros_michel,1,0,130 121 83 88 100,130,j_gros_michel,1
+974378,62,4,Boss,11,j_brainstorm,108,58 73 72 97 108,58,j_bootstraps,1,0,58 73 72 97 108,58,j_bootstraps,1
+974378,66,5,Small,12,j_brainstorm,108,58 73 72 97 108,58,j_bootstraps,1,0,58 73 72 97 108,58,j_bootstraps,1
+974378,72,5,Big,13,j_brainstorm,108,58 73 72 108 117,58,j_bootstraps,1,0,58 73 72 108 117,58,j_bootstraps,1
+974378,77,5,Boss,14,j_brainstorm,108,58 73 72 108 117,58,j_bootstraps,1,0,58 73 72 108 117,58,j_bootstraps,1
+974378,86,6,Small,15,j_brainstorm,108,58 73 72 108 117,58,j_bootstraps,1,0,58 73 72 108 117,58,j_bootstraps,1
+974378,91,6,Big,16,j_brainstorm,108,58 73 72 108 117,58,j_bootstraps,1,0,58 73 72 108 117,58,j_bootstraps,1
+974378,98,6,Boss,17,j_brainstorm,108,58 73 72 108 137,58,j_bootstraps,1,0,58 73 72 108 137,58,j_bootstraps,1
+974378,103,7,Small,18,j_brainstorm,108,58 73 72 108 137,58,j_bootstraps,1,0,58 73 72 108 137,58,j_bootstraps,1
+974378,108,7,Big,19,j_brainstorm,108,58 73 72 108 137,58,j_bootstraps,1,0,58 73 72 108 137,58,j_bootstraps,1
+974378,113,7,Boss,20,j_brainstorm,108,58 73 72 108 137,58,j_bootstraps,1,0,58 73 72 108 137,58,j_bootstraps,1
+974378,118,8,Small,21,j_brainstorm,108,58 73 72 108 137,58,j_bootstraps,1,0,58 73 72 108 137,58,j_bootstraps,1
+974378,123,8,Big,22,j_brainstorm,108,58 73 72 108 137,58,j_bootstraps,1,0,58 73 72 108 137,58,j_bootstraps,1
+974378,129,8,Boss,23,j_brainstorm,108,58 73 72 108 137,58,j_bootstraps,1,0,58 73 72 108 137,58,j_bootstraps,1
+974386,27,2,Small,3,j_brainstorm,65,54 58 65,54,j_even_steven,1,0,54 58 65,54,j_even_steven,1
+974386,35,2,Big,4,j_brainstorm,65,70 54 58 65,70,j_duo,1,0,70 54 58 65,70,j_duo,1
+974386,40,2,Boss,5,j_brainstorm,65,70 54 58 65 75,70,j_duo,1,0,70 54 58 65 75,70,j_duo,1
+974386,44,3,Small,6,j_brainstorm,65,70 54 58 65 75,70,j_duo,1,0,70 54 58 65 75,70,j_duo,1
+974386,51,3,Big,7,j_brainstorm,65,70 54 58 65 86,70,j_duo,1,0,70 54 58 65 86,70,j_duo,1
+974386,55,3,Boss,8,j_brainstorm,65,70 54 58 65 86,70,j_duo,1,0,70 54 58 65 86,70,j_duo,1
+974386,62,4,Small,9,j_brainstorm,65,70 54 58 65 86,70,j_duo,1,0,70 54 58 65 86,70,j_duo,1
+974386,70,4,Big,10,j_brainstorm,65,70 54 58 65 86,70,j_duo,1,0,70 54 58 65 86,70,j_duo,1
+974386,85,4,Boss,11,j_brainstorm,65,115 58 65 70 86,115,j_abstract,1,0,115 58 65 70 86,115,j_abstract,1
+974386,93,5,Small,12,j_brainstorm,65,115 65 70 86 121,115,j_abstract,1,0,115 65 70 86 121,115,j_abstract,1
+974386,99,5,Big,13,j_brainstorm,65,115 65 70 86 121,115,j_abstract,1,0,115 65 70 86 121,115,j_abstract,1
+974386,113,5,Boss,14,j_brainstorm,65,130 115 65 70 131,130,j_popcorn,1,0,130 115 65 70 131,130,j_popcorn,1
+974386,117,6,Small,15,j_brainstorm,65,130 115 65 70 131,130,j_popcorn,1,0,130 115 65 70 131,130,j_popcorn,1
+974386,125,6,Big,16,j_brainstorm,65,115 130 65 131 140,115,j_abstract,1,0,115 130 65 131 140,115,j_abstract,1
+974386,131,6,Boss,17,j_brainstorm,65,115 130 65 131 140,115,j_abstract,1,0,115 130 65 131 140,115,j_abstract,1
+974386,138,7,Small,18,j_brainstorm,65,115 130 65 131 140,115,j_abstract,1,0,115 130 65 131 140,115,j_abstract,1
+974386,145,7,Big,19,j_brainstorm,65,115 65 131 140,115,j_abstract,1,0,115 65 131 140,115,j_abstract,1
+974419,56,3,Big,7,j_brainstorm,88,66 65 83 88,66,j_mad,1,0,66 65 83 88,66,j_mad,1
+974419,67,3,Boss,8,j_brainstorm,88,92 66 65 83 88,92,j_popcorn,1,0,92 66 65 83 88,92,j_popcorn,1
+974419,74,4,Small,9,j_brainstorm,88,92 66 65 83 88,92,j_popcorn,1,0,92 66 65 83 88,92,j_popcorn,1
+974419,84,4,Big,10,j_brainstorm,88,103 92 66 65 88,103,j_abstract,1,0,103 92 66 65 88,103,j_abstract,1
+974419,91,4,Boss,11,j_brainstorm,88,103 92 66 88 108,103,j_abstract,1,0,103 92 66 88 108,103,j_abstract,1
+974419,96,5,Small,12,j_brainstorm,88,103 92 66 88 108,103,j_abstract,1,0,103 92 66 88 108,103,j_abstract,1
+974419,102,5,Big,13,j_brainstorm,88,103 66 88 108 118,103,j_abstract,1,0,103 66 88 108 118,103,j_abstract,1
+974419,109,5,Boss,14,j_brainstorm,88,103 88 108 118 123,103,j_abstract,1,0,103 88 108 118 123,103,j_abstract,1
+974419,117,6,Small,15,j_brainstorm,88,103 88 108 118 128,103,j_abstract,1,0,103 88 108 118 128,103,j_abstract,1
+974419,122,6,Big,16,j_brainstorm,88,103 88 108 118 128,103,j_abstract,1,0,103 88 108 118 128,103,j_abstract,1
+974419,129,6,Boss,17,j_brainstorm,88,103 88 108 118 128,103,j_abstract,1,0,103 88 108 118 128,103,j_abstract,1
+974419,134,7,Small,18,j_brainstorm,88,103 88 108 118 128,103,j_abstract,1,0,103 88 108 118 128,103,j_abstract,1
+974429,59,3,Boss,8,j_brainstorm,97,60 77 78 86 97,60,j_misprint,1,0,60 77 78 86 97,60,j_misprint,1
+974429,63,4,Small,9,j_brainstorm,97,60 77 78 86 97,60,j_misprint,1,0,60 77 78 86 97,60,j_misprint,1
+974429,68,4,Big,10,j_brainstorm,97,60 77 78 86 97,60,j_misprint,1,0,60 77 78 86 97,60,j_misprint,1
+974429,81,4,Boss,11,j_brainstorm,97,111 60 86 97 112,111,j_popcorn,1,0,111 60 86 97 112,111,j_popcorn,1
+974429,85,5,Small,12,j_brainstorm,97,111 60 86 97 112,111,j_popcorn,1,0,111 60 86 97 112,111,j_popcorn,1
+974429,89,5,Big,13,j_brainstorm,97,111 60 86 97 112,111,j_popcorn,1,0,111 60 86 97 112,111,j_popcorn,1
+974429,97,5,Boss,14,j_brainstorm,97,86 111 97 112 127,86,j_swashbuckler,1,0,86 111 97 112 127,86,j_swashbuckler,1
+974457,25,2,Small,3,j_brainstorm,68,58 53 60 66 68,58,j_lusty_joker,1,0,58 53 60 66 68,58,j_lusty_joker,1
+974457,30,2,Big,4,j_brainstorm,68,58 53 60 66 68,58,j_lusty_joker,1,0,58 53 60 66 68,58,j_lusty_joker,1
+974457,45,2,Boss,5,j_brainstorm,68,77 58 53 60 68,77,j_half,1,0,77 58 53 60 68,77,j_half,1
+974457,50,3,Small,6,j_brainstorm,68,77 58 53 60 68,77,j_half,1,0,77 58 53 60 68,77,j_half,1
+974457,61,3,Big,7,j_brainstorm,68,77 68 88 58 53,77,j_half,1,0,77 68 88 58 53,77,j_half,1
+974457,68,3,Boss,8,j_brainstorm,68,77 68 88 53 92,77,j_half,1,0,77 68 88 53 92,77,j_half,1
+974457,75,4,Small,9,j_brainstorm,68,77 68 88 92 97,77,j_half,1,0,77 68 88 92 97,77,j_half,1
+974457,79,4,Big,10,j_brainstorm,68,77 68 88 92 97,77,j_half,1,0,77 68 88 92 97,77,j_half,1
+974457,84,4,Boss,11,j_brainstorm,68,77 68 88 92 97,77,j_half,1,0,77 68 88 92 97,77,j_half,1
+974457,89,5,Small,12,j_brainstorm,68,77 68 88 92 97,77,j_half,1,0,77 68 88 92 97,77,j_half,1
+974457,96,5,Big,13,j_brainstorm,68,77 68 88 92 97,77,j_half,1,0,77 68 88 92 97,77,j_half,1
+974457,102,5,Boss,14,j_brainstorm,68,77 68 88 92 97,77,j_half,1,0,77 68 88 92 97,77,j_half,1
+974457,109,6,Small,15,j_brainstorm,68,77 68 88 92 97,77,j_half,1,0,77 68 88 92 97,77,j_half,1
+974457,120,6,Big,16,j_brainstorm,68,77 68 135 88 97,77,j_half,1,0,77 68 135 88 97,77,j_half,1
+974486,102,5,Small,12,j_brainstorm,116,112 78 79 84 90 116,112,j_popcorn,1,0,112 78 79 84 90 116,112,j_popcorn,1
+974486,107,5,Big,13,j_brainstorm,116,112 78 79 84 90 116,112,j_popcorn,1,0,112 78 79 84 90 116,112,j_popcorn,1
+974486,116,5,Boss,14,j_brainstorm,116,78 112 79 84 90 116,78,j_green_joker,1,0,78 112 79 84 90 116,78,j_green_joker,1
+974486,124,6,Small,15,j_brainstorm,116,78 112 79 84 90 116,78,j_green_joker,1,0,78 112 79 84 90 116,78,j_green_joker,1
+974486,131,6,Big,16,j_brainstorm,116,78 79 84 90 116 137,78,j_green_joker,1,0,78 79 84 90 116 137,78,j_green_joker,1
+974486,140,6,Boss,17,j_brainstorm,116,78 79 84 90 116 142,78,j_green_joker,1,0,78 79 84 90 116 142,78,j_green_joker,1
+974486,146,7,Small,18,j_brainstorm,116,78 79 84 90 116 142,78,j_green_joker,1,0,78 79 84 90 116 142,78,j_green_joker,1
+974486,152,7,Big,19,j_brainstorm,116,78 79 84 90 116 142,78,j_green_joker,1,0,78 79 84 90 116 142,78,j_green_joker,1
+974486,169,7,Boss,20,j_brainstorm,116,157 78 84 90 116 142,157,j_bootstraps,1,0,157 78 84 90 116 142,157,j_bootstraps,1
+974486,177,8,Small,21,j_brainstorm,116,157 78 84 90 116 142,157,j_bootstraps,1,0,157 78 84 90 116 142,157,j_bootstraps,1
+974486,182,8,Big,22,j_brainstorm,116,157 78 84 90 116 142,157,j_bootstraps,1,0,157 78 84 90 116 142,157,j_bootstraps,1
+974486,187,8,Boss,23,j_brainstorm,116,157 78 84 90 116 142,157,j_bootstraps,1,0,157 78 84 90 116 142,157,j_bootstraps,1
+974510,42,3,Small,6,j_brainstorm,84,53 58 73 85 84,53,j_supernova,1,0,53 58 73 85 84,53,j_supernova,1
+974510,47,3,Big,7,j_brainstorm,84,53 58 73 85 84,53,j_supernova,1,0,53 58 73 85 84,53,j_supernova,1
+974510,52,3,Boss,8,j_brainstorm,84,53 58 73 85 84,53,j_supernova,1,0,53 58 73 85 84,53,j_supernova,1
+974510,58,4,Small,9,j_brainstorm,84,53 58 73 85 84,53,j_supernova,1,0,53 58 73 85 84,53,j_supernova,1
+974510,62,4,Big,10,j_brainstorm,84,53 58 73 85 84,53,j_supernova,1,0,53 58 73 85 84,53,j_supernova,1
+974510,72,4,Boss,11,j_brainstorm,84,58 73 85 84 115,58,j_hanging_chad,1,0,58 73 85 84 115,58,j_hanging_chad,1
+974529,8,1,Big,1,j_brainstorm,58,54 58,54,j_banner,1,0,54 58,54,j_banner,1
+974529,16,1,Boss,2,j_brainstorm,58,66 54 58,66,j_card_sharp,1,0,66 54 58,66,j_card_sharp,1
+974567,71,4,Big,10,j_brainstorm,110,65 70 76 91 110,65,j_scary_face,1,0,65 70 76 91 110,65,j_scary_face,1
+974567,79,4,Boss,11,j_brainstorm,110,70 76 91 110 112,70,j_fibonacci,1,0,70 76 91 110 112,70,j_fibonacci,1
+974567,84,5,Small,12,j_brainstorm,110,70 76 91 110 112,70,j_fibonacci,1,0,70 76 91 110 112,70,j_fibonacci,1
+974567,94,5,Big,13,j_brainstorm,110,70 76 91 110 112,70,j_fibonacci,1,0,70 76 91 110 112,70,j_fibonacci,1
+974567,108,5,Boss,14,j_brainstorm,110,127 70 76 110 112,127,j_popcorn,1,0,127 70 76 110 112,127,j_popcorn,1
+974567,118,6,Small,15,j_brainstorm,110,127 70 76 110 112,127,j_popcorn,1,0,127 70 76 110 112,127,j_popcorn,1
+974567,124,6,Big,16,j_brainstorm,110,127 70 76 110 112,127,j_popcorn,1,0,127 70 76 110 112,127,j_popcorn,1
+974567,131,6,Boss,17,j_brainstorm,110,127 70 76 110 112,127,j_popcorn,1,0,127 70 76 110 112,127,j_popcorn,1
+974623,66,4,Small,9,j_brainstorm,93,68 58 88 93 53,68,j_abstract,1,0,68 58 88 93 53,68,j_abstract,1
+974623,70,4,Big,10,j_brainstorm,93,68 58 88 93 53,68,j_abstract,1,0,68 58 88 93 53,68,j_abstract,1
+974623,75,4,Boss,11,j_brainstorm,93,68 58 88 93 53,68,j_abstract,1,0,68 58 88 93 53,68,j_abstract,1
+974623,81,5,Small,12,j_brainstorm,93,68 58 88 93 53,68,j_abstract,1,0,68 58 88 93 53,68,j_abstract,1
+974623,86,5,Big,13,j_brainstorm,93,68 58 88 93 53,68,j_abstract,1,0,68 58 88 93 53,68,j_abstract,1
+974623,92,5,Boss,14,j_brainstorm,93,68 58 88 93 53,68,j_abstract,1,0,68 58 88 93 53,68,j_abstract,1
+974623,108,6,Small,15,j_brainstorm,93,124 68 88 93 53,124,j_popcorn,1,0,124 68 88 93 53,124,j_popcorn,1
+974623,114,6,Big,16,j_brainstorm,93,124 68 88 93 53,124,j_popcorn,1,0,124 68 88 93 53,124,j_popcorn,1
+974623,123,6,Boss,17,j_brainstorm,93,68 124 88 93 53,68,j_abstract,1,0,68 124 88 93 53,68,j_abstract,1
+974651,119,5,Small,12,j_brainstorm,133,79 58 133 54 70 105,79,j_bootstraps,1,0,79 58 133 54 70 105,79,j_bootstraps,1
+974727,83,4,Small,9,j_brainstorm,115,109 62 88 107 115,109,j_popcorn,1,0,109 62 88 107 115,109,j_popcorn,1
+974727,88,4,Big,10,j_brainstorm,115,109 62 88 107 115,109,j_popcorn,1,0,109 62 88 107 115,109,j_popcorn,1
+974727,102,4,Boss,11,j_brainstorm,115,107 109 62 88 115,107,j_misprint,1,0,107 109 62 88 115,107,j_misprint,1
+974744,73,4,Big,10,j_brainstorm,104,103 58 66 81 94 104,103,j_half,1,0,103 58 66 81 94 104,103,j_half,1
+974744,77,4,Boss,11,j_brainstorm,104,103 58 66 81 94 104,103,j_half,1,0,103 58 66 81 94 104,103,j_half,1
+974744,81,5,Small,12,j_brainstorm,104,103 58 66 81 94 104,103,j_half,1,0,103 58 66 81 94 104,103,j_half,1
+974744,87,5,Big,13,j_brainstorm,104,103 58 81 94 104 119,103,j_half,1,0,103 58 81 94 104 119,103,j_half,1
+974744,93,5,Boss,14,j_brainstorm,104,103 58 81 94 104 119,103,j_half,1,0,103 58 81 94 104 119,103,j_half,1
+974746,58,3,Boss,8,j_brainstorm,98,85 53 59 72 98,85,j_misprint,1,0,85 53 59 72 98,85,j_misprint,1
+974746,65,4,Small,9,j_brainstorm,98,85 53 72 98 103,85,j_misprint,1,0,85 53 72 98 103,85,j_misprint,1
+974746,69,4,Big,10,j_brainstorm,98,85 53 72 98 103,85,j_misprint,1,0,85 53 72 98 103,85,j_misprint,1
+974746,79,4,Boss,11,j_brainstorm,98,85 72 98 103 113,85,j_misprint,1,0,85 72 98 103 113,85,j_misprint,1
+974746,85,5,Small,12,j_brainstorm,98,85 72 98 103 113,85,j_misprint,1,0,85 72 98 103 113,85,j_misprint,1
+974746,93,5,Big,13,j_brainstorm,98,85 72 98 103 113,85,j_misprint,1,0,85 72 98 103 113,85,j_misprint,1
+974746,100,5,Boss,14,j_brainstorm,98,85 72 98 103 113,85,j_misprint,1,0,85 72 98 103 113,85,j_misprint,1
+974746,105,6,Small,15,j_brainstorm,98,85 72 98 103 113,85,j_misprint,1,0,85 72 98 103 113,85,j_misprint,1
+974746,112,6,Big,16,j_brainstorm,98,85 72 98 103 113,85,j_misprint,1,0,85 72 98 103 113,85,j_misprint,1
+974746,121,6,Boss,17,j_brainstorm,98,85 98 103 113 154,85,j_misprint,1,0,85 98 103 113 154,85,j_misprint,1
+974746,127,7,Small,18,j_brainstorm,98,85 98 103 113 154,85,j_misprint,1,0,85 98 103 113 154,85,j_misprint,1
+974769,8,1,Big,1,j_brainstorm,59,59 53,-,-,0,0,59 53,-,-,0
+974769,15,1,Boss,2,j_brainstorm,59,59 53 61,-,-,0,0,59 53 61,-,-,0
+974769,22,2,Small,3,j_brainstorm,59,59 53 61,-,-,0,0,59 53 61,-,-,0
+974769,35,2,Big,4,j_brainstorm,59,76 59 53 61,76,j_stencil,1,0,76 59 53 61,76,j_stencil,1
+974769,41,2,Boss,5,j_brainstorm,59,76 59 53 61,76,j_stencil,1,0,76 59 53 61,76,j_stencil,1
+974769,49,3,Small,6,j_brainstorm,59,76 59 53 61,76,j_stencil,1,0,76 59 53 61,76,j_stencil,1
+974769,65,3,Big,7,j_brainstorm,59,99 59 102 103,99,j_popcorn,1,0,99 59 102 103,99,j_popcorn,1
+974769,70,3,Boss,8,j_brainstorm,59,99 59 102 103 105,99,j_popcorn,1,0,99 59 102 103 105,99,j_popcorn,1
+974769,74,4,Small,9,j_brainstorm,59,99 59 102 103 105,99,j_popcorn,1,0,99 59 102 103 105,99,j_popcorn,1
+974769,79,4,Big,10,j_brainstorm,59,99 59 102 103 105,99,j_popcorn,1,0,99 59 102 103 105,99,j_popcorn,1
+974769,86,4,Boss,11,j_brainstorm,59,99 59 102 103 105,99,j_popcorn,1,0,99 59 102 103 105,99,j_popcorn,1
+974769,95,5,Small,12,j_brainstorm,59,124 59 102 103 105,124,j_supernova,1,0,124 59 102 103 105,124,j_supernova,1
+974769,104,5,Big,13,j_brainstorm,59,124 59 102 103 105,124,j_supernova,1,0,124 59 102 103 105,124,j_supernova,1
+974783,91,5,Big,13,j_brainstorm,120,53 75 78 92 120,53,j_swashbuckler,1,0,53 75 78 92 120,53,j_swashbuckler,1
+974793,54,3,Big,7,j_brainstorm,94,88 61 62 94 86,88,j_popcorn,1,0,88 61 62 94 86,88,j_popcorn,1
+974793,59,3,Boss,8,j_brainstorm,94,61 88 62 94 86,61,j_abstract,1,0,61 88 62 94 86,61,j_abstract,1
+974793,67,4,Small,9,j_brainstorm,94,61 88 62 94 86,61,j_abstract,1,0,61 88 62 94 86,61,j_abstract,1
+974793,76,4,Big,10,j_brainstorm,94,61 88 62 94 86,61,j_abstract,1,0,61 88 62 94 86,61,j_abstract,1
+974793,82,4,Boss,11,j_brainstorm,94,61 62 94 86 114,61,j_abstract,1,0,61 62 94 86 114,61,j_abstract,1
+974793,89,5,Small,12,j_brainstorm,94,61 62 94 86 114,61,j_abstract,1,0,61 62 94 86 114,61,j_abstract,1
+974793,97,5,Big,13,j_brainstorm,94,61 62 94 86 124,61,j_abstract,1,0,61 62 94 86 124,61,j_abstract,1
+974793,110,5,Boss,14,j_brainstorm,94,128 61 94 86 124,128,j_popcorn,1,0,128 61 94 86 124,128,j_popcorn,1
+974793,115,6,Small,15,j_brainstorm,94,128 61 94 86 124,128,j_popcorn,1,0,128 61 94 86 124,128,j_popcorn,1
+974793,122,6,Big,16,j_brainstorm,94,61 128 94 86 124,61,j_abstract,1,0,61 128 94 86 124,61,j_abstract,1
+974793,131,6,Boss,17,j_brainstorm,94,61 128 94 86 124,61,j_abstract,1,0,61 128 94 86 124,61,j_abstract,1
+974808,74,4,Boss,11,j_brainstorm,113,84 54 61 100 113,84,j_swashbuckler,1,0,84 54 61 100 113,84,j_swashbuckler,1
+974813,33,2,Boss,5,j_brainstorm,84,59 84 61 66 75,59,j_gros_michel,1,0,59 84 61 66 75,59,j_gros_michel,1
+974813,38,3,Small,6,j_brainstorm,84,59 84 61 66 75,59,j_gros_michel,1,0,59 84 61 66 75,59,j_gros_michel,1
+974813,42,3,Big,7,j_brainstorm,84,59 84 61 66 75,59,j_gros_michel,1,0,59 84 61 66 75,59,j_gros_michel,1
+974813,49,3,Boss,8,j_brainstorm,84,61 84 66 75,61,j_abstract,1,0,61 84 66 75,61,j_abstract,1
+974813,60,4,Small,9,j_brainstorm,84,61 84 66 75 109,61,j_abstract,1,0,61 84 66 75 109,61,j_abstract,1
+974813,73,4,Big,10,j_brainstorm,84,110 84 61 75 111,110,j_swashbuckler,1,0,110 84 61 75 111,110,j_swashbuckler,1
+974813,81,4,Boss,11,j_brainstorm,84,110 84 61 115 111,110,j_swashbuckler,1,0,110 84 61 115 111,110,j_swashbuckler,1
+974813,91,5,Small,12,j_brainstorm,84,110 84 61 115 120,110,j_swashbuckler,1,0,110 84 61 115 120,110,j_swashbuckler,1
+974813,99,5,Big,13,j_brainstorm,84,110 84 61 115 126,110,j_swashbuckler,1,0,110 84 61 115 126,110,j_swashbuckler,1
+974813,103,5,Boss,14,j_brainstorm,84,110 84 61 115 126,110,j_swashbuckler,1,0,110 84 61 115 126,110,j_swashbuckler,1
+974813,109,6,Small,15,j_brainstorm,84,110 84 61 115 126,110,j_swashbuckler,1,0,110 84 61 115 126,110,j_swashbuckler,1
+974813,113,6,Big,16,j_brainstorm,84,110 84 61 115 126,110,j_swashbuckler,1,0,110 84 61 115 126,110,j_swashbuckler,1
+974813,117,6,Boss,17,j_brainstorm,84,110 84 61 115 126,110,j_swashbuckler,1,0,110 84 61 115 126,110,j_swashbuckler,1
+974813,122,7,Small,18,j_brainstorm,84,110 84 61 115 126,110,j_swashbuckler,1,0,110 84 61 115 126,110,j_swashbuckler,1
+974813,127,7,Big,19,j_brainstorm,84,110 84 61 115 126,110,j_swashbuckler,1,0,110 84 61 115 126,110,j_swashbuckler,1
+974813,132,7,Boss,20,j_brainstorm,84,110 84 61 115 126,110,j_swashbuckler,1,0,110 84 61 115 126,110,j_swashbuckler,1
+974813,144,8,Small,21,j_brainstorm,84,166 84 61 115 126,166,j_half,1,0,166 84 61 115 126,166,j_half,1
+974813,149,8,Big,22,j_brainstorm,84,166 84 61 115 126,166,j_half,1,0,166 84 61 115 126,166,j_half,1
+974813,156,8,Boss,23,j_brainstorm,84,166 84 61 115 126 176,166,j_half,1,0,166 84 61 115 126 176,166,j_half,1
+974836,57,3,Boss,8,j_blueprint,97,66 78 85 97 59,59,j_abstract,1,0,66 78 85 97 59,59,j_abstract,1
+974836,61,4,Small,9,j_blueprint,97,66 78 85 97 59,59,j_abstract,1,0,66 78 85 97 59,59,j_abstract,1
+974836,65,4,Big,10,j_blueprint,97,66 78 85 97 59,59,j_abstract,1,0,66 78 85 97 59,59,j_abstract,1
+974836,70,4,Boss,11,j_blueprint,97,66 78 85 97 59,59,j_abstract,1,0,66 78 85 97 59,59,j_abstract,1
+974836,75,5,Small,12,j_blueprint,97,66 78 85 97 59,59,j_abstract,1,0,66 78 85 97 59,59,j_abstract,1
+974836,79,5,Big,13,j_blueprint,97,66 78 85 97 59,59,j_abstract,1,0,66 78 85 97 59,59,j_abstract,1
+974836,85,5,Boss,14,j_blueprint,97,66 78 85 97 59,59,j_abstract,1,0,66 78 85 97 59,59,j_abstract,1
+974836,91,6,Small,15,j_blueprint,97,66 78 85 97 59,59,j_abstract,1,0,66 78 85 97 59,59,j_abstract,1
+974836,97,6,Big,16,j_blueprint,97,66 78 85 97 59,59,j_abstract,1,0,66 78 85 97 59,59,j_abstract,1
+974883,22,2,Small,3,j_brainstorm,74,53 58 65 74 73,53,j_gros_michel,1,0,53 58 65 74 73,53,j_gros_michel,1
+974883,26,2,Big,4,j_brainstorm,74,53 58 65 74 73,53,j_gros_michel,1,0,53 58 65 74 73,53,j_gros_michel,1
+974883,31,2,Boss,5,j_brainstorm,74,58 65 74 73 81,58,j_faceless,1,0,58 65 74 73 81,58,j_faceless,1
+974883,37,3,Small,6,j_brainstorm,74,65 74 73 81 86,65,j_mime,1,0,65 74 73 81 86,65,j_mime,1
+974883,41,3,Big,7,j_brainstorm,74,65 74 73 81 86,65,j_mime,1,0,65 74 73 81 86,65,j_mime,1
+974883,45,3,Boss,8,j_brainstorm,74,65 74 73 81 86,65,j_mime,1,0,65 74 73 81 86,65,j_mime,1
+974883,51,4,Small,9,j_brainstorm,74,74 73 81 86 102,-,-,0,0,74 73 81 86 102,-,-,0
+974883,55,4,Big,10,j_brainstorm,74,74 73 81 86 102,-,-,0,0,74 73 81 86 102,-,-,0
+974883,59,4,Boss,11,j_brainstorm,74,74 73 81 86 102,-,-,0,0,74 73 81 86 102,-,-,0
+974883,63,5,Small,12,j_brainstorm,74,74 73 81 86 102,-,-,0,0,74 73 81 86 102,-,-,0
+974883,70,5,Big,13,j_brainstorm,74,74 73 81 86 102,-,-,0,0,74 73 81 86 102,-,-,0
+974883,80,5,Boss,14,j_brainstorm,74,74 73 81 86 102,-,-,0,0,74 73 81 86 102,-,-,0
+974883,88,6,Small,15,j_brainstorm,74,74 73 81 86 102,-,-,0,0,74 73 81 86 102,-,-,0
+974883,93,6,Big,16,j_brainstorm,74,74 73 81 86 102,-,-,0,0,74 73 81 86 102,-,-,0
+974946,22,2,Small,3,j_brainstorm,65,58 60 61 65,58,j_greedy_joker,1,0,58 60 61 65,58,j_greedy_joker,1
+974946,27,2,Big,4,j_brainstorm,65,58 60 61 65,58,j_greedy_joker,1,0,58 60 61 65,58,j_greedy_joker,1
+974946,37,2,Boss,5,j_brainstorm,65,75 58 60 61 65,75,j_joker,1,0,75 58 60 61 65,75,j_joker,1
+974946,48,3,Small,6,j_brainstorm,65,82 75 58 60 65,82,j_misprint,1,0,82 75 58 60 65,82,j_misprint,1
+974946,53,3,Big,7,j_brainstorm,65,82 75 58 60 65,82,j_misprint,1,0,82 75 58 60 65,82,j_misprint,1
+974946,64,3,Boss,8,j_brainstorm,65,82 75 60 65 97,82,j_misprint,1,0,82 75 60 65 97,82,j_misprint,1
+974946,78,4,Small,9,j_brainstorm,65,100 82 75 65 97,100,j_popcorn,1,0,100 82 75 65 97,100,j_popcorn,1
+974946,83,4,Big,10,j_brainstorm,65,100 82 75 65 97,100,j_popcorn,1,0,100 82 75 65 97,100,j_popcorn,1
+974946,93,4,Boss,11,j_brainstorm,65,97 100 82 75 65,97,j_bootstraps,1,0,97 100 82 75 65,97,j_bootstraps,1
+974946,100,5,Small,12,j_brainstorm,65,97 100 82 75 65,97,j_bootstraps,1,0,97 100 82 75 65,97,j_bootstraps,1
+974946,106,5,Big,13,j_brainstorm,65,97 100 82 75 65,97,j_bootstraps,1,0,97 100 82 75 65,97,j_bootstraps,1
+974946,117,5,Boss,14,j_brainstorm,65,97 82 75 65,97,j_bootstraps,1,0,97 82 75 65,97,j_bootstraps,1
+974950,29,2,Small,3,j_brainstorm,71,58 67 62 70 71,58,j_credit_card,0,0,58 67 62 70 71,58,j_credit_card,0
+974950,34,2,Big,4,j_brainstorm,71,58 67 62 70 71,58,j_credit_card,0,0,58 67 62 70 71,58,j_credit_card,0
+974950,41,2,Boss,5,j_brainstorm,71,58 67 62 70 71 82,58,j_credit_card,0,0,58 67 62 70 71 82,58,j_credit_card,0
+974950,51,3,Small,6,j_brainstorm,71,58 67 70 71 82 86,58,j_credit_card,0,0,58 67 70 71 82 86,58,j_credit_card,0
+974950,61,3,Big,7,j_brainstorm,71,58 67 70 71 82 86,58,j_credit_card,0,0,58 67 70 71 82 86,58,j_credit_card,0
+974964,7,1,Big,1,j_brainstorm,58,58,-,-,0,0,58,-,-,0
+974964,15,1,Boss,2,j_brainstorm,58,58 60,-,-,0,0,58 60,-,-,0
+974964,23,2,Small,3,j_brainstorm,58,58 60 65,-,-,0,0,58 60 65,-,-,0
+974964,34,2,Big,4,j_brainstorm,58,58 60 65 70,-,-,0,0,58 60 65 70,-,-,0
+974964,39,2,Boss,5,j_brainstorm,58,58 60 65 70 77,-,-,0,0,58 60 65 70 77,-,-,0
+974964,46,3,Small,6,j_brainstorm,58,58 60 65 70 77,-,-,0,0,58 60 65 70 77,-,-,0
+974964,51,3,Big,7,j_brainstorm,58,58 60 65 70 77,-,-,0,0,58 60 65 70 77,-,-,0
+974964,57,3,Boss,8,j_brainstorm,58,58 60 65 70 77,-,-,0,0,58 60 65 70 77,-,-,0
+974964,69,4,Small,9,j_brainstorm,58,58 60 65 70 77,-,-,0,0,58 60 65 70 77,-,-,0
+974964,82,4,Big,10,j_brainstorm,58,104 58 60 70 77,104,j_popcorn,1,0,104 58 60 70 77,104,j_popcorn,1
+974964,87,4,Boss,11,j_brainstorm,58,104 58 60 70 77,104,j_popcorn,1,0,104 58 60 70 77,104,j_popcorn,1
+974964,92,5,Small,12,j_brainstorm,58,104 58 60 70 77,104,j_popcorn,1,0,104 58 60 70 77,104,j_popcorn,1
+974964,97,5,Big,13,j_brainstorm,58,104 58 60 70 77,104,j_popcorn,1,0,104 58 60 70 77,104,j_popcorn,1

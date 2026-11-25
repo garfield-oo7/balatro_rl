@@ -150,7 +150,21 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         "KkAO2": dict(scripted=False, money=False, ao2=True, s26=True, k="Kk", kfam="AO2"),
         "KfAO2": dict(scripted=False, money=False, ao2=True, s26=True, k="Kf", kfam="AO2"),
         "KkAO": dict(scripted=False, money=False, ao=True, s26=True, k="Kk", kfam="AO"),
-        "KfAO": dict(scripted=False, money=False, ao=True, s26=True, k="Kf", kfam="AO")}
+        "KfAO": dict(scripted=False, money=False, ao=True, s26=True, k="Kf", kfam="AO"),
+        # shop26 Stage C (shop26/stageC_prereg.md sections 2, 5 and 6; shop26_stage_c): AO1 = AO VERSION 1 at shop exits
+        # of Antes 1-8 (`ao_antes`; every other `ao` arm keeps Antes 3-8). AO1C = the evaluation arm of P, O and OT (the
+        # network plays the hands, no LH, no RR) with the Blueprint recorder; AO1SC = the AO1 parent scan (Stage B's
+        # shadow recorder, K ranked in AO1 order, never stepped). Flag `s26c` (never `s26`: no Stage B fence applies)
+        "AO1C": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1, s26c="rec"),
+        "AO1SC": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1, s26c="scan")}
+
+# shop26 Stage C: the arms the Stage C route plays (rust_shop_panel.py --stage-c-manifest); no other route plays them
+SHOP26C_ARMS = ("AO1C", "AO1SC")
+
+
+def stage_c_arm(arm: str) -> bool:
+    """shop26 Stage C: an arm with the `s26c` flag (plays only on the Stage C route)."""
+    return bool(ARMS[arm].get("s26c"))
 
 
 def rr_arm(arm: str) -> bool:
@@ -1206,6 +1220,7 @@ class ShopController:
         self.af = ARMS[arm].get("af", False)
         self.af_tracker = fbr.Tracker()                # shop06: AF counters per game (reset by start)
         self.ao = ARMS[arm].get("ao", False)
+        self.ao_antes = tuple(ARMS[arm].get("ao_antes", jor.ANTES))   # shop26 Stage C: AO1's scope (absent: 3-8)
         self.ao_tracker = jor.Tracker()                # shop07: AO counters and firings per game (reset by start)
         self.aov = ARMS[arm].get("aov", False)          # shop19 AOV (absent: the old path)
         self.aov_tracker = vr.Tracker()                # shop19: AOV redemptions and voucher offers per game
@@ -1254,6 +1269,12 @@ class ShopController:
         self.k, self.kfam = ARMS[arm].get("k", ""), ARMS[arm].get("kfam", "")
         self.g26 = s26.Game26(arm=arm)                 # shop26: recorder rows, AO2 log, snapshots, labels per game
         self.k_tracker = kr.Tracker(self.k, self.kfam)  # shop26: K's once-per-game state and the Kk mask
+        self.s26c = ARMS[arm].get("s26c", "")           # shop26 Stage C: "rec" (AO1C) or "scan" (AO1SC)
+        self.c26, self.k_ao1 = None, {}                 # Stage C: the Blueprint recorder; the scan's K-in-AO1 log
+        if self.s26c:                                    # (shop26_stage_c imported for Stage C arms only)
+            import shop26_stage_c as sc
+            self.c26 = sc.GameC() if self.s26c == "rec" else None
+            self.k_ao1 = {k: "" for k in sc.K_AO1_FIELDS}
         self.rule_visits = sr.VisitCounter()           # shop05: k (AM) or r (AR) per shop visit
         self.last_bound = False
         self.rule_counts: dict[str, int] = {}
@@ -1988,6 +2009,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             if phase == "shop":
                 assert rw.swaps.visit == len(ctrl.visits), f"shop08: visit counters disagree (seed {seed}, step {steps})"
         mask = env.action_masks()
+        if ctrl.c26 is not None:                         # shop26 Stage C: the decision state, before any rule acts
+            ctrl.c26.at_decision(rw, seed, steps, len(ctrl.visits), phase, snap)
         r30_entry = ctrl.r30 and len(ctrl.visits) > n_visits   # Round 30 (3.1, 3.6): this decision is a visit entry
         if r30_entry:
             ctrl.r30_entries.append(round30_entry(seed, steps, len(ctrl.visits), snap.raw, mask, table))
@@ -2230,6 +2253,10 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
                 a = jor.next_round_index(table, env.action_masks())
+        if ctrl.s26c == "scan" and decision is None and snap is not None and int(a) < len(table) \
+                and int(table[int(a)].action_type) == NEXT_ROUND and s26.in_scope(phase, snap.d):   # Stage C scan
+            import shop26_stage_c as sc
+            sc.scan_exit(env, rw, ctrl, seed, steps, obs, mask, table, snap, phase)
         if ctrl.ao2 and decision is None and snap is not None and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND and s26.in_scope(phase, snap.d):   # shop26 AO2
             fired = s26.ao2_exit(env, rw, ctrl, seed, steps, snap)
@@ -2243,7 +2270,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                     snap = rs3.snapshot_of(rw.cache)
                     a = jor.next_round_index(table, env.action_masks())
         if (ctrl.ao or ao_null) and decision is None and snap is not None and int(a) < len(table) \
-                and int(table[int(a)].action_type) == NEXT_ROUND and jor.in_scope(phase, snap.d):
+                and int(table[int(a)].action_type) == NEXT_ROUND and jor.in_scope(phase, snap.d, ctrl.ao_antes):
             ao_before = (table, snap.d) if capture is not None else None
             fired = jor.fire(env, rw, seed, steps, len(ctrl.visits), null=ao_null)   # shop07 AO: one firing per exit
             if capture is not None:                      # Round 32: AO's swaps resolved to the moving jokers' ids
@@ -2353,12 +2380,16 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                       d=None if snap is None else snap.d)
         if ctrl.r30:
             _exec_label(env, rule)                       # Round 30: the executed-action stream's rule label
+        if ctrl.c26 is not None:                         # shop26 Stage C: sales, blind entries, the board before
+            ctrl.c26.before_step(rw, seed, steps, len(ctrl.visits), phase, fa)
         obs, _, term, trunc, info = env.step(int(a))
+        if ctrl.c26 is not None:                         # shop26 Stage C: acquisitions, removals, the offer's fate
+            ctrl.c26.after_step(rw, bool(term or trunc))
         if ctrl.r30:
             _exec_label(env, "")
         if k_watch:
             ctrl.k_tracker.after_step([int(j.sort_id) for j in rw.cache.game.jokers], bool(term or trunc))
-        if ctrl.s26:                                     # shop26: the prefix chain the K-vs-baseline check compares
+        if ctrl.s26 or ctrl.s26c == "scan":              # shop26: the prefix chain the K-vs-baseline check compares
             ctrl.g26.chain_step(int(a), rw.cache.game.state_hash())
             ctrl.g26.end = {"s26_terminated": int(bool(term)), "s26_truncated": int(bool(trunc)),
                             "s26_inner_steps": int(rw.env._inner._step_count),                  # noqa: SLF001
@@ -2427,6 +2458,9 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             **({**ctrl.g26.row_fields(), **ctrl.k_tracker.row_fields(), "s26_exits": ctrl.g26.exits,   # shop26 only
                 "ao2_log": ctrl.g26.ao2_log, "k_log": ctrl.k_tracker.log, "s26_side": ctrl.g26.side(seed)}
                if ctrl.s26 else {}),
+            **({**ctrl.g26.row_fields(), **ctrl.k_ao1, "s26_exits": ctrl.g26.exits, "s26_side": ctrl.g26.side(seed)}
+               if ctrl.s26c == "scan" else {}),                                     # shop26 Stage C scan only
+            **(ctrl.c26.row_fields(int(rw._blinds)) if ctrl.c26 is not None else {}),   # noqa: SLF001 (Stage C AO1C)
             **(ctrl.aov_tracker.row_fields() if ctrl.aov else {}),                    # shop19 AOV only
             **({**ctrl.rao_tracker.row_fields(), "rao_log": ctrl.rao_tracker.log,       # shop21 R only
                 "rao_track": ctrl.rao_tracker.track} if ctrl.rao else {}),

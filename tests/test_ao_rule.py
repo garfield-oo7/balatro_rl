@@ -142,3 +142,24 @@ def test_finalize_passes_a_reorder_arm_and_a_legacy_arm(tmp_path):
     out = _panel(tmp_path, [_job("LH2RR78AOa4", ao=[0, 1]), _job("C", agent="s2")])
     assert "results.json" in fp.finalize(out)
     assert ao_check.failures(ao_check.read_results(out), ao_check.LEGACY_NO_REORDER_ARMS) == []   # reads the .gz
+
+
+# ------------------------------------------------------------------------------------------------ shop26 Stage C
+def test_stage_c_arms_reorder_with_the_ao1_scope_and_are_scanned():
+    """shop26 Stage C (stageC_prereg.md section 6): every Stage C arm sets `ao` with the AO1 scope (Antes 1-8), none
+    joins the legacy set, and SHOP26C_ARMS is one of the route constants the scan above reads."""
+    import joker_order_rule as jor
+    assert "rust_scripted_shop.SHOP26C_ARMS" in route_arms()
+    assert set(rss.SHOP26C_ARMS) == {a for a in rss.ARMS if rss.stage_c_arm(a)}
+    for arm in rss.SHOP26C_ARMS:
+        assert rss.ARMS[arm].get("ao") and tuple(rss.ARMS[arm]["ao_antes"]) == jor.ANTES_AO1
+        assert arm not in ao_check.LEGACY_NO_REORDER_ARMS
+
+
+def test_ao_check_and_finalize_on_a_stage_c_output(tmp_path):
+    good = {"results": [_job("AO1C", ao=[0, 1]), _job("AO1SC", agent="s2", ao=[1])]}
+    assert ao_check.failures(good, ao_check.LEGACY_NO_REORDER_ARMS) == []
+    bad = ao_check.failures({"results": [_job("AO1C", ao=[0, 0])]}, ao_check.LEGACY_NO_REORDER_ARMS)
+    assert len(bad) == 1 and "none changed the joker order" in bad[0]
+    with pytest.raises(SystemExit, match="none changed the joker order"):
+        fp.finalize(_panel(tmp_path, [_job("AO1C", ao=[0])]))

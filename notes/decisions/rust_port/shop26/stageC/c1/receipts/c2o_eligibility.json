@@ -1,0 +1,31 @@
+{
+  "tool": "shop26 stage C2-O eligibility",
+  "stage": "C2O",
+  "cohort_receipt_sha256": "c2e4bdc148fecdb71c464521440c99bea22064be70041cddb8d15e384921e5b8",
+  "o_verdict": "counted",
+  "no_collapse": {
+    "p_blinds": 87423,
+    "p_games": 6000,
+    "arm_blinds": 90026,
+    "arm_games": 6000,
+    "diff": 0.433833,
+    "pass": true
+  },
+  "eligible": true,
+  "cohort": {
+    "P": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "O": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  }
+}

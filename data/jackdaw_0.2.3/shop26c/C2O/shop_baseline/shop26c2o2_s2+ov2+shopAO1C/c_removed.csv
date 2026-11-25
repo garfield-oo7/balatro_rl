@@ -1,0 +1,12 @@
+seed,step,phase,ante,blinds_done,key,sid,how,action_type,final
+939157,159,shop,8,21,j_blueprint,120,sold,9,0
+939203,132,shop,8,21,j_brainstorm,122,sold,9,0
+939214,120,shop,7,18,j_blueprint,155,sold,9,0
+939543,64,blind_select,4,9,j_brainstorm,94,forced,2,0
+939838,124,shop,6,16,j_brainstorm,114,sold,9,0
+974020,183,selecting_hand,8,23,j_brainstorm,154,sold,9,0
+974335,80,shop,4,11,j_brainstorm,79,sold,9,0
+974426,82,shop,5,14,j_brainstorm,120,sold,9,0
+974457,120,shop,6,17,j_brainstorm,66,sold,9,0
+974613,124,shop,7,19,j_brainstorm,59,sold,9,0
+974883,113,selecting_hand,6,17,j_brainstorm,74,sold,9,0

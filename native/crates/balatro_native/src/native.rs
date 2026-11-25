@@ -16,6 +16,10 @@ use crate::shop::{self, OverCap};
 use crate::state::WrapperState;
 use crate::table;
 use crate::types::{Bounds, D_GLOBAL, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
+use jackdaw_core::state::Phase;
+
+/// SwapJokersLeft, the one action type `step_scripted` plays (shop26 Stage C, AO1's moves).
+pub const SWAP_JOKERS_LEFT: u8 = 15;
 
 /// `make_env` flags for the two envs in scope.
 #[derive(Clone, Debug, PartialEq)]
@@ -113,6 +117,8 @@ pub struct NativeEnv {
     pub dseed: Option<u32>,
     /// `ShopActionsWrapper.over_cap` (piece S; per episode).
     pub over_cap: OverCap,
+    /// The step cap the env was built with; `step_scripted` raises `base.max_steps` and `reset` restores this.
+    cap: u64,
 }
 
 impl NativeEnv {
@@ -122,9 +128,11 @@ impl NativeEnv {
     }
 
     pub fn with_base(cfg: EnvConfig, base: BaseEnv) -> NativeEnv {
+        let cap = base.max_steps;
         NativeEnv {
             cfg,
             base,
+            cap,
             ws: WrapperState::default(),
             table: Vec::new(),
             last_base: BaseObs::default(),
@@ -149,6 +157,7 @@ impl NativeEnv {
     pub fn reset(&mut self, seed: Option<u128>) -> Result<(Obs, Info), ObsError> {
         // CompatGymEnv.reset: RNG (inside BaseEnv::reset), obs_compat.new_episode, base reset, table, obs, apply.
         self.ws.obs_compat.new_episode();
+        self.base.max_steps = self.cap; // shop26 Stage C: undo the scripted steps' cap raises (unchanged without them)
         self.base.reset(seed)?;
         if self.cfg.obs_version == ObsVersion::V2 {
             // shop09 S9 (`compat_env.CompatGymEnv.reset`): one constant at every reset, seeded or not (the vector's
@@ -175,6 +184,56 @@ impl NativeEnv {
 
     /// `env.step(a)` through the whole stack.
     pub fn step(&mut self, a: usize) -> Result<StepOut, ObsError> {
+        self.step_with(a, false)
+    }
+
+    /// shop26 Stage C (`stageC_prereg.md` section 3): one scripted SwapJokersLeft at table index `a`, moving the joker
+    /// whose `sort_id` is `sort_id` one place left, as the evaluation route's AO executor plays it
+    /// (`joker_order_rule.play_moves`: the inner cap raised by one, then `env.step(a)` with `RunWrapper.scripted` set).
+    /// The whole `step` stack runs (memo, ObsCompat with the swap's action type, table enumeration and its RNG,
+    /// observation, shop rows, over-cap counter) except RunWrapper's agent-step and action counts, and the reward
+    /// starts at 0 instead of `R_STEP`. `base.max_steps` is raised by one first, so the step does not use the cap.
+    /// Fails closed (an error; the caller stops): not a live shop, `a` outside the table or the base (prefix) mask,
+    /// not SwapJokersLeft, a different joker at the entry's index, or, after the step, the joker not one place left,
+    /// a nonzero reward, or an episode end.
+    pub fn step_scripted(&mut self, a: usize, sort_id: u32) -> Result<StepOut, ObsError> {
+        let fail = |what: String| ObsError::State(format!("step_scripted({a}, sort_id {sort_id}): {what}"));
+        let game = self.base.game()?;
+        if game.gs.phase != Phase::Shop {
+            return Err(fail(format!("phase {} is not shop", game.gs.phase.name())));
+        }
+        let n = self.table.len();
+        if a >= n.min(self.cfg.actions) {
+            return Err(fail(format!("index outside the base mask (table {n}, actions {})", self.cfg.actions)));
+        }
+        let entry = &self.table[a];
+        if entry.action_type != SWAP_JOKERS_LEFT {
+            return Err(fail(format!("action type {} is not SwapJokersLeft", entry.action_type)));
+        }
+        let i = entry.entity.ok_or_else(|| fail("SwapJokersLeft without an entity".into()))? as usize;
+        let held = game.gs.areas.jokers().get(i).map(|c| c.sort_id);
+        if i == 0 || held != Some(sort_id) {
+            return Err(fail(format!("joker {i} has sort_id {held:?}")));
+        }
+        self.base.max_steps += 1;
+        let out = match self.step_with(a, true) {
+            Ok(out) => out,
+            Err(e) => {
+                self.base.max_steps -= 1;
+                return Err(e);
+            }
+        };
+        let moved = self.base.game()?.gs.areas.jokers().get(i - 1).map(|c| c.sort_id);
+        if moved != Some(sort_id) {
+            return Err(fail(format!("after the step joker {} has sort_id {moved:?}", i - 1)));
+        }
+        if out.reward != 0.0 || out.terminated || out.truncated {
+            return Err(fail(format!("reward {}, terminated {}, truncated {}", out.reward, out.terminated, out.truncated)));
+        }
+        Ok(out)
+    }
+
+    fn step_with(&mut self, a: usize, scripted: bool) -> Result<StepOut, ObsError> {
         // HandSummaryWrapper.step: the pending check and the memo, before the step.
         let pending = obscompat::pending_check(&self.ws.scored, &self.table, a, self.base.game()?);
         if a < self.table.len() {
@@ -187,7 +246,9 @@ impl NativeEnv {
             (r, false, true, info)
         } else {
             let entry = self.table[a].clone();
-            self.ws.run.before_step(&entry);
+            if !scripted {
+                self.ws.run.before_step(&entry);
+            }
             // CompatGymEnv.step
             let st = self.base.step(&entry)?;
             self.enumerate(st.terminated || st.truncated)?;
@@ -197,7 +258,11 @@ impl NativeEnv {
             self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, prev.as_ref(), Some(entry.action_type))?;
             let mut info = self.base.step_info(&st, prefix_mask(self.table.len(), self.cfg.actions));
             self.last_base = obs;
-            let (r, term, trunc) = self.ws.run.after_step(self.base.game()?, st.terminated, st.truncated, &mut info)?;
+            let (r, term, trunc) = if scripted {
+                self.ws.run.after_scripted_step(self.base.game()?, st.terminated, st.truncated, &mut info)?
+            } else {
+                self.ws.run.after_step(self.base.game()?, st.terminated, st.truncated, &mut info)?
+            };
             (r, term, trunc, info)
         };
         // HandSummaryWrapper: the score check, or the counters at the episode end.

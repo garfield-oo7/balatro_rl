@@ -1,0 +1,311 @@
+{
+ "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop26cot_s1/final.zip",
+ "model_sha256": "d099ab23128036f47e3960e3c00d5825f6c83b8d5b8e1e1605bf609dae80ffd1",
+ "engine": {
+  "version": "0.2.3",
+  "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+  "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+ },
+ "flags": {
+  "actions": 640,
+  "discard_menu": true,
+  "honest_menu": true,
+  "obs_version": "v2",
+  "shop_actions": true
+ },
+ "bell_guard": 1,
+ "recorder": {
+  "version": 1,
+  "streams": [
+   "blinds",
+   "hands",
+   "game_end"
+  ]
+ },
+ "ao": {
+  "version": 1,
+  "antes": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "phase": "shop",
+  "max_jokers": 6,
+  "noop": [
+   "lt2",
+   "gt6",
+   "pinned",
+   "dagger",
+   "baseball"
+  ],
+  "keys": [
+   "S max (exact)",
+   "P poly positions min",
+   "M kendall min",
+   "R perm min"
+  ],
+  "base_mult": "4",
+  "holo": "10",
+  "poly": "3/2",
+  "default": {
+   "plus": "4",
+   "x": "3/2"
+  },
+  "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+  "owner": {
+   "Q1": "both",
+   "Q2": "B",
+   "Q3": "score first"
+  },
+  "cap": "inner _max_steps + 1 per rule swap",
+  "move": "SwapJokersLeft by sort_id"
+ },
+ "obs": {
+  "eval_obs_version": "v2",
+  "trained_obs_version": "v2",
+  "v2_digest": "c700a58e56d1d9420650a4a437edf54a75a7f05ab9ba25c00f47b800b051a342",
+  "exposure": true
+ },
+ "s26c": {
+  "config": {
+   "version": 1,
+   "mode": "rec",
+   "reorder": {
+    "version": 1,
+    "antes": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "phase": "shop",
+    "max_jokers": 6,
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "base_mult": "4",
+    "holo": "10",
+    "poly": "3/2",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "cap": "inner _max_steps + 1 per rule swap",
+    "move": "SwapJokersLeft by sort_id"
+   },
+   "clock": "RunWrapper._blinds (blinds completed)",
+   "live": "copier target key in joker_order_rule.COMPAT",
+   "streams": {
+    "c_acq": [
+     "seed",
+     "step",
+     "visit",
+     "phase",
+     "ante",
+     "blinds_done",
+     "how",
+     "action_type",
+     "key",
+     "sid"
+    ],
+    "c_sales": [
+     "seed",
+     "step",
+     "visit",
+     "phase",
+     "ante",
+     "blinds_done",
+     "key",
+     "sid",
+     "index",
+     "board_sids",
+     "board_keys",
+     "target_sid",
+     "target_key",
+     "live",
+     "ao1_sids",
+     "ao1_target_sid",
+     "ao1_target_key",
+     "ao1_live",
+     "ao1_reason",
+     "board"
+    ],
+    "c_removed": [
+     "seed",
+     "step",
+     "phase",
+     "ante",
+     "blinds_done",
+     "key",
+     "sid",
+     "how",
+     "action_type",
+     "final"
+    ],
+    "c_entries": [
+     "seed",
+     "step",
+     "ante",
+     "blind",
+     "blinds_done",
+     "key",
+     "sid",
+     "board_sids",
+     "target_sid",
+     "target_key",
+     "live",
+     "face_down",
+     "pre_sids",
+     "pre_target_sid",
+     "pre_target_key",
+     "pre_live"
+    ],
+    "c_shop": [
+     "seed",
+     "step",
+     "visit",
+     "ante",
+     "blinds_done",
+     "key",
+     "sid",
+     "board_sids",
+     "target_sid",
+     "target_key",
+     "live",
+     "ao1_sids",
+     "ao1_target_sid",
+     "ao1_target_key",
+     "ao1_live",
+     "ao1_reason"
+    ],
+    "c_opp": [
+     "seed",
+     "step",
+     "visit",
+     "ante",
+     "blinds_done",
+     "dollars",
+     "sid",
+     "slot",
+     "cost",
+     "path",
+     "sales",
+     "n_blueprint_trades",
+     "fate",
+     "fate_step",
+     "fate_visit",
+     "fate_action_type"
+    ],
+    "c_visits": [
+     "seed",
+     "visit",
+     "ante",
+     "blinds_done",
+     "decisions",
+     "seen_sids",
+     "eligible_sids",
+     "bought_sids"
+    ],
+    "c_packs": [
+     "seed",
+     "step",
+     "visit",
+     "ante",
+     "blinds_done",
+     "sid",
+     "pack",
+     "picked",
+     "pick_step"
+    ]
+   },
+   "opportunity": "first shop decision, Antes 1-8, a Blueprint offer in copier_trade_rule.paths' trades",
+   "digest": "5c4a1b1dd06b56cc63e913bf08daedc0e1525a986ba23b3939e6ace795aa7aeb"
+  },
+  "thresholds": {
+   "buy_bar": 0.01,
+   "swap_margin": 0.3,
+   "econ_discount": 0.5
+  },
+  "code": {
+   "balatro_wrappers.py": "cfb31b7c6671f98f0bb63721e819d08411451ca81f225a0107ea54d18f830ff2",
+   "blind_recorder.py": "45a989aed0c99956bc11149ba237b59de44f8aa8d8fe6f6296c4db3797d422f9",
+   "compat_env.py": "1c67ff228756aeea9c8adb92ec96c8255d4259bc03c31f8ac892423708ac75c1",
+   "copier_trade_rule.py": "537b094d854913853d74d246a22a429a501e18a403a112e80910b805f16cb284",
+   "crash_capture.py": "b6122c70e7b592cf02e5d7f0ca5e019eeaecd622cd251f5a2b38fddb1b7915a7",
+   "discard_menu.py": "0ac034ca8f741b659932285555aa6bf9ce8cf4fb5301dc9826383fbc07f9ba86",
+   "evaluate.py": "e4360bc584f01236e6c34857306e801fd3f22fb1c003d979e840a7c66edb0fd4",
+   "fading_ban_rule.py": "0ffe84f2412ce80a8cfea75e8de40e3b6068a8f05162d046a4ed898f69e27f18",
+   "hand_combos.py": "636ddb0e01f227bafcd797c941f2a1f0e5d2af13e4138f335887fb9183a06079",
+   "hand_features.py": "b4ac3b7d374725c82cc04ba64acf5af77d4253a4c8fc733e9f2787e50e97112c",
+   "honest_view.py": "93d861df6f3c1bf07153bbad9857a1c0ca7aabc9c0a1cf672b5a3e899093347e",
+   "joker_order_rule.py": "828e603e965ded39f01f73d8af0507588b91b336688a0c5d838f6d284598a589",
+   "lookahead_hand_rule.py": "574149bb800895f9e24f86c87e3c84f1b1f1a98db36b7e04db3aa7cb357a9a44",
+   "obs_compat.py": "88080b3c7a43cabe86e8e767623a95931be2f66eea2cc77b53f2428738cbc953",
+   "obs_exposure.py": "535224ad93834019fe785fd71e3e6d2dcf53a1fd9762a31f862ee794da856f20",
+   "obs_version.py": "860263e0bd955dd9546192ddf450dc2f4477f802c681c7b7519cfb8cebec51f8",
+   "owner_habits_rule.py": "a685db929a5e684fa960300b91880a9c8cba029954e1e432569b26e211b2ac7c",
+   "public_view.py": "819e97fbf0e03c6f6817846e6d000f438eb0af2618aa62fb14b3124aa6c5edb7",
+   "reevaluate.py": "5384d37024cde4136bdf3c369ed804adc0d1b1dddf1eb93637d4c2107737c4c1",
+   "replacement_rule.py": "a8fb90474c5c621e85c1df330133567f2c8532087fba5600433398231343250b",
+   "rust_rng.py": "4578a8489d9a2367e147a40c9a80276f674e3870bf27dc7eede7e445f7fa8faa",
+   "rust_score.py": "7fd3beff7592225ab36c5b366cb684dd87a5f3a2ffef46d0dcca1e31ae85a399",
+   "rust_scripted_shop.py": "0dbfb89192d54deda63306e15b7cf4e5c5b07e2af09b5bacfd5a00f3e8c189d1",
+   "rust_shop_panel.py": "ab477e621dab9cf7570f7b2d849d4e127b2dc9fb90724e28671222bf5d8cc5c5",
+   "rust_shop_state.py": "7adf95eb5608c4a88b922ba183869ca030a07dde6686a1bc62087fb07c19790b",
+   "rust_shop_view.py": "6d5e00a3589c7d18593386368fd6a899a9052c373a06321dcb35f010c05cbc45",
+   "rust_view.py": "827c6c824011567155f3666bbd7c28f28319bcf3a76797ddd3a158532ac44ea7",
+   "scored_menu.py": "8e3382eb6533c705102f5afb8a45d54af9d325853643625a010263bf581b112e",
+   "shop26_stage_b.py": "726ce65e9523968b57a121d8f7f68ad56c55645e74a55d66a7d284d8b897a137",
+   "shop_head.py": "8323f246732bfe77937828be6940bba071efdc50e09498f60c83b57218e5303f",
+   "shop_search_rule.py": "c2a4762a4aeb24293bc1fe7e3eb983584490701cdb84be1943f096ba66c472ee",
+   "shop_view.py": "691028cf2e5098f5af94d659a6359e207ca1142f534f3748f3a7123812e39ab2",
+   "slot_head.py": "641daf9421a6154e26526c5a7830cf95aa2d47fd60a15946d88e4cd65939a24c",
+   "voucher_rule.py": "945c8c86ed3e970c244c84a94b55f2a8bdd8b380db92e64021392bceb325a387",
+   "lh_teacher.py": "9a0121d32c34d8aa7417e49ed18281d9cc8a02f6829edd3fdeeed278b32680bb",
+   "rust_baselines.py": "d569bf7431307faef2829915aedd516797ad115952a6a7c410a54cd503e1a6b0",
+   "rust_deck_value.py": "4459fed7d9776467dd7fc7e8ca6c8296934ff81b4687b072a618454cc9d582a7",
+   "shop_swap_rule.py": "a880e9bff9f41011e28cf80d2bed2c8464f93a828aa77485bbab2485885f097f",
+   "machine.py": "9e414364e9ca3f871e49464fe62c988394a5fd5d7ef464a6c62cf7b3e9f0ba9e",
+   "shop26_stage_c.py": "adb877e3b612449051c26aee6b01fe9dd57d4ce6f28cc1b6e861e851d9f73c25"
+  },
+  "deps": {
+   "python": "3.13.14",
+   "jackdaw": "0.2.3",
+   "torch": "2.14.1",
+   "numpy": "2.5.4",
+   "stable-baselines3": "2.9.0",
+   "sb3-contrib": "2.9.0",
+   "gymnasium": "1.4.0"
+  }
+ },
+ "thresholds": {
+  "buy_bar": 0.01,
+  "swap_margin": 0.3,
+  "econ_discount": 0.5
+ }
+}

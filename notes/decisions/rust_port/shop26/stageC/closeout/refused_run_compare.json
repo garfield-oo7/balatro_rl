@@ -1,0 +1,311 @@
+{
+ "identical_games": true,
+ "shards": [
+  {
+   "refused": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/out/c1/c1_s1/results.json",
+   "official": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/out/c1/official/c1_s1/results.json",
+   "sha256": {
+    "refused": "d2fc9b433961f17e5feec5cd48ecf2ab2628ca27322c82066a5cb79526055564",
+    "official": "07731d04b4bea7ad87effc170048bc48b166e80852489f605799017a9a27b39a"
+   },
+   "top_equal": {
+    "deal_list_sha256": true,
+    "n": true,
+    "seed_offset": true,
+    "stage_c": false,
+    "thresholds": true
+   },
+   "results": [
+    {
+     "cell": "shop26co_s1+ov2|AO1C",
+     "streams": 23,
+     "unequal_streams": [],
+     "games": 2000,
+     "same_deals": true,
+     "games_unequal": 0,
+     "blinds_total": [
+      30116,
+      30116
+     ],
+     "wins": [
+      33,
+      33
+     ],
+     "engine": [
+      {
+       "version": "0.2.3+scoreapi.597d581",
+       "wheel": "jackdaw-0.2.3+scoreapi.597d581-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "3d259c23e2b47e9dd0010699b4dc83e3ea296696d75cbddb90639035f15d4fb0"
+      },
+      {
+       "version": "0.2.3",
+       "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+      }
+     ]
+    },
+    {
+     "cell": "shop26cot_s1+ov2|AO1C",
+     "streams": 23,
+     "unequal_streams": [],
+     "games": 2000,
+     "same_deals": true,
+     "games_unequal": 0,
+     "blinds_total": [
+      29212,
+      29212
+     ],
+     "wins": [
+      29,
+      29
+     ],
+     "engine": [
+      {
+       "version": "0.2.3+scoreapi.597d581",
+       "wheel": "jackdaw-0.2.3+scoreapi.597d581-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "3d259c23e2b47e9dd0010699b4dc83e3ea296696d75cbddb90639035f15d4fb0"
+      },
+      {
+       "version": "0.2.3",
+       "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+      }
+     ]
+    },
+    {
+     "cell": "shop26cp_s1+ov2|AO1C",
+     "streams": 23,
+     "unequal_streams": [],
+     "games": 2000,
+     "same_deals": true,
+     "games_unequal": 0,
+     "blinds_total": [
+      29372,
+      29372
+     ],
+     "wins": [
+      28,
+      28
+     ],
+     "engine": [
+      {
+       "version": "0.2.3+scoreapi.597d581",
+       "wheel": "jackdaw-0.2.3+scoreapi.597d581-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "3d259c23e2b47e9dd0010699b4dc83e3ea296696d75cbddb90639035f15d4fb0"
+      },
+      {
+       "version": "0.2.3",
+       "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+      }
+     ]
+    }
+   ],
+   "same_cells": true
+  },
+  {
+   "refused": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/out/c1/c1_s2/results.json",
+   "official": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/out/c1/official/c1_s2/results.json",
+   "sha256": {
+    "refused": "f4bd5a895ba116e6d7e1b8ed9ab25210c40bc019da34fbba0fa1859b5fbe1323",
+    "official": "4e15bb2f382f51a8bbf9e45eec010701b0abff18c8fd4498ae1abe63c6c4365f"
+   },
+   "top_equal": {
+    "deal_list_sha256": true,
+    "n": true,
+    "seed_offset": true,
+    "stage_c": false,
+    "thresholds": true
+   },
+   "results": [
+    {
+     "cell": "shop26co_s2+ov2|AO1C",
+     "streams": 23,
+     "unequal_streams": [],
+     "games": 2000,
+     "same_deals": true,
+     "games_unequal": 0,
+     "blinds_total": [
+      29739,
+      29739
+     ],
+     "wins": [
+      42,
+      42
+     ],
+     "engine": [
+      {
+       "version": "0.2.3+scoreapi.597d581",
+       "wheel": "jackdaw-0.2.3+scoreapi.597d581-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "3d259c23e2b47e9dd0010699b4dc83e3ea296696d75cbddb90639035f15d4fb0"
+      },
+      {
+       "version": "0.2.3",
+       "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+      }
+     ]
+    },
+    {
+     "cell": "shop26cot_s2+ov2|AO1C",
+     "streams": 23,
+     "unequal_streams": [],
+     "games": 2000,
+     "same_deals": true,
+     "games_unequal": 0,
+     "blinds_total": [
+      29568,
+      29568
+     ],
+     "wins": [
+      46,
+      46
+     ],
+     "engine": [
+      {
+       "version": "0.2.3+scoreapi.597d581",
+       "wheel": "jackdaw-0.2.3+scoreapi.597d581-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "3d259c23e2b47e9dd0010699b4dc83e3ea296696d75cbddb90639035f15d4fb0"
+      },
+      {
+       "version": "0.2.3",
+       "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+      }
+     ]
+    },
+    {
+     "cell": "shop26cp_s2+ov2|AO1C",
+     "streams": 23,
+     "unequal_streams": [],
+     "games": 2000,
+     "same_deals": true,
+     "games_unequal": 0,
+     "blinds_total": [
+      29436,
+      29436
+     ],
+     "wins": [
+      29,
+      29
+     ],
+     "engine": [
+      {
+       "version": "0.2.3+scoreapi.597d581",
+       "wheel": "jackdaw-0.2.3+scoreapi.597d581-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "3d259c23e2b47e9dd0010699b4dc83e3ea296696d75cbddb90639035f15d4fb0"
+      },
+      {
+       "version": "0.2.3",
+       "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+      }
+     ]
+    }
+   ],
+   "same_cells": true
+  },
+  {
+   "refused": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/out/c1/c1_s3/results.json",
+   "official": "/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c/out/c1/official/c1_s3/results.json",
+   "sha256": {
+    "refused": "e6c19be504ba08feffa3307f03e7c140a84458416052e66cb4684cd44ee59b55",
+    "official": "bb8d4c3ab110aa5a2770592a3a0b3e2828b7ea78139c84e5236d8bd585a60328"
+   },
+   "top_equal": {
+    "deal_list_sha256": true,
+    "n": true,
+    "seed_offset": true,
+    "stage_c": false,
+    "thresholds": true
+   },
+   "results": [
+    {
+     "cell": "shop26co_s3+ov2|AO1C",
+     "streams": 23,
+     "unequal_streams": [],
+     "games": 2000,
+     "same_deals": true,
+     "games_unequal": 0,
+     "blinds_total": [
+      30171,
+      30171
+     ],
+     "wins": [
+      64,
+      64
+     ],
+     "engine": [
+      {
+       "version": "0.2.3+scoreapi.597d581",
+       "wheel": "jackdaw-0.2.3+scoreapi.597d581-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "3d259c23e2b47e9dd0010699b4dc83e3ea296696d75cbddb90639035f15d4fb0"
+      },
+      {
+       "version": "0.2.3",
+       "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+      }
+     ]
+    },
+    {
+     "cell": "shop26cot_s3+ov2|AO1C",
+     "streams": 23,
+     "unequal_streams": [],
+     "games": 2000,
+     "same_deals": true,
+     "games_unequal": 0,
+     "blinds_total": [
+      29246,
+      29246
+     ],
+     "wins": [
+      56,
+      56
+     ],
+     "engine": [
+      {
+       "version": "0.2.3+scoreapi.597d581",
+       "wheel": "jackdaw-0.2.3+scoreapi.597d581-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "3d259c23e2b47e9dd0010699b4dc83e3ea296696d75cbddb90639035f15d4fb0"
+      },
+      {
+       "version": "0.2.3",
+       "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+      }
+     ]
+    },
+    {
+     "cell": "shop26cp_s3+ov2|AO1C",
+     "streams": 23,
+     "unequal_streams": [],
+     "games": 2000,
+     "same_deals": true,
+     "games_unequal": 0,
+     "blinds_total": [
+      28615,
+      28615
+     ],
+     "wins": [
+      46,
+      46
+     ],
+     "engine": [
+      {
+       "version": "0.2.3+scoreapi.597d581",
+       "wheel": "jackdaw-0.2.3+scoreapi.597d581-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "3d259c23e2b47e9dd0010699b4dc83e3ea296696d75cbddb90639035f15d4fb0"
+      },
+      {
+       "version": "0.2.3",
+       "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+       "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+      }
+     ]
+    }
+   ],
+   "same_cells": true
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+seed,step,phase,ante,blinds_done,key,sid,how,action_type,final
+939010,152,shop,8,22,j_brainstorm,71,sold,9,0
+939056,81,shop,5,12,j_brainstorm,89,sold,9,0
+939225,111,selecting_hand,6,17,j_brainstorm,137,sold,9,0
+939380,104,selecting_hand,6,16,j_brainstorm,90,sold,9,0
+939927,121,shop,7,20,j_brainstorm,155,sold,9,0
+974127,143,selecting_hand,7,20,j_brainstorm,117,sold,9,0
+974137,136,shop,6,15,j_brainstorm,98,sold,9,0
+974156,87,selecting_hand,4,11,j_brainstorm,71,sold,9,0
+974316,87,pack_opening,5,14,j_brainstorm,113,sold,9,0
+974335,74,shop,4,11,j_brainstorm,78,sold,9,0
+974386,72,blind_select,4,9,j_brainstorm,63,forced,2,0
+974429,95,shop,5,13,j_brainstorm,99,sold,9,0
+974624,91,shop,5,14,j_brainstorm,108,sold,9,0
+974793,82,shop,5,13,j_brainstorm,90,sold,9,0
+974825,106,shop,6,16,j_brainstorm,155,sold,9,0
+974979,99,blind_select,5,12,j_brainstorm,119,forced,2,0

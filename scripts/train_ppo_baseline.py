@@ -74,6 +74,11 @@ ACTION_SHARE_TYPES += ("SwapJokersLeft", "SwapJokersRight")
 SWAP_TYPE_NAMES = ("SwapJokersLeft", "SwapJokersRight")
 SHOP_KEYS += ("run/agent_swaps", "run/agent_steps_noswap", "swap/agent_swaps", "swap/visits_with_swaps", "swap/visits_at_cap",
               "swap/undos", "swap/over_cap")
+# shop26 Stage C (scripts/joker_order_layer.READOUT_KEYS): AO1 in training and copier exposure, present only with the layer
+SHOP_KEYS += ("jl/exits", "jl/firings", "jl/changing", "jl/swaps", "jl/would_change", "jl/noop_lt2", "jl/noop_gt6",
+              "jl/noop_pinned", "jl/noop_dagger", "jl/noop_baseball", "jl/buy_blueprint", "jl/buy_brainstorm",
+              "jl/sell_blueprint", "jl/sell_brainstorm", "jl/pick_blueprint", "jl/pick_brainstorm",
+              "jl/exits_holding_copier", "jl/game_held_copier")
 
 
 FORKSERVER_PRELOAD = ["__main__", "stable_baselines3.common.vec_env.subproc_vec_env"]
@@ -263,9 +268,25 @@ MILESTONE = 50_000
 
 
 HEALTH_HISTORY = 12                  # updates kept in each milestone sidecar (shop03's update-health rule)
+ARTIFACT_LEDGER = "artifacts.jsonl"
 
 
-def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, layer=None):
+def record_artifact(run_dir: Path, rel: str, run: str) -> None:
+    """shop26 Stage C (Sol code review r3 finding 2): one line {"run", "file", "sha256"} appended to the run folder's
+    artifacts.jsonl, and flushed to disk, as soon as the trainer has written `rel` (a milestone zip, its sidecar,
+    final.zip, the teacher log). The lane and the evaluation admission (shop26_stage_c.lane_copy) check every artifact
+    they read against these lines, so a file put in the folder after its save is refused, also before lane_done."""
+    import hashlib
+    import os
+    line = json.dumps({"run": run, "file": rel, "sha256": hashlib.sha256((run_dir / rel).read_bytes()).hexdigest()},
+                      sort_keys=True)
+    with open(run_dir / ARTIFACT_LEDGER, "a") as f:
+        f.write(line + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, layer=None, ledger: str | None = None):
     """Checkpoints at the campaign's milestones anchor + k * every, named by the milestone, whatever the env count
     (a warm start's anchor is the start zip's counter, 1,001,472 for shop02). SB3's CheckpointCallback saves every
     floor(every / n_envs) calls, so with 3, 6 or 7 envs its names drift off the milestones (first Rust campaign, Sol code
@@ -275,7 +296,9 @@ def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, laye
     rollout starts (train() records them there; TensorBoard only gets them one rollout later). A recovery reloads the
     history of the checkpoint it resumes, so no update is lost at the boundary (Sol r2 finding 2). With a Spectral
     `layer` (shop04), its sidecar ppo_<milestone>_steps.layer.json (the nudge counters) is written after the zip and
-    before the .json, so every finished checkpoint has one (shop04 plan section 10 item 4)."""
+    before the .json, so every finished checkpoint has one (shop04 plan section 10 item 4). With `ledger` (the run
+    name; shop26 Stage C), the zip and the sidecar each enter the run folder's artifacts.jsonl once written
+    (`record_artifact`)."""
     from stable_baselines3.common.callbacks import BaseCallback
 
     class MilestoneCheckpoint(BaseCallback):
@@ -301,11 +324,27 @@ def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, laye
                 (save_dir / f"ppo_{self.next}_steps.json").write_text(
                     json.dumps({"milestone": self.next, "num_timesteps": self.num_timesteps, "anchor": anchor,
                                 "updates": self.history}))
+                if ledger is not None:
+                    for ext in ("zip", "json"):
+                        record_artifact(save_dir.parent, f"{save_dir.name}/ppo_{self.next}_steps.{ext}", ledger)
                 while self.next <= self.num_timesteps:
                     self.next += every
             return True
 
     return MilestoneCheckpoint()
+
+
+def save_final(model, out: Path, layer=None, ledger: str | None = None) -> None:
+    """final.zip (and a Spectral layer's sidecar beside it); with `ledger` (shop26 Stage C), final.zip and the teacher
+    log, which is complete once training ends, enter artifacts.jsonl (`record_artifact`)."""
+    model.save(str(out / "final"))
+    if layer is not None:
+        import spectral_layer as sl
+        sl.write_sidecar(layer, out / "final.zip")
+    if ledger is not None:
+        for rel in ("final.zip", "shop_teacher.jsonl"):
+            if (out / rel).is_file():
+                record_artifact(out, rel, ledger)
 
 
 def ckpt_to_prune(saves: list[int], complete: set[int], keep_latest: int, keep_every: int, anchor: int,
@@ -462,6 +501,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--teacher-target", choices=("v1", "v2"), default=argparse.SUPPRESS,
                    help="shop18: the imitation target, v2 = exact slots the network can see (lh_teacher.teacher_nll_v2); "
                    "absent = v1 (shop12's loss, and the manifest stays shop12's)")
+    # shop26 Stage C arm OT (scripts/shop_teacher.py): the copier teacher on the AO1-consistent bank, updates 1-195 only.
+    # Absent from args unless given (plain manifests and the plain trainer unchanged).
+    p.add_argument("--shop-teacher", default=argparse.SUPPRESS, metavar="OUT_ROOT", help="shop26 OT: the Stage B out root "
+                   "holding KkAO2_{tranche,rest}/side (read-only); the bank is checked against its pins before training")
+    p.add_argument("--shop-teacher-lineage", choices=("s1", "s2", "s3"), default=argparse.SUPPRESS,
+                   help="shop26 OT: the parent's lineage, whose fitting labels the teacher uses")
     # shop13 (scripts/late_starts.py): late-game training starts by deterministic replay of a bank of Ante 4+ states of
     # training-only deals; never a reward term. Absent from args unless given (plain manifests and the plain trainer unchanged).
     p.add_argument("--late-starts", default=argparse.SUPPRESS, help="shop13: bank folder from late_starts.py record (needs --native, v2)")
@@ -475,7 +520,18 @@ def build_parser() -> argparse.ArgumentParser:
     # given (legacy argument lists, manifests and trajectories unchanged).
     p.add_argument("--reseed", action="store_true", default=argparse.SUPPRESS, help="shop19: with --init-from/--resume, "
                    "seed the loaded model (torch, numpy, the vector env) from --seed, not from the zip's saved seed")
+    # shop26 Stage C (scripts/joker_order_layer.py): AO1 at every sampled shop exit of Antes 1-8 as a free scripted move
+    # (ao1, arms O and OT) or its counters only (record, arm P). Absent from args unless given (manifests unchanged).
+    p.add_argument("--joker-layer", choices=("ao1", "record"), default=argparse.SUPPRESS, help="shop26 Stage C: the "
+                   "joker reorder layer around the native vector (needs --native; not with the other layers)")
     return p
+
+
+def check_resume_joker_layer(p, args, old_manifest: dict) -> None:
+    """shop26 Stage C: a --resume keeps the first launch's --joker-layer (the same mode, or absent in both)."""
+    was, now = (old_manifest.get("args") or {}).get("joker_layer"), getattr(args, "joker_layer", None)
+    if was != now:
+        p.error(f"--resume: the run was launched with joker layer {was} (None = absent); this command has {now}")
 
 
 def reseeded(args) -> bool:
@@ -532,11 +588,20 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
             p.error("--late-starts is not combined with the other layers (shop13 changes one thing)")
         if not 0.0 < getattr(args, "late_frac", 0.5) <= 1.0:
             p.error("--late-frac is a probability in (0, 1]")
+    if hasattr(args, "joker_layer"):
+        if not args.native:
+            p.error("--joker-layer wraps the native vector: it needs --native")
+        if args.spectral_nudge or args.pack_rules or args.am_rule or args.shop_swaps or hasattr(args, "late_starts"):
+            p.error("--joker-layer is not combined with the Spectral layer, --am-rule, --shop-swaps or --late-starts")
     teacher = [f for f in ("teacher_coef", "teacher_steps", "teacher_batch", "teacher_target") if hasattr(args, f)]
     if teacher and not hasattr(args, "teacher_labels"):
         p.error("--teacher-coef/-steps/-batch/-target need --teacher-labels")
     if hasattr(args, "teacher_labels") and not (args.resume or args.init_from):
         p.error("--teacher-labels needs --init-from or --resume (shop12 continues trained copies)")
+    if hasattr(args, "shop_teacher") != hasattr(args, "shop_teacher_lineage"):
+        p.error("--shop-teacher and --shop-teacher-lineage go together")
+    if hasattr(args, "shop_teacher") and (args.resume or not args.init_from or hasattr(args, "teacher_labels")):
+        p.error("--shop-teacher needs --init-from, and refuses --resume (a lane restarts from its parent) and --teacher-labels")
     if args.native:
         bad = [f for f, on in (("--raw", args.raw), ("--legacy-encoding", args.legacy_encoding), ("--hand-features", args.hand_features),
                                 ("--scored-menu", args.scored_menu), ("--shop C", args.shop != "none"), ("--shop-pool", bool(args.shop_pool)))
@@ -780,6 +845,9 @@ def main() -> None:
             import late_starts as ls
             env = ls.LateStartLayer(env, args.late_starts, getattr(args, "late_frac", 0.5), args.seed,
                                     out / "late_starts.jsonl", env_flags=ls.env_flags_of(args))
+        if hasattr(args, "joker_layer"):            # shop26 Stage C: AO1 in training (per-episode counters, no sidecar)
+            import joker_order_layer as jol
+            env = joker = jol.JokerOrderLayer(env, args.joker_layer, out / "joker_layer.jsonl")
     elif args.subproc:
         preload_forkserver()                       # SB3 picks forkserver where available (Linux and macOS)
         env = nondaemon_subproc_vec_env(fns) if args.shop_pool else SubprocVecEnv(fns)
@@ -799,6 +867,8 @@ def main() -> None:
                                   "native_swap_rule_version": int(bn.SWAP_RULE_VERSION), "native_max_index": int(bn.SWAP_MAX_INDEX)}
     if hasattr(args, "late_starts"):
         manifest["late_starts"] = env.config()
+    if hasattr(args, "joker_layer"):
+        manifest["joker_layer"] = joker.config()
     old_manifest = None
     if args.resume and (out / "manifest.json").exists():
         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
@@ -806,6 +876,7 @@ def main() -> None:
         check_resume_teacher(p, args, old_manifest)
         check_resume_deal_seed(p, args, old_manifest)
         check_resume_reseed(p, args, old_manifest)
+        check_resume_joker_layer(p, args, old_manifest)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if args.shop != "none" and not manifest["git_commit"]:
@@ -873,14 +944,26 @@ def main() -> None:
         print(f"teacher: {teach['n_train']} training labels, {teach['n_heldout']} held out, digest {teach['digest'][:12]}")
     elif manifest.get("teacher"):
         raise SystemExit("this run trained with a teacher: a recovery needs the same --teacher-* flags")
+    if manifest.get("shop_teacher"):                     # shop26 OT: --resume is refused, so this is a recovery attempt
+        raise SystemExit("this run trained with the shop teacher: an OT lane restarts from its parent, never resumes")
+    if hasattr(args, "shop_teacher"):                    # the bank is checked (pins, floors, every label) before learn
+        import shop_teacher
+        manifest["shop_teacher"] = shop_teacher.attach(model, args.shop_teacher, args.shop_teacher_lineage, args.seed,
+                                                       out / "shop_teacher.jsonl")
+        (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+        print(f"shop teacher: {manifest['shop_teacher']['n_labels']} labels of {args.shop_teacher_lineage}, "
+              f"updates 1-{shop_teacher.LAST_UPDATE}, bank {manifest['shop_teacher']['sha256']['fit'][:12]}")
     callbacks = [
         stats_callback(dead_end_log=out / "dead_ends.jsonl"),
     ]
     import os
+    if hasattr(args, "joker_layer"):                         # each env's first deal, after learn()'s first reset
+        callbacks.append(jol.first_deals_callback(joker, out / "manifest.json"))
     if os.environ.get(DEAL_LOG_ENV):                         # shop19 smoke only: the deals played, beside the run
         callbacks.append(deal_log_callback(out / "deal_names.txt", int(os.environ[DEAL_LOG_ENV])))
     anchor = manifest.get("milestone_anchor")                # set by --init-from, kept through recoveries
-    callbacks.append(milestone_callback(out / "ckpt", anchor, layer=layer) if anchor is not None else
+    ledger = out.name if hasattr(args, "joker_layer") else None   # shop26 Stage C: artifacts.jsonl (record_artifact)
+    callbacks.append(milestone_callback(out / "ckpt", anchor, layer=layer, ledger=ledger) if anchor is not None else
                      CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))
     if getattr(args, "keep_ckpt", 0):                        # opt-in retention, after the save of the same step
         import re
@@ -894,10 +977,7 @@ def main() -> None:
     try:
         model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not start)
         dt = time.perf_counter() - t0
-        model.save(str(out / "final"))
-        if layer is not None:
-            import spectral_layer as sl
-            sl.write_sidecar(layer, out / "final.zip")
+        save_final(model, out, layer, ledger)
     finally:
         # ends the workers and their hand pools, also after a crash: non-daemon workers would
         # otherwise keep a crashed run alive with no progress (run08 review, A1)
