@@ -1,4 +1,8 @@
-# Round 33 Step 1 amendment A1 v2: one scoped verification round after build review r3 (DRAFT, 26 Nov 2026)
+# Round 33 Step 1 amendment A1 v3: one scoped verification round after build review r3 (DRAFT, 26 Nov 2026)
+
+**v3 (about 08:40 SGT 26 Nov).** Folds in council round 2: `advisor/round33_a1_sol_r2.md` (DISAGREE, points 2, 4, 5,
+exact texts taken) and `advisor/round33_a1_opus_r2.md` (DISAGREE, points 1, 2; notes 4, 5). Where they met (Opus 1's
+list of prescribed behaviours and Sol 4's exclusion of verified pauses), the list names Sol's pause rule.
 
 **v2 (about 08:10 SGT 26 Nov).** Folds in council round 1: `advisor/round33_a1_sol.md` (DISAGREE, points 2, 4, 5) and
 `advisor/round33_a1_opus.md` (DISAGREE, points 1, 2; notes 3, 6, 7, 8, 10). Where the seats differed on what follows a
@@ -25,21 +29,30 @@ what follows from it.
 
 **A1.1 One verification round (r4).** A fresh Sol (gpt-6.2-sol, high, normal speed) checks only:
 - whether the code meets each of the five r3 properties, re-running r3's probes;
-- any defect introduced by the r3-fix diff (`git diff 07ea191d0 <r4 head> -- scripts tests`);
+- any defect introduced by the r3-fix diff (`git diff 07ea191d0 <r4 head> -- scripts native tests`);
 - under this severity rule: blocking if it can admit wrong evidence, move a gate, certify a capped or failed run,
   let a run exceed its frozen cap undetected, or refuse, cap or leave unresolved a run or arm that v3 admits.
+
+For this rule, "v3 admits" means v3 as read through the interpretations below once the council passes A1. Behaviour
+they prescribe is not a finding: excluding only verified out-of-band pauses and charging intervals that cannot be
+verified, refusing certification when no time bound can be established, and the floored Linux cap with the Linux fit
+under it. r4 checks that the code implements them.
 
 It does not re-review code that r3 found sound. A defect r4 finds outside this scope that meets the severity rule is
 still blocking under A1.2. r4 records the exact reviewed head and which arms each finding blocks. Evidence launches only
 at the r4 head, or at a head whose `scripts/`, `native/` and `tests/` equal it. The Sol settings (high, normal speed)
 follow the owner's 24 Nov 2026 global rule, which supersedes the project AGENTS.md's 12 Nov xhigh/priority text.
 
-**A1.2 Disposition after r4.** If r4 reports a blocking finding, it is logged, and no evidence arm that depends
-on the affected path launches under A1. Those arms cannot start within section 7's 72 h clause, so they are unresolved
-under it (an unresolved (a) or (b1) stops the teacher, Q4); the council cannot authorise a launch on that code. An
-unaffected arm may proceed only if its own prerequisites, the section 8 order and the original start deadline permit it.
-The disposition is reported to the owner. There is no fifth round. Non-blocking findings are logged, and launch
-proceeds under the frozen launch checks.
+**A1.2 Disposition after r4.** If r4 reports a blocking finding, log it and report it to the owner. Under A1,
+every arm that r4 names, or whose dependence on the affected path is in doubt, stays blocked from launch. An affected
+arm remains pending until section 7's 72 h deadline, when its failure to start makes it unresolved. An unresolved (a)
+or (b1) stops the teacher (Q4). An unaffected arm may proceed only if its prerequisites, section 8's order and the
+original start deadline permit it. There is no fifth round. Log non-blocking findings and apply the frozen launch
+checks.
+
+**A1.2a The r4 head is the final code.** Section 4's "corrected under section 12" has no rounds left after r4. A code
+defect found after r4 (at the minimum tests, the fixture smoke or I0) cannot be patched for launch: the arms it touches
+wait under section 7 and are unresolved when the 72 h clause runs out.
 
 **A1.3 Clock trigger.** If r4 has not passed by 27 Nov 2026 12:00 SGT (04:00Z), the coordinator brings the state to the
 owner at once, because (a) should start by about 23:30 SGT 28 Nov to leave room for (b1) and (b2) (a planning time, not a new limit; the only
@@ -53,14 +66,17 @@ frozen. The fixes implement the frozen text; where a fix chooses an interpretati
 
 - **Mac active time vs Linux wall time (section 7).** Mac caps count elapsed time while the run's processes run,
   summed over resumed segments, excluding verified process-group pauses and system sleep. The watchdog records planned
-  pauses (its pause command). If an out-of-band pause is discovered, it is reconciled from reliable timing evidence or
-  certification is refused; the build charges any stop the watchdog did not itself perform as active time and logs it.
+  pauses (its pause command). If an out-of-band pause is discovered, log it and reconcile it from reliable timing
+  evidence before making a Mac cap decision that depends on the interval. Exclude the verified pause. If the interval
+  cannot be reconciled, refuse certification. The build verifies such a pause as the interval between consecutive ticks
+  at which every process of the run's group was observed stopped; intervals adjoining a running or unreadable
+  observation are charged as active time.
   Linux caps count elapsed wall time from launch through the final write, including pauses and sleep.
 - **Crash recovery.** The active total and the recovery timestamp are persisted from the same sample before any delayed
   ledger write. After confirming the old process group is gone, the elapsed interval from the last trustworthy sample
   to resume is charged using a clock that bounds elapsed time across the interval, including sleep (Mac
-  `clock_gettime(CLOCK_MONOTONIC)`, Linux `CLOCK_BOOTTIME`, both within one boot, identified by `kern.boottime` or
-  `/proc/sys/kernel/random/boot_id`). Wall timestamps are used only with evidence that their difference is an upper
+  `clock_gettime(CLOCK_MONOTONIC_RAW)` with `kern.bootsessionuuid`, Linux `CLOCK_BOOTTIME` with
+  `/proc/sys/kernel/random/boot_id`, in both cases requiring matching boot identifiers and a valid elapsed bound). Wall timestamps are used only with evidence that their difference is an upper
   bound. The charge is rounded up. If a bound cannot be established (for example a reboot between the last sample and
   resume, or a clock reading that went backwards within that interval), certification is refused.
 - **Linux eligibility.** "The Mac, at I0's Mac price and worker count, would finish the arm within its own cap"
