@@ -1,0 +1,6 @@
+{"active_seconds": 1.02, "host": "lostcase", "mode": "run", "pid": 1, "status": "ok", "unit": "one"}
+{"active_seconds": 0.020000000000000018, "host": "lostcase", "mode": "run", "pid": 1, "status": "killed", "unit": "two"}
+{"active_seconds": 1.02, "host": "lostcase", "mode": "run", "pid": 1, "status": "ok", "unit": "one"}
+{"active_seconds": 0.020000000000000018, "host": "lostcase", "mode": "run", "pid": 1, "status": "killed", "unit": "two"}
+{"active_seconds": 1.02, "host": "lostcase", "mode": "run", "pid": 1, "status": "ok", "unit": "one"}
+{"active_seconds": 0.020000000000000018, "host": "lostcase", "mode": "run", "pid": 1, "status": "killed", "unit": "two"}

@@ -1,0 +1,24 @@
+pair_stop: RED AssertionError: started treatment after first unsupported condition: [False, True]
+zero_debit: RED AssertionError: legal free reroll rejected with cash -1: [], refusal=True
+missing_price: RED KeyError: 'reroll_cost'
+k4_known_illegal: RED AssertionError: known unavailable K4 use stopped the pair: unreconstructable action: UseConsumable
+blind_relabel: RED AssertionError: credited ['A8-Boss'] to the wrong blind
+join_duplicate: RED AssertionError: accepted ambiguous artifact keys
+join_foreign: RED AssertionError: accepted foreign firing key
+join_wrong_step: RED AssertionError: accepted a stop against the archived reroll helper
+join_wrong_blob: RED AssertionError: accepted a value under the wrong blob digest
+missing_map_detail: RED AssertionError: normalized refusal lost the map message
+absent_anchor: RED TypeError: 'NoneType' object is not iterable
+normalized_shape: RED AssertionError: pack classified as reconstruction gap
+descriptor_leak: RED AssertionError: private descriptor key reached child stdin
+receipt_oversized: RED AssertionError: accepted timing receipt for 21 units
+receipt_against_empty_frame: RED AssertionError: chose D=256 from a timing receipt impossible for this frame
+equality_fit: RED AssertionError: equal forecast misses: active=0.5294117647058824 D=128
+resume_incomplete: RED AssertionError: resume reported complete from filename alone
+unbound_dlog: RED AssertionError: scoring launched with a D log unbound to a receipt or allocation
+cap_before_refill: RED AssertionError: dispatched again after the deadline: [('one', 0.0), ('two', 1.02)]
+wrong_game_manifest: RED AssertionError: an anchor from one deal was attached to another deal's allocated weight
+no_candidate: RED AssertionError: K4 scored without taking any candidate action
+cleanup_charge: RED AssertionError: lost launch charge on worker-log failure
+wall_through_last_worker: RED AssertionError: charged result processing after the last worker had ended: wall=1.04, active={'one': 1.02}
+worker_process_identity: PASS
