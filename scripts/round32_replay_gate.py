@@ -1,26 +1,46 @@
 """Round 32 Phase 2 replay gate: Check 1 and Check 2 over `lists/rr78_replay20.tsv` (plan 6.2 as amended by A3 v3
-item 3 and A5 v3 option (ii); build stage 1 brief deliverable 5).
+item 3 and A5 v3 option (ii); build stage 1 brief deliverable 5; code review r1 G1-G6).
 
-    python scripts/round32_replay_gate.py --verdict OUT.json --capture CAPTURE_DIR --campaign-log LOG.tsv \
+    python scripts/round32_replay_gate.py --verdict OUT.json --capture OUT/capture --campaign-log LOG.tsv \
         [--replay-list notes/decisions/rust_port/round32/lists/rr78_replay20.tsv]
 
-`run` refuses, writing nothing, unless the last campaign-log row of phase "freeze" carrying `gate_head=<40 hex>` and
-`map_sha256=<64 hex>` names the repository HEAD and the sha256 of `round32/phase2_map.md`, and unless neither the
-verdict nor its start marker `<verdict>.started` exists. It then writes the marker, computes everything in memory,
-prints no per-evaluation result, and writes the verdict once through a temporary file renamed onto it. The first
-verdict file, complete or incomplete, binds.
+`run` refuses (GateRefused), writing nothing, unless:
+- the replay list's bytes hash to the plan's pin, `rust_scripted_shop.ROUND32_LIST_SHA256["rr78_replay20"]`;
+- the last campaign-log row of phase "freeze" carrying `gate_head=<40 hex>` and `map_sha256=<64 hex>` names the
+  repository HEAD, and every file the gate loads from `scripts/` (`implementation_files`), the map and the list are the
+  bytes of that commit (`git ls-tree HEAD`), and the map hashes to map_sha256;
+- the verdict does not exist, and the freeze scope's claim is free (`_claim`).
+
+**One binding execution per freeze** (G6). A freeze scope is the campaign log and the frozen (gate_head, map_sha256).
+Its claims are directories under `<campaign log>.gate-claims/`, made with `mkdir` (exclusive, so concurrent runs in
+threads or processes get exactly one winner): `attempt-1`, `attempt-2` (the one pre-declared retry) and `published`.
+The winning run writes its start marker `<verdict>.started` (`.retry.started` for the retry) holding its inputs,
+computes everything in memory, prints no per-evaluation result, and publishes the verdict once: a temporary file in
+the verdict's folder renamed onto the verdict, refused if a verdict appeared meanwhile. The first verdict, complete or
+incomplete, binds. The retry runs only after an attempt that published nothing, with a campaign-log row of phase
+"gate_retry" naming the same gate_head and map_sha256, at the same verdict path and inputs.
+
+**Inputs from acceptance** (G3). `capture` is the `capture/` folder of the production dispatcher OUT. The games are
+`round32_check.accepted_games(OUT, "census")`, each re-verified against its acceptance row, and every part is read at
+the path its row binds and parsed from bytes that hash to the bound sha256 (`_accepted_part`); a part changed after
+acceptance stops the run. Replay and fresh inputs come only from accepted games.
 
 - **Check 1** (per firing): the fixture's full snapshot, `round32_rr_bare.fire(exact_history=True)` with the original
   deal and visit; the initial hash, the ordered helper actions (type and entity sort id), every post-step hash and the
   stop compare with the fixture.
-- **Check 2** (per evaluation k, 49 in all): the decision row's public part rebuilt by the frozen map with draw
-  `round32-p2-A:0` (after the scorability checker passes it), then `check2_fire` with the original deal and visit at
-  the recorded reroll count k. Outcome, the full eligible set, the chosen pair, both trade legs and the next decision
-  compare with the archive through the canonical rebinding (`compare_evaluation`).
-- **A5's Check 2 mode** lives only here (`check2_fire`): an R trial whose post-trade board holds Fortune Teller or Satellite
-  runs at the reconstructed usage and is compared on merit, and a chosen or recorded trade buying either executes. A
-  decision state holding either joker stays "private history". The scoring modules never import this module.
-- **A5's fresh validation set** (`fresh_set`), evaluated like Check 2, must also match.
+- **Check 2** (per evaluation k, 49 in all; `_check2`): the evaluation's decision row is bound to its firing, visit,
+  count, point (the kind (a) exit at k = 0, the kind (b) post-reroll point at k >= 1), artifact keys and public digest
+  (`bound_decision`, G2). Its public part is rebuilt by the frozen map with draw `round32-p2-A:0`, after the
+  scorability checker passes it with the archived RR78 visit facts; then `check2_fire` runs with the original deal and
+  visit at count k and never sees the archived decision. Outcome, the full eligible set, the chosen pair, both trade
+  legs and the next decision compare with the archive through the canonical rebinding (`compare_evaluation`), which
+  first validates the archived firing as one consistent record (`archived_firing`, G1).
+- **A5's Check 2 mode** lives only here (`check2_fire`): an R trial whose post-trade board holds Fortune Teller or
+  Satellite runs at the reconstructed usage and is compared on merit, and a chosen or recorded trade buying either
+  executes. A decision state holding either joker stays "private history". The scoring modules never import this module.
+- **A5's fresh validation set** (`fresh_set`), evaluated like Check 2, must also match. A missing or ambiguous
+  selection fact, or an accepted game whose records part is absent or unreadable, leaves the population unknown:
+  `fresh_set["incomplete"]`, and the verdict does not pass (G4).
 
 Statuses: a comparison is "equal", "mismatch" (a failure), or "unavailable", "unscorable" or "ambiguous" (incomplete).
 An unexpected exception inside one comparison is recorded as "unavailable" with its type: incomplete, never a pass.
@@ -28,8 +48,12 @@ An unexpected exception inside one comparison is recorded as "unavailable" with 
 from __future__ import annotations
 
 import argparse
+import ast
 import csv
+import functools
+import gzip
 import hashlib
+import io
 import json
 import os
 import re
@@ -37,35 +61,73 @@ import subprocess
 import sys
 from pathlib import Path
 
+import replacement_rule as rr
 import round32_capture as rc
+import round32_check as acceptance
 import round32_p2_check as checker
 import round32_p2_map as pm
 import round32_rr_bare as rb
-import replacement_rule as rr
+import rust_scripted_shop as rss
 from jackdaw.engine.actions import BuyCard, SellCard
 
-ROOT = Path(__file__).resolve().parents[1]
-MAP_MD = ROOT / "notes" / "decisions" / "rust_port" / "round32" / "phase2_map.md"
-REPLAY_LIST = ROOT / "notes" / "decisions" / "rust_port" / "round32" / "lists" / "rr78_replay20.tsv"
+ROOT = Path(__file__).resolve().parents[1]          # the checkout whose HEAD the freeze names (tests patch it)
+SOURCE = Path(__file__).resolve().parents[1]        # where this process loaded the gate from
+MAP_REL = "notes/decisions/rust_port/round32/phase2_map.md"
+LIST_REL = "notes/decisions/rust_port/round32/lists/rr78_replay20.tsv"
+MAP_MD, REPLAY_LIST = SOURCE / MAP_REL, SOURCE / LIST_REL
+LIST_SHA256 = rss.ROUND32_LIST_SHA256["rr78_replay20"]
 CHECK2_DRAW = "round32-p2-A:0"
 EXPECTED_EVALS, EXPECTED_FIRINGS, FRESH_MAX = 49, 20, 20
 DISCLOSED = ((1, 980052), (1, 980254), (1, 980607))               # A5 Freeze reading 2
-AGENT = "shop13c_s{copy}+ov2"
-HELPER_TYPES = {rc.REROLL: "Reroll", rc.SELL_JOKER: "SellCard", rc.BUY: "BuyCard"}
 NEXT_ROUND = {"type": "NextRound", "entity_sid": None, "target_sids": []}
 INCOMPLETE = ("unavailable", "unscorable", "ambiguous")
-FRESH_DEFINITION = ("every R evaluation k of an accepted Phase 1 RR78 firing (every records file under the capture's "
-                    "records folder) whose decision row has ante 4-8 and a board holding neither Fortune Teller nor "
-                    "Satellite, and whose r_pairs rows at (firing, k) include a buy of either, outside the six games "
-                    "of rr78_replay20.tsv and the disclosed copy-deals (copy 1 of 980052, 980254, 980607); members: "
-                    "the first 20 by ascending SHA-256 hex of round32-a5-fresh-v1:<firing key>:<k>")
+FRESH_DEFINITION = ("every R evaluation k of an RR78 firing in a Phase 1 game the production dispatcher OUT accepted "
+                    "(round32_check.accepted_games, records read at the bytes the acceptance row binds) whose decision "
+                    "row has ante 4-8 and a board holding neither Fortune Teller nor Satellite, and whose r_pairs rows "
+                    "at (firing, k) include a buy of either, outside the six games of rr78_replay20.tsv and the "
+                    "disclosed copy-deals (copy 1 of 980052, 980254, 980607); members: the first 20 by ascending "
+                    "SHA-256 hex of round32-a5-fresh-v1:<firing key>:<k>")
 A5_NOTE = ("A5 v3 (option (ii)) was adopted after its trigger was seen: firing 1:980607:16:111 is the case known before "
            "the gate ran, and the coordinator had seen that firing's Fortune Teller pair statistics. The Check 2 "
            "exception tests the reconstructed-usage approximation; it does not license it in scoring.")
 
 
 class GateRefused(RuntimeError):
-    """The gate does not run (no frozen row, another head or map, or an earlier start)."""
+    """The gate does not run (another list, head, implementation or map, an earlier verdict or claim)."""
+
+
+class ArchiveGap(ValueError):
+    """Archived evidence that is missing, malformed, inconsistent ("unavailable") or ambiguous ("ambiguous")."""
+
+    def __init__(self, why: str, status: str = "unavailable") -> None:
+        super().__init__(why)
+        self.status = status
+
+
+def _int(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _need(cond, why: str, status: str = "unavailable") -> None:
+    if not cond:
+        raise ArchiveGap(why, status)
+
+
+def _fields(v, keys: tuple, where: str) -> dict:
+    _need(isinstance(v, dict), f"{where}: not an object")
+    _need(not (missing := [k for k in keys if k not in v]), f"{where}: missing {missing if isinstance(v, dict) else ''}")
+    return v
+
+
+def _ints(v: dict, keys: tuple, where: str) -> None:
+    _need(all(_int(v[k]) for k in keys), f"{where}: {[k for k in keys if not _int(v[k])]} not ints")
+
+
+def _key_parts(key) -> tuple[int, int, int, int]:
+    """(copy, deal, visit, step) of a firing key `copy:deal:visit:step`."""
+    parts = key.split(":") if isinstance(key, str) else []
+    _need(len(parts) == 4 and all(p.isdigit() for p in parts), f"firing key {key!r} is not copy:deal:visit:step")
+    return tuple(int(p) for p in parts)
 
 
 # ------------------------------------------------------------------------------------------------ Check 2 mode
@@ -114,43 +176,130 @@ def check2_fire(game, deal: int, visit: int, rerolls: int = 0, recorded: dict | 
     return out
 
 
-# ------------------------------------------------------------------------------------------------ comparators
-def _pairs_complete(ev: dict, rows: list) -> bool:
-    """The archived eligible set is complete when its r_pairs rows number pairs_legal minus the inel_* counts."""
+# ------------------------------------------------------------------------------------------------ archived firings (G1)
+FIRING_KEYS = ("key", "stop", "swap_k", "rerolls", "evaluations", "evals", "helpers")
+EVAL_KEYS = ("k", "rerolls_before", "outcome", "next", "decision_row", "pairs", "eval")
+PAIR_KEYS = ("firing", "k", "sell_sid", "buy_sid")
+ROW_COUNTS = tuple(c for c in rr.PAIR_COUNTS if c == "pairs_legal" or c.startswith("inel_"))
+
+
+def archived_firing(firing, r_pairs) -> dict:
+    """The one validated view of an archived RR78 firing that every comparison reads (code review r1 G1), or
+    ArchiveGap. The record must be what `round32_capture.Capture.after_rr` writes from `fire_rr`:
+    - identity: a `copy:deal:visit:step` key, any copy/deal/visit/step field equal to it;
+    - evaluations k = 0..n-1 in order, n = `evaluations` >= 1, each with `rerolls_before` k, a decision in the RR78
+      domain that is "reroll" exactly before the last, distinct decision rows, an R row with the evaluation's outcome
+      and integer pair counts; a swap outcome is the trade branch and its row names the chosen pair;
+    - the firing: `rerolls` n-1, `stop` the last decision's ("swap" for a trade), `swap_k` its k or -1;
+    - helpers in order: one Reroll (no entity) per reroll decision, then for a trade one sale then one buy whose
+      entities are the chosen pair;
+    - the firing's r_pairs rows: each at an evaluation k, integer ids, a unique (sale, buy) identity per k, as many as
+      the evaluation's `pairs`.
+    Returns {"key", "copy", "deal", "visit", "step", "evals": [{**evaluation, "rows": pair rows}], "legs"}."""
+    f = _fields(firing, FIRING_KEYS, "firing")
+    ident = dict(zip(("copy", "deal", "visit", "step"), _key_parts(f["key"])))
+    _need(all(f[x] == v for x, v in ident.items() if x in f), f"firing {f['key']}: identity fields differ from its key")
+    evals = f["evals"]
+    _need(isinstance(evals, list) and evals, "firing: no evaluations")
+    _ints(f, ("evaluations", "rerolls", "swap_k"), "firing")
+    n = len(evals)
+    _need(f["evaluations"] == n, f"firing: evaluations {f['evaluations']} with {n} evaluation records")
+    out = []
+    for j, e in enumerate(evals):
+        where = f"evaluation {j}"
+        _fields(e, EVAL_KEYS, where)
+        _ints(e, ("k", "rerolls_before", "decision_row", "pairs"), where)
+        _need(e["k"] == j and e["rerolls_before"] == j, f"{where}: k {e['k']}, rerolls_before {e['rerolls_before']}")
+        _need(e["next"] in rb.NEXT_DECISIONS and (e["next"] == "reroll") == (j < n - 1),
+              f"{where}: next {e['next']!r} (only the last evaluation ends the firing)")
+        _need((e["outcome"] == "swap") == (e["next"] == "trade"), f"{where}: outcome {e['outcome']!r}, next {e['next']!r}")
+        row = _fields(e["eval"], ("outcome", *ROW_COUNTS), f"{where} R row")
+        _need(row["outcome"] == e["outcome"], f"{where}: R row outcome {row['outcome']!r} != {e['outcome']!r}")
+        _need(all(_int(row[c]) and row[c] >= 0 for c in ROW_COUNTS), f"{where}: R row pair counts not counts")
+        if e["outcome"] == "swap":
+            _fields(row, ("sell_sid", "buy_sid"), f"{where} R row")
+            _ints(row, ("sell_sid", "buy_sid"), f"{where} R row")
+        out.append({**e, "rows": []})
+    _need(len({e["decision_row"] for e in evals}) == n, "firing: two evaluations share a decision row")
+    last = evals[-1]
+    is_trade = last["next"] == "trade"
+    _need(f["rerolls"] == n - 1 and f["stop"] == ("swap" if is_trade else last["next"][len("stop:"):])
+          and f["swap_k"] == (n - 1 if is_trade else -1),
+          f"firing: rerolls {f['rerolls']}, stop {f['stop']!r}, swap_k {f['swap_k']} with {n} evaluations")
+    helpers = f["helpers"]
+    _need(isinstance(helpers, list), "firing: helpers not a list")
+    want = [rc.REROLL] * (n - 1) + ([rc.SELL_JOKER, rc.BUY] if is_trade else [])
+    for i, h in enumerate(helpers):
+        _fields(h, ("type", "entity_sid"), f"helper {i}")
+    _need([h["type"] for h in helpers] == want, f"firing: helper types {[h['type'] for h in helpers]} are not {want}")
+    _need(all(h["entity_sid"] is None for h in helpers[:n - 1]), "firing: a reroll helper names an entity")
+    legs = None
+    if is_trade:
+        legs = [helpers[n - 1]["entity_sid"], helpers[n]["entity_sid"]]
+        chosen = [last["eval"]["sell_sid"], last["eval"]["buy_sid"]]
+        _need(all(_int(x) for x in legs) and legs == chosen, f"firing: trade legs {legs} are not the chosen {chosen}")
+    _need(isinstance(r_pairs, list), "r_pairs: not a list")
+    for i, p in enumerate(r_pairs):
+        if not isinstance(p, dict) or p.get("firing") != f["key"]:
+            _need(isinstance(p, dict) and "firing" in p, f"r_pairs row {i}: no firing key")
+            continue
+        _fields(p, PAIR_KEYS, f"r_pairs row {i}")
+        _ints(p, ("k", "sell_sid", "buy_sid"), f"r_pairs row {i}")
+        _need(0 <= p["k"] < n, f"r_pairs row {i}: k {p['k']} is not an evaluation of the firing")
+        out[p["k"]]["rows"].append(p)
+    for e in out:
+        ident_pairs = [(p["sell_sid"], p["buy_sid"]) for p in e["rows"]]
+        _need(len(set(ident_pairs)) == len(ident_pairs), f"evaluation {e['k']}: a pair identity appears twice",
+              "ambiguous")
+        _need(len(ident_pairs) == e["pairs"], f"evaluation {e['k']}: {len(ident_pairs)} pair rows, pairs {e['pairs']}")
+    return {"key": f["key"], **ident, "evals": out, "legs": legs}
+
+
+def _eligible_complete(ev: dict) -> bool:
+    """The archived eligible set is complete when its r_pairs rows number pairs_legal minus the inel_* counts (R's
+    current_fail stops before recording them)."""
     row = ev["eval"]
-    need = int(row.get("pairs_legal") or 0) - sum(int(v or 0) for c, v in row.items() if c.startswith("inel_"))
-    return len(rows) == need
+    return len(ev["rows"]) == row["pairs_legal"] - sum(row[c] for c in ROW_COUNTS if c.startswith("inel_"))
 
 
 def compare_evaluation(firing: dict, k: int, r_pairs: list, got: dict, ids: dict) -> dict:
     """One archived evaluation against the adapter's (C8): outcome, the full eligible set, the chosen pair, both trade
-    legs and the next decision, captured ids through `ids`. "unavailable" when the archive lacks the evaluation or its
-    full eligible set; never compares a partial set."""
-    evs = [e for e in firing.get("evals") or [] if int(e["k"]) == int(k)]
-    if len(evs) != 1:
-        return {"status": "unavailable", "fields": ["evaluation"]}
-    ev = evs[0]
-    rows = [p for p in r_pairs if p["firing"] == firing["key"] and int(p["k"]) == int(k)]
-    if not _pairs_complete(ev, rows):
-        return {"status": "unavailable", "fields": ["eligible"]}
-    bind = lambda pair: None if pair is None else [ids.get(int(pair[0]), -1), ids.get(int(pair[1]), -1)]  # noqa: E731
-    want_chosen = [ev["eval"]["sell_sid"], ev["eval"]["buy_sid"]] if ev["outcome"] == "swap" else None
-    legs = {int(h["type"]): h["entity_sid"] for h in firing.get("helpers") or [] if int(h["type"]) != rc.REROLL}
-    want_legs = [legs.get(rc.SELL_JOKER), legs.get(rc.BUY)] if ev["next"] == "trade" else None
-    want = {"outcome": ev["outcome"], "eligible": sorted(bind([p["sell_sid"], p["buy_sid"]]) for p in rows),
-            "chosen": bind(want_chosen), "legs": bind(want_legs), "next": ev["next"]}
+    legs and the next decision, captured ids joined to canonical ids through `ids`. "unavailable" (with `why`) when
+    the archived firing is not one complete, consistent record (`archived_firing`), lacks evaluation k or its full
+    eligible set, or names an id outside `ids`; "ambiguous" for a duplicated pair identity. Never compares a partial
+    record."""
+    try:
+        f = archived_firing(firing, r_pairs)
+        _need(_int(k) and 0 <= k < len(f["evals"]), f"no evaluation k={k!r}")
+        ev = f["evals"][k]
+        if not _eligible_complete(ev):
+            return {"status": "unavailable", "fields": ["eligible"], "why": "the archived eligible set is partial"}
+
+        def bind(sid) -> int:
+            _need(sid in ids, f"captured id {sid} is outside the canonical map")
+            return int(ids[sid])
+
+        legs = f["legs"] if ev["next"] == "trade" else None
+        want = {"outcome": ev["outcome"], "eligible": sorted([bind(p["sell_sid"]), bind(p["buy_sid"])]
+                                                             for p in ev["rows"]),
+                "chosen": [bind(ev["eval"]["sell_sid"]), bind(ev["eval"]["buy_sid"])] if ev["outcome"] == "swap"
+                else None,
+                "legs": None if legs is None else [bind(x) for x in legs], "next": ev["next"]}
+    except ArchiveGap as e:
+        return {"status": e.status, "fields": ["archive"], "why": str(e)}
     have = {"outcome": got.get("outcome"), "eligible": sorted([int(a), int(b)] for a, b in got.get("eligible") or []),
             "chosen": None if got.get("chosen") is None else [int(x) for x in got["chosen"]],
             "legs": None if got.get("legs") is None else [int(x) for x in got["legs"]], "next": got.get("next")}
-    fields = [f for f in want if want[f] != have[f]]
+    fields = [x for x in want if want[x] != have[x]]
     return {"status": "mismatch" if fields else "equal", "fields": fields}
 
 
 def compare_check1(fixture: dict, initial_hash: str, firing) -> dict:
     """Check 1 (A3 item 3): the initial hash, every resolved helper action (type, entity sort id) in order, each
     post-step hash and the stop."""
+    helper_types = {rc.REROLL: "Reroll", rc.SELL_JOKER: "SellCard", rc.BUY: "BuyCard"}
     trace = fixture["helper_trace"]
-    want = [(HELPER_TYPES.get(int(h["type"])), h["entity_sid"]) for h in trace]
+    want = [(helper_types.get(int(h["type"])), h["entity_sid"]) for h in trace]
     have = [(type(a["action"]).__name__, a["entity_sid"]) for a in firing.actions]
     fields = [name for name, bad in (("initial_hash", initial_hash != fixture["pre_hash"]),
                                      ("refusal", firing.refusal is not None),
@@ -160,7 +309,110 @@ def compare_check1(fixture: dict, initial_hash: str, firing) -> dict:
     return {"status": "mismatch" if fields else "equal", "fields": fields}
 
 
-# ------------------------------------------------------------------------------------------------ the verdict
+# ------------------------------------------------------------------------------------------------ decision rows (G2)
+def bound_decision(docs: dict, key: str, k: int, deal: int) -> dict:
+    """Evaluation k of firing `key` bound to its own decision row and artifact records (code review r1 G2), or
+    ArchiveGap. The records document is game (copy, deal) of the key and of `deal`; the firing record is unique and
+    valid (`archived_firing`); its evaluation's decision row is unique and is that firing's point at count k (the
+    capture writer's row): same copy, deal and visit, step = firing step + k, phase shop, kind "a" with the NextRound
+    exit proposal at k = 0, kind "b" with `rr_k` = k and no proposal at k >= 1, linked to the firing (`rr_firing`, and
+    `rr_next` and `scripted_exclusions` where present). Its `public_ref` names a public and a hidden record whose keys
+    are [copy, deal, step, order, kind] of the row, whose blobs hash to their names, and whose parts hash to the row's
+    `public_sha256`. Returns {"record", "firing", "evaluation", "row", "public", "hidden", "rr78"}: the archived
+    firing as stored and validated, and `rr78`, the archived visit facts (count k and the recorded decision) for the
+    checker only."""
+    records, public, hidden = docs["records"], docs["public"], docs["hidden"]
+    copy_, gdeal, visit, step = _key_parts(key)
+    _fields(records, ("copy", "deal", "rr_firings", "decisions", "r_pairs"), "records document")
+    _need([records["copy"], records["deal"], deal] == [copy_, gdeal, gdeal],
+          f"records document {records['copy']}:{records['deal']} (deal argument {deal}) is not the game of {key}")
+    firings = [x for x in records["rr_firings"] if isinstance(x, dict) and x.get("key") == key]
+    _need(firings, f"no firing record {key}")
+    _need(len(firings) == 1, f"{len(firings)} firing records {key}", "ambiguous")
+    f = archived_firing(firings[0], records["r_pairs"])
+    _need(_int(k) and 0 <= k < len(f["evals"]), f"no evaluation k={k!r}")
+    ev = f["evals"][k]
+    rows = [r for r in records["decisions"] if isinstance(r, dict) and r.get("row") == ev["decision_row"]]
+    _need(rows, f"no decision row {ev['decision_row']}")
+    _need(len(rows) == 1, f"{len(rows)} decision rows {ev['decision_row']}", "ambiguous")
+    row = _fields(rows[0], ("copy", "deal", "visit", "step", "order", "kind", "phase", "proposal", "rr_firing",
+                            "public_ref", "public_sha256"), "decision row")
+    kind = "a" if k == 0 else "b"
+    _need([row["copy"], row["deal"], row["visit"], row["step"], row["phase"], row["kind"], row["rr_firing"]]
+          == [copy_, gdeal, visit, step + k, "shop", kind, key],
+          f"decision row {row['row']} is not the kind ({kind}) point of {key} at k={k}")
+    if k == 0:
+        _need(isinstance(row["proposal"], dict) and row["proposal"].get("type") == rc.NEXT_ROUND and
+              row.get("rr_k") is None, f"decision row {row['row']}: not the NextRound exit proposal")
+    else:
+        _need(row["proposal"] is None and row.get("rr_k") == k, f"decision row {row['row']}: not post-reroll point {k}")
+    _need(row.get("rr_next", ev["next"]) == ev["next"], f"decision row {row['row']}: rr_next is not the firing's")
+    sx = row.get("scripted_exclusions")
+    if sx is not None:
+        _need(isinstance(sx, dict) and [sx.get(x) for x in ("rule", "firing", "k", "outcome", "next")]
+              == ["RR78", key, k, ev["outcome"], ev["next"]], f"decision row {row['row']}: scripted exclusions differ")
+    ref, want_key = row["public_ref"], [copy_, gdeal, row["step"], row["order"], kind]
+    _need([public.get("copy"), public.get("deal")] == [copy_, gdeal] and
+          all(hidden.get(x, v) == v for x, v in (("copy", copy_), ("deal", gdeal))),
+          "an artifact document is not this game's")
+    for name, doc in (("public", public), ("hidden", hidden)):
+        recs = doc.get("records")
+        _need(_int(ref) and isinstance(recs, list) and 0 <= ref < len(recs) and isinstance(doc.get("blobs"), dict),
+              f"{name} record {ref} absent")
+        _fields(recs[ref], ("key", "parts"), f"{name} record {ref}")
+        _need(recs[ref]["key"] == want_key, f"{name} record {ref}: key {recs[ref]['key']} is not {want_key}")
+    pparts, hparts = public["records"][ref]["parts"], hidden["records"][ref]["parts"]
+    _need(isinstance(pparts, dict) and isinstance(_fields(hparts, ("tree", "perm"), "hidden parts")["tree"], dict),
+          "artifact parts malformed")
+    _need(row["public_sha256"] == rc.public_sha(pparts), f"decision row {row['row']}: public digest differs")
+    names = list(pparts.values()) + list(hparts["tree"].values()) + [hparts["perm"]]
+    blobs = [public["blobs"]] * len(pparts) + [hidden["blobs"]] * (len(names) - len(pparts))
+    _need(all(h in b and rc.sha(b[h]) == h for h, b in zip(names, blobs)), "an artifact blob does not hash to its name")
+    legs = f["legs"] if ev["next"] == "trade" else [None, None]
+    return {"record": firings[0], "firing": f, "evaluation": ev, "row": row, "public": public, "hidden": hidden,
+            "rr78": {"rerolls": k, "next": ev["next"], "sell_sid": legs[0], "buy_sid": legs[1]}}
+
+
+def _check2(game_docs: dict, key: str, k: int, deal: int) -> dict:
+    """One Check 2 evaluation (A3 item 3, A5) from its bound decision row's public and hidden parts."""
+    if any(game_docs.get(x) is None for x in ("records", "public", "hidden")):
+        return {"status": "unavailable", "why": "capture part absent"}
+    try:
+        b = bound_decision(game_docs, key, k, deal)
+    except ArchiveGap as e:
+        return {"status": e.status, "why": str(e)}
+    pub, hid = rc.record_state(b["public"], b["hidden"], int(b["row"]["public_ref"]))
+    visit = b["firing"]["visit"]
+    desc = {"token": "check2", "shape": "shop", "kind": b["row"]["kind"], "visit": visit, "rule": None,
+            "candidate": None, "first_action": dict(NEXT_ROUND), "rr78": b["rr78"]}
+    chk = checker.scorable(pub, hid, desc)
+    if not chk["ok"]:
+        return {"status": "unscorable", "why": chk["reason"]}
+    built = pm.rebuild(pub, desc, CHECK2_DRAW)
+    f = check2_fire(built.game, deal, visit, rerolls=k)
+    if f.refusal is not None or not f.evals:
+        return {"status": "unscorable", "why": f.refusal or "no evaluation"}
+    ev = f.evals[0]
+    legs = [a["entity_sid"] for a in f.actions if isinstance(a["action"], (SellCard, BuyCard))]
+    got = {**ev, "legs": legs if ev["next"] == "trade" else None}
+    res = compare_evaluation(b["record"], k, game_docs["records"]["r_pairs"], got, built.ids)
+    exception = 0 in f.private_trials
+    diag = [s for s in ev["stats"] if s["buy_key"] in rb.PRIVATE] if exception else []
+    return {**res, "exception": exception, "diagnostics": diag}
+
+
+def _check1(fixtures, key: str, deal: int, visit: int) -> dict:
+    from jackdaw.core.game import Game, _from_json
+    hits = [f for f in fixtures or [] if f.get("firing") == key]
+    if len(hits) != 1:
+        return {"status": "unavailable", "why": f"{len(hits)} fixtures"}
+    fx = hits[0]
+    g = Game.from_dict(_from_json(fx["snapshot"]))
+    initial = g.state_hash()
+    return compare_check1(fx, initial, rb.fire(g, deal, visit, exact_history=True))
+
+
+# ------------------------------------------------------------------------------------------------ the verdict (G4)
 def _tally(expected: list, results: list, check: str, keyf, failures: list, incomplete: list) -> None:
     for exp in expected:
         hits = [r for r in results if keyf(r) == exp]
@@ -177,93 +429,225 @@ def _tally(expected: list, results: list, check: str, keyf, failures: list, inco
 
 
 def gate_verdict(expected_evals, check2, expected_firings, check1, fresh, fresh_results) -> dict:
-    """Pass only with all 49 evaluations and 20 Check 1 firings present once and equal, and a non-empty fresh set
-    whose every member is equal (C8). Failures (mismatches) and incomplete comparisons are listed separately."""
+    """Pass only with all 49 evaluations and 20 Check 1 firings present once and equal, and a complete fresh set
+    whose members are unique, number min(population, 20) > 0, and are each equal (C8, code review r1 G4). Failures
+    (mismatches) and incomplete comparisons are listed separately; an incomplete fresh set keeps every comparison."""
     failures: list = []
     incomplete: list = []
     exp_e = [(str(f), int(k)) for f, k in expected_evals]
     exp_f = [str(f) for f in expected_firings]
     members = [(str(f), int(k)) for f, k in fresh["members"]]
+    population = fresh["population_size"]
+    unknown = list(fresh.get("incomplete") or [])
     if len(set(exp_e)) != EXPECTED_EVALS or len(exp_e) != EXPECTED_EVALS:
         incomplete.append({"check": "check2", "status": f"{len(exp_e)} expected evaluations, not {EXPECTED_EVALS}"})
     if len(set(exp_f)) != EXPECTED_FIRINGS or len(exp_f) != EXPECTED_FIRINGS:
         incomplete.append({"check": "check1", "status": f"{len(exp_f)} expected firings, not {EXPECTED_FIRINGS}"})
-    if not members:
+    if not members or not _int(population) or population <= 0:
         incomplete.append({"check": "fresh", "status": "empty fresh set (A5 Freeze reading 1)"})
+    elif len(set(members)) != len(members) or len(members) != min(population, FRESH_MAX):
+        incomplete.append({"check": "fresh", "status": f"{len(members)} members ({len(set(members))} distinct) for a "
+                                                       f"population of {population}, not min(population, {FRESH_MAX})"})
+    if unknown:
+        incomplete.append({"check": "fresh", "status": "the fresh population is unknown", "why": unknown[:20]})
     ek = lambda r: (str(r["firing"]), int(r["k"]))                                     # noqa: E731
     _tally(exp_e, check2, "check2", ek, failures, incomplete)
     _tally(exp_f, check1, "check1", lambda r: str(r["firing"]), failures, incomplete)
-    _tally(members, fresh_results, "fresh", ek, failures, incomplete)
+    _tally(list(dict.fromkeys(members)), fresh_results, "fresh", ek, failures, incomplete)
     exceptions = [[r["firing"], int(r["k"])] for r in list(check2) + list(fresh_results) if r.get("exception")]
     return {"pass": not failures and not incomplete, "failures": failures, "incomplete": incomplete,
             "exception_evaluations": exceptions,
-            "fresh_set": {"definition": fresh["definition"], "population_size": int(fresh["population_size"]),
-                          "members": [list(m) for m in fresh["members"]]},
+            "fresh_set": {"definition": fresh["definition"], "population_size": population,
+                          "members": [list(m) for m in fresh["members"]], "incomplete": unknown},
             "a5_note": A5_NOTE}
 
 
-# ------------------------------------------------------------------------------------------------ A5's fresh set
+# ------------------------------------------------------------------------------------------------ A5's fresh set (G4)
 def fresh_hash(key: str, k: int) -> str:
     return hashlib.sha256(f"round32-a5-fresh-v1:{key}:{int(k)}".encode()).hexdigest()
 
 
-def fresh_set(records: list, replay_list: list, disclosed) -> dict:
-    """A5 option (ii) with Freeze readings 1 and 2 (`FRESH_DEFINITION`). Prints nothing."""
+def selection_facts(doc) -> tuple[tuple[int, int], list[tuple[str, int]]]:
+    """((copy, deal), [(firing key, k) of each evaluation that qualifies]) of one records document, or ArchiveGap
+    when a fact the selection needs is missing or ambiguous: every firing (unique key of this game) and evaluation
+    (unique k, an integer `decision_row` naming exactly one decision row with an integer ante and a board of keyed
+    cards), and every r_pairs row (firing, k and buy_key of an evaluation of this game)."""
+    d = _fields(doc, ("copy", "deal", "decisions", "rr_firings", "r_pairs"), "records document")
+    _ints(d, ("copy", "deal"), "records document")
+    _need(all(isinstance(d[x], list) for x in ("decisions", "rr_firings", "r_pairs")), "records lists malformed")
+    rows: dict[int, list] = {}
+    for r in d["decisions"]:
+        _need(isinstance(r, dict) and _int(r.get("row")), "a decision row without an integer row id")
+        rows.setdefault(r["row"], []).append(r)
+    evals: dict[tuple[str, int], dict] = {}
+    for f in d["rr_firings"]:
+        _fields(f, ("key", "evals"), "firing")
+        _need(_key_parts(f["key"])[:2] == (d["copy"], d["deal"]), f"firing {f['key']} is not this game's")
+        _need(isinstance(f["evals"], list), f"firing {f['key']}: evaluations malformed")
+        for e in f["evals"]:
+            _fields(e, ("k", "decision_row"), f"firing {f['key']} evaluation")
+            _ints(e, ("k", "decision_row"), f"firing {f['key']} evaluation")
+            _need((f["key"], e["k"]) not in evals, f"evaluation {f['key']} k={e['k']} appears twice", "ambiguous")
+            hits = rows.get(e["decision_row"], [])
+            _need(len(hits) == 1, f"evaluation {f['key']} k={e['k']}: {len(hits)} decision rows {e['decision_row']}",
+                  "ambiguous" if hits else "unavailable")
+            row = _fields(hits[0], ("ante", "board"), f"decision row {e['decision_row']}")
+            _need(_int(row["ante"]) and isinstance(row["board"], list) and
+                  all(isinstance(b, dict) and isinstance(b.get("key"), str) for b in row["board"]),
+                  f"decision row {e['decision_row']}: ante or board malformed")
+            evals[(f["key"], e["k"])] = row
+    buys: dict[tuple[str, int], set] = {}
+    for p in d["r_pairs"]:
+        _fields(p, ("firing", "k", "buy_key"), "r_pairs row")
+        _need((p["firing"], p["k"]) in evals, f"r_pairs row of an unknown evaluation {p['firing']} k={p['k']}")
+        buys.setdefault((p["firing"], p["k"]), set()).add(str(p["buy_key"]))
+    qual = [x for x, row in evals.items() if 4 <= row["ante"] <= 8 and not {b["key"] for b in row["board"]} &
+            set(rb.PRIVATE) and buys.get(x, set()) & set(rb.PRIVATE)]
+    return (d["copy"], d["deal"]), qual
+
+
+def fresh_set(records: list, replay_list: list, disclosed, unknown: list | None = None) -> dict:
+    """A5 option (ii) with Freeze readings 1 and 2 (`FRESH_DEFINITION`). `incomplete` lists every reason the
+    population is not known (a selection fact missing or ambiguous, a game's document twice, `unknown` from the
+    caller); the members are then drawn from the known part only. Prints nothing."""
     out_games = {(int(r["copy"]), int(r["deal"])) for r in replay_list} | {(int(c), int(d)) for c, d in disclosed}
-    population = []
-    for doc in records:
-        if (int(doc["copy"]), int(doc["deal"])) in out_games:
+    gaps, seen, population = list(unknown or []), set(), set()
+    for n, doc in enumerate(records):
+        game = (doc.get("copy"), doc.get("deal")) if isinstance(doc, dict) else None
+        if game in out_games:
             continue
-        rows = {int(r["row"]): r for r in doc["decisions"]}
-        buys: dict = {}
-        for p in doc["r_pairs"]:
-            buys.setdefault((p["firing"], int(p["k"])), set()).add(str(p["buy_key"]))
-        for f in doc["rr_firings"]:
-            for ev in f["evals"]:
-                row = rows.get(int(ev["decision_row"])) if ev.get("decision_row") is not None else None
-                if row is None or not 4 <= int(row["ante"]) <= 8:
-                    continue
-                if {str(b["key"]) for b in row["board"]} & set(rb.PRIVATE):
-                    continue
-                if buys.get((f["key"], int(ev["k"])), set()) & set(rb.PRIVATE):
-                    population.append((str(f["key"]), int(ev["k"])))
-    population = sorted(set(population), key=lambda x: fresh_hash(*x))
-    return {"members": [list(x) for x in population[:FRESH_MAX]], "population_size": len(population),
-            "definition": FRESH_DEFINITION}
+        try:
+            game, qual = selection_facts(doc)
+        except ArchiveGap as e:
+            gaps.append(f"records document {n} ({game}): {e}")
+            continue
+        if game in seen:
+            gaps.append(f"game {game}: two records documents")
+            continue
+        seen.add(game)
+        population |= set(qual)
+    ranked = sorted(population, key=lambda x: fresh_hash(*x))
+    return {"members": [list(x) for x in ranked[:FRESH_MAX]], "population_size": len(ranked),
+            "definition": FRESH_DEFINITION, "incomplete": gaps}
 
 
-# ------------------------------------------------------------------------------------------------ the run
-def _freeze_row(campaign_log: Path) -> tuple[str, str]:
-    rows = list(csv.DictReader(Path(campaign_log).open(), delimiter="\t"))
-    for r in reversed(rows):
-        dec = r.get("decision") or ""
-        h, m = re.search(r"gate_head=([0-9a-f]{40})\b", dec), re.search(r"map_sha256=([0-9a-f]{64})\b", dec)
-        if r.get("phase") == "freeze" and h and m:
-            return h.group(1), m.group(1)
-    raise GateRefused(f"{campaign_log}: no freeze row with gate_head=<40 hex> and map_sha256=<64 hex>")
+# ------------------------------------------------------------------------------------------------ accepted inputs (G3)
+PARTS = ("records", "public", "hidden", "fixtures")
 
 
-def _refuse_unless_frozen(verdict: Path, campaign_log: Path) -> Path:
-    gate_head, map_sha = _freeze_row(campaign_log)
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
-                          check=True).stdout.strip()
-    if head != gate_head:
-        raise GateRefused(f"repository head {head} is not the frozen gate_head {gate_head}")
-    if hashlib.sha256(MAP_MD.read_bytes()).hexdigest() != map_sha:
-        raise GateRefused(f"the sha256 of {MAP_MD.name} is not the frozen map_sha256 {map_sha}")
-    marker = verdict.with_name(verdict.name + ".started")
-    for p in (verdict, marker):
-        if p.exists():
-            raise GateRefused(f"{p.name} exists: the first gate verdict binds and the gate runs once")
-    return marker
+def _parse(part: str, raw: bytes):
+    doc = json.loads(gzip.decompress(raw))
+    if part == "public":                               # the scorer's read boundary (`round32_capture.load_public`)
+        if not isinstance(doc, dict) or doc.get("schema") != rc.SCHEMA + "/public" or rc.public_doc_failures(doc):
+            raise ValueError("the public part does not conform to the frozen schema")
+    if part == "fixtures" and isinstance(doc, dict):
+        return doc.get("fixtures", doc)
+    return doc
 
 
-def _part(capture: Path, part: str, copy_: int, deal: int):
-    p = Path(capture) / part / f"{AGENT.format(copy=copy_)}_{deal}.json.gz"
-    if not p.exists():
-        return None
-    doc = rc.load_public(p) if part == "public" else rc.load_part(p)
-    return doc.get("fixtures", doc) if part == "fixtures" and isinstance(doc, dict) else doc
+def _accepted_part(game: dict, part: str):
+    """One accepted game's part, parsed from the bytes at the path its acceptance row binds, which must hash to the
+    bound sha256 (ValueError otherwise: a part changed after acceptance stops the run). (None, reason) for a part the
+    row binds absent or does not bind; (None, reason) for a part whose bytes do not parse; else (document, None)."""
+    row = game["ledger"]
+    meta = (row.get("parts") or {}).get(part)
+    if meta is None or part in (row.get("absent") or []):
+        return None, f"{part} part {'bound absent' if meta is not None else 'not captured'}"
+    raw = (Path(game["capture_dir"]) / meta["file"]).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != meta["sha256"]:
+        raise ValueError(f"{part} part of an accepted game is not the bytes its acceptance row binds")
+    try:
+        return _parse(part, raw), None
+    except Exception as e:  # noqa: BLE001 (recorded; the comparisons that need it are incomplete)
+        return None, f"{part} part unreadable ({type(e).__name__})"
+
+
+def _load(games: dict, key: tuple, errors: list) -> dict:
+    """One game's four accepted parts; a part that is not accepted, absent or unreadable is None."""
+    if key not in games:
+        return {p: None for p in PARTS}
+    out = {}
+    for part in PARTS:
+        out[part], why = _accepted_part(games[key], part)
+        if why and not (part == "fixtures" and why.endswith("not captured")):
+            errors.append(f"copy {key[0]} deal {key[1]}: {why}")
+    return out
+
+
+def _slim(doc):
+    """What `selection_facts` reads of one records document, keeping malformed structures as they are."""
+    def keep(v, keys):
+        return {k: v[k] for k in keys if k in v} if isinstance(v, dict) else v
+
+    d = keep(doc, ("copy", "deal", "decisions", "rr_firings", "r_pairs"))
+    if not isinstance(d, dict):
+        return d
+    if isinstance(d.get("decisions"), list):
+        d["decisions"] = [keep(r, ("row", "ante", "board")) for r in d["decisions"]]
+        for r in d["decisions"]:
+            if isinstance(r, dict) and isinstance(r.get("board"), list):
+                r["board"] = [keep(b, ("key",)) for b in r["board"]]
+    if isinstance(d.get("rr_firings"), list):
+        d["rr_firings"] = [keep(f, ("key", "evals")) for f in d["rr_firings"]]
+        for f in d["rr_firings"]:
+            if isinstance(f, dict) and isinstance(f.get("evals"), list):
+                f["evals"] = [keep(e, ("k", "decision_row")) for e in f["evals"]]
+    if isinstance(d.get("r_pairs"), list):
+        d["r_pairs"] = [keep(p, ("firing", "k", "buy_key")) for p in d["r_pairs"]]
+    return d
+
+
+def compute(capture: Path, replay_rows: list) -> dict:
+    """Both checks and the fresh set, in memory; the verdict document. The inputs are the accepted games of the
+    production OUT (`capture`'s parent, module docstring). Everything is loaded and the fresh set is selected before
+    the first comparison, so a load failure cannot strand a run after the checker has seen a Phase 1 state. A replay
+    game that is not accepted, or whose part is absent or unreadable, makes its comparisons unavailable; an accepted
+    game outside the exclusions whose records part is absent or unreadable leaves the fresh population unknown."""
+    capture = Path(capture)
+    games = acceptance.accepted_games(capture.parent, "census")
+    if any(Path(g["capture_dir"]).resolve() != capture.resolve() for g in games.values()):
+        raise ValueError(f"{capture} is not the capture folder of its OUT's acceptance rows")
+    errors: list = []
+    replay = {(int(r["copy"]), int(r["deal"])): None for r in replay_rows}
+    for key in replay:
+        replay[key] = _load(games, key, errors)
+        if key not in games:
+            errors.append(f"replay game copy {key[0]} deal {key[1]}: not accepted")
+    out_games = set(replay) | {(int(c), int(d)) for c, d in DISCLOSED}
+    records, unknown = [], []
+    for key in sorted(games):
+        if key in out_games:
+            continue
+        doc, why = _accepted_part(games[key], "records")
+        if doc is None:
+            unknown.append(f"copy {key[0]} deal {key[1]}: {why}")
+        else:
+            records.append(_slim(doc))
+    fresh = fresh_set(records, replay_rows, DISCLOSED, unknown)
+    loaded = dict(replay)
+    for f, _ in fresh["members"]:
+        key = tuple(_key_parts(f)[:2])
+        if key not in loaded:
+            loaded[key] = _load(games, key, errors)
+
+    expected_firings, expected_evals, check1, check2 = [], [], [], []
+    for r in replay_rows:
+        copy_, deal, visit, step = int(r["copy"]), int(r["deal"]), int(r["visit"]), int(r["step"])
+        key = f"{copy_}:{deal}:{visit}:{step}"
+        expected_firings.append(key)
+        g = loaded[(copy_, deal)]
+        check1.append({"firing": key, **_guarded(_check1, g["fixtures"], key, deal, visit)})
+        for k in range(int(r["rerolls"]) + 1):
+            expected_evals.append((key, k))
+            check2.append({"firing": key, "k": k, **_guarded(_check2, g, key, k, deal)})
+    fresh_results = []
+    for key, k in fresh["members"]:
+        c, d = _key_parts(key)[:2]
+        fresh_results.append({"firing": key, "k": k, **_guarded(_check2, loaded[(c, d)], key, k, d)})
+    verdict = gate_verdict(expected_evals, check2, expected_firings, check1, fresh, fresh_results)
+    verdict.update(checks={"check1": check1, "check2": check2, "fresh": fresh_results},
+                   accepted_games=len(games), load_errors=errors)
+    return verdict
 
 
 def _guarded(fn, *args) -> dict:
@@ -273,131 +657,166 @@ def _guarded(fn, *args) -> dict:
         return {"status": "unavailable", "why": f"{type(e).__name__}: {str(e)[:200]}"}
 
 
-def _check1(fixtures, key: str, deal: int, visit: int) -> dict:
-    from jackdaw.core.game import Game, _from_json
-    hits = [f for f in fixtures or [] if f.get("firing") == key]
-    if len(hits) != 1:
-        return {"status": "unavailable", "why": f"{len(hits)} fixtures"}
-    fx = hits[0]
-    g = Game.from_dict(_from_json(fx["snapshot"]))
-    initial = g.state_hash()
-    return compare_check1(fx, initial, rb.fire(g, deal, visit, exact_history=True))
+# ------------------------------------------------------------------------------------------------ the frozen run (G5)
+def _pinned_list(path: Path) -> bytes:
+    """The replay list's bytes, refused unless they hash to the plan's pin (code review r1 G5)."""
+    try:
+        raw = Path(path).read_bytes()
+    except OSError as e:
+        raise GateRefused(f"replay list {path}: {type(e).__name__}") from None
+    if hashlib.sha256(raw).hexdigest() != LIST_SHA256:
+        raise GateRefused(f"replay list {path}: its sha256 is not the pinned rr78_replay20 {LIST_SHA256}")
+    return raw
 
 
-def _check2(game_docs: dict, key: str, k: int, deal: int) -> dict:
-    """One Check 2 evaluation (A3 item 3, A5) from its decision row's public and hidden parts."""
-    records, public, hidden = game_docs["records"], game_docs["public"], game_docs["hidden"]
-    if records is None or public is None or hidden is None:
-        return {"status": "unavailable", "why": "capture part absent"}
-    firings = [f for f in records["rr_firings"] if f["key"] == key]
-    if len(firings) != 1:
-        return {"status": "unavailable" if not firings else "ambiguous", "why": f"{len(firings)} firing records"}
-    firing = firings[0]
-    evs = [e for e in firing["evals"] if int(e["k"]) == k]
-    rows = [r for r in records["decisions"] if evs and int(r["row"]) == evs[0].get("decision_row")]
-    if len(evs) != 1 or len(rows) != 1:
-        return {"status": "unavailable" if not evs or not rows else "ambiguous", "why": "evaluation or decision row"}
-    row = rows[0]
-    pub, hid = rc.record_state(public, hidden, int(row["public_ref"]))
-    desc = {"token": "check2", "shape": "shop" if row["phase"] == "shop" else "pack_shop", "kind": row["kind"],
-            "visit": int(firing["visit"]), "rule": None, "candidate": None, "first_action": dict(NEXT_ROUND),
-            "rr78": None}
-    chk = checker.scorable(pub, hid, desc)
-    if not chk["ok"]:
-        return {"status": "unscorable", "why": chk["reason"]}
-    built = pm.rebuild(pub, desc, CHECK2_DRAW)
-    f = check2_fire(built.game, deal, int(firing["visit"]), rerolls=k)
-    if f.refusal is not None or not f.evals:
-        return {"status": "unscorable", "why": f.refusal or "no evaluation"}
-    ev = f.evals[0]
-    legs = [a["entity_sid"] for a in f.actions if isinstance(a["action"], (SellCard, BuyCard))]
-    got = {**ev, "legs": legs if ev["next"] == "trade" else None}
-    res = compare_evaluation(firing, k, records["r_pairs"], got, built.ids)
-    exception = 0 in f.private_trials
-    diag = [s for s in ev["stats"] if s["buy_key"] in rb.PRIVATE] if exception else []
-    return {**res, "exception": exception, "diagnostics": diag}
+@functools.lru_cache(maxsize=1)
+def _import_closure() -> frozenset:
+    scripts = SOURCE / "scripts"
+    seen, todo = set(), [Path(__file__).resolve()]
+    while todo:
+        p = todo.pop()
+        if p in seen:
+            continue
+        seen.add(p)
+        for node in ast.walk(ast.parse(p.read_bytes())):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []
+            todo += [q for n in names if (q := scripts / f"{n.split('.')[0]}.py").is_file()]
+    return frozenset(seen)
 
 
-def _slim(doc: dict) -> dict:
-    """What `fresh_set` reads of one records document (keeps the gate's memory small)."""
-    return {"copy": doc["copy"], "deal": doc["deal"],
-            "decisions": [{"row": r["row"], "ante": r["ante"], "board": [{"key": b["key"]} for b in r["board"]]}
-                          for r in doc["decisions"]],
-            "rr_firings": [{"key": f["key"], "evals": [{"k": e["k"], "decision_row": e.get("decision_row")}
-                                                      for e in f["evals"]]} for f in doc["rr_firings"]],
-            "r_pairs": [{"firing": p["firing"], "k": p["k"], "buy_key": p["buy_key"]} for p in doc["r_pairs"]]}
+def implementation_files() -> list[str]:
+    """Every `scripts/` file the gate's entry point loads or may load: the static import closure of this module over
+    `scripts/` (imports inside functions included) and every `scripts/` module this process has loaded."""
+    scripts, seen = SOURCE / "scripts", set(_import_closure())
+    for m in list(sys.modules.values()):
+        f = getattr(m, "__file__", None)
+        if f and Path(f).resolve().parent == scripts and Path(f).suffix == ".py":
+            seen.add(Path(f).resolve())
+    return sorted(str(p.relative_to(SOURCE)) for p in seen)
 
 
-PARTS = ("records", "public", "hidden", "fixtures")
+def _git(*args: str) -> str:
+    try:
+        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise GateRefused(f"git {args[0]} at {ROOT} failed ({type(e).__name__})") from None
 
 
-def _load(capture: Path, copy_: int, deal: int, errors: list) -> dict:
-    """One game's four parts; a part that is absent or fails its loader is None (its comparisons are unavailable)."""
-    out = {}
-    for part in PARTS:
+def _blob(raw: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
+
+
+def _refuse_unless_frozen(verdict: Path, campaign_log: Path) -> tuple[str, str]:
+    """The freeze checks (module docstring): (gate_head, map_sha256), or GateRefused naming the cause."""
+    gate_head, map_sha = _freeze_row(campaign_log, "freeze")[-1]
+    head = _git("rev-parse", "HEAD").strip()
+    if head != gate_head:
+        raise GateRefused(f"repository head {head} is not the frozen gate_head {gate_head}")
+    rels = implementation_files() + [MAP_REL, LIST_REL]
+    tree = {}
+    for line in _git("ls-tree", "-z", "HEAD", "--", *rels).split("\0"):
+        if line:
+            meta, path = line.split("\t", 1)
+            tree[path] = meta.split()[2]
+    changed = []
+    for rel in rels:
+        for base in dict.fromkeys((ROOT, SOURCE)):
+            f = base / rel
+            if rel not in tree or not f.is_file() or _blob(f.read_bytes()) != tree[rel]:
+                changed.append(str(f))
+    if changed:
+        raise GateRefused(f"{len(changed)} implementing, map or list files are not the bytes of the frozen gate_head "
+                          f"{gate_head}: {changed[:5]}")
+    if hashlib.sha256((ROOT / MAP_REL).read_bytes()).hexdigest() != map_sha:
+        raise GateRefused(f"the sha256 of {Path(MAP_REL).name} is not the frozen map_sha256 {map_sha}")
+    if verdict.exists():
+        raise GateRefused(f"{verdict.name} exists: the first gate verdict binds and the gate runs once")
+    return gate_head, map_sha
+
+
+def _freeze_row(campaign_log: Path, phase: str) -> list[tuple[str, str]]:
+    """(gate_head, map_sha256) of every campaign-log row of `phase` naming both, in log order; GateRefused if none."""
+    try:
+        rows = list(csv.DictReader(io.StringIO(Path(campaign_log).read_text()), delimiter="\t"))
+    except OSError as e:
+        raise GateRefused(f"{campaign_log}: {type(e).__name__}") from None
+    found = []
+    for r in rows:
+        dec = r.get("decision") or ""
+        h, m = re.search(r"gate_head=([0-9a-f]{40})\b", dec), re.search(r"map_sha256=([0-9a-f]{64})\b", dec)
+        if r.get("phase") == phase and h and m:
+            found.append((h.group(1), m.group(1)))
+    if not found and phase == "freeze":
+        raise GateRefused(f"{campaign_log}: no freeze row with gate_head=<40 hex> and map_sha256=<64 hex>")
+    return found
+
+
+# ------------------------------------------------------------------------------------------------ one execution (G6)
+def _write_new(path: Path, text: str) -> None:
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+
+
+def _claim(frozen: tuple[str, str], verdict: Path, capture: Path, campaign_log: Path) -> tuple[Path, Path]:
+    """The freeze scope's exclusive claim (module docstring): (scope folder, start marker written), or GateRefused."""
+    gate_head, map_sha = frozen
+    log = Path(campaign_log).resolve()
+    scope = log.parent / f"{log.name}.gate-claims" / hashlib.sha256(f"{gate_head}:{map_sha}".encode()).hexdigest()[:24]
+    inputs = json.dumps({"gate_head": gate_head, "map_sha256": map_sha, "list_sha256": LIST_SHA256,
+                         "campaign_log": str(log), "capture": str(Path(capture).resolve()),
+                         "verdict": str(verdict.resolve())}, sort_keys=True) + "\n"
+    first, retry = verdict.with_name(verdict.name + ".started"), verdict.with_name(verdict.name + ".retry.started")
+    if not (scope / "attempt-1").exists():
+        if first.exists():
+            raise GateRefused(f"{first.name} exists without this freeze's claim: a gate started there")
+        scope.mkdir(parents=True, exist_ok=True)
         try:
-            out[part] = _part(capture, part, copy_, deal)
-        except Exception as e:  # noqa: BLE001 (recorded; the comparisons that need it are incomplete)
-            out[part] = None
-            errors.append(f"{part} of copy {copy_} deal {deal}: {type(e).__name__}: {str(e)[:160]}")
-    return out
+            (scope / "attempt-1").mkdir()
+        except FileExistsError:
+            raise GateRefused("another run claimed this freeze") from None
+        _write_new(first, inputs)
+        return scope, first
+    if (scope / "published").exists():
+        raise GateRefused("this freeze's verdict is published: the first gate verdict binds")
+    if not _freeze_row(campaign_log, "gate_retry").count(frozen):
+        raise GateRefused(f"this freeze's attempt ({first.name}) published no verdict; one rerun needs a gate_retry "
+                          "row naming the same gate_head and map_sha256")
+    try:
+        same = first.read_text() == inputs
+    except OSError:
+        same = False
+    if not same:
+        raise GateRefused(f"the retry reruns the first attempt's inputs at its verdict path ({first.name})")
+    try:
+        (scope / "attempt-2").mkdir()
+    except FileExistsError:
+        raise GateRefused("this freeze's one retry is used") from None
+    _write_new(retry, inputs)
+    return scope, retry
 
 
-def compute(capture: Path, replay_rows: list) -> dict:
-    """Both checks and the fresh set, in memory; the verdict document. Everything is loaded and the fresh set is
-    selected before the first comparison, so a load failure cannot strand a run after the checker has seen a Phase 1
-    state. A replay game's part that fails to load makes its comparisons unavailable; a records file that fails to load
-    leaves the fresh population unknown, so the verdict is incomplete."""
-    capture, errors, rec_errors = Path(capture), [], []
-    games = {(int(r["copy"]), int(r["deal"])): None for r in replay_rows}
-    for c, d in games:
-        games[(c, d)] = _load(capture, c, d, errors)
-    records, folder = [], capture / "records"
-    for p in sorted(folder.glob("*.json.gz")) if folder.is_dir() else []:
-        try:
-            records.append(_slim(rc.load_part(p)))
-        except Exception as e:  # noqa: BLE001
-            rec_errors.append(f"{p.name}: {type(e).__name__}: {str(e)[:160]}")
-    fresh = fresh_set(records, replay_rows, DISCLOSED)
-    for key, _ in fresh["members"]:
-        c, d = (int(x) for x in key.split(":")[:2])
-        if (c, d) not in games:
-            games[(c, d)] = _load(capture, c, d, errors)
-
-    expected_firings, expected_evals, check1, check2 = [], [], [], []
-    for r in replay_rows:
-        copy_, deal, visit, step = int(r["copy"]), int(r["deal"]), int(r["visit"]), int(r["step"])
-        key = f"{copy_}:{deal}:{visit}:{step}"
-        expected_firings.append(key)
-        g = games[(copy_, deal)]
-        check1.append({"firing": key, **_guarded(_check1, g["fixtures"], key, deal, visit)})
-        for k in range(int(r["rerolls"]) + 1):
-            expected_evals.append((key, k))
-            check2.append({"firing": key, "k": k, **_guarded(_check2, g, key, k, deal)})
-    fresh_results = []
-    for key, k in fresh["members"]:
-        c, d = (int(x) for x in key.split(":")[:2])
-        fresh_results.append({"firing": key, "k": k, **_guarded(_check2, games[(c, d)], key, k, d)})
-    verdict = gate_verdict(expected_evals, check2, expected_firings, check1, fresh, fresh_results)
-    if rec_errors:
-        verdict["incomplete"].append({"check": "fresh", "status": "records files failed to load",
-                                      "why": rec_errors[:20]})
-        verdict["pass"] = False
-    verdict.update(checks={"check1": check1, "check2": check2, "fresh": fresh_results},
-                   records_files=len(records), load_errors=errors + rec_errors)
-    return verdict
+def _publish(verdict: Path, out: dict, scope: Path) -> None:
+    """The verdict once: a temporary file in its folder renamed onto it, refused if a verdict appeared meanwhile."""
+    tmp = verdict.with_name(f".{verdict.name}.tmp")
+    tmp.write_text(json.dumps(out, sort_keys=True, default=str) + "\n")
+    if verdict.exists():
+        os.remove(tmp)
+        raise GateRefused(f"{verdict.name} appeared during the run: the first published verdict binds")
+    os.rename(tmp, verdict)
+    (scope / "published").mkdir(exist_ok=True)
 
 
 def run(*, verdict, capture, replay_list, campaign_log) -> dict:
     """The gate (module docstring). Returns the verdict it wrote."""
-    verdict = Path(verdict)
-    marker = _refuse_unless_frozen(verdict, Path(campaign_log))
-    marker.write_text("started\n")
-    rows = list(csv.DictReader(Path(replay_list).open(), delimiter="\t"))
+    verdict, campaign_log = Path(verdict), Path(campaign_log)
+    raw = _pinned_list(Path(replay_list))
+    frozen = _refuse_unless_frozen(verdict, campaign_log)
+    scope, _ = _claim(frozen, verdict, Path(capture), campaign_log)
+    rows = list(csv.DictReader(io.StringIO(raw.decode()), delimiter="\t"))
     out = compute(Path(capture), rows)
-    tmp = verdict.with_name(f".{verdict.name}.tmp")
-    tmp.write_text(json.dumps(out, sort_keys=True, default=str) + "\n")
-    os.replace(tmp, verdict)
+    _publish(verdict, out, scope)
     return out
 
 
