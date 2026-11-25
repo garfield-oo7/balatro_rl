@@ -1,0 +1,627 @@
+"""Round 33 Step 1 I0 identity batch (round33/step1_prereg.md section 4 I0 and "What a failure does", sections 7 and 9;
+round33/build_design.md "I0 runner").
+
+One command on the run host:
+
+    python scripts/round33_i0.py --out OUT --workers W [--archive C2O_DIR] [--trace-workers N]
+
+1. **Games.** The frozen I0 list (`round33_step1.i0_from_archive`, refused unless it hashes to `I0_SHA256`): 24 base
+   games on the slot-1 copies, then the extension order, 60 games in all.
+2. **Priced pass.** Per arm (AO1C, SHAO1C, RAO1C, RR78AO1C), the base games through the real driver, kind I0
+   (`round33_run` manifest and run) at W workers into OUT/<arm>/. Price: the driver's mean end-to-end worker-s per
+   game; bytes per game: (checkpoint + results.json bytes) / games.
+3. **Trace pass** (unpriced). The same games through `rust_shop_panel.run_job` with `play_seed` given `trace=[]` and
+   `reset_hash=[]`, into OUT/trace/<arm>/<batch>/. For RAO1C, R's `execute` is wrapped: at the sale it keeps the
+   snapshot and `rebuild_state`; at the buy it keeps the live post-sale observation digest, policy mask
+   (`env.action_masks()`) and ordered table.
+4. **Checks** (prereg section 4 I0):
+   (i)   every AO1C game played (either pass) equals its C2-O record, whole game (`round33_step1.compare`);
+   (ii)  SHAO1C against AO1C per game: equal reset hash and equal (step, action, hash) trace; the shadow's isolation
+         and mask assertions run inside the game and stop the batch when they fire;
+   (iii) RAO1C and RR78AO1C against AO1C per game: equal reset hash, and equal trace before the first rule step. The
+         first rule step is the first trace entry whose step is the `step` of the game's first scripted log row
+         (`round33_step1.first_scripted_row`: R's first swap, RR's first reroll or swap); that entry's action and hash
+         must be the row's (sale_action, sale_hash) or (action, hash_after). A game with no such row compares its whole
+         trace;
+   (iv)  each executed R trade: `shop26_stage_b.sale_reaches_buy` on the captured sale and buy;
+   info  RAO1C games with no trade and RR78AO1C games with no scripted action equal C2-O whole (not gating).
+5. **Coverage.** RAO1C needs 2 executed R trades, RR78AO1C 2 RR rerolls, over the arm's games. Short: the next games
+   of the I0 list (`--ext-step` at a time, trace pass only, with AO1C's trace for the same games) up to 60.
+6. **Report.** OUT/i0_report.json (written atomically) and OUT/i0_summary.txt. Exit 0: every arm passes; 2: (a) and
+   (b1) pass but RR78AO1C fails (b2 does not launch); 1: (a) or (b1) cannot launch.
+
+Development off the frozen block: `--dev-list FILE` (an `i0_text` table) whose deals are all in 974000-974999 or
+989000-989099; the I0 admission's list rule is then widened to those deals in this process only, and the report's
+tool is "round33 i0 dev". A 939xxx deal is never played in dev mode.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import traceback
+from collections.abc import Callable
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import round33_run as r33   # noqa: E402
+import round33_step1 as s1  # noqa: E402
+
+TOOL, DEV_TOOL = "round33 i0", "round33 i0 dev"
+ARMS = ("AO1C", "SHAO1C", "RAO1C", "RR78AO1C")
+RULE_KIND = {"RAO1C": "R", "RR78AO1C": "RR"}
+COVERAGE_MIN = 2
+DEV_BLOCKS = (range(974000, 975000), range(989000, 989100))
+TRACE_CHUNK = 4                       # trace-pass games per job, so a small pool stays busy
+EXT_STEP = 12                         # extension games per round (4 per slot-1 copy in the interleaved order)
+FIRST_FAILURES = 10
+#: the report's top-level and per-arm keys (the launch admission reads them; coordinator, Sol r1 finding 6)
+REPORT_KEYS = ("tool", "git_head", "code_pins", "host", "machine", "workers", "engine", "deps", "i0_list_sha256", "arms",
+               "pass")
+ARM_KEYS = ("pass", "checks", "games", "price_worker_s", "bytes_per_game", "coverage", "results_sha256")
+
+
+# ------------------------------------------------------------------------------------------------ the game list
+def parse_i0_text(text: str) -> list[tuple[int, str, int, str]]:
+    lines = text.splitlines()
+    if not lines or lines[0] != "order\tagent\tdeal\tpart":
+        raise SystemExit("round33 i0: the list needs the header 'order\\tagent\\tdeal\\tpart'")
+    rows = []
+    for n, line in enumerate(lines[1:], 2):
+        f = line.split("\t")
+        if len(f) != 4 or f[3] not in ("base", "ext") or not f[0].isdigit() or not f[2].isdigit():
+            raise SystemExit(f"round33 i0: list line {n} is not 'order agent deal base|ext'")
+        rows.append((int(f[0]), f[1], int(f[2]), f[3]))
+    if [r[0] for r in rows] != list(range(len(rows))) or len({(a, d) for _, a, d, _ in rows}) != len(rows):
+        raise SystemExit("round33 i0: the list's order is not 0..n-1 or a game is listed twice")
+    parts = [p for *_, p in rows]
+    if "base" not in parts or parts != sorted(parts):          # "base" < "ext": every base game first
+        raise SystemExit("round33 i0: the list needs base games, all before the extension")
+    return rows
+
+
+def frozen_rows(archive: Path) -> list[tuple[int, str, int, str]]:
+    """The I0 list from the C2-O archive, refused unless it hashes to the pinned I0_SHA256."""
+    rows = s1.i0_from_archive(archive)
+    got = hashlib.sha256(s1.i0_text(rows).encode()).hexdigest()
+    if got != s1.I0_SHA256:
+        raise SystemExit(f"round33 i0: the I0 list hashes to {got}, not the pinned {s1.I0_SHA256}")
+    return rows
+
+
+def dev_rows(path: Path) -> list[tuple[int, str, int, str]]:
+    """A development list: refused unless every deal is in a development block (never 939xxx)."""
+    rows = parse_i0_text(Path(path).read_text())
+    if bad := [d for _, _, d, _ in rows if not any(d in b for b in DEV_BLOCKS)]:
+        raise SystemExit(f"round33 i0: --dev-list plays 974000-974999 or 989000-989099 only; it lists {bad[:5]}")
+    if bad := [a for _, a, _, _ in rows if a not in r33.MODEL_PINS]:
+        raise SystemExit(f"round33 i0: --dev-list agents must be pinned P copies; {bad[:3]}")
+    return rows
+
+
+def lists_of(rows: list[tuple[int, str, int, str]]) -> dict[str, list[int]]:
+    out: dict[str, list[int]] = {}
+    for _, a, d, _ in rows:
+        out.setdefault(a, []).append(d)
+    return out
+
+
+class DevAdmission:
+    """Dev mode only: the I0 list rule admits development-block deals, in this process (the priced pass's admission and
+    run). Every other admission rule stays."""
+
+    def __enter__(self):
+        self.orig = r33.check_lists
+
+        def check(kind, agents, lists):
+            flat = [d for v in (lists.values() if isinstance(lists, dict) else []) for d in v]
+            if kind == "I0" and flat and all(type(d) is int and any(d in b for b in DEV_BLOCKS) for d in flat):
+                if sorted(lists) != sorted(agents) or any(len(set(v)) != len(v) or not v for v in lists.values()):
+                    raise SystemExit("round33 i0 dev: the deal lists are not the agents' or repeat a deal")
+                return
+            self.orig(kind, agents, lists)
+        r33.check_lists = check
+        return self
+
+    def __exit__(self, *exc):
+        r33.check_lists = self.orig
+
+
+# ------------------------------------------------------------------------------------------------ priced pass
+def auto_chunk_games(lists: dict[str, list[int]], workers: int) -> int:
+    """Chunk size that gives at least `workers` driver chunks, so W workers run at once (the price is per worker at
+    the launch count): each copy split into ceil(W / copies) chunks."""
+    per = -(-workers // len(lists))
+    return max(1, min(len(v) for v in lists.values()) // per)
+
+
+def priced_pass(out: Path, arm: str, lists: dict[str, list[int]], workers: int, chunk_games: int,
+                time_cap: int, disk_cap: int) -> dict:
+    """One arm through the real driver (kind I0): manifest, admission, run. Returns its price fields."""
+    doc = r33.build_manifest("I0", arm, workers, time_cap, disk_cap, lists, chunk_games)
+    r33.write_manifest(out, doc)
+    done = r33.run(out)
+    if done["played"] != done["games"]:
+        raise SystemExit(f"round33 i0: {out} resumed {done['cached']} cached games; its price is partial (new --out)")
+    games = done["games"]
+    game_s = sum(float(g.get("seconds", 0.0)) for _, _, g in s1.iter_run(Path(out) / "ckpt"))
+    return {"games": games, "worker_s_per_game": done["worker_s_per_game"],
+            "games_per_s": round(workers / done["worker_s_per_game"], 4),
+            "bytes_per_game": round((done["ckpt_bytes"] + done["results_bytes"]) / games, 1),
+            "in_game_s_per_game": round(game_s / games, 3), "workers": workers, "chunk_games": chunk_games,
+            "chunks": done["chunks"], "wall_seconds": done["wall_seconds"],
+            "results_sha256": hashlib.sha256((Path(out) / "results.json").read_bytes()).hexdigest()}
+
+
+# ------------------------------------------------------------------------------------------------ trace pass (workers)
+class _StepSpy:
+    """The env `execute` steps, recording the observation each step returns (execute discards it)."""
+
+    def __init__(self, env):
+        self._env, self.last_obs = env, None
+
+    def step(self, a):
+        out = self._env.step(a)
+        self.last_obs = out[0]
+        return out
+
+    def __getattr__(self, k):
+        return getattr(self._env, k)
+
+
+def trace_job(args: tuple) -> int:
+    """One trace-pass job in a worker: rust_shop_panel.run_job with play_seed given trace and reset_hash lists (and,
+    with `capture`, R's execute wrapped), one record per game appended to `side`. Patches are undone on return."""
+    import numpy as np
+
+    import replacement_rule as rao
+    import rust_scripted_shop as rss
+    import shop26_stage_b as s26
+    from rust_shop_panel import run_job
+    job, ckpt, tag, side, capture = args
+    orig_play, orig_exec = rss.play_seed, rao.execute
+    trades: list[dict] = []
+    n = [0]
+
+    def play(*a, trace=None, reset_hash=None, **kw):
+        tr = [] if trace is None else trace
+        rh = [] if reset_hash is None else reset_hash
+        trades.clear()
+        row = orig_play(*a, trace=tr, reset_hash=rh, **kw)
+        rec = {"agent": job[0], "arm": job[1], "deal": int(a[3]), "reset_hash": rh[0],
+               "trace": [[s, None if x is None else int(x), h] for s, x, h in tr], "trades": list(trades)}
+        with open(side, "a") as f:
+            f.write(json.dumps(rec) + "\n")
+        n[0] += 1
+        return row
+
+    def execute(env, rw, rec, seed, step, on_step=None):
+        spy, cap = _StepSpy(env), {}
+
+        def hook(snap, fa):
+            iso = rss.isolation_state(rw)
+            if "sale" not in cap:
+                cap["sale"] = {"d": json.loads(json.dumps(snap.d)), "rebuild": s26.rebuild_state(rw)}
+            else:
+                cap["buy"] = {"rebuild": s26.rebuild_state(rw), "obs_sha": s26.obs_sha(spy.last_obs),
+                              "mask_true": np.flatnonzero(np.asarray(env.action_masks(), dtype=bool)).tolist(),
+                              "table": s26.table_rows(rw.action_table)}
+            assert rss.isolation_state(rw) == iso, f"I0 capture changed the game (seed {seed}, step {step})"
+            if on_step is not None:
+                on_step(snap, fa)
+        orig_exec(spy, rw, rec, seed, step, hook)
+        cap["sale"]["row"] = int(rec.row["sale_action"])
+        cap.update(step=int(step), sell_sid=int(rec.choice["sell_sid"]), buy_sid=int(rec.choice["buy_sid"]))
+        trades.append(cap)
+
+    rss.play_seed = play
+    if capture:
+        rao.execute = execute
+    try:
+        run_job(job, ckpt, tag, False)
+    finally:
+        rss.play_seed, rao.execute = orig_play, orig_exec
+    return n[0]
+
+
+def trace_pass(folder: Path, arm: str, lists: dict[str, list[int]], workers: int) -> None:
+    """One batch of trace-pass games into a fresh `folder` (ckpt/ and traces/); `folder/done.json` marks it whole. A
+    finished batch is kept as it is; a started, unfinished one is refused (its traces cannot be resumed)."""
+    from concurrent.futures import ProcessPoolExecutor
+    from dataclasses import asdict
+
+    import rust_scripted_shop as rss
+    from machine import cap_torch_threads
+    from rust_shop_panel import chunk_jobs
+    folder = Path(folder)
+    done = folder / "done.json"
+    if done.exists():
+        if json.loads(done.read_text())["lists"] != lists:
+            raise SystemExit(f"round33 i0: {folder} holds other games; use a new --out")
+        return
+    if folder.exists():
+        raise SystemExit(f"round33 i0: {folder} is an unfinished trace batch; use a new --out")
+    (folder / "traces").mkdir(parents=True)
+    th = asdict(rss.THRESHOLDS)
+    args = []
+    for a, deals in lists.items():
+        for job, tag in chunk_jobs([(a, arm, len(deals), tuple(deals), th)], -(-len(deals) // TRACE_CHUNK)):
+            args.append((job, str(folder / "ckpt"), tag, str(folder / "traces" / f"{a}_{arm}{tag}.jsonl"),
+                         arm == "RAO1C"))
+    with ProcessPoolExecutor(min(workers, len(args)), initializer=cap_torch_threads, initargs=(1,)) as pool:
+        played = sum(pool.map(trace_job, args))
+    want = sum(len(v) for v in lists.values())
+    if played != want:
+        raise SystemExit(f"round33 i0: {folder}: {played} games traced, {want} listed")
+    done.write_text(json.dumps({"arm": arm, "lists": lists, "games": want}) + "\n")
+
+
+# ------------------------------------------------------------------------------------------------ loading
+Key = tuple[str, int]
+
+
+def load_lines(ckpt: Path) -> dict[Key, dict]:
+    """(agent, deal) -> game line of a checkpoint folder (`round33_step1.iter_run`: agent by model sha, no repeats)."""
+    return {(a, d): g for a, d, g in s1.iter_run(ckpt)}
+
+
+def load_traces(folder: Path) -> dict[Key, dict]:
+    out: dict[Key, dict] = {}
+    for p in sorted((Path(folder) / "traces").glob("*.jsonl")):
+        for line in s1.open_lines(p):
+            r = json.loads(line)
+            k = (r["agent"], int(r["deal"]))
+            if k in out:
+                raise ValueError(f"{p}: {k} traced twice")
+            out[k] = r
+    return out
+
+
+def merge(into: dict, more: dict, what: str) -> None:
+    if dup := set(into) & set(more):
+        raise ValueError(f"{what}: {sorted(dup)[:3]} played twice")
+    into.update(more)
+
+
+# ------------------------------------------------------------------------------------------------ checks (pure)
+def result(games: int, failures: list[str], **extra) -> dict:
+    return {"pass": not failures, "games": games, "n_fail": len(failures), "failures": failures[:FIRST_FAILURES],
+            **extra}
+
+
+def present(keys: list[Key], *maps: tuple[str, dict]) -> list[str]:
+    """Every expected game once in each map (a missing game is a failure, never a skip)."""
+    return [f"{k}: no {name}" for name, m in maps for k in keys if k not in m]
+
+
+def check_i(lines: list[tuple[str, dict[Key, dict]]], arch: dict[Key, dict]) -> dict:
+    """(i): every AO1C line, from every pass, equals its C2-O record (whole game)."""
+    fails, n = [], 0
+    for name, m in lines:
+        for k, g in sorted(m.items()):
+            n += 1
+            if k not in arch:
+                fails.append(f"{name} {k}: no archive record")
+            elif diff := s1.compare(g, arch[k]):
+                fails.append(f"{name} {k}: {diff[:3]}")
+    return result(n, fails)
+
+
+def trace_diff(a: list, b: list) -> str:
+    i = next((i for i, (x, y) in enumerate(zip(a, b)) if list(x) != list(y)), min(len(a), len(b)))
+    return f"{len(a)} vs {len(b)} entries, first difference at entry {i}"
+
+
+def check_ii(keys: list[Key], sh: dict[Key, dict], ao: dict[Key, dict], sh_lines: dict[Key, dict]) -> dict:
+    """(ii): SHAO1C against AO1C: equal reset hash and equal whole trace. The shadow must have been called (a game set
+    with no shadow call tests nothing)."""
+    fails = present(keys, ("SHAO1C trace", sh), ("AO1C trace", ao), ("SHAO1C line", sh_lines))
+    for k in keys:
+        if k in sh and k in ao:
+            if sh[k]["reset_hash"] != ao[k]["reset_hash"]:
+                fails.append(f"{k}: reset hash differs")
+            if sh[k]["trace"] != ao[k]["trace"]:
+                fails.append(f"{k}: trace {trace_diff(sh[k]['trace'], ao[k]['trace'])}")
+    calls = sum(int(sh_lines[k]["row"].get("r33_calls", 0)) for k in keys if k in sh_lines)
+    swaps = sum(int(sh_lines[k]["row"].get("r33_swaps", 0)) for k in keys if k in sh_lines)
+    if calls == 0:
+        fails.append("no shadow call in any game: (ii) tested nothing")
+    return result(len(keys), fails, r33_calls=calls, r33_swaps=swaps)
+
+
+def first_rule_action(row: dict) -> tuple[int, str]:
+    """(action, state hash after) of the first step of a first scripted log row: R's sale, RR's reroll or sale."""
+    if row.get("kind") == "reroll":
+        return int(row["action"]), str(row["hash_after"])
+    return int(row["sale_action"]), str(row["sale_hash"])
+
+
+def rule_cut(game: dict, trace: list, kind: str) -> int | None:
+    """Index of the first rule step in `trace` (None: no scripted row). Raises ValueError when the log, the events
+    and the trace do not agree on it."""
+    row = s1.first_scripted_row(game, kind)
+    if row is None:
+        return None
+    step = int(row["step"])
+    k = next((i for i, e in enumerate(trace) if e[0] == step), None)
+    if k is None:
+        raise ValueError(f"no trace entry at the first rule step {step}")
+    if (trace[k][1], trace[k][2]) != first_rule_action(row):
+        raise ValueError(f"trace entry {k} {trace[k]} is not the first rule step {first_rule_action(row)} at {step}")
+    return k
+
+
+def check_iii(arm: str, keys: list[Key], rt: dict[Key, dict], ao: dict[Key, dict], lines: dict[Key, dict]) -> dict:
+    """(iii): the rule arm's trace equals AO1C's before its first rule step (whole, when no rule step), reset hash
+    equal."""
+    kind = RULE_KIND[arm]
+    fails = present(keys, (f"{arm} trace", rt), ("AO1C trace", ao), (f"{arm} line", lines))
+    cut_games = 0
+    for k in keys:
+        if not (k in rt and k in ao and k in lines):
+            continue
+        if rt[k]["reset_hash"] != ao[k]["reset_hash"]:
+            fails.append(f"{k}: reset hash differs")
+        try:
+            c = rule_cut(lines[k], rt[k]["trace"], kind)
+        except ValueError as e:
+            fails.append(f"{k}: {e}")
+            continue
+        a, b = (rt[k]["trace"], ao[k]["trace"]) if c is None else (rt[k]["trace"][:c], ao[k]["trace"][:c])
+        cut_games += c is not None
+        if a != b or (c is not None and len(ao[k]["trace"]) < c):
+            fails.append(f"{k}: trace before the first rule step (cut {c}) {trace_diff(a, b)}")
+    return result(len(keys), fails, games_with_rule_step=cut_games, rule="first scripted log row's step")
+
+
+def check_iv(keys: list[Key], rt: dict[Key, dict], lines: dict[Key, dict], priced: dict[Key, dict],
+             reaches: Callable[[str, dict, dict], bool]) -> dict:
+    """(iv): every executed R trade's captured sale, rebuilt and stepped, reaches the captured buy
+    (`reaches(agent, sale, buy)`, shop26_stage_b.sale_reaches_buy). The captured trades are exactly the game's rao_log
+    swaps, and a captured game equals its priced line (the capture left the game alone)."""
+    fails, trades = present(keys, ("RAO1C trace", rt), ("RAO1C line", lines)), 0
+    for k in keys:
+        if k not in rt or k not in lines:
+            continue
+        swaps = [r for r in lines[k]["rao_log"] if r["outcome"] == "swap"]
+        got = rt[k]["trades"]
+        if [(int(r["step"]), int(r["sell_sid"]), int(r["buy_sid"])) for r in swaps] != \
+                [(t["step"], t["sell_sid"], t["buy_sid"]) for t in got]:
+            fails.append(f"{k}: {len(got)} captured trades, rao_log has {len(swaps)} swaps (or they differ)")
+            continue
+        for t in got:
+            trades += 1
+            try:
+                ok, why = reaches(k[0], t["sale"], t["buy"]), "does not reach"
+            except Exception as e:                       # noqa: BLE001 (a rebuild that raises is a failed trade)
+                ok, why = False, f"raised {type(e).__name__}: {e}; it does not reach"
+            if not ok:
+                fails.append(f"{k} step {t['step']}: the rebuilt sale {why} the live buy")
+        if got and k in priced and (diff := s1.compare(lines[k], priced[k])):
+            fails.append(f"{k}: the captured game differs from its priced line {diff[:3]}")
+    return result(len(keys), fails, trades=trades)
+
+
+def coverage(arm: str, keys: list[Key], lines: dict[Key, dict]) -> dict:
+    if arm == "RAO1C":
+        n = sum(r["outcome"] == "swap" for k in keys for r in lines[k]["rao_log"])
+        return {"what": "executed R trades", "count": n, "need": COVERAGE_MIN, "games": len(keys)}
+    n = sum(r["kind"] == "reroll" for k in keys for r in lines[k]["rr_log"])
+    return {"what": "RR rerolls", "count": n, "need": COVERAGE_MIN, "games": len(keys)}
+
+
+def info_unscripted(arm: str, keys: list[Key], lines: dict[Key, dict], arch: dict[Key, dict]) -> dict:
+    """Info: the rule arm's games with no scripted step equal C2-O whole."""
+    kind, fails, n = RULE_KIND[arm], [], 0
+    for k in keys:
+        try:
+            if s1.first_scripted_row(lines[k], kind) is not None:
+                continue
+        except ValueError as e:
+            fails.append(f"{k}: {e}")
+            continue
+        n += 1
+        if diff := s1.compare(lines[k], arch[k]):
+            fails.append(f"{k}: {diff[:3]}")
+    return {**result(n, fails), "gating": False}
+
+
+def same_identity(games: list[dict]) -> tuple[dict, dict]:
+    """(identity.engine, identity.s26c.deps), the same in every game, or SystemExit."""
+    eng = {json.dumps(g["identity"]["engine"], sort_keys=True) for g in games}
+    deps = {json.dumps(g["identity"]["s26c"]["deps"], sort_keys=True) for g in games}
+    if len(eng) != 1 or len(deps) != 1:
+        raise SystemExit(f"round33 i0: the games recorded {len(eng)} engines and {len(deps)} dependency sets")
+    return json.loads(eng.pop()), json.loads(deps.pop())
+
+
+def launches(arms: dict) -> dict[str, bool]:
+    """Prereg "What a failure does": a failure in AO1C (shared), (a) or (b1) blocks every launch; a failure only in
+    (b2) leaves (a) and (b1)."""
+    ab = all(arms[x]["pass"] for x in ("AO1C", "SHAO1C", "RAO1C"))
+    return {"a": ab, "b1": ab, "b2": ab and arms["RR78AO1C"]["pass"]}
+
+
+# ------------------------------------------------------------------------------------------------ the batch
+def sale_reaches_buy(agent: str, sale: dict, buy: dict) -> bool:
+    import random
+
+    import numpy as np
+    import torch
+
+    import shop26_stage_b as s26
+    from rust_shop_panel import agent_row
+    saved = (np.random.get_state(), random.getstate(), torch.random.get_rng_state())
+    try:
+        return s26.sale_reaches_buy(agent_row(agent)[1], sale, buy)
+    finally:
+        np.random.set_state(saved[0])
+        random.setstate(saved[1])
+        torch.random.set_rng_state(saved[2])
+
+
+class Batch:
+    """The trace-pass records of one OUT, by arm, grown batch by batch."""
+
+    def __init__(self, out: Path, workers: int):
+        self.out, self.workers = Path(out), workers
+        self.lines: dict[str, dict[Key, dict]] = {a: {} for a in ARMS}
+        self.traces: dict[str, dict[Key, dict]] = {a: {} for a in ARMS}
+        self.n: dict[str, int] = {a: 0 for a in ARMS}
+
+    def play(self, arm: str, keys: list[Key]) -> None:
+        new = [k for k in keys if k not in self.traces[arm]]
+        if not new:
+            return
+        folder = self.out / "trace" / arm / f"b{self.n[arm]:02d}"
+        self.n[arm] += 1
+        lists: dict[str, list[int]] = {}
+        for a, d in new:
+            lists.setdefault(a, []).append(d)
+        print(f"round33 i0 trace {arm}: {len(new)} games -> {folder}", flush=True)
+        trace_pass(folder, arm, lists, self.workers)
+        merge(self.lines[arm], load_lines(folder / "ckpt"), f"{arm} trace lines")
+        merge(self.traces[arm], load_traces(folder), f"{arm} traces")
+
+
+def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace_workers: int, archive: Path,
+           dev: bool, chunk_games: int | None = None, ext_step: int = EXT_STEP, time_cap: int = 3600,
+           disk_cap: int = 2_000_000_000) -> tuple[dict, int]:
+    """The whole I0 batch (module docstring). Returns (report, exit code)."""
+    import machine
+    if not __debug__:
+        raise SystemExit("round33 i0: Python runs with -O; the shadow's and R's assertions would not run")
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    keys_all = [(a, d) for _, a, d, _ in rows]
+    base = [(a, d) for _, a, d, p in rows if p == "base"]
+    base_lists = lists_of([r for r in rows if r[3] == "base"])
+    arch: dict[Key, dict] = {}
+    for a, deals in lists_of(rows).items():
+        arch.update({(a, d): json.loads(x) for d, x in s1.index_copy(a, archive, deals).items()})
+    cg = chunk_games or auto_chunk_games(base_lists, workers)
+    price: dict[str, dict] = {}
+    priced: dict[str, dict[Key, dict]] = {}
+    import contextlib
+    with DevAdmission() if dev else contextlib.nullcontext():
+        for arm in ARMS:
+            print(f"round33 i0 priced {arm}: {len(base)} games at W={workers}, chunk {cg}", flush=True)
+            price[arm] = priced_pass(out / arm, arm, base_lists, workers, cg, time_cap, disk_cap)
+            priced[arm] = load_lines(out / arm / "ckpt")
+    b = Batch(out, trace_workers)
+    for arm in ARMS:
+        b.play(arm, base)
+    cov, n_arm = {}, {}
+    for arm in RULE_KIND:
+        n = len(base)
+        cov[arm] = coverage(arm, keys_all[:n], b.lines[arm])
+        while cov[arm]["count"] < COVERAGE_MIN and n < len(keys_all):
+            n = min(n + ext_step, len(keys_all))
+            b.play(arm, keys_all[:n])
+            b.play("AO1C", keys_all[:n])
+            cov[arm] = coverage(arm, keys_all[:n], b.lines[arm])
+        cov[arm]["pass"] = cov[arm]["count"] >= COVERAGE_MIN
+        n_arm[arm] = n
+    engine, deps = same_identity([g for m in (*priced.values(), *b.lines.values()) for g in m.values()])
+    checks = {
+        "AO1C": {"i": check_i([("priced", priced["AO1C"]), ("trace", b.lines["AO1C"])], arch),
+                 "games_present": result(len(base), present(base, ("AO1C line", priced["AO1C"])))},
+        "SHAO1C": {"ii": check_ii(base, b.traces["SHAO1C"], b.traces["AO1C"], b.lines["SHAO1C"]),
+                   "games_present": result(len(base), present(base, ("SHAO1C line", priced["SHAO1C"])))}}
+    for arm in RULE_KIND:
+        ks = keys_all[:n_arm[arm]]
+        checks[arm] = {"iii": check_iii(arm, ks, b.traces[arm], b.traces["AO1C"], b.lines[arm]),
+                       "games_present": result(len(base), present(base, (f"{arm} line", priced[arm]))),
+                       "info_unscripted_equals_c2o": info_unscripted(arm, ks, b.lines[arm], arch)}
+    checks["RAO1C"]["iv"] = check_iv(keys_all[:n_arm["RAO1C"]], b.traces["RAO1C"], b.lines["RAO1C"],
+                                     priced["RAO1C"], sale_reaches_buy)
+    arms = {}
+    for arm in ARMS:
+        ok = all(c["pass"] for c in checks[arm].values() if c.get("gating", True))
+        c = cov.get(arm, {})
+        checks[arm]["price"] = {**price[arm], "gating": False}
+        arms[arm] = {"pass": ok and c.get("pass", True), "checks": checks[arm],
+                     "games": len(base) if arm not in n_arm else n_arm[arm],
+                     "price_worker_s": price[arm]["worker_s_per_game"],
+                     "bytes_per_game": price[arm]["bytes_per_game"], "coverage": c,
+                     "results_sha256": price[arm]["results_sha256"]}
+    go = launches(arms)
+    report = {"tool": DEV_TOOL if dev else TOOL, "git_head": r33.git_head(), "code_pins": r33.code_pins(),
+              "host": {"id": r33.host_id(), "name": __import__("platform").node()}, "machine": machine.summary(),
+              "workers": workers, "engine": engine, "deps": deps,
+              "i0_list_sha256": hashlib.sha256(s1.i0_text(rows).encode()).hexdigest(), "arms": arms,
+              "pass": go["a"] and go["b1"]}
+    code = 0 if all(go.values()) else 2 if report["pass"] else 1
+    write_report(out, report, go)
+    return report, code
+
+
+def summary_text(report: dict, go: dict) -> str:
+    lines = [f"{report['tool']} at {report['git_head']} on host {report['host']['id']} ({report['host']['name']}), "
+             f"W={report['workers']}; list sha256 {report['i0_list_sha256']}",
+             f"[machine] {report['machine']}",
+             f"launch: (a) {go['a']}, (b1) {go['b1']}, (b2) {go['b2']}; pass {report['pass']}"]
+    for arm, x in report["arms"].items():
+        p = x["checks"]["price"]
+        lines.append(f"{arm}: {'PASS' if x['pass'] else 'FAIL'}; {x['games']} games; price {x['price_worker_s']} "
+                     f"worker-s/game ({p['games_per_s']} games/s at W={p['workers']}, in-game {p['in_game_s_per_game']} "
+                     f"s/game, chunk {p['chunk_games']}), {x['bytes_per_game']} bytes/game")
+        if x["coverage"]:
+            c = x["coverage"]
+            lines.append(f"  coverage: {c['count']} {c['what']} in {c['games']} games (need {c['need']})")
+        for name, c in x["checks"].items():
+            if name == "price":
+                continue
+            extra = {k: v for k, v in c.items() if k not in ("pass", "games", "n_fail", "failures")}
+            lines.append(f"  {name}: {'pass' if c['pass'] else 'FAIL'} on {c['games']} games, {c['n_fail']} failures "
+                         f"{extra if extra else ''}")
+            lines += [f"    {f}" for f in c["failures"]]
+    return "\n".join(lines) + "\n"
+
+
+def write_atomic(path: Path, text: str) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def write_report(out: Path, report: dict, go: dict) -> None:
+    assert sorted(report) == sorted(REPORT_KEYS) and all(sorted(x) == sorted(ARM_KEYS) for x in report["arms"].values())
+    write_atomic(out / "i0_summary.txt", summary_text(report, go))
+    write_atomic(out / "i0_report.json", json.dumps(report, indent=1, sort_keys=True) + "\n")
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--out", required=True, type=Path)
+    p.add_argument("--workers", required=True, type=int, help="the launch worker count W (machine.py's)")
+    p.add_argument("--trace-workers", type=int, default=None, help="trace-pass processes (default W)")
+    p.add_argument("--archive", type=Path, default=s1.ARCHIVE, help="the C2-O folder holding c2o_m*/ckpt")
+    p.add_argument("--chunk-games", type=int, default=None, help="priced-pass chunk size (default: W chunks at once)")
+    p.add_argument("--ext-step", type=int, default=EXT_STEP)
+    p.add_argument("--dev-list", type=Path, default=None, help="development only: an i0_text table of 974xxx/989xxx")
+    a = p.parse_args(argv)
+    rows = dev_rows(a.dev_list) if a.dev_list else frozen_rows(a.archive)
+    if (a.out / "i0_report.json").exists():
+        raise SystemExit(f"round33 i0: {a.out / 'i0_report.json'} exists; use a new --out")
+    try:
+        report, code = run_i0(a.out, rows, a.workers, a.trace_workers or a.workers, a.archive,
+                              a.dev_list is not None, a.chunk_games, a.ext_step)
+    except (Exception, SystemExit) as e:                 # an assertion in a game stops the batch: no report, exit 1
+        a.out.mkdir(parents=True, exist_ok=True)
+        write_atomic(a.out / "i0_failed.json", json.dumps({"error": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc()}, indent=1) + "\n")
+        print(f"round33 i0: the batch stopped: {type(e).__name__}: {e}", file=sys.stderr)
+        return 1
+    print((a.out / "i0_summary.txt").read_text(), end="")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

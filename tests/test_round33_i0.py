@@ -1,0 +1,193 @@
+"""Round 33 Step 1 I0 runner (scripts/round33_i0.py; round33/step1_prereg.md section 4 I0). The checks are tested on
+built records, so no game is played here: each check passes on equal records and fails on a perturbed trace, log or
+archive line. The dev-list refusal keeps every 939xxx deal out of development runs."""
+from __future__ import annotations
+
+import copy
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import round33_i0 as I  # noqa: E402
+import round33_run as R  # noqa: E402
+
+P1 = "shop26c2p1_s1+ov2"
+K = (P1, 974001)
+
+
+def i0_list(deals, parts) -> str:
+    return "order\tagent\tdeal\tpart\n" + "".join(f"{i}\t{P1}\t{d}\t{p}\n" for i, (d, p) in enumerate(zip(deals, parts)))
+
+
+def trace(n=10, salt=""):
+    return [[s, s % 7, f"h{s}{salt}"] for s in range(n)]
+
+
+def game(seed=974001, *, rao=None, rr=None, events=None, calls=3):
+    g = {"identity": {"model_sha256": "m", "engine": {"v": 1}, "s26c": {"deps": {"jackdaw": "0.2.3"}, "code": {}}},
+         "thresholds": {"t": 1}, "row": {"seed": seed, "steps": 10, "r33_calls": calls, "r33_swaps": 0},
+         "events": events if events is not None else [{"rule": ""}], "blinds": [], "hands": [], "ao_log": [],
+         "seconds": 1.0}
+    if rao is not None:
+        g["rao_log"] = rao
+    if rr is not None:
+        g["rr_log"] = rr
+    return g
+
+
+def r_swap(step=5, eb=1):
+    return {"outcome": "swap", "step": step, "events_before": eb, "visit": 2, "blinds_done": 3, "sale_action": step % 7,
+            "sale_hash": f"h{step}", "sell_sid": 11, "buy_sid": 22}
+
+
+def rec(tr, reset="r0", trades=()):
+    return {"agent": P1, "deal": 974001, "reset_hash": reset, "trace": tr, "trades": list(trades)}
+
+
+# ------------------------------------------------------------------------------------------------ the game list
+def test_dev_list_refuses_the_frozen_block(tmp_path):
+    f = tmp_path / "l.tsv"
+    f.write_text(i0_list([974000, 939001], ["base", "base"]))
+    with pytest.raises(SystemExit, match="974000-974999 or 989000-989099 only"):
+        I.dev_rows(f)
+    f.write_text(i0_list([974000, 989001, 974002], ["base", "base", "ext"]))
+    assert [d for _, _, d, _ in I.dev_rows(f)] == [974000, 989001, 974002]
+
+
+def test_list_shape_refused(tmp_path):
+    with pytest.raises(SystemExit, match="base games, all before"):
+        I.parse_i0_text(i0_list([974000, 974001], ["ext", "base"]))
+    with pytest.raises(SystemExit, match="listed twice"):
+        I.parse_i0_text(i0_list([974000, 974000], ["base", "base"]))
+
+
+def test_dev_admission_widens_only_the_i0_rule_and_only_inside():
+    dev = {P1: [974000, 974001]}
+    with pytest.raises(SystemExit, match="fit deals only"):
+        R.check_lists("I0", [P1], dev)
+    with I.DevAdmission():
+        R.check_lists("I0", [P1], dev)
+        with pytest.raises(SystemExit):                              # a 939xxx non-fit deal: the frozen rule
+            R.check_lists("I0", [P1], {P1: [974000, 939000 + next(d for d in range(1000)
+                                                                   if 939000 + d not in R.allocation()[1][:200])]})
+        with pytest.raises(SystemExit, match="fixture plays"):
+            R.check_lists("fixture", [P1], dev)
+    with pytest.raises(SystemExit, match="fit deals only"):
+        R.check_lists("I0", [P1], dev)
+
+
+def test_auto_chunks_fill_the_workers():
+    lists = {"a": list(range(8)), "b": list(range(8)), "c": list(range(8))}
+    for w in (2, 8, 11, 15):
+        cg = I.auto_chunk_games(lists, w)
+        assert sum(-(-8 // cg) for _ in lists) >= w
+
+
+# ------------------------------------------------------------------------------------------------ (i)
+def test_i_passes_equal_and_fails_a_perturbed_archive_line():
+    g = game(events=[{"rule": "", "action": "BuyCard"}])
+    assert I.check_i([("priced", {K: g})], {K: copy.deepcopy(g)})["pass"]
+    bad = copy.deepcopy(g)
+    bad["events"][0]["action"] = "SellJoker"
+    r = I.check_i([("priced", {K: g})], {K: bad})
+    assert not r["pass"] and "events" in r["failures"][0]
+    assert not I.check_i([("trace", {K: g})], {})["pass"]           # no archive record
+
+
+# ------------------------------------------------------------------------------------------------ (ii)
+def test_ii_fails_a_perturbed_trace_or_reset_hash_and_a_silent_shadow():
+    ks, lines = [K], {K: game()}
+    assert I.check_ii(ks, {K: rec(trace())}, {K: rec(trace())}, lines)["pass"]
+    t = trace()
+    t[6][2] = "other"
+    r = I.check_ii(ks, {K: rec(t)}, {K: rec(trace())}, lines)
+    assert not r["pass"] and "first difference at entry 6" in r["failures"][0]
+    assert not I.check_ii(ks, {K: rec(trace(), "r1")}, {K: rec(trace())}, lines)["pass"]
+    assert not I.check_ii(ks, {K: rec(trace())}, {K: rec(trace())}, {K: game(calls=0)})["pass"]
+    assert not I.check_ii(ks, {}, {K: rec(trace())}, lines)["pass"]      # a missing game fails
+
+
+# ------------------------------------------------------------------------------------------------ (iii)
+def test_iii_cuts_at_the_first_rule_step():
+    ev = [{"rule": ""}, {"rule": "RAO"}, {"rule": "RAO"}]
+    g = game(rao=[{"outcome": "no_pass", "step": 3}, r_swap(5)], events=ev)
+    after = trace()[:5] + [[s, 1, f"x{s}"] for s in range(5, 9)]      # differs from the rule step on: allowed
+    assert I.rule_cut(g, trace(), "R") == 5
+    r = I.check_iii("RAO1C", [K], {K: rec(trace())}, {K: rec(after)}, {K: g})
+    assert r["pass"] and r["games_with_rule_step"] == 1
+    before = trace()
+    before[4][1] = 99                                                    # a difference before the rule step fails
+    assert not I.check_iii("RAO1C", [K], {K: rec(before)}, {K: rec(trace())}, {K: g})["pass"]
+    wrong = trace()
+    wrong[5][2] = "not the sale"                                         # the log and the trace disagree
+    r = I.check_iii("RAO1C", [K], {K: rec(wrong)}, {K: rec(trace())}, {K: g})
+    assert not r["pass"] and "is not the first rule step" in r["failures"][0]
+
+
+def test_iii_rr_reroll_and_whole_trace_without_a_rule_step():
+    ev = [{"rule": ""}, {"rule": "RR"}]
+    rr = [{"kind": "eval", "outcome": "no_pass", "step": 4, "events_before": 1},
+          {"kind": "reroll", "outcome": "", "step": 4, "events_before": 1, "visit": 2, "blinds_done": 3, "action": 4,
+           "hash_after": "h4"}]
+    g = game(rr=rr, events=ev)
+    assert I.rule_cut(g, trace(), "RR") == 4
+    assert I.check_iii("RR78AO1C", [K], {K: rec(trace())}, {K: rec(trace()[:4] + trace(6, "y")[4:])}, {K: g})["pass"]
+    plain = game(rr=[], events=[{"rule": ""}])
+    t = trace()
+    t[-1][2] = "late"
+    assert not I.check_iii("RR78AO1C", [K], {K: rec(t)}, {K: rec(trace())}, {K: plain})["pass"]
+    assert I.coverage("RR78AO1C", [K], {K: g})["count"] == 1
+
+
+# ------------------------------------------------------------------------------------------------ (iv)
+def trade(step=5, sid=(11, 22)):
+    return {"step": step, "sell_sid": sid[0], "buy_sid": sid[1], "sale": {"row": 3}, "buy": {"obs_sha": "o"}}
+
+
+def test_iv_counts_trades_and_fails_a_miss_or_a_gap():
+    g = game(rao=[r_swap(5)], events=[{"rule": ""}, {"rule": "RAO"}])
+    ok = lambda a, s, b: True                                            # noqa: E731
+    r = I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: g}, {K: g}, ok)
+    assert r["pass"] and r["trades"] == 1
+    assert not I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: g}, {K: g}, lambda a, s, b: False)["pass"]
+
+    def boom(a, s, b):
+        raise AssertionError("Rebuilt: enumeration moved the table generator")
+    assert not I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: g}, {K: g}, boom)["pass"]
+    assert not I.check_iv([K], {K: rec(trace(), trades=[])}, {K: g}, {K: g}, ok)["pass"]          # a capture gap
+    assert not I.check_iv([K], {K: rec(trace(), trades=[trade(sid=(11, 23))])}, {K: g}, {K: g}, ok)["pass"]
+    other = copy.deepcopy(g)
+    other["row"]["steps"] = 11                                           # the capture changed the game
+    assert not I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: g}, {K: other}, ok)["pass"]
+    assert I.coverage("RAO1C", [K], {K: g})["count"] == 1
+
+
+# ------------------------------------------------------------------------------------------------ report pieces
+def test_launch_rule_b2_alone_and_shared_failures():
+    arms = {a: {"pass": True} for a in I.ARMS}
+    assert I.launches(arms) == {"a": True, "b1": True, "b2": True}
+    arms["RR78AO1C"]["pass"] = False
+    assert I.launches(arms) == {"a": True, "b1": True, "b2": False}
+    arms["RAO1C"]["pass"] = False
+    assert I.launches(arms) == {"a": False, "b1": False, "b2": False}
+
+
+def test_engine_and_deps_must_agree():
+    g = game()
+    assert I.same_identity([g, copy.deepcopy(g)]) == ({"v": 1}, {"jackdaw": "0.2.3"})
+    h = copy.deepcopy(g)
+    h["identity"]["s26c"]["deps"]["jackdaw"] = "0.2.4"
+    with pytest.raises(SystemExit, match="dependency sets"):
+        I.same_identity([g, h])
+
+
+def test_info_unscripted_compares_only_games_without_a_rule_step():
+    plain = game(rao=[{"outcome": "no_pass", "step": 3}])
+    traded = game(974002, rao=[r_swap(5)], events=[{"rule": ""}, {"rule": "RAO"}])
+    k2 = (P1, 974002)
+    r = I.info_unscripted("RAO1C", [K, k2], {K: plain, k2: traded}, {K: copy.deepcopy(plain)})
+    assert r["pass"] and r["games"] == 1 and r["gating"] is False
