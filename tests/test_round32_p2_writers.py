@@ -65,6 +65,30 @@ DLOG (written by W2; `_run` scores only under a D log that verifies, and refuses
    the current ledger starts with the recorded bytes. On resume the binding also holds the D log, so a changed receipt,
    ledger, allocation, caps, worker count or implementation refuses and inherits no finished unit.
 
+W3 `scripts/round32_p2_loaders.py` (stage 2a review round 2: Sol r2 "Coordinator rulings and loader contract"; the
+   production loaders the two writers take as `docs_of` and `units_of`; not stage 2b's `round32_p2_load.py`):
+   - PIN = {"path", "sha256", "bytes"}: one reviewed artifact, its sha256 and size.
+   - `Pins(record)`, record = {"phase1_result": PIN (gzipped JSON, the accepted Phase 1 result), "sample": PIN (the
+     frozen sample list TSV), "coverage": PIN (accepted coverage), "gate": PIN (the replay-gate verdict JSON
+     {"verdict"}), "capture_index": PIN (JSON {"games": [{"copy", "deal", "parts": {"records" | "public" | "hidden":
+     PIN}}]}, each part a gzipped JSON document), "ledger": the one host ledger path, "outputs": [the host's prior
+     output folders: Phase 1 and prior Phase 2]}.
+     `Pins.read(name) -> bytes`: the bytes at the pin's path, refused with `PinError` (a ValueError) unless their
+     sha256 and size are the pin's; a new file at the expected path never substitutes for a pinned artifact.
+     `Pins.ledger -> Path`: the one host ledger, resolved; timing and scoring both use it.
+     `Pins.deny_roots() -> list[str]`: resolved roots that cover every source path the record names (each pinned file,
+     every capture part, the ledger, every output), a relocated or symlinked root included.
+     `Pins.inventory(prior=None) -> {"outputs": [resolved paths], "bytes": int}`: the host output inventory, every
+     file under every listed output now, plus every output of `prior` (an earlier inventory, kept through resume).
+   - `docs_of(pins) -> (copy, deal) -> docs | None`: resolves the game through the pinned capture index and verifies
+     each part's bytes against its PIN before parsing; a missing, resized, changed or unparseable part, or a part of
+     another game, gives None (a refused row downstream, keeping its allocation weight). A capture index that no
+     longer matches its own PIN raises PinError.
+   - `units_of(pins, gate) -> (allocation) -> UNITS`: `round32_p2_dispatch.build_units(allocation, docs_of(pins),
+     first_of, gate)`, `first_of` from the pinned Phase 1 result's roster windows (`round32_p2_units.first_keys`),
+     the same keys and pins at full caps and after a shrink. A pinned artifact changed since `Pins` was built is a
+     launch refusal (PinError), never a refused row.
+
 Run: `~/.cache/jdvenvs/py-rust023/bin/python -m pytest tests/test_round32_p2_writers.py --basetemp
 jobs/round32_p2_stage2a_r1_tests/tmp` (Linux, at most 4 cores).
 """
@@ -589,13 +613,15 @@ def _publish(tok_of):
 
 
 def _raw(u: dict, D: int) -> bytes:
+    """A complete synthetic worker output (stage 2a r2 call 4): every arm names each of the unit's declared cells
+    with an outcome, reason and save record, and carries every arm field (Sol r2 D6)."""
+    cells = {c: {"outcome": "not_cleared", "reason": None, "save": False} for c in u["descriptor"]["cells"]}
+    arm = {"start_hash": "s", "trace": [], "results": cells, "exit_cash": 1,
+           "flags": {"face_down": False, "refused_rr78": False, "refused_first_action": False,
+                     "refused_recorded": False, "bones_save": False},
+           "hand_decisions": 0, "adapter_rr78": False}
     pair = {"token": u["descriptor"]["token"], "status": "ok", "reason": None, "cash_diff": 0,
-            "control": {"start_hash": "s", "trace": [], "results": {}, "exit_cash": 1,
-                        "flags": {"face_down": False, "refused_rr78": False, "refused_first_action": False,
-                                  "refused_recorded": False, "bones_save": False}},
-            "treatment": {"start_hash": "s", "trace": [], "results": {}, "exit_cash": 1,
-                          "flags": {"face_down": False, "refused_rr78": False, "refused_first_action": False,
-                                    "refused_recorded": False, "bones_save": False}}}
+            "control": copy.deepcopy(arm), "treatment": copy.deepcopy(arm)}
     return json.dumps({"token": u["descriptor"]["token"], "pairs": {b: [pair] * D for b in ("A", "B")}}).encode()
 
 
@@ -808,3 +834,269 @@ def test_units_descriptor_privacy_at_the_worker_boundary(tmp_path):
     if _stdin_of(missing, tmp_path) is not None:
         bad.append("a descriptor missing its visit was spawned")
     _report("W1", bad, n, "descriptor privacy problems")
+
+
+# ------------------------------------------------------------------------------------------------ W3: the loaders
+def _pin(path: Path) -> dict:
+    data = Path(path).read_bytes()
+    return {"path": str(path), "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+
+
+def _gz_json(path: Path, doc) -> Path:
+    import gzip
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(gzip.compress(json.dumps(doc).encode(), mtime=0))
+    return path
+
+
+def _campaign(tmp: Path, games: list[tuple], *, capture_root: Path | None = None) -> tuple[dict, dict]:
+    """A synthetic pinned campaign: the Phase 1 result, sample list, coverage, gate verdict, a capture index whose
+    games' parts live under `capture_root` (a relocated root by default), the host ledger and two prior outputs.
+    Returns (record, {(copy, deal): {part: path}})."""
+    cap = capture_root or tmp / "relocated" / "capture"
+    parts, index = {}, {"games": []}
+    for c, d, _ in games:
+        docs = _docs_for(c, d)
+        paths = {p: _gz_json(cap / f"{c}_{d}" / f"{p}.json.gz", docs[p]) for p in ("records", "public", "hidden")}
+        parts[(c, d)] = paths
+        index["games"].append({"copy": c, "deal": d, "parts": {p: _pin(x) for p, x in paths.items()}})
+    src = tmp / "accepted"
+    src.mkdir(parents=True, exist_ok=True)
+    (src / "sample.tsv").write_text("\n".join("\t".join(r.values()) for r in _sample(games)) + "\n")
+    (src / "coverage.json").write_text(json.dumps({"complete": True}))
+    (src / "gate.json").write_text(json.dumps({"verdict": "pass"}))
+    (src / "capture_index.json").write_text(json.dumps(index))
+    _gz_json(src / "phase1_result.json.gz", _phase1(games))
+    outputs = [tmp / "phase1_out", tmp / "p2_prior_out"]
+    for i, o in enumerate(outputs):
+        (o / "units").mkdir(parents=True, exist_ok=True)
+        (o / "units" / "u.json.gz").write_bytes(b"x" * (1000 * (i + 1)))
+    ledger = tmp / "host" / "ledger.jsonl"
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text("")
+    record = {"phase1_result": _pin(src / "phase1_result.json.gz"), "sample": _pin(src / "sample.tsv"),
+              "coverage": _pin(src / "coverage.json"), "gate": _pin(src / "gate.json"),
+              "capture_index": _pin(src / "capture_index.json"), "ledger": str(ledger),
+              "outputs": [str(o) for o in outputs]}
+    return record, parts
+
+
+def _loaders():
+    return (_writer("round32_p2_loaders", "Pins"), _writer("round32_p2_loaders", "PinError"),
+            _writer("round32_p2_loaders", "docs_of"), _writer("round32_p2_loaders", "units_of"))
+
+
+def _raises(exc, f) -> bool:
+    try:
+        f()
+    except exc:
+        return True
+    return False
+
+
+def test_loaders_pinned_artifacts_refuse_a_substituted_file(tmp_path):
+    """Loader contract. Required: "Pin the accepted Phase 1 result, frozen sample list, accepted coverage and
+    replay-gate verdict to their reviewed hashes and provenance. ... A new file at the expected path must not
+    substitute for a pinned artifact." Each pinned artifact reads back as its bytes (guard). A file written at a
+    pinned path with other bytes, of the same size or another size, is refused by `Pins.read` with PinError; a
+    substituted Phase 1 result or capture index makes `units_of` raise PinError (a launch refusal), not return
+    rows."""
+    Pins, PinError, _, units_of = _loaders()
+    games = _games(4)
+    record, _ = _campaign(tmp_path, games)
+    pins = Pins(record)
+    allocation = alloc.allocate(alloc.frames(_phase1(games), _sample(games)))
+    bad, n = [], 0
+    for name in ("phase1_result", "sample", "coverage", "gate", "capture_index"):
+        path = Path(record[name]["path"])
+        orig = path.read_bytes()
+        n += 1
+        if pins.read(name) != orig:
+            bad.append(f"guard: {name} did not read back as its pinned bytes")
+        for how, data in (("same size", bytes(b ^ 1 for b in orig[:1]) + orig[1:]), ("another size", orig + b" ")):
+            n += 1
+            path.write_bytes(data)
+            if not _raises(PinError, lambda: pins.read(name)):
+                bad.append(f"{name}, {how}: a substituted file was read")
+            if name in ("phase1_result", "capture_index"):
+                n += 1
+                if not _raises(PinError, lambda: units_of(pins, "pass")(allocation)):
+                    bad.append(f"{name}, {how}: units_of did not refuse the launch")
+            path.write_bytes(orig)
+    _report("W3", bad, n, "substituted pinned artifacts accepted")
+
+
+def test_loaders_per_game_evidence_is_verified_before_expansion(tmp_path):
+    """Loader contract. Required: "Resolve each copy-deal through the accepted capture index. Verify the referenced
+    compressed records, public, and hidden parts against their accepted digests and sizes before expanding the joint
+    point. Check schemas, run identity and point identity. Treat missing or invalid per-game evidence as a refused row
+    with its allocation weight. Treat changed frozen campaign pins as a launch refusal." Of four games, one is clean
+    (guard: `docs_of` gives its documents, which `prepare` accepts), one has its records part rewritten under an
+    unchanged pin, one has its public part missing, and one has a hidden part that matches its pin but is another
+    game's. `docs_of` gives None for the three, `prepare` never runs on them, and `units_of` returns one row per work
+    unit, the three refused with "reconstruction gap" and their identity. A capture index changed after pinning raises
+    PinError from `units_of`."""
+    Pins, PinError, docs_of, units_of = _loaders()
+    games = _games(4)
+    record, parts = _campaign(tmp_path, games)
+    (c0, d0, _), (c1, d1, _), (c2, d2, _), (c3, d3, _) = games
+    import gzip
+    rec = json.loads(gzip.decompress(parts[(c1, d1)]["records"].read_bytes()))
+    rec["decisions"][0]["dollars"] = int(rec["decisions"][0].get("dollars") or 0) + 1
+    parts[(c1, d1)]["records"].write_bytes(gzip.compress(json.dumps(rec).encode(), mtime=0))
+    parts[(c2, d2)]["public"].unlink()
+    index_path = Path(record["capture_index"]["path"])
+    index = json.loads(index_path.read_text())
+    foreign = _gz_json(tmp_path / "relocated" / "capture" / "foreign" / "hidden.json.gz", _docs_for(9, 999999)["hidden"])
+    for g in index["games"]:
+        if (g["copy"], g["deal"]) == (c3, d3):
+            g["parts"]["hidden"] = _pin(foreign)
+    index_path.write_text(json.dumps(index))
+    record["capture_index"] = _pin(index_path)
+    pins = Pins(record)
+    load = docs_of(pins)
+    bad, n = [], 4
+    if not isinstance(load(c0, d0), dict) or dispatch._docs_failure(load(c0, d0), c0, d0) is not None:
+        bad.append("guard: the clean game did not load as its documents")
+    for name, (c, d) in (("records rewritten", (c1, d1)), ("public missing", (c2, d2)), ("foreign hidden", (c3, d3))):
+        n += 1
+        if load(c, d) is not None:
+            bad.append(f"{name}: docs_of gave documents")
+    seen = []
+    real = dispatch.prepare
+
+    def prepare(rule, docs, first, gate):
+        seen.append((docs["records"].get("copy"), docs["records"].get("deal")))
+        return real(rule, docs, first, gate)
+    allocation = alloc.allocate(alloc.frames(_phase1(games), _sample(games)))
+    with patch.object(dispatch, "prepare", side_effect=prepare):
+        rows = units_of(pins, "pass")(allocation)
+    want = dispatch.work_units(allocation)
+    if [(r["rule"], r["copy"], r["deal"], r["hash"]) for r in rows] != \
+            [(w["rule"], w["copy"], w["deal"], w["hash"]) for w in want]:
+        bad.append("units_of did not return one row per work unit in the frozen order")
+    by = {(r["copy"], r["deal"]): r for r in rows}
+    for c, d in ((c1, d1), (c2, d2), (c3, d3)):
+        r = by.get((c, d), {})
+        if r.get("ok") or r.get("reason") != GAP or (c, d) in seen:
+            bad.append(f"game {c}:{d}: ok {r.get('ok')}, reason {r.get('reason')!r}, prepared {(c, d) in seen}")
+    if not by.get((c0, d0), {}).get("ok"):
+        bad.append(f"guard: the clean game's row {by.get((c0, d0), {}).get('reason')!r}")
+    n += 1
+    index_path.write_text(json.dumps(index) + " ")
+    if not _raises(PinError, lambda: units_of(pins, "pass")(allocation)):
+        bad.append("a capture index changed after pinning gave rows, not a launch refusal")
+    _report("W3", bad, n, "per-game evidence not verified before expansion")
+
+
+def test_loaders_shrink_keeps_first_keys_and_pins(tmp_path):
+    """Loader contract. Required: "Derive the full-cap first keys from that result and use those same keys and capture
+    pins in `units_of` after shrink. Prepare each newly selected anchor." With 25 pinned games, `units_of` at the
+    full caps and after a shrink (the largest equal cap that selects fewer work units) gives every shared work unit the
+    same first key, status and reason, and the shrunk rows are the shrunk allocation's work units in order. After the
+    Phase 1 result file is replaced, the shrink call raises PinError."""
+    Pins, PinError, _, units_of = _loaders()
+    games = _games(25)
+    record, _ = _campaign(tmp_path, games)
+    pins = Pins(record)
+    frames = alloc.frames(_phase1(games), _sample(games))
+    full_alloc = alloc.allocate(frames)
+    k = len(dispatch.work_units(full_alloc))
+    small = next((alloc.allocate(frames, c, c) for c in range(599, 0, -1)
+                  if 1 <= len(dispatch.work_units(alloc.allocate(frames, c, c))) < k), None)
+    assert small is not None, "test construction: no shrink selects fewer work units"
+    full = units_of(pins, "pass")(full_alloc)
+    shrunk = units_of(pins, "pass")(small)
+    bad, n = [], 2
+    if [(r["rule"], r["copy"], r["deal"], r["hash"]) for r in shrunk] != \
+            [(w["rule"], w["copy"], w["deal"], w["hash"]) for w in dispatch.work_units(small)]:
+        bad.append("the shrunk rows are not the shrunk allocation's work units in order")
+    by = {(r["rule"], r["copy"], r["deal"]): r for r in full}
+    for r in shrunk:
+        f = by.get((r["rule"], r["copy"], r["deal"]))
+        if f is None or [f.get("first"), f["ok"], f["reason"]] != [r.get("first"), r["ok"], r["reason"]]:
+            bad.append(f"{r['unit']}: first {r.get('first')}, ok {r['ok']} differ from the full-cap row")
+    path = Path(record["phase1_result"]["path"])
+    _gz_json(path, _phase1(_games(25, first=[1, 0, "a"])))
+    if not _raises(PinError, lambda: units_of(pins, "pass")(small)):
+        bad.append("a replaced Phase 1 result did not refuse the shrink")
+    _report("W3", bad, n, "shrinks that changed keys or pins")
+
+
+def test_loaders_deny_roots_cover_every_source_path(tmp_path):
+    """Loader contract and ruling 12. Required: "Make the capture, fixture, archive, Phase 1 result, manifest, D-log,
+    ledger and output roots come from the verified production paths. Include any copied or relocated root." and
+    "Require the actual source inventory to contribute its roots or refuse before spawn." With the capture store
+    relocated outside every standard root and the accepted files reached through a symlinked folder, every pinned
+    file, every capture part, the ledger and every output resolve under one of `Pins.deny_roots()`, so
+    `round32_p2_dispatch.deny` would refuse each of them in a worker."""
+    Pins, _, _, _ = _loaders()
+    games = _games(3)
+    elsewhere = tmp_path / "moved" / "store"
+    record, parts = _campaign(tmp_path, games, capture_root=elsewhere)
+    link = tmp_path / "via_link"
+    link.symlink_to(tmp_path / "accepted", target_is_directory=True)
+    for name in ("phase1_result", "sample", "coverage", "gate", "capture_index"):
+        record[name]["path"] = str(link / Path(record[name]["path"]).name)
+    roots = [os.path.realpath(r) for r in Pins(record).deny_roots()]
+    paths = [record[n]["path"] for n in ("phase1_result", "sample", "coverage", "gate", "capture_index")]
+    paths += [str(p) for game in parts.values() for p in game.values()]
+    paths += [record["ledger"], *record["outputs"], *(str(Path(o) / "units" / "u.json.gz") for o in record["outputs"])]
+    bad = []
+    for p in paths:
+        real = os.path.realpath(p)
+        if not any(real == r or real.startswith(r.rstrip(os.sep) + os.sep) for r in roots):
+            bad.append(f"{p} is under no deny root")
+    _report("W3", bad, len(paths), "source paths no deny root covers")
+
+
+def test_loaders_one_locked_ledger_for_timing_and_scoring(tmp_path):
+    """Loader contract and ruling 5. Required: "Use the same locked Mac ledger for timing and scoring." and D7: "Use one
+    pinned host ledger for all launches." Two records naming the host ledger by its path and through a symlinked
+    folder give the same `Pins.ledger`, the resolved file; while a lock is held on one spelling, taking the lock on the
+    other raises `LedgerBusy` (one lock, one ledger, for timing and scoring alike)."""
+    Pins, _, _, _ = _loaders()
+    games = _games(2)
+    record, _ = _campaign(tmp_path, games)
+    link = tmp_path / "host_link"
+    link.symlink_to(Path(record["ledger"]).parent, target_is_directory=True)
+    a = Pins(record)
+    b = Pins(dict(record, ledger=str(link / Path(record["ledger"]).name)))
+    bad, n = [], 2
+    if Path(a.ledger) != Path(b.ledger) or str(a.ledger) != os.path.realpath(record["ledger"]):
+        bad.append(f"two spellings of the ledger gave {a.ledger} and {b.ledger}")
+    with dispatch.ledger_lock(a.ledger):
+        dispatch._HELD.discard(os.path.realpath(str(a.ledger)))        # as if held by another process
+        try:
+            busy = _raises(dispatch.LedgerBusy, lambda: dispatch.ledger_lock(b.ledger).__enter__())
+        finally:
+            dispatch._HELD.add(os.path.realpath(str(a.ledger)))
+    if not busy:
+        bad.append("a lock on one spelling did not hold the other")
+    _report("W3", bad, n, "ledgers that are not one locked file")
+
+
+def test_loaders_host_inventory_carried_through_resume(tmp_path):
+    """Loader contract and the cumulative disk finding. Required: "Include Phase 1 and prior Phase 2 artifacts in the
+    host output inventory, and retain that inventory through resume." The inventory of a record naming the Phase 1
+    output and a prior Phase 2 output counts every file under both; a file added to an output is counted at the next
+    call; and a resume whose record no longer lists the prior Phase 2 output, given the earlier inventory, keeps that
+    output and its bytes."""
+    Pins, _, _, _ = _loaders()
+    record, _ = _campaign(tmp_path, _games(2))
+
+    def tree(paths):
+        return sum(p.stat().st_size for o in paths for p in Path(o).rglob("*") if p.is_file())
+    bad, n = [], 3
+    inv = Pins(record).inventory()
+    if sorted(os.path.realpath(o) for o in inv["outputs"]) != sorted(os.path.realpath(o) for o in record["outputs"]) \
+            or inv["bytes"] != tree(record["outputs"]):
+        bad.append(f"inventory {inv} does not count every file under the listed outputs")
+    (Path(record["outputs"][0]) / "units" / "more.json.gz").write_bytes(b"y" * 777)
+    if Pins(record).inventory()["bytes"] != tree(record["outputs"]):
+        bad.append("a file added to an output was not counted")
+    resumed = Pins(dict(record, outputs=record["outputs"][:1])).inventory(prior=inv)
+    if os.path.realpath(record["outputs"][1]) not in [os.path.realpath(o) for o in resumed["outputs"]] or \
+            resumed["bytes"] != tree(record["outputs"]):
+        bad.append(f"the resumed inventory dropped the prior output: {resumed}")
+    _report("W3", bad, n, "host inventories not carried through resume")

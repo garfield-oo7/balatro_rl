@@ -2755,7 +2755,8 @@ def test_q8_an_isolation_failure_stops_phase_2(monkeypatch, tmp_path):
     toks = [json.loads(s["stdin"])["descriptor"]["token"] for s in sp]
     if "tok-isofail" not in toks or len(sp) > 2:
         bad.append(f"spawned {toks} (the failing unit, at most one other in flight)")
-    if any(_alive(s["pid"]) for s in sp) or list((out / "units").glob("*.json")):
+    if any(_alive(s["pid"]) for s in sp) or list((out / "units").glob("*.json.gz")) or \
+            list((out / "units").glob("*.json")):
         bad.append("a worker outlived the failure or a unit file was written")
     if _exit(out).get("status") != "failed":
         bad.append(f"exit marker {_exit(out)}")
@@ -2772,7 +2773,7 @@ def test_q8_dispatch_stops_at_one_and_a_half_times_the_forecast(monkeypatch, tmp
     ex = _exit(out)
     bad = []
     if ex.get("status") != "capped" or "slow-only" not in (ex.get("missing") or []) or \
-            (out / "units" / "slow-only.json").exists():
+            (out / "units" / "slow-only.json.gz").exists() or (out / "units" / "slow-only.json").exists():
         bad.append(f"exit marker {ex}")
     if wall > 4.5 + 10 or any(_alive(s["pid"]) for s in sp):
         bad.append(f"the run lasted {wall:.1f} s or left a worker running")
