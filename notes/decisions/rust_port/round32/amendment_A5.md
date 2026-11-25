@@ -1,4 +1,4 @@
-# Round 32 amendment A5 v1 DRAFT (25 Nov 2026): R's trial trades and Fortune Teller
+# Round 32 amendment A5 v2 DRAFT (25 Nov 2026): R's trial trades and Fortune Teller
 
 **Status.** Draft for the two-seat council (Sol + Opus), at most 3 rounds; each seat answers AGREE or gives verbatim
 replacement text. **Default:** if the seats do not both AGREE on a replacement by round 3, A3 v3 stands unchanged
@@ -54,3 +54,27 @@ approximation fails the gate.
 The question that discriminates A from B: does plan 6.1's "a state whose required effect depends on ... private
 history is unscorable" cover an R trial that is scored but never executed, whose only output is R's choice, which
 Check 2 then compares against the record on merit?
+
+## v2 (after round 1)
+
+Round 1: Sol `A3 STANDS` (`advisor/round32_A5_sol_r1.md`); Opus `DISAGREE (replacement)` (`advisor/round32_A5_opus_r1.md`). v2 proposes Opus r1's replacement verbatim: it replaces A3 v3 item 2's first paragraph in full; scoring keeps A3's trial clause, and only Check 2 runs Fortune Teller trials and compares them on merit. The second paragraph of A3 v3 item 2 is unchanged. The default is unchanged: without both seats' AGREE by round 3, A3 v3 stands.
+
+> An anchor holding Fortune Teller or Satellite is unscorable with reason "private history". In scoring, within a
+> draw, the same reason applies if either arm acquires either joker, or if an R trial evaluates a resulting board
+> holding Fortune Teller; stop both arms of that draw and retain its full draw weight as missing. A recorded first
+> decision that attempts to use The Fool, including BuyAndUse or a pack pick that uses it, makes the anchor
+> unscorable with the same reason. Apply the same rule if either arm needs to test the legality of, select, preview,
+> or execute a use of The Fool later in the horizon. In scoring, check these conditions before a decision can depend
+> on the fabricated value.
+>
+> For Check 2, an evaluation is unscorable with reason "private history" under item 3 if its decision state holds
+> Fortune Teller or Satellite, or if it needs to test the legality of, select, preview, or execute a use of The Fool.
+> As an explicit exception to the scoring rules above, an R trial in a Check 2 evaluation that evaluates a resulting
+> board holding Fortune Teller or Satellite does not make that evaluation unscorable. The replay checker runs the
+> trial with `consumeable_usage` and `last_tarot_planet` initialized as in the next paragraph. It compares the
+> evaluation's outcome, eligible pairs, chosen pair and next resolved action with the record under item 3, including
+> a recorded or reconstructed chosen pair that buys Fortune Teller or Satellite. A mismatch fails the gate. This
+> exception tests the approximation; it does not license the approximation in scoring. Report the pair statistics of
+> such trials as diagnostics. The gate report lists every Check 2 evaluation this exception applies to separately. It
+> names firing `1:980607:16:111` as the case known before the gate ran, and states that A5 was adopted after that
+> trigger was seen and after the coordinator had seen that firing's Fortune Teller pair statistics.
