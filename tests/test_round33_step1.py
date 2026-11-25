@@ -144,6 +144,184 @@ def test_archive_qualifying_filter():
         r33.archive_qualifying(g)
 
 
+# ------------------------------------------------------------------------------------------------ comparator
+def toy_game() -> dict:
+    """A small game line with the archive's shape: 3 blinds (2 beaten), 2 shop visits, NaN in a visit field."""
+    nan = float("nan")
+    visit = lambda a: {"ante": a, "joker_buys": 0, "valuation_seconds": 0.0, "decision_seconds": 0.0,  # noqa: E731
+                       "best_vpd": nan}
+    return {
+        "thresholds": {"buy_bar": 0.01},
+        "identity": {"model_sha256": r33.PINS[AGENT], "engine": {"wheel": "mac.whl"}, "flags": {"actions": 640},
+                     "bell_guard": 1, "recorder": {"version": 1}, "ao": {"version": 1}, "obs": {"v": "v2"},
+                     "s26c": {"config": {"mode": "rec"}, "thresholds": {"t": 1}, "code": {"a.py": "x"},
+                              "deps": {"python": "3.13.1"}}},
+        "row": {"seed": 939000, "blinds": 2, "steps": 20, "visits": [visit(1), visit(1)]},
+        "events": [ev("BuyCard", set_="Joker"), ev("NextRound"), ev("Reroll"), ev("NextRound"), ev("BuyCard")],
+        "blinds": [{"blind_no": b, "outcome": o} for b, o in [(1, "beaten"), (2, "beaten"), (3, "lost")]],
+        "hands": [{"blind_no": b, "hand_no": h} for b, h in [(1, 1), (1, 2), (2, 1), (3, 1)]],
+        "ao_log": [{"visit": 1, "n_jokers": 1, "swaps": 0}, {"visit": 2, "n_jokers": 2, "swaps": 1}],
+        "c_acq": [{"seed": 939000, "key": "j_x"}],
+        "seconds": 1.5,
+    }
+
+
+def twin(g: dict) -> dict:
+    return json.loads(json.dumps(g))
+
+
+def test_compare_equal_and_timing_only():
+    g = toy_game()
+    assert r33.compare(twin(g), g) == []                 # NaN survives the round trip
+    n = twin(g)
+    n["seconds"] = 9.0
+    n["row"]["visits"][1]["decision_seconds"] = 3.0
+    n["row"]["visits"][0]["valuation_seconds"] = 2.0
+    assert r33.compare(n, g) == []
+
+
+def test_compare_fails_on_archived_fields_and_streams():
+    g = toy_game()
+    for path, value in [(("row", "blinds"), 3), (("row", "steps"), 21), (("events", 2, "action"), "SellJoker"),
+                        (("hands", 3, "hand_no"), 2), (("c_acq", 0, "key"), "j_y"),
+                        (("row", "visits", 1, "joker_buys"), 1), (("ao_log", 0, "swaps"), 1)]:
+        n = twin(g)
+        x = n
+        for p in path[:-1]:
+            x = x[p]
+        x[path[-1]] = value
+        assert r33.compare(n, g), path
+    n = twin(g)
+    del n["c_acq"]
+    assert r33.compare(n, g) == ["stream c_acq missing"]
+    n = twin(g)
+    del n["row"]["steps"]
+    assert r33.compare(n, g) == ["row.steps differs"]
+    n = twin(g)
+    n["events"].append(ev("NextRound"))
+    assert r33.compare(n, g)
+    n = twin(g)
+    n["row"]["visits"].pop()
+    assert r33.compare(n, g)
+
+
+def test_compare_ignores_new_streams_and_fields():
+    g = toy_game()
+    n = twin(g)
+    n["rao_log"] = [{"outcome": "no_pass"}]
+    n["r33_log"] = []
+    n["row"]["rao_swaps"] = 0
+    n["row"]["visits"][0]["new_field"] = 1
+    n["identity"]["rao"] = {"version": 1}
+    n["identity"]["s26c"]["r33"] = {"x": 1}
+    assert r33.compare(n, g) == []
+
+
+def test_compare_identity_keys():
+    g = toy_game()
+    for key in ("engine",):
+        n = twin(g)
+        n["identity"][key] = {"wheel": "linux.whl"}
+        assert r33.compare(n, g) == []
+    for key in ("code", "deps"):
+        n = twin(g)
+        n["identity"]["s26c"][key] = {"other": 1}
+        assert r33.compare(n, g) == []
+    for key in ("model_sha256", "flags", "bell_guard", "recorder", "ao", "obs"):
+        n = twin(g)
+        n["identity"][key] = "changed"
+        assert r33.compare(n, g) == [f"identity.{key} differs"]
+        assert r33.compare(n, g, r33.Cut(1, 1, 0)) == [f"identity.{key} differs"]
+    for key in ("config", "thresholds"):
+        n = twin(g)
+        n["identity"]["s26c"][key] = "changed"
+        assert r33.compare(n, g) == [f"identity.s26c.{key} differs"]
+    n = twin(g)
+    n["thresholds"]["buy_bar"] = 0.02
+    assert r33.compare(n, g) == ["thresholds differs"]
+    assert r33.compare(n, g, r33.Cut(1, 1, 0)) == ["thresholds differs"]
+
+
+def test_prefix_keeps_exactly_the_cut():
+    """Cut at the second shop (visit 2), with 3 events before the rule's events and blinds 1-2 done."""
+    g = toy_game()
+    cut = r33.Cut(events_before=3, visit=2, blinds_done=2)
+    after = [("events", 3, "action"), ("ao_log", 1, "swaps"), ("row", "visits", 1, "joker_buys"),
+             ("blinds", 2, "outcome"), ("hands", 3, "hand_no"), ("row", "blinds"), ("c_acq", 0, "key")]
+    before = [("events", 2, "action"), ("ao_log", 0, "swaps"), ("row", "visits", 0, "joker_buys"),
+              ("blinds", 1, "outcome"), ("hands", 2, "hand_no")]
+    for path in after + before:
+        n = twin(g)
+        x = n
+        for p in path[:-1]:
+            x = x[p]
+        x[path[-1]] = "changed"
+        assert bool(r33.compare(n, g, cut)) == (path in before), path
+    n = twin(g)
+    n["events"] = n["events"][:3] + [ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO")] + n["events"][3:]
+    n["ao_log"].append({"visit": 3, "n_jokers": 5, "swaps": 0})
+    n["blinds"].append({"blind_no": 4, "outcome": "beaten"})
+    n["row"]["visits"].append({"ante": 2})
+    del n["c_acq"]
+    assert r33.compare(n, g, cut) == []
+    with pytest.raises(ValueError):
+        r33.compare(n, g, r33.Cut(-1, 2, 2))
+
+
+def rao_row(outcome, eb=-1, visit=1, bd=0, **kw):
+    return {"outcome": outcome, "events_before": eb, "visit": visit, "blinds_done": bd, **kw}
+
+
+def test_first_scripted_event_b1():
+    g = toy_game()
+    g["rao_log"] = [rao_row("no_pass", 1), rao_row("free_slot", 3)]
+    assert r33.first_scripted(g, "R") is None
+    assert r33.identity_check(twin(g), toy_game(), "R") == []
+    g["rao_log"].append(rao_row("swap", 3, visit=2, bd=2))
+    g["events"][3:3] = [ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO")]
+    assert r33.first_scripted(g, "R") == r33.Cut(3, 2, 2)
+    assert r33.identity_check(g, toy_game(), "R") == []
+    assert r33.identity_check(g, toy_game(), "plain")      # the whole game differs
+    bad = twin(g)
+    bad["rao_log"][2]["events_before"] = 4
+    with pytest.raises(ValueError, match="events_before"):
+        r33.first_scripted(bad, "R")
+    assert r33.identity_check(bad, toy_game(), "R")
+    bad = twin(g)
+    bad["rao_log"][2]["outcome"] = "no_pass"
+    with pytest.raises(ValueError, match="no scripted row"):
+        r33.first_scripted(bad, "R")
+
+
+def test_first_scripted_event_b2():
+    g = toy_game()
+    rr = lambda kind, outcome, eb: {"kind": kind, "outcome": outcome, "events_before": eb, "visit": 2,  # noqa: E731
+                                    "blinds_done": 2}
+    g["rr_log"] = [rr("eval", "no_pass", 3)]
+    assert r33.first_scripted(g, "RR") is None
+    g["rr_log"] += [rr("reroll", "", 3), rr("eval", "swap", 3)]
+    g["events"][3:3] = [ev("Reroll", rule="RR"), ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO")]
+    assert r33.first_scripted(g, "RR") == r33.Cut(3, 2, 2)
+    g["rr_log"] = [rr("eval", "swap", 3)]
+    g["events"].pop(3)
+    assert r33.first_scripted(g, "RR") == r33.Cut(3, 2, 2)
+
+
+@needs_archive
+def test_compare_on_real_archive_games():
+    split = r33.checked_allocation()
+    games = dict(r33.iter_copy(AGENT, deals=list(split)[:5]))
+    for d, g in games.items():
+        assert r33.compare(twin(g), g) == [], d
+        blinds = sum(b["outcome"] == "beaten" for b in g["blinds"])
+        n = twin(g)
+        n["row"]["blinds"] += 1
+        assert r33.compare(n, g) == ["row.blinds differs"]
+        assert r33.compare(n, g, r33.Cut(len(g["events"]) - 1, len(g["row"]["visits"]), blinds)) == []
+    other = next(iter(r33.iter_copy("shop26c2p1_s2+ov2", deals=[d])))[1]
+    assert r33.compare(other, g)
+
+
 @needs_archive
 def test_archive_reproduces_facts7_table():
     per = r33.archive_qualifying_all()

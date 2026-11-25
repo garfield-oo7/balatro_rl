@@ -21,6 +21,7 @@ import json
 import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
+from typing import Any, NamedTuple
 
 # ------------------------------------------------------------------------------------------------ allocation
 #: prereg 3(a), facts 7: Sol's allocation of the spent block 939000-939999 for run (a)
@@ -228,3 +229,143 @@ def archive_qualifying_all(root: Path = ARCHIVE) -> dict[tuple[str, int], list[t
     """{(agent, deal): qualifying exits} over run (a)'s 900 copy-deals, from the archive."""
     split = checked_allocation()
     return {(agent, d): archive_qualifying(g) for agent in SLOT1 for d, g in iter_copy(agent, root, split)}
+
+
+# ------------------------------------------------------------------------------------------------ identity comparator
+#: prereg section 4 / facts 2.2: timing-only fields, dropped before comparing
+TIMING_TOP = ("seconds",)
+VISIT_TIMING = ("valuation_seconds", "decision_seconds")
+#: identity keys left to the new route's manifest pins (host- and build-dependent); every other archived identity key
+#: (model_sha256, flags, bell_guard, recorder, ao, obs, s26c.config, s26c.thresholds) must match
+IDENTITY_FREE = ("engine",)
+S26C_FREE = ("code", "deps")
+SCRIPTED_RULES = ("RAO", "RR")
+
+
+class Cut(NamedTuple):
+    """A prefix cut at a game's first scripted event (its rule row's `events_before`, `visit`, `blinds_done`)."""
+    events_before: int
+    visit: int
+    blinds_done: int
+
+
+def canon(v: Any) -> str:
+    """Canonical JSON (sorted keys; NaN written as NaN), so two parsed NaNs compare equal."""
+    return json.dumps(v, sort_keys=True, separators=(",", ":"))
+
+
+def _identity_diffs(new: dict, arch: dict) -> list[str]:
+    out = []
+    for k, v in arch.items():
+        if k in IDENTITY_FREE:
+            continue
+        if k == "s26c":
+            nv = new.get("s26c") if isinstance(new.get("s26c"), dict) else {}
+            out += [f"identity.s26c.{j} differs" for j, w in v.items()
+                    if j not in S26C_FREE and (j not in nv or canon(nv[j]) != canon(w))]
+        elif k not in new or canon(new[k]) != canon(v):
+            out.append(f"identity.{k} differs")
+    return out
+
+
+def _visit(v: dict) -> dict:
+    return {k: x for k, x in v.items() if k not in VISIT_TIMING}
+
+
+def _visits_diffs(new: list, arch: list) -> list[str]:
+    """`row.visits` on the archived fields of each visit, timing dropped."""
+    if len(new) != len(arch):
+        return [f"row.visits: {len(new)} visits, archive {len(arch)}"]
+    return [f"row.visits[{i}] differs" for i, (n, a) in enumerate(zip(new, arch))
+            if canon({k: n.get(k, "<missing>") for k in _visit(a)}) != canon(_visit(a))]
+
+
+def _rows_diff(name: str, new: list, arch: list) -> list[str]:
+    if canon(new) == canon(arch):
+        return []
+    if not (isinstance(new, list) and isinstance(arch, list)):
+        return [f"{name} differs"]
+    first = next((i for i, (n, a) in enumerate(zip(new, arch)) if canon(n) != canon(a)), min(len(new), len(arch)))
+    return [f"{name}: {len(new)} rows, archive {len(arch)}; first difference at row {first}"]
+
+
+def compare(new: dict, arch: dict, cut: Cut | None = None) -> list[str]:
+    """Prereg section 4: the differences between a new game line and its C2-O archive line (empty: equal).
+
+    Whole game (`cut` None): every archived stream equal; `row` on its archived fields only, with
+    `visits[].valuation_seconds` / `decision_seconds` dropped; top-level `seconds` dropped; `identity` on every archived
+    key except `engine`, `s26c.code` and `s26c.deps`; new streams and fields ignored.
+
+    Prefix (`cut`): `identity` and `thresholds` as above, `events[:events_before]`, `ao_log` rows and `row.visits` of
+    visits before `cut.visit`, and the `blinds` and `hands` rows of blinds 1..`blinds_done` (a `hands` row belongs to
+    the blind with its `blind_no`). Nothing else is compared."""
+    out: list[str] = []
+    if cut is None:
+        for k, v in arch.items():
+            if k in TIMING_TOP:
+                continue
+            if k not in new:
+                out.append(f"stream {k} missing")
+            elif k == "identity":
+                out += _identity_diffs(new[k], v)
+            elif k == "row":
+                for f, w in v.items():
+                    if f == "visits":
+                        out += _visits_diffs(new[k].get("visits", []), w)
+                    elif f not in new[k] or canon(new[k][f]) != canon(w):
+                        out.append(f"row.{f} differs")
+            else:
+                out += _rows_diff(k, new[k], v)
+        return out
+    eb, visit, bd = cut
+    if eb < 0 or visit < 1 or bd < 0:
+        raise ValueError(f"bad cut {cut}")
+    out += _identity_diffs(new.get("identity", {}), arch["identity"])
+    if canon(new.get("thresholds")) != canon(arch["thresholds"]):
+        out.append("thresholds differs")
+    out += _rows_diff("events[:cut]", new["events"][:eb], arch["events"][:eb])
+    out += _rows_diff("ao_log[visit<cut]", [r for r in new["ao_log"] if int(r["visit"]) < visit],
+                      [r for r in arch["ao_log"] if int(r["visit"]) < visit])
+    out += _visits_diffs(new["row"]["visits"][:visit - 1], arch["row"]["visits"][:visit - 1])
+    for k in ("blinds", "hands"):
+        out += _rows_diff(f"{k}[blind_no<=cut]", [r for r in new[k] if int(r["blind_no"]) <= bd],
+                          [r for r in arch[k] if int(r["blind_no"]) <= bd])
+    return out
+
+
+def _is_scripted_row(row: dict, arm: str) -> bool:
+    if arm == "R":
+        return row["outcome"] == "swap"
+    return row["kind"] == "reroll" or (row["kind"] == "eval" and row["outcome"] == "swap")
+
+
+def first_scripted(game: dict, arm: str) -> Cut | None:
+    """The cut at the game's first scripted event: the first `rao_log` row with outcome `swap` (arm "R", b1) or the
+    first `rr_log` row that is a reroll or an executed swap (arm "RR", b2). Cross-checked against `events`: the first
+    event with rule RAO or RR must sit at that row's `events_before`, and a game with no such row has no such event.
+    Raises ValueError on a mismatch."""
+    stream = {"R": "rao_log", "RR": "rr_log"}[arm]
+    row = next((r for r in game[stream] if _is_scripted_row(r, arm)), None)
+    at = next((i for i, e in enumerate(game["events"]) if e["rule"] in SCRIPTED_RULES), None)
+    if row is None:
+        if at is not None:
+            raise ValueError(f"deal {game['row']['seed']}: event {at} has rule {game['events'][at]['rule']} but "
+                             f"{stream} has no scripted row")
+        return None
+    cut = Cut(int(row["events_before"]), int(row["visit"]), int(row["blinds_done"]))
+    if at != cut.events_before:
+        raise ValueError(f"deal {game['row']['seed']}: first scripted {stream} row has events_before "
+                         f"{cut.events_before}, the first RAO/RR event is at {at}")
+    return cut
+
+
+def identity_check(new: dict, arch: dict, arm: str) -> list[str]:
+    """I1/I2/I4 for one game: arm "plain" (AO1C, the shadow) compares the whole game; "R" / "RR" cut at the first
+    scripted event, or compare whole when there is none."""
+    if arm == "plain":
+        return compare(new, arch)
+    try:
+        cut = first_scripted(new, arm)
+    except ValueError as e:
+        return [str(e)]
+    return compare(new, arch, cut)
