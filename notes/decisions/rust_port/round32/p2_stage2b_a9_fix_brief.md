@@ -38,3 +38,13 @@ including the section "r2 fixes".
 **Report.** Add a section "A9 fix" to `round32/p2_stage2b_build_report.md`: the change, each judgment call (numbered
 after the r2 fixes' last), and the final counts of every Round 32 suite, run in one go after your last commit. Name any
 environment-only failure.
+
+## Added after the r2 fix (coordinator, 25 Nov 2026)
+
+6. **L9 duplicate-row gap** (r2 fix report, decision 2). A ledger prefix whose rows include a second row carrying the
+   receipt's launch id still loads. First add a red test for it in your own file
+   `tests/test_round32_p2_stage2b_a9_extra.py`, then add the check in `check_ledger_prefix` (`charge_failure` over the
+   prefix rows, or equivalent). Commit the red test before the fix.
+7. **Start head.** The r2 fix is in at `8a5a9e14b` (report `0ff863ff1`, `193cbeb84`). Read its section "r2 fixes".
+8. **Test runs.** Deselect `tests/test_round32.py` and `tests/test_round32_real.py`: they read
+   `runs/round32_phase1/saved_smokes`. Do not run them.
