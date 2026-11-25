@@ -1,0 +1,61 @@
+unpaired_support: PASS
+validation_drop_pass: PASS
+pooled_reason: PASS
+pooled_e_floor: PASS
+fixed_auc_mass: PASS
+ignores_descriptor: PASS
+net_point: PASS
+voucher_unknown: PASS
+cash_caveat_scope: PASS
+wrong_worker_host: PASS
+markdown_data: PASS
+missing_exit_list: PASS
+wrong_exit_list_type: PASS
+bogus_shortfall: PASS
+inconsistent_shortfall: PASS
+absent_implementation: PASS
+wrong_receipt_digest: PASS
+foreign_pair_token: PASS
+incomplete_cell_records: PASS
+incomplete_arm_flags: PASS
+wrong_document_cells: PASS
+optional_keys: FAIL ValueError: round32_p2_load: the full-cap prepared manifest is not the one the D log bound (timing_units_sha256)
+sample_unbound: PASS
+legacy: PASS
+offline full caps: PASS
+refused: round32_p2_load: a shrunk run needs its full-cap prepared manifest (prepared_path) to bind the receipt's units
+refused: round32_p2_load: the full-cap prepared manifest is not the one the D log bound (timing_units_sha256)
+offline shrink: PASS
+offline shortfall, no prepared unit = False: PASS
+offline shortfall, no prepared unit = True: PASS
+offline_integration: PASS
+refused: round32_p2_load: the D log's ['loss_cap', 'clear_cap', 'work_units', 'forecast_seconds', 'shrink_search'] are not what choose_D gives for its receipt and remaining cap: not the largest fitting allocation
+nonmaximal_shrink: PASS
+refused: round32_p2_load: embedded timing charge refused: the ledger's charge row did not time this receipt's manifest and settings
+refused: round32_p2_load: embedded timing charge refused: the ledger's charge row did not time this receipt's manifest and settings
+refused: round32_p2_load: embedded timing charge refused: the ledger's charge row did not time this receipt's manifest and settings
+charge_binding: PASS
+refused: round32_p2_load: the archived ledger prefix holds 542 bytes, the snapshot records 0
+ledger_snapshot: PASS
+refused: round32_p2_load: the receipt's charge ledger is not the ledger the D log's snapshot recorded
+ledger_path: PASS
+refused: round32_p2_load: binding refused: the run binding's runtime is missing or differs from the timing receipt's (Sol r2 L8)
+runtime_mismatch: PASS
+refused: round32_p2_load: full_work_units 0 is not the reproduced full-cap count 1
+no_receipt_metadata: PASS
+invalid_inventory: AssertionError: loader accepted inconsistent evidence
+refused: round32_p2_load: no real launch implementation identity: {'round32_p2_dispatch.py': 'not-a-digest'}
+implementation_digest: PASS
+E=0.275 outside=0.060 plausible=False eligible=False
+E=0.350 outside=0.160 plausible=True eligible=False
+pilot_refusal_flip: PASS
+expected intervals [[0.75, 1.0], [0.9656072453581679, 1.0]]
+auc_interval_table: PASS
+pilot_bad_timing: PASS
+refused: round32_p2_load: unit file K1-02e7581e4c77a104 A1: draw position True is not an integer
+refused: round32_p2_load: unit file K1-02e7581e4c77a104 A0: an unsupported pair with a cell that is not unsupported (A6 item 7: every cell of both arms)
+malformed_finished_records: PASS
+E1 through E6 variants: PASS
+variant_guards: PASS
+refused: round32_p2_load: row K2-34b040c498e9b886: refusal reason 'unrecognized refusal' is not one of A6 item 12's ['reconstruction gap', 'unsupported', 'private history', 'control lacks RR78']
+invalid_refusal_reason: PASS

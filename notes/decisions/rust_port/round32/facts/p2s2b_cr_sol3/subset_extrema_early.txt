@@ -1,0 +1,1 @@
+A9 subset extrema: exhaustive subsets agree in 200 deterministic synthetic members

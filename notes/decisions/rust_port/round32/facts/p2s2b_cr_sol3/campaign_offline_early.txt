@@ -1,0 +1,4 @@
+full: D=64, cap=600, receipt=True, ledger prefix accepted, finished=25
+shrink: D=32, cap=3, receipt=True, ledger prefix accepted, finished=6
+shortfall: D=None, cap=None, receipt=True, ledger prefix accepted, finished=0
+no_prepared: D=None, cap=None, receipt=False, ledger prefix accepted, finished=0

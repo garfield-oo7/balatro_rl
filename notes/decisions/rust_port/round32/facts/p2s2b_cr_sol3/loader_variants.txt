@@ -1,0 +1,11 @@
+refused: round32_p2_load: the D log's ['shrink_search'] are not what choose_D gives for its receipt and remaining cap: not the largest fitting allocation
+L7 full caps with a spurious search entry: refused
+refused: round32_p2_load: binding refused: the run binding's runtime is missing or differs from the timing receipt's (Sol r2 L8)
+L8 nonempty but different binding runtime: refused
+refused: round32_p2_load: a no-prepared-unit shortfall must carry a null charge and an empty cap search
+L10 no-prepared shortfall with a spurious search entry: refused
+refused: round32_p2_load: unit file K1-02e7581e4c77a104 B0: draw position False is not an integer
+L11 bank B draw 0 supplied as false: refused
+L11 ok pair with one unsupported outside-horizon cell: accepted
+refused: round32_p2_load: no real launch implementation identity: {'round32_p2_dispatch.py': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'round32_p2_arms.py': 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'}
+L12 uppercase hex digest bound consistently at all three locations: refused

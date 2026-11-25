@@ -1,0 +1,2 @@
+E7 mixed invalid values and integer guard: PASS
+T2 missing bootstrap intervals in their respective columns: PASS

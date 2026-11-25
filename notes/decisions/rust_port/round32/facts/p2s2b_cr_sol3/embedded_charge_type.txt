@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol3/probes.py", line 283, in <module>
+    next(p for p in PROBES if p.__name__ == name)()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/lostcase/.t3/worktrees/balatro_rl/round32/notes/decisions/rust_port/round32/facts/p2s2b_cr_sol3/probes.py", line 271, in embedded_charge_type
+    raise AssertionError("loader accepted a boolean worker count whose archived charge has integer 1")
+AssertionError: loader accepted a boolean worker count whose archived charge has integer 1
