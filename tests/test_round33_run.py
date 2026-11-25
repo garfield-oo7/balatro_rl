@@ -49,9 +49,26 @@ def pins(monkeypatch):
             monkeypatch.setitem(rss.ARMS, arm, dict(rss.ARMS["AO1C"]))
 
 
-def refused(doc: dict, match: str) -> None:
+def refused(doc: dict, match: str, i0: dict | None = None) -> None:
     with pytest.raises(SystemExit, match=match):
-        R.check_manifest(doc)
+        R.check_manifest(doc, i0)
+
+
+@pytest.fixture
+def on_mac(monkeypatch):
+    """This host reads as the Mac (the launch host), so one I0 report binds an evidence run."""
+    monkeypatch.setattr(R, "host_id", lambda: R.HOST_PINS["mac"])
+
+
+@pytest.fixture
+def mac_i0(pins, on_mac, tmp_path_factory) -> dict:
+    """A passing Mac I0 report for this checkout and runtime: 15 workers, 7.0 worker-s and 200,000 bytes per game."""
+    return {"report": i0_report(tmp_path_factory.mktemp("i0") / "mac.json", "mac", 15)}
+
+
+def ev(kind: str, i0: dict, workers: int = 15) -> dict:
+    """An evidence run's manifest, bound to the I0 report(s) `i0` names."""
+    return R.build_manifest(kind, KIND_ARM[kind], workers, i0=i0)
 
 
 # ------------------------------------------------------------------------------------------------ the frozen inputs
@@ -70,9 +87,9 @@ def test_this_host_is_pinned():
 # ------------------------------------------------------------------------------------------------ admission: accepted
 @pytest.mark.parametrize("kind,arm,n_agents,n_deals", [("a", "SHAO1C", 3, 300), ("b1", "RAO1C", 15, 1000),
                                                         ("b2", "RR78AO1C", 15, 500)])
-def test_evidence_runs_admit_their_frozen_lists(pins, kind, arm, n_agents, n_deals):
-    doc = R.build_manifest(kind, arm, 11, 9000, 10**9)
-    R.check_manifest(doc)
+def test_evidence_runs_admit_their_frozen_lists(mac_i0, kind, arm, n_agents, n_deals):
+    doc = R.build_manifest(kind, arm, 15, i0=mac_i0)
+    R.check_manifest(doc, mac_i0)
     assert len(doc["agents"]) == n_agents and all(len(v) == n_deals for v in doc["deals"]["lists"].values())
     assert doc["allocation_sha256"] == (R.ALLOCATION_SHA256 if kind == "a" else None)
 
@@ -102,8 +119,8 @@ def test_manifest_cli_reads_an_agent_deal_list(tmp_path):
 
 # ------------------------------------------------------------------------------------------------ admission: refusals
 @pytest.fixture
-def b1(pins):
-    return R.build_manifest("b1", "RAO1C", 11, 9000, 10**9)
+def b1(mac_i0):
+    return ev("b1", mac_i0)
 
 
 def test_refuses_structure(b1):
@@ -124,13 +141,13 @@ def test_refuses_an_arm_missing_from_the_code(b1, monkeypatch):
     refused(b1, "not in rust_scripted_shop.ARMS")
 
 
-def test_refuses_agents(b1, pins):
+def test_refuses_agents(b1, mac_i0):
     lists = b1["deals"]["lists"]
     refused({**b1, "agents": b1["agents"][:-1]}, "plays copies")                       # (b1) needs all 15
     refused({**b1, "agents": [*b1["agents"][1:], b1["agents"][0]]}, "plays copies")     # in order
     refused({**b1, "agents": [*b1["agents"], b1["agents"][0]]}, "distinct")
     refused({**b1, "agents": [*b1["agents"], "shop26c2o1_s1+ov2"]}, "distinct pinned")
-    a = R.build_manifest("a", "SHAO1C", 11, 1800, 5 * 10**8)
+    a = ev("a", mac_i0)
     refused({**a, "agents": ["shop26c2p2_s1+ov2", *a["agents"][1:]]}, "plays copies")
     fx = R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {"shop26c2o1_s1+ov2": [989000]})
     refused(fx, "distinct pinned")
@@ -148,22 +165,22 @@ def with_lists(doc: dict, lists: dict) -> dict:
             "deals": {"lists": lists, "list_sha256": R.list_sha(lists)}}
 
 
-def test_refuses_evidence_lists_other_than_the_frozen_ones(b1, pins):
+def test_refuses_evidence_lists_other_than_the_frozen_ones(b1, mac_i0):
     lists = copy.deepcopy(b1["deals"]["lists"])
     lists[P1] = lists[P1][::-1]
     refused(with_lists(b1, lists), "frozen list in order")
     lists[P1] = list(range(939000, 939999))
     refused(with_lists(b1, lists), "frozen list in order")
-    b2 = R.build_manifest("b2", "RR78AO1C", 11, 5400, 10**9)
+    b2 = ev("b2", mac_i0)
     lists = copy.deepcopy(b2["deals"]["lists"])
     lists[P1] = list(range(939000, 940000))
     refused(with_lists(b2, lists), "frozen list in order")
-    a = R.build_manifest("a", "SHAO1C", 11, 1800, 5 * 10**8)
+    a = ev("a", mac_i0)
     lists = copy.deepcopy(a["deals"]["lists"])
     lists[P1] = sorted(lists[P1])
     refused(with_lists(a, lists), "frozen list in order")
     with pytest.raises(SystemExit, match="frozen rules"):
-        R.build_manifest("b1", "RAO1C", 11, 9000, 10**9, {P1: [939000]})
+        R.build_manifest("b1", "RAO1C", 15, lists={P1: [939000]}, i0=mac_i0)
 
 
 def test_refuses_list_shape_and_hash(b1):
@@ -192,15 +209,15 @@ def test_i0_admits_fit_deals_only(pins):
         refused(R.build_manifest("I0", "AO1C", 11, 900, 10**8, {P1: [deals[0], bad]}), "fit deals only")
 
 
-def test_refuses_allocation_hash(pins, b1, monkeypatch):
-    a = R.build_manifest("a", "SHAO1C", 11, 1800, 5 * 10**8)
+def test_refuses_allocation_hash(mac_i0, b1, monkeypatch):
+    a = ev("a", mac_i0)
     refused({**a, "allocation_sha256": "0" * 64}, "allocation must hash")
     refused({**b1, "allocation_sha256": R.ALLOCATION_SHA256}, "only run \\(a\\)")
     monkeypatch.setattr(R, "allocation_text", lambda: "rank\tdeal\tsplit\n")
     refused(a, "allocation must hash|frozen list")
 
 
-def test_refuses_code_git_and_host(b1, monkeypatch):
+def test_refuses_code_git_and_host(b1, mac_i0):
     refused({**b1, "code": {**b1["code"], "rust_scripted_shop.py": "0" * 64}}, r"code sha256 differs .*rust_scripted_shop")
     refused({**b1, "code": {k: v for k, v in b1["code"].items() if k != "round33_run.py"}}, "round33_run.py")
     refused({**b1, "git": "0" * 40}, "git HEAD")
@@ -208,7 +225,7 @@ def test_refuses_code_git_and_host(b1, monkeypatch):
     refused({**b1, "host": {"id": b1["host"]["id"]}}, "not one of the pinned hosts")
     other = R.HOST_PINS["mac"] if b1["host"]["id"] == R.HOST_PINS["linux"] else R.HOST_PINS["linux"]
     refused({**b1, "host": {**b1["host"], "id": other}}, "this host's id")
-    R.check_manifest({**b1, "host": {**b1["host"], "name": "renamed"}})                # the name is never compared
+    R.check_manifest({**b1, "host": {**b1["host"], "name": "renamed"}}, mac_i0)        # the name is never compared
 
 
 def test_refuses_workers_chunks_and_caps(b1):
@@ -260,15 +277,15 @@ def test_agent_order_survives_the_pin(pins, tmp_path):
     assert R.admit(tmp_path)["agents"] == ["shop26c2p2_s1+ov2", P1]
 
 
-def test_pin_and_admit_refusals(b1, tmp_path):
+def test_pin_and_admit_refusals(b1, mac_i0, tmp_path):
     with pytest.raises(SystemExit, match="no manifest"):
         R.admit(tmp_path)
-    sha = R.write_manifest(tmp_path, b1)
+    sha = R.write_manifest(tmp_path, b1, mac_i0)
     with pytest.raises(SystemExit, match="different manifest is pinned"):
-        R.write_manifest(tmp_path, {**b1, "workers": 12})
+        R.write_manifest(tmp_path, {**b1, "chunk_games": 26}, mac_i0)
     with pytest.raises(SystemExit, match="not the logged"):
-        R.admit(tmp_path, "0" * 64)
-    assert R.admit(tmp_path, sha)["kind"] == "b1"
+        R.admit(tmp_path, "0" * 64, mac_i0)
+    assert R.admit(tmp_path, sha, mac_i0)["kind"] == "b1"
     with pytest.raises(SystemExit, match="git HEAD"):                    # never pinned when admission fails
         R.write_manifest(tmp_path / "x", {**b1, "git": "0" * 40})
     assert not (tmp_path / "x").exists()
@@ -279,25 +296,20 @@ GAMES = {"a": 900, "b1": 15000, "b2": 7500}
 KIND_ARM = {"a": "SHAO1C", "b1": "RAO1C", "b2": "RR78AO1C"}
 
 
-def i0_report(path: Path, host: str, workers: int, price=7.0, bpg=200000, **top) -> Path:
-    """An I0 report (the round33_i0 schema) for this checkout and runtime on `host` ('mac' or 'linux'): every arm passes
-    at `price` worker-s and `bpg` bytes per game; `top` overrides top-level fields."""
+def i0_report(path: Path, where: str, w: int, price=7.0, bpg=200000, **top) -> Path:
+    """An I0 report (the round33_i0 schema) for this checkout and runtime on `where` ("mac" or "linux") at `w` workers:
+    every arm passes at `price` worker-s and `bpg` bytes per game; `top` overrides top-level fields."""
     import shop26_stage_b as s26
     from balatro_wrappers import engine_provenance
     eng = engine_provenance()
     arms = {a: {"pass": True, "checks": {}, "games": 24, "price_worker_s": price, "bytes_per_game": bpg,
                 "coverage": {}, "results_sha256": "0" * 64} for a in R.ALL_ARMS}
     doc = {"tool": "round33 i0", "git_head": R.git_head(), "code_pins": R.code_pins(),
-           "host": {"id": R.HOST_PINS[host], "name": host}, "machine": "test", "workers": workers,
+           "host": {"id": R.HOST_PINS[where], "name": where}, "machine": "test", "workers": w,
            "engine": {k: eng[k] for k in ("version", "wheel", "wheel_sha256")}, "deps": s26.dep_versions(),
            "i0_list_sha256": "1" * 64, "arms": arms, "pass": True, **top}
     path.write_text(json.dumps(doc, indent=1))
     return path
-
-
-@pytest.fixture
-def on_mac(monkeypatch):
-    monkeypatch.setattr(R, "host_id", lambda: R.HOST_PINS["mac"])
 
 
 def evidence(out: Path, kind: str, workers: int, report: Path, mac: Path | None = None, caps=()) -> dict:
@@ -419,20 +431,21 @@ def test_evidence_caps_given_by_hand_are_refused(pins, on_mac, tmp_path):
 
 
 # ------------------------------------------------------------------------------------------------ the run
-def test_evidence_runs_start_only_under_their_watchdog(b1, tmp_path, monkeypatch):
-    R.write_manifest(tmp_path, b1)
+def test_evidence_runs_start_only_under_their_watchdog(b1, mac_i0, tmp_path, monkeypatch):
+    R.write_manifest(tmp_path, b1, mac_i0)
     monkeypatch.delenv(W.ENV, raising=False)
     with pytest.raises(SystemExit, match="only under round33_watchdog"):
-        R.run(tmp_path)
-    caps = {"out": str(tmp_path.resolve()), "time_seconds": 9000, "disk_bytes": 10**9}
-    for wrong in ({"time_seconds": 9001}, {"disk_bytes": 10**9 + 1}, {"out": str(tmp_path / "other")}):
+        R.run(tmp_path, i0=mac_i0)
+    caps = {"out": str(tmp_path.resolve()), "time_seconds": 9000, "disk_bytes": 3_750_000_000}
+    assert b1["caps"] == {k: caps[k] for k in ("time_seconds", "disk_bytes")}
+    for wrong in ({"time_seconds": 9001}, {"disk_bytes": 3_750_000_001}, {"out": str(tmp_path / "other")}):
         monkeypatch.setenv(W.ENV, json.dumps({**caps, **wrong}))
         with pytest.raises(SystemExit, match="the watchdog enforces"):
-            R.run(tmp_path)
+            R.run(tmp_path, i0=mac_i0)
 
 
-def test_a_capped_or_done_out_is_never_played(b1, tmp_path):
-    R.write_manifest(tmp_path, b1)
+def test_a_capped_or_done_out_is_never_played(b1, mac_i0, tmp_path):
+    R.write_manifest(tmp_path, b1, mac_i0)
     (tmp_path / W.CAPPED).write_text("{}")
     with pytest.raises(SystemExit, match="capped run never starts again"):
         R.run(tmp_path)
@@ -443,8 +456,8 @@ def test_a_capped_or_done_out_is_never_played(b1, tmp_path):
     assert R.run(tmp_path) == {"games": 15000}
 
 
-def test_chunks_are_contiguous_and_cover_each_list_in_order(pins):
-    doc = R.build_manifest("b2", "RR78AO1C", 11, 5400, 10**9)
+def test_chunks_are_contiguous_and_cover_each_list_in_order(mac_i0):
+    doc = ev("b2", mac_i0)
     got = R.chunks(doc)
     assert len(got) == 15 * 20 and all(len(job[3]) == 25 for job, _ in got)
     p1 = [d for job, _ in got if job[0] == P1 for d in job[3]]
