@@ -52,6 +52,30 @@ HAVE_ARCHIVE = (r33.ARCHIVE / "c2o_m1/ckpt").is_dir()
 needs_archive = pytest.mark.skipif(not HAVE_ARCHIVE, reason=f"C2-O archive absent at {r33.ARCHIVE}")
 
 
+#: the Stage C inventory entries of the synthetic archive a test wrote (`register`); empty: the real, pinned inventory
+SYNTH_INVENTORY: dict[str, str] = {}
+
+
+@pytest.fixture(autouse=True)
+def synthetic_inventory(monkeypatch):
+    """A test that writes a synthetic archive authenticates its reads against that archive's own inventory
+    (`register`), never merged with the real one (the keys collide); every other test reads the real inventory."""
+    SYNTH_INVENTORY.clear()
+    real = getattr(r33, "c2o_inventory", None)
+    monkeypatch.setattr(r33, "c2o_inventory", lambda: dict(SYNTH_INVENTORY) if SYNTH_INVENTORY else real(),
+                        raising=False)
+
+
+def register(root: Path) -> Path:
+    """Record the archive under `root` as the Stage C inventory would list it: `./out/c2o/<shard>/ckpt/<name>.jsonl`
+    -> sha256 of the decompressed bytes."""
+    SYNTH_INVENTORY.clear()
+    for p in sorted(Path(root).glob("c2o_m*/ckpt/*.jsonl*")):
+        data = gzip.decompress(p.read_bytes()) if p.name.endswith(".gz") else p.read_bytes()
+        SYNTH_INVENTORY[f"./out/c2o/{p.relative_to(root)}".removesuffix(".gz")] = hashlib.sha256(data).hexdigest()
+    return root
+
+
 def mini_game(deal: int, agent: str = AGENT) -> dict:
     return {"identity": {"model_sha256": r33.PINS[agent]}, "row": {"seed": deal, "blinds": deal % 7}}
 
@@ -67,7 +91,7 @@ def write_archive(root: Path, games_per_part: dict[int, list[int]], gz_parts=(),
                 f.write(text)
         else:
             p.write_text(text)
-    return root
+    return register(root)
 
 
 def test_reader_indexes_plain_and_gz_parts(tmp_path):
@@ -97,6 +121,7 @@ def test_reader_refuses_bad_archives(tmp_path):
     root = write_archive(tmp_path / "pin", {0: [939000]})
     (root / "c2o_m1/ckpt" / f"{AGENT}_AO1C_part1of8.jsonl").write_text(
         json.dumps(mini_game(939001, "shop26c2p1_s2+ov2")) + "\n")
+    register(root)
     with pytest.raises(ValueError, match="pin"):
         r33.index_copy(AGENT, root)
 
@@ -976,6 +1001,7 @@ def r2_fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
                 json.dumps({"identity": {"model_sha256": r33.PINS[agent]},
                             "row": {"seed": x, "blinds": x % 7, "visits": []}, "events": [], "ao_log": []}) + "\n"
                 for x in range(939000 + 125 * k, 939125 + 125 * k)))
+    register(root)
     a_out, b1_out = tmp_path / "a", tmp_path / "b1"
     finish(a_out, "a", [{"identity": {"model_sha256": r33.PINS[a]}, "row": {"seed": d}, "r33_log": []}
                         for a, d in r33.roster("I1")])
@@ -1083,7 +1109,11 @@ def test_gates_need_verdicts_bound_to_the_certified_records(tmp_path, monkeypatc
         blocked(lambda: patch_json(path, **{field: other}), lambda: path.write_text(text), which)
     part = root / f"c2o_m1/ckpt/{r33.SLOT1[1]}_AO1C_part3of8.jsonl"         # read by I1, I2 and gate 3's control
     text = part.read_text()
-    blocked(lambda: part.write_text(text.replace('"blinds": ', '"blinds":  ', 1)), lambda: part.write_text(text),
+
+    def rewrite(t: str) -> None:       # a changed file the inventory also lists: the archive_sha256 binding refuses it
+        part.write_text(t)
+        register(root)
+    blocked(lambda: rewrite(text.replace('"blinds": ', '"blinds":  ', 1)), lambda: rewrite(text),
             ["(a), gates 1-2", "b1, gate 3"])
     stray = b1_out / "ckpt/notes.txt"
     blocked(lambda: stray.write_text(""), stray.unlink, ["b1, gate 3"])
@@ -1115,6 +1145,28 @@ def test_finalized_gz_records_keep_their_binding(tmp_path, monkeypatch, capsys):
     (b1_out / "ckpt/b1_part1of2.jsonl").write_bytes(gzip.decompress(good))
     code, out = gates_out(capsys, a_out, b1_out, root)
     assert code == 1 and "gate 3: unresolved" in out and "not a single certified checkpoint file" in out, out
+
+
+def test_control_drift_is_refused(tmp_path, monkeypatch, capsys):
+    """Sol r3 probe CONTROL_DRIFT: a non-slot-1 control shard altered before I2 (one `row.blinds` + 1, which moves gate
+    3 from pass at 6/25 to stop at 3599/15000), with an I2 verdict freshly bound to the altered archive. Every formal
+    read of a C2-O file is authenticated against the Stage C inventory, so the identity checks' reader, the gates and a
+    diagnostic all refuse, naming the file."""
+    stub_certify(monkeypatch)
+    root, a_out, b1_out = r2_fixture(tmp_path)
+    assert GATE3_PASS in gates_out(capsys, a_out, b1_out, root)[1]
+    part = root / "c2o_m1/ckpt/shop26c2p3_s2+ov2_AO1C_part0of8.jsonl"
+    lines = part.read_text().splitlines()
+    g = json.loads(lines[0])
+    g["row"]["blinds"] += 1
+    part.write_text("\n".join([json.dumps(g)] + lines[1:]) + "\n")
+    bound_verdict(b1_out, "I2", _archive_sha(root, r33.PINS))
+    with pytest.raises(SystemExit, match=r"shop26c2p3_s2\+ov2_AO1C_part0of8"):
+        r33.index_copy("shop26c2p3_s2+ov2", root)                                 # I2's (and I0's, I4's) reader
+    with pytest.raises(SystemExit, match=r"shop26c2p3_s2\+ov2_AO1C_part0of8"):
+        gates_out(capsys, a_out, b1_out, root)
+    with pytest.raises(SystemExit, match=r"shop26c2p3_s2\+ov2_AO1C_part0of8"):
+        r33.main(["gates", str(a_out), str(b1_out), "--archive", str(root), "--diagnostic"])
 
 
 def test_a_certifier_error_is_a_refusal(tmp_path, monkeypatch, capsys):
