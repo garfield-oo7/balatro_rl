@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import gzip
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -42,18 +43,24 @@ def with_provenance(receipt: dict, timing_units: list, ledger_path: str) -> dict
 
 def retimed(dlog: dict) -> None:
     """Stage 2a r3 D4, setup only: after a setup changes the D log's timed manifest digest, the receipt timed that
-    manifest; its `units_sha256` and the D log's `receipt_sha256` follow."""
+    manifest; its `units_sha256` and the D log's `receipt_sha256` follow, and so does the timing charge row's
+    `manifest_sha256` (stage 2b r2 fix, setup only: the ledger row binds the manifest it timed, Sol r2 L8)."""
     dlog["receipt"]["units_sha256"] = dlog["timing_units_sha256"]
     dlog["receipt_sha256"] = rc.sha(dlog["receipt"])
+    if isinstance(dlog.get("charge"), dict) and isinstance(dlog["charge"].get("row"), dict):
+        dlog["charge"]["row"]["manifest_sha256"] = dlog["timing_units_sha256"]
 
 
 def charge_of(receipt: dict, index: int = 0) -> dict:
     """Stage 2a r3 D4, setup only: the D log's embedded charge row ({"index", "row"}) of `receipt`'s timing launch,
-    the row `round32_p2_dispatch._launch` writes for it."""
+    the row `round32_p2_dispatch._launch` writes for it, with the timed manifest's digest and the timing settings
+    (stage 2b r2 fix ruling 1, Sol r2 L8: `round32_p2_dispatch.binding_failure`)."""
     return {"index": index, "row": {"mode": "timing", "host": receipt["host"], "wall_seconds": receipt["wall_seconds"],
                                     "status": "complete", "launch": receipt["charge"]["launch"],
                                     "out": "/synthetic/TIMING", "todo_sha256": rc.sha(receipt["units"]),
-                                    "active_sha256": rc.sha(receipt["active_seconds"])}}
+                                    "active_sha256": rc.sha(receipt["active_seconds"]),
+                                    "manifest_sha256": receipt.get("units_sha256"),
+                                    "settings": dispatch.charge_settings(receipt)}}
 
 
 def charged(dlog: dict, seconds: float) -> None:
@@ -62,6 +69,26 @@ def charged(dlog: dict, seconds: float) -> None:
     stays the hard cap less the recorded charges."""
     dlog["ledger"]["charged_seconds"] = float(seconds)
     dlog["cap_seconds"] = float(seconds) + float(dlog["remaining_cap_seconds"])
+
+
+def stamp_ledger(dlog: dict) -> bytes:
+    """Stage 2b r2 fix ruling 1 (Sol r2 L9), setup only: the archived ledger prefix the D log's snapshot records, as
+    JSON lines: the embedded charge row at its index (zero-second rows before it), then one run row for any recorded
+    charge beyond it. The snapshot's rows, bytes and sha256 are restamped from those bytes; its path and charged
+    seconds are kept. A D log a test has made malformed is left as it is (the prefix then proves nothing)."""
+    led, ch = dlog.get("ledger"), dlog.get("charge")
+    try:
+        rows = []
+        if isinstance(ch, dict) and isinstance(ch.get("row"), dict) and isinstance(ch.get("index"), int):
+            rows = [{"mode": "run", "wall_seconds": 0.0, "status": "complete"}] * ch["index"] + [ch["row"]]
+        rest = float(led["charged_seconds"]) - sum(float(r["wall_seconds"]) for r in rows)
+        if rest > 0:
+            rows.append({"mode": "run", "wall_seconds": rest, "status": "complete"})
+        data = "".join(json.dumps(r) + "\n" for r in rows).encode()
+        led.update(rows=len(rows), bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+    except (KeyError, TypeError, ValueError, AttributeError):
+        data = b""
+    return data
 
 
 def _conv() -> dict:
@@ -110,6 +137,7 @@ class Case:
         self.refused = self.rows[3]["unit"]
         self.dlog = self._dlog()
         self.out = tmp / "out"
+        self.prefix = tmp / "ledger_prefix.jsonl"
         self.write()
 
     def _rows(self) -> list[dict]:
@@ -135,15 +163,15 @@ class Case:
         # Setup only (stage 2b r1 fix ruling 0): a complete timing receipt (wall 300 s over the first 20 passing units)
         # whose `choose_D` result is this D log (D 32 at the full caps, forecast 300 x 48 / 20 = 720 s, remaining cap
         # 900 s of 1200 s), and a ledger record charging the timing launch's 300 s (stage 2a r3 fix ruling 3) at a path
-        # that does not exist.
+        # that does not exist. `write` stamps the snapshot from its archived prefix (stage 2b r2 fix ruling 1).
         names = [u["unit"] for u in ordered if u["ok"]][:dispatch.TIMING_UNITS]
         wall = 300.0
         per = 2 * wall / len(names)
         receipt = {"complete": True, "D": dispatch.TIMING_D, "banks": list(dispatch.BANKS), "workers": 2, "host": "box",
                    "units": names, "active_seconds": dict.fromkeys(names, per), "sum_active_seconds": per * len(names),
                    "wall_seconds": wall, "implementation": copy.deepcopy(IMPL)}
-        ledger = {"path": str((self.tmp / "no-such-host-ledger.jsonl").resolve()), "rows": 1, "bytes": 80,
-                  "sha256": "0" * 64, "charged_seconds": 300.0}
+        ledger = {"path": str((self.tmp / "no-such-host-ledger.jsonl").resolve()), "rows": None, "bytes": None,
+                  "sha256": None, "charged_seconds": 300.0}
         receipt = with_provenance(receipt, ordered, ledger["path"])          # stage 2a r3 D4: production fields
         return {"D": D, "loss_cap": 600, "clear_cap": 600, "work_units": len(ordered),
                 "forecast_seconds": wall * len(ordered) / len(names), "shortfall": False, "workers": 2, "host": "box",
@@ -152,7 +180,8 @@ class Case:
                 "allocation_sha256": rc.sha(adoc), "timing_units_sha256": rc.sha(ordered),
                 "units_sha256": rc.sha(ordered), "order": [u["unit"] for u in ordered],
                 "zero_strata": [s for s in self.a.log["strata"] if s["n"] == 0], "ledger": ledger,
-                "implementation": IMPL, "charge": charge_of(receipt), "full_work_units": len(ordered)}
+                "implementation": IMPL, "charge": charge_of(receipt), "full_work_units": len(ordered),
+                "shrink_search": []}                  # stage 2b r2 fix ruling 1 (L7): choose_D's search at the full caps
 
     def _pair(self, row: dict, b: str, i: int) -> dict:
         res = {c: {"outcome": "cleared" if (i + len(c)) % 3 else "not_cleared", "reason": None, "save": False}
@@ -167,9 +196,12 @@ class Case:
         (out / "units").mkdir(parents=True, exist_ok=True)
         ordered = dispatch._ordered(copy.deepcopy(self.rows))
         (self.tmp / "units.json").write_text(json.dumps(self.rows[::-1]))
+        self.prefix.write_bytes(stamp_ledger(self.dlog))             # stage 2b r2 fix ruling 1 (L9): genuine snapshot
         (self.tmp / "dlog.json").write_text(json.dumps(self.dlog))
-        binding = {"implementation": IMPL, "runtime": {"python": "x"}, "units": rc.sha(ordered), "banks": ["A", "B"],
-                   "d_log": self.dlog, "cap_seconds": self.dlog["cap_seconds"]}
+        # Stage 2b r2 fix ruling 1 (L8): the run binding's runtime is the receipt's.
+        binding = {"implementation": IMPL, "runtime": copy.deepcopy((self.dlog.get("receipt") or {}).get("runtime")),
+                   "units": rc.sha(ordered), "banks": ["A", "B"], "d_log": self.dlog,
+                   "cap_seconds": self.dlog["cap_seconds"]}
         (out / "binding.json").write_text(json.dumps(binding))
         finished = []
         for row in ordered:
@@ -189,6 +221,7 @@ class Case:
                                                    for u in finished))
 
     def load(self, **kw):
+        kw.setdefault("ledger_prefix", self.prefix)                  # stage 2b r2 fix ruling 1 (L9)
         return L.load(self.result, self.sample, self.out, self.tmp / "units.json", self.tmp / "dlog.json",
                       roster_md=self.roster, conversion=self.conv, roster_check=False, **kw)
 
@@ -287,6 +320,9 @@ def test_timing_shortfall_gives_every_roster_rule_the_shortfall_reason(case):
                      receipt=receipt, receipt_sha256=rc.sha(receipt), units_sha256=None, order=[],
                      charge=charge_of(receipt))
     charged(case.dlog, receipt["wall_seconds"])                       # stage 2a r3 fix ruling 3: ledger totals
+    # Stage 2b r2 fix ruling 1 (L7): choose_D's complete cap search for this receipt.
+    case.dlog["shrink_search"] = dispatch.choose_D(receipt, case.dlog["remaining_cap_seconds"], case.dlog["workers"],
+                                                   case.frames)["shrink_search"]
     case.write()
     got = case.load()
     assert got["shortfall"] is True

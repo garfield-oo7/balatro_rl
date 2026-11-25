@@ -232,16 +232,19 @@ def _markdown(est: dict, rows: list) -> str:
                 f"- Coverage masses by check (item 2): " + "; ".join(
                     f"{c} {'open' if v['open'] else 'closed'} {_show(v['kinds'])}" for c, v in r["coverage"].items()),
                 *_unknown_lines(r), ""]
-        out.append("| Cell | N | change A [lower, upper] | AUC rule [bounds] | AUC pooled [bounds] | Pooled observed "
-                   "support (clear / loss) | Rule observed support (clear / loss) | validated | undefined (rule / "
-                   "pooled) | face-down share (control / treatment) |")
-        out.append("|---|---|---|---|---|---|---|---|---|---|")
+        out.append("| Cell | N | change A [lower, upper] | AUC rule [bounds] | AUC rule bootstrap interval | AUC pooled "
+                   "[bounds] | AUC pooled bootstrap interval | Pooled observed support (clear / loss) | Rule observed "
+                   "support (clear / loss) | validated | undefined (rule / pooled) | face-down share (control / "
+                   "treatment) |")
+        out.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
         for t, c in r["cells"].items():
             fd = r["face_down"].get(t, {})
             s = c["support"]
             out.append(f"| {t} | {_f(c['N'], 1)} | {_f(c['change_A']['estimate'])} [{_f(c['change_A']['lower'])}, "
                        f"{_f(c['change_A']['upper'])}] | {_f(c['auc_rule']['estimate'])} {_range(c['auc_rule'])} | "
+                       f"{_show(c['auc_rule'].get('interval'))} | "
                        f"{_f(c['auc_pooled']['estimate'])} {_range(c['auc_pooled'])} | "
+                       f"{_show(c['auc_pooled'].get('interval'))} | "
                        f"{s['pooled_observed']['clear']} / {s['pooled_observed']['loss']} | "
                        f"{s['rule_observed']['clear']} / {s['rule_observed']['loss']} | {_show(c['validated'])} | "
                        f"{c['auc_rule_undefined']} / {c['auc_pooled_undefined']} | "

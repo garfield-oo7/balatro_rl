@@ -126,8 +126,9 @@ def _case(tmp: Path) -> lf.Case:
     c.dlog["receipt"] = _receipt(c)
     c.dlog["receipt_sha256"] = rc.sha(c.dlog["receipt"])
     c.dlog["forecast_seconds"] = FORECAST
-    c.dlog["ledger"] = {"path": str((tmp / "no-such-host-ledger.jsonl").resolve()), "rows": 1, "bytes": 80,
-                        "sha256": "0" * 64, "charged_seconds": 100.0}
+    # Stage 2b r2 fix ruling 1 (L9): `Case.write` stamps the snapshot's rows, bytes and digest from its prefix.
+    c.dlog["ledger"] = {"path": str((tmp / "no-such-host-ledger.jsonl").resolve()), "rows": None, "bytes": None,
+                        "sha256": None, "charged_seconds": 100.0}
     lf.charged(c.dlog, WALL)                                     # stage 2a r3 fix ruling 3: the timing charge's 300 s
     c.dlog["charge"] = lf.charge_of(c.dlog["receipt"])                    # stage 2a r3 D4: the receipt's charge row
     c.write()
@@ -634,6 +635,9 @@ def _shortfall_form(c: lf.Case, *, wall: float = 1e9) -> None:
     c.dlog.update(D=None, loss_cap=None, clear_cap=None, work_units=0, forecast_seconds=None, shortfall=True,
                   receipt=rec, receipt_sha256=rc.sha(rec), units_sha256=None, order=[], charge=lf.charge_of(rec))
     lf.charged(c.dlog, wall)                                     # stage 2a r3 fix ruling 3: ledger totals
+    # Stage 2b r2 fix ruling 1 (L7): choose_D's complete cap search for this receipt.
+    c.dlog["shrink_search"] = dispatch.choose_D(rec, c.dlog["remaining_cap_seconds"], c.dlog["workers"],
+                                                c.frames)["shrink_search"]
     c.write()
 
 

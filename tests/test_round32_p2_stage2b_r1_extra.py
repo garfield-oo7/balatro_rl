@@ -98,7 +98,8 @@ def _no_receipt_shortfall(c: lf.Case, *, refuse_all: bool) -> None:
     ordered = dispatch._ordered(copy.deepcopy(c.rows))                    # noqa: SLF001
     c.dlog.update(D=None, loss_cap=None, clear_cap=None, work_units=len(ordered), forecast_seconds=None,
                   shortfall=True, receipt=None, receipt_sha256=rc.sha(None), units_sha256=None, order=[],
-                  timing_units_sha256=rc.sha(ordered))
+                  timing_units_sha256=rc.sha(ordered),
+                  charge=None, shrink_search=[])           # stage 2b r2 fix ruling 1 (L10): the writer's form
     c.write()
 
 
@@ -134,6 +135,7 @@ def _pin_file(c: lf.Case, path: Path) -> bytes:
 
 
 def _load(c: lf.Case, sample, **kw):
+    kw.setdefault("ledger_prefix", c.prefix)                      # stage 2b r2 fix ruling 1 (L9)
     return L.load(c.result, sample, c.out, c.tmp / "units.json", c.tmp / "dlog.json", roster_md=c.roster,
                   conversion=c.conv, roster_check=False, **kw)
 

@@ -1121,7 +1121,8 @@ def _pilot(r, units, D, out, phase1) -> dict:
             continue
         if w.get("mode") == "run" and w.get("status") == "ok" and w.get("unit") in names:
             s = w.get("active_seconds")
-            if isinstance(s, (int, float)) and math.isfinite(s) and s > 0:
+            # Sol 2b r2 E7: a boolean is not a measurement (bool is an int subclass).
+            if isinstance(s, (int, float)) and not isinstance(s, bool) and math.isfinite(s) and s > 0:
                 secs[w["unit"]] = float(s)
     if not secs:
         return {**base, "subtotal": None, "why": "no successful run-mode timing for this rule"}
