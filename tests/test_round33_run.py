@@ -1571,6 +1571,37 @@ def test_a_command_that_cannot_start_leaves_a_resumable_ledger(tmp_path):
     assert subprocess.run([*cmd, sys.executable, "-c", "pass"], timeout=30).returncode == 0
 
 
+def test_a_copied_out_certifies_at_another_head_and_path(tmp_path):
+    """Evidence runs on the Mac at the pinned head; certification runs later on Linux from a moved head, on OUT folders
+    copied by rsync (OUT alone: its sibling OUT.exit does not travel). certify reads OUT alone: a watchdog-made OUT,
+    copied to another folder, certifies from another checkout whose head moved by an unrelated commit."""
+    import shutil
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True,
+                       capture_output=True)
+    out = tmp_path / "mac" / "out"
+    assert watchdog(out, finished_child(out)).returncode == 0
+    done = R.certify(out)
+    repo = tmp_path / "linux_checkout"
+    (repo / "scripts").mkdir(parents=True)
+    for f in ("round33_run.py", "round33_watchdog.py"):
+        shutil.copy2(ROOT / "scripts" / f, repo / "scripts" / f)
+    git("init", "-q")
+    git("add", "scripts")
+    git("commit", "-q", "-m", "evidence head")
+    copy = tmp_path / "linux" / "copied_out"
+    shutil.copytree(out, copy)                                           # OUT only, as rsync of OUT/ carries it
+    assert not W.exit_path(copy).exists()
+    (repo / "campaign_log.tsv").write_text("a log row\n")
+    git("add", "campaign_log.tsv")
+    git("commit", "-q", "-m", "an unrelated log row")
+    got = subprocess.run([sys.executable, str(repo / "scripts" / "round33_run.py"), "certify", "--out", str(copy)],
+                         capture_output=True, text=True, cwd=tmp_path)
+    assert got.returncode == 0, got.stderr[-600:]
+    assert json.loads(got.stdout) == done
+
+
 def test_certify_refuses_a_kindless_out(tmp_path):
     out = tmp_path / "out"
     assert subprocess.run([sys.executable, "-c", finished_child(out)]).returncode == 0
