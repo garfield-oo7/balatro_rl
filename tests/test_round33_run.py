@@ -316,26 +316,94 @@ def roster_sha(n: int) -> str:
     return sha("".join(I0_LIST.read_text().splitlines(keepends=True)[:1 + n]))
 
 
+def i0_rows(n: int) -> dict[str, list[int]]:
+    """The deal lists of the frozen I0 list's first `n` rows, by agent in list order (round33_i0.lists_of)."""
+    lists: dict[str, list[int]] = {}
+    for line in I0_LIST.read_text().splitlines()[1:1 + n]:
+        _, agent, deal, _ = line.split("\t")
+        lists.setdefault(agent, []).append(int(deal))
+    return lists
+
+
+def num(v, default, positive=True):
+    ok = type(v) in (int, float) and (v > 0 if positive else v >= 0)
+    return v if ok else default
+
+
+def priced_output(out: Path, arm: str, x: dict, rep: dict, measured: dict) -> None:
+    """A certifying I0 priced output (round33_i0.priced_pass's layout: kind I0, unwatched) of `arm` in the I0 folder:
+    by default what report arm `x` claims (its roster, price, bytes, final write and coverage), each overridden by
+    `measured` (n, price, bpg, finish, swaps, workers)."""
+    n = x.get("priced_games")
+    n = n if type(n) is int and 24 <= n <= 60 and x.get("roster_sha256") == roster_sha(n) else 24
+    cov = x.get("coverage") if isinstance(x.get("coverage"), dict) else {}
+    m = {"n": n, "price": num(x.get("price_worker_s"), 7.0), "bpg": num(x.get("bytes_per_game"), 200000),
+         "finish": num(x.get("finish_seconds"), 0, positive=False),
+         "swaps": cov.get("count", 2 if x.get("coverage_pass") else 1), "workers": rep["workers"], **measured}
+    lists = i0_rows(m["n"])
+    (out / "ckpt").mkdir(parents=True)
+    man = {"tool": R.TOOL, "kind": "I0", "arm": arm, "arms": [arm], "agents": list(lists),
+           "models": {a: R.MODEL_PINS[a] for a in lists}, "deals": {"lists": lists, "list_sha256": R.list_sha(lists)},
+           "allocation_sha256": None, "code": rep["code_pins"], "git": rep["git_head"], "host": rep["host"],
+           "workers": m["workers"], "chunk_games": 1, "caps": {"time_seconds": 3600, "disk_bytes": 2 * 10**9},
+           "i0_report_sha256": None, "i0_mac_report_sha256": None}
+    (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n")
+    ck, k, size = {}, 0, 0
+    for a, deals in lists.items():
+        lines = []
+        for d in deals:
+            lines.append(json.dumps({"identity": {"model_sha256": R.MODEL_PINS[a]}, "seconds": 0.5,
+                                     "row": {"seed": d, "rao_swaps": int(k < m["swaps"]),
+                                             "rr_rerolls": int(k < m["swaps"])}}) + "\n")
+            k += 1
+        b = "".join(lines).encode()
+        (out / "ckpt" / f"{a}_{arm}.jsonl").write_bytes(b)
+        ck[f"{a}_{arm}.jsonl"], size = hashlib.sha256(b).hexdigest(), size + len(b)
+    with open(out / "results.json", "wb") as f:                          # sparse: its apparent size makes the bytes
+        f.write(b'{"results": []}')
+        f.truncate(round(m["bpg"] * m["n"]) - size)
+    done = {"manifest_sha256": R.manifest_sha(out), "kind": "I0", "arm": arm, "games": m["n"], "played": m["n"],
+            "results_sha256": hashlib.sha256((out / "results.json").read_bytes()).hexdigest(), "validity": [],
+            "ao_check": "pass", "ckpt_sha256": ck, "ckpt_set_sha256": R.ckpt_set_sha256(ck), "segment": None,
+            "worker_seconds": m["price"] * m["n"], "worker_s_per_game": m["price"], "finish_seconds": m["finish"],
+            "workers": m["workers"]}
+    (out / "done.json").write_text(json.dumps(done, indent=1, sort_keys=True) + "\n")
+
+
 def i0_report(path: Path, where: str, w: int, price=7.0, bpg=200000, finish=0, arm: dict | None = None,
-              **top) -> Path:
-    """An I0 report (Interface v2 D) for this checkout and runtime on `where` ("mac" or "linux") at `w` workers: every
-    arm passes every check on the 24 base games at `price` worker-s, `bpg` bytes and `finish` final-write seconds per
-    priced output; `arm` overrides fields of one arm ({arm: {field: value}}), `top` top-level fields."""
+              outputs: dict | None = None, **top) -> Path:
+    """An I0 folder as round33_i0.py lays it out, at `path`'s stem: i0_report.json (Interface v2 D) for this checkout
+    and runtime on `where` ("mac" or "linux") at `w` workers, every arm passing every check on the 24 base games at
+    `price` worker-s, `bpg` bytes and `finish` final-write seconds per game, with 2 trades and 2 rerolls, and beside it
+    each arm's certifying priced output OUT/<arm> measuring what the report claims (an arm with an error has none).
+    `arm` overrides fields of one arm ({arm: {field: value}}), `outputs` what one arm's priced output measured
+    ({arm: {n, price, bpg, finish, swaps, workers}}), `top` top-level fields. Returns the report's path."""
     import shop26_stage_b as s26
     from balatro_wrappers import engine_provenance
     eng = engine_provenance()
+    rule = {"RAO1C": "executed R trades", "RR78AO1C": "RR rerolls"}
     arms = {a: {"pass": True, "checks": {c: {"pass": True} for c in ARM_CHECKS[a]}, "games": 24,
                 "price_worker_s": price, "bytes_per_game": bpg, "finish_seconds": finish, "priced_games": 24,
-                "roster_sha256": roster_sha(24), "coverage": {}, "coverage_pass": True, "error": None,
-                "results_sha256": "0" * 64} for a in R.ALL_ARMS}
+                "roster_sha256": roster_sha(24), "coverage_pass": True, "error": None, "price": {},
+                "coverage": {"what": rule[a], "count": 2, "need": 2, "games": 24} if a in rule else {}}
+            for a in R.ALL_ARMS}
     for a, fields in (arm or {}).items():
         arms[a] = {**arms[a], **fields}
     doc = {"tool": "round33 i0", "git_head": R.git_head(), "code_pins": R.code_pins(),
            "host": {"id": R.HOST_PINS[where], "name": where}, "machine": "test", "workers": w,
            "engine": {k: eng[k] for k in ("version", "wheel", "wheel_sha256")}, "deps": s26.dep_versions(),
            "i0_list_sha256": I0_LIST_SHA256, "tree_clean": True, "optimize": 0, "arms": arms, "pass": True, **top}
-    path.write_text(json.dumps(doc, indent=1))
-    return path
+    folder = path.parent / path.stem
+    folder.mkdir(parents=True)
+    rep = {**doc, "workers": w, "host": {"id": R.HOST_PINS[where], "name": where}}
+    for a, x in arms.items():
+        if isinstance(x, dict) and x.get("error") is None:
+            priced_output(folder / a, a, x, rep, (outputs or {}).get(a, {}))
+            if "results_sha256" not in (arm or {}).get(a, {}):    # the results hash its priced output measured
+                x["results_sha256"] = json.loads((folder / a / "done.json").read_text())["results_sha256"]
+    report = folder / "i0_report.json"
+    report.write_text(json.dumps(doc, indent=1))
+    return report
 
 
 def evidence(out: Path, kind: str, workers: int, report: Path, mac: Path | None = None, caps=()) -> dict:
@@ -498,6 +566,57 @@ def test_an_i0_report_that_does_not_bind_is_refused(pins, on_mac, tmp_path, chan
     rep = i0_report(tmp_path / "mac.json", "mac", 15, **change)
     with pytest.raises(SystemExit, match=match):
         evidence(tmp_path / "o", "b1", 15, rep)
+
+
+@pytest.mark.parametrize("claim,measured", [
+    ({"price_worker_s": 0.01, "bytes_per_game": 1}, {}),                  # the probe: a cheap price, nothing measured so
+    ({}, {"price": 9.202}),                                              # the output measured another price
+    ({}, {"bpg": 250000}),                                               # ... other bytes
+    ({}, {"finish": 4.5}),                                               # ... another final write
+    ({}, {"n": 36}),                                                     # ... another played roster
+    ({}, {"swaps": 1}),                                                  # ... a coverage miss (1 of 2 trades)
+    ({}, {"workers": 14}),                                               # ... at another W
+    ({"results_sha256": "0" * 64}, {})])                                 # ... other results
+def test_report_price_not_tied_probe(pins, on_mac, tmp_path, claim, measured):
+    """Sol r3 finding 3 (REPORT_PRICE_NOT_TIED): admission trusts no summary number in the I0 report. It certifies the
+    priced output of each arm it reads beside the report (OUT/<arm>) and derives the roster, price, bytes, final write,
+    coverage and W from it; a report whose own fields differ from its outputs' is refused, even with a valid claimed
+    prefix and every pass flag set."""
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, arm={"RAO1C": claim}, outputs={"RAO1C": measured})
+    with pytest.raises(SystemExit, match="priced output|certif"):
+        evidence(tmp_path / "o", "b1", 15, rep)
+    assert not (tmp_path / "o" / "manifest.json").exists()
+
+
+@pytest.mark.parametrize("arm", ["AO1C", "SHAO1C", "RAO1C"])
+def test_each_read_arm_needs_its_certified_priced_output(pins, on_mac, tmp_path, arm):
+    """The report is an index: an arm whose checks admission reads has its priced output in the report's folder, and
+    that output certifies (here one checkpoint changed after its done.json)."""
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    ck = sorted((rep.parent / arm / "ckpt").iterdir())[0]
+    ck.write_text(ck.read_text().replace('"seconds": 0.5', '"seconds": 0.6', 1))
+    with pytest.raises(SystemExit, match="ckpt|certif"):
+        evidence(tmp_path / "o", "b1", 15, rep)
+    rep2 = i0_report(tmp_path / "mac2.json", "mac", 15)
+    os.replace(rep2.parent / arm, tmp_path / "aside")
+    with pytest.raises(SystemExit, match="priced output|done.json|manifest"):
+        evidence(tmp_path / "o2", "b1", 15, rep2)
+
+
+def test_the_manifest_pins_the_priced_outputs(pins, on_mac, tmp_path):
+    """The evidence manifest pins the I0 report's sha256 and each read arm's priced-output ckpt_set_sha256; a priced
+    output re-run after the manifest (other records, still certifying) no longer admits."""
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    doc = evidence(tmp_path / "o", "b1", 15, rep)
+    sets = {a: json.loads((rep.parent / a / "done.json").read_text())["ckpt_set_sha256"]
+            for a in ("AO1C", "SHAO1C", "RAO1C")}
+    assert doc["i0_ckpt_set_sha256"] == sets and doc["i0_report_sha256"] == hashlib.sha256(rep.read_bytes()).hexdigest()
+    import shutil
+    shutil.rmtree(rep.parent / "SHAO1C")                                 # scratch only: the test's own tmp folder
+    priced_output(rep.parent / "SHAO1C", "SHAO1C", {"priced_games": 24, "roster_sha256": roster_sha(24)},
+                  {**json.loads(rep.read_text()), "workers": 15}, {"swaps": 3})
+    with pytest.raises(SystemExit, match="i0_ckpt_set_sha256"):
+        R.admit(tmp_path / "o", i0={"report": rep})
 
 
 def test_report_sha_is_bound(pins, on_mac, tmp_path):
