@@ -78,3 +78,27 @@ Round 1: Sol `A3 STANDS` (`advisor/round32_A5_sol_r1.md`); Opus `DISAGREE (repla
 > such trials as diagnostics. The gate report lists every Check 2 evaluation this exception applies to separately. It
 > names firing `1:980607:16:111` as the case known before the gate ran, and states that A5 was adopted after that
 > trigger was seen and after the coordinator had seen that firing's Fortune Teller pair statistics.
+
+## v3 options for round 3 (the last)
+
+Round 2: Sol `A3 STANDS` (`advisor/round32_A5_sol_r2.md`: v2's Check 2 comparison is a real test, but its
+admissibility rule changed after a gate member was read; a narrower rule should be "frozen before inspecting a fresh
+replay set"); Opus `AGREE` to v2 (`advisor/round32_A5_opus_r2.md`). Round 3 offers three texts. If both seats AGREE
+to the same one, it is adopted; otherwise A3 v3 stands.
+
+- **(i) v2 as written** (above).
+- **(ii) v2 plus a fresh validation set.** Sol r1 and r2's "fresh replay set", made concrete by the coordinator. v2's
+  text, followed by:
+
+> The Check 2 exception counts toward a pass only if it also holds on a fresh validation set chosen and frozen before
+> any of its members is read. The set is the first 20 R evaluations, in ascending SHA-256 hex of
+> `round32-a5-fresh-v1:<firing key>:<k>`, among accepted Phase 1 RR78 evaluations in Antes 4-8 outside the six games
+> of `rr78_replay20.tsv` whose eligible pairs include a buy of Fortune Teller or Satellite and whose decision state
+> holds neither; all qualifying evaluations if fewer than 20. The replay checker selects them itself from the records
+> and never prints a selected member's data before its verdict. Each member is reconstructed and compared exactly as a
+> Check 2 evaluation under A3 item 3 with this exception, with bank A, draw 0, and the original deal and visit for R's
+> estimator. The gate passes only when the 49 frozen evaluations and every member of the fresh set match and Check 1
+> passes. A missing, unscorable or mismatching member makes the gate incomplete or failed under A3 item 3. The fresh
+> set is reported separately, and it has no other use.
+
+- **(iii) A3 v3 stands** (the default).
