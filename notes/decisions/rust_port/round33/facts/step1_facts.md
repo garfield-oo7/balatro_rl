@@ -375,3 +375,60 @@ older ones did.
   scan. [as read: `scripts/ao_check.py:93`, AGENTS.md]
 - The Linux C2-O copy is uncompressed today. If F1 is approved before Step 1, its files become `.jsonl.gz` and
   `results.json.gz` (`retention.md` F1). The comparator must read both forms. [as read]
+
+## Corrections after plan council r1 (26 Nov 2026, about 03:20 SGT)
+
+Added by the Step 1 design sub-agent (Opus 5.5) when it wrote pre-registration v2. Sources: `advisor/round33_plan_opus_r1.md`
+(Opus) and `advisor/round33_plan_sol_r1.md` (Sol). The text above is left as written; where it disagrees with this
+section, this section wins.
+
+### C1. Section 1.4: the policy mask (Opus)
+
+- **The network does not pick from `env.action_masks()` directly.** It picks from `m` (`rust_scripted_shop.py:2054-2068`):
+  `m = ctrl.restrict(snap, phase, mask, table)`, then the Kk restriction if `ctrl.k`, then the AF mask if `ctrl.af`.
+  [as read, this section]
+- **Under AO1C, `m` equals `env.action_masks()`.** `AO1C` sets `money=False` and no `search`, `k` or `af`
+  (`rust_scripted_shop.py:158`; defaults at 1219-1220 and 1269), and `restrict` returns the mask unchanged when
+  `not self.money` (1420-1426). [as read, this section]
+- **On joker sales and buys, the policy mask equals the base mask under AO1C.** `RunWrapper.action_masks`
+  (`balatro_wrappers.py:264-291`) changes the base mask only for idle types (`IDLE_ACTION_TYPES` = 15-20, line 78),
+  PlayHand and Discard under a forced card (`CARD_SELECT_TYPES` = 0, 1, line 79), card-targeted UseConsumable (the bell
+  guard, 102 on), and the shop08 swap rule. That rule (`shop_swap_rule.agent_mask`, 123-127) is `stateless_mask` (80-97,
+  clears types 15-20 and sets `eligible` type-15 entries, 69-77) then `cap_filter` (clears type 15). [as read, this
+  section] `check_invariant`, which `agent_mask` also calls, was not read here. BuyCard is type 8 and SellJoker type 9 (`obs_compat.py:69`, `joker_order_layer.py:45`), and
+  the 15 other `action_masks` definitions in `scripts/` pass the mask through or belong to other routes, per Opus r1
+  section 2 [not re-read here].
+- **So 1.4's last sentence is replaced:** "For shop sales and buys the two masks may agree, but no code asserts that"
+  should read "by code, the two masks are equal on types 8 and 9 under AO1C's flags". The shadow's mask checks are
+  kept as an assertion: a rejection of R's chosen pair is a defect, not a measurement (prereg v2 section 3(a)).
+
+### C2. Sections 5.1 and 5.2: R's price (Sol)
+
+- **0.869-0.923 s per game is the time inside R**, the `R s/game` figure, not the end-to-end cost.
+- **The paired end-to-end RAO minus AO worker time** per game, from the same readout
+  (`shop21/results/stageA/stageA_readout_v2.txt:10,13,16`) [recomputed: subtraction]:
+
+  | Copy | RAO worker-s | AO worker-s | RAO - AO |
+  |---|---:|---:|---:|
+  | 1 | 5.546 | 4.040 | +1.506 |
+  | 2 | 5.432 | 4.279 | +1.153 |
+  | 3 | 5.198 | 4.448 | +0.750 |
+
+  It was measured on older copies (shop13c finals, AO), not on AO1C. Copy 3's end-to-end delta (+0.750) is below its
+  time inside R (0.869), so the delta is noisy and b1's lower end below is optimistic.
+- **5.2's (b1) row is superseded.** AO1C's 5.06-5.68 worker-s plus +0.750 to +1.506 gives about 5.8-7.2 worker-s per
+  game: 2.20-2.72 Mac h at W=11 and 1.61-2.00 at W=15, against the 2.5 h cap. At W=11 b1 fits only at 6.60 worker-s
+  per game or less (Sol). [recomputed arithmetic]
+- **5.2's (b2) row:** whether RR78's 2.75 s per game (`rr_timing_probe.out`) is time inside RR or end to end was not
+  checked. At W=11 b2 fits only at 7.92 worker-s per game or less (Sol).
+- **I0's end-to-end price decides the launches**, not these estimates.
+
+### C3. Section 1.1: the head (Opus)
+
+`git diff 4f60b4ee2 HEAD -- scripts native tests` is still empty at `a05fca988` (Opus) and at `9626f1444` (this section,
+recomputed). The freeze names the head it freezes at.
+
+### Still open
+
+Section 6's Mac `IOPlatformUUID` is still unverified. It is a pre-freeze action that needs Mac access (prereg v2,
+section 13).
