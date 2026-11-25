@@ -1,0 +1,10 @@
+python stage1_wrapper_check.py LO HI at 0240da39c, three chunks of the 450 copy-2 files
+== files 0-150
+{'exits': 962, 'outcome_equal': 962, 'swaps': 54, 'swap_pair_equal': 54, 'swap_hashes_equal': 54} 233.6
+differences []
+== files 150-300
+{'exits': 922, 'outcome_equal': 922, 'swaps': 43, 'swap_pair_equal': 43, 'swap_hashes_equal': 43} 238.4
+differences []
+== files 300-450
+{'exits': 1018, 'outcome_equal': 1018, 'swaps': 56, 'swap_pair_equal': 56, 'swap_hashes_equal': 56} 244.8
+differences []

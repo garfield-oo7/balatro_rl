@@ -1,8 +1,8 @@
 # Round 32 Phase 2 reconstruction map (stage 1)
 
-**Status.** Draft for the stage 1 code review. It is frozen, with its implementing revision, by the coordinator's
-campaign-log row (`gate_head=`, `map_sha256=`). It is not revised after the checker or a replay check has run on any
-Phase 1 state (A3 v3 items 1 and 6).
+**Status.** This file and its implementing revision are frozen by the campaign-log row of phase "freeze" that names
+this file's sha256 (`map_sha256=`) and the revision (`gate_head=`). That row, not this line, records whether and when.
+Neither is revised after the checker or a replay check has run on any Phase 1 state (A3 v3 items 1 and 6).
 
 **What it is.** The map turns one shop decision state's public part into a full jackdaw snapshot. It implements
 `round32_plan.md` v4 section 6.1 as fixed by amendment A3 v3 items 1, 2, 4, 5 and 6, A4 v3 items 6 and 9, and A5 v3.
@@ -28,10 +28,10 @@ the pinned jackdaw 0.2.3 source; its two commits past the tag change only `AGENT
 | A voucher in `sets/used_vouchers` (no Phase 1 record owns one; the map models no voucher effect) | `Unsupported` |
 | Fortune Teller or Satellite on the board | `Unscorable("private history")` (A3 item 2 as amended by A5) |
 | A first action or candidate of type `UseConsumable`, `BuyAndUse` or `PickPackCard` whose entity is The Fool | `Unscorable("private history")` |
-| The rebuilt state does not split back to the rebound public part, or the first action's type is not legal at import | `Unscorable("reconstruction gap")` (A3 item 6) |
+| The engine refuses to import the rebuilt snapshot, the rebuilt state does not split back to the rebound public part, or the first action's type is not legal at import | `Unscorable("reconstruction gap")` (A3 item 6) |
 
-The checker maps `Malformed` to "reconstruction gap" (A3 item 1: a missing input), `Unsupported` to "unsupported", and
-`Unscorable` to its own reason.
+The checker maps `Malformed` to "reconstruction gap" (A3 item 1: a missing input), `Unsupported` to "unsupported",
+`Unscorable` to its own reason, and any other exception to "reconstruction gap" (a missing checker result).
 
 **Refusals in the horizon** (stage 1 builds the RR78 adapter's part; stage 2 builds the arms' part):
 - An R trial whose post-trade board holds Fortune Teller returns the adapter refusal "private history"

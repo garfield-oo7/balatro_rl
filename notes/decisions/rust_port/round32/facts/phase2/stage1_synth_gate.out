@@ -1,4 +1,4 @@
-python stage1_synth_gate.py OUT 6 at 711ae737a (6 Round 24 games, 28 firings, 105 evaluations; replay list = first 4 games)
+python stage1_synth_gate.py OUT 6 (6 Round 24 games, 28 firings, 105 evaluations; replay list = first 4 games); rerun after the load-first change, same counts
 check1 Counter({'equal': 28}) exceptions 0
 check2 Counter({'equal': 105}) exceptions 9
 fresh Counter({'equal': 1}) exceptions 1

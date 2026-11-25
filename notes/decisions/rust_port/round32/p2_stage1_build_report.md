@@ -13,6 +13,8 @@ Fidelity matters more than speed. If the gate fails, nearly every Phase 2 state 
 Development evidence, all on Round 24 states:
 - The map's exact fields equal the hidden part on 2,850 of 2,850 rebuilt states.
 - R's first evaluation on the public-only rebuild makes the same decision as on the raw state in 738 of 738 states.
+- The bare adapter reproduces the wrapper's own recorded R result on 2,902 of 2,902 exits, including the chosen pair
+  and both post-trade hashes on 153 of 153 swaps.
 - An end-to-end gate run on a synthetic capture in the real file layout gives "equal" for every comparison.
 
 Nothing was run on a Phase 1 production state, a saved smoke state or a fixture through the map. Nothing is frozen.
@@ -30,7 +32,7 @@ Written by the stage 1 build child (Opus 5.5, poteto-mode), 25 Nov 2026. Commits
 | `scripts/round32_replay_gate.py` | `compare_evaluation`, `compare_check1`, `gate_verdict`, `fresh_set`, `check2_fire` (A5's Check 2 mode, defined only here), `compute`, and `run` (the refusals, the start marker and the atomic verdict). It has a CLI. |
 | `notes/decisions/rust_port/round32/phase2_map.md` | The map: refusals, analysis draws with pinned vectors, canonical ids, targets, one row per snapshot path with its source and engine citation, the `exact-fields` block, and the declared approximations. |
 | `tests/test_round32_p2_map_vectors.py` | Two added tests. They pin the draw algorithms' outputs and check that `preview_deck` depends only on the public multiset and its seed. |
-| `facts/phase2/stage1_exact_check.py`, `stage1_rehearsal.py`, `stage1_synth_gate.py` (with `.out` files) | The development probes behind the evidence below. They read Round 24 states only. |
+| `facts/phase2/stage1_exact_check.py`, `stage1_rehearsal.py`, `stage1_wrapper_check.py`, `stage1_synth_gate.py` (with `.out` files) | The development probes behind the evidence below. They read Round 24 states only. |
 
 ## 2. The map's declared approximations
 
@@ -59,7 +61,17 @@ Each default the engine resets before any read is marked "inert" in the map, wit
    - 6 of the 7 others offer a joker whose target was drawn (Idol 4, Ancient Joker 2);
    - the seventh is a Fortune Teller trial after a Tarot was used (A5's known approximation, facts section 12);
    - none of the 7 changed a decision.
-3. **Gate end to end** (`stage1_synth_gate.out`). The probe builds a capture of 6 Round 24 games in the real layout,
+3. **Adapter against the wrapper's own record** (`stage1_wrapper_check.out`). Each Round 24 exit ran R once through
+   the RunWrapper and recorded its outcome, its choice and, for a swap, the engine hashes after the two live legs
+   (`r_row.sale_hash`, `buy_hash`). The bare adapter ran on the raw snapshot with the recorded deal and visit (exact
+   history, first evaluation). Over all 450 files and 2,902 exits:
+   - the outcome is equal in 2,902 of 2,902;
+   - of 153 swaps, the chosen pair and both post-step hashes are equal in 153.
+
+   So the trade branch reproduces the wrapper. The P7 smoke fixtures cover only outcome, cap5 and floor stops.
+   - **Limit:** no wrapper-recorded data exercises the `cash_joker` and `illegal` stops on a bare game. Their logic is
+     `reroll_stop`, unchanged, and P7 covers the `cash_joker` refusal on a recorded reroll.
+4. **Gate end to end** (`stage1_synth_gate.out`). The probe builds a capture of 6 Round 24 games in the real layout,
    with the capture writer's field names: records, public through `load_public`, hidden, and fixtures. Its archive
    comes from `replacement_rule.evaluate` and engine steps, not from the adapter. `run` at the current head then gives:
    - Check 1: 28 of 28 equal;
@@ -170,6 +182,16 @@ Minimum list (`notes/minimum_tests.md`):
 22. **The A5 exception flag** marks an evaluation where any R trial's post-trade board held Fortune Teller or
     Satellite. The diagnostics are the statistics of the pairs that buy either joker.
 23. **Check 1** also compares the stop and requires no refusal, beyond A3 item 3's initial hash, actions and hashes.
+24. **Loading comes first.** The gate loads the replay games' parts and every records file, and selects the fresh set,
+    before the first comparison. A load failure therefore cannot stop a run after the checker has seen a Phase 1
+    state.
+    - A replay game's part that fails to load makes its comparisons "unavailable".
+    - A records file that fails to load makes the verdict incomplete, because the fresh population is then unknown.
+    - An exception outside the guarded comparisons still ends the run without a verdict. Under the pre-declared rule
+      that run has shown nothing, and one rerun is allowed.
+25. **Engine import refusals.** An engine refusal of the rebuilt snapshot is `Unscorable("reconstruction gap")`. Any
+    other exception inside `scorable` is "reconstruction gap" too (A3 item 1, "missing checker result"), with
+    `mismatch_fields` naming the exception type.
 
 ## 6. What could not be done
 
@@ -179,6 +201,32 @@ Minimum list (`notes/minimum_tests.md`):
 - The checker has never seen a Phase 1 state. The 6 mid-visit Chaos the Clown records of A3 item 5 are expected to
   fail `reroll_cost_increase`; that is by design.
 
-## 7. Full suite run at the final code
+## 7. Full suite run
 
-(filled in below)
+At `0240da39c`, the code as reviewed except the last fixes, the suites gave 406 passed, 28 failed and 6 skipped. The
+suites were all `tests/test_round32*.py` and `tests/test_ao_rule.py`, run in 6 min 7 s.
+- All 28 failures are in `tests/test_round32_p2_alloc.py`, the allocator acceptance tests. They belong to the other
+  build child and are red by design (`8afffac59`).
+- Every other suite passes.
+
+`git diff 8afffac59 HEAD` shows no change to `tests/test_round32_p2_stage1.py` or to the six capture-head files
+(`round32_capture.py`, `rust_scripted_shop.py`, `rust_shop_panel.py`, `round32_check.py`, `replacement_rule.py`,
+`joker_order_rule.py`).
+
+## 8. How to run the gate (for the coordinator)
+
+`run` requires `git rev-parse HEAD` to equal the frozen `gate_head`. A commit made after the freeze moves HEAD: the
+campaign-log commit, or the other child's allocator commit. So run the gate from a checkout at `gate_head`, with the
+log path passed in:
+
+```bash
+git worktree add /tmp/round32_gate <gate_head>
+cd /tmp/round32_gate
+~/.cache/jdvenvs/py-rust023/bin/python scripts/round32_replay_gate.py \
+  --verdict <out>/replay_gate_verdict.json --capture <phase1 capture folder> \
+  --campaign-log <path to the campaign log that holds the freeze row>
+```
+
+The script refuses to run if the verdict or `<verdict>.started` exists. It prints one line with no firing key. The
+gate runs 20 Check 1 firings, 49 Check 2 evaluations and up to 20 fresh members. Expect a few minutes on the Linux
+box, plus the time to read every records file once.

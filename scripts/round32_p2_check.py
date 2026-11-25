@@ -4,13 +4,12 @@
 compares each path of `round32_p2_map.EXACT_FIELDS` of the rebuilt state with the captured hidden part
 (`round32_capture.split(snapshot)[1]`). `current_round/most_played_poker_hand` is compared only at a shop right after a
 Boss, the anchor where A3 item 6 derives it. A missing input (a public path, a descriptor key such as the visit, an
-exact hidden field) or an unequal exact field gives reason "reconstruction gap"; a state outside the shop shape gives
-"unsupported"; private history gives "private history". The result goes to the dispatcher only: no hidden value, no
-direction or magnitude, and no repair ever reaches the scoring worker. `mismatch_fields` names the paths.
+exact hidden field), an unequal exact field, or any other failure to produce a result gives reason "reconstruction
+gap"; a state outside the shop shape gives "unsupported"; private history gives "private history". The result goes to
+the dispatcher only: no hidden value, no direction or magnitude, and no repair ever reaches the scoring worker.
+`mismatch_fields` names the paths.
 """
 from __future__ import annotations
-
-from typing import Any
 
 import round32_capture as rc
 import round32_p2_map as pm
@@ -33,6 +32,8 @@ def scorable(public: dict, hidden: dict, descriptor: dict) -> dict:
         return _result(False, "unsupported")
     except pm.Unscorable as e:
         return _result(False, str(e.args[0]) if e.args else GAP)
+    except Exception as e:  # noqa: BLE001 (A3 item 1: a missing checker result is a reconstruction gap)
+        return _result(False, GAP, [f"checker: {type(e).__name__}"])
     tree = hidden.get("tree") if isinstance(hidden, dict) else None
     if not isinstance(tree, dict):
         return _result(False, GAP, ["hidden/tree"])

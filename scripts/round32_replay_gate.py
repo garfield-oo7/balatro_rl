@@ -41,7 +41,7 @@ import round32_capture as rc
 import round32_p2_check as checker
 import round32_p2_map as pm
 import round32_rr_bare as rb
-from jackdaw.engine.actions import BuyCard, Reroll, SellCard
+from jackdaw.engine.actions import BuyCard, SellCard
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP_MD = ROOT / "notes" / "decisions" / "rust_port" / "round32" / "phase2_map.md"
@@ -293,37 +293,63 @@ def _slim(doc: dict) -> dict:
             "r_pairs": [{"firing": p["firing"], "k": p["k"], "buy_key": p["buy_key"]} for p in doc["r_pairs"]]}
 
 
-def compute(capture: Path, replay_rows: list) -> dict:
-    """Both checks and the fresh set, in memory; the verdict document."""
-    capture = Path(capture)
-    games: dict = {}
+PARTS = ("records", "public", "hidden", "fixtures")
 
-    def docs(copy_: int, deal: int) -> dict:
-        if (copy_, deal) not in games:
-            games[(copy_, deal)] = {p: _part(capture, p, copy_, deal) for p in ("records", "public", "hidden",
-                                                                               "fixtures")}
-        return games[(copy_, deal)]
+
+def _load(capture: Path, copy_: int, deal: int, errors: list) -> dict:
+    """One game's four parts; a part that is absent or fails its loader is None (its comparisons are unavailable)."""
+    out = {}
+    for part in PARTS:
+        try:
+            out[part] = _part(capture, part, copy_, deal)
+        except Exception as e:  # noqa: BLE001 (recorded; the comparisons that need it are incomplete)
+            out[part] = None
+            errors.append(f"{part} of copy {copy_} deal {deal}: {type(e).__name__}: {str(e)[:160]}")
+    return out
+
+
+def compute(capture: Path, replay_rows: list) -> dict:
+    """Both checks and the fresh set, in memory; the verdict document. Everything is loaded and the fresh set is
+    selected before the first comparison, so a load failure cannot strand a run after the checker has seen a Phase 1
+    state. A replay game's part that fails to load makes its comparisons unavailable; a records file that fails to load
+    leaves the fresh population unknown, so the verdict is incomplete."""
+    capture, errors, rec_errors = Path(capture), [], []
+    games = {(int(r["copy"]), int(r["deal"])): None for r in replay_rows}
+    for c, d in games:
+        games[(c, d)] = _load(capture, c, d, errors)
+    records, folder = [], capture / "records"
+    for p in sorted(folder.glob("*.json.gz")) if folder.is_dir() else []:
+        try:
+            records.append(_slim(rc.load_part(p)))
+        except Exception as e:  # noqa: BLE001
+            rec_errors.append(f"{p.name}: {type(e).__name__}: {str(e)[:160]}")
+    fresh = fresh_set(records, replay_rows, DISCLOSED)
+    for key, _ in fresh["members"]:
+        c, d = (int(x) for x in key.split(":")[:2])
+        if (c, d) not in games:
+            games[(c, d)] = _load(capture, c, d, errors)
 
     expected_firings, expected_evals, check1, check2 = [], [], [], []
     for r in replay_rows:
         copy_, deal, visit, step = int(r["copy"]), int(r["deal"]), int(r["visit"]), int(r["step"])
         key = f"{copy_}:{deal}:{visit}:{step}"
         expected_firings.append(key)
-        g = docs(copy_, deal)
+        g = games[(copy_, deal)]
         check1.append({"firing": key, **_guarded(_check1, g["fixtures"], key, deal, visit)})
         for k in range(int(r["rerolls"]) + 1):
             expected_evals.append((key, k))
             check2.append({"firing": key, "k": k, **_guarded(_check2, g, key, k, deal)})
-    folder = capture / "records"
-    records = [_slim(rc.load_part(p)) for p in sorted(folder.glob("*.json.gz"))] if folder.is_dir() else []
-    fresh = fresh_set(records, replay_rows, DISCLOSED)
     fresh_results = []
     for key, k in fresh["members"]:
-        copy_, deal = (int(x) for x in key.split(":")[:2])
-        fresh_results.append({"firing": key, "k": k, **_guarded(_check2, docs(copy_, deal), key, k, deal)})
+        c, d = (int(x) for x in key.split(":")[:2])
+        fresh_results.append({"firing": key, "k": k, **_guarded(_check2, games[(c, d)], key, k, d)})
     verdict = gate_verdict(expected_evals, check2, expected_firings, check1, fresh, fresh_results)
+    if rec_errors:
+        verdict["incomplete"].append({"check": "fresh", "status": "records files failed to load",
+                                      "why": rec_errors[:20]})
+        verdict["pass"] = False
     verdict.update(checks={"check1": check1, "check2": check2, "fresh": fresh_results},
-                   records_files=len(records))
+                   records_files=len(records), load_errors=errors + rec_errors)
     return verdict
 
 

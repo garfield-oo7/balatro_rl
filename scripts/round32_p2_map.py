@@ -406,7 +406,10 @@ def rebuild(public: dict, descriptor: dict, draw_seed: str) -> Rebuilt:
         approximations.append("current_round.most_played_poker_hand: Boss-end rule on a shop not right after a Boss "
                               "(A3 item 6; an active Ox blind is unsupported)")
     d["sim"]["next_sort_id"] = max(ids.values(), default=0) + 1
-    game = Game.from_dict(_from_json(d))
+    try:
+        game = Game.from_dict(_from_json(d))
+    except Exception as e:  # noqa: BLE001 (the engine's import refused the rebuilt snapshot)
+        raise Unscorable("reconstruction gap") from e
     _import_check(game, public, ids, desc)
     return Rebuilt(game=game, ids=ids, approximations=approximations, descriptor=desc)
 
