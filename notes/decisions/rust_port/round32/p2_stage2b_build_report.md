@@ -605,3 +605,75 @@ G6 passed, and the head did not move during the run.
 
 **Leftovers** (git-ignored): `jobs/round32_p2_stage2b_a9_fix/` holds the logs, the pytest temp folders and the two
 scratch scripts.
+
+## r3 fixes
+
+Brief: `p2_stage2b_r3_fix_brief.md` (the last round; coordinator ruling option A). Review:
+`advisor/round32_p2s2b_code_review_sol_r3.md` (loader FIX). Tests: `tests/test_round32_p2_stage2b_r3.py`
+(`cb247e611`), 14 tests, 11 red before. Commit: `79aa9b5d5`, on top of `3b8495dc3`. Only `scripts/round32_p2_load.py`
+and `scripts/round32_p2_estimate.py` were edited. No test was edited.
+
+### Change per probe
+
+- **`embedded_charge_type` (L9, the FIX).** `check_ledger_prefix` compared the archived prefix row at `charge.index`
+  with the D log's embedded charge row by Python equality, so `true`, `1.0` and `1` matched. It now compares
+  `rc.canon(rows[index])` with `rc.canon(charge.row)`: canonical JSON with sorted keys, which keeps the JSON type.
+  The length, digest, row-count, charged-seconds, row-index and `charge_failure` replay checks are unchanged. All 8
+  embedded-side members and both archived-side members now fail to load with a ValueError. The 3 guards still load,
+  including the one with the keys in reverse order.
+- **`unrepresentable_timing_integer` (estimator edge).** `_pilot` called `math.isfinite` on the raw JSON number, and
+  that raised `OverflowError` for `10**400`. It now converts a non-boolean number with `float()` first, skips the row
+  when that overflows, and then applies the same finite-and-positive test. `10**400` and `-10**400` give the
+  `pilot_cost` of a false timing, a 64 s row followed by a `10**400` row for the same unit prices at 64 s, and the
+  integer 64 still gives a 64 s mean.
+
+### New judgment calls
+
+56. **Canonical JSON uses the loader's existing `rc.canon`, not a new structural equality.** The loader already
+    compares the allocation log, the weights and the zero strata through `rc.canon`. Using it here keeps one
+    definition of "same JSON". One comparison covers the embedded side and the archived side, so no separate
+    archived-side branch was needed.
+57. **An unrepresentable integer is skipped like any unusable timing.** It does not replace an earlier usable row for
+    the same unit, because the code skips the row before it writes to `secs`. That is what the probe member requires.
+    The rule that the last usable row for a unit wins is unchanged. A negative overflow is skipped at the same point,
+    and it would fail `s > 0` anyway.
+
+### Firewall incident
+
+My first full run used `tests/test_round32_p2_*.py` without the r2 report's nine deselections. Before I stopped it,
+it had finished `tests/test_round32_p2_stage1.py` (168 tests passed, and that file runs from test 92 to test 131 in
+collection order). So the nine stage 1 tests that read
+`~/personal_projects/balatro_rl/runs/round32_phase1/saved_smokes/.../shop13c_s1+ov2_980607.json.gz` through
+`SMOKE_FIXTURES` ran once, and they read that fixture file. Nothing under `runs/round32_phase2/` was touched. No Phase 1
+or Phase 2 result was read or printed: the run was `pytest -q`, which prints only progress dots. That partial log
+was deleted before I renamed it, so it no longer exists. The final run below deselects the nine tests, as the A9 fix
+did.
+
+### Final counts
+
+One run after the last commit, at head `79aa9b5d5`, from 21:52 to 22:14 SGT (13:52 to 14:14 UTC). The head did not
+change during the run. Linux, `taskset -c 0-3`, with `--basetemp` and `TMPDIR` under `jobs/round32_p2_stage2b_r3_fix/`.
+Command: `jobs/round32_p2_stage2b_r3_fix/final.sh`. Log: `jobs/round32_p2_stage2b_r3_fix/final.log`. Total:
+**603 passed, 1 failed, 6 skipped, 9 deselected**, in 1340 s.
+
+| Suite | Result |
+|---|---|
+| `test_round32_p2_stage2b_r3.py` | 14 passed (11 red before) |
+| `test_round32_p2_stage2b.py` | 97 passed |
+| `test_round32_p2_stage2b_r1.py`, `_r1_extra.py`, `_r2.py` | 24, 5, 12 passed |
+| `test_round32_p2_stage2b_a8.py`, `_a9.py`, `_a9_extra.py` | 10, 57, 6 passed |
+| `test_round32_p2_stage2a.py`, `_r1.py`, `_r1_extra.py`, `_r2.py`, `_r3.py`, `_r3_extra.py` | 40, 26, 9, 17, 17, 3 passed |
+| `test_round32_p2_stage1.py` | 31 passed, 9 deselected (the saved-smoke readers) |
+| `test_round32_p2_stage1_r1.py`, `_r2.py`, `_r3.py` | 17, 11, 8 passed |
+| `test_round32_p2_alloc.py`, `_campaign.py`, `_load.py`, `_map_vectors.py`, `_writers.py` | 28, 22, 39, 2, 15 passed |
+| `test_round32_dispatch.py` | 93 passed, 6 skipped, 1 failed |
+
+- The failure, `test_round32_dispatch.py::test_charge_imports_an_earlier_ledger_once`, is **environment-only**: the
+  known `~/...` path-form mismatch recorded in the build counts, r1, r2 and A9. This change touches none of its files.
+- The skips are 3 tests that need the shop13c finals in `runs/` and 3 `mac_only` tests.
+
+**Data read.** Synthetic data only, apart from the incident above. `tests/test_round32.py` and
+`tests/test_round32_real.py` were not run.
+
+**Leftovers** (git-ignored): `jobs/round32_p2_stage2b_r3_fix/` holds the final log, the run script and the pytest
+temp folders.
