@@ -331,8 +331,9 @@ class World:
         mp.setattr(I.s1, "index_copy", lambda a, root, deals: {d: json.dumps(games["AO1C"][(a, d)][0]) for d in deals})
 
     def _play(self, what, arm, lists, where):
-        if (what, arm) in self.throw:
-            raise AssertionError(f"injected: {what} {arm}")
+        nth = 1 + sum(c[:2] == (what, arm) for c in self.calls)
+        if (what, arm) in self.throw or (what, arm, nth) in self.throw:
+            raise AssertionError(f"injected: {what} {arm} call {nth}")
         self.calls.append((what, arm, copy.deepcopy(lists)))
         self.at[str(where)] = (what, arm, lists)
 
@@ -427,6 +428,28 @@ def test_priced_and_traced_plays_must_agree_in_every_game(tmp_path, monkeypatch)
     World(monkeypatch, games, priced={("SHAO1C", k): other})
     code, rep, _ = run_main(tmp_path / "shadow")
     assert code == 1 and not rep["arms"]["SHAO1C"]["checks"]["passes_agree"]["pass"]
+
+
+@pytest.mark.parametrize("games, throw", [
+    (world_games(), ("priced", "RR78AO1C")),                            # Sol r2 RR_ONLY_THROW
+    (world_games(), ("trace", "RR78AO1C")),
+    (world_games(rr_games=(974000,)), ("trace", "RR78AO1C", 2))])       # in RR78AO1C's coverage extension
+def test_an_exception_confined_to_rr78_fails_b2_only(tmp_path, monkeypatch, games, throw):
+    World(monkeypatch, games, throw=[throw])
+    code, rep, _ = run_main(tmp_path)
+    assert code == 2 and rep is not None and rep["pass"] is True
+    x = rep["arms"]["RR78AO1C"]
+    assert x["pass"] is False and "injected" in x["error"] and x["price_worker_s"] is None
+    assert [rep["arms"][a]["pass"] for a in ("AO1C", "SHAO1C", "RAO1C")] == [True, True, True]
+    assert all(rep["arms"][a]["error"] is None for a in ("AO1C", "SHAO1C", "RAO1C"))
+
+
+@pytest.mark.parametrize("throw", [("priced", "RAO1C"), ("trace", "RAO1C"), ("priced", "AO1C"), ("trace", "AO1C"),
+                                   ("priced", "SHAO1C"), ("trace", "SHAO1C")])
+def test_an_exception_in_shared_work_stops_the_batch(tmp_path, monkeypatch, throw):
+    World(monkeypatch, world_games(rr_games=(974000,)), throw=[throw])
+    code, rep, out = run_main(tmp_path)
+    assert code == 1 and rep is None and "injected" in (out / "i0_failed.json").read_text()
 
 
 def test_a_chunk_size_below_the_workers_is_refused_before_any_game(tmp_path, monkeypatch):
