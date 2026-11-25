@@ -29,6 +29,31 @@ D = 32
 IMPL = {"round32_p2_dispatch.py": "a" * 64, "round32_p2_arms.py": "b" * 64}
 FLAGS = {"refused_recorded": False, "refused_rr78": False, "refused_first_action": False, "face_down": False,
          "bones_save": False}
+RUNTIME = {"engine": {"wheel": "jackdaw-synthetic"}, "python": "x", "executable": "/synthetic/python"}
+LAUNCH = "c" * 24
+
+
+def with_provenance(receipt: dict, timing_units: list, ledger_path: str) -> dict:
+    """Stage 2a r3 D4 (call 6), setup only: `receipt` with the production receipt fields (`RECEIPT_BINDING_KEYS`):
+    the timed full-cap manifest's digest, the runtime, and the completed launch charge on the D log's ledger path."""
+    return dict(receipt, units_sha256=rc.sha(timing_units), runtime=copy.deepcopy(RUNTIME),
+                charge={"ledger": ledger_path, "launch": LAUNCH})
+
+
+def retimed(dlog: dict) -> None:
+    """Stage 2a r3 D4, setup only: after a setup changes the D log's timed manifest digest, the receipt timed that
+    manifest; its `units_sha256` and the D log's `receipt_sha256` follow."""
+    dlog["receipt"]["units_sha256"] = dlog["timing_units_sha256"]
+    dlog["receipt_sha256"] = rc.sha(dlog["receipt"])
+
+
+def charge_of(receipt: dict, index: int = 0) -> dict:
+    """Stage 2a r3 D4, setup only: the D log's embedded charge row ({"index", "row"}) of `receipt`'s timing launch,
+    the row `round32_p2_dispatch._launch` writes for it."""
+    return {"index": index, "row": {"mode": "timing", "host": receipt["host"], "wall_seconds": receipt["wall_seconds"],
+                                    "status": "complete", "launch": receipt["charge"]["launch"],
+                                    "out": "/synthetic/TIMING", "todo_sha256": rc.sha(receipt["units"]),
+                                    "active_sha256": rc.sha(receipt["active_seconds"])}}
 
 
 def _conv() -> dict:
@@ -110,6 +135,7 @@ class Case:
                    "wall_seconds": wall, "implementation": copy.deepcopy(IMPL)}
         ledger = {"path": str((self.tmp / "no-such-host-ledger.jsonl").resolve()), "rows": 1, "bytes": 80,
                   "sha256": "0" * 64, "charged_seconds": 100.0}
+        receipt = with_provenance(receipt, ordered, ledger["path"])          # stage 2a r3 D4: production fields
         return {"D": D, "loss_cap": 600, "clear_cap": 600, "work_units": len(ordered),
                 "forecast_seconds": wall * len(ordered) / len(names), "shortfall": False, "workers": 2, "host": "box",
                 "remaining_cap_seconds": 900.0, "cap_seconds": 1000.0,
@@ -117,7 +143,7 @@ class Case:
                 "allocation_sha256": rc.sha(adoc), "timing_units_sha256": rc.sha(ordered),
                 "units_sha256": rc.sha(ordered), "order": [u["unit"] for u in ordered],
                 "zero_strata": [s for s in self.a.log["strata"] if s["n"] == 0], "ledger": ledger,
-                "implementation": IMPL}
+                "implementation": IMPL, "charge": charge_of(receipt), "full_work_units": len(ordered)}
 
     def _pair(self, row: dict, b: str, i: int) -> dict:
         res = {c: {"outcome": "cleared" if (i + len(c)) % 3 else "not_cleared", "reason": None, "save": False}
@@ -247,8 +273,10 @@ def test_timing_shortfall_gives_every_roster_rule_the_shortfall_reason(case):
     receipt = {"complete": True, "D": dispatch.TIMING_D, "banks": list(dispatch.BANKS), "workers": case.dlog["workers"],
                "host": case.dlog["host"], "units": names, "active_seconds": dict.fromkeys(names, 1.0),
                "sum_active_seconds": float(len(names)), "wall_seconds": 1e9, "implementation": IMPL}
+    receipt = with_provenance(receipt, ordered, case.dlog["ledger"]["path"])    # stage 2a r3 D4: production fields
     case.dlog.update(D=None, loss_cap=None, clear_cap=None, work_units=0, forecast_seconds=None, shortfall=True,
-                     receipt=receipt, receipt_sha256=rc.sha(receipt), units_sha256=None, order=[])
+                     receipt=receipt, receipt_sha256=rc.sha(receipt), units_sha256=None, order=[],
+                     charge=charge_of(receipt))
     case.write()
     got = case.load()
     assert got["shortfall"] is True

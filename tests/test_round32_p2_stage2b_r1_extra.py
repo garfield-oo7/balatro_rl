@@ -182,6 +182,7 @@ def test_score_accepts_reproduced_keys_beside_documents_without_keys(tmp_path):
         row.pop("units")
     c.dlog["units_sha256"] = rc.sha(dispatch._ordered(copy.deepcopy(c.rows)))          # noqa: SLF001
     c.dlog["timing_units_sha256"] = c.dlog["units_sha256"]
+    lf.retimed(c.dlog)                                           # stage 2a r3 D4: the receipt timed this manifest
     c.write()
     est = L.score(c.load())
     assert sorted(est["rules"]) == ["K1", "K11"]

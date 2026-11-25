@@ -114,6 +114,7 @@ def _receipt(c: lf.Case, **over) -> dict:
     r = {"complete": True, "D": dispatch.TIMING_D, "banks": list(dispatch.BANKS), "workers": c.dlog["workers"],
          "host": c.dlog["host"], "units": names, "active_seconds": dict.fromkeys(names, per),
          "sum_active_seconds": per * len(names), "wall_seconds": wall, "implementation": copy.deepcopy(lf.IMPL)}
+    r = lf.with_provenance(r, ordered, c.dlog["ledger"]["path"])        # stage 2a r3 D4: production receipt fields
     r.update(over)
     return r
 
@@ -127,6 +128,7 @@ def _case(tmp: Path) -> lf.Case:
     c.dlog["forecast_seconds"] = FORECAST
     c.dlog["ledger"] = {"path": str((tmp / "no-such-host-ledger.jsonl").resolve()), "rows": 1, "bytes": 80,
                         "sha256": "0" * 64, "charged_seconds": 100.0}
+    c.dlog["charge"] = lf.charge_of(c.dlog["receipt"])                    # stage 2a r3 D4: the receipt's charge row
     c.write()
     return c
 
@@ -629,7 +631,7 @@ def _shortfall_form(c: lf.Case, *, wall: float = 1e9) -> None:
     full-cap allocation, and no scoring units."""
     rec = _receipt(c, wall_seconds=wall)
     c.dlog.update(D=None, loss_cap=None, clear_cap=None, work_units=0, forecast_seconds=None, shortfall=True,
-                  receipt=rec, receipt_sha256=rc.sha(rec), units_sha256=None, order=[])
+                  receipt=rec, receipt_sha256=rc.sha(rec), units_sha256=None, order=[], charge=lf.charge_of(rec))
     c.write()
 
 
@@ -967,6 +969,7 @@ def test_optional_keys(tmp_path):
                 row.pop("units")
         c.dlog["units_sha256"] = rc.sha(dispatch._ordered(copy.deepcopy(c.rows)))   # noqa: SLF001
         c.dlog["timing_units_sha256"] = c.dlog["units_sha256"]
+        lf.retimed(c.dlog)                                       # stage 2a r3 D4: the receipt timed this manifest
         c.write()
         return expected
     bad, n = [], 0

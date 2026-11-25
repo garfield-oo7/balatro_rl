@@ -2153,12 +2153,24 @@ def _exact_timing(units: list, ledger, out, *, wall: float, workers: int = 1, ca
     uf = out.parent / f"{out.name}.units.json"
     uf.write_text(json.dumps(units))
 
+    def _pair(token: str, cells: list, draw: int) -> dict:
+        # Stage 2a r3 call 2: a valid synthetic draw record (round32_p2_arms PAIR, ok, every requested cell cleared
+        # without a save, consistent flags), not an empty object; the worker's shape keeps a trace on every draw.
+        arm = {"start_hash": f"s{draw}", "trace": [], "exit_cash": 4, "hand_decisions": 1, "adapter_rr78": False,
+               "results": {c: {"outcome": "cleared", "reason": None, "save": False} for c in cells},
+               "flags": dict.fromkeys(("refused_recorded", "refused_rr78", "refused_first_action", "face_down",
+                                       "bones_save"), False)}
+        return {"token": token, "status": "ok", "reason": None, "cash_diff": 0, "control": arm,
+                "treatment": copy.deepcopy(arm)}
+
     class _Double:
         def __init__(self, u, argv, payload):
             job = json.loads(payload)
             self.unit, self.t0 = u, disp.time.monotonic()
-            self.box = {"out": json.dumps({"token": job["descriptor"]["token"],
-                                           "pairs": {b: [{}] * int(job["D"]) for b in ("A", "B")}}).encode(),
+            tok, cells = job["descriptor"]["token"], list(job["descriptor"]["cells"])
+            self.box = {"out": json.dumps({"token": tok,
+                                           "pairs": {b: [_pair(tok, cells, i) for i in range(int(job["D"]))]
+                                                     for b in ("A", "B")}}).encode(),
                         "err": b""}
             self.p = SimpleNamespace(poll=lambda: 0, pid=0, returncode=0, wait=lambda *a, **k: 0)
             self.thread = SimpleNamespace(join=lambda *a, **k: None)
