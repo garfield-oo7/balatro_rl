@@ -25,7 +25,8 @@ Every path is an argument; nothing defaults to a run folder. `load` raises Value
    as text, never opened or resolved), and the receipt records a runtime. The archived ledger prefix
    (`ledger_prefix`: bytes, or a path to a file holding them) is required: its length and SHA-256 are the snapshot's
    `bytes` and `sha256`, and its JSON lines (blank lines ignored) give the snapshot's `rows`, its `charged_seconds`
-   (the sum of `wall_seconds`) and, at `charge.index`, the embedded charge row. Without a receipt the prefix is
+   (the sum of `wall_seconds`) and, at `charge.index`, the embedded charge row, which is the only row carrying the
+   receipt's launch id (`round32_p2_dispatch.charge_failure`, as `verify_dlog`). Without a receipt the prefix is
    optional and checked the same way when given (r2 ruling 2).
 4. A documented timing shortfall (L2, ruling 2) gives every roster rule "incomplete coverage (timing shortfall)"
    without reading OUT or calling `estimate` (item 14's last sentence). It needs the no-scoring D log form (no D,
@@ -301,6 +302,12 @@ def check_ledger_prefix(dlog: dict, prefix) -> None:
     if not isinstance(ch, dict) or not _int(ch.get("index")) or not 0 <= ch["index"] < len(rows) or \
             rows[ch["index"]] != ch.get("row"):
         _fail("the D log's charge row is not the archived ledger prefix's row at its index")
+    # A9 fix brief item 6 (r2 fix report, decision 2): replay the frozen `verify_dlog`'s `charge_failure` over the
+    # prefix rows, so exactly one row carries the receipt's launch id, and it is the row at the charge's index.
+    why, at = dispatch.charge_failure(dlog.get("receipt"), rows)
+    if why is not None or at != ch["index"]:
+        _fail(f"the archived ledger prefix does not hold the receipt's timing charge once, at its index: "
+              f"{why or f'row {at}'}")
 
 
 def check_provenance(dlog: dict, prefix) -> None:
