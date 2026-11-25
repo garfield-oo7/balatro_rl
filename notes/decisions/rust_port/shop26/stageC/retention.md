@@ -145,6 +145,13 @@ Stage B archive copy).
 - Linux second copy: `~/balatro_backup/from_mac/shop26c/archive/` holds every archive file except `out/c2o` (2,474
   files, all equal); `out/c2o` is the existing `~/balatro_backup/from_mac/shop26c/c2o/c2o/` (261 of 262 equal; the
   missing `c2o_paused_pids.txt` was copied and checked).
-- Mac `jobs/shop26/build`: its ignored files are the three shop13c parents in `runs/` (equal to `archive/jru`) and
-  `logs/run07-08` (home clones); see the check before removal.
+- The three shop13c parents (in `jobs/shop26/build/runs/`, `jobs/shop26c/run/runs/` and `jobs/shop26c/build/runs/`):
+  each `final.zip` equals `archive/jru/shop20_work/run/runs/.../shop13c_sK/final.zip`; each `manifest.json` (7a0bd584...,
+  0ff1333a..., 83a6cc52...) equals `archive/jru/shop19_work/aov/runs/.../shop13c_sK/manifest.json` and the copies in
+  `archive/shop26c/build/runs/` on the Mac and in Linux `~/balatro_backup/from_mac/shop26c/archive/build/runs/`.
+  (Correction: an earlier line above said the parents equal `archive/jru` without naming the manifests; the
+  `shop20_work` copy holds `final.zip` only.)
+- Mac `jobs/shop26/build` (head 0314a13b on origin/jackdaw-rust-upgrade): its only untracked file equals the committed
+  `expected_identity_mac.json`; its ignored files are the parents above (6 files, all checked) and `logs/run07_s*`,
+  `run08_s*` (equal to the home's).
 - Remaining before any removal: Agam's approval of F1, F2 and the removal list; after F1/F2 the reconciliation gate.
