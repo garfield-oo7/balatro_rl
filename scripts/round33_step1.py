@@ -474,16 +474,27 @@ def fully_scored_negative(row: dict) -> bool:
 
 
 def could_hide_positive(row: dict) -> bool:
-    """Prereg Q1's "unresolved" at one non-swap exit: R's answer rests on missing scoring, so a pass could be hidden.
-    True when the current board's score failed (`current_fail`), or an eligible pair failed its pre-flight or its
-    score, or scored degenerate, or (defensively) at a `no_pass` exit some eligible pair has no status at all. R's own
-    refusals before any scoring (`free_slot`, `no_offer`, `hidden`, `stone`, `no_pass` with no eligible pair) are R's
-    actual answer, so they hide nothing. The chosen-pair mask check cannot hide a positive in a finished run: a mask
-    rejection stops the run (prereg 3(a) step 4), and `check_r33_row` refuses such a row."""
+    """Prereg Q1's "unresolved" at one non-swap exit: missing scoring could change R's answer to a pass. True when the
+    current board's score failed (`current_fail`), or an eligible pair failed its pre-flight or its score, or
+    (defensively) at a `no_pass` exit some eligible pair has no status at all.
+
+    Not at an exit with a `degenerate` pair. `replacement_rule.evaluate` counts a pair degenerate only when the current
+    board's mean score, computed once per exit and checked finite (else `current_fail`), is <= 0. R's relative margin
+    `mean_new / mean_old - 1` is then undefined and no pair at that exit can pass; a pair that failed its pre-flight or
+    score there would have been degenerate too. Such an exit hides no pass, but it is not fully scored, so it still
+    keeps the copy-deal out of N (`classify`).
+
+    R's own refusals before any scoring (`free_slot`, `no_offer`, `hidden`, `stone`, `no_pass` with no eligible pair)
+    are R's actual answer, so they hide nothing. The chosen-pair mask check cannot hide a positive in a finished run: a
+    mask rejection stops the run (prereg 3(a) step 4), and `check_r33_row` refuses such a row."""
     if row["outcome"] == "swap":
         return False
+    if row["outcome"] == "current_fail" or int(row["current_fail"]) > 0:
+        return True
+    if int(row["degenerate"]) > 0:
+        return False
     accounted = int(row["scored"]) + sum(int(row[k]) for k in SCORE_FAILS)
-    return (row["outcome"] == "current_fail" or int(row["current_fail"]) > 0 or any(int(row[k]) > 0 for k in SCORE_FAILS)
+    return (int(row["preflight_fail"]) > 0 or int(row["scorer_fail"]) > 0
             or (row["outcome"] == "no_pass" and accounted < int(row["eligible"])))
 
 
