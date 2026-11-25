@@ -42,7 +42,8 @@ One command on the run host:
    only. An exception in RR78AO1C's own work (its trace pass and extension, its priced pass, its checks) becomes its
    `error` and blocks (b2) only; one anywhere else, AO1C's games for RR78AO1C's extension included, stops the batch
    with no report (OUT/i0_failed.json). The engine and dependency agreement covers every line played, RR78AO1C's
-   too, and stops the batch. A tracked file changed at the start or end of the batch blocks every run. Top-level
+   too, and stops the batch. A tracked file changed at the start or end of the batch, or a git head or code pins
+   that differ between the two, sets `tree_clean` false and blocks every run. Top-level
    `pass`: nothing blocks every run. Exit 0: (a), (b1) and (b2) all launch; 2: (a) launches and (b1) or (b2) does
    not, each of (b1) and (b2) launching by its own arm's `pass` (a (b2)-only failure exits 2 with RAO1C passing, so
    (a) and (b1) launch); 1: nothing launches. Python run with -O is refused.
@@ -621,7 +622,7 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
     import machine
     if sys.flags.optimize or not __debug__:
         raise SystemExit("round33 i0: Python runs with -O; the shadow's and R's assertions would not run")
-    clean = tree_clean()
+    clean, code0 = tree_clean(), (r33.git_head(), r33.code_pins())
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     keys = [(a, d) for _, a, d, _ in rows]
@@ -685,7 +686,8 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
         checks[arm], cov[arm] = own(arm, arm_checks, arm) or ({}, {})
     ident = {arm: errors[arm] is None and all(c["pass"] for c in checks[arm].values() if c.get("gating", True))
              for arm in ARMS}
-    clean = clean and tree_clean()
+    head, pins = r33.git_head(), r33.code_pins()
+    clean = clean and tree_clean() and (head, pins) == code0          # no commit or checkout mid-batch either
     go = launches(ident, {arm: cov[arm].get("pass") is True for arm in RULE_KIND})
     if not clean:                                        # the batch did not measure the commit: nothing launches
         go = dict.fromkeys(go, False)
@@ -700,7 +702,7 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
                      "finish_seconds": p.get("finish_seconds"), "coverage": cov[arm],
                      "coverage_pass": cov[arm].get("pass") is True if arm in RULE_KIND else True,
                      "results_sha256": p.get("results_sha256"), "price": price[arm]}
-    report = {"tool": DEV_TOOL if dev else TOOL, "git_head": r33.git_head(), "code_pins": r33.code_pins(),
+    report = {"tool": DEV_TOOL if dev else TOOL, "git_head": head, "code_pins": pins,
               "host": {"id": r33.host_id(), "name": __import__("platform").node()}, "machine": machine.summary(),
               "workers": workers, "engine": engine, "deps": deps, "tree_clean": clean, "optimize": sys.flags.optimize,
               "i0_list_sha256": hashlib.sha256(s1.i0_text(rows).encode()).hexdigest(), "arms": arms,
