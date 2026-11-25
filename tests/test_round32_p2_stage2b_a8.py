@@ -21,7 +21,11 @@ Readings these tests take:
 A8 consequence (brief item 5). Every "passes" assertion in `tests/test_round32_p2_stage2b.py`,
 `test_round32_p2_stage2b_r1.py` and `test_round32_p2_load.py` was checked by running those files with `estimate`
 wrapped: each row the head scores "passes" was re-checked under item 1's worst case. None of those rows has a
-coverage-case cell, so item 1 flips none of them (the list is empty). `base_world` validates every cell.
+coverage-case cell, so item 1 flips none of them (the list is empty). `base_world` validates every cell. Sites:
+stage2b.py 917, 933, 1227, 1286, 1323, 1365, 1584 (and the "passing 1" count at 1609, the same K1 row); r1 474; load 179
+and stage2b.py 1785 only test membership. Item 3: the one `direct_pilot_eligible is True` assertion (stage2b.py 1137)
+has no coverage-case cell, so it does not flip either. The audit ran at the current head, with the r1 tests still red;
+recheck it once the r1 fixes land, since they can change which cells validate.
 
 Data. Synthetic only: the `World` of `tests/test_round32_p2_stage2b.py` and the frozen allocator. No run folder, Phase 1
 result or capture is opened.
