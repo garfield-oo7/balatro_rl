@@ -220,6 +220,14 @@ def test_refuses_workers_chunks_and_caps(b1):
     refused({**b1, "caps": {"time_seconds": 9000, "disk_bytes": 1.5e9}}, "caps")
 
 
+def test_agent_order_survives_the_pin(pins, tmp_path):
+    """The pin sorts JSON keys: a list file with p2 before p1 still admits from disk, agents in their given order."""
+    _, deals = R.allocation()
+    lists = {"shop26c2p2_s1+ov2": deals[:2], P1: deals[2:4]}
+    R.write_manifest(tmp_path, R.build_manifest("I0", "AO1C", 2, 600, 10**8, lists))
+    assert R.admit(tmp_path)["agents"] == ["shop26c2p2_s1+ov2", P1]
+
+
 def test_pin_and_admit_refusals(b1, tmp_path):
     with pytest.raises(SystemExit, match="no manifest"):
         R.admit(tmp_path)
@@ -267,6 +275,20 @@ def test_chunks_are_contiguous_and_cover_each_list_in_order(pins):
     assert p1 == list(range(939000, 939500)) and got[0][1] == "_part0of20"
 
 
+def test_a_stream_the_merge_drops_is_refused():
+    """merge_chunks extends only rust_shop_panel.STREAMS; a chunk stream outside them must not shrink silently."""
+    from rust_shop_panel import merge_chunks
+
+    def part(seed):
+        return {"agent": P1, "arm": "AO1C", "identity": {}, "rows": [{"seed": seed}], "events": [{"seed": seed}],
+                "x_log": [{"seed": seed}], "seconds": 1.0}
+    parts = [part(989000), part(989001)]
+    with pytest.raises(SystemExit, match="merged x_log has 1 rows, its chunks 2"):
+        R.check_merged(parts, merge_chunks(copy.deepcopy(parts)))
+    whole = [{k: v for k, v in p.items() if k != "x_log"} for p in parts]
+    R.check_merged(whole, merge_chunks(copy.deepcopy(whole)))
+
+
 @needs_model
 def test_fixture_run_resumes_and_finalizes(tmp_path, monkeypatch):
     """Two fixture games on 2 workers, one per chunk: results.json in the list form finalize_panel and ao_check accept;
@@ -279,7 +301,7 @@ def test_fixture_run_resumes_and_finalizes(tmp_path, monkeypatch):
     out = tmp_path / "out"
     R.write_manifest(out, R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989001, 989000]}, chunk_games=1))
     done = R.run(out)
-    assert (done["games"], done["played"], done["cached"], done["workers"]) == (2, 2, 0, 2)
+    assert (done["games"], done["played"], done["cached"], done["workers"], done["chunks"]) == (2, 2, 0, 2, 2)
     assert done["worker_s_per_game"] > 0 and done["bytes"] == W.tree_bytes(out) - (out / "done.json").stat().st_size
     data = json.loads((out / "results.json").read_text())
     assert data["seed_offset"] is None and data["round33"]["manifest_sha256"] == R.manifest_sha(out)
@@ -438,6 +460,18 @@ def test_watchdog_does_not_count_a_sigstop_pause(tmp_path):
     assert max(float(r["epoch"]) for r in rows) - min(float(r["epoch"]) for r in rows) > 2.5
     assert 1.2 < float(rows[-1]["active"]) < 2.2                         # about 1.5 s of play, the 1.5 s pause dropped
     assert any(r["counted"] == "0.000" and r["event"] != "start" for r in rows)
+
+
+def test_watchdog_under_nohup_ignores_a_hangup(tmp_path):
+    """Launched with SIGHUP ignored (nohup), the watchdog keeps it ignored: a hangup leaves the run going."""
+    out = tmp_path / "out"
+    cmd = [sys.executable, str(WATCHDOG), "--out", str(out), "--time-cap", "60", "--disk-cap", "100000000", "--tick",
+           TICK, "--", sys.executable, "-c", "import time; time.sleep(1.0)"]
+    proc = subprocess.Popen(cmd, preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN))
+    time.sleep(0.4)
+    os.kill(proc.pid, signal.SIGHUP)
+    os.killpg(int(ledger(out)[0]["child"]), signal.SIGHUP)
+    assert proc.wait(timeout=30) == 0 and exit_code(out) == "0"
 
 
 def test_tree_bytes_is_the_apparent_size(tmp_path):

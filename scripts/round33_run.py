@@ -126,9 +126,9 @@ def manifest_sha(out: Path) -> str:
 # ------------------------------------------------------------------------------------------------ admission
 def check_lists(kind: str, agents: list[str], lists: dict) -> None:
     """Each agent's ordered deal list against its kind's rule (prereg 3; build design "Driver and watchdog")."""
-    if not isinstance(lists, dict) or list(lists) != list(agents):
+    if not isinstance(lists, dict) or sorted(lists) != sorted(agents):          # (the pin sorts the keys)
         raise SystemExit(f"round33: the deal lists {list(lists) if isinstance(lists, dict) else lists} are not the "
-                         f"agents {agents}, in order")
+                         f"agents {agents}")
     if kind == "a":
         want = allocation()[1]
     elif kind in KIND_LISTS:
@@ -304,7 +304,22 @@ def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
     args = [(job, str(Path(out) / "ckpt"), tag) for job, tag in chunks(doc)]
     with ProcessPoolExecutor(doc["workers"], initializer=cap_torch_threads, initargs=(1,)) as pool:
         got = list(pool.map(play_chunk, args))
-    return merge_chunks([r for r, _, _ in got]), sum(s for _, s, _ in got), sum(n for _, _, n in got)
+    parts = [r for r, _, _ in got]
+    merged = merge_chunks(parts)
+    check_merged(parts, merged)
+    return merged, sum(s for _, s, _ in got), sum(n for _, _, n in got)
+
+
+def check_merged(parts: list[dict], merged: list[dict]) -> None:
+    """Every list a chunk returned is whole in the merge: rust_shop_panel.merge_chunks extends only its STREAMS, so a
+    stream outside them would keep the first chunk's rows alone."""
+    for m in merged:
+        mine = [r for r in parts if (r["agent"], r["arm"]) == (m["agent"], m["arm"])]
+        for k in sorted({k for r in mine for k, v in r.items() if isinstance(v, list)}):
+            want = sum(len(r.get(k) or []) for r in mine)
+            if len(m.get(k) or []) != want:
+                raise SystemExit(f"round33: {m['agent']} {m['arm']}: merged {k} has {len(m.get(k) or [])} rows, its "
+                                 f"chunks {want} (rust_shop_panel.STREAMS must name it)")
 
 
 def validity(r: dict, arm: str) -> list[str]:
@@ -370,6 +385,7 @@ def run(out: Path, sha256: str | None = None) -> dict:
           f"{doc['workers']} workers; manifest {msha}; [machine] {machine.summary()}", flush=True)
     t0 = time.time()
     results, worker_s, played = play(out, doc)
+    t1 = time.time()
     data = {"thresholds": asdict(rss.THRESHOLDS), "seed_offset": None,
             "n": sum(len(v) for v in doc["deals"]["lists"].values()), "deal_list_sha256": doc["deals"]["list_sha256"],
             "round33": {"tool": TOOL, "kind": doc["kind"], "arm": doc["arm"], "manifest_sha256": msha},
@@ -381,7 +397,8 @@ def run(out: Path, sha256: str | None = None) -> dict:
     games = sum(len(r["rows"]) for r in results)
     size = wd.tree_bytes(out)
     done = {"manifest_sha256": msha, "kind": doc["kind"], "arm": doc["arm"], "games": games, "played": played,
-            "cached": games - played, "workers": doc["workers"], "wall_seconds": round(time.time() - t0, 3),
+            "cached": games - played, "workers": doc["workers"], "chunks": len(chunks(doc)),
+            "wall_seconds": round(time.time() - t0, 3), "finish_seconds": round(time.time() - t1, 3),
             "worker_seconds": round(worker_s, 3), "worker_s_per_game": round(worker_s / played, 3) if played else None,
             "bytes": size, "bytes_per_game": round(size / games, 1), "results_bytes": (out / "results.json").stat().st_size,
             "ckpt_bytes": wd.tree_bytes(out / "ckpt"), "machine": machine.summary()}

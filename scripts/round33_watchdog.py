@@ -137,7 +137,8 @@ class Watchdog:
             ex.write_text("refused: capped\n")
             return CAPPED_EXIT
         for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-            signal.signal(s, lambda n, _f: setattr(self, "signalled", n))
+            if signal.getsignal(s) is not signal.SIG_IGN:      # nohup's ignored hangup stays ignored
+                signal.signal(s, lambda n, _f: setattr(self, "signalled", n))
         env = {**os.environ, ENV: json.dumps({"out": str(out.resolve()), "time_seconds": self.time_cap,
                                               "disk_bytes": self.disk_cap})}
         proc = subprocess.Popen(cmd, start_new_session=True, env=env)
