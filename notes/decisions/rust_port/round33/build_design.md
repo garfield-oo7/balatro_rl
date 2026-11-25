@@ -181,3 +181,52 @@ wins.
   separate trace pass for (ii)-(iv), coverage extension 12 games at a time up to 60 per arm. Exit 0: all arms may
   launch; 2: (a) may launch but b1 or b2 not; 1: none. A failure in AO1C, SHAO1C or RAO1C checks blocks every arm; a
   failure in RR78AO1C or a coverage miss blocks that arm only.
+
+## Interface v2 after Sol build review r2 (26 Nov 2026, about 06:20 SGT)
+
+`advisor/round33_build_review_sol_r2.md` (FIX; ten blocking findings, F1-F10 below). Three fixers work in parallel to
+this one text. Where it differs from the sections above, it wins.
+
+- **A. One certifier, bound to the checkpoints (F1).** `round33_run.certify(out)` is the only certifier. `done.json`
+  adds `ckpt_sha256` ({file name under OUT/ckpt: sha256 of its decompressed bytes}) and `ckpt_set_sha256` (sha256 of the
+  sorted `"<name>\t<sha>\n"` lines). `certify` checks every file under OUT/ckpt (`.jsonl`, or `.jsonl.gz` after
+  `finalize_panel`) against that map, and that the map names exactly those files. Importing `round33_run` must not
+  import the engine (jackdaw, torch, sb3): engine imports live inside functions.
+- **B. Verdicts and gates read certified records (F1).** `round33_step1` calls `round33_run.certify` and has no
+  certifier of its own. Every identity verdict (`<OUT>.<check>.json`) and the gate computation record `ckpt_set_sha256`
+  (both sides for I3) and `archive_sha256`: sha256 of the sorted `"<relative path>\t<sha256>\n"` lines of the C2-O
+  archive files they read. Gates refuse unless every verdict's `ckpt_set_sha256` equals the certified one, and the
+  `archive_sha256` of I1, I2 and gate 3's control are equal over the same copies.
+- **C. `r33_log` gains `current_mean` (F9):** the finite mean of R's current-board scores at that exit (`rec.old`),
+  or `""` when the current board was not scored. A qualifying exit could hide a positive only when `current_fail`, or
+  when `current_mean > 0` and an eligible pair has `preflight_fail` or `scorer_fail`. An exit with `current_mean <= 0`
+  cannot hide one (R's relative margin needs a positive current mean) and is not fully scored, so its copy-deal is never
+  a confirmed negative.
+- **D. I0 report (F2, F5-F7).** Top level adds `tree_clean` (no tracked-file change under `git status --porcelain` at
+  the start and at the end of the batch) and `optimize` (`sys.flags.optimize`, must be 0). `i0_list_sha256` must equal
+  `round33_step1.I0_SHA256`; the list is committed as `round33/i0_list.tsv` (sha256 60364ca0...). Each `arms[arm]` adds
+  `roster_sha256` (sha256 of the `i0_text` of the rows played for that arm, in order: the 24 base rows, then a prefix of
+  the extension rows), `priced_games` (every game of the arm, base and extension, all played through the priced
+  driver pass), `finish_seconds` (the driver's final-write seconds for that arm's priced output), `coverage_pass`,
+  `checks` ({name: {"pass": bool, ...}}) and `error` (a string or null; an exception confined to RR78AO1C becomes its
+  `error` and fails b2 only). `price_worker_s` and `bytes_per_game` are over all `priced_games`.
+- **E. Admission of an evidence launch (F2, F3).** Checks the report as D says, plus: `round33/i0_list.tsv` has the
+  pinned hash; the arm's roster is its base rows plus an extension prefix and `priced_games` equals its length; the
+  checks AO1C `i`, SHAO1C `ii`, RAO1C `iii`, `iv`, `passes_agree` all pass (they block every arm); for b1 also RAO1C
+  `coverage_pass`; for b2 RR78AO1C `iii`, `iv`, `passes_agree` and `coverage_pass`; the launch tree is clean; the run
+  refuses `sys.flags.optimize != 0` (or `not __debug__`) in admission and in every worker.
+- **F. Cap fit (F7, F8).** Mac: `games x price_worker_s / W + games x finish_seconds / priced_games <= cap_seconds`.
+  Linux: `Mac games/s = W_mac / price_mac`, or the pinned reference 11/7.0 for (a) only when no Mac report exists;
+  `Linux games/s = W_linux / price_linux`; Linux cap = ceil(Mac cap x Mac games/s / Linux games/s); a Linux launch needs
+  `Mac cap x Mac games/s >= games`, the Linux fit formula above to hold under the rounded Linux cap, and the disk
+  projection under the disk cap.
+- **G. Watchdog accounting (F10).** Active time starts at the monotonic time taken just before the child is spawned. The
+  driver writes `OUT/driver_tick.tsv` (wall time and monotonic time) every 10 s. On resume after a crashed segment the
+  unrecorded tail is `max(0, driver's last tick wall time - the watchdog's last tick wall time) + one tick`; when
+  `driver_tick.tsv` is missing or unreadable, the tail is the resume wall time minus the watchdog's last tick wall time.
+  The ledger records the tail and its source.
+- **H. I0 (iii) and (iv) (F4, F5).** The first rule step is found from the live execution: in the trace pass, the
+  trace indices that R's or RR's scripted block appended (recorded when the firing's steps join the trace) mark the
+  rule steps; the logged row's step, action and hash must agree with the first marked entry, and every earlier entry is
+  compared. (iv) checks every executed R trade in RAO1C and RR78AO1C (RR's swaps go through `replacement_rule.execute`).
+  `passes_agree`: per game, the priced and the traced records are equal apart from timing, including the trade roster.
