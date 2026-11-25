@@ -601,7 +601,8 @@ def write_atomic(out: Path, name: str, text: str) -> None:
 
 
 def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
-    """Admit, play (resuming), verify, then write OUT/results.json and OUT/done.json. A done OUT is left as it is; a
+    """Admit, play (resuming), verify, then write OUT/results.json and OUT/done.json (atomically, in that order;
+    done.json holds the results' sha256, the validity problems, [] here, and ao_check "pass"). A done OUT is left as it is; a
     capped OUT, or an unresolved one (OUT/invalid.json: a failed chunk or check), is refused."""
     import time
     from dataclasses import asdict
@@ -632,10 +633,12 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     if bad := verify(out, doc, data):
         write_atomic(out, "invalid.json", json.dumps({"problems": bad}, indent=1) + "\n")
         raise SystemExit("round33: the finished run fails its checks:\n  " + "\n  ".join(bad))
-    write_atomic(out, "results.json", json.dumps(data))
+    text = json.dumps(data)
+    write_atomic(out, "results.json", text)
     games = sum(len(r["rows"]) for r in results)
     size = wd.tree_bytes(out)
     done = {"manifest_sha256": msha, "kind": doc["kind"], "arm": doc["arm"], "games": games, "played": played,
+            "results_sha256": hashlib.sha256(text.encode()).hexdigest(), "validity": bad, "ao_check": "pass",
             "cached": games - played, "workers": doc["workers"], "chunks": len(chunks(doc)),
             "wall_seconds": round(time.time() - t0, 3), "finish_seconds": round(time.time() - t1, 3),
             "worker_seconds": round(worker_s, 3), "worker_s_per_game": round(worker_s / played, 3) if played else None,
