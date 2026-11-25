@@ -10,8 +10,9 @@ One command on the run host:
 2. **Trace pass** (unpriced) and **rosters.** Games through `rust_shop_panel.run_job` with `play_seed` given
    `trace=[]` and `reset_hash=[]`, into OUT/trace/<arm>/<batch>/, R's and RR's rule steps marked (`RuleMarks`). For
    RAO1C and RR78AO1C, R's `execute` is wrapped: at the sale it keeps the snapshot and `rebuild_state`; at the buy it
-   keeps the live post-sale observation digest, policy mask (`env.action_masks()`) and ordered table. Each arm's roster is a prefix of the list: SHAO1C the base games; RAO1C
-   and RR78AO1C the base games plus the extension their coverage needs (step 5); AO1C the longer of those two.
+   keeps the live post-sale observation digest, policy mask (`env.action_masks()`) and ordered table. Each arm's
+   roster is a prefix of the list: SHAO1C the base games; RAO1C and RR78AO1C the base games plus the extension their
+   coverage needs (step 5); AO1C the longer of those two.
 3. **Priced pass.** Per arm (AO1C, SHAO1C, RAO1C, RR78AO1C), its whole roster through the real driver, kind I0
    (`round33_run` manifest and run) at W workers into OUT/<arm>/, in at least min(W, games) chunks (a `--chunk-games`
    that gives fewer is refused before any game). Price over every game of the roster: the driver's mean end-to-end
@@ -41,10 +42,10 @@ One command on the run host:
    only. An exception in RR78AO1C's own work (its trace pass and extension, its priced pass, its checks) becomes its
    `error` and blocks (b2) only; one anywhere else, AO1C's games for RR78AO1C's extension included, stops the batch
    with no report (OUT/i0_failed.json). The engine and dependency agreement covers every line played, RR78AO1C's
-   too, and stops the batch. A tracked file changed at the start or end of the batch blocks every run. Top-level `pass`: nothing blocks
-   every run. Exit 0: (a), (b1) and (b2) all launch; 2: (a) launches and (b1) or (b2) does not, each of (b1) and (b2)
-   launching by its own arm's `pass` (a (b2)-only failure exits 2 with RAO1C passing, so (a) and (b1) launch);
-   1: nothing launches. Python run with -O is refused.
+   too, and stops the batch. A tracked file changed at the start or end of the batch blocks every run. Top-level
+   `pass`: nothing blocks every run. Exit 0: (a), (b1) and (b2) all launch; 2: (a) launches and (b1) or (b2) does
+   not, each of (b1) and (b2) launching by its own arm's `pass` (a (b2)-only failure exits 2 with RAO1C passing, so
+   (a) and (b1) launch); 1: nothing launches. Python run with -O is refused.
 
 Development off the frozen block: `--dev-list FILE` (an `i0_text` table) whose deals are all in 974000-974999 or
 989000-989099; the I0 admission's list rule is then widened to those deals in this process only, and the report's
@@ -766,7 +767,8 @@ def main(argv: list[str] | None = None) -> int:
                               a.dev_list is not None, a.chunk_games, a.ext_step)
     except (Exception, SystemExit) as e:                 # an assertion in a game stops the batch: no report, exit 1
         a.out.mkdir(parents=True, exist_ok=True)
-        write_atomic(a.out / "i0_failed.json", json.dumps({"error": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc()}, indent=1) + "\n")
+        write_atomic(a.out / "i0_failed.json", json.dumps({"error": f"{type(e).__name__}: {e}",
+                                                           "traceback": traceback.format_exc()}, indent=1) + "\n")
         print(f"round33 i0: the batch stopped: {type(e).__name__}: {e}", file=sys.stderr)
         return 1
     print((a.out / "i0_summary.txt").read_text(), end="")
