@@ -1,0 +1,11 @@
+seed,step,visit,ante,blinds_done,sid,pack,picked,pick_step
+939392,5,1,1,1,59,"{""choices_remaining"": 1, ""dealt"": [], ""kind"": ""Buffoon"", ""return_phase"": ""shop""}",0,
+939482,14,2,1,2,65,"{""choices_remaining"": 1, ""dealt"": [], ""kind"": ""Buffoon"", ""return_phase"": ""shop""}",0,
+939916,5,1,1,1,58,"{""choices_remaining"": 1, ""dealt"": [], ""kind"": ""Buffoon"", ""return_phase"": ""shop""}",1,5
+939936,11,1,1,1,58,"{""choices_remaining"": 1, ""dealt"": [], ""kind"": ""Buffoon"", ""return_phase"": ""shop""}",0,
+974089,5,1,1,1,58,"{""choices_remaining"": 1, ""dealt"": [], ""kind"": ""Buffoon"", ""return_phase"": ""shop""}",1,5
+974195,9,1,1,1,58,"{""choices_remaining"": 1, ""dealt"": [], ""kind"": ""Buffoon"", ""return_phase"": ""shop""}",0,
+974219,14,2,1,2,63,"{""choices_remaining"": 1, ""dealt"": [], ""kind"": ""Buffoon"", ""return_phase"": ""shop""}",1,14
+974487,12,2,1,2,65,"{""choices_remaining"": 1, ""dealt"": [], ""kind"": ""Buffoon"", ""return_phase"": ""shop""}",0,
+974874,8,1,1,1,59,"{""choices_remaining"": 1, ""dealt"": [], ""kind"": ""Buffoon"", ""return_phase"": ""shop""}",0,
+974971,17,3,2,3,71,"{""choices_remaining"": 1, ""dealt"": [], ""kind"": ""Buffoon"", ""return_phase"": ""shop""}",0,
