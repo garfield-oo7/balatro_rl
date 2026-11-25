@@ -264,12 +264,50 @@ def test_p1_full_cap_allocation_is_valid_down_to_the_strata():
     assert not bad, "P1 stratum validity: " + "; ".join(bad)
 
 
+def _cell(target: str) -> tuple[int, int]:
+    """(ante, Small/Big/Boss index) from "A8-Boss" or sample.tsv's "A8_Boss"."""
+    a, c = re.split(r"[-_]", target)
+    return int(a[1:]), ("Small", "Big", "Boss").index(c)
+
+
+def test_p1_frame_units_match_their_sample_rows():
+    """Plan 6.5 units, joined back to sample.tsv on (copy, deal): the design weight is the row's; a loss unit's target
+    is the archived terminal loss cell of a game that did not win; a clear unit's target lies before the terminal
+    cell (a win's terminal cell is the Ante 8 Boss); a winner unit's game won; keys are unique within a frame."""
+    m = _api("P1 frame units", "frames")
+    _, rows = _inputs()
+    lab = {(int(x["copy"]), int(x["deal"])): x for x in rows}
+    bad = set()
+    for r, f in _real_frames(m).items():
+        for frame in ("loss", "clear", "winner"):
+            us = getattr(f, frame)
+            if len({u.key for u in us}) != len(us):
+                bad.add(f"{r} {frame}: duplicate keys")
+            for u in us:
+                row = lab.get((u.copy, u.deal))
+                if row is None:
+                    bad.add(f"{r} {frame}: a unit has no sample.tsv row")
+                    continue
+                won = row["won"] == "1"
+                term = (8, 2) if won or not row["end_cell"] else _cell(row["end_cell"])
+                if u.design_weight != float(row["design_weight"]):
+                    bad.add(f"{r} {frame}: design weight is not the sample.tsv row's")
+                if frame == "loss" and (won or _cell(u.target) != term):
+                    bad.add(f"{r} loss: a target is not the archived terminal loss cell of a lost game")
+                if frame == "clear" and not _cell(u.target) < term:
+                    bad.add(f"{r} clear: a target does not lie before the terminal cell")
+                if frame == "winner" and not (won and u.target == "A8-Boss"):
+                    bad.add(f"{r} winner: a unit's game did not win at the Ante 8 Boss")
+    assert not bad, "P1 frame units: " + "; ".join(sorted(bad))
+
+
 def test_p1_k1_and_k9_have_15_ordinary_clear_strata_and_use_cycling():
     m = _api("P1 K1/K9 15 strata", "frames", "allocate")
     a = _real_alloc(m)
     for r in ("K1", "K9"):
         st = {k[2]: s for k, s in a.strata.items() if k[:2] == (r, "clear")}
-        assert len(st) == 15, f"P1 K1/K9 15 strata: {r} does not have Sol r2's 15 ordinary clear strata"
+        fifteen = len(st) == 15
+        assert fifteen, f"P1 K1/K9 15 strata: {r} does not have Sol r2's 15 ordinary clear strata"
         cycling = a.ordinary_quota[r] < sum(min(s.N, 5) for s in st.values())
         assert cycling, f"P1 K1/K9 15 strata: {r}'s ordinary quota should fall short of the minimum step (cycling)"
         within = all(1 <= s.n <= min(s.N, 5) for s in st.values())
@@ -281,9 +319,9 @@ def test_p1_sol_r2_minimum_statement():
     strata, meet the minimum of up to five."""
     m = _api("P1 Sol r2 minimum statement", "frames", "allocate")
     a = _real_alloc(m)
-    for (r, frame, _), s in a.strata.items():
-        if frame == "loss" or (r == "K12" and frame == "clear"):
-            assert s.n >= min(s.N, 5), f"P1 Sol r2 minimum statement: a {r} {frame} stratum is below min(N, 5)"
+    below = sorted({f"{r} {frame}" for (r, frame, _), s in a.strata.items()
+                    if (frame == "loss" or (r == "K12" and frame == "clear")) and s.n < min(s.N, 5)})
+    assert not below, "P1 Sol r2 minimum statement: a stratum is below min(N, 5) in " + ", ".join(below)
 
 
 def test_p1_check_roster_is_empty_at_full_caps_and_reports_a_difference():
@@ -325,7 +363,8 @@ def test_p2_quotas_ignore_unit_hashes_real_data():
     a1 = m.allocate(_remap(m, fr, lambda us: _redeal(m, us, 10_000_000)))
     assert _digest(_shape(a0)) == _digest(_shape(a1)), \
         "P2 quotas ignore hashes: changing every unit hash (new deal ids) changed a quota, n, N or p"
-    assert _selected(a1, 10_000_000) != _selected(a0), \
+    moved = _digest(_selected(a1, 10_000_000)) != _digest(_selected(a0))
+    assert moved, \
         "P2 quotas ignore hashes: new hashes left every partial selection unchanged, so selection ignores the hash"
 
 
