@@ -269,16 +269,17 @@ def _identity_diffs(new: dict, arch: dict) -> list[str]:
     return out
 
 
-def _visit(v: dict) -> dict:
-    return {k: x for k, x in v.items() if k not in VISIT_TIMING}
+def _visit_differs(n: dict, a: dict) -> bool:
+    """One visit on the archived fields; a timing field is dropped only when it is zero on both sides."""
+    keys = [k for k in a if not (k in VISIT_TIMING and a[k] == 0 and n.get(k) == 0)]
+    return canon({k: n.get(k, "<missing>") for k in keys}) != canon({k: a[k] for k in keys})
 
 
 def _visits_diffs(new: list, arch: list) -> list[str]:
-    """`row.visits` on the archived fields of each visit, timing dropped."""
+    """`row.visits` on the archived fields of each visit, zero-valued timing dropped."""
     if len(new) != len(arch):
         return [f"row.visits: {len(new)} visits, archive {len(arch)}"]
-    return [f"row.visits[{i}] differs" for i, (n, a) in enumerate(zip(new, arch))
-            if canon({k: n.get(k, "<missing>") for k in _visit(a)}) != canon(_visit(a))]
+    return [f"row.visits[{i}] differs" for i, (n, a) in enumerate(zip(new, arch)) if _visit_differs(n, a)]
 
 
 def _rows_diff(name: str, new: list, arch: list) -> list[str]:
@@ -294,8 +295,8 @@ def compare(new: dict, arch: dict, cut: Cut | None = None) -> list[str]:
     """Prereg section 4: the differences between a new game line and its C2-O archive line (empty: equal).
 
     Whole game (`cut` None): every archived stream equal; `row` on its archived fields only, with
-    `visits[].valuation_seconds` / `decision_seconds` dropped; top-level `seconds` dropped; `identity` on every archived
-    key except `engine`, `s26c.code` and `s26c.deps`; new streams and fields ignored.
+    `visits[].valuation_seconds` / `decision_seconds` dropped where zero on both sides; top-level `seconds` dropped;
+    `identity` on every archived key except `engine`, `s26c.code` and `s26c.deps`; new streams and fields ignored.
 
     Prefix (`cut`): `identity` and `thresholds` as above, `events[:events_before]`, `ao_log` rows and `row.visits` of
     visits before `cut.visit`, and the `blinds` and `hands` rows of blinds 1..`blinds_done` (a `hands` row belongs to
