@@ -519,6 +519,49 @@ def test_fixture_run_resumes_and_finalizes(tmp_path, monkeypatch):
     assert "steps not reconciled" in (out / "invalid.json").read_text()
 
 
+@pytest.mark.parametrize("workers", [1, 2])
+def test_pool_assertion_probe_stops_every_later_chunk(tmp_path, monkeypatch, workers):
+    """Sol r1 finding 7 (POOL_ASSERTION): four synthetic chunks, the first raises a mask assertion. No later chunk
+    starts on the failing worker, an in-flight chunk on another worker is killed, OUT/invalid.json holds the error, no
+    results.json, and the driver exits non-zero within seconds (each other chunk would sleep 20 s)."""
+    import rust_shop_panel as rsp
+    started = tmp_path / "started.txt"
+
+    def fake_run_job(job, ckpt, tag, offer_log):
+        with open(started, "a") as f:
+            f.write(tag + "\n")
+        if tag == "_part0of4":
+            raise AssertionError("shadow: the policy mask rejects the chosen sale")
+        time.sleep(20)
+        return {"agent": job[0], "arm": job[1], "identity": {}, "rows": [], "seconds": 0.0}
+    monkeypatch.setattr(rsp, "run_job", fake_run_job)
+    deals = [989000, 989001, 989002, 989003]
+    monkeypatch.setattr(R, "chunks", lambda doc: [((P1, "AO1C", 1, (d,), {}), f"_part{i}of4")
+                                                  for i, d in enumerate(deals)])
+    doc = {"deals": {"lists": {P1: deals}}, "workers": workers, "arm": "AO1C", "chunk_games": 1}
+    out = tmp_path / "out"
+    out.mkdir()
+    t0 = time.time()
+    with pytest.raises(SystemExit) as e:
+        R.play(out, doc)
+    took = time.time() - t0
+    assert e.value.code not in (0, None)
+    tags = started.read_text().split()
+    assert tags[0] == "_part0of4" and set(tags) <= ({"_part0of4"} if workers == 1 else {"_part0of4", "_part1of4"})
+    assert took < 10, f"play returned after {took:.1f} s: later or in-flight chunks kept playing"
+    assert "policy mask rejects" in json.loads((out / "invalid.json").read_text())["error"]
+    assert not (out / "results.json").exists()
+
+
+def test_an_invalid_out_never_starts_again(b1, mac_i0, tmp_path):
+    """An unresolved run (OUT/invalid.json) stays unresolved: a second run never reaches done.json."""
+    R.write_manifest(tmp_path, b1, mac_i0)
+    (tmp_path / "invalid.json").write_text('{"error": "AssertionError: mask"}')
+    with pytest.raises(SystemExit, match="invalid.json"):
+        R.run(tmp_path, i0=mac_i0)
+    assert not (tmp_path / "done.json").exists()
+
+
 # ------------------------------------------------------------------------------------------------ the cap watchdog
 WATCHDOG =ROOT / "scripts" / "round33_watchdog.py"
 TICK = "0.1"                                   # gap rule: an increment over 0.3 s counts 0
