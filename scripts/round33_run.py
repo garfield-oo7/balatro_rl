@@ -70,10 +70,9 @@ MANIFEST_KEYS = ("tool", "kind", "arm", "arms", "agents", "models", "deals", "al
 
 # ------------------------------------------------------------------------------------------------ the frozen inputs
 def allocation_text() -> str:
-    """Run (a)'s allocation (prereg 3(a), facts 7): 939000-939999 by ascending sha256("round33-r-shadow-v1:<deal>"),
-    ranks 0-199 fit and 200-299 probe, as the text `rank\\tdeal\\tsplit` rows under that header."""
-    order = sorted(SPENT, key=lambda d: hashlib.sha256(f"round33-r-shadow-v1:{d}".encode()).hexdigest())[:N_ALLOC]
-    return "rank\tdeal\tsplit\n" + "".join(f"{r}\t{d}\t{'fit' if r < N_FIT else 'probe'}\n" for r, d in enumerate(order))
+    """Run (a)'s allocation text (prereg 3(a), facts 7), from round33_step1."""
+    import round33_step1
+    return round33_step1.allocation_text(round33_step1.allocation())
 
 
 def allocation() -> tuple[str, list[int]]:
@@ -322,16 +321,13 @@ def check_merged(parts: list[dict], merged: list[dict]) -> None:
                                  f"chunks {want} (rust_shop_panel.STREAMS must name it)")
 
 
+VALIDITY_KIND = {"RAO1C": "R", "RR78AO1C": "RR"}          # every other Round 33 arm: plain AO1C steps
+
+
 def validity(r: dict, arm: str) -> list[str]:
-    """Round 33's validity variant (round33_step1.validity_variant) when that module exists, else Stage C's."""
-    try:
-        import round33_step1
-    except ModuleNotFoundError as e:
-        if e.name != "round33_step1":
-            raise
-        import shop26_stage_c as sc
-        return sc.validity(r)
-    return round33_step1.validity_variant(r, arm)
+    """Round 33's validity variant (round33_step1.validity) for this arm's scripted steps."""
+    import round33_step1
+    return round33_step1.validity(r, VALIDITY_KIND.get(arm, "plain"))
 
 
 def verify(out: Path, doc: dict, data: dict) -> list[str]:
