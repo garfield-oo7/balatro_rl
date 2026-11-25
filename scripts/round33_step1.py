@@ -343,19 +343,40 @@ def _is_scripted_row(row: dict, arm: str) -> bool:
 def first_scripted_row(game: dict, arm: str) -> dict | None:
     """The game's first scripted rule row: the first `rao_log` row with outcome `swap` (arm "R", b1; an executed trade,
     since `fire` executes every swap outcome or raises) or the first `rr_log` row that is a reroll or an executed swap
-    (arm "RR", b2). Cross-checked against `events`: the first event with rule RAO or RR must sit at that row's
-    `events_before`, and a game with no such row has no such event. Raises ValueError on a mismatch."""
+    (arm "RR", b2). Bound to the new game's own records, raising ValueError on any mismatch:
+    - the first event with rule RAO or RR sits at the row's `events_before`, and a game with no such row has no such
+      event;
+    - that event is the firing's first action: a `SellJoker` labelled RAO (b1, and an RR `eval` swap) or a `Reroll`
+      labelled RR (an RR `reroll` row);
+    - the row's `visit` is the event's visit, 1 + the `NextRound` events before it (each shop visit ends with one;
+      `archive_exits` uses the same count);
+    - the row's `blinds_done` equals the blinds the game completed before that shop, read from its `blinds` stream:
+      shop visit v follows blinds 1..v, all beaten (in the C2-O archive this holds at all 220,525 shop exits of the
+      15,000 games on 939000-939999), so blinds_done must be v and the stream's rows 1..v must be beaten blinds."""
     stream = {"R": "rao_log", "RR": "rr_log"}[arm]
     row = next((r for r in game[stream] if _is_scripted_row(r, arm)), None)
-    at = next((i for i, e in enumerate(game["events"]) if e["rule"] in SCRIPTED_RULES), None)
+    events = game["events"]
+    at = next((i for i, e in enumerate(events) if e["rule"] in SCRIPTED_RULES), None)
+    where = f"deal {game['row']['seed']}: first scripted {stream} row"
     if row is None:
         if at is not None:
-            raise ValueError(f"deal {game['row']['seed']}: event {at} has rule {game['events'][at]['rule']} but "
+            raise ValueError(f"deal {game['row']['seed']}: event {at} has rule {events[at]['rule']} but "
                              f"{stream} has no scripted row")
         return None
-    if at != int(row["events_before"]):
-        raise ValueError(f"deal {game['row']['seed']}: first scripted {stream} row has events_before "
-                         f"{row['events_before']}, the first RAO/RR event is at {at}")
+    eb = int(row["events_before"])
+    if at != eb:
+        raise ValueError(f"{where} has events_before {eb}, the first RAO/RR event is at {at}")
+    want = ("Reroll", "RR") if arm == "RR" and row["kind"] == "reroll" else ("SellJoker", "RAO")
+    if (events[eb]["action"], events[eb]["rule"]) != want:
+        raise ValueError(f"{where}: event {eb} is {events[eb]['action']} labelled {events[eb]['rule']!r}, not the "
+                         f"firing's first action {want[0]} labelled {want[1]!r}")
+    visit = 1 + sum(e["action"] == "NextRound" for e in events[:eb])
+    if int(row["visit"]) != visit:
+        raise ValueError(f"{where} has visit {row['visit']}, but its first action is in shop visit {visit}")
+    done = [(int(b["blind_no"]), b["outcome"]) for b in game["blinds"][:visit]]
+    if int(row["blinds_done"]) != visit or done != [(b, "beaten") for b in range(1, visit + 1)]:
+        raise ValueError(f"{where} has blinds_done {row['blinds_done']}; shop visit {visit} must follow blinds "
+                         f"1..{visit} beaten, the game's blinds stream has {done}")
     return row
 
 
