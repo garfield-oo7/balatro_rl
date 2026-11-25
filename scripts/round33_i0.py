@@ -378,6 +378,14 @@ def check_iii(arm: str, keys: list[Key], rt: dict[Key, dict], ao: dict[Key, dict
     return result(len(keys), fails, games_with_rule_step=cut_games, rule="first scripted log row's step")
 
 
+def untimed(v):
+    """A game line without its timing: every `seconds` and `*_seconds` key, at any depth (two plays of one game
+    differ only there)."""
+    if isinstance(v, dict):
+        return {k: untimed(x) for k, x in v.items() if not (k == "seconds" or k.endswith("_seconds"))}
+    return [untimed(x) for x in v] if isinstance(v, list) else v
+
+
 def check_iv(keys: list[Key], rt: dict[Key, dict], lines: dict[Key, dict], priced: dict[Key, dict],
              reaches: Callable[[str, dict, dict], bool]) -> dict:
     """(iv): every executed R trade's captured sale, rebuilt and stepped, reaches the captured buy
@@ -401,7 +409,7 @@ def check_iv(keys: list[Key], rt: dict[Key, dict], lines: dict[Key, dict], price
                 ok, why = False, f"raised {type(e).__name__}: {e}; it does not reach"
             if not ok:
                 fails.append(f"{k} step {t['step']}: the rebuilt sale {why} the live buy")
-        if got and k in priced and (diff := s1.compare(lines[k], priced[k])):
+        if got and k in priced and (diff := s1.compare(untimed(lines[k]), untimed(priced[k]))):
             fails.append(f"{k}: the captured game differs from its priced line {diff[:3]}")
     return result(len(keys), fails, trades=trades)
 

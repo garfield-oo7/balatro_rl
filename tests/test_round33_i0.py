@@ -166,6 +166,17 @@ def test_iv_counts_trades_and_fails_a_miss_or_a_gap():
     assert I.coverage("RAO1C", [K], {K: g})["count"] == 1
 
 
+def test_iv_capture_check_ignores_timing_only():
+    g = game(rao=[{**r_swap(5), "seconds": 0.5}], events=[{"rule": ""}, {"rule": "RAO"}])
+    g["row"]["rao_seconds"] = 1.0
+    again = copy.deepcopy(g)
+    again["row"]["rao_seconds"], again["rao_log"][0]["seconds"] = 2.0, 0.7     # a second play's timing
+    ok = lambda a, s, b: True                                                   # noqa: E731
+    assert I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: again}, {K: g}, ok)["pass"]
+    again["rao_log"][0]["lb"] = 0.1                                             # anything else is a difference
+    assert not I.check_iv([K], {K: rec(trace(), trades=[trade()])}, {K: again}, {K: g}, ok)["pass"]
+
+
 # ------------------------------------------------------------------------------------------------ report pieces
 def test_launch_rule_b2_alone_and_shared_failures():
     arms = {a: {"pass": True} for a in I.ARMS}
