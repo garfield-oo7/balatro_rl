@@ -4,6 +4,8 @@ archive line. The dev-list refusal keeps every 939xxx deal out of development ru
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -270,3 +272,146 @@ def test_info_unscripted_compares_only_games_without_a_rule_step():
     k2 = (P1, 974002)
     r = I.info_unscripted("RAO1C", [K, k2], {K: plain, k2: traded}, {K: copy.deepcopy(plain)})
     assert r["pass"] and r["games"] == 1 and r["gating"] is False
+
+
+# ------------------------------------------------------------------------------------------------ the batch, end to end
+#: the fake world's games: rows 0-1 base, 2-3 extension, all on P1
+DEALS = (974000, 974001, 974002, 974003)
+EV_R = [NR, {"rule": "RAO", "action": "SellJoker"}, {"rule": "RAO", "action": "BuyCard"}]
+EV_RR = [NR, {"rule": "RR", "action": "Reroll"}, {"rule": "RAO", "action": "SellJoker"},
+         {"rule": "RAO", "action": "BuyCard"}]
+
+
+def rr_log_with_swap():
+    """RR at step 4: k=0 no pass, a reroll (action 4, hash h4), then k=1 swaps 11 for 22."""
+    return [{"kind": "eval", "outcome": "no_pass", "step": 4, "events_before": 1},
+            {"kind": "reroll", "outcome": "", "step": 4, "events_before": 1, "visit": 2, "blinds_done": 2, "action": 4,
+             "hash_after": "h4"},
+            {"kind": "eval", "outcome": "swap", "step": 4, "events_before": 1, "visit": 2, "blinds_done": 2,
+             "sale_action": 5, "sale_hash": "h5", "sell_sid": 11, "buy_sid": 22}]
+
+
+def world_games(r_swaps=(974000, 974001), rr_games=(974000, 974001)) -> dict:
+    """{arm: {key: (line, trace record)}}: R trades in `r_swaps`, an RR reroll and swap in `rr_games`."""
+    out: dict = {a: {} for a in I.ARMS}
+    for d in DEALS:
+        k = (P1, d)
+        out["AO1C"][k] = (game(d), rec(trace()))
+        out["SHAO1C"][k] = (game(d), rec(trace()))
+        out["RAO1C"][k] = ((game(d, rao=[r_swap(5)], events=EV_R), rec(trace(), trades=[trade(5)], marks=[5, 6]))
+                           if d in r_swaps else (game(d, rao=[{"outcome": "no_pass", "step": 3}]), rec(trace())))
+        out["RR78AO1C"][k] = ((game(d, rr=rr_log_with_swap(), events=EV_RR),
+                               rec(trace(), trades=[trade(4)], marks=[4, 5, 6]))
+                              if d in rr_games else (game(d, rr=[]), rec(trace())))
+    return out
+
+
+class World:
+    """Fakes at the runner's play seams (priced_pass, trace_pass, load_lines, load_traces, s1.index_copy,
+    sale_reaches_buy, tree_clean): games come from `games`, `priced` overrides a priced line, `throw` names the
+    ("priced" | "trace", arm) calls that raise. Every call is recorded."""
+
+    def __init__(self, mp, games, priced=None, throw=(), clean=(True, True)):
+        self.games, self.priced, self.throw, self.clean = games, priced or {}, set(throw), list(clean)
+        self.calls: list[tuple[str, str, dict]] = []
+        self.at: dict[str, tuple[str, str, dict]] = {}
+        mp.setattr(I, "priced_pass", self.priced_pass)
+        mp.setattr(I, "trace_pass", self.trace_pass)
+        mp.setattr(I, "load_lines", self.load_lines)
+        mp.setattr(I, "load_traces", self.load_traces)
+        mp.setattr(I, "sale_reaches_buy", lambda a, s, b: True)
+        mp.setattr(I, "tree_clean", lambda: self.clean.pop(0), raising=False)
+        mp.setattr(I.s1, "index_copy", lambda a, root, deals: {d: json.dumps(games["AO1C"][(a, d)][0]) for d in deals})
+
+    def _play(self, what, arm, lists, where):
+        if (what, arm) in self.throw:
+            raise AssertionError(f"injected: {what} {arm}")
+        self.calls.append((what, arm, copy.deepcopy(lists)))
+        self.at[str(where)] = (what, arm, lists)
+
+    def priced_pass(self, out, arm, lists, workers, chunk_games, time_cap, disk_cap):
+        self._play("priced", arm, lists, Path(out) / "ckpt")
+        n = sum(len(v) for v in lists.values())
+        return {"games": n, "worker_s_per_game": 2.0, "games_per_s": 1.0, "bytes_per_game": 100.0,
+                "in_game_s_per_game": 1.0, "workers": workers, "chunk_games": chunk_games, "chunks": n,
+                "wall_seconds": 1.0, "finish_seconds": 0.5, "results_sha256": "r" * 64}
+
+    def trace_pass(self, folder, arm, lists, workers):
+        self._play("trace", arm, lists, Path(folder) / "ckpt")
+        self.at[str(folder)] = ("trace", arm, lists)
+
+    def keys(self, where):
+        what, arm, lists = self.at[str(where)]
+        return what, arm, [(a, d) for a, ds in lists.items() for d in ds]
+
+    def load_lines(self, ckpt):
+        what, arm, ks = self.keys(ckpt)
+        return {k: copy.deepcopy(self.priced[(arm, k)] if what == "priced" and (arm, k) in self.priced
+                                 else self.games[arm][k][0]) for k in ks}
+
+    def load_traces(self, folder):
+        _, arm, ks = self.keys(folder)
+        return {k: copy.deepcopy(self.games[arm][k][1]) for k in ks}
+
+    def priced_lists(self, arm):
+        return [c[2] for c in self.calls if c[:2] == ("priced", arm)]
+
+
+def run_main(tmp_path, *extra, workers=2):
+    f = tmp_path / "dev.tsv"
+    f.write_text(i0_list(list(DEALS), ["base", "base", "ext", "ext"]))
+    out = tmp_path / "out"
+    code = I.main(["--out", str(out), "--workers", str(workers), "--dev-list", str(f), "--archive", str(tmp_path),
+                   "--ext-step", "1", *extra])
+    rep = out / "i0_report.json"
+    return code, (json.loads(rep.read_text()) if rep.exists() else None), out
+
+
+def test_extension_games_are_priced_and_the_report_binds_each_roster(tmp_path, monkeypatch):
+    """Sol r2 BASE_ONLY_PRICE: RAO1C's second trade is in the extension. Every game an arm plays goes through the
+    priced driver pass (AO1C over the longest extension, SHAO1C base only), and the report binds each arm's roster."""
+    w = World(monkeypatch, world_games(r_swaps=(974000, 974002)))
+    code, rep, _ = run_main(tmp_path)
+    assert code == 0 and rep["pass"] is True
+    assert w.priced_lists("RAO1C") == [{P1: [974000, 974001, 974002]}]
+    assert w.priced_lists("AO1C") == [{P1: [974000, 974001, 974002]}]
+    assert w.priced_lists("SHAO1C") == [{P1: [974000, 974001]}]
+    assert w.priced_lists("RR78AO1C") == [{P1: [974000, 974001]}]
+    rows = I.parse_i0_text(i0_list(list(DEALS), ["base", "base", "ext", "ext"]))
+    for arm, n in (("AO1C", 3), ("SHAO1C", 2), ("RAO1C", 3), ("RR78AO1C", 2)):
+        x = rep["arms"][arm]
+        assert x["priced_games"] == n and x["games"] == n and x["finish_seconds"] == 0.5 and x["error"] is None
+        assert x["roster_sha256"] == hashlib.sha256(I.s1.i0_text(rows[:n]).encode()).hexdigest()
+        assert all(isinstance(c["pass"], bool) for c in x["checks"].values())
+    assert rep["arms"]["RAO1C"]["coverage_pass"] is True and rep["tree_clean"] is True and rep["optimize"] == 0
+
+
+def test_a_chunk_size_below_the_workers_is_refused_before_any_game(tmp_path, monkeypatch):
+    """Sol r2 CHUNK_CONCURRENCY: --chunk-games that gives fewer than min(W, games) driver chunks is refused."""
+    w = World(monkeypatch, world_games())
+    code, rep, out = run_main(tmp_path, "--chunk-games", "25", workers=15)
+    assert code == 1 and rep is None and w.calls == [] and "chunk" in (out / "i0_failed.json").read_text()
+
+
+def test_auto_chunks_fill_the_workers_on_uneven_lists():
+    for lists in ({"a": list(range(10)), "b": list(range(7)), "c": list(range(7))}, {"a": [1], "b": list(range(9))}):
+        games = sum(len(v) for v in lists.values())
+        for w in (1, 2, 7, 8, 11, 15, 40):
+            cg = I.auto_chunk_games(lists, w)
+            assert sum(-(-len(v) // cg) for v in lists.values()) >= min(w, games)
+
+
+def test_a_tree_changed_during_the_batch_blocks_every_launch(tmp_path, monkeypatch):
+    World(monkeypatch, world_games(), clean=(True, False))
+    code, rep, _ = run_main(tmp_path)
+    assert code == 1 and rep["tree_clean"] is False and rep["pass"] is False
+    assert not any(x["pass"] for x in rep["arms"].values())
+
+
+def test_optimized_python_is_refused(tmp_path):
+    import subprocess
+    f = tmp_path / "dev.tsv"
+    f.write_text(i0_list([974000], ["base"]))
+    p = subprocess.run([sys.executable, "-O", str(ROOT / "scripts" / "round33_i0.py"), "--out", str(tmp_path / "o"),
+                        "--workers", "1", "--dev-list", str(f)], capture_output=True, text=True)
+    assert p.returncode == 1 and "-O" in (tmp_path / "o" / "i0_failed.json").read_text()
