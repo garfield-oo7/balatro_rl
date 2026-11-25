@@ -127,3 +127,24 @@ Stage B archive copy).
   `notes/decisions/disk/backup/shop26c/linux_c2o_l1_partial_source.sha256.gz`.
 - Still to do after the Mac release: Mac archive (step 1), Linux second copies of the Mac-only items (step 2), the
   refused-run comparison and archive (step 4), then F1/F2 and removals as approved.
+
+## Copies done (Mac side and Linux second copy, 26 Nov 2026 about 01:35-02:30 SGT; nothing removed)
+
+- Mac source inventory of `jobs/shop26c` (60,864 files): `notes/decisions/disk/backup/shop26c/mac_jobs_shop26c_source.sha256.gz`.
+- Mac `archive/shop26c/` by `cp -c`: the items in `mac_archive_shop26c_items.txt` (all of `out/`, including the
+  refused first C1 run and its logs and manifests; `run/logs`; the 39 copies and their `.gates`; the module wheels,
+  golden files, logs and STATUS; `build/out`, `build/logs/shop26c`, `build/runs`, `build/native/third_party`;
+  `c2o_queue.sh`). 2,736 files, every one equal to the source inventory (`mac_archive_shop26c.sha256.gz`).
+- The other 58,128 source files, classified and checked: the module build tree (rebuildable, `stageC/build/mac_build.sh`);
+  the build and run code copies (git at 7cbf560a and 072b924d); their ignored or untracked files: the run copy's C1
+  rows equal the committed rows after decompression (174 of 174), `logs/run07_s*` and `run08_s*` equal the home's,
+  the three shop13c parents equal `archive/jru/shop20_work/...`, `kk_out/` (1,091 files) all in `stageB_out.sha256.gz`
+  by path and sha256.
+- Refused first C1 run: `closeout/refused_run_compare.{py,json}`: 18,000 games and all 23 streams identical to the
+  official run; only the engine build differs.
+- Linux second copy: `~/balatro_backup/from_mac/shop26c/archive/` holds every archive file except `out/c2o` (2,474
+  files, all equal); `out/c2o` is the existing `~/balatro_backup/from_mac/shop26c/c2o/c2o/` (261 of 262 equal; the
+  missing `c2o_paused_pids.txt` was copied and checked).
+- Mac `jobs/shop26/build`: its ignored files are the three shop13c parents in `runs/` (equal to `archive/jru`) and
+  `logs/run07-08` (home clones); see the check before removal.
+- Remaining before any removal: Agam's approval of F1, F2 and the removal list; after F1/F2 the reconciliation gate.
