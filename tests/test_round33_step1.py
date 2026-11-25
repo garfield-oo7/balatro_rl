@@ -308,6 +308,64 @@ def test_first_scripted_event_b2():
     assert r33.first_scripted(g, "RR") == r33.Cut(3, 2, 2)
 
 
+def scripted_toy(arm: str, **row) -> dict:
+    """toy_game with a first scripted firing in visit 2's shop (3 events before it, blinds 1-2 beaten)."""
+    g = toy_game()
+    if arm == "R":
+        g["rao_log"] = [dict(rao_row("swap", 3, visit=2, bd=2), **row)]
+        g["events"][3:3] = [ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO")]
+    else:
+        g["rr_log"] = [dict({"kind": "reroll", "outcome": "", "events_before": 3, "visit": 2, "blinds_done": 2}, **row)]
+        g["events"][3:3] = [ev("Reroll", rule="RR")]
+    return g
+
+
+def test_prefix_cut_is_bound_to_the_first_scripted_firing():
+    """Sol r1 finding 5: the cut's action, visit and completed-blind count must be the firing's own, derived from the
+    new game's events (visit = 1 + NextRound events before the cut) and blinds (blinds 1..visit beaten before shop
+    `visit`); a wrong boundary fails identity instead of shrinking the compared prefix."""
+    arch = toy_game()
+    for arm in ("R", "RR"):
+        assert r33.identity_check(scripted_toy(arm), arch, arm) == []
+    early = scripted_toy("R", visit=1, blinds_done=1)       # visit logged too early: visit 1's rows would drop out
+    early["ao_log"][0]["swaps"] = 7
+    early["row"]["visits"][0]["joker_buys"] = 7
+    assert r33.identity_check(early, arch, "R")
+    shifted = scripted_toy("R", blinds_done=1, step=1)      # blinds_done (with its step) one short: blind 2 drops out
+    shifted["blinds"][1]["outcome"] = "changed"
+    shifted["hands"][2]["hand_no"] = 9
+    assert r33.identity_check(shifted, arch, "R")
+    wrong = scripted_toy("R")                               # the event at the offset is the buy, not the sale
+    wrong["events"].pop(3)
+    wrong["events"].insert(5, ev("SellJoker", rule="RAO"))
+    assert r33.identity_check(wrong, arch, "R")
+    kind = scripted_toy("RR")                               # an RR reroll row whose event is a scripted sale
+    kind["events"][3] = ev("SellJoker", rule="RAO")
+    assert r33.identity_check(kind, arch, "RR")
+    unbeaten = scripted_toy("R")                            # blind 2 lost, yet a shop follows it
+    unbeaten["blinds"][1]["outcome"] = "lost"
+    arch_lost = twin(arch)
+    arch_lost["blinds"][1]["outcome"] = "lost"
+    assert r33.identity_check(unbeaten, arch_lost, "R")
+
+
+@needs_archive
+def test_prefix_cut_blind_boundary_on_a_real_game():
+    """Sol r1 probe BLIND_CUT: archived 939207 with a scripted sale at its first shop exit (visit 1, one blind done).
+    With the firing's `blinds_done` set to 0, a changed blind 1 and one of its hands must still fail identity."""
+    arch = dict(r33.iter_copy(AGENT, deals=[939207]))[939207]
+    nr = next(i for i, e in enumerate(arch["events"]) if e["action"] == "NextRound")
+    g = twin(arch)
+    g["events"][nr:nr] = [ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO")]
+    g["rao_log"] = [rao_row("swap", nr, visit=1, bd=1, step=arch["ao_log"][0]["step"])]
+    assert r33.identity_check(g, arch, "R") == []
+    g["blinds"][0]["chips"] += 1
+    g["hands"][0]["total"] += 1
+    assert r33.identity_check(g, arch, "R")
+    g["rao_log"][0]["blinds_done"] = 0
+    assert r33.identity_check(g, arch, "R")
+
+
 def r33_row(outcome="no_pass", **kw) -> dict:
     """An r33_log row in the design's shape, defaulting to a qualifying, fully scored negative Ante 4 exit."""
     row = {"seed": 939000, "visit": 10, "ante": 4, "step": 50, "events_before": 20, "r_guard": 1, "dollars": 30,
@@ -330,9 +388,9 @@ def test_i3_sides():
                     r33_row("swap", visit=10, qualifying=0, agent_joker_buys=1),   # no eligibility filter
                     r33_row("swap", visit=11)]
     assert r33.a_first_pass(g) == (10, 54, 99)
-    g["rao_log"] = [rao_row("no_pass", 1), rao_row("swap", 3, visit=10, bd=2, sell_sid="54", buy_sid="99")]
+    g["rao_log"] = [rao_row("no_pass", 1), rao_row("swap", 3, visit=2, bd=2, sell_sid="54", buy_sid="99")]
     g["events"][3:3] = [ev("SellJoker", rule="RAO"), ev("BuyCard", rule="RAO")]
-    assert r33.b1_first_trade(g) == (10, 54, 99)
+    assert r33.b1_first_trade(g) == (2, 54, 99)
 
 
 def test_i3_both_or_neither():
