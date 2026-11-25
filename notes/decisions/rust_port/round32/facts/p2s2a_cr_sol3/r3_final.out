@@ -1,0 +1,19 @@
+engine_legal_tuples_rank_id: PASS
+route_outside_scope: RED AssertionError: kind (b) outside scope accepted; _exit skips the recorded RR78 decision
+m2_shop_phase: RED AssertionError: invalid M2 row reached another disposition: 'unsupported', 'not a shop anchor (shape pack_tag, pack return phase None)'
+dlog_guardrails: PASS
+scoring_changed_after_timing: RED AssertionError: accepted, expected refusal containing 'manifest'
+receipt_changed_after_timing: RED AssertionError: accepted, expected refusal containing 'manifest'
+portable_missing_provenance: RED AssertionError: accepted, expected refusal containing 'provenance'
+launcher_pin_boundary: RED AssertionError: timing accepted a copy instead of the campaign's pinned host ledger
+uncovered_capture_root: RED AssertionError: ['/home/lostcase/personal_projects/balatro_rl/runs/round32_phase1', '/home/lostcase/.t3/worktrees/balatro_rl/round32/jobs/p2s2a_cr_sol3/tree/runs/round32_phase1', '/home/lostcase/.t3/worktrees/balatro_rl/round32/jobs/p2s2a_cr_sol3/tree/notes/decisions/rust_port/round32/lists', '/home/lostcase/.t3/worktrees/balatro_rl/round32/jobs/p2s2a_cr_sol3/tree/notes/decisions/rust_port/round32/results', '/home/lostcase/personal_projects/balatro_rl/archive/round29', '/home/lostcase/.t3/worktrees/balatro_rl/round32/jobs/p2s2a_cr_sol3/tree/archive/round29', '/home/lostcase/.t3/worktrees/balatro_rl/round32/jobs/p2s2a_cr_sol3/probes-final/root-boundary/dispatch-input.json', '/home/lostcase/.t3/worktrees/balatro_rl/round32/jobs/p2s2a_cr_sol3/probes-final/root-boundary/host/ledger.jsonl', '/home/lostcase/.t3/worktrees/balatro_rl/round32/jobs/p2s2a_cr_sol3/probes-final/root-boundary/OUT']
+nonmaximal_shrink: RED AssertionError: accepted, expected refusal containing 'largest'
+disk_cap_resume: PASS
+timing_disk_cap: RED AssertionError: timing spawned with cumulative output already at cap
+disk_replacement_peak: RED AssertionError: [50683]
+timing_incomplete_pairs: RED AssertionError: timing marked shape-only empty pair records as complete
+unit_inconsistent_pair: RED AssertionError: ['NaN cash difference', 'save on uncleared cell']
+isolation_stops_new_outputs: PASS
+isolation_after_other_worker_failure: RED AssertionError: the first failure hid another worker's isolation assertion
+deadline_during_power_probe: RED AssertionError: ('capped', [2.125])
+capture_schema: RED AssertionError: wrong capture schema accepted by pinned loader

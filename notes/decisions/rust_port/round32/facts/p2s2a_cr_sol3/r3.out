@@ -1,0 +1,14 @@
+engine_legal_tuples_rank_id: PASS
+route_outside_scope: RED AssertionError: kind (b) outside scope accepted; _exit skips the recorded RR78 decision
+m2_shop_phase: RED AssertionError: invalid M2 row reached another disposition: 'unsupported', 'not a shop anchor (shape pack_tag, pack return phase None)'
+dlog_guardrails: PASS
+scoring_changed_after_timing: RED AssertionError: accepted, expected refusal containing 'manifest'
+receipt_changed_after_timing: RED AssertionError: accepted, expected refusal containing 'manifest'
+nonmaximal_shrink: RED AssertionError: accepted, expected refusal containing 'largest'
+disk_cap_resume: PASS
+timing_disk_cap: RED AssertionError: timing spawned with cumulative output already at cap
+timing_incomplete_pairs: RED AssertionError: timing marked shape-only empty pair records as complete
+unit_inconsistent_pair: RED AssertionError: accepted, expected refusal containing 'unit refused'
+isolation_stops_new_outputs: PASS
+deadline_during_power_probe: RED AssertionError: ('capped', [2.125])
+capture_schema: RED AssertionError: wrong capture schema accepted by pinned loader

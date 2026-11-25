@@ -1,0 +1,22 @@
+Artifacts: /home/lostcase/.t3/worktrees/balatro_rl/round32/jobs/p2s2a_cr_sol3/tree/review/probe-zojp571c
+  adapted cap_before_refill: PASS
+  adapted cleanup_charge: PASS
+  adapted wall_through_last_worker: PASS
+r1_launch_variants: PASS
+engine_legal_tuples: RED AssertionError: {'K4': None, 'K5': None, 'K9': (1,)}
+unknown_target_info: PASS
+ox_enabled_unknown_after_boss: PASS
+rr_route_binding: PASS
+m2_required_fields: PASS
+malformed_capture_part: PASS
+stale_timing_manifest: RED TypeError: stale_timing_manifest.<locals>.finish() got an unexpected keyword argument 'launch'
+dlog_unbound_budget: PASS
+dlog_forecast_change: RED TypeError: dlog_forecast_change.<locals>.finish() got an unexpected keyword argument 'launch'
+incomplete_gzip_unit: PASS
+spawn_after_serialization_deadline: PASS
+first_worker_after_battery: PASS
+kill_error_charge: PASS
+  native entries at round_eval: [('A5-Boss', 6, 'Boss', 'Defeated'), ('A8-Boss', 9, 'Boss', 'Defeated')]
+boss_eval_engine_contract: PASS
+disk_counted_across_outputs: PASS
+isolation_failure_then_resume: PASS
