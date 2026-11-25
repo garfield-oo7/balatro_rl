@@ -1,0 +1,7 @@
+head f5b764cd63fd2a546989fb4d2bb4b5e7434217e9
+OK  copy made after attempt 1 published: ran | refused (this freeze's verdict over these inputs is published: the first gate v) (want ran, refused)
+OK  OUT moved after attempt 1 published: ran | refused (this freeze's verdict over these inputs is published: the first gate v) (want ran, refused)
+OK  copy made before attempt 1: ran | refused (this freeze's verdict over these inputs is published: the first gate v) (want ran, refused)
+OK  attempt 1 crashed; retry at a copy, then at the original paths: raised (attempt ended without a verdict) | refused (the retry reruns the first attempt at its verdict, capture and campaig) | ran (want raised, refused, ran)
+OK  attempt 1 crashed; a game added, attempt at another verdict path: raised (attempt ended without a verdict) | refused (this freeze's gate ran on this OUT over other accepted inputs (claim 7) (want raised, refused)
+0 unexpected
