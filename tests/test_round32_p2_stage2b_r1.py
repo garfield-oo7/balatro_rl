@@ -17,8 +17,9 @@ folder. The probes module is not imported (it writes under `jobs/p2s2b_cr_sol1/`
 `tmp_path`.
 
 Loader fixture. Every loader test uses `_case`: `Case` with a complete timing receipt (every `RECEIPT_KEYS` field,
-D 32, both banks, the D log's workers and host, the first 20 passing work units in dispatch order) and a well-formed
-ledger record whose path does not exist. A fix that checks the receipt or refuses a live-ledger read then cannot turn
+D 32, both banks, the D log's workers and host, the first 20 passing work units in dispatch order, wall time 300 s)
+whose `choose_D` result is the D log's (D 32 at the full caps, forecast 720 s, remaining cap 900 s of 1000 s), and a
+well-formed ledger record (charged 100 s) whose path does not exist. A fix that checks the receipt or refuses a live-ledger read then cannot turn
 these tests green by refusing the fixture itself. Each loader test first asserts that the unmutated `_case` loads.
 
 Portable validator interface (brief item 3; stage 2a D4 and D6 will change these). The names and signatures are the
@@ -32,7 +33,9 @@ names and signatures."):
   complete timing receipt (`check_receipt` with the D log's workers), hashes to the D log's `receipt_sha256`, names the
   D log's host, and carries a real implementation identity equal to the D log's. It reads no file, and it does not
   compare against the current host, the current source tree or the live ledger (`verify_dlog` does all three, so it
-  is not the portable check). The loader calls it once on the D log's receipt.
+  is not the portable check). The loader calls it on the D log's receipt (at least once; every call on that receipt).
+- Seam: the loader looks both functions up on their modules at call time (`dispatch.validate_unit`,
+  `round32_p2_dlog.verify_receipt`), so `patch.object` on the module reaches its calls. A `from ... import` would not.
 
 Run: `~/.cache/jdvenvs/py-rust023/bin/python -m pytest tests/test_round32_p2_stage2b_r1.py --basetemp
 jobs/round32_p2_stage2b_r1_tests/tmp` (Linux, at most 4 cores).
@@ -68,6 +71,7 @@ import test_round32_p2_stage2b as sf  # noqa: E402
 
 GAP = "reconstruction gap"
 BOSS = "A8-Boss"
+WALL, FORECAST = 300.0, 720.0   # `choose_D(receipt, 900, 2, Case frames)` at this wall time: D 32, full caps, 720 s
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -85,6 +89,12 @@ def _norm(text: str) -> str:
     return re.sub(r"[-_]", " ", text.lower())
 
 
+def _has(text: str) -> set:
+    """Which of the E2 probe terms a normalized reason holds ("own" as a whole word, so "unknown" does not count)."""
+    found = {t for t in ("pooled", "support", "a8 boss") if t in text}
+    return found | ({"own"} if re.search(r"\bown\b", text) else set())
+
+
 def _rejects(case, **kw) -> str | None:
     """None when `load` raises ValueError; else what it returned (a TypeError or KeyError is not a rejection)."""
     try:
@@ -99,19 +109,22 @@ def _rejects(case, **kw) -> str | None:
 def _receipt(c: lf.Case, **over) -> dict:
     ordered = dispatch._ordered(copy.deepcopy(c.rows))                       # noqa: SLF001
     names = [r["unit"] for r in ordered if r["ok"]][:dispatch.TIMING_UNITS]
+    wall = over.get("wall_seconds", WALL)
+    per = c.dlog["workers"] * wall / len(names)
     r = {"complete": True, "D": dispatch.TIMING_D, "banks": list(dispatch.BANKS), "workers": c.dlog["workers"],
-         "host": c.dlog["host"], "units": names, "active_seconds": dict.fromkeys(names, 1.0),
-         "sum_active_seconds": float(len(names)), "wall_seconds": 1.0, "implementation": copy.deepcopy(lf.IMPL)}
+         "host": c.dlog["host"], "units": names, "active_seconds": dict.fromkeys(names, per),
+         "sum_active_seconds": per * len(names), "wall_seconds": wall, "implementation": copy.deepcopy(lf.IMPL)}
     r.update(over)
     return r
 
 
 def _case(tmp: Path) -> lf.Case:
     """`Case` with a complete receipt and a well-formed ledger record at a path that does not exist (module docstring,
-    "Loader fixture")."""
+    "Loader fixture"). D, the forecast and the caps are what `choose_D` gives for that receipt."""
     c = lf.Case(tmp)
     c.dlog["receipt"] = _receipt(c)
     c.dlog["receipt_sha256"] = rc.sha(c.dlog["receipt"])
+    c.dlog["forecast_seconds"] = FORECAST
     c.dlog["ledger"] = {"path": str((tmp / "no-such-host-ledger.jsonl").resolve()), "rows": 1, "bytes": 80,
                         "sha256": "0" * 64, "charged_seconds": 100.0}
     c.write()
@@ -187,8 +200,8 @@ def test_unpaired_support():
     unfinished allocated deals in contributing frames." Call 14: "Apply E1's contributing-frame rule to pooled
     support."
 
-    Probe `unpaired_support`: K2's loss has no eligible clear at all, so K2 contributes no pair. Pooled observed and
-    possible loss support are K1's 9, the cell does not validate and K1 does not pass. Mixed member: K2's loss-only
+    Probe `unpaired_support`: K2's loss has no eligible clear at all, so K2 contributes no pair. Pooled observed loss
+    support is K1's 9, the cell does not validate and K1 does not pass. Mixed member: K2's loss-only
     frame leaves K1's pooled AUC (point, bounds, interval, undefined count) exactly as in the world without it (its
     deal is out of the pooled bootstrap union). Guards: K2 with a scored clear, or with a refused clear (call 3),
     contributes, so its loss counts (10)."""
@@ -196,10 +209,9 @@ def test_unpaired_support():
     n += 1
     r = _run(_e1_world("none"))["rules"]["K1"]
     c = r["cells"][BOSS]
-    if c["support"]["pooled_observed"]["loss"] != 9 or c["support"]["pooled_possible"]["loss"] != 9 \
-            or c["validated"] or r["status"] == "passes":
-        bad.append(f"probe: pooled support {c['support']['pooled_observed']} / possible "
-                   f"{c['support']['pooled_possible']}, validated {c['validated']}, status {r['status']}")
+    if c["support"]["pooled_observed"]["loss"] != 9 or c["validated"] or r["status"] == "passes":
+        bad.append(f"probe: pooled support {c['support']['pooled_observed']}, validated {c['validated']}, "
+                   f"status {r['status']}")
     n += 1
     a = _run(_mixed_world(False))["rules"]["K1"]["cells"][BOSS]
     b = _run(_mixed_world(True))["rules"]["K1"]["cells"][BOSS]
@@ -260,9 +272,9 @@ def test_pooled_reason():
     Call 15: "Include unknown evidence from every contributing frame under E2."
 
     Probe `pooled_reason` (9 K1 clears, K2's refused clear): the validation check is open with K2's reconstruction-gap
-    mass 1, "reconstruction gap" is a listed reason, and the detail names A8-Boss and pooled support. Own-label
-    member: K1's only clear is refused; the detail names A8-Boss and own-label support. Clause names are matched with
-    case, hyphens and underscores ignored. Guard: the own-label member's own mass (1) is reported now."""
+    mass 1, "reconstruction gap" is a listed reason, and the detail names A8-Boss and holds "pooled" and "support" (the
+    probe's check). Own-label member: K1's only clear is refused; the detail names A8-Boss and holds the word "own"
+    and "support". Case, hyphens and underscores are ignored. Guard: the own-label member's own mass (1) is reported now."""
     bad, n = [], 0
     n += 1
     r = _pooled_case(9)
@@ -270,7 +282,7 @@ def test_pooled_reason():
     reason = _norm(r["reason"])
     if not v["open"] or v["causes"].get(GAP) != 1.0 or v["kinds"][GAP] != 1.0:
         bad.append(f"probe: validation check {v}")
-    if GAP not in sf._parts(r)[1] + [sf._parts(r)[0]] or "pooled support" not in reason or "a8 boss" not in reason:
+    if GAP not in sf._parts(r)[1] + [sf._parts(r)[0]] or not {"pooled", "support", "a8 boss"} <= _has(reason):
         bad.append(f"probe: reason {r['reason']!r}")
     if (why := _format_ok(r)) is not None:
         bad.append(f"probe: call 8 format: {why}")
@@ -279,7 +291,7 @@ def test_pooled_reason():
     v = r["coverage"]["validation"]
     if not v["open"] or v["causes"].get(GAP) != 1.0:
         bad.append(f"guard: own-label member: validation check {v}")
-    if "own label support" not in _norm(r["reason"]) or "a8 boss" not in _norm(r["reason"]):
+    if not {"own", "support", "a8 boss"} <= _has(_norm(r["reason"])):
         bad.append(f"own-label member: reason {r['reason']!r}")
     if (why := _format_ok(r)) is not None:
         bad.append(f"own-label member: call 8 format: {why}")
@@ -476,8 +488,8 @@ def test_wrong_worker_host():
     continuation-only formula, distinct completed units, and unavailable full cost."
 
     The bound host is `out["timing"]["host"]` (the loader sets it from the D log). Probe `wrong_worker_host`: every
-    successful row comes from another host; the subtotal is unavailable. Mixed member: half the units have a 64 s row
-    on the bound host and a 1000 s row on another host, the rest only a 1000 s foreign row; the subtotal prices the
+    successful row comes from another host; the subtotal is unavailable. Mixed member: every unit has a 64 s row
+    on the bound host and a later 1000 s row on another host; the subtotal prices the
     64 s rows only: 64 / (2 x 4) x (900 x 100 / 3000) = 240. Guard: every row on the bound host gives 240 and quotes
     that host; the full cost stays unavailable."""
     out, allocation, phase1 = sf.base_world().build()
@@ -497,8 +509,7 @@ def test_wrong_worker_host():
     if got["subtotal"] is not None:
         bad.append(f"probe: subtotal {got['subtotal']} from foreign rows")
     n += 1
-    half = names[: len(names) // 2]
-    rows = [row(u, "launch-mac", 64.0) for u in half] + [row(u, "foreign-host", 1000.0) for u in names]
+    rows = [row(u, "launch-mac", 64.0) for u in names] + [row(u, "foreign-host", 1000.0) for u in names]
     got = cost(rows)
     if got["subtotal"] is None or abs(got["subtotal"] - 240.0) > 1e-9:
         bad.append(f"mixed member: subtotal {got['subtotal']}, want 240")
@@ -765,7 +776,7 @@ def test_portable_receipt_validator(tmp_path):
     """L3 and brief item 3: the portable receipt validator `round32_p2_dlog.verify_receipt(receipt, dlog)` (module
     docstring). It accepts the fixture's receipt under another host and tree, refuses the probe's changed receipt, a
     null identity and a receipt whose workers differ from the D log's, and the loader calls it once on the D log's
-    receipt."""
+    receipt (at least once, every call on that receipt)."""
     dlog_mod = importlib.import_module("round32_p2_dlog")
     if not hasattr(dlog_mod, "verify_receipt"):
         pytest.fail("round32_p2_dlog lacks verify_receipt(receipt, dlog): the portable receipt validator of the "
@@ -799,7 +810,7 @@ def test_portable_receipt_validator(tmp_path):
         return real(receipt, dl)
     with patch.object(dlog_mod, "verify_receipt", spy):
         c.load()
-    if calls != [c.dlog["receipt_sha256"]]:
+    if not calls or set(calls) != {c.dlog["receipt_sha256"]}:
         bad.append(f"the loader called verify_receipt {len(calls)} times on {calls}")
     assert not bad, bad
 
@@ -955,6 +966,7 @@ def test_optional_keys(tmp_path):
             if which(i, row):
                 row.pop("units")
         c.dlog["units_sha256"] = rc.sha(dispatch._ordered(copy.deepcopy(c.rows)))   # noqa: SLF001
+        c.dlog["timing_units_sha256"] = c.dlog["units_sha256"]
         c.write()
         return expected
     bad, n = [], 0

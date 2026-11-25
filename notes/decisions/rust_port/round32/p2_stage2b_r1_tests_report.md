@@ -1,8 +1,9 @@
 # Stage 2b r1 tests-only report: Sol r1 as red tests
 
 Brief: `p2_stage2b_r1_tests_brief.md`. Review: `notes/decisions/advisor/round32_p2s2b_code_review_sol_r1.md`. Code
-head: `6bba67463`. The three scripts under test have not changed since that commit. `validation_drop_pass` and the
-failure veto are left out, because they belong to A8.
+head: `6bba67463`. `git diff --stat 6bba67463 -- scripts/` and `git status --short scripts/` are both empty at this
+commit, so no script has changed since the reviewed head. `validation_drop_pass` and the failure veto are left out,
+because they belong to A8.
 
 ## Counts
 
@@ -29,11 +30,20 @@ fails at this head.
   - The tests never build `bound`. The L4 tests go through `load`.
 - **Receipt validator.** `round32_p2_dlog.verify_receipt(receipt, dlog) -> None`, the name in both briefs.
   - `verify_dlog` reads the current host, the current tree and the live ledger, so it is not the portable check.
-- **Loader fixture.** Every loader test uses `_case`. This is `Case` with two changes:
-  - a complete timing receipt, so a stricter receipt check cannot turn a test green by refusing the fixture;
-  - a ledger record whose path does not exist.
+- **Loader fixture.** Every loader test uses `_case`. This is `Case` with these changes, so a stricter receipt check
+  cannot turn a test green by refusing the fixture:
+  - a complete timing receipt with a wall time of 300 s;
+  - D, the forecast and the caps set to what `choose_D` gives for that receipt (D 32 at the full caps, forecast
+    720 s, remaining cap 900 s of 1000 s);
+  - a ledger record charging 100 s, at a path that does not exist.
 
   Each loader test first checks that the unmutated case loads.
+- **Seam.** The loader must look both validators up on their modules at call time, so that `patch.object` reaches
+  them. A `from ... import` would not.
+- **Interface tests exercised.** At this head the two interface tests stop at "not built". I ran their bodies against
+  a throwaway stub (`jobs/round32_p2_stage2b_r1_tests/stub/r1stub.py`, git-ignored, never under `scripts/`). The stub
+  exposes both validators: the receipt check runs `check_receipt` and compares the digest, host and identity, and the
+  loader calls both. With it, the two interface tests and both L3 tests pass.
 
 ## Finding-to-test map and red reasons
 
@@ -47,7 +57,7 @@ fails at this head.
 | E4 | `test_net_point` | `net` has no `estimate` in any of the 3 worlds. |
 | E5 | `test_voucher_unknown` | No `unknown` key when every loss unit has a voucher. |
 | E5; call 11 | `test_cash_caveat_scope` | The cash caveat rides on "direction mismatch". |
-| E6; call 24 | `test_wrong_worker_host` | Foreign-host rows are priced (240). The mixed rows give 3750 (want 240). |
+| E6; call 24 | `test_wrong_worker_host` | Foreign-host rows are priced (240). In the mixed member each unit has a bound-host row and a later foreign row; it gives 3750 (want 240). |
 | T1 | `test_markdown_data` | All 7 labels are missing. An unavailable world prints "None" in 4 places. |
 | L1 | `test_missing_exit_list`, `test_wrong_exit_list_type` | `missing` absent, None, false, {}, "" or 0, and `finished` as an object, all load. |
 | L2 | `test_bogus_shortfall` | "false", "true", 0, 1 and None each give a shortfall verdict. |
@@ -79,17 +89,30 @@ There are no other edits, and `tests/test_round32_p2_stage2b.py` is untouched.
 
 ## Readings taken (asserted)
 
-1. **E1.** Pooled *possible* support also leaves out a frame that has no unit of one label. This follows A7 item 2:
-   "A frame with no eligible unit for a required label cannot gain that label through coverage."
-2. **E2.** The clause names "pooled support" and "own-label support" are matched with case, hyphens and underscores
-   ignored. The test also checks that the reason names the cell. Call 8's format is checked with
-   `test_round32_p2_stage2b._reasons`.
-3. **E5.** The `unknown` voucher row is always present, as in the probe. Its `cash_diff` is not asserted.
-4. **E6.** The bound host is `out["timing"]["host"]`, which the loader sets from the D log.
+1. **E2.** The test asserts what the probe asserts, plus the cell name:
+   - the reason holds "pooled", "support" and "A8-Boss";
+   - in the own-label member it holds the whole word "own", "support" and "A8-Boss".
+
+   Case, hyphens and underscores are ignored. Call 8's format is checked with `test_round32_p2_stage2b._reasons`.
+2. **E5.** The `unknown` voucher row is always present, as in the probe. Its `cash_diff` is not asserted.
+3. **E6.** The bound host is `out["timing"]["host"]`, which the loader sets from the D log.
+4. **L3 spy.** The loader calls `verify_receipt` at least once, and every call is on the D log's receipt. A fix may
+   verify both copies of the D log.
 5. **L6.** The test uses the probe's seam: `load` gets parsed rows, and the pin is taken over those rows written as
    tab-separated text (header from the row keys, "\n" line ends). See reading needed 1.
 
 ## Reading needed (left out)
+
+0. **`Case` in `tests/test_round32_p2_load.py` collides with the L3 fix.** `Case._dlog` builds a receipt with two
+   keys (`implementation`, `host`). A correct `verify_receipt` refuses it. Then every existing loader test that
+   expects `Case` to load goes red, and its rejection cases pass for the wrong reason. I left `Case` alone, because
+   Sol's probes import it and stage 2a D4 may still change what a valid receipt is. Options:
+   - (a) authorize the fix child to make a setup-only change to `Case._dlog`, copying `_case` in the r1 file: a
+     complete receipt whose `choose_D` result is the D log's. This is the same kind of ruling as stage 2a
+     coordinator ruling 1.
+   - (b) L3 accepts a partial receipt. This contradicts the review.
+
+   I recommend (a).
 
 1. **L6 seam.** The pin `inputs.lists.sample` is the sha256 of the file bytes, but `load` takes parsed rows. Options:
    - (a) `load` writes the rows back out as the probe does. The test is written this way. It breaks if the real
@@ -112,10 +135,13 @@ There are no other edits, and `tests/test_round32_p2_stage2b.py` is untouched.
    tests. Options: (a) offline checks use only the D log; (b) the ledger bytes become a pinned loader input.
 4. **The shape of `bound` in `validate_unit`.** It is not built here. When it is fixed, a direct unit test can be
    added.
-5. **E1 with zero-allocation clears.** Is a frame whose only clears are zero-allocation units a contributing frame for
+5. **E1 pooled *possible* support.** Should a frame with no unit of one label also be left out of pooled possible
+   support? A7 item 2 ("A frame with no eligible unit for a required label cannot gain that label through coverage")
+   suggests yes. The probe asserts observed support only, so possible support is not asserted.
+6. **E1 with zero-allocation clears.** Is a frame whose only clears are zero-allocation units a contributing frame for
    pooled *observed* loss support? The review keeps their positive-weight comparisons but does not say. Not tested.
-6. **E6 worker rows without a `host` field.** Are they usable or not? Not tested.
-7. **T1 text.** Number formats and the wording for "counted refusal flags" are not settled. Only labels are asserted,
+7. **E6 worker rows without a `host` field.** Are they usable or not? Not tested.
+8. **T1 text.** Number formats and the wording for "counted refusal flags" are not settled. Only labels are asserted,
    plus the absence of "None".
-8. **Receipt units.** Must the loader check that the receipt's units are the first 20 passing full-cap units? This is
+9. **Receipt units.** Must the loader check that the receipt's units are the first 20 passing full-cap units? This is
    D4's binding. On a shrink the units file holds the scoring units, not the timing units. Not tested.
