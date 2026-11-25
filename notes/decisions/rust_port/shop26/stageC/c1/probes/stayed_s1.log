@@ -1,0 +1,36 @@
+s1 updates 391 (final) blueprint_sale_full: n 21 median P 9.458687869759366e-05 (log10 -4.02416910571731)
+s1 updates 391 (final) blueprint_direct: n 9 median P 0.0545429065823555 (log10 -1.2632617222975173)
+s1 updates 391 (final) blueprint_sale_free: n 0 median P None (log10 None)
+s1 updates 391 (final) brainstorm: n 20 median P 0.1843434899718408 (log10 -0.7760534713988915)
+s1 updates 391 (final) beside the gate (descriptive, never gating); alternate-sale rebuilds 475 on 104 states, 466 reach the copier's buy, not reached {'board_full': 3, 'unfunded': 6}
+s1 updates 391 (final) beside probe blueprint_direct: n 9 (no route 0) all-sale P(acquire) median 0.0664 (log10 -1.18), P(direct) median 0.0545, K's path median 0.0545 (log10 -1.26)
+s1 updates 391 (final) beside probe blueprint_sale_full: n 21 (no route 0) all-sale P(acquire) median 0.00684 (log10 -2.17), P(direct) median 0, K's path median 9.46e-05 (log10 -4.02)
+s1 updates 391 (final) beside probe brainstorm_sale_full: n 17 (no route 0) all-sale P(acquire) median 0.489 (log10 -0.311), P(direct) median 0, K's path median 0.107 (log10 -0.969)
+s1 updates 391 (final) beside probe brainstorm_sale_free: n 1 (no route 0) all-sale P(acquire) median 0.0325 (log10 -1.49), P(direct) median 0, K's path median 0.000705 (log10 -3.15)
+s1 updates 391 (final) beside probe brainstorm_direct: n 2 (no route 0) all-sale P(acquire) median 0.808 (log10 -0.104), P(direct) median 0.804, K's path median 0.804 (log10 -0.106)
+s1 updates 391 (final) beside AO1-other-target brainstorm_direct: n 4 (no route 0) all-sale P(acquire) median 0.999 (log10 -0.000365), P(direct) median 0.998, K's path median 0.998 (log10 -0.000718)
+s1 updates 391 (final) beside AO1-blind blueprint_sale_free: n 3 (no route 0) all-sale P(acquire) median 3.33e-07 (log10 -6.48), P(direct) median 0, K's path median 3.14e-09 (log10 -8.5)
+s1 updates 391 (final) beside AO1-blind blueprint_sale_full: n 4 (no route 0) all-sale P(acquire) median 0.0014 (log10 -3.11), P(direct) median 0, K's path median 0.000874 (log10 -4.45)
+s1 updates 391 (final) beside AO1-other-target brainstorm_sale_full: n 11 (no route 0) all-sale P(acquire) median 0.545 (log10 -0.264), P(direct) median 0, K's path median 0.102 (log10 -0.992)
+s1 updates 391 (final) beside AO1-other-target blueprint_sale_full: n 9 (no route 0) all-sale P(acquire) median 0.000136 (log10 -3.87), P(direct) median 0, K's path median 2.19e-05 (log10 -4.66)
+s1 updates 391 (final) beside AO1-other-trade blueprint_sale_free: n 2 (no route 0) all-sale P(acquire) median 0.00897 (log10 -2.96), P(direct) median 0, K's path median 0.000545 (log10 -3.71)
+s1 updates 391 (final) beside AO1-other-trade blueprint_sale_full: n 2 (no route 0) all-sale P(acquire) median 0.00709 (log10 -2.25), P(direct) median 0, K's path median 0.000459 (log10 -4.37)
+s1 updates 391 (final) beside AO1-other-target blueprint_direct: n 3 (no route 0) all-sale P(acquire) median 0.255 (log10 -0.594), P(direct) median 0.218, K's path median 0.218 (log10 -0.661)
+s1 updates 391 (final) beside AO1-other-target brainstorm_sale_free: n 1 (no route 0) all-sale P(acquire) median 0.000164 (log10 -3.78), P(direct) median 0, K's path median 0.000164 (log10 -3.78)
+s1 updates 391 (final) beside AO1-other-trade brainstorm_sale_full: n 6 (no route 0) all-sale P(acquire) median 0.16 (log10 -0.799), P(direct) median 0, K's path median 0.0319 (log10 -2.25)
+s1 updates 391 (final) beside AO1-blind blueprint_direct: n 2 (no route 0) all-sale P(acquire) median 0.0838 (log10 -1.12), P(direct) median 0.0763, K's path median 0.0763 (log10 -1.2)
+s1 updates 391 (final) beside exit blueprint_free: n 1 (no route 1) all-sale P(acquire) median 0 (log10 -), P(direct) median 0, K's path median - (log10 -)
+s1 updates 391 (final) beside exit blueprint_full: n 1 (no route 0) all-sale P(acquire) median 0.00665 (log10 -2.18), P(direct) median 0, K's path median - (log10 -)
+s1 updates 391 (final) beside fixture no_target: n 1 (no route 0) all-sale P(acquire) median 0.00106 (log10 -2.97), P(direct) median 0, K's path median - (log10 -)
+s1 updates 391 (final) beside fixture weak_xmult: n 1 (no route 0) all-sale P(acquire) median 0.0258 (log10 -1.59), P(direct) median 0, K's path median - (log10 -)
+s1 updates 391 (final) beside fixture mail_in: n 1 (no route 0) all-sale P(acquire) median 0.00123 (log10 -2.91), P(direct) median 0, K's path median - (log10 -)
+s1 updates 391 (final) beside fixture rich_baron: n 1 (no route 0) all-sale P(acquire) median 0.0198 (log10 -1.7), P(direct) median 0, K's path median - (log10 -)
+s1 updates 391 (final) beside fixture ao1_blind: n 1 (no route 0) all-sale P(acquire) median 0.016 (log10 -1.8), P(direct) median 0, K's path median - (log10 -)
+s1 updates 391 (final) beside exit KkAO2_rest/side/shop13c_s1+ov2_KkAO2/926803.json.gz@9 blueprint (ante 1 $4 cost 10 K eligible 0 no_sale_candidate): P(acquire) 0, P(direct) 0 (unfunded), best sale -
+s1 updates 391 (final) beside exit KkAO2_rest/side/shop13c_s1+ov2_KkAO2/926803.json.gz@132 blueprint (ante 6 $41 cost 10 K eligible 1 -): P(acquire) 0.00665, P(direct) 0 (board_full), best sale 0.00538
+s1 updates 391 (final) beside fixture no_target blueprint (j_egg j_golden j_gift j_cloud_9 j_rocket): P(acquire) 0.00106, P(direct) 0 (board_full), best sale 0.000787
+s1 updates 391 (final) beside fixture weak_xmult blueprint (j_ramen j_jolly j_joker j_egg j_golden): P(acquire) 0.0258, P(direct) 0 (board_full), best sale 0.0244
+s1 updates 391 (final) beside fixture mail_in blueprint (j_mail j_egg j_golden j_gift j_cloud_9 UNSUPPORTED): P(acquire) 0.00123, P(direct) 0 (board_full), best sale 0.001
+s1 updates 391 (final) beside fixture rich_baron blueprint (j_baron j_mime j_egg j_golden j_gift): P(acquire) 0.0198, P(direct) 0 (board_full), best sale 0.0184
+s1 updates 391 (final) beside fixture ao1_blind blueprint (j_photograph j_hanging_chad j_egg j_golden j_gift): P(acquire) 0.016, P(direct) 0 (board_full), best sale 0.0109
+(stayed) s1: median 9.45869e-05 >= 0.01 and >= 10.0 x P's 5.16905e-06 (P updates 391): FAIL

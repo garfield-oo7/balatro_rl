@@ -35,11 +35,15 @@ Stage C played only on the Mac. Stage B played on Linux; its out has a verified 
 
 ## Plan for the copies (no approval needed: copy, never move)
 
+The ops-audit thread's read-only check (25 Nov) added `build/logs/shop26c/`, `build/runs/`, the `kk_out` sha256 check
+and the C1 probe logs (now committed with `git add -f` under `c1/probes/`).
+
 1. **Mac archive** `~/personal_projects/balatro_rl/archive/shop26c/` by `cp -c` (APFS clones, no extra space until the
    originals go), then `shasum -a 256` of every file into a list committed under `notes/decisions/disk/backup/shop26c/`:
    `out/c1/official/`, `out/c1/probes_official/`, `out/c1/probes/`, `out/c2o/` and the three `out/c2o*` files,
    the 39 copies and their `.gates` folders from `run/runs/...`, `run/logs/`, `c2o_queue.sh`, the module wheels,
-   golden files, logs and STATUS, `build/out/`. Not archived: `kk_out/` (Stage B's out holds it), the module's venv,
+   golden files, logs and STATUS, `build/out/`, `build/logs/shop26c/` (checks, drift readouts, the smoke lane log;
+   264 KB), `build/runs/` (`jackdaw_0.2.3/drift_states/s{1,2,3}.npz` and the build-time `shop26cp_s1`; 65 MB). Not archived: `kk_out/` (Stage B's out holds it), the module's venv,
    uvcache, target and pyroot folders (rebuildable), the shop13c parents (in `archive/jru/`), the job copies' code
    (in git).
 2. **Linux second copy** of every Mac-only item in step 1 into `~/balatro_backup/from_mac/shop26c/` (models, gates,
@@ -70,7 +74,7 @@ Mac:
 | Path | What | Size | Removed only after |
 |---|---|---|---|
 | `jobs/shop26c/out/c1/c1_s1`, `c1_s2`, `c1_s3` | inadmissible first C1 evaluation | 3.3 GB | step 4's comparison is committed and shows every deal identical |
-| `jobs/shop26c` (everything else: `build`, `kk_out`, `module`, `out`, `run`, `c2o_queue.sh`) | Stage C job copies and raw outs | about 28 GB nominal | step 1's archive list and step 2's Linux copy verify; `run/data/jackdaw_0.2.3/shop26c/` byte-equal to the committed rows; each job copy's code head on origin |
+| `jobs/shop26c` (everything else: `build`, `kk_out`, `module`, `out`, `run`, `c2o_queue.sh`) | Stage C job copies and raw outs | about 28 GB nominal | step 1's archive list and step 2's Linux copy verify; `run/data/jackdaw_0.2.3/shop26c/` byte-equal to the committed rows; every `kk_out/` file's sha256 found in `stageB_out.sha256.gz`; each job copy's code head on origin (their ignored `logs/run07_s*`, `run08_s*` are clones of the home's logs) |
 | `jobs/shop26/build` | Stage B-era Mac build copy (head 0314a13b; its untracked `expected_identity_mac.json` equals the committed file, sha256 1711e0a4...; `runs/` holds the three shop13c parents, which are in `archive/jru/`) | 4.0 GB | head on origin rechecked |
 
 Linux:
