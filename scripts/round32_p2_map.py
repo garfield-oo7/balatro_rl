@@ -43,7 +43,7 @@ DRAW_SEED = re.compile(r"round32-p2-[A-Z]+:(0|[1-9][0-9]*)")
 AREA_ORDER = ("jokers", "consumables", "shop_jokers", "shop_booster", "shop_vouchers", "pack_cards", "hand")
 POOL_AREAS = ("jokers", "consumables", "shop_jokers", "shop_booster", "shop_vouchers", "pack_cards")
 POOL_SETS = ("Joker", "Tarot", "Planet", "Spectral", "Voucher")
-SUITS = ("Spades", "Hearts", "Clubs", "Diamonds")                    # jd:round.rs:305 (reset_ancient_card)
+SUITS = ("Spades", "Hearts", "Clubs", "Diamonds")                    # jd:round.rs:304 (reset_ancient_card)
 PAIRS_ORDER = ("Flush House", "Full House", "Flush", "Pair", "High Card", "Straight Flush", "Straight", "Two Pair",
                "Flush Five", "Five of a Kind", "Three of a Kind", "Four of a Kind")   # jd:hand_eval.rs:67-80
 TARGETS = ("idol_card", "mail_card", "ancient_card", "castle_card")   # A3 item 4's processing order
@@ -60,6 +60,7 @@ ALWAYS_APPROXIMATED = (
     "sets.pool_flags empty (plan 6.1)",
     "sets.bosses_used, game.orbital_choices: fresh-run defaults",
     "game.unused_discards, game.last_hand_played, current_round.hands_played: fresh-run defaults (A3 item 6)",
+    "game.skips, game.ecto_minus, sim.tag_history, sim.hand_last_poll_size: fresh-run defaults",
 )
 
 

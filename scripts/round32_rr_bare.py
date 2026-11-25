@@ -163,8 +163,10 @@ def _stats(rec) -> list[dict]:
 
 
 def run(game, deal: int, visit: int, rerolls: int = 0, recorded: dict | None = None,
-        policy: Policy | None = SCORING) -> Firing:
-    """The firing loop under `policy` (None: exact history, no private-history guard)."""
+        policy: Policy | None = SCORING, limit: int | None = None) -> Firing:
+    """The firing loop under `policy` (None: exact history, no private-history guard). With `limit`, it returns after
+    that many R evaluations (and the trade the last one commits) without stepping the reroll it decided; `stop` is
+    then "" unless the last evaluation stopped the firing."""
     out = Firing()
     k = int(rerolls)
     if policy is not None and _keys(game.to_dict()["areas"]["jokers"]) & set(policy.held):
@@ -230,7 +232,7 @@ def run(game, deal: int, visit: int, rerolls: int = 0, recorded: dict | None = N
             stop = rr.reroll_stop(d, k, _reroll_legal(game), rr.RR_CONFIG)
         ev["next"] = f"stop:{stop}" if stop else "reroll"
         out.evals.append(ev)
-        if stop:
+        if stop or (limit is not None and len(out.evals) >= limit):
             out.stop = stop
             return out
         _reroll(game, out)
