@@ -1,7 +1,6 @@
-# Round 32 amendment A6 v3 DRAFT (25 Nov 2026): stage 2a readings
+# Round 32 amendment A6 v3 FROZEN (25 Nov 2026): stage 2a readings
 
-**Status.** Draft for council round 3 (the last) (Sol + Opus), at most 3 rounds; per item AGREE or verbatim replacement.
-After round 3 the more conservative text is applied. Stage 2a's build does not start before A6 freezes.
+**Status.** FROZEN 25 Nov 2026 after council round 3: Sol AGREE, Opus AGREE (`advisor/round32_A6_sol_r3.md`, `advisor/round32_A6_opus_r3.md`). Later changes need a new reviewed amendment.
 
 **Source.** The stage 2a tests-only child (`tests/test_round32_p2_stage2a.py`, red at `a6a4edeac`; header B1-B6)
 named 16 points where the frozen texts (plan v4 sections 4, 6.2-6.6; A3, A4, A5) leave a choice that could change a
