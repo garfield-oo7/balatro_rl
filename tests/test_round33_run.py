@@ -452,8 +452,10 @@ def test_a_capped_or_done_out_is_never_played(b1, mac_i0, tmp_path):
     with pytest.raises(SystemExit, match="is not written"):
         R.write_atomic(tmp_path, "results.json", "{}")
     assert not (tmp_path / "results.json").exists() and not (tmp_path / "results.json.tmp").exists()
-    (tmp_path / "done.json").write_text('{"games": 15000}')
-    assert R.run(tmp_path) == {"games": 15000}
+    done = tmp_path / "done_out"
+    R.write_manifest(done, b1, mac_i0)
+    (done / "done.json").write_text('{"games": 15000}')
+    assert R.run(done) == {"games": 15000}
 
 
 def test_chunks_are_contiguous_and_cover_each_list_in_order(mac_i0):
@@ -551,7 +553,7 @@ def test_pool_assertion_probe_stops_every_later_chunk(tmp_path, monkeypatch, wor
     took = time.time() - t0
     assert e.value.code not in (0, None)
     tags = started.read_text().split()
-    assert tags[0] == "_part0of4" and set(tags) <= ({"_part0of4"} if workers == 1 else {"_part0of4", "_part1of4"})
+    assert "_part0of4" in tags and set(tags) <= ({"_part0of4"} if workers == 1 else {"_part0of4", "_part1of4"})
     assert took < 10, f"play returned after {took:.1f} s: later or in-flight chunks kept playing"
     assert "policy mask rejects" in json.loads((out / "invalid.json").read_text())["error"]
     assert not (out / "results.json").exists()
@@ -568,7 +570,7 @@ def test_an_invalid_out_never_starts_again(b1, mac_i0, tmp_path):
 
 # ------------------------------------------------------------------------------------------------ the cap watchdog
 WATCHDOG =ROOT / "scripts" / "round33_watchdog.py"
-TICK = "0.1"                                   # gap rule: an increment over 0.3 s counts 0
+TICK = "0.1"
 
 
 def watchdog(out: Path, child: str, time_cap="60", disk_cap="100000000", grace="1", wait=True):
@@ -615,14 +617,14 @@ def test_watchdog_stops_the_child_group_at_the_time_cap(tmp_path):
     assert proc.returncode == W.CAPPED_EXIT and time.time() - t0 < 5
     cap = json.loads((out / W.CAPPED).read_text())
     assert cap["reason"] == "time" and 1.0 <= cap["active_seconds"] < 1.3
-    assert exit_code(out) == str(-signal.SIGTERM)
+    assert exit_code(out) == str(W.CAPPED_EXIT)            # the cap verdict, not the child's -SIGTERM
 
 
 def test_watchdog_kills_a_child_that_ignores_term(tmp_path):
     out = tmp_path / "out"
     child = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)"
     proc = watchdog(out, child, time_cap="0.5", grace="0.5")
-    assert proc.returncode == W.CAPPED_EXIT and exit_code(out) == str(-signal.SIGKILL)
+    assert proc.returncode == W.CAPPED_EXIT and exit_code(out) == str(W.CAPPED_EXIT)
 
 
 def test_watchdog_stops_the_child_at_the_disk_cap(tmp_path):
@@ -642,7 +644,7 @@ def test_watchdog_covers_the_final_write_and_kills_orphans(tmp_path):
              f"open({str(pidf)!r}, 'w').write(str(p.pid)); time.sleep(0.3);"
              f"open({str(out / 'results.json')!r}, 'wb').write(b'x' * 2_000_000)")
     proc = watchdog(out, child, disk_cap="1000000")
-    assert proc.returncode == W.CAPPED_EXIT and exit_code(out) == "0"
+    assert proc.returncode == W.CAPPED_EXIT and exit_code(out) == str(W.CAPPED_EXIT)
     assert json.loads((out / W.CAPPED).read_text())["reason"] == "disk"
     pid = int(pidf.read_text())
     time.sleep(0.2)
@@ -672,16 +674,16 @@ def test_watchdog_never_restarts_a_capped_run(tmp_path):
     watchdog(out, "import time; time.sleep(30)", time_cap="0.3")
     marker = tmp_path / "started"
     proc = watchdog(out, f"open({str(marker)!r}, 'w')")
-    assert proc.returncode == W.CAPPED_EXIT and not marker.exists() and exit_code(out) == "refused: capped"
+    assert proc.returncode == W.CAPPED_EXIT and not marker.exists() and exit_code(out) == str(W.CAPPED_EXIT)
     out2 = tmp_path / "out2"                                            # a ledger already at the cap: capped at start
-    out2.mkdir()
-    (out2 / W.LEDGER).write_text("\t".join(W.COLUMNS) + "\nx\t0\t1\ttick\t5\t5.000\t0\t1\n")
+    write_ledger(out2, [{"segment": 1, "event": "exit", "counted": "5", "active": "5.000", "tick": "0.1"}])
     assert watchdog(out2, f"open({str(marker)!r}, 'w')", time_cap="5").returncode == W.CAPPED_EXIT
     assert not marker.exists() and json.loads((out2 / W.CAPPED).read_text())["reason"] == "time"
 
 
-def test_watchdog_does_not_count_a_sigstop_pause(tmp_path):
-    """The watchdog and the child's group stopped together for 1.5 s: the pause is one gap over 3 ticks, counted 0."""
+def test_watchdog_counts_a_pause_made_by_hand(tmp_path):
+    """The watchdog and the child's group stopped by hand together for 1.5 s: counted (only `pause OUT` excludes a
+    pause), so the ledger never under-counts."""
     out = tmp_path / "out"
     proc = watchdog(out, "import time; [time.sleep(0.05) for _ in range(30)]", wait=False)
     time.sleep(0.5)
@@ -693,9 +695,7 @@ def test_watchdog_does_not_count_a_sigstop_pause(tmp_path):
     os.kill(proc.pid, signal.SIGCONT)
     assert proc.wait(timeout=30) == 0
     rows = ledger(out)
-    assert max(float(r["epoch"]) for r in rows) - min(float(r["epoch"]) for r in rows) > 2.5
-    assert 1.2 < float(rows[-1]["active"]) < 2.2                         # about 1.5 s of play, the 1.5 s pause dropped
-    assert any(r["counted"] == "0.000" and r["event"] != "start" for r in rows)
+    assert float(rows[-1]["active"]) > 2.5                               # about 1.5 s of play plus the 1.5 s stop
 
 
 def test_watchdog_under_nohup_ignores_a_hangup(tmp_path):

@@ -602,8 +602,9 @@ def write_atomic(out: Path, name: str, text: str) -> None:
 
 def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     """Admit, play (resuming), verify, then write OUT/results.json and OUT/done.json (atomically, in that order;
-    done.json holds the results' sha256, the validity problems, [] here, and ao_check "pass"). A done OUT is left as it is; a
-    capped OUT, or an unresolved one (OUT/invalid.json: a failed chunk or check), is refused."""
+    done.json holds the results' sha256, the validity problems, [] here, and ao_check "pass"). A capped OUT, or an
+    unresolved one (OUT/invalid.json: a failed chunk or check), is refused, even with a done.json; a done OUT is left
+    as it is."""
     import time
     from dataclasses import asdict
 
@@ -611,13 +612,13 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     import round33_watchdog as wd
     import rust_scripted_shop as rss
     out = Path(out)
-    if (out / "done.json").exists():
-        print(f"round33: {out} is done; nothing to do")
-        return json.loads((out / "done.json").read_text())
     if (out / wd.CAPPED).exists():
         raise SystemExit(f"round33: {out / wd.CAPPED} exists; a capped run never starts again")
     if (out / "invalid.json").exists():
         raise SystemExit(f"round33: {out / 'invalid.json'} exists; an unresolved run never starts again")
+    if (out / "done.json").exists():
+        print(f"round33: {out} is done; nothing to do")
+        return json.loads((out / "done.json").read_text())
     doc = admit(out, sha256, i0)
     check_watchdog(out, doc)
     msha = manifest_sha(out)
@@ -649,6 +650,38 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     return done
 
 
+def certify(out: Path) -> dict:
+    """OUT's done.json when OUT is a finished, uncapped, valid run, else SystemExit: no capped.json or invalid.json;
+    done.json bound to OUT's manifest and results.json bytes, with no validity problems and ao_check "pass"; and, for
+    an evidence run or any run under the watchdog (a ledger exists), a readable ledger whose last segment ended with
+    its exit row and OUT.exit 0, so the cap verdict covers the final write (Sol r1 finding 8)."""
+    import round33_watchdog as wd
+    out = Path(out)
+    for name, why in ((wd.CAPPED, "capped"), ("invalid.json", "unresolved")):
+        if (out / name).exists():
+            raise SystemExit(f"round33: {out / name} exists; {out} is {why}, never certified")
+    if not (out / "done.json").exists():
+        raise SystemExit(f"round33: {out} has no done.json; not finished")
+    done = json.loads((out / "done.json").read_text())
+    if done.get("manifest_sha256") != manifest_sha(out):
+        raise SystemExit(f"round33: done.json's manifest_sha256 is not OUT's manifest ({manifest_sha(out)})")
+    if done.get("results_sha256") != hashlib.sha256((out / "results.json").read_bytes()).hexdigest():
+        raise SystemExit("round33: done.json's results_sha256 is not results.json's bytes")
+    if done.get("validity") != [] or done.get("ao_check") != "pass":
+        raise SystemExit(f"round33: done.json records validity {done.get('validity')} and ao_check "
+                         f"{done.get('ao_check')}")
+    if done.get("kind") in EVIDENCE_KINDS or (out / wd.LEDGER).exists():
+        led = wd.read_ledger(out)                         # SystemExit on an unreadable ledger: uncertain accounting
+        if led.last is None or led.last["event"] != "exit" or led.torn:
+            raise SystemExit(f"round33: {out / wd.LEDGER} does not end with its watchdog's exit row; uncertain "
+                             f"accounting")
+        ex = wd.exit_path(out)
+        code = ex.read_text().strip() if ex.exists() else None
+        if code != "0":
+            raise SystemExit(f"round33: {ex} reads {code!r}, not 0; the watchdog's exit verdict does not pass")
+    return done
+
+
 def read_list_file(path: str) -> dict[str, list[int]]:
     """'agent deal' lines ('#' comments) -> agent -> deals in file order, agents in order of first appearance."""
     lists: dict[str, list[int]] = {}
@@ -677,17 +710,21 @@ def main(argv: list[str] | None = None) -> None:
     r = sub.add_parser("run", help="admit OUT's manifest, play every game (resuming), write results.json and done.json")
     r.add_argument("--out", required=True, type=Path)
     r.add_argument("--manifest-sha256", default=None, help="the logged sha256 of OUT/manifest.json")
+    c = sub.add_parser("certify", help="exit 0 only for a finished, uncapped, valid OUT (prints its done.json)")
+    c.add_argument("--out", required=True, type=Path)
     for q in (m, r):
         q.add_argument("--i0-report", default=None, help="(a), (b1), (b2): the launch host's I0 report")
         q.add_argument("--mac-i0-report", default=None, help="(a), (b1), (b2) on Linux: the Mac's I0 report")
     a = p.parse_args(argv)
-    i0 = {"report": a.i0_report, "mac_report": a.mac_i0_report}
+    i0 = {"report": getattr(a, "i0_report", None), "mac_report": getattr(a, "mac_i0_report", None)}
     if a.cmd == "manifest":
         if a.kind not in EVIDENCE_KINDS and (a.time_cap is None or a.disk_cap is None):
             raise SystemExit(f"round33: a {a.kind} run needs --time-cap and --disk-cap")
         lists = read_list_file(a.deal_list) if a.deal_list else None
         doc = build_manifest(a.kind, a.arm, a.workers, a.time_cap, a.disk_cap, lists, a.chunk_games, i0)
         print(f"round33 manifest {a.out / 'manifest.json'} sha256 {write_manifest(a.out, doc, i0)}")
+    elif a.cmd == "certify":
+        print(json.dumps(certify(a.out), sort_keys=True))
     else:
         run(a.out, a.manifest_sha256, i0)
 
