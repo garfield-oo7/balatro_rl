@@ -492,7 +492,7 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, pooled_units, conv,
     by_key = {x.u.key: x for x in units}
 
     # ---- per-cell AUC and validation (6.4, A7 items 7, 18, 19)
-    cell_out, validated, coverage_case, open_by = {}, {}, {}, {}
+    cell_out, validated, coverage_case, open_by, pilot = {}, {}, {}, {}, {}
     rule_deals = sorted({x.u.deal for x in units} | {int(d) for _, d in row["winners"]["certain"]} |
                         {int(d) for _, d in row["winners"]["possible"]})
     for t in cells:
@@ -521,6 +521,14 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, pooled_units, conv,
                 pa["upper"] >= AUC_MIN and min(all_poss.values()) >= 1 and
                 (min(all_poss.values()) < SUPPORT_MIN or (own["upper"] is not None and own["upper"] >= AUC_MIN)))
         coverage_case[t] = bool(case)
+        # A9 v3 item 1: a pilot coverage cell is an A7 item 2 coverage case, or an unvalidated cell whose possible
+        # pooled support and pooled AUC upper bound meet the pooled gates and whose allocated own frame holds both
+        # labels; the own-rule AUC check is activated by allocated support at the frozen allocation (A7 item 7, freeze
+        # clarification 2), and when active the own AUC upper bound must reach its gate. Eligibility only (JC48).
+        extra = (not ok and min(P["possible"].values()) >= SUPPORT_MIN and pa["upper"] is not None and
+                 pa["upper"] >= AUC_MIN and min(alloc_poss.values()) >= 1 and
+                 (not own_active or (own["upper"] is not None and own["upper"] >= AUC_MIN)))
+        pilot[t] = bool(case or extra)
         cell_out[t] = {"auc_rule": own, "auc_pooled": dict(pa), "validated": validated[t],
                        "auc_rule_undefined": und, "auc_pooled_undefined": P["undefined"],
                        "coverage_case": coverage_case[t],
@@ -850,6 +858,15 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, pooled_units, conv,
         direct = bool(plaus) and EL_worst + outside >= FLOOR and EL_worst + outside - W >= FLOOR
         reach_note = ("E alone straddles the floor: coverage leaves the need for a horizon pilot unresolved"
                       if plaus is None else "")
+        pilot_cells = [t for t in cells if pilot[t]]
+        if plaus is True and pilot_cells:
+            # A9 v3 item 1 replaces A8 item 3's last bullet when there are pilot coverage cells; with none, the A7
+            # item 12 test above stands. A9's lower endpoint never exceeds A8 item 3's (more cells, a smaller credit).
+            failed = _a9_failures(pilot_cells, vloss, cellsum, conv, E["main"], W, outside, signs)
+            direct = not failed
+            if failed:
+                reach_note = (f"A9: not eligible for a direct pilot over pilot coverage cells {_cells_str(pilot_cells)}"
+                              f": {'; '.join(failed)}")
     elif not available:
         plaus = outside > 0 and emax_valid + outside >= FLOOR     # JC2: the within-reach ceiling is emax_valid
         direct = False
@@ -953,6 +970,43 @@ def _rule(r, D, data, allocation, f, entries, cells, pooled, pooled_units, conv,
             "refused_unknown_clear": clear_unknown, "cash": cash, "face_down": face, "saves": saves,
             "pilot_cost": _pilot(r, units, D, out, phase1),
             **({"vouchers": vsec} if vsec is not None else {})}
+
+
+def _a9_failures(P: list, vloss: list, cellsum: dict, conv: dict, EA: dict, W: float, outside: float, signs) -> list:
+    """A9 v3 item 1's three checks over the validated cells plus any subset of the pilot coverage cells P; returns a
+    description of each failing check, empty when all hold. The sums of min(0, lower) and max(0, upper) contributions
+    are the worst subsets, so no subset is enumerated. Every subset uses the same outside credit and the same W bound."""
+    def contrib(b: str, t: str, k: int, c: str = "main") -> float:
+        return SCALE * _conv(conv, t)[c] * cellsum[b][t][k] if cellsum[b][t][4] > 0 else 0.0
+
+    def emax(t: str) -> float:                 # 100 x (weighted N / 3,000) x the main conversion
+        return SCALE * _conv(conv, t)["main"] * cellsum["A"][t][4]
+    out = []
+    # Lower endpoint: bank A contributions; the credit is the published (zero-clamped) outside ceiling less E_max over
+    # every pilot coverage cell, kept when negative (JC49).
+    credit = outside - sum(emax(t) for t in P)
+    lower = EA["lower"] + sum(min(0.0, contrib("A", t, 0)) for t in P) + credit
+    if lower < FLOOR or lower - W < FLOOR:
+        out.append(f"lower endpoint {_fmt(lower)}, {_fmt(lower - W)} less the W bound, floor {_fmt(FLOOR)}")
+    upper = EA["upper"] + sum(max(0.0, contrib("A", t, 2)) for t in P)
+    if not upper < FLOOR:
+        out.append(f"upper endpoint {_fmt(upper)} not strictly below the floor")
+    # Direction at every conversion at which E is reported (freeze clarification 1), both banks recomputed there from
+    # the cells. Signs follow A7 item 4 as frozen (coordinator ruling 5, JC50): `signs` gives the allowed sign set with
+    # zero; a range is fixed when the set has one sign, and two fixed equal signs match, so two ranges at exactly zero
+    # match, and a bank at exactly zero never matches a positive bank.
+    bad = []
+    for c in CONVERSIONS:
+        got = []
+        for b in BANKS:
+            lo = sum(contrib(b, t, 0, c) for t in vloss) + sum(min(0.0, contrib(b, t, 0, c)) for t in P)
+            hi = sum(contrib(b, t, 2, c) for t in vloss) + sum(max(0.0, contrib(b, t, 2, c)) for t in P)
+            got.append(signs({"lower": lo, "upper": hi}))
+        if len(got[0]) != 1 or got[0] != got[1]:
+            bad.append(c)
+    if bad:
+        out.append(f"direction not one matching fixed sign in both banks at the {', '.join(bad)} conversion")
+    return out
 
 
 def _open_str(cells, open_by: dict) -> str:
