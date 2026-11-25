@@ -160,3 +160,71 @@ def iter_run(ckpt: Path) -> Iterator[tuple[str, int, dict]]:
                 raise ValueError(f"{path}: {key} appears twice")
             seen.add(key)
             yield key[0], key[1], g
+
+
+# ------------------------------------------------------------------------------------------------ qualifying filter
+QUAL_ANTES = (4, 5, 6)
+MIN_JOKERS, MIN_DOLLARS = 5, 25
+
+
+def archive_exits(game: dict) -> list[dict]:
+    """One dict per shop exit (the agent's NextRound events, joined to `row.visits` and `ao_log` by visit number, as
+    facts 7 does): visit, ante, dollars at the NextRound event, n_jokers (`ao_log.n_jokers`, -1 without a row), the
+    agent's joker sales in the visit (unlabelled `SellJoker` events in the shop or a pack opened there) and
+    `joker_buys` of the visit."""
+    visits = game["row"]["visits"]
+    ao = {int(r["visit"]): r for r in game["ao_log"]}
+    out, sales = [], 0
+    for e in game["events"]:
+        if e["action"] == "SellJoker" and e["rule"] == "" and e["phase"] in ("shop", "pack_opening"):
+            sales += 1
+        if e["action"] != "NextRound":
+            continue
+        v = len(out) + 1
+        out.append({"visit": v, "ante": int(visits[v - 1]["ante"]), "dollars": int(e["dollars"]),
+                    "n_jokers": int(ao[v]["n_jokers"]) if v in ao else -1, "agent_joker_sales": sales,
+                    "agent_joker_buys": int(visits[v - 1]["joker_buys"])})
+        sales = 0
+    if len(out) != len(visits):
+        raise ValueError(f"deal {game['row']['seed']}: {len(out)} NextRound events but {len(visits)} visits")
+    return out
+
+
+def is_qualifying(x: dict) -> bool:
+    """Prereg 3(a): Ante 4-6, at least 5 held jokers, at least $25 at the exit, no agent joker sale or purchase in the
+    visit. `x` is an `archive_exits` dict or an `r33_log` row (same field names)."""
+    return (int(x["ante"]) in QUAL_ANTES and int(x["n_jokers"]) >= MIN_JOKERS and int(x["dollars"]) >= MIN_DOLLARS
+            and int(x["agent_joker_sales"]) == 0 and int(x["agent_joker_buys"]) == 0)
+
+
+def archive_qualifying(game: dict) -> list[tuple[int, int]]:
+    """(visit, ante) of the game's qualifying exits, from archive streams only."""
+    return [(x["visit"], x["ante"]) for x in archive_exits(game) if is_qualifying(x)]
+
+
+#: facts 7 (recomputed there; Sol r1's table): per slot-1 copy, copy-deals with any qualifying exit, and by ante
+FACTS7 = {
+    "shop26c2p1_s1+ov2": {"fit": 176, "probe": 91, "fit_ante": (153, 140, 89), "probe_ante": (81, 79, 53)},
+    "shop26c2p1_s2+ov2": {"fit": 174, "probe": 92, "fit_ante": (159, 139, 96), "probe_ante": (78, 72, 55)},
+    "shop26c2p1_s3+ov2": {"fit": 165, "probe": 89, "fit_ante": (148, 134, 93), "probe_ante": (82, 77, 47)},
+}
+FACTS7_POOLED = 787
+
+
+def qualifying_table(per_game: dict[tuple[str, int], list[tuple[int, int]]], split: dict[int, str]) -> dict:
+    """Facts 7's table from {(agent, deal): qualifying (visit, ante) list}: per agent, copy-deals with any qualifying
+    exit per split, and per split and ante."""
+    out: dict[str, dict] = {}
+    for (agent, deal), q in per_game.items():
+        t = out.setdefault(agent, {"fit": 0, "probe": 0, "fit_ante": [0, 0, 0], "probe_ante": [0, 0, 0]})
+        s = split[deal]
+        t[s] += int(bool(q))
+        for a in sorted({a for _, a in q}):
+            t[f"{s}_ante"][a - QUAL_ANTES[0]] += 1
+    return {a: {**t, "fit_ante": tuple(t["fit_ante"]), "probe_ante": tuple(t["probe_ante"])} for a, t in out.items()}
+
+
+def archive_qualifying_all(root: Path = ARCHIVE) -> dict[tuple[str, int], list[tuple[int, int]]]:
+    """{(agent, deal): qualifying exits} over run (a)'s 900 copy-deals, from the archive."""
+    split = checked_allocation()
+    return {(agent, d): archive_qualifying(g) for agent in SLOT1 for d, g in iter_copy(agent, root, split)}

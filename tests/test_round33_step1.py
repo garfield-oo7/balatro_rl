@@ -116,6 +116,42 @@ def test_lineage():
     assert sorted(r33.lineage(a) for a in r33.PINS) == ["s1"] * 5 + ["s2"] * 5 + ["s3"] * 5
 
 
+def ev(action, dollars=30, phase="shop", rule="", set_=""):
+    return {"seed": 939000, "ante": 0, "phase": phase, "action": action, "key": "", "set": set_, "cost": "",
+            "dollars": dollars, "rule": rule}
+
+
+def exit_game(visits: list[dict], events: list[dict], n_jokers: list[int]) -> dict:
+    return {"row": {"seed": 939000, "visits": visits},
+            "ao_log": [{"visit": v + 1, "n_jokers": n} for v, n in enumerate(n_jokers)], "events": events}
+
+
+def test_archive_qualifying_filter():
+    visits = [{"ante": a, "joker_buys": b} for a, b in [(3, 0), (4, 0), (4, 1), (5, 0), (6, 0), (6, 0), (7, 0)]]
+    events = [ev("NextRound"),                                   # 1: ante 3
+              ev("Reroll"), ev("NextRound"),                     # 2: qualifies
+              ev("BuyCard", set_="Joker"), ev("NextRound"),      # 3: joker_buys 1
+              ev("SellJoker", phase="pack_opening"), ev("NextRound"),   # 4: agent sale in a pack
+              ev("NextRound", dollars=24),                       # 5: $24
+              ev("NextRound"),                                   # 6: 4 jokers
+              ev("NextRound")]                                   # 7: ante 7
+    g = exit_game(visits, events, [5, 5, 5, 5, 5, 4, 5])
+    assert r33.archive_qualifying(g) == [(2, 4)]
+    g["events"][5] = ev("SellJoker", phase="pack_opening", rule="RAO")    # a scripted sale is not the agent's
+    assert r33.archive_qualifying(g) == [(2, 4), (4, 5)]
+    g["events"].pop()
+    with pytest.raises(ValueError, match="visits"):
+        r33.archive_qualifying(g)
+
+
+@needs_archive
+def test_archive_reproduces_facts7_table():
+    per = r33.archive_qualifying_all()
+    assert len(per) == 900
+    assert r33.qualifying_table(per, r33.checked_allocation()) == r33.FACTS7
+    assert sum(bool(q) for q in per.values()) == r33.FACTS7_POOLED
+
+
 @needs_archive
 def test_reader_on_the_real_archive_slot1_copy():
     deals = [d for _, d, _ in r33.allocation()][:20]
