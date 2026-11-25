@@ -226,7 +226,7 @@ MALFORMED = [("tool", 1, "str"), ("kind", [], "str"), ("arm", [], "str"), ("arms
              ("workers", True, "int"), ("chunk_games", 1.5, "int"), ("caps", [], "dict"),
              ("host.id", 1, "str"), ("host.name", None, "str"), ("deals.lists", [], "dict"),
              ("deals.list_sha256", 1, "str"), ("caps.time_seconds", "600", "int"), ("caps.disk_bytes", 1.5e8, "int"),
-             ("models.value", 1, "str"), ("code.value", None, "str")]
+             ("models.value", 1, "dict of str"), ("code.value", None, "dict of str"), ("agents.value", 1, "list of str")]
 
 
 @pytest.mark.parametrize("field,value,want", MALFORMED)
@@ -236,7 +236,7 @@ def test_refuses_a_malformed_field_by_name_and_type(pins, field, value, want):
     doc = copy.deepcopy(R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000]}))
     top, _, sub = field.partition(".")
     if sub == "value":
-        doc[top] = {k: value for k in doc[top]}
+        doc[top] = [value] if isinstance(doc[top], list) else {k: value for k in doc[top]}
     elif sub:
         doc[top][sub] = value
     else:

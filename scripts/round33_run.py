@@ -64,8 +64,14 @@ ALLOCATION_SHA256 = "2470e6fe4ddd0a4cf9fdbdb670fb0138e7bb330a12a85e72dfd03169df5
 N_FIT, N_ALLOC = 200, 300
 CHUNK_GAMES = 25
 ROUND33_FILES = ("round33_shadow.py", "round33_step1.py", "round33_run.py", "round33_watchdog.py")
-MANIFEST_KEYS = ("tool", "kind", "arm", "arms", "agents", "models", "deals", "allocation_sha256", "code", "git", "host",
-                 "workers", "chunk_games", "caps")
+#: the manifest's fields and their JSON types (check_types): a type; (str, None) str or null; (list, str) and (dict, str)
+#: a list of str and a dict of str values; a dict, a nested object with these typed fields
+MANIFEST_TYPES = {"tool": str, "kind": str, "arm": str, "arms": (list, str), "agents": (list, str), "models": (dict, str),
+                  "deals": {"lists": dict, "list_sha256": str}, "allocation_sha256": (str, None), "code": (dict, str),
+                  "git": str, "host": {"id": str, "name": str}, "workers": int, "chunk_games": int,
+                  "caps": {"time_seconds": int, "disk_bytes": int}}
+MANIFEST_KEYS = tuple(MANIFEST_TYPES)
+TYPE_NAMES = {str: "str", int: "int", list: "list", dict: "dict", bool: "bool", None: "null"}
 
 
 # ------------------------------------------------------------------------------------------------ the frozen inputs
@@ -123,6 +129,28 @@ def manifest_sha(out: Path) -> str:
 
 
 # ------------------------------------------------------------------------------------------------ admission
+def check_types(doc: dict, schema: dict, what: str, prefix: str = "") -> None:
+    """Each field of `doc` present in `schema` has its JSON type (MANIFEST_TYPES's forms; bool is never int). SystemExit
+    naming the field and the type it needs."""
+    for k, t in schema.items():
+        if k not in doc:
+            continue
+        v, name = doc[k], prefix + k
+        if isinstance(t, dict):
+            ok, want = type(v) is dict, "dict"
+        elif isinstance(t, tuple) and t[1] is None:
+            ok, want = v is None or type(v) is t[0], f"{TYPE_NAMES[t[0]]} or null"
+        elif isinstance(t, tuple):
+            ok = type(v) is t[0] and all(type(x) is t[1] for x in (v.values() if t[0] is dict else v))
+            want = f"{TYPE_NAMES[t[0]]} of {TYPE_NAMES[t[1]]}"
+        else:
+            ok, want = type(v) is t, TYPE_NAMES[t]
+        if not ok:
+            raise SystemExit(f"round33: {what} field {name!r} must be {want}, not {type(v).__name__} ({str(v)[:60]})")
+        if isinstance(t, dict):
+            check_types(v, t, what, f"{name}.")
+
+
 def check_lists(kind: str, agents: list[str], lists: dict) -> None:
     """Each agent's ordered deal list against its kind's rule (prereg 3; build design "Driver and watchdog")."""
     if not isinstance(lists, dict) or sorted(lists) != sorted(agents):          # (the pin sorts the keys)
@@ -147,7 +175,10 @@ def check_lists(kind: str, agents: list[str], lists: dict) -> None:
 def check_manifest(doc: dict) -> None:
     """Every refusal of a Round 33 run, against the manifest alone and this checkout, model files and host. SystemExit
     on the first mismatch; no game, engine or pool is touched."""
-    if not isinstance(doc, dict) or sorted(doc) != sorted(MANIFEST_KEYS) or doc["tool"] != TOOL:
+    if not isinstance(doc, dict) or sorted(doc) != sorted(MANIFEST_KEYS):
+        raise SystemExit(f"round33: the manifest needs exactly {MANIFEST_KEYS} with tool {TOOL!r}")
+    check_types(doc, MANIFEST_TYPES, "manifest")
+    if doc["tool"] != TOOL:
         raise SystemExit(f"round33: the manifest needs exactly {MANIFEST_KEYS} with tool {TOOL!r}")
     kind, arm, agents = doc["kind"], doc["arm"], doc["agents"]
     if kind not in KIND_ARMS:
@@ -210,7 +241,7 @@ def build_manifest(kind: str, arm: str, workers: int, time_cap: int, disk_cap: i
         raise SystemExit(f"round33: a {kind} run needs a deal list")
     agents = list(lists)
     return {"tool": TOOL, "kind": kind, "arm": arm, "arms": [arm], "agents": agents,
-            "models": {a: MODEL_PINS.get(a) for a in agents},
+            "models": {a: MODEL_PINS.get(a, "") for a in agents},
             "deals": {"lists": lists, "list_sha256": list_sha(lists)},
             "allocation_sha256": allocation()[0] if kind == "a" else None, "code": code_pins(), "git": git_head(),
             "host": {"id": host_id(), "name": platform.node()}, "workers": workers, "chunk_games": chunk_games,
