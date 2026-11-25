@@ -163,13 +163,18 @@ exists. Expected: a JSON with `D` (256, 128, 64 or 32), `loss_cap`, `clear_cap` 
 writes a shortfall D log and no scoring units; then there is no scoring launch. **If D needs a shrink, it prepares the shrunk units
 through the gate pin above.**
 
+The step also saves `$DIR/ledger_prefix.bin`: the first bytes of the host ledger that the D log's snapshot records,
+checked against its `bytes` and `sha256` (added 25 Nov 2026 for the stage 2b r2 loader, finding L9). The scoring run
+appends to the same ledger, so this copy is the only record of the snapshot's bytes. The loader takes it as
+`--ledger-prefix $DIR/ledger_prefix.bin`. Copy it to Linux with the run outputs.
+
 ### 6. Run (Mac)
 
 ```bash
 $PY scripts/round32_p2_campaign.py run --dir $DIR
 ```
 
-The step first checks the D log with `round32_p2_dispatch.verify_dlog` against the scoring units, the settings and the
+The step first checks that `$DIR/ledger_prefix.bin` matches the D log's snapshot, then checks the D log with `round32_p2_dispatch.verify_dlog` against the scoring units, the settings and the
 pinned ledger. It refuses a shortfall. It prints `# the D log verifies`, the pmset line and the exact command:
 `$PY $REPO/scripts/round32_p2_dispatch.py run --campaign $DIR/campaign.json --units $DIR/scoring_units.json --d-log
 $DIR/dlog.json --out $DIR/run --workers W --cap-seconds 21600.0 --disk-cap-bytes 1000000000`. Run the pmset check,

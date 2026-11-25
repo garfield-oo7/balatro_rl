@@ -81,6 +81,7 @@ INDEX_SCHEMA = "round32-p2-capture-index-v1"
 CAMPAIGN, INDEX, LEDGER = "campaign.json", "capture_index.json", "ledger.jsonl"
 UNITS, SUMMARY, SETTINGS = "units.json", "units_summary.json", "settings.json"
 DLOG, SCORING, RUN = "dlog.json", "scoring_units.json", "run"
+LEDGER_PREFIX = "ledger_prefix.bin"     # the host-ledger bytes the D log's snapshot records (stage 2b L9)
 TIMING = re.compile(r"timing_(\d+)$")
 PMSET = "pmset -g batt   # must print: Now drawing from 'AC Power'"
 
@@ -410,9 +411,33 @@ def write_dlog(directory, *, timing_out=None, **expect) -> dict:
             raise CampaignError(f"{timing_out} has no receipt and no exit marker: is the timing launch still running?")
     frames = alloc.frames(c.phase1, c.sample_rows)
     allocation = alloc.allocate(frames)
-    return p2dlog.write_dlog(receipt, c.pins.ledger, allocation, frames=frames, units=units,
-                             units_of=loaders.units_of(c.pins, c.gate), cap_seconds=s["cap_seconds"],
-                             workers=s["workers"], out=c.dir / DLOG, units_out=c.dir / SCORING)
+    dl = p2dlog.write_dlog(receipt, c.pins.ledger, allocation, frames=frames, units=units,
+                           units_of=loaders.units_of(c.pins, c.gate), cap_seconds=s["cap_seconds"],
+                           workers=s["workers"], out=c.dir / DLOG, units_out=c.dir / SCORING)
+    _write_bytes(c.dir / LEDGER_PREFIX, _ledger_prefix(c.pins.ledger, dl))
+    return dl
+
+
+def _ledger_prefix(ledger, dl: dict) -> bytes:
+    """The first `bytes` of the host ledger, which must hash to the D log's recorded snapshot. The loader
+    (`round32_p2_load.check_ledger_prefix`, stage 2b L9) needs exactly these bytes after later charges append."""
+    p = Path(ledger)
+    snap = dl.get("ledger") or {}
+    data = (p.read_bytes() if p.exists() else b"")[:snap.get("bytes", -1)]
+    if len(data) != snap.get("bytes") or _sha(data) != snap.get("sha256"):
+        raise CampaignError("the host ledger no longer starts with the D log's snapshot: the ledger prefix cannot "
+                            "be saved")
+    return data
+
+
+def _check_prefix(d: Path, dl: dict) -> None:
+    path = d / LEDGER_PREFIX
+    if not path.exists():
+        raise CampaignError(f"{path} is missing: the ledger prefix is saved by `dlog`")
+    data = path.read_bytes()
+    snap = dl.get("ledger") or {}
+    if len(data) != snap.get("bytes") or _sha(data) != snap.get("sha256"):
+        raise CampaignError(f"{path} is not the ledger prefix the D log's snapshot records")
 
 
 def run(directory, **expect) -> list[str]:
@@ -422,6 +447,7 @@ def run(directory, **expect) -> list[str]:
     dlog = _read_json(c.dir / DLOG, "D log")
     if dlog.get("shortfall") is not False:
         raise CampaignError("the D log records a timing shortfall: there is no scoring launch")
+    _check_prefix(c.dir, dlog)
     scoring = _read_json(c.dir / SCORING, "scoring units")
     dispatch.verify_dlog(dlog, scoring, SimpleNamespace(workers=s["workers"], cap_seconds=s["cap_seconds"],
                                                         ledger=str(c.pins.ledger)))
