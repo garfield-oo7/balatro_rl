@@ -1,7 +1,8 @@
 # Round 32 amendment A8 v2 FROZEN (25 Nov 2026): coverage-case cells in the pass rule, and the failure veto
 
 **Status.** FROZEN 25 Nov 2026 after council round 2: Sol AGREE (`advisor/round32_A8_sol_r2.md`), Opus AGREE (`advisor/round32_A8_opus_r2.md`). Round 1: `advisor/round32_A8_{sol,opus}_r1.md`. v2 took Opus r1's text for both items; item 2 is the more conservative alternative, which both seats accepted. Item 3 records the freeze clarifications and one conservative addition (see its source line). Later changes need a new reviewed amendment. There are at most 3 rounds; if the seats still disagree after that, the
-more conservative text is adopted. A8 answers the two AMENDMENT NEEDED items from the Sol code review of stage 2b
+
+A8 answers the two AMENDMENT NEEDED items from the Sol code review of stage 2b
 (`advisor/round32_p2s2b_code_review_sol_r1.md`). It sits below A7 and amends A7 items 2 and 18 and stage 2b build call
 9. No Phase 2 run has started, and no Phase 2 outcome has been read.
 
