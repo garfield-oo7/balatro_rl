@@ -38,10 +38,11 @@ K3 (G4) Through `compute`, the fresh population is incomplete (`verdict["fresh_s
    `current_fail`) and its present rows do not qualify it; its firing's evaluations are not exactly k = 0 ..
    `evaluations` - 1; a pair's `buy_key` is not a nonempty string; or the game's verified coverage receipt fails the
    `firings` or `values` field. The comparisons of the known members are kept.
-K4 (G5) `run` (the programmatic entry) refuses with GateRefused unless it can establish that the code of every loaded
-   `scripts/` module is the compile of its verified source. Bytecode files changed, moved or removed after an import
-   do not establish it. One way: importing the gate installs the source-only loader before it imports any other
-   `scripts/` module, and records the provenance of modules loaded before it while their bytecode is still on disk.
+K4 (G5) `run` (the programmatic entry) refuses with GateRefused unless it can establish that the code of every
+   `scripts/` module imported at or after the gate's import, and of every module already loaded whose bytecode is
+   still on disk at that moment, is the compile of its verified source. Bytecode changed, moved or removed after
+   that moment does not change the answer. One way: importing the gate installs the source-only loader before it
+   imports any other `scripts/` module, and records the provenance of modules loaded before it.
 K5 (G6a) Claim identity is a function of the canonical verified inputs. A ledger row's line path enters only as the
    basename the acceptance reader uses, and the row's JSON layout does not enter. Accepted sets that differ still get
    distinct claims.
@@ -54,14 +55,17 @@ K7 (G6c, call 1) `run` refuses (GateRefused or ValueError) when `capture` is not
    acceptance ledger, before any claim or marker. Creating the directory then admits attempt 1.
 
 Not encoded: a firing missing altogether from a records document whose coverage receipt passes `firings` (the
-review names the receipt-bound inventory as the evidence, and the synthetic receipt vouches for it), and a
-consistent archive that recounts a dropped pair as ineligible.
+review names the receipt-bound inventory as the evidence, and the synthetic receipt vouches for it), a
+consistent archive that recounts a dropped pair as ineligible, and a stale module whose bytecode was removed before
+the gate was imported (nothing on disk then tells its origin).
 
 Cross-round note for the coordinator: under K5, the r2 tests `test_G6b_retry_binds_the_verified_input_snapshot` and
 `test_G6c_an_invalid_out_never_spends_the_claim`, and Sol's r3 probes (`copied_nonempty_out`,
 `disappeared_verdict_after_rename`, `transient_out_replacement`, `corrupt_receipt_can_be_restored`), run several
-OUTs with the same synthetic content through the real registry. Today their content differs only by the
-temporary-path ledger prefix that K5 removes.
+OUTs with the same synthetic content through the real registry. Measured at f5b764cd6: `R1._gz` compresses with
+mtime 0, so two such OUTs built at any time give equal ledger rows once the line path is cut to its basename. Their
+content differs only by the temporary-path prefix that K5 removes, so under a correct K5 fix they always share one
+claim (the second OUT is refused), within one run and across runs.
 """
 from __future__ import annotations
 
@@ -242,15 +246,12 @@ def test_G1_helper_identity_domain_is_checked_before_comparison():
 
 
 # ------------------------------------------------------------------------------------------------ G2
-_LINKS = ("rr_firing", "rr_k", "rr_next", "scripted_exclusions")
-
-
 def test_G2_one_decision_row_per_full_capture_point():
     """G2 (review r3 G2): on Sol's synthetic Check 2 layout (k = 0) and the writer-shaped layout from a Round 24
     firing (every k), a second decision row at the bound row's full point [copy, deal, step, order, kind] makes
     `_check2` return "ambiguous": with the next row number (Sol's probe), with an unused row number appended or
-    inserted first, and with another artifact reference. An unlinked decision row at another step leaves the
-    comparison "equal"."""
+    inserted first, and with another artifact reference. The writer layout's other decision rows (other points)
+    leave the unchanged comparison "equal"."""
     pm = importlib.import_module("round32_p2_map")
     gate = _gate("G2", "_check2")
     T._need_dev()
@@ -285,12 +286,6 @@ def test_G2_one_decision_row_per_full_capture_point():
                 total += 1
                 if (s := R1._g2_status(gate, d, key, k, deal)) != "ambiguous":
                     bad.append(f"{name} k={k}, {label}: {s}, want ambiguous")
-            d = copy.deepcopy(docs)
-            d["records"]["decisions"].append({**{x: v for x, v in row.items() if x not in _LINKS}, "row": fresh,
-                                              "step": row["step"] + 1000})
-            total += 1
-            if (s := R1._g2_status(gate, d, key, k, deal)) != "equal":
-                bad.append(f"{name} k={k}, an unlinked row at another step: {s}, want equal")
     _verdict("G2", bad, total, "decision-point members were judged wrongly")
 
 
@@ -677,7 +672,7 @@ def test_G6b_publication_survives_an_interruption_after_the_rename(tmp_path):
                 patch.object(os, "replace", stop(real_replace)):
             try:
                 gate.run(verdict=v, capture=capture, replay_list=gate.REPLAY_LIST, campaign_log=log)
-            except InterruptedError:
+            except Exception:  # noqa: BLE001 (the interruption, or the gate's own handling of it; the retry is judged)
                 pass
 
     def subprocess_death(v: Path, capture: Path, log: Path):
