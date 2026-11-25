@@ -738,6 +738,11 @@ def test_a_clean_finished_out_certifies_and_a_changed_one_does_not(tmp_path):
     out = tmp_path / "out"
     assert watchdog(out, finished_child(out)).returncode == 0 and exit_code(out) == "0"
     assert R.certify(out)["results_sha256"] == hashlib.sha256((out / "results.json").read_bytes()).hexdigest()
+    import gzip                                                          # finalize_panel.py's form certifies too
+    (out / "results.json.gz").write_bytes(gzip.compress((out / "results.json").read_bytes()))
+    os.replace(out / "results.json", tmp_path / "results.json.aside")
+    assert R.certify(out)["kind"] == "b1"
+    os.replace(tmp_path / "results.json.aside", out / "results.json")
     W.exit_path(out).write_text("1\n")
     with pytest.raises(SystemExit, match="exit"):
         R.certify(out)

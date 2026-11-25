@@ -665,7 +665,13 @@ def certify(out: Path) -> dict:
     done = json.loads((out / "done.json").read_text())
     if done.get("manifest_sha256") != manifest_sha(out):
         raise SystemExit(f"round33: done.json's manifest_sha256 is not OUT's manifest ({manifest_sha(out)})")
-    if done.get("results_sha256") != hashlib.sha256((out / "results.json").read_bytes()).hexdigest():
+    gz = out / "results.json.gz"                          # finalize_panel.py's compressed form
+    if not (out / "results.json").exists() and gz.exists():
+        import gzip
+        results = gzip.decompress(gz.read_bytes())
+    else:
+        results = (out / "results.json").read_bytes()
+    if done.get("results_sha256") != hashlib.sha256(results).hexdigest():
         raise SystemExit("round33: done.json's results_sha256 is not results.json's bytes")
     if done.get("validity") != [] or done.get("ao_check") != "pass":
         raise SystemExit(f"round33: done.json records validity {done.get('validity')} and ao_check "
