@@ -1,0 +1,13 @@
+VERDICT: DISAGREE
+
+1. **Blocking. Two stopped observations do not verify a continuous Mac pause.** A1 v3 at `b16e2060f` treats the interval between two stopped observations as paused. In a local Linux probe, a one-process group was stopped at both observations and acknowledged work after `SIGCONT` before the second `SIGSTOP`. Deducting the entire interval can hide active time and certify a run over its frozen cap. A1.1 requires verified pauses, so the implementation rule must require evidence that covers the interval. Replace the passage from “If an out-of-band pause is discovered” through “charged as active time” with the following text.
+
+   > If an out-of-band pause is discovered, log it and reconcile it before making a Mac cap decision that depends on the interval. Exclude only the time for which reliable timing evidence establishes that the entire run process group remained stopped. Stopped observations at both ends of an interval are insufficient without evidence that rules out intervening work. Charge the rest of the interval as active time using a verified elapsed upper bound. If no such bound can be established, refuse certification.
+
+2. **Review scope.** A1.1 includes `native/` alongside `scripts/` and `tests/` in the r4 diff and launch-head check. Its severity rule covers wrongful refusals and applies to serious defects found outside the review scope. The paragraph on prescribed behaviour resolves Opus r2 point 1 once the Mac pause criterion above is corrected.
+
+3. **Disposition.** A1.2 combines Sol r2's deadline transition with Opus r2's arm scope. Arms named by r4 or with uncertain dependence stay blocked and pending until section 7 makes them unresolved at the original deadline. A1.2a closes the route to patching code for launch after r4. Section 8's order and Q4 still govern.
+
+4. **Recovery and evidence.** The same-sample recovery timestamp, `CLOCK_MONOTONIC_RAW` with `kern.bootsessionuuid` on Mac, and the matching-boot and elapsed-bound requirements resolve Sol r2 point 5. The Linux wall-time rule includes pauses and sleep. Linux fit includes the final write and uses the whole-second floor of the frozen conversion, with the pinned (a) fallback when no Mac price exists. The C2-O checks keep the authenticated exact shard set and bind the check to the bytes read.
+
+5. **Frozen plan.** The frozen v3 hash matches campaign row 1404. Gate values, allocations, cap values and the conversion formula, the host and power rules, and the 72 h start limit remain in force. The deadline is 29 Nov 2026 03:37:48 SGT. A1.3's notice and scheduling target grant no launch authority. No games ran.

@@ -1,4 +1,10 @@
-# Round 33 Step 1 amendment A1 v3: one scoped verification round after build review r3 (DRAFT, 26 Nov 2026)
+# Round 33 Step 1 amendment A1 v4: one scoped verification round after build review r3 (PASSED, 26 Nov 2026)
+
+**v4, final (about 09:10 SGT 26 Nov).** Council round 3 of 3: Opus AGREE (`advisor/round33_a1_opus_r3.md`), Sol
+DISAGREE on one passage (`advisor/round33_a1_sol_r3.md` point 1: two stopped observations do not verify a continuous
+pause). Under AGENTS.md Autonomy the more conservative text is taken: Sol's replacement for the Mac pause passage
+(it excludes less active time), and Opus's non-blocking A1.2 wording (it blocks at least as many arms). The
+prescribed-behaviour paragraph is aligned to it. No other change. A1 takes effect at its pass row.
 
 **v3 (about 08:40 SGT 26 Nov).** Folds in council round 2: `advisor/round33_a1_sol_r2.md` (DISAGREE, points 2, 4, 5,
 exact texts taken) and `advisor/round33_a1_opus_r2.md` (DISAGREE, points 1, 2; notes 4, 5). Where they met (Opus 1's
@@ -34,8 +40,8 @@ what follows from it.
   let a run exceed its frozen cap undetected, or refuse, cap or leave unresolved a run or arm that v3 admits.
 
 For this rule, "v3 admits" means v3 as read through the interpretations below once the council passes A1. Behaviour
-they prescribe is not a finding: excluding only verified out-of-band pauses and charging intervals that cannot be
-verified, refusing certification when no time bound can be established, and the floored Linux cap with the Linux fit
+they prescribe is not a finding: excluding only out-of-band pause time that reliable evidence shows the whole group spent
+stopped, and charging the rest of every such interval (in this build: every out-of-band stop is charged and logged), refusing certification when no time bound can be established, and the floored Linux cap with the Linux fit
 under it. r4 checks that the code implements them.
 
 It does not re-review code that r3 found sound. A defect r4 finds outside this scope that meets the severity rule is
@@ -44,7 +50,7 @@ at the r4 head, or at a head whose `scripts/`, `native/` and `tests/` equal it. 
 follow the owner's 24 Nov 2026 global rule, which supersedes the project AGENTS.md's 12 Nov xhigh/priority text.
 
 **A1.2 Disposition after r4.** If r4 reports a blocking finding, log it and report it to the owner. Under A1,
-every arm that r4 names, or whose dependence on the affected path is in doubt, stays blocked from launch. An affected
+every arm that r4 names, that depends on the affected path, or whose dependence on it is in doubt, stays blocked from launch. An affected
 arm remains pending until section 7's 72 h deadline, when its failure to start makes it unresolved. An unresolved (a)
 or (b1) stops the teacher (Q4). An unaffected arm may proceed only if its prerequisites, section 8's order and the
 original start deadline permit it. There is no fifth round. Log non-blocking findings and apply the frozen launch
@@ -66,11 +72,12 @@ frozen. The fixes implement the frozen text; where a fix chooses an interpretati
 
 - **Mac active time vs Linux wall time (section 7).** Mac caps count elapsed time while the run's processes run,
   summed over resumed segments, excluding verified process-group pauses and system sleep. The watchdog records planned
-  pauses (its pause command). If an out-of-band pause is discovered, log it and reconcile it from reliable timing
-  evidence before making a Mac cap decision that depends on the interval. Exclude the verified pause. If the interval
-  cannot be reconciled, refuse certification. The build verifies such a pause as the interval between consecutive ticks
-  at which every process of the run's group was observed stopped; intervals adjoining a running or unreadable
-  observation are charged as active time.
+  pauses (its pause command). If an out-of-band pause is discovered, log it and reconcile it before making a Mac cap decision that depends on the
+  interval. Exclude only the time for which reliable timing evidence establishes that the entire run process group
+  remained stopped. Stopped observations at both ends of an interval are insufficient without evidence that rules out
+  intervening work. Charge the rest of the interval as active time using a verified elapsed upper bound. If no such
+  bound can be established, refuse certification. (This build has no such evidence, so it charges every out-of-band
+  stop and logs it as `oob_pause`.)
   Linux caps count elapsed wall time from launch through the final write, including pauses and sleep.
 - **Crash recovery.** The active total and the recovery timestamp are persisted from the same sample before any delayed
   ledger write. After confirming the old process group is gone, the elapsed interval from the last trustworthy sample
