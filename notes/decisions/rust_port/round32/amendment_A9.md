@@ -1,7 +1,6 @@
-# Round 32 amendment A9 v3 DRAFT (25 Nov 2026): outside credit for direct-pilot eligibility
+# Round 32 amendment A9 v3 FROZEN (25 Nov 2026): outside credit for direct-pilot eligibility
 
-**Status.** DRAFT v3 for council round 3, the last. After round 3, if the seats still disagree, the more conservative
-text is adopted.
+**Status.** FROZEN 25 Nov 2026 after council round 3: Sol AGREE and Opus AGREE (`advisor/round32_A9_{sol,opus}_r3.md`).
 - Round 1: both seats DISAGREE (`advisor/round32_A9_{sol,opus}_r1.md`). Both found two further refusal routes (a
   direction mismatch that resolves, and an E that stops straddling the floor). v2 took Opus r1's replacement.
 - Round 2: Opus AGREE (`advisor/round32_A9_opus_r2.md`). Sol DISAGREE (`advisor/round32_A9_sol_r2.md`) with a fourth
@@ -10,6 +9,14 @@ text is adopted.
   an unvalidated cell that is not a coverage case, and v2 drops its negative contribution. v3 adopts Sol r2's
   replacement text verbatim: the checks run over "pilot coverage cells", the A7 coverage cases plus unvalidated cells
   that could validate at the frozen allocation. It is stricter than v2 at every point.
+- Round 3: both seats reran every world, before and after one refusal. v3 blocks all six refusal routes, and the
+  positive controls stay eligible (0.608). Opus also replaced the refusal with an unfinished unit; v3 blocks that too.
+
+**Freeze clarifications (coordinator, the more conservative reading where Opus r3 named two):**
+- "Apply this check at every E level" means both readings: the direction check applies whatever E's value (whether or
+  not the rule clears the floor), and at every conversion at which E is reported.
+- For the additional pilot coverage cells, the own-rule AUC activation test uses allocated support at the frozen
+  allocation (A7 item 7, as the estimator's validation does), not possible support.
 
 A9 answers the AMENDMENT NEEDED item of the Sol stage 2b code review r2 (`advisor/round32_p2s2b_code_review_sol_r2.md`).
 It sits below A8 and amends A8 item 3's last bullet, for direct-pilot eligibility only. It changes no status, and no
