@@ -508,7 +508,7 @@ def check_r33_row(row: dict) -> None:
         raise ValueError(f"{where}: fully_scored_negative flag {row['fully_scored_negative']} disagrees with its fields")
     if int(row["r_guard"]) == 1 and int(row["ante"]) not in QUAL_ANTES:
         raise ValueError(f"{where}: r_guard 1 at ante {row['ante']}")
-    if row["outcome"] == "swap" and any(str(row[k]) != "1" for k in MASKS):
+    if row["outcome"] == "swap" and not all(row[k] == 1 or row[k] == "1" for k in MASKS):
         raise ValueError(f"{where}: swap with mask results {[row[k] for k in MASKS]}")
 
 
