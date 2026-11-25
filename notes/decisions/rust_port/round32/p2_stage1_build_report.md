@@ -623,3 +623,180 @@ claim. Once the OUT is restored, the same freeze runs as attempt 1. A bound-abse
 **How to run the gate (replaces the r1 notes on the claim).** The claim no longer lives beside the campaign log. The
 log may move. After an attempt with no verdict, add a `gate_retry` row and rerun with the same `--verdict`,
 `--capture` and `--campaign-log` paths, over an unchanged OUT, on the same machine and repository.
+
+## r3 fixes (code review r3, Sol, last round)
+
+**Goal.** Make the r3 required fixes of `advisor/round32_p2s1_code_review_sol_r3.md` hold as families: G1, G2, G4
+(four probes), G5, G6a, G6b (two), G6c, and the CHANGE rulings on calls 1, 6 and 10. The binding route ruling is
+`advisor/round32_gate_r3_route_{sol,opus}.md` with the coordinator's campaign-log row: Q1 (b), Q2 keep all members.
+The coordinator's later ruling on K7 against three earlier probe members is below. Only
+`scripts/round32_replay_gate.py` changed in production code. Written by the r3 fix child (Opus 5.5, poteto-mode),
+25 Nov 2026.
+
+**Result.** The gate code is final at `fcb3e1c64`. `f410c390a` (stage 2a's dispatcher, a new file the gate does not
+load) sits on top.
+1. `tests/test_round32_p2_stage1_r3.py`: 8 of 8 pass, unedited.
+2. At `fcb3e1c64`: r3 8, r2 11 (registry setup changed only), r1 17, stage 1 40, vectors 2, alloc 28 and
+   `test_ao_rule.py` 11 gave 117 passed in 6 min 12 s. The stage 2a child committed `f410c390a` near the end of that
+   run. `pytest --collect-only tests/test_round32_p2_stage2a.py` collects 40 tests (its imports load).
+3. Probes:
+   - r3 through `run_isolated.py`: 15 of 15 GREEN, exit 0.
+   - r1 unchanged and run directly: 12 of 13. `run_once` is RED because its capture folder is missing (K7).
+   - r2 unchanged and run directly: 7 of 9. `retry_while_running` and `duplicate_freeze_log` are RED for the same
+     cause.
+   - Through `run_prior_isolated.py`: 22 of 22 GREEN (r1 13, r2 9), exit 0.
+4. Second pass: at `f410c390a`, the G6 tests of r1, r2 and r3 (`-k G6`, 13 tests) and `run_isolated.py` (15 of 15)
+   ran green twice in a row, at the same commit.
+
+### Commits
+
+| Commit | Items |
+|---|---|
+| `23e8d86b7` | G1 helper identity domain (both checks); G2 one decision row per full capture point; G4 unestablished qualification is a gap |
+| `6fa9150a8` | G5 provenance at import and source-only imports for every process; G6a canonical snapshot; G6b compute over the claimed snapshot, durable publication; G6c capture directory required |
+| `63e9ff82e` | test setup: per-scenario claim registry in the two named r2 tests; `facts/p2s1_cr_sol3/run_isolated.py`; `run_prior_isolated.py` |
+| `fcb3e1c64` | G6c: the missing directory refusal is GateRefused, not ValueError (final code) |
+| (this report's commit) | this section |
+
+### Construction per item
+
+**G1. Identity domain.** `_helper_domain` requires the four shape fields, an int (not bool, float or string) `type`
+naming Reroll, SellCard or BuyCard, and `entity_sid` None for a Reroll and an int for a sale or buy. Check 1 calls it
+on every fixture helper, and a helper outside the domain is "unavailable". `archived_firing` calls it on every
+archived helper, so Check 2 holds the same domain.
+
+**G2. One row per point.** `bound_decision` counts the records document's decision rows at the bound row's full
+point [copy, deal, step, order, kind]. Any count other than one is "ambiguous", whatever the row numbers or artifact
+references.
+
+**G4. Qualification must be established.** `selection_facts` reports a gap, so the population is incomplete and the
+verdict cannot pass, for each of these:
+- a firing whose evaluations are not exactly k = 0 .. `evaluations` - 1;
+- a pair whose `buy_key` is not a nonempty string;
+- an evaluation in scope on its own row (Ante 4-8, neither private joker on the board) whose present rows show no
+  private buy and whose eligible set is short of `pairs_legal` minus `inel_*` (`_eligible_count`). R's
+  `current_fail` leaves the set short, because R stops before recording the pairs it counted;
+- r2's count and identity rules, as before.
+
+An evaluation whose present rows show a private buy is still selected and compared (call 7, ACCEPT). `compute` also
+sends a non-excluded accepted game whose verified coverage receipt fails `firings` or `values` (`SELECTION_FIELDS`) to
+the unknown list. Its evaluations are not selected, and the other games' members are kept. Q2 kept both
+qualifying-game members, so this holds even when the game's rows would qualify. `_slim` now keeps `evaluations` and
+the R row's pair counts.
+
+**G5. Provenance at import (call 6, CHANGE).** At the top of the gate, before any other `scripts/` import:
+- `_provenance` records, for every `scripts/` module already loaded (the gate itself included), whether a bytecode
+  file at its cache path that the source loader would accept holds other code;
+- `_source_only_imports` installs the source-only path hook, so every later `scripts/` import compiles from source
+  and never reads or writes a `.pyc`. Before r3 only the CLI did this.
+
+`run` (through `_refuse_unless_frozen`) then refuses when a module's recorded provenance was not its source, or when a
+module was loaded later by anything but the source-only loader (`_unverified_code`). Bytecode moved, deleted or
+replaced after the import changes nothing. A stale gate built from this source records its own provenance as stale
+and refuses.
+
+**G6a. Canonical claim identity (call 1, CHANGE).** `_snapshot` hashes only what `accepted_games` reads, per game:
+- the key;
+- the line's basename and sha256 (the line binds every part's path, sha256 and size);
+- the parts bound absent;
+- the coverage receipt's basename and sha256.
+
+A rebased, relative or bare line path, or another JSON layout of the ledger, gives the same claim. Different accepted
+sets give different claims. The empty-OUT path discriminator and the OUT-path index stay, as call 1 rules.
+
+**G6b. Claimed snapshot and durable publication (call 10, CHANGE).**
+- `run` verifies and claims `(games, snapshot)`, then runs `compute` inside a context (`_PINNED`, a ContextVar) in
+  which `_verified_out` returns the claimed games. Selection and both checks read the claimed acceptance rows, and
+  every part read from disk must still hash to the claimed row (`_accepted_part`), or the run raises before
+  publishing. The recheck after `compute` stays.
+- `_publish` makes `publishing` before the rename and `published` after it. A retry that finds `publishing` with the
+  temporary file gone records `published` and is refused. If the temporary file is still there, the stop came before
+  the rename and the one retry runs.
+
+**G6c. Capture directory.** `_snapshot` refuses with GateRefused when `capture` is not an existing directory, even
+with no ledger, before any claim or marker. Once the directory exists, attempt 1 runs.
+
+### Test setup changes (route ruling Q1)
+
+In `tests/test_round32_p2_stage1_r2.py`, the only change is claim-registry setup:
+- a helper `_fresh_registry(gate, base)` patches `gate._claims_root` with a fresh `claims-<uuid4>` folder under the
+  test's `tmp_path`;
+- `test_G6b_retry_binds_the_verified_input_snapshot` gets one registry per case, shared by its attempt and retry;
+- `test_G6c_an_invalid_out_never_spends_the_claim` gets one per broken-OUT scenario (refused run and restored run),
+  one for the wrong-capture scenario (both runs) and one for the bound-absent scenario;
+- `import uuid` was added.
+
+No assertion, case list or docstring changed.
+
+`facts/p2s1_cr_sol3/run_isolated.py` follows the Opus ruling text:
+- it imports `probe.py` unchanged and runs each `PROBES` function in order;
+- each function runs with `gate._claims_root` replaced by `tempfile.mkdtemp(prefix=f"claims-{name}-{uuid4().hex}-")`
+  in the probe folder, shared within the probe;
+- it imports only the standard library before `probe`, prints `probe.py`'s GREEN/RED format and exits nonzero on any
+  RED. Run it with `python -B`.
+
+`probe.py` sha256 is `80839f92fad920c7cb6198b3a3e16d3f3f42d9680caebbf0478d3574b1325cb2`, both at `f5b3eea54` (its only
+commit) and in the working tree.
+
+**K7 against the r1 and r2 probes (coordinator ruling, logged).** Three earlier probe members call `run` on a capture
+folder they never create: r1 `run_once`, r2 `retry_while_running` and r2 `duplicate_freeze_log`. K7 refuses that, so
+they fail when run unchanged and directly. `facts/p2s1_cr_sol3/run_prior_isolated.py` imports both probe files
+unchanged and runs all their functions with a fresh registry each. For the three members only, it makes
+`tempfile.TemporaryDirectory` return its folder with an empty `capture/` inside. Those three count as passing only
+through that runner.
+
+**Freeze-row wording (Sol ruling, verbatim):**
+
+> Reran the original Sol r3 probe functions with the probe source and assertions unchanged. The test runner supplied a
+> fresh scratch claim registry per claim-bearing probe it invoked in process. All runs within each such probe shared
+> that registry. The two r2 tests used the same scenario-level isolation.
+
+### New judgment calls (for the coordinator; r3 was the last review round)
+
+1. **`current_fail` makes the fresh population incomplete in production.** Any in-scope evaluation whose R stopped at
+   `current_fail` now has an unestablished qualification, because no r_pairs row records its counted pairs. One such
+   evaluation in any non-excluded accepted game makes the verdict incomplete. That is what r3 requires, but it may
+   decide the production verdict. How often it happens in the Phase 1 OUT is unknown: the firewall keeps me out of
+   that data.
+2. **A failed `firings` or `values` coverage field drops the whole game from selection.** The receipt names no pair
+   or value, so none of the game's evaluations stays established. If production receipts often fail these fields,
+   the verdict is incomplete.
+3. **The pin is per thread of control (a ContextVar)**, set only around `compute` inside `run`. `compute` called
+   directly (tests, rehearsal) still reads the ledger, as before.
+4. **The source-only hook is process-wide once the gate is imported.** In a test process, later `scripts/` imports
+   compile from source and write no `.pyc`. A module loaded before the gate whose bytecode was already gone at that
+   moment is accepted (K4's stated scope; the r3 tests leave it unencoded).
+5. **Publication evidence leans on the temporary file.** `publishing` with the temporary file gone counts as
+   published. Deleting the temporary file by hand after a crash before the rename would turn an allowed retry into
+   a refusal. That is the conservative direction.
+6. **The missing-directory refusal is GateRefused.** K7 allows GateRefused or ValueError. The r1 probe's loop catches
+   only AssertionError, so a ValueError would have aborted that probe file at `run_once` and skipped
+   `fresh_verdict_membership`. With GateRefused, the direct run reports `run_once` RED and runs the rest.
+7. **Leftover synthetic folders.** The r3 probe and both runners make folders in the `facts/p2s1_cr_sol3/`,
+   `p2s1_cr_sol1/` and `p2s1_cr_sol2/` folders (`claims-*`, and the probe's own `copy-*`, `transient-out-*` and
+   others; the probe keeps them by design). They are untracked. Removing them is the owner's call.
+
+### How to run the gate (production; replaces the earlier notes)
+
+Run it on the Linux box, against this repository, whose git common directory is
+`/home/lostcase/personal_projects/balatro_rl/.git`. The claim registry is `round32-gate-claims/` inside it. Use a
+worktree of this repository, not a separate clone: a clone has its own registry. Run the one authorized retry from the
+same repository and at the same verdict, capture and campaign-log paths.
+
+```bash
+cd /home/lostcase/personal_projects/balatro_rl
+git worktree add /tmp/round32_gate <gate_head>
+cd /tmp/round32_gate
+git rev-parse --git-common-dir            # must print /home/lostcase/personal_projects/balatro_rl/.git
+~/.cache/jdvenvs/py-rust023/bin/python scripts/round32_replay_gate.py \
+  --verdict <verdict folder>/replay_gate_verdict.json \
+  --capture <production dispatcher OUT>/capture \
+  --campaign-log /home/lostcase/personal_projects/balatro_rl/notes/decisions/jackdaw_rust_upgrade_campaign.tsv
+```
+
+- `--capture` must be an existing directory: the `capture/` folder of the production OUT, which must be on the Linux
+  box.
+- The campaign log needs the freeze row (`phase` freeze, `gate_head=` and `map_sha256=`). The gate reads the log and
+  never writes it.
+- After an attempt with no verdict, add a `gate_retry` row naming the same `gate_head=` and `map_sha256=`. Then rerun
+  the same command over the unchanged OUT.
