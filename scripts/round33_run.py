@@ -469,27 +469,81 @@ def ckpt_lines(path: Path) -> int:
     return sum(1 for line in open(path) if line.strip()) if path.exists() else 0
 
 
+class Stopped(RuntimeError):
+    """A chunk not started because another chunk of the run failed (the pool's stop flag was set)."""
+
+
+_STOP = None                                              # the pool's stop flag, in each worker (pool_init)
+
+
+def pool_init(stop) -> None:
+    """Each worker: one torch thread, and the run's shared stop flag."""
+    global _STOP
+    from machine import cap_torch_threads
+    cap_torch_threads(1)
+    _STOP = stop
+
+
 def play_chunk(args: tuple) -> tuple[dict, float, int]:
-    """One chunk in a worker: (run_job's result, end-to-end seconds including the model load, games played now)."""
+    """One chunk in a worker: (run_job's result, end-to-end seconds including the model load, games played now). A
+    chunk never starts once the stop flag is set, and a chunk that raises sets it before the error leaves the worker,
+    so the chunk the pool already queued behind it cannot start either (Sol r1 finding 7)."""
     import time
 
     from rust_shop_panel import run_job
     job, ckpt, tag = args
+    if _STOP is not None and _STOP.is_set():
+        raise Stopped(f"{job[0]} {tag}: not started, another chunk failed")
     path = Path(ckpt) / f"{job[0]}_{job[1]}{tag}.jsonl"
     before, t0 = ckpt_lines(path), time.perf_counter()
-    res = run_job(job, ckpt, tag, False)
+    try:
+        res = run_job(job, ckpt, tag, False)
+    except BaseException:
+        if _STOP is not None:
+            _STOP.set()
+        raise
     return res, time.perf_counter() - t0, ckpt_lines(path) - before
 
 
-def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
-    """Every chunk on one pool of `workers` processes; (merged results, worker-seconds, games played now)."""
-    from concurrent.futures import ProcessPoolExecutor
+def stop_pool(pool, stop) -> None:
+    """Set the stop flag, cancel every queued chunk and kill the workers (their in-flight games end now)."""
+    stop.set()
+    procs = list((pool._processes or {}).values())        # ProcessPoolExecutor has no public kill before 3.14
+    pool.shutdown(wait=False, cancel_futures=True)
+    for proc in procs:
+        proc.kill()
+    for proc in procs:
+        proc.join(10)
+    pool.shutdown(wait=True)
 
-    from machine import cap_torch_threads
+
+def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
+    """Every chunk on one pool of `workers` processes; (merged results, worker-seconds, games played now). The first
+    chunk that raises (identity, isolation, mask, HalfSwap, validity, execution: any exception) stops the arm (prereg
+    7): no further chunk starts, the workers are killed, OUT/invalid.json records the error, and SystemExit."""
+    import multiprocessing as mp
+    from concurrent.futures import FIRST_EXCEPTION, ProcessPoolExecutor, wait
+
     from rust_shop_panel import merge_chunks
     args = [(job, str(Path(out) / "ckpt"), tag) for job, tag in chunks(doc)]
-    with ProcessPoolExecutor(doc["workers"], initializer=cap_torch_threads, initargs=(1,)) as pool:
-        got = list(pool.map(play_chunk, args))
+    ctx = mp.get_context()
+    stop = ctx.Event()
+    pool = ProcessPoolExecutor(doc["workers"], mp_context=ctx, initializer=pool_init, initargs=(stop,))
+    try:
+        futures = [pool.submit(play_chunk, a) for a in args]
+        wait(futures, return_when=FIRST_EXCEPTION)
+    except BaseException:
+        stop_pool(pool, stop)
+        raise
+    failed = [(a, f.exception()) for a, f in zip(args, futures) if f.done() and not f.cancelled() and f.exception()]
+    if failed:
+        stop_pool(pool, stop)
+        (job, _, tag), err = next(((a, e) for a, e in failed if not isinstance(e, Stopped)), failed[0])
+        text, chunk = f"{type(err).__name__}: {err}", f"{job[0]} {job[1]}{tag}"
+        write_atomic(out, "invalid.json", json.dumps({"error": text, "chunk": chunk}, indent=1) + "\n")
+        raise SystemExit(f"round33: chunk {chunk} failed, the run stops (prereg 7) and is unresolved: {text}")
+    pool.shutdown(wait=True)
+    got = [f.result() for f in futures]
     parts = [r for r, _, _ in got]
     merged = merge_chunks(parts)
     check_merged(parts, merged)
@@ -548,7 +602,7 @@ def write_atomic(out: Path, name: str, text: str) -> None:
 
 def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     """Admit, play (resuming), verify, then write OUT/results.json and OUT/done.json. A done OUT is left as it is; a
-    capped OUT is refused."""
+    capped OUT, or an unresolved one (OUT/invalid.json: a failed chunk or check), is refused."""
     import time
     from dataclasses import asdict
 
@@ -561,6 +615,8 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
         return json.loads((out / "done.json").read_text())
     if (out / wd.CAPPED).exists():
         raise SystemExit(f"round33: {out / wd.CAPPED} exists; a capped run never starts again")
+    if (out / "invalid.json").exists():
+        raise SystemExit(f"round33: {out / 'invalid.json'} exists; an unresolved run never starts again")
     doc = admit(out, sha256, i0)
     check_watchdog(out, doc)
     msha = manifest_sha(out)
