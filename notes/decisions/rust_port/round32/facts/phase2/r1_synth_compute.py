@@ -152,7 +152,7 @@ for n, path in enumerate(DEV):
                          "rerolls": k, "helper_trace": helpers})
         if n < N - 2:
             replay_rows.append({"copy": str(COPY), "deal": str(deal), "visit": str(visit), "step": str(step),
-                                "rerolls": str(k)})
+                                "firing_stop": stop, "rerolls": str(k)})
             n_evals += k + 1
     pubdoc = rc.jsonable({"schema": rc.SCHEMA + "/public", "copy": COPY, "deal": deal, "records": pub_recs,
                           "blobs": pub_store.blobs})

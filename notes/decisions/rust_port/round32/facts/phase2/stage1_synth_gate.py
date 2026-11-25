@@ -1,4 +1,8 @@
-"""Stage 1 development probe (Round 24 states only, A3 item 1 firewall).
+"""RETIRED at code review r1 (superseded by r1_synth_compute.py): its rows are not writer-shaped (every k at the firing
+step, no proposal or rr_firing), its replay list is not the pinned one, and its OUT has no ledger, so the r1 gate refuses
+or marks it unavailable. Kept for its .out, the stage 1 evidence at 0240da39c.
+
+Stage 1 development probe (Round 24 states only, A3 item 1 firewall).
 
     python stage1_synth_gate.py OUT_DIR N   (from the worktree root; builds OUT_DIR/capture from N Round 24 games and runs the gate)
 

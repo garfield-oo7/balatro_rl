@@ -27,7 +27,8 @@ acceptance stops the run. Replay and fresh inputs come only from accepted games.
 
 - **Check 1** (per firing): the fixture's full snapshot, `round32_rr_bare.fire(exact_history=True)` with the original
   deal and visit; the initial hash, the ordered helper actions (type and entity sort id), every post-step hash and the
-  stop compare with the fixture.
+  stop compare with the fixture. A fixture or archived firing whose stop and reroll count are not its replay-list
+  row's (`firing_stop`, `rerolls`) makes that firing's comparisons unavailable (`_listed`).
 - **Check 2** (per evaluation k, 49 in all; `_check2`): the evaluation's decision row is bound to its firing, visit,
   count, point (the kind (a) exit at k = 0, the kind (b) post-reroll point at k >= 1), artifact keys and public digest
   (`bound_decision`, G2). Its public part is rebuilt by the frozen map with draw `round32-p2-A:0`, after the
@@ -144,7 +145,7 @@ def check2_fire(game, deal: int, visit: int, rerolls: int = 0, recorded: dict | 
         out.refusal = rb.PRIVATE_HISTORY
         return out
     if recorded is not None:
-        why, plan = rb.recorded_plan(game, k, recorded)
+        why, plan = rb.recorded_plan(game, k, recorded, forbid=())   # A5: trades on merit
         if why:
             out.refusal = why
             return out
@@ -372,12 +373,22 @@ def bound_decision(docs: dict, key: str, k: int, deal: int) -> dict:
             "rr78": {"rerolls": k, "next": ev["next"], "sell_sid": legs[0], "buy_sid": legs[1]}}
 
 
-def _check2(game_docs: dict, key: str, k: int, deal: int) -> dict:
-    """One Check 2 evaluation (A3 item 3, A5) from its bound decision row's public and hidden parts."""
+def _listed(found: dict, row: dict | None, where: str) -> None:
+    """The archived firing (or fixture) is the replay list's row: its stop and reroll count (code review r1 call 19)."""
+    if row is not None:
+        _need([found.get("stop"), found.get("rerolls")] == [row["firing_stop"], int(row["rerolls"])],
+              f"{where}: stop {found.get('stop')!r}, rerolls {found.get('rerolls')!r} are not the replay list's "
+              f"{row['firing_stop']!r}, {row['rerolls']}")
+
+
+def _check2(game_docs: dict, key: str, k: int, deal: int, listed: dict | None = None) -> dict:
+    """One Check 2 evaluation (A3 item 3, A5) from its bound decision row's public and hidden parts; `listed`, the
+    replay-list row of a replay firing (None for a fresh member)."""
     if any(game_docs.get(x) is None for x in ("records", "public", "hidden")):
         return {"status": "unavailable", "why": "capture part absent"}
     try:
         b = bound_decision(game_docs, key, k, deal)
+        _listed(b["record"], listed, "the archived firing")
     except ArchiveGap as e:
         return {"status": e.status, "why": str(e)}
     pub, hid = rc.record_state(b["public"], b["hidden"], int(b["row"]["public_ref"]))
@@ -400,12 +411,16 @@ def _check2(game_docs: dict, key: str, k: int, deal: int) -> dict:
     return {**res, "exception": exception, "diagnostics": diag}
 
 
-def _check1(fixtures, key: str, deal: int, visit: int) -> dict:
+def _check1(fixtures, key: str, deal: int, visit: int, listed: dict | None = None) -> dict:
     from jackdaw.core.game import Game, _from_json
     hits = [f for f in fixtures or [] if f.get("firing") == key]
     if len(hits) != 1:
         return {"status": "unavailable", "why": f"{len(hits)} fixtures"}
     fx = hits[0]
+    try:
+        _listed(fx, listed, "the fixture")
+    except ArchiveGap as e:
+        return {"status": e.status, "why": str(e)}
     g = Game.from_dict(_from_json(fx["snapshot"]))
     initial = g.state_hash()
     return compare_check1(fx, initial, rb.fire(g, deal, visit, exact_history=True))
@@ -635,10 +650,10 @@ def compute(capture: Path, replay_rows: list) -> dict:
         key = f"{copy_}:{deal}:{visit}:{step}"
         expected_firings.append(key)
         g = loaded[(copy_, deal)]
-        check1.append({"firing": key, **_guarded(_check1, g["fixtures"], key, deal, visit)})
+        check1.append({"firing": key, **_guarded(_check1, g["fixtures"], key, deal, visit, r)})
         for k in range(int(r["rerolls"]) + 1):
             expected_evals.append((key, k))
-            check2.append({"firing": key, "k": k, **_guarded(_check2, g, key, k, deal)})
+            check2.append({"firing": key, "k": k, **_guarded(_check2, g, key, k, deal, r)})
     fresh_results = []
     for key, k in fresh["members"]:
         c, d = _key_parts(key)[:2]

@@ -451,17 +451,26 @@ def _import_check(game, public: dict, ids: dict, desc: dict) -> None:
         raise Unscorable("reconstruction gap")
     action = engine_action(desc["first_action"], d["areas"], "first_action")
     legal = game.legal_actions()
-    if action in legal:
-        return
     selection = TARGET_FIELDS.get(type(action).__name__)
+    if any(_same(a, action, selection, True) for a in legal):
+        return
     if selection and getattr(action, selection) and game.check(action) is None and \
-            any(type(a) is type(action) and _sans(a, selection) == _sans(action, selection) for a in legal):
+            any(_same(a, action, selection, False) for a in legal):
         return                        # a selection the table lists once, with default targets (`legal_actions`)
     raise Unscorable("reconstruction gap")
 
 
-def _sans(action, selection: str) -> dict:
-    return {k: v for k, v in dataclasses.asdict(action).items() if k != selection}
+def _same(a, b, selection: str | None, with_targets: bool) -> bool:
+    """Same type and entity fields; with `with_targets`, the same hand targets too (the engine decodes an untargeted
+    use as None, the descriptor as an empty list)."""
+    if type(a) is not type(b):
+        return False
+    x, y = dataclasses.asdict(a), dataclasses.asdict(b)
+    if selection:
+        tx, ty = tuple(x.pop(selection) or ()), tuple(y.pop(selection) or ())
+        if with_targets and tx != ty:
+            return False
+    return x == y
 
 
 def engine_action(a: dict, areas: dict, where: str):

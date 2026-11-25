@@ -138,7 +138,7 @@ def trade(game, out: Firing, i: int, buy_sid: int, a: int, post: dict) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ recorded decision
-def recorded_plan(game, rerolls: int, rec: dict, forbid: tuple = ()) -> tuple[str, tuple | None]:
+def recorded_plan(game, rerolls: int, rec: dict, forbid: tuple) -> tuple[str, tuple | None]:
     """Plan 6.2's hard guards on a checked recorded first decision: (refusal, None) or ("", trade plan or None). A
     recorded trade buying a joker in `forbid` is refused "private history" where R's guard order puts it."""
     d = game.to_dict()

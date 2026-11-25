@@ -1,0 +1,4 @@
+python r1_m1_legal_import.py (150 Round 24 copy-2 files; map after the None-target fix)
+{'SellCard ok': 4818, 'RedeemVoucher ok': 947, 'OpenBooster ok': 1856, 'Reroll ok': 947, 'NextRound ok': 947, 'SwapJokersLeft ok': 3814, 'SwapJokersRight ok': 3814, 'BuyCard ok': 505, 'BuyAndUse ok': 299, 'UseConsumable ok': 1}
+0 []
+Before the fix: 300 refused (every BuyAndUse and the UseConsumable): the engine decodes an untargeted use as target_indices=None.
