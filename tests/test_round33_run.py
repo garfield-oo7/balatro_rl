@@ -220,6 +220,38 @@ def test_refuses_workers_chunks_and_caps(b1):
     refused({**b1, "caps": {"time_seconds": 9000, "disk_bytes": 1.5e9}}, "caps")
 
 
+MALFORMED = [("tool", 1, "str"), ("kind", [], "str"), ("arm", [], "str"), ("arms", "AO1C", "list"),
+             ("agents", P1, "list"), ("models", [], "dict"), ("deals", [], "dict"), ("allocation_sha256", 1, "str or null"),
+             ("code", [], "dict"), ("git", 1, "str"), ("host", [], "dict"), ("workers", "2", "int"),
+             ("workers", True, "int"), ("chunk_games", 1.5, "int"), ("caps", [], "dict"),
+             ("host.id", 1, "str"), ("host.name", None, "str"), ("deals.lists", [], "dict"),
+             ("deals.list_sha256", 1, "str"), ("caps.time_seconds", "600", "int"), ("caps.disk_bytes", 1.5e8, "int"),
+             ("models.value", 1, "str"), ("code.value", None, "str")]
+
+
+@pytest.mark.parametrize("field,value,want", MALFORMED)
+def test_refuses_a_malformed_field_by_name_and_type(pins, field, value, want):
+    """Sol r1 finding 10 (MALFORMED_MANIFEST): a field of the wrong JSON type is refused at admission, naming the field
+    and its expected type; no TypeError or AttributeError escapes."""
+    doc = copy.deepcopy(R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000]}))
+    top, _, sub = field.partition(".")
+    if sub == "value":
+        doc[top] = {k: value for k in doc[top]}
+    elif sub:
+        doc[top][sub] = value
+    else:
+        doc[top] = value
+    name = top if sub == "value" else field
+    try:
+        R.check_manifest(doc)
+    except SystemExit as e:
+        assert f"{name!r} must be {want}" in str(e), str(e)
+    except Exception as e:                                               # noqa: BLE001 (the probe's failure mode)
+        pytest.fail(f"{type(e).__name__} escaped admission: {e}")
+    else:
+        pytest.fail(f"{field}={value!r} admitted")
+
+
 def test_agent_order_survives_the_pin(pins, tmp_path):
     """The pin sorts JSON keys: a list file with p2 before p1 still admits from disk, agents in their given order."""
     _, deals = R.allocation()
