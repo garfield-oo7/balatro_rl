@@ -10,11 +10,16 @@ every resumed segment (Sol r1 finding 8, r2 finding 10, r3 finding 2):
   before any slow work (the disk walk, watchdog.json): the active total, the wall time (`epoch`, for people only), the
   recovery clock (`clock`: sleep-including and never slewed, CLOCK_MONOTONIC_RAW on the Mac, CLOCK_BOOTTIME on Linux)
   and the boot id (`boot`: `kern.bootsessionuuid` on the Mac, /proc/sys/kernel/random/boot_id on Linux, read once).
-  Active seconds are the sum of time.monotonic() deltas from just before the child is spawned, summed over every
-  segment (the monotonic clock stops while the system sleeps; every other delay counts).
-- A deliberate pause goes through `pause OUT` and `resume OUT`: they signal the watchdog (OUT/watchdog.json names it),
-  which stops or continues the child's group itself and logs `pause` and `resume` rows; nothing in between counts.
-  Stopping the processes by hand is counted as active time.
+  Active seconds are summed over every segment from just before the child is spawned, by the host rule (prereg 7,
+  amendment A1, `MAC`):
+  - **Mac: active Mac hours.** time.monotonic() deltas (the clock stops while the Mac sleeps; every other delay
+    counts). Only a pause the watchdog made itself is not counted: `pause OUT` and `resume OUT` signal the watchdog
+    (OUT/watchdog.json names it), which stops or continues the child's group and logs `pause` and `resume` rows. A tick
+    inside such a pause that observes the group running (a hand `kill -CONT`) ends the exclusion there (`pause_broken`,
+    charged). A group stopped by anything else is charged and logged as `oob_pause` at each tick that observes it
+    stopped (council r3: two stopped observations do not prove a continuous pause).
+  - **Linux: Linux wall hours.** CLOCK_BOOTTIME deltas (suspend included) through the final write, pauses included:
+    `pause OUT` still stops the group, and the time counts.
 - **Crash recovery.** A segment whose ledger does not end with an `exit` row (the watchdog died) is charged in a
   `crash_tail` row of the next segment, once its child group is confirmed gone: the recovery clock now minus the
   clock of the crashed segment's last readable row, rounded up to a whole second, with the same boot id. A changed or
@@ -58,6 +63,7 @@ CAPPED_EXIT = 3
 REFUSED_EXIT = 4
 PAUSE, RESUME = signal.SIGUSR1, signal.SIGUSR2
 RECOVERY_CLOCK = time.CLOCK_MONOTONIC_RAW if sys.platform == "darwin" else time.CLOCK_BOOTTIME
+MAC = sys.platform == "darwin"     # the host rule: active Mac hours, else Linux wall hours (prereg 7, A1)
 
 
 def tree_bytes(path: Path) -> int:
@@ -99,6 +105,23 @@ def boot_id() -> str:
 
 def recovery_clock() -> float:
     return time.clock_gettime(RECOVERY_CLOCK)
+
+
+def active_clock() -> float:
+    """The clock active seconds advance by: monotonic (sleep excluded) under the Mac rule, CLOCK_BOOTTIME (suspend
+    included) under the Linux rule."""
+    return time.monotonic() if MAC else time.clock_gettime(time.CLOCK_BOOTTIME)
+
+
+def group_stopped(pgid: int) -> bool:
+    """Every process of the group observed stopped (`ps` state T); False when running, gone or unreadable."""
+    try:
+        got = subprocess.run(["ps", "-A", "-o", "pgid=,stat="], capture_output=True, text=True, timeout=10)
+        states = [st for pg, st in (line.split() for line in got.stdout.splitlines() if line.strip())
+                  if int(pg) == pgid]
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return False
+    return got.returncode == 0 and bool(states) and all(st.startswith("T") for st in states)
 
 
 def tail_seconds(last_clock: str, now_clock: str) -> int:
@@ -234,12 +257,12 @@ class Watchdog:
         self.out, self.time_cap, self.disk_cap, self.tick, self.grace = out, time_cap, disk_cap, tick, grace
         self.segment, self.active, self.child, self.boot = 0, 0.0, 0, ""
         self.signalled, self.request, self.paused = 0, None, False
-        self.last: float | None = None                     # time.monotonic() at the last sample; None before the spawn
+        self.last: float | None = None                     # active_clock() at the last sample; None before the spawn
 
     def sample(self, count: bool = True) -> Sample:
-        """Advance the active total to now (by the monotonic time since the last sample, unless `count` is false or no
+        """Advance the active total to now (by the active clock since the last sample, unless `count` is false or no
         child was spawned yet) and read the wall time and the recovery clock at the same instant."""
-        now, wall, clock = time.monotonic(), time.time(), recovery_clock()
+        now, wall, clock = active_clock(), time.time(), recovery_clock()
         counted = now - self.last if self.last is not None and count else 0.0
         if self.last is not None:
             self.last = now
@@ -265,6 +288,24 @@ class Watchdog:
         s = self.sample(count)
         self.write(event, s, size, code)
         return s
+
+    def stopped(self, pgid: int) -> bool:
+        """Mac rule: the child's group observed stopped now (never consulted under the Linux rule)."""
+        return MAC and group_stopped(pgid)
+
+    def pause(self, pgid: int, size: int) -> None:
+        kill_group(pgid, signal.SIGSTOP)
+        for _ in range(100):                              # the STOP lands asynchronously
+            if not MAC or self.stopped(pgid):
+                break
+            time.sleep(0.01)
+        self.log("pause", size)                           # the child ran until the STOP: counted
+        self.paused = True
+
+    def resume(self, pgid: int, size: int) -> None:
+        self.log("resume", size, count=not self.stopped(pgid))   # still stopped: the pause up to here is not counted
+        kill_group(pgid, signal.SIGCONT)
+        self.paused = False
 
     def over(self, size: int, strict: bool) -> str | None:
         if self.active > self.time_cap or (not strict and self.active >= self.time_cap):
@@ -337,7 +378,7 @@ class Watchdog:
         env = {**os.environ, ENV: json.dumps({"out": str(out.resolve()), "time_seconds": self.time_cap,
                                               "disk_bytes": self.disk_cap, "segment": self.segment})}
         self.log("spawn", size)                           # a watchdog lost before `start` leaves this row: refused
-        self.last = time.monotonic()                      # active time starts just before the spawn (Interface v2 G)
+        self.last = active_clock()                        # active time starts just before the spawn (Interface v2 G)
         try:
             proc = subprocess.Popen(cmd, start_new_session=True, env=env)
         except OSError as e:                              # nothing ran: close the segment, never leave it at `spawn`
@@ -351,25 +392,26 @@ class Watchdog:
         reason, deadline, rc = None, None, None
         while rc is None:
             wait = self.tick if deadline is None else max(0.0, min(self.tick, deadline - time.time()))
-            if reason is None and not self.paused:
-                wait = max(0.0, min(wait, self.time_cap - self.active - (time.monotonic() - self.last)))
+            if reason is None and not (MAC and self.paused):
+                wait = max(0.0, min(wait, self.time_cap - self.active - (active_clock() - self.last)))
             try:
                 rc = proc.wait(timeout=wait)
             except subprocess.TimeoutExpired:
                 pass
-            s = self.sample(count=not self.paused)       # before the disk walk: the row is this instant
+            stopped = rc is None and self.stopped(proc.pid)
+            if self.paused and MAC and rc is None and not stopped:
+                event, self.paused = "pause_broken", False   # continued by hand inside a pause: charged from the last tick
+            else:
+                event = "paused" if self.paused else "oob_pause" if stopped else "tick"
+            s = self.sample(count=not (MAC and self.paused))   # before the disk walk: the row is this instant
             size = tree_bytes(out)
             if rc is None:                                # the exit row, with its code, follows the cap verdict
-                self.write("paused" if self.paused else "tick", s, size)
+                self.write(event, s, size)
             if reason is None and rc is None and self.request is not None:
                 if self.request == "pause" and not self.paused:
-                    kill_group(proc.pid, signal.SIGSTOP)
-                    self.log("pause", size)               # the child ran until the STOP: counted
-                    self.paused = True
+                    self.pause(proc.pid, size)
                 elif self.request == "resume" and self.paused:
-                    self.log("resume", size, count=False)
-                    kill_group(proc.pid, signal.SIGCONT)  # counting restarts at this row's sample
-                    self.paused = False
+                    self.resume(proc.pid, size)
                 self.request = None
             if reason is None and (r := self.over(size, strict=rc is not None)
                                    or ("signal" if self.signalled and rc is None else None)):
@@ -379,9 +421,7 @@ class Watchdog:
                 if rc is None:
                     kill_group(proc.pid, signal.SIGTERM)
                     if self.paused:                       # a stopped group takes the TERM once continued
-                        self.log("resume", size, count=False)
-                        kill_group(proc.pid, signal.SIGCONT)
-                        self.paused = False
+                        self.resume(proc.pid, size)
                     deadline = time.time() + self.grace
             elif deadline is not None and rc is None and time.time() >= deadline:
                 kill_group(proc.pid, signal.SIGKILL)
