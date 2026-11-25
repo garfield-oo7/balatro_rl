@@ -572,8 +572,9 @@ def test_gate3():
     short = blinds_side(effects)
     short.pop(AGENT)
     assert r33.gate3(short, c2o, True)["result"] == "unresolved"
-    assert r33.conflict("stop", 0.317) and r33.conflict("unresolved", 0.4)
-    assert not r33.conflict("stop", 0.316) and not r33.conflict("pass", 0.5) and not r33.conflict("stop", None)
+    assert r33.conflict("stop", Fraction(317, 1000)) and r33.conflict("unresolved", Fraction(2, 5))
+    assert not r33.conflict("stop", Fraction(316, 1000)) and not r33.conflict("pass", Fraction(1, 2))
+    assert not r33.conflict("stop", None)
 
 
 def counts_side(counts: list[int]) -> dict[str, dict[int, int]]:
@@ -702,7 +703,7 @@ def test_cli_gates_end_to_end(tmp_path):
     assert p.returncode == 0, p.stdout + p.stderr
     assert "cross-check against the archive: equal" in p.stdout
     assert f"gate 2: P = {expect_p} (U 0)" in p.stdout
-    assert "gate 3: D = +0.2500 against +0.24: pass" in p.stdout and "s_w 0.0000" in p.stdout
+    assert "gate 3: D = +0.2500 (exact 1/4) against +0.24: pass" in p.stdout and "s_w 0.0000" in p.stdout
 
 
 @needs_archive

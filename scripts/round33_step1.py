@@ -20,6 +20,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Iterator
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -617,13 +618,14 @@ def qualifying_cross_check(classes_rows: dict[tuple[str, int], list[dict]],
 
 # ------------------------------------------------------------------------------------------------ gate 3 (run (b1))
 T12_975 = 2.1788          # t(12) 0.975 quantile (2.178813), df 12 = 15 copies - 3 lineages
-GATE3_MIN, CONFLICT_D = 0.24, 0.317
+GATE3_MIN, CONFLICT_D = Fraction(6, 25), Fraction(317, 1000)   # exact: compared with gate 3's rational D
 B1_DEALS = range(939000, 940000)
 
 
-def within_lineage(values: dict[str, float]) -> tuple[dict[str, float], float, float, int]:
+def within_lineage(values: dict[str, Any]) -> tuple[dict[str, Any], Any, float, int]:
     """(lineage means, pooled mean with equal lineage weights, pooled within-lineage sd, df) of per-copy values:
-    s_w^2 = sum over lineages l and copies c of (v_c - mean_l)^2 / (copies - lineages)."""
+    s_w^2 = sum over lineages l and copies c of (v_c - mean_l)^2 / (copies - lineages). Fraction values give exact
+    means; the sd is a float."""
     by: dict[str, list[float]] = {}
     for agent, v in values.items():
         by.setdefault(lineage(agent), []).append(v)
@@ -635,8 +637,9 @@ def within_lineage(values: dict[str, float]) -> tuple[dict[str, float], float, f
 
 def gate3(b1: dict[str, dict[int, int]], c2o: dict[str, dict[int, int]], admitted: bool) -> dict:
     """Gate 3 (prereg section 6) from per-copy {deal: row.blinds} of RAO1C (b1) and the C2-O archive. D_c is the mean
-    paired difference over 939000-939999; D the mean of the three lineage means; s_w, SE = s_w / sqrt(15), the t(12)
-    95% interval (reported, not gated). Stop if D < +0.24. Unresolved unless b1 is complete (the 15 pinned copies, 5
+    paired difference over 939000-939999 and D the mean of the three lineage means, both exact Fractions, so the stop
+    test and the conflict line decide on the exact paired effect; s_w, SE = s_w / sqrt(15) and the t(12) 95% interval
+    are floats (reported, not gated). Stop if D < +0.24. Unresolved unless b1 is complete (the 15 pinned copies, 5
     per lineage, each on all 1000 deals, on both sides) and `admitted` (the caller's verdict that the 15,000 games
     passed validity, I2 and I3 within the cap)."""
     want = set(B1_DEALS)
@@ -649,11 +652,11 @@ def gate3(b1: dict[str, dict[int, int]], c2o: dict[str, dict[int, int]], admitte
         problems.append("b1 not admitted (validity, I2, I3 or the cap)")
     if problems:
         return {"result": "unresolved", "problems": problems}
-    d_c = {a: sum(b1[a][d] - c2o[a][d] for d in want) / len(want) for a in PINS}
+    d_c = {a: Fraction(sum(b1[a][d] - c2o[a][d] for d in want), len(want)) for a in PINS}
     means, d, s_w, df = within_lineage(d_c)
     se = s_w / len(d_c) ** 0.5
     return {"result": "stop" if d < GATE3_MIN else "pass", "D": d, "D_l": means, "D_c": d_c, "s_w": s_w, "df": df,
-            "SE": se, "ci95": (d - T12_975 * se, d + T12_975 * se), "problems": []}
+            "SE": se, "ci95": (float(d) - T12_975 * se, float(d) + T12_975 * se), "problems": []}
 
 
 # ------------------------------------------------------------------------------------------------ I0 game choice
@@ -710,8 +713,9 @@ def i0_from_archive(root: Path = ARCHIVE) -> list[tuple[int, str, int, str]]:
     return i0_games(feats, fit)
 
 
-def conflict(gate2_result: str, d: float | None) -> bool:
-    """The close-out conflict line: gate 2 stops the teacher (a stop, or unresolved, which stops) while D >= +0.317."""
+def conflict(gate2_result: str, d: Fraction | None) -> bool:
+    """The close-out conflict line: gate 2 stops the teacher (a stop, or unresolved, which stops) while gate 3's exact
+    D >= +0.317."""
     return gate2_result != "pass" and d is not None and d >= CONFLICT_D
 
 
@@ -812,7 +816,9 @@ def cmd_gates(a) -> int:
         print("gate 3: unresolved", g3["problems"])
     else:
         lo, hi = g3["ci95"]
-        print(f"gate 3: D = {g3['D']:+.4f} against +0.24: {g3['result']}; D_l {g3['D_l']}; s_w {g3['s_w']:.4f}, "
+        d_l = {k: round(float(v), 4) for k, v in g3["D_l"].items()}
+        print(f"gate 3: D = {float(g3['D']):+.4f} (exact {g3['D']}) against +0.24: {g3['result']}; D_l {d_l}; "
+              f"s_w {g3['s_w']:.4f}, "
               f"SE {g3['SE']:.4f}, df {g3['df']}, t(12) 95% [{lo:+.4f}, {hi:+.4f}]")
     print("conflict (gate 2 stops while D >= +0.317):", conflict(g12["gate2"][-1], g3.get("D")))
     return int(bool(cross))
