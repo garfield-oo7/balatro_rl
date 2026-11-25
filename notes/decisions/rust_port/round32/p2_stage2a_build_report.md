@@ -257,3 +257,184 @@ A follow-up in-process run of 8 draws per unit recorded what each unit plays.
 The work used Round 24 development states, states derived from them by public edits, and synthetic documents only. No
 Phase 1 state, saved smoke state, fixture or result file was opened, and `runs/round32_phase1` was not touched. It ran
 on Linux only, with at most 4 workers. It produced no Phase 2 score and no rule effect.
+
+## r1 fixes (25 Nov 2026)
+
+**Goal.** Close Sol's stage 2a review r1 (`notes/decisions/advisor/round32_p2s2a_code_review_sol_r1.md`) under the fix
+brief `p2_stage2a_r1_fix_brief.md` and its 12 coordinator rulings. Commits on `round32` (not pushed): `0b272e9cd` (code,
+writers, extra tests, stage 2a test edits under rulings 1 and 2), `bb2e04060` (one stage 2a setup line beyond the
+rulings, judgment call 1), and this report.
+
+### Per finding, what changed
+
+**Arms and policy** (`round32_p2_arms.py`, `round32_p2_policy.py`)
+- **A1.** The control plays first. Once it stops, the treatment does not act. A rule's treatment is reported unplayed:
+  no trace, the shared start hash, every cell unsupported. The null rule's treatment carries the control's identical
+  record, so Q1's trace equality holds without extra play.
+- **A2.** `_debit` returns None when a fact it needs is missing. A free action (debit 0) replays on legality alone,
+  also at negative cash. A known positive debit above cash is skipped and flagged (A4 item 1). An unknown price or
+  free-reroll count stops the arm with "unknown price", before any step.
+- **A3.** `_k4_try` keeps the Tarot (returns None) when the engine refuses U_T's use. Unknown targeting still stops.
+- **A4.** After SelectBlind the settled ante and `blind_on_deck` (marked Current) must be the entered cell, else
+  "blind progression". At `round_eval` the state must belong to that entry before a clear is credited: same slot,
+  Current or Defeated, at the entry's ante, or ante + 1 after a Boss. A development run showed the engine has already
+  advanced the ante at a Boss's `round_eval` (A5 Boss reads ante 6).
+- **A5.** `route_failure(descriptor)` checks rule, candidate and point kind: rule and candidate both None, or a roster
+  rule with its plan 4.3 action type (K1, K4 BuyCard; K2, K5, K7, K9 OpenBooster; K11 RedeemVoucher; K12 NextRound), an
+  integer entity (none for K12) and no targets; K12 only at kind (a) after the network's own Reroll or BuyCard
+  (`round32_rules.evaluate`). `play_pair` raises ValueError before any step. `prepare` refuses with
+  "reconstruction gap", and `_candidate` refuses an entity action with no public entity (ruling 7).
+
+**Dispatcher** (`round32_p2_dispatch.py`)
+- **D1.** The join now matches the gate's `bound_decision` evidence, without importing it. The full point names
+  exactly one decision row and exactly one record in each artifact. The row id is unique. Both artifacts are the
+  game's. Every blob the record names (public parts, hidden tree, permutation) hashes to its name. The firing key is
+  `copy:deal:visit:step` of this game, the row's visit and the start step, with row step = start + k. The evaluations
+  run k = 0..n-1, with "reroll" exactly before the last, and the firing's count and stop fields agree with them. Helper
+  types are exactly n-1 Rerolls with no entity, then a sale and a buy for a trade, each at start + i, with no card
+  selection. The trade legs are the chosen pair. r_pairs population stays replay-gate work, as Sol ruled.
+- **D2.** `build_units` never raises on a missing loader result. A missing first key, missing documents or part,
+  documents of another copy-deal, a repeated unit key, or a failed join is one refused row with the work unit's
+  identity. Precedence: join gap, then the checker's normalized reason, then the candidate gap and A5, then the gate
+  branch. So a pack anchor reaches "unsupported" even where the shop rule cannot select. Each prepared result and
+  UNITS row has a new "detail" key that keeps the map's message (for example "an owned voucher...") on the dispatcher
+  side.
+- **D3.** `input_failure` checks the map's descriptor schema (exact keys at every level), cells and token, A5, and the
+  map's full public schema. `_launch` runs it on every unit before the first spawn (ValueError, nothing spawned), `_run`
+  and `_timing` refuse before launch, and the worker checks again. Deny roots follow ruling 4 (judgment call 12).
+- **D4.** `check_receipt` refuses more than 20 timed units. `choose_D` refuses a frame that allocates no work unit.
+  `_run` scores only under a D log that `verify_dlog` accepts (the DLOG spec in the writers header). It checks host
+  and workers, D and no shortfall, the hard cap, the receipt (check, digest, host, implementation), the units (digest,
+  order, count), the embedded allocation (digest, caps, zero strata) and the ledger (path, recorded bytes are a
+  prefix). Anything else exits "refused" with nothing spawned. The binding also holds the full D log, so a change
+  refuses a resume.
+- **D5.** The forecast is the cancelled formula, wall x D/32 x allocated / timed, computed and compared with exact
+  fractions. A forecast equal to 0.8 x the remaining cap fits, and one ulp less cap drops to the next D.
+- **D6.** Units are inherited only under a matching prior `binding.json`, and only when `unit_problems` finds nothing
+  wrong: identity, token, D, both banks with D records at their bank and draw, a status and both arms, one cell set
+  among the unit's cells, and traces exactly on draws 0-3. Anything else is rerun. A unit file in an OUT with no prior
+  binding is rerun. `_publish` writes a temporary file, syncs it, renames it and syncs the folder.
+- **D7.** The deadline and SIGTERM are rechecked before every spawn, after result processing and after a power
+  probe. Each worker's end is recorded when its pipes close (`_Proc.t_end`). Active seconds and the ledger charge end
+  there, not after result processing. In cleanup the ledger charge is written first and diagnostics after it. Any
+  exception marks the launch "failed" in the ledger. Ruling 5: `ledger_lock` takes an exclusive `flock` on the host
+  ledger for the whole launch. `main` takes it before reading the charges, and `_launch` takes it again (re-entrant
+  in one process). A second launch raises LedgerBusy at once; `main` returns 2 and writes no exit marker.
+
+**Storage** (coordinator ruling under "Stored output and disk")
+- `OUT/units/<unit>.json.gz` holds gzipped JSON (`mtime` 0, so the bytes are reproducible). Every draw keeps its
+  full pair record: bank, draw, status, reason, cash difference, and every arm key (per-cell outcome, reason and save,
+  exit cash, five flags, hand decisions, adapter use). "trace" and "start_hash" are kept for draws 0-3 of each bank
+  only. The file also carries "cells" and "D".
+- `read_unit(path)` (ruling 9) reads it, and resume validation uses it.
+- `--disk-cap-bytes` (default 10^9, plan 9) is checked twice. A run does not launch when OUT already holds at least
+  the cap. A publish that would take OUT past the cap is not written; the worker row is "failed" and the run exits
+  "failed" with the reason in `exit.json` "error".
+
+**Ruling 12.** `binding.json` holds `runtime()`: `balatro_wrappers.engine_provenance()`, `sys.version` and
+`sys.executable`. A change refuses a resume.
+
+**Writers.**
+- `round32_p2_units.write_units` recomputes the full-cap allocation and runs the roster check. It resolves each work
+  unit's first key from the one game in the rule's roster window; none, or a game listed twice, gives no key. It
+  prepares every unit through `build_units` and writes the list atomically.
+- `round32_p2_dlog.write_dlog` checks the allocation, the units and the receipt as the header says. It computes the
+  remaining cap from every ledger charge, calls `choose_D`, calls `units_of` only on a shrink, and writes the units
+  and the D log atomically. `assemble` builds the binding fields, and `_cli` uses it.
+
+### New judgment calls
+
+1. **A stage 2a setup line beyond rulings 1 and 2.** `test_q8_resume_reuses_finished_units_only_under_the_same_binding`
+   writes its own plain D log (`dl.write_text(json.dumps(dlog))`, test line about 2690) for a subprocess run outside
+   `_cli`. D4 requires `_run` to refuse that D log, so the test cannot pass under the two rulings. The line now writes
+   `_bound_dlog(dlog, units, led, 3600.0)`, the helper `_cli` uses. No assertion changed. It is its own commit
+   (`bb2e04060`) so it can be reverted on its own.
+2. **Two stage 2a checks left vacuous.** `test_q8_an_isolation_failure_stops_phase_2` (`glob("*.json")`) and
+   `test_q8_dispatch_stops_at_one_and_a_half_times_the_forecast` (`slow-only.json`) are not among the three tests
+   ruling 2 names. They were not edited, so their existence checks no longer see a published file. The extra file
+   tests both properties on the gzipped files.
+3. **The `_cli` helper.** Ruling 1 is met with a small helper beside `_cli`, `_bound_dlog`. It caches the bound D log
+   by (ledger, core, units, cap), so a rerun on one OUT gets the identical D log, ledger snapshot included. Without
+   the cache, a second call on the same OUT would bind a longer ledger and be refused, where stage 2a expects
+   "capped" or a resume. It uses a synthetic one-unit allocation and a receipt of the first passing units.
+4. **Cell structure on resume and publish.** Every arm of every record must name the same cells, all among the
+   descriptor's cells. Exact equality with the cells would refuse the writers test's synthetic output (empty results).
+5. **A1's null rule** carries the control's record into the treatment rather than an empty record, so Q1's equality
+   holds.
+6. **A2's reason string** is "unknown price".
+7. **A4 at `round_eval`** accepts ante or ante + 1 after a Boss, from the engine measurement above.
+8. **A5's table** holds only what plan 4.3 and `round32_rules.evaluate` state. The K12 kind and first-action
+   constraint comes from `evaluate`'s docstring and `_k12`, and every existing K12 case meets it.
+9. **Checker before the candidate gap.** When the rule cannot select, the checker runs with candidate None, so a
+   normalized refusal wins (call 10).
+10. **The "detail" key** in prepared results and UNITS rows holds the map's message, the join's reason, or the
+    mismatched exact-field names. It never holds a value and never reaches a worker.
+11. **Duplicate targets** (a game listed twice) give a refused row, not a ValueError.
+12. **Deny roots.** The dispatcher always adds them; it does not refuse a missing `--deny`. The r1 disk-cap test runs
+    `main` with no `--deny`. The roots come from the owning modules, imported lazily, once per dispatcher process
+    (about 2.6 s):
+    - `round32_dispatch.HOST_LEDGER`'s folder, `~/personal_projects/balatro_rl/runs/round32_phase1` (the Phase 1
+      capture store and its fixture folders), and the same name under this checkout's `runs/`;
+    - `round32_p2_alloc.SAMPLE`'s folder (`notes/decisions/rust_port/round32/lists/`);
+    - `round32_p2_alloc.RESULT`'s folder (`.../round32/results/`, the Phase 1 result files);
+    - `round32_check.ARCHIVE`'s parent (`~/personal_projects/balatro_rl/archive/round29`), and the same under this
+      checkout;
+    - plus OUT and the ledger (`_launch`), and the units file and the D log (`main`).
+    The `implementation()` closure now includes those modules too.
+13. **`verify_dlog` extras.** It also requires the D log's `cap_seconds` to equal `--cap-seconds`, and its zero strata
+    to match the allocation. It does not require the receipt's units to be among the scoring units (a shrink can drop
+    them). `choose_D` does not compare timed and allocated counts (the D4 guard times 20 units against one).
+14. **The disk cap** counts every file under OUT. It is not in the binding, so it may change on a resume.
+15. **The ledger lock** is on the ledger file itself. A held ledger gives `main` exit code 2 and no exit marker, so it
+    cannot overwrite another launch's marker in a shared OUT.
+16. **Ruling 6 needed no code change.** `pack_pick` already skips a card whose preferred tuple the engine refuses, and
+    stops on an unknown fact ahead of the chosen card. The extra file pins it.
+17. **Trade-leg steps.** The sale is at start + n - 1 and the buy at start + n (`Capture.helper_step` records each
+    helper at the step before it).
+18. **Optional firing fields.** An evaluation's "outcome" and its R row's chosen pair are compared when present; the
+    gate's `archived_firing` remains the full shape check.
+19. **Stage 2b.** Its tests read {"unit", "token", "pairs"} in memory. The stored records now carry bank and draw,
+    drop the per-pair token, and have no traces after draw 3. Stage 2b's reader of the gzipped files is outside this
+    fix (ruling 9).
+
+### Output size per unit (gzipped, draws 0-3 traced)
+
+Measured in process on Round 24 development anchors, D = 32, both banks (64 pairs), with the same `_unit_doc` the
+dispatcher stores (`jobs/round32_p2_stage2a_r1_fix/size_probe.py`, output `size_probe.json`). One run each.
+
+| Unit | Blinds per arm | Full traces, gzip | Stored (draws 0-3 traced), raw | Stored, gzip |
+|---|---:|---:|---:|---:|
+| K2 anchor 0 as captured | 6 | 195,452 | 149,085 | 26,810 |
+| K2 anchor 0 moved to the Ante 7 Big | 1 | 66,102 | 95,612 | 9,664 |
+| K4 anchor 0 as captured | 4 | 174,161 | 144,301 | 24,490 |
+| K4 anchor 0 moved to the Ante 7 Big | 1 | 60,875 | 93,386 | 8,938 |
+
+- **Measured.** About 27 KB per 6-blind unit at D = 32, 7.3 times smaller than full traces gzipped.
+- **Inferred.** The traced share is fixed (8 draws), and the records grow with D. So D = 256 is at most 8 x 27 KB,
+  about 0.21 MB per unit, and at most 0.26 GB at the 1,200-unit bound. That is under the 1 GB cap before other
+  outputs. The disk-cap check enforces the real limit either way.
+
+### Test results
+
+Final runs at `bb2e04060`, Linux, 2 cores each (`taskset`), `--basetemp` and `TMPDIR` under `jobs/`:
+
+| Suite | Result |
+|---|---|
+| `tests/test_round32_p2_stage2a.py` | 40 passed |
+| `tests/test_round32_p2_stage2a_r1.py` | 26 passed (no edit) |
+| `tests/test_round32_p2_writers.py` | 9 passed (no edit) |
+| `tests/test_round32_p2_stage2a_r1_extra.py` (new) | 8 passed |
+| The four files above together | 83 passed, 610.8 s |
+| stage 1 (`test_round32_p2_stage1.py`, `_r1`, `_r2`, `_r3`), `test_round32_p2_alloc.py`, `test_round32_p2_map_vectors.py`, `test_ao_rule.py` | 117 passed, 553.6 s |
+
+No final test was rerun after an environment error. While building, five stage 2a Q2/Q8 tests failed on a real bug:
+`_unit_doc` required a "units" key that stage 2a's synthetic units lack. After the fix those five passed, and the
+final runs above include them. The extra file's own first run had one failure in the test itself (an uncaught
+ValueError from its spawn stub); the test was fixed. Nothing was skipped or weakened.
+
+### Firewall
+
+Synthetic inputs, the writer-shaped capture documents of the stage 2a tests and Round 24 development states only.
+Nothing under `runs/round32_phase1/` or `runs/round32_phase2/` was opened. No arm, rebuild, writer or dispatcher ran on
+a Phase 1 state, and the writers were not run on real Phase 1 data. Linux, at most 4 cores (`taskset`). pytest
+`--basetemp` and `TMPDIR` were under `jobs/round32_p2_stage2a_r1_fix/`.
