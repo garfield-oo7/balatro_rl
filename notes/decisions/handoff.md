@@ -1,6 +1,6 @@
 # Handoff (updated 24 Nov 2026 about 11:15 SGT, by the Round 31 close-out thread; Round 31 CLOSED; Round 32 lever chosen)
 
-## shop26 Stage C: CLOSED (added 26 Nov 2026 about 00:00 SGT by the Stage C close-out thread; Round 32's sections below are unchanged)
+## shop26 Stage C: verdicts final; close-out storage pending (added 26 Nov 2026 about 00:00 SGT by the Stage C close-out thread; Round 32's sections below are unchanged)
 - **Experiment:** `rust_port/shop26/stageC_prereg.md` (frozen v3, sha256 d2e8fd03...). Campaign log
   `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (Stage C rows from 2026-11-21T15:27Z). Heartbeat: deleted.
   Branch `shop26-stageC-build` (worktree `shop26c-run`; log rows also on `jackdaw-rust-upgrade` via `shop26c-log`).
@@ -20,10 +20,12 @@
   closes because a Round 32 check pins obs v2 digest 7d6e2895).
 - **Next step: the Round 33 lever council** (Sol + Opus), reading Round 32's result and Stage C's proposal
   `stageC/closeout/next_step_proposal.md`. Owner direction (25 Nov): give the learned (agentic) shop a better try.
-  Stage C recommends teaching the learned shop to spend from the score-checked trade rules R/RR (the learned shop holds
-  a median $76 entering Ante 5 shops and $153 at Ante 8; 74-75% of Ante 8 visits enter with $50 or more and buy
-  nothing); a repaired copier teacher is not recommended as a blinds lever (Stage B's all-game ceiling +0.049); drop
-  AO1-in-training as a lever. Sizing: 15 against 15 copies detects about 0.21 blinds. No new Stage C experiment or
+  Stage C recommends teaching the learned shop score-checked upgrades from rules R/RR, starting with a no-training
+  same-state check of how often R/RR pass at the learned agent's own shop exits (descriptively, the learned shop holds
+  a median $76 entering Ante 5 shops and $153 at Ante 8 in the control arm; 74-75% of Ante 8 visits enter with $50 or
+  more and buy no joker or planet and open no pack; not shown to cost blinds). A repaired copier teacher is not
+  recommended as a blinds lever (low exposure: Stage B's scripted buy-and-keep moved all games by +0.049, not a ceiling
+  for a trained policy). Drop AO1-in-training as a lever. Sizing: 15 against 15 copies detects about 0.21 blinds. No new Stage C experiment or
   thread unless the owner or the council asks.
 - **Storage:** `stageC/retention.md`. Copies (Mac `archive/shop26c/` by `cp -c`, Linux second copies, Linux
   `archive/shop26/stageB/`) run after Round 32 releases the Mac. Compression (F1 Linux C2-O copy, F2 Mac archive outs)

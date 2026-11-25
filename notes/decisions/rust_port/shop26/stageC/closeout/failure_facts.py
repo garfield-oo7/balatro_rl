@@ -8,8 +8,10 @@ Reads only committed files and prints `failure_facts.txt` and `failure_facts.jso
 - C. How the 60,000 C2-O games end (30 copies x 2,000 deals, the agent's own shop and hand play with AO1 at every shop
   exit, arm AO1C), per arm P and O, from the recorded rows `data/jackdaw_0.2.3/shop26c/C2O/shop_baseline/*/`:
   the losing blind, how close the losing blind came (chips / target), money and interest at shops, shop actions per
-  visit (with joker sales and visits that entered with $50 or more and bought nothing), money vouchers, jokers held
-  at the end, and the Blueprint opportunity fates.
+  visit (with joker sales, shop Tarot buys, and visits that entered with $50 or more and bought no joker or planet and
+  opened no pack; `visits.csv` has no Tarot column, so Tarot buys are counted from the event stream per ante, not per
+  visit), RedeemVoucher actions, jokers held at the end, and the Blueprint opportunity fates (first eligible offer
+  per copy-deal).
 
     python3 notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py
 """
@@ -94,7 +96,7 @@ def games() -> dict:
     n_games, wins = Counter(), Counter()
     opp_fate = {a: Counter() for a in "PO"}
     acq = {a: Counter() for a in "PO"}
-    vouchers = {a: Counter() for a in "PO"}
+    vouchers = {a: Counter() for a in "PO"}                      # RedeemVoucher actions by key
     max_interest = {a: Counter() for a in "PO"}                 # games by their largest single-round interest
     copies = sorted(d.name for d in ROWS.iterdir() if d.is_dir())
     for name in copies:
@@ -118,12 +120,14 @@ def games() -> dict:
             for k in ("joker_buys", "planet_buys", "pack_picks", "packs_opened", "rerolls", "reroll_spend"):
                 c[k] += int(v[k])
             idle = int(v["joker_buys"]) + int(v["planet_buys"]) + int(v["packs_opened"]) == 0
-            c["no_purchase"] += int(idle)
-            c["rich_no_purchase"] += int(idle and int(v["dollars_in"]) >= RICH)
+            c["no_joker_planet_or_pack"] += int(idle)
+            c["rich_no_joker_planet_or_pack"] += int(idle and int(v["dollars_in"]) >= RICH)
         for e in rows(d / "events.csv.gz"):
             if e["phase"] == "shop" and e["action"] == "SellJoker":
                 visit_acts[a][int(e["ante"])]["joker_sales"] += 1
-            if e["action"] == "BuyCard" and e["set"] == "Voucher":
+            if e["phase"] == "shop" and e["action"] == "BuyCard" and e["set"] == "Tarot":
+                visit_acts[a][int(e["ante"])]["tarot_buys"] += 1
+            if e["action"] == "RedeemVoucher":
                 vouchers[a][e["key"]] += 1
         for g in rows(d / "runs.csv"):
             if g["interest"]:
@@ -148,12 +152,13 @@ def games() -> dict:
             "shop_dollars_in_median_by_ante": {an: st.median(v) for an, v in sorted(entry_dollars[a].items())},
             "shop_dollars_in_p90_by_ante": {an: q(v, 0.9) for an, v in sorted(entry_dollars[a].items())},
             "per_visit_by_ante": {an: {k: round(c[k] / c["visits"], 3) for k in
-                                       ("joker_buys", "joker_sales", "planet_buys", "pack_picks", "packs_opened",
-                                        "rerolls", "reroll_spend", "no_purchase", "rich_no_purchase")} | {"visits": c["visits"]}
+                                       ("joker_buys", "joker_sales", "planet_buys", "tarot_buys", "pack_picks",
+                                        "packs_opened", "rerolls", "reroll_spend", "no_joker_planet_or_pack",
+                                        "rich_no_joker_planet_or_pack")} | {"visits": c["visits"]}
                                   for an, c in sorted(visit_acts[a].items())},
             "interest_per_game_mean": round(st.mean(interest_total[a]), 3),
             "games_by_largest_round_interest": dict(sorted(max_interest[a].items())),
-            "voucher_buys_per_1k": {k: round(1000 * c / n, 2) for k, c in vouchers[a].most_common(8)},
+            "voucher_redemptions_per_1k": {k: round(1000 * c / n, 2) for k, c in vouchers[a].most_common(8)},
             "jokers_at_end": dict(sorted(Counter(jokers_end[a]).items())),
             "blueprint_opportunity_fates": dict(opp_fate[a]),
             "copier_acquisitions_per_1k": {f"{k} {h}": round(1000 * c / n, 2) for (k, h), c in sorted(acq[a].items())},
@@ -190,8 +195,8 @@ def text(f: dict) -> str:
         for an, v in s["per_visit_by_ante"].items():
             L.append(f"      ante {an}: {v}")
         L.append(f"    interest per game, mean $: {s['interest_per_game_mean']}; games by largest one-round interest "
-                 f"($5 is the White Stake cap without a money voucher): {s['games_by_largest_round_interest']}")
-        L.append(f"    voucher buys per 1,000 games (top 8): {s['voucher_buys_per_1k']}")
+                 f"(base interest is at most $5 a round, reached at $25): {s['games_by_largest_round_interest']}")
+        L.append(f"    RedeemVoucher actions per 1,000 games (top 8): {s['voucher_redemptions_per_1k']}")
         L.append(f"    jokers held at the end (count: games): {s['jokers_at_end']}")
         L.append(f"    Blueprint opportunity fates: {s['blueprint_opportunity_fates']}")
         L.append(f"    copier acquisitions per 1,000 games: {s['copier_acquisitions_per_1k']}")

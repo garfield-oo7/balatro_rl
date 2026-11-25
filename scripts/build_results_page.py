@@ -277,7 +277,7 @@ def shop26c_table() -> str:
             f'+0.434 for O did not repeat. The test could detect about {p["mdd80"]:.2f} blinds at 80% power. Wins in C2-O, '
             f'descriptive: P {wins["P"]["wins"]} and O {wins["O"]["wins"]} of {wins["O"]["games"]:,}. In C1, OT bought more '
             'Blueprints than P in every lineage, but the teacher &ldquo;did not take&rdquo;: on held-out shop states the sale '
-            'before the buy stayed unlikely, and the effect was gone by the end of training. These copies play with their own '
+            'before the buy stayed unlikely, and those probabilities fell further after the teacher stopped. These copies play with their own '
             'shop and hand play, so about 14.6 blinds is not comparable to the LHF2RR78AOa4 baseline rows below.</p>')
 
 

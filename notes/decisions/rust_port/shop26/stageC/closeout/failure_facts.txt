@@ -37,16 +37,16 @@ C. C2-O games: 30 copies, games {'O': 30000, 'P': 30000}, wins {'O': 666, 'P': 5
     shop entry dollars, median by ante: {1: 9, 2: 14, 3: 28.0, 4: 53.0, 5: 76, 6: 97.0, 7: 122, 8: 153}
     shop entry dollars, 90th percentile by ante: {1: 12, 2: 22, 3: 45, 4: 73, 5: 100, 6: 128, 7: 157, 8: 193}
     per shop visit by ante:
-      ante 1: {'joker_buys': 0.69, 'joker_sales': 0.009, 'planet_buys': 0.026, 'pack_picks': 0.514, 'packs_opened': 0.516, 'rerolls': 0.07, 'reroll_spend': 0.254, 'no_purchase': 0.116, 'rich_no_purchase': 0.0, 'visits': 59409}
-      ante 2: {'joker_buys': 0.686, 'joker_sales': 0.095, 'planet_buys': 0.041, 'pack_picks': 0.119, 'packs_opened': 0.122, 'rerolls': 0.223, 'reroll_spend': 0.955, 'no_purchase': 0.315, 'rich_no_purchase': 0.0, 'visits': 87369}
-      ante 3: {'joker_buys': 0.44, 'joker_sales': 0.298, 'planet_buys': 0.049, 'pack_picks': 0.043, 'packs_opened': 0.051, 'rerolls': 0.216, 'reroll_spend': 0.998, 'no_purchase': 0.528, 'rich_no_purchase': 0.031, 'visits': 84798}
-      ante 4: {'joker_buys': 0.375, 'joker_sales': 0.33, 'planet_buys': 0.074, 'pack_picks': 0.023, 'packs_opened': 0.038, 'rerolls': 0.328, 'reroll_spend': 1.613, 'no_purchase': 0.581, 'rich_no_purchase': 0.353, 'visits': 80258}
-      ante 5: {'joker_buys': 0.355, 'joker_sales': 0.311, 'planet_buys': 0.088, 'pack_picks': 0.017, 'packs_opened': 0.039, 'rerolls': 0.474, 'reroll_spend': 2.373, 'no_purchase': 0.591, 'rich_no_purchase': 0.531, 'visits': 65869}
-      ante 6: {'joker_buys': 0.287, 'joker_sales': 0.239, 'planet_buys': 0.1, 'pack_picks': 0.013, 'packs_opened': 0.041, 'rerolls': 0.562, 'reroll_spend': 2.828, 'no_purchase': 0.638, 'rich_no_purchase': 0.616, 'visits': 38678}
-      ante 7: {'joker_buys': 0.19, 'joker_sales': 0.155, 'planet_buys': 0.098, 'pack_picks': 0.009, 'packs_opened': 0.037, 'rerolls': 0.549, 'reroll_spend': 2.759, 'no_purchase': 0.723, 'rich_no_purchase': 0.695, 'visits': 16395}
-      ante 8: {'joker_buys': 0.146, 'joker_sales': 0.119, 'planet_buys': 0.093, 'pack_picks': 0.004, 'packs_opened': 0.028, 'rerolls': 0.482, 'reroll_spend': 2.431, 'no_purchase': 0.775, 'rich_no_purchase': 0.742, 'visits': 5835}
-    interest per game, mean $: 45.378; games by largest one-round interest ($5 is the White Stake cap without a money voucher): {0: 588, 1: 933, 2: 718, 3: 650, 4: 617, 5: 26197, 6: 10, 8: 8, 10: 91}
-    voucher buys per 1,000 games (top 8): {}
+      ante 1: {'joker_buys': 0.69, 'joker_sales': 0.009, 'planet_buys': 0.026, 'tarot_buys': 0.002, 'pack_picks': 0.514, 'packs_opened': 0.516, 'rerolls': 0.07, 'reroll_spend': 0.254, 'no_joker_planet_or_pack': 0.116, 'rich_no_joker_planet_or_pack': 0.0, 'visits': 59409}
+      ante 2: {'joker_buys': 0.686, 'joker_sales': 0.095, 'planet_buys': 0.041, 'tarot_buys': 0.001, 'pack_picks': 0.119, 'packs_opened': 0.122, 'rerolls': 0.223, 'reroll_spend': 0.955, 'no_joker_planet_or_pack': 0.315, 'rich_no_joker_planet_or_pack': 0.0, 'visits': 87369}
+      ante 3: {'joker_buys': 0.44, 'joker_sales': 0.298, 'planet_buys': 0.049, 'tarot_buys': 0.003, 'pack_picks': 0.043, 'packs_opened': 0.051, 'rerolls': 0.216, 'reroll_spend': 0.998, 'no_joker_planet_or_pack': 0.528, 'rich_no_joker_planet_or_pack': 0.031, 'visits': 84798}
+      ante 4: {'joker_buys': 0.375, 'joker_sales': 0.33, 'planet_buys': 0.074, 'tarot_buys': 0.008, 'pack_picks': 0.023, 'packs_opened': 0.038, 'rerolls': 0.328, 'reroll_spend': 1.613, 'no_joker_planet_or_pack': 0.581, 'rich_no_joker_planet_or_pack': 0.353, 'visits': 80258}
+      ante 5: {'joker_buys': 0.355, 'joker_sales': 0.311, 'planet_buys': 0.088, 'tarot_buys': 0.01, 'pack_picks': 0.017, 'packs_opened': 0.039, 'rerolls': 0.474, 'reroll_spend': 2.373, 'no_joker_planet_or_pack': 0.591, 'rich_no_joker_planet_or_pack': 0.531, 'visits': 65869}
+      ante 6: {'joker_buys': 0.287, 'joker_sales': 0.239, 'planet_buys': 0.1, 'tarot_buys': 0.01, 'pack_picks': 0.013, 'packs_opened': 0.041, 'rerolls': 0.562, 'reroll_spend': 2.828, 'no_joker_planet_or_pack': 0.638, 'rich_no_joker_planet_or_pack': 0.616, 'visits': 38678}
+      ante 7: {'joker_buys': 0.19, 'joker_sales': 0.155, 'planet_buys': 0.098, 'tarot_buys': 0.011, 'pack_picks': 0.009, 'packs_opened': 0.037, 'rerolls': 0.549, 'reroll_spend': 2.759, 'no_joker_planet_or_pack': 0.723, 'rich_no_joker_planet_or_pack': 0.695, 'visits': 16395}
+      ante 8: {'joker_buys': 0.146, 'joker_sales': 0.119, 'planet_buys': 0.093, 'tarot_buys': 0.01, 'pack_picks': 0.004, 'packs_opened': 0.028, 'rerolls': 0.482, 'reroll_spend': 2.431, 'no_joker_planet_or_pack': 0.775, 'rich_no_joker_planet_or_pack': 0.742, 'visits': 5835}
+    interest per game, mean $: 45.378; games by largest one-round interest (base interest is at most $5 a round, reached at $25): {0: 588, 1: 933, 2: 718, 3: 650, 4: 617, 5: 26197, 6: 10, 8: 8, 10: 91}
+    RedeemVoucher actions per 1,000 games (top 8): {}
     jokers held at the end (count: games): {0: 501, 1: 379, 2: 483, 3: 653, 4: 3102, 5: 23208, 6: 1615, 7: 59}
     Blueprint opportunity fates: {'lost_exit': 1223, 'lost_reroll': 356, 'bought': 32}
     copier acquisitions per 1,000 games: {'j_blueprint buy': 1.07, 'j_blueprint pick': 1.13, 'j_brainstorm buy': 28.73, 'j_brainstorm other': 0.03, 'j_brainstorm pick': 4.7}
@@ -58,16 +58,16 @@ C. C2-O games: 30 copies, games {'O': 30000, 'P': 30000}, wins {'O': 666, 'P': 5
     shop entry dollars, median by ante: {1: 9, 2: 14.0, 3: 30, 4: 55, 5: 78, 6: 100, 7: 125.0, 8: 155.0}
     shop entry dollars, 90th percentile by ante: {1: 12, 2: 22, 3: 46, 4: 74, 5: 101, 6: 128, 7: 158, 8: 192}
     per shop visit by ante:
-      ante 1: {'joker_buys': 0.701, 'joker_sales': 0.009, 'planet_buys': 0.026, 'pack_picks': 0.504, 'packs_opened': 0.51, 'rerolls': 0.061, 'reroll_spend': 0.226, 'no_purchase': 0.109, 'rich_no_purchase': 0.0, 'visits': 59413}
-      ante 2: {'joker_buys': 0.684, 'joker_sales': 0.105, 'planet_buys': 0.031, 'pack_picks': 0.123, 'packs_opened': 0.125, 'rerolls': 0.176, 'reroll_spend': 0.733, 'no_purchase': 0.315, 'rich_no_purchase': 0.0, 'visits': 87328}
-      ante 3: {'joker_buys': 0.461, 'joker_sales': 0.319, 'planet_buys': 0.036, 'pack_picks': 0.049, 'packs_opened': 0.056, 'rerolls': 0.201, 'reroll_spend': 0.925, 'no_purchase': 0.517, 'rich_no_purchase': 0.031, 'visits': 84619}
-      ante 4: {'joker_buys': 0.391, 'joker_sales': 0.343, 'planet_buys': 0.059, 'pack_picks': 0.025, 'packs_opened': 0.037, 'rerolls': 0.319, 'reroll_spend': 1.567, 'no_purchase': 0.581, 'rich_no_purchase': 0.375, 'visits': 79865}
-      ante 5: {'joker_buys': 0.362, 'joker_sales': 0.312, 'planet_buys': 0.073, 'pack_picks': 0.017, 'packs_opened': 0.034, 'rerolls': 0.442, 'reroll_spend': 2.21, 'no_purchase': 0.601, 'rich_no_purchase': 0.551, 'visits': 65109}
-      ante 6: {'joker_buys': 0.298, 'joker_sales': 0.245, 'planet_buys': 0.089, 'pack_picks': 0.013, 'packs_opened': 0.031, 'rerolls': 0.509, 'reroll_spend': 2.561, 'no_purchase': 0.646, 'rich_no_purchase': 0.63, 'visits': 38195}
-      ante 7: {'joker_buys': 0.197, 'joker_sales': 0.159, 'planet_buys': 0.087, 'pack_picks': 0.009, 'packs_opened': 0.028, 'rerolls': 0.492, 'reroll_spend': 2.484, 'no_purchase': 0.73, 'rich_no_purchase': 0.706, 'visits': 16638}
-      ante 8: {'joker_buys': 0.139, 'joker_sales': 0.111, 'planet_buys': 0.092, 'pack_picks': 0.004, 'packs_opened': 0.021, 'rerolls': 0.448, 'reroll_spend': 2.263, 'no_purchase': 0.781, 'rich_no_purchase': 0.75, 'visits': 6448}
-    interest per game, mean $: 46.08; games by largest one-round interest ($5 is the White Stake cap without a money voucher): {0: 593, 1: 870, 2: 651, 3: 557, 4: 550, 5: 26482, 6: 10, 8: 5, 10: 97}
-    voucher buys per 1,000 games (top 8): {}
+      ante 1: {'joker_buys': 0.701, 'joker_sales': 0.009, 'planet_buys': 0.026, 'tarot_buys': 0.001, 'pack_picks': 0.504, 'packs_opened': 0.51, 'rerolls': 0.061, 'reroll_spend': 0.226, 'no_joker_planet_or_pack': 0.109, 'rich_no_joker_planet_or_pack': 0.0, 'visits': 59413}
+      ante 2: {'joker_buys': 0.684, 'joker_sales': 0.105, 'planet_buys': 0.031, 'tarot_buys': 0.001, 'pack_picks': 0.123, 'packs_opened': 0.125, 'rerolls': 0.176, 'reroll_spend': 0.733, 'no_joker_planet_or_pack': 0.315, 'rich_no_joker_planet_or_pack': 0.0, 'visits': 87328}
+      ante 3: {'joker_buys': 0.461, 'joker_sales': 0.319, 'planet_buys': 0.036, 'tarot_buys': 0.002, 'pack_picks': 0.049, 'packs_opened': 0.056, 'rerolls': 0.201, 'reroll_spend': 0.925, 'no_joker_planet_or_pack': 0.517, 'rich_no_joker_planet_or_pack': 0.031, 'visits': 84619}
+      ante 4: {'joker_buys': 0.391, 'joker_sales': 0.343, 'planet_buys': 0.059, 'tarot_buys': 0.005, 'pack_picks': 0.025, 'packs_opened': 0.037, 'rerolls': 0.319, 'reroll_spend': 1.567, 'no_joker_planet_or_pack': 0.581, 'rich_no_joker_planet_or_pack': 0.375, 'visits': 79865}
+      ante 5: {'joker_buys': 0.362, 'joker_sales': 0.312, 'planet_buys': 0.073, 'tarot_buys': 0.008, 'pack_picks': 0.017, 'packs_opened': 0.034, 'rerolls': 0.442, 'reroll_spend': 2.21, 'no_joker_planet_or_pack': 0.601, 'rich_no_joker_planet_or_pack': 0.551, 'visits': 65109}
+      ante 6: {'joker_buys': 0.298, 'joker_sales': 0.245, 'planet_buys': 0.089, 'tarot_buys': 0.007, 'pack_picks': 0.013, 'packs_opened': 0.031, 'rerolls': 0.509, 'reroll_spend': 2.561, 'no_joker_planet_or_pack': 0.646, 'rich_no_joker_planet_or_pack': 0.63, 'visits': 38195}
+      ante 7: {'joker_buys': 0.197, 'joker_sales': 0.159, 'planet_buys': 0.087, 'tarot_buys': 0.008, 'pack_picks': 0.009, 'packs_opened': 0.028, 'rerolls': 0.492, 'reroll_spend': 2.484, 'no_joker_planet_or_pack': 0.73, 'rich_no_joker_planet_or_pack': 0.706, 'visits': 16638}
+      ante 8: {'joker_buys': 0.139, 'joker_sales': 0.111, 'planet_buys': 0.092, 'tarot_buys': 0.007, 'pack_picks': 0.004, 'packs_opened': 0.021, 'rerolls': 0.448, 'reroll_spend': 2.263, 'no_joker_planet_or_pack': 0.781, 'rich_no_joker_planet_or_pack': 0.75, 'visits': 6448}
+    interest per game, mean $: 46.08; games by largest one-round interest (base interest is at most $5 a round, reached at $25): {0: 593, 1: 870, 2: 651, 3: 557, 4: 550, 5: 26482, 6: 10, 8: 5, 10: 97}
+    RedeemVoucher actions per 1,000 games (top 8): {}
     jokers held at the end (count: games): {0: 529, 1: 453, 2: 620, 3: 810, 4: 3385, 5: 22587, 6: 1547, 7: 69}
     Blueprint opportunity fates: {'lost_exit': 1198, 'bought': 43, 'lost_reroll': 326}
     copier acquisitions per 1,000 games: {'j_blueprint buy': 1.43, 'j_blueprint pick': 1.33, 'j_brainstorm buy': 33.43, 'j_brainstorm other': 0.03, 'j_brainstorm pick': 5.3}
