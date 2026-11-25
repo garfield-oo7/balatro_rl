@@ -352,6 +352,61 @@ def test_i3_both_or_neither():
     assert "missing" in r33.i3(a_side, b1_side)[0]
 
 
+# ------------------------------------------------------------------------------------------------ validity variant
+def cell(rao_swaps=None, rr=None, agent_steps=90, rule_swaps=2) -> dict:
+    """A one-game AO1C cell that passes shop26_stage_c.validity's other checks; R or RR fields on request."""
+    import shop26_stage_c as s26c
+    extra = 0
+    row = {"seed": 939000, "won": 0, "masked_taken": 0, "dead_end": 0, "blinds": 2, "c_blinds_end": 2,
+           "agent_steps": agent_steps, "rule_swaps": rule_swaps, "ao_firings": 1, "ao_changing_firings": 1,
+           "ao_swaps": rule_swaps, "c_bp_acquired": 0, "c_bp_sold": 0, "c_bp_entries": 0, "c_bp_live_entries": 0,
+           "c_opportunity": 0, "c_opportunity_fate": ""}
+    if rao_swaps is not None:
+        row["rao_swaps"] = rao_swaps
+        extra = 2 * rao_swaps
+    if rr is not None:
+        row.update(rr_rerolls=rr[0], rr_swaps=rr[1], rr_steps=rr[0] + 2 * rr[1])
+        extra = row["rr_steps"]
+    steps = agent_steps + rule_swaps + extra
+    row.update(steps=steps, engine_steps=steps)
+    r = {"rows": [row], "game_end": [{"seed": 939000, "outcome": "lost", "steps": steps}],
+         "blinds": [{"seed": 939000, "outcome": o} for o in ("beaten", "beaten", "lost")],
+         "ao_log": [{"seed": 939000, "changed": 1, "swaps": rule_swaps}],
+         "hands": [], "events": [], "hand_events": []}
+    r.update({k: [] for k in s26c.COLUMNS})
+    return r
+
+
+def test_validity_variant():
+    import shop26_stage_c as s26c
+    plain = cell()
+    assert s26c.validity(plain) == [] == r33.validity(plain, "plain")
+    bad = cell()
+    bad["rows"][0]["engine_steps"] += 1
+    assert r33.validity(bad, "plain") == s26c.validity(bad) != []
+    assert s26c.validity(bad)[0].startswith(r33.STAGE_C_STEPS + ":")      # the line the variant replaces
+    r = cell(rao_swaps=1)
+    assert s26c.validity(r) and r33.validity(r, "R") == []
+    assert r33.validity(r, "RR")                                          # no rr_* fields
+    del r["rows"][0]["rao_swaps"]
+    assert r33.validity(r, "R")                                           # missing, not read as 0
+    r = cell(rao_swaps=0)
+    assert r33.validity(r, "R") == []
+    r = cell(rr=(3, 1))
+    assert s26c.validity(r) and r33.validity(r, "RR") == []
+    r["rows"][0]["rr_steps"] += 1
+    r["rows"][0]["steps"] = r["rows"][0]["engine_steps"] = r["game_end"][0]["steps"] = r["rows"][0]["steps"] + 1
+    assert r33.validity(r, "RR")                                          # rr_steps != rr_rerolls + 2 rr_swaps
+    r = cell(rao_swaps=1)
+    r["game_end"][0]["steps"] -= 1
+    assert r33.validity(r, "R")
+    r = cell(rao_swaps=1)
+    r["rows"][0]["masked_taken"] = 1
+    assert [p for p in r33.validity(r, "R") if p.startswith("no masked action")]
+    with pytest.raises(ValueError):
+        r33.validity(r, "RAO")
+
+
 @needs_archive
 def test_compare_on_real_archive_games():
     split = r33.checked_allocation()

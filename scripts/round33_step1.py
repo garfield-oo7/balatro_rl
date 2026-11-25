@@ -404,3 +404,54 @@ def i3(a_side: dict[tuple[str, int], Trade | None], b1_side: dict[tuple[str, int
     bad = [(k, a_side[k], b1_side[k]) for k in keys if k in a_side and k in b1_side and a_side[k] != b1_side[k]]
     out += [f"{len(bad)} copy-deals differ (key, (a), b1), e.g. {bad[:3]}"] if bad else []
     return out
+
+
+# ------------------------------------------------------------------------------------------------ validity variant
+#: the text of shop26_stage_c.validity's step check, whose result line this variant replaces for the R and RR arms
+STAGE_C_STEPS = "steps reconciled (steps = engine_steps = agent_steps + rule_swaps = the game end's steps)"
+VALIDITY_ARMS = ("plain", "R", "RR")
+
+
+def scripted_steps(x: dict, arm: str) -> int:
+    """Rule steps outside AO's `rule_swaps`: 0 (plain AO1C, the shadow), 2 per R trade (`2 rao_swaps`), or RR's
+    `rr_steps`, which must equal `rr_rerolls + 2 rr_swaps`. A missing field raises KeyError (never read as 0)."""
+    if arm == "plain":
+        return 0
+    if arm == "R":
+        return 2 * int(x["rao_swaps"])
+    rr = int(x["rr_steps"])
+    if rr != int(x["rr_rerolls"]) + 2 * int(x["rr_swaps"]):
+        raise ValueError(f"rr_steps {rr} != rr_rerolls + 2 rr_swaps")
+    return rr
+
+
+def validity(r: dict, arm: str) -> list[str]:
+    """shop26_stage_c.validity on one cell (a results.json job) with the step check reconciled for Round 33's scripted
+    steps (facts 1.7, build design): `steps = engine_steps = agent_steps + rule_swaps + scripted_steps = the game
+    end's steps`, `agent_steps >= 0`. Every other check is shop26_stage_c's own. The plain arm is shop26_stage_c's
+    result unchanged."""
+    if arm not in VALIDITY_ARMS:
+        raise ValueError(f"arm {arm!r} not in {VALIDITY_ARMS}")
+    import shop26_stage_c as s26c   # imports the jackdaw engine package; kept out of module import
+    base = s26c.validity(r)
+    if arm == "plain":
+        return base
+    ends: dict[int, list[dict]] = {}
+    for e in r.get("game_end", []):
+        ends.setdefault(int(e["seed"]), []).append(e)
+
+    def ok(x: dict) -> bool:
+        try:
+            s = int(x["steps"])
+            return (s == int(x["engine_steps"]) == int(x["agent_steps"]) + int(x["rule_swaps"]) + scripted_steps(x, arm)
+                    == int(ends[int(x["seed"])][0]["steps"]) and int(x["agent_steps"]) >= 0)
+        except (KeyError, IndexError, TypeError, ValueError):
+            return False
+
+    out = [p for p in base if not p.startswith(STAGE_C_STEPS + ":")]
+    bad = sorted({int(x["seed"]) for x in r["rows"] if not ok(x)})
+    if bad:
+        extra = "2 rao_swaps" if arm == "R" else "rr_steps (= rr_rerolls + 2 rr_swaps)"
+        out.append(f"steps reconciled (steps = engine_steps = agent_steps + rule_swaps + {extra} = the game end's "
+                   f"steps): fails on {len(bad)} games {bad[:5]}")
+    return out
