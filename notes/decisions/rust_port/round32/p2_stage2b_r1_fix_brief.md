@@ -58,3 +58,22 @@ the loader parts only after those are committed; check `git log`. The estimator 
 - each new judgment call;
 - each test edit;
 - the final counts.
+
+## Coordinator rulings on the A8 tests (binding)
+
+The A8 tests are `tests/test_round32_p2_stage2b_a8.py` (10 tests: 6 red, 4 guards; `0b11edf73`, `f325f1209`).
+
+- **A8 consequence list: empty.** No existing "passes" assertion flips under item 1, so no existing test is edited for
+  A8. Recheck this after your r1 fixes, because they can change which cells validate. If one does flip, stop and
+  report. Do not edit the test.
+- **Readings 1-3, 7 and 8:** accepted as the tests encode them:
+  - `coverage[check]` is open and carries item 1's masses;
+  - the reported direction and E stay on the validated cells;
+  - only a sign that is not fixed adds a bank's mass;
+  - the plausibility answer and the outside ceiling are unchanged by item 3;
+  - "incomplete coverage" is among the reasons.
+- **Reading 4:** a coverage-case cell whose lower contribution is zero or more is not in the worst case, since
+  min(0, ·) = 0. Its loss mass is not counted.
+- **Reading 6:** item 3's correction also applies to the winner-risk condition for eligibility. A7 item 12 applies W to
+  "that same augmented lower endpoint", so the endpoint is E's lower bound plus the coverage-case correction plus the
+  outside ceiling. Add a test for it in your own extra file, `tests/test_round32_p2_stage2b_r1_extra.py`.
