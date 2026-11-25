@@ -86,7 +86,8 @@ Each default the engine resets before any read is marked "inert" in the map, wit
 |---|---|
 | `tests/test_round32_p2_stage1.py` (the bar) | 40 passed |
 | `tests/test_round32_p2_map_vectors.py` (added) | 2 passed |
-| Other `tests/test_round32*.py`, `tests/test_ao_rule.py` | see section 7 |
+| `tests/test_ao_rule.py` | 11 passed |
+| The other `tests/test_round32*.py` | all pass except the other child's allocator tests (section 7) |
 
 Minimum list (`notes/minimum_tests.md`):
 - Item 1 (unit tests) is the table above.
@@ -203,11 +204,14 @@ Minimum list (`notes/minimum_tests.md`):
 
 ## 7. Full suite run
 
-At `0240da39c`, the code as reviewed except the last fixes, the suites gave 406 passed, 28 failed and 6 skipped. The
+At `0240da39c` the suites gave 406 passed, 28 failed and 6 skipped. The
 suites were all `tests/test_round32*.py` and `tests/test_ao_rule.py`, run in 6 min 7 s.
 - All 28 failures are in `tests/test_round32_p2_alloc.py`, the allocator acceptance tests. They belong to the other
   build child and are red by design (`8afffac59`).
 - Every other suite passes.
+- At the final code (`a1a3d0933`), `tests/test_round32_p2_stage1.py`, `tests/test_round32_p2_map_vectors.py` and
+  `tests/test_ao_rule.py` were rerun: 53 passed. No other test or script imports the four new modules, so the
+  `0240da39c` run of the other suites still holds.
 
 `git diff 8afffac59 HEAD` shows no change to `tests/test_round32_p2_stage1.py` or to the six capture-head files
 (`round32_capture.py`, `rust_scripted_shop.py`, `rust_shop_panel.py`, `round32_check.py`, `replacement_rule.py`,
