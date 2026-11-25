@@ -1,0 +1,15 @@
+RED malformed_check1_helper: AssertionError: noninteger helper type and identity compared equal
+RED duplicate_decision_point: AssertionError: two decision rows at the same full capture point compared equal
+GREEN foreign_decision_row
+RED partial_consistent_pair_count: AssertionError: pass=True, fresh population=1, population gaps=[]
+RED removed_evaluation: AssertionError: pass=True, fresh population=1, population gaps=[]
+RED unknown_buy_key: AssertionError: pass=True, fresh population=1, population gaps=[]
+GREEN known_members_remain_under_gap
+RED receipt_failed_selection_evidence: AssertionError: receipt identifies an unresolved pair's buy key, yet fresh population is reported complete
+RED stale_dependency_cache_moved: AssertionError: published from stale import
+GREEN copied_nonempty_out
+RED copied_out_with_rebased_receipt_path: AssertionError: a copy of the same verified accepted data reached compute after the first verdict
+RED disappeared_verdict_after_rename: AssertionError: retry reached compute after the first verdict was published and moved
+RED transient_out_replacement: AssertionError: claim binds 1 game but published verdict compares 2
+RED absent_capture_consumes_attempt: AssertionError: nonexistent capture folder with no acceptance ledger spent attempt 1
+GREEN corrupt_receipt_can_be_restored
