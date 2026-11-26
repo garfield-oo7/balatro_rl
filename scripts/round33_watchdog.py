@@ -8,7 +8,9 @@ every resumed segment (Sol r1 finding 8, r2 finding 10, r3 finding 2):
   before any slow work (the disk walk, watchdog.json): the active total, the wall time (`epoch`, for people only), the
   recovery clock (`clock`: sleep-including and never slewed, CLOCK_MONOTONIC_RAW on the Mac, CLOCK_BOOTTIME on Linux)
   and the boot id (`boot`: `kern.bootsessionuuid` on the Mac, /proc/sys/kernel/random/boot_id on Linux, read once),
-  and the host rule (`rule`, one per ledger). Active seconds are summed over every segment from just before the child
+  and the host rule (`rule`, one per ledger). The `spawn` and `exit` rows also hold the complete checkpoint lines
+  under OUT/ckpt (`lines`, `ckpt_lines`) at the segment's start and end, so certification can tell that every record
+  came from this OUT's watched segments (fix4 property 1). Active seconds are summed over every segment from just before the child
   is spawned, by the host rule (prereg 7, amendment A1, `MAC`):
   - **Mac: active Mac hours.** time.monotonic() deltas while a segment runs (the clock stops while the Mac sleeps;
     every other delay counts).
@@ -60,7 +62,7 @@ LEDGER = "active_time.tsv"
 CAPPED = "capped.json"
 INFO = "watchdog.json"
 LOCK = "watchdog.lock"
-COLUMNS = ("utc", "epoch", "segment", "event", "counted", "active", "bytes", "child", "tick", "clock", "boot", "rule",
+COLUMNS = ("utc", "epoch", "segment", "event", "counted", "active", "bytes", "lines", "child", "tick", "clock", "boot", "rule",
            "code", "note")
 RULES = ("mac", "linux")
 CAPPED_EXIT = 3
@@ -82,6 +84,18 @@ def tree_bytes(path: Path) -> int:
             if not os.path.islink(os.path.join(d, f)):
                 total += st.st_size
     return total
+
+
+def ckpt_lines(out: Path) -> int:
+    """Complete checkpoint lines under OUT/ckpt: newlines over every file there (finalize_panel's `.gz` decompressed); a
+    torn last line is not counted."""
+    import gzip
+    n, d = 0, Path(out) / "ckpt"
+    for f in sorted(d.iterdir()) if d.is_dir() else []:
+        with (gzip.open if f.name.endswith(".gz") else open)(f, "rb") as h:
+            for chunk in iter(lambda: h.read(1 << 20), b""):
+                n += chunk.count(b"\n")
+    return n
 
 
 def exit_path(out: Path) -> Path:
@@ -181,7 +195,10 @@ def read_ledger(out: Path) -> Ledger:
 
 def audit(out: Path) -> list[dict]:
     """The rows of OUT's finished ledger, from its bytes alone (no clock, host or boot read here), or SystemExit when the
-    accounting is uncertain or unbounded: an unreadable or torn ledger, more than one host rule, a last row other than
+    accounting is uncertain or unbounded, or its records are not all from its watched segments: a segment without
+    its spawn row, segment 1 starting with checkpoint lines, a later segment starting with other lines than the previous
+    one's exit row holds (after a crash, fewer than the crashed one started with), an unreadable or torn ledger, more
+    than one host rule, a last row other than
     `exit`, an `unbounded` row, a segment number skipped, a resume gap not charged (after a segment that ended without
     its exit row, or at its `spawn` row, and under the Linux rule after every segment) by a `crash_tail` or `gap` row
     that bounds it (the same non-empty boot id, a recovery clock not below the last row's, and a charge of at least
@@ -216,6 +233,20 @@ def audit(out: Path) -> list[dict]:
             raise SystemExit(f"round33 watchdog: {p}: the boot id changed inside segment {prev['segment']}; uncertain "
                              f"accounting")
         prev = r
+    spawns = {int(r["segment"]): r for r in led.rows if r["event"] == "spawn"}
+    exits = {int(r["segment"]): r for r in led.rows if r["event"] == "exit"}
+    for seg in range(1, led.segment + 1):
+        try:
+            start = int(spawns[seg]["lines"])
+            want = 0 if seg == 1 else int(exits[seg - 1]["lines"]) if seg - 1 in exits else None
+            low = None if want is not None else int(spawns[seg - 1]["lines"])
+        except (KeyError, ValueError) as e:
+            raise SystemExit(f"round33 watchdog: {p}: segment {seg} or the one before has no readable checkpoint lines "
+                             f"at its spawn or exit row ({e!r}); its records are not bound to its watched segments")
+        if (want is not None and start != want) or (want is None and start < low):
+            raise SystemExit(f"round33 watchdog: {p}: segment {seg} started with {start} checkpoint lines, not "
+                             f"{want if want is not None else f'at least {low}'}; records came from outside this OUT's "
+                             f"watched segments")
     return led.rows
 
 
@@ -286,7 +317,7 @@ class Watchdog:
         self.active += counted
         return Sample(counted, self.active, wall, clock)
 
-    def write(self, event: str, s: Sample, size: int, code: int | str = "", note: str = "") -> None:
+    def write(self, event: str, s: Sample, size: int, code: int | str = "", note: str = "", lines: int | str = "") -> None:
         """One ledger row holding sample `s` (taken before any slow work this row waited for)."""
         p = self.out / LEDGER
         new = not p.exists()
@@ -296,14 +327,14 @@ class Watchdog:
                 f.write("\t".join(COLUMNS) + "\n")
             elif torn:
                 f.write("\n")                            # close a torn line (a crash mid-write) first
-            f.write(f"{utc(s.wall)}\t{s.wall:.3f}\t{self.segment}\t{event}\t{s.counted:.3f}\t{s.active:.3f}\t{size}\t"
+            f.write(f"{utc(s.wall)}\t{s.wall:.3f}\t{self.segment}\t{event}\t{s.counted:.3f}\t{s.active:.3f}\t{size}\t{lines}\t"
                     f"{self.child}\t{self.tick}\t{s.clock:.3f}\t{self.boot}\t{self.rule}\t{code}\t{note}\n")
             f.flush()
             os.fsync(f.fileno())
 
-    def log(self, event: str, size: int, code: int | str = "") -> Sample:
+    def log(self, event: str, size: int, code: int | str = "", lines: int | str = "") -> Sample:
         s = self.sample()
-        self.write(event, s, size, code)
+        self.write(event, s, size, code, lines=lines)
         return s
 
     def over(self, size: int, strict: bool) -> str | None:
@@ -378,13 +409,14 @@ class Watchdog:
                 signal.signal(s, lambda n, _f: setattr(self, "signalled", n))
         env = {**os.environ, ENV: json.dumps({"out": str(out.resolve()), "time_seconds": self.time_cap,
                                               "disk_bytes": self.disk_cap, "segment": self.segment})}
-        self.log("spawn", size)                           # a watchdog lost before `start` leaves this row: refused
+        lines = ckpt_lines(out)
+        self.log("spawn", size, lines=lines)              # a watchdog lost before `start` leaves this row: refused
         if self.last is None:                             # active time starts just before the spawn (Interface v2 G),
             self.last = active_clock()                    # or at a charged resume gap
         try:
             proc = subprocess.Popen(cmd, start_new_session=True, env=env)
         except OSError as e:                              # nothing ran: close the segment, never leave it at `spawn`
-            self.log("exit", size, code=REFUSED_EXIT)
+            self.log("exit", size, code=REFUSED_EXIT, lines=lines)
             print(f"round33 watchdog: {cmd[0]} did not start ({e})", file=sys.stderr, flush=True)
             return self.finish(REFUSED_EXIT)
         self.child = proc.pid
@@ -423,7 +455,7 @@ class Watchdog:
             code = CAPPED_EXIT
         else:
             code = rc if rc >= 0 else 128 - rc
-        self.write("exit", s, size, code=code)
+        self.write("exit", s, size, code=code, lines=ckpt_lines(out))
         return self.finish(code)
 
 

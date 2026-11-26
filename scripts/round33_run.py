@@ -34,6 +34,12 @@ never given (GB = 10^9 bytes):
 | (b1) | 9000 s | 1.25 x the Mac report's bytes per game x 15,000 |
 | (b2) | 5400 s | 1.25 x the Mac report's bytes per game x 7,500 |
 
+**One launch per evidence kind** (fix4 property 1). Admission of a run (a), (b1) or (b2), at `manifest` and at `run`
+alike, appends kind, OUT basename, manifest sha256 and UTC time to the launch registry `round33_launches.tsv` beside
+OUT (append-only, once per OUT), and refuses a kind the registry already lists under another OUT basename or
+manifest, or a new manifest for a kind already listed (a removed OUT is never launched again). certify needs that
+registry beside an evidence OUT, listing exactly this OUT for its kind: copy it along with OUT.
+
 Cap fit (Interface v2 F), with the launch host's W, price p (worker-s per game), final write f (seconds for its priced
 output of n games) and bytes per game: games x p / W + games x f / n <= the time cap, and games x bytes per game <= the
 disk cap. On the Mac the time cap is the table's. On Linux (amendment A1 "Linux eligibility") the Mac fit must hold
@@ -126,6 +132,8 @@ DISK_MARGIN = Fraction(5, 4)                            # prereg 7: (b1), (b2) d
 #: prereg 7, Q5: the pinned Mac reference in games/s, used only with no Mac I0 report; (a) only (b1 and b2 never fit it)
 PINNED_MAC_RATE = {"a": Fraction(11, 7)}
 TYPE_NAMES = {str: "str", int: "int", list: "list", dict: "dict", bool: "bool", None: "null"}
+REGISTRY = "round33_launches.tsv"                       # beside OUT: one launch per evidence kind (fix4 property 1)
+REGISTRY_COLUMNS = ("kind", "out", "manifest_sha256", "utc")
 
 
 # ------------------------------------------------------------------------------------------------ the frozen inputs
@@ -609,20 +617,56 @@ def build_manifest(kind: str, arm: str, workers: int, time_cap: int | None = Non
             "i0_mac_report_sha256": bound["i0_mac_report_sha256"], "i0_ckpt_set_sha256": bound["i0_ckpt_set_sha256"]}
 
 
+def launches(out: Path) -> list[dict]:
+    """The rows of the launch registry beside OUT ([] when there is none); SystemExit when it is unreadable."""
+    p = Path(out).resolve().parent / REGISTRY
+    if not p.exists():
+        return []
+    lines = [line.split("\t") for line in p.read_text().splitlines()]
+    if not lines or lines[0] != list(REGISTRY_COLUMNS) or any(len(x) != len(REGISTRY_COLUMNS) for x in lines):
+        raise SystemExit(f"round33: {p} is not a launch registry with columns {REGISTRY_COLUMNS}")
+    return [dict(zip(REGISTRY_COLUMNS, x)) for x in lines[1:]]
+
+
+def register(out: Path, kind: str, msha: str) -> None:
+    """Admission of evidence run `kind` on OUT with manifest `msha`: refused when the registry beside OUT lists `kind`
+    under another OUT basename or manifest; else (kind, OUT basename, manifest sha256, UTC time) is appended once."""
+    out = Path(out).resolve()
+    mine = [r for r in launches(out) if r["kind"] == kind]
+    if other := [r for r in mine if (r["out"], r["manifest_sha256"]) != (out.name, msha)]:
+        raise SystemExit(f"round33: run ({kind}) was launched already as {other[0]['out']} (manifest "
+                         f"{other[0]['manifest_sha256']}, {out.parent / REGISTRY}); one launch per evidence kind")
+    if not mine:
+        p = out.parent / REGISTRY
+        with open(p, "a") as f:
+            if f.tell() == 0:
+                f.write("\t".join(REGISTRY_COLUMNS) + "\n")
+            f.write(f"{kind}\t{out.name}\t{msha}\t{wd.utc(time.time())}\n")
+            f.flush()
+            os.fsync(f.fileno())
+
+
 def write_manifest(out: Path, doc: dict, i0: dict | None = None) -> str:
-    """Admit `doc`, then pin it as OUT/manifest.json (an existing pin must be the same bytes). Returns its sha256."""
+    """Admit `doc`, then pin it as OUT/manifest.json (an existing pin must be the same bytes) and, for an evidence run,
+    register its launch (a new pin for a kind the registry lists already is refused). Returns its sha256."""
     check_manifest(doc, i0)
     out = Path(out)
     text = json.dumps(doc, indent=1, sort_keys=True) + "\n"
     pin = out / "manifest.json"
+    evidence = doc["kind"] in EVIDENCE_KINDS
     if pin.exists():
         if pin.read_text() != text:
             raise SystemExit(f"{pin}: a different manifest is pinned here; use a new --out")
     else:
+        if evidence and (old := [r for r in launches(out) if r["kind"] == doc["kind"]]):
+            raise SystemExit(f"round33: run ({doc['kind']}) was launched already as {old[0]['out']} "
+                             f"({Path(out).resolve().parent / REGISTRY}); a launch is never repeated")
         out.mkdir(parents=True, exist_ok=True)
         tmp = out / "manifest.json.tmp"
         tmp.write_text(text)
         os.replace(tmp, pin)
+    if evidence:
+        register(out, doc["kind"], manifest_sha(out))
     return manifest_sha(out)
 
 
@@ -636,6 +680,8 @@ def admit(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
         raise SystemExit(f"{pin}: sha256 {manifest_sha(out)} is not the logged {sha256}")
     doc = json.loads(pin.read_text())
     check_manifest(doc, i0)
+    if doc["kind"] in EVIDENCE_KINDS:
+        register(out, doc["kind"], manifest_sha(out))
     return doc
 
 
@@ -902,9 +948,12 @@ def certify(out: Path) -> dict:
     the exact set, `ckpt_set_sha256`), with no validity problems and ao_check "pass"; and certified by the watchdog
     segment that wrote done.json (its `segment`, Sol r3 finding 1): a bounded ledger (round33_watchdog.audit) holding
     that segment's exit row with code 0 and active seconds within the manifest's time cap, so the cap verdict covers
-    its final write. A later segment cannot supply the success (the driver never reruns a done OUT). Only an unwatched
-    non-evidence run (no segment, no ledger) certifies without one. Reads OUT alone: no git head, host or path outside
-    it, so a copied OUT certifies anywhere. The one certifier: round33_step1's gates call it (Interface v2 A, B)."""
+    its final write. A later segment cannot supply the success (the driver never reruns a done OUT). Every record is
+    from OUT's watched segments (fix4 property 1): the audited ledger's checkpoint line chain starts at 0, and its last
+    exit row holds the games in results, which are the complete lines of the bound checkpoints; for an evidence run,
+    the launch registry beside OUT lists exactly this OUT (basename and manifest) for its kind. Only an unwatched
+    non-evidence run (no segment, no ledger) certifies without a ledger. Reads OUT and that registry alone: no git
+    head, host or other path, so a copied OUT (with its registry) certifies anywhere. The one certifier: round33_step1's gates call it (Interface v2 A, B)."""
     out = Path(out)
     for name, why in ((wd.CAPPED, "capped"), ("invalid.json", "unresolved")):
         if (out / name).exists():
@@ -934,6 +983,10 @@ def certify(out: Path) -> dict:
     if done.get("validity") != [] or done.get("ao_check") != "pass":
         raise SystemExit(f"round33: done.json records validity {done.get('validity')} and ao_check "
                          f"{done.get('ao_check')}")
+    if man["kind"] in EVIDENCE_KINDS and {(r["out"], r["manifest_sha256"]) for r in launches(out)
+                                          if r["kind"] == man["kind"]} != {(out.resolve().name, manifest_sha(out))}:
+        raise SystemExit(f"round33: the launch registry {out.resolve().parent / REGISTRY} does not list exactly this "
+                         f"OUT ({out.resolve().name}, this manifest) for run ({man['kind']}); one launch per kind")
     seg = done.get("segment")
     if seg is None:
         if man["kind"] in EVIDENCE_KINDS or (out / wd.LEDGER).exists():
@@ -946,6 +999,10 @@ def certify(out: Path) -> dict:
     if len(ends) != 1 or ends[0]["code"] != "0" or type(cap) is not int or float(ends[0]["active"]) > cap:
         raise SystemExit(f"round33: done.json's segment {seg!r} has no exit row with code 0 within the manifest's time "
                          f"cap {cap!r} in {out / wd.LEDGER} ({ends}); its producing segment did not succeed")
+    if not (rows[-1]["lines"] == str(done.get("games")) == str(wd.ckpt_lines(out))):
+        raise SystemExit(f"round33: the last exit row holds {rows[-1]['lines']} checkpoint lines, done.json "
+                         f"{done.get('games')} games, OUT/ckpt {wd.ckpt_lines(out)} lines; not all from its watched "
+                         f"segments")
     return done
 
 
