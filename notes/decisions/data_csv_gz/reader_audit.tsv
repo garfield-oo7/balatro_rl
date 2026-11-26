@@ -65,7 +65,7 @@ tests/test_shop09_check.py	runs = env.data / "shop_baseline" / "shop04c_s1+shopA
 tests/test_shop09_check.py	write_crlf(d / "runs.csv", ["seed,blinds,ante"] + [f"{s},{f(k, s)},3" for s in PANEL])	test fixture written plain into tmp (readers accept both), a message, or REAL_FILES checked with rf.exists
 tests/test_shop10_check.py	assert any("runs.csv: (seed, blinds) pairs differ" in b or "rows_sha256" in b for b in bad), bad	test fixture written plain into tmp; or a message
 tests/test_shop10_check.py	write_crlf(d / "runs.csv", ["seed,blinds,ante"] + [f"{s},{ref_blinds(k, s, arm)},3" for s in PANEL])	test fixture written plain into tmp; or a message
-scripts/disk_report.py	if p.suffix == ".csv" and len(p.parts) > 4 and p.parts[-3] == "shop_baseline" and p.parts[-5] == "data" \	report classifier (counts plain cell CSVs), no read
+scripts/disk_report.py	if p.suffix == ".csv" and len(p.parts) > 4 and p.parts[-3] == "shop_baseline" and "data" in p.parts[:-3] \	report classifier (counts plain cell CSVs), no read
 notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for g in rows(d / "runs.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
 notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for o in rows(d / "c_opp.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
 notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for r in rows(d / "c_acq.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
