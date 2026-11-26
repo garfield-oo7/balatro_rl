@@ -434,6 +434,8 @@ def shared_balance(stage: str, host: str, w: int, shared: dict, later: bool) -> 
         f_in = {"rule": "R_Mac / R_Linux", "w_pilot": w, "linux_smoke_candidate_s": dec(lx),
                 "r_mac": "Mac smoke W / candidate s" if mac else "12 / 103.449",
                 **({"mac_smoke_w": mac[0], "mac_smoke_candidate_s": dec(mac[1])} if mac else {})}
+    if factor is not None:                               # the pinned decimal is the factor everywhere after this
+        factor = frac(dec(factor))
     cap = shared_time_cap(host, balance, factor, mac_passed, later)
     if cap < 1:
         raise SystemExit(f"round34: the shared smoke + pilot balance is exhausted ({dec(balance)} Mac-equivalent s "

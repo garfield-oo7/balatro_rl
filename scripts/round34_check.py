@@ -29,6 +29,16 @@ Usage:
   python scripts/round34_check.py lists [--write]          # build every list and the smoke table; free checks
   python scripts/round34_check.py smoke OUT [--list smoke_parent] [--json FILE]
   python scripts/round34_check.py dev-replay OUT [--list smoke_parent] [--workers N]   # build check only, not evidence
+  python scripts/round34_check.py receipt OUT [--other-smoke OUT2]      # certify, read out, write receipts/<key>.json
+  python scripts/round34_check.py export-pairs OUT                      # pilot, fresh: data/round34_p_lhf/
+  python scripts/round34_check.py export-panel OUT --entry TEXT         # the certified panel through record_results
+
+**Stage outputs (build units 2-4).** `scan_output` streams a stage's checkpoint lines once: every listed game exactly
+once, each valid (`game_failures`: its own identity, no masked action, one game_end with no dead end or truncation).
+`pilot_gate` (K-O on integer sums, spread stop compared as variances), `fresh_verdict` (V-B through
+round28_check.interval, the win guard on the integer win sum) and `secondary` (section 9) read per-game summaries.
+`write_receipt` certifies OUT (round34_run.certify) and writes the `round34-receipt-v1` receipt the next stage's
+manifest binds; every export first runs `stage_evidence` (certified, bound by its receipt, every game valid).
 """
 from __future__ import annotations
 
@@ -613,6 +623,253 @@ def secondary(cand: dict, par: dict, par_is_world: bool) -> dict:
             "parent_source": "pairs.csv world_*" if par_is_world else "live"}
 
 
+# ------------------------------------------------------------------------------------------------ receipts
+COVERAGE = ("lhf_decisions", "rr_swaps", "ao_changing_firings")
+PAIRS_DIR = ROOT / "data" / "round34_p_lhf"
+PANEL_DEALS = range(100000, 100300)
+
+
+def _driver():
+    import round34_run as D
+    return D
+
+
+def per_game_e2e(man: dict, done: dict) -> dict[tuple[str, int], str]:
+    """{(agent, deal): end-to-end worker-s} for the one-game chunks the producing segment played (done.json timings;
+    a chunk cached from a killed segment has none)."""
+    import round33_run as R
+    deal_of = {(job[0], tag): job[3][0] for job, tag in R.chunks(man) if len(job[3]) == 1}
+    return {(a, deal_of[(a, tag)]): str(s) for a, tag, s, n in done["timings"] if n == 1 and (a, tag) in deal_of}
+
+
+def mean_worker_s(done: dict) -> Fraction:
+    """The stage's mean end-to-end worker-s per played game (done.json timings: chunk seconds over games played)."""
+    D = _driver()
+    n = sum(t[3] for t in done["timings"])
+    if not n:
+        raise SystemExit("no timed game in done.json; the mean worker-s per game is unknown")
+    return sum((D.frac(t[2]) for t in done["timings"]), Fraction(0)) / n
+
+
+def arm_bytes(games: dict, done: dict) -> dict[str, str]:
+    """Bytes per game: the output's (done.json `bytes` over its games) and each arm's, the output's bytes shared out by
+    each arm's checkpoint line bytes."""
+    D = _driver()
+    total = sum(g["bytes"] for g in games.values())
+    out = {"all": D.dec(Fraction(done["bytes"], len(games)))}
+    for kind in ("parent", "candidate"):
+        mine = [g["bytes"] for (a, _), g in games.items() if a == agent(kind, copy_of(a))]
+        if mine:
+            out[kind] = D.dec(Fraction(sum(mine), len(mine)) * Fraction(done["bytes"], total))
+    return out
+
+
+def smoke_outcome(out: Path, cert: dict, other: Path | None, archive: Path = ARCHIVE) -> dict:
+    """Section 5 on a certified smoke OUT: the parent replays against the archive (smoke_report), every game's validity
+    and identity on the launch host, the coverage over the 24 games, the cross-host candidate comparison when the
+    other host's smoke has a receipt (`other`: that OUT, bound by its receipt's checkpoint set), and the measurements
+    the next launches read: per-game worker-s (end-to-end, checkpoint, archived), bytes per game, m and swap."""
+    D = _driver()
+    man, done, host = cert["manifest"], cert["done"], cert["manifest"]["host_key"]
+    keys = {(a, d) for a, ds in man["deals"]["lists"].items() for d in ds}
+    scan = scan_output(out, man["deals"]["lists"], host, keep=frozenset(keys))
+    comp = smoke_report(out, "smoke_parent", archive, host)
+    cover = {f: sum(g[f] for g in scan["games"].values()) for f in COVERAGE}
+    e2e, table = per_game_e2e(man, done), smoke_table()
+    games = {"parent": {}, "candidate": {}}
+    for (a, d), g in sorted(scan["games"].items()):
+        kind = "parent" if a == agent("parent", copy_of(a)) else "candidate"
+        row = {"e2e": e2e.get((a, d)), "ckpt": str(g["seconds"]), "bytes": g["bytes"]}
+        if kind == "parent":
+            row["archived"] = str(reference((copy_of(a), d), table[(copy_of(a), d)], archive)["seconds"])
+        games[kind][f"{copy_of(a)}:{d}"] = row
+    cross = None
+    other_key = "smoke_mac" if host == "linux" else "smoke_linux"
+    have = D.present_receipts()
+    if other_key in have:
+        if other is None:
+            raise SystemExit(f"the {other_key} receipt exists: give its OUT (--other-smoke) for the cross-host comparison")
+        cross = cross_host(scan["full"], other, have[other_key])
+    status = "PASS" if (comp["pass"] and not scan["failures"] and all(cover.values())
+                        and (cross is None or cross["pass"])) else "FAIL"
+    return {"status": status, "pass": status == "PASS",
+            "comparator": {"pass": comp["pass"], "live_digest": comp["live_digest"],
+                           "results": [{k: r[k] for k in ("key", "fill", "result", "identity", "play")} |
+                                       {"first": None if r["first"] is None else
+                                        {k: r["first"][k] for k in ("stream", "index", "keys", "step")}}
+                                       for r in comp["results"]]},
+            "validity": scan["failures"], "coverage": {**cover, "pass": all(cover.values())}, "cross_host": cross,
+            "games": games, "bytes_per_game": arm_bytes(scan["games"], done),
+            "rss": D.rss_over_segments(out, cert["segments"]), "memory": done["memory"]}
+
+
+def cross_host(mine: dict, other: Path, receipt: tuple[str, dict]) -> dict:
+    """The candidate games of this smoke against the other host's (its OUT bound by the checkpoint set its receipt
+    certified): round31_check.end_to_end_failures on the same streams and outcomes, timing dropped; a differing game
+    names its first differing stream, key and step."""
+    import round33_run as R
+    sha, doc = receipt
+    if R.ckpt_set_sha256(R.ckpt_sha256(other)) != doc["certified"]["ckpt_set_sha256"]:
+        raise SystemExit(f"{other}: its checkpoints are not the ones the {doc['key']} receipt certified")
+    theirs = replay_games(other, "smoke_candidate")
+    diffs = []
+    for a, d in sorted(rss.round34_list("smoke_candidate")):
+        lab = f"{a} deal {d}"
+        x, y = theirs.get((a, d)), mine.get((a, d))
+        if x is None or y is None:
+            diffs.append({"game": lab, "failures": ["missing on one host"], "first": None})
+        elif bad := r31.end_to_end_failures(lab, x, y, False):
+            f = first_difference(x, y, False)
+            diffs.append({"game": lab, "failures": bad[:5],
+                          "first": None if f is None else {k: f[k] for k in ("stream", "index", "keys", "step")}})
+    return {"other": doc["key"], "other_receipt_sha256": sha, "other_manifest_sha256": doc["manifest_sha256"],
+            "games": len(rss.round34_list("smoke_candidate")), "pass": not diffs, "differences": diffs}
+
+
+def pilot_outcome(out: Path, cert: dict) -> dict:
+    """Section 6 on a certified pilot OUT: complete and valid, then the K-O gate against pairs.csv's world, the
+    secondary readouts, the mean candidate worker-s per game and bytes per game."""
+    scan = scan_output(out, cert["manifest"]["deals"]["lists"], cert["manifest"]["host_key"])
+    if scan["failures"]:
+        raise SystemExit("the pilot is unresolved (a missing or invalid game): " + "; ".join(scan["failures"][:5]))
+    cand = by_copy(scan["games"], "candidate")
+    world = world_outcomes(cand)
+    gate = pilot_gate(cand, world)
+    D = _driver()
+    return {**gate, "mean_candidate_worker_s": D.dec(mean_worker_s(cert["done"])),
+            "bytes_per_game": arm_bytes(scan["games"], cert["done"]), "secondary": secondary(cand, world, True)}
+
+
+def fresh_outcome(out: Path, cert: dict) -> dict:
+    """Section 7 on a certified, complete fresh OUT: V-B and the secondary readouts."""
+    scan = scan_output(out, cert["manifest"]["deals"]["lists"], cert["manifest"]["host_key"])
+    if scan["failures"]:
+        raise SystemExit("the fresh stage is unresolved (a missing or invalid game): " + "; ".join(scan["failures"][:5]))
+    cand, par = by_copy(scan["games"], "candidate"), by_copy(scan["games"], "parent")
+    v = fresh_verdict(cand, par)
+    return {**v, "status": v["verdict"], "pass": v["verdict"] == HELPS,
+            "bytes_per_game": arm_bytes(scan["games"], cert["done"]), "secondary": secondary(cand, par, False)}
+
+
+def panel_keys_failures(results: list[dict]) -> list[str]:
+    """The certified panel's results are exactly the three candidate copies on LHF2RR78AOa4, each on 100000-100299 once."""
+    want = sorted((agent("candidate", k), ARM) for k in COPIES)
+    got = sorted((r.get("agent"), r.get("arm")) for r in results)
+    if got != want:
+        return [f"panel jobs {got} are not exactly {want}"]
+    return [f"{r['agent']}: deals are not 100000-100299 once each" for r in results
+            if sorted(int(x["seed"]) for x in r["rows"]) != list(PANEL_DEALS)]
+
+
+def panel_outcome(out: Path, cert: dict) -> dict:
+    scan = scan_output(out, cert["manifest"]["deals"]["lists"], cert["manifest"]["host_key"])
+    data = json.loads(rf.read_bytes(Path(out) / "results.json"))
+    bad = scan["failures"] + panel_keys_failures(data["results"])
+    cand = by_copy(scan["games"], "candidate")
+    return {"status": "VALID" if not bad else "INVALID", "pass": not bad, "validity": bad,
+            "per_copy": {str(k): {"mean_blinds": sum(g["blinds"] for (kk, _), g in cand.items() if kk == k) / 300,
+                                  "wins": sum(g["won"] for (kk, _), g in cand.items() if kk == k)} for k in COPIES}}
+
+
+def write_receipt(out: Path, other: Path | None = None, archive: Path = ARCHIVE) -> tuple[Path, str]:
+    """Certify OUT (round34_run.certify), compute its stage's outcome, reconcile its charge with the shared allocation,
+    and write the `round34-receipt-v1` receipt once (refused when it exists). Returns (path, sha256)."""
+    D = _driver()
+    cert = D.certify(out)
+    man, key = cert["manifest"], cert["key"]
+    stage, host = man["stage"], man["host_key"]
+    outcome = {"smoke": lambda: smoke_outcome(out, cert, other, archive), "pilot": lambda: pilot_outcome(out, cert),
+               "fresh": lambda: fresh_outcome(out, cert), "panel": lambda: panel_outcome(out, cert)}[stage]()
+    active = D.frac(cert["active"])
+    factor = (man["balance"] or {}).get("factor")
+    mac_eq = active if factor is None else active / D.frac(factor)
+    if stage in D.SHARED:
+        before = sum((D.frac(c["mac_equivalent"]) for c in man["balance"]["charges"].values()), Fraction(0))
+        if before + mac_eq > D.ALLOCATION_S:
+            raise SystemExit(f"{key}: the shared allocation is overdrawn ({D.dec(before + mac_eq)} of "
+                             f"{D.ALLOCATION_S} Mac-equivalent s); unresolved")
+    doc = {"schema": D.RECEIPT_SCHEMA, "stage": stage, "host": host, "key": key, "out": Path(out).resolve().name,
+           "manifest_sha256": cert["manifest_sha256"],
+           "lists": {n: rss.ROUND34_LIST_SHA256[n] for n in D.STAGES[stage].lists},
+           "certified": {k: cert[k] for k in ("done_sha256", "ckpt_set_sha256", "results_sha256", "ledger_sha256")},
+           "watchdog": {"active": cert["active"], "peak_bytes": cert["peak_bytes"], "factor": factor,
+                        "mac_equivalent": D.dec(mac_eq)},
+           "workers": man["workers"], "status": outcome["status"], "pass": outcome["pass"], "outcome": outcome}
+    doc = json.loads(json.dumps(doc, default=str))
+    D.check_receipt(doc, key)
+    D.RECEIPT_DIR.mkdir(parents=True, exist_ok=True)
+    raw = (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode()
+    p = D.receipt_path(key)
+    with open(p, "xb") as f:                             # written once; a stage is certified once
+        f.write(raw)
+    return p, sha256(raw)
+
+
+def stage_evidence(out: Path, stage: str) -> tuple[dict, dict]:
+    """The checks every export runs first: OUT certifies, it is the `stage` output its committed receipt binds (manifest,
+    done, checkpoint set, results and ledger hashes), and every game is still valid. (cert, receipt)."""
+    D = _driver()
+    cert = D.certify(out)
+    if cert["manifest"]["stage"] != stage:
+        raise SystemExit(f"{out} is a {cert['manifest']['stage']} output, not {stage}")
+    have = D.present_receipts()
+    if cert["key"] not in have:
+        raise SystemExit(f"no committed {cert['key']} receipt; write it first (round34_check.py receipt)")
+    doc = have[cert["key"]][1]
+    if doc["manifest_sha256"] != cert["manifest_sha256"] or doc["out"] != Path(out).resolve().name or \
+            doc["certified"] != {k: cert[k] for k in ("done_sha256", "ckpt_set_sha256", "results_sha256",
+                                                     "ledger_sha256")}:
+        raise SystemExit(f"{out} is not the output the {cert['key']} receipt certified")
+    if bad := scan_output(out, cert["manifest"]["deals"]["lists"], cert["manifest"]["host_key"])["failures"]:
+        raise SystemExit(f"{out}: invalid games: " + "; ".join(bad[:5]))
+    return cert, doc
+
+
+PAIR_COLUMNS = ("stage", "copy", "deal", "candidate_blinds", "candidate_won", "candidate_end_ante", "candidate_end_slot",
+                "parent_source", "parent_blinds", "parent_won", "parent_end_ante", "parent_end_slot")
+
+
+def export_pairs(out: Path) -> Path:
+    """data/round34_p_lhf/<stage>_pairs.csv for a certified pilot or fresh output with its receipt: one row per copy-deal
+    (the pilot's parent side is pairs.csv's world). Written once."""
+    stage = json.loads((Path(out) / "manifest.json").read_text()).get("stage")
+    if stage not in ("pilot", "fresh"):
+        raise SystemExit("pairs are exported for the pilot and the fresh stage only")
+    cert, _ = stage_evidence(out, stage)
+    games = scan_output(out, cert["manifest"]["deals"]["lists"], cert["manifest"]["host_key"])["games"]
+    cand = by_copy(games, "candidate")
+    par, source = (world_outcomes(cand), "world") if stage == "pilot" else (by_copy(games, "parent"), "live")
+    rows = [{"stage": stage, "copy": k, "deal": d,
+             **{f"candidate_{f}": cand[(k, d)][f] for f in ("blinds", "won", "end_ante", "end_slot")},
+             "parent_source": source, **{f"parent_{f}": par[(k, d)][f] for f in ("blinds", "won", "end_ante", "end_slot")}}
+            for k, d in sorted(cand)]
+    PAIRS_DIR.mkdir(parents=True, exist_ok=True)
+    p = PAIRS_DIR / f"{stage}_pairs.csv"
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=list(PAIR_COLUMNS), lineterminator="\n")
+    w.writeheader()
+    w.writerows(rows)
+    with open(p, "x") as f:
+        f.write(buf.getvalue())
+    return p
+
+
+def export_panel(out: Path, entry: str) -> None:
+    """The certified panel exporter (section 8, 13 item 4): the evidence checks, the exact 3 x 300 panel keys, then
+    rust_shop_panel.record_results unchanged (rows `shop26c2p1_s{k}+ov2+shopLHF2RR78AOa4`)."""
+    import argparse as ap
+
+    import rust_shop_panel as rsp
+    cert, doc = stage_evidence(out, "panel")
+    if doc["pass"] is not True:
+        raise SystemExit(f"the panel receipt says {doc['status']}; nothing recorded")
+    data = json.loads(rf.read_bytes(Path(out) / "results.json"))
+    if bad := panel_keys_failures(data["results"]):
+        raise SystemExit("nothing recorded: " + "; ".join(bad))
+    rsp.record_results(ap.Namespace(export_arm_a=False, entry=entry, ownshop_name="+ownshop", overwrite=False),
+                       data["results"], data["thresholds"])
+
+
 # ------------------------------------------------------------------------------------------------ dev replay
 def _dev_game(args: tuple) -> dict:
     import dataclasses
@@ -674,7 +931,28 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("out", type=Path)
     p.add_argument("--list", default="smoke_parent")
     p.add_argument("--workers", type=int, default=None)
+    p = sub.add_parser("receipt", help="certify OUT, compute its stage's outcome and write its receipt once")
+    p.add_argument("out", type=Path)
+    p.add_argument("--other-smoke", type=Path, default=None, help="smoke: the other host's certified smoke OUT")
+    p.add_argument("--archive", type=Path, default=ARCHIVE)
+    p = sub.add_parser("export-pairs", help="pilot or fresh: data/round34_p_lhf/<stage>_pairs.csv")
+    p.add_argument("out", type=Path)
+    p = sub.add_parser("export-panel", help="the certified panel's rows through rust_shop_panel.record_results")
+    p.add_argument("out", type=Path)
+    p.add_argument("--entry", required=True)
     a = ap.parse_args(argv)
+    if a.cmd == "receipt":
+        path, sha = write_receipt(a.out, a.other_smoke, a.archive)
+        doc = json.loads(path.read_text())
+        print(json.dumps({k: doc[k] for k in ("key", "status", "pass", "watchdog", "workers")}, indent=1))
+        print(f"receipt {path} sha256 {sha}")
+        return 0 if doc["pass"] else 1
+    if a.cmd == "export-pairs":
+        print(f"wrote {export_pairs(a.out)}")
+        return 0
+    if a.cmd == "export-panel":
+        export_panel(a.out, a.entry)
+        return 0
     if a.cmd == "lists":
         texts = {**{f"{n}.txt": t for n, t in build_lists().items()}, SMOKE_TABLE.name: build_smoke_table()}
         for fname, t in texts.items():

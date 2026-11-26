@@ -186,3 +186,207 @@ def test_secondary_readouts():
     assert got["parent"]["boss_loss_share"]["4"] == 1.0 and got["candidate"]["boss_loss_share"]["4"] == 5 / 6
     assert got["candidate"]["activity"]["rr_swaps"] == 12 and "activity" not in got["parent"]
     assert got["lineages"]["1"]["blinds"]["P"] == 7.0
+
+
+# ------------------------------------------------------------------------------------------------ receipts and exports
+import subprocess  # noqa: E402
+
+import round33_run as R  # noqa: E402
+import round34_run as D  # noqa: E402
+import rust_scripted_shop as rss  # noqa: E402
+
+needs_archive = pytest.mark.skipif(not c34.ARCHIVE.is_dir(), reason="the Round 29 archive is on the Linux box and Mac")
+needs_models = pytest.mark.skipif(any(c34.model_failures(a) for a in c34.MODEL_PINS), reason="needs the six models")
+
+STASH_RUN = r"""
+import json, sys
+from pathlib import Path
+sys.path.insert(0, SCRIPTS)
+import round33_run as R, round34_run as D, rust_shop_panel as rsp
+D.RECEIPT_DIR = Path(RECEIPTS)
+R.tree_clean = lambda *a, **k: True
+GAMES = json.loads(Path(STASH).read_text())             # 'agent deal' -> a checkpoint line
+
+def play(out, doc, timings=None):                       # the games, copied from the stash (no engine)
+    parts = []
+    for job, tag in R.chunks(doc):
+        f = out / 'ckpt' / f'{job[0]}_{job[1]}{tag}.jsonl'
+        f.parent.mkdir(exist_ok=True)
+        line = GAMES[f'{job[0]} {job[3][0]}']
+        f.write_text(line)
+        g = json.loads(line)
+        timings.append((job[0], tag, 40.0 + job[3][0] % 7, 1))
+        parts.append({'agent': job[0], 'arm': job[1], 'identity': g['identity'], 'rows': [g['row']], 'seconds': g['seconds'],
+                      **{k: v for k, v in g.items() if isinstance(v, list)}})
+    return rsp.merge_chunks(parts), 1.0, len(parts)
+
+R.play = play
+D.main(['run', '--out', OUT, '--manifest-sha256', SHA])
+"""
+
+
+@pytest.fixture
+def smoke_out(replays, tmp_path, monkeypatch) -> Path:
+    """A certified Linux smoke OUT made by the real driver under the real watchdog from unit 1's 12 parent replays; the
+    12 candidate 'games' are the same lines under the candidate copies' model pins (not evidence: a plumbing check)."""
+    rec = tmp_path / "receipts"
+    rec.mkdir()
+    monkeypatch.setattr(D, "RECEIPT_DIR", rec)
+    monkeypatch.setattr(R, "tree_clean", lambda *a, **k: True)
+    games = {}
+    for f in (replays / "ckpt").glob("*.jsonl"):
+        g = json.loads(f.read_text())
+        k, d = c34.copy_of(f.name.split("_LHF")[0]), int(g["row"]["seed"])
+        games[f"{c34.agent('parent', k)} {d}"] = json.dumps(g) + "\n"
+        g["identity"]["model_sha256"] = c34.MODEL_PINS[c34.agent("candidate", k)][0]
+        games[f"{c34.agent('candidate', k)} {d}"] = json.dumps(g) + "\n"
+    stash = tmp_path / "stash.json"
+    stash.write_text(json.dumps(games))
+    out = tmp_path / "jobs" / "smoke_linux"
+    doc = D.build_manifest("smoke", {"machine": "test", "machine_workers": 2, "available_gb": "8", "swap_used_gb": "0",
+                                     "requested": None})
+    sha = D.write_manifest(out, doc)
+    child = (f"SCRIPTS, OUT, SHA, RECEIPTS, STASH = {str(ROOT / 'scripts')!r}, {str(out)!r}, {sha!r}, {str(rec)!r}, "
+             f"{str(stash)!r}\n" + STASH_RUN)
+    got = subprocess.run([sys.executable, str(ROOT / "scripts" / "round33_watchdog.py"), "--out", str(out),
+                          "--time-cap", str(doc["caps"]["time_seconds"]), "--disk-cap", str(doc["caps"]["disk_bytes"]),
+                          "--tick", "0.1", "--", sys.executable, "-c", child], timeout=300)
+    assert got.returncode == 0
+    return out
+
+
+@linux_only
+@needs_archive
+@needs_models
+def test_a_smoke_receipt_binds_the_certified_output_and_its_measurements(smoke_out):
+    p, sha = c34.write_receipt(smoke_out)
+    doc = json.loads(p.read_text())
+    assert (doc["key"], doc["status"], doc["pass"]) == ("smoke_linux", "PASS", True)
+    o = doc["outcome"]
+    assert o["comparator"]["pass"] and o["validity"] == [] and o["cross_host"] is None
+    assert (o["coverage"]["lhf_decisions"], o["coverage"]["rr_swaps"], o["coverage"]["ao_changing_firings"]) == \
+        (46, 20, 22)                                     # facts 10's 23 / 10 / 11, twice (the candidates copy them)
+    par = o["games"]["parent"]
+    assert len(par) == 12 and all(F_(v["archived"]) > 0 and v["e2e"] is not None for v in par.values())
+    assert doc["watchdog"]["factor"] == D.dec(D.linux_smoke_factor(2))
+    assert D.present_receipts()["smoke_linux"][0] == sha
+    with pytest.raises(FileExistsError):
+        c34.write_receipt(smoke_out)                     # written once
+    # the receipt now binds the next launch: the Linux pilot reads its candidate rate and charges its time
+    nxt = D.derive("pilot", "linux", {"machine": "t", "machine_workers": 2, "available_gb": "8", "swap_used_gb": "0",
+                                      "requested": None}, None, D.present_receipts())
+    assert nxt["receipts"] == {"smoke_linux": sha}
+    assert nxt["balance"]["charges"]["smoke_linux"]["mac_equivalent"] == \
+        D.dec(F_(doc["watchdog"]["active"]) / F_(D.dec(D.linux_smoke_factor(2))))
+
+
+def F_(x):
+    from fractions import Fraction
+    return Fraction(x)
+
+
+@linux_only
+@needs_archive
+@needs_models
+def test_a_changed_smoke_output_gets_no_receipt(smoke_out):
+    f = next(f for f in (smoke_out / "ckpt").glob("shop13c_s2+ov2_*.jsonl")
+             if json.loads(f.read_text())["row"]["seed"] == 980055)
+    g = json.loads(f.read_text())
+    g["hands"][5]["total"] = 99999
+    f.write_text(json.dumps(g) + "\n")
+    with pytest.raises(SystemExit, match="checkpoints"):
+        c34.write_receipt(smoke_out)                     # the certified bytes changed: no receipt at all
+
+
+@linux_only
+@needs_archive
+def test_the_comparator_fails_a_parent_replay_that_differs_from_the_archive(replays):
+    f = next(f for f in (replays / "ckpt").glob("shop13c_s2+ov2_*980055.jsonl"))
+    g = json.loads(f.read_text())
+    g["hands"][5]["total"] = 99999
+    f.write_text(json.dumps(g) + "\n")
+    rep = c34.smoke_report(replays, host="linux")
+    bad = [r for r in rep["results"] if r["result"] != "pass"]
+    assert not rep["pass"] and [r["key"] for r in bad] == [[2, 980055]]
+    assert (bad[0]["result"], bad[0]["first"]["stream"], bad[0]["first"]["keys"]) == ("play", "hands", ["total"])
+
+
+@linux_only
+def test_cross_host_comparison_names_the_first_differing_stream(replays, tmp_path):
+    mine = {}
+    for f in (replays / "ckpt").glob("*.jsonl"):
+        g = json.loads(f.read_text())
+        k = c34.copy_of(f.name.split("_LHF")[0])
+        mine[(c34.agent("candidate", k), int(g["row"]["seed"]))] = g
+    other = tmp_path / "other"
+    (other / "ckpt").mkdir(parents=True)
+    for (a, d), g in mine.items():
+        (other / "ckpt" / f"{a}_{c34.ARM}_{d}.jsonl").write_text(json.dumps(g) + "\n")
+    receipt = ("r" * 64, {"key": "smoke_mac", "manifest_sha256": "m" * 64,
+                          "certified": {"ckpt_set_sha256": R.ckpt_set_sha256(R.ckpt_sha256(other))}})
+    assert c34.cross_host(mine, other, receipt)["pass"] is True
+    key = (c34.agent("candidate", 2), 980055)
+    changed = json.loads(json.dumps(mine[key]))
+    changed["hands"][5]["total"] = 1
+    got = c34.cross_host({**mine, key: changed}, other, receipt)
+    assert got["pass"] is False and got["differences"][0]["first"]["stream"] == "hands"
+    assert got["differences"][0]["first"]["keys"] == ["total"]
+    with pytest.raises(SystemExit, match="certified"):
+        c34.cross_host(mine, other, ("r" * 64, {**receipt[1], "certified": {"ckpt_set_sha256": "0" * 64}}))
+
+
+def test_pilot_outcome_reads_the_gate_cost_and_bytes(monkeypatch):
+    world = c34.world_outcomes([(k, d) for k in c34.COPIES for d in c34.hash_order()[:300]])
+    games = {(c34.agent("candidate", k), d): {**w, "blinds": w["blinds"] + (1 if d % 3 == 0 else 0), "seconds": 100.0,
+                                              "bytes": 150_000, **{f: 1 for f in c34.ACTIVITY}}
+             for (k, d), w in world.items()}
+    monkeypatch.setattr(c34, "scan_output", lambda out, lists, host, keep=frozenset(): {"games": games, "full": {},
+                                                                                         "failures": []})
+    cert = {"manifest": {"deals": {"lists": {}}, "host_key": "mac"},
+            "done": {"bytes": 270_000_000, "timings": [["a", "_part0of36", 2500.0, 25], ["a", "_part1of36", 2600.0, 25]]}}
+    got = c34.pilot_outcome(Path("."), cert)
+    plus = sum(1 for (_, d) in world if d % 3 == 0)
+    assert got["S"] == plus and got["N"] == 0 and got["status"] == ("PASS" if plus >= 90 else "KILL")
+    assert got["mean_candidate_worker_s"] == "102" and got["bytes_per_game"]["all"] == "300000"
+    monkeypatch.setattr(c34, "scan_output", lambda *a, **k: {"games": games, "full": {}, "failures": ["x missing"]})
+    with pytest.raises(SystemExit, match="unresolved"):
+        c34.pilot_outcome(Path("."), cert)
+
+
+def panel_results(drop=None, extra=None, agents=None) -> list[dict]:
+    agents = agents or [c34.agent("candidate", k) for k in c34.COPIES]
+    out = []
+    for a in agents:
+        deals = [d for d in c34.PANEL_DEALS if (a, d) != drop] + ([extra[1]] if extra and extra[0] == a else [])
+        out.append({"agent": a, "arm": c34.ARM, "rows": [{"seed": d} for d in deals]})
+    return out
+
+
+@pytest.mark.parametrize("results,ok", [
+    (panel_results(), True), (panel_results(drop=("shop26c2p1_s2+ov2", 100007)), False),
+    (panel_results(extra=("shop26c2p1_s1+ov2", 100000)), False),
+    (panel_results(agents=["shop26c2p1_s1+ov2", "shop26c2p1_s2+ov2"]), False),
+    (panel_results(agents=["shop26c2p1_s1+ov2", "shop26c2p1_s2+ov2", "shop13c_s3+ov2"]), False)])
+def test_the_panel_exporter_records_only_the_exact_3_x_300_keys(monkeypatch, tmp_path, results, ok):
+    called = []
+    monkeypatch.setattr(c34, "stage_evidence", lambda out, stage: ({}, {"pass": True, "status": "VALID"}))
+    import rust_shop_panel as rsp
+    monkeypatch.setattr(rsp, "record_results", lambda args, res, th: called.append((args, len(res))))
+    (tmp_path / "results.json").write_text(json.dumps({"thresholds": {}, "results": results}))
+    if ok:
+        c34.export_panel(tmp_path, "entry 99")
+        assert called and called[0][0].export_arm_a is False and called[0][1] == 3
+    else:
+        with pytest.raises(SystemExit, match="nothing recorded"):
+            c34.export_panel(tmp_path, "entry 99")
+        assert not called
+
+
+def test_every_export_runs_the_evidence_checks_first(monkeypatch, tmp_path):
+    def uncertified(out):
+        raise SystemExit("not certified")
+    monkeypatch.setattr(D, "certify", uncertified)
+    (tmp_path / "manifest.json").write_text(json.dumps({"stage": "pilot"}))
+    for call in (lambda: c34.export_pairs(tmp_path), lambda: c34.export_panel(tmp_path, "e")):
+        with pytest.raises(SystemExit, match="not certified"):
+            call()
