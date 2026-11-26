@@ -836,18 +836,46 @@ class RssSampler:
 
 
 # ------------------------------------------------------------------------------------------------ the run
+def cached_line_failures(lab: str, g, name: str, want: dict, doc: dict, digest: str) -> list[str]:
+    """One cached checkpoint line before any worker plays: the exact thresholds and identity `run_job` resumes on
+    (`want`: {"thresholds", "identity", "streams"}; any other identity makes run_job stop the chunk), the stream shape it
+    requires (event lists, the arm's recorder streams, the Round 29 hand-event steps), and the game's validity on the
+    manifest's host (round34_check.game_failures: its pins and wheel, no masked action, no dead end, no truncation).
+    Never raises: a malformed line is a failure."""
+    import round34_check as c34
+    import rust_shop_panel as rsp
+    if not isinstance(g, dict) or not isinstance(g.get("identity"), dict) or not isinstance(g.get("row"), dict):
+        return [f"{lab}: malformed line (no identity or row object)"]
+    bad = []
+    try:
+        if g.get("thresholds") != want["thresholds"] or g["identity"] != want["identity"]:
+            bad.append(f"{lab}: mismatched thresholds or model identity (not the line run_job resumes on this host: "
+                       f"{sorted(k for k in set(g['identity']) | set(want['identity']) if g['identity'].get(k) != want['identity'].get(k))})")
+        if not all(isinstance(g.get(k), list) for k in ("events", "hand_events", *want["streams"])):
+            bad.append(f"{lab}: cached without its event or recorder streams")
+        bad += rsp.round29_hand_step_failures(lab, g)
+        bad += c34.game_failures(lab, name, g, digest, doc["host_key"])
+    except Exception as e:                               # noqa: BLE001  (a malformed line refuses, never crashes)
+        bad.append(f"{lab}: malformed line ({type(e).__name__}: {e})"[:300])
+    return bad
+
+
 def resume_failures(out: Path, doc: dict) -> list[str]:
-    """Before a resume, every checkpoint under OUT/ckpt against the manifest's chunks: no file outside them (extra), no
-    torn or unreadable line, no deal twice in a file (duplicate), and a file's deals a prefix of its chunk's deals in
-    order, with the manifest's thresholds and the copy's model pin (mismatched; more lines than the chunk is extra)."""
+    """Before any worker plays, every checkpoint under OUT/ckpt against the manifest's chunks: no file outside them
+    (extra), no torn or unreadable line, no deal twice in a file (duplicate), a file's deals a prefix of its chunk's
+    deals in order (more lines than the chunk is extra), and every line the one run_job resumes, valid on the
+    manifest's host (`cached_line_failures`; mismatched)."""
     from dataclasses import asdict
 
+    import round34_check as c34
     import rust_scripted_shop as rss
+    import rust_shop_panel as rsp
     d = Path(out) / "ckpt"
     if not d.exists():
         return []
     want = {f"{job[0]}_{job[1]}{tag}.jsonl": job for job, tag in R.chunks(doc)}
-    th, bad = asdict(rss.THRESHOLDS), []
+    th, bad, idents = asdict(rss.THRESHOLDS), [], {}
+    digest = c34.approved_v2()
     for f in sorted(d.iterdir()):
         if f.name not in want or not f.is_file():
             bad.append(f"{f}: extra, not a checkpoint of this manifest's chunks")
@@ -855,6 +883,16 @@ def resume_failures(out: Path, doc: dict) -> list[str]:
         raw, job = f.read_bytes(), want[f.name]
         if raw and not raw.endswith(b"\n"):
             bad.append(f"{f}: torn last line")
+            continue
+        if job[0] not in idents:
+            try:
+                path, flags = rsp.agent_row(job[0])
+                idents[job[0]] = {"thresholds": th, "identity": rsp.identity(path, flags, job[1]),
+                                  "streams": rsp.arm_streams(job[1], flags)}
+            except BaseException as e:                   # noqa: BLE001  (a missing model refuses the resume)
+                idents[job[0]] = f"{job[0]}: its resume identity cannot be computed ({type(e).__name__}: {e})"[:300]
+        if isinstance(idents[job[0]], str):
+            bad.append(f"{f}: {idents[job[0]]}")
             continue
         seeds = []
         for i, line in enumerate(raw.decode(errors="replace").split("\n")[:-1], 1):
@@ -864,8 +902,7 @@ def resume_failures(out: Path, doc: dict) -> list[str]:
             except (ValueError, KeyError, TypeError):
                 bad.append(f"{f} line {i}: torn or unreadable")
                 break
-            if g.get("thresholds") != th or (g.get("identity") or {}).get("model_sha256") != doc["models"][job[0]]:
-                bad.append(f"{f} line {i}: mismatched thresholds or model")
+            bad += cached_line_failures(f"{f} line {i}", g, job[0], idents[job[0]], doc, digest)
         if len(set(seeds)) != len(seeds):
             bad.append(f"{f}: a deal twice (duplicate)")
         elif seeds != list(job[3])[:len(seeds)]:

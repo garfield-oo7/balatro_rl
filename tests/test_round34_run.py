@@ -407,8 +407,34 @@ def test_run_refuses_an_unwatched_start(tmp_path, monkeypatch):
 
 # ------------------------------------------------------------------------------------------------ resume refusals
 def smoke_doc() -> dict:
-    return {"arm": D.ARM, "chunk_games": 1, "deals": {"lists": D.stage_lists("smoke")},
+    return {"arm": D.ARM, "chunk_games": 1, "deals": {"lists": D.stage_lists("smoke")}, "host_key": "linux",
             "models": {a: v[0] for a, v in c34.MODEL_PINS.items()}}
+
+
+UNIT1 = ROOT / "notes/decisions/rust_port/round34/results/build_unit1_parent_replays_linux/ckpt.tar.gz"
+
+
+def unit1_lines() -> dict[tuple[str, int], str]:
+    """Unit 1's 12 real Linux parent replays as checkpoint lines, by (agent, deal)."""
+    import tarfile
+    out = {}
+    with tarfile.open(UNIT1) as t:
+        for m in t.getmembers():
+            if m.isfile() and m.name.endswith(".jsonl"):
+                line = t.extractfile(m).read().decode()
+                g = json.loads(line)
+                out[(m.name.split("/")[-1].split("_LHF")[0], int(g["row"]["seed"]))] = line
+    return out
+
+
+def write_real_chunks(out: Path, doc: dict, n: int = 3) -> list[Path]:
+    lines, files = unit1_lines(), []
+    for job, tag in R.chunks(doc)[:n]:
+        f = out / "ckpt" / f"{job[0]}_{job[1]}{tag}.jsonl"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(lines[(job[0], job[3][0])])
+        files.append(f)
+    return files
 
 
 def ckpt_line(doc: dict, agent: str, deal: int, **kw) -> str:
@@ -427,9 +453,11 @@ def write_chunks(out: Path, doc: dict, n: int = 3) -> list[Path]:
     return files
 
 
+@needs_models
+@on_linux
 def test_a_clean_partial_output_resumes(tmp_path):
     doc = smoke_doc()
-    write_chunks(tmp_path, doc)
+    write_real_chunks(tmp_path, doc)
     assert D.resume_failures(tmp_path, doc) == []
     assert D.resume_failures(tmp_path / "none", doc) == []
 

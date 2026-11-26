@@ -380,3 +380,60 @@ def test_f4_a_resume_keeps_w_and_defers_below_it(m046):
 
 def test_f4_linux_keeps_machine_py_s_pinned_count(m046):
     assert D.window_check({"host_key": "linux", "stage": "pilot", "workers": 8}, mac_reading("2"), m046, True) == {}
+
+
+# ------------------------------------------------------------------------------------------------ F6
+def test_f6_probe_resume_preflight_refuses_a_wrong_wheel(tmp_path):                       # Sol probe 3, mirrored
+    model = C.agent("parent", 1)
+    deal = D.stage_lists("smoke")[model][0]
+    doc = {"arm": C.ARM, "chunk_games": 1, "deals": {"lists": {model: [deal]}}, "host_key": "linux",
+           "models": {model: C.MODEL_PINS[model][0]}}
+    record = {"thresholds": asdict(S.THRESHOLDS),
+              "identity": {**C.with_digest(C.want_gameplay(1, C.ARM), C.approved_v2()),
+                           "engine": C.r29.PLATFORM_ENGINES["mac"]},
+              "row": {"seed": deal}}
+    _, tag = R.chunks(doc)[0]
+    (tmp_path / "ckpt").mkdir()
+    (tmp_path / "ckpt" / f"{model}_{C.ARM}{tag}.jsonl").write_text(json.dumps(record) + "\n")
+    assert D.resume_failures(tmp_path, doc)
+
+
+def real_resume(tmp_path) -> tuple[Path, dict, dict]:
+    from test_round34_run import smoke_doc, write_real_chunks
+    doc = smoke_doc()
+    f = write_real_chunks(tmp_path, doc, 1)[0]
+    return f, doc, json.loads(f.read_text())
+
+
+@needs_models
+@on_linux
+@pytest.mark.parametrize("change,match", [
+    (lambda g: g["identity"].__setitem__("engine", C.r29.PLATFORM_ENGINES["mac"]), "mismatched thresholds or model"),
+    (lambda g: g["identity"]["obs"].__setitem__("v2_digest", "0" * 64), "mismatched"),
+    (lambda g: g["identity"]["lhf"].__setitem__("S", -1), "mismatched"),
+    (lambda g: g["thresholds"].__setitem__(next(iter(g["thresholds"])), -1), "mismatched thresholds"),
+    (lambda g: g["row"].__setitem__("masked_taken", 1), "masked actions"),
+    (lambda g: g["row"].__setitem__("dead_end", 1), "dead end"),
+    (lambda g: g["game_end"][0].__setitem__("outcome", "truncated"), "truncated"),
+    (lambda g: g.pop("hand_events"), "streams"),
+    (lambda g: g.pop("ao_log"), "streams"),
+    (lambda g: g.__setitem__("identity", "bad"), "malformed"),
+    (lambda g: g.__setitem__("identity", [1]), "malformed"),
+    (lambda g: g.__setitem__("game_end", "bad"), "game_end")])
+def test_f6_resume_refuses_a_mismatched_or_invalid_cached_line_before_any_worker(tmp_path, change, match):
+    f, doc, g = real_resume(tmp_path)
+    assert D.resume_failures(tmp_path, doc) == []
+    change(g)
+    f.write_text(json.dumps(g) + "\n")
+    got = D.resume_failures(tmp_path, doc)
+    assert any(match in m for m in got), got
+
+
+def test_f6_a_non_object_line_is_a_refusal_not_a_crash(tmp_path):
+    from test_round34_run import smoke_doc
+    doc = smoke_doc()
+    job, tag = R.chunks(doc)[0]
+    (tmp_path / "ckpt").mkdir()
+    (tmp_path / "ckpt" / f"{job[0]}_{job[1]}{tag}.jsonl").write_text(json.dumps({"row": {"seed": job[3][0]},
+                                                                                  "identity": "bad"}) + "\n")
+    assert any("malformed" in m for m in D.resume_failures(tmp_path, doc))
