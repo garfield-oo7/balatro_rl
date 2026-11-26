@@ -31,7 +31,7 @@ def walk(root: Path):
                 yield Path(p), st.st_blocks * 512
 
 
-SB_PLAIN = "plain CSVs in data/*/shop_baseline cells (gzip_data_csv.py)"
+SB_PLAIN = "plain CSVs in data/**/shop_baseline cells (gzip_data_csv.py)"
 
 
 def kind(p: Path) -> str | None:
@@ -39,8 +39,8 @@ def kind(p: Path) -> str | None:
         return "checkpoint zips (ckpt/*.zip)"
     if p.name == "results.json" or p.suffix == ".jsonl" and p.parent.name == "ckpt":
         return "raw panel output not compressed (results.json, ckpt/*.jsonl)"
-    if p.suffix == ".csv" and len(p.parts) > 4 and p.parts[-3] == "shop_baseline" and p.parts[-5] == "data" \
-            and not p.name.startswith("._"):                 # data/<x>/shop_baseline/<cell>/<name>.csv
+    if p.suffix == ".csv" and len(p.parts) > 4 and p.parts[-3] == "shop_baseline" and "data" in p.parts[:-3] \
+            and not p.name.startswith("._"):                 # data/**/shop_baseline/<cell>/<name>.csv (any depth)
         return SB_PLAIN
     return None
 
