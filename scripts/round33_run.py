@@ -11,7 +11,7 @@ Two commands, both on one output folder OUT:
 
 `manifest` writes OUT/manifest.json after the same admission `run` applies. Runs (a), (b1) and (b2) take their copies
 and deals from the frozen rules; `fixture` and `I0` take an 'agent deal' list (`--deal-list`) and caps by hand. `run`
-admits OUT's manifest against the model files, the code, the git head and this host before any game, then plays every
+admits OUT's manifest against the model files, the code, the git trees and this host before any game, then plays every
 listed game on W workers, resumable by game (rust_shop_panel.run_job's checkpoint), and writes OUT/results.json (the
 list form finalize_panel.py reads) and OUT/done.json. Runs (a), (b1) and (b2) start only under round33_watchdog.py with
 the manifest's caps.
@@ -19,9 +19,9 @@ the manifest's caps.
 **The I0 binding** (prereg 7 and 8; Sol r1 finding 6). An evidence run (a, b1, b2) is admitted only against the I0
 report of its launch host (`--i0-report`, round33_i0.py's output), and on Linux also the Mac's (`--mac-i0-report`).
 A report binds as `i0_price` says (build_design.md Interface v2 D, E): the complete frozen batch (the committed list's
-hash, the blocking checks and the arm's own passing), made with plain Python from a clean tree at this run's git head
-and code pins. The report is an index (Sol r3 finding 3): every number admission uses (roster, price, bytes, final
-write, coverage, W) is re-derived from the certified priced outputs in the report's own folder (`<folder>/<arm>`) and
+hash, the blocking checks and the arm's own passing), made with plain Python from a clean tree at a commit whose git
+trees (`git_trees`: scripts/, native/, tests/) are this run's, and at its code pins. The report is an index (Sol r3
+finding 3): every number admission uses (roster, price, bytes, final write, coverage, W) is re-derived from the certified priced outputs in the report's own folder (`<folder>/<arm>`) and
 must equal the report's. The manifest pins each report's sha256 and those outputs' `ckpt_set_sha256`. The
 launch host's report must also have this host's id, this runtime's engine and deps (`runtime_env`, the
 `identity.engine` and `identity.s26c.deps` a worker records) and the run's worker count W. An evidence launch needs a
@@ -33,6 +33,17 @@ never given (GB = 10^9 bytes):
 | (a) | 1800 s | 0.5 GB = 500,000,000 bytes |
 | (b1) | 9000 s | 1.25 x the Mac report's bytes per game x 15,000 |
 | (b2) | 5400 s | 1.25 x the Mac report's bytes per game x 7,500 |
+
+**One launch per evidence kind** (fix4 property 1). Admission of a run (a), (b1) or (b2), at `manifest` and at `run`
+alike, appends kind, OUT basename, manifest sha256 and UTC time to the launch registry `round33_launches.tsv` beside
+OUT (append-only, once per OUT), and refuses a kind the registry already lists under another OUT basename or
+manifest, or a new manifest for a kind already listed (a removed OUT is never launched again). certify needs that
+registry beside an evidence OUT, listing exactly this OUT for its kind: copy it along with OUT.
+
+**Head binding by tree** (amendment A1.1, fix4 property 7). A manifest records the commit (`git`, for people) and the
+git tree ids of scripts/, native/ and tests/ (`trees`); admission compares the trees, never the commit, and an I0
+report's commit is compared by its trees too. A commit that changes none of the three (a log row) refuses neither
+launch nor resume; the clean-tree rule still holds.
 
 Cap fit (Interface v2 F), with the launch host's W, price p (worker-s per game), final write f (seconds for its priced
 output of n games) and bytes per game: games x p / W + games x f / n <= the time cap, and games x bytes per game <= the
@@ -102,7 +113,7 @@ ROUND33_FILES = ("round33_shadow.py", "round33_step1.py", "round33_run.py", "rou
 #: a list of str and a dict of str values; a dict, a nested object with these typed fields
 MANIFEST_TYPES = {"tool": str, "kind": str, "arm": str, "arms": (list, str), "agents": (list, str), "models": (dict, str),
                   "deals": {"lists": dict, "list_sha256": str}, "allocation_sha256": (str, None), "code": (dict, str),
-                  "git": str, "host": {"id": str, "name": str}, "workers": int, "chunk_games": int,
+                  "git": str, "trees": (dict, str), "host": {"id": str, "name": str}, "workers": int, "chunk_games": int,
                   "caps": {"time_seconds": int, "disk_bytes": int}, "i0_report_sha256": (str, None),
                   "i0_mac_report_sha256": (str, None),
                   "i0_ckpt_set_sha256": (dict, str)}
@@ -126,6 +137,8 @@ DISK_MARGIN = Fraction(5, 4)                            # prereg 7: (b1), (b2) d
 #: prereg 7, Q5: the pinned Mac reference in games/s, used only with no Mac I0 report; (a) only (b1 and b2 never fit it)
 PINNED_MAC_RATE = {"a": Fraction(11, 7)}
 TYPE_NAMES = {str: "str", int: "int", list: "list", dict: "dict", bool: "bool", None: "null"}
+REGISTRY = "round33_launches.tsv"                       # beside OUT: one launch per evidence kind (fix4 property 1)
+REGISTRY_COLUMNS = ("kind", "out", "manifest_sha256", "utc")
 
 
 # ------------------------------------------------------------------------------------------------ the frozen inputs
@@ -154,6 +167,21 @@ def git_head() -> str:
     if g.returncode != 0:
         raise SystemExit(f"round33: git rev-parse failed: {g.stderr.strip()}")
     return g.stdout.strip()
+
+
+GIT_TREES = ("scripts", "native", "tests")
+
+
+def git_trees(rev: str = "HEAD") -> dict[str, str]:
+    """The git tree ids of scripts/, native/ and tests/ at commit `rev`: what binds an I0 report and a manifest to this
+    checkout (A1.1: a head whose scripts/, native/ and tests/ equal it). SystemExit when `rev` is not in this
+    repository."""
+    g = subprocess.run(["git", "-C", str(ROOT), "rev-parse", *(f"{rev}:{d}" for d in GIT_TREES)], capture_output=True,
+                       text=True)
+    if g.returncode != 0 or len(got := g.stdout.split()) != len(GIT_TREES):
+        raise SystemExit(f"round33: git rev-parse {rev}:{{{','.join(GIT_TREES)}}} failed ({g.stderr.strip()}); fetch "
+                         f"that commit")
+    return dict(zip(GIT_TREES, got))
 
 
 def tree_clean(root: Path = ROOT, files: list[str] | tuple = ()) -> bool:
@@ -389,7 +417,7 @@ def i0_derived(rep: dict, arm: str, what: str, folder: Path) -> str:
 def i0_price(rep: dict, kind: str, what: str, folder: Path) -> tuple[Price, dict[str, str]]:
     """Run `kind`'s arm price from an I0 report that admits it (Interface v2 D, E), and {arm: ckpt_set_sha256} of the
     priced outputs it read, else SystemExit: tool "round33 i0" passing, made with plain Python from a clean tree at
-    this run's git head and code pins, on the frozen I0 list; the arm passing with no error, its numbers in range,
+    this run's git trees and code pins, on the frozen I0 list; the arm passing with no error, its numbers in range,
     coverage passed for b1 and b2; every check KIND_CHECKS names passing (AO1C i, SHAO1C ii and RAO1C iii, iv,
     passes_agree for every run; RR78AO1C's for b2). The report is an index (Sol r3 finding 3): the check verdicts are
     the report's, and every number is its arms' priced outputs' in the report's own folder, `folder/<arm>`
@@ -407,8 +435,9 @@ def i0_price(rep: dict, kind: str, what: str, folder: Path) -> tuple[Price, dict
     if rep["i0_list_sha256"] != s1.I0_SHA256:
         raise SystemExit(f"round33: the {what}'s i0_list_sha256 {rep['i0_list_sha256']} is not the frozen I0 list's "
                          f"{s1.I0_SHA256}")
-    if rep["git_head"] != git_head():
-        raise SystemExit(f"round33: the {what}'s git head {rep['git_head']} is not this run's {git_head()}")
+    if git_trees(rep["git_head"]) != git_trees():
+        raise SystemExit(f"round33: the {what}'s commit {rep['git_head']} has other scripts/, native/ or tests/ git "
+                         f"trees than this checkout's {git_head()}")
     pins = code_pins()
     if rep["code_pins"] != pins:
         diff = sorted(k for k in set(pins) | set(rep["code_pins"]) if pins.get(k) != rep["code_pins"].get(k))
@@ -545,8 +574,9 @@ def check_manifest(doc: dict, i0: dict | None = None) -> None:
     if doc["code"] != pins:
         diff = sorted(k for k in set(pins) | set(doc["code"]) if pins.get(k) != doc["code"].get(k))
         raise SystemExit(f"round33: code sha256 differs from the manifest for {diff}")
-    if doc["git"] != git_head():
-        raise SystemExit(f"round33: git HEAD {git_head()} is not the manifest's {doc['git']}")
+    if doc["trees"] != git_trees():
+        raise SystemExit(f"round33: this checkout's scripts/, native/ and tests/ git trees {git_trees()} are not the "
+                         f"manifest's {doc['trees']} (commit {doc['git']})")
     host = doc["host"]
     if not isinstance(host, dict) or sorted(host) != ["id", "name"] or host["id"] not in HOST_PINS.values():
         raise SystemExit(f"round33: host {host} is not one of the pinned hosts {HOST_PINS}")
@@ -604,25 +634,62 @@ def build_manifest(kind: str, arm: str, workers: int, time_cap: int | None = Non
             "models": {a: MODEL_PINS.get(a, "") for a in agents},
             "deals": {"lists": lists, "list_sha256": list_sha(lists)},
             "allocation_sha256": allocation()[0] if kind == "a" else None, "code": code_pins(), "git": git_head(),
+            "trees": git_trees(),
             "host": host(), "workers": workers, "chunk_games": chunk_games,
             "caps": {"time_seconds": time_cap, "disk_bytes": disk_cap}, "i0_report_sha256": bound["i0_report_sha256"],
             "i0_mac_report_sha256": bound["i0_mac_report_sha256"], "i0_ckpt_set_sha256": bound["i0_ckpt_set_sha256"]}
 
 
+def launches(out: Path) -> list[dict]:
+    """The rows of the launch registry beside OUT ([] when there is none); SystemExit when it is unreadable."""
+    p = Path(out).resolve().parent / REGISTRY
+    if not p.exists():
+        return []
+    lines = [line.split("\t") for line in p.read_text().splitlines()]
+    if not lines or lines[0] != list(REGISTRY_COLUMNS) or any(len(x) != len(REGISTRY_COLUMNS) for x in lines):
+        raise SystemExit(f"round33: {p} is not a launch registry with columns {REGISTRY_COLUMNS}")
+    return [dict(zip(REGISTRY_COLUMNS, x)) for x in lines[1:]]
+
+
+def register(out: Path, kind: str, msha: str) -> None:
+    """Admission of evidence run `kind` on OUT with manifest `msha`: refused when the registry beside OUT lists `kind`
+    under another OUT basename or manifest; else (kind, OUT basename, manifest sha256, UTC time) is appended once."""
+    out = Path(out).resolve()
+    mine = [r for r in launches(out) if r["kind"] == kind]
+    if other := [r for r in mine if (r["out"], r["manifest_sha256"]) != (out.name, msha)]:
+        raise SystemExit(f"round33: run ({kind}) was launched already as {other[0]['out']} (manifest "
+                         f"{other[0]['manifest_sha256']}, {out.parent / REGISTRY}); one launch per evidence kind")
+    if not mine:
+        p = out.parent / REGISTRY
+        with open(p, "a") as f:
+            if f.tell() == 0:
+                f.write("\t".join(REGISTRY_COLUMNS) + "\n")
+            f.write(f"{kind}\t{out.name}\t{msha}\t{wd.utc(time.time())}\n")
+            f.flush()
+            os.fsync(f.fileno())
+
+
 def write_manifest(out: Path, doc: dict, i0: dict | None = None) -> str:
-    """Admit `doc`, then pin it as OUT/manifest.json (an existing pin must be the same bytes). Returns its sha256."""
+    """Admit `doc`, then pin it as OUT/manifest.json (an existing pin must be the same bytes) and, for an evidence run,
+    register its launch (a new pin for a kind the registry lists already is refused). Returns its sha256."""
     check_manifest(doc, i0)
     out = Path(out)
     text = json.dumps(doc, indent=1, sort_keys=True) + "\n"
     pin = out / "manifest.json"
+    evidence = doc["kind"] in EVIDENCE_KINDS
     if pin.exists():
         if pin.read_text() != text:
             raise SystemExit(f"{pin}: a different manifest is pinned here; use a new --out")
     else:
+        if evidence and (old := [r for r in launches(out) if r["kind"] == doc["kind"]]):
+            raise SystemExit(f"round33: run ({doc['kind']}) was launched already as {old[0]['out']} "
+                             f"({Path(out).resolve().parent / REGISTRY}); a launch is never repeated")
         out.mkdir(parents=True, exist_ok=True)
         tmp = out / "manifest.json.tmp"
         tmp.write_text(text)
         os.replace(tmp, pin)
+    if evidence:
+        register(out, doc["kind"], manifest_sha(out))
     return manifest_sha(out)
 
 
@@ -636,6 +703,8 @@ def admit(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
         raise SystemExit(f"{pin}: sha256 {manifest_sha(out)} is not the logged {sha256}")
     doc = json.loads(pin.read_text())
     check_manifest(doc, i0)
+    if doc["kind"] in EVIDENCE_KINDS:
+        register(out, doc["kind"], manifest_sha(out))
     return doc
 
 
@@ -659,7 +728,7 @@ def check_watchdog(out: Path, doc: dict) -> None:
 def watchdog_segment() -> int | None:
     """The watchdog segment this driver runs in (round33_watchdog's ROUND33_WATCHDOG `segment`), None unwatched."""
     env = os.environ.get(wd.ENV)
-    return None if env is None else json.loads(env)["segment"]
+    return None if env is None else json.loads(env).get("segment")     # check_watchdog checks it
 
 
 def chunks(doc: dict) -> list[tuple[tuple, str]]:
@@ -807,8 +876,9 @@ def verify(out: Path, doc: dict, data: dict) -> list[str]:
     return bad
 
 
-def write_atomic(out: Path, name: str, text: str) -> None:
-    """OUT/name through a flushed temporary file; refused once the watchdog has capped OUT."""
+def write_atomic(out: Path, name: str, text: str, watchdog_pid: int | None = None) -> None:
+    """OUT/name through a flushed temporary file; refused once the watchdog has capped OUT, or, with `watchdog_pid`,
+    when this process's parent is no longer that watchdog (looked at just before the rename)."""
     out = Path(out)
     tmp = out / f"{name}.tmp"
     with open(tmp, "w") as f:
@@ -818,6 +888,10 @@ def write_atomic(out: Path, name: str, text: str) -> None:
     if (out / wd.CAPPED).exists():
         tmp.unlink()
         raise SystemExit(f"round33: {out / wd.CAPPED} exists; {name} is not written")
+    if watchdog_pid is not None and os.getppid() != watchdog_pid:
+        tmp.unlink()
+        raise SystemExit(f"round33: the watchdog (pid {watchdog_pid}) is gone; {name} is not written (resume under a "
+                         f"new watchdog: it finalizes the cached games)")
     os.replace(tmp, out / name)
 
 
@@ -825,7 +899,11 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     """Admit, play (resuming), verify, then write OUT/results.json and OUT/done.json (atomically, in that order;
     done.json holds the results' sha256, every checkpoint's sha256 and the set's, the validity problems, [] here, and
     ao_check "pass"). A capped OUT, or an unresolved one (OUT/invalid.json: a failed chunk or check), is refused, even
-    with a done.json; a done OUT is left as it is."""
+    with a done.json. Finalization survives a lost watchdog (fix4 property 4): under a watchdog, done.json is renamed
+    into place only while that watchdog is still this driver's parent, so a driver that lost it exits non-zero without
+    done.json and the resumed segment finds every game cached and re-runs merge, verify and the final write. A
+    done.json whose segment has no exit row in the ledger (its watchdog died after the rename) is re-verified and
+    republished the same way under the new segment; a done.json whose segment has its exit row is never run again."""
     from dataclasses import asdict
 
     import machine
@@ -835,12 +913,19 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
         raise SystemExit(f"round33: {out / wd.CAPPED} exists; a capped run never starts again")
     if (out / "invalid.json").exists():
         raise SystemExit(f"round33: {out / 'invalid.json'} exists; an unresolved run never starts again")
+    segment = watchdog_segment()
     if (out / "done.json").exists():
-        raise SystemExit(f"round33: {out / 'done.json'} exists; a finished run is never run again (its producing "
-                         f"segment's exit decides certification: round33_run.py certify)")
+        seg = json.loads((out / "done.json").read_text()).get("segment")
+        if type(segment) is not int or type(seg) is not int or seg >= segment or \
+                any(r["event"] == "exit" and r["segment"] == str(seg) for r in wd.read_ledger(out).rows):
+            raise SystemExit(f"round33: {out / 'done.json'} exists from segment {seg!r}, which closed with its exit row "
+                             f"(or this run is not a later watched segment); a finished run is never run again (its "
+                             f"producing segment's exit decides certification: round33_run.py certify)")
+        print(f"round33: done.json of segment {seg} has no exit row (its watchdog was lost); re-verified and "
+              f"republished under segment {segment}", flush=True)
     doc = admit(out, sha256, i0)
     check_watchdog(out, doc)
-    msha = manifest_sha(out)
+    msha, watchdog_pid = manifest_sha(out), None if segment is None else os.getppid()
     print(f"round33 run {doc['kind']} {doc['arm']}: {sum(len(v) for v in doc['deals']['lists'].values())} games on "
           f"{doc['workers']} workers; manifest {msha}; [machine] {machine.summary()}", flush=True)
     t0 = time.time()
@@ -860,13 +945,13 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     size = wd.tree_bytes(out)
     done = {"manifest_sha256": msha, "kind": doc["kind"], "arm": doc["arm"], "games": games, "played": played,
             "results_sha256": hashlib.sha256(text.encode()).hexdigest(), "validity": bad, "ao_check": "pass",
-            "ckpt_sha256": ck, "ckpt_set_sha256": ckpt_set_sha256(ck), "segment": watchdog_segment(),
+            "ckpt_sha256": ck, "ckpt_set_sha256": ckpt_set_sha256(ck), "segment": segment,
             "cached": games - played, "workers": doc["workers"], "chunks": len(chunks(doc)),
             "wall_seconds": round(time.time() - t0, 3), "finish_seconds": round(time.time() - t1, 3),
             "worker_seconds": round(worker_s, 3), "worker_s_per_game": round(worker_s / played, 3) if played else None,
             "bytes": size, "bytes_per_game": round(size / games, 1), "results_bytes": (out / "results.json").stat().st_size,
             "ckpt_bytes": wd.tree_bytes(out / "ckpt"), "machine": machine.summary()}
-    write_atomic(out, "done.json", json.dumps(done, indent=1, sort_keys=True) + "\n")
+    write_atomic(out, "done.json", json.dumps(done, indent=1, sort_keys=True) + "\n", watchdog_pid)
     print(f"round33 done: {json.dumps(done, sort_keys=True)}", flush=True)
     return done
 
@@ -874,7 +959,7 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
 def ckpt_sha256(out: Path) -> dict[str, str]:
     """{checkpoint name: sha256 of its bytes} over every file under OUT/ckpt: `<name>.jsonl`, or finalize_panel's
     `<name>.jsonl.gz` (hashed decompressed, under the `.jsonl` name). SystemExit on any other entry, or on both forms of
-    one checkpoint with different bytes."""
+    one checkpoint (as round33_step1's readers refuse them)."""
     import gzip
     got: dict[str, str] = {}
     d = Path(out) / "ckpt"
@@ -885,8 +970,9 @@ def ckpt_sha256(out: Path) -> dict[str, str]:
             name, data = f.name[:-3], gzip.decompress(f.read_bytes())
         else:
             raise SystemExit(f"round33: {f} is not a checkpoint (.jsonl or .jsonl.gz); the ckpt set is not exact")
-        if got.setdefault(name, sha := hashlib.sha256(data).hexdigest()) != sha:
-            raise SystemExit(f"round33: {name} and its .gz under {d} differ")
+        if name in got:
+            raise SystemExit(f"round33: {name} is under {d} as both .jsonl and .jsonl.gz; the ckpt set is not exact")
+        got[name] = hashlib.sha256(data).hexdigest()
     return got
 
 
@@ -901,9 +987,13 @@ def certify(out: Path) -> dict:
     the exact set, `ckpt_set_sha256`), with no validity problems and ao_check "pass"; and certified by the watchdog
     segment that wrote done.json (its `segment`, Sol r3 finding 1): a bounded ledger (round33_watchdog.audit) holding
     that segment's exit row with code 0 and active seconds within the manifest's time cap, so the cap verdict covers
-    its final write. A later segment cannot supply the success (the driver never reruns a done OUT). Only an unwatched
-    non-evidence run (no segment, no ledger) certifies without one. Reads OUT alone: no git head, host or path outside
-    it, so a copied OUT certifies anywhere. The one certifier: round33_step1's gates call it (Interface v2 A, B)."""
+    its final write. A later segment cannot supply the success (the driver never reruns a done OUT). Every record is
+    from OUT's watched segments (fix4 property 1): the audited ledger's checkpoint line chain starts at 0, and its last
+    exit row holds the games in results, which are the complete lines of the bound checkpoints; for an evidence run,
+    the launch registry beside OUT lists exactly this OUT (basename and manifest) for its kind. Only an unwatched
+    non-evidence run (no segment, no ledger) certifies without a ledger. Reads OUT and that registry alone: no git
+    head, host or other path, so a copied OUT (with its registry) certifies anywhere. The one certifier: round33_step1's
+    gates call it (Interface v2 A, B)."""
     out = Path(out)
     for name, why in ((wd.CAPPED, "capped"), ("invalid.json", "unresolved")):
         if (out / name).exists():
@@ -933,6 +1023,10 @@ def certify(out: Path) -> dict:
     if done.get("validity") != [] or done.get("ao_check") != "pass":
         raise SystemExit(f"round33: done.json records validity {done.get('validity')} and ao_check "
                          f"{done.get('ao_check')}")
+    if man["kind"] in EVIDENCE_KINDS and {(r["out"], r["manifest_sha256"]) for r in launches(out)
+                                          if r["kind"] == man["kind"]} != {(out.resolve().name, manifest_sha(out))}:
+        raise SystemExit(f"round33: the launch registry {out.resolve().parent / REGISTRY} does not list exactly this "
+                         f"OUT ({out.resolve().name}, this manifest) for run ({man['kind']}); one launch per kind")
     seg = done.get("segment")
     if seg is None:
         if man["kind"] in EVIDENCE_KINDS or (out / wd.LEDGER).exists():
@@ -945,6 +1039,10 @@ def certify(out: Path) -> dict:
     if len(ends) != 1 or ends[0]["code"] != "0" or type(cap) is not int or float(ends[0]["active"]) > cap:
         raise SystemExit(f"round33: done.json's segment {seg!r} has no exit row with code 0 within the manifest's time "
                          f"cap {cap!r} in {out / wd.LEDGER} ({ends}); its producing segment did not succeed")
+    if not (rows[-1]["lines"] == str(done.get("games")) == str(wd.ckpt_newlines(out))):
+        raise SystemExit(f"round33: the last exit row holds {rows[-1]['lines']} checkpoint lines, done.json "
+                         f"{done.get('games')} games, OUT/ckpt {wd.ckpt_newlines(out)} lines; not all from its watched "
+                         f"segments")
     return done
 
 
