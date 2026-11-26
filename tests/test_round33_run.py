@@ -961,8 +961,8 @@ def watchdog(out: Path, child: str, time_cap="60", disk_cap="100000000", grace="
     args = ["--out", str(out), "--time-cap", time_cap, "--disk-cap", disk_cap, "--tick", tick, "--grace", grace, "--",
             sys.executable, "-c", child]
     cmd = [sys.executable, str(WATCHDOG), *args]
-    if mac:                                       # the comment keeps `pause OUT` recognising its watchdog process
-        cmd = [sys.executable, "-c", f"# round33_watchdog.py\nimport sys; sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
+    if mac:
+        cmd = [sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
                f"import round33_watchdog as W; W.MAC = True; sys.exit(W.main({args!r}))"]
     proc = subprocess.Popen(cmd)
     if wait:
@@ -1083,8 +1083,8 @@ def test_watchdog_never_restarts_a_capped_run(tmp_path):
 
 
 def test_watchdog_counts_a_pause_made_by_hand(tmp_path):
-    """The watchdog and the child's group stopped by hand together for 1.5 s: counted (only `pause OUT` excludes a
-    pause), so the ledger never under-counts."""
+    """The watchdog and the child's group stopped by hand together for 1.5 s: counted (no interval is ever excluded),
+    so the ledger never under-counts."""
     out = tmp_path / "out"
     proc = watchdog(out, "import time; [time.sleep(0.05) for _ in range(30)]", wait=False)
     time.sleep(0.5)
@@ -1296,71 +1296,6 @@ CTL = [sys.executable, str(WATCHDOG)]
 BEATS = "import time\nfor i in range(30):\n    open({beat!r}, 'w').write(str(i)); time.sleep(0.05)"
 
 
-def test_mac_pause_commands_exclude_only_the_pause(tmp_path):
-    """Mac rule (prereg 7, A1): `pause OUT` stops the child's group and `resume OUT` continues it; the ledger records
-    the interval and it is not counted. The child's own work (30 x 0.05 s) is counted."""
-    out, beat = tmp_path / "out", tmp_path / "beat"
-    proc = watchdog(out, BEATS.format(beat=str(beat)), wait=False, mac=True)
-    time.sleep(0.5)
-    assert subprocess.run([*CTL, "pause", str(out)], timeout=30).returncode == 0
-    held = beat.read_text()
-    time.sleep(1.5)
-    assert beat.read_text() == held                                      # the child's group is stopped
-    assert subprocess.run([*CTL, "resume", str(out)], timeout=30).returncode == 0
-    assert proc.wait(timeout=30) == 0 and exit_code(out) == "0"
-    rows = ledger(out)
-    events = [r["event"] for r in rows]
-    assert events.count("pause") == 1 and events.count("resume") == 1
-    t_pause = float(next(r["epoch"] for r in rows if r["event"] == "pause"))
-    t_resume = float(next(r["epoch"] for r in rows if r["event"] == "resume"))
-    assert t_resume - t_pause >= 1.4
-    wall = float(rows[-1]["epoch"]) - float(rows[0]["epoch"])
-    assert 1.2 < float(rows[-1]["active"]) < wall - 1.2
-
-
-def test_mac_a_hand_cont_inside_a_pause_is_charged(tmp_path):
-    """Mac rule: a pause the watchdog made, then continued by hand (`kill -CONT`): the child plays on, and that play is
-    charged, never excluded as part of the pause."""
-    out, beat = tmp_path / "out", tmp_path / "beat"
-    proc = watchdog(out, BEATS.format(beat=str(beat)), wait=False, mac=True)
-    time.sleep(0.3)
-    assert subprocess.run([*CTL, "pause", str(out)], timeout=30).returncode == 0
-    os.killpg(started_child(out), signal.SIGCONT)
-    assert proc.wait(timeout=30) == 0
-    assert float(ledger(out)[-1]["active"]) > 1.3                        # 1.5 s of work, all of it charged
-
-
-def test_mac_a_child_that_exits_inside_a_pause_is_charged(tmp_path):
-    """Mac rule, at a 3 s tick: `pause OUT` lands at the first tick (about 3 s of play), the group is continued by hand
-    at once, and the child plays its last second and exits before the next tick. That second is charged: the exit
-    inside a pause the watchdog did not see end counts as play, never as pause."""
-    out, beat = tmp_path / "out", tmp_path / "beat"
-    child = BEATS.format(beat=str(beat)).replace("30", "80")             # 80 x 0.05 s = 4 s of play
-    proc = watchdog(out, child, wait=False, mac=True, tick="3")
-    time.sleep(0.3)
-    assert subprocess.run([*CTL, "pause", str(out)], timeout=30).returncode == 0
-    os.killpg(started_child(out), signal.SIGCONT)
-    assert proc.wait(timeout=30) == 0
-    assert float(ledger(out)[-1]["active"]) > 3.7
-
-
-def test_mac_an_out_of_band_stop_is_charged_and_logged(tmp_path):
-    """Mac rule (council r3): a group stopped by hand, not by `pause OUT`, is charged as active time and logged as
-    `oob_pause` rows at the ticks that observed it stopped."""
-    out, beat = tmp_path / "out", tmp_path / "beat"
-    proc = watchdog(out, BEATS.format(beat=str(beat)), wait=False, mac=True)
-    time.sleep(0.3)
-    child = started_child(out)
-    os.killpg(child, signal.SIGSTOP)
-    time.sleep(1.0)
-    os.killpg(child, signal.SIGCONT)
-    assert proc.wait(timeout=30) == 0
-    rows = ledger(out)
-    oob = [r for r in rows if r["event"] == "oob_pause"]
-    assert len(oob) >= 5 and sum(float(r["counted"]) for r in oob) > 0.5
-    assert float(rows[-1]["active"]) > float(rows[-1]["epoch"]) - float(rows[0]["epoch"]) - 0.3
-
-
 @pytest.mark.parametrize("mac", [True, False])
 def test_pausing_is_not_supported_and_every_stop_is_charged(tmp_path, mac):
     """Break-it probe MAC_CONT_STOP (fix4 property 2): there is no pause command, so no interval is ever excluded. `pause
@@ -1381,17 +1316,16 @@ def test_pausing_is_not_supported_and_every_stop_is_charged(tmp_path, mac):
     assert float(rows[-1]["active"]) > float(rows[-1]["epoch"]) - float(rows[0]["epoch"]) - 0.3
 
 
-@pytest.mark.skipif(sys.platform == "darwin", reason="the Linux host rule")
 def test_linux_wall_pause_probe(tmp_path):
-    """Sol r3 finding 4 (LINUX_WALL_PAUSE): on Linux the cap is in wall hours, pauses included (A1). A 1.5 s cap, 0.3 s
-    of play, then a 1.5 s pause through `pause OUT`, then 0.7 s more play (1.0 s in all): the run is capped during the
-    pause, never a success."""
+    """Sol r3 finding 4 (LINUX_WALL_PAUSE): under the Linux rule the cap is in wall hours, stops included (A1). A 1.5 s
+    cap, 0.3 s of play, then the group stopped by hand for 1.5 s: the run is capped during the stop, never a success."""
     out, beat = tmp_path / "out", tmp_path / "beat"
     proc = watchdog(out, BEATS.format(beat=str(beat)).replace("30", "20"), time_cap="1.5", wait=False)
+    pg = started_child(out)
     time.sleep(0.3)
-    assert subprocess.run([*CTL, "pause", str(out)], timeout=30).returncode == 0
+    os.killpg(pg, signal.SIGSTOP)
     time.sleep(1.5)
-    subprocess.run([*CTL, "resume", str(out)], timeout=30, capture_output=True)
+    W.kill_group(pg, signal.SIGCONT)                                     # the cap has killed it by now
     assert proc.wait(timeout=30) == W.CAPPED_EXIT
     assert json.loads((out / W.CAPPED).read_text())["reason"] == "time"
 
@@ -1671,7 +1605,7 @@ def test_a_crashed_segment_whose_child_still_runs_is_refused(tmp_path):
 
 def test_a_torn_last_line_is_closed_and_the_ledger_stays_readable(tmp_path):
     """A crash mid-write leaves a torn last line: the next segment starts a fresh line, counts the tail from the last
-    readable row (the torn row was later, so nothing is lost), and the ledger then reads (run, certify, pause) as
+    readable row (the torn row was later, so nothing is lost), and the ledger then reads (run, certify) as
     before."""
     out = tmp_path / "out"
     crashed(out, 5, tick="1.5")
