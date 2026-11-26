@@ -1,0 +1,13 @@
+copy	deal	agent	source	fill	hash_rank	world_blinds	world_won	archive_file	archive_sha256
+1	980562	shop13c_s1+ov2	played_eligible	0	302	23	0	B11_treatment/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part0of4.jsonl.gz	978bc7f0c4e14a1774e1e09be579b618472957fff7d313c30022e1e950883df5
+1	980426	shop13c_s1+ov2	played_eligible	0	307	16	0	B08_treatment/ckpt/shop13c_s1+ov2_LHF2RR78AOa4_part1of4.jsonl.gz	97e66c87ee339d512c258a74f72b20c11912ce4c97305896d134660dcd4e5ecf
+1	980258	shop13c_s1+ov2	control_fill	1	300	20	0	B05_control/ckpt/shop13c_s1+ov2_LH2RR78AOa4_part0of4.jsonl.gz	13afe9d50e757868310c3bdd32ea3a22da14189dc08b2517188dd3945b01184c
+1	980631	shop13c_s1+ov2	control_fill	1	301	14	0	B12_control/ckpt/shop13c_s1+ov2_LH2RR78AOa4_part2of4.jsonl.gz	6a95a7d920aca305b69590f8fda787d351e31a3b58b677e3b4f1db98fc3cd460
+2	980055	shop13c_s2+ov2	played_eligible	0	304	24	1	B01_treatment/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part0of4.jsonl.gz	22b72ee9554bad379b1bbc1dd3ce616592c187f9b9fc4bcaf17a663eda72fcb0
+2	980426	shop13c_s2+ov2	played_eligible	0	307	13	0	B08_treatment/ckpt/shop13c_s2+ov2_LHF2RR78AOa4_part1of4.jsonl.gz	f7fe2bf5909eade24281013988a6676858575e3cd3c24df33b92db3790c30430
+2	980258	shop13c_s2+ov2	control_fill	1	300	14	0	B05_control/ckpt/shop13c_s2+ov2_LH2RR78AOa4_part0of4.jsonl.gz	220306810cc1148c2dbf23eaa4e85916ebcd0ddbcac4a8b78cfe49553b1dea9b
+2	980562	shop13c_s2+ov2	control_fill	1	302	14	0	B11_control/ckpt/shop13c_s2+ov2_LH2RR78AOa4_part0of4.jsonl.gz	c21e12148168d35aed2e9154bd08b99956669608f85347eb287e55cc447732c9
+3	980562	shop13c_s3+ov2	played_eligible	0	302	24	1	B11_treatment/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part0of4.jsonl.gz	77298a312f42eb9baf798785c73d7f216c7cafa04bbba5de791782f477ed7b72
+3	980426	shop13c_s3+ov2	played_eligible	0	307	14	0	B08_treatment/ckpt/shop13c_s3+ov2_LHF2RR78AOa4_part1of4.jsonl.gz	33ab99317bc1ec46099f8428087409dbbe126a64fb604c421c42dd7dde785ac4
+3	980528	shop13c_s3+ov2	control_fill	1	303	19	0	B10_control/ckpt/shop13c_s3+ov2_LH2RR78AOa4_part2of4.jsonl.gz	573d969b9d839a5db6a1bb908fc2b85bf5476891a6f69b0f5cd43d3eab2942a0
+3	980055	shop13c_s3+ov2	control_fill	1	304	14	0	B01_control/ckpt/shop13c_s3+ov2_LH2RR78AOa4_part0of4.jsonl.gz	51a8687b26daf7a31e5c29998373166b5a6dfd510dfe64e09f048dd29c92bebf

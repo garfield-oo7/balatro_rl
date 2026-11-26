@@ -1,0 +1,12 @@
+shop13c_s1+ov2 980562
+shop13c_s1+ov2 980426
+shop13c_s1+ov2 980258
+shop13c_s1+ov2 980631
+shop13c_s2+ov2 980055
+shop13c_s2+ov2 980426
+shop13c_s2+ov2 980258
+shop13c_s2+ov2 980562
+shop13c_s3+ov2 980562
+shop13c_s3+ov2 980426
+shop13c_s3+ov2 980528
+shop13c_s3+ov2 980055

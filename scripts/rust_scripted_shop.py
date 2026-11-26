@@ -721,12 +721,106 @@ def check_round32_deal(seed: int, arm: str, agent: str | None = None, any_copy: 
                                   f"{ROUND32_ROUTES['S'][0][0]}-{ROUND32_ROUTES['S'][0][1]})")
 
 
+# Round 34 (round34/prereg.md v4 sections 4 and 13 item 1): LHF2RR78AOa4 with the parents (shop13c_s{k}+ov2) or the
+# candidates (shop26c2p1_s{k}+ov2), copy k with copy k only, on exactly the games of the committed list files of one
+# stage. Each list is `round31_list_text` ("<agent> <deal>\n", dispatch order) under ROUND34_LIST_DIR, written by
+# scripts/round34_check.py's builder and pinned here; the worker re-reads and hashes the file at every call. While the
+# admission is set every other game is refused, and the admission refuses itself beside another round's admission.
+# 927000-928499 is reserved for the fresh stage: every arm is refused there unless the fresh admission admits the game.
+ROUND34_ARMS = ("LHF2RR78AOa4",)
+ROUND34_ADMISSION_ENV = "ROUND34_ADMISSION"
+ROUND34_RESERVED = (927000, 928499)
+ROUND34_AGENTS = {"candidate": "shop26c2p1_s{}+ov2", "parent": "shop13c_s{}+ov2"}
+ROUND34_STAGES = {"smoke": {"lists": ("smoke_parent", "smoke_candidate"), "range": (980000, 980999)},
+                  "pilot": {"lists": ("pilot",), "range": (980000, 980999)},
+                  "fresh": {"lists": ("fresh_candidate", "fresh_parent"), "range": ROUND34_RESERVED},
+                  "panel": {"lists": ("panel",), "range": (100000, 100299)}}
+ROUND34_LIST_DIR = ("notes", "decisions", "rust_port", "round34", "lists")
+ROUND34_LIST_SHA256 = {
+    "smoke_parent": "9a92dd56f5dd390df01afa19a95a9ca0bcf697879e94a6fe6c36e51b24fba0db",
+    "smoke_candidate": "ce98b5a1e3bbfc478ebe41777b4a5766d08e58985da8900cf757b58fe859cd1e",
+    "pilot": "f4956bb760114b3de38f2d3b9f2ef99f9c0685fbc84d8f207ec250a131b5100a",
+    "fresh_candidate": "cae88db5a7ad4a11a69ac01a67c78315e05bb331e4d9df571a05e0479f2acb3b",
+    "fresh_parent": "e63f87787f5b1c3c9669a5737e66f3bab7cec441b3a7f77497470d8d9b61a125",
+    "panel": "67e724f92ae0e2d71d480e26b5dbe8a374b9c75d93ec5b988002d6e95d826320"}
+_round34_memo: dict[tuple[str, str], frozenset] = {}
+
+
+class Round34ReservedDeal(SystemExit):
+    """A game outside the verified Round 34 admission while it is set, or on 927000-928499 outside the fresh stage."""
+
+
+def round34_list_path(name: str):
+    from pathlib import Path
+    return Path(__file__).resolve().parents[1].joinpath(*ROUND34_LIST_DIR, f"{name}.txt")
+
+
+def round34_list(name: str) -> frozenset:
+    """The (agent, deal) games of a committed Round 34 list, refused (SystemExit) unless its bytes hash to the pinned
+    sha256. The file is read and hashed at every call (Round 32's rule); only the parse of the pinned bytes is memoized."""
+    import hashlib
+    raw = round34_list_path(name).read_bytes()
+    sha = hashlib.sha256(raw).hexdigest()
+    if sha != ROUND34_LIST_SHA256[name]:
+        raise Round34ReservedDeal(f"Round 34 list {name}: sha256 {sha} is not the pinned {ROUND34_LIST_SHA256[name]}")
+    if (name, sha) not in _round34_memo:
+        _round34_memo[(name, sha)] = frozenset((a, int(d)) for a, d in (ln.split(" ") for ln in raw.decode().splitlines()))
+    return _round34_memo[(name, sha)]
+
+
+def round34_admission() -> dict | None:
+    """The admission the Round 34 driver passed to its workers ({"stage", "lists": [{"name", "sha256"}]}), or None."""
+    import json
+    import os
+    raw = os.environ.get(ROUND34_ADMISSION_ENV)
+    return json.loads(raw) if raw else None
+
+
+def round34_admits(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> bool:
+    """The stage names (arm, agent, deal): the arm is LHF2RR78AOa4, no other round's admission is set, the deal is in
+    the stage's range, every list the admission names belongs to the stage with its pinned sha256, the committed file
+    hashes to it, and one of them holds (agent, deal). Without a named copy nothing is admitted, unless `any_copy` (a
+    range scan only)."""
+    import os
+    adm = round34_admission()
+    if adm is None or arm not in ROUND34_ARMS or not (agent or any_copy):
+        return False
+    if any(os.environ.get(e) for e in (ROUND28_ADMISSION_ENV, ROUND29_ADMISSION_ENV, ROUND30_ADMISSION_ENV,
+                                       ROUND31_ADMISSION_ENV, ROUND32_ADMISSION_ENV)):
+        return False
+    stage = ROUND34_STAGES.get(adm.get("stage"))
+    lists = adm.get("lists")
+    if stage is None or not _in(seed, stage["range"]) or not isinstance(lists, list) or not lists:
+        return False
+    if adm["stage"] == "panel":
+        # TODO(Round 34 build unit 2): admit the panel only after verifying the committed, certified fresh HELPS
+        # receipt against its logged sha256 and the pinned fresh evidence (prereg section 13 item 1). Refused until then.
+        return False
+    named = [(x.get("name"), x.get("sha256")) for x in lists if isinstance(x, dict)]
+    if len(named) != len(lists) or any(n not in stage["lists"] or s != ROUND34_LIST_SHA256[n] for n, s in named):
+        return False
+    return any((agent, int(seed)) in games or (any_copy and any(d == int(seed) for _, d in games))
+               for games in (round34_list(n) for n, _ in named))
+
+
+def check_round34_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
+    """While the Round 34 admission is set, every game must be one it admits; without it, every arm is refused on the
+    reserved 927000-928499."""
+    adm = round34_admission()
+    if adm is None and not _in(seed, ROUND34_RESERVED):
+        return
+    if not round34_admits(seed, arm, agent, any_copy):
+        raise Round34ReservedDeal(f"deal {seed} arm {arm} copy {agent or '-'}: outside the verified Round 34 admission "
+                                  f"(LHF2RR78AOa4 only, on the pinned lists of one stage; {ROUND34_RESERVED[0]}-"
+                                  f"{ROUND34_RESERVED[1]} reserved for the fresh stage)")
+
+
 def check_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
     """Every reserved-block refusal, in the order ShopController.start applies them (the panel's precheck calls the same
     function). The verified Round 28 Stage 1 admission, or a Round 29 smoke or Stage A admission, bypasses the shop25 /
     Round 27 refusal for its pairs only, and only for a named copy (`any_copy`: the panel's preliminary range scan,
     before the per-job check names each copy). A Round 30, 31 or 32 admission bypasses the Round 29 refusal (its LHF
-    rule and its reserved 980000-982499) for the admitted (arm, copy, deal) only."""
+    rule and its reserved 980000-982499) for the admitted (arm, copy, deal) only; so does a Round 34 admission."""
     check_shop20_deal(seed)                        # shop20: the reserved block, every arm
     check_shop21_deal(seed, arm)                   # shop21: the reserved blocks, every arm
     check_shop22_deal(seed, arm)                   # shop22: the reserved blocks, every arm
@@ -736,11 +830,13 @@ def check_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = F
         check_round27_deal(seed, arm)              # Round 27: the reserved blocks, every arm
     check_round28_deal(seed, arm, agent, any_copy)  # Round 28: B1 and the Stage 2 reservation
     if not (round30_admits(seed, arm, agent, tuple(ROUND30_ROUTES), any_copy) or
-            round31_admits(seed, arm, agent, any_copy) or round32_admits(seed, arm, agent, any_copy)):
+            round31_admits(seed, arm, agent, any_copy) or round32_admits(seed, arm, agent, any_copy) or
+            round34_admits(seed, arm, agent, any_copy)):
         check_round29_deal(seed, arm, agent, any_copy)  # Round 29: LHF and the Stage B reservation
     check_round30_deal(seed, arm, agent, any_copy)  # Round 30: DC, the Stage B reservation and the held block
     check_round31_deal(seed, arm, agent, any_copy)  # Round 31: LD only on route P's pinned lists
     check_round32_deal(seed, arm, agent, any_copy)  # Round 32: route S admits exactly the pinned sample's games
+    check_round34_deal(seed, arm, agent, any_copy)  # Round 34: one stage's pinned lists; 927000-928499 reserved
 
 
 @dataclass(frozen=True)

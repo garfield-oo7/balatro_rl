@@ -1,0 +1,513 @@
+"""Round 34 checker (round34/prereg.md v4 sections 4, 5 and 13 item 4; build unit 1): the list builder and the smoke
+comparator for the parent replays.
+
+**Lists (section 4).** Generated from the rules, never copied by hand, in `round31_list_text` form ("<agent> <deal>\n"),
+copy-major (copy 1's games, then 2, then 3, each in the stage's deal order), so a driver groups them per agent in order:
+- pilot: 980000-980999 ordered by ascending sha256("round34-fixed-p1-v1:<deal>") hex, ranks 0-299, candidate copies.
+- smoke: per copy k, scanning ranks 300-999 in hash order, the first 2 deals whose `pairs.csv` row is `played_eligible`
+  with `exposed` 1, then the first 2 `control_fill` deals with world blinds >= 9 (facts 10); parent and candidate lists.
+- fresh: 927000-928499 ascending, candidate and parent lists. panel: 100000-100299 ascending, candidate copies.
+The builder checks the free checks (pilot deal-list sha256, first ten, 31 parent wins, facts 10's smoke list) and
+`rust_scripted_shop.ROUND34_LIST_SHA256` pins the files. The smoke reference table (`lists/smoke_reference.tsv`, pinned
+here) binds each smoke copy-deal to its Round 29 checkpoint file and that file's sha256: the LHF treatment out for a
+played game, the LH control out for a fill (section 5).
+
+**Smoke comparator (section 5), parent replays.** Per copy-deal:
+- archived side: the bound file's sha256 (and the archive's own `.sha256` list), one line for the deal, its thresholds,
+  its identity (treatment: Round 27's LH2RR78AOa4 gameplay identity plus the `lhf` block; control: without it; the frozen
+  obs v2 digest; the Mac wheel; copy k's model pin) and its blinds and won against the `world_*` columns;
+- live identity on its own: the full LHF2RR78AOa4 gameplay identity with the obs v2 digest by the `closed_round_digest`
+  rule (live digest 7d6e2895 or c700a58e with `native/` equal to 7db4fe359), copy k's model pin, obs v2, the thresholds,
+  this host's wheel in `shop22_check.PLATFORM_ENGINES`; for a fill, the archived control's gameplay identity equal to
+  the live one without its `lhf` block, and the live `lhf` block equal to the route pin;
+- play: `round31_check.end_to_end_failures` with the fill flag (timing keys dropped; hand-event steps kept and exact;
+  zero LHF activity on fills), the hand-event step rule, the AO stream and the terminal record. Unlike Round 32's
+  `archive_failures` there is no per-step trace or post-reset hash (Round 34 records neither) and no old-digest pin.
+A failing replay reports its first differing stream, key and step, and whether it differs in play or only identity.
+
+Usage:
+  python scripts/round34_check.py lists [--write]          # build every list and the smoke table; free checks
+  python scripts/round34_check.py smoke OUT [--list smoke_parent] [--json FILE]
+  python scripts/round34_check.py dev-replay OUT [--list smoke_parent] [--workers N]   # build check only, not evidence
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import csv
+import gzip
+import hashlib
+import io
+import json
+import platform
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import raw_files as rf  # noqa: E402
+import round29_check as r29  # noqa: E402
+import round31_check as r31  # noqa: E402
+import rust_scripted_shop as rss  # noqa: E402
+
+ARM = "LHF2RR78AOa4"
+CTRL = r29.CTRL
+COPIES = (1, 2, 3)
+ARCHIVE = Path("~/personal_projects/balatro_rl/archive/round29/out").expanduser()
+LIST_DIR = ROOT.joinpath(*rss.ROUND34_LIST_DIR)
+PAIRS = ROOT / "data" / "round29_lhf_980000" / "pairs.csv"
+PAIRS_SHA256 = "3dd18b896bdea2e4253a5b5f4c574381485676934ff31686971e89f23af732a2"
+PILOT_SALT = "round34-fixed-p1-v1"
+PILOT_RANKS, SMOKE_RANKS = range(0, 300), range(300, 1000)
+PILOT_DEALS_SHA256 = "5135aaba219c74d8badf19cc82843bcd39456bc53a8496446306acf74bb5514d"   # facts 3
+PILOT_FIRST_TEN = (980587, 980334, 980050, 980252, 980405, 980168, 980304, 980384, 980125, 980742)
+PILOT_PARENT_WINS = 31
+SMOKE_KEYS = ((1, 980562), (1, 980426), (1, 980258), (1, 980631), (2, 980055), (2, 980426), (2, 980258), (2, 980562),
+              (3, 980562), (3, 980426), (3, 980528), (3, 980055))                       # facts 10, with the filter
+SMOKE_TABLE = LIST_DIR / "smoke_reference.tsv"
+SMOKE_TABLE_SHA256 = "9ea428d13cb365e1e72d7b7f2b057b33709574b4b79ad82f1699c204cfa6c5f4"
+SMOKE_COLUMNS = ("copy", "deal", "agent", "source", "fill", "hash_rank", "world_blinds", "world_won", "archive_file",
+                 "archive_sha256")
+MODEL_PINS = {   # facts 1.3: (final.zip sha256, manifest.json sha256)
+    "shop26c2p1_s1+ov2": ("501157b2bb9cd9d7a39f6e3519faeff519a23a6a027faecdb769f6e664238ced",
+                          "7447b09d53c82048e7cf1ed1a8f159b2b0913ed2f1c98343052d6a0d4bc0276a"),
+    "shop26c2p1_s2+ov2": ("b7634714a2bd845c2ca73f20349fc8afd88a7078b74993f1e76143a45e94654e",
+                          "3ffc29888e0f2eba983285e002233edc1ff1b36abf00025fa2e5073afad991a5"),
+    "shop26c2p1_s3+ov2": ("ff72003af1cc6a644bc1bb994b9bc76f9e51228d8f044ec60ff1e2ea1d47ae7b",
+                          "ef65425b73c737c2fdb72a53fb931d6d0078e1d6faad4d082694890564707784"),
+    "shop13c_s1+ov2": ("164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+                       "7a0bd584f514dd1013d6740980c05b53d8f3ee36a0bfbf1adff5f89592696a99"),
+    "shop13c_s2+ov2": ("e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+                       "0ff1333ae96609da1b5203723e56216ec3fc6f33f4bcabec555edadc16b5ea9a"),
+    "shop13c_s3+ov2": ("68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+                       "83a6cc52f9c22e53358085222c1b4917b4cf51af579deddaa4f73772689a61d6")}
+# The one approved obs v2 digest transition (tests/closed_round_digest.py, ported to a script per prereg section 5).
+FROZEN_V2 = "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"   # Round 29 e6de6fa0b
+STAGEC_V2 = "c700a58e56d1d9420650a4a437edf54a75a7f05ab9ba25c00f47b800b051a342"   # shop26 Stage C 7db4fe359
+STAGEC_NATIVE_COMMIT = "7db4fe359"
+canonical = r29.canonical
+
+
+def agent(kind: str, k: int) -> str:
+    return rss.ROUND34_AGENTS[kind].format(k)
+
+
+def copy_of(name: str) -> int:
+    """The lineage k of a Round 34 agent name."""
+    for kind in rss.ROUND34_AGENTS:
+        for k in COPIES:
+            if name == agent(kind, k):
+                return k
+    raise SystemExit(f"{name}: not a Round 34 copy")
+
+
+def sha256(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+# ------------------------------------------------------------------------------------------------ the list builder
+def hash_order() -> list[int]:
+    """980000-980999 by ascending sha256("round34-fixed-p1-v1:<deal>") hex digest (facts 3)."""
+    return sorted(range(980000, 981000), key=lambda d: sha256(f"{PILOT_SALT}:{d}".encode()))
+
+
+def pairs() -> dict[tuple[int, int], dict]:
+    """`data/round29_lhf_980000/pairs.csv` rows keyed (copy, deal), refused unless the file hashes to its pin."""
+    raw = rf.read_bytes(PAIRS)
+    if sha256(raw) != PAIRS_SHA256:
+        raise SystemExit(f"{PAIRS}: sha256 {sha256(raw)} is not the pinned {PAIRS_SHA256}")
+    return {(int(r["copy"]), int(r["deal"])): r for r in csv.DictReader(io.StringIO(raw.decode()))}
+
+
+def smoke_keys(order: list[int], rows: dict) -> list[tuple[int, int]]:
+    """Facts 10's rule: per copy, the first 2 exposed played-LHF deals, then the first 2 fills with world blinds >= 9,
+    scanning hash ranks 300-999."""
+    out = []
+    for k in COPIES:
+        scan = [rows[(k, d)] for d in (order[i] for i in SMOKE_RANKS)]
+        played = [int(r["deal"]) for r in scan if r["source"] == "played_eligible" and r["exposed"] == "1"][:2]
+        fills = [int(r["deal"]) for r in scan if r["source"] == "control_fill" and int(r["world_blinds"]) >= 9][:2]
+        out += [(k, d) for d in played + fills]
+    return out
+
+
+def build_lists() -> dict[str, str]:
+    """Every Round 34 list's text, name -> `round31_list_text`, after the free checks."""
+    order, rows = hash_order(), pairs()
+    pilot = [order[i] for i in PILOT_RANKS]
+    bad = []
+    if sha256("".join(f"{d}\n" for d in pilot).encode()) != PILOT_DEALS_SHA256:
+        bad.append("pilot deal list does not hash to facts 3's 5135aaba...")
+    if tuple(pilot[:10]) != PILOT_FIRST_TEN:
+        bad.append(f"pilot first ten {pilot[:10]} are not facts 3's")
+    wins = sum(int(rows[(k, d)]["world_won"]) for k in COPIES for d in pilot)
+    if wins != PILOT_PARENT_WINS:
+        bad.append(f"pilot parent world has {wins} wins, not {PILOT_PARENT_WINS}")
+    smoke = smoke_keys(order, rows)
+    if tuple(smoke) != SMOKE_KEYS:
+        bad.append(f"smoke copy-deals {smoke} are not facts 10's")
+    if set(d for _, d in smoke) & set(pilot):
+        bad.append("a smoke deal is a pilot deal")
+    if bad:
+        raise SystemExit("Round 34 list builder: " + "; ".join(bad))
+    fresh = range(rss.ROUND34_RESERVED[0], rss.ROUND34_RESERVED[1] + 1)
+    panel = range(100000, 100300)
+    per = lambda kind, deals: [(agent(kind, k), d) for k in COPIES for d in deals]   # noqa: E731
+    return {"smoke_parent": rss.round31_list_text((agent("parent", k), d) for k, d in smoke),
+            "smoke_candidate": rss.round31_list_text((agent("candidate", k), d) for k, d in smoke),
+            "pilot": rss.round31_list_text(per("candidate", pilot)),
+            "fresh_candidate": rss.round31_list_text(per("candidate", fresh)),
+            "fresh_parent": rss.round31_list_text(per("parent", fresh)),
+            "panel": rss.round31_list_text(per("candidate", panel))}
+
+
+def archive_lines(path: Path) -> dict[int, list[dict]]:
+    out: dict[int, list[dict]] = {}
+    for line in gzip.decompress(path.read_bytes()).decode().splitlines():
+        if line.strip():
+            g = json.loads(line)
+            out.setdefault(int(g["row"]["seed"]), []).append(g)
+    return out
+
+
+def build_smoke_table(archive: Path = ARCHIVE) -> str:
+    """The smoke reference table's TSV text: each smoke copy-deal bound to the one Round 29 checkpoint file holding
+    its world game (treatment out for a played game, control out for a fill), cross-checked against the archive's
+    `.sha256` list and the pairs.csv outcomes."""
+    rows, order = pairs(), hash_order()
+    out = ["\t".join(SMOKE_COLUMNS)]
+    for k, d in SMOKE_KEYS:
+        r = rows[(k, d)]
+        fill = r["source"] == "control_fill"
+        side, arm = ("control", CTRL) if fill else ("treatment", ARM)
+        folder = f"B{int(r['chunk']):02d}_{side}"
+        listed = dict(reversed(ln.split("  ")) for ln in (archive / f"{folder}.sha256").read_text().splitlines()
+                      if ln.strip())
+        hits = []
+        for f in sorted((archive / folder / "ckpt").glob(f"{agent('parent', k)}_{arm}_part*.jsonl.gz")):
+            games = archive_lines(f)
+            if d in games:
+                hits.append((f, len(games[d])))
+        if len(hits) != 1 or hits[0][1] != 1:
+            raise SystemExit(f"copy {k} deal {d}: {len(hits)} files in {folder} hold it (one line in one file needed)")
+        f = hits[0][0]
+        got = sha256(f.read_bytes())
+        if listed.get(f"./ckpt/{f.name}") != got:
+            raise SystemExit(f"{f}: sha256 {got} is not the archive list's {listed.get(f'./ckpt/{f.name}')}")
+        g = archive_lines(f)[d][0]
+        if (g["row"].get("blinds"), g["row"].get("won")) != (int(r["world_blinds"]), int(r["world_won"])):
+            raise SystemExit(f"{f} deal {d}: blinds/won are not pairs.csv's world outcome")
+        out.append("\t".join(str(x) for x in (k, d, agent("parent", k), r["source"], int(fill), order.index(d),
+                                              r["world_blinds"], r["world_won"], f"{folder}/ckpt/{f.name}", got)))
+    return "\n".join(out) + "\n"
+
+
+def smoke_table() -> dict[tuple[int, int], dict]:
+    """The committed smoke reference table, refused unless its bytes hash to the pin."""
+    raw = SMOKE_TABLE.read_bytes()
+    if sha256(raw) != SMOKE_TABLE_SHA256:
+        raise SystemExit(f"{SMOKE_TABLE}: sha256 {sha256(raw)} is not the pinned {SMOKE_TABLE_SHA256}")
+    return {(int(r["copy"]), int(r["deal"])): r for r in csv.DictReader(io.StringIO(raw.decode()), delimiter="\t")}
+
+
+# ------------------------------------------------------------------------------------------------ pins
+def native_is_stage_c() -> bool:
+    """The working tree's native/ equals Stage C's native commit exactly."""
+    return subprocess.run(["git", "diff", "--quiet", STAGEC_NATIVE_COMMIT, "--", "native/"], cwd=ROOT).returncode == 0
+
+
+def approved_v2() -> str:
+    """The live obs v2 digest, refused unless it is the frozen value, or Stage C's with native/ at Stage C's commit."""
+    import public_view as pv
+    d = pv.digest()
+    if not (d == FROZEN_V2 or (d == STAGEC_V2 and native_is_stage_c())):
+        raise SystemExit(f"obs v2 digest {d[:16]} is neither the closed rounds' {FROZEN_V2[:8]} nor Stage C's "
+                         f"{STAGEC_V2[:8]} at {STAGEC_NATIVE_COMMIT}")
+    return d
+
+
+def with_digest(ident: dict, digest: str) -> dict:
+    out = copy.deepcopy(ident)
+    out["obs"]["v2_digest"] = digest
+    return out
+
+
+def host_platform() -> str:
+    return {"Linux": "linux", "Darwin": "mac"}[platform.system()]
+
+
+def model_failures(name: str) -> list[str]:
+    """The agent's final.zip and the training manifest beside it hash to facts 1.3's pins."""
+    import rust_shop_panel as rsp
+    model = ROOT / rsp.agent_row(name)[0]
+    bad = []
+    for f, want in zip((model, model.parent / "manifest.json"), MODEL_PINS[name]):
+        if not f.exists():
+            bad.append(f"{name}: {f} missing")
+        elif sha256(f.read_bytes()) != want:
+            bad.append(f"{name}: {f.name} sha256 is not the pin {want[:16]}")
+    return bad
+
+
+def want_gameplay(k: int, arm: str) -> dict:
+    """The gameplay identity pinned for copy k: Round 27's recorded LH2RR78AOa4 one, plus the `lhf` block for ARM."""
+    return r29.want_identity(k, arm)
+
+
+def archived_failures(lab: str, k: int, d: int, ref: dict, row: dict, fill: bool) -> list[str]:
+    """The archived world game against its pins: thresholds, deal, gameplay identity (frozen digest), Mac wheel, copy
+    k's model pin, and its blinds and won against the table's pairs.csv outcome."""
+    got = ref.get("identity") or {}
+    want = want_gameplay(k, CTRL if fill else ARM)
+    bad = []
+    if int(ref["row"]["seed"]) != d:
+        bad.append(f"{lab}: archived line is deal {ref['row']['seed']}")
+    if canonical(ref.get("thresholds")) != canonical(r29.r28.recorded_identity(k).get("thresholds")):
+        bad.append(f"{lab}: archived thresholds {ref.get('thresholds')} are not Round 27's")
+    if (got.get("obs") or {}).get("v2_digest") != FROZEN_V2:
+        bad.append(f"{lab}: archived obs v2 digest is not the frozen {FROZEN_V2[:8]}")
+    if canonical(r29.gameplay(got)) != canonical(want):
+        bad.append(f"{lab}: archived identity differs from its pins in {r29.sc.differing_keys(r29.gameplay(got), want)}")
+    if got.get("model_sha256") != MODEL_PINS[agent("parent", k)][0]:
+        bad.append(f"{lab}: archived model sha256 is not copy {k}'s pin")
+    if canonical(got.get("engine")) != canonical(r29.PLATFORM_ENGINES["mac"]):
+        bad.append(f"{lab}: archived engine {got.get('engine')} is not Round 29's Mac wheel")
+    if (ref["row"].get("blinds"), ref["row"].get("won")) != (int(row["world_blinds"]), int(row["world_won"])):
+        bad.append(f"{lab}: archived blinds/won are not the pinned world outcome")
+    return bad
+
+
+def live_identity_failures(lab: str, k: int, rep: dict, ref: dict, fill: bool, digest: str) -> list[str]:
+    """The live game on its own against its full LHF2RR78AOa4 identity; for a fill also against the archived control's
+    common gameplay configuration and the `lhf` route pin."""
+    import lhf_rule as L
+    got = rep.get("identity") or {}
+    want = with_digest(want_gameplay(k, ARM), digest)
+    bad = []
+    if (got.get("obs") or {}).get("v2_digest") != digest:
+        bad.append(f"{lab}: live obs v2 digest {str((got.get('obs') or {}).get('v2_digest'))[:16]} is not the "
+                   f"approved {digest[:16]}")
+    if canonical(r29.gameplay(got)) != canonical(want):
+        bad.append(f"{lab}: live identity differs from the {ARM} pins in {r29.sc.differing_keys(r29.gameplay(got), want)}")
+    if (got.get("flags") or {}).get("obs_version") != "v2":       # greedy: run_job plays reevaluate's greedy row only
+        bad.append(f"{lab}: live game is not obs v2")
+    if got.get("model_sha256") != MODEL_PINS[agent("parent", k)][0]:
+        bad.append(f"{lab}: live model sha256 is not copy {k}'s pin")
+    host = host_platform()
+    if canonical(got.get("engine")) != canonical(r29.PLATFORM_ENGINES[host]):
+        bad.append(f"{lab}: live engine {got.get('engine')} is not this host's ({host}) wheel")
+    if canonical(rep.get("thresholds")) != canonical(r29.r28.recorded_identity(k).get("thresholds")):
+        bad.append(f"{lab}: live thresholds {rep.get('thresholds')} are not Round 27's")
+    if fill:
+        common = {kk: v for kk, v in r29.gameplay(got).items() if kk != "lhf"}
+        ctrl = with_digest(r29.gameplay(ref.get("identity") or {}), digest)
+        if canonical(common) != canonical(ctrl):
+            bad.append(f"{lab}: live gameplay identity without lhf differs from the archived control's in "
+                       f"{r29.sc.differing_keys(common, ctrl)}")
+        if canonical(got.get("lhf")) != canonical(L.config(*rss.ARMS[ARM]["lh_var"][:2])):
+            bad.append(f"{lab}: live lhf block is not the route pin")
+    return bad
+
+
+# ------------------------------------------------------------------------------------------------ the comparator
+def play_failures(lab: str, ref: dict, rep: dict, fill: bool) -> list[str]:
+    """Rows and streams (Round 31's end-to-end comparator, timing dropped, hand-event steps kept), the hand-event step
+    rule, the AO stream and the terminal record."""
+    return (r31.end_to_end_failures(lab, ref, rep, fill) + r29.hand_step_failures(lab, rep) + r31.ao_failures(lab, rep)
+            + r31.termination_failures(lab, rep))
+
+
+def _step_of(x) -> int | None:
+    if isinstance(x, dict):
+        for key in ("step", "entry_step", "end_step"):
+            if r29.is_int(x.get(key)):
+                return x[key]
+    return None
+
+
+def first_difference(ref: dict, rep: dict, fill: bool) -> dict | None:
+    """The earliest difference the end-to-end comparator sees, on the same normalised sides: per stream the first
+    differing row (its index, differing keys and step), then the one with the smallest step (a row difference, which
+    has no step, last)."""
+    a, b = r31.strip_ld(ref), r31.strip_ld(rep)
+    flags = (a.get("identity") or {}).get("flags") or {}
+    streams = r29.r28.declared_streams(CTRL, flags)
+    if fill:
+        a, b = ({**g, "row": {kk: v for kk, v in g["row"].items() if kk not in r29.LHF_FIELDS}} for g in (a, b))
+    else:
+        streams = (*streams, "lhf_exec")
+    found = []
+    for s in streams:
+        xs, ys = r29.strip_timing(a.get(s, [])), r29.strip_timing(b.get(s, []))
+        if canonical(xs) == canonical(ys):
+            continue
+        i = r29._first_diff(xs, ys)  # noqa: SLF001
+        x = xs[i] if i < len(xs) else None
+        y = ys[i] if i < len(ys) else None
+        keys = (r29.sc.differing_keys(x, y) if isinstance(x, dict) and isinstance(y, dict)
+                else ["<row present on one side only>"])
+        step = _step_of(x) if _step_of(x) is not None else _step_of(y)
+        found.append({"stream": s, "index": i, "keys": keys, "step": step, "archived": x, "replay": y})
+    ra, rb = r29.strip_timing(a["row"]), r29.strip_timing(b["row"])
+    if canonical(ra) != canonical(rb):
+        found.append({"stream": "row", "index": None, "keys": r29.sc.differing_keys(ra, rb), "step": None,
+                      "archived": {kk: ra.get(kk) for kk in r29.sc.differing_keys(ra, rb)},
+                      "replay": {kk: rb.get(kk) for kk in r29.sc.differing_keys(ra, rb)}})
+    if not found:
+        return None
+    return min(found, key=lambda f: (f["step"] is None, f["step"] or 0))
+
+
+def reference(key: tuple[int, int], row: dict, archive: Path = ARCHIVE) -> dict:
+    """The world game of one smoke copy-deal from its bound checkpoint file (sha256 checked first)."""
+    f = Path(archive) / row["archive_file"]
+    raw = f.read_bytes()
+    if sha256(raw) != row["archive_sha256"]:
+        raise SystemExit(f"{f}: sha256 {sha256(raw)} is not the bound {row['archive_sha256']}")
+    games = archive_lines(f)
+    if len(games.get(key[1], [])) != 1:
+        raise SystemExit(f"{f}: deal {key[1]} is not one line in the bound file")
+    return games[key[1]][0]
+
+
+def compare_one(key: tuple[int, int], row: dict, ref: dict, rep: dict | None, digest: str) -> dict:
+    """One parent replay against its archived world game: {"key", "fill", "result": pass / identity / play / missing,
+    "identity", "play", "first"}."""
+    lab = f"copy {key[0]} deal {key[1]}"
+    fill = row["fill"] == "1"
+    out = {"key": list(key), "fill": fill, "identity": archived_failures(lab, key[0], key[1], ref, row, fill),
+           "play": [], "first": None}
+    if rep is None:
+        return {**out, "result": "missing", "play": [f"{lab}: no replay record"]}
+    out["identity"] += live_identity_failures(lab, key[0], rep, ref, fill, digest)
+    out["play"] = play_failures(lab, ref, rep, fill)
+    if out["play"]:
+        out["first"] = first_difference(ref, rep, fill)
+    out["result"] = "play" if out["play"] else "identity" if out["identity"] else "pass"
+    return out
+
+
+def replay_games(out: Path, name: str) -> dict[tuple[str, int], dict]:
+    """The replay lines of a list's games under OUT/ckpt (one file per game: <agent>_<arm>_<deal>.jsonl)."""
+    games = {}
+    for a, d in sorted(rss.round34_list(name)):
+        f = Path(out) / "ckpt" / f"{a}_{ARM}_{d}.jsonl"
+        if f.exists():
+            lines = [json.loads(x) for x in f.read_text().splitlines() if x.strip()]
+            if len(lines) != 1:
+                raise SystemExit(f"{f}: {len(lines)} lines, one game per file expected")
+            games[(a, d)] = lines[0]
+    return games
+
+
+def smoke_report(out: Path, name: str = "smoke_parent", archive: Path = ARCHIVE) -> dict:
+    if name != "smoke_parent":
+        raise SystemExit("build unit 1 compares the parent replays only")
+    table, digest = smoke_table(), approved_v2()
+    games = replay_games(out, name)
+    results = []
+    for k, d in SMOKE_KEYS:
+        row = table[(k, d)]
+        results.append(compare_one((k, d), row, reference((k, d), row, archive), games.get((agent("parent", k), d)),
+                                   digest))
+    return {"list": name, "list_sha256": rss.ROUND34_LIST_SHA256[name], "table_sha256": SMOKE_TABLE_SHA256,
+            "live_digest": digest, "host": host_platform(), "pass": all(r["result"] == "pass" for r in results),
+            "results": results}
+
+
+# ------------------------------------------------------------------------------------------------ dev replay
+def _dev_game(args: tuple) -> dict:
+    import dataclasses
+
+    import rust_shop_panel as rsp
+    name, d, ckpt = args
+    th = dataclasses.asdict(rss.ARM_THRESHOLDS.get(ARM, rss.THRESHOLDS))
+    t0 = time.perf_counter()
+    rsp.run_job((name, ARM, 1, (int(d),), th), ckpt=str(ckpt), tag=f"_{d}")
+    return {"agent": name, "deal": d, "wall": time.perf_counter() - t0}
+
+
+def dev_replay(out: Path, name: str, workers: int) -> dict:
+    """Play one list's games, one game per job, into a fresh OUT/ckpt under that list's Round 34 admission (a build
+    check only; round34_run.py is the stage driver)."""
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+
+    import machine
+    stage = next(s for s, v in rss.ROUND34_STAGES.items() if name in v["lists"])
+    if stage != "smoke":
+        raise SystemExit("dev-replay plays a smoke list only")
+    if Path(out).exists() and any(Path(out).iterdir()):
+        raise SystemExit(f"{out} is not empty: a dev replay writes into a fresh folder")
+    games = [tuple(ln.split(" ")) for ln in rss.round34_list_path(name).read_text().splitlines()]
+    rss.round34_list(name)                                   # the pin, before anything plays
+    if bad := [m for a in sorted({a for a, _ in games}) for m in model_failures(a)]:
+        raise SystemExit("; ".join(bad))
+    os.environ[rss.ROUND34_ADMISSION_ENV] = json.dumps({"stage": stage, "lists": [
+        {"name": name, "sha256": rss.ROUND34_LIST_SHA256[name]}]}, sort_keys=True)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", "scripts", "native", "notes/decisions/rust_port/round34"],
+                           cwd=ROOT, capture_output=True, text=True).stdout
+    ckpt = Path(out) / "ckpt"
+    ckpt.mkdir(parents=True)
+    t0 = time.time()
+    with ProcessPoolExecutor(workers, initializer=machine.cap_torch_threads, initargs=(1,)) as pool:
+        done = list(pool.map(_dev_game, [(a, int(d), ckpt) for a, d in games]))
+    files = {f"{g['agent']}_{g['deal']}": ckpt / f"{g['agent']}_{ARM}_{g['deal']}.jsonl" for g in done}
+    rec = {"list": name, "list_sha256": rss.ROUND34_LIST_SHA256[name], "head": head, "dirty": dirty, "workers": workers,
+           "host": host_platform(), "wall_seconds": time.time() - t0,
+           "games": [{**g, "seconds": json.loads(files[f"{g['agent']}_{g['deal']}"].read_text())["seconds"],
+                      "bytes": files[f"{g['agent']}_{g['deal']}"].stat().st_size} for g in done]}
+    (Path(out) / "run.json").write_text(json.dumps(rec, indent=1) + "\n")
+    return rec
+
+
+# ------------------------------------------------------------------------------------------------ CLI
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("lists")
+    p.add_argument("--write", action="store_true", help="write the list files and the smoke table")
+    p = sub.add_parser("smoke")
+    p.add_argument("out", type=Path)
+    p.add_argument("--list", default="smoke_parent")
+    p.add_argument("--json", type=Path)
+    p = sub.add_parser("dev-replay")
+    p.add_argument("out", type=Path)
+    p.add_argument("--list", default="smoke_parent")
+    p.add_argument("--workers", type=int, default=None)
+    a = ap.parse_args(argv)
+    if a.cmd == "lists":
+        texts = {**{f"{n}.txt": t for n, t in build_lists().items()}, SMOKE_TABLE.name: build_smoke_table()}
+        for fname, t in texts.items():
+            if a.write:
+                LIST_DIR.mkdir(parents=True, exist_ok=True)
+                (LIST_DIR / fname).write_text(t)
+            f = LIST_DIR / fname
+            state = "absent" if not f.exists() else "matches" if f.read_text() == t else "DIFFERS"
+            print(f"{fname}\t{sha256(t.encode())}\t{len(t.splitlines())} lines\tcommitted file {state}")
+        return 0
+    if a.cmd == "dev-replay":
+        import machine
+        print(json.dumps(dev_replay(a.out, a.list, a.workers or machine.recommended_workers()), indent=1))
+        return 0
+    rep = smoke_report(a.out, a.list)
+    for r in rep["results"]:
+        k, d = r["key"]
+        print(f"copy {k} deal {d} {'fill' if r['fill'] else 'played'}: {r['result']}")
+        for m in r["identity"] + r["play"]:
+            print(f"  {m}")
+        if r["first"]:
+            f = r["first"]
+            print(f"  first difference: stream {f['stream']} row {f['index']} step {f['step']} keys {f['keys']}")
+    print("PASS" if rep["pass"] else "FAIL")
+    if a.json:
+        a.json.write_text(json.dumps(rep, indent=1, default=str) + "\n")
+    return 0 if rep["pass"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

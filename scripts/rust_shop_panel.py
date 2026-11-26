@@ -368,13 +368,15 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
 
 
 def route_records() -> dict[str, bool]:
-    """What the active production route records per game: hand-event steps on Round 29, 30, 31 and 32 routes; the
+    """What the active production route records per game: hand-event steps on Round 29, 30, 31, 32 and 34 routes; the
     per-step (step, action, state hash) trace on Round 31's route P (plan sections 3 F6 and 7) and Round 32's route S;
-    the post-reset hash on route S (round32_plan.md 3.2)."""
+    the post-reset hash on route S (round32_plan.md 3.2). Round 34 (prereg section 13 item 2) records only the
+    hand-event steps its replays compare with the Round 29 archive, in the two-key shape."""
     import rust_scripted_shop as rss
     r31 = rss.round31_admission() is not None
     r32 = rss.round32_admission() is not None
-    out = {"steps": rss.round29_admission() is not None or rss.round30_admission() is not None or r31 or r32,
+    out = {"steps": rss.round29_admission() is not None or rss.round30_admission() is not None or r31 or r32 or
+           rss.round34_admission() is not None,
            "trace": r31 or r32}
     if r32:                                              # the Round 29-31 routes keep their two-key shape
         out["reset_hash"] = True
