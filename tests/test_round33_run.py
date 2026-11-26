@@ -2015,3 +2015,107 @@ def test_worker_s_per_game_is_derived_from_the_recorded_worker_seconds():
             ws, per = R.worker_time(raw, n)
             assert per == round(ws / n, 3)
     assert R.worker_time(5.0, 0) == (5.0, None)
+
+
+WATCHDOG_DIES_AFTER = r"""
+import os, sys
+sys.path.insert(0, SCRIPTS)
+import round33_watchdog as W
+real = W.Watchdog.write
+def write(self, event, *a, **kw):
+    real(self, event, *a, **kw)
+    if event == EVENT:
+        os._exit(9)
+W.Watchdog.write = write
+sys.exit(W.main(ARGS))
+"""
+
+
+def test_a_watchdog_lost_between_its_resume_row_and_its_spawn_still_certifies_after_the_next_resume(tmp_path):
+    """r4 lead (attempt 1, DOUBLE_RESUME): segment 2's watchdog dies right after its resume-gap row, before its spawn
+    row (the window holds the checkpoint-line walk). No child ran in segment 2. Segment 3 charges the gap since that row
+    and finishes; the OUT certifies (a segment without a spawn row ran nothing, and the line check carries over)."""
+    out = tmp_path / "out"
+    assert watchdog(out, "raise SystemExit(6)").returncode == 6
+    event = "gap" if not W.MAC else "crash_tail"
+    if W.MAC:                                            # the Mac charges no gap after a clean exit: crash segment 1
+        out = tmp_path / "mac"
+        crashed(out, 0.5)
+    args = ["--out", str(out), "--time-cap", "60", "--disk-cap", "100000000", "--tick", TICK, "--grace", "1", "--",
+            sys.executable, "-c", "raise AssertionError('no child runs in this segment')"]
+    code = f"SCRIPTS, EVENT, ARGS = {str(ROOT / 'scripts')!r}, {event!r}, {args!r}\n" + WATCHDOG_DIES_AFTER
+    assert subprocess.run([sys.executable, "-c", code], timeout=60).returncode == 9
+    seg2 = [r["event"] for r in ledger(out) if r["segment"] == "2"]
+    assert seg2 == [event]
+    assert watchdog(out, finished_child(out, kind="fixture")).returncode == 0
+    assert [r["event"] for r in ledger(out) if r["segment"] == "3"][0] == "crash_tail"
+    W.audit(out)
+    assert R.certify(out)["segment"] == 3
+
+
+def test_a_segment_without_a_spawn_row_but_with_a_child_row_is_refused(tmp_path):
+    """The line check skips a segment without a spawn row only when no child ran in it (no start, tick or oob_pause
+    row): a ledger whose segment has child rows but no spawn row is refused."""
+    out = tmp_path / "out"
+    assert watchdog(out, finished_child(out, kind="fixture")).returncode == 0
+    text = (out / W.LEDGER).read_text().splitlines(True)
+    (out / W.LEDGER).write_text("".join(x for x in text if "\tspawn\t" not in x))
+    with pytest.raises(SystemExit, match="spawn"):
+        W.audit(out)
+
+
+def test_a_row_sample_reads_the_recovery_clock_before_the_active_clock(monkeypatch):
+    """r4 lead (attempt 1, CLOCK_SAMPLE): a row's sample ends a counted interval, so it reads the recovery clock first
+    and the active clock after it. A delay between the two reads is then counted as active and also lies after the
+    row's recovery clock, so a crash tail from that row charges it again (never neither)."""
+    calls = []
+    monkeypatch.setattr(W, "recovery_clock", lambda: calls.append("recovery") or 100.0)
+    monkeypatch.setattr(W, "active_clock", lambda: calls.append("active") or 50.0)
+    wd = W.Watchdog.__new__(W.Watchdog)
+    wd.last, wd.active = 40.0, 0.0
+    wd.sample()
+    assert calls.index("recovery") < calls.index("active")
+
+
+def test_a_resume_reads_the_active_clock_before_the_recovery_clock(tmp_path, monkeypatch):
+    """r4 lead: a resume starts a counted interval, so it reads the active clock first and the recovery clock after it
+    (the tail is charged up to the later reading, active time counts from the earlier one)."""
+    calls = []
+    monkeypatch.setattr(W, "recovery_clock", lambda: calls.append("recovery") or 100.0)
+    monkeypatch.setattr(W, "active_clock", lambda: calls.append("active") or 50.0)
+    wd = W.Watchdog.__new__(W.Watchdog)
+    wd.out, wd.active, wd.boot, wd.segment, wd.child, wd.tick, wd.rule = tmp_path, 0.0, "b", 2, "", "1", "linux"
+    led = W.Ledger(1, 0.0, {"boot": "b", "clock": "90.000"}, False, [])
+    assert wd.recover(led, "gap", 0) is None
+    assert calls.index("active") < calls.index("recovery")
+
+
+def test_two_launches_racing_on_one_registry_admit_one(tmp_path, monkeypatch):
+    """r4 lead (attempt 1, REGISTRY_RACE): two launches of one kind in the same parent at the same moment. The
+    registry's read and append hold one lock, so exactly one launch row is written and the other launch is refused."""
+    import threading
+    real = R.launches
+    gate = threading.Barrier(2)
+
+    def slow(out):
+        got = real(out)
+        try:
+            gate.wait(timeout=1)
+        except threading.BrokenBarrierError:
+            pass
+        return got
+    monkeypatch.setattr(R, "launches", slow)
+    errors = []
+
+    def go(name):
+        try:
+            R.register(tmp_path / name, "b1", name * 64, launch=True)
+        except SystemExit as e:
+            errors.append(str(e))
+    threads = [threading.Thread(target=go, args=(n,)) for n in ("a", "b")]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    monkeypatch.setattr(R, "launches", real)
+    assert len(R.launches(tmp_path / "a")) == 1 and len(errors) == 1
