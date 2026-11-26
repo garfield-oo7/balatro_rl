@@ -705,7 +705,7 @@ def check_watchdog(out: Path, doc: dict) -> None:
 def watchdog_segment() -> int | None:
     """The watchdog segment this driver runs in (round33_watchdog's ROUND33_WATCHDOG `segment`), None unwatched."""
     env = os.environ.get(wd.ENV)
-    return None if env is None else json.loads(env)["segment"]
+    return None if env is None else json.loads(env).get("segment")     # check_watchdog checks it
 
 
 def chunks(doc: dict) -> list[tuple[tuple, str]]:
@@ -853,8 +853,9 @@ def verify(out: Path, doc: dict, data: dict) -> list[str]:
     return bad
 
 
-def write_atomic(out: Path, name: str, text: str) -> None:
-    """OUT/name through a flushed temporary file; refused once the watchdog has capped OUT."""
+def write_atomic(out: Path, name: str, text: str, watchdog_pid: int | None = None) -> None:
+    """OUT/name through a flushed temporary file; refused once the watchdog has capped OUT, or, with `watchdog_pid`,
+    when this process's parent is no longer that watchdog (looked at just before the rename)."""
     out = Path(out)
     tmp = out / f"{name}.tmp"
     with open(tmp, "w") as f:
@@ -864,6 +865,10 @@ def write_atomic(out: Path, name: str, text: str) -> None:
     if (out / wd.CAPPED).exists():
         tmp.unlink()
         raise SystemExit(f"round33: {out / wd.CAPPED} exists; {name} is not written")
+    if watchdog_pid is not None and os.getppid() != watchdog_pid:
+        tmp.unlink()
+        raise SystemExit(f"round33: the watchdog (pid {watchdog_pid}) is gone; {name} is not written (resume under a "
+                         f"new watchdog: it finalizes the cached games)")
     os.replace(tmp, out / name)
 
 
@@ -871,7 +876,11 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     """Admit, play (resuming), verify, then write OUT/results.json and OUT/done.json (atomically, in that order;
     done.json holds the results' sha256, every checkpoint's sha256 and the set's, the validity problems, [] here, and
     ao_check "pass"). A capped OUT, or an unresolved one (OUT/invalid.json: a failed chunk or check), is refused, even
-    with a done.json; a done OUT is left as it is."""
+    with a done.json. Finalization survives a lost watchdog (fix4 property 4): under a watchdog, done.json is renamed
+    into place only while that watchdog is still this driver's parent, so a driver that lost it exits non-zero without
+    done.json and the resumed segment finds every game cached and re-runs merge, verify and the final write. A
+    done.json whose segment has no exit row in the ledger (its watchdog died after the rename) is re-verified and
+    republished the same way under the new segment; a done.json whose segment has its exit row is never run again."""
     from dataclasses import asdict
 
     import machine
@@ -881,12 +890,19 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
         raise SystemExit(f"round33: {out / wd.CAPPED} exists; a capped run never starts again")
     if (out / "invalid.json").exists():
         raise SystemExit(f"round33: {out / 'invalid.json'} exists; an unresolved run never starts again")
+    segment = watchdog_segment()
     if (out / "done.json").exists():
-        raise SystemExit(f"round33: {out / 'done.json'} exists; a finished run is never run again (its producing "
-                         f"segment's exit decides certification: round33_run.py certify)")
+        seg = json.loads((out / "done.json").read_text()).get("segment")
+        if type(segment) is not int or type(seg) is not int or seg >= segment or \
+                any(r["event"] == "exit" and r["segment"] == str(seg) for r in wd.read_ledger(out).rows):
+            raise SystemExit(f"round33: {out / 'done.json'} exists from segment {seg!r}, which closed with its exit row "
+                             f"(or this run is not a later watched segment); a finished run is never run again (its "
+                             f"producing segment's exit decides certification: round33_run.py certify)")
+        print(f"round33: done.json of segment {seg} has no exit row (its watchdog was lost); re-verified and "
+              f"republished under segment {segment}", flush=True)
     doc = admit(out, sha256, i0)
     check_watchdog(out, doc)
-    msha = manifest_sha(out)
+    msha, watchdog_pid = manifest_sha(out), None if segment is None else os.getppid()
     print(f"round33 run {doc['kind']} {doc['arm']}: {sum(len(v) for v in doc['deals']['lists'].values())} games on "
           f"{doc['workers']} workers; manifest {msha}; [machine] {machine.summary()}", flush=True)
     t0 = time.time()
@@ -906,13 +922,13 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
     size = wd.tree_bytes(out)
     done = {"manifest_sha256": msha, "kind": doc["kind"], "arm": doc["arm"], "games": games, "played": played,
             "results_sha256": hashlib.sha256(text.encode()).hexdigest(), "validity": bad, "ao_check": "pass",
-            "ckpt_sha256": ck, "ckpt_set_sha256": ckpt_set_sha256(ck), "segment": watchdog_segment(),
+            "ckpt_sha256": ck, "ckpt_set_sha256": ckpt_set_sha256(ck), "segment": segment,
             "cached": games - played, "workers": doc["workers"], "chunks": len(chunks(doc)),
             "wall_seconds": round(time.time() - t0, 3), "finish_seconds": round(time.time() - t1, 3),
             "worker_seconds": round(worker_s, 3), "worker_s_per_game": round(worker_s / played, 3) if played else None,
             "bytes": size, "bytes_per_game": round(size / games, 1), "results_bytes": (out / "results.json").stat().st_size,
             "ckpt_bytes": wd.tree_bytes(out / "ckpt"), "machine": machine.summary()}
-    write_atomic(out, "done.json", json.dumps(done, indent=1, sort_keys=True) + "\n")
+    write_atomic(out, "done.json", json.dumps(done, indent=1, sort_keys=True) + "\n", watchdog_pid)
     print(f"round33 done: {json.dumps(done, sort_keys=True)}", flush=True)
     return done
 
