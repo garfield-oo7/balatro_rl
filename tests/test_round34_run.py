@@ -109,6 +109,8 @@ import round34_check as c34  # noqa: E402
 import rust_scripted_shop as rss  # noqa: E402
 
 WATCHDOG = ROOT / "scripts" / "round33_watchdog.py"
+on_linux = pytest.mark.skipif(sys.platform != "linux" or R.host_id() != R.HOST_PINS["linux"],
+                              reason="launches as the pinned Linux host (its wheel, /proc, fork)")
 needs_models = pytest.mark.skipif(any(c34.model_failures(a) for a in c34.MODEL_PINS),
                                   reason="needs the six final.zip and manifest.json files in runs/")
 
@@ -190,7 +192,7 @@ def test_the_pilot_needs_its_hosts_smoke_and_binds_every_shared_receipt(receipts
     with pytest.raises(SystemExit, match="needs that host's passed smoke"):
         derive("pilot", "mac")
     a = receipts("smoke_linux", active="3000", factor="3")
-    b = receipts("smoke_mac", active="500")
+    b = receipts("smoke_mac", active="500", cross_host={"pass": True})
     got = derive("pilot", "mac", machine_workers=9, available="7.4")
     assert got["receipts"] == {"smoke_linux": a, "smoke_mac": b}
     assert got["caps"]["time_seconds"] == 14400 - 1000 - 500
@@ -275,9 +277,24 @@ def test_fresh_price_inputs_are_the_smoke_ratio_and_the_pilot_mean(receipts):
     assert F(got["p"]) == F("103.449") * F("1.2") and F(got["c"]) == 110
 
 
+def test_after_two_smokes_the_pilot_and_fresh_need_the_cross_host_comparison(receipts):
+    receipts("smoke_linux", active="3000", factor="3")
+    receipts("smoke_mac")                                         # its receipt recorded no comparison
+    with pytest.raises(SystemExit, match="agree across hosts"):
+        derive("pilot", "mac", machine_workers=9)
+    (D.RECEIPT_DIR / "smoke_mac.json").unlink()
+    receipts("smoke_mac", cross_host={"pass": True})
+    assert derive("pilot", "mac", machine_workers=9)["receipts"].keys() == {"smoke_linux", "smoke_mac"}
+
+
+def test_a_dotfile_in_the_receipts_folder_is_ignored(receipts):
+    (D.RECEIPT_DIR / ".DS_Store").write_bytes(b"x")
+    assert D.present_receipts() == {}
+
+
 def test_fresh_after_a_linux_pilot_needs_the_cross_host_comparison_and_transfers_c(receipts):
     fresh_ready(receipts, pilot_host="linux", cross=False, active="30000", factor="3")
-    with pytest.raises(SystemExit, match="cross-host"):
+    with pytest.raises(SystemExit, match="agree across hosts"):
         derive("fresh", "mac", machine_workers=12)
     (D.RECEIPT_DIR / "smoke_mac.json").unlink()
     receipts("smoke_mac", cross_host={"pass": True}, games={"parent": game_table(), "candidate": game_table(e2e=100.0)})
@@ -324,6 +341,7 @@ def clean(monkeypatch, receipts):
 
 
 @needs_models
+@on_linux
 def test_a_linux_smoke_manifest_pins_and_readmits(clean, tmp_path):
     doc = D.build_manifest("smoke", inputs(machine_workers=2))
     sha = D.write_manifest(tmp_path / "out", doc)
@@ -342,6 +360,7 @@ def test_a_linux_smoke_manifest_pins_and_readmits(clean, tmp_path):
                                                             "not the ones the committed receipts"),
     ("admission", {"stage": "smoke", "lists": []}, "worker admission"), ("chunk_games", 25, "chunk"),
     ("engine", {"wheel": "x"}, "wheel"), ("arm", "LH2RR78AOa4", "plays")])
+@on_linux
 def test_admission_refuses_a_changed_manifest(clean, field, value, match):
     doc = D.build_manifest("smoke", inputs(machine_workers=2))
     with pytest.raises(SystemExit, match=match):
@@ -349,6 +368,7 @@ def test_admission_refuses_a_changed_manifest(clean, field, value, match):
 
 
 @needs_models
+@on_linux
 def test_admission_refuses_receipts_that_changed_since_the_manifest(clean):
     clean("smoke_mac", active="500")
     doc = D.build_manifest("smoke", inputs(machine_workers=2))
@@ -359,6 +379,7 @@ def test_admission_refuses_receipts_that_changed_since_the_manifest(clean):
 
 
 @needs_models
+@on_linux
 def test_admission_refuses_a_missing_training_manifest(clean, monkeypatch):
     monkeypatch.setattr(c34, "model_failures", lambda a: [f"{a}: manifest.json missing"] if a.startswith("shop13c_s2")
                         else [])
@@ -368,6 +389,7 @@ def test_admission_refuses_a_missing_training_manifest(clean, monkeypatch):
 
 
 @needs_models
+@on_linux
 def test_one_launch_per_stage_key(clean, tmp_path):
     doc = D.build_manifest("smoke", inputs(machine_workers=2))
     sha = D.write_manifest(tmp_path / "a", doc)
@@ -477,6 +499,7 @@ def finished(clean, tmp_path) -> tuple[Path, str]:
 
 
 @needs_models
+@on_linux
 def test_a_watched_stage_certifies_by_its_producing_segment(finished):
     out, sha = finished
     got = D.certify(out)
@@ -496,6 +519,7 @@ def test_a_watched_stage_certifies_by_its_producing_segment(finished):
     (lambda out: next((out / "ckpt").glob("*.jsonl")).write_text(""), "checkpoints"),
     (lambda out: (out.parent / D.REGISTRY).write_text((out.parent / D.REGISTRY).read_text().replace(
         out.name, "another")), "launch registry")])
+@on_linux
 def test_a_changed_finished_stage_does_not_certify(finished, damage, match):
     out, _ = finished
     damage(out)
@@ -504,6 +528,7 @@ def test_a_changed_finished_stage_does_not_certify(finished, damage, match):
 
 
 @needs_models
+@on_linux
 def test_a_finished_stage_is_never_run_again(finished):
     out, sha = finished
     assert watched(out, sha) != 0                            # the watchdog refuses: the last exit row has code 0
@@ -511,6 +536,7 @@ def test_a_finished_stage_is_never_run_again(finished):
 
 
 @needs_models
+@on_linux
 def test_a_capped_stage_never_certifies_or_resumes(clean, tmp_path):
     out = tmp_path / "jobs" / "smoke_linux"
     sha = D.write_manifest(out, D.build_manifest("smoke", inputs(machine_workers=2)))
@@ -547,13 +573,20 @@ def test_a_failing_rss_reading_never_stops_the_run(monkeypatch):
     assert got["covered"] is False and got["errors"]
 
 
-def test_a_sampler_covers_a_joined_pool_only():
+@on_linux
+def test_a_sampler_covers_a_joined_pool_with_workers_seen_only():
     s = D.RssSampler(interval=0.05).start()
     time.sleep(0.2)
-    assert s.stop(joined=True)["covered"] is True
+    assert s.stop(joined=True)["covered"] is False               # no worker row in any sample
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1)"])
+    s = D.RssSampler(interval=0.05).start()
+    time.sleep(0.3)
+    got = s.stop(joined=True)
+    assert got["covered"] is True and got["worker_samples"] >= 1 and got["ps_max_kb"] > 0
     s = D.RssSampler(interval=0.05).start()
     time.sleep(0.2)
     assert s.stop(joined=False)["covered"] is False
+    child.wait()
 
 
 def test_m_over_segments_is_the_largest_peak_and_covered_only_if_every_segment_is(tmp_path):
@@ -566,6 +599,7 @@ def test_m_over_segments_is_the_largest_peak_and_covered_only_if_every_segment_i
     assert (got["peak_bytes"], got["covered"]) == (500 * 2**20, False)
 
 
+@on_linux
 def test_a_stuck_sample_leaves_the_reading_uncovered(monkeypatch):
     s = D.RssSampler(interval=0.05)
     real, calls = D.proc_table, []
@@ -583,6 +617,7 @@ def test_a_stuck_sample_leaves_the_reading_uncovered(monkeypatch):
     assert got["max_gap_s"] >= 0.4 and got["covered"] is False
 
 
+@on_linux
 def test_the_sampler_keeps_sampling_while_forked_children_live():
     """A child forked while `ps` runs must not stall the sampler (it inherited no pipe to hold open)."""
     import multiprocessing as mp

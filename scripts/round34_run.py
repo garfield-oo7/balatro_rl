@@ -275,7 +275,7 @@ def present_receipts() -> dict[str, tuple[str, dict]]:
                 raise SystemExit(f"round34: {p} is not JSON ({e})")
             check_receipt(doc, key)
             out[key] = (hashlib.sha256(raw).hexdigest(), doc)
-    if unknown := sorted(p.name for p in RECEIPT_DIR.glob("*") if p.stem not in RECEIPT_KEYS) \
+    if unknown := sorted(p.name for p in RECEIPT_DIR.glob("*.json") if p.stem not in RECEIPT_KEYS) \
             if RECEIPT_DIR.is_dir() else []:
         raise SystemExit(f"round34: {RECEIPT_DIR} holds files that are no receipt: {unknown}")
     return out
@@ -380,13 +380,12 @@ def derive(stage: str, host: str, inputs: dict, fresh_sha: str | None, have: dic
         raise SystemExit("round34: a Linux smoke runs before the pilot only")
     if stage == "pilot" and f"smoke_{host}" not in have:
         raise SystemExit(f"round34: the pilot on {host} needs that host's passed smoke receipt first")
-    if stage == "fresh":
-        if "pilot" not in have or "smoke_mac" not in have:
-            raise SystemExit("round34: fresh needs the pilot pass and the Mac smoke receipts")
-        if have["pilot"][1]["host"] == "linux" and not any(
-                (d["outcome"].get("cross_host") or {}).get("pass") is True for k, (_, d) in have.items()
-                if k.startswith("smoke_")):
-            raise SystemExit("round34: after a Linux pilot, fresh needs the cross-host candidate comparison")
+    if stage == "fresh" and ("pilot" not in have or "smoke_mac" not in have):
+        raise SystemExit("round34: fresh needs the pilot pass and the Mac smoke receipts")
+    if stage in ("pilot", "fresh") and {"smoke_mac", "smoke_linux"} <= set(have) and not any(
+            (have[k][1]["outcome"].get("cross_host") or {}).get("pass") is True for k in ("smoke_mac", "smoke_linux")):
+        raise SystemExit("round34: both hosts smoked, so the candidates must agree across hosts first (section 5): "
+                         "write the second smoke's receipt with --other-smoke")
     rule = workers_rule(stage, host, inputs, have)
     w = rule["workers"]
     later = stage == "smoke" and host == "mac" and "pilot" in have
@@ -658,6 +657,7 @@ class RssSampler:
 
     def __init__(self, interval: float = RSS_INTERVAL):
         self.interval, self.max_kb, self.samples, self.max_gap, self.errors = interval, 0, 0, 0.0, []
+        self.worker_samples = 0                           # samples that saw at least one pool worker
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._last = None
@@ -671,13 +671,15 @@ class RssSampler:
         try:
             if sys.platform == "darwin":
                 with tempfile.TemporaryFile("w+") as f:
-                    subprocess.run(["ps", "-A", "-o", "pid=,ppid=,rss="], stdout=f, stderr=subprocess.DEVNULL,
+                    subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid=", "-o", "rss="], stdout=f, stderr=subprocess.DEVNULL,
                                    stdin=subprocess.DEVNULL, check=True, timeout=30)
                     f.seek(0)
                     text = f.read()
             else:
                 text = proc_table()
-            self.max_kb = max([self.max_kb, *child_rss_kb(text, os.getpid())])
+            kids = child_rss_kb(text, os.getpid())
+            self.worker_samples += bool(kids)
+            self.max_kb = max([self.max_kb, *kids])
             now = time.monotonic()
             self.max_gap = max(self.max_gap, now - self._last)
             self._last = now
@@ -706,10 +708,10 @@ class RssSampler:
         except Exception as e:                           # noqa: BLE001
             ru, self.errors = None, [*self.errors, f"getrusage: {e}"]
         peak = None if ru is None else peak_bytes(self.max_kb, ru, sys.platform)
-        covered = joined and not self.errors and ru is not None and self.samples >= 2 and \
-            self.max_gap <= 2 * self.interval
+        covered = joined and not self.errors and ru is not None and self.samples >= 2 and self.worker_samples >= 1 \
+            and self.max_gap <= 2 * self.interval
         return {"ps_max_kb": self.max_kb, "ru_maxrss": ru, "ru_unit": "bytes" if sys.platform == "darwin" else "KB",
-                "peak_bytes": peak, "m_gb": None if peak is None else dec(Fraction(peak, 2**30)), "samples": self.samples,
+                "peak_bytes": peak, "m_gb": None if peak is None else dec(Fraction(peak, 2**30)), "samples": self.samples, "worker_samples": self.worker_samples,
                 "max_gap_s": round(self.max_gap, 3), "errors": self.errors, "covered": covered}
 
 

@@ -84,7 +84,7 @@ manifest and registry, then `certified_ledger`) and `verify` (Round 34 validity)
    uses the pilot's bytes plus the Mac smoke's parent bytes. Panel uses the pilot's.
 4. **Per-arm bytes per game.** The output's total bytes are shared out by each arm's checkpoint line bytes.
 5. **RSS coverage.** A segment is covered when the sampler took at least two samples, no gap (counted from the
-   sampler's start) exceeded 20 s, no reading failed, and the pool joined. Linux reads `/proc/<pid>/status`, and macOS
+   sampler's start) exceeded 20 s, no reading failed, at least one sample saw a pool worker, and the pool joined. Linux reads `/proc/<pid>/status`, and macOS
    runs `ps` into a temporary file. A subprocess started from the sampler thread while the pool forks its workers
    stalls until they exit, because a worker forked in that window inherits the subprocess's pipes. The build check
    found this: 2 samples in 753 s, wrongly marked covered. The fixed code has not run on a real pool. The Mac smoke is
@@ -92,8 +92,11 @@ manifest and registry, then `certified_ledger`) and `verify` (Round 34 validity)
    pool) makes coverage incomplete. `RUSAGE_CHILDREN` also counts the driver's short `git` and `ps` children, which
    can only raise m (the conservative side).
 6. **Panel binds the pilot receipt too.** Section 10 prices the panel's disk from the pilot's bytes.
-7. **Cross-host requirement before fresh.** After a Linux pilot, fresh needs a passing `cross_host` block in either
-   smoke receipt. A smoke receipt fails when it ran second and its candidates differ from the first smoke's.
+7. **Cross-host requirement.** Once both smoke receipts exist, the pilot and fresh need a passing `cross_host` block
+   in one of them (section 5: "if both hosts smoke"). The second smoke's receipt computes it from the other host's OUT
+   (`--other-smoke`), bound by that receipt's checkpoint set. Pull the first receipt before writing the second.
+   Receipts are written once, and a second receipt written without the first records no comparison, which blocks the
+   pilot and fresh.
 8. **Failed outcomes still get a receipt.** A failed smoke, a KILL or SPREAD_STOP pilot, and an UNRESOLVED or HURTS
    fresh are written with `pass` false, and every later launch refuses. An output with a missing or invalid game gets
    no receipt: the driver writes `invalid.json` and certification refuses.
