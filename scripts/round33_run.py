@@ -654,9 +654,10 @@ def build_manifest(kind: str, arm: str, workers: int, time_cap: int | None = Non
             "caps": {"time_seconds": time_cap, "disk_bytes": disk_cap}}
 
 
-def launches(out: Path) -> list[dict]:
-    """The rows of the launch registry beside OUT ([] when there is none); SystemExit when it is unreadable."""
-    p = Path(out).resolve().parent / REGISTRY
+def launches(out: Path, registry: str = REGISTRY) -> list[dict]:
+    """The rows of the launch registry beside OUT ([] when there is none); SystemExit when it is unreadable. `registry`:
+    the file name (Round 34 keeps its own, round34_run.REGISTRY)."""
+    p = Path(out).resolve().parent / registry
     if not p.exists():
         return []
     lines = [line.split("\t") for line in p.read_text().splitlines()]
@@ -665,21 +666,21 @@ def launches(out: Path) -> list[dict]:
     return [dict(zip(REGISTRY_COLUMNS, x)) for x in lines[1:]]
 
 
-def register(out: Path, kind: str, msha: str, launch: bool = False) -> None:
+def register(out: Path, kind: str, msha: str, launch: bool = False, registry: str = REGISTRY) -> None:
     """Admission of evidence run `kind` on OUT with manifest `msha`: refused when the registry beside OUT lists `kind`
     under another OUT basename or manifest; at a watched launch (`launch`), (kind, OUT basename, manifest sha256, UTC
     time) is appended once."""
     import fcntl
     out = Path(out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out.parent / (REGISTRY + ".lock"), "a") as lock:   # the read and the append under one lock: two
+    with open(out.parent / (registry + ".lock"), "a") as lock:   # the read and the append under one lock: two
         fcntl.flock(lock, fcntl.LOCK_EX)                           # launches at once admit exactly one
-        mine = [r for r in launches(out) if r["kind"] == kind]
+        mine = [r for r in launches(out, registry) if r["kind"] == kind]
         if other := [r for r in mine if (r["out"], r["manifest_sha256"]) != (out.name, msha)]:
             raise SystemExit(f"round33: run ({kind}) was launched already as {other[0]['out']} (manifest "
-                             f"{other[0]['manifest_sha256']}, {out.parent / REGISTRY}); one launch per evidence kind")
+                             f"{other[0]['manifest_sha256']}, {out.parent / registry}); one launch per evidence kind")
         if launch and not mine:
-            p = out.parent / REGISTRY
+            p = out.parent / registry
             with open(p, "a") as f:
                 if f.tell() == 0:
                     f.write("\t".join(REGISTRY_COLUMNS) + "\n")
@@ -825,12 +826,13 @@ def stop_pool(pool, stop) -> None:
     pool.shutdown(wait=True)
 
 
-def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
+def play(out: Path, doc: dict, timings: list | None = None) -> tuple[list[dict], float, int]:
     """Every chunk on one pool of `workers` processes; (merged results, worker-seconds, games played now). The first
     chunk that raises (identity, isolation, mask, HalfSwap, validity, execution: any exception) stops the arm (prereg
     7): no further chunk starts, the workers are killed, OUT/invalid.json records the error, and SystemExit. Under the
     watchdog, a driver whose parent (the watchdog: run the driver as its direct child) has gone stops the pool and exits
-    within WATCHDOG_POLL seconds, resumable (no invalid.json), so no game plays unwatched."""
+    within WATCHDOG_POLL seconds, resumable (no invalid.json), so no game plays unwatched. `timings` (Round 34): gets
+    one (agent, chunk tag, end-to-end worker-seconds, games played now) per chunk of a finished pool."""
     import multiprocessing as mp
     from concurrent.futures import FIRST_EXCEPTION, ProcessPoolExecutor, wait
 
@@ -861,6 +863,8 @@ def play(out: Path, doc: dict) -> tuple[list[dict], float, int]:
         raise SystemExit(f"round33: chunk {chunk} failed, the run stops (prereg 7) and is unresolved: {text}")
     pool.shutdown(wait=True)
     got = [f.result() for f in futures]
+    if timings is not None:
+        timings.extend((job[0], tag, s, n) for (job, _, tag), (_, s, n) in zip(args, got))
     parts = [r for r, _, _ in got]
     merged = merge_chunks(parts)
     check_merged(parts, merged)
@@ -1083,9 +1087,17 @@ def _certify(out: Path) -> tuple[dict, str]:
             raise SystemExit(f"round33: done.json names no watchdog segment; a run ({man['kind']}), or any OUT with a "
                              f"ledger, certifies only by the segment that produced it")
         return done, digest
+    certified_ledger(out, seg, man.get("caps"), done.get("games"))
+    return done, digest
+
+
+def certified_ledger(out: Path, seg, caps, games) -> list[dict]:
+    """The audited ledger rows of OUT when segment `seg` produced its done.json: its successful exit is the ledger's
+    last row, active seconds within the time cap of `caps`, no disk sample over its disk cap, and the last exit row's
+    checkpoint lines equal `games` and OUT/ckpt's complete lines. SystemExit otherwise (_certify's ledger half; Round 34
+    certifies with it too)."""
     rows = wd.audit(out)                                  # SystemExit on uncertain or unbounded accounting
     ends = [r for r in rows if r["event"] == "exit" and r["segment"] == str(seg)] if type(seg) is int else []
-    caps = man.get("caps")
     time_cap = caps.get("time_seconds") if isinstance(caps, dict) else None
     disk_cap = caps.get("disk_bytes") if isinstance(caps, dict) else None
     last = rows[-1]
@@ -1094,11 +1106,11 @@ def _certify(out: Path) -> tuple[dict, str]:
                          f"cap {time_cap!r} at the end of {out / wd.LEDGER} ({ends}); its producing segment did not succeed")
     if type(disk_cap) is not int or any(int(r["bytes"]) > disk_cap for r in rows):
         raise SystemExit(f"round33: {out / wd.LEDGER} is not within the manifest's disk cap {disk_cap!r}")
-    if not (last["lines"] == str(done.get("games")) == str(wd.ckpt_newlines(out))):
+    if not (last["lines"] == str(games) == str(wd.ckpt_newlines(out))):
         raise SystemExit(f"round33: the last exit row holds {rows[-1]['lines']} checkpoint lines, done.json "
-                         f"{done.get('games')} games, OUT/ckpt {wd.ckpt_newlines(out)} lines; not all from its watched "
+                         f"{games} games, OUT/ckpt {wd.ckpt_newlines(out)} lines; not all from its watched "
                          f"segments")
-    return done, digest
+    return rows
 
 
 def read_list_file(path: str) -> dict[str, list[int]]:

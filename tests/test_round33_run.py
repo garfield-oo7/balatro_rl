@@ -2115,8 +2115,8 @@ def test_two_launches_racing_on_one_registry_admit_one(tmp_path, monkeypatch):
     real = R.launches
     gate = threading.Barrier(2)
 
-    def slow(out):
-        got = real(out)
+    def slow(out, *registry):
+        got = real(out, *registry)
         try:
             gate.wait(timeout=1)
         except threading.BrokenBarrierError:

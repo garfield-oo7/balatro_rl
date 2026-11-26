@@ -197,3 +197,722 @@ def price_route(c: Fraction, p: Fraction, w: int) -> dict:
 def candidate_limit(p: Fraction, w: int) -> Fraction:
     """How much more a candidate game may cost than a parent game (c / p - 1) at P = 27 h and W."""
     return (LAUNCH_MARGIN_H * 3600 * w / (TAIL * FRESH_GAMES_PER_ARM) - p) / p - 1
+
+
+# ------------------------------------------------------------------------------------------------ the frozen inputs
+def host_key() -> str:
+    """'mac' or 'linux' by this host's stable id (round33_run.HOST_PINS); SystemExit on any other host."""
+    hid = R.host_id()
+    for k, v in R.HOST_PINS.items():
+        if v == hid:
+            return k
+    raise SystemExit(f"round34: host id {hid} is not one of the pinned hosts {R.HOST_PINS}")
+
+
+def stage_lists(stage: str) -> dict[str, list[int]]:
+    """{agent: deals in file order} over the stage's committed list files, each refused unless it hashes to its pin."""
+    import rust_scripted_shop as rss
+    lists: dict[str, list[int]] = {}
+    for name in STAGES[stage].lists:
+        rss.round34_list(name)                            # SystemExit unless the bytes hash to the pin
+        for a, deals in R.read_list_file(str(rss.round34_list_path(name))).items():
+            if a in lists:
+                raise SystemExit(f"round34: {a} is on two of {stage}'s lists")
+            lists[a] = deals
+    return lists
+
+
+def code_pins() -> dict[str, str]:
+    """round33_run's code pins (every file a game runs, the watchdog, the Round 33 driver) and the Round 34 files."""
+    here = ROOT / "scripts"
+    return {**R.code_pins(), **{f: hashlib.sha256((here / f).read_bytes()).hexdigest() for f in ROUND34_FILES}}
+
+
+def admission(stage: str, fresh_sha: str | None) -> dict:
+    """The Round 34 admission the workers get (rust_scripted_shop.round34_admits)."""
+    import rust_scripted_shop as rss
+    adm = {"stage": stage, "lists": [{"name": n, "sha256": rss.ROUND34_LIST_SHA256[n]} for n in STAGES[stage].lists]}
+    return {**adm, "receipt_sha256": fresh_sha} if stage == "panel" else adm
+
+
+# ------------------------------------------------------------------------------------------------ receipts
+RECEIPT_KEYS = ("smoke_mac", "smoke_linux", "pilot", "fresh", "panel")
+RECEIPT_TYPES = {"schema": str, "stage": str, "host": str, "key": str, "out": str, "manifest_sha256": str,
+                 "lists": (dict, str), "certified": {"done_sha256": str, "ckpt_set_sha256": str, "results_sha256": str,
+                                                     "ledger_sha256": str},
+                 "watchdog": {"active": str, "peak_bytes": int, "factor": (str, None), "mac_equivalent": str},
+                 "workers": int, "status": str, "pass": bool, "outcome": dict}
+
+
+def receipt_path(key: str) -> Path:
+    return RECEIPT_DIR / f"{key}.json"
+
+
+def check_receipt(doc, key: str) -> None:
+    """A `round34-receipt-v1` document for `key`: exactly its fields with their types, and the pinned lists of its
+    stage. SystemExit otherwise."""
+    import rust_scripted_shop as rss
+    if not isinstance(doc, dict) or sorted(doc) != sorted(RECEIPT_TYPES):
+        raise SystemExit(f"round34: receipt {key} needs exactly {sorted(RECEIPT_TYPES)}")
+    R.check_types(doc, RECEIPT_TYPES, f"receipt {key}")
+    if doc["schema"] != RECEIPT_SCHEMA or doc["stage"] not in STAGES or doc["host"] not in HOSTS \
+            or key_of(doc["stage"], doc["host"]) != key or doc["key"] != key:
+        raise SystemExit(f"round34: receipt {key} is not a {RECEIPT_SCHEMA} receipt of that stage and host")
+    if doc["lists"] != {n: rss.ROUND34_LIST_SHA256[n] for n in STAGES[doc["stage"]].lists}:
+        raise SystemExit(f"round34: receipt {key} does not bind its stage's pinned lists")
+
+
+def present_receipts() -> dict[str, tuple[str, dict]]:
+    """{key: (sha256 of the bytes, document)} of every receipt file in RECEIPT_DIR, each checked."""
+    out = {}
+    for key in RECEIPT_KEYS:
+        p = receipt_path(key)
+        if p.exists():
+            raw = p.read_bytes()
+            try:
+                doc = json.loads(raw)
+            except ValueError as e:
+                raise SystemExit(f"round34: {p} is not JSON ({e})")
+            check_receipt(doc, key)
+            out[key] = (hashlib.sha256(raw).hexdigest(), doc)
+    if unknown := sorted(p.name for p in RECEIPT_DIR.glob("*") if p.stem not in RECEIPT_KEYS) \
+            if RECEIPT_DIR.is_dir() else []:
+        raise SystemExit(f"round34: {RECEIPT_DIR} holds files that are no receipt: {unknown}")
+    return out
+
+
+def timed(games: dict, field: str = "e2e") -> dict[str, Fraction]:
+    """{copy:deal: seconds} of a smoke receipt's per-game table where `field` was measured."""
+    return {k: frac(v[field]) for k, v in games.items() if v.get(field) is not None}
+
+
+def smoke_candidate_mean(doc: dict) -> Fraction:
+    t = timed(doc["outcome"]["games"]["candidate"])
+    if not t:
+        raise SystemExit(f"round34: the {doc['key']} receipt has no timed candidate game")
+    return sum(t.values(), Fraction(0)) / len(t)
+
+
+def fresh_price(have: dict, w: int) -> dict:
+    """Section 10's fresh price from the committed receipts at W: p from the Mac smoke's parent replays against their
+    archived worker-s, c from the pilot (transferred by the two smokes' candidate games after a Linux pilot)."""
+    for k in ("smoke_mac", "pilot"):
+        if k not in have:
+            raise SystemExit(f"round34: the fresh price needs the {k} receipt")
+    mac, pilot = have["smoke_mac"][1], have["pilot"][1]
+    par = mac["outcome"]["games"]["parent"]
+    live = timed(par)
+    if not live:
+        raise SystemExit("round34: the Mac smoke receipt has no timed parent replay")
+    archived = {k: frac(par[k]["archived"]) for k in live}
+    p = parent_rate(sum(live.values(), Fraction(0)), sum(archived.values(), Fraction(0)))
+    p_in = {"games": sorted(live), "live_s": dec(sum(live.values(), Fraction(0))),
+            "archived_s": dec(sum(archived.values(), Fraction(0)))}
+    mean = frac(pilot["outcome"]["mean_candidate_worker_s"])
+    if pilot["host"] == "mac":
+        c, c_in = mean, {"pilot_host": "mac", "pilot_mean_s": dec(mean)}
+    else:
+        if "smoke_linux" not in have:
+            raise SystemExit("round34: c after a Linux pilot needs the Linux smoke receipt")
+        m, lx = timed(mac["outcome"]["games"]["candidate"]), timed(have["smoke_linux"][1]["outcome"]["games"]["candidate"])
+        both = sorted(set(m) & set(lx))
+        if not both:
+            raise SystemExit("round34: no candidate game is timed in both smokes; c cannot be transferred")
+        ms, ls = sum((m[k] for k in both), Fraction(0)), sum((lx[k] for k in both), Fraction(0))
+        c = transferred_c(mean, ms, ls)
+        c_in = {"pilot_host": "linux", "pilot_mean_s": dec(mean), "games": both, "mac_smoke_s": dec(ms),
+                "linux_smoke_s": dec(ls)}
+    return {"p": dec(p), "p_inputs": p_in, "c": dec(c), "c_inputs": c_in, **price_route(c, p, w)}
+
+
+def bytes_per_game(doc: dict, arm: str = "all") -> Fraction:
+    return frac(doc["outcome"]["bytes_per_game"][arm])
+
+
+# ------------------------------------------------------------------------------------------------ what a launch binds
+def workers_rule(stage: str, host: str, inputs: dict, have: dict) -> dict:
+    """Section 10's worker count from the launch-time readings `inputs` ({machine, machine_workers, available_gb,
+    swap_used_gb, requested}): Linux always machine.py's count; the Mac the larger of it and the memory rule's W <= 12,
+    with m = 0.37 GB for the smoke and the Mac smoke's measured m (when it covers every segment) for later stages."""
+    if host == "linux":
+        m, covered, source = None, False, "linux: machine.py's count"
+    elif stage == "smoke":
+        m, covered, source = SMOKE_M_GB, True, "reference 0.37 GB (sizing the smoke)"
+    elif "smoke_mac" in have and have["smoke_mac"][1]["outcome"]["rss"]["m_gb"] is not None:
+        rss_ = have["smoke_mac"][1]["outcome"]["rss"]
+        m, covered, source = frac(rss_["m_gb"]), rss_["covered"] is True, "the Mac smoke's peak worker RSS"
+    else:
+        m, covered, source = None, False, "no Mac smoke RSS reading"
+    w = mac_workers(inputs["machine_workers"], frac(inputs["available_gb"]), m, covered) if host == "mac" \
+        else inputs["machine_workers"]
+    if inputs.get("requested") is not None and inputs["requested"] != w:
+        raise SystemExit(f"round34: the worker rule gives W={w} ({source}; {inputs['machine']}), not the requested "
+                         f"{inputs['requested']}")
+    return {"inputs": inputs, "m_gb": None if m is None else dec(m), "m_source": source, "covered": covered,
+            "workers": w}
+
+
+def derive(stage: str, host: str, inputs: dict, fresh_sha: str | None, have: dict) -> dict:
+    """Everything a stage's launch binds besides the pins, from the committed receipts `have` (present_receipts): the
+    receipts it binds, the worker count, the caps, and the shared balance (smoke, pilot) or the price (fresh).
+    SystemExit when the stage may not launch: its own receipt exists, a required receipt is missing or did not pass,
+    the balance is exhausted, the projected bytes exceed the cap, or the price misses 27 h at W."""
+    st = STAGES[stage]
+    if host not in st.hosts:
+        raise SystemExit(f"round34: the {stage} stage runs on {st.hosts} only, not {host}")
+    key = key_of(stage, host)
+    if key in have:
+        raise SystemExit(f"round34: {receipt_path(key)} exists; the {key} stage is certified already (one per stage)")
+    shared = {k: have[k] for k in ("smoke_mac", "smoke_linux", "pilot") if k in have}
+    if stage == "panel":
+        if "fresh" not in have or fresh_sha is None or have["fresh"][0] != fresh_sha:
+            raise SystemExit(f"round34: the panel needs the committed fresh receipt with the logged sha256 {fresh_sha}")
+        if have["fresh"][1]["status"] != "HELPS" or have["fresh"][1]["pass"] is not True:
+            raise SystemExit(f"round34: the fresh receipt says {have['fresh'][1]['status']}; the panel opens on HELPS")
+        bound = {"fresh": have["fresh"], "pilot": have["pilot"]}      # the pilot's bytes price the panel's disk
+    else:
+        if fresh_sha is not None:
+            raise SystemExit("round34: only the panel takes the fresh receipt")
+        bound = shared
+    if failed := sorted(k for k, (_, d) in bound.items() if d["pass"] is not True):
+        raise SystemExit(f"round34: the bound receipts {failed} did not pass; the round stops there")
+    if stage == "smoke" and host == "linux" and "pilot" in have:
+        raise SystemExit("round34: a Linux smoke runs before the pilot only")
+    if stage == "pilot" and f"smoke_{host}" not in have:
+        raise SystemExit(f"round34: the pilot on {host} needs that host's passed smoke receipt first")
+    if stage == "fresh":
+        if "pilot" not in have or "smoke_mac" not in have:
+            raise SystemExit("round34: fresh needs the pilot pass and the Mac smoke receipts")
+        if have["pilot"][1]["host"] == "linux" and not any(
+                (d["outcome"].get("cross_host") or {}).get("pass") is True for k, (_, d) in have.items()
+                if k.startswith("smoke_")):
+            raise SystemExit("round34: after a Linux pilot, fresh needs the cross-host candidate comparison")
+    rule = workers_rule(stage, host, inputs, have)
+    w = rule["workers"]
+    later = stage == "smoke" and host == "mac" and "pilot" in have
+    if later and w < LATER_MAC_SMOKE_MIN_W:
+        raise SystemExit(f"round34: the Mac smoke after a Linux pilot launches only at W >= {LATER_MAC_SMOKE_MIN_W} "
+                         f"(the rule gives {w}); wait for an eligible Mac window")
+    out = {"receipts": {k: sha for k, (sha, _) in sorted(bound.items())}, "workers": w, "workers_rule": rule,
+           "balance": None, "price": None, "fresh_receipt_sha256": fresh_sha}
+    if stage in SHARED:
+        out["balance"] = shared_balance(stage, host, w, shared, later)
+        out["caps"] = {"time_seconds": out["balance"]["time_cap"], "disk_bytes": out["balance"]["disk_available"]}
+        return out
+    if stage == "fresh":
+        out["price"] = fresh_price(have, w)
+        if out["price"]["status"] != "launch":
+            nxt = (f"wait for a Mac window with W >= {out['price']['fit_workers']}" if out["price"]["status"] == "wait"
+                   else "the round closes unresolved (P > 27 h even at W = 15)")
+            raise SystemExit(f"round34: fresh price P = {out['price']['P_h']} h at W={w} misses 27 h; {nxt}")
+        projected = FRESH_GAMES_PER_ARM * (bytes_per_game(have["pilot"][1]) +
+                                           bytes_per_game(have["smoke_mac"][1], "parent"))
+    else:
+        projected = PANEL_GAMES * bytes_per_game(have["pilot"][1])
+    if projected > st.disk_cap:
+        raise SystemExit(f"round34: {stage} projects {math.ceil(projected)} bytes over its {st.disk_cap}-byte cap; "
+                         f"unresolved, not launched")
+    out["projected_bytes"] = math.ceil(projected)
+    out["caps"] = {"time_seconds": st.time_cap, "disk_bytes": st.disk_cap}
+    return out
+
+
+def shared_balance(stage: str, host: str, w: int, shared: dict, later: bool) -> dict:
+    """The shared smoke + pilot time and disk (section 10) after every receipt in `shared`, and this launch's caps."""
+    charges = {k: Charge(d["host"], frac(d["watchdog"]["active"]),
+                         None if d["watchdog"]["factor"] is None else frac(d["watchdog"]["factor"]))
+               for k, (_, d) in sorted(shared.items())}
+    balance = time_balance(list(charges.values()))
+    mac_passed = "smoke_mac" in shared
+    factor, f_in = None, None
+    if host == "linux" and stage == "smoke":
+        factor, f_in = linux_smoke_factor(w), {"rule": "(12 / 103.449) / (W_Linux / 258.6)", "w_linux": w}
+    elif host == "linux":
+        lx = smoke_candidate_mean(shared["smoke_linux"][1])
+        mac = (shared["smoke_mac"][1]["workers"], smoke_candidate_mean(shared["smoke_mac"][1])) if mac_passed else None
+        factor = linux_pilot_factor(w, lx, mac)
+        f_in = {"rule": "R_Mac / R_Linux", "w_pilot": w, "linux_smoke_candidate_s": dec(lx),
+                "r_mac": "Mac smoke W / candidate s" if mac else "12 / 103.449",
+                **({"mac_smoke_w": mac[0], "mac_smoke_candidate_s": dec(mac[1])} if mac else {})}
+    cap = shared_time_cap(host, balance, factor, mac_passed, later)
+    if cap < 1:
+        raise SystemExit(f"round34: the shared smoke + pilot balance is exhausted ({dec(balance)} Mac-equivalent s "
+                         f"left); the {stage} is unresolved")
+    peaks = {k: d["watchdog"]["peak_bytes"] for k, (_, d) in sorted(shared.items())}
+    available = disk_available(list(peaks.values()))
+    if stage == "smoke":
+        projected = SMOKE_GAMES * ARCHIVE_BYTES_PER_GAME
+    else:
+        projected = math.ceil(PILOT_GAMES * bytes_per_game(shared[f"smoke_{host}"][1]))
+    if projected > available:
+        raise SystemExit(f"round34: the {stage} projects {projected} bytes over the {available} left of the shared "
+                         f"disk allocation; unresolved, not launched")
+    return {"allocation_s": ALLOCATION_S,
+            "charges": {k: {"host": c.host, "active": dec(c.active), "factor": None if c.factor is None else dec(c.factor),
+                            "mac_equivalent": dec(mac_equivalent(c))} for k, c in charges.items()},
+            "remaining_s": dec(balance), "reserve_s": MAC_SMOKE_RESERVE_S if host == "linux" and not mac_passed else 0,
+            "later_mac_smoke": later, "factor": None if factor is None else dec(factor), "factor_inputs": f_in,
+            "time_cap": cap, "disk_allocation": SHARED_DISK, "peaks": peaks, "disk_available": available,
+            "projected_bytes": projected}
+
+
+# ------------------------------------------------------------------------------------------------ the manifest
+MANIFEST_TYPES = {"tool": str, "stage": str, "host_key": str, "arm": str, "arms": (list, str), "agents": (list, str),
+                  "models": (dict, str), "training_manifests": (dict, str),
+                  "deals": {"lists": dict, "list_sha256": str, "files": (dict, str)}, "code": (dict, str), "git": str,
+                  "trees": (dict, str), "host": {"id": str, "name": str}, "engine": dict, "workers": int,
+                  "workers_rule": dict, "chunk_games": int, "caps": {"time_seconds": int, "disk_bytes": int},
+                  "receipts": (dict, str), "balance": None, "price": None, "projected_bytes": None,
+                  "fresh_receipt_sha256": (str, None), "admission": dict}
+
+
+def model_pins() -> dict[str, tuple[str, str]]:
+    import round34_check as c34
+    return c34.MODEL_PINS
+
+
+def build_manifest(stage: str, inputs: dict, fresh_sha: str | None = None) -> dict:
+    """The manifest of one stage on this host: the pinned lists, all six model and training-manifest pins, the code,
+    the git trees, the host and its wheel, and `derive`'s bindings from the committed receipts."""
+    import shop22_check
+    import rust_scripted_shop as rss
+    R.refuse_optimized("admission")
+    if stage not in STAGES:
+        raise SystemExit(f"round34: stage {stage!r} is not one of {list(STAGES)}")
+    host = host_key()
+    lists = stage_lists(stage)
+    pins = model_pins()
+    der = derive(stage, host, inputs, fresh_sha, present_receipts())
+    return {"tool": TOOL, "stage": stage, "host_key": host, "arm": ARM, "arms": [ARM], "agents": list(lists),
+            "models": {a: v[0] for a, v in pins.items()}, "training_manifests": {a: v[1] for a, v in pins.items()},
+            "deals": {"lists": lists, "list_sha256": R.list_sha(lists),
+                      "files": {n: rss.ROUND34_LIST_SHA256[n] for n in STAGES[stage].lists}},
+            "code": code_pins(), "git": R.git_head(), "trees": R.git_trees(), "host": R.host(),
+            "engine": shop22_check.PLATFORM_ENGINES[host], "chunk_games": STAGES[stage].chunk_games,
+            "projected_bytes": None, **der, "admission": admission(stage, fresh_sha)}
+
+
+def check_manifest(doc: dict, fresh_sha: str | None = None) -> None:
+    """Every refusal of a Round 34 launch or resume, before any game: the manifest's shape; the stage's pinned lists,
+    exactly; the six model files and training manifests on disk against their pins (a missing manifest blocks); the
+    code, the git trees, this host and its wheel; a clean tree with the bound receipts committed; the chunking; and
+    `derive` again from the committed receipts, equal to the manifest's bindings and caps. `fresh_sha`: the panel's
+    logged fresh receipt sha256 (a launch input)."""
+    import shop22_check
+    import round34_check as c34
+    import rust_scripted_shop as rss
+    R.refuse_optimized("admission")
+    if not isinstance(doc, dict) or sorted(doc) != sorted(MANIFEST_TYPES) or doc.get("tool") != TOOL:
+        raise SystemExit(f"round34: the manifest needs exactly {sorted(MANIFEST_TYPES)} with tool {TOOL!r}")
+    R.check_types(doc, MANIFEST_TYPES, "manifest")
+    stage, host = doc["stage"], doc["host_key"]
+    if stage not in STAGES or host not in HOSTS:
+        raise SystemExit(f"round34: stage {stage!r} on host {host!r} is not in the stage table")
+    if doc["arm"] != ARM or doc["arms"] != [ARM]:
+        raise SystemExit(f"round34: every stage plays {ARM} only")
+    lists = stage_lists(stage)
+    if doc["deals"] != {"lists": lists, "list_sha256": R.list_sha(lists), "files": {
+            n: rss.ROUND34_LIST_SHA256[n] for n in STAGES[stage].lists}} \
+            or doc["agents"] != list(lists):
+        raise SystemExit(f"round34: the manifest's deals or agents are not the committed {stage} lists exactly")
+    pins = model_pins()
+    if doc["models"] != {a: v[0] for a, v in pins.items()} or \
+            doc["training_manifests"] != {a: v[1] for a, v in pins.items()}:
+        raise SystemExit("round34: the manifest's model or training-manifest sha256s are not facts 1.3's pins")
+    if bad := [m for a in pins for m in c34.model_failures(a)]:
+        raise SystemExit("round34: " + "; ".join(bad))
+    if doc["code"] != code_pins():
+        diff = sorted(k for k in set(code_pins()) | set(doc["code"]) if code_pins().get(k) != doc["code"].get(k))
+        raise SystemExit(f"round34: code sha256 differs from the manifest for {diff}")
+    if doc["trees"] != R.git_trees():
+        raise SystemExit(f"round34: this checkout's git trees {R.git_trees()} are not the manifest's {doc['trees']}")
+    if host != host_key() or doc["host"]["id"] != R.HOST_PINS[host]:
+        raise SystemExit(f"round34: the manifest is for {host} ({doc['host']['id']}); this host is {R.host_id()}")
+    if doc["engine"] != shop22_check.PLATFORM_ENGINES[host] or R.runtime_env()["engine"] != doc["engine"]:
+        raise SystemExit(f"round34: the runtime's wheel {R.runtime_env()['engine']} is not the {host} pin")
+    bound = [f"notes/decisions/rust_port/round34/receipts/{k}.json" for k in doc["receipts"]]
+    if not R.tree_clean(ROOT, [f"scripts/{f}" for f in sorted(doc["code"])] + bound):
+        raise SystemExit(f"round34: a stage launches from a clean tree with its bound receipts committed (a tracked "
+                         f"file differs from HEAD {doc['git']}, or a pinned file is untracked); commit first")
+    games, chunks = sum(len(v) for v in lists.values()), len(R.chunks(doc))
+    if doc["chunk_games"] != STAGES[stage].chunk_games or not 1 <= doc["workers"] <= min(games, chunks):
+        raise SystemExit(f"round34: W={doc['workers']} for {games} games in {chunks} chunks of the pinned "
+                         f"{STAGES[stage].chunk_games}; every worker needs a chunk")
+    if fresh_sha != doc["fresh_receipt_sha256"]:
+        raise SystemExit(f"round34: the launch input fresh receipt sha256 {fresh_sha} is not the manifest's "
+                         f"{doc['fresh_receipt_sha256']}")
+    want = derive(stage, host, (doc["workers_rule"] or {}).get("inputs") or {}, fresh_sha, present_receipts())
+    if diff := sorted(k for k in want if doc.get(k) != want[k]):
+        raise SystemExit(f"round34: the manifest's {diff} are not the ones the committed receipts give now")
+    if doc["projected_bytes"] != want.get("projected_bytes"):
+        raise SystemExit("round34: the manifest's projected bytes are not the ones the receipts give now")
+    if doc["admission"] != admission(stage, fresh_sha):
+        raise SystemExit("round34: the manifest's worker admission is not this stage's")
+
+
+def write_manifest(out: Path, doc: dict, fresh_sha: str | None = None) -> str:
+    """Admit `doc`, then pin it as OUT/manifest.json (an existing pin must be the same bytes; a new pin for a stage key
+    the registry lists already is refused). Returns its sha256."""
+    check_manifest(doc, fresh_sha)
+    out, key = Path(out), key_of(doc["stage"], doc["host_key"])
+    text = json.dumps(doc, indent=1, sort_keys=True) + "\n"
+    pin = out / "manifest.json"
+    if pin.exists():
+        if pin.read_text() != text:
+            raise SystemExit(f"{pin}: a different manifest is pinned here; use a new --out")
+    else:
+        if old := [r for r in R.launches(out, REGISTRY) if r["kind"] == key]:
+            raise SystemExit(f"round34: {key} was launched already as {old[0]['out']}; a launch is never repeated")
+        out.mkdir(parents=True, exist_ok=True)
+        tmp = out / "manifest.json.tmp"
+        tmp.write_text(text)
+        os.replace(tmp, pin)
+    R.register(out, key, R.manifest_sha(out), registry=REGISTRY)
+    return R.manifest_sha(out)
+
+
+def admit(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
+    """OUT/manifest.json with the logged sha256, admitted, and the only OUT the registry knows for its stage key."""
+    pin = Path(out) / "manifest.json"
+    if not pin.exists():
+        raise SystemExit(f"{pin}: no manifest (round34_run.py manifest writes it)")
+    if R.manifest_sha(out) != sha256:
+        raise SystemExit(f"{pin}: sha256 {R.manifest_sha(out)} is not the logged {sha256}")
+    doc = json.loads(pin.read_text())
+    check_manifest(doc, fresh_sha)
+    R.register(out, key_of(doc["stage"], doc["host_key"]), sha256, registry=REGISTRY)
+    return doc
+
+
+# ------------------------------------------------------------------------------------------------ measurement
+RSS_INTERVAL = 10.0
+
+
+def child_rss_kb(ps_text: str, parent: int) -> list[int]:
+    """The RSS (KB, `ps -A -o pid=,ppid=,rss=`) of every direct child of `parent`: the pool's workers."""
+    out = []
+    for line in ps_text.splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[1] == str(parent):
+            out.append(int(parts[2]))
+    return out
+
+
+def peak_bytes(ps_max_kb: int, ru_maxrss: int, platform: str) -> int:
+    """Section 13 item 3: the larger of the sampled `ps` peak (KB on both hosts) and RUSAGE_CHILDREN's ru_maxrss after
+    the pool joins (bytes on macOS, KB on Linux), in bytes."""
+    return max(ps_max_kb * 1024, ru_maxrss * (1 if platform == "darwin" else 1024))
+
+
+def swap_used_gb(platform: str, text: str) -> Fraction:
+    """Swap in use, in machine.py's GB (2^30 bytes): /proc/meminfo's SwapTotal - SwapFree on Linux; `sysctl -n
+    vm.swapusage`'s `used = <n>M` on macOS."""
+    if platform == "darwin":
+        used = text.split("used =", 1)[1].split()[0]
+        scale = {"K": Fraction(1, 2**20), "M": Fraction(1, 1024), "G": Fraction(1)}[used[-1]]
+        return Fraction(used[:-1]) * scale
+    kb = {ln.split(":")[0]: int(ln.split()[1]) for ln in text.splitlines() if ln.startswith(("SwapTotal", "SwapFree"))}
+    return Fraction(kb["SwapTotal"] - kb["SwapFree"], 2**20)
+
+
+def read_swap() -> str | None:
+    """This host's swap in use (GB) as a decimal string, None when it cannot be read (never fails a run)."""
+    try:
+        if sys.platform == "darwin":
+            text = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True, check=True).stdout
+        else:
+            text = Path("/proc/meminfo").read_text()
+        return dec(swap_used_gb(sys.platform, text))
+    except Exception:                                    # noqa: BLE001  (a reading, never a reason to stop)
+        return None
+
+
+def memory_reading() -> dict:
+    import machine
+    try:
+        avail = machine.available_memory_gb()
+    except Exception:                                    # noqa: BLE001
+        avail = None
+    return {"available_gb": None if avail is None else str(avail), "swap_used_gb": read_swap()}
+
+
+class RssSampler:
+    """Samples the pool workers' RSS every RSS_INTERVAL s from before the pool starts until after it joins (a thread
+    in the driver). Any failure only marks the reading uncovered: measurement never stops a run."""
+
+    def __init__(self, interval: float = RSS_INTERVAL):
+        self.interval, self.max_kb, self.samples, self.max_gap, self.errors = interval, 0, 0, 0.0, []
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._last = None
+
+    def sample(self) -> None:
+        try:
+            text = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,rss="], capture_output=True, text=True,
+                                  check=True, timeout=30).stdout
+            self.max_kb = max([self.max_kb, *child_rss_kb(text, os.getpid())])
+            now = time.monotonic()
+            if self._last is not None:
+                self.max_gap = max(self.max_gap, now - self._last)
+            self._last = now
+            self.samples += 1
+        except Exception as e:                           # noqa: BLE001
+            self.errors.append(f"{type(e).__name__}: {e}"[:200])
+
+    def _loop(self) -> None:
+        self.sample()
+        while not self._stop.wait(self.interval):
+            self.sample()
+
+    def start(self) -> "RssSampler":
+        self._thread.start()
+        return self
+
+    def stop(self, joined: bool) -> dict:
+        """The segment's reading. `joined`: the pool finished and joined, so RUSAGE_CHILDREN holds every worker."""
+        self._stop.set()
+        self._thread.join(60)
+        self.sample()
+        try:
+            import resource
+            ru = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+        except Exception as e:                           # noqa: BLE001
+            ru, self.errors = None, [*self.errors, f"getrusage: {e}"]
+        peak = None if ru is None else peak_bytes(self.max_kb, ru, sys.platform)
+        covered = joined and not self.errors and ru is not None and self.samples >= 2 and \
+            self.max_gap <= 2 * self.interval
+        return {"ps_max_kb": self.max_kb, "ru_maxrss": ru, "ru_unit": "bytes" if sys.platform == "darwin" else "KB",
+                "peak_bytes": peak, "m_gb": None if peak is None else dec(Fraction(peak, 2**30)), "samples": self.samples,
+                "max_gap_s": round(self.max_gap, 3), "errors": self.errors, "covered": covered}
+
+
+# ------------------------------------------------------------------------------------------------ the run
+def resume_failures(out: Path, doc: dict) -> list[str]:
+    """Before a resume, every checkpoint under OUT/ckpt against the manifest's chunks: no file outside them (extra), no
+    torn or unreadable line, no deal twice in a file (duplicate), and a file's deals a prefix of its chunk's deals in
+    order, with the manifest's thresholds and the copy's model pin (mismatched; more lines than the chunk is extra)."""
+    from dataclasses import asdict
+
+    import rust_scripted_shop as rss
+    d = Path(out) / "ckpt"
+    if not d.exists():
+        return []
+    want = {f"{job[0]}_{job[1]}{tag}.jsonl": job for job, tag in R.chunks(doc)}
+    th, bad = asdict(rss.THRESHOLDS), []
+    for f in sorted(d.iterdir()):
+        if f.name not in want or not f.is_file():
+            bad.append(f"{f}: extra, not a checkpoint of this manifest's chunks")
+            continue
+        raw, job = f.read_bytes(), want[f.name]
+        if raw and not raw.endswith(b"\n"):
+            bad.append(f"{f}: torn last line")
+            continue
+        seeds = []
+        for i, line in enumerate(raw.decode(errors="replace").split("\n")[:-1], 1):
+            try:
+                g = json.loads(line)
+                seeds.append(int(g["row"]["seed"]))
+            except (ValueError, KeyError, TypeError):
+                bad.append(f"{f} line {i}: torn or unreadable")
+                break
+            if g.get("thresholds") != th or (g.get("identity") or {}).get("model_sha256") != doc["models"][job[0]]:
+                bad.append(f"{f} line {i}: mismatched thresholds or model")
+        if len(set(seeds)) != len(seeds):
+            bad.append(f"{f}: a deal twice (duplicate)")
+        elif seeds != list(job[3])[:len(seeds)]:
+            bad.append(f"{f}: deals {seeds[:5]} are not a prefix of the chunk's {list(job[3])[:5]} (extra or mismatched)")
+    return bad
+
+
+def verify(out: Path, doc: dict, data: dict) -> list[str]:
+    """The finished stage before results.json: finalize_panel's list check (results and checkpoints against the pinned
+    lists), the joker reorder rule, and every game's validity and identity on this host (round34_check.scan_output)."""
+    import ao_check
+    import finalize_panel
+    import round34_check as c34
+    finalize_panel.list_pairs(Path(out), data)
+    return ao_check.failures(data) + c34.scan_output(Path(out), doc["deals"]["lists"], doc["host_key"])["failures"]
+
+
+def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
+    """Admit, refuse a bad resume, play (resuming) under the stage's Round 34 admission, verify, then write
+    results.json and done.json as round33_run.run does (done.json renamed in only while the watchdog is this driver's
+    parent; an interrupted segment's done.json is re-verified under the next segment). Each segment that finishes its
+    pool records its peak worker RSS in OUT/rss/<segment>.json."""
+    from dataclasses import asdict
+
+    import machine
+    import rust_scripted_shop as rss
+    out = Path(out)
+    for name, why in ((wd.CAPPED, "a capped stage never starts again"), ("invalid.json", "an unresolved stage never "
+                                                                                          "starts again")):
+        if (out / name).exists():
+            raise SystemExit(f"round34: {out / name} exists; {why}")
+    if os.environ.get(wd.ENV) is None:
+        raise SystemExit("round34: every stage starts only under round33_watchdog.py with its manifest's caps")
+    segment = R.watchdog_segment()
+    if (out / "done.json").exists():
+        seg = json.loads((out / "done.json").read_text()).get("segment")
+        if type(segment) is not int or type(seg) is not int or seg >= segment or \
+                any(r["event"] == "exit" and r["segment"] == str(seg) and r["note"] != "signal"
+                    for r in wd.read_ledger(out).rows):
+            raise SystemExit(f"round34: {out / 'done.json'} exists from segment {seg!r}, which closed with its exit row; "
+                             f"a finished stage is never run again (round34_run.py certify)")
+        print(f"round34: re-verifying the interrupted segment {seg}'s done.json under segment {segment}", flush=True)
+    doc = admit(out, sha256, fresh_sha)
+    watchdog_pid = R.check_watchdog(out, doc)
+    key = key_of(doc["stage"], doc["host_key"])
+    R.register(out, key, sha256, launch=True, registry=REGISTRY)
+    if bad := resume_failures(out, doc):
+        raise SystemExit("round34: refusing to resume:\n  " + "\n  ".join(bad))
+    os.environ[rss.ROUND34_ADMISSION_ENV] = json.dumps(doc["admission"], sort_keys=True)
+    games = sum(len(v) for v in doc["deals"]["lists"].values())
+    print(f"round34 run {key}: {games} games on {doc['workers']} workers; manifest {sha256}; [machine] "
+          f"{machine.summary()}", flush=True)
+    mem0, timings = memory_reading(), []
+    t0 = time.perf_counter()
+    sampler, joined = RssSampler().start(), False
+    try:
+        results, worker_s, played = R.play(out, doc, timings)
+        joined = True
+    finally:
+        reading = sampler.stop(joined)
+    (out / "rss").mkdir(exist_ok=True)
+    R.write_atomic(out, f"rss/{segment}.json", json.dumps({**reading, "segment": segment}, indent=1) + "\n")
+    t1 = time.perf_counter()
+    data = {"thresholds": asdict(rss.THRESHOLDS), "seed_offset": None, "n": games,
+            "deal_list_sha256": doc["deals"]["list_sha256"],
+            "round34": {"tool": TOOL, "stage": doc["stage"], "key": key, "manifest_sha256": sha256}, "results": results}
+    if bad := verify(out, doc, data):
+        R.write_atomic(out, "invalid.json", json.dumps({"problems": bad}, indent=1) + "\n")
+        raise SystemExit("round34: the finished stage fails its checks:\n  " + "\n  ".join(bad[:20]))
+    text = json.dumps(data)
+    (out / "results.json").unlink(missing_ok=True)
+    R.write_atomic(out, "results.json", text)
+    ck = R.ckpt_sha256(out)
+    size = wd.tree_bytes(out)
+    finished = time.perf_counter()
+    ws, wpg = R.worker_time(worker_s, played)
+    done = {"manifest_sha256": sha256, "stage": doc["stage"], "key": key, "games": games, "played": played,
+            "results_sha256": hashlib.sha256(text.encode()).hexdigest(), "validity": [], "ao_check": "pass",
+            "ckpt_sha256": ck, "ckpt_set_sha256": R.ckpt_set_sha256(ck), "segment": segment, "cached": games - played,
+            "workers": doc["workers"], "chunks": len(R.chunks(doc)), "wall_seconds": round(finished - t0, 3),
+            "finish_seconds": round(finished - t1, 3), "worker_seconds": ws, "worker_s_per_game": wpg,
+            "timings": [[a, tag, round(s, 3), n] for a, tag, s, n in timings if n > 0], "rss": reading,
+            "memory": {"start": mem0, "end": memory_reading()}, "bytes": size, "bytes_per_game": round(size / games, 1),
+            "results_bytes": (out / "results.json").stat().st_size, "ckpt_bytes": wd.tree_bytes(out / "ckpt"),
+            "machine": machine.summary()}
+    R.write_atomic(out, "done.json", json.dumps(done, indent=1, sort_keys=True) + "\n", watchdog_pid)
+    print(f"round34 done: {json.dumps({k: v for k, v in done.items() if k not in ('ckpt_sha256', 'timings')})}",
+          flush=True)
+    return done
+
+
+def certify(out: Path) -> dict:
+    """OUT certified, else SystemExit: no capped.json or invalid.json; done.json bound to OUT's Round 34 manifest, the
+    results bytes and the exact checkpoint set, with no validity problem and ao_check "pass"; the launch registry beside
+    OUT lists exactly this OUT for its stage key; and the producing watchdog segment's successful exit is the ledger's
+    last row within both caps, with its checkpoint lines equal to the complete listed game count
+    (round33_run.certified_ledger). Reads OUT and the registry beside it only. Returns what a receipt binds."""
+    out = Path(out)
+    for name, why in ((wd.CAPPED, "capped"), ("invalid.json", "unresolved")):
+        if (out / name).exists():
+            raise SystemExit(f"round34: {out / name} exists; {out} is {why}, never certified")
+    if not (out / "done.json").exists():
+        raise SystemExit(f"round34: {out} has no done.json; not finished")
+    raw = (out / "done.json").read_bytes()
+    done, man, msha = json.loads(raw), json.loads((out / "manifest.json").read_text()), R.manifest_sha(out)
+    if not isinstance(man, dict) or man.get("tool") != TOOL or man.get("stage") not in STAGES \
+            or man.get("host_key") not in HOSTS:
+        raise SystemExit(f"round34: {out / 'manifest.json'} is not a Round 34 stage manifest")
+    key = key_of(man["stage"], man["host_key"])
+    games = sum(len(v) for v in man["deals"]["lists"].values())
+    if done.get("manifest_sha256") != msha or (done.get("stage"), done.get("key")) != (man["stage"], key):
+        raise SystemExit(f"round34: done.json is not bound to OUT's manifest {msha} ({key})")
+    ck = R.ckpt_sha256(out)
+    if done.get("ckpt_sha256") != ck or done.get("ckpt_set_sha256") != R.ckpt_set_sha256(ck):
+        raise SystemExit(f"round34: the checkpoints under {out / 'ckpt'} are not the ones done.json binds")
+    import raw_files
+    results = raw_files.read_bytes(out / "results.json")
+    if done.get("results_sha256") != hashlib.sha256(results).hexdigest():
+        raise SystemExit("round34: done.json's results_sha256 is not results.json's bytes")
+    if done.get("validity") != [] or done.get("ao_check") != "pass" or done.get("games") != games:
+        raise SystemExit(f"round34: done.json records validity {done.get('validity')}, ao_check {done.get('ao_check')} "
+                         f"and {done.get('games')} of {games} games")
+    if {(r["out"], r["manifest_sha256"]) for r in R.launches(out, REGISTRY) if r["kind"] == key} != \
+            {(out.resolve().name, msha)}:
+        raise SystemExit(f"round34: the launch registry {out.resolve().parent / REGISTRY} does not list exactly this "
+                         f"OUT for {key}")
+    if type(done.get("segment")) is not int:
+        raise SystemExit("round34: done.json names no watchdog segment; a stage certifies only by its producing one")
+    rows = R.certified_ledger(out, done["segment"], man["caps"], games)
+    return {"key": key, "manifest": man, "manifest_sha256": msha, "done": done,
+            "done_sha256": hashlib.sha256(raw).hexdigest(), "ckpt_set_sha256": done["ckpt_set_sha256"],
+            "results_sha256": done["results_sha256"],
+            "ledger_sha256": hashlib.sha256((out / wd.LEDGER).read_bytes()).hexdigest(), "active": rows[-1]["active"],
+            "peak_bytes": max(int(r["bytes"]) for r in rows),
+            "segments": sorted({int(r["segment"]) for r in rows if r["event"] == "spawn"})}
+
+
+def rss_over_segments(out: Path, segments: list[int]) -> dict:
+    """m over a stage's pool segments: the largest peak recorded, and `covered` only when every segment that spawned
+    has a covered reading through worker exit (a killed segment leaves none)."""
+    readings = {}
+    for s in segments:
+        p = Path(out) / "rss" / f"{s}.json"
+        readings[s] = json.loads(p.read_text()) if p.exists() else None
+    peaks = [r["peak_bytes"] for r in readings.values() if r and r.get("peak_bytes") is not None]
+    peak = max(peaks) if peaks else None
+    return {"peak_bytes": peak, "m_gb": None if peak is None else dec(Fraction(peak, 2**30)),
+            "covered": bool(readings) and all(r is not None and r.get("covered") is True for r in readings.values()),
+            "segments": {str(s): r for s, r in readings.items()}}
+
+
+# ------------------------------------------------------------------------------------------------ CLI
+def launch_inputs(requested: int | None) -> dict:
+    """The worker rule's readings at manifest time (machine.py's line, count and available memory, swap)."""
+    import machine
+    return {"machine": machine.summary(), "machine_workers": machine.recommended_workers(),
+            "available_gb": str(machine.available_memory_gb()), "swap_used_gb": read_swap(), "requested": requested}
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    m = sub.add_parser("manifest", help="derive, admit and pin OUT/manifest.json; print the watchdog command")
+    m.add_argument("--out", required=True, type=Path)
+    m.add_argument("--stage", required=True, choices=list(STAGES))
+    m.add_argument("--workers", type=int, default=None, help="must equal the worker rule's count when given")
+    r = sub.add_parser("run", help="admit OUT's manifest, play every game (resuming), write results.json and done.json")
+    r.add_argument("--out", required=True, type=Path)
+    r.add_argument("--manifest-sha256", required=True, help="the logged sha256 of OUT/manifest.json")
+    for q in (m, r):
+        q.add_argument("--fresh-receipt-sha256", default=None, help="panel: the logged sha256 of receipts/fresh.json")
+    c = sub.add_parser("certify", help="exit 0 only for a certified OUT (prints what a receipt binds)")
+    c.add_argument("--out", required=True, type=Path)
+    pr = sub.add_parser("price", help="print the fresh price inputs and result from the committed receipts")
+    pr.add_argument("--workers", required=True, type=int)
+    a = p.parse_args(argv)
+    if a.cmd == "manifest":
+        doc = build_manifest(a.stage, launch_inputs(a.workers), a.fresh_receipt_sha256)
+        sha = write_manifest(a.out, doc, a.fresh_receipt_sha256)
+        print(json.dumps({k: doc[k] for k in ("stage", "host_key", "workers", "workers_rule", "caps", "receipts",
+                                              "balance", "price", "projected_bytes")}, indent=1))
+        fresh = f" --fresh-receipt-sha256 {a.fresh_receipt_sha256}" if a.fresh_receipt_sha256 else ""
+        print(f"round34 manifest {a.out / 'manifest.json'} sha256 {sha}\nlaunch:\n  python scripts/round33_watchdog.py "
+              f"--out {a.out} --time-cap {doc['caps']['time_seconds']} --disk-cap {doc['caps']['disk_bytes']} -- "
+              f"python scripts/round34_run.py run --out {a.out} --manifest-sha256 {sha}{fresh}")
+    elif a.cmd == "run":
+        run(a.out, a.manifest_sha256, a.fresh_receipt_sha256)
+    elif a.cmd == "certify":
+        got = certify(a.out)
+        print(json.dumps({k: v for k, v in got.items() if k not in ("manifest", "done")}, indent=1, sort_keys=True))
+    else:
+        have = present_receipts()
+        got = fresh_price(have, a.workers)
+        print(json.dumps({**got, "limits": {str(w): dec(candidate_limit(frac(got["p"]), w)) for w in (10, 11, 12, 15)}},
+                         indent=1))
+
+
+if __name__ == "__main__":
+    main()
