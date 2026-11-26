@@ -436,6 +436,7 @@ def i0_report(path: Path, where: str, w: int, price=7.0, bpg=200000, finish=0, a
             priced_output(folder / a, a, x, rep, (outputs or {}).get(a, {}))
             if "results_sha256" not in (arm or {}).get(a, {}):    # the results hash its priced output measured
                 x["results_sha256"] = json.loads((folder / a / "done.json").read_text())["results_sha256"]
+            x["done_sha256"] = hashlib.sha256((folder / a / "done.json").read_bytes()).hexdigest()
     report = folder / "i0_report.json"
     report.write_text(json.dumps(doc, indent=1))
     return report
@@ -2121,3 +2122,251 @@ def test_two_launches_racing_on_one_registry_admit_one(tmp_path, monkeypatch):
         t.join()
     monkeypatch.setattr(R, "launches", real)
     assert len(R.launches(tmp_path / "a")) == 1 and len(errors) == 1
+
+
+@pytest.mark.parametrize("kind", ["a", "b1", "b2"])
+def test_notes_commit_during_i0_preserves_admission(tmp_path, pins, on_mac, monkeypatch, kind):
+    before = R.git_head()
+    report_path = i0_report(tmp_path / "mac.json", "mac", 15, git_head=before)
+    report = json.loads(report_path.read_text())
+    git_trees = R.git_trees
+    trees = git_trees()
+    after = "f" * 40                       # a later commit whose three code trees match
+    monkeypatch.setattr(R, "git_trees", lambda head="HEAD": trees if head == after else git_trees(head))
+    report["git_head"] = after
+    report_path.write_text(json.dumps(report))
+    assert evidence(tmp_path / kind, kind, 15, report_path)["kind"] == kind
+
+
+@pytest.mark.parametrize("timing", ["finish", "worker"])
+def test_i0_price_cannot_be_changed_by_editing_receipt(tmp_path, pins, on_mac, timing):
+    rep = i0_report(tmp_path / "mac.json", "mac", 15, finish=4 if timing == "finish" else 0,
+                    price=10.0 if timing == "worker" else 7.0)
+    report = json.loads(rep.read_text())
+    with pytest.raises(SystemExit, match="does not fit"):
+        evidence(tmp_path / "before", "b1", 15, rep)
+    receipt = rep.parent / "RAO1C" / "done.json"
+    done = json.loads(receipt.read_text())
+    if timing == "finish":
+        done["finish_seconds"] = report["arms"]["RAO1C"]["finish_seconds"] = 0
+    else:
+        # Keep the final-write timing the same and lower the worker price.
+        done["worker_seconds"] = 1.0 * done["games"]
+        done["worker_s_per_game"] = report["arms"]["RAO1C"]["price_worker_s"] = 1.0
+    receipt.write_text(json.dumps(done))
+    rep.write_text(json.dumps(report))
+    with pytest.raises(SystemExit, match="done_sha256"):
+        evidence(tmp_path / "after", "b1", 15, rep)
+
+
+def test_watchdog_lost_during_admission_prevents_play(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    out.mkdir()
+    parent = 321
+    monkeypatch.setattr(os, "getppid", lambda: parent)
+    monkeypatch.setenv(W.ENV, json.dumps({"out": str(out), "time_seconds": 600, "disk_bytes": 10**8,
+                                         "segment": 1, "pid": parent}))
+
+    def admit(*args):
+        nonlocal parent
+        parent = 1
+        return {"kind": "fixture", "arm": "AO1C", "caps": {"time_seconds": 600, "disk_bytes": 10**8},
+                "workers": 1, "deals": {"lists": {P1: [989000]}}}
+
+    (out / "manifest.json").write_text("{}")
+    monkeypatch.setattr(R, "admit", admit)
+    monkeypatch.setattr(R, "play", lambda *args: pytest.fail("play began after watchdog loss"))
+    with pytest.raises(SystemExit, match="watchdog .* is gone"):
+        R.run(out)
+
+
+@pytest.mark.parametrize("start,end,charge", [("1023.100", "1024.100", 2), ("100.003", "160.003", 61)])
+def test_rounded_recovery_tail_upper_bounds_true_elapsed(start, end, charge):
+    assert W.tail_seconds(start, end) == charge
+
+
+@pytest.mark.parametrize("breach", ["disk_while_running", "disk_at_exit", "time"])
+def test_caps_still_apply_during_watchdog_stop(tmp_path, breach):
+    out, ready = tmp_path / "out", tmp_path / "ready"
+    child = f"""
+import signal, time
+from pathlib import Path
+payload = Path({str(out / 'pending.tmp')!r})
+def stop(signum, frame):
+    if {breach!r} != 'time':
+        payload.write_bytes(b'x' * 200_000)
+    if {breach!r} != 'disk_at_exit':
+        time.sleep(1.2)
+    if {breach!r} == 'disk_while_running':
+        payload.unlink()
+    raise SystemExit(0)
+signal.signal(signal.SIGTERM, stop)
+Path({str(ready)!r}).touch()
+while True:
+    time.sleep(0.01)
+"""
+    expected = "time" if breach == "time" else "disk"
+    proc = watchdog(out, child, time_cap="0.8" if expected == "time" else "60", disk_cap="100000",
+                    grace="2", wait=False)
+    try:
+        for _ in range(500):
+            if ready.exists():
+                break
+            time.sleep(0.01)
+        assert ready.exists()
+        proc.send_signal(signal.SIGTERM)
+        assert proc.wait(timeout=10) == W.CAPPED_EXIT
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(timeout=10)
+    assert json.loads((out / W.CAPPED).read_text())["reason"] == expected
+
+
+@pytest.mark.parametrize("kind", ["a", "b1", "b2"])
+@pytest.mark.parametrize("arm", ["AO1C", "SHAO1C"])
+def test_admission_refuses_a_failed_passes_agree(tmp_path, pins, on_mac, monkeypatch, kind, arm):
+    import round33_i0 as i0
+
+    rep = i0_report(tmp_path / "mac.json", "mac", 15)
+    recheck = i0.recheck
+
+    def mismatch(folder, arms, report):
+        verdicts = recheck(folder, arms, report)
+        verdicts[arm]["passes_agree"] = {"pass": False, "failures": ["priced and trace records differ"]}
+        return verdicts
+
+    monkeypatch.setattr(i0, "recheck", mismatch)
+    with pytest.raises(SystemExit, match="passes_agree"):
+        evidence(tmp_path / kind, kind, 15, rep)
+
+
+@pytest.mark.parametrize("size", ["100000001", "1.5", "-1"])
+def test_certify_refuses_an_over_budget_or_invalid_disk_sample(tmp_path, size):
+    rows = [{"segment": 1, "event": event, "boot": "b"} for event in ("spawn", "start", "tick", "exit")]
+    rows[2]["bytes"] = size
+    out = certify_ledger(tmp_path, rows)
+    with pytest.raises(SystemExit, match="disk|unreadable"):
+        R.certify(out)
+
+
+def test_certify_requires_the_producing_exit_to_be_last(tmp_path):
+    rows = [{"segment": 1, "event": event, "rule": "mac", "boot": "b"}
+            for event in ("spawn", "start", "exit")]
+    rows += [{"segment": 2, "event": event, "rule": "mac", "boot": "b"}
+             for event in ("spawn", "start", "exit")]
+    out = certify_ledger(tmp_path, rows)
+    p = out / "done.json"
+    p.write_text(json.dumps({**json.loads(p.read_text()), "segment": 1}))
+    with pytest.raises(SystemExit, match="segment"):
+        R.certify(out)
+
+
+@pytest.fixture
+def finalization_stub(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "ckpt").mkdir()
+    man = {"kind": "fixture", "arm": "AO1C", "workers": 1, "chunk_games": 1,
+           "caps": {"time_seconds": 600, "disk_bytes": 10**8},
+           "deals": {"lists": {P1: [989000]}, "list_sha256": "x"}}
+    (out / "manifest.json").write_text(json.dumps(man))
+    row = {"seed": 989000, "payload": "x" * 100_000}
+    (out / "ckpt" / "part.jsonl").write_text(json.dumps(row) + "\n")
+    result = {"agent": P1, "arm": "AO1C", "rows": [row], "seconds": 1.0}
+    monkeypatch.setattr(R, "admit", lambda *a: man)
+    monkeypatch.setattr(R, "play", lambda *a: ([result], 1.0, 0))
+    monkeypatch.setattr(R, "verify", lambda *a: [])
+    return out, result
+
+
+def test_lost_watchdog_resume_after_results_write_fits_disk_cap(finalization_stub, monkeypatch):
+    out, result = finalization_stub
+    R.run(out)
+    initial = (out / "results.json").read_bytes()
+    (out / "done.json").unlink()                   # simulate watchdog loss before the receipt
+    disk_cap = W.tree_bytes(out) * 5 // 4
+    result["seconds"] = 2.0                       # cached chunks include this segment's own merge timing
+    replace = os.replace
+
+    def audit_replace(src, dst):
+        if Path(dst).name == "results.json":
+            assert W.tree_bytes(out) <= disk_cap
+        return replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", audit_replace)
+    assert R.run(out)["cached"] == 1
+    assert (out / "results.json").read_bytes() != initial
+    assert R.certify(out)["games"] == 1
+
+
+def test_mac_clean_stop_rounds_active_up(tmp_path, monkeypatch):
+    monkeypatch.setattr(W, "MAC", True)
+    w = W.Watchdog(tmp_path, time_cap=1800, disk_cap=10**8, tick=10, grace=20)
+    w.segment, w.boot, w.child = 1, "boot1", 42
+    w.write("exit", W.Sample(900.0004, 900.0004, 1900.0, 1000.0), 100, code=143, lines=0)
+    assert W.read_ledger(tmp_path).active + 899.9999 > 1800.0
+
+
+def test_finish_and_wall_seconds_ignore_backward_wall_clock_step(finalization_stub, monkeypatch):
+    out, _ = finalization_stub
+    wall = iter([1000.0, 1005.0, 1004.0, 1004.0])
+    monotonic = iter([100.0, 105.0, 107.0, 107.0])
+    monkeypatch.setattr(R.time, "time", lambda: next(wall))
+    monkeypatch.setattr(R.time, "perf_counter", lambda: next(monotonic))
+    done = R.run(out)
+    assert (done["wall_seconds"], done["finish_seconds"]) == (7.0, 2.0)
+
+
+def test_child_exit_zero_after_stop_and_done_certifies(tmp_path):
+    out = tmp_path / "out"
+    child = ("import signal, sys, time\nsignal.signal(signal.SIGTERM, lambda *_: sys.exit(0))\n"
+             + finished_child(out, kind="fixture").replace("sys.exit(CODE)", "time.sleep(20)"))
+    proc = watchdog(out, child, wait=False)
+    try:
+        for _ in range(500):
+            if (out / "done.json").exists():
+                break
+            time.sleep(0.01)
+        assert (out / "done.json").exists()
+        proc.terminate()
+        assert proc.wait(timeout=10) == 0
+        assert R.certify(out)["segment"] == 1
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(timeout=10)
+
+
+def test_sigterm_after_done_can_resume_and_republish(tmp_path, pins):
+    out = tmp_path / "out"
+    child = fake_driver(out, after=20)
+    caps = {"time_cap": "600", "disk_cap": str(10**8)}
+    proc = watchdog(out, child, wait=False, **caps)
+    try:
+        for _ in range(500):
+            if (out / "done.json").exists():
+                break
+            time.sleep(0.01)
+        assert (out / "done.json").exists()
+        proc.terminate()
+        assert proc.wait(timeout=10) == 128 + signal.SIGTERM
+        with pytest.raises(SystemExit, match="segment"):
+            R.certify(out)
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(timeout=10)
+    assert watchdog(out, fake_driver(out), **caps).returncode == 0
+    assert R.certify(out)["segment"] == 2
+
+
+def test_watchdog_refuses_a_torn_first_ledger_row(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    raw = "\t".join(W.COLUMNS) + "\n2026-11-26T00:00:00Z\t1.000\t1\tspawn"
+    (out / W.LEDGER).write_text(raw)
+    marker = tmp_path / "started"
+    assert watchdog(out, f"open({str(marker)!r}, 'w').close()").returncode == W.REFUSED_EXIT
+    assert not marker.exists() and not W.exit_path(out).exists()
+    assert (out / W.LEDGER).read_text() == raw

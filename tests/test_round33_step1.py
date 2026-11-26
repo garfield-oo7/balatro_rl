@@ -1404,11 +1404,12 @@ def test_archive_reproduces_facts7_table():
     assert sum(bool(q) for q in per.values()) == r33.FACTS7_POOLED
 
 
-@needs_archive
-def test_real_inventory_refuses_a_changed_or_moved_part(tmp_path):
+@pytest.mark.parametrize("real", [pytest.param(True, marks=needs_archive, id="real"), False])
+def test_real_inventory_refuses_a_changed_or_moved_part(tmp_path, real):
     """Against the real inventory: a slot-1 copy whose part 0 holds only its first game refuses, naming the part; the
     copy unchanged under another shard name (absent from the inventory) refuses."""
-    src = r33.copy_files(AGENT)
+    root = r33.ARCHIVE if real else write_archive(tmp_path / "archive", {0: [974001, 974002]}, gz_parts=(0,))
+    src = r33.copy_files(AGENT, root)
     bad = tmp_path / "changed/c2o_m1/ckpt"
     bad.mkdir(parents=True)
     (bad / src[0].name).write_bytes(r33.read_bytes(src[0]).split(b"\n", 1)[0] + b"\n")

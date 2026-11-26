@@ -603,3 +603,12 @@ def test_trace_records_are_read_only_as_the_report_hashed_them(tmp_path):
         I.trace_records(out, "AO1C", listed)
     with pytest.raises(SystemExit, match="trace_sha256"):
         I.trace_records(out, "AO1C", None)
+
+
+def test_i_requires_the_whole_roster_in_both_passes():
+    other = (P1, 974002)
+    arch = {K: game(), other: game(974002)}
+    lines = {"AO1C": {K: arch[K]}}
+    checks, _ = I.arm_checks("AO1C", [K, other], lines, {}, {K: arch[K]}, arch)
+    assert not checks["i"]["pass"]
+    assert checks["i"]["n_fail"] == 2
