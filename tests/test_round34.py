@@ -91,8 +91,61 @@ def test_fresh_admission_admits_both_lineages_on_the_block(monkeypatch):
     assert refused(980562, agent=P1)
 
 
-def test_panel_stage_is_refused_until_its_receipt_check_is_built(monkeypatch):
-    admit(monkeypatch, "panel", "panel")
+FRESH_LISTS = {n: rss.ROUND34_LIST_SHA256[n] for n in ("fresh_candidate", "fresh_parent")}
+HELPS_RECEIPT = {"schema": "round34-receipt-v1", "stage": "fresh", "host": "mac", "status": "HELPS", "pass": True,
+                 "lists": FRESH_LISTS}
+
+
+@pytest.fixture
+def receipts(monkeypatch, tmp_path):
+    """A receipts folder in tmp_path (the committed one is never touched); returns a writer giving the sha256."""
+    import hashlib
+    root = tmp_path / "repo"
+    d = root.joinpath(*rss.ROUND34_RECEIPT_DIR)
+    d.mkdir(parents=True)
+    monkeypatch.setattr(rss, "__file__", str(root / "scripts" / "rust_scripted_shop.py"))
+
+    def write(doc: dict | bytes) -> str:
+        raw = doc if isinstance(doc, bytes) else json.dumps(doc).encode()
+        (d / "fresh.json").write_bytes(raw)
+        return hashlib.sha256(raw).hexdigest()
+    return write
+
+
+def admit_panel(monkeypatch, sha) -> None:
+    monkeypatch.setenv(rss.ROUND34_ADMISSION_ENV, json.dumps({"stage": "panel", "receipt_sha256": sha, "lists": [
+        {"name": "panel", "sha256": rss.ROUND34_LIST_SHA256["panel"]}]}))
+
+
+def test_panel_admits_its_list_only_with_the_logged_helps_receipt(monkeypatch, receipts):
+    sha = receipts(HELPS_RECEIPT)
+    monkeypatch.setattr(rss, "round34_list_path", lambda name: Path(c34.LIST_DIR) / f"{name}.txt")
+    admit_panel(monkeypatch, sha)
+    assert not refused(100000, agent=C1) and not refused(100299, agent="shop26c2p1_s3+ov2")
+    assert refused(100000, agent=P1)                    # the panel plays the candidate only
+    assert refused(980587, agent=C1)
+
+
+@pytest.mark.parametrize("change", [
+    {"status": "UNRESOLVED"}, {"status": "HURTS"}, {"pass": False}, {"stage": "pilot"}, {"host": "linux"},
+    {"schema": "round34-receipt-v0"}, {"lists": {**FRESH_LISTS, "fresh_parent": "0" * 64}}])
+def test_panel_refuses_a_receipt_that_is_not_a_fresh_helps_on_the_pinned_lists(monkeypatch, receipts, change):
+    monkeypatch.setattr(rss, "round34_list_path", lambda name: Path(c34.LIST_DIR) / f"{name}.txt")
+    admit_panel(monkeypatch, receipts({**HELPS_RECEIPT, **change}))
+    assert refused(100000, agent=C1)
+
+
+def test_panel_refuses_a_missing_tampered_or_unreadable_receipt(monkeypatch, receipts, tmp_path):
+    monkeypatch.setattr(rss, "round34_list_path", lambda name: Path(c34.LIST_DIR) / f"{name}.txt")
+    admit_panel(monkeypatch, "0" * 64)
+    assert refused(100000, agent=C1)                    # no receipt file
+    sha = receipts(HELPS_RECEIPT)
+    receipts({**HELPS_RECEIPT, "note": "edited"})       # the committed bytes changed after the hash was logged
+    admit_panel(monkeypatch, sha)
+    assert refused(100000, agent=C1)
+    admit_panel(monkeypatch, receipts(b"{not json"))
+    assert refused(100000, agent=C1)
+    admit_panel(monkeypatch, None)
     assert refused(100000, agent=C1)
 
 

@@ -726,6 +726,7 @@ def check_round32_deal(seed: int, arm: str, agent: str | None = None, any_copy: 
 # stage. Each list is `round31_list_text` ("<agent> <deal>\n", dispatch order) under ROUND34_LIST_DIR, written by
 # scripts/round34_check.py's builder and pinned here; the worker re-reads and hashes the file at every call. While the
 # admission is set every other game is refused, and the admission refuses itself beside another round's admission.
+# The panel stage also needs the committed fresh HELPS receipt, its sha256 in the admission (`round34_fresh_helps`).
 # 927000-928499 is reserved for the fresh stage: every arm is refused there unless the fresh admission admits the game.
 ROUND34_ARMS = ("LHF2RR78AOa4",)
 ROUND34_ADMISSION_ENV = "ROUND34_ADMISSION"
@@ -736,6 +737,7 @@ ROUND34_STAGES = {"smoke": {"lists": ("smoke_parent", "smoke_candidate"), "range
                   "fresh": {"lists": ("fresh_candidate", "fresh_parent"), "range": ROUND34_RESERVED},
                   "panel": {"lists": ("panel",), "range": (100000, 100299)}}
 ROUND34_LIST_DIR = ("notes", "decisions", "rust_port", "round34", "lists")
+ROUND34_RECEIPT_DIR = ("notes", "decisions", "rust_port", "round34", "receipts")
 ROUND34_LIST_SHA256 = {
     "smoke_parent": "9a92dd56f5dd390df01afa19a95a9ca0bcf697879e94a6fe6c36e51b24fba0db",
     "smoke_candidate": "ce98b5a1e3bbfc478ebe41777b4a5766d08e58985da8900cf757b58fe859cd1e",
@@ -768,6 +770,24 @@ def round34_list(name: str) -> frozenset:
     return _round34_memo[(name, sha)]
 
 
+def round34_fresh_helps(sha256) -> bool:
+    """The panel stage's launch input (prereg section 13 item 1, Round 29's `verdict_sha256` pattern): the committed fresh
+    receipt (round34_run.py's `round34-receipt-v1`, written by round34_check.py `receipt`) hashes to the logged
+    `sha256`, says HELPS, and binds the pinned fresh lists. Read and hashed at every call; any failure refuses."""
+    import hashlib
+    import json
+    from pathlib import Path
+    try:
+        raw = Path(__file__).resolve().parents[1].joinpath(*ROUND34_RECEIPT_DIR, "fresh.json").read_bytes()
+        doc = json.loads(raw)
+    except (OSError, ValueError):
+        return False
+    lists = {n: ROUND34_LIST_SHA256[n] for n in ROUND34_STAGES["fresh"]["lists"]}
+    return (isinstance(sha256, str) and hashlib.sha256(raw).hexdigest() == sha256 and isinstance(doc, dict)
+            and doc.get("schema") == "round34-receipt-v1" and doc.get("stage") == "fresh" and doc.get("host") == "mac"
+            and doc.get("status") == "HELPS" and doc.get("pass") is True and doc.get("lists") == lists)
+
+
 def round34_admission() -> dict | None:
     """The admission the Round 34 driver passed to its workers ({"stage", "lists": [{"name", "sha256"}]}), or None."""
     import json
@@ -792,9 +812,7 @@ def round34_admits(seed: int, arm: str, agent: str | None = None, any_copy: bool
     lists = adm.get("lists")
     if stage is None or not _in(seed, stage["range"]) or not isinstance(lists, list) or not lists:
         return False
-    if adm["stage"] == "panel":
-        # TODO(Round 34 build unit 2): admit the panel only after verifying the committed, certified fresh HELPS
-        # receipt against its logged sha256 and the pinned fresh evidence (prereg section 13 item 1). Refused until then.
+    if adm["stage"] == "panel" and not round34_fresh_helps(adm.get("receipt_sha256")):
         return False
     named = [(x.get("name"), x.get("sha256")) for x in lists if isinstance(x, dict)]
     if len(named) != len(lists) or any(n not in stage["lists"] or s != ROUND34_LIST_SHA256[n] for n, s in named):
