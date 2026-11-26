@@ -33,25 +33,32 @@ Seeds are never dropped or replaced quietly; a stopped seed is reported and coun
   qualifies it. Mac launches follow the power rule: AC power, or the owner's permission; without an answer within
   5 minutes, a Linux-qualified job moves to Linux and any other job waits for AC.
 - **Preflight** before every training or evaluation launch: `scripts/preflight.py EXPECT.json` on the machine that
-  will play, with the expectation file frozen beside the plan (job copy, models with their training `manifest.json`,
-  notes, sha256 pins, the absolute interpreter and `evaluation: true` for evaluation steps, the host the receipt
-  expects, workers, output and free disk). Paste its summary line into the launch row. A FAIL line names the path and
-  the expected value: fix the setup, never the expectation file. On host drift, write a fresh write-once record under
-  the new host name.
+  will play. The expectation file is frozen beside the plan and names every input (the script's docstring has the
+  keys): job copy, `kind`, the absolute interpreter and its engine wheel sha256, host, pins for every model and the
+  native module, the models (each with its training `manifest.json`), notes, workers, output, free disk, and on the Mac
+  `mac_power`. Paste its summary line into the launch row. A FAIL line names the path and the expected value: fix
+  the setup, never the expectation file. Two recoveries change the file, each by a logged amendment row first:
+  host drift (write a fresh write-once record under the new host name, the record the launcher will also use, and
+  point `host_from` at it) and a battery launch the owner allowed (`mac_power` `"owner:<ts of the owner's row>"`).
 - **Mac job queue** (owner, 26 Nov 2026, on trial): while code is built, the coordinator keeps one job ready for the
   Mac. It qualifies only when it is approved and frozen, independent of results still pending (an approved
   replication or baseline panel with its own deals and output path, for example), and fits the window or has an
-  approved resume path. Write a `claim` log row before launch (job, machine, expected hours, pinned command), run the
-  power check and preflight, and arm a finish wake for the thread (a Monitor or a `run_in_background` job on its exit
-  file). Production jobs take the Mac first. When nothing qualifies, the Mac stays idle.
+  approved resume path. The coordinator of the experiment that owns the job takes the claim: a `claim` row in the
+  campaign log (job, machine, expected hours, pinned command), committed and pushed before launch. Before claiming,
+  pull and check that the Mac has no open claim (a `claim` row with no later `release` row for it) and no project job
+  running; otherwise do not launch. Run the power check and preflight, and arm a finish wake for the thread (a
+  Monitor or a `run_in_background` job on its exit file). Write the `release` row when the job ends. Production jobs
+  take the Mac first. When nothing qualifies, the Mac stays idle.
 - Size from `scripts/machine.py`. One run normally fills the Linux box; run two side by side only when measured
   CPU says the run is lockstep-bound (run10: about 2 of 8 cores busy), as an infrastructure amendment.
-- Launch every long job (training, panels, readouts) as a **systemd user unit** (`systemd-run --user --unit=NAME
-  --same-dir ...`), so T3 or agent restarts cannot kill it. Give a panel `--out` so it resumes per game.
+- Launch every long job (training, panels, readouts) so that T3 or agent restarts cannot kill it. On Linux, a
+  **systemd user unit** (`systemd-run --user --unit=NAME --same-dir ...`). On the Mac, `nohup caffeinate -i ...` with
+  an exit-code file (example: `notes/decisions/rust_port/round32/p2_launch_runbook.md`). Both get the same preflight
+  and a finish wake. Give a panel `--out` so it resumes per game.
 - Seed queues: `scripts/run10_lanes.sh` is the pattern (skip if `final.zip` exists, `mkdir` lock per seed).
-- Evaluate each seed when it finishes with a queue unit (pattern: `logs/run10_eval_queue.sh`): plain rows
-  (`reevaluate.py --agents`), then the shop C panel (`scripted_shop.py --run R --models R_sK --arms A C --versus
-  run07 --record --out runs/R_sK_shopC_panel`), 2 workers beside training.
+- Evaluate each seed when it finishes with a queue unit, on the frozen plan's evaluation route, whose arms keep the
+  joker reorder (AO or AO2, AGENTS.md "Joker reorder"). `logs/run10_eval_queue.sh` shows the queue pattern only; its
+  arms A and C are legacy arms kept for re-checking old results.
 - Arm a **heartbeat** before the first unit starts: a T3 `schedule_task` bound to this thread
   (`bindToCurrentThread: true`, interval about 2 h). Its prompt says: check the units, logs and campaign log; take the
   next protocol step; end the turn at once if nothing changed. Log its id. An agent-side wait stops after 2 hours
@@ -89,14 +96,20 @@ run name (log to `logs/<run>.resume.log`), restart the queues, and log a crash a
 Delete the heartbeat (`delete_scheduled_task`): it wakes this thread only, so the next thread arms its own. Verdict
 per the frozen rule; then AGENTS.md "After every training run" (data rows, results page, notebook entry,
 README row, failure analysis, next hypothesis); the show-me-your-work audit and independent trail review with an
-"Attention" section. Then the **storage step**: `scripts/finalize_panel.py` on every recorded panel `--out`; write
-`notes/decisions/<experiment>/retention.md` (finals, milestones, raw record, their sha256, where each lives); copy
-what git cannot carry to the other machine over ssh (explicit file list, sha256 checked); move the kept files to
-`archive/<experiment>/`; remove the `jobs/<experiment>/` copies; print `scripts/disk_report.py` into the close-out
-row. **Finalize at the source before any transfer:** run `scripts/finalize_panel.py` on the machine that played the
-panel, then copy the gzipped panel with its `manifest.json` and a sha256 list of the bytes sent, checked on arrival.
-Log any plain (raw) transfer, which only recovery or a missing second copy justifies. **Done when** all of that is
-committed and the handoff (step 8) is written.
+"Attention" section. Then the **storage step**, in this order:
+1. Write `notes/decisions/<experiment>/retention.md`: finals, milestones, raw records, their sha256, where each
+   lives, and the exact paths to finalize, move and remove. Check the second-copy lists (AGENTS.md "Second copies").
+2. The owner approves that path list (AGENTS.md "Clean-up approvals"). `finalize_panel.py` removes the plain files
+   it compresses, so it runs only on approved paths.
+3. **Finalize at the source, before any transfer:** `scripts/finalize_panel.py` on each approved panel `--out`, on
+   the machine that played it. It writes `finalized.json` (each file's sha256 before and after) and syncs the `.gz`
+   before it removes a plain file. Until approval, transfer the plain panel if a second copy is needed, and log it.
+   A panel format the finalizer does not take keeps its plain files until the plan names a verified route.
+4. Copy what git cannot carry to the other machine over ssh: the gzipped panel with its `manifest.json`,
+   `finalized.json`, and a sha256 list of the bytes sent, checked on arrival (explicit file list).
+5. Move the kept files to `archive/<experiment>/`, remove the approved `jobs/<experiment>/` copies, and print
+   `scripts/disk_report.py` into the close-out row.
+**Done when** all of that is committed and the handoff (step 8) is written.
 
 ### 8. Hand off to the next thread
 1. Rewrite `notes/decisions/handoff.md` (template below) and commit it.
@@ -116,8 +129,9 @@ otherwise lead with the result. Numbers in small tables. Push to GitHub only whe
 with phase `time` for each of these events, `ts` = when it happened (UTC), `decision` = the event name, `evidence` =
 the command or log path, `result` = the outcome and, for an end event, the seconds since its start:
 `build-start`, `build-end`, `test` (one row per suite or smoke run, with its runtime), `review-request`,
-`review-result`, `launch-attempt` (with the preflight summary), `machine-wait-start`, `machine-wait-end` (which
-machine, and what it waited for), `first-counted-game`. The trial review reads these rows against
+`review-result`, `launch-attempt` (with the preflight summary), `launch-result` (started or refused, seconds since
+the attempt), `machine-wait-start`, `machine-wait-end` (which machine, and what it waited for), `first-counted-game`,
+`job-end` (the last counted game, or why the job stopped). The trial review reads these rows against
 `notes/decisions/ops_audit/time_audit.md`.
 
 **Pitfalls seen in this campaign.**

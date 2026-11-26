@@ -38,7 +38,8 @@ The real tool uses gzip -9, so it frees slightly more.
 
 If you approve H1, H6, H8 and H9, Linux gains about 13.3 GB. H4 and H5 would add 1.4 GB later.
 
-Nothing here removes a last copy. H9 removes only files that are byte-identical to commits on GitHub.
+Nothing here removes a last copy: a file with no listed second copy keeps its plain bytes until a verified `.gz` is
+on both machines. H9 removes only files that are byte-identical to commits on GitHub.
 
 ## Words used here
 
@@ -129,8 +130,8 @@ Nothing here removes a last copy. H9 removes only files that are byte-identical 
   `data/`; I did not check which panels have them.
 - **Second copy:** none listed. The disk-review lists cover models and the Mac's raw results, not these files.
   Some of these panels ran on the Mac and may still be in the Mac's `runs/`, but that was not checked.
-- **Action:** compress with verified read-back. This keeps the one copy, only smaller. If you want a second copy as
-  well, the compressed set is 36 MB and can go to Mac `~/balatro_backup/from_linux/` afterwards.
+- **Action:** compress with verified read-back, and copy each `.gz` to Mac `~/balatro_backup/from_linux/` (36 MB in
+  all) and check it there before the plain file goes ("How to approve", step 3).
 - **Measured:** gzip -6 gives 36,493,877 bytes (14x). Frees 0.48 GB.
 - **Risk:** the old shop01 lane scripts (`scripts/shop01_lanes.sh`, `shop01b_lanes.sh`, `shop01c_lanes.sh`,
   `shop01_gates.py`) and the `--record-from runs/...` commands in the lab notebook name the plain paths. No test on
@@ -157,15 +158,15 @@ Nothing here removes a last copy. H9 removes only files that are byte-identical 
 - **What it is:** the oracle recordings from 9 Nov that compared the score-API build of jackdaw with the official
   build (`*.tap.jsonl` test outputs: 35 `c_*`, 7 `suite`, 6 `t`).
 - **Second copy:** 22 files are listed in the Mac `archive/step4_unique/wt_sapi/runs/...` (`step4_manifest`, 18 Nov).
-  **26 files (1.85 GB) have no second copy listed.** Compression keeps that one copy. I recommend also copying the
-  compressed folder (about 0.11 GB) to Mac `~/balatro_backup/from_linux/jru_score_api_runs/` afterwards.
+  **26 files (1.85 GB) have no second copy listed.** Their `.gz` copies (about 0.08 GB)
+  go to Mac `~/balatro_backup/from_linux/` and are checked there before the plain files go ("How to approve", step 3).
 - **Measured:** gzip -6 gives 110,935,577 bytes (23x). Frees 2.42 GB.
 - **Dependencies:** none found. No Python setup, link or service points into `~/.cache/jru_score_api` (details under
   H10). No script or test on `origin/round33` mentions it.
 
 ## H9: remove two code exports in the cache (recommended: yes)
 
-- **Paths:** `~/.cache/jru_score_api/port_612` and `~/.cache/jru_score_api/port_api612` (whole folders).
+- **Paths:** the 3,656 H9 files of the manifest under `~/.cache/jru_score_api/port_612` and `~/.cache/jru_score_api/port_api612`; each folder goes only once it is empty.
 - **Size:** 398,351,918 bytes (0.40 GB), 3,656 files.
 - **What it is:** plain exports of two commits, used as code roots for the 9 Nov oracle runs.
   `port_612` is commit 612cb85 and `port_api612` is 90b9564. Both commits are on GitHub (44 remote branches).
@@ -226,10 +227,17 @@ Nothing here removes a last copy. H9 removes only files that are byte-identical 
 
 ## How to approve
 
-Reply with each unit and yes or no, for example "H1 yes, H6 yes, H8 yes, H9 yes". For each approved unit, the thread
-that runs it will do four things:
+Reply with each unit and yes or no, for example "H1 yes, H6 yes, H8 yes, H9 yes". The thread that runs an approved
+unit works only on that unit's rows in `housekeeping_manifest.tsv.gz`, one file at a time, in this order:
 
-1. Re-hash each file and refuse any file whose sha256 differs from this manifest.
-2. Compress (H1, H6, H8) with `raw_files.gzip_verified`, or remove (H9) exactly the manifest's paths for that unit.
-3. Write a done list (path, old sha256, new `.gz` sha256) next to this note.
-4. Record free space before and after.
+1. Re-hash the file and skip it (logged) if its sha256 differs from the manifest.
+2. **Compress (H1, H6, H8):** write the `.gz` with `raw_files.gzip_verified` (read-back check), then `fsync` the `.gz`
+   and its folder, and append the file's row (path, sha256, `.gz` sha256) to the done list and `fsync` that too, the
+   same order `scripts/finalize_panel.py` uses. Only then remove the plain file and `fsync` its folder.
+3. **Files with no listed second copy (all of H6, and the 26 H8 files marked "no second copy listed"):** before removing the
+   plain file, copy the verified `.gz` to the Mac (`~/balatro_backup/from_linux/<same path under home>`, explicit
+   file list, at a time the Mac is not playing) and check its sha256 there. So the plain file goes only when two
+   verified copies exist.
+4. **Remove (H9):** remove exactly the manifest's H9 files, then remove each folder only if it is then empty. A file
+   that is not in the manifest (new since 26 Nov) stays, and is reported.
+5. Write the done list next to this note and record free space before and after.

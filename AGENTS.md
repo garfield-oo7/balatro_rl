@@ -114,8 +114,8 @@ that came out of it:
   `--keep-ckpt-at STEP...` for checkpoints the plan names. Leaving the flag out keeps everything, as before.
 - **Finished panels:** `scripts/finalize_panel.py OUT` compresses `results.json` and `ckpt/*.jsonl` with a
   verified read-back; `rust_shop_panel.py --record-from` reads the `.gz`.
-- **Close-out storage step** (`notes/campaign_protocol.md` step 7): finalize panels at their source before any
-  transfer, write
+- **Close-out storage step** (`notes/campaign_protocol.md` step 7): after the owner approves the path list, finalize
+  panels at their source before any transfer, write
   `notes/decisions/<experiment>/retention.md`, copy what git cannot carry to the other machine, move kept files to
   `archive/<experiment>/`, remove the job copies, print `scripts/disk_report.py`. Pre-registrations estimate disk use.
 - **Archive:** `archive/` in the home (git-ignored) holds closed experiments. `archive/jru/<old path>` holds what was
@@ -152,9 +152,10 @@ small fix. Rules:
   passes and the approved plan's gates are met.
 - If the same tests keep being rerun, stop and find out why (a plan that asks for too much, review rounds that each
   change code), write it down, and fix the process rather than run again.
-- **Trial and measurement.** The rules dated 26 Nov (this section's smoke, suite and review rules, `scripts/preflight.py`,
-  the Mac job queue) are on trial for the first two passes that build after 26 Nov 2026. Round 33 Step 1 was told on
-  26 Nov; where its frozen plan differs, the plan wins. Those passes log the time rows in campaign protocol "Time log".
+- **Trial and measurement.** The rules dated 26 Nov (this section's smoke, suite and review rules and the Mac job
+  queue) are on trial for two passes: Round 33 Step 1 (told on 26 Nov; where its frozen plan differs, the plan
+  wins) and the next pass after it. `scripts/preflight.py` is a standing check from 26 Nov (`notes/minimum_tests.md`).
+  The two trial passes log the time rows in campaign protocol "Time log".
   The thread that closes the second pass compares them with `notes/decisions/ops_audit/time_audit.md` in
   `notes/decisions/ops_audit/trial_review.md` and brings it to the owner.
 

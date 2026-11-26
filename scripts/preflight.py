@@ -2,15 +2,21 @@
 
 Usage:  python3 scripts/preflight.py EXPECT.json
 
-EXPECT.json is one small JSON object frozen with the plan. Only `job` is required; every other check runs only when
-its key is present (`mac_power` defaults to true on macOS). Relative paths resolve against `job`; a relative `job`
-resolves against the current folder; `python` must be absolute.
-  job (the job copy); python (the launch interpreter, whose engine_provenance() runs in the job copy); evaluation
-  (true: python sits in a venv folder named py-rust023, reports official True, and must be given); host or host_from
-  (a host, bare "Mac.lan" or prefixed "mac:Mac.lan", or a record file with a "host" key; equals gethostname());
-  pins ({path: sha256}: models, the native module); models (each with manifest.json in its run folder, the parent
-  of ckpt/); notes (present in the job copy); workers (at most the physical cores); out, min_free_gb (free GB on the
-  output's filesystem); mac_power (`pmset -g batt` says Now drawing from 'AC Power').
+EXPECT.json is one small JSON object frozen with the plan. Every key is required except `resume` and `mac_power`, so
+leaving a check out is a bad expectation file, not a pass; a stage with no models or notes writes an empty list.
+Relative paths resolve against `job`; `python` must be absolute.
+  job: the job copy. kind: "training" or "evaluation".
+  python: the launch interpreter; its engine_provenance() runs in the job copy. engine_wheel_sha256: the wheel sha256
+    that provenance must report. Evaluation also needs a venv folder named py-rust023 and official True.
+  host or host_from: a host, bare "Mac.lan" or prefixed "mac:Mac.lan", or a record file with a "host" key; equals
+    gethostname(). After a drift, the fresh write-once record is named in host_from by a logged amendment.
+  pins: {path: sha256}; every model must have a pin, and the native module goes here too.
+  models: each needs a readable JSON manifest.json in its run folder (the parent of ckpt/).
+  notes: relative paths inside the job copy that must exist there.
+  workers: at most the physical cores. out, min_free_gb: the output must be absent or an empty folder (a fresh run),
+    or with resume true a folder holding its manifest.json; free GB on its filesystem.
+  mac_power (required on macOS): "ac" (`pmset -g batt` says Now drawing from 'AC Power') or "owner:<log row ts>",
+    the owner's battery permission for this launch.
 
 Prints `PASS <check>: ...` or `FAIL <check>: <path>: expected <x>, found <y>`, then one summary line for the campaign
 log launch row. Exit 0 when all pass, 1 when any fails, 2 for a bad expectation file. It writes nothing.
@@ -40,8 +46,10 @@ OFFICIAL_VENV = "py-rust023"
 AC = "Now drawing from 'AC Power'"
 PROVENANCE = ("import json,sys; sys.path.insert(0,'scripts'); import balatro_wrappers as b; "
               "print(json.dumps(b.engine_provenance()))")
-KEYS = {"job": str, "python": str, "evaluation": bool, "host": str, "host_from": str, "pins": dict, "models": list,
-        "notes": list, "workers": int, "out": str, "min_free_gb": (int, float), "mac_power": bool}
+KEYS = {"job": str, "kind": str, "python": str, "engine_wheel_sha256": str, "host": str, "host_from": str,
+        "pins": dict, "models": list, "notes": list, "workers": int, "out": str, "min_free_gb": (int, float),
+        "resume": bool, "mac_power": str}
+REQUIRED = {"job", "kind", "python", "engine_wheel_sha256", "pins", "models", "notes", "workers", "out", "min_free_gb"}
 
 
 def _pmset() -> str:
@@ -96,7 +104,7 @@ def check_job(e, job, env):
 
 
 def check_python(e, job, env):
-    py, ev = e["python"], e.get("evaluation", False)
+    py, ev = e["python"], e["kind"] == "evaluation"
     if not os.path.isabs(py) or not os.access(py, os.X_OK):
         return "", ["{}: expected an absolute path to an executable interpreter, found none".format(py)]
     venv = Path(py).parent.parent.name          # never resolve(): a venv's bin/python links to the base Python
@@ -106,6 +114,9 @@ def check_python(e, job, env):
         prov = env.provenance(py, job)
     except Exception as x:                    # an ImportError here is itself the wrong-interpreter case
         return "", bad + ["{}: expected engine_provenance() from {}, found {}: {}".format(py, job, type(x).__name__, x)]
+    if prov.get("wheel_sha256") != e["engine_wheel_sha256"]:
+        bad.append("{}: expected engine wheel sha256 {}, found {} (wheel {})".format(
+            py, e["engine_wheel_sha256"], prov.get("wheel_sha256"), prov.get("wheel")))
     if ev and prov.get("official") is not True:
         bad.append("{}: expected engine_provenance() official True for evaluation, found {!r} (wheel {})".format(
             py, prov.get("official"), prov.get("wheel")))
@@ -140,20 +151,31 @@ def check_pins(e, job, env):
 
 
 def check_models(e, job, env):
-    bad = []
+    bad, pinned = [], {rel(job, p) for p in e["pins"]}
     for m in e["models"]:
         p = rel(job, m)
         run = p.parent.parent if p.parent.name == "ckpt" else p.parent
+        mf = run / "manifest.json"
         if not p.is_file():
             bad.append("{}: expected the model, found no file".format(p))
-        elif not (run / "manifest.json").is_file():
-            bad.append("{}: expected training manifest {}, found none".format(p, run / "manifest.json"))
-    return "{} models with training manifests".format(len(e["models"])), bad
+            continue
+        if p not in pinned:
+            bad.append("{}: expected a sha256 pin for the model in pins, found none".format(p))
+        try:
+            ok = isinstance(json.loads(mf.read_text()), dict)
+        except (OSError, ValueError):
+            ok = False
+        if not ok:
+            bad.append("{}: expected a readable JSON training manifest {}, found {}".format(
+                p, mf, "an unreadable file" if mf.exists() else "none"))
+    return "{} models pinned, with training manifests".format(len(e["models"])), bad
 
 
 def check_notes(e, job, env):
-    bad = ["{}: expected the note in the job copy, found none".format(rel(job, n))
-           for n in e["notes"] if not rel(job, n).is_file()]
+    outside = [n for n in e["notes"] if os.path.isabs(n) or ".." in Path(n).parts]
+    bad = ["{}: expected a note inside the job copy, found a path outside it".format(n) for n in outside] + [
+        "{}: expected the note in the job copy, found none".format(job / n)
+        for n in e["notes"] if n not in outside and not (job / n).is_file()]
     return "{} notes present".format(len(e["notes"])), bad
 
 
@@ -164,39 +186,55 @@ def check_workers(e, job, env):
         "workers: expected 1 to {} (physical cores), found {}".format(cores, n)]
 
 
-def check_disk(e, job, env):
-    p = rel(job, e.get("out", "."))
+def check_out(e, job, env):
+    out, bad = rel(job, e["out"]), []
+    if e.get("resume"):
+        if not (out / "manifest.json").is_file():
+            bad.append("{}: expected a resume folder holding its manifest.json, found {}".format(
+                out, "a folder without one" if out.is_dir() else "none"))
+    elif out.exists() and not (out.is_dir() and not any(out.iterdir())):
+        bad.append("{}: expected a fresh output (absent or an empty folder), found {}".format(
+            out, "a non-empty folder" if out.is_dir() else "a file"))
+    p = out
     while not p.exists() and p.parent != p:   # the output folder may not exist yet; never create it
         p = p.parent
-    free, need = env.free_gb(p), e.get("min_free_gb", 0)
-    return "{:.1f} GB free at {}".format(free, p), [] if free >= need else [
-        "{}: expected at least {} GB free, found {:.1f} GB".format(p, need, free)]
+    free, need = env.free_gb(p), e["min_free_gb"]
+    if free < need:
+        bad.append("{}: expected at least {} GB free, found {:.1f} GB".format(p, need, free))
+    return "{} {}, {:.1f} GB free".format(out, "resume" if e.get("resume") else "fresh", free), bad
 
 
 def check_mac_power(e, job, env):
-    text = env.pmset()
+    text, want = env.pmset(), e.get("mac_power")
     line = next((ln.strip() for ln in text.splitlines() if "drawing from" in ln), (text.strip() + "\n").split("\n")[0])
+    if want is None:
+        return line, ['mac_power: expected "ac" or "owner:<log row ts>" in the expectation file, found none']
+    if want.startswith("owner:"):
+        return "{} (battery allowed by the owner, {})".format(line, want), []
     return line, [] if AC in text else ["pmset -g batt: expected {}, found {}".format(AC, line)]
 
 
 CHECKS = [  # (name, runs when, check)
     ("job", lambda e, env: True, check_job),
-    ("python", lambda e, env: "python" in e, check_python),
-    ("host", lambda e, env: "host" in e or "host_from" in e, check_host),
-    ("pins", lambda e, env: "pins" in e, check_pins),
-    ("models", lambda e, env: "models" in e, check_models),
-    ("notes", lambda e, env: "notes" in e, check_notes),
-    ("workers", lambda e, env: "workers" in e, check_workers),
-    ("disk", lambda e, env: "out" in e or "min_free_gb" in e, check_disk),
-    ("mac_power", lambda e, env: e.get("mac_power", env.system() == "Darwin"), check_mac_power),
+    ("python", lambda e, env: True, check_python),
+    ("host", lambda e, env: True, check_host),
+    ("pins", lambda e, env: True, check_pins),
+    ("models", lambda e, env: True, check_models),
+    ("notes", lambda e, env: True, check_notes),
+    ("workers", lambda e, env: True, check_workers),
+    ("out", lambda e, env: True, check_out),
+    ("mac_power", lambda e, env: env.system() == "Darwin", check_mac_power),
 ]
 
 
 def load(path: str) -> dict:
     """The expectation file, or ValueError: unknown keys and wrong types refuse, so a typo never skips a check."""
     e = json.loads(Path(path).read_text())
-    if not isinstance(e, dict) or "job" not in e:
-        raise ValueError("expected a JSON object with a job key")
+    if not isinstance(e, dict):
+        raise ValueError("expected a JSON object")
+    missing = sorted(REQUIRED - set(e)) + ([] if "host" in e or "host_from" in e else ["host or host_from"])
+    if missing:
+        raise ValueError("missing keys {}: every check is required (an empty list where nothing applies)".format(missing))
     for k, v in e.items():
         t = KEYS.get(k)
         if t is None:
@@ -206,8 +244,10 @@ def load(path: str) -> dict:
     if not all(isinstance(x, str) for k in ("models", "notes") for x in e.get(k, [])) or \
             not all(isinstance(x, str) for x in e.get("pins", {}).values()):
         raise ValueError("models, notes and pins values must be strings")
-    if e.get("evaluation") and "python" not in e:
-        raise ValueError("evaluation needs python: the interpreter check is what catches a non-official engine")
+    if e["kind"] not in ("training", "evaluation"):
+        raise ValueError("kind must be training or evaluation, found {!r}".format(e["kind"]))
+    if "mac_power" in e and e["mac_power"] != "ac" and not e["mac_power"].startswith("owner:"):
+        raise ValueError('mac_power must be "ac" or "owner:<log row ts>", found {!r}'.format(e["mac_power"]))
     return e
 
 
