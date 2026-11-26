@@ -1,0 +1,32 @@
+path	blob	last_commit	outside_inputs (mechanical grep: paths outside git, raw results, git refs)
+logs/shop01_readouts.py	4d54e43af382336e4ffb4cb9bdaebbacc2db5bea	a383850fc 2026-11-02	runs/shop01_labels_r2; runs/shop01_labels_r{r}; runs/shop01_r0_s1; runs/shop01_s1; runs/shop01_sK/bc_log.json; runs/shop01_sK_panel/results.json; runs/shop01_s{k}; runs/shop01b_sK* ...
+logs/shop01b/result_review/check_verdict.py	4d2b51e452835bc032ef8b63c474550c18496f06	56acdd486 2026-11-02	/home/lostcase/personal_projects/balatro_rl; results.json
+notes/decisions/disk/scratch_edits/shop14_work_build/changes.patch	f854c6266dbc7139fe8cdc192449488855ce5b01	3afdfedc9 2026-11-17	none found (data/ and notes/ only)
+notes/decisions/rust_port/first_campaign/results/scripts/ownshop_readouts.py	7b8708c5cd3c5f49b9f129112bddddeb24f06f22	af0acb641 2026-11-10	none found (data/ and notes/ only)
+notes/decisions/rust_port/first_campaign/results/scripts/shop_decisions.py	ad8eeb722e2193d353af0f96128773e989e349a3	c4c2b6f79 2026-11-10	none found (data/ and notes/ only)
+notes/decisions/rust_port/round24/facts/records_facts.py	af2ee86672a02e7c61cf629255340fa10e70a2f6	df7cdf990 2026-11-18	none found (data/ and notes/ only)
+notes/decisions/rust_port/round24/smoke_compare.py	e07fd675f6d811b88672586c564bc42926f4f993	be22c2e19 2026-11-18	results.json; results.json.gz
+notes/decisions/rust_port/round25/facts/econ_facts.py	474e7329d8b11e98e68a824689cdf425ca95c6ac	8239d05ef 2026-11-19	none found (data/ and notes/ only)
+notes/decisions/rust_port/round25/facts/offer_facts.py	35016744215db8a710d6941cbdd17ee688a0280a	e7987be42 2026-11-19	.jsonl
+notes/decisions/rust_port/round27/facts/data_facts.py	c6697060635a482ff1510772e43700aab7246bda	91cf3f0a1 2026-11-20	.jsonl.gz; ~/.cache/jdvenvs/py-rust023/bin/python; ~/personal_projects/balatro_rl/archive/shop25; ~/personal_projects/balatro_rl/archive/shop25/
+notes/decisions/rust_port/round28/facts/data_facts.py	5d538624b516dbb31242e1a798672d45c6d53cc3	527b62a6a 2026-11-21	.jsonl; .jsonl.gz; archive/round27; archive/round27/from_mac/B; archive/shop25; results.json; ~/.cache/jdvenvs/py-rust023/bin/python; ~/personal_projects/balatro_rl ...
+notes/decisions/rust_port/round29/facts/data_facts.py	82288e8b857642aca5bdf9d48c99361e37be519e	ba38b1db1 2026-11-21	.jsonl; .jsonl.gz; archive/round27; archive/round27/from_mac/stageA_treatment/ckpt; archive/round28; archive/shop25; ~/.cache/jdvenvs/py-rust023/bin/python; ~/personal_projects/balatro_rl
+notes/decisions/rust_port/round29/facts/engine_probe.py	5471d7c08f2c99d5b760b1ee11ed1dc0858a052c	ba38b1db1 2026-11-21	~/.cache/jdvenvs/py-rust023/bin/python
+notes/decisions/rust_port/round29/stageB/secondaries.py	81161d6b63f3521d94118ebffe9581fbf99bd59d	9459bfdb5 2026-11-23	.jsonl.gz; results.json.gz; ~/.cache/jdvenvs/py-rust023/bin/python
+notes/decisions/rust_port/shop04/results/failure_readouts.py	c73c1f55dc55fccf6d289389e9101bfcc52c58ec	4a6be5e47 2026-11-10	none found (data/ and notes/ only)
+notes/decisions/rust_port/shop05/facts/ankh_replay.py	d8df5ee34733abc98542434ead986319165da465	48a121cc1 2026-11-11	~/jru/venvs/py-rust023; ~/jru/wt_launch
+notes/decisions/rust_port/shop05/results/step1_readouts.py	7a5426a4a0bc3ced453d8d70beaa680bdb820f34	3c4dcf276 2026-11-11	none found (data/ and notes/ only)
+notes/decisions/rust_port/shop05/results/step1_sales_review.py	513440758087895842015c6278ccd5d5dac4391a	ef224d0f6 2026-11-11	none found (data/ and notes/ only)
+notes/decisions/rust_port/shop06/facts/board_facts.py	031245a6bfdeface4cc5a3d6b495d22f9311102d	262b6281e 2026-11-11	/home/lostcase/personal_projects/balatro_rl/.balatro/lib/python3.13/site-packages/jackdaw/engine/data/centers.json
+notes/decisions/rust_port/shop06/results/af_review.py	356e08e582117902639255c63c2937b932cc02d8	b40c4da3c 2026-11-11	none found (data/ and notes/ only)
+notes/decisions/rust_port/shop07/facts/g1_facts.py	51217587f900fd2bed7c17dc75147d6aaecedaf6	036aad7fb 2026-11-11	none found (data/ and notes/ only)
+notes/decisions/rust_port/shop26/facts/ao_targets/count_targets.py	7f4ee72d1686a0402c6cb02eb116cfaeb1f2abce	6b78ea722 2026-11-19	/home/lostcase/.cache/jdrust/src/crates/jackdaw-data/src/generated.rs
+notes/decisions/rust_port/shop26/facts/buy_probability/extras.py	4da9034a07138e68c173b0b18fb6246b1d54b58e	c4a164f7b 2026-11-19	.jsonl.gz; /home/lostcase/.t3/worktrees/balatro_rl/joker-order-training-pl-959a930212052f25; /home/lostcase/personal_projects/balatro_rl/archive/round24
+notes/decisions/rust_port/shop26/facts/copy_jokers/extras.py	7160333c17c5814984bd84e502b5189aaf815d30	9df428125 2026-11-19	/home/lostcase/personal_projects/balatro_rl/data
+notes/decisions/rust_port/shop26/facts/copy_jokers/sizing.py	9354622aee6338e544545ab520b849a58e862d87	9df428125 2026-11-19	/home/lostcase/personal_projects/balatro_rl/data
+notes/decisions/rust_port/shop26/facts/protected/count_protected.py	0549296c87478563d14e76d178c1ff1b5285a576	035d337cb 2026-11-19	/home/lostcase/.cache/jdrust/src/crates/jackdaw-data/src/generated.rs
+notes/decisions/shop_speedup_prototype/panel_check.py	17a500c04d6e294145862bf8e9401c72f5175c4f	bdb7f3b03 2026-10-18	/Users/garfield007/personal_projects/balatro_rl
+notes/research/spectral_probe/analyse_sources.py	d9b21e763a9c840440b444ded243bc6473121cae	a885298a6 2026-11-07	none found (data/ and notes/ only)
+notes/research/spectral_probe/measure_sources.py	33fec159ea01c3a01c98e676b4eb6809e3d5252d	a885298a6 2026-11-07	runs/{a.agent}/final.zip
+scripts/shop01_lanes.sh	ddeaf7b2fff03c64e40d9f2e351e9e4fe739b9eb	9375ef715 2026-11-01	results.json; runs/; runs/shop01_gate_; runs/shop01_lanes.lock
+scripts/shop01b_lanes.sh	fd662e8f75cb6434be0c741bd22c620f6ed0045f	a383850fc 2026-11-02	results.json; runs/; runs/shop01b_gate_; runs/shop01b_lanes.lock

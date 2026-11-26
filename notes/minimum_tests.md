@@ -15,5 +15,10 @@ that really happened, with the date and the incident.
    runs the same check. Incident: an audit found nothing forced a new arm or route to keep AO, worth +0.31 blinds
    per game.
 
+6. **Per-game CSVs gzipped** (owner, 24 Nov 2026; `notes/decisions/data_csv_gz/`): from the Round 33 conversion on,
+   `scripts/gzip_data_csv.py check` passes and `tests/test_data_csv_gz.py` passes, before a panel is recorded and
+   after it. Incident: post-record scripts left 63 cells with `blinds.csv.gz` beside plain streams, so readers had to
+   special-case one file; a stray plain twin now makes the readers refuse the cell.
+
 Run more only when the pass changes something these do not cover (for example `native/` or the observation code: then
 the golden-record check), and say why.

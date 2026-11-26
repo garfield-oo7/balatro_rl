@@ -1,0 +1,4 @@
+files: af_changes.csv.gz af_sales.csv.gz blinds.csv.gz events.csv.gz game_end.csv.gz hand_events.csv.gz hands.csv.gz identity.json runs.csv.gz visits.csv.gz
+  shop02_s1 A: runs columns compared 21 (new only: []); event columns compared; visit columns compared 20 (timing excluded: ['decision_seconds', 'valuation_seconds']); new identity keys [] = []
+compare_job against the played games: identical
+runs.csv: 10 games, blinds ['23', '15', '16', '14', '8', '14', '13', '0', '5', '14']

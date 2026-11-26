@@ -20,6 +20,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 import rust_scripted_shop as rss  # noqa: E402
 import rust_shop_panel as rsp  # noqa: E402
 import shop26_stage_c as sc  # noqa: E402
@@ -340,7 +341,8 @@ def _record(monkeypatch, agents, receipt, sha, *extra):
 
 
 def _rows(path: Path) -> list[dict]:
-    return list(csv.DictReader(open(path)))
+    with rf.open_text(path, newline="") as f:
+        return list(csv.DictReader(f))
 
 
 def test_a_split_cell_is_exported_once_with_both_blocks(tmp_path, monkeypatch, real):
@@ -361,7 +363,7 @@ def test_a_split_cell_is_exported_once_with_both_blocks(tmp_path, monkeypatch, r
             assert {int(x["seed"]) for x in _rows(folder / "game_end.csv")} == set(B1 + B2)
             assert {int(x["seed"]) for x in _rows(folder / "blinds.csv")} == set(B1 + B2)
             assert {int(x["seed"]) for x in _rows(folder / "ao_firings.csv")} == set(B1 + B2)
-            assert (folder / "c_opp.csv").exists()
+            assert rf.exists(folder / "c_opp.csv")
             assert sorted(int(x["seed"]) for x in _rows(data / "shop26c/C1/per_seed.csv") if x["agent"] == f"{a}+shopAO1C") \
                 == B1 + B2
             (s,) = [x for x in _rows(data / "shop26c/C1/eval_summary.csv") if x["agent"] == f"{a}+shopAO1C"]
@@ -385,7 +387,7 @@ def test_a_cell_off_its_validated_union_is_not_exported(tmp_path, monkeypatch, r
         _record(monkeypatch, COPIES[:2], receipt, sha)
     assert not data.exists()
     _record(monkeypatch, COPIES[1:3], receipt, sha)                          # the complete, valid cells still export
-    assert (data / "shop26c/C1/shop_baseline" / f"{COPIES[1]}+shopAO1C" / "runs.csv").exists()
+    assert rf.exists(data / "shop26c/C1/shop_baseline" / f"{COPIES[1]}+shopAO1C" / "runs.csv")
 
 
 def test_the_record_route_refuses_a_changed_shard_or_a_wrong_receipt(tmp_path, monkeypatch, real):

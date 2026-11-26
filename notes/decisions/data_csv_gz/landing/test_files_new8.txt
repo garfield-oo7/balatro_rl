@@ -1,0 +1,8 @@
+tests/test_round32.py
+tests/test_round32_p2_stage2b.py
+tests/test_shop26c_admission.py
+tests/test_shop26c_c2.py
+tests/test_shop26c_close.py
+tests/test_shop26c_eval.py
+tests/test_shop26c_launch.py
+tests/test_shop26c_t8.py

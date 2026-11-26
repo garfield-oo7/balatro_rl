@@ -23,12 +23,15 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import raw_files as rf  # noqa: E402
+
 TIMING = {"valuation_seconds", "decision_seconds"}
 NEW_VISIT_ZERO = {"rule_actions"}
 
 
 def _csv(path: Path) -> list[dict]:
-    return list(csv.DictReader(open(path))) if path.exists() else []
+    return list(csv.DictReader(rf.open_text(path))) if rf.exists(path) else []
 
 
 def _s(v) -> str:

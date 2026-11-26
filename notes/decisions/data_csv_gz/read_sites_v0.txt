@@ -1,0 +1,348 @@
+scripts/boss_list.py:144:    for r in csv.DictReader(open(path), delimiter="\t"):
+scripts/boss_list.py:159:            got = hashlib.sha256(ROUND30_LIST.read_bytes()).hexdigest()
+scripts/boss_list.py:175:            for row in csv.DictReader(h):
+scripts/board_matched.py:100:    recorded = {int(r["seed"]): r for r in csv.DictReader(open(fa.RUNS / f"{fatal_agent}+shopC" / "runs.csv"))}
+scripts/board_matched.py:197:        text = "\n".join(summarize(list(csv.DictReader(open(csv_path))), sides))
+scripts/board_matched.py:209:        for line in open(ck):
+scripts/board_matched.py:242:    text = "\n".join(summarize(list(csv.DictReader(open(csv_path))), sides))
+scripts/round27_check.py:124:rel, resolve, sha256_file, canonical = sc.rel, sc.resolve, sc.sha256_file, sc.canonical
+scripts/round27_check.py:244:    raw = resolve(path).read_bytes()
+scripts/round27_check.py:265:    for line in resolve(path).read_text().splitlines():
+scripts/round27_check.py:287:    return {r["out"]: r["owner"] for r in csv.DictReader(open(SHOP25_CHUNKS), delimiter="\t")}
+scripts/round27_check.py:706:        got = sha256_file(f) if f.exists() else None
+scripts/round27_check.py:716:    print(f"pin-archive {a.set}: {len(lines)} files -> {rel(out)} sha256 {sha256_file(out)}")
+scripts/round27_check.py:733:    facts = {(int(r["copy"]), int(r["deal"])) for r in csv.DictReader(open(STAGE_A_PAIRS), delimiter="\t")}
+scripts/round27_check.py:743:              f"({', '.join(f'copy {k} {len(v)}' for k, v in lists.items())}); sha256 {sha256_file(od / name)}")
+scripts/round27_check.py:785:                             f"sha256 {sha256_file(out)}"]))
+scripts/round27_check.py:845:         "inputs": {"pins": sha256_file(resolve(a.pins)), "treatment": [o["sha256"] for o in touts],
+scripts/round27_check.py:871:            lines.append(f"sizing record -> {rel(p)} sha256 {sha256_file(p)}")
+scripts/round27_check.py:887:    rows = list(csv.DictReader(open(resolve(path)), delimiter="\t"))
+scripts/round29_check.py:171:rel, resolve, sha256_file, canonical = sc.rel, sc.resolve, sc.sha256_file, sc.canonical
+scripts/round29_check.py:834:        if want.get(p) != sha256_file(ROOT / p):
+scripts/round29_check.py:835:            raise Refused(f"{p}: sha256 {sha256_file(ROOT / p)[:16]} is not the pinned {str(want.get(p))[:16]}")
+scripts/round29_check.py:900:            if known.get(f"./{p}", known.get(p)) != sha256_file(f):
+scripts/round29_check.py:950:        for r in csv.DictReader(open(ROOT / p)):
+scripts/round29_check.py:1203:           "report": rel(rep), "report_sha256": sha256_file(rep)}
+scripts/round29_check.py:1204:    with open(rp, "x") as f:
+scripts/round29_check.py:1206:    print(f"receipt {gate} -> {rel(rp)} sha256 {sha256_file(rp)}")
+scripts/round29_check.py:1211:    raw = resolve(path).read_bytes()
+scripts/round29_check.py:1232:        got = sha256_file(archive / p) if (archive / p).exists() else None
+scripts/round29_check.py:1236:    lines += [f"{sha256_file(ROOT / p)}  {p}\n" for p in REPO_PINS]
+scripts/round29_check.py:1243:    print(f"pin-archive: {len(lines)} files -> {rel(out)} sha256 {sha256_file(out)}")
+scripts/round29_check.py:1258:    if PAIRS_TSV.exists() and PAIRS_TSV.read_text() != text:
+scripts/round29_check.py:1268:              f"({', '.join(f'copy {k} {len(v)}' for k, v in lists.items())}); sha256 {sha256_file(od / name)}")
+scripts/round29_check.py:1271:          f"pairs.tsv sha256 {sha256_file(od / 'pairs.tsv')}")
+scripts/round29_check.py:1306:        if not name.endswith(".gz") or (rec.get(f"ckpt/{name[:-3]}") or {}).get("gz_sha256") != sha256_file(ck):
+scripts/round29_check.py:1330:        raw = resolve(path).read_bytes()
+scripts/round29_check.py:1426:                      outs + others, {"pins": sha256_file(resolve(a.pins))})
+scripts/round29_check.py:1431:                  outs + others, {"pins": sha256_file(resolve(a.pins))})
+scripts/round29_check.py:1446:    if not PAIRS_TSV.exists() or PAIRS_TSV.read_text() != text:
+scripts/round29_check.py:1475:         "inputs": {"pins": sha256_file(resolve(a.pins)), "treatment": [o["sha256"] for o in touts],
+scripts/round29_check.py:1477:                    "timing_files": {str(f): sha256_file(f) for f in t_files + ref_files}}}
+scripts/round29_check.py:1501:                  f"{rec['exposure_floor']}, about {rec['projected_hours']:.1f} Mac h -> {rel(p)} sha256 {sha256_file(p)}"]
+scripts/round29_check.py:1564:    sha = sha256_file(out)
+scripts/round29_check.py:1638:         "list_file": a.list, "list_sha256": sha256_file(resolve(a.list)), "receipt": a.receipt,
+scripts/round29_check.py:1650:    rows = list(csv.DictReader(open(resolve(path)), delimiter="\t"))
+scripts/round29_check.py:1714:                    "chunks_tsv_sha256": sha256_file(resolve(a.chunks))}, "reassignments": moves, "chunks": bound}
+scripts/round29_check.py:1734:    print("\n".join(lines + [f"stage-b -> {rel(p)} sha256 {sha256_file(p)}"]))
+scripts/round27_record.py:50:    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+scripts/round27_record.py:183:    b = {(r["agent"], int(r["seed"])): (int(r["blinds"]), 0) for r in csv.DictReader(open(per_seed))}
+scripts/round24_replay.py:104:        with gzip.open(tmp, "wt") as f:
+scripts/round24_replay.py:174:    got = hashlib.sha256((root / model_path).read_bytes()).hexdigest()
+scripts/round28_check.py:149:rel, resolve, sha256_file, canonical = sc.rel, sc.resolve, sc.sha256_file, sc.canonical
+scripts/round28_check.py:241:    return {(int(r["copy"]), int(r["deal"])) for p in FACT_TSVS for r in csv.DictReader(open(p), delimiter="\t")}
+scripts/round28_check.py:282:        got = sha256_file(archive / p) if (archive / p).exists() else None
+scripts/round28_check.py:306:    print(f"pins: {len(lines)} archive files -> {rel(pins)} sha256 {sha256_file(pins)}")
+scripts/round28_check.py:311:    print(f"{rel(lst)}: sha256 {sha256_file(lst)}")
+scripts/round28_check.py:980:                  {"pins": sha256_file(resolve(a.pins))})
+scripts/round28_check.py:1066:    if resolve(a.list).read_text() != list_text(lists):
+scripts/round28_check.py:1299:        with open(p, "x") as f:
+scripts/round28_check.py:1332:           "report": rel(rep), "report_sha256": sha256_file(rep)}
+scripts/round28_check.py:1333:    with open(rp, "x") as f:
+scripts/round28_check.py:1335:    print(f"receipt {gate} -> {rel(rp)} sha256 {sha256_file(rp)}")
+scripts/round28_check.py:1361:         "list_sha256": sha, "inputs": {"pins": sha256_file(resolve(a.pins)), "rerun": [o["sha256"] for o in routs],
+scripts/round28_check.py:1401:              f"sizing record -> {rel(sp)} sha256 {sha256_file(sp)}"]
+scripts/round28_check.py:1438:    raw = resolve(path).read_bytes()
+scripts/round28_check.py:1501:                                         f"sha256 {sha256_file(out)}" + ("; empty: zero B1 games expected, no B1 job"
+scripts/round28_check.py:1506:                                                          "list_sha256": sha256_file(out)},
+scripts/round28_check.py:1512:    rows = list(csv.DictReader(open(resolve(path)), delimiter="\t"))
+scripts/round28_check.py:1628:    raw = resolve(a.verdict).read_bytes()
+scripts/shop01_gates.py:68:    want = {int(r["seed"]): tuple(r[f] for f in FIELDS) for r in csv.DictReader(open(data / "shop_baseline" / f"{base}+shopC" / "runs.csv"))}
+scripts/panel_compare.py:31:    return list(csv.DictReader(open(path))) if path.exists() else []
+scripts/shop14_check.py:82:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop14_check.py:120:    raw = path.read_bytes()
+scripts/shop14_check.py:142:    lines = [ln.split() for ln in FINALS_PIN.read_text().splitlines() if ln.strip()]
+scripts/shop14_check.py:146:        got = sha256_file(f) if f.exists() else None
+scripts/shop14_check.py:221:    print(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)}); {len(cells)} cells")
+scripts/shop14_check.py:335:           "expected": {"path": rel(epath), "sha256": sha256_file(epath) if epath.exists() else None},
+scripts/shop14_check.py:442:    changed = [rel(p) for p, s in zip(ps, hashes) if sha256_file(p) != s]
+scripts/shop14_check.py:515:    inputs[rel(resolve(a.validity))] = sha256_file(resolve(a.validity))
+scripts/shop06_check.py:49:    tree = ast.parse(FACTS.read_text())
+scripts/shop06_check.py:139:        rows = list(csv.DictReader(open(f))) if f.exists() else []
+scripts/round30_f1_validity.py:44:    with open(path) as f:
+scripts/round30_f1_validity.py:45:        for r in csv.DictReader(f, delimiter="\t"):
+scripts/round30_f1_validity.py:62:    for line in (shop19 / "mac_sha256.txt").read_text().splitlines():
+scripts/round30_f1_validity.py:66:    with gzip.open(STEP5, "rt") as f:
+scripts/round30_f1_validity.py:67:        for r in csv.DictReader(f, delimiter="\t"):
+scripts/round30_f1_validity.py:79:            raw = f.read_bytes()
+scripts/round30_f1_validity.py:159:    pairs = list(csv.DictReader(open(ROOT / "data" / "round29_lhf_980000" / "pairs.csv")))
+scripts/round30_f1_validity.py:165:    rows = list(csv.DictReader(open(SB / "progress.tsv"), delimiter="\t"))
+scripts/round31_check.py:784:        return [(copy_from_name(a), int(d)) for a, d in (x.split() for x in (R.OUT / f"{n}.txt").read_text().splitlines())]
+scripts/rust_shop_panel.py:268:    out = {"model_sha256": hashlib.sha256((ROOT / model_path).read_bytes()).hexdigest(),
+scripts/rust_shop_panel.py:398:            for i, line in enumerate(open(path)):
+scripts/rust_shop_panel.py:482:            with gzip.open(tmp, "wt") as f:
+scripts/rust_shop_panel.py:731:            keep = [row for row in csv.DictReader(open(out / name)) if key(row) not in names] if (out / name).exists() else []
+scripts/rust_shop_panel.py:743:    recorded = list(csv.DictReader(open(per_seed))) if per_seed.exists() else []
+scripts/rust_shop_panel.py:995:    for n, line in enumerate(open(path) if text is None else text.splitlines(), 1):
+scripts/rust_shop_panel.py:1036:        got = hashlib.sha256(Path(args.lh_deal_list).read_bytes()).hexdigest()
+scripts/rust_shop_panel.py:1088:              "file_sha256": file_sha256 or hashlib.sha256(Path(args.lh_deal_list).read_bytes()).hexdigest()} if lists
+scripts/rust_shop_panel.py:1117:    raw = Path(path).read_bytes()
+scripts/rust_shop_panel.py:1197:        raw = Path(args.lh_deal_list).read_bytes()      # read once: these bytes are hashed, parsed and sent to workers
+scripts/rust_shop_panel.py:1345:    raw = Path(path).read_bytes()
+scripts/rust_shop_panel.py:1399:    raw = Path(path).read_bytes()
+scripts/rust_shop_panel.py:1490:        raw = Path(args.lh_deal_list).read_bytes()      # read once: these bytes are hashed, parsed and sent to workers
+scripts/rust_shop_panel.py:1589:        got = hashlib.sha256((ROOT / agent_row(agent)[0]).read_bytes()).hexdigest()
+scripts/rust_shop_panel.py:1617:    raw = Path(args.record_from).read_bytes()
+scripts/rust_shop_panel.py:1666:    raw = Path(args.record_from).read_bytes()          # read once: hashed against the receipt, then parsed
+scripts/rust_shop_panel.py:1721:    raw = Path(path).read_bytes()
+scripts/rust_shop_panel.py:1788:    raw = Path(path).read_bytes()
+scripts/rust_shop_panel.py:1898:        raw = Path(args.lh_deal_list).read_bytes()      # read once: these bytes are hashed, parsed and sent to workers
+scripts/rust_shop_panel.py:2003:        got = hashlib.sha256((ROOT / agent_row(agent)[0]).read_bytes()).hexdigest()
+scripts/rust_shop_panel.py:2030:    raw = Path(args.record_from).read_bytes()
+scripts/rust_shop_panel.py:2064:    return hashlib.sha256(f.read_bytes()).hexdigest()
+scripts/rust_shop_panel.py:2076:    dc_sha = hashlib.sha256((ROOT / "scripts" / "dc_rule.py").read_bytes()).hexdigest()
+scripts/rust_shop_panel.py:2120:        file_sha = hashlib.sha256(Path(args.deal_list).read_bytes()).hexdigest()
+scripts/shop07_check.py:116:        x, y = (mine / f).read_bytes(), (ref / f).read_bytes()
+scripts/shop07_check.py:127:        return {r["seed"]: tuple(r[c] for c in G0_RUN_COLUMNS) for r in csv.DictReader(open(path))}
+scripts/shop07_check.py:163:            if not g.exists() or f.read_bytes() != g.read_bytes():
+scripts/shop15_check.py:88:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop15_check.py:152:    print(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)}); {len(cells)} cells")
+scripts/shop15_check.py:209:           "expected": {"path": rel(epath), "sha256": sha256_file(epath) if epath.exists() else None},
+scripts/shop15_check.py:278:    changed = [rel(p) for p, s in zip(ps, hashes) if sha256_file(p) != s]
+scripts/shop15_check.py:355:    with open(path, newline="") as f:
+scripts/shop15_check.py:356:        for r in csv.DictReader(f):
+scripts/shop15_check.py:381:    inputs[rel(resolve(a.validity))] = sha256_file(resolve(a.validity))
+scripts/shop15_check.py:387:    inputs[rel(pspath)] = sha256_file(pspath)
+scripts/shop08_check.py:112:        raw = Path(p).read_bytes()
+scripts/shop08_check.py:437:    for row in csv.DictReader(open(path)):
+scripts/shop10_check.py:151:rel, resolve, sha256_file, canonical = sc.rel, sc.resolve, sc.sha256_file, sc.canonical
+scripts/shop10_check.py:262:    raw = path.read_bytes()
+scripts/shop10_check.py:328:    esha = sha256_file(shop09_expected)
+scripts/shop10_check.py:356:                         "identity_sha256": sha256_file(ident_p), "identity_canonical_sha256": ov.canonical_sha256(ident),
+scripts/shop10_check.py:357:                         "runs_sha256": sha256_file(runs_p), "model_sha256": ident.get("model_sha256")}
+scripts/shop10_check.py:422:        lines.append(f"{sha256_file(out / n)}  {n}")
+scripts/shop10_check.py:447:    print(f"stage-one pins written: {rel(out)} (pins.sha256 {sha256_file(out / PINS_LIST)})")
+scripts/shop10_check.py:460:        elif listed and listed.get(n) != sha256_file(p):
+scripts/shop10_check.py:464:    if (pins / DIGEST_FILE).read_text().strip() != V2_DIGEST:
+scripts/shop10_check.py:485:    print(f"verify-pins: OK ({rel(resolve(a.pins_dir) / PINS_LIST)}, sha256 {sha256_file(resolve(a.pins_dir) / PINS_LIST)})")
+scripts/shop10_check.py:495:    return {**read_sha_list(pins / PINS_LIST), PINS_LIST: sha256_file(pins / PINS_LIST)}
+scripts/shop10_check.py:537:    lines, bad = [f"shop09 expected file {rel(SHOP09_EXPECTED)} sha256 {sha256_file(SHOP09_EXPECTED)}"], []
+scripts/shop10_check.py:653:    at = parse_attempt(ap.read_text()) if ap.exists() else {}
+scripts/shop10_check.py:682:    lines = [x for x in path.read_text().splitlines() if x.strip()]
+scripts/shop10_check.py:709:    if sha256_file(base) != starts.get(base_rel):
+scripts/shop10_check.py:774:                if sha256_file(zp) != ck.get("sha256"):
+scripts/shop10_check.py:803:    info["final_sha256"] = sha256_file(fz)
+scripts/shop10_check.py:849:    text = "\n".join(lines + [f"stage-two expected identities: {rel(out)} sha256 {sha256_file(out)}"]) + "\n"
+scripts/shop10_check.py:880:    print(f"smoke expected identities written: {rel(out)} (sha256 {sha256_file(out)}); every shop10v smoke identity "
+scripts/shop10_check.py:933:           "expected": {"path": rel(epath), "sha256": sha256_file(epath) if epath.exists() else None, "tool": None},
+scripts/shop10_check.py:987:    inputs[rel(path)] = sha256_file(path)
+scripts/shop10_check.py:1053:    raw = {p: p.read_bytes() for p in paths}           # Sol code r1 finding 2: each file read once; these bytes are hashed,
+scripts/shop10_check.py:1077:    changed = [rel(p) for s, p in shas.items() if sha256_file(p) != s]
+scripts/shop10_check.py:1197:    inputs[rel(data / "per_seed.csv")] = sha256_file(data / "per_seed.csv")
+scripts/shop10_check.py:1198:    inputs[rel(SHOP09_EXPECTED)] = sha256_file(SHOP09_EXPECTED)
+scripts/shop10_check.py:1207:            inputs[rel(p)] = sha256_file(p)
+scripts/failure_analysis.py:76:    return {int(r["seed"]): r for r in csv.DictReader(open(STEP0)) if r["player"] == kind and r["arm"] == "C"}
+scripts/failure_analysis.py:321:        recorded = {int(r["seed"]): r for r in csv.DictReader(open(RUNS / f"{agent}+shopC" / "runs.csv"))}
+scripts/failure_analysis.py:426:    rows = [r for f in paths for r in csv.DictReader(open(f))]
+scripts/shop25_check.py:156:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop25_check.py:340:    with open(p, newline="") as fh:
+scripts/shop25_check.py:341:        rows = list(csv.DictReader(fh, delimiter="\t"))
+scripts/shop25_check.py:403:            h = sha256_file(resolve(path))
+scripts/shop25_check.py:430:        seen.append(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)[:16]}); {len(cells)} cells")
+scripts/shop25_check.py:847:           "manifest": {rel(resolve(a.manifest)): sha256_file(resolve(a.manifest))} if a.manifest else None,
+scripts/shop25_check.py:1221:    inputs[rel(vp)] = sha256_file(vp)
+scripts/shop25_check.py:1300:        sp_doc["stage_a_readout"] = {rel(out): sha256_file(out)}
+scripts/shop25_check.py:1331:        raw = gzip.decompress(p.read_bytes()) if p.name.endswith(".gz") else p.read_bytes()
+scripts/round30_tracks.py:113:    rows = list(csv.DictReader(open(rec.PROGRESS), delimiter="\t"))
+scripts/round30_tracks.py:143:    with gzip.open(cache, "wb") as f:
+scripts/round30_tracks.py:152:    for p in csv.DictReader(open(PAIRS)):
+scripts/round30_tracks.py:369:    with gzip.open(cache, "rb") as f:
+scripts/round30_tracks.py:535:    with gzip.open(cache, "rb") as f:
+scripts/shop17_diagnose.py:68:    with open(p, "rb") as f:
+scripts/shop17_diagnose.py:670:        want = [ln.strip() for ln in compare.read_text().splitlines() if ln.strip().startswith(("shopAO", "shopOSAO",
+scripts/shop17_check.py:139:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop17_check.py:179:    raw = path.read_bytes()
+scripts/shop17_check.py:181:    pinned = [ln.split()[0] for ln in SHOP11_RESULTS_PIN.read_text().splitlines()
+scripts/shop17_check.py:233:        seen.append(f"{rel(SHOP11_E11)} sha256 {sha256_file(SHOP11_E11)}; LH2AO lh block version {lh.get('version')}")
+scripts/shop17_check.py:280:    print(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)}); {len(cells)} cells; LH2AO = recorded "
+scripts/shop17_check.py:452:           "expected": {"path": rel(epath), "sha256": sha256_file(epath) if epath.exists() else None},
+scripts/shop17_check.py:538:    changed = [rel(p) for p, s in zip(ps, hashes) if sha256_file(p) != s]
+scripts/shop17_check.py:616:    inputs[rel(resolve(a.validity))] = sha256_file(resolve(a.validity))
+scripts/shop19_money_facts.py:206:    with gzip.open(tmp, "wt") as f:
+scripts/shop19_money_facts.py:792:    me = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:8]
+scripts/shop20_check.py:100:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop20_check.py:183:            h = sha256_file(resolve(path))
+scripts/shop20_check.py:217:        seen.append(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)[:16]}); {len(cells)} cells")
+scripts/shop20_check.py:573:        inputs[rel(vp)] = sha256_file(vp)
+scripts/round30_f4_headroom.py:72:    pairs = {(int(r["copy"]), int(r["deal"])): r for r in csv.DictReader(open(ROOT / "data" / "round29_lhf_980000" /
+scripts/round30_f4_headroom.py:89:        won = {int(r["seed"]): int(r["won"]) for r in csv.DictReader(open(d / "runs.csv"))}
+scripts/round30_f4_headroom.py:90:        src = {int(r["seed"]): r["source"] for r in csv.DictReader(open(d / "fill.csv"))}
+scripts/round30_f4_headroom.py:94:        with gzip.open(d / "blinds.csv.gz", "rt") as f:
+scripts/round30_f4_headroom.py:95:            for b in csv.DictReader(f):
+scripts/round30_f4_headroom.py:197:    with open(a.list) as f:
+scripts/round30_f4_headroom.py:198:        for r in csv.DictReader(f, delimiter="\t"):
+scripts/shop11_check.py:86:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop11_check.py:113:    return Path(path).read_text().split()[0]
+scripts/shop11_check.py:122:    raw = path.read_bytes()
+scripts/shop11_check.py:158:    for line in FINALS_PIN.read_text().splitlines():
+scripts/shop11_check.py:163:        got = sha256_file(f) if f.exists() else None
+scripts/shop11_check.py:225:    print(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)}); each equals its shop10 base identity "
+scripts/shop11_check.py:322:           "expected": {"path": rel(epath), "sha256": sha256_file(epath) if epath.exists() else None},
+scripts/shop11_check.py:404:    raw = {p: p.read_bytes() for p in ps}
+scripts/shop11_check.py:436:    changed = [rel(p) for p, s in zip(ps, hashes) if sha256_file(p) != s]
+scripts/shop11_check.py:571:    inputs[rel(resolve(a.validity))] = sha256_file(resolve(a.validity))
+scripts/shop18_facts.py:77:        for line in p.read_text().splitlines():
+scripts/shop18_facts.py:84:def sha256_file(p: Path) -> str:
+scripts/shop18_facts.py:85:    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+scripts/shop18_facts.py:323:            sha = sha256_file(ROOT / mp)
+scripts/shop20_facts.py:132:def read_csv(p: Path):
+scripts/shop20_facts.py:135:    with open(p, newline="") as f:
+scripts/shop20_facts.py:136:        return list(csv.DictReader(f))
+scripts/shop20_facts.py:140:    return make_games(read_csv(folder / "runs.csv"), read_csv(folder / "blinds.csv"), read_csv(folder / "hands.csv"),
+scripts/shop20_facts.py:141:                      read_csv(folder / "lh_decisions.csv"))
+scripts/shop20_facts.py:746:                with open(f, "wb") as fb, gzip.GzipFile(fileobj=fb, mode="wb", mtime=0, filename="") as gz:
+scripts/shop26_expected_identity.py:46:        sha = hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+scripts/shop12_check.py:92:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop12_check.py:120:    for line in Path(path).read_text().splitlines():
+scripts/shop12_check.py:147:        got = sha256_file(f) if f.exists() else None
+scripts/shop12_check.py:162:    raw = path.read_bytes()
+scripts/shop12_check.py:265:    print(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)}); {len(cells)} cells")
+scripts/shop12_check.py:299:           "expected": {"path": rel(epath), "sha256": sha256_file(epath) if epath.exists() else None},
+scripts/shop12_check.py:379:    raw = {p: p.read_bytes() for p in ps}
+scripts/shop12_check.py:412:    changed = [rel(p) for p, s in zip(ps, hashes) if sha256_file(p) != s]
+scripts/shop12_check.py:426:    for i, line in enumerate(Path(path).read_text().splitlines(), 1):
+scripts/shop12_check.py:563:        inputs[rel(resolve(a.validity))] = sha256_file(resolve(a.validity))
+scripts/shop12_check.py:567:    inputs[rel(apath)] = sha256_file(apath)
+scripts/shop13_check.py:95:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop13_check.py:123:    for line in Path(path).read_text().splitlines():
+scripts/shop13_check.py:150:        got = sha256_file(f) if f.exists() else None
+scripts/shop13_check.py:165:    raw = path.read_bytes()
+scripts/shop13_check.py:259:    print(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)}); {len(cells)} cells")
+scripts/shop13_check.py:293:           "expected": {"path": rel(epath), "sha256": sha256_file(epath) if epath.exists() else None},
+scripts/shop13_check.py:373:    raw = {p: p.read_bytes() for p in ps}
+scripts/shop13_check.py:406:    changed = [rel(p) for p, s in zip(ps, hashes) if sha256_file(p) != s]
+scripts/shop13_check.py:476:        raw = p.read_bytes()
+scripts/shop13_check.py:633:        inputs[rel(resolve(a.validity))] = sha256_file(resolve(a.validity))
+scripts/shop16_check.py:112:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop16_check.py:133:    raw = path.read_bytes()
+scripts/shop16_check.py:135:    pinned = [ln.split()[0] for ln in SHOP15_RESULTS_PIN.read_text().splitlines()
+scripts/shop16_check.py:197:    print(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)}); {len(cells)} cells")
+scripts/shop16_check.py:346:           "expected": {"path": rel(epath), "sha256": sha256_file(epath) if epath.exists() else None},
+scripts/shop16_check.py:421:    changed = [rel(p) for p, s in zip(ps, hashes) if sha256_file(p) != s]
+scripts/shop16_check.py:500:def _read_csv(p: Path) -> list[dict]:
+scripts/shop16_check.py:501:    with open(p, newline="") as f:
+scripts/shop16_check.py:502:        return list(csv.DictReader(f))
+scripts/shop16_check.py:513:            per[k] = obelisk_stats(_read_csv(d / "blinds.csv"), _read_csv(d / "hands.csv"))
+scripts/shop16_check.py:514:            inputs += [f"{rel(d / f)} {sha256_file(d / f)}" for f in ("blinds.csv", "hands.csv")]
+scripts/shop16_check.py:523:        ref = [ln.rstrip("\n") for ln in resolve(a.compare).read_text().splitlines()]
+scripts/shop16_check.py:529:        out += [f"compare with {rel(resolve(a.compare))} (sha256 {sha256_file(resolve(a.compare))}): "
+scripts/shop16_check.py:566:    inputs[rel(resolve(a.validity))] = sha256_file(resolve(a.validity))
+scripts/shop16_check.py:574:    inputs[rel(pspath)] = sha256_file(pspath)
+scripts/scripted_shop.py:813:            for line in open(path):
+scripts/scripted_shop.py:1049:    for row in csv.DictReader(open(_data_dir() / "per_seed.csv")):
+scripts/scripted_shop.py:1060:    for row in csv.DictReader(open(_data_dir() / "per_seed.csv")):
+scripts/scripted_shop.py:1129:        keep = [row for row in csv.DictReader(open(out / name)) if key(row) not in names]
+scripts/scripted_shop.py:1184:            rec = [int(r["blinds"]) for r in csv.DictReader(open(_data_dir() / "per_seed.csv"))
+scripts/shop21_check.py:104:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop21_check.py:166:    return doc["cells"][cell(k, "LH2AOa4")], sha256_file(E20)
+scripts/shop21_check.py:181:            h = sha256_file(resolve(path))
+scripts/shop21_check.py:209:        seen.append(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)[:16]}); {len(cells)} cells")
+scripts/shop21_check.py:774:    inputs[rel(vp)] = sha256_file(vp)
+scripts/shop21_check.py:823:        doc = {"tool": SIZING_TOOL, "stage_a_readout": {rel(out): sha256_file(out)}, **s,
+scripts/shop22_check.py:132:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop22_check.py:196:    raw = Path(p).read_bytes()
+scripts/shop22_check.py:307:            h = sha256_file(resolve(path))
+scripts/shop22_check.py:334:        seen.append(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)[:16]}); {len(cells)} cells")
+scripts/shop22_check.py:849:    inputs[rel(vp)] = sha256_file(vp)
+scripts/shop22_check.py:902:        doc = {"tool": SIZING_TOOL, "stage_a_readout": {rel(out): sha256_file(out)}, **s,
+scripts/shop22_check.py:938:        raw = gzip.decompress(p.read_bytes()) if p.name.endswith(".gz") else p.read_bytes()
+scripts/round30_check.py:89:sha256_file = rs30.sha256_file
+scripts/round30_check.py:96:    if sha256_file(PAIRS_CSV) != PAIRS_CSV_SHA:
+scripts/round30_check.py:100:    pairs = {(int(r["copy"]), int(r["deal"])): r for r in csv.DictReader(open(PAIRS_CSV))}
+scripts/round30_check.py:287:                      "pairs_tsv_sha256": sha256_file(tsv)}, indent=1))
+scripts/round30_check.py:776:    dc_sha = sha256_file(ROOT / "scripts" / "dc_rule.py")
+scripts/round30_check.py:845:           "report": r29.rel(rep), "report_sha256": sha256_file(rep)}
+scripts/round30_check.py:846:    with open(rp, "x") as f:
+scripts/round30_check.py:848:    print(f"receipt {gate} -> {r29.rel(rp)} sha256 {sha256_file(rp)}")
+scripts/round30_check.py:895:        m = sha256_file(p / rsp.ROUND30_CRASH_MARKER)
+scripts/round30_check.py:914:        raw = r29.resolve(path).read_bytes()
+scripts/round30_check.py:1234:        if known.get(p, known.get(f"./{p}")) != sha256_file(f):
+scripts/round30_check.py:1257:            "files_sha256": hashlib.sha256(json.dumps(sorted((str(f), sha256_file(f)) for f in files)).encode())
+scripts/round30_check.py:1266:        rsp.round30_receipt(str(p), sha256_file(p), "smoke", head, list_sha256=rsp.ROUND30_LISTS["smoke"]["smoke.txt"])
+scripts/round30_check.py:1269:    return sha256_file(p)
+scripts/round30_check.py:1297:        raw = r29.resolve(path).read_bytes()
+scripts/round30_check.py:1465:    timing_files = {str(f): sha256_file(f) for o in outs_all for f in o["ckpt"]}
+scripts/round30_check.py:1506:          "readout_sha256": sha256_file(r29.resolve(a.out)), "offered_deals_A": n_off_a,
+scripts/round30_check.py:1526:            am.get("sizing_sha256") != a.pending_sha256 or am.get("f1_list_sha256") != sha256_file(Path(a.list2)):
+scripts/round30_check.py:1586:            am.get("f1_list_sha256") != sha256_file(Path(a.list2)):
+scripts/round30_check.py:1621:                      "sha256": sha256_file(out)}))
+scripts/round30_check.py:1838:    sha = sha256_file(out)
+scripts/round30_check.py:1859:         "list_file": a.list, "list_sha256": sha256_file(r29.resolve(a.list)), "receipt": a.receipt,
+scripts/round30_check.py:1870:    rows = list(csv.DictReader(open(r29.resolve(path)), delimiter="\t"))
+scripts/round30_check.py:2050:                                                      sha256_file(r29.resolve(a.chunks))},
+scripts/round30_check.py:2084:    print("\n".join(lines + [f"stage-b -> {r29.rel(p)} sha256 {sha256_file(p)}"]))
+scripts/shop_offers_check.py:55:        for line in open(ck):
+scripts/shop_offers_check.py:104:        for line in open(ck):
+scripts/shop_offers_check.py:114:    for r in csv.DictReader(open(per_seed)):
+scripts/shop_offers_check.py:126:            recorded = {int(r["seed"]): r for r in csv.DictReader(open(rdir / "runs.csv"))}
+scripts/shop_offers_check.py:131:            for e in csv.DictReader(open(rdir / "events.csv")):
+scripts/shop_analysis.py:43:        for r in csv.DictReader(open(Path(d) / "runs.csv")):
+scripts/shop_analysis.py:46:        for e in csv.DictReader(open(Path(d) / "events.csv")):
+scripts/shop20_board_facts.py:90:    return io.TextIOWrapper(gzip.open(path), newline="") if path.endswith(".gz") else open(path, newline="")
+scripts/shop20_board_facts.py:95:        for r in csv.DictReader(fh):
+scripts/shop18_check.py:95:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop18_check.py:130:    for line in resolve(a.pins).read_text().splitlines():
+scripts/shop18_check.py:140:        got = sha256_file(f) if f.exists() else None
+scripts/shop18_check.py:201:    print(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)}); {len(cells)} cells")
+scripts/shop18_check.py:258:           "expected": {"path": rel(epath), "sha256": sha256_file(epath) if epath.exists() else None},
+scripts/shop18_check.py:367:            c["models"][run] = {"model": model_path(run, k), "sha256": sha256_file(mp),
+scripts/shop18_check.py:451:    changed = [rel(p) for p, s in zip(ps, hashes) if sha256_file(p) != s]
+scripts/shop18_check.py:487:    inputs[rel(resolve(validity))] = sha256_file(resolve(validity))
+scripts/shop18_check.py:594:        inputs[rel(resolve(a.gate))] = sha256_file(resolve(a.gate))
+scripts/shop19_aov_check.py:71:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop19_aov_check.py:231:    inputs[rel(resolve(a.validity))] = sha256_file(resolve(a.validity))
+scripts/shop19_aov_check.py:281:    changed = [p for p, s in inputs.items() if sha256_file(resolve(p)) != s]
+scripts/shop25_record.py:38:    return hashlib.sha256(p.read_bytes()).hexdigest()
+scripts/shop25_record.py:95:    for r in csv.DictReader(open(per_seed)):
+scripts/shop25_record.py:120:    rows = list(csv.DictReader(open(mp), delimiter="\t"))
+scripts/shop19_check.py:90:rel, resolve, sha256_file, canonical, fmt = sc.rel, sc.resolve, sc.sha256_file, sc.canonical, sc.fmt
+scripts/shop19_check.py:412:    for line in resolve(a.pins).read_text().splitlines():
+scripts/shop19_check.py:422:        got = sha256_file(f) if f.exists() else None
+scripts/shop19_check.py:503:    print(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)}); {len(agents)} agents, {len(cells)} cells")
+scripts/shop19_check.py:570:           "expected": {"path": rel(epath), "sha256": sha256_file(epath) if epath.exists() else None},
+scripts/shop19_check.py:648:    changed = [rel(p) for p, s in zip(ps, hashes) if sha256_file(p) != s]
+scripts/shop19_check.py:660:    inputs[rel(resolve(validity))] = sha256_file(resolve(validity))
+scripts/shop19_check.py:857:        inputs[rel(resolve(a.lanes))] = sha256_file(resolve(a.lanes))
+scripts/shop26_check.py:66:    agents = sorted({ln.split()[0] for ln in open(path) if ln.split("#", 1)[0].strip()})
+scripts/shop09_check.py:155:def sha256_file(p: Path) -> str:
+scripts/shop09_check.py:156:    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+scripts/shop09_check.py:163:    with open(path, newline="") as f:
+scripts/shop09_check.py:164:        for row in csv.DictReader(f):
+scripts/shop09_check.py:171:    with open(path, newline="") as f:
+scripts/shop09_check.py:172:        return [(int(r["seed"]), r["blinds"].strip()) for r in csv.DictReader(f)]
+scripts/shop09_check.py:205:    for line in Path(path).read_text().splitlines():
+scripts/shop09_check.py:253:                         "identity_sha256": sha256_file(ident_p), "identity_canonical_sha256": ov.canonical_sha256(ident),
+scripts/shop09_check.py:254:                         "runs_sha256": sha256_file(runs_p), "engine": ident.get("engine"),
+scripts/shop09_check.py:327:    print(f"manifest written: {rel(out)} (sha256 {sha256_file(out)})")
+scripts/shop09_check.py:337:    print(f"verify-manifest: OK ({rel(path)}, sha256 {sha256_file(path)})")
+scripts/shop09_check.py:393:    raw = path.read_bytes()
+scripts/shop09_check.py:430:    print(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)})")
+scripts/shop09_check.py:439:        raw = resolve(p).read_bytes()
+scripts/shop09_check.py:507:           "expected": {"path": rel(epath), "sha256": sha256_file(epath) if epath.exists() else None},
+scripts/shop09_check.py:588:    inputs[rel(path)] = sha256_file(path)
+scripts/shop09_check.py:609:    inputs[rel(path)] = sha256_file(path)
+scripts/shop09_check.py:621:                inputs[rel(ident_p)] = sha256_file(ident_p)
+scripts/shop09_check.py:664:        inputs[rel(mpath)] = sha256_file(mpath)
+scripts/shop09_check.py:667:    inputs[rel(start_models)] = sha256_file(start_models)
+scripts/shop09_check.py:742:    inputs[rel(data / "per_seed.csv")] = sha256_file(data / "per_seed.csv")
+scripts/shop09_check.py:748:        inputs[rel(ident_p)] = sha256_file(ident_p)

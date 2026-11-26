@@ -22,6 +22,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 pytest.importorskip("jackdaw.env.action_space", reason="needs jackdaw 0.2.3")
 
@@ -307,15 +308,15 @@ def test_record_writes_the_new_streams_and_refuses_to_overwrite(tmp_path):
     panel.record([_job(), _job(arm="A")], {}, "t", out=out, ownshop="+ownshopG1")
     d = out / "shop_baseline" / "a+shopAF"
     for name, n in (("blinds.csv", 1), ("hands.csv", 1), ("game_end.csv", 1), ("af_changes.csv", 1), ("af_sales.csv", 1)):
-        assert len(list(csv.DictReader(open(d / name)))) == n, name
-    assert (out / "shop_baseline" / "a+ownshopG1" / "blinds.csv").exists()
+        assert len(list(csv.DictReader(rf.open_text(d / name)))) == n, name
+    assert rf.exists(out / "shop_baseline" / "a+ownshopG1" / "blinds.csv")
     assert not (out / "shop_baseline" / "a+ownshop").exists()
-    before = (d / "blinds.csv").read_text()
+    before = rf.read_bytes(d / "blinds.csv")
     with pytest.raises(SystemExit, match="refusing to overwrite"):
         panel.record([{**_job(), "blinds": []}], {}, "t", out=out)
-    assert (d / "blinds.csv").read_text() == before                         # nothing written
+    assert rf.read_bytes(d / "blinds.csv") == before                       # nothing written
     panel.record([{**_job(), "blinds": []}], {}, "t", out=out, overwrite=True)
-    assert list(csv.DictReader(open(d / "blinds.csv"))) == []
+    assert list(csv.DictReader(rf.open_text(d / "blinds.csv"))) == []
 
 
 def test_record_refuses_before_writing_any_folder(tmp_path):

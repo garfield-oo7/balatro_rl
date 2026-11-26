@@ -44,6 +44,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
+
 EXPOSURE_MIN = 30
 # G0 (plan section 4 step 1). Gating: every copy's recorded runs.csv rows match deal for deal on G0_RUN_COLUMNS
 # (blinds, outcome = ante/won/dead_end, steps, wins), and copy 1's six G1 files are byte-identical (no timing columns
@@ -113,7 +115,7 @@ def cmd_g0(a) -> int:
 
     def compare(mine: Path, ref: Path, f: str) -> str | None:
         """None when byte-identical (logs the line), else the difference."""
-        x, y = (mine / f).read_bytes(), (ref / f).read_bytes()
+        x, y = rf.read_bytes(mine / f), rf.read_bytes(ref / f)
         if x == y:
             lines.append(f"{mine.name} {f}: identical ({len(x.splitlines()) - 1} rows) to {ref.name}")
             return None
@@ -124,7 +126,7 @@ def cmd_g0(a) -> int:
                 f"{yl[first][:160] if first < len(yl) else '<end>'!r})")
 
     def run_cols(path: Path) -> dict[str, tuple]:
-        return {r["seed"]: tuple(r[c] for c in G0_RUN_COLUMNS) for r in csv.DictReader(open(path))}
+        return {r["seed"]: tuple(r[c] for c in G0_RUN_COLUMNS) for r in csv.DictReader(rf.open_text(path))}
 
     with tempfile.TemporaryDirectory() as tmp:
         for agent in COPIES:
@@ -157,13 +159,13 @@ def cmd_same(a) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         for res, tag in ((x, "x"), (y, "y")):
             panel.record(res["results"], res["thresholds"], "same", out=Path(tmp) / tag, ownshop="+ownshop")
-        for f in sorted((Path(tmp) / "x").rglob("*.csv")):
+        for f in rf.csv_tree(Path(tmp) / "x"):          # logical <name>.csv paths, plain or .csv.gz (data_csv_gz)
             g = Path(tmp) / "y" / f.relative_to(Path(tmp) / "x")
             n += 1
-            if not g.exists() or f.read_bytes() != g.read_bytes():
+            if not rf.exists(g) or rf.read_bytes(f) != rf.read_bytes(g):
                 bad.append(str(f.relative_to(Path(tmp) / "x")))
-        extra = {str(p.relative_to(Path(tmp) / "y")) for p in (Path(tmp) / "y").rglob("*.csv")} - \
-                {str(p.relative_to(Path(tmp) / "x")) for p in (Path(tmp) / "x").rglob("*.csv")}
+        extra = {str(p.relative_to(Path(tmp) / "y")) for p in rf.csv_tree(Path(tmp) / "y")} - \
+                {str(p.relative_to(Path(tmp) / "x")) for p in rf.csv_tree(Path(tmp) / "x")}
         bad += [f"only in --other: {e}" for e in sorted(extra)]
     print(f"{n} CSV files compared; {'all identical' if not bad else 'DIFFER: ' + ', '.join(bad)}")
     return 1 if bad else 0

@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 REC = ROOT / "data/jackdaw_42404f6/shop_baseline"
 
 
@@ -31,7 +32,7 @@ def _bc(runs: Path, name: str, hard: float = 0.6) -> None:
 def _panel(runs: Path, k: int, own: float = 9.0, change_seed: int | None = None) -> None:
     """A fake scripted_shop results.json: arm C copies the recorded ft01_sK@1M + C rows, arm A has mean `own`."""
     rows_c = [{"seed": int(r["seed"]), "blinds": int(r["blinds"]), "steps": int(r["steps"]), "jokers_at_end": r["jokers_at_end"]}
-              for r in csv.DictReader(open(REC / f"ft01_s{k}@1M+shopC" / "runs.csv"))]
+              for r in csv.DictReader(rf.open_text(REC / f"ft01_s{k}@1M+shopC" / "runs.csv"))]
     if change_seed is not None:
         rows_c[change_seed - 100000]["steps"] += 1
     rows_a = [{"seed": r["seed"], "blinds": own} for r in rows_c]

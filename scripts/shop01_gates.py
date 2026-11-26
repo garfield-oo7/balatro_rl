@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import raw_files as rf  # noqa: E402
 
 G0_HARD = 0.40
 G0B_SELL = 0.15                        # shop01b pre-registration (frozen there)
@@ -65,7 +66,7 @@ def g2(results: str, agent: str, base: str, data: Path | None = None) -> tuple[b
         from reevaluate import data_dir
         data = data_dir()
     got = {r["seed"]: tuple(str(r[f]) for f in FIELDS) for r in _rows(results, agent, "C")}
-    want = {int(r["seed"]): tuple(r[f] for f in FIELDS) for r in csv.DictReader(open(data / "shop_baseline" / f"{base}+shopC" / "runs.csv"))}
+    want = {int(r["seed"]): tuple(r[f] for f in FIELDS) for r in csv.DictReader(rf.open_text(data / "shop_baseline" / f"{base}+shopC" / "runs.csv"))}
     differ = sorted(s for s in want if got.get(s) != want[s])
     extra = sorted(set(got) - set(want))
     ok = not differ and not extra and len(got) == len(want)

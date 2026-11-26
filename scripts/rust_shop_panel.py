@@ -697,11 +697,10 @@ def summarize(res: dict) -> dict:
 
 def _write_csv(path: Path, rows: list[dict], columns: tuple = ()) -> None:
     """Always (re)writes the file: an empty stream gives a header-only file, so no earlier recording's rows survive
-    (Sol r2 finding 4)."""
-    with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(dict.fromkeys([*columns, *(k for r in rows for k in r)])) or ["seed"])
-        w.writeheader()
-        w.writerows(rows)
+    (Sol r2 finding 4). Recorded streams are `<name>.csv.gz` (raw_files.write_csv_gz; data_csv_gz): the bytes the
+    plain writer wrote, gzipped; a plain name is refused."""
+    from raw_files import write_csv_gz
+    write_csv_gz(path, rows, columns)
 
 
 def baseline_folder(out: Path, agent: str, arm: str, ownshop: str = "+ownshop") -> Path:
@@ -738,61 +737,62 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
         runs = [{k: v for k, v in x.items() if k != "visits"} for x in r["rows"]]
         visits = [{"seed": x["seed"], **v} for x in r["rows"] for v in x["visits"]]
         import blind_recorder as br
-        for name, rows, cols in (("events.csv", r["events"], EVENT_COLUMNS), ("hand_events.csv", r["hand_events"], HAND_EVENT_COLUMNS),
-                                 ("runs.csv", runs, ()), ("visits.csv", visits, ("seed",)),
-                                 ("blinds.csv", r["blinds"], br.BLIND_COLUMNS), ("hands.csv", r["hands"], br.HAND_COLUMNS),
-                                 ("game_end.csv", r["game_end"], br.GAME_END_COLUMNS),
-                                 ("af_changes.csv", r["af_changes"], AF_CHANGE_COLUMNS),
-                                 ("af_sales.csv", r["af_sales"], AF_SALE_COLUMNS)):
+        for name, rows, cols in (("events.csv.gz", r["events"], EVENT_COLUMNS), ("hand_events.csv.gz", r["hand_events"], HAND_EVENT_COLUMNS),
+                                 ("runs.csv.gz", runs, ()), ("visits.csv.gz", visits, ("seed",)),
+                                 ("blinds.csv.gz", r["blinds"], br.BLIND_COLUMNS), ("hands.csv.gz", r["hands"], br.HAND_COLUMNS),
+                                 ("game_end.csv.gz", r["game_end"], br.GAME_END_COLUMNS),
+                                 ("af_changes.csv.gz", r["af_changes"], AF_CHANGE_COLUMNS),
+                                 ("af_sales.csv.gz", r["af_sales"], AF_SALE_COLUMNS)):
             _write_csv(d / name, rows, cols)
         import rust_scripted_shop as rss                 # shop11: both logs keyed on the arm's flags (LH2AO writes both)
         if rss.ARMS[r["arm"]].get("ao"):                 # shop07: AO's firing log, AO arms only
             import joker_order_rule as jor
-            _write_csv(d / "ao_firings.csv", r["ao_log"], jor.FIRING_COLUMNS)
+            _write_csv(d / "ao_firings.csv.gz", r["ao_log"], jor.FIRING_COLUMNS)
         if rss.ARMS[r["arm"]].get("lh"):                 # shop07 LH, shop09 LH2: the decision log, LH arms only
             import lookahead_hand_rule as lhr
-            _write_csv(d / "lh_decisions.csv", r["lh_log"], lhr.DECISION_COLUMNS)
+            _write_csv(d / "lh_decisions.csv.gz", r["lh_log"], lhr.DECISION_COLUMNS)
         if rss.ARMS[r["arm"]].get("oh"):                 # shop14: OH's step log, oh-flag arms only
             import owner_habits_rule as ohr
-            _write_csv(d / "oh_log.csv", r["oh_log"], ohr.LOG_COLUMNS)
+            _write_csv(d / "oh_log.csv.gz", r["oh_log"], ohr.LOG_COLUMNS)
         if owner_arm(r["arm"]):                          # shop16: variant O's owner-test log, O arms only
-            _write_csv(d / "oh_owner.csv", r["oh_owner_log"], ohr.OWNER_LOG_COLUMNS)
+            _write_csv(d / "oh_owner.csv.gz", r["oh_owner_log"], ohr.OWNER_LOG_COLUMNS)
         if rss.ARMS[r["arm"]].get("rao"):                # shop21: R's firing log and retention tracker, rao arms only
             import replacement_rule as rao
-            _write_csv(d / "rao_log.csv", r["rao_log"], rao.LOG_COLUMNS)
-            _write_csv(d / "rao_track.csv", r["rao_track"], rao.TRACK_COLUMNS)
+            _write_csv(d / "rao_log.csv.gz", r["rao_log"], rao.LOG_COLUMNS)
+            _write_csv(d / "rao_track.csv.gz", r["rao_track"], rao.TRACK_COLUMNS)
         if rss.ARMS[r["arm"]].get("rb"):                 # shop22: RB's firing log and retention tracker, rb arms only
             import replacement_rule as rao
-            _write_csv(d / "rb_log.csv", r["rb_log"], rao.RB_LOG_COLUMNS)
-            _write_csv(d / "rb_track.csv", r["rb_track"], rao.TRACK_COLUMNS)
+            _write_csv(d / "rb_log.csv.gz", r["rb_log"], rao.RB_LOG_COLUMNS)
+            _write_csv(d / "rb_track.csv.gz", r["rb_track"], rao.TRACK_COLUMNS)
         if rss.rr_arm(r["arm"]):                         # shop25: RR's firing log (both row kinds) and retention tracker
             import replacement_rule as rao
-            _write_csv(d / "rr_log.csv", r["rr_log"], rao.RR_LOG_COLUMNS)
-            _write_csv(d / "rr_track.csv", r["rr_track"], rao.RR_TRACK_COLUMNS)
+            _write_csv(d / "rr_log.csv.gz", r["rr_log"], rao.RR_LOG_COLUMNS)
+            _write_csv(d / "rr_track.csv.gz", r["rr_track"], rao.RR_TRACK_COLUMNS)
         if rss.b1_arm(r["arm"]):                         # Round 28: B1's log (both row kinds) and retention tracker
             import replacement_rule as rao
-            _write_csv(d / "b1_log.csv", r["b1_log"], rao.B1_LOG_COLUMNS)
-            _write_csv(d / "b1_track.csv", r["b1_track"], rao.B1_TRACK_COLUMNS)
+            _write_csv(d / "b1_log.csv.gz", r["b1_log"], rao.B1_LOG_COLUMNS)
+            _write_csv(d / "b1_track.csv.gz", r["b1_track"], rao.B1_TRACK_COLUMNS)
         if rss.ARMS[r["arm"]].get("s26"):                # shop26: recorder rows, AO2 log, K log
             import copier_trade_rule as kr
             import joker_order_rule as jor
             import shop26_stage_b as s26
-            _write_csv(d / "s26_exits.csv", r["s26_exits"], s26.EXIT_COLUMNS)
-            _write_csv(d / "ao2_log.csv", r["ao2_log"], jor.AO2_COLUMNS)
-            _write_csv(d / "k_log.csv", r["k_log"], kr.LOG_COLUMNS)
+            _write_csv(d / "s26_exits.csv.gz", r["s26_exits"], s26.EXIT_COLUMNS)
+            _write_csv(d / "ao2_log.csv.gz", r["ao2_log"], jor.AO2_COLUMNS)
+            _write_csv(d / "k_log.csv.gz", r["k_log"], kr.LOG_COLUMNS)
         if rss.stage_c_arm(r["arm"]):                    # shop26 Stage C: the recorder's or the scan's streams
             import shop26_stage_b as s26
             import shop26_stage_c as sc
             for name in stage_c_streams(r["arm"]):
-                _write_csv(d / f"{name}.csv", r[name], s26.EXIT_COLUMNS if name == "s26_exits" else sc.COLUMNS[name])
+                _write_csv(d / f"{name}.csv.gz", r[name], s26.EXIT_COLUMNS if name == "s26_exits" else sc.COLUMNS[name])
         if r["identity"]["flags"].get("shop_swaps"):    # shop08: the agent-swap log, shop_swaps agents only
             import shop_swap_rule as ssr
-            _write_csv(d / "swaps.csv", r["swap_log"], ssr.SWAP_COLUMNS)
+            _write_csv(d / "swaps.csv.gz", r["swap_log"], ssr.SWAP_COLUMNS)
         if r.get("offer_log"):                           # shop05 light offer log (--offer-log): always (re)written,
             import rust_scripted_shop as rss              # header-only when nothing was shown
-            _write_csv(d / "offers.csv", r["offers"], rss.OFFER_COLUMNS)
-        elif (d / "offers.csv").exists():                # no offer log in this recording: no stale file beside it
-            (d / "offers.csv").unlink()
+            _write_csv(d / "offers.csv.gz", r["offers"], rss.OFFER_COLUMNS)
+        else:                                            # no offer log in this recording: no stale file beside it
+            (d / "offers.csv").unlink(missing_ok=True)   # (either form; a plain one is from before data_csv_gz)
+            (d / "offers.csv.gz").unlink(missing_ok=True)
         (d / "identity.json").write_text(json.dumps({"model": r["model"], **r["identity"], "thresholds": th}, indent=1) + "\n")
         if r["arm"] == "A" and not export_a:
             continue
@@ -2302,6 +2302,7 @@ def stage_c_record(args, results: list[dict], th: dict, stage: str) -> None:
     anything is written: every cell of a counted sample passes `shop26_stage_c.validity` (the C1 close's per-game
     checks; scans without the recorder's), and an existing folder of the cell is replaced (--overwrite) only by the same
     deals."""
+    import raw_files as rf
     import reevaluate
     import shop26_stage_c as sc
     groups: dict[str, list[dict]] = {}
@@ -2316,7 +2317,7 @@ def stage_c_record(args, results: list[dict], th: dict, stage: str) -> None:
             if sample not in sc.DIAGNOSTIC_SAMPLES and (bad := sc.validity(r, scan=r["arm"] == "AO1SC")):
                 raise SystemExit(f"shop26 Stage C: {where} is not valid; nothing is recorded: {'; '.join(bad)}")
             f = baseline_folder(root / sample, r["agent"], r["arm"]) / "runs.csv"
-            if f.exists() and sorted(int(x["seed"]) for x in csv.DictReader(open(f))) != \
+            if rf.exists(f) and sorted(int(x["seed"]) for x in csv.DictReader(rf.open_text(f))) != \
                     sorted(int(x["seed"]) for x in r["rows"]):
                 raise SystemExit(f"shop26 Stage C: {f.parent} holds other deals than {where}; a recording is never "
                                  f"replaced by another sample, --overwrite or not")

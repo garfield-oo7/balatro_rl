@@ -1,5 +1,0 @@
-seed,ante,phase,action,key,edition,dollars,boss
-100142,5,selecting_hand,SellJoker,j_half,,29,True
-100172,7,selecting_hand,SellJoker,j_blueprint,foil,55,True
-100183,3,selecting_hand,SellJoker,j_arrowhead,,9,False
-100183,3,selecting_hand,SellJoker,j_credit_card,,12,False

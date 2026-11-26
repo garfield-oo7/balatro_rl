@@ -1,9 +1,0 @@
-seed,ante,phase,action,key,edition,dollars,boss
-100142,5,selecting_hand,SellJoker,j_half,,5,True
-100142,5,selecting_hand,SellJoker,j_popcorn,,7,True
-100142,5,selecting_hand,SellJoker,j_trio,,9,True
-100142,5,selecting_hand,SellJoker,j_crazy,holo,13,True
-100142,5,selecting_hand,SellJoker,j_jolly,,16,True
-100297,6,selecting_hand,SellJoker,j_greedy_joker,,33,True
-100297,6,selecting_hand,SellJoker,j_abstract,foil,35,True
-100297,6,selecting_hand,SellJoker,j_seeing_double,,38,True

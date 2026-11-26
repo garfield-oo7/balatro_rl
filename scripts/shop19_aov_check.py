@@ -275,8 +275,8 @@ def cmd_record(a) -> int:
     out = rsp.record(results, json.loads(th.pop()), a.entry or DEFAULT_ENTRY, out=out_dir, export_a=False)
     for n, (log, seen) in logs.items():
         d = rsp.baseline_folder(out_dir, cells[n]["agent"], "AOV")
-        _write_csv(d / "aov_redemptions.csv", log, vr.LOG_COLUMNS)
-        _write_csv(d / "aov_offers.csv", seen, ("seed", "visit", "ante", "key", "sort_id", "cost", "whitelisted",
+        _write_csv(d / "aov_redemptions.csv.gz", log, vr.LOG_COLUMNS)
+        _write_csv(d / "aov_offers.csv.gz", seen, ("seed", "visit", "ante", "key", "sort_id", "cost", "whitelisted",
                                                  "affordable", "rule_redeemed", "agent_redeemed"))
     changed = [p for p, s in inputs.items() if sha256_file(resolve(p)) != s]
     if changed:

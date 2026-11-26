@@ -1,0 +1,77 @@
+file	line	disposition
+scripts/boss_list.py	files = sorted(Path(a.check).glob("*/blinds.csv*"))	glob */blinds.csv* already reads both forms (boss_list opens .gz); gzip_data_csv check forbids pairs
+scripts/boss_list.py	p.add_argument("--check", default=None, help="a folder whose */blinds.csv(.gz) recorded Boss rows are compared")	glob */blinds.csv* already reads both forms (boss_list opens .gz); gzip_data_csv check forbids pairs
+scripts/build_results_page.py	<p class="crumbs">Every number comes from <code>data/*.csv</code>, produced by <code>scripts/evaluate.py</code> and the TensorBoard logs. Rebuild with <code>scripts/build_results_page.py</code>. Companions: <a href="lab_notebook.html">lab notebook</a> · <a href="https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE">project map</a> · <a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">RL primer</a>.</p>	top-level data/ tables (runs.csv, data/*.csv prose), outside shop_baseline: stay plain
+scripts/build_results_page.py	runs = read("runs.csv")	top-level data/ tables (runs.csv, data/*.csv prose), outside shop_baseline: stay plain
+scripts/panel_compare.py	("hand_events.csv", _by_seed(_csv(folder / "hand_events.csv")), _by_seed(job["hand_events"])),	path into _csv, which reads through rf.open_text / rf.exists; or a stream label
+scripts/panel_compare.py	("visits.csv", rec_v, new_v)):	path into _csv, which reads through rf.open_text / rf.exists; or a stream label
+scripts/panel_compare.py	for name, key in (("events.csv", "events"), ("hand_events.csv", "hand_events")):	path into _csv, which reads through rf.open_text / rf.exists; or a stream label
+scripts/panel_compare.py	for name, rec_side, new_side in (("events.csv", _by_seed(_csv(folder / "events.csv")), _by_seed(job["events"])),	path into _csv, which reads through rf.open_text / rf.exists; or a stream label
+scripts/panel_compare.py	rec_runs = _csv(folder / "runs.csv")	path into _csv, which reads through rf.open_text / rf.exists; or a stream label
+scripts/panel_compare.py	rec_v = _by_seed(_csv(folder / "visits.csv"))	path into _csv, which reads through rf.open_text / rf.exists; or a stream label
+scripts/round27_record.py	"the control game on every other pair (difference 0 by design, plan section 3; fill.csv)")	README/prose text written into the record folder; no read
+scripts/round27_record.py	**Files.** `shop_baseline/<agent>+shop<arm>/`: `runs.csv` (one row per game), `visits.csv`, `events.csv`,	README/prose text written into the record folder; no read
+scripts/round27_record.py	`blinds.csv.gz`, `hands.csv`, `game_end.csv`, `ao_firings.csv`, `lh_decisions.csv`, `rr_log.csv`, `rr_track.csv`,	README/prose text written into the record folder; no read
+scripts/round27_record.py	`identity.json` (gameplay identity, the thresholds and the engine of each chunk), and `fill.csv` for the treatment.	README/prose text written into the record folder; no read
+scripts/round27_record.py	{played} played games plus {filled} control games copied in. `fill.csv` in each treatment folder gives the source of	README/prose text written into the record folder; no read
+scripts/round29_check.py	R27_FILL = tuple(f"data/round27_rr78_966000/shop_baseline/shop13c_s{k}+ov2+shop{CTRL}/fill.csv" for k in COPIES)	path or message only; the read and the pin go through rf.open_text / rf.content_sha256 (or boss_list's gz-aware glob)
+scripts/round29_check.py	bad.append(f"rebuilt provenance differs from fill.csv on {len(set(fill.items()) ^ set(prov.items()))} entries")	path or message only; the read and the pin go through rf.open_text / rf.content_sha256 (or boss_list's gz-aware glob)
+scripts/round29_check.py	got = bl.agreement(lists, bl.recorded_bosses(sorted(Path(a.check).glob("*/blinds.csv*"))))	path or message only; the read and the pin go through rf.open_text / rf.content_sha256 (or boss_list's gz-aware glob)
+scripts/round30_block_scan.py	TEXT_EXT = (".json", ".jsonl", ".csv", ".tsv", ".txt", ".log", ".md", ".py", ".out", ".toml", ".yaml", ".yml",	text-file extension list for a secret scan, not a stream read
+scripts/round30_check.py	**bl.agreement(lists, bl.recorded_bosses(sorted(Path(a.check).glob("*/blinds.csv*"))))}))	glob */blinds.csv* already reads both forms (boss_list); check forbids pairs
+scripts/rust_shop_panel.py	"sort_ids; no valuation) into results and offers.csv")	removes a stale plain offers.csv beside the gz writer (either form), or help text
+scripts/rust_shop_panel.py	(d / "offers.csv").unlink(missing_ok=True)   # (either form; a plain one is from before data_csv_gz)	removes a stale plain offers.csv beside the gz writer (either form), or help text
+scripts/shop06_check.py	f = Path(a.baseline) / f"{agent}+shopAF" / "runs.csv"	path; read through rf.exists / rf.open_text on the next line
+scripts/shop07_check.py	"shop04c_s3": ("runs.csv", "events.csv", "hand_events.csv", "visits.csv")}	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
+scripts/shop07_check.py	G0_DIAG_FILES = {"shop04c_s1": (), "shop04c_s2": ("runs.csv", "events.csv", "hand_events.csv", "visits.csv"),	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
+scripts/shop07_check.py	G0_FILES = {"shop04c_s1": ("+ownshopG1", ("runs.csv", "events.csv", "hand_events.csv", "blinds.csv", "hands.csv", "game_end.csv")),	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
+scripts/shop07_check.py	bad.append(f"{agent} runs.csv {'/'.join(G0_RUN_COLUMNS[1:])}: {len(off)} deals differ from {ref.name} "	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
+scripts/shop07_check.py	lines.append(f"{agent} runs.csv {'/'.join(G0_RUN_COLUMNS[1:])}: all {len(x)} deals match {ref.name}")	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
+scripts/shop07_check.py	x, y = run_cols(mine / "runs.csv"), run_cols(ref / "runs.csv")	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
+scripts/shop09_check.py	bad.append(f"{folder}/runs.csv: (seed, blinds) pairs differ from the per_seed rows {name}")	path read through rf.exists / read_runs (rf.open_text) / rf.content_sha256; or a message
+scripts/shop09_check.py	ident_p, runs_p = fdir / "identity.json", fdir / "runs.csv"	path read through rf.exists / read_runs (rf.open_text) / rf.content_sha256; or a message
+scripts/shop10_check.py	ident_p, runs_p = fdir / "identity.json", fdir / "runs.csv"	path read through rf.exists / sc.read_runs (rf.open_text) / rf.content_sha256
+scripts/shop16_check.py	per[k] = obelisk_stats(_read_csv(d / "blinds.csv"), _read_csv(d / "hands.csv"))	path into _read_csv (rf.open_text); hashes via rf.content_sha256
+scripts/shop20_board_facts.py	for r in rows(os.path.join(d, "ao_firings.csv")):	path into rows()/opener (rf.open_text) or rf.exists; or a printed label
+scripts/shop20_board_facts.py	for r in rows(os.path.join(d, "events.csv")):	path into rows()/opener (rf.open_text) or rf.exists; or a printed label
+scripts/shop20_board_facts.py	for r in rows(os.path.join(d, "hands.csv")):	path into rows()/opener (rf.open_text) or rf.exists; or a printed label
+scripts/shop20_board_facts.py	hp = os.path.join(d, "hand_events.csv")	path into rows()/opener (rf.open_text) or rf.exists; or a printed label
+scripts/shop20_board_facts.py	o.h(f"{label} Q1 hand types played in Ante {ante} blinds (hands.csv, null=0 rows)")	path into rows()/opener (rf.open_text) or rf.exists; or a printed label
+scripts/shop20_board_facts.py	o.p("visit index checks (events NextRound count vs runs.csv shop_visits; ao_firings ante vs the visit's event ante):",	path into rows()/opener (rf.open_text) or rf.exists; or a printed label
+scripts/shop20_board_facts.py	return os.path.join(d, "blinds.csv")             # opener reads either form	path into rows()/opener (rf.open_text) or rf.exists; or a printed label
+scripts/shop20_board_facts.py	runs = {int(r["seed"]): r for r in rows(os.path.join(d, "runs.csv"))}	path into rows()/opener (rf.open_text) or rf.exists; or a printed label
+scripts/shop20_facts.py	read_csv(folder / "lh_decisions.csv"))	path into read_csv (rf.exists / rf.open_text)
+scripts/shop20_facts.py	return make_games(read_csv(folder / "runs.csv"), read_csv(folder / "blinds.csv"), read_csv(folder / "hands.csv"),	path into read_csv (rf.exists / rf.open_text)
+scripts/shop_analysis.py	for e in csv.DictReader(open(Path(d) / "events.csv")):	reads shop_log.py output under data/*/shop/ (not shop_baseline): stays plain
+scripts/shop_analysis.py	for r in csv.DictReader(open(Path(d) / "runs.csv")):	reads shop_log.py output under data/*/shop/ (not shop_baseline): stays plain
+scripts/shop_log.py	for name, rows in (("events.csv", events), ("runs.csv", runs)):	writes data/*/shop/ (not shop_baseline): stays plain
+tests/test_panel_compare.py	("runs.csv", "dollars_at_shops")])	name into _rewrite (rf) or a parametrize label; offers path read through rf
+tests/test_panel_compare.py	@pytest.mark.parametrize("name,col", [("runs.csv", "blinds"), ("events.csv", "key"), ("visits.csv", "rerolls"),	name into _rewrite (rf) or a parametrize label; offers path read through rf
+tests/test_panel_compare.py	_rewrite(f2, "visits.csv", 0, "decision_seconds", "123.0")	name into _rewrite (rf) or a parametrize label; offers path read through rf
+tests/test_panel_compare.py	f = tmp_path / "shop_baseline" / "shop02_s1+ownshop" / "offers.csv"	name into _rewrite (rf) or a parametrize label; offers path read through rf
+tests/test_round29.py	files = sorted((ROOT / "data/round27_rr78_966000/shop_baseline").glob("*/blinds.csv*"))	glob */blinds.csv* reads both forms (boss_list); check forbids pairs
+tests/test_rs_shop_panel.py	for name in ("events.csv", "hand_events.csv", "visits.csv"):	stream names read through rf.read_bytes / rf.open_text in the loop
+tests/test_shop06_check.py	with open(d / "runs.csv", "w", newline="") as f:	test fixture written plain into tmp; readers accept both forms
+tests/test_shop06_recorder.py	for name, n in (("blinds.csv", 1), ("hands.csv", 1), ("game_end.csv", 1), ("af_changes.csv", 1), ("af_sales.csv", 1)):	stream names read through rf.open_text in the loop
+tests/test_shop07_ao.py	edit(folder["shop04c_s1"] / "hands.csv", "mult", "-1")                                  # copy 1's G1 file	path into edit(), which reads through rf.open_text and writes .csv.gz
+tests/test_shop07_ao.py	edit(folder["shop04c_s2"] / "events.csv", "key", old)	path into edit(), which reads through rf.open_text and writes .csv.gz
+tests/test_shop07_ao.py	edit(folder["shop04c_s3"] / "runs.csv", "steps", old)	path into edit(), which reads through rf.open_text and writes .csv.gz
+tests/test_shop07_ao.py	old = edit(folder["shop04c_s2"] / "events.csv", "key", "j_not_a_joker")              # non-gating trace file	path into edit(), which reads through rf.open_text and writes .csv.gz
+tests/test_shop07_ao.py	old = edit(folder["shop04c_s3"] / "runs.csv", "steps", "999999")                       # gating column, copy 3	path into edit(), which reads through rf.open_text and writes .csv.gz
+tests/test_shop09_check.py	REAL / "shop_baseline" / f / n for k in (1, 2, 3) for _, f in sc.ref_names(k).values() for n in ("identity.json", "runs.csv")]	test fixture written plain into tmp (readers accept both), a message, or REAL_FILES checked with rf.exists
+tests/test_shop09_check.py	assert "shop04c_s2+ownshopG0/runs.csv: (seed, blinds) pairs differ from the per_seed rows shop04c_s2" in capsys.readouterr().out	test fixture written plain into tmp (readers accept both), a message, or REAL_FILES checked with rf.exists
+tests/test_shop09_check.py	p = env.data / "shop_baseline" / "shop04c_s2+ownshopG0" / "runs.csv"	test fixture written plain into tmp (readers accept both), a message, or REAL_FILES checked with rf.exists
+tests/test_shop09_check.py	runs = env.data / "shop_baseline" / "shop04c_s1+shopAO" / "runs.csv"	test fixture written plain into tmp (readers accept both), a message, or REAL_FILES checked with rf.exists
+tests/test_shop09_check.py	write_crlf(d / "runs.csv", ["seed,blinds,ante"] + [f"{s},{f(k, s)},3" for s in PANEL])	test fixture written plain into tmp (readers accept both), a message, or REAL_FILES checked with rf.exists
+tests/test_shop10_check.py	assert any("runs.csv: (seed, blinds) pairs differ" in b or "rows_sha256" in b for b in bad), bad	test fixture written plain into tmp; or a message
+tests/test_shop10_check.py	write_crlf(d / "runs.csv", ["seed,blinds,ante"] + [f"{s},{ref_blinds(k, s, arm)},3" for s in PANEL])	test fixture written plain into tmp; or a message
+scripts/disk_report.py	if p.suffix == ".csv" and len(p.parts) > 4 and p.parts[-3] == "shop_baseline" and "data" in p.parts[:-3] \	report classifier (counts plain cell CSVs), no read
+notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for g in rows(d / "runs.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
+notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for o in rows(d / "c_opp.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
+notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for r in rows(d / "c_acq.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
+scripts/rust_shop_panel.py	f = baseline_folder(root / sample, r["agent"], r["arm"]) / "runs.csv"	path into rf.exists / rf.open_text on the next line (Round 33 landing: Stage C record route)
+tests/test_shop26c_close.py	assert {int(x["seed"]) for x in _rows(folder / "ao_firings.csv")} == set(B1 + B2)	path into _rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C tests)
+tests/test_shop26c_close.py	assert {int(x["seed"]) for x in _rows(folder / "blinds.csv")} == set(B1 + B2)	path into _rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C tests)
+tests/test_shop26c_close.py	assert {int(x["seed"]) for x in _rows(folder / "game_end.csv")} == set(B1 + B2)	path into _rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C tests)
+tests/test_shop26c_close.py	assert sorted(int(x["seed"]) for x in _rows(folder / "runs.csv")) == B1 + B2	path into _rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C tests)
+tests/test_shop26c_close.py	return {str(p.relative_to(data)): sorted(int(x["seed"]) for x in _rows(p / "runs.csv"))	path into _rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C tests)

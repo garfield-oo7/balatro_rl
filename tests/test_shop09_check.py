@@ -28,6 +28,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 import obs_version as ov  # noqa: E402
 import shop09_check as sc  # noqa: E402
 
@@ -692,7 +693,7 @@ REAL_FILES = [REAL / "per_seed.csv", sc.DEFAULT_START_MODELS] + [
     REAL / "shop_baseline" / f / n for k in (1, 2, 3) for _, f in sc.ref_names(k).values() for n in ("identity.json", "runs.csv")]
 
 
-@pytest.mark.skipif(not all(p.exists() for p in REAL_FILES), reason="the real v1 references are not in this checkout")
+@pytest.mark.skipif(not all(rf.exists(p) for p in REAL_FILES), reason="the real v1 references are not in this checkout")
 def test_real_references_build_a_manifest():
     m = sc.build_manifest(REAL, sc.DEFAULT_START_MODELS, "4217981")
     prefixes = {"1": "4ef81db9", "2": "a7967a0a", "3": "1da68d9e"}             # rust_port/shop05/start_models.sha256

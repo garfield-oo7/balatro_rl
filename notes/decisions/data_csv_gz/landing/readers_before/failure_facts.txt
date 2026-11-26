@@ -1,0 +1,2 @@
+failure_facts.txt/.json identical to the committed files
+exit 0

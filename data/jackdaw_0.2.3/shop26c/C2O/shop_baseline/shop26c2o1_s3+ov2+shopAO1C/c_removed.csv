@@ -1,6 +1,0 @@
-seed,step,phase,ante,blinds_done,key,sid,how,action_type,final
-939381,115,shop,7,18,j_brainstorm,115,sold,9,0
-939557,142,shop,6,15,j_brainstorm,99,sold,9,0
-939658,52,shop,3,7,j_blueprint,58,sold,9,0
-939816,128,blind_select,6,15,j_brainstorm,136,forced,2,0
-974130,90,selecting_hand,4,10,j_brainstorm,101,sold,9,0

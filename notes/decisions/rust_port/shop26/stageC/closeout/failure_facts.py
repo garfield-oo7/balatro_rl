@@ -18,7 +18,6 @@ Reads only committed files and prints `failure_facts.txt` and `failure_facts.jso
 from __future__ import annotations
 
 import csv
-import gzip
 import json
 import statistics as st
 import sys
@@ -30,14 +29,15 @@ STAGEC = HERE.parent
 ROOT = STAGEC.parents[4]
 ROWS = ROOT / "data/jackdaw_0.2.3/shop26c/C2O/shop_baseline"
 csv.field_size_limit(sys.maxsize)
+sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402  (data_csv_gz: a cell CSV is plain or .csv.gz)
 LINEAGES = (1, 2, 3)
 SNAPSHOTS = (1, 50, 100, 150, 195)
 RICH = 50                                                   # "rich_no_purchase": a visit entered with $50 or more
 
 
 def rows(path: Path):
-    opener = gzip.open if path.suffix == ".gz" else open
-    with opener(path, "rt", newline="") as f:
+    with rf.open_text(path, newline="") as f:
         yield from csv.DictReader(f)
 
 
