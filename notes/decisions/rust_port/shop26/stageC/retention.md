@@ -162,7 +162,7 @@ Stage B archive copy).
   "yep agreed").
 - **F1 done:** `scripts/finalize_panel.py` on Linux `~/balatro_backup/from_mac/shop26c/c2o/c2o/c2o_m1..m4` (exit 0;
   joker-reorder check passed in all four; 11,354 MB -> 562 MB). Reconciled with `closeout/reconcile_finalized.py`
-  against `mac_jobs_shop26c_source.sha256.gz`: all 248 compressed files decompress to the inventory sha256 and match
+  against `mac_jobs_shop26c_source.sha256.gz`: all 244 compressed files decompress to the inventory sha256 and match
   `finalized.json`; the 4 manifests unchanged; nothing missing (`closeout/reconcile_f1_linux.json`). New path list:
   `notes/decisions/disk/backup/shop26c/linux_c2o_finalized.sha256.gz` (252 files).
 - **Paused** at 12:46 SGT by the owner's project-wide pause (relayed by the Ops rules build thread): no compression,
