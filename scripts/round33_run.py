@@ -663,19 +663,23 @@ def register(out: Path, kind: str, msha: str, launch: bool = False) -> None:
     """Admission of evidence run `kind` on OUT with manifest `msha`: refused when the registry beside OUT lists `kind`
     under another OUT basename or manifest; at a watched launch (`launch`), (kind, OUT basename, manifest sha256, UTC
     time) is appended once."""
+    import fcntl
     out = Path(out).resolve()
-    mine = [r for r in launches(out) if r["kind"] == kind]
-    if other := [r for r in mine if (r["out"], r["manifest_sha256"]) != (out.name, msha)]:
-        raise SystemExit(f"round33: run ({kind}) was launched already as {other[0]['out']} (manifest "
-                         f"{other[0]['manifest_sha256']}, {out.parent / REGISTRY}); one launch per evidence kind")
-    if launch and not mine:
-        p = out.parent / REGISTRY
-        with open(p, "a") as f:
-            if f.tell() == 0:
-                f.write("\t".join(REGISTRY_COLUMNS) + "\n")
-            f.write(f"{kind}\t{out.name}\t{msha}\t{wd.utc(time.time())}\n")
-            f.flush()
-            os.fsync(f.fileno())
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out.parent / (REGISTRY + ".lock"), "a") as lock:   # the read and the append under one lock: two
+        fcntl.flock(lock, fcntl.LOCK_EX)                           # launches at once admit exactly one
+        mine = [r for r in launches(out) if r["kind"] == kind]
+        if other := [r for r in mine if (r["out"], r["manifest_sha256"]) != (out.name, msha)]:
+            raise SystemExit(f"round33: run ({kind}) was launched already as {other[0]['out']} (manifest "
+                             f"{other[0]['manifest_sha256']}, {out.parent / REGISTRY}); one launch per evidence kind")
+        if launch and not mine:
+            p = out.parent / REGISTRY
+            with open(p, "a") as f:
+                if f.tell() == 0:
+                    f.write("\t".join(REGISTRY_COLUMNS) + "\n")
+                f.write(f"{kind}\t{out.name}\t{msha}\t{wd.utc(time.time())}\n")
+                f.flush()
+                os.fsync(f.fileno())
 
 
 def write_manifest(out: Path, doc: dict, i0: dict | None = None) -> str:

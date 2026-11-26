@@ -196,8 +196,8 @@ def read_ledger(out: Path) -> Ledger:
 
 def audit(out: Path) -> list[dict]:
     """The rows of OUT's finished ledger, from its bytes alone (no clock, host or boot read here), or SystemExit when the
-    accounting is uncertain or unbounded, or its records are not all from its watched segments: a segment without
-    its spawn row, segment 1 starting with checkpoint lines, a later segment starting with other lines than the previous
+    accounting is uncertain or unbounded, or its records are not all from its watched segments: a segment with
+    child rows but no spawn row (one without any, whose watchdog was lost before its spawn, ran nothing), segment 1 starting with checkpoint lines, a later segment starting with other lines than the previous
     one's exit row holds (after a crash, fewer than the crashed one started with), an unreadable or torn ledger, more
     than one host rule, a last row other than `exit`, an `unbounded` row, a segment number skipped, a resume gap not charged (after a segment that ended without
     its exit row, or at its `spawn` row, and under the Linux rule after every segment) by a `crash_tail` or `gap` row
@@ -235,18 +235,24 @@ def audit(out: Path) -> list[dict]:
         prev = r
     spawns = {int(r["segment"]): r for r in led.rows if r["event"] == "spawn"}
     exits = {int(r["segment"]): r for r in led.rows if r["event"] == "exit"}
+    want, low = 0, None                                  # segment 1 starts with no checkpoint lines
     for seg in range(1, led.segment + 1):
+        if seg not in spawns:                            # a watchdog lost (or capped) before its spawn ran no child
+            if any(int(r["segment"]) == seg and r["event"] in ("start", "tick", "oob_pause") for r in led.rows):
+                raise SystemExit(f"round33 watchdog: {p}: segment {seg} has child rows but no spawn row; its records "
+                                 f"are not bound to its watched segments")
+            continue
         try:
             start = int(spawns[seg]["lines"])
-            want = 0 if seg == 1 else int(exits[seg - 1]["lines"]) if seg - 1 in exits else None
-            low = None if want is not None else int(spawns[seg - 1]["lines"])
-        except (KeyError, ValueError) as e:
-            raise SystemExit(f"round33 watchdog: {p}: segment {seg} or the one before has no readable checkpoint lines "
-                             f"at its spawn or exit row ({e!r}); its records are not bound to its watched segments")
+            end = int(exits[seg]["lines"]) if seg in exits else None
+        except ValueError as e:
+            raise SystemExit(f"round33 watchdog: {p}: segment {seg} has no readable checkpoint lines at its spawn or "
+                             f"exit row ({e!r}); its records are not bound to its watched segments")
         if (want is not None and start != want) or (want is None and start < low):
             raise SystemExit(f"round33 watchdog: {p}: segment {seg} started with {start} checkpoint lines, not "
                              f"{want if want is not None else f'at least {low}'}; records came from outside this OUT's "
                              f"watched segments")
+        want, low = (end, None) if end is not None else (None, start)   # after a crash: at least its start
     return led.rows
 
 
@@ -309,8 +315,10 @@ class Watchdog:
 
     def sample(self) -> Sample:
         """Advance the active total to now (by the active clock since the last sample; nothing before the spawn) and
-        read the wall time and the recovery clock at the same instant."""
-        now, wall, clock = active_clock(), time.time(), recovery_clock()
+        read the wall time and the recovery clock. A sample ends a counted interval, so the recovery clock is read
+        first: any delay before the active read is counted as active and also lies after the row's recovery clock,
+        where a crash tail charges it again (counted twice at worst, never missed)."""
+        clock, wall, now = recovery_clock(), time.time(), active_clock()
         counted = now - self.last if self.last is not None else 0.0
         if self.last is not None:
             self.last = now
@@ -358,7 +366,8 @@ class Watchdog:
         """Charge the resume gap since the last readable row (an `event` row: `crash_tail` or `gap`) and count active
         time on from here, or log why it has no bound (`unbounded` row) and return that reason."""
         last = led.last
-        wall, clock, self.last = time.time(), f"{recovery_clock():.3f}", active_clock()
+        self.last = active_clock()                       # a resume starts a counted interval: active first, so a
+        wall, clock = time.time(), f"{recovery_clock():.3f}"   # delay before the clock read is counted twice, never missed
         if not self.boot or last["boot"] != self.boot:
             why = f"the boot id changed ({last['boot'] or '(unreadable)'} -> {self.boot or '(unreadable)'})"
         elif float(clock) < float(last["clock"]):
