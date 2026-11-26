@@ -52,7 +52,12 @@ CHUNK_GAMES = 25
 REGISTRY = "round34_launches.tsv"
 RECEIPT_SCHEMA = "round34-receipt-v1"
 RECEIPT_DIR = ROOT / "notes" / "decisions" / "rust_port" / "round34" / "receipts"
-ROUND34_FILES = ("round34_run.py", "round34_check.py")
+#: every script a Round 34 game, check or export runs beyond round33_run.code_pins (tests: the loaded-module check)
+ROUND34_FILES = ("round34_run.py", "round34_check.py", "lhf_rule.py", "ao_check.py", "finalize_panel.py", "raw_files.py",
+                 "round27_check.py", "round28_check.py", "round29_check.py", "round31_check.py", "round31_lists.py",
+                 "shop09_check.py", "shop10_check.py", "shop11_check.py", "shop14_check.py", "shop15_check.py",
+                 "shop16_check.py", "shop20_check.py", "shop21_check.py", "shop22_check.py", "shop25_check.py")
+SCORER_PREFIX = "BALATRO_SCORE_"                 # rust_shop_panel.SCORER_OVERRIDES and any other scorer switch
 
 
 class Stage(NamedTuple):
@@ -369,7 +374,10 @@ def derive(stage: str, host: str, inputs: dict, fresh_sha: str | None, have: dic
             raise SystemExit(f"round34: the panel needs the committed fresh receipt with the logged sha256 {fresh_sha}")
         if have["fresh"][1]["status"] != "HELPS" or have["fresh"][1]["pass"] is not True:
             raise SystemExit(f"round34: the fresh receipt says {have['fresh'][1]['status']}; the panel opens on HELPS")
-        bound = {"fresh": have["fresh"], "pilot": have["pilot"]}      # the pilot's bytes price the panel's disk
+        if "pilot" not in have:
+            raise SystemExit("round34: the panel needs the committed pilot receipt (its bytes price the panel's disk)")
+        # the pilot's bytes price the panel's disk; the Mac smoke's RSS sets its W (workers_rule)
+        bound = {k: have[k] for k in ("fresh", "pilot", "smoke_mac") if k in have}
     else:
         if fresh_sha is not None:
             raise SystemExit("round34: only the panel takes the fresh receipt")
@@ -503,6 +511,8 @@ def check_manifest(doc: dict, fresh_sha: str | None = None) -> None:
     import round34_check as c34
     import rust_scripted_shop as rss
     R.refuse_optimized("admission")
+    if over := sorted(k for k in os.environ if k.startswith(SCORER_PREFIX)):
+        raise SystemExit(f"round34: a stage runs without scorer overrides (they are in no identity); unset {over}")
     if not isinstance(doc, dict) or sorted(doc) != sorted(MANIFEST_TYPES) or doc.get("tool") != TOOL:
         raise SystemExit(f"round34: the manifest needs exactly {sorted(MANIFEST_TYPES)} with tool {TOOL!r}")
     R.check_types(doc, MANIFEST_TYPES, "manifest")

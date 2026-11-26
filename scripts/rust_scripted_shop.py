@@ -789,11 +789,19 @@ def round34_fresh_helps(sha256) -> bool:
 
 
 def round34_admission() -> dict | None:
-    """The admission the Round 34 driver passed to its workers ({"stage", "lists": [{"name", "sha256"}]}), or None."""
+    """The admission the Round 34 driver passed to its workers ({"stage", "lists": [{"name", "sha256"}]}), or None when
+    unset. A value that is not a JSON object is an admission of nothing (never None, which would admit every deal
+    outside the reserved block)."""
     import json
     import os
     raw = os.environ.get(ROUND34_ADMISSION_ENV)
-    return json.loads(raw) if raw else None
+    if not raw:
+        return None
+    try:
+        adm = json.loads(raw)
+    except ValueError:
+        adm = None
+    return adm if isinstance(adm, dict) else {"stage": None, "lists": []}
 
 
 def round34_admits(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> bool:

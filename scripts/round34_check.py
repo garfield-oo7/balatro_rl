@@ -352,10 +352,11 @@ def _step_of(x) -> int | None:
     return None
 
 
-def first_difference(ref: dict, rep: dict, fill: bool) -> dict | None:
+def first_difference(ref: dict, rep: dict, fill: bool, failures=()) -> dict | None:
     """The earliest difference the end-to-end comparator sees, on the same normalised sides: per stream the first
-    differing row (its index, differing keys and step), then the one with the smallest step (a row difference, which
-    has no step, last)."""
+    differing row (its index, differing keys and step) or the stream missing on one side, then the one with the
+    smallest step (a row difference or a missing stream, which have no step, last). With no stream or row difference
+    but play `failures` (a check on one side, such as the hand-event step rule), the first failure is named."""
     a, b = r31.strip_ld(ref), r31.strip_ld(rep)
     flags = (a.get("identity") or {}).get("flags") or {}
     streams = r29.r28.declared_streams(CTRL, flags)
@@ -365,6 +366,10 @@ def first_difference(ref: dict, rep: dict, fill: bool) -> dict | None:
         streams = (*streams, "lhf_exec")
     found = []
     for s in streams:
+        if (s in a) != (s in b):
+            found.append({"stream": s, "index": None, "keys": [f"<stream missing on the {'replay' if s in a else 'archived'}"
+                                                               f" side>"], "step": None, "archived": None, "replay": None})
+            continue
         xs, ys = r29.strip_timing(a.get(s, [])), r29.strip_timing(b.get(s, []))
         if canonical(xs) == canonical(ys):
             continue
@@ -381,7 +386,8 @@ def first_difference(ref: dict, rep: dict, fill: bool) -> dict | None:
                       "archived": {kk: ra.get(kk) for kk in r29.sc.differing_keys(ra, rb)},
                       "replay": {kk: rb.get(kk) for kk in r29.sc.differing_keys(ra, rb)}})
     if not found:
-        return None
+        return None if not failures else {"stream": "<no stream or row difference>", "index": None,
+                                          "keys": [failures[0]], "step": None, "archived": None, "replay": None}
     return min(found, key=lambda f: (f["step"] is None, f["step"] or 0))
 
 
@@ -410,7 +416,7 @@ def compare_one(key: tuple[int, int], row: dict, ref: dict, rep: dict | None, di
     out["identity"] += live_identity_failures(lab, key[0], rep, ref, fill, digest, host)
     out["play"] = play_failures(lab, ref, rep, fill)
     if out["play"]:
-        out["first"] = first_difference(ref, rep, fill)
+        out["first"] = first_difference(ref, rep, fill, out["play"])
     out["result"] = "play" if out["play"] else "identity" if out["identity"] else "pass"
     return out
 
@@ -424,6 +430,8 @@ def ckpt_lines(out: Path):
     of no Round 34 copy or arm."""
     d = Path(out) / "ckpt"
     for name in sorted({f.name.split(".jsonl")[0] for f in d.glob("*.jsonl*")}) if d.is_dir() else []:
+        if (d / f"{name}.jsonl").exists() and (d / f"{name}.jsonl.gz").exists():
+            raise SystemExit(f"{d / name}: .jsonl and .jsonl.gz twins; one checkpoint has two copies")
         who = [a for a in ALL_AGENTS if name == f"{a}_{ARM}" or name.startswith(f"{a}_{ARM}_")]
         if len(who) != 1:
             raise SystemExit(f"{d / name}: not a checkpoint of a Round 34 copy playing {ARM}")
@@ -719,7 +727,7 @@ def cross_host(mine: dict, other: Path, receipt: tuple[str, dict]) -> dict:
         if x is None or y is None:
             diffs.append({"game": lab, "failures": ["missing on one host"], "first": None})
         elif bad := r31.end_to_end_failures(lab, x, y, False):
-            f = first_difference(x, y, False)
+            f = first_difference(x, y, False, bad)
             diffs.append({"game": lab, "failures": bad[:5],
                           "first": None if f is None else {k: f[k] for k in ("stream", "index", "keys", "step")}})
     return {"other": doc["key"], "other_receipt_sha256": sha, "other_manifest_sha256": doc["manifest_sha256"],
@@ -762,11 +770,14 @@ def panel_keys_failures(results: list[dict]) -> list[str]:
 
 
 def panel_outcome(out: Path, cert: dict) -> dict:
+    """Section 8 on a certified panel OUT: complete and valid with exactly the 3 x 300 keys (else unresolved, no
+    receipt, as pilot_outcome and fresh_outcome), then each copy's mean blinds and wins."""
     scan = scan_output(out, cert["manifest"]["deals"]["lists"], cert["manifest"]["host_key"])
     data = json.loads(rf.read_bytes(Path(out) / "results.json"))
-    bad = scan["failures"] + panel_keys_failures(data["results"])
+    if bad := scan["failures"] + panel_keys_failures(data["results"]):
+        raise SystemExit("the panel is unresolved (a missing or invalid game): " + "; ".join(bad[:5]))
     cand = by_copy(scan["games"], "candidate")
-    return {"status": "VALID" if not bad else "INVALID", "pass": not bad, "validity": bad,
+    return {"status": "VALID", "pass": True, "validity": [],
             "per_copy": {str(k): {"mean_blinds": sum(g["blinds"] for (kk, _), g in cand.items() if kk == k) / 300,
                                   "wins": sum(g["won"] for (kk, _), g in cand.items() if kk == k)} for k in COPIES}}
 
