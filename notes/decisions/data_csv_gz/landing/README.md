@@ -4,7 +4,9 @@ Owner approval: 26 Nov, about 10:48 SGT (ops-audit thread, `notes/decisions/ops_
 `ops-audit`, 76f9fa441). Branch `t3/round33-csv-gz`, from `origin/main` = `origin/jackdaw-rust-upgrade` = 4f60b4ee2
 (Round 32 close-out head). Linux box only; the Mac was not used.
 
-**State: PAUSED by the owner (26 Nov 12:46 SGT, relayed by the Ops rules build thread).** The merge, the checks and
+**State: LANDED 26 Nov 23:52 SGT** at `da06287ff` on `main` and `jackdaw-rust-upgrade` (owner: "can you merge it for me", about 23:35 SGT). Sol review r1 AGREE, no blockers (`../../advisor/data_csv_gz_landing_review_r1.md`). After merging the two new log rows on `jackdaw-rust-upgrade`: `check` and `audit` clean, guard and shop26c tests 112 passed, readers byte-identical to the pre-conversion run. Round 33 Step 1 told. The main checkout (`~/personal_projects/balatro_rl`) was not pulled. Its `data/` shrinks when it next pulls.
+
+Earlier: **paused by the owner (26 Nov 12:46 SGT, relayed by the Ops rules build thread).** The merge, the checks and
 the conversion commit are done on this branch. Not done: the fresh Sol review, the Round 33 thread message, the merge
 into `main` and `jackdaw-rust-upgrade`, the push, the campaign log row. These wait for the owner's go.
 
