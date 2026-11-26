@@ -1,0 +1,95 @@
+{
+ "list": "smoke_parent",
+ "list_sha256": "9a92dd56f5dd390df01afa19a95a9ca0bcf697879e94a6fe6c36e51b24fba0db",
+ "head": "41b74ccd80a5abde265bce50e82c1713b8aaf913",
+ "dirty": "",
+ "workers": 8,
+ "host": "linux",
+ "wall_seconds": 750.0468249320984,
+ "games": [
+  {
+   "agent": "shop13c_s1+ov2",
+   "deal": 980562,
+   "wall": 749.9240418140544,
+   "seconds": 748.8182054379722,
+   "bytes": 223813
+  },
+  {
+   "agent": "shop13c_s1+ov2",
+   "deal": 980426,
+   "wall": 222.73367185599636,
+   "seconds": 221.64109316002578,
+   "bytes": 146011
+  },
+  {
+   "agent": "shop13c_s1+ov2",
+   "deal": 980258,
+   "wall": 580.5720888159703,
+   "seconds": 579.43902819301,
+   "bytes": 220721
+  },
+  {
+   "agent": "shop13c_s1+ov2",
+   "deal": 980631,
+   "wall": 347.2443057670025,
+   "seconds": 346.19859957008157,
+   "bytes": 117825
+  },
+  {
+   "agent": "shop13c_s2+ov2",
+   "deal": 980055,
+   "wall": 48.435308187967166,
+   "seconds": 47.338456094963476,
+   "bytes": 178747
+  },
+  {
+   "agent": "shop13c_s2+ov2",
+   "deal": 980426,
+   "wall": 138.35133666801266,
+   "seconds": 137.23959001898766,
+   "bytes": 122226
+  },
+  {
+   "agent": "shop13c_s2+ov2",
+   "deal": 980258,
+   "wall": 221.1549901079852,
+   "seconds": 220.1094667550642,
+   "bytes": 135961
+  },
+  {
+   "agent": "shop13c_s2+ov2",
+   "deal": 980562,
+   "wall": 357.33654151298106,
+   "seconds": 356.1753360609291,
+   "bytes": 110984
+  },
+  {
+   "agent": "shop13c_s3+ov2",
+   "deal": 980562,
+   "wall": 563.1281892529223,
+   "seconds": 563.0625761620468,
+   "bytes": 192959
+  },
+  {
+   "agent": "shop13c_s3+ov2",
+   "deal": 980426,
+   "wall": 276.4342013250571,
+   "seconds": 276.34516392601654,
+   "bytes": 118097
+  },
+  {
+   "agent": "shop13c_s3+ov2",
+   "deal": 980528,
+   "wall": 359.8929270870285,
+   "seconds": 359.8248942650389,
+   "bytes": 188420
+  },
+  {
+   "agent": "shop13c_s3+ov2",
+   "deal": 980055,
+   "wall": 194.51732544694096,
+   "seconds": 194.44739600701723,
+   "bytes": 105668
+  }
+ ]
+}

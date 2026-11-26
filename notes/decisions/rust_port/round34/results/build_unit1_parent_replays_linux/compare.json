@@ -1,0 +1,142 @@
+{
+ "list": "smoke_parent",
+ "list_sha256": "9a92dd56f5dd390df01afa19a95a9ca0bcf697879e94a6fe6c36e51b24fba0db",
+ "table_sha256": "9ea428d13cb365e1e72d7b7f2b057b33709574b4b79ad82f1699c204cfa6c5f4",
+ "live_digest": "c700a58e56d1d9420650a4a437edf54a75a7f05ab9ba25c00f47b800b051a342",
+ "host": "linux",
+ "pass": true,
+ "results": [
+  {
+   "key": [
+    1,
+    980562
+   ],
+   "fill": false,
+   "identity": [],
+   "play": [],
+   "first": null,
+   "result": "pass"
+  },
+  {
+   "key": [
+    1,
+    980426
+   ],
+   "fill": false,
+   "identity": [],
+   "play": [],
+   "first": null,
+   "result": "pass"
+  },
+  {
+   "key": [
+    1,
+    980258
+   ],
+   "fill": true,
+   "identity": [],
+   "play": [],
+   "first": null,
+   "result": "pass"
+  },
+  {
+   "key": [
+    1,
+    980631
+   ],
+   "fill": true,
+   "identity": [],
+   "play": [],
+   "first": null,
+   "result": "pass"
+  },
+  {
+   "key": [
+    2,
+    980055
+   ],
+   "fill": false,
+   "identity": [],
+   "play": [],
+   "first": null,
+   "result": "pass"
+  },
+  {
+   "key": [
+    2,
+    980426
+   ],
+   "fill": false,
+   "identity": [],
+   "play": [],
+   "first": null,
+   "result": "pass"
+  },
+  {
+   "key": [
+    2,
+    980258
+   ],
+   "fill": true,
+   "identity": [],
+   "play": [],
+   "first": null,
+   "result": "pass"
+  },
+  {
+   "key": [
+    2,
+    980562
+   ],
+   "fill": true,
+   "identity": [],
+   "play": [],
+   "first": null,
+   "result": "pass"
+  },
+  {
+   "key": [
+    3,
+    980562
+   ],
+   "fill": false,
+   "identity": [],
+   "play": [],
+   "first": null,
+   "result": "pass"
+  },
+  {
+   "key": [
+    3,
+    980426
+   ],
+   "fill": false,
+   "identity": [],
+   "play": [],
+   "first": null,
+   "result": "pass"
+  },
+  {
+   "key": [
+    3,
+    980528
+   ],
+   "fill": true,
+   "identity": [],
+   "play": [],
+   "first": null,
+   "result": "pass"
+  },
+  {
+   "key": [
+    3,
+    980055
+   ],
+   "fill": true,
+   "identity": [],
+   "play": [],
+   "first": null,
+   "result": "pass"
+  }
+ ]
+}
