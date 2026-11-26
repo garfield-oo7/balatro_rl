@@ -4,6 +4,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from fractions import Fraction
@@ -108,7 +109,7 @@ def test_reader_refuses_bad_archives(tmp_path):
     root = write_archive(tmp_path / "both", {0: [939000]})
     with gzip.open(root / "c2o_m1/ckpt" / f"{AGENT}_AO1C_part0of8.jsonl.gz", "wt") as f:
         f.write("")
-    with pytest.raises(FileNotFoundError, match="part 0"):
+    with pytest.raises(SystemExit, match=re.escape(f"{AGENT}_AO1C_part0of8.jsonl")):
         r33.index_copy(AGENT, root)
     root = write_archive(tmp_path / "gap", {0: [939000]})
     (root / "c2o_m1/ckpt" / f"{AGENT}_AO1C_part5of8.jsonl").unlink()
@@ -1283,6 +1284,12 @@ def test_identity_verdict_needs_its_exact_roster_and_certified_records(tmp_path,
     v = r33.identity_verdict(out, "I1", keys, root)
     assert not v["pass"] and v["ckpt_set_sha256"] is None and any("not certified" in f for f in v["failures"])
     assert r33.identity_verdict(out, "I1", None, root)["pass"]                         # the diagnostic reads it all
+    (tmp_path / "done.aside").rename(out / "done.json")
+    part = root / "c2o_m1/ckpt" / f"{AGENT}_AO1C_part0of8.jsonl"
+    with gzip.open(str(part) + ".gz", "wb") as f:                                      # a part as .jsonl and .jsonl.gz
+        f.write(part.read_bytes())
+    with pytest.raises(SystemExit, match=re.escape(part.name)):                       # a refusal, not an I1 failure
+        r33.identity_verdict(out, "I1", keys, root)
 
 
 @needs_archive
