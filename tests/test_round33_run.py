@@ -1361,6 +1361,26 @@ def test_mac_an_out_of_band_stop_is_charged_and_logged(tmp_path):
     assert float(rows[-1]["active"]) > float(rows[-1]["epoch"]) - float(rows[0]["epoch"]) - 0.3
 
 
+@pytest.mark.parametrize("mac", [True, False])
+def test_pausing_is_not_supported_and_every_stop_is_charged(tmp_path, mac):
+    """Break-it probe MAC_CONT_STOP (fix4 property 2): there is no pause command, so no interval is ever excluded. `pause
+    OUT` is refused and leaves the run alone; a stop made by hand (STOP, then CONT, then STOP again, then CONT) is
+    charged in full and logged as `oob_pause`, under both host rules."""
+    out, beat = tmp_path / "out", tmp_path / "beat"
+    proc = watchdog(out, BEATS.format(beat=str(beat)).replace("30", "40"), wait=False, mac=mac)
+    pg = started_child(out)
+    assert subprocess.run([*CTL, "pause", str(out)], capture_output=True, timeout=30).returncode != 0
+    assert subprocess.run([*CTL, "resume", str(out)], capture_output=True, timeout=30).returncode != 0
+    for sig in (signal.SIGSTOP, signal.SIGCONT, signal.SIGSTOP, signal.SIGCONT):
+        os.killpg(pg, sig)
+        time.sleep(0.5)
+    assert proc.wait(timeout=30) == 0
+    rows = ledger(out)
+    assert not {r["event"] for r in rows} & {"pause", "resume", "paused", "pause_broken"}
+    assert any(r["event"] == "oob_pause" for r in rows)
+    assert float(rows[-1]["active"]) > float(rows[-1]["epoch"]) - float(rows[0]["epoch"]) - 0.3
+
+
 @pytest.mark.skipif(sys.platform == "darwin", reason="the Linux host rule")
 def test_linux_wall_pause_probe(tmp_path):
     """Sol r3 finding 4 (LINUX_WALL_PAUSE): on Linux the cap is in wall hours, pauses included (A1). A 1.5 s cap, 0.3 s
