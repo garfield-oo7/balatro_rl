@@ -1616,6 +1616,21 @@ def test_a_crashed_segment_whose_child_still_runs_is_refused(tmp_path):
         alive.wait()
 
 
+def test_a_refused_second_watchdog_never_writes_the_exit_file(tmp_path):
+    """Break-it probe SECOND_WD (fix4 property 5): a second watchdog on an OUT whose group still runs is refused and
+    touches nothing: no OUT.exit while the first runs, no exit file set aside, no ledger row. The first's code stands."""
+    out = tmp_path / "out"
+    first = watchdog(out, "import time; time.sleep(2)", wait=False)
+    started_child(out)
+    rows = (out / W.LEDGER).read_text().count("\n")
+    second = watchdog(out, "pass")
+    assert second.returncode == W.REFUSED_EXIT
+    assert first.poll() is None and not W.exit_path(out).exists() and not list(tmp_path.glob("out.exit.*"))
+    assert first.wait(timeout=30) == 0 and exit_code(out) == "0" and not list(tmp_path.glob("out.exit.*"))
+    led = ledger(out)
+    assert {r["segment"] for r in led} == {"1"} and rows <= len(led)
+
+
 def test_a_torn_last_line_is_closed_and_the_ledger_stays_readable(tmp_path):
     """A crash mid-write leaves a torn last line: the next segment starts a fresh line, counts the tail from the last
     readable row (the torn row was later, so nothing is lost), and the ledger then reads (run, certify) as
