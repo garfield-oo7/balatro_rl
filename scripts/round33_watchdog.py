@@ -462,7 +462,7 @@ class Watchdog:
             if reason in (None, "signal") and (cap := self.over(size, strict=rc is not None)):
                 reason = cap
                 self.cap(cap, size)
-            elif reason is None and self.signalled and rc is None:
+            elif reason is None and self.signalled:
                 reason = "signal"
             if reason is not None and rc is None:
                 if deadline is None:

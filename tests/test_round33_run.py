@@ -2377,6 +2377,32 @@ def test_sigterm_after_done_can_resume_and_republish(tmp_path, pins):
     assert R.certify(out)["segment"] == 2
 
 
+def test_group_stop_after_done_can_resume_and_republish(tmp_path, pins):
+    """A systemd stop (KillMode=control-group) signals the watchdog and its child together; the child
+    dies of the signal while the watchdog waits on it. Found by the Gemini fix5 review."""
+    out = tmp_path / "out"
+    caps = {"time_cap": "600", "disk_cap": str(10**8)}
+    proc = watchdog(out, fake_driver(out, after=20, pin_model=True), wait=False, tick="10", **caps)
+    try:
+        for _ in range(2000):
+            if (out / "done.json").exists() or proc.poll() is not None:
+                break
+            time.sleep(0.01)
+        assert (out / "done.json").exists()
+        child = json.loads((out / W.INFO).read_text())["child"]
+        proc.terminate()
+        time.sleep(0.05)                                  # the watchdog's handler runs before the child dies
+        os.killpg(child, signal.SIGTERM)
+        assert proc.wait(timeout=10) == 128 + signal.SIGTERM
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(timeout=10)
+    assert [r["note"] for r in ledger(out) if r["event"] == "exit"] == ["signal"]
+    assert watchdog(out, fake_driver(out, pin_model=True), **caps).returncode == 0
+    assert R.certify(out)["segment"] == 2
+
+
 def test_watchdog_refuses_a_torn_first_ledger_row(tmp_path):
     out = tmp_path / "out"
     out.mkdir()

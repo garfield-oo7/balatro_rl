@@ -1,4 +1,19 @@
-# Handoff (updated 26 Nov 2026 about 12:40 SGT by the Round 33 Step 1 build-and-runs thread; r4 FIX; waiting on the owner)
+# Handoff (updated 26 Nov 2026 about 22:40 SGT by the Round 33 Step 1 build-and-runs thread; fix merged; waiting on the owner)
+
+## Current: Round 33 Step 1, all review findings fixed and merged; launch waits on the owner
+- **Owner decision (26 Nov, 21:33 SGT), overriding A1.2's "no fifth round":** GPT-6.2 Sol fixed all 13 findings
+  (Sol r4 and both Gemini reviews) on `r33-fix5`; two independent reviews followed: GLM 5.3 PASS, Gemini 4 Neon FIX
+  with one Tier 2 gap (a systemd group stop after `done.json`). The owner chose to fix that gap with no further
+  review; done in `round33_watchdog.py` with `test_group_stop_after_done_can_resume_and_republish`. Reports:
+  `round33/fix5_report.md`, `advisor/round33_fix5_review_{gemini,glm}.md`; design note `round33/build_design.md`
+  (last section).
+- **Code head:** `round33` after the merge (campaign log row of 26 Nov, about 22:40 SGT). Linux suites: 381 passed.
+- **Open owner question:** launch now (Mac suites at the final code, refresh the Mac job copy from 9947fa2ca, one
+  smoke, Mac I0, then (a), (b1), (b2) with I1-I4) or stay paused until the owner's sit-down. Deadline for every arm
+  to start: 29 Nov 2026 03:37 SGT.
+- **Do not** start smokes, Mac games or runs before the owner says launch; remove no files.
+
+# (earlier header) Handoff (updated 26 Nov 2026 about 12:40 SGT by the Round 33 Step 1 build-and-runs thread; r4 FIX; waiting on the owner)
 
 ## Current: Round 33 Step 1, build done, r4 returned FIX: owner decision pending (A1.2)
 - **State:** amendment A1 (v4, passed) allowed one scoped verification round, r4. Attempts 1 and 2 (Sol) were stopped

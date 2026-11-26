@@ -357,3 +357,13 @@ A Linux I0 on the frozen list was not run: its 60 deals are 939xxx, which the pr
   `test_watchdog_refuses_a_torn_first_ledger_row` checks the refusal.
 - The changed-part test preserves gzip compression when it truncates a compressed part.
   `test_real_inventory_refuses_a_changed_or_moved_part` covers both the real archive and a synthetic gzip archive.
+
+## Fix after the fix5 reviews (owner, 26 Nov 2026, about 22:30 SGT)
+
+Gemini 4 Neon's fix5 review found one gap in the stop-after-done fix; GLM 5.3's review passed. A systemd stop
+(`KillMode=control-group`) signals the watchdog and its child together. When the child dies of the signal while the
+watchdog waits on it, the watchdog saw an exit code and did not record the stop, so the segment closed as a plain
+exit 143 that no later segment could republish. The watchdog now records any stop it received as a signal stop,
+whether or not the child has already exited. A child that exits 0 still records 0.
+`test_group_stop_after_done_can_resume_and_republish` covers it. The owner chose to merge this fix with no further
+review.
