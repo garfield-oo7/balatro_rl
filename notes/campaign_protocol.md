@@ -17,8 +17,10 @@ e.g. run10, teacher01) gets one **thread**. The files carry the state between th
 ### 2. Pre-register before anything trains
 Question, hypothesis, recipe (one change from a named baseline), primary verdict rule with its pairing, secondary
 readouts, stop rules, monitoring, expected cost measured on this box, and **expected disk use** (job copies, the
-checkpoints each run keeps under `--keep-ckpt`, games x recorder output; `scripts/disk_report.py` measures). Draft it, the owner approves, then **freeze**:
-sha256 and commit in a log row. Every later change is a dated **amendment** row, written before it takes effect.
+checkpoints each run keeps under `--keep-ckpt`, games x recorder output; `scripts/disk_report.py` measures), and **which
+machine plays each counted stage** (Mac first; a Linux stage needs its identity check and a forecast that beats waiting
+for the Mac, AGENTS.md "Machine policy"). Draft it, the Sol + Opus council approves it (AGENTS.md "Autonomy"; the owner's
+reserved decisions stay with the owner), then **freeze**: the council verdict, sha256 and commit in a log row. Every later change is a dated **amendment** row, written before it takes effect.
 Seeds are never dropped or replaced quietly; a stopped seed is reported and counts against robustness.
 
 ### 3. Launch
@@ -27,8 +29,21 @@ Seeds are never dropped or replaced quietly; a stopped seed is reported and coun
   never `git clone` of a bundle. Models come in by explicit copy with their sha256, never the whole `runs/`.
 - Training: pass `--keep-ckpt 2` (the newest two checkpoints plus one per million steps) unless the plan names
   other checkpoints to keep.
-- MacBook jobs follow the power rule in AGENTS.md: launch there only on AC power, or with the owner's permission;
-  without an answer within 5 minutes, run the work on the Linux box.
+- **Machines** (AGENTS.md "Machine policy"): counted games on the Mac first, on Linux only where the frozen plan
+  qualifies it. Mac launches follow the power rule: AC power, or the owner's permission; without an answer within
+  5 minutes, a Linux-qualified job moves to Linux and any other job waits for AC.
+- **Preflight** before every training or evaluation launch: `scripts/preflight.py EXPECT.json` on the machine that
+  will play, with the expectation file frozen beside the plan (job copy, models with their training `manifest.json`,
+  notes, sha256 pins, the absolute interpreter and `evaluation: true` for evaluation steps, the host the receipt
+  expects, workers, output and free disk). Paste its summary line into the launch row. A FAIL line names the path and
+  the expected value: fix the setup, never the expectation file. On host drift, write a fresh write-once record under
+  the new host name.
+- **Mac job queue** (owner, 26 Nov 2026, on trial): while code is built, the coordinator keeps one job ready for the
+  Mac. It qualifies only when it is approved and frozen, independent of results still pending (an approved
+  replication or baseline panel with its own deals and output path, for example), and fits the window or has an
+  approved resume path. Write a `claim` log row before launch (job, machine, expected hours, pinned command), run the
+  power check and preflight, and arm a finish wake for the thread (a Monitor or a `run_in_background` job on its exit
+  file). Production jobs take the Mac first. When nothing qualifies, the Mac stays idle.
 - Size from `scripts/machine.py`. One run normally fills the Linux box; run two side by side only when measured
   CPU says the run is lockstep-bound (run10: about 2 of 8 cores busy), as an infrastructure amendment.
 - Launch every long job (training, panels, readouts) as a **systemd user unit** (`systemd-run --user --unit=NAME
@@ -59,14 +74,16 @@ run name (log to `logs/<run>.resume.log`), restart the queues, and log a crash a
    the lab-notebook entry and rebuild the results page (AGENTS.md "After every training run"); interim entries
    are fine and say they are interim. The notebook is the owner's view; the log is the agents'.
 2. Send it to the **advisor**: a fresh GPT-6.2-Sol reviewer that did not do the work (owner, 9 Nov 2026): T3
-   `delegate_task` with providerInstanceId `codex`, model `gpt-6.2-sol` (owner, 18 Nov 2026; was `gpt-6.1-sol`), reasoningEffort xhigh, serviceTier priority (owner, 12 Nov 2026: xhigh, fast);
-   a new `delegate_task` per round, carrying the earlier findings. Brief it with
+   `delegate_task` with providerInstanceId `codex`, model `gpt-6.2-sol`, reasoningEffort high, normal speed, no
+   serviceTier priority (owner, 24 Nov 2026); a new `delegate_task` per round, carrying the earlier findings. Brief it with
    file paths, the question, its limits (no code edits, no runs, at most 2 cores of small diagnostics) and an
    output path `notes/decisions/advisor/<topic>.md`.
 3. Check every claim the advisor makes against the data before relaying it; a wrong claim, including your own
    earlier one, gets a superseding log row.
-4. Report to the owner and plan next steps from the advisor's input. Plan changes that touch the experiment
-   (seeds, recipe, verdict rule, stopping) are the owner's call: ask, then log the amendment.
+4. Report to the owner and plan next steps from the advisor's input. A plan change that touches the experiment
+   (seeds, recipe, verdict rule, stopping) is an amendment: the Sol + Opus council approves it and its log row is
+   written before it takes effect (AGENTS.md "Autonomy"). Only the owner's reserved decisions go to the owner, as one
+   round of questions.
 
 ### 7. Close the experiment
 Delete the heartbeat (`delete_scheduled_task`): it wakes this thread only, so the next thread arms its own. Verdict
@@ -76,20 +93,32 @@ README row, failure analysis, next hypothesis); the show-me-your-work audit and 
 `notes/decisions/<experiment>/retention.md` (finals, milestones, raw record, their sha256, where each lives); copy
 what git cannot carry to the other machine over ssh (explicit file list, sha256 checked); move the kept files to
 `archive/<experiment>/`; remove the `jobs/<experiment>/` copies; print `scripts/disk_report.py` into the close-out
-row. **Done when** all of that is committed and the handoff (step 8) is written.
+row. **Finalize at the source before any transfer:** run `scripts/finalize_panel.py` on the machine that played the
+panel, then copy the gzipped panel with its `manifest.json` and a sha256 list of the bytes sent, checked on arrival.
+Log any plain (raw) transfer, which only recovery or a missing second copy justifies. **Done when** all of that is
+committed and the handoff (step 8) is written.
 
 ### 8. Hand off to the next thread
 1. Rewrite `notes/decisions/handoff.md` (template below) and commit it.
-2. Launch the next thread with T3 `t3_thread_launch`, workspace `{"type":"root"}`, title the experiment's name,
+2. Name the ready Mac job in the handoff (step 3 "Mac job queue"), or write "none qualifies".
+3. Launch the next thread with T3 `t3_thread_launch`, workspace `{"type":"root"}`, title the experiment's name,
    message: "Follow notes/campaign_protocol.md; start at notes/decisions/handoff.md." Hand off mid-experiment the
    same way when a thread's context grows long.
-3. This thread stops acting on the experiment once the new thread is launched: one thread owns the box at a time.
+4. This thread stops acting on the experiment once the new thread is launched: one thread owns the box at a time.
 
 ## Reference
 
 **Reporting to the owner.** Times in SGT (UTC+8); the log stays in UTC. Plain language, the owner is learning RL:
 explain a term on first use. A reply that needs a decision opens with "Decision needed" (AGENTS.md, Goals 1);
 otherwise lead with the result. Numbers in small tables. Push to GitHub only when asked.
+
+**Time log** (owner, 26 Nov 2026, for the two trial passes in AGENTS.md "Tests and reviews"). Write a campaign log row
+with phase `time` for each of these events, `ts` = when it happened (UTC), `decision` = the event name, `evidence` =
+the command or log path, `result` = the outcome and, for an end event, the seconds since its start:
+`build-start`, `build-end`, `test` (one row per suite or smoke run, with its runtime), `review-request`,
+`review-result`, `launch-attempt` (with the preflight summary), `machine-wait-start`, `machine-wait-end` (which
+machine, and what it waited for), `first-counted-game`. The trial review reads these rows against
+`notes/decisions/ops_audit/time_audit.md`.
 
 **Pitfalls seen in this campaign.**
 - `pkill -f` and `pgrep -f` match the agent's own shell when the pattern appears in its command text: split the
@@ -101,5 +130,5 @@ otherwise lead with the result. Numbers in small tables. Push to GitHub only whe
 
 **Handoff template** (`notes/decisions/handoff.md`):
 experiment and its pre-registration path; campaign log path; the heartbeat (scheduled task id, or "deleted"); what
-is running (units, runs, steps, expected end in SGT); what finished, with results and log rows; open decisions waiting on the owner; next steps in order;
+is running (units, runs, steps, expected end in SGT); the ready Mac job or "none qualifies"; what finished, with results and log rows; open decisions waiting on the owner; next steps in order;
 standing owner instructions in force (e.g. the advisor round); anything unusual on the box.

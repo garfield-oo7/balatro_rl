@@ -20,7 +20,7 @@ explain what changes for Blue Deck before training on it.
 
 1. **The owner learns RL and Balatro strategy.** They are new to RL. Every change comes with
    the reasoning, in plain language, and a mistake gets a post-mortem rather than a silent
-   fix. Ask before an experiment decision; explain a term on first use or link it to the
+   fix. Explain a term on first use or link it to the
    primer (`01_rl_primer.md`, published at the link in `README.md`).
 
    **Questions for the owner go first.** When a reply needs the owner's decision or input, open
@@ -63,9 +63,15 @@ docstring, and `README.md` has the table. Training runs take minutes to a day: l
 them in the background with output to a log file and check the log. Models, checkpoints and
 TensorBoard logs under `runs/` are git-ignored and never committed.
 
-Two machines share the work. **The Linux box (8 cores, 14 GB, a GPU the project does not use) is the main machine**;
-the MacBook (15 cores, 24 GB) runs jobs when it is available, to get them done faster (owner, 18 Nov 2026). Both run
-everything on the CPU and give the same numbers.
+Two machines share the work, and both run everything on the CPU and give the same numbers.
+**Machine policy (owner, 26 Nov 2026; replaces 18 and 21 Nov).** Counted games run on the **MacBook** (15 cores,
+24 GB) first: it plays a late game about 3 times faster than the Linux box at W=8 (`round28/facts/data_facts.md`).
+The **Linux box** (8 cores, 14 GB, a GPU the project does not use) does builds, tests, reviews and small identity
+fixtures. It plays counted games only where the frozen plan qualifies it in advance: the plan names the stage, its
+identity check, and a forecast that beats waiting for the Mac. Otherwise the job waits for the Mac. A plan frozen
+before 26 Nov keeps its machines unless amended. Before a Mac launch, check the Mac is free (`ssh mac uptime`, no
+project job running) and on charge (the power rule below). One frozen, independent job stays ready for the Mac while
+code is built (campaign protocol step 3, "Mac job queue").
 
 **MacBook power rule (owner, 18 Nov 2026).** Training and evaluation jobs run on the MacBook only when it is on
 charge, or with the owner's permission:
@@ -74,13 +80,10 @@ charge, or with the owner's permission:
 2. If the Mac is on battery, ask the owner in the thread whether to run there, and start a 5-minute timer that wakes
    the thread (a background `sleep 300` with `run_in_background`).
 3. If the owner says yes, launch on the Mac. If the owner says no, or has not answered when the timer fires, run the
-   work on the Linux box instead, and log which happened.
+   work on the Linux box when the frozen plan qualifies Linux for it, and otherwise wait for AC power. Log which
+   happened.
 Small checks that are not training or evaluation (`git pull`, `pmset`, `ls`, sha256 lists) need no power check.
 
-**Use the Mac when it is idle and on charge (owner, 21 Nov 2026).** When a plan picks machines or a job launches, check
-the Mac (`ssh mac uptime`, no project job running, and `pmset` on AC). If it is idle and on charge, run the work there:
-it plays a late game about 3 times faster than the Linux box at W=8 (`round28/facts/data_facts.md`). Re-check the
-choice whenever a plan changes how much a stage plays. A plan frozen before this rule keeps its machines unless amended.
 Before a run or a panel, print `scripts/machine.py` and size `--workers` and concurrency from
 it: on the Linux box one training run already fills the cores, so seeds run one after the
 other, and 12 panel workers swapped. **When one panel is split into processes that run side by side, give each
@@ -111,7 +114,8 @@ that came out of it:
   `--keep-ckpt-at STEP...` for checkpoints the plan names. Leaving the flag out keeps everything, as before.
 - **Finished panels:** `scripts/finalize_panel.py OUT` compresses `results.json` and `ckpt/*.jsonl` with a
   verified read-back; `rust_shop_panel.py --record-from` reads the `.gz`.
-- **Close-out storage step** (`notes/campaign_protocol.md` step 7): finalize panels, write
+- **Close-out storage step** (`notes/campaign_protocol.md` step 7): finalize panels at their source before any
+  transfer, write
   `notes/decisions/<experiment>/retention.md`, copy what git cannot carry to the other machine, move kept files to
   `archive/<experiment>/`, remove the job copies, print `scripts/disk_report.py`. Pre-registrations estimate disk use.
 - **Archive:** `archive/` in the home (git-ignored) holds closed experiments. `archive/jru/<old path>` holds what was
@@ -121,20 +125,38 @@ that came out of it:
 - **Second copies:** models and raw results that existed on one machine only were copied to the other's
   `~/balatro_backup/from_mac/` or `from_linux/` (sha256 lists in `notes/decisions/disk/backup/`). Before removing any
   model or raw file, check those lists so a last copy is never removed.
+- **Linux worktrees (owner, 26 Nov 2026):** at most the coordinator's tree plus two scratch worktrees per active
+  experiment. Each new worktree costs about 4 GB on ext4 (a full `data/` copy) until the gzipped CSVs land on its
+  branch. Reuse a tree where it is safe; a third scratch tree needs a logged reason (concurrent edits that must stay
+  apart). Finished trees go on the close-out path list.
 - **Clean-up approvals:** anything that removes files goes to the owner first with its path list.
 
-## Tests: the minimum, then run (owner, 14 Nov 2026)
+## Tests and reviews: the minimum, then run (owner, 14 Nov 2026; trial rules 26 Nov 2026)
 
 The owner judged the testing over-engineered: too many layers, and the same smokes and regressions rerun after every
 small fix. Rules:
 - Keep one short standing list of critical checks, `notes/minimum_tests.md`, and run that. Add to it rarely and only
   for a failure that really happened.
-- One smoke of the real job per pass, at the final code. Rerun it only when a fix touches what the smoke exercises.
+- While fixing, run the tests of the files you changed. At the final code run one suite of the changed paths, with
+  the platform-dependent checks on the machine that will play.
+- **One real-job smoke per changed launch path**, at the final code. Its receipt carries over to a later change only
+  when that change is shown to sit outside the code, inputs, config, host environment and output path the smoke ran.
+  A new or changed runtime path gets its own smoke. A docs-only or offline-analysis pass reuses the frozen game path's
+  valid receipt and checks the analysis on retained inputs. Smoke deals stay outside the counted panel.
 - No clean-clone regression unless `native/` or the observation code changed in the pass.
+- **Code review: at most 3 rounds** (the fresh Sol reviewer, "The advisor"). The first brief states the acceptance
+  properties; each blocking finding names a probe that reproduces it; one fixer closes the whole list against those
+  probes. At round 3, a mechanical fix is accepted by its named probe, with a logged final acceptance. A judgment or
+  integrity blocker at round 3 stops the stage, which shrinks under a new freeze. Verdict reviews stay independent.
 - Do not start training at the end of a machine window because the window allows it: start as soon as the minimum list
-  passes and the owner-approved plan's gates are met.
+  passes and the approved plan's gates are met.
 - If the same tests keep being rerun, stop and find out why (a plan that asks for too much, review rounds that each
   change code), write it down, and fix the process rather than run again.
+- **Trial and measurement.** The rules dated 26 Nov (this section's smoke, suite and review rules, `scripts/preflight.py`,
+  the Mac job queue) are on trial for the first two passes that build after 26 Nov 2026. Round 33 Step 1 was told on
+  26 Nov; where its frozen plan differs, the plan wins. Those passes log the time rows in campaign protocol "Time log".
+  The thread that closes the second pass compares them with `notes/decisions/ops_audit/time_audit.md` in
+  `notes/decisions/ops_audit/trial_review.md` and brings it to the owner.
 
 ## Joker reorder: never drop it (owner, 22 Nov 2026)
 
@@ -181,13 +203,18 @@ starting or continuing any training campaign; the current state is in `notes/dec
 effort **high**, unless the owner names another model or effort for that thread. This replaces the global default of
 medium effort for this project.
 
-**Autonomy (owner, 19 Nov 2026): the Sol + Opus council decides the moves.** Decisions that would otherwise wait on the
-owner (lever choice, plan approval, freezes, amendments, verdict routes, the next experiment) go to a council of Sol
-(codex `gpt-6.2-sol`, xhigh, priority) and Opus (`claude-opus-5-5`, high); it passes when both AGREE with no open
-objection, at most 3 rounds; if it still disagrees after 3 rounds, take the more conservative option and log why. Keep
-going round after round toward the goal (Red Deck, White Stake wins, then the Blue Deck bar) without stopping to ask.
-Still the owner's alone: removing or deleting any file (path list first), and moving to Blue Deck (tell the owner
-first). Report each finished step to the owner in plain language as before; questions become council briefs.
+**Autonomy (owner, 19 Nov 2026; confirmed 26 Nov 2026): the Sol + Opus council approves.** In-scope plans,
+pre-registrations, freezes, amendments, lever choice, verdict routes and the next experiment go to a council of Sol
+(codex `gpt-6.2-sol`, reasoningEffort high, normal speed) and Opus (`claude-opus-5-5`, high). It passes when both AGREE
+with no open objection, at most 3 rounds; log the verdict with the commit and sha256 of what it approved before the
+work starts. If it still disagrees after 3 rounds, take the more conservative permitted route, or hold when no route
+meets the gates, and log why. Keep going round after round toward the goal (Red Deck, White Stake wins, then the Blue
+Deck bar) without stopping to ask.
+**Reserved to the owner:** removing or deleting any file (path list first); moving to Blue Deck (tell the owner
+first); running on the Mac on battery; waiving the joker reorder for an arm; lifting an explicit owner hold; changing
+the project rules (this file, `notes/campaign_protocol.md`, `notes/minimum_tests.md`). Ask the owner only about these,
+or when only the owner can answer (how they play, what they want), as one round of questions. Every other question
+becomes a council brief. Report each finished step to the owner in plain language.
 
 ## The advisor
 
@@ -202,9 +229,10 @@ Use the **advisor tool** (https://code.claude.com/docs/en/advisor): it is on by 
 because the owner's `~/.claude/settings.json` sets `"advisorModel": "fable"`. Call it yourself at the moments above;
 never ask the owner to run `/advisor`. It reads the whole conversation, so it suits quick checks mid-task. Use a
 **fresh GPT-6.2-Sol reviewer** (owner, 9 Nov 2026; T3 `delegate_task` with providerInstanceId `codex`, model
-`gpt-6.2-sol`, reasoningEffort xhigh, serviceTier priority; xhigh and fast per the owner, 12 Nov 2026) wherever the protocol asks for a *fresh* advisor (councils,
-freezes, close-outs, independent and code reviews) and whenever there is no advisor tool. A council is this one
-reviewer: it passes on AGREE with no open objection, at most 3 rounds, then the owner. Brief it with file paths, the
+`gpt-6.2-sol`, reasoningEffort high, normal speed, no serviceTier priority; owner, 24 Nov 2026) wherever the protocol
+asks for a *fresh* advisor (councils, freezes, close-outs, independent and code reviews) and whenever there is no
+advisor tool. A plan, freeze or amendment council is Sol + Opus ("Autonomy"). A code review or an independent check of a result is Sol alone:
+it passes on AGREE with no open objection, at most 3 rounds ("Tests and reviews" has the round-3 handling). Brief it with file paths, the
 question, its limits (read-only, at most 2 cores of small diagnostics) and an output path under
 `notes/decisions/advisor/`. Check every claim against the code or data
 before you relay it.

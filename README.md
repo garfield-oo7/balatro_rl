@@ -147,6 +147,7 @@ Source data in `data/`; reproduce with the scripts above.
 | `scripts/reevaluate.py --workers 12` | Replays every recorded agent on the installed jackdaw with its recorded flags; writes `data/jackdaw_<commit>/` (summary, histogram, per-seed blinds) and leaves the old rows alone (entry 21) |
 | `scripts/bounds_field_check.py runs/NAME/final.zip --scored-menu --seeds 300` | On a model's own panel games, checks the engine's score for each play against the honest lower/upper bounds (run07, `--honest-menu`); any unexplained play is a bug |
 | `scripts/machine.py` | Prints what this machine can run: physical cores, available memory and the `--workers` default the panel scripts use (audit note of 19 Oct 2026) |
+| `scripts/preflight.py` | Read-only pre-launch check from a frozen expectation file: job copy, training manifests, notes, sha256 pins, the official evaluation interpreter, host name, Mac AC power, workers, free disk (ops audit, 26 Nov 2026; campaign protocol step 3) |
 | `scripts/sync_machines.sh pull|push user@host [--go]` | Moves the git-ignored artefacts (`runs/`, `logs/`, `runs_*.log`, `.claude/skills/`) between the MacBook and the Linux box; dry run unless `--go`; never the venv |
 | `.balatro/bin/python -m pytest tests/` | Wrapper regression tests (dead-end guard) |
 
@@ -170,7 +171,7 @@ uv venv .balatro --python 3.13 && uv pip install --python .balatro/bin/python -r
 .balatro/bin/python scripts/machine.py            # cores, memory, the --workers default here
 ```
 
-The project runs on two machines and hands off between them: the MacBook (M5 Pro, 15 cores, 24 GB,
+The project runs on two machines and hands off between them (which one plays counted games: AGENTS.md "Machine policy"): the MacBook (M5 Pro, 15 cores, 24 GB,
 runs 01–08 trained there) and a Linux box (Ryzen 7 5825U, 8 cores / 16 threads, 14 GB usable, an
 RTX 3050 that the project does not use). What is the same and what differs, measured on 19 Oct 2026
 (`notes/decisions/linux_dev_box_audit.md`):
