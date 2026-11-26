@@ -19,3 +19,12 @@
 
 Still open for the sit-down: whether a sub-agent's worktree counts toward the scratch-worktree cap; merging the ops rules
 (an accept-on-probes vote, or one short Sol check of the round-3 fixes); who signs off a fix after round 3; housekeeping H1, H6, H8, H9.
+
+## Round 3 (26 Nov 2026, about 23:35 SGT, in the Ops rules build thread)
+
+| # | Question | Answer | Rule or action taken from it |
+|---|---|---|---|
+| 10 | Go ahead with the data-csv-gz landing (its Sol code review, then the merge)? | "Can you merge it for me." The owner also said Round 33 has been fixed and its runs have started. | The pause is lifted for this landing only. The data-csv-gz landing thread was steered at about 23:35 SGT to run the Sol review (at most 3 rounds), merge origin/main and origin/jackdaw-rust-upgrade, retest, push to both with plain merges, add the log row and tell Round 33. It runs nothing on the Mac while Round 33 plays. |
+
+Still open: whether a sub-agent's worktree counts toward the scratch-worktree cap; merging the ops rules; who signs off
+a fix after round 3; housekeeping H1, H6, H8, H9.
