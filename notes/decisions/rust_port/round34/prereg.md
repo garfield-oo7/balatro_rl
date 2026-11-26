@@ -1,7 +1,13 @@
-# Round 34 pre-registration: DRAFT v3 (27 Nov 2026)
+# Round 34 pre-registration: v4 FROZEN (27 Nov 2026)
 
 Revised by the Round 34 design sub-agent (Opus 5.5, high) from DRAFT v2 after plan council round 2 (v2 from v1 after
-round 1). Not frozen.
+round 1). **v4 = DRAFT v3 plus Sol r3's two blocking replacement texts (findings 3 and 4) and its wording note 5,
+applied verbatim by the coordinator.** Plan council round 3 split (Sol DISAGREE on those two narrow items, Opus AGREE
+on v3); under AGENTS.md "Autonomy" the more conservative text is taken: Sol's replacements are stricter (a resumed
+smoke cannot widen the worker count on incomplete memory readings) and clarify that the build is allowed before the
+panel. Opus r3's non-blocking notes R3-N1 (one per-game seconds basis in the price formula; the current mix only
+overstates the price) and R3-N2 (a Mac smoke after a Linux pilot waits rather than launching below about 8 workers)
+go to the build as notes, not plan changes. Frozen: sha256 and head in the campaign log freeze row.
 - **Agreed text:** `round34/lever_decision.md` (lever council passed at r2; S1-S5 and the first step).
 - **Facts:** `round34/facts/prereg_facts.md`, cited as "facts 6.2" and so on.
 - **Council r1:** `advisor/round34_plan_sol_r1.md` (Sol 1-6) and `advisor/round34_plan_opus_r1.md` (Opus B1-B3,
@@ -90,7 +96,7 @@ rule.
 change was [change in percentage points], with a paired 95% interval of [lower, upper]." The report says whether that
 interval includes a win-rate loss. A HELPS is a blinds result with a nonnegative observed win-rate difference; it is
 never described as a rise in the headline win rate unless the win interval is wholly above zero. The cost of the
-choice: at a true +0.25 blinds with zero win effect, the route promotes about 21% of the time, and a win estimate >= 0
+choice: at a true +0.25 blinds with zero win effect, the route reaches fresh HELPS about 21% of the time, and a win estimate >= 0
 can still come with an interval that includes a meaningful loss. The owner's headline stays the panel win rate.
 
 ## 1. Question
@@ -341,8 +347,9 @@ bytes.
 1. `rust_scripted_shop.py`: `ROUND34_ARMS = ("LHF2RR78AOa4",)`, the stage routes and list pins, the admission (Round 32
    pattern: listed (agent, deal) games only, everything else refused while set, refuses beside another round's
    admission), one `or` in `check_deal` before the Round 29 check, `check_round34_deal`, the 927000-928499 reservation,
-   and the panel stage admitted only against the committed, certified fresh HELPS receipt, whose sha256 is checked at
-   launch (the Round 29 `verdict_sha256` pattern). No code edit after the freeze.
+   and the panel admission check. The panel uses the reviewed build and committed panel list. At launch, verify the
+   committed, certified fresh HELPS receipt against its logged SHA-256 and the pinned fresh evidence. Supply the
+   receipt and its logged hash as launch inputs, following the Round 29 `verdict_sha256` pattern.
 2. `rust_shop_panel.route_records()`: hand-event steps under the Round 34 admission, which is what
    `round31_check.end_to_end_failures` compares against the Round 29 archive. No per-step trace and no post-reset hash:
    no Round 34 check reads them, and enabling `reset_hash` in `run_job` also enables Round 32's checkpoint handling.
@@ -364,6 +371,10 @@ bytes.
    worker's exit, the larger of (a) the maximum of `ps -o rss=` (KB on both hosts) over the worker PIDs every 10 s and
    (b) `resource.getrusage(RUSAGE_CHILDREN).ru_maxrss` after the pool joins (bytes on macOS, KB on Linux), converted to
    `machine.py`'s GB (2^30 bytes). The smoke's row records m, both readings, and swap in use.
+   For a resumed smoke, use the largest peak across its pool segments. A smoke can pass its game checks with
+   incomplete RSS coverage, but its RSS can authorize a worker override only if the recorded readings cover every
+   pool segment through worker exit. If coverage is incomplete, use the `machine.py` recommendation and apply the
+   existing price rule at that worker count. Use the unrounded values in the worker formula in section 10.
 4. `round34_check.py`: list builder (smoke, pilot, fresh, panel), smoke comparator with the digest rule and fill
    handling (section 5), validity, the pilot gate, the fresh verdict, a pairs export to `data/round34_p_lhf/`, and the
    certified panel exporter: it validates the exact 3 x 300 panel keys, then calls the existing `record_results`. The
