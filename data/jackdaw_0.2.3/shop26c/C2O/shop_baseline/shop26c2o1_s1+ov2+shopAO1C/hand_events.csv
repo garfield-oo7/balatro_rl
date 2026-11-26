@@ -1,8 +1,0 @@
-seed,ante,phase,action,key,edition,dollars,boss
-939645,5,selecting_hand,SellJoker,j_misprint,,91,True
-974229,6,selecting_hand,SellJoker,j_green_joker,,94,True
-974229,6,selecting_hand,SellJoker,j_seeing_double,,96,True
-974527,6,selecting_hand,SellJoker,j_blue_joker,,114,True
-974542,5,selecting_hand,SellJoker,j_ride_the_bus,foil,79,True
-974542,5,selecting_hand,SellJoker,j_seeing_double,,83,True
-974542,5,selecting_hand,SellJoker,j_banner,,86,True
