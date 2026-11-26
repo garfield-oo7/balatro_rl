@@ -1546,6 +1546,78 @@ def test_certify_needs_bounded_accounting(tmp_path, rows, ok):
             R.certify(out)
 
 
+def stopped_cleanly(out: Path, mac: bool) -> None:
+    """Segment 1 on `out` stopped by its operator (TERM): its exit row is written and its group is gone."""
+    proc = watchdog(out, "import time; time.sleep(60)", wait=False, mac=mac)
+    group = started_child(out)
+    time.sleep(0.5)
+    proc.send_signal(signal.SIGTERM)
+    assert proc.wait(timeout=30) == 128 + signal.SIGTERM and ledger(out)[-1]["event"] == "exit"
+    group_gone(group)
+
+
+def test_linux_resume_charges_the_gap_since_the_last_row(tmp_path):
+    """Break-it probe LINUX_GAP (fix4 property 3): under the Linux rule the cap is wall time from launch through the
+    final write. A clean stop, 4 s stopped, then a resume on a 3 s cap: the gap since the last ledger row is charged
+    (CLOCK_BOOTTIME, same boot, rounded up), so the resumed segment is capped at once and nothing certifies."""
+    out = tmp_path / "out"
+    stopped_cleanly(out, mac=False)
+    time.sleep(4.0)
+    marker = tmp_path / "started"
+    assert watchdog(out, f"open({str(marker)!r}, 'w')", time_cap="3").returncode == W.CAPPED_EXIT
+    rows = ledger(out)
+    assert not marker.exists() and float(rows[-1]["active"]) >= float(rows[-1]["epoch"]) - float(rows[0]["epoch"])
+
+
+def test_linux_resume_after_a_clean_stop_with_no_bound_never_certifies(tmp_path):
+    """fix4 property 3: a Linux resume whose gap has no bound (the boot id changed since the last row) is unbounded:
+    refused, then and ever."""
+    out = tmp_path / "out"
+    stopped_cleanly(out, mac=False)
+    text = (out / W.LEDGER).read_text()
+    (out / W.LEDGER).write_text(text.replace(f"\t{W.boot_id()}\t", "\tanother-boot\t"))
+    marker = tmp_path / "started"
+    for _ in range(2):
+        assert watchdog(out, f"open({str(marker)!r}, 'w')").returncode == W.REFUSED_EXIT and not marker.exists()
+    with pytest.raises(SystemExit, match="bound"):
+        W.audit(out)
+
+
+def test_mac_a_clean_stop_is_not_charged_and_a_crash_is(tmp_path):
+    """fix4 property 3, Mac rule: the gap after a clean stop (exit row written, group gone) is not charged; the gap
+    after a crash is (crash_tail)."""
+    out = tmp_path / "out"
+    stopped_cleanly(out, mac=True)
+    before = float(ledger(out)[-1]["active"])
+    time.sleep(2.0)
+    assert watchdog(out, "pass", mac=True).returncode == 0
+    assert float(ledger(out)[-1]["active"]) < before + 1.0
+    crashed_out = tmp_path / "crashed"
+    crashed(crashed_out, 3.0)
+    assert watchdog(crashed_out, "pass", mac=True).returncode == 0
+    assert float(crash_tail(crashed_out)["counted"]) >= 3
+
+
+@pytest.mark.parametrize("rule,charged,ok", [("linux", True, True), ("linux", False, False), ("mac", False, True)])
+def test_certify_needs_every_linux_gap_charged(tmp_path, rule, charged, ok):
+    """fix4 property 3, audit side: in a Linux-rule ledger every resume carries a `gap` row bounding the time since the
+    previous segment's exit row; a Mac-rule ledger needs none after a clean stop."""
+    seg1 = [{"segment": 1, "event": e, "boot": "b", "clock": c, "rule": rule, "counted": "5.000" if e == "exit" else "0",
+             "active": "5.000" if e == "exit" else "0"} for e, c in (("spawn", "100.000"), ("start", "100.000"),
+                                                                       ("exit", "105.000"))]
+    gap = [{"segment": 2, "event": "gap", "counted": "16.000", "active": "21.000", "boot": "b", "clock": "120.000",
+            "rule": rule}] if charged else []
+    seg2 = [{"segment": 2, "event": e, "boot": "b", "clock": c, "rule": rule, "active": a, "counted": n}
+            for e, c, a, n in (("spawn", "120.000", "21.000", "0"), ("start", "120.000", "21.000", "0"),
+                               ("exit", "121.000", "22.000", "1.000"))]
+    out = certify_ledger(tmp_path, seg1 + gap + seg2)
+    if ok:
+        assert R.certify(out)["kind"] == "b1"
+    else:
+        with pytest.raises(SystemExit, match="gap|bound"):
+            R.certify(out)
+
+
 def test_a_command_that_cannot_start_leaves_a_resumable_ledger(tmp_path):
     """A watchdog whose command cannot be spawned logs its exit row (the ledger never ends at `spawn`), writes OUT.exit
     and exits non-zero; the next segment starts normally."""
