@@ -33,16 +33,19 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import collections
 import copy
 import csv
 import gzip
 import hashlib
 import io
 import json
+import math
 import platform
 import subprocess
 import sys
 import time
+from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -280,12 +283,13 @@ def archived_failures(lab: str, k: int, d: int, ref: dict, row: dict, fill: bool
     return bad
 
 
-def live_identity_failures(lab: str, k: int, rep: dict, ref: dict, fill: bool, digest: str) -> list[str]:
-    """The live game on its own against its full LHF2RR78AOa4 identity; for a fill also against the archived control's
-    common gameplay configuration and the `lhf` route pin."""
-    import lhf_rule as L
+def identity_failures(lab: str, name: str, rep: dict, digest: str, host: str | None = None) -> list[str]:
+    """A live game of copy `name` (parent or candidate) on its own against its full LHF2RR78AOa4 identity: the
+    gameplay identity pinned for its lineage with its own model pin, the approved obs v2 digest, obs v2, Round 27's
+    thresholds and the wheel of `host` (default this host) in `PLATFORM_ENGINES`."""
+    k = copy_of(name)
     got = rep.get("identity") or {}
-    want = with_digest(want_gameplay(k, ARM), digest)
+    want = {**with_digest(want_gameplay(k, ARM), digest), "model_sha256": MODEL_PINS[name][0]}
     bad = []
     if (got.get("obs") or {}).get("v2_digest") != digest:
         bad.append(f"{lab}: live obs v2 digest {str((got.get('obs') or {}).get('v2_digest'))[:16]} is not the "
@@ -294,13 +298,23 @@ def live_identity_failures(lab: str, k: int, rep: dict, ref: dict, fill: bool, d
         bad.append(f"{lab}: live identity differs from the {ARM} pins in {r29.sc.differing_keys(r29.gameplay(got), want)}")
     if (got.get("flags") or {}).get("obs_version") != "v2":       # greedy: run_job plays reevaluate's greedy row only
         bad.append(f"{lab}: live game is not obs v2")
-    if got.get("model_sha256") != MODEL_PINS[agent("parent", k)][0]:
-        bad.append(f"{lab}: live model sha256 is not copy {k}'s pin")
-    host = host_platform()
+    if got.get("model_sha256") != MODEL_PINS[name][0]:
+        bad.append(f"{lab}: live model sha256 is not {name}'s pin")
+    host = host or host_platform()
     if canonical(got.get("engine")) != canonical(r29.PLATFORM_ENGINES[host]):
-        bad.append(f"{lab}: live engine {got.get('engine')} is not this host's ({host}) wheel")
+        bad.append(f"{lab}: live engine {got.get('engine')} is not the {host} wheel")
     if canonical(rep.get("thresholds")) != canonical(r29.r28.recorded_identity(k).get("thresholds")):
         bad.append(f"{lab}: live thresholds {rep.get('thresholds')} are not Round 27's")
+    return bad
+
+
+def live_identity_failures(lab: str, k: int, rep: dict, ref: dict, fill: bool, digest: str,
+                           host: str | None = None) -> list[str]:
+    """A parent replay on its own against its full LHF2RR78AOa4 identity (`identity_failures`); for a fill also against
+    the archived control's common gameplay configuration and the `lhf` route pin."""
+    import lhf_rule as L
+    got = rep.get("identity") or {}
+    bad = identity_failures(lab, agent("parent", k), rep, digest, host)
     if fill:
         common = {kk: v for kk, v in r29.gameplay(got).items() if kk != "lhf"}
         ctrl = with_digest(r29.gameplay(ref.get("identity") or {}), digest)
@@ -373,7 +387,8 @@ def reference(key: tuple[int, int], row: dict, archive: Path = ARCHIVE) -> dict:
     return games[key[1]][0]
 
 
-def compare_one(key: tuple[int, int], row: dict, ref: dict, rep: dict | None, digest: str) -> dict:
+def compare_one(key: tuple[int, int], row: dict, ref: dict, rep: dict | None, digest: str,
+                host: str | None = None) -> dict:
     """One parent replay against its archived world game: {"key", "fill", "result": pass / identity / play / missing,
     "identity", "play", "first"}."""
     lab = f"copy {key[0]} deal {key[1]}"
@@ -382,7 +397,7 @@ def compare_one(key: tuple[int, int], row: dict, ref: dict, rep: dict | None, di
            "play": [], "first": None}
     if rep is None:
         return {**out, "result": "missing", "play": [f"{lab}: no replay record"]}
-    out["identity"] += live_identity_failures(lab, key[0], rep, ref, fill, digest)
+    out["identity"] += live_identity_failures(lab, key[0], rep, ref, fill, digest, host)
     out["play"] = play_failures(lab, ref, rep, fill)
     if out["play"]:
         out["first"] = first_difference(ref, rep, fill)
@@ -390,32 +405,212 @@ def compare_one(key: tuple[int, int], row: dict, ref: dict, rep: dict | None, di
     return out
 
 
+ALL_AGENTS = tuple(agent(kind, k) for kind in ("parent", "candidate") for k in COPIES)
+
+
+def ckpt_lines(out: Path):
+    """(agent, game line text, its byte length) for every line under OUT/ckpt, each checkpoint read once (.jsonl or
+    finalize_panel's .jsonl.gz); the agent comes from the file name `<agent>_<arm>[<tag>].jsonl`. SystemExit on a file
+    of no Round 34 copy or arm."""
+    d = Path(out) / "ckpt"
+    for name in sorted({f.name.split(".jsonl")[0] for f in d.glob("*.jsonl*")}) if d.is_dir() else []:
+        who = [a for a in ALL_AGENTS if name == f"{a}_{ARM}" or name.startswith(f"{a}_{ARM}_")]
+        if len(who) != 1:
+            raise SystemExit(f"{d / name}: not a checkpoint of a Round 34 copy playing {ARM}")
+        with rf.open_text(d / f"{name}.jsonl") as fh:
+            for line in fh:
+                if line.strip():
+                    yield who[0], line, len(line.encode())
+
+
 def replay_games(out: Path, name: str) -> dict[tuple[str, int], dict]:
-    """The replay lines of a list's games under OUT/ckpt (one file per game: <agent>_<arm>_<deal>.jsonl)."""
-    games = {}
-    for a, d in sorted(rss.round34_list(name)):
-        f = Path(out) / "ckpt" / f"{a}_{ARM}_{d}.jsonl"
-        if f.exists():
-            lines = [json.loads(x) for x in f.read_text().splitlines() if x.strip()]
-            if len(lines) != 1:
-                raise SystemExit(f"{f}: {len(lines)} lines, one game per file expected")
-            games[(a, d)] = lines[0]
+    """The lines of a list's games under OUT/ckpt, whatever the chunk tags (unit 1's one-file-per-game dev replay or
+    the driver's `_part<c>of<k>` chunks); SystemExit on a game held twice."""
+    want = rss.round34_list(name)
+    games: dict[tuple[str, int], dict] = {}
+    for a, line, _ in ckpt_lines(out):
+        g = json.loads(line)
+        key = (a, int(g["row"]["seed"]))
+        if key in want:
+            if key in games:
+                raise SystemExit(f"{out}: {key} is held twice under ckpt/")
+            games[key] = g
     return games
 
 
-def smoke_report(out: Path, name: str = "smoke_parent", archive: Path = ARCHIVE) -> dict:
+def smoke_report(out: Path, name: str = "smoke_parent", archive: Path = ARCHIVE, host: str | None = None) -> dict:
+    """The parent replays against their archived world games (section 5). `host`: the launch host whose wheel the
+    live identity must carry (default this host)."""
     if name != "smoke_parent":
-        raise SystemExit("build unit 1 compares the parent replays only")
+        raise SystemExit("the comparator compares the parent replays only")
     table, digest = smoke_table(), approved_v2()
     games = replay_games(out, name)
     results = []
     for k, d in SMOKE_KEYS:
         row = table[(k, d)]
         results.append(compare_one((k, d), row, reference((k, d), row, archive), games.get((agent("parent", k), d)),
-                                   digest))
+                                   digest, host))
     return {"list": name, "list_sha256": rss.ROUND34_LIST_SHA256[name], "table_sha256": SMOKE_TABLE_SHA256,
-            "live_digest": digest, "host": host_platform(), "pass": all(r["result"] == "pass" for r in results),
+            "live_digest": digest, "host": host or host_platform(), "pass": all(r["result"] == "pass" for r in results),
             "results": results}
+
+
+# ------------------------------------------------------------------------------------------------ stage outputs
+#: per-game fields a stage readout keeps (the rest of a 150-180 KB line is read once and dropped)
+ACTIVITY = ("lh_changed", "lhf_decisions", "rr_swaps", "rr_rerolls", "ao_changing_firings")
+BOSS_ANTES = (4, 5, 6, 7, 8)
+
+
+def game_failures(lab: str, name: str, g: dict, digest: str, host: str | None = None) -> list[str]:
+    """Validity of one live game (sections 5, 6.3, 7, 13): its own identity (`identity_failures`), no masked action,
+    and one game_end record agreeing with the run row with no dead end and no truncation
+    (`round31_check.termination_failures`)."""
+    try:
+        bad = identity_failures(lab, name, g, digest, host)
+        if g["row"].get("masked_taken") != 0:
+            bad.append(f"{lab}: masked actions taken {g['row'].get('masked_taken')!r}")
+        return bad + r31.termination_failures(lab, g)
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        return [f"{lab}: malformed game, a field the checks read is missing or wrong ({e!r})"]
+
+
+def summary(g: dict, nbytes: int) -> dict:
+    """The per-game fields the readouts use: outcome, where the game ended (its last blind row), scripted-rule
+    activity, the checkpoint line's `seconds` and bytes."""
+    r, last = g["row"], (g.get("blinds") or [{}])[-1]
+    return {"blinds": int(r["blinds"]), "won": int(r["won"]), "end_ante": last.get("ante"), "end_slot": last.get("slot"),
+            **{f: int(r.get(f) or 0) for f in ACTIVITY}, "seconds": g.get("seconds"), "bytes": nbytes}
+
+
+def scan_output(out: Path, lists: dict[str, list[int]], host: str, keep=frozenset()) -> dict:
+    """Every game under OUT/ckpt against the stage's lists: each listed (agent, deal) exactly once (a missing, doubled or
+    unlisted game is a failure), each one valid (`game_failures`) on the launch `host`. Streams the lines once:
+    {"games": {(agent, deal): summary}, "full": {key: game} for keys in `keep`, "failures": [...]}."""
+    digest = approved_v2()
+    want = {(a, int(d)) for a, ds in lists.items() for d in ds}
+    if len(want) != sum(len(v) for v in lists.values()):
+        raise SystemExit("the stage lists hold a game twice")
+    games, full, bad = {}, {}, []
+    for a, line, n in ckpt_lines(out):
+        try:
+            g = json.loads(line)
+            key = (a, int(g["row"]["seed"]))
+        except (ValueError, KeyError, TypeError) as e:
+            bad.append(f"{a}: an unreadable checkpoint line ({e!r})")
+            continue
+        lab = f"{a} deal {key[1]}"
+        if key in games:
+            bad.append(f"{lab}: played twice")
+            continue
+        if key not in want:
+            bad.append(f"{lab}: not on the stage's lists")
+            continue
+        bad += game_failures(lab, a, g, digest, host)
+        try:
+            games[key] = summary(g, n)
+        except (KeyError, TypeError, ValueError) as e:
+            bad.append(f"{lab}: malformed game ({e!r})")
+        if key in keep:
+            full[key] = g
+    if missing := sorted(want - set(games)):
+        bad.append(f"{len(missing)} listed games missing, first {missing[:3]}")
+    return {"games": games, "full": full, "failures": bad}
+
+
+def world_outcomes(keys) -> dict[tuple[int, int], dict]:
+    """The pinned pairs.csv `world_*` outcome of each (copy, deal): Round 29's LHF2RR78AOa4 parent game."""
+    rows = pairs()
+    return {(k, d): {"blinds": int(rows[(k, d)]["world_blinds"]), "won": int(rows[(k, d)]["world_won"]),
+                     "end_ante": int(rows[(k, d)]["world_end_ante"]), "end_slot": rows[(k, d)]["world_end_slot"]}
+            for k, d in keys}
+
+
+def by_copy(games: dict, kind: str) -> dict[tuple[int, int], dict]:
+    """{(copy, deal): summary} of one arm's games ({(agent, deal): summary})."""
+    return {(copy_of(a), d): s for (a, d), s in games.items() if a == agent(kind, copy_of(a))}
+
+
+def _var(xs: list[Fraction]) -> Fraction:
+    m = sum(xs, Fraction(0)) / len(xs)
+    return sum(((x - m) ** 2 for x in xs), Fraction(0)) / (len(xs) - 1)
+
+
+PILOT_S_MIN, PILOT_N_MIN = 90, 0
+SPREAD_STOP = Fraction("3.46")
+PASS, KILL, SPREAD, UNRESOLVED = "PASS", "KILL", "SPREAD_STOP", "UNRESOLVED"
+HELPS, HURTS = "HELPS", "HURTS"
+
+
+def pilot_gate(cand: dict, world: dict) -> dict:
+    """Section 6 on the 900 copy-deals: b(k,d) = candidate blinds - world blinds, w(k,d) the same for won; S and N their
+    integer sums; the spreads are the sample SDs over the deals of the copy means. PASS iff S >= 90 and N >= 0 and the
+    blinds spread is at most 3.46 (compared as variances, exactly); KILL first, then SPREAD_STOP. The caller makes a
+    missing or invalid game UNRESOLVED before this runs."""
+    if sorted(cand) != sorted(world):
+        raise SystemExit("the pilot gate needs the candidate and world games of the same copy-deals")
+    deals = sorted({d for _, d in world})
+    copies = sorted({k for k, _ in world})
+    b = {key: cand[key]["blinds"] - world[key]["blinds"] for key in world}
+    w = {key: cand[key]["won"] - world[key]["won"] for key in world}
+    S, N = sum(b.values()), sum(w.values())
+    mb = [Fraction(sum(b[(k, d)] for k in copies), len(copies)) for d in deals]
+    mw = [Fraction(sum(w[(k, d)] for k in copies), len(copies)) for d in deals]
+    vb, vw = _var(mb), _var(mw)
+    kill = not (S >= PILOT_S_MIN and N >= PILOT_N_MIN)
+    spread = vb > SPREAD_STOP ** 2
+    status = KILL if kill else SPREAD if spread else PASS
+    sw = math.sqrt(vw)
+    return {"status": status, "pass": status == PASS, "S": S, "N": N, "copy_deals": len(world), "deals": len(deals),
+            "B": float(Fraction(S, len(world))), "spread_blinds": math.sqrt(vb), "spread_wins": sw,
+            "spread_stop": spread, "kill": kill, "win_mde_fresh": 2.80 * sw / math.sqrt(1500)}
+
+
+def fresh_verdict(cand: dict, par: dict) -> dict:
+    """V-B (section 7) over complete copy-deal sets: per deal Db(d), Dw(d) = mean over the copies of (candidate -
+    parent); D, SE and the 95% interval by round28_check.interval. HELPS when the blinds interval is wholly above zero
+    and the win point estimate is >= 0 (decided on the integer win sum); HURTS when it is wholly below zero; else
+    UNRESOLVED. The win interval is always reported."""
+    if sorted(cand) != sorted(par):
+        raise SystemExit("the fresh verdict needs both arms on the same copy-deals")
+    deals = sorted({d for _, d in par})
+    copies = sorted({k for k, _ in par})
+    db = [sum(cand[(k, d)]["blinds"] - par[(k, d)]["blinds"] for k in copies) / len(copies) for d in deals]
+    dw = [sum(cand[(k, d)]["won"] - par[(k, d)]["won"] for k in copies) / len(copies) for d in deals]
+    win_sum = sum(cand[key]["won"] - par[key]["won"] for key in par)
+    bi, wi = r29.interval(db), r29.interval(dw)
+    verdict = HELPS if bi["lower"] > 0 and win_sum >= 0 else HURTS if bi["upper"] < 0 else UNRESOLVED
+    return {"verdict": verdict, "blinds": bi, "wins": wi, "win_sum": win_sum, "copy_deals": len(par),
+            "deals": len(deals), "win_pp": 100 * wi["P"], "win_interval_pp": [100 * wi["lower"], 100 * wi["upper"]],
+            "win_interval_includes_loss": wi["lower"] < 0, "win_interval_includes_zero": wi["lower"] <= 0 <= wi["upper"]}
+
+
+def secondary(cand: dict, par: dict, par_is_world: bool) -> dict:
+    """Section 9's descriptive readouts over {(copy, deal): summary} of both arms (the parent arm is pairs.csv's world
+    on the pilot): per lineage the blinds and win differences with intervals, wins gained and lost, mean blinds and
+    win rate per arm, where games end, the Boss-loss share at Antes 4-8, scripted-rule activity and cost per arm."""
+    copies, deals = sorted({k for k, _ in par}), sorted({d for _, d in par})
+    lineage = {str(k): {"blinds": r29.interval([cand[(k, d)]["blinds"] - par[(k, d)]["blinds"] for d in deals]),
+                        "wins": r29.interval([cand[(k, d)]["won"] - par[(k, d)]["won"] for d in deals])}
+               for k in copies}
+
+    def arm(games: dict, live: bool) -> dict:
+        n = len(games)
+        ends = collections.Counter(f"{g['end_ante']}/{g['end_slot']}" for g in games.values())
+        boss = {str(a): sum(1 for g in games.values() if not g["won"] and g["end_slot"] == "Boss"
+                            and g["end_ante"] == a) / n for a in BOSS_ANTES}
+        out = {"games": n, "mean_blinds": sum(g["blinds"] for g in games.values()) / n,
+               "win_rate": sum(g["won"] for g in games.values()) / n, "ends": dict(sorted(ends.items())),
+               "boss_loss_share": boss}
+        if live:
+            out["activity"] = {f: sum(g[f] for g in games.values()) for f in ACTIVITY}
+            out["ckpt_seconds_per_game"] = sum(g["seconds"] for g in games.values()) / n
+            out["ckpt_bytes_per_game"] = sum(g["bytes"] for g in games.values()) / n
+        return out
+    return {"lineages": lineage,
+            "wins_gained": sum(1 for key in par if cand[key]["won"] and not par[key]["won"]),
+            "wins_lost": sum(1 for key in par if par[key]["won"] and not cand[key]["won"]),
+            "candidate": arm(cand, True), "parent": arm(par, not par_is_world),
+            "parent_source": "pairs.csv world_*" if par_is_world else "live"}
 
 
 # ------------------------------------------------------------------------------------------------ dev replay
