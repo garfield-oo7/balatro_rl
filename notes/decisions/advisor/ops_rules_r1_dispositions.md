@@ -25,11 +25,12 @@ Review: `ops_rules_sol_r2.md` (DISAGREE: r1 #2 open on package pins; 3 new block
 | 3 | Claim left open after a refused launch | Fixed. Release row also when a refused or cancelled launch is confirmed to have started nothing. |
 | 4 | Linux fallback expectation | Fixed. A plan with a qualified Linux fallback freezes one expectation file per machine beside its pinned launch command. |
 
-## Sol r3 findings, fixes and final acceptance (round 3 of 3)
+## Sol r3 findings and fixes (round 3 of 3): acceptance proposed, pending the owner
 
 Review: `ops_rules_sol_r3.md` (DISAGREE: 3 blocking, 1 non-blocking; r1-2, r2-3, r2-4 RESOLVED). All three blockers
-are mechanical. Under AGENTS.md "Tests and reviews" (at round 3 a mechanical fix is accepted by its named probe, with
-a logged final acceptance), there is no round 4. Each fix and its probe:
+look mechanical. The round-3 rule this diff adds (a mechanical fix accepted by its named probe) is not in force yet:
+it is in this unmerged diff, and rule changes are the owner's. The rule on `main` says "at most 3 rounds, then the
+owner", so acceptance goes to the owner. Each fix and its probe:
 
 | # | Finding | Fix | Probe and result |
 |---|---|---|---|
@@ -38,5 +39,8 @@ a logged final acceptance), there is no round 4. Each fix and its probe:
 | 3 | Empty `packages` skips the version check | Preflight requires `packages` to pin at least python, torch, numpy, stable-baselines3, sb3-contrib, gymnasium; the launch recipe lists package versions. | `test_bad_expectation_file_exits_2[change6]` (`{}`) and `[change7]` (torch only) exit 2; 31 preflight tests pass. PASS |
 | 4 (non-blocking) | Recovery keeps the fresh expectation | Step 5: the crash amendment names the resume expectation (`resume` = the launcher's receipt). | Read. PASS |
 
-Final acceptance: logged 26 Nov 2026 by the ops-rules build thread. Related suites: `tests/test_ao_rule.py`,
+Acceptance: proposed 26 Nov 2026 by the ops-rules build thread, pending the owner (finding 2's probe is a
+procedure trace, not a runnable test). Real preflight at the final code on Linux: PASS 8/8 with the six package pins.
+Training venvs report a wheel sha256 (py-rust023-scoreapi 134947b8..., py-rust023-local c883f1ab...), so the
+required `engine_wheel_sha256` can be met there. Not yet run on the Mac (its python3, real pmset). Related suites: `tests/test_ao_rule.py`,
 `tests/test_shop10_check.py`, `tests/test_preflight.py`: 118 passed.
