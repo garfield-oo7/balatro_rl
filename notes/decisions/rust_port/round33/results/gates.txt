@@ -1,0 +1,21 @@
+evidence (a), gates 1-2: admitted
+evidence b1, gate 3: admitted
+read: (a) ckpt_set_sha256 14335a13b93dce2b4f7ce4759fe1ee8f2fb8774124f6d6ac4544a503f9214841, b1 ckpt_set_sha256 39807199c93833049885a2b5f818f72062bcf72bcaaa3d0cf49643f236e50234, C2-O archive_sha256 c617e3fb3a7635185cf6e64ab0fafbbbbe44be527a7333b320ba886c6d5bfd41 (15 copies), 7fb0252ed43cedad48a00e275d4b7660d3da4ad665cf4ae21e0ab2f85b2d46a5 (slot 1)
+qualifying cross-check against the archive: equal
+gate 1: stop
+  P = 160 (U 0) against 180: stop
+  P[s1,fit] = 39 (U 0) against 30: pass
+  P[s1,probe] = 23 (U 0) against 15: pass
+  P[s2,fit] = 36 (U 0) against 30: pass
+  P[s2,probe] = 15 (U 0) against 15: pass
+  P[s3,fit] = 29 (U 0) against 30: stop
+  P[s3,probe] = 18 (U 0) against 15: pass
+  N[s1,probe] = 10 against 15 (direct): stop
+  N[s2,probe] = 18 against 15 (direct): pass
+  N[s3,probe] = 4 against 15 (direct): stop
+gate 2: P = 160 (U 0) against 264: stop
+counts: {'negative': 108, 'negative/s1/fit': 26, 'negative/s1/probe': 10, 'negative/s2/fit': 29, 'negative/s2/probe': 18, 'negative/s3/fit': 21, 'negative/s3/probe': 4, 'none': 632, 'none/s1/fit': 135, 'none/s1/probe': 67, 'none/s2/fit': 135, 'none/s2/probe': 67, 'none/s3/fit': 150, 'none/s3/probe': 78, 'positive': 160, 'positive/s1/fit': 39, 'positive/s1/probe': 23, 'positive/s2/fit': 36, 'positive/s2/probe': 15, 'positive/s3/fit': 29, 'positive/s3/probe': 18}
+first R pass at a qualifying exit (descriptive): 150
+gate 3: D = +0.2373 (exact 89/375) against +0.24: stop; D_l {'s1': 0.2822, 's2': 0.2478, 's3': 0.182}; s_w 0.0469, SE 0.0121, df 12, t(12) 95% [+0.2110, +0.2637]
+conflict (gate 2 stops while D >= +0.317): False
+exit 0

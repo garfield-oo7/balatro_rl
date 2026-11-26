@@ -1,0 +1,21 @@
+round33 i0 at e0e10a1f3675b7c0fbd63258ee6026ed644a48ef on host 0C954A82-D967-5DA6-9D85-A6A71A8941BC (Mac.lan), W=15; list sha256 60364ca0d2e70ac20d0484620e92e46004be78e2be2f4434e3250b56b517816f; tree clean True
+[machine] Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 13.2 GB available -> 15 workers
+launch: (a) True, (b1) True, (b2) True; pass True
+AO1C: PASS; 24 games, 24 priced; price 4.168 worker-s/game (3.5988 games/s at W=15, in-game 3.773 s/game, chunk 1, finish 0.018 s), 190669.0 bytes/game
+  i: pass on 48 games, 0 failures 
+  passes_agree: pass on 24 games, 0 failures 
+SHAO1C: PASS; 24 games, 24 priced; price 5.269 worker-s/game (2.8468 games/s at W=15, in-game 4.878 s/game, chunk 1, finish 0.015 s), 211876.7 bytes/game
+  ii: pass on 24 games, 0 failures {'r33_calls': 156, 'r33_swaps': 3}
+  passes_agree: pass on 24 games, 0 failures 
+RAO1C: PASS; 24 games, 24 priced; price 5.268 worker-s/game (2.8474 games/s at W=15, in-game 4.876 s/game, chunk 1, finish 0.015 s), 209173.0 bytes/game
+  coverage: 3 executed R trades in 24 games (need 2)
+  iii: pass on 24 games, 0 failures {'games_with_rule_step': 2, 'rule': 'first live rule mark'}
+  iv: pass on 24 games, 0 failures {'trades': 3}
+  info_unscripted_equals_c2o: pass on 22 games, 0 failures {'gating': False}
+  passes_agree: pass on 24 games, 0 failures 
+RR78AO1C: PASS; 24 games, 24 priced; price 6.886 worker-s/game (2.1783 games/s at W=15, in-game 6.491 s/game, chunk 1, finish 0.021 s), 263302.0 bytes/game
+  coverage: 187 RR rerolls in 24 games (need 2)
+  iii: pass on 24 games, 0 failures {'games_with_rule_step': 19, 'rule': 'first live rule mark'}
+  iv: pass on 24 games, 0 failures {'trades': 21}
+  info_unscripted_equals_c2o: pass on 5 games, 0 failures {'gating': False}
+  passes_agree: pass on 24 games, 0 failures 

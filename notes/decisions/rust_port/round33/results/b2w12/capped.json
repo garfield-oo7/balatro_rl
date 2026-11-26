@@ -1,0 +1,10 @@
+{
+ "active_seconds": 5400.015,
+ "bytes": 1073444192,
+ "child": 95412,
+ "disk_cap_bytes": 2468447812,
+ "reason": "time",
+ "segment": 1,
+ "time_cap_seconds": 5400.0,
+ "utc": "2026-11-26T18:36:40.547792Z"
+}

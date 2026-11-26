@@ -1,0 +1,26 @@
+{
+ "archive_sha256": "7fb0252ed43cedad48a00e275d4b7660d3da4ad665cf4ae21e0ab2f85b2d46a5",
+ "check": "I1",
+ "ckpt_set_sha256": "14335a13b93dce2b4f7ce4759fe1ee8f2fb8774124f6d6ac4544a503f9214841",
+ "equal": 900,
+ "failures": [],
+ "n": 900,
+ "n_failures": 0,
+ "out": "out/a",
+ "pass": true,
+ "per_copy": {
+  "shop26c2p1_s1+ov2": [
+   300,
+   300
+  ],
+  "shop26c2p1_s2+ov2": [
+   300,
+   300
+  ],
+  "shop26c2p1_s3+ov2": [
+   300,
+   300
+  ]
+ },
+ "roster_sha256": "b83f0b98eaaff4ffa935fb44be02ec7a648175e3b440b97a2cb25874f3a60e90"
+}

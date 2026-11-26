@@ -1,0 +1,347 @@
+{
+ "arms": {
+  "AO1C": {
+   "bytes_per_game": 190669.0,
+   "checks": {
+    "i": {
+     "failures": [],
+     "games": 48,
+     "n_fail": 0,
+     "pass": true
+    },
+    "passes_agree": {
+     "failures": [],
+     "games": 24,
+     "n_fail": 0,
+     "pass": true
+    }
+   },
+   "coverage": {},
+   "coverage_pass": true,
+   "done_sha256": "bebf72905ae677fe8e90df1e969cf5972d3d2bfd933025e3ead5a63ea611de2c",
+   "error": null,
+   "finish_seconds": 0.018,
+   "games": 24,
+   "pass": true,
+   "price": {
+    "bytes_per_game": 190669.0,
+    "chunk_games": 2,
+    "chunks": 12,
+    "done_sha256": "bebf72905ae677fe8e90df1e969cf5972d3d2bfd933025e3ead5a63ea611de2c",
+    "finish_seconds": 0.018,
+    "games": 24,
+    "games_per_s": 3.0928,
+    "in_game_s_per_game": 3.554,
+    "results_sha256": "2a7b4e24d97f776739094f0dc7d9f2cd0691ed6005e9588f762ab23a6e856cb3",
+    "wall_seconds": 14.566,
+    "worker_s_per_game": 3.88,
+    "workers": 12
+   },
+   "price_worker_s": 3.88,
+   "priced_games": 24,
+   "results_sha256": "2a7b4e24d97f776739094f0dc7d9f2cd0691ed6005e9588f762ab23a6e856cb3",
+   "roster_sha256": "2033426cac963f788ed5abf0997ae97355b643a72f66c27f4fb98cd72663938e",
+   "trace_sha256": {
+    "trace/AO1C/b00/ckpt/shop26c2p1_s1+ov2_AO1C_part0of2.jsonl": "a2dcc199c186269acb4b8fa23a45afceebbdd5feb29d98d8642ad455ddf0e951",
+    "trace/AO1C/b00/ckpt/shop26c2p1_s1+ov2_AO1C_part1of2.jsonl": "9638939f9d129c52d73b5ffb0bd252e0c707378b1db9c8ebe80946ad74105117",
+    "trace/AO1C/b00/ckpt/shop26c2p1_s2+ov2_AO1C_part0of2.jsonl": "ce90ebb8befcce9259bffaa73a05ab8e8836cfd04505e80daf722fa8b8450389",
+    "trace/AO1C/b00/ckpt/shop26c2p1_s2+ov2_AO1C_part1of2.jsonl": "78cb5a0b1ace9cdc7ebd1b08714f1be7a07ca0b83efd2eae0271ac306937abdc",
+    "trace/AO1C/b00/ckpt/shop26c2p1_s3+ov2_AO1C_part0of2.jsonl": "9f99686921839067c44234f8cce2ccaebe1239a6c33df0eb12395535bbf1e5e9",
+    "trace/AO1C/b00/ckpt/shop26c2p1_s3+ov2_AO1C_part1of2.jsonl": "03547fedea18806ca0475ffb078f7cfaed997c28b3cbf4a0a7be14630ec0c220",
+    "trace/AO1C/b00/traces/shop26c2p1_s1+ov2_AO1C_part0of2.jsonl": "2e5b6f1fe04dbe8cd10f63763bc58deaf6ee61bc9aeec01159b97a3b09d8569d",
+    "trace/AO1C/b00/traces/shop26c2p1_s1+ov2_AO1C_part1of2.jsonl": "e7857eefffbcad045fb6fdbe60c30a4ec125df7d768dbfff958fbc5ba0856e0b",
+    "trace/AO1C/b00/traces/shop26c2p1_s2+ov2_AO1C_part0of2.jsonl": "ed5c83ee77ee15cfefbfea4df6ddbe00011d3d06d094b8833720be6ac27e1c09",
+    "trace/AO1C/b00/traces/shop26c2p1_s2+ov2_AO1C_part1of2.jsonl": "2afcae565fd652a9ad52fec9a546aa47d0c721d63996ccd0aa16cf5d404b51a4",
+    "trace/AO1C/b00/traces/shop26c2p1_s3+ov2_AO1C_part0of2.jsonl": "ee314883e81127b923725451f37faeb1771835d906b529967b355dcf8fa9e5f8",
+    "trace/AO1C/b00/traces/shop26c2p1_s3+ov2_AO1C_part1of2.jsonl": "0f230b371d0c193d44616560b40372e0a206f1a9e90b0464223d05469bd86569"
+   }
+  },
+  "RAO1C": {
+   "bytes_per_game": 209172.1,
+   "checks": {
+    "iii": {
+     "failures": [],
+     "games": 24,
+     "games_with_rule_step": 2,
+     "n_fail": 0,
+     "pass": true,
+     "rule": "first live rule mark"
+    },
+    "info_unscripted_equals_c2o": {
+     "failures": [],
+     "games": 22,
+     "gating": false,
+     "n_fail": 0,
+     "pass": true
+    },
+    "iv": {
+     "failures": [],
+     "games": 24,
+     "n_fail": 0,
+     "pass": true,
+     "trades": 3
+    },
+    "passes_agree": {
+     "failures": [],
+     "games": 24,
+     "n_fail": 0,
+     "pass": true
+    }
+   },
+   "coverage": {
+    "count": 3,
+    "games": 24,
+    "need": 2,
+    "pass": true,
+    "what": "executed R trades"
+   },
+   "coverage_pass": true,
+   "done_sha256": "9b97b4d1784a9d1c89f078050718f9338acd1c604381755f031868bef8e15bf2",
+   "error": null,
+   "finish_seconds": 0.015,
+   "games": 24,
+   "pass": true,
+   "price": {
+    "bytes_per_game": 209172.1,
+    "chunk_games": 2,
+    "chunks": 12,
+    "done_sha256": "9b97b4d1784a9d1c89f078050718f9338acd1c604381755f031868bef8e15bf2",
+    "finish_seconds": 0.015,
+    "games": 24,
+    "games_per_s": 2.5494,
+    "in_game_s_per_game": 4.418,
+    "results_sha256": "5476bb5ba782c74d95226f3b5a869059d50497eeb8181c9cf3d1135706bf83ef",
+    "wall_seconds": 17.031,
+    "worker_s_per_game": 4.707,
+    "workers": 12
+   },
+   "price_worker_s": 4.707,
+   "priced_games": 24,
+   "results_sha256": "5476bb5ba782c74d95226f3b5a869059d50497eeb8181c9cf3d1135706bf83ef",
+   "roster_sha256": "2033426cac963f788ed5abf0997ae97355b643a72f66c27f4fb98cd72663938e",
+   "trace_sha256": {
+    "trace/RAO1C/b00/ckpt/shop26c2p1_s1+ov2_RAO1C_part0of2.jsonl": "7e7611d221731580e09a13aa6be171b64a228cdec037943fc0ae790360bdfc88",
+    "trace/RAO1C/b00/ckpt/shop26c2p1_s1+ov2_RAO1C_part1of2.jsonl": "b0dbf286ee9933d479a40bfd822e3239c3655791ce257c24219be28058b41d0d",
+    "trace/RAO1C/b00/ckpt/shop26c2p1_s2+ov2_RAO1C_part0of2.jsonl": "a1c5e7bcfb9b55d1b5877d114cc25bdf9823bac361b8825da3992fc77bb8d36a",
+    "trace/RAO1C/b00/ckpt/shop26c2p1_s2+ov2_RAO1C_part1of2.jsonl": "7083b5212bf65da39243f54a5983037b9d908a7e53b762147d7bee8a3ea46f8b",
+    "trace/RAO1C/b00/ckpt/shop26c2p1_s3+ov2_RAO1C_part0of2.jsonl": "7b39e195784343b9047a947fe90b115a960adb3c11d8158d5f66d9bb0ed6e90c",
+    "trace/RAO1C/b00/ckpt/shop26c2p1_s3+ov2_RAO1C_part1of2.jsonl": "267ee95c16160ecc5056a3d1c814903372321aec818ae397b5730e6982d330ad",
+    "trace/RAO1C/b00/traces/shop26c2p1_s1+ov2_RAO1C_part0of2.jsonl": "e32e9b94120a1a8c2cfb275e5a55b5136640d4fe9655a1196c599adef8dec1b5",
+    "trace/RAO1C/b00/traces/shop26c2p1_s1+ov2_RAO1C_part1of2.jsonl": "589764e9250a73ffb144985c5f22989a98fe44841edd29162cbe8e28c780053a",
+    "trace/RAO1C/b00/traces/shop26c2p1_s2+ov2_RAO1C_part0of2.jsonl": "e7659dd6d2a4f9935d1d2ef9a6b42a61028a2a2ecd68f51881f37a51d7356098",
+    "trace/RAO1C/b00/traces/shop26c2p1_s2+ov2_RAO1C_part1of2.jsonl": "83dcfbfc32159b8e56c1a0fbf9f4dcf0316a06c6258770ad83c257580078f9e2",
+    "trace/RAO1C/b00/traces/shop26c2p1_s3+ov2_RAO1C_part0of2.jsonl": "556a4ec866c88655aaadcd1c7fcf866f9d3e7e7845593e01f6d69216c4f58569",
+    "trace/RAO1C/b00/traces/shop26c2p1_s3+ov2_RAO1C_part1of2.jsonl": "7a61e059576664ccab56c23966a5e22dc2361e85f820b5ceba52bd423396e160"
+   }
+  },
+  "RR78AO1C": {
+   "bytes_per_game": 263301.1,
+   "checks": {
+    "iii": {
+     "failures": [],
+     "games": 24,
+     "games_with_rule_step": 19,
+     "n_fail": 0,
+     "pass": true,
+     "rule": "first live rule mark"
+    },
+    "info_unscripted_equals_c2o": {
+     "failures": [],
+     "games": 5,
+     "gating": false,
+     "n_fail": 0,
+     "pass": true
+    },
+    "iv": {
+     "failures": [],
+     "games": 24,
+     "n_fail": 0,
+     "pass": true,
+     "trades": 21
+    },
+    "passes_agree": {
+     "failures": [],
+     "games": 24,
+     "n_fail": 0,
+     "pass": true
+    }
+   },
+   "coverage": {
+    "count": 187,
+    "games": 24,
+    "need": 2,
+    "pass": true,
+    "what": "RR rerolls"
+   },
+   "coverage_pass": true,
+   "done_sha256": "cc367578f17bb2b55c6fcd60a49ef4f1738ab08fa0f8af0173bfc9d82b1b5def",
+   "error": null,
+   "finish_seconds": 0.026,
+   "games": 24,
+   "pass": true,
+   "price": {
+    "bytes_per_game": 263301.1,
+    "chunk_games": 2,
+    "chunks": 12,
+    "done_sha256": "cc367578f17bb2b55c6fcd60a49ef4f1738ab08fa0f8af0173bfc9d82b1b5def",
+    "finish_seconds": 0.026,
+    "games": 24,
+    "games_per_s": 1.8648,
+    "in_game_s_per_game": 6.142,
+    "results_sha256": "28eaae3dd66f2d15e522121c5c06ae0ad28884176c584a587d355fa73f761f8e",
+    "wall_seconds": 24.734,
+    "worker_s_per_game": 6.435,
+    "workers": 12
+   },
+   "price_worker_s": 6.435,
+   "priced_games": 24,
+   "results_sha256": "28eaae3dd66f2d15e522121c5c06ae0ad28884176c584a587d355fa73f761f8e",
+   "roster_sha256": "2033426cac963f788ed5abf0997ae97355b643a72f66c27f4fb98cd72663938e",
+   "trace_sha256": {
+    "trace/RR78AO1C/b00/ckpt/shop26c2p1_s1+ov2_RR78AO1C_part0of2.jsonl": "9fc3e5d950b50d39eba4c75a08f8741bed742ab2bedf925896841d9aa472eca1",
+    "trace/RR78AO1C/b00/ckpt/shop26c2p1_s1+ov2_RR78AO1C_part1of2.jsonl": "7591ef07e7f183cbfe4c4490e9c60143964942025e23bc1aa22e94766140fccc",
+    "trace/RR78AO1C/b00/ckpt/shop26c2p1_s2+ov2_RR78AO1C_part0of2.jsonl": "c8a004958206921672e47a5f7b7078405292e7866de7d6cba8ea638d1d8e3d47",
+    "trace/RR78AO1C/b00/ckpt/shop26c2p1_s2+ov2_RR78AO1C_part1of2.jsonl": "8d902fd100b4334be410e31c988b8a45d966328c503a1d35e7f063593f32bdf7",
+    "trace/RR78AO1C/b00/ckpt/shop26c2p1_s3+ov2_RR78AO1C_part0of2.jsonl": "fed80bec952ef5ad90fd4a1adfb3e3e119986a9ec0fccb9d4ecd8ac3b5ff1091",
+    "trace/RR78AO1C/b00/ckpt/shop26c2p1_s3+ov2_RR78AO1C_part1of2.jsonl": "715d8dd993f90076e4082de4db98af48e2092b0913158aa30e1166f3bcaf005f",
+    "trace/RR78AO1C/b00/traces/shop26c2p1_s1+ov2_RR78AO1C_part0of2.jsonl": "13c2df930b60d05748a6780693d8513fbf862aafab3e1c894afb63b09403a1ea",
+    "trace/RR78AO1C/b00/traces/shop26c2p1_s1+ov2_RR78AO1C_part1of2.jsonl": "7714aecc9e9cefffe58e46adb49707e03ae51f8e7faa84d3449f91fa85530881",
+    "trace/RR78AO1C/b00/traces/shop26c2p1_s2+ov2_RR78AO1C_part0of2.jsonl": "f8ef84c1b689288de8f0bf49fb405c9f043e11f026895454bc2c9a009d4bd655",
+    "trace/RR78AO1C/b00/traces/shop26c2p1_s2+ov2_RR78AO1C_part1of2.jsonl": "25bae60b505e118d12d201ec9b3bd24aca2f45b6265f10236af8faf81f35f015",
+    "trace/RR78AO1C/b00/traces/shop26c2p1_s3+ov2_RR78AO1C_part0of2.jsonl": "94ac8bfeacb4b2be2e33b753000246240804c88d3ebf39b362f7bdc4ca7f2290",
+    "trace/RR78AO1C/b00/traces/shop26c2p1_s3+ov2_RR78AO1C_part1of2.jsonl": "1767050202f5e37aacdc6017cf888cc1ac3ea08f97647a235a95d7fb2b3ba49c"
+   }
+  },
+  "SHAO1C": {
+   "bytes_per_game": 211876.4,
+   "checks": {
+    "ii": {
+     "failures": [],
+     "games": 24,
+     "n_fail": 0,
+     "pass": true,
+     "r33_calls": 156,
+     "r33_swaps": 3
+    },
+    "passes_agree": {
+     "failures": [],
+     "games": 24,
+     "n_fail": 0,
+     "pass": true
+    }
+   },
+   "coverage": {},
+   "coverage_pass": true,
+   "done_sha256": "12d88b364d109e7b606244e04fd62aeb8cfc0396e7e12076d5bb88fe477c334a",
+   "error": null,
+   "finish_seconds": 0.015,
+   "games": 24,
+   "pass": true,
+   "price": {
+    "bytes_per_game": 211876.4,
+    "chunk_games": 2,
+    "chunks": 12,
+    "done_sha256": "12d88b364d109e7b606244e04fd62aeb8cfc0396e7e12076d5bb88fe477c334a",
+    "finish_seconds": 0.015,
+    "games": 24,
+    "games_per_s": 2.5042,
+    "in_game_s_per_game": 4.503,
+    "results_sha256": "6970f361d297bcedadf2cea530f9bf52ed6e2d2ac4b2cd63660415edbbcf4bb6",
+    "wall_seconds": 17.766,
+    "worker_s_per_game": 4.792,
+    "workers": 12
+   },
+   "price_worker_s": 4.792,
+   "priced_games": 24,
+   "results_sha256": "6970f361d297bcedadf2cea530f9bf52ed6e2d2ac4b2cd63660415edbbcf4bb6",
+   "roster_sha256": "2033426cac963f788ed5abf0997ae97355b643a72f66c27f4fb98cd72663938e",
+   "trace_sha256": {
+    "trace/SHAO1C/b00/ckpt/shop26c2p1_s1+ov2_SHAO1C_part0of2.jsonl": "3542d3db84e5a0aa7beaf23157a26df39bab1c882d82181ef93131637a105c7a",
+    "trace/SHAO1C/b00/ckpt/shop26c2p1_s1+ov2_SHAO1C_part1of2.jsonl": "b97046e70db3de0a78488cb2594fea65b68cdebe09d766e9da5a6942afec6092",
+    "trace/SHAO1C/b00/ckpt/shop26c2p1_s2+ov2_SHAO1C_part0of2.jsonl": "7a6f9b3e7b56222b895d83998b2326db44657fcf3317d9152c2d281364247822",
+    "trace/SHAO1C/b00/ckpt/shop26c2p1_s2+ov2_SHAO1C_part1of2.jsonl": "f6ef5e6abcbe01338bc203aa4f261253868df32e3785499ce1f905b499324e8c",
+    "trace/SHAO1C/b00/ckpt/shop26c2p1_s3+ov2_SHAO1C_part0of2.jsonl": "3cd55f3b27d33ca1b6588348fa11d3b1be86fcf5d9c7b2e417e9686ac9993114",
+    "trace/SHAO1C/b00/ckpt/shop26c2p1_s3+ov2_SHAO1C_part1of2.jsonl": "6053b011560cea10a4479d2c0759b6fb611ff0edaab98625a1e655e1124b3ccd",
+    "trace/SHAO1C/b00/traces/shop26c2p1_s1+ov2_SHAO1C_part0of2.jsonl": "1446145534d6e1f2f58657d634b98b52f05632a8a24822dcbdf4652e00178c41",
+    "trace/SHAO1C/b00/traces/shop26c2p1_s1+ov2_SHAO1C_part1of2.jsonl": "05e644a2c9c489b3ae8381f64171ba6a0c491ab7f6307064277d3db6c59716b8",
+    "trace/SHAO1C/b00/traces/shop26c2p1_s2+ov2_SHAO1C_part0of2.jsonl": "0ed016201093939d37e8530edb137a08d950af75624f3539e3f29c21e72e4cb2",
+    "trace/SHAO1C/b00/traces/shop26c2p1_s2+ov2_SHAO1C_part1of2.jsonl": "3f6b737ea3a179ecf4caabef278d42fac45e88bef376ffc6cd392bca41c2d399",
+    "trace/SHAO1C/b00/traces/shop26c2p1_s3+ov2_SHAO1C_part0of2.jsonl": "edbefab84ca4e15f6502601c3cdc0e0480814e59688fba91c8b0cf43ded39cd5",
+    "trace/SHAO1C/b00/traces/shop26c2p1_s3+ov2_SHAO1C_part1of2.jsonl": "20facd159004b9d88d796db363a9308a5b1ac274a3926b594de6d4afcfb6c372"
+   }
+  }
+ },
+ "code_pins": {
+  "balatro_wrappers.py": "cfb31b7c6671f98f0bb63721e819d08411451ca81f225a0107ea54d18f830ff2",
+  "blind_recorder.py": "45a989aed0c99956bc11149ba237b59de44f8aa8d8fe6f6296c4db3797d422f9",
+  "compat_env.py": "1c67ff228756aeea9c8adb92ec96c8255d4259bc03c31f8ac892423708ac75c1",
+  "copier_trade_rule.py": "537b094d854913853d74d246a22a429a501e18a403a112e80910b805f16cb284",
+  "crash_capture.py": "b6122c70e7b592cf02e5d7f0ca5e019eeaecd622cd251f5a2b38fddb1b7915a7",
+  "discard_menu.py": "0ac034ca8f741b659932285555aa6bf9ce8cf4fb5301dc9826383fbc07f9ba86",
+  "evaluate.py": "e4360bc584f01236e6c34857306e801fd3f22fb1c003d979e840a7c66edb0fd4",
+  "fading_ban_rule.py": "0ffe84f2412ce80a8cfea75e8de40e3b6068a8f05162d046a4ed898f69e27f18",
+  "hand_combos.py": "636ddb0e01f227bafcd797c941f2a1f0e5d2af13e4138f335887fb9183a06079",
+  "hand_features.py": "b4ac3b7d374725c82cc04ba64acf5af77d4253a4c8fc733e9f2787e50e97112c",
+  "honest_view.py": "93d861df6f3c1bf07153bbad9857a1c0ca7aabc9c0a1cf672b5a3e899093347e",
+  "joker_order_rule.py": "828e603e965ded39f01f73d8af0507588b91b336688a0c5d838f6d284598a589",
+  "lh_teacher.py": "9a0121d32c34d8aa7417e49ed18281d9cc8a02f6829edd3fdeeed278b32680bb",
+  "lookahead_hand_rule.py": "574149bb800895f9e24f86c87e3c84f1b1f1a98db36b7e04db3aa7cb357a9a44",
+  "machine.py": "9e414364e9ca3f871e49464fe62c988394a5fd5d7ef464a6c62cf7b3e9f0ba9e",
+  "obs_compat.py": "88080b3c7a43cabe86e8e767623a95931be2f66eea2cc77b53f2428738cbc953",
+  "obs_exposure.py": "535224ad93834019fe785fd71e3e6d2dcf53a1fd9762a31f862ee794da856f20",
+  "obs_version.py": "860263e0bd955dd9546192ddf450dc2f4477f802c681c7b7519cfb8cebec51f8",
+  "owner_habits_rule.py": "a685db929a5e684fa960300b91880a9c8cba029954e1e432569b26e211b2ac7c",
+  "public_view.py": "819e97fbf0e03c6f6817846e6d000f438eb0af2618aa62fb14b3124aa6c5edb7",
+  "reevaluate.py": "5384d37024cde4136bdf3c369ed804adc0d1b1dddf1eb93637d4c2107737c4c1",
+  "replacement_rule.py": "336b756fdc9238e9de10ab33b7e6506425c6fc749bee107fac150c0d16898129",
+  "round33_i0.py": "425c9ef0942e32347fa8bf203acaecf50e867149886aa6ef219c1eedfe032fc7",
+  "round33_run.py": "230b3159f320c90db79bcae591f743e8b8272f573401419250195383ff5209ea",
+  "round33_shadow.py": "fb8698100e4f0185c29b76a244aa8969f1d059481a9ad9a9903e2b97617ec6ae",
+  "round33_step1.py": "c8bfdafd8820a4caaf59a02d4f58b7ae6f139138b28132524aaa9229d600ba2b",
+  "round33_watchdog.py": "bb006325a84d9c9e04628d1cd2d6d515aa5ddcf0e7da8599a422dcbf82e86012",
+  "rust_baselines.py": "d569bf7431307faef2829915aedd516797ad115952a6a7c410a54cd503e1a6b0",
+  "rust_deck_value.py": "4459fed7d9776467dd7fc7e8ca6c8296934ff81b4687b072a618454cc9d582a7",
+  "rust_rng.py": "4578a8489d9a2367e147a40c9a80276f674e3870bf27dc7eede7e445f7fa8faa",
+  "rust_score.py": "7fd3beff7592225ab36c5b366cb684dd87a5f3a2ffef46d0dcca1e31ae85a399",
+  "rust_scripted_shop.py": "35334699d7d4978cc6ed9dc0edfca4f1971effaea5fcf0e2c86161e8f2107a42",
+  "rust_shop_panel.py": "7daf306ac48b7e9e649b1313c2c7f0c8c580075c31d5eb7f8740d12a751bacc0",
+  "rust_shop_state.py": "7adf95eb5608c4a88b922ba183869ca030a07dde6686a1bc62087fb07c19790b",
+  "rust_shop_view.py": "6d5e00a3589c7d18593386368fd6a899a9052c373a06321dcb35f010c05cbc45",
+  "rust_view.py": "827c6c824011567155f3666bbd7c28f28319bcf3a76797ddd3a158532ac44ea7",
+  "scored_menu.py": "8e3382eb6533c705102f5afb8a45d54af9d325853643625a010263bf581b112e",
+  "shop26_stage_b.py": "726ce65e9523968b57a121d8f7f68ad56c55645e74a55d66a7d284d8b897a137",
+  "shop26_stage_c.py": "adb877e3b612449051c26aee6b01fe9dd57d4ce6f28cc1b6e861e851d9f73c25",
+  "shop_head.py": "8323f246732bfe77937828be6940bba071efdc50e09498f60c83b57218e5303f",
+  "shop_search_rule.py": "c2a4762a4aeb24293bc1fe7e3eb983584490701cdb84be1943f096ba66c472ee",
+  "shop_swap_rule.py": "a880e9bff9f41011e28cf80d2bed2c8464f93a828aa77485bbab2485885f097f",
+  "shop_view.py": "691028cf2e5098f5af94d659a6359e207ca1142f534f3748f3a7123812e39ab2",
+  "slot_head.py": "641daf9421a6154e26526c5a7830cf95aa2d47fd60a15946d88e4cd65939a24c",
+  "voucher_rule.py": "945c8c86ed3e970c244c84a94b55f2a8bdd8b380db92e64021392bceb325a387"
+ },
+ "deps": {
+  "gymnasium": "1.4.0",
+  "jackdaw": "0.2.3",
+  "numpy": "2.5.4",
+  "python": "3.13.14",
+  "sb3-contrib": "2.9.0",
+  "stable-baselines3": "2.9.0",
+  "torch": "2.14.1"
+ },
+ "engine": {
+  "version": "0.2.3",
+  "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+  "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+ },
+ "git_head": "e0e10a1f3675b7c0fbd63258ee6026ed644a48ef",
+ "host": {
+  "id": "0C954A82-D967-5DA6-9D85-A6A71A8941BC",
+  "name": "Mac.lan"
+ },
+ "i0_list_sha256": "60364ca0d2e70ac20d0484620e92e46004be78e2be2f4434e3250b56b517816f",
+ "machine": "Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 9.6 GB available -> 10 workers",
+ "optimize": 0,
+ "pass": true,
+ "tool": "round33 i0",
+ "tree_clean": true,
+ "workers": 12
+}

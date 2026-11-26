@@ -1,0 +1,74 @@
+{
+ "archive_sha256": "c617e3fb3a7635185cf6e64ab0fafbbbbe44be527a7333b320ba886c6d5bfd41",
+ "check": "I2",
+ "ckpt_set_sha256": "39807199c93833049885a2b5f818f72062bcf72bcaaa3d0cf49643f236e50234",
+ "equal": 15000,
+ "failures": [],
+ "n": 15000,
+ "n_failures": 0,
+ "out": "out/b1",
+ "pass": true,
+ "per_copy": {
+  "shop26c2p1_s1+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p1_s2+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p1_s3+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p2_s1+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p2_s2+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p2_s3+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p3_s1+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p3_s2+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p3_s3+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p4_s1+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p4_s2+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p4_s3+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p5_s1+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p5_s2+ov2": [
+   1000,
+   1000
+  ],
+  "shop26c2p5_s3+ov2": [
+   1000,
+   1000
+  ]
+ },
+ "roster_sha256": "10babb9d0b1bf3457aba8d54ba6a932b0bbbda377d3443c31103def7739a1657"
+}

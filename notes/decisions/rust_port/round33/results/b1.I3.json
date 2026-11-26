@@ -1,0 +1,17 @@
+{
+ "a_ckpt_set_sha256": "14335a13b93dce2b4f7ce4759fe1ee8f2fb8774124f6d6ac4544a503f9214841",
+ "a_out": "out/a",
+ "check": "I3",
+ "ckpt_set_sha256": "39807199c93833049885a2b5f818f72062bcf72bcaaa3d0cf49643f236e50234",
+ "equal": 900,
+ "failures": [],
+ "n": 900,
+ "n_failures": 0,
+ "out": "out/b1",
+ "pass": true,
+ "roster_sha256": "b83f0b98eaaff4ffa935fb44be02ec7a648175e3b440b97a2cb25874f3a60e90",
+ "trades": [
+  202,
+  202
+ ]
+}
