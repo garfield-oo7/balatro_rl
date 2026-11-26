@@ -1,4 +1,44 @@
-# Handoff (updated 27 Nov 2026 about 03:45 SGT by the Round 33 Step 1 build-and-runs thread; Round 33 CLOSED; next: Round 34 lever council)
+# Handoff (updated 27 Nov 2026 about 05:00 SGT by the Round 34 lever/plan thread; plan FROZEN; next: build and runs)
+
+## Current: Round 34 (P copies in the baseline stack): pre-registration v4 FROZEN; build and runs next
+- **Experiment:** Round 34, `rust_port/round34/prereg.md` **v4 FROZEN** (sha256 b7b62ae7..., freeze row
+  2026-11-26T20:52:00Z (04:52 SGT) in the campaign log, committed at d0165febd). Read it end to end first; then
+  `round34/lever_decision.md`, `round34/facts/prereg_facts.md`, plan council notes `advisor/round34_plan_{sol,opus}_r{1,2,3}.md`.
+- **The lever:** the three Stage C P slot-1 copies `shop26c2p1_s{1,2,3}+ov2` replace the shop13c parents inside the
+  unchanged LHF2RR78AOa4 stack. No training. Smoke (24 games per launch host) -> pilot (900 candidate games on spent
+  980000-980999, ranks 0-299 of the hash order, against Round 29's stored controls; kill K-O: blinds sum >= 90 and net
+  wins >= 0) -> fresh (1,500 deals 927000-928499, both arms, Mac only, launches only if priced <= 27 h; verdict V-B:
+  blinds 95% CI above zero and win point >= 0) -> panel (candidate arm only, after a certified HELPS). The baseline
+  swaps only after the panel is valid, recorded and published.
+- **Campaign log:** `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (Round 34 rows from 2026-11-26T18:57:32Z).
+- **Heartbeat:** the lever/plan thread's heartbeat is deleted at hand-off. The build thread arms its own before its
+  first long unit.
+- **Running:** nothing on either machine. The Mac is idle; its home is at c268e501 (Round 31 merge) and has old
+  `jobs/` folders (round24, round31, round32, round32_p2, shop25, shop26, shop26c): listing only, not a removal request.
+- **Owner directions in force (27 Nov):**
+  1. **Launch approval:** once preparation and testing are done (build, minimum tests, review per prereg section 15,
+     the smoke), launch on the MacBook without asking again. The power rule (`pmset` line in the launch row) and
+     the worker rules of prereg section 10 still apply.
+  2. **GLM 5.3 and Gemini sparsely:** one blind Gemini 4 Neon (high) code review of the evidence-admitting code at the
+     build, alongside Sol's; one GLM 5.3 (`opencode-go/glm-5.3`, variant high) recompute of the verdict numbers at the
+     result. Nothing else unless the owner asks.
+  3. **Price from measured Mac runs; review effort on code quality** (no new timing spikes).
+  4. Standing: code reviews at most 3 rounds, then the owner; reviewers sort findings by tier; the advisor stays on
+     Fable; Sol subagents at high, normal speed.
+- **Build notes (not plan changes):**
+  - No LHF game has been replayed at this head (code moved since Round 29 and Round 32). Build the smoke comparator
+    and list builder first and run the 12 parent replays as a Linux test on archived games (prereg section 13 item 6)
+    before the rest of the build, so a play difference shows up before the full build and review.
+  - Models: six `final.zip` + `manifest.json` sha256 in facts 1.3; the Mac paths of the parents' manifests are
+    unchecked (Round 32's first Mac launch failed without them). Verify on the Mac before the smoke.
+  - Linux Rust setup: `~/.cache/jdvenvs/py-rust023/` (this worktree has no `.venvs` link).
+  - A stray untracked `b1_decomp.out` at the repo root came from a round 1 council seat; not committed.
+- **Next steps (build-and-runs thread):** protocol step 3: build on Linux (tests first) -> minimum tests 1, 3, 5 ->
+  Sol full review (at most 3 rounds) + one blind Gemini review -> Mac job copy from a pushed head -> Mac smoke ->
+  pilot -> readout -> fresh (if the kill passes and the price fits) -> verdict, Sol result review, GLM recompute ->
+  panel after a certified HELPS -> after-run steps (AGENTS.md).
+
+# (earlier header) Handoff (updated 27 Nov 2026 about 03:45 SGT by the Round 33 Step 1 build-and-runs thread; Round 33 CLOSED; next: Round 34 lever council)
 
 ## Current: Round 33 closed (Step 1: the R teacher stops); next, the Round 34 lever council
 - **Experiment:** Round 33 Step 1, `rust_port/round33/step1_prereg.md` v3 (frozen), amendment A1, build notes
