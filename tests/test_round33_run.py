@@ -502,6 +502,9 @@ def test_linux_needs_the_mac_report_and_converts_the_cap(pins, on_linux, tmp_pat
     # Linux cap = Mac cap x (Mac games/s / Linux games/s) = 9000 x (15 / 7.8) / (7 / 15.0) = 37087.9, floored
     assert doc["caps"] == {"time_seconds": 37087, "disk_bytes": 200000 * 15000 * 5 // 4}
     assert doc["i0_mac_report_sha256"] == hashlib.sha256(mac.read_bytes()).hexdigest()
+    for arm in ("AO1C", "SHAO1C", "RAO1C"):
+        assert doc["i0_done_sha256"][arm] == hashlib.sha256((lin.parent / arm / "done.json").read_bytes()).hexdigest()
+        assert doc["i0_done_sha256"][f"mac/{arm}"] == hashlib.sha256((mac.parent / arm / "done.json").read_bytes()).hexdigest()
     big = i0_report(tmp_path / "linuxbig.json", "linux", 7, price=15.0, bpg=260000)   # 260000 > 1.25 x 200000
     with pytest.raises(SystemExit, match="disk cap"):
         evidence(tmp_path / "o4", "b1", 7, big, mac)
@@ -966,7 +969,7 @@ def test_the_driver_stops_when_its_watchdog_dies(tmp_path, monkeypatch):
     deals = [989000, 989001, 989002, 989003]
     monkeypatch.setattr(R, "chunks", lambda doc: [((P1, "AO1C", 1, (d,), {}), f"_part{i}of4")
                                                   for i, d in enumerate(deals)])
-    monkeypatch.setenv(W.ENV, json.dumps({"out": str(tmp_path / "out")}))
+    monkeypatch.setenv(W.ENV, json.dumps({"out": str(tmp_path / "out"), "pid": os.getppid()}))
     real, calls = os.getppid(), []
 
     def getppid():
@@ -1050,9 +1053,10 @@ def test_watchdog_passes_a_finished_child_and_its_exit_code(tmp_path):
 def test_watchdog_tells_the_child_its_caps(tmp_path):
     out = tmp_path / "out"
     child = f"import os; open({str(tmp_path / 'env.json')!r}, 'w').write(os.environ['{W.ENV}'])"
-    assert watchdog(out, child, time_cap="77", disk_cap="1234").returncode == 0
+    proc = watchdog(out, child, time_cap="77", disk_cap="1234")
+    assert proc.returncode == 0
     assert json.loads((tmp_path / "env.json").read_text()) == {"out": str(out.resolve()), "time_seconds": 77.0,
-                                                                "disk_bytes": 1234, "segment": 1}
+                                                             "disk_bytes": 1234, "segment": 1, "pid": proc.pid}
 
 
 def test_watchdog_stops_the_child_group_at_the_time_cap(tmp_path):
@@ -2302,6 +2306,7 @@ def test_lost_watchdog_resume_after_results_write_fits_disk_cap(finalization_stu
 
     def audit_replace(src, dst):
         if Path(dst).name == "results.json":
+            assert not dst.exists()
             assert W.tree_bytes(out) <= disk_cap
         return replace(src, dst)
 

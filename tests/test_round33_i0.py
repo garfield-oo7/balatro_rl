@@ -342,7 +342,7 @@ class World:
         n = sum(len(v) for v in lists.values())
         return {"games": n, "worker_s_per_game": 2.0, "games_per_s": 1.0, "bytes_per_game": 100.0,
                 "in_game_s_per_game": 1.0, "workers": workers, "chunk_games": chunk_games, "chunks": n,
-                "wall_seconds": 1.0, "finish_seconds": 0.5, "results_sha256": "r" * 64}
+                "wall_seconds": 1.0, "finish_seconds": 0.5, "results_sha256": "r" * 64, "done_sha256": "d" * 64}
 
     def trace_pass(self, folder, arm, lists, workers):
         self._play("trace", arm, lists, Path(folder) / "ckpt")
@@ -393,6 +393,7 @@ def test_extension_games_are_priced_and_the_report_binds_each_roster(tmp_path, m
         x = rep["arms"][arm]
         assert x["priced_games"] == n and x["games"] == n and x["finish_seconds"] == 0.5 and x["error"] is None
         assert x["roster_sha256"] == hashlib.sha256(I.s1.i0_text(rows[:n]).encode()).hexdigest()
+        assert x["done_sha256"] == "d" * 64
         assert all(isinstance(c["pass"], bool) for c in x["checks"].values())
     assert rep["arms"]["RAO1C"]["coverage_pass"] is True and rep["tree_clean"] is True and rep["optimize"] == 0
 
