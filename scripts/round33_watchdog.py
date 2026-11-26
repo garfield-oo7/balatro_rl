@@ -22,9 +22,12 @@ every resumed segment (Sol r1 finding 8, r2 finding 10, r3 finding 2):
   id. A changed or unreadable boot id, or a recovery clock below the last row's, bounds nothing: the watchdog logs an `unbounded` row
   with the reason and refuses (exit 4), and the OUT never runs or certifies again. A torn last ledger line is closed by
   a newline and acknowledged by the `crash_tail` row after it; the tail runs from the last readable row, which is
-  earlier. A crashed segment whose child group still runs, or whose last row is `spawn` (no child known), refuses to
-  start (exit 4). `audit` (round33_run.certify) checks every one of these from the ledger bytes alone. A command that
+  earlier. `audit` (round33_run.certify) checks every one of these from the ledger bytes alone. A command that
   cannot be spawned closes its segment with an `exit` row (exit 4).
+- **One watchdog per OUT.** A watchdog first takes an exclusive lock on OUT/watchdog.lock (released when it ends, by
+  any means) and confirms the last segment's child group is gone. Until then it writes nothing under or beside OUT:
+  another watchdog on OUT, an unreadable ledger, a group that may still run (or a last row `spawn`, no child known)
+  refuse with exit 4 and leave OUT.exit and the ledger as they are.
 - At the time cap, or when the bytes under OUT (`tree_bytes`) exceed the disk cap, it writes OUT/capped.json with
   the reason, sends TERM and CONT to the child's group, then KILL after the grace period, and exits 3. A
   child that exits with OUT over the disk cap, or after the time cap, is capped the same way. A capped OUT never starts
@@ -38,6 +41,7 @@ caps against its manifest and records the segment in done.json. Standard library
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import math
 import os
@@ -53,6 +57,7 @@ ENV = "ROUND33_WATCHDOG"
 LEDGER = "active_time.tsv"
 CAPPED = "capped.json"
 INFO = "watchdog.json"
+LOCK = "watchdog.lock"
 COLUMNS = ("utc", "epoch", "segment", "event", "counted", "active", "bytes", "child", "tick", "clock", "boot", "code",
            "note")
 CAPPED_EXIT = 3
@@ -214,6 +219,13 @@ def write_json(path: Path, doc: dict) -> None:
     os.replace(tmp, path)
 
 
+def untouched(why: str) -> int:
+    """A refusal before this watchdog may own OUT (another watchdog holds OUT's lock, the ledger is unreadable, or the
+    last segment's child group may still run): nothing under or beside OUT is written, OUT.exit included."""
+    print(f"round33 watchdog: {why}; not started, OUT left as it is", file=sys.stderr, flush=True)
+    return REFUSED_EXIT
+
+
 def kill_group(pgid: int, sig: int) -> None:
     try:
         os.killpg(pgid, sig)
@@ -305,9 +317,6 @@ class Watchdog:
         """Charge a crashed segment's unrecorded tail (`crash_tail` row), or log why it has no bound (`unbounded` row)
         and return that reason."""
         last = led.last
-        if led.last["event"] == "spawn" or group_alive(int(last["child"])):
-            return (f"segment {led.segment} ended without an exit row and its child group {last['child'] or '(not '
-                    f'logged)'} may still run; uncertain accounting")
         wall, clock = time.time(), f"{recovery_clock():.3f}"
         if not self.boot or last["boot"] != self.boot:
             why = f"the boot id changed ({last['boot'] or '(unreadable)'} -> {self.boot or '(unreadable)'})"
@@ -324,16 +333,19 @@ class Watchdog:
     def run(self, cmd: list[str]) -> int:
         out, ex = self.out, exit_path(self.out)
         out.mkdir(parents=True, exist_ok=True)
-        if ex.exists():                                   # a monitor waits on this file: never a stale one
+        self.lock = open(out / LOCK, "a")                 # held until this process ends, by any means
+        try:
+            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            led = read_ledger(out)
+        except (BlockingIOError, SystemExit) as e:
+            return untouched(f"another watchdog runs on {out}" if isinstance(e, BlockingIOError) else str(e))
+        if led.last is not None and (led.last["event"] == "spawn" or group_alive(int(led.last["child"]))):
+            return untouched(f"segment {led.segment}'s child group {led.last['child'] or '(not logged)'} may still run")
+        if ex.exists():                                   # this watchdog owns OUT now; a monitor never sees a stale file
             os.replace(ex, ex.with_name(f"{ex.name}.{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}"))
         if (out / CAPPED).exists():
             print(f"round33 watchdog: {out / CAPPED} exists; a capped run never starts again", file=sys.stderr)
             return self.finish(CAPPED_EXIT)
-        try:
-            led = read_ledger(out)
-        except SystemExit as e:
-            print(e, file=sys.stderr)
-            return self.finish(REFUSED_EXIT)
         if bad := [r for r in led.rows if r["event"] == "unbounded"]:
             print(f"round33 watchdog: {out / LEDGER} holds an unbounded tail ({bad[0]['note']}); not started",
                   file=sys.stderr)

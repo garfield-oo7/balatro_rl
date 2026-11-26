@@ -1609,8 +1609,8 @@ def test_a_crashed_segment_whose_child_still_runs_is_refused(tmp_path):
         write_ledger(out, [{"segment": 1, "event": "tick", "active": "2.000", "child": alive.pid, "tick": "2.0"}])
         marker = tmp_path / "started"
         proc = watchdog(out, f"open({str(marker)!r}, 'w')")
-        assert proc.returncode not in (0, W.CAPPED_EXIT) and not marker.exists()
-        assert exit_code(out) == str(proc.returncode)
+        assert proc.returncode == W.REFUSED_EXIT and not marker.exists()
+        assert not W.exit_path(out).exists() and len(ledger(out)) == 1     # OUT left as it is
     finally:
         alive.kill()
         alive.wait()
