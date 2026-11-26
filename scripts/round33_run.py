@@ -874,7 +874,7 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
 def ckpt_sha256(out: Path) -> dict[str, str]:
     """{checkpoint name: sha256 of its bytes} over every file under OUT/ckpt: `<name>.jsonl`, or finalize_panel's
     `<name>.jsonl.gz` (hashed decompressed, under the `.jsonl` name). SystemExit on any other entry, or on both forms of
-    one checkpoint with different bytes."""
+    one checkpoint (as round33_step1's readers refuse them)."""
     import gzip
     got: dict[str, str] = {}
     d = Path(out) / "ckpt"
@@ -885,8 +885,9 @@ def ckpt_sha256(out: Path) -> dict[str, str]:
             name, data = f.name[:-3], gzip.decompress(f.read_bytes())
         else:
             raise SystemExit(f"round33: {f} is not a checkpoint (.jsonl or .jsonl.gz); the ckpt set is not exact")
-        if got.setdefault(name, sha := hashlib.sha256(data).hexdigest()) != sha:
-            raise SystemExit(f"round33: {name} and its .gz under {d} differ")
+        if name in got:
+            raise SystemExit(f"round33: {name} is under {d} as both .jsonl and .jsonl.gz; the ckpt set is not exact")
+        got[name] = hashlib.sha256(data).hexdigest()
     return got
 
 
