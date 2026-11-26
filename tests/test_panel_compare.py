@@ -11,6 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 pytest.importorskip("jackdaw.env.action_space", reason="needs jackdaw 0.2.3")
 MODEL = ROOT / "runs" / "shop02_s1" / "final.zip"
 pytestmark = pytest.mark.skipif(not MODEL.exists(), reason="runs/shop02_s1/final.zip not in this checkout")
@@ -39,12 +40,9 @@ def test_identical_to_its_own_recording(recorded):
 
 
 def _rewrite(folder: Path, name: str, row: int, col: str, value: str) -> None:
-    rows = list(csv.DictReader(open(folder / name)))
+    rows = list(csv.DictReader(rf.open_text(folder / name)))    # recorded files are .csv.gz (data_csv_gz)
     rows[row][col] = value
-    with open(folder / name, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
+    rf.write_csv_gz(folder / (name + ".gz"), rows)
 
 
 @pytest.mark.parametrize("name,col", [("runs.csv", "blinds"), ("events.csv", "key"), ("visits.csv", "rerolls"),
@@ -109,9 +107,9 @@ def test_recording_without_the_offer_log_removes_a_stale_offers_file(recorded, t
     with_log = {**copy.deepcopy(job), "offer_log": True, "offers": []}
     panel.record([with_log], th, "test", out=tmp_path)
     f = tmp_path / "shop_baseline" / "shop02_s1+ownshop" / "offers.csv"
-    assert f.exists() and f.read_text().startswith("seed,step,visit")      # header-only when nothing was logged
+    assert rf.exists(f) and rf.read_bytes(f).startswith(b"seed,step,visit")  # header-only when nothing was logged
     panel.record([{**copy.deepcopy(job), "offer_log": False}], th, "test", out=tmp_path, overwrite=True)   # shop06: explicit
-    assert not f.exists()
+    assert not rf.exists(f)
 
 
 def test_record_pass_resumes_every_game_with_its_offers_and_plays_nothing(tmp_path, monkeypatch):

@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import csv
 import collections
-import gzip
 import hashlib
 import json
 import math
@@ -34,6 +33,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import round27_check as r27  # noqa: E402
+from raw_files import write_csv_gz  # noqa: E402
 
 RD = ROOT / "notes" / "decisions" / "rust_port" / "round27"
 HEAD = "2342c2b9f3bdd293b2734e12015aa1ec6eb0c200"
@@ -266,14 +266,8 @@ def main() -> int:
         fills[k] = fill
         del mc, mt
     for k, fill in fills.items():
-        with open(rsp.baseline_folder(out, r27.agent(k), TREAT) / "fill.csv", "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=["seed", "source", "chunk"])
-            w.writeheader()
-            w.writerows(fill)
-    for d in sorted((out / "shop_baseline").iterdir()):
-        b = d / "blinds.csv"
-        b.with_suffix(".csv.gz").write_bytes(gzip.compress(b.read_bytes(), mtime=0))
-        b.unlink()
+        write_csv_gz(rsp.baseline_folder(out, r27.agent(k), TREAT) / "fill.csv.gz", fill, ("seed", "source", "chunk"))
+    # record() writes every stream as .csv.gz (data_csv_gz), blinds.csv included
     if {str(p): sha(p) for p in paths} != hashes:
         print("ERROR a results file changed while recording")
         return 1

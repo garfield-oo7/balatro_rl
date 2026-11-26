@@ -111,9 +111,29 @@ that came out of it:
   `--keep-ckpt-at STEP...` for checkpoints the plan names. Leaving the flag out keeps everything, as before.
 - **Finished panels:** `scripts/finalize_panel.py OUT` compresses `results.json` and `ckpt/*.jsonl` with a
   verified read-back; `rust_shop_panel.py --record-from` reads the `.gz`.
+- **Per-game CSVs gzipped** (owner, 24 Nov 2026; `notes/decisions/data_csv_gz/`): every CSV in a
+  `data/**/shop_baseline/<cell>/` folder is stored as `<name>.csv.gz`; the tables outside those folders stay plain.
+  Code names the logical `<name>.csv` and reads and writes through `scripts/raw_files.py` (`open_text`, `exists`,
+  `read_bytes`, `content_sha256`, `csv_files`, `csv_tree`, `write_csv_gz`); `tests/test_data_csv_gz.py` fails on a new
+  line that bypasses it. From the Round 33 conversion on, `scripts/gzip_data_csv.py check` passes on the committed tree.
 - **Close-out storage step** (`notes/campaign_protocol.md` step 7): finalize panels, write
   `notes/decisions/<experiment>/retention.md`, copy what git cannot carry to the other machine, move kept files to
   `archive/<experiment>/`, remove the job copies, print `scripts/disk_report.py`. Pre-registrations estimate disk use.
+- **Finished worktrees** (owner, 24 Nov 2026: "when a thread's work is committed, pushed, and merged or absorbed into
+  another pushed branch, and no agent or job is running in it, remove its worktree with `git worktree remove` and
+  delete its local branch"). Each is a full checkout. When a thread settles, or at close-out, remove its worktree once
+  all of these hold:
+  1. After `git fetch`, `git branch -r --contains $(git -C <path> rev-parse HEAD)` lists a durable branch: `main`,
+     `jackdaw-rust-upgrade`, or the branch the hand-off names. The worktree's own branch on the remote does not count.
+  2. `git -C <path> status --short` is empty, and `git -C <path> status --short --untracked-files=all
+     --ignored=traditional` lists only `__pycache__/`, `.pytest_cache/` and a `.venvs` that `test -L` shows is a
+     symlink. Anything else (`runs/`, `jobs/`, logs, models) goes through the retention step first, or to the owner as
+     a path list.
+  3. No process has its cwd or an open file in it (`lsof +D <path>`), no systemd unit, timer or scheduled task names
+     its path, and the T3 thread that owns it is settled.
+  Then run `git worktree remove <path>` and `git branch -d <branch>`; both refuse unmerged or dirty work, so a refusal
+  means stop and check. Use T3's worktree tools when T3 made the worktree. This is the owner's standing exception to
+  "Clean-up approvals" for the checkout and its local branch only; every other file removal still goes to the owner.
 - **Archive:** `archive/` in the home (git-ignored) holds closed experiments. `archive/jru/<old path>` holds what was
   kept from `~/jru` (models, finals, raw results, logs; `notes/decisions/disk/step*_manifest.tsv.gz` give every file's
   sha256 and where its other copy lives). The shop13c finals are `archive/jru/shop20_work/run/runs/

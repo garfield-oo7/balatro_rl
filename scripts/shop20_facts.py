@@ -41,6 +41,9 @@ import statistics as stx
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import raw_files as rf  # noqa: E402
+
 csv.field_size_limit(sys.maxsize)
 SLOTS = ("Small", "Big", "Boss")
 PANEL = range(100000, 100300)
@@ -130,9 +133,9 @@ def make_games(rows, blinds, hands, lh):
 
 
 def read_csv(p: Path):
-    if not p.exists():
+    if not rf.exists(p):
         return []
-    with open(p, newline="") as f:
+    with rf.open_text(p, newline="") as f:
         return list(csv.DictReader(f))
 
 

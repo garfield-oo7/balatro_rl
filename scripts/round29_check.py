@@ -97,6 +97,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 import lhf_rule as L  # noqa: E402
 import public_view as pv  # noqa: E402
 import replacement_rule as rao  # noqa: E402
@@ -831,8 +832,8 @@ def load_files(pins, archive: Path, paths) -> tuple[list[tuple[str, dict]], dict
 def check_repo_pins(pins) -> None:
     want = read_pin_file(pins)
     for p in REPO_PINS:
-        if want.get(p) != sha256_file(ROOT / p):
-            raise Refused(f"{p}: sha256 {sha256_file(ROOT / p)[:16]} is not the pinned {str(want.get(p))[:16]}")
+        if want.get(p) != rf.content_sha256(ROOT / p):        # fill.csv may be stored .csv.gz (data_csv_gz)
+            raise Refused(f"{p}: sha256 {rf.content_sha256(ROOT / p)[:16]} is not the pinned {str(want.get(p))[:16]}")
 
 
 def ckpt_seconds(files) -> dict[tuple[int, str, int], float]:
@@ -947,7 +948,7 @@ def stage_a_world(pins, archive: Path) -> tuple[dict, dict, list[str]]:
                                                     j["arm"] == CTRL or j["arm"] == R27_CTRL], world)
     fill = {}
     for k, p in zip(COPIES, R27_FILL):
-        for r in csv.DictReader(open(ROOT / p)):
+        for r in csv.DictReader(rf.open_text(ROOT / p)):
             fill[(k, int(r["seed"]))] = r["source"]
     if fill != prov:
         bad.append(f"rebuilt provenance differs from fill.csv on {len(set(fill.items()) ^ set(prov.items()))} entries")
@@ -1233,7 +1234,7 @@ def cmd_pin_archive(a) -> int:
         if got is None or known.get(f"./{p}", known.get(p)) != got:
             bad.append(f"{p}: file {got}, archive list {known.get(f'./{p}', known.get(p))}")
         lines.append(f"{got}  {p}\n")
-    lines += [f"{sha256_file(ROOT / p)}  {p}\n" for p in REPO_PINS]
+    lines += [f"{rf.content_sha256(ROOT / p)}  {p}\n" for p in REPO_PINS]
     if bad:
         print("\n".join(bad + ["pin-archive: FAIL (nothing written)"]))
         return 1

@@ -18,6 +18,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 import copier_trade_rule as kr  # noqa: E402
 import joker_order_rule as jor  # noqa: E402
 import replacement_rule as rr  # noqa: E402
@@ -628,8 +629,8 @@ def test_stage_c_run_restart_and_record(tmp_path, monkeypatch, mf):
     assert not data_dir.exists()
     _main(monkeypatch, rec)
     folder = data_dir / "shop26c/fixture/shop_baseline" / f"{AGENT}+shopAO1C"
-    assert (folder / "c_opp.csv").exists() and (folder / "ao_firings.csv").exists()
-    assert (data_dir / "shop26c/fixture/shop_baseline" / f"{AGENT}+shopAO1SC" / "s26_exits.csv").exists()
+    assert rf.exists(folder / "c_opp.csv") and rf.exists(folder / "ao_firings.csv")
+    assert rf.exists(data_dir / "shop26c/fixture/shop_baseline" / f"{AGENT}+shopAO1SC" / "s26_exits.csv")
     import finalize_panel as fp                                           # close-out: finalize reads the pin
     assert "results.json" in fp.finalize(out)
     _main(monkeypatch, [*argv, "--record", "--record-from", str(out / "results.json.gz"), "--overwrite"])

@@ -16,6 +16,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import raw_files as rf  # noqa: E402
 import rust_scripted_shop as rss  # noqa: E402
 import rust_shop_panel as rsp  # noqa: E402
 import shop09_check as sc  # noqa: E402
@@ -85,8 +86,8 @@ def test_record_exports_both_logs_for_lh2ao(tmp_path):
            "ao_log": [{"seed": 1, "step": 3}], "lh_log": [{"seed": 2, "step": 5}]}
     rsp.record([res], {}, "t", out=tmp_path)
     d = tmp_path / "shop_baseline" / "x+shopLH2AO"
-    assert (d / "ao_firings.csv").read_text().count("\n") == 2
-    assert (d / "lh_decisions.csv").read_text().count("\n") == 2
+    assert rf.read_bytes(d / "ao_firings.csv").count(b"\n") == 2
+    assert rf.read_bytes(d / "lh_decisions.csv").count(b"\n") == 2
 
 
 # ------------------------------------------------------------------------------------------------ synthetic jobs

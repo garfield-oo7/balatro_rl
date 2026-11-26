@@ -40,6 +40,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import raw_files as rf  # noqa: E402
 import scripted_shop as ss  # noqa: E402
 from reevaluate import data_dir  # noqa: E402
 from balatro_wrappers import GAME_OVER_PHASE, PLAYING_PHASE, run_wrapper_of  # noqa: E402
@@ -318,7 +319,7 @@ def run_chunk(job: tuple) -> list[dict]:
     else:
         from sb3_contrib import MaskablePPO
         model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
-        recorded = {int(r["seed"]): r for r in csv.DictReader(open(RUNS / f"{agent}+shopC" / "runs.csv"))}
+        recorded = {int(r["seed"]): r for r in csv.DictReader(rf.open_text(RUNS / f"{agent}+shopC" / "runs.csv"))}
     ctrl = ss.ShopController("C")
     return [analyse_seed(agent, model, s, ctrl, recorded) for s in seeds]
 

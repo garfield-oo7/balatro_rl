@@ -64,6 +64,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pure_score  # noqa: E402
+from raw_files import write_csv_gz  # noqa: E402
 from evaluate import make_env  # noqa: E402
 from hand_features import HAND_TYPES, structural_combos  # noqa: E402
 from shop_log import TARGET_LIST, item  # noqa: E402
@@ -1117,12 +1118,9 @@ def record(results: list[dict], th: dict, offset: int, entry: str = "entry 24") 
         ev = r["events"]
         runs = [{k: v for k, v in x.items() if k != "visits"} for x in r["rows"]]
         visits = [{"seed": x["seed"], **v} for x in r["rows"] for v in x["visits"]]
-        for name, rows in (("events.csv", ev), ("runs.csv", runs), ("visits.csv", visits)):
-            if rows:
-                with open(d / name, "w", newline="") as f:
-                    w = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for r in rows for k in r)))   # resumed rows may predate a column
-                    w.writeheader()
-                    w.writerows(rows)
+        for name, rows in (("events.csv.gz", ev), ("runs.csv.gz", runs), ("visits.csv.gz", visits)):
+            if rows:                                     # resumed rows may predate a column; .csv.gz (data_csv_gz)
+                write_csv_gz(d / name, rows)
     names = {s["agent"] for s in summary}
     for name, new in (("eval_summary.csv", summary), ("eval_histogram.csv", hist), ("per_seed.csv", per_seed)):
         key = (lambda row: row["agent"].rsplit(" ", 1)[0]) if name == "eval_histogram.csv" else (lambda row: row["agent"])

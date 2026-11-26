@@ -136,10 +136,7 @@ def main() -> int:
             rsp.record([cell], th, ENTRY, out=out, export_a=False)
             print(f"recorded {agent} {arm}: {len(cell['rows'])} games, {sum(x['blinds'] for x in cell['rows'])} blinds")
             del cell
-    for d in sorted((out / "shop_baseline").iterdir()):
-        b = d / "blinds.csv"
-        b.with_suffix(".csv.gz").write_bytes(gzip.compress(b.read_bytes(), mtime=0))
-        b.unlink()
+    # record() writes every stream as .csv.gz (data_csv_gz), blinds.csv included
     if {str(p): sha(p) for _, p in chunks} != digests:
         print("ERROR a results file changed while recording")
         return 1

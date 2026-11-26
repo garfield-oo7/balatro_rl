@@ -1,0 +1,6 @@
+repo pins match:
+19840d35e902bcbe658a20728b5b822473ad65d9d537dde9c9aee4b78c9d9cb0  notes/decisions/rust_port/round27/stageB/readoutB.json
+18940609980b1cf374dcbb4d040d27d578a97d8f8df289ba886afb76e790c386  data/round27_rr78_966000/shop_baseline/shop13c_s1+ov2+shopLH2RR78AOa4/fill.csv
+c54fcdb1deb027aa2c695c62eed79404a7a4426b81cdc2fea51026c1f5556eaf  data/round27_rr78_966000/shop_baseline/shop13c_s2+ov2+shopLH2RR78AOa4/fill.csv
+523510ee087b91e138b2fdefc7fa362cb3b8b3cd64e31373843dcbe9bc440a90  data/round27_rr78_966000/shop_baseline/shop13c_s3+ov2+shopLH2RR78AOa4/fill.csv
+exit 0

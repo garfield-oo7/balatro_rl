@@ -3,8 +3,8 @@
     python3 scripts/disk_report.py [ROOT ...]        # default: the project home
 
 Prints, for each ROOT: the size of each top-level folder, then what usually grows: checkpoint zips under ckpt/,
-uncompressed raw panel output (results.json, *.jsonl) that finalize_panel.py has not compressed yet, uncompressed
-blinds.csv, and job copies under jobs/. Ends with the disk's free space.
+uncompressed raw panel output (results.json, *.jsonl) that finalize_panel.py has not compressed yet, plain CSVs in
+data/**/shop_baseline/ cells that gzip_data_csv.py has not compressed (data_csv_gz), and job copies under jobs/. Ends with the disk's free space.
 
 Sizes are allocated bytes, as `du` counts them. On the Mac, job copies are APFS clones that share blocks with the
 home until a file changes, so the sum overstates the real cost; free space is the honest measure of what removing
@@ -31,13 +31,17 @@ def walk(root: Path):
                 yield Path(p), st.st_blocks * 512
 
 
+SB_PLAIN = "plain CSVs in data/*/shop_baseline cells (gzip_data_csv.py)"
+
+
 def kind(p: Path) -> str | None:
     if p.parent.name == "ckpt" and p.suffix == ".zip":
         return "checkpoint zips (ckpt/*.zip)"
     if p.name == "results.json" or p.suffix == ".jsonl" and p.parent.name == "ckpt":
         return "raw panel output not compressed (results.json, ckpt/*.jsonl)"
-    if p.name == "blinds.csv":
-        return "uncompressed blinds.csv"
+    if p.suffix == ".csv" and len(p.parts) > 4 and p.parts[-3] == "shop_baseline" and p.parts[-5] == "data" \
+            and not p.name.startswith("._"):                 # data/<x>/shop_baseline/<cell>/<name>.csv
+        return SB_PLAIN
     return None
 
 
@@ -61,7 +65,7 @@ def report(root: Path) -> None:
         print(f"  {gb(size)}  {name}")
     print("  what usually grows:")
     for k in ("checkpoint zips (ckpt/*.zip)", "raw panel output not compressed (results.json, ckpt/*.jsonl)",
-              "uncompressed blinds.csv", "job copies (jobs/)"):
+              SB_PLAIN, "job copies (jobs/)"):
         print(f"  {gb(kinds[k])}  {count[k]:6d} files  {k}")
 
 
