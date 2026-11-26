@@ -600,6 +600,20 @@ def child_rss_kb(ps_text: str, parent: int) -> list[int]:
     return out
 
 
+def proc_table() -> str:
+    """Linux: `ps -A -o pid=,ppid=,rss=`'s lines (RSS in KB) read from /proc/<pid>/status, no subprocess."""
+    lines = []
+    for d in Path("/proc").iterdir():
+        if d.name.isdigit():
+            try:
+                f = dict(ln.split(":", 1) for ln in (d / "status").read_text().splitlines() if ":" in ln)
+            except OSError:                              # the process ended while being read
+                continue
+            rss = f.get("VmRSS", "0 kB").split()[0]
+            lines.append(f"{d.name} {f['PPid'].strip()} {rss}")
+    return "\n".join(lines) + "\n"
+
+
 def peak_bytes(ps_max_kb: int, ru_maxrss: int, platform: str) -> int:
     """Section 13 item 3: the larger of the sampled `ps` peak (KB on both hosts) and RUSAGE_CHILDREN's ru_maxrss after
     the pool joins (bytes on macOS, KB on Linux), in bytes."""
@@ -649,13 +663,23 @@ class RssSampler:
         self._last = None
 
     def sample(self) -> None:
+        """One reading of the workers' RSS: /proc on Linux; `ps` on macOS, its output in a temporary file. A subprocess
+        started from this thread while the pool forks its workers (Linux) can stall until they exit, because a worker
+        forked in that window inherits the subprocess's pipes (the build check sampled twice in 753 s that way);
+        macOS workers start by spawn and exec at once."""
+        import tempfile
         try:
-            text = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,rss="], capture_output=True, text=True,
-                                  check=True, timeout=30).stdout
+            if sys.platform == "darwin":
+                with tempfile.TemporaryFile("w+") as f:
+                    subprocess.run(["ps", "-A", "-o", "pid=,ppid=,rss="], stdout=f, stderr=subprocess.DEVNULL,
+                                   stdin=subprocess.DEVNULL, check=True, timeout=30)
+                    f.seek(0)
+                    text = f.read()
+            else:
+                text = proc_table()
             self.max_kb = max([self.max_kb, *child_rss_kb(text, os.getpid())])
             now = time.monotonic()
-            if self._last is not None:
-                self.max_gap = max(self.max_gap, now - self._last)
+            self.max_gap = max(self.max_gap, now - self._last)
             self._last = now
             self.samples += 1
         except Exception as e:                           # noqa: BLE001
@@ -667,6 +691,7 @@ class RssSampler:
             self.sample()
 
     def start(self) -> "RssSampler":
+        self._last = time.monotonic()                     # a gap counts from the start, so a stuck sample shows
         self._thread.start()
         return self
 

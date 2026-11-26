@@ -541,7 +541,8 @@ def test_swap_readings():
 def test_a_failing_rss_reading_never_stops_the_run(monkeypatch):
     def broken(*a, **k):
         raise OSError("no ps")
-    monkeypatch.setattr(D.subprocess, "run", broken)
+    monkeypatch.setattr(D.subprocess, "run", broken)          # macOS reads ps
+    monkeypatch.setattr(D, "proc_table", broken)              # Linux reads /proc
     got = D.RssSampler(interval=0.01).start().stop(joined=True)
     assert got["covered"] is False and got["errors"]
 
@@ -563,3 +564,39 @@ def test_m_over_segments_is_the_largest_peak_and_covered_only_if_every_segment_i
     assert (got["peak_bytes"], got["covered"]) == (500 * 2**20, True)
     got = D.rss_over_segments(tmp_path, [1, 2, 3])           # segment 2 was killed before its pool joined
     assert (got["peak_bytes"], got["covered"]) == (500 * 2**20, False)
+
+
+def test_a_stuck_sample_leaves_the_reading_uncovered(monkeypatch):
+    s = D.RssSampler(interval=0.05)
+    real, calls = D.proc_table, []
+
+    def slow(*a, **k):                    # the first reading hangs for many intervals (a pipe held by a forked worker)
+        calls.append(1)
+        if len(calls) == 1:
+            time.sleep(0.5)
+        return real(*a, **k)
+    monkeypatch.setattr(D, "proc_table", slow)
+    monkeypatch.setattr(D.sys, "platform", "linux")
+    s.start()
+    time.sleep(0.6)
+    got = s.stop(joined=True)
+    assert got["max_gap_s"] >= 0.4 and got["covered"] is False
+
+
+def test_the_sampler_keeps_sampling_while_forked_children_live():
+    """A child forked while `ps` runs must not stall the sampler (it inherited no pipe to hold open)."""
+    import multiprocessing as mp
+    s = D.RssSampler(interval=0.2).start()
+    ctx = mp.get_context("fork")
+    procs = []
+    for _ in range(20):
+        p = ctx.Process(target=time.sleep, args=(3.0,))
+        p.start()
+        procs.append(p)
+        time.sleep(0.02)
+    time.sleep(1.5)
+    n = s.samples
+    for p in procs:
+        p.join()
+    got = s.stop(joined=True)
+    assert n >= 6 and got["covered"] is True, got

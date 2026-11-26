@@ -83,8 +83,12 @@ manifest and registry, then `certified_ledger`) and `verify` (Round 34 validity)
    end), so 24 games project to 7,920,000 bytes. The pilot uses the same-host smoke's measured bytes per game. Fresh
    uses the pilot's bytes plus the Mac smoke's parent bytes. Panel uses the pilot's.
 4. **Per-arm bytes per game.** The output's total bytes are shared out by each arm's checkpoint line bytes.
-5. **RSS coverage.** A segment is covered when the sampler took at least two samples, no gap exceeded 20 s, no
-   reading failed, and the pool joined. A segment that spawned and left no reading (killed, or refused before its
+5. **RSS coverage.** A segment is covered when the sampler took at least two samples, no gap (counted from the
+   sampler's start) exceeded 20 s, no reading failed, and the pool joined. Linux reads `/proc/<pid>/status`, and macOS
+   runs `ps` into a temporary file. A subprocess started from the sampler thread while the pool forks its workers
+   stalls until they exit, because a worker forked in that window inherits the subprocess's pipes. The build check
+   found this: 2 samples in 753 s, wrongly marked covered. The fixed code has not run on a real pool. The Mac smoke is
+   its first real run, and an uncovered reading only falls back to `machine.py`'s count. A segment that spawned and left no reading (killed, or refused before its
    pool) makes coverage incomplete. `RUSAGE_CHILDREN` also counts the driver's short `git` and `ps` children, which
    can only raise m (the conservative side).
 6. **Panel binds the pilot receipt too.** Section 10 prices the panel's disk from the pilot's bytes.
@@ -104,3 +108,13 @@ watched stage under the real watchdog with the games faked, certification, RSS),
 (validity on unit 1's replays, the gate and the verdict by hand, readouts, a smoke receipt from a certified OUT built
 from unit 1's replays, cross-host, the exporter's key check), `tests/test_round34.py` (admission, including the panel
 receipt check).
+
+## Build check (Linux, 27 Nov 2026)
+
+The 12 `smoke_parent` games ran once on Linux under the real watchdog at commit 147ae470f, W=8, into a scratch
+folder. The smoke stage was narrowed to that list by a scratch harness. Results are in
+`results/build_units2-4_e2e_linux/`. Exit 0; certified by segment 1 (755.254 s active, cap 50,620 s). All 12 parent
+replays pass the archive comparator (identity and play). Coverage: 23 LHF decisions, 10 RR78 swaps, 11 AO changing
+firings. End-to-end worker-s: 4,057.4 against 4,048.7 checkpoint `seconds` (model loads about 0.7 s per game) and
+1,565.4 archived Mac `seconds`. Bytes per game: 302,498. Peak worker RSS from `ru_maxrss`: 0.315 GB. That run's
+`covered: true` came from the stalled sampler, fixed afterwards (departure 5).
