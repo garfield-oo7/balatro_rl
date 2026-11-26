@@ -1416,7 +1416,7 @@ def test_real_inventory_refuses_a_changed_or_moved_part(tmp_path, real):
     (bad / src[0].name).write_bytes(gzip.compress(first) if src[0].suffix == ".gz" else first)
     for p in src[1:]:
         (bad / p.name).symlink_to(p)
-    with pytest.raises(SystemExit, match=r"part0of8\.jsonl: sha256 .* not the Stage C inventory"):
+    with pytest.raises(SystemExit, match=rf"{re.escape(src[0].name)}: sha256 .* not the Stage C inventory"):
         r33.index_copy(AGENT, tmp_path / "changed")
     moved = tmp_path / "moved/c2o_m4/ckpt"
     moved.mkdir(parents=True)
