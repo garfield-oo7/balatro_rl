@@ -1404,17 +1404,19 @@ def test_archive_reproduces_facts7_table():
     assert sum(bool(q) for q in per.values()) == r33.FACTS7_POOLED
 
 
-@needs_archive
-def test_real_inventory_refuses_a_changed_or_moved_part(tmp_path):
-    """Against the real inventory: a slot-1 copy whose part 0 holds only its first game refuses, naming the part; the
-    copy unchanged under another shard name (absent from the inventory) refuses."""
-    src = r33.copy_files(AGENT)
+@pytest.mark.parametrize("real", [pytest.param(True, marks=needs_archive, id="real"),
+                                  pytest.param(False, id="synthetic-gzip")])
+def test_real_inventory_refuses_a_changed_or_moved_part(tmp_path, real):
+    """The inventory refuses a truncated part or a copy moved to a shard absent from the inventory."""
+    root = r33.ARCHIVE if real else write_archive(tmp_path / "archive", {0: [974001, 974002]}, gz_parts=(0,))
+    src = r33.copy_files(AGENT, root)
     bad = tmp_path / "changed/c2o_m1/ckpt"
     bad.mkdir(parents=True)
-    (bad / src[0].name).write_bytes(r33.read_bytes(src[0]).split(b"\n", 1)[0] + b"\n")
+    first = r33.read_bytes(src[0]).split(b"\n", 1)[0] + b"\n"
+    (bad / src[0].name).write_bytes(gzip.compress(first) if src[0].suffix == ".gz" else first)
     for p in src[1:]:
         (bad / p.name).symlink_to(p)
-    with pytest.raises(SystemExit, match=r"part0of8\.jsonl: sha256 .* not the Stage C inventory"):
+    with pytest.raises(SystemExit, match=rf"{re.escape(src[0].name)}: sha256 .* not the Stage C inventory"):
         r33.index_copy(AGENT, tmp_path / "changed")
     moved = tmp_path / "moved/c2o_m4/ckpt"
     moved.mkdir(parents=True)

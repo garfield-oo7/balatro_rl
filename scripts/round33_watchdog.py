@@ -39,9 +39,10 @@ every resumed segment (Sol r1 finding 8, r2 finding 10, r3 finding 2):
   again.
 - When the child has exited it sends KILL to the group once more (no orphan worker keeps playing), then logs the `exit`
   row with the watchdog's own exit code (`code`: 3 whenever OUT is capped; otherwise the child's code, 128 + N for
-  signal N) and writes the same code to OUT.exit (a sibling of OUT, for monitors; a stale one is renamed aside).
-The child sees ROUND33_WATCHDOG = {"out", "time_seconds", "disk_bytes", "segment"} (JSON); round33_run.py checks the
-caps against its manifest and records the segment in done.json. Standard library only.
+  signal N). An exit after a watchdog stop signal records `note=signal` when the child exits nonzero and no cap
+  was reached. OUT.exit (a sibling of OUT, for monitors) gets the same code. A stale OUT.exit is renamed aside.
+The child sees ROUND33_WATCHDOG = {"out", "time_seconds", "disk_bytes", "segment", "pid"} (JSON); round33_run.py checks the
+caps against its manifest, checks the parent PID and records the segment in done.json. Standard library only.
 """
 from __future__ import annotations
 
@@ -55,6 +56,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
+from fractions import Fraction
 from pathlib import Path
 from typing import NamedTuple
 
@@ -145,7 +147,7 @@ def group_stopped(pgid: int) -> bool:
 def tail_seconds(last_clock: str, now_clock: str) -> int:
     """The charge for a resume gap (`crash_tail`, `gap`): the whole second above the recovery clock's advance (both as
     logged to the millisecond, so the true advance is under a millisecond more and still covered)."""
-    return math.floor(float(now_clock) - float(last_clock)) + 1
+    return math.floor(Fraction(now_clock) - Fraction(last_clock)) + 1
 
 
 class Ledger(NamedTuple):
@@ -173,6 +175,8 @@ def read_ledger(out: Path) -> Ledger:
                 raise ValueError(f"{len(parts)} fields")
             row = dict(zip(COLUMNS, parts))
             int(row["segment"]), int(row["child"])
+            if int(row["bytes"]) < 0:
+                raise ValueError("negative disk sample")
             if not all(math.isfinite(float(row[k])) for k in ("epoch", "active", "counted", "tick", "clock")):
                 raise ValueError("a number is not finite")
             if row["rule"] not in RULES:
@@ -222,11 +226,11 @@ def audit(out: Path) -> list[dict]:
             charge = None if prev is None else "crash_tail" if prev["event"] != "exit" else \
                 "gap" if r["rule"] == "linux" else None
             if charge and (prev["event"] == "spawn" or r["event"] != charge or not r["boot"]
-                           or r["boot"] != prev["boot"] or float(r["clock"]) < float(prev["clock"])
-                           or float(r["counted"]) < tail_seconds(prev["clock"], r["clock"])):
+                           or r["boot"] != prev["boot"] or Fraction(r["clock"]) < Fraction(prev["clock"])
+                           or Fraction(r["counted"]) < tail_seconds(prev["clock"], r["clock"])):
                 raise SystemExit(f"round33 watchdog: {p}: the resume gap after segment {prev['segment']} "
                                  f"({prev['event']} row) is not charged by a bounding {charge} row; uncertain accounting")
-        if prev is not None and r["boot"] and r["boot"] == prev["boot"] and float(r["clock"]) < float(prev["clock"]):
+        if prev is not None and r["boot"] and r["boot"] == prev["boot"] and Fraction(r["clock"]) < Fraction(prev["clock"]):
             raise SystemExit(f"round33 watchdog: {p}: the recovery clock went backwards at segment {seg} "
                              f"({prev['clock']} -> {r['clock']}); uncertain accounting")
         if prev is not None and r["boot"] != prev["boot"] and prev["event"] != "exit":
@@ -330,13 +334,16 @@ class Watchdog:
         p = self.out / LEDGER
         new = not p.exists()
         torn = not new and p.stat().st_size > 0 and last_byte(p) != b"\n"
+        active_ms = math.ceil(Fraction(str(s.active)) * 1000)   # a resume must reload an upper bound
+        active = f"{active_ms // 1000}.{active_ms % 1000:03d}"
         with open(p, "a") as f:
             if new:
                 f.write("\t".join(COLUMNS) + "\n")
             elif torn:
                 f.write("\n")                            # close a torn line (a crash mid-write) first
-            f.write(f"{utc(s.wall)}\t{s.wall:.3f}\t{self.segment}\t{event}\t{s.counted:.3f}\t{s.active:.3f}\t{size}\t{lines}\t"
-                    f"{self.child}\t{self.tick}\t{s.clock:.3f}\t{self.boot}\t{self.rule}\t{code}\t{note}\n")
+            f.write(f"{utc(s.wall)}\t{s.wall:.3f}\t{self.segment}\t{event}\t{s.counted:.3f}\t{active}\t"
+                    f"{size}\t{lines}\t{self.child}\t{self.tick}\t{s.clock:.3f}\t{self.boot}\t"
+                    f"{self.rule}\t{code}\t{note}\n")
             f.flush()
             os.fsync(f.fileno())
 
@@ -367,17 +374,18 @@ class Watchdog:
         time on from here, or log why it has no bound (`unbounded` row) and return that reason."""
         last = led.last
         self.last = active_clock()                       # a resume starts a counted interval: active first, so a
-        wall, clock = time.time(), f"{recovery_clock():.3f}"   # delay before the clock read is counted twice, never missed
+        wall, sample_clock = time.time(), recovery_clock()   # delay before this read is counted twice, never missed
+        clock = f"{sample_clock:.3f}"
         if not self.boot or last["boot"] != self.boot:
             why = f"the boot id changed ({last['boot'] or '(unreadable)'} -> {self.boot or '(unreadable)'})"
-        elif float(clock) < float(last["clock"]):
+        elif Fraction(clock) < Fraction(last["clock"]):
             why = f"the recovery clock went backwards ({last['clock']} -> {clock})"
         else:
             tail = tail_seconds(last["clock"], clock)
             self.active += tail
-            self.write(event, Sample(tail, self.active, wall, float(clock)), size)
+            self.write(event, Sample(tail, self.active, wall, sample_clock), size)
             return None
-        self.write("unbounded", Sample(0.0, self.active, wall, float(clock)), size, note=why)
+        self.write("unbounded", Sample(0.0, self.active, wall, sample_clock), size, note=why)
         return f"segment {led.segment}'s tail has no bound: {why}; this OUT never runs or certifies again"
 
     def run(self, cmd: list[str]) -> int:
@@ -389,6 +397,8 @@ class Watchdog:
             led = read_ledger(out)
         except (BlockingIOError, SystemExit) as e:
             return untouched(f"another watchdog runs on {out}" if isinstance(e, BlockingIOError) else str(e))
+        if led.last is None and led.torn:
+            return untouched(f"{out / LEDGER} has a torn first row and no recovery clock")
         if led.last is not None and (led.last["event"] == "spawn" or group_alive(int(led.last["child"]))):
             return untouched(f"segment {led.segment}'s child group {led.last['child'] or '(not logged)'} may still run")
         if led.last is not None and led.last["event"] == "exit" and led.last["code"] == "0":
@@ -419,7 +429,8 @@ class Watchdog:
             if signal.getsignal(s) is not signal.SIG_IGN:      # nohup's ignored hangup stays ignored
                 signal.signal(s, lambda n, _f: setattr(self, "signalled", n))
         env = {**os.environ, ENV: json.dumps({"out": str(out.resolve()), "time_seconds": self.time_cap,
-                                              "disk_bytes": self.disk_cap, "segment": self.segment})}
+                                              "disk_bytes": self.disk_cap, "segment": self.segment,
+                                              "pid": os.getpid()})}
         lines = ckpt_newlines(out)
         self.log("spawn", size, lines=lines)              # a watchdog lost before `start` leaves this row: refused
         if self.last is None:                             # active time starts just before the spawn (Interface v2 G),
@@ -436,8 +447,8 @@ class Watchdog:
         self.write("start", s, size)
         reason, deadline, rc = None, None, None
         while rc is None:
-            wait = self.tick if deadline is None else max(0.0, min(self.tick, deadline - time.time()))
-            if reason is None:
+            wait = self.tick if deadline is None else max(0.0, min(self.tick, deadline - time.monotonic()))
+            if reason in (None, "signal"):
                 wait = max(0.0, min(wait, self.time_cap - self.active - (active_clock() - self.last)))
             try:
                 rc = proc.wait(timeout=wait)
@@ -448,25 +459,27 @@ class Watchdog:
             size = tree_bytes(out)
             if rc is None:                                # the exit row, with its code, follows the cap verdict
                 self.write(event, s, size)
-            if reason is None and (r := self.over(size, strict=rc is not None)
-                                   or ("signal" if self.signalled and rc is None else None)):
-                reason = r
-                if r != "signal":
-                    self.cap(r, size)
-                if rc is None:
+            if reason in (None, "signal") and (cap := self.over(size, strict=rc is not None)):
+                reason = cap
+                self.cap(cap, size)
+            elif reason is None and self.signalled and rc is None:
+                reason = "signal"
+            if reason is not None and rc is None:
+                if deadline is None:
                     kill_group(proc.pid, signal.SIGTERM)
                     kill_group(proc.pid, signal.SIGCONT)  # a group stopped by hand takes the TERM once continued
-                    deadline = time.time() + self.grace
-            elif deadline is not None and rc is None and time.time() >= deadline:
-                kill_group(proc.pid, signal.SIGKILL)
+                    deadline = time.monotonic() + self.grace
+                elif time.monotonic() >= deadline:
+                    kill_group(proc.pid, signal.SIGKILL)
         kill_group(proc.pid, signal.SIGKILL)               # orphans of the child's group (pool workers)
-        if reason == "signal":
-            code = 128 + int(self.signalled)
-        elif reason is not None or (out / CAPPED).exists():
+        note = ""
+        if reason in ("time", "disk") or (out / CAPPED).exists():
             code = CAPPED_EXIT
+        elif reason == "signal" and rc != 0:
+            code, note = 128 + int(self.signalled), "signal"
         else:
             code = rc if rc >= 0 else 128 - rc
-        self.write("exit", s, size, code=code, lines=ckpt_newlines(out))
+        self.write("exit", s, size, code=code, note=note, lines=ckpt_newlines(out))
         return self.finish(code)
 
 
