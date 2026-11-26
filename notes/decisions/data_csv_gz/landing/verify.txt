@@ -1,0 +1,2 @@
+verify: 3157 files decompress to their inventoried git blob ids
+check: every shop_baseline CSV is gzipped, no pairs, no temp files
