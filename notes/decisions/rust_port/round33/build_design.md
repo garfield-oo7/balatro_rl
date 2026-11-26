@@ -300,7 +300,10 @@ copy and its finalized copy. The dev I0 (974000-974011, W=2) exits 2 as designed
 2. The registry is per parent folder: a complete fresh rerun of a kind in a different parent folder would certify
    there. The operating rule is one parent folder per Round 33 job copy (`jobs/round33/run/out/`), and the campaign log
    records each launch's OUT path.
-3. `done.json`'s `played`, `cached` and `worker_s_per_game` are reports, not bound by `certify`. No gate reads them.
+3. General certification binds the manifest, results and checkpoints. I0 admission also binds the whole
+   `done.json` through the I0 report and evidence manifest. Gate calculations use the certified game records.
+4. The watchdog samples disk use. Certification rejects an over-cap sample anywhere in the ledger.
+   A temporary write that starts and ends between samples can escape observation.
 
 ## Fixes from r4 attempt 1's leads (26 Nov 2026, about 11:30 SGT)
 
@@ -323,3 +326,34 @@ Its fourth lead (lines copied in after a crash certify as cached games) is known
 on that dev folder (a scratch harness that swaps only the frozen roster constants for the dev list) admits (a) on the
 Linux pinned route; it refuses (b1) for its coverage miss, (b2) for lacking a Mac report, and an altered trace file.
 A Linux I0 on the frozen list was not run: its 60 deals are 939xxx, which the prereg plays only in the formal I0.
+
+## Fixes after r4 and the Gemini reviews (owner, 26 Nov 2026)
+
+- I0 admission matches each priced manifest's `scripts/`, `native/`, and `tests/` tree IDs to the report's
+  commit. `test_notes_commit_during_i0_preserves_admission` covers all three launch kinds.
+- The I0 report pins each priced receipt as `done_sha256`. Admission checks the receipt bytes and pins their
+  hashes in the evidence manifest. `test_i0_price_cannot_be_changed_by_editing_receipt` covers both timing fields.
+- The watchdog sends its PID to the child. Admission, the worker pool and receipt publication check the
+  parent's PID against it. `test_watchdog_lost_during_admission_prevents_play` covers reparenting during admission.
+- Recovery and audit use exact decimal values for ledger clock arithmetic. An exact whole-second gap gets the
+  next whole second to cover timestamp rounding. `test_rounded_recovery_tail_upper_bounds_true_elapsed` covers it.
+- The watchdog checks both caps through shutdown and at exit. A breach changes an operator stop to a cap.
+  `test_caps_still_apply_during_watchdog_stop` covers a time cap and two disk cap cases.
+- Admission requires `passes_agree` for AO1C and SHAO1C. I0 check (i) requires the full AO1C roster in each pass.
+  `test_admission_refuses_a_failed_passes_agree` and `test_i_requires_the_whole_roster_in_both_passes` cover both.
+- Certification checks disk samples from every segment and requires the producing exit to be the final ledger row.
+  `test_certify_refuses_an_over_budget_or_invalid_disk_sample` and `test_certify_requires_the_producing_exit_to_be_last`
+  cover both refusals.
+- On resume the driver withdraws stale, uncertified results after verification, then atomically publishes the
+  rebuilt file. `test_lost_watchdog_resume_after_results_write_fits_disk_cap` checks disk use at the rename.
+- The watchdog rounds each recorded active total up to the next millisecond when needed.
+  `test_mac_clean_stop_rounds_active_up` covers the value the next segment loads.
+- The driver measures both elapsed durations with `perf_counter()`.
+  `test_finish_and_wall_seconds_ignore_backward_wall_clock_step` covers a backward wall-clock adjustment.
+- A child that exits zero after a watchdog stop can certify with its new receipt and an uncapped ledger.
+  A child killed during the stop can resume in the same OUT and republish the receipt.
+  `test_child_exit_zero_after_stop_and_done_certifies` and `test_sigterm_after_done_can_resume_and_republish` cover both.
+- A torn first ledger row with no readable recovery clock prevents a child from starting.
+  `test_watchdog_refuses_a_torn_first_ledger_row` checks the refusal.
+- The changed-part test preserves gzip compression when it truncates a compressed part.
+  `test_real_inventory_refuses_a_changed_or_moved_part` covers both the real archive and a synthetic gzip archive.
