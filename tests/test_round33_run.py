@@ -224,7 +224,8 @@ def test_refuses_allocation_hash(mac_i0, b1, monkeypatch):
 def test_refuses_code_git_and_host(b1, mac_i0):
     refused({**b1, "code": {**b1["code"], "rust_scripted_shop.py": "0" * 64}}, r"code sha256 differs .*rust_scripted_shop")
     refused({**b1, "code": {k: v for k, v in b1["code"].items() if k != "round33_run.py"}}, "round33_run.py")
-    refused({**b1, "git": "0" * 40}, "git HEAD")
+    refused({**b1, "trees": {**b1["trees"], "tests": "0" * 40}}, "git trees")
+    R.check_manifest({**b1, "git": "0" * 40}, mac_i0)                  # the commit is recorded, never compared
     refused({**b1, "host": {**b1["host"], "id": "11111111-2222"}}, "not one of the pinned hosts")
     refused({**b1, "host": {"id": b1["host"]["id"]}}, "not one of the pinned hosts")
     other = R.HOST_PINS["mac"] if b1["host"]["id"] == R.HOST_PINS["linux"] else R.HOST_PINS["linux"]
@@ -300,16 +301,17 @@ def test_agent_order_survives_the_pin(pins, tmp_path):
 
 
 def test_pin_and_admit_refusals(b1, mac_i0, tmp_path):
+    out = tmp_path / "out"
     with pytest.raises(SystemExit, match="no manifest"):
-        R.admit(tmp_path)
-    sha = R.write_manifest(tmp_path, b1, mac_i0)
+        R.admit(out)
+    sha = R.write_manifest(out, b1, mac_i0)
     with pytest.raises(SystemExit, match="different manifest is pinned"):
-        R.write_manifest(tmp_path, {**b1, "chunk_games": 26}, mac_i0)
+        R.write_manifest(out, {**b1, "chunk_games": 26}, mac_i0)
     with pytest.raises(SystemExit, match="not the logged"):
-        R.admit(tmp_path, "0" * 64, mac_i0)
-    assert R.admit(tmp_path, sha, mac_i0)["kind"] == "b1"
-    with pytest.raises(SystemExit, match="git HEAD"):                    # never pinned when admission fails
-        R.write_manifest(tmp_path / "x", {**b1, "git": "0" * 40})
+        R.admit(out, "0" * 64, mac_i0)
+    assert R.admit(out, sha, mac_i0)["kind"] == "b1"
+    with pytest.raises(SystemExit, match="git trees"):                   # never pinned when admission fails
+        R.write_manifest(tmp_path / "x", {**b1, "trees": {**b1["trees"], "native": "0" * 40}})
     assert not (tmp_path / "x").exists()
 
 

@@ -11,7 +11,7 @@ Two commands, both on one output folder OUT:
 
 `manifest` writes OUT/manifest.json after the same admission `run` applies. Runs (a), (b1) and (b2) take their copies
 and deals from the frozen rules; `fixture` and `I0` take an 'agent deal' list (`--deal-list`) and caps by hand. `run`
-admits OUT's manifest against the model files, the code, the git head and this host before any game, then plays every
+admits OUT's manifest against the model files, the code, the git trees and this host before any game, then plays every
 listed game on W workers, resumable by game (rust_shop_panel.run_job's checkpoint), and writes OUT/results.json (the
 list form finalize_panel.py reads) and OUT/done.json. Runs (a), (b1) and (b2) start only under round33_watchdog.py with
 the manifest's caps.
@@ -19,8 +19,8 @@ the manifest's caps.
 **The I0 binding** (prereg 7 and 8; Sol r1 finding 6). An evidence run (a, b1, b2) is admitted only against the I0
 report of its launch host (`--i0-report`, round33_i0.py's output), and on Linux also the Mac's (`--mac-i0-report`).
 A report binds as `i0_price` says (build_design.md Interface v2 D, E): the complete frozen batch (the committed list's
-hash, the blocking checks and the arm's own passing), made with plain Python from a clean tree at this run's git head
-and code pins. The report is an index (Sol r3 finding 3): every number admission uses (roster, price, bytes, final
+hash, the blocking checks and the arm's own passing), made with plain Python from a clean tree at a commit whose git
+trees (`git_trees`: scripts/, native/, tests/) are this run's, and at its code pins. The report is an index (Sol r3 finding 3): every number admission uses (roster, price, bytes, final
 write, coverage, W) is re-derived from the certified priced outputs in the report's own folder (`<folder>/<arm>`) and
 must equal the report's. The manifest pins each report's sha256 and those outputs' `ckpt_set_sha256`. The
 launch host's report must also have this host's id, this runtime's engine and deps (`runtime_env`, the
@@ -39,6 +39,11 @@ alike, appends kind, OUT basename, manifest sha256 and UTC time to the launch re
 OUT (append-only, once per OUT), and refuses a kind the registry already lists under another OUT basename or
 manifest, or a new manifest for a kind already listed (a removed OUT is never launched again). certify needs that
 registry beside an evidence OUT, listing exactly this OUT for its kind: copy it along with OUT.
+
+**Head binding by tree** (amendment A1.1, fix4 property 7). A manifest records the commit (`git`, for people) and the
+git tree ids of scripts/, native/ and tests/ (`trees`); admission compares the trees, never the commit, and an I0
+report's commit is compared by its trees too. A commit that changes none of the three (a log row) refuses neither
+launch nor resume; the clean-tree rule still holds.
 
 Cap fit (Interface v2 F), with the launch host's W, price p (worker-s per game), final write f (seconds for its priced
 output of n games) and bytes per game: games x p / W + games x f / n <= the time cap, and games x bytes per game <= the
@@ -108,7 +113,7 @@ ROUND33_FILES = ("round33_shadow.py", "round33_step1.py", "round33_run.py", "rou
 #: a list of str and a dict of str values; a dict, a nested object with these typed fields
 MANIFEST_TYPES = {"tool": str, "kind": str, "arm": str, "arms": (list, str), "agents": (list, str), "models": (dict, str),
                   "deals": {"lists": dict, "list_sha256": str}, "allocation_sha256": (str, None), "code": (dict, str),
-                  "git": str, "host": {"id": str, "name": str}, "workers": int, "chunk_games": int,
+                  "git": str, "trees": (dict, str), "host": {"id": str, "name": str}, "workers": int, "chunk_games": int,
                   "caps": {"time_seconds": int, "disk_bytes": int}, "i0_report_sha256": (str, None),
                   "i0_mac_report_sha256": (str, None),
                   "i0_ckpt_set_sha256": (dict, str)}
@@ -162,6 +167,21 @@ def git_head() -> str:
     if g.returncode != 0:
         raise SystemExit(f"round33: git rev-parse failed: {g.stderr.strip()}")
     return g.stdout.strip()
+
+
+GIT_TREES = ("scripts", "native", "tests")
+
+
+def git_trees(rev: str = "HEAD") -> dict[str, str]:
+    """The git tree ids of scripts/, native/ and tests/ at commit `rev`: what binds an I0 report and a manifest to this
+    checkout (A1.1: a head whose scripts/, native/ and tests/ equal it). SystemExit when `rev` is not in this
+    repository."""
+    g = subprocess.run(["git", "-C", str(ROOT), "rev-parse", *(f"{rev}:{d}" for d in GIT_TREES)], capture_output=True,
+                       text=True)
+    if g.returncode != 0 or len(got := g.stdout.split()) != len(GIT_TREES):
+        raise SystemExit(f"round33: git rev-parse {rev}:{{{','.join(GIT_TREES)}}} failed ({g.stderr.strip()}); fetch "
+                         f"that commit")
+    return dict(zip(GIT_TREES, got))
 
 
 def tree_clean(root: Path = ROOT, files: list[str] | tuple = ()) -> bool:
@@ -397,7 +417,7 @@ def i0_derived(rep: dict, arm: str, what: str, folder: Path) -> str:
 def i0_price(rep: dict, kind: str, what: str, folder: Path) -> tuple[Price, dict[str, str]]:
     """Run `kind`'s arm price from an I0 report that admits it (Interface v2 D, E), and {arm: ckpt_set_sha256} of the
     priced outputs it read, else SystemExit: tool "round33 i0" passing, made with plain Python from a clean tree at
-    this run's git head and code pins, on the frozen I0 list; the arm passing with no error, its numbers in range,
+    this run's git trees and code pins, on the frozen I0 list; the arm passing with no error, its numbers in range,
     coverage passed for b1 and b2; every check KIND_CHECKS names passing (AO1C i, SHAO1C ii and RAO1C iii, iv,
     passes_agree for every run; RR78AO1C's for b2). The report is an index (Sol r3 finding 3): the check verdicts are
     the report's, and every number is its arms' priced outputs' in the report's own folder, `folder/<arm>`
@@ -415,8 +435,9 @@ def i0_price(rep: dict, kind: str, what: str, folder: Path) -> tuple[Price, dict
     if rep["i0_list_sha256"] != s1.I0_SHA256:
         raise SystemExit(f"round33: the {what}'s i0_list_sha256 {rep['i0_list_sha256']} is not the frozen I0 list's "
                          f"{s1.I0_SHA256}")
-    if rep["git_head"] != git_head():
-        raise SystemExit(f"round33: the {what}'s git head {rep['git_head']} is not this run's {git_head()}")
+    if git_trees(rep["git_head"]) != git_trees():
+        raise SystemExit(f"round33: the {what}'s commit {rep['git_head']} has other scripts/, native/ or tests/ git "
+                         f"trees than this checkout's {git_head()}")
     pins = code_pins()
     if rep["code_pins"] != pins:
         diff = sorted(k for k in set(pins) | set(rep["code_pins"]) if pins.get(k) != rep["code_pins"].get(k))
@@ -553,8 +574,9 @@ def check_manifest(doc: dict, i0: dict | None = None) -> None:
     if doc["code"] != pins:
         diff = sorted(k for k in set(pins) | set(doc["code"]) if pins.get(k) != doc["code"].get(k))
         raise SystemExit(f"round33: code sha256 differs from the manifest for {diff}")
-    if doc["git"] != git_head():
-        raise SystemExit(f"round33: git HEAD {git_head()} is not the manifest's {doc['git']}")
+    if doc["trees"] != git_trees():
+        raise SystemExit(f"round33: this checkout's scripts/, native/ and tests/ git trees {git_trees()} are not the "
+                         f"manifest's {doc['trees']} (commit {doc['git']})")
     host = doc["host"]
     if not isinstance(host, dict) or sorted(host) != ["id", "name"] or host["id"] not in HOST_PINS.values():
         raise SystemExit(f"round33: host {host} is not one of the pinned hosts {HOST_PINS}")
@@ -612,6 +634,7 @@ def build_manifest(kind: str, arm: str, workers: int, time_cap: int | None = Non
             "models": {a: MODEL_PINS.get(a, "") for a in agents},
             "deals": {"lists": lists, "list_sha256": list_sha(lists)},
             "allocation_sha256": allocation()[0] if kind == "a" else None, "code": code_pins(), "git": git_head(),
+            "trees": git_trees(),
             "host": host(), "workers": workers, "chunk_games": chunk_games,
             "caps": {"time_seconds": time_cap, "disk_bytes": disk_cap}, "i0_report_sha256": bound["i0_report_sha256"],
             "i0_mac_report_sha256": bound["i0_mac_report_sha256"], "i0_ckpt_set_sha256": bound["i0_ckpt_set_sha256"]}
