@@ -1287,6 +1287,25 @@ def test_a_done_out_is_never_rerun_and_certifies_by_its_own_segment(tmp_path):
         R.certify(out)
 
 
+@pytest.mark.parametrize("change", ["reboot", "late"])
+def test_a_finished_out_is_never_started_again(tmp_path, change):
+    """fix4 property 3's guard: a finished OUT (its last exit row has code 0) is never started again, so a stray
+    watchdog start after a reboot (another boot id) or long after the cap (a Linux gap past it) cannot write an
+    `unbounded` row or capped.json and un-certify it; it is refused and OUT, OUT.exit included, is left as it is."""
+    out = tmp_path / "out"
+    assert watchdog(out, finished_child(out)).returncode == 0
+    done = R.certify(out)
+    text = (out / W.LEDGER).read_text()
+    last = text.splitlines()[-1].split("\t")
+    i = W.COLUMNS.index("boot" if change == "reboot" else "clock")
+    last[i] = "another-boot" if change == "reboot" else f"{float(last[i]) - 100:.3f}"
+    (out / W.LEDGER).write_text("".join(text.splitlines(keepends=True)[:-1]) + "\t".join(last) + "\n")
+    before = (out / W.LEDGER).read_text()
+    assert watchdog(out, driver_child(out)).returncode == W.REFUSED_EXIT
+    assert (out / W.LEDGER).read_text() == before and not (out / W.CAPPED).exists() and exit_code(out) == "0"
+    assert R.certify(out) == done
+
+
 def test_cap_exit_disagrees_probe(tmp_path):
     """Sol r1 finding 8 (CAP_EXIT_DISAGREES): the child writes done.json, then exits 0 with OUT over the disk cap. OUT.exit
     carries the watchdog's capped code, never the child's 0, and the done.json is not certifiable."""
