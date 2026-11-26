@@ -506,6 +506,8 @@ def test_optimized_python_is_refused(tmp_path):
 # ------------------------------------------------------------------------------------------------ admission re-derives
 from test_round33_run import evidence, i0_report, on_mac, pins  # noqa: E402,F401  (fixtures and helpers)
 
+RECHECK = I.recheck                                  # the real one, whatever a fixture of test_round33_run stubs in
+
 
 def test_the_report_binds_every_trace_record_file_by_sha256(tmp_path, monkeypatch):
     """Property 1 (r4 fix): each arm's trace_sha256 lists every trace-pass record file in the I0 folder."""
@@ -518,9 +520,10 @@ def test_the_report_binds_every_trace_record_file_by_sha256(tmp_path, monkeypatc
             str(p.relative_to(out)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
 
 
-def test_admission_refuses_checks_its_i0_records_do_not_back(pins, on_mac, tmp_path):
+def test_admission_refuses_checks_its_i0_records_do_not_back(pins, on_mac, tmp_path, monkeypatch):
     """r4 probe CHECKS_SELF_REPORTED: a hand-made report whose checks say pass while listing failures, beside certified
     priced outputs but with no trace pass, admits no run."""
+    monkeypatch.setattr(I, "recheck", RECHECK)
     bad = {"pass": True, "n_fail": 5, "games": 24, "failures": ["deal x: trace differs"]}
     rep = i0_report(tmp_path / "i0" / "mac.json", "mac", 15,
                     arm={"RAO1C": {"checks": {"iii": bad, "iv": bad, "passes_agree": bad}}, "AO1C": {"checks": {"i": bad}}})
