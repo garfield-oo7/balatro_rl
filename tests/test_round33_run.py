@@ -1244,6 +1244,19 @@ def test_ckpt_swap_with_same_hash_probe_certify_side(tmp_path):
         R.certify(out)
 
 
+def test_a_ckpt_part_in_both_forms_is_refused(tmp_path):
+    """Break-it probe (fix4 property 6): one checkpoint present as both `.jsonl` and `.jsonl.gz`, even with the same
+    bytes, is refused by certify, as the readers refuse it (round33_step1.iter_certified)."""
+    import gzip
+    out = tmp_path / "out"
+    assert watchdog(out, finished_child(out)).returncode == 0
+    R.certify(out)
+    ck = out / "ckpt" / "a_RAO1C_part0of2.jsonl"
+    ck.with_name(ck.name + ".gz").write_bytes(gzip.compress(ck.read_bytes()))
+    with pytest.raises(SystemExit, match="both"):
+        R.certify(out)
+
+
 def test_gate_certifier_mismatch_probe_certify_side(tmp_path):
     """Sol r2 finding 1 (GATE_CERTIFIER_MISMATCH), certify side: a finished b1 OUT with no watchdog ledger is never
     certified, and neither is one whose done.json names another kind than its manifest (the manifest decides that
