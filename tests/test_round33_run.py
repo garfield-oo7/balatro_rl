@@ -1665,6 +1665,90 @@ def test_a_copied_out_certifies_at_another_head_and_path(tmp_path):
     assert json.loads(got.stdout) == done
 
 
+def test_records_from_before_the_first_segment_never_certify(tmp_path):
+    """Break-it probe CAPPED_RESCUE (fix4 property 1), synthetic: checkpoint lines present in OUT/ckpt before its first
+    watched segment (copied from a capped OUT) are not this OUT's records; the OUT never certifies, though its segment
+    exits 0 and done.json binds those bytes."""
+    out = tmp_path / "out"
+    (out / "ckpt").mkdir(parents=True)
+    for n in ("a_RAO1C_part0of2.jsonl", "a_RAO1C_part1of2.jsonl"):
+        (out / "ckpt" / n).write_text(json.dumps({"seed": n}) + "\n")
+    assert watchdog(out, finished_child(out)).returncode == 0
+    with pytest.raises(SystemExit, match="lines|records"):
+        R.certify(out)
+
+
+@pytest.mark.parametrize("spawn2,ok", [("1", True), ("2", False), ("0", False)])
+def test_certify_needs_the_checkpoint_line_chain(tmp_path, spawn2, ok):
+    """fix4 property 1: each segment's spawn row holds the complete checkpoint lines at its start and its exit row
+    those at its end; segment 1 starts at 0, each later segment where the previous one ended, and the last exit holds
+    the games in results (2 here). Lines added or removed between segments never certify."""
+    rows = [{"segment": 1, "event": "spawn", "boot": "b", "clock": "100.000", "lines": "0"},
+            {"segment": 1, "event": "start", "boot": "b", "clock": "100.000"},
+            {"segment": 1, "event": "exit", "counted": "5.000", "active": "5.000", "boot": "b", "clock": "105.000",
+             "lines": "1", "code": "1"},
+            {"segment": 2, "event": "gap", "counted": "16.000", "active": "21.000", "boot": "b", "clock": "120.000"},
+            {"segment": 2, "event": "spawn", "active": "21.000", "boot": "b", "clock": "120.000", "lines": spawn2},
+            {"segment": 2, "event": "start", "active": "21.000", "boot": "b", "clock": "120.000"},
+            {"segment": 2, "event": "exit", "counted": "1.000", "active": "22.000", "boot": "b", "clock": "121.000",
+             "lines": "2"}]
+    out = certify_ledger(tmp_path, rows)
+    if ok:
+        assert R.certify(out)["kind"] == "b1"
+    else:
+        with pytest.raises(SystemExit, match="lines"):
+            R.certify(out)
+
+
+def registry_rows(path: Path) -> list[list[str]]:
+    return [line.split("\t") for line in path.read_text().splitlines()[1:]]
+
+
+def test_one_launch_per_evidence_kind(pins, on_mac, tmp_path):
+    """fix4 property 1: admitting an evidence run (a, b1, b2) appends kind, OUT basename, manifest sha256 and UTC time to
+    round33_launches.tsv beside OUT. A second OUT of the same kind beside it is refused, at `manifest` and at `run`'s
+    admission alike; the same OUT is admitted again."""
+    import shutil
+    rep = i0_report(tmp_path / "i0" / "mac.json", "mac", 15)
+    runs = tmp_path / "runs"
+    doc = evidence(runs / "b1", "b1", 15, rep)
+    reg = runs / "round33_launches.tsv"
+    assert [r[:3] for r in registry_rows(reg)] == [["b1", "b1", R.manifest_sha(runs / "b1")]]
+    assert R.admit(runs / "b1", i0={"report": str(rep)}) == doc
+    with pytest.raises(SystemExit, match="launch"):
+        evidence(runs / "b1_rescue", "b1", 15, rep)
+    assert not (runs / "b1_rescue" / "manifest.json").exists()
+    (runs / "b1_copy").mkdir()
+    shutil.copy(runs / "b1" / "manifest.json", runs / "b1_copy" / "manifest.json")
+    with pytest.raises(SystemExit, match="launch"):
+        R.admit(runs / "b1_copy", i0={"report": str(rep)})
+    shutil.rmtree(runs / "b1")                                           # a removed OUT is never launched again
+    with pytest.raises(SystemExit, match="launch"):
+        evidence(runs / "b1", "b1", 15, rep)
+    assert {r[0] for r in registry_rows(reg)} == {"b1"} and {r[1] for r in registry_rows(reg)} == {"b1"}
+
+
+def test_certify_of_an_evidence_out_needs_its_launch_registry(tmp_path):
+    """fix4 property 1: a formal certify of an evidence OUT needs round33_launches.tsv beside it listing exactly one OUT
+    for its kind, this OUT's basename (with this manifest)."""
+    out = tmp_path / "out"
+    assert watchdog(out, finished_child(out)).returncode == 0
+    reg = tmp_path / "round33_launches.tsv"
+    msha = R.manifest_sha(out)
+    head = "kind\tout\tmanifest_sha256\tutc\n"
+    for text, ok in ((None, False), (head + f"b1\tother\t{msha}\tt\n", False),
+                     (head + f"b1\tout\t{msha}\tt\nb1\tother\t{msha}\tt\n", False),
+                     (head + f"b1\tout\t{'0' * 64}\tt\n", False), (head + f"b1\tout\t{msha}\tt\n", True)):
+        reg.unlink(missing_ok=True)
+        if text is not None:
+            reg.write_text(text)
+        if ok:
+            assert R.certify(out)["kind"] == "b1"
+        else:
+            with pytest.raises(SystemExit, match="launch"):
+                R.certify(out)
+
+
 def test_certify_refuses_a_kindless_out(tmp_path):
     out = tmp_path / "out"
     assert subprocess.run([sys.executable, "-c", finished_child(out)]).returncode == 0
