@@ -103,6 +103,13 @@ def test_pilot_admits_candidates_on_pilot_ranks_only(monkeypatch):
     assert refused(980562, agent=C1)                  # a smoke deal (rank 302)
 
 
+def test_round34_route_records_hand_event_steps_only(monkeypatch):
+    import rust_shop_panel as rsp
+    assert rsp.route_records() == {"steps": False, "trace": False}
+    admit(monkeypatch, "smoke", "smoke_parent")
+    assert rsp.route_records() == {"steps": True, "trace": False}
+
+
 # ------------------------------------------------------------------------------------------------ lists
 def test_builder_reproduces_the_committed_pinned_lists():
     texts = c34.build_lists()
@@ -161,7 +168,7 @@ def test_comparator_passes_an_archived_game_against_itself(key):
 
 
 @needs_archive
-@pytest.mark.parametrize("stream,i,field", [("hands", 5, "total"), ("lhf_exec", 1, "targets")])
+@pytest.mark.parametrize("stream,i,field", [("hands", 5, "step"), ("hands", 5, "total"), ("lhf_exec", 1, "targets")])
 def test_comparator_names_a_changed_hand_as_a_play_difference(stream, i, field):
     """A changed hand row (a scored total, an executed LHF action) is a play difference, named by its stream, row, key
     and engine step. (None of the 12 smoke references has a hand event: SellJoker / UseConsumable in a hand are rare.)"""
