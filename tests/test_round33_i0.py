@@ -459,6 +459,14 @@ def test_a_chunk_size_below_the_workers_is_refused_before_any_game(tmp_path, mon
     assert code == 1 and rep is None and w.calls == [] and "chunk" in (out / "i0_failed.json").read_text()
 
 
+def test_more_workers_than_games_probe():
+    """Sol r3 finding 4: 24 priced games at W=25 cannot measure the price at W (at most 24 workers get work)."""
+    lists = {P1: list(range(974000, 974024))}
+    with pytest.raises(SystemExit, match="games"):
+        I.check_chunks(lists, 25, 1)
+    I.check_chunks(lists, 24, 1)
+
+
 def test_auto_chunks_fill_the_workers_on_uneven_lists():
     for lists in ({"a": list(range(10)), "b": list(range(7)), "c": list(range(7))}, {"a": [1], "b": list(range(9))}):
         games = sum(len(v) for v in lists.values())

@@ -1,40 +1,43 @@
-"""Round 33 Step 1 cap watchdog (round33/step1_prereg.md section 7; build_design.md "Driver and watchdog").
+"""Round 33 Step 1 cap watchdog (round33/step1_prereg.md section 7; build_design.md "Driver and watchdog"; amendment A1).
 
     python scripts/round33_watchdog.py --out OUT --time-cap S --disk-cap B [--tick 10] [--grace 20] -- COMMAND...
     python scripts/round33_watchdog.py pause OUT
     python scripts/round33_watchdog.py resume OUT
 
 Runs COMMAND as a child in its own process group and enforces the run's caps through the child's last write, across
-every resumed segment (Sol r1 finding 8, Sol r2 finding 10; build_design.md Interface v2 G):
-- Every tick (default 10 s) it appends a line to OUT/active_time.tsv (flushed and synced). Active seconds are the sum
-  of the time.monotonic() deltas over every segment, from the monotonic time taken just before the child is spawned
-  (a `spawn` row precedes it, a `start` row naming the child follows), with no gap rule: the monotonic clock stops
-  while macOS or Linux sleeps, and every other delay (a slow or stopped watchdog) counts. A new segment reads the
-  ledger and continues the sum.
-- A deliberate pause goes through `pause OUT` and `resume OUT`: they signal the watchdog (OUT/watchdog.json names it),
-  which stops or continues the child's group itself, logs `pause` and `resume` rows, and counts nothing in between.
-  Stopping the processes by hand is counted as active time.
-- A segment whose ledger does not end with an `exit` row (the watchdog crashed) is charged its unrecorded tail in a
-  `crash_tail` row of the next segment, with its source. round33_run.py writes OUT/driver_tick.tsv (`wall<TAB>monotonic`)
-  at its start and every DRIVER_TICK seconds while it lives, stops its games within ORPHAN_POLL of losing its
-  watchdog, and its pool workers exit within ORPHAN_POLL of losing it. So the tail is the driver's last tick wall time
-  minus the watchdog's last row's (at least 0), plus the longer of the crashed segment's tick and DRIVER_TICK + 2 x
-  ORPHAN_POLL (source `driver_tick`); with no readable last driver tick it is the resume wall time minus the
-  watchdog's last row's (source `resume_wall`). A torn last ledger line is closed by a newline and acknowledged by the
-  `crash_tail` row after it; the tail runs from the last readable row, which is earlier. If the crashed segment's
-  child group still runs, its last row is the `spawn` row (no child known), or any other ledger line is unreadable,
-  the accounting is uncertain: the watchdog refuses to start (exit 4). `audit` (round33_run.certify) refuses a ledger
-  that is uncertain in any of these ways. A command that cannot be spawned closes its segment with an `exit` row
-  (exit 4).
+every resumed segment (Sol r1 finding 8, r2 finding 10, r3 finding 2):
+- **One sample per row.** Every ledger row (OUT/active_time.tsv, appended, flushed and synced) is one sample taken
+  before any slow work (the disk walk, watchdog.json): the active total, the wall time (`epoch`, for people only), the
+  recovery clock (`clock`: sleep-including and never slewed, CLOCK_MONOTONIC_RAW on the Mac, CLOCK_BOOTTIME on Linux)
+  and the boot id (`boot`: `kern.bootsessionuuid` on the Mac, /proc/sys/kernel/random/boot_id on Linux, read once).
+  Active seconds are summed over every segment from just before the child is spawned, by the host rule (prereg 7,
+  amendment A1, `MAC`):
+  - **Mac: active Mac hours.** time.monotonic() deltas (the clock stops while the Mac sleeps; every other delay
+    counts). Only a pause the watchdog made itself is not counted: `pause OUT` and `resume OUT` signal the watchdog
+    (OUT/watchdog.json names it), which stops or continues the child's group and logs `pause` and `resume` rows. A tick
+    inside such a pause that observes the group running (a hand `kill -CONT`) ends the exclusion there (`pause_broken`,
+    charged). A group stopped by anything else is charged and logged as `oob_pause` at each tick that observes it
+    stopped (council r3: two stopped observations do not prove a continuous pause).
+  - **Linux: Linux wall hours.** CLOCK_BOOTTIME deltas (suspend included) through the final write, pauses included:
+    `pause OUT` still stops the group, and the time counts.
+- **Crash recovery.** A segment whose ledger does not end with an `exit` row (the watchdog died) is charged in a
+  `crash_tail` row of the next segment, once its child group is confirmed gone: the recovery clock's advance since the
+  crashed segment's last readable row, charged as the next whole second above it (`tail_seconds`), on the same boot
+  id. A changed or unreadable boot id, or a recovery clock below the last row's, bounds nothing: the watchdog logs an `unbounded` row
+  with the reason and refuses (exit 4), and the OUT never runs or certifies again. A torn last ledger line is closed by
+  a newline and acknowledged by the `crash_tail` row after it; the tail runs from the last readable row, which is
+  earlier. A crashed segment whose child group still runs, or whose last row is `spawn` (no child known), refuses to
+  start (exit 4). `audit` (round33_run.certify) checks every one of these from the ledger bytes alone. A command that
+  cannot be spawned closes its segment with an `exit` row (exit 4).
 - At the time cap, or when the bytes under OUT (`tree_bytes`) exceed the disk cap, it writes OUT/capped.json with
   the reason, sends TERM (and CONT, if paused) to the child's group, then KILL after the grace period, and exits 3. A
   child that exits with OUT over the disk cap, or after the time cap, is capped the same way. A capped OUT never starts
   again.
-- When the child has exited it sends KILL to the group once more (no orphan worker keeps playing), then writes OUT.exit
-  (a sibling of OUT) holding the watchdog's own exit code: 3 whenever OUT is capped, so OUT.exit always agrees with the
-  cap verdict; otherwise the child's code (128 + N for signal N). A stale OUT.exit is renamed aside at start.
-The child sees ROUND33_WATCHDOG = {"out", "time_seconds", "disk_bytes"} (JSON), which round33_run.py checks against
-its manifest. Standard library only.
+- When the child has exited it sends KILL to the group once more (no orphan worker keeps playing), then logs the `exit`
+  row with the watchdog's own exit code (`code`: 3 whenever OUT is capped; otherwise the child's code, 128 + N for
+  signal N) and writes the same code to OUT.exit (a sibling of OUT, for monitors; a stale one is renamed aside).
+The child sees ROUND33_WATCHDOG = {"out", "time_seconds", "disk_bytes", "segment"} (JSON); round33_run.py checks the
+caps against its manifest and records the segment in done.json. Standard library only.
 """
 from __future__ import annotations
 
@@ -54,14 +57,13 @@ ENV = "ROUND33_WATCHDOG"
 LEDGER = "active_time.tsv"
 CAPPED = "capped.json"
 INFO = "watchdog.json"
-COLUMNS = ("utc", "epoch", "segment", "event", "counted", "active", "bytes", "child", "tick", "source")
+COLUMNS = ("utc", "epoch", "segment", "event", "counted", "active", "bytes", "child", "tick", "clock", "boot", "code",
+           "note")
 CAPPED_EXIT = 3
 REFUSED_EXIT = 4
 PAUSE, RESUME = signal.SIGUSR1, signal.SIGUSR2
-DRIVER_TICKS = "driver_tick.tsv"
-DRIVER_TICK = 10.0                 # seconds between the driver's ticks
-ORPHAN_POLL = 1.0                  # seconds between a driver's (and each pool worker's) looks at its parent
-TAIL_SOURCES = ("driver_tick", "resume_wall")
+RECOVERY_CLOCK = time.CLOCK_MONOTONIC_RAW if sys.platform == "darwin" else time.CLOCK_BOOTTIME
+MAC = sys.platform == "darwin"     # the host rule: active Mac hours, else Linux wall hours (prereg 7, A1)
 
 
 def tree_bytes(path: Path) -> int:
@@ -83,8 +85,49 @@ def exit_path(out: Path) -> Path:
     return out.parent / f"{out.name}.exit"
 
 
-def utc() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+def utc(wall: float) -> str:
+    return datetime.fromtimestamp(wall, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def boot_id() -> str:
+    """This boot's id ("" when it cannot be read: no crash tail can then be bounded)."""
+    try:
+        if sys.platform == "darwin":
+            got = subprocess.run(["sysctl", "-n", "kern.bootsessionuuid"], capture_output=True, text=True,
+                                 timeout=10).stdout
+        else:
+            got = Path("/proc/sys/kernel/random/boot_id").read_text()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    got = got.strip()
+    return got if got and not any(c.isspace() for c in got) else ""
+
+
+def recovery_clock() -> float:
+    return time.clock_gettime(RECOVERY_CLOCK)
+
+
+def active_clock() -> float:
+    """The clock active seconds advance by: monotonic (sleep excluded) under the Mac rule, CLOCK_BOOTTIME (suspend
+    included) under the Linux rule."""
+    return time.monotonic() if MAC else time.clock_gettime(time.CLOCK_BOOTTIME)
+
+
+def group_stopped(pgid: int) -> bool:
+    """Every process of the group observed stopped (`ps` state T); False when running, gone or unreadable."""
+    try:
+        got = subprocess.run(["ps", "-A", "-o", "pgid=,stat="], capture_output=True, text=True, timeout=10)
+        states = [st for pg, st in (line.split() for line in got.stdout.splitlines() if line.strip())
+                  if int(pg) == pgid]
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return False
+    return got.returncode == 0 and bool(states) and all(st.startswith("T") for st in states)
+
+
+def tail_seconds(last_clock: str, now_clock: str) -> int:
+    """The charge for a crashed segment's unrecorded tail: the whole second above the recovery clock's advance (both as
+    logged to the millisecond, so the true advance is under a millisecond more and still covered)."""
+    return math.floor(float(now_clock) - float(last_clock)) + 1
 
 
 class Ledger(NamedTuple):
@@ -112,7 +155,7 @@ def read_ledger(out: Path) -> Ledger:
                 raise ValueError(f"{len(parts)} fields")
             row = dict(zip(COLUMNS, parts))
             int(row["segment"]), int(row["child"])
-            if not all(math.isfinite(float(row[k])) for k in ("epoch", "active", "counted", "tick")):
+            if not all(math.isfinite(float(row[k])) for k in ("epoch", "active", "counted", "tick", "clock")):
                 raise ValueError("a number is not finite")
         except ValueError as e:
             row = {"unreadable": f"{p}:{n} is unreadable ({e})"}
@@ -131,11 +174,12 @@ def read_ledger(out: Path) -> Ledger:
     return Ledger(int(last["segment"]), float(last["active"]), last, torn, good)
 
 
-def audit(out: Path) -> float:
-    """The active seconds of OUT's finished ledger, or SystemExit when the accounting is uncertain or unbounded: an
-    unreadable or torn ledger, a last row other than `exit`, a segment number skipped, a segment that ended without
-    its exit row (or at its `spawn` row) and is not followed by a `crash_tail` row, or a `crash_tail` row whose source
-    is not one of TAIL_SOURCES."""
+def audit(out: Path) -> list[dict]:
+    """The rows of OUT's finished ledger, from its bytes alone (no clock, host or boot read here), or SystemExit when the
+    accounting is uncertain or unbounded: an unreadable or torn ledger, a last row other than `exit`, an `unbounded`
+    row, a segment number skipped, a segment that ended without its exit row (or at its `spawn` row) and is not
+    followed by a `crash_tail` row that bounds it (the same non-empty boot id, a recovery clock not below the last
+    row's, and a charge of at least `tail_seconds`), or a recovery clock that goes backwards within one boot."""
     p = Path(out) / LEDGER
     led = read_ledger(out)
     if led.last is None or led.last["event"] != "exit" or led.torn:
@@ -143,43 +187,27 @@ def audit(out: Path) -> float:
     prev = None
     for r in led.rows:
         seg = int(r["segment"])
+        if r["event"] == "unbounded":
+            raise SystemExit(f"round33 watchdog: {p}: segment {seg} found no bound for a crashed tail ({r['note']}); "
+                             f"never certified")
         if prev is None or seg != int(prev["segment"]):
             if seg != (int(prev["segment"]) if prev else 0) + 1:
                 raise SystemExit(f"round33 watchdog: {p}: segment {seg} follows segment "
                                  f"{prev['segment'] if prev else 0}; uncertain accounting")
-            if prev is not None and prev["event"] != "exit" and (prev["event"] == "spawn"
-                                                                  or r["event"] != "crash_tail"):
+            if prev is not None and prev["event"] != "exit" and (
+                    prev["event"] == "spawn" or r["event"] != "crash_tail" or not r["boot"]
+                    or r["boot"] != prev["boot"] or float(r["clock"]) < float(prev["clock"])
+                    or float(r["counted"]) < tail_seconds(prev["clock"], r["clock"])):
                 raise SystemExit(f"round33 watchdog: {p}: segment {prev['segment']} ended without its exit row and "
                                  f"its tail is not bounded; uncertain accounting")
-        if r["event"] == "crash_tail" and r["source"] not in TAIL_SOURCES:
-            raise SystemExit(f"round33 watchdog: {p}: a crash_tail row of segment {seg} has no known source "
-                             f"({r['source']!r}); uncertain accounting")
+        if prev is not None and r["boot"] and r["boot"] == prev["boot"] and float(r["clock"]) < float(prev["clock"]):
+            raise SystemExit(f"round33 watchdog: {p}: the recovery clock went backwards at segment {seg} "
+                             f"({prev['clock']} -> {r['clock']}); uncertain accounting")
+        if prev is not None and r["boot"] != prev["boot"] and prev["event"] != "exit":
+            raise SystemExit(f"round33 watchdog: {p}: the boot id changed inside segment {prev['segment']}; uncertain "
+                             f"accounting")
         prev = r
-    return float(led.last["active"])
-
-
-def last_driver_tick(out: Path) -> float | None:
-    """The wall time of the last line of OUT/driver_tick.tsv (`wall<TAB>monotonic`), or None when the file is missing,
-    empty, torn (no final newline) or its last line is not two finite numbers."""
-    try:
-        raw = (Path(out) / DRIVER_TICKS).read_bytes()
-        if not raw.endswith(b"\n"):
-            return None
-        wall, mono = raw.decode().splitlines()[-1].split("\t")
-        if math.isfinite(float(wall)) and math.isfinite(float(mono)):
-            return float(wall)
-    except (OSError, ValueError, IndexError, UnicodeDecodeError):
-        pass
-    return None
-
-
-def crash_tail(out: Path, last_epoch: float, tick: float) -> tuple[float, str]:
-    """(seconds, source): the unrecorded active tail of a crashed segment whose last ledger row has wall time
-    `last_epoch` and tick `tick` (the module docstring)."""
-    driver = last_driver_tick(out)
-    if driver is None:
-        return max(0.0, time.time() - last_epoch), "resume_wall"
-    return max(0.0, driver - last_epoch) + max(tick, DRIVER_TICK + 2 * ORPHAN_POLL), "driver_tick"
+    return led.rows
 
 
 def write_json(path: Path, doc: dict) -> None:
@@ -216,13 +244,34 @@ def group_alive(pgid: int) -> bool:
     return True
 
 
+class Sample(NamedTuple):
+    """One instant: the seconds counted since the previous sample, the active total with them, the wall time and the
+    recovery clock."""
+    counted: float
+    active: float
+    wall: float
+    clock: float
+
+
 class Watchdog:
     def __init__(self, out: Path, time_cap: float, disk_cap: int, tick: float, grace: float):
         self.out, self.time_cap, self.disk_cap, self.tick, self.grace = out, time_cap, disk_cap, tick, grace
-        self.segment, self.active, self.child = 0, 0.0, 0
+        self.segment, self.active, self.child, self.boot = 0, 0.0, 0, ""
         self.signalled, self.request, self.paused = 0, None, False
+        self.last: float | None = None                     # active_clock() at the last sample; None before the spawn
 
-    def log(self, event: str, counted: float, size: int, source: str = "") -> None:
+    def sample(self, count: bool = True) -> Sample:
+        """Advance the active total to now (by the active clock since the last sample, unless `count` is false or no
+        child was spawned yet) and read the wall time and the recovery clock at the same instant."""
+        now, wall, clock = active_clock(), time.time(), recovery_clock()
+        counted = now - self.last if self.last is not None and count else 0.0
+        if self.last is not None:
+            self.last = now
+        self.active += counted
+        return Sample(counted, self.active, wall, clock)
+
+    def write(self, event: str, s: Sample, size: int, code: int | str = "", note: str = "") -> None:
+        """One ledger row holding sample `s` (taken before any slow work this row waited for)."""
         p = self.out / LEDGER
         new = not p.exists()
         torn = not new and p.stat().st_size > 0 and last_byte(p) != b"\n"
@@ -231,10 +280,33 @@ class Watchdog:
                 f.write("\t".join(COLUMNS) + "\n")
             elif torn:
                 f.write("\n")                            # close a torn line (a crash mid-write) first
-            f.write(f"{utc()}\t{time.time():.3f}\t{self.segment}\t{event}\t{counted:.3f}\t{self.active:.3f}\t{size}\t"
-                    f"{self.child}\t{self.tick}\t{source}\n")
+            f.write(f"{utc(s.wall)}\t{s.wall:.3f}\t{self.segment}\t{event}\t{s.counted:.3f}\t{s.active:.3f}\t{size}\t"
+                    f"{self.child}\t{self.tick}\t{s.clock:.3f}\t{self.boot}\t{code}\t{note}\n")
             f.flush()
             os.fsync(f.fileno())
+
+    def log(self, event: str, size: int, count: bool = True, code: int | str = "") -> Sample:
+        s = self.sample(count)
+        self.write(event, s, size, code)
+        return s
+
+    def stopped(self, pgid: int) -> bool:
+        """Mac rule: the child's group observed stopped now (never consulted under the Linux rule)."""
+        return MAC and group_stopped(pgid)
+
+    def pause(self, pgid: int, size: int) -> None:
+        kill_group(pgid, signal.SIGSTOP)
+        for _ in range(100):                              # the STOP lands asynchronously
+            if not MAC or self.stopped(pgid):
+                break
+            time.sleep(0.01)
+        self.log("pause", size)                           # the child ran until the STOP: counted
+        self.paused = True
+
+    def resume(self, pgid: int, size: int) -> None:
+        self.log("resume", size, count=not self.stopped(pgid))   # still stopped: the pause up to here is not counted
+        kill_group(pgid, signal.SIGCONT)
+        self.paused = False
 
     def over(self, size: int, strict: bool) -> str | None:
         if self.active > self.time_cap or (not strict and self.active >= self.time_cap):
@@ -244,14 +316,34 @@ class Watchdog:
     def cap(self, reason: str, size: int) -> None:
         write_json(self.out / CAPPED, {"reason": reason, "active_seconds": round(self.active, 3),
                                        "time_cap_seconds": self.time_cap, "bytes": size, "disk_cap_bytes": self.disk_cap,
-                                       "segment": self.segment, "child": self.child, "utc": utc()})
+                                       "segment": self.segment, "child": self.child, "utc": utc(time.time())})
         print(f"round33 watchdog: {reason} cap reached (active {self.active:.1f} s of {self.time_cap}, {size} bytes of "
               f"{self.disk_cap}); stopping the run", file=sys.stderr, flush=True)
 
     def finish(self, code: int) -> int:
-        """OUT.exit holds the watchdog's own exit code."""
+        """OUT.exit holds the watchdog's own exit code (for monitors; certification reads the ledger's exit row)."""
         exit_path(self.out).write_text(f"{code}\n")
         return code
+
+    def recover(self, led: Ledger, size: int) -> str | None:
+        """Charge a crashed segment's unrecorded tail (`crash_tail` row), or log why it has no bound (`unbounded` row)
+        and return that reason."""
+        last = led.last
+        if led.last["event"] == "spawn" or group_alive(int(last["child"])):
+            return (f"segment {led.segment} ended without an exit row and its child group {last['child'] or '(not '
+                    f'logged)'} may still run; uncertain accounting")
+        wall, clock = time.time(), f"{recovery_clock():.3f}"
+        if not self.boot or last["boot"] != self.boot:
+            why = f"the boot id changed ({last['boot'] or '(unreadable)'} -> {self.boot or '(unreadable)'})"
+        elif float(clock) < float(last["clock"]):
+            why = f"the recovery clock went backwards ({last['clock']} -> {clock})"
+        else:
+            tail = tail_seconds(last["clock"], clock)
+            self.active += tail
+            self.write("crash_tail", Sample(tail, self.active, wall, float(clock)), size)
+            return None
+        self.write("unbounded", Sample(0.0, self.active, wall, float(clock)), size, note=why)
+        return f"segment {led.segment}'s tail has no bound: {why}; this OUT never runs or certifies again"
 
     def run(self, cmd: list[str]) -> int:
         out, ex = self.out, exit_path(self.out)
@@ -266,17 +358,16 @@ class Watchdog:
         except SystemExit as e:
             print(e, file=sys.stderr)
             return self.finish(REFUSED_EXIT)
-        self.segment, self.active = led.segment + 1, led.active
+        if bad := [r for r in led.rows if r["event"] == "unbounded"]:
+            print(f"round33 watchdog: {out / LEDGER} holds an unbounded tail ({bad[0]['note']}); not started",
+                  file=sys.stderr)
+            return self.finish(REFUSED_EXIT)
+        self.segment, self.active, self.boot = led.segment + 1, led.active, boot_id()
         size = tree_bytes(out)
         if led.last is not None and led.last["event"] != "exit":         # the previous watchdog died mid-segment
-            if led.last["event"] == "spawn" or group_alive(int(led.last["child"])):
-                print(f"round33 watchdog: segment {led.segment} ended without an exit row and its child group "
-                      f"{led.last['child'] or '(not logged)'} may still run; uncertain accounting, not started",
-                      file=sys.stderr)
+            if why := self.recover(led, size):
+                print(f"round33 watchdog: {why}; not started", file=sys.stderr)
                 return self.finish(REFUSED_EXIT)
-            tail, source = crash_tail(out, float(led.last["epoch"]), float(led.last["tick"]))
-            self.active += tail
-            self.log("crash_tail", tail, size, source)    # segment N-1's unrecorded tail, counted as active
         if reason := self.over(size, strict=False):
             self.cap(reason, size)
             return self.finish(CAPPED_EXIT)
@@ -286,46 +377,42 @@ class Watchdog:
         signal.signal(PAUSE, lambda n, _f: setattr(self, "request", "pause"))
         signal.signal(RESUME, lambda n, _f: setattr(self, "request", "resume"))
         env = {**os.environ, ENV: json.dumps({"out": str(out.resolve()), "time_seconds": self.time_cap,
-                                              "disk_bytes": self.disk_cap})}
-        self.log("spawn", 0.0, size)                      # a watchdog lost before `start` leaves this row: refused
-        last = time.monotonic()                           # active time starts just before the spawn (Interface v2 G)
+                                              "disk_bytes": self.disk_cap, "segment": self.segment})}
+        self.log("spawn", size)                           # a watchdog lost before `start` leaves this row: refused
+        self.last = active_clock()                        # active time starts just before the spawn (Interface v2 G)
         try:
             proc = subprocess.Popen(cmd, start_new_session=True, env=env)
         except OSError as e:                              # nothing ran: close the segment, never leave it at `spawn`
-            counted = time.monotonic() - last
-            self.active += counted
-            self.log("exit", counted, size)
+            self.log("exit", size, code=REFUSED_EXIT)
             print(f"round33 watchdog: {cmd[0]} did not start ({e})", file=sys.stderr, flush=True)
             return self.finish(REFUSED_EXIT)
         self.child = proc.pid
+        s = self.sample()                                 # the start row's sample precedes watchdog.json's write
         write_json(out / INFO, {"pid": os.getpid(), "child": proc.pid, "segment": self.segment, "tick": self.tick})
-        self.log("start", 0.0, size)
+        self.write("start", s, size)
         reason, deadline, rc = None, None, None
         while rc is None:
             wait = self.tick if deadline is None else max(0.0, min(self.tick, deadline - time.time()))
-            if reason is None and not self.paused:
-                wait = max(0.0, min(wait, self.time_cap - self.active - (time.monotonic() - last)))
+            if reason is None and not (MAC and self.paused):
+                wait = max(0.0, min(wait, self.time_cap - self.active - (active_clock() - self.last)))
             try:
                 rc = proc.wait(timeout=wait)
             except subprocess.TimeoutExpired:
                 pass
-            now = time.monotonic()
-            counted = 0.0 if self.paused else now - last
-            last = now
-            self.active += counted
+            stopped = rc is None and self.stopped(proc.pid)
+            if self.paused and MAC and not stopped:       # continued by hand, or exited: charged from the last tick
+                event, self.paused = "pause_broken", False
+            else:
+                event = "paused" if self.paused else "oob_pause" if stopped else "tick"
+            s = self.sample(count=not (MAC and self.paused))   # before the disk walk: the row is this instant
             size = tree_bytes(out)
-            self.log("exit" if rc is not None else ("paused" if self.paused else "tick"), counted, size)
+            if rc is None:                                # the exit row, with its code, follows the cap verdict
+                self.write(event, s, size)
             if reason is None and rc is None and self.request is not None:
                 if self.request == "pause" and not self.paused:
-                    kill_group(proc.pid, signal.SIGSTOP)
-                    self.paused, now = True, time.monotonic()
-                    self.active += now - last             # the child ran until the STOP: counted
-                    self.log("pause", now - last, size)
-                    last = now
+                    self.pause(proc.pid, size)
                 elif self.request == "resume" and self.paused:
-                    kill_group(proc.pid, signal.SIGCONT)
-                    self.paused, last = False, time.monotonic()      # counting restarts at the CONT
-                    self.log("resume", 0.0, size)
+                    self.resume(proc.pid, size)
                 self.request = None
             if reason is None and (r := self.over(size, strict=rc is not None)
                                    or ("signal" if self.signalled and rc is None else None)):
@@ -335,18 +422,19 @@ class Watchdog:
                 if rc is None:
                     kill_group(proc.pid, signal.SIGTERM)
                     if self.paused:                       # a stopped group takes the TERM once continued
-                        kill_group(proc.pid, signal.SIGCONT)
-                        self.paused, last = False, time.monotonic()
-                        self.log("resume", 0.0, size)
+                        self.resume(proc.pid, size)
                     deadline = time.time() + self.grace
             elif deadline is not None and rc is None and time.time() >= deadline:
                 kill_group(proc.pid, signal.SIGKILL)
         kill_group(proc.pid, signal.SIGKILL)               # orphans of the child's group (pool workers)
         if reason == "signal":
-            return self.finish(128 + int(self.signalled))
-        if reason is not None or (out / CAPPED).exists():
-            return self.finish(CAPPED_EXIT)
-        return self.finish(rc if rc >= 0 else 128 - rc)
+            code = 128 + int(self.signalled)
+        elif reason is not None or (out / CAPPED).exists():
+            code = CAPPED_EXIT
+        else:
+            code = rc if rc >= 0 else 128 - rc
+        self.write("exit", s, size, code=code)
+        return self.finish(code)
 
 
 def control(out: Path, action: str, timeout: float | None = None) -> int:
