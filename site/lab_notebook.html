@@ -3585,5 +3585,51 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <li>Primer, section 6.6 (evaluation): a test fixed before the data decides what counts. Here it stopped every claim, including at the Ante 8 Boss, where the point estimate was above the gate and the lower bound was not.</li></ul>
 </div>
 
+<div class="entry" id="round33-r-teacher-step1">
+  <div class="head"><span class="num">74</span><h2>Round 33 Step 1: the joker-upgrade teacher stops. Before teaching the learned shop to upgrade jokers, a no-training step asked how often the shop26 Stage C agents reach a shop where the scripted upgrade rule R could act, and what R adds when it does act. R found a legal upgrade in 160 of 900 copy-deals against the 264 the plan required, and adding R to all 15 copies gained +0.237 blinds per game (95% CI +0.211 to +0.264) against a bar of +0.24. All three gates stop, so no teacher is built. R does help these copies: the gain is positive on all 15, and wins rose from 317 to 396 of 15,000 games (descriptive).</h2><span class="date">27 Nov 2026</span></div>
+  <p class="note">Final entry for Round 33, written 27 Nov 2026 at the close-out. Reviewed by a fresh Sol result review (AGREE), which reproduced all three gate stops from the certified outputs. Only the frozen rules decided the outcome. Every acting number below is the total effect of adding R to these fixed AO1C copies on these spent deals. It is not a ceiling on what a taught network would reach.</p>
+  <div class="files">notes/decisions/rust_port/round33/step1_prereg.md (v3 frozen) &middot; round33/amendment_a1.md &middot; round33/build_design.md &middot; round33/results/ (gates.txt, I1/I2/I3 verdicts, I0 reports, manifests, ledgers) &middot; round33/fix5_report.md &middot; round33/retention.md &middot; notes/decisions/rust_port/advisor/round33_result_review_sol.md &middot; notes/decisions/jackdaw_rust_upgrade_campaign.tsv (Round 33 rows)</div>
+  <h3>The question</h3>
+  <p>The Round 33 council chose to teach the learned shop R&rsquo;s current-shelf joker upgrades. R is shop21&rsquo;s score-checked replacement: at a shop exit it sells one held joker and buys one from the shelf if the trade raises an estimated score by at least 15% with a positive lower bound and leaves at least $25. Before building a teacher, Step 1 asked two questions with nothing trained:</p>
+  <ol><li>Do the 15 Stage C P copies often reach an Ante 4&ndash;6 shop exit where R would make an upgrade the agent itself could legally make? A <b>qualifying exit</b> has at least 5 jokers, at least $25, and no joker trade by the agent in that visit.</li>
+  <li>When R makes those trades for the same fixed copies, how many more blinds do they beat?</li></ol>
+  <p>Three runs answered them on spent deals 939000&ndash;939999:</p>
+  <ul><li><b>(a) Shadow:</b> the three slot-1 copies on 300 deals each (900 games). The agent plays as before, and R only writes down what it would have done.</li>
+  <li><b>(b1) RAO1C:</b> all 15 copies on 1,000 deals each (15,000 games), with R acting at Antes 4&ndash;6. The control is the Stage C record of the same copies on the same deals.</li>
+  <li><b>(b2) RR78AO1C:</b> R plus up to 5 rerolls at Antes 4&ndash;8, 15 copies on 500 deals (7,500 games). Facts only; it gates nothing.</li></ul>
+  <p>The forecast written before the run expected gate 2 to stop at the central estimate (about 20% of copy-deals against the 29.3% it needs) and gate 3 to pass (shop21 measured +0.313 on older copies).</p>
+  <h3>The result</h3>
+  <div class="tablewrap"><table><thead><tr><th>Gate</th><th>What it asks</th><th>Needed</th><th>Got</th><th>Result</th></tr></thead>
+  <tbody><tr><td>1</td><td>Positive copy-deals in (a), with floors per lineage and split</td><td>180 of 900; 30 fit and 15 probe per lineage; 15 confirmed negative probes</td><td>160; s3 fit 29; negative probes s1 10, s3 4</td><td>stop</td></tr>
+  <tr><td>2</td><td>Confirmed positive copy-deals in (a)</td><td>264 of 900</td><td>160 (none unresolved)</td><td>stop</td></tr>
+  <tr><td>3</td><td>Pooled (b1) effect, RAO1C minus control, blinds per game</td><td>+0.24</td><td>+0.2373 (SE 0.0121; 95% CI +0.211 to +0.264)</td><td>stop</td></tr></tbody></table></div>
+  <ul><li><b>The effect by lineage:</b> s1 +0.282, s2 +0.248, s3 +0.182. Per copy it ranges from +0.137 to +0.311, positive on all 15.</li>
+  <li><b>Trades:</b> 3,867 R trades in 15,000 games, with zero scoring failures. The agent later sold 49.9% of R&rsquo;s purchases and bought back the sold joker in 2.9% of trades.</li>
+  <li><b>Wins (descriptive):</b> 396 RAO1C wins against 317 for the control on the same 15,000 games.</li>
+  <li><b>Where R found upgrades in (a):</b> mostly Ante 4. Of the 202 first trades both (a) and (b1) made, 150 were at qualifying exits. The copy spread of RAO1C means within a lineage is 0.202 blinds (control 0.228).</li>
+  <li><b>(b2) is unresolved:</b> it hit its 90-minute time cap at 7,342 of 7,500 games. It gates nothing, so routing is unchanged.</li></ul>
+  <p>All games were checked against the Stage C record where they should match: every (a) game whole (I1, 900 of 900), every (b1) game whole or up to its first trade (I2, 15,000 of 15,000), and (a) and (b1) agreed on every first trade (I3). The I0 batch passed on the Mac before any run.</p>
+  <h3>What this does and does not mean</h3>
+  <ul><li>R helps these fixed copies: about a quarter of a blind per game and about 25% more wins. It is not enough to justify a teacher under the bar fixed before the run, and gate 3 missed by 0.003 blinds. The frozen rule does not allow reading a near miss as a pass.</li>
+  <li>The exposure is the bigger shortfall. Qualifying upgrade chances come up in about 18% of copy-deals, below the 29% the teacher needed to have enough to learn from.</li>
+  <li>Half of R&rsquo;s purchases are later sold by the agent. A taught policy would have to keep the jokers R buys, which the fixed copies do not.</li>
+  <li>LHF2RR78AOa4 stays the baseline. Nothing is adopted. Nothing trained.</li></ul>
+  <h3>Disclosures</h3>
+  <ul><li><b>Code reviews.</b> The run driver and watchdog had a review round r4 (Sol, FIX), two owner-requested Gemini 4 Neon reviews, a Sol fix of all 13 findings, and two independent reviews of that fix (GLM 5.3 PASS, Gemini FIX with one gap fixed after). The owner approved running past amendment A1&rsquo;s last review round.</li>
+  <li><b>The owner waived the fixture smoke.</b></li>
+  <li><b>Workers.</b> I0, (a) and (b1) ran at 15 workers. The owner kept Firefox open for (b2), so I0 was rerun at 12 workers and (b2) ran at 12 while <code>machine.py</code> printed 9&ndash;10 (it budgets 0.75 GB per worker; workers used about 0.35 GB).</li>
+  <li><b>(b1)&rsquo;s cost</b> was 6.446 worker-seconds per game against I0&rsquo;s 5.268. A campaign log row first gave 6.54; a correction row supersedes it.</li></ul>
+  <h3>What this suggests next</h3>
+  <ul><li>Round 33 closes with these facts (plan section 10). A new council starts from (b2) and the RRL facts. RRL may be reopened only with a measured forecast of about +0.17 blinds.</li>
+  <li>The council should weigh the win readout and the 50% undo rate: R&rsquo;s trades help even though the agent sells half of what R buys.</li></ul>
+  <p>Never a reward term.</p>
+  <h3>Costs</h3>
+  <p>All on the Mac, 26&ndash;27 Nov. I0 at 15 workers about 2 minutes, at 12 about 4 minutes. (a) 464 active seconds of a 1,800-second cap. (b1) 6,536 seconds of 9,000 (22:42 SGT 26 Nov to 00:30 SGT 27 Nov). (b2) 5,400 seconds, capped. Outputs 364 MB after compression, archived on the Mac with a sha256-checked copy on Linux.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li><a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">Primer</a> (01_rl_primer.md), section 6.6 (evaluation): a bar fixed before the data decides the outcome, even when the result lands 0.003 blinds short of it.</li>
+  <li>Primer, section 4.4 (imitation learning): the teacher would have shown the network R&rsquo;s trades to copy. Step 1 checked first that there were enough such moments to learn from, and that copying them would pay.</li>
+  <li>Each RAO1C game is paired with the same copy on the same deal, so the copy-level SE (0.012) is much smaller than the spread between copies (0.20). The primer has no section on paired comparisons yet.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
