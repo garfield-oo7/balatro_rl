@@ -1,4 +1,37 @@
-# Handoff (updated 26 Nov 2026 about 22:40 SGT by the Round 33 Step 1 build-and-runs thread; fix merged; waiting on the owner)
+# Handoff (updated 27 Nov 2026 about 03:45 SGT by the Round 33 Step 1 build-and-runs thread; Round 33 CLOSED; next: Round 34 lever council)
+
+## Current: Round 33 closed (Step 1: the R teacher stops); next, the Round 34 lever council
+- **Experiment:** Round 33 Step 1, `rust_port/round33/step1_prereg.md` v3 (frozen), amendment A1, build notes
+  `round33/build_design.md`. Campaign log `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (Round 33 rows from
+  2026-11-25T18:04Z). Notebook entry 74.
+- **Heartbeat:** deleted (`76a53301`). Arm a new one bound to the new thread before its first long unit.
+- **Running:** nothing on either machine. The Mac is released (mac-release row 27 Nov).
+- **Result (Sol result review AGREE, `advisor/round33_result_review_sol.md`):** gates 1-3 all stop, so no teacher.
+  (a) shadow: 160 of 900 positive copy-deals (gate 2 needs 264; gate 1 180 and per-cell floors). (b1) RAO1C on 15
+  copies x 939000-939999: D = +0.2373 blinds per game (SE 0.0121, 95% CI +0.211 to +0.264) against +0.24; positive on
+  all 15 copies (+0.137 to +0.311); wins 396 vs 317 of 15,000 (descriptive); the agent later sells 49.9% of R's buys.
+  (b2) RR78AO1C capped at 7,342 of 7,500 games: unresolved, gates nothing. I0, I1, I2, I3 all passed.
+- **Routing (prereg section 10):** Round 33 closes with Step 1's facts. A new council starts from (b2) and RRL's
+  facts; RRL may be reopened only with a measured forecast of about +0.17 blinds. LHF2RR78AOa4 stays the baseline.
+- **Outputs:** Mac `archive/round33/out/` (364 MB after `finalize_panel.py`; (b2) gzipped), second copy Linux
+  `~/balatro_backup/from_mac/round33/out/` (1,245 files, sha256 list beside it). Small files in git under
+  `round33/results/`. `round33/retention.md`. The Mac job copy and 11 Linux agent worktrees were removed with the
+  owner's approval (27 Nov).
+- **Merge state:** `main` (data_csv_gz landing, da06287ff and 04d1a4998) merged into `round33` at the close-out. The
+  Step 1 run added no `data/` cell CSVs, so no gzip conversion was needed. `main` and `jackdaw-rust-upgrade` are
+  fast-forwarded to `round33` at the close-out (log row) so the tailnet notebook shows entry 74.
+- **Open owner decisions:** none for Round 33.
+- **Standing owner instructions (26-27 Nov):** code reviews: at most 3 rounds, then the owner; one real-job smoke per
+  changed launch path (the owner waived it for Round 33); manual preflight before each launch (job copy notes, the
+  official venv, host id, `pmset` on AC); the Mac first when idle and on AC (owner may keep Firefox open: size
+  workers by measured RSS, about 0.35 GB per worker, and log it); GLM 5.3 runs on `opencode-go/glm-5.3` only (global
+  AGENTS.md); the advisor stays on Fable (owner, 27 Nov); reviewers sort findings by tier (normal run / crash, stop or
+  resume / tampering or cosmetic) so niggles do not block launches.
+- **Next steps (new thread):** pick-up (protocol step 1) -> Round 34 lever council (Sol + Opus, AGENTS.md Autonomy)
+  reading Round 33's facts (incl. the win readout and undo rate), (b2) as unresolved, RRL's facts, Round 32 and
+  Stage C -> pre-registration -> build -> runs.
+
+# (earlier header) Handoff (updated 26 Nov 2026 about 22:40 SGT by the Round 33 Step 1 build-and-runs thread; fix merged; waiting on the owner)
 
 ## Current: Round 33 Step 1, all review findings fixed and merged; launch waits on the owner
 - **Owner decision (26 Nov, 21:33 SGT), overriding A1.2's "no fifth round":** GPT-6.2 Sol fixed all 13 findings
