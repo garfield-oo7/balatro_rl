@@ -301,3 +301,25 @@ copy and its finalized copy. The dev I0 (974000-974011, W=2) exits 2 as designed
    there. The operating rule is one parent folder per Round 33 job copy (`jobs/round33/run/out/`), and the campaign log
    records each launch's OUT path.
 3. `done.json`'s `played`, `cached` and `worker_s_per_game` are reports, not bound by `certify`. No gate reads them.
+
+## Fixes from r4 attempt 1's leads (26 Nov 2026, about 11:30 SGT)
+
+Two r4 attempts (Sol) ended without a verdict: the provider's content filter stopped each one while the reviewer was
+running its own fault scenarios. Attempt 1 left its scenario script. Three of its leads reproduced as red tests and are
+fixed at f21c21943 (the r4 head had not been reviewed, so it could still move):
+- **A watchdog lost between its resume row and its spawn row** (the window holds the checkpoint-line walk) left a
+  segment with no spawn row, and `audit` then refused the OUT for ever: a wrongful refusal. A segment without a spawn
+  row ran no child, so the line check now skips it and carries the previous baseline on. A segment with child rows
+  (start, tick, oob_pause) but no spawn row is still refused.
+- **Clock read order.** A row's sample ends a counted interval, so it reads the recovery clock before the active clock;
+  a resume starts one, so it reads the active clock first. A delay between the reads is counted twice at worst, never
+  missed (before, a delay inside a sample was missed by a later crash tail).
+- **Registry race.** The launch registry's read and append hold one `fcntl` lock (`round33_launches.tsv.lock`), so two
+  launches of one kind in a parent at once admit exactly one.
+
+Its fourth lead (lines copied in after a crash certify as cached games) is known limit 1 above, unchanged.
+
+**Checks at f21c21943 (Linux):** 375 tests pass. A fresh dev I0 exits 2 as designed. Admission with the real `recheck`
+on that dev folder (a scratch harness that swaps only the frozen roster constants for the dev list) admits (a) on the
+Linux pinned route; it refuses (b1) for its coverage miss, (b2) for lacking a Mac report, and an altered trace file.
+A Linux I0 on the frozen list was not run: its 60 deals are 939xxx, which the prereg plays only in the formal I0.
