@@ -1054,10 +1054,11 @@ def test_watchdog_covers_the_final_write_and_kills_orphans(tmp_path):
 
 
 def test_watchdog_resumes_the_sum_across_segments_and_caps_the_total(tmp_path):
+    """Mac rule (a clean stop's gap is not charged): the active total sums the segments and the cap holds on it."""
     out = tmp_path / "out"
-    assert watchdog(out, "import time; time.sleep(0.6)").returncode == 0
+    assert watchdog(out, "import time; time.sleep(0.6)", mac=True).returncode == 0
     first = float(ledger(out)[-1]["active"])
-    assert watchdog(out, "import time; time.sleep(0.6)").returncode == 0
+    assert watchdog(out, "import time; time.sleep(0.6)", mac=True).returncode == 0
     rows = ledger(out)
     assert {r["segment"] for r in rows} == {"1", "2"}
     assert float(rows[-1]["active"]) == pytest.approx(first + 0.6, abs=0.35)
@@ -1065,7 +1066,7 @@ def test_watchdog_resumes_the_sum_across_segments_and_caps_the_total(tmp_path):
     assert len(list(tmp_path.glob("out.exit.*"))) == 1 and exit_code(out) == "0"      # the stale exit file kept aside
     total = float(rows[-1]["active"])
     t0 = time.time()
-    assert watchdog(out, "import time; time.sleep(30)", time_cap=str(total + 0.5)).returncode == W.CAPPED_EXIT
+    assert watchdog(out, "import time; time.sleep(30)", time_cap=str(total + 0.5), mac=True).returncode == W.CAPPED_EXIT
     assert time.time() - t0 < 3
     assert json.loads((out / W.CAPPED).read_text())["active_seconds"] == pytest.approx(total + 0.5, abs=0.2)
 
@@ -1077,7 +1078,8 @@ def test_watchdog_never_restarts_a_capped_run(tmp_path):
     proc = watchdog(out, f"open({str(marker)!r}, 'w')")
     assert proc.returncode == W.CAPPED_EXIT and not marker.exists() and exit_code(out) == str(W.CAPPED_EXIT)
     out2 = tmp_path / "out2"                                            # a ledger already at the cap: capped at start
-    write_ledger(out2, [{"segment": 1, "event": "exit", "counted": "5", "active": "5.000", "tick": "0.1"}])
+    write_ledger(out2, [{"segment": 1, "event": "exit", "counted": "5", "active": "5.000", "tick": "0.1",
+                         "boot": W.boot_id(), "clock": f"{W.recovery_clock():.3f}"}])
     assert watchdog(out2, f"open({str(marker)!r}, 'w')", time_cap="5").returncode == W.CAPPED_EXIT
     assert not marker.exists() and json.loads((out2 / W.CAPPED).read_text())["reason"] == "time"
 
@@ -1345,22 +1347,23 @@ def test_linux_wall_pause_probe(tmp_path):
 
 def write_ledger(out: Path, rows: list[dict]) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    full = [{**{c: "0" for c in W.COLUMNS}, "note": "", **r} for r in rows]
+    full = [{**{c: "0" for c in W.COLUMNS}, "note": "", "rule": "linux", **r} for r in rows]
     (out / W.LEDGER).write_text("\t".join(W.COLUMNS) + "\n" + "".join("\t".join(str(r[c]) for c in W.COLUMNS) + "\n"
                                                                      for r in full))
 
 
-def crashed(out: Path, ago: float, tick: str = "2.0", boot: str | None = None) -> float:
+def crashed(out: Path, ago: float, tick: str = "2.0", boot: str | None = None, rule: str = "linux") -> float:
     """A ledger whose segment 1 watchdog died `ago` seconds (by the recovery clock) after its last tick (no exit row),
-    its child group gone, on this boot unless `boot` is given. Returns that tick's recovery clock as logged."""
+    its child group gone, on this boot unless `boot` is given, under host rule `rule`. Returns that tick's recovery
+    clock as logged."""
     dead = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
     dead.wait()
     c, t = W.recovery_clock() - ago, time.time() - ago
     boot = W.boot_id() if boot is None else boot
     write_ledger(out, [{"segment": 1, "event": "start", "epoch": f"{t - 2:.3f}", "clock": f"{c - 2:.3f}",
-                        "boot": boot, "active": "0.000", "child": dead.pid, "tick": tick},
+                        "boot": boot, "active": "0.000", "child": dead.pid, "tick": tick, "rule": rule},
                        {"segment": 1, "event": "tick", "epoch": f"{t:.3f}", "clock": f"{c:.3f}", "boot": boot,
-                        "counted": "2.000", "active": "2.000", "child": dead.pid, "tick": tick}])
+                        "counted": "2.000", "active": "2.000", "child": dead.pid, "tick": tick, "rule": rule}])
     return float(f"{c:.3f}")
 
 
@@ -1579,7 +1582,8 @@ def test_linux_resume_after_a_clean_stop_with_no_bound_never_certifies(tmp_path)
     marker = tmp_path / "started"
     for _ in range(2):
         assert watchdog(out, f"open({str(marker)!r}, 'w')").returncode == W.REFUSED_EXIT and not marker.exists()
-    with pytest.raises(SystemExit, match="bound"):
+    assert ledger(out)[-1]["event"] == "unbounded"
+    with pytest.raises(SystemExit, match="bound|exit row"):
         W.audit(out)
 
 
@@ -1593,7 +1597,7 @@ def test_mac_a_clean_stop_is_not_charged_and_a_crash_is(tmp_path):
     assert watchdog(out, "pass", mac=True).returncode == 0
     assert float(ledger(out)[-1]["active"]) < before + 1.0
     crashed_out = tmp_path / "crashed"
-    crashed(crashed_out, 3.0)
+    crashed(crashed_out, 3.0, rule="mac")
     assert watchdog(crashed_out, "pass", mac=True).returncode == 0
     assert float(crash_tail(crashed_out)["counted"]) >= 3
 
