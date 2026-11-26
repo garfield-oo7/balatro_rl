@@ -21,9 +21,9 @@ every resumed segment (Sol r1 finding 8, r2 finding 10, r3 finding 2):
   - **Linux: Linux wall hours.** CLOCK_BOOTTIME deltas (suspend included) through the final write, pauses included:
     `pause OUT` still stops the group, and the time counts.
 - **Crash recovery.** A segment whose ledger does not end with an `exit` row (the watchdog died) is charged in a
-  `crash_tail` row of the next segment, once its child group is confirmed gone: the recovery clock now minus the
-  clock of the crashed segment's last readable row, rounded up to a whole second, with the same boot id. A changed or
-  unreadable boot id, or a recovery clock below the last row's, bounds nothing: the watchdog logs an `unbounded` row
+  `crash_tail` row of the next segment, once its child group is confirmed gone: the recovery clock's advance since the
+  crashed segment's last readable row, charged as the next whole second above it (`tail_seconds`), on the same boot
+  id. A changed or unreadable boot id, or a recovery clock below the last row's, bounds nothing: the watchdog logs an `unbounded` row
   with the reason and refuses (exit 4), and the OUT never runs or certifies again. A torn last ledger line is closed by
   a newline and acknowledged by the `crash_tail` row after it; the tail runs from the last readable row, which is
   earlier. A crashed segment whose child group still runs, or whose last row is `spawn` (no child known), refuses to
@@ -125,8 +125,9 @@ def group_stopped(pgid: int) -> bool:
 
 
 def tail_seconds(last_clock: str, now_clock: str) -> int:
-    """The charge for a crashed segment's unrecorded tail: the recovery clock's advance, rounded up (both as logged)."""
-    return math.ceil(float(now_clock) - float(last_clock))
+    """The charge for a crashed segment's unrecorded tail: the whole second above the recovery clock's advance (both as
+    logged to the millisecond, so the true advance is under a millisecond more and still covered)."""
+    return math.floor(float(now_clock) - float(last_clock)) + 1
 
 
 class Ledger(NamedTuple):
@@ -178,7 +179,7 @@ def audit(out: Path) -> list[dict]:
     accounting is uncertain or unbounded: an unreadable or torn ledger, a last row other than `exit`, an `unbounded`
     row, a segment number skipped, a segment that ended without its exit row (or at its `spawn` row) and is not
     followed by a `crash_tail` row that bounds it (the same non-empty boot id, a recovery clock not below the last
-    row's, and a charge of at least its rounded-up advance), or a recovery clock that goes backwards within one boot."""
+    row's, and a charge of at least `tail_seconds`), or a recovery clock that goes backwards within one boot."""
     p = Path(out) / LEDGER
     led = read_ledger(out)
     if led.last is None or led.last["event"] != "exit" or led.torn:
@@ -399,8 +400,8 @@ class Watchdog:
             except subprocess.TimeoutExpired:
                 pass
             stopped = rc is None and self.stopped(proc.pid)
-            if self.paused and MAC and rc is None and not stopped:
-                event, self.paused = "pause_broken", False   # continued by hand inside a pause: charged from the last tick
+            if self.paused and MAC and not stopped:       # continued by hand, or exited: charged from the last tick
+                event, self.paused = "pause_broken", False
             else:
                 event = "paused" if self.paused else "oob_pause" if stopped else "tick"
             s = self.sample(count=not (MAC and self.paused))   # before the disk walk: the row is this instant

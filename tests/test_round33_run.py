@@ -439,7 +439,7 @@ def test_mac_caps_are_the_frozen_table(pins, on_mac, tmp_path, kind, time_cap):
     assert R.admit(tmp_path / "o", i0={"report": rep})["caps"] == doc["caps"]
 
 
-@pytest.mark.parametrize("workers,price,ok", [(12, 7.2, True), (13, 7.8, True), (12, 7.2001, False), (11, 7.2, False)])
+@pytest.mark.parametrize("workers,price,ok", [(12, 7.2, True), (13, 7.8, True), (12, 7.201, False), (11, 7.2, False)])
 def test_mac_worker_count_must_fit_the_price_exactly(pins, on_mac, tmp_path, workers, price, ok):
     """Prereg 8: W >= games x price / cap seconds, decided exactly (12 workers at 7.2 worker-s is b1's boundary)."""
     rep = i0_report(tmp_path / "mac.json", "mac", workers, price=price)
@@ -581,7 +581,7 @@ def test_an_i0_report_that_does_not_bind_is_refused(pins, on_mac, tmp_path, chan
     ({}, {"swaps": 1}),                                                  # ... a coverage miss (1 of 2 trades)
     ({}, {"workers": 14}),                                               # ... at another W
     ({"results_sha256": "0" * 64}, {}),                                  # ... other results
-    ({"price_worker_s": 0.01}, {"per_game": 0.01}),                      # a per-game price its worker-s do not give
+    ({"price_worker_s": 0.01}, {"price": 7.0, "per_game": 0.01}),        # a per-game price its worker-s do not give
     ({}, {"engine": {"version": "0.0.0", "wheel": "x", "wheel_sha256": "0" * 64}})])   # games on another engine
 def test_report_price_not_tied_probe(pins, on_mac, tmp_path, claim, measured):
     """Sol r3 finding 3 (REPORT_PRICE_NOT_TIED): admission trusts no summary number in the I0 report. It certifies the
@@ -589,7 +589,7 @@ def test_report_price_not_tied_probe(pins, on_mac, tmp_path, claim, measured):
     coverage and W from it; a report whose own fields differ from its outputs' is refused, even with a valid claimed
     prefix and every pass flag set."""
     rep = i0_report(tmp_path / "mac.json", "mac", 15, arm={"RAO1C": claim}, outputs={"RAO1C": measured})
-    with pytest.raises(SystemExit, match="priced output|certif"):
+    with pytest.raises(SystemExit, match="priced output|certif|done.json"):
         evidence(tmp_path / "o", "b1", 15, rep)
     assert not (tmp_path / "o" / "manifest.json").exists()
 

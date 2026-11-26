@@ -315,10 +315,11 @@ COVERAGE_MIN = 2
 
 def i0_measure(out: Path) -> dict:
     """An I0 priced output's measurements, from its certified records (`certify`, then the checkpoint lines it bound):
-    its manifest and deal lists, games (every one played in this output), worker-s per game (done.json's, at least
-    the games' own in-game seconds), bytes per game ((checkpoint + results bytes) / games, from the certified bytes,
-    one decimal), the final-write seconds, the results and checkpoint-set sha256, and for a rule arm its coverage count
-    (COVERAGE_FIELD summed over the games). round33_i0's report takes its price from here and admission re-derives it
+    its manifest and deal lists, games (every one played in this output), worker-s per game (done.json's
+    worker_seconds / games, which must be at least the games' own in-game seconds), bytes per game ((checkpoint +
+    results bytes) / games, from the certified bytes, one decimal), the final-write seconds (done.json's alone), the
+    results and checkpoint-set sha256, the one engine and dependency set the games recorded, and for a rule arm its
+    coverage count (COVERAGE_FIELD summed over the games). round33_i0's report takes its price from here and admission re-derives it
     from here (Sol r3 finding 3)."""
     import gzip
 
@@ -333,17 +334,24 @@ def i0_measure(out: Path) -> dict:
         raise SystemExit(f"round33: {out} is not a whole I0 priced output (kind {man['kind']}, {len(games)} certified "
                          f"games, done.json {done['played']} of {done['games']} played)")
     in_game = sum(float(g["seconds"]) for g in games.values())
-    if not done["worker_seconds"] >= in_game:
-        raise SystemExit(f"round33: {out}: done.json's worker_seconds {done['worker_seconds']} is less than its games' "
+    per_game = round(done["worker_seconds"] / len(games), 3)             # the driver's own rounding
+    if not done["worker_seconds"] >= in_game or done["worker_s_per_game"] != per_game:
+        raise SystemExit(f"round33: {out}: done.json's worker_s_per_game {done['worker_s_per_game']} is not its "
+                         f"worker_seconds {done['worker_seconds']} / {len(games)} games, or those are less than the games' "
                          f"own {in_game:.3f} s")
+    idents = {json.dumps([g["identity"]["engine"], g["identity"]["s26c"]["deps"]], sort_keys=True)
+              for g in games.values()}
+    if len(idents) != 1:
+        raise SystemExit(f"round33: {out}: its games ran {len(idents)} engine and dependency sets")
+    engine, deps = json.loads(idents.pop())
     ckpt = sum(len(s1.read_bytes(p)) for p in (out / "ckpt").iterdir())
     res = out / "results.json"
     results = res.stat().st_size if res.exists() else len(gzip.decompress((out / "results.json.gz").read_bytes()))
     field = COVERAGE_FIELD.get(man["arm"])
     return {"manifest": man, "lists": lists, "games": len(games), "worker_s_per_game": done["worker_s_per_game"],
             "bytes_per_game": round((ckpt + results) / len(games), 1), "finish_seconds": done["finish_seconds"],
-            "results_sha256": done["results_sha256"], "ckpt_set_sha256": done["ckpt_set_sha256"],
-            "coverage": None if field is None else sum(int(g["row"][field]) for g in games.values())}
+            "results_sha256": done["results_sha256"], "ckpt_set_sha256": done["ckpt_set_sha256"], "engine": engine,
+            "deps": deps, "coverage": None if field is None else sum(int(g["row"][field]) for g in games.values())}
 
 
 def same(report, derived) -> bool:
@@ -358,10 +366,10 @@ def i0_derived(rep: dict, arm: str, what: str, folder: Path) -> str:
     played at the report's W, git head, code pins and host, on a frozen I0 roster); its ckpt_set_sha256."""
     got = i0_measure(folder / arm)
     man, x = got["manifest"], rep["arms"][arm]
-    if (man["arm"], man["workers"], man["git"], man["code"], man["host"]["id"]) != \
-            (arm, rep["workers"], rep["git_head"], rep["code_pins"], rep["host"]["id"]):
+    if (man["arm"], man["workers"], man["git"], man["code"], man["host"]["id"], got["engine"], got["deps"]) != \
+            (arm, rep["workers"], rep["git_head"], rep["code_pins"], rep["host"]["id"], rep["engine"], rep["deps"]):
         raise SystemExit(f"round33: the {what}'s {arm} priced output {folder / arm} is not that arm's at the report's W, "
-                         f"git head, code pins and host")
+                         f"git head, code pins, host, engine and deps")
     roster, n = i0_roster(got["lists"])
     derived = {"roster_sha256": roster, "priced_games": n, "games": n, "price_worker_s": got["worker_s_per_game"],
                "bytes_per_game": got["bytes_per_game"], "finish_seconds": got["finish_seconds"],
