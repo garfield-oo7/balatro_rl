@@ -533,7 +533,9 @@ def test_admission_refuses_checks_its_i0_records_do_not_back(pins, on_mac, tmp_p
 def test_admission_needs_each_check_recomputed_as_the_report_says(pins, on_mac, tmp_path, monkeypatch):
     """Property 2: every check the run needs, and the run arm's coverage, must be recomputed from the I0 records as
     passing and equal to the report's."""
-    rep = i0_report(tmp_path / "i0" / "mac.json", "mac", 15)
+    cov = {a: {"coverage": {"what": w, "count": 2, "need": 2, "games": 24, "pass": True}}       # as the batch writes it
+           for a, w in (("RAO1C", "executed R trades"), ("RR78AO1C", "RR rerolls"))}
+    rep = i0_report(tmp_path / "i0" / "mac.json", "mac", 15, arm=cov)
     doc = json.loads(rep.read_text())
     seen = []
 
@@ -548,7 +550,7 @@ def test_admission_needs_each_check_recomputed_as_the_report_says(pins, on_mac, 
 
     recheck_as({})
     evidence(tmp_path / "ok", "b2", 15, rep)
-    assert seen == [(rep.parent, tuple(I.ARMS), True)]
+    assert seen and set(seen) == {(rep.parent, tuple(I.ARMS), True)}       # build and admit each recheck
     for kind, (a, c), v in (("b1", ("RAO1C", "iv"), {"pass": False}), ("a", ("AO1C", "i"), {"pass": True, "n": 1}),
                             ("b2", ("RR78AO1C", "passes_agree"), {"pass": False}),
                             ("b1", ("RAO1C", "coverage"), {"count": 1, "pass": False})):

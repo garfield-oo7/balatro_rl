@@ -153,6 +153,8 @@ def copy_files(agent: str, root: Path = ARCHIVE) -> list[Path]:
     for k in range(ARCHIVE_PARTS):
         stem = f"{agent}_{ARCHIVE_ARM}_part{k}of{ARCHIVE_PARTS}.jsonl"
         hits = sorted(p for p in Path(root).glob(f"c2o_m*/ckpt/{glob.escape(stem)}*") if p.name in (stem, stem + ".gz"))
+        if len({p.parent for p in hits}) < len(hits):     # a refusal, never an identity failure (r4 fix)
+            raise SystemExit(f"{hits[0]}: {agent} part {k} is present as both .jsonl and .jsonl.gz")
         if len(hits) != 1:
             raise FileNotFoundError(f"{agent}: part {k}: expected one of {stem}[.gz] under {root}, found "
                                     f"{[str(h) for h in hits]}")
