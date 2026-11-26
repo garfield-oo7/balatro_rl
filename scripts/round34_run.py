@@ -901,9 +901,10 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps({k: doc[k] for k in ("stage", "host_key", "workers", "workers_rule", "caps", "receipts",
                                               "balance", "price", "projected_bytes")}, indent=1))
         fresh = f" --fresh-receipt-sha256 {a.fresh_receipt_sha256}" if a.fresh_receipt_sha256 else ""
-        print(f"round34 manifest {a.out / 'manifest.json'} sha256 {sha}\nlaunch:\n  python scripts/round33_watchdog.py "
+        py = sys.executable
+        print(f"round34 manifest {a.out / 'manifest.json'} sha256 {sha}\nlaunch:\n  {py} scripts/round33_watchdog.py "
               f"--out {a.out} --time-cap {doc['caps']['time_seconds']} --disk-cap {doc['caps']['disk_bytes']} -- "
-              f"python scripts/round34_run.py run --out {a.out} --manifest-sha256 {sha}{fresh}")
+              f"{py} scripts/round34_run.py run --out {a.out} --manifest-sha256 {sha}{fresh}")
     elif a.cmd == "run":
         run(a.out, a.manifest_sha256, a.fresh_receipt_sha256)
     elif a.cmd == "certify":
