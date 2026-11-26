@@ -9,9 +9,9 @@ every resumed segment (Sol r1 finding 8, r2 finding 10, r3 finding 2):
   recovery clock (`clock`: sleep-including and never slewed, CLOCK_MONOTONIC_RAW on the Mac, CLOCK_BOOTTIME on Linux)
   and the boot id (`boot`: `kern.bootsessionuuid` on the Mac, /proc/sys/kernel/random/boot_id on Linux, read once),
   and the host rule (`rule`, one per ledger). The `spawn` and `exit` rows also hold the complete checkpoint lines
-  under OUT/ckpt (`lines`, `ckpt_newlines`) at the segment's start and end, so certification can tell that every record
-  came from this OUT's watched segments (fix4 property 1). Active seconds are summed over every segment from just before the child
-  is spawned, by the host rule (prereg 7, amendment A1, `MAC`):
+  under OUT/ckpt (`lines`, `ckpt_newlines`) at the segment's start and end, so certification can tell that every
+  record came from this OUT's watched segments (fix4 property 1). Active seconds are summed over every segment from
+  just before the child is spawned, by the host rule (prereg 7, amendment A1, `MAC`):
   - **Mac: active Mac hours.** time.monotonic() deltas while a segment runs (the clock stops while the Mac sleeps;
     every other delay counts).
   - **Linux: Linux wall hours.** CLOCK_BOOTTIME deltas (suspend included) through the final write.
@@ -62,8 +62,8 @@ LEDGER = "active_time.tsv"
 CAPPED = "capped.json"
 INFO = "watchdog.json"
 LOCK = "watchdog.lock"
-COLUMNS = ("utc", "epoch", "segment", "event", "counted", "active", "bytes", "lines", "child", "tick", "clock", "boot", "rule",
-           "code", "note")
+COLUMNS = ("utc", "epoch", "segment", "event", "counted", "active", "bytes", "lines", "child", "tick", "clock", "boot",
+           "rule", "code", "note")
 RULES = ("mac", "linux")
 CAPPED_EXIT = 3
 REFUSED_EXIT = 4
@@ -198,8 +198,7 @@ def audit(out: Path) -> list[dict]:
     accounting is uncertain or unbounded, or its records are not all from its watched segments: a segment without
     its spawn row, segment 1 starting with checkpoint lines, a later segment starting with other lines than the previous
     one's exit row holds (after a crash, fewer than the crashed one started with), an unreadable or torn ledger, more
-    than one host rule, a last row other than
-    `exit`, an `unbounded` row, a segment number skipped, a resume gap not charged (after a segment that ended without
+    than one host rule, a last row other than `exit`, an `unbounded` row, a segment number skipped, a resume gap not charged (after a segment that ended without
     its exit row, or at its `spawn` row, and under the Linux rule after every segment) by a `crash_tail` or `gap` row
     that bounds it (the same non-empty boot id, a recovery clock not below the last row's, and a charge of at least
     `tail_seconds`), or a recovery clock that goes backwards within one boot."""

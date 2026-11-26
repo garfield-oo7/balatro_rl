@@ -20,8 +20,8 @@ the manifest's caps.
 report of its launch host (`--i0-report`, round33_i0.py's output), and on Linux also the Mac's (`--mac-i0-report`).
 A report binds as `i0_price` says (build_design.md Interface v2 D, E): the complete frozen batch (the committed list's
 hash, the blocking checks and the arm's own passing), made with plain Python from a clean tree at a commit whose git
-trees (`git_trees`: scripts/, native/, tests/) are this run's, and at its code pins. The report is an index (Sol r3 finding 3): every number admission uses (roster, price, bytes, final
-write, coverage, W) is re-derived from the certified priced outputs in the report's own folder (`<folder>/<arm>`) and
+trees (`git_trees`: scripts/, native/, tests/) are this run's, and at its code pins. The report is an index (Sol r3
+finding 3): every number admission uses (roster, price, bytes, final write, coverage, W) is re-derived from the certified priced outputs in the report's own folder (`<folder>/<arm>`) and
 must equal the report's. The manifest pins each report's sha256 and those outputs' `ckpt_set_sha256`. The
 launch host's report must also have this host's id, this runtime's engine and deps (`runtime_env`, the
 `identity.engine` and `identity.s26c.deps` a worker records) and the run's worker count W. An evidence launch needs a
@@ -992,7 +992,8 @@ def certify(out: Path) -> dict:
     exit row holds the games in results, which are the complete lines of the bound checkpoints; for an evidence run,
     the launch registry beside OUT lists exactly this OUT (basename and manifest) for its kind. Only an unwatched
     non-evidence run (no segment, no ledger) certifies without a ledger. Reads OUT and that registry alone: no git
-    head, host or other path, so a copied OUT (with its registry) certifies anywhere. The one certifier: round33_step1's gates call it (Interface v2 A, B)."""
+    head, host or other path, so a copied OUT (with its registry) certifies anywhere. The one certifier: round33_step1's
+    gates call it (Interface v2 A, B)."""
     out = Path(out)
     for name, why in ((wd.CAPPED, "capped"), ("invalid.json", "unresolved")):
         if (out / name).exists():
