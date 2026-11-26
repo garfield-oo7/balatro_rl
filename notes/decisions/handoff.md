@@ -1,4 +1,24 @@
-# Handoff (updated 26 Nov 2026 about 03:45 SGT by the Round 33 lever/plan thread; Step 1 FROZEN; next: build and runs in a new thread)
+# Handoff (updated 26 Nov 2026 about 12:40 SGT by the Round 33 Step 1 build-and-runs thread; r4 FIX; waiting on the owner)
+
+## Current: Round 33 Step 1, build done, r4 returned FIX: owner decision pending (A1.2)
+- **State:** amendment A1 (v4, passed) allowed one scoped verification round, r4. Attempts 1 and 2 (Sol) were stopped
+  by the provider's content filter with no verdict; attempt 3 (Sol, head 9947fa2ca) returned **FIX** with five blocking
+  findings, all naming (a), (b1) and (b2): `advisor/round33_build_review_sol_r4.md`, its pytest scenarios
+  `advisor/round33_r4_tests/` (7 failures, reproduced in the build checkout).
+- **Under A1.2:** every arm is blocked from launch and pending; with no other route, all three become unresolved at
+  29 Nov 2026 03:37 SGT (section 7's 72 h clause) and the teacher stops (Q4). No fifth round; the council cannot
+  authorise a launch. A1 binds the council; the owner has the final word.
+- **Decision put to the owner (26 Nov, about 12:40 SGT):** (A) launch at the reviewed head unchanged under a narrower
+  rule (a run with more than one segment, a signal stop or an `oob_pause` is unresolved; no commit in the job copy
+  during I0; the I0 report's and each priced `done.json`'s sha256 logged before any manifest); (B) fix the five,
+  accepted by r4's 7 tests, the suites on both hosts and one smoke, with no further review; (C) A1.2 as written.
+  Whichever is chosen is recorded as a dated amendment.
+- **Do not:** commit under `scripts/`, `native/` or `tests/` on `round33`; start a fix build; play Mac games; remove
+  files.
+- **Ready:** Mac job copy `jobs/round33/run` at 9947fa2ca (clean), 15 models sha256-checked; Mac suites 343 passed,
+  32 skipped; Linux suites pass. Code head 9947fa2ca; build notes `round33/build_design.md` (last three sections).
+
+# (earlier header) Handoff (updated 26 Nov 2026 about 03:45 SGT by the Round 33 lever/plan thread; Step 1 FROZEN; next: build and runs in a new thread)
 
 ## Current: Round 33 Step 1 (R current-shelf teacher, facts step): FROZEN, build next
 - **Pre-registration:** `rust_port/round33/step1_prereg.md` **v3 FROZEN**, sha256 8a2851f0... (full hash and head in the
