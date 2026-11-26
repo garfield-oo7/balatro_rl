@@ -1496,15 +1496,17 @@ def write_ledger(out: Path, rows: list[dict]) -> None:
 
 
 def crashed(out: Path, ago: float, tick: str = "2.0", boot: str | None = None, rule: str | None = None) -> float:
-    """A ledger whose segment 1 watchdog died `ago` seconds (by the recovery clock) after its last tick (no exit row),
-    its child group gone, on this boot unless `boot` is given, under host rule `rule`. Returns that tick's recovery
+    """A ledger whose segment 1 watchdog (spawn, start and tick rows, as a real one writes them) died `ago` seconds (by
+    the recovery clock) after its last tick (no exit row), its child group gone, on this boot unless `boot` is given, under host rule `rule`. Returns that tick's recovery
     clock as logged."""
     dead = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
     dead.wait()
     c, t = W.recovery_clock() - ago, time.time() - ago
     boot = W.boot_id() if boot is None else boot
     rule = HOST_RULE if rule is None else rule
-    write_ledger(out, [{"segment": 1, "event": "start", "epoch": f"{t - 2:.3f}", "clock": f"{c - 2:.3f}",
+    write_ledger(out, [{"segment": 1, "event": "spawn", "epoch": f"{t - 2:.3f}", "clock": f"{c - 2:.3f}",
+                        "boot": boot, "active": "0.000", "lines": 0, "child": 0, "tick": tick, "rule": rule},
+                       {"segment": 1, "event": "start", "epoch": f"{t - 2:.3f}", "clock": f"{c - 2:.3f}",
                         "boot": boot, "active": "0.000", "child": dead.pid, "tick": tick, "rule": rule},
                        {"segment": 1, "event": "tick", "epoch": f"{t:.3f}", "clock": f"{c:.3f}", "boot": boot,
                         "counted": "2.000", "active": "2.000", "child": dead.pid, "tick": tick, "rule": rule}])
