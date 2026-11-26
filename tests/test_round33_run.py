@@ -232,6 +232,24 @@ def test_refuses_code_git_and_host(b1, mac_i0):
     R.check_manifest({**b1, "host": {**b1["host"], "name": "renamed"}}, mac_i0)        # the name is never compared
 
 
+def test_a_log_row_commit_never_refuses_launch_or_resume_probe(pins, on_mac, tmp_path, monkeypatch):
+    """Break-it probe HEAD_MOVE (fix4 property 7, A1.1 "a head whose scripts/, native/ and tests/ equal it"): the I0
+    report and the manifest bind the git trees of scripts/, native/ and tests/; a commit that changes none of them (a
+    log row) moves HEAD and still launches and resumes. A report from a commit whose scripts/ differ is refused."""
+    rep = i0_report(tmp_path / "i0" / "mac.json", "mac", 15)
+    doc = evidence(tmp_path / "b1" / "out", "b1", 15, rep)
+    assert doc["trees"] == {d: subprocess.run(["git", "-C", str(ROOT), "rev-parse", f"HEAD:{d}"], capture_output=True,
+                                              text=True).stdout.strip() for d in ("scripts", "native", "tests")}
+    monkeypatch.setattr(R, "git_head", lambda: "f" * 40)               # a log-row commit: HEAD moved, trees equal
+    R.check_manifest(doc, {"report": str(rep)})
+    assert evidence(tmp_path / "b1x" / "out", "b1", 15, rep)["git"] == "f" * 40
+    old = i0_report(tmp_path / "i0old" / "mac.json", "mac", 15, git_head="07ea191d0")   # the r3 review head
+    with pytest.raises(SystemExit, match="trees"):
+        evidence(tmp_path / "b1y" / "out", "b1", 15, old)
+    with pytest.raises(SystemExit, match="trees"):
+        R.check_manifest({**doc, "trees": {**doc["trees"], "scripts": "0" * 40}}, {"report": str(rep)})
+
+
 def test_refuses_workers_chunks_and_caps(b1):
     refused({**b1, "workers": 0}, "workers")
     refused({**b1, "workers": 11.0}, "workers")
