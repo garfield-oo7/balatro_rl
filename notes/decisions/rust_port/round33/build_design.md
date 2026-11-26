@@ -230,3 +230,74 @@ this one text. Where it differs from the sections above, it wins.
   rule steps; the logged row's step, action and hash must agree with the first marked entry, and every earlier entry is
   compared. (iv) checks every executed R trade in RAO1C and RR78AO1C (RR's swaps go through `replacement_rule.execute`).
   `passes_agree`: per game, the priced and the traced records are equal apart from timing, including the trade roster.
+
+## Changes after the break-it probe, before r4 (26 Nov 2026, about 11:00 SGT)
+
+Before the verification round (amendment A1.1), one fresh Opus child probed the watchdog, `certify` and the I0
+admission with break-it probes only (no fixes). It found five blocking holes and three minor ones. Two fixers closed
+them (`r33-fix4-run`, `r33-fix4-i0`, merged into round33), each with a red test from the probe first. Where this
+section differs from the sections above, it wins.
+
+- **Records only from this OUT's watched segments.** The ledger's `spawn` and `exit` rows hold `lines`: the complete
+  checkpoint lines under OUT/ckpt at that moment. `certify` needs segment 1 to start at 0 lines, each later segment to
+  start at the previous segment's exit count, and the last exit count to equal `done.json`'s games and the bound
+  checkpoint lines. After a segment that ended without its exit row (a crash), the next segment must start with at
+  least the crashed segment's start count. That is a weaker check (see "Known limits").
+- **Launch registry.** `round33_launches.tsv` beside OUT (columns kind, out, manifest_sha256, utc; append-only). The
+  watched `run` of (a), (b1) or (b2) appends its row after admission and the watchdog check, before any game; a resume
+  adds no row. Admission, at `manifest` and at `run`, refuses a kind the registry lists under another OUT basename or
+  manifest, so a removed or capped OUT is never launched again under a new name. A manifest alone registers nothing,
+  so a manifest may be replaced in a new OUT before launch (for example a new W). `certify` of an evidence OUT needs the
+  registry beside it listing exactly this OUT for its kind. **Operating rule:** copy the registry with every evidence
+  OUT (rsync, archive, backup) and keep the OUT's folder name.
+- **No pausing.** The `pause` and `resume` commands and every pause exclusion are deleted. The watchdog never excludes
+  an interval on either host: Mac active time is monotonic time while a segment runs, and any stop is charged and
+  logged as `oob_pause`. This is the stricter side of A1's Mac interpretation (it excludes nothing). To stop a run,
+  terminate it and resume it in the same OUT.
+- **Resume gaps.** Each ledger records its host rule (`rule`). On Linux every resume, after a clean stop or a crash,
+  charges the gap since the last ledger row as a `gap` row, by `CLOCK_BOOTTIME` with a matching boot id, rounded up;
+  with no bound the OUT is unbounded and never certifies. On the Mac a clean stop's gap (exit row written, group gone)
+  is not charged, and a crash gap is charged as before (`CLOCK_MONOTONIC_RAW`, `kern.bootsessionuuid`). A watchdog
+  refuses to start on an OUT whose last segment exited 0 (finished).
+- **Lost watchdog at finalization.** The driver renames `done.json` into place only while its watchdog is still its
+  parent; otherwise it exits non-zero without `done.json`. A resumed segment with every game cached re-runs merge,
+  verify and the final write. A `done.json` from a segment with no exit row (its watchdog died after the rename) is
+  re-verified and republished under the new segment; one whose segment has its exit row still makes `run` fail.
+- **One watchdog per OUT.** An exclusive lock on `OUT/watchdog.lock`; a refused second watchdog writes nothing,
+  OUT.exit included.
+- **One form per checkpoint part.** A part present as both `.jsonl` and `.jsonl.gz` is refused by `certify` and by
+  the C2-O reader (a refusal, never an identity failure).
+- **Head bound by tree (A1.1).** Manifests record `trees` (git tree ids of scripts/, native/, tests/) beside the
+  commit. Admission compares trees for the manifest and the I0 report; the I0 batch's mid-run check compares trees and
+  code pins. A notes or log-row commit refuses neither launch nor resume. The clean-tree rule still holds.
+- **I0 verdicts recomputed.** The I0 report records each arm's `trace_sha256` ({relative path: sha256} of the
+  trace-pass records, kept under `OUT/trace/`). `round33_i0.recheck(folder, arms, report=...)` recomputes every gating
+  check (AO1C i; SHAO1C ii; RAO1C and RR78AO1C iii, iv, passes_agree) and the coverage from the I0 folder alone,
+  through the same `arm_checks` function the batch uses, with no game played. Admission refuses unless each check the
+  run needs is recomputed as passing and equals the report's. A Mac I0 folder travels to Linux with its `trace/`.
+
+- **One rounding for worker-s per game (found by the merged-head dev I0).** `done.json`'s `worker_s_per_game` is
+  computed from the recorded (rounded) `worker_seconds` by `round33_run.worker_time`, the same function the I0 price
+  check uses. Before, the driver divided the unrounded seconds, so a real I0 could be refused at random
+  (106.37249 / 8 gives 13.297; 106.372 / 8 gives 13.296).
+
+**Merged-head checks (a4ea5470b, Linux, fixture deals and the dev list only).** 370 tests pass. The rescue probe:
+RESCUE1 capped; RESCUE2 finished and was refused (segment 1 started with 3 lines). The lost-watchdog probe: the
+driver wrote no `done.json`; one resume certified. All 19 tamper cases behave as listed (17 refused; `unchanged` and
+`done_played_edited` certify, the latter by design, limit 3). A watched fixture smoke certifies, and so do its rsync
+copy and its finalized copy. The dev I0 (974000-974011, W=2) exits 2 as designed (RAO1C coverage 1 of 2 trades), and
+`recheck` reproduces every verdict and coverage in 2.9 s.
+
+**Ledger format.** The new `lines` and `rule` columns make older ledgers unreadable; every OUT now holds
+`watchdog.lock`.
+
+**Known limits, disclosed for r4.**
+1. After a crashed segment the next start count is checked as at least the crashed segment's start, not exactly its
+   end (the end is unknown after a crash). A deliberate operator action (SIGKILL the watchdog, copy lines in from
+   another OUT, resume) could pass it. Games are deterministic by deal seed, so such lines are the same games; what it
+   could hide is time spent elsewhere, that is a cap. The spawn row of every segment records its start count, so the
+   unwatched growth after a crash is visible in the ledger for the result review.
+2. The registry is per parent folder: a complete fresh rerun of a kind in a different parent folder would certify
+   there. The operating rule is one parent folder per Round 33 job copy (`jobs/round33/run/out/`), and the campaign log
+   records each launch's OUT path.
+3. `done.json`'s `played`, `cached` and `worker_s_per_game` are reports, not bound by `certify`. No gate reads them.
