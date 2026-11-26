@@ -9,7 +9,7 @@ every resumed segment (Sol r1 finding 8, r2 finding 10, r3 finding 2):
   recovery clock (`clock`: sleep-including and never slewed, CLOCK_MONOTONIC_RAW on the Mac, CLOCK_BOOTTIME on Linux)
   and the boot id (`boot`: `kern.bootsessionuuid` on the Mac, /proc/sys/kernel/random/boot_id on Linux, read once),
   and the host rule (`rule`, one per ledger). The `spawn` and `exit` rows also hold the complete checkpoint lines
-  under OUT/ckpt (`lines`, `ckpt_lines`) at the segment's start and end, so certification can tell that every record
+  under OUT/ckpt (`lines`, `ckpt_newlines`) at the segment's start and end, so certification can tell that every record
   came from this OUT's watched segments (fix4 property 1). Active seconds are summed over every segment from just before the child
   is spawned, by the host rule (prereg 7, amendment A1, `MAC`):
   - **Mac: active Mac hours.** time.monotonic() deltas while a segment runs (the clock stops while the Mac sleeps;
@@ -86,12 +86,12 @@ def tree_bytes(path: Path) -> int:
     return total
 
 
-def ckpt_lines(out: Path) -> int:
-    """Complete checkpoint lines under OUT/ckpt: newlines over every file there (finalize_panel's `.gz` decompressed); a
-    torn last line is not counted."""
+def ckpt_newlines(out: Path) -> int:
+    """Complete checkpoint lines under OUT/ckpt: newlines over every regular file there (finalize_panel's `.gz`
+    decompressed); a torn last line is not counted."""
     import gzip
     n, d = 0, Path(out) / "ckpt"
-    for f in sorted(d.iterdir()) if d.is_dir() else []:
+    for f in sorted(p for p in d.iterdir() if p.is_file() and not p.is_symlink()) if d.is_dir() else []:
         with (gzip.open if f.name.endswith(".gz") else open)(f, "rb") as h:
             for chunk in iter(lambda: h.read(1 << 20), b""):
                 n += chunk.count(b"\n")
@@ -409,7 +409,7 @@ class Watchdog:
                 signal.signal(s, lambda n, _f: setattr(self, "signalled", n))
         env = {**os.environ, ENV: json.dumps({"out": str(out.resolve()), "time_seconds": self.time_cap,
                                               "disk_bytes": self.disk_cap, "segment": self.segment})}
-        lines = ckpt_lines(out)
+        lines = ckpt_newlines(out)
         self.log("spawn", size, lines=lines)              # a watchdog lost before `start` leaves this row: refused
         if self.last is None:                             # active time starts just before the spawn (Interface v2 G),
             self.last = active_clock()                    # or at a charged resume gap
@@ -455,7 +455,7 @@ class Watchdog:
             code = CAPPED_EXIT
         else:
             code = rc if rc >= 0 else 128 - rc
-        self.write("exit", s, size, code=code, lines=ckpt_lines(out))
+        self.write("exit", s, size, code=code, lines=ckpt_newlines(out))
         return self.finish(code)
 
 

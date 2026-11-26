@@ -1038,9 +1038,9 @@ def certify(out: Path) -> dict:
     if len(ends) != 1 or ends[0]["code"] != "0" or type(cap) is not int or float(ends[0]["active"]) > cap:
         raise SystemExit(f"round33: done.json's segment {seg!r} has no exit row with code 0 within the manifest's time "
                          f"cap {cap!r} in {out / wd.LEDGER} ({ends}); its producing segment did not succeed")
-    if not (rows[-1]["lines"] == str(done.get("games")) == str(wd.ckpt_lines(out))):
+    if not (rows[-1]["lines"] == str(done.get("games")) == str(wd.ckpt_newlines(out))):
         raise SystemExit(f"round33: the last exit row holds {rows[-1]['lines']} checkpoint lines, done.json "
-                         f"{done.get('games')} games, OUT/ckpt {wd.ckpt_lines(out)} lines; not all from its watched "
+                         f"{done.get('games')} games, OUT/ckpt {wd.ckpt_newlines(out)} lines; not all from its watched "
                          f"segments")
     return done
 
