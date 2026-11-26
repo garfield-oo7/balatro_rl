@@ -39,7 +39,9 @@ Seeds are never dropped or replaced quietly; a stopped seed is reported and coun
   `mac_power`. Paste its summary line into the launch row. A FAIL line names the path and the expected value: fix
   the setup, never the expectation file. Two recoveries change the file, each by a logged amendment row first:
   host drift (write a fresh write-once record under the new host name, the record the launcher will also use, and
-  point `host_from` at it) and a battery launch the owner allowed (`mac_power` `"owner:<ts of the owner's row>"`).
+  point `host_from` at it in place of any `host`) and a battery launch the owner allowed (`mac_power`
+  `"owner:<ts of the owner's row>"`). A plan that qualifies a Linux fallback freezes one expectation file per machine,
+  each beside its pinned launch command.
 - **Mac job queue** (owner, 26 Nov 2026, on trial): while code is built, the coordinator keeps one job ready for the
   Mac. It qualifies only when it is approved and frozen, independent of results still pending (an approved
   replication or baseline panel with its own deals and output path, for example), and fits the window or has an
@@ -47,7 +49,8 @@ Seeds are never dropped or replaced quietly; a stopped seed is reported and coun
   campaign log (job, machine, expected hours, pinned command), committed and pushed before launch. Before claiming,
   pull and check that the Mac has no open claim (a `claim` row with no later `release` row for it) and no project job
   running; otherwise do not launch. Run the power check and preflight, and arm a finish wake for the thread (a
-  Monitor or a `run_in_background` job on its exit file). Write the `release` row when the job ends. Production jobs
+  Monitor or a `run_in_background` job on its exit file). Write the `release` row when the job ends, or as soon as
+  a refused or cancelled launch is confirmed to have started nothing. Production jobs
   take the Mac first. When nothing qualifies, the Mac stays idle.
 - Size from `scripts/machine.py`. One run normally fills the Linux box; run two side by side only when measured
   CPU says the run is lockstep-bound (run10: about 2 of 8 cores busy), as an infrastructure amendment.
@@ -99,15 +102,18 @@ README row, failure analysis, next hypothesis); the show-me-your-work audit and 
 "Attention" section. Then the **storage step**, in this order:
 1. Write `notes/decisions/<experiment>/retention.md`: finals, milestones, raw records, their sha256, where each
    lives, and the exact paths to finalize, move and remove. Check the second-copy lists (AGENTS.md "Second copies").
-2. The owner approves that path list (AGENTS.md "Clean-up approvals"). `finalize_panel.py` removes the plain files
-   it compresses, so it runs only on approved paths.
-3. **Finalize at the source, before any transfer:** `scripts/finalize_panel.py` on each approved panel `--out`, on
-   the machine that played it. It writes `finalized.json` (each file's sha256 before and after) and syncs the `.gz`
-   before it removes a plain file. Until approval, transfer the plain panel if a second copy is needed, and log it.
-   A panel format the finalizer does not take keeps its plain files until the plan names a verified route.
-4. Copy what git cannot carry to the other machine over ssh: the gzipped panel with its `manifest.json`,
-   `finalized.json`, and a sha256 list of the bytes sent, checked on arrival (explicit file list).
-5. Move the kept files to `archive/<experiment>/`, remove the approved `jobs/<experiment>/` copies, and print
+2. **Compress at the source, before any transfer**, keeping the plain files: `raw_files.gzip_verified` on each
+   panel's `results.json` and `ckpt/*.jsonl`, on the machine that played it, writes a `.gz` beside each and checks it
+   reads back to the same bytes. It removes nothing.
+3. Copy what git cannot carry to the other machine over ssh (explicit file list): the `.gz` files with the panel's
+   `manifest.json` and a sha256 list of the bytes sent. On arrival check the bytes and each file's decompressed sha256
+   against the retention inventory. A plain transfer happens only for recovery, and is logged.
+4. The owner approves the path list (AGENTS.md "Clean-up approvals").
+5. With the second copy verified in step 3 and the approval in hand, `scripts/finalize_panel.py` on each approved
+   panel `--out` at the source: it reuses the matching `.gz`, writes `finalized.json` (each file's sha256 before and
+   after), syncs, then removes the plain files. Copy `finalized.json` to the other machine too. A panel format the
+   finalizer does not take keeps its plain files until the plan names a verified route.
+6. Move the kept files to `archive/<experiment>/`, remove the approved `jobs/<experiment>/` copies, and print
    `scripts/disk_report.py` into the close-out row.
 **Done when** all of that is committed and the handoff (step 8) is written.
 

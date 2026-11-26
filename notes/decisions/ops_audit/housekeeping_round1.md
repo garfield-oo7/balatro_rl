@@ -231,13 +231,15 @@ Reply with each unit and yes or no, for example "H1 yes, H6 yes, H8 yes, H9 yes"
 unit works only on that unit's rows in `housekeeping_manifest.tsv.gz`, one file at a time, in this order:
 
 1. Re-hash the file and skip it (logged) if its sha256 differs from the manifest.
-2. **Compress (H1, H6, H8):** write the `.gz` with `raw_files.gzip_verified` (read-back check), then `fsync` the `.gz`
-   and its folder, and append the file's row (path, sha256, `.gz` sha256) to the done list and `fsync` that too, the
-   same order `scripts/finalize_panel.py` uses. Only then remove the plain file and `fsync` its folder.
-3. **Files with no listed second copy (all of H6, and the 26 H8 files marked "no second copy listed"):** before removing the
-   plain file, copy the verified `.gz` to the Mac (`~/balatro_backup/from_linux/<same path under home>`, explicit
-   file list, at a time the Mac is not playing) and check its sha256 there. So the plain file goes only when two
-   verified copies exist.
-4. **Remove (H9):** remove exactly the manifest's H9 files, then remove each folder only if it is then empty. A file
+2. **Compress (H1, H6, H8):** write the `.gz` with `raw_files.gzip_verified` (read-back check; it removes nothing),
+   then `fsync` the `.gz` and its folder.
+3. **Second copy, checked on the day:** at a time the Mac is not playing, re-hash the Mac copy the manifest lists
+   (its decompressed sha256 for a `.gz`) and compare it with the manifest. Where none is listed (all of H6, and the
+   26 H8 files marked "no second copy listed"), or the listed copy is missing or differs, copy the verified `.gz` to
+   the Mac (`~/balatro_backup/from_linux/<same path under home>`, explicit file list) and check it there.
+4. **Only with two verified copies:** append the file's row (path, sha256, `.gz` sha256, where the second copy was
+   checked) to the done list and `fsync` it, then remove the plain file and `fsync` its folder, the same order
+   `scripts/finalize_panel.py` uses.
+5. **Remove (H9):** remove exactly the manifest's H9 files, then remove each folder only if it is then empty. A file
    that is not in the manifest (new since 26 Nov) stays, and is reported.
-5. Write the done list next to this note and record free space before and after.
+6. Write the done list next to this note and record free space before and after.

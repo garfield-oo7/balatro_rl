@@ -12,3 +12,15 @@ Review: `ops_rules_sol_r1.md` (DISAGREE, 7 blocking, 1 non-blocking). Fixes in t
 | 6 | Housekeeping can lose a last copy; H9 whole folders | Fixed. "How to approve" now: re-hash, gzip_verified, fsync gz + folder + done-list row before unlink (finalize_panel's order); files with no listed second copy (all H6, 26 H8) keep the plain file until the `.gz` is on the Mac and checked there; H9 removes only the manifest's files, then empty folders; unlisted files stay. |
 | 7 | systemd on the Mac; legacy no-AO eval example | Fixed. Step 3: Linux systemd unit, Mac `nohup caffeinate -i` with an exit file (round32 p2_launch_runbook), same preflight and finish wake. Evaluation goes on the frozen plan's route with AO/AO2; run10's queue is the pattern only, its A/C arms legacy. |
 | 8 | Trial boundary, time rows | Fixed. Trial passes: Round 33 Step 1 and the next pass. Preflight is a standing check, not on trial. Added `launch-result` and `job-end` time rows. |
+
+## Sol r2 findings and what changed
+
+Review: `ops_rules_sol_r2.md` (DISAGREE: r1 #2 open on package pins; 3 new blocking, 1 non-blocking).
+
+| # | Finding | Disposition |
+|---|---|---|
+| r1-2 | Package versions not compared | Fixed. Required `packages` {distribution: version} ("python" = interpreter version), read in the target interpreter with `importlib.metadata` (as `shop26_stage_b.dep_versions`). Test: torch pinned 2.14.1, found 2.15.0 fails. Real Linux run caught python 3.13.0 vs 3.13.16. |
+| 1 | Output rules vs launchers | Fixed. Fresh means absent (an empty folder fails, matching the trainer's exclusive mkdir). `resume` now names the launcher's receipt inside the output (`manifest.json`, `binding.json`); the launcher keeps the identity comparison. Tests: file, empty folder, used folder fail fresh; `binding.json` resume passes, `manifest.json` resume on a binding-only folder fails. |
+| 2 | Removal trusts historical lists | Fixed. Step 7: compress at source keeping plain (`gzip_verified`), transfer gz + manifest + sha256 list and verify on arrival, owner approval, then `finalize_panel.py` (reuses the gz, removes plain). Housekeeping: every unit re-hashes the actual Mac copy on the day (or copies and checks one) before the done-list row and the unlink. AGENTS.md "Second copies" now says re-hash the other copy on the day. |
+| 3 | Claim left open after a refused launch | Fixed. Release row also when a refused or cancelled launch is confirmed to have started nothing. |
+| 4 | Linux fallback expectation | Fixed. A plan with a qualified Linux fallback freezes one expectation file per machine beside its pinned launch command. |

@@ -114,8 +114,9 @@ that came out of it:
   `--keep-ckpt-at STEP...` for checkpoints the plan names. Leaving the flag out keeps everything, as before.
 - **Finished panels:** `scripts/finalize_panel.py OUT` compresses `results.json` and `ckpt/*.jsonl` with a
   verified read-back; `rust_shop_panel.py --record-from` reads the `.gz`.
-- **Close-out storage step** (`notes/campaign_protocol.md` step 7): after the owner approves the path list, finalize
-  panels at their source before any transfer, write
+- **Close-out storage step** (`notes/campaign_protocol.md` step 7): compress panels at their source before any
+  transfer, verify the copy on the other machine, and only then, with the owner's approval of the path list,
+  finalize (which removes the plain files); write
   `notes/decisions/<experiment>/retention.md`, copy what git cannot carry to the other machine, move kept files to
   `archive/<experiment>/`, remove the job copies, print `scripts/disk_report.py`. Pre-registrations estimate disk use.
 - **Archive:** `archive/` in the home (git-ignored) holds closed experiments. `archive/jru/<old path>` holds what was
@@ -124,7 +125,8 @@ that came out of it:
   jackdaw_0.2.3+scoreapi.597d581/shop13c_s{1,2,3}/final.zip`.
 - **Second copies:** models and raw results that existed on one machine only were copied to the other's
   `~/balatro_backup/from_mac/` or `from_linux/` (sha256 lists in `notes/decisions/disk/backup/`). Before removing any
-  model or raw file, check those lists so a last copy is never removed.
+  model or raw file, find its other copy in those lists and re-hash that copy on the day (the lists are snapshots),
+  so a last copy is never removed.
 - **Linux worktrees (owner, 26 Nov 2026):** at most the coordinator's tree plus two scratch worktrees per active
   experiment. Each new worktree costs about 4 GB on ext4 (a full `data/` copy) until the gzipped CSVs land on its
   branch. Reuse a tree where it is safe; a third scratch tree needs a logged reason (concurrent edits that must stay

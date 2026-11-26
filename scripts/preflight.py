@@ -7,14 +7,16 @@ leaving a check out is a bad expectation file, not a pass; a stage with no model
 Relative paths resolve against `job`; `python` must be absolute.
   job: the job copy. kind: "training" or "evaluation".
   python: the launch interpreter; its engine_provenance() runs in the job copy. engine_wheel_sha256: the wheel sha256
-    that provenance must report. Evaluation also needs a venv folder named py-rust023 and official True.
+    that provenance must report. packages: {distribution: version} the interpreter must have (python, torch, numpy,
+    stable-baselines3, sb3-contrib, gymnasium as the plan pins them; "python" is the interpreter version). Evaluation also needs a venv folder named py-rust023 and official True.
   host or host_from: a host, bare "Mac.lan" or prefixed "mac:Mac.lan", or a record file with a "host" key; equals
     gethostname(). After a drift, the fresh write-once record is named in host_from by a logged amendment.
   pins: {path: sha256}; every model must have a pin, and the native module goes here too.
   models: each needs a readable JSON manifest.json in its run folder (the parent of ckpt/).
   notes: relative paths inside the job copy that must exist there.
-  workers: at most the physical cores. out, min_free_gb: the output must be absent or an empty folder (a fresh run),
-    or with resume true a folder holding its manifest.json; free GB on its filesystem.
+  workers: at most the physical cores. out, min_free_gb: the output must be absent (a fresh run; trainers and panels
+    create it themselves), or, with resume naming the launcher's receipt in it (manifest.json, binding.json), hold
+    that receipt; the launcher still compares the identity. Free GB on its filesystem.
   mac_power (required on macOS): "ac" (`pmset -g batt` says Now drawing from 'AC Power') or "owner:<log row ts>",
     the owner's battery permission for this launch.
 
@@ -44,12 +46,16 @@ from typing import Callable
 
 OFFICIAL_VENV = "py-rust023"
 AC = "Now drawing from 'AC Power'"
-PROVENANCE = ("import json,sys; sys.path.insert(0,'scripts'); import balatro_wrappers as b; "
-              "print(json.dumps(b.engine_provenance()))")
+PROVENANCE = ("import json,sys,platform,importlib.metadata as md; sys.path.insert(0,'scripts'); "
+              "import balatro_wrappers as b\n"
+              "def v(n):\n try: return platform.python_version() if n == 'python' else md.version(n)\n"
+              " except md.PackageNotFoundError: return None\n"
+              "print(json.dumps(dict(b.engine_provenance(), packages={n: v(n) for n in sys.argv[1:]})))")
 KEYS = {"job": str, "kind": str, "python": str, "engine_wheel_sha256": str, "host": str, "host_from": str,
         "pins": dict, "models": list, "notes": list, "workers": int, "out": str, "min_free_gb": (int, float),
-        "resume": bool, "mac_power": str}
-REQUIRED = {"job", "kind", "python", "engine_wheel_sha256", "pins", "models", "notes", "workers", "out", "min_free_gb"}
+        "packages": dict, "resume": str, "mac_power": str}
+REQUIRED = {"job", "kind", "python", "engine_wheel_sha256", "packages", "pins", "models", "notes", "workers", "out",
+            "min_free_gb"}
 
 
 def _pmset() -> str:
@@ -66,9 +72,10 @@ def _physical_cores() -> int:
     return machine.physical_cores()
 
 
-def _provenance(python: str, job: Path) -> dict:
-    """engine_provenance() as the target interpreter sees it from the job copy (-B: no bytecode written)."""
-    r = subprocess.run([python, "-B", "-c", PROVENANCE], cwd=str(job), stdout=subprocess.PIPE,
+def _provenance(python: str, job: Path, names=()) -> dict:
+    """engine_provenance() and the named package versions as the target interpreter sees them from the job copy (-B:
+    no bytecode written)."""
+    r = subprocess.run([python, "-B", "-c", PROVENANCE, *names], cwd=str(job), stdout=subprocess.PIPE,
                        stderr=subprocess.PIPE, universal_newlines=True, timeout=180)
     lines = r.stdout.strip().splitlines()
     if r.returncode != 0 or not lines:
@@ -111,12 +118,15 @@ def check_python(e, job, env):
     bad = [] if not ev or venv == OFFICIAL_VENV else [
         "{}: expected the official venv {} for evaluation, found {}".format(py, OFFICIAL_VENV, venv)]
     try:
-        prov = env.provenance(py, job)
+        prov = env.provenance(py, job, sorted(e["packages"]))
     except Exception as x:                    # an ImportError here is itself the wrong-interpreter case
         return "", bad + ["{}: expected engine_provenance() from {}, found {}: {}".format(py, job, type(x).__name__, x)]
     if prov.get("wheel_sha256") != e["engine_wheel_sha256"]:
         bad.append("{}: expected engine wheel sha256 {}, found {} (wheel {})".format(
             py, e["engine_wheel_sha256"], prov.get("wheel_sha256"), prov.get("wheel")))
+    got = prov.get("packages") or {}
+    bad += ["{}: expected {} {}, found {}".format(py, n, want, got.get(n))
+            for n, want in sorted(e["packages"].items()) if got.get(n) != want]
     if ev and prov.get("official") is not True:
         bad.append("{}: expected engine_provenance() official True for evaluation, found {!r} (wheel {})".format(
             py, prov.get("official"), prov.get("wheel")))
@@ -188,20 +198,19 @@ def check_workers(e, job, env):
 
 def check_out(e, job, env):
     out, bad = rel(job, e["out"]), []
-    if e.get("resume"):
-        if not (out / "manifest.json").is_file():
-            bad.append("{}: expected a resume folder holding its manifest.json, found {}".format(
-                out, "a folder without one" if out.is_dir() else "none"))
-    elif out.exists() and not (out.is_dir() and not any(out.iterdir())):
-        bad.append("{}: expected a fresh output (absent or an empty folder), found {}".format(
-            out, "a non-empty folder" if out.is_dir() else "a file"))
+    if "resume" in e:
+        if not (out / e["resume"]).is_file():
+            bad.append("{}: expected a resume folder holding its receipt {}, found {}".format(
+                out, e["resume"], "a folder without it" if out.is_dir() else "none"))
+    elif os.path.lexists(str(out)):
+        bad.append("{}: expected a fresh output (absent), found {}".format(out, "a folder" if out.is_dir() else "a file"))
     p = out
     while not p.exists() and p.parent != p:   # the output folder may not exist yet; never create it
         p = p.parent
     free, need = env.free_gb(p), e["min_free_gb"]
     if free < need:
         bad.append("{}: expected at least {} GB free, found {:.1f} GB".format(p, need, free))
-    return "{} {}, {:.1f} GB free".format(out, "resume" if e.get("resume") else "fresh", free), bad
+    return "{} {}, {:.1f} GB free".format(out, "resume from " + e["resume"] if "resume" in e else "fresh", free), bad
 
 
 def check_mac_power(e, job, env):

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import platform
 import shutil
 import socket
 import subprocess
@@ -22,12 +23,14 @@ AC = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:
 BATTERY = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t80%; discharging; 4:10 remaining\n"
 WHEEL = "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl"
 WHEEL_SHA = "c" * 64
+PACKAGES = {"torch": "2.14.1", "stable-baselines3": "2.9.0"}
 
 
 def fake_env(**kw):
     base = dict(hostname=lambda: "Mac.lan", system=lambda: "Darwin", pmset=lambda: AC, cores=lambda: 15,
                 free_gb=lambda path: 100.0,
-                provenance=lambda python, job: {"wheel": WHEEL, "wheel_sha256": WHEEL_SHA, "official": True})
+                provenance=lambda python, job, names: {"wheel": WHEEL, "wheel_sha256": WHEEL_SHA, "official": True,
+                                                       "packages": {n: PACKAGES.get(n) for n in names}})
     return pf.Env(**{**base, **kw})
 
 
@@ -55,6 +58,7 @@ def make_job(tmp: Path, venv: str = "py-rust023", official: bool = True):
 
 def write_expect(tmp: Path, job: Path, py: Path, **kw) -> str:
     e = {"job": str(job), "kind": "evaluation", "python": str(py), "engine_wheel_sha256": WHEEL_SHA,
+         "packages": dict(PACKAGES),
          "host_from": "receipt.json",
          "pins": {"runs/shop_s1/final.zip": hashlib.sha256(b"model").hexdigest(),
                   "runs/shop_s1/ckpt/m_1000000.zip": hashlib.sha256(b"ckpt").hexdigest()},
@@ -177,18 +181,26 @@ def test_a_note_outside_the_job_copy_fails(tmp_path, capsys):
     assert code == 1 and any(ln.startswith("FAIL notes") and "outside" in ln for ln in lines)
 
 
-@pytest.mark.parametrize("make, resume", [("file", False), ("used", False), ("used", True)])
-def test_output_must_be_fresh_or_a_bound_resume(tmp_path, capsys, make, resume):
+@pytest.mark.parametrize("make, resume, code", [("file", None, 1), ("empty", None, 1), ("used", None, 1),
+                                               ("used", "manifest.json", 1), ("used", "binding.json", 0)])
+def test_output_must_be_fresh_or_a_resume_holding_its_receipt(tmp_path, capsys, make, resume, code):
     job, py = make_job(tmp_path)
     out = job / "out" / "panel"
     out.parent.mkdir()
     if make == "file":
         out.write_text("x")
     else:
-        out.mkdir()
-        (out / "results.json").write_text("{}")             # used, but no manifest.json to resume from
-    code, lines = run(capsys, write_expect(tmp_path, job, py, resume=resume), fake_env())
-    assert code == 1 and any(ln.startswith("FAIL out") for ln in lines)
+        out.mkdir()                                       # an empty folder: the trainer's exclusive mkdir refuses it
+    if make == "used":
+        (out / "binding.json").write_text("{}")           # a round32 p2 dispatcher's receipt, no manifest.json
+    got, lines = run(capsys, write_expect(tmp_path, job, py, resume=resume), fake_env())
+    assert got == code and any(ln.startswith(("FAIL out", "PASS out")) for ln in lines)
+
+
+def test_a_package_version_other_than_the_pinned_one_fails(tmp_path, capsys):
+    job, py = make_job(tmp_path)
+    code, lines = run(capsys, write_expect(tmp_path, job, py, packages={"torch": "2.15.0"}), fake_env())
+    assert code == 1 and any(ln.startswith("FAIL python") and "torch 2.15.0" in ln for ln in lines)
 
 
 def test_drift_recovered_by_a_fresh_record_named_in_host_from(tmp_path, capsys):
@@ -211,7 +223,7 @@ def test_real_cli_run_leaves_the_job_tree_unchanged(tmp_path):
     for name in ("preflight.py", "machine.py"):
         shutil.copy(SCRIPTS / name, job / "scripts" / name)
     expect = write_expect(tmp_path, job, py, host=socket.gethostname(), host_from=None, workers=1, min_free_gb=0,
-                          mac_power="owner:test")
+                          mac_power="owner:test", packages={"python": platform.python_version()})
 
     def snapshot():
         return {str(p): (p.stat().st_size, p.stat().st_mtime_ns) for p in sorted(tmp_path.rglob("*"))}
