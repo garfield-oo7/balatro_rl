@@ -270,8 +270,7 @@ def test_a_smoke_receipt_binds_the_certified_output_and_its_measurements(smoke_o
     assert len(par) == 12 and all(F_(v["archived"]) > 0 and v["e2e"] is not None for v in par.values())
     assert doc["watchdog"]["factor"] == D.dec(D.linux_smoke_factor(2))
     assert D.present_receipts()["smoke_linux"][0] == sha
-    with pytest.raises(FileExistsError):
-        c34.write_receipt(smoke_out)                     # written once
+    assert c34.write_receipt(smoke_out) == (p, sha)     # written once: a retry keeps the complete receipt
     # the receipt now binds the next launch: the Linux pilot reads its candidate rate and charges its time
     nxt = D.derive("pilot", "linux", {"machine": "t", "machine_workers": 2, "available_gb": "8", "swap_used_gb": "0",
                                       "requested": None}, None, D.present_receipts())

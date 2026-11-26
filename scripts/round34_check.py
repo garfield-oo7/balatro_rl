@@ -51,6 +51,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import platform
 import subprocess
 import sys
@@ -811,9 +812,40 @@ def write_receipt(out: Path, other: Path | None = None, archive: Path = ARCHIVE)
     D.RECEIPT_DIR.mkdir(parents=True, exist_ok=True)
     raw = (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode()
     p = D.receipt_path(key)
-    with open(p, "xb") as f:                             # written once; a stage is certified once
-        f.write(raw)
-    return p, sha256(raw)
+    return p, publish_once(p, raw)                       # written once; a stage is certified once
+
+
+def publish_once(path: Path, raw: bytes) -> str:
+    """Publish `raw` at `path` once, all or nothing: the bytes go to a temporary file beside it (flushed and synced),
+    then a hard link creates the final name, which never exists torn. A retry keeps a final file with the same bytes
+    and refuses different ones; an interrupted attempt's temporary file is left in place. Returns the sha256."""
+    path = Path(path)
+    if path.exists():
+        if path.read_bytes() != raw:
+            raise SystemExit(f"{path} exists with other bytes; a published file is never replaced")
+        return sha256(raw)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+    try:
+        view = memoryview(raw)
+        while view:
+            view = view[os.write(fd, view):]
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    try:
+        os.link(tmp, path)
+    except FileExistsError:
+        if path.read_bytes() != raw:
+            raise SystemExit(f"{path} appeared with other bytes; a published file is never replaced")
+    finally:
+        tmp.unlink()
+    dfd = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(dfd)
+    finally:
+        os.close(dfd)
+    return sha256(raw)
 
 
 def stage_evidence(out: Path, stage: str) -> tuple[dict, dict]:
@@ -860,8 +892,7 @@ def export_pairs(out: Path) -> Path:
     w = csv.DictWriter(buf, fieldnames=list(PAIR_COLUMNS), lineterminator="\n")
     w.writeheader()
     w.writerows(rows)
-    with open(p, "x") as f:
-        f.write(buf.getvalue())
+    publish_once(p, buf.getvalue().encode())
     return p
 
 

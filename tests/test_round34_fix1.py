@@ -111,3 +111,28 @@ def test_f14_a_failure_with_no_stream_difference_still_names_one():
     g = game(**{s: [] for s in (*streams, "lhf_exec")})
     got = C.first_difference(g, g, False, ["copy 1 deal 1: hand event 1 has step None"])
     assert got is not None and got["stream"] and got["keys"] == ["copy 1 deal 1: hand event 1 has step None"]
+
+
+# ------------------------------------------------------------------------------------------------ F8
+def test_f8_publication_is_all_or_nothing_and_a_retry_keeps_or_finishes(tmp_path, monkeypatch):
+    p = tmp_path / "receipts" / "pilot.json"
+    p.parent.mkdir()
+    stale = p.parent / ".pilot.json.99.tmp"                  # an interrupted earlier attempt's temporary file
+    stale.write_bytes(b'{"half"')
+    real_write = os.write
+
+    def torn(fd, data):                                       # the process stops in the middle of the bytes
+        real_write(fd, data[:5])
+        raise KeyboardInterrupt
+    monkeypatch.setattr(C.os, "write", torn)
+    with pytest.raises(KeyboardInterrupt):
+        C.publish_once(p, b'{"complete": true}\n')
+    assert not p.exists()                                     # no final path, never a torn one
+    monkeypatch.setattr(C.os, "write", real_write)
+    sha = C.publish_once(p, b'{"complete": true}\n')          # the retry finishes it
+    assert p.read_bytes() == b'{"complete": true}\n' and sha == C.sha256(p.read_bytes())
+    assert stale.read_bytes() == b'{"half"'                   # evidence of the attempt is not deleted
+    assert C.publish_once(p, b'{"complete": true}\n') == sha  # a retry keeps the complete artifact
+    with pytest.raises(SystemExit, match="never replaced"):
+        C.publish_once(p, b'{"other": true}\n')
+    assert p.read_bytes() == b'{"complete": true}\n'
