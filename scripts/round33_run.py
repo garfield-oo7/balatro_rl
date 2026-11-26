@@ -363,7 +363,7 @@ def i0_measure(out: Path) -> dict:
         raise SystemExit(f"round33: {out} is not a whole I0 priced output (kind {man['kind']}, {len(games)} certified "
                          f"games, done.json {done['played']} of {done['games']} played)")
     in_game = sum(float(g["seconds"]) for g in games.values())
-    per_game = round(done["worker_seconds"] / len(games), 3)             # the driver's own rounding
+    per_game = worker_time(done["worker_seconds"], len(games))[1]       # the driver's own rounding
     if not done["worker_seconds"] >= in_game or done["worker_s_per_game"] != per_game:
         raise SystemExit(f"round33: {out}: done.json's worker_s_per_game {done['worker_s_per_game']} is not its "
                          f"worker_seconds {done['worker_seconds']} / {len(games)} games, or those are less than the games' "
@@ -959,12 +959,19 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
             "ckpt_sha256": ck, "ckpt_set_sha256": ckpt_set_sha256(ck), "segment": segment,
             "cached": games - played, "workers": doc["workers"], "chunks": len(chunks(doc)),
             "wall_seconds": round(time.time() - t0, 3), "finish_seconds": round(time.time() - t1, 3),
-            "worker_seconds": round(worker_s, 3), "worker_s_per_game": round(worker_s / played, 3) if played else None,
+            "worker_seconds": worker_time(worker_s, played)[0], "worker_s_per_game": worker_time(worker_s, played)[1],
             "bytes": size, "bytes_per_game": round(size / games, 1), "results_bytes": (out / "results.json").stat().st_size,
             "ckpt_bytes": wd.tree_bytes(out / "ckpt"), "machine": machine.summary()}
     write_atomic(out, "done.json", json.dumps(done, indent=1, sort_keys=True) + "\n", watchdog_pid)
     print(f"round33 done: {json.dumps(done, sort_keys=True)}", flush=True)
     return done
+
+
+def worker_time(worker_s: float, played: int) -> tuple[float, float | None]:
+    """(worker_seconds, worker_s_per_game) as done.json records them: the seconds rounded to 3 places, and the per-game
+    value from those recorded seconds (one rounding on both sides, so the I0 price check recomputes it exactly)."""
+    ws = round(worker_s, 3)
+    return ws, (round(ws / played, 3) if played else None)
 
 
 def ckpt_sha256(out: Path) -> dict[str, str]:
