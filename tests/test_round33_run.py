@@ -67,6 +67,12 @@ def on_mac(monkeypatch):
 
 
 @pytest.fixture
+def on_linux(monkeypatch):
+    """This host reads as the Linux box, so a Linux I0 report binds a Linux evidence run (the tests run on either host)."""
+    monkeypatch.setattr(R, "host_id", lambda: R.HOST_PINS["linux"])
+
+
+@pytest.fixture
 def mac_i0(pins, on_mac, tmp_path_factory) -> dict:
     """A passing Mac I0 report for this checkout and runtime: 15 workers, 7.0 worker-s and 200,000 bytes per game."""
     return {"report": i0_report(tmp_path_factory.mktemp("i0") / "mac.json", "mac", 15)}
@@ -479,7 +485,7 @@ def test_mac_workers_must_be_the_priced_count(pins, on_mac, tmp_path):
         evidence(tmp_path / "o", "b1", 16, rep)
 
 
-def test_linux_needs_the_mac_report_and_converts_the_cap(pins, tmp_path):
+def test_linux_needs_the_mac_report_and_converts_the_cap(pins, on_linux, tmp_path):
     lin = i0_report(tmp_path / "linux.json", "linux", 7, price=15.0, bpg=210000)
     with pytest.raises(SystemExit, match="Mac I0 report"):
         evidence(tmp_path / "o1", "b1", 7, lin)
@@ -510,7 +516,7 @@ def test_untimed_finish_probe(pins, on_mac, tmp_path):
         evidence(tmp_path / "o4" / "out", "b1", 13, i0_report(tmp_path / "m4.json", "mac", 13, price=7.2, finish=1.2))
 
 
-def test_linux_exact_cap_probe(pins, tmp_path):
+def test_linux_exact_cap_probe(pins, on_linux, tmp_path):
     """Sol r3 finding 4 (LINUX_EXACT_CAP), A1 "Linux eligibility": b1 at Mac W=12, 7.2 worker-s fills 9000 s exactly, so
     the Mac's own final write (0.01 s per 24 games: +6.25 s) breaks the Mac fit and Linux never runs it. With no Mac
     final write, the Linux cap is floor(9000 x (12 / 7.2) / (7 / 6.0)) = floor(12,857.14) = 12,857 s, and Linux W=7 at
@@ -542,7 +548,7 @@ def test_chunk_concurrency_probe(pins):
     R.check_manifest(R.build_manifest("fixture", "AO1C", 1, 600, 10**8, {P1: [989000]}))     # 1 game: 1 chunk
 
 
-def test_pinned_a_fallback_probe(pins, tmp_path):
+def test_pinned_a_fallback_probe(pins, on_linux, tmp_path):
     """Sol r2 finding 8 (PINNED_A_FALLBACK), Interface v2 F: with no Mac I0 report, Linux (a) uses the pinned Mac
     reference 11/7.0 games/s (1800 s x 11/7 = 2,829 games >= 900) with its Linux I0 price, disk projection and fit;
     b1 and b2 never do. A Mac report, when given, decides instead."""
@@ -981,15 +987,16 @@ WATCHDOG =ROOT / "scripts" / "round33_watchdog.py"
 TICK = "0.1"
 
 
-def watchdog(out: Path, child: str, time_cap="60", disk_cap="100000000", grace="1", wait=True, mac=False,
+def watchdog(out: Path, child: str, time_cap="60", disk_cap="100000000", grace="1", wait=True, mac=None,
              tick=TICK):
-    """The watchdog on `child`; `mac` runs it under the Mac host rule (round33_watchdog.MAC) on any host."""
+    """The watchdog on `child`; `mac` True or False runs it under the Mac or the Linux host rule
+    (round33_watchdog.MAC) on any host; None, this host's rule."""
     args = ["--out", str(out), "--time-cap", time_cap, "--disk-cap", disk_cap, "--tick", tick, "--grace", grace, "--",
             sys.executable, "-c", child]
     cmd = [sys.executable, str(WATCHDOG), *args]
-    if mac:
+    if mac is not None:
         cmd = [sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
-               f"import round33_watchdog as W; W.MAC = True; sys.exit(W.main({args!r}))"]
+               f"import round33_watchdog as W; W.MAC = {mac!r}; sys.exit(W.main({args!r}))"]
     proc = subprocess.Popen(cmd)
     if wait:
         proc.wait(timeout=60)
@@ -1476,14 +1483,17 @@ def test_linux_wall_pause_probe(tmp_path):
     assert json.loads((out / W.CAPPED).read_text())["reason"] == "time"
 
 
+HOST_RULE = "mac" if W.MAC else "linux"                  # the rule this host's watchdog keeps (the tests run on both)
+
+
 def write_ledger(out: Path, rows: list[dict]) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    full = [{**{c: "0" for c in W.COLUMNS}, "note": "", "rule": "linux", **r} for r in rows]
+    full = [{**{c: "0" for c in W.COLUMNS}, "note": "", "rule": HOST_RULE, **r} for r in rows]
     (out / W.LEDGER).write_text("\t".join(W.COLUMNS) + "\n" + "".join("\t".join(str(r[c]) for c in W.COLUMNS) + "\n"
                                                                      for r in full))
 
 
-def crashed(out: Path, ago: float, tick: str = "2.0", boot: str | None = None, rule: str = "linux") -> float:
+def crashed(out: Path, ago: float, tick: str = "2.0", boot: str | None = None, rule: str | None = None) -> float:
     """A ledger whose segment 1 watchdog died `ago` seconds (by the recovery clock) after its last tick (no exit row),
     its child group gone, on this boot unless `boot` is given, under host rule `rule`. Returns that tick's recovery
     clock as logged."""
@@ -1491,6 +1501,7 @@ def crashed(out: Path, ago: float, tick: str = "2.0", boot: str | None = None, r
     dead.wait()
     c, t = W.recovery_clock() - ago, time.time() - ago
     boot = W.boot_id() if boot is None else boot
+    rule = HOST_RULE if rule is None else rule
     write_ledger(out, [{"segment": 1, "event": "start", "epoch": f"{t - 2:.3f}", "clock": f"{c - 2:.3f}",
                         "boot": boot, "active": "0.000", "child": dead.pid, "tick": tick, "rule": rule},
                        {"segment": 1, "event": "tick", "epoch": f"{t:.3f}", "clock": f"{c:.3f}", "boot": boot,
@@ -1700,7 +1711,7 @@ def test_linux_resume_charges_the_gap_since_the_last_row(tmp_path):
     stopped_cleanly(out, mac=False)
     time.sleep(4.0)
     marker = tmp_path / "started"
-    assert watchdog(out, f"open({str(marker)!r}, 'w')", time_cap="3").returncode == W.CAPPED_EXIT
+    assert watchdog(out, f"open({str(marker)!r}, 'w')", time_cap="3", mac=False).returncode == W.CAPPED_EXIT
     rows = ledger(out)
     assert not marker.exists() and float(rows[-1]["active"]) >= float(rows[-1]["epoch"]) - float(rows[0]["epoch"])
 
@@ -1714,7 +1725,7 @@ def test_linux_resume_after_a_clean_stop_with_no_bound_never_certifies(tmp_path)
     (out / W.LEDGER).write_text(text.replace(f"\t{W.boot_id()}\t", "\tanother-boot\t"))
     marker = tmp_path / "started"
     for _ in range(2):
-        assert watchdog(out, f"open({str(marker)!r}, 'w')").returncode == W.REFUSED_EXIT and not marker.exists()
+        assert watchdog(out, f"open({str(marker)!r}, 'w')", mac=False).returncode == W.REFUSED_EXIT and not marker.exists()
     assert ledger(out)[-1]["event"] == "unbounded"
     with pytest.raises(SystemExit, match="bound|exit row"):
         W.audit(out)
