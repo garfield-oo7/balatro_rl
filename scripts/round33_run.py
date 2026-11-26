@@ -419,9 +419,10 @@ def i0_price(rep: dict, kind: str, what: str, folder: Path) -> tuple[Price, dict
     priced outputs it read, else SystemExit: tool "round33 i0" passing, made with plain Python from a clean tree at
     this run's git trees and code pins, on the frozen I0 list; the arm passing with no error, its numbers in range,
     coverage passed for b1 and b2; every check KIND_CHECKS names passing (AO1C i, SHAO1C ii and RAO1C iii, iv,
-    passes_agree for every run; RR78AO1C's for b2). The report is an index (Sol r3 finding 3): the check verdicts are
-    the report's, and every number is its arms' priced outputs' in the report's own folder, `folder/<arm>`
-    (round33_i0's layout), each certified and re-derived (i0_derived) for every arm KIND_CHECKS names."""
+    passes_agree for every run; RR78AO1C's for b2). The report is an index (Sol r3 finding 3): each check verdict, and the
+    run arm's coverage, must equal what `round33_i0.recheck` recomputes from the I0 records in the report's own folder
+    (r4 fix), and every number is its arms' priced outputs' there, `folder/<arm>` (round33_i0's layout), each certified
+    and re-derived (i0_derived) for every arm KIND_CHECKS names."""
     import round33_step1 as s1
     arm = KIND_ARMS[kind][0]
     if rep["tool"] != I0_TOOL:
@@ -458,12 +459,18 @@ def i0_price(rep: dict, kind: str, what: str, folder: Path) -> tuple[Price, dict
         num[k] = Fraction(v)
     if kind != "a" and x.get("coverage_pass") is not True:
         raise SystemExit(f"round33: the {what}'s {arm} coverage did not pass (coverage_pass {x.get('coverage_pass')!r})")
+    import round33_i0                                    # r4 fix: the verdicts are recomputed from the I0 records
+    again = round33_i0.recheck(Path(folder), tuple(KIND_CHECKS[kind]), report=rep)
     for a, names in KIND_CHECKS[kind].items():
         checks = rep["arms"][a].get("checks") if isinstance(rep["arms"].get(a), dict) else None
         for c in names:
             got = checks.get(c) if isinstance(checks, dict) else None
-            if not isinstance(got, dict) or got.get("pass") is not True:
-                raise SystemExit(f"round33: the {what}'s {a} check {c} does not pass ({got!r}); run ({kind}) needs it")
+            if not isinstance(got, dict) or got.get("pass") is not True or got != again[a].get(c):
+                raise SystemExit(f"round33: the {what}'s {a} check {c} {got!r} is not passing as its I0 records "
+                                 f"recompute it ({again[a].get(c)!r}); run ({kind}) needs it")
+    if kind != "a" and (again[arm]["coverage"].get("pass") is not True or again[arm]["coverage"] != x.get("coverage")):
+        raise SystemExit(f"round33: the {what}'s {arm} coverage {x.get('coverage')!r} is not passing as its I0 records "
+                         f"recompute it ({again[arm]['coverage']!r})")
     sets = {a: i0_derived(rep, a, what, Path(folder)) for a in KIND_CHECKS[kind]}
     return Price(rep["workers"], num["price_worker_s"], num["bytes_per_game"], num["finish_seconds"],
                  x["priced_games"]), sets

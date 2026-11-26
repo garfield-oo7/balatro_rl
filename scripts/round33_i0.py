@@ -36,7 +36,8 @@ One command on the run host:
 5. **Coverage.** RAO1C needs 2 executed R trades, RR78AO1C 2 RR rerolls, over the arm's games. Short: the next games
    of the I0 list (`--ext-step` at a time) up to 60; AO1C plays the same games, and both arms price them (step 3).
 6. **Report.** OUT/i0_report.json (written atomically) and OUT/i0_summary.txt (Interface v2 D: `tree_clean`,
-   `optimize`; per arm `roster_sha256`, `priced_games`, `finish_seconds`, `coverage_pass`, `checks`, `error`). Each
+   `optimize`; per arm `roster_sha256`, `priced_games`, `finish_seconds`, `coverage_pass`, `checks`, `error`, and
+   `trace_sha256`, the sha256 of every trace-pass record file the checks read, by path relative to OUT). Each
    run arm's `pass` is its launch decision (prereg "What a failure does"): an identity-check failure in AO1C
    (shared), SHAO1C or RAO1C blocks every run; one in RR78AO1C, or a coverage miss after 60 games, blocks that arm
    only. An exception in RR78AO1C's own work (its trace pass and extension, its priced pass, its checks) becomes its
@@ -47,6 +48,10 @@ One command on the run host:
    `pass`: nothing blocks every run. Exit 0: (a), (b1) and (b2) all launch; 2: (a) launches and (b1) or (b2) does
    not, each of (b1) and (b2) launching by its own arm's `pass` (a (b2)-only failure exits 2 with RAO1C passing, so
    (a) and (b1) launch); 1: nothing launches. Python run with -O is refused.
+7. **Recheck** (`recheck`, r4 fix). Admission recomputes the checks from OUT's records alone (the certified priced
+   outputs, the trace files as `trace_sha256` binds them, the inventory-checked C2-O archive, the committed list) with
+   the batch's own `arm_checks`, and admits a run only when each check it needs is recomputed as passing and equal to
+   the report's. No game is played.
 
 Development off the frozen block: `--dev-list FILE` (an `i0_text` table) whose deals are all in 974000-974999 or
 989000-989099; the I0 admission's list rule is then widened to those deals in this process only, and the report's
@@ -55,6 +60,7 @@ tool is "round33 i0 dev". A 939xxx deal is never played in dev mode.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -82,7 +88,10 @@ FIRST_FAILURES = 10
 REPORT_KEYS = ("tool", "git_head", "code_pins", "host", "machine", "workers", "engine", "deps", "tree_clean",
                "optimize", "i0_list_sha256", "arms", "pass")
 ARM_KEYS = ("pass", "error", "checks", "games", "priced_games", "roster_sha256", "price_worker_s", "bytes_per_game",
-            "finish_seconds", "coverage", "coverage_pass", "results_sha256", "price")
+            "finish_seconds", "coverage", "coverage_pass", "results_sha256", "price", "trace_sha256")
+#: the C2-O roots `recheck` reads by default, the first that exists: the Linux copy, then the Mac's own archive (the
+#: bytes are checked against the Stage C inventory either way)
+ARCHIVES = (s1.ARCHIVE, Path.home() / "personal_projects/balatro_rl/archive/shop26c/out/c2o")
 
 
 # ------------------------------------------------------------------------------------------------ the game list
@@ -342,16 +351,60 @@ def load_lines(ckpt: Path) -> dict[Key, dict]:
     return {(a, d): g for a, d, g in s1.iter_run(ckpt)}
 
 
+def parse_traces(path: Path, lines) -> dict[Key, dict]:
+    out: dict[Key, dict] = {}
+    for line in lines:
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        k = (r["agent"], int(r["deal"]))
+        if k in out:
+            raise ValueError(f"{path}: {k} traced twice")
+        out[k] = r
+    return out
+
+
 def load_traces(folder: Path) -> dict[Key, dict]:
     out: dict[Key, dict] = {}
     for p in sorted((Path(folder) / "traces").glob("*.jsonl")):
-        for line in s1.open_lines(p):
-            r = json.loads(line)
-            k = (r["agent"], int(r["deal"]))
-            if k in out:
-                raise ValueError(f"{p}: {k} traced twice")
-            out[k] = r
+        merge(out, parse_traces(p, s1.open_lines(p)), f"{p}")
     return out
+
+
+def record_files(folder: Path) -> list[Path]:
+    """The trace-pass record files under `folder`: its game lines (ckpt/) and trace records (traces/)."""
+    return sorted(p for p in Path(folder).rglob("*") if p.name.endswith((".jsonl", ".jsonl.gz")))
+
+
+def trace_records(out: Path, arm: str, listed: dict[str, str] | None) -> tuple[dict[Key, dict], dict[Key, dict]]:
+    """(game lines, trace records) of `arm`'s trace pass in the I0 folder `out`, as the report's `trace_sha256`
+    (`listed`) binds them: the record files under OUT/trace/<arm> are exactly the listed ones, each hashes to its
+    entry, and its games are parsed from the bytes that were hashed. SystemExit naming the file otherwise."""
+    out = Path(out)
+    if not isinstance(listed, dict) or not listed:
+        raise SystemExit(f"round33 i0: {arm} has no trace_sha256; no trace-pass record is bound to the report")
+    on_disk = {str(p.relative_to(out)) for p in record_files(out / "trace" / arm)}
+    if on_disk != set(listed):
+        raise SystemExit(f"round33 i0: {out / 'trace' / arm}: files not in trace_sha256 {sorted(on_disk - set(listed))}, "
+                         f"listed but absent {sorted(set(listed) - on_disk)}")
+    lines: dict[Key, dict] = {}
+    traces: dict[Key, dict] = {}
+    for rel, sha in sorted(listed.items()):
+        p = out / rel
+        raw = p.read_bytes()
+        if (got := hashlib.sha256(raw).hexdigest()) != sha:
+            raise SystemExit(f"round33 i0: {p}: sha256 {got} is not the report's trace_sha256 {sha}")
+        text = (gzip.decompress(raw) if p.name.endswith(".gz") else raw).decode().split("\n")
+        try:
+            if p.parent.name == "ckpt":
+                merge(lines, {(a, d): g for a, d, g in s1._games([(p, text)])}, f"{arm} trace lines")
+            elif p.parent.name == "traces":
+                merge(traces, parse_traces(p, text), f"{arm} traces")
+            else:
+                raise ValueError("not a ckpt/ or traces/ record file")
+        except (ValueError, KeyError) as e:
+            raise SystemExit(f"round33 i0: {p}: {type(e).__name__}: {e}")
+    return lines, traces
 
 
 def merge(into: dict, more: dict, what: str) -> None:
@@ -531,6 +584,23 @@ def info_unscripted(arm: str, keys: list[Key], lines: dict[Key, dict], arch: dic
     return {**result(n, fails), "gating": False}
 
 
+def arm_checks(arm: str, ks: list[Key], lines: dict[str, dict[Key, dict]], traces: dict[str, dict[Key, dict]],
+               priced: dict[Key, dict], arch: dict[Key, dict]) -> tuple[dict, dict]:
+    """(checks, coverage) of a played and priced arm on its roster `ks`, from the trace-pass lines and records of every
+    arm (by arm), the arm's priced lines and the C2-O records: the batch's verdicts, and `recheck`'s."""
+    if arm == "AO1C":
+        c = {"i": check_i([("priced", priced), ("trace", lines[arm])], arch)}
+    elif arm == "SHAO1C":
+        c = {"ii": check_ii(ks, traces[arm], traces["AO1C"], lines[arm])}
+    else:
+        c = {"iii": check_iii(arm, ks, traces[arm], traces["AO1C"], lines[arm]),
+             "iv": check_iv(arm, ks, traces[arm], lines[arm], sale_reaches_buy),
+             "info_unscripted_equals_c2o": info_unscripted(arm, ks, lines[arm], arch)}
+    c["passes_agree"] = passes_agree(arm, ks, priced, lines[arm])
+    cov = coverage(arm, ks, lines[arm]) if arm in RULE_KIND else {}
+    return c, {**cov, "pass": cov["count"] >= COVERAGE_MIN} if cov else {}
+
+
 def same_identity(games: list[dict]) -> tuple[dict, dict]:
     """(identity.engine, identity.s26c.deps), the same in every game, or SystemExit."""
     eng = {json.dumps(g["identity"]["engine"], sort_keys=True) for g in games}
@@ -577,6 +647,7 @@ class Batch:
         self.lines: dict[str, dict[Key, dict]] = {a: {} for a in ARMS}
         self.traces: dict[str, dict[Key, dict]] = {a: {} for a in ARMS}
         self.n: dict[str, int] = {a: 0 for a in ARMS}
+        self.sha: dict[str, dict[str, str]] = {a: {} for a in ARMS}
 
     def play(self, arm: str, keys: list[Key]) -> None:
         new = [k for k in keys if k not in self.traces[arm]]
@@ -591,6 +662,8 @@ class Batch:
         trace_pass(folder, arm, lists, self.workers)
         merge(self.lines[arm], load_lines(folder / "ckpt"), f"{arm} trace lines")
         merge(self.traces[arm], load_traces(folder), f"{arm} traces")
+        self.sha[arm].update({str(p.relative_to(self.out)): hashlib.sha256(p.read_bytes()).hexdigest()
+                              for p in record_files(folder)})
 
     def extend(self, arm: str, keys: list[Key], n: int, step: int) -> int:
         """`arm` on the first `n` games, then `step` more at a time until it has coverage or the list ends: the
@@ -626,9 +699,7 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
     nb = sum(p == "base" for *_, p in rows)
     if chunk_games is not None:
         check_chunks(lists_of(rows[:nb]), workers, chunk_games)
-    arch: dict[Key, dict] = {}
-    for a, deals in lists_of(rows).items():
-        arch.update({(a, d): json.loads(x) for d, x in s1.index_copy(a, archive, deals).items()})
+    arch = archive_records(rows, archive)
     errors: dict[str, str | None] = dict.fromkeys(ARMS)
 
     def own(arm: str, fn: Callable, *a):
@@ -650,21 +721,6 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
         print(f"round33 i0 priced {arm}: {n[arm]} games at W={workers}, chunk {cg}", flush=True)
         return priced_pass(out / arm, arm, lists, workers, cg, time_cap, disk_cap), load_lines(out / arm / "ckpt")
 
-    def arm_checks(arm: str) -> tuple[dict, dict]:
-        """(checks, coverage) of a played and priced arm."""
-        ks = keys[:n[arm]]
-        if arm == "AO1C":
-            c = {"i": check_i([("priced", priced[arm]), ("trace", b.lines[arm])], arch)}
-        elif arm == "SHAO1C":
-            c = {"ii": check_ii(ks, b.traces[arm], b.traces["AO1C"], b.lines[arm])}
-        else:
-            c = {"iii": check_iii(arm, ks, b.traces[arm], b.traces["AO1C"], b.lines[arm]),
-                 "iv": check_iv(arm, ks, b.traces[arm], b.lines[arm], sale_reaches_buy),
-                 "info_unscripted_equals_c2o": info_unscripted(arm, ks, b.lines[arm], arch)}
-        c["passes_agree"] = passes_agree(arm, ks, priced[arm], b.lines[arm])
-        cov = coverage(arm, ks, b.lines[arm]) if arm in RULE_KIND else {}
-        return c, {**cov, "pass": cov["count"] >= COVERAGE_MIN} if cov else {}
-
     b = Batch(out, trace_workers)
     n: dict[str, int | None] = {"SHAO1C": nb}
     b.play("SHAO1C", keys[:nb])
@@ -680,7 +736,8 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
     engine, deps = same_identity([g for m in (*priced.values(), *b.lines.values()) for g in m.values()])
     checks, cov = {}, {}
     for arm in ARMS:
-        checks[arm], cov[arm] = own(arm, arm_checks, arm) or ({}, {})
+        checks[arm], cov[arm] = own(arm, lambda a: arm_checks(a, keys[:n[a]], b.lines, b.traces, priced[a], arch),
+                                    arm) or ({}, {})
     ident = {arm: errors[arm] is None and all(c["pass"] for c in checks[arm].values() if c.get("gating", True))
              for arm in ARMS}
     head, pins = r33.git_head(), r33.code_pins()
@@ -698,7 +755,7 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
                      "price_worker_s": p.get("worker_s_per_game"), "bytes_per_game": p.get("bytes_per_game"),
                      "finish_seconds": p.get("finish_seconds"), "coverage": cov[arm],
                      "coverage_pass": cov[arm].get("pass") is True if arm in RULE_KIND else True,
-                     "results_sha256": p.get("results_sha256"), "price": price[arm]}
+                     "results_sha256": p.get("results_sha256"), "price": price[arm], "trace_sha256": b.sha[arm]}
     report = {"tool": DEV_TOOL if dev else TOOL, "git_head": head, "code_pins": pins,
               "host": {"id": r33.host_id(), "name": __import__("platform").node()}, "machine": machine.summary(),
               "workers": workers, "engine": engine, "deps": deps, "tree_clean": clean, "optimize": sys.flags.optimize,
@@ -707,6 +764,59 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
     code = 0 if all(go.values()) else 2 if go["a"] else 1
     write_report(out, report, go)
     return report, code
+
+
+def archive_records(rows: list[tuple[int, str, int, str]], archive: Path) -> dict[Key, dict]:
+    """The C2-O record of every listed game (`round33_step1.index_copy`: inventory-checked)."""
+    arch: dict[Key, dict] = {}
+    for a, deals in lists_of(rows).items():
+        arch.update({(a, d): json.loads(x) for d, x in s1.index_copy(a, archive, deals).items()})
+    return arch
+
+
+def committed_rows() -> list[tuple[int, str, int, str]]:
+    """The committed frozen I0 list (round33_run.I0_LIST), refused unless it hashes to I0_SHA256."""
+    raw = r33.I0_LIST.read_bytes()
+    if (got := hashlib.sha256(raw).hexdigest()) != s1.I0_SHA256:
+        raise SystemExit(f"round33 i0: {r33.I0_LIST} hashes to {got}, not the frozen I0 list {s1.I0_SHA256}")
+    return parse_i0_text(raw.decode())
+
+
+def recheck(folder: Path, arms: tuple[str, ...] = ARMS, rows: list[tuple[int, str, int, str]] | None = None,
+            report: dict | None = None, archive: Path | None = None) -> dict[str, dict[str, dict]]:
+    """{arm: {check name: result, "coverage": coverage}} for `arms`, recomputed from the I0 folder alone with the
+    batch's `arm_checks`; no game is played. Each arm's roster is the prefix of `rows` (default: the committed list)
+    its certified priced output OUT/<arm> played (`round33_run.certify`, read through `iter_certified`); its trace-pass
+    lines and records, and AO1C's, are the files the report's `trace_sha256` binds (`trace_records`); the C2-O records
+    come from `archive` (default: the first of ARCHIVES that exists), inventory-checked. `report` is the I0 report
+    already loaded (default: OUT/i0_report.json). An unreadable, missing or altered record is a SystemExit."""
+    out = Path(folder)
+    rep = json.loads((out / "i0_report.json").read_text()) if report is None else report
+    rows = committed_rows() if rows is None else rows
+    keys = [(a, d) for _, a, d, _ in rows]
+    lines: dict[str, dict[Key, dict]] = {}
+    traces: dict[str, dict[Key, dict]] = {}
+    priced: dict[str, dict[Key, dict]] = {}
+    ks: dict[str, list[Key]] = {}
+    try:
+        for arm in dict.fromkeys(("AO1C", *arms)):
+            x = rep["arms"].get(arm)
+            lines[arm], traces[arm] = trace_records(out, arm, x.get("trace_sha256") if isinstance(x, dict) else None)
+            done = r33.certify(out / arm)
+            lists = json.loads((out / arm / "manifest.json").read_text())["deals"]["lists"]
+            n = next((n for n in range(1, len(rows) + 1) if lists_of(rows[:n]) == lists), None)
+            if n is None:
+                raise SystemExit(f"round33 i0: {out / arm} played no prefix of the I0 list")
+            ks[arm] = keys[:n]
+            priced[arm] = {(a, d): g for a, d, g in s1.iter_certified(out / arm, done["ckpt_sha256"])}
+        arch = archive_records(rows, archive or next((a for a in ARCHIVES if a.is_dir()), ARCHIVES[0]))
+        got = {}
+        for arm in arms:
+            c, cov = arm_checks(arm, ks[arm], lines, traces, priced[arm], arch)
+            got[arm] = {**c, "coverage": cov}
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise SystemExit(f"round33 i0: the recheck of {out} cannot read its records: {type(e).__name__}: {e}")
+    return got
 
 
 def summary_text(report: dict, go: dict) -> str:

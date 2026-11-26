@@ -347,6 +347,8 @@ class World:
     def trace_pass(self, folder, arm, lists, workers):
         self._play("trace", arm, lists, Path(folder) / "ckpt")
         self.at[str(folder)] = ("trace", arm, lists)
+        (Path(folder) / "traces").mkdir(parents=True)                  # a record file, for the report's trace_sha256
+        (Path(folder) / "traces" / f"{arm}.jsonl").write_text(json.dumps(lists) + "\n")
 
     def keys(self, where):
         what, arm, lists = self.at[str(where)]
@@ -499,3 +501,96 @@ def test_optimized_python_is_refused(tmp_path):
     p = subprocess.run([sys.executable, "-O", str(ROOT / "scripts" / "round33_i0.py"), "--out", str(tmp_path / "o"),
                         "--workers", "1", "--dev-list", str(f)], capture_output=True, text=True)
     assert p.returncode == 1 and "-O" in (tmp_path / "o" / "i0_failed.json").read_text()
+
+
+# ------------------------------------------------------------------------------------------------ admission re-derives
+from test_round33_run import evidence, i0_report, on_mac, pins  # noqa: E402,F401  (fixtures and helpers)
+
+RECHECK = I.recheck                                  # the real one, whatever a fixture of test_round33_run stubs in
+
+
+def test_the_report_binds_every_trace_record_file_by_sha256(tmp_path, monkeypatch):
+    """Property 1 (r4 fix): each arm's trace_sha256 lists every trace-pass record file in the I0 folder."""
+    World(monkeypatch, world_games(r_swaps=(974000, 974002)))
+    code, rep, out = run_main(tmp_path)
+    assert code == 0
+    for arm in I.ARMS:
+        files = sorted((out / "trace" / arm).rglob("*.jsonl"))
+        assert files and rep["arms"][arm]["trace_sha256"] == {
+            str(p.relative_to(out)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+
+
+def test_admission_refuses_checks_its_i0_records_do_not_back(pins, on_mac, tmp_path, monkeypatch):
+    """r4 probe CHECKS_SELF_REPORTED: a hand-made report whose checks say pass while listing failures, beside certified
+    priced outputs but with no trace pass, admits no run."""
+    monkeypatch.setattr(I, "recheck", RECHECK)
+    bad = {"pass": True, "n_fail": 5, "games": 24, "failures": ["deal x: trace differs"]}
+    rep = i0_report(tmp_path / "i0" / "mac.json", "mac", 15,
+                    arm={"RAO1C": {"checks": {"iii": bad, "iv": bad, "passes_agree": bad}}, "AO1C": {"checks": {"i": bad}}})
+    assert not (rep.parent / "trace").exists()
+    with pytest.raises(SystemExit, match="trace"):
+        evidence(tmp_path / "b1", "b1", 15, rep)
+    assert not (tmp_path / "b1" / "manifest.json").exists()
+
+
+def test_admission_needs_each_check_recomputed_as_the_report_says(pins, on_mac, tmp_path, monkeypatch):
+    """Property 2: every check the run needs, and the run arm's coverage, must be recomputed from the I0 records as
+    passing and equal to the report's."""
+    cov = {a: {"coverage": {"what": w, "count": 2, "need": 2, "games": 24, "pass": True}}       # as the batch writes it
+           for a, w in (("RAO1C", "executed R trades"), ("RR78AO1C", "RR rerolls"))}
+    rep = i0_report(tmp_path / "i0" / "mac.json", "mac", 15, arm=cov)
+    doc = json.loads(rep.read_text())
+    seen = []
+
+    def recheck_as(changes):
+        def recheck(folder, arms, rows=None, report=None, archive=None):
+            seen.append((Path(folder), tuple(arms), report == doc))
+            got = {a: {**copy.deepcopy(doc["arms"][a]["checks"]), "coverage": doc["arms"][a]["coverage"]} for a in arms}
+            for (a, c), v in changes.items():
+                got[a][c] = v
+            return got
+        monkeypatch.setattr(I, "recheck", recheck)
+
+    recheck_as({})
+    evidence(tmp_path / "ok", "b2", 15, rep)
+    assert seen and set(seen) == {(rep.parent, tuple(I.ARMS), True)}       # build and admit each recheck
+    for kind, (a, c), v in (("b1", ("RAO1C", "iv"), {"pass": False}), ("a", ("AO1C", "i"), {"pass": True, "n": 1}),
+                            ("b2", ("RR78AO1C", "passes_agree"), {"pass": False}),
+                            ("b1", ("RAO1C", "coverage"), {"count": 1, "pass": False})):
+        recheck_as({(a, c): v})
+        with pytest.raises(SystemExit, match="recompute"):
+            evidence(tmp_path / f"{kind}{a}{c}", kind, 15, rep)
+
+
+def trace_folder(tmp_path):
+    """An I0 folder with one trace batch of one game (a checkpoint line and its trace record) and their sha256s."""
+    out = tmp_path / "out"
+    b = out / "trace" / "AO1C" / "b00"
+    (b / "ckpt").mkdir(parents=True)
+    (b / "traces").mkdir()
+    line = {**game(974001), "identity": {**game()["identity"], "model_sha256": I.s1.PINS[P1]}}
+    (b / "ckpt" / "x.jsonl").write_text(json.dumps(line) + "\n")
+    (b / "traces" / "x.jsonl").write_text(json.dumps(rec(trace())) + "\n")
+    return out, {str(p.relative_to(out)): hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in (b / "ckpt" / "x.jsonl", b / "traces" / "x.jsonl")}
+
+
+def test_trace_records_are_read_only_as_the_report_hashed_them(tmp_path):
+    """Property 2: a trace record file that is missing, altered or not listed refuses the recheck."""
+    out, listed = trace_folder(tmp_path)
+    lines, traces = I.trace_records(out, "AO1C", listed)
+    assert list(lines) == [K] and traces[K]["trace"] == trace()
+    p = out / "trace/AO1C/b00/traces/x.jsonl"
+    good = p.read_bytes()
+    p.write_bytes(good.replace(b"h1", b"h9"))
+    with pytest.raises(SystemExit, match="sha256"):
+        I.trace_records(out, "AO1C", listed)
+    p.unlink()
+    with pytest.raises(SystemExit, match="x.jsonl"):
+        I.trace_records(out, "AO1C", listed)
+    p.write_bytes(good)
+    (p.parent / "y.jsonl").write_bytes(good)
+    with pytest.raises(SystemExit, match="y.jsonl"):
+        I.trace_records(out, "AO1C", listed)
+    with pytest.raises(SystemExit, match="trace_sha256"):
+        I.trace_records(out, "AO1C", None)
