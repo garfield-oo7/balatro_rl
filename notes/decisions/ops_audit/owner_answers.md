@@ -9,3 +9,13 @@
 | 5 | Mac storage | Compress each finished panel at its close-out; leave old files for later. | Campaign step 7: finalize panels at the source before any transfer between machines. Thread: "ops rules build". |
 | 6 | Clean-up approvals | One round with exact path lists. | The ops-rules thread prepares one path-list round for the items no close-out owns (`~/balatro_backup/from_mac/jru`, older plain panels, `.cache/jru_score_api`) after second-copy checks. shop26 paths stay with the shop26 close-out; Round 32 worktrees with Round 32's owner. Nothing is removed without the owner's approval of the list. |
 | 7 | When to land `data-csv-gz` | At the start of Round 33, as planned. | Round 32 closed at 02:02 SGT on 26 Nov, and Round 33 has started, so it lands now (see 1). |
+
+## Round 2 (26 Nov 2026, 12:46 SGT, in the Ops rules build thread)
+
+| # | Question | Answer | Rule or action taken from it |
+|---|---|---|---|
+| 8 | Remove Round 33's 14 finished agent worktrees (about 60 GB under `~/personal_projects/balatro_rl/.claude/worktrees/`)? | Yes, now. | Sent to the Round 33 Step 1 thread at 12:46 SGT with the 14 paths and checks (head in origin/round33, clean, unused; `git worktree remove` without force). |
+| 9 | (owner's own instruction) | Pause everything after Round 33's current work, until the owner sits down to go through the whole project (tomorrow at the earliest, or later when they say). | Steered at 12:46 SGT: Round 33 Step 1 (after the removal), the data-csv-gz landing (finish the current test step, stop before merging unless already merged) and the shop26 Stage C close-out (finish the current step). This thread holds the ops-rules merge and the housekeeping units. |
+
+Still open for the sit-down: whether a sub-agent's worktree counts toward the scratch-worktree cap; merging the ops rules
+(an accept-on-probes vote, or one short Sol check of the round-3 fixes); who signs off a fix after round 3; housekeeping H1, H6, H8, H9.
