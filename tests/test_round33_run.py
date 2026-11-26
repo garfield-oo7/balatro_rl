@@ -47,6 +47,9 @@ def pins(monkeypatch):
     engine owner adds them; a stand-in here, for admission only)."""
     monkeypatch.setattr(R, "model_sha", lambda a: R.MODEL_PINS[a])
     monkeypatch.setattr(R, "tree_clean", lambda *a, **k: True, raising=False)   # the dev tree is dirty while editing
+    import round33_i0                       # the synthetic I0 folders have no trace pass; the recheck has its own tests
+    monkeypatch.setattr(round33_i0, "recheck", lambda folder, arms, report, **k: {
+        a: {**report["arms"][a]["checks"], "coverage": report["arms"][a]["coverage"]} for a in arms})
     for arm in R.ALL_ARMS:
         if arm not in rss.ARMS:
             monkeypatch.setitem(rss.ARMS, arm, dict(rss.ARMS["AO1C"]))
@@ -408,7 +411,7 @@ def i0_report(path: Path, where: str, w: int, price=7.0, bpg=200000, finish=0, a
     arms = {a: {"pass": True, "checks": {c: {"pass": True} for c in ARM_CHECKS[a]}, "games": 24,
                 "price_worker_s": price, "bytes_per_game": bpg, "finish_seconds": finish, "priced_games": 24,
                 "roster_sha256": roster_sha(24), "coverage_pass": True, "error": None, "price": {},
-                "coverage": {"what": rule[a], "count": 2, "need": 2, "games": 24} if a in rule else {}}
+                "coverage": {"what": rule[a], "count": 2, "need": 2, "games": 24, "pass": True} if a in rule else {}}
             for a in R.ALL_ARMS}
     for a, fields in (arm or {}).items():
         arms[a] = {**arms[a], **fields}
@@ -1836,19 +1839,27 @@ def registry_rows(path: Path) -> list[list[str]]:
 
 
 def test_one_launch_per_evidence_kind(pins, on_mac, tmp_path):
-    """fix4 property 1: admitting an evidence run (a, b1, b2) appends kind, OUT basename, manifest sha256 and UTC time to
-    round33_launches.tsv beside OUT. A second OUT of the same kind beside it is refused, at `manifest` and at `run`'s
-    admission alike; the same OUT is admitted again."""
+    """fix4 property 1: a watched launch of an evidence run (a, b1, b2) appends kind, OUT basename, manifest sha256 and
+    UTC time to round33_launches.tsv beside OUT. A manifest alone registers nothing, so a manifest may be replaced in a
+    new OUT before launch. After the launch row, a second OUT of the same kind beside it is refused, at `manifest` and
+    at `run`'s admission alike; the launched OUT is admitted again."""
     import shutil
     rep = i0_report(tmp_path / "i0" / "mac.json", "mac", 15)
     runs = tmp_path / "runs"
-    doc = evidence(runs / "b1", "b1", 15, rep)
     reg = runs / "round33_launches.tsv"
+    evidence(runs / "b1_first", "b1", 15, rep)                           # manifested, never launched
+    assert not reg.exists()
+    doc = evidence(runs / "b1", "b1", 15, rep)                           # a replacement before launch is admitted
+    R.register(runs / "b1", "b1", R.manifest_sha(runs / "b1"), launch=True)      # run's launch row (watched only)
     assert [r[:3] for r in registry_rows(reg)] == [["b1", "b1", R.manifest_sha(runs / "b1")]]
     assert R.admit(runs / "b1", i0={"report": str(rep)}) == doc
+    R.register(runs / "b1", "b1", R.manifest_sha(runs / "b1"), launch=True)      # a resume adds no row
+    assert len(registry_rows(reg)) == 1
     with pytest.raises(SystemExit, match="launch"):
         evidence(runs / "b1_rescue", "b1", 15, rep)
     assert not (runs / "b1_rescue" / "manifest.json").exists()
+    with pytest.raises(SystemExit, match="launch"):
+        R.admit(runs / "b1_first", i0={"report": str(rep)})              # the unlaunched first OUT is refused now
     (runs / "b1_copy").mkdir()
     shutil.copy(runs / "b1" / "manifest.json", runs / "b1_copy" / "manifest.json")
     with pytest.raises(SystemExit, match="launch"):
@@ -1857,6 +1868,24 @@ def test_one_launch_per_evidence_kind(pins, on_mac, tmp_path):
     with pytest.raises(SystemExit, match="launch"):
         evidence(runs / "b1", "b1", 15, rep)
     assert {r[0] for r in registry_rows(reg)} == {"b1"} and {r[1] for r in registry_rows(reg)} == {"b1"}
+
+
+def test_the_watched_run_writes_the_launch_row_before_any_game(pins, on_mac, tmp_path, monkeypatch):
+    """fix4 property 1: `run` appends the launch row after admission and the watchdog check, before it plays."""
+    rep = i0_report(tmp_path / "i0" / "mac.json", "mac", 15)
+    out = tmp_path / "runs" / "b1"
+    evidence(out, "b1", 15, rep)
+    seen = []
+    monkeypatch.setattr(R, "check_watchdog", lambda o, d: None)
+    monkeypatch.setattr(R, "watchdog_segment", lambda: 1)
+
+    def stop(o, d):
+        seen.append(registry_rows(o.parent / R.REGISTRY))
+        raise SystemExit("stop before any game")
+    monkeypatch.setattr(R, "play", stop)
+    with pytest.raises(SystemExit, match="stop before any game"):
+        R.run(out, i0={"report": str(rep)})
+    assert [r[:3] for r in seen[0]] == [["b1", "b1", R.manifest_sha(out)]]
 
 
 def test_certify_of_an_evidence_out_needs_its_launch_registry(tmp_path):

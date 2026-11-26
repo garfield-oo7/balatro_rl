@@ -692,7 +692,7 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
     import machine
     if sys.flags.optimize or not __debug__:
         raise SystemExit("round33 i0: Python runs with -O; the shadow's and R's assertions would not run")
-    clean, code0 = tree_clean(), (r33.git_head(), r33.code_pins())
+    clean, code0 = tree_clean(), (r33.git_trees(), r33.code_pins())     # trees, not the commit (A1.1)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     keys = [(a, d) for _, a, d, _ in rows]
@@ -741,7 +741,7 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
     ident = {arm: errors[arm] is None and all(c["pass"] for c in checks[arm].values() if c.get("gating", True))
              for arm in ARMS}
     head, pins = r33.git_head(), r33.code_pins()
-    clean = clean and tree_clean() and (head, pins) == code0          # no commit or checkout mid-batch either
+    clean = clean and tree_clean() and (r33.git_trees(), pins) == code0   # no code change mid-batch either
     go = launches(ident, {arm: cov[arm].get("pass") is True for arm in RULE_KIND})
     if not clean:                                        # the batch did not measure the commit: nothing launches
         go = dict.fromkeys(go, False)

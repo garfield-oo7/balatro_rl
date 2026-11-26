@@ -34,10 +34,11 @@ never given (GB = 10^9 bytes):
 | (b1) | 9000 s | 1.25 x the Mac report's bytes per game x 15,000 |
 | (b2) | 5400 s | 1.25 x the Mac report's bytes per game x 7,500 |
 
-**One launch per evidence kind** (fix4 property 1). Admission of a run (a), (b1) or (b2), at `manifest` and at `run`
-alike, appends kind, OUT basename, manifest sha256 and UTC time to the launch registry `round33_launches.tsv` beside
-OUT (append-only, once per OUT), and refuses a kind the registry already lists under another OUT basename or
-manifest, or a new manifest for a kind already listed (a removed OUT is never launched again). certify needs that
+**One launch per evidence kind** (fix4 property 1). A watched `run` of (a), (b1) or (b2) appends kind, OUT basename,
+manifest sha256 and UTC time to the launch registry `round33_launches.tsv` beside OUT when it is admitted, before any
+game (append-only, once per OUT). Admission, at `manifest` and at `run` alike, refuses a kind the registry already
+lists under another OUT basename or manifest (a removed OUT is never launched again). An OUT that was only manifested
+(never launched) is not listed, so a manifest may be replaced in a new OUT before launch (for example a new W). certify needs that
 registry beside an evidence OUT, listing exactly this OUT for its kind: copy it along with OUT.
 
 **Head binding by tree** (amendment A1.1, fix4 property 7). A manifest records the commit (`git`, for people) and the
@@ -658,15 +659,16 @@ def launches(out: Path) -> list[dict]:
     return [dict(zip(REGISTRY_COLUMNS, x)) for x in lines[1:]]
 
 
-def register(out: Path, kind: str, msha: str) -> None:
+def register(out: Path, kind: str, msha: str, launch: bool = False) -> None:
     """Admission of evidence run `kind` on OUT with manifest `msha`: refused when the registry beside OUT lists `kind`
-    under another OUT basename or manifest; else (kind, OUT basename, manifest sha256, UTC time) is appended once."""
+    under another OUT basename or manifest; at a watched launch (`launch`), (kind, OUT basename, manifest sha256, UTC
+    time) is appended once."""
     out = Path(out).resolve()
     mine = [r for r in launches(out) if r["kind"] == kind]
     if other := [r for r in mine if (r["out"], r["manifest_sha256"]) != (out.name, msha)]:
         raise SystemExit(f"round33: run ({kind}) was launched already as {other[0]['out']} (manifest "
                          f"{other[0]['manifest_sha256']}, {out.parent / REGISTRY}); one launch per evidence kind")
-    if not mine:
+    if launch and not mine:
         p = out.parent / REGISTRY
         with open(p, "a") as f:
             if f.tell() == 0:
@@ -932,6 +934,8 @@ def run(out: Path, sha256: str | None = None, i0: dict | None = None) -> dict:
               f"republished under segment {segment}", flush=True)
     doc = admit(out, sha256, i0)
     check_watchdog(out, doc)
+    if doc["kind"] in EVIDENCE_KINDS:                    # the launch row: written by the watched run, before any game
+        register(out, doc["kind"], manifest_sha(out), launch=True)
     msha, watchdog_pid = manifest_sha(out), None if segment is None else os.getppid()
     print(f"round33 run {doc['kind']} {doc['arm']}: {sum(len(v) for v in doc['deals']['lists'].values())} games on "
           f"{doc['workers']} workers; manifest {msha}; [machine] {machine.summary()}", flush=True)
