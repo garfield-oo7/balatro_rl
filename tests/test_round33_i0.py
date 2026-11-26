@@ -99,12 +99,12 @@ def test_auto_chunks_fill_the_workers():
 # ------------------------------------------------------------------------------------------------ (i)
 def test_i_passes_equal_and_fails_a_perturbed_archive_line():
     g = game(events=[{"rule": "", "action": "BuyCard"}])
-    assert I.check_i([("priced", {K: g})], {K: copy.deepcopy(g)})["pass"]
+    assert I.check_i([K], [("priced", {K: g})], {K: copy.deepcopy(g)})["pass"]
     bad = copy.deepcopy(g)
     bad["events"][0]["action"] = "SellJoker"
-    r = I.check_i([("priced", {K: g})], {K: bad})
+    r = I.check_i([K], [("priced", {K: g})], {K: bad})
     assert not r["pass"] and "events" in r["failures"][0]
-    assert not I.check_i([("trace", {K: g})], {})["pass"]           # no archive record
+    assert not I.check_i([K], [("trace", {K: g})], {})["pass"]           # no archive record
 
 
 # ------------------------------------------------------------------------------------------------ (ii)

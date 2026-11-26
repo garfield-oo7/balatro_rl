@@ -333,7 +333,8 @@ KIND_ARM = {"a": "SHAO1C", "b1": "RAO1C", "b2": "RR78AO1C"}
 
 I0_LIST = ROOT / "notes" / "decisions" / "rust_port" / "round33" / "i0_list.tsv"
 I0_LIST_SHA256 = "60364ca0d2e70ac20d0484620e92e46004be78e2be2f4434e3250b56b517816f"
-ARM_CHECKS = {"AO1C": ("i",), "SHAO1C": ("ii",), "RAO1C": ("iii", "iv", "passes_agree"),
+ARM_CHECKS = {"AO1C": ("i", "passes_agree"), "SHAO1C": ("ii", "passes_agree"),
+              "RAO1C": ("iii", "iv", "passes_agree"),
               "RR78AO1C": ("iii", "iv", "passes_agree")}
 
 
@@ -375,7 +376,8 @@ def priced_output(out: Path, arm: str, x: dict, rep: dict, measured: dict) -> No
     (out / "ckpt").mkdir(parents=True)
     man = {"tool": R.TOOL, "kind": "I0", "arm": arm, "arms": [arm], "agents": list(lists),
            "models": {a: R.MODEL_PINS[a] for a in lists}, "deals": {"lists": lists, "list_sha256": R.list_sha(lists)},
-           "allocation_sha256": None, "code": rep["code_pins"], "git": rep["git_head"], "host": rep["host"],
+           "allocation_sha256": None, "code": rep["code_pins"], "git": rep["git_head"],
+           "trees": R.git_trees(), "host": rep["host"],
            "workers": m["workers"], "chunk_games": 1, "caps": {"time_seconds": 3600, "disk_bytes": 2 * 10**9},
            "i0_report_sha256": None, "i0_mac_report_sha256": None}
     (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n")
@@ -649,11 +651,17 @@ def test_the_manifest_pins_the_priced_outputs(pins, on_mac, tmp_path):
     sets = {a: json.loads((rep.parent / a / "done.json").read_text())["ckpt_set_sha256"]
             for a in ("AO1C", "SHAO1C", "RAO1C")}
     assert doc["i0_ckpt_set_sha256"] == sets and doc["i0_report_sha256"] == hashlib.sha256(rep.read_bytes()).hexdigest()
+    assert doc["i0_done_sha256"] == {
+        a: hashlib.sha256((rep.parent / a / "done.json").read_bytes()).hexdigest() for a in sets
+    }
+    # The manifest also refuses an incorrect receipt hash even when the report and OUT agree.
+    refused({**doc, "i0_done_sha256": {**doc["i0_done_sha256"], "SHAO1C": "0" * 64}}, "i0_done_sha256",
+            {"report": rep})
     import shutil
     shutil.rmtree(rep.parent / "SHAO1C")                                 # scratch only: the test's own tmp folder
     priced_output(rep.parent / "SHAO1C", "SHAO1C", {"priced_games": 24, "roster_sha256": roster_sha(24)},
                   {**json.loads(rep.read_text()), "workers": 15}, {"swaps": 3})
-    with pytest.raises(SystemExit, match="i0_ckpt_set_sha256"):
+    with pytest.raises(SystemExit, match="done_sha256"):
         R.admit(tmp_path / "o", i0={"report": rep})
 
 
@@ -1214,13 +1222,16 @@ finally:
 """
 
 
-def fake_driver(out: Path, verify: float = 0.0, after: float = 0.0) -> str:
+def fake_driver(out: Path, verify: float = 0.0, after: float = 0.0, pin_model: bool = False) -> str:
     """The real `round33_run.py run` on a fixture OUT with play and verify faked (the games appear as checkpoint lines;
     verify takes `verify` seconds and passes); the process stays `after` seconds once run() returns or fails."""
     if not (out / "manifest.json").exists():
         R.write_manifest(out, R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000, 989001]}, chunk_games=1))
+    driver = FAKE_DRIVER
+    if pin_model:
+        driver = driver.replace("import round33_run as R", "import round33_run as R\nR.model_sha = R.MODEL_PINS.__getitem__")
     return (f"SCRIPTS, OUT, AGENT, VERIFY, AFTER = {str(ROOT / 'scripts')!r}, {str(out)!r}, {P1!r}, {verify}, {after}\n"
-            + FAKE_DRIVER)
+            + driver)
 
 
 def kill_watchdog_when(proc: subprocess.Popen, out: Path, ready) -> None:
@@ -2340,12 +2351,12 @@ def test_child_exit_zero_after_stop_and_done_certifies(tmp_path):
 
 def test_sigterm_after_done_can_resume_and_republish(tmp_path, pins):
     out = tmp_path / "out"
-    child = fake_driver(out, after=20)
+    child = fake_driver(out, after=20, pin_model=True)
     caps = {"time_cap": "600", "disk_cap": str(10**8)}
     proc = watchdog(out, child, wait=False, **caps)
     try:
-        for _ in range(500):
-            if (out / "done.json").exists():
+        for _ in range(2000):
+            if (out / "done.json").exists() or proc.poll() is not None:
                 break
             time.sleep(0.01)
         assert (out / "done.json").exists()
@@ -2357,7 +2368,7 @@ def test_sigterm_after_done_can_resume_and_republish(tmp_path, pins):
         if proc.poll() is None:
             proc.terminate()
             proc.wait(timeout=10)
-    assert watchdog(out, fake_driver(out), **caps).returncode == 0
+    assert watchdog(out, fake_driver(out, pin_model=True), **caps).returncode == 0
     assert R.certify(out)["segment"] == 2
 
 

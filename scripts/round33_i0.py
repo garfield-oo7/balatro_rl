@@ -88,7 +88,7 @@ FIRST_FAILURES = 10
 REPORT_KEYS = ("tool", "git_head", "code_pins", "host", "machine", "workers", "engine", "deps", "tree_clean",
                "optimize", "i0_list_sha256", "arms", "pass")
 ARM_KEYS = ("pass", "error", "checks", "games", "priced_games", "roster_sha256", "price_worker_s", "bytes_per_game",
-            "finish_seconds", "coverage", "coverage_pass", "results_sha256", "price", "trace_sha256")
+            "finish_seconds", "coverage", "coverage_pass", "results_sha256", "done_sha256", "price", "trace_sha256")
 #: the C2-O roots `recheck` reads by default, the first that exists: the Linux copy, then the Mac's own archive (the
 #: bytes are checked against the Stage C inventory either way)
 ARCHIVES = (s1.ARCHIVE, Path.home() / "personal_projects/balatro_rl/archive/shop26c/out/c2o")
@@ -181,7 +181,8 @@ def priced_pass(out: Path, arm: str, lists: dict[str, list[int]], workers: int, 
                 time_cap: int, disk_cap: int) -> dict:
     """One arm's whole roster through the real driver (kind I0): manifest, admission, run. Returns its price fields,
     measured from the certified output by `round33_run.i0_measure` (the same function admission re-derives them with:
-    games, worker_s_per_game, bytes_per_game, finish_seconds, results_sha256), and done.json's chunks and wall time."""
+    games, worker_s_per_game, bytes_per_game, finish_seconds, results_sha256, done_sha256), and done.json's chunks
+    and wall time."""
     doc = r33.build_manifest("I0", arm, workers, time_cap, disk_cap, lists, chunk_games)
     games = sum(len(v) for v in lists.values())
     if len(r33.chunks(doc)) < workers:
@@ -193,7 +194,8 @@ def priced_pass(out: Path, arm: str, lists: dict[str, list[int]], workers: int, 
     if m["games"] != games:
         raise SystemExit(f"round33 i0: {out} measured {m['games']} games, {games} listed (new --out)")
     game_s = sum(float(g.get("seconds", 0.0)) for _, _, g in s1.iter_run(Path(out) / "ckpt"))
-    return {**{k: m[k] for k in ("games", "worker_s_per_game", "bytes_per_game", "finish_seconds", "results_sha256")},
+    return {**{k: m[k] for k in ("games", "worker_s_per_game", "bytes_per_game", "finish_seconds", "results_sha256",
+                                "done_sha256")},
             "games_per_s": round(workers / m["worker_s_per_game"], 4), "in_game_s_per_game": round(game_s / games, 3),
             "workers": workers, "chunk_games": chunk_games, "chunks": done["chunks"], "wall_seconds": done["wall_seconds"]}
 
@@ -424,13 +426,16 @@ def present(keys: list[Key], *maps: tuple[str, dict]) -> list[str]:
     return [f"{k}: no {name}" for name, m in maps for k in keys if k not in m]
 
 
-def check_i(lines: list[tuple[str, dict[Key, dict]]], arch: dict[Key, dict]) -> dict:
-    """(i): every AO1C line, from every pass, equals its C2-O record (whole game)."""
-    fails, n = [], 0
+def check_i(keys: list[Key], lines: list[tuple[str, dict[Key, dict]]], arch: dict[Key, dict]) -> dict:
+    """(i): each pass has the AO1C roster and every line equals its whole C2-O record."""
+    roster = set(keys)
+    fails, n = present(keys, *lines), 0
     for name, m in lines:
         for k, g in sorted(m.items()):
             n += 1
-            if k not in arch:
+            if k not in roster:
+                fails.append(f"{name} {k}: outside the AO1C roster")
+            elif k not in arch:
                 fails.append(f"{name} {k}: no archive record")
             elif diff := s1.compare(g, arch[k]):
                 fails.append(f"{name} {k}: {diff[:3]}")
@@ -589,7 +594,7 @@ def arm_checks(arm: str, ks: list[Key], lines: dict[str, dict[Key, dict]], trace
     """(checks, coverage) of a played and priced arm on its roster `ks`, from the trace-pass lines and records of every
     arm (by arm), the arm's priced lines and the C2-O records: the batch's verdicts, and `recheck`'s."""
     if arm == "AO1C":
-        c = {"i": check_i([("priced", priced), ("trace", lines[arm])], arch)}
+        c = {"i": check_i(ks, [("priced", priced), ("trace", lines[arm])], arch)}
     elif arm == "SHAO1C":
         c = {"ii": check_ii(ks, traces[arm], traces["AO1C"], lines[arm])}
     else:
@@ -755,7 +760,8 @@ def run_i0(out: Path, rows: list[tuple[int, str, int, str]], workers: int, trace
                      "price_worker_s": p.get("worker_s_per_game"), "bytes_per_game": p.get("bytes_per_game"),
                      "finish_seconds": p.get("finish_seconds"), "coverage": cov[arm],
                      "coverage_pass": cov[arm].get("pass") is True if arm in RULE_KIND else True,
-                     "results_sha256": p.get("results_sha256"), "price": price[arm], "trace_sha256": b.sha[arm]}
+                     "results_sha256": p.get("results_sha256"), "done_sha256": p.get("done_sha256"),
+                     "price": price[arm], "trace_sha256": b.sha[arm]}
     report = {"tool": DEV_TOOL if dev else TOOL, "git_head": head, "code_pins": pins,
               "host": {"id": r33.host_id(), "name": __import__("platform").node()}, "machine": machine.summary(),
               "workers": workers, "engine": engine, "deps": deps, "tree_clean": clean, "optimize": sys.flags.optimize,
