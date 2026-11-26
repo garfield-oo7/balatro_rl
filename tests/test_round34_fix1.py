@@ -136,3 +136,138 @@ def test_f8_publication_is_all_or_nothing_and_a_retry_keeps_or_finishes(tmp_path
     with pytest.raises(SystemExit, match="never replaced"):
         C.publish_once(p, b'{"other": true}\n')
     assert p.read_bytes() == b'{"complete": true}\n'
+
+
+# ------------------------------------------------------------------------------------------------ F2
+def test_f2_probe_export_rejects_a_missing_bound_fresh_receipt(monkeypatch, tmp_path):     # Sol probe 2, mirrored
+    hashes = {k: "b" * 64 for k in ("done_sha256", "ckpt_set_sha256", "results_sha256", "ledger_sha256")}
+    cert = {**hashes, "manifest": {"stage": "panel", "deals": {"lists": D.stage_lists("panel")}, "host_key": "mac",
+                                   "receipts": {"fresh": "f" * 64, "pilot": "c" * 64}},
+            "key": "panel", "manifest_sha256": "a" * 64}
+    own = {"manifest_sha256": cert["manifest_sha256"], "out": tmp_path.name, "certified": hashes}
+    monkeypatch.setattr(D, "certify", lambda _: cert)
+    monkeypatch.setattr(D, "present_receipts", lambda: {"panel": ("d" * 64, own)})
+    monkeypatch.setattr(C, "scan_output", lambda *a: {"failures": []})
+    with pytest.raises(SystemExit, match="fresh"):
+        C.stage_evidence(tmp_path, "panel")
+
+
+def shared_cert(host: str = "linux", active: str = "100", peak: int = 1000, have: dict | None = None) -> dict:
+    """What certify returns for a smoke launched when `have` (default none) held the shared receipts."""
+    man = {"stage": "smoke", "host_key": host, **D.derive("smoke", host, inputs(machine_workers=8), None, have or {})}
+    return {"manifest": man, "key": f"smoke_{host}", "manifest_sha256": "a" * 64, "done_sha256": "b" * 64,
+            "ckpt_set_sha256": "c" * 64, "results_sha256": "d" * 64, "ledger_sha256": "e" * 64, "active": active,
+            "peak_bytes": peak}
+
+
+@pytest.fixture
+def stub_outcome(monkeypatch):
+    calls = []
+
+    def outcome(*a, **k):
+        calls.append(a)
+        return {"status": "PASS", "pass": True}
+    monkeypatch.setattr(C, "smoke_outcome", outcome)
+    return calls
+
+
+def test_f2_a_receipt_refuses_before_any_output_when_a_bound_receipt_changed(receipts, monkeypatch, stub_outcome):
+    receipts("smoke_mac", active="500")
+    cert = shared_cert("linux", have=D.present_receipts())
+    assert cert["manifest"]["receipts"].keys() == {"smoke_mac"}
+    receipts("smoke_mac", active="501")                  # the bound bytes changed after the launch
+    monkeypatch.setattr(D, "certify", lambda out: cert)
+    with pytest.raises(SystemExit, match="smoke_mac receipt the manifest bound"):
+        C.write_receipt(Path("x"))
+    assert not stub_outcome and not D.receipt_path("smoke_linux").exists()
+
+
+def test_f2_later_receipts_outside_the_bindings_stay_compatible(receipts):
+    receipts("smoke_mac")
+    receipts("pilot")
+    cert = shared_cert("linux", have={})                 # a smoke launched before any receipt
+    D.check_bindings(cert["manifest"], D.present_receipts())
+
+
+# ------------------------------------------------------------------------------------------------ F3
+@pytest.fixture
+def static_doc(monkeypatch, receipts):
+    """A manifest built on 'host' for 'stage' (the host id faked; no model file is read)."""
+    def build(stage: str, host: str, fresh_sha: str | None = None, **kw) -> dict:
+        monkeypatch.setattr(D, "host_key", lambda: host)
+        monkeypatch.setattr(R, "host", lambda: {"id": R.HOST_PINS[host], "name": "h"})
+        doc = D.build_manifest(stage, inputs(**kw), fresh_sha)
+        D.check_static(doc)
+        return doc
+    return build
+
+
+def fresh_ready(receipts) -> None:
+    receipts("smoke_mac")
+    receipts("pilot", outcome_host="mac")
+
+
+@pytest.mark.parametrize("field,change,match", [
+    ("deals", lambda d: {**d, "lists": {k: v for k, v in d["lists"].items() if k.startswith("shop13c")}},
+     "committed fresh lists"),
+    ("agents", lambda a: a[:3], "committed fresh lists"),
+    ("host_key", lambda h: "linux", "stage table"),
+    ("host", lambda h: {**h, "id": R.HOST_PINS["linux"]}, "host id"),
+    ("engine", lambda e: {**e, "wheel": "other.whl"}, "wheel"),
+    ("arms", lambda a: [*a, "LH2RR78AOa4"], "plays"),
+    ("caps", lambda c: {**c, "time_seconds": c["time_seconds"] + 1}, "caps"),
+    ("chunk_games", lambda c: 9000, "chunk"),
+    ("workers", lambda w: 999, "chunk"),
+    ("admission", lambda a: {**a, "stage": "pilot"}, "admission"),
+    ("fresh_receipt_sha256", lambda s: "f" * 64, "fresh receipt")])
+def test_f3_certification_refuses_a_manifest_off_the_frozen_stage_pins(static_doc, receipts, field, change, match):
+    fresh_ready(receipts)
+    doc = static_doc("fresh", "mac", machine_workers=12, available="9.6")
+    with pytest.raises(SystemExit, match=match):
+        D.check_static({**doc, field: change(doc[field])})
+
+
+def test_f3_the_narrowed_12_game_smoke_does_not_certify_against_the_real_table(static_doc, monkeypatch):
+    real = D.STAGES["smoke"]
+    monkeypatch.setitem(D.STAGES, "smoke", D.Stage(("smoke_parent",), D.HOSTS, 1, None, None))   # the e2e harness
+    narrowed = static_doc("smoke", "linux", machine_workers=8)
+    monkeypatch.setitem(D.STAGES, "smoke", real)
+    with pytest.raises(SystemExit, match="committed smoke lists"):
+        D.check_static(narrowed)
+
+
+def test_f3_certify_checks_the_frozen_pins_before_anything_else(monkeypatch, tmp_path):
+    (tmp_path / "done.json").write_text("{}")
+    (tmp_path / "manifest.json").write_text(json.dumps({"tool": D.TOOL, "stage": "smoke", "host_key": "linux"}))
+    with pytest.raises(SystemExit, match="manifest needs exactly"):
+        D.certify(tmp_path)                              # check_static runs before anything is attested
+
+
+def test_f3_shared_time_is_reconciled_from_every_committed_receipt(receipts, monkeypatch, stub_outcome):
+    cert = shared_cert("linux", active="50000")          # both smokes manifested before either receipt existed
+    f = F(cert["manifest"]["balance"]["factor"])
+    receipts("smoke_mac", active="1200")
+    monkeypatch.setattr(D, "certify", lambda out: cert)
+    with pytest.raises(SystemExit, match="overdrawn"):
+        C.write_receipt(Path("x"))                       # 50000 / f + 1200 > 14400
+    assert F(50000) / f + 1200 > 14400 >= F(50000) / f + 1000
+    receipts("smoke_mac", active="1000")
+    assert C.write_receipt(Path("x"))[0].exists()
+
+
+def test_f3_reconciliation_reads_active_and_factor_not_the_rounded_charge(receipts, monkeypatch, stub_outcome):
+    cert = shared_cert("linux", active="50000")
+    doc = receipt_doc("smoke_mac", active="1200")
+    doc["watchdog"]["mac_equivalent"] = "0"              # a display value; the charge is active / factor
+    (D.RECEIPT_DIR / "smoke_mac.json").write_text(json.dumps(doc))
+    monkeypatch.setattr(D, "certify", lambda out: cert)
+    with pytest.raises(SystemExit, match="overdrawn"):
+        C.write_receipt(Path("x"))
+
+
+def test_f3_shared_disk_is_reconciled_across_hosts(receipts, monkeypatch, stub_outcome):
+    cert = shared_cert("linux", active="100", peak=200_000_000)
+    receipts("smoke_mac", peak=300_000_001)
+    monkeypatch.setattr(D, "certify", lambda out: cert)
+    with pytest.raises(SystemExit, match="overdrawn"):
+        C.write_receipt(Path("x"))

@@ -501,24 +501,23 @@ def build_manifest(stage: str, inputs: dict, fresh_sha: str | None = None) -> di
             "projected_bytes": None, **der, "admission": admission(stage, fresh_sha)}
 
 
-def check_manifest(doc: dict, fresh_sha: str | None = None) -> None:
-    """Every refusal of a Round 34 launch or resume, before any game: the manifest's shape; the stage's pinned lists,
-    exactly; the six model files and training manifests on disk against their pins (a missing manifest blocks); the
-    code, the git trees, this host and its wheel; a clean tree with the bound receipts committed; the chunking; and
-    `derive` again from the committed receipts, equal to the manifest's bindings and caps. `fresh_sha`: the panel's
-    logged fresh receipt sha256 (a launch input)."""
+def check_static(doc: dict) -> None:
+    """The frozen stage pins a manifest must carry wherever it is read (launch, resume, certification, receipts): its
+    shape; the stage's hosts, the host's pinned id and wheel; the arm; the stage's committed lists exactly; the six
+    model and training-manifest pins; the pinned chunking with a chunk for every worker; the worker admission; the
+    fresh receipt binding (panel only); and the caps: the stage's fixed caps, or the shared balance's."""
     import shop22_check
-    import round34_check as c34
     import rust_scripted_shop as rss
-    R.refuse_optimized("admission")
-    if over := sorted(k for k in os.environ if k.startswith(SCORER_PREFIX)):
-        raise SystemExit(f"round34: a stage runs without scorer overrides (they are in no identity); unset {over}")
     if not isinstance(doc, dict) or sorted(doc) != sorted(MANIFEST_TYPES) or doc.get("tool") != TOOL:
         raise SystemExit(f"round34: the manifest needs exactly {sorted(MANIFEST_TYPES)} with tool {TOOL!r}")
     R.check_types(doc, MANIFEST_TYPES, "manifest")
     stage, host = doc["stage"], doc["host_key"]
-    if stage not in STAGES or host not in HOSTS:
+    if stage not in STAGES or host not in STAGES[stage].hosts:
         raise SystemExit(f"round34: stage {stage!r} on host {host!r} is not in the stage table")
+    if doc["host"]["id"] != R.HOST_PINS[host]:
+        raise SystemExit(f"round34: the manifest's host id {doc['host']['id']} is not the {host} pin")
+    if doc["engine"] != shop22_check.PLATFORM_ENGINES[host]:
+        raise SystemExit(f"round34: the manifest's wheel {doc['engine']} is not the {host} pin")
     if doc["arm"] != ARM or doc["arms"] != [ARM]:
         raise SystemExit(f"round34: every stage plays {ARM} only")
     lists = stage_lists(stage)
@@ -530,35 +529,75 @@ def check_manifest(doc: dict, fresh_sha: str | None = None) -> None:
     if doc["models"] != {a: v[0] for a, v in pins.items()} or \
             doc["training_manifests"] != {a: v[1] for a, v in pins.items()}:
         raise SystemExit("round34: the manifest's model or training-manifest sha256s are not facts 1.3's pins")
-    if bad := [m for a in pins for m in c34.model_failures(a)]:
+    games, chunks = sum(len(v) for v in lists.values()), len(R.chunks(doc))
+    if doc["chunk_games"] != STAGES[stage].chunk_games or not 1 <= doc["workers"] <= min(games, chunks) \
+            or (doc["workers_rule"] or {}).get("workers") != doc["workers"]:
+        raise SystemExit(f"round34: W={doc['workers']} for {games} games in {chunks} chunks of the pinned "
+                         f"{STAGES[stage].chunk_games}; every worker needs a chunk, and W is the worker rule's")
+    fresh_sha = doc["fresh_receipt_sha256"]
+    if (fresh_sha is not None) != (stage == "panel") or (stage == "panel" and doc["receipts"].get("fresh") != fresh_sha):
+        raise SystemExit("round34: only the panel binds the fresh receipt, and it binds it in its receipts too")
+    if doc["admission"] != admission(stage, fresh_sha):
+        raise SystemExit("round34: the manifest's worker admission is not this stage's")
+    st, bal = STAGES[stage], doc["balance"]
+    want = ({"time_seconds": bal.get("time_cap"), "disk_bytes": bal.get("disk_available")} if isinstance(bal, dict)
+            else None) if stage in SHARED else {"time_seconds": st.time_cap, "disk_bytes": st.disk_cap}
+    if doc["caps"] != want:
+        raise SystemExit(f"round34: the manifest's caps {doc['caps']} are not the ones the committed receipts give for "
+                         f"{stage} ({want})")
+
+
+def derive_failures(doc: dict, have: dict) -> list[str]:
+    """`derive` again from the receipts `have`, against the manifest's bindings, worker rule, caps, balance and price."""
+    want = derive(doc["stage"], doc["host_key"], (doc["workers_rule"] or {}).get("inputs") or {},
+                  doc["fresh_receipt_sha256"], have)
+    return sorted(k for k in (*want, "projected_bytes") if doc.get(k) != want.get(k))
+
+
+def check_bindings(doc: dict, have: dict) -> None:
+    """At a receipt and before every export: the receipts the manifest bound at launch, each present at the sha256 it
+    bound (receipts committed later and not bound stay compatible), and `derive` from exactly those reproduces the
+    manifest (so its balance, factor, caps and price follow the prereg rule from them)."""
+    for k, sha in sorted(doc["receipts"].items()):
+        if k not in have or have[k][0] != sha:
+            raise SystemExit(f"round34: the {k} receipt the manifest bound at launch (sha256 {sha}) is "
+                             f"{'missing' if k not in have else 'not those bytes now'}; commit the bound receipts first")
+    if diff := derive_failures(doc, {k: have[k] for k in doc["receipts"]}):
+        raise SystemExit(f"round34: the manifest's {diff} are not the ones its bound receipts give")
+
+
+def check_manifest(doc: dict, fresh_sha: str | None = None) -> None:
+    """Every refusal of a Round 34 launch or resume, before any game: no scorer override; the frozen pins
+    (`check_static`); the six model files and training manifests on disk against their pins (a missing manifest
+    blocks); the code, the git trees, this host and its wheel; a clean tree with the bound receipts committed; the
+    launch input; and `derive` again from the committed receipts, equal to the manifest's bindings and caps.
+    `fresh_sha`: the panel's logged fresh receipt sha256 (a launch input)."""
+    import round34_check as c34
+    R.refuse_optimized("admission")
+    if over := sorted(k for k in os.environ if k.startswith(SCORER_PREFIX)):
+        raise SystemExit(f"round34: a stage runs without scorer overrides (they are in no identity); unset {over}")
+    check_static(doc)
+    host = doc["host_key"]
+    if bad := [m for a in model_pins() for m in c34.model_failures(a)]:
         raise SystemExit("round34: " + "; ".join(bad))
     if doc["code"] != code_pins():
         diff = sorted(k for k in set(code_pins()) | set(doc["code"]) if code_pins().get(k) != doc["code"].get(k))
         raise SystemExit(f"round34: code sha256 differs from the manifest for {diff}")
     if doc["trees"] != R.git_trees():
         raise SystemExit(f"round34: this checkout's git trees {R.git_trees()} are not the manifest's {doc['trees']}")
-    if host != host_key() or doc["host"]["id"] != R.HOST_PINS[host]:
+    if host != host_key():
         raise SystemExit(f"round34: the manifest is for {host} ({doc['host']['id']}); this host is {R.host_id()}")
-    if doc["engine"] != shop22_check.PLATFORM_ENGINES[host] or R.runtime_env()["engine"] != doc["engine"]:
+    if R.runtime_env()["engine"] != doc["engine"]:
         raise SystemExit(f"round34: the runtime's wheel {R.runtime_env()['engine']} is not the {host} pin")
     bound = [f"notes/decisions/rust_port/round34/receipts/{k}.json" for k in doc["receipts"]]
     if not R.tree_clean(ROOT, [f"scripts/{f}" for f in sorted(doc["code"])] + bound):
         raise SystemExit(f"round34: a stage launches from a clean tree with its bound receipts committed (a tracked "
                          f"file differs from HEAD {doc['git']}, or a pinned file is untracked); commit first")
-    games, chunks = sum(len(v) for v in lists.values()), len(R.chunks(doc))
-    if doc["chunk_games"] != STAGES[stage].chunk_games or not 1 <= doc["workers"] <= min(games, chunks):
-        raise SystemExit(f"round34: W={doc['workers']} for {games} games in {chunks} chunks of the pinned "
-                         f"{STAGES[stage].chunk_games}; every worker needs a chunk")
     if fresh_sha != doc["fresh_receipt_sha256"]:
         raise SystemExit(f"round34: the launch input fresh receipt sha256 {fresh_sha} is not the manifest's "
                          f"{doc['fresh_receipt_sha256']}")
-    want = derive(stage, host, (doc["workers_rule"] or {}).get("inputs") or {}, fresh_sha, present_receipts())
-    if diff := sorted(k for k in want if doc.get(k) != want[k]):
+    if diff := derive_failures(doc, present_receipts()):
         raise SystemExit(f"round34: the manifest's {diff} are not the ones the committed receipts give now")
-    if doc["projected_bytes"] != want.get("projected_bytes"):
-        raise SystemExit("round34: the manifest's projected bytes are not the ones the receipts give now")
-    if doc["admission"] != admission(stage, fresh_sha):
-        raise SystemExit("round34: the manifest's worker admission is not this stage's")
 
 
 def write_manifest(out: Path, doc: dict, fresh_sha: str | None = None) -> str:
@@ -848,11 +887,12 @@ def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
 
 
 def certify(out: Path) -> dict:
-    """OUT certified, else SystemExit: no capped.json or invalid.json; done.json bound to OUT's Round 34 manifest, the
+    """OUT certified, else SystemExit: no capped.json or invalid.json; OUT's manifest carries the frozen stage pins
+    (`check_static`: lists, arm, models, host, wheel, chunking, caps); done.json bound to OUT's Round 34 manifest, the
     results bytes and the exact checkpoint set, with no validity problem and ao_check "pass"; the launch registry beside
     OUT lists exactly this OUT for its stage key; and the producing watchdog segment's successful exit is the ledger's
-    last row within both caps, with its checkpoint lines equal to the complete listed game count
-    (round33_run.certified_ledger). Reads OUT and the registry beside it only. Returns what a receipt binds."""
+    last row within both caps, kept under the manifest host's rule, with its checkpoint lines equal to the complete
+    listed game count (round33_run.certified_ledger). Reads OUT and the registry beside it only. Returns what a receipt binds."""
     out = Path(out)
     for name, why in ((wd.CAPPED, "capped"), ("invalid.json", "unresolved")):
         if (out / name).exists():
@@ -861,9 +901,7 @@ def certify(out: Path) -> dict:
         raise SystemExit(f"round34: {out} has no done.json; not finished")
     raw = (out / "done.json").read_bytes()
     done, man, msha = json.loads(raw), json.loads((out / "manifest.json").read_text()), R.manifest_sha(out)
-    if not isinstance(man, dict) or man.get("tool") != TOOL or man.get("stage") not in STAGES \
-            or man.get("host_key") not in HOSTS:
-        raise SystemExit(f"round34: {out / 'manifest.json'} is not a Round 34 stage manifest")
+    check_static(man)                                    # the frozen stage pins, before anything is attested
     key = key_of(man["stage"], man["host_key"])
     games = sum(len(v) for v in man["deals"]["lists"].values())
     if done.get("manifest_sha256") != msha or (done.get("stage"), done.get("key")) != (man["stage"], key):
@@ -885,6 +923,9 @@ def certify(out: Path) -> dict:
     if type(done.get("segment")) is not int:
         raise SystemExit("round34: done.json names no watchdog segment; a stage certifies only by its producing one")
     rows = R.certified_ledger(out, done["segment"], man["caps"], games)
+    if rows[-1]["rule"] != man["host_key"]:
+        raise SystemExit(f"round34: {out / wd.LEDGER} was kept under the {rows[-1]['rule']} rule, the manifest's host "
+                         f"is {man['host_key']}")
     return {"key": key, "manifest": man, "manifest_sha256": msha, "done": done,
             "done_sha256": hashlib.sha256(raw).hexdigest(), "ckpt_set_sha256": done["ckpt_set_sha256"],
             "results_sha256": done["results_sha256"],

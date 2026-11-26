@@ -784,22 +784,32 @@ def panel_outcome(out: Path, cert: dict) -> dict:
 
 
 def write_receipt(out: Path, other: Path | None = None, archive: Path = ARCHIVE) -> tuple[Path, str]:
-    """Certify OUT (round34_run.certify), compute its stage's outcome, reconcile its charge with the shared allocation,
-    and write the `round34-receipt-v1` receipt once (refused when it exists). Returns (path, sha256)."""
+    """Certify OUT (round34_run.certify), require the receipts its manifest bound at launch at those sha256s
+    (round34_run.check_bindings), compute its stage's outcome, reconcile the shared smoke + pilot allocation exactly
+    (unrounded active / factor and peak bytes of every committed shared receipt, plus this output), and publish the
+    `round34-receipt-v1` receipt once (publish_once). Returns (path, sha256)."""
     D = _driver()
     cert = D.certify(out)
     man, key = cert["manifest"], cert["key"]
     stage, host = man["stage"], man["host_key"]
+    have = D.present_receipts()
+    D.check_bindings(man, have)                          # the prerequisite receipts at the sha256s bound at launch
     outcome = {"smoke": lambda: smoke_outcome(out, cert, other, archive), "pilot": lambda: pilot_outcome(out, cert),
                "fresh": lambda: fresh_outcome(out, cert), "panel": lambda: panel_outcome(out, cert)}[stage]()
     active = D.frac(cert["active"])
     factor = (man["balance"] or {}).get("factor")
     mac_eq = active if factor is None else active / D.frac(factor)
-    if stage in D.SHARED:
-        before = sum((D.frac(c["mac_equivalent"]) for c in man["balance"]["charges"].values()), Fraction(0))
-        if before + mac_eq > D.ALLOCATION_S:
-            raise SystemExit(f"{key}: the shared allocation is overdrawn ({D.dec(before + mac_eq)} of "
-                             f"{D.ALLOCATION_S} Mac-equivalent s); unresolved")
+    if stage in D.SHARED:                                # every committed shared receipt, exact, and this output
+        others = {k: d for k, (_, d) in have.items() if k in ("smoke_mac", "smoke_linux", "pilot") and k != key}
+        spent = mac_eq + sum((D.mac_equivalent(D.Charge(d["host"], D.frac(d["watchdog"]["active"]),
+                                                        None if d["watchdog"]["factor"] is None
+                                                        else D.frac(d["watchdog"]["factor"])))
+                              for d in others.values()), Fraction(0))
+        disk = cert["peak_bytes"] + sum(d["watchdog"]["peak_bytes"] for d in others.values())
+        if spent > D.ALLOCATION_S or disk > D.SHARED_DISK:
+            raise SystemExit(f"{key}: the shared smoke + pilot allocation is overdrawn with {sorted(others)} "
+                             f"({D.dec(spent)} of {D.ALLOCATION_S} Mac-equivalent s, {disk} of {D.SHARED_DISK} bytes); "
+                             f"unresolved")
     doc = {"schema": D.RECEIPT_SCHEMA, "stage": stage, "host": host, "key": key, "out": Path(out).resolve().name,
            "manifest_sha256": cert["manifest_sha256"],
            "lists": {n: rss.ROUND34_LIST_SHA256[n] for n in D.STAGES[stage].lists},
@@ -849,13 +859,18 @@ def publish_once(path: Path, raw: bytes) -> str:
 
 
 def stage_evidence(out: Path, stage: str) -> tuple[dict, dict]:
-    """The checks every export runs first: OUT certifies, it is the `stage` output its committed receipt binds (manifest,
-    done, checkpoint set, results and ledger hashes), and every game is still valid. (cert, receipt)."""
+    """The checks every export runs first: OUT certifies, the receipts its manifest bound at launch are committed at
+    those sha256s (round34_run.check_bindings), it is the `stage` output its committed receipt binds (manifest, done,
+    checkpoint set, results and ledger hashes), and every game is still valid. (cert, receipt)."""
     D = _driver()
     cert = D.certify(out)
     if cert["manifest"]["stage"] != stage:
         raise SystemExit(f"{out} is a {cert['manifest']['stage']} output, not {stage}")
     have = D.present_receipts()
+    for k, sha in sorted(cert["manifest"]["receipts"].items()):    # the launch bindings first (Sol r1 2, Gemini 1)
+        if k not in have or have[k][0] != sha:
+            raise SystemExit(f"the {k} receipt {out}'s manifest bound at launch (sha256 {sha}) is "
+                             f"{'missing' if k not in have else 'not those bytes now'}; nothing exported")
     if cert["key"] not in have:
         raise SystemExit(f"no committed {cert['key']} receipt; write it first (round34_check.py receipt)")
     doc = have[cert["key"]][1]
@@ -863,6 +878,7 @@ def stage_evidence(out: Path, stage: str) -> tuple[dict, dict]:
             doc["certified"] != {k: cert[k] for k in ("done_sha256", "ckpt_set_sha256", "results_sha256",
                                                      "ledger_sha256")}:
         raise SystemExit(f"{out} is not the output the {cert['key']} receipt certified")
+    D.check_bindings(cert["manifest"], have)
     if bad := scan_output(out, cert["manifest"]["deals"]["lists"], cert["manifest"]["host_key"])["failures"]:
         raise SystemExit(f"{out}: invalid games: " + "; ".join(bad[:5]))
     return cert, doc

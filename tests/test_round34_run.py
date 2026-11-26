@@ -356,7 +356,7 @@ def test_a_linux_smoke_manifest_pins_and_readmits(clean, tmp_path):
 @needs_models
 @pytest.mark.parametrize("field,value,match", [
     ("models", {}, "model"), ("training_manifests", {}, "training-manifest"), ("agents", [], "deals or agents"),
-    ("workers", 3, "not the ones the committed receipts"), ("caps", {"time_seconds": 99999, "disk_bytes": 1},
+    ("workers", 3, "the worker rule"), ("caps", {"time_seconds": 99999, "disk_bytes": 1},
                                                             "not the ones the committed receipts"),
     ("admission", {"stage": "smoke", "lists": []}, "worker admission"), ("chunk_games", 25, "chunk"),
     ("engine", {"wheel": "x"}, "wheel"), ("arm", "LH2RR78AOa4", "plays")])
