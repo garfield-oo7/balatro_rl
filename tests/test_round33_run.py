@@ -25,6 +25,8 @@ import rust_scripted_shop as rss  # noqa: E402
 P1 = "shop26c2p1_s1+ov2"
 MODEL = ROOT / "runs" / "jackdaw_0.2.3+scoreapi.597d581" / "shop26c2p1_s1" / "final.zip"
 needs_model = pytest.mark.skipif(not MODEL.exists(), reason="needs shop26c2p1_s1's final.zip in runs/")
+LINUX_RULE = pytest.mark.skipif(sys.platform != "linux", reason="the Linux host rule reads CLOCK_BOOTTIME and "
+                                "/proc boot_id; it runs on Linux only (round33_watchdog.MAC follows the platform)")
 FORK = pytest.mark.skipif(__import__("multiprocessing").get_context().get_start_method() != "fork",
                           reason="the synthetic run_job reaches the workers by fork only")
 
@@ -1449,7 +1451,7 @@ CTL = [sys.executable, str(WATCHDOG)]
 BEATS = "import time\nfor i in range(30):\n    open({beat!r}, 'w').write(str(i)); time.sleep(0.05)"
 
 
-@pytest.mark.parametrize("mac", [True, False])
+@pytest.mark.parametrize("mac", [True, pytest.param(False, marks=LINUX_RULE)])
 def test_pausing_is_not_supported_and_every_stop_is_charged(tmp_path, mac):
     """Break-it probe MAC_CONT_STOP (fix4 property 2): there is no pause command, so no interval is ever excluded. `pause
     OUT` is refused and leaves the run alone; a stop made by hand (STOP, then CONT, then STOP again, then CONT) is
@@ -1588,6 +1590,8 @@ def group_gone(pgid: int, timeout: float = 10.0) -> None:
             os.killpg(pgid, 0)
         except ProcessLookupError:
             return
+        except PermissionError:                   # macOS, briefly, while the group is reaped: still running (as
+            pass                                  # round33_watchdog.group_alive reads it)
         time.sleep(0.02)
     raise AssertionError(f"process group {pgid} still runs")
 
@@ -1703,6 +1707,7 @@ def stopped_cleanly(out: Path, mac: bool) -> None:
     group_gone(group)
 
 
+@LINUX_RULE
 def test_linux_resume_charges_the_gap_since_the_last_row(tmp_path):
     """Break-it probe LINUX_GAP (fix4 property 3): under the Linux rule the cap is wall time from launch through the
     final write. A clean stop, 4 s stopped, then a resume on a 3 s cap: the gap since the last ledger row is charged
@@ -1716,6 +1721,7 @@ def test_linux_resume_charges_the_gap_since_the_last_row(tmp_path):
     assert not marker.exists() and float(rows[-1]["active"]) >= float(rows[-1]["epoch"]) - float(rows[0]["epoch"])
 
 
+@LINUX_RULE
 def test_linux_resume_after_a_clean_stop_with_no_bound_never_certifies(tmp_path):
     """fix4 property 3: a Linux resume whose gap has no bound (the boot id changed since the last row) is unbounded:
     refused, then and ever."""
