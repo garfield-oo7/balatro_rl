@@ -271,3 +271,112 @@ def test_f3_shared_disk_is_reconciled_across_hosts(receipts, monkeypatch, stub_o
     monkeypatch.setattr(D, "certify", lambda out: cert)
     with pytest.raises(SystemExit, match="overdrawn"):
         C.write_receipt(Path("x"))
+
+
+# ------------------------------------------------------------------------------------------------ F1
+def test_f1_probe_a_launched_pilot_refuses_an_alternate_output_parent(monkeypatch, tmp_path):    # Sol probe 1
+    monkeypatch.setattr(D, "LEDGER", tmp_path / "launches.tsv")
+    first, second = tmp_path / "first_parent" / "pilot", tmp_path / "second_parent" / "pilot"
+    for out in (first, second):
+        out.mkdir(parents=True)
+        (out / "manifest.json").write_text('{"stage":"pilot","host_key":"linux"}\n')
+    monkeypatch.setattr(D, "check_manifest", lambda *_: None)
+    monkeypatch.setattr(D, "ledger_committed", lambda: True)
+    D.reserve(first, "pilot", "linux", R.manifest_sha(first))
+    assert D.admit(first, R.manifest_sha(first))["stage"] == "pilot"
+    with pytest.raises(SystemExit, match="launch ledger"):
+        D.admit(second, R.manifest_sha(second))
+    with pytest.raises(SystemExit, match="launched already"):
+        D.reserve(second, "pilot", "linux", R.manifest_sha(second))
+
+
+@needs_models
+@on_linux
+def test_f1_one_launch_identity_per_stage_across_outs_and_hosts(clean, tmp_path):
+    doc = D.build_manifest("smoke", inputs(machine_workers=2))
+    D.write_manifest(tmp_path / "run" / "smoke", doc)
+    with pytest.raises(SystemExit, match="launched already"):
+        D.write_manifest(tmp_path / "recovery" / "smoke", doc)
+    with open(D.LEDGER, "a") as f:                       # the Mac checkout's committed pilot row, pulled
+        f.write(f"pilot\tmac\t/Users/x/jobs/round34/run/pilot\t{'a' * 64}\t2026-11-27T00:00:00Z\n")
+    with pytest.raises(SystemExit, match="launched already"):
+        D.reserve(tmp_path / "pilot", "pilot", "linux", "b" * 64)
+    D.reserve(tmp_path / "smoke_mac", "smoke_mac", "mac", "c" * 64)       # the two smokes have their own keys
+    assert [r["key"] for r in D.ledger_rows()] == ["smoke_linux", "pilot", "smoke_mac"]
+
+
+@needs_models
+@on_linux
+def test_f1_run_admits_only_the_committed_row_of_this_host_out_and_manifest(clean, tmp_path, monkeypatch):
+    doc = D.build_manifest("smoke", inputs(machine_workers=2))
+    out = tmp_path / "smoke"
+    sha = D.write_manifest(out, doc)
+    assert D.admit(out, sha) == doc
+    monkeypatch.setattr(D, "ledger_committed", lambda: False)
+    with pytest.raises(SystemExit, match="not committed"):
+        D.admit(out, sha)
+    with pytest.raises(SystemExit, match="uncommitted"):
+        D.write_manifest(out, doc)
+    monkeypatch.setattr(D, "ledger_committed", lambda: True)
+    copy = tmp_path / "copy"
+    copy.mkdir()
+    (copy / "manifest.json").write_bytes((out / "manifest.json").read_bytes())
+    with pytest.raises(SystemExit, match="launch ledger"):
+        D.admit(copy, sha)
+
+
+@needs_models
+@on_linux
+def test_f1_a_manifest_is_replaced_on_its_out_only_before_any_game(clean, tmp_path):
+    out = tmp_path / "smoke"
+    a = D.write_manifest(out, D.build_manifest("smoke", inputs(machine_workers=2)))
+    b = D.write_manifest(out, D.build_manifest("smoke", inputs(machine_workers=3)))   # a deferred first launch
+    assert a != b and D.launch_identity("smoke_linux")["manifest_sha256"] == b
+    with pytest.raises(SystemExit, match="logged"):
+        D.admit(out, a)
+    (out / "ckpt").mkdir()
+    (out / "ckpt" / "x.jsonl").write_text("{}\n")
+    with pytest.raises(SystemExit, match="recorded games"):
+        D.write_manifest(out, D.build_manifest("smoke", inputs(machine_workers=2)))
+
+
+# ------------------------------------------------------------------------------------------------ F4
+def test_f4_launch_inputs_take_one_memory_reading(monkeypatch):
+    import machine
+    readings = iter([8.5] + [7.0] * 10)
+    monkeypatch.setattr(machine, "available_memory_gb", lambda: next(readings))
+    got = D.launch_inputs(None)
+    assert F(got["available_gb"]) == F("8.5")
+    assert got["machine_workers"] == max(1, min(machine.physical_cores(), int((8.5 - 1.5) // 0.75)))
+
+
+def mac_reading(available: str, cores: int = 15) -> dict:
+    a = F(available)
+    return {"machine": "test", "machine_workers": max(1, min(cores, int((a - F("1.5")) // F("0.75")))),
+            "available_gb": available, "swap_used_gb": "0"}
+
+
+@pytest.fixture
+def m046(receipts):
+    receipts("smoke_mac", rss={"m_gb": "0.46", "covered": True})
+    return {k: v for k, v in D.present_receipts().items()}
+
+
+def test_f4_a_first_mac_launch_defers_when_the_window_no_longer_gives_its_w(m046):
+    doc = {"host_key": "mac", "stage": "fresh", "workers": 12}
+    assert D.window_check(doc, mac_reading("8.5"), m046, initial=True)["workers"] == 12
+    with pytest.raises(SystemExit, match="deferred.*W=9"):                   # Sol r1 3: 7 GB gives W=9, not 12
+        D.window_check(doc, mac_reading("7.0"), m046, initial=True)
+    with pytest.raises(SystemExit, match="deferred.*W=15"):                  # more room: write the manifest again
+        D.window_check(doc, mac_reading("16"), m046, initial=True)
+
+
+def test_f4_a_resume_keeps_w_and_defers_below_it(m046):
+    doc = {"host_key": "mac", "stage": "fresh", "workers": 12}
+    assert D.window_check(doc, mac_reading("16"), m046, initial=False)["workers"] == 15
+    with pytest.raises(SystemExit, match="resume keeps W"):
+        D.window_check(doc, mac_reading("7.0"), m046, initial=False)
+
+
+def test_f4_linux_keeps_machine_py_s_pinned_count(m046):
+    assert D.window_check({"host_key": "linux", "stage": "pilot", "workers": 8}, mac_reading("2"), m046, True) == {}

@@ -9,7 +9,9 @@
 
 One OUT per stage (per host for the smoke). `manifest` derives everything a launch binds from the committed lists, the
 model pins, this checkout, this host and the committed receipts of earlier stages (`round34_check.py receipt` writes
-them), then pins OUT/manifest.json and prints the watchdog command. `run` admits the manifest again, refuses a resume
+them), reserves the stage key on the committed launch ledger (LEDGER: host, OUT, manifest sha256), pins
+OUT/manifest.json and prints the watchdog command; commit and push the ledger row before `run`. `run` admits the
+manifest and its committed ledger row again, defers when the Mac window cannot give its W, refuses a resume
 over torn, duplicate, extra or mismatched checkpoint lines, plays every listed game through round33_run's pool under
 the Round 34 admission, and writes results.json and done.json. `certify` accepts only the producing watchdog segment
 whose successful exit is the ledger's last row, within both caps. `price` prints the fresh price inputs and result.
@@ -22,7 +24,8 @@ launch W. Panel needs the committed fresh HELPS receipt, its sha256 given as a l
 
 **Imported from round33_run unchanged:** host id and pins, git trees, clean tree, refuse optimized, list and manifest
 sha256, type checks, chunks, the pool (`play`, `play_chunk`, stop), atomic writes, the watchdog env and parent checks,
-checkpoint set hashes, the launch registry and the ledger certification (`certified_ledger`). See build_design.md.
+checkpoint set hashes and the watchdog ledger certification (`certified_ledger`). The launch ledger is Round 34's
+own, committed (`LEDGER`), so both hosts see one launch identity per stage. See build_design.md.
 """
 from __future__ import annotations
 
@@ -49,9 +52,11 @@ TOOL = "round34 run"
 ARM = "LHF2RR78AOa4"
 HOSTS = ("mac", "linux")
 CHUNK_GAMES = 25
-REGISTRY = "round34_launches.tsv"
+REGISTRY = "round34_launches.tsv"               # the committed launch ledger's file name (LEDGER)
 RECEIPT_SCHEMA = "round34-receipt-v1"
 RECEIPT_DIR = ROOT / "notes" / "decisions" / "rust_port" / "round34" / "receipts"
+LEDGER = RECEIPT_DIR.parent / REGISTRY           # committed: one launch identity per stage key across OUTs and hosts
+LEDGER_COLUMNS = ("key", "host", "out", "manifest_sha256", "utc")
 #: every script a Round 34 game, check or export runs beyond round33_run.code_pins (tests: the loaded-module check)
 ROUND34_FILES = ("round34_run.py", "round34_check.py", "lhf_rule.py", "ao_check.py", "finalize_panel.py", "raw_files.py",
                  "round27_check.py", "round28_check.py", "round29_check.py", "round31_check.py", "round31_lists.py",
@@ -600,29 +605,89 @@ def check_manifest(doc: dict, fresh_sha: str | None = None) -> None:
         raise SystemExit(f"round34: the manifest's {diff} are not the ones the committed receipts give now")
 
 
+# ------------------------------------------------------------------------------------------------ the launch ledger
+def ledger_rows() -> list[dict]:
+    """The committed launch ledger's rows ([] when there is none); SystemExit when it is malformed."""
+    if not LEDGER.exists():
+        return []
+    lines = [ln.split("\t") for ln in LEDGER.read_text().splitlines()]
+    if not lines or lines[0] != list(LEDGER_COLUMNS) or any(len(x) != len(LEDGER_COLUMNS) for x in lines):
+        raise SystemExit(f"round34: {LEDGER} is not a launch ledger with columns {LEDGER_COLUMNS}")
+    return [dict(zip(LEDGER_COLUMNS, x)) for x in lines[1:]]
+
+
+def ledger_committed() -> bool:
+    """The ledger is tracked and this checkout's copy is HEAD's (round33_run.tree_clean)."""
+    try:
+        rel = LEDGER.relative_to(ROOT)
+    except ValueError:
+        return False
+    return LEDGER.exists() and R.tree_clean(ROOT, [str(rel)])
+
+
+def launch_identity(key: str) -> dict | None:
+    """The stage key's launch identity: its last ledger row, after every row of the key is checked to name one host
+    and one OUT (a manifest may be replaced on that OUT only before it records a game). None when unlaunched."""
+    rows = [r for r in ledger_rows() if r["key"] == key]
+    if len({(r["host"], r["out"]) for r in rows}) > 1:
+        raise SystemExit(f"round34: {LEDGER} names {key} on more than one host or OUT {sorted({(r['host'], r['out']) for r in rows})}"
+                         f"; one launch identity per stage")
+    return rows[-1] if rows else None
+
+
+def never_played(out: Path) -> bool:
+    """OUT has recorded no game and was never finished, capped or found invalid: its manifest may still be replaced."""
+    out = Path(out)
+    return wd.ckpt_newlines(out) == 0 and not any((out / n).exists() for n in ("done.json", wd.CAPPED, "invalid.json"))
+
+
+def reserve(out: Path, key: str, host: str, sha: str) -> None:
+    """At `manifest`: append (key, host, OUT, manifest sha256) to the committed ledger. Refused while the ledger has
+    uncommitted rows, when the key is on the ledger under another host or OUT, or when its OUT has recorded a game
+    under another manifest. The coordinator commits and pushes the row before `run`."""
+    if LEDGER.exists() and not ledger_committed():
+        raise SystemExit(f"round34: {LEDGER} has uncommitted changes; commit and push it first")
+    out_abs = str(Path(out).resolve())
+    row = launch_identity(key)
+    if row is not None and (row["host"], row["out"]) != (host, out_abs):
+        raise SystemExit(f"round34: {key} was launched already as {row['host']}:{row['out']} ({LEDGER}); one launch "
+                         f"identity per stage across OUTs and hosts, and a resume reopens that OUT")
+    if row is not None and row["manifest_sha256"] == sha:
+        return
+    if row is not None and not never_played(out):
+        raise SystemExit(f"round34: {out} has recorded games under manifest {row['manifest_sha256']}; a resume keeps it")
+    LEDGER.parent.mkdir(parents=True, exist_ok=True)
+    with open(LEDGER, "a") as f:
+        if f.tell() == 0:
+            f.write("\t".join(LEDGER_COLUMNS) + "\n")
+        f.write(f"{key}\t{host}\t{out_abs}\t{sha}\t{wd.utc(time.time())}\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
 def write_manifest(out: Path, doc: dict, fresh_sha: str | None = None) -> str:
-    """Admit `doc`, then pin it as OUT/manifest.json (an existing pin must be the same bytes; a new pin for a stage key
-    the registry lists already is refused). Returns its sha256."""
+    """Admit `doc`, reserve its stage key on the launch ledger (`reserve`), then pin it as OUT/manifest.json. A
+    different pin already on OUT is replaced only while OUT has recorded no game (a deferred first launch). Returns its
+    sha256."""
     check_manifest(doc, fresh_sha)
     out, key = Path(out), key_of(doc["stage"], doc["host_key"])
     text = json.dumps(doc, indent=1, sort_keys=True) + "\n"
+    sha = hashlib.sha256(text.encode()).hexdigest()
     pin = out / "manifest.json"
-    if pin.exists():
-        if pin.read_text() != text:
-            raise SystemExit(f"{pin}: a different manifest is pinned here; use a new --out")
-    else:
-        if old := [r for r in R.launches(out, REGISTRY) if r["kind"] == key]:
-            raise SystemExit(f"round34: {key} was launched already as {old[0]['out']}; a launch is never repeated")
+    if pin.exists() and pin.read_text() != text and not never_played(out):
+        raise SystemExit(f"{pin}: a different manifest is pinned here and OUT has recorded games; resume it")
+    reserve(out, key, doc["host_key"], sha)
+    if not pin.exists() or pin.read_text() != text:
         out.mkdir(parents=True, exist_ok=True)
         tmp = out / "manifest.json.tmp"
         tmp.write_text(text)
         os.replace(tmp, pin)
-    R.register(out, key, R.manifest_sha(out), registry=REGISTRY)
-    return R.manifest_sha(out)
+    return sha
 
 
 def admit(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
-    """OUT/manifest.json with the logged sha256, admitted, and the only OUT the registry knows for its stage key."""
+    """OUT/manifest.json with the logged sha256, admitted, and the stage key's launch identity on the committed ledger:
+    this host, this OUT and this manifest."""
     pin = Path(out) / "manifest.json"
     if not pin.exists():
         raise SystemExit(f"{pin}: no manifest (round34_run.py manifest writes it)")
@@ -630,7 +695,13 @@ def admit(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
         raise SystemExit(f"{pin}: sha256 {R.manifest_sha(out)} is not the logged {sha256}")
     doc = json.loads(pin.read_text())
     check_manifest(doc, fresh_sha)
-    R.register(out, key_of(doc["stage"], doc["host_key"]), sha256, registry=REGISTRY)
+    key, want = key_of(doc["stage"], doc["host_key"]), (doc["host_key"], str(Path(out).resolve()), sha256)
+    row = launch_identity(key)
+    if row is None or (row["host"], row["out"], row["manifest_sha256"]) != want:
+        raise SystemExit(f"round34: the launch ledger {LEDGER} names {key} as {None if row is None else row}, not "
+                         f"{want}; one launch identity per stage (round34_run.py manifest reserves it)")
+    if not ledger_committed():
+        raise SystemExit(f"round34: the launch ledger row for {key} is not committed; commit and push {LEDGER} first")
     return doc
 
 
@@ -840,9 +911,10 @@ def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
     doc = admit(out, sha256, fresh_sha)
     watchdog_pid = R.check_watchdog(out, doc)
     key = key_of(doc["stage"], doc["host_key"])
-    R.register(out, key, sha256, launch=True, registry=REGISTRY)
     if bad := resume_failures(out, doc):
         raise SystemExit("round34: refusing to resume:\n  " + "\n  ".join(bad))
+    have = present_receipts()
+    window = window_check(doc, launch_inputs(None), {k: have[k] for k in doc["receipts"]}, wd.ckpt_newlines(out) == 0)
     os.environ[rss.ROUND34_ADMISSION_ENV] = json.dumps(doc["admission"], sort_keys=True)
     games = sum(len(v) for v in doc["deals"]["lists"].values())
     print(f"round34 run {key}: {games} games on {doc['workers']} workers; manifest {sha256}; [machine] "
@@ -879,7 +951,7 @@ def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
             "timings": [[a, tag, round(s, 3), n] for a, tag, s, n in timings if n > 0], "rss": reading,
             "memory": {"start": mem0, "end": memory_reading()}, "bytes": size, "bytes_per_game": round(size / games, 1),
             "results_bytes": (out / "results.json").stat().st_size, "ckpt_bytes": wd.tree_bytes(out / "ckpt"),
-            "machine": machine.summary()}
+            "machine": machine.summary(), "window": window}
     R.write_atomic(out, "done.json", json.dumps(done, indent=1, sort_keys=True) + "\n", watchdog_pid)
     print(f"round34 done: {json.dumps({k: v for k, v in done.items() if k not in ('ckpt_sha256', 'timings')})}",
           flush=True)
@@ -889,10 +961,11 @@ def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
 def certify(out: Path) -> dict:
     """OUT certified, else SystemExit: no capped.json or invalid.json; OUT's manifest carries the frozen stage pins
     (`check_static`: lists, arm, models, host, wheel, chunking, caps); done.json bound to OUT's Round 34 manifest, the
-    results bytes and the exact checkpoint set, with no validity problem and ao_check "pass"; the launch registry beside
-    OUT lists exactly this OUT for its stage key; and the producing watchdog segment's successful exit is the ledger's
-    last row within both caps, kept under the manifest host's rule, with its checkpoint lines equal to the complete
-    listed game count (round33_run.certified_ledger). Reads OUT and the registry beside it only. Returns what a receipt binds."""
+    results bytes and the exact checkpoint set, with no validity problem and ao_check "pass"; the committed launch
+    ledger names this host, OUT (by basename: a copied OUT certifies in another checkout) and manifest for its stage
+    key; and the producing watchdog segment's successful exit is the watchdog ledger's last row within both caps, kept
+    under the manifest host's rule, with its checkpoint lines equal to the complete listed game count
+    (round33_run.certified_ledger). Reads OUT and the launch ledger only. Returns what a receipt binds."""
     out = Path(out)
     for name, why in ((wd.CAPPED, "capped"), ("invalid.json", "unresolved")):
         if (out / name).exists():
@@ -916,10 +989,10 @@ def certify(out: Path) -> dict:
     if done.get("validity") != [] or done.get("ao_check") != "pass" or done.get("games") != games:
         raise SystemExit(f"round34: done.json records validity {done.get('validity')}, ao_check {done.get('ao_check')} "
                          f"and {done.get('games')} of {games} games")
-    if {(r["out"], r["manifest_sha256"]) for r in R.launches(out, REGISTRY) if r["kind"] == key} != \
-            {(out.resolve().name, msha)}:
-        raise SystemExit(f"round34: the launch registry {out.resolve().parent / REGISTRY} does not list exactly this "
-                         f"OUT for {key}")
+    row = launch_identity(key)
+    if row is None or (row["host"], Path(row["out"]).name, row["manifest_sha256"]) != \
+            (man["host_key"], out.resolve().name, msha):
+        raise SystemExit(f"round34: the launch ledger {LEDGER} does not name this OUT and manifest for {key} ({row})")
     if type(done.get("segment")) is not int:
         raise SystemExit("round34: done.json names no watchdog segment; a stage certifies only by its producing one")
     rows = R.certified_ledger(out, done["segment"], man["caps"], games)
@@ -950,10 +1023,32 @@ def rss_over_segments(out: Path, segments: list[int]) -> dict:
 
 # ------------------------------------------------------------------------------------------------ CLI
 def launch_inputs(requested: int | None) -> dict:
-    """The worker rule's readings at manifest time (machine.py's line, count and available memory, swap)."""
+    """The worker rule's readings (machine.py's line, its count and available memory, swap), from one memory reading:
+    machine.py's count is recomputed from the same available memory (machine.recommended_workers' formula), so the
+    count and the memory rule never see two readings."""
     import machine
-    return {"machine": machine.summary(), "machine_workers": machine.recommended_workers(),
-            "available_gb": str(machine.available_memory_gb()), "swap_used_gb": read_swap(), "requested": requested}
+    avail = machine.available_memory_gb()
+    count = max(1, min(machine.physical_cores(), int((avail - machine.RESERVE_GB) // machine.PER_WORKER_GB)))
+    return {"machine": machine.summary(), "machine_workers": count, "available_gb": str(avail),
+            "swap_used_gb": read_swap(), "requested": requested}
+
+
+def window_check(doc: dict, reading: dict, have: dict, initial: bool) -> dict:
+    """Section 10's worker rule in the current Mac window (Linux: machine.py's count, pinned at the manifest), before
+    any worker starts. The first launch (no game recorded yet) needs the rule to give the manifest's W now, so its
+    price and caps, computed at that W, are the window's; a resume keeps W and the other pinned inputs and needs the
+    window to support W (the rule gives W or more). Otherwise SystemExit: wait for a window (or, before any game,
+    write the manifest again). Returns the current rule."""
+    if doc["host_key"] != "mac":
+        return {}
+    rule = workers_rule(doc["stage"], "mac", {**reading, "requested": None}, have)
+    w, now = doc["workers"], rule["workers"]
+    if (initial and now != w) or now < w:
+        raise SystemExit(f"round34: deferred: the worker rule gives W={now} in this window ({reading['machine']}; "
+                         f"available {reading['available_gb']} GB), the manifest W={w}; "
+                         + ("wait for a window where it gives W, or write the manifest again on this OUT"
+                            if initial else "a resume keeps W; wait for a window that supports it"))
+    return rule
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -980,7 +1075,8 @@ def main(argv: list[str] | None = None) -> None:
                                               "balance", "price", "projected_bytes")}, indent=1))
         fresh = f" --fresh-receipt-sha256 {a.fresh_receipt_sha256}" if a.fresh_receipt_sha256 else ""
         py = sys.executable
-        print(f"round34 manifest {a.out / 'manifest.json'} sha256 {sha}\nlaunch:\n  {py} scripts/round33_watchdog.py "
+        print(f"round34 manifest {a.out / 'manifest.json'} sha256 {sha}\nreserved on {LEDGER}: commit and push it, "
+              f"then launch:\n  {py} scripts/round33_watchdog.py "
               f"--out {a.out} --time-cap {doc['caps']['time_seconds']} --disk-cap {doc['caps']['disk_bytes']} -- "
               f"{py} scripts/round34_run.py run --out {a.out} --manifest-sha256 {sha}{fresh}")
     elif a.cmd == "run":

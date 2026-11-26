@@ -158,6 +158,7 @@ def receipts(tmp_path, monkeypatch):
     d = tmp_path / "receipts"
     d.mkdir()
     monkeypatch.setattr(D, "RECEIPT_DIR", d)
+    monkeypatch.setattr(D, "LEDGER", tmp_path / "launches.tsv")      # never the committed ledger
 
     def write(key: str, **kw) -> str:
         raw = (json.dumps(receipt_doc(key, **kw), indent=1) + "\n").encode()
@@ -335,8 +336,9 @@ def test_the_panel_needs_the_logged_fresh_helps_receipt(receipts):
 # ------------------------------------------------------------------------------------------------ manifest and admission
 @pytest.fixture
 def clean(monkeypatch, receipts):
-    """A clean tree (the dev tree is dirty while editing) and receipts in tmp_path."""
+    """A clean tree (the dev tree is dirty while editing), a committed launch ledger, and receipts in tmp_path."""
     monkeypatch.setattr(R, "tree_clean", lambda *a, **k: True)
+    monkeypatch.setattr(D, "ledger_committed", lambda: D.LEDGER.exists())
     return receipts
 
 
@@ -392,8 +394,7 @@ def test_admission_refuses_a_missing_training_manifest(clean, monkeypatch):
 @on_linux
 def test_one_launch_per_stage_key(clean, tmp_path):
     doc = D.build_manifest("smoke", inputs(machine_workers=2))
-    sha = D.write_manifest(tmp_path / "a", doc)
-    R.register(tmp_path / "a", "smoke_linux", sha, launch=True, registry=D.REGISTRY)
+    D.write_manifest(tmp_path / "a", doc)
     with pytest.raises(SystemExit, match="launched already"):
         D.write_manifest(tmp_path / "b", D.build_manifest("smoke", inputs(machine_workers=1)))
 
@@ -458,6 +459,8 @@ from pathlib import Path
 sys.path.insert(0, SCRIPTS)
 import round33_run as R, round34_run as D, rust_scripted_shop as rss
 D.RECEIPT_DIR = Path(RECEIPTS)
+D.LEDGER = Path(RECEIPTS).parent / 'launches.tsv'
+D.ledger_committed = lambda: True
 R.tree_clean = lambda *a, **k: True
 
 def play(out, doc, timings=None):      # the games, as checkpoint lines (no engine); a resumed chunk keeps its lines
@@ -517,8 +520,7 @@ def test_a_watched_stage_certifies_by_its_producing_segment(finished):
     (lambda out: (out / "capped.json").write_text("{}"), "capped"),
     (lambda out: (out / "invalid.json").write_text("{}"), "unresolved"),
     (lambda out: next((out / "ckpt").glob("*.jsonl")).write_text(""), "checkpoints"),
-    (lambda out: (out.parent / D.REGISTRY).write_text((out.parent / D.REGISTRY).read_text().replace(
-        out.name, "another")), "launch registry")])
+    (lambda out: D.LEDGER.write_text(D.LEDGER.read_text().replace(out.name, "another")), "launch ledger")])
 @on_linux
 def test_a_changed_finished_stage_does_not_certify(finished, damage, match):
     out, _ = finished
