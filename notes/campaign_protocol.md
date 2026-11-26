@@ -34,7 +34,7 @@ Seeds are never dropped or replaced quietly; a stopped seed is reported and coun
   5 minutes, a Linux-qualified job moves to Linux and any other job waits for AC.
 - **Preflight** before every training or evaluation launch: `scripts/preflight.py EXPECT.json` on the machine that
   will play. The expectation file is frozen beside the plan and names every input (the script's docstring has the
-  keys): job copy, `kind`, the absolute interpreter and its engine wheel sha256, host, pins for every model and the
+  keys): job copy, `kind`, the absolute interpreter, its engine wheel sha256 and every package version the plan pins for that machine, host, pins for every model and the
   native module, the models (each with its training `manifest.json`), notes, workers, output, free disk, and on the Mac
   `mac_power`. Paste its summary line into the launch row. A FAIL line names the path and the expected value: fix
   the setup, never the expectation file. Two recoveries change the file, each by a logged amendment row first:
@@ -76,7 +76,9 @@ Seeds are never dropped or replaced quietly; a stopped seed is reported and coun
 
 ### 5. Recover
 A reboot kills all units. Resume each unfinished seed from its last 50k checkpoint with `--resume` into the same
-run name (log to `logs/<run>.resume.log`), restart the queues, and log a crash amendment with the steps lost.
+run name (log to `logs/<run>.resume.log`), restart the queues, and log a crash amendment with the steps lost. The
+amendment names the resume expectation file for preflight: the frozen one with `resume` set to the launcher's
+receipt in the output folder.
 
 ### 6. After every finished training run and every finished evaluation: the advisor round
 1. Log the result (numbers from the data CSVs or logs, with their source) and commit data plus log together.
@@ -109,8 +111,10 @@ README row, failure analysis, next hypothesis); the show-me-your-work audit and 
    `manifest.json` and a sha256 list of the bytes sent. On arrival check the bytes and each file's decompressed sha256
    against the retention inventory. A plain transfer happens only for recovery, and is logged.
 4. The owner approves the path list (AGENTS.md "Clean-up approvals").
-5. With the second copy verified in step 3 and the approval in hand, `scripts/finalize_panel.py` on each approved
-   panel `--out` at the source: it reuses the matching `.gz`, writes `finalized.json` (each file's sha256 before and
+5. With the second copy verified in step 3 and the approval in hand, list the files the finalizer would take in
+   each approved `--out` (`results.json`, `ckpt/*.jsonl`) and compare them, path and sha256, with the approved
+   inventory and the verified copies. On any difference, hold that folder and log it. Otherwise run
+   `scripts/finalize_panel.py` on it at the source: it reuses the matching `.gz`, writes `finalized.json` (each file's sha256 before and
    after), syncs, then removes the plain files. Copy `finalized.json` to the other machine too. A panel format the
    finalizer does not take keeps its plain files until the plan names a verified route.
 6. Move the kept files to `archive/<experiment>/`, remove the approved `jobs/<experiment>/` copies, and print

@@ -7,8 +7,8 @@ leaving a check out is a bad expectation file, not a pass; a stage with no model
 Relative paths resolve against `job`; `python` must be absolute.
   job: the job copy. kind: "training" or "evaluation".
   python: the launch interpreter; its engine_provenance() runs in the job copy. engine_wheel_sha256: the wheel sha256
-    that provenance must report. packages: {distribution: version} the interpreter must have (python, torch, numpy,
-    stable-baselines3, sb3-contrib, gymnasium as the plan pins them; "python" is the interpreter version). Evaluation also needs a venv folder named py-rust023 and official True.
+    that provenance must report. packages: {distribution: version} the interpreter must have, at least python (the
+    interpreter version), torch, numpy, stable-baselines3, sb3-contrib and gymnasium, as the plan pins them. Evaluation also needs a venv folder named py-rust023 and official True.
   host or host_from: a host, bare "Mac.lan" or prefixed "mac:Mac.lan", or a record file with a "host" key; equals
     gethostname(). After a drift, the fresh write-once record is named in host_from by a logged amendment.
   pins: {path: sha256}; every model must have a pin, and the native module goes here too.
@@ -54,6 +54,7 @@ PROVENANCE = ("import json,sys,platform,importlib.metadata as md; sys.path.inser
 KEYS = {"job": str, "kind": str, "python": str, "engine_wheel_sha256": str, "host": str, "host_from": str,
         "pins": dict, "models": list, "notes": list, "workers": int, "out": str, "min_free_gb": (int, float),
         "packages": dict, "resume": str, "mac_power": str}
+PACKAGES = {"python", "torch", "numpy", "stable-baselines3", "sb3-contrib", "gymnasium"}
 REQUIRED = {"job", "kind", "python", "engine_wheel_sha256", "packages", "pins", "models", "notes", "workers", "out",
             "min_free_gb"}
 
@@ -251,8 +252,10 @@ def load(path: str) -> dict:
         if not isinstance(v, t) or (isinstance(v, bool) and t is not bool):
             raise ValueError("{} must be {}, found {!r}".format(k, t, v))
     if not all(isinstance(x, str) for k in ("models", "notes") for x in e.get(k, [])) or \
-            not all(isinstance(x, str) for x in e.get("pins", {}).values()):
-        raise ValueError("models, notes and pins values must be strings")
+            not all(isinstance(x, str) for k in ("pins", "packages") for x in e.get(k, {}).values()):
+        raise ValueError("models, notes, pins and packages values must be strings")
+    if not PACKAGES <= set(e["packages"]):
+        raise ValueError("packages must pin {}, missing {}".format(sorted(PACKAGES), sorted(PACKAGES - set(e["packages"]))))
     if e["kind"] not in ("training", "evaluation"):
         raise ValueError("kind must be training or evaluation, found {!r}".format(e["kind"]))
     if "mac_power" in e and e["mac_power"] != "ac" and not e["mac_power"].startswith("owner:"):

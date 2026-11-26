@@ -5,6 +5,7 @@ that leaves the job tree unchanged."""
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata as md
 import json
 import platform
 import shutil
@@ -23,7 +24,8 @@ AC = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:
 BATTERY = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t80%; discharging; 4:10 remaining\n"
 WHEEL = "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl"
 WHEEL_SHA = "c" * 64
-PACKAGES = {"torch": "2.14.1", "stable-baselines3": "2.9.0"}
+PACKAGES = {"python": "3.13.5", "torch": "2.14.1", "numpy": "2.5.4", "stable-baselines3": "2.9.0",
+            "sb3-contrib": "2.9.0", "gymnasium": "1.4.0"}
 
 
 def fake_env(**kw):
@@ -142,7 +144,8 @@ def test_mac_on_battery_fails(tmp_path, capsys):
 
 
 @pytest.mark.parametrize("change", [{"modles": []}, {"python": None}, {"models": None}, {"host_from": None},
-                                    {"kind": "eval"}, {"mac_power": "yes"}])
+                                    {"kind": "eval"}, {"mac_power": "yes"}, {"packages": {}},
+                                    {"packages": {"torch": "2.14.1"}}])
 def test_bad_expectation_file_exits_2(tmp_path, capsys, change):
     job, py = make_job(tmp_path)
     code, _ = run(capsys, write_expect(tmp_path, job, py, **change), fake_env())
@@ -199,7 +202,7 @@ def test_output_must_be_fresh_or_a_resume_holding_its_receipt(tmp_path, capsys, 
 
 def test_a_package_version_other_than_the_pinned_one_fails(tmp_path, capsys):
     job, py = make_job(tmp_path)
-    code, lines = run(capsys, write_expect(tmp_path, job, py, packages={"torch": "2.15.0"}), fake_env())
+    code, lines = run(capsys, write_expect(tmp_path, job, py, packages=dict(PACKAGES, torch="2.15.0")), fake_env())
     assert code == 1 and any(ln.startswith("FAIL python") and "torch 2.15.0" in ln for ln in lines)
 
 
@@ -223,7 +226,8 @@ def test_real_cli_run_leaves_the_job_tree_unchanged(tmp_path):
     for name in ("preflight.py", "machine.py"):
         shutil.copy(SCRIPTS / name, job / "scripts" / name)
     expect = write_expect(tmp_path, job, py, host=socket.gethostname(), host_from=None, workers=1, min_free_gb=0,
-                          mac_power="owner:test", packages={"python": platform.python_version()})
+                          mac_power="owner:test", packages={n: platform.python_version() if n == "python" else md.version(n)
+                                                             for n in pf.PACKAGES})
 
     def snapshot():
         return {str(p): (p.stat().st_size, p.stat().st_mtime_ns) for p in sorted(tmp_path.rglob("*"))}

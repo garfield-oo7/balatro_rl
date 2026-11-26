@@ -24,3 +24,19 @@ Review: `ops_rules_sol_r2.md` (DISAGREE: r1 #2 open on package pins; 3 new block
 | 2 | Removal trusts historical lists | Fixed. Step 7: compress at source keeping plain (`gzip_verified`), transfer gz + manifest + sha256 list and verify on arrival, owner approval, then `finalize_panel.py` (reuses the gz, removes plain). Housekeeping: every unit re-hashes the actual Mac copy on the day (or copies and checks one) before the done-list row and the unlink. AGENTS.md "Second copies" now says re-hash the other copy on the day. |
 | 3 | Claim left open after a refused launch | Fixed. Release row also when a refused or cancelled launch is confirmed to have started nothing. |
 | 4 | Linux fallback expectation | Fixed. A plan with a qualified Linux fallback freezes one expectation file per machine beside its pinned launch command. |
+
+## Sol r3 findings, fixes and final acceptance (round 3 of 3)
+
+Review: `ops_rules_sol_r3.md` (DISAGREE: 3 blocking, 1 non-blocking; r1-2, r2-3, r2-4 RESOLVED). All three blockers
+are mechanical. Under AGENTS.md "Tests and reviews" (at round 3 a mechanical fix is accepted by its named probe, with
+a logged final acceptance), there is no round 4. Each fix and its probe:
+
+| # | Finding | Fix | Probe and result |
+|---|---|---|---|
+| 1 | AGENTS.md close-out order contradicts step 7 | AGENTS.md "Close-out storage step" now points to step 7's ordered procedure and lists it in that order (inventory first). | `grep -n "Close-out storage step" -A2 AGENTS.md`: inventory, compress, verified copy, approval, finalize, archive. PASS |
+| 2 | Finalizer can unlink a file outside the approved inventory | Step 7.5: before `finalize_panel.py`, list the files it would take (`results.json`, `ckpt/*.jsonl`) and compare path and sha256 with the approved inventory and the verified copies; any difference holds the folder. | Trace with an extra `ckpt/extra.jsonl`: the comparison finds a path not in the inventory, the folder is held, the finalizer does not run. PASS (procedure) |
+| 3 | Empty `packages` skips the version check | Preflight requires `packages` to pin at least python, torch, numpy, stable-baselines3, sb3-contrib, gymnasium; the launch recipe lists package versions. | `test_bad_expectation_file_exits_2[change6]` (`{}`) and `[change7]` (torch only) exit 2; 31 preflight tests pass. PASS |
+| 4 (non-blocking) | Recovery keeps the fresh expectation | Step 5: the crash amendment names the resume expectation (`resume` = the launcher's receipt). | Read. PASS |
+
+Final acceptance: logged 26 Nov 2026 by the ops-rules build thread. Related suites: `tests/test_ao_rule.py`,
+`tests/test_shop10_check.py`, `tests/test_preflight.py`: 118 passed.

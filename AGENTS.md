@@ -114,11 +114,9 @@ that came out of it:
   `--keep-ckpt-at STEP...` for checkpoints the plan names. Leaving the flag out keeps everything, as before.
 - **Finished panels:** `scripts/finalize_panel.py OUT` compresses `results.json` and `ckpt/*.jsonl` with a
   verified read-back; `rust_shop_panel.py --record-from` reads the `.gz`.
-- **Close-out storage step** (`notes/campaign_protocol.md` step 7): compress panels at their source before any
-  transfer, verify the copy on the other machine, and only then, with the owner's approval of the path list,
-  finalize (which removes the plain files); write
-  `notes/decisions/<experiment>/retention.md`, copy what git cannot carry to the other machine, move kept files to
-  `archive/<experiment>/`, remove the job copies, print `scripts/disk_report.py`. Pre-registrations estimate disk use.
+- **Close-out storage step:** the ordered procedure in `notes/campaign_protocol.md` step 7 (inventory in
+  `retention.md`, compress at the source, verified copy on the other machine, owner approval, finalize, archive).
+  Pre-registrations estimate disk use.
 - **Archive:** `archive/` in the home (git-ignored) holds closed experiments. `archive/jru/<old path>` holds what was
   kept from `~/jru` (models, finals, raw results, logs; `notes/decisions/disk/step*_manifest.tsv.gz` give every file's
   sha256 and where its other copy lives). The shop13c finals are `archive/jru/shop20_work/run/runs/
