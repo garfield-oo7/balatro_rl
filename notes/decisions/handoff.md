@@ -27,9 +27,11 @@
   recommended as a blinds lever (low exposure: Stage B's scripted buy-and-keep moved all games by +0.049, not a ceiling
   for a trained policy). Drop AO1-in-training as a lever. Sizing: 15 against 15 copies detects about 0.21 blinds. No new Stage C experiment or
   thread unless the owner or the council asks.
-- **Storage:** `stageC/retention.md`. Copies (Mac `archive/shop26c/` by `cp -c`, Linux second copies, Linux
-  `archive/shop26/stageB/`) run after Round 32 releases the Mac. Compression (F1 Linux C2-O copy, F2 Mac archive outs)
-  and the removal list wait for Agam's approval. The Stage C close-out thread does them and stays open until done.
+- **Storage (PAUSED 26 Nov 12:46 SGT by the owner's project-wide pause):** `stageC/retention.md`. All copies are done
+  and verified on both machines. Agam approved F1, F2 and the whole removal list (26 Nov). F1 (Linux C2-O copy) is done
+  and reconciled against the source inventory (`closeout/reconcile_f1_linux.json`). Not started, waiting for the owner
+  to lift the pause: F2 (Mac archive outs; the Mac was also on battery), its reconciliation, the removals, the disk
+  report. The Stage C close-out thread does them and stays open until done.
 - **Storage exception:** Stage B's raw outs (`jobs/shop26/run/out`, 3.5 GB) are archived uncompressed, an exception to
   protocol step 7, because Stage C's probe rebuilds read them as raw files (`stageC/retention.md`).
 - **Not Stage C's:** the AO2-vs-AO baseline test (prereg section 10; AO2 and AO1 stay out of the baseline).

@@ -155,3 +155,18 @@ Stage B archive copy).
   `expected_identity_mac.json`; its ignored files are the parents above (6 files, all checked) and `logs/run07_s*`,
   `run08_s*` (equal to the home's).
 - Remaining before any removal: Agam's approval of F1, F2 and the removal list; after F1/F2 the reconciliation gate.
+
+## Approval, F1 done, then paused (26 Nov 2026, about 12:40-13:00 SGT)
+
+- Agam approved F1, F2 and the whole removal list above (replies to the 02:30 SGT status: "yes do this", "yes",
+  "yep agreed").
+- **F1 done:** `scripts/finalize_panel.py` on Linux `~/balatro_backup/from_mac/shop26c/c2o/c2o/c2o_m1..m4` (exit 0;
+  joker-reorder check passed in all four; 11,354 MB -> 562 MB). Reconciled with `closeout/reconcile_finalized.py`
+  against `mac_jobs_shop26c_source.sha256.gz`: all 248 compressed files decompress to the inventory sha256 and match
+  `finalized.json`; the 4 manifests unchanged; nothing missing (`closeout/reconcile_f1_linux.json`). New path list:
+  `notes/decisions/disk/backup/shop26c/linux_c2o_finalized.sha256.gz` (252 files).
+- **Paused** at 12:46 SGT by the owner's project-wide pause (relayed by the Ops rules build thread): no compression,
+  transfers, removals, merges or Mac jobs until the owner lifts it. Not started: F2 on the Mac (the Mac was on battery
+  at 12:45 SGT as well), its reconciliation, every removal, the disk report. The Mac archive and the Mac job copy
+  still hold the uncompressed C2-O originals.
+

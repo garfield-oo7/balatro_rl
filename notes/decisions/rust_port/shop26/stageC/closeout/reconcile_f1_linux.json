@@ -1,0 +1,57 @@
+{
+ "reconciled": true,
+ "outs": [
+  {
+   "out": "/home/lostcase/balatro_backup/from_mac/shop26c/c2o/c2o/c2o_m1",
+   "prefix": "out/c2o/c2o_m1/",
+   "listed": 66,
+   "unchanged": 1,
+   "compressed": 65,
+   "bad": [],
+   "missing": [],
+   "unlisted": [
+    "finalized.json"
+   ],
+   "ok": true
+  },
+  {
+   "out": "/home/lostcase/balatro_backup/from_mac/shop26c/c2o/c2o/c2o_m2",
+   "prefix": "out/c2o/c2o_m2/",
+   "listed": 66,
+   "unchanged": 1,
+   "compressed": 65,
+   "bad": [],
+   "missing": [],
+   "unlisted": [
+    "finalized.json"
+   ],
+   "ok": true
+  },
+  {
+   "out": "/home/lostcase/balatro_backup/from_mac/shop26c/c2o/c2o/c2o_m3",
+   "prefix": "out/c2o/c2o_m3/",
+   "listed": 58,
+   "unchanged": 1,
+   "compressed": 57,
+   "bad": [],
+   "missing": [],
+   "unlisted": [
+    "finalized.json"
+   ],
+   "ok": true
+  },
+  {
+   "out": "/home/lostcase/balatro_backup/from_mac/shop26c/c2o/c2o/c2o_m4",
+   "prefix": "out/c2o/c2o_m4/",
+   "listed": 58,
+   "unchanged": 1,
+   "compressed": 57,
+   "bad": [],
+   "missing": [],
+   "unlisted": [
+    "finalized.json"
+   ],
+   "ok": true
+  }
+ ]
+}
