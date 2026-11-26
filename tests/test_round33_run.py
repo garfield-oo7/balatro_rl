@@ -1985,3 +1985,16 @@ def test_tree_bytes_is_the_apparent_size(tmp_path):
     (tmp_path / "d" / "b").write_bytes(b"y" * 5)
     (tmp_path / "link").symlink_to(tmp_path / "a")
     assert W.tree_bytes(tmp_path) == 15
+
+
+def test_worker_s_per_game_is_derived_from_the_recorded_worker_seconds():
+    """Merged-head dev I0 (26 Nov): the driver rounded worker_s / played from the unrounded seconds (106.37249.. / 8 ->
+    13.297) while the I0 price check recomputes it from the recorded worker_seconds (106.372 / 8 -> 13.296), so a real
+    I0 was refused at random. Both sides now use one rounding: the per-game value comes from the recorded seconds."""
+    ws, per = R.worker_time(106.37249, 8)
+    assert ws == 106.372 and per == round(ws / 8, 3)
+    for raw in (106.37249, 7.0004999, 13.3335, 99.99951):
+        for n in (1, 3, 8, 24):
+            ws, per = R.worker_time(raw, n)
+            assert per == round(ws / n, 3)
+    assert R.worker_time(5.0, 0) == (5.0, None)
