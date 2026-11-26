@@ -1155,6 +1155,86 @@ def driver_child(out: Path) -> str:
             f"R.main(['run', '--out', {str(out)!r}])")
 
 
+FAKE_DRIVER = r"""
+import json, sys, time
+from pathlib import Path
+sys.path.insert(0, SCRIPTS)
+import round33_run as R
+
+def play(out, doc):                    # the games, as cached checkpoint lines (no engine)
+    f, rows = out / 'ckpt' / 'p_AO1C.jsonl', [{'seed': d} for d in doc['deals']['lists'][AGENT]]
+    played = 0 if f.exists() else len(rows)
+    f.parent.mkdir(exist_ok=True)
+    if played:
+        f.write_text(''.join(json.dumps(r) + '\n' for r in rows))
+    return [{'agent': AGENT, 'arm': 'AO1C', 'rows': rows}], 1.0, played
+
+def verify(out, doc, data):            # the final checks take a while
+    time.sleep(VERIFY)
+    return []
+
+R.play, R.verify = play, verify
+try:
+    R.main(['run', '--out', OUT])
+finally:
+    time.sleep(AFTER)                  # a driver still in its group after its final write
+"""
+
+
+def fake_driver(out: Path, verify: float = 0.0, after: float = 0.0) -> str:
+    """The real `round33_run.py run` on a fixture OUT with play and verify faked (the games appear as checkpoint lines;
+    verify takes `verify` seconds and passes); the process stays `after` seconds once run() returns or fails."""
+    if not (out / "manifest.json").exists():
+        R.write_manifest(out, R.build_manifest("fixture", "AO1C", 2, 600, 10**8, {P1: [989000, 989001]}, chunk_games=1))
+    return (f"SCRIPTS, OUT, AGENT, VERIFY, AFTER = {str(ROOT / 'scripts')!r}, {str(out)!r}, {P1!r}, {verify}, {after}\n"
+            + FAKE_DRIVER)
+
+
+def kill_watchdog_when(proc: subprocess.Popen, out: Path, ready) -> None:
+    """SIGKILL the watchdog once `ready()` holds, then wait for its child group to end."""
+    group = started_child(out)
+    for _ in range(3000):
+        if ready():
+            break
+        time.sleep(0.01)
+    else:
+        raise AssertionError("never ready")
+    proc.kill()
+    proc.wait()
+    group_gone(group, timeout=30)
+
+
+@needs_model
+def test_lost_watchdog_during_the_final_checks_probe(tmp_path):
+    """Break-it probe LOST_AFTER_DONE, first half (fix4 property 4): the watchdog dies while the driver runs its final
+    checks. The driver looks at its watchdog just before the done.json rename and exits non-zero without it. One resume
+    (crash tail charged) finds every game cached, re-runs merge, verify and the final write under segment 2, and the OUT
+    certifies."""
+    out = tmp_path / "out"
+    proc = watchdog(out, fake_driver(out, verify=3.0), time_cap="600", wait=False)
+    kill_watchdog_when(proc, out, lambda: R.ckpt_lines(out / "ckpt" / "p_AO1C.jsonl") == 2)
+    assert not (out / "done.json").exists()
+    assert watchdog(out, fake_driver(out), time_cap="600").returncode == 0
+    done = R.certify(out)
+    assert (done["segment"], done["played"], done["cached"]) == (2, 0, 2)
+
+
+@needs_model
+def test_lost_watchdog_after_done_republishes_probe(tmp_path):
+    """Break-it probe LOST_AFTER_DONE, second half (fix4 property 4): the watchdog dies after the driver renamed done.json
+    into place and before its own exit row. The resumed driver re-verifies the output and republishes done.json under
+    the new segment, and the OUT certifies. A done.json whose segment has its exit row still makes `run` exit non-zero."""
+    out = tmp_path / "out"
+    proc = watchdog(out, fake_driver(out, after=3.0), time_cap="600", wait=False)
+    kill_watchdog_when(proc, out, lambda: (out / "done.json").exists())
+    assert json.loads((out / "done.json").read_text())["segment"] == 1
+    assert watchdog(out, fake_driver(out), time_cap="600").returncode == 0
+    done = R.certify(out)
+    assert done["segment"] == 2
+    assert watchdog(out, fake_driver(out), time_cap="600").returncode not in (0, W.CAPPED_EXIT)
+    assert R.certify(out) == done
+
+
 def test_noop_recert_probe(tmp_path):
     """Sol r3 finding 1 (NOOP_RECERT): a child writes a finished receipt, then exits 17. A later watchdog segment that
     runs the real driver on the same OUT must not turn that into a success: the driver exits non-zero on a done OUT,
