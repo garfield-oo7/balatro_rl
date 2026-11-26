@@ -229,6 +229,8 @@ column assumes the candidate costs 10% more per game.
   (900): about 0.3 GB raw. Models: 6 x 7.4 MB.
 - These lines carry no per-step trace or post-reset hash. If the Round 34 route records them (facts 1.2), lines grow;
   the smoke measures bytes per game and reprices the caps.
+- **Superseded by prereg section 10 (v4, frozen):** disk caps are fixed at the freeze; the smoke and pilot bytes only
+  check them, and the route records hand-event steps only (no trace, no post-reset hash).
 
 ## 7. Existing tooling
 

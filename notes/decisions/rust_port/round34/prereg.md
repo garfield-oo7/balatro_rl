@@ -5,15 +5,31 @@ round 1). **v4 = DRAFT v3 plus Sol r3's two blocking replacement texts (findings
 applied verbatim by the coordinator.** Plan council round 3 split (Sol DISAGREE on those two narrow items, Opus AGREE
 on v3); under AGENTS.md "Autonomy" the more conservative text is taken: Sol's replacements are stricter (a resumed
 smoke cannot widen the worker count on incomplete memory readings) and clarify that the build is allowed before the
-panel. Opus r3's non-blocking notes R3-N1 (one per-game seconds basis in the price formula; the current mix only
-overstates the price) and R3-N2 (a Mac smoke after a Linux pilot waits rather than launching below about 8 workers)
-go to the build as notes, not plan changes. Frozen: sha256 and head in the campaign log freeze row.
+panel. Opus r3's non-blocking notes are settled in the text (Council r3 changes below). Frozen: sha256 and head in the
+campaign log freeze row.
 - **Agreed text:** `round34/lever_decision.md` (lever council passed at r2; S1-S5 and the first step).
 - **Facts:** `round34/facts/prereg_facts.md`, cited as "facts 6.2" and so on.
 - **Council r1:** `advisor/round34_plan_sol_r1.md` (Sol 1-6) and `advisor/round34_plan_opus_r1.md` (Opus B1-B3,
   N1-N6). Both seats voted DISAGREE and both chose K-O with V-B.
 - **Council r2:** `advisor/round34_plan_sol_r2.md` (Sol 1-10; DISAGREE on 3 and 10) and
   `advisor/round34_plan_opus_r2.md` (AGREE; R2-N1 to R2-N6).
+
+## Council r3 changes
+
+Round 3: `advisor/round34_plan_sol_r3.md` (DISAGREE on findings 3 and 4, with replacement text) and
+`advisor/round34_plan_opus_r3.md` (AGREE on v3; R3-N1, R3-N2). Split; the more conservative text taken (AGENTS.md
+"Autonomy").
+
+| Finding | What changed |
+|---|---|
+| Sol r3 3 (blocking) | Section 13 item 1: the panel uses the reviewed build; the fresh HELPS receipt and its logged hash are launch inputs (Round 29 `verdict_sha256` pattern). Supersedes r2's "no code edit after the freeze", which read as a ban on the build |
+| Sol r3 4 (blocking) | Section 13 item 3: a resumed smoke uses the largest peak across its pool segments; RSS authorizes a worker override only with full coverage, else `machine.py`'s count |
+| Sol r3 1 (non-blocking, clarifying) | Section 10: every completed Mac stage in the smoke + pilot allocation, a Mac pilot included, is charged at face value; every preceding receipt that contributes to the balance, a Linux pilot receipt included, is bound before the later Mac smoke |
+| Sol r3 5 (wording) | Section 0: "reaches fresh HELPS" instead of "promotes" |
+| Opus R3-N2 (non-blocking, applied as the conservative reading) | Section 10: a Mac smoke after a Linux pilot launches only at W >= 8; below that it waits for an eligible Mac window (only delays a launch; a capped smoke would close the round) |
+
+**Not applied** (r3): Opus R3-N1 (one per-game seconds basis in the price formula): the current mix only overstates the
+price, so leaving it is the conservative side; a change needs a dated amendment.
 
 ## Council r2 changes
 
@@ -22,7 +38,7 @@ go to the build as notes, not plan changes. Frozen: sha256 and head in the campa
 | Sol 3 (blocking) | Sol's replacement text for the shared smoke + pilot time (14,400 Mac-equivalent s, balances across hosts and OUTs, receipts bound to the next manifest), the Linux fallback (conversion factors, 900 s Mac smoke reserve) and disk (decimal bytes, shared 500,000,000-byte charge across OUTs and hosts); caps table restated in those units (section 10) |
 | Sol 10 (blocking) | Sol's text added to section 13 item 3: at most one game per smoke chunk, chunking pinned, one approved OUT and manifest per stage (per host for smokes), resume only on the same OUT, certification of the last successful watchdog segment, receipt bindings |
 | Opus R2-N1 + Sol 8 | Peak worker RSS defined once (section 13 item 3): sampled from pool start through worker exit, in `machine.py`'s GB (2^30 bytes); sections 5 and 10 point to it. Section 10 states the per-worker limits at 8.5 GB available: 0.47 GB for W=12, 0.51 GB for W=11 |
-| Opus R2-N2 | Panel admitted only against the committed, certified fresh HELPS receipt, sha256 checked at launch; no code edit after the freeze (section 13 item 1) |
+| Opus R2-N2 | Panel admitted only against the committed, certified fresh HELPS receipt, sha256 checked at launch (section 13 item 1; r2's "no code edit after the freeze" superseded by Sol r3 3) |
 | Sol 4 | The training-manifest sha256 goes in the stage manifest (section 13 item 3) |
 | Sol 5 | Section 0's sentence after the table replaced with Sol's wording; route figures labelled as chances of a fresh HELPS (sections 0, 2) |
 | Sol 7 | Factual correction, not a change to the 27 h rule: "W=10 never launches" deleted (a faster candidate or parent can fit at W=10); a W=15 price noted as a projection; the +27.8 / +8.8 / +84.7% limits now reproduced by both seats (section 10) |
@@ -282,16 +298,18 @@ bytes.
     other loads (per-game time rises about 7% at W=15).
 - **Linux host.** Linux takes the smoke and pilot only when the power rule keeps the Mac out.
 - **Shared smoke and pilot time.** Start with 14,400 Mac-equivalent seconds. Deduct the audited watchdog seconds of
-  each completed Mac smoke at face value. For a Linux launch, divide its watchdog seconds by the conversion factor
-  pinned at that launch. Use the remaining balance to set the next watchdog cap. Bind the preceding smoke receipts,
-  conversion inputs, and balances to the next launch manifest. For certification, reconcile the audited exits with
+  each completed Mac stage in this allocation (smoke or pilot) at face value. For a Linux launch, divide its watchdog seconds by the conversion factor
+  pinned at that launch. Use the remaining balance to set the next watchdog cap. Bind every preceding smoke and pilot
+  receipt that contributes to the balance (a Linux pilot receipt included, before a later Mac smoke), the conversion
+  inputs, and the balances to the next launch manifest. For certification, reconcile the audited exits with
   those same factors and the shared cap.
 - **Linux fallback.** For the Linux smoke, set the conversion factor to `(12 / 103.449) / (W_Linux / 258.6)` using the
   measured reference rates. For the Linux pilot, use `R_Mac / R_Linux`, where `R_Linux` is the pilot's launch W
   divided by the Linux smoke's mean candidate worker-seconds. Use the corresponding Mac smoke candidate rate and smoke
   W when a Mac smoke has passed. Otherwise use `R_Mac = 12 / 103.449`. When a Mac smoke has yet to pass, reserve 900
   Mac seconds for it before setting either Linux cap. Floor the converted Linux cap to whole seconds. The later Mac
-  smoke uses the lesser of 900 seconds and the audited balance. A same-host smoke must pass before its pilot launches.
+  smoke uses the lesser of 900 seconds and the audited balance, and launches only at W >= 8; below that it waits for an
+  eligible Mac window. A same-host smoke must pass before its pilot launches.
   Before fresh, require the Mac smoke and its cross-host candidate comparison when the pilot ran on Linux. The stage
   is unresolved if its required smoke is capped or the balance is exhausted.
 - **Disk.** Freeze the caps in decimal bytes. Before launch, project checkpoint plus merged result bytes using the
