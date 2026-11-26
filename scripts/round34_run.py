@@ -247,6 +247,7 @@ def admission(stage: str, fresh_sha: str | None) -> dict:
 
 # ------------------------------------------------------------------------------------------------ receipts
 RECEIPT_KEYS = ("smoke_mac", "smoke_linux", "pilot", "fresh", "panel")
+SMOKE_KEYS = 12                                          # games per smoke arm (prereg 4)
 RECEIPT_TYPES = {"schema": str, "stage": str, "host": str, "key": str, "out": str, "manifest_sha256": str,
                  "lists": (dict, str), "certified": {"done_sha256": str, "ckpt_set_sha256": str, "results_sha256": str,
                                                      "ledger_sha256": str},
@@ -296,10 +297,19 @@ def timed(games: dict, field: str = "e2e") -> dict[str, Fraction]:
     return {k: frac(v[field]) for k, v in games.items() if v.get(field) is not None}
 
 
+def complete_timed(doc: dict, kind: str) -> dict[str, Fraction]:
+    """{copy:deal: end-to-end worker-s} of all 12 of a smoke receipt's `kind` games; SystemExit (the pricing or cap that
+    needs them stays unresolved) when any is untimed: a partial set never prices or converts."""
+    games = doc["outcome"]["games"][kind]
+    t = timed(games)
+    if len(games) != SMOKE_KEYS or len(t) != len(games):
+        raise SystemExit(f"round34: the {doc.get('key', 'smoke')} receipt times {len(t)} of its {len(games)} {kind} games (a stop "
+                         f"inside a game leaves it untimed); what needs them stays unresolved")
+    return t
+
+
 def smoke_candidate_mean(doc: dict) -> Fraction:
-    t = timed(doc["outcome"]["games"]["candidate"])
-    if not t:
-        raise SystemExit(f"round34: the {doc['key']} receipt has no timed candidate game")
+    t = complete_timed(doc, "candidate")
     return sum(t.values(), Fraction(0)) / len(t)
 
 
@@ -311,23 +321,24 @@ def fresh_price(have: dict, w: int) -> dict:
             raise SystemExit(f"round34: the fresh price needs the {k} receipt")
     mac, pilot = have["smoke_mac"][1], have["pilot"][1]
     par = mac["outcome"]["games"]["parent"]
-    live = timed(par)
-    if not live:
-        raise SystemExit("round34: the Mac smoke receipt has no timed parent replay")
+    live = complete_timed(mac, "parent")
     archived = {k: frac(par[k]["archived"]) for k in live}
     p = parent_rate(sum(live.values(), Fraction(0)), sum(archived.values(), Fraction(0)))
     p_in = {"games": sorted(live), "live_s": dec(sum(live.values(), Fraction(0))),
             "archived_s": dec(sum(archived.values(), Fraction(0)))}
+    if pilot["outcome"].get("mean_candidate_worker_s") is None:
+        raise SystemExit(f"round34: the pilot receipt times {pilot['outcome'].get('timing')} of its games (a stop inside "
+                         f"a chunk leaves games untimed); c and the fresh price stay unresolved")
     mean = frac(pilot["outcome"]["mean_candidate_worker_s"])
     if pilot["host"] == "mac":
         c, c_in = mean, {"pilot_host": "mac", "pilot_mean_s": dec(mean)}
     else:
         if "smoke_linux" not in have:
             raise SystemExit("round34: c after a Linux pilot needs the Linux smoke receipt")
-        m, lx = timed(mac["outcome"]["games"]["candidate"]), timed(have["smoke_linux"][1]["outcome"]["games"]["candidate"])
+        m, lx = complete_timed(mac, "candidate"), complete_timed(have["smoke_linux"][1], "candidate")
         both = sorted(set(m) & set(lx))
-        if not both:
-            raise SystemExit("round34: no candidate game is timed in both smokes; c cannot be transferred")
+        if len(both) != SMOKE_KEYS:
+            raise SystemExit("round34: the two smokes' candidate games are not the same 12; c cannot be transferred")
         ms, ls = sum((m[k] for k in both), Fraction(0)), sum((lx[k] for k in both), Fraction(0))
         c = transferred_c(mean, ms, ls)
         c_in = {"pilot_host": "linux", "pilot_mean_s": dec(mean), "games": both, "mac_smoke_s": dec(ms),
@@ -709,12 +720,15 @@ def admit(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
 RSS_INTERVAL = 10.0
 
 
-def child_rss_kb(ps_text: str, parent: int) -> list[int]:
-    """The RSS (KB, `ps -A -o pid=,ppid=,rss=`) of every direct child of `parent`: the pool's workers."""
+def pool_rss_kb(ps_text: str, pids) -> list[int]:
+    """The RSS (KB, `ps -A -o pid=,ppid=,rss=`) of the live pool worker processes `pids` only: never the
+    multiprocessing resource tracker, the sampler's own `ps`, or any other child of the driver; an exited worker not
+    yet reaped (RSS 0) is not a live one."""
+    want = {str(p) for p in pids}
     out = []
     for line in ps_text.splitlines():
         parts = line.split()
-        if len(parts) == 3 and parts[1] == str(parent):
+        if len(parts) == 3 and parts[0] in want and int(parts[2]) > 0:
             out.append(int(parts[2]))
     return out
 
@@ -772,21 +786,22 @@ def memory_reading() -> dict:
 
 
 class RssSampler:
-    """Samples the pool workers' RSS every RSS_INTERVAL s from before the pool starts until after it joins (a thread
-    in the driver). Any failure only marks the reading uncovered: measurement never stops a run."""
+    """Samples the pool workers' RSS every RSS_INTERVAL s, by their PIDs, from the moment the pool's workers exist
+    (`start`, called by round33_run.play once every chunk is submitted) until after the pool joins (`stop`), in a
+    thread of the driver (the pool starts its workers by spawn: no fork while this thread runs). Any failure only
+    marks the reading uncovered: measurement never stops a run."""
 
     def __init__(self, interval: float = RSS_INTERVAL):
         self.interval, self.max_kb, self.samples, self.max_gap, self.errors = interval, 0, 0, 0.0, []
         self.worker_samples = 0                           # samples that saw at least one pool worker
+        self.alive = 0                                    # pool workers seen by the latest sample
+        self.pids: frozenset[int] = frozenset()
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._last = None
 
     def sample(self) -> None:
-        """One reading of the workers' RSS: /proc on Linux; `ps` on macOS, its output in a temporary file. A subprocess
-        started from this thread while the pool forks its workers (Linux) can stall until they exit, because a worker
-        forked in that window inherits the subprocess's pipes (the build check sampled twice in 753 s that way);
-        macOS workers start by spawn and exec at once."""
+        """One reading of the pool workers' RSS: /proc on Linux; `ps` on macOS, its output in a temporary file."""
         import tempfile
         try:
             if sys.platform == "darwin":
@@ -797,7 +812,8 @@ class RssSampler:
                     text = f.read()
             else:
                 text = proc_table()
-            kids = child_rss_kb(text, os.getpid())
+            kids = pool_rss_kb(text, self.pids)
+            self.alive = len(kids)
             self.worker_samples += bool(kids)
             self.max_kb = max([self.max_kb, *kids])
             now = time.monotonic()
@@ -812,27 +828,110 @@ class RssSampler:
         while not self._stop.wait(self.interval):
             self.sample()
 
-    def start(self) -> "RssSampler":
+    def start(self, pids) -> "RssSampler":
+        """Sample the worker processes `pids` (the pool's, once they exist)."""
+        self.pids = frozenset(pids)
         self._last = time.monotonic()                     # a gap counts from the start, so a stuck sample shows
         self._thread.start()
         return self
 
     def stop(self, joined: bool) -> dict:
-        """The segment's reading. `joined`: the pool finished and joined, so RUSAGE_CHILDREN holds every worker."""
-        self._stop.set()
-        self._thread.join(60)
-        self.sample()
+        """The segment's reading. `joined`: the pool finished and joined, so RUSAGE_CHILDREN holds every worker.
+        Covered only when the sampler saw a pool worker, sampled without a gap over 2 intervals through the workers'
+        exit (the last sample, after the join, sees none alive), and both readings succeeded."""
+        started = self._thread.is_alive() or self._last is not None
+        if started:
+            self._stop.set()
+            self._thread.join(60)
+            self.sample()
         try:
             import resource
             ru = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
         except Exception as e:                           # noqa: BLE001
             ru, self.errors = None, [*self.errors, f"getrusage: {e}"]
         peak = None if ru is None else peak_bytes(self.max_kb, ru, sys.platform)
-        covered = joined and not self.errors and ru is not None and self.samples >= 2 and self.worker_samples >= 1 \
-            and self.max_gap <= 2 * self.interval
+        covered = joined and started and not self.errors and ru is not None and self.samples >= 2 \
+            and self.worker_samples >= 1 and self.alive == 0 and self.max_gap <= 2 * self.interval
         return {"ps_max_kb": self.max_kb, "ru_maxrss": ru, "ru_unit": "bytes" if sys.platform == "darwin" else "KB",
-                "peak_bytes": peak, "m_gb": None if peak is None else dec(Fraction(peak, 2**30)), "samples": self.samples, "worker_samples": self.worker_samples,
+                "peak_bytes": peak, "m_gb": None if peak is None else dec(Fraction(peak, 2**30)), "samples": self.samples,
+                "worker_samples": self.worker_samples, "pool_pids": len(self.pids), "alive_at_stop": self.alive,
                 "max_gap_s": round(self.max_gap, 3), "errors": self.errors, "covered": covered}
+
+
+class LineWatch:
+    """The pool's stop path for a recorded invalid game (`round33_run.play`'s `poll`): at every look, each checkpoint
+    line completed since the last look is checked as the completion scan checks it (round34_check.game_failures: its
+    identity pins and wheel, no masked action, no dead end, no truncation). Lines already on disk at the start passed
+    the resume preflight. Returns the failures (a malformed line is one)."""
+
+    def __init__(self, out: Path, doc: dict):
+        import round34_check as c34
+        self.dir, self.doc, self.digest = Path(out) / "ckpt", doc, c34.approved_v2()
+        self.agent = {f"{job[0]}_{job[1]}{tag}.jsonl": job[0] for job, tag in R.chunks(doc)}
+        self.offsets = {f.name: f.stat().st_size for f in self.dir.glob("*.jsonl")} if self.dir.is_dir() else {}
+
+    def __call__(self) -> list[str]:
+        import round34_check as c34
+        bad = []
+        for f in sorted(self.dir.glob("*.jsonl")) if self.dir.is_dir() else []:
+            off, size = self.offsets.get(f.name, 0), f.stat().st_size
+            if size <= off:
+                continue
+            with open(f, "rb") as fh:
+                fh.seek(off)
+                got = fh.read(size - off)
+            end = got.rfind(b"\n")
+            if end < 0:
+                continue                                  # a line still being written
+            for line in got[:end + 1].splitlines():
+                name = self.agent.get(f.name, "?")
+                try:
+                    g = json.loads(line)
+                    bad += c34.game_failures(f"{name} deal {g['row']['seed']}", name, g, self.digest,
+                                             self.doc["host_key"])
+                except Exception as e:                   # noqa: BLE001
+                    bad.append(f"{f.name}: malformed checkpoint line ({type(e).__name__}: {e})"[:300])
+            self.offsets[f.name] = off + end + 1
+        return bad
+
+
+TIMINGS = "timings"                                      # OUT/timings/<segment>.jsonl: each finished chunk's timing
+
+
+class TimingLog:
+    """Each finished chunk's (agent, tag, end-to-end worker-s, games played now) appended to OUT/timings/<segment>.jsonl
+    as the chunk finishes (flushed and synced), so a segment stopped by its watchdog keeps the timings of its
+    finished chunks for the pricing (prereg 10)."""
+
+    def __init__(self, out: Path, segment: int, timings: list):
+        self.path, self.timings, self.n = Path(out) / TIMINGS / f"{segment}.jsonl", timings, 0
+
+    def __call__(self) -> None:
+        if self.n == len(self.timings):
+            return
+        self.path.parent.mkdir(exist_ok=True)
+        with open(self.path, "a") as f:
+            for a, tag, sec, n in self.timings[self.n:]:
+                f.write(json.dumps([a, tag, round(sec, 3), n]) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        self.n = len(self.timings)
+
+
+def all_timings(out: Path) -> list[list]:
+    """Every timed chunk of every segment of OUT (OUT/timings/*.jsonl; a torn last line is dropped), games played > 0,
+    in segment order."""
+    rows = []
+    for f in sorted((Path(out) / TIMINGS).glob("*.jsonl"), key=lambda x: int(x.stem)) \
+            if (Path(out) / TIMINGS).is_dir() else []:
+        for line in f.read_text().split("\n")[:-1]:
+            try:
+                a, tag, sec, n = json.loads(line)
+            except ValueError:
+                continue
+            if n > 0:
+                rows.append([a, tag, sec, n])
+    return rows
 
 
 # ------------------------------------------------------------------------------------------------ the run
@@ -957,14 +1056,22 @@ def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
     print(f"round34 run {key}: {games} games on {doc['workers']} workers; manifest {sha256}; [machine] "
           f"{machine.summary()}", flush=True)
     mem0, timings = memory_reading(), []
+    (out / "rss").mkdir(exist_ok=True)                   # a pool segment: uncovered until its reading replaces this
+    R.write_atomic(out, f"rss/{segment}.json", json.dumps({"segment": segment, "pool": "started"}) + "\n")
+    watch, log = LineWatch(out, doc), TimingLog(out, segment, timings)
+
+    def poll() -> list[str]:
+        log()
+        return watch()
     t0 = time.perf_counter()
-    sampler, joined = RssSampler().start(), False
+    sampler, joined = RssSampler(), False
     try:
-        results, worker_s, played = R.play(out, doc, timings)
+        results, worker_s, played = R.play(out, doc, timings, started=lambda pool: sampler.start(pool._processes),
+                                           poll=poll, context="spawn")
         joined = True
     finally:
         reading = sampler.stop(joined)
-    (out / "rss").mkdir(exist_ok=True)
+        log()
     R.write_atomic(out, f"rss/{segment}.json", json.dumps({**reading, "segment": segment}, indent=1) + "\n")
     t1 = time.perf_counter()
     data = {"thresholds": asdict(rss.THRESHOLDS), "seed_offset": None, "n": games,
@@ -985,7 +1092,7 @@ def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
             "ckpt_sha256": ck, "ckpt_set_sha256": R.ckpt_set_sha256(ck), "segment": segment, "cached": games - played,
             "workers": doc["workers"], "chunks": len(R.chunks(doc)), "wall_seconds": round(finished - t0, 3),
             "finish_seconds": round(finished - t1, 3), "worker_seconds": ws, "worker_s_per_game": wpg,
-            "timings": [[a, tag, round(s, 3), n] for a, tag, s, n in timings if n > 0], "rss": reading,
+            "timings": all_timings(out), "rss": reading,
             "memory": {"start": mem0, "end": memory_reading()}, "bytes": size, "bytes_per_game": round(size / games, 1),
             "results_bytes": (out / "results.json").stat().st_size, "ckpt_bytes": wd.tree_bytes(out / "ckpt"),
             "machine": machine.summary(), "window": window}
@@ -1045,12 +1152,15 @@ def certify(out: Path) -> dict:
 
 
 def rss_over_segments(out: Path, segments: list[int]) -> dict:
-    """m over a stage's pool segments: the largest peak recorded, and `covered` only when every segment that spawned
-    has a covered reading through worker exit (a killed segment leaves none)."""
+    """m over a stage's pool segments (the watchdog segments that started a pool: run writes OUT/rss/<segment>.json
+    before the pool and replaces it with the reading after; a segment deferred or refused before its pool has none):
+    the largest peak recorded, and `covered` only when every pool segment has a covered reading through worker exit
+    (a segment killed with its pool keeps the start marker, uncovered)."""
     readings = {}
     for s in segments:
         p = Path(out) / "rss" / f"{s}.json"
-        readings[s] = json.loads(p.read_text()) if p.exists() else None
+        if p.exists():
+            readings[s] = json.loads(p.read_text())
     peaks = [r["peak_bytes"] for r in readings.values() if r and r.get("peak_bytes") is not None]
     peak = max(peaks) if peaks else None
     return {"peak_bytes": peak, "m_gb": None if peak is None else dec(Fraction(peak, 2**30)),

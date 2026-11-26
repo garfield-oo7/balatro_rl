@@ -209,7 +209,7 @@ D.ledger_committed = lambda: True
 R.tree_clean = lambda *a, **k: True
 GAMES = json.loads(Path(STASH).read_text())             # 'agent deal' -> a checkpoint line
 
-def play(out, doc, timings=None):                       # the games, copied from the stash (no engine)
+def play(out, doc, timings=None, started=None, poll=None, context=None):  # the games, copied from the stash (no engine)
     parts = []
     for job, tag in R.chunks(doc):
         f = out / 'ckpt' / f'{job[0]}_{job[1]}{tag}.jsonl'
@@ -344,12 +344,13 @@ def test_pilot_outcome_reads_the_gate_cost_and_bytes(monkeypatch):
              for (k, d), w in world.items()}
     monkeypatch.setattr(c34, "scan_output", lambda out, lists, host, keep=frozenset(): {"games": games, "full": {},
                                                                                          "failures": []})
-    cert = {"manifest": {"deals": {"lists": {}}, "host_key": "mac"},
-            "done": {"bytes": 270_000_000, "timings": [["a", "_part0of36", 2500.0, 25], ["a", "_part1of36", 2600.0, 25]]}}
+    timings = [["a", f"_part{i}of36", 2500.0 if i % 2 else 2600.0, 25] for i in range(36)]      # all 900 timed
+    cert = {"manifest": {"deals": {"lists": {}}, "host_key": "mac"}, "done": {"bytes": 270_000_000, "timings": timings}}
     got = c34.pilot_outcome(Path("."), cert)
     plus = sum(1 for (_, d) in world if d % 3 == 0)
     assert got["S"] == plus and got["N"] == 0 and got["status"] == ("PASS" if plus >= 90 else "KILL")
     assert got["mean_candidate_worker_s"] == "102" and got["bytes_per_game"]["all"] == "300000"
+    assert got["timing"] == {"games": 900, "timed": 900, "complete": True}
     monkeypatch.setattr(c34, "scan_output", lambda *a, **k: {"games": games, "full": {}, "failures": ["x missing"]})
     with pytest.raises(SystemExit, match="unresolved"):
         c34.pilot_outcome(Path("."), cert)

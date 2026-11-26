@@ -489,10 +489,14 @@ import round33_run as R, round34_run as D, rust_scripted_shop as rss
 D.RECEIPT_DIR = Path(RECEIPTS)
 D.LEDGER = Path(RECEIPTS).parent / 'launches.tsv'
 D.ledger_committed = lambda: True
+D.resume_failures = lambda out, doc: []                  # the fake lines are no real games (F6 has its own tests)
 R.tree_clean = lambda *a, **k: True
+import os
+STOP = int(os.environ.get('FAKE_STOP', '0'))             # stop the first segment after this many timed chunks
 
-def play(out, doc, timings=None):      # the games, as checkpoint lines (no engine); a resumed chunk keeps its lines
+def play(out, doc, timings=None, started=None, poll=None, context=None):  # the games, as checkpoint lines (no engine); a resumed chunk keeps its lines
     rows, th = {}, asdict(rss.THRESHOLDS)
+    first = not any((out / 'timings').glob('*.jsonl')) if (out / 'timings').is_dir() else True
     for job, tag in R.chunks(doc):
         f = out / 'ckpt' / f'{job[0]}_{job[1]}{tag}.jsonl'
         f.parent.mkdir(exist_ok=True)
@@ -502,6 +506,9 @@ def play(out, doc, timings=None):      # the games, as checkpoint lines (no engi
                 fh.write(json.dumps({'thresholds': th, 'identity': {'model_sha256': doc['models'][job[0]]},
                                      'row': {'seed': d}, 'seconds': 1.0}) + '\n')
         timings.append((job[0], tag, 1.25, len(job[3]) - have))
+        poll()
+        if STOP and first and sum(t[3] > 0 for t in timings) == STOP:
+            os._exit(9)                                  # the watchdog's stop: no done.json, the timings kept
         rows.setdefault(job[0], []).extend({'seed': d} for d in job[3])
     return [{'agent': a, 'arm': doc['arm'], 'rows': r} for a, r in rows.items()], 2.0, 24
 
@@ -511,12 +518,13 @@ D.main(['run', '--out', OUT, '--manifest-sha256', SHA])
 """
 
 
-def watched(out: Path, sha: str, time_cap="600", disk_cap="100000000", code_after: str = "") -> int:
+def watched(out: Path, sha: str, time_cap="600", disk_cap="100000000", code_after: str = "", stop: int = 0) -> int:
+    import os
     child = (f"SCRIPTS, OUT, SHA, RECEIPTS = {str(ROOT / 'scripts')!r}, {str(out)!r}, {sha!r}, "
              f"{str(D.RECEIPT_DIR)!r}\n" + FAKE_RUN + code_after)
     return subprocess.run([sys.executable, str(WATCHDOG), "--out", str(out), "--time-cap", time_cap, "--disk-cap",
                            disk_cap, "--tick", "0.1", "--grace", "1", "--", sys.executable, "-c", child],
-                          timeout=300).returncode
+                          timeout=300, env={**os.environ, "FAKE_STOP": str(stop)}).returncode
 
 
 @pytest.fixture
@@ -584,9 +592,10 @@ def test_peak_rss_units_per_platform():
     assert F(D.dec(F(D.peak_bytes(0, 2**20, "darwin"), 2**30))) == F(1, 1024)
 
 
-def test_child_rss_reads_direct_children_only():
-    ps = "  1     0  100\n 50  4242  300000\n 51  4242  410000\n 60    50  999999\n"
-    assert D.child_rss_kb(ps, 4242) == [300000, 410000]
+def test_pool_rss_reads_the_pool_workers_only():
+    # 52 is the resource tracker and 53 the sampler's own ps, both children of the driver 4242 too
+    ps = "  1     0  100\n 50  4242  300000\n 51  4242  410000\n 52  4242  12000\n 53  4242  2000\n 60    50  999999\n"
+    assert D.pool_rss_kb(ps, {50, 51}) == [300000, 410000]
 
 
 def test_swap_readings():
@@ -599,24 +608,26 @@ def test_a_failing_rss_reading_never_stops_the_run(monkeypatch):
         raise OSError("no ps")
     monkeypatch.setattr(D.subprocess, "run", broken)          # macOS reads ps
     monkeypatch.setattr(D, "proc_table", broken)              # Linux reads /proc
-    got = D.RssSampler(interval=0.01).start().stop(joined=True)
+    got = D.RssSampler(interval=0.01).start([]).stop(joined=True)
     assert got["covered"] is False and got["errors"]
 
 
 @on_linux
 def test_a_sampler_covers_a_joined_pool_with_workers_seen_only():
-    s = D.RssSampler(interval=0.05).start()
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1.0)"])
+    s = D.RssSampler(interval=0.05).start([])
     time.sleep(0.2)
-    assert s.stop(joined=True)["covered"] is False               # no worker row in any sample
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1)"])
-    s = D.RssSampler(interval=0.05).start()
-    time.sleep(0.3)
+    assert s.stop(joined=True)["covered"] is False               # a child of the driver, but no pool worker
+    s = D.RssSampler(interval=0.05).start([child.pid])
+    time.sleep(0.2)
+    assert s.stop(joined=True)["covered"] is False               # the worker is still alive at the stop
+    s = D.RssSampler(interval=0.05).start([child.pid])
+    child.wait()                                                 # the pool joined: its workers reaped
     got = s.stop(joined=True)
-    assert got["covered"] is True and got["worker_samples"] >= 1 and got["ps_max_kb"] > 0
-    s = D.RssSampler(interval=0.05).start()
-    time.sleep(0.2)
+    assert got["covered"] is True and got["worker_samples"] >= 1 and got["ps_max_kb"] > 0 and got["alive_at_stop"] == 0
+    s = D.RssSampler(interval=0.05).start([child.pid])
+    time.sleep(0.1)
     assert s.stop(joined=False)["covered"] is False
-    child.wait()
 
 
 def test_m_over_segments_is_the_largest_peak_and_covered_only_if_every_segment_is(tmp_path):
@@ -625,7 +636,10 @@ def test_m_over_segments_is_the_largest_peak_and_covered_only_if_every_segment_i
     (tmp_path / "rss" / "3.json").write_text(json.dumps({"peak_bytes": 500 * 2**20, "covered": True}))
     got = D.rss_over_segments(tmp_path, [1, 3])
     assert (got["peak_bytes"], got["covered"]) == (500 * 2**20, True)
-    got = D.rss_over_segments(tmp_path, [1, 2, 3])           # segment 2 was killed before its pool joined
+    got = D.rss_over_segments(tmp_path, [1, 2, 3])           # segment 2 was deferred before any pool: not a pool segment
+    assert (got["peak_bytes"], got["covered"]) == (500 * 2**20, True)
+    (tmp_path / "rss" / "2.json").write_text(json.dumps({"segment": 2, "pool": "started"}))
+    got = D.rss_over_segments(tmp_path, [1, 2, 3])           # segment 2 was killed with its pool running
     assert (got["peak_bytes"], got["covered"]) == (500 * 2**20, False)
 
 
@@ -641,27 +655,7 @@ def test_a_stuck_sample_leaves_the_reading_uncovered(monkeypatch):
         return real(*a, **k)
     monkeypatch.setattr(D, "proc_table", slow)
     monkeypatch.setattr(D.sys, "platform", "linux")
-    s.start()
+    s.start([])
     time.sleep(0.6)
     got = s.stop(joined=True)
     assert got["max_gap_s"] >= 0.4 and got["covered"] is False
-
-
-@on_linux
-def test_the_sampler_keeps_sampling_while_forked_children_live():
-    """A child forked while `ps` runs must not stall the sampler (it inherited no pipe to hold open)."""
-    import multiprocessing as mp
-    s = D.RssSampler(interval=0.2).start()
-    ctx = mp.get_context("fork")
-    procs = []
-    for _ in range(20):
-        p = ctx.Process(target=time.sleep, args=(3.0,))
-        p.start()
-        procs.append(p)
-        time.sleep(0.02)
-    time.sleep(1.5)
-    n = s.samples
-    for p in procs:
-        p.join()
-    got = s.stop(joined=True)
-    assert n >= 6 and got["covered"] is True, got

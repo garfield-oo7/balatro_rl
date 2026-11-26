@@ -19,7 +19,7 @@ import round33_run as R  # noqa: E402
 import round34_check as C  # noqa: E402
 import round34_run as D  # noqa: E402
 import rust_scripted_shop as S  # noqa: E402
-from test_round34_run import clean, inputs, receipt_doc, receipts  # noqa: E402,F401  (fixtures)
+from test_round34_run import clean, finished, inputs, receipt_doc, receipts  # noqa: E402,F401  (fixtures)
 
 on_linux = pytest.mark.skipif(sys.platform != "linux" or R.host_id() != R.HOST_PINS["linux"],
                               reason="the pinned Linux host (its wheel, /proc, fork)")
@@ -437,3 +437,150 @@ def test_f6_a_non_object_line_is_a_refusal_not_a_crash(tmp_path):
     (tmp_path / "ckpt" / f"{job[0]}_{job[1]}{tag}.jsonl").write_text(json.dumps({"row": {"seed": job[3][0]},
                                                                                   "identity": "bad"}) + "\n")
     assert any("malformed" in m for m in D.resume_failures(tmp_path, doc))
+
+
+# ------------------------------------------------------------------------------------------------ the live pool (F7, F9, F10)
+POOL = r"""
+import json, sys, threading, time, warnings
+from pathlib import Path
+sys.path[:0] = [SCRIPTS, TESTS]
+import round33_run as R, round34_run as D, round34_pool_fake
+seen = []                                              # CPython warns at a fork in a process with threads
+warnings.simplefilter("always")                         # (an "error" filter is swallowed at os.fork: record instead)
+warnings.showwarning = lambda message, *a, **k: seen.append(str(message))
+R.play_chunk = round34_pool_fake.play_chunk
+threading.Thread(target=time.sleep, args=(60,), daemon=True).start()   # a live thread, as the sampler's
+doc, out = json.loads(DOC), Path(OUT)
+(out / "ckpt").mkdir(parents=True, exist_ok=True)
+s, timings, err = D.RssSampler(interval=0.5), [], None
+try:
+    R.play(out, doc, timings, started=lambda pool: s.start(pool._processes), poll=D.LineWatch(out, doc),
+           context=CONTEXT)
+    joined = True
+except SystemExit as e:
+    joined, err = False, str(e)
+print("RESULT " + json.dumps({"reading": s.stop(joined), "timings": len(timings), "err": err, "warnings": seen}))
+"""
+COPY1 = [d for k, d in C.SMOKE_KEYS if k == 1]
+
+
+def run_pool(tmp_path, context, workers=2, change=None, sleep="0.5"):
+    import subprocess
+    from test_round34_run import unit1_lines
+    agent = C.agent("parent", 1)
+    lines = {f"{a} {d}": line for (a, d), line in unit1_lines().items() if a == agent}
+    if change is not None:
+        g = json.loads(lines[f"{agent} {COPY1[0]}"])
+        change(g)
+        lines[f"{agent} {COPY1[0]}"] = json.dumps(g) + "\n"
+    (tmp_path / "stash.json").write_text(json.dumps(lines))
+    doc = {"arm": C.ARM, "chunk_games": 1, "deals": {"lists": {agent: COPY1}}, "workers": workers, "host_key": "linux"}
+    out = tmp_path / "out"
+    code = (f"SCRIPTS, TESTS, DOC, OUT, CONTEXT = {str(ROOT / 'scripts')!r}, {str(ROOT / 'tests')!r}, "
+            f"{json.dumps(doc)!r}, {str(out)!r}, {context!r}\n" + POOL)
+    p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300,
+                       env={**os.environ, "R34_FAKE_STASH": str(tmp_path / "stash.json"), "R34_FAKE_SLEEP": sleep})
+    got = [json.loads(ln[7:]) for ln in p.stdout.splitlines() if ln.startswith("RESULT ")]
+    return p, (got[0] if got else None), out
+
+
+@on_linux
+def test_f10_the_spawn_pool_never_forks_while_the_sampler_runs(tmp_path):
+    p, got, out = run_pool(tmp_path, "spawn")
+    assert p.returncode == 0 and got is not None, p.stderr[-2000:]
+    assert got["err"] is None and got["timings"] == 4 and not any("multi-threaded" in w for w in got["warnings"])
+    r = got["reading"]                                   # F9: the pool's own workers, sampled through their exit
+    assert r["covered"] is True and r["pool_pids"] == 2 and r["worker_samples"] >= 1 and r["alive_at_stop"] == 0
+
+
+@on_linux
+def test_f10_control_a_fork_pool_with_a_live_thread_is_caught(tmp_path):
+    p, got, _ = run_pool(tmp_path, "fork")               # the platform default on Linux before this fix
+    assert got is not None and any("multi-threaded" in w for w in got["warnings"]), (p.stderr[-2000:], got)
+
+
+@on_linux
+@needs_models
+def test_f7_a_recorded_invalid_game_stops_the_pool_when_it_ends(tmp_path):
+    p, got, out = run_pool(tmp_path, "spawn", workers=1, change=lambda g: g["row"].__setitem__("masked_taken", 1),
+                           sleep="1.5")
+    assert p.returncode == 0 and got is not None, p.stderr[-2000:]
+    assert got["err"] and "recorded game fails its checks" in got["err"]
+    problems = json.loads((out / "invalid.json").read_text())["problems"]
+    assert any("masked actions" in m for m in problems)
+    assert len(list((out / "ckpt").glob("*.jsonl"))) == 1    # no later chunk recorded a game
+
+
+# ------------------------------------------------------------------------------------------------ F5
+def test_f5_probe_a_fast_tail_is_not_the_full_smoke():                                   # Sol probe 4, mirrored
+    games = {f"{k}:{d}": {"e2e": "25" if i == 11 else None, "archived": "100", "ckpt": "25" if i == 11 else "150"}
+             for i, (k, d) in enumerate(C.SMOKE_KEYS)}
+    have = {"smoke_mac": ("a", {"outcome": {"games": {"parent": games}}}),
+            "pilot": ("b", {"host": "mac", "outcome": {"mean_candidate_worker_s": "125"}})}
+    with pytest.raises(SystemExit, match="unresolved"):
+        D.fresh_price(have, 12)
+
+
+def test_f5_timings_of_every_segment_are_kept_and_a_torn_line_dropped(tmp_path):
+    first, second = [], []
+    log1, log2 = D.TimingLog(tmp_path, 1, first), D.TimingLog(tmp_path, 3, second)
+    first += [("a", "_part0of36", 2500.0, 25), ("a", "_part1of36", 2600.0, 10)]
+    log1()                                               # segment 1 is stopped here: its file keeps both chunks
+    second += [("a", "_part1of36", 1560.0, 15), ("a", "_part0of36", 0.7, 0)]
+    log2()
+    with open(tmp_path / "timings" / "3.jsonl", "a") as f:
+        f.write('["a", "_part2of')                       # a line cut by a kill
+    assert D.all_timings(tmp_path) == [["a", "_part0of36", 2500.0, 25], ["a", "_part1of36", 2600.0, 10],
+                                       ["a", "_part1of36", 1560.0, 15]]
+
+
+def test_f5_a_partial_pilot_gets_a_receipt_but_never_prices(monkeypatch, receipts):
+    games = {(C.agent("candidate", k), d): {"blinds": 5, "won": 0, "seconds": 100.0, "bytes": 1, "end_ante": 2,
+                                           "end_slot": 1, **{f: 0 for f in C.ACTIVITY}}
+             for k in C.COPIES for d in C.hash_order()[:300]}
+    monkeypatch.setattr(C, "scan_output", lambda *a, **k: {"games": games, "full": {}, "failures": []})
+    cert = {"manifest": {"deals": {"lists": {}}, "host_key": "mac"},
+            "done": {"bytes": 1, "timings": [["a", f"_part{i}of36", 2500.0, 25] for i in range(35)]}}
+    got = C.pilot_outcome(Path("."), cert)               # a stop inside the last chunk: 875 of 900 timed
+    assert got["mean_candidate_worker_s"] is None and got["timing"] == {"games": 900, "timed": 875, "complete": False}
+    cert["done"]["timings"] = []                         # an all-cached recovery with no timing file: no crash either
+    assert C.pilot_outcome(Path("."), cert)["timing"]["timed"] == 0
+    receipts("smoke_mac")
+    receipts("pilot", mean_candidate_worker_s=None)
+    with pytest.raises(SystemExit, match="unresolved"):
+        D.fresh_price(D.present_receipts(), 12)
+
+
+def test_f5_linux_conversion_and_transfer_need_the_complete_samples(receipts):
+    from test_round34_run import game_table
+    partial = {**game_table(), "1:980562": {**game_table()["1:980562"], "e2e": None}}
+    receipts("smoke_linux", factor="3.749673752284", games={"parent": game_table(), "candidate": partial})
+    with pytest.raises(SystemExit, match="unresolved"):
+        D.derive("pilot", "linux", inputs(machine_workers=8), None, D.present_receipts())
+
+
+@needs_models
+@on_linux
+def test_f5_a_stopped_and_resumed_stage_keeps_every_segment_s_timings(clean, tmp_path):
+    from test_round34_run import watched
+    out = tmp_path / "jobs" / "smoke_linux"
+    doc = D.build_manifest("smoke", inputs(machine_workers=2))
+    sha = D.write_manifest(out, doc)
+    caps = (str(doc["caps"]["time_seconds"]), str(doc["caps"]["disk_bytes"]))
+    assert watched(out, sha, *caps, stop=10) == 9        # stopped after 10 timed games, no done.json
+    assert len(D.all_timings(out)) == 10 and not (out / "done.json").exists()
+    assert watched(out, sha, *caps) == 0
+    cert = D.certify(out)
+    assert sum(t[3] for t in cert["done"]["timings"]) == 24 and cert["segments"] == [1, 2]
+    assert len(C.per_game_e2e(cert["manifest"], cert["done"])) == 24
+
+
+@needs_models
+@on_linux
+def test_f3_certify_refuses_a_watchdog_ledger_kept_under_another_host_rule(finished, monkeypatch):
+    out, _ = finished
+    assert D.certify(out)["key"] == "smoke_linux"
+    real = R.certified_ledger
+    monkeypatch.setattr(R, "certified_ledger", lambda *a: [*real(*a)[:-1], {**real(*a)[-1], "rule": "mac"}])
+    with pytest.raises(SystemExit, match="rule"):
+        D.certify(out)

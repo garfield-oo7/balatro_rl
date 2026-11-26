@@ -644,20 +644,23 @@ def _driver():
 
 
 def per_game_e2e(man: dict, done: dict) -> dict[tuple[str, int], str]:
-    """{(agent, deal): end-to-end worker-s} for the one-game chunks the producing segment played (done.json timings;
-    a chunk cached from a killed segment has none)."""
+    """{(agent, deal): end-to-end worker-s} for the one-game chunks timed in any segment (done.json timings gathers
+    every segment's OUT/timings; a game written by a chunk whose segment was stopped before the chunk finished has
+    none)."""
     import round33_run as R
     deal_of = {(job[0], tag): job[3][0] for job, tag in R.chunks(man) if len(job[3]) == 1}
     return {(a, deal_of[(a, tag)]): str(s) for a, tag, s, n in done["timings"] if n == 1 and (a, tag) in deal_of}
 
 
-def mean_worker_s(done: dict) -> Fraction:
-    """The stage's mean end-to-end worker-s per played game (done.json timings: chunk seconds over games played)."""
+def mean_worker_s(done: dict, games: int) -> tuple[Fraction | None, int]:
+    """(the stage's mean end-to-end worker-s per game, games timed): chunk seconds over games played, over every
+    segment's timed chunks (done.json timings). The mean is None unless all `games` are timed: a stage stopped inside
+    a chunk leaves its games untimed, and a partial set never prices the next stage."""
     D = _driver()
     n = sum(t[3] for t in done["timings"])
-    if not n:
-        raise SystemExit("no timed game in done.json; the mean worker-s per game is unknown")
-    return sum((D.frac(t[2]) for t in done["timings"]), Fraction(0)) / n
+    if n != games:
+        return None, n
+    return sum((D.frac(t[2]) for t in done["timings"]), Fraction(0)) / n, n
 
 
 def arm_bytes(games: dict, done: dict) -> dict[str, str]:
@@ -745,7 +748,9 @@ def pilot_outcome(out: Path, cert: dict) -> dict:
     world = world_outcomes(cand)
     gate = pilot_gate(cand, world)
     D = _driver()
-    return {**gate, "mean_candidate_worker_s": D.dec(mean_worker_s(cert["done"])),
+    mean, timed = mean_worker_s(cert["done"], len(cand))
+    return {**gate, "mean_candidate_worker_s": None if mean is None else D.dec(mean),
+            "timing": {"games": len(cand), "timed": timed, "complete": mean is not None},
             "bytes_per_game": arm_bytes(scan["games"], cert["done"]), "secondary": secondary(cand, world, True)}
 
 

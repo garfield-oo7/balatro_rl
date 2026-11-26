@@ -826,34 +826,58 @@ def stop_pool(pool, stop) -> None:
     pool.shutdown(wait=True)
 
 
-def play(out: Path, doc: dict, timings: list | None = None) -> tuple[list[dict], float, int]:
+def play(out: Path, doc: dict, timings: list | None = None, started=None, poll=None,
+         context: str | None = None) -> tuple[list[dict], float, int]:
     """Every chunk on one pool of `workers` processes; (merged results, worker-seconds, games played now). The first
     chunk that raises (identity, isolation, mask, HalfSwap, validity, execution: any exception) stops the arm (prereg
     7): no further chunk starts, the workers are killed, OUT/invalid.json records the error, and SystemExit. Under the
     watchdog, a driver whose parent (the watchdog: run the driver as its direct child) has gone stops the pool and exits
-    within WATCHDOG_POLL seconds, resumable (no invalid.json), so no game plays unwatched. `timings` (Round 34): gets
-    one (agent, chunk tag, end-to-end worker-seconds, games played now) per chunk of a finished pool."""
+    within WATCHDOG_POLL seconds, resumable (no invalid.json), so no game plays unwatched. Round 34's hooks (all
+    optional; Round 33 passes none): `timings` gets one (agent, chunk tag, end-to-end worker-seconds, games played now)
+    per chunk as each chunk finishes; `started(pool)` runs once every chunk is submitted (the pool's workers exist);
+    `poll()` runs at every look and returns failures (a recorded game that fails its checks), which stop the pool like
+    a failed chunk (OUT/invalid.json, SystemExit); `context` is the multiprocessing start method (default the
+    platform's)."""
     import multiprocessing as mp
     from concurrent.futures import FIRST_EXCEPTION, ProcessPoolExecutor, wait
 
     from rust_shop_panel import merge_chunks
     args = [(job, str(Path(out) / "ckpt"), tag) for job, tag in chunks(doc)]
-    ctx = mp.get_context()
+    ctx = mp.get_context(context)
     stop = ctx.Event()
     env = os.environ.get(wd.ENV)
     parent = json.loads(env)["pid"] if env is not None else None
     require_watchdog_parent(parent)
     pool = ProcessPoolExecutor(doc["workers"], mp_context=ctx, initializer=pool_init, initargs=(stop,))
+    timed, recorded = set(), []
+
+    def collect() -> None:
+        for i, f in enumerate(futures):
+            if i not in timed and f.done() and not f.cancelled() and f.exception() is None:
+                timed.add(i)
+                (job, _, tag), (_, s, n) = args[i], f.result()
+                timings.append((job[0], tag, s, n))
     try:
         futures = [pool.submit(play_chunk, a) for a in args]
+        if started is not None:
+            started(pool)
         while True:
             done, pending = wait(futures, timeout=WATCHDOG_POLL, return_when=FIRST_EXCEPTION)
             require_watchdog_parent(parent)
+            if timings is not None:
+                collect()
+            if poll is not None and (recorded := poll()):
+                break
             if not pending or any(not f.cancelled() and f.exception() for f in done):
                 break
     except BaseException:
         stop_pool(pool, stop)
         raise
+    if recorded:
+        stop_pool(pool, stop)
+        write_atomic(out, "invalid.json", json.dumps({"problems": recorded}, indent=1) + "\n")
+        raise SystemExit(f"round33: a recorded game fails its checks, the run stops (prereg 7) and is unresolved: "
+                         f"{recorded[0]}")
     failed = [(a, f.exception()) for a, f in zip(args, futures) if f.done() and not f.cancelled() and f.exception()]
     if failed:
         stop_pool(pool, stop)
@@ -864,7 +888,7 @@ def play(out: Path, doc: dict, timings: list | None = None) -> tuple[list[dict],
     pool.shutdown(wait=True)
     got = [f.result() for f in futures]
     if timings is not None:
-        timings.extend((job[0], tag, s, n) for (job, _, tag), (_, s, n) in zip(args, got))
+        collect()
     parts = [r for r, _, _ in got]
     merged = merge_chunks(parts)
     check_merged(parts, merged)
