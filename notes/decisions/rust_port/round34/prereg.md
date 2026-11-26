@@ -1,10 +1,39 @@
-# Round 34 pre-registration: DRAFT v2 (27 Nov 2026)
+# Round 34 pre-registration: DRAFT v3 (27 Nov 2026)
 
-Revised by the Round 34 design sub-agent (Opus 5.5, high) from DRAFT v1 after plan council round 1. Not frozen.
+Revised by the Round 34 design sub-agent (Opus 5.5, high) from DRAFT v2 after plan council round 2 (v2 from v1 after
+round 1). Not frozen.
 - **Agreed text:** `round34/lever_decision.md` (lever council passed at r2; S1-S5 and the first step).
 - **Facts:** `round34/facts/prereg_facts.md`, cited as "facts 6.2" and so on.
 - **Council r1:** `advisor/round34_plan_sol_r1.md` (Sol 1-6) and `advisor/round34_plan_opus_r1.md` (Opus B1-B3,
   N1-N6). Both seats voted DISAGREE and both chose K-O with V-B.
+- **Council r2:** `advisor/round34_plan_sol_r2.md` (Sol 1-10; DISAGREE on 3 and 10) and
+  `advisor/round34_plan_opus_r2.md` (AGREE; R2-N1 to R2-N6).
+
+## Council r2 changes
+
+| Finding | What changed |
+|---|---|
+| Sol 3 (blocking) | Sol's replacement text for the shared smoke + pilot time (14,400 Mac-equivalent s, balances across hosts and OUTs, receipts bound to the next manifest), the Linux fallback (conversion factors, 900 s Mac smoke reserve) and disk (decimal bytes, shared 500,000,000-byte charge across OUTs and hosts); caps table restated in those units (section 10) |
+| Sol 10 (blocking) | Sol's text added to section 13 item 3: at most one game per smoke chunk, chunking pinned, one approved OUT and manifest per stage (per host for smokes), resume only on the same OUT, certification of the last successful watchdog segment, receipt bindings |
+| Opus R2-N1 + Sol 8 | Peak worker RSS defined once (section 13 item 3): sampled from pool start through worker exit, in `machine.py`'s GB (2^30 bytes); sections 5 and 10 point to it. Section 10 states the per-worker limits at 8.5 GB available: 0.47 GB for W=12, 0.51 GB for W=11 |
+| Opus R2-N2 | Panel admitted only against the committed, certified fresh HELPS receipt, sha256 checked at launch; no code edit after the freeze (section 13 item 1) |
+| Sol 4 | The training-manifest sha256 goes in the stage manifest (section 13 item 3) |
+| Sol 5 | Section 0's sentence after the table replaced with Sol's wording; route figures labelled as chances of a fresh HELPS (sections 0, 2) |
+| Sol 7 | Factual correction, not a change to the 27 h rule: "W=10 never launches" deleted (a faster candidate or parent can fit at W=10); a W=15 price noted as a projection; the +27.8 / +8.8 / +84.7% limits now reproduced by both seats (section 10) |
+| Sol 1 | HELPS row: panel win rates and paired intervals once the panel is valid; fresh estimates and panel status while deployment is pending (section 14) |
+| Sol 2 | Pilot null and pass rates labelled as planning estimates from different calibrations (section 2) |
+| Opus R2-N6 (first half) | Fresh disk cap arithmetic: 3.7 GB, rounded up to 4 GB (section 10) |
+
+**Not applied** (r2):
+- Opus R2-N3 (like-for-like Linux rates): superseded by Sol 3's text, which uses candidate rates on both hosts.
+- Opus R2-N4 (name the fill comparison keys): a wrong pinned key list would stop the smoke; left to the build and the
+  section 15 full review, as Opus suggested.
+- Opus R2-N5 (rerun a pending panel into a new output): conflicts with Sol 10's single approved OUT per stage; a
+  rerun would need its own dated amendment.
+- Opus R2-N6 (second half, facts 6.3 note): outside this file; add the "superseded by prereg section 10" line to the
+  facts file at the freeze.
+- Sol 9 ("only a later certified HELPS with a valid, published panel opens another plain continuation"): would edit
+  a routing row both seats accepted; not added.
 
 ## Council r1 changes
 
@@ -39,9 +68,9 @@ Revised by the Round 34 design sub-agent (Opus 5.5, high) from DRAFT v1 after pl
 95% blinds interval is wholly above zero and the win point estimate is >= 0. Both seats chose this pair in r1.
 
 The forecast is +0.10 to +0.25 blinds and 0 to +1 win point (lever decision; Opus r2 3.1). The fresh stage detects
-about 0.22 blinds at 80% power but only about 1.0 win point (0.8-1.26; facts 9). Planning figures for the whole route
-(normal model, independent deals given the fixed networks, spread and cap stops not modelled; Opus r1 check 3, Sol r1
-item 5):
+about 0.22 blinds at 80% power but only about 1.0 win point (0.8-1.26; facts 9). Planning figures for the whole route,
+as chances of a fresh HELPS; deployment also needs a valid panel (normal model, independent deals given the fixed
+networks, spread and cap stops not modelled; Opus r1 check 3, Sol r1 item 5):
 
 | True effect (blinds, pp) | K-O then V-B | Sol r2's pair: >= 8 net wins, then a wins-primary verdict |
 |---|---|---|
@@ -52,8 +81,8 @@ item 5):
 | +0.25, +0.8 | 0.61 | 0.30 |
 | +0.10, +1.0 | 0.11 | 0.47 |
 
-K-O with V-B leads everywhere except the wins-heavy corner (+0.10 / +1.0 pp), the least likely one because blinds and
-wins move together (per-deal correlation 0.26). The records twice show a continuation gaining blinds with wins flat,
+K-O with V-B reaches HELPS more often in the listed blinds-progress scenarios. The wins-primary pair reaches HELPS
+more often at +0.10 blinds and +1.0 pp. The records twice show a continuation gaining blinds with wins flat,
 and Round 29 made LHF the baseline on +0.153 blinds with wins +0.0003 (Opus r2 Table 1). Round 29 used this decision
 rule.
 
@@ -91,9 +120,10 @@ by +0.280 blinds (deal SE 0.132); a +2M chain's gain carried into an LH stack in
 what a better network does.
 
 **Feasibility (process note rule 1).** The pilot passes a null 14-19% of the time and a +0.25 / +0.8 pp effect 67-77%
-(facts 9.3). Across the forecast the route passes about 5% at +0.10 blinds / 0 pp, 20% at +0.15 / +0.4 pp, 21% at
-+0.25 / 0 pp and 61% at +0.25 / +0.8 pp, but only about 11% at +0.10 / +1.0 pp; a null passes about 0.4% (section 0
-table; planning figures). At the low end of the forecast the round most likely closes without a verdict. Expected Mac
+(facts 9.3; planning estimates from different calibrations, as the real spread of these networks in this stack is
+unknown). Across the forecast the chance of a fresh HELPS is about 5% at +0.10 blinds / 0 pp, 20% at +0.15 /
++0.4 pp, 21% at +0.25 / 0 pp and 61% at +0.25 / +0.8 pp, but only about 11% at +0.10 / +1.0 pp; a null reaches it
+about 0.4% (section 0 table; planning figures). At the low end of the forecast the round most likely closes without a verdict. Expected Mac
 time at zero effect is about 7 h (section 11).
 
 **Claim wording for every result:** "the total effect of swapping these three fixed networks into LHF2RR78AOa4 on these
@@ -148,8 +178,8 @@ The smoke runs on every launch host. **A Mac smoke always runs before the fresh 
 - **Coverage across the 24 games:** at least one LHF decision, one RR78 swap and one AO changing firing. The parent
   replays meet this by construction (facts 10: 23 LHF decisions, 10 RR swaps, 11 AO changing firings, two wins; Sol r1
   4), so a candidate that never meets an F fight does not fail the smoke.
-- **Measured on that host:** worker-s per game for both arms, bytes per game, available memory, peak worker RSS and
-  swap (sections 10 and 11).
+- **Measured on that host:** worker-s per game for both arms, bytes per game, available memory, peak worker RSS
+  (m, as defined in section 13 item 3) and swap (sections 10 and 11).
 - **Any smoke comparison failure stops the round** (agreed further stop) and blocks pilot and fresh evidence until the
   council resolves the cause. The stop report names, for each differing replay, the first differing stream, key and
   step, and says whether the difference is in play or only in identity.
@@ -214,16 +244,22 @@ The pilot is spent-deal evidence for a go/no-go only. It never promotes anything
 
 | Stage | Time cap | Disk cap (fixed at the freeze) |
 |---|---|---|
-| Smoke + pilot (one allocation) | 4 active Mac h (Linux: converted, below) | 0.5 GB |
-| Fresh | 30 active Mac h | 4 GB (1.25 x 0.33 MB x 9,000) |
-| Panel | 4 active Mac h | 0.5 GB |
+| Smoke + pilot (one allocation) | 14,400 Mac-equivalent s, 4 active Mac h (Linux: converted, below) | 500,000,000 bytes |
+| Fresh | 30 active Mac h | 4,000,000,000 bytes (1.25 x 0.33 MB x 9,000 = 3.7 GB, rounded up to 4 GB) |
+| Panel | 4 active Mac h | 500,000,000 bytes |
+
+Disk caps are decimal bytes. Memory figures (available memory, `RESERVE_GB`, m) are in `machine.py`'s GB of 2^30
+bytes.
 
 - **Active Mac hours** and enforcement through the final write: `round33_watchdog.py` unchanged (facts 7). A capped
   output never resumes and is unresolved.
 - **Workers.** Before each launch print `scripts/machine.py` and use its count. Linux always uses it. On the Mac only,
   when it prints fewer than 12 (Firefox open; leave Firefox open), use the largest W <= 12 with available memory >=
-  `RESERVE_GB` (1.5) + W x 1.25 x m GB, if that beats `machine.py`'s count, where m is the peak per-worker RSS measured in the Mac smoke; for sizing the smoke itself,
-  m = 0.37 GB (Round 33's upper reference, Stage C arms). The launch row logs `machine.py`'s line, available memory,
+  `RESERVE_GB` (1.5) + W x 1.25 x m GB, if that beats `machine.py`'s count, where m is the peak per-worker RSS
+  measured in the Mac smoke (section 13 item 3); for sizing the smoke itself, m = 0.37 GB (Round 33's upper
+  reference, Stage C arms). With Firefox open at 8.5 GB available, W=12 needs m <= 0.47 GB and W=11 needs
+  m <= 0.51 GB; above that the rule gives W <= 10, which launches only if the price fits the margin below (at 9.6 GB,
+  W=12 needs m <= 0.54 GB). The launch row logs `machine.py`'s line, available memory,
   m, swap and the W used. A split run gives each process games in proportion to its workers (AGENTS.md).
 - **Fresh price** in active Mac hours: `P = 1.10 x 4,500 x (c + p) / (3,600 x W)`.
   - `p` = 103.449 x (sum of the Mac smoke's 12 parent-replay worker-s) / (sum of the same 12 games' archived worker-s).
@@ -233,17 +269,32 @@ The pilot is spent-deal evidence for a go/no-go only. It never promotes anything
 - **Launch margin.** Keep the 30 h watchdog cap. Fresh launches only when P <= 27 h at the W above. If not, the stage
   waits for an eligible Mac window, and each heartbeat names the W that would fit (for example, Firefox closed for
   W = 15). If P > 27 h even at W = 15, the round closes unresolved without launching.
-  - At the archive rate (c = p): 23.71 h at W=12, 25.86 h at W=11, 28.45 h at W=10, so W=10 never launches.
-  - The candidate may cost up to +27.8% more per game than the parent at W=12, +8.8% at W=11, +84.7% at W=15
-    (drafter's arithmetic from the formula at p = 103.449; not in either review or the facts).
-- **Linux pilot.** Linux takes the smoke and pilot only when the power rule keeps the Mac out. Its cap is in Linux wall
-  hours by the Round 33 conversion: Linux cap = Mac cap x (Mac games/s / Linux games/s), each games/s = launch W / mean
-  worker-s per game on that host. The Mac rate is the Mac smoke's when one exists, otherwise the W=12 reference of
-  103.449 worker-s per game; the Linux rate is the Linux smoke's. A Mac smoke needed after a Linux pilot is charged
-  against the same smoke + pilot allocation in Mac equivalents; log the balances before each launch.
-- **Disk.** The caps are fixed at the freeze. Before each next launch, the smoke's and then the pilot's measured bytes
-  per game (checkpoint plus merged results) project the next stage; a stage whose projection exceeds its cap does not
-  launch and is unresolved.
+  - At the archive rate (c = p): 23.71 h at W=12, 25.86 h at W=11, 28.45 h at W=10. At equal archive rates W=10
+    misses the margin; a sufficiently faster candidate or parent can fit at W=10.
+  - The candidate may cost up to +27.8% more per game than the parent at W=12, +8.8% at W=11, +84.7% at W=15 (from
+    the formula at p = 103.449; reproduced by both r2 seats). A W=15 price is a projection from rates measured at
+    other loads (per-game time rises about 7% at W=15).
+- **Linux host.** Linux takes the smoke and pilot only when the power rule keeps the Mac out.
+- **Shared smoke and pilot time.** Start with 14,400 Mac-equivalent seconds. Deduct the audited watchdog seconds of
+  each completed Mac smoke at face value. For a Linux launch, divide its watchdog seconds by the conversion factor
+  pinned at that launch. Use the remaining balance to set the next watchdog cap. Bind the preceding smoke receipts,
+  conversion inputs, and balances to the next launch manifest. For certification, reconcile the audited exits with
+  those same factors and the shared cap.
+- **Linux fallback.** For the Linux smoke, set the conversion factor to `(12 / 103.449) / (W_Linux / 258.6)` using the
+  measured reference rates. For the Linux pilot, use `R_Mac / R_Linux`, where `R_Linux` is the pilot's launch W
+  divided by the Linux smoke's mean candidate worker-seconds. Use the corresponding Mac smoke candidate rate and smoke
+  W when a Mac smoke has passed. Otherwise use `R_Mac = 12 / 103.449`. When a Mac smoke has yet to pass, reserve 900
+  Mac seconds for it before setting either Linux cap. Floor the converted Linux cap to whole seconds. The later Mac
+  smoke uses the lesser of 900 seconds and the audited balance. A same-host smoke must pass before its pilot launches.
+  Before fresh, require the Mac smoke and its cross-host candidate comparison when the pilot ran on Linux. The stage
+  is unresolved if its required smoke is capped or the balance is exhausted.
+- **Disk.** Freeze the caps in decimal bytes. Before launch, project checkpoint plus merged result bytes using the
+  available measurements. Use the archive for the first smoke, the same-host smoke for the pilot, and the pilot
+  candidate bytes and Mac smoke parent bytes for fresh. Use the pilot candidate bytes for the panel. For the shared
+  500,000,000-byte allocation, subtract the previous smoke and pilot outputs' audited peak bytes from the next
+  watchdog's disk cap, including outputs on the other host. Compression leaves that charge in place. A stage whose
+  projected bytes exceed its available cap is unresolved and does not launch. These fixed caps supersede facts 6.3's
+  last bullet (the smoke repricing the caps).
 - **Resume.** Each stage resumes per game (`run_job`'s checkpoint), after the resume checks in section 13. To stop a
   run, terminate its watchdog; restart it under a new watchdog on the same output, which charges the gap as the
   watchdog's rules say (Round 33 amendment A1).
@@ -290,18 +341,29 @@ The pilot is spent-deal evidence for a go/no-go only. It never promotes anything
 1. `rust_scripted_shop.py`: `ROUND34_ARMS = ("LHF2RR78AOa4",)`, the stage routes and list pins, the admission (Round 32
    pattern: listed (agent, deal) games only, everything else refused while set, refuses beside another round's
    admission), one `or` in `check_deal` before the Round 29 check, `check_round34_deal`, the 927000-928499 reservation,
-   and the panel stage bound to the certified fresh HELPS receipt's sha256.
+   and the panel stage admitted only against the committed, certified fresh HELPS receipt, whose sha256 is checked at
+   launch (the Round 29 `verdict_sha256` pattern). No code edit after the freeze.
 2. `rust_shop_panel.route_records()`: hand-event steps under the Round 34 admission, which is what
    `round31_check.end_to_end_failures` compares against the Round 29 archive. No per-step trace and no post-reset hash:
    no Round 34 check reads them, and enabling `reset_hash` in `run_job` also enables Round 32's checkpoint handling.
    The existing game streams serve the smoke, validity, verdict and exports.
 3. `round34_run.py`: writes each stage with the Round 33 list-output manifest and results format (stage, list hashes,
-   six model pins, code pins, git trees, host id, W, caps), with exact agreement between the committed list,
+   six model pins, the training-manifest sha256s, code pins, git trees, host id, W, caps), with exact agreement between the committed list,
    checkpoint keys and result keys. Runs through `run_job` under `round33_watchdog.py` and its audit; imports
    `round33_run` helpers. Before resuming, refuses torn, duplicate, extra or mismatched checkpoint lines. Before
    accepting a result, requires the watchdog's successful exit within both caps and binds the approved manifest,
    checkpoint set and results bytes. Fresh launch requires a certified pilot pass and the required smokes; panel
    launch requires a certified fresh HELPS on the pinned list.
+   Use at most one game per chunk for the 24-game smoke. Pin the chunking in the manifest, and require enough chunks
+   for the logged W on every stage. Record one approved OUT and manifest SHA-256 per stage, keyed by host for the two
+   possible smokes. Resume only the same OUT, manifest, host, and caps. Certify only the producing watchdog segment
+   whose successful exit is the ledger's last row. Require the audited checkpoint line count to equal the complete
+   certified game count. Bind the applicable smoke and pilot receipts before fresh, and bind the certified fresh HELPS
+   receipt before panel. Use those same bindings at export.
+   **Peak worker RSS (m)** for sections 5 and 10: sampled from the moment the smoke's pool starts through each
+   worker's exit, the larger of (a) the maximum of `ps -o rss=` (KB on both hosts) over the worker PIDs every 10 s and
+   (b) `resource.getrusage(RUSAGE_CHILDREN).ru_maxrss` after the pool joins (bytes on macOS, KB on Linux), converted to
+   `machine.py`'s GB (2^30 bytes). The smoke's row records m, both readings, and swap in use.
 4. `round34_check.py`: list builder (smoke, pilot, fresh, panel), smoke comparator with the digest rule and fill
    handling (section 5), validity, the pilot gate, the fresh verdict, a pairs export to `data/round34_p_lhf/`, and the
    certified panel exporter: it validates the exact 3 x 300 panel keys, then calls the existing `record_results`. The
@@ -323,7 +385,7 @@ Nothing in `native/` or the observation code: no clean-clone regression.
 | Fresh cannot launch (price over 27 h at W=15, or disk projection over its cap) | Round 34 closes unresolved. The baseline stays shop13c. Next lever council, with the cost finding. |
 | Pilot passes, fresh UNRESOLVED | The baseline stays shop13c. Record and publish; next lever council. |
 | Fresh HURTS | The baseline stays shop13c. Record and publish. |
-| Fresh HELPS | A certified HELPS selects the candidate for deployment and opens the candidate-only panel (section 8). The baseline network becomes `shop26c2p1_s{1,2,3}+ov2` in LHF2RR78AOa4, and the next +1M continuation route (S4) opens, only after the panel is valid, recorded and published. If the panel is incomplete or invalid, report fresh HELPS and a pending deployment. Every surface that reports it (campaign row, notebook entry, results page, README table) says "candidate selected on blinds, deployment pending: +X blinds [95% CI]; win difference +Y pp [95% CI]" until the panel is valid, recorded and published, and "baseline network swapped on blinds" with the same numbers after; it adds "wins not shown to rise" when the win interval includes zero, says whether it includes a loss, and gives the panel win rate of both arms. |
+| Fresh HELPS | A certified HELPS selects the candidate for deployment and opens the candidate-only panel (section 8). The baseline network becomes `shop26c2p1_s{1,2,3}+ov2` in LHF2RR78AOa4, and the next +1M continuation route (S4) opens, only after the panel is valid, recorded and published. If the panel is incomplete or invalid, report fresh HELPS and a pending deployment. Every surface that reports it (campaign row, notebook entry, results page, README table) says "candidate selected on blinds, deployment pending: +X blinds [95% CI]; win difference +Y pp [95% CI]" until the panel is valid, recorded and published, and "baseline network swapped on blinds" with the same numbers after; it adds "wins not shown to rise" when the win interval includes zero, says whether it includes a loss, and once the panel is valid gives the panel win rates of both arms and their paired intervals; while deployment is pending it gives the fresh estimates and the panel's status. |
 | Any stage incomplete or invalid | That stage is unresolved, which stops; diagnosis to the council. |
 
 The Blue Deck bar (50% win rate, twice) is not reachable from this round.
