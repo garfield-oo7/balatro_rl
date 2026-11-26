@@ -31,7 +31,8 @@ every resumed segment (Sol r1 finding 8, r2 finding 10, r3 finding 2):
 - **One watchdog per OUT.** A watchdog first takes an exclusive lock on OUT/watchdog.lock (released when it ends, by
   any means) and confirms the last segment's child group is gone. Until then it writes nothing under or beside OUT:
   another watchdog on OUT, an unreadable ledger, a group that may still run (or a last row `spawn`, no child known)
-  refuse with exit 4 and leave OUT.exit and the ledger as they are; so does a ledger kept under the other host rule.
+  refuse with exit 4 and leave OUT.exit and the ledger as they are; so do a finished OUT (its last exit row has code
+  0: no later start can charge a gap that un-certifies it) and a ledger kept under the other host rule.
 - At the time cap, or when the bytes under OUT (`tree_bytes`) exceed the disk cap, it writes OUT/capped.json with
   the reason, sends TERM and CONT to the child's group, then KILL after the grace period, and exits 3. A
   child that exits with OUT over the disk cap, or after the time cap, is capped the same way. A capped OUT never starts
@@ -381,6 +382,8 @@ class Watchdog:
             return untouched(f"another watchdog runs on {out}" if isinstance(e, BlockingIOError) else str(e))
         if led.last is not None and (led.last["event"] == "spawn" or group_alive(int(led.last["child"]))):
             return untouched(f"segment {led.segment}'s child group {led.last['child'] or '(not logged)'} may still run")
+        if led.last is not None and led.last["event"] == "exit" and led.last["code"] == "0":
+            return untouched(f"segment {led.segment} finished OUT (exit code 0); a finished OUT is never started again")
         if led.last is not None and led.last["rule"] != self.rule:
             return untouched(f"{out / LEDGER} is kept under the {led.last['rule']} rule, this watchdog runs the "
                              f"{self.rule} rule")

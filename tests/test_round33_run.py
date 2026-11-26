@@ -1078,15 +1078,15 @@ def test_watchdog_covers_the_final_write_and_kills_orphans(tmp_path):
 
 def test_watchdog_resumes_the_sum_across_segments_and_caps_the_total(tmp_path):
     """Mac rule (a clean stop's gap is not charged): the active total sums the segments and the cap holds on it."""
-    out = tmp_path / "out"
-    assert watchdog(out, "import time; time.sleep(0.6)", mac=True).returncode == 0
+    out, unfinished = tmp_path / "out", "import sys, time; time.sleep(0.6); sys.exit(1)"   # exit 0 finishes an OUT
+    assert watchdog(out, unfinished, mac=True).returncode == 1
     first = float(ledger(out)[-1]["active"])
-    assert watchdog(out, "import time; time.sleep(0.6)", mac=True).returncode == 0
+    assert watchdog(out, unfinished, mac=True).returncode == 1
     rows = ledger(out)
     assert {r["segment"] for r in rows} == {"1", "2"}
     assert float(rows[-1]["active"]) == pytest.approx(first + 0.6, abs=0.35)
     assert all(float(r["counted"]) < 0.1 for r in rows if r["event"] == "start")       # spawn to start: counted
-    assert len(list(tmp_path.glob("out.exit.*"))) == 1 and exit_code(out) == "0"      # the stale exit file kept aside
+    assert len(list(tmp_path.glob("out.exit.*"))) == 1 and exit_code(out) == "1"      # the stale exit file kept aside
     total = float(rows[-1]["active"])
     t0 = time.time()
     assert watchdog(out, "import time; time.sleep(30)", time_cap=str(total + 0.5), mac=True).returncode == W.CAPPED_EXIT
@@ -1101,7 +1101,7 @@ def test_watchdog_never_restarts_a_capped_run(tmp_path):
     proc = watchdog(out, f"open({str(marker)!r}, 'w')")
     assert proc.returncode == W.CAPPED_EXIT and not marker.exists() and exit_code(out) == str(W.CAPPED_EXIT)
     out2 = tmp_path / "out2"                                            # a ledger already at the cap: capped at start
-    write_ledger(out2, [{"segment": 1, "event": "exit", "counted": "5", "active": "5.000", "tick": "0.1",
+    write_ledger(out2, [{"segment": 1, "event": "exit", "counted": "5", "active": "5.000", "tick": "0.1", "code": "1",
                          "boot": W.boot_id(), "clock": f"{W.recovery_clock():.3f}"}])
     assert watchdog(out2, f"open({str(marker)!r}, 'w')", time_cap="5").returncode == W.CAPPED_EXIT
     assert not marker.exists() and json.loads((out2 / W.CAPPED).read_text())["reason"] == "time"
@@ -1295,11 +1295,13 @@ def test_a_finished_out_is_never_started_again(tmp_path, change):
     out = tmp_path / "out"
     assert watchdog(out, finished_child(out)).returncode == 0
     done = R.certify(out)
-    text = (out / W.LEDGER).read_text()
-    last = text.splitlines()[-1].split("\t")
+    head, *rows = (out / W.LEDGER).read_text().splitlines()
     i = W.COLUMNS.index("boot" if change == "reboot" else "clock")
-    last[i] = "another-boot" if change == "reboot" else f"{float(last[i]) - 100:.3f}"
-    (out / W.LEDGER).write_text("".join(text.splitlines(keepends=True)[:-1]) + "\t".join(last) + "\n")
+    for n, row in enumerate(rows):                       # the run as if it had finished on another boot, or 100 s ago
+        x = row.split("\t")
+        x[i] = "another-boot" if change == "reboot" else f"{float(x[i]) - 100:.3f}"
+        rows[n] = "\t".join(x)
+    (out / W.LEDGER).write_text("\n".join([head, *rows]) + "\n")
     before = (out / W.LEDGER).read_text()
     assert watchdog(out, driver_child(out)).returncode == W.REFUSED_EXIT
     assert (out / W.LEDGER).read_text() == before and not (out / W.CAPPED).exists() and exit_code(out) == "0"
@@ -1928,7 +1930,7 @@ def test_a_torn_last_line_is_closed_and_the_ledger_stays_readable(tmp_path):
     crashed(out, 5, tick="1.5")
     with open(out / W.LEDGER, "a") as f:
         f.write("2026-11-26T00:00:00Z\t17956\t1\tti")                  # torn
-    assert watchdog(out, "pass").returncode == 0
+    assert watchdog(out, "import sys; sys.exit(1)").returncode == 1      # unfinished, so it can resume
     led = W.read_ledger(out)
     assert led.last["event"] == "exit" and led.last["segment"] == "2" and not led.torn
     tail = [r for r in ledger(out) if r.get("event") == "crash_tail"]
