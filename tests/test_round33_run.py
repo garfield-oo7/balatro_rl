@@ -333,7 +333,7 @@ def num(v, default, positive=True):
 def priced_output(out: Path, arm: str, x: dict, rep: dict, measured: dict) -> None:
     """A certifying I0 priced output (round33_i0.priced_pass's layout: kind I0, unwatched) of `arm` in the I0 folder:
     by default what report arm `x` claims (its roster, price, bytes, final write and coverage), each overridden by
-    `measured` (n, price, bpg, finish, swaps, workers)."""
+    `measured` (n, price, bpg, finish, swaps, workers; per_game: done.json's per-game price; engine: the games' engine)."""
     n = x.get("priced_games")
     n = n if type(n) is int and 24 <= n <= 60 and x.get("roster_sha256") == roster_sha(n) else 24
     cov = x.get("coverage") if isinstance(x.get("coverage"), dict) else {}
@@ -352,7 +352,9 @@ def priced_output(out: Path, arm: str, x: dict, rep: dict, measured: dict) -> No
     for a, deals in lists.items():
         lines = []
         for d in deals:
-            lines.append(json.dumps({"identity": {"model_sha256": R.MODEL_PINS[a]}, "seconds": 0.5,
+            ident = {"model_sha256": R.MODEL_PINS[a], "engine": m.get("engine", rep["engine"]),
+                     "s26c": {"deps": rep["deps"]}}
+            lines.append(json.dumps({"identity": ident, "seconds": 0.5,
                                      "row": {"seed": d, "rao_swaps": int(k < m["swaps"]),
                                              "rr_rerolls": int(k < m["swaps"])}}) + "\n")
             k += 1
@@ -365,7 +367,8 @@ def priced_output(out: Path, arm: str, x: dict, rep: dict, measured: dict) -> No
     done = {"manifest_sha256": R.manifest_sha(out), "kind": "I0", "arm": arm, "games": m["n"], "played": m["n"],
             "results_sha256": hashlib.sha256((out / "results.json").read_bytes()).hexdigest(), "validity": [],
             "ao_check": "pass", "ckpt_sha256": ck, "ckpt_set_sha256": R.ckpt_set_sha256(ck), "segment": None,
-            "worker_seconds": m["price"] * m["n"], "worker_s_per_game": m["price"], "finish_seconds": m["finish"],
+            "worker_seconds": m["price"] * m["n"], "worker_s_per_game": m.get("per_game", m["price"]),
+            "finish_seconds": m["finish"],
             "workers": m["workers"]}
     (out / "done.json").write_text(json.dumps(done, indent=1, sort_keys=True) + "\n")
 
@@ -577,7 +580,9 @@ def test_an_i0_report_that_does_not_bind_is_refused(pins, on_mac, tmp_path, chan
     ({}, {"n": 36}),                                                     # ... another played roster
     ({}, {"swaps": 1}),                                                  # ... a coverage miss (1 of 2 trades)
     ({}, {"workers": 14}),                                               # ... at another W
-    ({"results_sha256": "0" * 64}, {})])                                 # ... other results
+    ({"results_sha256": "0" * 64}, {}),                                  # ... other results
+    ({"price_worker_s": 0.01}, {"per_game": 0.01}),                      # a per-game price its worker-s do not give
+    ({}, {"engine": {"version": "0.0.0", "wheel": "x", "wheel_sha256": "0" * 64}})])   # games on another engine
 def test_report_price_not_tied_probe(pins, on_mac, tmp_path, claim, measured):
     """Sol r3 finding 3 (REPORT_PRICE_NOT_TIED): admission trusts no summary number in the I0 report. It certifies the
     priced output of each arm it reads beside the report (OUT/<arm>) and derives the roster, price, bytes, final write,
@@ -950,9 +955,10 @@ WATCHDOG =ROOT / "scripts" / "round33_watchdog.py"
 TICK = "0.1"
 
 
-def watchdog(out: Path, child: str, time_cap="60", disk_cap="100000000", grace="1", wait=True, mac=False):
+def watchdog(out: Path, child: str, time_cap="60", disk_cap="100000000", grace="1", wait=True, mac=False,
+             tick=TICK):
     """The watchdog on `child`; `mac` runs it under the Mac host rule (round33_watchdog.MAC) on any host."""
-    args = ["--out", str(out), "--time-cap", time_cap, "--disk-cap", disk_cap, "--tick", TICK, "--grace", grace, "--",
+    args = ["--out", str(out), "--time-cap", time_cap, "--disk-cap", disk_cap, "--tick", tick, "--grace", grace, "--",
             sys.executable, "-c", child]
     cmd = [sys.executable, str(WATCHDOG), *args]
     if mac:                                       # the comment keeps `pause OUT` recognising its watchdog process
@@ -1322,6 +1328,20 @@ def test_mac_a_hand_cont_inside_a_pause_is_charged(tmp_path):
     os.killpg(started_child(out), signal.SIGCONT)
     assert proc.wait(timeout=30) == 0
     assert float(ledger(out)[-1]["active"]) > 1.3                        # 1.5 s of work, all of it charged
+
+
+def test_mac_a_child_that_exits_inside_a_pause_is_charged(tmp_path):
+    """Mac rule, at a 3 s tick: `pause OUT` lands at the first tick (about 3 s of play), the group is continued by hand
+    at once, and the child plays its last second and exits before the next tick. That second is charged: the exit
+    inside a pause the watchdog did not see end counts as play, never as pause."""
+    out, beat = tmp_path / "out", tmp_path / "beat"
+    child = BEATS.format(beat=str(beat)).replace("30", "80")             # 80 x 0.05 s = 4 s of play
+    proc = watchdog(out, child, wait=False, mac=True, tick="3")
+    time.sleep(0.3)
+    assert subprocess.run([*CTL, "pause", str(out)], timeout=30).returncode == 0
+    os.killpg(started_child(out), signal.SIGCONT)
+    assert proc.wait(timeout=30) == 0
+    assert float(ledger(out)[-1]["active"]) > 3.7
 
 
 def test_mac_an_out_of_band_stop_is_charged_and_logged(tmp_path):
