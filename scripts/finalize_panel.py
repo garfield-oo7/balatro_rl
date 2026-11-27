@@ -4,7 +4,7 @@ A panel (`rust_shop_panel.py --out OUT`) leaves two full copies of its games: th
 the merged OUT/results.json. Both are kept as the raw record, but compressed: JSON text shrinks about 30-45 times.
 Run this at close-out, after the panel finished and was recorded, never while it runs (the JSONL is its resume record).
 
-    .venvs/py-rust023/bin/python scripts/finalize_panel.py OUT [OUT ...] [--list FILE]
+    .venvs/py-rust023/bin/python scripts/finalize_panel.py OUT [OUT ...] [--list FILE [--list FILE]]
 
 For each OUT it checks that results.json covers every job's deals once each (offset..offset+n-1; for a list output,
 Round 29 plan section 10, exactly the pinned manifest's (copy, arm, deal) pairs, counted with multiplicity, in the
@@ -177,8 +177,8 @@ def finalize(out: Path, list_file: Path | None = None) -> dict:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("out", nargs="+", type=Path, help="panel --out folders")
-    p.add_argument("--list", type=Path, nargs="+", default=None, help="the committed list(s) a single list output "
-                   "played (checked against the pinned manifest's file sha256s and lists)")
+    p.add_argument("--list", type=Path, action="append", default=None, help="a committed list a single list output "
+                   "played, once per file (checked against the pinned manifest's file sha256s and lists)")
     a = p.parse_args()
     if a.list is not None and len(a.out) != 1:
         raise SystemExit("--list names the list of one OUT")

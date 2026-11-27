@@ -12,7 +12,7 @@ model pins, this checkout, this host and the committed receipts of earlier stage
 them), reserves the stage key on the launch ledger (LEDGER: host, OUT, manifest sha256) on top of the ledger
 published at AUTH_REF (fetched: network), pins OUT/manifest.json and prints the watchdog command; commit and push the
 ledger row before `run`. `run` admits the manifest and its ledger row again (a first launch fetches AUTH_REF and needs
-the row published there; a resume reads HEAD only), defers when the Mac window cannot give its W, refuses a resume
+the row published there; a resume reads the local AUTH_REF, no network), defers when the Mac window cannot give its W, refuses a resume
 over torn, duplicate, extra or mismatched checkpoint lines, plays every listed game through round33_run's pool under
 the Round 34 admission, and writes results.json and done.json. `certify` accepts only the producing watchdog segment
 whose successful exit is the ledger's last row, within both caps. `price` prints the fresh price inputs and result.
@@ -700,11 +700,17 @@ def launch_identity(key: str, ref: str = AUTH_REF) -> dict | None:
     return rows[-1] if rows else None
 
 
-def own_row(key: str, host: str, out: str, ref: str, by_name: bool = False) -> dict | None:
-    """The last ledger row in commit `ref` of the key on `host` whose OUT is `out` (the resolved path; its basename when
-    `by_name`, for a copied OUT), None when there is none."""
-    return next((r for r in reversed(ledger_rows(ref)) if r["key"] == key and r["host"] == host and
-                 (Path(r["out"]).name if by_name else r["out"]) == out), None)
+def own_row(key: str, host: str, out: str, ref: str = AUTH_REF) -> dict | None:
+    """The last ledger row in commit `ref` of the key on `host` whose OUT is the resolved path `out`, None when there is
+    none."""
+    return next((r for r in reversed(ledger_rows(ref)) if (r["key"], r["host"], r["out"]) == (key, host, out)), None)
+
+
+def published_row(key: str, host: str, name: str, sha: str) -> dict | None:
+    """For certification (a copied OUT is known by its basename `name`): the row at AUTH_REF that is the last row of its
+    own OUT path among the key's rows on `host` with that basename and names the manifest `sha`; None otherwise."""
+    last = {r["out"]: r for r in ledger_rows() if r["key"] == key and r["host"] == host and Path(r["out"]).name == name}
+    return next((r for r in last.values() if r["manifest_sha256"] == sha), None)
 
 
 def never_played(out: Path) -> bool:
@@ -765,8 +771,8 @@ def admit(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
     """OUT/manifest.json with the logged sha256, admitted, and its launch row: this host, this OUT and this manifest.
     A first launch (OUT has recorded no game) needs the stage key's whole launch identity to be that row both in this
     checkout (HEAD) and, fetched now, at AUTH_REF, so a reservation whose push was rejected, or a second identity
-    pushed anyway, never launches. A resume of a played OUT needs no network: its own row in HEAD (it was published
-    when the OUT first launched)."""
+    pushed anyway, never launches. A resume of a played OUT needs no network: its own row at AUTH_REF as this checkout
+    last fetched or pushed it (published when the OUT first launched; a row never published is never there)."""
     pin = Path(out) / "manifest.json"
     if not pin.exists():
         raise SystemExit(f"{pin}: no manifest (round34_run.py manifest writes it)")
@@ -775,11 +781,11 @@ def admit(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
     doc = json.loads(pin.read_text())
     check_manifest(doc, fresh_sha)
     key, want = key_of(doc["stage"], doc["host_key"]), (doc["host_key"], str(Path(out).resolve()), sha256)
-    refs = ("HEAD", AUTH_REF) if never_played(out) else ("HEAD",)
-    for ref in refs:
-        if ref == AUTH_REF:
+    first = never_played(out)
+    for ref in ("HEAD", AUTH_REF) if first else (AUTH_REF,):
+        if first and ref == AUTH_REF:
             fetch()
-        row = launch_identity(key, ref) if len(refs) == 2 else own_row(key, *want[:2], ref)
+        row = launch_identity(key, ref) if first else own_row(key, *want[:2], ref)
         if row is None or (row["host"], row["out"], row["manifest_sha256"]) != want:
             raise SystemExit(f"round34: the launch ledger {LEDGER} at {ref} names {key} as {row}, not {want}; one "
                              f"launch identity per stage, published at {AUTH_REF} (round34_run.py manifest reserves "
@@ -1246,10 +1252,9 @@ def certify(out: Path) -> dict:
     if done.get("validity") != [] or done.get("ao_check") != "pass" or done.get("games") != games:
         raise SystemExit(f"round34: done.json records validity {done.get('validity')}, ao_check {done.get('ao_check')} "
                          f"and {done.get('games')} of {games} games")
-    row = own_row(key, man["host_key"], out.resolve().name, AUTH_REF, by_name=True)
-    if row is None or row["manifest_sha256"] != msha:
+    if published_row(key, man["host_key"], out.resolve().name, msha) is None:
         raise SystemExit(f"round34: the launch ledger {LEDGER} at {AUTH_REF} does not name this OUT and manifest for "
-                         f"{key} ({row})")
+                         f"{key} as the last row of its OUT")
     check_bindings(man, present_receipts())              # the caps and factor again from the bound committed receipts
     if type(done.get("segment")) is not int:
         raise SystemExit("round34: done.json names no watchdog segment; a stage certifies only by its producing one")

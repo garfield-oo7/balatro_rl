@@ -192,8 +192,7 @@ def test_a_losing_reservation_pushed_anyway_never_launches_and_the_winner_keeps_
     on(monkeypatch, linux)
     git(linux, "pull", "-q", "--ff-only", "origin", "round34-run")
     assert D.admit(linux / "pilot", sha["linux"])["host_key"] == "linux"      # the played OUT resumes
-    row = D.own_row("pilot", "linux", "pilot", D.AUTH_REF, by_name=True)       # and certification finds its row
-    assert row["manifest_sha256"] == sha["linux"]
+    assert D.published_row("pilot", "linux", "pilot", sha["linux"])             # and certification finds its row
 
 
 def test_a_first_launch_needs_the_network_and_a_resume_does_not(monkeypatch, tmp_path):
@@ -537,3 +536,23 @@ def test_an_interrupted_shared_csv_write_keeps_the_old_file_and_a_retry_complete
     with pytest.raises(SystemExit, match="recorded already"):
         C.export_panel(tmp_path, "review again")         # a complete export is never replaced
     assert len(list(csv.DictReader(open(data / "per_seed.csv")))) == 901
+
+
+def test_a_rejected_reservation_never_resumes_even_with_a_line_under_its_out(monkeypatch, tmp_path):
+    _, linux, mac, sha = reserved_pilot(monkeypatch, tmp_path)
+    on(monkeypatch, mac)
+    play_one(mac / "pilot")                              # one stray line makes it look played
+    with pytest.raises(SystemExit, match="launch ledger"):
+        D.admit(mac / "pilot", sha["mac"])               # its row was never published at origin/round34-run
+
+
+def test_certification_matches_its_own_out_path_when_two_outs_share_a_basename(monkeypatch, tmp_path):
+    monkeypatch.setattr(D, "LEDGER", tmp_path / "launches.tsv")
+    from test_round34_run import as_committed
+    as_committed(monkeypatch)
+    rows = [("pilot", "linux", "/a/pilot", "1" * 64), ("pilot", "linux", "/b/pilot", "2" * 64)]
+    D.LEDGER.write_text("\t".join(D.LEDGER_COLUMNS) + "\n" + "".join("\t".join(r) + "\tT\n" for r in rows))
+    assert D.published_row("pilot", "linux", "pilot", "1" * 64)["out"] == "/a/pilot"       # the winner certifies
+    assert D.published_row("pilot", "linux", "pilot", "3" * 64) is None
+    D.LEDGER.write_text(D.LEDGER.read_text() + "pilot\tlinux\t/a/pilot\t" + "4" * 64 + "\tT\n")
+    assert D.published_row("pilot", "linux", "pilot", "1" * 64) is None                     # a replaced pin is not it
