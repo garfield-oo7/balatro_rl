@@ -163,4 +163,14 @@ test that failed before it (`tests/test_round34_fix1.py`, run against the pre-fi
    worker). The end-to-end seconds per chunk are measured inside the worker as before.
 5. **Departure 2 and 5 above** are superseded by F5 and F9; departure 8's panel case is superseded by F13.
 
-**End-to-end rerun (Linux, build check, not evidence).** RESULTS_PLACEHOLDER
+**End-to-end rerun (Linux, build check, not evidence).** The 12 `smoke_parent` games ran once on Linux under the
+real watchdog at commit b93df1f15, W=8, into a scratch folder, with the smoke narrowed to that list, the receipts and the
+launch ledger in scratch (`results/build_fix1_e2e_linux/`, `harness.py`). Exit 0; certified by segment 1 (771.680 s
+active, cap 50,620 s); the scratch receipt passes: all 12 parent replays pass the archive comparator, coverage 23 LHF
+decisions, 10 RR78 swaps, 11 AO changing firings. All 12 games carry an end-to-end time (sum 4,068.8 worker-s against
+4,057.8 checkpoint `seconds` and 1,565.4 archived Mac `seconds`), kept in `timings/1.jsonl`. Bytes per game: 302,700.
+RSS on the spawn pool: 78 samples, 77 with a pool worker, 8 pool PIDs, none alive at the stop, largest gap 10.06 s,
+covered; m = 0.350 GB (`ps` 366,912 KB, `ru_maxrss` 366,536 KB). The first attempt played no game: the scratch harness
+called the driver without a `__main__` guard, so each spawned worker ran it again on import and exited, and the
+driver marked that scratch OUT invalid (`first_attempt_harness_unguarded.log`). `scripts/round34_run.py` has the guard;
+any other launcher of a spawn pool needs one.

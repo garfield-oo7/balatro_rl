@@ -1,0 +1,137 @@
+{
+ "ao_check": "pass",
+ "bytes": 3632401,
+ "bytes_per_game": 302700.1,
+ "cached": 0,
+ "chunks": 12,
+ "ckpt_bytes": 1861449,
+ "ckpt_set_sha256": "23dda38f1bab9eb1a6fe135d0ce3ad740feac719e28635163647286768b75f23",
+ "ckpt_sha256": {
+  "shop13c_s1+ov2_LHF2RR78AOa4_part0of4.jsonl": "1887d641d1797b3fba510559ef531365f8aa5d3b798246aa1db7be9eb8470be6",
+  "shop13c_s1+ov2_LHF2RR78AOa4_part1of4.jsonl": "2a1c8e9d9c99ff191d5ebaa48e82566e6fc02afeebf044177f7755b7148e82b2",
+  "shop13c_s1+ov2_LHF2RR78AOa4_part2of4.jsonl": "85de34ae420e6c134971d456285b376a02ce9039e546e13a42096c97a475a567",
+  "shop13c_s1+ov2_LHF2RR78AOa4_part3of4.jsonl": "cc0b844536c1fa36a418a1d507bc49c1f40fa77d6fc097f9f8bba0188166e211",
+  "shop13c_s2+ov2_LHF2RR78AOa4_part0of4.jsonl": "344583705705f5fd9e9c62b4cb40244b8e87c591f6cf5497fcfd41adeac439cb",
+  "shop13c_s2+ov2_LHF2RR78AOa4_part1of4.jsonl": "2ff0992735301f2705ab0720b221e799a8bb5520887d4b300f39cf912796caf6",
+  "shop13c_s2+ov2_LHF2RR78AOa4_part2of4.jsonl": "2d31ac7b1719c591ebe79815e0d09461359e85a7f903272b86f47486c69ee26f",
+  "shop13c_s2+ov2_LHF2RR78AOa4_part3of4.jsonl": "65938b211db2f9eb9e2b6e5b0ef95e88404247cf1e70cc05f1e06176a3eeacfd",
+  "shop13c_s3+ov2_LHF2RR78AOa4_part0of4.jsonl": "0486c5b0083e2f22e5d15ea800ebf32dc410f54f5baa542925b954a68edbbac6",
+  "shop13c_s3+ov2_LHF2RR78AOa4_part1of4.jsonl": "4eec7cf3c737f20116c714f8b72e128b47e0489dcea06e0a8c9830fce0fff9fa",
+  "shop13c_s3+ov2_LHF2RR78AOa4_part2of4.jsonl": "ff344ea398c756c02343c61f7cd74f1f5f316bfc4e3a3a33172d173ac2872db3",
+  "shop13c_s3+ov2_LHF2RR78AOa4_part3of4.jsonl": "abc69ba5a9072515a660ea7eeb71b70848058b512faa438c1e2e40a397c5fbfd"
+ },
+ "finish_seconds": 0.053,
+ "games": 12,
+ "key": "smoke_linux",
+ "machine": "Linux x86_64, 8 physical cores (16 threads), 14.5 GB total, 9.1 GB available -> 8 workers",
+ "manifest_sha256": "da431d26a7acb793a02f7aed645fe98f7cf59a76626983d820d8459a9b08ba45",
+ "memory": {
+  "end": {
+   "available_gb": "9.065738677978516",
+   "swap_used_gb": "4.784183502197265625"
+  },
+  "start": {
+   "available_gb": "9.16354751586914",
+   "swap_used_gb": "4.76479339599609375"
+  }
+ },
+ "played": 12,
+ "results_bytes": 1749621,
+ "results_sha256": "a6433aafb84f599896f3c6a060cae64eacc233adb9bbae77653bd99ab8dcbefb",
+ "rss": {
+  "alive_at_stop": 0,
+  "covered": true,
+  "errors": [],
+  "m_gb": "0.34991455078125",
+  "max_gap_s": 10.064,
+  "peak_bytes": 375717888,
+  "pool_pids": 8,
+  "ps_max_kb": 366912,
+  "ru_maxrss": 366536,
+  "ru_unit": "KB",
+  "samples": 78,
+  "worker_samples": 77
+ },
+ "segment": 1,
+ "stage": "smoke",
+ "timings": [
+  [
+   "shop13c_s2+ov2",
+   "_part0of4",
+   48.475,
+   1
+  ],
+  [
+   "shop13c_s2+ov2",
+   "_part1of4",
+   140.454,
+   1
+  ],
+  [
+   "shop13c_s2+ov2",
+   "_part2of4",
+   217.7,
+   1
+  ],
+  [
+   "shop13c_s1+ov2",
+   "_part1of4",
+   221.81,
+   1
+  ],
+  [
+   "shop13c_s1+ov2",
+   "_part3of4",
+   340.94,
+   1
+  ],
+  [
+   "shop13c_s2+ov2",
+   "_part3of4",
+   356.969,
+   1
+  ],
+  [
+   "shop13c_s3+ov2",
+   "_part1of4",
+   276.003,
+   1
+  ],
+  [
+   "shop13c_s3+ov2",
+   "_part3of4",
+   194.724,
+   1
+  ],
+  [
+   "shop13c_s3+ov2",
+   "_part2of4",
+   358.495,
+   1
+  ],
+  [
+   "shop13c_s1+ov2",
+   "_part2of4",
+   585.33,
+   1
+  ],
+  [
+   "shop13c_s3+ov2",
+   "_part0of4",
+   560.41,
+   1
+  ],
+  [
+   "shop13c_s1+ov2",
+   "_part0of4",
+   767.478,
+   1
+  ]
+ ],
+ "validity": [],
+ "wall_seconds": 770.067,
+ "window": {},
+ "worker_s_per_game": 339.066,
+ "worker_seconds": 4068.789,
+ "workers": 8
+}
