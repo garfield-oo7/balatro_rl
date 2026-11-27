@@ -209,7 +209,7 @@ D.ledger_committed = lambda: True
 R.tree_clean = lambda *a, **k: True
 GAMES = json.loads(Path(STASH).read_text())             # 'agent deal' -> a checkpoint line
 
-def play(out, doc, timings=None, started=None, poll=None, context=None):  # the games, copied from the stash (no engine)
+def play(out, doc, timings=None, started=None, poll=None, context=None, check=None):  # the games, copied from the stash (no engine)
     parts = []
     for job, tag in R.chunks(doc):
         f = out / 'ckpt' / f'{job[0]}_{job[1]}{tag}.jsonl'

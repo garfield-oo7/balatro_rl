@@ -859,23 +859,57 @@ class RssSampler:
                 "max_gap_s": round(self.max_gap, 3), "errors": self.errors, "covered": covered}
 
 
+def line_failures(lab: str, job: tuple, i: int, line: bytes, host: str, digest: str) -> list[str]:
+    """Line `i` (from 0) of a chunk's checkpoint as the completion scan checks it: the deal dispatched at that position
+    of the chunk, as an exact integer (a line past the chunk's deals is extra), and the game valid on the launch `host`
+    (round34_check.game_failures: its identity pins and wheel, no masked action, no dead end, no truncation). Never
+    raises: a malformed line is a failure."""
+    import round34_check as c34
+    try:
+        g = json.loads(line)
+        deal = g["row"]["seed"]
+    except Exception as e:                               # noqa: BLE001
+        return [f"{lab} line {i + 1}: malformed checkpoint line ({type(e).__name__}: {e})"[:300]]
+    want = job[3][i] if i < len(job[3]) else None
+    if type(deal) is not int or deal != want:
+        return [f"{lab} line {i + 1}: deal {deal!r} is not the chunk's dispatched deal {want!r}"]
+    return c34.game_failures(f"{job[0]} deal {deal}", job[0], g, digest, host)
+
+
+def chunk_failures(path: Path, job: tuple, start: int, host: str, digest: str) -> list[str]:
+    """The games one chunk recorded now (its checkpoint's complete lines from `start` on), each by `line_failures`:
+    round33_run.play_chunk's `check`, run in the worker after run_job returns, so a recorded invalid or misplaced game
+    sets the pool's stop flag before that worker can start another game."""
+    raw = Path(path).read_bytes() if Path(path).exists() else b""
+    lines = raw.split(b"\n")[:-1]
+    return [m for i in range(start, len(lines)) for m in line_failures(Path(path).name, job, i, lines[i], host, digest)]
+
+
+def game_check(doc: dict):
+    """The per-chunk check the pool's workers run (picklable under spawn)."""
+    import functools
+
+    import round34_check as c34
+    return functools.partial(chunk_failures, host=doc["host_key"], digest=c34.approved_v2())
+
+
 class LineWatch:
-    """The pool's stop path for a recorded invalid game (`round33_run.play`'s `poll`): at every look, each checkpoint
-    line completed since the last look is checked as the completion scan checks it (round34_check.game_failures: its
-    identity pins and wheel, no masked action, no dead end, no truncation). Lines already on disk at the start passed
-    the resume preflight. Returns the failures (a malformed line is one)."""
+    """The driver's look at the recorded games (`round33_run.play`'s `poll`), beside the workers' own check at each game
+    boundary (`game_check`): at every look, each checkpoint line completed since the last look is checked by
+    `line_failures` against its chunk's dispatched deal at that position. Lines already on disk at the start passed the
+    resume preflight. Returns the failures (a malformed line or a file of no chunk is one)."""
 
     def __init__(self, out: Path, doc: dict):
         import round34_check as c34
-        self.dir, self.doc, self.digest = Path(out) / "ckpt", doc, c34.approved_v2()
-        self.agent = {f"{job[0]}_{job[1]}{tag}.jsonl": job[0] for job, tag in R.chunks(doc)}
-        self.offsets = {f.name: f.stat().st_size for f in self.dir.glob("*.jsonl")} if self.dir.is_dir() else {}
+        self.dir, self.host, self.digest = Path(out) / "ckpt", doc["host_key"], c34.approved_v2()
+        self.jobs = {f"{job[0]}_{job[1]}{tag}.jsonl": job for job, tag in R.chunks(doc)}
+        self.seen = {f.name: (f.stat().st_size, f.read_bytes().count(b"\n")) for f in self.dir.glob("*.jsonl")} \
+            if self.dir.is_dir() else {}
 
     def __call__(self) -> list[str]:
-        import round34_check as c34
         bad = []
         for f in sorted(self.dir.glob("*.jsonl")) if self.dir.is_dir() else []:
-            off, size = self.offsets.get(f.name, 0), f.stat().st_size
+            (off, n), size = self.seen.get(f.name, (0, 0)), f.stat().st_size
             if size <= off:
                 continue
             with open(f, "rb") as fh:
@@ -884,15 +918,12 @@ class LineWatch:
             end = got.rfind(b"\n")
             if end < 0:
                 continue                                  # a line still being written
-            for line in got[:end + 1].splitlines():
-                name = self.agent.get(f.name, "?")
-                try:
-                    g = json.loads(line)
-                    bad += c34.game_failures(f"{name} deal {g['row']['seed']}", name, g, self.digest,
-                                             self.doc["host_key"])
-                except Exception as e:                   # noqa: BLE001
-                    bad.append(f"{f.name}: malformed checkpoint line ({type(e).__name__}: {e})"[:300])
-            self.offsets[f.name] = off + end + 1
+            lines = got[:end].split(b"\n")
+            job = self.jobs.get(f.name)
+            for i, line in enumerate(lines, n):
+                bad += [f"{f.name}: a checkpoint of no chunk of this manifest"] if job is None else \
+                    line_failures(f.name, job, i, line, self.host, self.digest)
+            self.seen[f.name] = (off + end + 1, n + len(lines))
         return bad
 
 
@@ -1068,7 +1099,7 @@ def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
     sampler, joined = RssSampler(), False
     try:
         results, worker_s, played = R.play(out, doc, timings, started=lambda pool: sampler.start(pool._processes),
-                                           poll=poll, context="spawn")
+                                           poll=poll, context="spawn", check=game_check(doc))
         joined = True
     finally:
         reading = sampler.stop(joined)

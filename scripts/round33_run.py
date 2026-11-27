@@ -797,16 +797,20 @@ def pool_init(stop) -> None:
 def play_chunk(args: tuple) -> tuple[dict, float, int]:
     """One chunk in a worker: (run_job's result, end-to-end seconds including the model load, games played now). A
     chunk never starts once the stop flag is set, and a chunk that raises sets it before the error leaves the worker,
-    so the chunk the pool already queued behind it cannot start either (Sol r1 finding 7)."""
+    so the chunk the pool already queued behind it cannot start either (Sol r1 finding 7). `check` (Round 34; Round 33
+    passes None) gives the failures of the games the chunk recorded now, `check(path, job, lines before)`: any failure
+    raises here, at the game boundary, so the stop flag is set before this worker can start another chunk."""
 
     from rust_shop_panel import run_job
-    job, ckpt, tag = args
+    job, ckpt, tag, check = args
     if _STOP is not None and _STOP.is_set():
         raise Stopped(f"{job[0]} {tag}: not started, another chunk failed")
     path = Path(ckpt) / f"{job[0]}_{job[1]}{tag}.jsonl"
     before, t0 = ckpt_lines(path), time.perf_counter()
     try:
         res = run_job(job, ckpt, tag, False)
+        if check is not None and (bad := check(path, job, before)):
+            raise RuntimeError(f"a recorded game fails its checks: {bad[0]}")
     except BaseException:
         if _STOP is not None:
             _STOP.set()
@@ -827,7 +831,7 @@ def stop_pool(pool, stop) -> None:
 
 
 def play(out: Path, doc: dict, timings: list | None = None, started=None, poll=None,
-         context: str | None = None) -> tuple[list[dict], float, int]:
+         context: str | None = None, check=None) -> tuple[list[dict], float, int]:
     """Every chunk on one pool of `workers` processes; (merged results, worker-seconds, games played now). The first
     chunk that raises (identity, isolation, mask, HalfSwap, validity, execution: any exception) stops the arm (prereg
     7): no further chunk starts, the workers are killed, OUT/invalid.json records the error, and SystemExit. Under the
@@ -837,12 +841,12 @@ def play(out: Path, doc: dict, timings: list | None = None, started=None, poll=N
     per chunk as each chunk finishes; `started(pool)` runs once every chunk is submitted (the pool's workers exist);
     `poll()` runs at every look and returns failures (a recorded game that fails its checks), which stop the pool like
     a failed chunk (OUT/invalid.json, SystemExit); `context` is the multiprocessing start method (default the
-    platform's)."""
+    platform's); `check` is play_chunk's per-chunk check of the games it recorded, run in the worker (picklable)."""
     import multiprocessing as mp
     from concurrent.futures import FIRST_EXCEPTION, ProcessPoolExecutor, wait
 
     from rust_shop_panel import merge_chunks
-    args = [(job, str(Path(out) / "ckpt"), tag) for job, tag in chunks(doc)]
+    args = [(job, str(Path(out) / "ckpt"), tag, check) for job, tag in chunks(doc)]
     ctx = mp.get_context(context)
     stop = ctx.Event()
     env = os.environ.get(wd.ENV)
@@ -855,7 +859,7 @@ def play(out: Path, doc: dict, timings: list | None = None, started=None, poll=N
         for i, f in enumerate(futures):
             if i not in timed and f.done() and not f.cancelled() and f.exception() is None:
                 timed.add(i)
-                (job, _, tag), (_, s, n) = args[i], f.result()
+                (job, _, tag, _), (_, s, n) = args[i], f.result()
                 timings.append((job[0], tag, s, n))
     try:
         futures = [pool.submit(play_chunk, a) for a in args]
@@ -881,7 +885,7 @@ def play(out: Path, doc: dict, timings: list | None = None, started=None, poll=N
     failed = [(a, f.exception()) for a, f in zip(args, futures) if f.done() and not f.cancelled() and f.exception()]
     if failed:
         stop_pool(pool, stop)
-        (job, _, tag), err = next(((a, e) for a, e in failed if not isinstance(e, Stopped)), failed[0])
+        (job, _, tag, _), err = next(((a, e) for a, e in failed if not isinstance(e, Stopped)), failed[0])
         text, chunk = f"{type(err).__name__}: {err}", f"{job[0]} {job[1]}{tag}"
         write_atomic(out, "invalid.json", json.dumps({"error": text, "chunk": chunk}, indent=1) + "\n")
         raise SystemExit(f"round33: chunk {chunk} failed, the run stops (prereg 7) and is unresolved: {text}")

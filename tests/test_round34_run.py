@@ -494,7 +494,7 @@ R.tree_clean = lambda *a, **k: True
 import os
 STOP = int(os.environ.get('FAKE_STOP', '0'))             # stop the first segment after this many timed chunks
 
-def play(out, doc, timings=None, started=None, poll=None, context=None):  # the games, as checkpoint lines (no engine); a resumed chunk keeps its lines
+def play(out, doc, timings=None, started=None, poll=None, context=None, check=None):  # the games, as checkpoint lines (no engine); a resumed chunk keeps its lines
     rows, th = {}, asdict(rss.THRESHOLDS)
     first = not any((out / 'timings').glob('*.jsonl')) if (out / 'timings').is_dir() else True
     for job, tag in R.chunks(doc):
