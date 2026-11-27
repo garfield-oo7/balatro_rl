@@ -63,13 +63,18 @@ def test_f12_panel_binds_the_mac_smoke_whose_rss_sets_w(receipts):
 
 # ------------------------------------------------------------------------------------------------ F13
 def test_f13_code_pins_cover_every_script_a_stage_runs():
-    import ao_check  # noqa: F401
-    import finalize_panel  # noqa: F401
-    import rust_shop_panel  # noqa: F401
-    here = ROOT / "scripts"
-    loaded = {Path(m.__file__).name for m in list(sys.modules.values())
-              if getattr(m, "__file__", None) and Path(m.__file__).resolve().parent == here}
-    assert loaded - set(D.code_pins()) == set()
+    """In a fresh interpreter (other suites load unrelated scripts): every scripts/ module a stage, its checks and its
+    exports import is pinned."""
+    import subprocess
+    code = ("import sys, json; from pathlib import Path; sys.path.insert(0, %r)\n"
+            "import round34_run, round34_check, rust_shop_panel, ao_check, finalize_panel, raw_files\n"
+            "here = Path(%r).resolve()\n"
+            "print(json.dumps(sorted({Path(m.__file__).name for m in list(sys.modules.values()) if getattr(m, "
+            "'__file__', None) and Path(m.__file__).resolve().parent == here})))") % (str(ROOT / "scripts"),
+                                                                                       str(ROOT / "scripts"))
+    loaded = set(json.loads(subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                                           timeout=300).stdout.splitlines()[-1]))
+    assert "lhf_rule.py" in loaded and loaded - set(D.code_pins()) == set()
 
 
 def test_f13_panel_outcome_refuses_a_missing_or_invalid_game(monkeypatch, tmp_path):
