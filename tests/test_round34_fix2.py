@@ -385,3 +385,15 @@ def test_coverage_needs_a_covered_typed_reading_for_every_segment(tmp_path):
     (rss / "2.json").write_text(json.dumps({"segment": 2, "peak_bytes": "500000000", "covered": True}))
     got = D.rss_over_segments(tmp_path, [1, 2])
     assert (got["covered"], got["peak_bytes"]) == (False, 400_000_001)
+
+
+# ------------------------------------------------------------------------------------------------ finding 10
+@pytest.mark.parametrize("raw", ["", '{"stage":[],"lists":[]}', '{"stage":{},"lists":[]}', '{"stage":"smoke"}',
+                                 '{"stage":"smoke","lists":[{"name":[],"sha256":"x"}]}',
+                                 '{"stage":"smoke","lists":[{"name":"smoke_parent","sha256":Infinity}]}',
+                                 '{"stage":"smoke","lists":["smoke_parent"]}'])
+def test_r2_probe_malformed_set_admission_refuses_cleanly(monkeypatch, raw):          # Sol r2, mirrored and widened
+    monkeypatch.setenv(S.ROUND34_ADMISSION_ENV, raw)
+    with pytest.raises(S.Round34ReservedDeal):
+        S.check_round34_deal(100000, C.ARM, C.agent("candidate", 1))
+    assert not S.round34_admits(980562, C.ARM, C.agent("parent", 1))

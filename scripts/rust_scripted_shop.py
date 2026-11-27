@@ -790,18 +790,22 @@ def round34_fresh_helps(sha256) -> bool:
 
 def round34_admission() -> dict | None:
     """The admission the Round 34 driver passed to its workers ({"stage", "lists": [{"name", "sha256"}]}), or None when
-    unset. A value that is not a JSON object is an admission of nothing (never None, which would admit every deal
-    outside the reserved block)."""
+    unset. Any set value (empty included) whose fields are not exactly typed (a stage name of the table, a list of
+    {"name": str, "sha256": str}) is an admission of nothing (never None, which would admit every deal outside the
+    reserved block)."""
     import json
     import os
     raw = os.environ.get(ROUND34_ADMISSION_ENV)
-    if not raw:
+    if raw is None:
         return None
     try:
         adm = json.loads(raw)
     except ValueError:
         adm = None
-    return adm if isinstance(adm, dict) else {"stage": None, "lists": []}
+    ok = isinstance(adm, dict) and isinstance(adm.get("stage"), str) and adm["stage"] in ROUND34_STAGES \
+        and isinstance(adm.get("lists"), list) and all(isinstance(x, dict) and isinstance(x.get("name"), str)
+                                                        and isinstance(x.get("sha256"), str) for x in adm["lists"])
+    return adm if ok else {"stage": None, "lists": []}
 
 
 def round34_admits(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> bool:
@@ -818,12 +822,12 @@ def round34_admits(seed: int, arm: str, agent: str | None = None, any_copy: bool
         return False
     stage = ROUND34_STAGES.get(adm.get("stage"))
     lists = adm.get("lists")
-    if stage is None or not _in(seed, stage["range"]) or not isinstance(lists, list) or not lists:
+    if stage is None or not _in(seed, stage["range"]) or not lists:
         return False
     if adm["stage"] == "panel" and not round34_fresh_helps(adm.get("receipt_sha256")):
         return False
-    named = [(x.get("name"), x.get("sha256")) for x in lists if isinstance(x, dict)]
-    if len(named) != len(lists) or any(n not in stage["lists"] or s != ROUND34_LIST_SHA256[n] for n, s in named):
+    named = [(x["name"], x["sha256"]) for x in lists]    # typed by round34_admission
+    if any(n not in stage["lists"] or s != ROUND34_LIST_SHA256[n] for n, s in named):
         return False
     return any((agent, int(seed)) in games or (any_copy and any(d == int(seed) for _, d in games))
                for games in (round34_list(n) for n, _ in named))
