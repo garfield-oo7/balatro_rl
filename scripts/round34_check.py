@@ -353,25 +353,36 @@ def _step_of(x) -> int | None:
     return None
 
 
+#: the per-game rules play_failures applies beside the stream comparison, and the stream each one reads
+RULE_STREAMS = (("hand_events", r29.hand_step_failures), ("ao_log", r31.ao_failures),
+                ("game_end", r31.termination_failures))
+
+
 def first_difference(ref: dict, rep: dict, fill: bool, failures=()) -> dict | None:
-    """The earliest difference the end-to-end comparator sees, on the same normalised sides: per stream the first
-    differing row (its index, differing keys and step) or the stream missing on one side, then the one with the
-    smallest step (a row difference or a missing stream, which have no step, last). With no stream or row difference
-    but play `failures` (a check on one side, such as the hand-event step rule), the first failure is named."""
+    """The earliest difference the end-to-end comparator sees, on the same normalised sides: per stream (the declared
+    ones and `lhf_exec`) the first differing row (its index, differing keys and step), a stream present on one side
+    only compared as empty on the other (an empty one named missing; a control fill's empty `lhf_exec` is no
+    difference), then the row (in a fill, any nonzero LHF summary on either side), and the one with the smallest step
+    (a row difference or a missing stream, which have no step, last). With no stream or row difference but play
+    `failures`, the first failure is named with the stream of the rule that gave it (hand-event steps, AO, terminal
+    record)."""
     a, b = r31.strip_ld(ref), r31.strip_ld(rep)
     flags = (a.get("identity") or {}).get("flags") or {}
-    streams = r29.r28.declared_streams(CTRL, flags)
-    if fill:
-        a, b = ({**g, "row": {kk: v for kk, v in g["row"].items() if kk not in r29.LHF_FIELDS}} for g in (a, b))
-    else:
-        streams = (*streams, "lhf_exec")
+    streams = (*r29.r28.declared_streams(CTRL, flags), "lhf_exec")
     found = []
+    if fill:
+        if lhf := sorted({k for g in (a, b) for k in r29.LHF_FIELDS if g["row"].get(k, 0) != 0}):
+            found.append({"stream": "row", "index": None, "keys": lhf, "step": None,
+                          "archived": {k: a["row"].get(k) for k in lhf}, "replay": {k: b["row"].get(k) for k in lhf}})
+        a, b = ({**g, "row": {kk: v for kk, v in g["row"].items() if kk not in r29.LHF_FIELDS}} for g in (a, b))
     for s in streams:
-        if (s in a) != (s in b):
-            found.append({"stream": s, "index": None, "keys": [f"<stream missing on the {'replay' if s in a else 'archived'}"
-                                                               f" side>"], "step": None, "archived": None, "replay": None})
+        if (s in a) != (s in b) and not (a.get(s) or b.get(s)):
+            if not (fill and s == "lhf_exec"):
+                found.append({"stream": s, "index": None, "keys": [f"<stream missing on the "
+                              f"{'replay' if s in a else 'archived'} side>"], "step": None, "archived": None,
+                              "replay": None})
             continue
-        xs, ys = r29.strip_timing(a.get(s, [])), r29.strip_timing(b.get(s, []))
+        xs, ys = r29.strip_timing(a.get(s) or []), r29.strip_timing(b.get(s) or [])
         if canonical(xs) == canonical(ys):
             continue
         i = r29._first_diff(xs, ys)  # noqa: SLF001
@@ -386,10 +397,13 @@ def first_difference(ref: dict, rep: dict, fill: bool, failures=()) -> dict | No
         found.append({"stream": "row", "index": None, "keys": r29.sc.differing_keys(ra, rb), "step": None,
                       "archived": {kk: ra.get(kk) for kk in r29.sc.differing_keys(ra, rb)},
                       "replay": {kk: rb.get(kk) for kk in r29.sc.differing_keys(ra, rb)}})
-    if not found:
-        return None if not failures else {"stream": "<no stream or row difference>", "index": None,
-                                          "keys": [failures[0]], "step": None, "archived": None, "replay": None}
-    return min(found, key=lambda f: (f["step"] is None, f["step"] or 0))
+    if found:
+        return min(found, key=lambda f: (f["step"] is None, f["step"] or 0))
+    if not failures:
+        return None
+    lab = str(failures[0]).split(": ", 1)[0]
+    stream = next((s for s, rule in RULE_STREAMS if failures[0] in rule(lab, rep)), "<no stream or row difference>")
+    return {"stream": stream, "index": None, "keys": [failures[0]], "step": None, "archived": None, "replay": None}
 
 
 def reference(key: tuple[int, int], row: dict, archive: Path = ARCHIVE) -> dict:
@@ -418,6 +432,9 @@ def compare_one(key: tuple[int, int], row: dict, ref: dict, rep: dict | None, di
     out["play"] = play_failures(lab, ref, rep, fill)
     if out["play"]:
         out["first"] = first_difference(ref, rep, fill, out["play"])
+    elif out["identity"]:                                # the failing identity check names its field
+        out["first"] = {"stream": "identity", "index": None, "keys": out["identity"], "step": None, "archived": None,
+                        "replay": None}
     out["result"] = "play" if out["play"] else "identity" if out["identity"] else "pass"
     return out
 

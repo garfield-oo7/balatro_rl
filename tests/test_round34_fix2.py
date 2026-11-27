@@ -397,3 +397,35 @@ def test_r2_probe_malformed_set_admission_refuses_cleanly(monkeypatch, raw):    
     with pytest.raises(S.Round34ReservedDeal):
         S.check_round34_deal(100000, C.ARM, C.agent("candidate", 1))
     assert not S.round34_admits(980562, C.ARM, C.agent("parent", 1))
+
+
+# ------------------------------------------------------------------------------------------------ finding 11
+def test_r2_probe_fill_activity_is_reported_with_its_stream_and_step():                        # Sol r2, mirrored
+    original = {"identity": {"flags": {}}, "row": {"seed": 1}}
+    replay = {**original, "lhf_exec": [{"step": 42}]}
+    failures = C.r31.f_activity("copy 1 deal 1", replay, None)
+    assert failures
+    diff = C.first_difference(original, replay, True, failures)
+    assert (diff["stream"], diff["step"]) == ("lhf_exec", 42)
+
+
+def test_fill_summaries_and_rule_failures_name_their_field_or_stream():
+    original = {"identity": {"flags": {}}, "row": {"seed": 1}}
+    replay = {**original, "row": {"seed": 1, "lhf_decisions": 2}}
+    failures = C.r31.end_to_end_failures("copy 1 deal 1", original, replay, True)
+    assert failures
+    diff = C.first_difference(original, replay, True, failures)
+    assert (diff["stream"], diff["keys"]) == ("row", ["lhf_decisions"])
+    assert C.first_difference(original, {**original, "lhf_exec": []}, True, ["x"])["stream"] != "lhf_exec"
+    shop = {**original, "events": [{"phase": "shop", "action": "NextRound", "ante": 3}], "ao_log": []}
+    bad = C.r31.ao_failures("copy 1 deal 1", shop)
+    assert C.first_difference(shop, shop, False, bad)["stream"] == "ao_log"
+
+
+def test_an_identity_only_difference_names_its_field(monkeypatch):
+    monkeypatch.setattr(C, "archived_failures", lambda *a: [])
+    monkeypatch.setattr(C, "live_identity_failures", lambda *a: ["copy 1 deal 2: live engine x is not the linux wheel"])
+    monkeypatch.setattr(C, "play_failures", lambda *a: [])
+    got = C.compare_one((1, 2), {"fill": "0"}, {}, {"row": {}}, "d")
+    assert got["result"] == "identity"
+    assert got["first"]["stream"] == "identity" and "live engine" in got["first"]["keys"][0]
