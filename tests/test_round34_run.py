@@ -644,10 +644,7 @@ def test_m_over_segments_is_the_largest_peak_and_covered_only_if_every_segment_i
     (tmp_path / "rss" / "3.json").write_text(json.dumps({"peak_bytes": 500 * 2**20, "covered": True}))
     got = D.rss_over_segments(tmp_path, [1, 3])
     assert (got["peak_bytes"], got["covered"]) == (500 * 2**20, True)
-    got = D.rss_over_segments(tmp_path, [1, 2, 3])           # segment 2 was deferred before any pool: not a pool segment
-    assert (got["peak_bytes"], got["covered"]) == (500 * 2**20, True)
-    (tmp_path / "rss" / "2.json").write_text(json.dumps({"segment": 2, "pool": "started"}))
-    got = D.rss_over_segments(tmp_path, [1, 2, 3])           # segment 2 was killed with its pool running
+    got = D.rss_over_segments(tmp_path, [1, 2, 3])           # segment 2 has no reading (killed, deferred or lost)
     assert (got["peak_bytes"], got["covered"]) == (500 * 2**20, False)
 
 

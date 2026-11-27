@@ -1130,8 +1130,8 @@ def verify(out: Path, doc: dict, data: dict) -> list[str]:
 def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
     """Admit, refuse a bad resume, play (resuming) under the stage's Round 34 admission, verify, then write
     results.json and done.json as round33_run.run does (done.json renamed in only while the watchdog is this driver's
-    parent; an interrupted segment's done.json is re-verified under the next segment). Each segment that finishes its
-    pool records its peak worker RSS in OUT/rss/<segment>.json."""
+    parent; an interrupted segment's done.json is re-verified under the next segment). Each segment whose pool joins
+    records its peak worker RSS in OUT/rss/<segment>.json."""
     from dataclasses import asdict
 
     import machine
@@ -1164,8 +1164,6 @@ def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
     print(f"round34 run {key}: {games} games on {doc['workers']} workers; manifest {sha256}; [machine] "
           f"{machine.summary()}", flush=True)
     mem0, timings = memory_reading(), []
-    (out / "rss").mkdir(exist_ok=True)                   # a pool segment: uncovered until its reading replaces this
-    R.write_atomic(out, f"rss/{segment}.json", json.dumps({"segment": segment, "pool": "started"}) + "\n")
     watch, log = LineWatch(out, doc), TimingLog(out, segment, timings)
 
     def poll() -> list[str]:
@@ -1180,6 +1178,7 @@ def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
     finally:
         reading = sampler.stop(joined)
         log()
+    (out / "rss").mkdir(exist_ok=True)
     R.write_atomic(out, f"rss/{segment}.json", json.dumps({**reading, "segment": segment}, indent=1) + "\n")
     t1 = time.perf_counter()
     data = {"thresholds": asdict(rss.THRESHOLDS), "seed_offset": None, "n": games,
@@ -1264,19 +1263,21 @@ def certify(out: Path) -> dict:
 
 
 def rss_over_segments(out: Path, segments: list[int]) -> dict:
-    """m over a stage's pool segments (the watchdog segments that started a pool: run writes OUT/rss/<segment>.json
-    before the pool and replaces it with the reading after; a segment deferred or refused before its pool has none):
-    the largest peak recorded, and `covered` only when every pool segment has a covered reading through worker exit
-    (a segment killed with its pool keeps the start marker, uncovered)."""
+    """m over a stage's watchdog segments (each writes OUT/rss/<segment>.json once its pool has joined): the largest
+    recorded peak, and `covered` only when every segment has a covered reading through worker exit. A segment with no
+    reading (killed with its pool, deferred or refused before any pool, or a file lost in a copy) leaves the coverage
+    incomplete: the override then falls back to machine.py's count (prereg 13 item 3)."""
     readings = {}
     for s in segments:
         p = Path(out) / "rss" / f"{s}.json"
-        if p.exists():
-            readings[s] = json.loads(p.read_text())
-    peaks = [r["peak_bytes"] for r in readings.values() if r and r.get("peak_bytes") is not None]
-    peak = max(peaks) if peaks else None
+        try:
+            readings[s] = json.loads(p.read_text()) if p.exists() else None
+        except ValueError:
+            readings[s] = None
+    good = {s: r for s, r in readings.items() if isinstance(r, dict) and type(r.get("peak_bytes")) is int}
+    peak = max((r["peak_bytes"] for r in good.values()), default=None)
     return {"peak_bytes": peak, "m_gb": None if peak is None else dec(Fraction(peak, 2**30)),
-            "covered": bool(readings) and all(r is not None and r.get("covered") is True for r in readings.values()),
+            "covered": bool(segments) and all(s in good and good[s].get("covered") is True for s in segments),
             "segments": {str(s): r for s, r in readings.items()}}
 
 

@@ -364,3 +364,24 @@ def test_the_completion_scan_refuses_a_string_deal(tmp_path):
     (tmp_path / "ckpt" / f"{a}_{C.ARM}_part0of4.jsonl").write_text(json.dumps({"row": {"seed": "980562"}}) + "\n")
     scan = C.scan_output(tmp_path, {a: [980562]}, "linux")
     assert any("not an integer" in m for m in scan["failures"]) and not scan["games"]
+
+
+# ------------------------------------------------------------------------------------------------ finding 5
+def test_r2_probe_rss_coverage_cannot_forget_a_pool_that_played(tmp_path):                      # Sol r2, mirrored
+    # Segment 1's measurement is missing after a copy. Segment 2's reading survives.
+    rss = tmp_path / "rss"
+    rss.mkdir()
+    (rss / "2.json").write_text(json.dumps({"segment": 2, "peak_bytes": 450_000_000, "covered": True}))
+    assert D.rss_over_segments(tmp_path, [1, 2])["covered"] is False
+
+
+def test_coverage_needs_a_covered_typed_reading_for_every_segment(tmp_path):
+    rss = tmp_path / "rss"
+    rss.mkdir()
+    for s in (1, 2):
+        (rss / f"{s}.json").write_text(json.dumps({"segment": s, "peak_bytes": 400_000_000 + s, "covered": True}))
+    assert D.rss_over_segments(tmp_path, [1, 2])["covered"] is True
+    assert D.rss_over_segments(tmp_path, [])["covered"] is False
+    (rss / "2.json").write_text(json.dumps({"segment": 2, "peak_bytes": "500000000", "covered": True}))
+    got = D.rss_over_segments(tmp_path, [1, 2])
+    assert (got["covered"], got["peak_bytes"]) == (False, 400_000_001)
