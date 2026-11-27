@@ -195,9 +195,9 @@ that failed before it, in `tests/test_round34_fix2.py`; Sol's twelve r2 probes a
 | # | Fix (file: function) | Tests (`test_round34_fix2.py`) |
 |---|---|---|
 | rule 3 | `round34_run.STAGES`: fresh and panel play one game per chunk, as the smoke and pilot do (`CHUNK_GAMES` gone) | `test_every_stage_plays_one_game_per_chunk` |
-| 1 | `round34_run.AUTH_REF` (`origin/round34-run`), `committed`, `fetch`, `ledger_rows(ref)`, `launch_identity(key, ref)`, `own_row`; `reserve` fetches and refuses unless this checkout's committed ledger is AUTH_REF's, then writes the row all or nothing; `admit`: a first launch (OUT recorded no game) needs the key's whole identity to be its row in HEAD and, fetched, at AUTH_REF; a resume needs only its own row in HEAD (no network) | `test_r2_probe_local_commits_*`, `test_a_losing_reservation_pushed_anyway_never_launches_and_the_winner_keeps_its_pin`, `test_a_first_launch_needs_the_network_and_a_resume_does_not`, `test_a_stale_checkout_cannot_reserve_over_the_published_ledger` |
+| 1 | `round34_run.AUTH_REF` (`origin/round34-run`), `committed`, `fetch`, `ledger_rows(ref)`, `launch_identity(key, ref)`, `own_row`; `reserve` fetches and refuses unless this checkout's committed ledger is AUTH_REF's, then writes the row all or nothing; `admit`: a first launch (OUT recorded no game) needs the key's whole identity to be its row in HEAD and, fetched, at AUTH_REF; a resume needs only its own row at the local AUTH_REF (no network); `published_row` (certification: the last row of its own OUT path among rows with its basename) | `test_r2_probe_local_commits_*`, `test_a_losing_reservation_pushed_anyway_never_launches_and_the_winner_keeps_its_pin`, `test_a_first_launch_needs_the_network_and_a_resume_does_not`, `test_a_stale_checkout_cannot_reserve_over_the_published_ledger`, `test_a_rejected_reservation_never_resumes_even_with_a_line_under_its_out`, `test_certification_matches_its_own_out_path_when_two_outs_share_a_basename` |
 | 2 | `round34_run.check_committed` (each named receipt committed as the working-tree bytes `present_receipts` read), called by `check_bindings` (so by certification, receipts and exports), `check_manifest`, `stage_evidence` (the stage's own receipt) and `write_receipt`'s shared reconciliation; `certify` reads its row at AUTH_REF and refuses a ledger that differs from HEAD (`ledger_committed`) | `test_r2_probe_export_rejects_uncommitted_receipts` (and the own receipt), `test_r2_probe_certify_refuses_*`, `test_the_shared_reconciliation_refuses_an_uncommitted_shared_receipt` |
-| 3 | `finalize_panel.list_pairs` (one or several files against `deals.files`, required when pinned; `--list` takes several), `round34_run.verify` (the stage's committed lists) | `test_r2_probe_pilot_finalizer_*`, `test_two_list_stages_finalize_with_both_committed_lists_only` |
+| 3 | `finalize_panel.list_pairs` (one or several files against `deals.files`, required when pinned; `--list` once per file), `round34_run.verify` (the stage's committed lists) | `test_r2_probe_pilot_finalizer_*`, `test_two_list_stages_finalize_with_both_committed_lists_only` |
 | 4 | `round33_run.play_chunk` runs a `check` after `run_job` and raises (stop flag set) before the worker can start another chunk; `round34_run.line_failures`, `chunk_failures`, `game_check` (the dispatched deal at that line, an exact integer, then `game_failures`); `LineWatch` checks the dispatched deal too | `test_r2_probe_live_watch_*`, `test_a_recorded_invalid_game_stops_the_worker_before_its_next_game` (real chunk wrapper, one worker, no pause; 4 cases) |
 | 5 | `round34_run.rss_over_segments`: covered only with a covered reading of int peak for every watchdog segment; the pre-pool marker is gone | `test_r2_probe_rss_coverage_*`, `test_coverage_needs_a_covered_typed_reading_for_every_segment` |
 | 6 | `round34_run.resume_failures` (exact int deal), `cached_line_failures` (finite `seconds`) | `test_r2_probe_resume_requires_*`, `test_resume_refuses_every_value_run_job_would_read_otherwise` (6) |
@@ -251,16 +251,20 @@ Every site in the Round 34 code where each class occurs, the probed ones include
 **Readings and departures in this round.**
 
 1. **Authoritative ref (finding 1).** The identity rule differs by moment. A reservation and a first launch need the
-   key's single identity (no second host or OUT) in HEAD and at AUTH_REF; a resume needs only its own row in HEAD; a
-   certificate its own row at AUTH_REF (the local tracking ref; no fetch). So a losing row pushed later (by a merge or
-   a rebase) blocks every first launch of that key but never strands an OUT that already played, which got past a first
-   launch while its row was the only one published. The network is needed at `manifest` and at a first `run` only.
+   key's single identity (no second host or OUT) in HEAD and at AUTH_REF; a resume needs only its own row at AUTH_REF
+   as this checkout last fetched or pushed it; a certificate the row of its manifest that is the last row of its own
+   OUT path at AUTH_REF (no fetch). So a losing row pushed later (by a merge or a rebase) blocks every first launch of
+   that key but does not strand an OUT that already played, which got past a first launch while its row was the only
+   one published; a reservation whose push was rejected never reaches AUTH_REF, so it neither launches nor resumes.
+   The network is needed at `manifest` and at a first `run` only. After a rejected push the coordinator drops the
+   reservation commit; the row is never merged or rebased onto the published ledger.
 2. **A deferred Mac segment costs the RSS override (finding 5).** A segment with no reading (deferred, refused before
    its pool, killed, or a file lost) leaves coverage incomplete, so later stages use machine.py's count. The deferral
    is the likely case; writing the manifest right before `run`, in the same window, keeps it unlikely.
-3. **Two checks of each recorded game.** The worker check stops play at the game boundary; the driver's `LineWatch`
+3. **`price` reads working-tree receipts** (a display; the fresh `manifest` checks them as committed).
+4. **Two checks of each recorded game.** The worker check stops play at the game boundary; the driver's `LineWatch`
    look stays (Sol's probe drives it); the completion scan stays independent.
-4. **Net lines.** Code grew by about 185 lines (scripts only): the evidence reader and fetch (1, 2, 9), the worker
+5. **Net lines.** Code grew by about 185 lines (scripts only): the evidence reader and fetch (1, 2, 9), the worker
    check (4), the export recovery (8), and the typed checks. Deleted: the pre-pool RSS marker, `CHUNK_GAMES`, the
    duplicate binding check in `write_receipt`, the redundant receipt clause in `check_manifest`'s clean-tree check.
 
@@ -279,7 +283,9 @@ cached chunk, so a late fresh resume pays up to 9,000 loads (about 0.7 s each on
 the real watchdog, W=8, into a scratch folder, with the receipts and the launch ledger in a scratch clone whose remote
 is a scratch bare repository (`results/build_fix2_e2e_linux/`: `run.sh`, `harness.py`). `manifest` fetched and reserved,
 the row was committed and pushed, the first `run` fetched origin/round34-run and admitted it, the workers checked each
-game at its boundary, and exit was 0. Certified by segment 1 (835.992 s active, cap 50,620 s); the scratch receipt
+game at its boundary, and exit was 0. The harness ran as `__main__`, so the worker check was pickled as
+`round34_run.chunk_failures`; the real command pickles `__main__.chunk_failures` (the spawned worker imports the driver
+as `__mp_main__`, guarded). No game failed, so the stop path did not fire here (its tests do). Certified by segment 1 (835.992 s active, cap 50,620 s); the scratch receipt
 passes after its bound-receipt and ledger checks: all 12 parent replays pass the archive comparator, coverage 23 LHF
 decisions, 10 RR78 swaps, 11 AO changing firings. All 12 games carry one end-to-end time (sum 4,579.2 worker-s against
 4,565.0 checkpoint `seconds` and 1,565.4 archived Mac `seconds`; slower than fix round 1's 4,068.8 because a test suite
