@@ -102,3 +102,64 @@ def test_a_stopped_manifest_never_admits_and_the_same_retry_completes_it(tmp_pat
 def json_sha(doc: dict) -> str:
     import hashlib
     return hashlib.sha256((json.dumps(doc, indent=1, sort_keys=True) + "\n").encode()).hexdigest()
+
+
+# ------------------------------------------------------------------------------------------------ finding 13
+def watchdog_once(out: Path, code: str):
+    return subprocess.run(
+        [sys.executable, W.__file__, "--out", str(out), "--time-cap", "60", "--disk-cap", "500000", "--tick", "0.1",
+         "--", sys.executable, "-c", code, str(out)], capture_output=True, text=True, timeout=15)
+
+
+DONE_THEN = ("from pathlib import Path\n"
+             "import json, os, signal, sys\n"
+             "out = Path(sys.argv[1])\n"
+             "(out / 'ckpt').mkdir()\n"
+             "(out / 'ckpt' / 'last.jsonl').write_text('{}\\n')\n"
+             "(out / 'done.json').write_text(json.dumps({'segment': 1}))\n")
+
+
+class ReachedAdmission(Exception):
+    pass
+
+
+def reach_admission(monkeypatch):
+    def admit(*args):
+        raise ReachedAdmission
+    monkeypatch.setenv(W.ENV, json.dumps({"segment": 2}))
+    monkeypatch.setattr(D, "admit", admit)
+
+
+def test_r3_probe_driver_crash_after_done_allows_reverification(tmp_path, monkeypatch):           # Sol r3, mirrored
+    out = tmp_path / "smoke"
+    result = watchdog_once(out, DONE_THEN + "os.kill(os.getpid(), signal.SIGKILL)\n")
+    assert result.returncode == 137, result.stderr
+    exit_row = W.read_ledger(out).last
+    assert (exit_row["event"], exit_row["code"], exit_row["note"]) == ("exit", "137", "")
+    reach_admission(monkeypatch)
+    with pytest.raises(ReachedAdmission):
+        D.run(out, "synthetic")
+
+
+def test_a_done_json_whose_segment_exited_0_is_never_run_again(tmp_path, monkeypatch):
+    out = tmp_path / "smoke"
+    assert watchdog_once(out, DONE_THEN).returncode == 0
+    reach_admission(monkeypatch)
+    with pytest.raises(SystemExit, match="finished stage is never run again"):
+        D.run(out, "synthetic")
+
+
+@needs_models
+@on_linux
+def test_a_crash_after_done_certifies_only_by_the_later_segment_that_reverifies(clean, tmp_path):
+    out = tmp_path / "jobs" / "smoke_linux"
+    doc = D.build_manifest("smoke", inputs(machine_workers=2))
+    sha = D.write_manifest(out, doc)
+    caps = str(doc["caps"]["time_seconds"]), str(doc["caps"]["disk_bytes"])
+    assert watched(out, sha, *caps, code_after="import os; os._exit(9)") == 9    # done.json written, then the crash
+    assert json.loads((out / "done.json").read_text())["segment"] == 1
+    with pytest.raises(SystemExit, match="did not succeed"):
+        D.certify(out)                                   # the failed segment is never the evidence
+    assert watched(out, sha, *caps) == 0                 # segment 2 re-verifies the cached games
+    got = D.certify(out)
+    assert got["done"]["segment"] == 2 and got["segments"] == [1, 2]

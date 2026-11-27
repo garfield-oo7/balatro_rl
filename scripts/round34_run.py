@@ -1142,7 +1142,8 @@ def verify(out: Path, doc: dict, data: dict) -> list[str]:
 def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
     """Admit, refuse a bad resume, play (resuming) under the stage's Round 34 admission, verify, then write
     results.json and done.json as round33_run.run does (done.json renamed in only while the watchdog is this driver's
-    parent; an interrupted segment's done.json is re-verified under the next segment). Each segment whose pool joins
+    parent; the done.json of a segment that did not exit 0, stopped or crashed after writing it, is re-verified under
+    the next segment, which alone can certify). Each segment whose pool joins
     records its peak worker RSS in OUT/rss/<segment>.json."""
     from dataclasses import asdict
 
@@ -1159,10 +1160,10 @@ def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
     if (out / "done.json").exists():
         seg = json.loads((out / "done.json").read_text()).get("segment")
         if type(segment) is not int or type(seg) is not int or seg >= segment or \
-                any(r["event"] == "exit" and r["segment"] == str(seg) and r["note"] != "signal"
+                any(r["event"] == "exit" and r["segment"] == str(seg) and r["code"] == "0"
                     for r in wd.read_ledger(out).rows):
-            raise SystemExit(f"round34: {out / 'done.json'} exists from segment {seg!r}, which closed with its exit row; "
-                             f"a finished stage is never run again (round34_run.py certify)")
+            raise SystemExit(f"round34: {out / 'done.json'} exists from segment {seg!r}, which exited 0; a finished "
+                             f"stage is never run again (round34_run.py certify)")
         print(f"round34: re-verifying the interrupted segment {seg}'s done.json under segment {segment}", flush=True)
     doc = admit(out, sha256, fresh_sha)
     watchdog_pid = R.check_watchdog(out, doc)
