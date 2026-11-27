@@ -545,9 +545,10 @@ def test_f5_a_partial_pilot_gets_a_receipt_but_never_prices(monkeypatch, receipt
                                            "end_slot": 1, **{f: 0 for f in C.ACTIVITY}}
              for k in C.COPIES for d in C.hash_order()[:300]}
     monkeypatch.setattr(C, "scan_output", lambda *a, **k: {"games": games, "full": {}, "failures": []})
-    cert = {"manifest": {"deals": {"lists": {}}, "host_key": "mac"},
-            "done": {"bytes": 1, "timings": [["a", f"_part{i}of36", 2500.0, 25] for i in range(35)]}}
-    got = C.pilot_outcome(Path("."), cert)               # a stop inside the last chunk: 875 of 900 timed
+    man = {"arm": C.ARM, "chunk_games": 1, "deals": {"lists": D.stage_lists("pilot")}, "host_key": "mac"}
+    cert = {"manifest": man, "done": {"bytes": 1, "timings": [[job[0], tag, 100.0, 1]
+                                                              for job, tag in R.chunks(man)[:875]]}}
+    got = C.pilot_outcome(Path("."), cert)               # a stop before the last 25 games were timed
     assert got["mean_candidate_worker_s"] is None and got["timing"] == {"games": 900, "timed": 875, "complete": False}
     cert["done"]["timings"] = []                         # an all-cached recovery with no timing file: no crash either
     assert C.pilot_outcome(Path("."), cert)["timing"]["timed"] == 0

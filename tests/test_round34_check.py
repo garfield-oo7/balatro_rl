@@ -347,8 +347,11 @@ def test_pilot_outcome_reads_the_gate_cost_and_bytes(monkeypatch):
              for (k, d), w in world.items()}
     monkeypatch.setattr(c34, "scan_output", lambda out, lists, host, keep=frozenset(): {"games": games, "full": {},
                                                                                          "failures": []})
-    timings = [["a", f"_part{i}of36", 2500.0 if i % 2 else 2600.0, 25] for i in range(36)]      # all 900 timed
-    cert = {"manifest": {"deals": {"lists": {}}, "host_key": "mac"}, "done": {"bytes": 270_000_000, "timings": timings}}
+    import round33_run as R
+    import round34_run as D
+    man = {"arm": c34.ARM, "chunk_games": 1, "deals": {"lists": D.stage_lists("pilot")}, "host_key": "mac"}
+    timings = [[job[0], tag, 100.0 if i % 2 else 104.0, 1] for i, (job, tag) in enumerate(R.chunks(man))]  # all 900
+    cert = {"manifest": man, "done": {"bytes": 270_000_000, "timings": timings}}
     got = c34.pilot_outcome(Path("."), cert)
     plus = sum(1 for (_, d) in world if d % 3 == 0)
     assert got["S"] == plus and got["N"] == 0 and got["status"] == ("PASS" if plus >= 90 else "KILL")

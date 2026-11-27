@@ -1005,15 +1005,15 @@ class TimingLog:
         self.path, self.timings, self.n = Path(out) / TIMINGS / f"{segment}.jsonl", timings, 0
 
     def __call__(self) -> None:
-        if self.n == len(self.timings):
+        new = self.timings[self.n:]
+        if not new:
             return
         self.path.parent.mkdir(exist_ok=True)
         with open(self.path, "a") as f:
-            for a, tag, sec, n in self.timings[self.n:]:
-                f.write(json.dumps([a, tag, round(sec, 3), n]) + "\n")
+            f.write("".join(json.dumps([a, tag, round(sec, 3), n]) + "\n" for a, tag, sec, n in new))
             f.flush()
+            self.n += len(new)                            # written: a retry after a failed sync never writes them twice
             os.fsync(f.fileno())
-        self.n = len(self.timings)
 
 
 def all_timings(out: Path) -> list[list]:

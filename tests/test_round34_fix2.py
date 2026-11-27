@@ -276,3 +276,38 @@ def test_the_shared_reconciliation_refuses_an_uncommitted_shared_receipt(receipt
     monkeypatch.setattr(C, "smoke_outcome", lambda *a, **k: {"status": "PASS", "pass": True})
     with pytest.raises(SystemExit, match="smoke_mac receipt .* is not committed"):
         C.write_receipt(Path("x"))
+
+
+# ------------------------------------------------------------------------------------------------ finding 7
+def test_r2_probe_timing_log_retry_cannot_fill_an_untimed_game_with_a_duplicate(monkeypatch, tmp_path):  # mirrored
+    a = C.agent("candidate", 1)
+    log = D.TimingLog(tmp_path, 1, [(a, "_part0of300", 65.0, 1)])
+    real_fsync = os.fsync
+
+    def failed_fsync(_):
+        raise OSError("simulated fsync failure after flush")
+
+    monkeypatch.setattr(os, "fsync", failed_fsync)
+    with pytest.raises(OSError, match="after flush"):
+        log()
+    monkeypatch.setattr(os, "fsync", real_fsync)
+    log()  # run() calls log() again in its finally block.
+    mean, _ = C.mean_worker_s({"timings": D.all_timings(tmp_path)}, 2)
+    assert mean is None
+
+
+def pilot_doc() -> dict:
+    return {"arm": C.ARM, "chunk_games": 1, "deals": {"lists": D.stage_lists("pilot")}}
+
+
+def test_a_duplicate_timing_never_stands_in_for_an_untimed_game():
+    man = pilot_doc()
+    chunks = R.chunks(man)
+    rows = [[job[0], tag, 100.0, 1] for job, tag in chunks]
+    dup = [*rows[:-1], rows[0]]                          # the last game untimed, the first timed twice: still 900 rows
+    assert C.mean_worker_s({"timings": rows}, 900)[0] == 100
+    assert C.mean_worker_s({"timings": dup}, 900)[0] is None
+    assert C.mean_worker_s({"timings": [*rows[:-1], [*rows[-1][:3], 2]]}, 900)[0] is None    # a row is one game
+    e2e = C.per_game_e2e(man, {"timings": dup})
+    first = (chunks[0][0][0], chunks[0][0][3][0])
+    assert first not in e2e and len(e2e) == 898          # an ambiguous game is untimed, not timed twice
