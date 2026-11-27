@@ -163,6 +163,7 @@ def test_a_crash_after_done_certifies_only_by_the_later_segment_that_reverifies(
     assert watched(out, sha, *caps) == 0                 # segment 2 re-verifies the cached games
     got = D.certify(out)
     assert got["done"]["segment"] == 2 and got["segments"] == [1, 2]
+    assert len(C.per_game_e2e(got["manifest"], got["done"])) == 24     # every game still timed: the smoke prices
 
 
 # ------------------------------------------------------------------------------------------------ finding 14
@@ -223,4 +224,17 @@ def test_an_incomplete_cell_file_is_repaired_and_a_complete_export_is_left_as_it
     before = snapshot(data)
     with pytest.raises(SystemExit, match="recorded already"):
         C.export_panel(out, "review again")              # complete: never replaced
+    assert snapshot(data) == before
+
+
+def test_a_complete_export_compressed_differently_is_left_as_it_is(tmp_path, monkeypatch):
+    """Completeness is the recorded content, not one zlib build's compressed bytes (data/ travels between hosts)."""
+    import gzip
+    data, out, results = panel_out(tmp_path, monkeypatch)
+    C.export_panel(out, "review")
+    p = S.baseline_folder(data, results[0]["agent"], C.ARM) / "runs.csv.gz"
+    p.write_bytes(gzip.compress(gzip.decompress(p.read_bytes()), compresslevel=1, mtime=0))
+    before = snapshot(data)
+    with pytest.raises(SystemExit, match="recorded already"):
+        C.export_panel(out, "review again")
     assert snapshot(data) == before

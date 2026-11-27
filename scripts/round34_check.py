@@ -956,10 +956,11 @@ def export_pairs(out: Path) -> Path:
 
 def panel_recorded(data_dir: Path, results: list[dict], th: dict) -> bool:
     """The export finished: rust_shop_panel.record's three shared tables (each replaced whole) hold the panel rows, and
-    every cell file it writes for `results` is on disk with the bytes it writes (its writers are deterministic). The
-    cell files are not synced, so after a power loss the shared tables can survive a missing or torn cell file; the
+    every cell file it writes for `results` is on disk with the content it writes (decompressed: `raw_files.read_bytes`).
+    The cell files are not synced, so after a power loss the shared tables can survive a missing or torn cell file; the
     files are found by recording `results` again into a scratch folder."""
     import tempfile
+    import zlib
 
     import rust_shop_panel as rsp
     names = {f"{r['agent']}+shop{r['arm']}" for r in results}
@@ -969,14 +970,17 @@ def panel_recorded(data_dir: Path, results: list[dict], th: dict) -> bool:
         return {row["agent"].removesuffix(" greedy") for row in csv.DictReader(open(p))} if p.exists() else set()
     if not all(names <= agents(n) for n in ("eval_summary.csv", "eval_histogram.csv", "per_seed.csv")):
         return False
+    def same(want: Path, have: Path) -> bool:
+        try:
+            return rf.read_bytes(have) == rf.read_bytes(want)
+        except (OSError, EOFError, zlib.error):          # missing, torn or garbled: incomplete
+            return False
     with tempfile.TemporaryDirectory() as tmp:
         rsp.record(results, th, "scratch", out=Path(tmp))
         for r in results:
             want, have = (rsp.baseline_folder(Path(root), r["agent"], r["arm"]) for root in (tmp, data_dir))
-            for f in want.iterdir():
-                if not f.name.startswith(".") and not ((have / f.name).is_file()
-                                                        and (have / f.name).read_bytes() == f.read_bytes()):
-                    return False
+            if not all(same(f, have / f.name) for f in want.iterdir() if not f.name.startswith(".")):
+                return False
     return True
 
 
