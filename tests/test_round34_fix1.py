@@ -589,3 +589,11 @@ def test_f3_certify_refuses_a_watchdog_ledger_kept_under_another_host_rule(finis
     monkeypatch.setattr(R, "certified_ledger", lambda *a: [*real(*a)[:-1], {**real(*a)[-1], "rule": "mac"}])
     with pytest.raises(SystemExit, match="rule"):
         D.certify(out)
+
+
+def test_pricing_stages_time_every_game_so_a_stop_cannot_strand_the_price():
+    """The smoke and the pilot feed the fresh price (prereg 10). With one game per chunk, every finished game is timed
+    and a stop loses only games that were never recorded, which the resume replays and times."""
+    import round34_run as r34
+    assert r34.STAGES["smoke"].chunk_games == 1
+    assert r34.STAGES["pilot"].chunk_games == 1

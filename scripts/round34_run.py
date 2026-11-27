@@ -74,7 +74,7 @@ class Stage(NamedTuple):
 
 
 STAGES = {"smoke": Stage(("smoke_parent", "smoke_candidate"), HOSTS, 1, None, None),
-          "pilot": Stage(("pilot",), HOSTS, CHUNK_GAMES, None, None),
+          "pilot": Stage(("pilot",), HOSTS, 1, None, None),          # every game timed: a stop cannot strand c
           "fresh": Stage(("fresh_candidate", "fresh_parent"), ("mac",), CHUNK_GAMES, 108_000, 4_000_000_000),
           "panel": Stage(("panel",), ("mac",), CHUNK_GAMES, 14_400, 500_000_000)}
 SHARED = ("smoke", "pilot")

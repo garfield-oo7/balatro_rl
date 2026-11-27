@@ -175,3 +175,12 @@ covered; m = 0.350 GB (`ps` 366,912 KB, `ru_maxrss` 366,536 KB). The first attem
 called the driver without a `__main__` guard, so each spawned worker ran it again on import and exited, and the
 driver marked that scratch OUT invalid (`first_attempt_harness_unguarded.log`). `scripts/round34_run.py` has the guard;
 any other launcher of a spawn pool needs one.
+
+## Coordinator change after fix round 1 (27 Nov 2026)
+
+The pilot's chunking is now 1 game per chunk (was 25), as the smoke's. Reason: F5 leaves the fresh price unresolved
+when any pilot game is untimed, and with 25-game chunks a watchdog stop or reboot inside a chunk left up to W x 24
+recorded games untimed, which would close the round at fresh for a mundane stop. With one game per chunk every
+recorded game is timed; a stop loses only unrecorded games, which the resume replays and times. Cost: one model load
+per pilot game (about 1-3% of a game), which raises c and so only makes the price stricter. Test:
+`test_pricing_stages_time_every_game_so_a_stop_cannot_strand_the_price`.
