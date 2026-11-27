@@ -263,3 +263,25 @@ Every site in the Round 34 code where each class occurs, the probed ones include
 4. **Net lines.** Code grew by about 185 lines (scripts only): the evidence reader and fetch (1, 2, 9), the worker
    check (4), the export recovery (8), and the typed checks. Deleted: the pre-pool RSS marker, `CHUNK_GAMES`, the
    duplicate binding check in `write_receipt`, the redundant receipt clause in `check_manifest`'s clean-tree check.
+
+**9,000 checkpoint files (rule 3; synthetic tree, Linux, no games).** The fresh stage's 9,000 one-game chunk files,
+1 KB lines (file-count costs; the byte-proportional costs equal those of 25-game chunks), measured while a test suite
+used one core: `R.chunks` 0.007 s; the driver's `LineWatch` 0.37 s to start and 0.14 s per idle look (once a second,
+in the driver); the watchdog's `tree_bytes` 0.06 s per tick and `ckpt_newlines` 0.35 s (at spawn and exit); certify's
+checkpoint sha256s 0.30 s; `merge_chunks` of 9,000 one-game parts 0.13 s and `check_merged` 0.08 s; `list_pairs` 0.44 s;
+`finalize_panel.finalize` 315 s (it rewrites and syncs `finalized.json`, 2.3 MB at the end, once per file: quadratic in
+the file count, a one-off at close-out), and its rerun 0.64 s. Resume preflight on the 4,500 fresh parent chunks with
+real 176 KB lines: 8.9 s (0.79 GB), so about 18 s for 9,000. Not measured: `run_job` loads the model even for a fully
+cached chunk, so a late fresh resume pays up to 9,000 loads (about 0.7 s each on Linux: up to 6,300 worker-s, about
+9 minutes at W = 12, against the 108,000 s cap).
+
+**End-to-end rerun (Linux, build check, not evidence).** The 12 `smoke_parent` games ran once at commit 543acb0ba under
+the real watchdog, W=8, into a scratch folder, with the receipts and the launch ledger in a scratch clone whose remote
+is a scratch bare repository (`results/build_fix2_e2e_linux/`: `run.sh`, `harness.py`). `manifest` fetched and reserved,
+the row was committed and pushed, the first `run` fetched origin/round34-run and admitted it, the workers checked each
+game at its boundary, and exit was 0. Certified by segment 1 (835.992 s active, cap 50,620 s); the scratch receipt
+passes after its bound-receipt and ledger checks: all 12 parent replays pass the archive comparator, coverage 23 LHF
+decisions, 10 RR78 swaps, 11 AO changing firings. All 12 games carry one end-to-end time (sum 4,579.2 worker-s against
+4,565.0 checkpoint `seconds` and 1,565.4 archived Mac `seconds`; slower than fix round 1's 4,068.8 because a test suite
+held one of the 8 cores). RSS: 84 samples, 83 with a pool worker, 8 pool PIDs, none alive at the stop, largest gap
+10.07 s, covered; m = 0.351 GB. Bytes per game 302,780.

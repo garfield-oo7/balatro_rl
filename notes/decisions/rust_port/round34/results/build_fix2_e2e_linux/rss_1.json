@@ -1,0 +1,15 @@
+{
+ "ps_max_kb": 368100,
+ "ru_maxrss": 367776,
+ "ru_unit": "KB",
+ "peak_bytes": 376934400,
+ "m_gb": "0.351047515869140625",
+ "samples": 84,
+ "worker_samples": 83,
+ "pool_pids": 8,
+ "alive_at_stop": 0,
+ "max_gap_s": 10.067,
+ "errors": [],
+ "covered": true,
+ "segment": 1
+}

@@ -1,0 +1,289 @@
+{
+ "certified": {
+  "ckpt_set_sha256": "a0f5e3fb396e8be44d1241d5d0e62b44c85071ea7ebaf47b499a736e1b8162f4",
+  "done_sha256": "f2f33f977915be8a199f91a02351a51f9ba69534345e27f8cae8a02582ea7aaa",
+  "ledger_sha256": "2f2c72501e3b6e5b51cf7aac8bde98072c2ec07ebea26337316b11d45f434306",
+  "results_sha256": "79048a3bf2adcd2d7e27ece9adddced29703223239041451cce3fa8e988b1a85"
+ },
+ "host": "linux",
+ "key": "smoke_linux",
+ "lists": {
+  "smoke_parent": "9a92dd56f5dd390df01afa19a95a9ca0bcf697879e94a6fe6c36e51b24fba0db"
+ },
+ "manifest_sha256": "72a65303367187239d6190d91143829652aec9631d8fd9aeb0369ac27e1dd653",
+ "out": "smoke_linux",
+ "outcome": {
+  "bytes_per_game": {
+   "all": "302779.666666666667",
+   "parent": "302779.666666666667"
+  },
+  "comparator": {
+   "live_digest": "c700a58e56d1d9420650a4a437edf54a75a7f05ab9ba25c00f47b800b051a342",
+   "pass": true,
+   "results": [
+    {
+     "fill": false,
+     "first": null,
+     "identity": [],
+     "key": [
+      1,
+      980562
+     ],
+     "play": [],
+     "result": "pass"
+    },
+    {
+     "fill": false,
+     "first": null,
+     "identity": [],
+     "key": [
+      1,
+      980426
+     ],
+     "play": [],
+     "result": "pass"
+    },
+    {
+     "fill": true,
+     "first": null,
+     "identity": [],
+     "key": [
+      1,
+      980258
+     ],
+     "play": [],
+     "result": "pass"
+    },
+    {
+     "fill": true,
+     "first": null,
+     "identity": [],
+     "key": [
+      1,
+      980631
+     ],
+     "play": [],
+     "result": "pass"
+    },
+    {
+     "fill": false,
+     "first": null,
+     "identity": [],
+     "key": [
+      2,
+      980055
+     ],
+     "play": [],
+     "result": "pass"
+    },
+    {
+     "fill": false,
+     "first": null,
+     "identity": [],
+     "key": [
+      2,
+      980426
+     ],
+     "play": [],
+     "result": "pass"
+    },
+    {
+     "fill": true,
+     "first": null,
+     "identity": [],
+     "key": [
+      2,
+      980258
+     ],
+     "play": [],
+     "result": "pass"
+    },
+    {
+     "fill": true,
+     "first": null,
+     "identity": [],
+     "key": [
+      2,
+      980562
+     ],
+     "play": [],
+     "result": "pass"
+    },
+    {
+     "fill": false,
+     "first": null,
+     "identity": [],
+     "key": [
+      3,
+      980562
+     ],
+     "play": [],
+     "result": "pass"
+    },
+    {
+     "fill": false,
+     "first": null,
+     "identity": [],
+     "key": [
+      3,
+      980426
+     ],
+     "play": [],
+     "result": "pass"
+    },
+    {
+     "fill": true,
+     "first": null,
+     "identity": [],
+     "key": [
+      3,
+      980528
+     ],
+     "play": [],
+     "result": "pass"
+    },
+    {
+     "fill": true,
+     "first": null,
+     "identity": [],
+     "key": [
+      3,
+      980055
+     ],
+     "play": [],
+     "result": "pass"
+    }
+   ]
+  },
+  "coverage": {
+   "ao_changing_firings": 11,
+   "lhf_decisions": 23,
+   "pass": true,
+   "rr_swaps": 10
+  },
+  "cross_host": null,
+  "games": {
+   "candidate": {},
+   "parent": {
+    "1:980258": {
+     "archived": "230.07936333306134",
+     "bytes": 220723,
+     "ckpt": "644.4469626079081",
+     "e2e": "646.122"
+    },
+    "1:980426": {
+     "archived": "85.2052538341377",
+     "bytes": 146011,
+     "ckpt": "255.96357331401668",
+     "e2e": "257.501"
+    },
+    "1:980562": {
+     "archived": "248.3957802921068",
+     "bytes": 223808,
+     "ckpt": "829.4258505160687",
+     "e2e": "830.957"
+    },
+    "1:980631": {
+     "archived": "134.15228675003164",
+     "bytes": 117822,
+     "ckpt": "407.5782683589496",
+     "e2e": "409.255"
+    },
+    "2:980055": {
+     "archived": "18.260780583135784",
+     "bytes": 178745,
+     "ckpt": "48.67029925400857",
+     "e2e": "50.354"
+    },
+    "2:980258": {
+     "archived": "84.99796716705896",
+     "bytes": 135965,
+     "ckpt": "250.62884414196014",
+     "e2e": "252.704"
+    },
+    "2:980426": {
+     "archived": "48.698026875033975",
+     "bytes": 122218,
+     "ckpt": "158.6979089860106",
+     "e2e": "160.77"
+    },
+    "2:980562": {
+     "archived": "92.24721029191278",
+     "bytes": 110984,
+     "ckpt": "414.9063791070366",
+     "e2e": "416.511"
+    },
+    "3:980055": {
+     "archived": "78.94316566595808",
+     "bytes": 105667,
+     "ckpt": "208.3435027579544",
+     "e2e": "208.424"
+    },
+    "3:980426": {
+     "archived": "91.86867162492126",
+     "bytes": 118096,
+     "ckpt": "322.8111541690305",
+     "e2e": "322.888"
+    },
+    "3:980528": {
+     "archived": "203.92279349989258",
+     "bytes": 188425,
+     "ckpt": "388.0675244299928",
+     "e2e": "388.151"
+    },
+    "3:980562": {
+     "archived": "248.63381283404306",
+     "bytes": 192960,
+     "ckpt": "635.464828143944",
+     "e2e": "635.564"
+    }
+   }
+  },
+  "memory": {
+   "end": {
+    "available_gb": "8.6754150390625",
+    "swap_used_gb": "4.774829864501953125"
+   },
+   "start": {
+    "available_gb": "8.782997131347656",
+    "swap_used_gb": "4.77404022216796875"
+   }
+  },
+  "pass": true,
+  "rss": {
+   "covered": true,
+   "m_gb": "0.351047515869140625",
+   "peak_bytes": 376934400,
+   "segments": {
+    "1": {
+     "alive_at_stop": 0,
+     "covered": true,
+     "errors": [],
+     "m_gb": "0.351047515869140625",
+     "max_gap_s": 10.067,
+     "peak_bytes": 376934400,
+     "pool_pids": 8,
+     "ps_max_kb": 368100,
+     "ru_maxrss": 367776,
+     "ru_unit": "KB",
+     "samples": 84,
+     "segment": 1,
+     "worker_samples": 83
+    }
+   }
+  },
+  "status": "PASS",
+  "validity": []
+ },
+ "pass": true,
+ "schema": "round34-receipt-v1",
+ "stage": "smoke",
+ "status": "PASS",
+ "watchdog": {
+  "active": "835.992",
+  "factor": "3.749673752284",
+  "mac_equivalent": "222.950596566109",
+  "peak_bytes": 3636792
+ },
+ "workers": 8
+}

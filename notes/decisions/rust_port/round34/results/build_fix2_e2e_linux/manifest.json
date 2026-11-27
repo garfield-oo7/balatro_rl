@@ -1,0 +1,188 @@
+{
+ "admission": {
+  "lists": [
+   {
+    "name": "smoke_parent",
+    "sha256": "9a92dd56f5dd390df01afa19a95a9ca0bcf697879e94a6fe6c36e51b24fba0db"
+   }
+  ],
+  "stage": "smoke"
+ },
+ "agents": [
+  "shop13c_s1+ov2",
+  "shop13c_s2+ov2",
+  "shop13c_s3+ov2"
+ ],
+ "arm": "LHF2RR78AOa4",
+ "arms": [
+  "LHF2RR78AOa4"
+ ],
+ "balance": {
+  "allocation_s": 14400,
+  "charges": {},
+  "disk_allocation": 500000000,
+  "disk_available": 500000000,
+  "factor": "3.749673752284",
+  "factor_inputs": {
+   "rule": "(12 / 103.449) / (W_Linux / 258.6)",
+   "w_linux": 8
+  },
+  "later_mac_smoke": false,
+  "peaks": {},
+  "projected_bytes": 7920000,
+  "remaining_s": "14400",
+  "reserve_s": 900,
+  "time_cap": 50620
+ },
+ "caps": {
+  "disk_bytes": 500000000,
+  "time_seconds": 50620
+ },
+ "chunk_games": 1,
+ "code": {
+  "ao_check.py": "690df9c953d89a353a183110535c972ea6a9b21dba9034a3445670e8e6683f14",
+  "balatro_wrappers.py": "cfb31b7c6671f98f0bb63721e819d08411451ca81f225a0107ea54d18f830ff2",
+  "blind_recorder.py": "45a989aed0c99956bc11149ba237b59de44f8aa8d8fe6f6296c4db3797d422f9",
+  "compat_env.py": "1c67ff228756aeea9c8adb92ec96c8255d4259bc03c31f8ac892423708ac75c1",
+  "copier_trade_rule.py": "537b094d854913853d74d246a22a429a501e18a403a112e80910b805f16cb284",
+  "crash_capture.py": "b6122c70e7b592cf02e5d7f0ca5e019eeaecd622cd251f5a2b38fddb1b7915a7",
+  "discard_menu.py": "0ac034ca8f741b659932285555aa6bf9ce8cf4fb5301dc9826383fbc07f9ba86",
+  "evaluate.py": "e4360bc584f01236e6c34857306e801fd3f22fb1c003d979e840a7c66edb0fd4",
+  "fading_ban_rule.py": "0ffe84f2412ce80a8cfea75e8de40e3b6068a8f05162d046a4ed898f69e27f18",
+  "finalize_panel.py": "e2e64e30e81506923684748a00071bcd4560da2f7f298954e2eb6aac154fceaf",
+  "hand_combos.py": "636ddb0e01f227bafcd797c941f2a1f0e5d2af13e4138f335887fb9183a06079",
+  "hand_features.py": "b4ac3b7d374725c82cc04ba64acf5af77d4253a4c8fc733e9f2787e50e97112c",
+  "honest_view.py": "93d861df6f3c1bf07153bbad9857a1c0ca7aabc9c0a1cf672b5a3e899093347e",
+  "joker_order_rule.py": "828e603e965ded39f01f73d8af0507588b91b336688a0c5d838f6d284598a589",
+  "lh_teacher.py": "9a0121d32c34d8aa7417e49ed18281d9cc8a02f6829edd3fdeeed278b32680bb",
+  "lhf_rule.py": "36fd7ed3ad7c33bcd19d0e533bace586345e07b4b47cebe956b9d63b8d4560fe",
+  "lookahead_hand_rule.py": "574149bb800895f9e24f86c87e3c84f1b1f1a98db36b7e04db3aa7cb357a9a44",
+  "machine.py": "9e414364e9ca3f871e49464fe62c988394a5fd5d7ef464a6c62cf7b3e9f0ba9e",
+  "obs_compat.py": "88080b3c7a43cabe86e8e767623a95931be2f66eea2cc77b53f2428738cbc953",
+  "obs_exposure.py": "535224ad93834019fe785fd71e3e6d2dcf53a1fd9762a31f862ee794da856f20",
+  "obs_version.py": "860263e0bd955dd9546192ddf450dc2f4477f802c681c7b7519cfb8cebec51f8",
+  "owner_habits_rule.py": "a685db929a5e684fa960300b91880a9c8cba029954e1e432569b26e211b2ac7c",
+  "public_view.py": "819e97fbf0e03c6f6817846e6d000f438eb0af2618aa62fb14b3124aa6c5edb7",
+  "raw_files.py": "17d457b9746b425b5209528dd7c21d2e7b1be376b9d6a0de30f71070b65a094b",
+  "reevaluate.py": "5384d37024cde4136bdf3c369ed804adc0d1b1dddf1eb93637d4c2107737c4c1",
+  "replacement_rule.py": "336b756fdc9238e9de10ab33b7e6506425c6fc749bee107fac150c0d16898129",
+  "round27_check.py": "b502b2a7f198aa30d7340b2bd9f949c4130855c0d458989655c4a469c1ac180b",
+  "round28_check.py": "0e93c7233801173cc2d07015564d61c2d2d91ddd4823840195b74ead0aa0f0b3",
+  "round29_check.py": "e646d797df565c6cfa7620024e9ab6067ebc1d44534749e985b1e279b98659ee",
+  "round31_check.py": "39251e8f3880b249217c49c80483853ac917244d0c26f801c141f42fa36b3aab",
+  "round31_lists.py": "4284a9c41b3995972dffb008fb38e162c1d0c2e81bb8f1ab947be14090b3507a",
+  "round33_i0.py": "425c9ef0942e32347fa8bf203acaecf50e867149886aa6ef219c1eedfe032fc7",
+  "round33_run.py": "42bf30b53162c9c3265cfd80ff5ddc8f940aed2873b8abe5e7f15695f1c2bcd6",
+  "round33_shadow.py": "fb8698100e4f0185c29b76a244aa8969f1d059481a9ad9a9903e2b97617ec6ae",
+  "round33_step1.py": "c8bfdafd8820a4caaf59a02d4f58b7ae6f139138b28132524aaa9229d600ba2b",
+  "round33_watchdog.py": "bb006325a84d9c9e04628d1cd2d6d515aa5ddcf0e7da8599a422dcbf82e86012",
+  "round34_check.py": "0294d1a5e2164655a673918fb7a8a067588eb96a7ef9926bd113ed82802b9978",
+  "round34_run.py": "d07ef2153869ba362f2684284a4fffa23a6fe4d6468eaf9c96b5cbbd4b933a00",
+  "rust_baselines.py": "d569bf7431307faef2829915aedd516797ad115952a6a7c410a54cd503e1a6b0",
+  "rust_deck_value.py": "4459fed7d9776467dd7fc7e8ca6c8296934ff81b4687b072a618454cc9d582a7",
+  "rust_rng.py": "4578a8489d9a2367e147a40c9a80276f674e3870bf27dc7eede7e445f7fa8faa",
+  "rust_score.py": "7fd3beff7592225ab36c5b366cb684dd87a5f3a2ffef46d0dcca1e31ae85a399",
+  "rust_scripted_shop.py": "b72249a99ba8b1092de47a2965b31879992397377bf82fbdb62f9ff5a5cc7532",
+  "rust_shop_panel.py": "176fc42a7efce33f1a46a8c1d2b966128e6fb1bd9954a9a32c1b77bd40f4c945",
+  "rust_shop_state.py": "7adf95eb5608c4a88b922ba183869ca030a07dde6686a1bc62087fb07c19790b",
+  "rust_shop_view.py": "6d5e00a3589c7d18593386368fd6a899a9052c373a06321dcb35f010c05cbc45",
+  "rust_view.py": "827c6c824011567155f3666bbd7c28f28319bcf3a76797ddd3a158532ac44ea7",
+  "scored_menu.py": "8e3382eb6533c705102f5afb8a45d54af9d325853643625a010263bf581b112e",
+  "shop09_check.py": "7d8b91564392cf75338bb94c2404243e96cc88e28576dd626334beb031adae5f",
+  "shop10_check.py": "9d396d5029ff3c26917b92434d4cc6a95a1abae17b5af82786d5a18a43c931c7",
+  "shop11_check.py": "4249dfd86fb0225c1d1208e5ec36d1c5b73b4e80e1f71c37b9447a7f1322e098",
+  "shop14_check.py": "13f11ad7dece584d3c689a06d575b2e1af2afc78f67662b703eb5d0b26ebf71c",
+  "shop15_check.py": "7556440831103993a593fd84c47da4269e06f841ead180463d49661a0cbe9957",
+  "shop16_check.py": "3333e1a5c575ef2d03f8b44876fd4cbeb054ebdbed5d41430fa25d7079bfe2a5",
+  "shop20_check.py": "4344c1c10bab263fca9cb09a2fbc31411027e66aa5b94c49e7399366548493d5",
+  "shop21_check.py": "3ab13c48e20b7df3c221c257e0d3160289b59a5762328edbd15b0cd5506074af",
+  "shop22_check.py": "f65a8c4c92ad2f2776b2aa579dc11a914b0f8f309a192bce4b75fae098b7143f",
+  "shop25_check.py": "134a4391c07a1ea2b9e4f251ad4093ad13cd03fa4b3aded2a73461b9b725da1f",
+  "shop26_stage_b.py": "726ce65e9523968b57a121d8f7f68ad56c55645e74a55d66a7d284d8b897a137",
+  "shop26_stage_c.py": "adb877e3b612449051c26aee6b01fe9dd57d4ce6f28cc1b6e861e851d9f73c25",
+  "shop_head.py": "8323f246732bfe77937828be6940bba071efdc50e09498f60c83b57218e5303f",
+  "shop_search_rule.py": "c2a4762a4aeb24293bc1fe7e3eb983584490701cdb84be1943f096ba66c472ee",
+  "shop_swap_rule.py": "a880e9bff9f41011e28cf80d2bed2c8464f93a828aa77485bbab2485885f097f",
+  "shop_view.py": "691028cf2e5098f5af94d659a6359e207ca1142f534f3748f3a7123812e39ab2",
+  "slot_head.py": "641daf9421a6154e26526c5a7830cf95aa2d47fd60a15946d88e4cd65939a24c",
+  "voucher_rule.py": "945c8c86ed3e970c244c84a94b55f2a8bdd8b380db92e64021392bceb325a387"
+ },
+ "deals": {
+  "files": {
+   "smoke_parent": "9a92dd56f5dd390df01afa19a95a9ca0bcf697879e94a6fe6c36e51b24fba0db"
+  },
+  "list_sha256": "c48c61544510a48a15c672a47aab9567a5cdd2987d74a4a762ad736c95f6fd24",
+  "lists": {
+   "shop13c_s1+ov2": [
+    980562,
+    980426,
+    980258,
+    980631
+   ],
+   "shop13c_s2+ov2": [
+    980055,
+    980426,
+    980258,
+    980562
+   ],
+   "shop13c_s3+ov2": [
+    980562,
+    980426,
+    980528,
+    980055
+   ]
+  }
+ },
+ "engine": {
+  "version": "0.2.3",
+  "wheel": "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl",
+  "wheel_sha256": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8"
+ },
+ "fresh_receipt_sha256": null,
+ "git": "543acb0bafacd250c4133201c7c01d0d26078e5a",
+ "host": {
+  "id": "ac75ff33f4294166a162f854b16a56d8",
+  "name": "lostcase"
+ },
+ "host_key": "linux",
+ "models": {
+  "shop13c_s1+ov2": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+  "shop13c_s2+ov2": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+  "shop13c_s3+ov2": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+  "shop26c2p1_s1+ov2": "501157b2bb9cd9d7a39f6e3519faeff519a23a6a027faecdb769f6e664238ced",
+  "shop26c2p1_s2+ov2": "b7634714a2bd845c2ca73f20349fc8afd88a7078b74993f1e76143a45e94654e",
+  "shop26c2p1_s3+ov2": "ff72003af1cc6a644bc1bb994b9bc76f9e51228d8f044ec60ff1e2ea1d47ae7b"
+ },
+ "price": null,
+ "projected_bytes": null,
+ "receipts": {},
+ "stage": "smoke",
+ "tool": "round34 run",
+ "training_manifests": {
+  "shop13c_s1+ov2": "7a0bd584f514dd1013d6740980c05b53d8f3ee36a0bfbf1adff5f89592696a99",
+  "shop13c_s2+ov2": "0ff1333ae96609da1b5203723e56216ec3fc6f33f4bcabec555edadc16b5ea9a",
+  "shop13c_s3+ov2": "83a6cc52f9c22e53358085222c1b4917b4cf51af579deddaa4f73772689a61d6",
+  "shop26c2p1_s1+ov2": "7447b09d53c82048e7cf1ed1a8f159b2b0913ed2f1c98343052d6a0d4bc0276a",
+  "shop26c2p1_s2+ov2": "3ffc29888e0f2eba983285e002233edc1ff1b36abf00025fa2e5073afad991a5",
+  "shop26c2p1_s3+ov2": "ef65425b73c737c2fdb72a53fb931d6d0078e1d6faad4d082694890564707784"
+ },
+ "trees": {
+  "native": "47a5bafd1beb73817d1746f7fe2738059bae0b4d",
+  "scripts": "b76a1608095f26b79880ccdc97368cfedc682847",
+  "tests": "801fb2cd55e8bf51ad547da97311d903a899f0cb"
+ },
+ "workers": 8,
+ "workers_rule": {
+  "covered": false,
+  "inputs": {
+   "available_gb": "9.076168060302734",
+   "machine": "Linux x86_64, 8 physical cores (16 threads), 14.5 GB total, 9.1 GB available -> 8 workers",
+   "machine_workers": 8,
+   "requested": null,
+   "swap_used_gb": "4.7742919921875"
+  },
+  "m_gb": null,
+  "m_source": "linux: machine.py's count",
+  "workers": 8
+ }
+}
