@@ -962,11 +962,13 @@ def chunk_failures(path: Path, job: tuple, start: int, host: str, digest: str) -
 
 
 def game_check(doc: dict):
-    """The per-chunk check the pool's workers run (picklable under spawn)."""
+    """The per-chunk check the pool's workers run, pickled by reference to the module `round34_run` (also when this
+    file runs as __main__), the path the tests and the end-to-end check ran."""
     import functools
 
     import round34_check as c34
-    return functools.partial(chunk_failures, host=doc["host_key"], digest=c34.approved_v2())
+    import round34_run
+    return functools.partial(round34_run.chunk_failures, host=doc["host_key"], digest=c34.approved_v2())
 
 
 class LineWatch:

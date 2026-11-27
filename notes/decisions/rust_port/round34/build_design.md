@@ -283,9 +283,9 @@ cached chunk, so a late fresh resume pays up to 9,000 loads (about 0.7 s each on
 the real watchdog, W=8, into a scratch folder, with the receipts and the launch ledger in a scratch clone whose remote
 is a scratch bare repository (`results/build_fix2_e2e_linux/`: `run.sh`, `harness.py`). `manifest` fetched and reserved,
 the row was committed and pushed, the first `run` fetched origin/round34-run and admitted it, the workers checked each
-game at its boundary, and exit was 0. The harness ran as `__main__`, so the worker check was pickled as
-`round34_run.chunk_failures`; the real command pickles `__main__.chunk_failures` (the spawned worker imports the driver
-as `__mp_main__`, guarded). No game failed, so the stop path did not fire here (its tests do). Certified by segment 1 (835.992 s active, cap 50,620 s); the scratch receipt
+game at its boundary, and exit was 0. The worker check is pickled by reference to the module `round34_run` (`game_check`), as in the
+harness, also when `scripts/round34_run.py` runs as `__main__` (changed after this run, so the real command takes the
+path the run took). No game failed, so the stop path did not fire here (its tests do). Certified by segment 1 (835.992 s active, cap 50,620 s); the scratch receipt
 passes after its bound-receipt and ledger checks: all 12 parent replays pass the archive comparator, coverage 23 LHF
 decisions, 10 RR78 swaps, 11 AO changing firings. All 12 games carry one end-to-end time (sum 4,579.2 worker-s against
 4,565.0 checkpoint `seconds` and 1,565.4 archived Mac `seconds`; slower than fix round 1's 4,068.8 because a test suite
