@@ -246,4 +246,5 @@ def test_comparator_names_an_identity_only_difference():
     rep = live_copy(ref, digest, True)
     rep["identity"]["lhf"]["S"] = -1
     got = c34.compare_one(key, row, ref, rep, digest)
-    assert got["result"] == "identity" and not got["play"] and got["first"] is None
+    assert got["result"] == "identity" and not got["play"]
+    assert got["first"]["stream"] == "identity" and got["first"]["keys"] == got["identity"]    # Sol r2 finding 11
