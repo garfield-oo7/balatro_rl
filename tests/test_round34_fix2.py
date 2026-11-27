@@ -242,6 +242,8 @@ def test_r2_probe_export_rejects_uncommitted_receipts(monkeypatch, tmp_path):   
     assert C.stage_evidence(out, "panel")[1]["key"] == "panel"
 
 
+@needs_models
+@on_linux                                                # `finished` launches a Linux smoke as the live host
 def test_r2_probe_certify_refuses_a_launch_ledger_that_differs_from_head(finished, monkeypatch):  # Sol r2, mirrored
     out, _ = finished
     monkeypatch.setattr(D, "ledger_committed", lambda: False)
