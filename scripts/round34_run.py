@@ -9,9 +9,10 @@
 
 One OUT per stage (per host for the smoke). `manifest` derives everything a launch binds from the committed lists, the
 model pins, this checkout, this host and the committed receipts of earlier stages (`round34_check.py receipt` writes
-them), reserves the stage key on the committed launch ledger (LEDGER: host, OUT, manifest sha256), pins
-OUT/manifest.json and prints the watchdog command; commit and push the ledger row before `run`. `run` admits the
-manifest and its committed ledger row again, defers when the Mac window cannot give its W, refuses a resume
+them), reserves the stage key on the launch ledger (LEDGER: host, OUT, manifest sha256) on top of the ledger
+published at AUTH_REF (fetched: network), pins OUT/manifest.json and prints the watchdog command; commit and push the
+ledger row before `run`. `run` admits the manifest and its ledger row again (a first launch fetches AUTH_REF and needs
+the row published there; a resume reads HEAD only), defers when the Mac window cannot give its W, refuses a resume
 over torn, duplicate, extra or mismatched checkpoint lines, plays every listed game through round33_run's pool under
 the Round 34 admission, and writes results.json and done.json. `certify` accepts only the producing watchdog segment
 whose successful exit is the ledger's last row, within both caps. `price` prints the fresh price inputs and result.
