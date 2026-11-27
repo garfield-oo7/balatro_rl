@@ -58,10 +58,11 @@ from the prereg text.
 **Parametrized** in `round33_run.py`. Each change is the smallest that lets Round 34 reuse the helper, and Round 33's
 behaviour is unchanged (`test_round33_run`, `test_round33_step1`: 307 passed):
 
-1. `launches(out, registry=REGISTRY)` and `register(..., registry=REGISTRY)`: Round 34 keeps its own registry file.
-   The racing-registry test's stub now passes the argument through.
-2. `play(out, doc, timings=None)`: returns each chunk's end-to-end worker-seconds. The price needs per-game seconds,
-   and `play` only returned the sum.
+1. `launches(out, registry=REGISTRY)` and `register(..., registry=REGISTRY)`: kept parametrized, but since fix round
+   1 Round 34 no longer calls them; its launch identity is the committed ledger (F1).
+2. `play(out, doc, timings=None, started=None, poll=None, context=None)`: each chunk's end-to-end worker-seconds as the
+   chunk finishes, a hook once the pool's workers exist, a per-look check that stops the pool, and the start method
+   (fix round 1 F5, F7, F9, F10). Round 33 passes none of them.
 3. `certified_ledger(out, seg, caps, games)`: the ledger half of `_certify`, moved unchanged into a function.
    `_certify` rejects any manifest whose `kind` is not a Round 33 kind, so Round 34 could not call it.
 

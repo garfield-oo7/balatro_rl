@@ -508,7 +508,7 @@ def test_f10_control_a_fork_pool_with_a_live_thread_is_caught(tmp_path):
 @needs_models
 def test_f7_a_recorded_invalid_game_stops_the_pool_when_it_ends(tmp_path):
     p, got, out = run_pool(tmp_path, "spawn", workers=1, change=lambda g: g["row"].__setitem__("masked_taken", 1),
-                           sleep="1.5")
+                           sleep="3")
     assert p.returncode == 0 and got is not None, p.stderr[-2000:]
     assert got["err"] and "recorded game fails its checks" in got["err"]
     problems = json.loads((out / "invalid.json").read_text())["problems"]
