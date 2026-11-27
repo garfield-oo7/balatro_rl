@@ -449,7 +449,9 @@ def replay_games(out: Path, name: str) -> dict[tuple[str, int], dict]:
     games: dict[tuple[str, int], dict] = {}
     for a, line, _ in ckpt_lines(out):
         g = json.loads(line)
-        key = (a, int(g["row"]["seed"]))
+        if type(g["row"]["seed"]) is not int:
+            raise SystemExit(f"{out}: {a} deal {g['row']['seed']!r} is not an integer")
+        key = (a, g["row"]["seed"])
         if key in want:
             if key in games:
                 raise SystemExit(f"{out}: {key} is held twice under ckpt/")
@@ -497,8 +499,14 @@ def summary(g: dict, nbytes: int) -> dict:
     """The per-game fields the readouts use: outcome, where the game ended (its last blind row), scripted-rule
     activity, the checkpoint line's `seconds` and bytes."""
     r, last = g["row"], (g.get("blinds") or [{}])[-1]
-    return {"blinds": int(r["blinds"]), "won": int(r["won"]), "end_ante": last.get("ante"), "end_slot": last.get("slot"),
-            **{f: int(r.get(f) or 0) for f in ACTIVITY}, "seconds": g.get("seconds"), "bytes": nbytes}
+
+    def exact(x):
+        if not r29.is_int(x):
+            raise ValueError(f"{x!r} is not an integer")
+        return x
+    return {"blinds": exact(r["blinds"]), "won": exact(r["won"]), "end_ante": last.get("ante"),
+            "end_slot": last.get("slot"), **{f: exact(r.get(f) or 0) for f in ACTIVITY}, "seconds": g.get("seconds"),
+            "bytes": nbytes}
 
 
 def scan_output(out: Path, lists: dict[str, list[int]], host: str, keep=frozenset()) -> dict:
@@ -513,9 +521,12 @@ def scan_output(out: Path, lists: dict[str, list[int]], host: str, keep=frozense
     for a, line, n in ckpt_lines(out):
         try:
             g = json.loads(line)
-            key = (a, int(g["row"]["seed"]))
+            key = (a, g["row"]["seed"])
         except (ValueError, KeyError, TypeError) as e:
             bad.append(f"{a}: an unreadable checkpoint line ({e!r})")
+            continue
+        if type(key[1]) is not int:
+            bad.append(f"{a} deal {key[1]!r}: the deal is not an integer")
             continue
         lab = f"{a} deal {key[1]}"
         if key in games:
@@ -778,8 +789,9 @@ def panel_keys_failures(results: list[dict]) -> list[str]:
     got = sorted((r.get("agent"), r.get("arm")) for r in results)
     if got != want:
         return [f"panel jobs {got} are not exactly {want}"]
-    return [f"{r['agent']}: deals are not 100000-100299 once each" for r in results
-            if sorted(int(x["seed"]) for x in r["rows"]) != list(PANEL_DEALS)]
+    return [f"{r['agent']}: deals are not 100000-100299 once each (integers)" for r in results
+            if any(type(x["seed"]) is not int for x in r["rows"])
+            or sorted(x["seed"] for x in r["rows"]) != list(PANEL_DEALS)]
 
 
 def panel_outcome(out: Path, cert: dict) -> dict:

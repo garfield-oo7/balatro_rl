@@ -311,3 +311,56 @@ def test_a_duplicate_timing_never_stands_in_for_an_untimed_game():
     e2e = C.per_game_e2e(man, {"timings": dup})
     first = (chunks[0][0][0], chunks[0][0][3][0])
     assert first not in e2e and len(e2e) == 898          # an ambiguous game is untimed, not timed twice
+
+
+# ------------------------------------------------------------------------------------------------ finding 6 (coerced types)
+@needs_models
+@on_linux
+def test_r2_probe_resume_requires_the_integer_deal_that_the_worker_uses(tmp_path):            # Sol r2, mirrored
+    doc = smoke_doc()
+    path, = write_real_chunks(tmp_path, doc, 1)
+    assert D.resume_failures(tmp_path, doc) == []
+    game = json.loads(path.read_text())
+    game["row"]["seed"] = str(game["row"]["seed"])
+    path.write_text(json.dumps(game) + "\n")
+    assert D.resume_failures(tmp_path, doc)
+
+
+@needs_models
+@on_linux
+@pytest.mark.parametrize("change", [
+    lambda line: line.replace('"seed": 980562', '"seed": Infinity'),
+    lambda line: line.replace('"seed": 980562', '"seed": 980562.0'),
+    lambda line: line.replace('"seed": 980562', '"seed": true'),
+    lambda line: json.dumps({**json.loads(line), "seconds": "12.5"}) + "\n",
+    lambda line: json.dumps({**json.loads(line), "seconds": None}) + "\n",
+    lambda line: json.dumps({k: v for k, v in json.loads(line).items() if k != "seconds"}) + "\n"])
+def test_resume_refuses_every_value_run_job_would_read_otherwise(tmp_path, change):
+    doc = smoke_doc()
+    path, = write_real_chunks(tmp_path, doc, 1)
+    assert '"seed": 980562' in path.read_text()
+    path.write_text(change(path.read_text()))
+    assert D.resume_failures(tmp_path, doc)              # a refusal before any worker, never a crash
+
+
+def test_values_read_back_from_disk_are_typed_not_coerced(tmp_path):
+    rows = [{"agent": C.agent("candidate", k), "arm": C.ARM, "rows": [{"seed": d} for d in C.PANEL_DEALS]}
+            for k in C.COPIES]
+    assert C.panel_keys_failures(rows) == []
+    rows[0]["rows"][0]["seed"] = "100000"
+    assert C.panel_keys_failures(rows)
+    (tmp_path / "timings").mkdir()
+    (tmp_path / "timings" / "1.jsonl").write_text('["a", "_part0of9", 1.0, "1"]\n["a", "_part1of9", Infinity, 1]\n'
+                                                   '["a", "_part2of9", 2.5, 1]\n')
+    assert D.all_timings(tmp_path) == [["a", "_part2of9", 2.5, 1]]
+    for bad in ("Infinity", "NaN", float("inf"), "x"):
+        with pytest.raises(SystemExit):
+            D.frac(bad)
+
+
+def test_the_completion_scan_refuses_a_string_deal(tmp_path):
+    a = C.agent("parent", 1)
+    (tmp_path / "ckpt").mkdir()
+    (tmp_path / "ckpt" / f"{a}_{C.ARM}_part0of4.jsonl").write_text(json.dumps({"row": {"seed": "980562"}}) + "\n")
+    scan = C.scan_output(tmp_path, {a: [980562]}, "linux")
+    assert any("not an integer" in m for m in scan["failures"]) and not scan["games"]

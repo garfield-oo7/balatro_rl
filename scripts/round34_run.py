@@ -113,7 +113,10 @@ def frac(x) -> Fraction:
     """An exact number from a JSON value: int, a decimal string, or a float through its shortest repr."""
     if isinstance(x, bool) or x is None:
         raise SystemExit(f"round34: {x!r} is not a number")
-    return Fraction(str(x)) if isinstance(x, float) else Fraction(x)
+    try:
+        return Fraction(str(x)) if isinstance(x, float) else Fraction(x)
+    except (ValueError, TypeError, OverflowError, ZeroDivisionError):       # "Infinity", "NaN", inf, any other text
+        raise SystemExit(f"round34: {x!r} is not a finite number")
 
 
 def dec(x: Fraction) -> str:
@@ -1025,9 +1028,10 @@ def all_timings(out: Path) -> list[list]:
         for line in f.read_text().split("\n")[:-1]:
             try:
                 a, tag, sec, n = json.loads(line)
-            except ValueError:
+            except (ValueError, TypeError):
                 continue
-            if n > 0:
+            if isinstance(a, str) and isinstance(tag, str) and type(sec) in (int, float) and math.isfinite(sec) \
+                    and type(n) is int and n > 0:            # a malformed row is no sample (the game stays untimed)
                 rows.append([a, tag, sec, n])
     return rows
 
@@ -1050,6 +1054,8 @@ def cached_line_failures(lab: str, g, name: str, want: dict, doc: dict, digest: 
                        f"{sorted(k for k in set(g['identity']) | set(want['identity']) if g['identity'].get(k) != want['identity'].get(k))})")
         if not all(isinstance(g.get(k), list) for k in ("events", "hand_events", *want["streams"])):
             bad.append(f"{lab}: cached without its event or recorder streams")
+        if type(g.get("seconds")) not in (int, float) or not math.isfinite(g["seconds"]):
+            bad.append(f"{lab}: seconds {g.get('seconds')!r} is not the finite number run_job sums")
         bad += rsp.round29_hand_step_failures(lab, g)
         bad += c34.game_failures(lab, name, g, digest, doc["host_key"])
     except Exception as e:                               # noqa: BLE001  (a malformed line refuses, never crashes)
@@ -1095,10 +1101,14 @@ def resume_failures(out: Path, doc: dict) -> list[str]:
         for i, line in enumerate(raw.decode(errors="replace").split("\n")[:-1], 1):
             try:
                 g = json.loads(line)
-                seeds.append(int(g["row"]["seed"]))
+                seed = g["row"]["seed"]
             except (ValueError, KeyError, TypeError):
                 bad.append(f"{f} line {i}: torn or unreadable")
                 break
+            if type(seed) is not int:                    # run_job keys its cache by the line's own value
+                bad.append(f"{f} line {i}: deal {seed!r} is not an integer (run_job would replay it)")
+                break
+            seeds.append(seed)
             bad += cached_line_failures(f"{f} line {i}", g, job[0], idents[job[0]], doc, digest)
         if len(set(seeds)) != len(seeds):
             bad.append(f"{f}: a deal twice (duplicate)")
