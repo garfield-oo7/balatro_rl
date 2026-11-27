@@ -51,7 +51,6 @@ import round33_watchdog as wd  # noqa: E402
 TOOL = "round34 run"
 ARM = "LHF2RR78AOa4"
 HOSTS = ("mac", "linux")
-CHUNK_GAMES = 25
 REGISTRY = "round34_launches.tsv"               # the committed launch ledger's file name (LEDGER)
 RECEIPT_SCHEMA = "round34-receipt-v1"
 RECEIPT_DIR = ROOT / "notes" / "decisions" / "rust_port" / "round34" / "receipts"
@@ -73,10 +72,12 @@ class Stage(NamedTuple):
     disk_cap: int | None          # None: the shared allocation's balance
 
 
+#: one game per chunk on every stage: the chunk boundary is the game boundary, so a chunk's check (in the worker, before
+#: it can start another game) and its end-to-end timing are one game's (fix round 2, rule 3)
 STAGES = {"smoke": Stage(("smoke_parent", "smoke_candidate"), HOSTS, 1, None, None),
-          "pilot": Stage(("pilot",), HOSTS, 1, None, None),          # every game timed: a stop cannot strand c
-          "fresh": Stage(("fresh_candidate", "fresh_parent"), ("mac",), CHUNK_GAMES, 108_000, 4_000_000_000),
-          "panel": Stage(("panel",), ("mac",), CHUNK_GAMES, 14_400, 500_000_000)}
+          "pilot": Stage(("pilot",), HOSTS, 1, None, None),
+          "fresh": Stage(("fresh_candidate", "fresh_parent"), ("mac",), 1, 108_000, 4_000_000_000),
+          "panel": Stage(("panel",), ("mac",), 1, 14_400, 500_000_000)}
 SHARED = ("smoke", "pilot")
 
 
