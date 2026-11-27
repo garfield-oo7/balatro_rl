@@ -954,20 +954,37 @@ def export_pairs(out: Path) -> Path:
     return p
 
 
-def panel_recorded(data_dir: Path, names: set[str]) -> bool:
-    """The export's last writes, rust_shop_panel.record's three shared tables (each replaced whole), all hold the panel
-    rows `names`: the export finished."""
+def panel_recorded(data_dir: Path, results: list[dict], th: dict) -> bool:
+    """The export finished: rust_shop_panel.record's three shared tables (each replaced whole) hold the panel rows, and
+    every cell file it writes for `results` is on disk with the bytes it writes (its writers are deterministic). The
+    cell files are not synced, so after a power loss the shared tables can survive a missing or torn cell file; the
+    files are found by recording `results` again into a scratch folder."""
+    import tempfile
+
+    import rust_shop_panel as rsp
+    names = {f"{r['agent']}+shop{r['arm']}" for r in results}
+
     def agents(name: str) -> set[str]:
         p = Path(data_dir) / name
         return {row["agent"].removesuffix(" greedy") for row in csv.DictReader(open(p))} if p.exists() else set()
-    return all(names <= agents(n) for n in ("eval_summary.csv", "eval_histogram.csv", "per_seed.csv"))
+    if not all(names <= agents(n) for n in ("eval_summary.csv", "eval_histogram.csv", "per_seed.csv")):
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        rsp.record(results, th, "scratch", out=Path(tmp))
+        for r in results:
+            want, have = (rsp.baseline_folder(Path(root), r["agent"], r["arm"]) for root in (tmp, data_dir))
+            for f in want.iterdir():
+                if not f.name.startswith(".") and not ((have / f.name).is_file()
+                                                        and (have / f.name).read_bytes() == f.read_bytes()):
+                    return False
+    return True
 
 
 def export_panel(out: Path, entry: str) -> None:
     """The certified panel exporter (section 8, 13 item 4): the evidence checks, the exact 3 x 300 panel keys, then
-    rust_shop_panel.record_results (rows `shop26c2p1_s{k}+ov2+shopLHF2RR78AOa4`). A finished export is never replaced;
-    an interrupted one (its rows not yet in all three shared tables) is written again whole from the same certified
-    OUT, so its cell folders are replaced (the generic CLI keeps its own overwrite policy)."""
+    rust_shop_panel.record_results (rows `shop26c2p1_s{k}+ov2+shopLHF2RR78AOa4`). A finished export (`panel_recorded`)
+    is never replaced; an interrupted or incomplete one is written again whole from the same certified OUT, so its cell
+    folders are replaced (the generic CLI keeps its own overwrite policy)."""
     import argparse as ap
 
     import reevaluate
@@ -978,7 +995,7 @@ def export_panel(out: Path, entry: str) -> None:
     data = json.loads(rf.read_bytes(Path(out) / "results.json"))
     if bad := panel_keys_failures(data["results"]):
         raise SystemExit("nothing recorded: " + "; ".join(bad))
-    if panel_recorded(reevaluate.data_dir(), {f"{r['agent']}+shop{r['arm']}" for r in data["results"]}):
+    if panel_recorded(reevaluate.data_dir(), data["results"], data["thresholds"]):
         raise SystemExit("the panel rows are recorded already; a finished export is never replaced (nothing changed)")
     rsp.record_results(ap.Namespace(export_arm_a=False, entry=entry, ownshop_name="+ownshop", overwrite=True),
                        data["results"], data["thresholds"])

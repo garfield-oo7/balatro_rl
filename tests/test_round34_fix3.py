@@ -163,3 +163,64 @@ def test_a_crash_after_done_certifies_only_by_the_later_segment_that_reverifies(
     assert watched(out, sha, *caps) == 0                 # segment 2 re-verifies the cached games
     got = D.certify(out)
     assert got["done"]["segment"] == 2 and got["segments"] == [1, 2]
+
+
+# ------------------------------------------------------------------------------------------------ finding 14
+def panel_out(tmp_path, monkeypatch) -> tuple[Path, Path, list[dict]]:
+    data, out = tmp_path / "data", tmp_path / "panel"
+    out.mkdir()
+    results = [
+        {"agent": C.agent("candidate", k), "arm": C.ARM, "model": "test",
+         "identity": {"model_sha256": "0" * 64, "flags": {}},
+         "rows": [{"seed": d, "visits": [], "blinds": 3 + d % 2, "ante": 2, "won": 0} for d in C.PANEL_DEALS],
+         **{s: [] for s in ("events", "hand_events", "blinds", "hands", "game_end", "af_changes", "af_sales", "ao_log",
+                            "lh_log", "rr_log", "rr_track")}}
+        for k in C.COPIES]
+    (out / "results.json").write_text(json.dumps({"results": results, "thresholds": {}}))
+    monkeypatch.setattr(reevaluate, "data_dir", lambda: data)
+    monkeypatch.setattr(C, "stage_evidence", lambda *_: ({}, {"pass": True}))
+    monkeypatch.setattr(S, "summarize", lambda _: {"mean_blinds": 3, "blinds_ci95": 0, "mean_steps": 1})
+    return data, out, results
+
+
+def test_r3_probe_export_retry_repairs_missing_cell_csv(tmp_path, monkeypatch):                  # Sol r3, mirrored
+    data, out, results = panel_out(tmp_path, monkeypatch)
+    missing = S.baseline_folder(data, results[-1]["agent"], C.ARM) / "runs.csv.gz"
+    replace = os.replace
+    with monkeypatch.context() as m:                     # a lost unsynced rename, the shared tables intact
+        m.setattr(os, "replace", lambda src, dst: None if dst == missing else replace(src, dst))
+        C.export_panel(out, "review")
+    names = {f"{r['agent']}+shop{r['arm']}" for r in results}
+    for name in ("eval_summary.csv", "eval_histogram.csv", "per_seed.csv"):
+        with (data / name).open() as f:
+            assert names <= {r["agent"].removesuffix(" greedy") for r in csv.DictReader(f)}
+    assert not missing.exists()
+    C.export_panel(out, "review")
+    assert missing.exists()
+
+
+def snapshot(root: Path) -> dict[str, tuple[bytes, int]]:
+    return {str(p.relative_to(root)): (p.read_bytes(), p.stat().st_mtime_ns) for p in sorted(root.rglob("*"))
+            if p.is_file()}
+
+
+@pytest.mark.parametrize("damage", [
+    lambda p: p.unlink(),                                # the rename lost
+    lambda p: p.write_bytes(p.read_bytes()[:-9]),        # a torn gzip (no trailer)
+    lambda p: p.write_bytes(b""),                        # renamed, its data lost
+    lambda p: p.write_bytes(p.read_bytes()[:12] + b"\0" * (len(p.read_bytes()) - 12)),   # garbled
+])
+@pytest.mark.parametrize("name", ["runs.csv.gz", "identity.json"])
+def test_an_incomplete_cell_file_is_repaired_and_a_complete_export_is_left_as_it_is(tmp_path, monkeypatch, damage,
+                                                                                     name):
+    data, out, results = panel_out(tmp_path, monkeypatch)
+    C.export_panel(out, "review")
+    whole = snapshot(data)
+    p = S.baseline_folder(data, results[1]["agent"], C.ARM) / name
+    damage(p)
+    C.export_panel(out, "review")                        # repaired from the same certified OUT
+    assert {k: v[0] for k, v in snapshot(data).items()} == {k: v[0] for k, v in whole.items()}
+    before = snapshot(data)
+    with pytest.raises(SystemExit, match="recorded already"):
+        C.export_panel(out, "review again")              # complete: never replaced
+    assert snapshot(data) == before
