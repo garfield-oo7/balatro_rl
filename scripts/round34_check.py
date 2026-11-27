@@ -954,11 +954,23 @@ def export_pairs(out: Path) -> Path:
     return p
 
 
+def panel_recorded(data_dir: Path, names: set[str]) -> bool:
+    """The export's last writes, rust_shop_panel.record's three shared tables (each replaced whole), all hold the panel
+    rows `names`: the export finished."""
+    def agents(name: str) -> set[str]:
+        p = Path(data_dir) / name
+        return {row["agent"].removesuffix(" greedy") for row in csv.DictReader(open(p))} if p.exists() else set()
+    return all(names <= agents(n) for n in ("eval_summary.csv", "eval_histogram.csv", "per_seed.csv"))
+
+
 def export_panel(out: Path, entry: str) -> None:
     """The certified panel exporter (section 8, 13 item 4): the evidence checks, the exact 3 x 300 panel keys, then
-    rust_shop_panel.record_results unchanged (rows `shop26c2p1_s{k}+ov2+shopLHF2RR78AOa4`)."""
+    rust_shop_panel.record_results (rows `shop26c2p1_s{k}+ov2+shopLHF2RR78AOa4`). A finished export is never replaced;
+    an interrupted one (its rows not yet in all three shared tables) is written again whole from the same certified
+    OUT, so its cell folders are replaced (the generic CLI keeps its own overwrite policy)."""
     import argparse as ap
 
+    import reevaluate
     import rust_shop_panel as rsp
     cert, doc = stage_evidence(out, "panel")
     if doc["pass"] is not True:
@@ -966,7 +978,9 @@ def export_panel(out: Path, entry: str) -> None:
     data = json.loads(rf.read_bytes(Path(out) / "results.json"))
     if bad := panel_keys_failures(data["results"]):
         raise SystemExit("nothing recorded: " + "; ".join(bad))
-    rsp.record_results(ap.Namespace(export_arm_a=False, entry=entry, ownshop_name="+ownshop", overwrite=False),
+    if panel_recorded(reevaluate.data_dir(), {f"{r['agent']}+shop{r['arm']}" for r in data["results"]}):
+        raise SystemExit("the panel rows are recorded already; a finished export is never replaced (nothing changed)")
+    rsp.record_results(ap.Namespace(export_arm_a=False, entry=entry, ownshop_name="+ownshop", overwrite=True),
                        data["results"], data["thresholds"])
 
 

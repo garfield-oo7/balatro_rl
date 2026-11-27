@@ -468,3 +468,72 @@ def test_two_list_stages_finalize_with_both_committed_lists_only(monkeypatch, tm
         finalize_panel.list_pairs(out, data, files[:1])
     with pytest.raises(SystemExit, match="pinned list file"):
         finalize_panel.list_pairs(out, data, [files[0], S.round34_list_path("pilot")])
+
+
+# ------------------------------------------------------------------------------------------------ finding 8
+def panel_data(tmp_path, monkeypatch):
+    results = [{"agent": C.agent("candidate", k), "arm": C.ARM, "rows": [{"seed": d, "visits": []}
+                for d in C.PANEL_DEALS], "events": []} for k in C.COPIES]
+    for result in results:
+        for stream in ("hand_events", "blinds", "hands", "game_end", "af_changes", "af_sales"):
+            result[stream] = []
+    data = tmp_path / "data"
+    monkeypatch.setattr(reevaluate, "data_dir", lambda: data)
+    monkeypatch.setattr(C, "stage_evidence", lambda *a: ({}, {"pass": True}))
+    (tmp_path / "results.json").write_text(json.dumps({"results": results, "thresholds": {}}))
+    return data
+
+
+def test_r2_probe_interrupted_panel_export_can_finish_on_retry(monkeypatch, tmp_path):          # Sol r2, mirrored
+    import rust_shop_panel as rsp
+    panel_data(tmp_path, monkeypatch)
+
+    def interrupted(*args):
+        raise OSError("simulated interrupted first CSV write")
+
+    monkeypatch.setattr(rsp, "_write_csv", interrupted)
+    with pytest.raises(OSError, match="interrupted"):
+        C.export_panel(tmp_path, "review")
+
+    def reached_write(*args):
+        raise RuntimeError("retry reached first CSV write")
+
+    monkeypatch.setattr(rsp, "_write_csv", reached_write)
+    with pytest.raises(RuntimeError, match="retry reached"):
+        C.export_panel(tmp_path, "review")
+
+
+def test_an_interrupted_shared_csv_write_keeps_the_old_file_and_a_retry_completes(monkeypatch, tmp_path):
+    import csv
+
+    import rust_shop_panel as rsp
+    data = panel_data(tmp_path, monkeypatch)
+    rows = json.loads((tmp_path / "results.json").read_text())
+    for r in rows["results"]:
+        r["rows"] = [{**x, "blinds": 3, "ante": 2, "won": 0} for x in r["rows"]]
+        r.update({k: [] for k in ("ao_log", "lh_log", "rr_log", "rr_track", "lhf_exec")},
+                 identity={"flags": {}, "model_sha256": "0" * 64}, model="m")
+    (tmp_path / "results.json").write_text(json.dumps(rows))
+    monkeypatch.setattr(rsp, "summarize", lambda r: {"mean_blinds": 3.0, "blinds_ci95": 0.0, "mean_steps": 1})
+    monkeypatch.setattr(rsp, "_write_csv", lambda *a: None)                 # the per-cell streams are not under test
+    data.mkdir()
+    (data / "per_seed.csv").write_text("agent,mode,seed,blinds\nother,greedy,1,4\n")
+    real = csv.DictWriter.writerows
+
+    def torn(self, rs):
+        rs = list(rs)
+        real(self, rs[:2])
+        if any(r.get("agent") == "other" for r in rs):  # the shared per_seed.csv: stop in the middle
+            raise KeyboardInterrupt
+        real(self, rs[2:])
+    monkeypatch.setattr(csv.DictWriter, "writerows", torn)
+    with pytest.raises(KeyboardInterrupt):
+        C.export_panel(tmp_path, "review")
+    assert (data / "per_seed.csv").read_text() == "agent,mode,seed,blinds\nother,greedy,1,4\n"   # never torn
+    monkeypatch.setattr(csv.DictWriter, "writerows", real)
+    C.export_panel(tmp_path, "review")                   # the interrupted export finishes from the same OUT
+    per_seed = list(csv.DictReader(open(data / "per_seed.csv")))
+    assert len(per_seed) == 901 and per_seed[0]["agent"] == "other"
+    with pytest.raises(SystemExit, match="recorded already"):
+        C.export_panel(tmp_path, "review again")         # a complete export is never replaced
+    assert len(list(csv.DictReader(open(data / "per_seed.csv")))) == 901

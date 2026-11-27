@@ -815,10 +815,14 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
         for name, new in (("eval_summary.csv", summary), ("eval_histogram.csv", hist), ("per_seed.csv", per_seed)):
             key = (lambda row: row["agent"].rsplit(" ", 1)[0]) if name == "eval_histogram.csv" else (lambda row: row["agent"])
             keep = [row for row in csv.DictReader(open(out / name)) if key(row) not in names] if (out / name).exists() else []
-            with open(out / name, "w", newline="") as f:
+            tmp = out / f".{name}.tmp"                   # all or nothing: a stop never leaves a torn shared table
+            with open(tmp, "w", newline="") as f:
                 w = csv.DictWriter(f, fieldnames=list(new[0]))
                 w.writeheader()
                 w.writerows(keep + new)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, out / name)
     return out
 
 
