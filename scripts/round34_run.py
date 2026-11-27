@@ -748,9 +748,10 @@ def reserve(out: Path, key: str, host: str, sha: str) -> None:
 
 
 def write_manifest(out: Path, doc: dict, fresh_sha: str | None = None) -> str:
-    """Admit `doc`, reserve its stage key on the launch ledger (`reserve`), then pin it as OUT/manifest.json. A
-    different pin already on OUT is replaced only while OUT has recorded no game (a deferred first launch). Returns its
-    sha256."""
+    """Admit `doc`, pin it as OUT/manifest.json, then reserve its stage key on the launch ledger (`reserve`). The pin
+    comes first, so a stop between the two is retried with the same inputs; a pin alone never admits (`admit` needs the
+    published row). A different pin already on OUT is replaced only while OUT has recorded no game (a deferred first
+    launch). Returns its sha256."""
     check_manifest(doc, fresh_sha)
     out, key = Path(out), key_of(doc["stage"], doc["host_key"])
     text = json.dumps(doc, indent=1, sort_keys=True) + "\n"
@@ -758,12 +759,12 @@ def write_manifest(out: Path, doc: dict, fresh_sha: str | None = None) -> str:
     pin = out / "manifest.json"
     if pin.exists() and pin.read_text() != text and not never_played(out):
         raise SystemExit(f"{pin}: a different manifest is pinned here and OUT has recorded games; resume it")
-    reserve(out, key, doc["host_key"], sha)
     if not pin.exists() or pin.read_text() != text:
         out.mkdir(parents=True, exist_ok=True)
         tmp = out / "manifest.json.tmp"
         tmp.write_text(text)
         os.replace(tmp, pin)
+    reserve(out, key, doc["host_key"], sha)
     return sha
 
 

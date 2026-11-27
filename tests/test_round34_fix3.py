@@ -1,0 +1,104 @@
+"""Round 34 build fix round 3 (round34/fix_brief_r3.md; Sol r3 findings 12-14): recovery after an interruption, one
+test per property, red before its fix. Sol's three r3 probes (advisor/round34_r3_tests/test_round34_recovery.py) are
+mirrored here unchanged in substance. No game is played; the git tests use a scratch checkout with a scratch remote."""
+from __future__ import annotations
+
+import csv
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import reevaluate  # noqa: E402
+import round33_run as R  # noqa: E402
+import round33_watchdog as W  # noqa: E402
+import round34_check as C  # noqa: E402
+import round34_run as D  # noqa: E402
+import rust_shop_panel as S  # noqa: E402
+from test_round34_run import clean, finished, inputs, receipts, watched  # noqa: E402,F401
+
+on_linux = pytest.mark.skipif(sys.platform != "linux" or R.host_id() != R.HOST_PINS["linux"],
+                              reason="the pinned Linux host (its wheel, /proc)")
+needs_models = pytest.mark.skipif(any(C.model_failures(a) for a in C.MODEL_PINS),
+                                  reason="needs the six final.zip and manifest.json files in runs/")
+
+
+# ------------------------------------------------------------------------------------------------ finding 12
+def scratch_checkout(tmp_path, monkeypatch) -> Path:
+    remote, checkout = tmp_path / "origin.git", tmp_path / "checkout"
+
+    def git(*args, cwd=tmp_path):
+        return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
+    git("init", "--bare", "-b", "round34-run", str(remote))
+    git("clone", str(remote), str(checkout))
+    git("-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--allow-empty", "-m", "base",
+        cwd=checkout)
+    git("push", "origin", "round34-run", cwd=checkout)
+    monkeypatch.setattr(D, "LEDGER", checkout / "round34_launches.tsv")
+    monkeypatch.setattr(D, "check_manifest", lambda *_: None)
+    return checkout
+
+
+def publish(checkout: Path) -> None:
+    for args in (["add", D.LEDGER.name], ["-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "-qm",
+                                          "reserve"], ["push", "-q", "origin", "round34-run"]):
+        subprocess.run(["git", "-C", str(checkout), *args], check=True, capture_output=True)
+
+
+def test_r3_probe_retry_manifest_after_a_stop_between_reservation_and_pin(tmp_path, monkeypatch):  # Sol r3, mirrored
+    scratch_checkout(tmp_path, monkeypatch)
+    out = tmp_path / "smoke_mac"
+    doc = {"stage": "smoke", "host_key": "mac"}
+    write_text = Path.write_text
+
+    def interrupted(self, *args, **kwargs):
+        if self == out / "manifest.json.tmp":
+            raise KeyboardInterrupt
+        return write_text(self, *args, **kwargs)
+    with monkeypatch.context() as m:
+        m.setattr(Path, "write_text", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            D.write_manifest(out, doc)
+    assert not (out / "manifest.json").exists()
+    sha = D.write_manifest(out, doc)
+    assert D.R.manifest_sha(out) == sha
+
+
+@pytest.mark.parametrize("stop_at", ["pin", "ledger row"])
+def test_a_stopped_manifest_never_admits_and_the_same_retry_completes_it(tmp_path, monkeypatch, stop_at):
+    """A stop at either write of `manifest` leaves nothing that admits (a pin alone is no launch row); the retry with
+    the same inputs completes it, and only the published row then admits."""
+    checkout = scratch_checkout(tmp_path, monkeypatch)
+    out = tmp_path / "smoke_mac"
+    doc = {"stage": "smoke", "host_key": "mac"}
+    target = out / "manifest.json" if stop_at == "pin" else D.LEDGER
+    replace = os.replace
+
+    def interrupted(src, dst):
+        if Path(dst) == target:
+            raise KeyboardInterrupt
+        return replace(src, dst)
+    with monkeypatch.context() as m:
+        m.setattr(os, "replace", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            D.write_manifest(out, doc)
+    with pytest.raises(SystemExit):
+        D.admit(out, json_sha(doc))                      # nothing published: never a launch
+    sha = D.write_manifest(out, doc)                     # the same inputs
+    assert sha == json_sha(doc) == D.R.manifest_sha(out)
+    with pytest.raises(SystemExit, match="uncommitted"):
+        D.admit(out, sha)                                # reserved, not yet published
+    publish(checkout)
+    assert D.admit(out, sha) == doc
+
+
+def json_sha(doc: dict) -> str:
+    import hashlib
+    return hashlib.sha256((json.dumps(doc, indent=1, sort_keys=True) + "\n").encode()).hexdigest()
