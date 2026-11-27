@@ -11,7 +11,7 @@ from the prereg text.
   `key_of(stage, host)`: `smoke_mac`, `smoke_linux`, `pilot`, `fresh`, `panel`.
 - **One receipt per certified output**, `notes/decisions/rust_port/round34/receipts/<key>.json`, schema
   `round34-receipt-v1` (`round34_run.RECEIPT_TYPES`, `check_receipt`). `round34_check.write_receipt` writes it once
-  (`open(..., "x")`). Receipts live under `notes/`, so committing one moves no bound git tree.
+  (`publish_once`, fix round 1 F8). Receipts live under `notes/`, so committing one moves no bound git tree.
 - **The receipts folder is the registry of certified stages.** `derive` reads every receipt present. A smoke, pilot or
   fresh launch binds every shared receipt present (smoke on either host, pilot). Panel binds the fresh and pilot
   receipts. The manifest stores `{key: sha256}`, and admission re-derives everything from the committed files at
@@ -40,7 +40,7 @@ from the prereg text.
 | 10: fresh price, 27 h margin, close at W = 15 | `fresh_price_h`, `parent_rate`, `transferred_c`, `price_route`, `fresh_price`; `derive` refuses unless `launch` |
 | 10: later Mac smoke: min(900, balance), W >= 8 | `shared_time_cap(later_mac_smoke=True)`, `derive` |
 | 10: reconcile audited exits with the factors and the shared cap | `round34_check.write_receipt` (refuses an overdrawn allocation) |
-| 13.3: one approved OUT and manifest per stage (per host for smokes) | `round34_run.write_manifest`, `admit`, `run` (registry `round34_launches.tsv` beside OUT) |
+| 13.3: one approved OUT and manifest per stage (per host for smokes) | `round34_run.reserve`, `write_manifest`, `admit`, `certify` (the committed ledger `round34/round34_launches.tsv`; fix round 1 F1) |
 | 13.3: chunking pinned; >= W chunks; one game per smoke chunk | `STAGES` chunk sizes; `check_manifest` |
 | 13.3: resume refusals (torn, duplicate, extra, mismatched) | `round34_run.resume_failures`, run before any game |
 | 13.3: certification by the producing segment, both caps, line count | `round34_run.certify` with `round33_run.certified_ledger` |
@@ -121,3 +121,46 @@ replays pass the archive comparator (identity and play). Coverage: 23 LHF decisi
 firings. End-to-end worker-s: 4,057.4 against 4,048.7 checkpoint `seconds` (model loads about 0.7 s per game) and
 1,565.4 archived Mac `seconds`. Bytes per game: 302,498. Peak worker RSS from `ru_maxrss`: 0.315 GB. That run's
 `covered: true` came from the stalled sampler, fixed afterwards (departure 5).
+
+## Fix round 1 (27 Nov 2026)
+
+Brief: `round34/fix_brief_r1.md` (findings F1-F14 from Sol r1 and the Gemini review of 5d2341a37). Each fix has a
+test that failed before it (`tests/test_round34_fix1.py`, run against the pre-fix commit). Sol's four probes
+(`advisor/round34_r1_tests/test_review.py`) pass unchanged and are mirrored in that file.
+
+| # | Fix (file: function) | Tests (`test_round34_fix1.py` unless named) |
+|---|---|---|
+| F1 | `round34_run`: `LEDGER` (`round34/round34_launches.tsv`, committed), `ledger_rows`, `launch_identity`, `reserve` (at `manifest`), `admit` (at `run`: the last row for the key is this host, resolved OUT and manifest, and committed), `certify` (host, OUT basename, manifest); `write_manifest` replaces a pin on the same OUT only while `never_played`. The registry beside OUT is gone. | `test_f1_probe_*`, `test_f1_one_launch_identity_per_stage_across_outs_and_hosts`, `test_f1_run_admits_only_the_committed_row_*`, `test_f1_a_manifest_is_replaced_on_its_out_only_before_any_game`; `test_round34_run.test_a_changed_finished_stage_does_not_certify[launch ledger]` |
+| F2 | `round34_run.check_bindings` (each bound receipt present at its launch sha256, then `derive` from exactly those); called by `round34_check.write_receipt` before any outcome and by `stage_evidence` (bound receipts checked first) | `test_f2_probe_*`, `test_f2_a_receipt_refuses_before_any_output_*`, `test_f2_later_receipts_outside_the_bindings_stay_compatible` |
+| F3 | `round34_run.check_static` (shape, stage hosts, host id and wheel pins, arm, committed lists, model pins, chunking and W, admission, fresh binding, fixed or balance caps), shared by `check_manifest` and `certify`; `certify` also requires the watchdog ledger's rule to equal the manifest host; `check_bindings` re-derives balance, factor, caps and price; `write_receipt` reconciles time (exact `active / factor` of every committed shared receipt plus this output) and disk (their peak bytes, 500,000,000 B) | `test_f3_certification_refuses_a_manifest_off_the_frozen_stage_pins` (11 cases), `test_f3_the_narrowed_12_game_smoke_does_not_certify_*`, `test_f3_certify_checks_the_frozen_pins_*`, `test_f3_certify_refuses_a_watchdog_ledger_kept_under_another_host_rule`, `test_f3_shared_time_*`, `test_f3_reconciliation_reads_active_and_factor_*`, `test_f3_shared_disk_*` |
+| F4 | `round34_run.launch_inputs` (machine.py's count recomputed from the one available-memory reading); `window_check`, called by `run` before the pool: on the Mac a first launch (no checkpoint line yet) needs the rule's W now to equal the manifest's, so the price and caps at that W hold; a resume keeps W and defers below it. Linux keeps the pinned count. | `test_f4_launch_inputs_take_one_memory_reading`, `test_f4_a_first_mac_launch_defers_*`, `test_f4_a_resume_keeps_w_and_defers_below_it`, `test_f4_linux_keeps_machine_py_s_pinned_count` |
+| F5 | `round33_run.play` collects each chunk's timing as it finishes; `round34_run.TimingLog` appends them to `OUT/timings/<segment>.jsonl` at every look (synced); `all_timings` gathers every segment for done.json; `round34_check.mean_worker_s` is None unless every game is timed (pilot receipt: `mean_candidate_worker_s` None, `timing`); `round34_run.complete_timed` refuses p, the Linux factors and the transfer unless all 12 games are timed; `fresh_price` refuses a pilot without a mean | `test_f5_probe_*`, `test_f5_timings_of_every_segment_are_kept_*`, `test_f5_a_partial_pilot_gets_a_receipt_but_never_prices`, `test_f5_linux_conversion_and_transfer_need_the_complete_samples`, `test_f5_a_stopped_and_resumed_stage_keeps_every_segment_s_timings` (real watchdog, two segments) |
+| F6 | `round34_run.resume_failures` with `cached_line_failures`: per cached line the exact thresholds and identity `run_job` resumes on this host (`rust_shop_panel.identity`), its stream shape and hand-event steps, and `round34_check.game_failures` on the manifest host; exception-safe | `test_f6_probe_*`, `test_f6_resume_refuses_a_mismatched_or_invalid_cached_line_before_any_worker` (12 cases on a real unit 1 line), `test_f6_a_non_object_line_is_a_refusal_not_a_crash`; `test_round34_run.test_a_clean_partial_output_resumes` (real lines) |
+| F7 | `round33_run.play(poll=...)` stops the pool, writes invalid.json and exits on any failure `poll` returns; `round34_run.LineWatch` checks every checkpoint line completed since the last look with `game_failures`. `verify` still scans the whole output at the end. | `test_f7_a_recorded_invalid_game_stops_the_pool_when_it_ends` (real spawn pool, one worker: no later chunk records a game) |
+| F8 | `round34_check.publish_once` (synced temporary file, hard link to the final name, a retry keeps equal bytes and refuses others, the temporary file of an interrupted attempt stays); `write_receipt` and `export_pairs` | `test_f8_publication_is_all_or_nothing_*`; `test_round34_check.test_a_smoke_receipt_binds_*` (a retry returns the same receipt) |
+| F9 | `round34_run.pool_rss_kb` (only the pool's live worker PIDs, from the same `ps -A -o pid=,ppid=,rss=` text or /proc); `RssSampler.start(pids)` from `play(started=...)`; covered also needs no worker alive at the post-join sample; `run` writes `OUT/rss/<segment>.json` as a start marker before the pool, and `rss_over_segments` counts only marked segments (a deferred or refused segment started no pool; a killed pool segment keeps its marker, uncovered) | `test_f10_the_spawn_pool_*` (pool_pids = W, covered); `test_round34_run`: `test_pool_rss_reads_the_pool_workers_only`, `test_a_sampler_covers_a_joined_pool_with_workers_seen_only`, `test_m_over_segments_*` |
+| F10 | `round33_run.play(context=...)`; `round34_run.run` passes `"spawn"`, the Mac's start method, on both hosts. Moving the sampler alone could not meet the property: importing `round34_check` leaves the driver with 16 OS threads (a native thread pool), and CPython's fork check counts OS threads. | `test_f10_the_spawn_pool_never_forks_while_the_sampler_runs`, `test_f10_control_a_fork_pool_with_a_live_thread_is_caught` |
+| F11 | `rust_scripted_shop.round34_admission` returns an admission of nothing for any value that is not a JSON object; `round34_run.check_manifest` refuses every `BALATRO_SCORE_*` variable. Round 33's driver refuses none; the reference is `rust_shop_panel.SCORER_OVERRIDES` (shop26 Stage B). | `test_f11_a_malformed_admission_admits_nothing` (5 cases), `test_f11_the_driver_refuses_scorer_overrides` (3) |
+| F12 | `round34_run.derive`: the panel refuses without the pilot receipt and binds `smoke_mac` | `test_f12_panel_without_the_pilot_receipt_refuses`, `test_f12_panel_binds_the_mac_smoke_whose_rss_sets_w` |
+| F13 | `round34_run.ROUND34_FILES` (every script the stage imports beyond round33_run's pins, including `lhf_rule`, `ao_check`, `finalize_panel`, `raw_files`); `round34_check.panel_outcome` refuses (no receipt) on a missing or invalid game; `ckpt_lines` refuses `.jsonl` and `.jsonl.gz` twins | `test_f13_code_pins_cover_every_script_a_stage_runs` (loaded-module check), `test_f13_panel_outcome_refuses_*`, `test_f13_ckpt_lines_refuses_jsonl_and_gz_twins` |
+| F14 | `round34_check.first_difference`: a stream missing on one side is named; with play failures but no stream or row difference, the first failure is named | `test_f14_a_stream_missing_on_one_side_is_named`, `test_f14_a_failure_with_no_stream_difference_still_names_one` |
+
+**Readings and departures in this round.**
+
+1. **Launch identity (F1).** `manifest` appends (key, host, resolved OUT, manifest sha256, UTC) to the committed
+   ledger; `run` refuses until that row is committed. A host sees the other host's row only after a pull, so the
+   order is fixed: pull before `manifest`, commit and push the row before `run`. A row's manifest can be replaced on
+   the same host and OUT until OUT records its first game (a deferred first launch, F4); the ledger then holds both
+   rows, and the last one is the launch identity.
+2. **Re-check at the first launch (F4).** Equality, not "at least": the price and the caps were computed at the
+   manifest's W, so a window that gives a larger W also waits for a new manifest on the same OUT.
+3. **Incomplete timings (F5).** A watchdog stop inside a 25-game pilot chunk leaves that chunk's finished games without
+   an end-to-end time. The pilot still gets its receipt (gate and readouts), but its `mean_candidate_worker_s` is None
+   and the fresh price refuses: the round cannot reach fresh. Stopping the pilot mid-run therefore ends the round as
+   unresolved at the price step. The smoke has one game per chunk, so only a stop between a game's line and its
+   chunk's return (under a second) leaves a game untimed.
+4. **Spawn on Linux (F10).** Worker start-up now imports the worker modules in each process (seconds, once per
+   worker). The end-to-end seconds per chunk are measured inside the worker as before.
+5. **Departure 2 and 5 above** are superseded by F5 and F9; departure 8's panel case is superseded by F13.
+
+**End-to-end rerun (Linux, build check, not evidence).** RESULTS_PLACEHOLDER
