@@ -100,3 +100,179 @@ def test_a_recorded_invalid_game_stops_the_worker_before_its_next_game(tmp_path,
     assert got["err"] and "fails its checks" in got["err"] and match in got["err"], got
     assert match in json.loads((out / "invalid.json").read_text())["error"]
     assert len(list((out / "ckpt").glob("*.jsonl"))) == 1    # the worker started no other game
+
+
+# ------------------------------------------------------------------------------------------------ findings 1, 2, 9
+def git(root, *args):
+    return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout
+
+
+def commit(root, *paths, msg="r"):
+    git(root, "add", *map(str, paths))
+    git(root, "-c", "user.name=Review", "-c", "user.email=review@example.invalid", "commit", "-qm", msg)
+
+
+def init(root):
+    root.mkdir()
+    git(root, "init", "-b", "round34-run")
+    git(root, "-c", "user.name=Review", "-c", "user.email=review@example.invalid", "commit", "--allow-empty", "-qm",
+        "base")
+
+
+def two_checkouts(tmp_path):
+    """A scratch remote and two clones of its round34-run branch (the Linux and the Mac coordinator)."""
+    remote = tmp_path / "remote"
+    init(remote)
+    git(remote, "config", "receive.denyCurrentBranch", "ignore")
+    for name in ("linux", "mac"):
+        git(tmp_path, "clone", "-q", str(remote), str(tmp_path / name))
+    return remote, tmp_path / "linux", tmp_path / "mac"
+
+
+def on(monkeypatch, root):
+    monkeypatch.setattr(D, "ROOT", root)
+    monkeypatch.setattr(D, "LEDGER", root / "launches.tsv")
+
+
+def test_r2_probe_local_commits_do_not_reserve_two_pilot_launches(monkeypatch, tmp_path):        # Sol r2, mirrored
+    _, first, second = two_checkouts(tmp_path)
+    monkeypatch.setattr(D, "check_manifest", lambda *_: None)
+    launches = []
+    for root in (first, second):
+        on(monkeypatch, root)
+        out = root / "pilot"
+        sha = D.write_manifest(out, {"stage": "pilot", "host_key": root.name})
+        commit(root, "launches.tsv", msg="reserve pilot")
+        launches.append((root, out, sha))
+    git(first, "push", "-q", "origin", "round34-run")
+    with pytest.raises(subprocess.CalledProcessError):
+        git(second, "push", "-q", "origin", "round34-run")
+    admitted = []
+    for root, out, sha in launches:
+        on(monkeypatch, root)
+        try:
+            admitted.append(D.admit(out, sha)["host_key"])
+        except SystemExit:
+            pass
+    assert len(admitted) <= 1, admitted
+
+
+def reserved_pilot(monkeypatch, tmp_path):
+    """The Linux coordinator's pilot reservation published; the Mac's committed locally, its push rejected."""
+    remote, linux, mac = two_checkouts(tmp_path)
+    monkeypatch.setattr(D, "check_manifest", lambda *_: None)
+    sha = {}
+    for root in (linux, mac):
+        on(monkeypatch, root)
+        sha[root.name] = D.write_manifest(root / "pilot", {"stage": "pilot", "host_key": root.name})
+        commit(root, "launches.tsv", msg="reserve pilot")
+    git(linux, "push", "-q", "origin", "round34-run")
+    return remote, linux, mac, sha
+
+
+def play_one(out):
+    (out / "ckpt").mkdir(exist_ok=True)
+    (out / "ckpt" / "x.jsonl").write_text("{}\n")      # OUT recorded a game: a resume from now on
+
+
+def test_a_losing_reservation_pushed_anyway_never_launches_and_the_winner_keeps_its_pin(monkeypatch, tmp_path):
+    remote, linux, mac, sha = reserved_pilot(monkeypatch, tmp_path)
+    on(monkeypatch, linux)
+    D.admit(linux / "pilot", sha["linux"])               # the winner's first launch
+    play_one(linux / "pilot")
+    on(monkeypatch, mac)                                 # the loser merges the published ledger, keeps both rows, pushes
+    git(mac, "fetch", "-q", "origin")
+    rows = (linux / "launches.tsv").read_text() + (mac / "launches.tsv").read_text().splitlines(True)[-1]
+    git(mac, "reset", "-q", "--hard", "origin/round34-run")
+    (mac / "launches.tsv").write_text(rows)
+    commit(mac, "launches.tsv", msg="both rows")
+    git(mac, "push", "-q", "origin", "round34-run")
+    with pytest.raises(SystemExit, match="more than one host or OUT"):
+        D.admit(mac / "pilot", sha["mac"])                # never a second pilot launch
+    on(monkeypatch, linux)
+    git(linux, "pull", "-q", "--ff-only", "origin", "round34-run")
+    assert D.admit(linux / "pilot", sha["linux"])["host_key"] == "linux"      # the played OUT resumes
+    row = D.own_row("pilot", "linux", "pilot", D.AUTH_REF, by_name=True)       # and certification finds its row
+    assert row["manifest_sha256"] == sha["linux"]
+
+
+def test_a_first_launch_needs_the_network_and_a_resume_does_not(monkeypatch, tmp_path):
+    remote, linux, _, sha = reserved_pilot(monkeypatch, tmp_path)
+    on(monkeypatch, linux)
+    git(linux, "remote", "set-url", "origin", str(tmp_path / "unreachable"))
+    with pytest.raises(SystemExit, match="fetch"):
+        D.admit(linux / "pilot", sha["linux"])           # never played: the published row is required now
+    play_one(linux / "pilot")
+    assert D.admit(linux / "pilot", sha["linux"])["host_key"] == "linux"      # a reboot does not strand a run
+
+
+def test_a_stale_checkout_cannot_reserve_over_the_published_ledger(monkeypatch, tmp_path):
+    _, linux, mac, _ = reserved_pilot(monkeypatch, tmp_path)
+    on(monkeypatch, mac)                                 # its own reservation was rejected and is still in HEAD
+    with pytest.raises(SystemExit, match="pull first"):
+        D.write_manifest(mac / "smoke", {"stage": "smoke", "host_key": "mac"})
+
+
+def test_r2_probe_export_rejects_uncommitted_receipts(monkeypatch, tmp_path):                  # Sol r2, mirrored
+    root = tmp_path / "checkout"
+    init(root)
+    receipt_dir = root / "notes/decisions/rust_port/round34/receipts"
+    receipt_dir.mkdir(parents=True)
+    monkeypatch.setattr(D, "ROOT", root)
+    monkeypatch.setattr(D, "RECEIPT_DIR", receipt_dir)
+    for key, status in (("smoke_mac", "PASS"), ("pilot", "PASS"), ("fresh", "HELPS")):
+        (receipt_dir / f"{key}.json").write_text(json.dumps(receipt_doc(key, status=status)))
+    have = D.present_receipts()
+    out = tmp_path / "panel"
+    hashes = {k: "b" * 64 for k in ("done_sha256", "ckpt_set_sha256", "results_sha256", "ledger_sha256")}
+    manifest_sha = "a" * 64
+    man = {"stage": "panel", "host_key": "mac", "deals": {"lists": D.stage_lists("panel")},
+           **D.derive("panel", "mac", inputs(), have["fresh"][0], have)}
+    panel = {**receipt_doc("panel", status="VALID"), "certified": hashes, "manifest_sha256": manifest_sha}
+    (receipt_dir / "panel.json").write_text(json.dumps(panel))
+    monkeypatch.setattr(D, "certify", lambda _: {"key": "panel", "manifest": man, "manifest_sha256": manifest_sha,
+                                               **hashes})
+    monkeypatch.setattr(C, "scan_output", lambda *a: {"failures": []})
+    assert not D.R.tree_clean(root, ["notes/decisions/rust_port/round34/receipts/fresh.json"])
+    with pytest.raises(SystemExit, match="commit"):
+        C.stage_evidence(out, "panel")
+    commit(root, receipt_dir / "smoke_mac.json", receipt_dir / "pilot.json", receipt_dir / "fresh.json")
+    with pytest.raises(SystemExit, match="panel receipt .* is not committed"):     # the stage's own receipt too
+        C.stage_evidence(out, "panel")
+    commit(root, receipt_dir / "panel.json")
+    assert C.stage_evidence(out, "panel")[1]["key"] == "panel"
+
+
+def test_r2_probe_certify_refuses_a_launch_ledger_that_differs_from_head(finished, monkeypatch):  # Sol r2, mirrored
+    out, _ = finished
+    monkeypatch.setattr(D, "ledger_committed", lambda: False)
+    with pytest.raises(SystemExit, match="commit"):
+        D.certify(out)
+
+
+@needs_models
+@on_linux
+def test_certify_derives_the_caps_again_from_the_bound_receipts(clean, tmp_path):
+    clean("smoke_mac", active="500")                     # the Linux smoke binds it: its caps and factor follow from it
+    out = tmp_path / "jobs" / "smoke_linux"
+    doc = D.build_manifest("smoke", inputs(machine_workers=2))
+    assert doc["receipts"].keys() == {"smoke_mac"}
+    sha = D.write_manifest(out, doc)
+    from test_round34_run import watched
+    assert watched(out, sha, str(doc["caps"]["time_seconds"]), str(doc["caps"]["disk_bytes"])) == 0
+    assert D.certify(out)["key"] == "smoke_linux"
+    clean("smoke_mac", active="501")                     # the bound receipt is not those bytes any more
+    with pytest.raises(SystemExit, match="smoke_mac receipt the manifest bound"):
+        D.certify(out)
+
+
+def test_the_shared_reconciliation_refuses_an_uncommitted_shared_receipt(receipts, monkeypatch):
+    from test_round34_fix1 import shared_cert
+    cert = shared_cert("linux", active="100")
+    receipts("smoke_mac")
+    real = D.committed
+    monkeypatch.setattr(D, "committed", lambda p, ref="HEAD": None if Path(p).name == "smoke_mac.json" else real(p, ref))
+    monkeypatch.setattr(D, "certify", lambda out: cert)
+    monkeypatch.setattr(C, "smoke_outcome", lambda *a, **k: {"status": "PASS", "pass": True})
+    with pytest.raises(SystemExit, match="smoke_mac receipt .* is not committed"):
+        C.write_receipt(Path("x"))

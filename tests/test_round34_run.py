@@ -152,6 +152,13 @@ def receipt_doc(key: str, status: str = "PASS", passed: bool = True, active: str
             "workers": workers, "status": status, "pass": passed, "outcome": {**base, **outcome}}
 
 
+def as_committed(monkeypatch) -> None:
+    """The scratch receipts and launch ledger read as committed and published (the git tests use real scratch
+    repositories: test_round34_fix2.py)."""
+    monkeypatch.setattr(D, "committed", lambda p, ref="HEAD": Path(p).read_bytes() if Path(p).exists() else None)
+    monkeypatch.setattr(D, "fetch", lambda: None)
+
+
 @pytest.fixture
 def receipts(tmp_path, monkeypatch):
     """RECEIPT_DIR in tmp_path; returns a writer that commits (here: writes) a receipt and gives its sha256."""
@@ -159,6 +166,7 @@ def receipts(tmp_path, monkeypatch):
     d.mkdir()
     monkeypatch.setattr(D, "RECEIPT_DIR", d)
     monkeypatch.setattr(D, "LEDGER", tmp_path / "launches.tsv")      # never the committed ledger
+    as_committed(monkeypatch)
 
     def write(key: str, **kw) -> str:
         raw = (json.dumps(receipt_doc(key, **kw), indent=1) + "\n").encode()
@@ -338,7 +346,6 @@ def test_the_panel_needs_the_logged_fresh_helps_receipt(receipts):
 def clean(monkeypatch, receipts):
     """A clean tree (the dev tree is dirty while editing), a committed launch ledger, and receipts in tmp_path."""
     monkeypatch.setattr(R, "tree_clean", lambda *a, **k: True)
-    monkeypatch.setattr(D, "ledger_committed", lambda: D.LEDGER.exists())
     return receipts
 
 
@@ -488,7 +495,8 @@ sys.path.insert(0, SCRIPTS)
 import round33_run as R, round34_run as D, rust_scripted_shop as rss
 D.RECEIPT_DIR = Path(RECEIPTS)
 D.LEDGER = Path(RECEIPTS).parent / 'launches.tsv'
-D.ledger_committed = lambda: True
+D.committed = lambda p, ref='HEAD': Path(p).read_bytes() if Path(p).exists() else None   # the scratch files as committed
+D.fetch = lambda: None
 D.resume_failures = lambda out, doc: []                  # the fake lines are no real games (F6 has its own tests)
 R.tree_clean = lambda *a, **k: True
 import os

@@ -19,7 +19,7 @@ import round33_run as R  # noqa: E402
 import round34_check as C  # noqa: E402
 import round34_run as D  # noqa: E402
 import rust_scripted_shop as S  # noqa: E402
-from test_round34_run import clean, finished, inputs, receipt_doc, receipts  # noqa: E402,F401  (fixtures)
+from test_round34_run import as_committed, clean, finished, inputs, receipt_doc, receipts  # noqa: E402,F401  (fixtures)
 
 on_linux = pytest.mark.skipif(sys.platform != "linux" or R.host_id() != R.HOST_PINS["linux"],
                               reason="the pinned Linux host (its wheel, /proc, fork)")
@@ -181,7 +181,8 @@ def test_f2_a_receipt_refuses_before_any_output_when_a_bound_receipt_changed(rec
     cert = shared_cert("linux", have=D.present_receipts())
     assert cert["manifest"]["receipts"].keys() == {"smoke_mac"}
     receipts("smoke_mac", active="501")                  # the bound bytes changed after the launch
-    monkeypatch.setattr(D, "certify", lambda out: cert)
+    real_bindings = D.check_bindings                     # certify's own check (fix round 2, finding 9), its rest stubbed
+    monkeypatch.setattr(D, "certify", lambda out: (real_bindings(cert["manifest"], D.present_receipts()), cert)[1])
     with pytest.raises(SystemExit, match="smoke_mac receipt the manifest bound"):
         C.write_receipt(Path("x"))
     assert not stub_outcome and not D.receipt_path("smoke_linux").exists()
@@ -286,7 +287,7 @@ def test_f1_probe_a_launched_pilot_refuses_an_alternate_output_parent(monkeypatc
         out.mkdir(parents=True)
         (out / "manifest.json").write_text('{"stage":"pilot","host_key":"linux"}\n')
     monkeypatch.setattr(D, "check_manifest", lambda *_: None)
-    monkeypatch.setattr(D, "ledger_committed", lambda: True)
+    as_committed(monkeypatch)
     D.reserve(first, "pilot", "linux", R.manifest_sha(first))
     assert D.admit(first, R.manifest_sha(first))["stage"] == "pilot"
     with pytest.raises(SystemExit, match="launch ledger"):

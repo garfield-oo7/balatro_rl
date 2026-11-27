@@ -56,6 +56,7 @@ RECEIPT_SCHEMA = "round34-receipt-v1"
 RECEIPT_DIR = ROOT / "notes" / "decisions" / "rust_port" / "round34" / "receipts"
 LEDGER = RECEIPT_DIR.parent / REGISTRY           # committed: one launch identity per stage key across OUTs and hosts
 LEDGER_COLUMNS = ("key", "host", "out", "manifest_sha256", "utc")
+AUTH_REF = "origin/round34-run"                  # the shared branch: a launch identity counts once published there
 #: every script a Round 34 game, check or export runs beyond round33_run.code_pins (tests: the loaded-module check)
 ROUND34_FILES = ("round34_run.py", "round34_check.py", "lhf_rule.py", "ao_check.py", "finalize_panel.py", "raw_files.py",
                  "round27_check.py", "round28_check.py", "round29_check.py", "round31_check.py", "round31_lists.py",
@@ -571,14 +572,26 @@ def derive_failures(doc: dict, have: dict) -> list[str]:
     return sorted(k for k in (*want, "projected_bytes") if doc.get(k) != want.get(k))
 
 
+def check_committed(have: dict, keys) -> None:
+    """Each receipt `keys` names is committed (HEAD) as the bytes `have` holds (present_receipts reads the working
+    tree): an attestation, a reconciliation or an export reads committed evidence only. SystemExit otherwise."""
+    for k in sorted(keys):
+        raw = committed(receipt_path(k))
+        if raw is None or hashlib.sha256(raw).hexdigest() != have[k][0]:
+            raise SystemExit(f"round34: the {k} receipt {receipt_path(k)} is not committed as these bytes; commit it "
+                             f"first (evidence is read from commits)")
+
+
 def check_bindings(doc: dict, have: dict) -> None:
-    """At a receipt and before every export: the receipts the manifest bound at launch, each present at the sha256 it
-    bound (receipts committed later and not bound stay compatible), and `derive` from exactly those reproduces the
-    manifest (so its balance, factor, caps and price follow the prereg rule from them)."""
+    """At certification, at a receipt and before every export: the receipts the manifest bound at launch, each present
+    at the sha256 it bound and committed as those bytes (receipts committed later and not bound stay compatible), and
+    `derive` from exactly those reproduces the manifest (so its balance, factor, caps and price follow the prereg rule
+    from them)."""
     for k, sha in sorted(doc["receipts"].items()):
         if k not in have or have[k][0] != sha:
             raise SystemExit(f"round34: the {k} receipt the manifest bound at launch (sha256 {sha}) is "
                              f"{'missing' if k not in have else 'not those bytes now'}; commit the bound receipts first")
+    check_committed(have, doc["receipts"])
     if diff := derive_failures(doc, {k: have[k] for k in doc["receipts"]}):
         raise SystemExit(f"round34: the manifest's {diff} are not the ones its bound receipts give")
 
@@ -606,45 +619,88 @@ def check_manifest(doc: dict, fresh_sha: str | None = None) -> None:
         raise SystemExit(f"round34: the manifest is for {host} ({doc['host']['id']}); this host is {R.host_id()}")
     if R.runtime_env()["engine"] != doc["engine"]:
         raise SystemExit(f"round34: the runtime's wheel {R.runtime_env()['engine']} is not the {host} pin")
-    bound = [f"notes/decisions/rust_port/round34/receipts/{k}.json" for k in doc["receipts"]]
-    if not R.tree_clean(ROOT, [f"scripts/{f}" for f in sorted(doc["code"])] + bound):
-        raise SystemExit(f"round34: a stage launches from a clean tree with its bound receipts committed (a tracked "
-                         f"file differs from HEAD {doc['git']}, or a pinned file is untracked); commit first")
+    if not R.tree_clean(ROOT, [f"scripts/{f}" for f in sorted(doc["code"])]):
+        raise SystemExit(f"round34: a stage launches from a clean tree (a tracked file differs from HEAD {doc['git']}, "
+                         f"or a pinned file is untracked); commit first")
     if fresh_sha != doc["fresh_receipt_sha256"]:
         raise SystemExit(f"round34: the launch input fresh receipt sha256 {fresh_sha} is not the manifest's "
                          f"{doc['fresh_receipt_sha256']}")
-    if diff := derive_failures(doc, present_receipts()):
+    have = present_receipts()
+    check_committed(have, set(doc["receipts"]) & set(have))      # a missing bound receipt: derive differs below
+    if diff := derive_failures(doc, have):
         raise SystemExit(f"round34: the manifest's {diff} are not the ones the committed receipts give now")
 
 
 # ------------------------------------------------------------------------------------------------ the launch ledger
-def ledger_rows() -> list[dict]:
-    """The committed launch ledger's rows ([] when there is none); SystemExit when it is malformed."""
-    if not LEDGER.exists():
-        return []
-    lines = [ln.split("\t") for ln in LEDGER.read_text().splitlines()]
-    if not lines or lines[0] != list(LEDGER_COLUMNS) or any(len(x) != len(LEDGER_COLUMNS) for x in lines):
-        raise SystemExit(f"round34: {LEDGER} is not a launch ledger with columns {LEDGER_COLUMNS}")
-    return [dict(zip(LEDGER_COLUMNS, x)) for x in lines[1:]]
+def committed(path: Path, ref: str = "HEAD") -> bytes | None:
+    """`path`'s bytes in commit `ref` of the git repository holding it, None when that commit has no such file. The one
+    reader of committed evidence (the receipts a check binds, the launch ledger): what a launch, a certificate or an
+    export attests is in a commit, never only in a working tree. SystemExit when there is no such repository or
+    commit."""
+    path = Path(path).absolute()
+    cwd = next(p for p in path.parents if p.is_dir())
+    git = ["git", "-C", str(cwd)]
+    if subprocess.run([*git, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], capture_output=True).returncode:
+        raise SystemExit(f"round34: no git commit {ref} in the repository holding {path}")
+    got = subprocess.run([*git, "cat-file", "blob", f"{ref}:./{os.path.relpath(path, cwd)}"], capture_output=True)
+    return got.stdout if got.returncode == 0 else None
+
+
+def fetch() -> None:
+    """AUTH_REF brought up to date from its remote, fast-forward only. SystemExit when that fails (no network, or the
+    shared branch was rewritten). Only a reservation and a first launch need the network."""
+    remote, branch = AUTH_REF.split("/", 1)
+    try:
+        got = subprocess.run(["git", "-C", str(LEDGER.parent), "fetch", "--quiet", remote,
+                              f"refs/heads/{branch}:refs/remotes/{AUTH_REF}"], capture_output=True, text=True,
+                             timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise SystemExit(f"round34: git fetch of {AUTH_REF} failed ({e})")
+    if got.returncode:
+        raise SystemExit(f"round34: git fetch of {AUTH_REF} failed ({got.stderr.strip()[:300]}); a reservation and a "
+                         f"first launch read the launch ledger published there")
 
 
 def ledger_committed() -> bool:
-    """The ledger is tracked and this checkout's copy is HEAD's (round33_run.tree_clean)."""
+    """The working tree's launch ledger is HEAD's bytes (absent from both counts)."""
+    return (LEDGER.read_bytes() if LEDGER.exists() else None) == committed(LEDGER)
+
+
+def ledger_rows(ref: str = AUTH_REF) -> list[dict]:
+    """The launch ledger's rows in commit `ref` ([] when it has none). SystemExit when the working tree's ledger is not
+    HEAD's (an uncommitted row) or the ledger is malformed."""
+    if not ledger_committed():
+        raise SystemExit(f"round34: {LEDGER} has uncommitted changes, so its launch rows are not committed; commit and "
+                         f"push it first")
+    raw = committed(LEDGER, ref)
+    if raw is None:
+        return []
     try:
-        rel = LEDGER.relative_to(ROOT)
-    except ValueError:
-        return False
-    return LEDGER.exists() and R.tree_clean(ROOT, [str(rel)])
+        lines = [ln.split("\t") for ln in raw.decode().splitlines()]
+    except UnicodeDecodeError:
+        lines = []
+    if not lines or lines[0] != list(LEDGER_COLUMNS) or any(len(x) != len(LEDGER_COLUMNS) for x in lines):
+        raise SystemExit(f"round34: {LEDGER} at {ref} is not a launch ledger with columns {LEDGER_COLUMNS}")
+    return [dict(zip(LEDGER_COLUMNS, x)) for x in lines[1:]]
 
 
-def launch_identity(key: str) -> dict | None:
-    """The stage key's launch identity: its last ledger row, after every row of the key is checked to name one host
-    and one OUT (a manifest may be replaced on that OUT only before it records a game). None when unlaunched."""
-    rows = [r for r in ledger_rows() if r["key"] == key]
+def launch_identity(key: str, ref: str = AUTH_REF) -> dict | None:
+    """The stage key's launch identity in commit `ref`: its last ledger row, after every row of the key is checked to
+    name one host and one OUT (a manifest may be replaced on that OUT only before it records a game). None when
+    unlaunched. A reservation and a first launch need it whole; a resume and certification need only their own row
+    (`own_row`), so a losing row pushed later cannot strand an OUT that played."""
+    rows = [r for r in ledger_rows(ref) if r["key"] == key]
     if len({(r["host"], r["out"]) for r in rows}) > 1:
-        raise SystemExit(f"round34: {LEDGER} names {key} on more than one host or OUT {sorted({(r['host'], r['out']) for r in rows})}"
-                         f"; one launch identity per stage")
+        raise SystemExit(f"round34: {LEDGER} names {key} on more than one host or OUT "
+                         f"{sorted({(r['host'], r['out']) for r in rows})} at {ref}; one launch identity per stage")
     return rows[-1] if rows else None
+
+
+def own_row(key: str, host: str, out: str, ref: str, by_name: bool = False) -> dict | None:
+    """The last ledger row in commit `ref` of the key on `host` whose OUT is `out` (the resolved path; its basename when
+    `by_name`, for a copied OUT), None when there is none."""
+    return next((r for r in reversed(ledger_rows(ref)) if r["key"] == key and r["host"] == host and
+                 (Path(r["out"]).name if by_name else r["out"]) == out), None)
 
 
 def never_played(out: Path) -> bool:
@@ -654,11 +710,14 @@ def never_played(out: Path) -> bool:
 
 
 def reserve(out: Path, key: str, host: str, sha: str) -> None:
-    """At `manifest`: append (key, host, OUT, manifest sha256) to the committed ledger. Refused while the ledger has
-    uncommitted rows, when the key is on the ledger under another host or OUT, or when its OUT has recorded a game
+    """At `manifest`: append (key, host, OUT, manifest sha256) to the launch ledger, on top of the ledger published at
+    AUTH_REF (fetched now). Refused while this checkout's ledger is not AUTH_REF's (not pulled, or a reservation whose
+    push was rejected), when the key is on the ledger under another host or OUT, or when its OUT has recorded a game
     under another manifest. The coordinator commits and pushes the row before `run`."""
-    if LEDGER.exists() and not ledger_committed():
-        raise SystemExit(f"round34: {LEDGER} has uncommitted changes; commit and push it first")
+    fetch()
+    if committed(LEDGER) != committed(LEDGER, AUTH_REF):
+        raise SystemExit(f"round34: this checkout's committed {LEDGER.name} is not {AUTH_REF}'s; pull first, or drop a "
+                         f"reservation commit whose push was rejected (a launch identity counts once published there)")
     out_abs = str(Path(out).resolve())
     row = launch_identity(key)
     if row is not None and (row["host"], row["out"]) != (host, out_abs):
@@ -668,13 +727,14 @@ def reserve(out: Path, key: str, host: str, sha: str) -> None:
         return
     if row is not None and not never_played(out):
         raise SystemExit(f"round34: {out} has recorded games under manifest {row['manifest_sha256']}; a resume keeps it")
+    old = LEDGER.read_bytes() if LEDGER.exists() else ("\t".join(LEDGER_COLUMNS) + "\n").encode()
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
-    with open(LEDGER, "a") as f:
-        if f.tell() == 0:
-            f.write("\t".join(LEDGER_COLUMNS) + "\n")
-        f.write(f"{key}\t{host}\t{out_abs}\t{sha}\t{wd.utc(time.time())}\n")
+    tmp = LEDGER.with_name(f".{LEDGER.name}.tmp")        # all or nothing: never a torn row
+    with open(tmp, "wb") as f:
+        f.write(old + f"{key}\t{host}\t{out_abs}\t{sha}\t{wd.utc(time.time())}\n".encode())
         f.flush()
         os.fsync(f.fileno())
+    os.replace(tmp, LEDGER)
 
 
 def write_manifest(out: Path, doc: dict, fresh_sha: str | None = None) -> str:
@@ -698,8 +758,11 @@ def write_manifest(out: Path, doc: dict, fresh_sha: str | None = None) -> str:
 
 
 def admit(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
-    """OUT/manifest.json with the logged sha256, admitted, and the stage key's launch identity on the committed ledger:
-    this host, this OUT and this manifest."""
+    """OUT/manifest.json with the logged sha256, admitted, and its launch row: this host, this OUT and this manifest.
+    A first launch (OUT has recorded no game) needs the stage key's whole launch identity to be that row both in this
+    checkout (HEAD) and, fetched now, at AUTH_REF, so a reservation whose push was rejected, or a second identity
+    pushed anyway, never launches. A resume of a played OUT needs no network: its own row in HEAD (it was published
+    when the OUT first launched)."""
     pin = Path(out) / "manifest.json"
     if not pin.exists():
         raise SystemExit(f"{pin}: no manifest (round34_run.py manifest writes it)")
@@ -708,12 +771,15 @@ def admit(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
     doc = json.loads(pin.read_text())
     check_manifest(doc, fresh_sha)
     key, want = key_of(doc["stage"], doc["host_key"]), (doc["host_key"], str(Path(out).resolve()), sha256)
-    row = launch_identity(key)
-    if row is None or (row["host"], row["out"], row["manifest_sha256"]) != want:
-        raise SystemExit(f"round34: the launch ledger {LEDGER} names {key} as {None if row is None else row}, not "
-                         f"{want}; one launch identity per stage (round34_run.py manifest reserves it)")
-    if not ledger_committed():
-        raise SystemExit(f"round34: the launch ledger row for {key} is not committed; commit and push {LEDGER} first")
+    refs = ("HEAD", AUTH_REF) if never_played(out) else ("HEAD",)
+    for ref in refs:
+        if ref == AUTH_REF:
+            fetch()
+        row = launch_identity(key, ref) if len(refs) == 2 else own_row(key, *want[:2], ref)
+        if row is None or (row["host"], row["out"], row["manifest_sha256"]) != want:
+            raise SystemExit(f"round34: the launch ledger {LEDGER} at {ref} names {key} as {row}, not {want}; one "
+                             f"launch identity per stage, published at {AUTH_REF} (round34_run.py manifest reserves "
+                             f"it; commit and push it)")
     return doc
 
 
@@ -1136,12 +1202,15 @@ def run(out: Path, sha256: str, fresh_sha: str | None = None) -> dict:
 
 def certify(out: Path) -> dict:
     """OUT certified, else SystemExit: no capped.json or invalid.json; OUT's manifest carries the frozen stage pins
-    (`check_static`: lists, arm, models, host, wheel, chunking, caps); done.json bound to OUT's Round 34 manifest, the
+    (`check_static`: lists, arm, models, host, wheel, chunking, caps); its balance, factor, caps and price derived
+    again from the receipts it bound, committed at those sha256s (`check_bindings`); done.json bound to OUT's Round 34
+    manifest, the
     results bytes and the exact checkpoint set, with no validity problem and ao_check "pass"; the committed launch
-    ledger names this host, OUT (by basename: a copied OUT certifies in another checkout) and manifest for its stage
-    key; and the producing watchdog segment's successful exit is the watchdog ledger's last row within both caps, kept
+    ledger published at AUTH_REF (and committed here) names this host, OUT (by basename: a copied OUT certifies in
+    another checkout) and manifest for its stage key; and the producing watchdog segment's successful exit is the watchdog ledger's last row within both caps, kept
     under the manifest host's rule, with its checkpoint lines equal to the complete listed game count
-    (round33_run.certified_ledger). Reads OUT and the launch ledger only. Returns what a receipt binds."""
+    (round33_run.certified_ledger). Reads OUT, the committed receipts and the launch ledger. Returns what a receipt
+    binds."""
     out = Path(out)
     for name, why in ((wd.CAPPED, "capped"), ("invalid.json", "unresolved")):
         if (out / name).exists():
@@ -1165,10 +1234,11 @@ def certify(out: Path) -> dict:
     if done.get("validity") != [] or done.get("ao_check") != "pass" or done.get("games") != games:
         raise SystemExit(f"round34: done.json records validity {done.get('validity')}, ao_check {done.get('ao_check')} "
                          f"and {done.get('games')} of {games} games")
-    row = launch_identity(key)
-    if row is None or (row["host"], Path(row["out"]).name, row["manifest_sha256"]) != \
-            (man["host_key"], out.resolve().name, msha):
-        raise SystemExit(f"round34: the launch ledger {LEDGER} does not name this OUT and manifest for {key} ({row})")
+    row = own_row(key, man["host_key"], out.resolve().name, AUTH_REF, by_name=True)
+    if row is None or row["manifest_sha256"] != msha:
+        raise SystemExit(f"round34: the launch ledger {LEDGER} at {AUTH_REF} does not name this OUT and manifest for "
+                         f"{key} ({row})")
+    check_bindings(man, present_receipts())              # the caps and factor again from the bound committed receipts
     if type(done.get("segment")) is not int:
         raise SystemExit("round34: done.json names no watchdog segment; a stage certifies only by its producing one")
     rows = R.certified_ledger(out, done["segment"], man["caps"], games)

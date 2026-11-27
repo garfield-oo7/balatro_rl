@@ -205,7 +205,8 @@ sys.path.insert(0, SCRIPTS)
 import round33_run as R, round34_run as D, rust_shop_panel as rsp
 D.RECEIPT_DIR = Path(RECEIPTS)
 D.LEDGER = Path(RECEIPTS).parent / 'launches.tsv'
-D.ledger_committed = lambda: True
+D.committed = lambda p, ref='HEAD': Path(p).read_bytes() if Path(p).exists() else None   # the scratch files as committed
+D.fetch = lambda: None
 R.tree_clean = lambda *a, **k: True
 GAMES = json.loads(Path(STASH).read_text())             # 'agent deal' -> a checkpoint line
 
@@ -236,6 +237,8 @@ def smoke_out(replays, tmp_path, monkeypatch) -> Path:
     monkeypatch.setattr(D, "RECEIPT_DIR", rec)
     monkeypatch.setattr(D, "LEDGER", tmp_path / "launches.tsv")
     monkeypatch.setattr(R, "tree_clean", lambda *a, **k: True)
+    from test_round34_run import as_committed
+    as_committed(monkeypatch)
     games = {}
     for f in (replays / "ckpt").glob("*.jsonl"):
         g = json.loads(f.read_text())
