@@ -43,13 +43,15 @@ def check_complete(data: dict, label: str) -> None:
             raise SystemExit(f"{label}: {r.get('agent')} {r.get('arm')} does not cover deals {lo}..{lo + n - 1} once each")
 
 
-def list_pairs(out: Path, data: dict, list_file: Path | None = None) -> dict | None:
+def list_pairs(out: Path, data: dict, list_file=None) -> dict | None:
     """A list output (results.json `seed_offset` None): the expected (copy, arm, deal) pairs from the pinned manifest's
     verified lists equal the results' pairs and the checkpoints' pairs exactly, multiplicity included; the manifest's
-    list hash equals its lists and the results' `deal_list_sha256`; `list_file` (the committed list) hashes to the
-    manifest's `file_sha256` and parses to its lists. A Round 29 or Round 30 output (manifest tag `round29`, `round30`)
-    needs `list_file`.
-    Returns the raw-list evidence finalized.json keeps ({file_sha256, list_sha256, pairs}), None without a file."""
+    list hash equals its lists and the results' `deal_list_sha256`; `list_file` (the committed list, or a sequence of
+    them) hashes to the manifest's `file_sha256` (a manifest that pins several files by name in `files`, Round 34:
+    exactly those sha256s, one file each) and together they parse to its lists. A Round 29 or Round 30 output
+    (manifest tag `round29`, `round30`) and a manifest with `files` need `list_file`.
+    Returns the raw-list evidence finalized.json keeps ({file_sha256, list_sha256, pairs}, and `files` when pinned),
+    None without a file."""
     import hashlib
     from collections import Counter
     label = str(out)
@@ -65,21 +67,24 @@ def list_pairs(out: Path, data: dict, list_file: Path | None = None) -> dict | N
     if sha != deals.get("list_sha256") or sha != data.get("deal_list_sha256"):
         raise SystemExit(f"{label}: the lists hash {sha}, manifest {deals.get('list_sha256')}, results "
                          f"{data.get('deal_list_sha256')}")
-    if list_file is None and ("round29" in man or "round30" in man):
-        raise SystemExit(f"{label}: a Round {29 if 'round29' in man else 30} list output is finalized with its committed "
-                         f"list (--list FILE)")
-    if list_file is not None:
-        raw = Path(list_file).read_bytes()
-        if hashlib.sha256(raw).hexdigest() != deals.get("file_sha256"):
-            raise SystemExit(f"{label}: {list_file} is not the pinned list file (sha256)")
+    if list_file is None and ("round29" in man or "round30" in man or "files" in deals):
+        raise SystemExit(f"{label}: a list output whose manifest pins its list files is finalized with its committed "
+                         f"list (--list FILE ...)")
+    files = None if list_file is None else [list_file] if isinstance(list_file, (str, Path)) else list(list_file)
+    if files is not None:
+        raws = [Path(f).read_bytes() for f in files]
+        pinned = sorted(deals["files"].values()) if isinstance(deals.get("files"), dict) else [deals.get("file_sha256")]
+        if sorted(hashlib.sha256(r).hexdigest() for r in raws) != pinned:
+            raise SystemExit(f"{label}: {[str(f) for f in files]} are not the pinned list file(s) (sha256)")
         parsed: dict[str, list[int]] = {a: [] for a in lists}
-        for line in raw.decode().splitlines():
-            line = line.split("#", 1)[0].strip()
-            if line:
-                agent, deal = line.split()
-                parsed.setdefault(agent, []).append(int(deal))
+        for raw in raws:
+            for line in raw.decode().splitlines():
+                line = line.split("#", 1)[0].strip()
+                if line:
+                    agent, deal = line.split()
+                    parsed.setdefault(agent, []).append(int(deal))
         if parsed != lists:
-            raise SystemExit(f"{label}: {list_file} does not parse to the pinned lists")
+            raise SystemExit(f"{label}: {[str(f) for f in files]} do not parse to the pinned lists")
     arms = man.get("arms") or []
     want = Counter((a, arm, int(d)) for a, v in lists.items() for arm in arms for d in v)
     got = Counter((r.get("agent"), r.get("arm"), int(x["seed"])) for r in data["results"] for x in r["rows"])
@@ -90,8 +95,10 @@ def list_pairs(out: Path, data: dict, list_file: Path | None = None) -> dict | N
     if ck != want:
         raise SystemExit(f"{label}: checkpoint pairs differ from the pinned list ({sum(ck.values())} vs "
                          f"{sum(want.values())}; missing {sorted(want - ck)[:3]}, extra {sorted(ck - want)[:3]})")
-    return None if list_file is None else {"file_sha256": deals.get("file_sha256"), "list_sha256": sha,
-                                           "pairs": sum(want.values())}
+    if files is None:
+        return None
+    return {"file_sha256": deals.get("file_sha256"), **({"files": deals["files"]} if "files" in deals else {}),
+            "list_sha256": sha, "pairs": sum(want.values())}
 
 
 def ckpt_pairs(out: Path, want) -> "Counter":
@@ -170,8 +177,8 @@ def finalize(out: Path, list_file: Path | None = None) -> dict:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("out", nargs="+", type=Path, help="panel --out folders")
-    p.add_argument("--list", type=Path, default=None, help="the committed list a single list output played (checked "
-                   "against the pinned manifest's file sha256 and lists)")
+    p.add_argument("--list", type=Path, nargs="+", default=None, help="the committed list(s) a single list output "
+                   "played (checked against the pinned manifest's file sha256s and lists)")
     a = p.parse_args()
     if a.list is not None and len(a.out) != 1:
         raise SystemExit("--list names the list of one OUT")

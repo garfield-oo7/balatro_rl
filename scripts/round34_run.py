@@ -1119,11 +1119,13 @@ def resume_failures(out: Path, doc: dict) -> list[str]:
 
 def verify(out: Path, doc: dict, data: dict) -> list[str]:
     """The finished stage before results.json: finalize_panel's list check (results and checkpoints against the pinned
-    lists), the joker reorder rule, and every game's validity and identity on this host (round34_check.scan_output)."""
+    lists and the stage's committed list files), the joker reorder rule, and every game's validity and identity on this
+    host (round34_check.scan_output)."""
     import ao_check
     import finalize_panel
     import round34_check as c34
-    finalize_panel.list_pairs(Path(out), data)
+    import rust_scripted_shop as rss
+    finalize_panel.list_pairs(Path(out), data, [rss.round34_list_path(n) for n in STAGES[doc["stage"]].lists])
     return ao_check.failures(data) + c34.scan_output(Path(out), doc["deals"]["lists"], doc["host_key"])["failures"]
 
 

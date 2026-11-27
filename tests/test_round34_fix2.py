@@ -429,3 +429,42 @@ def test_an_identity_only_difference_names_its_field(monkeypatch):
     got = C.compare_one((1, 2), {"fill": "0"}, {}, {"row": {}}, "d")
     assert got["result"] == "identity"
     assert got["first"]["stream"] == "identity" and "live engine" in got["first"]["keys"][0]
+
+
+# ------------------------------------------------------------------------------------------------ finding 3
+def list_output(tmp_path, monkeypatch, stage, host="mac"):
+    """A driver-built manifest of `stage` and matching synthetic results and checkpoints (no game)."""
+    monkeypatch.setattr(D, "host_key", lambda: host)
+    man = D.build_manifest(stage, inputs())
+    out = tmp_path / stage
+    ckpt = out / "ckpt"
+    ckpt.mkdir(parents=True)
+    (out / "manifest.json").write_text(json.dumps(man))
+    results = []
+    for agent, deals in man["deals"]["lists"].items():
+        rows = [{"seed": d} for d in deals]
+        results.append({"agent": agent, "arm": D.ARM, "rows": rows})
+        (ckpt / f"{agent}_{D.ARM}.jsonl").write_text("".join(json.dumps({"row": r}) + "\n" for r in rows))
+    return out, man, {"results": results, "n": sum(len(v) for v in man["deals"]["lists"].values()),
+                      "deal_list_sha256": man["deals"]["list_sha256"]}
+
+
+def test_r2_probe_pilot_finalizer_accepts_the_committed_list(monkeypatch, tmp_path, receipts):  # Sol r2, mirrored
+    import finalize_panel
+    receipts("smoke_mac")
+    out, _, data = list_output(tmp_path, monkeypatch, "pilot")
+    assert finalize_panel.list_pairs(out, data, S.round34_list_path("pilot"))["pairs"] == 900
+
+
+def test_two_list_stages_finalize_with_both_committed_lists_only(monkeypatch, tmp_path, receipts):
+    import finalize_panel
+    out, man, data = list_output(tmp_path, monkeypatch, "smoke", host="linux")
+    files = [S.round34_list_path(n) for n in D.STAGES["smoke"].lists]
+    got = finalize_panel.list_pairs(out, data, files)
+    assert got["pairs"] == 24 and got["files"] == man["deals"]["files"]
+    with pytest.raises(SystemExit, match="committed list"):
+        finalize_panel.list_pairs(out, data)             # a manifest that pins its list files needs them
+    with pytest.raises(SystemExit, match="pinned list file"):
+        finalize_panel.list_pairs(out, data, files[:1])
+    with pytest.raises(SystemExit, match="pinned list file"):
+        finalize_panel.list_pairs(out, data, [files[0], S.round34_list_path("pilot")])
