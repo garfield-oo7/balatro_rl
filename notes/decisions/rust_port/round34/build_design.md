@@ -291,3 +291,25 @@ decisions, 10 RR78 swaps, 11 AO changing firings. All 12 games carry one end-to-
 4,565.0 checkpoint `seconds` and 1,565.4 archived Mac `seconds`; slower than fix round 1's 4,068.8 because a test suite
 held one of the 8 cores). RSS: 84 samples, 83 with a pool worker, 8 pool PIDs, none alive at the stop, largest gap
 10.07 s, covered; m = 0.351 GB. Bytes per game 302,780.
+
+## Fix round 3 (27 Nov 2026)
+
+Brief: `round34/fix_brief_r3.md` (Sol r3 findings 12-14, `advisor/round34_build_review_sol_r3.md`). Each fix has a test
+that failed before it, in `tests/test_round34_fix3.py`; Sol's three r3 probes are mirrored there and pass unchanged in
+`advisor/round34_r3_tests/`.
+
+| # | Fix (file: function) | Tests (`test_round34_fix3.py`) |
+|---|---|---|
+| 12 | `round34_run.write_manifest` writes the pin first, then the ledger row (`reserve`). A stop between them leaves a pin and no row; the retry with the same inputs finds the pin and reserves. A pin alone never admits: `admit` needs the row, committed and published. Supersedes the "ledger row then pin" row of the fix round 2 classes table. | `test_r3_probe_retry_manifest_*`, `test_a_stopped_manifest_never_admits_and_the_same_retry_completes_it` (stop at either write) |
+| 13 | `round34_run.run` refuses a done.json only when its segment's exit row has code 0 (was: any exit row without the `signal` note). A segment that wrote done.json and then crashed is re-verified under the next segment, which alone can certify: `certified_ledger` needs the producing segment's code 0 as the last row. Capped and invalid OUTs are refused by the file checks before it; an unbounded ledger by the watchdog and `audit`. `round33_watchdog.py` and `round33_run.py` are unchanged. | `test_r3_probe_driver_crash_*`, `test_a_done_json_whose_segment_exited_0_is_never_run_again`, `test_a_crash_after_done_certifies_only_by_the_later_segment_that_reverifies` (real watchdog, two segments) |
+| 14 | `round34_check.panel_recorded`: the export is finished only when the three shared tables hold the panel rows and every cell file `rust_shop_panel.record` writes for this OUT is on disk with the bytes it writes (found by recording the same results into a scratch folder; the gzip writer is deterministic). Otherwise `export_panel` writes the export again whole from the same certified OUT. `rust_shop_panel` is unchanged. | `test_r3_probe_export_retry_*`, `test_an_incomplete_cell_file_is_repaired_and_a_complete_export_is_left_as_it_is` (missing, torn, empty, garbled; `runs.csv.gz` and `identity.json`) |
+| T | `test_round34_fix2.test_r2_probe_certify_refuses_a_launch_ledger_that_differs_from_head` skips off the pinned Linux host, as its sibling `finished` tests do (test only) | |
+
+**Readings.**
+
+1. **A pin before its row (12).** A refused `reserve` (a stale checkout, or the key on another host or OUT) can now
+   leave a new pin on an OUT that never played. It admits nothing: `admit` checks the pin against the logged sha256
+   and then the published row. Running `manifest` again on that OUT replaces it. A stop after both writes asks to
+   commit and push the row, which is now the right next step. The coordinator's commands are unchanged.
+2. **A complete export retried (14)** records the panel a second time into a temporary folder (seconds) before it
+   refuses. The cell files are still written without a sync; the retry repairs them instead.
