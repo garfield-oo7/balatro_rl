@@ -101,9 +101,10 @@ manifest and registry, then `certified_ledger`) and `verify` (Round 34 validity)
 8. **Failed outcomes still get a receipt.** A failed smoke, a KILL or SPREAD_STOP pilot, and an UNRESOLVED or HURTS
    fresh are written with `pass` false, and every later launch refuses. An output with a missing or invalid game gets
    no receipt: the driver writes `invalid.json` and certification refuses.
-9. **Finalize with two list files.** `finalize_panel.list_pairs` takes one committed list file. The smoke and fresh
-   outputs play two, so they finalize without `--list`; `list_pairs` still checks results and checkpoints against
-   the manifest's lists. Open for prereg 13 item 5.
+9. **Finalize with the committed list files.** Superseded in fix round 2 (Sol r2 finding 3): `finalize_panel.list_pairs`
+   takes one or several committed list files and checks them against the manifest's `deals.files` (every file once,
+   their combined roster equal to the pinned lists); a manifest that pins `files` needs them, and the driver's
+   `verify` passes the stage's committed lists.
 
 ## Tests
 
@@ -184,3 +185,81 @@ recorded games untimed, which would close the round at fresh for a mundane stop.
 recorded game is timed; a stop loses only unrecorded games, which the resume replays and times. Cost: one model load
 per pilot game (about 1-3% of a game), which raises c and so only makes the price stricter. Test:
 `test_pricing_stages_time_every_game_so_a_stop_cannot_strand_the_price`.
+
+## Fix round 2 (27 Nov 2026)
+
+Brief: `round34/fix_brief_r2.md` (Sol r2 findings 1-11, `advisor/round34_build_review_sol_r2.md`). Each fix has a test
+that failed before it, in `tests/test_round34_fix2.py`; Sol's twelve r2 probes are mirrored there and pass unchanged in
+`advisor/round34_r2_tests/test_review.py`, and the four r1 probes still pass.
+
+| # | Fix (file: function) | Tests (`test_round34_fix2.py`) |
+|---|---|---|
+| rule 3 | `round34_run.STAGES`: fresh and panel play one game per chunk, as the smoke and pilot do (`CHUNK_GAMES` gone) | `test_every_stage_plays_one_game_per_chunk` |
+| 1 | `round34_run.AUTH_REF` (`origin/round34-run`), `committed`, `fetch`, `ledger_rows(ref)`, `launch_identity(key, ref)`, `own_row`; `reserve` fetches and refuses unless this checkout's committed ledger is AUTH_REF's, then writes the row all or nothing; `admit`: a first launch (OUT recorded no game) needs the key's whole identity to be its row in HEAD and, fetched, at AUTH_REF; a resume needs only its own row in HEAD (no network) | `test_r2_probe_local_commits_*`, `test_a_losing_reservation_pushed_anyway_never_launches_and_the_winner_keeps_its_pin`, `test_a_first_launch_needs_the_network_and_a_resume_does_not`, `test_a_stale_checkout_cannot_reserve_over_the_published_ledger` |
+| 2 | `round34_run.check_committed` (each named receipt committed as the working-tree bytes `present_receipts` read), called by `check_bindings` (so by certification, receipts and exports), `check_manifest`, `stage_evidence` (the stage's own receipt) and `write_receipt`'s shared reconciliation; `certify` reads its row at AUTH_REF and refuses a ledger that differs from HEAD (`ledger_committed`) | `test_r2_probe_export_rejects_uncommitted_receipts` (and the own receipt), `test_r2_probe_certify_refuses_*`, `test_the_shared_reconciliation_refuses_an_uncommitted_shared_receipt` |
+| 3 | `finalize_panel.list_pairs` (one or several files against `deals.files`, required when pinned; `--list` takes several), `round34_run.verify` (the stage's committed lists) | `test_r2_probe_pilot_finalizer_*`, `test_two_list_stages_finalize_with_both_committed_lists_only` |
+| 4 | `round33_run.play_chunk` runs a `check` after `run_job` and raises (stop flag set) before the worker can start another chunk; `round34_run.line_failures`, `chunk_failures`, `game_check` (the dispatched deal at that line, an exact integer, then `game_failures`); `LineWatch` checks the dispatched deal too | `test_r2_probe_live_watch_*`, `test_a_recorded_invalid_game_stops_the_worker_before_its_next_game` (real chunk wrapper, one worker, no pause; 4 cases) |
+| 5 | `round34_run.rss_over_segments`: covered only with a covered reading of int peak for every watchdog segment; the pre-pool marker is gone | `test_r2_probe_rss_coverage_*`, `test_coverage_needs_a_covered_typed_reading_for_every_segment` |
+| 6 | `round34_run.resume_failures` (exact int deal), `cached_line_failures` (finite `seconds`) | `test_r2_probe_resume_requires_*`, `test_resume_refuses_every_value_run_job_would_read_otherwise` (6) |
+| 7 | `round34_check.mean_worker_s` (exactly `games` distinct one-game chunks, each once), `per_game_e2e` (a chunk timed twice is untimed), `pilot_outcome` (the timed chunks are the pilot's games); `round34_run.TimingLog` advances its cursor once written | `test_r2_probe_timing_log_retry_*`, `test_a_duplicate_timing_never_stands_in_for_an_untimed_game` |
+| 8 | `round34_check.panel_recorded`, `export_panel` (a finished export refuses; an interrupted one is written again whole from the same certified OUT); `rust_shop_panel.record` replaces each shared table through a synced temporary file | `test_r2_probe_interrupted_panel_export_*`, `test_an_interrupted_shared_csv_write_keeps_the_old_file_and_a_retry_completes` |
+| 9 | `round34_run.certify` calls `check_bindings` (balance, factor, caps and price derived again from the bound committed receipts); `write_receipt` relies on it | `test_certify_derives_the_caps_again_from_the_bound_receipts` |
+| 10 | `rust_scripted_shop.round34_admission`: any set value, empty included, is typed (stage name of the table, list of `{name: str, sha256: str}`) before the lookup, else an admission of nothing | `test_r2_probe_malformed_set_admission_refuses_cleanly` (7) |
+| 11 | `round34_check.first_difference` (fill-only `lhf_exec` rows and nonzero LHF summaries; a stream-free failure names its rule's stream via `RULE_STREAMS`), `compare_one` (identity-only: the failing field) | `test_r2_probe_fill_activity_*`, `test_fill_summaries_and_rule_failures_*`, `test_an_identity_only_difference_names_its_field`; `test_round34.test_comparator_names_an_identity_only_difference` |
+
+### Fix round 2: classes
+
+Every site in the Round 34 code where each class occurs, the probed ones included.
+
+| Class | Site | Handling |
+|---|---|---|
+| Count instead of identity | `mean_worker_s` (Sol 7) | distinct (agent, chunk) keys, each once, one game each, equal to `games`; `pilot_outcome` also requires the timed chunks' (agent, deal) set to be the scanned games |
+| | `per_game_e2e` | a chunk timed twice yields no sample (untimed), so `complete_timed` refuses |
+| | `LineWatch` and the worker check (Sol 4) | the line at position i must be the chunk's i-th dispatched deal |
+| | `rss_over_segments` (Sol 5) | every watchdog segment by number, not "the readings present" |
+| | `certified_ledger` (last exit row's lines = games) and `done.json` `games` | counts only; identity comes from the checkpoint-set sha256 bound by done.json and the receipt, and from `scan_output`'s exact (agent, deal) set at every receipt and export (`verify` runs `list_pairs`' Counter and the scan before done.json) |
+| | `complete_timed`, `fresh_price` (`both`), `panel_keys_failures`, `scan_output`, `list_pairs` | already by (copy, deal) sets or Counters |
+| Working tree instead of committed bytes | receipts bound by a manifest: `check_bindings`, `check_manifest` (Sol 2, 9) | `check_committed`: the committed blob at HEAD must hash to the bytes read; `present_receipts` keeps reading the working tree (r2 probes call it on untracked files) |
+| | the stage's own receipt at export: `stage_evidence` (Sol 2) | `check_committed` |
+| | shared reconciliation: `write_receipt` (Sol 2) | `check_committed` on every other shared receipt |
+| | the launch ledger: `reserve`, `admit`, `certify` (Sol 1, 2) | `ledger_rows(ref)` reads the blob at HEAD or AUTH_REF through `committed`, after `ledger_committed` (working tree = HEAD) |
+| | `rust_scripted_shop.round34_fresh_helps` (worker) | reads the working-tree `fresh.json` but needs its sha256 to equal the logged one, which `check_manifest` verified as committed at launch |
+| | list files (`round34_list`), code pins | sha256-pinned constants and the manifest's code pins with `tree_clean` |
+| Missing or empty read as "nothing happened" | `ROUND34_ADMISSION=""` (Sol 10) | a set value is typed; empty is an admission of nothing |
+| | a missing `rss/<segment>.json` (Sol 5) | uncovered |
+| | ledger absent at AUTH_REF | no row: a first launch refuses |
+| | `all_timings` with no folder or a malformed row | no sample: the price stays unresolved |
+| | `resume_failures` with no `ckpt/` | a first launch: legitimately nothing to resume |
+| | receipt `outcome` fields (`cross_host`, `mean_candidate_worker_s`, `e2e`) | already refuse on absence |
+| Coerced types | resume preflight deal `int("980000")`, `int(Infinity)` (Sol 6) | exact `int`; `seconds` a finite number |
+| | `scan_output`, `replay_games`, `panel_keys_failures`, `summary` (blinds, won, activity) | exact integers (`r29.is_int`) |
+| | `LineWatch` and the worker check | exact integer equal to the dispatched deal |
+| | `all_timings` (`n > 0` on a string crashed) | each field typed; a malformed row is dropped (no sample) |
+| | `frac` (`Fraction("Infinity")` raised ValueError) | SystemExit |
+| | admission `"stage": []` (Sol 10) | typed before the lookup |
+| | `rss_over_segments` peak | int only |
+| | `finalize_panel.list_pairs` / `ckpt_pairs` `int(x["seed"])` | left as is (shared script, other callers unchanged); in Round 34 `verify` the exact-typed `scan_output` follows it |
+| | `round34_admits` `int(seed)` | the seed is the worker's dispatched deal (manifest lists, checked by `check_static`), not read back |
+| Interrupted multi-file publication | panel export (Sol 8) | the three shared tables are each replaced whole; an export whose rows are not in all three is written again from the same certified OUT; a finished one refuses |
+| | receipts, pairs CSVs | one file each, `publish_once` (fix round 1); an uncommitted receipt left by a stop is committed, then the retry returns the same bytes |
+| | launch ledger row | written through a synced temporary file and `os.replace` (was an append that could tear) |
+| | `manifest`: ledger row then pin | a rerun finds its row (same sha) and writes the pin |
+| | `run`: results.json then done.json | done.json last, re-verified under the next segment (unchanged) |
+| | `finalize_panel` | idempotent per file with `finalized.json` written last per step (unchanged); re-run on the 9,000-file tree is a no-op |
+| | timings, rss readings | a torn timing line is dropped; rss readings via `write_atomic` |
+
+**Readings and departures in this round.**
+
+1. **Authoritative ref (finding 1).** The identity rule differs by moment. A reservation and a first launch need the
+   key's single identity (no second host or OUT) in HEAD and at AUTH_REF; a resume needs only its own row in HEAD; a
+   certificate its own row at AUTH_REF (the local tracking ref; no fetch). So a losing row pushed later (by a merge or
+   a rebase) blocks every first launch of that key but never strands an OUT that already played, which got past a first
+   launch while its row was the only one published. The network is needed at `manifest` and at a first `run` only.
+2. **A deferred Mac segment costs the RSS override (finding 5).** A segment with no reading (deferred, refused before
+   its pool, killed, or a file lost) leaves coverage incomplete, so later stages use machine.py's count. The deferral
+   is the likely case; writing the manifest right before `run`, in the same window, keeps it unlikely.
+3. **Two checks of each recorded game.** The worker check stops play at the game boundary; the driver's `LineWatch`
+   look stays (Sol's probe drives it); the completion scan stays independent.
+4. **Net lines.** Code grew by about 185 lines (scripts only): the evidence reader and fetch (1, 2, 9), the worker
+   check (4), the export recovery (8), and the typed checks. Deleted: the pre-pool RSS marker, `CHUNK_GAMES`, the
+   duplicate binding check in `write_receipt`, the redundant receipt clause in `check_manifest`'s clean-tree check.
