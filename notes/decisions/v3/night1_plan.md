@@ -70,3 +70,8 @@ Memory: stop only if swap grows across 3 heartbeats in a row, memory_pressure fr
 Owner, 13 Dec morning: the disk rule above is approved (5 GB is the planning cap, 8 GB under `jobs/v3/` the hard stop).
 Owner, in the run thread about 05:00 SGT: training extended to 11:00 SGT (resume at 07:40 with `--stop-at 10:40`,
 backstop 10:50; run thread launch log 6542aaad).
+
+06:12 SGT: all three copies stopped on the 5 GB RSS rule (copy 3 reached 5.5 GB once; swap flat, 73% free) at about
+12.85M steps; newest checkpoint 12,828,672 with resume bundles. RSS peaks crept up over 5 hours (3.8 -> 5.5 GB), which
+may be a slow leak or update-cycle swings; to investigate. Build thread GO about 06:20 SGT: resume from 12,828,672 to
+10:40 SGT; memory stop: above 6.5 GB for 2 heartbeats in a row, or above 8 GB once, plus the swap and free-memory rules.
