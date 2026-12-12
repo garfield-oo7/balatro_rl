@@ -152,13 +152,16 @@ def test_d1_no_diff_to_native_v2_or_baseline_files_since_the_freeze_and_digests_
     import lhf_rule
     import public_view as pv
     import replacement_rule as rao
-    files = [*[f"scripts/{f}" for f in pv.V2_SOURCES],
-             *[f"scripts/{f}" for f in ("lookahead_hand_rule.py", "lhf_rule.py", "rust_baselines.py", "obs_compat.py",
-                                        "blind_recorder.py", "crash_capture.py")]]
+    v2_files = [f"scripts/{f}" for f in pv.V2_SOURCES]
+    files = [f"scripts/{f}" for f in ("lookahead_hand_rule.py", "lhf_rule.py", "rust_baselines.py", "obs_compat.py",
+                                      "blind_recorder.py", "crash_capture.py")]
     out = subprocess.run(["git", "diff", "--stat", FREEZE, "--", *files], cwd=ROOT, capture_output=True, text=True)
     assert out.returncode == 0 and out.stdout.strip() == "", out.stdout + out.stderr
+    v3s0 = crd.v2_sources_are_v3_s0()      # the v3 build's S0 transition (tests/closed_round_digest.py), exact commit
+    out = subprocess.run(["git", "diff", "--stat", FREEZE, "--", *v2_files], cwd=ROOT, capture_output=True, text=True)
+    assert out.returncode == 0 and (out.stdout.strip() == "" or v3s0), out.stdout + out.stderr
     nat = subprocess.run(["git", "diff", "--stat", FREEZE, "--", "native/"], cwd=ROOT, capture_output=True, text=True)
-    assert nat.returncode == 0 and (nat.stdout.strip() == "" or crd.native_is_stage_c()), nat.stdout + nat.stderr
+    assert nat.returncode == 0 and (nat.stdout.strip() == "" or crd.native_is_stage_c() or v3s0), nat.stdout + nat.stderr
     assert pv.digest() == crd.approved_v2() and (pv.digest() == V2) == (nat.stdout.strip() == "")
     assert rao.rr78_config()["digest"] == RR78 and lhf_rule.module_sha256() == LHF
 
