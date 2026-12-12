@@ -15,7 +15,7 @@ use crate::public::{self, ObsVersion};
 use crate::shop::{self, OverCap};
 use crate::state::WrapperState;
 use crate::table;
-use crate::types::{ACTIONS_V3, Bounds, D_GLOBAL, D_V3, Info, InfoValue, N_HONEST, ObsError, SHOP_ROWS_V3, TableEntry, info_set};
+use crate::types::{ACTIONS_V3, Bounds, D_GLOBAL, Info, InfoValue, N_HONEST, ObsError, SHOP_ROWS_V3, TableEntry, info_set};
 use jackdaw_core::state::Phase;
 
 /// SwapJokersLeft, the one action type `step_scripted` plays (shop26 Stage C, AO1's moves).
@@ -144,7 +144,7 @@ pub struct Obs {
     pub menu_discard_ratio: Option<Vec<f32>>,
     /// `shop_actions` (`shop_rows() * 62`, row-major; `* 93` under v3), present only with `shop_actions`.
     pub shop_actions: Option<Vec<f32>>,
-    /// obs v3: the `v3` key (`D_V3` = 184 floats, build plan 2.1), present only under v3. Zeros until S2 fills it.
+    /// obs v3: the `v3` key (`D_V3` = 184 floats, build plan 2.1, `public::v3_key`), present only under v3.
     pub v3: Option<Vec<f32>>,
 }
 
@@ -422,7 +422,12 @@ impl NativeEnv {
         hide_in_base_obs(&mut glob, game);
         base.global = glob;
         let g = public::gates(game)?;
-        public::scatter_base(&mut base, game, g.f_on)?;
+        // v3 (build plan 2.3): the gates key on hidden cards actually present (`public::hidden_mode`)
+        let mode = (self.cfg.obs_version == ObsVersion::V3).then(|| public::hidden_mode(game));
+        match mode {
+            Some(m) => public::scatter_base_v3(&mut base, game, m)?,
+            None => public::scatter_base(&mut base, game, g.f_on)?,
+        }
         let bounds = bounds::score_bounds_v2(game, phase)?;
         self.ws.scored = match (&bounds, g.allowed) {
             (Some(b), true) => b.entries.iter().map(|e| (e.combo.clone(), (e.low.clone(), e.high.clone()))).collect(),
@@ -430,6 +435,9 @@ impl NativeEnv {
         };
         let mut hand_summary = [0.0f32; N_HONEST];
         honest::hand_summary_v2(game, bounds.as_ref(), g.f_on, g.allowed, &mut hand_summary)?;
+        if let Some(m) = mode {
+            public::tallies_v3(&mut hand_summary, game, m)?;
+        }
         let (mut menu, mut menu_high, mut menu_hidden) = (vec![0.0f32; a], vec![0.0f32; a], vec![0.0f32; a]);
         menus::compute_honest_menus(&self.table, bounds.as_ref(), game, &mut menu, &mut menu_high, &mut menu_hidden)?;
         if !g.allowed {
@@ -440,14 +448,25 @@ impl NativeEnv {
         self.dseed = None;
         if self.cfg.discard_menu {
             let (mut p, mut r) = (vec![0.0f32; a], vec![0.0f32; a]);
-            if g.allowed && !g.f_on {
+            // v3: the menu runs when no card is hidden, gated on the live discards_left (the memo is kept, not read)
+            let live;
+            let (open, memo) = match mode {
+                Some(m) => {
+                    live = discard::DiscardsLeftMemo {
+                        value: Some(crate::pyint::PyInt::from_f64(game.gs.current_round.discards_left)?),
+                    };
+                    (m == public::HiddenMode::Open, &live)
+                }
+                None => (!g.f_on, &self.ws.memo),
+            };
+            if g.allowed && open {
                 self.dseed = discard::compute_discard_menu_v2(
                     game,
                     phase,
                     bounds.as_ref(),
                     &self.table,
                     self.cfg.discard_draws,
-                    &self.ws.memo,
+                    memo,
                     &mut p,
                     &mut r,
                 )?;
@@ -456,7 +475,10 @@ impl NativeEnv {
             mr = Some(r);
         }
         self.bounds = bounds;
-        let v3 = (self.cfg.obs_version == ObsVersion::V3).then(|| vec![0.0f32; D_V3]);
+        let v3 = match mode {
+            Some(m) => Some(public::v3_key(game, m)?),
+            None => None,
+        };
         Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, v3 })
     }
 

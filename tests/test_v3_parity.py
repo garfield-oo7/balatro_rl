@@ -9,7 +9,8 @@
   `flags` and `driver` arguments.
 - The v3 caps: one injected state with 7 jokers and 4 consumables, identical on both routes, rows past v2's caps filled.
 - v3 builds on v2: on the native route, a v3 game and a v2 game of the same deal agree on every shared key (joker and
-  consumable on v2's rows, shop rows on v2's 32 rows and 62 columns); v3's extra columns and `v3` key are zero (S0).
+  consumable on v2's rows, shop rows on v2's 32 rows and 62 columns; S2's changes excepted: the discard menu, and
+  `global` / `hand_summary` under a gated boss); v3's extra shop columns are zero (S0) and the `v3` key is filled (S2).
 - Plumbing: `reward_mode`, `shop_visit_cap`, `max_steps` reach both routes; bad values and v3 with `shop_swaps` or a
   different action count are refused on both; `set_episode_count` sets the next unseeded deal.
 """
@@ -259,7 +260,13 @@ def test_v3_is_v2_plus_shapes_native(deal):
     o3, _ = v3.reset(seed=deal)
     rng = np.random.default_rng(deal)
     for t in range(600):
+        blind = json.loads(v3.native.snapshot()).get("blind") or {}
+        gated = blind.get("key") in ("bl_wheel", "bl_house", "bl_mark", "bl_fish")
         for k in o2:
+            if k in ("menu_discard", "menu_discard_ratio"):
+                continue                  # S2: v3 gates the discard menu on the live discards_left, not v2's memo
+            if gated and k in ("global", "hand_summary"):
+                continue                  # S2: v3 keys the gate on hidden cards actually present (build plan 2.3)
             if k == "joker":
                 assert np.array_equal(o2[k], o3[k][:5]) and not o3[k][5:].any(), f"step {t}: {k}"
             elif k == "consumable":
@@ -269,7 +276,7 @@ def test_v3_is_v2_plus_shapes_native(deal):
                 assert not o3[k][:, 62:].any(), f"step {t}: v3 shop columns 62-92 are S1's"
             else:
                 assert np.array_equal(o2[k], o3[k]), f"step {t}: {k}"
-        assert not o3["v3"].any()
+        assert o3["v3"].any()             # S2 fills the `v3` key (the ante's boss is always set)
         assert v2.table_tuples() == v3.table_tuples() and np.array_equal(v2.action_masks(), v3.action_masks())
         m = v2.action_masks()
         a = S.menu_driver(rng, m, v2.table_tuples(), o2) if m.any() else len(v2.table_tuples())
