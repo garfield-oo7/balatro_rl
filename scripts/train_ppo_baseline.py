@@ -572,9 +572,9 @@ def check_v3_args(p, args) -> None:
         if hasattr(args, "gae_lambda") and (args.resume or args.init_from):
             p.error("--gae-lambda with --resume/--init-from needs --policy v3 (the zip's value would win silently)")
         return
-    if not (args.native and args.shop_actions and args.discard_menu and obs_version(args) in ("v2", "v3")):
-        p.error("--policy v3 needs --native, --shop-actions, --discard-menu and --obs-version v2 or v3 (exact replay "
-                "rests on the S9 table seed)")
+    if not (args.native and args.shop_actions and args.discard_menu and args.seed_in_prefix and obs_version(args) in ("v2", "v3")):
+        p.error("--policy v3 needs --native, --shop-actions, --discard-menu, --seed-in-prefix (each copy its own deals) "
+                "and --obs-version v2 or v3 (exact replay rests on the S9 table seed)")
     bad = [f for f in V3_REFUSED if getattr(args, f, False)] + [f for f in ("spectral_nudge", "shop_pool") if getattr(args, f)]
     bad += [f for f in ("resume_lr", "resume_ent_coef", "menu_init") if getattr(args, f) is not None]
     if args.shop != "none":
@@ -948,6 +948,9 @@ def main() -> None:
     if args.discard_menu:
         args.honest_menu = True
     bundle = None
+    first = out / "manifest.json"
+    if args.resume and first.exists() and not is_v3(args) and (json.loads(first.read_text()).get("args") or {}).get("policy") == "v3":
+        p.error("--resume: the run was launched with --policy v3; resume it with the first launch's flags")
     if is_v3(args):
         import v3_train as v3t
         sched = v3t.schedules_of(args)

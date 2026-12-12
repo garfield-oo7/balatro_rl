@@ -141,7 +141,13 @@ class RecordingNativeVecEnv(NativeVecEnv):
     # ---- the bundle's per-env record and its replay
     def env_record(self, i: int) -> dict:
         return {"prefix": self.prefixes[i], "episode_count": int(self._vec.episode_count(i)), "deal": self.game_seed_of(i),
-                "moves": [m if isinstance(m, int) else list(m) for m in self.moves[i]], "hash": self._vec.state_hash(i)}
+                "moves": [m if isinstance(m, int) else list(m) for m in self.moves[i]], **self._live(i)}
+
+    def _live(self, i: int) -> dict:
+        """What the replay must reproduce beyond the moves: the game's state hash, the wrapper state (reward
+        bookkeeping, counters), the table RNG and the step cap (AO1 swaps raise it)."""
+        return {"hash": self._vec.state_hash(i), "wrapper": self._vec.wrapper_state_json(i),
+                "np_rng": list(self._vec.np_rng_state(i)), "max_steps": self.max_steps_of(i)}
 
     def replay(self, i: int, rec: dict) -> dict:
         """Env i back to `rec`'s live game (module docstring); returns its observation arrays."""
@@ -165,10 +171,10 @@ class RecordingNativeVecEnv(NativeVecEnv):
                 obs, _r, term, trunc, _ = self.step_one_scripted(i, m[0], m[1], context=ctx)
             if term or trunc:
                 raise SystemExit(f"--resume: env {i} deal {rec['deal']} ended at replay move {n}")
-        got = {"hash": self._vec.state_hash(i), "episode_count": int(self._vec.episode_count(i))}
-        if got != {"hash": rec["hash"], "episode_count": rec["episode_count"]}:
-            raise SystemExit(f"--resume: env {i} deal {rec['deal']} replayed to {got}, the bundle has "
-                             f"hash {rec['hash']} and episode count {rec['episode_count']}")
+        got = {**self._live(i), "episode_count": int(self._vec.episode_count(i))}
+        bad = {k: (rec[k], v) for k, v in got.items() if rec[k] != v}
+        if bad:
+            raise SystemExit(f"--resume: env {i} deal {rec['deal']} did not replay exactly (bundle, replay): {bad}")
         if self.deal_log is not None:
             with open(self.deal_log, "a") as f:
                 f.write(json.dumps({"env": i, "deal": rec["deal"], "episode_count": rec["episode_count"],
