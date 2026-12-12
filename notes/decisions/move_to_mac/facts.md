@@ -203,3 +203,18 @@ agent session data and the live Mac job stayed out of the file stream. The sourc
 Jackdaw clones is also preserved at Mac ref `refs/linux-archive/20261213/jackdaw-cb107f4`.
 The run and build teams continued to push after the first inventory. At 06:17 SGT their respective
 tips on GitHub were a925d54f and 4f11a77f. All branch commits were reachable from origin.
+
+## Where to work next
+
+At 06:22 SGT a second private Git snapshot matched all 3,866 Linux refs on the Mac under
+`refs/linux-archive/20261213-0622/`. The original snapshot still retains the retired branch tips.
+The Mac user LaunchAgent is running. The old Linux endpoint is off.
+The [deletion log](deleted.md) and [Mac-side closing instructions](final_linux_cleanup.md)
+cover the remaining dependencies. The Bash blocks passed syntax checks. The read-only file guard
+rejected a new untracked report and passed all six remaining paths once the report was staged.
+The final removal block has not run.
+
+In the Mac T3 app, open the project picker, add the existing folder
+`/Users/garfield007/personal_projects/balatro_rl`, then start new threads there.
+Use the local Mac environment. The Mac home still has its earlier branch checked out.
+Wait for the live run to finish before selecting the intended V3 branch. No training code was changed.

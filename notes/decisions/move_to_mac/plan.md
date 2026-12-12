@@ -44,10 +44,10 @@ Keep the Linux service available during cutover. No host shutdown, shared cache 
    Prefer direct Tailscale Serve. If unavailable, use a loopback Python listener supervised by a user LaunchAgent.
    Compare all seven HTTP bodies through the tailnet against live Linux file hashes. Preserve unrelated routes and public Funnel settings.
    Keep the Linux endpoint if verification fails or the owner has not approved its removal.
-8. [ ] After independent plan review and transfer verification, remove eligible old T3 checkouts only.
+8. [x] After independent plan review and transfer verification, remove eligible old T3 checkouts only.
    [The consolidated list](linux_paths.tsv) gives exact absolute paths, inclusive allocated bytes and required evidence.
    Recheck each checkout below. Record every removal and refusal in `deleted.md`. Measure actual freed space separately.
-9. [ ] Report the copy and cleanup to the owner and notify the run team. Keep T3 online.
+9. [x] Report the copy and cleanup to the owner and notify the run team. Keep T3 online.
    Add the existing home from the local Mac T3 application for future balatro_rl threads.
    Confirm the project root. Existing Linux sessions finish where they started.
    Keep the Linux T3 server, its history and settings, MLA and all other projects in place.
@@ -106,3 +106,11 @@ ssh devbox "cd '$out' && sha256sum -c --quiet -" < "$LIST.sha256"
 
 Commit the lists after successful verification. Retry an interrupted batch against the same directory with
 the same list, skipping directory creation. Never overwrite a mismatched file. Preserve the Mac originals.
+
+## Handoff
+
+The [manifest](copy_manifest.tsv.gz) covers archive arrivals. [Content matches](content_matches.tsv.gz)
+covers existing Mac originals and Linux backup paths. The owner kept all of the Linux backup.
+[Removals](deleted.md) distinguishes the separate disk cleanup from migration actions.
+Follow [final Linux cleanup](final_linux_cleanup.md) after the three remaining threads have finished.
+The Mac's T3 must add the project locally. Its linked environment refused remote registration.

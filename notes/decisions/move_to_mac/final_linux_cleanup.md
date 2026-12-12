@@ -3,7 +3,10 @@
 Run this only after 11:00 SGT on 13 December 2026 and after the last Linux threads have pushed and settled.
 The scheduled stop time alone does not establish that a thread is finished.
 Use Mac T3 and add the existing folder `/Users/garfield007/personal_projects/balatro_rl`.
-The Mac SSH alias `devbox` points to lostcase. Keep the Linux T3 app, history, other projects, and **all** of
+At 06:22 SGT the Mac home was still on `jackdaw-rust-upgrade` at c268e501. After training, fetch
+origin, check status, and choose the intended V3 branch before editing. The run history and build
+history diverged. Use `git show origin/move-to-mac:notes/decisions/move_to_mac/final_linux_cleanup.md`
+to read this handoff without switching branches. The Mac SSH alias `devbox` points to lostcase. Keep the Linux T3 app, history, other projects, and **all** of
 `/home/lostcase/balatro_backup`. Do not remove the Linux T3 project through a command that deletes its sessions.
 
 ## Exact closing paths
@@ -65,7 +68,9 @@ and the standard merge check has no second durable branch. Never make a merge so
 ## Linux removal block
 
 After the checks above, set `CLOSE_APPROVED=yes` in the same Mac Bash shell only for the reviewed list.
-The script checks Linux regular files against the verified manifest and refuses new payloads.
+The script checks untracked payloads against the verified manifest and refuses new ones.
+Before proceeding, confirm the durable handoff for each branch. A local branch without a configured
+upstream can fail the merge check against Linux main. In that case stop and inspect it. Never force deletion.
 It assumes only the six checkouts listed above remain. Stop on any refusal, including `git branch -d`.
 The last step requires the Linux site to be retired first. Save the output and commit the actual removals
 to `deleted.md` on the Mac's move-to-mac branch. Never force a worktree removal.
@@ -104,6 +109,7 @@ status=$(mktemp "$TMPDIR/balatro-close-status.XXXXXXXX")
 for dir in "${paths[@]}"; do
   test "$(realpath "$dir")" = "$dir"
   test "$(git -C "$dir" rev-parse --show-toplevel)" = "$dir"
+  test -z "$(findmnt -rn -o TARGET | grep -F -- "$dir/" || true)"
   git -C "$dir" status --porcelain --untracked-files=all > "$status"
   test ! -s "$status"
   check_idle "$dir"
@@ -164,7 +170,8 @@ for dir in "$base" "$gate" "$build" "$run" "$move"; do
   echo "Removed $dir"
   if test -n "$b"; then git -C "$home" branch -d "$b"; fi
 done
-test -z "$(git -C "$home" worktree prune --dry-run --verbose 2>&1)"
+prune=$(git -C "$home" worktree prune --dry-run --verbose 2>&1)
+test -z "$prune"
 git -C "$home" worktree prune
 test "$(git -C "$home" worktree list --porcelain | grep -c '^worktree ')" = 1
 check_idle "$home"

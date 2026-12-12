@@ -36,3 +36,74 @@ its nested checkout and Round 34. The initial inventory found no tracked modific
 | `/home/lostcase/.t3/worktrees/balatro_rl/t3-f49540f9-62bd2a470544f1f5` | 4367998976 | `t3/round32-analysis` | `32f35a36f28107024914b821f08c16ee1aa93c00` | `t3/round32-analysis` |
 | `/home/lostcase/.t3/worktrees/balatro_rl/t3-ops-rules-e7a9e8803433942d` | 4577902592 | `t3/ops-rules` | `a8f4e2179339986a08ab3a2a7ac7225c662df18f` | `t3/ops-rules` |
 | `/home/lostcase/.t3/worktrees/balatro_rl/t3-round33-csv-gz-6ea92ec0eefc6975` | 698245120 | `t3/round33-csv-gz` | `04d1a4998ee1b47decf0e4c278ac49140d7277b7` | `t3/round33-csv-gz` |
+
+## Seven settled V3 workers, 06:18 SGT
+
+I removed these worktrees (5,879,500,800 allocated bytes before removal) with `git worktree remove`,
+then removed each local branch with `git branch -d`. No force. Git warned that the upstream contained each
+commit while the migration branch did not. Both origin/v3-build and origin/v3-night1-run also contained every head.
+The same-name remote branches remain. Dry-run prune found no stale registrations. After prune, all 3,661
+pre-removal T3 refs still had the same IDs.
+
+Each owner was settled. I checked `lsof +D`, timers, units, cron and T3 tasks.
+Each checkout was clean. The ignored Linux modules passed the [manifest](copy_manifest.tsv.gz).
+The native dependency checkouts were clean at cb107f4, copied privately via Git to the Mac.
+The rest were environment links or rebuildable caches. Shared environment targets remain intact.
+
+| Absolute Linux path | Allocated bytes | Local branch | Commit |
+|---|---:|---|---|
+| `/home/lostcase/.t3/worktrees/balatro_rl/t3-0668372e-3c73874a0d602125` | 737902592 | `t3/build-v3-s3-reward-cap` | `b0a6a9e33c3ca05fdb2635cff159c6ac8bbc4d89` |
+| `/home/lostcase/.t3/worktrees/balatro_rl/t3-1bc96934-a363df86c8bea87f` | 976359424 | `t3/v3-ao1-evaluation` | `7a38f32f34b2609c8d97dbc86d5fe5eb751c7539` |
+| `/home/lostcase/.t3/worktrees/balatro_rl/t3-41484db9-03b651514c52dc7b` | 736296960 | `t3/build-v3-actions-shop-rows` | `a2fdb85a3e0e8786d101b8681ee6d8340ece6c4c` |
+| `/home/lostcase/.t3/worktrees/balatro_rl/t3-7cedaa41-50ab60304383bf82` | 736272384 | `t3/v3-observation-public-info-fixes` | `c3ba77ccc75a507657c87afe9397dcf290711c3c` |
+| `/home/lostcase/.t3/worktrees/balatro_rl/t3-c84feb54-3c9a651cfe703750` | 987402240 | `t3/v3-scaffold-plumbing` | `d66b158a3fc30cd8e831c6403b3da7d423197251` |
+| `/home/lostcase/.t3/worktrees/balatro_rl/t3-cd710cb1-ad4fa863a1da2e3b` | 969707520 | `t3/v3-trainer-pooled-critic-resume` | `dad9537c1518b89d61747a8f5b38cc768c92421c` |
+| `/home/lostcase/.t3/worktrees/balatro_rl/t3-d2e8ea7c-46e98b51aa554d49` | 735559680 | `t3/build-s5-reference-shop-rows` | `45e9805d37bc3a650d25e0b4ec7813d638d55419` |
+
+## Site cutover, 06:19 SGT
+
+All seven Mac HTTP responses matched the Linux HTML files again at 06:18 SGT.
+I removed only Linux HTTP 8080. The full Serve JSON otherwise matched, including the MLA TCP 10014 route.
+I disabled and stopped the Linux service. Both unit files matched their archived copies.
+
+| Path | File bytes | Verification |
+|---|---:|---|
+| `/home/lostcase/.config/systemd/user/balatro-site.service` | 372 | SHA-256 in copy manifest |
+| `/home/lostcase/.config/systemd/user/balatro-site.service.bak-2026-11-17` | 419 | SHA-256 in copy manifest |
+| `/home/lostcase/.config/systemd/user/default.target.wants/balatro-site.service` | 56 | Enablement link to the first row, removed by systemctl disable |
+
+## Linux data files, 06:24 to 06:25 SGT
+
+[Exact deleted paths, file bytes and SHA-256](deleted_files.tsv.gz) lists 44,607 regular files
+totaling 18,448,354,809 bytes. All paths are relative to `/home/lostcase`. I checked the historical backup
+lists and the complete Mac manifest. Of the 44,607 paths, 22,352 had hashes in older backup records.
+Every file passed the Mac read-back, a fresh Linux SHA-256 check and an identity check before unlinking.
+I checked that no candidate was tracked, no files were open, and the checkout was clean before and after.
+I compared the deletion receipt with the manifest and verified all listed files were gone.
+
+| Within /home/lostcase/personal_projects/balatro_rl | Regular files | Bytes |
+|---|---:|---:|
+| runs | 27,949 | 8,911,640,488 |
+| archive | 10,949 | 5,759,082,604 |
+| jobs/shop26 | 5,415 | 3,705,717,440 |
+| logs, ignored files only | 263 | 48,636,859 |
+| Root run logs | 31 | 23,277,418 |
+
+I removed the two dangling links below after confirming their recorded targets are in the verified archive.
+The [link inventory](symlinks.tsv.gz) retains the exact relative targets.
+
+| Link | Link bytes |
+|---|---:|
+| `/home/lostcase/personal_projects/balatro_rl/runs/run10diag1M_s1/final.zip` | 38 |
+| `/home/lostcase/personal_projects/balatro_rl/runs/run10diag1M_s2/final.zip` | 49 |
+
+## Remaining Linux dependencies
+
+All 24 retired top-level worktrees together measured 85,555,560,448 allocated bytes before removal.
+Data-file sizes above are logical bytes. Avoid adding the two measures as a claim about filesystem free space.
+The main repo still held 5,866,622,976 allocated bytes at 06:25 SGT, including the detached gate.
+The three active worktrees, two detached checkouts and main are in the [closing script](final_linux_cleanup.md).
+The V3 build and detached base still link to `~/.cache/jdvenvs`. The watch scripts serve the run.
+Leave those paths until the threads settle. The older oracle and Rust trees mix caches and source material.
+Keep them for separate review with the other outstanding [inventory rows](linux_paths.tsv).
+No Linux backup directory was removed or changed. No unrelated service, project or T3 setting was changed by this migration.
