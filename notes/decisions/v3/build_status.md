@@ -44,3 +44,9 @@ Update speed: with 2,304 actions the slot head and the five menus dominate a min
 ## Next
 Fix review blockers -> launch request for the first Mac night (module build + unit tests on the Mac by day, then at
 night: A6 speed/memory, the S1 completeness run N=500, 10-deal and 500k smokes, 3 copies of v3.0).
+
+## Night 1 preparation (13 Dec, about 01:15 SGT)
+- Fix round 1 final: full pytest 536 passed, 19 skipped, 1 known failure (round30); cargo 65 passed; golden_v12 identical at c68c965b4.
+- 32dc5a51: the trainer logs `shop/ref_overflow`, `table/subsampled`, `run/forced_exits` (gate A6 needs them); integration + trainer tests 36 passed, 1 skipped.
+- Night plan: `night1_plan.md`. Astra review r2 of fix round 1 + the plan running (`advisor/v3_build_review_astra_r2.md`). Training waits for its verdict.
+- Linux /tmp quota: 2.6 GB of old pytest folders moved (not deleted) to `~/.cache/moved-from-tmp/`; tests use `--basetemp` under `~/.cache`.
