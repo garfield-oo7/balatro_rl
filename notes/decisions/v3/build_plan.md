@@ -238,3 +238,24 @@ Mac on the first approved night.
 - RerollBoss (blind select) has no row description; it is scored by the base head at its table index.
 - Builders work in separate T3 worktrees, each with its own venv (`~/.cache/jdvenvs/py-v3-<name>`), its own
   `fetch_jackdaw.sh` run and `maturin develop`, so parallel Rust builds never share an installed module.
+
+## 7. Integration checklist (from the builders' reports)
+
+Branches: S4a `t3/v3-trainer-pooled-critic-resume` dad9537c1; S4b `t3/v3-ao1-evaluation` 7a38f32f3; S0 pending.
+
+- [ ] S0: `set_episode_count` lands -> rerun `tests/test_v3_trainer.py` (2 N4 + 2 replay tests skip without it).
+- [ ] Trainer builds `JokerOrderLayer(..., exposure=False)` for v3 (S4b flag).
+- [ ] Trainer reads back the native env's effective `reward_mode`, `shop_visit_cap`, `max_steps` into the startup check
+      (S4a's check covers PPO settings, not these).
+- [ ] `evaluate.make_env` accepts `obs_version="v3"`, `reward_mode`, `shop_visit_cap`; `v3_eval` `ENV_ARGS`/`env_flags`
+      match S4a's manifest names (`args.reward`, `args.shop_visit_cap`, `args.max_steps`).
+- [ ] If S2 adds a v3 digest to the manifest, check it in `v3_eval.copy_spec` beside `v2_digest`.
+- [ ] Rerun `test_v3_ao1`/`test_v3_eval` with v3 flags; confirm a v3 shop table still holds jokers - 1
+      SwapJokersLeft entries (also after the visit cap), or AO1's cheap joker count silently skips.
+- [ ] After a `--resume` the joker layer's deal names and counters must be set (S4a's replay does not call `reset()`).
+- [ ] BuyAndUse / RerollBoss mechanic counts on real games once S1 lands.
+- [ ] Known pre-existing failures on Linux: `test_rs_first_campaign` (4, official-wheel folder name),
+      `test_shop09_versioning::test_trained_version_registry_covers_ov2_models` (fails at c9893ee78).
+- [ ] Recipe line additions noted by S4a: `--policy v3 --discard-menu --shop-actions --timesteps --schedule-steps`,
+      `--stop-at 07:40`, `--torch-threads 2 --native-threads 3`.
+- [ ] Owner decision on caps (P0): rows and actions constants.
