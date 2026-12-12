@@ -145,3 +145,23 @@ The document root is `~/personal_projects/balatro_rl/archive/site-548855dd/site`
 Mac Serve proxies private HTTP 8080 to it. All seven HTTP bodies matched Linux SHA-256 at 05:01 SGT.
 The [Mac site](http://agamjyots-macbook-pro.taile462c1.ts.net:8080/) needs the Mac awake with the user logged in.
 It is a snapshot. Publish a new verified export and point the LaunchAgent at it for later results.
+
+## GitHub rescue heads and initial v3 tips
+
+The [push record](pushed_from_linux.md) explains the rescue. The run branch continues to advance.
+
+| Branch on GitHub | Head | What it preserves |
+|---|---|---|
+| `linux-rescue/main` | `502564cd057adfd59c6213da89cd7ee7361efd6a` | Linux main's review rule change |
+| `backup/linux-stale-shop21-start-2026-11-16` | `ebaed8697e3fe74ff426b951cc495a5791bd0730` | Shop 21 merge and stale start row at 4b2ee521 |
+| `linux-rescue/round32` | `7311bf3b0ee0b099293064139597fa62a28b3dfe` | 620 untracked Round 32 review outputs |
+| `linux-rescue/tree` | `c7054368de4eefec7f159e22287de18d87aa3253` | 39 files including three acceptance scripts in the nested detached checkout |
+| `linux-rescue/round34-698c39afa3637f3f` | `964e5bbfb6cc2bc108723fc31891796065c00bfa` | Failed decomposition command output |
+| `v3-build` | `e6a502a81425287d2596bfcc9a879f4677700a89` | Build, tests and builder briefs |
+| `v3-night1-run` | `6542aaad1d98c87fc9c27fc9cba95d9af60ba622` | Live run at inventory, including the extension to 11:00 SGT |
+| `linux-rescue/reflog-1176ea58` | `1176ea582958d742f8df004f8d73feed5f6748d4` | Round 32 first review tests |
+| `linux-rescue/reflog-ae2a1e02` | `ae2a1e02115c9374b58ea1136b9e7d2b3377e7d0` | Round 32 second review tests |
+| `linux-rescue/reflog-8d0ac011` | `8d0ac01133ad4b7fd0a98d3c565914b6e0aa0733` | Shop 26 campaign row |
+| `linux-rescue/reflog-e46e7154` | `e46e715494535478fd82e965b7743a2244a91221` | Shop 26 C2-O readout and test |
+| `linux-rescue/reflog-e7088d8f` | `e7088d8f4feff173015bf27d6e864ad6bd552207` | Shop 26 C1 readout, fixtures and test |
+| `linux-rescue/reflog-f113e262` | `f113e262fa215b4f18482be814b29d2bf90fce06` | Project goal wording |

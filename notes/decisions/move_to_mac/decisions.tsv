@@ -5,3 +5,4 @@ ts	phase	decision	why	evidence	result
 2026-12-13T05:09:24+08:00	site	Serve the current snapshot from a LaunchAgent	Mac home pages were stale and the app refused direct file serving	facts.md	seven tailnet hashes matched
 2026-12-13T05:09:24+08:00	review	Rescue six reflog commits and copy private refs privately	Opus identified the last references in worktrees	pushed_from_linux.md	verified
 2026-12-13T05:09:24+08:00	review	Reject intermediate links and include nested evidence	Sol identified a false match and missing scratch	transfer.py	symlink case rejected and 1322 files added
+2026-12-13T05:51:56+08:00	scope	Exclude outstanding Round 32 through Round 34 files	Owner has moved from frozen policies with scripts to learning decisions in v3	deleted.md	Keep earlier arrivals and all Linux backups

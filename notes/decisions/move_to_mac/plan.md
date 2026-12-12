@@ -1,7 +1,9 @@
 # Move balatro_rl to the Mac
 
-The Mac becomes the only balatro_rl development and compute host. Linux stays online for all other projects. Keep both v3 histories and all data.
-The owner's latest copy instruction supersedes the proposal to discard pre-v3 data.
+The Mac becomes the only balatro_rl development and compute host. Linux stays online for all other projects. Keep both v3 histories and the data below.
+The owner excluded Round 32 through Round 34 files still outstanding after the concurrent disk cleanup.
+Keep earlier arrivals. The frozen policy and scripted decisions from those experiments are outside the v3 training plan.
+The v3 build plan keeps AO1 joker reordering as its one scripted exception.
 Use the Mac home at `~/personal_projects/balatro_rl`. All times below are SGT on 13 December 2026.
 
 ## Authority and decisions
@@ -17,8 +19,8 @@ Keep the Linux service available during cutover. No host shutdown, shared cache 
 1. [x] [Rescue the Linux branches](pushed_from_linux.md). Compare origin's actual tips. Keep the shared branches unchanged.
    Keep T3 checkpoints local and preserve the local repository. The nightly team pushes its later heartbeats.
 2. [ ] Copy the home data and the two smaller backup directories first. Then copy all untracked and ignored worktree data,
-   including Round 32, the nested review and old diagnostics. Include model evidence outside the home.
-   Enumerate with `git ls-files --others -z` in each checkout, including nested checkouts separately. Walk the 882 synthetic G5 repositories without their Git internals.
+   including the surviving nested review and old diagnostics. Apply the Round 32–34 exclusion above. Include model evidence outside the home.
+   Use `transfer.py inventory` to expand directory records from `git ls-files --others -z`. Walk the 882 synthetic G5 repositories without their Git internals. Inspect detached checkouts separately.
    Skip Git internals, environments, build caches, compiled Python caches and the active migration's own notes.
    Record symlink targets separately without following them. Count file contents in decimal GB.
 3. [ ] Use one `rsync -ptR --ignore-existing --files-from=LIST --rsync-path='nice -n 19 rsync'` over SSH
@@ -33,11 +35,11 @@ Keep the Linux service available during cutover. No host shutdown, shared cache 
 5. [ ] Read each transferred file on the Mac and on Linux. Require the same relative path, byte count and SHA-256.
    Commit `copy_manifest.tsv.gz` with path, bytes, sha256 and ok, plus a summary of omitted files and links.
    Recheck source paths and Git status before any cleanup. A new, changed or unreadable file blocks its checkout.
-6. [ ] On the Mac, fetch the pushed branches without switching the home checkout. Check tips against GitHub.
+6. [x] On the Mac, fetch the pushed branches without switching the home checkout. Check tips against GitHub.
    Preserve the Mac's existing environments. Its v3 native module points into the job tree. Keep that tree in place.
-   Use a clean worktree at the selected v3 head for future coding. Never merge divergent build and run histories implicitly.
+   Open the existing Mac home in Mac T3. Choose a v3 branch there after the run ends. Never merge divergent build and run histories implicitly.
    No change to training code is planned. Run the minimum relevant tests after 11:00 if code paths change.
-7. [ ] Publish a new site snapshot from the Mac repository's verified origin/main under a new directory in the Mac home.
+7. [x] Publish a new site snapshot from the Mac repository's verified origin/main under a new directory in the Mac home.
    The existing Mac dashboard and notebook are older. Serve just the seven HTML files on a free tailnet-only port.
    Prefer direct Tailscale Serve. If unavailable, use a loopback Python listener supervised by a user LaunchAgent.
    Compare all seven HTTP bodies through the tailnet against live Linux file hashes. Preserve unrelated routes and public Funnel settings.
@@ -46,7 +48,7 @@ Keep the Linux service available during cutover. No host shutdown, shared cache 
    [The consolidated list](linux_paths.tsv) gives exact absolute paths, inclusive allocated bytes and required evidence.
    Recheck each checkout below. Record every removal and refusal in `deleted.md`. Measure actual freed space separately.
 9. [ ] Report the copy and cleanup to the owner and notify the run team. Keep T3 online.
-   Register the existing home in the linked Mac environment for future balatro_rl threads.
+   Add the existing home from the local Mac T3 application for future balatro_rl threads.
    Confirm the project root. Existing Linux sessions finish where they started.
    Keep the Linux T3 server, its history and settings, MLA and all other projects in place.
 
