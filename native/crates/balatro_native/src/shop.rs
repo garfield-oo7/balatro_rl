@@ -48,8 +48,6 @@ const USE: u8 = 11;
 const REDEEM: u8 = 12;
 const OPEN: u8 = 13;
 const PICK: u8 = 14;
-/// BuyAndUse (obs v3 only: v1/v2 tables never hold it).
-const BUY_USE: u8 = 22;
 const TYPE0: usize = 0;
 const COST: usize = 10;
 const AFFORD: usize = 11;
@@ -65,19 +63,11 @@ const D_PLAYING_CARD: usize = 15;
 const D_JOKER: usize = 15;
 const D_CONSUMABLE: usize = 7;
 const D_SHOP: usize = 9;
-// obs v3 (build plan 2.2): columns past v2's 62.
-/// BUYUSE: the type flag of a BuyAndUse row (its TYPE one-hot stays zero: type 22 is not one of the ten shop types).
-const BUYUSE: usize = 62;
-/// TGT0 / TGT1 / TGT2: the public hand-card row of a targeting row's first, second and third target card (hand order).
-const TGT0: usize = 63;
-const TGT1: usize = TGT0 + D_PLAYING_CARD;
-const TGT2: usize = TGT1 + D_PLAYING_CARD;
-const _: () = assert!(TGT2 + D_PLAYING_CARD == SHOP_FEATURES_V3);
 
 /// `shop_view.TARGET_LISTS` as snapshot area names (`rust_shop_state.AREAS`).
 fn target_area(t: u8) -> Option<&'static str> {
     match t {
-        BUY | BUY_USE => Some("shop_jokers"),
+        BUY => Some("shop_jokers"),
         SELL_JOKER => Some("jokers"),
         SELL_CONS | USE => Some("consumables"),
         REDEEM => Some("shop_vouchers"),
@@ -697,7 +687,7 @@ fn can_use(c: &CardV, raw: &Raw) -> Result<bool, ObsError> {
 // ------------------------------------------------------------------------------------------------ the rows
 /// `_cost(raw, t, card)`.
 fn row_cost(raw: &Raw, t: u8, card: Option<&CardV>) -> Result<f64, ObsError> {
-    if matches!(t, BUY | REDEEM | OPEN | BUY_USE)
+    if matches!(t, BUY | REDEEM | OPEN)
         && let Some(c) = card
     {
         // int(getattr(card, "cost", 0) or 0)
@@ -720,7 +710,7 @@ fn row_cost(raw: &Raw, t: u8, card: Option<&CardV>) -> Result<f64, ObsError> {
 /// (shop08 plan 3.3) a SwapJokersLeft row in phase `shop` describes the moving joker j: `JOKER` = `encode_joker` of
 /// joker j, `KEY` its center key id, `ENTITY` (j + 1) / 10, `AFFORD` 1, `VALID` 1, `SWAP` 1; every other column 0.
 pub fn describe(snap: &Value, phase: Phase, table: &[TableEntry], cap: usize, swaps: bool) -> Result<Vec<f32>, ObsError> {
-    describe_rows(snap, phase, table, cap, swaps, false, false)
+    describe_with(snap, phase, table, cap, swaps, false)
 }
 
 /// [`describe`] with `public` (shop09 obs v2, `describe(..., public=True)`): each CARD block passes through
@@ -733,43 +723,12 @@ pub fn describe_with(
     swaps: bool,
     public: bool,
 ) -> Result<Vec<f32>, ObsError> {
-    describe_rows(snap, phase, table, cap, swaps, public, false)
-}
-
-/// The public hand-card rows (`encode_playing_card` at the hand index, then `scrub_shop_card`, as the CARD block), the
-/// TGT0/TGT1/TGT2 blocks of obs v3.
-fn hand_rows(raw: &Raw) -> Result<Vec<[f32; D_PLAYING_CARD]>, ObsError> {
-    let mut rows = Vec::new();
-    for (i, d) in raw.area("hand").iter().enumerate() {
-        let c = CardV::new(d)?;
-        let mut v = [0.0f32; D_PLAYING_CARD];
-        encode_playing_card(&c, i as u32, &mut v)?;
-        crate::public::scrub_shop_card(&mut v, c.center == crate::public::STONE, c.facing_back());
-        rows.push(v);
-    }
-    Ok(rows)
-}
-
-/// [`describe_with`] with `v3` (obs v3, build plan 2.2; `public` and no swaps): rows of `SHOP_FEATURES_V3`; a BuyAndUse
-/// row is a BuyCard row of the item it buys with BUYUSE set instead of a TYPE column (NCARDS 0: the engine picks its
-/// targets); a UseConsumable / PickPackCard row with card targets (Aura's single target included) carries the first
-/// three targets' hand-card rows in TGT0, TGT1 and TGT2 (a 3-target Tarot's rows are distinct; no target takes more).
-fn describe_rows(
-    snap: &Value,
-    phase: Phase,
-    table: &[TableEntry],
-    cap: usize,
-    swaps: bool,
-    public: bool,
-    v3: bool,
-) -> Result<Vec<f32>, ObsError> {
-    let nf = if v3 { SHOP_FEATURES_V3 } else { n_features(swaps) };
+    let nf = n_features(swaps);
     let mut out = vec![0.0f32; cap * nf];
     if !SHOP_PHASES.contains(&phase) {
         return Ok(out);
     }
     let raw = Raw::new(snap)?;
-    let mut hand: Option<Vec<[f32; D_PLAYING_CARD]>> = None;
     for (i, fa) in table.iter().take(cap).enumerate() {
         let t = fa.action_type;
         if swaps && t == SWAP_J_L && phase == Phase::Shop {
@@ -785,13 +744,11 @@ fn describe_rows(
             row[SWAP] = 1.0;
             continue;
         }
-        let type_col = match t {
-            REROLL..=PICK => TYPE0 + usize::from(t - REROLL),
-            BUY_USE if v3 => BUYUSE,
-            _ => continue,
-        };
+        if !(REROLL..=PICK).contains(&t) {
+            continue;
+        }
         let row = &mut out[i * nf..(i + 1) * nf];
-        row[type_col] = 1.0;
+        row[TYPE0 + usize::from(t - REROLL)] = 1.0;
         let e = fa.entity;
         let pool = target_area(t).map_or(&[][..], |a| raw.area(a));
         let card = match e {
@@ -805,7 +762,7 @@ fn describe_rows(
         if let Some(c) = &card {
             let e = e.expect("a card has an entity");
             let s = c.set();
-            if matches!(t, BUY | REDEEM | OPEN | BUY_USE) {
+            if matches!(t, BUY | REDEEM | OPEN) {
                 encode_shop_item(c, &raw, &mut row[SHOP0..SHOP0 + D_SHOP])?;
             }
             if s == "Joker" {
@@ -830,19 +787,6 @@ fn describe_rows(
         };
         row[NCARDS] = (fa.cards.as_ref().map_or(0, Vec::len) as f64 / 5.0) as f32;
         row[VALID] = 1.0;
-        if v3 && matches!(t, USE | PICK) {
-            let targets = fa.cards.as_deref().unwrap_or(&[]);
-            if !targets.is_empty() {
-                let hand = match &mut hand {
-                    Some(h) => h,
-                    None => hand.insert(hand_rows(&raw)?),
-                };
-                for (&k, col) in targets.iter().zip([TGT0, TGT1, TGT2]) {
-                    let src = hand.get(k as usize).ok_or_else(|| bad(format!("target card {k} past the hand")))?;
-                    row[col..col + D_PLAYING_CARD].copy_from_slice(src);
-                }
-            }
-        }
     }
     Ok(out)
 }
@@ -871,14 +815,15 @@ pub fn shop_actions_public(game: &Game, table: &[TableEntry], cap: usize, swaps:
     describe_with(&game.snapshot(), phase, table, cap, swaps, true)
 }
 
-/// obs v3 (build plan 2.2): `cap` rows of `SHOP_FEATURES_V3` ([`describe_rows`] with `public` and `v3`): columns 0-61
-/// as v2's public rows, 62 BUYUSE, 63-77 TGT0, 78-92 TGT1, 93-107 TGT2.
+/// obs v3 (build plan 2.2): the v2 public rows ([`shop_actions_public`], no swaps) widened to `SHOP_FEATURES_V3`
+/// columns, `cap` rows. Columns 62 (BUYUSE) and 63-92 (TGT0, TGT1) are zero until S1 fills them.
 pub fn shop_actions_v3(game: &Game, table: &[TableEntry], cap: usize) -> Result<Vec<f32>, ObsError> {
-    let phase = game.gs.phase;
-    if !SHOP_PHASES.contains(&phase) {
-        return Ok(vec![0.0f32; cap * SHOP_FEATURES_V3]);
+    let v2 = shop_actions_public(game, table, cap, false)?;
+    let mut out = vec![0.0f32; cap * SHOP_FEATURES_V3];
+    for (dst, src) in out.chunks_exact_mut(SHOP_FEATURES_V3).zip(v2.chunks_exact(N_FEATURES)) {
+        dst[..N_FEATURES].copy_from_slice(src);
     }
-    describe_rows(&game.snapshot(), phase, table, cap, false, true, true)
+    Ok(out)
 }
 
 /// `ShopActionsWrapper.over_cap` (per episode): shop-phase observations whose table is longer than the cap.

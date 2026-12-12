@@ -57,15 +57,6 @@ N_FEATURES = 62
 # only under the flag (rust_shop_view.describe, native shop.rs `n_features`).
 SWAP = 62
 N_FEATURES_SWAPS = 63
-# obs v3 (notes/decisions/v3/build_plan.md 2.2; rust_shop_view.describe(..., v3=True), native shop.rs `describe_rows`):
-# 108 columns (v3_shapes.SHOP_FEATURES_V3). A BuyAndUse row (type 22) is a BuyCard row of the item it buys with BUYUSE
-# set instead of a TYPE column; a targeting UseConsumable / PickPackCard row carries its target cards' public hand-card
-# rows (hand order; no consumable takes more than 3) in TGT0, TGT1 and TGT2.
-BUY_USE = 22
-BUYUSE = 62
-TGT0 = slice(63, 78)
-TGT1 = slice(78, 93)
-TGT2 = slice(93, 108)
 
 
 def n_features(swaps: bool = False) -> int:

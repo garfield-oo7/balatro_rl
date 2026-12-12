@@ -23,8 +23,7 @@ import gymnasium as gym
 import numpy as np
 
 import balatro_native as bn
-import v3_shapes
-from v3_shapes import ACTIONS_V3, D_V3, MAX_COUNTS_V3, SHOP_FEATURES_V3, SHOP_ROWS_V3
+from v3_shapes import ACTIONS_V3, D_V3, MAX_COUNTS_V3, SHOP_ACTIONS_DTYPE_V3, SHOP_FEATURES_V3, SHOP_ROWS_V3
 
 STUB_PIECES: tuple[str, ...] = ()   # every piece (A-E, O) merged; integration gates in plan.md
 
@@ -63,7 +62,7 @@ def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = 
     if shop_rows is not None:
         width = SHOP_FEATURES_V3 if v3 else SHOP_FEATURES + int(shop_swaps)
         s["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(shop_rows, width),
-                                          dtype=v3_shapes.SHOP_ACTIONS_DTYPE_V3 if v3 else np.float32)
+                                          dtype=SHOP_ACTIONS_DTYPE_V3 if v3 else np.float32)
     if v3:
         s["v3"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(D_V3,), dtype=np.float32)
     return gym.spaces.Dict(s)
@@ -117,8 +116,6 @@ class NativeEnv(gym.Env):
         self.observation_space = observation_space(actions, discard_menu, rows, shop_swaps, obs_version)
         self.action_space = gym.spaces.Discrete(actions)
         self._shapes = bn.shapes(actions, discard_menu, rows, shop_swaps, obs_version)
-        # the module returns float32 bytes; keys stored in another dtype (v3 shop_actions) are cast to the space's
-        self._dtypes = {k: sp.dtype for k, sp in self.observation_space.spaces.items() if sp.dtype != np.float32}
         self.shop_swaps = shop_swaps
         self.seed_prefix = seed_prefix
         self.obs_version = obs_version
@@ -128,15 +125,11 @@ class NativeEnv(gym.Env):
     def reset(self, *, seed: int | None = None, options=None):
         super().reset(seed=seed)
         raw, info = self._env.reset(None if seed is None else int(seed))
-        return self._arrays(raw), bn.as_info(info)
+        return bn.as_arrays(raw, self._shapes), bn.as_info(info)
 
     def step(self, action):
         raw, reward, term, trunc, info = self._env.step(int(action))
-        return self._arrays(raw), float(reward), bool(term), bool(trunc), bn.as_info(info)
-
-    def _arrays(self, raw: dict) -> dict[str, np.ndarray]:
-        """The module's raw observation as arrays of the space's shapes and dtypes."""
-        return bn.as_arrays(raw, self._shapes, self._dtypes)
+        return bn.as_arrays(raw, self._shapes), float(reward), bool(term), bool(trunc), bn.as_info(info)
 
     def action_masks(self) -> np.ndarray:
         return np.frombuffer(self._env.action_masks(), dtype=np.uint8).astype(bool)
@@ -144,7 +137,7 @@ class NativeEnv(gym.Env):
     def inject_snapshot(self, text: str) -> dict:
         """G9 injection only (`notes/decisions/rust_port/native_obs/build/inject_steps.py`): `replace_state(text)` on the
         live game, then the stack's refresh (`NativeEnv::inject_snapshot`); returns the refreshed observation."""
-        return self._arrays(self._env.inject_snapshot(text))
+        return bn.as_arrays(self._env.inject_snapshot(text), self._shapes)
 
     def table_tuples(self) -> list:
         return [[t, e, None if c is None else list(c)] for t, e, c in self._env.table_tuples()]

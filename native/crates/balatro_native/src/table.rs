@@ -119,8 +119,7 @@ fn card_actions(t: u8, e: Option<u32>, legal: &[u32], min_select: usize, max_sel
 
 /// `_enumerate_actions(mask, info)` for the live `game` at `phase`, with the vanilla `mask` of that state
 /// (`env_view`'s mask, legality "vanilla", free moves allowed), drawing from `rng`, capped at `max_actions`
-/// (500 or 640; `_jw.MAX_ACTIONS`). `v3_types` (obs v3) enumerates types 21 and 22 instead of skipping them (edit (a)
-/// off). Python's only caught error (the ValueError of `consumable_target_info` for a
+/// (500 or 640; `_jw.MAX_ACTIONS`). Python's only caught error (the ValueError of `consumable_target_info` for a
 /// missing card) skips the entity, as in Python; nothing else here can fail.
 pub fn enumerate(
     game: &Game,
@@ -128,8 +127,33 @@ pub fn enumerate(
     phase: Phase,
     rng: &mut NpRng,
     max_actions: usize,
-    v3_types: bool,
 ) -> Result<Vec<TableEntry>, ObsError> {
+    enumerate_with(game, mask, phase, rng, max_actions, false).map(|(t, _)| t)
+}
+
+/// obs v3 (build plan 2.2, 2.4): [`enumerate`] with types 21 (RerollBoss) and 22 (BuyAndUse) enumerated (edit (a)
+/// off), and a whole-table subsample that never moves PlayHand/Discard: past `max_actions` the `count(type <= 1)`
+/// entries (the first ones, in type order) are kept and only the rest is subsampled to `max_actions` minus that count.
+/// Returns the table and whether it was subsampled (`table/subsampled`). Python twin: `CompatGymEnv._enumerate_actions`
+/// with `obs_version="v3"`.
+pub fn enumerate_v3(
+    game: &Game,
+    mask: &ActionMask,
+    phase: Phase,
+    rng: &mut NpRng,
+    max_actions: usize,
+) -> Result<(Vec<TableEntry>, bool), ObsError> {
+    enumerate_with(game, mask, phase, rng, max_actions, true)
+}
+
+fn enumerate_with(
+    game: &Game,
+    mask: &ActionMask,
+    phase: Phase,
+    rng: &mut NpRng,
+    max_actions: usize,
+    v3: bool,
+) -> Result<(Vec<TableEntry>, bool), ObsError> {
     let areas = &game.gs.areas;
     let n_hand = mask.card_mask.len();
     let n_jokers = areas.jokers().len();
@@ -144,7 +168,7 @@ pub fn enumerate(
 
     for ti in 0..NUM_ACTION_TYPES {
         let t = ti as u8;
-        if !v3_types && SKIPPED.contains(&t) {
+        if !v3 && SKIPPED.contains(&t) {
             continue;
         }
         if is_idle(t) {
@@ -209,7 +233,16 @@ pub fn enumerate(
         }
     }
 
-    Ok(subsample(actions, max_actions, rng))
+    if !v3 {
+        return Ok((subsample(actions, max_actions, rng), false));
+    }
+    if actions.len() <= max_actions {
+        return Ok((actions, false));
+    }
+    let keep = actions.iter().filter(|e| is_card_only(e.action_type)).count();
+    let rest = actions.split_off(keep);
+    actions.extend(subsample(rest, max_actions - keep, rng));
+    Ok((actions, true))
 }
 
 /// shop05 crash guard version (`balatro_wrappers.BELL_GUARD_VERSION`).

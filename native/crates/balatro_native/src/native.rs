@@ -171,6 +171,8 @@ pub struct NativeEnv {
     pub dseed: Option<u32>,
     /// `ShopActionsWrapper.over_cap` (piece S; per episode).
     pub over_cap: OverCap,
+    /// obs v3 (build plan 2.2): states whose table was subsampled this episode (`CompatGymEnv.table_subsampled`).
+    pub subsampled: i64,
     /// The step cap the env was built with; `step_scripted` raises `base.max_steps` and `reset` restores this.
     cap: u64,
 }
@@ -194,6 +196,7 @@ impl NativeEnv {
             bounds: None,
             dseed: None,
             over_cap: OverCap::default(),
+            subsampled: 0,
         }
     }
 
@@ -207,9 +210,16 @@ impl NativeEnv {
             Vec::new()
         } else {
             let actions = self.cfg.actions;
-            let v3_types = self.cfg.obs_version == ObsVersion::V3; // build plan 2.4: RerollBoss and BuyAndUse
+            let v3 = self.cfg.obs_version == ObsVersion::V3;
             let (game, mask, rng) = self.base.table_inputs()?;
-            table::enumerate(game, mask, game.gs.phase, rng, actions, v3_types)?
+            if v3 {
+                // build plan 2.2, 2.4: RerollBoss and BuyAndUse; PlayHand/Discard never subsampled
+                let (table, subsampled) = table::enumerate_v3(game, mask, game.gs.phase, rng, actions)?;
+                self.subsampled += i64::from(subsampled);
+                table
+            } else {
+                table::enumerate(game, mask, game.gs.phase, rng, actions)?
+            }
         };
         Ok(())
     }
@@ -218,6 +228,7 @@ impl NativeEnv {
     pub fn reset(&mut self, seed: Option<u128>) -> Result<(Obs, Info), ObsError> {
         // CompatGymEnv.reset: RNG (inside BaseEnv::reset), obs_compat.new_episode, base reset, table, obs, apply.
         self.ws.obs_compat.new_episode();
+        self.subsampled = 0;
         self.base.max_steps = self.cap; // shop26 Stage C: undo the scripted steps' cap raises (unchanged without them)
         self.base.reset(seed)?;
         if self.cfg.obs_version.is_public() {
@@ -337,6 +348,9 @@ impl NativeEnv {
         if self.augment_shop(&mut obs)? && (terminated || truncated) {
             info_set(&mut info, "shop/table_over_cap/shop", InfoValue::int(self.over_cap.shop));
             info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::int(self.over_cap.pack_opening));
+            if self.cfg.obs_version == ObsVersion::V3 {
+                info_set(&mut info, "table/subsampled", InfoValue::int(self.subsampled));
+            }
         }
         Ok(StepOut { obs, reward, terminated, truncated, info })
     }

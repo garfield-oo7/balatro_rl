@@ -53,14 +53,9 @@ def shapes(actions: int, discard_menu: bool, shop_rows: int | None = None, shop_
     return s
 
 
-def as_arrays(raw: dict, shape_of: dict, dtype_of: dict | None = None) -> dict[str, np.ndarray]:
-    """Each fresh bytearray as a float32 array of its shape (np.frombuffer: no copy, the bytearray is new per call); a
-    key in `dtype_of` is cast to that storage dtype (obs v3 `shop_actions`, v3_shapes.SHOP_ACTIONS_DTYPE_V3)."""
-    out = {k: np.frombuffer(v, dtype=np.float32).reshape(shape_of[k]) for k, v in raw.items()}
-    for k, dt in (dtype_of or {}).items():
-        if k in out:
-            out[k] = out[k].astype(dt)
-    return out
+def as_arrays(raw: dict, shape_of: dict) -> dict[str, np.ndarray]:
+    """Each fresh bytearray as a float32 array of its shape (np.frombuffer: no copy, the bytearray is new per call)."""
+    return {k: np.frombuffer(v, dtype=np.float32).reshape(shape_of[k]) for k, v in raw.items()}
 
 
 def as_info(info: dict) -> dict:

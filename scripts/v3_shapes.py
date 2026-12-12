@@ -15,10 +15,9 @@ MAX_COUNTS_V3 = (8, 8, 4, 10, 5)
 D_V3 = 184
 #: shop rows: the default cap of `shop_actions` under v3 (build plan 2.2)
 SHOP_ROWS_V3 = 192
-#: shop row width: columns 0-61 as v2, 62 BUYUSE, 63-77 TGT0, 78-92 TGT1, 93-107 TGT2 (build plan 2.2; the third target
-#: block is the build thread's 12 Dec fix, so the 3-target Tarots' rows are distinct)
-SHOP_FEATURES_V3 = 108
-#: the action-table size (Discrete(n), mask and menu length) of every v3 env
-ACTIONS_V3 = 640
+#: shop row width: columns 0-61 as v2, 62 BUYUSE, 63-77 TGT0, 78-92 TGT1 (build plan 2.2)
+SHOP_FEATURES_V3 = 93
+#: the action-table size (Discrete(n), mask and menu length) of every v3 env (owner decision D-caps, build plan 2.2)
+ACTIONS_V3 = 2304
 #: storage dtype of the `shop_actions` key under v3 (float16 would halve rollout-buffer memory; not built)
 SHOP_ACTIONS_DTYPE_V3 = np.float32

@@ -23,7 +23,7 @@ fn g1_e_injected_branches() {
         let game = Game::from_snapshot(&snap).unwrap();
         let mask = ActionMask::of(&game, Legality::Vanilla);
         let mut rng = NpRng::default_rng(u128::from(c["rng_seed"].as_u64().unwrap()));
-        let t = table::enumerate(&game, &mask, game.gs.phase, &mut rng, a, false).unwrap();
+        let t = table::enumerate(&game, &mask, game.gs.phase, &mut rng, a).unwrap();
         let want: Vec<_> = c["table"].as_array().unwrap().iter().map(table_entry).collect();
         assert_eq!(t, want, "{name}: table");
         let st = rng.state();

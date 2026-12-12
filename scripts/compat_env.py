@@ -196,6 +196,7 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
         self._hand_memo: tuple | None = None
         self.last_mask = None                         # the last GameActionMask (reset or step)
         self.not_ported_count = 0                     # gate T9
+        self.table_subsampled = 0                     # obs v3: states whose table was subsampled this episode
         self.hand_reads = 0                           # Game.hand reads through hand_view (test K2)
         self.obs_compat = ObsCompat()
         super().__init__(**kwargs)
@@ -228,6 +229,7 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
             self._np_rng = np.random.default_rng(seed)  # 42404f6 :254; an unseeded reset keeps the generator
         self._hand_memo = None
         self.obs_compat.new_episode()
+        self.table_subsampled = 0
         obs, info = super().reset(seed=seed, options=options)  # calls _enumerate_actions, which keeps the mask
         self.obs_compat.apply(obs["global"], self.live_game)
         return obs, info
@@ -350,7 +352,13 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
                         else:
                             actions.append(_target_action(t, e_idx))
 
-        if len(actions) > _jw.MAX_ACTIONS:
+        if len(actions) > _jw.MAX_ACTIONS and self.obs_version == "v3":
+            # v3 build plan 2.2: PlayHand/Discard (the first entries, in type order) never move; only the rest is
+            # subsampled (native twin: table.rs `enumerate_v3`)
+            keep = sum(1 for a in actions if int(a.action_type) <= 1)
+            actions = list(actions[:keep]) + list(_subsample(actions[keep:], _jw.MAX_ACTIONS - keep, rng))
+            self.table_subsampled += 1
+        elif len(actions) > _jw.MAX_ACTIONS:
             actions = _subsample(actions, _jw.MAX_ACTIONS, rng)
         return actions
 

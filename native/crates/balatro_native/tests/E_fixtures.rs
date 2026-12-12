@@ -132,7 +132,7 @@ fn g1_e_table_rng_masks() {
             let game = game_of(snap);
             let mask = ActionMask::of(&game, Legality::Vanilla);
             let mut rng = NpRng::from_state(before);
-            let table = table::enumerate(&game, &mask, game.gs.phase, &mut rng, a, false).expect("enumerate");
+            let table = table::enumerate(&game, &mask, game.gs.phase, &mut rng, a).expect("enumerate");
             c.compared += 1;
             n_file += 1;
 
@@ -266,7 +266,7 @@ fn speed_enumerate_8_cards() {
             for _ in 0..5000 {
                 let mut rng = rng0.clone();
                 let t0 = Instant::now();
-                let table = table::enumerate(&game, &mask, game.gs.phase, &mut rng, a, false).unwrap();
+                let table = table::enumerate(&game, &mask, game.gs.phase, &mut rng, a).unwrap();
                 times.push(t0.elapsed().as_nanos());
                 len = std::hint::black_box(table).len();
             }
