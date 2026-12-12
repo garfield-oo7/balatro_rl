@@ -289,9 +289,13 @@ class RunWrapper(gym.Wrapper):
             self.swaps = ssr.SwapCounter()
 
     # --- state helpers -------------------------------------------------
-    @property
-    def r_step(self) -> float:
-        return self.rewards.step
+    # the mode's reward terms, read-only (the table is the one source; v3 build plan 2.5)
+    r_step = property(lambda self: self.rewards.step)
+    r_blind = property(lambda self: self.rewards.blind)
+    r_ante = property(lambda self: self.rewards.ante)
+    r_win = property(lambda self: self.rewards.win)
+    r_loss = property(lambda self: self.rewards.loss)
+    r_truncation = property(lambda self: self.rewards.truncation)
 
     def _capped(self) -> bool:
         """The visit has used its cap: the agent mask keeps only the exit (native `Rules::capped`)."""
@@ -416,7 +420,7 @@ class RunWrapper(gym.Wrapper):
         info["run/won"] = won
         info["run/agent_steps"] = self._agent_steps
         info["run/action_counts"] = dict(self._action_counts)   # agent steps by jackdaw action type name
-        if self.shop_visit_cap is not None:
+        if getattr(self, "shop_visit_cap", None) is not None:
             info["run/forced_exits"] = self._forced_exits
         if getattr(self, "swaps", None) is not None:  # shop08: the episode's agent-swap counts (flag on only)
             info.update(self.swaps.readout("swap"))
