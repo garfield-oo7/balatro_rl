@@ -6,8 +6,8 @@
   (`shop09_support`, the native env kept in sync through snapshots), decorated with enhancements, editions, seals and
   Stones, then installed on both routes. Each state is compared with three random determinizations of itself: the draw
   pile scrambled, every face-down hand card exchanged with an unseen-pool card (The Mark: a face card), every Stone's
-  hidden base changed, face-down jokers permuted, and (when `public_view.hidden_mode` is CONCEALED, a face-down card
-  possibly discarded) discard-pile cards exchanged with draw-pile cards. Every observation key, the table and the mask
+  hidden base changed, face-down jokers permuted, and (when the state is CONCEALED, a face-down card possibly
+  discarded) every discard-pile card exchanged with a draw-pile card of another rank and suit. Every observation key, the table and the mask
   must be bit-identical, and the Python route must equal the native route.
 - The boss and tag orders: the literal `BOSS_KEYS` / `TAG_KEYS` equal jackdaw's tables (the wheel's data here, the
   crate's in `cargo test`), and every boss and tag lands on its index on both routes.
@@ -88,6 +88,18 @@ def _to_pack(kind: str):
     return call
 
 
+def _discard_face_down(r):
+    """Discard one face-down hand card (the first)."""
+    i = next(i for i, c in enumerate((r.py if isinstance(r, S.NatRoute) else r).game.hand) if c.face_down)
+    return r.step_type(DISCARD, lambda e: e[2] == [i])[0]
+
+
+def _lose_with_one_card(r):
+    """One hand left, then a single-card play that does not beat the blind: the loss terminal."""
+    (r.py if isinstance(r, S.NatRoute) else r).game._g.debug_set("hands", 1.0)  # noqa: SLF001
+    return r.step_type(PLAY, _single)[0]
+
+
 def _sell_first_joker(r):
     return r.step_type(SELLJ, lambda e: e[1] == 0)[0]
 
@@ -160,11 +172,12 @@ def determinize(d: dict, seed: int, *, mark: bool = False, concealed: bool = Fal
         moved = [jokers[i] for i in fd]
         for i, k in zip(fd, rng.permutation(len(fd))):
             jokers[i] = moved[k]
-    if concealed:
-        disc = area(d, "discard")
-        for x in disc:
-            if deck and rng.random() < 0.7:
-                S.swap_cards(x, deck[int(rng.integers(len(deck)))])
+    if concealed:                       # every discard card changes places with an unlike draw-pile card
+        for x in area(d, "discard"):
+            y = next((c for c in deck if c["base"]["id"] != x["base"]["id"] and c["base"]["suit"] != x["base"]["suit"]),
+                     None)
+            if y is not None:
+                S.swap_cards(x, y)
     return d
 
 
@@ -184,7 +197,9 @@ def states() -> dict[str, tuple[int, list, str, bool]]:
     st["wheel_none_down"] = (_find(wheel, _down_between(0, 0)), wheel, pv.OPEN, False)
     wd = st["wheel_down"][0]
     st["wheel_down_played"] = (wd, wheel + [("step", PLAY, _single)], pv.POOL, False)
-    st["wheel_discarded"] = (wd, wheel + [("step", DISCARD, _single)], pv.CONCEALED, False)
+    st["wheel_discarded"] = (wd, wheel + [("call", _discard_face_down)], pv.CONCEALED, False)
+    st["wheel_round_eval"] = (wd, wheel + [("call", _win_blind)], pv.OPEN, False)
+    st["wheel_loss_terminal"] = (wd, wheel + [("call", _lose_with_one_card)], pv.POOL, False)
     st["wheel_steel_joker"] = (wd, [("boss", "bl_wheel"), ("add", "j_steel_joker"), ("step", SELECT)], pv.POOL, False)
     mark = [("boss", "bl_mark"), ("step", SELECT)]
     st["mark_down"] = (_find(mark, _down_between(1, 7), start=20), mark, pv.POOL, True)
@@ -211,7 +226,8 @@ def states() -> dict[str, tuple[int, list, str, bool]]:
 
 
 STATES = ["blind_select", "blind_select_after_skip", "hand_small", "hand_after_play", "hand_after_discard",
-          "wheel_down", "wheel_none_down", "wheel_down_played", "wheel_discarded", "wheel_steel_joker", "mark_down",
+          "wheel_down", "wheel_none_down", "wheel_down_played", "wheel_discarded", "wheel_round_eval",
+          "wheel_loss_terminal", "wheel_steel_joker", "mark_down",
           "mark_pareidolia", "house_all_down", "house_discarded", "house_luchador_disabled", "fish_down_after_play",
           "acorn_face_down_jokers", "conditional_jokers_hand", "round_eval", "shop", "shop_after_wheel", "arcana_pack",
           "standard_pack"]
@@ -276,6 +292,33 @@ def test_n1_conditional_slices_live():
     assert all(o[sl[k]].any() for k in ("mail", "castle", "ancient", "idol_rank", "todo", "active_boss"))
 
 
+def test_round_end_under_a_gated_boss():
+    """At round eval after beating The Wheel every card is back in the draw pile (OPEN leaks nothing) and jackdaw has
+    already reset the live blind (key ''), so the active-boss slice is zero there; at the loss terminal the face-down
+    card is still in hand (POOL). In hand play the active-boss slice names The Wheel."""
+    d, _ = _base("wheel_down")
+    o = _member(_py(), d)["obs"]["v3"]
+    assert np.flatnonzero(o[28:56]).tolist() == [pv.BOSS_KEYS.index("bl_wheel")]
+    d, _ = _base("wheel_round_eval")
+    assert d["phase"] == "round_eval" and not area(d, "hand") and not area(d, "discard") and d["blind"]["key"] == ""
+    assert not _member(_py(), d)["obs"]["v3"][28:56].any()
+    d, _ = _base("wheel_loss_terminal")
+    assert d["phase"] == "game_over" and any(c.get("facing") == "back" for c in area(d, "hand"))
+
+
+def test_shop_after_a_boss_shows_the_next_ante():
+    """After the boss, cash-out rolls the next ante's tags and boss before the shop: both tag slices and the boss slice
+    name exactly the snapshot's, on both routes."""
+    d, _ = _base("shop_after_wheel")
+    rr = d["round_resets"]
+    assert d["phase"] == "shop" and rr["blind_states"]["Boss"] == "Upcoming" and int(rr["ante"]) == 2
+    p, n = _edit_inject(d)
+    assert np.array_equal(p, n)
+    assert np.flatnonzero(p[0:28]).tolist() == [pv.BOSS_KEYS.index(rr["blind_choices"]["Boss"])]
+    assert np.flatnonzero(p[56:80]).tolist() == [pv.TAG_KEYS.index(rr["blind_tags"]["Small"])]
+    assert np.flatnonzero(p[80:104]).tolist() == [pv.TAG_KEYS.index(rr["blind_tags"]["Big"])]
+
+
 # ------------------------------------------------------------------------------------------------ orders pinned
 def test_key_orders_match_the_wheel_tables():
     from jackdaw.engine.data import load
@@ -321,7 +364,7 @@ def test_every_tag_lands_on_its_index_both_routes():
 
 def test_skip_tags_vanish_once_played_or_skipped():
     """At blind select both tags show; after skipping the Small Blind only the Big one; in hand play on the Big Blind
-    none; after the boss the next ante's tags (rolled at cash-out) show in the shop."""
+    none (after a boss: `test_shop_after_a_boss_shows_the_next_ante`)."""
     o = run_prefix(_nat(), Fixture("t", DEALS[1], []))
     assert o["v3"][56:80].sum() == 1 and o["v3"][80:104].sum() == 1
     o = run_prefix(_nat(), Fixture("t", DEALS[1], [("step", SKIP)]))

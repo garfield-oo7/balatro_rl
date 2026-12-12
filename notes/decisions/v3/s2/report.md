@@ -39,7 +39,11 @@ use the true pool. Not built: it adds wrapper state to both routes and to resume
 - Suit one-hots use jackdaw's encoder order (Hearts, Diamonds, Clubs, Spades); ranks 2..A; hand types `HAND_TYPES`.
 - Skip tags show while that blind's state is `Select` or `Upcoming`. After a boss, cash-out rolls the next ante's tags
   before `reset_blinds`, so the shop shows the coming ante's tags (never stale ones).
-- Active boss: only in `selecting_hand` and `round_eval` (the live blind persists into the shop).
+- Active boss: only in `selecting_hand` and `round_eval` (the live blind persists into the shop). At round eval after a
+  win jackdaw has already reset the live blind to the empty blind (key `""`), so the slice is zero there in practice;
+  the ante's boss slice `v3[0:28]` still names it until cash-out (`test_round_end_under_a_gated_boss`).
+- Round end under a gated boss: at round eval every card is back in the draw pile (OPEN leaks nothing); at the loss
+  terminal the face-down card is still in hand (POOL). Both are N1 states.
 - Python route reads the step's one snapshot (`rust_shop_state.snapshot_of(cache)`, shared with the shop rows). Cost on
   this box: about +2-5 ms per step (v2 10-13 ms, v3 15 ms; 146 steps, noisy). Evaluation route only.
 
@@ -63,3 +67,24 @@ use the true pool. Not built: it adds wrapper state to both routes and to resume
 - `v3[28:56]` outside hand play and round eval; tags once a blind is played or skipped; pool slices when CONCEALED.
 - Negative editions are not counted (`v3[112:115]` is foil, holo, polychrome as the plan lists).
 - Every public fact the plan names was found on both routes (native `GameState`, Python `Game.to_dict()`).
+
+## Checks run (Linux, 2 cores)
+
+- N1: `tests/test_v3_public.py`, 25 states x 3 determinizations on both routes, plus parity, orders, H1 on v3 and
+  lockstep from 7 injected states. Mutation runs (not committed): pool = draw pile only is caught in every POOL state;
+  the plan's literal rule (no CONCEALED mode) is caught in `house_discarded` and `wheel_discarded` on every seed.
+- golden_v12 (v1/v2 byte identity): this head's output is byte-identical (1,594 records) to the c9893ee78 output that the
+  S3 builder produced in its own scratchpad (`golden_c98.jsonl`, sha256 36003d0b...), which is itself identical to its
+  f25c27512 output. I did not build a base module myself.
+- cargo test (`-p balatro_native`): 61 before, 62 after (the new order pin), 1 ignored.
+
+## For the integrator
+
+- `test_v3_parity.test_v3_is_v2_plus_shapes_native` is narrowed here (discard menu skipped; `global` and `hand_summary`
+  skipped under a gated boss; the `v3` key must be non-zero). S1 rewrites the same test for the new shop keys and
+  2,304 actions, so expect a merge conflict there; keep both changes.
+- `tests/test_v3_public.py` builds its routes from `test_v3_parity.PyV3` / `NatV3` (so `V3_FLAGS` and `ACTIONS_V3`), and
+  compares every key, so S1's new shop keys are covered by N1 once merged.
+- `OBS_V3_VERSION` is left at 1 (v3 is unreleased); bump it at integration if the manifest should tell builds apart.
+- `test_round30::test_worker_checks_admission_before_reset_and_before_cached_rows` fails in a fresh worktree because
+  `runs/.../shop13c_s1/manifest.json` is absent (not the digest).
