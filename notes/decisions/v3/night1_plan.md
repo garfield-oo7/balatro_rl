@@ -58,3 +58,11 @@ No V3_DEV evaluation beyond the 10-deal trial; no ablation A run; no change to t
 
 The run thread watches each job with a Monitor until-loop on its log over `ssh mac` and stops before 08:00 SGT. It
 records each launch in `notes/decisions/v3/launch_log.tsv` (time in UTC, the `pmset` line, the head, module sha256).
+
+## After gate A6 (13 Dec, build thread)
+A6 passed for all three copies (run thread, `night1_gate_a6.txt` on `v3-night1-run`): 473-492 steps/s at 10 minutes, then
+630-710 once Firefox on the Mac was closed; overflow and subsample totals 0; RSS max 3.5-3.8 GB; checkpoint 28.6 MB.
+The disk projection (about 4.35 GB including the 1.5 GB job baseline) and RSS sit close to their limits, so the
+running rules after the gate are: past 5 GB projected, report but keep going; hard stop at 8 GB under `jobs/v3/`.
+Memory: stop only if swap grows across 3 heartbeats in a row, memory_pressure free falls below 15%, or a copy passes
+5 GB RSS.
