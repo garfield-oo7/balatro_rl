@@ -6,3 +6,4 @@ ts	phase	decision	why	evidence	result
 2026-12-13T05:09:24+08:00	review	Rescue six reflog commits and copy private refs privately	Opus identified the last references in worktrees	pushed_from_linux.md	verified
 2026-12-13T05:09:24+08:00	review	Reject intermediate links and include nested evidence	Sol identified a false match and missing scratch	transfer.py	symlink case rejected and 1322 files added
 2026-12-13T05:51:56+08:00	scope	Exclude outstanding Round 32 through Round 34 files	Owner has moved from frozen policies with scripts to learning decisions in v3	deleted.md	Keep earlier arrivals and all Linux backups
+2026-12-13T06:17:50+08:00	verification	Accept the reconciled archive	Every file passed SHA-256 and the independently enumerated path list matched	copy_manifest.tsv.gz	65677 files, 47556950885 bytes, 0 mismatches

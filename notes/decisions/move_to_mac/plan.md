@@ -18,21 +18,21 @@ Keep the Linux service available during cutover. No host shutdown, shared cache 
 
 1. [x] [Rescue the Linux branches](pushed_from_linux.md). Compare origin's actual tips. Keep the shared branches unchanged.
    Keep T3 checkpoints local and preserve the local repository. The nightly team pushes its later heartbeats.
-2. [ ] Copy the home data and the two smaller backup directories first. Then copy all untracked and ignored worktree data,
+2. [x] Copy the home data and the two smaller backup directories first. Then copy all untracked and ignored worktree data,
    including the surviving nested review and old diagnostics. Apply the Round 32–34 exclusion above. Include model evidence outside the home.
    Use `transfer.py inventory` to expand directory records from `git ls-files --others -z`. Walk the 882 synthetic G5 repositories without their Git internals. Inspect detached checkouts separately.
    Skip Git internals, environments, build caches, compiled Python caches and the active migration's own notes.
    Record symlink targets separately without following them. Count file contents in decimal GB.
-3. [ ] Use one `rsync -ptR --ignore-existing --files-from=LIST --rsync-path='nice -n 19 rsync'` over SSH
+3. [x] Use one `rsync -ptR --ignore-existing --files-from=LIST --rsync-path='nice -n 19 rsync'` over SSH
    from the Linux user home to a new private Mac directory,
    `~/personal_projects/balatro_rl/archive/from_linux_2026-12-13/`. Retain paths relative to the Linux home.
    Never delete, replace, sync a directory recursively, create a bundle or copy a Python environment.
    Resume interrupted batches with explicit missing lists. A conflicting existing file blocks that path.
-4. [ ] Check each file in `~/balatro_backup/from_mac` by content against Mac originals, archived files and prior backups.
+4. [x] Check each file in `~/balatro_backup/from_mac` by content against Mac originals, archived files and prior backups.
    Use size to narrow candidates, then require equal SHA-256. Include the November lists and check `linux_only.sha256` on the Mac.
    Copy missing payloads only. Exclude Git metadata, caches and the legacy bundle from transfer. Record any gaps.
    Keep all of ~/balatro_backup/ as the owner requested.
-5. [ ] Read each transferred file on the Mac and on Linux. Require the same relative path, byte count and SHA-256.
+5. [x] Read each transferred file on the Mac and on Linux. Require the same relative path, byte count and SHA-256.
    Commit `copy_manifest.tsv.gz` with path, bytes, sha256 and ok, plus a summary of omitted files and links.
    Recheck source paths and Git status before any cleanup. A new, changed or unreadable file blocks its checkout.
 6. [x] On the Mac, fetch the pushed branches without switching the home checkout. Check tips against GitHub.

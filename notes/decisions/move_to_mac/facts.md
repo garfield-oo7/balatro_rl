@@ -165,3 +165,41 @@ The [push record](pushed_from_linux.md) explains the rescue. The run branch cont
 | `linux-rescue/reflog-e46e7154` | `e46e715494535478fd82e965b7743a2244a91221` | Shop 26 C2-O readout and test |
 | `linux-rescue/reflog-e7088d8f` | `e7088d8f4feff173015bf27d6e864ad6bd552207` | Shop 26 C1 readout, fixtures and test |
 | `linux-rescue/reflog-f113e262` | `f113e262fa215b4f18482be814b29d2bf90fce06` | Project goal wording |
+
+## Verified transfer, 06:17 SGT
+
+The Mac archive at `~/personal_projects/balatro_rl/archive/from_linux_2026-12-13/` holds 65,677 regular files,
+47,556,950,885 bytes. All matched by path, byte count and SHA-256. A separate Mac directory listing matched
+the complete [copy manifest](copy_manifest.tsv.gz), with zero extra or missing files. Its columns are
+path, bytes, sha256 and ok. Every ok is 1. Paths are relative to the Linux home except that Linux
+`/tmp/claude-1000/…` evidence uses `tmp/claude-1000/…`. Treat archived Linux binaries only as evidence.
+
+| Source batch | Files | Bytes |
+|---|---:|---:|
+| Linux home and two smaller backup trees | 44,861 | 18,518,766,005 |
+| Additional logs, service files and historical evidence | 30 | 15,214,350 |
+| Nested scratch evidence | 1,322 | 3,085,654,537 |
+| Worktree data and cache evidence, including interrupted arrivals | 14,242 | 7,269,883,051 |
+| Missing contents from the Linux copy of older Mac files | 5,166 | 18,614,746,460 |
+| V3 golden files, logs, probes and detached scratch module | 56 | 52,686,482 |
+
+All transfers used an explicit list and a single low-priority rsync receiver. For each batch,
+the request list matched the source hash report, and the complete Mac read-back matched that report.
+Linux hashed the removed paths before the concurrent cleanup. I kept 6,488 files (2,215,564,856 bytes)
+from Round 32 and six (22,301,379 bytes) from Round 32 R3 that had arrived. The owner excluded the rest
+of Rounds 32–34. Those 306,582 outstanding paths totaled 8,582,088,623 bytes, including two Round 33
+backup lists totaling 219,260 bytes still on Linux. The count includes copies of test fixtures.
+It does not measure unique lost content. [Removal record](deleted.md).
+
+[Content matches](content_matches.tsv.gz) maps 997 other removed paths from Shop 26 to 872 Mac archive files
+by SHA-256. All 997 matched existing originals. It also maps the 17,203 in-scope regular Linux from_mac paths.
+Of those, 12,037 already matched Mac originals and 5,166 now have verified copies in the new archive.
+The existing legacy bundle matched without transfer. The 24 internal Git metadata files were excluded.
+The original Linux backup is unchanged. Do not count a repeated file or matching path as additional bytes sent.
+
+[Link targets](symlinks.tsv.gz) records 3,184 symlinks as metadata. No links were followed or recreated.
+Python environments, interpreter caches, Rust build caches, test cache directories, Git internals,
+agent session data and the live Mac job stayed out of the file stream. The source inside the native
+Jackdaw clones is also preserved at Mac ref `refs/linux-archive/20261213/jackdaw-cb107f4`.
+The run and build teams continued to push after the first inventory. At 06:17 SGT their respective
+tips on GitHub were a925d54f and 4f11a77f. All branch commits were reachable from origin.
