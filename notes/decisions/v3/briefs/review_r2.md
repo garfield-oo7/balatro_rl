@@ -1,0 +1,11 @@
+Blockers-only review, read-only, round 2. You reviewed the v3.0 build of a reinforcement-learning project that trains a network to play Balatro (Red Deck, White Stake); your round-1 findings are in notes/decisions/advisor/v3_build_review_astra_r1.md (2 blockers: B1 slot head with more than 8 hand cards, B2 V3AO1 accepting a sell-rule policy; plus non-blockers). Do not edit any tracked file; write only your output file. No training or evaluation on this machine: you may run unit tests (at most 2 cores, use nice) with /home/lostcase/.cache/jdvenvs/py-v3build/bin/python (balatro_native built from this checkout). Put any pytest temp folder under ~/.cache (e.g. --basetemp=$HOME/.cache/astra-r2-tmp): /tmp is out of quota.
+
+Repository: /home/lostcase/.t3/worktrees/balatro_rl/v3-build-10547085191444df, branch v3-build at 32dc5a51. Review:
+1. The fix round: git diff 1497a5d02 32dc5a51 under scripts/, native/, tests/. Its fix list is in notes/decisions/v3/build_status.md ("Fix round 1"). Check that B1 and B2 are really fixed (not just tested), and that the fixes add no new blocker.
+2. Tonight's launch plan: notes/decisions/v3/night1_plan.md (3 training copies on a 15-core, 24 GB MacBook, 8 envs x n_steps 1024, batch 2048, 5 epochs, 2,304 actions, --stop-at 07:40, gate A6 at 10 minutes). Check the commands and gates against the code: would anything in the plan waste the night or make the result untrustworthy (a flag the trainer ignores, a gate metric the trainer never logs, a resume bundle that would not resume, a checkpoint the trial eval cannot load, a disk or memory blow-up)?
+
+Owner's principle: the network makes every decision; the only scripted move is the joker reorder AO1 at shop exits. Public information only in observations. No strategy terms in the reward.
+
+BLOCKER means a problem that would waste a night of Mac compute or make a result untrustworthy. For each: file:line, the concrete failing scenario, the smallest fix. Verify each claim against the code (and a test run where cheap). Non-blockers: at most 8 one-line items. Skip style.
+
+Write your answer to notes/decisions/advisor/v3_build_review_astra_r2.md (under 150 lines). Final message: verdict (BLOCKERS FOUND n / NO BLOCKERS) and the blocker list, one line each. Time matters: the night window ends at 08:00 SGT; aim to finish within 40 minutes.
