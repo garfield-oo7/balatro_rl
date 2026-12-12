@@ -1,0 +1,62 @@
+absolute_path	allocated_bytes_including_children	role	required_evidence_before_removal
+/home/lostcase/personal_projects/balatro_rl	24452177920	repository and live site	git,files,quiet,site,history,children
+/home/lostcase/.t3/worktrees/balatro_rl/move-to-mac-bfb21a49c1a88de6	685158400	checkout move-to-mac	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/ops-audit-8a63535f536bc562	4367077376	checkout ops-audit	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/round27-3466b1b82d9e99a6	4066414592	checkout round27	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/round28-f1bec53789dd735e	4278550528	checkout round28	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/round32	22260944896	checkout round32	git,files,quiet,children,wip
+/home/lostcase/.t3/worktrees/balatro_rl/round32-r3	4399185920	checkout t3/round32-p1fix	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/round32/jobs/p2s2a_cr_sol3/tree	4375855104	checkout detached	git,files,quiet,wip
+/home/lostcase/.t3/worktrees/balatro_rl/round33-1f71c1ca1ad317c3	720818176	checkout round33	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/round34-698c39afa3637f3f	686948352	checkout round34	git,files,quiet,wip
+/home/lostcase/.t3/worktrees/balatro_rl/round34-run-eeca4975bd35d0ac	741220352	checkout round34-run	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123	4366999552	checkout shop26-run	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/shop26-stageC-build-f87d13dd86fccff2	4696027136	checkout shop26-stageC-build	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/shop26-stageC-f8e822f7e1c468e4	4367589376	checkout shop26-stageC	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/shop26c-log	4572712960	checkout jackdaw-rust-upgrade	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/shop26c-run	6101241856	checkout shop26c-run	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/t3-0668372e-3c73874a0d602125	737902592	checkout t3/build-v3-s3-reward-cap	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/t3-1bc96934-a363df86c8bea87f	976359424	checkout t3/v3-ao1-evaluation	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/t3-41484db9-03b651514c52dc7b	736296960	checkout t3/build-v3-actions-shop-rows	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/t3-7b5c985d-50fade9b2edbcbe6	4406181888	checkout t3/round32-fix-c	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/t3-7cedaa41-50ab60304383bf82	736272384	checkout t3/v3-observation-public-info-fixes	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/t3-c84feb54-3c9a651cfe703750	987402240	checkout t3/v3-scaffold-plumbing	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/t3-cd710cb1-ad4fa863a1da2e3b	969707520	checkout t3/v3-trainer-pooled-critic-resume	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/t3-d2e8ea7c-46e98b51aa554d49	735559680	checkout t3/build-s5-reference-shop-rows	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/t3-f49540f9-62bd2a470544f1f5	4367998976	checkout t3/round32-analysis	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/t3-ops-rules-e7a9e8803433942d	4577902592	checkout t3/ops-rules	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/t3-round33-csv-gz-6ea92ec0eefc6975	698245120	checkout t3/round33-csv-gz	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/v3-build-10547085191444df	2618068992	checkout v3-build	git,files,quiet
+/home/lostcase/.t3/worktrees/balatro_rl/v3-night1-run-be5a90bec743bee6	685985792	checkout v3-night1-run	git,files,quiet
+/home/lostcase/personal_projects/balatro_rl/jobs/round32/gate	4372897792	checkout detached	git,files,quiet
+/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-t3-c84feb54-3c9a651cfe703750/3f1e5310-4925-49ab-855a-ac5c851439ab/scratchpad/basewt	707477504	checkout detached	git,files,quiet
+/home/lostcase/balatro_backup/from_mac	33108090880	backup	files,independent,quiet
+/home/lostcase/balatro_backup/linux_worktree_ignored	28246016	backup	files,independent,quiet
+/home/lostcase/balatro_backup/shop26c_c2o_linux	32190464	backup	files,independent,quiet
+/home/lostcase/.cache/jdvenvs	7732736000	shared or project cache	ownership,quiet,files,rebuild
+/home/lostcase/.cache/jdrust	339120128	shared or project cache	ownership,quiet,files,rebuild
+/home/lostcase/.cache/jru_score_api	4615671808	shared or project cache	ownership,quiet,files,rebuild
+/home/lostcase/.cache/v3build-tmp	1001807872	shared or project cache	ownership,quiet,files,rebuild
+/home/lostcase/.cache/v3night1	20480	shared or project cache	ownership,quiet,files,rebuild
+/home/lostcase/.cache/fix1-tmp	2095304704	shared or project cache	ownership,quiet,files,rebuild
+/home/lostcase/.cache/balatro-rescue-round32-254111	1155072	alternate index	git,quiet
+/home/lostcase/.cache/balatro-rescue-round34-698c39afa3637f3f-254111	1191936	alternate index	git,quiet
+/home/lostcase/.cache/balatro-rescue-tree-254111	1024000	alternate index	git,quiet
+/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-move-to-mac-bfb21a49c1a88de6	0	agent scratch	ownership,quiet,files,children
+/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-t3-0668372e-3c73874a0d602125	12349440	agent scratch	ownership,quiet,files,children
+/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-t3-1bc96934-a363df86c8bea87f	20480	agent scratch	ownership,quiet,files,children
+/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-t3-41484db9-03b651514c52dc7b	21934080	agent scratch	ownership,quiet,files,children
+/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-t3-7cedaa41-50ab60304383bf82	4984832	agent scratch	ownership,quiet,files,children
+/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-t3-c84feb54-3c9a651cfe703750	1374031872	agent scratch	ownership,quiet,files,children
+/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-t3-cd710cb1-ad4fa863a1da2e3b	16384	agent scratch	ownership,quiet,files,children
+/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-t3-d2e8ea7c-46e98b51aa554d49	733679616	agent scratch	ownership,quiet,files,children
+/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-v3-build-10547085191444df	6008832	agent scratch	ownership,quiet,files,children
+/tmp/claude-1000/-home-lostcase--t3-worktrees-balatro-rl-v3-night1-run-be5a90bec743bee6	40960	agent scratch	ownership,quiet,files,children
+/tmp/claude-1000/-home-lostcase-personal-projects-balatro-rl	0	agent scratch	ownership,quiet,files,children
+/home/lostcase/.config/systemd/user/balatro-site.service	4096	results service	site,files,quiet
+/home/lostcase/.config/systemd/user/balatro-site.service.bak-2026-11-17	4096	results service	site,files,quiet
+/home/lostcase/.config/systemd/user/default.target.wants/balatro-site.service	0	results service	site,files,quiet
+/home/lostcase/balatro_onboarding_2026-11-26	602112	possible project history	ownership,files,quiet
+/home/lostcase/balatro_transcripts	416145408	possible project history	ownership,files,quiet
+/home/lostcase/shop20_facts_code.tgz	45056	possible project history	ownership,files,quiet
+/home/lostcase/shop20_facts_code2.tgz	61440	possible project history	ownership,files,quiet
