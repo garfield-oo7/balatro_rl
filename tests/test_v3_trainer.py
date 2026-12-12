@@ -415,6 +415,28 @@ def deal_rows(out: Path) -> list[tuple]:
 
 
 def test_n4_stop_and_resume_equals_straight(monkeypatch, tmp_path, episode_setter, obs):
+    n4_stop_and_resume(monkeypatch, tmp_path, obs["argv"])
+
+
+S3_ARGS = ["--reward", "v3", "--shop-visit-cap", "30"]
+
+
+def test_n4_with_the_v3_episode_rules(monkeypatch, tmp_path):
+    """N4 with the S3 flags of the v3.0 recipe (v3 reward, visit cap 30, max_steps 1000; fix round 1, non-blocker 5):
+    the credited slot and the visit counters of the live games survive the stop and the replay."""
+    if not (HAS_SETTER and has_obs_v3()):
+        pytest.skip("needs S0's obs v3 module with set_episode_count")
+    argv = [a if a != "v2" else "v3" for a in BASE]
+    argv[argv.index("--actions") + 1] = str(env_of("v3")["actions"])
+    B = n4_stop_and_resume(monkeypatch, tmp_path, [*argv, *S3_ARGS])
+    eff = json.loads((B / "manifest.json").read_text())["recoveries"][-1]["effective"]["v3"]
+    assert eff["reward_mode"] == ["v3", "v3"] and eff["shop_visit_cap"] == [30, 30] and eff["max_steps"] == [1000, 1000]
+
+
+def n4_stop_and_resume(monkeypatch, tmp_path, argv: list[str]) -> Path:
+    """Run A straight through 768 steps; run B stops at the 512 boundary and resumes: bundles, deals, weights and live
+    games equal. Returns B's run folder."""
+    obs = {"argv": argv}
     n = ["--n-steps", "128"]                                       # rollout 256, 4 gradient steps per update
     run_main(monkeypatch, tmp_path, [*obs["argv"], *n, "--timesteps", "768", "--run-name", "A"])
     calls = []
@@ -431,7 +453,9 @@ def test_n4_stop_and_resume_equals_straight(monkeypatch, tmp_path, episode_sette
     for k in ("obs_sha256", "masks_sha256", "num_timesteps", "lr", "ent_coef", "schedules"):
         assert a[k] == b[k], k
     assert np.array_equal(a["last_episode_starts"], b["last_episode_starts"])
-    assert np.array_equal(a["vecnorm"]["returns"], b["vecnorm"]["returns"]) and a["vecnorm"]["returns"].any()
+    assert np.array_equal(a["vecnorm"]["returns"], b["vecnorm"]["returns"])
+    # not vacuous: rewards reached the statistics (the v3 reward pays 0 per step, so the live returns may all be 0)
+    assert a["vecnorm"]["returns"].any() or np.any(a["vecnorm"]["ret_rms"].var > 0)
     assert (a["vecnorm"]["ret_rms"].mean, a["vecnorm"]["ret_rms"].var, a["vecnorm"]["ret_rms"].count) == \
            (b["vecnorm"]["ret_rms"].mean, b["vecnorm"]["ret_rms"].var, b["vecnorm"]["ret_rms"].count)
     assert th.equal(a["rng"]["torch"], b["rng"]["torch"]) and str(a["rng"]["numpy"]) == str(b["rng"]["numpy"])
@@ -456,3 +480,26 @@ def test_n4_stop_and_resume_equals_straight(monkeypatch, tmp_path, episode_sette
     assert fa["vecnorm"]["ret_rms"].var == fb["vecnorm"]["ret_rms"].var
     man = json.loads((B / "manifest.json").read_text())
     assert man["recoveries"][-1]["effective"]["v3"]["num_timesteps"] == 512
+    return B
+
+
+# --------------------------------------------------------------------------- the Mac speed gate's number (fix1, 6)
+def test_windowed_throughput_logged_every_rollout_after_the_first():
+    """time/steps_per_second_window (steps since the previous rollout end / seconds) is logged at every rollout end
+    after the process's first, whether or not an episode ended; time/steps_per_second is cumulative from the process
+    start and, after a resume, counts the earlier segments' steps, so the A6 gate reads the windowed one."""
+    import time
+    from types import SimpleNamespace
+    logged: list[dict] = []
+    cb = tpb.stats_callback()
+    cb.model = SimpleNamespace(logger=SimpleNamespace(record=lambda k, v: logged[-1].__setitem__(k, v)),
+                               policy=SimpleNamespace(), num_timesteps=0)
+    for k, steps in enumerate((512_000, 520_192, 528_384)):      # a resumed run: num_timesteps starts high
+        logged.append({})
+        cb.num_timesteps = steps
+        time.sleep(0.01)
+        cb._on_rollout_end()  # noqa: SLF001
+    assert "time/steps_per_second_window" not in logged[0]
+    for row in logged[1:]:
+        assert 0 < row["time/steps_per_second_window"] < 8192 / 0.01
+        assert row["time/steps_per_second"] > row["time/steps_per_second_window"]

@@ -188,9 +188,14 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             return True
 
         def _on_rollout_end(self) -> None:
+            elapsed = time.perf_counter() - self._t0     # throughput first: logged whether or not an episode ended
+            self.logger.record("time/steps_per_second", self.num_timesteps / max(elapsed, 1e-9))
+            now, (t_prev, n_prev) = time.perf_counter(), self._last   # this rollout's rate (the line above is cumulative,
+            if self.num_timesteps > n_prev and n_prev:              # and counts a resumed run's earlier steps)
+                self.logger.record("time/steps_per_second_window", (self.num_timesteps - n_prev) / max(now - t_prev, 1e-9))
+            self._last = (now, self.num_timesteps)
             if not self.antes:
                 return
-            elapsed = time.perf_counter() - self._t0
             self.logger.record("balatro/mean_ante_reached", float(np.mean(self.antes)))
             self.logger.record("balatro/max_ante_reached", int(np.max(self.antes)))
             self.logger.record("balatro/mean_rounds_beaten", float(np.mean(self.rounds)))
@@ -198,11 +203,6 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             self.logger.record("balatro/episodes", self.episodes)
             self.logger.record("balatro/dead_ends", self.dead_ends)
             self.logger.record("balatro/truncations", self.truncations)
-            self.logger.record("time/steps_per_second", self.num_timesteps / max(elapsed, 1e-9))
-            now, (t_prev, n_prev) = time.perf_counter(), self._last   # this rollout's rate (the line above is cumulative)
-            if self.num_timesteps > n_prev and n_prev:
-                self.logger.record("time/steps_per_second_window", (self.num_timesteps - n_prev) / max(now - t_prev, 1e-9))
-            self._last = (now, self.num_timesteps)
             for k, d in self.shop.items():                 # run08: what the scripted shop and the agent did per episode
                 if d:
                     self.logger.record(k, float(np.mean(d)))
