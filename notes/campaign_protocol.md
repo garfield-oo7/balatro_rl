@@ -58,7 +58,7 @@ run name (log to `logs/<run>.resume.log`), restart the queues, and log a crash a
    the lab-notebook entry and rebuild the results page (AGENTS.md "After every training run"); interim entries
    are fine and say they are interim. The notebook is the owner's view; the log is the agents'.
 2. Send it to the **advisor** (owner, 12 Dec 2026: no Sol reviews): the advisor tool, plus, for a fresh view, one
-   review round by Opus 5.5 or Gemini Neon that reports blockers only (AGENTS.md "No Sol reviews"). Brief it with
+   review round by GPT-6.3 Astra (Gemini Neon sparingly) that reports blockers only (AGENTS.md "No Sol reviews"). Brief it with
    file paths, the question, its limits (no code edits, no runs, at most 2 cores of small diagnostics) and an
    output path `notes/decisions/advisor/<topic>.md`.
 3. Check every claim the advisor makes against the data before relaying it; a wrong claim, including your own

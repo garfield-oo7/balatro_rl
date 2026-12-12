@@ -192,7 +192,8 @@ medium effort for this project.
 **No Sol reviews (owner, 12 Dec 2026; replaces the 19 Nov Sol + Opus council).** Do not use GPT-6.2-Sol as a
 reviewer or council member: its reviews fixated on edge cases and pushed the project the wrong way. Reviews now follow
 Gemini Neon's process (`notes/decisions/v3/ADVICE.md`): the automated invariant checks before every launch, then one
-fresh review round by Opus 5.5 or Gemini Neon that reports blockers only (a problem that would waste a night of compute
+fresh review round that reports blockers only, by GPT-6.3 Astra (codex `gpt-6.3-astra`, reasoningEffort high, normal
+speed; owner, 12 Dec 2026), with Gemini Neon used sparingly for a second read because its usage is limited (a problem that would waste a night of compute
 or make a result untrustworthy), plus the advisor tool. A second round only when a fix rewrites core logic. Plan
 decisions go to the owner. Still the owner's alone: removing or deleting any file (path list first), launches (see
 Compute), and moving to Blue Deck (tell the owner first).
