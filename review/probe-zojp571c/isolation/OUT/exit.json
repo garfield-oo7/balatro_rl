@@ -1,0 +1,1 @@
+{"error": "Phase 2 stopped on this host ledger: isolation failure: AssertionError: isolation_state changed around the control continuation", "finished": [], "missing": ["K2-e561aac61eb8efc0"], "mode": "run", "refused": {}, "status": "refused"}
