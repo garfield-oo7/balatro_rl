@@ -3,7 +3,7 @@
 Every v3 shape, space and test reads these; change a cap here (and its native twin) and everything follows. The native
 twins are in `native/crates/balatro_native/src/types.rs` (`V3_*`, exported as `balatro_native._native.V3_*`);
 `tests/test_v3_parity.py` checks that the two agree. The P0 probe (`notes/decisions/v3/p0/report.md`) found worst cases
-above 192 shop rows and 640 actions; the owner chooses the final caps.
+above 192 shop rows and 640 actions; the owner chose 2,304 actions and reference-stored shop rows (D-caps, 13 Dec).
 """
 from __future__ import annotations
 

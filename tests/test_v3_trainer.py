@@ -245,7 +245,7 @@ def test_reward_flag_refused_loudly_without_the_native_argument():
         tpb.native_vec_env(args, "X")
 
 
-RECIPE = ["--policy", "v3", "--native", "--discard-menu", "--shop-actions", "--obs-version", "v3", "--actions", "640",
+RECIPE = ["--policy", "v3", "--native", "--discard-menu", "--shop-actions", "--obs-version", "v3", "--actions", "2304",
           "--max-steps", "1000", "--shop-visit-cap", "30", "--reward", "v3", "--n-envs", "8", "--n-steps", "1024",
           "--batch-size", "2048", "--n-epochs", "5", "--gamma", "0.998", "--gae-lambda", "0.98", "--lr", "3e-4",
           "--lr-schedule", "linear", "--lr-final", "3e-5", "--ent-coef", "0.03", "--ent-schedule", "linear",

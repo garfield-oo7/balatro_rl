@@ -17,7 +17,7 @@ pub const MAX_COUNTS: [usize; 5] = [8, 5, 2, 10, 5];
 // The one place the native route names the v3 shapes (`notes/decisions/v3/build_plan.md` section 2); the Python twin is
 // `scripts/v3_shapes.py`, and `py.rs` exports these as `balatro_native._native.v3_shapes()` so the Python package
 // follows them. The P0 probe (`notes/decisions/v3/p0/report.md`) found worst cases above 192 rows and 640 actions; the
-// owner chooses the final caps.
+// owner chose 2,304 actions and reference-stored shop rows (D-caps, 13 Dec).
 /// Entity rows kept per array under v3: jokers 5 -> 8, consumables 2 -> 4. The base arrays are sized to these maxima;
 /// v1/v2 use the first `MAX_COUNTS` rows.
 pub const MAX_COUNTS_V3: [usize; 5] = [8, 8, 4, 10, 5];

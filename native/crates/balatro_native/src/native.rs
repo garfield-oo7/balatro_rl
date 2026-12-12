@@ -15,7 +15,7 @@ use crate::public::{self, ObsVersion};
 use crate::shop::{self, OverCap};
 use crate::state::WrapperState;
 use crate::table;
-use crate::types::{ACTIONS_V3, Bounds, D_GLOBAL, D_V3, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
+use crate::types::{ACTIONS_V3, Bounds, D_GLOBAL, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
 use jackdaw_core::state::Phase;
 
 /// SwapJokersLeft, the one action type `step_scripted` plays (shop26 Stage C, AO1's moves).

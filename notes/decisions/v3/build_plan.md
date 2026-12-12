@@ -145,7 +145,7 @@ New flags: `--policy v3`, `--obs-version v3`, `--reward {legacy,v3}`, `--shop-vi
 `--schedule-steps` (the planned total, so nightly resumes keep one schedule), `--norm-reward` (VecNormalize
 `norm_obs=False, norm_reward=True, clip_reward=10, gamma=gamma`, wrapped outside AO1), `--stop-at HH:MM`.
 
-v3.0 recipe: obs v3, actions 640, 8 envs x n_steps 1024 = 8,192, batch 2,048, n_epochs 5, gamma 0.998, gae_lambda 0.98,
+v3.0 recipe: obs v3, actions 2304 (D-caps), 8 envs x n_steps 1024 = 8,192, batch 2,048, n_epochs 5, gamma 0.998, gae_lambda 0.98,
 lr 3e-4 linear to 3e-5, ent_coef 0.03 linear to 0.005 (the build thread's choice: ADVICE gives no schedule numbers; this range is its risk-1 fallback row, line 231), schedules over 30M steps,
 `--norm-reward`, AO1 layer from step 0, `--max-steps 1000`, `--shop-visit-cap 30`, `--reward v3`, deals
 `TRAIN<seed>x<i>_<n>` (never numeric). Ablation A (v3.0-myopic) = the same with `--gamma 0.99 --gae-lambda 0.95
