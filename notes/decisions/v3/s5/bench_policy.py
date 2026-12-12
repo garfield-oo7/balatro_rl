@@ -4,7 +4,7 @@
 
 One variant per process (ru_maxrss is a high-water mark). "dense" is the dense-equivalent baseline: every one of the
 2,304 rows rebuilt and scored in the actor and pooled in the critic, then masked (what the 192 x 93 design did, at the
-reference layout's size). Synthetic batch: ~70% hand play, ~28% shop/pack with 5-60 populated refs, ~2% packs with
+reference layout's size). Synthetic batch: ~70% hand play (8 cards, hands and discards left, so the slot head is on), ~28% shop/pack with 5-60 populated refs, ~2% packs with
 300-600 refs. Prints one line of JSON. An indication only: Linux, synthetic data, no rollout.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ import torch as th
 ROOT = Path(__file__).resolve().parents[4]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 from shop_head import NEG  # noqa: E402
-from slot_head import SlotHeadPolicy  # noqa: E402
+from slot_head import G_DISCARDS, G_HAND_SIZE, G_HANDS, SlotHeadPolicy, slot_layout  # noqa: E402
 from test_v3_policy_refs import A, HAND, PACK, SHOP, decision, dense_rows, randomize, ref_space  # noqa: E402
 from v3_policy import KEY, V3CriticExtractor, V3Policy, VF_ROW, shop_phase  # noqa: E402
 
@@ -60,8 +60,11 @@ def make_batch(n: int, seed: int = 0) -> dict:
     obs = []
     for _ in range(n):
         u = g.random()
-        if u < 0.70:
-            obs.append(decision(g, space, HAND, 0))
+        if u < 0.70:                   # an 8-card hand with hands and discards left: the slot head is on
+            o = decision(g, space, HAND, 0)
+            o["global"][[G_HANDS, G_DISCARDS, G_HAND_SIZE]] = [0.4, 0.4, 8 / 15]
+            o["entity_counts"][0] = 8
+            obs.append(o)
         elif u < 0.98:
             obs.append(decision(g, space, int(g.choice([SHOP, PACK])), int(g.integers(5, 61))))
         else:
@@ -123,6 +126,7 @@ def main() -> None:
 
     out = {"variant": a.variant, "batch": a.batch, "threads": a.threads, "torch": th.__version__,
            "shop_decisions": int(shop.sum()), "populated_rows": int((refs & shop.unsqueeze(1)).sum()),
+           "slot_head_on": int(slot_layout(obs)[2].sum()),
            "pi_features": pol.features_dim, "ms_total": timed(total, a.reps), "ms_critic_extractor": timed(critic, a.reps),
            "ms_actor_trunk": timed(trunk, a.reps), "ms_menu_slot_shop_heads": timed(heads, a.reps),
            "ms_slot_head": timed(slot, a.reps), "rss_after_batch_mib": rss_data / 1024,

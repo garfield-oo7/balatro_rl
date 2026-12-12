@@ -239,7 +239,7 @@ class RefEnv(gym.Env):
     """Synthetic env with the reference keys: hand play legal on the first 40 indices, shop/pack legal exactly on the
     populated refs (NextRound always among them), random phases, short episodes."""
 
-    def __init__(self, seed: int = 0, actions: int = 640):    # the slot head needs >= 436
+    def __init__(self, seed: int = 0, actions: int = A):
         self.actions = actions
         self.observation_space = ref_space(actions)
         self.action_space = gym.spaces.Discrete(actions)
