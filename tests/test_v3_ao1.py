@@ -1,9 +1,10 @@
 """v3.0 S4b: AO1's trimmed `JokerOrderLayer` (build_plan.md 2.8) and check A7, "network + AO1 only" (section 3).
 
-- Lockstep: the base layer (scripts/joker_order_layer.py at BASE, loaded from git) and this layer play the same natural
-  games on twin vectors at the shop03 / v2 flags. Every executed action, observation, reward, episode end, readout and
-  log line is equal, with `exposure` on (Stage C) and off (v3, copier counters absent), and both skip paths and swaps
-  are exercised.
+- Lockstep: the layer with `exposure` off (v3: no copier decode, the under-2-jokers skip) and the same layer with it on
+  (Stage C's path, every snapshot decoded) play the same natural games on twin vectors at FLAGS. Every executed action,
+  observation, reward, episode end, AO1 readout and log line is equal, and both exit paths and swaps are exercised.
+  Secondary (it needs git and the v2 shop width): the default path equals the base layer (scripts/joker_order_layer.py
+  at BASE) on every counter and log line, copier counters included. After S0-S3 land, rerun at the v3 flags (FLAGS).
 - A7 on the training route: the layer replaces a sampled action only by a NextRound, and only a sampled NextRound.
 - A7 on the evaluation route (`rust_scripted_shop.play_seed`, arm V3AO1): every executed agent action is the policy's
   greedy choice; the only other steps are AO1's SwapJokersLeft swaps, each run ended by the chosen NextRound.
@@ -46,20 +47,17 @@ SHOP_DEAL = 926004                      # test_shop26c_native's deal: its first 
 N_ENVS = 2
 
 
-def base_layer_module():
+def base_layer_module(tmp: Path):
     try:
         src = subprocess.run(["git", "show", f"{BASE}:scripts/joker_order_layer.py"], cwd=ROOT, capture_output=True,
                              text=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError) as e:
         pytest.skip(f"git cannot show the base layer at {BASE} ({e})")
-    path = ROOT / "tests" / ".joker_order_layer_base.py"
+    path = tmp / "joker_order_layer_base.py"
     path.write_text(src)
-    try:
-        spec = importlib.util.spec_from_file_location("joker_order_layer_base", path)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-    finally:
-        path.unlink()
+    spec = importlib.util.spec_from_file_location("joker_order_layer_base", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
     return mod
 
 
@@ -95,9 +93,9 @@ def driver(rng, vec: NativeVecEnv, obs: dict, i: int) -> int:
     return int(rng.choice(legal))
 
 
-def run_lockstep(tmp_path: Path, exposure: bool, steps: int) -> dict:
-    base_mod = base_layer_module()
-    A = base_mod.JokerOrderLayer(make_vec("L"), "ao1", tmp_path / f"base_{exposure}.jsonl")
+def run_lockstep(tmp_path: Path, oracle, exposure: bool, steps: int) -> dict:
+    """`oracle` (a layer class, every snapshot decoded) against this layer with `exposure`, in lockstep."""
+    A = oracle(make_vec("L"), "ao1", tmp_path / f"base_{exposure}.jsonl")
     B = jol.JokerOrderLayer(make_vec("L"), "ao1", tmp_path / f"new_{exposure}.jsonl", exposure=exposure)
     ex_a, ex_b = [], []
     spy_executed(A.venv, ex_a)
@@ -151,11 +149,11 @@ def run_lockstep(tmp_path: Path, exposure: bool, steps: int) -> dict:
 
 @pytest.fixture(scope="module")
 def v3_run(tmp_path_factory):
-    return run_lockstep(tmp_path_factory.mktemp("v3"), exposure=False, steps=4000)
+    return run_lockstep(tmp_path_factory.mktemp("v3"), jol.JokerOrderLayer, exposure=False, steps=4000)
 
 
-def test_trimmed_layer_plays_as_the_base_layer_v3(v3_run):
-    """exposure off: same decisions, both exit paths and AO1 swaps exercised (not a vacuous pass)."""
+def test_trimmed_layer_plays_as_the_full_decode_v3(v3_run):
+    """exposure off against on: same decisions, both exit paths and AO1 swaps exercised (not a vacuous pass)."""
     c, ends = v3_run["calls"], v3_run["ends"]
     tot = {k: sum(e[f"jl/{k}"] for e in ends) for k in jol.AO_COUNTERS}
     assert c["lt2"] >= 50 and c["decode"] >= 20, c
@@ -164,9 +162,9 @@ def test_trimmed_layer_plays_as_the_base_layer_v3(v3_run):
     assert not any(k.startswith("jl/") and k[3:] in jol.COPIER_COUNTERS for e in ends for k in e)
 
 
-def test_trimmed_layer_plays_as_the_base_layer_stage_c(tmp_path):
+def test_default_layer_plays_as_the_base_layer_stage_c(tmp_path):
     """exposure on (the default, Stage C): every counter and log line as the base layer's, copier counters included."""
-    out = run_lockstep(tmp_path, exposure=True, steps=1500)
+    out = run_lockstep(tmp_path, base_layer_module(tmp_path).JokerOrderLayer, exposure=True, steps=1500)
     assert out["calls"]["lt2"] == 0 and out["calls"]["decode"] >= 20
 
 
@@ -181,11 +179,65 @@ def test_a7_training_route_replaces_only_nextround(v3_run):
 
 
 def test_v3_layer_config_and_width():
-    """The width check is gone (the swaps-off check stays); the default config is byte-stable."""
+    """The width check is gone (a v3 (192, 93) shop_actions space is accepted; the swaps-off check stays); the default
+    config is byte-stable."""
     vec = make_vec("C")
     assert "exposure" not in jol.JokerOrderLayer(vec, "ao1").config()
     assert jol.JokerOrderLayer(vec, "record", exposure=False).config()["exposure"] is False
+    vec.observation_space.spaces["shop_actions"] = gym.spaces.Box(-1e9, 1e9, (192, 93), np.float32)
+    jol.JokerOrderLayer(vec, "ao1", exposure=False)
+    vec.envs[0].shop_swaps = True
+    with pytest.raises(ValueError, match="shop_swaps off"):
+        jol.JokerOrderLayer(vec, "ao1", exposure=False)
     vec.close()
+
+
+def test_stale_ante_cache_falls_back_to_the_snapshot():
+    """A step taken behind the layer (as a resume replay would) leaves the cached ante stale: the next shop NextRound
+    with fewer than 2 jokers decodes the snapshot instead of using the cache, and counts as before."""
+    vec = make_vec("S")
+    L = jol.JokerOrderLayer(vec, "ao1", exposure=False)
+    calls = {"lt2": 0, "decode": 0}
+    lt2, decode_exit = L._exit_lt2, L._exit                       # noqa: SLF001
+    L._exit_lt2 = lambda i: (calls.__setitem__("lt2", calls["lt2"] + 1), lt2(i))[1]       # noqa: SLF001
+    L._exit = lambda i, d: (calls.__setitem__("decode", calls["decode"] + 1), decode_exit(i, d))[1]   # noqa: SLF001
+    L.seed(SHOP_DEAL)
+    obs = {k: v[0] for k, v in L.reset().items()}
+    rng = np.random.default_rng(SHOP_DEAL)
+    for _ in range(60):                                          # env 0 alone, behind the layer
+        if vec.phase_of(0) == "shop":
+            break
+        obs, _, te, tr, _ = vec.step_one_arrays(0, S.menu_driver(rng, vec.mask_of(0), [list(x) for x in vec.table_of(0)], obs))
+        assert not (te or tr)
+    assert vec.phase_of(0) == "shop" and len(jol.snapshot_of(vec, 0)["areas"]["jokers"]) < 2
+    nr = next(k for k, (t, _, _) in enumerate(vec.table_of(0)) if t == NEXT_ROUND)
+    L.step_async(np.array([nr, int(np.flatnonzero(vec.mask_of(1))[0])]))
+    L.step_wait()
+    assert calls == {"lt2": 0, "decode": 1}
+    c = L._counts[0]                                             # noqa: SLF001
+    assert (c["exits"], c["noop_lt2"], c["firings"]) == (1, 1, 1)
+    vec.close()
+
+
+def test_layer_under_vecnormalize_trains():
+    """S4a's stack: VecNormalize (reward only) outside the v3 layer. A fresh MaskablePPO learns two rollouts: the masks
+    come through the stack and the AO1 readouts reach the episode infos."""
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.callbacks import BaseCallback
+    from stable_baselines3.common.vec_env import VecNormalize
+    env = VecNormalize(jol.JokerOrderLayer(make_vec("N"), "ao1", exposure=False), norm_obs=False, norm_reward=True,
+                       clip_reward=10.0, gamma=0.998)
+    seen = []
+
+    class Infos(BaseCallback):
+        def _on_step(self) -> bool:
+            seen.extend(i for i in self.locals["infos"] if "jl/exits" in i)
+            return True
+    model = MaskablePPO("MultiInputPolicy", env, n_steps=64, batch_size=64, n_epochs=1, seed=0, device="cpu")
+    model.learn(2 * 64 * N_ENVS, callback=Infos())
+    assert model.num_timesteps == 2 * 64 * N_ENVS and seen
+    assert all(set(k for k in i if k.startswith("jl/")) == {f"jl/{c}" for c in jol.AO_COUNTERS} for i in seen)
+    env.close()
 
 
 # ---------------------------------------------------------------------------------------------- A7, evaluation route
@@ -195,10 +247,12 @@ class Recorder:
 
     def __init__(self, env, choose) -> None:
         from balatro_wrappers import run_wrapper_of
-        self.rw, self.choose, self.calls = run_wrapper_of(env), choose, []
+        self.env, self.rw, self.choose, self.calls = env, run_wrapper_of(env), choose, []
 
     def predict(self, obs, action_masks=None, deterministic=False):
         assert deterministic, "play_seed asks for the greedy choice"
+        assert np.array_equal(np.asarray(action_masks, bool), np.asarray(self.env.action_masks(), bool)), \
+            "the controller restricted the network's mask"
         a = int(self.choose(obs, action_masks))
         fa = self.rw.action_table[a]
         self.calls.append((int(fa.action_type), fa.entity_target, None if fa.card_target is None else list(fa.card_target)))

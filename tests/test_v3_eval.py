@@ -250,3 +250,58 @@ def test_tiny_run_summary_only_reads_plain_and_gz(tiny_run, tmp_path, capsys):
     (gz / "results.json").unlink()
     assert ve.summary_only(gz) == s
     assert "pooled" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------------------------------- readout on real games
+def test_readout_on_real_games():
+    """About 20 driver games on the evaluation route through run_job's stack (BlindRecorder, MechanicsWrapper,
+    HandEventWrapper), summarised: blinds stream agrees with run/blinds_beaten, kinds come out as named kinds, the
+    mechanics count every agent step. Deals 1098060-1098079."""
+    pytest.importorskip("jackdaw._core")
+    import numpy as np
+
+    import rust_scripted_shop as rss
+    sys.path.insert(0, str(ROOT / "tests"))
+    import shop09_support as S
+    from balatro_wrappers import run_wrapper_of
+    from blind_recorder import BlindRecorder
+    from evaluate import make_env
+    from rust_shop_panel import HandEventWrapper
+    rec = BlindRecorder(make_env(**ve.env_flags(V2_ARGS)))
+    mech = ve.MechanicsWrapper(rec)
+    env = HandEventWrapper(mech)
+    rw, rng = run_wrapper_of(env), np.random.default_rng(1098060)
+
+    class Driver:                                   # natural play that shops, opens packs and uses consumables
+        def predict(self, obs, action_masks=None, deterministic=False):
+            m = np.asarray(action_masks, bool)
+            t = [[int(f.action_type), f.entity_target, f.card_target] for f in rw.action_table]
+            legal = np.flatnonzero(m)
+            by = lambda *ts: [k for k in legal if t[k][0] in ts]   # noqa: E731
+            if rw._phase() == "shop":               # noqa: SLF001
+                for ts, p in (((13,), 0.5), ((8,), 0.5), ((11,), 0.5), ((6,), 0.9)):
+                    if by(*ts) and rng.random() < p:
+                        return np.array(int(rng.choice(by(*ts)))), None
+            elif by(11) and rng.random() < 0.3:
+                return np.array(int(rng.choice(by(11)))), None
+            return np.array(S.menu_driver(rng, m, t, obs)), None
+    res = {"agent": "drv", "arm": ve.ARM, "rows": [], "blinds": [], "game_end": [], "mech": []}
+    for seed in range(1098060, 1098080):
+        row = rss.play_seed(env, Driver(), rss.ShopController(ve.ARM), seed)
+        res["rows"].append(row)
+        for k, v in rec.streams().items():
+            if k in res:
+                res[k] += v
+        res["mech"].append(mech.game_row(seed))
+    for row in res["rows"]:
+        beaten = sum(b["outcome"] == "beaten" for b in res["blinds"] if b["seed"] == row["seed"])
+        assert row["blinds"] == beaten, (row["seed"], row["blinds"], beaten)
+    for m in res["mech"]:
+        assert sum(m["actions"].values()) == m["agent_steps"]
+        assert set(m["packs"]) <= set(ve.PACK_KINDS) and set(m["consumables"]) <= set(ve.CONSUMABLE_SETS)
+    s = ve.summarize({"results": [res], "block": "TEST", "seed_offset": 1098060, "n": 20})["copies"]["drv"]
+    mg = s["mechanics_per_game"]
+    assert s["games"] == 20 and mg["OpenBooster"] > 0 and mg["UseConsumable"] > 0 and mg["PickPackCard"] > 0
+    assert abs(sum(v for k, v in mg.items() if k.startswith("OpenBooster/")) - mg["OpenBooster"]) < 1e-9
+    assert abs(sum(v for k, v in mg.items() if k.startswith("UseConsumable/")) - mg["UseConsumable"]) < 1e-9
+    assert s["ante_boss_beaten"][1] > 0 and s["ao1_firings"] > 0 and s["mean_blinds"] > 0

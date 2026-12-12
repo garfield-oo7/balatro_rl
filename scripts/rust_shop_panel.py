@@ -334,7 +334,7 @@ def identity(model_path: str, flags: dict, arm: str = "A", trained: str | None =
         if trained is None:
             raise SystemExit(f"{model_path}: no trained_obs_version registered (reevaluate.TRAINED_OBS_VERSION)")
         out["obs"] = {"eval_obs_version": flags["obs_version"], "trained_obs_version": trained,
-                      "v2_digest": pv.digest(), "exposure": True}
+                      "v2_digest": pv.digest(), "exposure": flags["obs_version"] == "v2"}   # run_job's readout
     if rss.ARMS[arm].get("oh"):                                          # shop14 OH: lists, guards, sale rank
         import owner_habits_rule as ohr
         out["oh"] = ohr.config(rss.ARMS[arm]["oh"])                     # shop15: the variant's config (True = OH's)
