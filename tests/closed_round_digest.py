@@ -10,6 +10,7 @@ the same way: `native/` and the v2 sources equal that commit exactly and the dig
 byte-identical to the base's (`notes/decisions/v3/s0/golden_v12.py`). Each later v3 builder that edits these files
 replaces this pin deliberately.
 Re-pinned at v3 S3 (reward modes, visit cap; daf1c963b): golden_v12 still identical to c9893ee78's output.
+Re-pinned at v3 fix round 1 (52c4ceba7; integration's pin was c6b88260... at 1e5ce67c5): golden_v12 identical to c9893ee78's output.
 """
 from __future__ import annotations
 
@@ -23,8 +24,8 @@ STAGEC_V2 = "c700a58e56d1d9420650a4a437edf54a75a7f05ab9ba25c00f47b800b051a342"  
 STAGEC_NATIVE_COMMIT = "7db4fe359"
 # Re-pinned by v3 S1 (2ffcfbd8a: RerollBoss/BuyAndUse, 2,304 actions, reference-stored shop keys); S0's pin was ee20fc63... at
 # aefb1478a.
-V3S0_V2 = "c6b882602f83ef9c004512004307be282fb0336ea3ccf74b76d48daba30dd25f"     # v3 build integration 1e5ce67c5 (S0-S5 merged)
-V3S0_COMMIT = "1e5ce67c5"
+V3S0_V2 = "4b7b1e0c5e176701e51f2b875d03a083e77e634f21968e761bffa7554d6473ad"     # v3 build fix round 1 52c4ceba7 (B1: v3[184])
+V3S0_COMMIT = "52c4ceba7"
 
 
 def _same_tree(commit: str, path: str) -> bool:
