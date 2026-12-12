@@ -185,9 +185,10 @@ DC_STREAMS = ("dc_log",)                                # Round 30 DC only: purc
 LD_STREAMS = ("ld_log",)                                # Round 31 LD only: LD and declined rows at candidate states
 C26_STREAMS = ("c_acq", "c_sales", "c_removed", "c_entries", "c_shop", "c_opp", "c_visits", "c_packs")   # Stage C AO1C
 R33_STREAMS = ("r33_log",)                              # Round 33 Step 1 shadow only (the r33sh-flag arm)
+V3_STREAMS = ("mech",)                                  # v3.0 arms only: one mechanics row per game (scripts/v3_eval.py)
 STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
            *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS,
-           *R30_STREAMS, *DC_STREAMS, *LD_STREAMS, *C26_STREAMS, *R33_STREAMS)
+           *R30_STREAMS, *DC_STREAMS, *LD_STREAMS, *C26_STREAMS, *R33_STREAMS, *V3_STREAMS)
 
 
 def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
@@ -204,7 +205,7 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
             *(R30_STREAMS if (rss.dc_arm(arm) or rss.round30_admission() is not None) else ()),
             *(DC_STREAMS if rss.dc_arm(arm) else ()), *(LD_STREAMS if rss.ld_arm(arm) else ()),
             *(stage_c_streams(arm) if rss.stage_c_arm(arm) else ()),
-            *(R33_STREAMS if rss.ARMS[arm].get("r33sh") else ()))
+            *(R33_STREAMS if rss.ARMS[arm].get("r33sh") else ()), *(V3_STREAMS if arm in rss.V3_ARMS else ()))
 
 
 def stage_c_streams(arm: str) -> tuple[str, ...]:
@@ -274,12 +275,13 @@ def check_trained_version(model_path: str, root: Path | None = None) -> None:
         raise SystemExit(f"{model_path}: the registry says trained on obs {want} but the training manifest says {got}")
 
 
-def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
+def identity(model_path: str, flags: dict, arm: str = "A", trained: str | None = None) -> dict:
     """What a cached game depends on besides the seed and the thresholds: the model file's sha256, the engine (wheel
     and hash) and the evaluate.make_env flags; for an arm with pack rules (shop04's AS) also the rules' version and
     configuration (shop04 plan R4). A checkpoint line is reused only when it matches (Sol r2 finding 3). shop10: a
     shop10v model is refused unless its registry entry agrees with its training manifest (`check_trained_version`);
-    nothing is added to the identity."""
+    nothing is added to the identity. v3.0 (`trained`, scripts/v3_eval.py): the trained obs version read from the
+    model's training manifest, for models outside reevaluate's registry."""
     import hashlib
 
     check_trained_version(model_path)
@@ -328,11 +330,11 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if flags.get("obs_version", "v1") != "v1":                          # shop09: versions and digest, v2 identities only
         import public_view as pv
         import reevaluate
-        trained = reevaluate.TRAINED_OBS_VERSION.get(model_path)
+        trained = trained or reevaluate.TRAINED_OBS_VERSION.get(model_path)
         if trained is None:
             raise SystemExit(f"{model_path}: no trained_obs_version registered (reevaluate.TRAINED_OBS_VERSION)")
         out["obs"] = {"eval_obs_version": flags["obs_version"], "trained_obs_version": trained,
-                      "v2_digest": pv.digest(), "exposure": True}
+                      "v2_digest": pv.digest(), "exposure": flags["obs_version"] == "v2"}   # run_job's readout
     if rss.ARMS[arm].get("oh"):                                          # shop14 OH: lists, guards, sale rank
         import owner_habits_rule as ohr
         out["oh"] = ohr.config(rss.ARMS[arm]["oh"])                     # shop15: the variant's config (True = OH's)
@@ -403,12 +405,14 @@ def round32_line_failures(path, d: dict, capture: bool, capture_dir) -> list[str
 
 
 def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool = False, capture: bool = False,
-            capture_dir: str | None = None) -> dict:
+            capture_dir: str | None = None, source: dict | None = None) -> dict:
     """One (agent, arm) over a seed range, in order, on a fresh env. With `ckpt`, each finished game is appended to
     <ckpt>/<agent>_<arm><tag>.jsonl and a restarted job skips the seeds already there (each game is seeded by its own
     seed, so a resumed job gives the same rows). Round 32 (route S only): `capture` writes each game's capture parts
     under `capture_dir` (default <ckpt>/../capture) before its line; the line carries the post-reset hash and a
-    `round32` block (the capture flag and each part's file and sha256)."""
+    `round32` block (the capture flag and each part's file and sha256). v3.0 (scripts/v3_eval.py): `source` gives the
+    copy's model path, make_env flags and trained obs version (from its training manifest) instead of reevaluate.ROWS;
+    a V3_ARMS game also carries its `mech` row (v3_eval.MechanicsWrapper)."""
     agent, arm, n_seeds, offset, th = job
     deals = list(offset) if isinstance(offset, (list, tuple)) else list(range(offset, offset + n_seeds))   # shop26 lists
     import rust_scripted_shop as rss
@@ -417,8 +421,12 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     from crash_capture import CrashCaptureWrapper
     from evaluate import make_env
     from sb3_contrib import MaskablePPO
-    model_path, flags = agent_row(agent)
-    ident = identity(model_path, flags, arm)
+    if source is None:
+        model_path, flags = agent_row(agent)
+        ident = identity(model_path, flags, arm)
+    else:
+        model_path, flags = source["model"], dict(source["flags"])
+        ident = identity(model_path, flags, arm, trained=source["trained_obs_version"])
     strict = bool(rss.ARMS[arm].get("s26") or rss.stage_c_arm(arm))   # shop26 Stage B and C: fail-closed cache
     if rss.ARMS[arm].get("rao") or rss.ARMS[arm].get("r33sh"):   # shop21: R plays (Round 33: or decides) only its
                                                                     # frozen config (tests may change it)
@@ -513,11 +521,15 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     from blind_recorder import BlindRecorder
     base_env = make_env(**flags)
     exposure = None
-    if v2:                                               # shop09: exposure counters and the shadow v1 (descriptive)
-        from obs_exposure import ExposureWrapper
+    if flags.get("obs_version") == "v2":                 # shop09: exposure counters and the shadow v1 (descriptive;
+        from obs_exposure import ExposureWrapper        # defined on obs v2 only, so v3 copies play without it)
         base_env = exposure = ExposureWrapper(base_env)
     rec = BlindRecorder(CrashCaptureWrapper(base_env, source=f"rust_shop_panel {agent} {arm}"))
-    env = HandEventWrapper(rec)
+    mech = None
+    if arm in rss.V3_ARMS:                               # v3.0: mechanics counts and end flags per game
+        from v3_eval import MechanicsWrapper
+        mech = MechanicsWrapper(rec)
+    env = HandEventWrapper(rec if mech is None else mech)
     env.record_step = r29_steps                          # Round 29 (plan section 5): hand events carry their step
     r30 = "dc_exec" in arm_streams(arm, flags)           # Round 30 routes: the executed-action stream (plan 3.6)
     ctrl = rss.ShopController(arm, rss.Thresholds(**th), agent=agent)
@@ -562,6 +574,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
             os.replace(tmp, side_dir / f"{seed}.json.gz")
         if exposure is not None:
             row.update(exposure.game_fields())
+        if mech is not None:
+            row["mech"] = [mech.game_row(seed)]
         got = {**rec.streams(), **{k: row.pop(k, []) for k in arm_streams(arm, flags) if k not in RECORDER_STREAMS}}
         rows.append(row)
         events += ev
@@ -608,7 +622,7 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS, *R30_STREAMS, *DC_STREAMS, *C26_STREAMS, *R33_STREAMS)}}
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS, *R30_STREAMS, *DC_STREAMS, *C26_STREAMS, *R33_STREAMS, *V3_STREAMS)}}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):
