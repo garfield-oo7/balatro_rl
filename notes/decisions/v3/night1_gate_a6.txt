@@ -1,0 +1,104 @@
+2026-12-12T17:12:39Z
+== s1
+  total_timesteps=196608 (rows 24)
+  steps_per_second_window=492 (rows 23)
+  ref_overflow_total=0 (rows 24)
+  subsampled_total=0 (rows 24)
+  dead_ends=0 (rows 24)
+  ref_overflow=0 (rows 24)
+  subsampled=0 (rows 24)
+  forced_exits=0 (rows 24)
+  loss=0.771 (rows 23)
+  value_loss=1.84 (rows 23)
+  policy_gradient_loss=-0.015 (rows 23)
+  entropy_loss=-3.39 (rows 23)
+  approx_kl=0.010479869 (rows 23)
+  clip_fraction=0.0846 (rows 23)
+  explained_variance=0.202 (rows 23)
+  ep_len_mean= (rows 0)
+  ep_rew_mean= (rows 0)
+  window_sps_series: 232 311 279 268 293 359 298 248 280 291 333 333 350 285 246 296 353 358 540 557 525 443 492 
+  nan/inf lines: 0  traceback: 0
+== s2
+  total_timesteps=188416 (rows 23)
+  steps_per_second_window=473 (rows 22)
+  ref_overflow_total=0 (rows 23)
+  subsampled_total=0 (rows 23)
+  dead_ends=0 (rows 23)
+  ref_overflow=0 (rows 23)
+  subsampled=0 (rows 23)
+  forced_exits=0 (rows 23)
+  loss=0.559 (rows 22)
+  value_loss=1.49 (rows 22)
+  policy_gradient_loss=-0.0186 (rows 22)
+  entropy_loss=-3.54 (rows 22)
+  approx_kl=0.014173871 (rows 22)
+  clip_fraction=0.114 (rows 22)
+  explained_variance=0.201 (rows 22)
+  ep_len_mean= (rows 0)
+  ep_rew_mean= (rows 0)
+  window_sps_series: 235 311 272 260 254 271 205 272 252 325 332 323 279 247 280 349 381 558 549 550 430 473 
+  nan/inf lines: 0  traceback: 0
+== s3
+  total_timesteps=188416 (rows 23)
+  steps_per_second_window=479 (rows 22)
+  ref_overflow_total=0 (rows 23)
+  subsampled_total=0 (rows 23)
+  dead_ends=0 (rows 23)
+  ref_overflow=0 (rows 23)
+  subsampled=0 (rows 23)
+  forced_exits=0 (rows 23)
+  loss=0.838 (rows 22)
+  value_loss=2.04 (rows 22)
+  policy_gradient_loss=-0.0144 (rows 22)
+  entropy_loss=-3.52 (rows 22)
+  approx_kl=0.010680886 (rows 22)
+  clip_fraction=0.0836 (rows 22)
+  explained_variance=0.21 (rows 22)
+  ep_len_mean= (rows 0)
+  ep_rew_mean= (rows 0)
+  window_sps_series: 235 307 262 277 257 281 204 270 268 314 336 353 286 235 286 340 343 542 563 530 412 479 
+  nan/inf lines: 0  traceback: 0
+vm.swapusage: total = 3072.00M  used = 2608.94M  free = 463.06M  (encrypted)
+rss_max pid 79536: 3505 MB
+rss_max pid 79537: 3785 MB
+rss_max pid 79538: 3705 MB
+vm.swapusage: total = 3072.00M  used = 2416.94M  free = 655.06M  (encrypted)
+1768500	/Users/garfield007/personal_projects/balatro_rl/jobs/v3
+s1: 64232 KB; ckpt: ppo_196608_steps.resume.pkl ppo_196608_steps.zip ppo_245760_steps.resume.pkl ppo_245760_steps.zip 
+55888	runs/jackdaw_0.2.3/v3_0_s1/ckpt
+27920	runs/jackdaw_0.2.3/v3_0_s1/ckpt/ppo_245760_steps.zip
+27916	runs/jackdaw_0.2.3/v3_0_s1/ckpt/ppo_196608_steps.zip
+6148	runs/jackdaw_0.2.3/v3_0_s1/joker_layer.jsonl
+2052	runs/jackdaw_0.2.3/v3_0_s1/deals.jsonl
+132	runs/jackdaw_0.2.3/v3_0_s1/tb
+s2: 64236 KB; ckpt: ppo_196608_steps.resume.pkl ppo_196608_steps.zip ppo_245760_steps.resume.pkl ppo_245760_steps.zip 
+55892	runs/jackdaw_0.2.3/v3_0_s2/ckpt
+27920	runs/jackdaw_0.2.3/v3_0_s2/ckpt/ppo_245760_steps.zip
+27920	runs/jackdaw_0.2.3/v3_0_s2/ckpt/ppo_196608_steps.zip
+6148	runs/jackdaw_0.2.3/v3_0_s2/joker_layer.jsonl
+2052	runs/jackdaw_0.2.3/v3_0_s2/deals.jsonl
+132	runs/jackdaw_0.2.3/v3_0_s2/tb
+s3: 64236 KB; ckpt: ppo_196608_steps.resume.pkl ppo_196608_steps.zip ppo_245760_steps.resume.pkl ppo_245760_steps.zip 
+55892	runs/jackdaw_0.2.3/v3_0_s3/ckpt
+27920	runs/jackdaw_0.2.3/v3_0_s3/ckpt/ppo_245760_steps.zip
+27920	runs/jackdaw_0.2.3/v3_0_s3/ckpt/ppo_196608_steps.zip
+6148	runs/jackdaw_0.2.3/v3_0_s3/joker_layer.jsonl
+2052	runs/jackdaw_0.2.3/v3_0_s3/deals.jsonl
+132	runs/jackdaw_0.2.3/v3_0_s3/tb
+
+== second reading, 2026-12-12T17:18:06Z (5 min after the first)
+vm.swapusage: total = 3072.00M  used = 2376.94M  free = 695.06M  (encrypted)
+System-wide memory free percentage: 61%
+s1 total_timesteps 401408 sps window (last 6): 658 664 646 671 689 653  ref_overflow_total/subsampled_total/dead_ends: 0 0 0
+s2 total_timesteps 385024 sps window (last 6): 682 633 656 679 676 661  0 0 0
+s3 total_timesteps 385024 sps window (last 6): 669 642 673 685 703 710  0 0 0
+RSS now (KB): 79536 3426528, 79537 3437984, 79538 2711136
+
+== disk, 2026-12-12T17:18Z (s1 at 417,792 steps)
+du -sk jobs/v3 baseline (17:02Z) 1575396 KB; now 1771952 KB
+checkpoint zip 28.59 MB + resume.pkl 25 KB
+growing logs s1 (bytes): joker_layer.jsonl 6915236, deals.jsonl 1974022, log 168899, tb ~0.2 MB; ~9.3 MB per 418k steps = ~22 KB per 1k steps
+projection to 07:40 SGT at ~670 steps/s: ~15.8M steps per copy; retained ckpts 15 (1M) + 1 (500k) + 2 newest + 2 (in-progress, stop) = 20 x 28.6 MB = 0.57 GB; logs ~0.35 GB; per copy ~0.92 GB; 3 copies ~2.8 GB + baseline 1.58 GB = ~4.35 GB < 5 GB cap
+
+== verdict: PASS (all criteria). Firefox on the Mac was cut from ~6.9 GB / ~1.5 cores to 1.1 GB / 5% CPU by the owner at ~01:10 SGT; the window steps/s rose from ~250-350 to ~530-560 around then and to 630-710 by 01:18 SGT.
