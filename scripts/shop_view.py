@@ -57,6 +57,11 @@ N_FEATURES = 62
 # only under the flag (rust_shop_view.describe, native shop.rs `n_features`).
 SWAP = 62
 N_FEATURES_SWAPS = 63
+# obs v3 (notes/decisions/v3/build_plan.md 2.2; rust_shop_view.shop_refs_v3, native shop.rs `shop_refs_v3`): a
+# BuyAndUse entry (type 22) is described as a BuyCard row of the item it buys with BUYUSE (column 62 of `shop_base`)
+# instead of a TYPE column.
+BUY_USE = 22
+BUYUSE = 62
 
 
 def n_features(swaps: bool = False) -> int:

@@ -22,7 +22,7 @@ use jackdaw_core::game::Game;
 use jackdaw_core::state::Phase;
 use serde_json::{Map, Value};
 
-use crate::types::{ObsError, SHOP_FEATURES_V3, TableEntry};
+use crate::types::{ObsError, SHOP_BASE_ROWS_V3, SHOP_BASE_WIDTH_V3, SHOP_CARD_ROWS_V3, SHOP_REF_WIDTH_V3, TableEntry};
 
 /// `shop_view.N_ROWS` (the default cap) and `N_FEATURES`.
 pub const N_ROWS: usize = 32;
@@ -48,6 +48,10 @@ const USE: u8 = 11;
 const REDEEM: u8 = 12;
 const OPEN: u8 = 13;
 const PICK: u8 = 14;
+/// BuyAndUse (obs v3 only: v1/v2 tables never hold it).
+const BUY_USE: u8 = 22;
+/// obs v3 `shop_base` column 62: the BuyAndUse flag (its TYPE one-hot stays zero: type 22 is not one of the ten).
+const BUYUSE: usize = 62;
 const TYPE0: usize = 0;
 const COST: usize = 10;
 const AFFORD: usize = 11;
@@ -67,7 +71,7 @@ const D_SHOP: usize = 9;
 /// `shop_view.TARGET_LISTS` as snapshot area names (`rust_shop_state.AREAS`).
 fn target_area(t: u8) -> Option<&'static str> {
     match t {
-        BUY => Some("shop_jokers"),
+        BUY | BUY_USE => Some("shop_jokers"),
         SELL_JOKER => Some("jokers"),
         SELL_CONS | USE => Some("consumables"),
         REDEEM => Some("shop_vouchers"),
@@ -687,7 +691,7 @@ fn can_use(c: &CardV, raw: &Raw) -> Result<bool, ObsError> {
 // ------------------------------------------------------------------------------------------------ the rows
 /// `_cost(raw, t, card)`.
 fn row_cost(raw: &Raw, t: u8, card: Option<&CardV>) -> Result<f64, ObsError> {
-    if matches!(t, BUY | REDEEM | OPEN)
+    if matches!(t, BUY | REDEEM | OPEN | BUY_USE)
         && let Some(c) = card
     {
         // int(getattr(card, "cost", 0) or 0)
@@ -747,48 +751,53 @@ pub fn describe_with(
         if !(REROLL..=PICK).contains(&t) {
             continue;
         }
-        let row = &mut out[i * nf..(i + 1) * nf];
-        row[TYPE0 + usize::from(t - REROLL)] = 1.0;
-        let e = fa.entity;
-        let pool = target_area(t).map_or(&[][..], |a| raw.area(a));
-        let card = match e {
-            Some(e) if (e as usize) < pool.len() => Some(CardV::new(&pool[e as usize])?),
-            _ => None,
-        };
-        let cost = row_cost(&raw, t, card.as_ref())?;
-        // cost_feature: np.float32(np.log1p(max(float(dollars), 0.0)))
-        row[COST] = py_min_max0(cost).ln_1p() as f32;
-        row[AFFORD] = if cost > 0.0 { f32::from(u8::from(raw.can_afford(cost)?)) } else { 1.0 };
-        if let Some(c) = &card {
-            let e = e.expect("a card has an entity");
-            let s = c.set();
-            if matches!(t, BUY | REDEEM | OPEN) {
-                encode_shop_item(c, &raw, &mut row[SHOP0..SHOP0 + D_SHOP])?;
-            }
-            if s == "Joker" {
-                encode_joker(c, e, &mut row[JOKER0..JOKER0 + D_JOKER])?;
-            } else if matches!(s, "Tarot" | "Planet" | "Spectral") {
-                encode_consumable(c, &raw, &mut row[CONS0..CONS0 + D_CONSUMABLE])?;
-            } else if matches!(s, "Default" | "Enhanced") {
-                encode_playing_card(c, e, &mut row[CARD0..CARD0 + D_PLAYING_CARD])?;
-                if public {
-                    crate::public::scrub_shop_card(
-                        &mut row[CARD0..CARD0 + D_PLAYING_CARD],
-                        c.center == crate::public::STONE,
-                        c.facing_back(),
-                    );
-                }
-            }
-            row[KEY] = center_key_id(c.center) as f32;
-        }
-        row[ENTITY] = match e {
-            None => 0.0,
-            Some(e) => ((f64::from(e) + 1.0) / 10.0) as f32,
-        };
-        row[NCARDS] = (fa.cards.as_ref().map_or(0, Vec::len) as f64 / 5.0) as f32;
-        row[VALID] = 1.0;
+        let n_cards = fa.cards.as_ref().map_or(0, Vec::len);
+        fill_row(&raw, t, fa.entity, n_cards, public, &mut out[i * nf..(i + 1) * nf])?;
     }
     Ok(out)
+}
+
+/// Columns 0-61 of the row of table entry `(t, e)` with `n_cards` card targets (`shop_view`'s layout): TYPE, COST,
+/// AFFORD, the SHOP / JOKER / CONS / CARD block of the target, KEY, ENTITY, NCARDS, VALID. `t` is one of the ten shop
+/// types, or BuyAndUse (obs v3), which reads as a BuyCard row of the same item without a TYPE column.
+fn fill_row(raw: &Raw, t: u8, e: Option<u32>, n_cards: usize, public: bool, row: &mut [f32]) -> Result<(), ObsError> {
+    if (REROLL..=PICK).contains(&t) {
+        row[TYPE0 + usize::from(t - REROLL)] = 1.0;
+    }
+    let pool = target_area(t).map_or(&[][..], |a| raw.area(a));
+    let card = match e {
+        Some(e) if (e as usize) < pool.len() => Some(CardV::new(&pool[e as usize])?),
+        _ => None,
+    };
+    let cost = row_cost(raw, t, card.as_ref())?;
+    // cost_feature: np.float32(np.log1p(max(float(dollars), 0.0)))
+    row[COST] = py_min_max0(cost).ln_1p() as f32;
+    row[AFFORD] = if cost > 0.0 { f32::from(u8::from(raw.can_afford(cost)?)) } else { 1.0 };
+    if let Some(c) = &card {
+        let e = e.expect("a card has an entity");
+        let s = c.set();
+        if matches!(t, BUY | REDEEM | OPEN | BUY_USE) {
+            encode_shop_item(c, raw, &mut row[SHOP0..SHOP0 + D_SHOP])?;
+        }
+        if s == "Joker" {
+            encode_joker(c, e, &mut row[JOKER0..JOKER0 + D_JOKER])?;
+        } else if matches!(s, "Tarot" | "Planet" | "Spectral") {
+            encode_consumable(c, raw, &mut row[CONS0..CONS0 + D_CONSUMABLE])?;
+        } else if matches!(s, "Default" | "Enhanced") {
+            encode_playing_card(c, e, &mut row[CARD0..CARD0 + D_PLAYING_CARD])?;
+            if public {
+                crate::public::scrub_shop_card(&mut row[CARD0..CARD0 + D_PLAYING_CARD], c.center == crate::public::STONE, c.facing_back());
+            }
+        }
+        row[KEY] = center_key_id(c.center) as f32;
+    }
+    row[ENTITY] = match e {
+        None => 0.0,
+        Some(e) => ((f64::from(e) + 1.0) / 10.0) as f32,
+    };
+    row[NCARDS] = (n_cards as f64 / 5.0) as f32;
+    row[VALID] = 1.0;
+    Ok(())
 }
 
 /// `max(x, 0.0)` (Python: `x` unless `0.0 > x`).
@@ -815,13 +824,74 @@ pub fn shop_actions_public(game: &Game, table: &[TableEntry], cap: usize, swaps:
     describe_with(&game.snapshot(), phase, table, cap, swaps, true)
 }
 
-/// obs v3 (build plan 2.2): the v2 public rows ([`shop_actions_public`], no swaps) widened to `SHOP_FEATURES_V3`
-/// columns, `cap` rows. Columns 62 (BUYUSE) and 63-92 (TGT0, TGT1) are zero until S1 fills them.
-pub fn shop_actions_v3(game: &Game, table: &[TableEntry], cap: usize) -> Result<Vec<f32>, ObsError> {
-    let v2 = shop_actions_public(game, table, cap, false)?;
-    let mut out = vec![0.0f32; cap * SHOP_FEATURES_V3];
-    for (dst, src) in out.chunks_exact_mut(SHOP_FEATURES_V3).zip(v2.chunks_exact(N_FEATURES)) {
-        dst[..N_FEATURES].copy_from_slice(src);
+/// obs v3's shop keys (build plan 2.2, reference storage), row-major: `shop_base` (`SHOP_BASE_ROWS_V3` x 63),
+/// `shop_cards` (`SHOP_CARD_ROWS_V3` x 15), `shop_refs` (actions x 4); `overflow` when a shop entry got no ref.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ShopRefs {
+    pub base: Vec<f32>,
+    pub cards: Vec<f32>,
+    pub refs: Vec<f32>,
+    pub overflow: bool,
+}
+
+/// obs v3 (build plan 2.2), in `shop` / `pack_opening` (zeros elsewhere): one `shop_base` row per distinct
+/// `(type, entity)` among the table's shop entries (types 5-14 and 22), in order of first appearance, with columns 0-61
+/// as the v2 public row of that entry with NCARDS 0 and column 62 BUYUSE for type 22; `shop_cards` the public hand-card
+/// rows (`encode_playing_card` at the hand index, then `scrub_shop_card`, as the CARD block) by hand position; and per
+/// action index i of a shop entry `shop_refs[i] = [base, t1, t2, t3]`, one-based (0 = absent), targets in hand order.
+/// An entry whose base row or a target does not fit (more than 64 distinct entries, a target past 32 cards, more than 3
+/// targets) keeps an all-zero ref and sets `overflow` (`shop/ref_overflow`). Python twin: `rust_shop_view.shop_refs_v3`.
+pub fn shop_refs_v3(game: &Game, table: &[TableEntry], actions: usize) -> Result<ShopRefs, ObsError> {
+    let mut out = ShopRefs {
+        base: vec![0.0f32; SHOP_BASE_ROWS_V3 * SHOP_BASE_WIDTH_V3],
+        cards: vec![0.0f32; SHOP_CARD_ROWS_V3 * D_PLAYING_CARD],
+        refs: vec![0.0f32; actions * SHOP_REF_WIDTH_V3],
+        overflow: false,
+    };
+    if !SHOP_PHASES.contains(&game.gs.phase) {
+        return Ok(out);
+    }
+    let snap = game.snapshot();
+    let raw = Raw::new(&snap)?;
+    for (k, d) in raw.area("hand").iter().take(SHOP_CARD_ROWS_V3).enumerate() {
+        let c = CardV::new(d)?;
+        let v = &mut out.cards[k * D_PLAYING_CARD..(k + 1) * D_PLAYING_CARD];
+        encode_playing_card(&c, k as u32, v)?;
+        crate::public::scrub_shop_card(v, c.center == crate::public::STONE, c.facing_back());
+    }
+    let mut slots: Vec<(u8, Option<u32>)> = Vec::new();
+    for (i, fa) in table.iter().take(actions).enumerate() {
+        let t = fa.action_type;
+        if !((REROLL..=PICK).contains(&t) || t == BUY_USE) {
+            continue;
+        }
+        let b = match slots.iter().position(|s| *s == (t, fa.entity)) {
+            Some(b) => b,
+            None if slots.len() < SHOP_BASE_ROWS_V3 => {
+                let b = slots.len();
+                slots.push((t, fa.entity));
+                let row = &mut out.base[b * SHOP_BASE_WIDTH_V3..(b + 1) * SHOP_BASE_WIDTH_V3];
+                fill_row(&raw, t, fa.entity, 0, true, row)?;
+                if t == BUY_USE {
+                    row[BUYUSE] = 1.0;
+                }
+                b
+            }
+            None => {
+                out.overflow = true;
+                continue;
+            }
+        };
+        let targets = fa.cards.as_deref().unwrap_or(&[]);
+        if targets.len() >= SHOP_REF_WIDTH_V3 || targets.iter().any(|&k| k as usize >= SHOP_CARD_ROWS_V3) {
+            out.overflow = true;
+            continue;
+        }
+        let r = &mut out.refs[i * SHOP_REF_WIDTH_V3..(i + 1) * SHOP_REF_WIDTH_V3];
+        r[0] = (b + 1) as f32;
+        for (slot, &k) in r[1..].iter_mut().zip(targets) {
+            *slot = (k + 1) as f32;
+        }
     }
     Ok(out)
 }

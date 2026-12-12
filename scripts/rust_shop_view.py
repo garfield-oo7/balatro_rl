@@ -47,12 +47,12 @@ import numpy as np
 
 from jackdaw.env.observation import NUM_CENTER_KEYS, center_key_id
 from rust_shop_state import _centers, can_afford, snapshot_of
-from v3_shapes import SHOP_ACTIONS_DTYPE_V3, SHOP_FEATURES_V3, SHOP_ROWS_V3  # noqa: F401 (obs v3, build plan 2.2)
+from v3_shapes import SHOP_BASE_V3, SHOP_CARDS_V3, SHOP_REF_WIDTH_V3, shop_spaces_v3  # obs v3 (build plan 2.2)
 
 SWAP_LEFT = 15                       # SwapJokersLeft (shop08: described only with swaps=True)
-from shop_view import (AFFORD, BUY, CARD, CONS, CONSUMABLE_SETS, COST, ENTITY, JOKER, KEY, N_FEATURES, N_ROWS,  # noqa: F401
-                       NCARDS, OPEN, PICK, PLAYING_SETS, REDEEM, REROLL, SELL_CONS, SELL_JOKER, SHOP, SHOP_PHASES,
-                       SHOP_TYPES, SWAP, TARGET_LISTS, TYPE, USE, VALID, cost_feature, n_features)
+from shop_view import (AFFORD, BUY, BUY_USE, BUYUSE, CARD, CONS, CONSUMABLE_SETS, COST, ENTITY, JOKER, KEY,  # noqa: F401
+                       N_FEATURES, N_ROWS, NCARDS, OPEN, PICK, PLAYING_SETS, REDEEM, REROLL, SELL_CONS, SELL_JOKER, SHOP,
+                       SHOP_PHASES, SHOP_TYPES, SWAP, TARGET_LISTS, TYPE, USE, VALID, cost_feature, n_features)
 
 D_PLAYING_CARD, D_JOKER, D_CONSUMABLE, D_SHOP = 15, 15, 7, 9
 
@@ -313,7 +313,7 @@ def _set(card) -> str:
 
 
 def _cost(raw: dict[str, Any], t: int, card) -> int:
-    if t in (BUY, REDEEM, OPEN) and card is not None:
+    if t in (BUY, REDEEM, OPEN, BUY_USE) and card is not None:
         return int(getattr(card, "cost", 0) or 0)
     if t == REROLL:
         cr = raw.get("current_round") or {}
@@ -344,44 +344,90 @@ def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS, sw
             continue
         if t not in SHOP_TYPES:
             continue
-        row = out[i]
+        _fill_row(out[i], raw, t, fa.entity_target, len(fa.card_target or ()), public)
+    return out
+
+
+def _fill_row(row: np.ndarray, raw: dict[str, Any], t: int, e: int | None, n_cards: int, public: bool) -> None:
+    """Columns 0-61 of the row of table entry (t, e) with `n_cards` card targets (shop_view's layout). `t` is one of
+    SHOP_TYPES, or BuyAndUse (obs v3), which reads as a BuyCard row of the same item without a TYPE column. Native twin:
+    shop.rs `fill_row`."""
+    if t in SHOP_TYPES:
         row[TYPE.start + SHOP_TYPES.index(t)] = 1.0
-        lst, e = TARGET_LISTS.get(t), fa.entity_target
-        pool = (raw.get(lst) or []) if lst else []
-        card = pool[e] if e is not None and e < len(pool) else None
-        cost = _cost(raw, t, card)
-        row[COST] = cost_feature(cost)
-        row[AFFORD] = float(can_afford(raw, cost)) if cost > 0 else 1.0
-        if card is not None:
-            s = _set(card)
-            if t in (BUY, REDEEM, OPEN):
-                row[SHOP] = encode_shop_item(card, raw)
-            if s == "Joker":
-                row[JOKER] = encode_joker(card, e, raw)
-            elif s in CONSUMABLE_SETS:
-                row[CONS] = encode_consumable(card, raw)
-            elif s in PLAYING_SETS:
-                row[CARD] = encode_playing_card(card, e, raw)
-                if public:                  # shop09 obs v2 (scripts/public_view.py): L5, L6
-                    from public_view import scrub_shop_card
-                    row[CARD] = scrub_shop_card(row[CARD], card)
-            row[KEY] = float(center_key_id(card.center_key))
-        row[ENTITY] = 0.0 if e is None else (e + 1) / 10
-        row[NCARDS] = len(fa.card_target or ()) / 5
-        row[VALID] = 1.0
-    return out
+    lst = TARGET_LISTS.get(BUY if t == BUY_USE else t)
+    pool = (raw.get(lst) or []) if lst else []
+    card = pool[e] if e is not None and e < len(pool) else None
+    cost = _cost(raw, t, card)
+    row[COST] = cost_feature(cost)
+    row[AFFORD] = float(can_afford(raw, cost)) if cost > 0 else 1.0
+    if card is not None:
+        s = _set(card)
+        if t in (BUY, REDEEM, OPEN, BUY_USE):
+            row[SHOP] = encode_shop_item(card, raw)
+        if s == "Joker":
+            row[JOKER] = encode_joker(card, e, raw)
+        elif s in CONSUMABLE_SETS:
+            row[CONS] = encode_consumable(card, raw)
+        elif s in PLAYING_SETS:
+            row[CARD] = encode_playing_card(card, e, raw)
+            if public:                  # shop09 obs v2 (scripts/public_view.py): L5, L6
+                from public_view import scrub_shop_card
+                row[CARD] = scrub_shop_card(row[CARD], card)
+        row[KEY] = float(center_key_id(card.center_key))
+    row[ENTITY] = 0.0 if e is None else (e + 1) / 10
+    row[NCARDS] = n_cards / 5
+    row[VALID] = 1.0
 
 
-def describe_v3(raw: dict[str, Any], phase: str, table: list, cap: int = SHOP_ROWS_V3) -> np.ndarray:
-    """obs v3 (build plan 2.2): the v2 public rows (`describe(..., public=True)`, no swaps) widened to
-    SHOP_FEATURES_V3 columns; columns 62 (BUYUSE) and 63-92 (TGT0, TGT1) are zero until S1 fills them."""
-    out = np.zeros((cap, SHOP_FEATURES_V3), dtype=SHOP_ACTIONS_DTYPE_V3)
-    out[:, :N_FEATURES] = describe(raw, phase, table, cap, False, public=True)
-    return out
+def shop_refs_v3(raw: dict[str, Any], phase: str, table: list, actions: int) -> tuple[dict[str, np.ndarray], bool]:
+    """Obs v3's shop keys (build plan 2.2, reference storage) and whether a shop entry was left without a ref.
+
+    In `shop` / `pack_opening` (zeros elsewhere): `shop_base` holds one row per distinct (type, entity) among the
+    table's shop entries (SHOP_TYPES and BuyAndUse), in order of first appearance, columns 0-61 as the v2 public row of
+    that entry with NCARDS 0 and column 62 BUYUSE for type 22; `shop_cards` the public hand-card rows
+    (encode_playing_card at the hand index, then scrub_shop_card, as the CARD block) by hand position; `shop_refs[i]`
+    for a shop entry at action index i is [base, t1, t2, t3], one-based (0 = absent), targets in hand order. An entry
+    whose base row or a target does not fit (more distinct entries than rows, a target past the card rows, more than 3
+    targets) keeps an all-zero ref and the overflow flag is set. Native twin: shop.rs `shop_refs_v3`."""
+    base = np.zeros(SHOP_BASE_V3, dtype=np.float32)
+    cards = np.zeros(SHOP_CARDS_V3, dtype=np.float32)
+    refs = np.zeros((actions, SHOP_REF_WIDTH_V3), dtype=np.float32)
+    keys = {"shop_base": base, "shop_cards": cards, "shop_refs": refs}
+    if phase not in SHOP_PHASES:
+        return keys, False
+    from public_view import scrub_shop_card
+    for k, c in enumerate((raw.get("hand") or [])[:SHOP_CARDS_V3[0]]):
+        cards[k] = scrub_shop_card(encode_playing_card(c, k, raw), c)
+    slots: dict[tuple[int, int | None], int] = {}
+    overflow = False
+    for i, fa in enumerate(table[:actions]):
+        t = int(fa.action_type)
+        if t not in SHOP_TYPES and t != BUY_USE:
+            continue
+        key = (t, fa.entity_target)
+        b = slots.get(key)
+        if b is None:
+            if len(slots) >= SHOP_BASE_V3[0]:
+                overflow = True
+                continue
+            b = slots[key] = len(slots)
+            _fill_row(base[b], raw, t, fa.entity_target, 0, True)
+            if t == BUY_USE:
+                base[b, BUYUSE] = 1.0
+        targets = tuple(fa.card_target or ())
+        if len(targets) >= SHOP_REF_WIDTH_V3 or any(k >= SHOP_CARDS_V3[0] for k in targets):
+            overflow = True
+            continue
+        refs[i, 0] = b + 1
+        for j, k in enumerate(targets):
+            refs[i, 1 + j] = k + 1
+    return keys, overflow
 
 
 class ShopActionsWrapper(gym.Wrapper):
-    """shop_view.ShopActionsWrapper on the Rust stack: obs["shop_actions"] from the step's one snapshot."""
+    """shop_view.ShopActionsWrapper on the Rust stack: obs["shop_actions"] from the step's one snapshot. Under obs v3 the
+    keys `shop_base`, `shop_cards`, `shop_refs` (`shop_refs_v3`, build plan 2.2) replace it and `cap` is unused; the
+    episode-end info then counts `shop/ref_overflow` and `table/subsampled` instead of the over-cap counts."""
 
     def __init__(self, env: gym.Env, cap: int = N_ROWS, swaps: bool = False, *, obs_version: str = "v1") -> None:
         super().__init__(env)
@@ -389,13 +435,17 @@ class ShopActionsWrapper(gym.Wrapper):
             raise ValueError("obs v3 refuses shop_swaps (column 62 is BUYUSE under v3; swaps stay masked)")
         self.cap = cap
         self.public = obs_version in ("v2", "v3")   # shop09: CARD rows without Stone bases and times_played (public_view)
-        self.v3 = obs_version == "v3"               # v3 build plan 2.2: 93-column rows
+        self.v3 = obs_version == "v3"               # v3 build plan 2.2: reference-stored shop keys
         self.swaps = swaps                 # shop08: 63-column rows with the SWAP column
-        self.width = SHOP_FEATURES_V3 if self.v3 else n_features(swaps)
-        self.dtype = SHOP_ACTIONS_DTYPE_V3 if self.v3 else np.float32
+        self.width = n_features(swaps)
         self.over_cap: Counter[str] = Counter()
+        self.ref_overflow = 0                       # v3: shop-phase observations with an entry left without a ref
         spaces = dict(env.observation_space.spaces)
-        spaces["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(cap, self.width), dtype=self.dtype)
+        if self.v3:
+            self.actions = int(env.action_space.n)
+            spaces.update(shop_spaces_v3(self.actions))
+        else:
+            spaces["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(cap, self.width), dtype=np.float32)
         self.observation_space = gym.spaces.Dict(spaces)
 
     def action_masks(self) -> np.ndarray:
@@ -421,29 +471,35 @@ class ShopActionsWrapper(gym.Wrapper):
     def _augment(self, obs: dict) -> dict:
         obs = dict(obs)
         phase, table = self.env._phase(), self.env.action_table  # noqa: SLF001
+        if self.v3:
+            raw = snapshot_of(self.env.cache).raw if phase in SHOP_PHASES else {}
+            keys, overflow = shop_refs_v3(raw, phase, table, self.actions)
+            self.ref_overflow += int(overflow)
+            obs.update(keys)
+            return obs
         if phase in SHOP_PHASES and len(table) > self.cap:
             self.over_cap[phase] += 1
-        if phase in SHOP_PHASES and self.v3:
-            obs["shop_actions"] = describe_v3(snapshot_of(self.env.cache).raw, phase, table, self.cap)
-        elif phase in SHOP_PHASES:
+        if phase in SHOP_PHASES:
             obs["shop_actions"] = describe(snapshot_of(self.env.cache).raw, phase, table, self.cap, self.swaps,
                                            **({"public": True} if self.public else {}))
         else:
-            obs["shop_actions"] = np.zeros((self.cap, self.width), dtype=self.dtype)
+            obs["shop_actions"] = np.zeros((self.cap, self.width), dtype=np.float32)
         return obs
 
     def reset(self, **kwargs):
         obs, info = self.env.reset(**kwargs)
         self.over_cap = Counter()
+        self.ref_overflow = 0
         return self._augment(obs), info
 
     def step(self, action: int):
         obs, reward, term, trunc, info = self.env.step(action)
         obs = self._augment(obs)
-        if term or trunc:
+        if (term or trunc) and self.v3:
+            from balatro_wrappers import run_wrapper_of
+            info["shop/ref_overflow"] = int(self.ref_overflow)
+            info["table/subsampled"] = int(run_wrapper_of(self.env).env.table_subsampled)
+        elif term or trunc:
             for ph in SHOP_PHASES:
                 info[f"shop/table_over_cap/{ph}"] = int(self.over_cap[ph])
-            if self.v3:
-                from balatro_wrappers import run_wrapper_of
-                info["table/subsampled"] = int(run_wrapper_of(self.env).env.table_subsampled)
         return obs, reward, term, trunc, info

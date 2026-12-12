@@ -15,7 +15,7 @@ use crate::public::{self, ObsVersion};
 use crate::shop::{self, OverCap};
 use crate::state::WrapperState;
 use crate::table;
-use crate::types::{ACTIONS_V3, Bounds, D_GLOBAL, D_V3, Info, InfoValue, N_HONEST, ObsError, SHOP_ROWS_V3, TableEntry, info_set};
+use crate::types::{ACTIONS_V3, Bounds, D_GLOBAL, D_V3, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
 use jackdaw_core::state::Phase;
 
 /// SwapJokersLeft, the one action type `step_scripted` plays (shop26 Stage C, AO1's moves).
@@ -70,7 +70,7 @@ pub struct EnvConfig {
     /// shop09: `obs_version` ("v1" default; "v2" = `public.rs`, the mirror of `scripts/public_view.py`). V1 runs the
     /// pre-shop09 code path unchanged; V2 adds the gates, scatters and S9 (the table RNG reseeded at every reset).
     /// V3 (v3 build plan 2.1) runs V2's public path plus the v3 shapes: 8 jokers, 4 consumables, the `v3` key and
-    /// `SHOP_ROWS_V3` x `SHOP_FEATURES_V3` shop rows.
+    /// the reference-stored shop keys (`shop_base`, `shop_cards`, `shop_refs`, build plan 2.2) instead of `shop_actions`.
     pub obs_version: ObsVersion,
     /// v3 build plan 2.5: the reward table (Legacy default). Stored only; S3 implements V3.
     pub reward_mode: RewardMode,
@@ -106,12 +106,10 @@ impl EnvConfig {
         EnvConfig { shop_actions: true, ..EnvConfig::run10(seed_prefix) }
     }
 
-    /// The shop rows' cap: `shop_cap or N_ROWS` (Python's `or`: 0 also means the default); the v3 default is
-    /// `SHOP_ROWS_V3`.
+    /// The shop rows' cap: `shop_cap or N_ROWS` (Python's `or`: 0 also means the default). Not used under v3.
     pub fn shop_rows(&self) -> usize {
         match self.shop_cap {
             Some(c) if c > 0 => c,
-            _ if self.obs_version == ObsVersion::V3 => SHOP_ROWS_V3,
             _ => shop::N_ROWS,
         }
     }
@@ -120,6 +118,9 @@ impl EnvConfig {
     pub fn check(&self) -> Result<(), String> {
         if self.obs_version == ObsVersion::V3 && self.shop_swaps {
             return Err("obs v3 refuses shop_swaps (column 62 is BUYUSE under v3; swaps stay masked)".into());
+        }
+        if self.obs_version == ObsVersion::V3 && self.shop_cap.is_some_and(|c| c > 0) {
+            return Err("obs v3 has no shop row cap (shop_base/shop_cards/shop_refs, build plan 2.2); leave shop_cap unset".into());
         }
         if self.obs_version == ObsVersion::V3 && self.actions != ACTIONS_V3 {
             return Err(format!("obs v3 needs actions={ACTIONS_V3} (v3_shapes.ACTIONS_V3), got {}", self.actions));
@@ -142,8 +143,10 @@ pub struct Obs {
     pub menu_hidden: Vec<f32>,
     pub menu_discard: Option<Vec<f32>>,
     pub menu_discard_ratio: Option<Vec<f32>>,
-    /// `shop_actions` (`shop_rows() * 62`, row-major; `* 93` under v3), present only with `shop_actions`.
+    /// `shop_actions` (`shop_rows() * 62`, row-major), present only with `shop_actions` under v1/v2.
     pub shop_actions: Option<Vec<f32>>,
+    /// obs v3 with `shop_actions`: `shop_base`, `shop_cards`, `shop_refs` (build plan 2.2).
+    pub shop_refs: Option<shop::ShopRefs>,
     /// obs v3: the `v3` key (`D_V3` = 184 floats, build plan 2.1), present only under v3. Zeros until S2 fills it.
     pub v3: Option<Vec<f32>>,
 }
@@ -173,6 +176,8 @@ pub struct NativeEnv {
     pub over_cap: OverCap,
     /// obs v3 (build plan 2.2): states whose table was subsampled this episode (`CompatGymEnv.table_subsampled`).
     pub subsampled: i64,
+    /// obs v3: shop-phase observations with a shop entry left without a ref (`ShopActionsWrapper.ref_overflow`).
+    pub ref_overflow: i64,
     /// The step cap the env was built with; `step_scripted` raises `base.max_steps` and `reset` restores this.
     cap: u64,
 }
@@ -197,6 +202,7 @@ impl NativeEnv {
             dseed: None,
             over_cap: OverCap::default(),
             subsampled: 0,
+            ref_overflow: 0,
         }
     }
 
@@ -250,6 +256,7 @@ impl NativeEnv {
         let mut out = self.augment()?;
         // ShopActionsWrapper.reset: the counter cleared after the inner reset, then _augment.
         self.over_cap = OverCap::default();
+        self.ref_overflow = 0;
         self.augment_shop(&mut out)?;
         Ok((out, info))
     }
@@ -346,10 +353,12 @@ impl NativeEnv {
         let mut obs = self.augment()?;
         // ShopActionsWrapper.step: _augment, then the over-cap counts at the episode end.
         if self.augment_shop(&mut obs)? && (terminated || truncated) {
-            info_set(&mut info, "shop/table_over_cap/shop", InfoValue::int(self.over_cap.shop));
-            info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::int(self.over_cap.pack_opening));
             if self.cfg.obs_version == ObsVersion::V3 {
+                info_set(&mut info, "shop/ref_overflow", InfoValue::int(self.ref_overflow));
                 info_set(&mut info, "table/subsampled", InfoValue::int(self.subsampled));
+            } else {
+                info_set(&mut info, "shop/table_over_cap/shop", InfoValue::int(self.over_cap.shop));
+                info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::int(self.over_cap.pack_opening));
             }
         }
         Ok(StepOut { obs, reward, terminated, truncated, info })
@@ -419,7 +428,7 @@ impl NativeEnv {
             mr = Some(r);
         }
         self.bounds = bounds;
-        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, v3: None })
+        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, shop_refs: None, v3: None })
     }
 
     /// obs v2 (and v3, which adds the `v3` key): `HandSummaryWrapper._augment_v2(obs, cache, phase)` (`scripts/hand_features.py`) on the last base
@@ -472,7 +481,7 @@ impl NativeEnv {
         }
         self.bounds = bounds;
         let v3 = (self.cfg.obs_version == ObsVersion::V3).then(|| vec![0.0f32; D_V3]);
-        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, v3 })
+        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, shop_refs: None, v3 })
     }
 
     /// `ShopActionsWrapper._augment` (piece S): count an over-cap shop table, then `obs["shop_actions"]` from the live
@@ -481,13 +490,20 @@ impl NativeEnv {
         if !self.cfg.shop_actions {
             return Ok(false);
         }
-        let cap = self.cfg.shop_rows();
         let game = self.base.game()?;
+        if self.cfg.obs_version == ObsVersion::V3 {
+            // build plan 2.2: the reference-stored shop keys; an entry left without a ref is counted
+            let r = shop::shop_refs_v3(game, &self.table, self.cfg.actions)?;
+            self.ref_overflow += i64::from(r.overflow);
+            obs.shop_refs = Some(r);
+            return Ok(true);
+        }
+        let cap = self.cfg.shop_rows();
         if shop::SHOP_PHASES.contains(&game.gs.phase) {
             self.over_cap.observe(game.gs.phase, self.table.len(), cap);
         }
         obs.shop_actions = Some(match self.cfg.obs_version {
-            ObsVersion::V3 => shop::shop_actions_v3(game, &self.table, cap)?,
+            ObsVersion::V3 => unreachable!("obs v3 returned above"),
             ObsVersion::V2 => shop::shop_actions_public(game, &self.table, cap, self.cfg.shop_swaps)?,
             ObsVersion::V1 => shop::shop_actions(game, &self.table, cap, self.cfg.shop_swaps)?,
         });

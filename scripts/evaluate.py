@@ -37,6 +37,8 @@ def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = T
             raise ValueError("obs v3 refuses shop_swaps (column 62 is BUYUSE under v3; swaps stay masked)")
         if actions != ACTIONS_V3:
             raise ValueError(f"obs v3 needs actions={ACTIONS_V3} (v3_shapes.ACTIONS_V3), got {actions}")
+        if shop_cap:
+            raise ValueError("obs v3 has no shop row cap (shop_base/shop_cards/shop_refs, build plan 2.2); leave shop_cap unset")
     v2 = {"obs_version": obs_version} if obs_version != "v1" else {}     # shop09: v1 makes exactly the old calls
     rw = {"shop_swaps": True} if shop_swaps else {}                      # shop08 (scripts/shop_swap_rule.py)
     if reward_mode != "legacy":                                          # v3 build plan 2.5 (S3)
@@ -54,8 +56,8 @@ def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = T
         env = HandSummaryWrapper(env, scored_menu=scored_menu or honest_menu or discard_menu, honest=honest_menu or discard_menu,
                                  discard_menu=discard_menu, discard_draws=discard_draws, **v2)
     if shop_actions:                 # shop01: obs["shop_actions"], every other key unchanged (scripts/shop_view.py)
-        from rust_shop_view import N_ROWS, SHOP_ROWS_V3, ShopActionsWrapper   # 0.2.3 (first-campaign plan 3a); shop_view stays the 42404f6 record
-        env = ShopActionsWrapper(env, cap=shop_cap or (SHOP_ROWS_V3 if obs_version == "v3" else N_ROWS), swaps=shop_swaps, **v2)
+        from rust_shop_view import N_ROWS, ShopActionsWrapper   # 0.2.3 (first-campaign plan 3a); shop_view stays the 42404f6 record
+        env = ShopActionsWrapper(env, cap=shop_cap or N_ROWS, swaps=shop_swaps, **v2)   # v3: shop_base/cards/refs, no cap
     return env
 
 

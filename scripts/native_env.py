@@ -23,7 +23,7 @@ import gymnasium as gym
 import numpy as np
 
 import balatro_native as bn
-from v3_shapes import ACTIONS_V3, D_V3, MAX_COUNTS_V3, SHOP_ACTIONS_DTYPE_V3, SHOP_FEATURES_V3, SHOP_ROWS_V3
+from v3_shapes import ACTIONS_V3, D_V3, MAX_COUNTS_V3, shop_spaces_v3
 
 STUB_PIECES: tuple[str, ...] = ()   # every piece (A-E, O) merged; integration gates in plan.md
 
@@ -34,17 +34,23 @@ REWARD_MODES = ("legacy", "v3")        # balatro_wrappers.REWARD_MODES (v3 build
 _WIDTHS = [("hand_card", 15), ("joker", 15), ("consumable", 7), ("shop_item", 9), ("pack_card", 15)]
 
 
-def default_shop_rows(obs_version: str) -> int:
-    """`evaluate.make_env`'s `shop_cap or N_ROWS`: 192 under v3, else 32."""
-    return SHOP_ROWS_V3 if obs_version == "v3" else SHOP_ROWS
+def native_shop_cap(shop_actions: bool, shop_cap: int | None, obs_version: str) -> int | None:
+    """The module's `shop_cap` argument: `evaluate.make_env`'s `shop_cap or N_ROWS` with `shop_actions` (v1/v2), None
+    otherwise. Obs v3 has no row cap (its shop keys are references, build plan 2.2) and refuses one."""
+    if obs_version == "v3":
+        if shop_cap:
+            raise ValueError("obs v3 has no shop row cap (shop_base/shop_cards/shop_refs, build plan 2.2); leave shop_cap unset")
+        return None
+    return (shop_cap or SHOP_ROWS) if shop_actions else None
 
 
 def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = None,
-                      shop_swaps: bool = False, obs_version: str = "v1") -> gym.spaces.Dict:
+                      shop_swaps: bool = False, obs_version: str = "v1", v3_shop: bool = False) -> gym.spaces.Dict:
     """The Python stack's observation space: CompatGymEnv's (`jd env/gymnasium_wrapper.py`) plus
     HandSummaryWrapper's keys (`scripts/hand_features.py:209-221`), plus ShopActionsWrapper's `shop_actions`
     (`shop_rows` rows of 62, of 63 with `shop_swaps`, shop08) when `shop_rows` is not None. Under v3: 8 jokers,
-    4 consumables, 93-column shop rows and the `v3` key (v3 build plan 2.1)."""
+    4 consumables and the `v3` key (v3 build plan 2.1); with `v3_shop` the shop keys `shop_base`, `shop_cards`,
+    `shop_refs` (2.2) instead of `shop_actions`."""
     v3 = obs_version == "v3"
     caps = MAX_COUNTS_V3 if v3 else _MAX_COUNTS
     s: dict[str, gym.spaces.Space] = {"global": gym.spaces.Box(-np.inf, np.inf, shape=(235,), dtype=np.float32)}
@@ -60,9 +66,10 @@ def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = 
         s["menu_discard"] = gym.spaces.Box(low=0.0, high=1.0, shape=(actions,), dtype=np.float32)
         s["menu_discard_ratio"] = gym.spaces.Box(low=0.0, high=3.0, shape=(actions,), dtype=np.float32)
     if shop_rows is not None:
-        width = SHOP_FEATURES_V3 if v3 else SHOP_FEATURES + int(shop_swaps)
-        s["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(shop_rows, width),
-                                          dtype=SHOP_ACTIONS_DTYPE_V3 if v3 else np.float32)
+        s["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(shop_rows, SHOP_FEATURES + int(shop_swaps)),
+                                          dtype=np.float32)
+    if v3_shop:
+        s.update(shop_spaces_v3(actions))
     if v3:
         s["v3"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(D_V3,), dtype=np.float32)
     return gym.spaces.Dict(s)
@@ -110,12 +117,13 @@ class NativeEnv(gym.Env):
             raise ValueError("shop_swaps needs the default 32 shop rows")
         if not honest_menu:
             raise ValueError("only honest_menu=True (the run07/run10 envs) is ported")
-        rows = (shop_cap or default_shop_rows(obs_version)) if shop_actions else None   # evaluate.make_env's cap
+        rows = native_shop_cap(shop_actions, shop_cap, obs_version)    # evaluate.make_env's cap (v1/v2)
+        v3_shop = shop_actions and obs_version == "v3"
         self._env = bn.NativeEnv(seed_prefix, actions, max_steps, honest_menu, discard_menu, discard_draws, rng_seed,
                                  shop_actions, rows, shop_swaps, **kw)
-        self.observation_space = observation_space(actions, discard_menu, rows, shop_swaps, obs_version)
+        self.observation_space = observation_space(actions, discard_menu, rows, shop_swaps, obs_version, v3_shop)
         self.action_space = gym.spaces.Discrete(actions)
-        self._shapes = bn.shapes(actions, discard_menu, rows, shop_swaps, obs_version)
+        self._shapes = bn.shapes(actions, discard_menu, rows, shop_swaps, obs_version, v3_shop)
         self.shop_swaps = shop_swaps
         self.seed_prefix = seed_prefix
         self.obs_version = obs_version
