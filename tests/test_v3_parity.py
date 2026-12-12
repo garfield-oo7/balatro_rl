@@ -92,7 +92,8 @@ def lockstep(deal: int, flags: tuple = tuple(V3_FLAGS.items()), driver=menu_choi
     o_p, i_p = py.env.reset(seed=deal)
     o_n, i_n = ne.reset(seed=deal)
     rng = np.random.default_rng(deal)
-    stats = {"steps": 0, "shop": 0, "max_ante": 1, "max_jokers": 0, "end": None}
+    stats = {"steps": 0, "shop": 0, "max_ante": 1, "max_jokers": 0, "end": None, "capped_pack": 0, "forced_exits": 0}
+    cap = fl.get("shop_visit_cap")
     for t in range(int(fl.get("max_steps", 600)) + 1):
         where = f"deal {deal} step {t}"
         _same_obs(o_p, o_n, where)
@@ -105,6 +106,8 @@ def lockstep(deal: int, flags: tuple = tuple(V3_FLAGS.items()), driver=menu_choi
         m = np.asarray(py.env.action_masks(), dtype=bool)
         assert np.array_equal(m, ne.action_masks()), f"{where}: masks differ"
         stats["shop"] += int(ne.native.phase in ("shop", "pack_opening"))
+        stats["capped_pack"] += int(cap is not None and ne.native.phase == "pack_opening" and sn["run"][6] >= cap)
+        stats["forced_exits"] = sn["run"][7]
         stats["max_ante"] = max(stats["max_ante"], int(py.base.live_game.ante))
         stats["max_jokers"] = max(stats["max_jokers"], int(o_p["entity_counts"][1]))
         if stats["end"] is not None:
@@ -196,11 +199,38 @@ def test_v3_lockstep_totals():
     assert tot["steps"] > 300 and tot["shop"] > 50 and tot["max_ante"] >= 2, tot
 
 
-def test_v3_lockstep_with_s3_flags():
-    """The harness with every S0 config field set (behaviour is unchanged until S3 builds it): still in lockstep."""
-    flags = dict(V3_FLAGS, reward_mode="v3", shop_visit_cap=30, max_steps=1000)
-    s = lockstep(DEALS[0], tuple(flags.items()))
+S3_FLAGS = dict(V3_FLAGS, reward_mode="v3", shop_visit_cap=30, max_steps=1000)
+
+
+@pytest.mark.parametrize("deal", DEALS[:8])
+def test_v3_lockstep_with_s3_flags(deal):
+    """S3's episode rules (v3 reward, visit cap 30, max_steps 1000): rewards, flags, info (run/forced_exits) and the
+    RunWrapper fields (credited_slot, visit_actions, forced_exits) equal on both routes at every step."""
+    s = lockstep(deal, tuple(S3_FLAGS.items()))
     assert s["end"] is not None
+
+
+def shop_heavy(rng, mask, table, obs) -> int:
+    """menu_driver, except in a shop or pack it stays (any legal non-exit move) while it can: visits reach the cap."""
+    legal = np.flatnonzero(mask)
+    if any(t in (6, 7) for t, _, _ in table):                    # NextRound (shop) or SkipPack (pack) in the table
+        stay = [int(i) for i in legal if table[i][0] not in (6, 7)]
+        if stay:
+            return int(rng.choice(stay))
+    return menu_choice(rng, mask, table, obs)
+
+
+def test_v3_lockstep_cap_binds():
+    """A small cap (3) and a driver that lingers in shops: forced exits happen, a pack is open inside a capped visit
+    (only SkipPack legal), and both routes stay in lockstep through them."""
+    flags = tuple(dict(S3_FLAGS, shop_visit_cap=3).items())
+    tot = {"forced_exits": 0, "capped_pack": 0, "steps": 0}
+    for deal in DEALS:
+        s = lockstep(deal, flags, shop_heavy)
+        assert s["end"] is not None
+        for k in tot:
+            tot[k] += s[k]
+    assert tot["forced_exits"] >= 10 and tot["capped_pack"] >= 3, tot      # 21 and 6 at S3
 
 
 # ------------------------------------------------------------------------------------------------ the v3 caps
