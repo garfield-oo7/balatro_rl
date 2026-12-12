@@ -1,0 +1,1 @@
+{"record_sha256": "01b4ae2bef03befa4bebc9216faf151a69d6e846cf7d42d7ff39c0eac0ed0811", "copy": 2, "deal": 900111, "fields": {"decisions": [], "offer_ids": [], "shelves": [], "packs": [], "reconcile": [], "hidden": [], "boundary": [], "firings": ["R pair buy key does not match the shelf card at the decision point"], "fixtures": [], "masks": [], "values": []}}

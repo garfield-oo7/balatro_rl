@@ -1,0 +1,3 @@
+ts	phase	decision	why	evidence	result
+2026-11-25T01:00:00Z	freeze	Phase 2 replay gate frozen: gate_head=41508183465b448d63b6b182638a59d85c4ec39b map_sha256=0bf8709b738374909a4d80ce2f4f817a0cd777607b8111d5b548043c4aaf88a8	synthetic test row		
+2026-11-25T02:00:00Z	gate_retry	Replay gate rerun after an attempt with no verdict: gate_head=41508183465b448d63b6b182638a59d85c4ec39b map_sha256=0bf8709b738374909a4d80ce2f4f817a0cd777607b8111d5b548043c4aaf88a8	synthetic test row		
