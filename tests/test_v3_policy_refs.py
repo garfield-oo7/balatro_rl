@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import shop_head as sh  # noqa: E402
 from shop_view import KEY, NCARDS, VALID  # noqa: E402
 from slot_head import SlotHeadPolicy  # noqa: E402
+import v3_shapes as V  # noqa: E402
 from v3_policy import EMB, MENU_KEYS, REF_KEYS, VF_ROW, V3Policy, shop_rows  # noqa: E402
 
 th.set_num_threads(1)
@@ -37,7 +38,7 @@ def box(*s):
 
 def ref_space(actions: int = A) -> gym.spaces.Dict:
     sp = {"global": box(235), "hand_card": box(8, 15), "joker": box(8, 15), "consumable": box(4, 7),
-          "shop_item": box(10, 9), "pack_card": box(5, 15), "hand_summary": box(61), "v3": box(184),
+          "shop_item": box(10, 9), "pack_card": box(5, 15), "hand_summary": box(61), "v3": box(V.D_V3),
           "shop_base": box(N_BASE, 63), "shop_cards": box(N_CARDS, 15), "shop_refs": box(actions, 4),
           "entity_counts": gym.spaces.Box(0, np.array([8, 8, 4, 10, 5], np.float32), (5,), np.float32)}
     sp.update({k: box(actions) for k in MENU_KEYS})

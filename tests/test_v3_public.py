@@ -336,7 +336,7 @@ def test_key_orders_match_the_wheel_tables():
     assert tuple(sorted(load("tags"))) == pv.TAG_KEYS
     assert len(pv.BOSS_KEYS) == 28 and len(pv.TAG_KEYS) == 24
     widths = [s.stop - s.start for s in pv.V3_SLICES.values()]
-    assert sum(widths) == 184 and list(pv.V3_SLICES.values())[-1].stop == 184
+    assert sum(widths) == 185 and list(pv.V3_SLICES.values())[-1].stop == 185
 
 
 def _edit_inject(d: dict) -> tuple[np.ndarray, np.ndarray]:

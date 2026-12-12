@@ -11,8 +11,11 @@ import numpy as np
 
 #: entity rows kept per array (hand, jokers, consumables, shop, pack): jokers 5 -> 8, consumables 2 -> 4
 MAX_COUNTS_V3 = (8, 8, 4, 10, 5)
+#: `v3[V3_HAND]`: the actual hand length / 16, clipped to 1 (fix round 1, B1: above 8 cards jackdaw subsamples the
+#: play/discard combos, so `slot_head.slot_layout` turns the slot head off)
+V3_HAND = 184
 #: the `v3` observation key's length (build plan 2.1)
-D_V3 = 184
+D_V3 = V3_HAND + 1
 #: the shop keys that replace `shop_actions` under v3 (build plan 2.2, owner decision D-caps): `shop_base` (distinct shop
 #: entries x v2's 62 columns plus BUYUSE), `shop_cards` (hand cards by position x the 15-wide CARD block) and the width
 #: of `shop_refs` (ACTIONS_V3 x [base, t1, t2, t3], one-based, 0 = absent)

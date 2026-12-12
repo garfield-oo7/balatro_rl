@@ -16,7 +16,9 @@ from the same weights as the baseline's.
 
 The term is zero outside hand play (obs["global"][1]), on every slot that is not a play or discard, and when the
 hand-size setting (obs["global"][15] * 15) is above 8: jackdaw then keeps a random 218 of the combos, the observation
-still shows 8 card rows, and slot k is no longer the k-th combo (advisor review, 28 Oct). Models trained with this
+still shows 8 card rows, and slot k is no longer the k-th combo (advisor review, 28 Oct). Under obs v3 the term is also
+zero when more than 8 cards are actually in hand (`obs["v3"][V3_HAND]` * 16; The Serpent draws 3 after a discard of 1
+with the setting still 8): jackdaw subsamples those combos too (v3 fix round 1, B1). Models trained with this
 policy load with MaskablePPO.load as long as this module is importable as `slot_head` (every script puts scripts/
 on sys.path).
 """
@@ -30,6 +32,7 @@ import torch as th
 import torch.nn.functional as F
 
 from scored_menu import ScoredMenuPolicy
+from v3_shapes import V3_HAND
 
 N_CARDS = 8
 N_SLOTS = 436                   # the 218 plays and 218 discards of an 8-card hand: every play and discard slot is below
@@ -59,12 +62,15 @@ def layout_tables() -> tuple[th.Tensor, th.Tensor]:
 
 def slot_layout(obs: dict) -> tuple[th.Tensor, th.Tensor, th.Tensor]:
     """kind (B, N_SLOTS), sel (B, N_SLOTS, 8) for each decision's hand, and on (B,): hand play, a hand-size setting of
-    8 or less, at least one card. kind and sel are filled whether or not the head is on."""
+    8 or less, at least one card and, under obs v3, at most 8 cards actually in hand. kind and sel are filled whether
+    or not the head is on."""
     g = obs["global"]
     h = th.round(obs["entity_counts"][:, 0]).long().clamp(0, N_CARDS)
     lay = h * 4 + (g[:, G_HANDS] > 0).long() * 2 + (g[:, G_DISCARDS] > 0).long()
     sel, kind = layout_tables()
     on = (g[:, G_PHASE_HAND] > 0.5) & (th.round(g[:, G_HAND_SIZE] * 15) <= 8) & (h > 0)
+    if "v3" in obs:                 # obs v3 also gives the actual hand length (The Serpent can leave 10 cards in hand)
+        on = on & (th.round(obs["v3"][:, V3_HAND] * 16) <= N_CARDS)
     return kind[lay], sel[lay], on
 
 

@@ -159,7 +159,7 @@ pub struct Obs {
     pub shop_actions: Option<Vec<f32>>,
     /// obs v3 with `shop_actions`: `shop_base`, `shop_cards`, `shop_refs` (build plan 2.2).
     pub shop_refs: Option<shop::ShopRefs>,
-    /// obs v3: the `v3` key (`D_V3` = 184 floats, build plan 2.1, `public::v3_key`), present only under v3.
+    /// obs v3: the `v3` key (`D_V3` = 185 floats, build plan 2.1, `public::v3_key`), present only under v3.
     pub v3: Option<Vec<f32>>,
 }
 

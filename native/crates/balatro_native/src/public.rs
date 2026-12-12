@@ -622,7 +622,10 @@ const V3_ANCIENT: usize = 151;
 const V3_IDOL_RANK: usize = 155;
 const V3_IDOL_SUIT: usize = 168;
 const V3_TODO: usize = 172;
-const _: () = assert!(V3_TODO + 12 == crate::types::D_V3);
+/// The actual number of hand cards / 16, clipped to 1: above 8 jackdaw subsamples the play/discard combos, so the
+/// slot head turns off (`slot_head.slot_layout`; fix round 1, B1).
+const V3_HAND: usize = 184;
+const _: () = assert!(V3_TODO + 12 == V3_HAND && V3_HAND + 1 == crate::types::D_V3);
 
 /// How hidden hand cards shape the deck-derived features under v3 (`public_view.hidden_mode`).
 ///
@@ -851,6 +854,8 @@ pub fn v3_key(game: &Game, mode: HiddenMode) -> Result<Vec<f32>, ObsError> {
             v[V3_TODO + i] = 1.0;
         }
     }
+    // [184] the hand length (public: the player sees every card in hand, face down or not)
+    v[V3_HAND] = (gs.areas.hand().len().min(16) as f64 / 16.0) as f32;
     Ok(v)
 }
 

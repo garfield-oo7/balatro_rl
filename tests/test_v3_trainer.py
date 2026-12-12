@@ -28,6 +28,7 @@ import joker_order_rule as jor  # noqa: E402
 import train_ppo_baseline as tpb  # noqa: E402
 import v3_train as v3t  # noqa: E402
 from native_vec_env import NativeVecEnv  # noqa: E402
+import v3_shapes as V  # noqa: E402
 from v3_policy import EMB, MENU_KEYS, VF_ROW, V3Policy  # noqa: E402
 
 th.set_num_threads(1)
@@ -128,7 +129,7 @@ def v3_space() -> gym.spaces.Dict:
     box = lambda *s: gym.spaces.Box(-np.inf, np.inf, s, np.float32)  # noqa: E731
     sp = {"global": box(235), "hand_card": box(8, 15), "joker": box(8, 15), "consumable": box(4, 7),
           "shop_item": box(10, 9), "pack_card": box(5, 15), "hand_summary": box(61), "shop_actions": box(192, 93),
-          "v3": box(184), "entity_counts": gym.spaces.Box(0, np.array([8, 8, 4, 10, 5], np.float32), (5,), np.float32)}
+          "v3": box(V.D_V3), "entity_counts": gym.spaces.Box(0, np.array([8, 8, 4, 10, 5], np.float32), (5,), np.float32)}
     sp.update({k: box(640) for k in MENU_KEYS})
     return gym.spaces.Dict(sp)
 

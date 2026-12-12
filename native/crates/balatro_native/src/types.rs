@@ -21,8 +21,8 @@ pub const MAX_COUNTS: [usize; 5] = [8, 5, 2, 10, 5];
 /// Entity rows kept per array under v3: jokers 5 -> 8, consumables 2 -> 4. The base arrays are sized to these maxima;
 /// v1/v2 use the first `MAX_COUNTS` rows.
 pub const MAX_COUNTS_V3: [usize; 5] = [8, 8, 4, 10, 5];
-/// The `v3` observation key's length (build plan 2.1).
-pub const D_V3: usize = 184;
+/// The `v3` observation key's length (build plan 2.1): the last slot is the actual hand length / 16 (fix round 1, B1).
+pub const D_V3: usize = 185;
 /// Obs v3's shop keys (build plan 2.2, owner decision D-caps: reference storage replaces `shop_actions`):
 /// `shop_base` rows (distinct shop entries) and width (v2's 62 columns plus BUYUSE),
 pub const SHOP_BASE_ROWS_V3: usize = 64;

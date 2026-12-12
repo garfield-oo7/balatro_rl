@@ -456,7 +456,7 @@ V3_SLICES = {"boss": slice(0, 28), "active_boss": slice(28, 56), "tag_small": sl
              "enhancement": slice(104, 112), "edition": slice(112, 115), "seal": slice(115, 119), "pool": slice(119, 120),
              "fool": slice(120, 121), "obelisk": slice(121, 133), "obelisk_lead": slice(133, 134),
              "mail": slice(134, 147), "castle": slice(147, 151), "ancient": slice(151, 155), "idol_rank": slice(155, 168),
-             "idol_suit": slice(168, 172), "todo": slice(172, 184)}
+             "idol_suit": slice(168, 172), "todo": slice(172, 184), "hand_len": slice(184, 185)}
 OPEN, POOL, CONCEALED = "open", "pool", "concealed"
 _HAND_TYPES = ("High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush", "Full House", "Four of a Kind",
                "Straight Flush", "Five of a Kind", "Flush House", "Flush Five")      # hand_features.HAND_TYPES
@@ -524,7 +524,7 @@ def _offered(state) -> bool:
 def v3_key(d: dict, mode: str) -> np.ndarray:
     """The `v3` key (build plan 2.1) from one snapshot dict; every value public, zero when not applicable."""
     from jackdaw.env.observation import NUM_CENTER_KEYS, center_key_id
-    v = np.zeros(V3_SLICES["todo"].stop, dtype=np.float32)
+    v = np.zeros(V3_SLICES["hand_len"].stop, dtype=np.float32)
     rr = d["round_resets"]
     boss = (rr.get("blind_choices") or {}).get("Boss")
     if boss in BOSS_KEYS:
@@ -578,6 +578,7 @@ def v3_key(d: dict, mode: str) -> np.ndarray:
         h = (c.get("ability") or {}).get("to_do_poker_hand") if c["center"] == "j_todo_list" else None
         if h in _HAND_TYPES:
             v[172 + _HAND_TYPES.index(h)] = 1.0
+    v[184] = min(len(d["areas"]["hand"]), 16) / 16
     return v
 
 

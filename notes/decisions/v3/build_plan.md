@@ -48,7 +48,7 @@ byte-for-byte as they are, so old models, goldens and parity tests keep passing.
 | `hand_summary` | (61,) | `[28:46]` tallies over the public unseen pool (2.3) |
 | `menu*` (5 keys) | (**2304**,) | discard menu gated on live `discards_left` (2.3) |
 | `shop_base`, `shop_cards`, `shop_refs` | (64, 63), (32, 15), (2304, 4) | 2.2 (replace `shop_actions`) |
-| `v3` (new) | (**184**,) | below |
+| `v3` (new) | (**185**,) | below |
 
 `v3` layout (all public; zeros when not applicable):
 
@@ -71,6 +71,7 @@ byte-for-byte as they are, so old models, goldens and parity tests keep passing.
 | 155:168 | 13 | The Idol rank |
 | 168:172 | 4 | The Idol suit |
 | 172:184 | 12 | To Do List hand type |
+| 184 | 1 | actual hand cards / 16, clipped to 1 (fix round 1, B1: above 8 the slot head is off, `slot_head.slot_layout`) |
 
 The unseen pool is the draw pile plus face-down hand cards (deck view composition, which the player can see in the
 game). Builders take the boss and tag key order from jackdaw's tables (28 boss keys = the 30 `bl_*` keys minus
