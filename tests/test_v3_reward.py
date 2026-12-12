@@ -6,8 +6,8 @@ with one hand left) and injecting it into both. After every step the reward (rep
 mask, engine state hash and RunWrapper's fields must be equal on the two routes; the tests then check the values.
 
 Covers: skip-skip-lose (progress 0, loss -1); skip then beat Big (+2); plain Ante 1 (+1, +1, boss +1 and ante +1) and
-the next Small (+1), so the boss pays its pre-step slot; Hieroglyph after Ante 1 (replayed blinds pay 0 until the slot
-passes the old maximum) and at Ante 1 (ante 0, never negative); a win (+25 with the ladder and ante catch-up of the
+the next Small (+1), so the boss pays its pre-step slot; Hieroglyph and Petroglyph after Ante 1 (replayed blinds pay 0
+until the slot passes the old maximum) and Hieroglyph at Ante 1 (ante 0, never negative); a win (+25 with the ladder and ante catch-up of the
 injected Ante 8 boss); truncation at max_steps (0, truncated, not lost); the 30-move cap across a pack opening and the
 return to the shop (only SkipPack, then only NextRound, one forced exit); an uncapped exit is not forced; AO1's
 scripted swaps at a forced NextRound are free on the training route (`JokerOrderLayer`) and the evaluation route
@@ -193,6 +193,23 @@ def test_hieroglyph_replay_pays_zero_until_the_old_maximum():
         b.act(NEXT_ROUND)
     assert replay == [0.0, 0.0, 0.0] and b.run()["max_ante"] == 2
     assert b.play_blind() == 1.0 and b.run()["credited_slot"] == 4
+
+
+def test_petroglyph_replay_pays_zero_until_the_old_maximum():
+    """Petroglyph lowers the ante as Hieroglyph does (fix round 1, non-blocker 4; Astra measured 0, 0, 0, 1)."""
+    b = Both()
+    for _ in range(2):
+        b.play_blind()
+        b.act(NEXT_ROUND)
+    assert b.play_blind() == 2.0 and b.run()["credited_slot"] == 3
+    assert redeem(b, "v_petroglyph") == 0.0
+    assert b.act(NEXT_ROUND)[0] == 0.0
+    got = []
+    for _ in range(4):                   # Ante 1 again (slots 1-3 paid already), then Ante 2 Small (slot 4)
+        got.append(b.play_blind())
+        b.act(NEXT_ROUND)
+    assert got == [0.0, 0.0, 0.0, 1.0]
+    assert (b.run()["credited_slot"], b.run()["max_ante"]) == (4, 2)
 
 
 def test_hieroglyph_at_ante_one_never_negative():
