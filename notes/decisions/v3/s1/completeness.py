@@ -6,7 +6,8 @@ phase: states seen, the longest table and tables at the action cap (`ACTIONS_V3`
 entries left without a ref in `shop_refs`); at every shop-phase state it also counts legal shop moves without a ref.
 All three must be 0. It reports where RerollBoss (21) and BuyAndUse (22) were legal and, each time the policy took
 one, whether it did what it should: 21 charges $10, keeps blind_select and changes the boss; 22 charges the item's
-price and removes the item from the shop without adding a consumable.
+price (apart from the item's own money effect: The Hermit, Temperance) and removes the item from the shop without
+adding a consumable.
 
 Policy (`--driver`): `menu` (default) is `shop09_support.menu_driver` (in hand play the legal PlayHand with the highest
 `menu` value, otherwise a uniform legal action, Skip Blind avoided), so games reach shops; `random` is uniform over the
@@ -59,12 +60,25 @@ def check_21(before: dict, after: dict, phase_after: str) -> bool:
             and after["round_resets"]["blind_choices"]["Boss"] != before["round_resets"]["blind_choices"]["Boss"])
 
 
+def money_effect(item: dict, dollars: float, before: dict) -> float:
+    """What using `item` adds to `dollars` (the money after its price): The Hermit doubles money up to its `extra`
+    ($20), Temperance pays the held jokers' sell value up to its `extra` ($50) (jackdaw consumables/run.rs); 0 else."""
+    cap = item["ability"].get("extra") or 0
+    if item["center"] == "c_hermit":
+        return max(0, min(dollars, cap))
+    if item["center"] == "c_temperance":
+        return min(sum(j["costs"]["sell_cost"] for j in before["areas"]["jokers"]), cap)
+    return 0
+
+
 def check_22(before: dict, after: dict, entity: int) -> bool:
+    """BuyAndUse charged the price (checked apart from the item's own money effect), removed the item from the shop
+    and left no consumable behind."""
     item = before["areas"]["shop_jokers"][entity]
-    price = item["costs"]["cost"]
+    charged = before["game"]["dollars"] - item["costs"]["cost"]
     ids = [c["sort_id"] for c in after["areas"]["shop_jokers"]]
     held = [c["sort_id"] for c in after["areas"]["consumables"]]
-    return (after["game"]["dollars"] == before["game"]["dollars"] - price and item["sort_id"] not in ids
+    return (after["game"]["dollars"] == charged + money_effect(item, charged, before) and item["sort_id"] not in ids
             and item["sort_id"] not in held)
 
 
