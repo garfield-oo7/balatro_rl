@@ -390,7 +390,7 @@ def ckpt_complete(zip_path: Path, sidecar: bool) -> bool:
 def ckpt_prune_callback(save_dir: Path, keep_latest: int, keep_every: int, anchor: int, interval: int,
                         sidecar: bool, keep_at: tuple = (), protect: set[int] = frozenset()):
     """Runs after the checkpoint callback: removes the saves ckpt_to_prune names. A removed save's files go in the
-    order .json, .layer.json, .zip, so a half-removed save never looks complete."""
+    order .json, .layer.json, .resume.pkl (v3), .zip, so a half-removed save never looks complete."""
     import re
 
     from stable_baselines3.common.callbacks import BaseCallback
@@ -410,7 +410,7 @@ def ckpt_prune_callback(save_dir: Path, keep_latest: int, keep_every: int, ancho
                     self.checked[st] = ckpt_complete(save_dir / f"ppo_{st}_steps.zip", sidecar)
             complete = {st for st in saves if self.checked[st]}
             for st in ckpt_to_prune(saves, complete, keep_latest, keep_every, anchor, keep_at, protect):
-                for suffix in (".json", ".layer.json", ".zip"):
+                for suffix in (".json", ".layer.json", ".resume.pkl", ".zip"):
                     (save_dir / f"ppo_{st}_steps{suffix}").unlink(missing_ok=True)
                 self.checked.pop(st, None)
             return True
@@ -489,7 +489,7 @@ def build_parser() -> argparse.ArgumentParser:
                    "10 agent swaps per visit, scripts/shop_swap_rule.py) and a 63rd SWAP column in obs shop_actions; needs "
                    "--native and --shop-actions; a flag-on mask that fails closed halts the run")
     # shop09 (notes/decisions/shop09_plan.md sections 2, 5): obs v2, the public view, on the native route
-    p.add_argument("--obs-version", choices=("v1", "v2"), default=argparse.SUPPRESS,
+    p.add_argument("--obs-version", choices=("v1", "v2", "v3"), default=argparse.SUPPRESS,
                    help="shop09: v2 = the public observation (native public.rs, the mirror of scripts/public_view.py) and the "
                    "S9 table seed at every reset; needs --native. Default v1 (absent from args, so v1 manifests are unchanged)")
     # shop12 (scripts/lh_teacher.py): LH v2 labels as an auxiliary imitation loss after every PPO update; never a reward
@@ -524,7 +524,119 @@ def build_parser() -> argparse.ArgumentParser:
     # (ao1, arms O and OT) or its counters only (record, arm P). Absent from args unless given (manifests unchanged).
     p.add_argument("--joker-layer", choices=("ao1", "record"), default=argparse.SUPPRESS, help="shop26 Stage C: the "
                    "joker reorder layer around the native vector (needs --native; not with the other layers)")
+    # v3.0 (notes/decisions/v3/build_plan.md 2.7). Absent from args unless given, so every earlier manifest and argument
+    # list is unchanged.
+    p.add_argument("--policy", choices=("v3",), default=argparse.SUPPRESS, help="v3: V3Policy (scripts/v3_policy.py) "
+                   "from scratch, update-boundary resume bundles (scripts/v3_train.py) and the fail-loud checks")
+    p.add_argument("--gae-lambda", type=float, default=argparse.SUPPRESS, help="GAE lambda (absent: SB3's 0.95)")
+    p.add_argument("--lr-schedule", choices=V3_LR_KINDS, default=argparse.SUPPRESS, help="v3: --lr to --lr-final over "
+                   "--schedule-steps, keyed on num_timesteps (absent: constant)")
+    p.add_argument("--lr-final", type=float, default=argparse.SUPPRESS)
+    p.add_argument("--ent-schedule", choices=V3_ENT_KINDS, default=argparse.SUPPRESS, help="v3: --ent-coef to "
+                   "--ent-final over --schedule-steps (absent: constant)")
+    p.add_argument("--ent-final", type=float, default=argparse.SUPPRESS)
+    p.add_argument("--schedule-steps", type=int, default=argparse.SUPPRESS, help="v3: the planned total the schedules "
+                   "run over, the same on every nightly resume")
+    p.add_argument("--norm-reward", action="store_true", default=argparse.SUPPRESS, help="v3: VecNormalize(norm_obs="
+                   "False, norm_reward=True, clip_reward=10, gamma=--gamma) outside the joker layer")
+    p.add_argument("--reward", choices=("legacy", "v3"), default=argparse.SUPPRESS, help="build plan 2.5: the native "
+                   "reward mode (needs --native and a module with reward_mode)")
+    p.add_argument("--shop-visit-cap", type=int, default=argparse.SUPPRESS, help="build plan 2.4: agent actions per "
+                   "shop visit before only the exit is legal (needs --native and a module with shop_visit_cap)")
+    p.add_argument("--stop-at", default=argparse.SUPPRESS, metavar="HH:MM", help="v3: at the first update boundary "
+                   "after this local time, write the resume bundle and exit 0")
+    p.add_argument("--ckpt-updates", type=int, default=argparse.SUPPRESS, help="v3: write a checkpoint and its resume "
+                   f"bundle every this many updates (absent: every {MILESTONE:,} steps rounded down to updates, at least 1)")
     return p
+
+
+V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "linear")
+V3_CLIP_REWARD = 10.0
+V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "norm_reward", "stop_at", "ckpt_updates")
+V3_REFUSED = ("raw", "legacy_encoding", "hand_features", "scored_menu", "shop_swaps", "am_rule", "pack_rules", "freeze_trunk",
+              "late_starts", "teacher_labels", "shop_teacher")
+# a --resume of a v3 run may change only these; every other flag must equal the first launch's (build plan 2.7)
+V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "stop_at", "torch_threads", "native_threads", "keep_ckpt",
+                               "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates"})
+
+
+def is_v3(args) -> bool:
+    return getattr(args, "policy", None) == "v3"
+
+
+def check_v3_args(p, args) -> None:
+    """v3.0: the flags the recipe needs, the combinations it refuses, the divisibility check."""
+    if not is_v3(args):
+        if [f for f in V3_ONLY if hasattr(args, f)]:
+            p.error(f"{', '.join('--' + f.replace('_', '-') for f in V3_ONLY if hasattr(args, f))} need --policy v3")
+        if hasattr(args, "gae_lambda") and (args.resume or args.init_from):
+            p.error("--gae-lambda with --resume/--init-from needs --policy v3 (the zip's value would win silently)")
+        return
+    if not (args.native and args.shop_actions and args.discard_menu and obs_version(args) in ("v2", "v3")):
+        p.error("--policy v3 needs --native, --shop-actions, --discard-menu and --obs-version v2 or v3 (exact replay "
+                "rests on the S9 table seed)")
+    bad = [f for f in V3_REFUSED if getattr(args, f, False)] + [f for f in ("spectral_nudge", "shop_pool") if getattr(args, f)]
+    bad += [f for f in ("resume_lr", "resume_ent_coef", "menu_init") if getattr(args, f) is not None]
+    if args.shop != "none":
+        bad.append("shop")
+    if args.activation != "tanh":
+        bad.append("activation (V3Policy uses SiLU)")
+    if bad:
+        p.error(f"--policy v3 is not combined with {', '.join('--' + f.replace('_', '-') for f in bad)}")
+    if (args.n_envs * args.n_steps) % args.batch_size:
+        p.error(f"--policy v3: n_envs x n_steps = {args.n_envs * args.n_steps} is not a multiple of --batch-size "
+                f"{args.batch_size} (SB3 would train on a short tail batch)")
+    for kind, final in (("lr_schedule", "lr_final"), ("ent_schedule", "ent_final")):
+        moving = getattr(args, kind, "constant") != "constant"
+        if moving != hasattr(args, final):
+            p.error(f"--{final.replace('_', '-')} goes with a non-constant --{kind.replace('_', '-')} (and only then)")
+        if moving and getattr(args, "schedule_steps", 0) <= 0:
+            p.error(f"--{kind.replace('_', '-')} {getattr(args, kind)} needs --schedule-steps > 0")
+    if getattr(args, "ckpt_updates", 1) < 1:
+        p.error("--ckpt-updates needs N >= 1")
+    if hasattr(args, "stop_at"):
+        import re
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", args.stop_at):
+            p.error(f"--stop-at takes HH:MM (24-hour local time), not {args.stop_at!r}")
+    if not 0.0 < getattr(args, "gae_lambda", 0.95) <= 1.0:
+        p.error("--gae-lambda is in (0, 1]")
+
+
+def check_resume_v3(p, args, old_manifest: dict) -> None:
+    """v3: every flag the first launch fixed equals this command's (V3_RESUME_VARYING may differ); refused before
+    the env is built or anything is written."""
+    was = old_manifest.get("args") or {}
+    now = json.loads(json.dumps(vars(args)))
+    bad = {k: (was.get(k), now.get(k)) for k in sorted((set(was) | set(now)) - V3_RESUME_VARYING) if was.get(k) != now.get(k)}
+    if bad:
+        p.error(f"--resume: flags differ from the first launch (first, now): {bad}")
+
+
+def check_effective_v3(model, args, sched) -> dict:
+    """v3: what the built or loaded model and env will actually use, against the flags (which a --resume has already
+    matched to the first manifest); any difference stops the run. Returns the effective values for the manifest."""
+    import v3_train as v3t
+    from joker_order_layer import JokerOrderLayer
+    from stable_baselines3.common.vec_env import VecNormalize
+    from v3_policy import NET_ARCH
+    arch = lambda a: {"pi": list(a["pi"]), "vf": list(a["vf"])} if isinstance(a, dict) else {"pi": list(a), "vf": list(a)}  # noqa: E731
+    env = model.get_env()
+    vn, jl = v3t.layer_of(env, VecNormalize), v3t.layer_of(env, JokerOrderLayer)
+    t = int(model.num_timesteps)
+    have = {"policy": type(model.policy).__name__, "gamma": model.gamma, "gae_lambda": model.gae_lambda,
+            "n_steps": model.n_steps, "batch_size": model.batch_size, "n_epochs": model.n_epochs, "n_envs": model.n_envs,
+            "learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "obs_version": v3t.base_of(env).obs_version,
+            "joker_layer": None if jl is None else jl.mode, "net_arch": arch(model.policy.net_arch),
+            "norm_reward": None if vn is None else [vn.norm_obs, vn.norm_reward, vn.clip_reward, vn.gamma]}
+    want = {"policy": "V3Policy", "gamma": args.gamma, "gae_lambda": getattr(args, "gae_lambda", 0.95),
+            "n_steps": args.n_steps, "batch_size": args.batch_size, "n_epochs": args.n_epochs, "n_envs": args.n_envs,
+            "learning_rate": sched.lr_at(t), "ent_coef": sched.ent_at(t), "obs_version": obs_version(args),
+            "joker_layer": getattr(args, "joker_layer", None), "net_arch": arch(policy_kwargs_of(args).get("net_arch", NET_ARCH)),
+            "norm_reward": [False, True, V3_CLIP_REWARD, args.gamma] if getattr(args, "norm_reward", False) else None}
+    bad = {k: (want[k], have[k]) for k in want if want[k] != have[k]}
+    if bad:
+        raise SystemExit(f"--policy v3: the model or env differs from the flags and manifest (want, have): {bad}")
+    return {**have, "num_timesteps": t}
 
 
 def check_resume_joker_layer(p, args, old_manifest: dict) -> None:
@@ -620,8 +732,12 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
         p.error("--shop-swaps needs --native and --shop-actions (the rule and the SWAP column live there)")
     if args.shop_swaps and (args.am_rule or args.spectral_nudge or args.pack_rules):
         p.error("--shop-swaps is not combined with --am-rule or the Spectral layer (shop08 changes one thing)")
-    if obs_version(args) == "v2" and not args.native:
-        p.error("--obs-version v2 needs --native (the Python training stack is not wired for v2)")
+    if obs_version(args) in ("v2", "v3") and not args.native:
+        p.error(f"--obs-version {obs_version(args)} needs --native (the Python training stack is not wired for it)")
+    if (hasattr(args, "reward") or hasattr(args, "shop_visit_cap")) and not args.native:
+        p.error("--reward and --shop-visit-cap are native env settings: they need --native")
+    if getattr(args, "shop_visit_cap", 1) < 1:
+        p.error("--shop-visit-cap needs N >= 1")
     if not 0.0 <= args.spectral_nudge <= 1.0:
         p.error("--spectral-nudge is a probability")
     if args.resume and args.init_from:
@@ -630,6 +746,7 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
         p.error("--freeze-trunk, --resume-lr and --resume-ent-coef need --resume or --init-from")
     if args.freeze_trunk and not args.shop_actions:
         p.error("--freeze-trunk is for a ShopHeadPolicy model: it needs --shop-actions")
+    check_v3_args(p, args)
 
 
 def output_dir(args, root=None):
@@ -731,14 +848,27 @@ def check_resume_obs_version(p, args, old_manifest: dict) -> None:
         p.error(f"--resume: the run was launched with obs version {was}; pass --obs-version {was} (now {obs_version(args)})")
 
 
-def native_vec_env(args, prefix: str):
-    """--native: the training vector (`native_vec_env.NativeVecEnv`), `obs_version` forwarded (v1 passes nothing new)."""
+NATIVE_ENV_ARGS = (("reward", "reward_mode"), ("shop_visit_cap", "shop_visit_cap"))   # v3 flag -> NativeVecEnv argument
+
+
+def native_vec_env(args, prefix: str, cls=None, **extra):
+    """--native: the training vector (`native_vec_env.NativeVecEnv`, or `cls`), `obs_version` forwarded (v1 passes
+    nothing new); --reward and --shop-visit-cap only when given, refused when this NativeVecEnv lacks the argument."""
+    import inspect
+
     from native_vec_env import NativeVecEnv
     kw = {} if obs_version(args) == "v1" else {"obs_version": obs_version(args)}
-    return NativeVecEnv([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
+    params = inspect.signature(NativeVecEnv.__init__).parameters
+    for flag, name in NATIVE_ENV_ARGS:
+        if hasattr(args, flag):
+            if name not in params:
+                raise SystemExit(f"--{flag.replace('_', '-')}: this NativeVecEnv has no {name} argument (build plan S0 "
+                                 "not in this checkout); refusing rather than ignoring it")
+            kw[name] = getattr(args, flag)
+    return (cls or NativeVecEnv)([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
                         actions=args.actions, max_steps=args.max_steps, discard_draws=args.discard_draws,
                         threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions,
-                        shop_swaps=args.shop_swaps, **kw)
+                        shop_swaps=args.shop_swaps, **kw, **extra)
 
 
 def native_provenance(args) -> dict:
@@ -817,6 +947,17 @@ def main() -> None:
         torch.set_num_threads(args.torch_threads)
     if args.discard_menu:
         args.honest_menu = True
+    bundle = None
+    if is_v3(args):
+        import v3_train as v3t
+        sched = v3t.schedules_of(args)
+        if args.resume:                            # refused before the env is built or anything is written
+            if not (out / "manifest.json").exists():
+                p.error(f"--resume of a --policy v3 run needs its first manifest {out / 'manifest.json'}")
+            check_resume_v3(p, args, json.loads((out / "manifest.json").read_text()))
+            bundle = v3t.load_bundle(args.resume)
+            if bundle["schedules"] != sched.config():
+                p.error(f"--resume: the bundle's schedules {bundle['schedules']} are not this command's {sched.config()}")
     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
                     scored_menu=args.scored_menu, honest_menu=args.honest_menu, shop=args.shop, shop_pool=args.shop_pool,
                     discard_menu=args.discard_menu, discard_draws=args.discard_draws, actions=args.actions,
@@ -828,7 +969,10 @@ def main() -> None:
         p.error("--shop-pool needs --subproc (one pool per env worker)")
     layer = None
     if args.native:                                # the whole env in Rust (build.md); fns above are never called
-        env = native_vec_env(args, deal_prefix(args))
+        if is_v3(args):                            # every move of the live games recorded, below the joker layer
+            env = native_vec_env(args, deal_prefix(args), cls=v3t.RecordingNativeVecEnv, deal_log=out / "deals.jsonl")
+        else:
+            env = native_vec_env(args, deal_prefix(args))
         if args.spectral_nudge or args.pack_rules:
             import spectral_layer as sl
             env = layer = sl.SpectralLayer(env, nudge_p=args.spectral_nudge, pack_rules=args.pack_rules,
@@ -848,6 +992,9 @@ def main() -> None:
         if hasattr(args, "joker_layer"):            # shop26 Stage C: AO1 in training (per-episode counters, no sidecar)
             import joker_order_layer as jol
             env = joker = jol.JokerOrderLayer(env, args.joker_layer, out / "joker_layer.jsonl")
+        if getattr(args, "norm_reward", False):    # v3: return normalisation outside AO1 (build plan 2.7)
+            from stable_baselines3.common.vec_env import VecNormalize
+            env = VecNormalize(env, norm_obs=False, norm_reward=True, clip_reward=V3_CLIP_REWARD, gamma=args.gamma)
     elif args.subproc:
         preload_forkserver()                       # SB3 picks forkserver where available (Linux and macOS)
         env = nondaemon_subproc_vec_env(fns) if args.shop_pool else SubprocVecEnv(fns)
@@ -869,6 +1016,15 @@ def main() -> None:
         manifest["late_starts"] = env.config()
     if hasattr(args, "joker_layer"):
         manifest["joker_layer"] = joker.config()
+    if is_v3(args):
+        import v3_policy
+        rollout = args.n_envs * args.n_steps
+        ckpt_updates = getattr(args, "ckpt_updates", max(1, MILESTONE // rollout))
+        manifest["v3"] = {"policy": "V3Policy", "schedules": sched.config(), "rollout": rollout, "ckpt_updates": ckpt_updates,
+                          "norm_reward": ({"clip_reward": V3_CLIP_REWARD, "gamma": args.gamma}
+                                          if getattr(args, "norm_reward", False) else None),
+                          "bundle_version": v3t.BUNDLE_VERSION,
+                          "module_sha256": {m.__name__: zip_sha256(Path(m.__file__)) for m in (v3_policy, v3t)}}
     old_manifest = None
     if args.resume and (out / "manifest.json").exists():
         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
@@ -894,6 +1050,12 @@ def main() -> None:
         remaining = args.timesteps - model.num_timesteps
         manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
                                  "trainable": [n for n, q in model.policy.named_parameters() if q.requires_grad]}
+        if is_v3(args):
+            if bundle is not None:                 # the live games, VecNormalize, the joker layer, _last_obs
+                v3t.restore(model, bundle)
+            v3t.base_of(env)._reset_seeds()        # load's set_random_seed queued numeric deals (VecEnv.seed)
+            v3t.apply_schedules(model, sched)
+            manifest["effective"]["v3"] = check_effective_v3(model, args, sched)
         if reseeded(args):
             if model.seed != args.seed:
                 raise SystemExit(f"--reseed: the loaded model's seed is {model.seed}, not --seed {args.seed}")
@@ -909,7 +1071,10 @@ def main() -> None:
               f"ent {model.ent_coef}, frozen trunk {args.freeze_trunk}")
     else:
         policy = "MultiInputPolicy"
-        if args.scored_menu or args.honest_menu:
+        if is_v3(args):
+            from v3_policy import V3Policy
+            policy = V3Policy
+        elif args.scored_menu or args.honest_menu:
             from scored_menu import ScoredMenuPolicy
             policy = ScoredMenuPolicy
         model = MaskablePPO(
@@ -926,8 +1091,14 @@ def main() -> None:
             tensorboard_log=str(out / "tb"),
             device=args.device,
             policy_kwargs=policy_kwargs_of(args) or None,
+            **({"gae_lambda": args.gae_lambda} if hasattr(args, "gae_lambda") else {}),
         )
         remaining = args.timesteps
+        if is_v3(args):
+            v3t.base_of(env)._reset_seeds()        # the first deal of env i is <prefix>i_0, never str(seed + i)
+            v3t.apply_schedules(model, sched)
+            manifest["effective"] = {"v3": check_effective_v3(model, args, sched)}
+            (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
     if hasattr(args, "teacher_labels"):                  # shop12: the imitation step after every PPO update
         import lh_teacher
         ts = teacher_settings(args)
@@ -963,20 +1134,45 @@ def main() -> None:
         callbacks.append(deal_log_callback(out / "deal_names.txt", int(os.environ[DEAL_LOG_ENV])))
     anchor = manifest.get("milestone_anchor")                # set by --init-from, kept through recoveries
     ledger = out.name if hasattr(args, "joker_layer") else None   # shop26 Stage C: artifacts.jsonl (record_artifact)
-    callbacks.append(milestone_callback(out / "ckpt", anchor, layer=layer, ledger=ledger) if anchor is not None else
-                     CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))
+
+    def ledger_bundle(t: int) -> None:
+        if ledger is not None:
+            for ext in (v3t.BUNDLE_SUFFIX, ".zip"):
+                record_artifact(out, f"ckpt/ppo_{t}_steps{ext}", ledger)
+
+    if is_v3(args):                                          # update-boundary saves only (build plan 2.7)
+        from datetime import datetime
+        deadline = v3t.stop_deadline(args.stop_at, datetime.now()) if hasattr(args, "stop_at") else None
+        callbacks.insert(0, v3t.boundary_callback(out / "ckpt", sched, ckpt_updates, rollout, deadline, ledger_bundle))
+    else:
+        callbacks.append(milestone_callback(out / "ckpt", anchor, layer=layer, ledger=ledger) if anchor is not None else
+                         CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))
     if getattr(args, "keep_ckpt", 0):                        # opt-in retention, after the save of the same step
         import re
-        interval = MILESTONE if anchor is not None else max(50_000 // args.n_envs, 1) * args.n_envs
+        interval = (ckpt_updates * rollout if is_v3(args) else
+                    MILESTONE if anchor is not None else max(50_000 // args.n_envs, 1) * args.n_envs)
         sources = [r.get("checkpoint", {}).get("path") or "" for r in manifest.get("recoveries", [])] + [args.resume or ""]
         protect = {int(m.group(1)) for x in sources if (m := re.search(r"ppo_(\d+)_steps\.zip$", x))}
         callbacks.append(ckpt_prune_callback(out / "ckpt", args.keep_ckpt, getattr(args, "keep_ckpt_every", 1_000_000),
                                              anchor or 0, interval, sidecar=anchor is not None,
                                              keep_at=tuple(getattr(args, "keep_ckpt_at", ())), protect=protect))
+    if bundle is not None:                                   # last: building and loading drew from them
+        v3t.restore_rng(model, bundle)
+    stop_at_boundary = v3t.StopAtBoundary if is_v3(args) else ()   # () catches nothing
     t0 = time.perf_counter()
     try:
-        model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not start)
+        try:
+            model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not start)
+        except stop_at_boundary as stop:       # --stop-at: the bundle of this boundary is written; no final.zip
+            print(f"--stop-at {args.stop_at}: stopped at the update boundary {stop.args[0]}; resume from "
+                  f"{out / 'ckpt' / f'ppo_{stop.args[0]}_steps.zip'}")
+            return
         dt = time.perf_counter() - t0
+        if is_v3(args):                                      # the boundary after the last update
+            last = out / "ckpt" / f"ppo_{model.num_timesteps}_steps"
+            if not last.with_name(last.name + ".zip").exists():
+                v3t.save_bundle(model, last, sched)
+                ledger_bundle(model.num_timesteps)
         save_final(model, out, layer, ledger)
     finally:
         # ends the workers and their hand pools, also after a crash: non-daemon workers would

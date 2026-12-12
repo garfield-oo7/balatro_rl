@@ -1,0 +1,391 @@
+"""v3.0 trainer and policy (notes/decisions/v3/build_plan.md 2.6, 2.7; acceptance checks N4 and A1).
+
+N4 runs twice: on the module's own `set_episode_count` (skipped until the S0 native build is in this checkout) and on
+a test-only stand-in that moves the counter forward with unseeded resets (exact under obs v2: every reset reseeds the
+table RNG with the S9 constant), so the resume logic is proved before S0 lands. Single-threaded, 2 envs, seconds each.
+"""
+from __future__ import annotations
+
+import io
+import json
+import sys
+import zipfile
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+pytest.importorskip("jackdaw._core")
+pytest.importorskip("balatro_native")
+
+import gymnasium as gym  # noqa: E402
+import torch as th  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import joker_order_rule as jor  # noqa: E402
+import train_ppo_baseline as tpb  # noqa: E402
+import v3_train as v3t  # noqa: E402
+from native_vec_env import NativeVecEnv  # noqa: E402
+from v3_policy import EMB, MENU_KEYS, VF_ROW, V3Policy  # noqa: E402
+
+th.set_num_threads(1)
+ENV = dict(honest_menu=True, discard_menu=True, actions=640, max_steps=1000, threads=1, shop_actions=True, obs_version="v2")
+BASE = ["--policy", "v3", "--native", "--discard-menu", "--shop-actions", "--obs-version", "v2", "--actions", "640",
+        "--max-steps", "1000", "--n-envs", "2", "--batch-size", "64", "--n-epochs", "2", "--gamma", "0.998",
+        "--gae-lambda", "0.98", "--lr-schedule", "linear", "--lr-final", "3e-5", "--ent-coef", "0.03", "--ent-schedule",
+        "linear", "--ent-final", "0.005", "--schedule-steps", "2048", "--norm-reward", "--joker-layer", "ao1",
+        "--seed-in-prefix", "--seed", "7", "--torch-threads", "1", "--native-threads", "1", "--ckpt-updates", "1"]
+HAS_SETTER = hasattr(NativeVecEnv, "set_episode_count")
+
+
+def emulated_set_episode_count(self, i: int, n: int) -> None:
+    """Test-only stand-in for S0's setter on a fresh vector: unseeded resets until the counter is n."""
+    c = self._vec.episode_count(i)
+    if c > n:
+        raise RuntimeError(f"the stand-in only moves the counter forward ({c} > {n})")
+    for _ in range(n - c):
+        self._vec.reset_one(i, None)
+
+
+@pytest.fixture(params=["native", "emulated"])
+def episode_setter(request, monkeypatch):
+    if request.param == "native":
+        if not HAS_SETTER:
+            pytest.skip("NativeVecEnv.set_episode_count is S0's (build plan 4.1); run after merging S0")
+    else:
+        monkeypatch.setattr(NativeVecEnv, "set_episode_count", emulated_set_episode_count, raising=False)
+    return request.param
+
+
+def run_main(monkeypatch, cwd: Path, argv: list[str]) -> None:
+    monkeypatch.chdir(cwd)
+    monkeypatch.setattr(sys, "argv", ["train_ppo_baseline.py", *argv])
+    tpb.main()
+
+
+def run_folder(cwd: Path, name: str) -> Path:
+    (d,) = list((cwd / "runs").glob(f"*/{name}"))
+    return d
+
+
+def zip_params(path: Path) -> dict:
+    with zipfile.ZipFile(path) as z:
+        pol = th.load(io.BytesIO(z.read("policy.pth")), map_location="cpu", weights_only=True)
+        opt = th.load(io.BytesIO(z.read("policy.optimizer.pth")), map_location="cpu", weights_only=True)
+        data = json.loads(z.read("data"))
+    return {"policy": pol, "optimizer": opt, "ent_coef": data["ent_coef"], "num_timesteps": data["num_timesteps"]}
+
+
+def assert_tensors_equal(a, b, where=""):
+    if isinstance(a, th.Tensor):
+        assert th.equal(a, b), where
+    elif isinstance(a, dict):
+        assert a.keys() == b.keys(), where
+        for k in a:
+            assert_tensors_equal(a[k], b[k], f"{where}.{k}")
+    elif isinstance(a, (list, tuple)):
+        assert len(a) == len(b), where
+        for k, (x, y) in enumerate(zip(a, b)):
+            assert_tensors_equal(x, y, f"{where}[{k}]")
+    else:
+        assert a == b, where
+
+
+# --------------------------------------------------------------------------- policy
+
+def v3_space() -> gym.spaces.Dict:
+    """The build plan 2.1 shapes (S0's obs v3) as a synthetic space."""
+    box = lambda *s: gym.spaces.Box(-np.inf, np.inf, s, np.float32)  # noqa: E731
+    sp = {"global": box(235), "hand_card": box(8, 15), "joker": box(8, 15), "consumable": box(4, 7),
+          "shop_item": box(10, 9), "pack_card": box(5, 15), "hand_summary": box(61), "shop_actions": box(192, 93),
+          "v3": box(184), "entity_counts": gym.spaces.Box(0, np.array([8, 8, 4, 10, 5], np.float32), (5,), np.float32)}
+    sp.update({k: box(640) for k in MENU_KEYS})
+    return gym.spaces.Dict(sp)
+
+
+def shop_obs(space: gym.spaces.Dict, n: int, seed: int = 0) -> dict:
+    """n shop-phase observations: two valid shop rows with real key ids, three held jokers, the rest noise."""
+    g = np.random.default_rng(seed)
+    obs = {k: g.normal(size=(n, *s.shape)).astype(np.float32) for k, s in space.spaces.items()}
+    obs["global"][:, :10] = 0.0
+    obs["global"][:, 3] = 1.0
+    obs["entity_counts"][:] = [5, 3, 1, 4, 0]
+    sa = obs["shop_actions"]
+    sa[..., 61] = 0.0
+    sa[:, :2, 61] = 1.0
+    sa[..., 58] = g.integers(1, 100, size=sa.shape[:2])
+    obs["joker"][..., 0] = g.integers(1, 100, size=obs["joker"].shape[:2]) / 300.0
+    return {k: th.as_tensor(v) for k, v in obs.items()}
+
+
+def test_v3_policy_reads_widths_from_the_v3_space():
+    space = v3_space()
+    pol = V3Policy(space, gym.spaces.Discrete(640), lambda _: 3e-4)
+    flat = sum(int(np.prod(s.shape)) for k, s in space.spaces.items() if k not in MENU_KEYS and k != "shop_actions")
+    assert pol.vf_features_extractor.features_dim == flat + 2 * VF_ROW + EMB
+    assert pol.n_rows == 192 and pol.shop_row.in_features == 92 + EMB and pol.offers
+    assert pol.vf_features_extractor.vf_shop_row.in_features == 92 + EMB
+    assert isinstance(pol.mlp_extractor.policy_net[0], th.nn.LayerNorm)
+    assert [m.out_features for m in pol.mlp_extractor.policy_net if isinstance(m, th.nn.Linear)] == [128, 128]
+    assert isinstance(pol.mlp_extractor.value_net[2], th.nn.SiLU)
+    obs = shop_obs(space, 4)
+    mask = th.ones(4, 640, dtype=th.bool)
+    with th.no_grad():
+        _, v_fwd, _ = pol.forward(obs, action_masks=mask)
+        v_eval, _, _ = pol.evaluate_actions(obs, th.zeros(4), action_masks=mask)
+        v_pred = pol.predict_values(obs)
+        logits = pol.get_distribution(obs, mask).distribution.logits
+    assert th.allclose(v_fwd, v_pred) and th.allclose(v_eval, v_pred)
+    assert (logits[:, 192:] < -1e7).all()                   # shop phase: only the head's rows
+
+
+def test_critic_pools_only_valid_rows_and_sends_no_gradient_to_the_actor():
+    space = v3_space()
+    pol = V3Policy(space, gym.spaces.Discrete(640), lambda _: 3e-4)
+    obs = shop_obs(space, 3)
+    v0 = pol.predict_values(obs).detach()
+    junk = {**obs, "shop_actions": obs["shop_actions"].clone()}
+    junk["shop_actions"][:, 5:, :58] += 7.0                 # invalid rows: no effect
+    assert th.equal(pol.predict_values(junk).detach(), v0)
+    for k in MENU_KEYS:                                      # menus are not critic inputs
+        junk[k] = junk[k] + 3.0
+    assert th.equal(pol.predict_values(junk).detach(), v0)
+    moved = {**obs, "shop_actions": obs["shop_actions"].clone()}
+    moved["shop_actions"][:, 0, :58] += 1.0                 # a valid row: an effect
+    assert not th.equal(pol.predict_values(moved).detach(), v0)
+    none = {**obs, "shop_actions": obs["shop_actions"].clone()}
+    none["shop_actions"][..., 61] = 0.0
+    feats = pol.vf_features_extractor(none)
+    assert th.equal(feats[:, -(2 * VF_ROW + EMB):-EMB], th.zeros(3, 2 * VF_ROW))   # no valid row: sum and max are 0
+    pol.zero_grad()
+    pol.predict_values(obs).sum().backward()
+    assert pol.key_emb.weight.grad is None and pol.mlp_extractor.policy_net[1].weight.grad is None
+    assert pol.vf_features_extractor.vf_key_emb.weight.grad.abs().sum() > 0
+
+
+# --------------------------------------------------------------------------- flags and fail-loud checks
+
+def parse(argv: list[str]):
+    p = tpb.build_parser()
+    args = p.parse_args(argv)
+    tpb.check_args(p, args)
+    return args
+
+
+def test_old_argument_lists_gain_no_keys():
+    args = tpb.build_parser().parse_args(["--native", "--discard-menu", "--shop-actions", "--obs-version", "v2"])
+    assert not {"policy", "gae_lambda", "lr_schedule", "norm_reward", "reward", "shop_visit_cap", "stop_at",
+                "ckpt_updates", "schedule_steps"} & set(vars(args))
+
+
+@pytest.mark.parametrize("change, match", [
+    (["--n-envs", "3", "--n-steps", "512", "--batch-size", "1024"], "not a multiple of --batch-size"),
+    (["--lr-schedule", "linear"], "--lr-final goes with"),
+    (["--stop-at", "7:30"], "HH:MM"),
+    (["--resume-lr", "1e-4", "--resume", "x.zip"], "not combined with --resume-lr"),
+    (["--am-rule"], "not combined with --am-rule"),
+])
+def test_v3_refusals(change, match, capsys):
+    argv = ["--policy", "v3", "--native", "--discard-menu", "--shop-actions", "--obs-version", "v2", "--n-envs", "2",
+            "--n-steps", "64", "--batch-size", "64", *change]
+    with pytest.raises(SystemExit):
+        parse(argv)
+    assert match in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("argv, match", [
+    (["--native", "--discard-menu", "--norm-reward"], "need --policy v3"),
+    (["--native", "--discard-menu", "--gae-lambda", "0.9", "--resume", "x.zip"], "the zip's value would win"),
+    (["--policy", "v3", "--native", "--discard-menu", "--obs-version", "v2"], "--shop-actions"),
+    (["--discard-menu", "--reward", "v3"], "need --native"),
+])
+def test_flag_dependencies(argv, match, capsys):
+    with pytest.raises(SystemExit):
+        parse(argv)
+    assert match in capsys.readouterr().err
+
+
+@pytest.mark.skipif("reward_mode" in __import__("inspect").signature(NativeVecEnv.__init__).parameters,
+                    reason="this NativeVecEnv has reward_mode (S0 merged)")
+def test_reward_flag_refused_loudly_without_the_native_argument():
+    args = parse([*BASE, "--n-steps", "32", "--reward", "v3"])
+    with pytest.raises(SystemExit, match="no reward_mode argument"):
+        tpb.native_vec_env(args, "X")
+
+
+def test_schedules_follow_num_timesteps():
+    s = v3t.Schedules(lr=3e-4, lr_kind="linear", lr_final=3e-5, ent=0.03, ent_kind="linear", ent_final=0.005, steps=1000)
+    assert [s.lr_at(t) for t in (0, 500, 1000, 5000)] == pytest.approx([3e-4, 1.65e-4, 3e-5, 3e-5])
+    assert s.ent_at(500) == pytest.approx(0.0175)
+    c = v3t.Schedules(lr=1.0, lr_kind="cosine", lr_final=0.0, ent=0.1, ent_kind="constant", ent_final=None, steps=100)
+    assert (c.lr_at(0), c.lr_at(50), c.lr_at(100), c.ent_at(70)) == pytest.approx((1.0, 0.5, 0.0, 0.1))
+
+
+def test_stop_deadline_is_the_next_occurrence():
+    from datetime import datetime
+    now = datetime(2026, 12, 20, 23, 5)
+    assert datetime.fromtimestamp(v3t.stop_deadline("07:30", now)) == datetime(2026, 12, 21, 7, 30)
+    assert datetime.fromtimestamp(v3t.stop_deadline("23:30", now)) == datetime(2026, 12, 20, 23, 30)
+
+
+def test_effective_mismatch_stops():
+    from sb3_contrib import MaskablePPO
+    args = parse([*BASE, "--n-steps", "32"])
+    rec = v3t.RecordingNativeVecEnv(["EFF0", "EFF1"], **ENV)
+    try:
+        model = MaskablePPO(V3Policy, rec, n_steps=32, batch_size=64, n_epochs=2, gamma=0.99, gae_lambda=0.98, device="cpu")
+        with pytest.raises(SystemExit, match="gamma"):
+            tpb.check_effective_v3(model, args, v3t.schedules_of(args))
+    finally:
+        rec.close()
+
+
+# --------------------------------------------------------------------------- the recorder's replay, AO1 swaps included
+
+def test_replay_restores_a_game_with_scripted_swaps(episode_setter):
+    """A greedy scripted player on deal AOP0_1 reaches a shop holding two jokers (probed); one scripted
+    SwapJokersLeft there (what AO1 plays), a few more moves, then a fresh vector replays the record exactly."""
+    rec = v3t.RecordingNativeVecEnv(["AOP0"], **ENV)
+    obs = rec.reset()
+    swapped = 0
+    while not swapped:
+        m, types = rec.action_masks()[0], rec._vec.table_types_one(0)
+        a = None
+        if rec.phase_of(0) == "shop":
+            import joker_order_layer as jol
+            d = jol.snapshot_of(rec, 0)
+            if len(d["areas"]["jokers"]) >= 2:
+                (idx,) = [x for x, (t, e, _) in enumerate(rec.table_of(0)) if t == jor.SWAP_LEFT and e == 1]
+                rec.step_one_scripted(0, idx, int(d["areas"]["jokers"][1]["sort_id"]))
+                swapped = 1
+                continue
+            a = next((int(i) for i in np.flatnonzero(m) if types[i] == 8
+                      and str(d["areas"]["shop_jokers"][rec.table_of(0)[i][1]]["center"]).startswith("j_")), None)
+        if a is None:
+            legal = np.flatnonzero(m)
+            a = int(legal[np.argmax(obs["menu"][0][legal])])
+        obs, _r, done, _ = rec.step(np.array([a]))
+        assert rec.game_seed_of(0) in ("AOP0_0", "AOP0_1")
+    for _ in range(3):
+        legal = np.flatnonzero(rec.action_masks()[0])
+        obs, _r, done, _ = rec.step(np.array([int(legal[0])]))
+    assert not done[0] and rec.game_seed_of(0) == "AOP0_1"
+    record = rec.env_record(0)
+    assert sum(isinstance(m, list) for m in record["moves"]) == 1 and len(record["moves"]) > 10
+    fresh = v3t.RecordingNativeVecEnv(["AOP0"], **ENV)
+    got = fresh.replay(0, record)
+    assert fresh.env_record(0) == record
+    assert v3t.digest(got) == v3t.digest({k: v[0] for k, v in obs.items()})
+    with pytest.raises(SystemExit, match="hash"):
+        v3t.RecordingNativeVecEnv(["AOP0"], **ENV).replay(0, {**record, "hash": "0"})
+    rec.close()
+    fresh.close()
+
+
+# --------------------------------------------------------------------------- A1: fresh training builds and updates V3Policy
+
+def test_a1_fresh_v3_trains_saves_and_reloads(monkeypatch, tmp_path):
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.vec_env import VecNormalize
+
+    import joker_order_layer as jol
+    run_main(monkeypatch, tmp_path, [*BASE, "--n-steps", "64", "--timesteps", "128", "--run-name", "a1"])
+    out = run_folder(tmp_path, "a1")
+    man = json.loads((out / "manifest.json").read_text())
+    eff = man["effective"]["v3"]
+    assert eff["policy"] == "V3Policy" and eff["gae_lambda"] == 0.98 and eff["gamma"] == 0.998
+    assert eff["joker_layer"] == "ao1" and eff["norm_reward"] == [False, True, 10.0, 0.998]
+    assert [json.loads(r)["deal"] for r in open(out / "deals.jsonl")][:2] == ["TRAIN7x0_0", "TRAIN7x1_0"]
+    loaded = MaskablePPO.load(out / "final.zip", device="cpu")
+    assert type(loaded.policy) is V3Policy
+
+    # one update on the trainer's stack changes the actor, the shop head and the critic
+    rec = v3t.RecordingNativeVecEnv(["A1X0", "A1X1"], **ENV)
+    env = VecNormalize(jol.JokerOrderLayer(rec, "ao1"), norm_obs=False, norm_reward=True, clip_reward=10.0, gamma=0.998)
+    model = MaskablePPO(V3Policy, env, n_steps=128, batch_size=64, n_epochs=2, gamma=0.998, gae_lambda=0.98, seed=3,
+                        device="cpu")
+    rec._reset_seeds()
+    before = {k: v.clone() for k, v in model.policy.state_dict().items()}
+    model.learn(256)
+    g = model.rollout_buffer.observations["global"].reshape(-1, 235)
+    assert ((g[:, 3] > 0.5) | (g[:, 4] > 0.5)).any(), "the rollout needs shop steps for the shop-head check"
+    after = model.policy.state_dict()
+    changed = {k for k in before if not th.equal(before[k], after[k])}
+    for name in ("mlp_extractor.policy_net.1.weight", "action_net.weight", "shop_out.weight", "shop_row.weight",
+                 "mlp_extractor.value_net.1.weight", "value_net.weight", "vf_features_extractor.vf_shop_row.weight"):
+        assert name in changed, name
+    model.save(tmp_path / "a1x")
+    again = MaskablePPO.load(tmp_path / "a1x.zip", device="cpu")
+    obs = {k: th.as_tensor(v[:16]) for k, v in model.rollout_buffer.observations.items()}   # flattened by train()
+    masks = th.as_tensor(model.rollout_buffer.action_masks[:16]).bool()
+    with th.no_grad():
+        for pol in (model.policy, again.policy):
+            pol.set_training_mode(False)
+        a1 = model.policy._predict(obs, deterministic=True, action_masks=masks)
+        a2 = again.policy._predict(obs, deterministic=True, action_masks=masks)
+        assert th.equal(a1, a2) and th.equal(model.policy.predict_values(obs), again.policy.predict_values(obs))
+    env.close()
+
+
+def test_resume_with_a_changed_fixed_flag_is_refused_before_any_write(monkeypatch, tmp_path, capsys):
+    run_main(monkeypatch, tmp_path, [*BASE, "--n-steps", "32", "--timesteps", "64", "--run-name", "fx"])
+    out = run_folder(tmp_path, "fx")
+    files = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    (ckpt,) = list((out / "ckpt").glob("ppo_64_steps.zip"))
+    argv = [*BASE, "--n-steps", "32", "--timesteps", "128", "--run-name", "fx", "--resume", str(ckpt)]
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, tmp_path, [a if a != "0.998" else "0.99" for a in argv])
+    err = capsys.readouterr().err
+    assert "flags differ from the first launch" in err and "'gamma': (0.998, 0.99)" in err
+    assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
+
+
+# --------------------------------------------------------------------------- N4: interrupted + resumed == straight
+
+def deal_rows(out: Path) -> list[tuple]:
+    return [(r["env"], r["deal"]) for r in map(json.loads, open(out / "deals.jsonl")) if r["event"] != "resume"]
+
+
+def test_n4_stop_and_resume_equals_straight(monkeypatch, tmp_path, episode_setter):
+    n = ["--n-steps", "128"]                                       # rollout 256, 4 gradient steps per update
+    run_main(monkeypatch, tmp_path, [*BASE, *n, "--timesteps", "768", "--run-name", "A"])
+    calls = []
+    monkeypatch.setattr(v3t, "deadline_passed", lambda d: calls.append(d) or len(calls) >= 3)   # boundary 512
+    run_main(monkeypatch, tmp_path, [*BASE, *n, "--timesteps", "768", "--run-name", "B", "--stop-at", "07:30"])
+    A, B = run_folder(tmp_path, "A"), run_folder(tmp_path, "B")
+    assert not (B / "final.zip").exists() and (B / "ckpt/ppo_512_steps.zip").exists()
+    assert not (B / "ckpt/ppo_768_steps.zip").exists()
+    rows_b1 = deal_rows(B)
+
+    # the boundary at 512: the straight run's bundle equals the stopped run's
+    a, b = (v3t.load_bundle(d / "ckpt/ppo_512_steps.zip") for d in (A, B))
+    assert a["envs"] == b["envs"] and any(e["moves"] for e in a["envs"])            # live games, mid-game
+    for k in ("obs_sha256", "masks_sha256", "num_timesteps", "lr", "ent_coef", "schedules"):
+        assert a[k] == b[k], k
+    assert np.array_equal(a["last_episode_starts"], b["last_episode_starts"])
+    assert np.array_equal(a["vecnorm"]["returns"], b["vecnorm"]["returns"]) and a["vecnorm"]["returns"].any()
+    assert (a["vecnorm"]["ret_rms"].mean, a["vecnorm"]["ret_rms"].var, a["vecnorm"]["ret_rms"].count) == \
+           (b["vecnorm"]["ret_rms"].mean, b["vecnorm"]["ret_rms"].var, b["vecnorm"]["ret_rms"].count)
+    assert th.equal(a["rng"]["torch"], b["rng"]["torch"]) and str(a["rng"]["numpy"]) == str(b["rng"]["numpy"])
+    assert a["joker_layer"] == b["joker_layer"]
+    assert_tensors_equal(zip_params(A / "ckpt/ppo_512_steps.zip"), zip_params(B / "ckpt/ppo_512_steps.zip"), "512")
+
+    monkeypatch.setattr(v3t, "deadline_passed", lambda d: False)
+    run_main(monkeypatch, tmp_path, [*BASE, *n, "--timesteps", "768", "--run-name", "B", "--resume",
+                                     str(B / "ckpt/ppo_512_steps.zip")])
+    resumed = [r for r in map(json.loads, open(B / "deals.jsonl")) if r["event"] == "resume"]
+    assert [(r["env"], r["deal"]) for r in resumed] == [(i, e["deal"]) for i, e in enumerate(b["envs"])]
+    rows_b = deal_rows(B)
+    assert len(rows_b) > len(rows_b1) > 2, "each segment must start at least one new deal"
+    assert rows_b == deal_rows(A)
+    assert len({d for _, d in rows_b}) == len(rows_b), "a deal was played twice"
+
+    # after update 3: identical weights, optimizer (lr included), ent_coef, VecNormalize and live games
+    assert_tensors_equal(zip_params(A / "final.zip"), zip_params(B / "final.zip"), "final")
+    fa, fb = (v3t.load_bundle(d / "ckpt/ppo_768_steps.zip") for d in (A, B))
+    assert fa["envs"] == fb["envs"] and fa["obs_sha256"] == fb["obs_sha256"]
+    assert np.array_equal(fa["vecnorm"]["returns"], fb["vecnorm"]["returns"])
+    assert fa["vecnorm"]["ret_rms"].var == fb["vecnorm"]["ret_rms"].var
+    man = json.loads((B / "manifest.json").read_text())
+    assert man["recoveries"][-1]["effective"]["v3"]["num_timesteps"] == 512
