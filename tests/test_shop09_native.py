@@ -356,8 +356,9 @@ def test_front_ends_propagate_obs_version():
     w = make_native_vec_env(2, honest_menu=True, discard_menu=True, actions=640)
     assert [w._vec.obs_version(i) for i in range(2)] == ["v1", "v1"]  # noqa: SLF001
     w.close()
-    for bad in (lambda: NativeEnv(obs_version="v3"), lambda: _native.NativeEnv(obs_version="v3"),
-                lambda: _native.NativeVecEnv(["x"], obs_version="v3")):
+    # v4: v3 is a version since the v3 build (notes/decisions/v3/build_plan.md)
+    for bad in (lambda: NativeEnv(obs_version="v4"), lambda: _native.NativeEnv(obs_version="v4"),
+                lambda: _native.NativeVecEnv(["x"], obs_version="v4")):
         with pytest.raises(ValueError, match="obs_version"):
             bad()
 

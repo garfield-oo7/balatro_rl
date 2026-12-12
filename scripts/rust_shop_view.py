@@ -47,6 +47,7 @@ import numpy as np
 
 from jackdaw.env.observation import NUM_CENTER_KEYS, center_key_id
 from rust_shop_state import _centers, can_afford, snapshot_of
+from v3_shapes import SHOP_ACTIONS_DTYPE_V3, SHOP_FEATURES_V3, SHOP_ROWS_V3  # noqa: F401 (obs v3, build plan 2.2)
 
 SWAP_LEFT = 15                       # SwapJokersLeft (shop08: described only with swaps=True)
 from shop_view import (AFFORD, BUY, CARD, CONS, CONSUMABLE_SETS, COST, ENTITY, JOKER, KEY, N_FEATURES, N_ROWS,  # noqa: F401
@@ -371,17 +372,30 @@ def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS, sw
     return out
 
 
+def describe_v3(raw: dict[str, Any], phase: str, table: list, cap: int = SHOP_ROWS_V3) -> np.ndarray:
+    """obs v3 (build plan 2.2): the v2 public rows (`describe(..., public=True)`, no swaps) widened to
+    SHOP_FEATURES_V3 columns; columns 62 (BUYUSE) and 63-92 (TGT0, TGT1) are zero until S1 fills them."""
+    out = np.zeros((cap, SHOP_FEATURES_V3), dtype=SHOP_ACTIONS_DTYPE_V3)
+    out[:, :N_FEATURES] = describe(raw, phase, table, cap, False, public=True)
+    return out
+
+
 class ShopActionsWrapper(gym.Wrapper):
     """shop_view.ShopActionsWrapper on the Rust stack: obs["shop_actions"] from the step's one snapshot."""
 
     def __init__(self, env: gym.Env, cap: int = N_ROWS, swaps: bool = False, *, obs_version: str = "v1") -> None:
         super().__init__(env)
+        if obs_version == "v3" and swaps:
+            raise ValueError("obs v3 refuses shop_swaps (column 62 is BUYUSE under v3; swaps stay masked)")
         self.cap = cap
-        self.public = obs_version == "v2"   # shop09: CARD rows without Stone bases and times_played (public_view)
+        self.public = obs_version in ("v2", "v3")   # shop09: CARD rows without Stone bases and times_played (public_view)
+        self.v3 = obs_version == "v3"               # v3 build plan 2.2: 93-column rows
         self.swaps = swaps                 # shop08: 63-column rows with the SWAP column
+        self.width = SHOP_FEATURES_V3 if self.v3 else n_features(swaps)
+        self.dtype = SHOP_ACTIONS_DTYPE_V3 if self.v3 else np.float32
         self.over_cap: Counter[str] = Counter()
         spaces = dict(env.observation_space.spaces)
-        spaces["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(cap, n_features(swaps)), dtype=np.float32)
+        spaces["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(cap, self.width), dtype=self.dtype)
         self.observation_space = gym.spaces.Dict(spaces)
 
     def action_masks(self) -> np.ndarray:
@@ -409,11 +423,13 @@ class ShopActionsWrapper(gym.Wrapper):
         phase, table = self.env._phase(), self.env.action_table  # noqa: SLF001
         if phase in SHOP_PHASES and len(table) > self.cap:
             self.over_cap[phase] += 1
-        if phase in SHOP_PHASES:
+        if phase in SHOP_PHASES and self.v3:
+            obs["shop_actions"] = describe_v3(snapshot_of(self.env.cache).raw, phase, table, self.cap)
+        elif phase in SHOP_PHASES:
             obs["shop_actions"] = describe(snapshot_of(self.env.cache).raw, phase, table, self.cap, self.swaps,
                                            **({"public": True} if self.public else {}))
         else:
-            obs["shop_actions"] = np.zeros((self.cap, n_features(self.swaps)), dtype=np.float32)
+            obs["shop_actions"] = np.zeros((self.cap, self.width), dtype=self.dtype)
         return obs
 
     def reset(self, **kwargs):

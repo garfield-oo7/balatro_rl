@@ -24,16 +24,27 @@ from balatro_wrappers import RunWrapper, engine_label, make_base_env  # noqa: E4
 def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = True, hand_features: bool = False,
              scored_menu: bool = False, honest_menu: bool = False, discard_menu: bool = False, discard_draws: int = 6, actions: int = 500,
              seed_prefix: str = "EVAL", shop_actions: bool = False, shop_cap: int | None = None, shop_swaps: bool = False,
-             *, obs_version: str = "v1"):
+             *, obs_version: str = "v1", reward_mode: str = "legacy", shop_visit_cap: int | None = None):
     # RunWrapper gives honest blinds-beaten counts (run/*) whatever the policy was trained on. seed_prefix "EVAL" is
     # the panel's; other prefixes (record_teacher.py's "TEACH") give games the panel never shares.
-    from public_view import check_version
+    from public_view import check_version, is_public
     check_version(obs_version)
-    if obs_version == "v2" and not (honest_menu or discard_menu):
-        raise ValueError("obs v2 needs the honest stack (honest_menu or discard_menu)")
+    if is_public(obs_version) and not (honest_menu or discard_menu):
+        raise ValueError(f"obs {obs_version} needs the honest stack (honest_menu or discard_menu)")
+    if obs_version == "v3":
+        from v3_shapes import ACTIONS_V3
+        if shop_swaps:
+            raise ValueError("obs v3 refuses shop_swaps (column 62 is BUYUSE under v3; swaps stay masked)")
+        if actions != ACTIONS_V3:
+            raise ValueError(f"obs v3 needs actions={ACTIONS_V3} (v3_shapes.ACTIONS_V3), got {actions}")
     v2 = {"obs_version": obs_version} if obs_version != "v1" else {}     # shop09: v1 makes exactly the old calls
+    rw = {"shop_swaps": True} if shop_swaps else {}                      # shop08 (scripts/shop_swap_rule.py)
+    if reward_mode != "legacy":                                          # v3 build plan 2.5 (S3)
+        rw["reward_mode"] = reward_mode
+    if shop_visit_cap is not None:                                       # v3 build plan 2.4 (S3)
+        rw["shop_visit_cap"] = shop_visit_cap
     env = RunWrapper(make_base_env(max_steps=max_steps, seed_prefix=seed_prefix, full_combos=full_combos, actions=actions, **v2), mask_idle=mask_idle,
-                     **({"shop_swaps": True} if shop_swaps else {}))   # shop08 (scripts/shop_swap_rule.py)
+                     **rw)
     if shop_swaps and not shop_actions:
         raise ValueError("shop_swaps needs shop_actions (the SWAP column lives in the shop rows)")
     if shop_swaps and (shop_cap or 32) != 32:      # the rule's MAX_INDEX is the shop head's 32 rows
@@ -43,8 +54,8 @@ def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = T
         env = HandSummaryWrapper(env, scored_menu=scored_menu or honest_menu or discard_menu, honest=honest_menu or discard_menu,
                                  discard_menu=discard_menu, discard_draws=discard_draws, **v2)
     if shop_actions:                 # shop01: obs["shop_actions"], every other key unchanged (scripts/shop_view.py)
-        from rust_shop_view import N_ROWS, ShopActionsWrapper   # 0.2.3 (first-campaign plan 3a); shop_view stays the 42404f6 record
-        env = ShopActionsWrapper(env, cap=shop_cap or N_ROWS, swaps=shop_swaps, **v2)
+        from rust_shop_view import N_ROWS, SHOP_ROWS_V3, ShopActionsWrapper   # 0.2.3 (first-campaign plan 3a); shop_view stays the 42404f6 record
+        env = ShopActionsWrapper(env, cap=shop_cap or (SHOP_ROWS_V3 if obs_version == "v3" else N_ROWS), swaps=shop_swaps, **v2)
     return env
 
 

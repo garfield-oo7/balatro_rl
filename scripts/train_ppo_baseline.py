@@ -489,9 +489,10 @@ def build_parser() -> argparse.ArgumentParser:
                    "10 agent swaps per visit, scripts/shop_swap_rule.py) and a 63rd SWAP column in obs shop_actions; needs "
                    "--native and --shop-actions; a flag-on mask that fails closed halts the run")
     # shop09 (notes/decisions/shop09_plan.md sections 2, 5): obs v2, the public view, on the native route
-    p.add_argument("--obs-version", choices=("v1", "v2"), default=argparse.SUPPRESS,
+    p.add_argument("--obs-version", choices=("v1", "v2", "v3"), default=argparse.SUPPRESS,
                    help="shop09: v2 = the public observation (native public.rs, the mirror of scripts/public_view.py) and the "
-                   "S9 table seed at every reset; needs --native. Default v1 (absent from args, so v1 manifests are unchanged)")
+                   "S9 table seed at every reset; v3 = v2 plus the v3.0 shapes (notes/decisions/v3/build_plan.md 2.1); "
+                   "needs --native. Default v1 (absent from args, so v1 manifests are unchanged)")
     # shop12 (scripts/lh_teacher.py): LH v2 labels as an auxiliary imitation loss after every PPO update; never a reward
     # term. Absent from args unless given, so plain manifests are unchanged and the plain trainer runs as before.
     p.add_argument("--teacher-labels", nargs="+", default=argparse.SUPPRESS, help="shop12: label folders from lh_teacher.py record")
@@ -620,8 +621,8 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
         p.error("--shop-swaps needs --native and --shop-actions (the rule and the SWAP column live there)")
     if args.shop_swaps and (args.am_rule or args.spectral_nudge or args.pack_rules):
         p.error("--shop-swaps is not combined with --am-rule or the Spectral layer (shop08 changes one thing)")
-    if obs_version(args) == "v2" and not args.native:
-        p.error("--obs-version v2 needs --native (the Python training stack is not wired for v2)")
+    if obs_version(args) != "v1" and not args.native:
+        p.error(f"--obs-version {obs_version(args)} needs --native (the Python training stack is not wired for it)")
     if not 0.0 <= args.spectral_nudge <= 1.0:
         p.error("--spectral-nudge is a probability")
     if args.resume and args.init_from:
@@ -732,9 +733,14 @@ def check_resume_obs_version(p, args, old_manifest: dict) -> None:
 
 
 def native_vec_env(args, prefix: str):
-    """--native: the training vector (`native_vec_env.NativeVecEnv`), `obs_version` forwarded (v1 passes nothing new)."""
+    """--native: the training vector (`native_vec_env.NativeVecEnv`), `obs_version` forwarded (v1 passes nothing new);
+    v3 build plan 2.4/2.5: `args.reward` and `args.shop_visit_cap` forwarded when present (S4 adds the flags)."""
     from native_vec_env import NativeVecEnv
     kw = {} if obs_version(args) == "v1" else {"obs_version": obs_version(args)}
+    if getattr(args, "reward", "legacy") != "legacy":
+        kw["reward_mode"] = args.reward
+    if getattr(args, "shop_visit_cap", None) is not None:
+        kw["shop_visit_cap"] = args.shop_visit_cap
     return NativeVecEnv([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
                         actions=args.actions, max_steps=args.max_steps, discard_draws=args.discard_draws,
                         threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions,
@@ -761,6 +767,10 @@ def native_provenance(args) -> dict:
             raise SystemExit("--obs-version v2: the balatro_native module has no obs v2 (rebuild it from this commit)")
         prov.update(obs_version=obs_version(args), obs_v2_version=int(_native.OBS_V2_VERSION), s9_seed=int(_native.S9_SEED),
                     v2_digest=pv.digest())
+        if obs_version(args) == "v3":              # v3 build plan: the native v3 implementation's version
+            if not hasattr(_native, "OBS_V3_VERSION"):
+                raise SystemExit("--obs-version v3: the balatro_native module has no obs v3 (rebuild it from this commit)")
+            prov["obs_v3_version"] = int(_native.OBS_V3_VERSION)
     return prov
 
 

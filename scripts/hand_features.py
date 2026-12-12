@@ -197,10 +197,10 @@ class HandSummaryWrapper(gym.Wrapper):
     def __init__(self, env: gym.Env, scored_menu: bool = False, honest: bool = False, discard_menu: bool = False,
                  discard_draws: int = 6, *, obs_version: str = "v1") -> None:
         super().__init__(env)
-        from public_view import check_version
-        self.obs_version = check_version(obs_version)            # shop09: "v2" = scripts/public_view.py
-        if self.obs_version == "v2" and not honest:
-            raise ValueError("obs v2 needs the honest stack (honest_menu)")
+        from public_view import check_version, is_public
+        self.obs_version = check_version(obs_version)            # shop09: "v2" = scripts/public_view.py; v3 builds on it
+        if is_public(self.obs_version) and not honest:
+            raise ValueError(f"obs {self.obs_version} needs the honest stack (honest_menu)")
         self.scored_menu, self.honest = scored_menu, honest
         self.discard_menu, self.discard_draws = discard_menu, discard_draws   # run10 (scripts/discard_menu.py)
         if discard_menu and not (honest and scored_menu):
@@ -223,6 +223,9 @@ class HandSummaryWrapper(gym.Wrapper):
             if discard_menu:
                 spaces["menu_discard"] = gym.spaces.Box(low=0.0, high=1.0, shape=(self.menu_size,), dtype=np.float32)
                 spaces["menu_discard_ratio"] = gym.spaces.Box(low=0.0, high=3.0, shape=(self.menu_size,), dtype=np.float32)
+        if self.obs_version == "v3":                     # v3 build plan 2.1: the `v3` key (zeros until S2 fills it)
+            from v3_shapes import D_V3
+            spaces["v3"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(D_V3,), dtype=np.float32)
         self.observation_space = gym.spaces.Dict(spaces)
 
     # pass-throughs the scripts rely on (gymnasium 1.x wrappers do not forward attributes)
@@ -248,7 +251,7 @@ class HandSummaryWrapper(gym.Wrapper):
         obs = dict(obs)
         cache = self.cache
         phase = cache.phase
-        if self.obs_version == "v2":
+        if self.obs_version in ("v2", "v3"):
             return self._augment_v2(obs, cache, phase)
         if self.honest:
             return self._augment_honest(obs, cache, phase)
@@ -367,6 +370,9 @@ class HandSummaryWrapper(gym.Wrapper):
                 else:
                     obs["menu_discard"] = np.zeros(self.menu_size, dtype=np.float32)
                     obs["menu_discard_ratio"] = np.zeros(self.menu_size, dtype=np.float32)
+        if self.obs_version == "v3":
+            from v3_shapes import D_V3
+            obs["v3"] = np.zeros(D_V3, dtype=np.float32)
         return obs
 
     def _augment_honest(self, obs: dict, cache, phase: str) -> dict:

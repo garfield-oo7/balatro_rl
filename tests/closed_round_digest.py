@@ -4,6 +4,11 @@
 7db4fe359: `native.rs`, `obscompat.rs`, `py_vec.rs`) moves it from the closed rounds' frozen value to Stage C's. Council
 check: `notes/decisions/rust_port/advisor/shop26_stageC_digest_tests_sol.md` (Sol: keep every test running, pin each
 side exactly; a path allowlist alone would let a later edit of the same files through). Any other digest fails.
+
+The v3 build's S0 scaffold (`notes/decisions/v3/build_plan.md`, commit aefb1478a) is the second approved transition, pinned
+the same way: `native/` and the v2 sources equal that commit exactly and the digest is S0's. Its v1/v2 outputs are
+byte-identical to the base's (`notes/decisions/v3/s0/golden_v12.py`). Each later v3 builder that edits these files
+replaces this pin deliberately.
 """
 from __future__ import annotations
 
@@ -15,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FROZEN_V2 = "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"   # Round 29 e6de6fa0b, Round 30 f6b0baa46
 STAGEC_V2 = "c700a58e56d1d9420650a4a437edf54a75a7f05ab9ba25c00f47b800b051a342"   # shop26 Stage C 7db4fe359
 STAGEC_NATIVE_COMMIT = "7db4fe359"
+V3S0_V2 = "ee20fc6310d1954704e26317acb8824c2ed8b3f185b0df9c6a63fef14c2cf8c1"     # v3 build S0 aefb1478a
+V3S0_COMMIT = "aefb1478a"
 
 
 def _same_tree(commit: str, path: str) -> bool:
@@ -27,12 +34,20 @@ def native_is_stage_c() -> bool:
     return _same_tree(STAGEC_NATIVE_COMMIT, "native/")
 
 
+def v2_sources_are_v3_s0() -> bool:
+    """The working tree's native/ and v2 sources (`public_view.V2_SOURCES`) equal the v3 S0 commit exactly."""
+    import public_view as pv
+    return _same_tree(V3S0_COMMIT, "native/") and all(_same_tree(V3S0_COMMIT, f"scripts/{f}") for f in pv.V2_SOURCES)
+
+
 def approved_v2() -> str:
-    """The live digest, which must be the frozen value, or Stage C's with native/ equal to Stage C's native commit."""
+    """The live digest, which must be the frozen value, Stage C's with native/ equal to Stage C's native commit, or the
+    v3 S0 scaffold's with native/ and the v2 sources equal to its commit."""
     import public_view as pv
     d = pv.digest()
-    assert d == FROZEN_V2 or (d == STAGEC_V2 and native_is_stage_c()), \
-        f"obs v2 digest {d[:16]} is neither the closed rounds' {FROZEN_V2[:8]} nor Stage C's {STAGEC_V2[:8]} at {STAGEC_NATIVE_COMMIT}"
+    assert d == FROZEN_V2 or (d == STAGEC_V2 and native_is_stage_c()) or (d == V3S0_V2 and v2_sources_are_v3_s0()), \
+        (f"obs v2 digest {d[:16]} is neither the closed rounds' {FROZEN_V2[:8]}, Stage C's {STAGEC_V2[:8]} at "
+         f"{STAGEC_NATIVE_COMMIT} nor v3 S0's {V3S0_V2[:8]} at {V3S0_COMMIT}")
     return d
 
 

@@ -439,13 +439,35 @@ pub struct RunWrapperState {
     pub agent_steps: i64,
     /// `Counter` in first-seen order: `ActionType(t).name` → count. `run/action_counts` is `dict(...)` of it.
     pub action_counts: Vec<(String, i64)>,
+    /// v3 build plan 2.5 (S3): the highest blind-ladder slot already paid (`RunWrapper._credited_slot`). 0 at reset;
+    /// not read yet.
+    #[serde(default)]
+    pub credited_slot: i64,
+    /// v3 build plan 2.4 (S3): agent actions in the current shop visit (`RunWrapper._visit_actions`). 0 at reset; not
+    /// read yet.
+    #[serde(default)]
+    pub visit_actions: i64,
+    /// v3 build plan 2.4 (S3): shop visits ended by the cap this episode (`RunWrapper._forced_exits`). 0 at reset; not
+    /// read yet.
+    #[serde(default)]
+    pub forced_exits: i64,
 }
 
 impl Default for RunWrapperState {
     /// `RunWrapper.__init__` (`balatro_wrappers.py:189-195`): `_blinds = 0`, `_max_ante = 1`, `_prev_phase = ""`,
     /// `_won = False`, `_agent_steps = 0`, `_action_counts = Counter()` (before the first reset).
     fn default() -> Self {
-        RunWrapperState { blinds: 0, max_ante: 1, prev_phase: String::new(), won: false, agent_steps: 0, action_counts: Vec::new() }
+        RunWrapperState {
+            blinds: 0,
+            max_ante: 1,
+            prev_phase: String::new(),
+            won: false,
+            agent_steps: 0,
+            action_counts: Vec::new(),
+            credited_slot: 0,
+            visit_actions: 0,
+            forced_exits: 0,
+        }
     }
 }
 
@@ -463,6 +485,9 @@ impl RunWrapperState {
             won: false,
             agent_steps: 0,
             action_counts: Vec::new(),
+            credited_slot: 0,
+            visit_actions: 0,
+            forced_exits: 0,
         };
         Ok(())
     }

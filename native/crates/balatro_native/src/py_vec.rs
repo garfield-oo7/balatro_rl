@@ -9,7 +9,7 @@ use pyo3::exceptions::{PyIndexError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyDict, PyList};
 
-use crate::native::{EnvConfig, NativeEnv, Obs};
+use crate::native::{EnvConfig, NativeEnv, Obs, RewardMode};
 use crate::py::{RngTuple, bool_bytes, err, info_dict, make_base, obs_dict, rng_from_tuple, rng_tuple, table_list};
 use crate::public::ObsVersion;
 use crate::types::{ENTITY_KEYS, ObsError};
@@ -48,6 +48,9 @@ fn stacked_obs<'py>(py: Python<'py>, rows: &[&Obs]) -> PyResult<Bound<'py, PyDic
     if rows.first().is_some_and(|o| o.shop_actions.is_some()) {
         d.set_item("shop_actions", stacked(py, rows, |o| o.shop_actions.as_deref().expect("shop rows")))?;
     }
+    if rows.first().is_some_and(|o| o.v3.is_some()) {
+        d.set_item("v3", stacked(py, rows, |o| o.v3.as_deref().expect("v3 key")))?;
+    }
     Ok(d)
 }
 
@@ -82,7 +85,7 @@ impl PyNativeVecEnv {
     /// Env i is `NativeEnv(seed_prefixes[i], actions, max_steps, honest_menu, discard_menu, discard_draws,
     /// rng_seeds[i])`; `threads` threads step them (1: all on the calling thread).
     #[new]
-    #[pyo3(signature = (seed_prefixes, actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, threads=1, rng_seeds=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1"))]
+    #[pyo3(signature = (seed_prefixes, actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, threads=1, rng_seeds=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefixes: Vec<String>,
@@ -97,11 +100,14 @@ impl PyNativeVecEnv {
         shop_cap: Option<usize>,
         shop_swaps: bool,
         obs_version: &str,
+        reward_mode: &str,
+        shop_visit_cap: Option<u32>,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
         }
         let obs_version = ObsVersion::parse(obs_version).map_err(PyValueError::new_err)?;
+        let reward_mode = RewardMode::parse(reward_mode).map_err(PyValueError::new_err)?;
         if seed_prefixes.is_empty() {
             return Err(PyValueError::new_err("at least one env"));
         }
@@ -113,10 +119,24 @@ impl PyNativeVecEnv {
             .iter()
             .zip(&rng_seeds)
             .map(|(p, &s)| {
-                let cfg = EnvConfig { seed_prefix: p.clone(), actions, max_steps, honest_menu, discard_menu, discard_draws, shop_actions, shop_cap, shop_swaps, obs_version };
-                NativeEnv::with_base(cfg, make_base(p, max_steps, s))
+                let cfg = EnvConfig {
+                    seed_prefix: p.clone(),
+                    actions,
+                    max_steps,
+                    honest_menu,
+                    discard_menu,
+                    discard_draws,
+                    shop_actions,
+                    shop_cap,
+                    shop_swaps,
+                    obs_version,
+                    reward_mode,
+                    shop_visit_cap,
+                };
+                cfg.check().map_err(PyValueError::new_err)?;
+                Ok(NativeEnv::with_base(cfg, make_base(p, max_steps, s)))
             })
-            .collect();
+            .collect::<PyResult<Vec<_>>>()?;
         let inner = NativeVecEnv::new(envs, threads).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
         Ok(PyNativeVecEnv { inner: Some(inner) })
     }
@@ -306,6 +326,14 @@ impl PyNativeVecEnv {
         Ok(self.vec()?.env(i).base.episode_count)
     }
 
+    /// v3 build plan 2.7 (exact resume): env i's next unseeded reset (its own or the autoreset) plays
+    /// `f"{seed_prefix}_{n}"`.
+    fn set_episode_count(&mut self, i: usize, n: u64) -> PyResult<()> {
+        let i = self.index(i)?;
+        self.vec()?.env(i).base.episode_count = n;
+        Ok(())
+    }
+
     fn step_count(&self, i: usize) -> PyResult<u64> {
         let i = self.index(i)?;
         Ok(self.vec()?.env(i).base.step_count)
@@ -316,10 +344,22 @@ impl PyNativeVecEnv {
         Ok(self.vec()?.env(i).cfg.actions)
     }
 
-    /// shop09: env i's `obs_version` ("v1" or "v2").
+    /// shop09: env i's `obs_version` ("v1", "v2" or "v3").
     fn obs_version(&self, i: usize) -> PyResult<&'static str> {
         let i = self.index(i)?;
         Ok(self.vec()?.env(i).cfg.obs_version.name())
+    }
+
+    /// v3 build plan 2.5: env i's reward mode ("legacy" or "v3").
+    fn reward_mode(&self, i: usize) -> PyResult<&'static str> {
+        let i = self.index(i)?;
+        Ok(self.vec()?.env(i).cfg.reward_mode.name())
+    }
+
+    /// v3 build plan 2.4: env i's per-visit action cap (None: no cap).
+    fn shop_visit_cap(&self, i: usize) -> PyResult<Option<u32>> {
+        let i = self.index(i)?;
+        Ok(self.vec()?.env(i).cfg.shop_visit_cap)
     }
 
     fn np_rng_state(&self, i: usize) -> PyResult<RngTuple> {

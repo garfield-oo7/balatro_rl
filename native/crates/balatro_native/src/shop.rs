@@ -22,7 +22,7 @@ use jackdaw_core::game::Game;
 use jackdaw_core::state::Phase;
 use serde_json::{Map, Value};
 
-use crate::types::{ObsError, TableEntry};
+use crate::types::{ObsError, SHOP_FEATURES_V3, TableEntry};
 
 /// `shop_view.N_ROWS` (the default cap) and `N_FEATURES`.
 pub const N_ROWS: usize = 32;
@@ -813,6 +813,17 @@ pub fn shop_actions_public(game: &Game, table: &[TableEntry], cap: usize, swaps:
         return Ok(vec![0.0f32; cap * n_features(swaps)]);
     }
     describe_with(&game.snapshot(), phase, table, cap, swaps, true)
+}
+
+/// obs v3 (build plan 2.2): the v2 public rows ([`shop_actions_public`], no swaps) widened to `SHOP_FEATURES_V3`
+/// columns, `cap` rows. Columns 62 (BUYUSE) and 63-92 (TGT0, TGT1) are zero until S1 fills them.
+pub fn shop_actions_v3(game: &Game, table: &[TableEntry], cap: usize) -> Result<Vec<f32>, ObsError> {
+    let v2 = shop_actions_public(game, table, cap, false)?;
+    let mut out = vec![0.0f32; cap * SHOP_FEATURES_V3];
+    for (dst, src) in out.chunks_exact_mut(SHOP_FEATURES_V3).zip(v2.chunks_exact(N_FEATURES)) {
+        dst[..N_FEATURES].copy_from_slice(src);
+    }
+    Ok(out)
 }
 
 /// `ShopActionsWrapper.over_cap` (per episode): shop-phase observations whose table is longer than the cap.
