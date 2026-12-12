@@ -21,10 +21,19 @@ Plan: `build_plan.md`. Decisions: `decisions.md`. Branch `v3-build` (pushed afte
 ## Checks done after integration
 - A9: route parity with the official 0.2.3 wheel (sha256 07d093d1..., `official: True`, venv `py-v3official`): test_v3_parity, test_v3_public, test_v3_actions, test_v3_reward, test_v3_integration 158 passed.
 
-## Running
-| Check | |
-|---|---|
-| Astra blockers-only review r1 | `advisor/v3_build_review_astra_r1.md` |
+## Fix round 1 (13 Dec, after the Astra review r1 `advisor/v3_build_review_astra_r1.md`; each fix with a test that failed first)
+| Item | Fix | Test |
+|---|---|---|
+| B1 slot head on with more than 8 cards (The Serpent) | `v3[184]` = actual hand cards / 16 on both routes (D_V3 185; build plan 2.1); `slot_head.slot_layout` turns the head off above 8 when the obs has the `v3` key (v1/v2 unchanged) | `test_v3_slot_gate.py`: Serpent on both routes, the V3Policy slot term, head on => slots equal the table (natural lockstep, N1 states, P0 hand extremes) |
+| B2 V3AO1 accepted a sell-rule policy | `rust_shop_panel.refuse_scripted_policy` after the load in `run_job` (before any game or cached row); `v3_eval.copy_spec` reads `sell_rule` from the zip's saved kwargs | `test_v3_eval.py`: mass and ln3 refused at both points, an ordinary ShopHeadPolicy copy accepted and played, historical arms unchanged |
+| AO1 counts 0/0 in the readout | sum the rows' `ao_firings` / `ao_changing_firings` | cross-checked against `ao_check.arm_counts` (fixture and the tiny run) |
+| completeness BuyAndUse | the charge is checked apart from the item's money effect (Hermit, Temperance) | `test_v3_completeness.py` on both routes |
+| readout deal coverage | refuses a deal played twice in a copy; each copy must cover `seed_offset..+n` | `test_v3_eval.py` |
+| Petroglyph | regression test (replay pays 0, 0, 0, 1) | `test_v3_reward.py` |
+| N4 with the v3 episode rules | the resume test also runs with `--reward v3 --shop-visit-cap 30` | `test_v3_trainer.py::test_n4_with_the_v3_episode_rules` |
+| Mac speed gate's number | the A6 gate reads `time/steps_per_second_window` (TensorBoard, every rollout end after a process's first; now logged even when no episode ended). `time/steps_per_second` is cumulative from the process start and counts a resumed run's earlier steps: do not gate on it | `test_v3_trainer.py::test_windowed_throughput_logged_every_rollout_after_the_first` |
+
+Golden v1/v2 (`s0/golden_v12.py`) identical to c9893ee78's output (1,594 records). One digest re-pin (fix1).
 
 ## Known risk for the first night
 Update speed: with 2,304 actions the slot head and the five menus dominate a minibatch (S5 report). The Mac A6 check
