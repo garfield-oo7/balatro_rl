@@ -47,12 +47,14 @@ import numpy as np
 
 from jackdaw.env.observation import NUM_CENTER_KEYS, center_key_id
 from rust_shop_state import _centers, can_afford, snapshot_of
-from v3_shapes import SHOP_ACTIONS_DTYPE_V3, SHOP_FEATURES_V3, SHOP_ROWS_V3  # noqa: F401 (obs v3, build plan 2.2)
+import v3_shapes
+from v3_shapes import SHOP_FEATURES_V3, SHOP_ROWS_V3  # noqa: F401 (obs v3, build plan 2.2)
 
 SWAP_LEFT = 15                       # SwapJokersLeft (shop08: described only with swaps=True)
-from shop_view import (AFFORD, BUY, CARD, CONS, CONSUMABLE_SETS, COST, ENTITY, JOKER, KEY, N_FEATURES, N_ROWS,  # noqa: F401
-                       NCARDS, OPEN, PICK, PLAYING_SETS, REDEEM, REROLL, SELL_CONS, SELL_JOKER, SHOP, SHOP_PHASES,
-                       SHOP_TYPES, SWAP, TARGET_LISTS, TYPE, USE, VALID, cost_feature, n_features)
+from shop_view import (AFFORD, BUY, BUY_USE, BUYUSE, CARD, CONS, CONSUMABLE_SETS, COST, ENTITY, JOKER, KEY,  # noqa: F401
+                       N_FEATURES, N_ROWS, NCARDS, OPEN, PICK, PLAYING_SETS, REDEEM, REROLL, SELL_CONS, SELL_JOKER, SHOP,
+                       SHOP_PHASES, SHOP_TYPES, SWAP, TARGET_LISTS, TGT0, TGT1, TGT2, TYPE, USE, VALID, cost_feature,
+                       n_features)
 
 D_PLAYING_CARD, D_JOKER, D_CONSUMABLE, D_SHOP = 15, 15, 7, 9
 
@@ -313,7 +315,7 @@ def _set(card) -> str:
 
 
 def _cost(raw: dict[str, Any], t: int, card) -> int:
-    if t in (BUY, REDEEM, OPEN) and card is not None:
+    if t in (BUY, REDEEM, OPEN, BUY_USE) and card is not None:
         return int(getattr(card, "cost", 0) or 0)
     if t == REROLL:
         cr = raw.get("current_round") or {}
@@ -321,14 +323,23 @@ def _cost(raw: dict[str, Any], t: int, card) -> int:
     return 0
 
 
+def _hand_rows(raw: dict[str, Any]) -> list[np.ndarray]:
+    """obs v3 TGT0/TGT1/TGT2: each hand card's public row (encode_playing_card at its hand index, then scrub_shop_card, as
+    the CARD block)."""
+    from public_view import scrub_shop_card
+    return [scrub_shop_card(encode_playing_card(c, i, raw), c) for i, c in enumerate(raw.get("hand") or [])]
+
+
 def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS, swaps: bool = False, *,
-             public: bool = False) -> np.ndarray:
+             public: bool = False, v3: bool = False) -> np.ndarray:
     """shop_view.describe on the snapshot view (module docstring). `swaps` (shop08 plan 3.3): rows of 63; a
     SwapJokersLeft row in phase `shop` describes the moving joker j (JOKER, KEY, ENTITY (j + 1) / 10, AFFORD 1, VALID 1,
-    SWAP 1; every other column 0). Native twin: shop.rs `describe`."""
-    out = np.zeros((cap, n_features(swaps)), dtype=np.float32)
+    SWAP 1; every other column 0). `v3` (obs v3, build plan 2.2; with `public`, without swaps): rows of
+    SHOP_FEATURES_V3 with BUYUSE, TGT0, TGT1 and TGT2 (shop_view's layout notes). Native twin: shop.rs `describe_rows`."""
+    out = np.zeros((cap, SHOP_FEATURES_V3 if v3 else n_features(swaps)), dtype=np.float32)
     if phase not in SHOP_PHASES:
         return out
+    hand = None
     for i, fa in enumerate(table[:cap]):
         t = int(fa.action_type)
         if swaps and t == SWAP_LEFT and phase == "shop":
@@ -342,11 +353,15 @@ def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS, sw
             row[VALID] = 1.0
             row[SWAP] = 1.0
             continue
-        if t not in SHOP_TYPES:
+        if t in SHOP_TYPES:
+            type_col = TYPE.start + SHOP_TYPES.index(t)
+        elif v3 and t == BUY_USE:
+            type_col = BUYUSE
+        else:
             continue
         row = out[i]
-        row[TYPE.start + SHOP_TYPES.index(t)] = 1.0
-        lst, e = TARGET_LISTS.get(t), fa.entity_target
+        row[type_col] = 1.0
+        lst, e = TARGET_LISTS.get(BUY if t == BUY_USE else t), fa.entity_target
         pool = (raw.get(lst) or []) if lst else []
         card = pool[e] if e is not None and e < len(pool) else None
         cost = _cost(raw, t, card)
@@ -354,7 +369,7 @@ def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS, sw
         row[AFFORD] = float(can_afford(raw, cost)) if cost > 0 else 1.0
         if card is not None:
             s = _set(card)
-            if t in (BUY, REDEEM, OPEN):
+            if t in (BUY, REDEEM, OPEN, BUY_USE):
                 row[SHOP] = encode_shop_item(card, raw)
             if s == "Joker":
                 row[JOKER] = encode_joker(card, e, raw)
@@ -369,15 +384,20 @@ def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS, sw
         row[ENTITY] = 0.0 if e is None else (e + 1) / 10
         row[NCARDS] = len(fa.card_target or ()) / 5
         row[VALID] = 1.0
+        if v3 and t in (USE, PICK) and fa.card_target:
+            if hand is None:
+                hand = _hand_rows(raw)
+            for k, cols in zip(fa.card_target, (TGT0, TGT1, TGT2)):
+                row[cols] = hand[k]
     return out
 
 
-def describe_v3(raw: dict[str, Any], phase: str, table: list, cap: int = SHOP_ROWS_V3) -> np.ndarray:
-    """obs v3 (build plan 2.2): the v2 public rows (`describe(..., public=True)`, no swaps) widened to
-    SHOP_FEATURES_V3 columns; columns 62 (BUYUSE) and 63-92 (TGT0, TGT1) are zero until S1 fills them."""
-    out = np.zeros((cap, SHOP_FEATURES_V3), dtype=SHOP_ACTIONS_DTYPE_V3)
-    out[:, :N_FEATURES] = describe(raw, phase, table, cap, False, public=True)
-    return out
+def describe_v3(raw: dict[str, Any], phase: str, table: list, cap: int | None = None) -> np.ndarray:
+    """obs v3 (build plan 2.2): `describe(..., public=True, v3=True)` (cap default v3_shapes.SHOP_ROWS_V3) in the
+    storage dtype v3_shapes.SHOP_ACTIONS_DTYPE_V3."""
+    cap = v3_shapes.SHOP_ROWS_V3 if cap is None else cap
+    return describe(raw, phase, table, cap, False, public=True, v3=True).astype(v3_shapes.SHOP_ACTIONS_DTYPE_V3,
+                                                                                copy=False)
 
 
 class ShopActionsWrapper(gym.Wrapper):
@@ -389,10 +409,10 @@ class ShopActionsWrapper(gym.Wrapper):
             raise ValueError("obs v3 refuses shop_swaps (column 62 is BUYUSE under v3; swaps stay masked)")
         self.cap = cap
         self.public = obs_version in ("v2", "v3")   # shop09: CARD rows without Stone bases and times_played (public_view)
-        self.v3 = obs_version == "v3"               # v3 build plan 2.2: 93-column rows
+        self.v3 = obs_version == "v3"               # v3 build plan 2.2: SHOP_FEATURES_V3-column rows
         self.swaps = swaps                 # shop08: 63-column rows with the SWAP column
         self.width = SHOP_FEATURES_V3 if self.v3 else n_features(swaps)
-        self.dtype = SHOP_ACTIONS_DTYPE_V3 if self.v3 else np.float32
+        self.dtype = v3_shapes.SHOP_ACTIONS_DTYPE_V3 if self.v3 else np.float32
         self.over_cap: Counter[str] = Counter()
         spaces = dict(env.observation_space.spaces)
         spaces["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(cap, self.width), dtype=self.dtype)

@@ -155,7 +155,11 @@ class NativeVecEnv(VecEnv):
     # ------------------------------------------------------------------ the vector protocol
     def _stacked(self, raw: dict) -> VecEnvObs:
         n = self.num_envs
-        return OrderedDict((k, np.frombuffer(raw[k], dtype=np.float32).reshape((n, *self._shapes[k]))) for k in self.keys)
+        dt = self.envs[0]._dtypes                    # keys stored in another dtype than the module's float32
+        out = OrderedDict((k, np.frombuffer(raw[k], dtype=np.float32).reshape((n, *self._shapes[k]))) for k in self.keys)
+        for k in dt:
+            out[k] = out[k].astype(dt[k])
+        return out
 
     def reset(self) -> VecEnvObs:
         seeds = [None if s is None else int(s) for s in self._seeds]
@@ -177,7 +181,7 @@ class NativeVecEnv(VecEnv):
             info = bn.as_info(infos[i])
             info["TimeLimit.truncated"] = trunc[i] and not term[i]
             if terminal[i] is not None:
-                info["terminal_observation"] = bn.as_arrays(terminal[i], self.envs[i]._shapes)
+                info["terminal_observation"] = self.envs[i]._arrays(terminal[i])
                 self.reset_infos[i] = bn.as_info(reset_infos[i])
             out_infos.append(info)
         dones = np.array([t or u for t, u in zip(term, trunc)], dtype=bool)
@@ -209,7 +213,7 @@ class NativeVecEnv(VecEnv):
         """Env i alone, no autoreset (`step_one`), with the crash capture: (obs arrays, reward, terminated, truncated,
         info), the arrays freshly allocated."""
         raw, r, term, trunc, info = step_one_captured(self._vec, i, int(a), "NativeVecEnv.step_one_arrays", context)
-        return bn.as_arrays(raw, self.envs[i]._shapes), float(r), bool(term), bool(trunc), bn.as_info(info)
+        return self.envs[i]._arrays(raw), float(r), bool(term), bool(trunc), bn.as_info(info)
 
     def step_one_scripted(self, i: int, a: int, sort_id: int, context: dict | None = None):
         """shop26 Stage C: env i alone, one scripted SwapJokersLeft at table index `a` moving the joker `sort_id`
@@ -222,7 +226,7 @@ class NativeVecEnv(VecEnv):
         except Exception as exc:
             capture_native(self._vec, pre, exc, "NativeVecEnv.step_one_scripted", {"sort_id": int(sort_id), **(context or {})})
             raise
-        return bn.as_arrays(raw, self.envs[i]._shapes), float(r), bool(term), bool(trunc), bn.as_info(info)
+        return self.envs[i]._arrays(raw), float(r), bool(term), bool(trunc), bn.as_info(info)
 
     def max_steps_of(self, i: int) -> int:
         """Env i's current step cap (scripted steps raise it by one each; a reset restores the configured cap)."""
@@ -230,12 +234,12 @@ class NativeVecEnv(VecEnv):
 
     def inject_snapshot_of(self, i: int, snapshot_text: str) -> dict:
         """Tests only: `NativeEnv::inject_snapshot` on env i (same phase required); the refreshed observation arrays."""
-        return bn.as_arrays(self._vec.inject_snapshot_one(i, snapshot_text), self.envs[i]._shapes)
+        return self.envs[i]._arrays(self._vec.inject_snapshot_one(i, snapshot_text))
 
     def reset_one_arrays(self, i: int):
         """`reset_one(i, None)`: what the vector's own autoreset does (vector.rs `step`)."""
         raw, info = self._vec.reset_one(i, None)
-        return bn.as_arrays(raw, self.envs[i]._shapes), bn.as_info(info)
+        return self.envs[i]._arrays(raw), bn.as_info(info)
 
     def action_masks(self, indices: VecEnvIndices = None) -> np.ndarray:
         """The masks of the selected envs, stacked `(len, A)` bool, freshly allocated."""

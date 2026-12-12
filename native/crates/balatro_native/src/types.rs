@@ -25,8 +25,9 @@ pub const MAX_COUNTS_V3: [usize; 5] = [8, 8, 4, 10, 5];
 pub const D_V3: usize = 184;
 /// `shop_actions` rows: the default cap under v3 (build plan 2.2).
 pub const SHOP_ROWS_V3: usize = 192;
-/// `shop_actions` columns under v3: 0-61 as v2, 62 BUYUSE, 63-77 TGT0, 78-92 TGT1 (build plan 2.2).
-pub const SHOP_FEATURES_V3: usize = 93;
+/// `shop_actions` columns under v3: 0-61 as v2, 62 BUYUSE, 63-77 TGT0, 78-92 TGT1, 93-107 TGT2 (build plan 2.2, with the
+/// parent's 12 Dec fix: a third target block, so the 3-target Tarots' rows are distinct).
+pub const SHOP_FEATURES_V3: usize = 108;
 /// The action-table size of every v3 env (`actions`).
 pub const ACTIONS_V3: usize = 640;
 /// Entity keys in `_ENTITY_INFO` order (hand, jokers, consumables, shop, pack).

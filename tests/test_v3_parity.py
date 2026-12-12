@@ -9,7 +9,8 @@
   `flags` and `driver` arguments.
 - The v3 caps: one injected state with 7 jokers and 4 consumables, identical on both routes, rows past v2's caps filled.
 - v3 builds on v2: on the native route, a v3 game and a v2 game of the same deal agree on every shared key (joker and
-  consumable on v2's rows, shop rows on v2's 32 rows and 62 columns); v3's extra columns and `v3` key are zero (S0).
+  consumable on v2's rows, shop rows on v2's table rows and 62 columns, v2's table a prefix of v3's (S1 appends
+  RerollBoss / BuyAndUse entries); the `v3` key is zero (S0).
 - Plumbing: `reward_mode`, `shop_visit_cap`, `max_steps` reach both routes; bad values and v3 with `shop_swaps` or a
   different action count are refused on both; `set_episode_count` sets the next unseeded deal.
 """
@@ -259,18 +260,19 @@ def test_v3_is_v2_plus_shapes_native(deal):
     o3, _ = v3.reset(seed=deal)
     rng = np.random.default_rng(deal)
     for t in range(600):
+        n = len(v2.table_tuples())          # S1: v3's table is v2's plus RerollBoss / BuyAndUse entries at the end
         for k in o2:
             if k == "joker":
                 assert np.array_equal(o2[k], o3[k][:5]) and not o3[k][5:].any(), f"step {t}: {k}"
             elif k == "consumable":
                 assert np.array_equal(o2[k], o3[k][:2]) and not o3[k][2:].any(), f"step {t}: {k}"
             elif k == "shop_actions":
-                assert np.array_equal(o2[k], o3[k][:32, :62]), f"step {t}: {k}"
-                assert not o3[k][:, 62:].any(), f"step {t}: v3 shop columns 62-92 are S1's"
+                assert np.array_equal(o2[k][:n], o3[k][:min(n, 32), :62]), f"step {t}: {k}"
             else:
                 assert np.array_equal(o2[k], o3[k]), f"step {t}: {k}"
         assert not o3["v3"].any()
-        assert v2.table_tuples() == v3.table_tuples() and np.array_equal(v2.action_masks(), v3.action_masks())
+        assert v3.table_tuples()[:n] == v2.table_tuples() and {e[0] for e in v3.table_tuples()[n:]} <= {21, 22}
+        assert np.array_equal(v2.action_masks()[:n], v3.action_masks()[:n])
         m = v2.action_masks()
         a = S.menu_driver(rng, m, v2.table_tuples(), o2) if m.any() else len(v2.table_tuples())
         o2, r2, te2, tr2, _ = v2.step(a)

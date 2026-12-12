@@ -1,0 +1,67 @@
+{
+ "n": 10,
+ "driver": "menu",
+ "prefer_new": false,
+ "seed": 0,
+ "flags": {
+  "honest_menu": true,
+  "discard_menu": true,
+  "actions": 640,
+  "shop_actions": true,
+  "obs_version": "v3",
+  "reward_mode": "v3",
+  "shop_visit_cap": 30,
+  "max_steps": 1000
+ },
+ "caps": {
+  "rows": 192,
+  "actions": 640,
+  "row_width": 108
+ },
+ "steps": 138,
+ "seconds": 0.1,
+ "ends": {
+  "terminated": 10
+ },
+ "blinds_beaten": {
+  "mean": 1.1,
+  "max": 3
+ },
+ "max_ante": 2,
+ "states": {
+  "blind_select": 23,
+  "selecting_hand": 71,
+  "round_eval": 11,
+  "shop": 27,
+  "pack_opening": 6
+ },
+ "max_table": {
+  "blind_select": 4,
+  "selecting_hand": 456,
+  "round_eval": 1,
+  "shop": 10,
+  "pack_opening": 103
+ },
+ "max_table_deal": {
+  "blind_select": "V3S1C_1",
+  "selecting_hand": "V3S1C_1",
+  "round_eval": "V3S1C_1",
+  "shop": "V3S1C_1",
+  "pack_opening": "V3S1C_2"
+ },
+ "over_row_cap_states": {},
+ "over_row_cap_end_info": {
+  "shop": 0,
+  "pack_opening": 0
+ },
+ "at_action_cap_states": {},
+ "legal_states": {
+  "22@shop": 3
+ },
+ "executed": {
+  "22": 1
+ },
+ "executed_ok": {
+  "22": 1
+ }
+}

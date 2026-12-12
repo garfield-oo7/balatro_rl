@@ -30,7 +30,8 @@ use crate::types::{ObsError, TableEntry};
 
 /// `compat_env.FULL_COMBO_BUDGET` (`set_combo_budget(True)`, every run07/run10 env).
 pub const CARD_COMBO_BUDGET: usize = 218;
-/// Edit (a): RerollBoss, BuyAndUse.
+/// Edit (a): RerollBoss, BuyAndUse, skipped under obs v1/v2. Obs v3 (build plan 2.4) enumerates them at their type
+/// position (after every other type, so the entries before them keep their indices).
 const SKIPPED: [u8; 2] = [21, 22];
 /// Edit (b): SwapJokersLeft/Right, SwapHandLeft/Right, SortHandRank/Suit (also RunWrapper's IDLE_ACTION_TYPES).
 const SWAP_J_L: u8 = 15;
@@ -118,7 +119,8 @@ fn card_actions(t: u8, e: Option<u32>, legal: &[u32], min_select: usize, max_sel
 
 /// `_enumerate_actions(mask, info)` for the live `game` at `phase`, with the vanilla `mask` of that state
 /// (`env_view`'s mask, legality "vanilla", free moves allowed), drawing from `rng`, capped at `max_actions`
-/// (500 or 640; `_jw.MAX_ACTIONS`). Python's only caught error (the ValueError of `consumable_target_info` for a
+/// (500 or 640; `_jw.MAX_ACTIONS`). `v3_types` (obs v3) enumerates types 21 and 22 instead of skipping them (edit (a)
+/// off). Python's only caught error (the ValueError of `consumable_target_info` for a
 /// missing card) skips the entity, as in Python; nothing else here can fail.
 pub fn enumerate(
     game: &Game,
@@ -126,6 +128,7 @@ pub fn enumerate(
     phase: Phase,
     rng: &mut NpRng,
     max_actions: usize,
+    v3_types: bool,
 ) -> Result<Vec<TableEntry>, ObsError> {
     let areas = &game.gs.areas;
     let n_hand = mask.card_mask.len();
@@ -141,7 +144,7 @@ pub fn enumerate(
 
     for ti in 0..NUM_ACTION_TYPES {
         let t = ti as u8;
-        if SKIPPED.contains(&t) {
+        if !v3_types && SKIPPED.contains(&t) {
             continue;
         }
         if is_idle(t) {

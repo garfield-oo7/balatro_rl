@@ -70,7 +70,7 @@ pub struct EnvConfig {
     /// shop09: `obs_version` ("v1" default; "v2" = `public.rs`, the mirror of `scripts/public_view.py`). V1 runs the
     /// pre-shop09 code path unchanged; V2 adds the gates, scatters and S9 (the table RNG reseeded at every reset).
     /// V3 (v3 build plan 2.1) runs V2's public path plus the v3 shapes: 8 jokers, 4 consumables, the `v3` key and
-    /// 192 x 93 shop rows.
+    /// `SHOP_ROWS_V3` x `SHOP_FEATURES_V3` shop rows.
     pub obs_version: ObsVersion,
     /// v3 build plan 2.5: the reward table (Legacy default). Stored only; S3 implements V3.
     pub reward_mode: RewardMode,
@@ -207,8 +207,9 @@ impl NativeEnv {
             Vec::new()
         } else {
             let actions = self.cfg.actions;
+            let v3_types = self.cfg.obs_version == ObsVersion::V3; // build plan 2.4: RerollBoss and BuyAndUse
             let (game, mask, rng) = self.base.table_inputs()?;
-            table::enumerate(game, mask, game.gs.phase, rng, actions)?
+            table::enumerate(game, mask, game.gs.phase, rng, actions, v3_types)?
         };
         Ok(())
     }
