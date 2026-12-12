@@ -6,7 +6,7 @@
  "flags": {
   "honest_menu": true,
   "discard_menu": true,
-  "actions": 640,
+  "actions": 2304,
   "shop_actions": true,
   "obs_version": "v3",
   "reward_mode": "v3",
@@ -14,9 +14,15 @@
   "max_steps": 1000
  },
  "caps": {
-  "rows": 192,
-  "actions": 640,
-  "row_width": 108
+  "actions": 2304,
+  "shop_base": [
+   64,
+   63
+  ],
+  "shop_cards": [
+   32,
+   15
+  ]
  },
  "steps": 138,
  "seconds": 0.1,
@@ -49,8 +55,11 @@
   "shop": "V3S1C_1",
   "pack_opening": "V3S1C_2"
  },
- "over_row_cap_states": {},
- "over_row_cap_end_info": {
+ "end_info_counts": {
+  "table/subsampled": 0,
+  "shop/ref_overflow": 0
+ },
+ "legal_shop_moves_without_ref": {
   "shop": 0,
   "pack_opening": 0
  },

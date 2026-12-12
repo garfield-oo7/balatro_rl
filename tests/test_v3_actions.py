@@ -1,22 +1,22 @@
-"""S1, v3 actions and shop rows (`notes/decisions/v3/build_plan.md` 2.2, 2.4; acceptance check N3).
+"""S1, v3 actions and shop keys (`notes/decisions/v3/build_plan.md` 2.2 at owner decision D-caps, 2.4; check N3).
 
 Every state is installed on both routes (the Python evaluation route and the native training route, `test_v3_parity`'s
-`PyV3` / `NatV3`) by `inject_snapshot` with the same table generator, and every observation, table and mask is compared
-after each injection and each step; each step must also reach the same engine state hash.
+`PyV3` / `NatV3`) by `inject_snapshot` with the same table generator, and every observation (the three shop keys
+included), table and mask is compared after each injection and each step; each step must also reach the same engine
+state hash. In every shop-phase state checked, every legal shop entry has a ref whose targets are its card targets.
 
 - RerollBoss (type 21) at blind_select: legal only with Director's Cut (not yet rerolled) or Retcon and $10; it executes,
-  charges $10 and changes the boss. BuyAndUse (type 22) in the shop: one entry per usable consumable, never with card
-  targets (P0 Q3); its row is the BuyCard row of the same item with BUYUSE instead of a TYPE column; it charges the price
-  and uses that item. v1/v2 tables never hold either type.
-- Target rows: a targeting PickPackCard / UseConsumable row carries its targets' public hand rows in TGT0-TGT2 (hand
-  order); all 56 three-card rows of a suit Tarot on 8 cards are distinct; executing Death (left converted into right),
-  Strength (pack) and an in-hand Strength changes exactly the targeted cards.
-- Over-cap: natural Mega Arcana packs (P0's deals) count `shop/table_over_cap/pack_opening` exactly when the table is
-  longer than the row cap, and a constructed 397-entry pack is counted through to the episode-end info.
+  charges $10 and changes the boss. BuyAndUse (type 22) in the shop: one entry per usable consumable, its ref has no
+  targets (P0 Q3), its base row is the BuyCard row of the same item with BUYUSE instead of a TYPE column; it charges the
+  price and uses that item. v1/v2 tables never hold either type.
+- Targets: refs point at the public hand-card rows in hand order; all 56 three-card refs of a suit Tarot on 8 cards and
+  their rebuilt 108-wide rows are distinct; Death's first target is the converted (left) card; a Strength pick and an
+  in-hand Strength change exactly their targets.
+- Sizes: P0's extreme cases at hand 8 give ref_overflow 0 and subsampled 0; a table past 2304 keeps every
+  PlayHand/Discard entry and is counted (`table/subsampled`); more than 64 distinct shop entries are counted
+  (`shop/ref_overflow`), never silent.
 - AO1 (S4b's `JokerOrderLayer` counts jokers as SwapJokersLeft entries + 1): holds in v3 shop tables with BuyAndUse
-  entries, injected and in natural lockstep games.
-- Natural lockstep games with a pack-seeking driver (packs with targeting Tarots, BuyAndUse) and with the row cap
-  overridden to 576 (`shop_cap`, no rebuild); float16 storage of `shop_actions` behind `SHOP_ACTIONS_DTYPE_V3`.
+  entries, injected and in natural lockstep games with a pack-seeking driver.
 
 Deals: 1097000-1097199 (this file's block); the P0 natural packs use P0's deals 789001-789012.
 """
@@ -41,8 +41,31 @@ from test_v3_parity import V3_FLAGS, NatV3, PyV3, lockstep  # noqa: E402
 DEAL = 1097000
 SELECT, SKIP, PLAY, CASH, NEXT, BUY, USE, PICK, SWAP_L, REROLL_BOSS, BUY_USE = 2, 3, 0, 4, 6, 8, 11, 14, 15, 21, 22
 RANK_ID = {**{str(r): r for r in range(2, 11)}, "Jack": 11, "Queen": 12, "King": 13, "Ace": 14}
-BUYUSE, TGT = 62, (slice(63, 78), slice(78, 93), slice(93, 108))
-VALID, NCARDS, KEY, ENTITY = 61, 60, 58, 59
+BUYUSE, VALID, NCARDS, KEY = 62, 61, 60, 58
+SHOP_TYPES = set(range(5, 15)) | {BUY_USE}
+
+
+def check_refs(obs: dict, table: list, mask: np.ndarray, phase: str) -> None:
+    refs = obs["shop_refs"].astype(int)
+    for i, e in enumerate(table):
+        if phase in ("shop", "pack_opening") and e[0] in SHOP_TYPES:
+            if mask[i]:
+                assert refs[i, 0] > 0, (i, e)
+            if refs[i, 0]:
+                assert list(refs[i, 1:]) == [k + 1 for k in (e[2] or [])] + [0] * (3 - len(e[2] or [])), (i, e)
+        else:
+            assert not refs[i].any(), (phase, i, e)
+    assert not refs[len(table):].any()
+
+
+def rebuild(obs: dict, i: int) -> np.ndarray:
+    """Action i's 108-wide row as the policy rebuilds it (build plan 2.2): base row with NCARDS = targets / 5, then the
+    three target card rows (zeros when absent)."""
+    ref = obs["shop_refs"][i].astype(int)
+    row = obs["shop_base"][ref[0] - 1].copy()
+    row[NCARDS] = np.float32(np.count_nonzero(ref[1:]) / 5)
+    cards = [obs["shop_cards"][k - 1] if k else np.zeros(15, np.float32) for k in ref[1:]]
+    return np.concatenate([row, *cards])
 
 
 class Pair:
@@ -103,9 +126,14 @@ class Pair:
     def step_type(self, t: int, pred=lambda e: True) -> dict:
         return self.step(self.index(t, pred)[0])
 
-    def over_cap(self) -> tuple[int, int]:
-        """(Python, native) pack_opening over-cap counts of this episode."""
-        return int(self.py.sw.over_cap["pack_opening"]), int(self.nat.env.native.over_cap_counts()[1])
+    def counts(self) -> tuple[tuple[int, int], tuple[int, int]]:
+        """This episode's (ref_overflow, subsampled) on (Python, native)."""
+        return ((int(self.py.sw.ref_overflow), int(self.py.base.table_subsampled)),
+                tuple(int(x) for x in self.nat.env.native.v3_counts()))
+
+    def check_refs(self) -> None:
+        """Every legal shop entry has a ref [base, targets + 1...]; every other index has none (shop phases only)."""
+        check_refs(self.obs, self.table(), self.mask(), self.phase)
 
 
 def new_cards(s: dict, keys: list[str], area: str = "consumables") -> list[dict]:
@@ -222,20 +250,22 @@ def shop_state(p: Pair, cards: list[str], dollars: int = 50, jokers: tuple = ())
     return s
 
 
-def test_buy_and_use_row_and_execution():
+def test_buy_and_use_ref_and_execution():
     p = Pair()
     s = shop_state(p, ["c_star", "c_jupiter"])
-    table = p.table()
+    table, obs = p.table(), p.obs
+    p.check_refs()
     bu = [i for i, e in enumerate(table) if e[0] == BUY_USE]
     # Star needs targets and the shop's hand is empty (P0 Q3): only Jupiter is usable; no entry has card targets
     assert [table[i] for i in bu] == [[BUY_USE, 1, None]] and len(s["areas"]["hand"]) == 0
     assert bu[0] > max(i for i, e in enumerate(table) if e[0] != BUY_USE), "type 22 entries come last"
     i, b = bu[0], table.index([BUY, 1, None])
-    row, buy = p.obs["shop_actions"][i], p.obs["shop_actions"][b]
-    assert row[BUYUSE] == 1 and not row[:10].any() and row[NCARDS] == 0 and row[VALID] == 1
-    assert not row[63:].any()
-    # the BuyCard row of the same item: COST, AFFORD, SHOP, CONS, KEY, ENTITY, VALID; it differs only in type columns
-    assert np.array_equal(row[10:BUYUSE], buy[10:BUYUSE]) and buy[BUYUSE] == 0 and row[KEY] > 0
+    ref, buy_ref = obs["shop_refs"][i].astype(int), obs["shop_refs"][b].astype(int)
+    assert ref[0] > 0 and not ref[1:].any(), "BuyAndUse: a base row, no targets"
+    row, buy = obs["shop_base"][ref[0] - 1], obs["shop_base"][buy_ref[0] - 1]
+    assert row[BUYUSE] == 1 and not row[:10].any() and row[NCARDS] == 0 and row[VALID] == 1 and row[KEY] > 0
+    # the BuyCard base row of the same item: COST, AFFORD, SHOP, CONS, KEY, ENTITY, VALID; only the type columns differ
+    assert np.array_equal(row[10:BUYUSE], buy[10:BUYUSE]) and buy[BUYUSE] == 0 and buy[BUY - 5] == 1
     price = s["areas"]["shop_jokers"][1]["costs"]["cost"]
     levels = {k: v["level"] for k, v in s["hands"].items()}
     p.step(i)
@@ -245,6 +275,7 @@ def test_buy_and_use_row_and_execution():
     assert [c["center"] for c in after["areas"]["shop_jokers"]] == ["c_star"]
     assert after["areas"]["consumables"] == []
     assert {k: v["level"] for k, v in after["hands"].items() if v["level"] != levels[k]} == {"Flush": levels["Flush"] + 1}
+    p.check_refs()
 
 
 def test_buy_and_use_not_affordable():
@@ -261,15 +292,29 @@ def test_ao1_joker_count_with_buy_and_use():
         types = [e[0] for e in p.table()]
         assert types.count(SWAP_L) == max(len(jokers) - 1, 0), (jokers, types)
         assert types.count(BUY_USE) == 2 and types[-2:] == [BUY_USE, BUY_USE]
+        p.check_refs()
 
 
-# ------------------------------------------------------------------------------------------------ target rows
+def test_ref_overflow_counted():
+    """70 jokers in the shop: 70 distinct SellJoker entries plus the rest pass the 64 base rows; the entries past them get
+    no ref and the observation is counted on both routes (never silent)."""
+    p = Pair()
+    shop_state(p, ["c_jupiter"], dollars=50, jokers=("j_joker",) * 70)
+    table, refs = p.table(), p.obs["shop_refs"].astype(int)
+    shop = [i for i, e in enumerate(table) if e[0] in SHOP_TYPES]
+    assert len({tuple(table[i][:2]) for i in shop}) > V.SHOP_BASE_V3[0]
+    assert sorted(set(refs[shop, 0]) - {0}) == list(range(1, V.SHOP_BASE_V3[0] + 1))
+    assert (refs[shop, 0] == 0).sum() == len(shop) - V.SHOP_BASE_V3[0]
+    assert p.counts() == ((1, 0), (1, 0))
+
+
+# ------------------------------------------------------------------------------------------------ targets
 PACK = ["c_death", "c_star", "c_strength", "c_aura", "c_chariot"]
 
 
 @pytest.fixture(scope="module")
 def tarot_pack():
-    """A Mega Arcana of Death, Star, Strength, Aura, Chariot on deal 1097001's 8-card hand (173 entries: all rows)."""
+    """A Mega Arcana of Death, Star, Strength, Aura, Chariot on deal 1097001's 8-card hand (173 entries)."""
     p = Pair(DEAL + 1)
     to_pack(p)
     s = put(p.snap(), "pack_cards", PACK)
@@ -277,55 +322,46 @@ def tarot_pack():
     return p, s
 
 
-def test_target_rows(tarot_pack):
+def test_target_refs(tarot_pack):
     p, s = tarot_pack
     hand = s["areas"]["hand"]
-    table, sa = p.table(), p.obs["shop_actions"]
-    assert len(hand) == 8 and len(table) <= V.SHOP_ROWS_V3
-    assert len({(c["base"]["value"], c["base"]["suit"]) for c in hand}) == 8, "8 distinct cards"
-    seen = Counter()
-    for i, (t, e, cards) in enumerate(table):
-        row = sa[i]
-        if t != PICK or not cards:
-            assert not row[63:].any(), (i, table[i])
-            continue
-        seen[PACK[e]] += 1
-        assert row[NCARDS] == pytest.approx(len(cards) / 5)
-        for k, cols in enumerate(TGT):
-            if k >= len(cards):
-                assert not row[cols].any(), (i, table[i], k)
-                continue
-            c = hand[cards[k]]
-            blk = row[cols]
-            # the hand-card row: position (hand index) / 20, rank id / 14, the Stone scrub and times_played 0
-            assert blk[12] == np.float32(cards[k] / 20) and blk[11] == 0, (i, table[i], k)
-            assert blk[0] == np.float32(RANK_ID.get(c["base"]["value"], 0) / 14), (i, table[i], k)
-    assert seen == {"c_death": 28, "c_star": 92, "c_strength": 36, "c_aura": 8, "c_chariot": 8}
-    # every row of one pack card is distinct; Star's 56 three-card rows included
+    table, obs = p.table(), p.obs
+    p.check_refs()
+    assert len(hand) == 8 and len({(c["base"]["value"], c["base"]["suit"]) for c in hand}) == 8, "8 distinct cards"
+    for k, c in enumerate(hand):       # the public hand-card rows by position: hand index / 20, rank id / 14, no times_played
+        row = obs["shop_cards"][k]
+        assert row[12] == np.float32(k / 20) and row[11] == 0 and row[0] == np.float32(RANK_ID[c["base"]["value"]] / 14)
+    assert not obs["shop_cards"][len(hand):].any()
+    picks = Counter(PACK[e[1]] for e in table if e[0] == PICK and e[2])
+    assert picks == {"c_death": 28, "c_star": 92, "c_strength": 36, "c_aura": 8, "c_chariot": 8}
+    # one base row per pack card, NCARDS 0; the rebuilt rows of one pack card are all distinct
+    bases = {int(obs["shop_refs"][i, 0]) for i, e in enumerate(table) if e[0] == PICK}
+    assert len(bases) == 5 and all(obs["shop_base"][b - 1, NCARDS] == 0 for b in bases)
     for e, name in enumerate(PACK):
-        rows = [sa[i].tobytes() for i, x in enumerate(table) if x[0] == PICK and x[1] == e]
-        assert len(set(rows)) == len(rows), name
-    star3 = [sa[i].tobytes() for i, x in enumerate(table) if x[:2] == [PICK, 1] and len(x[2]) == 3]
-    assert [x[2] for x in table if x[:2] == [PICK, 1] and len(x[2]) == 3] == [list(c) for c in combinations(range(8), 3)]
-    assert len(star3) == 56 and len(set(star3)) == 56
+        idx = [i for i, x in enumerate(table) if x[:2] == [PICK, e]]
+        assert len({rebuild(obs, i).tobytes() for i in idx}) == len(idx), name
+    star3 = [i for i, x in enumerate(table) if x[:2] == [PICK, 1] and len(x[2]) == 3]
+    assert [table[i][2] for i in star3] == [list(c) for c in combinations(range(8), 3)]
+    assert len({obs["shop_refs"][i].tobytes() for i in star3}) == 56
+    assert len({rebuild(obs, i).tobytes() for i in star3}) == 56
 
 
 def test_death_left_converted_into_right(tarot_pack):
-    p, s = tarot_pack
-    p2 = Pair(DEAL + 1)
-    to_pack(p2)
-    p2.inject(s)
-    i = p2.table().index([PICK, 0, [1, 4]])
-    row = p2.obs["shop_actions"][i]
+    _, s = tarot_pack
+    p = Pair(DEAL + 1)
+    to_pack(p)
+    p.inject(s)
+    i = p.table().index([PICK, 0, [1, 4]])
+    assert p.obs["shop_refs"][i, 1:].tolist() == [2, 5, 0], "t1 = the left card (hand index 1), t2 = the right (4)"
     hand = s["areas"]["hand"]
-    assert row[TGT[0]][12] == np.float32(1 / 20) and row[TGT[1]][12] == np.float32(4 / 20)
     before = hand_by_id(s)
-    p2.step(i)
-    after = hand_by_id(p2.snap())
+    p.step(i)
+    after = hand_by_id(p.snap())
     left, right = hand[1]["sort_id"], hand[4]["sort_id"]
     changed = {k for k in before if before[k] != after.get(k)}
-    assert changed == {left}, "Death changes only the left (TGT0) card"
-    assert after[left] == before[right], "the left card becomes a copy of the right (TGT1) card"
+    assert changed == {left}, "Death changes only the first target (the left card)"
+    assert after[left] == before[right], "the left card becomes a copy of the right (second target) card"
+    p.check_refs()
 
 
 def test_strength_pick_changes_exactly_its_targets(tarot_pack):
@@ -342,13 +378,15 @@ def test_strength_pick_changes_exactly_its_targets(tarot_pack):
 
 
 def test_in_hand_use_consumable_executes():
-    """selecting_hand with a held Strength: its UseConsumable rows target hand cards; one executes on exactly those."""
+    """selecting_hand with a held Strength: its UseConsumable entries target hand cards; one executes on exactly those.
+    The shop keys are zero outside the shop phases."""
     p = Pair(DEAL + 2)
     to_hand(p)
     s = add(p.snap(), ["c_strength"])
     p.inject(s)
     uses = [e for e in p.table() if e[0] == USE]
     assert len(uses) == 36 and all(e[1] == 0 and 1 <= len(e[2]) <= 2 for e in uses)
+    assert not any(p.obs[k].any() for k in ("shop_base", "shop_cards", "shop_refs"))
     i = p.table().index([USE, 0, [0, 7]])
     hand = s["areas"]["hand"]
     before = hand_by_id(s)
@@ -356,44 +394,86 @@ def test_in_hand_use_consumable_executes():
     after = p.snap()
     assert {k for k in before if before[k] != hand_by_id(after).get(k)} == {hand[0]["sort_id"], hand[7]["sort_id"]}
     assert after["areas"]["consumables"] == [] and p.phase == "selecting_hand"
-    assert not p.obs["shop_actions"].any(), "no shop rows outside the shop phases"
 
 
-# ------------------------------------------------------------------------------------------------ over-cap
-P0_DEALS = range(789001, 789013)
+# ------------------------------------------------------------------------------------------------ sizes (P0 cases)
+JOKERS5 = ["j_joker", "j_greedy_joker", "j_lusty_joker", "j_wrathful_joker", "j_gluttenous_joker"]
 
 
-def test_over_cap_natural_mega_arcana():
-    """P0's natural Mega Arcana packs (Charm tag, nothing held): counted exactly when the table exceeds the row cap."""
-    fits = over = 0
-    for deal in P0_DEALS:
-        p = Pair(deal)
-        to_pack(p)
-        n = len(p.table())
-        assert p.over_cap() == (int(n > V.SHOP_ROWS_V3),) * 2, (deal, n)
-        fits += n <= V.SHOP_ROWS_V3
-        over += n > V.SHOP_ROWS_V3
-    assert fits >= 3 and over >= 1, (fits, over)      # measured: 9 fit, 3 over (258, 321, 286 entries)
+def hand_to(s: dict, n: int) -> dict:
+    """P0's `hand_to`: hand size n, cards drawn from the deck (and noted as dealt in a pack)."""
+    s["game"]["hand_size"] = n
+    hand, deck = s["areas"]["hand"], s["areas"]["deck"]
+    while len(hand) < n:
+        c = deck.pop()
+        hand.append(c)
+        if s.get("pack") and isinstance(s["pack"].get("dealt"), list):
+            s["pack"]["dealt"].append(c["sort_id"])
+    return s
 
 
-def test_over_cap_counted_to_episode_end():
-    """A 397-entry pack (Star, Moon, Sun, World, Death on 8 cards) is over the cap; the counter reaches the end info."""
-    p = Pair(DEAL + 3)
+@pytest.mark.parametrize("pack,held", [
+    (["c_world"] * 5, 0), (["c_world"] * 5, 2), (["c_world"] * 5, 3), (["c_world"] * 5, 5),
+    (["c_star", "c_moon", "c_sun", "c_world", "c_strength"], 3),
+], ids=["5W-0", "5W-2", "5W-3", "5W-5", "nodup-3"])
+def test_p0_pack_extremes_fit(pack, held):
+    """P0 Q1's worst packs at hand 8 with 5 jokers (466 / 652 / 745 / 931 entries; no-dup with Magician, Empress,
+    Hierophant held: 521): every entry kept, every legal move with a ref, ref_overflow 0, subsampled 0."""
+    p = Pair(DEAL + 4)
     to_pack(p)
-    base = p.over_cap()[0]
-    s = put(p.snap(), "pack_cards", ["c_star", "c_moon", "c_sun", "c_world", "c_death"])
+    s = add(put(p.snap(), "pack_cards", pack), JOKERS5)
+    held_keys = ["c_world"] * held if pack[0] == "c_world" else ["c_magician", "c_empress", "c_heirophant"][:held]
+    s = add(s, held_keys)
     p.inject(s)
-    assert len(p.table()) == 397 > V.SHOP_ROWS_V3
-    assert p.over_cap() == (base + 1,) * 2
-    assert p.obs["shop_actions"].shape == (V.SHOP_ROWS_V3, V.SHOP_FEATURES_V3)
-    rng = np.random.default_rng(DEAL + 3)
+    want = {(5, 0): 466, (5, 2): 652, (5, 3): 745, (5, 5): 931}.get((pack.count("c_world"), held), 521)
+    assert len(p.table()) == want
+    p.check_refs()
+    assert p.counts() == ((0, 0), (0, 0))
+
+
+@pytest.mark.parametrize("held", [0, 2, 5])
+def test_p0_hand_extremes_fit(held):
+    """P0 Q2's worst hand-play tables at hand 8 with 5 jokers and k held World (465 / 651 / 930): not subsampled."""
+    p = Pair(DEAL + 5)
+    to_hand(p)
+    s = add(add(hand_to(p.snap(), 8), JOKERS5), ["c_world"] * held)
+    p.inject(s)
+    assert len(p.table()) == {0: 465, 2: 651, 5: 930}[held]
+    assert p.counts() == ((0, 0), (0, 0))
+
+
+def test_subsample_keeps_play_and_discard():
+    """Hand 11 with 10 held World: 2,667 entries, past 2,304. All 218 PlayHand and 218 Discard entries stay first and
+    unchanged; only the rest is subsampled; the state is counted on both routes and reaches the episode-end info."""
+    p = Pair(DEAL + 5)
+    to_hand(p)
+    s = add(hand_to(p.snap(), 11), ["c_world"] * 10)
+    p.inject(s)
+    table = p.table()
+    assert len(table) == V.ACTIONS_V3
+    assert [e[0] for e in table[:436]] == [0] * 218 + [1] * 218 and all(e[0] > 1 for e in table[436:])
+    assert p.counts() == ((0, 1), (0, 1))
+    rng = np.random.default_rng(DEAL + 5)
     p.done = False
     for _ in range(1000):
         if p.done:
             break
         p.step(S.menu_driver(rng, p.mask(), p.table(), p.obs))
-    assert p.done
-    assert p.info["shop/table_over_cap/pack_opening"] >= base + 1
+    assert p.done and p.info["table/subsampled"] >= 1 and p.info["shop/ref_overflow"] == 0
+    assert "shop/table_over_cap/pack_opening" not in p.info
+
+
+P0_DEALS = range(789001, 789013)
+
+
+def test_natural_mega_arcana_no_overflow():
+    """P0's natural Mega Arcana packs (Charm tag, nothing held; 13 to 321 entries): refs for every legal move, nothing
+    counted."""
+    for deal in P0_DEALS:
+        p = Pair(deal)
+        to_pack(p)
+        p.check_refs()
+        assert p.counts() == ((0, 0), (0, 0)), deal
 
 
 # ------------------------------------------------------------------------------------------------ natural lockstep
@@ -401,25 +481,25 @@ SEEN: Counter = Counter()
 
 
 def pack_driver(rng, mask, table, obs) -> int:
-    """menu_driver, except: open a booster when one is legal, pick a targeted pack card when one is legal, take a
-    BuyAndUse when legal, each only at a described row (the shop head never picks an index past the row cap). Checks
-    S4b's joker count at every shop observation and counts what it saw."""
-    rows = obs["shop_actions"].shape[0]
-    legal = [i for i in np.flatnonzero(mask) if i < min(len(table), rows)]
-    types = [table[i][0] for i in range(len(table))]
-    if NEXT in types:
-        SEEN["shop"] += 1
-        assert types.count(SWAP_L) == max(int(obs["entity_counts"][1]) - 1, 0), (types, obs["entity_counts"])
+    """menu_driver, except: take a BuyAndUse, open a booster, or pick a targeted pack card when one is legal. At every
+    shop-phase observation it checks the refs (every legal shop move has one) and S4b's joker count."""
+    legal = [i for i in np.flatnonzero(mask) if i < len(table)]
+    types = [e[0] for e in table]
+    if obs["shop_refs"].any() or NEXT in types or SKIP_PACK in types:
+        phase = "shop" if NEXT in types else "pack_opening"
+        SEEN[phase] += 1
+        check_refs(obs, table, mask, phase)
+        if phase == "shop":
+            assert types.count(SWAP_L) == max(int(obs["entity_counts"][1]) - 1, 0), (types, obs["entity_counts"])
     for t, pred in ((BUY_USE, None), (13, None), (PICK, lambda e: e[2])):
         pool = [i for i in legal if table[i][0] == t and (pred is None or pred(table[i]))]
         if pool:
             SEEN[t] += 1
-            if t == PICK:
-                SEEN["target_rows"] += int(np.abs(obs["shop_actions"][pool][:, 63:]).sum() > 0)
             return int(rng.choice(pool))
     return S.menu_driver(rng, mask, table, obs)
 
 
+SKIP_PACK = 7
 PACK_DEALS = range(1097100, 1097132)
 
 
@@ -428,51 +508,6 @@ def test_natural_lockstep_pack_driver():
     for deal in PACK_DEALS:
         s = lockstep(deal, tuple(V3_FLAGS.items()), pack_driver)
         assert s["end"] is not None
-    # measured at this head: 102 shop observations, 45 boosters opened, 7 targeted picks (all with target rows), 9 BuyAndUse
-    assert SEEN["shop"] > 50 and SEEN[13] > 10 and SEEN[PICK] >= 3 and SEEN["target_rows"] == SEEN[PICK], SEEN
+    # measured at this head: 102 shop and 46 pack observations, 45 boosters opened, 7 targeted picks, 9 BuyAndUse
+    assert SEEN["shop"] > 50 and SEEN["pack_opening"] > 10 and SEEN[13] > 10 and SEEN[PICK] >= 3, SEEN
     assert SEEN[BUY_USE] >= 3, SEEN
-
-
-def test_natural_lockstep_rows_576():
-    """The row cap overridden to 576 at run time (`shop_cap`): both routes still agree (the action count needs a rebuild,
-    `EnvConfig::check`)."""
-    s = lockstep(PACK_DEALS[0], tuple(dict(V3_FLAGS, shop_cap=576).items()), pack_driver)
-    assert s["end"] is not None
-
-
-# ------------------------------------------------------------------------------------------------ float16 storage
-def test_shop_actions_float16_storage(monkeypatch):
-    """SHOP_ACTIONS_DTYPE_V3 flipped to float16 in-process: every route's space and arrays follow (native single env,
-    vector incl. terminal observations, Python route), the routes still agree, and SB3's DictRolloutBuffer stores it."""
-    from evaluate import make_env
-    from native_env import make_native_env
-    from native_vec_env import NativeVecEnv
-    import torch
-    from stable_baselines3.common.buffers import DictRolloutBuffer
-    monkeypatch.setattr(V, "SHOP_ACTIONS_DTYPE_V3", np.float16)
-    f16 = np.dtype(np.float16)
-    ne, py = make_native_env(**V3_FLAGS), make_env(**V3_FLAGS)
-    for env in (ne, py):
-        assert env.observation_space["shop_actions"].dtype == f16
-        assert all(s.dtype == np.float32 for k, s in env.observation_space.spaces.items() if k != "shop_actions")
-    o, _ = ne.reset(seed=DEAL)
-    assert all(o[k].dtype == ne.observation_space[k].dtype for k in o)
-    s = lockstep.__wrapped__(PACK_DEALS[1], tuple(V3_FLAGS.items()), pack_driver)
-    assert s["end"] is not None
-    v = NativeVecEnv(["F0", "F1"], threads=1, max_steps=8, **V3_FLAGS)
-    obs = v.reset()
-    assert obs["shop_actions"].dtype == f16 and obs["global"].dtype == np.float32
-    buf = DictRolloutBuffer(4, v.observation_space, v.action_space, device="cpu", n_envs=2)
-    terminal = None
-    for k in range(12):
-        m = v.action_masks()
-        acts = np.array([int(np.flatnonzero(m[i])[0]) for i in range(2)])
-        if k < 4:
-            buf.add(obs, acts[:, None], np.zeros(2, np.float32), np.zeros(2, np.float32), torch.zeros(2), torch.zeros(2))
-        obs, _, dones, infos = v.step(acts)
-        assert obs["shop_actions"].dtype == f16
-        for i in np.flatnonzero(dones):
-            terminal = infos[i]["terminal_observation"]
-    assert terminal is not None and terminal["shop_actions"].dtype == f16 and terminal["global"].dtype == np.float32
-    assert buf.observations["shop_actions"].dtype == f16 and buf.full
-    v.close()

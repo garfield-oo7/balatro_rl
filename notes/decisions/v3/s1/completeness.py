@@ -1,16 +1,16 @@
 """v3 S1 action completeness (build plan 2.4, check N3): natural games on the native route with a masked random policy.
 
 Plays N games of unseeded deals `V3S1C_<n>` (prefix deals, never a numeric block) with the v3 flags and reports, per
-phase: states seen, the longest table, tables longer than the shop row cap (shop phases; these are the
-`shop/table_over_cap/*` counts) and tables at the action cap (hand play: the whole table was subsampled to A entries
-or exactly filled it). It also reports where RerollBoss (21) and BuyAndUse (22) were legal and, each time the policy
-took one, whether it did what it should: 21 charges $10, keeps blind_select and changes the boss; 22 charges the
-item's price and removes the item from the shop without adding a consumable.
+phase: states seen, the longest table and tables at the action cap (`ACTIONS_V3`). From the episode-end info it sums
+`table/subsampled` (tables past the action cap; PlayHand/Discard are never subsampled) and `shop/ref_overflow` (shop
+entries left without a ref in `shop_refs`); at every shop-phase state it also counts legal shop moves without a ref.
+All three must be 0. It reports where RerollBoss (21) and BuyAndUse (22) were legal and, each time the policy took
+one, whether it did what it should: 21 charges $10, keeps blind_select and changes the boss; 22 charges the item's
+price and removes the item from the shop without adding a consumable.
 
 Policy (`--driver`): `menu` (default) is `shop09_support.menu_driver` (in hand play the legal PlayHand with the highest
 `menu` value, otherwise a uniform legal action, Skip Blind avoided), so games reach shops; `random` is uniform over the
-legal actions. In the shop phases both pick only among described rows (index < the row cap), as the shop head does.
-`--prefer-new` takes a legal 21/22 whenever one is offered (execution coverage). Uniform random play rarely reaches a
+legal actions. `--prefer-new` takes a legal 21/22 whenever one is offered (execution coverage). Uniform random play rarely reaches a
 shop (P0: 12 shop states in 399 games), so 21/22 counts from `random` are near zero.
 
 Usage (repo root):
@@ -37,13 +37,12 @@ from native_env import make_native_env  # noqa: E402
 FLAGS = {"honest_menu": True, "discard_menu": True, "actions": V.ACTIONS_V3, "shop_actions": True, "obs_version": "v3",
          "reward_mode": "v3", "shop_visit_cap": 30, "max_steps": 1000}
 SHOP_PHASES = ("shop", "pack_opening")
+SHOP_TYPES = set(range(5, 15)) | {22}
 REROLL_BOSS, BUY_USE = 21, 22
 
 
 def choose(rng, driver: str, mask, table, obs, phase: str, prefer_new: bool) -> int:
     legal = np.flatnonzero(mask)
-    if phase in SHOP_PHASES:
-        legal = legal[legal < obs["shop_actions"].shape[0]]
     if prefer_new:
         new = [i for i in legal if i < len(table) and table[i][0] in (REROLL_BOSS, BUY_USE)]
         if new:
@@ -80,11 +79,11 @@ def main() -> None:
     env = make_native_env(seed_prefix="V3S1C", **FLAGS)
     nat = env.native
     rng = np.random.default_rng(a.seed)
-    states, longest, over_rows, at_actions = Counter(), Counter(), Counter(), Counter()
+    states, longest, no_ref, at_actions = Counter(), Counter(), Counter(), Counter()
     legal_new, taken, ok = Counter(), Counter(), Counter()
     worst: dict = {}
     ends = Counter()
-    info_over = Counter()
+    info_counts = Counter()
     blinds, antes, steps = [], [], 0
     t0 = time.time()
     for _ in range(a.n):
@@ -99,8 +98,9 @@ def main() -> None:
             if n > longest[phase]:
                 longest[phase] = n
                 worst[phase] = deal
-            if phase in SHOP_PHASES and n > V.SHOP_ROWS_V3:
-                over_rows[phase] += 1
+            if phase in SHOP_PHASES:
+                refs = obs["shop_refs"]
+                no_ref[phase] += sum(1 for i, e in enumerate(table) if mask[i] and e[0] in SHOP_TYPES and refs[i, 0] == 0)
             if n >= V.ACTIONS_V3:
                 at_actions[phase] += 1
             for t in (REROLL_BOSS, BUY_USE):
@@ -117,19 +117,19 @@ def main() -> None:
                 ok[t] += int(check_21(before, after, nat.phase) if t == REROLL_BOSS else check_22(before, after, table[act][1]))
             if term or trunc:
                 ends["terminated" if term else "truncated"] += 1
-                for ph in SHOP_PHASES:
-                    info_over[ph] += int(info.get(f"shop/table_over_cap/{ph}", 0))
+                for k in ("table/subsampled", "shop/ref_overflow"):
+                    info_counts[k] += int(info[k])
                 blinds.append(int(info.get("run/blinds_beaten", 0)))
                 antes.append(int(info.get("balatro/ante_reached", 0)))
                 break
     out = {
         "n": a.n, "driver": a.driver, "prefer_new": a.prefer_new, "seed": a.seed, "flags": FLAGS,
-        "caps": {"rows": V.SHOP_ROWS_V3, "actions": V.ACTIONS_V3, "row_width": V.SHOP_FEATURES_V3},
+        "caps": {"actions": V.ACTIONS_V3, "shop_base": V.SHOP_BASE_V3, "shop_cards": V.SHOP_CARDS_V3},
         "steps": steps, "seconds": round(time.time() - t0, 1), "ends": dict(ends),
         "blinds_beaten": {"mean": float(np.mean(blinds)) if blinds else 0.0, "max": max(blinds, default=0)},
         "max_ante": max(antes, default=0),
         "states": dict(states), "max_table": dict(longest), "max_table_deal": worst,
-        "over_row_cap_states": dict(over_rows), "over_row_cap_end_info": dict(info_over),
+        "end_info_counts": dict(info_counts), "legal_shop_moves_without_ref": dict(no_ref),
         "at_action_cap_states": dict(at_actions),
         "legal_states": {f"{t}@{ph}": c for (t, ph), c in sorted(legal_new.items())},
         "executed": {str(t): c for t, c in sorted(taken.items())},
@@ -140,8 +140,8 @@ def main() -> None:
     if a.out:
         a.out.write_text(text + "\n")
     bad = {t: taken[t] - ok[t] for t in taken if taken[t] != ok[t]}
-    if dict(over_rows) != {ph: c for ph, c in info_over.items() if c}:
-        raise SystemExit(f"over-cap states seen {dict(over_rows)} != the episode-end counters {dict(info_over)}")
+    if any(info_counts.values()) or any(no_ref.values()):
+        raise SystemExit(f"subsampled / ref overflow / moves without a ref: {dict(info_counts)} {dict(no_ref)}")
     if bad:
         raise SystemExit(f"executions that did not do what they should: {bad}")
 
