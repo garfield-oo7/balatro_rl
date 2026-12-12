@@ -283,6 +283,9 @@ def _median(xs: list) -> float | None:
 
 def game_records(res: dict) -> dict[int, dict]:
     """Per deal of one copy: the row, its Boss blinds beaten (antes), its game_end outcome and mechanics row."""
+    seeds = Counter(r["seed"] for r in res["rows"])
+    if dup := sorted(s for s, c in seeds.items() if c > 1):
+        raise SystemExit(f"{res['agent']}: deals {dup[:5]} played more than once")
     games = {r["seed"]: {"row": r, "bosses": set(), "outcome": None, "mech": None} for r in res["rows"]}
     streams = {k: res.get(k, []) for k in ("blinds", "game_end", "mech")}
     stray = sorted({x["seed"] for rows in streams.values() for x in rows} - set(games))
@@ -314,7 +317,6 @@ def readout(games: list[dict]) -> dict:
         buy_use.update(m.get("buy_use") or {})
     forced = [m.get("forced_exits") for m in mech]
     visits = [v for r in rows for v in r.get("visits", [])]
-    ao = [f for r in rows for f in r.get("ao_log", [])]
     lo, hi = wilson(wins, n)
     return {
         "games": n, "wins": wins, "win_rate": wins / n if n else float("nan"), "win_rate_wilson95": [lo, hi],
@@ -333,16 +335,26 @@ def readout(games: list[dict]) -> dict:
         "median_dollars_ante8_shop": _median([v["dollars_in"] for v in visits if int(v["ante"]) == 8]),
         "shop_visits_ante5": sum(int(v["ante"]) == 5 for v in visits),
         "shop_visits_ante8": sum(int(v["ante"]) == 8 for v in visits),
-        "ao1_firings": len(ao), "ao1_changed": sum(int(f.get("changed") or 0) for f in ao),
+        # the job moves each row's ao_log into its own stream; the row keeps the counts (joker_order_rule.Tracker)
+        "ao1_firings": sum(int(r.get("ao_firings", 0)) for r in rows),
+        "ao1_changed": sum(int(r.get("ao_changing_firings", 0)) for r in rows),
     }
 
 
 def summarize(data: dict) -> dict:
-    """Per copy and pooled readouts of a results.json (module docstring); the copies must share one deal set."""
+    """Per copy and pooled readouts of a results.json (module docstring): no deal twice in a copy, every copy on the
+    requested range (seed_offset, n) when the file records it, and the copies on one deal set."""
     per = {r["agent"]: game_records(r) for r in data["results"] if r["arm"] == ARM}
     if not per:
         raise SystemExit(f"no {ARM} results")
     deals = {name: sorted(g) for name, g in per.items()}
+    if data.get("seed_offset") is not None and data.get("n") is not None:    # each copy covers the requested range
+        want = list(range(int(data["seed_offset"]), int(data["seed_offset"]) + int(data["n"])))
+        for name, d in deals.items():
+            if d != want:
+                gone, extra = sorted(set(want) - set(d)), sorted(set(d) - set(want))
+                raise SystemExit(f"{name}: deals do not cover {want[0]}..{want[-1]} (missing {gone[:5]}, outside "
+                                 f"{extra[:5]})")
     first = next(iter(deals.values()))
     if any(d != first for d in deals.values()):
         raise SystemExit("the copies played different deals: the readout is paired by deal")

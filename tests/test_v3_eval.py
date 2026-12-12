@@ -23,16 +23,20 @@ V2_ARGS = {"native": True, "obs_version": "v2", "actions": 640, "discard_menu": 
 # ------------------------------------------------------------------------------------------------- readout math
 def game(seed, blinds, won, ante_visits=(), bosses=(), outcome="lost", mech=None, dead_end=0, masked=0, ao=()):
     row = {"seed": seed, "blinds": blinds, "won": won, "dead_end": dead_end, "masked_taken": masked,
-           "visits": [{"ante": a, "dollars_in": d} for a, d in ante_visits], "ao_log": [{"changed": c} for c in ao]}
+           "visits": [{"ante": a, "dollars_in": d} for a, d in ante_visits], "ao_firings": len(ao),
+           "ao_changing_firings": sum(ao)}
     blinds_rows = [{"seed": seed, "ante": a, "slot": "Boss", "outcome": "beaten"} for a in bosses]
     blinds_rows.append({"seed": seed, "ante": 1, "slot": "Small", "outcome": "beaten"})
     return row, blinds_rows, {"seed": seed, "outcome": outcome}, ({"seed": seed, **mech} if mech else None)
 
 
 def result(agent, games):
-    out = {"agent": agent, "arm": "V3AO1", "rows": [], "blinds": [], "game_end": [], "mech": []}
+    """One job as run_job writes it: rows, the recorder streams, and the AO1 firing log moved out of the rows."""
+    out = {"agent": agent, "arm": "V3AO1", "rows": [], "blinds": [], "game_end": [], "mech": [], "ao_log": []}
     for row, b, g, m in games:
         out["rows"].append(row)
+        out["ao_log"] += [{"seed": row["seed"], "changed": int(k < row["ao_changing_firings"])}
+                          for k in range(row["ao_firings"])]
         out["blinds"] += b
         out["game_end"].append(g)
         if m:
@@ -78,6 +82,9 @@ def test_readout_per_copy_and_pooled():
     assert c1["median_dollars_ante5_shop"] == 20.0 and c1["median_dollars_ante8_shop"] == 50.0
     assert c2["median_dollars_ante8_shop"] == 70.0 and c2["median_dollars_ante5_shop"] == 20.0
     assert (c1["ao1_firings"], c1["ao1_changed"]) == (2, 1)
+    import ao_check
+    ao = ao_check.arm_counts(DATA)["V3AO1"]
+    assert (p["ao1_firings"], p["ao1_changed"]) == (ao["firings"], ao["events"]) == (2, 1)
     assert (p["games"], p["wins"], p["copies"], p["deals"]) == (6, 2, 2, 3)
     assert p["win_rate_wilson95"] == list(ve.wilson(2, 6))
     assert p["median_dollars_ante5_shop"] == 20.0 and p["median_dollars_ante8_shop"] == 60.0
@@ -100,7 +107,24 @@ def test_readout_forced_exits_absent_and_unpaired_refused():
     gone = r["rows"].pop()["seed"]
     for k in ("blinds", "game_end", "mech"):
         r[k] = [x for x in r[k] if x["seed"] != gone]
-    with pytest.raises(SystemExit, match="different deals"):
+    with pytest.raises(SystemExit, match=rf"run_s2: deals do not cover 1098900..1098902 \(missing \[{gone}\]"):
+        ve.summarize(d)
+    with pytest.raises(SystemExit, match="different deals"):        # a file without the requested range
+        ve.summarize({k: v for k, v in d.items() if k not in ("seed_offset", "n")})
+
+
+def test_readout_refuses_a_deal_played_twice_and_a_deal_outside_the_range():
+    d = copy.deepcopy(DATA)
+    r = d["results"][1]
+    r["rows"][2] = {**r["rows"][2], "seed": r["rows"][1]["seed"]}        # the same missing deal kept twice
+    with pytest.raises(SystemExit, match=r"run_s2: deals \[1098901\] played more than once"):
+        ve.summarize(d)
+    d = copy.deepcopy(DATA)
+    for res in d["results"]:                                          # both copies agree, but on the wrong deals
+        for k in ("rows", "blinds", "game_end", "mech", "ao_log"):
+            for x in res[k]:
+                x["seed"] += 1
+    with pytest.raises(SystemExit, match=r"outside \[1098903\]"):
         ve.summarize(d)
 
 
@@ -301,6 +325,8 @@ def test_tiny_run_output_is_a_standard_panel_output(tiny_run):
         assert all(sum(m["actions"].values()) == m["agent_steps"] > 0 for m in r["mech"])   # RunWrapper's own count
         assert r["identity"]["obs"]["trained_obs_version"] == "v2"
     assert not any("no ao_log stream" in x for x in ao_check.failures(on_disk))
+    s, ao = ve.summarize(on_disk)["pooled"], ao_check.arm_counts(on_disk)["V3AO1"]
+    assert (s["ao1_firings"], s["ao1_changed"]) == (ao["firings"], ao["events"])
     timeless = lambda res: [{k: v for k, v in r.items() if k != "seconds"} for r in res]   # noqa: E731
     assert timeless(tiny_run["again"]["results"]) == timeless(data["results"])
 
