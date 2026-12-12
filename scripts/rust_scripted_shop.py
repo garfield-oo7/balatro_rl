@@ -161,12 +161,17 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # round33_shadow: R decides at every Antes 4-8 exit and never acts), plus R (`rao`), plus RR78 (`rr78`)
         "SHAO1C": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1, s26c="rec", r33sh=True),
         "RAO1C": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1, s26c="rec", rao=True),
-        "RR78AO1C": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1, s26c="rec", rr78=True)}
+        "RR78AO1C": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1, s26c="rec", rr78=True),
+        # v3.0 (notes/decisions/v3/build_plan.md 2.9): the network plays every shop, pack, blind and hand decision; the
+        # one scripted move is AO1 at the shop exits of Antes 1-8 (owner). No s26c: it plays on scripts/v3_eval.py
+        "V3AO1": dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1)}
 
 # shop26 Stage C: the arms the Stage C route plays (rust_shop_panel.py --stage-c-manifest); no other route plays them
 SHOP26C_ARMS = ("AO1C", "AO1SC")
 # Round 33 Step 1: the arms its runs (a), (b1) and (b2) play (scripts/round33_run.py)
 ROUND33_ARMS = ("SHAO1C", "RAO1C", "RR78AO1C")
+# v3.0: the arm scripts/v3_eval.py plays
+V3_ARMS = ("V3AO1",)
 
 
 def stage_c_arm(arm: str) -> bool:
