@@ -48,6 +48,11 @@ fn stacked_obs<'py>(py: Python<'py>, rows: &[&Obs]) -> PyResult<Bound<'py, PyDic
     if rows.first().is_some_and(|o| o.shop_actions.is_some()) {
         d.set_item("shop_actions", stacked(py, rows, |o| o.shop_actions.as_deref().expect("shop rows")))?;
     }
+    if rows.first().is_some_and(|o| o.shop_refs.is_some()) {
+        d.set_item("shop_base", stacked(py, rows, |o| &o.shop_refs.as_ref().expect("v3 shop keys").base))?;
+        d.set_item("shop_cards", stacked(py, rows, |o| &o.shop_refs.as_ref().expect("v3 shop keys").cards))?;
+        d.set_item("shop_refs", stacked(py, rows, |o| &o.shop_refs.as_ref().expect("v3 shop keys").refs))?;
+    }
     if rows.first().is_some_and(|o| o.v3.is_some()) {
         d.set_item("v3", stacked(py, rows, |o| o.v3.as_deref().expect("v3 key")))?;
     }

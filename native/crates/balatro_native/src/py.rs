@@ -112,6 +112,11 @@ pub(crate) fn obs_dict<'py>(py: Python<'py>, o: &Obs) -> PyResult<Bound<'py, PyD
     if let Some(v) = &o.shop_actions {
         d.set_item("shop_actions", f32_bytes(py, v))?;
     }
+    if let Some(r) = &o.shop_refs {
+        d.set_item("shop_base", f32_bytes(py, &r.base))?;
+        d.set_item("shop_cards", f32_bytes(py, &r.cards))?;
+        d.set_item("shop_refs", f32_bytes(py, &r.refs))?;
+    }
     if let Some(v) = &o.v3 {
         d.set_item("v3", f32_bytes(py, v))?;
     }
@@ -354,6 +359,11 @@ impl PyNativeEnv {
         (self.inner.over_cap.shop, self.inner.over_cap.pack_opening)
     }
 
+    /// obs v3 (build plan 2.2): this episode's `(shop/ref_overflow, table/subsampled)` counts.
+    fn v3_counts(&self) -> (i64, i64) {
+        (self.inner.ref_overflow, self.inner.subsampled)
+    }
+
     /// RunWrapper's `action_masks()`, a fresh bytearray of 0/1.
     fn action_masks<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyByteArray>> {
         Ok(bool_bytes(py, &self.inner.action_masks().map_err(err)?))
@@ -504,12 +514,15 @@ fn _v2_pieces(snapshot_text: &str, best: Vec<usize>, need: i64, hands_left: i64,
     ))
 }
 
-/// The v3 shapes (`types.rs`, the native route's one place): `(max_counts, d_v3, shop_rows, shop_features, actions)`.
-/// `balatro_native.shapes` and `tests/test_v3_parity.py` read them.
+/// The v3 shapes (`types.rs`, the native route's one place): `(max_counts, d_v3, (shop_base rows, width),
+/// (shop_cards rows, width), shop_refs width, actions)`. `balatro_native.shapes` and `tests/test_v3_parity.py` read them.
 #[pyfunction]
-fn v3_shapes() -> (Vec<usize>, usize, usize, usize, usize) {
-    use crate::types::{ACTIONS_V3, D_V3, MAX_COUNTS_V3, SHOP_FEATURES_V3, SHOP_ROWS_V3};
-    (MAX_COUNTS_V3.to_vec(), D_V3, SHOP_ROWS_V3, SHOP_FEATURES_V3, ACTIONS_V3)
+#[allow(clippy::type_complexity)]
+fn v3_shapes() -> (Vec<usize>, usize, (usize, usize), (usize, usize), usize, usize) {
+    use crate::types::{ACTIONS_V3, D_V3, MAX_COUNTS_V3, SHOP_BASE_ROWS_V3, SHOP_BASE_WIDTH_V3, SHOP_CARD_ROWS_V3, SHOP_REF_WIDTH_V3};
+    let card_width = jackdaw_env::observation::ENTITY_WIDTHS[0];
+    (MAX_COUNTS_V3.to_vec(), D_V3, (SHOP_BASE_ROWS_V3, SHOP_BASE_WIDTH_V3), (SHOP_CARD_ROWS_V3, card_width), SHOP_REF_WIDTH_V3,
+     ACTIONS_V3)
 }
 
 /// The base layer's Rust extension.

@@ -20,8 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 FROZEN_V2 = "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"   # Round 29 e6de6fa0b, Round 30 f6b0baa46
 STAGEC_V2 = "c700a58e56d1d9420650a4a437edf54a75a7f05ab9ba25c00f47b800b051a342"   # shop26 Stage C 7db4fe359
 STAGEC_NATIVE_COMMIT = "7db4fe359"
-V3S0_V2 = "18073bd4f4c1df73b4a582c300e195871693fced1ff2e08ba905819870d05e1e"     # v3 build S2 3f39d55b1 (S0: aefb1478a)
-V3S0_COMMIT = "3f39d55b1"
+# Re-pinned by v3 S1 (2ffcfbd8a: RerollBoss/BuyAndUse, 2,304 actions, reference-stored shop keys); S0's pin was ee20fc63... at
+# aefb1478a.
+V3S0_V2 = "fb5cb506497a0a72ce5c3b875af87fcf9fc4caed8bca8b9858aa74e62a7a0efb"     # v3 build S1 2ffcfbd8a
+V3S0_COMMIT = "2ffcfbd8a"
 
 
 def _same_tree(commit: str, path: str) -> bool:

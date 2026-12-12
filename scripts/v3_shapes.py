@@ -13,11 +13,21 @@ import numpy as np
 MAX_COUNTS_V3 = (8, 8, 4, 10, 5)
 #: the `v3` observation key's length (build plan 2.1)
 D_V3 = 184
-#: shop rows: the default cap of `shop_actions` under v3 (build plan 2.2)
-SHOP_ROWS_V3 = 192
-#: shop row width: columns 0-61 as v2, 62 BUYUSE, 63-77 TGT0, 78-92 TGT1 (build plan 2.2)
-SHOP_FEATURES_V3 = 93
-#: the action-table size (Discrete(n), mask and menu length) of every v3 env
-ACTIONS_V3 = 640
-#: storage dtype of the `shop_actions` key under v3 (float16 would halve rollout-buffer memory; not built)
-SHOP_ACTIONS_DTYPE_V3 = np.float32
+#: the shop keys that replace `shop_actions` under v3 (build plan 2.2, owner decision D-caps): `shop_base` (distinct shop
+#: entries x v2's 62 columns plus BUYUSE), `shop_cards` (hand cards by position x the 15-wide CARD block) and the width
+#: of `shop_refs` (ACTIONS_V3 x [base, t1, t2, t3], one-based, 0 = absent)
+SHOP_BASE_V3 = (64, 63)
+SHOP_CARDS_V3 = (32, 15)
+SHOP_REF_WIDTH_V3 = 4
+#: the action-table size (Discrete(n), mask and menu length) of every v3 env (owner decision D-caps, build plan 2.2)
+ACTIONS_V3 = 2304
+
+
+def shop_spaces_v3(actions: int) -> dict:
+    """The three v3 shop keys' spaces (both routes build them here), all float32."""
+    import gymnasium as gym
+    box = gym.spaces.Box
+    return {"shop_base": box(-np.inf, np.inf, shape=SHOP_BASE_V3, dtype=np.float32),
+            "shop_cards": box(-np.inf, np.inf, shape=SHOP_CARDS_V3, dtype=np.float32),
+            "shop_refs": box(0.0, float(max(SHOP_BASE_V3[0], SHOP_CARDS_V3[0])), shape=(actions, SHOP_REF_WIDTH_V3),
+                             dtype=np.float32)}

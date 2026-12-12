@@ -9,8 +9,9 @@
   `flags` and `driver` arguments.
 - The v3 caps: one injected state with 7 jokers and 4 consumables, identical on both routes, rows past v2's caps filled.
 - v3 builds on v2: on the native route, a v3 game and a v2 game of the same deal agree on every shared key (joker and
-  consumable on v2's rows, shop rows on v2's 32 rows and 62 columns; S2's changes excepted: the discard menu, and
-  `global` / `hand_summary` under a gated boss); v3's extra shop columns are zero (S0) and the `v3` key is filled (S2).
+  consumable on v2's rows, v2's shop rows equal to the rows rebuilt from v3's `shop_base`/`shop_refs`, v2's table a
+  prefix of v3's (S1 appends RerollBoss / BuyAndUse entries); S2's changes excepted: the discard menu, and
+  `global` / `hand_summary` under a gated boss; the `v3` key is filled (S2).
 - Plumbing: `reward_mode`, `shop_visit_cap`, `max_steps` reach both routes; bad values and v3 with `shop_swaps` or a
   different action count are refused on both; `set_episode_count` sets the next unseeded deal.
 """
@@ -46,7 +47,8 @@ def v3_shapes(actions: int = V.ACTIONS_V3) -> dict:
     return {"global": (235,), "hand_card": (mc[0], 15), "joker": (mc[1], 15), "consumable": (mc[2], 7),
             "shop_item": (mc[3], 9), "pack_card": (mc[4], 15), "entity_counts": (5,), "hand_summary": (61,),
             "menu": (actions,), "menu_high": (actions,), "menu_hidden": (actions,), "menu_discard": (actions,),
-            "menu_discard_ratio": (actions,), "shop_actions": (V.SHOP_ROWS_V3, V.SHOP_FEATURES_V3), "v3": (V.D_V3,)}
+            "menu_discard_ratio": (actions,), "shop_base": V.SHOP_BASE_V3, "shop_cards": V.SHOP_CARDS_V3,
+            "shop_refs": (actions, V.SHOP_REF_WIDTH_V3), "v3": (V.D_V3,)}
 
 
 # ------------------------------------------------------------------------------------------------ the routes
@@ -123,9 +125,9 @@ def lockstep(deal: int, flags: tuple = tuple(V3_FLAGS.items()), driver=menu_choi
 
 # ------------------------------------------------------------------------------------------------ shapes
 def test_v3_constants_agree_across_routes():
-    mc, d, rows, feats, actions = _native.v3_shapes()
-    assert (tuple(mc), d, rows, feats, actions) == (V.MAX_COUNTS_V3, V.D_V3, V.SHOP_ROWS_V3, V.SHOP_FEATURES_V3,
-                                                    V.ACTIONS_V3)
+    mc, d, base, cards, ref_width, actions = _native.v3_shapes()
+    assert (tuple(mc), d, tuple(base), tuple(cards), ref_width, actions) == (
+        V.MAX_COUNTS_V3, V.D_V3, V.SHOP_BASE_V3, V.SHOP_CARDS_V3, V.SHOP_REF_WIDTH_V3, V.ACTIONS_V3)
     assert int(_native.OBS_V3_VERSION) >= 1
 
 
@@ -142,7 +144,7 @@ def test_v3_spaces_both_routes():
     assert _space_shapes(ne.observation_space) == want
     for space in (py.observation_space, ne.observation_space):
         assert space["entity_counts"].high.tolist() == list(V.MAX_COUNTS_V3)
-        assert space["shop_actions"].dtype == V.SHOP_ACTIONS_DTYPE_V3
+        assert "shop_actions" not in space.spaces and space["shop_refs"].dtype == np.float32
     assert py.action_space.n == ne.action_space.n == V.ACTIONS_V3
     obs, _ = ne.reset(seed=DEALS[0])
     assert {k: v.shape for k, v in obs.items()} == want
@@ -251,6 +253,17 @@ def test_v3_caps_injected_state_parity():
 
 
 # ------------------------------------------------------------------------------------------------ v3 builds on v2
+def rebuilt_rows(obs: dict, n: int) -> np.ndarray:
+    """The first `n` actions' 62-column rows rebuilt from the v3 keys (build plan 2.2): `shop_base[base]` columns 0-61
+    with NCARDS = targets / 5; zeros where the ref is absent."""
+    out = np.zeros((n, 62), dtype=np.float32)
+    for i, ref in enumerate(obs["shop_refs"][:n].astype(int)):
+        if ref[0]:
+            out[i] = obs["shop_base"][ref[0] - 1, :62]
+            out[i, 60] = np.float32(np.count_nonzero(ref[1:]) / 5)
+    return out
+
+
 @pytest.mark.parametrize("deal", DEALS[:3])
 def test_v3_is_v2_plus_shapes_native(deal):
     from native_env import make_native_env
@@ -262,6 +275,7 @@ def test_v3_is_v2_plus_shapes_native(deal):
     for t in range(600):
         blind = json.loads(v3.native.snapshot()).get("blind") or {}
         gated = blind.get("key") in ("bl_wheel", "bl_house", "bl_mark", "bl_fish")
+        n = len(v2.table_tuples())          # S1: v3's table is v2's plus RerollBoss / BuyAndUse entries at the end
         for k in o2:
             if k in ("menu_discard", "menu_discard_ratio"):
                 continue                  # S2: v3 gates the discard menu on the live discards_left, not v2's memo
@@ -271,13 +285,13 @@ def test_v3_is_v2_plus_shapes_native(deal):
                 assert np.array_equal(o2[k], o3[k][:5]) and not o3[k][5:].any(), f"step {t}: {k}"
             elif k == "consumable":
                 assert np.array_equal(o2[k], o3[k][:2]) and not o3[k][2:].any(), f"step {t}: {k}"
-            elif k == "shop_actions":
-                assert np.array_equal(o2[k], o3[k][:32, :62]), f"step {t}: {k}"
-                assert not o3[k][:, 62:].any(), f"step {t}: v3 shop columns 62-92 are S1's"
+            elif k == "shop_actions":     # v3 stores the rows as references (S1): v2's rows rebuilt from them
+                assert np.array_equal(o2[k][:n], rebuilt_rows(o3, min(n, 32))), f"step {t}: {k}"
             else:
                 assert np.array_equal(o2[k], o3[k]), f"step {t}: {k}"
         assert o3["v3"].any()             # S2 fills the `v3` key (the ante's boss is always set)
-        assert v2.table_tuples() == v3.table_tuples() and np.array_equal(v2.action_masks(), v3.action_masks())
+        assert v3.table_tuples()[:n] == v2.table_tuples() and {e[0] for e in v3.table_tuples()[n:]} <= {21, 22}
+        assert np.array_equal(v2.action_masks()[:n], v3.action_masks()[:n])
         m = v2.action_masks()
         a = S.menu_driver(rng, m, v2.table_tuples(), o2) if m.any() else len(v2.table_tuples())
         o2, r2, te2, tr2, _ = v2.step(a)

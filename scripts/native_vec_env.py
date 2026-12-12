@@ -38,7 +38,7 @@ from stable_baselines3.common.vec_env.util import obs_space_info
 
 import balatro_native as bn
 from balatro_native import _native
-from native_env import NativeEnv, config_kwargs, default_shop_rows
+from native_env import NativeEnv, config_kwargs, native_shop_cap
 from crash_capture import step_one_captured, step_vec_captured
 
 
@@ -131,7 +131,7 @@ class NativeVecEnv(VecEnv):
             threads = max(1, min(n, os.cpu_count() or 1))
         self._vec = _native.NativeVecEnv(list(seed_prefixes), actions, max_steps, honest_menu, discard_menu,
                                          discard_draws, threads, None if rng_seeds is None else list(rng_seeds),
-                                         shop_actions, (shop_cap or default_shop_rows(obs_version)) if shop_actions else None,
+                                         shop_actions, native_shop_cap(shop_actions, shop_cap, obs_version),
                                          shop_swaps, **kw)
         self.envs = [NativeEnvSlot(self._vec, i, seed_prefix=p, honest_menu=honest_menu, discard_menu=discard_menu,
                                    actions=actions, max_steps=max_steps, discard_draws=discard_draws,

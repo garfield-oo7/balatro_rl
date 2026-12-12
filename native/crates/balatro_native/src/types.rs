@@ -23,12 +23,17 @@ pub const MAX_COUNTS: [usize; 5] = [8, 5, 2, 10, 5];
 pub const MAX_COUNTS_V3: [usize; 5] = [8, 8, 4, 10, 5];
 /// The `v3` observation key's length (build plan 2.1).
 pub const D_V3: usize = 184;
-/// `shop_actions` rows: the default cap under v3 (build plan 2.2).
-pub const SHOP_ROWS_V3: usize = 192;
-/// `shop_actions` columns under v3: 0-61 as v2, 62 BUYUSE, 63-77 TGT0, 78-92 TGT1 (build plan 2.2).
-pub const SHOP_FEATURES_V3: usize = 93;
-/// The action-table size of every v3 env (`actions`).
-pub const ACTIONS_V3: usize = 640;
+/// Obs v3's shop keys (build plan 2.2, owner decision D-caps: reference storage replaces `shop_actions`):
+/// `shop_base` rows (distinct shop entries) and width (v2's 62 columns plus BUYUSE),
+pub const SHOP_BASE_ROWS_V3: usize = 64;
+pub const SHOP_BASE_WIDTH_V3: usize = 63;
+/// `shop_cards` rows (hand cards by position; each row 15 wide, the CARD block),
+pub const SHOP_CARD_ROWS_V3: usize = 32;
+/// and `shop_refs` width per action index: `[base, t1, t2, t3]`.
+pub const SHOP_REF_WIDTH_V3: usize = 4;
+/// The action-table size of every v3 env (`actions`): owner decision D-caps (build plan 2.2), so the P0 worst cases fit
+/// without moving PlayHand/Discard.
+pub const ACTIONS_V3: usize = 2304;
 /// Entity keys in `_ENTITY_INFO` order (hand, jokers, consumables, shop, pack).
 pub const ENTITY_KEYS: [&str; 5] = ["hand_card", "joker", "consumable", "shop_item", "pack_card"];
 /// Entity row widths (`jackdaw_env::observation::ENTITY_WIDTHS`).

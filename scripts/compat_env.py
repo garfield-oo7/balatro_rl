@@ -8,7 +8,8 @@ promoted from the Stage 0 (vi) prototype `notes/decisions/rust_port/stage0/vi/co
   (`BalatroEnvironment` + `_enumerate_actions` in Python) instead of the Rust fast path.
 * `CompatGymEnv(max_free_moves=None, on_refusal="raise")`: 42404f6 had no free-move cap and raised on a refused action.
 * `_enumerate_actions` is a full copy of upstream 0.2.3 `gymnasium_wrapper.py:512-571` with five compatibility edits:
-    (a) types 21 (RerollBoss) and 22 (BuyAndUse) skipped (42404f6 had no such actions);
+    (a) types 21 (RerollBoss) and 22 (BuyAndUse) skipped (42404f6 had no such actions); obs v3 enumerates them
+        (v3 build plan 2.4), at their type position after every other type;
     (b) idle types 15-20 enumerated under 42404f6's legality (`action_space.get_action_mask`), not the Rust mask (G206);
     (c) Aura expanded in place: one (t, e, (i,)) per editionless hand card instead of the single untargeted entry,
         before the whole-table budget (allowed difference 2, owner);
@@ -195,6 +196,7 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
         self._hand_memo: tuple | None = None
         self.last_mask = None                         # the last GameActionMask (reset or step)
         self.not_ported_count = 0                     # gate T9
+        self.table_subsampled = 0                     # obs v3: states whose table was subsampled this episode
         self.hand_reads = 0                           # Game.hand reads through hand_view (test K2)
         self.obs_compat = ObsCompat()
         super().__init__(**kwargs)
@@ -227,6 +229,7 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
             self._np_rng = np.random.default_rng(seed)  # 42404f6 :254; an unseeded reset keeps the generator
         self._hand_memo = None
         self.obs_compat.new_episode()
+        self.table_subsampled = 0
         obs, info = super().reset(seed=seed, options=options)  # calls _enumerate_actions, which keeps the mask
         self.obs_compat.apply(obs["global"], self.live_game)
         return obs, info
@@ -300,7 +303,7 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
         py_idle = py_idle_entries(phase, len(mask.card_mask), len(game.jokers))  # edit (b)
 
         for t in range(len(type_mask)):
-            if t in SKIPPED_TYPES:                    # edit (a)
+            if t in SKIPPED_TYPES and self.obs_version != "v3":    # edit (a); v3 build plan 2.4 enumerates them
                 continue
             if t in IDLE_TYPES:                       # edit (b)
                 ents = py_idle.get(t, False)
@@ -349,7 +352,13 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
                         else:
                             actions.append(_target_action(t, e_idx))
 
-        if len(actions) > _jw.MAX_ACTIONS:
+        if len(actions) > _jw.MAX_ACTIONS and self.obs_version == "v3":
+            # v3 build plan 2.2: PlayHand/Discard (the first entries, in type order) never move; only the rest is
+            # subsampled (native twin: table.rs `enumerate_v3`)
+            keep = sum(1 for a in actions if int(a.action_type) <= 1)
+            actions = list(actions[:keep]) + list(_subsample(actions[keep:], _jw.MAX_ACTIONS - keep, rng))
+            self.table_subsampled += 1
+        elif len(actions) > _jw.MAX_ACTIONS:
             actions = _subsample(actions, _jw.MAX_ACTIONS, rng)
         return actions
 

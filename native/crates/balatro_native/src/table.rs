@@ -30,7 +30,8 @@ use crate::types::{ObsError, TableEntry};
 
 /// `compat_env.FULL_COMBO_BUDGET` (`set_combo_budget(True)`, every run07/run10 env).
 pub const CARD_COMBO_BUDGET: usize = 218;
-/// Edit (a): RerollBoss, BuyAndUse.
+/// Edit (a): RerollBoss, BuyAndUse, skipped under obs v1/v2. Obs v3 (build plan 2.4) enumerates them at their type
+/// position (after every other type, so the entries before them keep their indices).
 const SKIPPED: [u8; 2] = [21, 22];
 /// Edit (b): SwapJokersLeft/Right, SwapHandLeft/Right, SortHandRank/Suit (also RunWrapper's IDLE_ACTION_TYPES).
 const SWAP_J_L: u8 = 15;
@@ -127,6 +128,32 @@ pub fn enumerate(
     rng: &mut NpRng,
     max_actions: usize,
 ) -> Result<Vec<TableEntry>, ObsError> {
+    enumerate_with(game, mask, phase, rng, max_actions, false).map(|(t, _)| t)
+}
+
+/// obs v3 (build plan 2.2, 2.4): [`enumerate`] with types 21 (RerollBoss) and 22 (BuyAndUse) enumerated (edit (a)
+/// off), and a whole-table subsample that never moves PlayHand/Discard: past `max_actions` the `count(type <= 1)`
+/// entries (the first ones, in type order) are kept and only the rest is subsampled to `max_actions` minus that count.
+/// Returns the table and whether it was subsampled (`table/subsampled`). Python twin: `CompatGymEnv._enumerate_actions`
+/// with `obs_version="v3"`.
+pub fn enumerate_v3(
+    game: &Game,
+    mask: &ActionMask,
+    phase: Phase,
+    rng: &mut NpRng,
+    max_actions: usize,
+) -> Result<(Vec<TableEntry>, bool), ObsError> {
+    enumerate_with(game, mask, phase, rng, max_actions, true)
+}
+
+fn enumerate_with(
+    game: &Game,
+    mask: &ActionMask,
+    phase: Phase,
+    rng: &mut NpRng,
+    max_actions: usize,
+    v3: bool,
+) -> Result<(Vec<TableEntry>, bool), ObsError> {
     let areas = &game.gs.areas;
     let n_hand = mask.card_mask.len();
     let n_jokers = areas.jokers().len();
@@ -141,7 +168,7 @@ pub fn enumerate(
 
     for ti in 0..NUM_ACTION_TYPES {
         let t = ti as u8;
-        if SKIPPED.contains(&t) {
+        if !v3 && SKIPPED.contains(&t) {
             continue;
         }
         if is_idle(t) {
@@ -206,7 +233,16 @@ pub fn enumerate(
         }
     }
 
-    Ok(subsample(actions, max_actions, rng))
+    if !v3 {
+        return Ok((subsample(actions, max_actions, rng), false));
+    }
+    if actions.len() <= max_actions {
+        return Ok((actions, false));
+    }
+    let keep = actions.iter().filter(|e| is_card_only(e.action_type)).count();
+    let rest = actions.split_off(keep);
+    actions.extend(subsample(rest, max_actions - keep, rng));
+    Ok((actions, true))
 }
 
 /// shop05 crash guard version (`balatro_wrappers.BELL_GUARD_VERSION`).
