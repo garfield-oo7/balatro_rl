@@ -1,0 +1,23 @@
+# v3 reset: the owner's decisions (12 Dec 2026)
+
+Source documents in this folder:
+- `ADVICE.md`: Gemini Neon's reset plan, accepted as written.
+- `REPORT.md`: Neon's read of 468 strategy videos.
+- `system_audit.md`: Neon's system audit.
+
+Independent review: `notes/decisions/advisor/astra_v3_review_2026-12-12.md` (GPT-6.3 Astra).
+
+| # | Decision | Owner's answer |
+|---|---|---|
+| Direction | Stop adding scripts that change what the agent does. New networks learn every decision themselves, joker buying included. shop13c is kept only as a benchmark. | Agreed, 12 Dec |
+| D9 | Path (b): Neon's full v3 reset | (b) |
+| Plan | Adopt `ADVICE.md` exactly as written, without the coordinator's amendments (later first launch, narrower 3 Jan bar, Christmas nights caveat) | Accepted as written, 12 Dec |
+| D2, D3, D6, D7 | As in `ADVICE.md`. **D2:** two lanes (explore with 3 copies on V3_DEV; confirm with 6 copies on V3_CONF_2). **D3:** reward of +1 per blind slot, paid when a blind is beaten, skip-neutral; r_win 25; r_step 0; 30-move cap per shop visit. **D6:** swaps stay masked. **D7:** 6 copies to confirm. | Accepted |
+| D4 | Network + joker reorder only | Accepted |
+| D5 | Close Round 34: it is a script lever | Close |
+| AO | The joker reorder stays in every arm | Keep |
+| Reviews | No GPT-6.2-Sol reviews. Neon's process: automated invariant checks, then one blockers-only round by Opus 5.5 or Neon, plus the advisor tool. | Accepted |
+| Compute | MacBook only, 23:00-08:00 SGT; the Linux box runs no training or evaluation | Accepted |
+| Approval | One approval per night, covering that night's listed jobs | Accepted |
+
+Note on dates: `ADVICE.md` was written on 6 Dec. It assumed a code freeze on 12 Dec and a first launch on 13 Dec, but no v3 code had been written by 12 Dec. Its calendar therefore starts later than written. The plan's content is unchanged.
