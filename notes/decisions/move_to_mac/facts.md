@@ -40,7 +40,7 @@ Linux had 90 GiB free at the first check. The T3 project directory alone used 89
 
 | Linux location | Allocated bytes | Contents |
 |---|---:|---|
-| `~/personal_projects/balatro_rl` | 24,452,177,920 | Main repo, site, ignored skills, 30 root run logs and data below |
+| `~/personal_projects/balatro_rl` | 24,452,177,920 | Main repo, site, ignored skills, 31 root run logs and data below |
 | `runs` | 8,989,138,944 | 2,649 zip paths, plus labels, manifests and diagnostics |
 | `jobs` | 8,094,322,688 | Round 32 gate checkout and Shop 26 outputs |
 | `archive` | 5,787,111,424 | Rounds 24, 27 to 31 and shops 22, 25, 26, 26c |
