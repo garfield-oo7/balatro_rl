@@ -30,10 +30,12 @@ Plan: `build_plan.md`. Decisions: `decisions.md`. Branch `v3-build` (pushed afte
 | completeness BuyAndUse | the charge is checked apart from the item's money effect (Hermit, Temperance) | `test_v3_completeness.py` on both routes |
 | readout deal coverage | refuses a deal played twice in a copy; each copy must cover `seed_offset..+n` | `test_v3_eval.py` |
 | Petroglyph | regression test (replay pays 0, 0, 0, 1) | `test_v3_reward.py` |
-| N4 with the v3 episode rules | the resume test also runs with `--reward v3 --shop-visit-cap 30` | `test_v3_trainer.py::test_n4_with_the_v3_episode_rules` |
+| N4 with the v3 episode rules | the resume test also runs with `--reward v3 --shop-visit-cap 30`; its live games stop before any blind is beaten (measured), so a replay test reaches a shop under the v3 rules (credited slot, visit counter, rewards equal after the replay) | `test_v3_trainer.py::test_n4_with_the_v3_episode_rules`, `::test_replay_restores_the_v3_episode_rules_mid_shop` |
 | Mac speed gate's number | the A6 gate reads `time/steps_per_second_window` (TensorBoard, every rollout end after a process's first; now logged even when no episode ended). `time/steps_per_second` is cumulative from the process start and counts a resumed run's earlier steps: do not gate on it | `test_v3_trainer.py::test_windowed_throughput_logged_every_rollout_after_the_first` |
 
-Golden v1/v2 (`s0/golden_v12.py`) identical to c9893ee78's output (1,594 records). One digest re-pin (fix1).
+Golden v1/v2 (`s0/golden_v12.py`) identical to c9893ee78's output (1,594 records). One digest re-pin (fix1, 50b16164);
+the commits after it leave `native/` and the v2 sources unchanged, so the pin holds. For the Mac: `D_V3` is 185, so
+rebuild the module; `pv.digest()` changed.
 
 ## Known risk for the first night
 Update speed: with 2,304 actions the slot head and the five menus dominate a minibatch (S5 report). The Mac A6 check
