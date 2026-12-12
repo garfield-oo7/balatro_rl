@@ -21,3 +21,4 @@ Independent review: `notes/decisions/advisor/astra_v3_review_2026-12-12.md` (GPT
 | Approval | One approval per night, covering that night's listed jobs | Accepted |
 
 Note on dates: `ADVICE.md` was written on 6 Dec. It assumed a code freeze on 12 Dec and a first launch on 13 Dec, but no v3 code had been written by 12 Dec. Its calendar therefore starts later than written. The plan's content is unchanged.
+| Build reviews | Code reviews of the v3 build by GPT-6.3 Astra (Codex, effort high, normal speed). Gemini 4 Neon only sparingly (limited usage). Most building by subagents. Start training as soon as the checks pass. The network makes every decision; no script dictates moves (AO1 is the owner's one exception). | 12 Dec, about 21:40 SGT |
