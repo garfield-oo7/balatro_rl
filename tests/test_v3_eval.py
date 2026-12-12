@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -119,8 +120,10 @@ def write_run(root: Path, name: str, args: dict | None = None, engine: dict | No
     if recoveries is not None:
         m["recoveries"] = recoveries
     (d / "manifest.json").write_text(json.dumps(m))
-    if model:
-        (d / "final.zip").write_bytes(b"not a model")
+    if model:                                         # a zip with SB3's `data` entry only (copy_spec reads its kwargs)
+        import zipfile
+        with zipfile.ZipFile(d / "final.zip", "w") as z:
+            z.writestr("data", json.dumps({"policy_kwargs": {}}))
     return d / "final.zip"
 
 
@@ -184,6 +187,72 @@ def test_duplicate_names_and_mixed_flags_refused(tmp_path):
     c = write_run(tmp_path / "z", "s4b_s2", {**V2_ARGS, "max_steps": 700})
     with pytest.raises(SystemExit, match="different env flags"):
         ve.copy_specs([a, c])
+
+
+# ------------------------------------------------------------------------------- A7: no sell rule (fix1 B2)
+def shop_head_copy(root: Path, name: str, sell_rule: str | None) -> Path:
+    """A fresh ShopHeadPolicy copy on the obs v2 flags, saved with `sell_rule` in its policy_kwargs (as
+    derive_sell_rule.py saves one), beside its manifest."""
+    from evaluate import make_env
+    from sb3_contrib import MaskablePPO
+    from shop_head import ShopHeadPolicy
+    p = write_run(root / "runs", name, model=False)
+    kw = {} if sell_rule is None else {"sell_rule": sell_rule}
+    m = MaskablePPO(ShopHeadPolicy, make_env(**ve.env_flags(V2_ARGS)), n_steps=64, batch_size=64, seed=1,
+                    device="cpu", policy_kwargs=kw)
+    m.save(str(p))
+    return p
+
+
+@pytest.mark.parametrize("rule", ["mass", "ln3"])
+def test_sell_rule_copies_refused_before_any_game(tmp_path, rule):
+    """copy_spec reads the rule from the zip; the worker refuses the loaded policy before a game or a cached row."""
+    pytest.importorskip("jackdaw._core")
+    import rust_scripted_shop as rss
+    import rust_shop_panel as rsp
+    p = shop_head_copy(tmp_path, "sellrule_s1", rule)
+    assert ve.saved_sell_rule(p) == rule
+    with pytest.raises(SystemExit, match=f"sell_rule '{rule}'"):
+        ve.copy_spec(p)
+    src = {"model": str(p), "flags": ve.env_flags(V2_ARGS), "trained_obs_version": "v2"}
+    ckpt = tmp_path / "ckpt"
+    ckpt.mkdir()
+    job = ("sellrule_s1+ov2", ve.ARM, 1, 1098052, asdict(rss.THRESHOLDS))
+    (ckpt / f"{job[0]}_{ve.ARM}.jsonl").write_text("")              # an (empty) cache the worker must not reach
+    with pytest.raises(SystemExit, match=f"sell_rule '{rule}'"):
+        rsp.run_job(job, str(ckpt), source=src)
+    assert (ckpt / f"{job[0]}_{ve.ARM}.jsonl").read_text() == ""
+
+
+def test_ordinary_shop_head_copy_accepted_and_plays(tmp_path):
+    pytest.importorskip("jackdaw._core")
+    import rust_scripted_shop as rss
+    import rust_shop_panel as rsp
+    p = shop_head_copy(tmp_path, "plain_s1", None)
+    spec = ve.copy_spec(p)
+    assert ve.saved_sell_rule(p) is None and spec["name"] == "plain_s1+ov2"
+    src = {k: spec[k] for k in ("model", "flags", "trained_obs_version")}
+    r = rsp.run_job((spec["name"], ve.ARM, 1, 1098052, asdict(rss.THRESHOLDS)), source=src)
+    assert [x["seed"] for x in r["rows"]] == [1098052]
+
+
+def test_sell_rule_refusal_is_for_v3_arms_only():
+    from types import SimpleNamespace
+
+    import rust_shop_panel as rsp
+    for arm in ("C", "AO"):
+        rsp.refuse_scripted_policy(arm, SimpleNamespace(sell_rule="ln3"), "historical")
+    rsp.refuse_scripted_policy(ve.ARM, SimpleNamespace(sell_rule=None), "plain")
+    rsp.refuse_scripted_policy(ve.ARM, SimpleNamespace(), "no attribute")
+    with pytest.raises(SystemExit, match="sell_rule 'mass'"):
+        rsp.refuse_scripted_policy(ve.ARM, SimpleNamespace(sell_rule="mass"), "v3")
+
+
+def test_unreadable_model_zip_refused(tmp_path):
+    p = write_run(tmp_path, "s4b_s1", model=False)
+    p.write_bytes(b"not a model")
+    with pytest.raises(SystemExit, match="not a readable model zip"):
+        ve.copy_spec(p)
 
 
 # ------------------------------------------------------------------------------------------- end to end (tiny)

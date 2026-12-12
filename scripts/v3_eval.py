@@ -10,8 +10,9 @@ V3AO1 (the network makes every decision; AO1 reorders the jokers at the shop exi
   (`manifest.json`: obs_version, reward, shop_visit_cap, max_steps, actions and the menu and shop flags). Refused: a
   missing or unreadable manifest, a non-native run, launch and recovery entries that disagree on a flag or on the obs
   version (rust_shop_panel.manifest_obs_version), a v2 digest that is not this checkout's (`public_view.digest`), an
-  obs v3 run without its reward or visit cap, copies with different flags, two copies with one name, and a flag
-  `evaluate.make_env` does not take.
+  obs v3 run without its reward or visit cap, copies with different flags, two copies with one name, a flag
+  `evaluate.make_env` does not take, and a model zip that is unreadable or saved with a sell rule (A7: the worker
+  refuses a loaded policy with one too, `rust_shop_panel.refuse_scripted_policy`).
 - Deals. V3_DEV 1100000-1100999, V3_CONF_1 1200000-1200999, V3_CONF_2 1300000-1300999; `--n N` plays the first N.
 - Games. rust_shop_panel.run_job with the copy as its `source` (the job, checkpoint, resume and identity code of every
   panel): `DIR/ckpt/<copy>_V3AO1[_partKofM].jsonl`, then `DIR/results.json` (thresholds, seed_offset, n, results), so
@@ -163,6 +164,19 @@ def check_make_env(flags: dict) -> None:
                          f"evaluation route (the v3 env flags land with the S0 scaffold)")
 
 
+def saved_sell_rule(model: Path) -> str | None:
+    """The sell rule in a model zip's saved policy_kwargs (`data`), read without loading the model; None when there is
+    none. SB3 stores the kwargs of a non-JSON value (an activation class) as one entry per key in `str()` form."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(model) as z:
+            data = json.loads(z.read("data"))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as e:
+        raise SystemExit(f"{model}: not a readable model zip ({e})") from None
+    rule = (data.get("policy_kwargs") or {}).get("sell_rule")
+    return None if rule in (None, "None") else str(rule)
+
+
 def copy_spec(model: Path) -> dict:
     """One copy: name, model, make_env flags and trained obs version, from the training manifest (module docstring)."""
     model = model.resolve()
@@ -194,6 +208,8 @@ def copy_spec(model: Path) -> dict:
                                  f"{dig[:12]} is not this checkout's {pv.digest()[:12]} (the obs code changed)")
     flags = env_flags(m["args"])
     check_make_env(flags)
+    if (rule := saved_sell_rule(model)) is not None:       # A7; rust_shop_panel.run_job checks the loaded policy too
+        raise SystemExit(f"{model}: arm {ARM} plays the network's own choices; this policy has sell_rule {rule!r}")
     return {"name": copy_name(model, trained), "model": str(model), "flags": flags, "trained_obs_version": trained,
             "model_sha256": hashlib.sha256(model.read_bytes()).hexdigest(),
             "manifest_sha256": hashlib.sha256(mp.read_bytes()).hexdigest()}
