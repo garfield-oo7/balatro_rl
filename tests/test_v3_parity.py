@@ -233,6 +233,13 @@ def test_v3_lockstep_cap_binds():
     assert tot["forced_exits"] >= 10 and tot["capped_pack"] >= 3, tot      # 21 and 6 at S3
 
 
+def test_v3_lockstep_legacy_reward_with_cap():
+    """Ablation A's episode rules (legacy reward, visit cap): both routes in lockstep through forced exits."""
+    flags = tuple(dict(S3_FLAGS, reward_mode="legacy", shop_visit_cap=3).items())
+    forced = sum(lockstep(deal, flags, shop_heavy)["forced_exits"] for deal in DEALS[:16])
+    assert forced >= 3, forced
+
+
 # ------------------------------------------------------------------------------------------------ the v3 caps
 class PyV3(S.PyRoute):
     """shop09_support's Python route (inject, table, mask) built with the v3 flags."""

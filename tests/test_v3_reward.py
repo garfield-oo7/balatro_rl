@@ -348,6 +348,7 @@ def test_ao1_swaps_are_free_at_a_forced_exit():
     rw, env = py.rw, py.env                       # evaluation route: AO1's exit, then the re-indexed NextRound
     fired = jor.fire(env, rw, DEAL, 0, 0)
     assert fired.swaps == 3 and fired.changed
+    assert (rw._visit_actions, rw._agent_steps) == (2, pre["agent_steps"])   # noqa: SLF001 (the swaps counted nothing)
     _, r_p, te_p, tr_p, _ = env.step(jor.next_round_index(rw.action_table, env.action_masks()))
     assert py.game._g.state_hash() == vec._vec.state_hash(0) and vec.phase_of(0) == "blind_select"  # noqa: SLF001
     assert (float(r_L[0]), float(r_p), bool(d_L[0]), te_p, tr_p) == (0.0, 0.0, False, False, False)
