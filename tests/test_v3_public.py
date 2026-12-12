@@ -42,9 +42,18 @@ N_DET = 3
 
 
 @functools.lru_cache(maxsize=None)
-def _py() -> S.PyRoute:
-    """shop09_support's Python route built with the v3 flags (`test_v3_parity.V3_FLAGS`: actions from v3_shapes)."""
+def _py_cached() -> S.PyRoute:
     return PyV3()
+
+
+def _py() -> S.PyRoute:
+    """shop09_support's Python route built with the v3 flags (`test_v3_parity.V3_FLAGS`: actions from v3_shapes). The
+    action-table size is process-wide on the Python route (`compat_env.set_action_space`) and the v2 fixtures in this
+    file set 640, so it is restored to v3's before every use of the cached v3 env."""
+    import compat_env
+    from test_v3_parity import V3_FLAGS
+    compat_env.set_action_space(V3_FLAGS["actions"])
+    return _py_cached()
 
 
 @functools.lru_cache(maxsize=None)
