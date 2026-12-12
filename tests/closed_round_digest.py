@@ -23,8 +23,8 @@ STAGEC_V2 = "c700a58e56d1d9420650a4a437edf54a75a7f05ab9ba25c00f47b800b051a342"  
 STAGEC_NATIVE_COMMIT = "7db4fe359"
 # Re-pinned by v3 S1 (2ffcfbd8a: RerollBoss/BuyAndUse, 2,304 actions, reference-stored shop keys); S0's pin was ee20fc63... at
 # aefb1478a.
-V3S0_V2 = "fb5cb506497a0a72ce5c3b875af87fcf9fc4caed8bca8b9858aa74e62a7a0efb"     # v3 build S1 2ffcfbd8a
-V3S0_COMMIT = "2ffcfbd8a"
+V3S0_V2 = "c6b882602f83ef9c004512004307be282fb0336ea3ccf74b76d48daba30dd25f"     # v3 build integration 1e5ce67c5 (S0-S5 merged)
+V3S0_COMMIT = "1e5ce67c5"
 
 
 def _same_tree(commit: str, path: str) -> bool:
