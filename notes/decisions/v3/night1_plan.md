@@ -17,7 +17,7 @@ Code: `v3-build` at the head named in the run thread's brief (after fix round 1 
 | 2 | A10 Mac unit tests | `pytest -q -p no:cacheprovider tests/test_v3_*.py tests/test_ao_rule.py` plus `notes/minimum_tests.md` | all pass (skips listed) |
 | 3 | S1 completeness | `nice python notes/decisions/v3/s1/completeness.py --n 500 --out notes/decisions/v3/s1/completeness_500.json` | 0 missing legal actions; 0 overflow |
 | 4 | Train 3 copies of v3.0 | the `RECIPE` in `tests/test_v3_trainer.py` with `--seed K --run-name v3_0_sK` (K = 1, 2, 3) plus `--keep-ckpt-at 500000`; each under `nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i env TZ=Asia/Singapore python ...` (the Mac's clock is IST; `--stop-at` reads local time, so without TZ 07:40 would mean 10:10 SGT), log to `jobs/v3/run/logs/v3_0_sK.log` | gate A6 below |
-| 5 | Trial eval of copy 1 at 500k | `python scripts/v3_eval.py --models runs/<engine>/v3_0_s1/ckpt/ppo_<first >= 500000>_steps.zip --block V3_DEV --n 10 --out jobs/v3/run/eval/trial_500k --workers 1` | 10 games finish; the AO1 readout shows firings; marked as a trial, not a result |
+| 5 | Trial eval of copy 1 at 500k | `python scripts/v3_eval.py --models runs/<engine>/v3_0_s1/ckpt/ppo_<first >= 500000>_steps.zip --block V3_DEV --n 10 --out eval/trial_500k --workers 1` (from the job root; load the zip only after its sha256 line is in the run's `artifacts.jsonl`, since SB3 writes the zip in place after the bundle) | 10 games finish; the AO1 readout shows firings; marked as a trial, not a result |
 | 6 | Train to 07:40 | `--stop-at 07:40` stops each copy at the next update boundary with a resume bundle | all three exit 0 before 08:00 SGT with a `.resume.pkl`; the run thread stops any copy still running at 07:50 SGT |
 
 Threads: 3 copies x (`--native-threads 3` + `--torch-threads 2`) = 15, the Mac's 15 cores. Jobs 2 and 3 run before job 4;
@@ -26,21 +26,29 @@ job 5 (1 worker, 10 games) overlaps training briefly after the A6 gate.
 ## Gate A6 (first 10 minutes of job 4; stop all three copies on any failure)
 
 - `time/steps_per_second_window` >= 450 per copy (TensorBoard / progress log).
-- RSS <= 4 GB per copy (`ps -o rss`); swap use does not grow (`sysctl vm.swapusage` twice, 5 minutes apart).
-- `shop/ref_overflow` = 0, `table/subsampled` = 0 (logged per episode since the logging fix), no NaN in `train/*` losses,
-  `balatro/dead_ends` = 0.
-- Disk: bytes written per 100k steps per copy, projected to 07:40, keeps the experiment under its cap (below).
+- RSS <= 4 GB per copy (`ps -o rss`, sampled during an update, not only during the rollout: observations and masks alone are about 0.93 GB per copy); swap use does not grow (`sysctl vm.swapusage` twice, 5 minutes apart).
+- `balatro/ref_overflow_total` = 0 and `balatro/subsampled_total` = 0 (per-process totals, Astra r2 B3; the per-episode
+  means `shop/ref_overflow`, `table/subsampled` over the last 200 episodes can hide one event), no NaN in `train/*`
+  losses, `balatro/dead_ends` = 0.
+- Disk: the projection in "Disk cap" below stays under the cap.
 
 If throughput fails (S5's known risk: the 2,304-action slot head and menus dominate the minibatch), stop, record the
 measured steps/s and the profile in the launch log, and report; do not change the recipe at night.
 
 ## Disk cap (owner question, 13 Dec)
 
-Estimate from a tiny v3 run: checkpoint 9.4 MB; AO log about 260 B per shop exit (up to about 200 MB per copy per night);
-deal log, TensorBoard, manifest about 20 MB. With `--keep-ckpt 2` and the default 1M milestones (about 13 per night),
-a copy writes about 0.35 GB per night; three copies about 1 GB. **Cap for the v3 experiment on the Mac: 5 GB under
-`jobs/v3/`.** The run thread checks `du -sh jobs/v3` at every heartbeat and stops the copies if the projection passes the
-cap (kill the process group; the newest checkpoint and its resume bundle stay, so the copy resumes exactly).
+Checkpoints are written every 6 updates (49,152 steps) and pruned to the newest 2 plus one per 1M steps plus the 500k
+one, so most checkpoint writes are deleted again: project what is *kept*, not what is written (Astra r2 B4). A
+checkpoint with Adam state is about 26 MB (Astra's in-memory measurement; the tiny run's 9.4 MB had no optimizer
+moments). Per copy at 07:40: about 10 retained zips + bundles (~0.3 GB) plus the growing logs (AO log about 260 B per
+shop exit, deal log about 75 B per episode, TensorBoard), estimated at up to ~0.25 GB. Three copies: about 1.6 GB.
+
+**Cap for the v3 experiment on the Mac: 5 GB under `jobs/v3/`.** Projection at the gate and at each heartbeat:
+`du -sk jobs/v3` measured once after the build and tests (the baseline), plus, per copy, the growing logs
+(`joker_layer.jsonl`, `deals.jsonl`, `tb/`, the log file) extrapolated by step rate to 07:40, plus the measured size of
+one checkpoint zip + bundle times (retained count + 2, for a save in progress and the stop save). If the projection
+passes the cap, stop the copies (kill the process group; the newest checkpoint and its resume bundle stay, so the copy
+resumes exactly).
 
 ## Not tonight
 

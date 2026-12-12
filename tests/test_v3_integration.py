@@ -82,3 +82,35 @@ def test_the_trainer_logs_the_v3_gate_counters():
     """night1_plan.md gate A6 reads these from the training log (per-episode means over the stats window)."""
     import train_ppo_baseline as tpb
     assert {"shop/ref_overflow", "table/subsampled", "run/forced_exits"} <= set(tpb.SHOP_KEYS)
+
+
+def _stats_after(infos_per_step):
+    """Run the trainer's real stats callback over episode-end infos, then one rollout end; return what it logged."""
+    import types
+
+    import train_ppo_baseline as tpb
+    logged = {}
+    logger = types.SimpleNamespace(record=lambda k, v: logged.__setitem__(k, v), dump=lambda *_: None)
+    policy = types.SimpleNamespace()
+    cb = tpb.stats_callback()
+    cb.model = types.SimpleNamespace(logger=logger, policy=policy)
+    cb.num_timesteps = 0
+    for infos in infos_per_step:
+        cb.locals = {"infos": infos}
+        cb.num_timesteps += 1
+        cb._on_step()
+    cb._on_rollout_end()
+    return logged
+
+
+def _episode(overflow=0, subsampled=0):
+    return {"run/ante": 1, "run/blinds_beaten": 0, "run/won": False, "shop/ref_overflow": overflow,
+            "table/subsampled": subsampled, "run/forced_exits": 0}
+
+
+def test_gate_counters_are_cumulative_and_survive_the_window():
+    """Astra r2 B3: one overflow followed by 200 clean episodes inside one rollout must still show in the log."""
+    logged = _stats_after([[_episode(overflow=1, subsampled=2)]] + [[_episode()] for _ in range(200)])
+    assert logged["balatro/ref_overflow_total"] == 1 and logged["balatro/subsampled_total"] == 2
+    clean = _stats_after([[_episode()] for _ in range(3)])
+    assert clean["balatro/ref_overflow_total"] == 0 and clean["balatro/subsampled_total"] == 0

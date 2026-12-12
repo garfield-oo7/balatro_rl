@@ -81,6 +81,8 @@ SHOP_KEYS += ("jl/exits", "jl/firings", "jl/changing", "jl/swaps", "jl/would_cha
               "jl/exits_holding_copier", "jl/game_held_copier")
 # v3 (night-1 gate A6, build plan 2.2 and 2.4): states left without a shop reference, subsampled tables, forced shop exits
 SHOP_KEYS += ("shop/ref_overflow", "table/subsampled", "run/forced_exits")
+# ... and the two that must stay 0 as per-process totals (Astra r2 B3; a 200-episode mean can hide one event)
+GATE_TOTAL_KEYS = {"shop/ref_overflow": "balatro/ref_overflow_total", "table/subsampled": "balatro/subsampled_total"}
 
 
 FORKSERVER_PRELOAD = ["__main__", "stable_baselines3.common.vec_env.subproc_vec_env"]
@@ -143,6 +145,8 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             self.dead_ends = 0
             self.truncations = 0                       # episodes cut by the step cap; r_truncation (0) instead of r_loss since wrapper note 8
             self.dead_end_log = dead_end_log
+            # v3 gate A6 (Astra r2 B3): per-process totals, so one event is never lost to the 200-episode window
+            self.gate_totals: dict[str, int] = {}
             self.shop: dict[str, deque] = {k: deque(maxlen=window) for k in SHOP_KEYS}
             self.action_shares: dict[str, deque] = {k: deque(maxlen=window) for k in ACTION_SHARE_TYPES}
             self._t0 = time.perf_counter()
@@ -173,6 +177,9 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
                     for k in SHOP_KEYS:
                         if k in info:
                             self.shop[k].append(int(info[k]))
+                    for k in GATE_TOTAL_KEYS:
+                        if k in info:
+                            self.gate_totals[k] = self.gate_totals.get(k, 0) + int(info[k])
                     counts = info.get("run/action_counts")
                     if counts:
                         n = max(sum(counts.values()), 1)
@@ -196,6 +203,8 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             if self.num_timesteps > n_prev and n_prev:              # and counts a resumed run's earlier steps)
                 self.logger.record("time/steps_per_second_window", (self.num_timesteps - n_prev) / max(now - t_prev, 1e-9))
             self._last = (now, self.num_timesteps)
+            for k, total in self.gate_totals.items():
+                self.logger.record(GATE_TOTAL_KEYS[k], total)
             if not self.antes:
                 return
             self.logger.record("balatro/mean_ante_reached", float(np.mean(self.antes)))
