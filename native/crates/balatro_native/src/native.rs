@@ -21,8 +21,8 @@ use jackdaw_core::state::Phase;
 /// SwapJokersLeft, the one action type `step_scripted` plays (shop26 Stage C, AO1's moves).
 pub const SWAP_JOKERS_LEFT: u8 = 15;
 
-/// v3 build plan 2.5: the reward table. `Legacy` (the default) is today's reward; `V3` is selected by S3's builder
-/// (until then both modes pay the legacy reward).
+/// v3 build plan 2.5: the reward mode. `Legacy` (the default) is today's reward; `V3` pays the blind ladder
+/// (`obscompat::REWARD_V3`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum RewardMode {
     #[default]
@@ -44,6 +44,14 @@ impl RewardMode {
         match self {
             RewardMode::Legacy => "legacy",
             RewardMode::V3 => "v3",
+        }
+    }
+
+    /// The mode's reward terms (`balatro_wrappers.REWARD_TABLES[mode]`).
+    pub fn table(self) -> &'static obscompat::RewardTable {
+        match self {
+            RewardMode::Legacy => &obscompat::REWARD_LEGACY,
+            RewardMode::V3 => &obscompat::REWARD_V3,
         }
     }
 }
@@ -72,10 +80,9 @@ pub struct EnvConfig {
     /// V3 (v3 build plan 2.1) runs V2's public path plus the v3 shapes: 8 jokers, 4 consumables, the `v3` key and
     /// 192 x 93 shop rows.
     pub obs_version: ObsVersion,
-    /// v3 build plan 2.5: the reward table (Legacy default). Stored only; S3 implements V3.
+    /// v3 build plan 2.5: the reward mode (Legacy default).
     pub reward_mode: RewardMode,
-    /// v3 build plan 2.4: agent actions per shop visit before only the exit is legal (None: no cap). Stored only;
-    /// S3 implements the cap.
+    /// v3 build plan 2.4: agent actions per shop visit before only the exit is legal (None: no cap).
     pub shop_visit_cap: Option<u32>,
 }
 
@@ -114,6 +121,11 @@ impl EnvConfig {
             _ if self.obs_version == ObsVersion::V3 => SHOP_ROWS_V3,
             _ => shop::N_ROWS,
         }
+    }
+
+    /// RunWrapper's episode rules (reward mode and visit cap).
+    pub fn rules(&self) -> obscompat::Rules {
+        obscompat::Rules { reward: self.reward_mode, visit_cap: self.shop_visit_cap }
     }
 
     /// Constructor checks shared by `NativeEnv` and `NativeVecEnv` (the Python route raises the same messages).
@@ -300,14 +312,15 @@ impl NativeEnv {
             self.ws.memo.before_step(self.base.game()?, &self.table[a])?;
         }
         // RunWrapper.step
+        let rules = self.cfg.rules();
         let (reward, terminated, truncated, mut info) = if a >= self.table.len() {
             let table_len = self.table.len();
-            let (r, info) = self.ws.run.dead_end(self.base.game()?, a, table_len, &self.base)?;
+            let (r, info) = self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?;
             (r, false, true, info)
         } else {
             let entry = self.table[a].clone();
             if !scripted {
-                self.ws.run.before_step(&entry);
+                self.ws.run.before_step(&entry, self.base.game()?.gs.phase, rules);
             }
             // CompatGymEnv.step
             let st = self.base.step(&entry)?;
@@ -318,10 +331,11 @@ impl NativeEnv {
             self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, prev.as_ref(), Some(entry.action_type))?;
             let mut info = self.base.step_info(&st, prefix_mask(self.table.len(), self.cfg.actions));
             self.last_base = obs;
+            let game = self.base.game()?;
             let (r, term, trunc) = if scripted {
-                self.ws.run.after_scripted_step(self.base.game()?, st.terminated, st.truncated, &mut info)?
+                self.ws.run.after_scripted_step(rules, game, prev.as_ref(), st.terminated, st.truncated, &mut info)?
             } else {
-                self.ws.run.after_step(self.base.game()?, st.terminated, st.truncated, &mut info)?
+                self.ws.run.after_step(rules, game, prev.as_ref(), st.terminated, st.truncated, &mut info)?
             };
             (r, term, trunc, info)
         };
@@ -480,8 +494,19 @@ impl NativeEnv {
     }
 
     /// `env.action_masks()` (RunWrapper's). With `shop_swaps` the shop08 rule (`table::swap_mask`, before the Python
-    /// layer's per-visit cap); it fails closed with an error, never with a restored idle action.
+    /// layer's per-visit cap); it fails closed with an error, never with a restored idle action. Then the v3 visit cap
+    /// (`table::visit_cap_mask`): a visit that has used its cap keeps only its exit. The base (prefix) mask that
+    /// `step_scripted` checks is not touched.
     pub fn action_masks(&self) -> Result<Vec<bool>, ObsError> {
+        let mut mask = self.agent_mask()?;
+        if self.cfg.rules().capped(self.ws.run.visit_actions) {
+            table::visit_cap_mask(&mut mask, &self.table, self.base.game()?.gs.phase).map_err(ObsError::State)?;
+        }
+        Ok(mask)
+    }
+
+    /// The agent mask before the visit cap.
+    fn agent_mask(&self) -> Result<Vec<bool>, ObsError> {
         let forced = self.base.mask().forced_card;
         // shop05 crash guard: the consumables' maxima, read only when a card is forced (Cerulean Bell)
         let cons_max = match forced {

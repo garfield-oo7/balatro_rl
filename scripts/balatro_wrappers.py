@@ -54,7 +54,7 @@ from __future__ import annotations
 
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import gymnasium as gym
 import numpy as np
@@ -204,7 +204,34 @@ class StateCache:
         return None if m is None else m.forced_card
 
 
-REWARD_MODES = ("legacy", "v3")   # v3 build plan 2.5; native twin `native::RewardMode`
+class RewardTable(NamedTuple):
+    """One reward mode's terms (v3 build plan 2.5; native twin `obscompat::RewardTable`). `ladder` off: a beaten blind
+    pays `blind`; on: it pays `blind` per blind-ladder slot gained (`RunWrapper._credited_slot`)."""
+    step: float
+    blind: float
+    ante: float
+    win: float
+    loss: float
+    truncation: float
+    ladder: bool
+
+
+REWARD_TABLES = {
+    "legacy": RewardTable(step=-0.02, blind=1.0, ante=1.0, win=10.0, loss=-1.0, truncation=0.0, ladder=False),
+    "v3": RewardTable(step=0.0, blind=1.0, ante=1.0, win=25.0, loss=-1.0, truncation=0.0, ladder=True),
+}
+REWARD_MODES = tuple(REWARD_TABLES)   # native twin `native::RewardMode`
+LADDER_SLOTS = {"Small": 1, "Big": 2, "Boss": 3}
+#: v3 build plan 2.4: the phases of one shop visit, and the one action type a capped visit allows in each
+VISIT_EXITS = {"shop": int(ActionType.NextRound), "pack_opening": int(ActionType.SkipPack)}
+
+
+def ladder_slot(ante: int, blind_on_deck) -> int:
+    """The blind-ladder slot `3 * (ante - 1) + slot` (Small 1, Big 2, Boss 3) of the blind being played, read before the
+    step; native `obscompat::ladder_slot`. A missing blind on deck raises, never pays a free 0."""
+    if blind_on_deck not in LADDER_SLOTS:
+        raise RuntimeError(f"v3 reward: a blind was beaten with blind on deck {blind_on_deck!r}")
+    return 3 * (ante - 1) + LADDER_SLOTS[blind_on_deck]
 
 
 def check_reward_mode(mode: str) -> str:
@@ -226,24 +253,18 @@ class RunWrapper(gym.Wrapper):
         self,
         env: CompatGymEnv,
         mask_idle: bool = True,
-        r_blind: float = 1.0,
-        r_ante: float = 1.0,
-        r_win: float = 10.0,
-        r_loss: float = -1.0,
-        r_step: float = -0.02,
-        r_truncation: float = 0.0,
         max_agent_steps: int | None = None,
         shop_swaps: bool = False,
         reward_mode: str = "legacy",
         shop_visit_cap: int | None = None,
     ) -> None:
         super().__init__(env)
-        # v3 build plan 2.4/2.5, stored for S3 (not read yet: the reward is the legacy one and there is no cap)
+        # v3 build plan 2.4/2.5: the reward terms of the mode (note 8: truncation 0, the step cap is not a loss) and the
+        # per-visit action cap
         self.reward_mode = check_reward_mode(reward_mode)
+        self.rewards = REWARD_TABLES[self.reward_mode]
         self.shop_visit_cap = check_shop_visit_cap(shop_visit_cap)
         self.mask_idle = mask_idle
-        self.r_blind, self.r_ante, self.r_win, self.r_loss, self.r_step = r_blind, r_ante, r_win, r_loss, r_step
-        self.r_truncation = r_truncation              # note 8: the step cap is not a loss
         self.max_agent_steps = max_agent_steps        # note 8: cap on the agent's own decisions (None: the base env's cap)
         self.scripted = False                         # note 8: set by a controller around the steps it takes for the agent
         self.cache = StateCache(env)                  # note 9
@@ -254,9 +275,9 @@ class RunWrapper(gym.Wrapper):
         self._last_obs = None
         self._agent_steps = 0
         self._action_counts: Counter[str] = Counter()
-        self._credited_slot = 0       # v3 (S3): the highest blind-ladder slot already paid; native `credited_slot`
-        self._visit_actions = 0       # v3 (S3): agent actions in the current shop visit; native `visit_actions`
-        self._forced_exits = 0        # v3 (S3): shop visits ended by the cap this episode; native `forced_exits`
+        self._credited_slot = 0       # v3: the highest blind-ladder slot already paid (ladder reward only)
+        self._visit_actions = 0       # v3: agent actions in the current shop visit, packs included (with a cap only)
+        self._forced_exits = 0        # v3: NextRounds the agent took with the visit capped (with a cap only)
         # shop08 (scripts/shop_swap_rule.py): agent SwapJokersLeft in the shop, capped per visit; None with the flag off
         self.shop_swaps = shop_swaps
         self.swaps = None
@@ -268,6 +289,35 @@ class RunWrapper(gym.Wrapper):
             self.swaps = ssr.SwapCounter()
 
     # --- state helpers -------------------------------------------------
+    @property
+    def r_step(self) -> float:
+        return self.rewards.step
+
+    def _capped(self) -> bool:
+        """The visit has used its cap: the agent mask keeps only the exit (native `Rules::capped`)."""
+        return self.shop_visit_cap is not None and self._visit_actions >= self.shop_visit_cap
+
+    def _count_visit(self, action: int) -> None:
+        """Before an agent step, with a cap: count an action in `shop`/`pack_opening`; a NextRound taken while capped is
+        a forced exit (native `RunWrapperState::before_step`)."""
+        if self.shop_visit_cap is None or (phase := self._phase()) not in VISIT_EXITS:
+            return
+        if phase == "shop" and int(self.env._action_table[int(action)].action_type) == VISIT_EXITS["shop"] and self._capped():  # noqa: SLF001
+            self._forced_exits += 1
+        self._visit_actions += 1
+
+    def _cap_mask(self, mask: np.ndarray, table: list) -> np.ndarray:
+        """A capped visit keeps only its exit (NextRound in `shop`, SkipPack in `pack_opening`; native
+        `table::visit_cap_mask`); fails closed when no exit is legal."""
+        exit_type = VISIT_EXITS.get(self._phase())
+        if exit_type is None:
+            return mask
+        keep = np.array([i < len(table) and int(table[i].action_type) == exit_type for i in range(len(mask))], dtype=bool)
+        mask = mask & keep
+        if not mask.any():
+            raise RuntimeError(f"visit cap: no legal action of type {exit_type} in phase {self._phase()}")
+        return mask
+
     def _ante(self) -> int:
         return self.cache.ante
 
@@ -312,6 +362,8 @@ class RunWrapper(gym.Wrapper):
             if not np.array_equal(raw, ssr.base_mask(len(table), len(raw))):
                 raise ssr.SwapMaskError(f"shop08: the engine's base mask is not the table prefix ({ctx})")
             mask = ssr.agent_mask(mask, [int(fa.action_type) for fa in table], self._phase(), self.swaps.k, ctx)
+        if self._capped():                            # v3 visit cap; the base mask (env.action_masks) is untouched
+            mask = self._cap_mask(mask, table)
         return mask
 
     def _observe_swaps(self) -> None:
@@ -364,6 +416,8 @@ class RunWrapper(gym.Wrapper):
         info["run/won"] = won
         info["run/agent_steps"] = self._agent_steps
         info["run/action_counts"] = dict(self._action_counts)   # agent steps by jackdaw action type name
+        if self.shop_visit_cap is not None:
+            info["run/forced_exits"] = self._forced_exits
         if getattr(self, "swaps", None) is not None:  # shop08: the episode's agent-swap counts (flag on only)
             info.update(self.swaps.readout("swap"))
         return info
@@ -390,24 +444,34 @@ class RunWrapper(gym.Wrapper):
             # No legal action exists (or the policy picked an index past the table): the
             # simulator cannot continue, so end the episode here rather than crash.
             info = self._episode_end_info({"run/dead_end": self._dead_end_record(int(action))}, False)
-            return self._last_obs, float(self.r_step), False, True, info
+            return self._last_obs, float(self.rewards.step), False, True, info
+        t = self.rewards
         if not self.scripted:                          # note 8: the agent's own decision
             self._took_swap(action)
+            self._count_visit(action)
             self._agent_steps += 1
             self._action_counts[ActionType(int(self.env._action_table[int(action)].action_type)).name] += 1  # noqa: SLF001
+        # the ladder pays the blind being played, so its ante and slot are read before the step (after a boss win the
+        # ante has already moved on)
+        pre = (self._ante(), self.cache.state.blind_on_deck) if t.ladder and self._prev_phase == PLAYING_PHASE else None
         obs, _, terminated, truncated, info = self.env.step(action)
         self.cache.invalidate()
         self._observe_swaps()
         self._last_obs = obs
         phase, ante = self._phase(), self._ante()
-        reward = 0.0 if self.scripted else self.r_step
+        reward = 0.0 if self.scripted else t.step
         if self.max_agent_steps is not None and self._agent_steps >= self.max_agent_steps and not terminated:
             truncated = True
         if self._prev_phase == PLAYING_PHASE and phase not in (PLAYING_PHASE, GAME_OVER_PHASE):
             self._blinds += 1
-            reward += self.r_blind
+            if t.ladder:
+                s = ladder_slot(*pre)
+                reward += t.blind * max(0, s - self._credited_slot)
+                self._credited_slot = max(self._credited_slot, s)
+            else:
+                reward += t.blind
         if ante > self._max_ante:
-            reward += self.r_ante * (ante - self._max_ante)
+            reward += t.ante * (ante - self._max_ante)
             self._max_ante = ante
         # Wrapper note 7: the run is won at the Ante 8 boss: end the episode there, +10. Note 9: game_state().won,
         # which (unlike the raw flag) is False after a loss at that boss.
@@ -417,12 +481,14 @@ class RunWrapper(gym.Wrapper):
             self._won = True
         won = self._won or won_now
         if terminated:
-            reward += self.r_win if won else self.r_loss
+            reward += t.win if won else t.loss
             self._episode_end_info(info, won)
         elif truncated:                                # note 8: cut by a step cap, not lost
-            reward += self.r_truncation
+            reward += t.truncation
             self._episode_end_info(info, won)
         self._prev_phase = phase
+        if phase not in VISIT_EXITS:                   # a visit ends when the game leaves shop and pack
+            self._visit_actions = 0
         return obs, float(reward), terminated, truncated, info
 
 

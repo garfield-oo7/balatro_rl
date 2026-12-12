@@ -270,6 +270,20 @@ pub fn wrapper_mask(table: &[TableEntry], forced_card: Option<usize>, max_action
     mask
 }
 
+/// v3 build plan 2.4, the visit cap (`RunWrapper._cap_mask`): in a shop visit that has used its cap, `mask` keeps only
+/// the entries of the visit's exit (`obscompat::visit_exit`: NextRound in `shop`, SkipPack in `pack_opening`). Outside
+/// those phases nothing changes. Fails closed (an error) when no exit entry is left legal.
+pub fn visit_cap_mask(mask: &mut [bool], table: &[TableEntry], phase: Phase) -> Result<(), String> {
+    let Some(exit) = crate::obscompat::visit_exit(phase) else { return Ok(()) };
+    for (i, m) in mask.iter_mut().enumerate() {
+        *m = *m && table.get(i).is_some_and(|e| e.action_type == exit);
+    }
+    if !mask.iter().any(|&b| b) {
+        return Err(format!("visit cap: no legal action of type {exit} in phase {}", phase.name()));
+    }
+    Ok(())
+}
+
 /// shop08 swap rule (`scripts/shop_swap_rule.py` CONFIG; plan `notes/decisions/shop08_plan.md` 3.2): the agent may take
 /// SwapJokersLeft (type 15) in phase `shop` at a table index below `SWAP_MAX_INDEX` (the shop head's rows). The per-visit
 /// cap is applied by the Python layer that owns the counter (`shop_swap_rule.SwapLayer`); this is the stateless part.
@@ -380,6 +394,25 @@ mod tests {
         idx.sort_unstable();
         let s = subsample(w, 218, &mut r);
         assert_eq!(s, idx.iter().map(|&i| i as u32).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn visit_cap_mask_keeps_only_the_exit() {
+        let e = |t: u8| TableEntry::new(t, None, None);
+        let t = vec![e(5), e(6), e(8), e(13), e(15)];
+        let mut m = vec![true, true, true, true, false, false];
+        visit_cap_mask(&mut m, &t, Phase::Shop).unwrap();
+        assert_eq!(m, vec![false, true, false, false, false, false]);
+        let t = vec![e(14), e(14), e(7)];
+        let mut m = vec![true, true, true];
+        visit_cap_mask(&mut m, &t, Phase::PackOpening).unwrap();
+        assert_eq!(m, vec![false, false, true]);
+        // other phases untouched; no legal exit fails closed
+        let mut m = vec![true, true, false];
+        visit_cap_mask(&mut m, &t, Phase::BlindSelect).unwrap();
+        assert_eq!(m, vec![true, true, false]);
+        let mut m = vec![true, true, false];
+        assert!(visit_cap_mask(&mut m, &t, Phase::PackOpening).is_err());
     }
 
     #[test]

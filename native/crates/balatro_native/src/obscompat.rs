@@ -30,6 +30,7 @@ use jackdaw_core::hand_eval::HandType;
 use jackdaw_core::state::{BlindSlot, Phase};
 use jackdaw_env::reward::StateSummary;
 
+use crate::native::RewardMode;
 use crate::pyint::PyInt;
 use crate::types::{D_GLOBAL, Info, InfoValue, ObsError, TableEntry, info_set};
 
@@ -70,13 +71,65 @@ pub const HAND_BASE: [(&str, [i128; 4]); 12] = [
     ("High Card", [5, 1, 10, 1]),
 ];
 
-/// RunWrapper's defaults (`balatro_wrappers.py:174-179`; `evaluate.make_env` and training keep them).
-pub const R_BLIND: f64 = 1.0;
-pub const R_ANTE: f64 = 1.0;
-pub const R_WIN: f64 = 10.0;
-pub const R_LOSS: f64 = -1.0;
-pub const R_STEP: f64 = -0.02;
-pub const R_TRUNCATION: f64 = 0.0;
+/// One reward mode's terms (`balatro_wrappers.RewardTable`; v3 build plan 2.5). `ladder` off: a beaten blind pays
+/// `blind`; on: it pays `blind` per blind-ladder slot gained (`credited_slot`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RewardTable {
+    pub step: f64,
+    pub blind: f64,
+    pub ante: f64,
+    pub win: f64,
+    pub loss: f64,
+    pub truncation: f64,
+    pub ladder: bool,
+}
+
+/// `REWARD_TABLES["legacy"]`: RunWrapper's long-standing defaults (`evaluate.make_env` and training keep them).
+pub const REWARD_LEGACY: RewardTable =
+    RewardTable { step: -0.02, blind: 1.0, ante: 1.0, win: 10.0, loss: -1.0, truncation: 0.0, ladder: false };
+/// `REWARD_TABLES["v3"]` (build plan 2.5): no step cost, blinds paid on the ladder, win +25.
+pub const REWARD_V3: RewardTable =
+    RewardTable { step: 0.0, blind: 1.0, ante: 1.0, win: 25.0, loss: -1.0, truncation: 0.0, ladder: true };
+
+/// SB3-visible action types the visit cap leaves legal (`balatro_wrappers.VISIT_EXITS`).
+pub const NEXT_ROUND: u8 = 6;
+pub const SKIP_PACK: u8 = 7;
+
+/// The phases of one shop visit (the visit counter runs in them and resets outside them).
+pub fn in_visit(phase: Phase) -> bool {
+    matches!(phase, Phase::Shop | Phase::PackOpening)
+}
+
+/// The one action type a capped visit allows in `phase` (`VISIT_EXITS`): NextRound in the shop, SkipPack in a pack.
+pub fn visit_exit(phase: Phase) -> Option<u8> {
+    match phase {
+        Phase::Shop => Some(NEXT_ROUND),
+        Phase::PackOpening => Some(SKIP_PACK),
+        _ => None,
+    }
+}
+
+/// The episode rules RunWrapper applies (`EnvConfig::rules`; Python `RunWrapper.reward_mode` / `shop_visit_cap`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Rules {
+    pub reward: RewardMode,
+    pub visit_cap: Option<u32>,
+}
+
+impl Rules {
+    /// The visit has used its cap: the agent mask keeps only the exit (`RunWrapper._capped`).
+    pub fn capped(&self, visit_actions: i64) -> bool {
+        self.visit_cap.is_some_and(|c| visit_actions >= i64::from(c))
+    }
+}
+
+/// The blind-ladder slot `3 * (ante - 1) + slot` (Small 1, Big 2, Boss 3) of the blind being played in `pre`, the
+/// state before the step (`RunWrapper._ladder_slot`). A missing blind on deck is an error, never a free 0.
+fn ladder_slot(pre: Option<&StateSummary>) -> Result<i64, ObsError> {
+    let pre = pre.ok_or_else(|| ObsError::State("v3 reward: a blind was beaten without a pre-step state".into()))?;
+    let slot = pre.blind_on_deck.ok_or_else(|| ObsError::State("v3 reward: a blind was beaten with no blind on deck".into()))?;
+    Ok(3 * (py_int_i64(pre.ante)? - 1) + slot.index() as i64 + 1)
+}
 
 /// `HandSummaryWrapper.SCORE_KEYS`.
 pub const SCORE_KEYS: [&str; 5] = ["checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained"];
@@ -439,16 +492,16 @@ pub struct RunWrapperState {
     pub agent_steps: i64,
     /// `Counter` in first-seen order: `ActionType(t).name` → count. `run/action_counts` is `dict(...)` of it.
     pub action_counts: Vec<(String, i64)>,
-    /// v3 build plan 2.5 (S3): the highest blind-ladder slot already paid (`RunWrapper._credited_slot`). 0 at reset;
-    /// not read yet.
+    /// v3 build plan 2.5: the highest blind-ladder slot already paid (`RunWrapper._credited_slot`). 0 at reset; moves
+    /// only under a ladder reward (v3).
     #[serde(default)]
     pub credited_slot: i64,
-    /// v3 build plan 2.4 (S3): agent actions in the current shop visit (`RunWrapper._visit_actions`). 0 at reset; not
-    /// read yet.
+    /// v3 build plan 2.4: agent actions in the current shop visit, pack openings included (`RunWrapper._visit_actions`).
+    /// 0 at reset and whenever a step ends outside `shop`/`pack_opening`; counted only with a visit cap.
     #[serde(default)]
     pub visit_actions: i64,
-    /// v3 build plan 2.4 (S3): shop visits ended by the cap this episode (`RunWrapper._forced_exits`). 0 at reset; not
-    /// read yet.
+    /// v3 build plan 2.4: NextRounds the agent took with the visit capped (`RunWrapper._forced_exits`). 0 at reset;
+    /// counted only with a visit cap.
     #[serde(default)]
     pub forced_exits: i64,
 }
@@ -492,9 +545,16 @@ impl RunWrapperState {
         Ok(())
     }
 
-    /// Before the base step on a table entry (not a dead end; `scripted` is never set in the envs ported):
-    /// `_agent_steps += 1`, `_action_counts[ActionType(t).name] += 1` (`balatro_wrappers.py:275-277`).
-    pub fn before_step(&mut self, entry: &TableEntry) {
+    /// Before the base step of an agent action on a table entry (not a dead end, not a scripted step) in `phase`:
+    /// `_agent_steps += 1`, `_action_counts[ActionType(t).name] += 1` (`balatro_wrappers.py:275-277`), and with a visit
+    /// cap the visit counter (`_count_visit`): a NextRound taken while capped is a forced exit.
+    pub fn before_step(&mut self, entry: &TableEntry, phase: Phase, rules: Rules) {
+        if rules.visit_cap.is_some() && in_visit(phase) {
+            if phase == Phase::Shop && entry.action_type == NEXT_ROUND && rules.capped(self.visit_actions) {
+                self.forced_exits += 1;
+            }
+            self.visit_actions += 1;
+        }
         self.agent_steps += 1;
         let name = entry.type_name();
         if let Some(slot) = self.action_counts.iter_mut().find(|(k, _)| k == name) {
@@ -504,30 +564,62 @@ impl RunWrapperState {
         }
     }
 
-    /// `_episode_end_info(info, won)` (`balatro_wrappers.py:244-250`).
-    fn episode_end_info(&self, info: &mut Info, won: bool) {
+    /// `_episode_end_info(info, won)` (`balatro_wrappers.py:244-250`); `run/forced_exits` only with a visit cap.
+    fn episode_end_info(&self, info: &mut Info, won: bool, rules: Rules) {
         info_set(info, "run/blinds_beaten", InfoValue::int(self.blinds));
         info_set(info, "run/ante", InfoValue::int(self.max_ante));
         info_set(info, "run/won", InfoValue::Bool(won));
         info_set(info, "run/agent_steps", InfoValue::int(self.agent_steps));
         let counts = self.action_counts.iter().map(|(k, v)| (k.clone(), InfoValue::int(*v))).collect();
         info_set(info, "run/action_counts", InfoValue::Map(counts));
+        if rules.visit_cap.is_some() {
+            info_set(info, "run/forced_exits", InfoValue::int(self.forced_exits));
+        }
     }
 
-    /// After the base step (`balatro_wrappers.py:278-305`): the reward (`-0.02`, blind `+1`, ante `+1 x`, win `+10`
-    /// / loss `-1`, truncation 0), the win check (`cache.won` = `game_state().won`), the episode-end `run/*` keys
-    /// into `info`, `_prev_phase`. Returns `(reward, terminated, truncated)`.
-    pub fn after_step(&mut self, game: &Game, terminated: bool, truncated: bool, info: &mut Info) -> Result<(f64, bool, bool), ObsError> {
-        self.after_step_from(R_STEP, game, terminated, truncated, info)
+    /// After the base step (`balatro_wrappers.py:278-305`), with `pre` the state before it (`BaseEnv::prev_state`): the
+    /// reward from the mode's table (step, blind, ante x, win / loss, truncation), the win check (`cache.won` =
+    /// `game_state().won`), the episode-end `run/*` keys into `info`, `_prev_phase`, and the visit counter's reset.
+    /// Returns `(reward, terminated, truncated)`.
+    pub fn after_step(
+        &mut self,
+        rules: Rules,
+        game: &Game,
+        pre: Option<&StateSummary>,
+        terminated: bool,
+        truncated: bool,
+        info: &mut Info,
+    ) -> Result<(f64, bool, bool), ObsError> {
+        self.after_step_from(rules.reward.table().step, rules, game, pre, terminated, truncated, info)
     }
 
     /// shop26 Stage C: `after_step` of a scripted step (`RunWrapper.step` with `scripted` set): the reward starts at
-    /// `0.0` instead of `r_step` (`reward = 0.0 if self.scripted else self.r_step`); every other term is the same.
-    pub fn after_scripted_step(&mut self, game: &Game, terminated: bool, truncated: bool, info: &mut Info) -> Result<(f64, bool, bool), ObsError> {
-        self.after_step_from(0.0, game, terminated, truncated, info)
+    /// `0.0` instead of the table's step term (`reward = 0.0 if self.scripted else self.r_step`); every other term is
+    /// the same.
+    pub fn after_scripted_step(
+        &mut self,
+        rules: Rules,
+        game: &Game,
+        pre: Option<&StateSummary>,
+        terminated: bool,
+        truncated: bool,
+        info: &mut Info,
+    ) -> Result<(f64, bool, bool), ObsError> {
+        self.after_step_from(0.0, rules, game, pre, terminated, truncated, info)
     }
 
-    fn after_step_from(&mut self, r0: f64, game: &Game, terminated: bool, truncated: bool, info: &mut Info) -> Result<(f64, bool, bool), ObsError> {
+    #[allow(clippy::too_many_arguments)]
+    fn after_step_from(
+        &mut self,
+        r0: f64,
+        rules: Rules,
+        game: &Game,
+        pre: Option<&StateSummary>,
+        terminated: bool,
+        truncated: bool,
+        info: &mut Info,
+    ) -> Result<(f64, bool, bool), ObsError> {
+        let t = rules.reward.table();
         let st = StateSummary::of(game);
         let phase = st.phase;
         let ante = py_int_i64(st.ante)?;
@@ -535,10 +627,16 @@ impl RunWrapperState {
         let mut reward = r0;
         if self.prev_phase == "selecting_hand" && !matches!(phase, Phase::SelectingHand | Phase::GameOver) {
             self.blinds += 1;
-            reward += R_BLIND;
+            if t.ladder {
+                let s = ladder_slot(pre)?;
+                reward += t.blind * (s - self.credited_slot).max(0) as f64;
+                self.credited_slot = self.credited_slot.max(s);
+            } else {
+                reward += t.blind;
+            }
         }
         if ante > self.max_ante {
-            reward += R_ANTE * (ante - self.max_ante) as f64;
+            reward += t.ante * (ante - self.max_ante) as f64;
             self.max_ante = ante;
         }
         let won_now = st.won;
@@ -548,29 +646,34 @@ impl RunWrapperState {
         }
         let won = self.won || won_now;
         if terminated {
-            reward += if won { R_WIN } else { R_LOSS };
-            self.episode_end_info(info, won);
+            reward += if won { t.win } else { t.loss };
+            self.episode_end_info(info, won, rules);
         } else if truncated {
-            reward += R_TRUNCATION;
-            self.episode_end_info(info, won);
+            reward += t.truncation;
+            self.episode_end_info(info, won, rules);
         }
         self.prev_phase = phase.name().to_owned();
+        if !in_visit(phase) {
+            self.visit_actions = 0;
+        }
         Ok((reward, terminated, truncated))
     }
 
-    /// The dead end (`a >= len(table)`, `balatro_wrappers.py:270-274`): reward `r_step`, `(terminated, truncated)`
-    /// = `(False, True)` (the caller sets them), and `info` = `{"run/dead_end": record}` plus the episode-end keys
-    /// with `won = False`. No `action_mask` key; no counter changes. `base` supplies the counters the record reads.
+    /// The dead end (`a >= len(table)`, `balatro_wrappers.py:270-274`): reward the table's step term,
+    /// `(terminated, truncated)` = `(False, True)` (the caller sets them), and `info` = `{"run/dead_end": record}` plus
+    /// the episode-end keys with `won = False`. No `action_mask` key; no counter changes. `base` supplies the counters
+    /// the record reads.
     pub fn dead_end(
         &mut self,
+        rules: Rules,
         game: &Game,
         action: usize,
         table_len: usize,
         base: &crate::env::BaseEnv,
     ) -> Result<(f64, Info), ObsError> {
         let mut info: Info = vec![("run/dead_end".to_owned(), dead_end_record(game, action, table_len, base)?)];
-        self.episode_end_info(&mut info, false);
-        Ok((R_STEP, info))
+        self.episode_end_info(&mut info, false, rules);
+        Ok((rules.reward.table().step, info))
     }
 }
 
@@ -766,13 +869,54 @@ mod tests {
     fn action_counts_first_seen_order() {
         let mut r = RunWrapperState::default();
         for t in [2u8, 0, 1, 0, 2] {
-            r.before_step(&TableEntry::new(t, None, None));
+            r.before_step(&TableEntry::new(t, None, None), Phase::BlindSelect, Rules::default());
         }
         assert_eq!(
             r.action_counts,
             vec![("SelectBlind".into(), 2), ("PlayHand".into(), 2), ("Discard".into(), 1)]
         );
         assert_eq!(r.agent_steps, 5);
+    }
+
+    #[test]
+    fn visit_counter_and_forced_exits() {
+        let e = |t: u8| TableEntry::new(t, None, None);
+        let cap2 = Rules { reward: RewardMode::V3, visit_cap: Some(2) };
+        let mut r = RunWrapperState::default();
+        // no cap: nothing counted
+        r.before_step(&e(5), Phase::Shop, Rules::default());
+        assert_eq!((r.visit_actions, r.forced_exits), (0, 0));
+        // cap 2: shop and pack actions count; outside a visit nothing does
+        r.before_step(&e(2), Phase::BlindSelect, cap2);
+        r.before_step(&e(13), Phase::Shop, cap2);
+        r.before_step(&e(14), Phase::PackOpening, cap2);
+        assert!(cap2.capped(r.visit_actions) && !cap2.capped(1) && !Rules::default().capped(1_000));
+        r.before_step(&e(7), Phase::PackOpening, cap2); // the capped SkipPack is not an exit
+        assert_eq!(r.forced_exits, 0);
+        r.before_step(&e(NEXT_ROUND), Phase::Shop, cap2);
+        assert_eq!((r.visit_actions, r.forced_exits), (4, 1));
+        // an uncapped NextRound is no forced exit
+        r.visit_actions = 1;
+        r.before_step(&e(NEXT_ROUND), Phase::Shop, cap2);
+        assert_eq!(r.forced_exits, 1);
+    }
+
+    #[test]
+    fn ladder_slot_reads_the_pre_step_blind() {
+        let mut g = crate::engine::new_run("b_red", 1, "785001").unwrap();
+        let mut pre = StateSummary::of(&g);
+        assert!(ladder_slot(None).is_err());
+        pre.blind_on_deck = None;
+        assert!(ladder_slot(Some(&pre)).is_err());
+        g.gs.round_resets.ante = 3.0;
+        let mut pre = StateSummary::of(&g);
+        for (slot, s) in [(BlindSlot::Small, 7), (BlindSlot::Big, 8), (BlindSlot::Boss, 9)] {
+            pre.blind_on_deck = Some(slot);
+            assert_eq!(ladder_slot(Some(&pre)).unwrap(), s);
+        }
+        pre.ante = 0.0;
+        pre.blind_on_deck = Some(BlindSlot::Boss);
+        assert_eq!(ladder_slot(Some(&pre)).unwrap(), 0);
     }
 
     #[test]

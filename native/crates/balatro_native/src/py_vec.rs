@@ -362,6 +362,13 @@ impl PyNativeVecEnv {
         Ok(self.vec()?.env(i).cfg.shop_visit_cap)
     }
 
+    /// v3 build plan 2.7: env i's configured step cap (`max_steps` as built; `max_steps(i)` is the live cap, which
+    /// scripted steps raise until the next reset).
+    fn configured_max_steps(&self, i: usize) -> PyResult<u64> {
+        let i = self.index(i)?;
+        Ok(self.vec()?.env(i).cfg.max_steps)
+    }
+
     fn np_rng_state(&self, i: usize) -> PyResult<RngTuple> {
         let i = self.index(i)?;
         Ok(rng_tuple(self.vec()?.env(i).base.np_rng.state()))
