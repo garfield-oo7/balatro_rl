@@ -66,3 +66,7 @@ The disk projection (about 4.35 GB including the 1.5 GB job baseline) and RSS si
 running rules after the gate are: past 5 GB projected, report but keep going; hard stop at 8 GB under `jobs/v3/`.
 Memory: stop only if swap grows across 3 heartbeats in a row, memory_pressure free falls below 15%, or a copy passes
 5 GB RSS.
+
+Owner, 13 Dec morning: the disk rule above is approved (5 GB is the planning cap, 8 GB under `jobs/v3/` the hard stop).
+Owner, in the run thread about 05:00 SGT: training extended to 11:00 SGT (resume at 07:40 with `--stop-at 10:40`,
+backstop 10:50; run thread launch log 6542aaad).
