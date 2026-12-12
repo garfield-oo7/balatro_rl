@@ -15,11 +15,38 @@ use crate::public::{self, ObsVersion};
 use crate::shop::{self, OverCap};
 use crate::state::WrapperState;
 use crate::table;
-use crate::types::{Bounds, D_GLOBAL, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
+use crate::types::{ACTIONS_V3, Bounds, D_GLOBAL, D_V3, Info, InfoValue, N_HONEST, ObsError, SHOP_ROWS_V3, TableEntry, info_set};
 use jackdaw_core::state::Phase;
 
 /// SwapJokersLeft, the one action type `step_scripted` plays (shop26 Stage C, AO1's moves).
 pub const SWAP_JOKERS_LEFT: u8 = 15;
+
+/// v3 build plan 2.5: the reward table. `Legacy` (the default) is today's reward; `V3` is selected by S3's builder
+/// (until then both modes pay the legacy reward).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum RewardMode {
+    #[default]
+    Legacy,
+    V3,
+}
+
+impl RewardMode {
+    /// `balatro_wrappers.check_reward_mode`: "legacy" or "v3", else the Python ValueError's message.
+    pub fn parse(s: &str) -> Result<RewardMode, String> {
+        match s {
+            "legacy" => Ok(RewardMode::Legacy),
+            "v3" => Ok(RewardMode::V3),
+            _ => Err(format!("reward_mode must be one of ('legacy', 'v3'), got {}", public::py_repr(s))),
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            RewardMode::Legacy => "legacy",
+            RewardMode::V3 => "v3",
+        }
+    }
+}
 
 /// `make_env` flags for the two envs in scope.
 #[derive(Clone, Debug, PartialEq)]
@@ -42,7 +69,14 @@ pub struct EnvConfig {
     pub shop_swaps: bool,
     /// shop09: `obs_version` ("v1" default; "v2" = `public.rs`, the mirror of `scripts/public_view.py`). V1 runs the
     /// pre-shop09 code path unchanged; V2 adds the gates, scatters and S9 (the table RNG reseeded at every reset).
+    /// V3 (v3 build plan 2.1) runs V2's public path plus the v3 shapes: 8 jokers, 4 consumables, the `v3` key and
+    /// 192 x 93 shop rows.
     pub obs_version: ObsVersion,
+    /// v3 build plan 2.5: the reward table (Legacy default). Stored only; S3 implements V3.
+    pub reward_mode: RewardMode,
+    /// v3 build plan 2.4: agent actions per shop visit before only the exit is legal (None: no cap). Stored only;
+    /// S3 implements the cap.
+    pub shop_visit_cap: Option<u32>,
 }
 
 impl EnvConfig {
@@ -58,6 +92,8 @@ impl EnvConfig {
             shop_cap: None,
             shop_swaps: false,
             obs_version: ObsVersion::V1,
+            reward_mode: RewardMode::Legacy,
+            shop_visit_cap: None,
         }
     }
 
@@ -70,12 +106,28 @@ impl EnvConfig {
         EnvConfig { shop_actions: true, ..EnvConfig::run10(seed_prefix) }
     }
 
-    /// The shop rows' cap: `shop_cap or N_ROWS` (Python's `or`: 0 also means the default).
+    /// The shop rows' cap: `shop_cap or N_ROWS` (Python's `or`: 0 also means the default); the v3 default is
+    /// `SHOP_ROWS_V3`.
     pub fn shop_rows(&self) -> usize {
         match self.shop_cap {
             Some(c) if c > 0 => c,
+            _ if self.obs_version == ObsVersion::V3 => SHOP_ROWS_V3,
             _ => shop::N_ROWS,
         }
+    }
+
+    /// Constructor checks shared by `NativeEnv` and `NativeVecEnv` (the Python route raises the same messages).
+    pub fn check(&self) -> Result<(), String> {
+        if self.obs_version == ObsVersion::V3 && self.shop_swaps {
+            return Err("obs v3 refuses shop_swaps (column 62 is BUYUSE under v3; swaps stay masked)".into());
+        }
+        if self.obs_version == ObsVersion::V3 && self.actions != ACTIONS_V3 {
+            return Err(format!("obs v3 needs actions={ACTIONS_V3} (v3_shapes.ACTIONS_V3), got {}", self.actions));
+        }
+        if self.shop_visit_cap == Some(0) {
+            return Err("shop_visit_cap must be None or at least 1".into());
+        }
+        Ok(())
     }
 }
 
@@ -90,8 +142,10 @@ pub struct Obs {
     pub menu_hidden: Vec<f32>,
     pub menu_discard: Option<Vec<f32>>,
     pub menu_discard_ratio: Option<Vec<f32>>,
-    /// `shop_actions` (`shop_rows() * 62`, row-major), present only with `shop_actions`.
+    /// `shop_actions` (`shop_rows() * 62`, row-major; `* 93` under v3), present only with `shop_actions`.
     pub shop_actions: Option<Vec<f32>>,
+    /// obs v3: the `v3` key (`D_V3` = 184 floats, build plan 2.1), present only under v3. Zeros until S2 fills it.
+    pub v3: Option<Vec<f32>>,
 }
 
 /// One step's result: `(obs, reward, terminated, truncated, info)`.
@@ -129,17 +183,23 @@ impl NativeEnv {
 
     pub fn with_base(cfg: EnvConfig, base: BaseEnv) -> NativeEnv {
         let cap = base.max_steps;
+        let last_base = BaseObs::with_caps(cfg.obs_version.max_counts());
         NativeEnv {
             cfg,
             base,
             cap,
             ws: WrapperState::default(),
             table: Vec::new(),
-            last_base: BaseObs::default(),
+            last_base,
             bounds: None,
             dseed: None,
             over_cap: OverCap::default(),
         }
+    }
+
+    /// A zeroed base observation with this env's entity caps.
+    fn blank_base(&self) -> BaseObs {
+        BaseObs::with_caps(self.cfg.obs_version.max_counts())
     }
 
     fn enumerate(&mut self, done: bool) -> Result<(), ObsError> {
@@ -159,13 +219,13 @@ impl NativeEnv {
         self.ws.obs_compat.new_episode();
         self.base.max_steps = self.cap; // shop26 Stage C: undo the scripted steps' cap raises (unchanged without them)
         self.base.reset(seed)?;
-        if self.cfg.obs_version == ObsVersion::V2 {
+        if self.cfg.obs_version.is_public() {
             // shop09 S9 (`compat_env.CompatGymEnv.reset`): one constant at every reset, seeded or not (the vector's
             // autoreset included), never the deal; the game seed logic is unchanged.
             self.base.np_rng = NpRng::default_rng(public::S9_SEED);
         }
         self.enumerate(false)?;
-        let mut obs = BaseObs::default();
+        let mut obs = self.blank_base();
         self.base.encode(&mut obs)?;
         self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, None, None)?;
         let info: Info = vec![("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions)))];
@@ -252,7 +312,7 @@ impl NativeEnv {
             // CompatGymEnv.step
             let st = self.base.step(&entry)?;
             self.enumerate(st.terminated || st.truncated)?;
-            let mut obs = BaseObs::default();
+            let mut obs = self.blank_base();
             self.base.encode(&mut obs)?;
             let prev = self.base.prev_state;
             self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, prev.as_ref(), Some(entry.action_type))?;
@@ -296,7 +356,7 @@ impl NativeEnv {
         crate::engine::replace_state(&mut g, &v)?;
         self.base.set_game(g);
         self.enumerate(false)?;
-        let mut obs = BaseObs::default();
+        let mut obs = self.blank_base();
         self.base.encode(&mut obs)?;
         self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, None, None)?;
         self.last_base = obs;
@@ -307,7 +367,7 @@ impl NativeEnv {
 
     /// `_augment_honest(obs, cache, phase)` on the last base observation.
     fn augment(&mut self) -> Result<Obs, ObsError> {
-        if self.cfg.obs_version == ObsVersion::V2 {
+        if self.cfg.obs_version.is_public() {
             return self.augment_v2();
         }
         let a = self.cfg.actions;
@@ -344,10 +404,10 @@ impl NativeEnv {
             mr = Some(r);
         }
         self.bounds = bounds;
-        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None })
+        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, v3: None })
     }
 
-    /// obs v2: `HandSummaryWrapper._augment_v2(obs, cache, phase)` (`scripts/hand_features.py`) on the last base
+    /// obs v2 (and v3, which adds the `v3` key): `HandSummaryWrapper._augment_v2(obs, cache, phase)` (`scripts/hand_features.py`) on the last base
     /// observation, in its order: `hide_in_base_obs`; the gates F and J, the fail-closed check (an error whose message
     /// starts with `FaceDownOutsideGate`) and the score suppression; the base scatter (global, hand_card, pack_card);
     /// `score_bounds_v2` (computed even when scores are off, as Python does, so its errors surface alike); `_scored`
@@ -396,7 +456,8 @@ impl NativeEnv {
             mr = Some(r);
         }
         self.bounds = bounds;
-        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None })
+        let v3 = (self.cfg.obs_version == ObsVersion::V3).then(|| vec![0.0f32; D_V3]);
+        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, v3 })
     }
 
     /// `ShopActionsWrapper._augment` (piece S): count an over-cap shop table, then `obs["shop_actions"]` from the live
@@ -410,10 +471,10 @@ impl NativeEnv {
         if shop::SHOP_PHASES.contains(&game.gs.phase) {
             self.over_cap.observe(game.gs.phase, self.table.len(), cap);
         }
-        obs.shop_actions = Some(if self.cfg.obs_version == ObsVersion::V2 {
-            shop::shop_actions_public(game, &self.table, cap, self.cfg.shop_swaps)?
-        } else {
-            shop::shop_actions(game, &self.table, cap, self.cfg.shop_swaps)?
+        obs.shop_actions = Some(match self.cfg.obs_version {
+            ObsVersion::V3 => shop::shop_actions_v3(game, &self.table, cap)?,
+            ObsVersion::V2 => shop::shop_actions_public(game, &self.table, cap, self.cfg.shop_swaps)?,
+            ObsVersion::V1 => shop::shop_actions(game, &self.table, cap, self.cfg.shop_swaps)?,
         });
         Ok(true)
     }

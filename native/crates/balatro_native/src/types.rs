@@ -13,6 +13,22 @@ pub const ACTIONS_RUN10: usize = 640;
 pub const DEFAULT_MAX_STEPS: u64 = 600;
 /// Entity rows kept per array (`jd:env/balatro_spec.py:33-67`; `jackdaw_env::env::MAX_COUNTS`).
 pub const MAX_COUNTS: [usize; 5] = [8, 5, 2, 10, 5];
+// ------------------------------------------------------------------------------------------------ obs v3 shapes
+// The one place the native route names the v3 shapes (`notes/decisions/v3/build_plan.md` section 2); the Python twin is
+// `scripts/v3_shapes.py`, and `py.rs` exports these as `balatro_native._native.v3_shapes()` so the Python package
+// follows them. The P0 probe (`notes/decisions/v3/p0/report.md`) found worst cases above 192 rows and 640 actions; the
+// owner chooses the final caps.
+/// Entity rows kept per array under v3: jokers 5 -> 8, consumables 2 -> 4. The base arrays are sized to these maxima;
+/// v1/v2 use the first `MAX_COUNTS` rows.
+pub const MAX_COUNTS_V3: [usize; 5] = [8, 8, 4, 10, 5];
+/// The `v3` observation key's length (build plan 2.1).
+pub const D_V3: usize = 184;
+/// `shop_actions` rows: the default cap under v3 (build plan 2.2).
+pub const SHOP_ROWS_V3: usize = 192;
+/// `shop_actions` columns under v3: 0-61 as v2, 62 BUYUSE, 63-77 TGT0, 78-92 TGT1 (build plan 2.2).
+pub const SHOP_FEATURES_V3: usize = 93;
+/// The action-table size of every v3 env (`actions`).
+pub const ACTIONS_V3: usize = 640;
 /// Entity keys in `_ENTITY_INFO` order (hand, jokers, consumables, shop, pack).
 pub const ENTITY_KEYS: [&str; 5] = ["hand_card", "joker", "consumable", "shop_item", "pack_card"];
 /// Entity row widths (`jackdaw_env::observation::ENTITY_WIDTHS`).
@@ -21,6 +37,7 @@ pub const ENTITY_WIDTHS: [usize; 5] = jackdaw_env::observation::ENTITY_WIDTHS;
 pub const D_GLOBAL: usize = jackdaw_env::observation::D_GLOBAL;
 /// `hand_summary` length (`honest_view.N_HONEST`).
 pub const N_HONEST: usize = 61;
+
 
 /// One entry of the project's action table: Python's `FactoredAction(action_type, entity_target,
 /// card_target)` as `compat_env._enumerate_actions` builds it (`scripts/compat_env.py:263-325`). `cards` are

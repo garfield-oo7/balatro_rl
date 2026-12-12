@@ -10,7 +10,7 @@ use pyo3::types::{PyByteArray, PyDict, PyList, PyTuple};
 
 use crate::engine;
 use crate::env::{BaseEnv, BaseObs};
-use crate::native::{EnvConfig, NativeEnv, Obs};
+use crate::native::{EnvConfig, NativeEnv, Obs, RewardMode};
 use crate::nprng::{NpRng, NpRngState};
 use crate::public::ObsVersion;
 use crate::pyint::{PyInt, PyNumError};
@@ -111,6 +111,9 @@ pub(crate) fn obs_dict<'py>(py: Python<'py>, o: &Obs) -> PyResult<Bound<'py, PyD
     }
     if let Some(v) = &o.shop_actions {
         d.set_item("shop_actions", f32_bytes(py, v))?;
+    }
+    if let Some(v) = &o.v3 {
+        d.set_item("v3", f32_bytes(py, v))?;
     }
     Ok(d)
 }
@@ -280,7 +283,7 @@ pub struct PyNativeEnv {
 #[pymethods]
 impl PyNativeEnv {
     #[new]
-    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1"))]
+    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefix: &str,
@@ -294,11 +297,14 @@ impl PyNativeEnv {
         shop_cap: Option<usize>,
         shop_swaps: bool,
         obs_version: &str,
+        reward_mode: &str,
+        shop_visit_cap: Option<u32>,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
         }
         let obs_version = ObsVersion::parse(obs_version).map_err(PyValueError::new_err)?;
+        let reward_mode = RewardMode::parse(reward_mode).map_err(PyValueError::new_err)?;
         let cfg = EnvConfig {
             seed_prefix: seed_prefix.into(),
             actions,
@@ -310,7 +316,10 @@ impl PyNativeEnv {
             shop_cap,
             shop_swaps,
             obs_version,
+            reward_mode,
+            shop_visit_cap,
         };
+        cfg.check().map_err(PyValueError::new_err)?;
         let base = make_base(seed_prefix, max_steps, rng_seed);
         Ok(PyNativeEnv { inner: NativeEnv::with_base(cfg, base) })
     }
@@ -383,6 +392,12 @@ impl PyNativeEnv {
         self.inner.base.episode_count
     }
 
+    /// v3 build plan 2.7 (exact resume): the next unseeded reset plays `f"{seed_prefix}_{n}"`.
+    #[setter]
+    fn set_episode_count(&mut self, n: u64) {
+        self.inner.base.episode_count = n;
+    }
+
     #[getter]
     fn step_count(&self) -> u64 {
         self.inner.base.step_count
@@ -393,10 +408,22 @@ impl PyNativeEnv {
         self.inner.cfg.actions
     }
 
-    /// shop09: the env's `obs_version` ("v1" or "v2").
+    /// shop09: the env's `obs_version` ("v1", "v2" or "v3").
     #[getter]
     fn obs_version(&self) -> &'static str {
         self.inner.cfg.obs_version.name()
+    }
+
+    /// v3 build plan 2.5: "legacy" or "v3".
+    #[getter]
+    fn reward_mode(&self) -> &'static str {
+        self.inner.cfg.reward_mode.name()
+    }
+
+    /// v3 build plan 2.4: the per-visit action cap (None: no cap).
+    #[getter]
+    fn shop_visit_cap(&self) -> Option<u32> {
+        self.inner.cfg.shop_visit_cap
     }
 
     /// The discard menu's crc32 seed behind the current observation (None when it did not draw); tests and the oracle.
@@ -477,11 +504,19 @@ fn _v2_pieces(snapshot_text: &str, best: Vec<usize>, need: i64, hands_left: i64,
     ))
 }
 
+/// The v3 shapes (`types.rs`, the native route's one place): `(max_counts, d_v3, shop_rows, shop_features, actions)`.
+/// `balatro_native.shapes` and `tests/test_v3_parity.py` read them.
+#[pyfunction]
+fn v3_shapes() -> (Vec<usize>, usize, usize, usize, usize) {
+    use crate::types::{ACTIONS_V3, D_V3, MAX_COUNTS_V3, SHOP_FEATURES_V3, SHOP_ROWS_V3};
+    (MAX_COUNTS_V3.to_vec(), D_V3, SHOP_ROWS_V3, SHOP_FEATURES_V3, ACTIONS_V3)
+}
+
 /// The base layer's Rust extension.
 #[pymodule]
 mod _native {
     #[pymodule_export]
-    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices};
+    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices, v3_shapes};
     // shop09: piece-level obs v2 probes (tests/test_shop09_native.py)
     #[pymodule_export]
     use super::_v2_pieces;
@@ -515,6 +550,10 @@ mod _native {
     /// shop09: the native obs v2 implementation's version (`public::OBS_V2_VERSION`, recorded in training manifests).
     #[pymodule_export]
     const OBS_V2_VERSION: u32 = crate::public::OBS_V2_VERSION;
+
+    /// v3 build plan: the native obs v3 implementation's version (`public::OBS_V3_VERSION`).
+    #[pymodule_export]
+    const OBS_V3_VERSION: u32 = crate::public::OBS_V3_VERSION;
 
     /// shop09 S9: the table generator's seed at every obs v2 reset (`public_view.S9_SEED`).
     #[pymodule_export]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from balatro_native import _native
 from balatro_native._native import (  # noqa: F401
     BELL_GUARD_VERSION,
     JACKDAW_SHA,
@@ -28,15 +29,27 @@ BASE_SHAPES = {
 }
 
 
-def shapes(actions: int, discard_menu: bool, shop_rows: int | None = None, shop_swaps: bool = False) -> dict[str, tuple[int, ...]]:
+#: obs v3 (notes/decisions/v3/build_plan.md 2.1-2.2), from the module (`types.rs` is the native route's one place):
+#: entity caps, the `v3` key's length, the default shop rows, the shop row width and the action-table size
+V3_MAX_COUNTS, D_V3, SHOP_ROWS_V3, SHOP_FEATURES_V3, ACTIONS_V3 = _native.v3_shapes()
+
+
+def shapes(actions: int, discard_menu: bool, shop_rows: int | None = None, shop_swaps: bool = False,
+           obs_version: str = "v1") -> dict[str, tuple[int, ...]]:
     """`shop_rows`: the shop_actions cap when the env has the key (piece S), else None. `shop_swaps` (shop08): rows of
-    63 (the SWAP column), else 62."""
+    63 (the SWAP column), else 62. `obs_version` "v3": the v3 entity caps, the `v3` key and 93-column shop rows."""
     s = dict(BASE_SHAPES)
+    v3 = obs_version == "v3"
+    if v3:
+        for k, n in zip(("hand_card", "joker", "consumable", "shop_item", "pack_card"), V3_MAX_COUNTS):
+            s[k] = (n, BASE_SHAPES[k][1])
     s["hand_summary"] = (61,)
     for k in ("menu", "menu_high", "menu_hidden") + (("menu_discard", "menu_discard_ratio") if discard_menu else ()):
         s[k] = (actions,)
     if shop_rows is not None:
-        s["shop_actions"] = (shop_rows, 63 if shop_swaps else 62)
+        s["shop_actions"] = (shop_rows, SHOP_FEATURES_V3 if v3 else 63 if shop_swaps else 62)
+    if v3:
+        s["v3"] = (D_V3,)
     return s
 
 

@@ -204,6 +204,21 @@ class StateCache:
         return None if m is None else m.forced_card
 
 
+REWARD_MODES = ("legacy", "v3")   # v3 build plan 2.5; native twin `native::RewardMode`
+
+
+def check_reward_mode(mode: str) -> str:
+    if mode not in REWARD_MODES:
+        raise ValueError(f"reward_mode must be one of {REWARD_MODES}, got {mode!r}")
+    return mode
+
+
+def check_shop_visit_cap(cap: int | None) -> int | None:
+    if cap is not None and (isinstance(cap, bool) or not isinstance(cap, int) or cap < 1):
+        raise ValueError("shop_visit_cap must be None or at least 1")
+    return cap
+
+
 class RunWrapper(gym.Wrapper):
     """Idle-action masking + our reward + honest episode metrics."""
 
@@ -219,8 +234,13 @@ class RunWrapper(gym.Wrapper):
         r_truncation: float = 0.0,
         max_agent_steps: int | None = None,
         shop_swaps: bool = False,
+        reward_mode: str = "legacy",
+        shop_visit_cap: int | None = None,
     ) -> None:
         super().__init__(env)
+        # v3 build plan 2.4/2.5, stored for S3 (not read yet: the reward is the legacy one and there is no cap)
+        self.reward_mode = check_reward_mode(reward_mode)
+        self.shop_visit_cap = check_shop_visit_cap(shop_visit_cap)
         self.mask_idle = mask_idle
         self.r_blind, self.r_ante, self.r_win, self.r_loss, self.r_step = r_blind, r_ante, r_win, r_loss, r_step
         self.r_truncation = r_truncation              # note 8: the step cap is not a loss
@@ -234,6 +254,9 @@ class RunWrapper(gym.Wrapper):
         self._last_obs = None
         self._agent_steps = 0
         self._action_counts: Counter[str] = Counter()
+        self._credited_slot = 0       # v3 (S3): the highest blind-ladder slot already paid; native `credited_slot`
+        self._visit_actions = 0       # v3 (S3): agent actions in the current shop visit; native `visit_actions`
+        self._forced_exits = 0        # v3 (S3): shop visits ended by the cap this episode; native `forced_exits`
         # shop08 (scripts/shop_swap_rule.py): agent SwapJokersLeft in the shop, capped per visit; None with the flag off
         self.shop_swaps = shop_swaps
         self.swaps = None
@@ -329,6 +352,7 @@ class RunWrapper(gym.Wrapper):
         self._won = False
         self._agent_steps = 0
         self._action_counts = Counter()
+        self._credited_slot = self._visit_actions = self._forced_exits = 0
         if self.swaps is not None:
             self.swaps.reset()
             self._observe_swaps()

@@ -40,8 +40,8 @@ def test_version_propagates_through_make_env():
 
 
 def test_unknown_or_unsupported_versions_refused():
-    with pytest.raises(ValueError):
-        make_env(seed_prefix="S9V", **FLAGS, obs_version="v3")
+    with pytest.raises(ValueError):   # v4: v3 is a version since the v3 build (notes/decisions/v3/build_plan.md)
+        make_env(seed_prefix="S9V", **FLAGS, obs_version="v4")
     with pytest.raises(ValueError):
         make_env(seed_prefix="S9V", obs_version="v2")              # v2 needs the honest stack
 

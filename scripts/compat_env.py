@@ -190,7 +190,7 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
         kwargs.setdefault("max_free_moves", None)
         kwargs.setdefault("on_refusal", "raise")
         from public_view import check_version
-        self.obs_version = check_version(kwargs.pop("obs_version", "v1"))   # shop09 S9: v2 reseeds the table RNG per reset
+        self.obs_version = check_version(kwargs.pop("obs_version", "v1"))   # shop09 S9: v2/v3 reseed the table RNG per reset
         self._np_rng = np.random.default_rng()       # 42404f6 gymnasium_wrapper.py:238
         self._hand_memo: tuple | None = None
         self.last_mask = None                         # the last GameActionMask (reset or step)
@@ -200,6 +200,10 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
         super().__init__(**kwargs)
         if self._core is not None:
             raise TypeError("CompatGymEnv needs the Python-table path (an adapter that is not a DirectAdapter)")
+        if self.obs_version == "v3":                  # v3 build plan 2.1: 8 jokers, 4 consumables (see _build_obs)
+            if not self.copy:
+                raise ValueError("obs v3 needs copy=True (the wheel's copy=False buffers have the v1 entity caps)")
+            self.observation_space = v3_base_space(self.observation_space)
 
     # --- per-step reads -------------------------------------------------
     @property
@@ -216,7 +220,7 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
 
     # --- gym API ----------------------------------------------------------
     def reset(self, *, seed=None, options=None):
-        if self.obs_version == "v2":                    # shop09 S9: one constant at every reset, never the deal
+        if self.obs_version in ("v2", "v3"):            # shop09 S9: one constant at every reset, never the deal
             from public_view import S9_SEED
             self._np_rng = np.random.default_rng(S9_SEED)
         elif seed is not None:
@@ -263,6 +267,25 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
             if "refused" in info:
                 step_info["balatro/refused"] = info["refused"]
         return obs, reward, terminated, truncated, step_info
+
+    def _build_obs(self, game_obs):
+        """Upstream's `_build_obs`; under v3 the joker and consumable arrays keep `MAX_COUNTS_V3` rows. The wheel's
+        encoder (`env_view`, `Encoder::encode`) returns every row of every area, so the extra rows are the wheel's own
+        encoding; upstream's caps (5 jokers, 2 consumables) are only the padding here."""
+        if self.obs_version != "v3":
+            return super()._build_obs(game_obs)
+        from v3_shapes import MAX_COUNTS_V3
+        obs: dict[str, np.ndarray] = {"global": game_obs.global_context.astype(np.float32)}
+        counts: list[int] = []
+        for (name, _, feat_dim), cap in zip(_jw._ENTITY_INFO, MAX_COUNTS_V3):
+            arr = game_obs.entities.get(name)
+            padded = np.zeros((cap, feat_dim), dtype=np.float32)
+            n = 0 if arr is None else min(arr.shape[0], cap)
+            padded[:n] = arr[:n]
+            counts.append(n)
+            obs[name] = padded
+        obs["entity_counts"] = np.array(counts, dtype=np.float32)
+        return obs
 
     # --- the action table -------------------------------------------------
     def _enumerate_actions(self, mask, info):
@@ -336,6 +359,19 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
         except RuntimeError:
             live = None
         return self.hand_view() if game is live else tuple(game.hand)
+
+
+def v3_base_space(space):
+    """The base observation space with the v3 entity caps (`v3_shapes.MAX_COUNTS_V3`): joker (8, 15), consumable
+    (4, 7), entity_counts high [8, 8, 4, 10, 5]; every other key as upstream builds it."""
+    import gymnasium as gym
+    from v3_shapes import MAX_COUNTS_V3
+    s = dict(space.spaces)
+    for (name, _, feat_dim), cap in zip(_jw._ENTITY_INFO, MAX_COUNTS_V3):
+        s[name] = gym.spaces.Box(-np.inf, np.inf, shape=(cap, feat_dim), dtype=np.float32)
+    s["entity_counts"] = gym.spaces.Box(low=0, high=np.array(MAX_COUNTS_V3, dtype=np.float32), shape=(len(MAX_COUNTS_V3),),
+                                        dtype=np.float32)
+    return gym.spaces.Dict(s)
 
 
 def _is_aura(game, area: str, e_idx: int) -> bool:

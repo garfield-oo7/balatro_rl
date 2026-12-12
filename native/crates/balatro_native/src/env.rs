@@ -13,61 +13,75 @@ use jackdaw_env::reward::StateSummary;
 
 use crate::engine::{self, LiveStep};
 use crate::nprng::NpRng;
-use crate::types::{D_GLOBAL, ENTITY_WIDTHS, Info, InfoValue, MAX_COUNTS, ObsError, TableEntry};
+use crate::types::{D_GLOBAL, ENTITY_WIDTHS, Info, InfoValue, MAX_COUNTS, MAX_COUNTS_V3, ObsError, TableEntry};
 
-/// The base observation keys, padded and truncated exactly as `_build_obs`.
+/// The base observation keys, padded and truncated exactly as `_build_obs`. The joker and consumable arrays are sized
+/// to the v3 maxima (`MAX_COUNTS_V3`); `caps` says how many rows each key holds (`MAX_COUNTS` for v1/v2), and
+/// [`BaseObs::entity`] returns only those rows, so v1/v2 bytes are unchanged.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BaseObs {
     pub global: [f32; D_GLOBAL],
     pub hand_card: [f32; 8 * 15],
-    pub joker: [f32; 5 * 15],
-    pub consumable: [f32; 2 * 7],
+    pub joker: [f32; 8 * 15],
+    pub consumable: [f32; 4 * 7],
     pub shop_item: [f32; 10 * 9],
     pub pack_card: [f32; 5 * 15],
     pub entity_counts: [f32; 5],
+    /// Rows kept per entity array, in `ENTITY_KEYS` order (`ObsVersion::max_counts`).
+    pub caps: [usize; 5],
 }
 
 impl Default for BaseObs {
+    /// v1/v2 caps (`MAX_COUNTS`).
     fn default() -> BaseObs {
-        BaseObs {
-            global: [0.0; D_GLOBAL],
-            hand_card: [0.0; 120],
-            joker: [0.0; 75],
-            consumable: [0.0; 14],
-            shop_item: [0.0; 90],
-            pack_card: [0.0; 75],
-            entity_counts: [0.0; 5],
-        }
+        BaseObs::with_caps(MAX_COUNTS)
     }
 }
 
 impl BaseObs {
-    /// Entity array `k` in `ENTITY_KEYS` order, row-major `MAX_COUNTS[k] x ENTITY_WIDTHS[k]`.
+    /// Zeros with `caps` rows per entity array; each cap at most `MAX_COUNTS_V3`.
+    pub fn with_caps(caps: [usize; 5]) -> BaseObs {
+        assert!(caps.iter().zip(MAX_COUNTS_V3).all(|(c, m)| *c <= m), "caps {caps:?} above {MAX_COUNTS_V3:?}");
+        BaseObs {
+            global: [0.0; D_GLOBAL],
+            hand_card: [0.0; 120],
+            joker: [0.0; 120],
+            consumable: [0.0; 28],
+            shop_item: [0.0; 90],
+            pack_card: [0.0; 75],
+            entity_counts: [0.0; 5],
+            caps,
+        }
+    }
+
+    /// Entity array `k` in `ENTITY_KEYS` order, row-major `caps[k] x ENTITY_WIDTHS[k]`.
     pub fn entity(&self, k: usize) -> &[f32] {
+        let n = self.caps[k] * ENTITY_WIDTHS[k];
         match k {
-            0 => &self.hand_card,
-            1 => &self.joker,
-            2 => &self.consumable,
-            3 => &self.shop_item,
-            4 => &self.pack_card,
+            0 => &self.hand_card[..n],
+            1 => &self.joker[..n],
+            2 => &self.consumable[..n],
+            3 => &self.shop_item[..n],
+            4 => &self.pack_card[..n],
             _ => panic!("entity {k}"),
         }
     }
 
     pub fn entity_mut(&mut self, k: usize) -> &mut [f32] {
+        let n = self.caps[k] * ENTITY_WIDTHS[k];
         match k {
-            0 => &mut self.hand_card,
-            1 => &mut self.joker,
-            2 => &mut self.consumable,
-            3 => &mut self.shop_item,
-            4 => &mut self.pack_card,
+            0 => &mut self.hand_card[..n],
+            1 => &mut self.joker[..n],
+            2 => &mut self.consumable[..n],
+            3 => &mut self.shop_item[..n],
+            4 => &mut self.pack_card[..n],
             _ => panic!("entity {k}"),
         }
     }
 }
 
 /// `_build_obs(game_obs)` of the encoder v1 observation of `game` (`Encoder::encode`, which `env_view` calls):
-/// `global` as is, each entity array's first `MAX_COUNTS[k]` rows (rows past the cap dropped, zeros after
+/// `global` as is, each entity array's first `out.caps[k]` rows (rows past the cap dropped, zeros after
 /// the area's cards), `entity_counts[k] = min(rows, cap)`.
 pub fn encode_base(encoder: &mut Encoder, game: &Game, out: &mut BaseObs) {
     let obs = encoder.encode(&game.gs);
@@ -75,7 +89,7 @@ pub fn encode_base(encoder: &mut Encoder, game: &Game, out: &mut BaseObs) {
     let rows = obs.rows();
     for k in 0..5 {
         let w = ENTITY_WIDTHS[k];
-        let n = rows[k].min(MAX_COUNTS[k]);
+        let n = rows[k].min(out.caps[k]);
         let src = &obs.entity(k)[..n * w];
         let dst = out.entity_mut(k);
         dst[..n * w].copy_from_slice(src);

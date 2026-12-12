@@ -1,6 +1,6 @@
 //! shop09 obs v2 (the public view) on the native route: the mirror of `scripts/public_view.py`, which is the spec.
 //!
-//! Nothing here runs unless `EnvConfig::obs_version` is `ObsVersion::V2`; obs v1 (the default) keeps every call, draw
+//! Nothing here runs unless `EnvConfig::obs_version` is public (`ObsVersion::V2` or `V3`, `ObsVersion::is_public`); obs v1 (the default) keeps every call, draw
 //! and field of the pre-shop09 crate. The v2 helpers that replace v1 pieces live beside them as new functions
 //! (`combos::structural_combos_v2`, `combos::keep_sets_v2`, `bounds::score_bounds_v2`, `honest::hand_summary_v2`,
 //! `discard::compute_discard_menu_v2`, `shop::shop_actions_public`); this file holds the gates, the shared public card
@@ -49,21 +49,27 @@ const SCORING_COL: usize = 13;
 /// Row width of hand_card and pack_card (`D_PLAYING_CARD`).
 const CARD_W: usize = 15;
 
+/// Bumped when the native v3 implementation changes (v3 build plan, `notes/decisions/v3/build_plan.md`).
+pub const OBS_V3_VERSION: u32 = 1;
+
 /// `obs_version`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ObsVersion {
     #[default]
     V1,
     V2,
+    /// v3.0 (build plan section 2): v2's public processing plus the v3 shapes and keys.
+    V3,
 }
 
 impl ObsVersion {
-    /// `public_view.check_version`: "v1" or "v2", else the Python ValueError's message.
+    /// `public_view.check_version`: "v1", "v2" or "v3", else the Python ValueError's message.
     pub fn parse(s: &str) -> Result<ObsVersion, String> {
         match s {
             "v1" => Ok(ObsVersion::V1),
             "v2" => Ok(ObsVersion::V2),
-            _ => Err(format!("obs_version must be one of ('v1', 'v2'), got {}", py_repr(s))),
+            "v3" => Ok(ObsVersion::V3),
+            _ => Err(format!("obs_version must be one of ('v1', 'v2', 'v3'), got {}", py_repr(s))),
         }
     }
 
@@ -71,6 +77,20 @@ impl ObsVersion {
         match self {
             ObsVersion::V1 => "v1",
             ObsVersion::V2 => "v2",
+            ObsVersion::V3 => "v3",
+        }
+    }
+
+    /// The public view (v2's gates, scatters and S9) is on: v2 and v3.
+    pub fn is_public(self) -> bool {
+        matches!(self, ObsVersion::V2 | ObsVersion::V3)
+    }
+
+    /// Entity rows kept per array: v3 keeps 8 jokers and 4 consumables (build plan 2.1).
+    pub fn max_counts(self) -> [usize; 5] {
+        match self {
+            ObsVersion::V3 => crate::types::MAX_COUNTS_V3,
+            _ => crate::types::MAX_COUNTS,
         }
     }
 }
@@ -174,7 +194,7 @@ pub fn py_repr_str(out: &mut String, s: &str) -> Result<(), ObsError> {
     Ok(())
 }
 
-fn py_repr(s: &str) -> String {
+pub(crate) fn py_repr(s: &str) -> String {
     let mut o = String::new();
     if py_repr_str(&mut o, s).is_err() {
         return format!("{s:?}");
@@ -589,7 +609,9 @@ mod tests {
     #[test]
     fn version_parse() {
         assert_eq!(ObsVersion::parse("v2"), Ok(ObsVersion::V2));
-        assert_eq!(ObsVersion::parse("v3").unwrap_err(), "obs_version must be one of ('v1', 'v2'), got 'v3'");
+        assert_eq!(ObsVersion::parse("v3"), Ok(ObsVersion::V3));
+        assert_eq!(ObsVersion::parse("v4").unwrap_err(), "obs_version must be one of ('v1', 'v2', 'v3'), got 'v4'");
+        assert!(ObsVersion::V3.is_public() && ObsVersion::V2.is_public() && !ObsVersion::V1.is_public());
         assert_eq!(ObsVersion::default(), ObsVersion::V1);
     }
 }

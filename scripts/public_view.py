@@ -37,7 +37,8 @@ import numpy as np
 
 from rust_view import RANK_ID, RANK_NOMINAL, adapt
 
-OBS_VERSIONS = ("v1", "v2")
+#: v3 (notes/decisions/v3/build_plan.md) builds on v2's public processing; its shapes are in scripts/v3_shapes.py
+OBS_VERSIONS = ("v1", "v2", "v3")
 GATED_BOSSES = frozenset({"bl_wheel", "bl_house", "bl_mark", "bl_fish"})
 STONE = "m_stone"
 #: jokers whose effect can expose a Stone's hidden base inside a previewed play (plan section 2; the static audit
@@ -67,6 +68,11 @@ def check_version(v: str) -> str:
     if v not in OBS_VERSIONS:
         raise ValueError(f"obs_version must be one of {OBS_VERSIONS}, got {v!r}")
     return v
+
+
+def is_public(v: str) -> bool:
+    """The public view (gates, scatters, S9) is on: v2 and v3 (v3 builds on v2's public processing)."""
+    return v in ("v2", "v3")
 
 
 # ------------------------------------------------------------------------------------------------- card fields
@@ -428,7 +434,7 @@ def compute_discard_menu_v2(live, phase: str, bounds, table: list, size: int, dr
 
 
 __all__ = ["FaceDownOutsideGate", "GATED_BOSSES", "OBS_VERSIONS", "S9_SEED", "STONE_SUPPRESS", "TALLY_SUPPRESS",
-           "check_fail_closed", "check_version", "compute_discard_menu_v2", "deck_tallies", "draw_gaps_v2", "gate_f",
+           "check_fail_closed", "check_version", "is_public", "compute_discard_menu_v2", "deck_tallies", "draw_gaps_v2", "gate_f",
            "gate_j", "keep_priority", "keep_sets_v2", "owns_stone", "public_key", "public_pool", "scatter_global",
            "scores_allowed", "scrub_card_rows", "scrub_shop_card", "state_seed_v2", "structural_combos_v2"]
 
