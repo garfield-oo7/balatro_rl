@@ -358,4 +358,9 @@ def test_a7_evaluation_route_with_ao1_swaps():
         row = rss.play_seed(env, rec, rss.ShopController("V3AO1"), SHOP_DEAL)
         swaps += check_only_ao1(rec, env.exec_log)
         changed += sum(int(f["changed"]) for f in row["ao_log"])
+        # the readout's AO1 counts (v3_eval, fix1) come from the row once run_job has moved ao_log out of it
+        import v3_eval as ve
+        log = row.pop("ao_log")
+        got = ve.readout([{"row": row, "bosses": set(), "outcome": None, "mech": None}])
+        assert (got["ao1_firings"], got["ao1_changed"]) == (len(log), sum(int(f["changed"]) for f in log))
     assert swaps >= 3 and changed >= 3, (swaps, changed)

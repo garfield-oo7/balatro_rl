@@ -347,6 +347,45 @@ def test_replay_restores_a_game_with_scripted_swaps(episode_setter, obs):
     fresh.close()
 
 
+def test_replay_restores_the_v3_episode_rules_mid_shop():
+    """The v3 recipe's episode rules (v3 reward, visit cap 30): a greedy player beats blinds into a shop and takes
+    three shop moves; a fresh vector replays the record with the credited slot, the visit counter and the table RNG
+    equal, and both then pay the same rewards move for move (fix round 1: N4's short run never reaches a shop)."""
+    if not (HAS_SETTER and has_obs_v3()):
+        pytest.skip("needs S0's obs v3 module with set_episode_count")
+    env = {**env_of("v3"), "reward_mode": "v3", "shop_visit_cap": 30}
+    rec = v3t.RecordingNativeVecEnv(["V3RP"], **env)
+    o = rec.reset()
+    shop_moves = 0
+    run = lambda e: json.loads(e._vec.wrapper_state_json(0))["wrapper"]["run"]   # noqa: E731
+    while shop_moves < 3:
+        assert rec._vec.episode_count(0) <= 20, "no shop in 20 greedy games"
+        m, types = rec.action_masks()[0], rec._vec.table_types_one(0)
+        legal = np.flatnonzero(m)
+        if rec.phase_of(0) == "shop":
+            stay = [int(i) for i in legal if types[i] != 6]      # anything but NextRound
+            a = stay[0] if stay else int(legal[0])
+            shop_moves += bool(stay)
+        else:
+            a = int(legal[np.argmax(o["menu"][0][legal])])
+        o, _r, done, _ = rec.step(np.array([a]))
+    r0 = run(rec)
+    assert r0["credited_slot"] > 0 and r0["visit_actions"] >= 3, r0
+    record = rec.env_record(0)
+    fresh = v3t.RecordingNativeVecEnv(["V3RP"], **env)
+    got = fresh.replay(0, record)
+    assert fresh.env_record(0) == record and run(fresh) == r0
+    assert v3t.digest(got) == v3t.digest({k: v[0] for k, v in o.items()})
+    for _ in range(40):
+        legal = np.flatnonzero(rec.action_masks()[0])
+        assert np.array_equal(legal, np.flatnonzero(fresh.action_masks()[0]))
+        a = np.array([int(legal[len(legal) // 2])])
+        (_, r1, d1, _), (_, r2, d2, _) = rec.step(a), fresh.step(a)
+        assert (r1[0], d1[0]) == (r2[0], d2[0]) and run(rec) == run(fresh)
+    rec.close()
+    fresh.close()
+
+
 # --------------------------------------------------------------------------- A1: fresh training builds and updates V3Policy
 
 def test_a1_fresh_v3_trains_saves_and_reloads(monkeypatch, tmp_path, obs):
@@ -422,8 +461,9 @@ S3_ARGS = ["--reward", "v3", "--shop-visit-cap", "30"]
 
 
 def test_n4_with_the_v3_episode_rules(monkeypatch, tmp_path):
-    """N4 with the S3 flags of the v3.0 recipe (v3 reward, visit cap 30, max_steps 1000; fix round 1, non-blocker 5):
-    the credited slot and the visit counters of the live games survive the stop and the replay."""
+    """N4 with the S3 flags of the v3.0 recipe (v3 reward, visit cap 30, max_steps 1000; fix round 1, non-blocker 5).
+    Its live games are still in Ante 1's first blind at the stop (credited slot and visit counter 0, measured), so
+    test_replay_restores_the_v3_episode_rules_mid_shop checks those fields through a replay."""
     if not (HAS_SETTER and has_obs_v3()):
         pytest.skip("needs S0's obs v3 module with set_episode_count")
     argv = [a if a != "v2" else "v3" for a in BASE]
@@ -454,8 +494,9 @@ def n4_stop_and_resume(monkeypatch, tmp_path, argv: list[str]) -> Path:
         assert a[k] == b[k], k
     assert np.array_equal(a["last_episode_starts"], b["last_episode_starts"])
     assert np.array_equal(a["vecnorm"]["returns"], b["vecnorm"]["returns"])
-    # not vacuous: rewards reached the statistics (the v3 reward pays 0 per step, so the live returns may all be 0)
-    assert a["vecnorm"]["returns"].any() or np.any(a["vecnorm"]["ret_rms"].var > 0)
+    # not vacuous: rewards reached the statistics (the v3 reward pays 0 per step, so its live returns may all be 0)
+    v3_reward = "--reward" in argv and argv[argv.index("--reward") + 1] == "v3"
+    assert a["vecnorm"]["returns"].any() or (v3_reward and np.any(a["vecnorm"]["ret_rms"].var > 0))
     assert (a["vecnorm"]["ret_rms"].mean, a["vecnorm"]["ret_rms"].var, a["vecnorm"]["ret_rms"].count) == \
            (b["vecnorm"]["ret_rms"].mean, b["vecnorm"]["ret_rms"].var, b["vecnorm"]["ret_rms"].count)
     assert th.equal(a["rng"]["torch"], b["rng"]["torch"]) and str(a["rng"]["numpy"]) == str(b["rng"]["numpy"])

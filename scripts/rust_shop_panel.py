@@ -404,13 +404,15 @@ def round32_line_failures(path, d: dict, capture: bool, capture_dir) -> list[str
     return []
 
 
-def refuse_scripted_policy(arm: str, policy, where: str) -> None:
+def refuse_scripted_policy(arm: str, model, where: str) -> None:
     """A V3_ARMS arm plays the network's greedy choice everywhere but AO1 (v3 build plan A7): a policy whose
     deterministic prediction applies a sell rule (`shop_head.ShopHeadPolicy.sell_rule`) is refused before any game is
     played or any cached row is used. Historical arms keep their sell-rule copies."""
     import rust_scripted_shop as rss
-    rule = getattr(policy, "sell_rule", None)
-    if arm in rss.V3_ARMS and rule is not None:
+    if arm not in rss.V3_ARMS:
+        return
+    rule = getattr(model.policy, "sell_rule", None)
+    if rule is not None:
         raise SystemExit(f"{where}: arm {arm} plays the network's own choices; this policy has sell_rule {rule!r}")
 
 
@@ -528,7 +530,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                     (sd, arm, done[sd]["row"]["s26_exits_n"], done[sd]["row"].get("k_labels", 0)):
                 raise SystemExit(f"{f}: side record does not match the cached game (deal, arm, snapshot or label count)")
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
-    refuse_scripted_policy(arm, model.policy, f"{agent} {arm} {model_path}")
+    refuse_scripted_policy(arm, model, f"{agent} {arm} {model_path}")
     from blind_recorder import BlindRecorder
     base_env = make_env(**flags)
     exposure = None

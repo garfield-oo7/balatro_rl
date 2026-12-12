@@ -264,12 +264,13 @@ def test_sell_rule_refusal_is_for_v3_arms_only():
     from types import SimpleNamespace
 
     import rust_shop_panel as rsp
-    for arm in ("C", "AO"):
-        rsp.refuse_scripted_policy(arm, SimpleNamespace(sell_rule="ln3"), "historical")
-    rsp.refuse_scripted_policy(ve.ARM, SimpleNamespace(sell_rule=None), "plain")
-    rsp.refuse_scripted_policy(ve.ARM, SimpleNamespace(), "no attribute")
+    for arm in ("C", "AO"):                                          # the model is not even looked at
+        rsp.refuse_scripted_policy(arm, SimpleNamespace(policy=SimpleNamespace(sell_rule="ln3")), "historical")
+        rsp.refuse_scripted_policy(arm, object(), "historical")
+    rsp.refuse_scripted_policy(ve.ARM, SimpleNamespace(policy=SimpleNamespace(sell_rule=None)), "plain")
+    rsp.refuse_scripted_policy(ve.ARM, SimpleNamespace(policy=SimpleNamespace()), "no attribute")
     with pytest.raises(SystemExit, match="sell_rule 'mass'"):
-        rsp.refuse_scripted_policy(ve.ARM, SimpleNamespace(sell_rule="mass"), "v3")
+        rsp.refuse_scripted_policy(ve.ARM, SimpleNamespace(policy=SimpleNamespace(sell_rule="mass")), "v3")
 
 
 def test_unreadable_model_zip_refused(tmp_path):
