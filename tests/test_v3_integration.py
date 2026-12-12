@@ -76,3 +76,9 @@ def test_v3_eval_plays_the_v3_model_on_the_python_route(trained, tmp_path):
     assert all(x["masked_taken"] == 0 and not x["dead_end"] for x in r["rows"])
     assert all(sum(m["actions"].values()) == m["agent_steps"] > 0 for m in r["mech"])
     assert "ao_log" in r
+
+
+def test_the_trainer_logs_the_v3_gate_counters():
+    """night1_plan.md gate A6 reads these from the training log (per-episode means over the stats window)."""
+    import train_ppo_baseline as tpb
+    assert {"shop/ref_overflow", "table/subsampled", "run/forced_exits"} <= set(tpb.SHOP_KEYS)

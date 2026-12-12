@@ -79,6 +79,8 @@ SHOP_KEYS += ("jl/exits", "jl/firings", "jl/changing", "jl/swaps", "jl/would_cha
               "jl/noop_pinned", "jl/noop_dagger", "jl/noop_baseball", "jl/buy_blueprint", "jl/buy_brainstorm",
               "jl/sell_blueprint", "jl/sell_brainstorm", "jl/pick_blueprint", "jl/pick_brainstorm",
               "jl/exits_holding_copier", "jl/game_held_copier")
+# v3 (night-1 gate A6, build plan 2.2 and 2.4): states left without a shop reference, subsampled tables, forced shop exits
+SHOP_KEYS += ("shop/ref_overflow", "table/subsampled", "run/forced_exits")
 
 
 FORKSERVER_PRELOAD = ["__main__", "stable_baselines3.common.vec_env.subproc_vec_env"]
