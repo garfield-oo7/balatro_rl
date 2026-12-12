@@ -433,10 +433,159 @@ def compute_discard_menu_v2(live, phase: str, bounds, table: list, size: int, dr
     return p, ratio
 
 
+# ------------------------------------------------------------------------------------------------- obs v3 (S2)
+# Build plan 2.1 (the `v3` key) and 2.3 (the public-information fixes); the native twin is public.rs's v3 section.
+# Everything here runs only under obs v3 and reads one snapshot dict `d` (`Game.to_dict()`, the step's
+# `rust_shop_state.snapshot_of(cache).d`).
+
+#: the 28 boss keys in jackdaw's blind order (jackdaw_data::BLINDS minus bl_small, bl_big; public.rs BOSS_KEYS)
+BOSS_KEYS = ("bl_hook", "bl_ox", "bl_house", "bl_wall", "bl_wheel", "bl_arm", "bl_club", "bl_fish", "bl_psychic",
+             "bl_goad", "bl_water", "bl_window", "bl_manacle", "bl_eye", "bl_mouth", "bl_plant", "bl_serpent",
+             "bl_pillar", "bl_needle", "bl_head", "bl_tooth", "bl_flint", "bl_mark", "bl_final_acorn", "bl_final_leaf",
+             "bl_final_vessel", "bl_final_heart", "bl_final_bell")
+#: the 24 tag keys, sorted (jackdaw-env observation.rs TAG_KEYS)
+TAG_KEYS = ("tag_boss", "tag_buffoon", "tag_charm", "tag_coupon", "tag_d_six", "tag_double", "tag_economy",
+            "tag_ethereal", "tag_foil", "tag_garbage", "tag_handy", "tag_holo", "tag_investment", "tag_juggle",
+            "tag_meteor", "tag_negative", "tag_orbital", "tag_polychrome", "tag_rare", "tag_skip", "tag_standard",
+            "tag_top_up", "tag_uncommon", "tag_voucher")
+V3_ENHANCEMENTS = ("m_bonus", "m_mult", "m_wild", "m_glass", "m_steel", "m_stone", "m_gold", "m_lucky")
+V3_EDITIONS = ("foil", "holo", "polychrome")
+V3_SEALS = ("Gold", "Red", "Blue", "Purple")
+#: the `v3` key's slices (build plan 2.1)
+V3_SLICES = {"boss": slice(0, 28), "active_boss": slice(28, 56), "tag_small": slice(56, 80), "tag_big": slice(80, 104),
+             "enhancement": slice(104, 112), "edition": slice(112, 115), "seal": slice(115, 119), "pool": slice(119, 120),
+             "fool": slice(120, 121), "obelisk": slice(121, 133), "obelisk_lead": slice(133, 134),
+             "mail": slice(134, 147), "castle": slice(147, 151), "ancient": slice(151, 155), "idol_rank": slice(155, 168),
+             "idol_suit": slice(168, 172), "todo": slice(172, 184)}
+OPEN, POOL, CONCEALED = "open", "pool", "concealed"
+_HAND_TYPES = ("High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush", "Full House", "Four of a Kind",
+               "Straight Flush", "Five of a Kind", "Flush House", "Flush Five")      # hand_features.HAND_TYPES
+
+
+def hidden_mode(d: dict) -> str:
+    """How hidden hand cards shape the deck-derived features under v3 (public.rs `HiddenMode`).
+
+    The real game's unseen pool (its "remaining" deck view) is the draw pile, the face-down hand cards and the cards
+    discarded face down this round under a live gated boss (Lua `ability.wheel_flipped`; notes/decisions/rust_port/
+    round29/facts/engine_facts.md A1-A3). jackdaw keeps no such flag, so: CONCEALED (v2's gate-F zeroing) when a live,
+    not disabled, gated boss has seen a discard this round and the discard pile is not empty; else POOL (draw pile plus
+    face-down hand cards) when a hand card is face down; else OPEN (the draw pile, v2's F-off path)."""
+    b = d.get("blind")
+    live_gate = bool(b) and not b.get("disabled") and str(b.get("key")) in GATED_BOSSES
+    if live_gate and float(d["current_round"]["discards_used"]) > 0 and d["areas"]["discard"]:
+        return CONCEALED
+    return POOL if any(is_face_down(c) for c in d["areas"]["hand"]) else OPEN
+
+
+def unseen_pool(d: dict, mode: str) -> list:
+    """The draw pile, then (POOL) the face-down hand cards in hand order, as snapshot dicts; empty when CONCEALED."""
+    if mode == CONCEALED:
+        return []
+    deck = list(d["areas"]["deck"])
+    if mode == OPEN:
+        return deck
+    return deck + [c for c in d["areas"]["hand"] if is_face_down(c)]
+
+
+def scatter_global_v3(g: np.ndarray, game, hand: list, d: dict, mode: str) -> None:
+    """OPEN: v2's F-off path; CONCEALED: v2's F-on zeroing; POOL: HIST and proximity zero, outs over the unseen pool
+    (Stones out of the numerators)."""
+    if mode != POOL:
+        scatter_global(g, game, hand, mode == CONCEALED)
+        return
+    g[HIST] = 0.0
+    g[PROXIMITY] = 0.0
+    g[OUTS] = 0.0
+    _, _, suit, count, gaps = _draws_public(hand)
+    pool = unseen_pool(d, mode)
+    if not pool:
+        return
+    n = float(len(pool))
+    if suit is not None and count < 5:
+        g[OUTS.start] = sum(1 for c in pool if not is_stone(c) and _rank_suit(c)[1] == suit) / n
+    if gaps:
+        g[OUTS.start + 1] = sum(1 for c in pool if not is_stone(c) and gaps & (1 << _rank_suit(c)[0])) / n
+
+
+def tallies_v3(f: np.ndarray, game, d: dict, mode: str) -> None:
+    """hand_summary[28:46] rewritten: OPEN v2's tallies over the draw pile; POOL the same over the unseen pool ([45] its
+    size / 52); CONCEALED v2's gate-F tallies."""
+    f[28:46] = 0.0
+    if mode == POOL:
+        deck_tallies(f, unseen_pool(d, mode), False)
+    else:
+        deck_tallies(f, list(game.deck), mode == CONCEALED)
+
+
+def _offered(state) -> bool:
+    return state in ("Select", "Upcoming")
+
+
+def v3_key(d: dict, mode: str) -> np.ndarray:
+    """The `v3` key (build plan 2.1) from one snapshot dict; every value public, zero when not applicable."""
+    from jackdaw.env.observation import NUM_CENTER_KEYS, center_key_id
+    v = np.zeros(V3_SLICES["todo"].stop, dtype=np.float32)
+    rr = d["round_resets"]
+    boss = (rr.get("blind_choices") or {}).get("Boss")
+    if boss in BOSS_KEYS:
+        v[BOSS_KEYS.index(boss)] = 1.0
+    b = d.get("blind")
+    if d["phase"] in ("selecting_hand", "round_eval") and b and b.get("key") in BOSS_KEYS:
+        v[28 + BOSS_KEYS.index(b["key"])] = 1.0
+    tags = rr.get("blind_tags")
+    if tags:
+        for slot, off in (("Small", 56), ("Big", 80)):
+            t = tags.get(slot)
+            if _offered(rr["blind_states"][slot]) and t in TAG_KEYS:
+                v[off + TAG_KEYS.index(t)] = 1.0
+    if mode != CONCEALED:
+        pool = unseen_pool(d, mode)
+        enh, edi, seal = [0] * 8, [0] * 3, [0] * 4
+        for c in pool:
+            if c.get("center") in V3_ENHANCEMENTS:
+                enh[V3_ENHANCEMENTS.index(c["center"])] += 1
+            e = c.get("edition")
+            if e and e.get("type") in V3_EDITIONS:
+                edi[V3_EDITIONS.index(e["type"])] += 1
+            if c.get("seal") in V3_SEALS:
+                seal[V3_SEALS.index(c["seal"])] += 1
+        for off, counts in ((104, enh), (112, edi), (115, seal)):
+            for i, n in enumerate(counts):
+                v[off + i] = n / 52
+        v[119] = len(pool) / 52
+    ltp = d["game"].get("last_tarot_planet")
+    if ltp:
+        v[120] = center_key_id(ltp) / NUM_CENTER_KEYS
+    played = [float(d["hands"][h]["played"]) for h in _HAND_TYPES]
+    ranked = sorted(played, reverse=True)
+    if ranked[0] > 0:
+        for i, p in enumerate(played):
+            if p == ranked[0]:
+                v[121 + i] = 1.0
+        v[133] = (ranked[0] - ranked[1]) / 10
+    cr = d["current_round"]
+    held = {c["center"] for c in d["areas"]["jokers"]}
+    if "j_mail" in held:
+        v[134 + int(cr["mail_card"]["id"]) - 2] = 1.0
+    if "j_castle" in held:
+        v[147 + SUITS_ENC[cr["castle_card"]["suit"]]] = 1.0
+    if "j_ancient" in held and cr["ancient_card"]["suit"] is not None:
+        v[151 + SUITS_ENC[cr["ancient_card"]["suit"]]] = 1.0
+    if "j_idol" in held:
+        v[155 + int(cr["idol_card"]["id"]) - 2] = 1.0
+        v[168 + SUITS_ENC[cr["idol_card"]["suit"]]] = 1.0
+    for c in d["areas"]["jokers"]:
+        h = (c.get("ability") or {}).get("to_do_poker_hand") if c["center"] == "j_todo_list" else None
+        if h in _HAND_TYPES:
+            v[172 + _HAND_TYPES.index(h)] = 1.0
+    return v
+
+
 __all__ = ["FaceDownOutsideGate", "GATED_BOSSES", "OBS_VERSIONS", "S9_SEED", "STONE_SUPPRESS", "TALLY_SUPPRESS",
            "check_fail_closed", "check_version", "is_public", "compute_discard_menu_v2", "deck_tallies", "draw_gaps_v2", "gate_f",
            "gate_j", "keep_priority", "keep_sets_v2", "owns_stone", "public_key", "public_pool", "scatter_global",
-           "scores_allowed", "scrub_card_rows", "scrub_shop_card", "state_seed_v2", "structural_combos_v2"]
+           "scores_allowed", "scrub_card_rows", "scrub_shop_card", "state_seed_v2", "structural_combos_v2",
+           "BOSS_KEYS", "TAG_KEYS", "V3_SLICES", "hidden_mode", "scatter_global_v3", "tallies_v3", "unseen_pool", "v3_key"]
 
 
 #: the files whose code defines obs v2 on the evaluation route (plan section 5: the v2 digest enters the panel cache
