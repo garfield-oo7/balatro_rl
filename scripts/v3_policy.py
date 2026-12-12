@@ -1,19 +1,28 @@
-"""v3.0 policy (notes/decisions/v3/build_plan.md 2.6): ShopHeadPolicy built from scratch plus a pooled shop-aware critic.
+"""v3.0 policy (notes/decisions/v3/build_plan.md 2.2, 2.6): ShopHeadPolicy built from scratch plus a pooled shop-aware critic.
 
-Actor: exactly ShopHeadPolicy with offers=True (menu bias, slot head, shop head over the first n_rows indices). Its
-trunk is LayerNorm over the flattened observation (every key but shop_actions, ShopFreeExtractor), then net_arch
-[128, 128] with SiLU.
+The shop rows come in one of two layouts, read from the observation space:
+
+    reference (obs v3, build plan 2.2): shop_base (64, 63), shop_cards (32, 15), shop_refs (A, 4) with A the action count.
+        Action i is a shop entry when shop_refs[i, 0] > 0; its row is rebuilt as
+            [shop_base[base - 1] with NCARDS = n_targets / 5, shop_cards[t1 - 1], shop_cards[t2 - 1], shop_cards[t3 - 1]]
+        (108 wide, zeros for an absent target). Only these populated (decision, action) pairs are gathered and scored.
+    dense (obs v2, and S0's v3 placeholder): shop_actions (n_rows, width), row i describes action i, VALID column 61.
+
+Actor: ShopHeadPolicy with offers=True (menu bias, slot head, shop head). Its trunk is LayerNorm over the flattened
+observation without the shop-row keys, then net_arch [128, 128] with SiLU. In the shop and pack_opening phases the
+head scores each populated row ([row without KEY, key_emb(KEY)] + context projection, 64-64-1 tanh) and every other
+action index gets NEG; the dense layout keeps ShopHeadPolicy's dense scoring of the first n_rows indices.
 
 Critic, with its own features extractor, embedding and layers (no gradient reaches the actor's key_emb or trunk):
 
-    input = the flattened observation without the five menu* keys and shop_actions
-            + masked sum and masked max over valid shop_actions rows (VALID column) of
-              SiLU(Linear([row without the KEY column, vf_key_emb(KEY)], VF_ROW))   (zeros when no row is valid)
-            + masked sum of vf_key_emb over the held jokers (obs joker[..., 0] * NUM_CENTER_KEYS, count entity_counts[:, 1])
+    input = the flattened observation without the five menu* keys and the shop-row keys
+            + sum and max over the decision's populated shop rows (phase-gated, as the actor's) of
+              SiLU(Linear([row without the KEY column, vf_key_emb(KEY)], VF_ROW))   (zeros when there is none)
+            + sum of vf_key_emb over the held jokers (obs joker[..., 0] * NUM_CENTER_KEYS, count entity_counts[:, 1])
 
-then LayerNorm and its own net_arch [128, 128] with SiLU, then SB3's value_net. Every width (rows, columns, joker
-rows, key sizes) is read from the observation space, so the same class serves obs v2 (shop_actions (32, 62)) and obs
-v3 (shop_actions (192, 93), joker (8, 15), the v3 key). Columns 0-61 keep their meaning in v3 (KEY 58, VALID 61).
+then LayerNorm and its own net_arch [128, 128] with SiLU, then SB3's value_net. Both the actor head and the critic run
+their row layers on the packed populated rows only (gather, then index_add / scatter_reduce back), never on every
+action slot, and the observation is preprocessed once for both extractors.
 
 Models load with MaskablePPO.load as long as this module is importable as `v3_policy` (every script puts scripts/ on
 sys.path).
@@ -24,15 +33,76 @@ from typing import Any
 
 import gymnasium as gym
 import torch as th
+import torch.nn.functional as F
 from stable_baselines3.common.policies import BaseModel
-from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
+from stable_baselines3.common.preprocessing import preprocess_obs
+from stable_baselines3.common.torch_layers import BaseFeaturesExtractor, CombinedExtractor
 
-from shop_head import E_JOKER, EMB, ShopHeadPolicy
-from shop_view import KEY, VALID
+from shop_head import E_JOKER, EMB, G_PHASE_PACK, G_PHASE_SHOP, NEG, ShopHeadPolicy
+from shop_view import KEY, NCARDS, VALID
+from slot_head import SlotHeadPolicy
 
 MENU_KEYS = ("menu", "menu_high", "menu_hidden", "menu_discard", "menu_discard_ratio")
+REF_KEYS = ("shop_base", "shop_cards", "shop_refs")
+ROW_KEYS = REF_KEYS + ("shop_actions",)    # the shop-row keys: read by the head and the critic pooling, never flattened
 VF_ROW = 64                         # width of one encoded shop row in the critic
 NET_ARCH = [128, 128]
+
+
+def is_reference(space: gym.spaces.Dict) -> bool:
+    """True for the reference layout (shop_base, shop_cards, shop_refs), False for the dense shop_actions key."""
+    sp = space.spaces
+    if ("shop_refs" in sp) == ("shop_actions" in sp) or ("shop_refs" in sp and not all(k in sp for k in REF_KEYS)):
+        raise ValueError(f"V3Policy needs either {REF_KEYS} or shop_actions in the observation space, got {sorted(sp)}")
+    return "shop_refs" in sp
+
+
+def row_shape(space: gym.spaces.Dict) -> tuple[int, int]:
+    """(action indices with a row, row width with the KEY column)."""
+    sp = space.spaces
+    if is_reference(space):
+        n_targets = sp["shop_refs"].shape[1] - 1
+        return sp["shop_refs"].shape[0], sp["shop_base"].shape[1] + n_targets * sp["shop_cards"].shape[1]
+    n_rows, width = sp["shop_actions"].shape
+    return n_rows, width
+
+
+def shop_phase(obs: dict) -> th.Tensor:
+    """(B,) bool: the decision is in the shop or pack_opening phase."""
+    g = obs["global"]
+    return (g[:, G_PHASE_SHOP] > 0.5) | (g[:, G_PHASE_PACK] > 0.5)
+
+
+def shop_rows(obs: dict) -> tuple[th.Tensor, th.Tensor, th.Tensor]:
+    """The populated shop entries of the shop and pack_opening decisions, packed: (b, a, rows) with b the decision,
+    a the action index and rows (P, width) each entry's row with the KEY column. Reference layout: shop_refs[b, a, 0] > 0,
+    row rebuilt from shop_base and shop_cards; dense layout: shop_actions[b, a, VALID] > 0.5. Rows keep the obs dtype
+    (float32 after SB3's preprocessing)."""
+    shop = shop_phase(obs)
+    if "shop_refs" in obs:
+        refs = obs["shop_refs"]
+        b, a = th.nonzero((refs[..., 0] > 0.5) & shop.unsqueeze(1), as_tuple=True)
+        r = th.round(refs[b, a]).long()
+        base = obs["shop_base"][b, r[:, 0] - 1]
+        cards = F.pad(obs["shop_cards"], (0, 0, 1, 0))[b.unsqueeze(1), r[:, 1:]]     # index 0: a zero row
+        n = (r[:, 1:] > 0).sum(1, keepdim=True).to(base.dtype) / 5
+        return b, a, th.cat([base[:, :NCARDS], n, base[:, NCARDS + 1:], cards.flatten(1)], 1)
+    sa = obs["shop_actions"]
+    b, a = th.nonzero((sa[..., VALID] > 0.5) & shop.unsqueeze(1), as_tuple=True)
+    return b, a, sa[b, a]
+
+
+def key_inputs(rows: th.Tensor, emb: th.nn.Embedding) -> th.Tensor:
+    """A row's layer input: the row without its KEY column, then the embedding of that center key."""
+    key = th.round(rows[..., KEY]).long().clamp(0, emb.num_embeddings - 1)
+    return th.cat([rows[..., :KEY], rows[..., KEY + 1:], emb(key)], -1)
+
+
+class V3ActorExtractor(CombinedExtractor):
+    """CombinedExtractor over every key but the shop-row keys, in the space's own (sorted) order."""
+
+    def __init__(self, observation_space: gym.spaces.Dict, **kwargs: Any) -> None:
+        super().__init__(gym.spaces.Dict({k: v for k, v in observation_space.spaces.items() if k not in ROW_KEYS}), **kwargs)
 
 
 class V3CriticExtractor(BaseFeaturesExtractor):
@@ -41,22 +111,27 @@ class V3CriticExtractor(BaseFeaturesExtractor):
     def __init__(self, observation_space: gym.spaces.Dict) -> None:
         from jackdaw.env.observation import NUM_CENTER_KEYS
         sp = observation_space.spaces
-        flat_keys = [k for k in sp if k not in MENU_KEYS and k != "shop_actions"]
+        flat_keys = [k for k in sp if k not in MENU_KEYS and k not in ROW_KEYS]
         flat = sum(int(th.tensor(sp[k].shape).prod()) for k in flat_keys)
         super().__init__(observation_space, flat + 2 * VF_ROW + EMB)
         self.flat_keys = flat_keys
         self.n_keys = NUM_CENTER_KEYS
         self.vf_key_emb = th.nn.Embedding(NUM_CENTER_KEYS + 1, EMB, padding_idx=0)
-        self.vf_shop_row = th.nn.Linear(sp["shop_actions"].shape[1] - 1 + EMB, VF_ROW)
+        self.vf_shop_row = th.nn.Linear(row_shape(observation_space)[1] - 1 + EMB, VF_ROW)
+
+    def pool_rows(self, obs: dict, n: int) -> tuple[th.Tensor, th.Tensor]:
+        """(n, VF_ROW) sum and max of the encoded populated rows per decision; zeros where a decision has none
+        (SiLU dips below 0, so an empty max is zero by construction, not by clamping)."""
+        b, _, rows = shop_rows(obs)
+        h = F.silu(self.vf_shop_row(key_inputs(rows, self.vf_key_emb)))
+        zero = h.new_zeros(n, VF_ROW)
+        total = zero.index_add(0, b, h)
+        top = zero.scatter_reduce(0, b.unsqueeze(1).expand_as(h), h, "amax", include_self=False)
+        return total, top
 
     def forward(self, obs: dict) -> th.Tensor:
         flat = th.cat([obs[k].flatten(1) for k in self.flat_keys], 1)
-        sa = obs["shop_actions"]
-        key = th.round(sa[..., KEY]).long().clamp(0, self.n_keys)
-        h = th.nn.functional.silu(self.vf_shop_row(th.cat([sa[..., :KEY], sa[..., KEY + 1:], self.vf_key_emb(key)], -1)))
-        valid = (sa[..., VALID] > 0.5).unsqueeze(-1)
-        total = (h * valid).sum(1)
-        top = th.where(valid.any(1), h.masked_fill(~valid, -1e9).amax(1), 0.0)   # SiLU dips below 0: zero only by mask
+        total, top = self.pool_rows(obs, flat.shape[0])
         jk = th.round(obs["joker"][..., 0] * self.n_keys).long().clamp(0, self.n_keys)
         held = (th.arange(jk.shape[1]) < th.round(obs["entity_counts"][:, E_JOKER]).unsqueeze(1)).unsqueeze(-1)
         return th.cat([flat, total, top, (self.vf_key_emb(jk) * held).sum(1)], 1)
@@ -95,11 +170,20 @@ class V3Policy(ShopHeadPolicy):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         if kwargs.get("share_features_extractor", False):
             raise ValueError("V3Policy's critic has its own features extractor (share_features_extractor=False)")
+        if kwargs.get("sell_rule") is not None:
+            raise ValueError("V3Policy plays every decision itself: no sell_rule")
         kwargs["share_features_extractor"] = False
         kwargs.setdefault("offers", True)
         kwargs.setdefault("net_arch", list(NET_ARCH))
         kwargs.setdefault("activation_fn", th.nn.SiLU)
+        kwargs.setdefault("features_extractor_class", V3ActorExtractor)
         super().__init__(*args, **kwargs)
+        self.reference = is_reference(self.observation_space)
+        if self.swaps:
+            raise ValueError("V3Policy has no shop08 swap column (shop_actions width 63)")
+
+    def _shop_row_shape(self) -> tuple[int, int]:
+        return row_shape(self.observation_space)
 
     def _build_mlp_extractor(self) -> None:
         # runs inside ActorCriticPolicy._build, before action_net, value_net, the ortho init and the optimizer
@@ -107,6 +191,26 @@ class V3Policy(ShopHeadPolicy):
         self.mlp_extractor = V3Trunk(self.features_dim, self.vf_features_extractor.features_dim, self.net_arch,
                                      self.activation_fn)
 
+    def extract_features(self, obs, features_extractor=None) -> tuple[th.Tensor, th.Tensor]:
+        # sb3-contrib's version preprocesses the observation once per extractor; one pass feeds both
+        pre = preprocess_obs(obs, self.observation_space, normalize_images=self.normalize_images)
+        return self.pi_features_extractor(pre), self.vf_features_extractor(pre)
+
     def extract_latent(self, obs) -> th.Tensor:
         # SlotHeadPolicy's version asks the maskable policy for one extractor, which returns both when not shared
         return self.mlp_extractor.forward_actor(BaseModel.extract_features(self, obs, self.pi_features_extractor))
+
+    def _logits_from_latent(self, latent_pi: th.Tensor) -> th.Tensor:
+        if not self.reference:
+            return super()._logits_from_latent(latent_pi)
+        obs = self._shop_obs
+        self._shop_obs = None
+        logits = SlotHeadPolicy._logits_from_latent(self, latent_pi)
+        if obs is None:
+            return logits
+        shop = shop_phase(obs)
+        if not shop.any():
+            return logits
+        b, a, rows = shop_rows(obs)
+        z = self.score_rows(rows, self.shop_context(obs, latent_pi)[b])
+        return th.where(shop.unsqueeze(1), NEG, logits).index_put((b, a), z)
