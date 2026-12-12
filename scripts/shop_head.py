@@ -86,9 +86,10 @@ class ShopHeadPolicy(SlotHeadPolicy):
         sp = self.observation_space.spaces
         latent = self.mlp_extractor.latent_dim_pi
         ctx = latent + sp["global"].shape[0] + int(th.tensor(sp["joker"].shape).prod()) + int(th.tensor(sp["consumable"].shape).prod()) + EMB + (2 * OFFER if offers else 0)
+        n_rows, width = self._shop_row_shape()
         self.key_emb = th.nn.Embedding(NUM_CENTER_KEYS + 1, EMB, padding_idx=0)
         # the row width comes from the space: 62 for every model before shop08, 63 with the SWAP column (shop08r)
-        self.shop_row = th.nn.Linear(sp["shop_actions"].shape[1] - 1 + EMB, HIDDEN)
+        self.shop_row = th.nn.Linear(width - 1 + EMB, HIDDEN)
         self.shop_ctx = th.nn.Linear(ctx, HIDDEN, bias=False)
         self.shop_mid = th.nn.Linear(HIDDEN, HIDDEN)
         self.shop_out = th.nn.Linear(HIDDEN, 1)
@@ -96,15 +97,20 @@ class ShopHeadPolicy(SlotHeadPolicy):
         th.nn.init.zeros_(self.shop_out.bias)
         if offers:
             self.shop_offer = th.nn.Linear(EMB + sp["shop_item"].shape[1] - 1, OFFER)
-        self.n_rows = sp["shop_actions"].shape[0]
+        self.n_rows = n_rows
         # shop08 amendment AM1 (Sol A3 escalation r1 finding 2): with the SWAP column (63-column rows, shop08r only) one
         # learnable scalar added to the head's logit of every row whose SWAP column is 1; set at migration
         # (scripts/shop08_migrate.py) and trained with the head. 62-column policies have no such parameter.
-        self.swaps = sp["shop_actions"].shape[1] == N_FEATURES_SWAPS
+        self.swaps = width == N_FEATURES_SWAPS
         if self.swaps:
             self.shop_swap_bias = th.nn.Parameter(th.zeros(()))
         self._shop_obs: dict | None = None
         self.optimizer = self.optimizer_class(self.parameters(), lr=self.optimizer.param_groups[0]["lr"], **self.optimizer_kwargs)
+
+    def _shop_row_shape(self) -> tuple[int, int]:
+        """(action indices the head scores, row width with the KEY column), read from the observation space."""
+        n_rows, width = self.observation_space.spaces["shop_actions"].shape
+        return n_rows, width
 
     def head_parameters(self):
         out = [p for name in HEAD_MODULES if hasattr(self, name) for p in getattr(self, name).parameters()]
@@ -125,18 +131,26 @@ class ShopHeadPolicy(SlotHeadPolicy):
         self._shop_obs = obs            # stashed beside the menu and the slot obs, consumed once by _logits_from_latent
         return super()._bias_inputs(obs)
 
-    def shop_logits(self, obs: dict, latent: th.Tensor) -> th.Tensor:
-        """(B, n_rows) head logits for every decision in the batch, whatever its phase."""
-        sa = obs["shop_actions"].float()
-        key = th.round(sa[..., KEY]).long().clamp(0, self.n_keys)
-        rows = th.cat([sa[..., :KEY], sa[..., KEY + 1:], self.key_emb(key)], -1)
+    def shop_context(self, obs: dict, latent: th.Tensor) -> th.Tensor:
+        """(B, HIDDEN) the context's projection: one per decision, added to every row's hidden layer."""
         jk = th.round(obs["joker"][..., 0].float() * self.n_keys).long().clamp(0, self.n_keys)
         held = (th.arange(jk.shape[1]) < th.round(obs["entity_counts"][:, E_JOKER]).unsqueeze(1)).float()
         pooled = (self.key_emb(jk) * held.unsqueeze(-1)).sum(1)
         ctx = th.cat([latent, obs["global"].float(), obs["joker"].float().flatten(1), obs["consumable"].float().flatten(1), pooled]
                        + ([self.offer_pool(obs)] if self.offers else []), -1)
-        h = th.tanh(self.shop_row(rows) + self.shop_ctx(ctx).unsqueeze(1))
-        z = self.shop_out(th.tanh(self.shop_mid(h))).squeeze(-1)
+        return self.shop_ctx(ctx)
+
+    def score_rows(self, rows: th.Tensor, ctx: th.Tensor) -> th.Tensor:
+        """Head logits of shop rows (..., width) with the KEY column, given the context projection broadcast to (..., HIDDEN)."""
+        key = th.round(rows[..., KEY]).long().clamp(0, self.n_keys)
+        x = th.cat([rows[..., :KEY], rows[..., KEY + 1:], self.key_emb(key)], -1)
+        h = th.tanh(self.shop_row(x) + ctx)
+        return self.shop_out(th.tanh(self.shop_mid(h))).squeeze(-1)
+
+    def shop_logits(self, obs: dict, latent: th.Tensor) -> th.Tensor:
+        """(B, n_rows) head logits for every decision in the batch, whatever its phase."""
+        sa = obs["shop_actions"].float()
+        z = self.score_rows(sa, self.shop_context(obs, latent).unsqueeze(1))
         if self.swaps:                                     # shop08 AM1: the swap-only logit offset
             z = z + self.shop_swap_bias * sa[..., SWAP]
         return z

@@ -40,12 +40,20 @@ BASE = ["--policy", "v3", "--native", "--discard-menu", "--shop-actions", "--obs
 HAS_SETTER = hasattr(NativeVecEnv, "set_episode_count")
 
 
+def env_of(version: str) -> dict:
+    """ENV at an obs version; v3 takes the v3 action count (v3_shapes.ACTIONS_V3)."""
+    from v3_shapes import ACTIONS_V3
+    return {**ENV, "obs_version": version, **({"actions": ACTIONS_V3} if version == "v3" else {})}
+
+
 def has_obs_v3() -> bool:
     try:
-        NativeVecEnv(["V3PROBE"], **{**ENV, "obs_version": "v3"}).close()
+        NativeVecEnv(["V3PROBE"], **env_of("v3")).close()
         return True
-    except ValueError:
-        return False
+    except ValueError as e:
+        if str(e).startswith("obs_version must be one of"):     # a module from before S0
+            return False
+        raise                                   # a v3 module that refuses these settings is a failure, not a skip
 
 
 @pytest.fixture(params=["v2", "v3"])
@@ -54,8 +62,10 @@ def obs(request):
     v3 shop rows too, build plan 2.8)."""
     if request.param == "v3" and not has_obs_v3():
         pytest.skip("this balatro_native has no obs v3 (S0, build plan 4.1)")
-    return {"env": {**ENV, "obs_version": request.param},
-            "argv": [a if a != "v2" else request.param for a in BASE]}
+    env = env_of(request.param)
+    argv = [a if a != "v2" else request.param for a in BASE]
+    argv[argv.index("--actions") + 1] = str(env["actions"])
+    return {"env": env, "argv": argv}
 
 
 def emulated_set_episode_count(self, i: int, n: int) -> None:
