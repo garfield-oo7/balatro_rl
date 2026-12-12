@@ -18,11 +18,13 @@ Plan: `build_plan.md`. Decisions: `decisions.md`. Branch `v3-build` (pushed afte
 | S5 V3Policy over reference rows, packed compute | `t3/build-s5-reference-shop-rows` 45e9805d | packed = dense to 1e-6; Linux minibatch 8.3 s -> 0.76 s (B=512) |
 | Integration 61e11752 .. 1497a5d02 | | one digest re-pin; AO1 exposure off for v3 + startup check; end-to-end test (tiny v3 run -> v3_eval); 507 passed, 1 known failure (round30 needs a runs/ manifest absent on Linux); golden v1/v2 identical; cargo tests pass |
 
+## Checks done after integration
+- A9: route parity with the official 0.2.3 wheel (sha256 07d093d1..., `official: True`, venv `py-v3official`): test_v3_parity, test_v3_public, test_v3_actions, test_v3_reward, test_v3_integration 158 passed.
+
 ## Running
 | Check | |
 |---|---|
 | Astra blockers-only review r1 | `advisor/v3_build_review_astra_r1.md` |
-| A9 route parity with the official 0.2.3 wheel | venv `py-v3official` |
 
 ## Known risk for the first night
 Update speed: with 2,304 actions the slot head and the five menus dominate a minibatch (S5 report). The Mac A6 check
