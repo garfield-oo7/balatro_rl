@@ -624,16 +624,21 @@ def check_effective_v3(model, args, sched) -> dict:
     env = model.get_env()
     vn, jl = v3t.layer_of(env, VecNormalize), v3t.layer_of(env, JokerOrderLayer)
     t = int(model.num_timesteps)
+    vec, n = v3t.base_of(env)._vec, model.n_envs  # noqa: SLF001 (the native env's own settings, per env)
     have = {"policy": type(model.policy).__name__, "gamma": model.gamma, "gae_lambda": model.gae_lambda,
             "n_steps": model.n_steps, "batch_size": model.batch_size, "n_epochs": model.n_epochs, "n_envs": model.n_envs,
             "learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "obs_version": v3t.base_of(env).obs_version,
             "joker_layer": None if jl is None else jl.mode, "net_arch": arch(model.policy.net_arch),
-            "norm_reward": None if vn is None else [vn.norm_obs, vn.norm_reward, vn.clip_reward, vn.gamma]}
+            "norm_reward": None if vn is None else [vn.norm_obs, vn.norm_reward, vn.clip_reward, vn.gamma],
+            "reward_mode": [vec.reward_mode(i) for i in range(n)], "shop_visit_cap": [vec.shop_visit_cap(i) for i in range(n)],
+            "max_steps": [int(vec.configured_max_steps(i)) for i in range(n)]}
     want = {"policy": "V3Policy", "gamma": args.gamma, "gae_lambda": getattr(args, "gae_lambda", 0.95),
             "n_steps": args.n_steps, "batch_size": args.batch_size, "n_epochs": args.n_epochs, "n_envs": args.n_envs,
             "learning_rate": sched.lr_at(t), "ent_coef": sched.ent_at(t), "obs_version": obs_version(args),
             "joker_layer": getattr(args, "joker_layer", None), "net_arch": arch(policy_kwargs_of(args).get("net_arch", NET_ARCH)),
-            "norm_reward": [False, True, V3_CLIP_REWARD, args.gamma] if getattr(args, "norm_reward", False) else None}
+            "norm_reward": [False, True, V3_CLIP_REWARD, args.gamma] if getattr(args, "norm_reward", False) else None,
+            "reward_mode": [getattr(args, "reward", "legacy")] * n, "shop_visit_cap": [getattr(args, "shop_visit_cap", None)] * n,
+            "max_steps": [args.max_steps] * n}
     bad = {k: (want[k], have[k]) for k in want if want[k] != have[k]}
     if bad:
         raise SystemExit(f"--policy v3: the model or env differs from the flags and manifest (want, have): {bad}")

@@ -9,6 +9,7 @@ The v3 build's S0 scaffold (`notes/decisions/v3/build_plan.md`, commit aefb1478a
 the same way: `native/` and the v2 sources equal that commit exactly and the digest is S0's. Its v1/v2 outputs are
 byte-identical to the base's (`notes/decisions/v3/s0/golden_v12.py`). Each later v3 builder that edits these files
 replaces this pin deliberately.
+Re-pinned at v3 S3 (reward modes, visit cap; daf1c963b): golden_v12 still identical to c9893ee78's output.
 """
 from __future__ import annotations
 

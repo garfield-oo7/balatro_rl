@@ -37,12 +37,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 def test_reward_constants_and_score_keys():
     import inspect
 
-    from balatro_wrappers import RunWrapper
+    from balatro_wrappers import REWARD_TABLES, RunWrapper
     from hand_features import HandSummaryWrapper
     p = inspect.signature(RunWrapper.__init__).parameters
-    got = {k: p[k].default for k in ("r_blind", "r_ante", "r_win", "r_loss", "r_step", "r_truncation", "mask_idle", "max_agent_steps")}
-    assert got == {"r_blind": 1.0, "r_ante": 1.0, "r_win": 10.0, "r_loss": -1.0, "r_step": -0.02, "r_truncation": 0.0,
-                   "mask_idle": True, "max_agent_steps": None}
+    # v3 S3 moved the r_* defaults into one table per mode; the legacy (default) table holds the same values
+    got = {k: p[k].default for k in ("mask_idle", "max_agent_steps", "reward_mode")}
+    assert got == {"mask_idle": True, "max_agent_steps": None, "reward_mode": "legacy"}
+    assert REWARD_TABLES["legacy"]._asdict() == {"step": -0.02, "blind": 1.0, "ante": 1.0, "win": 10.0, "loss": -1.0,
+                                                 "truncation": 0.0, "ladder": False}
     assert HandSummaryWrapper.SCORE_KEYS == ("checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained")
 
 

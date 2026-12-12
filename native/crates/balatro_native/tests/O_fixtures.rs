@@ -15,7 +15,7 @@ use balatro_native::env::{BaseEnv, BaseObs, BaseStep, encode_base, prefix_mask};
 use balatro_native::fixtures::{FxReader, FxRecord, fixture_files};
 use balatro_native::nprng::NpRng;
 use balatro_native::obscompat::{
-    ObsCompat, RunWrapperState, ScoreCheck, Scored, best_hand_base_score, hide_in_base_obs, pending_check,
+    ObsCompat, Rules, RunWrapperState, ScoreCheck, Scored, best_hand_base_score, hide_in_base_obs, pending_check,
     record_check, score_counters_info,
 };
 use balatro_native::types::{D_GLOBAL, Info, InfoValue, TableEntry};
@@ -310,12 +310,12 @@ fn replay_record(
             base.set_game(prev_game.clone());
             base.episode_count = prev_counters["episode_count"].as_u64().unwrap();
             base.step_count = prev_counters["step_count"].as_u64().unwrap();
-            let (r, i) = st.run.dead_end(&prev_game, a, prev_table.len(), &base).unwrap();
+            let (r, i) = st.run.dead_end(Rules::default(), &prev_game, a, prev_table.len(), &base).unwrap();
             (reward, term, trunc, inf) = (r, false, true, i);
             glob = st.last_base;
         } else {
             let entry: TableEntry = prev_table[a].clone();
-            st.run.before_step(&entry);
+            st.run.before_step(&entry, prev_game.gs.phase, Rules::default());
             glob = base_global(enc, &game);
             let prev_summary = StateSummary::of(&prev_game);
             let oc_before = st.oc.clone();
@@ -341,7 +341,7 @@ fn replay_record(
             base.step_count = step_count;
             let bs = BaseStep { terminated: b_term, truncated: b_trunc, not_ported };
             inf = base.step_info(&bs, prefix_mask(table.len(), actions));
-            let (r, te, tr) = st.run.after_step(&game, b_term, b_trunc, &mut inf).expect("after_step");
+            let (r, te, tr) = st.run.after_step(Rules::default(), &game, Some(&prev_summary), b_term, b_trunc, &mut inf).expect("after_step");
             (reward, term, trunc) = (r, te, tr);
         }
         // HandSummaryWrapper: the score check (this record's last_score) or the counters at the episode end.

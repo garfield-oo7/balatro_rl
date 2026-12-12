@@ -266,24 +266,27 @@ def test_t1_no_step_penalty():
         assert x["L"][1][0] == x["V"][1][0] == np.float32(x["py"][1]) == np.float32(-0.02), name
 
 
-#: T4 pins, taken at the pre-Stage-C base 9db93b3e6: the native reward unit (`obscompat.rs` R_* constants and the reward
-#: terms of `after_step_from`, base `after_step`) and the evaluation route's `RunWrapper.step` (its reward)
-REWARD_UNIT_SHA256 = "b0b2aac6bebdebb3b2652501d8b2c80e7ef86b4684f4e2f9ff2d189529b1f681"
-RUNWRAPPER_STEP_SHA256 = "c06774876d2268a3782435502419a2f454c0949b6f33f39e73bc2b222fb77058"
+#: T4 pins: the native reward unit (`obscompat.rs` reward tables and the reward terms of `after_step_from`) and the
+#: evaluation route's `RunWrapper.step` (its reward). Taken at the pre-Stage-C base 9db93b3e6; re-pinned deliberately at
+#: v3 S3 (build plan 2.5), which moved the R_* constants into one table per mode (legacy values unchanged) and added the
+#: v3 ladder, the visit counter's reset and the AO-free visit count. Legacy rewards are unchanged: golden_v12 (natural
+#: games on both routes, v1/v2 legacy, per-step reward bytes) is identical to c9893ee78's output (sha256 36003d0b...).
+REWARD_UNIT_SHA256 = "cd97822960a92f6c3be5c3a6f9e0bcfc005b0419654f2caa228525105357297d"
+RUNWRAPPER_STEP_SHA256 = "c6828bfc954eece0716f8d8e9ff98fa52ae47a7b51ec1bc74fbaf8ceb9381c39"
 
 
 def reward_unit(src: str) -> str:
-    """The R_* constants block and the reward terms (blind, ante, win/loss, truncation) of the step's reward."""
-    consts = src[src.index("pub const R_BLIND"):src.index("\n", src.index("pub const R_TRUNCATION"))]
+    """The reward tables (legacy and v3) and the reward terms (blind, ante, win/loss, truncation) of the step's reward."""
+    consts = src[src.index("pub const REWARD_LEGACY"):src.index("\n\n", src.index("pub const REWARD_V3"))]
     i = src.index('if self.prev_phase == "selecting_hand"', src.index("fn after_step_from("))
     return consts + "\n" + src[i:src.index("Ok((reward, terminated, truncated))", i)]
 
 
 def test_t4_reward_code_unchanged():
     """T4, the code half (prereg section 3; Sol code review r1 finding 5): no new reward term. The native reward unit
-    is byte-identical to the pre-Stage-C base (only its start value moved into `after_step_from`'s `r0`), its only two
-    callers start from R_STEP (an agent step) and 0.0 (a scripted step, as the evaluation route's `scripted`), and the
-    evaluation route's RunWrapper.step is the base's."""
+    is pinned (re-pinned at v3 S3, see the pins), its only two callers start from the mode's step term (an agent step)
+    and 0.0 (a scripted step, as the evaluation route's `scripted`), and the evaluation route's RunWrapper.step is
+    pinned."""
     import hashlib
     import inspect
     import re
@@ -291,7 +294,7 @@ def test_t4_reward_code_unchanged():
     import balatro_wrappers as bw
     src = (ROOT / "native/crates/balatro_native/src/obscompat.rs").read_text()
     assert hashlib.sha256(reward_unit(src).encode()).hexdigest() == REWARD_UNIT_SHA256
-    assert sorted(re.findall(r"self\.after_step_from\(([^,]+),", src)) == ["0.0", "R_STEP"]
+    assert sorted(re.findall(r"self\.after_step_from\(([^,]+),", src)) == ["0.0", "rules.reward.table().step"]
     assert hashlib.sha256(inspect.getsource(bw.RunWrapper.step).encode()).hexdigest() == RUNWRAPPER_STEP_SHA256
 
 
