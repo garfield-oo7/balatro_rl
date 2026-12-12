@@ -281,7 +281,8 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
             arr = game_obs.entities.get(name)
             padded = np.zeros((cap, feat_dim), dtype=np.float32)
             n = 0 if arr is None else min(arr.shape[0], cap)
-            padded[:n] = arr[:n]
+            if n:
+                padded[:n] = arr[:n]
             counts.append(n)
             obs[name] = padded
         obs["entity_counts"] = np.array(counts, dtype=np.float32)
