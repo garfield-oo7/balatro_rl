@@ -46,8 +46,8 @@ byte-for-byte as they are, so old models, goldens and parity tests keep passing.
 | `shop_item`, `pack_card` | (10, 9), (5, 15) | unchanged |
 | `entity_counts` | (5,), high `[8, 8, 4, 10, 5]` | joker/consumable caps |
 | `hand_summary` | (61,) | `[28:46]` tallies over the public unseen pool (2.3) |
-| `menu*` (5 keys) | (640,) | discard menu gated on live `discards_left` (2.3) |
-| `shop_actions` | (**192**, **93**) | 2.2 |
+| `menu*` (5 keys) | (**2304**,) | discard menu gated on live `discards_left` (2.3) |
+| `shop_base`, `shop_cards`, `shop_refs` | (64, 63), (32, 15), (2304, 4) | 2.2 (replace `shop_actions`) |
 | `v3` (new) | (**184**,) | below |
 
 `v3` layout (all public; zeros when not applicable):
@@ -76,16 +76,32 @@ The unseen pool is the draw pile plus face-down hand cards (deck view compositio
 game). Builders take the boss and tag key order from jackdaw's tables (28 boss keys = the 30 `bl_*` keys minus
 `bl_small`, `bl_big`; `TAG_KEYS` from `observation.rs:122`) and pin it with a test.
 
-### 2.2 Shop rows (v3)
+### 2.2 Shop rows (v3): reference storage (owner decision D-caps, 13 Dec; supersedes the 192 x 93 dense rows)
 
-- Rows: row i = table entry i for i < **192** (as today, larger cap). Rows filled in `shop` and `pack_opening`.
-- Columns 0-61 keep today's meaning (so `shop_head` constants KEY 58, VALID 61, TYPE 0-9 still hold).
-- Column **62**: BUYUSE type flag (type 22). A BuyAndUse row fills COST, AFFORD, the SHOP block and the CONS block of
-  the item it buys; NCARDS 0 (the engine picks its targets).
-- Columns **63-77**: TGT0, the public card row (15, v2-scrubbed) of the first target card in hand order.
-  Columns **78-92**: TGT1, the second target card. Zero when the row has fewer targets. For Death the first target
-  is the card converted and the second the card copied (left and right in hand order).
-- Over-cap counter `shop/table_over_cap/*` kept; the completeness test requires it to stay 0.
+P0 showed 192 rows and 640 actions overflow (`p0/report.md`). Two independent reviews (Astra, Neon:
+`advisor/v3_caps_review_{astra,neon}.md`) rejected keeping them and deferred two-step targeting to v3.1. The owner chose
+Astra's version: **2,304 actions** (`ACTIONS_V3`) and shop/pack rows stored as **references**:
+
+| Key | Shape | Content |
+|---|---|---|
+| `shop_base` | (64, 63) | one row per distinct (action type, entity) among the table's shop entries (types 5-14 and 22) in `shop` / `pack_opening`, in order of first appearance; columns 0-61 as today's row for that entry with NCARDS 0, column 62 BUYUSE (type 22) |
+| `shop_cards` | (32, 15) | public (v2-scrubbed, as the CARD block) rows of the hand cards by hand position |
+| `shop_refs` | (2304, 4) | per action index i: `[base, t1, t2, t3]`, one-based indices into `shop_base` and `shop_cards` (targets in hand order; 0 = absent); all zero for entries that are not shop entries and outside the two phases |
+
+All float32. The network rebuilds the 108-wide row of action i as `[shop_base[base] with NCARDS = n_targets / 5,
+shop_cards[t1], shop_cards[t2], shop_cards[t3]]` (zeros for absent targets) **only for populated refs**, scores those
+rows and scatters the logits to their action indices; every other index in the two phases gets NEG (as today past
+n_rows). The critic pools the same populated rows (sum and max), zero when there are none. Three targets cover every
+three-card Tarot (Astra: two fields tie 56 triples into 21). Death's first target is the converted card. Overflow of
+the 64 base rows or 32 cards is counted (`shop/ref_overflow`) and must be 0 in the checks; every legal shop move must
+have a ref (test). The dense `shop_actions` key is not emitted under v3.
+
+**Hand-play table:** under v3 the whole-table subsample never moves PlayHand/Discard: if the table exceeds `ACTIONS_V3`,
+the first `count(type <= 1)` entries are kept as they are and only the rest is subsampled; each such state is counted
+(`table/subsampled`, must be 0 in the checks). In-hand UseConsumable entries are still scored by index (known limit).
+
+**Compute (both reviews):** the actor's shop head and the critic run only on populated rows (gather/scatter), never on
+all 2,304 slots; `V3Policy.extract_features` must not preprocess (copy) the reference keys twice.
 
 ### 2.3 Public-information fixes (v3)
 
@@ -258,4 +274,4 @@ Branches: S4a `t3/v3-trainer-pooled-critic-resume` dad9537c1; S4b `t3/v3-ao1-eva
       `test_shop09_versioning::test_trained_version_registry_covers_ov2_models` (fails at c9893ee78).
 - [ ] Recipe line additions noted by S4a: `--policy v3 --discard-menu --shop-actions --timesteps --schedule-steps`,
       `--stop-at 07:40`, `--torch-threads 2 --native-threads 3`.
-- [ ] Owner decision on caps (P0): rows and actions constants.
+- [x] Owner decision on caps (13 Dec): (a2) Astra's reference storage, 2,304 actions (section 2.2).
