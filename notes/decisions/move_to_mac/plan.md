@@ -9,7 +9,7 @@ Use the Mac home at `~/personal_projects/balatro_rl`. All times below are SGT on
 The owner asked for the copy now and retirement by 10:00, and expressly approved deleting old Linux worktrees after verification.
 Training continues until 10:40 with a 10:50 backstop. No migration step may enter the live Mac job, change the home branch,
 run a build or test there before 11:00, or start training or evaluation. The run team can pause the copy.
-The owner's exact-path rule still protects removals beyond the expressly approved worktrees.
+The final scope is balatro_rl only. Keep the entire Linux backup and all other projects.
 Keep the Linux service available during cutover. No host shutdown, shared cache purge or T3 shutdown.
 
 ## Sequence and evidence
@@ -18,7 +18,7 @@ Keep the Linux service available during cutover. No host shutdown, shared cache 
    Keep T3 checkpoints local and preserve the local repository. The nightly team pushes its later heartbeats.
 2. [ ] Copy the home data and the two smaller backup directories first. Then copy all untracked and ignored worktree data,
    including Round 32, the nested review and old diagnostics. Include model evidence outside the home.
-   Enumerate with `git ls-files --others -z` in each checkout, including nested checkouts separately.
+   Enumerate with `git ls-files --others -z` in each checkout, including nested checkouts separately. Walk the 882 synthetic G5 repositories without their Git internals.
    Skip Git internals, environments, build caches, compiled Python caches and the active migration's own notes.
    Record symlink targets separately without following them. Count file contents in decimal GB.
 3. [ ] Use one `rsync -ptR --ignore-existing --files-from=LIST --rsync-path='nice -n 19 rsync'` over SSH
@@ -29,7 +29,7 @@ Keep the Linux service available during cutover. No host shutdown, shared cache 
 4. [ ] Check each file in `~/balatro_backup/from_mac` by content against Mac originals, archived files and prior backups.
    Use size to narrow candidates, then require equal SHA-256. Include the November lists and check `linux_only.sha256` on the Mac.
    Copy missing payloads only. Exclude Git metadata, caches and the legacy bundle from transfer. Record any gaps.
-   Keep the entire Linux second copy pending an independent backup decision.
+   Keep all of ~/balatro_backup/ as the owner requested.
 5. [ ] Read each transferred file on the Mac and on Linux. Require the same relative path, byte count and SHA-256.
    Commit `copy_manifest.tsv.gz` with path, bytes, sha256 and ok, plus a summary of omitted files and links.
    Recheck source paths and Git status before any cleanup. A new, changed or unreadable file blocks its checkout.
@@ -54,7 +54,7 @@ Keep the Linux service available during cutover. No host shutdown, shared cache 
 
 All rows are candidates. No row is cleared merely by its size. Nested entries count once in any total.
 The three protected paths are the v3-build, v3-night1-run and move-to-mac rows. Also hold the home and external scratch.
-The T3 worktree approval covers old, inactive checkouts under the project worktree root only.
+Apply the history check to every worktree and branch. Keep shared or unverified paths.
 
 | Check | Required proof |
 |---|---|
@@ -74,9 +74,33 @@ Use `git branch -d` only for a retired local work branch. Stop on refusal. Never
 Prune only verified stale registrations after a dry run. No blanket removal of other directories.
 The main checkout includes tracked logs and a live service. Any later data removal there needs a file-level list.
 
-## Owner decisions after verification
+## Final scope and reviews
 
-1. Blocking for backup retirement. Use an encrypted external SSD, private cloud storage, or keep Linux as a backup?
-   Recommend the SSD for old and new models, and keep Linux until a full read-back succeeds.
-2. Blocking for remaining removals. Approve the final verified path list together, or keep some entries?
-   Recommend only entries with complete evidence. Keep all active, shared and unverified paths.
+The owner chose Mac T3 for all future project work and kept Linux for the other projects and all backups.
+Keep the Linux home until the three protected threads finish. Remove only verified project material.
+The earlier site fallback applies until the Mac pages pass the tailnet check.
+Use [the push report](pushed_from_linux.md) for Opus 5.5's history blocker and its resolution.
+Sol reviewed only the verifier at the owner's request. It now rejects parent links, excludes the bundle,
+and includes 1,322 nested scratch files. Compare against the verified transfer when deciding which backups are missing.
+Run Mac hash scans with nice 19, exclude the live job and use background I/O priority for read-back.
+
+## Back up future v3 models
+
+On the Mac, select the finals, recovery checkpoints, manifests and raw results named by that night's retention record.
+Write one explicit list of relative regular files below the Mac home. Keep the list and SHA-256 file in
+`notes/decisions/disk/backup/v3/<batch>/`. Check that no path is absolute or traverses a link.
+Use the Mac SSH alias `devbox` for lostcase. Create a fresh destination per batch. Run from the Mac home.
+The commands below assume the reviewed list is in the shell variable LIST as an absolute file name and BATCH is unique.
+
+```bash
+set -euo pipefail
+cd "$HOME"
+out="balatro_backup/from_mac/v3/$BATCH"
+ssh devbox "umask 077 && mkdir -p balatro_backup/from_mac/v3 && mkdir '$out'"
+while IFS= read -r file; do shasum -a 256 -- "$file"; done < "$LIST" > "$LIST.sha256"
+rsync -ptR --ignore-existing --files-from="$LIST" ./ "devbox:$out/"
+ssh devbox "cd '$out' && sha256sum -c --quiet -" < "$LIST.sha256"
+```
+
+Commit the lists after successful verification. Retry an interrupted batch against the same directory with
+the same list, skipping directory creation. Never overwrite a mismatched file. Preserve the Mac originals.

@@ -124,3 +124,24 @@ T3 reports a reachable approval-required Mac link. The project list showed no re
 Mac Serve has private 443 and 8773 and existing Funnels on 8443 and 10000. No 8080 mapping or 8090 listener appeared.
 The Tailscale CLI is inside the app. System rsync is openrsync protocol 29.
 The first transfer used an explicit three-file list to the new archive and sent 28,230,679 bytes.
+
+## Follow-up checks
+
+The build head advanced to e6a502a8 and the run continued adding heartbeats.
+[The push report](pushed_from_linux.md) records all the rescue heads, including the six recovered after review.
+The Mac fetched origin's branches. Its existing checkout stayed at c268e501.
+The separate Jackdaw checkout's cached upstream/main contains a9604a6.
+The Mac's historical from_linux backup passed all 8,677 rows of linux_only.sha256, including the 1,030 paths absent locally.
+The legacy bundle already exists on the Mac at archive/jru/native_obs/jd_cb107f4.bundle with matching SHA-256.
+
+The linked Mac T3 environment denied project registration with capability_denied.
+The link has approval-required access. Registration requires full access.
+In Mac T3, add the existing folder `/Users/garfield007/personal_projects/balatro_rl` and use the Mac environment for new threads.
+Do not clone it again. Linux T3 and unrelated projects stay online.
+
+The Mac Tailscale app refused directory serving under its sandbox.
+A new user LaunchAgent `~/Library/LaunchAgents/local.balatro-rl.site.plist` runs Python on 127.0.0.1:8090 at low priority.
+The document root is `~/personal_projects/balatro_rl/archive/site-548855dd/site`, exported from origin/main.
+Mac Serve proxies private HTTP 8080 to it. All seven HTTP bodies matched Linux SHA-256 at 05:01 SGT.
+The [Mac site](http://agamjyots-macbook-pro.taile462c1.ts.net:8080/) needs the Mac awake with the user logged in.
+It is a snapshot. Publish a new verified export and point the LaunchAgent at it for later results.

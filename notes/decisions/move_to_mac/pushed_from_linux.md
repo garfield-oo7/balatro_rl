@@ -23,3 +23,22 @@ Each tree differs from its original HEAD by exactly the selected files. The orig
 The three snapshots exclude 774 pytest scratch entries and 20 moved-cache fixtures in Round 32, including deliberately altered source.
 No secret file was selected. I left ignored data for the private Mac archive.
 Private T3 checkpoints, reflog entries and discarded objects stay out of GitHub. See [the inventory](facts.md).
+
+## Additional history recovered at 05:06 SGT
+
+Opus identified five commits that only local Git reflogs kept alive in the old worktrees.
+I checked those reflogs and found the sixth in the home. Each had one commit outside origin.
+I inspected the changes and verified these new GitHub heads after an atomic push.
+
+| Branch on GitHub | Head | What it preserves |
+|---|---|---|
+| `linux-rescue/reflog-1176ea58` | `1176ea582958d742f8df004f8d73feed5f6748d4` | Round 32 first review tests |
+| `linux-rescue/reflog-ae2a1e02` | `ae2a1e02115c9374b58ea1136b9e7d2b3377e7d0` | Round 32 second review tests |
+| `linux-rescue/reflog-8d0ac011` | `8d0ac01133ad4b7fd0a98d3c565914b6e0aa0733` | Shop 26 campaign row |
+| `linux-rescue/reflog-e46e7154` | `e46e715494535478fd82e965b7743a2244a91221` | Shop 26 C2-O readout and test |
+| `linux-rescue/reflog-e7088d8f` | `e7088d8f4feff173015bf27d6e864ad6bd552207` | Shop 26 C1 readout, fixtures and test |
+| `linux-rescue/reflog-f113e262` | `f113e262fa215b4f18482be814b29d2bf90fce06` | Project goal wording |
+
+The 66 unreachable commits now have private Linux recovery refs. A reverse SSH fetch into the Mac home's
+`refs/linux-archive/20261213/` preserved those 66, the old tag, and all 3,654 T3 refs in the 05:06 SGT snapshot.
+I compared object IDs and ref names. These are not GitHub branches. Refresh the private snapshot before closing the repository.

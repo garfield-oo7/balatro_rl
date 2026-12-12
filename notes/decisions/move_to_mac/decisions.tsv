@@ -1,3 +1,7 @@
 ts	phase	decision	why	evidence	result
 2026-12-13T04:59:08+08:00	rescue	Preserve branch work and WIP	Avoid changing shared branches or active indexes	pushed_from_linux.md	verified
 2026-12-13T04:59:08+08:00	copy	Start with a new archive and one low priority stream	Owner approved copying all data during training	plan.md	in progress
+2026-12-13T05:09:24+08:00	scope	Keep all Linux backups and other projects	The owner chose Mac T3 and continued Linux backup	plan.md	confirmed
+2026-12-13T05:09:24+08:00	site	Serve the current snapshot from a LaunchAgent	Mac home pages were stale and the app refused direct file serving	facts.md	seven tailnet hashes matched
+2026-12-13T05:09:24+08:00	review	Rescue six reflog commits and copy private refs privately	Opus identified the last references in worktrees	pushed_from_linux.md	verified
+2026-12-13T05:09:24+08:00	review	Reject intermediate links and include nested evidence	Sol identified a false match and missing scratch	transfer.py	symlink case rejected and 1322 files added
