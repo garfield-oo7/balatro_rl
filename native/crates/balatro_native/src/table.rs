@@ -308,16 +308,16 @@ pub fn wrapper_mask(table: &[TableEntry], forced_card: Option<usize>, max_action
 
 /// v3 build plan 2.4, the visit cap (`RunWrapper._cap_mask`): in a shop visit that has used its cap, `mask` keeps only
 /// the entries of the visit's exit (`obscompat::visit_exit`: NextRound in `shop`, SkipPack in `pack_opening`). Outside
-/// those phases nothing changes. Fails closed (an error) when no exit entry is left legal.
-pub fn visit_cap_mask(mask: &mut [bool], table: &[TableEntry], phase: Phase) -> Result<(), String> {
-    let Some(exit) = crate::obscompat::visit_exit(phase) else { return Ok(()) };
-    for (i, m) in mask.iter_mut().enumerate() {
-        *m = *m && table.get(i).is_some_and(|e| e.action_type == exit);
+/// those phases nothing changes. When no exit entry is legal (an Arcana or Spectral pack with no hand cannot be
+/// skipped, jackdaw `can_skip_booster`) the cap cannot be honoured and `mask` stays as it was.
+pub fn visit_cap_mask(mask: &mut [bool], table: &[TableEntry], phase: Phase) {
+    let Some(exit) = crate::obscompat::visit_exit(phase) else { return };
+    let is_exit = |i: usize| table.get(i).is_some_and(|e| e.action_type == exit);
+    if (0..mask.len()).any(|i| mask[i] && is_exit(i)) {
+        for (i, m) in mask.iter_mut().enumerate() {
+            *m = *m && is_exit(i);
+        }
     }
-    if !mask.iter().any(|&b| b) {
-        return Err(format!("visit cap: no legal action of type {exit} in phase {}", phase.name()));
-    }
-    Ok(())
 }
 
 /// shop08 swap rule (`scripts/shop_swap_rule.py` CONFIG; plan `notes/decisions/shop08_plan.md` 3.2): the agent may take
@@ -437,18 +437,18 @@ mod tests {
         let e = |t: u8| TableEntry::new(t, None, None);
         let t = vec![e(5), e(6), e(8), e(13), e(15)];
         let mut m = vec![true, true, true, true, false, false];
-        visit_cap_mask(&mut m, &t, Phase::Shop).unwrap();
+        visit_cap_mask(&mut m, &t, Phase::Shop);
         assert_eq!(m, vec![false, true, false, false, false, false]);
         let t = vec![e(14), e(14), e(7)];
         let mut m = vec![true, true, true];
-        visit_cap_mask(&mut m, &t, Phase::PackOpening).unwrap();
+        visit_cap_mask(&mut m, &t, Phase::PackOpening);
         assert_eq!(m, vec![false, false, true]);
         // other phases untouched; with no legal exit (a pack that cannot be skipped) the mask stays as it was
         let mut m = vec![true, true, false];
-        visit_cap_mask(&mut m, &t, Phase::BlindSelect).unwrap();
+        visit_cap_mask(&mut m, &t, Phase::BlindSelect);
         assert_eq!(m, vec![true, true, false]);
         let mut m = vec![true, true, false];
-        visit_cap_mask(&mut m, &t, Phase::PackOpening).unwrap();
+        visit_cap_mask(&mut m, &t, Phase::PackOpening);
         assert_eq!(m, vec![true, true, false]);
     }
 

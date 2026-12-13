@@ -548,12 +548,12 @@ impl NativeEnv {
 
     /// `env.action_masks()` (RunWrapper's). With `shop_swaps` the shop08 rule (`table::swap_mask`, before the Python
     /// layer's per-visit cap); it fails closed with an error, never with a restored idle action. Then the v3 visit cap
-    /// (`table::visit_cap_mask`): a visit that has used its cap keeps only its exit. The base (prefix) mask that
+    /// (`table::visit_cap_mask`): a visit that has used its cap keeps only its exit, if it is legal. The base (prefix) mask that
     /// `step_scripted` checks is not touched.
     pub fn action_masks(&self) -> Result<Vec<bool>, ObsError> {
         let mut mask = self.agent_mask()?;
         if self.cfg.rules().capped(self.ws.run.visit_actions) {
-            table::visit_cap_mask(&mut mask, &self.table, self.base.game()?.gs.phase).map_err(ObsError::State)?;
+            table::visit_cap_mask(&mut mask, &self.table, self.base.game()?.gs.phase);
         }
         Ok(mask)
     }

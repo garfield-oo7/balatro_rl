@@ -312,15 +312,13 @@ class RunWrapper(gym.Wrapper):
 
     def _cap_mask(self, mask: np.ndarray, table: list) -> np.ndarray:
         """A capped visit keeps only its exit (NextRound in `shop`, SkipPack in `pack_opening`; native
-        `table::visit_cap_mask`); fails closed when no exit is legal."""
+        `table::visit_cap_mask`). When the exit is not legal (an Arcana or Spectral pack with no hand cannot be
+        skipped) the cap cannot be honoured and the mask stays as it was."""
         exit_type = VISIT_EXITS.get(self._phase())
         if exit_type is None:
             return mask
         keep = np.array([i < len(table) and int(table[i].action_type) == exit_type for i in range(len(mask))], dtype=bool)
-        mask = mask & keep
-        if not mask.any():
-            raise RuntimeError(f"visit cap: no legal action of type {exit_type} in phase {self._phase()}")
-        return mask
+        return mask & keep if (mask & keep).any() else mask
 
     def _ante(self) -> int:
         return self.cache.ante
