@@ -334,8 +334,7 @@ impl NativeEnv {
         let rules = self.cfg.rules();
         let (reward, terminated, truncated, mut info) = if a >= self.table.len() {
             let table_len = self.table.len();
-            let (r, info) = self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?;
-            (r, false, true, info)
+            self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?
         } else {
             let entry = self.table[a].clone();
             if !scripted {

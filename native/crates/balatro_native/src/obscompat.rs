@@ -659,10 +659,11 @@ impl RunWrapperState {
         Ok((reward, terminated, truncated))
     }
 
-    /// The dead end (`a >= len(table)`, `balatro_wrappers.py:270-274`): reward the table's step term,
-    /// `(terminated, truncated)` = `(False, True)` (the caller sets them), and `info` = `{"run/dead_end": record}` plus
-    /// the episode-end keys with `won = False`. No `action_mask` key; no counter changes. `base` supplies the counters
-    /// the record reads.
+    /// The dead end (`a >= len(table)`, `balatro_wrappers.py` `RunWrapper.step`): `info` = `{"run/dead_end": record}`
+    /// plus the episode-end keys with `won = False`; no `action_mask` key; no counter changes. `base` supplies the
+    /// counters the record reads. Returns `(reward, terminated, truncated, info)`: under the v3 reward a loss (the
+    /// step term plus `loss`, terminated; owner, 13 Dec: the game is soft-locked by the agent's own move), otherwise
+    /// the step term, truncated.
     pub fn dead_end(
         &mut self,
         rules: Rules,
@@ -670,10 +671,14 @@ impl RunWrapperState {
         action: usize,
         table_len: usize,
         base: &crate::env::BaseEnv,
-    ) -> Result<(f64, Info), ObsError> {
+    ) -> Result<(f64, bool, bool, Info), ObsError> {
         let mut info: Info = vec![("run/dead_end".to_owned(), dead_end_record(game, action, table_len, base)?)];
         self.episode_end_info(&mut info, false, rules);
-        Ok((rules.reward.table().step, info))
+        let t = rules.reward.table();
+        Ok(match rules.reward {
+            RewardMode::V3 => (t.step + t.loss, true, false, info),
+            _ => (t.step, false, true, info),
+        })
     }
 }
 

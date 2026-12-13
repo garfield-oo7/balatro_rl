@@ -444,8 +444,11 @@ class RunWrapper(gym.Wrapper):
     def step(self, action: int):
         if int(action) >= len(self.env._action_table):  # noqa: SLF001
             # No legal action exists (or the policy picked an index past the table): the
-            # simulator cannot continue, so end the episode here rather than crash.
+            # simulator cannot continue, so end the episode here rather than crash. Under the v3 reward it is a loss
+            # (owner, 13 Dec: the agent's own move soft-locked the game; native `RunWrapperState::dead_end`).
             info = self._episode_end_info({"run/dead_end": self._dead_end_record(int(action))}, False)
+            if self.reward_mode == "v3":
+                return self._last_obs, float(self.rewards.step + self.rewards.loss), True, False, info
             return self._last_obs, float(self.rewards.step), False, True, info
         t = self.rewards
         if not self.scripted:                          # note 8: the agent's own decision

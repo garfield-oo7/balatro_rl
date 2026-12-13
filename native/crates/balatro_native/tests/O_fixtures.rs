@@ -310,8 +310,7 @@ fn replay_record(
             base.set_game(prev_game.clone());
             base.episode_count = prev_counters["episode_count"].as_u64().unwrap();
             base.step_count = prev_counters["step_count"].as_u64().unwrap();
-            let (r, i) = st.run.dead_end(Rules::default(), &prev_game, a, prev_table.len(), &base).unwrap();
-            (reward, term, trunc, inf) = (r, false, true, i);
+            (reward, term, trunc, inf) = st.run.dead_end(Rules::default(), &prev_game, a, prev_table.len(), &base).unwrap();
             glob = st.last_base;
         } else {
             let entry: TableEntry = prev_table[a].clone();
