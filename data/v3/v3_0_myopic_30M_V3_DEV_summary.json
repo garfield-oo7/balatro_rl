@@ -1,0 +1,217 @@
+{
+  "block": "V3_DEV",
+  "seed_offset": 1100000,
+  "n": 1000,
+  "copies": {
+    "v3_0_myopic_s1": {
+      "games": 1000,
+      "wins": 94,
+      "win_rate": 0.094,
+      "win_rate_wilson95": [
+        0.0774,
+        0.1137
+      ],
+      "mean_blinds": 18.572,
+      "ante_boss_beaten": {
+        "1": 0.984,
+        "2": 0.959,
+        "3": 0.944,
+        "4": 0.894,
+        "5": 0.71,
+        "6": 0.48,
+        "7": 0.265,
+        "8": 0.094
+      },
+      "forced_exits": 0,
+      "truncations": 0,
+      "dead_ends": 0,
+      "masked_taken": 0,
+      "mechanics_per_game": {
+        "RedeemVoucher": 1.175,
+        "OpenBooster": 6.75,
+        "BuyAndUse": 3.784,
+        "RerollBoss": 0.0,
+        "SkipBlind": 0.0,
+        "UseConsumable": 0.235,
+        "PickPackCard": 6.854,
+        "OpenBooster/arcana": 0.053,
+        "OpenBooster/buffoon": 2.241,
+        "OpenBooster/celestial": 4.445,
+        "OpenBooster/standard": 0.011,
+        "UseConsumable/Planet": 0.184,
+        "UseConsumable/Tarot": 0.051,
+        "BuyAndUse/Planet": 2.763,
+        "BuyAndUse/Tarot": 1.021
+      },
+      "mechanics_games": 1000,
+      "median_dollars_ante5_shop": 45.0,
+      "median_dollars_ante8_shop": 59.0,
+      "shop_visits_ante5": 2789,
+      "shop_visits_ante8": 771,
+      "ao1_firings": 18444,
+      "ao1_changed": 828
+    },
+    "v3_0_myopic_s2": {
+      "games": 1000,
+      "wins": 129,
+      "win_rate": 0.129,
+      "win_rate_wilson95": [
+        0.1096,
+        0.1512
+      ],
+      "mean_blinds": 19.13,
+      "ante_boss_beaten": {
+        "1": 0.988,
+        "2": 0.973,
+        "3": 0.959,
+        "4": 0.909,
+        "5": 0.744,
+        "6": 0.526,
+        "7": 0.304,
+        "8": 0.129
+      },
+      "forced_exits": 0,
+      "truncations": 0,
+      "dead_ends": 0,
+      "masked_taken": 0,
+      "mechanics_per_game": {
+        "RedeemVoucher": 0.909,
+        "OpenBooster": 7.247,
+        "BuyAndUse": 3.3,
+        "RerollBoss": 0.0,
+        "SkipBlind": 0.0,
+        "UseConsumable": 0.13,
+        "PickPackCard": 7.48,
+        "OpenBooster/buffoon": 1.76,
+        "OpenBooster/celestial": 5.485,
+        "OpenBooster/spectral": 0.001,
+        "OpenBooster/standard": 0.001,
+        "UseConsumable/Planet": 0.111,
+        "UseConsumable/Tarot": 0.019,
+        "BuyAndUse/Planet": 2.739,
+        "BuyAndUse/Tarot": 0.561
+      },
+      "mechanics_games": 1000,
+      "median_dollars_ante5_shop": 41.0,
+      "median_dollars_ante8_shop": 41.0,
+      "shop_visits_ante5": 2830,
+      "shop_visits_ante8": 890,
+      "ao1_firings": 18953,
+      "ao1_changed": 1183
+    },
+    "v3_0_myopic_s3": {
+      "games": 1000,
+      "wins": 124,
+      "win_rate": 0.124,
+      "win_rate_wilson95": [
+        0.105,
+        0.1459
+      ],
+      "mean_blinds": 19.052,
+      "ante_boss_beaten": {
+        "1": 0.979,
+        "2": 0.962,
+        "3": 0.953,
+        "4": 0.898,
+        "5": 0.736,
+        "6": 0.535,
+        "7": 0.295,
+        "8": 0.124
+      },
+      "forced_exits": 0,
+      "truncations": 0,
+      "dead_ends": 0,
+      "masked_taken": 0,
+      "mechanics_per_game": {
+        "RedeemVoucher": 1.387,
+        "OpenBooster": 6.706,
+        "BuyAndUse": 3.956,
+        "RerollBoss": 0.0,
+        "SkipBlind": 0.0,
+        "UseConsumable": 0.294,
+        "PickPackCard": 6.507,
+        "OpenBooster/arcana": 0.149,
+        "OpenBooster/buffoon": 2.078,
+        "OpenBooster/celestial": 4.366,
+        "OpenBooster/spectral": 0.021,
+        "OpenBooster/standard": 0.092,
+        "UseConsumable/Planet": 0.188,
+        "UseConsumable/Tarot": 0.106,
+        "BuyAndUse/Planet": 3.028,
+        "BuyAndUse/Tarot": 0.928
+      },
+      "mechanics_games": 1000,
+      "median_dollars_ante5_shop": 51.0,
+      "median_dollars_ante8_shop": 50.0,
+      "shop_visits_ante5": 2850,
+      "shop_visits_ante8": 866,
+      "ao1_firings": 18898,
+      "ao1_changed": 1159
+    }
+  },
+  "pooled": {
+    "games": 3000,
+    "wins": 347,
+    "win_rate": 0.1157,
+    "win_rate_wilson95": [
+      0.1047,
+      0.1276
+    ],
+    "mean_blinds": 18.918,
+    "ante_boss_beaten": {
+      "1": 0.9837,
+      "2": 0.9647,
+      "3": 0.952,
+      "4": 0.9003,
+      "5": 0.73,
+      "6": 0.5137,
+      "7": 0.288,
+      "8": 0.1157
+    },
+    "forced_exits": 0,
+    "truncations": 0,
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "mechanics_per_game": {
+      "RedeemVoucher": 1.157,
+      "OpenBooster": 6.901,
+      "BuyAndUse": 3.68,
+      "RerollBoss": 0.0,
+      "SkipBlind": 0.0,
+      "UseConsumable": 0.2197,
+      "PickPackCard": 6.947,
+      "OpenBooster/arcana": 0.0673,
+      "OpenBooster/buffoon": 2.0263,
+      "OpenBooster/celestial": 4.7653,
+      "OpenBooster/spectral": 0.0073,
+      "OpenBooster/standard": 0.0347,
+      "UseConsumable/Planet": 0.161,
+      "UseConsumable/Tarot": 0.0587,
+      "BuyAndUse/Planet": 2.8433,
+      "BuyAndUse/Tarot": 0.8367
+    },
+    "mechanics_games": 3000,
+    "median_dollars_ante5_shop": 46.0,
+    "median_dollars_ante8_shop": 50.0,
+    "shop_visits_ante5": 8469,
+    "shop_visits_ante8": 2527,
+    "ao1_firings": 56295,
+    "ao1_changed": 3170,
+    "copies": 3,
+    "deals": 1000,
+    "deal_range": [
+      1100000,
+      1100999
+    ],
+    "copy_mean_blinds": {
+      "mean": 18.918,
+      "sd": 0.3022
+    },
+    "copy_win_rate": {
+      "mean": 0.1157,
+      "sd": 0.0189
+    },
+    "deals_won_by_any_copy": 238,
+    "deals_won_by_every_copy": 22
+  }
+}

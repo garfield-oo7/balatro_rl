@@ -1,0 +1,56 @@
+{
+  "arm": "V3AO1",
+  "block": "V3_DEV",
+  "copies": {
+    "v3_0_myopic_s1": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "honest_menu": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "legacy",
+        "shop_actions": true,
+        "shop_visit_cap": 30
+      },
+      "manifest_sha256": "48e4c9842aa977f5cd0100c9aa1493742939cfe990a0866a2a9f73eb212bd29c",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3a/run/runs/jackdaw_0.2.3/v3_0_myopic_s1/final.zip",
+      "model_sha256": "39688fcbe0f1895d644a7ff2a5a82b3326125423ab7a1842eab78426e1205f02",
+      "trained_obs_version": "v3"
+    },
+    "v3_0_myopic_s2": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "honest_menu": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "legacy",
+        "shop_actions": true,
+        "shop_visit_cap": 30
+      },
+      "manifest_sha256": "5a15db48ec0e515a8856851c89405f38424af6133050b6141b847c118bd5722f",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3a/run/runs/jackdaw_0.2.3/v3_0_myopic_s2/final.zip",
+      "model_sha256": "27850585f3cd55041bcffac666417ea28379c461dc2559ade4a2a3c83d7cfe9a",
+      "trained_obs_version": "v3"
+    },
+    "v3_0_myopic_s3": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "honest_menu": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "legacy",
+        "shop_actions": true,
+        "shop_visit_cap": 30
+      },
+      "manifest_sha256": "f2e6b868892c0eb2887977bfeb5cf2e503605fc6605ffab209b3b4eca4c1c9a0",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3a/run/runs/jackdaw_0.2.3/v3_0_myopic_s3/final.zip",
+      "model_sha256": "c0134cc6de97f361166acc86f4755a7cc4e09ec629c7c9264868f669d83dadcd",
+      "trained_obs_version": "v3"
+    }
+  },
+  "n": 1000,
+  "seed_offset": 1100000
+}
