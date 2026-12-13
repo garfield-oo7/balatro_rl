@@ -3631,5 +3631,36 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <li>Each RAO1C game is paired with the same copy on the same deal, so the copy-level SE (0.012) is much smaller than the spread between copies (0.20). The primer has no section on paired comparisons yet.</li></ul>
 </div>
 
+<div class="entry" id="v3-0-30m-dev">
+  <div class="head"><span class="num">75</span><h2>The v3 reset&rsquo;s first result: three new networks, trained from scratch for 30M steps and making every decision themselves (joker buying included; only the joker reorder AO1 is scripted), win 8.3% of the 1,000 development deals (6.6%, 11.8% and 6.5% per copy) and beat 14.7 blinds per game. The earlier learned shops won about 1% of panel games. One training game in about 40,000 ended stuck inside a pack: the agent destroyed its own pack hand with Immolate, which locks the real game too. From the next pass that counts as a loss.</h2></div>
+  <p class="note">Written 13 Dec 2026. Interim for v3: these are the development deals (V3_DEV), not the untouched confirmation blocks or the 300-seed panel. Reviews: two blockers-only reviews by Opus 5.5 (none), plus the advisor tool.</p>
+  <div class="files">notes/decisions/v3/ (ADVICE.md, build_plan.md, decisions.md, night1_report.md, day1_resume_check.md, day1_dead_end.md, launch_log.tsv) &middot; data/v3/v3_dev_eval.csv &middot; data/v3/v3_0_30M_V3_DEV_summary.json</div>
+  <h3>What was run</h3>
+  <p>Gemini Neon&rsquo;s v3 plan (accepted 12 Dec) stops adding scripts that choose moves. A new network sees more of the game (the coming boss, the tags offered for skipping, the cards left in the deck) and has a larger action list (2,304 actions, including vouchers, packs, rerolls and buy-and-use). The reward is +1 for each blind beaten, +25 for a win and &minus;1 for a loss. A shop visit is capped at 30 moves. Three copies (training seeds 1&ndash;3) trained on the MacBook: night 1 to about 25.3M steps, then the owner approved finishing the schedule by day, to 30M (13 Dec, 11:13&ndash;12:55 SGT). Every resume continued its step counter and schedules exactly.</p>
+  <h3>The result</h3>
+  <div class="tablewrap"><table><thead><tr><th>Copy</th><th>Wins of 1,000</th><th>Win rate (95% interval)</th><th>Mean blinds</th><th>Ante 8 Boss beaten</th></tr></thead>
+  <tbody><tr><td>s1</td><td>66</td><td>6.6% (5.2&ndash;8.3%)</td><td>14.39</td><td>6.6%</td></tr>
+  <tr><td>s2</td><td>118</td><td>11.8% (10.0&ndash;14.0%)</td><td>16.11</td><td>11.8%</td></tr>
+  <tr><td>s3</td><td>65</td><td>6.5% (5.1&ndash;8.2%)</td><td>13.66</td><td>6.5%</td></tr>
+  <tr><td><b>Recipe</b></td><td>249 of 3,000</td><td><b>8.3% &plusmn; 3.0</b> (mean &plusmn; sd across copies)</td><td><b>14.72 &plusmn; 1.26</b></td><td>8.3%</td></tr></tbody></table></div>
+  <ul><li><b>Where games end:</b> the share that beat each Ante&rsquo;s Boss, Antes 1 to 8: 97%, 94%, 93%, 88%, 72%, 50%, 26%, 8%. Antes 6 and 7 are where most runs die.</li>
+  <li><b>Shop behaviour:</b> about 12 packs opened per game (half of them Celestial), 5.5 buy-and-use moves (mostly Planets), 0.3 vouchers, no boss rerolls. Median cash entering Ante 8 shops is $23, against $153 for the shop26 learned shop: the network now spends its money.</li>
+  <li><b>Skipped blinds:</b> 2.7 per game (s3 3.6). A skipped blind is never counted as beaten, so mean blinds understates progress; the Ante clear rates are the better progress measure.</li>
+  <li><b>Integrity:</b> 0 dead ends, 0 truncated games, 0 forced shop exits, 0 masked moves taken; AO1 fired 43,911 times and changed the order 4,754 times; ao_check PASS.</li></ul>
+  <h3>What this does and does not mean</h3>
+  <ul><li>It is the first learned agent of this project that wins several percent of games while making every shop decision itself. The earlier learned shops won about 1% of the 300-seed panel; the best scripted baseline won 3.5% there.</li>
+  <li>It is not yet a comparison: V3_DEV is a different set of deals from the panel, so the numbers are not paired with the older rows. The plan keeps the confirmation blocks (V3_CONF_1/2) and the panel for a frozen recipe later.</li>
+  <li>Three copies spread widely (6.5% to 11.8%). A recipe is judged across its copies, so the figure to quote is 8.3% &plusmn; 3.0, not s2&rsquo;s 11.8%.</li>
+  <li>Mean blinds (14.7) is below the plan&rsquo;s 16&ndash;18 target for this stage.</li></ul>
+  <h3>The one stuck game, and what changed</h3>
+  <p>Night 1 recorded one dead end in copy 3: inside a pack, no legal move at all. The diagnosis (day1_dead_end.md) played copy 3&rsquo;s checkpoint 1,500 times on that deal: 235 games got stuck, every one the same way. Ectoplasm and the Stuntman joker had cut the hand to 5 cards. In a Spectral pack the agent picked Immolate (&ldquo;destroy 5 cards in hand, gain $20&rdquo;), which destroyed the whole hand. With one pick left, every remaining card needed cards in hand, and an Arcana or Spectral pack cannot be skipped with an empty hand. The deck still held 45&ndash;50 cards; no card was lost anywhere else. Players report the same softlock in the real game (March 2024). The owner chose to keep the real game&rsquo;s rule and count such a game as a loss: from the next pass, under the v3 reward, a dead end ends the episode with &minus;1 instead of being cut short. A crash risk found on the way (the shop-visit cap in such a pack) is also fixed.</p>
+  <h3>Next</h3>
+  <ul><li>Ablation A (the same network with the old reward and a shorter horizon) and v3.1, as in the plan, after the owner&rsquo;s approval of the next nights.</li>
+  <li>The failure analysis points at Antes 6&ndash;7 and at blind skipping: log the tag taken at each skip and compare skips with results in the next evaluation (no reward change).</li></ul>
+  <h3>Learn</h3>
+  <ul class="learn"><li><a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">Primer</a> (01_rl_primer.md), section 6.6 (evaluation): greedy play on fixed deals, and why a development block is kept apart from the confirmation blocks.</li>
+  <li>Primer, section 2 (value function): a game cut short lets the critic guess a value as if play went on; counting the stuck game as a loss tells the agent the run is over, as it is in the real game.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
