@@ -1,6 +1,6 @@
-# Mac clean-up: inventory and removal proposal (13 Dec 2026, about 12:50 SGT)
+# Mac clean-up: inventory and removal proposal (13 Dec 2026, about 12:05 SGT)
 
-Requested by the owner on 13 Dec (about 12:20 SGT): clean up `~/jru`, the loose files in the Mac home folder (`~`), and
+Requested by the owner on 13 Dec, late morning: clean up `~/jru`, the loose files in the Mac home folder (`~`), and
 the old job copies under `~/personal_projects/balatro_rl/jobs/`. **Nothing has been removed or moved.** Each list
 below waits for the owner's approval of its exact paths (AGENTS.md "Clean-up approvals").
 
