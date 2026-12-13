@@ -1,0 +1,8 @@
+start (blind select, held items)       phase blind_select  hand 0 deck 52 discard 0 hand_size 8 jokers ['j_joker'] cons ['c_ectoplasm', 'c_immolate'] $ 4 legal types [2, 3, 9, 10, 11]
+used Ectoplasm                         phase blind_select  hand 0 deck 52 discard 0 hand_size 7 jokers ['j_joker'] cons ['c_immolate'] $ 4 legal types [2, 3, 9, 10]
+skipped Small (Charm: Mega Arcana)     phase pack_opening  hand 7 deck 45 discard 0 hand_size 7 jokers ['j_joker'] cons ['c_immolate'] $ 4 legal types [7, 9, 10, 11, 14]
+  pack: {'choices_remaining': 2, 'dealt': [4, 6, 8, 9, 37, 42, 52], 'kind': 'Arcana', 'return_phase': 'blind_select'} ['c_chariot', 'c_lovers', 'c_world', 'c_strength', 'c_fool']
+pack contents set                      phase pack_opening  hand 7 deck 45 discard 0 hand_size 7 jokers ['j_joker'] cons ['c_immolate'] $ 4 legal types [7, 9, 10, 11, 14]
+picked Hanged Man on 2 cards           phase pack_opening  hand 5 deck 45 discard 0 hand_size 7 jokers ['j_joker'] cons ['c_immolate'] $ 4 legal types [7, 9, 10, 11, 14]
+used Immolate (held)                   phase pack_opening  hand 0 deck 45 discard 0 hand_size 7 jokers ['j_joker'] cons [] $ 24 legal types [9]
+  pack: {'choices_remaining': 1, 'dealt': [], 'kind': 'Arcana', 'return_phase': 'blind_select'} ['c_death', 'c_star', 'c_strength', 'c_aura'] table [[9, 0, None]]
