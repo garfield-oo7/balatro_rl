@@ -23,9 +23,13 @@ are in git as `.csv.gz`, `~/jru/.DS_Store`). `lsof` showed no open file under th
 `df -k` on the data volume: available 497,084,020 KB before, 501,102,220 KB after, so **4.0 GB freed**. The `du` total
 was about 54 GB; most of the blocks were APFS clones shared with `archive/` and the home checkout, so they stay in use.
 
-## Not yet removed
+## A1 `~/jru` (15:02 SGT)
 
-- **A1 `~/jru`** waits for the T3 project "balatro_rl OLD ~/jru/main (retired, do not use)" to be archived in the T3
-  app: `t3_project_list` showed `archivedAt: null` at 12:20 SGT. Approved; remove with `rm -rf ~/jru` once it is
-  archived (the owner said "just delete", so the 88 T3 checkpoint refs are not preserved).
-- `jobs/v3`, `jobs/v3_diag`: the live v3 work.
+The owner asked whether to delete it without waiting for the T3 archive ("do you think we should just delete it?");
+recommended yes. The T3 project "balatro_rl OLD ~/jru/main (retired, do not use)" was archived with
+`t3_project_update archived=true` (archivedAt 2026-12-13T07:01:52Z; its threads are kept). Checks before removal: no
+open file under `~/jru` (`lsof`), `~/jru/main` clean at b101cccb (on origin). Then `rm -rf ~/jru`. The 88 T3 checkpoint
+refs were not preserved (owner: "just delete"). `df -k` available 500,278,236 KB before, 504,806,108 KB after:
+**4.5 GB freed**.
+
+Total for the clean-up: about 8.5 GB freed. Kept: `jobs/v3`, `jobs/v3_diag`, `archive/`, `~/balatro_backup`.
