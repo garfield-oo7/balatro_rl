@@ -21,14 +21,26 @@ The Mac has 474 GiB free of 926 GiB, so this clean-up frees space but does not u
 The per-file results (path, bytes, class, sha256, where the other copy is) are in `coverage/<folder>.tsv.gz`, and the
 totals are in `coverage/summary.txt`. The run took a few minutes at `nice 19` with 3 processes, while v3.0 was training.
 
-Linux second copies were confirmed by listing `devbox:~/balatro_backup/from_mac/`: `round31` 387 MB, `shop26c`
-11 GB, `jru` 20 GB. The move thread keeps all of Linux `~/balatro_backup`.
+Linux second copies are present by size (`du` of `devbox:~/balatro_backup/from_mac/`, not re-hashed): `round31` 387 MB, `shop26c`
+11 GB, `jru` 20 GB. The move thread keeps all of Linux `~/balatro_backup`. The `linux_listed` column in the
+per-file results reads only the lists in `disk/backup/` (not the shop26c or round31 lists), so it under-reports.
+
+**Git history outside the files.** `gitmeta` assumes a repository's `.git` holds nothing beyond `origin`, so each
+repository was also checked for commits that are not in the home repository (`rev-list --all --reflog --not
+--remotes`) and for refs outside `refs/heads` and `refs/remotes`. Every job copy: none. `~/jru/main`: 88 commits,
+all of them T3 checkpoint refs (`refs/t3/orchestration-v2/checkpoints/...`, T3's per-turn snapshots for the threads of
+the retired project), and nothing else. No repository uses alternates, and no link under the home, `~/.cache`,
+`~/.t3`, `~/.claude` or `~/.codex` points into `~/jru`.
+
+**The manifests.** The parts of `~/jru` removed on 18 Nov (`native_obs`, `wt_sapi`, `wheel023`, `pre-rust-port`,
+`venvs`, loose files) were archived to `archive/jru/` under `disk/step2,4,5,9_manifest.tsv.gz` and are not touched
+here. Only `~/jru/main` remains, and every file in it is in git.
 
 ## A. Remove: every file has another copy
 
 | # | Path | Size (du) | What it is | Where the copies are |
 |---|---|---:|---|---|
-| A1 | `~/jru` | 4.3 GB | The old checkout `~/jru/main` (retired 18 Nov, `retire_jru_paths.md`), clean at b101cccb on `jackdaw-rust-upgrade`; 3.5 GB of it is git-tracked `data/` | git (6,192 files) and `.git`; only `__pycache__` and one `.DS_Store` are untracked. **First, the owner archives the T3 project "balatro_rl OLD ~/jru/main (retired, do not use)" in the T3 app** |
+| A1 | `~/jru` | 4.3 GB | The old checkout `~/jru/main` (retired 18 Nov, `retire_jru_paths.md`), clean at b101cccb on `jackdaw-rust-upgrade`; 3.5 GB of it is git-tracked `data/` | git (6,192 files) and `.git`; only `__pycache__` and one `.DS_Store` are untracked. The 88 T3 checkpoint commits exist only here: proposed to keep them by fetching them into the home repository under a local ref namespace (`git fetch ~/jru/main 'refs/t3/*:refs/jru-archive/t3/*'`, not pushed) before removal. **First, the owner archives the T3 project "balatro_rl OLD ~/jru/main (retired, do not use)" in the T3 app** |
 | A2 | `jobs/round31` | 4.8 GB | Round 31 run copy (c236e8c12), `out/`, `closeout/`, launchers | run: git. 2,295 untracked files (0.43 GB): same sha256 in `archive/round31` (2,274) and others in `archive/`; Linux `from_mac/round31`. This is the removal request in `rust_port/round31/retention.md` (24 Nov) |
 | A3 | `jobs/round32` | 8.8 GB | Round 32 Phase 1 copies `run` (cb467126a) and `analysis` (5f4c3b9e3) | git. The 18 untracked files are the pinned shop13c models (same sha256 in `archive/`). Caveat: the Round 32 records give absolute model paths under `jobs/round32/run/runs/`; those paths will no longer resolve, but the same files are in `archive/jru/shop20_work/run/runs/` (`round32/closeout/retention.md`, removal item 5) |
 | A4 | `jobs/round32_p2` | 4.4 GB | Round 32 Phase 2 copy `run` (55c1d1178) and `tmp/` | git. 1,743 untracked files in `archive/` (mostly `from_linux_2026-12-13`). **`tmp/pt` (797 files, 34 MB) has no other copy: it is the pytest scratch folder (basetemp), which every test run creates again.** Listed for removal in the Round 32 retention note |
@@ -61,19 +73,16 @@ for `jobs/shop26c`, probably about 10 GB rather than 31. `df` will be recorded b
 
 ## D. Not project files: for the owner to sort
 
-These are outside the project. I listed only their top-level names and sizes and did not open them (except
-`~/scratch`, to identify it):
-`~/scratch` (13 GB; agent scratch from other projects: VoiceAI, murmur, f1c, quietroom, skill audits, visuals),
-`~/src` (59 MB; plugin source checkouts `cursor-plugins`, `pstack-bridge`, `agy-plugins`, not the installed pstack, which lives under `~/.claude/plugins/cache/`), `~/work` (7.7 GB), `~/agam` (6.1 GB), `~/learning` (1.8 GB), `~/balatro_game_videos` (216 MB),
-`~/keychain_camera_photos`, `~/resumes`, `~/pr_documents`, `~/stalking`, `~/nltk_data` (15 MB), `~/Downloads`,
-`~/Desktop`, `~/.Trash`.
+Non-project folders in `~` (other projects' scratch, personal folders, Downloads and the like): listed to the
+owner in the thread, not here. I did not open them.
 
 ## Procedure once approved
 
 1. Run `df -h ~`, then run `coverage.py` again on the approved folders. Stop if any `NONE` file appears other than
    the known ones (`round32_p2/tmp/pt`, the 156 shop26c CSVs, `~/jru/.DS_Store`), or if a job copy's HEAD or
    status has changed.
-2. A1 only after the T3 project is archived: check that no process has files open under it (`lsof +D ~/jru`), then
+2. A1 only after the T3 project is archived (`t3_project_list` shows `archivedAt` for it): fetch the T3 checkpoint
+   refs as above and check that all 88 resolve in the home repository, then check that no process has files open under it (`lsof +D ~/jru`), then
    `rm -rf ~/jru`.
 3. A2-A8: `rm -rf` each approved `jobs/<name>` folder, one at a time, never `jobs/v3*`.
 4. A9: `git worktree remove --force` (force only because of the untracked skill copies), then `git branch -d`.
