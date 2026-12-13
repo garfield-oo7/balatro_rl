@@ -1,4 +1,4 @@
-# Mac clean-up: what was removed (13 Dec 2026, about 12:25 SGT)
+# Mac clean-up: what was removed (13 Dec 2026, about 12:10 SGT)
 
 Owner's approval, 13 Dec (in the Mac home thread), answering `proposal.md`:
 - A1-A10, the old project folders: "yes just delete them, they are not from the network, they are just frozen
