@@ -1,14 +1,16 @@
 # Close the Linux checkout from Mac T3
 
-Run this from Mac T3 after the Linux build and migration owners have pushed and settled.
-The night-one worktree was removed at 15:12 SGT. Day one settled and its checkout remains on hold
-because it contains a separate Jackdaw checkout. Get approval for that exact path before removing its parent.
-See [the afternoon inventory](afternoon.tsv). This block does not remove any Mac job or Linux cache.
-The correct Mac project is registered at `/Users/garfield007/personal_projects/balatro_rl`.
-At 15:12 SGT Mac origin/main contained V3 at cb651f5b. The home still had jackdaw-rust-upgrade
-checked out. Do not switch branches while a Mac thread is using the home. Use `git show origin/move-to-mac:notes/decisions/move_to_mac/final_linux_cleanup.md`
-to read this handoff without switching branches. The Mac SSH alias `devbox` points to lostcase. Keep the Linux T3 app, history, other projects, and **all** of
-`/home/lostcase/balatro_backup`. Do not remove the Linux T3 project through a command that deletes its sessions.
+Run this in the existing Mac T3 project at `/Users/garfield007/personal_projects/balatro_rl`.
+Use the first idle window after training and evaluation. Wait for Linux T3 to mark the migration
+thread settled and for its shell to release the checkout. Day one and the build have settled.
+The Mac coordinator relayed approval for the day-one checkout including its nested Jackdaw
+checkout, day-one test scratch and the remaining six checkout paths. Recheck all guards.
+The Mac diagnostics decision stays with that coordinator. Do not enter or modify the live job trees.
+
+Use `git show origin/move-to-mac:notes/decisions/move_to_mac/final_linux_cleanup.md` without changing
+the Mac home branch. The Mac alias `devbox` points to lostcase. Keep the Linux T3 app, history, all
+other projects, Steam and **all** of `/home/lostcase/balatro_backup`. Never remove the Linux T3 project
+through a command that deletes its sessions.
 
 ## Exact closing paths
 
@@ -17,7 +19,7 @@ The home includes its detached Round 32 gate. The detached base is under a separ
 
 | Linux path | Reason to hold until close |
 |---|---|
-| `/home/lostcase/.t3/worktrees/balatro_rl/v3-day1-ae2dfdea9bf2eaed` | Hold for approval of native/third_party/jackdaw |
+| `/home/lostcase/.t3/worktrees/balatro_rl/v3-day1-ae2dfdea9bf2eaed` | Approved with native/third_party/jackdaw, recheck the nested source |
 | `/home/lostcase/.t3/worktrees/balatro_rl/v3-build-10547085191444df` | Build handoff, native module and environment link |
 | `/home/lostcase/.t3/worktrees/balatro_rl/move-to-mac-bfb21a49c1a88de6` | This handoff and manifests |
 | `/home/lostcase/personal_projects/balatro_rl/jobs/round32/gate` | Detached checkout at fcb3e1c6 |
@@ -35,7 +37,7 @@ The home includes its detached Round 32 gate. The detached base is under a separ
    Use the original backup lists in `notes/decisions/disk/backup`. Never remove an entry from the backup itself.
 3. Use the Mac block below in Bash. It only reads Linux and adds private refs on the Mac. Use a fresh namespace every time.
    Keep the directory it prints. It contains the evidence for the second block. Run both from the same Mac shell.
-   If a status or hash changes between blocks, repeat the checks. The Mac must have enough space and be idle.
+   If a status or hash changes between blocks, repeat the checks. The Mac must have enough space and be idle. Record the Linux backup check from the same Mac shell.
    Do not change the Mac branch or push the private refs to GitHub.
 
 ```bash
@@ -60,6 +62,15 @@ gzip -dc "$audit/copy_manifest.tsv.gz" | tail -n +2 | cut -f1-3 > "$audit/expect
 cut -f1 "$audit/expected" | nice -n 19 python3 -B "$audit/transfer.py" arrival > "$audit/actual"
 cmp "$audit/expected" "$audit/actual"
 ssh devbox 'cd personal_projects/balatro_rl && git worktree list --porcelain && git stash list'
+batch=v3_0_30M_20261213
+prefix="origin/v3-night2:notes/decisions/disk/backup/v3/$batch"
+git show "$prefix/files.sha256" > "$audit/backup.sha256"
+git show "$prefix/files.list" > "$audit/backup.list"
+cut -c67- "$audit/backup.sha256" | cmp - "$audit/backup.list"
+test "$(wc -l < "$audit/backup.list")" -eq 49
+test "$(shasum -a 256 < "$audit/backup.sha256" | cut -d' ' -f1)" = 9a6edbad52ba5b7845792ffee3d6fc7805975c0a52e4968df03bf8bf3f028e24
+ssh devbox "cd balatro_backup/from_mac/v3/$batch && sha256sum --strict -c -" < "$audit/backup.sha256" > "$audit/backup.result"
+test "$(grep -c 'OK$' "$audit/backup.result")" -eq 49
 ```
 
 If refs differ, inspect the difference before continuing. A private Git ref that upload-pack hides
@@ -126,6 +137,7 @@ for pair in "$build v3-build" "$day v3-day1" "$move move-to-mac"; do
   dir=${pair% *}
   branch=${pair##* }
   test "$(git -C "$dir" branch --show-current)" = "$branch"
+  test "$(git -C "$dir" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}')" = "origin/$branch"
   remote=$(git -C "$dir" ls-remote origin "refs/heads/$branch" | cut -f1)
   test -n "$remote"
   test "$remote" = "$(git -C "$dir" rev-parse "origin/$branch")"
@@ -135,6 +147,9 @@ for pair in "$build v3-build" "$day v3-day1" "$move move-to-mac"; do
   else
     git -C "$dir" merge-base --is-ancestor HEAD origin/main
   fi
+done
+for dir in "$base" "$gate"; do
+  git -C "$dir" merge-base --is-ancestor HEAD origin/main
 done
 for jd in "$build/native/third_party/jackdaw" "$day/native/third_party/jackdaw"; do
   test "$(realpath "$jd")" = "$jd"
@@ -177,6 +192,7 @@ for root in map(Path,sys.argv[2:]):
             if entry in dirs or entry.endswith('.pyc'): continue
             if expected.get(key)!=(file.stat().st_size,digest(file)): raise SystemExit(key)
 PY
+for dir in "${paths[@]}"; do check_idle "$dir"; done
 for dir in "$base" "$gate" "$build" "$day" "$move"; do
   check_idle "$dir"
   b=$(git -C "$dir" branch --show-current)
@@ -189,6 +205,8 @@ test -z "$prune"
 git -C "$home" worktree prune
 test "$(git -C "$home" worktree list --porcelain | grep -c '^worktree ')" = 1
 check_idle "$home"
+git -C "$home" status --porcelain --untracked-files=all > "$status"
+test ! -s "$status"
 test "$home" = /home/lostcase/personal_projects/balatro_rl
 rm -r --one-file-system -- "$home"
 echo "Removed $home"

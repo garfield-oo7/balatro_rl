@@ -1,6 +1,6 @@
 machine	path	allocated_bytes_including_children	action	reason
-lostcase	/home/lostcase/.cache/v3day1	2634182656	HOLD	Build target, pytest outputs, golden files and review notes. The 15 selected evidence files have verified Mac copies.
-lostcase	/home/lostcase/.t3/worktrees/balatro_rl/v3-day1-ae2dfdea9bf2eaed	736325632	HOLD	Parent includes the following Jackdaw checkout. Its additional native module passed Mac SHA-256.
-lostcase	/home/lostcase/.t3/worktrees/balatro_rl/v3-day1-ae2dfdea9bf2eaed/native/third_party/jackdaw	30916608	HOLD	Separate clean Git checkout at cb107f4. Requires path approval before parent removal.
+lostcase	/home/lostcase/.cache/v3day1	2634182656	REMOVED	Approved scratch removed at 16:17 SGT after 555 regular payloads and 77 links were accounted for.
+lostcase	/home/lostcase/.t3/worktrees/balatro_rl/v3-day1-ae2dfdea9bf2eaed	736325632	APPROVED, WAIT FOR CLOSE	Parent includes the following Jackdaw checkout. Its additional native module passed Mac SHA-256.
+lostcase	/home/lostcase/.t3/worktrees/balatro_rl/v3-day1-ae2dfdea9bf2eaed/native/third_party/jackdaw	30916608	APPROVED, WAIT FOR CLOSE	Separate clean Git checkout at cb107f4. Approved with its parent. Recheck the nested clone before removal.
 Mac	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_diag	1784758272	HOLD	Includes divergence runs, sampler_25018368, sampler_test and diagnostic scripts. Await owner review on the Mac.
 lostcase	/home/lostcase/.local/share/Steam/steamapps/common/Balatro		KEEP	User's installed game. Original stays in Steam and Balatro.exe has a verified private archive copy on the Mac.

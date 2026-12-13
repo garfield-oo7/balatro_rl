@@ -117,3 +117,14 @@ GitHub and the Mac. Both main and day one contain it. The owning thread settled,
 or ignored data, and no visible open files, scheduled tasks, cron jobs or units referenced it.
 Prune found no stale entries and every T3 checkpoint ref survived.
 Day one's own worktree and [the held paths](afternoon.tsv) remain. No Mac data was deleted here.
+
+## Day-one test scratch, 16:17 SGT
+
+Removed `/home/lostcase/.cache/v3day1`, 2,634,182,656 allocated bytes, after the Mac coordinator confirmed approval.
+The approved directory included 555 regular payloads totaling 2,088,342,911 bytes. All matched the Mac by SHA-256
+immediately before removal. The link inventory covers the 77 local test links. The other contents were Rust build
+products, Python bytecode and Git internals of seven synthetic pytest repositories. I checked for open files,
+mounts, symlinks and environment markers. The directory is gone. No checkout was removed during this step.
+
+The day-one dependency and its parent checkout are now approved but still present. All six remaining checkout
+paths stay together until the Mac-side closing checks. Neither the backup nor Mac diagnostics were removed.

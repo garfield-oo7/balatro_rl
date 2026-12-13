@@ -236,3 +236,29 @@ The Mac private reference is under `~/personal_projects/balatro_rl/archive/from_
 at the same home-relative path, including the leading `.local`. Both matched the pre-existing research hash
 `0d75fe164accf3312734d4b37ac98788dd15f0b8e4f9bb8b7f90c4e59de93f47`.
 No game files were committed or executed. No rules comparison was performed.
+
+## Retirement handoff, 13 December 2026, 16:17 SGT
+
+The Mac coordinator relayed approval for the Linux day-one worktree, its Jackdaw checkout and its test
+scratch. The build and day-one threads have settled. The Mac coordinator retains the diagnostics decision.
+Do not touch the Mac job directories. The original Linux backup stays on lostcase.
+
+I rechecked the Linux backup batch `v3_0_30M_20261213` against the list and SHA-256 file committed on
+`v3-night2` at 1227f70f. All 49 paths were present, all 49 hashes passed, there were no extra regular files
+or symlinks, and the three 30M finals were included. This checks the Linux copy without reading the Mac jobs.
+The list also covers selected checkpoints, resume records, evaluation and training logs. It does not cover every
+intermediate checkpoint.
+
+The last explicit transfer added 546 files, 2,083,352,629 bytes, including previously excluded day-one test
+models and the retired night-one watch scripts. All 561 files on the final list, including 15 earlier copies,
+passed SHA-256 read-back and a second source check. I recorded 77 additional link targets without following
+them during transfer. The [updated manifest](copy_manifest.tsv.gz) lists 66,240 regular files, 49,715,088,377 bytes.
+The full Mac archive listing matched the updated path list. All batches passed their arrival checks. A fresh
+single-pass read of the entire archive remains a prerequisite for final removal once the Mac is idle.
+
+The six-checkout payload check passed. The Linux user has no crontab. I found no live timer, service,
+Tailscale route or scheduled task using these paths. No stash or branch commit was missing from origin.
+The build, day-one and both detached heads are in origin/main. The Linux main tip is on origin/linux-rescue/main.
+The two nested Jackdaw clones were clean at cb107f4. No unrelated Linux project or Mac job was changed.
+Use [the closing procedure](final_linux_cleanup.md) from Mac T3 after this thread settles and compute finishes.
+That procedure repeats the checks because new files or commits invalidate earlier results.
