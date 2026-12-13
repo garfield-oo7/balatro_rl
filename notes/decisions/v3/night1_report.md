@@ -29,17 +29,29 @@ The owner extended the window from 08:00 to 11:00 SGT at about 04:55.
 
 For comparison, at 10 minutes: entropy loss -3.4 to -3.5, explained variance 0.20, approx_kl 0.010-0.014.
 
-Training episodes, mean over the logger's recent window. These are training deals with sampled actions, not a
-panel. jackdaw's `rounds_beaten` counts rounds reached; see the glossary.
+Training episodes, over the last 200 finished episodes (`train_ppo_baseline.py` episode callback). These are
+training deals with sampled actions, not a panel. On this native route `balatro/mean_rounds_beaten` is
+`run/blinds_beaten` (honest blinds beaten), `balatro/*_ante_reached` is `run/ante` at episode end, and
+`balatro/win_rate` is `run/won`.
 
-| Copy | end of first segment (12.8M): mean ante / max ante / mean rounds_beaten | end of night (25.2M) |
+| Copy | end of first segment (12.8M): mean ante / max ante / mean blinds beaten / win rate | end of night (25.2M) |
 |---|---|---|
-| s1 | 3.91 / 7 / 6.46 | 5.30 / 9 / 10.9 |
-| s2 | 3.75 / 8 / 6.96 | 5.57 / 9 / 12.8 |
-| s3 | 3.38 / 8 / 4.75 | 5.38 / 9 / 11.5 |
+| s1 | 3.91 / 7 / 6.46 / 0 | 5.30 / 9 / 10.9 / 0.010 |
+| s2 | 3.75 / 8 / 6.96 / 0 | 5.57 / 9 / 12.8 / 0.045 |
+| s3 | 3.38 / 8 / 4.75 / 0 | 5.38 / 9 / 11.5 / 0.010 |
 
-Max ante 9 means a training game beat the Ante 8 Boss, a win, in each copy's recent episodes. That is a training
-signal only; the V3_DEV evaluation measures it properly.
+Every copy now wins some training games: 2 to 9 of its last 200. That is a training signal on training deals with
+sampled actions. The V3_DEV evaluation measures it properly.
+
+**Budget left.** `--timesteps 30000000` and the LR and entropy schedules end at 30M. The copies are at 25.19-25.35M,
+so about 4.7M steps remain each: about 1 h 40 min at 800 steps/s. Disk would pass the 5 GB planning cap in that
+stretch (about 4.53 GB now, plus about 0.1 GB per million steps over three copies, plus the final saves). Whether
+night 2 finishes the 30M or extends the schedule is a decision for the build thread and the owner before the next
+launch.
+
+**Duplicate rows after the resume.** `deals.jsonl` and `joker_layer.jsonl` hold the discarded segment (from
+12,828,672 to the 06:12 kill) twice: once before the `resume` rows and once replayed after them. Episode counts from
+these files must drop the pre-resume tail (s1 315, s2 302, s3 745 deals).
 
 Kept checkpoints per copy (`--keep-ckpt 2` + 1M milestones + `--keep-ckpt-at 500000`, plus the resume source):
 540,672; one per million to 25,018,368; 12,828,672; and the last three. Disk under `jobs/v3`: 4,530,872 KB (4.53 GB),
@@ -51,7 +63,9 @@ against a 5 GB planning cap and an 8 GB hard stop. The baseline was 1.58 GB (job
 no NaN or inf. **One dead end** in s3 at step 25,005,480 (`dead_ends.jsonl`):
 `phase pack_opening, ante 7, blind_on_deck Small, table_len 0, action 632, dollars 106, hand 0 of hand_size 7,
 jokers [], consumables [], seed_prefix TRAIN3x1, episode_count 40293, step_count 140`. The env offered no legal action
-inside a pack. The wrapper ended the episode as truncated and recorded it, and training went on. That is one in
+inside a pack, at about 10:34 SGT (the file's mtime of 08:04 is Mac local time, IST). I do not know whether
+`jokers: []` at Ante 7 is a real empty board or a field the dead-end record does not fill. The wrapper ended the
+episode as truncated and recorded it, and training went on. That is one in
 about 40,000 episodes, but gate A6 required 0 dead ends, so it needs a diagnosis (replay deal TRAIN3x1 at episode
 40,293).
 
