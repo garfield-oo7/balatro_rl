@@ -55,8 +55,9 @@ row `TRAIN3x1_40292` carries `episode_count 40293`; `joker_layer.jsonl` has its 
   - deals TRAIN3x1_40000-41499, one game each: **0 dead ends**, and no pack that could not be skipped.
   - Every one of the 235 took the same route: hand size 5 (Ectoplasm's -1 and Stuntman's -2), a **Spectral pack
     bought in the Ante 7 shop deals 5 cards, the agent picks Immolate** ("destroy 5 random cards in hand, gain $20"),
-    which destroys the whole hand. Deck 45-50 cards at that moment, never empty; no game lost a card outside a
-    destroying move (total playing cards = deck + hand + discard + play throughout).
+    which destroys the whole hand. Deck 45-50 cards at that moment, never empty. No stranded cards: in all 9,862 shop
+    states and 4,342 blind-select states of these 235 games, hand, discard and play were empty (every card back in
+    the deck), and every drop in the number of playing cards came from a pack pick (394 drops, all type 14).
   - The pack still has one choice (Medium, Trance, Sigil and the like, which all need cards in hand), SkipPack is
     illegal, so the only legal moves are joker sales. The agent sells them one by one (selling Stuntman returns the
     hand size to 7), and with nothing left the table is empty: a dead end with the night-1 record's exact shape
