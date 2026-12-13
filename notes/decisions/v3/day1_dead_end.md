@@ -16,8 +16,10 @@ row `TRAIN3x1_40292` carries `episode_count 40293`; `joker_layer.jsonl` has its 
    the mask, never the table, and before day 1 it raised `visit cap: no legal action of type 7` when no exit was legal
    (`table::visit_cap_mask`, `RunWrapper._cap_mask`): that would have crashed the copy with a Traceback, not written a
    dead-end row. `table_len 0` means jackdaw's own legal-action list was empty. `run/forced_exits` was 0 all night.
-2. **A pack opened with no hand cards.** **Confirmed as the mechanism** (exact route open until the replay below).
-   jackdaw follows the game's `G.FUNCS.can_skip_booster` (button_callbacks.lua:2132-2141, ported in
+2. **A pack opened with no hand cards** (the deck empty when the pack dealt). **Refuted as the route.** The state comes
+   from a hand that was dealt and then destroyed inside the pack, with 45-50 cards still in the deck (below). The
+   general shape stands: an Arcana or Spectral pack with an empty hand and no usable card cannot be skipped.
+   Shape: jackdaw follows the game's `G.FUNCS.can_skip_booster` (button_callbacks.lua:2132-2141, ported in
    `jackdaw-core/src/packs.rs` `can_skip_booster`): an Arcana or Spectral pack can be skipped only once its hand is
    dealt, unless the hand size is 0 or below. A pack card is pickable only if it is usable (`jackdaw-env/src/mask.rs`
    `pack_pick_allowed`); a Tarot or Spectral that needs selected cards is not usable with no hand. So with no hand
@@ -35,8 +37,48 @@ row `TRAIN3x1_40292` carries `episode_count 40293`; `joker_layer.jsonl` has its 
   uncapped (the agent can still sell, use or pick). Failing test first (253c8ff0). v3 test set 269 passed, 1 skipped;
   cargo tests pass; `golden_v12` identical (1,594 records), so v1/v2 are unchanged. Blockers-only review by Opus 5.5:
   none (`advisor/v3_day1_cap_fix_review_opus.md`).
-- **Exact replay of the game**: REPLAY_PENDING
+- **Exact replay of the game: not possible.** Two replays of copy 3 from checkpoint 24,035,328 (the RECIPE, same
+  threads) first matched the original (2,200 finished episodes verbatim) and then drifted from it and from each other
+  (first differences at replay rows 2,203-2,298, about 0.25M steps in), the second on an idle Mac. Resume restores the
+  saved state exactly (`night1_resume_check.md`, `day1_resume_check.md`), but a long continuation is not bit-for-bit
+  reproducible on the Mac: small differences in the updates change sampled moves. Both replays are parked unchanged in
+  `jobs/v3_diag/run/runs/jackdaw_0.2.3/v3_0_s3_diverged{1,2}`. This affects diagnostics only, not any result.
+- **A legal route from a normally dealt pack** (`day1/legal_route.py`, output `day1/legal_route_output.txt`): held
+  items and the pack's contents set by hand, every move after that legal. Ectoplasm (hand size 8 -> 7), a Mega Arcana
+  deals 7 (deck 45), Hanged Man destroys 2, a held Immolate destroys 5: hand 0 of 7 with 45 cards in the deck, SkipPack
+  illegal, only the joker sale legal, then nothing.
+- **The agent's own play** (`day1/stuck_pack_sampler.py`; summary `day1/sampler_25018368_summary.json`, one game in
+  full `day1/sampler_25018368_example_game.json`; all games `jobs/v3_diag/sampler_25018368/hits.jsonl` on the Mac,
+  sha256 5a3caa1f): copy 3's checkpoint 25,018,368 (saved 13k steps after the dead end), the training env stack (AO1,
+  sampled moves), one env:
+  - deal TRAIN3x1_40292, 1,500 games: **235 dead ends (15.7%)**;
+  - deals TRAIN3x1_40000-41499, one game each: **0 dead ends**, and no pack that could not be skipped.
+  - Every one of the 235 took the same route: hand size 5 (Ectoplasm's -1 and Stuntman's -2), a **Spectral pack
+    bought in the Ante 7 shop deals 5 cards, the agent picks Immolate** ("destroy 5 random cards in hand, gain $20"),
+    which destroys the whole hand. Deck 45-50 cards at that moment, never empty; no game lost a card outside a
+    destroying move (total playing cards = deck + hand + discard + play throughout).
+  - The pack still has one choice (Medium, Trance, Sigil and the like, which all need cards in hand), SkipPack is
+    illegal, so the only legal moves are joker sales. The agent sells them one by one (selling Stuntman returns the
+    hand size to 7), and with nothing left the table is empty: a dead end with the night-1 record's exact shape
+    (`pack_opening`, Ante 7, Small on deck, hand 0 of 7, no jokers, no consumables, about $100, shop 1).
+- **The real game.** The game's Lua is not on either machine (no Balatro install). jackdaw cites
+  `button_callbacks.lua:2132-2141` for the rule, and its own test of it (`tests/parity/test_audit_flow.py`, G202) was
+  checked against jackdaw's former Python oracle, not the live game. Players report the same softlock in the real
+  game: "Small hand size soft lock" (Steam, 14 Mar 2024): Stuntman plus a -1 hand size Spectral, Immolate in a pack,
+  "Now I am stuck in tarot pack hell"; "Luxury Tax Challenge can lead to a no way out pack purchase" (Steam, 21 Mar
+  2024): hand size cut to nothing, "Both options were grayed out under the cards and so was the option to skip the
+  pack." Patch 1.0.1f fixed the hand-size-0 case (jackdaw's `hand_limit() <= 0` clause); no source found for a fix of
+  the destroyed-hand case. Not verified against the live game.
 
 ## What it means
 
-REPLAY_PENDING
+The deck was never empty and no card went missing. The agent destroyed its own pack hand with Immolate at hand size
+5, which, as far as the evidence goes, softlocks the real game too. It is a real (if rare) game state reached by legal
+play, not a fault in our wrapper or a lost-card bug in jackdaw. It is deal-specific: 15.7% of samples on this deal, 0
+of 1,500 other training deals, 1 in about 40,000 training episodes, 0 in the 3,000 greedy V3_DEV games.
+
+The day-1 cap fix (b4b9e215) stays: it removes a crash in the same state and changes no game rule. How the episode
+should end in this state is the owner's decision (`decisions.md`).
+
+Sources: https://steamcommunity.com/app/2379780/discussions/0/7410182519535314914 ,
+https://steamcommunity.com/app/2379780/discussions/0/4294818016874461844 , https://balatrowiki.org/w/Bugs (no entry).
