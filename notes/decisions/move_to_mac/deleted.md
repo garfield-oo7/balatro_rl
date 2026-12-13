@@ -107,3 +107,13 @@ The V3 build and detached base still link to `~/.cache/jdvenvs`. The watch scrip
 Leave those paths until the threads settle. The older oracle and Rust trees mix caches and source material.
 Keep them for separate review with the other outstanding [inventory rows](linux_paths.tsv).
 No Linux backup directory was removed or changed. No unrelated service, project or T3 setting was changed by this migration.
+
+## Night-one checkout, 15:12 SGT
+
+Removed `/home/lostcase/.t3/worktrees/balatro_rl/v3-night1-run-be5a90bec743bee6`,
+686,006,272 allocated bytes, then its local branch `v3-night1-run` with `git branch -d` from
+the merged day-one checkout. Commit aabec143c9778bc6de5a013811cac13a1275fd72 remains on
+GitHub and the Mac. Both main and day one contain it. The owning thread settled, Git showed no changes
+or ignored data, and no visible open files, scheduled tasks, cron jobs or units referenced it.
+Prune found no stale entries and every T3 checkpoint ref survived.
+Day one's own worktree and [the held paths](afternoon.tsv) remain. No Mac data was deleted here.

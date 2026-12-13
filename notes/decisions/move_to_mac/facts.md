@@ -218,3 +218,21 @@ In the Mac T3 app, open the project picker, add the existing folder
 `/Users/garfield007/personal_projects/balatro_rl`, then start new threads there.
 Use the local Mac environment. The Mac home still has its earlier branch checked out.
 Wait for the live run to finish before selecting the intended V3 branch. No training code was changed.
+
+## Afternoon follow-up on 13 December 2026
+
+GitHub main merged V3 in 5871c718. After the notebook and decision merges, I verified cb651f5b on
+GitHub and fetched it into the Mac's origin/main. It contains the Linux build, night-one and day-one heads.
+The Mac home kept its branch and the Mac T3 project is registered. The retired Mac ~/jru path was absent.
+
+The [copy manifest](copy_manifest.tsv.gz) now includes 16 more day-one files (18,403,624 bytes) and
+the owner's 56,381,239-byte Steam executable. The new total is 65,694 regular files and 47,631,735,748 bytes.
+All 17 additions passed SHA-256 read-back. The new archive listing exactly matched the updated manifest.
+Day-one evidence includes the golden files, probes, review notes and the Linux native module.
+The Rust target and pytest scratch stayed on Linux. See [the additional path list](afternoon.tsv).
+
+The installed game stays at `~/.local/share/Steam/steamapps/common/Balatro/Balatro.exe` on lostcase.
+The Mac private reference is under `~/personal_projects/balatro_rl/archive/from_linux_2026-12-13/`
+at the same home-relative path, including the leading `.local`. Both matched the pre-existing research hash
+`0d75fe164accf3312734d4b37ac98788dd15f0b8e4f9bb8b7f90c4e59de93f47`.
+No game files were committed or executed. No rules comparison was performed.
