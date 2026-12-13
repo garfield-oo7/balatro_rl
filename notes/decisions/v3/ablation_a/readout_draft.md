@@ -1,4 +1,4 @@
-# Ablation A and the v3 learning curves: readout (14 Dec 2026, revised after the council, about 05:45 SGT)
+# Ablation A and the v3 learning curves: readout (14 Dec 2026, revised after the council, about 05:00 SGT)
 
 Revised from the first draft (commit 6143dfea) after the council: GPT-6.3 Astra 8/10, Gemini 4 Neon 7/10, Claude Opus
 5.5 6/10 (`notes/decisions/advisor/v3_curves_council_{astra,neon,opus}.md`). Every finding used here was checked
