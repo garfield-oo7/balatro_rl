@@ -1,0 +1,1 @@
+{"num_timesteps": 25005480, "action": 632, "table_len": 0, "phase": "pack_opening", "ante": 7, "blind_on_deck": "Small", "blind": "", "dollars": 106, "hand": 0, "hand_size": 7, "jokers": [], "consumables": [], "shop": 1, "seed_prefix": "TRAIN3x1", "episode_count": 40293, "step_count": 140}
