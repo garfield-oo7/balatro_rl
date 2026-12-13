@@ -1,0 +1,7 @@
+/Users/garfield007/personal_projects/balatro_rl/jobs/round31: cache 285 files 0.014 GB, git 7325 files 4.344 GB, gitmeta 115 files 0.322 GB, mac 2295 files 0.434 GB; NONE but on a Linux list: 0 files 0.000 GB
+/Users/garfield007/personal_projects/balatro_rl/jobs/round32: cache 544 files 0.026 GB, git 14860 files 8.694 GB, gitmeta 310 files 0.650 GB, mac 18 files 0.045 GB; NONE but on a Linux list: 0 files 0.000 GB
+/Users/garfield007/personal_projects/balatro_rl/jobs/round32_p2: NONE 797 files 0.034 GB, cache 295 files 0.015 GB, git 7811 files 4.354 GB, gitmeta 107 files 0.331 GB, mac 1743 files 0.015 GB; NONE but on a Linux list: 0 files 0.000 GB
+/Users/garfield007/personal_projects/balatro_rl/jobs/round34: cache 268 files 0.012 GB, git 8905 files 0.661 GB, gitmeta 161 files 0.676 GB, mac 18 files 0.056 GB; NONE but on a Linux list: 0 files 0.000 GB
+/Users/garfield007/personal_projects/balatro_rl/jobs/shop26: cache 253 files 0.011 GB, git 6480 files 3.931 GB, gitmeta 157 files 0.271 GB, mac 13 files 0.034 GB; NONE but on a Linux list: 0 files 0.000 GB
+/Users/garfield007/personal_projects/balatro_rl/jobs/shop26c: NONE 156 files 1.221 GB, cache 41495 files 1.947 GB, git 15609 files 8.717 GB, gitmeta 264 files 0.676 GB, mac 3340 files 20.688 GB; NONE but on a Linux list: 0 files 0.000 GB
+/Users/garfield007/jru: NONE 1 files 0.000 GB, cache 262 files 0.011 GB, git 6192 files 3.912 GB, gitmeta 842 files 0.691 GB; NONE but on a Linux list: 0 files 0.000 GB
