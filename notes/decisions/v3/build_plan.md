@@ -118,7 +118,9 @@ all 2,304 slots; `V3Policy.extract_features` must not preprocess (copy) the refe
   classifies them). Swaps 15-18 and sorts 19-20 stay masked (D6).
 - Per-visit cap: after **30** agent actions in one shop visit (from cash-out to NextRound, pack openings included),
   the mask allows only NextRound in `shop` and SkipPack in `pack_opening`. AO1's scripted swaps do not count.
-  Forced exits are counted (`run/forced_exits`), separately from truncations.
+  Forced exits are counted (`run/forced_exits`), separately from truncations. Day 1 (13 Dec): when the exit is not
+  legal (an Arcana or Spectral pack with no hand cannot be skipped), the mask stays uncapped instead of raising
+  (`day1_dead_end.md`, `tests/test_v3_stuck_pack.py`).
 - `max_steps` 1000 for v3 runs (a constructor argument, as today).
 
 ### 2.5 Reward (v3, selectable; legacy kept for Ablation A)
