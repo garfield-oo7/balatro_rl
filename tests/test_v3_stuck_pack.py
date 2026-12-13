@@ -4,8 +4,11 @@ jackdaw follows `G.FUNCS.can_skip_booster`: an Arcana or Spectral pack can be sk
 (`packs.rs` `can_skip_booster`). With no cards in hand, every pack card that needs targets is unusable and SkipPack is
 not legal. The states are injected on both routes (Python evaluation route and native training route) and compared.
 
-- Nothing legal at all (no jokers, no consumables): the table is empty and any action is a dead end (truncated, with
-  the `run/dead_end` record), the same on both routes.
+- The route copy v3_0_s3 took (day1_dead_end.md): hand size 5 (Ectoplasm and Stuntman), a pack deals 5 cards, Immolate
+  picked first destroys them all, the other picks need cards in hand, the joker is sold, nothing is legal. Under the v3
+  reward a dead end is a loss (owner, 13 Dec: "count this as a loss, since the agent made a mistake that caused the
+  game to go into a soft lock"): terminated, reward r_loss = -1, `run/dead_end` still recorded. Under the legacy reward
+  it stays as before (truncated, the step term).
 - A visit at its 30-move cap keeps only the exit (SkipPack in a pack). When the exit is not legal, the cap cannot be
   honoured, so the mask stays as it was before the cap; the agent can still sell, use or pick. Before day 1 both routes
   raised `visit cap: no legal action of type 7`, which would crash a training copy.
@@ -29,8 +32,8 @@ TARGETED = ["c_death", "c_star", "c_strength", "c_aura", "c_chariot"]
 class CappedPair(T.Pair):
     """Both routes with the v3 episode rules at a visit cap of `cap`."""
 
-    def __init__(self, deal: int, cap: int):
-        flags = dict(P.S3_FLAGS, shop_visit_cap=cap)
+    def __init__(self, deal: int, cap: int, reward: str = "v3"):
+        flags = dict(P.S3_FLAGS, shop_visit_cap=cap, reward_mode=reward)
 
         class Py(P.PyV3):
             def __init__(self):
@@ -64,22 +67,56 @@ def stuck_pack(p: T.Pair, pack: list[str], jokers: list[str] = ()) -> None:
     assert p.phase == "pack_opening" and not p.snap()["areas"]["hand"]
 
 
-def dead_end_both(p: T.Pair, a: int) -> dict:
-    """Step `a` (past the table) on both routes: a dead end, equal on both."""
+V3_LOSS, LEGACY_DEAD_END = (repr(-1.0), True, False), (repr(-0.02), False, True)
+
+
+def dead_end_both(p: T.Pair, a: int, expect: tuple = V3_LOSS) -> dict:
+    """Step `a` (past the table) on both routes: a dead end, equal on both, with (reward, terminated, truncated) =
+    `expect`. Returns the native info."""
     out_p, out_n = p.py.env.step(a), p.nat.env.step(a)
     r_p, te_p, tr_p, i_p = out_p[1:]
     r_n, te_n, tr_n, i_n = out_n[1:]
-    assert (repr(float(r_p)), te_p, tr_p) == (repr(float(r_n)), te_n, tr_n) == (repr(0.0), False, True)
+    assert (repr(float(r_p)), te_p, tr_p) == (repr(float(r_n)), te_n, tr_n) == expect
     assert _strict(i_p) == _strict(i_n)
-    return i_n["run/dead_end"]
+    assert i_n["run/won"] is False or i_n["run/won"] == 0
+    return i_n
 
 
-def test_unskippable_pack_with_nothing_held_is_a_dead_end():
+def immolate_route(p: T.Pair) -> None:
+    """The observed route on deal 1097001 (held items set by injection; every move after that legal): Ectoplasm used
+    (hand size 8 -> 7) with Stuntman held (-2: 5), the Small blind's Charm tag opens a Mega Arcana that deals 5 cards,
+    Immolate (destroy 5 cards in hand) picked first of two, the Spectrals left need cards in hand, Stuntman sold: no
+    hand, a full-but-for-5 deck, nothing legal."""
+    s = p.snap()
+    s["round_resets"]["blind_tags"]["Small"] = "tag_charm"
+    p.inject(T.add(s, ["j_stuntman", "c_ectoplasm"]))
+    p.step_type(11)                                                        # UseConsumable: Ectoplasm
+    p.step_type(3)                                                         # SkipBlind: the Charm tag's pack
+    s = p.snap()
+    assert (p.phase, len(s["areas"]["hand"]), s["game"]["hand_size"]) == ("pack_opening", 5, 5)
+    p.inject(T.put(s, "pack_cards", ["c_immolate", "c_medium", "c_trance", "c_sigil", "c_death"]))
+    p.step_type(PICK, lambda e: e[1] == 0)                                 # Immolate
+    s = p.snap()
+    assert (len(s["areas"]["hand"]), len(s["areas"]["deck"]), s["pack"]["choices_remaining"]) == (0, 47, 1)
+    assert [e[0] for e in p.table()] == [SELL_JOKER]                       # no pick, no skip: only the sale
+    p.step_type(SELL_JOKER)
+    assert p.phase == "pack_opening" and p.table() == [] and not p.mask().any()
+
+
+def test_observed_route_dead_end_is_a_loss_under_the_v3_reward():
     p = CappedPair(T.DEAL + 1, cap=30)                   # the training rules: v3 reward, cap 30
-    stuck_pack(p, TARGETED)
-    assert p.table() == [] and not p.mask().any()
-    rec = dead_end_both(p, 632)
-    assert (rec["phase"], rec["table_len"], rec["hand"], rec["jokers"], rec["consumables"]) == ("pack_opening", 0, 0, [], [])
+    immolate_route(p)
+    info = dead_end_both(p, 632)
+    rec = info["run/dead_end"]
+    assert (rec["phase"], rec["table_len"], rec["hand"], rec["hand_size"], rec["jokers"], rec["consumables"]) == (
+        "pack_opening", 0, 0, 7, [], [])
+
+
+def test_dead_end_under_the_legacy_reward_is_unchanged():
+    """Ablation A's rules (legacy reward with the cap): still truncated with the step term, not a loss."""
+    p = CappedPair(T.DEAL + 1, cap=30, reward="legacy")
+    immolate_route(p)
+    assert "run/dead_end" in dead_end_both(p, 632, LEGACY_DEAD_END)
 
 
 def test_capped_visit_in_an_unskippable_pack_keeps_the_uncapped_mask():
@@ -94,7 +131,7 @@ def test_capped_visit_in_an_unskippable_pack_keeps_the_uncapped_mask():
     assert [e[0] for e in legal] == [PICK], legal
     p.step_type(PICK)
     assert p.phase == "pack_opening" and p.table() == []
-    assert dead_end_both(p, 0)["table_len"] == 0
+    assert dead_end_both(p, 0)["run/dead_end"]["table_len"] == 0
 
 
 def test_capped_visit_with_a_legal_skip_still_keeps_only_the_skip():
