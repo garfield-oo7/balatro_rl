@@ -91,3 +91,12 @@ D6, and the visit cap). Nothing is built until the owner answers; the merge wait
 
 Sources: https://steamcommunity.com/app/2379780/discussions/0/7410182519535314914 ,
 https://steamcommunity.com/app/2379780/discussions/0/4294818016874461844 , https://balatrowiki.org/w/Bugs (no entry).
+
+## Decision and fix (13 Dec)
+
+Owner: keep the real-game rule and count the stuck game as a loss (`decisions.md`). Built test-first (43088407, then
+bd5fff26): under the v3 reward a dead end is terminated with the step term plus r_loss (-1), on both routes; the
+`run/dead_end` record and counter stay; legacy reward and v1/v2 unchanged (golden_v12 identical). From the next
+training pass. Note for later readers: AO1's `episode_end` rows now show `truncated: false` for a v3 dead end; find
+dead ends by `run/dead_end` or `dead_ends.jsonl`. Blockers-only review (Opus 5.5): none
+(`advisor/v3_day1_dead_end_loss_review_opus.md`).
