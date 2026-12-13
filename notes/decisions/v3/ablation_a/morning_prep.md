@@ -1,4 +1,4 @@
-# Night 2: preparation for the morning readout (written 14 Dec, about 01:30 SGT, while Ablation A trains)
+# Night 2: preparation for the morning readout (written 14 Dec, about 02:35 SGT, while Ablation A trains)
 
 The owner went to sleep with "push through and do whatever you can do right now, without needing a decision". This
 note lists what was prepared, so the morning steps run quickly.
