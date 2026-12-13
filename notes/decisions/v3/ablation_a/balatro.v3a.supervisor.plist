@@ -6,7 +6,7 @@
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><false/>
   <key>AbandonProcessGroup</key><true/>
-  <key>ProcessType</key><string>Standard</string>
+  <key>ProcessType</key><string>Interactive</string>
   <key>StandardOutPath</key><string>~/personal_projects/balatro_rl/jobs/v3a/run/logs/supervisor.out</string>
   <key>StandardErrorPath</key><string>~/personal_projects/balatro_rl/jobs/v3a/run/logs/supervisor.err</string>
 </dict></plist>
