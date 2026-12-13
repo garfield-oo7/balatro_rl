@@ -1,6 +1,6 @@
 //! shop09 obs v2 (the public view) on the native route: the mirror of `scripts/public_view.py`, which is the spec.
 //!
-//! Nothing here runs unless `EnvConfig::obs_version` is `ObsVersion::V2`; obs v1 (the default) keeps every call, draw
+//! Nothing here runs unless `EnvConfig::obs_version` is public (`ObsVersion::V2` or `V3`, `ObsVersion::is_public`); obs v1 (the default) keeps every call, draw
 //! and field of the pre-shop09 crate. The v2 helpers that replace v1 pieces live beside them as new functions
 //! (`combos::structural_combos_v2`, `combos::keep_sets_v2`, `bounds::score_bounds_v2`, `honest::hand_summary_v2`,
 //! `discard::compute_discard_menu_v2`, `shop::shop_actions_public`); this file holds the gates, the shared public card
@@ -49,21 +49,27 @@ const SCORING_COL: usize = 13;
 /// Row width of hand_card and pack_card (`D_PLAYING_CARD`).
 const CARD_W: usize = 15;
 
+/// Bumped when the native v3 implementation changes (v3 build plan, `notes/decisions/v3/build_plan.md`).
+pub const OBS_V3_VERSION: u32 = 1;
+
 /// `obs_version`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ObsVersion {
     #[default]
     V1,
     V2,
+    /// v3.0 (build plan section 2): v2's public processing plus the v3 shapes and keys.
+    V3,
 }
 
 impl ObsVersion {
-    /// `public_view.check_version`: "v1" or "v2", else the Python ValueError's message.
+    /// `public_view.check_version`: "v1", "v2" or "v3", else the Python ValueError's message.
     pub fn parse(s: &str) -> Result<ObsVersion, String> {
         match s {
             "v1" => Ok(ObsVersion::V1),
             "v2" => Ok(ObsVersion::V2),
-            _ => Err(format!("obs_version must be one of ('v1', 'v2'), got {}", py_repr(s))),
+            "v3" => Ok(ObsVersion::V3),
+            _ => Err(format!("obs_version must be one of ('v1', 'v2', 'v3'), got {}", py_repr(s))),
         }
     }
 
@@ -71,6 +77,20 @@ impl ObsVersion {
         match self {
             ObsVersion::V1 => "v1",
             ObsVersion::V2 => "v2",
+            ObsVersion::V3 => "v3",
+        }
+    }
+
+    /// The public view (v2's gates, scatters and S9) is on: v2 and v3.
+    pub fn is_public(self) -> bool {
+        matches!(self, ObsVersion::V2 | ObsVersion::V3)
+    }
+
+    /// Entity rows kept per array: v3 keeps 8 jokers and 4 consumables (build plan 2.1).
+    pub fn max_counts(self) -> [usize; 5] {
+        match self {
+            ObsVersion::V3 => crate::types::MAX_COUNTS_V3,
+            _ => crate::types::MAX_COUNTS,
         }
     }
 }
@@ -174,7 +194,7 @@ pub fn py_repr_str(out: &mut String, s: &str) -> Result<(), ObsError> {
     Ok(())
 }
 
-fn py_repr(s: &str) -> String {
+pub(crate) fn py_repr(s: &str) -> String {
     let mut o = String::new();
     if py_repr_str(&mut o, s).is_err() {
         return format!("{s:?}");
@@ -560,6 +580,294 @@ pub fn deck_tallies(f: &mut [f32], game: &Game, f_on: bool) -> Result<(), ObsErr
     Ok(())
 }
 
+// ------------------------------------------------------------------------------------------------- obs v3 (S2)
+// Build plan 2.1 (the `v3` key) and 2.3 (the public-information fixes); the Python twin is `public_view.py`'s v3
+// section. Everything here runs only under `ObsVersion::V3`.
+
+/// The 28 boss keys in jackdaw's blind order (`jackdaw_data::BLINDS` minus `bl_small`, `bl_big`; `public_view.BOSS_KEYS`).
+pub const BOSS_KEYS: [&str; 28] = [
+    "bl_hook", "bl_ox", "bl_house", "bl_wall", "bl_wheel", "bl_arm", "bl_club", "bl_fish", "bl_psychic", "bl_goad",
+    "bl_water", "bl_window", "bl_manacle", "bl_eye", "bl_mouth", "bl_plant", "bl_serpent", "bl_pillar", "bl_needle",
+    "bl_head", "bl_tooth", "bl_flint", "bl_mark", "bl_final_acorn", "bl_final_leaf", "bl_final_vessel",
+    "bl_final_heart", "bl_final_bell",
+];
+/// The 24 tag keys, sorted (jackdaw-env `observation.rs` `TAG_KEYS`; `public_view.TAG_KEYS`).
+pub const TAG_KEYS: [&str; 24] = [
+    "tag_boss", "tag_buffoon", "tag_charm", "tag_coupon", "tag_d_six", "tag_double", "tag_economy", "tag_ethereal",
+    "tag_foil", "tag_garbage", "tag_handy", "tag_holo", "tag_investment", "tag_juggle", "tag_meteor", "tag_negative",
+    "tag_orbital", "tag_polychrome", "tag_rare", "tag_skip", "tag_standard", "tag_top_up", "tag_uncommon",
+    "tag_voucher",
+];
+/// `v3[104:112]`: the enhancement order of the unseen-pool counts.
+pub const V3_ENHANCEMENTS: [&str; 8] = ["m_bonus", "m_mult", "m_wild", "m_glass", "m_steel", "m_stone", "m_gold", "m_lucky"];
+/// `v3[112:115]`: the edition order (jackdaw's edition kind names).
+pub const V3_EDITIONS: [&str; 3] = ["foil", "holo", "polychrome"];
+/// `v3[115:119]`: the seal order.
+pub const V3_SEALS: [&str; 4] = ["Gold", "Red", "Blue", "Purple"];
+
+const V3_BOSS: usize = 0;
+const V3_ACTIVE: usize = 28;
+const V3_TAG_SMALL: usize = 56;
+const V3_TAG_BIG: usize = 80;
+const V3_ENH: usize = 104;
+const V3_EDI: usize = 112;
+const V3_SEAL: usize = 115;
+const V3_POOL: usize = 119;
+const V3_FOOL: usize = 120;
+const V3_OBELISK: usize = 121;
+const V3_OBELISK_LEAD: usize = 133;
+const V3_MAIL: usize = 134;
+const V3_CASTLE: usize = 147;
+const V3_ANCIENT: usize = 151;
+const V3_IDOL_RANK: usize = 155;
+const V3_IDOL_SUIT: usize = 168;
+const V3_TODO: usize = 172;
+/// The actual number of hand cards / 16, clipped to 1: above 8 jackdaw subsamples the play/discard combos, so the
+/// slot head turns off (`slot_head.slot_layout`; fix round 1, B1).
+const V3_HAND: usize = 184;
+const _: () = assert!(V3_TODO + 12 == V3_HAND && V3_HAND + 1 == crate::types::D_V3);
+
+/// How hidden hand cards shape the deck-derived features under v3 (`public_view.hidden_mode`).
+///
+/// The real game's unseen pool (its "remaining" deck view) is the draw pile, the face-down hand cards and the cards
+/// discarded face down this round under a live gated boss (Lua `ability.wheel_flipped`, notes/decisions/rust_port/
+/// round29/facts/engine_facts.md A1-A3). jackdaw keeps no such flag, so a face-down discard cannot be told apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HiddenMode {
+    /// No hand card face down and no possible face-down discard: the unseen pool is the draw pile (v2's F-off path).
+    Open,
+    /// A hand card is face down and no discard was made this round under the live gated boss: the unseen pool is the
+    /// draw pile plus the face-down hand cards; HIST and proximity zero; the discard menu off.
+    Pool,
+    /// A live (not disabled) gated boss with a discard this round and a non-empty discard pile: a face-down card may
+    /// sit in the discard pile, so the pool is unknown and v2's gate-F zeroing applies (an S2 deviation from build
+    /// plan 2.3, reported).
+    Concealed,
+}
+
+/// `hidden_mode(game)`.
+pub fn hidden_mode(game: &Game) -> HiddenMode {
+    let live_gate = game
+        .gs
+        .blind
+        .as_ref()
+        .is_some_and(|b| !b.disabled && b.key.is_some_and(|k| GATED_BOSSES.contains(&k.key())));
+    if live_gate && game.gs.current_round.discards_used > 0.0 && !game.gs.areas.discard().is_empty() {
+        return HiddenMode::Concealed;
+    }
+    if game.gs.areas.hand().iter().any(is_face_down) { HiddenMode::Pool } else { HiddenMode::Open }
+}
+
+/// `unseen_pool(game, mode)`: the draw pile, then (mode Pool) the face-down hand cards in hand order; empty when
+/// Concealed.
+pub fn unseen_pool(game: &Game, mode: HiddenMode) -> Vec<&Card> {
+    let a = &game.gs.areas;
+    match mode {
+        HiddenMode::Concealed => Vec::new(),
+        HiddenMode::Open => a.deck().iter().collect(),
+        HiddenMode::Pool => a.deck().iter().chain(a.hand().iter().filter(|c| is_face_down(c))).collect(),
+    }
+}
+
+/// `scatter_global_v3(g, game, hand, mode)`: Open is v2's F-off path; Concealed is v2's F-on zeroing; Pool zeroes HIST
+/// and proximity and recomputes the outs over the unseen pool (Stones out of the numerators).
+pub fn scatter_global_v3(g: &mut [f32; D_GLOBAL], game: &Game, mode: HiddenMode) -> Result<(), ObsError> {
+    match mode {
+        HiddenMode::Open => return scatter_global(g, game, false),
+        HiddenMode::Concealed => return scatter_global(g, game, true),
+        HiddenMode::Pool => {}
+    }
+    g[HIST0..HIST1].fill(0.0);
+    g[PROX0..PROX0 + 2].fill(0.0);
+    g[OUTS0..OUTS0 + 2].fill(0.0);
+    let hand: Vec<&Card> = game.gs.areas.hand().iter().collect();
+    let (_, _, suit, count, gaps) = draws_public(&hand)?;
+    let pool = unseen_pool(game, mode);
+    if pool.is_empty() {
+        return Ok(());
+    }
+    let n = pool.len() as f64;
+    if let Some(suit) = suit
+        && count < 5
+    {
+        let mut k = 0usize;
+        for c in &pool {
+            if !is_stone(c) && rank_suit(c)?.1 == suit {
+                k += 1;
+            }
+        }
+        g[OUTS0] = (k as f64 / n) as f32;
+    }
+    if gaps != 0 {
+        let mut k = 0usize;
+        for c in &pool {
+            if !is_stone(c) && gaps & (1u32 << rank_suit(c)?.0) != 0 {
+                k += 1;
+            }
+        }
+        g[OUTS0 + 1] = (k as f64 / n) as f32;
+    }
+    Ok(())
+}
+
+/// `scatter_base_v3`: [`scatter_base`] with [`scatter_global_v3`] for the global block.
+pub fn scatter_base_v3(base: &mut BaseObs, game: &Game, mode: HiddenMode) -> Result<(), ObsError> {
+    scatter_global_v3(&mut base.global, game, mode)?;
+    let hand: Vec<&Card> = game.gs.areas.hand().iter().collect();
+    scrub_card_rows(&mut base.hand_card, &hand);
+    let pack: Vec<&Card> = game.gs.areas.pack_cards().iter().collect();
+    scrub_card_rows(&mut base.pack_card, &pack);
+    Ok(())
+}
+
+/// `tallies_v3(f, game, mode)`: `hand_summary[28:46]` rewritten (zeroed first). Open: v2's tallies over the draw pile;
+/// Pool: the same tallies over the unseen pool, `[45]` its size / 52; Concealed: v2's gate-F tallies (zero, `[45]` the
+/// draw pile size / 52).
+pub fn tallies_v3(f: &mut [f32], game: &Game, mode: HiddenMode) -> Result<(), ObsError> {
+    f[28..46].fill(0.0);
+    match mode {
+        HiddenMode::Open => deck_tallies(f, game, false),
+        HiddenMode::Concealed => deck_tallies(f, game, true),
+        HiddenMode::Pool => {
+            let quarter = 0.25f64 as f32;
+            let thirteenth = (1.0f64 / 13.0) as f32;
+            let pool = unseen_pool(game, mode);
+            for c in &pool {
+                if is_stone(c) {
+                    continue;
+                }
+                let (r, s) = rank_suit(c)?;
+                let ri = i32::from(r) - 2;
+                if (0..13).contains(&ri) {
+                    f[28 + ri as usize] += quarter;
+                }
+                if let Some(si) = ["Spades", "Hearts", "Clubs", "Diamonds"].iter().position(|&x| x == s) {
+                    f[41 + si] += thirteenth;
+                }
+            }
+            f[45] = (pool.len() as f64 / 52.0) as f32;
+            Ok(())
+        }
+    }
+}
+
+fn index_of(keys: &[&str], k: &str) -> Option<usize> {
+    keys.iter().position(|&x| x == k)
+}
+
+/// A blind slot's skip tag is still on offer: the slot is up for selection or upcoming.
+fn tag_offered(state: &str) -> bool {
+    matches!(state, "Select" | "Upcoming")
+}
+
+/// `v3_key(d, mode)`: the `v3` key (build plan 2.1), every value public (zero when not applicable).
+pub fn v3_key(game: &Game, mode: HiddenMode) -> Result<Vec<f32>, ObsError> {
+    use jackdaw_core::state::BlindSlot;
+    let mut v = vec![0.0f32; crate::types::D_V3];
+    let gs = &game.gs;
+    let rr = &gs.round_resets;
+    // [0:28] the ante's Boss Blind; [28:56] the live boss in hand play and round eval
+    if let Some(k) = rr.blind_choice(BlindSlot::Boss).and_then(|b| index_of(&BOSS_KEYS, b.key())) {
+        v[V3_BOSS + k] = 1.0;
+    }
+    if matches!(gs.phase, jackdaw_core::state::Phase::SelectingHand | jackdaw_core::state::Phase::RoundEval)
+        && let Some(k) = gs.blind.as_ref().and_then(|b| b.key).and_then(|b| index_of(&BOSS_KEYS, b.key()))
+    {
+        v[V3_ACTIVE + k] = 1.0;
+    }
+    // [56:104] the skip tags on offer
+    if let Some(tags) = rr.blind_tags {
+        for (slot, off) in [(BlindSlot::Small, V3_TAG_SMALL), (BlindSlot::Big, V3_TAG_BIG)] {
+            if tag_offered(rr.blind_state(slot))
+                && let Some(k) = tags[slot.index()].and_then(|t| index_of(&TAG_KEYS, t.key()))
+            {
+                v[off + k] = 1.0;
+            }
+        }
+    }
+    // [104:120] the unseen pool by enhancement, edition and seal, and its size (zero when Concealed)
+    if mode != HiddenMode::Concealed {
+        let pool = unseen_pool(game, mode);
+        let (mut enh, mut edi, mut seal) = ([0usize; 8], [0usize; 3], [0usize; 4]);
+        for c in &pool {
+            if let Some(i) = index_of(&V3_ENHANCEMENTS, c.center.key()) {
+                enh[i] += 1;
+            }
+            if let Some(i) = c.edition.as_ref().and_then(|e| index_of(&V3_EDITIONS, e.kind.name())) {
+                edi[i] += 1;
+            }
+            if let Some(i) = c.seal.and_then(|s| index_of(&V3_SEALS, s.name())) {
+                seal[i] += 1;
+            }
+        }
+        let per52 = |n: usize| (n as f64 / 52.0) as f32;
+        for (i, n) in enh.into_iter().enumerate() {
+            v[V3_ENH + i] = per52(n);
+        }
+        for (i, n) in edi.into_iter().enumerate() {
+            v[V3_EDI + i] = per52(n);
+        }
+        for (i, n) in seal.into_iter().enumerate() {
+            v[V3_SEAL + i] = per52(n);
+        }
+        v[V3_POOL] = per52(pool.len());
+    }
+    // [120] The Fool's card
+    if let Some(c) = gs.last_tarot_planet {
+        v[V3_FOOL] = (f64::from(crate::shop::center_key_id(c.key())) / f64::from(crate::shop::num_center_keys())) as f32;
+    }
+    // [121:134] Obelisk: the most-played hand(s) and the lead over the next count
+    let played: Vec<f64> =
+        crate::honest::HAND_TYPES.iter().map(|&n| hand_played(game, n)).collect::<Result<_, _>>()?;
+    let mut sorted = played.clone();
+    sorted.sort_by(|a, b| b.partial_cmp(a).unwrap_or(Ordering::Equal));
+    if sorted[0] > 0.0 {
+        for (i, &p) in played.iter().enumerate() {
+            if p == sorted[0] {
+                v[V3_OBELISK + i] = 1.0;
+            }
+        }
+        v[V3_OBELISK_LEAD] = ((sorted[0] - sorted[1]) / 10.0) as f32;
+    }
+    // [134:184] the held conditional jokers' public conditions (any facing: the player knows what it holds)
+    let cr = &gs.current_round;
+    let jokers = gs.areas.jokers();
+    let held = |k: &str| jokers.iter().any(|j| j.center.key() == k);
+    let rank_i = |r: jackdaw_core::card::Rank| usize::from(r.id()) - 2;
+    if held("j_mail") {
+        v[V3_MAIL + rank_i(cr.mail_card)] = 1.0;
+    }
+    if held("j_castle") {
+        v[V3_CASTLE + suit_enc(cr.castle_card.name())?] = 1.0;
+    }
+    if held("j_ancient")
+        && let Some(s) = cr.ancient_card
+    {
+        v[V3_ANCIENT + suit_enc(s.name())?] = 1.0;
+    }
+    if held("j_idol") {
+        v[V3_IDOL_RANK + rank_i(cr.idol_card.1)] = 1.0;
+        v[V3_IDOL_SUIT + suit_enc(cr.idol_card.0.name())?] = 1.0;
+    }
+    for j in jokers.iter().filter(|j| j.center.key() == "j_todo_list") {
+        if let Some(i) = j.ability.to_do_poker_hand.and_then(|h| index_of(&crate::honest::HAND_TYPES, h.name())) {
+            v[V3_TODO + i] = 1.0;
+        }
+    }
+    // [184] the hand length (public: the player sees every card in hand, face down or not)
+    v[V3_HAND] = (gs.areas.hand().len().min(16) as f64 / 16.0) as f32;
+    Ok(v)
+}
+
+/// `hands[name].played` of the hand type named `name`.
+fn hand_played(game: &Game, name: &str) -> Result<f64, ObsError> {
+    jackdaw_core::hand_eval::HandType::ALL
+        .into_iter()
+        .find(|h| h.name() == name)
+        .map(|h| game.gs.hand(h).played)
+        .ok_or_else(|| ObsError::Value(format!("unknown hand type {name}")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -589,7 +897,22 @@ mod tests {
     #[test]
     fn version_parse() {
         assert_eq!(ObsVersion::parse("v2"), Ok(ObsVersion::V2));
-        assert_eq!(ObsVersion::parse("v3").unwrap_err(), "obs_version must be one of ('v1', 'v2'), got 'v3'");
+        assert_eq!(ObsVersion::parse("v3"), Ok(ObsVersion::V3));
+        assert_eq!(ObsVersion::parse("v4").unwrap_err(), "obs_version must be one of ('v1', 'v2', 'v3'), got 'v4'");
+        assert!(ObsVersion::V3.is_public() && ObsVersion::V2.is_public() && !ObsVersion::V1.is_public());
         assert_eq!(ObsVersion::default(), ObsVersion::V1);
+    }
+
+    #[test]
+    fn v3_key_orders_follow_jackdaw() {
+        let bosses: Vec<&str> =
+            jackdaw_data::BLINDS.iter().map(|b| b.key).filter(|k| *k != "bl_small" && *k != "bl_big").collect();
+        assert_eq!(bosses, BOSS_KEYS);
+        let mut tags: Vec<&str> = jackdaw_data::TAGS.iter().map(|t| t.key).collect();
+        tags.sort_unstable();
+        assert_eq!(tags, TAG_KEYS);
+        for h in crate::honest::HAND_TYPES {
+            assert!(jackdaw_core::hand_eval::HandType::ALL.iter().any(|t| t.name() == h), "{h}");
+        }
     }
 }

@@ -13,6 +13,27 @@ pub const ACTIONS_RUN10: usize = 640;
 pub const DEFAULT_MAX_STEPS: u64 = 600;
 /// Entity rows kept per array (`jd:env/balatro_spec.py:33-67`; `jackdaw_env::env::MAX_COUNTS`).
 pub const MAX_COUNTS: [usize; 5] = [8, 5, 2, 10, 5];
+// ------------------------------------------------------------------------------------------------ obs v3 shapes
+// The one place the native route names the v3 shapes (`notes/decisions/v3/build_plan.md` section 2); the Python twin is
+// `scripts/v3_shapes.py`, and `py.rs` exports these as `balatro_native._native.v3_shapes()` so the Python package
+// follows them. The P0 probe (`notes/decisions/v3/p0/report.md`) found worst cases above 192 rows and 640 actions; the
+// owner chose 2,304 actions and reference-stored shop rows (D-caps, 13 Dec).
+/// Entity rows kept per array under v3: jokers 5 -> 8, consumables 2 -> 4. The base arrays are sized to these maxima;
+/// v1/v2 use the first `MAX_COUNTS` rows.
+pub const MAX_COUNTS_V3: [usize; 5] = [8, 8, 4, 10, 5];
+/// The `v3` observation key's length (build plan 2.1): the last slot is the actual hand length / 16 (fix round 1, B1).
+pub const D_V3: usize = 185;
+/// Obs v3's shop keys (build plan 2.2, owner decision D-caps: reference storage replaces `shop_actions`):
+/// `shop_base` rows (distinct shop entries) and width (v2's 62 columns plus BUYUSE),
+pub const SHOP_BASE_ROWS_V3: usize = 64;
+pub const SHOP_BASE_WIDTH_V3: usize = 63;
+/// `shop_cards` rows (hand cards by position; each row 15 wide, the CARD block),
+pub const SHOP_CARD_ROWS_V3: usize = 32;
+/// and `shop_refs` width per action index: `[base, t1, t2, t3]`.
+pub const SHOP_REF_WIDTH_V3: usize = 4;
+/// The action-table size of every v3 env (`actions`): owner decision D-caps (build plan 2.2), so the P0 worst cases fit
+/// without moving PlayHand/Discard.
+pub const ACTIONS_V3: usize = 2304;
 /// Entity keys in `_ENTITY_INFO` order (hand, jokers, consumables, shop, pack).
 pub const ENTITY_KEYS: [&str; 5] = ["hand_card", "joker", "consumable", "shop_item", "pack_card"];
 /// Entity row widths (`jackdaw_env::observation::ENTITY_WIDTHS`).
@@ -21,6 +42,7 @@ pub const ENTITY_WIDTHS: [usize; 5] = jackdaw_env::observation::ENTITY_WIDTHS;
 pub const D_GLOBAL: usize = jackdaw_env::observation::D_GLOBAL;
 /// `hand_summary` length (`honest_view.N_HONEST`).
 pub const N_HONEST: usize = 61;
+
 
 /// One entry of the project's action table: Python's `FactoredAction(action_type, entity_target,
 /// card_target)` as `compat_env._enumerate_actions` builds it (`scripts/compat_env.py:263-325`). `cards` are

@@ -38,7 +38,7 @@ from stable_baselines3.common.vec_env.util import obs_space_info
 
 import balatro_native as bn
 from balatro_native import _native
-from native_env import SHOP_ROWS, NativeEnv
+from native_env import NativeEnv, config_kwargs, native_shop_cap
 from crash_capture import step_one_captured, step_vec_captured
 
 
@@ -83,6 +83,10 @@ class _EnvRef:
     def episode_count(self):
         return self._v.episode_count(self._i)
 
+    @episode_count.setter
+    def episode_count(self, n):
+        self._v.set_episode_count(self._i, int(n))
+
     @property
     def step_count(self):
         return self._v.step_count(self._i)
@@ -119,15 +123,16 @@ class NativeVecEnv(VecEnv):
     def __init__(self, seed_prefixes: Sequence[str], honest_menu: bool = True, discard_menu: bool = False,
                  actions: int = 500, max_steps: int = 600, discard_draws: int = 6, threads: int | None = None,
                  rng_seeds: Sequence[int | None] | None = None, shop_actions: bool = False, shop_cap: int | None = None,
-                 shop_swaps: bool = False, *, obs_version: str = "v1"):
+                 shop_swaps: bool = False, *, obs_version: str = "v1", reward_mode: str = "legacy",
+                 shop_visit_cap: int | None = None):
         n = len(seed_prefixes)
-        kw = {} if obs_version == "v1" else {"obs_version": obs_version}     # v1: the pre-shop09 calls, unchanged
+        kw = config_kwargs(obs_version, reward_mode, shop_visit_cap)    # v1 legacy: the pre-shop09 calls, unchanged
         if threads is None:
             threads = max(1, min(n, os.cpu_count() or 1))
         self._vec = _native.NativeVecEnv(list(seed_prefixes), actions, max_steps, honest_menu, discard_menu,
                                          discard_draws, threads, None if rng_seeds is None else list(rng_seeds),
-                                         shop_actions, (shop_cap or SHOP_ROWS) if shop_actions else None, shop_swaps,
-                                         **kw)
+                                         shop_actions, native_shop_cap(shop_actions, shop_cap, obs_version),
+                                         shop_swaps, **kw)
         self.envs = [NativeEnvSlot(self._vec, i, seed_prefix=p, honest_menu=honest_menu, discard_menu=discard_menu,
                                    actions=actions, max_steps=max_steps, discard_draws=discard_draws,
                                    shop_actions=shop_actions, shop_cap=shop_cap, shop_swaps=shop_swaps, **kw)
@@ -138,6 +143,8 @@ class NativeVecEnv(VecEnv):
         self._shapes = {k: tuple(shapes[k]) for k in self.keys}
         self._n_actions = actions
         self.obs_version = obs_version
+        self.reward_mode = reward_mode
+        self.shop_visit_cap = shop_visit_cap
         self.metadata = env.metadata
         self.actions: np.ndarray | None = None
 
@@ -192,6 +199,11 @@ class NativeVecEnv(VecEnv):
 
     def game_seed_of(self, i: int) -> str:
         return self._vec.game_seed(i)
+
+    def set_episode_count(self, i: int, n: int) -> None:
+        """v3 build plan 2.7 (exact resume): env i's next unseeded reset (its own or the autoreset) plays
+        `f"{prefix}_{n}"`."""
+        self._vec.set_episode_count(i, int(n))
 
     def step_one_arrays(self, i: int, a: int, context: dict | None = None):
         """Env i alone, no autoreset (`step_one`), with the crash capture: (obs arrays, reward, terminated, truncated,
@@ -264,9 +276,11 @@ class NativeVecEnv(VecEnv):
 def make_native_vec_env(n_envs: int, seed_prefix: str = "TRAIN", honest_menu: bool = True, discard_menu: bool = False,
                         actions: int = 500, max_steps: int = 600, threads: int | None = None,
                         shop_actions: bool = False, shop_cap: int | None = None, *,
-                        obs_version: str = "v1") -> NativeVecEnv:
+                        obs_version: str = "v1", reward_mode: str = "legacy",
+                        shop_visit_cap: int | None = None) -> NativeVecEnv:
     """The training factory's envs (`train_ppo_baseline.make_env(i, ...)`: env i plays prefix `f"{seed_prefix}{i}"`;
     pass `seed_prefix=f"TRAIN{seed}x"` for `--seed-in-prefix`)."""
     return NativeVecEnv([f"{seed_prefix}{i}" for i in range(n_envs)], honest_menu=honest_menu, discard_menu=discard_menu,
                         actions=actions, max_steps=max_steps, threads=threads, shop_actions=shop_actions,
-                        shop_cap=shop_cap, obs_version=obs_version)
+                        shop_cap=shop_cap, obs_version=obs_version, reward_mode=reward_mode,
+                        shop_visit_cap=shop_visit_cap)

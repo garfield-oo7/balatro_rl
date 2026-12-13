@@ -1,0 +1,427 @@
+"""v3.0 evaluation (notes/decisions/v3/build_plan.md 2.9): each trained copy plays a v3 deal block greedily with arm
+V3AO1 (the network makes every decision; AO1 reorders the jokers at the shop exits of Antes 1-8), and the readout.
+
+    .venvs/py-rust023/bin/python scripts/v3_eval.py --models runs/<run>_s1/final.zip runs/<run>_s2/final.zip ...
+        --block V3_DEV [--n 200] --out DIR [--workers W] [--worker-threads 1] [--chunks K]
+    .venvs/py-rust023/bin/python scripts/v3_eval.py --summary-only DIR
+
+- Copies. One model zip per copy; the copy's name is its run folder (`<run>_sK`, with `+ov2` for an obs v2 run, as
+  obs_version.name_matches_provenance asks). Its env flags come from the training manifest beside it
+  (`manifest.json`: obs_version, reward, shop_visit_cap, max_steps, actions and the menu and shop flags). Refused: a
+  missing or unreadable manifest, a non-native run, launch and recovery entries that disagree on a flag or on the obs
+  version (rust_shop_panel.manifest_obs_version), a v2 digest that is not this checkout's (`public_view.digest`), an
+  obs v3 run without its reward or visit cap, copies with different flags, two copies with one name, a flag
+  `evaluate.make_env` does not take, and a model zip that is unreadable or saved with a sell rule (A7: the worker
+  refuses a loaded policy with one too, `rust_shop_panel.refuse_scripted_policy`).
+- Deals. V3_DEV 1100000-1100999, V3_CONF_1 1200000-1200999, V3_CONF_2 1300000-1300999; `--n N` plays the first N.
+- Games. rust_shop_panel.run_job with the copy as its `source` (the job, checkpoint, resume and identity code of every
+  panel): `DIR/ckpt/<copy>_V3AO1[_partKofM].jsonl`, then `DIR/results.json` (thresholds, seed_offset, n, results), so
+  ao_check.py and finalize_panel.py read it as any panel output. `DIR/v3_eval.json` pins the block, n and the copies'
+  model sha256s; a restart with anything else is refused.
+- Readout (printed, and written to DIR/summary.json): per copy and pooled, games, wins and win rate from `run/won`
+  with a Wilson 95% interval, mean blinds (`run/blinds_beaten`), the share of games that beat each ante's Boss (the
+  `blinds` stream; a skipped blind is never beaten, so blinds/3 would undercount), forced exits (`run/forced_exits`,
+  "absent" until the env reports it), truncations (the `game_end` stream), dead ends, masked actions taken, mechanics
+  per game (MechanicsWrapper: agent actions only, AO1's swaps excluded), median dollars at entry over the shop visits
+  of Ante 5 and of Ante 8. Pooled adds the copy-level mean and sample sd of mean blinds and win rate (a recipe is
+  judged across its copies) and the deal-paired counts (each deal played by every copy).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import inspect
+import json
+import math
+import statistics
+import sys
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import asdict
+from pathlib import Path
+
+import gymnasium as gym
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rust_shop_panel as rsp  # noqa: E402
+
+ARM = "V3AO1"
+BLOCKS = {"V3_DEV": 1_100_000, "V3_CONF_1": 1_200_000, "V3_CONF_2": 1_300_000}
+BLOCK_SIZE = 1000
+SKIP_BLIND, OPEN_BOOSTER, USE_CONSUMABLE, BUY_AND_USE = 3, 13, 11, 22
+MECHANICS = ("RedeemVoucher", "OpenBooster", "BuyAndUse", "RerollBoss", "SkipBlind", "UseConsumable", "PickPackCard")
+PACK_KINDS = ("arcana", "celestial", "spectral", "standard", "buffoon")
+CONSUMABLE_SETS = ("Tarot", "Planet", "Spectral")
+Z95 = 1.959963984540054
+
+
+# ----------------------------------------------------------------------------------------------------- per game
+class MechanicsWrapper(gym.Wrapper):
+    """Counts the agent's actions per game by jackdaw action name, OpenBooster by pack kind, UseConsumable and
+    BuyAndUse by the item's set, and keeps the end flags (`run/forced_exits`, truncated). Scripted steps (AO1's swaps,
+    `RunWrapper.scripted`) are not counted. Every call passes through unchanged."""
+
+    def __init__(self, env: gym.Env) -> None:
+        super().__init__(env)
+        self._clear()
+
+    def _clear(self) -> None:
+        self.actions: Counter = Counter()
+        self.packs: Counter = Counter()
+        self.consumables: Counter = Counter()
+        self.buy_use: Counter = Counter()
+        self.end: dict = {}
+
+    def action_masks(self):
+        return self.env.action_masks()
+
+    def reset(self, **kw):
+        self._clear()
+        return self.env.reset(**kw)
+
+    def step(self, action):
+        from balatro_wrappers import run_wrapper_of
+        rw = run_wrapper_of(self.env)
+        if not rw.scripted:
+            self._count(rw, int(action))
+        obs, r, term, trunc, info = self.env.step(action)
+        if term or trunc:
+            self.end = {"forced_exits": info.get("run/forced_exits"), "truncated": int(bool(trunc and not term)),
+                        "agent_steps": info.get("run/agent_steps")}
+        return obs, r, term, trunc, info
+
+    def _count(self, rw, a: int) -> None:
+        from jackdaw.env import ActionType
+
+        import rust_scripted_shop as rss
+        import rust_shop_state as rs3
+        table = rw.action_table
+        if a >= len(table):
+            self.actions["out_of_table"] += 1
+            return
+        fa = table[a]
+        t = int(fa.action_type)
+        self.actions[ActionType(t).name] += 1
+        area = {OPEN_BOOSTER: "shop_boosters", USE_CONSUMABLE: "consumables", BUY_AND_USE: "shop_cards"}.get(t)
+        if area is None:
+            return
+        pool = rs3.snapshot_of(rw.cache).raw.get(area) or []
+        e = fa.entity_target
+        key, kind = rss.item(pool[e]) if e is not None and e < len(pool) else ("", "")
+        if t == OPEN_BOOSTER:
+            self.packs[pack_kind(key)] += 1
+        elif t == USE_CONSUMABLE:
+            self.consumables[kind or "unknown"] += 1
+        else:
+            self.buy_use[kind or "unknown"] += 1
+
+    def game_row(self, seed: int) -> dict:
+        return {"seed": seed, "actions": dict(self.actions), "packs": dict(self.packs),
+                "consumables": dict(self.consumables), "buy_use": dict(self.buy_use), **self.end}
+
+
+def pack_kind(key: str) -> str:
+    """p_arcana_normal_1 -> arcana; an unknown key -> its own text."""
+    parts = key.split("_")
+    return parts[1] if len(parts) > 1 and parts[0] == "p" and parts[1] in PACK_KINDS else (key or "unknown")
+
+
+# ------------------------------------------------------------------------------------------------------- copies
+def copy_name(model: Path, obs_version: str) -> str:
+    run = rsp.training_run_dir(str(model), Path("/")).name
+    return f"{run}+ov2" if obs_version == "v2" else run
+
+
+ENV_ARGS = ("obs_version", "reward", "shop_visit_cap", "max_steps", "actions", "discard_menu", "shop_actions",
+            "shop_swaps", "discard_draws", "native")
+
+
+def env_flags(args: dict) -> dict:
+    """evaluate.make_env flags of a native training run's manifest args (the native route is honest_menu always,
+    train_ppo_baseline.native_vec_env)."""
+    flags = {"honest_menu": True, "discard_menu": bool(args.get("discard_menu")), "actions": int(args["actions"]),
+             "shop_actions": bool(args.get("shop_actions")), "max_steps": int(args["max_steps"]),
+             "obs_version": args.get("obs_version", "v1")}
+    if args.get("shop_swaps"):
+        flags["shop_swaps"] = True
+    if int(args.get("discard_draws", 6)) != 6:
+        flags["discard_draws"] = int(args["discard_draws"])
+    if args.get("reward") is not None:
+        flags["reward_mode"] = args["reward"]
+    if args.get("shop_visit_cap") is not None:
+        flags["shop_visit_cap"] = int(args["shop_visit_cap"])
+    if flags["obs_version"] == "v3" and not {"reward_mode", "shop_visit_cap"} <= set(flags):
+        raise SystemExit("an obs v3 run's manifest must record --reward and --shop-visit-cap")
+    return flags
+
+
+def check_make_env(flags: dict) -> None:
+    """Refuse a flag evaluate.make_env does not take yet (the v3 env flags land with S0)."""
+    from evaluate import make_env
+    missing = sorted(set(flags) - set(inspect.signature(make_env).parameters))
+    if missing:
+        raise SystemExit(f"evaluate.make_env takes no {missing}: this checkout cannot play these copies on the "
+                         f"evaluation route (the v3 env flags land with the S0 scaffold)")
+
+
+def saved_sell_rule(model: Path) -> str | None:
+    """The sell rule in a model zip's saved policy_kwargs (`data`), read without loading the model; None when there is
+    none. SB3 stores the kwargs of a non-JSON value (an activation class) as one entry per key in `str()` form."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(model) as z:
+            data = json.loads(z.read("data"))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as e:
+        raise SystemExit(f"{model}: not a readable model zip ({e})") from None
+    rule = (data.get("policy_kwargs") or {}).get("sell_rule")
+    return None if rule in (None, "None") else str(rule)
+
+
+def copy_spec(model: Path) -> dict:
+    """One copy: name, model, make_env flags and trained obs version, from the training manifest (module docstring)."""
+    model = model.resolve()
+    if not model.is_file():
+        raise SystemExit(f"{model}: no such model file")
+    mp = rsp.training_run_dir(str(model), Path("/")) / "manifest.json"
+    if not mp.is_file():
+        raise SystemExit(f"{model}: no training manifest {mp}")
+    try:
+        m = json.loads(mp.read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        raise SystemExit(f"{model}: training manifest {mp} unreadable ({e})") from None
+    entries = [m, *(m.get("recoveries") or [])]
+    first = {k: (m.get("args") or {}).get(k) for k in ENV_ARGS}
+    for i, entry in enumerate(entries[1:], 1):
+        got = {k: (entry.get("args") or {}).get(k) for k in ENV_ARGS}
+        if got != first:
+            diff = {k: (first[k], got[k]) for k in ENV_ARGS if first[k] != got[k]}
+            raise SystemExit(f"{model}: training manifest recovery {i} changes env flags {diff}")
+    if not first["native"]:
+        raise SystemExit(f"{model}: not a native training run (v3_eval reads native-route manifests only)")
+    trained = rsp.manifest_obs_version(str(model))         # args and engine agree in every entry, one version
+    for i, entry in enumerate(entries):
+        dig = (entry.get("engine") or {}).get("v2_digest")
+        if dig is not None:
+            import public_view as pv
+            if dig != pv.digest():
+                raise SystemExit(f"{model}: training manifest {'launch' if i == 0 else f'recovery {i}'} v2 digest "
+                                 f"{dig[:12]} is not this checkout's {pv.digest()[:12]} (the obs code changed)")
+    flags = env_flags(m["args"])
+    check_make_env(flags)
+    if (rule := saved_sell_rule(model)) is not None:       # A7; rust_shop_panel.run_job checks the loaded policy too
+        raise SystemExit(f"{model}: arm {ARM} plays the network's own choices; this policy has sell_rule {rule!r}")
+    return {"name": copy_name(model, trained), "model": str(model), "flags": flags, "trained_obs_version": trained,
+            "model_sha256": hashlib.sha256(model.read_bytes()).hexdigest(),
+            "manifest_sha256": hashlib.sha256(mp.read_bytes()).hexdigest()}
+
+
+def copy_specs(models: list[Path]) -> list[dict]:
+    specs = [copy_spec(p) for p in models]
+    names = Counter(s["name"] for s in specs)
+    if any(c > 1 for c in names.values()):
+        raise SystemExit(f"two copies share a name {sorted(n for n, c in names.items() if c > 1)}: one zip per run folder")
+    if len({json.dumps(s["flags"], sort_keys=True) for s in specs}) > 1:
+        raise SystemExit("the copies were trained with different env flags: evaluate one recipe per run")
+    return specs
+
+
+# --------------------------------------------------------------------------------------------------------- play
+def pin(out: Path, doc: dict) -> None:
+    """DIR/v3_eval.json: the first start's block, n and copies; a restart must match it."""
+    path = out / "v3_eval.json"
+    if path.exists():
+        old = json.loads(path.read_text())
+        if old != doc:
+            raise SystemExit(f"{path} pins another evaluation ({old['block']} n={old['n']}, copies "
+                             f"{sorted(old['copies'])}); use a new --out")
+        return
+    out.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc, indent=2, sort_keys=True))
+
+
+def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_threads: int = 1, chunks: int = 1,
+         mp_context=None) -> dict:
+    import rust_scripted_shop as rss
+    from machine import cap_torch_threads
+    if block not in BLOCKS:
+        raise SystemExit(f"block {block} not in {sorted(BLOCKS)}")
+    if not 1 <= n <= BLOCK_SIZE:
+        raise SystemExit(f"--n {n} outside 1..{BLOCK_SIZE}")
+    offset = BLOCKS[block]
+    pin(out, {"block": block, "seed_offset": offset, "n": n, "arm": ARM,
+              "copies": {s["name"]: {k: s[k] for k in ("model", "model_sha256", "manifest_sha256", "flags",
+                                                       "trained_obs_version")} for s in specs}})
+    th = asdict(rss.THRESHOLDS)
+    jobs = [(s["name"], ARM, n, offset, th) for s in specs]
+    src = {s["name"]: {k: s[k] for k in ("model", "flags", "trained_obs_version")} for s in specs}
+    ckpt = str(out / "ckpt")
+    tasks = [(j, ckpt, t, False, False, None, src[j[0]]) for j, t in rsp.chunk_jobs(jobs, chunks)]
+    with ProcessPoolExecutor(workers, mp_context=mp_context, initializer=cap_torch_threads,
+                             initargs=(worker_threads,)) as pool:
+        results = rsp.merge_chunks(list(pool.map(rsp._run_job_ckpt, tasks)))   # noqa: SLF001
+    data = {"thresholds": th, "seed_offset": offset, "n": n, "block": block, "results": results}
+    tmp = out / ".results.json.tmp"
+    tmp.write_text(json.dumps(data))
+    tmp.replace(out / "results.json")
+    return data
+
+
+# ------------------------------------------------------------------------------------------------------ readout
+def wilson(wins: int, n: int, z: float = Z95) -> tuple[float, float]:
+    if n == 0:
+        return (float("nan"), float("nan"))
+    p = wins / n
+    den = 1 + z * z / n
+    mid = (p + z * z / (2 * n)) / den
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return (max(0.0, mid - half), min(1.0, mid + half))
+
+
+def _median(xs: list) -> float | None:
+    return float(statistics.median(xs)) if xs else None
+
+
+def game_records(res: dict) -> dict[int, dict]:
+    """Per deal of one copy: the row, its Boss blinds beaten (antes), its game_end outcome and mechanics row."""
+    seeds = Counter(r["seed"] for r in res["rows"])
+    if dup := sorted(s for s, c in seeds.items() if c > 1):
+        raise SystemExit(f"{res['agent']}: deals {dup[:5]} played more than once")
+    games = {r["seed"]: {"row": r, "bosses": set(), "outcome": None, "mech": None} for r in res["rows"]}
+    streams = {k: res.get(k, []) for k in ("blinds", "game_end", "mech")}
+    stray = sorted({x["seed"] for rows in streams.values() for x in rows} - set(games))
+    if stray:
+        raise SystemExit(f"{res['agent']}: stream rows for deals {stray[:5]} without their game rows")
+    for b in streams["blinds"]:
+        if b.get("slot") == "Boss" and b.get("outcome") == "beaten":
+            games[b["seed"]]["bosses"].add(int(b["ante"]))
+    for g in streams["game_end"]:
+        games[g["seed"]]["outcome"] = g.get("outcome")
+    for m in streams["mech"]:
+        games[m["seed"]]["mech"] = m
+    return games
+
+
+def readout(games: list[dict]) -> dict:
+    """The readout over a list of game records (one copy, or every copy pooled)."""
+    n = len(games)
+    rows = [g["row"] for g in games]
+    wins = sum(int(r["won"]) for r in rows)
+    mech = [g["mech"] for g in games if g["mech"] is not None]
+    nm = max(1, len(mech))
+    act = Counter()
+    packs, cons, buy_use = Counter(), Counter(), Counter()
+    for m in mech:
+        act.update(m.get("actions") or {})
+        packs.update(m.get("packs") or {})
+        cons.update(m.get("consumables") or {})
+        buy_use.update(m.get("buy_use") or {})
+    forced = [m.get("forced_exits") for m in mech]
+    visits = [v for r in rows for v in r.get("visits", [])]
+    lo, hi = wilson(wins, n)
+    return {
+        "games": n, "wins": wins, "win_rate": wins / n if n else float("nan"), "win_rate_wilson95": [lo, hi],
+        "mean_blinds": statistics.fmean(int(r["blinds"]) for r in rows) if n else float("nan"),
+        "ante_boss_beaten": {a: sum(a in g["bosses"] for g in games) / n for a in range(1, 9)} if n else {},
+        "forced_exits": None if not forced or any(f is None for f in forced) else int(sum(forced)),
+        "truncations": sum(g["outcome"] == "truncated" for g in games),
+        "dead_ends": sum(int(r.get("dead_end", 0)) for r in rows),
+        "masked_taken": sum(int(r.get("masked_taken", 0)) for r in rows),
+        "mechanics_per_game": {**{k: act.get(k, 0) / nm for k in MECHANICS},
+                               **{f"OpenBooster/{k}": v / nm for k, v in sorted(packs.items())},
+                               **{f"UseConsumable/{k}": v / nm for k, v in sorted(cons.items())},
+                               **{f"BuyAndUse/{k}": v / nm for k, v in sorted(buy_use.items())}},
+        "mechanics_games": len(mech),
+        "median_dollars_ante5_shop": _median([v["dollars_in"] for v in visits if int(v["ante"]) == 5]),
+        "median_dollars_ante8_shop": _median([v["dollars_in"] for v in visits if int(v["ante"]) == 8]),
+        "shop_visits_ante5": sum(int(v["ante"]) == 5 for v in visits),
+        "shop_visits_ante8": sum(int(v["ante"]) == 8 for v in visits),
+        # the job moves each row's ao_log into its own stream; the row keeps the counts (joker_order_rule.Tracker)
+        "ao1_firings": sum(int(r.get("ao_firings", 0)) for r in rows),
+        "ao1_changed": sum(int(r.get("ao_changing_firings", 0)) for r in rows),
+    }
+
+
+def summarize(data: dict) -> dict:
+    """Per copy and pooled readouts of a results.json (module docstring): no deal twice in a copy, every copy on the
+    requested range (seed_offset, n) when the file records it, and the copies on one deal set."""
+    per = {r["agent"]: game_records(r) for r in data["results"] if r["arm"] == ARM}
+    if not per:
+        raise SystemExit(f"no {ARM} results")
+    deals = {name: sorted(g) for name, g in per.items()}
+    if data.get("seed_offset") is not None and data.get("n") is not None:    # each copy covers the requested range
+        want = list(range(int(data["seed_offset"]), int(data["seed_offset"]) + int(data["n"])))
+        for name, d in deals.items():
+            if d != want:
+                gone, extra = sorted(set(want) - set(d)), sorted(set(d) - set(want))
+                raise SystemExit(f"{name}: deals do not cover {want[0]}..{want[-1]} (missing {gone[:5]}, outside "
+                                 f"{extra[:5]})")
+    first = next(iter(deals.values()))
+    if any(d != first for d in deals.values()):
+        raise SystemExit("the copies played different deals: the readout is paired by deal")
+    copies = {name: readout(list(g[s] for s in first)) for name, g in per.items()}
+    pooled = readout([per[name][s] for name in per for s in first])
+    k = len(copies)
+    mb = [c["mean_blinds"] for c in copies.values()]
+    wr = [c["win_rate"] for c in copies.values()]
+    won = {s: sum(int(per[name][s]["row"]["won"]) for name in per) for s in first}
+    pooled.update({
+        "copies": k, "deals": len(first), "deal_range": [first[0], first[-1]] if first else None,
+        "copy_mean_blinds": {"mean": statistics.fmean(mb), "sd": statistics.stdev(mb) if k > 1 else None},
+        "copy_win_rate": {"mean": statistics.fmean(wr), "sd": statistics.stdev(wr) if k > 1 else None},
+        "deals_won_by_any_copy": sum(v > 0 for v in won.values()),
+        "deals_won_by_every_copy": sum(v == k for v in won.values()),
+    })
+    return {"block": data.get("block"), "seed_offset": data.get("seed_offset"), "n": data.get("n"),
+            "copies": copies, "pooled": pooled}
+
+
+def _round(x):
+    if isinstance(x, float):
+        return round(x, 4)
+    if isinstance(x, dict):
+        return {k: _round(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_round(v) for v in x]
+    return x
+
+
+def report(summary: dict) -> None:
+    print(f"block {summary['block']} deals {summary['seed_offset']}..+{summary['n']} arm {ARM}")
+    for name, c in summary["copies"].items():
+        print(json.dumps({"copy": name, **_round(c)}))
+    print(json.dumps({"copy": "pooled", **_round(summary["pooled"])}))
+
+
+def summary_only(out: Path) -> dict:
+    from raw_files import read_bytes
+    s = summarize(json.loads(read_bytes(out / "results.json")))
+    report(s)
+    return s
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--models", nargs="+", type=Path, help="one model zip per copy")
+    p.add_argument("--block", choices=sorted(BLOCKS))
+    p.add_argument("--n", type=int, default=BLOCK_SIZE, help="the first N deals of the block")
+    p.add_argument("--out", type=Path, help="the resumable checkpoint, results.json and summary.json")
+    p.add_argument("--workers", type=int, default=None)
+    p.add_argument("--worker-threads", type=int, default=1, help="torch threads per worker (0: torch's default)")
+    p.add_argument("--chunks", type=int, default=1, help="split each copy's deals into K jobs")
+    p.add_argument("--summary-only", type=Path, metavar="OUT", help="re-read a finished output and print its readout")
+    a = p.parse_args(argv)
+    if a.summary_only:
+        summary_only(a.summary_only)
+        return
+    if not (a.models and a.block and a.out):
+        p.error("--models, --block and --out are required (or --summary-only OUT)")
+    from machine import resolve_workers
+    specs = copy_specs(a.models)
+    data = play(specs, a.block, a.n, a.out, resolve_workers(a.workers), a.worker_threads, a.chunks)
+    s = summarize(data)
+    (a.out / "summary.json").write_text(json.dumps(_round(s), indent=2))
+    report(s)
+
+
+if __name__ == "__main__":
+    main()

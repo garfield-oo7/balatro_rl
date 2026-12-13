@@ -63,27 +63,15 @@ docstring, and `README.md` has the table. Training runs take minutes to a day: l
 them in the background with output to a log file and check the log. Models, checkpoints and
 TensorBoard logs under `runs/` are git-ignored and never committed.
 
-Two machines share the work. **The Linux box (8 cores, 14 GB, a GPU the project does not use) is the main machine**;
-the MacBook (15 cores, 24 GB) runs jobs when it is available, to get them done faster (owner, 18 Nov 2026). Both run
-everything on the CPU and give the same numbers.
+**Compute: the MacBook at night only (owner, 12 Dec 2026; replaces the 18 and 21 Nov machine rules).** Training and
+evaluation run only on the MacBook (15 cores, 24 GB), only between 23:00 and 08:00 SGT, and only after the owner
+approves that night's launches (one approval per night covers the jobs listed in the request). The Linux box no longer
+runs training or evaluation, not even as a fallback; code, tests and notes may still be written there. Before each
+launch, run `ssh mac 'pmset -g batt'` and put the line in the launch log row; if the Mac is on battery, say so in the
+approval request. Small checks that are not training or evaluation (`git pull`, `pmset`, `ls`, sha256 lists) need no
+approval.
 
-**MacBook power rule (owner, 18 Nov 2026).** Training and evaluation jobs run on the MacBook only when it is on
-charge, or with the owner's permission:
-1. Before each Mac launch, run `ssh mac 'pmset -g batt'`. If it says `Now drawing from 'AC Power'`, launch, and put
-   the line in the launch log row.
-2. If the Mac is on battery, ask the owner in the thread whether to run there, and start a 5-minute timer that wakes
-   the thread (a background `sleep 300` with `run_in_background`).
-3. If the owner says yes, launch on the Mac. If the owner says no, or has not answered when the timer fires, run the
-   work on the Linux box instead, and log which happened.
-Small checks that are not training or evaluation (`git pull`, `pmset`, `ls`, sha256 lists) need no power check.
-
-**Use the Mac when it is idle and on charge (owner, 21 Nov 2026).** When a plan picks machines or a job launches, check
-the Mac (`ssh mac uptime`, no project job running, and `pmset` on AC). If it is idle and on charge, run the work there:
-it plays a late game about 3 times faster than the Linux box at W=8 (`round28/facts/data_facts.md`). Re-check the
-choice whenever a plan changes how much a stage plays. A plan frozen before this rule keeps its machines unless amended.
-Before a run or a panel, print `scripts/machine.py` and size `--workers` and concurrency from
-it: on the Linux box one training run already fills the cores, so seeds run one after the
-other, and 12 panel workers swapped. **When one panel is split into processes that run side by side, give each
+Before a run or a panel, print `scripts/machine.py` and size `--workers` and concurrency from it. **When one panel is split into processes that run side by side, give each
 process games in proportion to its workers, so all of them finish together** (owner, 25 Nov 2026). Example: 60,000
 games on the Mac's 15 workers as 4 + 4 + 4 + 3 workers is 16,000 + 16,000 + 16,000 + 12,000 games. Shop26 Stage C2-O
 split them 16,000 / 16,000 / 14,000 / 14,000, and its 3-worker batch finished last. Code, data and notes move through git (commit, push,
@@ -161,7 +149,7 @@ small fix. Rules:
 The scripted joker reorder at the shop exit (AO, flag `ao=True` in `scripts/rust_scripted_shop.py` `ARMS`) is worth
 +0.31 blinds per game (lab notebook entry 47). Every baseline, treatment and evaluation route keeps it, as AO or a
 better version such as AO2 (`ao2=True`). Rules:
-- A new arm sets `ao` or `ao2`. Only the owner can waive this for an arm, with explicit sign-off. The council cannot.
+- A new arm sets `ao` or `ao2`. Only the owner can waive this for an arm, with explicit sign-off. No reviewer can.
 - The arms without a reorder are the 16 legacy arms in `scripts/ao_check.py` `LEGACY_NO_REORDER_ARMS`: A, B, C and
   the other arms from before AO, plus LH, LH2 and OH, which tested a rule on its own. They exist only to re-check old
   results. Adding to that set needs the owner's sign-off.
@@ -201,13 +189,18 @@ starting or continuing any training campaign; the current state is in `notes/dec
 effort **high**, unless the owner names another model or effort for that thread. This replaces the global default of
 medium effort for this project.
 
-**Autonomy (owner, 19 Nov 2026): the Sol + Opus council decides the moves.** Decisions that would otherwise wait on the
-owner (lever choice, plan approval, freezes, amendments, verdict routes, the next experiment) go to a council of Sol
-(codex `gpt-6.2-sol`, xhigh, priority) and Opus (`claude-opus-5-5`, high); it passes when both AGREE with no open
-objection, at most 3 rounds; if it still disagrees after 3 rounds, take the more conservative option and log why. Keep
-going round after round toward the goal (Red Deck, White Stake wins, then the Blue Deck bar) without stopping to ask.
-Still the owner's alone: removing or deleting any file (path list first), and moving to Blue Deck (tell the owner
-first). Report each finished step to the owner in plain language as before; questions become council briefs.
+**No Sol reviews (owner, 12 Dec 2026; replaces the 19 Nov Sol + Opus council).** Do not use GPT-6.2-Sol as a
+reviewer or council member: its reviews fixated on edge cases and pushed the project the wrong way. Reviews now follow
+Gemini Neon's process (`notes/decisions/v3/ADVICE.md`): the automated invariant checks before every launch, then one
+fresh review round by Opus 5.5 or Gemini Neon that reports blockers only (a problem that would waste a night of compute
+or make a result untrustworthy), plus the advisor tool. A second round only when a fix rewrites core logic. Plan
+decisions go to the owner. Still the owner's alone: removing or deleting any file (path list first), launches (see
+Compute), and moving to Blue Deck (tell the owner first).
+
+**The network learns everything (owner, 12 Dec 2026).** The v3 reset trains new networks from scratch that make every
+decision themselves, joker buying included. Do not add scripts that change what the agent does in the game (lookahead
+hand play, scripted rerolls or swaps, and the like). The one exception is the joker reorder AO, kept by the owner's
+choice (see "Joker reorder"). The plan is Neon's `notes/decisions/v3/ADVICE.md`, accepted as written.
 
 ## The advisor
 
@@ -220,21 +213,17 @@ it yourself, unasked, when:
 
 Use the **advisor tool** (https://code.claude.com/docs/en/advisor): it is on by default in every Claude Code session,
 because the owner's `~/.claude/settings.json` sets `"advisorModel": "fable"`. Call it yourself at the moments above;
-never ask the owner to run `/advisor`. It reads the whole conversation, so it suits quick checks mid-task. Use a
-**fresh GPT-6.2-Sol reviewer** (owner, 9 Nov 2026; T3 `delegate_task` with providerInstanceId `codex`, model
-`gpt-6.2-sol`, reasoningEffort xhigh, serviceTier priority; xhigh and fast per the owner, 12 Nov 2026) wherever the protocol asks for a *fresh* advisor (councils,
-freezes, close-outs, independent and code reviews) and whenever there is no advisor tool. A council is this one
-reviewer: it passes on AGREE with no open objection, at most 3 rounds, then the owner. Brief it with file paths, the
-question, its limits (read-only, at most 2 cores of small diagnostics) and an output path under
-`notes/decisions/advisor/`. Check every claim against the code or data
+never ask the owner to run `/advisor`. It reads the whole conversation, so it suits quick checks mid-task. For a *fresh*
+view (a review round, a verdict on your own work), use the review process in "No Sol reviews" above. Brief the
+reviewer with file paths, the question, its limits (read-only, at most 2 cores of small diagnostics) and an output
+path under `notes/decisions/advisor/`. Check every claim against the code or data
 before you relay it.
 
 ## Fable sub-agents allowed again (owner, 19 Nov 2026)
 
 In this project the global rule "No Fable sub-agents" (owner, 9 Nov 2026, in `~/.claude/AGENTS.md`) no longer
 applies. The owner set it while Anthropic usage was running low. Fable (`claude-fable-5-2`) may run sub-agents
-(Agent tool `model: fable`) and delegated threads here, the same as Opus 5.5. The council stays Sol + Opus (see
-"Autonomy") until the owner changes it.
+(Agent tool `model: fable`) and delegated threads here, the same as Opus 5.5.
 
 ## Which skill for which task
 
