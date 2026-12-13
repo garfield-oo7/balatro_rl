@@ -54,3 +54,10 @@ night: A6 speed/memory, the S1 completeness run N=500, 10-deal and 500k smokes, 
 - Astra r2 (`advisor/v3_build_review_astra_r2.md`): B1 and B2 verified fixed; 2 new blockers, both in the gate checks: B3 the 200-episode mean could hide an overflow (fixed: per-process totals `balatro/ref_overflow_total`, `balatro/subsampled_total`, test with one event then 200 clean episodes); B4 the disk projection counted pruned checkpoints (fixed in the plan: project retained files; checkpoint with Adam about 26 MB). Fixes in e89087c3, logging and plan only, so no second review round.
 - Launch head: e89087c3. GO sent to the run thread about 01:40 SGT.
 - Linux /tmp: the 2.6 GB of old pytest folders (`pytest-3`, `pytest-85` to `pytest-89`, test scratch only) were deleted on the owner's "delete the pytest folders" (13 Dec). The owner then added "only delete them once the Linux dev box retires", which arrived after the deletion. They cannot be restored; nothing in them was a kept result (each pytest run recreates its own). Rule taken: for deletions, wait for the owner's timing as well as the approval.
+
+## Night 1 result (13 Dec, 01:03-10:40 SGT; run report `night1_report.md` on `v3-night1-run` aabec143)
+- 3 copies of v3.0 to 25.19M / 25.35M / 25.29M steps, about 800 steps/s at the end; exact resume checked on the real run (06:12 RSS stop, 06:13 resume).
+- Training deals, last 200 episodes (sampled, not a panel): mean blinds 10.9 / 12.8 / 11.5, max ante 9, win rate 0.010 / 0.045 / 0.010. Entropy loss -3.4 -> -1.34, explained variance 0.20 -> 0.78.
+- ref_overflow_total, subsampled_total, forced_exits 0 all night. One dead end in s3 (pack_opening, ante 7, table_len 0, TRAIN3x1 episode 40,293): to diagnose before night 2.
+- RSS peaks 3.4-7.2 GB per copy, no upward trend (update cycle, not a leak). Disk jobs/v3 4.53 GB.
+- Open for night 2: finish the 30M schedule (about 4.7M steps per copy), the dead-end diagnosis, the V3_DEV evaluation, the merge into main.
