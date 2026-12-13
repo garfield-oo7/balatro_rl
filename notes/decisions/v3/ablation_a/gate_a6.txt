@@ -1,0 +1,37 @@
+== s1
+  total_timesteps=262144 (rows 32)
+  steps_per_second_window=723 (rows 31)
+  ref_overflow_total=0 (rows 32)
+  subsampled_total=0 (rows 32)
+  dead_ends=0 (rows 32)
+  approx_kl=0.013667665 (rows 31)
+  explained_variance=0.387 (rows 31)
+  nan/inf lines: 0  traceback: 0
+== s2
+  total_timesteps=253952 (rows 31)
+  steps_per_second_window=706 (rows 30)
+  ref_overflow_total=0 (rows 31)
+  subsampled_total=0 (rows 31)
+  dead_ends=0 (rows 31)
+  approx_kl=0.0119063025 (rows 30)
+  explained_variance=0.43 (rows 30)
+  nan/inf lines: 0  traceback: 0
+== s3
+  total_timesteps=253952 (rows 31)
+  steps_per_second_window=703 (rows 30)
+  ref_overflow_total=0 (rows 31)
+  subsampled_total=0 (rows 31)
+  dead_ends=0 (rows 31)
+  approx_kl=0.013193711 (rows 30)
+  explained_variance=0.399 (rows 30)
+  nan/inf lines: 0  traceback: 0
+vm.swapusage: total = 4096.00M  used = 2767.81M  free = 1328.19M  (encrypted)
+rss_max pid 58998: 3687 MB
+rss_max pid 58999: 3718 MB
+rss_max pid 59000: 3734 MB
+vm.swapusage: total = 4096.00M  used = 2751.81M  free = 1344.19M  (encrypted)
+s1: 65324 KB; ckpt: ppo_245760_steps.resume.pkl ppo_245760_steps.zip ppo_294912_steps.resume.pkl ppo_294912_steps.zip 
+s2: 65324 KB; ckpt: ppo_245760_steps.resume.pkl ppo_245760_steps.zip ppo_294912_steps.resume.pkl ppo_294912_steps.zip 
+s3: 65328 KB; ckpt: ppo_245760_steps.resume.pkl ppo_245760_steps.zip ppo_294912_steps.resume.pkl ppo_294912_steps.zip 
+
+[exited with code 0]
