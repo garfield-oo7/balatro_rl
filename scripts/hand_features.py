@@ -197,10 +197,10 @@ class HandSummaryWrapper(gym.Wrapper):
     def __init__(self, env: gym.Env, scored_menu: bool = False, honest: bool = False, discard_menu: bool = False,
                  discard_draws: int = 6, *, obs_version: str = "v1") -> None:
         super().__init__(env)
-        from public_view import check_version
-        self.obs_version = check_version(obs_version)            # shop09: "v2" = scripts/public_view.py
-        if self.obs_version == "v2" and not honest:
-            raise ValueError("obs v2 needs the honest stack (honest_menu)")
+        from public_view import check_version, is_public
+        self.obs_version = check_version(obs_version)            # shop09: "v2" = scripts/public_view.py; v3 builds on it
+        if is_public(self.obs_version) and not honest:
+            raise ValueError(f"obs {self.obs_version} needs the honest stack (honest_menu)")
         self.scored_menu, self.honest = scored_menu, honest
         self.discard_menu, self.discard_draws = discard_menu, discard_draws   # run10 (scripts/discard_menu.py)
         if discard_menu and not (honest and scored_menu):
@@ -223,6 +223,9 @@ class HandSummaryWrapper(gym.Wrapper):
             if discard_menu:
                 spaces["menu_discard"] = gym.spaces.Box(low=0.0, high=1.0, shape=(self.menu_size,), dtype=np.float32)
                 spaces["menu_discard_ratio"] = gym.spaces.Box(low=0.0, high=3.0, shape=(self.menu_size,), dtype=np.float32)
+        if self.obs_version == "v3":                     # v3 build plan 2.1: the `v3` key (public_view.v3_key)
+            from v3_shapes import D_V3
+            spaces["v3"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(D_V3,), dtype=np.float32)
         self.observation_space = gym.spaces.Dict(spaces)
 
     # pass-throughs the scripts rely on (gymnasium 1.x wrappers do not forward attributes)
@@ -248,7 +251,7 @@ class HandSummaryWrapper(gym.Wrapper):
         obs = dict(obs)
         cache = self.cache
         phase = cache.phase
-        if self.obs_version == "v2":
+        if self.obs_version in ("v2", "v3"):
             return self._augment_v2(obs, cache, phase)
         if self.honest:
             return self._augment_honest(obs, cache, phase)
@@ -346,9 +349,17 @@ class HandSummaryWrapper(gym.Wrapper):
         f_on, j_on = pv.gate_f(game), pv.gate_j(game)
         pv.check_fail_closed(game, hand, f_on)
         allowed = pv.scores_allowed(game, hand, f_on, j_on)
+        d = mode = None
+        if self.obs_version == "v3":                # build plan 2.3: the gates key on hidden cards actually present
+            from rust_shop_state import snapshot_of
+            d = snapshot_of(cache).d
+            mode = pv.hidden_mode(d)
         if "global" in obs:
             g = np.array(obs["global"], dtype=np.float32, copy=True)
-            pv.scatter_global(g, game, hand, f_on)
+            if mode is None:
+                pv.scatter_global(g, game, hand, f_on)
+            else:
+                pv.scatter_global_v3(g, game, hand, d, mode)
             obs["global"] = g
         if "hand_card" in obs:
             obs["hand_card"] = pv.scrub_card_rows(obs["hand_card"], hand)
@@ -357,16 +368,22 @@ class HandSummaryWrapper(gym.Wrapper):
         bounds = score_bounds_v2(cache, phase)
         self._scored = {combo: (low, high) for combo, low, high, _ in bounds[1]} if (bounds and allowed) else {}
         obs["hand_summary"] = compute_honest_features_v2(cache, phase, bounds, f_on=f_on, allowed=allowed)
+        if mode is not None:
+            pv.tallies_v3(obs["hand_summary"], game, d, mode)
         if self.scored_menu:
             obs["menu"], obs["menu_high"], obs["menu_hidden"] = compute_honest_menus_v2(
                 self.action_table, bounds, live_hand(cache), self.menu_size, allowed=allowed)
             if self.discard_menu:
-                if allowed and not f_on:
+                # v3: the menu runs when no card is hidden, gated on the live discards_left (the memo is kept, unread)
+                open_, memo = (not f_on, self.memo) if mode is None else (mode == pv.OPEN, int(game.discards_left))
+                if allowed and open_:
                     obs["menu_discard"], obs["menu_discard_ratio"] = pv.compute_discard_menu_v2(
-                        cache, phase, bounds, self.action_table, self.menu_size, self.discard_draws, memo=self.memo)
+                        cache, phase, bounds, self.action_table, self.menu_size, self.discard_draws, memo=memo)
                 else:
                     obs["menu_discard"] = np.zeros(self.menu_size, dtype=np.float32)
                     obs["menu_discard_ratio"] = np.zeros(self.menu_size, dtype=np.float32)
+        if mode is not None:
+            obs["v3"] = pv.v3_key(d, mode)
         return obs
 
     def _augment_honest(self, obs: dict, cache, phase: str) -> dict:

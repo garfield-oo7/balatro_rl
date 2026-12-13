@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from balatro_native import _native
 from balatro_native._native import (  # noqa: F401
     BELL_GUARD_VERSION,
     JACKDAW_SHA,
@@ -28,15 +29,30 @@ BASE_SHAPES = {
 }
 
 
-def shapes(actions: int, discard_menu: bool, shop_rows: int | None = None, shop_swaps: bool = False) -> dict[str, tuple[int, ...]]:
-    """`shop_rows`: the shop_actions cap when the env has the key (piece S), else None. `shop_swaps` (shop08): rows of
-    63 (the SWAP column), else 62."""
+#: obs v3 (notes/decisions/v3/build_plan.md 2.1-2.2), from the module (`types.rs` is the native route's one place):
+#: entity caps, the `v3` key's length, the default shop rows, the shop row width and the action-table size
+V3_MAX_COUNTS, D_V3, SHOP_BASE_V3, SHOP_CARDS_V3, SHOP_REF_WIDTH_V3, ACTIONS_V3 = _native.v3_shapes()
+
+
+def shapes(actions: int, discard_menu: bool, shop_rows: int | None = None, shop_swaps: bool = False,
+           obs_version: str = "v1", v3_shop: bool = False) -> dict[str, tuple[int, ...]]:
+    """`shop_rows`: the shop_actions cap when the env has the key (piece S, v1/v2), else None. `shop_swaps` (shop08):
+    rows of 63 (the SWAP column), else 62. `obs_version` "v3": the v3 entity caps and the `v3` key; `v3_shop`: the v3
+    shop keys `shop_base`, `shop_cards`, `shop_refs` (build plan 2.2)."""
     s = dict(BASE_SHAPES)
+    v3 = obs_version == "v3"
+    if v3:
+        for k, n in zip(("hand_card", "joker", "consumable", "shop_item", "pack_card"), V3_MAX_COUNTS):
+            s[k] = (n, BASE_SHAPES[k][1])
     s["hand_summary"] = (61,)
     for k in ("menu", "menu_high", "menu_hidden") + (("menu_discard", "menu_discard_ratio") if discard_menu else ()):
         s[k] = (actions,)
     if shop_rows is not None:
         s["shop_actions"] = (shop_rows, 63 if shop_swaps else 62)
+    if v3_shop:
+        s["shop_base"], s["shop_cards"], s["shop_refs"] = tuple(SHOP_BASE_V3), tuple(SHOP_CARDS_V3), (actions, SHOP_REF_WIDTH_V3)
+    if v3:
+        s["v3"] = (D_V3,)
     return s
 
 

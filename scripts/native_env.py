@@ -23,24 +23,40 @@ import gymnasium as gym
 import numpy as np
 
 import balatro_native as bn
+from v3_shapes import ACTIONS_V3, D_V3, MAX_COUNTS_V3, shop_spaces_v3
 
 STUB_PIECES: tuple[str, ...] = ()   # every piece (A-E, O) merged; integration gates in plan.md
 
 _MAX_COUNTS = [8, 5, 2, 10, 5]
 SHOP_ROWS, SHOP_FEATURES = 32, 62     # shop_view.N_ROWS, N_FEATURES
-OBS_VERSIONS = ("v1", "v2")            # public_view.OBS_VERSIONS (shop09: "v2" = native public.rs)
-_ENTITIES = [("hand_card", 8, 15), ("joker", 5, 15), ("consumable", 2, 7), ("shop_item", 10, 9), ("pack_card", 5, 15)]
+OBS_VERSIONS = ("v1", "v2", "v3")      # public_view.OBS_VERSIONS (shop09: "v2" = native public.rs; v3 builds on v2)
+REWARD_MODES = ("legacy", "v3")        # balatro_wrappers.REWARD_MODES (v3 build plan 2.5)
+_WIDTHS = [("hand_card", 15), ("joker", 15), ("consumable", 7), ("shop_item", 9), ("pack_card", 15)]
+
+
+def native_shop_cap(shop_actions: bool, shop_cap: int | None, obs_version: str) -> int | None:
+    """The module's `shop_cap` argument: `evaluate.make_env`'s `shop_cap or N_ROWS` with `shop_actions` (v1/v2), None
+    otherwise. Obs v3 has no row cap (its shop keys are references, build plan 2.2) and refuses one."""
+    if obs_version == "v3":
+        if shop_cap:
+            raise ValueError("obs v3 has no shop row cap (shop_base/shop_cards/shop_refs, build plan 2.2); leave shop_cap unset")
+        return None
+    return (shop_cap or SHOP_ROWS) if shop_actions else None
 
 
 def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = None,
-                      shop_swaps: bool = False) -> gym.spaces.Dict:
+                      shop_swaps: bool = False, obs_version: str = "v1", v3_shop: bool = False) -> gym.spaces.Dict:
     """The Python stack's observation space: CompatGymEnv's (`jd env/gymnasium_wrapper.py`) plus
     HandSummaryWrapper's keys (`scripts/hand_features.py:209-221`), plus ShopActionsWrapper's `shop_actions`
-    (`shop_rows` rows of 62, of 63 with `shop_swaps`, shop08) when `shop_rows` is not None."""
+    (`shop_rows` rows of 62, of 63 with `shop_swaps`, shop08) when `shop_rows` is not None. Under v3: 8 jokers,
+    4 consumables and the `v3` key (v3 build plan 2.1); with `v3_shop` the shop keys `shop_base`, `shop_cards`,
+    `shop_refs` (2.2) instead of `shop_actions`."""
+    v3 = obs_version == "v3"
+    caps = MAX_COUNTS_V3 if v3 else _MAX_COUNTS
     s: dict[str, gym.spaces.Space] = {"global": gym.spaces.Box(-np.inf, np.inf, shape=(235,), dtype=np.float32)}
-    for name, n, w in _ENTITIES:
+    for (name, w), n in zip(_WIDTHS, caps):
         s[name] = gym.spaces.Box(-np.inf, np.inf, shape=(n, w), dtype=np.float32)
-    s["entity_counts"] = gym.spaces.Box(low=0, high=np.array(_MAX_COUNTS, dtype=np.float32), shape=(5,),
+    s["entity_counts"] = gym.spaces.Box(low=0, high=np.array(caps, dtype=np.float32), shape=(5,),
                                         dtype=np.float32)
     s["hand_summary"] = gym.spaces.Box(low=0.0, high=3.0, shape=(61,), dtype=np.float32)
     s["menu"] = gym.spaces.Box(low=0.0, high=3.0, shape=(actions,), dtype=np.float32)
@@ -52,7 +68,31 @@ def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = 
     if shop_rows is not None:
         s["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(shop_rows, SHOP_FEATURES + int(shop_swaps)),
                                           dtype=np.float32)
+    if v3_shop:
+        s.update(shop_spaces_v3(actions))
+    if v3:
+        s["v3"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(D_V3,), dtype=np.float32)
     return gym.spaces.Dict(s)
+
+
+def config_kwargs(obs_version: str = "v1", reward_mode: str = "legacy", shop_visit_cap: int | None = None) -> dict:
+    """The keyword arguments the native constructors get beyond the pre-shop09 ones: only the non-default values, so a
+    v1/v2 legacy env makes exactly the old call. Checks each value as the Python route does."""
+    if obs_version not in OBS_VERSIONS:
+        raise ValueError(f"obs_version must be one of {OBS_VERSIONS}, got {obs_version!r}")
+    if reward_mode not in REWARD_MODES:
+        raise ValueError(f"reward_mode must be one of {REWARD_MODES}, got {reward_mode!r}")
+    if shop_visit_cap is not None and (isinstance(shop_visit_cap, bool) or not isinstance(shop_visit_cap, int)
+                                       or shop_visit_cap < 1):
+        raise ValueError("shop_visit_cap must be None or at least 1")
+    kw: dict = {}
+    if obs_version != "v1":
+        kw["obs_version"] = obs_version
+    if reward_mode != "legacy":
+        kw["reward_mode"] = reward_mode
+    if shop_visit_cap is not None:
+        kw["shop_visit_cap"] = shop_visit_cap
+    return kw
 
 
 class NativeEnv(gym.Env):
@@ -64,26 +104,31 @@ class NativeEnv(gym.Env):
     def __init__(self, seed_prefix: str = "EVAL", honest_menu: bool = True, discard_menu: bool = False,
                  actions: int = 500, max_steps: int = 600, discard_draws: int = 6, rng_seed: int | None = None,
                  shop_actions: bool = False, shop_cap: int | None = None, shop_swaps: bool = False, *,
-                 obs_version: str = "v1"):
+                 obs_version: str = "v1", reward_mode: str = "legacy", shop_visit_cap: int | None = None):
         super().__init__()
-        if obs_version not in OBS_VERSIONS:
-            raise ValueError(f"obs_version must be one of {OBS_VERSIONS}, got {obs_version!r}")
+        kw = config_kwargs(obs_version, reward_mode, shop_visit_cap)    # v1 legacy: the pre-shop09 call, unchanged
+        if obs_version == "v3" and shop_swaps:
+            raise ValueError("obs v3 refuses shop_swaps (column 62 is BUYUSE under v3; swaps stay masked)")
+        if obs_version == "v3" and actions != ACTIONS_V3:
+            raise ValueError(f"obs v3 needs actions={ACTIONS_V3} (v3_shapes.ACTIONS_V3), got {actions}")
         if shop_swaps and not shop_actions:
             raise ValueError("shop_swaps needs shop_actions (the SWAP column lives in the shop rows)")
         if shop_swaps and (shop_cap or SHOP_ROWS) != SHOP_ROWS:   # the rule's MAX_INDEX is the head's 32 rows
             raise ValueError("shop_swaps needs the default 32 shop rows")
         if not honest_menu:
             raise ValueError("only honest_menu=True (the run07/run10 envs) is ported")
-        rows = (shop_cap or SHOP_ROWS) if shop_actions else None     # evaluate.make_env: cap=shop_cap or N_ROWS
-        kw = {} if obs_version == "v1" else {"obs_version": obs_version}     # v1: the pre-shop09 call, unchanged
+        rows = native_shop_cap(shop_actions, shop_cap, obs_version)    # evaluate.make_env's cap (v1/v2)
+        v3_shop = shop_actions and obs_version == "v3"
         self._env = bn.NativeEnv(seed_prefix, actions, max_steps, honest_menu, discard_menu, discard_draws, rng_seed,
                                  shop_actions, rows, shop_swaps, **kw)
-        self.observation_space = observation_space(actions, discard_menu, rows, shop_swaps)
+        self.observation_space = observation_space(actions, discard_menu, rows, shop_swaps, obs_version, v3_shop)
         self.action_space = gym.spaces.Discrete(actions)
-        self._shapes = bn.shapes(actions, discard_menu, rows, shop_swaps)
+        self._shapes = bn.shapes(actions, discard_menu, rows, shop_swaps, obs_version, v3_shop)
         self.shop_swaps = shop_swaps
         self.seed_prefix = seed_prefix
         self.obs_version = obs_version
+        self.reward_mode = reward_mode
+        self.shop_visit_cap = shop_visit_cap
 
     def reset(self, *, seed: int | None = None, options=None):
         super().reset(seed=seed)
@@ -105,6 +150,16 @@ class NativeEnv(gym.Env):
     def table_tuples(self) -> list:
         return [[t, e, None if c is None else list(c)] for t, e, c in self._env.table_tuples()]
 
+    @property
+    def episode_count(self) -> int:
+        """Resets so far; the next unseeded reset plays `f"{seed_prefix}_{episode_count}"`."""
+        return self._env.episode_count
+
+    @episode_count.setter
+    def episode_count(self, n: int) -> None:
+        """v3 build plan 2.7 (exact resume): set the counter, so the next unseeded reset plays deal `n`."""
+        self._env.episode_count = int(n)
+
     # read-outs for tests and the oracle
     @property
     def native(self):
@@ -113,7 +168,8 @@ class NativeEnv(gym.Env):
 
 def make_native_env(seed_prefix: str = "EVAL", honest_menu: bool = True, discard_menu: bool = False,
                     actions: int = 500, max_steps: int = 600, shop_actions: bool = False,
-                    shop_cap: int | None = None, shop_swaps: bool = False, *, obs_version: str = "v1") -> NativeEnv:
+                    shop_cap: int | None = None, shop_swaps: bool = False, *, obs_version: str = "v1",
+                    reward_mode: str = "legacy", shop_visit_cap: int | None = None) -> NativeEnv:
     return NativeEnv(seed_prefix=seed_prefix, honest_menu=honest_menu, discard_menu=discard_menu, actions=actions,
                      max_steps=max_steps, shop_actions=shop_actions, shop_cap=shop_cap, shop_swaps=shop_swaps,
-                     obs_version=obs_version)
+                     obs_version=obs_version, reward_mode=reward_mode, shop_visit_cap=shop_visit_cap)

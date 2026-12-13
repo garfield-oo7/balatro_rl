@@ -27,10 +27,9 @@ Seeds are never dropped or replaced quietly; a stopped seed is reported and coun
   never `git clone` of a bundle. Models come in by explicit copy with their sha256, never the whole `runs/`.
 - Training: pass `--keep-ckpt 2` (the newest two checkpoints plus one per million steps) unless the plan names
   other checkpoints to keep.
-- MacBook jobs follow the power rule in AGENTS.md: launch there only on AC power, or with the owner's permission;
-  without an answer within 5 minutes, run the work on the Linux box.
-- Size from `scripts/machine.py`. One run normally fills the Linux box; run two side by side only when measured
-  CPU says the run is lockstep-bound (run10: about 2 of 8 cores busy), as an infrastructure amendment.
+- Training and evaluation run on the MacBook only, 23:00-08:00 SGT, after the owner approves that night's launches
+  (AGENTS.md "Compute", owner, 12 Dec 2026). No Linux fallback.
+- Size from `scripts/machine.py`.
 - Launch every long job (training, panels, readouts) as a **systemd user unit** (`systemd-run --user --unit=NAME
   --same-dir ...`), so T3 or agent restarts cannot kill it. Give a panel `--out` so it resumes per game.
 - Seed queues: `scripts/run10_lanes.sh` is the pattern (skip if `final.zip` exists, `mkdir` lock per seed).
@@ -58,9 +57,8 @@ run name (log to `logs/<run>.resume.log`), restart the queues, and log a crash a
    When an arm or a pre-registered verdict finishes, or at the latest once a day while results arrive, also write
    the lab-notebook entry and rebuild the results page (AGENTS.md "After every training run"); interim entries
    are fine and say they are interim. The notebook is the owner's view; the log is the agents'.
-2. Send it to the **advisor**: a fresh GPT-6.2-Sol reviewer that did not do the work (owner, 9 Nov 2026): T3
-   `delegate_task` with providerInstanceId `codex`, model `gpt-6.2-sol` (owner, 18 Nov 2026; was `gpt-6.1-sol`), reasoningEffort xhigh, serviceTier priority (owner, 12 Nov 2026: xhigh, fast);
-   a new `delegate_task` per round, carrying the earlier findings. Brief it with
+2. Send it to the **advisor** (owner, 12 Dec 2026: no Sol reviews): the advisor tool, plus, for a fresh view, one
+   review round by Opus 5.5 or Gemini Neon that reports blockers only (AGENTS.md "No Sol reviews"). Brief it with
    file paths, the question, its limits (no code edits, no runs, at most 2 cores of small diagnostics) and an
    output path `notes/decisions/advisor/<topic>.md`.
 3. Check every claim the advisor makes against the data before relaying it; a wrong claim, including your own

@@ -1,0 +1,8 @@
+{"part": "natural Mega Arcana (Charm), hand 8, nothing held", "n": 399, "max": 341, "p50": 139.0, "p90": 230.0, "p99": 314.1399999999999, "over_192": 101, "over_640": 0}
+pack card counts: {'c_devil': 115, 'c_judgement': 112, 'c_hermit': 99, 'c_hanged_man': 98, 'c_moon': 97, 'c_tower': 95, 'c_temperance': 95, 'c_high_priestess': 94, 'c_magician': 93, 'c_sun': 91, 'c_star': 89, 'c_death': 88, 'c_strength': 87, 'c_world': 86, 'c_wheel_of_fortune': 86, 'c_chariot': 84, 'c_empress': 84, 'c_lovers': 84, 'c_justice': 83, 'c_heirophant': 82, 'c_emperor': 80, 'c_fool': 68, 'c_soul': 5}
+{"part": "random play", "phase": "blind_select", "states": 703, "max": 4, "p99": 2.0, "over_192": 0, "over_640": 0, "worst": [4, 789081, 0, [], [], 2]}
+{"part": "random play", "phase": "pack_opening", "states": 49, "max": 286, "p99": 258.63999999999976, "over_192": 7, "over_640": 0, "worst": [286, 789012, 8, [], ["c_world", "c_sun", "c_moon", "c_tower", "c_temperance"], 0]}
+{"part": "random play", "phase": "round_eval", "states": 4, "max": 1, "p99": 1.0, "over_192": 0, "over_640": 0, "worst": [1, 789005, 0, [], [], 0]}
+{"part": "random play", "phase": "selecting_hand", "states": 2853, "max": 464, "p99": 458.0, "over_192": 2836, "over_640": 0, "worst": [464, 789079, 14, [], [], 0]}
+{"part": "random play", "phase": "shop", "states": 12, "max": 7, "p99": 7.0, "over_192": 0, "over_640": 0, "worst": [7, 789081, 0, [], [], 0]}
+{"part": "random play", "shop_states": 12, "max_hand_cards_in_shop": 0}
