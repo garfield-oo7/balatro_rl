@@ -443,12 +443,13 @@ mod tests {
         let mut m = vec![true, true, true];
         visit_cap_mask(&mut m, &t, Phase::PackOpening).unwrap();
         assert_eq!(m, vec![false, false, true]);
-        // other phases untouched; no legal exit fails closed
+        // other phases untouched; with no legal exit (a pack that cannot be skipped) the mask stays as it was
         let mut m = vec![true, true, false];
         visit_cap_mask(&mut m, &t, Phase::BlindSelect).unwrap();
         assert_eq!(m, vec![true, true, false]);
         let mut m = vec![true, true, false];
-        assert!(visit_cap_mask(&mut m, &t, Phase::PackOpening).is_err());
+        visit_cap_mask(&mut m, &t, Phase::PackOpening).unwrap();
+        assert_eq!(m, vec![true, true, false]);
     }
 
     #[test]
