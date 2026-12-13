@@ -65,9 +65,8 @@ TensorBoard logs under `runs/` are git-ignored and never committed.
 
 **Compute: the MacBook at night only (owner, 12 Dec 2026; replaces the 18 and 21 Nov machine rules).** Training and
 evaluation run only on the MacBook (15 cores, 24 GB), only between 23:00 and 08:00 SGT, and only after the owner
-approves that night's launches (one approval per night covers the jobs listed in the request). The Linux box no longer
-runs training or evaluation, not even as a fallback; code, tests and notes may still be written there. Before each
-launch, run `ssh mac 'pmset -g batt'` and put the line in the launch log row; if the Mac is on battery, say so in the
+approves that night's launches (one approval per night covers the jobs listed in the request). Before each
+launch, run `pmset -g batt` and put the line in the launch log row; if the Mac is on battery, say so in the
 approval request. Small checks that are not training or evaluation (`git pull`, `pmset`, `ls`, sha256 lists) need no
 approval.
 
@@ -79,6 +78,12 @@ pull). Files git cannot carry (models, raw results) move over ssh with rsync fro
 whole-folder or deleting sync, and are checked by sha256 on arrival. No bundles. Never copy a Python setup between
 machines. Details and measurements: `README.md` "Python environment and
 the two machines" and `notes/decisions/linux_dev_box_audit.md`.
+
+**The Linux dev box is retired (owner, 13 Dec 2026, final).** Everything runs natively on the MacBook: edits, tests,
+builds, training, evaluation, scripts, notes and agent threads. Never start work on the Linux box, never `ssh devbox`
+for project work, and never plan around it, not even as a fallback or a backup target. Its `~/balatro_backup` holds
+copies made up to 13 Dec 2026 (lists in `notes/decisions/disk/backup/`); treat them as a frozen archive and write
+nothing more there. The rules below that mention Linux or "both machines" describe history only.
 
 ## Storage and housekeeping (owner, 17-18 Nov 2026)
 
