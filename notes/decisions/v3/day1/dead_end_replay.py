@@ -59,9 +59,10 @@ def replay(args_path: str, cap_path: str, trace_path: str) -> None:
     env._vec.reset_one(i, None)  # noqa: SLF001
     assert env.game_seed_of(i) == cap["deal"], (env.game_seed_of(i), cap["deal"])
 
-    def row(n, move, out=None):
+    def row(n, move, out=None, entry=None):
         s = env.snapshot_of(i)
         a = s["areas"]
+        cards = {k: len(a.get(k, [])) for k in ("deck", "hand", "discard", "play")}
         table, mask = env.table_of(i), env.mask_of(i)
         return {"n": n, "move": move, "phase": s.get("phase") or env._vec.phase(i), "ante": s.get("round_resets", {}).get("ante"),  # noqa: SLF001
                 "dollars": s.get("game", {}).get("dollars", s.get("dollars")), "hand": len(a["hand"]), "deck": len(a["deck"]),
@@ -69,15 +70,19 @@ def replay(args_path: str, cap_path: str, trace_path: str) -> None:
                 "consumables": [c["center"] for c in a["consumables"]], "pack": s.get("pack"),
                 "pack_cards": [c["center"] for c in a.get("pack_cards", [])], "table_len": len(table),
                 "legal": int(mask.sum()), "legal_types": sorted({table[k][0] for k in range(len(table)) if mask[k]}),
+                "playing_cards_total": sum(cards.values()), "play": cards["play"], "entry": entry,
                 "reward_term_trunc": out}
 
     trace = [row(0, None)]
     for n, m in enumerate(cap["moves"], 1):
+        a = m if isinstance(m, int) else m[0]
+        tab = env.table_of(i)
+        entry = [str(x) for x in tab[a]] if a < len(tab) else None
         if isinstance(m, int):
             _o, r, te, tr, _ = env.step_one_arrays(i, m)
         else:
             _o, r, te, tr, _ = env.step_one_scripted(i, m[0], m[1])
-        trace.append(row(n, m if isinstance(m, int) else list(m), [r, te, tr]))
+        trace.append(row(n, m if isinstance(m, int) else list(m), [r, te, tr], entry))
         if te or tr:
             break
     final = {"snapshot": env.snapshot_of(i), "table": [list(map(str, t)) for t in env.table_of(i)],
