@@ -23,7 +23,7 @@ and is dropped as headline evidence.
 
 1. A skipped blind never pays its +1 (v3's ladder pays it when the next blind is beaten).
 2. **A blind replayed after an ante-lowering voucher pays +1 again** (v3's ladder pays nothing until the old highest
-   slot is passed; it was built to close this). Ablation A learned to use it: it redeemed Hieroglyph in 290, 307 and
+   slot is passed; `test_hieroglyph_replay_pays_zero_until_the_old_maximum` pins that). Ablation A learned to use it: it redeemed Hieroglyph in 290, 307 and
    305 of 1,000 games per copy and Petroglyph 199 times in all; v3.0 redeemed neither. 96, 110 and 122 games per copy
    show more than 24 blinds beaten (maximum 30).
 3. A step cost of -0.02 (v3: 0).
@@ -95,7 +95,8 @@ Code e89087c3 and native module d8ebfb0f for all six models; final sha256 as in 
 | 25M | 6.5% | 10.7% | 40.5% | 48.2% | 18.8% | 27.2% | 3.37 |
 | 30M | 8.3% | 13.7% | 49.0% | 49.8% | 25.3% | 29.3% | 2.75 |
 
-(Boss and skip columns from the council's reading of the curve summaries; Opus's and Neon's tables agree.)
+(All columns from the curve summaries, collected in `paired.json` under `curves_pooled`; Opus's and Neon's tables
+agree with them.)
 
 - **Ablation A learns faster early** on every measure (Ante 6 Boss 18.0% vs 9.3% at 10M).
 - **v3.0 is still climbing at 30M and has not converged**: its Ante 6 Boss rate rises about 9 points per 5M in a near
@@ -134,6 +135,10 @@ Constraints found by the council, checked on `origin/main` (5fad5af3):
   otherwise truncated; same in `balatro_wrappers.py`). A legacy-reward v3.1 would not get the owner's rule.
 - **Skip-tag logging is not on `main`**: only the decision row is; `scripts/v3_eval.py` counts `SkipBlind` but
   records no tag, and `origin/v3-skip-census` is a separate replay script. It must be built before the next launch.
+- **The evaluator's blind count includes replays under any reward**: the wrapper adds 1 to its blind counter for every
+  beaten blind, outside the ladder branch (`obscompat.rs` `after_step_from`), and `v3_eval.py` reads that counter. Report
+  distinct blinds in `v3_eval.py` together with the skip-tag logging, or A2's blind column is wrong again whenever a copy
+  buys Hieroglyph. A2's Hieroglyph rate is a free readout: with no replay pay, buying it is strategy.
 - **30M steps take about 11 hours** at 750 steps/s per copy with three copies, longer than the 9-hour night window
   (23:00-08:00). A 30M pass needs two nights (exact resume) or a shorter budget with its own schedule.
 
@@ -165,6 +170,6 @@ those actions makes these suggestive only.
 Checked by the coordinator against the raw files before use: the Hieroglyph and Petroglyph counts and the >24-blind
 games (exact), A's win rates with and without Hieroglyph (exact), distinct blinds (exact), Neon's skip breakdown among
 Ante 3 Boss survivors (exact), the softlock gate and the missing skip-tag logging on `origin/main` (confirmed), the
-legacy reward's per-blind pay without a ladder (`obscompat.rs:627-636`). Taken from the delegates without a separate
-check: the curve Boss-rate and skip columns (two delegates agree), TensorBoard trailing means, the clustered and t
-intervals (two delegates agree), Opus's Ante 1 skip split.
+legacy reward's per-blind pay without a ladder (`obscompat.rs:627-636`). All of these, and the curve columns, are
+computed by `paired.py` into `paired.json`. Taken from the delegates without a separate check: TensorBoard trailing
+means, the clustered and t intervals (two delegates agree), Opus's Ante 1 skip split.
