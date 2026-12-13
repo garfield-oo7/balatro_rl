@@ -60,16 +60,18 @@ row `TRAIN3x1_40292` carries `episode_count 40293`; `joker_layer.jsonl` has its 
     the deck), and every drop in the number of playing cards came from a pack pick (394 drops, all type 14).
   - The pack still has one choice (Medium, Trance, Sigil and the like, which all need cards in hand), SkipPack is
     illegal, so the only legal moves are joker sales. The agent sells them one by one (selling Stuntman returns the
-    hand size to 7), and with nothing left the table is empty: a dead end with the night-1 record's exact shape
-    (`pack_opening`, Ante 7, Small on deck, hand 0 of 7, no jokers, no consumables, about $100, shop 1).
+    hand size to 7), and with nothing left the table is empty: a dead end. All 235 records have `pack_opening`, Ante
+    7, Small on deck, hand 0 of 7, no jokers and no consumables, as the night-1 record; shop 1 in 213 (2 in 22);
+    dollars 34-145 (106 among them); step_count 110-195 (140 among them); blinds beaten 11-16 (13 in 123).
 - **The real game.** The game's Lua is not on either machine (no Balatro install). jackdaw cites
   `button_callbacks.lua:2132-2141` for the rule, and its own test of it (`tests/parity/test_audit_flow.py`, G202) was
   checked against jackdaw's former Python oracle, not the live game. Players report the same softlock in the real
   game: "Small hand size soft lock" (Steam, 14 Mar 2024): Stuntman plus a -1 hand size Spectral, Immolate in a pack,
   "Now I am stuck in tarot pack hell"; "Luxury Tax Challenge can lead to a no way out pack purchase" (Steam, 21 Mar
   2024): hand size cut to nothing, "Both options were grayed out under the cards and so was the option to skip the
-  pack." Patch 1.0.1f fixed the hand-size-0 case (jackdaw's `hand_limit() <= 0` clause); no source found for a fix of
-  the destroyed-hand case. Not verified against the live game.
+  pack." Both reports are from March 2024 (game 1.0.0); no source found for a later fix. jackdaw targets Balatro
+  1.0.1o (`docs/validation.md`), and its port of the rule (1.0.1o line numbers) has an exception for hand size 0 or
+  below but none for an empty hand. Reported then; not verified in the current game.
 
 ## What it means
 
@@ -78,8 +80,14 @@ The deck was never empty and no card went missing. The agent destroyed its own p
 play, not a fault in our wrapper or a lost-card bug in jackdaw. It is deal-specific: 15.7% of samples on this deal, 0
 of 1,500 other training deals, 1 in about 40,000 training episodes, 0 in the 3,000 greedy V3_DEV games.
 
-The day-1 cap fix (b4b9e215) stays: it removes a crash in the same state and changes no game rule. How the episode
-should end in this state is the owner's decision (`decisions.md`).
+The day-1 cap fix (b4b9e215) stays: it removes a crash in the same state and changes no game rule.
+
+Open for the owner (`decisions.md`): whether the simulator keeps this softlock. Once Immolate is picked the outcome is
+forced, so the pick is the only decision point. (1) Keep it: the simulator stays faithful to the game and the rare
+dead end remains. (2) Allow SkipPack with an empty hand: no softlock, but the game no longer matches the real one,
+and the policy could learn a line that softlocks the real game at validation. (3) Mask a pick or use that would
+destroy the last cards in hand while a pack choice remains: restricts one legal move (precedents: the masked swaps,
+D6, and the visit cap). Nothing is built until the owner answers; the merge waits for it.
 
 Sources: https://steamcommunity.com/app/2379780/discussions/0/7410182519535314914 ,
 https://steamcommunity.com/app/2379780/discussions/0/4294818016874461844 , https://balatrowiki.org/w/Bugs (no entry).
