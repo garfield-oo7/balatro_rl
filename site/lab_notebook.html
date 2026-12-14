@@ -3705,7 +3705,7 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
 </div>
 
 <div class="entry" id="v3-ablation-a2">
-  <div class="head"><span class="num">77</span><h2>Ablation A2: v3.0 with only the shorter horizon (gamma 0.99, lambda 0.95) and the v3 reward unchanged won 13.6% of the development deals, against v3.0&rsquo;s 8.3% and Ablation A&rsquo;s 11.6%. All three copies beat their v3.0 twins. The shorter horizon, not the old reward, carried A&rsquo;s gain, and without the old reward the Hieroglyph loophole is gone.</h2></div>
+  <div class="head"><span class="num">77</span><h2>Ablation A2: v3.0 with only the shorter horizon (gamma 0.99, lambda 0.95) and the v3 reward unchanged won 13.6% of the development deals, against v3.0&rsquo;s 8.3% and Ablation A&rsquo;s 11.6%. All three copies beat their v3.0 twins. By the rule set before launch, the shorter horizon alone reproduces A&rsquo;s gain (three copies: a direction, not proof), and with the v3 reward the Hieroglyph loophole is gone.</h2></div>
   <p class="note">Written 15 Dec 2026. Draft, not yet published. Exploratory track, V3_DEV only. Reviews: a council of GPT-6.3 Astra (8/10), Gemini 4 Neon (9/10) and Claude Opus 5.5 (9/10) on the readout, no blockers; every correction was checked against the raw files.</p>
   <div class="files">notes/decisions/v3/ablation_a2/ (hypothesis.md, readout.md, paired.py, readout.json, launch_log.tsv, council.md) &middot; notes/decisions/advisor/v3_a2_*.md &middot; data/v3/v3_dev_eval.csv (rows v3.0-short) &middot; data/v3/v3_0_short_30M_V3_DEV_summary.json</div>
   <h3>What was run</h3>
@@ -3738,7 +3738,7 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <tr><td>30M</td><td>8.3%</td><td>13.7%</td><td>15.7%</td></tr></tbody></table></div>
   <p>First 200 deals per copy (600 games per point). A2 leads from 15M and is still rising at 30M (+1.7 points in the last 5M, after +4.0 in the 5M before). With 600 games per point the order of A and A2 is a hint, not a finding.</p>
   <h3>What this does and does not mean</h3>
-  <ul><li>It means the shorter horizon alone reproduces A&rsquo;s gain; the old reward was not needed. The likely reason: at gamma 0.998 the critic must value rewards about 500 decisions ahead, a hard target to learn; at 0.99 about 100.</li>
+  <ul><li>It means the shorter horizon alone reproduces A&rsquo;s gain; the old reward was not needed. One possible reason, not tested here: at gamma 0.998 the critic must value rewards about 500 decisions ahead, a hard target to learn; at 0.99 about 100.</li>
   <li>It does not show the v3 reward beats the old one: A2 against A is within noise.</li>
   <li>Gamma also changes how rewards are scaled before the network sees them, so &ldquo;the horizon&rdquo; here means gamma, lambda and that scaling together.</li>
   <li>Development deals and three copies only. The confirmation blocks and the panel wait for a frozen recipe.</li></ul>

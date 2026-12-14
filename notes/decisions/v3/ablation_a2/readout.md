@@ -105,7 +105,7 @@ first 200 deals of the 1,000-deal evaluation game for game (94 of 600).
   steps repeated per copy). The schedules carried over: the logged learning rate at 19.12M (1.279e-4) is the linear
   schedule's value.
 - **Speed:** median 736 steps/s over 435 heartbeat readings (5-minute windows); about half fell between 450 and 750,
-  and 5 below 300 (the minutes before the guard stop, and a stretch on battery with other apps busy).
+  and 4 below 300, all in the 10 minutes before the guard stop.
 
 **Post-mortem (process):** the guard's swap rule watches the whole machine, so another project's job stopped this
 run, and nobody was told for about 75 minutes (the heartbeat ran every 2 hours). Next time: tell the owner at once
