@@ -255,6 +255,7 @@ RECIPE = ["--policy", "v3", "--native", "--discard-menu", "--shop-actions", "--o
           "--torch-threads", "2", "--native-threads", "3", "--run-name", "v3_0_s1"]
 ABLATION_A = [{"0.998": "0.99", "0.98": "0.95", "v3_0_s1": "v3_0_myopic_s1"}.get(a, a) for a in RECIPE]
 ABLATION_A[ABLATION_A.index("--reward") + 1] = "legacy"
+ABLATION_A2 = [{"0.998": "0.99", "0.98": "0.95", "v3_0_s1": "v3_0_short_s1"}.get(a, a) for a in RECIPE]   # v3 reward
 
 
 def test_recipe_command_lines_parse():
@@ -262,6 +263,9 @@ def test_recipe_command_lines_parse():
     assert (v3.gamma, v3.gae_lambda, v3.reward, a.gamma, a.gae_lambda, a.reward) == (0.998, 0.98, "v3", 0.99, 0.95, "legacy")
     assert v3.n_envs * v3.n_steps % v3.batch_size == 0 and v3.schedule_steps == 30_000_000
     assert {k for k in vars(v3) if vars(v3)[k] != vars(a)[k]} == {"gamma", "gae_lambda", "reward", "run_name"}
+    a2 = parse(ABLATION_A2)
+    assert (a2.gamma, a2.gae_lambda, a2.reward, a2.run_name) == (0.99, 0.95, "v3", "v3_0_short_s1")
+    assert {k for k in vars(v3) if vars(v3)[k] != vars(a2)[k]} == {"gamma", "gae_lambda", "run_name"}
 
 
 def test_resume_of_a_v3_run_without_policy_v3_is_refused(monkeypatch, tmp_path, capsys):
