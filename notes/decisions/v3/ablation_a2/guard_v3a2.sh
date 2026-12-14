@@ -3,24 +3,26 @@
 # Every 30 s: 5 s peak RSS > 8 GB (rss_samples.tsv), battery < 20% on battery power.
 # Every 5 min (hb.sh line -> logs/heartbeats.tsv): point RSS > 6.5 GB at 2 heartbeats in a row, swap growing across
 # 3 heartbeats, memory_pressure free < 15%, jobs/v3a2 > DISK_KB_MAX, ref_overflow_total or subsampled_total != 0.
-# On a rule: status STOPPED first (so the supervisor never resumes), then kill -TERM each copy's process group (the
-# newest checkpoint and its .resume.pkl stay).
+# On a rule: logs/guard.STOPPED first (sticky: the supervisor launches nothing more, this guard refuses to start again,
+# and install_night.sh refuses the next night until a human has read logs/guard.log and moved the file aside), then
+# kill -TERM each copy's process group (the newest checkpoint and its .resume.pkl stay).
 here=$(cd "$(dirname "$0")" && pwd); . "$here/env.sh"
 cd "$J/run"
+[ -f logs/guard.STOPPED ] && exit 0
 st=logs/guard.status; echo "running $(date -u +%FT%TZ)" > $st
-pgids() { for p in $(pgrep -f "run-name ${RUN}_[s]"); do ps -o pgid= -p $p; done | tr -d ' ' | sort -u; }
-stop() { echo "STOPPED $(date -u +%FT%TZ): $1" > $st; echo "STOP $(date -u +%FT%TZ): $1" >> logs/guard.log
-         for g in $(pgids); do kill -TERM -- -$g; done; exit 0; }
+pgids() { for p in $(pgrep -f "$COPY"); do ps -o pgid= -p $p; done | tr -d ' ' | sort -u; }
+stop() { echo "STOPPED $(date -u +%FT%TZ): $1" > logs/guard.STOPPED; echo "STOPPED $(date -u +%FT%TZ): $1" > $st
+         echo "STOP $(date -u +%FT%TZ): $1" >> logs/guard.log; for g in $(pgids); do kill -TERM -- -$g; done; exit 0; }
 over=0; i=0; sw=()
 while :; do
-  pgrep -f "run-name ${RUN}_[s]" >/dev/null || { echo "DONE $(date -u +%FT%TZ)" > $st; exit 0; }
+  pgrep -f "$COPY" >/dev/null || { echo "DONE $(date -u +%FT%TZ)" > $st; exit 0; }
   t=$(date +%s)
   pk=$(awk -v t=$t '$1>=t-35 && $3>m {m=$3} END{print m+0}' logs/rss_samples.tsv 2>/dev/null); pk=${pk:-0}
   [ "$pk" -gt 8388608 ] && stop "5 s RSS sample ${pk} KB > 8 GB"
   b=$(pmset -g batt); if echo "$b" | grep -q "Battery Power"; then pct=$(echo "$b" | grep -o '[0-9]*%' | tr -d %); [ "$pct" -lt 20 ] && stop "battery ${pct}% on battery power"; fi
   if [ $((i % 10)) -eq 0 ]; then
     line=$(bash "$here/hb.sh"); echo "$line	batt=$(echo "$b" | grep -o '[0-9]*%; [a-z]*')" >> logs/heartbeats.tsv
-    mx=0; for p in $(pgrep -f "run-name ${RUN}_[s]"); do ps -o comm= -p $p | grep -q python && { r=$(ps -o rss= -p $p); [ $r -gt $mx ] && mx=$r; }; done
+    mx=0; for p in $(pgrep -f "$COPY"); do ps -o comm= -p $p | grep -q python && { r=$(ps -o rss= -p $p); [ ${r:-0} -gt $mx ] && mx=$r; }; done
     if [ $mx -gt 6815744 ]; then over=$((over+1)); else over=0; fi
     [ $over -ge 2 ] && stop "point RSS ${mx} KB > 6.5 GB at 2 heartbeats"
     s=$(sysctl -n vm.swapusage | awk '{gsub(/M/,"",$6); print int($6)}'); sw+=($s); n=${#sw[@]}

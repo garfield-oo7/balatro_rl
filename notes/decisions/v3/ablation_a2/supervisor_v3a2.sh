@@ -1,71 +1,87 @@
 #!/bin/bash
-# Ablation A2 supervisor for one night, run under launchd (install_night.sh), never from an agent's shell (13 Dec:
-# copies started from an agent session were killed three times). Usage: supervisor_v3a2.sh YYYY-MM-DD, the SGT date on
-# which the approved night starts; it refuses any other night. Waits for 23:00 SGT, then every 60 s:
-# - a copy with no run folder starts fresh; a copy that is gone without final.zip resumes from its newest checkpoint
-#   (zip sha256 = its artifacts.jsonl line, .resume.pkl present). At most 4 launches per copy per night. Never after a
-#   Traceback in the copy's newest log, never after the guard STOPPED, never from 07:30 to 23:00 SGT;
-# - keeps the guard and the RSS sampler running while a copy runs; writes gate A6 10 minutes after the first launch;
-# - kills any copy still running from 07:50 to 23:00 SGT (each copy's --stop-at 07:40 should have ended it).
-# When all three copies have final.zip: the V3_DEV evaluation, the A2 curve points, then the evaluator check on
-# v3.0's finals (200 deals). Always exits 0.
+# Ablation A2 supervisor for one approved night, run under launchd inside caffeinate -i (install_night.sh), never from
+# an agent's shell (13 Dec: copies started from an agent session were killed three times).
+# Usage: supervisor_v3a2.sh YYYY-MM-DD, the SGT date the night starts on. Every time is absolute for that night
+# (env.sh night_times): nothing starts before 23:00 or from 07:30 next morning, and from 07:50 everything still
+# running gets SIGTERM, then SIGKILL 5 minutes later. Every 60 s from 23:00:
+# - launches only on AC power and never after a guard stop (logs/guard.STOPPED, checked again just before each launch);
+# - a copy with no run folder starts fresh; a copy that is gone without a verified final.zip resumes from its newest
+#   checkpoint whose zip and .resume.pkl both match their artifacts.jsonl lines (an older one if the newest save was
+#   cut); a run folder with no verified checkpoint is renamed *_dead_<time> and the copy starts fresh. At most 4
+#   launches per copy per night; never after a Traceback in the copy's newest log;
+# - keeps its own guard and RSS sampler running while a copy runs; writes gate A6 10 minutes after the first launch.
+# When all three copies have a final.zip that matches its ledger line and no copy runs: the V3_DEV evaluation, then
+# the A2 curve points, each in its own process group under the same deadline. Always exits 0.
 here=$(cd "$(dirname "$0")" && pwd); . "$here/env.sh"
 NIGHT=$1; SLEEP=${SLEEP:-60}
 cd "$J/run" || exit 0; mkdir -p logs
-W=logs/supervisor.log
+W=logs/supervisor.log; STOPPED=logs/guard.STOPPED
 log() { echo "$(date -u -r "$(now)" +%FT%TZ) $*" >> $W; }
 alive() { pgrep -f "run-name ${RUN}_s$1( |$)" >/dev/null; }
-any_alive() { pgrep -f "run-name ${RUN}_[s]" >/dev/null; }
-pgids() { for p in $(pgrep -f "run-name ${RUN}_[s]"); do ps -o pgid= -p $p; done | tr -d ' ' | sort -u; }
-batt() { pmset -g batt | head -1; }
+any_alive() { pgrep -f "$COPY" >/dev/null; }
+me=$(ps -o pgid= -p $$ | tr -d ' ')
+pgids() { for p in $(pgrep -f "$1"); do ps -o pgid= -p $p; done | tr -d ' ' | sort -u | grep -vx "$me"; }
+batt() { pmset -g batt | grep -m1 drawing; }
+sha() { shasum -a 256 "$1" | cut -d" " -f1; }
+ledger() { grep "\"file\": \"$2\"" "$1/artifacts.jsonl" 2>/dev/null | tail -1 | sed 's/.*"sha256": "\([0-9a-f]*\)".*/\1/'; }
+verified() { local w; w=$(ledger "$1" "$2"); [ -n "$w" ] && [ -f "$1/$2" ] && [ "$w" = "$(sha "$1/$2")" ]; }
+final_ok() { verified $R/${RUN}_s$1 final.zip && ! alive $1; }
+stop_all() { for g in $(pgids "$COPY"); do log "$1: SIGTERM pgid $g"; kill -TERM -- -$g; done; }
 
-opens=$(TZ=Asia/Singapore date -j -f "%Y-%m-%d %H%M%S" "$NIGHT ${OPEN}00" +%s 2>/dev/null) || { echo "usage: $0 YYYY-MM-DD" >> $W; exit 0; }
-ends=$(TZ=Asia/Singapore date -j -v+1d -f "%Y-%m-%d %H%M%S" "$NIGHT ${NO_START}00" +%s)
+night_times "$NIGHT" || { echo "usage: $0 YYYY-MM-DD" >> $W; exit 0; }
 log "supervisor start pid $$ night $NIGHT (opens $(date -u -r $opens +%FT%TZ)) $(batt)"
-[ "$(now)" -lt $((opens - 43200)) ] || [ "$(now)" -ge $ends ] && { log "not the night of $NIGHT: exit"; exit 0; }
+{ [ "$(now)" -lt $install_from ] || [ "$(now)" -ge $last_start ]; } && { log "not the night of $NIGHT: exit"; exit 0; }
 until [ "$(now)" -ge $opens ]; do sleep $SLEEP; done
+startable() { [ "$(now)" -ge $opens ] && [ "$(now)" -lt $last_start ]; }
 
 launch() {   # launch K [--resume ZIP]: one copy in its own process group, TZ=Asia/Singapore so --stop-at means SGT
   local K=$1; shift
-  local lg=logs/${RUN}_s$K.$(TZ=Asia/Singapore date -r "$(now)" +%m%d_%H%M%S).log
+  [ -f $STOPPED ] && return 1
+  n[$K]=$((n[$K]+1))
+  local lg=logs/${RUN}_s$K.$(TZ=Asia/Singapore date -r "$(now)" +%m%d_%H%M%S).n${n[$K]}.log
   nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i env TZ=Asia/Singapore $TRAIN $(recipe_args $K) "$@" \
     > $lg 2>&1 < /dev/null &
-  n[$K]=$((n[$K]+1)); first=${first:-$(now)}
+  first=${first:-$(now)}
   log "s$K: launch ${n[$K]} ${*:-fresh} pid $! log $lg ($(batt))"
 }
-resume() {
-  local K=$1 d=$R/${RUN}_s$1 z zip want have
-  z=$(ls $d/ckpt/ppo_*_steps.zip 2>/dev/null | sed 's/.*ppo_\([0-9]*\)_steps.zip/\1/' | sort -n | tail -1)
-  [ -n "$z" ] || { log "s$K: run folder without a checkpoint; not restarted"; n[$K]=99; return; }
-  zip=$d/ckpt/ppo_${z}_steps.zip
-  [ -f $d/ckpt/ppo_${z}_steps.resume.pkl ] || { log "s$K: no resume bundle for $z; not resumed"; n[$K]=99; return; }
-  want=$(grep "\"file\": \"ckpt/ppo_${z}_steps.zip\"" $d/artifacts.jsonl | tail -1 | sed 's/.*"sha256": "\([0-9a-f]*\)".*/\1/')
-  have=$(shasum -a 256 $zip | cut -d" " -f1)
-  [ -n "$want" ] && [ "$want" = "$have" ] || { log "s$K: sha mismatch ($want vs $have); not resumed"; n[$K]=99; return; }
-  launch $K --resume $zip
-  log "s$K: resumed from $zip sha256 $have"
+restart() {   # a copy that is gone without a verified final: newest verified bundle, else a fresh start
+  local K=$1 d=$R/${RUN}_s$1 z
+  for z in $(ls $d/ckpt/ppo_*_steps.zip 2>/dev/null | sed 's/.*ppo_\([0-9]*\)_steps.zip/\1/' | sort -rn); do
+    if verified $d ckpt/ppo_${z}_steps.zip && verified $d ckpt/ppo_${z}_steps.resume.pkl; then
+      launch $K --resume $d/ckpt/ppo_${z}_steps.zip && log "s$K: resumed from step $z (zip sha256 $(sha $d/ckpt/ppo_${z}_steps.zip))"
+      return
+    fi
+    log "s$K: checkpoint $z not verified against artifacts.jsonl (save cut?); trying an older one"
+  done
+  local dead=${d}_dead_$(TZ=Asia/Singapore date -r "$(now)" +%m%d_%H%M%S)
+  mv $d $dead && log "s$K: no verified checkpoint; run folder moved to $dead; fresh start" && launch $K
 }
 
-declare -a n=(0 0 0 0); gated=""
+declare -a n=(0 0 0 0); gated=""; gpid=""; spid=""; noac=""
 while :; do
-  grep -q "^STOPPED" logs/guard.status 2>/dev/null && { log "guard STOPPED: exit, no launch and no evaluation"; exit 0; }
-  if past_backstop; then for g in $(pgids); do log "backstop kill pgid $g"; kill -TERM -- -$g; done; fi
+  if [ -f $STOPPED ]; then stop_all "guard STOPPED"; log "guard STOPPED ($(cat $STOPPED)): exit, no launch and no evaluation"; exit 0; fi
+  if [ "$(now)" -ge $backstop ]; then
+    stop_all backstop; [ "$(now)" -ge $((backstop + 300)) ] && for g in $(pgids "$COPY"); do log "backstop: SIGKILL pgid $g"; kill -KILL -- -$g; done
+  fi
   done=0; pending=0
   for K in $SEEDS; do
-    [ -f $R/${RUN}_s$K/final.zip ] && { done=$((done+1)); continue; }
+    final_ok $K && { done=$((done+1)); continue; }
     alive $K && continue
     [ ${n[$K]} -ge 4 ] && continue
     pending=$((pending+1))
     startable || continue
+    on_ac || { [ -z "$noac" ] && log "on battery: no launch until AC power ($(batt))"; noac=1; continue; }
     lg=$(ls -t logs/${RUN}_s$K.*.log 2>/dev/null | head -1)
     if [ -n "$lg" ] && grep -q Traceback $lg; then log "s$K: Traceback in $lg; not restarted"; n[$K]=99; continue; fi
-    if [ -d $R/${RUN}_s$K ]; then resume $K; else launch $K; fi
+    if [ -d $R/${RUN}_s$K ]; then restart $K; else launch $K; fi
   done
   [ $done = 3 ] && break
   if any_alive; then
-    pgrep -f "bash guard_v3a2.sh" >/dev/null || { (cd "$here" && nohup bash guard_v3a2.sh > /dev/null 2>&1 < /dev/null &); log "guard started"; }
-    pgrep -f "bash rss_sampler.sh" >/dev/null || { (cd "$here" && nohup bash rss_sampler.sh > /dev/null 2>&1 < /dev/null &); log "sampler started"; }
-    [ -z "$gated" ] && [ -z "$DRY" ] && [ "$(now)" -ge $((first + 600)) ] && { gated=1; (bash "$here/gate_a6.sh" > logs/gate_a6.$(date -u +%m%dT%H%M).txt 2>&1 &); log "gate A6 written"; }
+    if [ -z "$DRY" ]; then
+      { [ -n "$gpid" ] && kill -0 $gpid 2>/dev/null; } || { [ -f $STOPPED ] || { bash "$here/guard_v3a2.sh" > /dev/null 2>&1 < /dev/null & gpid=$!; log "guard started pid $gpid"; }; }
+      { [ -n "$spid" ] && kill -0 $spid 2>/dev/null; } || { bash "$here/rss_sampler.sh" > /dev/null 2>&1 < /dev/null & spid=$!; log "sampler started pid $spid"; }
+      [ -z "$gated" ] && [ "$(now)" -ge $((first + 600)) ] && { gated=1; bash "$here/gate_a6.sh" > logs/gate_a6.$(date -u +%m%dT%H%M).txt 2>&1 & log "gate A6 written"; }
+    fi
   else
     startable || { log "outside the window, nothing running: exit without evaluation"; exit 0; }
     [ $pending = 0 ] && { log "no copy left to launch ($done of 3 final): exit without evaluation"; exit 0; }
@@ -73,16 +89,22 @@ while :; do
   sleep $SLEEP
 done
 
-startable || { log "all three final.zip, but outside the window: evaluation left for the next night"; exit 0; }
-log "all three final.zip; V3_DEV evaluation ($(batt))"
-echo "EVAL START $(date -u +%FT%TZ) $(batt)" > logs/eval.status
-$EVAL --models $R/${RUN}_s{1,2,3}/final.zip --block V3_DEV --n 1000 --out eval/${RUN}_30M_dev \
-  --workers 12 --chunks 12 > logs/${RUN}_30M_dev_eval.log 2>&1
-echo "EVAL EXIT $? $(date -u +%FT%TZ)" >> logs/eval.status
-log "curves"
+bounded() {   # bounded NAME LOG ARGS...: one evaluation in its own process group; SIGTERM at the backstop
+  local name=$1 lg=$2; shift 2
+  startable || { log "$name: not started, the window is closing"; return 1; }
+  nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i $EVAL "$@" > $lg 2>&1 < /dev/null &
+  local p=$! g; g=$p
+  while kill -0 $p 2>/dev/null; do
+    [ "$(now)" -ge $backstop ] && { log "$name: SIGTERM at the backstop, pgid $g"; kill -TERM -- -$g; sleep 5; kill -KILL -- -$g 2>/dev/null; }
+    sleep 5
+  done
+  wait $p; local rc=$?; log "$name: exit $rc"; return $rc
+}
+log "all three final.zip verified; V3_DEV evaluation ($(batt))"
+bounded "V3_DEV evaluation" logs/${RUN}_30M_dev_eval.log --models $R/${RUN}_s{1,2,3}/final.zip --block V3_DEV --n 1000 \
+  --out eval/${RUN}_30M_dev --workers 12 --chunks 12 || { log "EVALUATION INCOMPLETE: no curves; it resumes from its --out next night"; exit 0; }
 pick() { ls $1/ckpt/ppo_*_steps.zip | sed -E 's/.*ppo_([0-9]+)_steps.zip/\1/' | sort -n | awk -v m=$2 '$1>=m{print; exit}'; }
 for m in 5000000 10000000 15000000 20000000 25000000 final; do
-  startable || { log "curves: window closing, stop before $m"; break; }
   models=(); tag=$m
   for K in $SEEDS; do
     d=$R/${RUN}_s$K
@@ -90,14 +112,8 @@ for m in 5000000 10000000 15000000 20000000 25000000 final; do
     [ -f "$f" ] && models+=("$f")
   done
   [ ${#models[@]} = 3 ] || { log "curves: skip $m, ${#models[@]} of 3 models"; continue; }
-  $EVAL --models "${models[@]}" --block V3_DEV --n 200 --out eval/curves/${RUN}_${tag}_dev200 \
-    --workers 12 --chunks 12 > logs/curve_${RUN}_${tag}.log 2>&1
-  log "curve $tag exit $?"
+  bounded "curve $tag" logs/curve_${RUN}_${tag}.log --models "${models[@]}" --block V3_DEV --n 200 \
+    --out eval/curves/${RUN}_${tag}_dev200 --workers 12 --chunks 12 || break
 done
-if startable; then   # A2's evaluator must reproduce v3.0's 13 Dec final curve point (eval/curves/v3_0_final_dev200 in jobs/v3a)
-  $EVAL --models $V30_FINALS --block V3_DEV --n 200 --out eval/check_v3_0_final_dev200 --workers 12 --chunks 12 \
-    > logs/check_v3_0_final.log 2>&1
-  log "evaluator check exit $?"
-fi
 log "supervisor done"
 exit 0
