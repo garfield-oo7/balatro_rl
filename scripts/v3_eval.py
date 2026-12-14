@@ -20,15 +20,15 @@ V3AO1 (the network makes every decision; AO1 reorders the jokers at the shop exi
   model sha256s; a restart with anything else is refused.
 - Readout (printed, and written to DIR/summary.json): per copy and pooled, games, wins and win rate from `run/won`
   with a Wilson 95% interval, mean blinds (`run/blinds_beaten`, which counts a blind replayed after Hieroglyph or
-  Petroglyph twice), mean distinct blinds (the (ante, slot) pairs beaten in the `blinds` stream), the share of games
-  that beat each ante's Boss (the `blinds` stream; a skipped blind is never beaten, so blinds/3 would undercount),
-  forced exits (`run/forced_exits`, "absent" until the env reports it), truncations (the `game_end` stream), dead
-  ends, masked actions taken, mechanics per game (MechanicsWrapper: agent actions only, AO1's swaps excluded;
-  SkipBlind by the tag taken and RedeemVoucher by voucher key, both absent from outputs written before the game row
-  recorded `skips` and `vouchers`), the win rate by the game's SkipBlind count (0, 1, 2, 3+; games without a
-  mechanics row left out), median dollars at entry over the shop visits of Ante 5 and of Ante 8. Pooled adds the
-  copy-level mean and sample sd of mean blinds and win rate (a recipe is judged across its copies) and the
-  deal-paired counts (each deal played by every copy).
+  Petroglyph twice), mean distinct blinds (the (ante, slot) pairs of Antes 1-8 beaten in the `blinds` stream), the
+  share of games that beat each ante's Boss (the `blinds` stream; a skipped blind is never beaten, so blinds/3 would
+  undercount), forced exits (`run/forced_exits`, "absent" until the env reports it), truncations (the `game_end`
+  stream), dead ends, masked actions taken, mechanics per game (MechanicsWrapper: agent actions only, AO1's swaps
+  excluded; SkipBlind by the tag taken and RedeemVoucher by voucher key, both absent from outputs written before the
+  game row recorded `skips` and `vouchers`), the win rate by the game's SkipBlind count (0, 1, 2, 3+; games without a
+  mechanics row left out; descriptive only, since a game that lasts longer has more blinds to skip), median dollars
+  at entry over the shop visits of Ante 5 and of Ante 8. Pooled adds the copy-level mean and sample sd of mean blinds
+  and win rate (a recipe is judged across its copies) and the deal-paired counts (each deal played by every copy).
 """
 from __future__ import annotations
 
@@ -302,8 +302,9 @@ def _median(xs: list) -> float | None:
 
 
 def game_records(res: dict) -> dict[int, dict]:
-    """Per deal of one copy: the row, its Boss blinds beaten (antes), its distinct blinds beaten ((ante, slot) pairs,
-    so a blind replayed after Hieroglyph or Petroglyph counts once), its game_end outcome and mechanics row."""
+    """Per deal of one copy: the row, its Boss blinds beaten (antes), its distinct blinds beaten ((ante, slot) pairs
+    of Antes 1-8, so a blind replayed after Hieroglyph or Petroglyph counts once and an Ante 0 replay not at all), its
+    game_end outcome and mechanics row."""
     seeds = Counter(r["seed"] for r in res["rows"])
     if dup := sorted(s for s, c in seeds.items() if c > 1):
         raise SystemExit(f"{res['agent']}: deals {dup[:5]} played more than once")
@@ -315,7 +316,8 @@ def game_records(res: dict) -> dict[int, dict]:
         raise SystemExit(f"{res['agent']}: stream rows for deals {stray[:5]} without their game rows")
     for b in streams["blinds"]:
         if b.get("outcome") == "beaten":
-            games[b["seed"]]["distinct"].add((int(b["ante"]), b.get("slot")))
+            if 1 <= int(b["ante"]) <= 8:                   # an Ante 1 Hieroglyph replays Ante 0: not progress
+                games[b["seed"]]["distinct"].add((int(b["ante"]), b.get("slot")))
             if b.get("slot") == "Boss":
                 games[b["seed"]]["bosses"].add(int(b["ante"]))
     for g in streams["game_end"]:

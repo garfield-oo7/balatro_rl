@@ -43,7 +43,9 @@ above). Neon's "drop the smoke-folder rename" (done by naming the smoke `v3a2_sm
 
 No blockers from any member. Changes made at the merge:
 - `mean_blinds_distinct` counts Antes 1-8 only (Neon, Opus: an Ante 1 Hieroglyph sends the game to Ante 0, and 73 of
-  A's 3,000 games beat Ante 0 blinds). Checked on `jobs/v3a/run/eval/v3_0_myopic_30M_dev`.
+  A's 3,000 games beat Ante 0 blinds). Checked on `jobs/v3a/run/eval/v3_0_myopic_30M_dev`: 73 games (22, 29, 22 per
+  copy); with the filter A's distinct blinds are 17.54, 18.05 and 17.94 per copy (maximum 24), against 17.58, 18.10
+  and 17.97 in `ablation_a/readout_draft.md` and `paired.py`, which counted the Ante 0 blinds.
 - `win_rate_by_skips` is described as descriptive (Neon, Opus: a longer game has more blinds to skip).
 - Test: a game with 4 skips in the `3+` bucket and a non-beaten blind row (Astra, Neon).
 Not taken now: exact tag and voucher identity in the real-games test (Neon and Opus checked identity against the

@@ -129,30 +129,33 @@ def test_readout_refuses_a_deal_played_twice_and_a_deal_outside_the_range():
 
 
 def test_readout_skips_vouchers_and_distinct_blinds():
-    """Skip tags and vouchers per game, distinct blinds (a blind replayed after Hieroglyph counts once), win rate by
-    skip count from the SkipBlind action count; an old mechanics row (no skips, vouchers) and a game without one."""
+    """Skip tags and vouchers per game, distinct blinds (a blind replayed after Hieroglyph counts once, an Ante 0
+    blind after an Ante 1 Hieroglyph and a blind not beaten count not at all), win rate by skip count from the
+    SkipBlind action count (4 skips in 3+); an old mechanics row (no skips, vouchers) and a game without one."""
     replayed = game(1098900, 4, 0, bosses=(1,), mech={
         "actions": {"SkipBlind": 1, "RedeemVoucher": 1}, "skips": [{"ante": 1, "slot": "Big", "tag": "tag_foil"}],
         "vouchers": {"v_hieroglyph": 1}})
     replayed[1].extend([{"seed": 1098900, "ante": 1, "slot": "Small", "outcome": "beaten"},
-                        {"seed": 1098900, "ante": 1, "slot": "Boss", "outcome": "beaten"}])
+                        {"seed": 1098900, "ante": 1, "slot": "Boss", "outcome": "beaten"},
+                        {"seed": 1098900, "ante": 0, "slot": "Big", "outcome": "beaten"},
+                        {"seed": 1098900, "ante": 2, "slot": "Small", "outcome": "lost"}])
     skips3 = [{"ante": a, "slot": "Small", "tag": t} for a, t in ((1, "tag_foil"), (2, "tag_double"), (3, "tag_foil"))]
     games = [replayed,
              game(1098901, 22, 1, bosses=range(1, 9), outcome="won", mech={
                  "actions": {"SkipBlind": 3}, "skips": skips3, "vouchers": {}}),
-             game(1098902, 3, 0, bosses=(1,), mech={"actions": {"SkipBlind": 2}}),   # written before skips/vouchers
+             game(1098902, 3, 0, bosses=(1,), mech={"actions": {"SkipBlind": 4}}),   # written before skips/vouchers
              game(1098903, 24, 1, bosses=range(1, 9), outcome="won")]               # no mechanics row
     c = ve.summarize({"seed_offset": 1098900, "n": 4, "results": [result("run_s1", games)]})["copies"]["run_s1"]
     assert c["mean_blinds"] == (4 + 22 + 3 + 24) / 4
     assert c["mean_blinds_distinct"] == (2 + 9 + 2 + 9) / 4
     mg = c["mechanics_per_game"]
-    assert (c["mechanics_games"], mg["SkipBlind"], mg["RedeemVoucher"]) == (3, 2.0, 1 / 3)
+    assert (c["mechanics_games"], mg["SkipBlind"], mg["RedeemVoucher"]) == (3, 8 / 3, 1 / 3)
     assert {k: v for k, v in mg.items() if "/" in k} == {
         "SkipBlind/tag_double": 1 / 3, "SkipBlind/tag_foil": 1.0, "RedeemVoucher/v_hieroglyph": 1 / 3}
     assert c["win_rate_by_skips"] == {"0": {"games": 0, "wins": 0, "win_rate": None},
                                       "1": {"games": 1, "wins": 0, "win_rate": 0.0},
-                                      "2": {"games": 1, "wins": 0, "win_rate": 0.0},
-                                      "3+": {"games": 1, "wins": 1, "win_rate": 1.0}}
+                                      "2": {"games": 0, "wins": 0, "win_rate": None},
+                                      "3+": {"games": 2, "wins": 1, "win_rate": 0.5}}
     old = ve.summarize(copy.deepcopy(DATA))["pooled"]                # outputs without skips or vouchers
     assert not any(k.startswith(("SkipBlind/", "RedeemVoucher/")) for k in old["mechanics_per_game"])
     assert {b: v["games"] for b, v in old["win_rate_by_skips"].items()} == {"0": 2, "1": 4, "2": 0, "3+": 0}
