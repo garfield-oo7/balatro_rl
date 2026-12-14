@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>balatro.v3a.supervisor</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>~/personal_projects/balatro_rl/jobs/v3a/supervisor_v3a.sh</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><false/>
+  <key>AbandonProcessGroup</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>StandardOutPath</key><string>~/personal_projects/balatro_rl/jobs/v3a/run/logs/supervisor.out</string>
+  <key>StandardErrorPath</key><string>~/personal_projects/balatro_rl/jobs/v3a/run/logs/supervisor.err</string>
+</dict></plist>

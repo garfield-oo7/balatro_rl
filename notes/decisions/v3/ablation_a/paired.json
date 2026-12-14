@@ -1,0 +1,301 @@
+{
+ "s1": {
+  "deals": 1000,
+  "wins_v3_0": 66,
+  "wins_myopic": 94,
+  "myopic_only": 80,
+  "v3_0_only": 52,
+  "sign_test_p": 0.0184,
+  "mean_top_boss_ante": [
+   5.217,
+   5.33
+  ],
+  "top_boss_ante_diff_mean": 0.113,
+  "top_boss_ante_diff_se": 0.069,
+  "skips_per_game": [
+   2.886,
+   0.0
+  ],
+  "v3_0_extra": {
+   "hieroglyph_games": 0,
+   "petroglyph_redemptions": 0,
+   "games_over_24_blinds": 0,
+   "mean_blinds_reported": 14.392,
+   "mean_blinds_distinct": 14.392
+  },
+  "myopic_extra": {
+   "hieroglyph_games": 290,
+   "petroglyph_redemptions": 63,
+   "games_over_24_blinds": 96,
+   "mean_blinds_reported": 18.572,
+   "mean_blinds_distinct": 17.577,
+   "win_rate_with_hieroglyph": 0.0828,
+   "win_rate_without_hieroglyph": 0.0986
+  }
+ },
+ "s2": {
+  "deals": 1000,
+  "wins_v3_0": 118,
+  "wins_myopic": 129,
+  "myopic_only": 90,
+  "v3_0_only": 79,
+  "sign_test_p": 0.442,
+  "mean_top_boss_ante": [
+   5.417,
+   5.532
+  ],
+  "top_boss_ante_diff_mean": 0.115,
+  "top_boss_ante_diff_se": 0.067,
+  "skips_per_game": [
+   1.671,
+   0.0
+  ],
+  "v3_0_extra": {
+   "hieroglyph_games": 0,
+   "petroglyph_redemptions": 0,
+   "games_over_24_blinds": 0,
+   "mean_blinds_reported": 16.112,
+   "mean_blinds_distinct": 16.112
+  },
+  "myopic_extra": {
+   "hieroglyph_games": 307,
+   "petroglyph_redemptions": 65,
+   "games_over_24_blinds": 110,
+   "mean_blinds_reported": 19.13,
+   "mean_blinds_distinct": 18.096,
+   "win_rate_with_hieroglyph": 0.114,
+   "win_rate_without_hieroglyph": 0.1356
+  }
+ },
+ "s3": {
+  "deals": 1000,
+  "wins_v3_0": 65,
+  "wins_myopic": 124,
+  "myopic_only": 109,
+  "v3_0_only": 50,
+  "sign_test_p": 3.31e-06,
+  "mean_top_boss_ante": [
+   5.221,
+   5.482
+  ],
+  "top_boss_ante_diff_mean": 0.261,
+  "top_boss_ante_diff_se": 0.072,
+  "skips_per_game": [
+   3.593,
+   0.0
+  ],
+  "v3_0_extra": {
+   "hieroglyph_games": 0,
+   "petroglyph_redemptions": 0,
+   "games_over_24_blinds": 0,
+   "mean_blinds_reported": 13.656,
+   "mean_blinds_distinct": 13.656
+  },
+  "myopic_extra": {
+   "hieroglyph_games": 305,
+   "petroglyph_redemptions": 71,
+   "games_over_24_blinds": 122,
+   "mean_blinds_reported": 19.052,
+   "mean_blinds_distinct": 17.972,
+   "win_rate_with_hieroglyph": 0.118,
+   "win_rate_without_hieroglyph": 0.1266
+  }
+ },
+ "pooled": {
+  "myopic_only": 279,
+  "v3_0_only": 181,
+  "sign_test_p": 5.656195333787e-06
+ },
+ "v3_0_ante3_survivors_by_early_skips": {
+  "0": {
+   "games": 376,
+   "v3_0_win_rate": 0.0771,
+   "myopic_twin_win_rate": 0.141
+  },
+  "1": {
+   "games": 903,
+   "v3_0_win_rate": 0.0797,
+   "myopic_twin_win_rate": 0.0875
+  },
+  "2": {
+   "games": 887,
+   "v3_0_win_rate": 0.0992,
+   "myopic_twin_win_rate": 0.1229
+  },
+  "3+": {
+   "games": 621,
+   "v3_0_win_rate": 0.0966,
+   "myopic_twin_win_rate": 0.132
+  }
+ },
+ "curves_pooled": {
+  "v3_0_10027008_dev200": {
+   "win_rate": 0.0,
+   "ante_boss_beaten": {
+    "1": 0.9167,
+    "2": 0.8617,
+    "3": 0.7783,
+    "4": 0.6233,
+    "5": 0.2767,
+    "6": 0.0933,
+    "7": 0.0283,
+    "8": 0.0
+   },
+   "skips_per_game": 3.5233
+  },
+  "v3_0_15040512_dev200": {
+   "win_rate": 0.0133,
+   "ante_boss_beaten": {
+    "1": 0.9367,
+    "2": 0.9017,
+    "3": 0.8533,
+    "4": 0.725,
+    "5": 0.4717,
+    "6": 0.2067,
+    "7": 0.07,
+    "8": 0.0133
+   },
+   "skips_per_game": 4.49
+  },
+  "v3_0_20004864_dev200": {
+   "win_rate": 0.0317,
+   "ante_boss_beaten": {
+    "1": 0.9583,
+    "2": 0.925,
+    "3": 0.895,
+    "4": 0.8067,
+    "5": 0.59,
+    "6": 0.3117,
+    "7": 0.135,
+    "8": 0.0317
+   },
+   "skips_per_game": 3.3533
+  },
+  "v3_0_25018368_dev200": {
+   "win_rate": 0.065,
+   "ante_boss_beaten": {
+    "1": 0.9683,
+    "2": 0.9367,
+    "3": 0.9,
+    "4": 0.8317,
+    "5": 0.6467,
+    "6": 0.405,
+    "7": 0.1883,
+    "8": 0.065
+   },
+   "skips_per_game": 3.3717
+  },
+  "v3_0_5013504_dev200": {
+   "win_rate": 0.0,
+   "ante_boss_beaten": {
+    "1": 0.94,
+    "2": 0.875,
+    "3": 0.7983,
+    "4": 0.56,
+    "5": 0.1817,
+    "6": 0.0533,
+    "7": 0.015,
+    "8": 0.0
+   },
+   "skips_per_game": 2.23
+  },
+  "v3_0_final_dev200": {
+   "win_rate": 0.0833,
+   "ante_boss_beaten": {
+    "1": 0.9667,
+    "2": 0.9533,
+    "3": 0.9383,
+    "4": 0.8883,
+    "5": 0.7283,
+    "6": 0.49,
+    "7": 0.2533,
+    "8": 0.0833
+   },
+   "skips_per_game": 2.745
+  },
+  "v3_0_myopic_10027008_dev200": {
+   "win_rate": 0.0167,
+   "ante_boss_beaten": {
+    "1": 0.975,
+    "2": 0.9367,
+    "3": 0.8967,
+    "4": 0.7717,
+    "5": 0.4717,
+    "6": 0.18,
+    "7": 0.0567,
+    "8": 0.0167
+   },
+   "skips_per_game": 0.0
+  },
+  "v3_0_myopic_15040512_dev200": {
+   "win_rate": 0.0467,
+   "ante_boss_beaten": {
+    "1": 0.9817,
+    "2": 0.9667,
+    "3": 0.9467,
+    "4": 0.855,
+    "5": 0.62,
+    "6": 0.315,
+    "7": 0.1283,
+    "8": 0.0467
+   },
+   "skips_per_game": 0.0
+  },
+  "v3_0_myopic_20004864_dev200": {
+   "win_rate": 0.0683,
+   "ante_boss_beaten": {
+    "1": 0.9833,
+    "2": 0.9517,
+    "3": 0.9367,
+    "4": 0.86,
+    "5": 0.6517,
+    "6": 0.4083,
+    "7": 0.19,
+    "8": 0.0683
+   },
+   "skips_per_game": 0.0
+  },
+  "v3_0_myopic_25018368_dev200": {
+   "win_rate": 0.1067,
+   "ante_boss_beaten": {
+    "1": 0.9867,
+    "2": 0.965,
+    "3": 0.9517,
+    "4": 0.89,
+    "5": 0.7233,
+    "6": 0.4817,
+    "7": 0.2717,
+    "8": 0.1067
+   },
+   "skips_per_game": 0.0
+  },
+  "v3_0_myopic_5013504_dev200": {
+   "win_rate": 0.0,
+   "ante_boss_beaten": {
+    "1": 0.9717,
+    "2": 0.93,
+    "3": 0.8933,
+    "4": 0.655,
+    "5": 0.25,
+    "6": 0.0633,
+    "7": 0.015,
+    "8": 0.0
+   },
+   "skips_per_game": 0.0
+  },
+  "v3_0_myopic_final_dev200": {
+   "win_rate": 0.1367,
+   "ante_boss_beaten": {
+    "1": 0.99,
+    "2": 0.97,
+    "3": 0.955,
+    "4": 0.9083,
+    "5": 0.7283,
+    "6": 0.4983,
+    "7": 0.2933,
+    "8": 0.1367
+   },
+   "skips_per_game": 0.0
+  }
+ }
+}
