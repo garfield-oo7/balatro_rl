@@ -19,12 +19,16 @@ V3AO1 (the network makes every decision; AO1 reorders the jokers at the shop exi
   ao_check.py and finalize_panel.py read it as any panel output. `DIR/v3_eval.json` pins the block, n and the copies'
   model sha256s; a restart with anything else is refused.
 - Readout (printed, and written to DIR/summary.json): per copy and pooled, games, wins and win rate from `run/won`
-  with a Wilson 95% interval, mean blinds (`run/blinds_beaten`), the share of games that beat each ante's Boss (the
-  `blinds` stream; a skipped blind is never beaten, so blinds/3 would undercount), forced exits (`run/forced_exits`,
-  "absent" until the env reports it), truncations (the `game_end` stream), dead ends, masked actions taken, mechanics
-  per game (MechanicsWrapper: agent actions only, AO1's swaps excluded), median dollars at entry over the shop visits
-  of Ante 5 and of Ante 8. Pooled adds the copy-level mean and sample sd of mean blinds and win rate (a recipe is
-  judged across its copies) and the deal-paired counts (each deal played by every copy).
+  with a Wilson 95% interval, mean blinds (`run/blinds_beaten`, which counts a blind replayed after Hieroglyph or
+  Petroglyph twice), mean distinct blinds (the (ante, slot) pairs beaten in the `blinds` stream), the share of games
+  that beat each ante's Boss (the `blinds` stream; a skipped blind is never beaten, so blinds/3 would undercount),
+  forced exits (`run/forced_exits`, "absent" until the env reports it), truncations (the `game_end` stream), dead
+  ends, masked actions taken, mechanics per game (MechanicsWrapper: agent actions only, AO1's swaps excluded;
+  SkipBlind by the tag taken and RedeemVoucher by voucher key, both absent from outputs written before the game row
+  recorded `skips` and `vouchers`), the win rate by the game's SkipBlind count (0, 1, 2, 3+; games without a
+  mechanics row left out), median dollars at entry over the shop visits of Ante 5 and of Ante 8. Pooled adds the
+  copy-level mean and sample sd of mean blinds and win rate (a recipe is judged across its copies) and the
+  deal-paired counts (each deal played by every copy).
 """
 from __future__ import annotations
 
@@ -48,18 +52,21 @@ import rust_shop_panel as rsp  # noqa: E402
 ARM = "V3AO1"
 BLOCKS = {"V3_DEV": 1_100_000, "V3_CONF_1": 1_200_000, "V3_CONF_2": 1_300_000}
 BLOCK_SIZE = 1000
-SKIP_BLIND, OPEN_BOOSTER, USE_CONSUMABLE, BUY_AND_USE = 3, 13, 11, 22
+SKIP_BLIND, OPEN_BOOSTER, USE_CONSUMABLE, BUY_AND_USE, REDEEM_VOUCHER = 3, 13, 11, 22, 12
 MECHANICS = ("RedeemVoucher", "OpenBooster", "BuyAndUse", "RerollBoss", "SkipBlind", "UseConsumable", "PickPackCard")
 PACK_KINDS = ("arcana", "celestial", "spectral", "standard", "buffoon")
 CONSUMABLE_SETS = ("Tarot", "Planet", "Spectral")
+SKIP_BUCKETS = ("0", "1", "2", "3+")
 Z95 = 1.959963984540054
 
 
 # ----------------------------------------------------------------------------------------------------- per game
 class MechanicsWrapper(gym.Wrapper):
     """Counts the agent's actions per game by jackdaw action name, OpenBooster by pack kind, UseConsumable and
-    BuyAndUse by the item's set, and keeps the end flags (`run/forced_exits`, truncated). Scripted steps (AO1's swaps,
-    `RunWrapper.scripted`) are not counted. Every call passes through unchanged."""
+    BuyAndUse by the item's set, RedeemVoucher by voucher key, records each SkipBlind's ante, blind (the one of Small
+    and Big in state Select) and tag, all read before the step, and keeps the end flags (`run/forced_exits`,
+    truncated). Scripted steps (AO1's swaps, `RunWrapper.scripted`) are not counted. Every call passes through
+    unchanged."""
 
     def __init__(self, env: gym.Env) -> None:
         super().__init__(env)
@@ -70,6 +77,8 @@ class MechanicsWrapper(gym.Wrapper):
         self.packs: Counter = Counter()
         self.consumables: Counter = Counter()
         self.buy_use: Counter = Counter()
+        self.vouchers: Counter = Counter()
+        self.skips: list[dict] = []
         self.end: dict = {}
 
     def action_masks(self):
@@ -102,7 +111,15 @@ class MechanicsWrapper(gym.Wrapper):
         fa = table[a]
         t = int(fa.action_type)
         self.actions[ActionType(t).name] += 1
-        area = {OPEN_BOOSTER: "shop_boosters", USE_CONSUMABLE: "consumables", BUY_AND_USE: "shop_cards"}.get(t)
+        if t == SKIP_BLIND:
+            rr = rs3.snapshot_of(rw.cache).raw.get("round_resets") or {}
+            states = rr.get("blind_states") or {}
+            slot = next((s for s in ("Small", "Big") if states.get(s) == "Select"), "unknown")
+            self.skips.append({"ante": int(rr.get("ante", 0)), "slot": slot,
+                               "tag": str((rr.get("blind_tags") or {}).get(slot) or "unknown")})
+            return
+        area = {OPEN_BOOSTER: "shop_boosters", USE_CONSUMABLE: "consumables", BUY_AND_USE: "shop_cards",
+                REDEEM_VOUCHER: "shop_vouchers"}.get(t)
         if area is None:
             return
         pool = rs3.snapshot_of(rw.cache).raw.get(area) or []
@@ -112,12 +129,15 @@ class MechanicsWrapper(gym.Wrapper):
             self.packs[pack_kind(key)] += 1
         elif t == USE_CONSUMABLE:
             self.consumables[kind or "unknown"] += 1
+        elif t == REDEEM_VOUCHER:
+            self.vouchers[key or "unknown"] += 1
         else:
             self.buy_use[kind or "unknown"] += 1
 
     def game_row(self, seed: int) -> dict:
         return {"seed": seed, "actions": dict(self.actions), "packs": dict(self.packs),
-                "consumables": dict(self.consumables), "buy_use": dict(self.buy_use), **self.end}
+                "consumables": dict(self.consumables), "buy_use": dict(self.buy_use), "skips": list(self.skips),
+                "vouchers": dict(self.vouchers), **self.end}
 
 
 def pack_kind(key: str) -> str:
@@ -282,18 +302,22 @@ def _median(xs: list) -> float | None:
 
 
 def game_records(res: dict) -> dict[int, dict]:
-    """Per deal of one copy: the row, its Boss blinds beaten (antes), its game_end outcome and mechanics row."""
+    """Per deal of one copy: the row, its Boss blinds beaten (antes), its distinct blinds beaten ((ante, slot) pairs,
+    so a blind replayed after Hieroglyph or Petroglyph counts once), its game_end outcome and mechanics row."""
     seeds = Counter(r["seed"] for r in res["rows"])
     if dup := sorted(s for s, c in seeds.items() if c > 1):
         raise SystemExit(f"{res['agent']}: deals {dup[:5]} played more than once")
-    games = {r["seed"]: {"row": r, "bosses": set(), "outcome": None, "mech": None} for r in res["rows"]}
+    games = {r["seed"]: {"row": r, "bosses": set(), "distinct": set(), "outcome": None, "mech": None}
+             for r in res["rows"]}
     streams = {k: res.get(k, []) for k in ("blinds", "game_end", "mech")}
     stray = sorted({x["seed"] for rows in streams.values() for x in rows} - set(games))
     if stray:
         raise SystemExit(f"{res['agent']}: stream rows for deals {stray[:5]} without their game rows")
     for b in streams["blinds"]:
-        if b.get("slot") == "Boss" and b.get("outcome") == "beaten":
-            games[b["seed"]]["bosses"].add(int(b["ante"]))
+        if b.get("outcome") == "beaten":
+            games[b["seed"]]["distinct"].add((int(b["ante"]), b.get("slot")))
+            if b.get("slot") == "Boss":
+                games[b["seed"]]["bosses"].add(int(b["ante"]))
     for g in streams["game_end"]:
         games[g["seed"]]["outcome"] = g.get("outcome")
     for m in streams["mech"]:
@@ -309,18 +333,27 @@ def readout(games: list[dict]) -> dict:
     mech = [g["mech"] for g in games if g["mech"] is not None]
     nm = max(1, len(mech))
     act = Counter()
-    packs, cons, buy_use = Counter(), Counter(), Counter()
-    for m in mech:
+    packs, cons, buy_use, tags, vouchers = Counter(), Counter(), Counter(), Counter(), Counter()
+    by_skips = {b: [0, 0] for b in SKIP_BUCKETS}
+    for g in games:
+        if (m := g["mech"]) is None:
+            continue
         act.update(m.get("actions") or {})
         packs.update(m.get("packs") or {})
         cons.update(m.get("consumables") or {})
         buy_use.update(m.get("buy_use") or {})
+        tags.update(s["tag"] for s in m.get("skips") or [])
+        vouchers.update(m.get("vouchers") or {})
+        bucket = by_skips[SKIP_BUCKETS[min(int((m.get("actions") or {}).get("SkipBlind", 0)), 3)]]
+        bucket[0] += 1
+        bucket[1] += int(g["row"]["won"])
     forced = [m.get("forced_exits") for m in mech]
     visits = [v for r in rows for v in r.get("visits", [])]
     lo, hi = wilson(wins, n)
     return {
         "games": n, "wins": wins, "win_rate": wins / n if n else float("nan"), "win_rate_wilson95": [lo, hi],
         "mean_blinds": statistics.fmean(int(r["blinds"]) for r in rows) if n else float("nan"),
+        "mean_blinds_distinct": statistics.fmean(len(g["distinct"]) for g in games) if n else float("nan"),
         "ante_boss_beaten": {a: sum(a in g["bosses"] for g in games) / n for a in range(1, 9)} if n else {},
         "forced_exits": None if not forced or any(f is None for f in forced) else int(sum(forced)),
         "truncations": sum(g["outcome"] == "truncated" for g in games),
@@ -329,8 +362,12 @@ def readout(games: list[dict]) -> dict:
         "mechanics_per_game": {**{k: act.get(k, 0) / nm for k in MECHANICS},
                                **{f"OpenBooster/{k}": v / nm for k, v in sorted(packs.items())},
                                **{f"UseConsumable/{k}": v / nm for k, v in sorted(cons.items())},
-                               **{f"BuyAndUse/{k}": v / nm for k, v in sorted(buy_use.items())}},
+                               **{f"BuyAndUse/{k}": v / nm for k, v in sorted(buy_use.items())},
+                               **{f"SkipBlind/{k}": v / nm for k, v in sorted(tags.items())},
+                               **{f"RedeemVoucher/{k}": v / nm for k, v in sorted(vouchers.items())}},
         "mechanics_games": len(mech),
+        "win_rate_by_skips": {b: {"games": k, "wins": w, "win_rate": w / k if k else None}
+                              for b, (k, w) in by_skips.items()},
         "median_dollars_ante5_shop": _median([v["dollars_in"] for v in visits if int(v["ante"]) == 5]),
         "median_dollars_ante8_shop": _median([v["dollars_in"] for v in visits if int(v["ante"]) == 8]),
         "shop_visits_ante5": sum(int(v["ante"]) == 5 for v in visits),

@@ -128,6 +128,37 @@ def test_readout_refuses_a_deal_played_twice_and_a_deal_outside_the_range():
         ve.summarize(d)
 
 
+def test_readout_skips_vouchers_and_distinct_blinds():
+    """Skip tags and vouchers per game, distinct blinds (a blind replayed after Hieroglyph counts once), win rate by
+    skip count from the SkipBlind action count; an old mechanics row (no skips, vouchers) and a game without one."""
+    replayed = game(1098900, 4, 0, bosses=(1,), mech={
+        "actions": {"SkipBlind": 1, "RedeemVoucher": 1}, "skips": [{"ante": 1, "slot": "Big", "tag": "tag_foil"}],
+        "vouchers": {"v_hieroglyph": 1}})
+    replayed[1].extend([{"seed": 1098900, "ante": 1, "slot": "Small", "outcome": "beaten"},
+                        {"seed": 1098900, "ante": 1, "slot": "Boss", "outcome": "beaten"}])
+    skips3 = [{"ante": a, "slot": "Small", "tag": t} for a, t in ((1, "tag_foil"), (2, "tag_double"), (3, "tag_foil"))]
+    games = [replayed,
+             game(1098901, 22, 1, bosses=range(1, 9), outcome="won", mech={
+                 "actions": {"SkipBlind": 3}, "skips": skips3, "vouchers": {}}),
+             game(1098902, 3, 0, bosses=(1,), mech={"actions": {"SkipBlind": 2}}),   # written before skips/vouchers
+             game(1098903, 24, 1, bosses=range(1, 9), outcome="won")]               # no mechanics row
+    c = ve.summarize({"seed_offset": 1098900, "n": 4, "results": [result("run_s1", games)]})["copies"]["run_s1"]
+    assert c["mean_blinds"] == (4 + 22 + 3 + 24) / 4
+    assert c["mean_blinds_distinct"] == (2 + 9 + 2 + 9) / 4
+    mg = c["mechanics_per_game"]
+    assert (c["mechanics_games"], mg["SkipBlind"], mg["RedeemVoucher"]) == (3, 2.0, 1 / 3)
+    assert {k: v for k, v in mg.items() if "/" in k} == {
+        "SkipBlind/tag_double": 1 / 3, "SkipBlind/tag_foil": 1.0, "RedeemVoucher/v_hieroglyph": 1 / 3}
+    assert c["win_rate_by_skips"] == {"0": {"games": 0, "wins": 0, "win_rate": None},
+                                      "1": {"games": 1, "wins": 0, "win_rate": 0.0},
+                                      "2": {"games": 1, "wins": 0, "win_rate": 0.0},
+                                      "3+": {"games": 1, "wins": 1, "win_rate": 1.0}}
+    old = ve.summarize(copy.deepcopy(DATA))["pooled"]                # outputs without skips or vouchers
+    assert not any(k.startswith(("SkipBlind/", "RedeemVoucher/")) for k in old["mechanics_per_game"])
+    assert {b: v["games"] for b, v in old["win_rate_by_skips"].items()} == {"0": 2, "1": 4, "2": 0, "3+": 0}
+    assert old["win_rate_by_skips"]["1"]["wins"] == 2 and old["mean_blinds_distinct"] == (9 + 3 + 2 + 4 + 1 + 9) / 6
+
+
 def test_pack_kind():
     assert ve.pack_kind("p_arcana_normal_1") == "arcana" and ve.pack_kind("p_buffoon_mega_1") == "buffoon"
     assert ve.pack_kind("") == "unknown" and ve.pack_kind("p_odd_1") == "p_odd_1"
@@ -352,11 +383,13 @@ def test_tiny_run_summary_only_reads_plain_and_gz(tiny_run, tmp_path, capsys):
 def test_readout_on_real_games():
     """About 20 driver games on the evaluation route through run_job's stack (BlindRecorder, MechanicsWrapper,
     HandEventWrapper), summarised: blinds stream agrees with run/blinds_beaten, kinds come out as named kinds, the
-    mechanics count every agent step. Deals 1098060-1098079."""
+    mechanics count every agent step, each recorded skip names the blind the step skipped and a tag, each redemption
+    a voucher key. Deals 1098060-1098079."""
     pytest.importorskip("jackdaw._core")
     import numpy as np
 
     import rust_scripted_shop as rss
+    import rust_shop_state as rs3
     sys.path.insert(0, str(ROOT / "tests"))
     import shop09_support as S
     from balatro_wrappers import run_wrapper_of
@@ -367,17 +400,26 @@ def test_readout_on_real_games():
     mech = ve.MechanicsWrapper(rec)
     env = HandEventWrapper(mech)
     rw, rng = run_wrapper_of(env), np.random.default_rng(1098060)
+    after = []                                      # (ante, blind_states) at the decision after each skip
 
-    class Driver:                                   # natural play that shops, opens packs and uses consumables
+    class Driver:                                   # natural play that shops, opens packs, redeems, uses, skips
+        seen = 0
+
         def predict(self, obs, action_masks=None, deterministic=False):
+            if len(mech.skips) > self.seen:         # the decision after a skip: read what the step did
+                rr = rs3.snapshot_of(rw.cache).raw["round_resets"]
+                after.append((int(rr["ante"]), dict(rr["blind_states"])))
+                self.seen = len(mech.skips)
             m = np.asarray(action_masks, bool)
             t = [[int(f.action_type), f.entity_target, f.card_target] for f in rw.action_table]
             legal = np.flatnonzero(m)
             by = lambda *ts: [k for k in legal if t[k][0] in ts]   # noqa: E731
             if rw._phase() == "shop":               # noqa: SLF001
-                for ts, p in (((13,), 0.5), ((8,), 0.5), ((11,), 0.5), ((6,), 0.9)):
+                for ts, p in (((12,), 0.5), ((13,), 0.5), ((8,), 0.5), ((11,), 0.5), ((6,), 0.9)):
                     if by(*ts) and rng.random() < p:
                         return np.array(int(rng.choice(by(*ts)))), None
+            elif by(3) and rng.random() < 0.3:
+                return np.array(int(rng.choice(by(3)))), None
             elif by(11) and rng.random() < 0.3:
                 return np.array(int(rng.choice(by(11)))), None
             return np.array(S.menu_driver(rng, m, t, obs)), None
@@ -395,9 +437,19 @@ def test_readout_on_real_games():
     for m in res["mech"]:
         assert sum(m["actions"].values()) == m["agent_steps"]
         assert set(m["packs"]) <= set(ve.PACK_KINDS) and set(m["consumables"]) <= set(ve.CONSUMABLE_SETS)
+        assert len(m["skips"]) == m["actions"].get("SkipBlind", 0)
+        assert sum(m["vouchers"].values()) == m["actions"].get("RedeemVoucher", 0)
+        assert all(k.startswith("v_") for k in m["vouchers"]) and all(s["tag"].startswith("tag_") for s in m["skips"])
+    skips = [s for m in res["mech"] for s in m["skips"]]
+    assert skips and any(m["vouchers"] for m in res["mech"])
+    assert len(after) == len(skips) and {s["slot"] for s in skips} == {"Small", "Big"}
+    assert all(s["ante"] == a and states[s["slot"]] == "Skipped" for s, (a, states) in zip(skips, after))
     s = ve.summarize({"results": [res], "block": "TEST", "seed_offset": 1098060, "n": 20})["copies"]["drv"]
     mg = s["mechanics_per_game"]
     assert s["games"] == 20 and mg["OpenBooster"] > 0 and mg["UseConsumable"] > 0 and mg["PickPackCard"] > 0
     assert abs(sum(v for k, v in mg.items() if k.startswith("OpenBooster/")) - mg["OpenBooster"]) < 1e-9
     assert abs(sum(v for k, v in mg.items() if k.startswith("UseConsumable/")) - mg["UseConsumable"]) < 1e-9
+    assert abs(sum(v for k, v in mg.items() if k.startswith("SkipBlind/")) - mg["SkipBlind"]) < 1e-9
+    assert abs(sum(v for k, v in mg.items() if k.startswith("RedeemVoucher/")) - mg["RedeemVoucher"]) < 1e-9
+    assert sum(b["games"] for b in s["win_rate_by_skips"].values()) == 20 and s["mean_blinds_distinct"] > 0
     assert s["ante_boss_beaten"][1] > 0 and s["ao1_firings"] > 0 and s["mean_blinds"] > 0
