@@ -11,6 +11,9 @@ STOP_AT=07:40                  # trainer --stop-at (SGT): resume bundle at the f
 OPEN=2300                      # SGT HHMM on the night's date: the window opens
 LAST_START=0730                # SGT HHMM next morning: no launch, resume or evaluation starts from here
 BACKSTOP=0750                  # SGT HHMM next morning: SIGTERM to anything still running; SIGKILL 5 min later
+# An owner-approved change of these times for one run lives in $J/window.env (outside git, written by hand, logged in
+# launch_log.tsv); the dry run never has one. 14 Dec 2026: "take it all the way up to 1030 Singapore".
+[ -f "$J/window.env" ] && . "$J/window.env"
 DISK_KB_MAX=10485760           # guard: jobs/v3a2 over 10 GB stops the run (Ablation A ended at 6.8 GB)
 SEEDS="1 2 3"
 
