@@ -1,0 +1,852 @@
+{
+ "A2_vs_v3.0": {
+  "s1": {
+   "wins": [
+    66,
+    133
+   ],
+   "only": [
+    35,
+    102
+   ],
+   "sign_test_p": 8.69e-09
+  },
+  "s2": {
+   "wins": [
+    118,
+    149
+   ],
+   "only": [
+    60,
+    91
+   ],
+   "sign_test_p": 0.0144
+  },
+  "s3": {
+   "wins": [
+    65,
+    126
+   ],
+   "only": [
+    37,
+    98
+   ],
+   "sign_test_p": 1.5e-07
+  },
+  "pooled": {
+   "only": [
+    132,
+    291
+   ],
+   "sign_test_p": 7.56e-15,
+   "win_rate_diff": 0.053,
+   "diff_95ci_deal_clustered": [
+    0.0383,
+    0.068
+   ]
+  }
+ },
+ "A2_vs_A": {
+  "s1": {
+   "wins": [
+    94,
+    133
+   ],
+   "only": [
+    66,
+    105
+   ],
+   "sign_test_p": 0.00354
+  },
+  "s2": {
+   "wins": [
+    129,
+    149
+   ],
+   "only": [
+    88,
+    108
+   ],
+   "sign_test_p": 0.175
+  },
+  "s3": {
+   "wins": [
+    124,
+    126
+   ],
+   "only": [
+    94,
+    96
+   ],
+   "sign_test_p": 0.942
+  },
+  "pooled": {
+   "only": [
+    248,
+    309
+   ],
+   "sign_test_p": 0.0109,
+   "win_rate_diff": 0.0203,
+   "diff_95ci_deal_clustered": [
+    0.002,
+    0.0387
+   ]
+  }
+ },
+ "share_of_A_gain": {
+  "s1": 2.393,
+  "s2": 2.818,
+  "s3": 1.034,
+  "pooled": 1.622
+ },
+ "secondary": {
+  "v3.0": {
+   "s1": {
+    "wins": 66,
+    "win_rate": 0.066,
+    "mean_blinds": 14.392,
+    "mean_blinds_distinct": 14.392,
+    "mean_top_boss_ante": 5.217,
+    "ante_boss_beaten": {
+     "1": 0.976,
+     "2": 0.952,
+     "3": 0.935,
+     "4": 0.876,
+     "5": 0.712,
+     "6": 0.471,
+     "7": 0.229,
+     "8": 0.066
+    },
+    "skips_per_game": 2.886,
+    "skip_tags_per_game": {},
+    "vouchers_per_game": {},
+    "hieroglyph_games": null,
+    "petroglyph_games": null,
+    "win_rate_by_skips": {
+     "0": {
+      "games": 66,
+      "wins": 1,
+      "win_rate": 0.015151515151515152
+     },
+     "1": {
+      "games": 172,
+      "wins": 1,
+      "win_rate": 0.005813953488372093
+     },
+     "2": {
+      "games": 197,
+      "wins": 8,
+      "win_rate": 0.04060913705583756
+     },
+     "3+": {
+      "games": 565,
+      "wins": 56,
+      "win_rate": 0.09911504424778761
+     }
+    },
+    "dead_ends": 0,
+    "truncations": 0,
+    "forced_exits": 0
+   },
+   "s2": {
+    "wins": 118,
+    "win_rate": 0.118,
+    "mean_blinds": 16.112,
+    "mean_blinds_distinct": 16.112,
+    "mean_top_boss_ante": 5.417,
+    "ante_boss_beaten": {
+     "1": 0.964,
+     "2": 0.937,
+     "3": 0.924,
+     "4": 0.875,
+     "5": 0.738,
+     "6": 0.542,
+     "7": 0.319,
+     "8": 0.118
+    },
+    "skips_per_game": 1.671,
+    "skip_tags_per_game": {},
+    "vouchers_per_game": {},
+    "hieroglyph_games": null,
+    "petroglyph_games": null,
+    "win_rate_by_skips": {
+     "0": {
+      "games": 167,
+      "wins": 7,
+      "win_rate": 0.041916167664670656
+     },
+     "1": {
+      "games": 318,
+      "wins": 34,
+      "win_rate": 0.1069182389937107
+     },
+     "2": {
+      "games": 279,
+      "wins": 46,
+      "win_rate": 0.16487455197132617
+     },
+     "3+": {
+      "games": 236,
+      "wins": 31,
+      "win_rate": 0.13135593220338984
+     }
+    },
+    "dead_ends": 0,
+    "truncations": 0,
+    "forced_exits": 0
+   },
+   "s3": {
+    "wins": 65,
+    "win_rate": 0.065,
+    "mean_blinds": 13.656,
+    "mean_blinds_distinct": 13.656,
+    "mean_top_boss_ante": 5.221,
+    "ante_boss_beaten": {
+     "1": 0.966,
+     "2": 0.945,
+     "3": 0.928,
+     "4": 0.875,
+     "5": 0.716,
+     "6": 0.48,
+     "7": 0.246,
+     "8": 0.065
+    },
+    "skips_per_game": 3.593,
+    "skip_tags_per_game": {},
+    "vouchers_per_game": {},
+    "hieroglyph_games": null,
+    "petroglyph_games": null,
+    "win_rate_by_skips": {
+     "0": {
+      "games": 36,
+      "wins": 0,
+      "win_rate": 0.0
+     },
+     "1": {
+      "games": 103,
+      "wins": 1,
+      "win_rate": 0.009708737864077669
+     },
+     "2": {
+      "games": 152,
+      "wins": 3,
+      "win_rate": 0.019736842105263157
+     },
+     "3+": {
+      "games": 709,
+      "wins": 61,
+      "win_rate": 0.08603667136812412
+     }
+    },
+    "dead_ends": 0,
+    "truncations": 0,
+    "forced_exits": 0
+   },
+   "pooled": {
+    "wins": 249,
+    "win_rate": 0.083,
+    "mean_blinds": 14.72,
+    "mean_blinds_distinct": 14.72,
+    "mean_top_boss_ante": 5.285,
+    "ante_boss_beaten": {
+     "1": 0.9687,
+     "2": 0.9447,
+     "3": 0.929,
+     "4": 0.8753,
+     "5": 0.722,
+     "6": 0.4977,
+     "7": 0.2647,
+     "8": 0.083
+    },
+    "skips_per_game": 2.717,
+    "skip_tags_per_game": {},
+    "vouchers_per_game": {},
+    "hieroglyph_games": null,
+    "petroglyph_games": null,
+    "win_rate_by_skips": {
+     "0": {
+      "games": 269,
+      "wins": 8,
+      "win_rate": 0.02973977695167286
+     },
+     "1": {
+      "games": 593,
+      "wins": 36,
+      "win_rate": 0.06070826306913996
+     },
+     "2": {
+      "games": 628,
+      "wins": 57,
+      "win_rate": 0.09076433121019108
+     },
+     "3+": {
+      "games": 1510,
+      "wins": 148,
+      "win_rate": 0.09801324503311258
+     }
+    },
+    "dead_ends": 0,
+    "truncations": 0,
+    "forced_exits": 0
+   }
+  },
+  "A": {
+   "s1": {
+    "wins": 94,
+    "win_rate": 0.094,
+    "mean_blinds": 18.572,
+    "mean_blinds_distinct": 17.543,
+    "mean_top_boss_ante": 5.33,
+    "ante_boss_beaten": {
+     "1": 0.984,
+     "2": 0.959,
+     "3": 0.944,
+     "4": 0.894,
+     "5": 0.71,
+     "6": 0.48,
+     "7": 0.265,
+     "8": 0.094
+    },
+    "skips_per_game": 0.0,
+    "skip_tags_per_game": {},
+    "vouchers_per_game": {},
+    "hieroglyph_games": null,
+    "petroglyph_games": null,
+    "win_rate_by_skips": {
+     "0": {
+      "games": 1000,
+      "wins": 94,
+      "win_rate": 0.094
+     },
+     "1": {
+      "games": 0,
+      "wins": 0,
+      "win_rate": null
+     },
+     "2": {
+      "games": 0,
+      "wins": 0,
+      "win_rate": null
+     },
+     "3+": {
+      "games": 0,
+      "wins": 0,
+      "win_rate": null
+     }
+    },
+    "dead_ends": 0,
+    "truncations": 0,
+    "forced_exits": 0
+   },
+   "s2": {
+    "wins": 129,
+    "win_rate": 0.129,
+    "mean_blinds": 19.13,
+    "mean_blinds_distinct": 18.049,
+    "mean_top_boss_ante": 5.532,
+    "ante_boss_beaten": {
+     "1": 0.988,
+     "2": 0.973,
+     "3": 0.959,
+     "4": 0.909,
+     "5": 0.744,
+     "6": 0.526,
+     "7": 0.304,
+     "8": 0.129
+    },
+    "skips_per_game": 0.0,
+    "skip_tags_per_game": {},
+    "vouchers_per_game": {},
+    "hieroglyph_games": null,
+    "petroglyph_games": null,
+    "win_rate_by_skips": {
+     "0": {
+      "games": 1000,
+      "wins": 129,
+      "win_rate": 0.129
+     },
+     "1": {
+      "games": 0,
+      "wins": 0,
+      "win_rate": null
+     },
+     "2": {
+      "games": 0,
+      "wins": 0,
+      "win_rate": null
+     },
+     "3+": {
+      "games": 0,
+      "wins": 0,
+      "win_rate": null
+     }
+    },
+    "dead_ends": 0,
+    "truncations": 0,
+    "forced_exits": 0
+   },
+   "s3": {
+    "wins": 124,
+    "win_rate": 0.124,
+    "mean_blinds": 19.052,
+    "mean_blinds_distinct": 17.942,
+    "mean_top_boss_ante": 5.482,
+    "ante_boss_beaten": {
+     "1": 0.979,
+     "2": 0.962,
+     "3": 0.953,
+     "4": 0.898,
+     "5": 0.736,
+     "6": 0.535,
+     "7": 0.295,
+     "8": 0.124
+    },
+    "skips_per_game": 0.0,
+    "skip_tags_per_game": {},
+    "vouchers_per_game": {},
+    "hieroglyph_games": null,
+    "petroglyph_games": null,
+    "win_rate_by_skips": {
+     "0": {
+      "games": 1000,
+      "wins": 124,
+      "win_rate": 0.124
+     },
+     "1": {
+      "games": 0,
+      "wins": 0,
+      "win_rate": null
+     },
+     "2": {
+      "games": 0,
+      "wins": 0,
+      "win_rate": null
+     },
+     "3+": {
+      "games": 0,
+      "wins": 0,
+      "win_rate": null
+     }
+    },
+    "dead_ends": 0,
+    "truncations": 0,
+    "forced_exits": 0
+   },
+   "pooled": {
+    "wins": 347,
+    "win_rate": 0.11566666666666667,
+    "mean_blinds": 18.918,
+    "mean_blinds_distinct": 17.845,
+    "mean_top_boss_ante": 5.448,
+    "ante_boss_beaten": {
+     "1": 0.9837,
+     "2": 0.9647,
+     "3": 0.952,
+     "4": 0.9003,
+     "5": 0.73,
+     "6": 0.5137,
+     "7": 0.288,
+     "8": 0.1157
+    },
+    "skips_per_game": 0.0,
+    "skip_tags_per_game": {},
+    "vouchers_per_game": {},
+    "hieroglyph_games": null,
+    "petroglyph_games": null,
+    "win_rate_by_skips": {
+     "0": {
+      "games": 3000,
+      "wins": 347,
+      "win_rate": 0.11566666666666667
+     },
+     "1": {
+      "games": 0,
+      "wins": 0,
+      "win_rate": null
+     },
+     "2": {
+      "games": 0,
+      "wins": 0,
+      "win_rate": null
+     },
+     "3+": {
+      "games": 0,
+      "wins": 0,
+      "win_rate": null
+     }
+    },
+    "dead_ends": 0,
+    "truncations": 0,
+    "forced_exits": 0
+   }
+  },
+  "A2": {
+   "s1": {
+    "wins": 133,
+    "win_rate": 0.133,
+    "mean_blinds": 14.267,
+    "mean_blinds_distinct": 14.267,
+    "mean_top_boss_ante": 5.578,
+    "ante_boss_beaten": {
+     "1": 0.967,
+     "2": 0.954,
+     "3": 0.935,
+     "4": 0.892,
+     "5": 0.774,
+     "6": 0.582,
+     "7": 0.341,
+     "8": 0.133
+    },
+    "skips_per_game": 3.998,
+    "skip_tags_per_game": {
+     "tag_polychrome": 0.481,
+     "tag_holo": 0.399,
+     "tag_foil": 0.369,
+     "tag_buffoon": 0.298,
+     "tag_investment": 0.294,
+     "tag_orbital": 0.282,
+     "tag_meteor": 0.261,
+     "tag_skip": 0.243
+    },
+    "vouchers_per_game": {
+     "v_grabber": 0.27,
+     "v_wasteful": 0.153,
+     "v_overstock_norm": 0.103,
+     "v_nacho_tong": 0.038,
+     "v_crystal_ball": 0.017,
+     "v_magic_trick": 0.005,
+     "v_directors_cut": 0.004,
+     "v_overstock_plus": 0.002
+    },
+    "hieroglyph_games": 0,
+    "petroglyph_games": 0,
+    "win_rate_by_skips": {
+     "0": {
+      "games": 46,
+      "wins": 4,
+      "win_rate": 0.08695652173913043
+     },
+     "1": {
+      "games": 76,
+      "wins": 3,
+      "win_rate": 0.039473684210526314
+     },
+     "2": {
+      "games": 113,
+      "wins": 6,
+      "win_rate": 0.05309734513274336
+     },
+     "3+": {
+      "games": 765,
+      "wins": 120,
+      "win_rate": 0.1568627450980392
+     }
+    },
+    "dead_ends": 0,
+    "truncations": 0,
+    "forced_exits": 0
+   },
+   "s2": {
+    "wins": 149,
+    "win_rate": 0.149,
+    "mean_blinds": 13.056,
+    "mean_blinds_distinct": 13.056,
+    "mean_top_boss_ante": 5.538,
+    "ante_boss_beaten": {
+     "1": 0.974,
+     "2": 0.945,
+     "3": 0.927,
+     "4": 0.886,
+     "5": 0.75,
+     "6": 0.563,
+     "7": 0.344,
+     "8": 0.149
+    },
+    "skips_per_game": 5.015,
+    "skip_tags_per_game": {
+     "tag_polychrome": 0.511,
+     "tag_holo": 0.443,
+     "tag_foil": 0.395,
+     "tag_meteor": 0.326,
+     "tag_buffoon": 0.323,
+     "tag_orbital": 0.318,
+     "tag_skip": 0.305,
+     "tag_investment": 0.304
+    },
+    "vouchers_per_game": {
+     "v_grabber": 0.272,
+     "v_wasteful": 0.121,
+     "v_nacho_tong": 0.036,
+     "v_crystal_ball": 0.008,
+     "v_reroll_surplus": 0.001
+    },
+    "hieroglyph_games": 0,
+    "petroglyph_games": 0,
+    "win_rate_by_skips": {
+     "0": {
+      "games": 15,
+      "wins": 0,
+      "win_rate": 0.0
+     },
+     "1": {
+      "games": 42,
+      "wins": 2,
+      "win_rate": 0.047619047619047616
+     },
+     "2": {
+      "games": 74,
+      "wins": 5,
+      "win_rate": 0.06756756756756757
+     },
+     "3+": {
+      "games": 869,
+      "wins": 142,
+      "win_rate": 0.16340621403912542
+     }
+    },
+    "dead_ends": 0,
+    "truncations": 0,
+    "forced_exits": 0
+   },
+   "s3": {
+    "wins": 126,
+    "win_rate": 0.126,
+    "mean_blinds": 12.508,
+    "mean_blinds_distinct": 12.508,
+    "mean_top_boss_ante": 5.492,
+    "ante_boss_beaten": {
+     "1": 0.972,
+     "2": 0.951,
+     "3": 0.936,
+     "4": 0.879,
+     "5": 0.746,
+     "6": 0.555,
+     "7": 0.327,
+     "8": 0.126
+    },
+    "skips_per_game": 5.501,
+    "skip_tags_per_game": {
+     "tag_polychrome": 0.546,
+     "tag_holo": 0.484,
+     "tag_foil": 0.442,
+     "tag_investment": 0.4,
+     "tag_buffoon": 0.385,
+     "tag_skip": 0.353,
+     "tag_negative": 0.343,
+     "tag_orbital": 0.32
+    },
+    "vouchers_per_game": {
+     "v_overstock_norm": 0.001
+    },
+    "hieroglyph_games": 0,
+    "petroglyph_games": 0,
+    "win_rate_by_skips": {
+     "0": {
+      "games": 18,
+      "wins": 0,
+      "win_rate": 0.0
+     },
+     "1": {
+      "games": 51,
+      "wins": 0,
+      "win_rate": 0.0
+     },
+     "2": {
+      "games": 52,
+      "wins": 2,
+      "win_rate": 0.038461538461538464
+     },
+     "3+": {
+      "games": 879,
+      "wins": 124,
+      "win_rate": 0.1410693970420933
+     }
+    },
+    "dead_ends": 0,
+    "truncations": 0,
+    "forced_exits": 0
+   },
+   "pooled": {
+    "wins": 408,
+    "win_rate": 0.136,
+    "mean_blinds": 13.277,
+    "mean_blinds_distinct": 13.277,
+    "mean_top_boss_ante": 5.536,
+    "ante_boss_beaten": {
+     "1": 0.971,
+     "2": 0.95,
+     "3": 0.9327,
+     "4": 0.8857,
+     "5": 0.7567,
+     "6": 0.5667,
+     "7": 0.3373,
+     "8": 0.136
+    },
+    "skips_per_game": 4.838,
+    "skip_tags_per_game": {
+     "tag_polychrome": 0.5127,
+     "tag_holo": 0.442,
+     "tag_foil": 0.402,
+     "tag_buffoon": 0.3353,
+     "tag_investment": 0.3327,
+     "tag_orbital": 0.3067,
+     "tag_skip": 0.3003,
+     "tag_meteor": 0.3
+    },
+    "vouchers_per_game": {
+     "v_grabber": 0.1807,
+     "v_wasteful": 0.0913,
+     "v_overstock_norm": 0.0347,
+     "v_nacho_tong": 0.0247,
+     "v_crystal_ball": 0.0083,
+     "v_magic_trick": 0.0017,
+     "v_directors_cut": 0.0013,
+     "v_overstock_plus": 0.0007
+    },
+    "hieroglyph_games": 0,
+    "petroglyph_games": 0,
+    "win_rate_by_skips": {
+     "0": {
+      "games": 79,
+      "wins": 4,
+      "win_rate": 0.05063291139240506
+     },
+     "1": {
+      "games": 169,
+      "wins": 5,
+      "win_rate": 0.029585798816568046
+     },
+     "2": {
+      "games": 239,
+      "wins": 13,
+      "win_rate": 0.05439330543933055
+     },
+     "3+": {
+      "games": 2513,
+      "wins": 386,
+      "win_rate": 0.15360127337843216
+     }
+    },
+    "dead_ends": 0,
+    "truncations": 0,
+    "forced_exits": 0
+   }
+  }
+ },
+ "curves_pooled_dev200": {
+  "v3.0": {
+   "10027008": {
+    "wins": 0,
+    "games": 600,
+    "win_rate": 0.0,
+    "skips_per_game": 3.523
+   },
+   "15040512": {
+    "wins": 8,
+    "games": 600,
+    "win_rate": 0.0133,
+    "skips_per_game": 4.49
+   },
+   "20004864": {
+    "wins": 19,
+    "games": 600,
+    "win_rate": 0.0317,
+    "skips_per_game": 3.353
+   },
+   "25018368": {
+    "wins": 39,
+    "games": 600,
+    "win_rate": 0.065,
+    "skips_per_game": 3.372
+   },
+   "5013504": {
+    "wins": 0,
+    "games": 600,
+    "win_rate": 0.0,
+    "skips_per_game": 2.23
+   },
+   "final": {
+    "wins": 50,
+    "games": 600,
+    "win_rate": 0.0833,
+    "skips_per_game": 2.745
+   }
+  },
+  "A": {
+   "10027008": {
+    "wins": 10,
+    "games": 600,
+    "win_rate": 0.0167,
+    "skips_per_game": 0.0
+   },
+   "15040512": {
+    "wins": 28,
+    "games": 600,
+    "win_rate": 0.0467,
+    "skips_per_game": 0.0
+   },
+   "20004864": {
+    "wins": 41,
+    "games": 600,
+    "win_rate": 0.0683,
+    "skips_per_game": 0.0
+   },
+   "25018368": {
+    "wins": 64,
+    "games": 600,
+    "win_rate": 0.1067,
+    "skips_per_game": 0.0
+   },
+   "5013504": {
+    "wins": 0,
+    "games": 600,
+    "win_rate": 0.0,
+    "skips_per_game": 0.0
+   },
+   "final": {
+    "wins": 82,
+    "games": 600,
+    "win_rate": 0.1367,
+    "skips_per_game": 0.0
+   }
+  },
+  "A2": {
+   "10027008": {
+    "wins": 8,
+    "games": 600,
+    "win_rate": 0.0133,
+    "skips_per_game": 4.542
+   },
+   "15040512": {
+    "wins": 37,
+    "games": 600,
+    "win_rate": 0.0617,
+    "skips_per_game": 4.368
+   },
+   "20004864": {
+    "wins": 60,
+    "games": 600,
+    "win_rate": 0.1,
+    "skips_per_game": 4.543
+   },
+   "25018368": {
+    "wins": 84,
+    "games": 600,
+    "win_rate": 0.14,
+    "skips_per_game": 4.167
+   },
+   "5013504": {
+    "wins": 2,
+    "games": 600,
+    "win_rate": 0.0033,
+    "skips_per_game": 3.293
+   },
+   "final": {
+    "wins": 94,
+    "games": 600,
+    "win_rate": 0.1567,
+    "skips_per_game": 4.915
+   }
+  }
+ }
+}
