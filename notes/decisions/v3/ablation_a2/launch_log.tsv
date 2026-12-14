@@ -1,0 +1,2 @@
+utc	step	pmset	head	module_sha256	command	result
+2026-12-14T08:21:15Z	B0 start: A2 thread step 1 (plan, hypothesis, launch scripts)	Now drawing from 'Battery Power'	3de27001	-	notes/decisions/v3/ablation_a2/{hypothesis.md,night_plan.md,*.sh}; dry run dryrun_2026-12-14.txt (5 scenarios)	drafted; council step 1 next

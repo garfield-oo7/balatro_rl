@@ -1,0 +1,76 @@
+=== 1. night 1: wait for 23:00; s2 crashes (never restarted); s3 dies once (resumed); s1 hangs past 07:40 (backstop)
+--- night 1: supervisor log
+supervisor start pid 36635 night 2026-12-14 (opens 2026-12-14T15:00:00Z) Now drawing from 'Battery Power'
+s1: launch 1 fresh pid 36687 log logs/v3_0_short_s1.1214_230056.log (Now drawing from 'Battery Power')
+s2: launch 1 fresh pid 36719 log logs/v3_0_short_s2.1214_230056.log (Now drawing from 'Battery Power')
+s3: launch 1 fresh pid 36748 log logs/v3_0_short_s3.1214_230056.log (Now drawing from 'Battery Power')
+guard started
+sampler started
+s2: Traceback in logs/v3_0_short_s2.1214_230056.log; not restarted
+s3: launch 2 --resume runs/jackdaw_0.2.3/v3_0_short_s3/ckpt/ppo_17589_steps.zip pid 37014 log logs/v3_0_short_s3.1214_230056.log (Now drawing from 'Battery Power')
+s3: resumed from runs/jackdaw_0.2.3/v3_0_short_s3/ckpt/ppo_17589_steps.zip sha256 c6981bfd6a720ce0cbc980068699d7c8549929c87b6149786df6fc07fa0ccf47
+backstop kill pgid 36687
+outside the window, nothing running: exit without evaluation
+--- calls
+v3_0_short_s1 fresh
+v3_0_short_s2 fresh
+v3_0_short_s3 fresh
+v3_0_short_s3 runs/jackdaw_0.2.3/v3_0_short_s3/ckpt/ppo_17589_steps.zip
+
+=== 2. night 2 on night 1's folders: s2 still blocked by its Traceback; s1, s3 resume and finish; no evaluation
+--- night 2, one copy crashed: supervisor log
+supervisor start pid 37202 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
+s1: launch 1 --resume runs/jackdaw_0.2.3/v3_0_short_s1/ckpt/ppo_6260_steps.zip pid 37253 log logs/v3_0_short_s1.1215_230004.log (Now drawing from 'Battery Power')
+s1: resumed from runs/jackdaw_0.2.3/v3_0_short_s1/ckpt/ppo_6260_steps.zip sha256 6eb3a333c819904f737afb7dbad0c09142e357d3d003b34085bc0079e1682aa2
+s2: Traceback in logs/v3_0_short_s2.1214_230056.log; not restarted
+s3: launch 1 --resume runs/jackdaw_0.2.3/v3_0_short_s3/ckpt/ppo_23000000_steps.zip pid 37331 log logs/v3_0_short_s3.1215_230004.log (Now drawing from 'Battery Power')
+s3: resumed from runs/jackdaw_0.2.3/v3_0_short_s3/ckpt/ppo_23000000_steps.zip sha256 6dfef98d9b4a7fa3bf0f67ccad5a1b14e9eb83d0c7dabdae8478ba5062fa5fc2
+no copy left to launch (2 of 3 final): exit without evaluation
+--- calls
+v3_0_short_s1 runs/jackdaw_0.2.3/v3_0_short_s1/ckpt/ppo_6260_steps.zip
+v3_0_short_s3 runs/jackdaw_0.2.3/v3_0_short_s3/ckpt/ppo_23000000_steps.zip
+
+=== 3. night 2, all three finish: evaluation, then curves
+--- all finish: supervisor log
+supervisor start pid 37408 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
+s1: launch 1 fresh pid 37446 log logs/v3_0_short_s1.1215_230005.log (Now drawing from 'Battery Power')
+s2: launch 1 fresh pid 37481 log logs/v3_0_short_s2.1215_230005.log (Now drawing from 'Battery Power')
+s3: launch 1 fresh pid 37526 log logs/v3_0_short_s3.1215_230005.log (Now drawing from 'Battery Power')
+all three final.zip; V3_DEV evaluation (Now drawing from 'Battery Power')
+curves
+curve 5013504 exit 0
+curve 10027008 exit 0
+curve 15040512 exit 0
+curve 20004864 exit 0
+curve 25018368 exit 0
+curve final exit 0
+evaluator check exit 0
+supervisor done
+--- calls
+v3_0_short_s1 fresh
+v3_0_short_s2 fresh
+v3_0_short_s3 fresh
+eval --models runs/jackdaw_0.2.3/v3_0_short_s1/final.zip runs/jackdaw_0.2.3/v3_0_short_s2/final.zip runs/jackdaw_0.2.3/v3_0_short_s3/final.zip --block V3_DEV --n 1000 --out eval/v3_0_short_30M_dev --workers 12 --chunks 12
+eval --models runs/jackdaw_0.2.3/v3_0_short_s1/ckpt/ppo_5013504_steps.zip runs/jackdaw_0.2.3/v3_0_short_s2/ckpt/ppo_5013504_steps.zip runs/jackdaw_0.2.3/v3_0_short_s3/ckpt/ppo_5013504_steps.zip --block V3_DEV --n 200 --out eval/curves/v3_0_short_5013504_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_0.2.3/v3_0_short_s1/ckpt/ppo_10027008_steps.zip runs/jackdaw_0.2.3/v3_0_short_s2/ckpt/ppo_10027008_steps.zip runs/jackdaw_0.2.3/v3_0_short_s3/ckpt/ppo_10027008_steps.zip --block V3_DEV --n 200 --out eval/curves/v3_0_short_10027008_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_0.2.3/v3_0_short_s1/ckpt/ppo_15040512_steps.zip runs/jackdaw_0.2.3/v3_0_short_s2/ckpt/ppo_15040512_steps.zip runs/jackdaw_0.2.3/v3_0_short_s3/ckpt/ppo_15040512_steps.zip --block V3_DEV --n 200 --out eval/curves/v3_0_short_15040512_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_0.2.3/v3_0_short_s1/ckpt/ppo_20004864_steps.zip runs/jackdaw_0.2.3/v3_0_short_s2/ckpt/ppo_20004864_steps.zip runs/jackdaw_0.2.3/v3_0_short_s3/ckpt/ppo_20004864_steps.zip --block V3_DEV --n 200 --out eval/curves/v3_0_short_20004864_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_0.2.3/v3_0_short_s1/ckpt/ppo_25018368_steps.zip runs/jackdaw_0.2.3/v3_0_short_s2/ckpt/ppo_25018368_steps.zip runs/jackdaw_0.2.3/v3_0_short_s3/ckpt/ppo_25018368_steps.zip --block V3_DEV --n 200 --out eval/curves/v3_0_short_25018368_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_0.2.3/v3_0_short_s1/final.zip runs/jackdaw_0.2.3/v3_0_short_s2/final.zip runs/jackdaw_0.2.3/v3_0_short_s3/final.zip --block V3_DEV --n 200 --out eval/curves/v3_0_short_final_dev200 --workers 12 --chunks 12
+eval --models ~/personal_projects/balatro_rl/jobs/v3/run/runs/jackdaw_0.2.3/v3_0_s1/final.zip ~/personal_projects/balatro_rl/jobs/v3/run/runs/jackdaw_0.2.3/v3_0_s2/final.zip ~/personal_projects/balatro_rl/jobs/v3/run/runs/jackdaw_0.2.3/v3_0_s3/final.zip --block V3_DEV --n 200 --out eval/check_v3_0_final_dev200 --workers 12 --chunks 12
+
+=== 4. guard STOPPED: exit at once
+--- guard stopped: supervisor log
+supervisor start pid 37786 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
+guard STOPPED: exit, no launch and no evaluation
+--- calls
+
+=== 5. wrong night, and a launch at 08:00 (outside the window)
+--- wrong night: supervisor log
+supervisor start pid 37825 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
+not the night of 2026-12-15: exit
+supervisor start pid 37849 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
+not the night of 2026-12-15: exit
+--- calls
+
+no copies left running
