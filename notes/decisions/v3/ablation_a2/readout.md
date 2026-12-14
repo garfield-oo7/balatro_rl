@@ -1,4 +1,4 @@
-# Ablation A2 (v3.0-short): readout (15 Dec 2026, draft before the council)
+# Ablation A2 (v3.0-short): readout (15 Dec 2026, revised after the council)
 
 Exploratory track. The reading rule is the one `hypothesis.md` fixed before launch. Deals: V3_DEV
 (1,100,000-1,100,999), 1,000 per copy, greedy, arm V3AO1, `scripts/v3_eval.py` at 122e562e. Recipe `ABLATION_A2`:
@@ -21,9 +21,11 @@ Copy spread: 12.6% to 14.9%.
   points). That is stronger than A's own evidence (t 2.3, p about 0.15) but rests on three copies.
 - **A2 against A is not a reading.** The gap is +2.0 points; the hypothesis set no rule for gaps under about 3
   points. Per twin it is +3.9, +2.0 and +0.2 (s3 is a tie: 126 vs 124); paired t 1.9, p about 0.2, interval -2.6 to
-  +6.6. Do not read it as "the v3 reward beats the legacy reward".
-- **Share of A's gain:** (A2 - v3.0) / (A - v3.0) = 1.62 pooled. Its denominator (98 wins) is itself about 1.4
-  standard errors, so this says "at least all of it", not "62% more"; the per-copy ratios (2.4, 2.8, 1.0) are noise.
+  +6.6. For these six models on these deals the deal-clustered interval is +0.2 to +3.9 points (pooled sign test p
+  0.011), but that describes these models, not the recipe. Do not read it as "the v3 reward beats the legacy reward".
+- **Share of A's gain:** (A2 - v3.0) / (A - v3.0) = 1.62 pooled (159 / 98 wins). Its denominator, A's own gain, is
+  only about 2.3 paired standard errors (t 2.3), so the ratio is imprecise: read it as "A2 reproduced A's gain", not
+  as a share; the per-copy ratios (2.4, 2.8, 1.0) are noise.
 
 **What v3.1 takes, by the rule:** gamma 0.99 / lambda 0.95 with the v3 reward. The hypothesis recommends a
 confirmation run (V3_CONF, 6 copies) before v3.1 changes its horizon on this result alone; that is the owner's call.
@@ -57,13 +59,14 @@ A2 is level with v3.0 through Ante 4 and pulls ahead from Ante 5 on; A is ahead 
 A2's mean blinds beaten is the lowest of the three (13.28, against v3.0's 14.72 and A's 18.92), because it skips
 more: 4.84 blinds per game against v3.0's 2.72 (A never skips: the legacy reward did not pay for skipped blinds).
 A skipped blind is not "beaten", so blinds beaten is not comparable across these recipes. A's figure is also inflated
-by Hieroglyph replays (distinct blinds 17.85). Wins, Boss clears per ante and top Boss ante are the comparable
+by Hieroglyph replays (distinct blinds 17.84). Wins, Boss clears per ante and top Boss ante are the comparable
 measures here.
 
 ### Skips and vouchers (new evaluator fields; v3.0's and A's saved games predate them: not recorded, not zero)
 
 - **Skip tags taken, per game, pooled:** Polychrome 0.51, Holographic 0.44, Foil 0.40, Buffoon 0.34, Investment
-  0.33, Orbital 0.31, Skip 0.30, Meteor 0.30. Same order in every copy (s3 adds Negative 0.34).
+  0.33, Orbital 0.31, Skip 0.30, Meteor 0.30. The top three (Polychrome, Holographic, Foil) come in the same order
+  in every copy; ranks 4-8 differ by copy (s3 adds Negative 0.34).
 - **Win rate by skips (descriptive: a longer game has more blinds to skip):** 0 skips 5.1% (79 games), 1 skip 3.0%
   (169), 2 skips 5.4% (239), 3 or more 15.4% (2,513).
 - **Vouchers redeemed per game:** Grabber 0.18, Wasteful 0.09, Overstock 0.03, Nacho Tong 0.02, others under 0.01.
@@ -96,11 +99,13 @@ first 200 deals of the 1,000-deal evaluation game for game (94 of 600).
   10:30 SGT; training ended about 06:57 SGT on 15 Dec, the evaluation at 07:10, the curves at 07:25.
 - **One unplanned restart per copy instead of a planned `--stop-at` restart.** At 01:36 SGT the guard's swap rule
   stopped all copies (swap 3.1 to 14.8 GB in 15 minutes). The cause was outside A2: another project's Whisper
-  transcription job (about 17 GB on the 24 GB Mac); A2's copies stayed at about 3.5 GB each. The owner approved the
+  transcription job (about 17 GB on the 24 GB Mac); A2's copies peaked at 3.5-3.7 GB each in those 15 minutes
+  (medians 1.5-1.7 GB, as pages were compressed or swapped). The owner approved the
   resume, which started at 03:00 SGT from ledger-verified checkpoints (s1 19.12M, s2 19.02M, s3 19.17M; under 50,000
   steps repeated per copy). The schedules carried over: the logged learning rate at 19.12M (1.279e-4) is the linear
   schedule's value.
-- **Speed dips** to 300-450 steps/s while the Mac was on battery or busy (twice); 750-830 steps/s otherwise.
+- **Speed:** median 736 steps/s over 435 heartbeat readings (5-minute windows); about half fell between 450 and 750,
+  and 5 below 300 (the minutes before the guard stop, and a stretch on battery with other apps busy).
 
 **Post-mortem (process):** the guard's swap rule watches the whole machine, so another project's job stopped this
 run, and nobody was told for about 75 minutes (the heartbeat ran every 2 hours). Next time: tell the owner at once
@@ -112,3 +117,15 @@ Gamma also scales reward normalisation; code differs from v3.0's (visit-cap fix 
 the native module is rebuilt (the digest guard stops evaluating v3.0's and A's models with it, so the engines cannot
 be compared on the same models); same deal streams meet different schedule points; restarts; evaluator fields only
 added.
+
+## Council (steps 4-5 combined, blockers only, 15 Dec about 07:40-08:20 SGT)
+
+GPT-6.3 Astra 8/10, Gemini 4 Neon 9/10, Claude Opus 5.5 9/10
+(`notes/decisions/advisor/v3_a2_readout_{astra,neon,opus}.md`). None found a blocker to the verdict or to the
+result's trustworthiness. Each re-checked the rule, the model sha256 values against the ledgers, the deals, the twin
+manifests (only gamma, lambda and run name differ from v3.0), the resume (about 41k, 8k and 25k steps repeated;
+schedules and reward normalisation carried over) and the statistics. Opus re-ran `paired.py` and got `readout.json`
+byte for byte. Corrections, each checked against the raw files and applied: the skip-tag order claim (all three);
+A's own gain is 2.3 paired standard errors, not 1.4, and the share-of-gain wording (Astra); A's distinct blinds
+17.84 (Astra); copy memory as peak and median (Astra); speed as median and spread (Astra, Opus); the A2 vs A
+deal-clustered interval added with its caveat (Opus).

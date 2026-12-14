@@ -12,6 +12,7 @@ coordinator before it was acted on.
 | 1. Plan, hypothesis, launch scripts (commit 4d5ac20e) | 4 | 7 | 6 |
 | 2. The `v3-a2` diff (8bf74223, 6d8e486b) | 9 | 8.5 | 9 |
 | 3. Pre-launch check (421a47e1, job copy 122e562e) | 8.5 | 9 | 9 |
+| 4-5. After the night and the readout (65e76a1b), one round: the run finished in one night | 8 | 9 | 9 |
 
 One Astra step-2 delegate was first sent with an empty placeholder brief by mistake; it was cancelled within a
 minute and relaunched with the real brief. Its answer is not used.
@@ -67,3 +68,17 @@ After the launch: the guard excludes its own process group (Neon finding 1), swa
 write-then-`mv` (the running guard keeps the old file; the new one applies if the supervisor restarts it).
 Owner, 14 Dec about 17:20 SGT: launch now rather than at 23:00 (launch_log B4); the scripts take an
 owner-approved opening time.
+
+## Steps 4-5: the readout (one round, 15 Dec)
+
+No blockers to the verdict or the result. Findings, each checked against the raw files and applied in `readout.md`:
+
+| Finding (who) | Check | Fix |
+|---|---|---|
+| Skip tags "same order in every copy" is false (all three) | Confirmed: only the top three agree | Reworded |
+| A's own gain is 2.3 paired standard errors, not 1.4; "at least all of it" too strong (Astra) | Confirmed: t 2.32 | Reworded: "A2 reproduced A's gain", ratio imprecise |
+| A's distinct blinds 17.84, not 17.85 (Astra) | Confirmed: 17.8447 | Fixed |
+| Copy memory during the stop was peak, not sustained (Astra) | Confirmed: peaks 3.5-3.7 GB, medians 1.5-1.7 GB | Both given |
+| Speed bands omit half the readings (Astra, Opus) | Confirmed: median 736 of 435 readings | Median and spread given |
+| A2 vs A deal-clustered interval missing (Opus) | Confirmed in `readout.json`: +0.2 to +3.9, sign p 0.011 | Added, with the six-models caveat |
+
