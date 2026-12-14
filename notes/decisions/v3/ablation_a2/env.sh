@@ -15,11 +15,12 @@ DISK_KB_MAX=10485760           # guard: jobs/v3a2 over 10 GB stops the run (Abla
 SEEDS="1 2 3"
 
 # The night's absolute times (Unix seconds) for the SGT date $1 the night starts on: opens, last_start, backstop.
+# $2, optional, is an earlier opening time HHMM on that date that the owner approved (14 Dec: "launch now").
 night_times() {
-  opens=$(TZ=Asia/Singapore date -j -f "%Y-%m-%d %H%M%S" "$1 ${OPEN}00" +%s) || return 1
+  opens=$(TZ=Asia/Singapore date -j -f "%Y-%m-%d %H%M%S" "$1 ${2:-$OPEN}00" +%s) || return 1
   last_start=$(TZ=Asia/Singapore date -j -v+1d -f "%Y-%m-%d %H%M%S" "$1 ${LAST_START}00" +%s)
   backstop=$(TZ=Asia/Singapore date -j -v+1d -f "%Y-%m-%d %H%M%S" "$1 ${BACKSTOP}00" +%s)
-  install_from=$((opens - 54000))    # 08:00 SGT on the night's date, right after the previous window
+  install_from=$(TZ=Asia/Singapore date -j -f "%Y-%m-%d %H%M%S" "$1 080000" +%s)   # 08:00 SGT on the night's date
 }
 
 # ABLATION_A2 from tests/test_v3_trainer.py for copy K (v3.0's RECIPE with --gamma 0.99 --gae-lambda 0.95), plus

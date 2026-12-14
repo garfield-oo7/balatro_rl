@@ -1,13 +1,13 @@
 === 1. night 1: waits for 23:00; s2 crashes (never restarted); s3 dies once (resumed); s1 hangs past 07:40 (backstop)
 --- night 1: supervisor log
-supervisor start pid 48750 night 2026-12-14 (opens 2026-12-14T15:00:00Z) Now drawing from 'Battery Power'
-s1: launch 1 fresh pid 48804 log logs/dry_short_s1.1214_230025.n1.log (Now drawing from 'Battery Power')
-s2: launch 1 fresh pid 48845 log logs/dry_short_s2.1214_230025.n1.log (Now drawing from 'Battery Power')
-s3: launch 1 fresh pid 48879 log logs/dry_short_s3.1214_230025.n1.log (Now drawing from 'Battery Power')
-s2: Traceback in logs/dry_short_s2.1214_230025.n1.log; not restarted
-s3: launch 2 --resume runs/jackdaw_0.2.3/dry_short_s3/ckpt/ppo_49152_steps.zip pid 48971 log logs/dry_short_s3.1214_230025.n2.log (Now drawing from 'Battery Power')
-s3: resumed from step 49152 (zip sha256 debf196de6164f374d4e7ed803c985411580fd4bff8ae20201309afac53fc896)
-backstop: SIGTERM pgid 48804
+supervisor start pid 64216 night 2026-12-14 (opens 2026-12-14T15:00:00Z) Now drawing from 'AC Power'
+s1: launch 1 fresh pid 64286 log logs/dry_short_s1.1214_230050.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 64331 log logs/dry_short_s2.1214_230050.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 64366 log logs/dry_short_s3.1214_230050.n1.log (Now drawing from 'AC Power')
+s2: Traceback in logs/dry_short_s2.1214_230050.n1.log; not restarted
+s3: launch 2 --resume runs/jackdaw_0.2.3/dry_short_s3/ckpt/ppo_49152_steps.zip pid 64469 log logs/dry_short_s3.1214_230050.n2.log (Now drawing from 'AC Power')
+s3: resumed from step 49152 (zip sha256 9cdc448aaef2602f93e54932bfdee2eca70d45a99cbefb90576be8b82c63aa5c)
+backstop: SIGTERM pgid 64286
 outside the window, nothing running: exit without evaluation
 --- calls
 dry_short_s1 fresh
@@ -22,14 +22,14 @@ CHECK ok: no evaluation
 === 2. night 2 on night 1's folders: s2 still blocked by its Traceback; s1, s3 resume and finish; no evaluation
 CHECK ok: yesterday's night refused
 --- night 2, one copy crashed: supervisor log
-supervisor start pid 49202 night 2026-12-14 (opens 2026-12-14T15:00:00Z) Now drawing from 'Battery Power'
+supervisor start pid 64708 night 2026-12-14 (opens 2026-12-14T15:00:00Z) Now drawing from 'AC Power'
 not the night of 2026-12-14: exit
-supervisor start pid 49229 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
-s1: launch 1 --resume runs/jackdaw_0.2.3/dry_short_s1/ckpt/ppo_49152_steps.zip pid 49289 log logs/dry_short_s1.1215_230034.n1.log (Now drawing from 'Battery Power')
-s1: resumed from step 49152 (zip sha256 0c44274a8aaf49acd1e2651b86ca0db1dd8580f4ddb20b0191c53f0cb963f806)
-s2: Traceback in logs/dry_short_s2.1214_230025.n1.log; not restarted
-s3: launch 1 --resume runs/jackdaw_0.2.3/dry_short_s3/ckpt/ppo_23000000_steps.zip pid 49392 log logs/dry_short_s3.1215_230034.n1.log (Now drawing from 'Battery Power')
-s3: resumed from step 23000000 (zip sha256 07887b6a14c41e45ad76f2e1d0b4ba1965c5fcd3685f4ddfade7f781979bdb18)
+supervisor start pid 64737 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'AC Power'
+s1: launch 1 --resume runs/jackdaw_0.2.3/dry_short_s1/ckpt/ppo_49152_steps.zip pid 64803 log logs/dry_short_s1.1215_230000.n1.log (Now drawing from 'AC Power')
+s1: resumed from step 49152 (zip sha256 c61fb0642cec85124acc5ae7d5c8ca12a100890058d76c125f10332b90674e88)
+s2: Traceback in logs/dry_short_s2.1214_230050.n1.log; not restarted
+s3: launch 1 --resume runs/jackdaw_0.2.3/dry_short_s3/ckpt/ppo_23000000_steps.zip pid 64913 log logs/dry_short_s3.1215_230000.n1.log (Now drawing from 'AC Power')
+s3: resumed from step 23000000 (zip sha256 54baaa05a7f6e23037b609fb18eae2d294e7340083db30f39f75bb2ff6345a11)
 no copy left to launch (2 of 3 final): exit without evaluation
 --- calls
 dry_short_s1 runs/jackdaw_0.2.3/dry_short_s1/ckpt/ppo_49152_steps.zip
@@ -39,11 +39,11 @@ CHECK ok: s2 still blocked
 CHECK ok: stops without evaluation
 === 3. night 2, all three finish: evaluation, then curves
 --- all finish: supervisor log
-supervisor start pid 49520 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
-s1: launch 1 fresh pid 49561 log logs/dry_short_s1.1215_230036.n1.log (Now drawing from 'Battery Power')
-s2: launch 1 fresh pid 49602 log logs/dry_short_s2.1215_230036.n1.log (Now drawing from 'Battery Power')
-s3: launch 1 fresh pid 49653 log logs/dry_short_s3.1215_230036.n1.log (Now drawing from 'Battery Power')
-all three final.zip verified; V3_DEV evaluation (Now drawing from 'Battery Power')
+supervisor start pid 65045 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'AC Power'
+s1: launch 1 fresh pid 65092 log logs/dry_short_s1.1215_230001.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 65140 log logs/dry_short_s2.1215_230001.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 65199 log logs/dry_short_s3.1215_230001.n1.log (Now drawing from 'AC Power')
+all three final.zip verified; V3_DEV evaluation (Now drawing from 'AC Power')
 V3_DEV evaluation: exit 0
 curve 5013504: exit 0
 curve 10027008: exit 0
@@ -51,6 +51,7 @@ curve 15040512: exit 0
 curve 20004864: exit 0
 curve 25018368: exit 0
 curve final: exit 0
+curves complete
 supervisor done
 --- calls
 dry_short_s1 fresh
@@ -68,11 +69,11 @@ CHECK ok: evaluation and 6 curve points
 CHECK ok: done
 === 4. evaluation fails: no curves
 --- evaluation fails: supervisor log
-supervisor start pid 50005 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
-s1: launch 1 fresh pid 50046 log logs/dry_short_s1.1215_230013.n1.log (Now drawing from 'Battery Power')
-s2: launch 1 fresh pid 50087 log logs/dry_short_s2.1215_230013.n1.log (Now drawing from 'Battery Power')
-s3: launch 1 fresh pid 50138 log logs/dry_short_s3.1215_230013.n1.log (Now drawing from 'Battery Power')
-all three final.zip verified; V3_DEV evaluation (Now drawing from 'Battery Power')
+supervisor start pid 65799 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'AC Power'
+s1: launch 1 fresh pid 65846 log logs/dry_short_s1.1215_230038.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 65894 log logs/dry_short_s2.1215_230038.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 65952 log logs/dry_short_s3.1215_230038.n1.log (Now drawing from 'AC Power')
+all three final.zip verified; V3_DEV evaluation (Now drawing from 'AC Power')
 V3_DEV evaluation: exit 1
 EVALUATION INCOMPLETE: no curves; it resumes from its --out next night
 --- calls
@@ -85,12 +86,12 @@ CHECK ok: evaluation only
 CHECK ok: incomplete status
 === 5. the guard stops the run while s2 would be resumed: nothing more is launched, the copies are stopped
 --- guard stop: supervisor log
-supervisor start pid 50335 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
-s1: launch 1 fresh pid 50376 log logs/dry_short_s1.1215_230019.n1.log (Now drawing from 'Battery Power')
-s2: launch 1 fresh pid 50417 log logs/dry_short_s2.1215_230019.n1.log (Now drawing from 'Battery Power')
-s3: launch 1 fresh pid 50463 log logs/dry_short_s3.1215_230019.n1.log (Now drawing from 'Battery Power')
-guard STOPPED: SIGTERM pgid 50376
-guard STOPPED: SIGTERM pgid 50463
+supervisor start pid 66165 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'AC Power'
+s1: launch 1 fresh pid 66212 log logs/dry_short_s1.1215_230044.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 66260 log logs/dry_short_s2.1215_230044.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 66303 log logs/dry_short_s3.1215_230044.n1.log (Now drawing from 'AC Power')
+guard STOPPED: SIGTERM pgid 66212
+guard STOPPED: SIGTERM pgid 66303
 guard STOPPED (STOPPED dry: test): exit, no launch and no evaluation
 --- calls
 dry_short_s1 fresh
@@ -102,16 +103,16 @@ CHECK ok: copies stopped
 CHECK ok: no copy left after the guard stop
 === 6. a cut save falls back to the older checkpoint; a copy that died before its first checkpoint starts fresh
 --- fallbacks: supervisor log
-supervisor start pid 50539 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
-s1: launch 1 fresh pid 50581 log logs/dry_short_s1.1215_230020.n1.log (Now drawing from 'Battery Power')
-s2: launch 1 fresh pid 50622 log logs/dry_short_s2.1215_230020.n1.log (Now drawing from 'Battery Power')
-s3: launch 1 fresh pid 50652 log logs/dry_short_s3.1215_230020.n1.log (Now drawing from 'Battery Power')
+supervisor start pid 66385 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'AC Power'
+s1: launch 1 fresh pid 66432 log logs/dry_short_s1.1215_230045.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 66477 log logs/dry_short_s2.1215_230045.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 66511 log logs/dry_short_s3.1215_230045.n1.log (Now drawing from 'AC Power')
 s1: checkpoint 99999999 not verified against artifacts.jsonl (save cut?); trying an older one
-s1: launch 2 --resume runs/jackdaw_0.2.3/dry_short_s1/ckpt/ppo_49152_steps.zip pid 50760 log logs/dry_short_s1.1215_230020.n2.log (Now drawing from 'Battery Power')
-s1: resumed from step 49152 (zip sha256 f63bbfa0c370d5e788f3d4db4e8a67c9392f03d514f2625e24f891c083a8473b)
-s2: no verified checkpoint; run folder moved to runs/jackdaw_0.2.3/dry_short_s2_dead_1215_230020; fresh start
-s2: launch 2 fresh pid 50823 log logs/dry_short_s2.1215_230020.n2.log (Now drawing from 'Battery Power')
-all three final.zip verified; V3_DEV evaluation (Now drawing from 'Battery Power')
+s1: launch 2 --resume runs/jackdaw_0.2.3/dry_short_s1/ckpt/ppo_49152_steps.zip pid 66631 log logs/dry_short_s1.1215_230045.n2.log (Now drawing from 'AC Power')
+s1: resumed from step 49152 (zip sha256 07184e3c43ec150c76838e24244d5b0fa55ef7f7bc057107574c8fbebd5a11e8)
+s2: no verified checkpoint; run folder moved to runs/jackdaw_0.2.3/dry_short_s2_dead_1215_230045; fresh start
+s2: launch 2 fresh pid 66701 log logs/dry_short_s2.1215_230045.n2.log (Now drawing from 'AC Power')
+all three final.zip verified; V3_DEV evaluation (Now drawing from 'AC Power')
 V3_DEV evaluation: exit 0
 curve 5013504: exit 0
 curve 10027008: exit 0
@@ -119,6 +120,7 @@ curve 15040512: exit 0
 curve 20004864: exit 0
 curve 25018368: exit 0
 curve final: exit 0
+curves complete
 supervisor done
 --- calls
 dry_short_s1 fresh
@@ -141,12 +143,12 @@ CHECK ok: evaluation after recovery
 === 7. on battery at 23:00: waits; launches when AC returns
 CHECK ok: nothing on battery
 --- battery: supervisor log
-supervisor start pid 51153 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
-on battery: no launch until AC power (Now drawing from 'Battery Power')
-s1: launch 1 fresh pid 51314 log logs/dry_short_s1.1215_230058.n1.log (Now drawing from 'Battery Power')
-s2: launch 1 fresh pid 51355 log logs/dry_short_s2.1215_230058.n1.log (Now drawing from 'Battery Power')
-s3: launch 1 fresh pid 51406 log logs/dry_short_s3.1215_230058.n1.log (Now drawing from 'Battery Power')
-all three final.zip verified; V3_DEV evaluation (Now drawing from 'Battery Power')
+supervisor start pid 67231 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'AC Power'
+on battery: no launch until AC power (Now drawing from 'AC Power')
+s1: launch 1 fresh pid 67397 log logs/dry_short_s1.1215_230024.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 67445 log logs/dry_short_s2.1215_230024.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 67503 log logs/dry_short_s3.1215_230024.n1.log (Now drawing from 'AC Power')
+all three final.zip verified; V3_DEV evaluation (Now drawing from 'AC Power')
 V3_DEV evaluation: exit 0
 curve 5013504: exit 0
 curve 10027008: exit 0
@@ -154,6 +156,7 @@ curve 15040512: exit 0
 curve 20004864: exit 0
 curve 25018368: exit 0
 curve final: exit 0
+curves complete
 supervisor done
 --- calls
 dry_short_s1 fresh
@@ -170,12 +173,43 @@ eval --models runs/jackdaw_0.2.3/dry_short_s1/final.zip runs/jackdaw_0.2.3/dry_s
 CHECK ok: launched on AC
 === 8. wrong night, and a supervisor that slept through its night
 --- wrong night: supervisor log
-supervisor start pid 51761 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
+supervisor start pid 68157 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'AC Power'
 not the night of 2026-12-15: exit
-supervisor start pid 51787 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'Battery Power'
+supervisor start pid 68185 night 2026-12-15 (opens 2026-12-15T15:00:00Z) Now drawing from 'AC Power'
 not the night of 2026-12-15: exit
 --- calls
 
 CHECK ok: nothing launched
+=== 9. an owner-approved early start (17:30) runs to the end in one go
+CHECK ok: nothing before 17:30
+--- early start: supervisor log
+supervisor start pid 68227 night 2026-12-14 (opens 2026-12-14T09:30:00Z) Now drawing from 'AC Power'
+s1: launch 1 fresh pid 68287 log logs/dry_short_s1.1214_173007.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 68335 log logs/dry_short_s2.1214_173007.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 68391 log logs/dry_short_s3.1214_173007.n1.log (Now drawing from 'AC Power')
+all three final.zip verified; V3_DEV evaluation (Now drawing from 'AC Power')
+V3_DEV evaluation: exit 0
+curve 5013504: exit 0
+curve 10027008: exit 0
+curve 15040512: exit 0
+curve 20004864: exit 0
+curve 25018368: exit 0
+curve final: exit 0
+curves complete
+supervisor done
+--- calls
+dry_short_s1 fresh
+dry_short_s2 fresh
+dry_short_s3 fresh
+eval --models runs/jackdaw_0.2.3/dry_short_s1/final.zip runs/jackdaw_0.2.3/dry_short_s2/final.zip runs/jackdaw_0.2.3/dry_short_s3/final.zip --block V3_DEV --n 1000 --out eval/dry_short_30M_dev --workers 12 --chunks 12
+eval --models runs/jackdaw_0.2.3/dry_short_s1/ckpt/ppo_5013504_steps.zip runs/jackdaw_0.2.3/dry_short_s2/ckpt/ppo_5013504_steps.zip runs/jackdaw_0.2.3/dry_short_s3/ckpt/ppo_5013504_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_short_5013504_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_0.2.3/dry_short_s1/ckpt/ppo_10027008_steps.zip runs/jackdaw_0.2.3/dry_short_s2/ckpt/ppo_10027008_steps.zip runs/jackdaw_0.2.3/dry_short_s3/ckpt/ppo_10027008_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_short_10027008_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_0.2.3/dry_short_s1/ckpt/ppo_15040512_steps.zip runs/jackdaw_0.2.3/dry_short_s2/ckpt/ppo_15040512_steps.zip runs/jackdaw_0.2.3/dry_short_s3/ckpt/ppo_15040512_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_short_15040512_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_0.2.3/dry_short_s1/ckpt/ppo_20004864_steps.zip runs/jackdaw_0.2.3/dry_short_s2/ckpt/ppo_20004864_steps.zip runs/jackdaw_0.2.3/dry_short_s3/ckpt/ppo_20004864_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_short_20004864_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_0.2.3/dry_short_s1/ckpt/ppo_25018368_steps.zip runs/jackdaw_0.2.3/dry_short_s2/ckpt/ppo_25018368_steps.zip runs/jackdaw_0.2.3/dry_short_s3/ckpt/ppo_25018368_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_short_25018368_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_0.2.3/dry_short_s1/final.zip runs/jackdaw_0.2.3/dry_short_s2/final.zip runs/jackdaw_0.2.3/dry_short_s3/final.zip --block V3_DEV --n 200 --out eval/curves/dry_short_final_dev200 --workers 12 --chunks 12
+
+CHECK ok: three fresh starts
+CHECK ok: done
 no copies left running
 DRYRUN PASS

@@ -68,5 +68,11 @@ echo "=== 8. wrong night, and a supervisor that slept through its night"
 setup n8 run run run
 at "2026-12-17 23:00"; sup 2026-12-15; at "2026-12-15 07:59"; sup 2026-12-15; show "wrong night"
 calls "nothing launched" "fresh" 0
+echo "=== 9. an owner-approved early start (17:30) runs to the end in one go"
+setup n9 finish finish finish
+at "2026-12-14 17:20"; sup 2026-12-14 1730 & p=$!; sleep 3; calls "nothing before 17:30" "fresh" 0
+at "2026-12-14 17:30"; wait $p; show "early start"
+calls "three fresh starts" "fresh" 3; check "done" "curves complete"
+
 pgrep -f "run-name dry_short_s[123]( |$)" >/dev/null && { echo "LEFTOVER COPIES"; fails=1; } || echo "no copies left running"
 echo "DRYRUN $([ $fails = 0 ] && echo PASS || echo FAIL)"; exit $fails

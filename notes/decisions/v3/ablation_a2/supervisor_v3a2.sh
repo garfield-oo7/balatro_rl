@@ -1,7 +1,8 @@
 #!/bin/bash
 # Ablation A2 supervisor for one approved night, run under launchd inside caffeinate -i (install_night.sh), never from
 # an agent's shell (13 Dec: copies started from an agent session were killed three times).
-# Usage: supervisor_v3a2.sh YYYY-MM-DD, the SGT date the night starts on. Every time is absolute for that night
+# Usage: supervisor_v3a2.sh YYYY-MM-DD [HHMM], the SGT date the night starts on and, only when the owner approved an
+# earlier start, its SGT opening time (default 23:00). Keeps the Mac awake itself (caffeinate -w). Every time is absolute for that night
 # (env.sh night_times): nothing starts before 23:00 or from 07:30 next morning, and from 07:50 everything still
 # running gets SIGTERM, then SIGKILL 5 minutes later. Every 60 s from 23:00:
 # - launches only on AC power and never after a guard stop (logs/guard.STOPPED, checked again just before each launch);
@@ -13,7 +14,7 @@
 # When all three copies have a final.zip that matches its ledger line and no copy runs: the V3_DEV evaluation, then
 # the A2 curve points, each in its own process group under the same deadline. Always exits 0.
 here=$(cd "$(dirname "$0")" && pwd); . "$here/env.sh"
-NIGHT=$1; SLEEP=${SLEEP:-60}
+NIGHT=$1; OPEN_AT=${2:-}; SLEEP=${SLEEP:-60}
 cd "$J/run" || exit 0; mkdir -p logs
 W=logs/supervisor.log; STOPPED=logs/guard.STOPPED
 log() { echo "$(date -u -r "$(now)" +%FT%TZ) $*" >> $W; }
@@ -28,7 +29,8 @@ verified() { local w; w=$(ledger "$1" "$2"); [ -n "$w" ] && [ -f "$1/$2" ] && [ 
 final_ok() { verified $R/${RUN}_s$1 final.zip && ! alive $1; }
 stop_all() { for g in $(pgids "$COPY"); do log "$1: SIGTERM pgid $g"; kill -TERM -- -$g; done; }
 
-night_times "$NIGHT" || { echo "usage: $0 YYYY-MM-DD" >> $W; exit 0; }
+night_times "$NIGHT" $OPEN_AT || { echo "usage: $0 YYYY-MM-DD [HHMM]" >> $W; exit 0; }
+[ -z "$DRY" ] && caffeinate -i -w $$ &
 log "supervisor start pid $$ night $NIGHT (opens $(date -u -r $opens +%FT%TZ)) $(batt)"
 { [ "$(now)" -lt $install_from ] || [ "$(now)" -ge $last_start ]; } && { log "not the night of $NIGHT: exit"; exit 0; }
 until [ "$(now)" -ge $opens ]; do sleep $SLEEP; done
@@ -36,7 +38,7 @@ startable() { [ "$(now)" -ge $opens ] && [ "$(now)" -lt $last_start ]; }
 
 launch() {   # launch K [--resume ZIP]: one copy in its own process group, TZ=Asia/Singapore so --stop-at means SGT
   local K=$1; shift
-  [ -f $STOPPED ] && return 1
+  { [ -f $STOPPED ] || ! startable || ! on_ac; } && { log "s$K: launch refused (guard stop, window or battery)"; return 1; }
   n[$K]=$((n[$K]+1))
   local lg=logs/${RUN}_s$K.$(TZ=Asia/Singapore date -r "$(now)" +%m%d_%H%M%S).n${n[$K]}.log
   nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i env TZ=Asia/Singapore $TRAIN $(recipe_args $K) "$@" \
@@ -92,6 +94,8 @@ done
 bounded() {   # bounded NAME LOG ARGS...: one evaluation in its own process group; SIGTERM at the backstop
   local name=$1 lg=$2; shift 2
   startable || { log "$name: not started, the window is closing"; return 1; }
+  on_ac || { log "$name: not started, on battery ($(batt))"; return 1; }
+  [ -f $STOPPED ] && { log "$name: not started, guard stopped ($(cat $STOPPED))"; return 1; }
   nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i $EVAL "$@" > $lg 2>&1 < /dev/null &
   local p=$! g; g=$p
   while kill -0 $p 2>/dev/null; do
@@ -108,12 +112,13 @@ for m in 5000000 10000000 15000000 20000000 25000000 final; do
   models=(); tag=$m
   for K in $SEEDS; do
     d=$R/${RUN}_s$K
-    if [ $m = final ]; then f=$d/final.zip; else s=$(pick $d $m); f=$d/ckpt/ppo_${s}_steps.zip; tag=$s; fi
-    [ -f "$f" ] && models+=("$f")
+    if [ $m = final ]; then rel=final.zip; else s=$(pick $d $m); rel=ckpt/ppo_${s}_steps.zip; tag=$s; fi
+    verified $d $rel && models+=("$d/$rel")
   done
-  [ ${#models[@]} = 3 ] || { log "curves: skip $m, ${#models[@]} of 3 models"; continue; }
+  [ ${#models[@]} = 3 ] || { log "CURVES INCOMPLETE: $m has ${#models[@]} of 3 verified models"; curves_bad=1; continue; }
   bounded "curve $tag" logs/curve_${RUN}_${tag}.log --models "${models[@]}" --block V3_DEV --n 200 \
-    --out eval/curves/${RUN}_${tag}_dev200 --workers 12 --chunks 12 || break
+    --out eval/curves/${RUN}_${tag}_dev200 --workers 12 --chunks 12 || { log "CURVES INCOMPLETE at $tag"; curves_bad=1; break; }
 done
+[ -z "${curves_bad:-}" ] && log "curves complete"
 log "supervisor done"
 exit 0
