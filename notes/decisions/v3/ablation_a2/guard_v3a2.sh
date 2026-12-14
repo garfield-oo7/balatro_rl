@@ -10,7 +10,8 @@ here=$(cd "$(dirname "$0")" && pwd); . "$here/env.sh"
 cd "$J/run"
 [ -f logs/guard.STOPPED ] && exit 0
 st=logs/guard.status; echo "running $(date -u +%FT%TZ)" > $st
-pgids() { for p in $(pgrep -f "$COPY"); do ps -o pgid= -p $p; done | tr -d ' ' | sort -u; }
+me=$(ps -o pgid= -p $$ | tr -d ' ')   # never signal our own group (the supervisor's), even mid-launch
+pgids() { for p in $(pgrep -f "$COPY"); do ps -o pgid= -p $p; done | tr -d ' ' | sort -u | grep -vx "$me"; }
 stop() { echo "STOPPED $(date -u +%FT%TZ): $1" > logs/guard.STOPPED; echo "STOPPED $(date -u +%FT%TZ): $1" > $st
          echo "STOP $(date -u +%FT%TZ): $1" >> logs/guard.log; for g in $(pgids); do kill -TERM -- -$g; done; exit 0; }
 over=0; i=0; sw=()

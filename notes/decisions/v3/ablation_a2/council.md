@@ -11,6 +11,7 @@ coordinator before it was acted on.
 |---|---:|---:|---:|
 | 1. Plan, hypothesis, launch scripts (commit 4d5ac20e) | 4 | 7 | 6 |
 | 2. The `v3-a2` diff (8bf74223, 6d8e486b) | 9 | 8.5 | 9 |
+| 3. Pre-launch check (421a47e1, job copy 122e562e) | 8.5 | 9 | 9 |
 
 One Astra step-2 delegate was first sent with an empty placeholder brief by mistake; it was cancelled within a
 minute and relaunched with the real brief. Its answer is not used.
@@ -50,3 +51,19 @@ No blockers from any member. Changes made at the merge:
 - Test: a game with 4 skips in the `3+` bucket and a non-beaten blind row (Astra, Neon).
 Not taken now: exact tag and voucher identity in the real-games test (Neon and Opus checked identity against the
 engine's own history outside the test; no A2 number depends on it).
+
+## Step 3: findings, checked, and what changed
+
+Answers: `notes/decisions/advisor/v3_a2_prelaunch_<model>.md`. Fixed in 6c81c290, before the launch at 17:27 SGT:
+- Evaluations and curve points start only on AC power and with no guard stop; `launch()` checks the window, power
+  and guard stop again after the checkpoint is verified (Astra's blocker; Neon's finding 3). Confirmed by reading.
+- Curve models verified against the ledger; `CURVES INCOMPLETE` logged on a missing model or a failed point (Astra,
+  Neon).
+- launchd runs `/bin/bash supervisor` as Ablation A did; the supervisor keeps the Mac awake with `caffeinate -i -w $$`
+  (Opus finding 3: whether `ProcessType` reaches the copies through a `caffeinate` layer was unverified).
+- The smoke replaced the run name (`v3a2_smoke`) and met every listed check (launch_log B3; manifest
+  `scripts_dirty` and `native_dirty` False).
+After the launch: the guard excludes its own process group (Neon finding 1), swapped into `jobs/v3a2/` with
+write-then-`mv` (the running guard keeps the old file; the new one applies if the supervisor restarts it).
+Owner, 14 Dec about 17:20 SGT: launch now rather than at 23:00 (launch_log B4); the scripts take an
+owner-approved opening time.
