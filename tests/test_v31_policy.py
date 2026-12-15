@@ -95,10 +95,18 @@ def test_layers_and_any_hand_row_count(real, rows):
     assert logits.shape == (40, 2304) and values.shape == (40, 1) and th.isfinite(values).all()
 
 
+def wake_queries(pol: V31Policy) -> None:
+    """The attention queries start at zero (a plain mean): give them values so the score path is exercised."""
+    with th.no_grad():
+        for side in (pol.pi_features_extractor, pol.vf_features_extractor):
+            side.queries.normal_()
+
+
 def test_p1_padded_entity_rows_change_nothing(real):
     """Rows at or past entity_counts, in every set (hand rows 9-16 included), filled with noise: logits and values bit
     for bit."""
     pol = policy(real["space"])
+    wake_queries(pol)
     obs = tensors(real["obs"])
     g = th.Generator().manual_seed(1)
     junk = dict(obs)
@@ -201,6 +209,7 @@ def test_p1_empty_partial_and_full_sets_give_finite_values_and_gradients(real):
     """Neon B2 (a): one batch whose sets are empty, partial or full (count = cap) by decision; values, log-probs and
     every parameter's gradient finite (the masked softmax and max must not leak NaN through the unselected branch)."""
     pol = policy(real["space"])
+    wake_queries(pol)
     obs, masks = tensors(real["obs"]), th.as_tensor(real["masks"])
     caps = th.tensor([s.shape[0] for s in (real["space"][k] for k in SETS)], dtype=th.float32)
     kind = th.arange(len(masks)) % 3                          # 0 empty, 1 as played (partial or empty), 2 full
