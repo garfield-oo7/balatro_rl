@@ -538,7 +538,7 @@ pub fn scrub_card_rows(rows: &mut [f32], cards: &[&Card]) {
 pub fn scatter_base(base: &mut BaseObs, game: &Game, f_on: bool) -> Result<(), ObsError> {
     scatter_global(&mut base.global, game, f_on)?;
     let hand: Vec<&Card> = game.gs.areas.hand().iter().collect();
-    scrub_card_rows(&mut base.hand_card, &hand);
+    scrub_card_rows(base.entity_mut(0), &hand);
     let pack: Vec<&Card> = game.gs.areas.pack_cards().iter().collect();
     scrub_card_rows(&mut base.pack_card, &pack);
     Ok(())
@@ -714,7 +714,7 @@ pub fn scatter_global_v3(g: &mut [f32; D_GLOBAL], game: &Game, mode: HiddenMode)
 pub fn scatter_base_v3(base: &mut BaseObs, game: &Game, mode: HiddenMode) -> Result<(), ObsError> {
     scatter_global_v3(&mut base.global, game, mode)?;
     let hand: Vec<&Card> = game.gs.areas.hand().iter().collect();
-    scrub_card_rows(&mut base.hand_card, &hand);
+    scrub_card_rows(base.entity_mut(0), &hand);
     let pack: Vec<&Card> = game.gs.areas.pack_cards().iter().collect();
     scrub_card_rows(&mut base.pack_card, &pack);
     Ok(())

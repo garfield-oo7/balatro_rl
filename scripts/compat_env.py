@@ -192,6 +192,9 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
         kwargs.setdefault("on_refusal", "raise")
         from public_view import check_version
         self.obs_version = check_version(kwargs.pop("obs_version", "v1"))   # shop09 S9: v2/v3 reseed the table RNG per reset
+        from v3_shapes import check_hand_cap, max_counts_v3
+        self.hand_cap = check_hand_cap(kwargs.pop("hand_cap", 8), self.obs_version)   # v3.1: 16 hand rows (v3 only)
+        self.max_counts_v3 = max_counts_v3(self.hand_cap)
         self._np_rng = np.random.default_rng()       # 42404f6 gymnasium_wrapper.py:238
         self._hand_memo: tuple | None = None
         self.last_mask = None                         # the last GameActionMask (reset or step)
@@ -205,7 +208,7 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
         if self.obs_version == "v3":                  # v3 build plan 2.1: 8 jokers, 4 consumables (see _build_obs)
             if not self.copy:
                 raise ValueError("obs v3 needs copy=True (the wheel's copy=False buffers have the v1 entity caps)")
-            self.observation_space = v3_base_space(self.observation_space)
+            self.observation_space = v3_base_space(self.observation_space, self.max_counts_v3)
 
     # --- per-step reads -------------------------------------------------
     @property
@@ -272,15 +275,15 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
         return obs, reward, terminated, truncated, step_info
 
     def _build_obs(self, game_obs):
-        """Upstream's `_build_obs`; under v3 the joker and consumable arrays keep `MAX_COUNTS_V3` rows. The wheel's
-        encoder (`env_view`, `Encoder::encode`) returns every row of every area, so the extra rows are the wheel's own
-        encoding; upstream's caps (5 jokers, 2 consumables) are only the padding here."""
+        """Upstream's `_build_obs`; under v3 the joker and consumable arrays keep `MAX_COUNTS_V3` rows (the hand
+        `hand_cap`, v3.1). The wheel's encoder (`env_view`, `Encoder::encode`) returns every row of every area, so the
+        extra rows are the wheel's own encoding; upstream's caps (8 hand cards, 5 jokers, 2 consumables) are only the
+        padding here."""
         if self.obs_version != "v3":
             return super()._build_obs(game_obs)
-        from v3_shapes import MAX_COUNTS_V3
         obs: dict[str, np.ndarray] = {"global": game_obs.global_context.astype(np.float32)}
         counts: list[int] = []
-        for (name, _, feat_dim), cap in zip(_jw._ENTITY_INFO, MAX_COUNTS_V3):
+        for (name, _, feat_dim), cap in zip(_jw._ENTITY_INFO, self.max_counts_v3):
             arr = game_obs.entities.get(name)
             padded = np.zeros((cap, feat_dim), dtype=np.float32)
             n = 0 if arr is None else min(arr.shape[0], cap)
@@ -371,15 +374,17 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
         return self.hand_view() if game is live else tuple(game.hand)
 
 
-def v3_base_space(space):
-    """The base observation space with the v3 entity caps (`v3_shapes.MAX_COUNTS_V3`): joker (8, 15), consumable
-    (4, 7), entity_counts high [8, 8, 4, 10, 5]; every other key as upstream builds it."""
+def v3_base_space(space, caps: tuple[int, ...] | None = None):
+    """The base observation space with the v3 entity caps (`v3_shapes.MAX_COUNTS_V3`, or `caps`, e.g.
+    `max_counts_v3(16)`): joker (8, 15), consumable (4, 7), entity_counts high [8, 8, 4, 10, 5]; every other key as
+    upstream builds it."""
     import gymnasium as gym
     from v3_shapes import MAX_COUNTS_V3
+    caps = MAX_COUNTS_V3 if caps is None else caps
     s = dict(space.spaces)
-    for (name, _, feat_dim), cap in zip(_jw._ENTITY_INFO, MAX_COUNTS_V3):
+    for (name, _, feat_dim), cap in zip(_jw._ENTITY_INFO, caps):
         s[name] = gym.spaces.Box(-np.inf, np.inf, shape=(cap, feat_dim), dtype=np.float32)
-    s["entity_counts"] = gym.spaces.Box(low=0, high=np.array(MAX_COUNTS_V3, dtype=np.float32), shape=(len(MAX_COUNTS_V3),),
+    s["entity_counts"] = gym.spaces.Box(low=0, high=np.array(caps, dtype=np.float32), shape=(len(caps),),
                                         dtype=np.float32)
     return gym.spaces.Dict(s)
 

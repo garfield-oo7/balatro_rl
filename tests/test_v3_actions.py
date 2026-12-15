@@ -72,9 +72,9 @@ class Pair:
     """Both routes on one deal (obs v3, or `version` with shop09_support's v1/v2 routes), every injection and step
     compared."""
 
-    def __init__(self, deal: int = DEAL, version: str = "v3"):
+    def __init__(self, deal: int = DEAL, version: str = "v3", flags: dict = V3_FLAGS):
         if version == "v3":
-            self.py, self.nat = PyV3(), NatV3()
+            self.py, self.nat = PyV3(flags), NatV3(flags)
             self.nat.py = self.py
         else:
             self.py = S.PyRoute(version)
