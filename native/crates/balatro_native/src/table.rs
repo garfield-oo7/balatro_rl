@@ -26,7 +26,7 @@ use jackdaw_env::action::{ActionType, NUM_ACTION_TYPES, consumable_target_info};
 use jackdaw_env::mask::ActionMask;
 
 use crate::nprng::NpRng;
-use crate::types::{ObsError, TableEntry};
+use crate::types::{HAND_REF_ROWS_V31, HAND_REF_WIDTH_V31, HAND_ROWS_V31, ObsError, TableEntry};
 
 /// `compat_env.FULL_COMBO_BUDGET` (`set_combo_budget(True)`, every run07/run10 env).
 pub const CARD_COMBO_BUDGET: usize = 218;
@@ -243,6 +243,35 @@ fn enumerate_with(
     let rest = actions.split_off(keep);
     actions.extend(subsample(rest, max_actions - keep, rng));
     Ok((actions, true))
+}
+
+/// v3.1 `hand_refs` (`notes/decisions/v3/v31/build_plan.md` section 2, `hand_cap=12`): row i (`HAND_REF_ROWS_V31` x
+/// `HAND_REF_WIDTH_V31`, row-major) is `[kind, c1..c5]` for table entry i, kind 1 PlayHand, 2 Discard, 0 anything else,
+/// c the one-based hand positions of its cards in ascending order (0 = absent); all zero outside hand play. A card past
+/// `HAND_ROWS_V31` is left out (the row keeps its kind and its first cards) and the overflow flag is set
+/// (`hand/ref_overflow`). A play/discard entry at index 436 or later is an error (the table rule keeps them first).
+/// Python twin: `public_view.hand_refs_v31`.
+pub fn hand_refs_v31(table: &[TableEntry], phase: Phase) -> Result<(Vec<f32>, bool), ObsError> {
+    let mut refs = vec![0.0f32; HAND_REF_ROWS_V31 * HAND_REF_WIDTH_V31];
+    let mut overflow = false;
+    if phase != Phase::SelectingHand {
+        return Ok((refs, overflow));
+    }
+    for (i, e) in table.iter().enumerate().filter(|(_, e)| is_card_only(e.action_type)) {
+        if i >= HAND_REF_ROWS_V31 {
+            return Err(ObsError::State(format!("hand_refs: play/discard entry at index {i} (rows {HAND_REF_ROWS_V31})")));
+        }
+        let mut cards = e.cards.clone().unwrap_or_default();
+        cards.sort_unstable();
+        let row = &mut refs[i * HAND_REF_WIDTH_V31..(i + 1) * HAND_REF_WIDTH_V31];
+        row[0] = f32::from(e.action_type + 1);
+        let kept: Vec<u32> = cards.iter().copied().filter(|&k| (k as usize) < HAND_ROWS_V31).collect();
+        overflow |= kept.len() < cards.len();
+        for (slot, k) in row[1..].iter_mut().zip(kept) {
+            *slot = (k + 1) as f32;
+        }
+    }
+    Ok((refs, overflow))
 }
 
 /// shop05 crash guard version (`balatro_wrappers.BELL_GUARD_VERSION`).

@@ -120,6 +120,9 @@ pub(crate) fn obs_dict<'py>(py: Python<'py>, o: &Obs) -> PyResult<Bound<'py, PyD
     if let Some(v) = &o.v3 {
         d.set_item("v3", f32_bytes(py, v))?;
     }
+    if let Some(v) = &o.hand_refs {
+        d.set_item("hand_refs", f32_bytes(py, v))?;
+    }
     Ok(d)
 }
 
@@ -288,7 +291,7 @@ pub struct PyNativeEnv {
 #[pymethods]
 impl PyNativeEnv {
     #[new]
-    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None))]
+    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefix: &str,
@@ -304,6 +307,7 @@ impl PyNativeEnv {
         obs_version: &str,
         reward_mode: &str,
         shop_visit_cap: Option<u32>,
+        hand_cap: usize,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
@@ -323,6 +327,7 @@ impl PyNativeEnv {
             obs_version,
             reward_mode,
             shop_visit_cap,
+            hand_cap,
         };
         cfg.check().map_err(PyValueError::new_err)?;
         let base = make_base(seed_prefix, max_steps, rng_seed);
@@ -362,6 +367,11 @@ impl PyNativeEnv {
     /// obs v3 (build plan 2.2): this episode's `(shop/ref_overflow, table/subsampled)` counts.
     fn v3_counts(&self) -> (i64, i64) {
         (self.inner.ref_overflow, self.inner.subsampled)
+    }
+
+    /// v3.1 `hand_cap=12`: this episode's `hand/ref_overflow` count.
+    fn hand_ref_overflow(&self) -> i64 {
+        self.inner.hand_ref_overflow
     }
 
     /// RunWrapper's `action_masks()`, a fresh bytearray of 0/1.
@@ -434,6 +444,12 @@ impl PyNativeEnv {
     #[getter]
     fn shop_visit_cap(&self) -> Option<u32> {
         self.inner.cfg.shop_visit_cap
+    }
+
+    /// v3.1: the hand rows kept (8 or 12).
+    #[getter]
+    fn hand_cap(&self) -> usize {
+        self.inner.cfg.hand_cap
     }
 
     /// The discard menu's crc32 seed behind the current observation (None when it did not draw); tests and the oracle.
@@ -525,11 +541,19 @@ fn v3_shapes() -> (Vec<usize>, usize, (usize, usize), (usize, usize), usize, usi
      ACTIONS_V3)
 }
 
+/// v3.1 `hand_cap=12` (`types.rs`): `(hand rows, (hand_refs rows, width))`. `balatro_native.shapes` and
+/// `tests/test_v31_hand_cap.py` read them.
+#[pyfunction]
+fn v31_hand_shapes() -> (usize, (usize, usize)) {
+    use crate::types::{HAND_REF_ROWS_V31, HAND_REF_WIDTH_V31, HAND_ROWS_V31};
+    (HAND_ROWS_V31, (HAND_REF_ROWS_V31, HAND_REF_WIDTH_V31))
+}
+
 /// The base layer's Rust extension.
 #[pymodule]
 mod _native {
     #[pymodule_export]
-    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices, v3_shapes};
+    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices, v3_shapes, v31_hand_shapes};
     // shop09: piece-level obs v2 probes (tests/test_shop09_native.py)
     #[pymodule_export]
     use super::_v2_pieces;

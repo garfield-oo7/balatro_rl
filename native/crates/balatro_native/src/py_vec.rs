@@ -56,6 +56,9 @@ fn stacked_obs<'py>(py: Python<'py>, rows: &[&Obs]) -> PyResult<Bound<'py, PyDic
     if rows.first().is_some_and(|o| o.v3.is_some()) {
         d.set_item("v3", stacked(py, rows, |o| o.v3.as_deref().expect("v3 key")))?;
     }
+    if rows.first().is_some_and(|o| o.hand_refs.is_some()) {
+        d.set_item("hand_refs", stacked(py, rows, |o| o.hand_refs.as_deref().expect("hand_refs key")))?;
+    }
     Ok(d)
 }
 
@@ -90,7 +93,7 @@ impl PyNativeVecEnv {
     /// Env i is `NativeEnv(seed_prefixes[i], actions, max_steps, honest_menu, discard_menu, discard_draws,
     /// rng_seeds[i])`; `threads` threads step them (1: all on the calling thread).
     #[new]
-    #[pyo3(signature = (seed_prefixes, actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, threads=1, rng_seeds=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None))]
+    #[pyo3(signature = (seed_prefixes, actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, threads=1, rng_seeds=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefixes: Vec<String>,
@@ -107,6 +110,7 @@ impl PyNativeVecEnv {
         obs_version: &str,
         reward_mode: &str,
         shop_visit_cap: Option<u32>,
+        hand_cap: usize,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
@@ -137,6 +141,7 @@ impl PyNativeVecEnv {
                     obs_version,
                     reward_mode,
                     shop_visit_cap,
+                    hand_cap,
                 };
                 cfg.check().map_err(PyValueError::new_err)?;
                 Ok(NativeEnv::with_base(cfg, make_base(p, max_steps, s)))
@@ -365,6 +370,18 @@ impl PyNativeVecEnv {
     fn shop_visit_cap(&self, i: usize) -> PyResult<Option<u32>> {
         let i = self.index(i)?;
         Ok(self.vec()?.env(i).cfg.shop_visit_cap)
+    }
+
+    /// v3.1: env i's hand rows kept (8 or 12).
+    fn hand_cap(&self, i: usize) -> PyResult<usize> {
+        let i = self.index(i)?;
+        Ok(self.vec()?.env(i).cfg.hand_cap)
+    }
+
+    /// v3.1 `hand_cap=12`: env i's `hand/ref_overflow` count this episode.
+    fn hand_ref_overflow(&self, i: usize) -> PyResult<i64> {
+        let i = self.index(i)?;
+        Ok(self.vec()?.env(i).hand_ref_overflow)
     }
 
     /// v3 build plan 2.7: env i's configured step cap (`max_steps` as built; `max_steps(i)` is the live cap, which

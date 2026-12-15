@@ -24,6 +24,34 @@ SHOP_CARDS_V3 = (32, 15)
 SHOP_REF_WIDTH_V3 = 4
 #: the action-table size (Discrete(n), mask and menu length) of every v3 env (owner decision D-caps, build plan 2.2)
 ACTIONS_V3 = 2304
+#: v3.1 (`notes/decisions/v3/v31/build_plan.md` section 2): the env option `hand_cap` (8 = v3.0, the default; 12 under obs
+#: v3 only) and the hand rows `hand_cap=12` keeps (`hand_card` (12, 15), `entity_counts[0]` up to 12)
+HAND_CAPS = (8, 12)
+HAND_ROWS_V31 = 12
+#: `hand_refs` (`hand_cap=12` only): row i describes action i, `[kind, c1, c2, c3, c4, c5]`, kind 1 PlayHand, 2 Discard,
+#: 0 anything else; c the one-based hand positions of the selected cards, ascending, 0 = absent; all zero outside hand
+#: play. 436 rows: every play/discard entry sits below 436 by the table rule (218 plays + 218 discards at most)
+HAND_REFS_V3 = (436, 6)
+
+
+def check_hand_cap(hand_cap: int, obs_version: str) -> int:
+    """`hand_cap` as both routes accept it: 8 or 12, and 12 only under obs v3 (native twin: `EnvConfig::check`)."""
+    if isinstance(hand_cap, bool) or hand_cap not in HAND_CAPS:
+        raise ValueError(f"hand_cap must be one of {list(HAND_CAPS)}, got {hand_cap!r}")
+    if hand_cap != 8 and obs_version != "v3":
+        raise ValueError(f"hand_cap={hand_cap} needs obs v3 (v3.1 build plan 2)")
+    return int(hand_cap)
+
+
+def max_counts_v3(hand_cap: int = 8) -> tuple[int, ...]:
+    """The v3 entity rows kept per array with the hand at `hand_cap` (`MAX_COUNTS_V3` at 8)."""
+    return (hand_cap,) + MAX_COUNTS_V3[1:]
+
+
+def hand_refs_space():
+    """The `hand_refs` key's space (`hand_cap=12`), float32."""
+    import gymnasium as gym
+    return gym.spaces.Box(0.0, float(HAND_ROWS_V31), shape=HAND_REFS_V3, dtype=np.float32)
 
 
 def shop_spaces_v3(actions: int) -> dict:

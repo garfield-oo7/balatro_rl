@@ -13,15 +13,16 @@ use jackdaw_env::reward::StateSummary;
 
 use crate::engine::{self, LiveStep};
 use crate::nprng::NpRng;
-use crate::types::{D_GLOBAL, ENTITY_WIDTHS, Info, InfoValue, MAX_COUNTS, MAX_COUNTS_V3, ObsError, TableEntry};
+use crate::types::{D_GLOBAL, ENTITY_WIDTHS, HAND_ROWS_V31, Info, InfoValue, MAX_COUNTS, MAX_COUNTS_V3, ObsError, TableEntry};
 
 /// The base observation keys, padded and truncated exactly as `_build_obs`. The joker and consumable arrays are sized
-/// to the v3 maxima (`MAX_COUNTS_V3`); `caps` says how many rows each key holds (`MAX_COUNTS` for v1/v2), and
-/// [`BaseObs::entity`] returns only those rows, so v1/v2 bytes are unchanged.
+/// to the v3 maxima (`MAX_COUNTS_V3`), the hand to v3.1's `hand_cap=12` (`HAND_ROWS_V31`); `caps` says how many rows
+/// each key holds (`MAX_COUNTS` for v1/v2), and [`BaseObs::entity`] returns only those rows, so v1/v2/v3 bytes are
+/// unchanged.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BaseObs {
     pub global: [f32; D_GLOBAL],
-    pub hand_card: [f32; 8 * 15],
+    pub hand_card: [f32; HAND_ROWS_V31 * 15],
     pub joker: [f32; 8 * 15],
     pub consumable: [f32; 4 * 7],
     pub shop_item: [f32; 10 * 9],
@@ -39,12 +40,14 @@ impl Default for BaseObs {
 }
 
 impl BaseObs {
-    /// Zeros with `caps` rows per entity array; each cap at most `MAX_COUNTS_V3`.
+    /// Zeros with `caps` rows per entity array; each cap at most `MAX_COUNTS_V3` (the hand at most `HAND_ROWS_V31`).
     pub fn with_caps(caps: [usize; 5]) -> BaseObs {
-        assert!(caps.iter().zip(MAX_COUNTS_V3).all(|(c, m)| *c <= m), "caps {caps:?} above {MAX_COUNTS_V3:?}");
+        let mut max = MAX_COUNTS_V3;
+        max[0] = HAND_ROWS_V31;
+        assert!(caps.iter().zip(max).all(|(c, m)| *c <= m), "caps {caps:?} above {max:?}");
         BaseObs {
             global: [0.0; D_GLOBAL],
-            hand_card: [0.0; 120],
+            hand_card: [0.0; HAND_ROWS_V31 * 15],
             joker: [0.0; 120],
             consumable: [0.0; 28],
             shop_item: [0.0; 90],
