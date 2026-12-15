@@ -22,6 +22,9 @@ The aim is an agent that wins Balatro on Red Deck, White Stake. A win means beat
 - [[notes/map/Concepts|Concepts]]: the ideas the experiments use, in plain language.
 - [[notes/map/Owner decisions|Owner decisions]]: the owner's decisions since the v3 reset.
 - [[notes/map/Source documents|Source documents]]: the primer, README, plans and published pages.
+- [[notes/map/Why chain|Why chain]]: why each experiment led to the next one.
+- [[notes/map/Timeline|Timeline]]: the project from October 2026 to the January run, by date.
+- [[notes/map/Where sources disagree|Where sources disagree]]: numbers and rules that differ between notes, and which one is current.
 
 ## How to read the graph
 

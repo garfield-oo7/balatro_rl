@@ -35,3 +35,9 @@ Plain-language pages for the ideas the experiments use. Back to [[notes/map/Home
 
 - [[notes/map/Guard and supervisor|Guard and supervisor]]: the scripts that start, watch and stop a run.
 - [[notes/map/Compute window|Compute window]]: when and where training runs.
+- [[notes/map/Exact resume|Exact resume]]: how a stopped run continues without repeating games.
+- [[notes/map/Automated invariant checks|Automated invariant checks]]: the checks that run before every launch.
+
+## Where the ideas came from
+
+- [[notes/map/Expert strategy report|Expert strategy report]]: what an expert player does, from 468 videos, and which v3 changes each habit led to.

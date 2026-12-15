@@ -15,7 +15,7 @@ aliases: [v3.0-myopic]
 **What else it found.**
 - The old reward paid again for blinds replayed after an ante-lowering voucher. The agent bought Hieroglyph in about 30% of games. See [[notes/map/Replay loophole|Replay loophole]]. Its games without Hieroglyph still won more than v3.0's.
 - It never skipped a blind, because the old reward paid nothing for a skipped one ([[notes/map/Blind skipping and skip tags|Blind skipping and skip tags]]).
-- Its reported blinds beaten (18.92) count replays. Distinct blinds are 17.88 in the A readout and the [[README]], and 17.84 in the later [[notes/decisions/v3/ablation_a2/readout|A2 readout]] after a reviewer's correction. The two files disagree; the map does not settle which is right.
+- Its reported blinds beaten (18.92) count replays. Distinct blinds are 17.88 in the A readout and the [[README]], and 17.84 in the later [[notes/decisions/v3/ablation_a2/readout|A2 readout]] after a reviewer's correction. The difference is what is counted: the A readout counts Ante 0 blinds replayed after an Ante 1 Hieroglyph (73 games), and the A2 readout counts Antes 1-8 only (17.54 / 18.05 / 17.94 per copy). 17.84 is the like-for-like number. See [[notes/map/Where sources disagree|Where sources disagree]].
 - The 13.7% in its learning-curve table is the first 200 games only. The full result is 11.6%.
 
 **What it led to.** The reward differs from v3's in four ways besides the horizon, so the cause stayed open. All three council members recommended [[notes/map/Ablation A2|Ablation A2]]: the short horizon with the v3 reward.
