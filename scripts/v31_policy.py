@@ -1,7 +1,7 @@
 """v3.1 policy (notes/decisions/v3/v31/build_plan.md section 3): an entity-centric actor and critic, a hand head that
 scores each play and discard from the cards it selects, and V3Policy's shop head.
 
-Observation (obs v3 with hand_cap 16; the hand_card row count N is read from the space):
+Observation (obs v3 with hand_cap 32; the hand_card row count N is read from the space):
 
     hand_card (N, 15), joker (8, 15), consumable (4, 7), shop_item (10, 9), pack_card (5, 15)    the entity sets
     entity_counts (5,)         rows in use per set, in the order above
@@ -78,7 +78,7 @@ def check_space(space: gym.spaces.Dict) -> None:
     """V31Policy reads exactly KEYS, shop rows in the reference layout, and needs hand_refs."""
     sp = space.spaces
     if HAND_REFS not in sp:
-        raise ValueError("V31Policy needs the hand_refs key (obs v3 with hand_cap 16)")
+        raise ValueError("V31Policy needs the hand_refs key (obs v3 with hand_cap 32)")
     if set(sp) != KEYS:
         raise ValueError(f"V31Policy reads exactly {sorted(KEYS)}; missing {sorted(KEYS - set(sp))}, "
                          f"unknown {sorted(set(sp) - KEYS)}")

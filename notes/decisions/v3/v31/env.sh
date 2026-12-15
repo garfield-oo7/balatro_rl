@@ -35,7 +35,7 @@ recipe_args() {
     --lr-schedule linear --lr-final 3e-5 --ent-coef 0.03 --ent-schedule linear \
     --ent-final 0.005 --schedule-steps 30000000 --timesteps 30000000 --norm-reward \
     --joker-layer ao1 --seed-in-prefix --seed "$K" --keep-ckpt 2 \
-    --torch-threads $TORCH_THREADS --native-threads $NATIVE_THREADS --run-name ${RUN}_s$K --hand-cap 16 --keep-ckpt-at 500000
+    --torch-threads $TORCH_THREADS --native-threads $NATIVE_THREADS --run-name ${RUN}_s$K --hand-cap 32 --keep-ckpt-at 500000
 }
 
 # The clock, the power source and the two commands; dryrun.sh replaces them. now() is a Unix time.

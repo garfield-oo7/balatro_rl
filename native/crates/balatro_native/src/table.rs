@@ -245,7 +245,7 @@ fn enumerate_with(
     Ok((actions, true))
 }
 
-/// v3.1 `hand_refs` (`notes/decisions/v3/v31/build_plan.md` section 2, `hand_cap=16`): row i (`HAND_REF_ROWS_V31` x
+/// v3.1 `hand_refs` (`notes/decisions/v3/v31/build_plan.md` section 2, `hand_cap=32`): row i (`HAND_REF_ROWS_V31` x
 /// `HAND_REF_WIDTH_V31`, row-major) is `[kind, c1..c5]` for table entry i, kind 1 PlayHand, 2 Discard, 0 anything else,
 /// c the one-based hand positions of its cards in ascending order (0 = absent); all zero outside hand play. A card past
 /// `HAND_ROWS_V31` (no visible row) is written as `HAND_REF_SENTINEL`, so the card count and order stay right, and the

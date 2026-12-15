@@ -1,4 +1,4 @@
-"""Launch check E1 (v3.1 amendment 2): a tiny --policy v31 --hand-cap 16 copy, trained for 2 updates on the native
+"""Launch check E1 (v3.1 amendment 2): a tiny --policy v31 --hand-cap 32 copy, trained for 2 updates on the native
 route, plays 4 V3_DEV deals through scripts/v3_eval.py on the evaluation route (the official wheel), and the output
 passes the panel checks: hand_cap in every identity's flags, no masked action, dead end or truncation, no sell rule
 (A7), the AO1 stream present with firings, hand/ref_overflow reported and 0. Skips until Track N gives both env
@@ -34,12 +34,12 @@ def test_e1_tiny_v31_copy_plays_v3_dev_on_the_evaluation_route(monkeypatch, tmp_
     argv = [*v31_argv(), *S3_ARGS, "--n-steps", "64", "--timesteps", "256", "--run-name", "e1_s1"]   # rollout 128: 2 updates
     run_main(monkeypatch, tmp_path, argv)
     model = run_folder(tmp_path, "e1_s1") / "final.zip"
-    assert json.loads((model.parent / "manifest.json").read_text())["args"]["hand_cap"] == 16
+    assert json.loads((model.parent / "manifest.json").read_text())["args"]["hand_cap"] == 32
     (spec,) = ve.copy_specs([model])
-    assert spec["flags"]["hand_cap"] == 16 and ve.saved_sell_rule(model) is None             # A7 before any game
+    assert spec["flags"]["hand_cap"] == 32 and ve.saved_sell_rule(model) is None             # A7 before any game
     data = ve.play([spec], "V3_DEV", 4, tmp_path / "eval", workers=1)
     (res,) = data["results"]
-    assert res["identity"]["flags"]["hand_cap"] == 16
+    assert res["identity"]["flags"]["hand_cap"] == 32
     assert [r["seed"] for r in res["rows"]] == list(range(ve.BLOCKS["V3_DEV"], ve.BLOCKS["V3_DEV"] + 4))
     s = ve.summarize(data)["pooled"]
     assert (s["games"], s["masked_taken"], s["dead_ends"], s["truncations"]) == (4, 0, 0, 0)

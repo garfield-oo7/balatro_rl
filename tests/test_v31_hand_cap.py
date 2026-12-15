@@ -1,22 +1,22 @@
-"""v3.1 `hand_cap=16` on both routes (Track N; `notes/decisions/v3/v31/build_plan.md` section 2 as amended 15 Dec: the
-cap moved from 12 to 16 because a fresh Turtle Bean gives 13 cards; checks H1-H5).
+"""v3.1 `hand_cap=32` on both routes (Track N; `notes/decisions/v3/v31/build_plan.md` section 2 as amended 15 Dec: the
+cap moved from 12 to 16 because a fresh Turtle Bean gives 13 cards, then to 32 by the owner's decision; checks H1-H5).
 
-`hand_cap=16` (obs v3 only) keeps 16 `hand_card` rows and adds `hand_refs` (436, 6): row i is `[kind, c1..c5]` for
-action i (kind 1 PlayHand, 2 Discard; c one-based hand positions, ascending; a card past row 16 is the sentinel 17,
+`hand_cap=32` (obs v3 only) keeps 32 `hand_card` rows and adds `hand_refs` (436, 6): row i is `[kind, c1..c5]` for
+action i (kind 1 PlayHand, 2 Discard; c one-based hand positions, ascending; a card past row 32 is the sentinel 33,
 counted in `hand/ref_overflow`). `hand_cap=8` is v3.0 byte for byte (`notes/decisions/v3/v31/golden_v123.py`).
 
 - Shapes and plumbing: the native twin agrees with `v3_shapes`; spaces on both routes and the vector env; bad values
-  (12 included) refused on every constructor.
+  (12 and the old 16 included) refused on every constructor.
 - H1: for hands of at most 8 cards, `hand_refs` is `slot_head.layout_tables` (kind and cards) on live states: natural
   lockstep games and the N1 states, both routes.
-- H2: route parity with `hand_cap=16`: natural lockstep games (`test_v3_parity.lockstep`, every key, info and carried
-  state; one deal buys Turtle Bean and holds 13 cards) and injected hands of 9-16 cards (Juggler, Troubadour, Paint
+- H2: route parity with `hand_cap=32`: natural lockstep games (`test_v3_parity.lockstep`, every key, info and carried
+  state; one deal buys Turtle Bean and holds 13 cards) and injected hands of 9-28 cards (Juggler, Troubadour, Paint
   Brush, Turtle Bean, The Serpent), each `hand_refs` row checked against its table entry's kind and exact cards, again
-  under a second table seed, then stepped on in lockstep. Above 16 (17 drawn, 18 by snapshot): the sentinel 17 and
-  the counter, equal on both routes.
-- H3: for the same state, every `hand_cap=16` key but `hand_card`, `hand_refs` and `entity_counts[0]` equals
+  under a second table seed, then stepped on in lockstep. At the cap (32 by snapshot) no sentinel; above it (33
+  drawn, 34 by snapshot) the sentinel 33 and the counter, equal on both routes.
+- H3: for the same state, every `hand_cap=32` key but `hand_card`, `hand_refs` and `entity_counts[0]` equals
   `hand_cap=8`'s; `hand_card[:8]` and `entity_counts` agree whenever the hand has at most 8 cards.
-- H4: the N1 determinization with `hand_cap=16` routes, plus hands of 12-16 cards with face-down and Stone cards past
+- H4: the N1 determinization with `hand_cap=32` routes, plus hands of 12-28 cards with face-down and Stone cards past
   position 8, the table seed fixed.
 - H5: over many native deals every play/discard entry has its `hand_refs` row and `hand/ref_overflow` is 0.
 
@@ -45,7 +45,7 @@ from test_shop09_native import _same_obs, _strict  # noqa: E402
 from test_v3_parity import V3_FLAGS, NatV3, PyV3, lockstep  # noqa: E402
 from test_v3_slot_gate import SERPENT  # noqa: E402
 
-V31_FLAGS = dict(V3_FLAGS, hand_cap=16)
+V31_FLAGS = dict(V3_FLAGS, hand_cap=32)
 SENTINEL = V.HAND_REF_SENTINEL
 DEALS = range(1096000, 1096032)
 ROWS, (N_REFS, REF_W) = V.HAND_ROWS_V31, V.HAND_REFS_V3
@@ -54,7 +54,7 @@ G_HANDS, G_DISCARDS = 13, 14
 
 # ------------------------------------------------------------------------------------------------ helpers
 def expected_refs(table: list, phase: str) -> tuple[np.ndarray, int]:
-    """`hand_refs` from the table by the contract, and the rows with a card past row 16 (the sentinel)."""
+    """`hand_refs` from the table by the contract, and the rows with a card past row 32 (the sentinel)."""
     refs = np.zeros((N_REFS, REF_W), dtype=np.float32)
     over = 0
     if phase != "selecting_hand":
@@ -71,7 +71,7 @@ def expected_refs(table: list, phase: str) -> tuple[np.ndarray, int]:
 
 
 def check_obs(obs: dict, table: list, phase: str, hand_len: int) -> int:
-    """`hand_refs` as the contract builds it, the hand rows filled up to min(hand, 16) and zero after, the count
+    """`hand_refs` as the contract builds it, the hand rows filled up to min(hand, 32) and zero after, the count
     capped. Returns the rows that overflowed."""
     refs, over = expected_refs(table, phase)
     assert np.array_equal(obs["hand_refs"], refs), np.flatnonzero((obs["hand_refs"] != refs).any(axis=1))[:10]
@@ -129,7 +129,7 @@ def pair31(deal: int) -> Pair:
 
 
 def at_state(name: str) -> tuple[S.PyRoute, S.NatRoute]:
-    """The `hand_cap=16` routes run to N1 state `name`'s phase (its prefix; `replace_state` needs the same phase)."""
+    """The `hand_cap=32` routes run to N1 state `name`'s phase (its prefix; `replace_state` needs the same phase)."""
     py, nat = routes31()
     deal, prefix, _, _ = P.states()[name]
     run_prefix(nat, Fixture(name, deal, prefix))
@@ -139,9 +139,10 @@ def at_state(name: str) -> tuple[S.PyRoute, S.NatRoute]:
 # ------------------------------------------------------------------------------------------------ shapes, plumbing
 def test_v31_constants_agree_across_routes():
     rows, refs = _native.v31_hand_shapes()
-    assert (rows, tuple(refs)) == (V.HAND_ROWS_V31, V.HAND_REFS_V3) == (16, (436, 6))
-    assert (bn.HAND_ROWS_V31, tuple(bn.HAND_REFS_V3)) == (16, (436, 6)) and V.HAND_REF_SENTINEL == 17
-    assert V.max_counts_v3(8) == V.MAX_COUNTS_V3 and V.max_counts_v3(16) == (16,) + V.MAX_COUNTS_V3[1:]
+    assert (rows, tuple(refs)) == (V.HAND_ROWS_V31, V.HAND_REFS_V3) == (32, (436, 6))
+    assert (bn.HAND_ROWS_V31, tuple(bn.HAND_REFS_V3)) == (32, (436, 6)) and V.HAND_REF_SENTINEL == 33
+    assert V.HAND_CAPS == (8, 32)
+    assert V.max_counts_v3(8) == V.MAX_COUNTS_V3 and V.max_counts_v3(32) == (32,) + V.MAX_COUNTS_V3[1:]
 
 
 def _shapes(space) -> dict:
@@ -153,15 +154,15 @@ def test_v31_spaces_both_routes():
     from native_env import make_native_env
     from native_vec_env import NativeVecEnv
     from test_v3_parity import v3_shapes
-    want = dict(v3_shapes(), hand_card=(16, 15), hand_refs=(436, 6))
+    want = dict(v3_shapes(), hand_card=(32, 15), hand_refs=(436, 6))
     ne, pe = make_native_env(seed_prefix="V31S", **V31_FLAGS), make_env(seed_prefix="V31S", **V31_FLAGS)
     ve = NativeVecEnv(["V31S0", "V31S1"], threads=1, **V31_FLAGS)
     for space in (ne.observation_space, pe.observation_space, ve.observation_space):
         assert {k: v[0] for k, v in _shapes(space).items()} == want
-        assert space["entity_counts"].high.tolist() == [16, 8, 4, 10, 5]
+        assert space["entity_counts"].high.tolist() == [32, 8, 4, 10, 5]
         assert space["hand_refs"].dtype == np.float32 and space["hand_refs"].high.max() == SENTINEL
     assert _shapes(ne.observation_space) == _shapes(pe.observation_space) == _shapes(ve.observation_space)
-    assert ne.native.hand_cap == 16 and ve._vec.hand_cap(1) == 16  # noqa: SLF001
+    assert ne.native.hand_cap == 32 and ve._vec.hand_cap(1) == 32  # noqa: SLF001
     ve.close()
     # hand_cap=8 (the default) is v3.0's space, no hand_refs
     n8, p8 = make_native_env(seed_prefix="V31S", **dict(V31_FLAGS, hand_cap=8)), make_env(seed_prefix="V31S", **V3_FLAGS)
@@ -169,8 +170,8 @@ def test_v31_spaces_both_routes():
         {k: v[0] for k, v in _shapes(p8.observation_space).items()}
 
 
-@pytest.mark.parametrize("hand_cap,version", [(12, "v3"), (10, "v3"), (True, "v3"), (16, "v2"), (16, "v1"),
-                                                     (0, "v3")])
+@pytest.mark.parametrize("hand_cap,version", [(12, "v3"), (10, "v3"), (16, "v3"), (True, "v3"), (32, "v2"),
+                                                     (32, "v1"), (0, "v3")])
 def test_bad_hand_cap_refused_on_every_constructor(hand_cap, version):
     from evaluate import make_env
     from native_env import make_native_env
@@ -189,7 +190,7 @@ def test_bad_hand_cap_refused_on_every_constructor(hand_cap, version):
 
 
 def test_vector_env_matches_single_envs():
-    """`NativeVecEnv(hand_cap=16)` stacks `hand_refs` and the 16 rows as two single envs of the same deals give them."""
+    """`NativeVecEnv(hand_cap=32)` stacks `hand_refs` and the 32 rows as two single envs of the same deals give them."""
     from native_env import make_native_env
     from native_vec_env import NativeVecEnv
     ve = NativeVecEnv(["V31V0", "V31V1"], threads=1, **V31_FLAGS)
@@ -258,7 +259,7 @@ def test_h2_lockstep_totals():
     assert sum(s["steps"] for s in st) > 300 and sum(s["shop"] for s in st) > 50 and max(s["max_ante"] for s in st) >= 2
 
 
-#: jokers (or a voucher in the snapshot) that raise the hand size at blind select: 9 to 16 cards
+#: jokers (or a voucher in the snapshot) that raise the hand size at blind select: 9 to 28 cards
 HAND_SETUPS = {
     "juggler_9": (["j_juggler"], None),
     "paint_brush_9": ([], "v_paint_brush"),
@@ -268,6 +269,8 @@ HAND_SETUPS = {
     "turtle_bean_13": (["j_turtle_bean"], None),
     "turtle_bean_juggler_14": (["j_turtle_bean", "j_juggler"], None),
     "turtle_bean_juggler_troubadour_16": (["j_turtle_bean", "j_juggler", "j_troubadour"], None),
+    "turtle_bean_two_jugglers_troubadour_17": (["j_turtle_bean", "j_juggler", "j_juggler", "j_troubadour"], None),
+    "four_turtle_beans_28": (["j_turtle_bean"] * 4, None),
 }
 OTHER_TABLE_SEED = 4_242_777
 
@@ -297,7 +300,7 @@ def two_seeds(py: S.PyRoute, nat: S.NatRoute, hand: int) -> dict:
 
 @pytest.mark.parametrize("name", list(HAND_SETUPS))
 def test_h2_injected_big_hands_lockstep(name):
-    """The hand size raised before blind select; the drawn hand (9-16 cards) checked under two table seeds, then the
+    """The hand size raised before blind select; the drawn hand (9-28 cards) checked under two table seeds, then the
     next steps (a discard, plays) in lockstep, every key, table, mask, info and state hash equal (`Pair`), each
     observation's `hand_refs` the table's exact cards."""
     jokers, voucher = HAND_SETUPS[name]
@@ -353,80 +356,81 @@ def sentinel_rows(obs: dict, table: list) -> int:
     return n
 
 
-@pytest.mark.parametrize("how", ["drawn_17", "snapshot_18"])
-def test_h2_above_16_sentinel_and_counter_both_routes(how):
-    """Above 16 cards: rows with a card past row 16 carry the sentinel 17 in its ascending place, the card count kept;
-    `hand/ref_overflow` counts each such observation on both routes and reaches the episode-end info (equal on both)."""
+@pytest.mark.parametrize("how,want", [("snapshot", 32), ("drawn", 33), ("snapshot", 34)])
+def test_h2_sentinel_above_32_and_counter_both_routes(how, want):
+    """At the cap (32 cards) every card has its row: no sentinel, the counter 0. Above it, rows with a card past row 32
+    carry the sentinel 33 in its ascending place, the card count kept; `hand/ref_overflow` counts each such observation
+    on both routes and reaches the episode-end info (equal on both)."""
+    over = want > ROWS
     p = pair31(1096300)
-    if how == "drawn_17":                           # Turtle Bean +5, two Jugglers +2, Troubadour +2: 17 drawn
-        p.inject(add(p.snap(), ["j_turtle_bean", "j_juggler", "j_juggler", "j_troubadour"]))
+    if how == "drawn":                              # five Turtle Beans, +5 each: 33 drawn
+        p.inject(add(p.snap(), ["j_turtle_bean"] * 5))
         to_hand(p)
     else:
         to_hand(p)
-        p.inject(hand_to(p.snap(), 18))
-    want = 17 if how == "drawn_17" else 18
-    assert len(p.snap()["areas"]["hand"]) == want and p.obs["entity_counts"][0] == ROWS
-    assert check_obs(p.obs, p.table(), p.phase, want) > 0 and sentinel_rows(p.obs, p.table()) > 0
+        p.inject(hand_to(p.snap(), want))
+    assert len(p.snap()["areas"]["hand"]) == want and p.obs["entity_counts"][0] == min(want, ROWS)
+    assert (check_obs(p.obs, p.table(), p.phase, want) > 0) == over and (sentinel_rows(p.obs, p.table()) > 0) == over
     first = p.nat.env.native.hand_ref_overflow()
-    assert first == p.py.hs.hand_ref_overflow == 1
+    assert first == p.py.hs.hand_ref_overflow == int(over)
     s = p.snap()
     s["current_round"]["hands_left"] = 1
-    p.inject(s)                                     # counted again (its own observation)
-    assert sentinel_rows(p.obs, p.table()) > 0
+    p.inject(s)                                     # counted again when above the cap (its own observation)
+    assert (sentinel_rows(p.obs, p.table()) > 0) == over
     p.step(min(p.index(PLAY), key=lambda i: len(p.table()[i][2])))     # the last hand, a short play: the run is lost
-    assert p.done and p.info["hand/ref_overflow"] == first + 1
+    assert p.done and p.info["hand/ref_overflow"] == 2 * first
 
 
 # ------------------------------------------------------------------------------------------------ H3
-def same_as_hand_cap_8(o8: dict, o16: dict, hand_len: int, where: str) -> None:
-    assert "hand_refs" not in o8 and set(o16) == set(o8) | {"hand_refs"}, where
+def same_as_hand_cap_8(o8: dict, o32: dict, hand_len: int, where: str) -> None:
+    assert "hand_refs" not in o8 and set(o32) == set(o8) | {"hand_refs"}, where
     for k in o8:
         if k == "hand_card":
-            assert o8[k].tobytes() == o16[k][:8].tobytes(), f"{where}: hand_card[:8]"
+            assert o8[k].tobytes() == o32[k][:8].tobytes(), f"{where}: hand_card[:8]"
         elif k == "entity_counts":
-            assert o8[k][1:].tobytes() == o16[k][1:].tobytes(), where
+            assert o8[k][1:].tobytes() == o32[k][1:].tobytes(), where
             if hand_len <= 8:
-                assert o8[k].tobytes() == o16[k].tobytes(), where
+                assert o8[k].tobytes() == o32[k].tobytes(), where
         else:
-            assert o8[k].tobytes() == o16[k].tobytes(), f"{where}: {k}"
+            assert o8[k].tobytes() == o32[k].tobytes(), f"{where}: {k}"
     if hand_len <= 8:
-        assert not o16["hand_card"][8:].any(), where
+        assert not o32["hand_card"][8:].any(), where
 
 
 @pytest.mark.parametrize("deal", DEALS[:6])
 def test_h3_same_state_native(deal):
     from native_env import make_native_env
-    e8, e16 = (make_native_env(seed_prefix="V31H", **dict(V31_FLAGS, hand_cap=h)) for h in (8, 16))
+    e8, e32 = (make_native_env(seed_prefix="V31H", **dict(V31_FLAGS, hand_cap=h)) for h in (8, 32))
     o8, _ = e8.reset(seed=deal)
-    o16, _ = e16.reset(seed=deal)
+    o32, _ = e32.reset(seed=deal)
     rng = np.random.default_rng(deal)
     for t in range(600):
-        assert e8.native.state_hash() == e16.native.state_hash() and e8.table_tuples() == e16.table_tuples()
-        assert np.array_equal(e8.action_masks(), e16.action_masks())
-        same_as_hand_cap_8(o8, o16, len(json.loads(e8.native.snapshot())["areas"]["hand"]), f"deal {deal} step {t}")
+        assert e8.native.state_hash() == e32.native.state_hash() and e8.table_tuples() == e32.table_tuples()
+        assert np.array_equal(e8.action_masks(), e32.action_masks())
+        same_as_hand_cap_8(o8, o32, len(json.loads(e8.native.snapshot())["areas"]["hand"]), f"deal {deal} step {t}")
         m = e8.action_masks()
         a = S.menu_driver(rng, m, e8.table_tuples(), o8) if m.any() else len(e8.table_tuples())
         o8, r8, te8, tr8, i8 = e8.step(a)
-        o16, r16, te16, tr16, i16 = e16.step(a)
-        assert (r8, te8, tr8) == (r16, te16, tr16)
-        assert i16.pop("hand/ref_overflow", 0) == 0 and _strict(i8) == _strict(i16), f"deal {deal} step {t}: info"
+        o32, r32, te32, tr32, i32 = e32.step(a)
+        assert (r8, te8, tr8) == (r32, te32, tr32)
+        assert i32.pop("hand/ref_overflow", 0) == 0 and _strict(i8) == _strict(i32), f"deal {deal} step {t}: info"
         if te8 or tr8:
-            same_as_hand_cap_8(o8, o16, 0, f"deal {deal} end")
+            same_as_hand_cap_8(o8, o32, 0, f"deal {deal} end")
             break
 
 
 def test_h3_same_state_injected_both_routes():
-    """The N1 states and states with 9 and 16 cards, on the Python and native routes at both hand caps."""
-    names = P.STATES[::3] + ["hand_small", "hand_small"]
-    for name, n in zip(names, [0] * len(P.STATES[::3]) + [9, 16]):
+    """The N1 states and states with 9, 16 and 32 cards, on the Python and native routes at both hand caps."""
+    names = P.STATES[::3] + ["hand_small"] * 3
+    for name, n in zip(names, [0] * len(P.STATES[::3]) + [9, 16, 32]):
         d = P._base(name)[0]  # noqa: SLF001
         if n:
             d = hand_to(d, n)
-        py12, nat12 = at_state(name)
-        for r8, r16 in ((P._py(), py12), (P._nat(), nat12)):  # noqa: SLF001
-            m8, m12 = P._member(r8, d), P._member(r16, d)  # noqa: SLF001
-            assert m8["table"] == m12["table"] and np.array_equal(m8["mask"], m12["mask"])
-            same_as_hand_cap_8(m8["obs"], m12["obs"], len(d["areas"]["hand"]), f"{d['phase']} {type(r8).__name__}")
+        py32, nat32 = at_state(name)
+        for r8, r32 in ((P._py(), py32), (P._nat(), nat32)):  # noqa: SLF001
+            m8, m32 = P._member(r8, d), P._member(r32, d)  # noqa: SLF001
+            assert m8["table"] == m32["table"] and np.array_equal(m8["mask"], m32["mask"])
+            same_as_hand_cap_8(m8["obs"], m32["obs"], len(d["areas"]["hand"]), f"{d['phase']} {type(r8).__name__}")
 
 
 # ------------------------------------------------------------------------------------------------ H4
@@ -441,17 +445,18 @@ def _big(name: str, n: int, down: list[int], stones: list[int]) -> tuple[dict, b
     return d, mark, pv.hidden_mode(d)
 
 
-#: hands past 8 cards with face-down and Stone cards past position 8 (one-based positions 10-16)
+#: hands past 8 cards with face-down and Stone cards past position 8 (one-based positions 9-28)
 H4_BIG = {"hand_small_12_stone": ("hand_small", 12, [], [10]),
           "wheel_down_14": ("wheel_down", 14, [9, 13], [11]),
-          "house_all_down_16": ("house_all_down", 16, [8, 9, 10, 11, 13, 14, 15], [12])}
+          "house_all_down_16": ("house_all_down", 16, [8, 9, 10, 11, 13, 14, 15], [12]),
+          "wheel_down_28": ("wheel_down", 28, [9, 13, 20, 27], [11, 24])}
 
 
 @pytest.mark.parametrize("name", P.STATES + list(H4_BIG))
-def test_h4_determinization_hand_cap_16(name):
-    """N1 (`test_v3_public.test_n1_determinization`) on the `hand_cap=16` routes, the table seed fixed: three
+def test_h4_determinization_hand_cap_32(name):
+    """N1 (`test_v3_public.test_n1_determinization`) on the `hand_cap=32` routes, the table seed fixed: three
     determinizations of each state (face-down cards exchanged with unseen ones, Stones rebased, the deck scrambled)
-    leave every key (hand_refs and the 16 rows included), the table and the mask bit-identical; both routes agree."""
+    leave every key (hand_refs and the 32 rows included), the table and the mask bit-identical; both routes agree."""
     if name in H4_BIG:
         base, n, down, stones = H4_BIG[name]
         d, mark, mode = _big(base, n, down, stones)

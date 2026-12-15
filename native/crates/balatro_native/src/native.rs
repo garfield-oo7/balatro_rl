@@ -15,7 +15,7 @@ use crate::public::{self, ObsVersion};
 use crate::shop::{self, OverCap};
 use crate::state::WrapperState;
 use crate::table;
-use crate::types::{ACTIONS_V3, Bounds, D_GLOBAL, HAND_CAPS, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
+use crate::types::{ACTIONS_V3, Bounds, D_GLOBAL, HAND_CAPS, HAND_ROWS_V31, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
 use jackdaw_core::state::Phase;
 
 /// SwapJokersLeft, the one action type `step_scripted` plays (shop26 Stage C, AO1's moves).
@@ -84,7 +84,7 @@ pub struct EnvConfig {
     pub reward_mode: RewardMode,
     /// v3 build plan 2.4: agent actions per shop visit before only the exit is legal (None: no cap).
     pub shop_visit_cap: Option<u32>,
-    /// v3.1 (`notes/decisions/v3/v31/build_plan.md` section 2): hand rows kept, 8 (v3.0, the default) or 16 (obs v3
+    /// v3.1 (`notes/decisions/v3/v31/build_plan.md` section 2): hand rows kept, 8 (v3.0, the default) or 32 (obs v3
     /// only), which also adds the `hand_refs` key.
     pub hand_cap: usize,
 }
@@ -132,9 +132,9 @@ impl EnvConfig {
         caps
     }
 
-    /// v3.1: `hand_cap=16` (16 hand rows and the `hand_refs` key).
+    /// v3.1: `hand_cap=32` (32 hand rows and the `hand_refs` key).
     pub fn hand_refs(&self) -> bool {
-        self.hand_cap == 16
+        self.hand_cap == HAND_ROWS_V31
     }
 
     /// RunWrapper's episode rules (reward mode and visit cap).
@@ -183,7 +183,7 @@ pub struct Obs {
     pub shop_refs: Option<shop::ShopRefs>,
     /// obs v3: the `v3` key (`D_V3` = 185 floats, build plan 2.1, `public::v3_key`), present only under v3.
     pub v3: Option<Vec<f32>>,
-    /// v3.1 `hand_cap=16`: `hand_refs` (436 x 6, `table::hand_refs_v31`).
+    /// v3.1 `hand_cap=32`: `hand_refs` (436 x 6, `table::hand_refs_v31`).
     pub hand_refs: Option<Vec<f32>>,
 }
 
@@ -214,7 +214,7 @@ pub struct NativeEnv {
     pub subsampled: i64,
     /// obs v3: shop-phase observations with a shop entry left without a ref (`ShopActionsWrapper.ref_overflow`).
     pub ref_overflow: i64,
-    /// v3.1 `hand_cap=16`: observations with a play/discard card past the 16 hand rows (the sentinel 17) this episode
+    /// v3.1 `hand_cap=32`: observations with a play/discard card past the 32 hand rows (the sentinel 33) this episode
     /// (`HandSummaryWrapper.hand_ref_overflow`).
     pub hand_ref_overflow: i64,
     /// The step cap the env was built with; `step_scripted` raises `base.max_steps` and `reset` restores this.

@@ -247,7 +247,7 @@ def test_v3_lockstep_legacy_reward_with_cap():
 
 # ------------------------------------------------------------------------------------------------ the v3 caps
 class PyV3(S.PyRoute):
-    """shop09_support's Python route (inject, table, mask) built with the v3 flags (or `flags`, e.g. `hand_cap=16`)."""
+    """shop09_support's Python route (inject, table, mask) built with the v3 flags (or `flags`, e.g. `hand_cap=32`)."""
 
     def __init__(self, flags: dict = V3_FLAGS):
         p = Py(**flags)

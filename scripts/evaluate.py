@@ -30,7 +30,7 @@ def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = T
     from public_view import check_version, is_public
     from v3_shapes import check_hand_cap
     check_version(obs_version)
-    check_hand_cap(hand_cap, obs_version)                                # v3.1: 16 hand rows and `hand_refs` (v3 only)
+    check_hand_cap(hand_cap, obs_version)                                # v3.1: 32 hand rows and `hand_refs` (v3 only)
     if is_public(obs_version) and not (honest_menu or discard_menu):
         raise ValueError(f"obs {obs_version} needs the honest stack (honest_menu or discard_menu)")
     if obs_version == "v3":

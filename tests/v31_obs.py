@@ -1,7 +1,7 @@
 """Test and benchmark inputs for V31Policy before the native hand_cap option lands (v3.1 build plan, Track P).
 
-`hand_cap16` turns real obs v3 observations (hand_cap 8) into the hand_cap 16 contract of build plan section 2:
-hand_card padded to 16 rows, entity_counts' hand high 16, and hand_refs (436, 6) rebuilt from slot_head.layout_tables
+`hand_cap32` turns real obs v3 observations (hand_cap 8) into the hand_cap 32 contract of build plan section 2:
+hand_card padded to 32 rows, entity_counts' hand high 32, and hand_refs (436, 6) rebuilt from slot_head.layout_tables
 (H1 says the native key equals it for hands of at most 8 cards); hand_refs is zero outside hand play and wherever
 slot_head turns its head off (a hand-size setting or a hand above 8 cards). `play` collects real observations from
 the native env with a mixed scripted player.
@@ -14,7 +14,7 @@ import torch as th
 
 from slot_head import N_SLOTS, slot_layout
 
-CAP = 16
+CAP = 32
 REF_WIDTH = 6
 
 
@@ -39,7 +39,7 @@ def refs_of(obs: dict[str, np.ndarray]) -> np.ndarray:
     return refs * on.numpy()[:, None, None]
 
 
-def hand_cap16(obs: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+def hand_cap32(obs: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
     out = dict(obs)
     hc = obs["hand_card"]
     out["hand_card"] = np.concatenate([hc, np.zeros((hc.shape[0], CAP - hc.shape[1], hc.shape[2]), hc.dtype)], 1)

@@ -193,7 +193,7 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
         from public_view import check_version
         self.obs_version = check_version(kwargs.pop("obs_version", "v1"))   # shop09 S9: v2/v3 reseed the table RNG per reset
         from v3_shapes import check_hand_cap, max_counts_v3
-        self.hand_cap = check_hand_cap(kwargs.pop("hand_cap", 8), self.obs_version)   # v3.1: 16 hand rows (v3 only)
+        self.hand_cap = check_hand_cap(kwargs.pop("hand_cap", 8), self.obs_version)   # v3.1: 32 hand rows (v3 only)
         self.max_counts_v3 = max_counts_v3(self.hand_cap)
         self._np_rng = np.random.default_rng()       # 42404f6 gymnasium_wrapper.py:238
         self._hand_memo: tuple | None = None
@@ -376,7 +376,7 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
 
 def v3_base_space(space, caps: tuple[int, ...] | None = None):
     """The base observation space with the v3 entity caps (`v3_shapes.MAX_COUNTS_V3`, or `caps`, e.g.
-    `max_counts_v3(16)`): joker (8, 15), consumable (4, 7), entity_counts high [8, 8, 4, 10, 5]; every other key as
+    `max_counts_v3(32)`): joker (8, 15), consumable (4, 7), entity_counts high [8, 8, 4, 10, 5]; every other key as
     upstream builds it."""
     import gymnasium as gym
     from v3_shapes import MAX_COUNTS_V3

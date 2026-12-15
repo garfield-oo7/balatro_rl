@@ -143,7 +143,7 @@ def make_base_env(max_steps: int = 600, seed_prefix: str = "TRAIN", reward_shapi
         seed_prefix=seed_prefix,
         reward_shaping=reward_shaping,
         obs_version=obs_version,          # shop09 (scripts/public_view.py): S9 in CompatGymEnv.reset
-        hand_cap=hand_cap,                # v3.1: 16 hand rows (obs v3 only)
+        hand_cap=hand_cap,                # v3.1: 32 hand rows (obs v3 only)
     )
 
 

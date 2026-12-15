@@ -360,10 +360,10 @@ def scrub_card_rows(rows: np.ndarray, cards: list) -> np.ndarray:
 
 
 def hand_refs_v31(table: list, phase: str) -> tuple[np.ndarray, bool]:
-    """v3.1 `hand_refs` (`hand_cap=16`, `v3_shapes.HAND_REFS_V3`) and whether a selected card was past the 16 hand rows.
+    """v3.1 `hand_refs` (`hand_cap=32`, `v3_shapes.HAND_REFS_V3`) and whether a selected card was past the 32 hand rows.
     Row i is `[kind, c1..c5]` for table entry i: kind 1 PlayHand, 2 Discard, 0 anything else; c the one-based hand
     positions of its cards in ascending order, 0 = absent; all zero outside hand play. A card past `HAND_ROWS_V31` (no
-    visible row) is written as `HAND_REF_SENTINEL` (17), so the card count and order stay right, and the flag is set
+    visible row) is written as `HAND_REF_SENTINEL` (33), so the card count and order stay right, and the flag is set
     (`hand/ref_overflow`). A play/discard entry at
     index 436 or later raises (the table rule keeps them first). Native twin: table.rs `hand_refs_v31`."""
     from v3_shapes import HAND_REF_SENTINEL, HAND_REFS_V3, HAND_ROWS_V31

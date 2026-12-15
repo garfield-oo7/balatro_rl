@@ -1,9 +1,9 @@
-"""V31Policy on the real `hand_cap=16` env (build plan sections 2-3): the policy tests in test_v31_policy.py feed it
+"""V31Policy on the real `hand_cap=32` env (build plan sections 2-3): the policy tests in test_v31_policy.py feed it
 8-row observations padded by tests/v31_obs.py, so they never show it a real hand above 8 cards. Here the space and
 observations come from the native env: natural play (hand play, shops, packs), an injected Turtle Bean hand of 13
-cards, and an injected 17-card hand whose `hand_refs` carry the sentinel 17 (Track N's helpers in
-test_v31_hand_cap.py). The policy's hand head is woken (its output layer starts at zero, which would make every slot
-logit the menu bias alone).
+cards, an injected 17-card hand (every card visible) and a drawn 33-card hand whose `hand_refs` carry the sentinel
+33 (Track N's helpers in test_v31_hand_cap.py). The policy's hand head is woken (its output layer starts at zero,
+which would make every slot logit the menu bias alone).
 
 Deals: 1095000-1095099 (this file's block).
 """
@@ -20,7 +20,7 @@ import torch as th  # noqa: E402
 import shop09_support as S  # noqa: E402  (puts scripts/ on the path)
 from slot_head import G_HAND_SIZE, slot_layout  # noqa: E402
 from test_v3_actions import add, to_hand  # noqa: E402
-from test_v31_hand_cap import HAND_SETUPS, SENTINEL, V31_FLAGS, pair31  # noqa: E402
+from test_v31_hand_cap import HAND_SETUPS, ROWS, SENTINEL, V31_FLAGS, pair31  # noqa: E402
 from test_v31_policy import HAND, PACK, SHOP, outputs, policy, raw_logits  # noqa: E402
 from v31_obs import refs_of  # noqa: E402
 from v31_policy import slot_features_n  # noqa: E402
@@ -28,12 +28,13 @@ from v31_policy import slot_features_n  # noqa: E402
 th.set_num_threads(1)
 N_REFS = 436
 STATES = {"turtle_bean_13": (1095010, HAND_SETUPS["turtle_bean_13"][0], 13),
-          "drawn_17": (1095011, ["j_turtle_bean", "j_juggler", "j_juggler", "j_troubadour"], 17)}
+          "drawn_17": (1095011, ["j_turtle_bean", "j_juggler", "j_juggler", "j_troubadour"], 17),
+          "drawn_33": (1095012, ["j_turtle_bean"] * 5, 33)}
 
 
 @pytest.fixture(scope="module")
 def natural():
-    """400 decisions of one native hand_cap 16 env (v3 reward, visit cap 30) under the seeded menu driver, its masks
+    """400 decisions of one native hand_cap 32 env (v3 reward, visit cap 30) under the seeded menu driver, its masks
     and the env's own observation space."""
     from native_vec_env import NativeVecEnv
     ve = NativeVecEnv(["V31R"], threads=1, reward_mode="v3", shop_visit_cap=30, max_steps=1000, **V31_FLAGS)
@@ -96,7 +97,7 @@ def test_real_space_and_natural_play(natural):
 @pytest.mark.parametrize("name", list(STATES))
 def test_big_real_hand_outputs_and_card_count(natural, name):
     """Finite logits on every legal play/discard and a value; mass only on legal actions; each slot's card count (hand
-    head input, column 64) is its table entry's, a card past row 16 (sentinel 17) included; dropping the sentinel from
+    head input, column 64) is its table entry's, a card past row 32 (sentinel 33) included; dropping the sentinel from
     hand_refs moves exactly the sentinel slots' head logits."""
     p, obs = state(name)
     pol = woken(natural[0])
@@ -114,7 +115,7 @@ def test_big_real_hand_outputs_and_card_count(natural, name):
     want = [len(table[i][2]) for i in idx]
     assert f[:, 64].tolist() == want == np.count_nonzero(refs[idx, 1:], axis=1).tolist()
     sentinel = (refs[:, 1:] == SENTINEL).any(1)
-    assert sentinel.any() == (STATES[name][2] > 16)
+    assert sentinel.any() == (STATES[name][2] > ROWS)
     latent, menu = latent_menu(pol, obs)
     a, z = head(pol, obs, latent, menu)
     assert th.isfinite(z).all()

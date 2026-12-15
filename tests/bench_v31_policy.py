@@ -3,7 +3,7 @@
     .venvs/py-v31/bin/python tests/bench_v31_policy.py [--driver MODEL.zip] [--n 2048] [--policies v3 v31] [--hand-only]
 
 Plays --n decisions (with --hand-only, the first --n hand-play decisions) of the native obs v3 env (the --driver model sampling, else tests/v31_obs.py's scripted player),
-gives V31Policy the hand_cap 16 view of them (tests/v31_obs.py), and times on 2 torch threads, fresh weights:
+gives V31Policy the hand_cap 32 view of them (tests/v31_obs.py), and times on 2 torch threads, fresh weights:
     minibatch   evaluate_actions on all --n decisions + PPO-style loss backward + optimizer step (one PPO minibatch)
     rollout     forward on 8 decisions under no_grad (one vector step of the 8-lane recipe)
 Prints the phase mix, populated hand and shop rows per decision, median milliseconds, parameter counts and peak RSS.
@@ -100,7 +100,7 @@ def main() -> None:
     th.set_num_threads(2)
     import gymnasium as gym
     from v3_policy import V3Policy
-    from v31_obs import hand_cap16, play, v31_space
+    from v31_obs import hand_cap32, play, v31_space
     from v31_policy import V31Policy
     n = 4 * args.n if args.hand_only else args.n
     obs, masks = drive(args.driver, n) if args.driver else play(n)
@@ -108,15 +108,15 @@ def main() -> None:
         keep = np.flatnonzero(obs["global"][:, 1] > 0.5)[:args.n]
         assert len(keep) == args.n, f"only {len(keep)} hand-play decisions in {n}"
         obs, masks = {k: v[keep] for k, v in obs.items()}, masks[keep]
-    obs16 = hand_cap16(obs)
+    obs32 = hand_cap32(obs)
     g = obs["global"]
     hand = g[:, 1] > 0.5
     print(f"driver {args.driver or 'scripted (tests/v31_obs.play)'}; {args.n} decisions: hand play {hand.sum()}, "
           f"shop {(g[:, 3] > 0.5).sum()}, pack {(g[:, 4] > 0.5).sum()}, other {args.n - hand.sum() - ((g[:, 3] > 0.5) | (g[:, 4] > 0.5)).sum()}; "
-          f"populated hand slots per decision {(obs16['hand_refs'][..., 0] > 0).sum() / args.n:.1f} "
-          f"(per hand-play decision {(obs16['hand_refs'][..., 0] > 0).sum() / max(1, hand.sum()):.1f}), "
+          f"populated hand slots per decision {(obs32['hand_refs'][..., 0] > 0).sum() / args.n:.1f} "
+          f"(per hand-play decision {(obs32['hand_refs'][..., 0] > 0).sum() / max(1, hand.sum()):.1f}), "
           f"shop rows per decision {(obs['shop_refs'][..., 0] > 0).sum() / args.n:.1f}; "
-          f"first 8: hand slots {(obs16['hand_refs'][:8, :, 0] > 0).sum()}, shop rows {(obs['shop_refs'][:8, :, 0] > 0).sum()}")
+          f"first 8: hand slots {(obs32['hand_refs'][:8, :, 0] > 0).sum()}, shop rows {(obs['shop_refs'][:8, :, 0] > 0).sum()}")
     e = env()
     space = e.observation_space
     e.close()
@@ -128,7 +128,7 @@ def main() -> None:
         else:
             sp = v31_space(space)
             pol = V31Policy(sp, gym.spaces.Discrete(sp["menu"].shape[0]), lambda _: 3e-4)
-            r = bench("V31Policy", pol, obs16, masks, args.reps)
+            r = bench("V31Policy", pol, obs32, masks, args.reps)
         print(f"{r['policy']}: minibatch {r['minibatch_ms']:.1f} ms, rollout(8) {r['rollout8_ms']:.2f} ms, "
               f"params {r['params']:,} {r['by_module']}")
     print(f"peak RSS {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**30:.2f} GiB")

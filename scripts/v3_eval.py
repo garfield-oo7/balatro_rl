@@ -29,7 +29,7 @@ V3AO1 (the network makes every decision; AO1 reorders the jokers at the shop exi
   game row recorded `skips` and `vouchers`), the win rate by the game's SkipBlind count (0, 1, 2, 3+; games without a
   mechanics row left out; descriptive only, since a game that lasts longer has more blinds to skip), median dollars
   at entry over the shop visits of Ante 5 and of Ante 8; v3.1 hand sizes (obs v3 copies; "absent" otherwise): the
-  longest hand seen, the agent's hand-play decisions with more than 8 and more than 16 cards in hand, the env's
+  longest hand seen, the agent's hand-play decisions with more than 8 and more than 32 cards in hand, the env's
   `hand/ref_overflow` total ("absent" until the env reports it), and the win rate of the games with and without a hand
   above 8 cards (descriptive). Pooled adds the copy-level mean and sample sd of mean blinds
   and win rate (a recipe is judged across its copies) and the deal-paired counts (each deal played by every copy).
@@ -73,7 +73,7 @@ class MechanicsWrapper(gym.Wrapper):
     and Big in state Select) and tag, all read before the step, and keeps the end flags (`run/forced_exits`,
     truncated). Scripted steps (AO1's swaps, `RunWrapper.scripted`) are not counted. Under obs v3 it also keeps the
     v3.1 hand sizes (`hand`): the longest hand at an agent hand-play decision (`v3[V3_HAND]` * 16, read from the
-    snapshot at 16 or more, where that clips) and the decisions with more than 8 and more than 16 cards; the game's
+    snapshot at 16 or more, where that clips) and the decisions with more than 8 and more than 32 cards; the game's
     `hand/ref_overflow` is read from its last step's info, as the trainer's gate reads it. Every call passes through
     unchanged."""
 
@@ -89,7 +89,7 @@ class MechanicsWrapper(gym.Wrapper):
         self.vouchers: Counter = Counter()
         self.skips: list[dict] = []
         self.end: dict = {}
-        self.hand: dict = {"max_hand_len": None, "hand_over_8": None, "hand_over_16": None}
+        self.hand: dict = {"max_hand_len": None, "hand_over_8": None, "hand_over_32": None}
         self._obs: dict | None = None
 
     def action_masks(self):
@@ -120,7 +120,7 @@ class MechanicsWrapper(gym.Wrapper):
             return
         h = self.hand
         if h["max_hand_len"] is None:
-            h.update(max_hand_len=0, hand_over_8=0, hand_over_16=0)
+            h.update(max_hand_len=0, hand_over_8=0, hand_over_32=0)
         if o["global"][G_PHASE_HAND] < 0.5:
             return
         n = int(round(float(o["v3"][V3_HAND]) * 16))
@@ -129,7 +129,7 @@ class MechanicsWrapper(gym.Wrapper):
             n = len(rs3.snapshot_of(rw.cache).raw.get("hand") or [])
         h["max_hand_len"] = max(h["max_hand_len"], n)
         h["hand_over_8"] += n > 8
-        h["hand_over_16"] += n > 16
+        h["hand_over_32"] += n > 32
 
     def _count(self, rw, a: int) -> None:
         from jackdaw.env import ActionType
@@ -202,7 +202,7 @@ def env_flags(args: dict) -> dict:
         flags["reward_mode"] = args["reward"]
     if args.get("shop_visit_cap") is not None:
         flags["shop_visit_cap"] = int(args["shop_visit_cap"])
-    if int(args.get("hand_cap", 8)) != 8:              # v3.1 (--hand-cap 16); 8 stays absent, so v3.0 flags are unchanged
+    if int(args.get("hand_cap", 8)) != 8:              # v3.1 (--hand-cap 32); 8 stays absent, so v3.0 flags are unchanged
         flags["hand_cap"] = int(args["hand_cap"])
     if flags["obs_version"] == "v3" and not {"reward_mode", "shop_visit_cap"} <= set(flags):
         raise SystemExit("an obs v3 run's manifest must record --reward and --shop-visit-cap")
@@ -413,7 +413,7 @@ def readout(games: list[dict]) -> dict:
                               for b, (k, w) in by_skips.items()},
         "max_hand_len": max((g["mech"]["max_hand_len"] for g in sized), default=None),
         "hand_decisions_over_8": sum(g["mech"]["hand_over_8"] for g in sized) if sized else None,
-        "hand_decisions_over_16": sum(g["mech"]["hand_over_16"] for g in sized) if sized else None,
+        "hand_decisions_over_32": sum(g["mech"]["hand_over_32"] for g in sized) if sized else None,
         "hand_ref_overflow": None if not over or any(o is None for o in over) else int(sum(over)),
         "win_rate_by_hand_above_8": by_hand if sized else None,
         "median_dollars_ante5_shop": _median([v["dollars_in"] for v in visits if int(v["ante"]) == 5]),

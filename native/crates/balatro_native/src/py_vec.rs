@@ -372,13 +372,13 @@ impl PyNativeVecEnv {
         Ok(self.vec()?.env(i).cfg.shop_visit_cap)
     }
 
-    /// v3.1: env i's hand rows kept (8 or 16).
+    /// v3.1: env i's hand rows kept (8 or 32).
     fn hand_cap(&self, i: usize) -> PyResult<usize> {
         let i = self.index(i)?;
         Ok(self.vec()?.env(i).cfg.hand_cap)
     }
 
-    /// v3.1 `hand_cap=16`: env i's `hand/ref_overflow` count this episode.
+    /// v3.1 `hand_cap=32`: env i's `hand/ref_overflow` count this episode.
     fn hand_ref_overflow(&self, i: usize) -> PyResult<i64> {
         let i = self.index(i)?;
         Ok(self.vec()?.env(i).hand_ref_overflow)

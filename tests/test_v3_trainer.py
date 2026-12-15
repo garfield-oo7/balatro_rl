@@ -268,23 +268,24 @@ def test_recipe_command_lines_parse():
     assert {k for k in vars(v3) if vars(v3)[k] != vars(a2)[k]} == {"gamma", "gae_lambda", "run_name"}
 
 
-V31 = [*ABLATION_A2, "--hand-cap", "16"]                                 # v3.1 build plan 4: A2 + v31 + hand_cap 16
+V31 = [*ABLATION_A2, "--hand-cap", "32"]                                 # v3.1 build plan 4: A2 + v31 + hand_cap 32
 V31[V31.index("--policy") + 1] = "v31"
 V31[V31.index("v3_0_short_s1")] = "v3_1_s1"
 
 
 def test_v31_recipe_is_a2_with_the_policy_and_hand_cap():
     a2, v31 = vars(parse(ABLATION_A2)), vars(parse(V31))
-    assert (v31["policy"], v31["hand_cap"], v31["run_name"]) == ("v31", 16, "v3_1_s1")
+    assert (v31["policy"], v31["hand_cap"], v31["run_name"]) == ("v31", 32, "v3_1_s1")
     assert {k for k in a2.keys() | v31.keys() if a2.get(k) != v31.get(k)} == {"policy", "hand_cap", "run_name"}
 
 
 @pytest.mark.parametrize("argv, match", [
-    (["--policy", "v31"], "--policy v31 reads obs v3 with --hand-cap 16"),
-    (["--policy", "v31", "--hand-cap", "8"], "--policy v31 reads obs v3 with --hand-cap 16"),
-    (["--policy", "v31", "--hand-cap", "16", "--obs-version", "v2"], "--policy v31 reads obs v3 with --hand-cap 16"),
-    (["--policy", "v3", "--hand-cap", "16"], "--policy v3 reads obs v3 with --hand-cap 8"),
-    (["--hand-cap", "16"], "need --policy v3"),
+    (["--policy", "v31"], "--policy v31 reads obs v3 with --hand-cap 32"),
+    (["--policy", "v31", "--hand-cap", "8"], "--policy v31 reads obs v3 with --hand-cap 32"),
+    (["--policy", "v31", "--hand-cap", "32", "--obs-version", "v2"], "--policy v31 reads obs v3 with --hand-cap 32"),
+    (["--policy", "v3", "--hand-cap", "32"], "--policy v3 reads obs v3 with --hand-cap 8"),
+    (["--hand-cap", "32"], "need --policy v3"),
+    (["--policy", "v31", "--hand-cap", "16"], "invalid choice: '16' (choose from '8', '32')"),
 ])
 def test_hand_cap_refusals(argv, match, capsys):
     base = ["--native", "--discard-menu", "--shop-actions", "--seed-in-prefix", "--obs-version", "v3", "--actions", "2304",
@@ -299,11 +300,11 @@ NEEDS_HAND_CAP = pytest.mark.skipif(not HAS_HAND_CAP, reason="NativeVecEnv has n
 
 
 def v31_argv() -> list[str]:
-    """BASE on obs v3 with --policy v31 --hand-cap 16 (the short-run flags of the v3 tests)."""
+    """BASE on obs v3 with --policy v31 --hand-cap 32 (the short-run flags of the v3 tests)."""
     argv = [a if a != "v2" else "v3" for a in BASE]
     argv[argv.index("--actions") + 1] = str(V.ACTIONS_V3)
     argv[argv.index("--policy") + 1] = "v31"
-    return [*argv, "--hand-cap", "16"]
+    return [*argv, "--hand-cap", "32"]
 
 
 @pytest.mark.skipif(HAS_HAND_CAP, reason="this NativeVecEnv has hand_cap (Track N merged)")
@@ -314,21 +315,21 @@ def test_hand_cap_refused_loudly_without_the_native_argument():
 
 @NEEDS_HAND_CAP
 def test_a1_fresh_v31_trains_saves_and_reloads(monkeypatch, tmp_path):
-    """T1: a fresh --policy v31 --hand-cap 16 run builds V31Policy on the hand_cap 16 env, records both in the
+    """T1: a fresh --policy v31 --hand-cap 32 run builds V31Policy on the hand_cap 32 env, records both in the
     manifest and its effective check, and its final.zip loads in a fresh process with only scripts/ on sys.path."""
     run_main(monkeypatch, tmp_path, [*v31_argv(), "--n-steps", "64", "--timesteps", "128", "--run-name", "v31a1"])
     out = run_folder(tmp_path, "v31a1")
     man = json.loads((out / "manifest.json").read_text())
     eff = man["effective"]["v3"]
-    assert (eff["policy"], eff["hand_cap"], eff["net_arch"]) == ("V31Policy", 16, {"pi": [256, 256], "vf": [256, 256]})
-    assert (man["args"]["policy"], man["args"]["hand_cap"], man["v3"]["policy"]) == ("v31", 16, "V31Policy")
+    assert (eff["policy"], eff["hand_cap"], eff["net_arch"]) == ("V31Policy", 32, {"pi": [256, 256], "vf": [256, 256]})
+    assert (man["args"]["policy"], man["args"]["hand_cap"], man["v3"]["policy"]) == ("v31", 32, "V31Policy")
     assert set(man["v3"]["module_sha256"]) == {"v3_policy", "v31_policy", "v3_train"}
     load = ("import sys; sys.path.insert(0, sys.argv[1]); from sb3_contrib import MaskablePPO; "
             "m = MaskablePPO.load(sys.argv[2], device='cpu'); "
             "print(type(m.policy).__name__, m.observation_space['hand_card'].shape[0], 'hand_refs' in m.observation_space.spaces)")
     got = subprocess.run([sys.executable, "-c", load, str(ROOT / "scripts"), str(out / "final.zip")], capture_output=True,
                          text=True, check=True).stdout.split()
-    assert got[-3:] == ["V31Policy", "16", "True"]
+    assert got[-3:] == ["V31Policy", "32", "True"]
 
 
 @NEEDS_HAND_CAP
@@ -338,10 +339,12 @@ def test_resume_of_a_v31_run_as_a_v3_run_is_refused_before_any_write(monkeypatch
     files = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
     argv = [*v31_argv(), "--n-steps", "32", "--timesteps", "128", "--run-name", "v31r", "--resume",
             str(out / "ckpt/ppo_64_steps.zip")]
+    cap = argv.index("--hand-cap")                           # by position: "32" is also --n-steps' value
+    argv = [{"v31": "v3"}.get(a, a) for a in argv[:cap] + argv[cap + 2:]]
     with pytest.raises(SystemExit):                          # --policy v3, hand_cap 8 by absence: V3Policy's recipe
-        run_main(monkeypatch, tmp_path, [{"v31": "v3"}.get(a, a) for a in argv if a not in ("--hand-cap", "16")])
+        run_main(monkeypatch, tmp_path, argv)
     err = capsys.readouterr().err
-    assert "flags differ from the first launch" in err and "'hand_cap': (16, None)" in err and "'policy': ('v31', 'v3')" in err
+    assert "flags differ from the first launch" in err and "'hand_cap': (32, None)" in err and "'policy': ('v31', 'v3')" in err
     assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
 
 
@@ -556,12 +559,12 @@ def test_n4_with_the_v3_episode_rules(monkeypatch, tmp_path):
 
 @NEEDS_HAND_CAP
 def test_n4_v31_with_the_v3_episode_rules(monkeypatch, tmp_path):
-    """T1: N4 (interrupted + resumed == straight) for --policy v31 --hand-cap 16 with the recipe's episode rules."""
+    """T1: N4 (interrupted + resumed == straight) for --policy v31 --hand-cap 32 with the recipe's episode rules."""
     if not HAS_SETTER:
         pytest.skip("needs S0's obs v3 module with set_episode_count")
     B = n4_stop_and_resume(monkeypatch, tmp_path, [*v31_argv(), *S3_ARGS])
     eff = json.loads((B / "manifest.json").read_text())["recoveries"][-1]["effective"]["v3"]
-    assert (eff["policy"], eff["hand_cap"]) == ("V31Policy", 16)
+    assert (eff["policy"], eff["hand_cap"]) == ("V31Policy", 32)
 
 
 def n4_stop_and_resume(monkeypatch, tmp_path, argv: list[str]) -> Path:

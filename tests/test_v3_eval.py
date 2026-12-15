@@ -238,18 +238,18 @@ def test_v3_flags_refused_until_make_env_takes_them(tmp_path, monkeypatch):
 
 
 V31_ARGS = {**V2_ARGS, "obs_version": "v3", "reward": "v3", "shop_visit_cap": 30, "max_steps": 1000, "actions": 2304,
-            "policy": "v31", "hand_cap": 16}
+            "policy": "v31", "hand_cap": 32}
 
 
 def test_hand_cap_from_the_manifest_into_the_flags(tmp_path):
-    """v3.1 build plan 4: hand_cap 16 reaches make_env's flags (and so the identity); 8, given or absent, adds nothing,
+    """v3.1 build plan 4: hand_cap 32 reaches make_env's flags (and so the identity); 8, given or absent, adds nothing,
     so every v3.0 copy keeps its flags; a recovery that changes it is refused."""
-    assert ve.env_flags(V31_ARGS)["hand_cap"] == 16
+    assert ve.env_flags(V31_ARGS)["hand_cap"] == 32
     assert ve.env_flags({**V31_ARGS, "hand_cap": 8}) == ve.env_flags({k: v for k, v in V31_ARGS.items() if k != "hand_cap"})
     assert "hand_cap" not in ve.env_flags({**V31_ARGS, "hand_cap": 8})
     eng = {"obs_version": "v3"}
     p = write_run(tmp_path, "v3_1_s1", V31_ARGS, engine=eng, recoveries=[{"args": {**V31_ARGS, "hand_cap": 8}, "engine": eng}])
-    with pytest.raises(SystemExit, match="recovery 1 changes env flags {'hand_cap': \\(16, 8\\)}"):
+    with pytest.raises(SystemExit, match="recovery 1 changes env flags {'hand_cap': \\(32, 8\\)}"):
         ve.copy_spec(p)
 
 
@@ -489,16 +489,16 @@ def test_readout_on_real_games():
 # ------------------------------------------------------------------------------------ v3.1 hand sizes (amendment 2)
 def test_readout_hand_sizes_and_wins_by_a_hand_above_8():
     d = copy.deepcopy(DATA)
-    sizes = {"run_s1": [(13, 4, 0, 2), (8, 0, 0, 0), (8, 0, 0, 0)], "run_s2": [(9, 1, 0, 0), (8, 0, 0, 0), (17, 3, 1, 0)]}
+    sizes = {"run_s1": [(13, 4, 0, 2), (8, 0, 0, 0), (8, 0, 0, 0)], "run_s2": [(9, 1, 0, 0), (8, 0, 0, 0), (33, 3, 1, 0)]}
     for r in d["results"]:
-        for m, (mx, o8, o16, ov) in zip(r["mech"], sizes[r["agent"]]):
-            m.update(max_hand_len=mx, hand_over_8=o8, hand_over_16=o16, hand_ref_overflow=ov)
+        for m, (mx, o8, o32, ov) in zip(r["mech"], sizes[r["agent"]]):
+            m.update(max_hand_len=mx, hand_over_8=o8, hand_over_32=o32, hand_ref_overflow=ov)
     s = ve.summarize(d)
     c1, p = s["copies"]["run_s1"], s["pooled"]
-    assert (c1["max_hand_len"], c1["hand_decisions_over_8"], c1["hand_decisions_over_16"], c1["hand_ref_overflow"]) == (13, 4, 0, 2)
+    assert (c1["max_hand_len"], c1["hand_decisions_over_8"], c1["hand_decisions_over_32"], c1["hand_ref_overflow"]) == (13, 4, 0, 2)
     assert c1["win_rate_by_hand_above_8"] == {"above_8": {"games": 1, "wins": 1, "win_rate": 1.0},
                                               "at_most_8": {"games": 2, "wins": 0, "win_rate": 0.0}}
-    assert (p["max_hand_len"], p["hand_decisions_over_16"], p["hand_ref_overflow"]) == (17, 1, 2)
+    assert (p["max_hand_len"], p["hand_decisions_over_32"], p["hand_ref_overflow"]) == (33, 1, 2)
     assert p["win_rate_by_hand_above_8"]["above_8"] == {"games": 3, "wins": 2, "win_rate": 2 / 3}
     plain = ve.summarize(copy.deepcopy(DATA))["pooled"]                  # outputs written before amendment 2
     assert (plain["max_hand_len"], plain["hand_ref_overflow"], plain["win_rate_by_hand_above_8"]) == (None, None, None)
@@ -524,7 +524,7 @@ def test_mechanics_wrapper_counts_hand_sizes_on_obs_v3():
         if term or trunc:
             break
     h = mech.game_row(1098070)
-    assert decisions > 10 and h["max_hand_len"] >= 8 and h["hand_over_16"] == 0 and h.get("hand_ref_overflow") is None
+    assert decisions > 10 and h["max_hand_len"] >= 8 and h["hand_over_32"] == 0 and h.get("hand_ref_overflow") is None
     assert h["hand_over_8"] <= decisions
     mech._obs = {**mech._obs, "global": obs["global"].copy(), "v3": obs["v3"].copy()}   # noqa: SLF001
     mech._obs["global"][1], mech._obs["v3"][V3_HAND] = 1.0, 1.0
