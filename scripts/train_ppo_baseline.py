@@ -12,6 +12,7 @@ Then:
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import time
 from collections import deque
@@ -538,8 +539,12 @@ def build_parser() -> argparse.ArgumentParser:
                    "joker reorder layer around the native vector (needs --native; not with the other layers)")
     # v3.0 (notes/decisions/v3/build_plan.md 2.7). Absent from args unless given, so every earlier manifest and argument
     # list is unchanged.
-    p.add_argument("--policy", choices=("v3",), default=argparse.SUPPRESS, help="v3: V3Policy (scripts/v3_policy.py) "
-                   "from scratch, update-boundary resume bundles (scripts/v3_train.py) and the fail-loud checks")
+    p.add_argument("--policy", choices=tuple(V3_POLICIES), default=argparse.SUPPRESS, help="v3: V3Policy (scripts/v3_policy.py); "
+                   "v31: V31Policy (scripts/v31_policy.py, v3.1 build plan 3); either from scratch, with update-boundary "
+                   "resume bundles (scripts/v3_train.py) and the fail-loud checks")
+    p.add_argument("--hand-cap", type=int, choices=(8, 12), default=argparse.SUPPRESS, help="v3.1: hand rows of obs v3 "
+                   "(12 adds hand_refs; --policy v31 needs 12, --policy v3 takes 8). Absent = 8, and the manifest "
+                   "stays as before")
     p.add_argument("--gae-lambda", type=float, default=argparse.SUPPRESS, help="GAE lambda (absent: SB3's 0.95)")
     p.add_argument("--lr-schedule", choices=V3_LR_KINDS, default=argparse.SUPPRESS, help="v3: --lr to --lr-final over "
                    "--schedule-steps, keyed on num_timesteps (absent: constant)")
@@ -564,7 +569,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "linear")
 V3_CLIP_REWARD = 10.0
-V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "norm_reward", "stop_at", "ckpt_updates")
+V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "norm_reward", "stop_at", "ckpt_updates",
+           "hand_cap")
+# --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
+V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 12)}
 V3_REFUSED = ("raw", "legacy_encoding", "hand_features", "scored_menu", "shop_swaps", "am_rule", "pack_rules", "freeze_trunk",
               "late_starts", "teacher_labels", "shop_teacher")
 # a --resume of a v3 run may change only these; every other flag must equal the first launch's (build plan 2.7)
@@ -573,7 +581,17 @@ V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "stop_at", "t
 
 
 def is_v3(args) -> bool:
-    return getattr(args, "policy", None) == "v3"
+    """--policy v3 or v31: the v3 trainer (bundles, schedules, resume and effective checks)."""
+    return getattr(args, "policy", None) in V3_POLICIES
+
+
+def hand_cap(args) -> int:
+    return getattr(args, "hand_cap", 8)
+
+
+def v3_policy_class(args):
+    module, name, _ = V3_POLICIES[args.policy]
+    return getattr(importlib.import_module(module), name)
 
 
 def check_v3_args(p, args) -> None:
@@ -595,6 +613,10 @@ def check_v3_args(p, args) -> None:
         bad.append("activation (V3Policy uses SiLU)")
     if bad:
         p.error(f"--policy v3 is not combined with {', '.join('--' + f.replace('_', '-') for f in bad)}")
+    want_cap = V3_POLICIES[args.policy][2]
+    if hand_cap(args) != want_cap or (hasattr(args, "hand_cap") and obs_version(args) != "v3"):
+        p.error(f"--policy {args.policy} reads obs v3 with --hand-cap {want_cap} (8 is the default); this command has "
+                f"--obs-version {obs_version(args)} --hand-cap {hand_cap(args)}")
     if (args.n_envs * args.n_steps) % args.batch_size:
         p.error(f"--policy v3: n_envs x n_steps = {args.n_envs * args.n_steps} is not a multiple of --batch-size "
                 f"{args.batch_size} (SB3 would train on a short tail batch)")
@@ -630,7 +652,7 @@ def check_effective_v3(model, args, sched) -> dict:
     import v3_train as v3t
     from joker_order_layer import JokerOrderLayer
     from stable_baselines3.common.vec_env import VecNormalize
-    from v3_policy import NET_ARCH
+    net_arch = importlib.import_module(V3_POLICIES[args.policy][0]).NET_ARCH
     arch = lambda a: {"pi": list(a["pi"]), "vf": list(a["vf"])} if isinstance(a, dict) else {"pi": list(a), "vf": list(a)}  # noqa: E731
     env = model.get_env()
     vn, jl = v3t.layer_of(env, VecNormalize), v3t.layer_of(env, JokerOrderLayer)
@@ -640,22 +662,22 @@ def check_effective_v3(model, args, sched) -> dict:
             "n_steps": model.n_steps, "batch_size": model.batch_size, "n_epochs": model.n_epochs, "n_envs": model.n_envs,
             "learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "obs_version": v3t.base_of(env).obs_version,
             "joker_layer": None if jl is None else jl.mode, "joker_exposure": None if jl is None else jl.exposure,
-            "net_arch": arch(model.policy.net_arch),
+            "net_arch": arch(model.policy.net_arch), "hand_cap": env.observation_space["hand_card"].shape[0],
             "norm_reward": None if vn is None else [vn.norm_obs, vn.norm_reward, vn.clip_reward, vn.gamma],
             "reward_mode": [vec.reward_mode(i) for i in range(n)], "shop_visit_cap": [vec.shop_visit_cap(i) for i in range(n)],
             "max_steps": [int(vec.configured_max_steps(i)) for i in range(n)]}
-    want = {"policy": "V3Policy", "gamma": args.gamma, "gae_lambda": getattr(args, "gae_lambda", 0.95),
+    want = {"policy": V3_POLICIES[args.policy][1], "gamma": args.gamma, "gae_lambda": getattr(args, "gae_lambda", 0.95),
             "n_steps": args.n_steps, "batch_size": args.batch_size, "n_epochs": args.n_epochs, "n_envs": args.n_envs,
             "learning_rate": sched.lr_at(t), "ent_coef": sched.ent_at(t), "obs_version": obs_version(args),
             "joker_layer": getattr(args, "joker_layer", None),
             "joker_exposure": False if getattr(args, "joker_layer", None) else None,      # v3: trimmed AO1 (build_plan 2.8)
-            "net_arch": arch(policy_kwargs_of(args).get("net_arch", NET_ARCH)),
+            "net_arch": arch(policy_kwargs_of(args).get("net_arch", net_arch)), "hand_cap": hand_cap(args),
             "norm_reward": [False, True, V3_CLIP_REWARD, args.gamma] if getattr(args, "norm_reward", False) else None,
             "reward_mode": [getattr(args, "reward", "legacy")] * n, "shop_visit_cap": [getattr(args, "shop_visit_cap", None)] * n,
             "max_steps": [args.max_steps] * n}
     bad = {k: (want[k], have[k]) for k in want if want[k] != have[k]}
     if bad:
-        raise SystemExit(f"--policy v3: the model or env differs from the flags and manifest (want, have): {bad}")
+        raise SystemExit(f"--policy {args.policy}: the model or env differs from the flags and manifest (want, have): {bad}")
     return {**have, "num_timesteps": t}
 
 
@@ -885,6 +907,11 @@ def native_vec_env(args, prefix: str, cls=None, **extra):
                 raise SystemExit(f"--{flag.replace('_', '-')}: this NativeVecEnv has no {name} argument (build plan S0 "
                                  "not in this checkout); refusing rather than ignoring it")
             kw[name] = getattr(args, flag)
+    if hand_cap(args) != 8:                        # v3.1: only when not 8, so every earlier call is unchanged
+        if "hand_cap" not in params:
+            raise SystemExit("--hand-cap: this NativeVecEnv has no hand_cap argument (v3.1 Track N not in this "
+                             "checkout); refusing rather than ignoring it")
+        kw["hand_cap"] = hand_cap(args)
     return (cls or NativeVecEnv)([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
                         actions=args.actions, max_steps=args.max_steps, discard_draws=args.discard_draws,
                         threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions,
@@ -973,8 +1000,9 @@ def main() -> None:
         args.honest_menu = True
     bundle = None
     first = out / "manifest.json"
-    if args.resume and first.exists() and not is_v3(args) and (json.loads(first.read_text()).get("args") or {}).get("policy") == "v3":
-        p.error("--resume: the run was launched with --policy v3; resume it with the first launch's flags")
+    was_policy = (json.loads(first.read_text()).get("args") or {}).get("policy") if args.resume and first.exists() else None
+    if was_policy in V3_POLICIES and not is_v3(args):
+        p.error(f"--resume: the run was launched with --policy {was_policy}; resume it with the first launch's flags")
     if is_v3(args):
         import v3_train as v3t
         sched = v3t.schedules_of(args)
@@ -1045,14 +1073,15 @@ def main() -> None:
     if hasattr(args, "joker_layer"):
         manifest["joker_layer"] = joker.config()
     if is_v3(args):
-        import v3_policy
+        policy_modules = sorted({"v3_policy", V3_POLICIES[args.policy][0]})   # v31_policy builds on v3_policy
         rollout = args.n_envs * args.n_steps
         ckpt_updates = getattr(args, "ckpt_updates", max(1, MILESTONE // rollout))
-        manifest["v3"] = {"policy": "V3Policy", "schedules": sched.config(), "rollout": rollout, "ckpt_updates": ckpt_updates,
+        manifest["v3"] = {"policy": V3_POLICIES[args.policy][1], "schedules": sched.config(), "rollout": rollout, "ckpt_updates": ckpt_updates,
                           "norm_reward": ({"clip_reward": V3_CLIP_REWARD, "gamma": args.gamma}
                                           if getattr(args, "norm_reward", False) else None),
                           "bundle_version": v3t.BUNDLE_VERSION,
-                          "module_sha256": {m.__name__: zip_sha256(Path(m.__file__)) for m in (v3_policy, v3t)}}
+                          "module_sha256": {m.__name__: zip_sha256(Path(m.__file__))
+                                            for m in (*map(importlib.import_module, policy_modules), v3t)}}
     old_manifest = None
     if args.resume and (out / "manifest.json").exists():
         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
@@ -1100,8 +1129,7 @@ def main() -> None:
     else:
         policy = "MultiInputPolicy"
         if is_v3(args):
-            from v3_policy import V3Policy
-            policy = V3Policy
+            policy = v3_policy_class(args)
         elif args.scored_menu or args.honest_menu:
             from scored_menu import ScoredMenuPolicy
             policy = ScoredMenuPolicy

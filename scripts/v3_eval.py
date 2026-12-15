@@ -7,7 +7,8 @@ V3AO1 (the network makes every decision; AO1 reorders the jokers at the shop exi
 
 - Copies. One model zip per copy; the copy's name is its run folder (`<run>_sK`, with `+ov2` for an obs v2 run, as
   obs_version.name_matches_provenance asks). Its env flags come from the training manifest beside it
-  (`manifest.json`: obs_version, reward, shop_visit_cap, max_steps, actions and the menu and shop flags). Refused: a
+  (`manifest.json`: obs_version, reward, shop_visit_cap, max_steps, actions, hand_cap when not 8, and the menu and
+  shop flags; the flags are part of each game's identity). Refused: a
   missing or unreadable manifest, a non-native run, launch and recovery entries that disagree on a flag or on the obs
   version (rust_shop_panel.manifest_obs_version), a v2 digest that is not this checkout's (`public_view.digest`), an
   obs v3 run without its reward or visit cap, copies with different flags, two copies with one name, a flag
@@ -153,7 +154,7 @@ def copy_name(model: Path, obs_version: str) -> str:
 
 
 ENV_ARGS = ("obs_version", "reward", "shop_visit_cap", "max_steps", "actions", "discard_menu", "shop_actions",
-            "shop_swaps", "discard_draws", "native")
+            "shop_swaps", "discard_draws", "native", "hand_cap")
 
 
 def env_flags(args: dict) -> dict:
@@ -170,6 +171,8 @@ def env_flags(args: dict) -> dict:
         flags["reward_mode"] = args["reward"]
     if args.get("shop_visit_cap") is not None:
         flags["shop_visit_cap"] = int(args["shop_visit_cap"])
+    if int(args.get("hand_cap", 8)) != 8:              # v3.1 (--hand-cap 12); 8 stays absent, so v3.0 flags are unchanged
+        flags["hand_cap"] = int(args["hand_cap"])
     if flags["obs_version"] == "v3" and not {"reward_mode", "shop_visit_cap"} <= set(flags):
         raise SystemExit("an obs v3 run's manifest must record --reward and --shop-visit-cap")
     return flags

@@ -237,6 +237,34 @@ def test_v3_flags_refused_until_make_env_takes_them(tmp_path, monkeypatch):
         ve.check_make_env(flags)
 
 
+V31_ARGS = {**V2_ARGS, "obs_version": "v3", "reward": "v3", "shop_visit_cap": 30, "max_steps": 1000, "actions": 2304,
+            "policy": "v31", "hand_cap": 12}
+
+
+def test_hand_cap_from_the_manifest_into_the_flags(tmp_path):
+    """v3.1 build plan 4: hand_cap 12 reaches make_env's flags (and so the identity); 8, given or absent, adds nothing,
+    so every v3.0 copy keeps its flags; a recovery that changes it is refused."""
+    assert ve.env_flags(V31_ARGS)["hand_cap"] == 12
+    assert ve.env_flags({**V31_ARGS, "hand_cap": 8}) == ve.env_flags({k: v for k, v in V31_ARGS.items() if k != "hand_cap"})
+    assert "hand_cap" not in ve.env_flags({**V31_ARGS, "hand_cap": 8})
+    eng = {"obs_version": "v3"}
+    p = write_run(tmp_path, "v3_1_s1", V31_ARGS, engine=eng, recoveries=[{"args": {**V31_ARGS, "hand_cap": 8}, "engine": eng}])
+    with pytest.raises(SystemExit, match="recovery 1 changes env flags {'hand_cap': \\(12, 8\\)}"):
+        ve.copy_spec(p)
+
+
+def test_hand_cap_copy_refused_until_make_env_takes_it():
+    import inspect
+
+    import evaluate
+    flags = ve.env_flags(V31_ARGS)
+    if "hand_cap" in inspect.signature(evaluate.make_env).parameters:
+        ve.check_make_env(flags)                             # Track N merged: accepted
+    else:
+        with pytest.raises(SystemExit, match=r"make_env takes no \['hand_cap'\]"):
+            ve.check_make_env(flags)
+
+
 def test_duplicate_names_and_mixed_flags_refused(tmp_path):
     a = write_run(tmp_path / "x", "s4b_s1")
     b = write_run(tmp_path / "y", "s4b_s1")
