@@ -1,7 +1,7 @@
 """Test and benchmark inputs for V31Policy before the native hand_cap option lands (v3.1 build plan, Track P).
 
-`hand_cap12` turns real obs v3 observations (hand_cap 8) into the hand_cap 12 contract of build plan section 2:
-hand_card padded to 12 rows, entity_counts' hand high 12, and hand_refs (436, 6) rebuilt from slot_head.layout_tables
+`hand_cap16` turns real obs v3 observations (hand_cap 8) into the hand_cap 16 contract of build plan section 2:
+hand_card padded to 16 rows, entity_counts' hand high 16, and hand_refs (436, 6) rebuilt from slot_head.layout_tables
 (H1 says the native key equals it for hands of at most 8 cards); hand_refs is zero outside hand play and wherever
 slot_head turns its head off (a hand-size setting or a hand above 8 cards). `play` collects real observations from
 the native env with a mixed scripted player.
@@ -14,18 +14,19 @@ import torch as th
 
 from slot_head import N_SLOTS, slot_layout
 
-CAP = 12
+CAP = 16
 REF_WIDTH = 6
 
 
 def v31_space(v3_space: gym.spaces.Dict, rows: int = CAP) -> gym.spaces.Dict:
-    """The obs v3 space with hand_card (rows, 15), entity_counts' hand high `rows` and hand_refs Box(0, rows, (436, 6))."""
+    """The obs v3 space with hand_card (rows, 15), entity_counts' hand high `rows` and hand_refs Box(0, rows + 1,
+    (436, 6)) (rows + 1: a selected card past the last row)."""
     sp = dict(v3_space.spaces)
     sp["hand_card"] = gym.spaces.Box(-np.inf, np.inf, (rows, sp["hand_card"].shape[1]), np.float32)
     high = sp["entity_counts"].high.copy()
     high[0] = rows
     sp["entity_counts"] = gym.spaces.Box(0, high, high.shape, np.float32)
-    sp["hand_refs"] = gym.spaces.Box(0, rows, (N_SLOTS, REF_WIDTH), np.float32)
+    sp["hand_refs"] = gym.spaces.Box(0, rows + 1, (N_SLOTS, REF_WIDTH), np.float32)
     return gym.spaces.Dict(sp)
 
 
@@ -38,7 +39,7 @@ def refs_of(obs: dict[str, np.ndarray]) -> np.ndarray:
     return refs * on.numpy()[:, None, None]
 
 
-def hand_cap12(obs: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+def hand_cap16(obs: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
     out = dict(obs)
     hc = obs["hand_card"]
     out["hand_card"] = np.concatenate([hc, np.zeros((hc.shape[0], CAP - hc.shape[1], hc.shape[2]), hc.dtype)], 1)

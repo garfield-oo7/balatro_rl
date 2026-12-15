@@ -1,7 +1,7 @@
 """V31Policy (notes/decisions/v3/v31/build_plan.md section 3; checks P1 and P2).
 
 Until the native hand_cap option lands (Track N), the inputs are real obs v3 observations of the native env turned into
-the hand_cap 12 contract by tests/v31_obs.py (hand_card padded to 12 rows, hand_refs from slot_head.layout_tables).
+the hand_cap 16 contract by tests/v31_obs.py (hand_card padded to 16 rows, hand_refs from slot_head.layout_tables).
 """
 from __future__ import annotations
 
@@ -20,9 +20,10 @@ import torch as th  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+from shop_head import NEG  # noqa: E402
 from slot_head import N_CARDS, slot_features, slot_layout  # noqa: E402
 from v3_policy import MENU_KEYS, REF_KEYS  # noqa: E402
-from v31_obs import hand_cap12, play, refs_of, v31_space  # noqa: E402
+from v31_obs import hand_cap16, play, refs_of, v31_space  # noqa: E402
 from v31_policy import SETS, V31Policy, slot_features_n  # noqa: E402
 
 th.set_num_threads(1)
@@ -31,7 +32,7 @@ HAND, SHOP, PACK = 1, 3, 4                      # obs["global"] phase indices
 
 @pytest.fixture(scope="module")
 def real():
-    """600 decisions of real play (hand play, shops, packs) at hand_cap 12, their masks and the space."""
+    """600 decisions of real play (hand play, shops, packs) at hand_cap 16, their masks and the space."""
     from native_vec_env import NativeVecEnv
     from v3_shapes import ACTIONS_V3
     env = NativeVecEnv(["V31SP"], honest_menu=True, discard_menu=True, actions=ACTIONS_V3, max_steps=1000, threads=1,
@@ -41,7 +42,7 @@ def real():
     obs, masks = play(600)
     g = obs["global"]
     assert (g[:, HAND] > 0.5).sum() > 100 and (g[:, SHOP] > 0.5).sum() > 20 and (g[:, PACK] > 0.5).sum() > 0
-    return {"v3_space": v3_space, "space": v31_space(v3_space), "obs8": obs, "obs": hand_cap12(obs), "masks": masks}
+    return {"v3_space": v3_space, "space": v31_space(v3_space), "obs8": obs, "obs": hand_cap16(obs), "masks": masks}
 
 
 def tensors(obs: dict, idx=slice(None)) -> dict:
@@ -70,7 +71,7 @@ def test_space_refusals(real):
         policy(gym.spaces.Dict(dense))
 
 
-@pytest.mark.parametrize("rows", [8, 12])
+@pytest.mark.parametrize("rows", [8, 16])
 def test_layers_and_any_hand_row_count(real, rows):
     space = v31_space(real["v3_space"], rows)
     pol = policy(space)
@@ -90,7 +91,7 @@ def test_layers_and_any_hand_row_count(real, rows):
 
 
 def test_p1_padded_entity_rows_change_nothing(real):
-    """Rows at or past entity_counts, in every set (hand rows 9-12 included), filled with noise: logits and values bit
+    """Rows at or past entity_counts, in every set (hand rows 9-16 included), filled with noise: logits and values bit
     for bit."""
     pol = policy(real["space"])
     obs = tensors(real["obs"])
@@ -104,7 +105,7 @@ def test_p1_padded_entity_rows_change_nothing(real):
     for a, b in zip(outputs(pol, obs, real["masks"]), outputs(pol, junk, real["masks"])):
         assert th.equal(a, b)
     live = dict(obs)                                         # not vacuous: a populated row moves the value
-    live["hand_card"] = th.where((th.arange(12) < counts[:, :1]).unsqueeze(-1), obs["hand_card"] + 1, obs["hand_card"])
+    live["hand_card"] = th.where((th.arange(16) < counts[:, :1]).unsqueeze(-1), obs["hand_card"] + 1, obs["hand_card"])
     assert not th.equal(outputs(pol, obs)[1], outputs(pol, live)[1])
 
 
@@ -129,39 +130,104 @@ def test_p1_menu_shop_row_and_hand_refs_keys_never_reach_a_trunk(real):
     assert not th.equal(outputs(pol, obs)[0], outputs(pol, shop)[0])
 
 
-def test_logits_by_phase_at_init(real):
-    """At init (both heads' last layers zero): a populated hand slot's logit is the menu bias alone (the head replaces
-    the action_net term), every other hand-play index is action_net + menu bias, and a shop or pack decision gets NEG
-    everywhere but its populated shop_refs rows."""
-    pol = policy(real["space"])
-    obs = tensors(real["obs"])
+def raw_logits(pol: V31Policy, obs: dict) -> tuple[th.Tensor, th.Tensor, th.Tensor]:
+    """(logits before masking, action_net output, menu bias), all (B, A)."""
     with th.no_grad():
-        logits = outputs(pol, obs)[0]
-        base = pol.action_net(pol.mlp_extractor.forward_actor(pol.extract_features(obs)[0]))
-        bias = th.stack([obs[k] for k in pol.menu_keys], -1) @ pol.menu_weights
-    raw = logits - th.logsumexp(logits, 1, keepdim=True)        # Categorical normalises; compare normalised
-    hand = obs["global"][:, HAND] > 0.5
-    slot = th.nn.functional.pad(obs["hand_refs"][..., 0] > 0, (0, 2304 - 436)) & hand.unsqueeze(1)
-    want = th.where(slot, bias, base + bias)
-    want = want - th.logsumexp(want, 1, keepdim=True)
-    assert th.allclose(raw[hand], want[hand], atol=1e-5)
-    shop = (obs["global"][:, SHOP] > 0.5) | (obs["global"][:, PACK] > 0.5)
-    refs = obs["shop_refs"][..., 0] > 0
-    assert (logits[shop][~refs[shop]] < -1e7).all() and (logits[shop][refs[shop]] > -1e7).all()
+        pol._menu = pol._bias_inputs(obs)                    # what forward / evaluate_actions / get_distribution stash
+        latent = pol.mlp_extractor.forward_actor(pol.extract_features(obs)[0])
+        bias = pol._menu @ pol.menu_weights
+        return pol._logits_from_latent(latent), pol.action_net(latent), bias
 
 
-def test_p1_one_update_changes_actor_encoder_heads_and_critic(real):
+def test_p1_logits_by_kind_on_a_mixed_batch(real):
+    """One batch of hand-play, shop, pack and blind-select decisions, fresh heads: a play/discard row's logit is exactly
+    the menu bias and does not move when action_net's output does; every other hand-play index (a legal in-hand
+    consumable or joker index included) and every blind-select index is action_net + menu bias; a shop or pack
+    decision has its populated shop_refs rows scored by the head, unmoved by action_net, and NEG everywhere else."""
     pol = policy(real["space"])
     obs, masks = tensors(real["obs"]), th.as_tensor(real["masks"])
-    g = np.random.default_rng(0)
-    actions = th.as_tensor([g.choice(np.flatnonzero(m)) for m in real["masks"]])
-    before = {k: v.clone() for k, v in pol.state_dict().items()}
+    g = obs["global"]
+    hand, select = g[:, HAND] > 0.5, g[:, 0] > 0.5
+    shop = (g[:, SHOP] > 0.5) | (g[:, PACK] > 0.5)
+    assert hand.any() and select.any() and (g[:, SHOP] > 0.5).any() and (g[:, PACK] > 0.5).any()
+    slot = th.nn.functional.pad(obs["hand_refs"][..., 0] > 0, (0, masks.shape[1] - 436)) & hand.unsqueeze(1)
+    other = hand.unsqueeze(1) & ~slot
+    assert (other & masks).any(), "no legal non-slot index in hand play"
+    refs = (obs["shop_refs"][..., 0] > 0) & shop.unsqueeze(1)
+    logits, base, bias = raw_logits(pol, obs)
+    assert th.equal(logits[slot], bias[slot])
+    assert th.equal(logits[other], (base + bias)[other]) and th.equal(logits[select], (base + bias)[select])
+    assert (logits[shop.unsqueeze(1) & ~refs] == NEG).all() and (logits[refs] > NEG).all()
+    with th.no_grad():
+        pol.action_net.bias.add_(th.randn(pol.action_net.bias.shape))
+    moved, base2, _ = raw_logits(pol, obs)
+    assert not th.equal(base2, base)
+    assert th.equal(moved[slot], logits[slot]) and th.equal(moved[refs], logits[refs])
+    assert th.equal(moved[other], (base2 + bias)[other]) and th.equal(moved[select], (base2 + bias)[select])
+
+
+def one_update(pol: V31Policy, obs: dict, masks: th.Tensor, seed: int = 0) -> None:
+    g = np.random.default_rng(seed)
+    actions = th.as_tensor([g.choice(np.flatnonzero(m)) for m in masks.numpy()])
     values, log_prob, _ = pol.evaluate_actions(obs, actions, action_masks=masks)
     adv = th.as_tensor(g.normal(size=len(actions)), dtype=th.float32)
     loss = -(log_prob * adv).mean() + ((values.squeeze(1) - adv) ** 2).mean()
     pol.optimizer.zero_grad()
     loss.backward()
     pol.optimizer.step()
+
+
+def test_p1_forward_evaluate_and_get_distribution_agree_after_an_update(real):
+    pol = policy(real["space"])
+    obs, masks = tensors(real["obs"]), th.as_tensor(real["masks"])
+    one_update(pol, obs, masks)
+    with th.no_grad():
+        actions, v_fwd, lp_fwd = pol.forward(obs, action_masks=masks)
+        v_eval, lp_eval, _ = pol.evaluate_actions(obs, actions, action_masks=masks)
+        dist = pol.get_distribution(obs, masks)
+        lp_dist, v_pred = dist.log_prob(actions), pol.predict_values(obs)
+    assert masks[th.arange(len(actions)), actions].all()
+    assert th.equal(lp_fwd, lp_eval) and th.equal(lp_fwd, lp_dist)
+    assert th.equal(v_fwd, v_eval) and th.equal(v_fwd, v_pred)
+    assert (dist.distribution.probs[~masks] == 0).all()
+
+
+def test_p1_empty_entity_sets_give_finite_values_and_gradients(real):
+    pol = policy(real["space"])
+    obs, masks = tensors(real["obs"]), th.as_tensor(real["masks"])
+    obs["entity_counts"] = th.zeros_like(obs["entity_counts"])
+    obs["hand_refs"] = th.zeros_like(obs["hand_refs"])       # no hand, no slot
+    feats = pol.extract_features(obs)
+    assert all(th.isfinite(f).all() for f in feats)
+    values, log_prob, _ = pol.evaluate_actions(obs, masks.float().argmax(1), action_masks=masks)
+    (values.sum() + log_prob.sum()).backward()
+    assert th.isfinite(values).all() and th.isfinite(log_prob).all()
+    grads = {n: p.grad for n, p in pol.named_parameters() if p.grad is not None}
+    assert grads and all(th.isfinite(gr).all() for gr in grads.values())
+    assert "features_extractor.queries" in grads and "vf_features_extractor.sets.joker.0.weight" in grads
+
+
+def test_consumable_slot_position_is_an_input(real):
+    """Swapping two held consumables changes the pooled representation (and the value), so in-hand UseConsumable
+    indices, scored by index, keep a link to the slot they act on."""
+    pol = policy(real["space"])
+    obs = tensors(real["obs"])
+    obs["entity_counts"] = obs["entity_counts"].clone()
+    obs["entity_counts"][:, 2] = 2.0
+    obs["consumable"] = obs["consumable"].clone()
+    obs["consumable"][:, :2] = th.tensor([[10 / 299, 0.2, 0.1, 1, 0, 0, 0], [40 / 299, 0.4, 0.3, 0, 1, 0.2, 0.2]])
+    swapped = {**obs, "consumable": obs["consumable"][:, [1, 0, 2, 3]]}
+    with th.no_grad():
+        (pi0, vf0), (pi1, vf1) = pol.extract_features(obs), pol.extract_features(swapped)
+    assert not th.equal(pi0, pi1) and not th.equal(vf0, vf1)
+    assert pol.pi_features_extractor.sets["consumable"][0].in_features == 7 - 1 + 32 + 1
+
+
+def test_p1_one_update_changes_actor_encoder_heads_and_critic(real):
+    pol = policy(real["space"])
+    obs, masks = tensors(real["obs"]), th.as_tensor(real["masks"])
+    before = {k: v.clone() for k, v in pol.state_dict().items()}
+    one_update(pol, obs, masks)
     changed = {k for k, v in pol.state_dict().items() if not th.equal(v, before[k])}
     for name in ("pi_features_extractor.sets.hand_card.0.weight", "pi_features_extractor.sets.joker.0.weight",
                  "pi_features_extractor.key_emb.weight", "pi_features_extractor.queries", "hand_head.out.weight",
@@ -205,7 +271,8 @@ def test_save_load_reproduces_actions_and_values(real, tmp_path):
     assert np.array_equal(want, got)
     assert th.equal(model.policy.predict_values(tensors(obs)), again.policy.predict_values(tensors(obs)))
     hand = obs["global"][:, HAND] > 0.5
-    assert (obs["hand_refs"][hand, :, 0][np.arange(hand.sum()), want[hand]] > 0).mean() > 0.5   # mostly hand slots
+    slot = np.pad(obs["hand_refs"][..., 0], ((0, 0), (0, masks.shape[1] - 436))) > 0
+    assert slot[hand][np.arange(hand.sum()), want[hand]].mean() > 0.5        # mostly hand slots
     np.savez(tmp_path / "obs.npz", masks=masks, **obs)
     load = ("import sys; import numpy as np; sys.path.insert(0, sys.argv[1]); from sb3_contrib import MaskablePPO; "
             "m = MaskablePPO.load(sys.argv[2], device='cpu'); z = np.load(sys.argv[3]); "
@@ -231,8 +298,8 @@ def test_p2_generalised_slot_features_equal_slot_head_on_live_hands(real):
     b, a = th.nonzero(refs[..., 0] > 0, as_tuple=True)
     assert set(b.tolist()) == set(idx.tolist())
     assert th.equal(th.round(refs[b, a, 0]).long(), kind[b, a])
-    hc12 = th.as_tensor(real["obs"]["hand_card"])
-    new = slot_features_n(hc12, th.round(obs8["entity_counts"][:, 0]), b, th.round(refs[b, a, 1:]).long())
+    hc16 = th.as_tensor(real["obs"]["hand_card"])
+    new = slot_features_n(hc16, th.round(obs8["entity_counts"][:, 0]), b, th.round(refs[b, a, 1:]).long())
     pos = th.searchsorted(idx, b)
     assert th.allclose(new, old[pos, a], rtol=0, atol=1e-6)
     assert th.equal(new[:, 30:], old[pos, a][:, 30:])          # counts and card numbers exactly
@@ -267,3 +334,82 @@ def _hand_global() -> np.ndarray:
     g[0, 13] = g[0, 14] = 1.0                                # hands and discards left
     g[0, 15] = 8 / 15                                        # hand-size setting 8
     return g
+
+
+def _cards(g: th.Generator, n: int, rows: int) -> th.Tensor:
+    """(1, rows, 15) random card rows: visible ranks 2-14 and suits, some face down."""
+    hc = th.rand(1, rows, 15, generator=g)
+    hc[..., 0] = th.randint(2, 15, (1, rows), generator=g) / 14
+    hc[..., 1] = th.randint(0, 4, (1, rows), generator=g) / 3
+    hc[..., 7] = (th.rand(1, rows, generator=g) < 0.2).float()
+    return hc
+
+
+def test_p2_hands_of_9_to_16_cards():
+    """Selections that reach positions 9-16 (the v3.1 path): slot_features_n equals slot_features at N = 16."""
+    g = th.Generator().manual_seed(5)
+    for h in range(9, 17):
+        hc = _cards(g, h, 16)
+        combos = [th.randperm(h, generator=g)[:int(th.randint(1, 6, (), generator=g))].sort().values for _ in range(300)]
+        cards = th.stack([th.nn.functional.pad(c + 1, (0, 5 - len(c))) for c in combos])
+        sel = th.zeros(1, len(combos), 16)
+        for s, c in enumerate(combos):
+            sel[0, s, c] = 1.0
+        assert any((c >= 8).any() for c in combos)
+        old = slot_features(hc, sel, (th.arange(16) < h).float()[None])[0]
+        new = slot_features_n(hc, th.tensor([float(h)]), th.zeros(len(combos), dtype=th.long), cards)
+        assert th.allclose(new, old, rtol=0, atol=1e-6) and th.equal(new[:, 30:], old[:, 30:]), h
+
+
+def test_an_11_card_hand_scores_slots_past_8_and_ignores_row_12(real):
+    """A hand-play decision with 11 cards and refs up to position 11: finite logits, the head reads cards 9-11, and
+    junk in row 12 (past entity_counts) changes nothing."""
+    pol = policy(real["space"])
+    with th.no_grad():
+        pol.hand_head["out"].weight.normal_()
+    i = int(np.flatnonzero(real["obs"]["hand_refs"][:, :, 0].max(1) > 0)[0])
+    obs = tensors(real["obs"], slice(i, i + 1))
+    g = th.Generator().manual_seed(6)
+    obs["hand_card"] = obs["hand_card"].clone()
+    obs["hand_card"][:, 8:11] = _cards(g, 3, 3)
+    obs["entity_counts"] = obs["entity_counts"].clone()
+    obs["entity_counts"][0, 0] = 11.0
+    refs = obs["hand_refs"].clone()
+    refs[0, 0] = th.tensor([1.0, 3, 9, 10, 11, 0])               # a play reaching cards 9-11
+    refs[0, 1] = th.tensor([2.0, 11, 0, 0, 0, 0])                # a discard of card 11 alone
+    obs["hand_refs"] = refs
+    logits, values = outputs(pol, obs)
+    assert th.isfinite(logits[0, :2]).all() and th.isfinite(values).all()
+    moved = {**obs, "hand_card": obs["hand_card"].clone()}
+    moved["hand_card"][0, 10] += 1.0                             # card 11: both slots move
+    assert (outputs(pol, moved)[0][0, :2] != logits[0, :2]).all()
+    junk = {**obs, "hand_card": obs["hand_card"].clone()}
+    junk["hand_card"][0, 11] = th.randn(15, generator=g) * 5     # row 12, past the count
+    assert all(th.equal(a, b) for a, b in zip(outputs(pol, junk), (logits, values)))
+
+
+def test_a_selected_card_past_row_16_counts_as_a_zero_row(real):
+    """hand_refs value 17 (a selected card at a hand position above 16, no visible row): the slot counts it as a card,
+    its features and encoder output are a zero row, and nothing indexes out of range."""
+    g = th.Generator().manual_seed(7)
+    hc = _cards(g, 16, 16)
+    b = th.zeros(3, dtype=th.long)
+    cards = th.tensor([[1, 17, 0, 0, 0], [1, 0, 0, 0, 0], [1, 16, 17, 0, 0]])
+    f = slot_features_n(hc, th.tensor([16.0]), b, cards)
+    assert f[0, 64] == 2 and f[1, 64] == 1 and f[2, 64] == 3                       # the card count
+    assert th.equal(f[0, :64], f[1, :64])                                         # otherwise as if only card 1
+    from v31_policy import gather_sum
+    enc = th.randn(1, 16, 64, generator=g)
+    assert th.equal(gather_sum(enc, b, cards)[0], enc[0, 0]) and th.equal(gather_sum(enc, b, cards)[2], enc[0, 0] + enc[0, 15])
+    pol = policy(real["space"])
+    with th.no_grad():
+        pol.hand_head["out"].weight.normal_()
+    i = int(np.flatnonzero(real["obs"]["hand_refs"][:, :, 0].max(1) > 0)[0])
+    obs = tensors(real["obs"], slice(i, i + 1))
+    obs["hand_card"] = _cards(g, 16, 16)
+    obs["entity_counts"] = obs["entity_counts"].clone()
+    obs["entity_counts"][0, 0] = 16.0
+    obs["hand_refs"] = obs["hand_refs"].clone()
+    obs["hand_refs"][0, 0] = th.tensor([1.0, 2, 16, 17, 0, 0])
+    logits, values = outputs(pol, obs)
+    assert th.isfinite(logits[0, 0]) and th.isfinite(values).all()

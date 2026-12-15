@@ -1,7 +1,7 @@
 """v3.1 policy (notes/decisions/v3/v31/build_plan.md section 3): an entity-centric actor and critic, a hand head that
 scores each play and discard from the cards it selects, and V3Policy's shop head.
 
-Observation (obs v3 with hand_cap 12; the hand_card row count N is read from the space):
+Observation (obs v3 with hand_cap 16; the hand_card row count N is read from the space):
 
     hand_card (N, 15), joker (8, 15), consumable (4, 7), shop_item (10, 9), pack_card (5, 15)    the entity sets
     entity_counts (5,)         rows in use per set, in the order above
@@ -9,14 +9,16 @@ Observation (obs v3 with hand_cap 12; the hand_card row count N is read from the
     menu, menu_high, menu_hidden, menu_discard, menu_discard_ratio (A,)                          menu channels, A = 2304
     shop_base (64, 63), shop_cards (32, 15), shop_refs (A, 4)                                    shop rows (v3_policy)
     hand_refs (436, 6)         row i describes action i: [kind (1 play, 2 discard, 0 other), c1..c5], c a one-based
-                               hand position in ascending order, 0 = absent
+                               hand position in ascending order, 0 = absent, N + 1 = a selected card past row N (no
+                               visible row: it counts as a card and reads as a zero row)
 
 Each side (actor, critic) has its own V31Extractor; no parameter or gradient is shared (share_features_extractor=False):
 
     key_emb     Embedding(NUM_CENTER_KEYS + 1, 32, padding 0), shared by the keyed sets (joker, consumable, shop_item:
                 column 0 is the center id / NUM_CENTER_KEYS) and the shop rows of that side
-    set rows    [row without column 0, key_emb(key)] for a keyed set, the raw row for hand_card and pack_card,
-                -> Linear 64 -> SiLU -> Linear 64 -> SiLU, one MLP per set
+    set rows    [row without column 0, key_emb(key)] for a keyed set, the raw row for hand_card and pack_card; a
+                consumable row also gets its slot position (row index / 4), so swapping two consumables changes the
+                set's representation; then Linear 64 -> SiLU -> Linear 64 -> SiLU, one MLP per set
     pooling     per set, over the rows below entity_counts: sum, max and attention with one learned query (starting at
                 zero, so a mean), each zero for an empty set: (B, 3 x 64)
     trunk in    [global, v3, hand_summary, entity_counts, 5 sets x 192]; the critic adds the sum and the max over the
@@ -57,6 +59,7 @@ from v3_policy import MENU_KEYS, REF_KEYS, V3Trunk, is_reference, key_inputs, ro
 
 SETS = ("hand_card", "joker", "consumable", "shop_item", "pack_card")    # obs["entity_counts"] order
 KEYED = ("joker", "consumable", "shop_item")                             # column 0: center id / NUM_CENTER_KEYS
+POSITIONED = ("consumable",)                                             # + row index / rows
 FLAT_KEYS = ("global", "v3", "hand_summary", "entity_counts")
 HAND_REFS = "hand_refs"
 KEYS = frozenset(SETS + FLAT_KEYS + MENU_KEYS + REF_KEYS + (HAND_REFS,))
@@ -68,7 +71,7 @@ def check_space(space: gym.spaces.Dict) -> None:
     """V31Policy reads exactly KEYS, shop rows in the reference layout, and needs hand_refs."""
     sp = space.spaces
     if HAND_REFS not in sp:
-        raise ValueError("V31Policy needs the hand_refs key (obs v3 with hand_cap 12)")
+        raise ValueError("V31Policy needs the hand_refs key (obs v3 with hand_cap 16)")
     if set(sp) != KEYS:
         raise ValueError(f"V31Policy reads exactly {sorted(KEYS)}; missing {sorted(KEYS - set(sp))}, "
                          f"unknown {sorted(set(sp) - KEYS)}")
@@ -104,7 +107,8 @@ class V31Extractor(BaseFeaturesExtractor):
         self.n_keys = NUM_CENTER_KEYS
         self.critic = critic
         self.key_emb = th.nn.Embedding(NUM_CENTER_KEYS + 1, KEY_EMB, padding_idx=0)
-        self.sets = th.nn.ModuleDict({k: _mlp(sp[k].shape[1] + (KEY_EMB - 1 if k in KEYED else 0)) for k in SETS})
+        self.sets = th.nn.ModuleDict({k: _mlp(sp[k].shape[1] + (KEY_EMB - 1 if k in KEYED else 0) + (k in POSITIONED))
+                                      for k in SETS})
         self.queries = th.nn.Parameter(th.zeros(len(SETS), WIDTH))
         if critic:
             self.shop_row = th.nn.Linear(row_shape(observation_space)[1] - 1 + KEY_EMB, WIDTH)
@@ -114,6 +118,9 @@ class V31Extractor(BaseFeaturesExtractor):
         if name in KEYED:
             key = th.round(rows[..., 0] * self.n_keys).long().clamp(0, self.n_keys)
             rows = th.cat([rows[..., 1:], self.key_emb(key)], -1)
+        if name in POSITIONED:
+            n = rows.shape[-2]
+            rows = th.cat([rows, (th.arange(n, dtype=rows.dtype) / n).expand(*rows.shape[:-1]).unsqueeze(-1)], -1)
         return self.sets[name](rows)
 
     def forward(self, obs: dict) -> th.Tensor:
@@ -133,7 +140,8 @@ class V31Extractor(BaseFeaturesExtractor):
 
 def slot_features_n(hc: th.Tensor, n: th.Tensor, b: th.Tensor, cards: th.Tensor) -> th.Tensor:
     """slot_head.slot_features for P slots, over card rows hc (B, N, 15) of which the first n (B,) are in hand: slot p
-    belongs to decision b[p] and selects the one-based hand positions cards[p] (P, k <= 5, 0 = absent). (P, 65): sum
+    belongs to decision b[p] and selects the one-based hand positions cards[p] (P, k <= 5, 0 = absent, N + 1 = a card
+    past row N, which counts as a card and reads as a zero row; larger values are clamped to N + 1). (P, 65): sum
     and max of the selected rows (the max starts at 0, as the old sel * row max does), one-hot rank and suit counts of
     the selected and of the kept cards (face-down cards in neither), the card count. Gathers the k selected rows."""
     in_hand = (th.arange(hc.shape[1]) < n.unsqueeze(1)).float()
@@ -141,7 +149,8 @@ def slot_features_n(hc: th.Tensor, n: th.Tensor, b: th.Tensor, cards: th.Tensor)
     visible = ((rank >= 2) & (hc[..., 7] < 0.5)).float() * in_hand
     onehot = th.cat([F.one_hot((rank - 2).clamp(0, 12), 13), F.one_hot(th.round(hc[..., 1] * 3).long().clamp(0, 3), 4)], -1)
     onehot = onehot.float() * visible.unsqueeze(-1)                       # (B, N, 17)
-    table = F.pad(th.cat([hc, onehot], -1), (0, 0, 1, 0))                # row 0: an absent card
+    table = pad_rows(th.cat([hc, onehot], -1))
+    cards = cards.clamp(0, hc.shape[1] + 1)
     total, top = table.new_zeros(len(b), table.shape[2]), table.new_zeros(len(b), hc.shape[2])
     for j in range(cards.shape[1]):
         row = table[b, cards[:, j]]
@@ -150,9 +159,16 @@ def slot_features_n(hc: th.Tensor, n: th.Tensor, b: th.Tensor, cards: th.Tensor)
     return th.cat([total[:, :d], top, total[:, d:], onehot.sum(1)[b] - total[:, d:], (cards > 0).sum(1, keepdim=True).float()], 1)
 
 
+def pad_rows(table: th.Tensor) -> th.Tensor:
+    """(B, N + 2, D): a zero row before (position 0, absent) and after (position N + 1, a card past row N)."""
+    return F.pad(table, (0, 0, 1, 1))
+
+
 def gather_sum(table: th.Tensor, b: th.Tensor, cards: th.Tensor) -> th.Tensor:
-    """(P, D): per slot, the sum of the rows of table (B, N, D) at its one-based positions cards (P, k), 0 = absent."""
-    t = F.pad(table, (0, 0, 1, 0))
+    """(P, D): per slot, the sum of the rows of table (B, N, D) at its one-based positions cards (P, k), 0 = absent,
+    N + 1 (or more) a card past row N; both read as zero rows."""
+    t = pad_rows(table)
+    cards = cards.clamp(0, table.shape[1] + 1)
     return sum(t[b, cards[:, j]] for j in range(cards.shape[1]))
 
 
@@ -210,7 +226,7 @@ class V31Policy(ScoredMenuPolicy):
         if len(b) == 0:
             return b, a, latent.new_zeros(0)
         hc = obs["hand_card"].float()
-        r = th.round(refs[b, a]).long().clamp(0, hc.shape[1])
+        r = th.round(refs[b, a]).long()
         cards = r[:, 1:]
         enc = self.pi_features_extractor.encode("hand_card", hc)
         x = th.cat([slot_features_n(hc, th.round(obs["entity_counts"][:, 0]), b, cards), gather_sum(enc, b, cards),

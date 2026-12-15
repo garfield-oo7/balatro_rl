@@ -542,8 +542,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--policy", choices=tuple(V3_POLICIES), default=argparse.SUPPRESS, help="v3: V3Policy (scripts/v3_policy.py); "
                    "v31: V31Policy (scripts/v31_policy.py, v3.1 build plan 3); either from scratch, with update-boundary "
                    "resume bundles (scripts/v3_train.py) and the fail-loud checks")
-    p.add_argument("--hand-cap", type=int, choices=(8, 12), default=argparse.SUPPRESS, help="v3.1: hand rows of obs v3 "
-                   "(12 adds hand_refs; --policy v31 needs 12, --policy v3 takes 8). Absent = 8, and the manifest "
+    p.add_argument("--hand-cap", type=int, choices=(8, 16), default=argparse.SUPPRESS, help="v3.1: hand rows of obs v3 "
+                   "(16 adds hand_refs; --policy v31 needs 16, --policy v3 takes 8). Absent = 8, and the manifest "
                    "stays as before")
     p.add_argument("--gae-lambda", type=float, default=argparse.SUPPRESS, help="GAE lambda (absent: SB3's 0.95)")
     p.add_argument("--lr-schedule", choices=V3_LR_KINDS, default=argparse.SUPPRESS, help="v3: --lr to --lr-final over "
@@ -572,7 +572,7 @@ V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "norm_reward", "stop_at", "ckpt_updates",
            "hand_cap")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
-V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 12)}
+V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 16)}
 V3_REFUSED = ("raw", "legacy_encoding", "hand_features", "scored_menu", "shop_swaps", "am_rule", "pack_rules", "freeze_trunk",
               "late_starts", "teacher_labels", "shop_teacher")
 # a --resume of a v3 run may change only these; every other flag must equal the first launch's (build plan 2.7)

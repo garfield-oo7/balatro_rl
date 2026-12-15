@@ -171,7 +171,7 @@ def env_flags(args: dict) -> dict:
         flags["reward_mode"] = args["reward"]
     if args.get("shop_visit_cap") is not None:
         flags["shop_visit_cap"] = int(args["shop_visit_cap"])
-    if int(args.get("hand_cap", 8)) != 8:              # v3.1 (--hand-cap 12); 8 stays absent, so v3.0 flags are unchanged
+    if int(args.get("hand_cap", 8)) != 8:              # v3.1 (--hand-cap 16); 8 stays absent, so v3.0 flags are unchanged
         flags["hand_cap"] = int(args["hand_cap"])
     if flags["obs_version"] == "v3" and not {"reward_mode", "shop_visit_cap"} <= set(flags):
         raise SystemExit("an obs v3 run's manifest must record --reward and --shop-visit-cap")
