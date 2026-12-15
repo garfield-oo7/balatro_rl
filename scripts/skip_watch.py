@@ -4,7 +4,8 @@ Read-only. Reads one v3_eval output (results.json or results.json.gz) and prints
 needed: each played blind's record holds the joker board at its entry (`entry_board`), and there is no shop between a
 skip and the next played blind, so that board is the board at the skip. An edition tag (Polychrome, Holographic, Foil)
 makes the next editionless joker that appears in a shop free and gives it the edition (jackdaw tags.rs,
-`apply_tags_store_joker_modify`); the shop that follows the next beaten blind shows whether the agent took it.
+`apply_tags_store_joker_modify`); each such skip counts as used when its own free joker of that edition is bought
+within CARRY + 1 shops of the next beaten blind.
 
 Usage: python scripts/skip_watch.py RESULTS_JSON [--census DIR]
   --census DIR  folder with the v3.0 census replays choices_s{1,2,3}.json (branch v3-skip-census); adds the skip rate
@@ -17,7 +18,8 @@ from collections import Counter, defaultdict
 from statistics import median
 
 EDITION_TAGS = {"tag_polychrome": "polychrome", "tag_holo": "holo", "tag_foil": "foil"}
-BOARD_CHANGING_TAGS = {"tag_buffoon", "tag_ethereal"}  # open a pack at once, so the board may change before entry
+BOARD_CHANGING_TAGS = {"tag_buffoon", "tag_ethereal", "tag_top_up"}  # act at once, so the board may change before entry
+CARRY = 2  # shops an edition tag may wait for an editionless joker
 # Tags that act only in a later shop or only pay money: worthless when no shop is left (skipping Ante 8's Big).
 SHOP_OR_MONEY_TAGS = {"tag_polychrome", "tag_holo", "tag_foil", "tag_negative", "tag_rare", "tag_uncommon",
                       "tag_coupon", "tag_d_six", "tag_voucher", "tag_double", "tag_investment", "tag_economy",
@@ -62,34 +64,70 @@ def board_stats(board_json):
             "full": len(board) >= JOKER_SLOTS + negatives}
 
 
-def edition_skip_outcome(game, skip):
-    """Board at the skip, and what happened in the shop the tag fires in."""
+def next_played(game, skip):
     order = SLOTS.index(skip["slot"])
-    played = game["blinds"]
-    nxt = next((b for b in played if b["ante"] == skip["ante"] and
-                (b["slot"] == "Boss" or SLOTS.index(b["slot"]) > order)), None)
-    if nxt is None:
-        return None
-    later_skips = [s for s in game["skips"] if s["ante"] == skip["ante"] and SLOTS.index(s["slot"]) > order]
-    res = {"board": board_stats(nxt["entry_board"]),
-           "board_may_change": any(s["tag"] in BOARD_CHANGING_TAGS for s in later_skips)}
-    beaten = [b for b in played if b["outcome"] == "beaten"]
-    if nxt["outcome"] != "beaten" or nxt not in beaten or beaten.index(nxt) >= len(game["shops"]):
-        res["shop"] = "no shop (game ended)"
-        return res
-    shop = game["shops"][beaten.index(nxt)]
-    free = [i for i, e in enumerate(shop) if e["action"] == "BuyCard" and e["set"] == "Joker" and e["cost"] == 0]
-    if not free:
-        res["shop"] = "free joker not taken"
-        return res
-    sold_first = any(e["action"] == "SellJoker" for e in shop[:free[0]])
-    res["shop"] = "taken, sold a joker first" if sold_first else "taken"
-    key, want = shop[free[0]]["key"], EDITION_TAGS[skip["tag"]]
-    later = [b["entry_board"] for b in played if b["blind_no"] > nxt["blind_no"]] + [game["end"]["board"]]
-    boards = [json.loads(x or "[]") for x in later]
-    res["edition_seen"] = any(j["key"] == key and j.get("edition") == want for j in boards[0])
-    res["kept_to_end"] = any(j["key"] == key and j.get("edition") == want for j in boards[-1])
-    return res
+    return next((b for b in game["blinds"] if b["ante"] == skip["ante"] and
+                 (b["slot"] == "Boss" or SLOTS.index(b["slot"]) > order)), None)
+
+
+def free_buys(game):
+    """Cost-0 joker buys: shop index, key, whether a joker was sold earlier in that shop, and the edition the joker
+    has on the next blind's board (None when it left the board first)."""
+    beaten = [b for b in game["blinds"] if b["outcome"] == "beaten"]
+    out = []
+    for k, shop in enumerate(game["shops"]):
+        after = [b for b in game["blinds"] if b["blind_no"] > beaten[k]["blind_no"]]
+        board = json.loads((after[0]["entry_board"] if after else game["end"]["board"]) or "[]")
+        for i, e in enumerate(shop):
+            if e["action"] == "BuyCard" and e["set"] == "Joker" and e["cost"] == 0:
+                eds = [j.get("edition") for j in board if j["key"] == e["key"] and j["ability"].get("couponed")]
+                out.append({"shop": k, "key": e["key"], "edition": eds[0] if eds else None,
+                            "sold_first": any(x["action"] == "SellJoker" for x in shop[:i])})
+    return out
+
+
+def edition_tag_outcomes(game):
+    """Each edition-tag skip of the game with the board at the skip and what became of its tag. The tag fires in the
+    first shop that creates an editionless joker, so a tag may wait a shop; each tag needs its own free buy of its
+    edition within the first CARRY + 1 shops after its next played blind."""
+    beaten = [b for b in game["blinds"] if b["outcome"] == "beaten"]
+    buys, used, out = free_buys(game), set(), []
+    skips = [s for s in game["skips"] if s["tag"] in EDITION_TAGS]
+    for s in skips:
+        nxt = next_played(game, s)
+        if nxt is None:
+            continue
+        between = [x for x in game["skips"] if x["ante"] == s["ante"] and SLOTS.index(x["slot"]) > SLOTS.index(s["slot"])]
+        res = {"board": board_stats(nxt["entry_board"]),
+               "board_may_change": any(x["tag"] in BOARD_CHANGING_TAGS for x in between)}
+        first = beaten.index(nxt) if nxt in beaten else None
+        res["first_shop"] = first if first is not None and first < len(game["shops"]) else None
+        out.append((s, res))
+    for exact in (True, False):  # buys whose edition is known first, then free jokers that left the board early
+        for s, res in sorted(out, key=lambda x: (x[1]["first_shop"] is None, x[1]["first_shop"] or 0)):
+            if res["first_shop"] is None or "buy" in res:
+                continue
+            want = EDITION_TAGS[s["tag"]]
+            hit = next((i for i, b in enumerate(buys) if i not in used and
+                        res["first_shop"] <= b["shop"] <= res["first_shop"] + CARRY and
+                        (b["edition"] == want if exact else b["edition"] is None)), None)
+            if hit is not None:
+                used.add(hit)
+                res["buy"] = buys[hit]
+    end = json.loads(game["end"]["board"] or "[]")
+    for s, res in out:
+        b = res.get("buy")
+        if res["first_shop"] is None:
+            res["shop"] = "no shop (game ended)"
+        elif b is None:
+            res["shop"] = "free joker not taken"
+        elif b["edition"] is None:
+            res["shop"] = "taken, gone by the next blind"
+        else:
+            res["shop"] = "taken, sold a joker first" if b["sold_first"] else "taken, slot was open"
+            res["later_shop"] = b["shop"] > res["first_shop"]
+            res["kept_to_end"] = any(j["key"] == b["key"] and j.get("edition") == b["edition"] for j in end)
+    return out
 
 
 def cash_outs(game):
@@ -144,24 +182,25 @@ def report(results, census=None):
     print(f"{len(late)} skips in {len(reached5)} games that reached Ante 5 "
           f"({len(late) / len(reached5):.2f} per such game); by tag: "
           + ", ".join(f"{t[4:]} {c}" for t, c in Counter(s["tag"] for _, s in late).most_common()))
-    outcomes = [(s, edition_skip_outcome(g, s)) for g, s in late]
-    outcomes = [(s, o) for s, o in outcomes if o]
+    outcomes = [(s, o) for g in every for s, o in edition_tag_outcomes(g) if s["ante"] in LATE]
     n = len(outcomes)
     full = sum(o["board"]["full"] for _, o in outcomes)
     print(f"Board at the skip: mean {sum(o['board']['n'] for _, o in outcomes) / n:.2f} jokers, "
           f"full in {pct(full, n)}, mean {sum(o['board']['editioned'] for _, o in outcomes) / n:.2f} already "
-          f"editioned; board may have changed before entry (Buffoon/Ethereal skip between) in "
+          f"editioned; board may have changed before entry (Buffoon/Ethereal/Top-up skip between) in "
           f"{sum(o['board_may_change'] for _, o in outcomes)}")
     print("Jokers on the board at the skip: "
           + ", ".join(f"{k}: {c}" for k, c in sorted(Counter(o["board"]["n"] for _, o in outcomes).items())))
-    for label, sub in (("all", outcomes), ("board full", [x for x in outcomes if x[1]["board"]["full"]]),
-                       ("board not full", [x for x in outcomes if not x[1]["board"]["full"]])):
+    print(f"What became of the tag (its own free joker of its edition within {CARRY + 1} shops):")
+    groups = [("all", outcomes), ("board full", [x for x in outcomes if x[1]["board"]["full"]]),
+              ("board not full", [x for x in outcomes if not x[1]["board"]["full"]])]
+    groups += [(t[4:], [x for x in outcomes if x[0]["tag"] == t]) for t in EDITION_TAGS]
+    for label, sub in groups:
         shops = Counter(o["shop"] for _, o in sub)
-        print(f"Shop after the next blind, {label} ({len(sub)}): "
-              + ", ".join(f"{k} {pct(c, len(sub))}" for k, c in shops.most_common()))
-    taken = [o for _, o in outcomes if o["shop"].startswith("taken")]
-    print(f"Taken free jokers: edition matches the tag on the next board in {pct(sum(o['edition_seen'] for o in taken), len(taken))}"
-          f"; still on the board at game end in {pct(sum(o['kept_to_end'] for o in taken), len(taken))}")
+        print(f"  {label} ({len(sub)}): " + ", ".join(f"{k} {pct(c, len(sub))}" for k, c in shops.most_common()))
+    taken = [o for _, o in outcomes if "kept_to_end" in o]
+    print(f"Taken with the edition seen: in a later shop than the first {pct(sum(o['later_shop'] for o in taken), len(taken))}"
+          f"; still on the board at game end {pct(sum(o['kept_to_end'] for o in taken), len(taken))}")
 
     a8 = [s for g in every for s in g["skips"] if s["ante"] == 8]
     dead = [s for s in a8 if (s["slot"] == "Big" and s["tag"] in SHOP_OR_MONEY_TAGS) or s["tag"] == "tag_investment"]

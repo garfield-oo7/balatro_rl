@@ -23,12 +23,16 @@ Antes 7-8 (778 skips): polychrome 143 (18%), holo 103 (13%), orbital 76 (10%), f
 
 ## Edition-tag skips (Polychrome, Holographic, Foil) in Antes 5-8
 1129 skips in 2657 games that reached Ante 5 (0.42 per such game); by tag: polychrome 453, holo 346, foil 330
-Board at the skip: mean 5.31 jokers, full in 1045/1129 = 93%, mean 2.10 already editioned; board may have changed before entry (Buffoon/Ethereal skip between) in 6
+Board at the skip: mean 5.31 jokers, full in 1045/1129 = 93%, mean 2.10 already editioned; board may have changed before entry (Buffoon/Ethereal/Top-up skip between) in 8
 Jokers on the board at the skip: 3: 2, 4: 24, 5: 785, 6: 262, 7: 55, 8: 1
-Shop after the next blind, all (1129): taken, sold a joker first 639/1129 = 57%, free joker not taken 283/1129 = 25%, taken 114/1129 = 10%, no shop (game ended) 93/1129 = 8%
-Shop after the next blind, board full (1045): taken, sold a joker first 634/1045 = 61%, free joker not taken 281/1045 = 27%, no shop (game ended) 87/1045 = 8%, taken 43/1045 = 4%
-Shop after the next blind, board not full (84): taken 71/84 = 85%, no shop (game ended) 6/84 = 7%, taken, sold a joker first 5/84 = 6%, free joker not taken 2/84 = 2%
-Taken free jokers: edition matches the tag on the next board in 654/753 = 87%; still on the board at game end in 556/753 = 74%
+What became of the tag (its own free joker of its edition within 3 shops):
+  all (1129): taken, sold a joker first 594/1129 = 53%, free joker not taken 289/1129 = 26%, taken, slot was open 93/1129 = 8%, no shop (game ended) 93/1129 = 8%, taken, gone by the next blind 60/1129 = 5%
+  board full (1045): taken, sold a joker first 590/1045 = 56%, free joker not taken 286/1045 = 27%, no shop (game ended) 87/1045 = 8%, taken, gone by the next blind 47/1045 = 4%, taken, slot was open 35/1045 = 3%
+  board not full (84): taken, slot was open 58/84 = 69%, taken, gone by the next blind 13/84 = 15%, no shop (game ended) 6/84 = 7%, taken, sold a joker first 4/84 = 5%, free joker not taken 3/84 = 4%
+  polychrome (453): taken, sold a joker first 311/453 = 69%, free joker not taken 49/453 = 11%, taken, slot was open 46/453 = 10%, no shop (game ended) 34/453 = 8%, taken, gone by the next blind 13/453 = 3%
+  holo (346): taken, sold a joker first 181/346 = 52%, free joker not taken 85/346 = 25%, no shop (game ended) 34/346 = 10%, taken, slot was open 26/346 = 8%, taken, gone by the next blind 20/346 = 6%
+  foil (330): free joker not taken 155/330 = 47%, taken, sold a joker first 102/330 = 31%, taken, gone by the next blind 27/330 = 8%, no shop (game ended) 25/330 = 8%, taken, slot was open 21/330 = 6%
+Taken with the edition seen: in a later shop than the first 23/687 = 3%; still on the board at game end 584/687 = 85%
 
 ## Ante 8 skips: 233; tag cannot pay off before the game ends: 27 (Big for a shop or money tag, no shop follows; Investment, paid after the last Boss)
 

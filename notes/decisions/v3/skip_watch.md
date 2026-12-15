@@ -24,13 +24,13 @@ greedy, arm V3AO1. It used no game replay and no evaluation compute.
   joker to take it.
 - **The board is full at 93% of late edition-tag skips.** The agent holds 5.3 jokers on average, 2.1 of them
   already editioned.
-- **Polychrome skips are mostly used.** After 79% of late Polychrome skips the agent takes the free joker, most
+- **Polychrome skips are mostly used.** After 82% of late Polychrome skips the agent takes the free joker, most
   often by selling one first.
-- **Foil skips are mostly wasted.** After 43% of late Foil skips the agent leaves the free joker in the shop.
+- **Foil skips are often wasted.** After 47% of late Foil skips the agent never takes the free joker.
 - **The cost.** Each late skip gives up a cash-out (median $9 at a Small blind, $10 at a Big blind, in Antes 5-8)
   and one shop.
 - **What the data cannot show.** Whether late skipping costs wins. Skips and game length are confounded, so only a
-  paired evaluation can answer that (Decision 1 below).
+  paired evaluation can answer that (Proposal 1 below).
 
 ## What an edition tag does in this engine
 
@@ -39,16 +39,11 @@ unused hands, no interest, and no shop after it. The tags in question work like 
 
 - `apply_tags_store_joker_modify` (`tags.rs:273-290`): when a shop creates an editionless joker, a held Foil,
   Holographic or Polychrome tag gives that joker its edition and sets `couponed`, so its price is $0.
-- The tag is used up whether or not the agent buys the joker.
+- The tag is used up whether or not the agent buys the joker. If no editionless joker appears, the tag waits for the
+  next shop.
 
 So "skip for Polychrome" means "skip a blind to get one random shop joker for free, in Polychrome (x1.5 Mult)". With
-a full board, that joker is only worth taking if it beats the joker the agent sells for it. The data confirm this
-reading. Of the 753 free jokers taken after a late edition-tag skip:
-
-- 684 are on the next blind's board marked `couponed: true`.
-- 654 (87%) carry the skipped tag's edition.
-- 30 carry another edition, from a second tag held at the same time.
-- 69 had already left the board by the next blind.
+a full board, that joker is only worth taking if it beats the joker the agent sells for it.
 
 ## A2's skips
 
@@ -108,23 +103,29 @@ far more often. The late-ante figures rest on 75-136 offers per tag, so each has
 
 There were 1,129 such skips (Polychrome 453, Holographic 346, Foil 330), 0.42 per game that reached Ante 5. Each
 skip's board comes from the next played blind's `entry_board`. No shop opens between a skip and the next played
-blind, so that board is the board at the skip. Six cases had a Buffoon or Ethereal skip in between, which can change
-the board.
+blind, so that board is the board at the skip. Eight cases had a Buffoon, Ethereal or Top-up skip in between, which
+can change the board.
 
-The shop column describes the shop where the tag fires: the one after the next blind the agent beats.
+**How a tag counts as used.** Each skip must find its own cost-0 joker buy, and that joker must show the tag's
+edition and `couponed` on the next blind's board. The buy must come in the shop after the next beaten blind or one
+of the two shops after it, since a tag can wait a shop. Free jokers that left the board before the next blind match
+last, with their edition unknown.
 
 | | Polychrome | Holographic | Foil | All |
 |---|---|---|---|---|
 | Board full at the skip | 94% | 92% | 91% | 93% |
-| Free joker taken, after selling a joker | 68% | 57% | 40% | 57% |
-| Free joker taken, a slot was open | 11% | 9% | 9% | 10% |
-| Free joker not taken (tag wasted) | 13% | 24% | 43% | 25% |
+| Free joker taken, after selling a joker | 69% | 52% | 31% | 53% |
+| Free joker taken, a slot was open | 10% | 8% | 6% | 8% |
+| Free joker taken, gone by the next blind | 3% | 6% | 8% | 5% |
+| Free joker never taken (tag wasted) | 11% | 25% | 47% | 26% |
 | Game ended before that shop | 8% | 10% | 8% | 8% |
 
-- The pattern holds in all three copies. The board was full in 92-94% of these skips, and the free joker was not
-  taken after 22-29%.
-- 74% of the free jokers taken were still on the board at game end. The agent kept them, so it seems to value them.
-  Whether each was better than the joker it replaced is not measured.
+- **Consistent across copies.** The board was full in 92-94% of these skips, and the free joker went untaken after
+  22-30%.
+- **Carry-over is rare.** Only 3% of the free jokers taken came in a later shop than the first.
+- **Most free jokers stay.** 85% of those taken with a known edition were still on the board at game end. The agent
+  seems to value them. Whether each beat the joker it replaced is not measured.
+- **Some are sold at once.** 5% were gone before the next blind, most likely sold for cash.
 
 ### Skips that cannot pay off
 
@@ -135,15 +136,16 @@ ends:
   These were Polychrome 6, Holographic 4, Speed 2, Garbage 1, Coupon 1 and Foil 1.
 - 12 were Investment tags, which pay $25 after the last Boss.
 
-These are clear mistakes, but rare.
+These are clear mistakes, but rare, and almost all come from one copy (s3 25, s2 2, s1 0).
 
 ### What a late skip gives up
 
 At a beaten Small or Big blind in Antes 5-8, the median cash-out is $9 (Small, 4,732 blinds) and $10 (Big, 6,312
 blinds). That is the blind reward, plus cash for unused hands, plus interest; a skip forfeits all of it. A skip also
-loses one shop: two shop cards, two packs, the voucher, and the option to reroll. Spectred: "every time you see a
-shop, that's a free reroll. That's $5 worth of value" (`3-dvZZfQyp4` [01:00], REPORT section 10). The skip also costs one round of growth for jokers that scale with each
-hand played or each blind beaten.
+loses one shop: two shop cards, two packs, the voucher, and the option to reroll. Spectred: "every time you go into a
+shop, every time you see a shop, that's a free reroll. That's $5 worth of value" (`3-dvZZfQyp4` [01:00], quoted in
+REPORT section 10). The skip also costs one round of growth for jokers that scale with each hand played or each
+blind beaten.
 
 ## Comparison with REPORT.md section 10
 
@@ -165,18 +167,18 @@ reward. It says nothing specific about edition tags.
 
 **Looks costly (inferred from the data, not tested):**
 
-- **Late Foil and Holographic skips with a full board.** The agent gives up a cash-out and a shop, then leaves the
-  free joker in the shop 43% (Foil) and 24% (Holographic) of the time. A wasted tag means the skip bought nothing.
+- **Late Foil and Holographic skips with a full board.** The agent gives up a cash-out and a shop, then never takes
+  the free joker after 47% (Foil) and 25% (Holographic) of these skips. A wasted tag means the skip bought nothing.
   Foil (+50 Chips) is usually the weakest edition, and it is the tag the agent most often wastes.
-- **The 27 Ante 8 skips whose tag cannot pay off.** Pure loss, but only 9 per 1,000 games.
+- **The 27 Ante 8 skips whose tag cannot pay off.** Pure loss, but only 9 per 1,000 games, nearly all in copy s3.
 - **Late Negative and Investment skips.** Both are more frequent than the expert would accept. This note does not
   measure their payoff.
 
 **Looks fine, or at least deliberate:**
 
-- **Late Polychrome skips, the owner's example.** The agent took the free Polychrome joker in 79% of the shops that
-  followed, usually by selling a joker first. It kept most of those jokers to the end of the game. Whether each trade
-  beat the sold joker plus the $9-10 and the lost shop is not measured.
+- **Late Polychrome skips, the owner's example.** The agent took the free Polychrome joker after 82% of these skips,
+  usually by selling a joker first, and kept most of them to the end of the game. Whether each trade beat the sold
+  joker plus the $9-10 and the lost shop is not measured.
 - **Early skips (Antes 1-4).** These match the usual advice that tags help most early, but the rate (up to 66% of
   Small blinds at Ante 3) is still far above the expert's.
 
@@ -194,7 +196,7 @@ reward. It says nothing specific about edition tags.
 - **Cannot: whether a skip was the right call in that state.** The value of the lost shop and of each joker trade is
   not measured.
 - **The paired test.** The one direct test plays the same copies on the same deals with late skips switched off, and
-  compares win rates game by game (Decision 1).
+  compares win rates game by game (Proposal 1).
 
 ## Watching skips in later runs
 
@@ -203,30 +205,33 @@ This is light and needs no new evaluation fields:
 1. `summary.json` from every `v3_eval` run already gives skips per game, per-tag counts and the win rate by skip
    count, per copy.
 2. After each V3_DEV evaluation, run `python scripts/skip_watch.py <eval>/results.json`. It reads only, takes a few
-   seconds on A2's 268 MB file, and needs no replay. Copy its key lines into a row of the table below. If `results.json` was finalized,
-   pass the `.gz`.
-3. Flag a run to the owner if any of these holds:
-   - the late Small-blind skip rate rises above A2's 37%;
-   - the share of late edition tags not taken rises above A2's 25%;
-   - Ante 8 skips that cannot pay off rise above about 10 per 1,000 games.
+   seconds on A2's 268 MB file, and needs no replay. Copy its key lines into a row of the table below. If
+   `results.json` was finalized, pass the `.gz`.
+3. Compare each copy with A2's copy range, not its pooled figure, because the copies differ a lot. Flag a run to the
+   owner if a copy goes beyond A2's highest copy on any of these:
+   - late Small-blind skip rate above 52% (A2 copies: 27%, 33%, 52%);
+   - late edition tags never taken above 30% (A2 copies: 22%, 30%, 24%);
+   - Ante 8 skips that cannot pay off above 25 per 1,000 games (A2 copies: 0, 2, 25).
 
-| Run | Games | Skips per game | Late Small / Big skip rate (Antes 5-8) | Late edition-tag skips per game reaching Ante 5 | Board full at those | Free joker not taken | Ante 8 skips that cannot pay off |
+| Run | Games | Skips per game | Late Small / Big skip rate (Antes 5-8) | Late edition-tag skips per game reaching Ante 5 | Board full at those | Free joker never taken | Ante 8 skips that cannot pay off |
 |---|---|---|---|---|---|---|---|
 | v3.0 (census replays, 150 deals per copy) | 450 | 2.72 (evaluation) | 21% / 9% | not recorded | not recorded | not recorded | not recorded |
-| A2 (V3_DEV, 1,000 deals per copy) | 3,000 | 4.84 | 37% / 11% | 0.42 | 93% | 25% | 27 (9 per 1,000) |
+| A2 (V3_DEV, 1,000 deals per copy) | 3,000 | 4.84 (copies 4.00, 5.01, 5.50) | 37% / 11% | 0.42 (0.34, 0.40, 0.54) | 93% | 26% (22%, 30%, 24%) | 27 (0, 2, 25) |
 
 ## Proposals for the owner
 
 Nothing here changes the reward or training.
 
-1. **A paired "no late skips" evaluation (needs approval: evaluation compute).**
+1. **A paired "no late skips" evaluation (needs approval: evaluation compute, and a waiver of the 12 Dec rule).**
    - What: play the same copies on the same 1,000 V3_DEV deals each, with SkipBlind masked in Antes 5-8, and pair
      the win rate game by game against the normal evaluation.
-   - Cost: a small evaluator flag (a few lines and one test), and about 15 minutes of the night window for 3,000
-     games.
-   - What it answers: whether this policy's late skipping costs wins.
-   - What it is not: a change to what the agent does in play.
+   - The rule it touches: "The network learns everything" (owner, 12 Dec) bars scripts that change what the agent
+     does in the game. This mask would change it, but only in this one diagnostic evaluation. It forces the trained
+     network to play every late Small and Big blind. Nothing ships with it.
+   - Limit: it tests this policy with late skips removed. It does not test a policy trained without them.
+   - Cost: an evaluator flag of a few lines, with the steps AGENTS.md asks for an evaluator change (blast-radius,
+     a regression test, review-diff). Then about 15 minutes of the night window for 3,000 games.
    - Recommendation: run it once on v3.1's final copies, the night of v3.1's own evaluation, not on A2 now. v3.1 uses
      A2's gamma and lambda, so it should skip in a similar way, and it is the recipe that matters next.
 2. **Add the watch row to v3.1's readout.** Ask the v3.1 thread to run `scripts/skip_watch.py` after its evaluation
-   and add a row to the table above. This costs nothing.
+   and add a row to the table above. This costs seconds and changes nothing.
