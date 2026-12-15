@@ -1,0 +1,17 @@
+---
+tags: [concept]
+---
+# Councils and reviews (Astra, Neon, Opus, the advisor; no Sol)
+
+**Used by:** [[Ablation A]], [[Ablation A2]], [[v3-1|v3.1]] and the v3 plan itself. Hub: [[Concepts]].
+
+Independent models check plans and results before they are trusted.
+
+- **No Sol.** On 12 Dec the owner stopped using GPT-6.2-Sol as a reviewer: its reviews fixated on edge cases and pushed the project the wrong way ([[AGENTS|AGENTS.md]], "No Sol reviews").
+- **Neon's process.** Automated invariant checks before every launch, then one fresh review round that reports blockers only. A blocker is a problem that would waste a night of compute or make a result untrustworthy.
+- **The council.** For A2 and v3.1 the owner asked for a council at every step. A2's readout was scored by GPT-6.3 Astra 8/10, Gemini 4 Neon 9/10 and Claude Opus 5.5 9/10, none with a blocker. v3.1's plan and code were reviewed by Astra and Neon. Their answers are saved under `notes/decisions/advisor/`.
+- **The advisor** is a stronger model that a thread consults at set moments, such as when a plan is ready or a run has finished.
+
+**What reviews caught.** Both v3.1 reviewers found that a Turtle Bean makes 13-card hands, which would have overflowed the planned 12 hand rows ([[Slot head and hand_refs]]). The Ablation A council found that softlock-as-loss applies only under the v3 reward and that skip-tag logging was missing, and the revised readout dropped a sign test that treated 3,000 games as independent.
+
+Sources: [[AGENTS|AGENTS.md]] "No Sol reviews" and "The advisor", [[notes/decisions/v3/v31/council|v3.1 council]], [[notes/decisions/v3/ablation_a2/council|A2 council]], [[notes/decisions/v3/ablation_a2/readout|A2 readout]], [[notes/decisions/v3/ablation_a/readout_draft|A readout]].

@@ -1,0 +1,15 @@
+---
+tags: [experiment, planned]
+aliases: [v3.2]
+---
+# v3.2: late-ante curriculum (planned)
+
+**Status:** planned in Neon's reset plan for Week 5 (4-10 Jan 2027) as "Ablation C". No build files exist yet. The decisions file notes that the plan's calendar runs later than written, because no v3 code existed by 12 Dec. **Before:** [[Two-step Tarot targeting]] and [[v3-1|v3.1]]. **Led to:** [[January confirmatory run]]. Hub: [[Experiments]].
+
+**The idea.** Every v3 run loses most games at Antes 5-7 ([[Ablation A2]]). A curriculum starts some training games late, so the agent practises the hard antes more. The plan: 40% of training games start at Antes 4-7 from a bank of states the agent's own policy reached on separate training deals. Three copies with late starts are compared with three matched copies that play full runs, each for 20M more steps.
+
+**The earlier attempt.** shop13l tried late starts on the old learned shop. Against its twin shop13c it gave no measured reading on blinds (+0.084 ± 0.333), though it won 21 panel games against 8 ([[README]], shop13 row; [[Before v3 - learned shops]]).
+
+**The risk.** Neon's video report warns that late starts may teach the agent to rely on boards already built and hurt the Ante 1-3 economy. The plan checks for that.
+
+Sources: [[notes/decisions/v3/ADVICE|ADVICE.md]] section 3 (Ablation C) and Weeks 5-6, [[notes/decisions/v3/REPORT|REPORT.md]] section 6, [[notes/decisions/v3/decisions|decisions.md]] date note.
