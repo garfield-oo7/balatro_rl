@@ -272,7 +272,9 @@ def test_t1_no_step_penalty():
 #: v3 ladder, the visit counter's reset and the AO-free visit count. Legacy rewards are unchanged: golden_v12 (natural
 #: games on both routes, v1/v2 legacy, per-step reward bytes) is identical to c9893ee78's output (sha256 36003d0b...).
 REWARD_UNIT_SHA256 = "cd97822960a92f6c3be5c3a6f9e0bcfc005b0419654f2caa228525105357297d"
-RUNWRAPPER_STEP_SHA256 = "c6828bfc954eece0716f8d8e9ff98fa52ae47a7b51ec1bc74fbaf8ceb9381c39"
+#: Re-pinned 15 Dec 2026 (v3.1 integration): bd5fff26 (owner, 13 Dec: a dead end is a loss under the v3 reward) changed
+#: RunWrapper.step's dead-end branch for reward v3 only and left this pin stale; legacy behaviour unchanged.
+RUNWRAPPER_STEP_SHA256 = "7682f7125c8ab5b1bc50f313d34c5a23711f66bb08b2f2bd30fb835d79ae6081"
 
 
 def reward_unit(src: str) -> str:
