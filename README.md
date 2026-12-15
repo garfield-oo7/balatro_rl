@@ -18,7 +18,8 @@ plus a from-zero RL primer. Start with this file, then read in order.
 
 **Published from 15 Dec 2026** (the Linux box that served the tailnet pages is retired; owner: private claude.ai pages):
 - Lab notebook (entries through 77; private, share from its page): https://claude.ai/artifact/5SrrfUSUGtzMxbzXkn2FqJ
-- Results page: not republished yet; `scripts/build_results_page.py` has no v3 section (v3 numbers are in the table below and `data/v3/`).
+- v3 results dashboard (V3_DEV: v3.0, Ablation A, Ablation A2; win rates, curves, Boss clears by ante, skips): https://claude.ai/artifact/MhomPUtXnsmNeGCebVL1q2 (data: `data/v3/v3_dev_eval.csv` and the A2 readout, uploaded as fixed files; re-upload after each v3 evaluation)
+- Older results page (pre-v3 agents): not republished; `scripts/build_results_page.py` has no v3 section.
 
 Published copies: the tailnet pages below are the published copies from 24 Oct 2026 (owner's call). The claude.ai copies here were last updated on 20 Oct 2026 and are kept as an archive:
 - RL primer: https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA
