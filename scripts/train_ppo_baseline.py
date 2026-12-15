@@ -83,7 +83,8 @@ SHOP_KEYS += ("jl/exits", "jl/firings", "jl/changing", "jl/swaps", "jl/would_cha
 # v3 (night-1 gate A6, build plan 2.2 and 2.4): states left without a shop reference, subsampled tables, forced shop exits
 SHOP_KEYS += ("shop/ref_overflow", "table/subsampled", "run/forced_exits")
 # ... and the two that must stay 0 as per-process totals (Astra r2 B3; a 200-episode mean can hide one event)
-GATE_TOTAL_KEYS = {"shop/ref_overflow": "balatro/ref_overflow_total", "table/subsampled": "balatro/subsampled_total"}
+GATE_TOTAL_KEYS = {"shop/ref_overflow": "balatro/ref_overflow_total", "table/subsampled": "balatro/subsampled_total",
+                   "hand/ref_overflow": "balatro/hand_ref_overflow_total"}   # v3.1: a selected card past hand row 16
 
 
 FORKSERVER_PRELOAD = ["__main__", "stable_baselines3.common.vec_env.subproc_vec_env"]

@@ -82,7 +82,12 @@ def test_layers_and_any_hand_row_count(real, rows):
         [m.out_features for m in vf if isinstance(m, th.nn.Linear)]
     flat = 235 + 185 + 61 + 5
     assert pol.features_dim == flat + 5 * 192 and pol.vf_features_extractor.features_dim == flat + 5 * 192 + 128
-    assert pol.hand_head["inp"].in_features == 65 + 64 + 2 + 5 and pol.shop_head["inp"].in_features == 107 + 32
+    hh = pol.hand_head
+    assert (hh["inp"].in_features, hh["enc"].in_features, hh["out"].in_features) == (65 + 2 + 5, 64, 64) and "mid" not in hh
+    assert pol.shop_head["inp"].in_features == 107 + 32 and "mid" in pol.shop_head
+    for side in (pol.pi_features_extractor, pol.vf_features_extractor):
+        assert sorted(side.sets) == ["consumable", "hand_card", "joker", "shop_item"]       # pack_card shares hand_card's
+        assert all(isinstance(m[-1], th.nn.LayerNorm) and m[-1].normalized_shape == (64,) for m in side.sets.values())
     obs = {k: v[:40] for k, v in real["obs"].items()}
     obs["hand_card"] = obs["hand_card"][:, :rows]
     obs["hand_refs"] = np.minimum(obs["hand_refs"], rows)
@@ -192,19 +197,43 @@ def test_p1_forward_evaluate_and_get_distribution_agree_after_an_update(real):
     assert (dist.distribution.probs[~masks] == 0).all()
 
 
-def test_p1_empty_entity_sets_give_finite_values_and_gradients(real):
+def test_p1_empty_partial_and_full_sets_give_finite_values_and_gradients(real):
+    """Neon B2 (a): one batch whose sets are empty, partial or full (count = cap) by decision; values, log-probs and
+    every parameter's gradient finite (the masked softmax and max must not leak NaN through the unselected branch)."""
     pol = policy(real["space"])
     obs, masks = tensors(real["obs"]), th.as_tensor(real["masks"])
-    obs["entity_counts"] = th.zeros_like(obs["entity_counts"])
-    obs["hand_refs"] = th.zeros_like(obs["hand_refs"])       # no hand, no slot
+    caps = th.tensor([s.shape[0] for s in (real["space"][k] for k in SETS)], dtype=th.float32)
+    kind = th.arange(len(masks)) % 3                          # 0 empty, 1 as played (partial or empty), 2 full
+    obs["entity_counts"] = th.where((kind == 0).unsqueeze(1), 0.0, th.where((kind == 2).unsqueeze(1), caps, obs["entity_counts"]))
+    obs["hand_refs"] = th.where((kind == 0).view(-1, 1, 1), 0.0, obs["hand_refs"])   # no hand, no slot
+    full = obs["entity_counts"] == caps
+    assert full.all(1).any() and (obs["entity_counts"] == 0).all(1).any()
+    assert ((obs["entity_counts"] > 0) & ~full).any()
     feats = pol.extract_features(obs)
     assert all(th.isfinite(f).all() for f in feats)
     values, log_prob, _ = pol.evaluate_actions(obs, masks.float().argmax(1), action_masks=masks)
     (values.sum() + log_prob.sum()).backward()
     assert th.isfinite(values).all() and th.isfinite(log_prob).all()
-    grads = {n: p.grad for n, p in pol.named_parameters() if p.grad is not None}
-    assert grads and all(th.isfinite(gr).all() for gr in grads.values())
-    assert "features_extractor.queries" in grads and "vf_features_extractor.sets.joker.0.weight" in grads
+    missing = [n for n, p in pol.named_parameters() if p.grad is None]
+    assert missing == [], missing
+    bad = [n for n, p in pol.named_parameters() if not th.isfinite(p.grad).all()]
+    assert bad == [], bad
+
+
+def test_p1_masked_max_is_the_max_over_valid_rows_when_all_are_negative():
+    """Neon B2 (b): with every valid activation negative and 0 < count < cap, the max is the valid rows' own max (no
+    zero from the padding), and an empty set gives 0."""
+    from v31_policy import pool
+    g = th.Generator().manual_seed(8)
+    h = -th.rand(6, 5, 64, generator=g) - 0.1
+    count = th.tensor([1, 2, 3, 4, 0, 5])
+    valid = (th.arange(5) < count.unsqueeze(1)).unsqueeze(-1)
+    total, top, att = pool(h, valid, th.randn(64, generator=g))
+    for i, n in enumerate(count.tolist()):
+        want = h[i, :n].amax(0) if n else th.zeros(64)
+        assert th.equal(top[i], want), i
+        assert (top[i] < 0).all() == (n > 0)
+    assert th.equal(total[4], th.zeros(64)) and th.equal(att[4], th.zeros(64))
 
 
 def test_consumable_slot_position_is_an_input(real):
@@ -237,12 +266,21 @@ def test_p1_one_update_changes_actor_encoder_heads_and_critic(real):
         assert name in changed, name
 
 
-def test_critic_sends_no_gradient_to_the_actor(real):
+CRITIC = ("vf_features_extractor", "mlp_extractor.value_net", "value_net")
+
+
+def test_value_and_policy_losses_reach_only_their_own_side(real):
+    """Neon B2 (d): a value-only backward leaves every actor parameter without a gradient, a policy-only backward
+    every critic parameter."""
     pol = policy(real["space"])
-    pol.predict_values(tensors(real["obs"])).sum().backward()
-    actor = [n for n, p in pol.named_parameters() if not n.startswith(("vf_features_extractor", "mlp_extractor.value_net",
-                                                                      "value_net")) and p.grad is not None]
-    assert actor == []
+    obs, masks = tensors(real["obs"]), th.as_tensor(real["masks"])
+    pol.predict_values(obs).sum().backward()
+    assert [n for n, p in pol.named_parameters() if not n.startswith(CRITIC) and p.grad is not None] == []
+    assert all(p.grad is not None for n, p in pol.named_parameters() if n.startswith(CRITIC))
+    pol.zero_grad(set_to_none=True)
+    pol.get_distribution(obs, masks).log_prob(masks.float().argmax(1)).sum().backward()
+    assert [n for n, p in pol.named_parameters() if n.startswith(CRITIC) and p.grad is not None] == []
+    assert pol.hand_head["out"].weight.grad is not None and pol.action_net.weight.grad is not None
 
 
 class _Space(gym.Env):
@@ -361,31 +399,36 @@ def test_p2_hands_of_9_to_16_cards():
         assert th.allclose(new, old, rtol=0, atol=1e-6) and th.equal(new[:, 30:], old[:, 30:]), h
 
 
-def test_an_11_card_hand_scores_slots_past_8_and_ignores_row_12(real):
-    """A hand-play decision with 11 cards and refs up to position 11: finite logits, the head reads cards 9-11, and
-    junk in row 12 (past entity_counts) changes nothing."""
+@pytest.mark.parametrize("h", [10, 13, 16])
+def test_a_card_at_positions_9_to_16_moves_its_plays_and_the_value(real, h):
+    """Neon B2 (e): in an h-card hand, changing the card at position p (9..h) changes the logit of every play that
+    selects it and the critic's value; junk past the count changes nothing."""
     pol = policy(real["space"])
     with th.no_grad():
         pol.hand_head["out"].weight.normal_()
     i = int(np.flatnonzero(real["obs"]["hand_refs"][:, :, 0].max(1) > 0)[0])
     obs = tensors(real["obs"], slice(i, i + 1))
-    g = th.Generator().manual_seed(6)
-    obs["hand_card"] = obs["hand_card"].clone()
-    obs["hand_card"][:, 8:11] = _cards(g, 3, 3)
+    g = th.Generator().manual_seed(h)
+    obs["hand_card"] = th.cat([_cards(g, h, h), th.zeros(1, 16 - h, 15)], 1)
     obs["entity_counts"] = obs["entity_counts"].clone()
-    obs["entity_counts"][0, 0] = 11.0
-    refs = obs["hand_refs"].clone()
-    refs[0, 0] = th.tensor([1.0, 3, 9, 10, 11, 0])               # a play reaching cards 9-11
-    refs[0, 1] = th.tensor([2.0, 11, 0, 0, 0, 0])                # a discard of card 11 alone
+    obs["entity_counts"][0, 0] = float(h)
+    refs = th.zeros_like(obs["hand_refs"])
+    for s_, p in enumerate(range(1, h + 1)):                   # slot s: play card p alone; then a play of cards 9..h
+        refs[0, s_] = th.tensor([1.0, p, 0, 0, 0, 0])
+    refs[0, h] = th.tensor([1.0, *range(9, min(h, 13) + 1), *[0] * (5 - (min(h, 13) - 8))])
     obs["hand_refs"] = refs
     logits, values = outputs(pol, obs)
-    assert th.isfinite(logits[0, :2]).all() and th.isfinite(values).all()
-    moved = {**obs, "hand_card": obs["hand_card"].clone()}
-    moved["hand_card"][0, 10] += 1.0                             # card 11: both slots move
-    assert (outputs(pol, moved)[0][0, :2] != logits[0, :2]).all()
-    junk = {**obs, "hand_card": obs["hand_card"].clone()}
-    junk["hand_card"][0, 11] = th.randn(15, generator=g) * 5     # row 12, past the count
-    assert all(th.equal(a, b) for a, b in zip(outputs(pol, junk), (logits, values)))
+    for p in range(9, h + 1):
+        moved = {**obs, "hand_card": obs["hand_card"].clone()}
+        moved["hand_card"][0, p - 1, 2:7] += 0.5
+        got, v = outputs(pol, moved)
+        selects = (refs[0, :h + 1, 1:] == p).any(1)
+        assert (got[0, :h + 1][selects] != logits[0, :h + 1][selects]).all(), p
+        assert not th.equal(v, values), p
+    if h < 16:
+        junk = {**obs, "hand_card": obs["hand_card"].clone()}
+        junk["hand_card"][0, h:] = th.randn(16 - h, 15, generator=g) * 5
+        assert all(th.equal(a, b) for a, b in zip(outputs(pol, junk), (logits, values)))
 
 
 def test_a_selected_card_past_row_16_counts_as_a_zero_row(real):

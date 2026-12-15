@@ -28,7 +28,10 @@ V3AO1 (the network makes every decision; AO1 reorders the jokers at the shop exi
   excluded; SkipBlind by the tag taken and RedeemVoucher by voucher key, both absent from outputs written before the
   game row recorded `skips` and `vouchers`), the win rate by the game's SkipBlind count (0, 1, 2, 3+; games without a
   mechanics row left out; descriptive only, since a game that lasts longer has more blinds to skip), median dollars
-  at entry over the shop visits of Ante 5 and of Ante 8. Pooled adds the copy-level mean and sample sd of mean blinds
+  at entry over the shop visits of Ante 5 and of Ante 8; v3.1 hand sizes (obs v3 copies; "absent" otherwise): the
+  longest hand seen, the agent's hand-play decisions with more than 8 and more than 16 cards in hand, the env's
+  `hand/ref_overflow` total ("absent" until the env reports it), and the win rate of the games with and without a hand
+  above 8 cards (descriptive). Pooled adds the copy-level mean and sample sd of mean blinds
   and win rate (a recipe is judged across its copies) and the deal-paired counts (each deal played by every copy).
 """
 from __future__ import annotations
@@ -49,6 +52,7 @@ import gymnasium as gym
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rust_shop_panel as rsp  # noqa: E402
+from v3_shapes import V3_HAND  # noqa: E402
 
 ARM = "V3AO1"
 BLOCKS = {"V3_DEV": 1_100_000, "V3_CONF_1": 1_200_000, "V3_CONF_2": 1_300_000}
@@ -58,6 +62,7 @@ MECHANICS = ("RedeemVoucher", "OpenBooster", "BuyAndUse", "RerollBoss", "SkipBli
 PACK_KINDS = ("arcana", "celestial", "spectral", "standard", "buffoon")
 CONSUMABLE_SETS = ("Tarot", "Planet", "Spectral")
 SKIP_BUCKETS = ("0", "1", "2", "3+")
+G_PHASE_HAND = 1                                        # obs["global"]: hand play
 Z95 = 1.959963984540054
 
 
@@ -66,7 +71,10 @@ class MechanicsWrapper(gym.Wrapper):
     """Counts the agent's actions per game by jackdaw action name, OpenBooster by pack kind, UseConsumable and
     BuyAndUse by the item's set, RedeemVoucher by voucher key, records each SkipBlind's ante, blind (the one of Small
     and Big in state Select) and tag, all read before the step, and keeps the end flags (`run/forced_exits`,
-    truncated). Scripted steps (AO1's swaps, `RunWrapper.scripted`) are not counted. Every call passes through
+    truncated). Scripted steps (AO1's swaps, `RunWrapper.scripted`) are not counted. Under obs v3 it also keeps the
+    v3.1 hand sizes (`hand`): the longest hand at an agent hand-play decision (`v3[V3_HAND]` * 16, read from the
+    snapshot at 16 or more, where that clips) and the decisions with more than 8 and more than 16 cards; the game's
+    `hand/ref_overflow` is read from its last step's info, as the trainer's gate reads it. Every call passes through
     unchanged."""
 
     def __init__(self, env: gym.Env) -> None:
@@ -81,24 +89,47 @@ class MechanicsWrapper(gym.Wrapper):
         self.vouchers: Counter = Counter()
         self.skips: list[dict] = []
         self.end: dict = {}
+        self.hand: dict = {"max_hand_len": None, "hand_over_8": None, "hand_over_16": None}
+        self._obs: dict | None = None
 
     def action_masks(self):
         return self.env.action_masks()
 
     def reset(self, **kw):
         self._clear()
-        return self.env.reset(**kw)
+        obs, info = self.env.reset(**kw)
+        self._obs = obs
+        return obs, info
 
     def step(self, action):
         from balatro_wrappers import run_wrapper_of
         rw = run_wrapper_of(self.env)
         if not rw.scripted:
             self._count(rw, int(action))
+            self._hand_size(rw)
         obs, r, term, trunc, info = self.env.step(action)
+        self._obs = obs
         if term or trunc:
             self.end = {"forced_exits": info.get("run/forced_exits"), "truncated": int(bool(trunc and not term)),
-                        "agent_steps": info.get("run/agent_steps")}
+                        "agent_steps": info.get("run/agent_steps"), "hand_ref_overflow": info.get("hand/ref_overflow")}
         return obs, r, term, trunc, info
+
+    def _hand_size(self, rw) -> None:
+        o = self._obs
+        if o is None or "v3" not in o:
+            return
+        h = self.hand
+        if h["max_hand_len"] is None:
+            h.update(max_hand_len=0, hand_over_8=0, hand_over_16=0)
+        if o["global"][G_PHASE_HAND] < 0.5:
+            return
+        n = int(round(float(o["v3"][V3_HAND]) * 16))
+        if n >= 16:                                     # v3[V3_HAND] clips at 16 cards
+            import rust_shop_state as rs3
+            n = len(rs3.snapshot_of(rw.cache).raw.get("hand") or [])
+        h["max_hand_len"] = max(h["max_hand_len"], n)
+        h["hand_over_8"] += n > 8
+        h["hand_over_16"] += n > 16
 
     def _count(self, rw, a: int) -> None:
         from jackdaw.env import ActionType
@@ -138,7 +169,7 @@ class MechanicsWrapper(gym.Wrapper):
     def game_row(self, seed: int) -> dict:
         return {"seed": seed, "actions": dict(self.actions), "packs": dict(self.packs),
                 "consumables": dict(self.consumables), "buy_use": dict(self.buy_use), "skips": list(self.skips),
-                "vouchers": dict(self.vouchers), **self.end}
+                "vouchers": dict(self.vouchers), **self.end, **self.hand}
 
 
 def pack_kind(key: str) -> str:
@@ -353,6 +384,13 @@ def readout(games: list[dict]) -> dict:
         bucket[0] += 1
         bucket[1] += int(g["row"]["won"])
     forced = [m.get("forced_exits") for m in mech]
+    sized = [g for g in games if (g["mech"] or {}).get("max_hand_len") is not None]
+    over = [m.get("hand_ref_overflow") for m in mech]
+    by_hand = {}
+    for name, keep in (("above_8", lambda m: m["max_hand_len"] > 8), ("at_most_8", lambda m: m["max_hand_len"] <= 8)):
+        k = [g for g in sized if keep(g["mech"])]
+        w = sum(int(g["row"]["won"]) for g in k)
+        by_hand[name] = {"games": len(k), "wins": w, "win_rate": w / len(k) if k else None}
     visits = [v for r in rows for v in r.get("visits", [])]
     lo, hi = wilson(wins, n)
     return {
@@ -373,6 +411,11 @@ def readout(games: list[dict]) -> dict:
         "mechanics_games": len(mech),
         "win_rate_by_skips": {b: {"games": k, "wins": w, "win_rate": w / k if k else None}
                               for b, (k, w) in by_skips.items()},
+        "max_hand_len": max((g["mech"]["max_hand_len"] for g in sized), default=None),
+        "hand_decisions_over_8": sum(g["mech"]["hand_over_8"] for g in sized) if sized else None,
+        "hand_decisions_over_16": sum(g["mech"]["hand_over_16"] for g in sized) if sized else None,
+        "hand_ref_overflow": None if not over or any(o is None for o in over) else int(sum(over)),
+        "win_rate_by_hand_above_8": by_hand if sized else None,
         "median_dollars_ante5_shop": _median([v["dollars_in"] for v in visits if int(v["ante"]) == 5]),
         "median_dollars_ante8_shop": _median([v["dollars_in"] for v in visits if int(v["ante"]) == 8]),
         "shop_visits_ante5": sum(int(v["ante"]) == 5 for v in visits),

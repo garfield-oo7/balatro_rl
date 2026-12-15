@@ -484,3 +484,52 @@ def test_readout_on_real_games():
     assert abs(sum(v for k, v in mg.items() if k.startswith("RedeemVoucher/")) - mg["RedeemVoucher"]) < 1e-9
     assert sum(b["games"] for b in s["win_rate_by_skips"].values()) == 20 and s["mean_blinds_distinct"] > 0
     assert s["ante_boss_beaten"][1] > 0 and s["ao1_firings"] > 0 and s["mean_blinds"] > 0
+
+
+# ------------------------------------------------------------------------------------ v3.1 hand sizes (amendment 2)
+def test_readout_hand_sizes_and_wins_by_a_hand_above_8():
+    d = copy.deepcopy(DATA)
+    sizes = {"run_s1": [(13, 4, 0, 2), (8, 0, 0, 0), (8, 0, 0, 0)], "run_s2": [(9, 1, 0, 0), (8, 0, 0, 0), (17, 3, 1, 0)]}
+    for r in d["results"]:
+        for m, (mx, o8, o16, ov) in zip(r["mech"], sizes[r["agent"]]):
+            m.update(max_hand_len=mx, hand_over_8=o8, hand_over_16=o16, hand_ref_overflow=ov)
+    s = ve.summarize(d)
+    c1, p = s["copies"]["run_s1"], s["pooled"]
+    assert (c1["max_hand_len"], c1["hand_decisions_over_8"], c1["hand_decisions_over_16"], c1["hand_ref_overflow"]) == (13, 4, 0, 2)
+    assert c1["win_rate_by_hand_above_8"] == {"above_8": {"games": 1, "wins": 1, "win_rate": 1.0},
+                                              "at_most_8": {"games": 2, "wins": 0, "win_rate": 0.0}}
+    assert (p["max_hand_len"], p["hand_decisions_over_16"], p["hand_ref_overflow"]) == (17, 1, 2)
+    assert p["win_rate_by_hand_above_8"]["above_8"] == {"games": 3, "wins": 2, "win_rate": 2 / 3}
+    plain = ve.summarize(copy.deepcopy(DATA))["pooled"]                  # outputs written before amendment 2
+    assert (plain["max_hand_len"], plain["hand_ref_overflow"], plain["win_rate_by_hand_above_8"]) == (None, None, None)
+
+
+def test_mechanics_wrapper_counts_hand_sizes_on_obs_v3():
+    """Natural obs v3 play: every agent hand-play decision is seen, the longest hand is at least 8 and at most the
+    snapshot's; at a clipped reading (v3[V3_HAND] = 1) the snapshot's hand length is used."""
+    import numpy as np
+
+    from balatro_wrappers import run_wrapper_of
+    from evaluate import make_env
+    from v3_shapes import V3_HAND
+    args = {**V2_ARGS, "obs_version": "v3", "reward": "v3", "shop_visit_cap": 30, "max_steps": 1000, "actions": 2304}
+    mech = ve.MechanicsWrapper(make_env(**ve.env_flags(args)))
+    obs, _ = mech.reset(seed=1098070)
+    rng, decisions = np.random.default_rng(0), 0
+    for _ in range(300):
+        decisions += obs["global"][1] > 0.5
+        legal = np.flatnonzero(mech.action_masks())
+        best = legal[np.argmax(obs["menu"][legal])]
+        obs, _r, term, trunc, _ = mech.step(int(best) if rng.random() < 0.8 else int(rng.choice(legal)))
+        if term or trunc:
+            break
+    h = mech.game_row(1098070)
+    assert decisions > 10 and h["max_hand_len"] >= 8 and h["hand_over_16"] == 0 and h.get("hand_ref_overflow") is None
+    assert h["hand_over_8"] <= decisions
+    mech._obs = {**mech._obs, "global": obs["global"].copy(), "v3": obs["v3"].copy()}   # noqa: SLF001
+    mech._obs["global"][1], mech._obs["v3"][V3_HAND] = 1.0, 1.0
+    import rust_shop_state as rs3
+    n = len(rs3.snapshot_of(run_wrapper_of(mech).cache).raw.get("hand") or [])
+    mech.hand["max_hand_len"] = 0
+    mech._hand_size(run_wrapper_of(mech))                                  # noqa: SLF001
+    assert mech.hand["max_hand_len"] == n

@@ -114,3 +114,10 @@ def test_gate_counters_are_cumulative_and_survive_the_window():
     assert logged["balatro/ref_overflow_total"] == 1 and logged["balatro/subsampled_total"] == 2
     clean = _stats_after([[_episode()] for _ in range(3)])
     assert clean["balatro/ref_overflow_total"] == 0 and clean["balatro/subsampled_total"] == 0
+
+
+def test_hand_ref_overflow_is_a_gate_total():
+    """v3.1 amendment 2: an episode's hand/ref_overflow (a selected card past hand row 16) reaches the gate's total."""
+    logged = _stats_after([[{**_episode(), "hand/ref_overflow": 2}]] + [[{**_episode(), "hand/ref_overflow": 0}]] * 3)
+    assert logged["balatro/hand_ref_overflow_total"] == 2
+    assert "balatro/hand_ref_overflow_total" not in _stats_after([[_episode()]])     # a v3.0 env: not reported

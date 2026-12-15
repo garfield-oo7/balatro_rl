@@ -18,7 +18,8 @@ Each side (actor, critic) has its own V31Extractor; no parameter or gradient is 
                 column 0 is the center id / NUM_CENTER_KEYS) and the shop rows of that side
     set rows    [row without column 0, key_emb(key)] for a keyed set, the raw row for hand_card and pack_card; a
                 consumable row also gets its slot position (row index / 4), so swapping two consumables changes the
-                set's representation; then Linear 64 -> SiLU -> Linear 64 -> SiLU, one MLP per set
+                set's representation; then Linear 64 -> SiLU -> Linear 64 -> SiLU -> LayerNorm(64), one MLP per set
+                except pack_card, which shares hand_card's (the same playing-card columns)
     pooling     per set, over the rows below entity_counts: sum, max and attention with one learned query (starting at
                 zero, so a mean), each zero for an empty set: (B, 3 x 64)
     trunk in    [global, v3, hand_summary, entity_counts, 5 sets x 192]; the critic adds the sum and the max over the
@@ -32,11 +33,16 @@ Actor logits (B, A):
     shop head      shop and pack_opening: the populated shop_refs rows scored as V3Policy scores them (row without KEY
                    + key_emb(KEY), plus a projection of the latent), every other index NEG
 
-Hand head, on the P populated slots (b, a = nonzero; never a (B, S, N, 15) broadcast): the 65 slot features of
-slot_head.slot_features over the at most five selected cards (`slot_features_n`), the sum of the selected cards'
-outputs of the actor's hand_card set MLP (64), kind one-hot (2) and the slot's 5 menu channels (P, 136), then
-tanh(Linear 64 + Linear(latent)[b]) -> tanh(Linear 64) -> Linear 1, its last layer zero at the start. The shop head has
-the same layout over [row without KEY, key_emb(KEY)] (P, 139). Both run on the packed populated rows only.
+Hand head, on the P populated slots (b, a = nonzero; never a (B, S, N, 15) or (P, 5, 64) tensor), one hidden layer as
+slot_head's:
+
+    tanh(inp([slot features (65), kind one-hot (2), menu channels (5)]) + sum over the selected cards of
+         enc(actor hand_card encoder rows) + ctx(latent)[b]) -> out (1), out zero at the start
+
+The slot features are slot_head.slot_features over the at most five selected cards (`slot_features_n`). `enc` (64 ->
+64, no bias) is applied to the (B, N, 64) encoder rows before the five gathers, which is the same as applying the input
+layer to the sum of the selected rows. The shop head is V3Policy's layout over [row without KEY, key_emb(KEY)] (P, 139):
+tanh(inp + ctx(latent)[b]) -> tanh(mid 64) -> out 1, out zero at the start. Both run on the packed populated rows only.
 
 Models load with MaskablePPO.load as long as this module is importable as `v31_policy` (every script puts scripts/ on
 sys.path).
@@ -60,6 +66,7 @@ from v3_policy import MENU_KEYS, REF_KEYS, V3Trunk, is_reference, key_inputs, ro
 SETS = ("hand_card", "joker", "consumable", "shop_item", "pack_card")    # obs["entity_counts"] order
 KEYED = ("joker", "consumable", "shop_item")                             # column 0: center id / NUM_CENTER_KEYS
 POSITIONED = ("consumable",)                                             # + row index / rows
+ENCODER = {"pack_card": "hand_card"}                                     # sets that share another set's MLP
 FLAT_KEYS = ("global", "v3", "hand_summary", "entity_counts")
 HAND_REFS = "hand_refs"
 KEYS = frozenset(SETS + FLAT_KEYS + MENU_KEYS + REF_KEYS + (HAND_REFS,))
@@ -80,7 +87,8 @@ def check_space(space: gym.spaces.Dict) -> None:
 
 
 def _mlp(d_in: int) -> th.nn.Sequential:
-    return th.nn.Sequential(th.nn.Linear(d_in, WIDTH), th.nn.SiLU(), th.nn.Linear(WIDTH, WIDTH), th.nn.SiLU())
+    return th.nn.Sequential(th.nn.Linear(d_in, WIDTH), th.nn.SiLU(), th.nn.Linear(WIDTH, WIDTH), th.nn.SiLU(),
+                            th.nn.LayerNorm(WIDTH))
 
 
 def pool(h: th.Tensor, valid: th.Tensor, query: th.Tensor) -> list[th.Tensor]:
@@ -108,7 +116,7 @@ class V31Extractor(BaseFeaturesExtractor):
         self.critic = critic
         self.key_emb = th.nn.Embedding(NUM_CENTER_KEYS + 1, KEY_EMB, padding_idx=0)
         self.sets = th.nn.ModuleDict({k: _mlp(sp[k].shape[1] + (KEY_EMB - 1 if k in KEYED else 0) + (k in POSITIONED))
-                                      for k in SETS})
+                                      for k in SETS if k not in ENCODER})
         self.queries = th.nn.Parameter(th.zeros(len(SETS), WIDTH))
         if critic:
             self.shop_row = th.nn.Linear(row_shape(observation_space)[1] - 1 + KEY_EMB, WIDTH)
@@ -121,7 +129,7 @@ class V31Extractor(BaseFeaturesExtractor):
         if name in POSITIONED:
             n = rows.shape[-2]
             rows = th.cat([rows, (th.arange(n, dtype=rows.dtype) / n).expand(*rows.shape[:-1]).unsqueeze(-1)], -1)
-        return self.sets[name](rows)
+        return self.sets[ENCODER.get(name, name)](rows)
 
     def forward(self, obs: dict) -> th.Tensor:
         parts = [obs[k].flatten(1) for k in FLAT_KEYS]
@@ -173,7 +181,7 @@ def gather_sum(table: th.Tensor, b: th.Tensor, cards: th.Tensor) -> th.Tensor:
 
 
 def _head(d_in: int, latent: int) -> th.nn.ModuleDict:
-    """tanh(in(x) + ctx(latent)) -> tanh(mid) -> out, out zero at the start."""
+    """The shop head: tanh(inp(x) + ctx(latent)) -> tanh(mid) -> out, out zero at the start."""
     head = th.nn.ModuleDict({"inp": th.nn.Linear(d_in, WIDTH), "ctx": th.nn.Linear(latent, WIDTH, bias=False),
                              "mid": th.nn.Linear(WIDTH, WIDTH), "out": th.nn.Linear(WIDTH, 1)})
     th.nn.init.zeros_(head["out"].weight)
@@ -198,7 +206,11 @@ class V31Policy(ScoredMenuPolicy):
         if not self.discard:
             raise ValueError("V31Policy needs the five menu channels (honest and discard menus)")
         latent = self.mlp_extractor.latent_dim_pi
-        self.hand_head = _head(N_CARD_FEATURES + WIDTH + 2 + len(self.menu_keys), latent)
+        self.hand_head = th.nn.ModuleDict({"inp": th.nn.Linear(N_CARD_FEATURES + 2 + len(self.menu_keys), WIDTH),
+                                           "enc": th.nn.Linear(WIDTH, WIDTH, bias=False),
+                                           "ctx": th.nn.Linear(latent, WIDTH, bias=False), "out": th.nn.Linear(WIDTH, 1)})
+        th.nn.init.zeros_(self.hand_head["out"].weight)
+        th.nn.init.zeros_(self.hand_head["out"].bias)
         self.shop_head = _head(row_shape(self.observation_space)[1] - 1 + KEY_EMB, latent)
         self._obs: dict | None = None
         self.optimizer = self.optimizer_class(self.parameters(), lr=self.optimizer.param_groups[0]["lr"], **self.optimizer_kwargs)
@@ -228,10 +240,12 @@ class V31Policy(ScoredMenuPolicy):
         hc = obs["hand_card"].float()
         r = th.round(refs[b, a]).long()
         cards = r[:, 1:]
-        enc = self.pi_features_extractor.encode("hand_card", hc)
-        x = th.cat([slot_features_n(hc, th.round(obs["entity_counts"][:, 0]), b, cards), gather_sum(enc, b, cards),
+        head = self.hand_head
+        enc = head["enc"](self.pi_features_extractor.encode("hand_card", hc))            # (B, N, 64), before the gather
+        x = th.cat([slot_features_n(hc, th.round(obs["entity_counts"][:, 0]), b, cards),
                     F.one_hot((r[:, 0] - 1).clamp(0, 1), 2).float(), menu[b, a]], 1)
-        return b, a, _score(self.hand_head, x, latent, b)
+        h = th.tanh(head["inp"](x) + gather_sum(enc, b, cards) + head["ctx"](latent)[b])
+        return b, a, head["out"](h).squeeze(-1)
 
     def _logits_from_latent(self, latent_pi: th.Tensor) -> th.Tensor:
         obs, menu = self._obs, self._menu
