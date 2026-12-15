@@ -3,7 +3,7 @@ tags: [experiment, planned]
 ---
 # Two-step Tarot targeting (planned next)
 
-**Status:** planned. The owner decided on 15 Dec 2026 to build it "next, alongside" v3.1: v3.1 launched without it, and it is built while v3.1 trains, then tested as its own run against v3.1. No build plan or hypothesis file for it exists in this repository yet. **Before:** [[notes/map/v3-1|v3.1]]. Hub: [[notes/map/Experiments|Experiments]].
+**Status:** planned. The owner decided on 15 Dec 2026 to build it "next, alongside" v3.1: v3.1 launched without it, and it is built while v3.1 trains, then tested as its own run against v3.1. No build plan or hypothesis file for it existed in this checkout or on any branch as of 15 Dec. **Before:** [[notes/map/v3-1|v3.1]]. Hub: [[notes/map/Experiments|Experiments]].
 
 **The idea.** Many Tarot cards act on chosen cards in hand. Today each Tarot-plus-target combination is a separate action in the shop rows, with up to three target cards per row ([[notes/map/Reference shop rows|Reference shop rows]]). Two-step targeting splits this. First the agent picks the Tarot. Then it picks the hand cards from their own descriptions. Neon's plan proposed it for the case where the large row count hurts speed or Tarot learning.
 

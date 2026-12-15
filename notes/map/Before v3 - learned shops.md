@@ -3,7 +3,7 @@ tags: [experiment]
 ---
 # Before v3: learned shops and shop13c
 
-**Period:** October to early December 2026. **Next:** [[notes/map/Scripted-shop benchmark|Scripted-shop benchmark]]. Hub: [[notes/map/Experiments|Experiments]].
+**Next:** [[notes/map/Scripted-shop benchmark|Scripted-shop benchmark]]. Hub: [[notes/map/Experiments|Experiments]].
 
 The project first taught a network to play hands only (level L1), then whole antes with a scripted shop (L2), then the full run with the agent's own shop (L3). The levels are defined in the glossary of [[AGENTS|AGENTS.md]]. Early runs were judged on blinds beaten on the 300-seed panel, because wins were too rare to count. For example, run06 added the [[notes/map/Scored menu|Scored menu]] and beat 7.84 blinds per game against 5.15 for the run before it ([[README]], results table).
 

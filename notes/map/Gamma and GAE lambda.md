@@ -7,7 +7,7 @@ tags: [concept]
 
 **Gamma** is the discount. A reward k steps ahead counts gamma to the power k today. At 0.998 a reward 500 steps ahead still counts 37%. At 0.99 it counts 0.7%. A won game takes about 150-250 steps, so 0.99 looks short on paper.
 
-**GAE lambda** sets how far ahead the advantage estimate looks before it trusts the critic's guess of the future. The [[01_rl_primer|RL primer]] covers both, in its sections on the discount factor and on PPO.
+**GAE lambda** sets how far ahead the advantage estimate looks before it trusts the critic's guess of the future. The [[01_rl_primer|RL primer]] explains gamma in section 2 ("Discount factor"). It names `gae_lambda` in section 4.2 (PPO) and defines GAE in its glossary.
 
 **What happened.** Neon's plan chose a long horizon (0.998 and 0.98) for [[notes/map/v3-0|v3.0]]. Ablation A tried 0.99 and 0.95 with the old reward and won more. Ablation A2 tried 0.99 and 0.95 with the v3 reward and won the most: 13.6% against v3.0's 8.3%. Both short-horizon runs also learned faster early. On 15 Dec the owner adopted 0.99 and 0.95 for v3.1.
 
