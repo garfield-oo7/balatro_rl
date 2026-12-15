@@ -1,0 +1,69 @@
+block V3_DEV, 3000 games, copies: v3_0_short_s1, v3_0_short_s2, v3_0_short_s3
+
+## Skips per game and win rate, per copy
+v3_0_short_s1: 4.00 skips per game, win rate 13.3%
+v3_0_short_s2: 5.01 skips per game, win rate 14.9%
+v3_0_short_s3: 5.50 skips per game, win rate 12.6%
+
+## Skip rate by ante and blind (skipped / reached), pooled
+Ante 1: Small 756/3000 = 25%   Big 1034/2985 = 35%
+Ante 2: Small 1743/2913 = 60%   Big 1429/2906 = 49%
+Ante 3: Small 1875/2850 = 66%   Big 1391/2849 = 49%
+Ante 4: Small 1606/2798 = 57%   Big 996/2795 = 36%
+Ante 5: Small 1279/2657 = 48%   Big 534/2643 = 20%
+Ante 6: Small 877/2270 = 39%   Big 216/2247 = 10%
+Ante 7: Small 467/1700 = 27%   Big 78/1670 = 5%
+Ante 8: Small 211/1012 = 21%   Big 22/1006 = 2%
+
+## Tags taken, by ante band (count; share of the band's skips)
+Antes 1-2 (4962 skips): polychrome 589 (12%), holo 548 (11%), foil 502 (10%), investment 500 (10%), skip 345 (7%), orbital 236 (5%)
+Antes 3-4 (5868 skips): buffoon 504 (9%), polychrome 496 (8%), holo 432 (7%), meteor 398 (7%), foil 374 (6%), orbital 356 (6%)
+Antes 5-6 (2906 skips): polychrome 310 (11%), foil 263 (9%), orbital 252 (9%), holo 243 (8%), buffoon 229 (8%), meteor 229 (8%)
+Antes 7-8 (778 skips): polychrome 143 (18%), holo 103 (13%), orbital 76 (10%), foil 67 (9%), negative 55 (7%), buffoon 54 (7%)
+
+## Edition-tag skips (Polychrome, Holographic, Foil) in Antes 5-8
+1129 skips in 2657 games that reached Ante 5 (0.42 per such game); by tag: polychrome 453, holo 346, foil 330
+Board at the skip: mean 5.31 jokers, full in 1045/1129 = 93%, mean 2.10 already editioned; board may have changed before entry (Buffoon/Ethereal skip between) in 6
+Jokers on the board at the skip: 3: 2, 4: 24, 5: 785, 6: 262, 7: 55, 8: 1
+Shop after the next blind, all (1129): taken, sold a joker first 639/1129 = 57%, free joker not taken 283/1129 = 25%, taken 114/1129 = 10%, no shop (game ended) 93/1129 = 8%
+Shop after the next blind, board full (1045): taken, sold a joker first 634/1045 = 61%, free joker not taken 281/1045 = 27%, no shop (game ended) 87/1045 = 8%, taken 43/1045 = 4%
+Shop after the next blind, board not full (84): taken 71/84 = 85%, no shop (game ended) 6/84 = 7%, taken, sold a joker first 5/84 = 6%, free joker not taken 2/84 = 2%
+Taken free jokers: edition matches the tag on the next board in 654/753 = 87%; still on the board at game end in 556/753 = 74%
+
+## Ante 8 skips: 233; tag cannot pay off before the game ends: 27 (Big for a shop or money tag, no shop follows; Investment, paid after the last Boss)
+
+## What a late skip forgoes in cash (beaten Small/Big blinds, Antes 5-8; shop not counted)
+Small: median $9.0 paid at cash-out over 4732 blinds
+Big: median $10.0 paid at cash-out over 6312 blinds
+
+## Win rate among games that reached Ante 5, by edition-tag skips in Antes 5-8 (descriptive only)
+none: 209/1751 = 12%
+one or more: 199/906 = 22%
+
+## Skip rate per offered tag, on the deals the v3.0 replays cover
+Check: this file's skip tags match the replays' tag at the same deal, ante and slot in 2217/2217 = 100%
+150 deals; choices with no known tag (the replays never reached them): 212
+orbital      all antes 142/166 = 86%    Antes 5-8 60/75 = 80%
+holo         all antes 225/270 = 83%    Antes 5-8 51/82 = 62%
+polychrome   all antes 204/248 = 82%    Antes 5-8 60/92 = 65%
+foil         all antes 233/297 = 78%    Antes 5-8 53/100 = 53%
+buffoon      all antes 135/175 = 77%    Antes 5-8 38/76 = 50%
+meteor       all antes 140/203 = 69%    Antes 5-8 44/96 = 46%
+top_up       all antes 120/193 = 62%    Antes 5-8 42/97 = 43%
+negative     all antes 148/272 = 54%    Antes 5-8 50/136 = 37%
+investment   all antes 130/245 = 53%    Antes 5-8 25/99 = 25%
+handy        all antes 108/211 = 51%    Antes 5-8 19/79 = 24%
+garbage      all antes 90/176 = 51%     Antes 5-8 32/92 = 35%
+skip         all antes 96/195 = 49%     Antes 5-8 22/55 = 40%
+economy      all antes 81/249 = 33%     Antes 5-8 17/76 = 22%
+d_six        all antes 80/270 = 30%     Antes 5-8 15/102 = 15%
+coupon       all antes 55/212 = 26%     Antes 5-8 3/63 = 5%
+double       all antes 62/248 = 25%     Antes 5-8 7/66 = 11%
+rare         all antes 54/259 = 21%     Antes 5-8 8/90 = 9%
+standard     all antes 25/200 = 12%     Antes 5-8 4/104 = 4%
+voucher      all antes 25/271 = 9%      Antes 5-8 5/85 = 6%
+uncommon     all antes 20/238 = 8%      Antes 5-8 2/86 = 2%
+boss         all antes 21/271 = 8%      Antes 5-8 2/88 = 2%
+charm        all antes 14/278 = 5%      Antes 5-8 1/104 = 1%
+ethereal     all antes 7/167 = 4%       Antes 5-8 0/67 = 0%
+juggle       all antes 2/246 = 1%       Antes 5-8 1/83 = 1%
