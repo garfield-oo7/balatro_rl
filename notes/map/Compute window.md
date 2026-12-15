@@ -5,7 +5,7 @@ tags: [concept]
 
 **Affects:** every run's schedule. Hub: [[Concepts]].
 
-All training and evaluation run on the owner's MacBook (15 cores, 24 GB). The rule from 12 Dec: only between 23:00 and 08:00 SGT, and only after the owner approves that night's launches. The Linux dev box was retired on 13 Dec and runs nothing ([[AGENTS|AGENTS.md]], "Compute" and "The Linux dev box is retired").
+All training and evaluation run on the owner's MacBook (15 cores, 24 GB). Since 12 Dec they run only between 23:00 and 08:00 SGT, and only after the owner approves that night's launches. The Linux dev box was retired on 13 Dec and runs nothing ([[AGENTS|AGENTS.md]], "Compute" and "The Linux dev box is retired").
 
 The owner has made exceptions for the v3 runs. [[Ablation A2]] launched at 17:27 SGT with the owner's approval, and since 14 Dec no stop time is built into a run; the owner pauses a run if needed. [[v3-1|v3.1]] was pre-approved to launch as soon as its checks passed, and started at 14:21 SGT ([[Owner decisions]]).
 

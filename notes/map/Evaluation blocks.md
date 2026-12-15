@@ -5,7 +5,7 @@ tags: [concept]
 
 **Used by:** every experiment. Hub: [[Concepts]].
 
-A run is judged by playing a fixed list of games (deals) that it never trained on. Every agent plays the same list, so results are paired game by game. Evaluation is greedy: the agent always takes its most likely move.
+A run is judged by playing a fixed list of games (deals) that it never trained on. Every agent plays the same list, so results are paired game by game. Evaluation is greedy, so the agent always takes its most likely move.
 
 - **V3_DEV** (deals 1,100,000-1,100,999): the shared development block for the exploratory v3 runs. Each copy plays all 1,000, so a 3-copy recipe gives 3,000 games. Its first 200 deals give fast learning-curve points every 5M steps.
 - **V3_CONF_1** (1,200,000-1,200,999): an untouched holdout for an optional early check.
