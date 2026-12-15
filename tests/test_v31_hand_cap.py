@@ -199,19 +199,21 @@ def test_vector_env_matches_single_envs():
     so = [e.reset(seed=DEALS[0] + i)[0] for i, e in enumerate(singles)]
     rng = np.random.default_rng(DEALS[0])
     hand = 0
-    for _ in range(60):
+    for _ in range(600):
         for i in range(2):
             for k in so[i]:
                 assert obs[k][i].tobytes() == so[i][k].tobytes(), k
         hand += int(sum(o["hand_refs"].any() for o in so))
         masks = ve.action_masks()
         acts = [S.menu_driver(rng, masks[i], [list(x) for x in ve.table_of(i)], so[i]) for i in range(2)]
-        obs, _, dones, _ = ve.step(np.array(acts))
+        obs, _, dones, infos = ve.step(np.array(acts))
         if dones.any():
+            for i in np.flatnonzero(dones):         # the trainer reads the counter from the finished env's info
+                assert infos[i]["hand/ref_overflow"] == singles[i].step(acts[i])[4]["hand/ref_overflow"] == 0
             break
         so = [e.step(a)[0] for e, a in zip(singles, acts)]
     ve.close()
-    assert hand > 0
+    assert hand > 0 and dones.any()
 
 
 # ------------------------------------------------------------------------------------------------ H1
