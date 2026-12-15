@@ -1,8 +1,9 @@
-"""Check the Obsidian map in notes/map: every wikilink resolves, map names are unique, every page is reachable.
+"""Check the Obsidian map in notes/map: every wikilink resolves, map links carry their path, every page is reachable.
 
 Usage: python3 notes/map/check_links.py   (from anywhere; the vault is the repository root)
 Exit 1 on any failure. Resolution follows Obsidian: a target with a slash is a path from the vault root, a bare name
 is a root file or a unique basename anywhere in the vault. Folders starting with a dot are not part of the vault.
+Links between map pages use the full path (notes/map/<page>), because other folders may hold pages with the same names.
 """
 from __future__ import annotations
 
@@ -32,9 +33,7 @@ def main() -> int:
         by_name.setdefault(f.stem.lower(), []).append(f)
     pages = sorted(MAP.glob("*.md"))
     problems: list[str] = []
-    for p in pages:
-        if len(by_name[p.stem.lower()]) > 1:
-            problems.append(f"name not unique in vault: {p.stem} -> {[str(x.relative_to(VAULT)) for x in by_name[p.stem.lower()]]}")
+    stems = {p.stem for p in pages}
     total = bad = 0
     graph: dict[str, set[str]] = {p.stem: set() for p in pages}
     for p in pages:
@@ -58,6 +57,12 @@ def main() -> int:
                 if not hit.is_file():
                     bad += 1
                     problems.append(f"{p.name}: missing [[{t}]]")
+                elif hit.parent == MAP:
+                    graph[p.stem].add(hit.stem)
+                continue
+            if t in stems:
+                bad += 1
+                problems.append(f"{p.name}: map link without its path [[{t}]]")
                 continue
             if (VAULT / f"{t}.md").is_file():
                 continue
@@ -65,8 +70,6 @@ def main() -> int:
             if len(hits) != 1:
                 bad += 1
                 problems.append(f"{p.name}: [[{t}]] matches {len(hits)} files")
-            elif hits[0].parent == MAP:
-                graph[p.stem].add(hits[0].stem)
     seen, todo = set(), ["Home"]
     while todo:
         n = todo.pop()

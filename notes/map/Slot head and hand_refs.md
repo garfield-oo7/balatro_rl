@@ -3,7 +3,7 @@ tags: [concept]
 ---
 # Slot head and hand_refs
 
-**Used by:** v3.0, A and A2 (the slot head) and [[v3-1|v3.1]] (the hand head with `hand_refs`). Hub: [[Concepts]].
+**Used by:** v3.0, A and A2 (the slot head) and [[notes/map/v3-1|v3.1]] (the hand head with `hand_refs`). Hub: [[notes/map/Concepts|Concepts]].
 
 **The slot head.** In the hand-play phase the action list is every play of 1 to 5 cards, then every discard, in a fixed order. With 8 cards or fewer, slot k always means the same cards, so a small shared network can score each slot from its own cards: their ranks, suits and the cards kept. Above 8 cards the simulator keeps a random 218 of the combinations, slot k no longer means fixed cards, and the slot head switches off.
 

@@ -3,12 +3,12 @@ tags: [concept]
 ---
 # Entity network
 
-**Used by:** [[v3-1|v3.1]]. **Compared with:** the flat network of [[v3-0|v3.0]], [[Ablation A]] and [[Ablation A2]]. Hub: [[Concepts]].
+**Used by:** [[notes/map/v3-1|v3.1]]. **Compared with:** the flat network of [[notes/map/v3-0|v3.0]], [[notes/map/Ablation A|Ablation A]] and [[notes/map/Ablation A2|Ablation A2]]. Hub: [[notes/map/Concepts|Concepts]].
 
 An entity network treats the game as sets of objects: hand cards, jokers, consumables, shop items and pack cards. One small shared network reads every object of a kind. What it learns about a joker in slot 2 then also applies in slot 5, and an extra joker adds one more row, not new weights. Each set is then summed, maxed and pooled with one attention step into a fixed-size summary.
 
-The earlier v3 network flattened every input into one long list, including 11,520 [[Scored menu|menu]] numbers. v3.1's main body takes no menu numbers. The menu still adds a bias to each action's score.
+The earlier v3 network flattened every input into one long list, including 11,520 [[notes/map/Scored menu|menu]] numbers. v3.1's main body takes no menu numbers. The menu still adds a bias to each action's score.
 
-In v3.1 the actor and the critic each have their own encoders, so they do not share gradients. Every encoder output passes through a LayerNorm, and pack cards share the hand-card encoder. Both came from the council's review ([[Councils and reviews]]).
+In v3.1 the actor and the critic each have their own encoders, so they do not share gradients. Every encoder output passes through a LayerNorm, and pack cards share the hand-card encoder. Both came from the council's review ([[notes/map/Councils and reviews|Councils and reviews]]).
 
 Sources: [[notes/decisions/v3/v31/hypothesis|v3.1 hypothesis]], [[notes/decisions/v3/v31/build_plan|v3.1 build plan]] section 3, [[notes/decisions/v3/ADVICE|ADVICE.md]] section 1 (Change #2).

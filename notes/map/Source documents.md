@@ -3,7 +3,7 @@ tags: [hub]
 ---
 # Source documents
 
-The files and pages the map was built from. Back to [[Home]].
+The files and pages the map was built from. Back to [[notes/map/Home|Home]].
 
 ## In this repository
 
@@ -12,7 +12,7 @@ The files and pages the map was built from. Back to [[Home]].
 - [[AGENTS|AGENTS.md]]: the project's goals, rules and glossary.
 - [[notes/decisions/v3/ADVICE|ADVICE.md]]: Gemini Neon's v3 reset plan, adopted as written on 12 Dec.
 - [[notes/decisions/v3/REPORT|REPORT.md]]: Neon's read of 468 Balatro University videos.
-- [[notes/decisions/v3/decisions|decisions.md]]: the owner's v3 decisions ([[Owner decisions]]).
+- [[notes/decisions/v3/decisions|decisions.md]]: the owner's v3 decisions ([[notes/map/Owner decisions|Owner decisions]]).
 - [[notes/campaign_protocol|Campaign protocol]]: how an experiment runs from thread to thread.
 - [[notes/decisions/v3/build_plan|v3.0 build plan]] and [[notes/decisions/v3/v31/build_plan|v3.1 build plan]].
 - Data: `data/v3/v3_dev_eval.csv` holds every v3 evaluation row. The CSVs are the only place numbers live.

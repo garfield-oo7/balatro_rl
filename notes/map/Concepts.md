@@ -3,35 +3,35 @@ tags: [hub]
 ---
 # Concepts
 
-Plain-language pages for the ideas the experiments use. Back to [[Home]].
+Plain-language pages for the ideas the experiments use. Back to [[notes/map/Home|Home]].
 
 ## What the network sees and does
 
-- [[Observation v3]]: what the v3 network can see.
-- [[Entity network]]: one small network reads every card, joker and shop item.
-- [[Scored menu]]: a precomputed score for each possible hand.
-- [[Slot head and hand_refs]]: how a play or discard is scored from its own cards.
-- [[Reference shop rows]]: how shop moves are stored and scored (decision D-caps).
-- [[Joker reorder AO1]]: the one scripted move.
+- [[notes/map/Observation v3|Observation v3]]: what the v3 network can see.
+- [[notes/map/Entity network|Entity network]]: one small network reads every card, joker and shop item.
+- [[notes/map/Scored menu|Scored menu]]: a precomputed score for each possible hand.
+- [[notes/map/Slot head and hand_refs|Slot head and hand_refs]]: how a play or discard is scored from its own cards.
+- [[notes/map/Reference shop rows|Reference shop rows]]: how shop moves are stored and scored (decision D-caps).
+- [[notes/map/Joker reorder AO1|Joker reorder AO1]]: the one scripted move.
 
 ## How it learns
 
-- [[v3 reward]]: the reward the agent trains on.
-- [[Gamma and GAE lambda]]: how far ahead the agent looks.
-- [[KL and PPO update size]]: how far one training update moves the network.
-- [[Replay loophole]]: how the old reward paid twice for some blinds.
-- [[Dead ends and softlock-as-loss]]: what happens when a game gets stuck.
-- [[Blind skipping and skip tags]]: skipping a blind for a reward tag.
+- [[notes/map/v3 reward|v3 reward]]: the reward the agent trains on.
+- [[notes/map/Gamma and GAE lambda|Gamma and GAE lambda]]: how far ahead the agent looks.
+- [[notes/map/KL and PPO update size|KL and PPO update size]]: how far one training update moves the network.
+- [[notes/map/Replay loophole|Replay loophole]]: how the old reward paid twice for some blinds.
+- [[notes/map/Dead ends and softlock-as-loss|Dead ends and softlock-as-loss]]: what happens when a game gets stuck.
+- [[notes/map/Blind skipping and skip tags|Blind skipping and skip tags]]: skipping a blind for a reward tag.
 
 ## How results are judged
 
-- [[Evaluation blocks]]: the fixed sets of games used to judge runs.
-- [[Wins vs blinds beaten]]: which number to read.
-- [[Training seed and game seed]]: the two meanings of "seed".
-- [[Blue Deck bar]]: when the project moves on.
-- [[Councils and reviews]]: who checks plans and results.
+- [[notes/map/Evaluation blocks|Evaluation blocks]]: the fixed sets of games used to judge runs.
+- [[notes/map/Wins vs blinds beaten|Wins vs blinds beaten]]: which number to read.
+- [[notes/map/Training seed and game seed|Training seed and game seed]]: the two meanings of "seed".
+- [[notes/map/Blue Deck bar|Blue Deck bar]]: when the project moves on.
+- [[notes/map/Councils and reviews|Councils and reviews]]: who checks plans and results.
 
 ## How runs are kept safe
 
-- [[Guard and supervisor]]: the scripts that start, watch and stop a run.
-- [[Compute window]]: when and where training runs.
+- [[notes/map/Guard and supervisor|Guard and supervisor]]: the scripts that start, watch and stop a run.
+- [[notes/map/Compute window|Compute window]]: when and where training runs.
