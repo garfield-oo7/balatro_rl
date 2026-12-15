@@ -29,13 +29,13 @@ night_times() {
 # --keep-ckpt-at 500000. Printed one argument per line; prelaunch_check.sh compares it with the test's list.
 recipe_args() {
   local K=$1
-  printf '%s\n' --policy v31 --hand-cap 16 --native --discard-menu --shop-actions --obs-version v3 --actions 2304 \
+  printf '%s\n' --policy v31 --native --discard-menu --shop-actions --obs-version v3 --actions 2304 \
     --max-steps 1000 --shop-visit-cap 30 --reward v3 --n-envs 8 --n-steps 1024 \
     --batch-size 2048 --n-epochs 5 --gamma 0.99 --gae-lambda 0.95 --lr 3e-4 \
     --lr-schedule linear --lr-final 3e-5 --ent-coef 0.03 --ent-schedule linear \
     --ent-final 0.005 --schedule-steps 30000000 --timesteps 30000000 --norm-reward \
     --joker-layer ao1 --seed-in-prefix --seed "$K" --keep-ckpt 2 \
-    --torch-threads $TORCH_THREADS --native-threads $NATIVE_THREADS --run-name ${RUN}_s$K --keep-ckpt-at 500000
+    --torch-threads $TORCH_THREADS --native-threads $NATIVE_THREADS --run-name ${RUN}_s$K --hand-cap 16 --keep-ckpt-at 500000
 }
 
 # The clock, the power source and the two commands; dryrun.sh replaces them. now() is a Unix time.
