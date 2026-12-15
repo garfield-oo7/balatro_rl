@@ -5,7 +5,7 @@ tags: [concept]
 
 **Used by:** [[notes/map/Ablation A|Ablation A]], [[notes/map/Ablation A2|Ablation A2]], [[notes/map/v3-1|v3.1]]. Hub: [[notes/map/Concepts|Concepts]].
 
-**Why launchd.** On 13 Dec, copies started from an agent's session were killed three times, cause unconfirmed. Since then long jobs run under launchd, the Mac's own job manager, outside any agent session ([[notes/map/Owner decisions|Owner decisions]], row "The three unexplained kills"). The job must be marked as interactive. Under launchd's default background class, Ablation A's copies slowed to 444-583 steps per second, against about 700 once switched.
+**Why launchd.** On 13 Dec, while jobs ran from an agent's session, unexplained kills stopped the three training copies twice, at 15:25 and 16:12 SGT, and a learning-curve evaluation once, at 15:58. The cause was never confirmed. Since then long jobs run under launchd, the Mac's own job manager, outside any agent session ([[notes/map/Owner decisions|Owner decisions]], row "The three unexplained kills"). The job must be marked as interactive. Under launchd's default background class, Ablation A's copies slowed to 444-583 steps per second, against about 700 once switched.
 
 **The supervisor** checks every 60 seconds. It launches copies only on mains power and never after a guard stop. A copy that died resumes from its newest checkpoint whose files match the ledger. It never restarts a copy whose log ends in a Python error, and it launches each copy at most 4 times. When all three copies finish, it runs the V3_DEV evaluation and the learning-curve points. It also writes a speed gate 10 minutes after launch.
 

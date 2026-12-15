@@ -32,7 +32,7 @@ Each bullet is one row of [[notes/decisions/v3/decisions|decisions.md]], in its 
 
 ## 14-15 Dec: A2 and v3.1
 
-- **Stop time and window for A2 (14 Dec, about 17:40 SGT).** Launch A2 now and run to 10:30 SGT; later runs get no built-in stop time. Affects [[notes/map/Ablation A2|Ablation A2]], [[notes/map/Compute window|Compute window]].
+- **Stop time and window for A2 (14 Dec, about 17:40 SGT).** Launch A2 now and run to 10:30 SGT. The go came at about 17:20 and A2 launched at 17:27 ([[notes/map/Where sources disagree|Where sources disagree]], item 9). Later runs get no built-in stop time. Affects [[notes/map/Ablation A2|Ablation A2]], [[notes/map/Compute window|Compute window]].
 - **A2 guard stop, resume and DisplayLink (15 Dec, 01:36-03:30 SGT).** Resume after the transcription job; report guard stops at once. Affects [[notes/map/Guard and supervisor|Guard and supervisor]], [[notes/map/Ablation A2|Ablation A2]].
 - **A2 result (15 Dec, about 07:30 SGT).** 408 of 3,000 wins (13.6%); the shorter horizon carries A's gain. Affects [[notes/map/Ablation A2|Ablation A2]], [[notes/map/Gamma and GAE lambda|Gamma and GAE lambda]].
 - **After A2 (15 Dec, about 09:00 SGT).** v3.1 takes gamma 0.99 and lambda 0.95 now, with no separate confirmation. Publish the notebook and results page. Start a v3.1 thread that launches training as soon as it is ready, without waiting for 23:00, and a skip-watch thread. Affects [[notes/map/v3-1|v3.1]], [[notes/map/January confirmatory run|January confirmatory run]], [[notes/map/Blind skipping and skip tags|Blind skipping and skip tags]].

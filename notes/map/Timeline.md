@@ -3,9 +3,9 @@ tags: [hub]
 ---
 # Timeline (October 2026 to January 2027)
 
-The project by date. Times are Singapore time (SGT); the launch logs record UTC, which is 8 hours behind. Hub: [[notes/map/Home|Home]]. See also [[notes/map/Why chain|Why chain]] and [[notes/map/Owner decisions|Owner decisions]].
+The project by date. Times are Singapore time (SGT). The launch logs record UTC, which is 8 hours behind. Hub: [[notes/map/Home|Home]]. See also [[notes/map/Why chain|Why chain]] and [[notes/map/Owner decisions|Owner decisions]].
 
-Neon's plan, [[notes/decisions/v3/ADVICE|ADVICE.md]], was written on 6 Dec. It planned a v3.0 code freeze on 12 Dec and v3.1 training on the nights of 23-26 Dec. No v3 code existed on 12 Dec, but v3.0, Ablation A and Ablation A2 then ran in three days, and v3.1 launched on 15 Dec, about a week ahead of that plan ([[notes/map/Where sources disagree|Where sources disagree]], item 6).
+Neon's plan, [[notes/decisions/v3/ADVICE|ADVICE.md]], was written on 6 Dec. It planned a v3.0 code freeze on 12 Dec and v3.1 training on the nights of 23-26 Dec. No v3 code existed when the owner accepted the plan on 12 Dec, but v3.0, Ablation A and Ablation A2 then ran in three days, and v3.1 launched on 15 Dec, about a week ahead of that plan ([[notes/map/Where sources disagree|Where sources disagree]], item 6).
 
 ## Before v3 (October and November 2026)
 
@@ -21,17 +21,17 @@ Neon's plan, [[notes/decisions/v3/ADVICE|ADVICE.md]], was written on 6 Dec. It p
 - 13 Dec:
   - The owner picks Astra's version of the shop limits, decision D-caps, with 2,304 actions and [[notes/map/Reference shop rows|reference shop rows]].
   - 01:02: [[notes/map/v3-0|v3.0]] launches on the MacBook. A memory rule stops it at 06:12 and it resumes a minute later. It stops for the morning at 10:40 at about 25.2M steps. One copy hit a dead end at 25.0M steps. The owner allows a daytime resume, and the copies finish 30M steps at 12:55. v3.0 wins 8.3% of V3_DEV games (249 of 3,000).
-  - The Linux dev box is retired. The dead end is traced to Immolate, and the owner adopts softlock-as-loss ([[notes/map/Dead ends and softlock-as-loss|Dead ends and softlock-as-loss]]). The owner agrees that the next run logs the tag taken at each skip.
-  - 15:10: [[notes/map/Ablation A|Ablation A]] launches. After three unexplained kills, at 15:25, 15:58 and 16:12, it is moved under launchd ([[notes/map/Guard and supervisor|Guard and supervisor]]).
+  - The owner retires the Linux dev box. The diagnosis traces the dead end to Immolate, and the owner adopts softlock-as-loss ([[notes/map/Dead ends and softlock-as-loss|Dead ends and softlock-as-loss]]). The owner agrees that the next run logs the tag taken at each skip.
+  - 15:10: [[notes/map/Ablation A|Ablation A]] launches. Unexplained kills stop its training copies at 15:25 and 16:12 and a curve evaluation at 15:58, so the thread moves it under launchd ([[notes/map/Guard and supervisor|Guard and supervisor]]).
 - 14 Dec:
   - 03:26: Ablation A finishes 30M steps. By 03:56 its evaluation is done. It wins 11.6% (347 of 3,000) and shows the [[notes/map/Replay loophole|Replay loophole]]. The readout, revised after the council at about 05:00, recommends [[notes/map/Ablation A2|Ablation A2]].
   - 17:27: Ablation A2 launches by day on the owner's go. The owner also says later runs get no fixed stop time.
 - 15 Dec:
-  - 01:36: the guard stops A2, because another project's transcription job filled the Mac's swap. A2 resumes at 03:00 from checkpoints at about 19M steps. DisplayLink Manager is removed at about 03:40.
+  - 01:36: the guard stops A2, because another project's transcription job filled the Mac's swap. A2 resumes at 03:00 from checkpoints at about 19M steps. At the owner's request the thread removes DisplayLink Manager at about 03:40.
   - 07:25: A2's training and evaluation finish. It wins 13.6% (408 of 3,000). The council clears the readout (Astra 8, Opus 9, Neon 9).
   - About 09:00: the owner adopts gamma 0.99 and GAE lambda 0.95 for v3.1, starts a thread to watch skips, and asks for v3.1 to launch as soon as it is ready.
   - About 13:50: the owner sets v3.1's scope. v3.1 takes hands of up to 32 cards, and [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]] built next, alongside v3.1.
-  - 14:21: [[notes/map/v3-1|v3.1]] launches, with no stop time. Ten minutes later the speed check passes at 401-443 steps per second per copy, and the slowest copy should reach 30M at about 11:15 on 16 Dec. Its small early updates are looked into and explained ([[notes/map/KL and PPO update size|KL and PPO update size]]).
+  - 14:21: [[notes/map/v3-1|v3.1]] launches, with no stop time. Ten minutes later the speed check passes at 401-443 steps per second per copy, and the slowest copy should reach 30M at about 11:15 on 16 Dec. A study explains its small early updates ([[notes/map/KL and PPO update size|KL and PPO update size]]).
 
 ## Planned (late December 2026 to January 2027)
 

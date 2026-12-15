@@ -18,7 +18,7 @@ aliases: [v3.0-myopic]
 - Its reported blinds beaten (18.92) count replays. Counting each blind once gives 17.88 in the A readout and the [[README]]. That count includes Ante 0 blinds, which 73 games reached after buying Hieroglyph in Ante 1. The A2 council counted Antes 1-8 only, which gives 17.84 (17.54, 18.05 and 17.94 per copy). The [[notes/decisions/v3/ablation_a2/readout|A2 readout]] uses 17.84. See [[notes/map/Where sources disagree|Where sources disagree]].
 - The 13.7% in its learning-curve table comes from the first 200 V3_DEV deals only. The full result is 11.6%.
 
-**Process.** The copies were killed three times on the afternoon of 13 Dec while they ran from an agent's shell. The cause was never confirmed. After the move to launchd there were no more kills, and each copy ran at about 754 steps per second to 30M ([[notes/map/Guard and supervisor|Guard and supervisor]], `notes/decisions/v3/night2_launch_log.tsv`).
+**Process.** On the afternoon of 13 Dec, while the jobs ran from an agent's shell, unexplained kills stopped the three training copies twice, at 15:25 and 16:12 SGT, and a learning-curve evaluation once, at 15:58. The cause was never confirmed. After the move to launchd there were no more kills, and each copy ran at about 754 steps per second to 30M ([[notes/map/Guard and supervisor|Guard and supervisor]], `notes/decisions/v3/night2_launch_log.tsv`).
 
 **What it led to.** The reward differs from v3's in four ways besides the horizon, so the cause stayed open. All three council members recommended [[notes/map/Ablation A2|Ablation A2]]: the short horizon with the v3 reward.
 

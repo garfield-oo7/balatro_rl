@@ -15,7 +15,7 @@ On 12 Dec the owner stopped adding scripts and accepted Neon's reset plan as wri
 
 ## 2. Why build v3.0 before the entity network
 
-The plan split the reset in two, so that training could start before all the code was written. [[notes/map/v3-0|v3.0]] came first. It kept a plain network with two layers of 128 units and added the new [[notes/map/Observation v3|observation]], the [[notes/map/Reference shop rows|reference shop rows]], a critic that sees the shop, the [[notes/map/v3 reward|v3 reward]] and a long horizon (gamma 0.998, GAE lambda 0.98; see [[notes/map/Gamma and GAE lambda|Gamma and GAE lambda]]). The shop rows came from decision D-caps, after a probe on 12 Dec found that the planned limits of 192 rows and 640 actions overflowed.
+The plan split the reset in two, so that training could start before all the code was written. [[notes/map/v3-0|v3.0]] came first. It kept a plain network with two layers of 128 units and added the new [[notes/map/Observation v3|observation]], the [[notes/map/Reference shop rows|reference shop rows]], a critic that sees the shop, the [[notes/map/v3 reward|v3 reward]] and a long horizon, gamma 0.998 and GAE lambda 0.98 ([[notes/map/Gamma and GAE lambda|Gamma and GAE lambda]]). The shop rows came from decision D-caps, after a probe on 12 Dec found that the planned limits of 192 rows and 640 actions overflowed.
 
 v3.0 won 249 of 3,000 V3_DEV games (8.3%) with no scripted move except the joker reorder. The 3.50% benchmark was measured on other deals, so the two numbers do not compare game for game ([[notes/map/Evaluation blocks|Evaluation blocks]]).
 
@@ -27,9 +27,9 @@ v3.0 changed many things at once. Did its result come from what the network can 
 
 A won 347 of 3,000 games (11.6%), 3.3 points above v3.0, and each of its 3 copies beat its v3.0 twin. It also learned faster, with its learning curve ahead of v3.0's from 10M steps on.
 
-The cause stayed open. The old reward differs from the v3 reward in four ways (no pay for a skipped blind, pay again for a replayed blind, a step cost and a smaller win bonus), so A changed five things together with the horizon. The old reward also paid twice for blinds replayed after a Hieroglyph voucher, and A bought Hieroglyph in about 30% of games ([[notes/map/Replay loophole|Replay loophole]]). It never skipped a blind.
+The cause stayed open. The old reward differs from the v3 reward in four ways (no pay for a skipped blind, pay again for a replayed blind, a step cost and a smaller win bonus), so A changed five things at once, counting the horizon. The old reward also paid twice for blinds replayed after a Hieroglyph voucher, and A bought Hieroglyph in about 30% of games ([[notes/map/Replay loophole|Replay loophole]]). It never skipped a blind.
 
-During A's launch, all three copies were killed three times, cause unconfirmed. Since then long jobs run under launchd ([[notes/map/Guard and supervisor|Guard and supervisor]]).
+During A's launch, unexplained kills stopped its training copies twice and an evaluation once. The cause was never confirmed. Since then long jobs run under launchd ([[notes/map/Guard and supervisor|Guard and supervisor]]).
 
 ## 4. Why run Ablation A2 before v3.1
 
