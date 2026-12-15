@@ -40,3 +40,26 @@ Neon:
   shop rows already carry pack contents). F3 native `scrub_card_rows` slice length: sent to Track N to verify. F4
   launch flags: already handled (`env.sh`, `prelaunch_check.sh`). F5 attribution fields (max hand length, decisions
   above 8 and above 16): adopted in `v3_eval.py`; consumable slot position: adopted (also Astra F2).
+
+## Step 2: the code (brief `council_step2_brief.md`, diff 3b928da6..9bbb7132 / 5bb8bc29)
+
+| Seat | Score | Blockers |
+|---|---|---|
+| Astra | 8/10 (9.5 after fixes) | 1 |
+| Neon | 9/10 (9.5 after fixes) | 0 |
+
+Both passed correctness, policy and provenance. Astra swept 24,496 play/discard references (hand sizes 1-34, two table
+seeds): both routes byte-identical. Neon ran 145 tests and empty-set backward passes under anomaly detection.
+- **Astra B1 (prelaunch check always FAIL: two comments named A2's script files):** confirmed by running the grep;
+  comments reworded.
+- Both: prelaunch pytest missed `test_v31_recipe_is_a2...`: selection widened.
+- Both: a 2-lane winner needs a lane cap in the supervisor: only if S1 picks 2 lanes (decided by the smoke).
+- Both: `hand_ref_overflow_total` in `gate_a6.sh` and `hb.sh`: added (reported only, never a guard rule: a counted
+  sentinel past 32 is accepted by the contract).
+- Astra F4: the full `ao_check` on the 3,000-game evaluation: the supervisor now runs it before the curves and logs
+  `AO_CHECK FAIL` loudly (the result is not read until resolved).
+- Astra F5: the speed gate's verdict now fails on RSS above 4 GB.
+- Astra F2: final-build N4, E1 and golden at the 32 cap: rerun after the smoke (launch log).
+- Neon F4 (hand_card encoded twice in the actor): correct, harmless; kept unless the speed gate is tight. Neon F5
+  nits: the guard comment fixed; `hand_cap` per env in `check_effective_v3` and `device=` on `arange` left (CPU only;
+  the observation space check already pins the cap).

@@ -1,5 +1,5 @@
 #!/bin/bash
-# v3.1 supervisor (A2's supervisor_v3a2.sh with env.sh's continuous-run times), run under launchd inside caffeinate -i
+# v3.1 supervisor (A2's supervisor in ../ablation_a2/ with env.sh's continuous-run times), run under launchd inside caffeinate -i
 # (install_run.sh), never from an agent's shell (13 Dec: copies started from an agent session were killed three times).
 # Usage: supervisor_v31.sh YYYY-MM-DD [HHMM]: the SGT date and opening time (default: now). No nightly stop (owner,
 # 14 Dec): nothing starts later than OUTER_DAYS after the opening, and the backstop is 20 minutes after that.
@@ -106,6 +106,9 @@ bounded() {   # bounded NAME LOG ARGS...: one evaluation in its own process grou
 log "all three final.zip verified; V3_DEV evaluation ($(batt))"
 bounded "V3_DEV evaluation" logs/${RUN}_30M_dev_eval.log --models $R/${RUN}_s{1,2,3}/final.zip --block V3_DEV --n 1000 \
   --out eval/${RUN}_30M_dev --workers 12 --chunks 12 || { log "EVALUATION INCOMPLETE: no curves; it resumes from its --out when rerun"; exit 0; }
+# The joker reorder rule (AGENTS.md): the full ao_check on the 3,000 games before anything else reads them (council
+# step 2, Astra F4; E1 could only check that AO1 fires).
+if [ -z "$DRY" ]; then $PY scripts/ao_check.py eval/${RUN}_30M_dev >> $W 2>&1 && log "ao_check PASS" || log "AO_CHECK FAIL on eval/${RUN}_30M_dev: curves still run; do not read the result before this is resolved"; fi
 pick() { ls $1/ckpt/ppo_*_steps.zip | sed -E 's/.*ppo_([0-9]+)_steps.zip/\1/' | sort -n | awk -v m=$2 '$1>=m{print; exit}'; }
 for m in 5000000 10000000 15000000 20000000 25000000 final; do
   models=(); tag=$m

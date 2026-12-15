@@ -13,7 +13,7 @@ a = list(V31); i = a.index('--stop-at'); del a[i:i + 2]
 for k, v in (('--torch-threads', '$TORCH_THREADS'), ('--native-threads', '$NATIVE_THREADS')): a[a.index(k) + 1] = v
 print('\n'.join(a + ['--keep-ckpt-at', '500000']))") \
   && echo "recipe: env.sh = V31 - --stop-at + --keep-ckpt-at 500000 (threads $TORCH_THREADS/$NATIVE_THREADS)" || { echo "FAIL recipe differs"; fail=1; }
-$PY -m pytest -q tests/test_v3_trainer.py -k recipe_command_lines || fail=1
+$PY -m pytest -q tests/test_v3_trainer.py -k "recipe_command_lines or v31_recipe_is_a2" || fail=1
 grep -nE "py-v3a2|v3_0_short|jobs/v3a2|v3a2|STOP_AT|window.env" $(ls "$here"/*.sh | grep -v prelaunch_check) && { echo "FAIL A2 leftovers"; fail=1; }
 for f in "$here"/*.sh; do bash -n "$f" || { echo "FAIL syntax $f"; fail=1; }; done
 t=$(mktemp -d); bash "$here/dryrun.sh" "$t" > "$t/dryrun.out" 2>&1 && echo "dry run: PASS ($t/dryrun.out)" || { echo "FAIL dry run: $t/dryrun.out"; fail=1; }

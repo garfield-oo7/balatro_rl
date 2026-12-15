@@ -1,12 +1,12 @@
 #!/bin/bash
-# Guard for the v3.1 copies (A2's guard_v3a2.sh with v3.1's names); exits when no copy is left. The swap rule watches
+# Guard for the v3.1 copies (A2's guard script in ../ablation_a2/ with v3.1's names); exits when no copy is left. The swap rule watches
 # the whole Mac (15 Dec: another project's Whisper job stopped A2): keep other heavy jobs off the Mac during the run.
 # A stop also posts a macOS notification; the thread's watcher (logs/guard.STOPPED) tells the owner at once.
 # Every 30 s: 5 s peak RSS > 8 GB (rss_samples.tsv), battery < 20% on battery power.
 # Every 5 min (hb.sh line -> logs/heartbeats.tsv): point RSS > 6.5 GB at 2 heartbeats in a row, swap growing across
 # 3 heartbeats, memory_pressure free < 15%, jobs/v31 > DISK_KB_MAX, ref_overflow_total or subsampled_total != 0.
 # On a rule: logs/guard.STOPPED first (sticky: the supervisor launches nothing more, this guard refuses to start again,
-# and install_night.sh refuses the next night until a human has read logs/guard.log and moved the file aside), then
+# and install_run.sh refuses a new install until a human has read logs/guard.log and moved the file aside), then
 # kill -TERM each copy's process group (the newest checkpoint and its .resume.pkl stay).
 here=$(cd "$(dirname "$0")" && pwd); . "$here/env.sh"
 cd "$J/run"
