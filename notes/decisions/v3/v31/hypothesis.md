@@ -10,14 +10,14 @@ A2 (v3.0's network with gamma 0.99, GAE lambda 0.95) won 13.6% of V3_DEV games (
 at 30M steps. Its network flattens every observation key, including 11,520 menu numbers, into one MLP; it reads at
 most 8 hand cards, and above 8 cards its play/discard slots lose their meaning (the slot head turns off). Does an
 entity network (each card, joker, consumable, shop item and pack card encoded by a shared small network, then pooled)
-with hand support up to 16 cards win more than A2 under the same recipe?
+with hand support up to 32 cards win more than A2 under the same recipe?
 
 An **entity network** treats the game as sets of objects. The same small network reads every joker, so what it learns
 about one joker in slot 2 also applies in slot 5, and adding a joker adds one more row rather than new weights.
 
 ## The one change (a bundle: architecture plus hand support)
 
-Recipe `V31` in `tests/test_v3_trainer.py` = `ABLATION_A2` plus `--policy v31 --hand-cap 16`, run name `v3_1_sK`
+Recipe `V31` in `tests/test_v3_trainer.py` = `ABLATION_A2` plus `--policy v31 --hand-cap 32`, run name `v3_1_sK`
 (`build_plan.md` sections 2-4). Everything else is A2's: v3 reward, gamma 0.99, lambda 0.95, lr 3e-4 to 3e-5, entropy
 0.03 to 0.005 over 30M steps, 8 envs x 1,024 steps, batch 2,048, 5 epochs, AO1 from step 0, visit cap 30, seeds 1-3
 (the same deal streams). Launch settings outside the recipe: no `--stop-at` (owner, 14 Dec), thread counts from the
@@ -46,7 +46,7 @@ means is about 1.5-2.5 points. The readout reports per twin and pooled wins, the
 models, the paired t over the three twin differences, and the spread across copies.
 
 Secondary readouts: Boss clears per ante; top Boss ante; skips per game and tags taken; mechanics per game (Arcana and
-other packs, Tarot BuyAndUse / UseConsumable / PickPackCard, vouchers); hand decisions with more than 8 and more than 16
+other packs, Tarot BuyAndUse / UseConsumable / PickPackCard, vouchers); hand decisions with more than 8 and more than 32
 cards and `hand/ref_overflow`; the learning curve at 5, 10, 15, 20, 25 and 30M on the first 200 V3_DEV deals beside
 A2's curve (diagnostic only); training speed and peak memory.
 

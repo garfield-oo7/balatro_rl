@@ -20,7 +20,11 @@ table, the visit cap, AO1, or the deal streams.
 | A2 V3_DEV games: 719 of 131,577 hand decisions had a hand-size setting or hand length above 8 (155 of 3,000 games). Arcana packs opened 0.18 per game; Tarot actions per game: BuyAndUse 1.0, UseConsumable 0.08 (254 actions; Astra counts 78 in-hand uses in the hand-event stream, 0.026), PickPackCard about 0.24 (Astra: 734 events). | `jobs/v3a2/run/eval/v3_0_short_30M_dev/ckpt/*.jsonl` |
 | Entity columns: joker, consumable and shop_item column 0 is the center key id / `NUM_CENTER_KEYS`; playing-card rows (hand, pack) have no center key. | jackdaw `env/observation.py:10-25` |
 
-## 2. Observation contract: `hand_cap=16` (obs v3 only)
+## 2. Observation contract: `hand_cap=32` (obs v3 only)
+
+**Amendment 3 (15 Dec, owner):** 32 hand rows, sentinel 33 (owner: Showman with several Turtle Beans has no real
+limit; "there is a very slim chance we ever get to that part"). Built in f233da37; read 32 for 16 and 33 for 17 in
+amendment 1 and below.
 
 **Amendment 1 (15 Dec, council step 1, Astra's blocker, checked in jackdaw `generated.rs` j_turtle_bean `h_size` 5
 and `cards.rs` `change_size`):** a fresh Turtle Bean takes Red Deck to 13 cards in ordinary play (16 blind entries in
