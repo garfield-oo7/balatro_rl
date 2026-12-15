@@ -18,7 +18,7 @@ aliases: [v3.0-short]
 - It never bought Hieroglyph or Petroglyph. Under the v3 reward a replayed blind pays nothing ([[notes/map/Replay loophole|Replay loophole]]).
 - It was still improving at 30M steps (15.7% on the first 200 games at 30M).
 
-**Process.** At 01:36 SGT the guard stopped all copies because another project's transcription job filled the Mac's swap. The owner approved the resume at 03:00 SGT. Nobody told the owner for about 75 minutes. See [[notes/map/Guard and supervisor|Guard and supervisor]].
+**Process.** At 01:36 SGT the guard stopped all copies because another project's transcription job filled the Mac's swap. At about 02:58 SGT the owner asked for a resume once that job finished, and the copies resumed at 03:00 SGT from checked checkpoints. Nobody told the owner for about 75 minutes. See [[notes/map/Guard and supervisor|Guard and supervisor]]. One training game hit a dead end and counted as a loss, the new rule ([[notes/map/Dead ends and softlock-as-loss|Dead ends and softlock-as-loss]]).
 
 **What it led to.** On 15 Dec the owner adopted gamma 0.99 and lambda 0.95 for v3.1 without a separate confirmation run ([[notes/map/Owner decisions|Owner decisions]], row "After A2"). The [[notes/map/January confirmatory run|January confirmatory run]] tests the whole recipe instead.
 

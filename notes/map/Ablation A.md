@@ -4,7 +4,7 @@ aliases: [v3.0-myopic]
 ---
 # Ablation A (v3.0-myopic)
 
-**Dates:** started 13 Dec 2026 in the afternoon, evaluated early on 14 Dec. **Before:** [[notes/map/v3-0|v3.0]]. **Led to:** [[notes/map/Ablation A2|Ablation A2]]. **Twin of:** v3.0 (same training seeds 1, 2, 3, so each copy saw the same training games). Hub: [[notes/map/Experiments|Experiments]].
+**Dates:** launched 15:10 SGT on 13 Dec 2026, evaluated early on 14 Dec. **Before:** [[notes/map/v3-0|v3.0]]. **Led to:** [[notes/map/Ablation A2|Ablation A2]]. **Twin of:** v3.0 (same training seeds 1, 2, 3, so each copy saw the same training games). Hub: [[notes/map/Experiments|Experiments]].
 
 **The question.** v3.0 changed the network, the actions, the critic, the horizon and the reward together. Did the gain come from the long horizon and the new reward, or from what the network sees and can do?
 
@@ -15,8 +15,10 @@ aliases: [v3.0-myopic]
 **What else it found.**
 - The old reward paid again for blinds replayed after an ante-lowering voucher. The agent bought Hieroglyph in about 30% of games. See [[notes/map/Replay loophole|Replay loophole]]. Its games without Hieroglyph still won more than v3.0's.
 - It never skipped a blind, because the old reward paid nothing for a skipped one ([[notes/map/Blind skipping and skip tags|Blind skipping and skip tags]]).
-- Its reported blinds beaten (18.92) count replays. Distinct blinds are 17.88 in the A readout and the [[README]], and 17.84 in the later [[notes/decisions/v3/ablation_a2/readout|A2 readout]] after a reviewer's correction. The difference is what is counted: the A readout counts Ante 0 blinds replayed after an Ante 1 Hieroglyph (73 games), and the A2 readout counts Antes 1-8 only (17.54 / 18.05 / 17.94 per copy). 17.84 is the like-for-like number. See [[notes/map/Where sources disagree|Where sources disagree]].
-- The 13.7% in its learning-curve table is the first 200 games only. The full result is 11.6%.
+- Its reported blinds beaten (18.92) count replays. Counting each blind once gives 17.88 in the A readout and the [[README]]. That count includes Ante 0 blinds, which 73 games reached after buying Hieroglyph in Ante 1. The A2 council counted Antes 1-8 only, which gives 17.84 (17.54, 18.05 and 17.94 per copy). The [[notes/decisions/v3/ablation_a2/readout|A2 readout]] uses 17.84. See [[notes/map/Where sources disagree|Where sources disagree]].
+- The 13.7% in its learning-curve table comes from the first 200 V3_DEV deals only. The full result is 11.6%.
+
+**Process.** The copies were killed three times on the afternoon of 13 Dec while they ran from an agent's shell. The cause was never confirmed. After the move to launchd there were no more kills, and each copy ran at about 754 steps per second to 30M ([[notes/map/Guard and supervisor|Guard and supervisor]], `notes/decisions/v3/night2_launch_log.tsv`).
 
 **What it led to.** The reward differs from v3's in four ways besides the horizon, so the cause stayed open. All three council members recommended [[notes/map/Ablation A2|Ablation A2]]: the short horizon with the v3 reward.
 

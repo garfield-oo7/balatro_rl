@@ -28,12 +28,12 @@ Each bullet is one row of [[notes/decisions/v3/decisions|decisions.md]], in its 
 - **Blind skipping (13 Dec).** No reward change; log the tag taken at each skip. Affects [[notes/map/Blind skipping and skip tags|Blind skipping and skip tags]].
 - **Balatro game files (13 Dec).** Rely on the simulator's copy of the skip rule for now. Affects [[notes/map/Blind skipping and skip tags|Blind skipping and skip tags]].
 - **Model backups (13 Dec, 16:45 SGT).** New v3 models stay on the Mac only for now; treat each as the last copy. Affects [[notes/map/Ablation A|Ablation A]], [[notes/map/Ablation A2|Ablation A2]], [[notes/map/v3-1|v3.1]].
-- **The three unexplained kills (13 Dec).** Cause not confirmed; long jobs now run under launchd. Affects [[notes/map/Guard and supervisor|Guard and supervisor]].
+- **The three unexplained kills (13 Dec, 15:25, 15:58 and 16:12 SGT).** Cause not confirmed. Long jobs now run under launchd. Affects [[notes/map/Guard and supervisor|Guard and supervisor]].
 
 ## 14-15 Dec: A2 and v3.1
 
 - **Stop time and window for A2 (14 Dec, about 17:40 SGT).** Launch A2 now and run to 10:30 SGT; later runs get no built-in stop time. Affects [[notes/map/Ablation A2|Ablation A2]], [[notes/map/Compute window|Compute window]].
 - **A2 guard stop, resume and DisplayLink (15 Dec, 01:36-03:30 SGT).** Resume after the transcription job; report guard stops at once. Affects [[notes/map/Guard and supervisor|Guard and supervisor]], [[notes/map/Ablation A2|Ablation A2]].
 - **A2 result (15 Dec, about 07:30 SGT).** 408 of 3,000 wins (13.6%); the shorter horizon carries A's gain. Affects [[notes/map/Ablation A2|Ablation A2]], [[notes/map/Gamma and GAE lambda|Gamma and GAE lambda]].
-- **After A2 (15 Dec, about 09:00 SGT).** v3.1 takes gamma 0.99 and lambda 0.95 now, with no separate confirmation. Publish the notebook and results page. Start a v3.1 thread and a skip-watch thread. Affects [[notes/map/v3-1|v3.1]], [[notes/map/January confirmatory run|January confirmatory run]], [[notes/map/Blind skipping and skip tags|Blind skipping and skip tags]].
+- **After A2 (15 Dec, about 09:00 SGT).** v3.1 takes gamma 0.99 and lambda 0.95 now, with no separate confirmation. Publish the notebook and results page. Start a v3.1 thread that launches training as soon as it is ready, without waiting for 23:00, and a skip-watch thread. Affects [[notes/map/v3-1|v3.1]], [[notes/map/January confirmatory run|January confirmatory run]], [[notes/map/Blind skipping and skip tags|Blind skipping and skip tags]].
 - **v3.1 scope (15 Dec, about 13:50 SGT).** Two-step Tarot targeting is built next, alongside v3.1. Hand-card slots: 32. Affects [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]], [[notes/map/Slot head and hand_refs|Slot head and hand_refs]], [[notes/map/v3-1|v3.1]].

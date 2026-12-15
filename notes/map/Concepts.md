@@ -40,4 +40,4 @@ Plain-language pages for the ideas the experiments use. Back to [[notes/map/Home
 
 ## Where the ideas came from
 
-- [[notes/map/Expert strategy report|Expert strategy report]]: what an expert player does, from 468 videos, and which v3 changes each habit led to.
+- [[notes/map/Expert strategy report|Expert strategy report]]: what an expert player does, from 468 videos, and which changes the report proposed from it.

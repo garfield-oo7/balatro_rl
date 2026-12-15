@@ -11,6 +11,8 @@ The other terms: +1 for each new highest ante, +25 for a win, -1 for a loss, 0 p
 
 **Why this shape.** Paying for a skip at once would let an agent skip, skip, then lose and still come out ahead, which is reward hacking. The ladder pays only when a blind is beaten. A blind replayed after an ante-lowering voucher pays nothing until the agent passes its old highest rung, which closes the [[notes/map/Replay loophole|Replay loophole]].
 
+**What it changed.** Under the legacy reward, Ablation A never skipped a blind and bought Hieroglyph in 902 of its 3,000 development games. Under the v3 reward, A2 skipped 4.84 blinds per game and bought Hieroglyph or Petroglyph in none.
+
 The legacy reward, for comparison: +1 per blind beaten, +1 per ante, +10 for a win, -1 for a loss, -0.02 per step. Strategy ideas never go into the reward ([[AGENTS|AGENTS.md]], design ideas rule). A softlock counts as a loss under the v3 reward ([[notes/map/Dead ends and softlock-as-loss|Dead ends and softlock-as-loss]]).
 
-Sources: [[notes/decisions/v3/ADVICE|ADVICE.md]] section 5, [[notes/decisions/v3/build_plan|v3.0 build plan]] section 2.5, [[notes/decisions/v3/decisions|decisions.md]] row D2-D7, [[01_rl_primer|RL primer]] section 5 (reward design).
+Sources: [[notes/decisions/v3/ADVICE|ADVICE.md]] section 5, [[notes/decisions/v3/build_plan|v3.0 build plan]] section 2.5, [[notes/decisions/v3/decisions|decisions.md]] row D2-D7, [[notes/decisions/v3/ablation_a2/readout|A2 readout]] (skips, Hieroglyph), [[01_rl_primer|RL primer]] section 5 (reward design).

@@ -1,25 +1,28 @@
 ---
-tags: [concept, verification, testing]
+tags: [concept]
 ---
-# Automated Invariant Checks
+# Automated invariant checks
 
-Back to [[notes/map/Concepts|Concepts]] · **Used before every launch:** [[notes/map/v3-0|v3.0]], [[notes/map/Ablation A|Ablation A]], [[notes/map/Ablation A2|Ablation A2]], [[notes/map/v3-1|v3.1]] · **See also:** [[notes/map/Councils and reviews|Councils and Reviews]], [[notes/minimum_tests|minimum_tests.md]]
+**Used before the launches of:** [[notes/map/v3-0|v3.0]], [[notes/map/Ablation A|Ablation A]], [[notes/map/Ablation A2|Ablation A2]], [[notes/map/v3-1|v3.1]]. See also [[notes/map/Councils and reviews|Councils and reviews]] and [[notes/minimum_tests|minimum_tests.md]]. Hub: [[notes/map/Concepts|Concepts]].
 
-## Philosophy: "The Minimum, Then Run"
-On 14 Nov 2026, the owner judged earlier testing over-engineered (rerunning redundant smokes and regressions after every tiny edit) and instituted a short standing list ([[notes/minimum_tests|minimum_tests.md]], [[AGENTS|AGENTS.md]]): run unit tests of changed files, **one** real-job smoke at the final code, pin model/module sha256s, and keep golden-record regressions only when `native/` or observation code changes.
+An invariant is a rule that must always hold, such as "the network never sees a face-down card". These checks are short automatic tests of such rules. They run before a launch, so a silent bug does not waste a night of Mac time.
 
-In v3, [[notes/decisions/v3/ADVICE|ADVICE.md]] (section 8) replaced multi-round Sol audits with **five mandatory automated hard-invariant checks** (~2 minutes runtime) that mechanically prevent silent bugs before any night of Mac compute is spent:
+**Where they came from.** On 14 Nov the owner judged the testing too heavy. The same smokes and regressions were rerun after every small fix. Since then the project keeps one short standing list of checks, [[notes/minimum_tests|minimum_tests.md]], and runs one smoke of the real job per pass ([[AGENTS|AGENTS.md]], "Tests"). The reset plan, accepted on 12 Dec, replaced the GPT-6.2-Sol review rounds with five automated checks, planned to take about 2 minutes, plus one review round that reports blockers only ([[notes/decisions/v3/ADVICE|ADVICE.md]], section 8).
 
-## The Five Core Invariants (`N1` - `N5`)
-Defined in [[notes/decisions/v3/ADVICE|ADVICE.md]] and [[notes/decisions/v3/build_plan|v3.0 build plan]]:
-1. **`N1` Public-Info Determinization:** on 20+ live states (shops, packs, the 4 face-down bosses, Amber Acorn), scramble hidden draw order, swap face-down cards with the unseen pool, scramble Stone bases and hidden joker order → assert **bit-identical** observations and masks on both Rust and Python (catches L1-L7 hidden-info leaks automatically; see [[notes/map/Observation v3|obs v3 and Public Information]]).
-2. **`N2` Python ↔ Rust Route Parity:** lockstep natural episodes on both routes (including `AO1`, restored actions, targets, [[notes/map/v3 reward|v3 Reward]], end flags) → assert every obs tensor, action mask, reward, and end flag matches within `1e-6` (and once over the official `jackdaw 0.2.3` wheel, `A9`).
-3. **`N3` Action-Space Completeness:** over 500 deals, assert **0** `shop/ref_overflow` and `table/subsampled`, legal `BuyAndUse` and `RerollBoss` executions, distinct rows for distinct Tarot targets (including `c_death` left vs right), and every legal shop move has a ref ([[notes/map/Reference shop rows|Reference Shop Rows]]).
-4. **`N4` Trainer Config & Exact Resume:** assert CLI flags == model attributes == `manifest.json`, `(n_envs * n_steps) % batch_size == 0`, and pausing at update $k$ → `--resume` to $k+1$ produces identical weights, optimizer, `VecNormalize` stats, deal names, and **0 repeated deals** ([[notes/map/Exact resume|Exact Nightly Resume]]).
-5. **`N5` Standing Repo Guards:** `tests/test_ao_rule.py`, `scripts/ao_check.py` ([[notes/map/Joker reorder AO1|Joker Reorder (AO)]]), `scripts/gzip_data_csv.py check` + `tests/test_data_csv_gz.py` (every per-game CSV in `data/**/shop_baseline/` stored as `.csv.gz`), plus one short Mac smoke with 0 masked actions, 0 dead ends, 0 truncations.
+## The five checks for v3.0 (N1 to N5)
 
-## Additional Checks Added for `v3.1`
-[[notes/decisions/v3/v31/build_plan|v3.1 build plan]] and [[notes/decisions/v3/v31/council|v3.1 council]] extended the suite with:
-- **`H1`-`H5`:** `hand_refs` parity across 1-34 card hands (24,496 references swept byte-identically by Astra across two table RNG seeds), `hand_cap=8` golden identity (`golden_v123`, sha256 `2246e65b`), determinization with face-down/Stone cards past position 8.
-- **`P1`-`P2`:** [[notes/map/Entity network|Entity Network]] padding invariance, zero menu floats in trunks, empty-set finite gradients, actor/critic isolation, generalized hand-head equivalence at `≤ 8` cards.
-- **`S1` & `E1`:** 2- vs 3-lane Mac speed/RSS smoke (`≥ 200 steps/s/lane`, `< 4 GB RSS`) and end-to-end `v3_eval.py` check over the official wheel with `ao_check` (v3.1 launch log (`notes/decisions/v3/v31/launch_log.tsv`)).
+1. **N1, public information only.** On 20 or more live game states, the test shuffles everything a player cannot see, such as the draw order and face-down cards. The network's input and its list of legal moves must not change at all. This guards against hidden-information leaks like the ones found in observation v1 ([[notes/map/Observation v3|Observation v3]]).
+2. **N2, the two code routes agree.** The game runs through both the Rust and the Python code side by side. Every input, legal-move list, reward and end-of-game flag must match.
+3. **N3, every move is available.** Over many deals, no shop row is cut off, the two restored moves (buy-and-use, boss reroll) work, and each choice of Tarot target has its own row ([[notes/map/Reference shop rows|Reference shop rows]]).
+4. **N4, settings and resume.** The trainer's settings match the run's record. A run stopped after one update and resumed must reach the same network, the same deals and no repeated deal as a run that never stopped ([[notes/map/Exact resume|Exact resume]]).
+5. **N5, the standing guards.** The joker-reorder rule checks ([[notes/map/Joker reorder AO1|Joker reorder AO1]]), the check that per-game data files are stored compressed, and the rest of the minimum list.
+
+## Checks added for v3.1
+
+The [[notes/decisions/v3/v31/build_plan|v3.1 build plan]] added checks for the larger hand and the new network:
+- H1 to H5 test hands above 8 cards. Every legal play or discard must map to the right cards, the 8-card case must stay exactly as before, and the public-information test must also hold for cards past position 8. In review, Astra checked 24,496 play and discard rows across hand sizes 1 to 34 ([[notes/decisions/v3/v31/council|v3.1 council]]).
+- P1 and P2 test the [[notes/map/Entity network|Entity network]]. Empty padding slots must not change its output, the menu numbers must not reach its main layers, and for 8 or fewer cards its hand scoring must match the old one.
+- S1 is a 5-minute speed and memory test on the Mac, with 2 and then 3 copies side by side. Each copy must run at least 200 steps per second and stay under 4 GB of memory.
+- E1 runs a tiny v3.1 checkpoint through the evaluation script on 4 deals.
+
+Sources: [[notes/decisions/v3/ADVICE|ADVICE.md]] section 8, [[notes/decisions/v3/build_plan|v3.0 build plan]] section 3, [[notes/decisions/v3/v31/build_plan|v3.1 build plan]] checks table, [[notes/decisions/v3/v31/council|v3.1 council]], [[notes/decisions/v3/decisions|decisions.md]] row "Reviews", [[AGENTS|AGENTS.md]].
