@@ -35,13 +35,15 @@ pub const SHOP_REF_WIDTH_V3: usize = 4;
 /// without moving PlayHand/Discard.
 pub const ACTIONS_V3: usize = 2304;
 /// v3.1 (`notes/decisions/v3/v31/build_plan.md` section 2): the `hand_cap` values (8 is v3.0) and the hand rows
-/// `hand_cap=12` keeps; the base arrays are sized to the larger.
-pub const HAND_CAPS: [usize; 2] = [8, 12];
-pub const HAND_ROWS_V31: usize = 12;
-/// `hand_refs` (`hand_cap=12` only): one row per action index below 436 (every play/discard entry sits there by the
-/// table rule), `[kind, c1..c5]`.
+/// `hand_cap=16` keeps; the base arrays are sized to the larger.
+pub const HAND_CAPS: [usize; 2] = [8, 16];
+pub const HAND_ROWS_V31: usize = 16;
+/// `hand_refs` (`hand_cap=16` only): one row per action index below 436 (every play/discard entry sits there by the
+/// table rule), `[kind, c1..c5]`; a selected card past the 16 rows is written as `HAND_REF_SENTINEL` (selected, no
+/// visible row).
 pub const HAND_REF_ROWS_V31: usize = 436;
 pub const HAND_REF_WIDTH_V31: usize = 6;
+pub const HAND_REF_SENTINEL: f32 = 17.0;
 /// Entity keys in `_ENTITY_INFO` order (hand, jokers, consumables, shop, pack).
 pub const ENTITY_KEYS: [&str; 5] = ["hand_card", "joker", "consumable", "shop_item", "pack_card"];
 /// Entity row widths (`jackdaw_env::observation::ENTITY_WIDTHS`).

@@ -16,7 +16,7 @@ use crate::nprng::NpRng;
 use crate::types::{D_GLOBAL, ENTITY_WIDTHS, HAND_ROWS_V31, Info, InfoValue, MAX_COUNTS, MAX_COUNTS_V3, ObsError, TableEntry};
 
 /// The base observation keys, padded and truncated exactly as `_build_obs`. The joker and consumable arrays are sized
-/// to the v3 maxima (`MAX_COUNTS_V3`), the hand to v3.1's `hand_cap=12` (`HAND_ROWS_V31`); `caps` says how many rows
+/// to the v3 maxima (`MAX_COUNTS_V3`), the hand to v3.1's `hand_cap=16` (`HAND_ROWS_V31`); `caps` says how many rows
 /// each key holds (`MAX_COUNTS` for v1/v2), and [`BaseObs::entity`] returns only those rows, so v1/v2/v3 bytes are
 /// unchanged.
 #[derive(Clone, Debug, PartialEq)]

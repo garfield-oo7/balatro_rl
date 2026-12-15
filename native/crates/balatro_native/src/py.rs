@@ -369,7 +369,7 @@ impl PyNativeEnv {
         (self.inner.ref_overflow, self.inner.subsampled)
     }
 
-    /// v3.1 `hand_cap=12`: this episode's `hand/ref_overflow` count.
+    /// v3.1 `hand_cap=16`: this episode's `hand/ref_overflow` count.
     fn hand_ref_overflow(&self) -> i64 {
         self.inner.hand_ref_overflow
     }
@@ -446,7 +446,7 @@ impl PyNativeEnv {
         self.inner.cfg.shop_visit_cap
     }
 
-    /// v3.1: the hand rows kept (8 or 12).
+    /// v3.1: the hand rows kept (8 or 16).
     #[getter]
     fn hand_cap(&self) -> usize {
         self.inner.cfg.hand_cap
@@ -541,7 +541,7 @@ fn v3_shapes() -> (Vec<usize>, usize, (usize, usize), (usize, usize), usize, usi
      ACTIONS_V3)
 }
 
-/// v3.1 `hand_cap=12` (`types.rs`): `(hand rows, (hand_refs rows, width))`. `balatro_native.shapes` and
+/// v3.1 `hand_cap=16` (`types.rs`): `(hand rows, (hand_refs rows, width))`. `balatro_native.shapes` and
 /// `tests/test_v31_hand_cap.py` read them.
 #[pyfunction]
 fn v31_hand_shapes() -> (usize, (usize, usize)) {

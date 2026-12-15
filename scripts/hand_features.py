@@ -200,8 +200,8 @@ class HandSummaryWrapper(gym.Wrapper):
         from public_view import check_version, is_public
         from v3_shapes import check_hand_cap
         self.obs_version = check_version(obs_version)            # shop09: "v2" = scripts/public_view.py; v3 builds on it
-        self.hand_refs = check_hand_cap(hand_cap, self.obs_version) == 12   # v3.1: the `hand_refs` key
-        self.hand_ref_overflow = 0                      # v3.1: observations with a play/discard card past row 12
+        self.hand_refs = check_hand_cap(hand_cap, self.obs_version) == 16   # v3.1: the `hand_refs` key
+        self.hand_ref_overflow = 0                      # v3.1: observations with a play/discard card past row 16
         if is_public(self.obs_version) and not honest:
             raise ValueError(f"obs {self.obs_version} needs the honest stack (honest_menu)")
         self.scored_menu, self.honest = scored_menu, honest

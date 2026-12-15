@@ -32,7 +32,7 @@ BASE_SHAPES = {
 #: obs v3 (notes/decisions/v3/build_plan.md 2.1-2.2), from the module (`types.rs` is the native route's one place):
 #: entity caps, the `v3` key's length, the default shop rows, the shop row width and the action-table size
 V3_MAX_COUNTS, D_V3, SHOP_BASE_V3, SHOP_CARDS_V3, SHOP_REF_WIDTH_V3, ACTIONS_V3 = _native.v3_shapes()
-#: v3.1 `hand_cap=12` (notes/decisions/v3/v31/build_plan.md section 2): the hand rows and the `hand_refs` shape
+#: v3.1 `hand_cap=16` (notes/decisions/v3/v31/build_plan.md section 2): the hand rows and the `hand_refs` shape
 HAND_ROWS_V31, HAND_REFS_V3 = _native.v31_hand_shapes()
 
 
@@ -40,14 +40,14 @@ def shapes(actions: int, discard_menu: bool, shop_rows: int | None = None, shop_
            obs_version: str = "v1", v3_shop: bool = False, hand_cap: int = 8) -> dict[str, tuple[int, ...]]:
     """`shop_rows`: the shop_actions cap when the env has the key (piece S, v1/v2), else None. `shop_swaps` (shop08):
     rows of 63 (the SWAP column), else 62. `obs_version` "v3": the v3 entity caps and the `v3` key; `v3_shop`: the v3
-    shop keys `shop_base`, `shop_cards`, `shop_refs` (build plan 2.2). `hand_cap=12` (v3.1): 12 hand rows and
+    shop keys `shop_base`, `shop_cards`, `shop_refs` (build plan 2.2). `hand_cap=16` (v3.1): 16 hand rows and
     `hand_refs`."""
     s = dict(BASE_SHAPES)
     v3 = obs_version == "v3"
     if v3:
         for k, n in zip(("hand_card", "joker", "consumable", "shop_item", "pack_card"), V3_MAX_COUNTS):
             s[k] = (n, BASE_SHAPES[k][1])
-        if hand_cap == 12:
+        if hand_cap == 16:
             s["hand_card"], s["hand_refs"] = (HAND_ROWS_V31, BASE_SHAPES["hand_card"][1]), tuple(HAND_REFS_V3)
     s["hand_summary"] = (61,)
     for k in ("menu", "menu_high", "menu_hidden") + (("menu_discard", "menu_discard_ratio") if discard_menu else ()):

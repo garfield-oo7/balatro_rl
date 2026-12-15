@@ -51,7 +51,7 @@ def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = 
     HandSummaryWrapper's keys (`scripts/hand_features.py:209-221`), plus ShopActionsWrapper's `shop_actions`
     (`shop_rows` rows of 62, of 63 with `shop_swaps`, shop08) when `shop_rows` is not None. Under v3: 8 jokers,
     4 consumables and the `v3` key (v3 build plan 2.1); with `v3_shop` the shop keys `shop_base`, `shop_cards`,
-    `shop_refs` (2.2) instead of `shop_actions`. `hand_cap=12` (v3.1): 12 hand rows and the `hand_refs` key."""
+    `shop_refs` (2.2) instead of `shop_actions`. `hand_cap=16` (v3.1): 16 hand rows and the `hand_refs` key."""
     v3 = obs_version == "v3"
     caps = max_counts_v3(hand_cap) if v3 else _MAX_COUNTS
     s: dict[str, gym.spaces.Space] = {"global": gym.spaces.Box(-np.inf, np.inf, shape=(235,), dtype=np.float32)}
@@ -73,7 +73,7 @@ def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = 
         s.update(shop_spaces_v3(actions))
     if v3:
         s["v3"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(D_V3,), dtype=np.float32)
-    if hand_cap == 12:
+    if hand_cap == 16:
         s["hand_refs"] = hand_refs_space()
     return gym.spaces.Dict(s)
 
