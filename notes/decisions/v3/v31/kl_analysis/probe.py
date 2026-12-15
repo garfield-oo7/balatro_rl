@@ -503,7 +503,9 @@ def cmd_update(a) -> None:
            "advantages": {"mean": float(adv.mean()), "std": float(adv.std()), "abs_mean": float(np.abs(adv).mean())},
            "returns_std": float(buf.returns.std()), "rewards_std": float(buf.rewards.std()),
            "adam_state": adam_state_report(model, kind), "variants": {}}
+    rng = np.random.get_state()                  # get() draws a permutation; keep the run's own RNG for asrun
     next(buf.get(model.batch_size))              # SB3 flattens the buffer in place on its first get(); do it once now
+    np.random.set_state(rng)
     obs = buf.observations                       # (8192, ...) per key, SB3's own order
     masks = buf.action_masks.astype(bool)
     sd0 = copy.deepcopy(model.policy.state_dict())

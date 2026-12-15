@@ -29,9 +29,11 @@ The answer:
    500k-1M steps the two runs' approx_kl are equal (v3.1 0.0145 to 0.0164, A2 0.0142 to 0.0148). After about 800k
    steps v3.1's updates are larger than A2's: 0.023 against 0.013 at 2M. (measured, 3 copies each)
 2. **The cause is how each policy scores a play or a discard when training starts.**
-   - In A2, each of the 436 play and discard slots has its own output row in `action_net`. Adam moves every row by
-     about the learning rate on every step, however few samples that slot had. So A2's hand-play logits move a lot from
-     the first update.
+   - In A2, each of the 436 play and discard slots has its own output row in `action_net`. Those rows, and the trunk
+     movement they drive, move A2's hand-play logits a lot from the first update. On s1 at step 0, cutting either one
+     cuts approx_kl from 0.024 to about 0.005. Detaching `action_net` on hand slots gives 0.0046. Freezing the trunk
+     gives 0.0057. (measured) A likely reason is that Adam steps each row by about the learning rate, however few
+     samples its slot had. (inferred)
    - In v3.1, one shared hand head scores every slot, and its output layer starts at zero. At step 0 the hand-play
      logits are the menu bias only, and they barely move: hand-play KL is 0.0001 to 0.0002 per decision.
    - The swap tests confirm it. Taking `action_net` off A2's hand slots cuts A2's first-update approx_kl from 0.019 to
@@ -42,7 +44,9 @@ The answer:
    - The curves meet at about 700k to 800k steps. From 1M on, v3.1 beats more blinds per training game than A2: 6.8
      against 6.5 at 1M, and 7.8 against 6.6 at 2M.
    - These are training games, played with sampled actions on training deals, not the evaluation.
-   - So the small early updates did not slow v3.1 down for long. (measured)
+   - v3.1's hand play is also more decisive by then (entropy 3.3-3.6 against 3.9-4.1 at 1M). Sampled play favours a
+     more decisive policy, so part of the training-blinds lead may vanish under greedy evaluation. (inferred)
+   - The lag is measured. That the small early updates caused it is inferred: it fits the timing, but no run tested it.
 4. **A small approx_kl is not, by itself, a sign of slow learning.** It measures how far the policy moves, not whether
    it moves the right way. Over 540k to 1M steps, the two runs moved the same net distance and spent the same total
    approx_kl to do it. Neither run's updates are more back-and-forth than the other's. (measured; see section 5)
@@ -63,10 +67,12 @@ Checks (measured):
 - The recombined logits match each policy's own `get_distribution` to 2e-6.
 - The phases from `obs["global"][0:6]` match the env's phase string on all 128 test decisions.
 - The policy modules' sha256 match both runs' manifests.
-- The controlled update reproduces the run. With the run's own minibatch order ("asrun"), the v3.1 540k s1 update
-  logged explained variance 0.605, value loss 0.408 and entropy loss -2.204. The run's log row (557056) has 0.605,
-  0.403 and -2.21. approx_kl was 0.0139 against 0.0148 logged. A2 540k s1 gave 0.642, 0.247 and -2.363 against 0.642,
-  0.246 and -2.37.
+- The controlled update reproduces the run's own update exactly. With the run's restored RNG ("asrun",
+  `data/asrun_*.json`), the 540k s1 update logged approx_kl 0.0147890 and clip 0.094 for v3.1. The run's log row
+  (557056) has 0.01478895 and 0.094. A2 gave 0.0168116 and 0.103 against 0.01681159 and 0.103. At 2015232 s1 v3.1
+  gave 0.0236128 against 0.02361284. The asrun rows inside `data/upd_*_0k_*` and `upd_*_540k_*` came from an earlier
+  version of `probe.py`. That version drew one extra permutation before `train()`, so those rows are just another
+  minibatch order. Their explained variance and value loss still match the log, so the rollout was the run's own.
 - Between minibatch orders, one update's approx_kl varies by about ±20%. A2 540k s1 gave 0.0116 to 0.0159. So every
   variant is a mean of 3 orders, or of 9 with 3 seeds.
 
@@ -188,28 +194,41 @@ hand-play decisions. Sources: `tables.md`, "The old checkpoint's own logits", an
 
 ## 4. One controlled update: tests of the hypotheses (measured)
 
-Means over 3 minibatch orders (9 where 3 seeds ran). Source: `tables.md`.
+Seed 1, 3 minibatch orders per row, each variant against its own seed-1 base. The 3-seed means for the H2 tests
+follow the table. Source: `tables.md` and `data/upd_*_s1.json`.
 
-| run, step | variant | approx_kl | clip | exact KL | hand KL | blind KL |
-|---|---|---|---|---|---|---|
-| A2, 0 | base | 0.0188 | 0.153 | 0.0199 | 0.0232 | 0.0088 |
-| A2, 0 | detach_an_hand: action_net gets no gradient through play/discard slots | **0.0077** | 0.046 | 0.0104 | 0.0098 | 0.0139 |
-| A2, 0 | freeze_action_net | 0.0000 | 0 | 0.0000 | 0.0000 | 0.0000 |
-| A2, 0 | freeze_trunk | 0.0057 | 0.000 | 0.0073 | 0.0055 | 0.0150 |
-| A2, 0 | freeze_head (slot head) | 0.0237 | 0.150 | 0.0245 | 0.0294 | 0.0074 |
-| v3.1, 0 | base | 0.0033 | 0.067 | 0.0038 | 0.0001 | 0.0186 |
-| v3.1, 0 | add_an_hand: play/discard slots also get action_net, as in A2 | **0.0192** | 0.230 | 0.0171 | 0.0174 | 0.0176 |
-| v3.1, 0 | headlr4: the hand head's steps x4 | 0.0067 | 0.059 | 0.0094 | **0.0072** | 0.0186 |
-| v3.1, 0 | freeze_action_net | 0.0001 | 0 | 0.0001 | 0.0002 | 0.0000 |
-| v3.1, 0 | freeze_trunk | 0.0035 | 0.056 | 0.0037 | 0.0002 | 0.0179 |
-| A2, 540k | base | 0.0153 | 0.106 | 0.0119 | 0.0188 | 0.0012 |
-| A2, 540k | detach_an_hand | 0.0119 | 0.088 | 0.0117 | 0.0177 | 0.0014 |
-| A2, 540k | freeze_action_net | 0.0087 | 0.069 | 0.0081 | 0.0109 | 0.0006 |
-| A2, 540k | freeze_trunk | 0.0111 | 0.064 | 0.0096 | 0.0139 | 0.0009 |
-| v3.1, 540k | base | 0.0128 | 0.087 | 0.0113 | 0.0103 | 0.0024 |
-| v3.1, 540k | headlr4 | 0.0176 | 0.124 | 0.0175 | 0.0242 | 0.0048 |
-| v3.1, 540k | freeze_trunk | 0.0080 | 0.054 | 0.0072 | 0.0094 | 0.0020 |
-| v3.1, 540k | add_an_hand | 0.0656 | 0.252 | 0.0898 | 0.1747 | 0.0018 |
+| run, step | variant | approx_kl | clip | exact KL | hand KL | shop KL | blind KL |
+|---|---|---|---|---|---|---|---|
+| A2, 0 | base | 0.0237 | 0.149 | 0.0244 | 0.0292 | 0 | 0.0076 |
+| A2, 0 | detach_an_hand: action_net gets no gradient through play/discard slots | **0.0046** | 0.021 | 0.0056 | 0.0045 | 0 | 0.0103 |
+| A2, 0 | freeze_trunk | **0.0057** | 0.000 | 0.0073 | 0.0055 | 0 | 0.0150 |
+| A2, 0 | freeze_action_net | 0.0000 | 0 | 0.0000 | 0.0000 | 0 | 0.0000 |
+| A2, 0 | freeze_head (slot head) | 0.0237 | 0.150 | 0.0245 | 0.0294 | 0 | 0.0074 |
+| A2, 0 | headlr4 (slot head steps x4) | 0.0238 | 0.149 | 0.0246 | 0.0295 | 0 | 0.0076 |
+| v3.1, 0 | base | 0.0033 | 0.054 | 0.0038 | 0.0002 | 0 | 0.0184 |
+| v3.1, 0 | add_an_hand: play/discard slots also get action_net, as in A2 | **0.0194** | 0.203 | 0.0179 | 0.0181 | 0 | 0.0182 |
+| v3.1, 0 | headlr4: the hand head's steps x4 | 0.0067 | 0.059 | 0.0094 | **0.0072** | 0 | 0.0186 |
+| v3.1, 0 | freeze_trunk | 0.0035 | 0.056 | 0.0037 | 0.0002 | 0 | 0.0179 |
+| v3.1, 0 | freeze_action_net | 0.0001 | 0 | 0.0001 | 0.0002 | 0 | 0.0000 |
+| A2, 540k | base | 0.0136 | 0.095 | 0.0104 | 0.0156 | 0.0085 | 0.0015 |
+| A2, 540k | detach_an_hand | 0.0128 | 0.092 | 0.0113 | 0.0162 | 0.0105 | 0.0010 |
+| A2, 540k | freeze_trunk | 0.0111 | 0.064 | 0.0096 | 0.0139 | 0.0088 | 0.0009 |
+| A2, 540k | freeze_action_net | 0.0080 | 0.061 | 0.0072 | 0.0088 | 0.0086 | 0.0008 |
+| A2, 540k | freeze_shop | 0.0111 | 0.078 | 0.0085 | 0.0157 | 0.0028 | 0.0012 |
+| A2, 540k | headlr4 | 0.0160 | 0.107 | 0.0133 | 0.0214 | 0.0090 | 0.0012 |
+| v3.1, 540k | base | 0.0144 | 0.089 | 0.0123 | 0.0133 | 0.0162 | 0.0050 |
+| v3.1, 540k | headlr4 | 0.0176 | 0.124 | 0.0175 | **0.0242** | 0.0157 | 0.0048 |
+| v3.1, 540k | freeze_trunk | 0.0080 | 0.054 | 0.0072 | 0.0094 | 0.0068 | 0.0020 |
+| v3.1, 540k | freeze_action_net | 0.0118 | 0.083 | 0.0113 | 0.0115 | 0.0162 | 0.0035 |
+| v3.1, 540k | freeze_shop | 0.0123 | 0.078 | 0.0110 | 0.0139 | 0.0115 | 0.0052 |
+| v3.1, 540k | add_an_hand | 0.0878 | 0.263 | 0.1323 | 0.2621 | 0.0149 | 0.0040 |
+
+The H2 tests over 3 seeds (9 runs each): A2 step 0, base 0.0188 and detach_an_hand 0.0077. v3.1 step 0, base 0.0033
+and add_an_hand 0.0192. A2 540k, base 0.0153 and detach_an_hand 0.0119.
+
+The groups do not hold the same parts in both policies. v3.1's "trunk" includes its entity encoders: the hand-card
+encoder that feeds the hand head, and the `key_emb` that feeds the shop head. A2's shop embeddings sit in its "shop"
+group. So freeze_trunk freezes more of v3.1's decision path than of A2's.
 
 The v3.1 540k add_an_hand row compares nothing like for like. The `action_net` rows for play and discard slots never
 trained in v3.1, but the latent they read has grown. So adding them injects large untrained logits, and the first
@@ -245,6 +264,9 @@ update moves them hard.
   So the two runs turn about the same share of their per-update movement into net movement. Neither churns more.
   (measured: KLs; inferred: the reading. Logged approx_kl is a last-epoch estimate on the taken actions, so the ratio
   is rough.)
+- **Early updates were small but directed.** v3.1 s1 245k→295k: net drift 0.068 against summed logged approx_kl
+  0.050. Its small early updates nearly all added up in one direction. A2 has no checkpoint that early to compare.
+  (measured)
 - **What would tell us more.** The curve points at 5M and 10M on the first 200 V3_DEV deals. A2 won 0.3% and 1.3%
   there: about 2 and 8 wins in 600 games. Training blinds come from sampled play on training deals, so only the
   evaluation counts.
@@ -256,9 +278,9 @@ update moves them hard.
 
 | | Prediction | Measured | Verdict |
 |---|---|---|---|
-| H1: the hand head's out layer starts at zero, so play and discard logits are only the menu bias early and move slowly | Hand-play KL near zero at the start. A larger head step raises it. The effect fades as the head grows. | Step 0: v3.1 hand KL is 0.0001 to 0.0002 per decision. Head steps x4 raise it about 40x on s1, from 0.0002 to 0.0072. Out-weight norm 0.67 at 245k, 1.1-1.25 at 540k, 1.7-1.9 at 1M. At 540k the head carries most of the hand KL, and x4 still adds 0.0103→0.0242. | **Supported** for the first few hundred thousand steps. By 245k the head, not the menu bias, sets the hand logits. |
-| H2: A2's per-index action_net lets each slot move independently. v3.1's shared scorer spreads each change. | Moving action_net off A2's hand slots shrinks A2's KL. Adding it to v3.1's raises v3.1's. | Step 0: A2 0.0188→0.0077 when action_net's hand-slot gradient is detached. v3.1 0.0033→0.0192 when action_net is added on hand slots. At 540k, detaching in A2 gives only 0.0153→0.0119. | **Supported.** Together with H1, this is the main cause of the early gap. Its weight shrinks by 540k. |
-| H3: LayerNorm on entity rows and the trunk input damps output movement | v3.1's trunk moves less, and that limits its KL. | Both runs have LayerNorm on the trunk input. Only v3.1 has it on entity rows. v3.1's latent moves less: 0.04-0.09 against 0.9-1.9 at step 0. But freezing v3.1's trunk at step 0 leaves its KL unchanged (0.0035 against 0.0033). At 540k, freezing the trunk cuts the KL by a similar share in both runs: about 0.6 of base in v3.1, 0.7 in A2. | **Not supported as the cause.** The trunk's small early movement follows from H1 and H2: no gradient reaches the trunk through the zero-init heads. LayerNorm was not tested on its own. |
+| H1: the hand head's out layer starts at zero, so play and discard logits are only the menu bias early and move slowly | Hand-play KL near zero at the start. A larger head step raises it. The effect fades as the head grows. | Step 0: v3.1 hand KL is 0.0001 to 0.0002 per decision. Head steps x4 raise it about 40x on s1, from 0.0002 to 0.0072. Out-weight norm 0.67 at 245k, 1.1-1.25 at 540k, 1.7-1.9 at 1M. At 540k the head carries most of the hand KL, and x4 still raises s1's hand KL from 0.0133 to 0.0242. | **Supported** for the first few hundred thousand steps. By 245k the head, not the menu bias, sets the hand logits. |
+| H2: A2's per-index action_net lets each slot move independently. v3.1's shared scorer spreads each change. | Moving action_net off A2's hand slots shrinks A2's KL. Adding it to v3.1's raises v3.1's. | Step 0 (3 seeds): A2 0.0188→0.0077 when action_net's hand-slot gradient is detached. v3.1 0.0033→0.0192 when action_net is added on hand slots. In A2 the trunk has to move too: freezing it gives 0.0237→0.0057 on s1. At 540k, detaching in A2 gives only 0.0153→0.0119. | **Supported.** The cause is action_net on play and discard slots: its rows plus the trunk movement they drive. Together with H1, this is the main cause of the early gap. Its weight shrinks by 540k. |
+| H3: LayerNorm on entity rows and the trunk input damps output movement | v3.1's trunk moves less, and that limits its KL. | Both runs have LayerNorm on the trunk input. Only v3.1 has it on entity rows. v3.1's latent moves less: 0.04-0.09 against 0.9-1.9 at step 0. But freezing v3.1's trunk at step 0 leaves its KL unchanged (0.0035 against 0.0033). At 540k on s1, freezing the trunk leaves 0.56 of approx_kl in v3.1 and 0.82 in A2. The two groups hold different parts (see section 4), so that is not a like-for-like comparison. | **Not supported as the cause of the early gap.** The trunk's small early movement follows from H1 and H2: no gradient reaches the trunk through the zero-init heads. LayerNorm was not tested on its own. |
 | H4a: gradient clipping or advantage scale | One run clipped more, or has larger advantages | Both runs are clipped in 92-100% of minibatches. Advantages are normalised per minibatch. Raw advantage std is similar. | **Rejected.** |
 | H4b: where the KL sits | | Step 0: A2 90% hand play, v3.1 98% blind select. 540k→1M: v3.1 moves shop and pack per decision about 2x A2, and blind select 3-8x. | Describes the gap, it does not cause it. |
 | H4c: the shop head | | Both runs start the shop head's output at zero. Neither moves the shop at step 0. By 540k, v3.1's shop KL per update is about twice A2's. | Not a cause of the early gap. |
@@ -282,13 +304,22 @@ update moves them hard.
 - **Watch item.**
   - v3.1's approx_kl keeps rising past A2's: 0.023 at 2M against 0.013, with the same clip range and lr schedule.
   - It is not a problem while blinds keep rising.
-  - If the 5M curve point disappoints, check whether the per-update KL, mostly in the shop and pack phases, has turned
-    into churn. Repeat the drift/sum ratio from section 5 on a later checkpoint pair. (measured: KL; guess: risk)
+  - Most of the extra movement is in the shop and pack phases. At 2015232 on s1, one update moves a shop decision by
+    0.034-0.038 against A2's 0.010-0.012. The shop and pack phases take 0.60 of v3.1's KL against 0.37 of A2's.
+    (measured, s1, `data/upd_*_2015k_s1.json`)
+  - The newest live pair, v3.1 s1 2.31M→2.36M, gives net drift 0.080: hand 0.081 per decision (share 0.46), shop
+    0.135 (share 0.44), pack 0.13. (measured, `data/pair_v31_2310k_s1.json`)
+  - If the 5M curve point disappoints, check whether this shop movement has turned into churn. Repeat the drift/sum
+    ratio from section 5 on a later checkpoint pair. (guess: risk)
 
 ## Run cost
 
-- **Compute.** About 75 to 80 minutes of one core at nice 10, one process at a time, on 15 Dec 14:30-16:15 SGT. Peak RSS was
-  about 4.2 GB in a controlled update: the slot head's (2048, 436, ~200) minibatch tensor.
+- **Compute.** About 90 minutes of one core in total. Part 4, the controlled updates, took about 60 minutes against
+  the 30-minute guide: 3 seeds, 3 minibatch orders and up to 9 variants per checkpoint. Everything ran at nice 10,
+  one process at a time, on 15 Dec 14:30-16:15 SGT. Peak RSS was about 4.2 GB in a controlled update: the slot head's
+  (2048, 436, ~200) minibatch tensor.
+- **Queues.** The exact command lists are `data/queue1.sh` (controlled updates), `data/queue2.sh` (checkpoint pairs)
+  and `data/queue3.sh` (exact replays, the 2M updates, the newest pair).
 - **Live run.** The guard's heartbeats showed 53-74% memory free and shrinking swap during this work, and the guard
   never stopped. Nothing under `jobs/` was written.
 - **Checkpoint copies.** v3.1 checkpoints were copied to scratch before pruning and verified against
