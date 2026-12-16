@@ -788,3 +788,54 @@ def test_resume_new_schedule_still_refuses_a_changed_gamma(monkeypatch, tmp_path
     assert "flags differ from the first launch" in err and "'gamma': (0.998, 0.99)" in err
     assert "'lr'" not in err, "the schedule flags are left to the bundle check"
     assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
+
+
+def test_resume_new_schedule_refuses_a_silent_rewind_to_the_old_schedule(monkeypatch, tmp_path, episode_setter, capsys):
+    """After a recorded change, a plain --resume of a checkpoint from BEFORE it, carrying the first launch's schedule
+    flags, is refused: it would train the old schedule while schedule_changes claims the new one from that step on.
+    The rewind itself stays possible with the flag, and it appends its own entry."""
+    old, new = const_argv("3e-4", "0.03"), const_argv("1e-4", "0.005")
+    n = ["--n-steps", "128"]
+    run_main(monkeypatch, tmp_path, [*old, *n, "--timesteps", "512", "--run-name", "rw"])
+    out = run_folder(tmp_path, "rw")
+    ckpt = str(out / "ckpt/ppo_512_steps.zip")
+    run_main(monkeypatch, tmp_path, [*new, *n, "--timesteps", "768", "--run-name", "rw", "--resume", ckpt,
+                                     "--resume-new-schedule"])
+    files = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+
+    with pytest.raises(SystemExit):                          # the supervisor's own argument list, from before the change
+        run_main(monkeypatch, tmp_path, [*old, *n, "--timesteps", "1024", "--run-name", "rw", "--resume", ckpt])
+    err = capsys.readouterr().err
+    assert "the run's schedule changed at step 512" in err and "'lr': 0.0003" in err
+    assert "--resume-new-schedule" in err
+    assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files, "refused before anything is written"
+
+    # going back to the old schedule on purpose: accepted with the flag, and recorded as its own change
+    run_main(monkeypatch, tmp_path, [*old, *n, "--timesteps", "768", "--run-name", "rw", "--resume", ckpt,
+                                     "--resume-new-schedule"])
+    one, two = json.loads((out / "manifest.json").read_text())["schedule_changes"]
+    assert (one["at_step"], two["at_step"]) == (512, 512)
+    assert (two["from"]["lr"], two["from"]["ent"]) == pytest.approx((1e-4, 0.005))
+    assert (two["to"]["lr"], two["to"]["ent"]) == pytest.approx((3e-4, 0.03))
+    assert optimizer_lr(out / "final.zip") == pytest.approx(3e-4)
+
+
+def test_resume_new_schedule_restarts_the_changed_run_without_a_second_entry(monkeypatch, tmp_path, episode_setter,
+                                                                            capsys):
+    """A crash restart reuses the launch's whole argument list, the flag included (the supervisor's recipe_args). Once
+    the change is recorded and the checkpoint carries it, the same command continues the run and records nothing
+    more."""
+    old, new = const_argv("3e-4", "0.03"), const_argv("1e-4", "0.005")
+    n = ["--n-steps", "128"]
+    run_main(monkeypatch, tmp_path, [*old, *n, "--timesteps", "512", "--run-name", "rs"])
+    out = run_folder(tmp_path, "rs")
+    argv = [*new, *n, "--run-name", "rs", "--resume-new-schedule"]
+    run_main(monkeypatch, tmp_path, [*argv, "--timesteps", "768", "--resume", str(out / "ckpt/ppo_512_steps.zip")])
+    capsys.readouterr()
+
+    run_main(monkeypatch, tmp_path, [*argv, "--timesteps", "1024", "--resume", str(out / "ckpt/ppo_768_steps.zip")])
+    assert "already the run's schedule" in capsys.readouterr().out
+    man = json.loads((out / "manifest.json").read_text())
+    assert len(man["schedule_changes"]) == 1
+    assert zip_params(out / "final.zip")["num_timesteps"] == 1024
+    assert optimizer_lr(out / "final.zip") == pytest.approx(1e-4)

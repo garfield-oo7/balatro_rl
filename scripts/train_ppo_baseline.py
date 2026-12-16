@@ -570,11 +570,16 @@ def build_parser() -> argparse.ArgumentParser:
                         "is still keyed on the run's absolute num_timesteps and not restarted at the resume step, so "
                         "--schedule-steps stays the planned total and a moving schedule resumed at step T starts at "
                         "the fraction T/--schedule-steps of its path, NOT at --lr: read the value you want off "
-                        "v3_train.Schedules.lr_at before launching. Every other fixed "
+                        "v3_train.Schedules.lr_at before launching. Restate all seven flags: one left off falls back "
+                        "to its own default (--lr 3e-4, --ent-coef 0.01, the kinds constant) and that counts as part "
+                        "of the change. Every other fixed "
                         "flag (gamma, gae_lambda, n_steps, batch_size, n_epochs, policy, obs, reward, caps, the v31 "
-                        "arm flags) is still checked and refused on mismatch, a flag that changes nothing is refused, "
-                        "and the run's manifest gains a schedule_changes entry with the step, the old and new schedule "
-                        "configs, the command line and a UTC time. See notes/decisions/v3/resume_new_schedule.md")
+                        "arm flags) is still checked and refused on mismatch, and the run's manifest gains a "
+                        "schedule_changes entry with the step, the old and new schedule configs, the command line and "
+                        "a UTC time. The flag may then stay in a supervisor's fixed argument list: once the change is "
+                        "recorded and the checkpoint carries it, a restart on the same list continues the run and "
+                        "records nothing more, while a plain --resume that would rewind the run to the schedule of an "
+                        "older checkpoint is refused. See notes/decisions/v3/resume_new_schedule.md")
     p.add_argument("--norm-reward", action="store_true", default=argparse.SUPPRESS, help="v3: VecNormalize(norm_obs="
                    "False, norm_reward=True, clip_reward=10, gamma=--gamma) outside the joker layer")
     p.add_argument("--reward", choices=("legacy", "v3"), default=argparse.SUPPRESS, help="build plan 2.5: the native "
@@ -668,9 +673,10 @@ def check_resume_v3(p, args, old_manifest: dict) -> None:
     """v3: every flag the first launch fixed equals this command's (V3_RESUME_VARYING may differ); refused before
     the env is built or anything is written.
 
-    The seven V3_SCHEDULE_FLAGS leave this check for the checkpoint bundle's own schedule check (in `main`) under
-    --resume-new-schedule, and on every later resume of a run whose manifest already records a schedule change: after
-    a change the first launch's schedule is no longer the run's, so the bundle is the only honest reference."""
+    The seven V3_SCHEDULE_FLAGS leave this check for the schedule check in `main` under --resume-new-schedule, and on
+    every later resume of a run whose manifest already records a schedule change: after a change the first launch's
+    schedule is no longer the run's, so `main` compares the command against the checkpoint's bundle and the recorded
+    change instead."""
     was = old_manifest.get("args") or {}
     now = json.loads(json.dumps(vars(args)))
     varying = V3_RESUME_VARYING
@@ -1050,21 +1056,35 @@ def main() -> None:
         if args.resume:                            # refused before the env is built or anything is written
             if not (out / "manifest.json").exists():
                 p.error(f"--resume of a --policy v3 run needs its first manifest {out / 'manifest.json'}")
-            check_resume_v3(p, args, json.loads((out / "manifest.json").read_text()))
+            man = json.loads((out / "manifest.json").read_text())
+            check_resume_v3(p, args, man)
             bundle = v3t.load_bundle(args.resume)
-            new_sched = getattr(args, "resume_new_schedule", False)
-            if bundle["schedules"] != sched.config():
+            new_sched, want = getattr(args, "resume_new_schedule", False), sched.config()
+            last = (man.get("schedule_changes") or [None])[-1]   # the run's last recorded schedule change, if any
+            # What this command changes the run away from: the checkpoint's schedules, or the recorded schedule when
+            # the checkpoint is from before the change (a rewind). None when the command changes neither of them, so
+            # schedule_changes[-1]["to"] is always the schedule the accepted launch trains.
+            was = next((s for s in (bundle["schedules"], last["to"] if last else None) if s is not None and s != want), None)
+            if was is not None:
                 if not new_sched:
-                    p.error(f"--resume: the bundle's schedules {bundle['schedules']} are not this command's "
-                            f"{sched.config()}; --resume-new-schedule continues under this command's schedule on purpose")
+                    why = (f"the bundle's schedules {bundle['schedules']} are not this command's {want}"
+                           if bundle["schedules"] != want else
+                           f"the run's schedule changed at step {last['at_step']} to {last['to']}, which is not this "
+                           f"command's {want}, and this checkpoint is from before that change")
+                    p.error(f"--resume: {why}; --resume-new-schedule continues under this command's schedule on purpose")
                 import shlex
                 from datetime import datetime, timezone
                 schedule_change = {"at_step": int(bundle["num_timesteps"]), "checkpoint": str(args.resume),
-                                   "from": bundle["schedules"], "to": sched.config(), "command": shlex.join(sys.argv),
+                                   "from": was, "to": want, "command": shlex.join(sys.argv),
                                    "utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-            elif new_sched:
-                p.error(f"--resume-new-schedule: this command's schedules {sched.config()} are already the "
+                print(f"--resume-new-schedule at step {schedule_change['at_step']}: "
+                      + ", ".join(f"{k} {was[k]} -> {v}" for k, v in want.items() if was[k] != v))
+            elif new_sched and last is None:
+                p.error(f"--resume-new-schedule: this command's schedules {want} are already the "
                         "checkpoint's; drop the flag to resume the run unchanged")
+            elif new_sched:                            # a restart of a changed run on its own argument list
+                print(f"--resume-new-schedule: {want} is already the run's schedule, recorded at step "
+                      f"{last['at_step']}; continuing unchanged")
     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
                     scored_menu=args.scored_menu, honest_menu=args.honest_menu, shop=args.shop, shop_pool=args.shop_pool,
                     discard_menu=args.discard_menu, discard_draws=args.discard_draws, actions=args.actions,
