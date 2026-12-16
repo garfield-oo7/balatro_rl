@@ -37,27 +37,34 @@ into `tables.md`, which has the full versions.
 2. **The parameter steps themselves are the same size.** Both runs use the same Adam optimiser and learning rate, and
    the actor's parameters move by the same amount per update (0.53 against 0.51 at 10M). What differs is how much the
    policy's output moves per unit of parameter movement: 3 times as much in v3.1 from 10M on. (measured)
-3. **The cause of that sensitivity sits in v3.1's shared latent and the heads that read it.** v3.1's latent grows from
-   a norm of about 30 at 1M to 96 at 20M; A2's stays at 17-19. v3.1's hand and shop heads read the latent through a
-   tanh layer, and 84-92% of those units are saturated from 10M on (A2: 41-57% in its hand head, 69-81% in its shop
-   head). From 10M on, a random nudge of 1% to the latent moves v3.1's policy 6 to 11 times as much as A2's.
-   (measured)
+3. **The sensitivity sits in v3.1's shared latent and the heads that read it.** v3.1's latent grows from a norm of
+   about 30 at 1M to 96 at 20M (hand decisions); A2's stays at 17-19. From 10M on, a random nudge of 1% to the latent
+   moves v3.1's policy 6 to 19 times as much as A2's (hand 6-11, shop 8-13). v3.1's hand and shop heads read the latent
+   through a tanh layer, and 84-92% of those units are saturated from 10M on (A2: 41-57% in its hand head, 69-81% in
+   its shop head). (measured) Which of these makes the heads sensitive is not settled. A saturated tanh unit passes
+   less change, not more, so saturation alone does not explain it. The candidates are the latent's size and the
+   growing weights that project it into the heads (`hand_ctx`, `shop_ctx`). Check 3 under "What would test it" would
+   separate them. (inferred)
 4. **Most of the extra movement lands in the shop and pack phases, and it comes through the shared trunk.** The shop
    and pack account for 62-71% of the KL gap from 5M on, and almost all of it at 1-2M. Applying only the trunk-and-encoder part of one
    update moves v3.1's shop choices 9 times as much as the same test on A2 at 10M (KL 0.029 against 0.0033).
    (measured)
-5. **The extra movement is partly noise.** It carries less well to decisions the update did not train on (held-out
-   KL is 62-78% of the training-batch KL in v3.1, 85-96% in A2). In hand play, v3.1's choices revert more often at
-   the 1M scale (a changed top action returns at the next checkpoint 24-27% of the time, against 13-19%). At the
-   6-update scale, both runs' updates add up like a random walk, with no extra cancelling in v3.1. (measured)
-6. **The timing fits but does not prove cause.** v3.1's KL passes A2's at about 1.0M. v3.1 led on ante reached from
-   1.25M to 2.25M, with its KL already 1.5 times A2's. From about 2.75M v3.1 stalls (ante 3.3-3.5 from 2M to 6M)
-   while A2 keeps climbing. v3.1 improved fastest in 20-25M, when its KL had fallen to 0.025. (measured: timeline;
-   inferred: the link)
+5. **The extra movement is larger everywhere, but it reverts more only in hand play.** It carries less well to
+   decisions the update did not train on (held-out KL is 62-78% of the training-batch KL in v3.1, 85-96% in A2). In
+   hand play, v3.1's choices revert more often at the 1M scale (a changed top action returns at the next checkpoint
+   24-27% of the time, against 13-19%). In the shop and pack, v3.1 moves about twice as far as A2 at every gap, with
+   the same amount of back-and-forth per step. At the 6-update scale, both runs' updates add up like a random walk,
+   with no extra cancelling in v3.1. (measured)
+6. **The timing fits, but the link between KL and progress is weak.** v3.1's KL passes A2's at about 1.0M. v3.1
+   led on ante reached from 1.25M to 2.25M, with its KL already 1.5 times A2's. From about 2.75M v3.1 stalls (ante
+   3.3-3.5 from 2M to 6M) while A2 keeps climbing. After 3M, v3.1's ante gain stays at 0.05-0.10 per 1M while its KL
+   ranges from 0.014 to 0.034, so the gain does not track the KL closely. (measured: timeline and table; inferred:
+   the reading)
 
-The short version: v3.1's network turned the same learning rate into a much larger, noisier step on its policy,
-mostly through the shop. It spent its updates moving back and forth instead of improving. That the large step is
-what slowed the learning is inferred. No training run tested it; see "What would test it".
+The short version: v3.1's network turned the same learning rate into a policy step about 3 times as large, mostly
+through the shared trunk and mostly in the shop. Part of that step fits the sampled batch rather than the game, and in
+hand play part of it is undone again. That the large step is what slowed the learning is inferred, and the
+correlation with progress is weak. No training run tested it; see "What would test it".
 
 ## Q1. The whole-run picture
 
@@ -146,10 +153,11 @@ On a 250k grid (3-copy means; source: the same logs):
 | 20-25M | 0.10 | 0.025 | 0.08 | 0.007 |
 | 25-30M | 0.07 | 0.014 | 0.07 | 0.004 |
 
-v3.1's slowest stretch (3-20M) is where its KL is highest, and its best gain after 3M (20-25M) comes as the KL falls.
-A2 makes its two large gains (3-6M, 10-15M) in windows where v3.1 barely moves. The learning rate and the entropy
-bonus both fall on the same linear schedule, so these windows differ in more than KL. (measured: table; inferred:
-the reading, a correlation only)
+After 3M, v3.1's gain stays between 0.05 and 0.10 per 1M while its KL ranges from 0.014 to 0.034. Its lowest-KL
+window (25-30M) gains no more than its highest-KL windows. So v3.1's progress does not track its KL closely. A2 makes
+its two large gains (3-6M, 10-15M) in windows where v3.1 barely moves. The learning rate and the entropy bonus both
+fall on the same linear schedule, so these windows differ in more than KL. (measured: table; inferred: the reading,
+a weak correlation)
 
 ## Q2. Where the large updates land
 
@@ -263,18 +271,19 @@ Sources: `param_sweep.py` (every checkpoint's weights and saved Adam state; `dat
 - **The output layers of v3.1's heads grow larger than A2's.** The hand head's output layer is at 4.7 against 4.2 at
   10M and 7.4 against 5.9 at 30M; the shop head's at 4.6 against 3.8 and 8.1 against 5.8. The layer that projects
   the latent into the hand head (`hand_ctx`) doubles, from 4.8 to 10.4. (measured)
-- **v3.1's latent grows; A2's does not.** The latent's norm is 30 at 1M, 49 at 5M, 74 at 10M and 96 at 20M in v3.1. A2
-  stays at 17-19 throughout. The width difference (256 against 128) explains a factor of 1.4, not 3 to 5. (measured)
+- **v3.1's latent grows; A2's does not.** On hand decisions, the latent's norm is 30 at 1M, 49 at 5M, 74 at 10M and 96
+  at 20M in v3.1. A2 stays at 17-19 throughout. On shop decisions the v3.1 values are 27 to 80, A2's 13-17. The width difference (256 against 128) explains a factor of 1.4, not 3 to 5. (measured)
 - **v3.1's heads are mostly saturated.** On the fixed set, the share of tanh units at |a| > 0.95:
 
   | | 1M | 5M | 10M | 20M | 30M |
   |---|---|---|---|---|---|
   | v3.1 hand head | 0.40-0.59 | 0.75-0.78 | 0.84-0.87 | 0.89-0.91 | 0.88-0.90 |
-  | A2 slot head (hand) | 0.18-0.22 | 0.40-0.47 | 0.54-0.57 | 0.50-0.54 | 0.41-0.46 |
+  | A2 slot head (hand, populated slots) | 0.17-0.22 | 0.40-0.47 | 0.53-0.57 | 0.50-0.54 | 0.41-0.45 |
   | v3.1 shop head, first layer | 0.49-0.55 | 0.72-0.75 | 0.85-0.87 | 0.91-0.92 | 0.90-0.92 |
   | A2 shop head, first layer | 0.53-0.58 | 0.73-0.74 | 0.74-0.80 | 0.73-0.81 | 0.69-0.77 |
 
-  (measured) The latent feeds these layers through `hand_ctx` and `shop_ctx`, so a larger latent pushes their inputs
+  (measured) A2's slot head runs on all 436 slots of a hand decision; only the populated slots are counted, as in
+  v3.1. The latent feeds these layers through `hand_ctx` and `shop_ctx`, so a larger latent pushes their inputs
   further out. (inferred)
 - **Gradient norms.** v3.1's largest per-module gradients from 10M on are `hand_ctx` (0.60-0.88), `shop_ctx`
   (0.39-0.83), the second trunk layer (0.35-0.50) and the hand-card encoder (0.42-0.51). A2's are `trunk_l1`
@@ -317,7 +326,7 @@ same update at half the learning rate, as a share of the full update's KL.
   times as large. (measured: relative move and norm; inferred: the product)
 - **Head sensitivity.** Random noise of 1% of the latent's own norm moves v3.1's policy as much as A2's in hand play at
   1M and 6.4 times as much at 10M (KL 4.9e-4 against 7.5e-5). In the shop it is 6.3 times as much at 1M and 8.3 times
-  at 10M (6.8e-4 against 8.1e-5). At 20M the factors are 10 and 11. (measured) Random noise is not the update's
+  at 10M (6.8e-4 against 8.1e-5). At 20M the factors are 10 and 11; at 25M the pack reaches 19. (measured) Random noise is not the update's
   direction, so this measures how sensitive the heads are, not the update itself.
 - **The extra movement fits the batch, not the game.** On decisions outside the update's batch, v3.1's update keeps
   62-78% of its batch KL. A2's keeps 85-96%. v3.1's shop is the lowest: 0.48-0.64 from 5M on. (measured) So part of
@@ -335,7 +344,7 @@ same update at half the learning rate, as a share of the full update's KL.
 
 | Rank | Hypothesis | Evidence for | Evidence against |
 |---|---|---|---|
-| 1 | **The learning rate is effectively too high for v3.1's network.** The latent grows 3-5 times and the heads that read it saturate, so the same parameter step moves the policy 3 times as far. Most of that movement is noise: it does not carry to new states, and in hand play it reverts. The run spends its updates moving instead of improving. | KL per (parameter step)^2 goes from 1x A2's at 1M to 3x at 10-25M (measured). Latent norm 30 to 96 against a flat 18 (measured). Saturation 0.84-0.92 against 0.41-0.81 (measured). Held-out share 0.62-0.78 against 0.85-0.96 (measured). Hand revert rate 0.24-0.27 against 0.13-0.19 (measured). Clip fraction 0.14-0.15 at 5-15M: PPO's brake engaged on 1 in 7 decisions (measured). v3.1's flattest stretch (3-20M) is where its KL is highest, and it improves fastest after 20M as the KL falls (measured; correlation). | Not tested with a training run (the main gap). v3.1 kept pace on ante reached at 1-3M with KL already 1.7 times A2's (measured). At the 6-update scale both runs' updates add up like a random walk, with no extra cancelling in v3.1 (measured). The entropy bonus falls on the same schedule as the KL, so the late improvement has two candidate causes (inferred). A2 also jitters at the 1M scale (cos -0.3 in both). |
+| 1 | **The learning rate is effectively too high for v3.1's network.** The latent grows 3-5 times and the heads that read it become more sensitive, so the same parameter step moves the policy 3 times as far. Part of that movement fits the batch rather than the game, and in hand play part of it reverts. | KL per (parameter step)^2 goes from 1x A2's at 1M to 3x at 10-25M (measured). Latent norm 30 to 96 against a flat 18 (measured). Head sensitivity to a 1% latent nudge 6-19 times A2's from 10M on (measured). Held-out share 0.62-0.78 against 0.85-0.96 (measured). Hand revert rate 0.24-0.27 against 0.13-0.19 (measured). Clip fraction 0.14-0.15 at 5-15M: PPO's brake engaged on 1 in 7 decisions (measured). v3.1's flat stretch (3-20M) is where its KL is highest (measured; correlation). | Not tested with a training run (the main gap). v3.1 kept pace on ante reached at 1-3M with KL already 1.7 times A2's (measured). Its lowest-KL window (25-30M) gains no more than its highest-KL windows: gain 0.05-0.10 per 1M against KL 0.014-0.034 (measured). At the 6-update scale both runs' updates add up like a random walk, with no extra cancelling in v3.1 (measured). The entropy bonus falls on the same schedule as the KL, so the late improvement has two candidate causes (inferred). A2 also jitters at the 1M scale (cos -0.3 in both). |
 | 2 | **Cross-phase interference through the shared trunk.** v3.1's shop and pack scores depend on the game state only through the shared latent, so every trunk step, whichever phase's gradient drives it, also moves the shop. | Applying only the latent-path step moves v3.1's shop 6-10 times as much as A2's (measured). The shop and pack make 62-71% of the within-phase KL gap from 5M on, and almost all of it at 1-2M (measured). A2's shop context has a direct path to the observation (551 inputs; code). | A single-update attribution does not show that the interference hurts. v3.1's shop churn per step (cos, revert) matches A2's (measured). This is a mechanism inside hypothesis 1 more than a separate cause (inferred). |
 | 3 | **Noisier gradients early.** At 1M the two halves of a v3.1 batch agree less on the gradient direction than A2's (cos 0.10 against 0.43). | Measured at 1M on 3 copies. | From 2M on both runs are near 0, so the effect cannot explain the 3-20M stall (measured). |
 | Rejected | Weights blow up, LayerNorm collapses, Adam's eps on unused rows, a weak critic, or larger parameter steps. | | Weight norms level off; LayerNorm gains stay 0.85-1.11. The unused rows (97% of v3.1's `action_net`) serve no decision: play and discard slots do not use `action_net` in v3.1. Explained variance is equal or higher and value loss lower in v3.1. v3.1's live parameters move by the same or a smaller fraction per Adam step. (all measured) |
@@ -373,9 +382,10 @@ These are proposals for the owner. They need training compute, so the night-wind
 | `drift.py` | Every checkpoint on one fixed set of decisions per copy; tanh saturation; latent sensitivity | `data/drift/drift_*.json` |
 | `report.py` | Renders every table | `tables.md` |
 
-Command lists: `data/queue_updates.sh`, `data/queue2.sh`, `data/queue3.sh`. The first run of `drift.py` inside
-`queue2.sh` failed on an axis bug and wrote nothing; `queue3.sh` re-ran it after the fix, with 8,192 decisions per
-copy. Python: `~/personal_projects/balatro_rl/.venvs/py-v31run`, scripts imported from this worktree's `scripts/`,
+Command lists: `data/queue_updates.sh`, `data/queue2.sh`, `data/queue3.sh`, `data/queue4.sh`. The first run of
+`drift.py` inside `queue2.sh` failed on an axis bug and wrote nothing; `queue3.sh` re-ran it after the fix, with 8,192
+decisions per copy. `queue4.sh` re-ran the three A2 copies so that A2's hand-head saturation counts only populated
+slots; every other number in those files came out identical. Python: `~/personal_projects/balatro_rl/.venvs/py-v31run`, scripts imported from this worktree's `scripts/`,
 whose policy files match the v3.1 job's by sha256. A2's job has an older `train_ppo_baseline.py`; the exact replays of
 A2's updates confirm that the difference does not matter here.
 

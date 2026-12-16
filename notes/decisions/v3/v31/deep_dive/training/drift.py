@@ -16,7 +16,8 @@ Each checkpoint's log-probabilities over the legal actions are computed on that 
                    i's again (A -> B -> A)
   tv_path_over_net sum of TV(p_i, p_{i+1}) over 4 consecutive gaps divided by TV(p_i, p_{i+4}); 1 is a straight
                    path, larger is back and forth
-  tanh_sat         share of the hand and shop heads' tanh units with |a| > 0.95 on the set (forward pre-hooks)
+  tanh_sat         share of the hand and shop heads' tanh units with |a| > 0.95 on the set (forward pre-hooks); A2's
+                   slot head runs on all 436 slots of a hand decision, so only populated slots (kind > 0) count
 """
 from __future__ import annotations
 
@@ -52,9 +53,12 @@ def logp_on(pol, obs, masks, run, chunk=256):
     sat = {k: [0, 0] for k in TANH_INPUTS[run]}
     mods = dict(pol.named_modules())
     hooks = []
+    slot_rows = {}                      # A2: its slot head runs on all 436 slots; count only populated ones (kind > 0)
     for key, name in TANH_INPUTS[run].items():
         def hook(_m, inp, key=key):
             a = inp[0].detach()
+            if key == "hand" and run == "a2":
+                a = a[slot_rows["mask"]]
             sat[key][0] += int((a.abs() > 0.95).sum())
             sat[key][1] += a.numel()
         hooks.append(mods[name].register_forward_pre_hook(hook))
@@ -63,6 +67,10 @@ def logp_on(pol, obs, masks, run, chunk=256):
         for s in range(0, len(masks), chunk):
             o = {k: th.as_tensor(v[s:s + chunk]) for k, v in obs.items()}
             m = masks[s:s + chunk]
+            if run == "a2":
+                from slot_head import slot_layout
+                kind, _sel, on = slot_layout(o)
+                slot_rows["mask"] = kind[th.nonzero(on).squeeze(1)] > 0
             lp = pol.get_distribution(o, action_masks=m).distribution.logits.numpy()
             out.append(lp[m])
     for h in hooks:
