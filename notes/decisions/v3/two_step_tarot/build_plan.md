@@ -1,7 +1,7 @@
 # Build plan: card choice and card order on the A2 recipe (draft 3, 16 Dec 2026)
 
 Status: draft 3, after the Astra + Neon council (`advisor/card_order_plan_{astra,neon}.md`, both 5/10) and a check of
-every blocker against the code (`council_verification.json`: all confirmed, two partly). Nothing is built or launched.
+every blocker against the code (`council_verification.json`: all hold, three only in part). Nothing is built or launched.
 Items marked **(proposed)** wait on the owner. Plain names (owner, 16 Dec): No-AO baseline (B), Tarot targets (T),
 Play order (O), Hand moves (M), Joker moves (J).
 
@@ -135,7 +135,7 @@ reorder(area, permutation) = neighbour swaps through Game::step, in one agent st
   every decision state with 2+ jokers (J). Then `From(p)` for each card or joker, then `To(s)` for each other slot.
   The move is d neighbour swaps. M also gets the two sort buttons (proposed), which set the sort mode of later draws.
 - **Guards.** Every `To` that recreates the order before the last move is masked; `From(p)` is offered only if a `To`
-  survives, `Move` only if a `From` survives. At most **items minus one** moves per decision (proposed: 7 for an
+  survives, `Move` only if a `From` survives. At most **items minus one** moves per decision (owner, 16 Dec: 7 for an
   8-card hand, k-1 for k jokers; draft 2 said 4), sorts included, after which `Move` and the sorts are masked until a
   non-move action; the counter resets on any non-move action. Moves used, and the last move as slot positions, go in
   the `pending` observation key so the masks stay Markov. shop08r's undos were all A-B-A loops inside capped visits
