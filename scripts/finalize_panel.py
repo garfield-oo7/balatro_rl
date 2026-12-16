@@ -13,8 +13,10 @@ parse; a Round 29 output needs `--list` and keeps that evidence in finalized.jso
 results.json.gz and ckpt/<job>.jsonl.gz (gzip level 9, mtime 0, so the same input gives the same bytes), reads each
 back and checks the sha256 of the decompressed bytes, records the original sha256 and size in OUT/finalized.json, and
 only then removes the uncompressed file. `rust_shop_panel.py --record-from` reads results.json.gz too.
-Before it writes anything it applies the joker reorder rule (owner, 22 Nov 2026; `ao_check.py`): an arm outside
-`ao_check.LEGACY_NO_REORDER_ARMS` with no `ao_log` stream or no reorder event in its games is refused.
+Before it writes anything it applies the joker order rules (`ao_check.py`): a no-reorder arm
+(`ao_check.NO_REORDER_ARMS`, owner, 16 Dec 2026) with any AO firing or scripted swap is refused, and any other arm
+outside `ao_check.LEGACY_NO_REORDER_ARMS` with no `ao_log` stream or no reorder event in its games is refused (owner,
+22 Nov 2026).
 Read the files back with raw_files.read_bytes (either form).
 """
 from __future__ import annotations
@@ -145,7 +147,7 @@ def finalize(out: Path, list_file: Path | None = None) -> dict:
         evidence = list_pairs(out, data, list_file)    # a list output (Round 27 / 28 / 29 lists)
     else:
         check_complete(data, str(res))
-    ao_check.refuse(data, str(out), ao_check.LEGACY_NO_REORDER_ARMS)   # the never-drop rule, before anything is written
+    ao_check.refuse(data, str(out), ao_check.LEGACY_NO_REORDER_ARMS)   # the joker order rules, before anything is written
     for line in ao_check.summary(data, ao_check.LEGACY_NO_REORDER_ARMS):
         print(f"{out}: {line}")
     record = json.loads((out / "finalized.json").read_text()) if (out / "finalized.json").exists() else {}

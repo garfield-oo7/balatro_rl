@@ -282,14 +282,26 @@ def check_only_ao1(rec: Recorder, exec_log: list) -> int:
     return swaps
 
 
+def scripted_parts(ctrl) -> bool:
+    """Any scripted part of a controller other than AO."""
+    return (ctrl.lh_player is not None or ctrl.rao or ctrl.rb or ctrl.rr or ctrl.b1 or ctrl.dc or ctrl.aov or ctrl.af
+            or ctrl.oh or ctrl.s26 or ctrl.s26c or ctrl.ao2 or ctrl.k or ctrl.pack_rules or ctrl.search or ctrl.deck
+            or ctrl.r33sh or ctrl.scripted or ctrl.money)
+
+
 def test_v3ao1_arm_is_network_plus_ao1():
     """The arm's flags: nothing but AO1; not a Stage C arm; listed in V3_ARMS (test_ao_rule scans it)."""
     assert rss.ARMS["V3AO1"] == dict(scripted=False, money=False, ao=True, ao_antes=jor.ANTES_AO1)
-    assert rss.V3_ARMS == ("V3AO1",) and not rss.stage_c_arm("V3AO1")
+    assert rss.V3_ARMS == ("V3AO1", "V3") and not rss.stage_c_arm("V3AO1")
     ctrl = rss.ShopController("V3AO1")
-    assert ctrl.lh_player is None and not (ctrl.rao or ctrl.rb or ctrl.rr or ctrl.b1 or ctrl.dc or ctrl.aov or ctrl.af
-                                           or ctrl.oh or ctrl.s26 or ctrl.s26c or ctrl.ao2 or ctrl.k or ctrl.pack_rules
-                                           or ctrl.search or ctrl.deck or ctrl.r33sh)
+    assert ctrl.ao and not scripted_parts(ctrl)
+
+
+def test_v3_arm_is_the_network_alone():
+    """V3 (No-AO baseline, owner 16 Dec 2026): V3AO1 without AO, so no scripted part at all."""
+    assert rss.ARMS["V3"] == {k: v for k, v in rss.ARMS["V3AO1"].items() if k not in ("ao", "ao_antes")}
+    ctrl = rss.ShopController("V3")
+    assert not ctrl.ao and not scripted_parts(ctrl) and not rss.stage_c_arm("V3")
 
 
 def test_a7_evaluation_route_untrained_network():
@@ -364,3 +376,36 @@ def test_a7_evaluation_route_with_ao1_swaps():
         got = ve.readout([{"row": row, "bosses": set(), "distinct": set(), "outcome": None, "mech": None}])
         assert (got["ao1_firings"], got["ao1_changed"]) == (len(log), sum(int(f["changed"]) for f in log))
     assert swaps >= 3 and changed >= 3, (swaps, changed)
+
+
+def test_v3_arm_plays_the_same_moving_boards_with_no_scripted_step():
+    """V3 (No-AO baseline) on the boards where AO1 swaps above: every executed step is the policy's choice, the row
+    records no AO, and ao_check accepts the job as a no-reorder arm."""
+    import gzip
+
+    import ao_check
+    from jackdaw.core.game import _to_json
+    from rust_shop_panel import HandEventWrapper
+    from evaluate import make_env
+    boards = json.load(gzip.open(ROOT / "tests/fixtures/shop26c_boards.json.gz"))
+    moving = sorted(k for k, b in boards.items() if b["moves"] > 0)[:3]
+    rng = np.random.default_rng(1098010)
+    rows, steps = [], 0
+    for name in moving:
+        env = HandEventWrapper(InjectAtFirstShop(make_env(**FLAGS), json.dumps(_to_json(boards[name]["d"]))))
+        env.exec_log = []
+
+        def choose(obs, m):
+            rw = rec.rw
+            t = [[int(f.action_type), f.entity_target, f.card_target] for f in rw.action_table]
+            if rw._phase() == "shop":                   # noqa: SLF001 (leave at once, as in the AO1 test)
+                return next(k for k in np.flatnonzero(m) if t[k][0] == NEXT_ROUND)
+            return S.menu_driver(rng, np.asarray(m, bool), t, obs)
+        rec = Recorder(env, choose)
+        row = rss.play_seed(env, rec, rss.ShopController("V3"), SHOP_DEAL)
+        assert not any(r["scripted"] for r in env.exec_log)
+        assert check_only_ao1(rec, env.exec_log) == 0 and "ao_log" not in row and "ao_firings" not in row
+        rows.append(row)
+        steps += len(env.exec_log)
+    assert steps > 0
+    assert ao_check.failures({"results": [{"agent": "s1", "arm": "V3", "rows": rows, "ao_log": []}]}) == []

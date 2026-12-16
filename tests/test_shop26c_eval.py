@@ -190,7 +190,8 @@ def test_stage_c_arms_reorder_from_ante_1_and_are_not_stage_b():
     assert {rss.ARMS[a]["s26c"] for a in rss.SHOP26C_ARMS} == set(sc.MODES)
     assert all(rss.ShopController(a).ao_antes == jor.ANTES for a, f in rss.ARMS.items() if f.get("ao") and
                not rss.stage_c_arm(a) and a not in rss.V3_ARMS)      # v3.0's V3AO1 plays AO1 off the Stage C route
-    assert all(rss.ShopController(a).ao_antes == jor.ANTES_AO1 and not rss.stage_c_arm(a) for a in rss.V3_ARMS)
+    assert all(rss.ShopController(a).ao_antes == jor.ANTES_AO1 and not rss.stage_c_arm(a) for a in rss.V3_ARMS
+               if rss.ARMS[a].get("ao"))                     # V3, the no-AO arm (16 Dec 2026), has no AO scope
 
 
 def test_stage_c_identity_writes_the_ao1_scope(mf):

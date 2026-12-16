@@ -1,6 +1,10 @@
-"""The joker reorder never-drop rule (owner, 22 Nov 2026; AGENTS.md "Joker reorder: never drop it"): every arm outside
-the pinned legacy set reorders jokers (AO or AO2), every current route names only such arms, and a finished panel
-output with a no-reorder arm is refused (scripts/ao_check.py, wired into finalize_panel.py). No games."""
+"""The joker order rules (scripts/ao_check.py, wired into finalize_panel.py). No games.
+
+16 Dec 2026 (owner; AGENTS.md "Joker order: the network learns it"): AO is retired for new arms, baselines and
+evaluation routes. New arms run with no scripted reorder (the pinned no-reorder set), the set of AO arms is frozen as
+of that day, and a no-reorder arm's output with any AO firing or scripted swap is refused.
+22 Nov 2026 (the never-drop rule, now for old routes only): every AO arm and every old route keeps its reorder, and an
+AO arm's output without a reorder event is refused."""
 import json
 import sys
 from pathlib import Path
@@ -17,6 +21,15 @@ import rust_scripted_shop as rss  # noqa: E402
 # They exist only to re-check old results. Changing this set needs the owner's explicit sign-off (owner, 22 Nov 2026).
 # Do not edit it to make a new arm pass.
 LEGACY = {"A", "B", "C", "D", "C2", "D2", "E2", "C2s", "C3", "AS", "AM", "AR", "AF", "LH", "LH2", "OH"}
+# The no-reorder arms of the 16 Dec 2026 rule: new arms play with no scripted move; their outputs must show no reorder.
+NO_REORDER = {"V3"}
+# The AO arms as of 16 Dec 2026, frozen: they re-check results trained or evaluated with AO. A new arm with `ao` or
+# `ao2` breaks the 16 Dec rule (owner: "There should be no scripts at all anywhere").
+AO_ARMS_16DEC = {"AO", "AO1C", "AO1SC", "AO2", "AO26", "AOS", "AOV", "FAO", "FSAO", "KfAO", "KfAO2", "KkAO", "KkAO2",
+                 "LH2AO", "LH2AOa1", "LH2AOa4", "LH2AOa4only", "LH2AOd16", "LH2AOd4", "LH2AOpk", "LH2AOpk3", "LH2RAOa4",
+                 "LH2RBAOa4", "LH2RR78AOa4", "LH2RR78B1AOa4", "LH2RRAOa4", "LHF2RR78AOa4", "LHF2RR78DCAOa4",
+                 "LHF2RR78LDAOa4", "LHF2RR78LDsAOa4", "LHK", "OHAO", "OSAO", "PAO", "RAO", "RAO1C", "RBAO", "RR78AO1C",
+                 "RRAO", "SHAO1C", "V3AO1", "XAO"}
 
 # Route constants that must keep existing (a rename must not drop them from the scan below).
 PINNED_ROUTES = ("SHOP20_ARMS", "SHOP21_ARMS", "SHOP22_ARMS", "SHOP25_ARMS", "ROUND27_ARMS", "ROUND28_ARMS",
@@ -68,28 +81,36 @@ def route_arms() -> dict[str, list[str]]:
     return got
 
 
-def test_legacy_set_is_pinned_and_owner_signed():
+def test_legacy_and_no_reorder_sets_are_pinned_and_owner_signed():
     assert ao_check.LEGACY_NO_REORDER_ARMS == LEGACY and len(LEGACY) == 16
+    assert ao_check.NO_REORDER_ARMS == NO_REORDER and not NO_REORDER & LEGACY
 
 
-def test_every_arm_outside_the_legacy_set_reorders_jokers():
-    no_reorder = {a for a, f in rss.ARMS.items() if not ao_check.reorder_flags(f)}
-    assert no_reorder == LEGACY, f"arms without ao/ao2 outside the legacy set: {sorted(no_reorder - LEGACY)}"
+def test_no_new_ao_arm_and_no_reorder_arms_play_nothing_scripted():
+    """16 Dec 2026: the AO arms are the frozen set; every other arm is legacy or a no-reorder arm, and a no-reorder arm
+    carries no scripted flag at all (only the network plays)."""
+    reorder = {a for a, f in rss.ARMS.items() if ao_check.reorder_flags(f)}
+    assert reorder == AO_ARMS_16DEC, f"AO arms added after 16 Dec 2026: {sorted(reorder - AO_ARMS_16DEC)}"
+    assert set(rss.ARMS) - reorder == LEGACY | NO_REORDER, f"unlisted no-reorder arms {sorted(set(rss.ARMS) - reorder - LEGACY - NO_REORDER)}"
+    for arm in NO_REORDER:
+        assert rss.ARMS[arm] == dict(scripted=False, money=False), arm
 
 
-def test_every_current_route_names_only_reorder_arms():
+def test_every_current_route_names_only_reorder_or_no_reorder_arms():
+    """Old routes keep their AO arms; a route may name a no-reorder arm (16 Dec 2026), never a legacy one."""
     routes = route_arms()
     assert set(PINNED_ROUTES) <= {k.split(".", 1)[1] for k in routes}
     for name, arms in routes.items():
         assert arms, name
         for arm in arms:
             assert arm in rss.ARMS, f"{name}: {arm} is not an arm"
-            assert ao_check.reorder_flags(rss.ARMS[arm]), f"{name}: {arm} has neither ao nor ao2"
+            assert ao_check.reorder_flags(rss.ARMS[arm]) or arm in NO_REORDER, f"{name}: {arm} has neither ao nor ao2"
+    assert "V3" in routes["rust_scripted_shop.V3_ARMS"]
 
 
 # ------------------------------------------------------------------------------------------------ the output check
-def _job(arm, agent="s1", games=2, ao=None, ao2=None):
-    r = {"agent": agent, "arm": arm, "rows": [{"seed": 100 + i} for i in range(games)]}
+def _job(arm, agent="s1", games=2, ao=None, ao2=None, row=None):
+    r = {"agent": agent, "arm": arm, "rows": [{"seed": 100 + i, **(row or {})} for i in range(games)]}
     if ao is not None:
         r["ao_log"] = [{"changed": c} for c in ao]
     if ao2 is not None:
@@ -163,3 +184,36 @@ def test_ao_check_and_finalize_on_a_stage_c_output(tmp_path):
     assert len(bad) == 1 and "none changed the joker order" in bad[0]
     with pytest.raises(SystemExit, match="none changed the joker order"):
         fp.finalize(_panel(tmp_path, [_job("AO1C", ao=[0])]))
+
+
+# ------------------------------------------------------------------------------------------------ no-reorder arms
+def test_a_no_reorder_output_passes_with_its_empty_ao_log():
+    """run_job writes an empty ao_log for every job; a V3 output with no firing and no scripted swap passes, with or
+    without the legacy exempt set (the CLI passes none)."""
+    data = {"results": [_job("V3", ao=[]), _job("V3", agent="s2", ao=[], row={"ao_firings": 0, "rule_swaps": 0}),
+                        _job("V3", agent="s3")]}
+    assert ao_check.failures(data) == [] and ao_check.failures(data, ao_check.LEGACY_NO_REORDER_ARMS) == []
+
+
+@pytest.mark.parametrize("job", [
+    _job("V3", ao=[0]),                                         # AO ran, changed nothing: still a reorder rule firing
+    _job("V3", ao=[1]),
+    _job("V3", ao=[], ao2=[0]),
+    _job("V3", ao=[], row={"rule_swaps": 2}),
+    _job("V3", ao=[], row={"ao_firings": 1, "rule_swaps": 0}),
+])
+def test_a_no_reorder_output_with_any_ao_firing_or_scripted_swap_fails(job):
+    data = {"results": [job]}
+    for exempt in (frozenset(), ao_check.LEGACY_NO_REORDER_ARMS):
+        bad = ao_check.failures(data, exempt)
+        assert len(bad) == 1 and "arm V3: a no-reorder arm" in bad[0], bad
+
+
+def test_finalize_refuses_a_no_reorder_output_with_an_ao_swap_and_passes_a_clean_one(tmp_path):
+    out = _panel(tmp_path / "bad", [_job("V3", ao=[], row={"rule_swaps": 1})])
+    before = sorted(p.name for p in out.rglob("*"))
+    with pytest.raises(SystemExit, match="a no-reorder arm"):
+        fp.finalize(out)
+    assert sorted(p.name for p in out.rglob("*")) == before and not (out / "finalized.json").exists()
+    good = _panel(tmp_path / "good", [_job("V3", ao=[]), _job("V3AO1", agent="s2", ao=[0, 1])])
+    assert "results.json" in fp.finalize(good)
