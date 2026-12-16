@@ -1,0 +1,12 @@
+L    blind_select n= 36 argmax agrees 1.000
+L    hand_play    n= 81 argmax agrees 1.000
+L    shop         n= 65 argmax agrees 1.000
+L    pack         n= 18 argmax agrees 1.000
+v31  blind_select n= 36 argmax agrees 1.000
+v31  hand_play    n= 81 argmax agrees 1.000
+v31  shop         n= 65 argmax agrees 1.000
+v31  pack         n= 18 argmax agrees 1.000
+A2   blind_select n= 36 argmax agrees 1.000
+A2   hand_play    n= 80 argmax agrees 1.000
+A2   shop         n= 65 argmax agrees 1.000
+A2   pack         n= 18 argmax agrees 1.000

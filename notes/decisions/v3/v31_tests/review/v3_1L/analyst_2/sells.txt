@@ -1,0 +1,12 @@
+L    v3_1L_s1        visits  2071  shop sells    5 (0.002/visit)  mid-blind sells   52  joker buys 3.75/game  skips 3.58/game  games ending with 5 jokers 156/200
+L    v3_1L_s2        visits  2360  shop sells 1010 (0.428/visit)  mid-blind sells   19  joker buys 7.96/game  skips 2.54/game  games ending with 5 jokers 133/200
+L    v3_1L_s3        visits  1916  shop sells    2 (0.001/visit)  mid-blind sells   71  joker buys 3.50/game  skips 3.25/game  games ending with 5 jokers 140/200
+ visit keys: ['ante', 'best_swap_delta', 'best_value', 'best_vpd', 'decision_seconds', 'decisions', 'dollars_in', 'econ_buys', 'exceptions', 'joker_buys', 'pack_estimates', 'pack_picks', 'packs_declined', 'packs_opened', 'planet_buys', 'reroll_spend', 'rerolls', 'reserve', 'rule_actions', 'swaps', 'valuation_seconds', 'valuations']
+A2   v3_0_short_s1   visits  1849  shop sells  202 (0.109/visit)  mid-blind sells   26  joker buys 4.35/game  skips 3.77/game  games ending with 5 jokers 135/200
+A2   v3_0_short_s2   visits  2068  shop sells  631 (0.305/visit)  mid-blind sells   14  joker buys 6.21/game  skips 3.28/game  games ending with 5 jokers 120/200
+A2   v3_0_short_s3   visits  2168  shop sells  414 (0.191/visit)  mid-blind sells   81  joker buys 5.86/game  skips 2.83/game  games ending with 5 jokers 110/200
+ visit keys: ['ante', 'best_swap_delta', 'best_value', 'best_vpd', 'decision_seconds', 'decisions', 'dollars_in', 'econ_buys', 'exceptions', 'joker_buys', 'pack_estimates', 'pack_picks', 'packs_declined', 'packs_opened', 'planet_buys', 'reroll_spend', 'rerolls', 'reserve', 'rule_actions', 'swaps', 'valuation_seconds', 'valuations']
+v31  v3_1_s1         visits  2612  shop sells    1 (0.000/visit)  mid-blind sells  137  joker buys 3.84/game  skips 0.00/game  games ending with 5 jokers 123/200
+v31  v3_1_s2         visits  2663  shop sells  280 (0.105/visit)  mid-blind sells   62  joker buys 5.20/game  skips 0.00/game  games ending with 5 jokers 139/200
+v31  v3_1_s3         visits  1811  shop sells  376 (0.208/visit)  mid-blind sells  195  joker buys 5.17/game  skips 3.15/game  games ending with 5 jokers 73/200
+ visit keys: ['ante', 'best_swap_delta', 'best_value', 'best_vpd', 'decision_seconds', 'decisions', 'dollars_in', 'econ_buys', 'exceptions', 'joker_buys', 'pack_estimates', 'pack_picks', 'packs_declined', 'packs_opened', 'planet_buys', 'reroll_spend', 'rerolls', 'reserve', 'rule_actions', 'swaps', 'valuation_seconds', 'valuations']

@@ -1,0 +1,2 @@
+A2 step 1032192: shop-head saturation per copy 0.52 / 0.57 / 0.55, mean 0.55 (136 shop states)
+A2 step 5013504: shop-head saturation per copy 0.73 / 0.75 / 0.73, mean 0.74 (136 shop states)

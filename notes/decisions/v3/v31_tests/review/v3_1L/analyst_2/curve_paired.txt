@@ -1,0 +1,6 @@
+L - A2: Ante 5 Boss share difference -0.013 (deal bootstrap 95% -0.060 to +0.033; 200 deals, 3 copies each)
+L - v31: Ante 5 Boss share difference +0.097 (deal bootstrap 95% +0.050 to +0.143; 200 deals, 3 copies each)
+L: copy shares 0.345 / 0.440 / 0.235, mean 0.340, sd 0.103, se of mean 0.059
+A2: copy shares 0.285 / 0.390 / 0.385, mean 0.353, sd 0.059, se of mean 0.034
+v31: copy shares 0.260 / 0.285 / 0.185, mean 0.243, sd 0.052, se of mean 0.030
+L pooled share, deal bootstrap 95%: 0.298 to 0.382; P(share < 0.30) 0.030
