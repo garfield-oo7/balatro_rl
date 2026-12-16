@@ -723,6 +723,7 @@ def test_resume_new_schedule_trains_with_the_new_lr_and_records_it(monkeypatch, 
 
     run_main(monkeypatch, tmp_path, [*new, *n, "--timesteps", "768", "--run-name", "ns", "--resume", str(ckpt),
                                      "--resume-new-schedule"])
+    assert "--resume-new-schedule at step 512: lr 0.0003 -> 0.0001, ent 0.03 -> 0.005" in capsys.readouterr().out
     final = zip_params(out / "final.zip")
     assert final["num_timesteps"] == 768
     assert final["optimizer"]["param_groups"][0]["lr"] == pytest.approx(1e-4)

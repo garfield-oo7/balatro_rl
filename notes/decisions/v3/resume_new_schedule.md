@@ -161,8 +161,8 @@ older checkpoint has always behaved.
 
 - `test_resume_new_schedule_trains_with_the_new_lr_and_records_it`: a 512-step run at lr 3e-4 and ent_coef 0.03,
   resumed with the flag at lr 1e-4 and ent_coef 0.005, trains the next update at the new values (read from the saved
-  optimizer's parameter group and the saved `ent_coef`), records one `schedule_changes` entry, and continues the
-  night after on a plain `--resume` without a second entry.
+  optimizer's parameter group and the saved `ent_coef`), prints `lr 0.0003 -> 0.0001, ent 0.03 -> 0.005`, records one
+  `schedule_changes` entry, and continues the night after on a plain `--resume` without a second entry.
 - `test_resume_new_schedule_refusals_happen_before_any_write`: a changed lr without the flag is still refused, a
   no-op with the flag on a run that recorded no change is refused, and neither writes a byte.
 - `test_resume_new_schedule_refuses_a_silent_rewind_to_the_old_schedule`: after a change at step 512, a plain
