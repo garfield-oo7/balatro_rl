@@ -144,7 +144,9 @@ Reorder swaps follow from the agent's indices, so resume replays them by replayi
 
 **Observation.** Under any new flag, and only then, the observation gains one small flattened `pending` key on both
 routes. It holds the sub-step kind as a one-hot (a vector with a 1 in the slot for the kind and 0 elsewhere), the step
-index, the count picked, the moves used this decision, and the last move as slot positions. With the flags off the
+index, the count picked, the moves used this decision, and the last move as slot positions. For Hand moves and Joker
+moves it also holds the memory numbers (owner, 17 Dec about 02:50 SGT): the best play score of the scored menu before
+the last move, and the best such score seen in this decision. They inform only; no move is masked by score. With the flags off the
 observation is unchanged. The key keeps the masks Markov, meaning the network can see everything the mask depends on.
 It never holds a raw `sort_id`. In Red Deck a `sort_id` maps to the card's place in the sorted deck template, so it
 would reveal a face-down card (`jackdaw-core/src/run.rs:637-657`).
@@ -279,6 +281,8 @@ Joker moves uses the Hand moves machine, guards and move head. Only the differen
   every phase. Today the table lists joker swaps only in hand play and the shop.
 - No sort buttons.
 - Move cap: jokers plus five per decision (owner, 16 Dec: 10 with 5 jokers).
+- Rule (d) stays as locked, with no score-reading fix for its undo trap (owner, 17 Dec about 02:50 SGT, after the
+  Opus and Neon discussion, `notes/decisions/advisor/move_rule_discussion_neon.md`). Neon preferred no mask.
 - The move head's row holds the joker row from the 16-row joker key.
 - No AO anywhere. Joker order changes only through the agent's own moves.
 - In shop08r, the earlier joker-swap test, every undo was an A-B-A loop inside a visit that hit its cap
