@@ -10,10 +10,13 @@ that really happened, with the date and the incident.
 3. **Start models and module pinned:** the start models' sha256 and the module hash match their pins.
 4. **Panel validity** after the panel: 300 deals per cell once each, no masked actions taken, no dead ends, no
    truncation, identity as pinned.
-5. **Joker reorder kept** (owner, 22 Nov 2026; AGENTS.md "Joker reorder: never drop it"): `tests/test_ao_rule.py`
-   passes, and `scripts/ao_check.py OUT` passes on every panel output of a current arm before it is recorded. `finalize_panel.py`
-   runs the same check. Incident: an audit found nothing forced a new arm or route to keep AO, worth +0.31 blinds
-   per game.
+5. **Joker order: no scripted reorder in new arms** (owner, 16 Dec 2026; AGENTS.md "Joker order: the network learns
+   it"): new arms, baselines and evaluation routes run with no scripted reorder; the network orders the jokers itself.
+   `tests/test_ao_rule.py` passes, and `scripts/ao_check.py OUT` passes on every panel output before it is recorded:
+   a V3AO1 output (or any older AO arm's) must show AO ran, and a V3 output must show none (no AO firing, no scripted
+   swap). `finalize_panel.py` runs the same check. History: from 22 Nov to 16 Dec 2026 the rule was the opposite
+   ("Joker reorder: never drop it"), after an audit found nothing forced a new arm or route to keep AO, worth +0.31
+   blinds per game; results trained or evaluated with AO keep that check.
 
 6. **Per-game CSVs gzipped** (owner, 24 Nov 2026; `notes/decisions/data_csv_gz/`): from the Round 33 conversion on,
    `scripts/gzip_data_csv.py check` passes and `tests/test_data_csv_gz.py` passes, before a panel is recorded and
