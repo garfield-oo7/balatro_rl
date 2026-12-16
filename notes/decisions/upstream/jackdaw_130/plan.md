@@ -7,6 +7,12 @@ the upgrade (`:56`), 30M steps (`:52`) and rule (d) (`:58`). Facts come from `fa
 "boss probe" and "exposure count". Their scripts and outputs are only in the session scratchpad (see "Evidence and
 limits" at the end), so copy them beside this plan before the scratchpad is cleared.
 
+**Owner, 17 Dec about 03:05 SGT: Rust lane only, no Python cross-check.** "we are retiring the Python engine, and we're
+not even going to use it for cross referencing the evaluation results, and we're going to rely only on the rust
+engine." The Python lane (official wheel plus our Python wrappers) is not upgraded and scores nothing new, the
+No-AO baseline included. The game-for-game check is dropped. Upgrade work starts only when the owner says so.
+Sections and units below that upgrade or use the Python lane are superseded; rewrite them when work starts.
+
 ## Decision needed
 
 Owner, 17 Dec about 00:30 SGT: items 1 to 4 accepted as recommended. Item 5 waits until the L and S analysis is

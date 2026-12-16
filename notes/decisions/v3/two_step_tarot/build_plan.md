@@ -336,6 +336,8 @@ The Python scoring route is retired for new work; old results keep it.
   18-step lockstep game. The recorders use about 21 Python-route objects through the RunWrapper, so the adapter gives
   `NativeEnv` a RunWrapper-shaped face. The run identity would record the native build, not the official wheel, so
   `identity()` adds the `balatro_native` build hash.
+**Superseded (owner, 17 Dec about 03:05 SGT):** Rust lane only. The Python lane scores nothing new, and the
+game-for-game check against it is dropped. The adapter must be ready before the No-AO baseline is evaluated.
 
 **Flags.** `v3_eval` forwards each new flag from the manifest. It refuses a manifest flag it does not know. Today it
 drops such a flag without warning.
@@ -390,9 +392,8 @@ Joker moves version's. The difference measures how much of the cost of a bad ord
   RNG state).
 - Limits: it sees only the score at the moment of play. Order effects outside it (Blueprint copying an economy joker,
   end-of-round effects) and the moves needed to reach the best order are not counted.
-- Lanes: the baseline is scored on the Python lane (upgrade plan unit 9), so the check is built there first and
-  must be ready before that evaluation. The Rust lane gets it through the adapter (unit 10), and the game-for-game
-  check compares its records too.
+- Lane: the Rust lane only (owner, 17 Dec about 03:05 SGT). It must be ready, with the adapter, before the
+  baseline's evaluation.
 
 ## Checks before launch
 
