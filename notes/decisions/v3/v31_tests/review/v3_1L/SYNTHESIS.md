@@ -2,8 +2,7 @@
 
 Two analysts evaluated arm L on their own (`analyst_1/REPORT.md`, `analyst_2/REPORT.md`, from `../analyst_brief.md`).
 Two council seats reviewed both reports without knowing who wrote which (`council/seat_a.md`, `council/seat_b.md`,
-from `../council_brief.md`). Who wrote which file stays undisclosed until arm S's council has also finished, so that it
-cannot colour the arm S review.
+from `../council_brief.md`). Who wrote which file: `../REVIEWERS.md` (revealed after arm S's council finished).
 
 ## Gate (hypothesis.md): PASS on both bars, agreed by all four
 
