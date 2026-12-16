@@ -1,0 +1,17 @@
+shop states 217 from 12 deals; dollars from global[12]: median 10.0, whole numbers True; hand rows populated 0
+
+S shop-head context projection on these states: RMS of W_latent @ latent vs W_direct @ direct
+  s1: latent dim 256, latent RMS 2.74; W_latent@latent RMS 4.046, W_direct@direct RMS 2.767, ratio direct/latent 0.68; corr of the two parts +0.48
+  s2: latent dim 256, latent RMS 2.53; W_latent@latent RMS 3.735, W_direct@direct RMS 2.710, ratio direct/latent 0.73; corr of the two parts +0.43
+  s3: latent dim 256, latent RMS 2.77; W_latent@latent RMS 4.620, W_direct@direct RMS 3.034, ratio direct/latent 0.66; corr of the two parts +0.53
+
+Cash sweep $8 -> $65 on the same shop states: mean total-variation distance of the action distribution; share of states whose greedy action changes
+  S s1: TV 0.078; greedy action changed in 9.2% of states; max prob at real cash 0.67
+  S s2: TV 0.158; greedy action changed in 21.7% of states; max prob at real cash 0.68
+  S s3: TV 0.106; greedy action changed in 13.8% of states; max prob at real cash 0.71
+  v3.1 s1: TV 0.046; greedy action changed in 3.7% of states; max prob at real cash 0.73
+  v3.1 s2: TV 0.060; greedy action changed in 7.8% of states; max prob at real cash 0.71
+  v3.1 s3: TV 0.106; greedy action changed in 15.2% of states; max prob at real cash 0.70
+  A2 s1: TV 0.151; greedy action changed in 20.7% of states; max prob at real cash 0.66
+  A2 s2: TV 0.211; greedy action changed in 26.7% of states; max prob at real cash 0.68
+  A2 s3: TV 0.150; greedy action changed in 24.0% of states; max prob at real cash 0.65

@@ -1,0 +1,17 @@
+217 shop states; global[229] == min(d//5,5)/5 on 100%; global[233] == log2(max(0,d-25)+1) on 47%, == log2(d+1) on 16%
+
+S: per-unit spread across states (sd over states, RMS over the 64 units) and the direct path alone
+  s1: spread latent part 2.759, direct part 0.919 (ratio 0.33); direct path only: cash $8->$65 TV 0.052, greedy changed 4.6%; another state's direct inputs TV 0.284, greedy changed 39.2%
+  s2: spread latent part 2.874, direct part 0.933 (ratio 0.32); direct path only: cash $8->$65 TV 0.088, greedy changed 9.7%; another state's direct inputs TV 0.284, greedy changed 34.1%
+  s3: spread latent part 3.121, direct part 0.857 (ratio 0.27); direct path only: cash $8->$65 TV 0.062, greedy changed 8.8%; another state's direct inputs TV 0.263, greedy changed 36.4%
+
+Latent size on these shop states (RMS per number, and L2 norm per state), 5M
+  S s1: dim 256, RMS 2.74, L2 norm 43.3
+  S s2: dim 256, RMS 2.53, L2 norm 39.4
+  S s3: dim 256, RMS 2.77, L2 norm 43.5
+  v3.1 s1: dim 256, RMS 2.41, L2 norm 37.9
+  v3.1 s2: dim 256, RMS 2.29, L2 norm 36.2
+  v3.1 s3: dim 256, RMS 2.37, L2 norm 37.4
+  A2 s1: dim 128, RMS 1.40, L2 norm 15.7
+  A2 s2: dim 128, RMS 1.51, L2 norm 16.9
+  A2 s3: dim 128, RMS 1.31, L2 norm 14.6

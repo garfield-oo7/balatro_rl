@@ -1,0 +1,7 @@
+A2: TV between its own copies 0.170 (range 0.140-0.193); mean joker cost $3.88, at Ante 4-6 $3.93 (n 1069)
+v3.1: TV between its own copies 0.240 (range 0.195-0.282); mean joker cost $4.55, at Ante 4-6 $4.49 (n 643)
+L: TV between its own copies 0.180 (range 0.170-0.187); mean joker cost $4.19, at Ante 4-6 $4.28 (n 915)
+S: TV between its own copies 0.186 (range 0.180-0.191); mean joker cost $4.39, at Ante 4-6 $4.33 (n 745)
+v3.1 copy vs A2 copy TV, mean of 9 pairs: 0.237
+L copy vs A2 copy TV, mean of 9 pairs: 0.205
+S copy vs A2 copy TV, mean of 9 pairs: 0.213
