@@ -41,15 +41,23 @@ reached Ante 5 (s1 66, s2 0, s3 107), the board full at 159 of them, and the fre
 
 - **One flag fires: late edition tags left unused.** s1 left 57 of its 66 late edition-tag skips unused (86%) and s3
   54 of 107 (50%), against the 30% threshold and A2's 22% to 30%. The board was full at 92% of those skips.
-- **For s1 this follows from its habit of never selling.** An edition tag with a full board is only usable if the
-  agent sells a joker to make room. s1 took no free joker after a sale in any of its 756 early edition-tag skips
-  either, while s3 sold a joker first after 95 of its 810. So s3's wasted late tags need another reason, which these
-  records do not give.
+- **For s1 this fits its habit of not selling in the shop** (inferred, not tested). An edition tag with a full board
+  is only usable if the agent sells a joker to make room. s1 took no free joker after a sale in any of its 756 early
+  edition-tag skips either, while s3 sold a joker first after 95 of its 810. s3's wasted late tags need another
+  reason, which these records do not give. The habit is specific to the shop: in Antes 4-6 shops s1 sold 1 joker in
+  5,300 visits, while selling 138 mid-blind at those antes, so "s1 never sells" is wrong as a general statement
+  (`notes/decisions/advisor/v3_31_deepdive_council_neon.md` section 2).
 - **The other two flags are clear by a wide margin.** v3.1 skips far fewer late Small blinds than A2 (8% against
   37%), and it made one Ante 8 skip in 3,000 games, whose tag could still pay off. A2 made 27 that could not,
   almost all in its s3.
-- **v3.1 skips less than A2 everywhere**, not more, so the flag is about what it does with the few late skips it
-  makes, not about skipping too much.
+- **v3.1 skips far less than A2 late, and about as much at Antes 1-3**, so the flag is about what it does with the
+  few late skips it makes, not about skipping too much. The pooled figure (2.26 against 4.84 per game) overstates
+  that, because s2's zeros pull it down, and this note's own rule is to compare each copy with A2's copy range.
+  Doing so (`v31/deep_dive/behaviour/tables/q5_skip_rate_by_ante.csv`), s1 and s3 sit inside A2's range through Ante
+  3: at the Ante 2 Small blind they skip 66% of those they reach against A2's 57%, 67% and 56%, and at Ante 3 Small
+  68% and 62% against 61%, 71% and 66%. They fall below A2's lowest copy from Ante 4 (Small 50% and 42% against 51%,
+  59% and 62%; Big 13% and 14% against 24%, 41% and 42%), and far below by Antes 5-8 (late Small 7.6% against
+  37.1%).
 - **s2 never skips at all** in greedy play, in its final and at every curve point, so it has no row to read on
   flags 1 to 3.
 - **None of this is tested against wins.** Skips and game length are confounded, and the agent may skip when its

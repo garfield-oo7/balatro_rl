@@ -45,9 +45,12 @@ separation test in `../deep_dive/training/data/separation.csv`, and the curve su
    the first metrics to separate with v3.1 higher, at 2M, and they never overlap again. The watch item named the
    right risk and attached it to the wrong condition.
 3. **Blinds beaten cannot compare two runs that skip at different rates.** A skipped blind is not a beaten blind, so
-   the run that skips less beats more blinds per game at equal strength. From 3M on, A2 skipped 2 to 4 times as often
-   as v3.1 as a share of its actions: 0.023 against 0.008 at 3M, 0.046 against 0.018 at 10M, 0.040 against 0.023 at
-   30M (`actions/SkipBlind`, 3-copy means). The two runs skip alike only in the first 2M. In evaluation v3.1's s2
+   the run that skips less beats more blinds per game at equal strength. From 3M on, A2 skipped about 1.4 to 3.8
+   times as often as v3.1 as a share of its actions, and more than twice as often only through 15M: 0.023 against
+   0.008 at 3M (3.0 times), 0.046 against 0.018 at 10M (2.6), 0.037 against 0.024 at 20M (1.5) and 0.040 against
+   0.023 at 30M (1.7), with the widest ratios about 3.8 at 4M and 7M (`actions/SkipBlind`, 3-copy means per 1M bin).
+   The ratio falls late because v3.1's s1 and s3 end near A2's rate and only s2's zero holds the mean down. The two
+   runs skip alike only in the first 2M. In evaluation v3.1's s2
    never skipped at all, in any of its 1,000 games. Sections 1 and 5 read v3.1's training-blinds lead from 1M as the
    early gap closing. On ante reached, which skips do not inflate, the two runs cross back at 2.5M and v3.1 is behind
    from 4M:
@@ -71,7 +74,9 @@ separation test in `../deep_dive/training/data/separation.csv`, and the curve su
    condition. (measured)
 5. **The trigger could not fire, and would not have fired.** The trigger was "if the 5M curve point disappoints".
    `../supervisor_v31.sh` runs every curve point after the final 30M evaluation, at lines 108 to 124, so the 5M point
-   was computed at 12:16 SGT on 16 Dec, more than 15 hours after the copies passed 5M steps on the evening of 15 Dec
+   was computed at 12:03 SGT on 16 Dec (`jobs/v31/run/eval/curves/v3_1_5013504_dev200/summary.json`, written
+   2026-12-16T04:03:41Z; all six points were done by 12:16), more than 15 hours after the copies passed 5M steps on
+   the evening of 15 Dec
    (launch log rows B12 and B15). Even on time it would have said nothing: v3.1 won 1 of 600 curve games at 5M
    against A2's 2, a gap this note itself calls noise, and 10M gave 2 against 8. A trigger needs a measure whose gap
    at that step is larger than its noise.

@@ -17,7 +17,7 @@ The runs in the order they happened. Each line says how a run connects to the on
 5. [[notes/map/Ablation A2|Ablation A2]] (v3.0-short, 14-15 Dec): v3.0 with only the short horizon. 13.6% wins. It is v3.0's and A's twin, and v3.1 took its recipe.
 6. [[notes/map/v3-1|v3.1]] (15-16 Dec): A2's recipe with an entity network and up to 32 hand cards. 2.7% wins, against its A2 twin's 13.6%. The pre-registered rule says to keep A2's network and diagnose.
 7. [[notes/map/v3-1 deep dive|v3.1 deep dive]] (16 Dec): four read-only investigations and two council reviews of why v3.1 lost. No bug, two design suspects.
-8. [[notes/map/v3-1 tests L and S|v3.1 tests L and S]] (from 16 Dec, running): one run per suspect, one change each, stopped at 5M steps.
+8. [[notes/map/v3-1 tests L and S|v3.1 tests L and S]] (from 16 Dec, paused): one run per suspect, one change each, stopped at 5M steps. Arm L launched at 17:14 SGT on 16 Dec and the owner paused it at 17:57 SGT.
 
 ## Current state
 

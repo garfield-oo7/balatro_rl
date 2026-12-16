@@ -39,6 +39,7 @@ Neon's plan, [[notes/decisions/v3/ADVICE|ADVICE.md]], was written on 6 Dec. It p
   - Through the day: four read-only investigations and two council reviews ([[notes/map/v3-1 deep dive|v3.1 deep dive]]). They find no bug and two design suspects, [[notes/map/Shop context|Shop context]] and [[notes/map/Latent growth|Latent growth]].
   - About 16:55: the owner keeps A2 as the base, approves two single-change 5M tests, and moves [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]] onto A2 in its own thread ([[notes/map/Owner decisions|Owner decisions]]).
   - 17:14: arm L of [[notes/map/v3-1 tests L and S|v3.1 tests L and S]] launches, 3 copies to 5M steps. Arm S follows when L finishes.
+  - 17:57: the owner pauses arm L, after asking at about 17:53. Its three copies are still stopped.
 
 ## Planned (late December 2026 to January 2027)
 

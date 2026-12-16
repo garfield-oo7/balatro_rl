@@ -26,8 +26,8 @@ The watch item named the right risk. v3.1's updates stayed larger than A2's for 
 **Post-mortem of the mid-run call.** Five things went wrong, from the deep dive and the note's own correction.
 
 1. The condition stopped holding and nobody re-read it. v3.1's training blinds beaten went flat from about 4M steps: 8.06 at 4M, 8.00 at 5M, 8.12 at 10M.
-2. The yardstick favoured v3.1. A skipped blind is not beaten, and A2 skipped 2 to 5 times as often, so v3.1 stayed ahead on blinds beaten through 12M while already behind on ante reached from 4M. See [[notes/map/Wins vs blinds beaten|Wins vs blinds beaten]].
-3. The trigger could not fire. The supervisor ran the 5M curve point only after the final evaluation, so it arrived on 16 Dec, after the run had finished.
+2. The yardstick favoured v3.1. A skipped blind is not beaten, and over 3M to 12M steps A2 skipped 2 to 4 times as often, so v3.1 stayed ahead on blinds beaten through 12M while already behind on ante reached from 4M. See [[notes/map/Wins vs blinds beaten|Wins vs blinds beaten]].
+3. The trigger could not fire. The supervisor ran the 5M curve point only after the final evaluation, so it arrived at 12:03 SGT on 16 Dec, after the run had finished.
 4. The trigger would not have fired on time either. At 5M v3.1 won 1 of 600 curve games against A2's 2, a gap the note itself calls noise. A trigger needs a measure whose gap at that step is larger than its noise, which is why the arms L and S bars use training ante reached and the Ante 5 Boss share instead ([[notes/map/v3-1 tests L and S|v3.1 tests L and S]]).
 5. Nothing re-checked the churn question the note itself raised.
 

@@ -27,9 +27,11 @@ diagnose". The owner kept A2 as the base on 16 Dec.
   interval -14.1 to -7.7 points). Three copies is a small base, but the three differences agree closely, which is
   why the interval is narrow.
 - **What the comparison cannot separate.** v3.1 changed two things at once, the network and the hand cap. Hand
-  states above 8 cards were 0.5% of A2's hand decisions, so almost all of the difference belongs to the network
-  (`hypothesis.md`). The result is also per step and not per hour. v3.1 is the slower network, so its 30M steps cost
-  about 1.7 times A2's training hours.
+  states above 8 cards were 0.5% of A2's hand decisions, so most of any difference is expected to come from the
+  network (`hypothesis.md`). Nothing has measured the split: `--hand-cap 32` widens the hand input at every hand
+  decision, not only above 8 cards, and both arms L and S keep it, so the bundle is still unseparated. The result is
+  also per step and not per hour. v3.1 is the slower network, so its 30M steps cost about 1.7 times A2's training
+  hours.
 
 ## Numbers
 
@@ -67,8 +69,11 @@ Loss rate per Boss played, pooled (`tables/q2_loss_rate_per_blind_played.csv`):
 | A2 | 1.4% | 1.7% | 1.6% | 4.4% | 12.0% | 20.8% | 32.7% | 56.3% |
 | v3.1 | 1.3% | 3.0% | 2.2% | 10.5% | 28.5% | 41.2% | 50.3% | 68.1% |
 
-The same six Bosses kill both agents: The Needle, The Wall, The Water, The Mouth, The Serpent and The Eye. v3.1
-dies at the same walls, about 2.4 times as often per Boss played at Antes 4 and 5.
+Five of the six deadliest Bosses are the same for both agents, and The Serpent is v3.1's alone. By deaths per
+encounter at Antes 5-7 (`tables/q2_boss_death_rate.csv`, band A5-7), A2's six are The Wall 55.0%, The Needle 42.9%,
+The Water 28.1%, The Mouth 26.9%, The Eye 22.8% and The Flint 22.6%. v3.1's six are the same five plus The Serpent,
+which kills 45.0% of its encounters against A2's 17.4%, twelfth of A2's 23 Bosses. v3.1 dies at the shared walls
+about 2.4 times as often per Boss played at Antes 4 and 5.
 
 ### Why mean blinds beaten is not comparable here
 
@@ -80,8 +85,11 @@ clears per ante and top Boss ante are the comparable measures.
 
 ### Skips and tags
 
-- **v3.1 skips less than A2, and much less late.** Skips per game 2.26 against 4.84. Late Small blinds (Antes 5-8)
-  7.6% of those reached against 37.1%. At Antes 7-8 it skipped 7 blinds in 3,000 games.
+- **v3.1 skips less than A2 overall, and much less late.** Skips per game 2.26 against 4.84. Late Small blinds
+  (Antes 5-8) 7.6% of those reached against 37.1%. At Antes 7-8 it skipped 7 blinds in 3,000 games. Read per copy,
+  because s2's zeros pull the pooled figure down: s1 and s3 sit inside A2's copy range through Ante 3 (Ante 2 Small
+  66% and 66% against A2's 57%, 67% and 56%) and fall below A2's lowest copy from Ante 4
+  (`tables/q5_skip_rate_by_ante.csv`).
 - **Copy habits differ.** s2 never skips in greedy play, in the final and at every curve point. s1 and s3 skip 3.38
   and 3.40 per game (`tables/q5_skip_watch_row.csv`).
 - **Tags taken per game, pooled:** Polychrome 0.21, Holographic 0.19, Foil 0.18, Buffoon 0.11, Negative 0.10,
@@ -151,16 +159,22 @@ reads 3.3% for v3.1 and 15.7% for A2 against the full figures of 2.7% and 13.6%.
 ## What v3.1 did better
 
 - **It started faster.** It led A2 on training ante reached from about 1.25M to 2.25M steps, 3.33 against 3.05 at
-  2M. The curves cross at 2.5M (`deep_dive/training/data/log_1m.csv`).
+  2M, and the curves cross at about 2.5M (`deep_dive/training/README.md`, "Which signal moves first", the 250k grid,
+  3-copy means). The coarser 1M bins in `deep_dive/training/data/log_1m.csv` read 3.16 against 2.95 at 2M and have no
+  2.5M point. Under the strict test the two curves first stay apart, with v3.1 lower, from 4M
+  (`training/data/separation.csv`).
 - **The critic is better.** Explained variance 0.85 against 0.78 at 30M (0.77 against 0.73 at 10M), and value loss
   0.18 against 0.33 at 30M.
 - **It plays a clearing hand when one exists.** On identical states it takes a hand that beats the blind 97% to 98%
   of the time, against A2's 90% to 93% (`deep_dive/code/README.md` section 4).
-- **The 32-card hand support worked and cost nothing.** No hand reached 32 cards, no reference overflowed, and
-  games with a hand above 8 cards won no less often than the rest.
-- **It makes fewer late skips that cannot pay off.** It made 173 late edition-tag skips against A2's 1,129, and no
-  Ante 8 skip whose tag could not pay off before the game ended, against A2's 27 (9 per 1,000 games, almost all in
-  A2's s3).
+- **The 32-card hand support caused no failure.** The largest hand was 14 cards, there were 2,266 hand decisions
+  above 8 cards and none above 32, and no reference overflowed. It says nothing about what the wider hand input cost
+  or gained: the win rates above 8 cards show no clear effect either way and the counts are too small to settle it,
+  and nothing separates the cap's effect from the network's.
+- **It makes far fewer late skips, and wastes a larger share of the ones it makes.** It made 173 late edition-tag
+  skips against A2's 1,129, and no Ante 8 skip whose tag could not pay off before the game ended, against A2's 27 (9
+  per 1,000 games, almost all in A2's s3). Against that, it left 111 of its 173 late edition tags unused, 64% (s1
+  86%, s3 50%), against A2's 26% and the watch's 30% threshold. That share is the one skip-watch flag that fires.
 - **It is smaller.** 1.64M parameters against 2.16M, and most of the difference is A2's 12,439-wide first trunk
   layer. It is still the slower of the two per step, so the smaller network buys no wall time.
 
@@ -182,18 +196,27 @@ What they agree on:
   discards left, boss effects, tags, the joker and consumable rows and the offer pool directly. The trunk's share of
   one update therefore moves v3.1's shop choices about 9 times as much as A2's at 10M, and shop and pack decisions
   make 62-71% of the KL gap from 5M on.
-- **The latent is not normalised and grows.** v3.1's actor latent grows about 4 to 6 times while A2's stays flat.
-  The same parameter step then moves the policy about 3 times as far: `approx_kl` 0.034 against 0.012 and clip
-  fraction 0.151 against 0.084 at 10M.
-- **Habits freeze early, one per copy.** s1 almost never sells a joker, s2 never skips, and both habits are in place
-  by 10M. These explain the spread between copies more than the gap to A2.
-- **In play, v3.1 loses at the same Bosses earlier**, and fits its discards to the Boss rule worse. Before The
-  Needle's single hand it discards 0.25 times against A2's 1.34, and it dies there with 3.7 discards unused in 99%
-  of its Needle deaths. Its opening-hand choice is the same as A2's: from the same eight cards it picks the same
-  hand type in 565 of 601 deals.
+- **The latent is not normalised and grows.** On hand decisions v3.1's actor latent measures 30 at 1M, 49 at 5M, 74
+  at 10M and 96 at 20M, a growth of about 3.2 times, while A2's stays at 17 to 19, so v3.1's ends about 5 times A2's
+  (`deep_dive/training/README.md`; the training track's hypothesis line says "grows 3-5 times"). The same parameter
+  step then moves the policy about 3 times as far: `approx_kl` 0.034 against 0.012 and clip fraction 0.151 against
+  0.084 at 10M.
+- **Habits freeze early, one per copy.** s1 almost never sells a joker in the shop, s2 never skips, and both
+  habits are in place by 10M. These explain the spread between copies more than the gap to A2. The shop is the
+  scope that matters: in Antes 4-6 shops s1 sold 1 joker in 5,300 visits, but it sold 138 jokers mid-blind at those
+  antes, and all three v3.1 copies sell mid-blind far more often than A2 (the Neon review counts 154 to 182 against
+  10 to 39 per copy). The earlier figure of 0.07 sells per game per ante pooled the two.
+- **In play, v3.1 loses at the shared Bosses earlier**, and fits its discards to the Boss rule worse. At Antes 4-6,
+  before The Needle's single hand, it discards 0.25 times against A2's 1.34 (`tables/q4_boss_discards_A4_6.csv`);
+  over all antes the band means weight to about 0.27 against 1.02 (`tables/q4_needle.csv`: Antes 1-3 0.31 against
+  0.36, Antes 4-5 0.23 against 1.17, Antes 6-8 0.28 against 1.91). It dies there with 3.7 discards unused in 99% of
+  its Needle deaths. From the same eight cards it plays the same first hand type as A2 in 565 of 601 deals.
 - **Ruled out:** a code bug, a weak critic, larger parameter steps, weights blowing up, gradient starvation in the
-  saturated heads, clipping or advantage scale, hands above 8 cards, hand-type choice, new ways to die, one bad
-  copy, and voucher or planet use.
+  saturated heads, clipping or advantage scale, hands above 8 cards, matched-state hand-type choice, new ways to
+  die, one bad copy, and voucher or planet use. Hand-type choice as a whole is not ruled out: over the 2,244
+  paired Ante 1 Small deals v3.1 opened with Two Pair 688 times against A2's 333 and with a Flush 299 against 472,
+  and the behaviour track names "a Two Pair habit that The Eye punishes" among the reasons v3.1 dies
+  (`behaviour/numbers.json` `q4_ante1_small_paired`, `behaviour/README.md` section 4).
 
 Where the reviewers corrected the tracks: Neon's review showed that the training track's "heads 6 to 19 times as
 sensitive" came from scaling the test nudge by the latent's own size. Measured against a fixed nudge, v3.1's heads
@@ -232,8 +255,11 @@ after it.
 - **Speed.** Median 429 steps/s per copy over 765 heartbeat readings in 5-minute windows. Outside the pause and
   battery stretch the median is 440, and inside it 252. A2's median was 736 over 435 readings, about 1.7 times
   v3.1's. From launch to verified finals v3.1 took 21.4 hours, of which 64 minutes were the owner's pauses, so about
-  20.4 hours of training. A2 took about 12.1 hours, from its launch at 14:57 SGT on 14 Dec to its verified finals at
-  06:57 SGT on 15 Dec, less its 1.4-hour guard stop.
+  20.4 hours of training. A2 took about 12.1 hours: it launched at 17:27 SGT on 14 Dec (09:27:02Z) and its finals
+  were verified at 06:57 SGT on 15 Dec (22:57:41Z), which is 13.5 hours, less its 1.39-hour guard stop (17:36:50Z to
+  19:00:20Z). The launch log gives every stamp (`../ablation_a2/launch_log.tsv` rows B4, B7, B8 and B9). An earlier
+  draft of this line read 14:57 SGT, which converted the UTC stamp with the Mac's own clock (+05:30) instead of SGT
+  (+08:00).
 - **Memory.** Peak resident memory per copy 3,792 to 3,946 MB, median 2,256 to 2,286 MB, over about 15,150 samples
   each (`jobs/v31/run/logs/rss_samples.tsv`). Every copy stayed under the launch gate's 4 GB limit, the highest peak
   by about 150 MB, and well under the guard's stop lines of an 8 GB peak sample or 6.5 GB at two heartbeats in a
@@ -254,6 +280,11 @@ on 16 Dec, Opus 5.5 and Gemini 4 Neon, under the blockers-only rule in `AGENTS.m
 (`notes/decisions/advisor/v3_31_deepdive_council_{opus,neon}.md`). Both agreed with the pre-registered reading and
 with keeping A2. Their corrections to the tracks are in the deep-dive section above.
 
+A fact-check on 16 Dec then read this readout against its sources and corrected eight claims: A2's launch time in
+SGT, the Boss list, the latent's growth, the scope of s1's missing sells and of the Needle discard figures, the
+"cost nothing" reading of the hand cap, the citation for the 2M ante figures, and "hand-type choice" in the
+ruled-out list. The numbers each correction rests on are cited where it sits.
+
 The four CSV rows are the unmodified output of `notes/decisions/v3/ablation_a/export_rows.py`, run on the
 evaluation folder with recipe `v3.1`, 30,000,000 steps and code `50fa836c`. Two checks back them: re-running the
 same exporter on A2's output reproduces A2's four rows byte for byte, and the three model sha256 values in the v3.1
@@ -265,6 +296,8 @@ matches the supervisor's logged exit of the V3_DEV evaluation.
 1. **Keep A2 as the base**, as the pre-registered rule says. Do not extend v3.1.
 2. **Run two one-change 5M tests** before setting the entity network aside: arm L adds a LayerNorm on the actor's
    trunk output, arm S gives the shop head A2's direct context. Both are read at 5M against bars fixed before the
-   code was written (`notes/decisions/v3/v31_tests/hypothesis.md`). Arm L started on 16 Dec at 17:14 SGT.
+   code was written (`notes/decisions/v3/v31_tests/hypothesis.md`). Arm L started at 17:14:53 SGT on 16 Dec and the
+   owner paused it at 17:57 SGT, on a request made at about 17:53 (`notes/decisions/v3/v31_tests/launch_log.tsv` rows
+   T7 and T8). Its three copies are stopped and wait on the owner's word to resume.
 3. **Move two-step Tarot targeting onto A2**, in its own thread.
 4. **An opt-in resume with a new schedule** is being built. v3.1 did not use it.

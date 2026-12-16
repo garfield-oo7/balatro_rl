@@ -1,9 +1,9 @@
 ---
 tags: [experiment]
 ---
-# v3.1 tests L and S (running)
+# v3.1 tests L and S (paused)
 
-**Status:** arm L launched at 17:14 SGT on 16 Dec 2026, 3 copies. Arm S starts when all three of L's finals are verified. Each arm takes about 3.2 hours. **Before:** [[notes/map/v3-1 deep dive|v3.1 deep dive]]. Hub: [[notes/map/Experiments|Experiments]].
+**Status:** arm L launched at 17:14:53 SGT on 16 Dec 2026, 3 copies, and the owner paused it at 17:57 SGT (SIGSTOP to the three copy process groups; the supervisor, guard and sampler keep running). The copies are still stopped and resume on the owner's word. Arm S starts when all three of L's finals are verified. Each arm takes about 3.2 hours of running time. **Before:** [[notes/map/v3-1 deep dive|v3.1 deep dive]]. Hub: [[notes/map/Experiments|Experiments]].
 
 The deep dive left two design suspects, neither linked to wins. These two runs change one thing each and stop at 5M steps, so each arm sits at the same point in the training schedule that A2 and v3.1 reached at 5M.
 
@@ -16,7 +16,7 @@ Everything else is v3.1's recipe, including the entity network, hands of up to 3
 
 Both must hold for an arm to pass.
 
-- **Training mean ante reached,** in the 0.5M window ending at 5M: 3.65 or more in at least 2 of 3 copies. A2's copies read 3.75, 3.89 and 3.87 there. v3.1's read 3.46, 3.47 and 3.42, so the bar separates every A2 copy from every v3.1 copy.
+- **Training mean ante reached,** in the 0.5M window ending at 5M: 3.65 or more in at least 2 of 3 copies. A2's copies read 3.75, 3.89 and 3.87 there. v3.1's read 3.46, 3.47 and 3.42, so the bar separates every A2 copy from every v3.1 copy. Both sets come from `gate_5m.py` run on the two reference runs (launch log row T4).
 - **Share of the 600 curve games beating the Ante 5 Boss:** 30% or more pooled. A2 reached 35.3%, v3.1 24.3%.
 
 A pass means "worth a longer run", not "better than A2". A passing arm becomes a candidate for a 15M continuation, which needs 30 or more wins of 600 there, and the owner decides. If neither arm passes, the entity network is set aside and the following nights go to A2. If both pass, the owner picks.
