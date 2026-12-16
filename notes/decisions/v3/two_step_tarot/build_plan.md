@@ -1,6 +1,27 @@
-# Build plan: card choice and card order on the A2 recipe (draft 2, 16 Dec 2026)
+# Build plan: card choice and card order on the A2 recipe (draft 3, 16 Dec 2026)
 
-Status: draft for the Astra + Neon council. Nothing is built or launched. Items marked **(proposed)** wait on the owner.
+Status: draft 3, after the Astra + Neon council (`advisor/card_order_plan_{astra,neon}.md`, both 5/10) and a check of
+every blocker against the code (`council_verification.json`: all confirmed, two partly). Nothing is built or launched.
+Items marked **(proposed)** wait on the owner. Plain names (owner, 16 Dec): No-AO baseline (B), Tarot targets (T),
+Play order (O), Hand moves (M), Joker moves (J).
+
+## Changes from draft 2 (council, verified)
+
+| Blocker | Fix in this draft |
+|---|---|
+| Undo guard stored `(sort_id, to)`, which cannot tell which move undoes the last; the other card's reverse drag also restores the order | Guard stores the order before the last move (internal) and masks every `To` that recreates it |
+| With 2 items, a second move can leave a `From` with no legal `To`; an all-false mask makes the policy sample uniformly over 2,304 indices and the dead end ends the game as a loss | `From(p)` offered only if a `To` survives, `Move` only if a `From` survives; an all-false mask raises on both routes |
+| Sorts reset the move cap and allow a stall until truncation (reward 0) | Sorts count toward the move cap; the active sort mode is masked |
+| A raw `sort_id` in the observation would reveal a face-down card's deck identity | The observation carries slot positions and the move count only |
+| Death's swap-back after the last pick of a pack is illegal (the pack closes and the hand returns to the deck before the step returns); Arcana normal and jumbo packs are choose-1 | Restore only if the phase is still hand play or the pack with the same hand; re-find both cards by sort_id; test the closing pick |
+| Cerulean Bell: the forced card counts toward a consumable's target limit; Aura must then be the forced card; Death can make two forced cards, and the engine checks only the first in hand order | T counts picks with the forced card, offers Aura under the Bell only on an editionless forced card, sends explicit targets that include it, and keeps it selectable as Death's source; O checks legality in the final order and masks `Next`/`PlayNow` that would break it |
+| `V3Policy` sets every unrefed action to -1e8 in shop and pack phases, which would erase move entries; opening that gate in hand play would erase every play and discard | The -1e8 fill stays shop-and-pack only and only for shop-head types; new heads write their scores afterwards; T's hand-play rows are written without the fill |
+| New per-action keys would be flattened into both trunks; the slot head adds play logits to sub-step indices | New keys join `ROW_KEYS`; one small flattened `pending` key; the slot head is off on sub-steps |
+| `shop_cards` is zero outside shop and packs; A2 has 8 hand rows and 8 joker rows while hands reach 9-14 cards and jokers can exceed 8 | Under the flags, 32 hand rows in every phase and a 16-row joker key; pointers past them get a zero row and are counted |
+| Recorders treat every step as an executed engine action; the score check would compare a new prediction with the previous hand's score | Each step reports whether it commits an engine action; recorders, counters and the score check run on the committing step only |
+| Round-end selling without a flag changes the golden record | Behind its own flag (`--round-end-sell`), off by default |
+| This branch's code digest is already `aa91023f`, not A2's `72f24886`, so `v3_eval` refuses A2's models here | The flag-off proof is the golden record on the new code plus A2's curve check on the A2 job copy; no A2 evaluation on the new copy |
+
 
 ## Goal
 
@@ -40,8 +61,8 @@ only reorder both routes (native training, Python evaluation on the official whe
 ## Arms
 
 All arms: A2's recipe (V3Policy, obs v3, 2,304 actions, gamma 0.99, GAE lambda 0.95, reward v3, visit cap 30,
-max_steps 1000), training seeds 1-3, from scratch, **no AO**, and **selling allowed at round end** (proposed; today
-dropped by compat edit e).
+max_steps 1000), training seeds 1-3, from scratch, **no AO**, and **selling allowed at round end** (proposed;
+`--round-end-sell`, off by default; today dropped by compat edit e).
 
 | Arm | Change from B | Flag (off by default) |
 |---|---|---|
@@ -61,7 +82,7 @@ Pending = None
         | Target { item: PackCard(i) | Held(j), picked: [hand_pos], min, max }    # T
         | Order  { combo: [hand_pos], picked: [hand_pos] }                          # O
         | Move   { area: Hand | Jokers, from: Option<pos> }                         # M, J
-MoveGuard { last: Option<(area, sort_id, to)>, moves_this_decision: u8 }            # M, J
+MoveGuard { order_before_last: Option<(area, [sort_id])>, moves_this_decision: u8 } # M, J (internal only)
 reorder(area, permutation) = neighbour swaps through Game::step, in one agent step  # T (Death), O, M, J
 ```
 
@@ -113,26 +134,32 @@ reorder(area, permutation) = neighbour swaps through Game::step, in one agent st
 - **Entries.** One `Move hand card` entry in hand play and in Arcana and Spectral packs (M); one `Move joker` entry in
   every decision state with 2+ jokers (J). Then `From(p)` for each card or joker, then `To(s)` for each other slot.
   The move is d neighbour swaps. M also gets the two sort buttons (proposed), which set the sort mode of later draws.
-- **Guards.** The `To` that exactly undoes the last move is masked; at most 4 moves per decision, after which the Move
-  entry is masked until a non-move action; the counter resets on any non-move action. Moves used and the last move go
-  in a small observation key so the masks stay Markov. shop08r's undos were all A-B-A loops inside capped visits
+- **Guards.** Every `To` that recreates the order before the last move is masked; `From(p)` is offered only if a `To`
+  survives, `Move` only if a `From` survives. At most **items minus one** moves per decision (proposed: 7 for an
+  8-card hand, k-1 for k jokers; draft 2 said 4), sorts included, after which `Move` and the sorts are masked until a
+  non-move action; the counter resets on any non-move action. Moves used, and the last move as slot positions, go in
+  the `pending` observation key so the masks stay Markov. shop08r's undos were all A-B-A loops inside capped visits
   (`joker_survey.md`); a two-move cycle (A to B, C to D, B to A) is still possible and is counted.
-- **Network.** `move_refs` rows scored by a small head: card (from `shop_cards`, 32 rows) or joker row, slot one-hot
-  and occupant, latent.
+- **Network.** `move_refs` rows scored by a small head: card (32 hand rows, filled in every phase under the flag) or
+  joker (16-row joker key under the flag) row, slot one-hot and occupant, latent.
 - **Known limit (M).** The hand re-sorts at every draw, so held order must be set again before each play.
 
 ## Evaluation and tooling
 
-- Training runs on the native route, evaluation on the Python route. Each arm is built on both, with a lockstep parity
-  test with its flag on. `v3_eval` forwards each new flag from the manifest and refuses a manifest flag it does not
+- **Route (proposed).** Training runs on the native route, evaluation on the Python route. Neon: evaluate on the native
+  route through a small adapter and build each arm once; Astra: keep both routes and parity. Verified: the native env
+  has the data (its snapshot JSON equals the Python Game state at every step of an 18-step lockstep), but the recorders
+  use about 21 Python-route objects, and the identity would record the native build instead of the official wheel.
+  Proposed: build the adapter once, check it game for game against the Python route on the No-AO baseline, then build
+  T, O, M and J once, natively. `v3_eval` forwards each new flag from the manifest and refuses a manifest flag it does not
   know (today it drops it silently, and ignores `joker_layer`).
 - No-AO evaluation: a new arm `V3` (`scripted=False, money=False`) in `rust_scripted_shop.py`, chosen from the manifest;
   `ao_check.py` and `finalize_panel.py` accept a no-AO arm; tests that pin `V3AO1` (`test_ao_rule.py`, `test_v3_ao1.py`,
   `test_v3_eval.py`, `test_v3_integration.py`, `test_shop26c_eval.py`) updated (`joker_survey.md` section 3).
 - V3_DEV n=1000 per copy, recorded, as A2.
 - **Twins.** Every arm trains with `--schedule-steps 30000000` and stops at 15,040,512 steps, A2's checkpoint grid
-  point, so all arms share seeds, schedule and deals. A2 at 15M is evaluated once on V3_DEV n=1000 with the new job
-  copy, to show the flag-off path is unchanged (its first 200 deals must match the curve, 37/600, game for game).
+  point, so all arms share seeds, schedule and deals. The flag-off proof is the golden record on the new code; A2's
+  models cannot be evaluated on this code (digest `aa91023f` against A2's `72f24886`, `v3_eval.py:256-262`).
 - **Readout,** pre-registered in a one-page hypothesis before launch, each arm against B: wins, mean blinds, Ante 5 Boss
   rate, games played per 15M steps and steps/s, truncations and visit-cap exits, and the behaviour the arm unlocks
   (T: targeting uses, Arcana openings; O: ordered plays whose first card scores, Hanging Chad and Photograph plays; M
@@ -162,7 +189,8 @@ Then T + O on one night, M + J on the next (or three arms a night if the speed t
 
 1. Build every arm twice (native for training, Python for evaluation) plus parity, or move evaluation to the native
    route and build once?
-2. Sub-steps under gamma 0.99: T adds about 0.2 per game, O up to 4 per hand, M and J up to 12 per decision (4 moves of
-   3 steps). Count them as ordinary PPO steps (this plan), or skip discounting on them (one more change)?
+2. Sub-steps under gamma 0.99: Astra: ordinary PPO steps (12 sub-steps weight later rewards by 0.886 and their GAE
+   share by 0.48). Neon: gamma 1 on sub-steps, so moving a card costs no discount. **Proposed:** gamma and lambda 1 on
+   steps that commit no engine action (a trainer change, used by every arm with sub-steps; B has none).
 3. Are an exact-undo mask and a cap of 4 moves per decision enough against loops, given zero step reward?
 4. Compare arms at equal steps (15M, this plan) or at equal games?
