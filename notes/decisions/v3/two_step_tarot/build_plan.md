@@ -361,6 +361,30 @@ no new A2 evaluation is needed (owner, 16 Dec).
 - Hand moves and Joker moves: moves per decision, cap hits, two-move cycles, and changes to held order and joker
   order;
 - Joker moves: Blueprint and Brainstorm placement.
+- No-AO baseline and Joker moves: the joker-order check below.
+
+**Joker-order check** (owner, 17 Dec, about 02:00 SGT: "yes please go with the recommended approach here"). An
+evaluation-only recorder. It never changes a game. After each hand the agent plays, a clone of the game replays the
+same cards under every joker order (scored the way `move_rule_sim/sim.py` does: `clone`, reorder, `PlayHand`,
+`last_score`). Per hand it records:
+- whether the agent's order was a best order for that hand;
+- the points lost against the best order;
+- whether a best order would have beaten the blind when the agent's order did not. This is the headline, because
+  points beyond the blind's target change nothing.
+
+It runs on the No-AO baseline's evaluation, where joker order is purchase order and nothing can fix it, and on the
+Joker moves version's. The difference measures how much of the cost of a bad order the network learned to win back.
+- Cost: about 10 microseconds per scored play (estimate from the simulation's run time, not a timing), so about 1 ms
+  per hand at 5 jokers and 0.4 s at 8 (40,320 orders). A2 ended 721 of 3,000 games with 6 to 8 jokers. For large
+  sets, permute only the jokers whose position can change the score and treat the rest as one block; a test checks
+  this shortcut against the full search on sets of up to 6 jokers.
+- Invisible: a test plays the same deals with the check on and off and requires identical games (results, records,
+  RNG state).
+- Limits: it sees only the score at the moment of play. Order effects outside it (Blueprint copying an economy joker,
+  end-of-round effects) and the moves needed to reach the best order are not counted.
+- Lanes: the baseline is scored on the Python lane (upgrade plan unit 9), so the check is built there first and
+  must be ready before that evaluation. The Rust lane gets it through the adapter (unit 10), and the game-for-game
+  check compares its records too.
 
 ## Checks before launch
 

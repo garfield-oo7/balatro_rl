@@ -453,7 +453,7 @@ evaluation run only with your approval (AGENTS.md, Compute).
 | 6 | The baseline's job copy, its venv, and its launch scripts (section 7); a fresh review round of blockers only (AGENTS.md, "No Sol reviews") | `prelaunch_check.sh` passes; dry run passes |
 | 7 | **Smoke of the real job (your approval)**: a short training run and a panel on about 10 non-panel deals (`minimum_tests.md` item 2) | it starts, saves and passes its gates; manifest shows `runs/jackdaw_1.3.0`, the new digest, `JACKDAW_SHA` and `official: True`; every panel job reports score route "dict" from inside its worker |
 | 8 | **Train the No-AO baseline to 30M (your approval each night)**; 2 nights | 3 finals verified in `artifacts.jsonl` |
-| 9 | **Evaluate on the Python lane (your approval)**: V3_DEV, 1,000 deals per copy, arm V3; `ao_check` shows no AO | panel validity (`minimum_tests.md` item 4); every job's recorded score route is "dict"; this is the baseline's result |
+| 9 | **Evaluate on the Python lane (your approval)**: V3_DEV, 1,000 deals per copy, arm V3; `ao_check` shows no AO; the joker-order check runs (owner, 17 Dec; `build_plan.md`, "Joker-order check") | panel validity (`minimum_tests.md` item 4); every job's recorded score route is "dict"; this is the baseline's result |
 | 10 | The adapter, built while unit 8 trains (`build_plan.md`, "Evaluation and tooling"). Then **evaluate the same models on the native lane (your approval)** | game for game: the same 3,000 games, compared row by row, with zero unexplained differences |
 | 11 | Retire the Python lane for new versions. The card-order versions are built native only, after the section 6 re-checks | `build_plan.md` updated; the 10-minute speed trial run (**your approval**) before deciding on pairs (decision 3) |
 
