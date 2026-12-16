@@ -158,7 +158,7 @@ def q2(by):
                     if b["slot"] == "Boss" and b["ante"] in antes:
                         enc[r][b["blind_key"]] += 1
                         die[r][b["blind_key"]] += b["outcome"] == "lost"
-        keys = sorted(set(enc["A2"]) | set(enc["v3.1"]), key=lambda kk: -(die["v3.1"][kk] + die["A2"][kk]))
+        keys = sorted(set(enc["A2"]) | set(enc["v3.1"]), key=lambda kk: (-(die["v3.1"][kk] + die["A2"][kk]), kk))
         for kk in keys:
             rows.append({"band": band, "boss": kk,
                          "A2_enc": enc["A2"][kk], "A2_deaths": die["A2"][kk],
@@ -224,6 +224,11 @@ def q3(by):
                 "buy_use_pv": rnd(c["BuyAndUse"] / n, 3),
                 "vouchers_pv": rnd(c["RedeemVoucher"] / n, 3),
                 "tarot_planet_bought_pv": rnd((c["BuyCard/Tarot"] + c["BuyCard/Planet"]) / n, 3),
+                # per game with a shop at this ante: v3.1 skips less, so it has more shops per ante than A2
+                "joker_buys_pg": rnd(c["BuyCard/Joker"] / games_at, 3),
+                "joker_sells_pg": rnd((c["SellJoker/Joker"] + sum(e["action"] == "SellJoker" for e in he)) / games_at, 3),
+                "rerolls_pg": rnd(c["Reroll"] / games_at, 3),
+                "packs_opened_pg": rnd(c["OpenBooster"] / games_at, 3),
             })
     write("q3_shop_by_ante", rows)
     # jokers held at Boss entry, by ante: count, rarity mix, editions, slots full
@@ -263,6 +268,9 @@ def q3(by):
             ev = Counter(e["action"] for x in g for e in x["events"])
             sells = ev["SellJoker"] + sum(e["action"] == "SellJoker" for x in g for e in x["hand_events"])
             vou = Counter(e["key"] for x in g for e in x["events"] if e["action"] == "RedeemVoucher")
+            # per game-ante with a shop, Antes 4-6 (the antes where the recipes split)
+            ga = {(x["seed"], int(v["ante"])) for x in g for v in x["visits"] if 4 <= int(v["ante"]) <= 6}
+            mid = [e for x in g for e in x["events"] + x["hand_events"] if 4 <= int(e["ante"]) <= 6]
             rows.append({"recipe": r, "copy": k, "shop_visits_per_game": rnd(nv / len(g), 2),
                          "joker_buys_pv": rnd(sum(e["action"] == "BuyCard" and e["set"] == "Joker"
                                                   for x in g for e in x["events"]) / nv, 3),
@@ -272,7 +280,11 @@ def q3(by):
                          "consumables_used_pg": rnd(sum(e["action"] == "UseConsumable" for x in g
                                                         for e in x["events"] + x["hand_events"]) / len(g), 3),
                          "sell_consumable_pg": rnd(ev["SellConsumable"] / len(g), 3),
-                         "mean_jokers_at_end": rnd(mean(x["row"]["n_jokers_at_end"] for x in g), 2)})
+                         "mean_jokers_at_end": rnd(mean(x["row"]["n_jokers_at_end"] for x in g), 2),
+                         "A4_6_buys_per_game_ante": rnd(sum(e["action"] == "BuyCard" and e["set"] == "Joker"
+                                                            for e in mid) / len(ga), 3),
+                         "A4_6_sells_per_game_ante": rnd(sum(e["action"] == "SellJoker" for e in mid) / len(ga), 3),
+                         "A4_6_rerolls_per_game_ante": rnd(sum(e["action"] == "Reroll" for e in mid) / len(ga), 3)})
     write("q3_shop_per_copy", rows)
     # board quality at the Ante 4 and Ante 5 Boss entries, per copy, and the Boss clear rate with a full board
     rows = []
@@ -428,6 +440,123 @@ def q4(by):
                     row[f"{r}_clear"] = rnd(mean(b["outcome"] == "beaten" for b in bs), 3) if len(bs) >= 30 else None
                 rows.append(row)
     write("q4_boss_clear_by_board_quality", rows)
+    q4_standardised(by)
+    q4_same_type_scores(by)
+
+
+def stratum(b):
+    """Board stratum at a blind's entry: jokers (0-2, 3-4, 5+), uncommon or rare (0, 1, 2+), editioned (0-3+)."""
+    bd = G.board(b)
+    n = len(bd)
+    ur = sum(G.RARITY.get(j["key"], 0) >= 2 for j in bd)
+    ed = sum(bool(j.get("edition")) for j in bd)
+    return ("0-2" if n <= 2 else "3-4" if n <= 4 else "5+", min(ur, 2), min(ed, 3))
+
+
+def q4_standardised(by):
+    """Direct standardisation of the Boss clear rate: each recipe's per-stratum clear rates applied to the other
+    recipe's mix of boards. The gap that remains at the same mix is not explained by board size, rarity or edition
+    counts. Strata seen by only one recipe are dropped from both (their share is reported)."""
+    rows = []
+    for a in range(2, 9):
+        cell = {r: defaultdict(lambda: [0, 0]) for r in R}
+        for r in R:
+            for x in by[r]:
+                for b in x["blinds"]:
+                    if b["ante"] == a and b["slot"] == "Boss":
+                        c = cell[r][stratum(b)]
+                        c[0] += 1
+                        c[1] += b["outcome"] == "beaten"
+        common = set(cell["A2"]) & set(cell["v3.1"])
+        n = {r: sum(cell[r][s][0] for s in common) for r in R}
+        rate = {r: {s: cell[r][s][1] / cell[r][s][0] for s in common} for r in R}
+        mix = {r: {s: cell[r][s][0] / n[r] for s in common} for r in R}
+        obs = {r: sum(cell[r][s][1] for s in common) / n[r] for r in R}
+        v_on_a = sum(mix["A2"][s] * rate["v3.1"][s] for s in common)
+        a_on_v = sum(mix["v3.1"][s] * rate["A2"][s] for s in common)
+        gap = obs["A2"] - obs["v3.1"]
+        rows.append({"ante": a, "A2_entries": n["A2"], "v31_entries": n["v3.1"],
+                     "dropped_share": rnd(1 - min(n[r] / sum(c[0] for c in cell[r].values()) for r in R), 3),
+                     "A2_clear": rnd(obs["A2"], 3), "v31_clear": rnd(obs["v3.1"], 3), "gap_pts": rnd(100 * gap, 1),
+                     "v31_rates_on_A2_mix": rnd(v_on_a, 3), "A2_rates_on_v31_mix": rnd(a_on_v, 3),
+                     "gap_from_board_mix_pts": f"{rnd(100 * (obs['A2'] - a_on_v), 1)} to {rnd(100 * (v_on_a - obs['v3.1']), 1)}",
+                     "gap_at_same_mix_pts": f"{rnd(100 * (obs['A2'] - v_on_a), 1)} to {rnd(100 * (a_on_v - obs['v3.1']), 1)}"})
+    write("q4_boss_clear_standardised", rows)
+
+
+def q4_same_type_scores(by):
+    """Score of each hand played at an Ante 5-6 Boss entered with a full board, as a share of the target, by hand
+    type and board stratum. Equal same-type scores at equal strata point at play (which hand, when); lower same-type
+    scores point at board strength the counts miss (synergy, scaling values, hand levels, card enhancements).
+    Also The Needle (one hand only) at every ante: the single hand's score over the target."""
+    rows = []
+    for t in ("High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush", "Full House"):
+        row = {"hand_type": t}
+        per = {}
+        for r in R:
+            vals = defaultdict(list)
+            for x in by[r]:
+                bl = {b["blind_no"]: b for b in x["blinds"] if b["ante"] in (5, 6) and b["slot"] == "Boss"
+                      and b["n_jokers_entry"] >= 5}
+                for h in x["hands"]:
+                    b = bl.get(h["blind_no"])
+                    if b is not None and h["hand_type"] == t and not h["debuffed"]:
+                        vals[stratum(b)].append(h["total"] / b["target"])
+            per[r] = vals
+            allv = [v for vs in vals.values() for v in vs]
+            row[f"{r}_hands"] = len(allv)
+            row[f"{r}_median"] = rnd(med(allv), 3)
+        # stratum-matched: median of each stratum's median difference, weighted by the smaller count
+        diffs = [(med(per["v3.1"][s]) - med(per["A2"][s]), min(len(per["A2"][s]), len(per["v3.1"][s])))
+                 for s in set(per["A2"]) & set(per["v3.1"]) if min(len(per["A2"][s]), len(per["v3.1"][s])) >= 20]
+        w = sum(n for _, n in diffs)
+        row["matched_strata"] = len(diffs)
+        row["v31_minus_A2_median_weighted"] = rnd(sum(d * n for d, n in diffs) / w, 3) if w else None
+        rows.append(row)
+    write("q4_same_type_score_A5_6_boss", rows)
+    rows = []
+    for band, antes in (("A1-3", (1, 2, 3)), ("A4-5", (4, 5)), ("A6-8", (6, 7, 8))):
+        row = {"band": band}
+        for r in R:
+            bs = [(x, b) for x in by[r] for b in x["blinds"] if b["blind_key"] == "bl_needle" and b["ante"] in antes]
+            hs = [next((h for h in x["hands"] if h["blind_no"] == b["blind_no"]), None) for x, b in bs]
+            ratio = [h["total"] / b["target"] for h, (_, b) in zip(hs, bs) if h]
+            row[f"{r}_n"] = len(bs)
+            row[f"{r}_clear"] = rnd(mean(b["outcome"] == "beaten" for _, b in bs), 3)
+            row[f"{r}_median_score_over_target"] = rnd(med(ratio), 3)
+            row[f"{r}_jokers"] = rnd(mean(b["n_jokers_entry"] for _, b in bs), 2)
+            row[f"{r}_discards"] = rnd(mean(b["discards_used"] for _, b in bs), 2)
+            row[f"{r}_top_types"] = " ".join(f"{t}:{c}" for t, c in Counter(h["hand_type"] for h in hs if h).most_common(3))
+        rows.append(row)
+    write("q4_needle", rows)
+    # every Boss at Antes 4-6: hands and discards the blind gave at entry, discards used, clear rate
+    rows = []
+    keys = sorted({b["blind_key"] for r in R for x in by[r] for b in x["blinds"] if b["slot"] == "Boss"
+                   and 4 <= b["ante"] <= 6})
+    for kk in keys:
+        row = {"boss": kk}
+        for r in R:
+            bs = [b for x in by[r] for b in x["blinds"] if b["blind_key"] == kk and 4 <= b["ante"] <= 6]
+            row[f"{r}_n"] = len(bs)
+            row[f"{r}_entry_hands"] = rnd(mean(b["entry_hands_left"] for b in bs), 2)
+            row[f"{r}_entry_discards"] = rnd(mean(b["entry_discards_left"] for b in bs), 2)
+            row[f"{r}_discards_used"] = rnd(mean(b["discards_used"] for b in bs), 2)
+            row[f"{r}_hands_used"] = rnd(mean(b["hands_played"] for b in bs), 2)
+            row[f"{r}_clear"] = rnd(mean(b["outcome"] == "beaten" for b in bs), 3)
+        rows.append(row)
+    write("q4_boss_discards_A4_6", rows)
+    # discards still unused when the game was lost
+    rows = []
+    for r in R:
+        lost = [b for x in by[r] for b in x["blinds"] if b["outcome"] == "lost"]
+        for lab, sub in (("all", lost), ("not Needle or Water", [b for b in lost if b["blind_key"] not in
+                                                                  ("bl_needle", "bl_water")]),
+                         ("The Needle", [b for b in lost if b["blind_key"] == "bl_needle"])):
+            rows.append({"recipe": r, "lost_blinds": lab, "n": len(sub),
+                         "entry_discards": rnd(mean(b["entry_discards_left"] for b in sub), 2),
+                         "discards_left_at_death": rnd(mean(b["discards_left"] for b in sub), 2),
+                         "share_with_unused": rnd(mean(b["discards_left"] > 0 for b in sub), 3)})
+    write("q4_unused_discards_at_death", rows)
     # hand size above 8 (row fields exist for both recipes; v3.1 also has the mech decision count)
     rows = []
     for r in R:

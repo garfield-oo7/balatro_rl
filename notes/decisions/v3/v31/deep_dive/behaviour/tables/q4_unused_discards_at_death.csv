@@ -1,0 +1,7 @@
+recipe,lost_blinds,n,entry_discards,discards_left_at_death,share_with_unused
+A2,all,2592,3.86,1.05,0.376
+A2,not Needle or Water,2354,3.99,1.06,0.381
+A2,The Needle,144,4.13,1.59,0.535
+v3.1,all,2920,3.69,1.19,0.404
+v3.1,not Needle or Water,2582,3.83,1.03,0.373
+v3.1,The Needle,220,4.03,3.7,0.991
