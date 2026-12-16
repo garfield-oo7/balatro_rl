@@ -9,7 +9,7 @@ limits" at the end), so copy them beside this plan before the scratchpad is clea
 
 ## Decision needed
 
-Owner, 16 Dec about 22:40 SGT: items 1 to 4 accepted as recommended. Item 5 waits until the L and S analysis is
+Owner, 17 Dec about 00:30 SGT: items 1 to 4 accepted as recommended. Item 5 waits until the L and S analysis is
 finished; units 0, 1 and 3 can go ahead before it, unit 2 cannot (`decisions.md`, row "Upgrade plan and open
 card-order points").
 

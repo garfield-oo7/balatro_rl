@@ -252,7 +252,7 @@ the pooled rows of the cards already picked, and the latent. It writes into the 
   (a) block a move straight back; (b) block every order already tried, the starting order always allowed; (c) no
   repeated order at all; (d) undo allowed back along the current path, an undone order blocked for the rest of the
   decision. Owner, 21:20 SGT: rule (d) is locked for Joker moves (`move_rule_sim/README.md`); for Hand moves too
-  (owner, 22:40 SGT). Rule (a) below is replaced by (d) for both; the guard text is rewritten when Hand moves is built.
+  (owner, 17 Dec about 00:30 SGT). Rule (a) below is replaced by (d) for both; the guard text is rewritten when Hand moves is built.
 - Moving straight back is blocked (owner, 16 Dec, about 19:15 SGT). The guard stores the order before the last move and masks every
   `To` that would recreate it. This also catches the other card's reverse drag: after moving A right past B, moving B
   right past A restores the order too. A sort that would recreate that order is masked as well (proposed). The stored
