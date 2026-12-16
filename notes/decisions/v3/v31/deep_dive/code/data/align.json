@@ -1,0 +1,41 @@
+{
+ "refs_vs_table_v31_states": {
+  "hand_states": 3261,
+  "hand_gt8": 111,
+  "row_position_mismatch": 0,
+  "card_rows": 1273560,
+  "card_row_mismatch": 0,
+  "menu_on_discard_row": 0,
+  "discard_menu_on_play_row": 0,
+  "play_rows_menu_zero": 673784,
+  "play_rows": 687841,
+  "legal_card_actions_without_ref": 0,
+  "other_rows_nonzero": 0,
+  "menu_on_non_card_row": 0
+ },
+ "refs_vs_table_v3_states": {
+  "hand_states": 2642,
+  "hand_gt8": 5,
+  "row_position_mismatch": 0,
+  "card_rows": 1065700,
+  "card_row_mismatch": 0,
+  "menu_on_discard_row": 0,
+  "discard_menu_on_play_row": 0,
+  "play_rows_menu_zero": 538833,
+  "play_rows": 550067,
+  "legal_card_actions_without_ref": 0,
+  "other_rows_nonzero": 0,
+  "menu_on_non_card_row": 0
+ },
+ "removed_cards": {
+  "checked": 402,
+  "kind_discard": 201,
+  "mismatch": 0,
+  "kind_play": 201
+ },
+ "lockstep": {
+  "steps": 1500,
+  "mask_diff": 0,
+  "hand_gt8": 78
+ }
+}

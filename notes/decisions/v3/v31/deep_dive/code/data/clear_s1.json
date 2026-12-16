@@ -1,0 +1,58 @@
+{
+ "v31_on_v31_states": {
+  "n": 824,
+  "clearing_structural_play": 0.9806,
+  "superset_of_clearing_play": 0.0036,
+  "other_play": 0.0146,
+  "other": 0.0012,
+  "play_card_count": {
+   "1": 29,
+   "2": 124,
+   "3": 27,
+   "4": 245,
+   "5": 398
+  }
+ },
+ "v3_on_v31_states": {
+  "n": 824,
+  "clearing_structural_play": 0.7512,
+  "superset_of_clearing_play": 0.182,
+  "other_play": 0.0655,
+  "discard": 0.0012,
+  "play_card_count": {
+   "1": 4,
+   "2": 144,
+   "3": 143,
+   "4": 213,
+   "5": 319
+  }
+ },
+ "v31_on_v3_states": {
+  "n": 831,
+  "clearing_structural_play": 0.9735,
+  "discard": 0.0048,
+  "other_play": 0.0156,
+  "superset_of_clearing_play": 0.0036,
+  "other": 0.0024,
+  "play_card_count": {
+   "1": 51,
+   "2": 148,
+   "3": 38,
+   "4": 217,
+   "5": 371
+  }
+ },
+ "v3_on_v3_states": {
+  "n": 831,
+  "clearing_structural_play": 0.6667,
+  "superset_of_clearing_play": 0.2527,
+  "other_play": 0.0806,
+  "play_card_count": {
+   "1": 9,
+   "2": 184,
+   "3": 185,
+   "4": 175,
+   "5": 278
+  }
+ }
+}
