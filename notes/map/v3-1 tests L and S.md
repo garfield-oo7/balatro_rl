@@ -3,7 +3,7 @@ tags: [experiment]
 ---
 # v3.1 tests L and S (paused)
 
-**Status:** arm L launched at 17:14:53 SGT on 16 Dec 2026, 3 copies, and the owner paused it at 17:57 SGT (SIGSTOP to the three copy process groups; the supervisor, guard and sampler keep running). The copies are still stopped and resume on the owner's word. Arm S starts when all three of L's finals are verified. Each arm takes about 3.2 hours of running time. **Before:** [[notes/map/v3-1 deep dive|v3.1 deep dive]]. Hub: [[notes/map/Experiments|Experiments]].
+**Status:** arm L launched at 17:14:53 SGT on 16 Dec 2026, 3 copies, and the owner paused it at 17:57 SGT (SIGSTOP to the three copy process groups; the supervisor, guard and sampler keep running). As of 18:45 SGT on 16 Dec the copies are still stopped; they resume on the owner's word. Arm S starts when all three of L's finals are verified. Each arm takes about 3.2 hours of running time. **Before:** [[notes/map/v3-1 deep dive|v3.1 deep dive]]. Hub: [[notes/map/Experiments|Experiments]].
 
 The deep dive left two design suspects, neither linked to wins. These two runs change one thing each and stop at 5M steps, so each arm sits at the same point in the training schedule that A2 and v3.1 reached at 5M.
 

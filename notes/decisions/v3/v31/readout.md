@@ -87,9 +87,9 @@ clears per ante and top Boss ante are the comparable measures.
 
 - **v3.1 skips less than A2 overall, and much less late.** Skips per game 2.26 against 4.84. Late Small blinds
   (Antes 5-8) 7.6% of those reached against 37.1%. At Antes 7-8 it skipped 7 blinds in 3,000 games. Read per copy,
-  because s2's zeros pull the pooled figure down: s1 and s3 sit inside A2's copy range through Ante 3 (Ante 2 Small
-  66% and 66% against A2's 57%, 67% and 56%) and fall below A2's lowest copy from Ante 4
-  (`tables/q5_skip_rate_by_ante.csv`).
+  because s2's zeros pull the pooled figure down: at the Ante 2 and Ante 3 Small blinds s1 and s3 sit inside A2's copy
+  range (66% and 66% against A2's 57%, 67% and 56%, then 68% and 62% against 61%, 71% and 66%), and they fall below
+  A2's lowest copy from Ante 4 (`tables/q5_skip_rate_by_ante.csv`).
 - **Copy habits differ.** s2 never skips in greedy play, in the final and at every curve point. s1 and s3 skip 3.38
   and 3.40 per game (`tables/q5_skip_watch_row.csv`).
 - **Tags taken per game, pooled:** Polychrome 0.21, Holographic 0.19, Foil 0.18, Buffoon 0.11, Negative 0.10,
@@ -203,13 +203,14 @@ What they agree on:
   0.084 at 10M.
 - **Habits freeze early, one per copy.** s1 almost never sells a joker in the shop, s2 never skips, and both
   habits are in place by 10M. These explain the spread between copies more than the gap to A2. The shop is the
-  scope that matters: in Antes 4-6 shops s1 sold 1 joker in 5,300 visits, but it sold 138 jokers mid-blind at those
-  antes, and all three v3.1 copies sell mid-blind far more often than A2 (the Neon review counts 154 to 182 against
-  10 to 39 per copy). The earlier figure of 0.07 sells per game per ante pooled the two.
+  scope that matters: in Antes 4-6 shops s1 sold 1 joker in 5,300 visits, while it sold jokers mid-blind freely. The Neon review
+  counts 138 mid-blind sells for s1 in one place and 154 in another, and 154 to 182 per v3.1 copy against A2's 10 to
+  39, so all three copies sell mid-blind far more often than A2. The earlier figure of 0.07 sells per game per ante
+  pooled shop sells with mid-blind sells.
 - **In play, v3.1 loses at the shared Bosses earlier**, and fits its discards to the Boss rule worse. At Antes 4-6,
   before The Needle's single hand, it discards 0.25 times against A2's 1.34 (`tables/q4_boss_discards_A4_6.csv`);
-  over all antes the band means weight to about 0.27 against 1.02 (`tables/q4_needle.csv`: Antes 1-3 0.31 against
-  0.36, Antes 4-5 0.23 against 1.17, Antes 6-8 0.28 against 1.91). It dies there with 3.7 discards unused in 99% of
+  averaged over all antes it is about 0.27 against 1.02 (`tables/q4_needle.csv`, weighted by
+  encounters: Antes 1-3 0.31 against 0.36, Antes 4-5 0.23 against 1.17, Antes 6-8 0.28 against 1.91). It dies there with 3.7 discards unused in 99% of
   its Needle deaths. From the same eight cards it plays the same first hand type as A2 in 565 of 601 deals.
 - **Ruled out:** a code bug, a weak critic, larger parameter steps, weights blowing up, gradient starvation in the
   saturated heads, clipping or advantage scale, hands above 8 cards, matched-state hand-type choice, new ways to
@@ -280,10 +281,11 @@ on 16 Dec, Opus 5.5 and Gemini 4 Neon, under the blockers-only rule in `AGENTS.m
 (`notes/decisions/advisor/v3_31_deepdive_council_{opus,neon}.md`). Both agreed with the pre-registered reading and
 with keeping A2. Their corrections to the tracks are in the deep-dive section above.
 
-A fact-check on 16 Dec then read this readout against its sources and corrected eight claims: A2's launch time in
-SGT, the Boss list, the latent's growth, the scope of s1's missing sells and of the Needle discard figures, the
-"cost nothing" reading of the hand cap, the citation for the 2M ante figures, and "hand-type choice" in the
-ruled-out list. The numbers each correction rests on are cited where it sits.
+A fact-check on 16 Dec then read this readout against its sources and corrected what follows: A2's launch time in
+SGT; the Boss list; the latent's growth; the scope of s1's missing sells, of the Needle discard figures and of the
+skip comparison; the "cost nothing" reading of the hand cap; "almost all of the difference"; the late-skip bullet,
+which now leads with the share of tags wasted; the citation for the 2M ante figures; "hand-type choice" in the
+ruled-out list; and arm L's status. The numbers each correction rests on are cited where it sits.
 
 The four CSV rows are the unmodified output of `notes/decisions/v3/ablation_a/export_rows.py`, run on the
 evaluation folder with recipe `v3.1`, 30,000,000 steps and code `50fa836c`. Two checks back them: re-running the
@@ -298,6 +300,6 @@ matches the supervisor's logged exit of the V3_DEV evaluation.
    trunk output, arm S gives the shop head A2's direct context. Both are read at 5M against bars fixed before the
    code was written (`notes/decisions/v3/v31_tests/hypothesis.md`). Arm L started at 17:14:53 SGT on 16 Dec and the
    owner paused it at 17:57 SGT, on a request made at about 17:53 (`notes/decisions/v3/v31_tests/launch_log.tsv` rows
-   T7 and T8). Its three copies are stopped and wait on the owner's word to resume.
+   T7 and T8). As of 18:45 SGT on 16 Dec its three copies are still stopped and wait on the owner's word to resume.
 3. **Move two-step Tarot targeting onto A2**, in its own thread.
 4. **An opt-in resume with a new schedule** is being built. v3.1 did not use it.
