@@ -1,0 +1,645 @@
+{
+ "q1_paired": {
+  "s1": {
+   "v31_only": 8,
+   "A2_only": 128,
+   "sign_test_p": 5.76e-29,
+   "diff": -0.12
+  },
+  "s2": {
+   "v31_only": 23,
+   "A2_only": 136,
+   "sign_test_p": 1.02e-20,
+   "diff": -0.113
+  },
+  "s3": {
+   "v31_only": 21,
+   "A2_only": 116,
+   "sign_test_p": 4.04e-17,
+   "diff": -0.095
+  },
+  "pooled": {
+   "v31_only": 52,
+   "A2_only": 380,
+   "win_rate_diff": -0.1093,
+   "diff_95ci_deal_clustered": [
+    -0.1247,
+    -0.0947
+   ],
+   "paired_t_twins": {
+    "diffs": [
+     -0.12,
+     -0.113,
+     -0.095
+    ],
+    "mean": -0.1093,
+    "sd": 0.0129,
+    "t": -14.68,
+    "ci95": [
+     -0.1414,
+     -0.0773
+    ]
+   }
+  }
+ },
+ "q3_jokers": {
+  "A2": {
+   "top_taken": [
+    [
+     "j_swashbuckler",
+     1123
+    ],
+    [
+     "j_abstract",
+     1114
+    ],
+    [
+     "j_banner",
+     1067
+    ],
+    [
+     "j_raised_fist",
+     1059
+    ],
+    [
+     "j_blue_joker",
+     1044
+    ],
+    [
+     "j_gros_michel",
+     1019
+    ],
+    [
+     "j_misprint",
+     970
+    ],
+    [
+     "j_green_joker",
+     858
+    ],
+    [
+     "j_ice_cream",
+     758
+    ],
+    [
+     "j_popcorn",
+     692
+    ],
+    [
+     "j_even_steven",
+     661
+    ],
+    [
+     "j_sly",
+     652
+    ],
+    [
+     "j_half",
+     649
+    ],
+    [
+     "j_odd_todd",
+     644
+    ],
+    [
+     "j_supernova",
+     638
+    ]
+   ],
+   "top_held_A5_boss": [
+    [
+     "j_abstract",
+     805
+    ],
+    [
+     "j_swashbuckler",
+     800
+    ],
+    [
+     "j_blue_joker",
+     762
+    ],
+    [
+     "j_banner",
+     752
+    ],
+    [
+     "j_green_joker",
+     661
+    ],
+    [
+     "j_misprint",
+     634
+    ],
+    [
+     "j_raised_fist",
+     624
+    ],
+    [
+     "j_gros_michel",
+     396
+    ],
+    [
+     "j_supernova",
+     322
+    ],
+    [
+     "j_seeing_double",
+     311
+    ],
+    [
+     "j_throwback",
+     297
+    ],
+    [
+     "j_ice_cream",
+     274
+    ],
+    [
+     "j_odd_todd",
+     217
+    ],
+    [
+     "j_half",
+     201
+    ],
+    [
+     "j_sly",
+     200
+    ]
+   ],
+   "top_sold": [
+    [
+     "j_ice_cream",
+     549
+    ],
+    [
+     "j_raised_fist",
+     524
+    ],
+    [
+     "j_half",
+     487
+    ],
+    [
+     "j_odd_todd",
+     476
+    ],
+    [
+     "j_sly",
+     473
+    ],
+    [
+     "j_misprint",
+     470
+    ],
+    [
+     "j_even_steven",
+     467
+    ],
+    [
+     "j_hanging_chad",
+     460
+    ],
+    [
+     "j_jolly",
+     384
+    ],
+    [
+     "j_supernova",
+     372
+    ]
+   ],
+   "distinct_taken": 142,
+   "taken_total": 28547
+  },
+  "v3.1": {
+   "top_taken": [
+    [
+     "j_abstract",
+     829
+    ],
+    [
+     "j_banner",
+     823
+    ],
+    [
+     "j_ice_cream",
+     817
+    ],
+    [
+     "j_gros_michel",
+     812
+    ],
+    [
+     "j_misprint",
+     804
+    ],
+    [
+     "j_popcorn",
+     784
+    ],
+    [
+     "j_swashbuckler",
+     783
+    ],
+    [
+     "j_blue_joker",
+     748
+    ],
+    [
+     "j_raised_fist",
+     719
+    ],
+    [
+     "j_green_joker",
+     701
+    ],
+    [
+     "j_supernova",
+     626
+    ],
+    [
+     "j_sly",
+     604
+    ],
+    [
+     "j_clever",
+     568
+    ],
+    [
+     "j_smiley",
+     555
+    ],
+    [
+     "j_hanging_chad",
+     541
+    ]
+   ],
+   "top_held_A5_boss": [
+    [
+     "j_abstract",
+     661
+    ],
+    [
+     "j_banner",
+     580
+    ],
+    [
+     "j_misprint",
+     568
+    ],
+    [
+     "j_blue_joker",
+     560
+    ],
+    [
+     "j_swashbuckler",
+     550
+    ],
+    [
+     "j_green_joker",
+     509
+    ],
+    [
+     "j_raised_fist",
+     477
+    ],
+    [
+     "j_supernova",
+     426
+    ],
+    [
+     "j_ice_cream",
+     343
+    ],
+    [
+     "j_sly",
+     309
+    ],
+    [
+     "j_clever",
+     288
+    ],
+    [
+     "j_gros_michel",
+     278
+    ],
+    [
+     "j_jolly",
+     231
+    ],
+    [
+     "j_smiley",
+     219
+    ],
+    [
+     "j_odd_todd",
+     216
+    ]
+   ],
+   "top_sold": [
+    [
+     "j_ice_cream",
+     388
+    ],
+    [
+     "j_smiley",
+     293
+    ],
+    [
+     "j_joker",
+     254
+    ],
+    [
+     "j_hanging_chad",
+     251
+    ],
+    [
+     "j_sly",
+     242
+    ],
+    [
+     "j_even_steven",
+     234
+    ],
+    [
+     "j_jolly",
+     230
+    ],
+    [
+     "j_odd_todd",
+     222
+    ],
+    [
+     "j_mad",
+     215
+    ],
+    [
+     "j_clever",
+     202
+    ]
+   ],
+   "distinct_taken": 143,
+   "taken_total": 22590
+  }
+ },
+ "q4_ante1_small_paired": {
+  "A2": {
+   "pairs": 2244,
+   "beaten": 0.9933,
+   "hands_used": 1.599,
+   "discards_used": 1.48,
+   "score_over_target_median": 1.107,
+   "first_hand_total_mean": 250.4,
+   "first_hand_total_median": 296.0,
+   "best_hand_mean": 317.2,
+   "mean_hand_total": 258.6,
+   "first_hand_types": [
+    [
+     "Straight",
+     664
+    ],
+    [
+     "Flush",
+     472
+    ],
+    [
+     "Full House",
+     437
+    ],
+    [
+     "Two Pair",
+     333
+    ],
+    [
+     "High Card",
+     154
+    ],
+    [
+     "Pair",
+     109
+    ]
+   ],
+   "discarded_before_first_play": 0.628
+  },
+  "v3.1": {
+   "pairs": 2244,
+   "beaten": 0.9947,
+   "hands_used": 1.705,
+   "discards_used": 1.578,
+   "score_over_target_median": 1.16,
+   "first_hand_total_mean": 244.5,
+   "first_hand_total_median": 288.0,
+   "best_hand_mean": 307.7,
+   "mean_hand_total": 258.4,
+   "first_hand_types": [
+    [
+     "Two Pair",
+     688
+    ],
+    [
+     "Straight",
+     586
+    ],
+    [
+     "Full House",
+     487
+    ],
+    [
+     "Flush",
+     299
+    ],
+    [
+     "Three of a Kind",
+     93
+    ],
+    [
+     "Pair",
+     37
+    ]
+   ],
+   "discarded_before_first_play": 0.62
+  },
+  "paired_first_hand_diff_v31_minus_A2": {
+   "n": 2244,
+   "mean": -5.9,
+   "median": 0.0,
+   "v31_higher": 741,
+   "A2_higher": 696,
+   "equal": 807
+  },
+  "same_eight_cards_first_play": {
+   "n": 601,
+   "A2_mean": 263.7,
+   "v31_mean": 264.2,
+   "v31_higher": 42,
+   "A2_higher": 51,
+   "equal": 508,
+   "same_hand_type": 565,
+   "top_type_pairs_A2_to_v31": [
+    [
+     "Pair -> Two Pair",
+     10
+    ],
+    [
+     "Straight -> Flush",
+     8
+    ],
+    [
+     "Flush -> Straight",
+     8
+    ],
+    [
+     "High Card -> Two Pair",
+     3
+    ],
+    [
+     "Straight -> Three of a Kind",
+     2
+    ],
+    [
+     "Full House -> Flush",
+     2
+    ]
+   ]
+  },
+  "paired_hands_used_diff_v31_minus_A2": {
+   "mean": 0.105,
+   "v31_more": 535,
+   "A2_more": 397
+  }
+ },
+ "q6": {
+  "A2_only": 380,
+  "v31_only": 52,
+  "both": 28,
+  "v31_death_boss_keys_on_A2_only": [
+   [
+    "bl_needle",
+    28
+   ],
+   [
+    "bl_wall",
+    20
+   ],
+   [
+    "bl_water",
+    19
+   ],
+   [
+    "bl_serpent",
+    18
+   ],
+   [
+    "bl_manacle",
+    16
+   ],
+   [
+    "bl_mouth",
+    16
+   ],
+   [
+    "bl_fish",
+    14
+   ],
+   [
+    "bl_club",
+    13
+   ],
+   [
+    "bl_final_heart",
+    13
+   ],
+   [
+    "bl_flint",
+    12
+   ]
+  ],
+  "A2_death_on_v31_only": [
+   [
+    "A8 Boss",
+    18
+   ],
+   [
+    "A7 Boss",
+    15
+   ],
+   [
+    "A6 Boss",
+    4
+   ],
+   [
+    "A7 Big",
+    3
+   ],
+   [
+    "A6 Big",
+    2
+   ],
+   [
+    "A5 Boss",
+    2
+   ],
+   [
+    "A4 Boss",
+    1
+   ],
+   [
+    "A1 Big",
+    1
+   ],
+   [
+    "A2 Boss",
+    1
+   ],
+   [
+    "A2 Small",
+    1
+   ],
+   [
+    "A7 Small",
+    1
+   ],
+   [
+    "A5 Big",
+    1
+   ],
+   [
+    "A1 Boss",
+    1
+   ],
+   [
+    "A3 Boss",
+    1
+   ]
+  ],
+  "copies_winning_each_deal": {
+   "A2": {
+    "0": 734,
+    "1": 155,
+    "2": 80,
+    "3": 31
+   },
+   "v3.1": {
+    "0": 930,
+    "1": 60,
+    "2": 10
+   }
+  },
+  "deals_won_by_any_copy": {
+   "A2": 266,
+   "v3.1": 70
+  },
+  "deals_v31_any_and_A2_none": 28,
+  "A2_only_at_A4_boss_entry_jokers_A2_vs_v31": [
+   5.15,
+   5.07
+  ],
+  "A2_only_at_A4_boss_entry_dollars_A2_vs_v31": [
+   31.8,
+   27.1
+  ],
+  "A2_only_with_both_at_A4_boss": 350
+ }
+}

@@ -1,0 +1,9 @@
+recipe,copy,games,skips_per_game,late_small_skip_rate,late_edition_skips,late_board_full_share,late_edition_not_taken,ante8_unpayable_per_1000,early_edition_skips,early_edition_not_taken,early_outcomes,flag
+v3.1,s1,1000,3.38,0.113,66,0.924,0.864,0.0,756,0.284,"taken, slot was open: 518 | free joker not taken: 215 | no shop (game ended): 17 | taken, gone by the next blind: 6",late_edition_unused>30%
+v3.1,s2,1000,0.0,0.0,0,,,0.0,0,,,none
+v3.1,s3,1000,3.4,0.12,107,0.916,0.505,0.0,810,0.168,"taken, slot was open: 559 | free joker not taken: 136 | taken, sold a joker first: 95 | no shop (game ended): 14 | taken, gone by the next blind: 6",late_edition_unused>30%
+v3.1,pooled,3000,2.26,0.076,173,0.919,0.642,0.0,1566,0.224,"taken, slot was open: 1077 | free joker not taken: 351 | taken, sold a joker first: 95 | no shop (game ended): 31 | taken, gone by the next blind: 12",late_edition_unused>30%
+A2,s1,1000,4.0,0.274,299,0.926,0.224,0.0,950,0.058,"taken, slot was open: 623 | taken, sold a joker first: 236 | free joker not taken: 55 | no shop (game ended): 27 | taken, gone by the next blind: 9",none
+A2,s2,1000,5.01,0.326,354,0.938,0.299,2.0,995,0.079,"taken, slot was open: 608 | taken, sold a joker first: 272 | free joker not taken: 79 | no shop (game ended): 33 | taken, gone by the next blind: 3",none
+A2,s3,1000,5.5,0.517,476,0.916,0.244,25.0,996,0.068,"taken, slot was open: 640 | taken, sold a joker first: 233 | free joker not taken: 68 | taken, gone by the next blind: 29 | no shop (game ended): 26",none
+A2,pooled,3000,4.84,0.371,1129,0.926,0.256,9.0,2941,0.069,"taken, slot was open: 1871 | taken, sold a joker first: 741 | free joker not taken: 202 | no shop (game ended): 86 | taken, gone by the next blind: 41",none

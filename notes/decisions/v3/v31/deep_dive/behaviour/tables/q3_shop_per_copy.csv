@@ -1,0 +1,7 @@
+recipe,copy,shop_visits_per_game,joker_buys_pv,joker_sells_pv,rerolls_pv,packs_pv,vouchers_pv,top_vouchers,consumables_used_pg,sell_consumable_pg,mean_jokers_at_end
+A2,s1,14.13,0.551,0.373,0.76,0.582,0.042,v_grabber:270 v_wasteful:153 v_overstock_norm:103 v_nacho_tong:38,0.476,0.131,4.94
+A2,s2,12.91,0.577,0.343,0.786,0.559,0.034,v_grabber:272 v_wasteful:121 v_nacho_tong:36 v_crystal_ball:8,0.514,0.086,5.01
+A2,s3,12.38,0.569,0.3,0.856,0.525,0.0,v_overstock_norm:1,0.248,0.061,5.07
+v3.1,s1,10.93,0.335,0.015,0.28,0.643,0.034,v_grabber:194 v_overstock_norm:135 v_reroll_surplus:9 v_seed_money:9,0.383,0.049,4.61
+v3.1,s2,15.45,0.457,0.256,0.498,0.379,0.02,v_grabber:246 v_telescope:14 v_nacho_tong:13 v_wasteful:13,0.346,0.082,4.62
+v3.1,s3,12.19,0.562,0.318,0.429,0.517,0.027,v_grabber:182 v_overstock_norm:96 v_reroll_surplus:11 v_hone:11,0.46,0.064,4.65
