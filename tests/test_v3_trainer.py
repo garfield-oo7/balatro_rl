@@ -99,6 +99,19 @@ def run_folder(cwd: Path, name: str) -> Path:
     return d
 
 
+def assert_ledger_covers(run: Path) -> None:
+    """The supervisor's rule (supervisor_v3a2.sh `verified`): a checkpoint or final.zip counts only if the last line
+    for it in artifacts.jsonl names this run and carries its sha256. Every one on disk must pass."""
+    import hashlib
+    last = {r["file"]: r for r in map(json.loads, (run / tpb.ARTIFACT_LEDGER).read_text().splitlines())}
+    files = sorted(run.glob("ckpt/ppo_*_steps.zip")) + sorted(run.glob(f"ckpt/ppo_*_steps{v3t.BUNDLE_SUFFIX}"))
+    assert files and (run / "final.zip").is_file()
+    for f in [*files, run / "final.zip"]:
+        rel = str(f.relative_to(run))
+        assert last.get(rel, {}).get("run") == run.name, rel
+        assert last[rel]["sha256"] == hashlib.sha256(f.read_bytes()).hexdigest(), rel
+
+
 def zip_params(path: Path) -> dict:
     with zipfile.ZipFile(path) as z:
         pol = th.load(io.BytesIO(z.read("policy.pth")), map_location="cpu", weights_only=True)
@@ -585,6 +598,7 @@ def test_n4_no_ao_with_the_v3_episode_rules(monkeypatch, tmp_path):
     assert {ve.manifest_arm(e["args"], "B") for e in (man, *man["recoveries"])} == {"V3"}     # evaluated with arm V3
     assert v3t.load_bundle(B / "ckpt/ppo_768_steps.zip")["joker_layer"] is None
     assert not (B / "joker_layer.jsonl").exists()
+    assert_ledger_covers(B)                                      # the supervisor can resume and evaluate it
 
 
 @NEEDS_HAND_CAP

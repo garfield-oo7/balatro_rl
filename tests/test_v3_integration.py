@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 pytest.importorskip("jackdaw._core")
 pytest.importorskip("balatro_native")
 
-from test_v3_trainer import NO_AO, RECIPE, run_folder, run_main  # noqa: E402
+from test_v3_trainer import NO_AO, RECIPE, assert_ledger_covers, run_folder, run_main  # noqa: E402
 
 import v3_eval as ve  # noqa: E402
 
@@ -73,6 +73,7 @@ def test_tiny_v3_run_records_the_v3_recipe(trained):
     assert eff["policy"] == "V3Policy" and eff["joker_layer"] == "ao1" and eff["joker_exposure"] is False
     assert eff["reward_mode"] == ["v3", "v3"] and eff["shop_visit_cap"] == [30, 30] and eff["max_steps"] == [1000, 1000]
     assert (trained / "final.zip").is_file()
+    assert_ledger_covers(trained)
 
 
 def test_v3_eval_plays_the_v3_model_on_the_python_route(trained, tmp_path):
@@ -93,6 +94,7 @@ def test_no_ao_baseline_trains_without_a_layer_and_evaluates_with_arm_v3(tmp_pat
     run = train_tiny(root, "v3noao_s1", NO_AO)
     m = json.loads((run / "manifest.json").read_text())
     assert "joker_layer" not in m["args"] and "joker_layer" not in m and m["effective"]["v3"]["joker_layer"] is None
+    assert_ledger_covers(run)                                    # what the A2 supervisor resumes and evaluates from
     data = play_tiny(run, root / "out")
     (r,) = data["results"]
     assert r["arm"] == "V3" and [x["seed"] for x in r["rows"]] == [1098090, 1098091]

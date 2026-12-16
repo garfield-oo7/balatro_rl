@@ -1190,7 +1190,9 @@ def main() -> None:
     if os.environ.get(DEAL_LOG_ENV):                         # shop19 smoke only: the deals played, beside the run
         callbacks.append(deal_log_callback(out / "deal_names.txt", int(os.environ[DEAL_LOG_ENV])))
     anchor = manifest.get("milestone_anchor")                # set by --init-from, kept through recoveries
-    ledger = out.name if hasattr(args, "joker_layer") else None   # shop26 Stage C: artifacts.jsonl (record_artifact)
+    # artifacts.jsonl (record_artifact): shop26 Stage C, and every v3 run, layer or not (the supervisors resume from
+    # and evaluate only ledger-verified files)
+    ledger = out.name if hasattr(args, "joker_layer") or is_v3(args) else None
 
     def ledger_bundle(t: int) -> None:
         if ledger is not None:
