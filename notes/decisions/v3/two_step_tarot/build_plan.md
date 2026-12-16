@@ -192,5 +192,5 @@ Then T + O on one night, M + J on the next (or three arms a night if the speed t
 2. Sub-steps under gamma 0.99: Astra: ordinary PPO steps (12 sub-steps weight later rewards by 0.886 and their GAE
    share by 0.48). Neon: gamma 1 on sub-steps, so moving a card costs no discount. **Proposed:** gamma and lambda 1 on
    steps that commit no engine action (a trainer change, used by every arm with sub-steps; B has none).
-3. Are an exact-undo mask and a cap of 4 moves per decision enough against loops, given zero step reward?
+3. Loops: both reviewers say the guards bound waste but cannot stop every cycle (two disjoint swaps repeated restore the order without an immediate undo). Count cycles and cap hits in the readout.
 4. Compare arms at equal steps (15M, this plan) or at equal games?
