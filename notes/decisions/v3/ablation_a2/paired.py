@@ -19,7 +19,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, "scripts")
-from v3_eval import ARM, game_records, readout  # noqa: E402
+from v3_eval import game_records, readout  # noqa: E402
+
+ARM = "V3AO1"                                           # A2 and v3.0 were evaluated with AO1
 
 JOBS = Path.cwd().resolve().parent.parent
 RECIPES = {  # name: (results folder, copy prefix, curves folder, curve prefix)

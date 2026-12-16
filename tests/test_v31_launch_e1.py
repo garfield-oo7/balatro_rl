@@ -45,4 +45,4 @@ def test_e1_tiny_v31_copy_plays_v3_dev_on_the_evaluation_route(monkeypatch, tmp_
     assert (s["games"], s["masked_taken"], s["dead_ends"], s["truncations"]) == (4, 0, 0, 0)
     assert s["hand_ref_overflow"] == 0 and s["max_hand_len"] >= 8
     assert [f for f in ao_check.failures(data) if "none changed the joker order" not in f] == []
-    assert ao_check.arm_counts(data)[ve.ARM]["firings"] > 0
+    assert ao_check.arm_counts(data)["V3AO1"]["firings"] > 0
