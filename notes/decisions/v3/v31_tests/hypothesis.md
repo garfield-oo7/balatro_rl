@@ -55,3 +55,10 @@ latent size; wins at 5M (both A2 and v3.1 had 0-2, so wins cannot judge 5M).
 - Two arms, three copies each, one 5M point: directional only. A pass says "worth a longer run", not "better than A2".
 - The Mac is shared with a video-rendering thread; speed affects the clock, not the per-step result.
 - `hand_cap=8` and every existing recipe stay byte for byte (golden check) because both flags default off.
+
+## Correction before launch (16 Dec, before install)
+
+The reference antes in the table above (A2 3.83 / 3.75 / 3.90, v3.1 3.45 / 3.50 / 3.41) came from the 0.5M window
+5.0M-5.5M, not the window ending at 5M that the text names (my bucketing error, found by the build agent). The arms stop
+at 5M, so the gate reads the window 4.5M-5.0M, as the text says. In that window A2 reads 3.75 / 3.89 / 3.87 and v3.1
+3.46 / 3.47 / 3.42: the 3.65 bar still separates every A2 copy from every v3.1 copy. The bars are unchanged.
