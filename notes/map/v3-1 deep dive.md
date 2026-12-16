@@ -16,15 +16,15 @@ On 16 Dec 2026 four read-only investigations ran on the saved logs, checkpoints 
 
 ## Where they disagreed
 
-- **Is the saturated head a cause or a side effect?** Neon ranked it first. Both councils put it second. The learning signal reaching the item rows is as large as A2's, so the heads are not starved; fewer units carry it, 7 or 8 of 64 against A2's 17 to 24.
-- **Did hand play fail?** Neon ruled it out from Ante 1, where both clear 97% to 99%. Opus found a late deficit at Boss rules. Both councils backed Opus, because A2 at 10M, weaker overall, already discards 3.4 times more before The Needle.
-- **How sensitive are the heads?** Opus T reported 6 to 19 times A2's. Both councils dropped the figure: the probe scaled its nudge by the latent's own size, so a larger latent inflates it.
+- **Is the saturated head a cause or a side effect?** Neon's report ranked it first. The Opus reviewer called it a side effect of the growing latent, and the Neon reviewer called the two one coupled cause. Both agreed that the heads are not starved: the learning signal reaching the item rows is as large as A2's. Fewer units carry it, 7 or 8 of 64 against A2's 17 to 24.
+- **Did hand play fail?** Neon's report ruled it out from Ante 1, where both clear 97% to 99%. Opus found a late deficit at Boss rules. Both reviewers backed Opus. The Opus reviewer cited the Needle counts, and the Neon reviewer ran the check Opus had proposed and found that A2 at 10M, weaker overall, already discards 3.4 times more before The Needle.
+- **How sensitive are the heads?** Opus T reported 6 to 19 times A2's. The Neon reviewer measured against a fixed nudge instead and found v3.1's heads less sensitive, not more, which is what saturated units must be. The figure came from scaling the nudge by the latent's own size. The Opus reviewer called the figure a restatement of the update-size ratio.
 - **How much does the shop churn?** Neon said twice as much. Opus measured the same per step and found the extra in hand play. The councils preferred the Opus measure.
 - **How many sells did s1 make?** Opus wrote 0.07 per game per ante and Neon 0.00 per visit. Both pooled differently. The figure is 1 sell in 5,300 Ante 4-6 shop visits, and 138 sells mid-blind.
 
 ## How the council settled it
 
-Both reviewers agreed on three things. Keep A2 as the base, as the pre-registered rule says. There is no bug. No mechanism has yet been linked to wins, because nobody trained anything to test one. They split on the next step. Opus proposed two single-change tests at 5M steps, one per suspect. Neon proposed one bundle of four fixes with a hard 15M gate, and warned that a bundle cannot say which change helped. Both told the owner to move two-step Tarot targeting off v3.1 and to count the targeting chances first ([[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]]).
+Both reviewers agreed on two things. Keep A2 as the base, as the pre-registered rule says. There is no bug. The Opus reviewer added a third point, which the readout adopts: no mechanism has yet been linked to wins, because nobody trained anything to test one. They split on the next step. The Opus reviewer proposed two single-change tests at 5M steps, one per suspect, and objected that a bundle cannot say which change helped. The Neon reviewer proposed one bundle of four fixes with a hard 15M gate, on the grounds that testing them one at a time would cost 4 to 8 nights. Both told the owner to move two-step Tarot targeting off v3.1. The Opus reviewer asked for a count of the targeting chances first, and the Neon reviewer ran that count and recommended deferring the work ([[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]]).
 
 The owner chose the single-change tests on 16 Dec ([[notes/map/Owner decisions|Owner decisions]]).
 

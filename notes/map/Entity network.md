@@ -9,7 +9,7 @@ An entity network treats the game as sets of objects: hand cards, jokers, consum
 
 The earlier v3 network flattened every input into one long list of about 12,400 numbers, 11,520 of them [[notes/map/Scored menu|menu]] numbers. Its critic already pooled the shop items and held jokers, a first small step toward this design. v3.1's main body reads about 1,400 numbers and takes no menu numbers. The menu still adds a bias to each action's score.
 
-The cost is speed. At the speed check 10 minutes after launch, v3.1 ran at about 400 to 440 steps per second per copy. A2's flat network ran at 605 to 633 at the same check. Over the whole 30M steps v3.1 averaged 389 to 391 steps per second against A2's 736, so it needs about twice the compute for the same number of steps. It is the smaller network, 1.64M parameters against 2.16M.
+The cost is speed. At the speed check 10 minutes after launch, v3.1 ran at about 400 to 440 steps per second per copy. A2's flat network ran at 605 to 633 at the same check. Over the whole 30M steps v3.1 averaged 389 to 391 steps per second against A2's median of 736, so the same 30M steps cost about 1.7 times A2's wall time. It is the smaller network, 1.64M parameters against 2.16M.
 
 **The result so far.** In its one test the entity network lost badly, 80 wins of 3,000 against A2's 408 ([[notes/map/v3-1|v3.1]]). No bug was found. Two design suspects are being tested one at a time: [[notes/map/Latent growth|Latent growth]] and [[notes/map/Shop context|Shop context]].
 

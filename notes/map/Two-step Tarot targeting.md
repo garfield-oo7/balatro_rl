@@ -5,7 +5,7 @@ tags: [experiment, planned]
 
 **Status:** planned, now on [[notes/map/Ablation A2|Ablation A2]]. The owner decided on 15 Dec 2026 to build it "next, alongside" v3.1 and to test it against v3.1. On 16 Dec, after v3.1 lost, the owner moved it onto A2 and into its own thread. Testing it against a base that wins 2.7% would say little about the best network, and A2 is the base. **Before:** [[notes/map/v3-1|v3.1]]. Hub: [[notes/map/Experiments|Experiments]].
 
-**First step: count the chances.** Both council reviewers asked for the count of targeting Tarots that A2 is offered, buys, picks and uses before any build, so that the work goes ahead only if there is room to gain. The two counts on record differ. The [[notes/decisions/v3/v31/build_plan|v3.1 build plan]] gives 0.18 Arcana packs opened per game, and the Neon council review gives 0.135 per game with 0.19 targeting Tarots picked or used. Either way they are rare.
+**First step: count the chances.** The Opus reviewer asked for a count of the targeting Tarots that A2 is offered, buys, picks and uses, so that the work goes ahead only if there is room to gain. The Neon reviewer ran that count on A2's 3,000 games and found 405 Arcana packs opened and 560 targeting Tarots picked or used, 0.135 and 0.19 per game, and recommended deferring the work. The [[notes/decisions/v3/v31/build_plan|v3.1 build plan]] and [[notes/decisions/v3/v31/readout|the v3.1 readout]] count Arcana packs from the evaluator instead and give 0.18 per game. Either way they are rare.
 
 **One extra cost on A2.** A2 flattens its hand cards into one list, so a second step that picks cards from their own descriptions needs a per-card encoder, which is an architecture change in its own right ([[notes/map/Entity network|Entity network]]).
 
