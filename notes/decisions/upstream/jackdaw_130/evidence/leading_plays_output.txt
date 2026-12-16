@@ -1,0 +1,4 @@
+bl_wheel {'lead>=2': 365, 'lead>=2 and a later step': 192, 'pareidolia': 9}
+bl_house {'lead>=2': 372, 'lead>=2 and a later step': 207, 'pareidolia': 5}
+bl_mark {'lead>=2': 393, 'lead>=2 and a later step': 224, 'pareidolia': 3}
+bl_fish {'lead>=2': 221, 'lead>=2 and a later step': 98, 'pareidolia': 2}

@@ -1,0 +1,218 @@
+
+lines 107520, K lines 101760, K lines differing 3320, S lines differing 0
+
+per (cfg, boss, disabled): steps with any obs diff / steps
+  ('v31_hc32', 'bl_fish', 'chicot') 160 / 240
+  ('v31_hc32', 'bl_fish', 'flag') 160 / 240
+  ('v31_hc32', 'bl_fish', 'live') 40 / 240
+  ('v31_hc32', 'bl_house', 'chicot') 160 / 240
+  ('v31_hc32', 'bl_house', 'flag') 120 / 240
+  ('v31_hc32', 'bl_house', 'live') 120 / 240
+  ('v31_hc32', 'bl_mark', 'chicot') 160 / 240
+  ('v31_hc32', 'bl_mark', 'flag') 160 / 240
+  ('v31_hc32', 'bl_mark', 'live') 126 / 240
+  ('v31_hc32', 'bl_wheel', 'chicot') 160 / 240
+  ('v31_hc32', 'bl_wheel', 'flag') 160 / 240
+  ('v31_hc32', 'bl_wheel', 'live') 134 / 240
+  ('v3_hc8', 'bl_fish', 'chicot') 160 / 240
+  ('v3_hc8', 'bl_fish', 'flag') 160 / 240
+  ('v3_hc8', 'bl_fish', 'live') 40 / 240
+  ('v3_hc8', 'bl_house', 'chicot') 160 / 240
+  ('v3_hc8', 'bl_house', 'flag') 120 / 240
+  ('v3_hc8', 'bl_house', 'live') 120 / 240
+  ('v3_hc8', 'bl_mark', 'chicot') 160 / 240
+  ('v3_hc8', 'bl_mark', 'flag') 160 / 240
+  ('v3_hc8', 'bl_mark', 'live') 126 / 240
+  ('v3_hc8', 'bl_wheel', 'chicot') 160 / 240
+  ('v3_hc8', 'bl_wheel', 'flag') 160 / 240
+  ('v3_hc8', 'bl_wheel', 'live') 134 / 240
+
+per (cfg, boss, variant, moment, mode): steps differing / steps
+  ('v31_hc32', 'bl_fish', 'chicot', 'after_play_no_discard', 'Open') 120 / 120
+  ('v31_hc32', 'bl_fish', 'chicot', 'before_any_play', 'Open') 0 / 40
+  ('v31_hc32', 'bl_fish', 'chicot', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v31_hc32', 'bl_fish', 'chicot', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v31_hc32', 'bl_fish', 'flag', 'after_play_no_discard', 'Open') 120 / 120
+  ('v31_hc32', 'bl_fish', 'flag', 'before_any_play', 'Open') 0 / 40
+  ('v31_hc32', 'bl_fish', 'flag', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v31_hc32', 'bl_fish', 'flag', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v31_hc32', 'bl_fish', 'live', 'after_play_no_discard', 'Pool') 0 / 120
+  ('v31_hc32', 'bl_fish', 'live', 'before_any_play', 'Open') 0 / 40
+  ('v31_hc32', 'bl_fish', 'live', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v31_hc32', 'bl_fish', 'live', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v31_hc32', 'bl_house', 'chicot', 'after_play_no_discard', 'Open') 120 / 120
+  ('v31_hc32', 'bl_house', 'chicot', 'before_any_play', 'Open') 0 / 40
+  ('v31_hc32', 'bl_house', 'chicot', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v31_hc32', 'bl_house', 'chicot', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v31_hc32', 'bl_house', 'flag', 'after_play_no_discard', 'Open') 80 / 80
+  ('v31_hc32', 'bl_house', 'flag', 'after_play_no_discard', 'Pool') 0 / 40
+  ('v31_hc32', 'bl_house', 'flag', 'before_any_play', 'Pool') 0 / 40
+  ('v31_hc32', 'bl_house', 'flag', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v31_hc32', 'bl_house', 'flag', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v31_hc32', 'bl_house', 'live', 'after_play_no_discard', 'Open') 80 / 80
+  ('v31_hc32', 'bl_house', 'live', 'after_play_no_discard', 'Pool') 0 / 40
+  ('v31_hc32', 'bl_house', 'live', 'before_any_play', 'Pool') 0 / 40
+  ('v31_hc32', 'bl_house', 'live', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v31_hc32', 'bl_house', 'live', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v31_hc32', 'bl_mark', 'chicot', 'after_play_no_discard', 'Open') 120 / 120
+  ('v31_hc32', 'bl_mark', 'chicot', 'before_any_play', 'Open') 0 / 40
+  ('v31_hc32', 'bl_mark', 'chicot', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v31_hc32', 'bl_mark', 'chicot', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v31_hc32', 'bl_mark', 'flag', 'after_play_no_discard', 'Open') 120 / 120
+  ('v31_hc32', 'bl_mark', 'flag', 'before_any_play', 'Open') 0 / 5
+  ('v31_hc32', 'bl_mark', 'flag', 'before_any_play', 'Pool') 0 / 35
+  ('v31_hc32', 'bl_mark', 'flag', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v31_hc32', 'bl_mark', 'flag', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v31_hc32', 'bl_mark', 'live', 'after_play_no_discard', 'Open') 86 / 86
+  ('v31_hc32', 'bl_mark', 'live', 'after_play_no_discard', 'Pool') 0 / 34
+  ('v31_hc32', 'bl_mark', 'live', 'before_any_play', 'Open') 0 / 5
+  ('v31_hc32', 'bl_mark', 'live', 'before_any_play', 'Pool') 0 / 35
+  ('v31_hc32', 'bl_mark', 'live', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v31_hc32', 'bl_mark', 'live', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v31_hc32', 'bl_wheel', 'chicot', 'after_play_no_discard', 'Open') 120 / 120
+  ('v31_hc32', 'bl_wheel', 'chicot', 'before_any_play', 'Open') 0 / 40
+  ('v31_hc32', 'bl_wheel', 'chicot', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v31_hc32', 'bl_wheel', 'chicot', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v31_hc32', 'bl_wheel', 'flag', 'after_play_no_discard', 'Open') 120 / 120
+  ('v31_hc32', 'bl_wheel', 'flag', 'before_any_play', 'Open') 0 / 9
+  ('v31_hc32', 'bl_wheel', 'flag', 'before_any_play', 'Pool') 0 / 31
+  ('v31_hc32', 'bl_wheel', 'flag', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v31_hc32', 'bl_wheel', 'flag', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v31_hc32', 'bl_wheel', 'live', 'after_play_no_discard', 'Open') 94 / 94
+  ('v31_hc32', 'bl_wheel', 'live', 'after_play_no_discard', 'Pool') 0 / 26
+  ('v31_hc32', 'bl_wheel', 'live', 'before_any_play', 'Open') 0 / 9
+  ('v31_hc32', 'bl_wheel', 'live', 'before_any_play', 'Pool') 0 / 31
+  ('v31_hc32', 'bl_wheel', 'live', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v31_hc32', 'bl_wheel', 'live', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v3_hc8', 'bl_fish', 'chicot', 'after_play_no_discard', 'Open') 120 / 120
+  ('v3_hc8', 'bl_fish', 'chicot', 'before_any_play', 'Open') 0 / 40
+  ('v3_hc8', 'bl_fish', 'chicot', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v3_hc8', 'bl_fish', 'chicot', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v3_hc8', 'bl_fish', 'flag', 'after_play_no_discard', 'Open') 120 / 120
+  ('v3_hc8', 'bl_fish', 'flag', 'before_any_play', 'Open') 0 / 40
+  ('v3_hc8', 'bl_fish', 'flag', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v3_hc8', 'bl_fish', 'flag', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v3_hc8', 'bl_fish', 'live', 'after_play_no_discard', 'Pool') 0 / 120
+  ('v3_hc8', 'bl_fish', 'live', 'before_any_play', 'Open') 0 / 40
+  ('v3_hc8', 'bl_fish', 'live', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v3_hc8', 'bl_fish', 'live', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v3_hc8', 'bl_house', 'chicot', 'after_play_no_discard', 'Open') 120 / 120
+  ('v3_hc8', 'bl_house', 'chicot', 'before_any_play', 'Open') 0 / 40
+  ('v3_hc8', 'bl_house', 'chicot', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v3_hc8', 'bl_house', 'chicot', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v3_hc8', 'bl_house', 'flag', 'after_play_no_discard', 'Open') 80 / 80
+  ('v3_hc8', 'bl_house', 'flag', 'after_play_no_discard', 'Pool') 0 / 40
+  ('v3_hc8', 'bl_house', 'flag', 'before_any_play', 'Pool') 0 / 40
+  ('v3_hc8', 'bl_house', 'flag', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v3_hc8', 'bl_house', 'flag', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v3_hc8', 'bl_house', 'live', 'after_play_no_discard', 'Open') 80 / 80
+  ('v3_hc8', 'bl_house', 'live', 'after_play_no_discard', 'Pool') 0 / 40
+  ('v3_hc8', 'bl_house', 'live', 'before_any_play', 'Pool') 0 / 40
+  ('v3_hc8', 'bl_house', 'live', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v3_hc8', 'bl_house', 'live', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v3_hc8', 'bl_mark', 'chicot', 'after_play_no_discard', 'Open') 120 / 120
+  ('v3_hc8', 'bl_mark', 'chicot', 'before_any_play', 'Open') 0 / 40
+  ('v3_hc8', 'bl_mark', 'chicot', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v3_hc8', 'bl_mark', 'chicot', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v3_hc8', 'bl_mark', 'flag', 'after_play_no_discard', 'Open') 120 / 120
+  ('v3_hc8', 'bl_mark', 'flag', 'before_any_play', 'Open') 0 / 5
+  ('v3_hc8', 'bl_mark', 'flag', 'before_any_play', 'Pool') 0 / 35
+  ('v3_hc8', 'bl_mark', 'flag', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v3_hc8', 'bl_mark', 'flag', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v3_hc8', 'bl_mark', 'live', 'after_play_no_discard', 'Open') 86 / 86
+  ('v3_hc8', 'bl_mark', 'live', 'after_play_no_discard', 'Pool') 0 / 34
+  ('v3_hc8', 'bl_mark', 'live', 'before_any_play', 'Open') 0 / 5
+  ('v3_hc8', 'bl_mark', 'live', 'before_any_play', 'Pool') 0 / 35
+  ('v3_hc8', 'bl_mark', 'live', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v3_hc8', 'bl_mark', 'live', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v3_hc8', 'bl_wheel', 'chicot', 'after_play_no_discard', 'Open') 120 / 120
+  ('v3_hc8', 'bl_wheel', 'chicot', 'before_any_play', 'Open') 0 / 40
+  ('v3_hc8', 'bl_wheel', 'chicot', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v3_hc8', 'bl_wheel', 'chicot', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v3_hc8', 'bl_wheel', 'flag', 'after_play_no_discard', 'Open') 120 / 120
+  ('v3_hc8', 'bl_wheel', 'flag', 'before_any_play', 'Open') 0 / 9
+  ('v3_hc8', 'bl_wheel', 'flag', 'before_any_play', 'Pool') 0 / 31
+  ('v3_hc8', 'bl_wheel', 'flag', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v3_hc8', 'bl_wheel', 'flag', 'not_in_hand:GameOver', 'Open') 40 / 40
+  ('v3_hc8', 'bl_wheel', 'live', 'after_play_no_discard', 'Open') 94 / 94
+  ('v3_hc8', 'bl_wheel', 'live', 'after_play_no_discard', 'Pool') 0 / 26
+  ('v3_hc8', 'bl_wheel', 'live', 'before_any_play', 'Open') 0 / 9
+  ('v3_hc8', 'bl_wheel', 'live', 'before_any_play', 'Pool') 0 / 31
+  ('v3_hc8', 'bl_wheel', 'live', 'not_in_hand:BlindSelect', 'Open') 0 / 40
+  ('v3_hc8', 'bl_wheel', 'live', 'not_in_hand:GameOver', 'Open') 40 / 40
+
+keys and slot groups seen differing per (cfg, boss, variant)
+  ('v31_hc32', 'bl_fish', 'chicot') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v31_hc32', 'bl_fish', 'flag') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v31_hc32', 'bl_fish', 'live') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v31_hc32', 'bl_house', 'chicot') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v31_hc32', 'bl_house', 'flag') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v31_hc32', 'bl_house', 'live') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v31_hc32', 'bl_mark', 'chicot') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v31_hc32', 'bl_mark', 'flag') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v31_hc32', 'bl_mark', 'live') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v31_hc32', 'bl_wheel', 'chicot') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v31_hc32', 'bl_wheel', 'flag') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v31_hc32', 'bl_wheel', 'live') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v3_hc8', 'bl_fish', 'chicot') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v3_hc8', 'bl_fish', 'flag') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v3_hc8', 'bl_fish', 'live') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v3_hc8', 'bl_house', 'chicot') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v3_hc8', 'bl_house', 'flag') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v3_hc8', 'bl_house', 'live') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v3_hc8', 'bl_mark', 'chicot') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v3_hc8', 'bl_mark', 'flag') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v3_hc8', 'bl_mark', 'live') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v3_hc8', 'bl_wheel', 'chicot') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v3_hc8', 'bl_wheel', 'flag') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+  ('v3_hc8', 'bl_wheel', 'live') ['global'] ['global[159:211] discard histogram', 'global[230:232] draw outs']
+
+per (cfg, boss, variant, slot group): K-line count
+  ('v31_hc32', 'bl_fish', 'chicot', 'global[159:211] discard histogram') 160
+  ('v31_hc32', 'bl_fish', 'chicot', 'global[230:232] draw outs') 159
+  ('v31_hc32', 'bl_fish', 'flag', 'global[159:211] discard histogram') 160
+  ('v31_hc32', 'bl_fish', 'flag', 'global[230:232] draw outs') 159
+  ('v31_hc32', 'bl_fish', 'live', 'global[159:211] discard histogram') 40
+  ('v31_hc32', 'bl_fish', 'live', 'global[230:232] draw outs') 39
+  ('v31_hc32', 'bl_house', 'chicot', 'global[159:211] discard histogram') 160
+  ('v31_hc32', 'bl_house', 'chicot', 'global[230:232] draw outs') 159
+  ('v31_hc32', 'bl_house', 'flag', 'global[159:211] discard histogram') 120
+  ('v31_hc32', 'bl_house', 'flag', 'global[230:232] draw outs') 114
+  ('v31_hc32', 'bl_house', 'live', 'global[159:211] discard histogram') 120
+  ('v31_hc32', 'bl_house', 'live', 'global[230:232] draw outs') 114
+  ('v31_hc32', 'bl_mark', 'chicot', 'global[159:211] discard histogram') 160
+  ('v31_hc32', 'bl_mark', 'chicot', 'global[230:232] draw outs') 159
+  ('v31_hc32', 'bl_mark', 'flag', 'global[159:211] discard histogram') 160
+  ('v31_hc32', 'bl_mark', 'flag', 'global[230:232] draw outs') 160
+  ('v31_hc32', 'bl_mark', 'live', 'global[159:211] discard histogram') 126
+  ('v31_hc32', 'bl_mark', 'live', 'global[230:232] draw outs') 126
+  ('v31_hc32', 'bl_wheel', 'chicot', 'global[159:211] discard histogram') 160
+  ('v31_hc32', 'bl_wheel', 'chicot', 'global[230:232] draw outs') 159
+  ('v31_hc32', 'bl_wheel', 'flag', 'global[159:211] discard histogram') 160
+  ('v31_hc32', 'bl_wheel', 'flag', 'global[230:232] draw outs') 155
+  ('v31_hc32', 'bl_wheel', 'live', 'global[159:211] discard histogram') 134
+  ('v31_hc32', 'bl_wheel', 'live', 'global[230:232] draw outs') 129
+  ('v3_hc8', 'bl_fish', 'chicot', 'global[159:211] discard histogram') 160
+  ('v3_hc8', 'bl_fish', 'chicot', 'global[230:232] draw outs') 159
+  ('v3_hc8', 'bl_fish', 'flag', 'global[159:211] discard histogram') 160
+  ('v3_hc8', 'bl_fish', 'flag', 'global[230:232] draw outs') 159
+  ('v3_hc8', 'bl_fish', 'live', 'global[159:211] discard histogram') 40
+  ('v3_hc8', 'bl_fish', 'live', 'global[230:232] draw outs') 39
+  ('v3_hc8', 'bl_house', 'chicot', 'global[159:211] discard histogram') 160
+  ('v3_hc8', 'bl_house', 'chicot', 'global[230:232] draw outs') 159
+  ('v3_hc8', 'bl_house', 'flag', 'global[159:211] discard histogram') 120
+  ('v3_hc8', 'bl_house', 'flag', 'global[230:232] draw outs') 114
+  ('v3_hc8', 'bl_house', 'live', 'global[159:211] discard histogram') 120
+  ('v3_hc8', 'bl_house', 'live', 'global[230:232] draw outs') 114
+  ('v3_hc8', 'bl_mark', 'chicot', 'global[159:211] discard histogram') 160
+  ('v3_hc8', 'bl_mark', 'chicot', 'global[230:232] draw outs') 159
+  ('v3_hc8', 'bl_mark', 'flag', 'global[159:211] discard histogram') 160
+  ('v3_hc8', 'bl_mark', 'flag', 'global[230:232] draw outs') 160
+  ('v3_hc8', 'bl_mark', 'live', 'global[159:211] discard histogram') 126
+  ('v3_hc8', 'bl_mark', 'live', 'global[230:232] draw outs') 126
+  ('v3_hc8', 'bl_wheel', 'chicot', 'global[159:211] discard histogram') 160
+  ('v3_hc8', 'bl_wheel', 'chicot', 'global[230:232] draw outs') 159
+  ('v3_hc8', 'bl_wheel', 'flag', 'global[159:211] discard histogram') 160
+  ('v3_hc8', 'bl_wheel', 'flag', 'global[230:232] draw outs') 155
+  ('v3_hc8', 'bl_wheel', 'live', 'global[159:211] discard histogram') 134
+  ('v3_hc8', 'bl_wheel', 'live', 'global[230:232] draw outs') 129

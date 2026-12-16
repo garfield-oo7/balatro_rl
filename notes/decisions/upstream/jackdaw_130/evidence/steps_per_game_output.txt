@@ -1,0 +1,23 @@
+games 3000
+act BuyAndUse                                     11567     3.86/game
+act BuyCard                                       22319     7.44/game
+act CashOut                                       39423    13.14/game
+act Discard                                       31052    10.35/game
+act NextRound                                     39423    13.14/game
+act OpenBooster                                   21939     7.31/game
+act PickPackCard                                  23757     7.92/game
+act PlayHand                                     100376    33.46/game
+act RedeemVoucher                                  1034     0.34/game
+act Reroll                                        31499    10.50/game
+act SelectBlind                                   42423    14.14/game
+act SellConsumable                                  282     0.09/game
+act SellJoker                                     13407     4.47/game
+act SkipBlind                                     14514     4.84/game
+act SkipPack                                       3353     1.12/game
+act UseConsumable                                  1299     0.43/game
+agent_steps                                      397667   132.56/game
+hand-play steps                                  131577    43.86/game
+hand-play steps, >=2 jokers at entry             115288    38.43/game
+hand_decisions                                   131577    43.86/game
+plays                                            100376    33.46/game
+rows steps                                       410577   136.86/game

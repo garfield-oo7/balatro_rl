@@ -1,0 +1,16 @@
+                                                             wheel   house    mark    fish   total
+at least one play                                              736     795     715     722    2968
+blinds                                                         736     795     715     722    2968
+consistent                                                     736     795     715     722    2968
+decisions after a play, before or at the first discard         735     933     839     529    3036
+first action a play                                            636     791     641     566    2634
+first action a play, and the round went on                     478     665     512     365    2020
+game-copies facing it                                          736     795     715     722    2968
+game-copies with a play-first round                            636     791     641     566    2634
+no discard in the round                                        475     457     476     400    1808
+with a hand event                                                1       2       2       2       7
+games                                                      3000
+blinds                                                     42423
+blinds consistent                                          42423
+game-copies facing any of the four                         2074
+game-copies with a play-first round vs any                 1912

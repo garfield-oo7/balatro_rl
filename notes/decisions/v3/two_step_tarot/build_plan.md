@@ -317,11 +317,13 @@ which matters only for Perishable jokers at Orange Stake and above (owner, 16 De
 
 ## Evaluation and tooling
 
-**Route** (open: owner). Training runs on the native route. Evaluation today runs on the Python route.
-- Recommended: build a small adapter that evaluates on the native route, and check it game for game against the
-  Python route on the No-AO baseline. Then build each version once, natively.
-- The alternative is to keep both routes, with a lockstep parity test for each version. In a lockstep parity test the
-  two routes play the same game step by step and must agree on every observation, mask and committed action.
+**Route** (decided, owner 16 Dec, about 21:00 SGT, `decisions.md` row "Evaluation route"). Training runs on the
+native route. New versions are scored on the native (Rust) route only, through an adapter that feeds the same
+recorders. Before that, the adapter is checked once, game for game, against the Python route on the No-AO baseline.
+The Python scoring route is retired for new work; old results keep it.
+- Engine upgrade to jackdaw 1.3.0, with both routes upgraded before that check:
+  `notes/decisions/upstream/jackdaw_130/plan.md`.
+- So each version is built once, natively. No per-version lockstep parity test with the Python route is needed.
 - The native env has the data the adapter needs. Its snapshot JSON equals the Python Game state at every step of an
   18-step lockstep game. The recorders use about 21 Python-route objects through the RunWrapper, so the adapter gives
   `NativeEnv` a RunWrapper-shaped face. The run identity would record the native build, not the official wheel, so
@@ -400,8 +402,7 @@ night and Hand moves with Joker moves on the next. Three a night only if the spe
   sub-steps, which under gamma 0.99 would scale later rewards by about 0.74. Recommended: yes to both. It is a
   trainer change, used by every version except the No-AO baseline. Explained in the owner's page
   `~/scratch/visuals/balatro_rl/move-discounting.html` (outside git).
-- Evaluation route: a native adapter checked game for game against the Python route on the No-AO baseline
-  (recommended), or both routes with parity. Explained in `~/scratch/visuals/balatro_rl/evaluation-route.html`.
-
 Decided on 16 Dec and removed from this list: the hand cap (cards plus two), the joker cap (jokers plus five), the
-comparison point (30M steps), and the A2 evaluation (not needed).
+comparison point (30M steps), the A2 evaluation (not needed), and the evaluation route (native route only, after one
+game-for-game check against the Python route on the No-AO baseline; owner, about 21:00 SGT). The engine upgrade that
+comes first: `notes/decisions/upstream/jackdaw_130/plan.md`.
