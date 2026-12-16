@@ -11,7 +11,9 @@ update moved the chosen action's probability by more than 20%. PPO stops pushing
 updates press against PPO's brake. The **trunk** is the shared middle of the network. Its output is the **latent**, a
 list of 256 numbers in v3.1 and 128 in A2. A **head** turns the latent into scores for one kind of action. v3.1 has a
 hand head, a shop head and `action_net`. A tanh unit is **saturated** when it sits near -1 or +1 and stops responding
-to small input changes. **LayerNorm** rescales a list of numbers to mean 0 and spread 1.
+to small input changes. **LayerNorm** rescales a list of numbers to mean 0 and spread 1. **Held-out** decisions are
+ones the update did not train on. The **entropy bonus** is a training term that rewards spread-out choices, to keep
+the agent exploring.
 
 ## 1. The result
 
@@ -41,7 +43,7 @@ A2 twins as 126 / 149 / 133. The files say s1 133, s3 126.
    equal at 1M and 3 times A2's from 10M to 25M (T Q1, Q5). (measured)
 3. **The sensitivity sits in the latent and the heads.** v3.1's latent norm on hand decisions grows from 30 at 1M to
    96 at 20M. A2's stays at 17-19, and the wider layer explains only a factor of 1.4. A 1% random nudge to the latent
-   moves v3.1's policy 6.4 times as much as A2's in hand play at 10M, 8.3 times in the shop, 10-19 times later.
+   moves v3.1's policy 6.4 times as much as A2's in hand play at 10M, 8.4 times in the shop, 10-19 times later.
    84-92% of v3.1's head units are saturated from 10M on (T Q4, Q5). (measured) Saturation makes a unit less
    responsive, so T points at the latent's size and the growing weights that feed it into the heads. (inferred)
 4. **One design fact links T and C.** v3.1's shop head sees the game only through the latent. A2's shop head also
@@ -84,9 +86,6 @@ A2 twins as 126 / 149 / 133. The files say s1 133, s3 126.
   explains a third of the late Boss gap (B; reading inferred).
 - **Drop C's "fit with the curves" bullet.** It compares blinds beaten at 5M, when s1 and s2 had 0 skips. That is the
   metric error of section 6. On top Boss ante v3.1 was already behind at 5M, 3.77 against 3.96 (B section 7).
-- **Large updates, frozen habits.** Blind-select KL is small in both runs. From 2M on the gradient direction is mostly
-  noise in both (cosine between batch halves -0.06 to 0.04 for v3.1), so a larger step is mostly a larger noise step
-  (T Q5; reading inferred). Selling and skipping depend on money, tags and the board, which v3.1 reads weakly. Untested.
 - **Single-copy evidence.** C's trunk-input numbers are s1 only. The same file shows A2's trunk already responding to
   `global` 3.1 times as strongly at 1M, while v3.1 still led (`C/data/terms_s1.json`). That fits a gap that matters
   only in later antes, but does not show it.
@@ -98,8 +97,8 @@ A2 twins as 126 / 149 / 133. The files say s1 133, s3 126.
 
 | # | Explanation | For | Against |
 |---|---|---|---|
-| 1 | **The learning rate is effectively too high for v3.1's network.** The unnormalised latent grows, the heads become 6-19 times as sensitive, and the same parameter step moves the policy 3 times as far, mostly as noise and batch-fitting. | KL and clip fraction separate first, at 2M, before ante at 4M. KL per squared step goes from 1x to 3x A2's. Held-out share 0.62-0.78 against 0.85-0.96. Hand flip-back 24% against 15%. (T, measured, 3 copies) | v3.1 led at 1-2.25M with KL 1.5 times A2's. After 3M its ante gain stays at 0.05-0.10 per 1M while its KL ranges from 0.014 to 0.034. At 25-30M its KL was 0.014, A2's level at 5M, and it gained 0.07 per 1M, but the learning rate and entropy bonus were lower then. KL does not order the copies. Untested. |
-| 2 | **The actor reads key information weakly or not at all, by design.** The trunk responds to `global`, `v3` and `hand_summary` 2.6-3 times more weakly. The shop head reads only the latent. No menus reach the trunk. | Fits where v3.1 loses: late antes, where money and the build decide, and Bosses whose rule must be read (no discard before The Needle's one hand). More discards on identical states. Same hand type scores 8-14% less at equal board counts. (C and B, measured; link inferred) | Trunk mix is s1 only. The gap was already 3.1x at 1M while v3.1 led. When a play clears the blind, v3.1 plays one 97-98% of the time against 90-93%. Untested. |
+| 1 | **The learning rate is effectively too high for v3.1's network.** The unnormalised latent grows, the heads become 6-19 times as sensitive, and the same parameter step moves the policy 3 times as far, mostly as noise and batch-fitting. | Section 2 items 1-3 and 5: KL separates first, at 2M. KL per squared step 1x to 3x A2's. Lower held-out share, more hand flip-back. (T, measured, 3 copies) | v3.1 led at 1-2.25M with KL 1.5 times A2's. After 3M its ante gain stays at 0.05-0.10 per 1M while its KL ranges from 0.014 to 0.034. At 25-30M its KL was 0.014, A2's level at 5M, and it gained 0.07 per 1M, but the learning rate and entropy bonus were lower then. KL does not order the copies. Untested. |
+| 2 | **The actor reads key information weakly or not at all, by design.** The trunk responds to `global`, `v3` and `hand_summary` 2.6-3 times more weakly. The shop head reads only the latent. No menus reach the trunk. | Section 2 items 4-6: fits where v3.1 loses, in late antes where money and the build decide, and at Bosses whose rule must be read. (C and B, measured; link inferred) | Trunk mix is s1 only. The gap was already 3.1x at 1M while v3.1 led. When a play clears the blind, v3.1 plays one 97-98% of the time against 90-93%. Untested. |
 | 3 | **Shop and skip habits lock in early, one per copy.** | s1 sells 0.07 jokers per game per ante against 0.99-1.39. s2 never skips. Both by 10M. (B, measured) | Explains the spread between copies more than the gap. s2 and s3 buy and sell within A2's range and still lose 9.5-11.3 points. Likely a symptom of 1 or 2 (inferred). |
 | 4 | **The hand head starts slowly.** Zero output layer, 33% of units saturated at step 0. | Lag of 50k-100k steps up to 700k (`kl_analysis`, C section 6, measured) | Closed by about 800k. v3.1 then led until 2.25M. |
 
@@ -119,7 +118,7 @@ N1 is the cheapest way to separate them.
 | Hands above 8 cards | Those games won 2.6% against 2.7% | B 4 |
 | Hand-type choice | Same type from the same eight cards in 565 of 601 deals | B 4 |
 | New ways to die, one bad copy | Same six killer Bosses; every copy lost 9.5-12.0 points | B 1, 2 |
-| Tarot, pack and voucher use | About the same in both recipes | B 3 |
+| Voucher and planet use | Vouchers 0.02-0.03 per visit against 0.00-0.04; planets before the Ante 5 Boss 4.1 against 3.6 per game. B did not measure Tarot use. | B 3 |
 
 ## 6. Post-mortem on the mid-run KL call
 
@@ -132,15 +131,18 @@ comparison clean.
 
 **What went wrong.**
 
-1. **The yardstick favoured v3.1.** A skipped blind is not "beaten", and A2 skips 2-5 times as often. v3.1 stayed
-   above A2 on training blinds beaten through 12M (8.12 against 7.05 at 10M). Blinds beaten never separates under the
-   strict test, while ante reached separated at 4M (T `log_1m.csv`, `separation.csv`). The watch condition could not
-   fire before about 15M. (measured)
-2. **The trigger could not fire in time.** The curve points ran after training ended (launch log row B15, 16 Dec
-   04:16Z). No mid-run evaluation was scheduled. (measured)
-3. **The right lead had no check.** The note measured that shop and pack took 0.60 of v3.1's KL against A2's 0.37 and
+1. **The condition tripped on its own terms, and nobody re-read it.** v3.1's training blinds beaten went flat from
+   about 4M: 8.06 at 4M, 8.00 at 5M, 8.12 at 10M (T `log_1m.csv`). So "while blinds keep rising" stopped holding by
+   about 5M. (measured)
+2. **The yardstick favoured v3.1 against A2.** A skipped blind is not "beaten", and A2 skips 2-5 times as often. On
+   blinds beaten v3.1 stayed above A2 through 12M (8.12 against 7.05 at 10M), and the measure never separates under
+   the strict test. Ante reached separated at 4M (T `separation.csv`). A comparison against A2 on blinds would not
+   have shown the gap before about 15M. (measured)
+3. **The trigger could not fire in time.** The supervisor runs the curve points only after the final evaluation
+   (`supervisor_v31.sh` lines 108-124). They finished on 16 Dec at 04:16Z (launch log row B15). (measured)
+4. **The right lead had no check.** The note measured that shop and pack took 0.60 of v3.1's KL against A2's 0.37 and
    named churn as the risk. Nothing re-checked it before 30M.
-4. **A rule for one case was reused for another.** "Do not compare `approx_kl` across architectures" was right for
+5. **A rule for one case was reused for another.** "Do not compare `approx_kl` across architectures" was right for
    the first 700k steps, where A2's large KL came from per-slot `action_net` rows. The later rise had another cause.
    (inferred)
 
@@ -159,11 +161,10 @@ approval for that night. Checks N1-N3 are daytime diagnostics on saved data or c
 | N1. v3.1 at 30M against A2's 10M and 15M curve points (similar top Boss ante) on Needle discards, sells, skips and same-type hand scores | Rank 1 against rank 2. If A2 at matched strength already discards before The Needle and v3.1 does not, rank 2 gains. If A2 at 10M plays like v3.1, rank 1 gains. | Minutes | Descriptive. Needle encounters are few, so give counts with intervals. |
 | N2. T's check 3: rescale a checkpoint's latent to A2's size, compensate in `hand_ctx` and `shop_ctx`, rerun `update_probe.py` | Whether the sensitivity follows latent scale or the saturated heads. Picks the fix for a v3.1b. | About 1 hour | Descriptive |
 | N3. Count targeting Tarots offered, bought, picked and used in A2's V3_DEV records | Headroom for two-step targeting. A2 opened 0.18 Arcana packs per game (`build_plan.md`). | Seconds | Defer targeting if they are rare |
-| B. Resume v3.1's 5M checkpoints with the learning rate x0.33, or `target_kl` 0.012, for 5M steps on 3 copies. The logged 5-10M segment is the control: `jobs/v31` keeps resume bundles about 1M apart, and they replay single updates exactly (T Q2). | Rank 1 alone | A third of a night plus 10M curve points. Approval needed. Check that `--resume` accepts a new learning rate. | Stop at 6M if `approx_kl` is above 0.015 (the change did not apply). Pass if 5-10M training ante gain reaches 0.15 per 1M in 2 of 3 copies (original 0.05-0.06) and 10M top Boss ante beats 3.93. Wins at 10M are noise (2 against 8 of 600). A null result does not fully clear rank 1, because habits set before 5M carry over. |
-| B2. As B, plus A2's direct shop context on zero-initialised weights, so the policy starts unchanged | The shop half of rank 2 | As B, plus a code change and one review round | As B. Can share B's night. |
+| B. Resume v3.1's 5M checkpoints with the learning rate x0.33 for 5M steps on 3 copies. The logged 5-10M segment is the control: `jobs/v31` keeps resume bundles about 1M apart, and they replay single updates exactly (T Q2). An optional second arm, B2, adds A2's direct shop context on zero-initialised weights so the policy starts unchanged. B2 needs a code change and one review round. | B: rank 1 alone. B2: the shop half of rank 2. | A third of a night per arm, plus 10M curve points. Approval needed. Check that `--resume` accepts a new learning rate. | Stop B at 6M if `approx_kl` is above 0.015 (the change did not apply). Pass if 5-10M training ante gain reaches 0.15 per 1M in 2 of 3 copies and 10M top Boss ante beats 3.93. The bar is near A2's 0.17 per 1M over 3-6M, at the ante v3.1 had at 5M; v3.1's own was 0.05-0.06. Wins at 10M are noise (2 against 8 of 600). Habits set before 5M carry over, so a null result does not fully clear rank 1. |
 | C. v3.1b from scratch: LayerNorm on the latent, A2's shop context, a pooled play and discard menu summary in the trunk, flat keys scaled before the trunk LayerNorm | Whether a fixed entity network matches A2 | 2 nights plus evaluation; build and review first | Curve evaluations at 5M and 10M during the run. Stop at 5M if mean training ante trails A2's 3.82 by more than 0.3 and `approx_kl` is above twice A2's. Four changes at once cannot say which one helped. |
 | D. Stay on A2 | The pre-registered default. A2 was still rising at 30M (84 to 94 curve wins of 600 from 25M to 30M). | +20M steps to 50M; A2 is the cheaper network | Stop extending if 50M is not 3 points above 13.6% with 2 of 3 copies higher |
-| E. Two-step Tarot targeting | Planned against v3.1. That base wins 2.7% and failed its rule, so a result there says little about the best network. | 2 nights for 30M on 3 copies | Re-base on A2 and compare with A2 on the same seeds. On A2 the second step needs a per-card encoder, because A2 flattens hand cards (C section 1; inferred). Its build state is outside these tracks, and `git branch -a` shows no branch for it. Run N3 first. |
+| E. Two-step Tarot targeting | Planned against v3.1. That base wins 2.7% and failed its rule, so a result there says little about the best network. | 2 nights for 30M on 3 copies | Re-base on A2 and compare with A2 on the same seeds. On A2 the second step needs a per-card encoder, because A2 flattens hand cards (C section 1; inferred). Its build state is outside these tracks, and neither `git branch -a` nor `git worktree list` shows a branch or worktree for it. Run N3 first. |
 
 **Recommendation.** Keep A2 as the base, as `hypothesis.md` row 3 says. Today, run N1, N2 and N3. They need no
 approved compute and decide what deserves a night. Tonight, with the owner's approval, run B, with B2 if it is built
