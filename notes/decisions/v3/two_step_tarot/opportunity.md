@@ -19,7 +19,8 @@ engine weights), **inferred** (a reading of the numbers).
      8-card hand. This is where two-step targeting applies.
   2. **Held Tarot in hand play.** A Tarot kept in a consumable slot, used during a blind (or inside an Arcana pack).
      A2 scores these actions by table index, with no description of the target cards (`build_plan.md` section 6).
-     Two-step targeting as designed does not touch this site.
+     Two-step targeting as first designed did not touch this site; the owner added it to arm T on 16 Dec
+     (`build_plan.md`).
   3. **Shop Buy and Use.** Never a targeting use. jackdaw allows a targeting use only in the states SelectingHand,
      TarotPack, SpectralPack and PlanetPack (`jackdaw-core/src/consumables.rs` `can_use_consumeable_with`), and
      Buy and Use is legal only in the shop (`legal.rs` `shop_actions`). The 120 shop `UseConsumable` Tarot events
@@ -82,7 +83,7 @@ Full table in `count_output.txt`.
   may be what A2 has not learned.
 - **Held Tarots are mostly sold.** Of 313 held targeting Tarots that A2 got rid of, 228 (73%) were sold and 85 used.
   This is the one measured "had it and declined it". Only 18 were bought; where the rest came from (Emperor, Purple
-  Seal, Cartomancer and the like) is not in the record. This is site 2, which two-step targeting as designed does not
+  Seal, Cartomancer and the like) is not in the record. This is site 2, which two-step targeting as first designed did not
   change.
 
 ## Gaps in the record
