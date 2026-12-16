@@ -1,0 +1,122 @@
+games 3000, shop visits 39423 (13.14/game)
+
+## per copy
+v3_0_short_s1 {'games': 1000, 'wins': 133, 'visits': 14134, 'sold_targeting': 104, 'bought_other_tarot': 16, 'arcana_open': 123, 'arcana_with_targeting_pick': 93, 'hand_targeting_use': 19}
+v3_0_short_s2 {'games': 1000, 'wins': 149, 'visits': 12907, 'arcana_open': 93, 'arcana_with_targeting_pick': 75, 'bought_targeting': 2, 'sold_targeting': 78, 'hand_targeting_use': 18}
+v3_0_short_s3 {'games': 1000, 'wins': 126, 'visits': 12382, 'arcana_open': 407, 'arcana_with_targeting_pick': 245, 'sold_targeting': 46, 'bought_targeting': 16, 'bought_other_tarot': 12, 'hand_targeting_use': 41}
+
+## open
+  arcana: 528  (0.176/game)
+  buffoon: 7660  (2.553/game)
+  celestial: 13291  (4.430/game)
+  from_skip_tag: 2085  (0.695/game)
+  spectral: 89  (0.030/game)
+  standard: 371  (0.124/game)
+
+## tag_pack_kind
+  arcana: 95  (0.032/game)
+  buffoon: 477  (0.159/game)
+  celestial: 880  (0.293/game)
+  spectral: 31  (0.010/game)
+  standard: 113  (0.038/game)
+  unknown: 489  (0.163/game)
+
+## pack_open
+  arcana/jumbo: 177  (0.059/game)
+  arcana/mega: 56  (0.019/game)
+  arcana/normal: 295  (0.098/game)
+  arcana/tag: 95  (0.032/game)
+  spectral/jumbo: 7  (0.002/game)
+  spectral/normal: 82  (0.027/game)
+  spectral/tag: 31  (0.010/game)
+
+## pack_outcome
+  ('arcana', 'picked >=1 targeting'): 413  (0.138/game)
+  ('arcana', 'picked non-targeting only'): 173  (0.058/game)
+  ('arcana', 'picked nothing'): 37  (0.012/game)
+  ('spectral', 'picked >=1 targeting'): 44  (0.015/game)
+  ('spectral', 'picked non-targeting only'): 71  (0.024/game)
+  ('spectral', 'picked nothing'): 5  (0.002/game)
+
+## pack_picks
+  ('arcana', 'non-targeting'): 279  (0.093/game)
+  ('arcana', 'skip'): 54  (0.018/game)
+  ('arcana', 'targeting'): 475  (0.158/game)
+  ('spectral', 'non-targeting'): 71  (0.024/game)
+  ('spectral', 'skip'): 8  (0.003/game)
+  ('spectral', 'targeting'): 44  (0.015/game)
+
+## pack_ante
+  ('arcana', 1): 8  (0.003/game)
+  ('arcana', 2): 45  (0.015/game)
+  ('arcana', 3): 32  (0.011/game)
+  ('arcana', 4): 61  (0.020/game)
+  ('arcana', 5): 75  (0.025/game)
+  ('arcana', 6): 109  (0.036/game)
+  ('arcana', 7): 169  (0.056/game)
+  ('arcana', 8): 124  (0.041/game)
+  ('spectral', 2): 12  (0.004/game)
+  ('spectral', 3): 11  (0.004/game)
+  ('spectral', 4): 12  (0.004/game)
+  ('spectral', 5): 18  (0.006/game)
+  ('spectral', 6): 24  (0.008/game)
+  ('spectral', 7): 29  (0.010/game)
+  ('spectral', 8): 14  (0.005/game)
+
+## hand_use_ante
+  1: 1  (0.000/game)
+  2: 1  (0.000/game)
+  3: 5  (0.002/game)
+  4: 2  (0.001/game)
+  5: 11  (0.004/game)
+  6: 19  (0.006/game)
+  7: 26  (0.009/game)
+  8: 13  (0.004/game)
+
+## Buy and Use by set (shop only; never a targeting use)
+  Planet: 8561 (2.854/game)
+  Tarot: 3006 (1.002/game)
+
+## per consumable kind (targeting kinds marked *)
+  key                      pick_arcana  pick_arcana_ta   pick_spectral  pick_spectral_    used_in_hand    used_in_pack          bought            sold
+* c_magician                        62              17               0               0               0               2              14              27
+* c_world                           69              27               0               0              10               1               1              12
+* c_empress                         60               9               0               0               2               0               3              27
+* c_heirophant                      31               5               0               0               4               0               0              29
+* c_star                            23              17               0               0               7               1               0              16
+* c_chariot                         28               4               0               0               3               1               0               7
+* c_sun                             14               5               0               0              13               1               0               9
+* c_tower                           16               4               0               0               5               0               0              14
+* c_death                            5              11               0               0               7               0               0              13
+* c_strength                        19               4               0               0               1               1               0              11
+* c_moon                             7               7               0               0               7               0               0              13
+* c_justice                          0               5               0               0               5               0               0              17
+* c_devil                           11               1               0               0               3               0               0              11
+* c_hanged_man                       8               4               0               0               3               0               0               9
+* c_lovers                           2               0               0               0               8               0               0              13
+* c_aura                             0               0               7               4               0               0               0               0
+* c_trance                           0               0               7               2               0               0               0               0
+* c_talisman                         0               0               8               1               0               0               0               0
+* c_cryptid                          0               0               7               0               0               0               0               0
+* c_deja_vu                          0               0               4               2               0               0               0               0
+* c_medium                           0               0               2               0               0               0               0               0
+  c_wheel_of_fortune                72              21               0               0               0               0               0               0
+  c_fool                            52              17               0               0               0               0               0               0
+  c_temperance                      34              11               0               0               0               0               0               0
+  c_judgement                        4               9               0               0               0               0              28               0
+  c_hermit                          12               7               0               0               0               0               0               0
+  c_grim                             0               0              10               4               0               0               0               0
+  c_high_priestess                   9               2               0               0               0               0               0               0
+  c_incantation                      0               0               8               2               0               0               0               0
+  c_ectoplasm                        0               0               9               1               0               0               0               0
+  c_immolate                         0               0               7               3               0               0               0               0
+  c_emperor                          6               3               0               0               0               0               0               0
+  c_familiar                         0               0               5               3               0               0               0               0
+  c_sigil                            0               0               6               2               0               0               0               0
+  c_ouija                            0               0               3               5               0               0               0               0
+  c_wraith                           0               0               1               2               0               0               0               0
+  c_base                             0               2               0               0               0               0               0               0
+  c_earth                            0               2               0               0               0               0               0               0
+  c_mercury                          0               1               0               0               0               0               0               0
+  c_uranus                           0               1               0               0               0               0               0               0
+  TARGETING TOTAL                  355             120              35               9              78               7              18             228
