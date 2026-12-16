@@ -149,22 +149,17 @@ small fix. Rules:
 - If the same tests keep being rerun, stop and find out why (a plan that asks for too much, review rounds that each
   change code), write it down, and fix the process rather than run again.
 
-## Joker reorder: never drop it (owner, 22 Nov 2026)
+## Joker order: the network learns it (owner, 16 Dec 2026; replaces the 22 Nov AO rule)
 
-The scripted joker reorder at the shop exit (AO, flag `ao=True` in `scripts/rust_scripted_shop.py` `ARMS`) is worth
-+0.31 blinds per game (lab notebook entry 47). Every baseline, treatment and evaluation route keeps it, as AO or a
-better version such as AO2 (`ao2=True`). Rules:
-- A new arm sets `ao` or `ao2`. Only the owner can waive this for an arm, with explicit sign-off. No reviewer can.
-- The arms without a reorder are the 16 legacy arms in `scripts/ao_check.py` `LEGACY_NO_REORDER_ARMS`: A, B, C and
-  the other arms from before AO, plus LH, LH2 and OH, which tested a rule on its own. They exist only to re-check old
-  results. Adding to that set needs the owner's sign-off.
-- `tests/test_ao_rule.py` fails when an arm outside the legacy set lacks `ao` and `ao2`, when the legacy set changes,
-  or when a route constant (`ROUND27_ARMS`, `ROUND28_ARMS`, `ROUND29_ARMS`, `ROUND29_ROUTE_ARMS` and the others it
-  scans) names an arm without a reorder.
-- `scripts/ao_check.py OUT` fails a finished panel output when an arm has no `ao_log` stream or no reorder event (a
-  logged firing with `changed` 1) in all its games. `scripts/finalize_panel.py` runs the same check and refuses to
-  finalize such an output unless the arm is a legacy arm.
-- Swapping AO2 into a baseline needs its own AO2 vs AO test first.
+Owner: "There should be no scripts at all anywhere ... that dictates game being played in any way." The scripted
+joker reorder at the shop exit (AO, AO1, AO2) is retired for new work. Every new arm, baseline and evaluation route
+runs with no reorder, and the network orders the jokers itself through its own move actions (arm J,
+`notes/decisions/v3/two_step_tarot/`).
+- Results trained or evaluated with AO (every round before 16 Dec, v3.0, A, A2, v3.1, the L and S tests) stay as they
+  are; their write-ups say AO was on. A comparison with one of them changes AO and the treatment together unless the
+  plan adds a no-AO baseline.
+- `tests/test_ao_rule.py`, `scripts/ao_check.py` and `scripts/finalize_panel.py` still enforce the old rule; the build
+  that retires AO updates them, and until then they guard only the old routes.
 
 ## After every training run
 
@@ -204,8 +199,7 @@ Compute), and moving to Blue Deck (tell the owner first).
 
 **The network learns everything (owner, 12 Dec 2026).** The v3 reset trains new networks from scratch that make every
 decision themselves, joker buying included. Do not add scripts that change what the agent does in the game (lookahead
-hand play, scripted rerolls or swaps, and the like). The one exception is the joker reorder AO, kept by the owner's
-choice (see "Joker reorder"). The plan is Neon's `notes/decisions/v3/ADVICE.md`, accepted as written.
+hand play, scripted rerolls or swaps, joker reordering, and the like); see "Joker order". The plan is Neon's `notes/decisions/v3/ADVICE.md`, accepted as written.
 
 ## The advisor
 
