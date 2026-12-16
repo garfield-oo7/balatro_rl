@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 pytest.importorskip("jackdaw._core")
 pytest.importorskip("balatro_native")
 
-from test_v3_trainer import RECIPE, run_folder, run_main  # noqa: E402
+from test_v3_trainer import NO_AO, RECIPE, run_folder, run_main  # noqa: E402
 
 import v3_eval as ve  # noqa: E402
 
@@ -25,12 +25,12 @@ SMALL = {"--n-envs": "2", "--n-steps": "64", "--batch-size": "64", "--n-epochs":
 DROP = ("--stop-at", "--keep-ckpt")
 
 
-def tiny_recipe(name: str) -> list[str]:
+def tiny_recipe(name: str, recipe: list[str] = RECIPE) -> list[str]:
     argv, i = [], 0
-    while i < len(RECIPE):
-        a = RECIPE[i]
-        has_value = i + 1 < len(RECIPE) and not RECIPE[i + 1].startswith("--")
-        value = RECIPE[i + 1] if has_value else None
+    while i < len(recipe):
+        a = recipe[i]
+        has_value = i + 1 < len(recipe) and not recipe[i + 1].startswith("--")
+        value = recipe[i + 1] if has_value else None
         i += 2 if has_value else 1
         if a in DROP:
             continue
@@ -39,15 +39,29 @@ def tiny_recipe(name: str) -> list[str]:
     return argv
 
 
-@pytest.fixture(scope="module")
-def trained(tmp_path_factory):
-    root = tmp_path_factory.mktemp("v3int")
+def train_tiny(root: Path, name: str, recipe: list[str]) -> Path:
     mpatch = pytest.MonkeyPatch()
     try:
-        run_main(mpatch, root, tiny_recipe("v3int_s1"))
+        run_main(mpatch, root, tiny_recipe(name, recipe))
     finally:
         mpatch.undo()
-    return run_folder(root, "v3int_s1")
+    return run_folder(root, name)
+
+
+def play_tiny(run: Path, out: Path) -> dict:
+    specs = ve.copy_specs([run / "final.zip"])
+    saved = dict(ve.BLOCKS)
+    ve.BLOCKS["V3_INT_TEST"] = 1098090
+    try:
+        return ve.play(specs, "V3_INT_TEST", 2, out, workers=1, chunks=1, mp_context=mp.get_context("spawn"))
+    finally:
+        ve.BLOCKS.clear()
+        ve.BLOCKS.update(saved)
+
+
+@pytest.fixture(scope="module")
+def trained(tmp_path_factory):
+    return train_tiny(tmp_path_factory.mktemp("v3int"), "v3int_s1", RECIPE)
 
 
 def test_tiny_v3_run_records_the_v3_recipe(trained):
@@ -62,20 +76,28 @@ def test_tiny_v3_run_records_the_v3_recipe(trained):
 
 
 def test_v3_eval_plays_the_v3_model_on_the_python_route(trained, tmp_path):
-    specs = ve.copy_specs([trained / "final.zip"])
-    saved = dict(ve.BLOCKS)
-    ve.BLOCKS["V3_INT_TEST"] = 1098090
-    try:
-        data = ve.play(specs, "V3_INT_TEST", 2, tmp_path / "out", workers=1, chunks=1, mp_context=mp.get_context("spawn"))
-    finally:
-        ve.BLOCKS.clear()
-        ve.BLOCKS.update(saved)
+    data = play_tiny(trained, tmp_path / "out")
     (r,) = data["results"]
     assert r["arm"] == "V3AO1" and [x["seed"] for x in r["rows"]] == [1098090, 1098091]
     assert r["identity"]["obs"]["trained_obs_version"] == "v3"
     assert all(x["masked_taken"] == 0 and not x["dead_end"] for x in r["rows"])
     assert all(sum(m["actions"].values()) == m["agent_steps"] > 0 for m in r["mech"])
     assert "ao_log" in r
+
+
+def test_no_ao_baseline_trains_without_a_layer_and_evaluates_with_arm_v3(tmp_path_factory):
+    """The No-AO baseline end to end at unit size: the real trainer with NO_AO's flags records no joker layer, and
+    v3_eval plays its model with arm V3, which ao_check accepts as a no-reorder arm."""
+    import ao_check
+    root = tmp_path_factory.mktemp("v3int_noao")
+    run = train_tiny(root, "v3noao_s1", NO_AO)
+    m = json.loads((run / "manifest.json").read_text())
+    assert "joker_layer" not in m["args"] and "joker_layer" not in m and m["effective"]["v3"]["joker_layer"] is None
+    data = play_tiny(run, root / "out")
+    (r,) = data["results"]
+    assert r["arm"] == "V3" and [x["seed"] for x in r["rows"]] == [1098090, 1098091]
+    assert all(x["masked_taken"] == 0 and not x["dead_end"] for x in r["rows"])
+    assert (root / "out/ckpt/v3noao_s1_V3.jsonl").is_file() and ao_check.failures(data) == []
 
 
 def test_the_trainer_logs_the_v3_gate_counters():

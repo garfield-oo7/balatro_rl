@@ -268,6 +268,19 @@ def test_recipe_command_lines_parse():
     assert {k for k in vars(v3) if vars(v3)[k] != vars(a2)[k]} == {"gamma", "gae_lambda", "run_name"}
 
 
+# No-AO baseline (owner, 16 Dec 2026): A2 with AO switched off (no --joker-layer), copies v3_noao_s1..s3 on seeds 1..3,
+# so the same deal streams as A2. v3_eval plays it with arm V3.
+NO_AO = [a for a in ABLATION_A2 if a not in ("--joker-layer", "ao1")]
+NO_AO[NO_AO.index("v3_0_short_s1")] = "v3_noao_s1"
+
+
+def test_no_ao_recipe_is_a2_without_the_joker_layer():
+    a2, no_ao = vars(parse(ABLATION_A2)), vars(parse(NO_AO))
+    assert ABLATION_A2[ABLATION_A2.index("--joker-layer") + 1] == "ao1" and "--joker-layer" not in NO_AO
+    assert (no_ao["run_name"], no_ao["seed"], "joker_layer" in no_ao) == ("v3_noao_s1", 1, False)
+    assert {k for k in a2.keys() | no_ao.keys() if a2.get(k) != no_ao.get(k)} == {"joker_layer", "run_name"}
+
+
 V31 = [*ABLATION_A2, "--hand-cap", "32"]                                 # v3.1 build plan 4: A2 + v31 + hand_cap 32
 V31[V31.index("--policy") + 1] = "v31"
 V31[V31.index("v3_0_short_s1")] = "v3_1_s1"
@@ -555,6 +568,23 @@ def test_n4_with_the_v3_episode_rules(monkeypatch, tmp_path):
     B = n4_stop_and_resume(monkeypatch, tmp_path, [*argv, *S3_ARGS])
     eff = json.loads((B / "manifest.json").read_text())["recoveries"][-1]["effective"]["v3"]
     assert eff["reward_mode"] == ["v3", "v3"] and eff["shop_visit_cap"] == [30, 30] and eff["max_steps"] == [1000, 1000]
+
+
+def test_n4_no_ao_with_the_v3_episode_rules(monkeypatch, tmp_path):
+    """N4 for the No-AO baseline's flags (obs v3, v3 reward, visit cap 30, no joker layer): the trainer, the moves
+    recorder and the resume bundle run with no layer, and the manifest records none."""
+    if not (HAS_SETTER and has_obs_v3()):
+        pytest.skip("needs S0's obs v3 module with set_episode_count")
+    argv = [a if a != "v2" else "v3" for a in BASE if a not in ("--joker-layer", "ao1")]
+    argv[argv.index("--actions") + 1] = str(env_of("v3")["actions"])
+    B = n4_stop_and_resume(monkeypatch, tmp_path, [*argv, *S3_ARGS])
+    man = json.loads((B / "manifest.json").read_text())
+    assert all("joker_layer" not in e["args"] for e in (man, *man["recoveries"])) and "joker_layer" not in man
+    assert all(e["effective"]["v3"]["joker_layer"] is None for e in (man, *man["recoveries"]))
+    import v3_eval as ve
+    assert {ve.manifest_arm(e["args"], "B") for e in (man, *man["recoveries"])} == {"V3"}     # evaluated with arm V3
+    assert v3t.load_bundle(B / "ckpt/ppo_768_steps.zip")["joker_layer"] is None
+    assert not (B / "joker_layer.jsonl").exists()
 
 
 @NEEDS_HAND_CAP
