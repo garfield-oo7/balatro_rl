@@ -546,6 +546,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--hand-cap", type=int, choices=(8, 32), default=argparse.SUPPRESS, help="v3.1: hand rows of obs v3 "
                    "(32 adds hand_refs; --policy v31 needs 32, --policy v3 takes 8). Absent = 8, and the manifest "
                    "stays as before")
+    # v3.1 tests L and S (notes/decisions/v3/v31_tests/hypothesis.md). Absent from args unless given, so every earlier
+    # manifest and argument list is unchanged; V31Policy builds exactly as before without them.
+    p.add_argument("--v31-latent-norm", action="store_true", default=argparse.SUPPRESS, help="--policy v31: LayerNorm "
+                   "on the actor latent before every actor head (arm L)")
+    p.add_argument("--v31-shop-direct", action="store_true", default=argparse.SUPPRESS, help="--policy v31: the shop "
+                   "head's context reads A2's direct inputs (arm S)")
     p.add_argument("--gae-lambda", type=float, default=argparse.SUPPRESS, help="GAE lambda (absent: SB3's 0.95)")
     p.add_argument("--lr-schedule", choices=V3_LR_KINDS, default=argparse.SUPPRESS, help="v3: --lr to --lr-final over "
                    "--schedule-steps, keyed on num_timesteps (absent: constant)")
@@ -572,6 +578,7 @@ V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "line
 V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "norm_reward", "stop_at", "ckpt_updates",
            "hand_cap")
+V31_OPTIONS = {"v31_latent_norm": "latent_norm", "v31_shop_direct": "shop_direct"}   # flag -> V31Policy kwarg
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
 V3_REFUSED = ("raw", "legacy_encoding", "hand_features", "scored_menu", "shop_swaps", "am_rule", "pack_rules", "freeze_trunk",
@@ -597,6 +604,8 @@ def v3_policy_class(args):
 
 def check_v3_args(p, args) -> None:
     """v3.0: the flags the recipe needs, the combinations it refuses, the divisibility check."""
+    if getattr(args, "policy", None) != "v31" and [f for f in V31_OPTIONS if hasattr(args, f)]:
+        p.error(f"{', '.join('--' + f.replace('_', '-') for f in V31_OPTIONS if hasattr(args, f))} need --policy v31")
     if not is_v3(args):
         if [f for f in V3_ONLY if hasattr(args, f)]:
             p.error(f"{', '.join('--' + f.replace('_', '-') for f in V3_ONLY if hasattr(args, f))} need --policy v3")
@@ -667,6 +676,7 @@ def check_effective_v3(model, args, sched) -> dict:
             "norm_reward": None if vn is None else [vn.norm_obs, vn.norm_reward, vn.clip_reward, vn.gamma],
             "reward_mode": [vec.reward_mode(i) for i in range(n)], "shop_visit_cap": [vec.shop_visit_cap(i) for i in range(n)],
             "max_steps": [int(vec.configured_max_steps(i)) for i in range(n)]}
+    have.update({kw: getattr(model.policy, kw, False) for kw in V31_OPTIONS.values()})
     want = {"policy": V3_POLICIES[args.policy][1], "gamma": args.gamma, "gae_lambda": getattr(args, "gae_lambda", 0.95),
             "n_steps": args.n_steps, "batch_size": args.batch_size, "n_epochs": args.n_epochs, "n_envs": args.n_envs,
             "learning_rate": sched.lr_at(t), "ent_coef": sched.ent_at(t), "obs_version": obs_version(args),
@@ -676,6 +686,7 @@ def check_effective_v3(model, args, sched) -> dict:
             "norm_reward": [False, True, V3_CLIP_REWARD, args.gamma] if getattr(args, "norm_reward", False) else None,
             "reward_mode": [getattr(args, "reward", "legacy")] * n, "shop_visit_cap": [getattr(args, "shop_visit_cap", None)] * n,
             "max_steps": [args.max_steps] * n}
+    want.update({kw: hasattr(args, f) for f, kw in V31_OPTIONS.items()})
     bad = {k: (want[k], have[k]) for k in want if want[k] != have[k]}
     if bad:
         raise SystemExit(f"--policy {args.policy}: the model or env differs from the flags and manifest (want, have): {bad}")
@@ -846,6 +857,7 @@ def policy_kwargs_of(args) -> dict:
         if not (args.scored_menu or args.honest_menu):
             raise SystemExit("--menu-init needs a scored-menu recipe (--scored-menu or --honest-menu)")
         kw["menu_w_init"] = float(args.menu_init)
+    kw.update({k: True for f, k in V31_OPTIONS.items() if hasattr(args, f)})
     return kw
 
 

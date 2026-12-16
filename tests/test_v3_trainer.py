@@ -279,6 +279,29 @@ def test_v31_recipe_is_a2_with_the_policy_and_hand_cap():
     assert {k for k in a2.keys() | v31.keys() if a2.get(k) != v31.get(k)} == {"policy", "hand_cap", "run_name"}
 
 
+# v3.1 tests L and S (notes/decisions/v3/v31_tests/hypothesis.md): V31 plus one flag, run v3_1L_sK / v3_1S_sK
+V31L = [{"v3_1_s1": "v3_1L_s1"}.get(a, a) for a in V31] + ["--v31-latent-norm"]
+V31S = [{"v3_1_s1": "v3_1S_s1"}.get(a, a) for a in V31] + ["--v31-shop-direct"]
+
+
+@pytest.mark.parametrize("arm, flag, run", [(V31L, "v31_latent_norm", "v3_1L_s1"), (V31S, "v31_shop_direct", "v3_1S_s1")])
+def test_v31_arm_recipes_are_v31_with_one_flag(arm, flag, run):
+    v31, a = vars(parse(V31)), vars(parse(arm))
+    assert (a[flag], a["run_name"]) == (True, run)
+    assert {k for k in v31.keys() | a.keys() if v31.get(k) != a.get(k)} == {flag, "run_name"}
+    assert tpb.policy_kwargs_of(parse(arm)) == {tpb.V31_OPTIONS[flag]: True}
+
+
+@pytest.mark.parametrize("flag", ["--v31-latent-norm", "--v31-shop-direct"])
+@pytest.mark.parametrize("policy", [[], ["--policy", "v3"]])
+def test_v31_arm_flags_need_policy_v31(flag, policy, capsys):
+    base = ["--native", "--discard-menu", "--shop-actions", "--seed-in-prefix", "--obs-version", "v3", "--actions", "2304",
+            "--n-envs", "2", "--n-steps", "64", "--batch-size", "64"]
+    with pytest.raises(SystemExit):
+        parse([*base, *policy, flag])
+    assert f"{flag} need --policy v31" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("argv, match", [
     (["--policy", "v31"], "--policy v31 reads obs v3 with --hand-cap 32"),
     (["--policy", "v31", "--hand-cap", "8"], "--policy v31 reads obs v3 with --hand-cap 32"),
@@ -345,6 +368,32 @@ def test_resume_of_a_v31_run_as_a_v3_run_is_refused_before_any_write(monkeypatch
         run_main(monkeypatch, tmp_path, argv)
     err = capsys.readouterr().err
     assert "flags differ from the first launch" in err and "'hand_cap': (32, None)" in err and "'policy': ('v31', 'v3')" in err
+    assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
+
+
+@NEEDS_HAND_CAP
+@pytest.mark.parametrize("flag, kwarg", [("--v31-latent-norm", "latent_norm"), ("--v31-shop-direct", "shop_direct")])
+def test_v31_arm_trains_records_reloads_and_refuses_a_flagless_resume(monkeypatch, tmp_path, capsys, flag, kwarg):
+    """Arms L and S: the flag reaches V31Policy, the manifest's args and effective check; final.zip loads in a fresh
+    process with the option on (its kwargs are saved in the zip); a --resume without the flag is refused before any
+    write."""
+    run_main(monkeypatch, tmp_path, [*v31_argv(), flag, "--n-steps", "32", "--timesteps", "64", "--run-name", "arm"])
+    out = run_folder(tmp_path, "arm")
+    man = json.loads((out / "manifest.json").read_text())
+    other = ({"latent_norm", "shop_direct"} - {kwarg}).pop()
+    assert man["args"][flag[2:].replace("-", "_")] is True
+    assert (man["effective"]["v3"][kwarg], man["effective"]["v3"][other]) == (True, False)
+    load = ("import sys; sys.path.insert(0, sys.argv[1]); from sb3_contrib import MaskablePPO; "
+            "m = MaskablePPO.load(sys.argv[2], device='cpu'); "
+            f"print(type(m.policy).__name__, m.policy.{kwarg}, m.policy.{other}, m.policy_kwargs)")
+    got = subprocess.run([sys.executable, "-c", load, str(ROOT / "scripts"), str(out / "final.zip")], capture_output=True,
+                         text=True, check=True).stdout
+    assert got.split()[:3] == ["V31Policy", "True", "False"]
+    files = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, tmp_path, [*v31_argv(), "--n-steps", "32", "--timesteps", "128", "--run-name", "arm",
+                                         "--resume", str(out / "ckpt/ppo_64_steps.zip")])
+    assert f"'{flag[2:].replace('-', '_')}': (True, None)" in capsys.readouterr().err
     assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
 
 

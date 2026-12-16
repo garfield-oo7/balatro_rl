@@ -44,6 +44,16 @@ The slot features are slot_head.slot_features over the at most five selected car
 layer to the sum of the selected rows. The shop head is V3Policy's layout over [row without KEY, key_emb(KEY)] (P, 139):
 tanh(inp + ctx(latent)[b]) -> tanh(mid 64) -> out 1, out zero at the start. Both run on the packed populated rows only.
 
+Two single-change options (notes/decisions/v3/v31_tests/hypothesis.md), both off by default; off, the policy builds,
+draws its initial weights and computes exactly as before, and a model saved without them loads unchanged:
+
+    latent_norm    LayerNorm(latent) on the actor trunk's output before every actor use (action_net, the hand head's
+                   ctx, the shop head's ctx); the critic path is untouched (arm L)
+    shop_direct    the shop head's ctx reads [latent, global, joker rows, consumable rows, the sum of key_emb over the
+                   held jokers, offer_pool] as A2's shop_head.shop_context does, built from this actor's key_emb and its
+                   own offer encoder `shop_offer` (tanh(Linear([key_emb(key), columns 1-8]), OFFER)), summed and maxed
+                   over the valid offers (arm S)
+
 Models load with MaskablePPO.load as long as this module is importable as `v31_policy` (every script puts scripts/ on
 sys.path).
 """
@@ -59,7 +69,7 @@ from stable_baselines3.common.preprocessing import preprocess_obs
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 
 from scored_menu import ScoredMenuPolicy
-from shop_head import NEG
+from shop_head import E_JOKER, E_SHOP_ITEM, NEG, OFFER
 from slot_head import G_PHASE_HAND, N_CARD_FEATURES
 from v3_policy import MENU_KEYS, REF_KEYS, V3Trunk, is_reference, key_inputs, row_shape, shop_phase, shop_rows
 
@@ -195,7 +205,7 @@ def _score(head: th.nn.ModuleDict, x: th.Tensor, latent: th.Tensor, b: th.Tensor
 
 
 class V31Policy(ScoredMenuPolicy):
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, latent_norm: bool = False, shop_direct: bool = False, **kwargs: Any) -> None:
         if kwargs.get("share_features_extractor", False):
             raise ValueError("V31Policy's critic has its own encoder (share_features_extractor=False)")
         kwargs["share_features_extractor"] = False
@@ -211,7 +221,15 @@ class V31Policy(ScoredMenuPolicy):
                                            "ctx": th.nn.Linear(latent, WIDTH, bias=False), "out": th.nn.Linear(WIDTH, 1)})
         th.nn.init.zeros_(self.hand_head["out"].weight)
         th.nn.init.zeros_(self.hand_head["out"].bias)
-        self.shop_head = _head(row_shape(self.observation_space)[1] - 1 + KEY_EMB, latent)
+        self.latent_norm, self.shop_direct = latent_norm, shop_direct
+        sp = self.observation_space.spaces
+        ctx = latent + (sp["global"].shape[0] + math.prod(sp["joker"].shape) + math.prod(sp["consumable"].shape)
+                        + KEY_EMB + 2 * OFFER if shop_direct else 0)
+        self.shop_head = _head(row_shape(self.observation_space)[1] - 1 + KEY_EMB, ctx)
+        if latent_norm:
+            self.latent_ln = th.nn.LayerNorm(latent)
+        if shop_direct:
+            self.shop_offer = th.nn.Linear(KEY_EMB + sp["shop_item"].shape[1] - 1, OFFER)
         self._obs: dict | None = None
         self.optimizer = self.optimizer_class(self.parameters(), lr=self.optimizer.param_groups[0]["lr"], **self.optimizer_kwargs)
 
@@ -247,9 +265,28 @@ class V31Policy(ScoredMenuPolicy):
         h = th.tanh(head["inp"](x) + gather_sum(enc, b, cards) + head["ctx"](latent)[b])
         return b, a, head["out"](h).squeeze(-1)
 
+    def shop_context(self, obs: dict, latent: th.Tensor) -> th.Tensor:
+        """(B, ctx) the shop head's ctx input: the latent, plus with shop_direct A2's direct reads (module docstring),
+        each set masked by fill below its entity count."""
+        if not self.shop_direct:
+            return latent
+        emb, n_keys = self.pi_features_extractor.key_emb, self.pi_features_extractor.n_keys
+        counts = th.round(obs["entity_counts"].float())
+        jk = th.round(obs["joker"][..., 0].float() * n_keys).long().clamp(0, n_keys)
+        held = (th.arange(jk.shape[1]) < counts[:, E_JOKER:E_JOKER + 1]).unsqueeze(-1)
+        it = obs["shop_item"].float()
+        key = th.round(it[..., 0] * n_keys).long().clamp(0, n_keys)
+        e = th.tanh(self.shop_offer(th.cat([emb(key), it[..., 1:]], -1)))
+        valid = (th.arange(it.shape[1]) < counts[:, E_SHOP_ITEM:E_SHOP_ITEM + 1]).unsqueeze(-1)
+        top = th.where(valid.any(1), th.where(valid, e, -math.inf).amax(1), 0.0)
+        return th.cat([latent, obs["global"].float(), obs["joker"].float().flatten(1), obs["consumable"].float().flatten(1),
+                       th.where(held, emb(jk), 0.0).sum(1), th.where(valid, e, 0.0).sum(1), top], 1)
+
     def _logits_from_latent(self, latent_pi: th.Tensor) -> th.Tensor:
         obs, menu = self._obs, self._menu
         self._obs = self._menu = None
+        if self.latent_norm:
+            latent_pi = self.latent_ln(latent_pi)
         bias = menu @ self.menu_weights
         logits = self.action_net(latent_pi) + bias
         b, a, z = self.hand_logits(obs, latent_pi, menu)
@@ -257,6 +294,6 @@ class V31Policy(ScoredMenuPolicy):
         shop = shop_phase(obs)
         if shop.any():
             b, a, rows = shop_rows(obs)
-            z = _score(self.shop_head, key_inputs(rows, self.pi_features_extractor.key_emb), latent_pi, b)
+            z = _score(self.shop_head, key_inputs(rows, self.pi_features_extractor.key_emb), self.shop_context(obs, latent_pi), b)
             logits = th.where(shop.unsqueeze(1), NEG, logits).index_put((b, a), z)
         return logits
