@@ -39,13 +39,19 @@ A2 won 408 of 3,000 games (13.6%), 5.3 points above v3.0, and each copy beat its
 
 A2 skipped 4.84 blinds per game, most often for Polychrome, Holographic and Foil tags. The owner noted that Balatro University says skip tags are rarely worth it, the channel the [[notes/map/Expert strategy report|Expert strategy report]] studied. On 15 Dec the owner asked a thread to watch how often the agent skips, with no reward change ([[notes/map/Blind skipping and skip tags|Blind skipping and skip tags]]).
 
-## 5. Why v3.1 now, and what comes after
+## 5. Why v3.1, and why it did not work
 
-With the horizon settled, [[notes/map/v3-1|v3.1]] tests the second half of the reset. The flat network's move-choosing part read 11,520 menu numbers, and its hand-play part switched off for hands above 8 cards. v3.1 replaces it with the [[notes/map/Entity network|Entity network]] and allows hands of up to 32 cards ([[notes/map/Slot head and hand_refs|Slot head and hand_refs]]).
+With the horizon settled, [[notes/map/v3-1|v3.1]] tested the second half of the reset. The flat network's move-choosing part read 11,520 menu numbers, and its hand-play part switched off for hands above 8 cards. v3.1 replaced it with the [[notes/map/Entity network|Entity network]] and allowed hands of up to 32 cards ([[notes/map/Slot head and hand_refs|Slot head and hand_refs]]).
 
-While v3.1 trains:
-- Its first updates moved the network several times less than A2's. The cause was the network's design, not a fault. From 1M steps on, v3.1 beat more blinds per training game than A2 ([[notes/map/KL and PPO update size|KL and PPO update size]]).
-- [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]] is being built, by the owner's decision of 15 Dec, and will be tested against v3.1. On an 8-card hand a Tarot that targets cards fills up to 92 shop rows against 1 for a Tarot with no target, and the change removes that imbalance.
+It won 80 of 3,000 games against A2's 408, and every copy lost to its twin. The pre-registered rule for that outcome says to keep A2's network and diagnose, which is what happened.
+
+The early signs pointed the wrong way twice. v3.1's first updates moved the network several times less than A2's, which came from the network's design and closed by 800k steps. From 1M steps it then beat more blinds per training game than A2, but blinds beaten does not compare runs that skip at different rates, and v3.1 was already behind on ante reached from 4M ([[notes/map/KL and PPO update size|KL and PPO update size]]).
+
+## 6. Why two single-change tests next
+
+Four read-only investigations found no bug ([[notes/map/v3-1 deep dive|v3.1 deep dive]]). They found two design suspects, both plausible and neither tested against wins: v3.1's shop head reads the game only through the shared trunk ([[notes/map/Shop context|Shop context]]), and that trunk's output grows unchecked ([[notes/map/Latent growth|Latent growth]]). One reviewer proposed a bundle of four fixes, but a bundle cannot say which change helped. The owner chose two runs that change one thing each and stop at 5M steps, where both measures already separate A2 from v3.1 ([[notes/map/v3-1 tests L and S|v3.1 tests L and S]]).
+
+[[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]] moves onto A2, because testing it against a base that wins 2.7% would say little. On an 8-card hand a Tarot that targets cards fills up to 92 shop rows against 1 for a Tarot with no target, and the change removes that imbalance. Both reviewers asked for the count of targeting chances in A2's games first.
 
 After that comes the [[notes/map/v3-2 late-ante curriculum|v3.2 late-ante curriculum]], which starts 40% of training games at Antes 4-7 to work on the Ante 5-8 drop-off. Last is the [[notes/map/January confirmatory run|January confirmatory run]]: 6 fresh copies, judged on the untouched V3_CONF_2 deals and the 300-seed panel.
 

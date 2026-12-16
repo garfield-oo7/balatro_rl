@@ -1,0 +1,31 @@
+---
+tags: [experiment]
+---
+# v3.1 deep dive: why it lost to A2
+
+**About:** [[notes/map/v3-1|v3.1]], which won 80 of 3,000 V3_DEV games against [[notes/map/Ablation A2|Ablation A2]]'s 408. **Led to:** [[notes/map/v3-1 tests L and S|v3.1 tests L and S]]. Hub: [[notes/map/Experiments|Experiments]].
+
+On 16 Dec 2026 four read-only investigations ran on the saved logs, checkpoints and game records. No new training. Three Opus tracks split the work by material, training logs, game behaviour and code, and one Gemini Neon report covered all three on its own. Two fresh reviewers then read both reports ([[notes/map/Councils and reviews|Councils and reviews]]).
+
+## What each investigation found
+
+- **Training logs (Opus T).** v3.1's updates move the policy about 3 times as far as A2's for the same parameter step (approx_kl 0.034 against 0.012 at 10M, clip fraction 0.15 against 0.08). The gap in update size opens at 2M steps, before the gap in ante reached at 4M. Most of it lands in the shop and pack choices. See [[notes/map/KL and PPO update size|KL and PPO update size]] and [[notes/map/Latent growth|Latent growth]].
+- **Game behaviour (Opus B).** v3.1 loses to the same Bosses as A2, earlier. Its loss rate per Boss played is about 2.4 times A2's at Ante 4 (10.5% against 4.4%) and Ante 5 (28.5% against 12.0%). Board strength explains about a third of the Ante 5 gap. Before The Needle, which allows one hand only, v3.1 discards 0.25 times and A2 1.34. Each copy also has a fixed habit: s1 almost never sells a joker in the shop, s2 never skips a blind.
+- **Code (Opus C).** No bug. Every parameter trains, no legal action is masked, and `hand_refs` matched in 2.34M rows. The finding that mattered is a design difference: A2's shop head reads money, ante, jokers, consumables and the offers directly, and v3.1's reads only the trunk's output. See [[notes/map/Shop context|Shop context]].
+- **Independent report (Neon).** The same two suspects, plus two of its own. One shared LayerNorm over the whole input shrinks money and skip tags to 12% and 0.1% of the first layer's energy, against A2's 36% and 0.6%. In pack choices the simulator's face-down dummy cards take 48% to 55% of that energy, against 0.9% in A2.
+
+## Where they disagreed
+
+- **Is the saturated head a cause or a side effect?** Neon ranked it first. Both councils put it second. The learning signal reaching the item rows is as large as A2's, so the heads are not starved; fewer units carry it, 7 or 8 of 64 against A2's 17 to 24.
+- **Did hand play fail?** Neon ruled it out from Ante 1, where both clear 97% to 99%. Opus found a late deficit at Boss rules. Both councils backed Opus, because A2 at 10M, weaker overall, already discards 3.4 times more before The Needle.
+- **How sensitive are the heads?** Opus T reported 6 to 19 times A2's. Both councils dropped the figure: the probe scaled its nudge by the latent's own size, so a larger latent inflates it.
+- **How much does the shop churn?** Neon said twice as much. Opus measured the same per step and found the extra in hand play. The councils preferred the Opus measure.
+- **How many sells did s1 make?** Opus wrote 0.07 per game per ante and Neon 0.00 per visit. Both pooled differently. The figure is 1 sell in 5,300 Ante 4-6 shop visits, and 138 sells mid-blind.
+
+## How the council settled it
+
+Both reviewers agreed on three things. Keep A2 as the base, as the pre-registered rule says. There is no bug. No mechanism has yet been linked to wins, because nobody trained anything to test one. They split on the next step. Opus proposed two single-change tests at 5M steps, one per suspect. Neon proposed one bundle of four fixes with a hard 15M gate, and warned that a bundle cannot say which change helped. Both told the owner to move two-step Tarot targeting off v3.1 and to count the targeting chances first ([[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]]).
+
+The owner chose the single-change tests on 16 Dec ([[notes/map/Owner decisions|Owner decisions]]).
+
+Sources: [[notes/decisions/v3/v31/deep_dive/OPUS_REPORT|OPUS_REPORT.md]], [[notes/decisions/v3/v31/deep_dive/neon/REPORT|Neon report]], [[notes/decisions/advisor/v3_31_deepdive_council_opus|Opus council review]], [[notes/decisions/advisor/v3_31_deepdive_council_neon|Neon council review]], the tables under `notes/decisions/v3/v31/deep_dive/behaviour/tables/`.

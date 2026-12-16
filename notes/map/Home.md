@@ -3,18 +3,19 @@ tags: [hub]
 ---
 # Home: the balatro_rl map
 
-This map links the project's experiments, ideas and owner decisions so Obsidian's graph shows how they connect. Each page has a short plain-language summary and links to the files it came from. The map was written on 15 Dec 2026 from the files in this repository. It does not change any existing note.
+This map links the project's experiments, ideas and owner decisions so Obsidian's graph shows how they connect. Each page has a short plain-language summary and links to the files it came from. The map was written on 15 Dec 2026 from the files in this repository and last updated on 16 Dec. It does not change any existing note.
 
 ## The goal
 
 The aim is an agent that wins Balatro on Red Deck, White Stake. A win means beating the Ante 8 Boss Blind, which is 24 blinds. The headline number is the win rate. When the agent wins at least 50% of the 300-seed panel in two evaluations in a row, the project moves to Blue Deck. See [[notes/map/Blue Deck bar|Blue Deck bar]] and [[AGENTS|AGENTS.md]].
 
-## Where things stand (15 Dec 2026)
+## Where things stand (16 Dec 2026)
 
 - The project reset its approach on 12 Dec. New networks learn every decision from scratch. The only scripted move is the joker reorder. See [[notes/map/Owner decisions|Owner decisions]] and [[notes/map/Joker reorder AO1|Joker reorder AO1]].
-- Three v3 runs have finished. Each was evaluated on the same 1,000 development deals, 3,000 games per run with 3 copies ([[notes/map/Evaluation blocks|Evaluation blocks]]). [[notes/map/v3-0|v3.0]] won 8.3%. [[notes/map/Ablation A|Ablation A]] won 11.6%. [[notes/map/Ablation A2|Ablation A2]] won 13.6%. Source: `data/v3/v3_dev_eval.csv` and [[notes/decisions/v3/ablation_a2/readout|the A2 readout]].
-- [[notes/map/v3-1|v3.1]] is training now. It launched at 14:21 SGT on 15 Dec, and the launch log estimates the slowest copy reaches 30M steps at about 11:15 SGT on 16 Dec. It has no evaluation result yet.
-- Planned next: [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]], then [[notes/map/v3-2 late-ante curriculum|v3.2]], then the [[notes/map/January confirmatory run|January confirmatory run]].
+- Four v3 runs have finished. Each was evaluated on the same 1,000 development deals, 3,000 games per run with 3 copies ([[notes/map/Evaluation blocks|Evaluation blocks]]). [[notes/map/v3-0|v3.0]] won 8.3%. [[notes/map/Ablation A|Ablation A]] won 11.6%. [[notes/map/Ablation A2|Ablation A2]] won 13.6%. [[notes/map/v3-1|v3.1]] won 2.7%. Source: `data/v3/v3_dev_eval.csv` and [[notes/decisions/v3/ablation_a2/readout|the A2 readout]].
+- **A2 is the base.** v3.1's entity network lost to its A2 twin on every copy, so the pre-registered rule keeps A2 and diagnoses v3.1. Four investigations found no bug and two design suspects ([[notes/map/v3-1 deep dive|v3.1 deep dive]]).
+- Running now: [[notes/map/v3-1 tests L and S|v3.1 tests L and S]], one 5M run per suspect. Arm L launched at 17:14 SGT on 16 Dec and arm S follows.
+- [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]] moved onto A2 on 16 Dec, in its own thread. Then come [[notes/map/v3-2 late-ante curriculum|v3.2]] and the [[notes/map/January confirmatory run|January confirmatory run]].
 
 ## Hubs
 

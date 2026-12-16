@@ -9,6 +9,8 @@ Plain-language pages for the ideas the experiments use. Back to [[notes/map/Home
 
 - [[notes/map/Observation v3|Observation v3]]: what the v3 network can see.
 - [[notes/map/Entity network|Entity network]]: one small network reads every card, joker and shop item.
+- [[notes/map/Latent growth|Latent growth]]: the shared middle layer's output grew unchecked in v3.1.
+- [[notes/map/Shop context|Shop context]]: what the shop head reads, directly or through the trunk.
 - [[notes/map/Scored menu|Scored menu]]: a precomputed score for each possible hand.
 - [[notes/map/Slot head and hand_refs|Slot head and hand_refs]]: how a play or discard is scored from its own cards.
 - [[notes/map/Reference shop rows|Reference shop rows]]: how shop moves are stored and scored (decision D-caps).

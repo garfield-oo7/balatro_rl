@@ -1,9 +1,9 @@
 ---
 tags: [hub]
 ---
-# Owner decisions (v3 reset, 12-15 Dec 2026)
+# Owner decisions (v3 reset, 12-16 Dec 2026)
 
-Each bullet is one row of [[notes/decisions/v3/decisions|decisions.md]], in its order, with the pages it affected. Quotes are the owner's words as recorded there. Back to [[notes/map/Home|Home]].
+Each bullet up to 15 Dec is one row of [[notes/decisions/v3/decisions|decisions.md]], in its order, with the pages it affected. Quotes are the owner's words as recorded there. The 16 Dec decisions are not in decisions.md yet, so they are cited from the files that record them. Back to [[notes/map/Home|Home]].
 
 ## 12 Dec: the reset
 
@@ -37,3 +37,12 @@ Each bullet is one row of [[notes/decisions/v3/decisions|decisions.md]], in its 
 - **A2 result (15 Dec, about 07:30 SGT).** 408 of 3,000 wins (13.6%); the shorter horizon carries A's gain. Affects [[notes/map/Ablation A2|Ablation A2]], [[notes/map/Gamma and GAE lambda|Gamma and GAE lambda]].
 - **After A2 (15 Dec, about 09:00 SGT).** v3.1 takes gamma 0.99 and lambda 0.95 now, with no separate confirmation. Publish the notebook and results page. Start a v3.1 thread that launches training as soon as it is ready, without waiting for 23:00, and a skip-watch thread. Affects [[notes/map/v3-1|v3.1]], [[notes/map/January confirmatory run|January confirmatory run]], [[notes/map/Blind skipping and skip tags|Blind skipping and skip tags]].
 - **v3.1 scope (15 Dec, about 13:50 SGT).** Two-step Tarot targeting is built next, alongside v3.1. Hand-card slots: 32. Affects [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]], [[notes/map/Slot head and hand_refs|Slot head and hand_refs]], [[notes/map/v3-1|v3.1]].
+
+## 16 Dec: after v3.1 lost
+
+- **Keep A2 as the base (16 Dec).** v3.1's entity network is set aside as the live recipe, as the pre-registered rule says. Affects [[notes/map/Ablation A2|Ablation A2]], [[notes/map/v3-1|v3.1]], [[notes/map/Entity network|Entity network]].
+- **Two single-change tests (16 Dec, about 16:55 SGT).** "just run and build that into entity tests now in the afternoon". One arm per design suspect, 3 copies each, stopped at 5M steps, launched the same afternoon rather than at 23:00. Affects [[notes/map/v3-1 tests L and S|v3.1 tests L and S]], [[notes/map/Latent growth|Latent growth]], [[notes/map/Shop context|Shop context]], [[notes/map/Compute window|Compute window]].
+- **Tarot targeting moves onto A2 (16 Dec, about 16:55 SGT).** "then in the meantime we can work on A2 afterwards with all of the tarot card fixes as well". It runs in its own thread, against A2 rather than v3.1. Affects [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]].
+- **Resume with a new schedule (16 Dec).** An opt-in feature that lets a resumed run take a changed learning-rate schedule is being built. No run uses it. Affects [[notes/map/Exact resume|Exact resume]].
+
+The quotes come from [[notes/decisions/v3/v31_tests/hypothesis|the tests L and S hypothesis]], which records the owner's approval. The deep dive's proposed rule about which metric to compare is still open ([[notes/map/KL and PPO update size|KL and PPO update size]]).

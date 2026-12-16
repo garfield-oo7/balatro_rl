@@ -15,12 +15,18 @@ The runs in the order they happened. Each line says how a run connects to the on
 3. [[notes/map/v3-0|v3.0]] (13 Dec): the first network that makes every decision. 8.3% wins. It led to Ablation A.
 4. [[notes/map/Ablation A|Ablation A]] (v3.0-myopic, 13-14 Dec): v3.0 with a short horizon and the old reward. 11.6% wins. It is v3.0's twin and led to A2.
 5. [[notes/map/Ablation A2|Ablation A2]] (v3.0-short, 14-15 Dec): v3.0 with only the short horizon. 13.6% wins. It is v3.0's and A's twin, and v3.1 took its recipe.
-6. [[notes/map/v3-1|v3.1]] (from 15 Dec): A2's recipe with an entity network and up to 32 hand cards. Training now. Its twin is A2.
+6. [[notes/map/v3-1|v3.1]] (15-16 Dec): A2's recipe with an entity network and up to 32 hand cards. 2.7% wins, against its A2 twin's 13.6%. The pre-registered rule says to keep A2's network and diagnose.
+7. [[notes/map/v3-1 deep dive|v3.1 deep dive]] (16 Dec): four read-only investigations and two council reviews of why v3.1 lost. No bug, two design suspects.
+8. [[notes/map/v3-1 tests L and S|v3.1 tests L and S]] (from 16 Dec, running): one run per suspect, one change each, stopped at 5M steps.
+
+## Current state
+
+A2 is the base. Nothing has beaten it. The two 5M arms decide whether the entity network gets another night.
 
 ## Planned
 
-7. [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]]: built while v3.1 trains, then run against v3.1.
-8. [[notes/map/v3-2 late-ante curriculum|v3.2 late-ante curriculum]]: training games that start at Antes 4-7.
-9. [[notes/map/January confirmatory run|January confirmatory run]]: 6 fresh copies of the frozen recipe on untouched games.
+9. [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]]: moved onto A2 on 16 Dec, in its own thread.
+10. [[notes/map/v3-2 late-ante curriculum|v3.2 late-ante curriculum]]: training games that start at Antes 4-7.
+11. [[notes/map/January confirmatory run|January confirmatory run]]: 6 fresh copies of the frozen recipe on untouched games.
 
-The win rates above for runs 3-5 are on the V3_DEV block. The pre-v3 numbers are on other games, so they are not comparable game for game. See [[notes/map/Evaluation blocks|Evaluation blocks]].
+The win rates above for runs 3-6 are on the V3_DEV block. The pre-v3 numbers are on other games, so they are not comparable game for game. See [[notes/map/Evaluation blocks|Evaluation blocks]].
