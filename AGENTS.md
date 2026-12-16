@@ -200,6 +200,11 @@ or make a result untrustworthy), plus the advisor tool. A second round only when
 decisions go to the owner. Still the owner's alone: removing or deleting any file (path list first), launches (see
 Compute), and moving to Blue Deck (tell the owner first).
 
+**Owner examples are examples (owner, 17 Dec 2026).** When the owner describes a game situation (for example a
+Ceremonial Dagger play), treat it as an illustration of why the agent needs a freedom, never as a behaviour to script.
+Change what the agent does or may do only when the owner says so explicitly, and even then check first that the change
+adds no script and confirm it with the owner before building.
+
 **The network learns everything (owner, 12 Dec 2026).** The v3 reset trains new networks from scratch that make every
 decision themselves, joker buying included. Do not add scripts that change what the agent does in the game (lookahead
 hand play, scripted rerolls or swaps, joker reordering, and the like); see "Joker order". The plan is Neon's `notes/decisions/v3/ADVICE.md`, accepted as written.

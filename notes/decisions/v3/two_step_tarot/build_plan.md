@@ -277,10 +277,14 @@ itself. The new entries pass the idle masks explicitly (`table.rs:300-310`, `bal
 ## Joker moves (`--joker-moves`)
 
 Joker moves uses the Hand moves machine, guards and move head. Only the differences are listed here.
-- One `Move joker` entry in every decision state with 2 or more jokers. The table lists the entry on both routes in
-  every phase. Today the table lists joker swaps only in hand play and the shop.
+- One `Move joker` entry in hand play, the shop and blind select, whenever 2 or more jokers are held (owner, 17 Dec
+  about 02:57 SGT). Not at round end and not inside an opened pack: no joker effect there depends on order, and the
+  next shop or blind select comes before it matters. Blind select is included because Ceremonial Dagger fires when a
+  blind is selected, and blind select can come without a shop (the first blind, after a skip, a tag's joker or
+  Buffoon pack). Today the table lists joker swaps only in hand play and the shop.
 - No sort buttons.
-- Move cap: jokers plus five per decision (owner, 16 Dec: 10 with 5 jokers).
+- Move cap: 10 or twice the jokers held, whichever is higher (owner, 17 Dec about 02:57 SGT; replaces jokers plus
+  five). 10 with 5 jokers, 16 with 8. Under rule (d) the mask ends a decision earlier with 2 or 3 jokers.
 - Rule (d) stays as locked, with no score-reading fix for its undo trap (owner, 17 Dec about 02:50 SGT, after the
   Opus and Neon discussion, `notes/decisions/advisor/move_rule_discussion_neon.md`). Neon preferred no mask.
 - The move head's row holds the joker row from the 16-row joker key.
@@ -364,7 +368,7 @@ no new A2 evaluation is needed (owner, 16 Dec).
 - Play order: ordered plays whose first card scores, and Hanging Chad and Photograph plays;
 - Hand moves and Joker moves: moves per decision, cap hits, two-move cycles, and changes to held order and joker
   order;
-- Joker moves: Blueprint and Brainstorm placement.
+- Joker moves: Blueprint and Brainstorm placement, and which jokers Ceremonial Dagger destroyed (owner, 17 Dec).
 - No-AO baseline and Joker moves: the joker-order check below.
 
 **Joker-order check** (owner, 17 Dec, about 02:00 SGT: "yes please go with the recommended approach here"). An
