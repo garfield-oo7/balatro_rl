@@ -17,7 +17,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import v3_eval as ve  # noqa: E402
 
 V2_ARGS = {"native": True, "obs_version": "v2", "actions": 640, "discard_menu": True, "shop_actions": True,
-           "shop_swaps": False, "max_steps": 600, "discard_draws": 6}
+           "shop_swaps": False, "max_steps": 600, "discard_draws": 6, "joker_layer": "ao1"}      # a V3AO1 copy
+NO_AO_ARGS = {k: v for k, v in V2_ARGS.items() if k != "joker_layer"}                         # a V3 copy (16 Dec 2026)
 
 
 # ------------------------------------------------------------------------------------------------- readout math
@@ -275,6 +276,87 @@ def test_duplicate_names_and_mixed_flags_refused(tmp_path):
         ve.copy_specs([a, c])
 
 
+# ---------------------------------------------------------------------- the arm and the manifest key table (16 Dec)
+# The launch args of A2's copy 1 (jobs/v3a2/run/runs/jackdaw_0.2.3/v3_0_short_s1/manifest.json, read 16 Dec 2026). Its
+# key set is the union of every v3.0, A, A2 and v3.1 manifest's args but hand_cap (V31_ARGS above).
+A2_ARGS = {"timesteps": 30000000, "n_envs": 8, "n_steps": 1024, "batch_size": 2048, "lr": 0.0003, "ent_coef": 0.03,
+           "gamma": 0.99, "max_steps": 1000, "no_shaping": False, "hand_features": False, "scored_menu": False,
+           "honest_menu": True, "legacy_encoding": False, "raw": False, "run_name": "v3_0_short_s1", "seed": 1,
+           "subproc": False, "shop": "none", "shop_pool": 0, "torch_threads": 2, "device": "cpu", "resume": None,
+           "init_from": None, "net_arch": None, "activation": "tanh", "menu_init": None, "discard_menu": True,
+           "discard_draws": 6, "actions": 2304, "native": True, "native_threads": 3, "seed_in_prefix": True,
+           "shop_actions": True, "n_epochs": 5, "freeze_trunk": False, "resume_lr": None, "resume_ent_coef": None,
+           "spectral_nudge": 0.0, "pack_rules": False, "am_rule": False, "shop_swaps": False, "policy": "v3",
+           "obs_version": "v3", "shop_visit_cap": 30, "reward": "v3", "gae_lambda": 0.95, "lr_schedule": "linear",
+           "lr_final": 3e-05, "ent_schedule": "linear", "ent_final": 0.005, "schedule_steps": 30000000,
+           "norm_reward": True, "joker_layer": "ao1", "keep_ckpt": 2, "stop_at": "07:40", "keep_ckpt_at": [500000]}
+
+
+def test_the_arm_follows_the_manifest_joker_layer(tmp_path):
+    """ao1 -> V3AO1 (every run before 16 Dec 2026, A2 and v3.1 included); absent or None -> V3; the env flags do not
+    depend on it."""
+    no_ao = {k: v for k, v in A2_ARGS.items() if k != "joker_layer"}
+    assert ve.manifest_arm(A2_ARGS, "a2") == "V3AO1" and ve.manifest_arm({**V31_ARGS, **A2_ARGS}, "v31") == "V3AO1"
+    assert ve.manifest_arm(no_ao, "noao") == ve.manifest_arm({**no_ao, "joker_layer": None}, "none") == "V3"
+    assert ve.env_flags(no_ao) == ve.env_flags(A2_ARGS)
+    assert ve.copy_spec(write_run(tmp_path, "a_s1"))["arm"] == "V3AO1"
+    assert ve.copy_spec(write_run(tmp_path, "b_s1", NO_AO_ARGS))["arm"] == "V3"
+
+
+@pytest.mark.parametrize("change, match", [
+    ({"joker_layer": "record"}, "joker_layer 'record' has no evaluation arm"),
+    ({"joker_layer": "ao2"}, "joker_layer 'ao2' has no evaluation arm"),
+    ({"late_starts": "bank"}, r"manifest args \['late_starts'\] are not known to v3_eval"),
+    ({"teacher_coef": 1.0, "v31_shop_direct": True}, r"manifest args \['teacher_coef', 'v31_shop_direct'\] are not known"),
+    ({"scored_menu": True}, r"\{'scored_menu': True\} change play"),
+    ({"spectral_nudge": 0.2}, r"\{'spectral_nudge': 0.2\} change play"),
+    ({"shop": "C"}, r"\{'shop': 'C'\} change play"),
+])
+def test_unknown_keys_fixed_values_and_joker_layers_are_refused(tmp_path, change, match):
+    """A manifest arg v3_eval does not know is refused by name (it used to be dropped), in the launch entry and in a
+    recovery; so is a play-changing option at a value this route does not play."""
+    with pytest.raises(SystemExit, match=match):
+        ve.manifest_arm({**A2_ARGS, **change}, "x")
+    with pytest.raises(SystemExit, match=match):
+        ve.copy_spec(write_run(tmp_path / "launch", "x_s1", {**V2_ARGS, **change}))
+    import public_view as pv
+    eng = {"obs_version": "v2", "v2_digest": pv.digest()}
+    with pytest.raises(SystemExit, match=f"recovery 1: .*{match}"):
+        ve.copy_spec(write_run(tmp_path / "rec", "x_s1", recoveries=[{"args": {**V2_ARGS, **change}, "engine": eng}]))
+
+
+def test_training_only_keys_are_ignored_and_absent_fixed_keys_pass():
+    assert ve.manifest_arm({**A2_ARGS, "lr": 1.0, "seed": 9, "run_name": "z", "keep_ckpt_every": 0, "deal_seed": 3,
+                            "ckpt_updates": 5, "reseed": True}, "x") == "V3AO1"
+    assert ve.manifest_arm(NO_AO_ARGS, "x") == "V3"                # no fixed key present
+
+
+def test_a_recovery_that_changes_the_joker_layer_is_refused(tmp_path):
+    import public_view as pv
+    eng = {"obs_version": "v2", "v2_digest": pv.digest()}
+    p = write_run(tmp_path, "s4b_s1", recoveries=[{"args": NO_AO_ARGS, "engine": eng}])
+    with pytest.raises(SystemExit, match=r"recovery 1 changes env flags \{'joker_layer': \('ao1', None\)\}"):
+        ve.copy_spec(p)
+
+
+def test_copies_with_different_arms_are_refused(tmp_path):
+    a = write_run(tmp_path / "x", "s4b_s1")
+    b = write_run(tmp_path / "y", "s4b_s2", NO_AO_ARGS)
+    with pytest.raises(SystemExit, match=r"arms \['V3', 'V3AO1'\]"):
+        ve.copy_specs([a, b])
+    mixed = copy.deepcopy(DATA)
+    mixed["results"][1]["arm"] = "V3"
+    with pytest.raises(SystemExit, match=r"arms \['V3', 'V3AO1'\]"):
+        ve.summarize(mixed)
+
+
+def test_a_v3_results_file_reads_as_v3():
+    v3 = copy.deepcopy(DATA)
+    for r in v3["results"]:
+        r["arm"] = "V3"
+    assert ve.results_arm(v3) == "V3" and ve.summarize(v3) == ve.summarize(DATA)
+
+
 # ------------------------------------------------------------------------------- A7: no sell rule (fix1 B2)
 def shop_head_copy(root: Path, name: str, sell_rule: str | None) -> Path:
     """A fresh ShopHeadPolicy copy on the obs v2 flags, saved with `sell_rule` in its policy_kwargs (as
@@ -303,11 +385,11 @@ def test_sell_rule_copies_refused_before_any_game(tmp_path, rule):
     src = {"model": str(p), "flags": ve.env_flags(V2_ARGS), "trained_obs_version": "v2"}
     ckpt = tmp_path / "ckpt"
     ckpt.mkdir()
-    job = ("sellrule_s1+ov2", ve.ARM, 1, 1098052, asdict(rss.THRESHOLDS))
-    (ckpt / f"{job[0]}_{ve.ARM}.jsonl").write_text("")              # an (empty) cache the worker must not reach
+    job = ("sellrule_s1+ov2", "V3AO1", 1, 1098052, asdict(rss.THRESHOLDS))
+    (ckpt / f"{job[0]}_V3AO1.jsonl").write_text("")              # an (empty) cache the worker must not reach
     with pytest.raises(SystemExit, match=f"sell_rule '{rule}'"):
         rsp.run_job(job, str(ckpt), source=src)
-    assert (ckpt / f"{job[0]}_{ve.ARM}.jsonl").read_text() == ""
+    assert (ckpt / f"{job[0]}_V3AO1.jsonl").read_text() == ""
 
 
 def test_ordinary_shop_head_copy_accepted_and_plays(tmp_path):
@@ -318,7 +400,7 @@ def test_ordinary_shop_head_copy_accepted_and_plays(tmp_path):
     spec = ve.copy_spec(p)
     assert ve.saved_sell_rule(p) is None and spec["name"] == "plain_s1+ov2"
     src = {k: spec[k] for k in ("model", "flags", "trained_obs_version")}
-    r = rsp.run_job((spec["name"], ve.ARM, 1, 1098052, asdict(rss.THRESHOLDS)), source=src)
+    r = rsp.run_job((spec["name"], "V3AO1", 1, 1098052, asdict(rss.THRESHOLDS)), source=src)
     assert [x["seed"] for x in r["rows"]] == [1098052]
 
 
@@ -329,10 +411,11 @@ def test_sell_rule_refusal_is_for_v3_arms_only():
     for arm in ("C", "AO"):                                          # the model is not even looked at
         rsp.refuse_scripted_policy(arm, SimpleNamespace(policy=SimpleNamespace(sell_rule="ln3")), "historical")
         rsp.refuse_scripted_policy(arm, object(), "historical")
-    rsp.refuse_scripted_policy(ve.ARM, SimpleNamespace(policy=SimpleNamespace(sell_rule=None)), "plain")
-    rsp.refuse_scripted_policy(ve.ARM, SimpleNamespace(policy=SimpleNamespace()), "no attribute")
-    with pytest.raises(SystemExit, match="sell_rule 'mass'"):
-        rsp.refuse_scripted_policy(ve.ARM, SimpleNamespace(policy=SimpleNamespace(sell_rule="mass")), "v3")
+    rsp.refuse_scripted_policy("V3AO1", SimpleNamespace(policy=SimpleNamespace(sell_rule=None)), "plain")
+    rsp.refuse_scripted_policy("V3AO1", SimpleNamespace(policy=SimpleNamespace()), "no attribute")
+    for arm in ("V3AO1", "V3"):
+        with pytest.raises(SystemExit, match="sell_rule 'mass'"):
+            rsp.refuse_scripted_policy(arm, SimpleNamespace(policy=SimpleNamespace(sell_rule="mass")), "v3")
 
 
 def test_unreadable_model_zip_refused(tmp_path):
@@ -343,18 +426,17 @@ def test_unreadable_model_zip_refused(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------- end to end (tiny)
-@pytest.fixture(scope="module")
-def tiny_run(tmp_path_factory):
+def tiny_eval(root: Path, args: dict) -> dict:
+    """2 untrained copies with these manifest args, 2 fresh deals each, played, resumed, and a changed restart refused."""
     pytest.importorskip("jackdaw._core")
     import multiprocessing as mp
 
     from evaluate import make_env
     from sb3_contrib import MaskablePPO
-    root = tmp_path_factory.mktemp("v3e")
     models = []
     for k in (1, 2):
-        p = write_run(root / "runs", f"s4btiny_s{k}", model=False)
-        env = make_env(**ve.env_flags(V2_ARGS))
+        p = write_run(root / "runs", f"s4btiny_s{k}", args, model=False)
+        env = make_env(**ve.env_flags(args))
         MaskablePPO("MultiInputPolicy", env, n_steps=64, batch_size=64, seed=k, device="cpu").save(str(p))
         models.append(p)
     specs = ve.copy_specs(models)
@@ -370,6 +452,36 @@ def tiny_run(tmp_path_factory):
         ve.BLOCKS.clear()
         ve.BLOCKS.update(saved)
     return {"out": out, "data": data, "again": again, "specs": specs}
+
+
+@pytest.fixture(scope="module")
+def tiny_run(tmp_path_factory):
+    return tiny_eval(tmp_path_factory.mktemp("v3e"), V2_ARGS)
+
+
+@pytest.fixture(scope="module")
+def tiny_run_v3(tmp_path_factory):
+    return tiny_eval(tmp_path_factory.mktemp("v3e_noao"), NO_AO_ARGS)
+
+
+def test_tiny_v3_run_plays_arm_v3_and_passes_the_no_reorder_check(tiny_run_v3, capsys):
+    """A copy whose manifest has no joker layer plays arm V3: its checkpoints and jobs are named V3, the pin records
+    V3, no game fires AO or makes a scripted swap, and ao_check (CLI rule, no exempt set) and finalize_panel pass."""
+    import ao_check
+    import finalize_panel as fp
+    out = tiny_run_v3["out"]
+    assert json.loads((out / "v3_eval.json").read_text())["arm"] == "V3"
+    assert sorted(p.name for p in (out / "ckpt").iterdir()) == sorted(
+        f"{s['name']}_V3_part{c}of2.jsonl" for s in tiny_run_v3["specs"] for c in (0, 1))
+    on_disk = json.loads((out / "results.json").read_text())
+    for r in on_disk["results"]:
+        assert r["arm"] == "V3" and [x["seed"] for x in r["rows"]] == [1098050, 1098051] and len(r["mech"]) == 2
+        assert r["ao_log"] == [] and not any("ao_firings" in x or "rule_swaps" in x for x in r["rows"])
+    assert ao_check.failures(on_disk) == []
+    s = ve.summary_only(out)
+    assert (s["pooled"]["ao1_firings"], s["pooled"]["games"]) == (0, 4)
+    assert "arm V3\n" in capsys.readouterr().out
+    assert "results.json" in fp.finalize(out)
 
 
 def test_tiny_run_output_is_a_standard_panel_output(tiny_run):
@@ -454,9 +566,9 @@ def test_readout_on_real_games():
             elif by(11) and rng.random() < 0.3:
                 return np.array(int(rng.choice(by(11)))), None
             return np.array(S.menu_driver(rng, m, t, obs)), None
-    res = {"agent": "drv", "arm": ve.ARM, "rows": [], "blinds": [], "game_end": [], "mech": []}
+    res = {"agent": "drv", "arm": "V3AO1", "rows": [], "blinds": [], "game_end": [], "mech": []}
     for seed in range(1098060, 1098080):
-        row = rss.play_seed(env, Driver(), rss.ShopController(ve.ARM), seed)
+        row = rss.play_seed(env, Driver(), rss.ShopController("V3AO1"), seed)
         res["rows"].append(row)
         for k, v in rec.streams().items():
             if k in res:

@@ -1,5 +1,7 @@
-"""v3.0 evaluation (notes/decisions/v3/build_plan.md 2.9): each trained copy plays a v3 deal block greedily with arm
-V3AO1 (the network makes every decision; AO1 reorders the jokers at the shop exits of Antes 1-8), and the readout.
+"""v3 evaluation (notes/decisions/v3/build_plan.md 2.9): each trained copy plays a v3 deal block greedily, and the
+readout. The arm follows the training manifest's `joker_layer` (`ARM_BY_JOKER_LAYER`): `ao1` -> V3AO1 (the network
+makes every decision but the joker order; AO1 reorders the jokers at the shop exits of Antes 1-8; every run before
+16 Dec 2026), absent -> V3 (the network makes every decision, joker order included; owner, 16 Dec 2026).
 
     .venvs/py-rust023/bin/python scripts/v3_eval.py --models runs/<run>_s1/final.zip runs/<run>_s2/final.zip ...
         --block V3_DEV [--n 200] --out DIR [--workers W] [--worker-threads 1] [--chunks K]
@@ -8,15 +10,18 @@ V3AO1 (the network makes every decision; AO1 reorders the jokers at the shop exi
 - Copies. One model zip per copy; the copy's name is its run folder (`<run>_sK`, with `+ov2` for an obs v2 run, as
   obs_version.name_matches_provenance asks). Its env flags come from the training manifest beside it
   (`manifest.json`: obs_version, reward, shop_visit_cap, max_steps, actions, hand_cap when not 8, and the menu and
-  shop flags; the flags are part of each game's identity). Refused: a
-  missing or unreadable manifest, a non-native run, launch and recovery entries that disagree on a flag or on the obs
-  version (rust_shop_panel.manifest_obs_version), a v2 digest that is not this checkout's (`public_view.digest`), an
-  obs v3 run without its reward or visit cap, copies with different flags, two copies with one name, a flag
-  `evaluate.make_env` does not take, and a model zip that is unreadable or saved with a sell rule (A7: the worker
-  refuses a loaded policy with one too, `rust_shop_panel.refuse_scripted_policy`).
+  shop flags; the flags are part of each game's identity), and its arm from the manifest's joker layer. Each manifest
+  arg is in one of four tables: `ENV_ARGS` (forwarded), `FIXED_ARGS` (play-changing options this route does not
+  reproduce, accepted at one value only), `ARM_ARG` (the arm) and `TRAIN_ARGS` (training-only, knowingly ignored).
+  Refused: a missing or unreadable manifest, a manifest arg in none of the tables or a fixed arg at another value, a
+  joker layer with no arm, a non-native run, launch and recovery entries that disagree on a flag, a fixed arg, the
+  joker layer or the obs version (rust_shop_panel.manifest_obs_version), a v2 digest that is not this checkout's
+  (`public_view.digest`), an obs v3 run without its reward or visit cap, copies with different arms or flags, two
+  copies with one name, a flag `evaluate.make_env` does not take, and a model zip that is unreadable or saved with a
+  sell rule (A7: the worker refuses a loaded policy with one too, `rust_shop_panel.refuse_scripted_policy`).
 - Deals. V3_DEV 1100000-1100999, V3_CONF_1 1200000-1200999, V3_CONF_2 1300000-1300999; `--n N` plays the first N.
 - Games. rust_shop_panel.run_job with the copy as its `source` (the job, checkpoint, resume and identity code of every
-  panel): `DIR/ckpt/<copy>_V3AO1[_partKofM].jsonl`, then `DIR/results.json` (thresholds, seed_offset, n, results), so
+  panel): `DIR/ckpt/<copy>_<arm>[_partKofM].jsonl`, then `DIR/results.json` (thresholds, seed_offset, n, results), so
   ao_check.py and finalize_panel.py read it as any panel output. `DIR/v3_eval.json` pins the block, n and the copies'
   model sha256s; a restart with anything else is refused.
 - Readout (printed, and written to DIR/summary.json): per copy and pooled, games, wins and win rate from `run/won`
@@ -54,7 +59,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rust_shop_panel as rsp  # noqa: E402
 from v3_shapes import V3_HAND  # noqa: E402
 
-ARM = "V3AO1"
+# The training manifest's --joker-layer -> the evaluation arm (rust_scripted_shop.V3_ARMS). Any other value is refused.
+ARM_BY_JOKER_LAYER = {"ao1": "V3AO1", None: "V3"}
 BLOCKS = {"V3_DEV": 1_100_000, "V3_CONF_1": 1_200_000, "V3_CONF_2": 1_300_000}
 BLOCK_SIZE = 1000
 SKIP_BLIND, OPEN_BOOSTER, USE_CONSUMABLE, BUY_AND_USE, REDEEM_VOUCHER = 3, 13, 11, 22, 12
@@ -184,8 +190,39 @@ def copy_name(model: Path, obs_version: str) -> str:
     return f"{run}+ov2" if obs_version == "v2" else run
 
 
+# A training manifest's args, by what the evaluation does with each (build plan "Flags": a key in none of these tables
+# is refused, never dropped). ENV_ARGS: read by env_flags into make_env's flags. FIXED_ARGS: options that change play
+# which this route does not reproduce; only the value every v3 run trained with passes (absent counts as that value).
+# ARM_ARG: chooses the arm. TRAIN_ARGS: training-only (optimiser, schedules, seeds and deal streams, compute,
+# checkpoints, run name, network shape, which the model zip carries); ignored on purpose.
 ENV_ARGS = ("obs_version", "reward", "shop_visit_cap", "max_steps", "actions", "discard_menu", "shop_actions",
             "shop_swaps", "discard_draws", "native", "hand_cap")
+FIXED_ARGS = {"honest_menu": True, "scored_menu": False, "hand_features": False, "legacy_encoding": False, "raw": False,
+              "shop": "none", "pack_rules": False, "am_rule": False, "spectral_nudge": 0.0}
+ARM_ARG = "joker_layer"
+TRAIN_ARGS = frozenset({
+    "timesteps", "n_envs", "n_steps", "batch_size", "n_epochs", "lr", "lr_schedule", "lr_final", "ent_coef",
+    "ent_schedule", "ent_final", "schedule_steps", "gamma", "gae_lambda", "norm_reward", "no_shaping", "seed",
+    "seed_in_prefix", "deal_seed", "reseed", "resume", "resume_lr", "resume_ent_coef", "init_from", "freeze_trunk",
+    "policy", "net_arch", "activation", "menu_init", "subproc", "shop_pool", "torch_threads", "native_threads", "device",
+    "keep_ckpt", "keep_ckpt_at", "keep_ckpt_every", "ckpt_updates", "stop_at", "run_name"})
+PLAY_ARGS = (*ENV_ARGS, *FIXED_ARGS, ARM_ARG)             # equal in the launch and every recovery entry
+
+
+def manifest_arm(args: dict, where: str) -> str:
+    """The evaluation arm of one manifest entry's args, after refusing a key in no table, a fixed arg at another value
+    and a joker layer with no arm."""
+    if unknown := sorted(set(args) - set(PLAY_ARGS) - TRAIN_ARGS):
+        raise SystemExit(f"{where}: manifest args {unknown} are not known to v3_eval (neither forwarded to the env nor "
+                         f"knowingly ignored); add each to a table in v3_eval.py before evaluating this run")
+    if bad := {k: args[k] for k, v in FIXED_ARGS.items() if k in args and args[k] != v}:
+        raise SystemExit(f"{where}: manifest args {bad} change play and the evaluation route does not reproduce them "
+                         f"(accepted: { {k: FIXED_ARGS[k] for k in bad} })")
+    layer = args.get(ARM_ARG)
+    if layer not in ARM_BY_JOKER_LAYER:
+        raise SystemExit(f"{where}: joker_layer {layer!r} has no evaluation arm (known: "
+                         f"{sorted(map(str, ARM_BY_JOKER_LAYER))})")
+    return ARM_BY_JOKER_LAYER[layer]
 
 
 def env_flags(args: dict) -> dict:
@@ -244,11 +281,13 @@ def copy_spec(model: Path) -> dict:
     except (OSError, json.JSONDecodeError) as e:
         raise SystemExit(f"{model}: training manifest {mp} unreadable ({e})") from None
     entries = [m, *(m.get("recoveries") or [])]
-    first = {k: (m.get("args") or {}).get(k) for k in ENV_ARGS}
+    arm = [manifest_arm(e.get("args") or {}, f"{model}: training manifest {'launch' if i == 0 else f'recovery {i}'}")
+           for i, e in enumerate(entries)][0]
+    first = {k: (m.get("args") or {}).get(k) for k in PLAY_ARGS}
     for i, entry in enumerate(entries[1:], 1):
-        got = {k: (entry.get("args") or {}).get(k) for k in ENV_ARGS}
+        got = {k: (entry.get("args") or {}).get(k) for k in PLAY_ARGS}
         if got != first:
-            diff = {k: (first[k], got[k]) for k in ENV_ARGS if first[k] != got[k]}
+            diff = {k: (first[k], got[k]) for k in PLAY_ARGS if first[k] != got[k]}
             raise SystemExit(f"{model}: training manifest recovery {i} changes env flags {diff}")
     if not first["native"]:
         raise SystemExit(f"{model}: not a native training run (v3_eval reads native-route manifests only)")
@@ -263,10 +302,18 @@ def copy_spec(model: Path) -> dict:
     flags = env_flags(m["args"])
     check_make_env(flags)
     if (rule := saved_sell_rule(model)) is not None:       # A7; rust_shop_panel.run_job checks the loaded policy too
-        raise SystemExit(f"{model}: arm {ARM} plays the network's own choices; this policy has sell_rule {rule!r}")
-    return {"name": copy_name(model, trained), "model": str(model), "flags": flags, "trained_obs_version": trained,
+        raise SystemExit(f"{model}: arm {arm} plays the network's own choices; this policy has sell_rule {rule!r}")
+    return {"name": copy_name(model, trained), "arm": arm, "model": str(model), "flags": flags, "trained_obs_version": trained,
             "model_sha256": hashlib.sha256(model.read_bytes()).hexdigest(),
             "manifest_sha256": hashlib.sha256(mp.read_bytes()).hexdigest()}
+
+
+def one_arm(arms) -> str:
+    """The one arm of an evaluation; copies (or results) with different arms are refused."""
+    arms = sorted(set(arms))
+    if len(arms) != 1:
+        raise SystemExit(f"the copies have arms {arms} (from their joker layers): evaluate one recipe per run")
+    return arms[0]
 
 
 def copy_specs(models: list[Path]) -> list[dict]:
@@ -274,6 +321,7 @@ def copy_specs(models: list[Path]) -> list[dict]:
     names = Counter(s["name"] for s in specs)
     if any(c > 1 for c in names.values()):
         raise SystemExit(f"two copies share a name {sorted(n for n, c in names.items() if c > 1)}: one zip per run folder")
+    one_arm(s["arm"] for s in specs)
     if len({json.dumps(s["flags"], sort_keys=True) for s in specs}) > 1:
         raise SystemExit("the copies were trained with different env flags: evaluate one recipe per run")
     return specs
@@ -302,11 +350,12 @@ def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_
     if not 1 <= n <= BLOCK_SIZE:
         raise SystemExit(f"--n {n} outside 1..{BLOCK_SIZE}")
     offset = BLOCKS[block]
-    pin(out, {"block": block, "seed_offset": offset, "n": n, "arm": ARM,
+    arm = one_arm(s["arm"] for s in specs)
+    pin(out, {"block": block, "seed_offset": offset, "n": n, "arm": arm,
               "copies": {s["name"]: {k: s[k] for k in ("model", "model_sha256", "manifest_sha256", "flags",
                                                        "trained_obs_version")} for s in specs}})
     th = asdict(rss.THRESHOLDS)
-    jobs = [(s["name"], ARM, n, offset, th) for s in specs]
+    jobs = [(s["name"], arm, n, offset, th) for s in specs]
     src = {s["name"]: {k: s[k] for k in ("model", "flags", "trained_obs_version")} for s in specs}
     ckpt = str(out / "ckpt")
     tasks = [(j, ckpt, t, False, False, None, src[j[0]]) for j, t in rsp.chunk_jobs(jobs, chunks)]
@@ -426,12 +475,19 @@ def readout(games: list[dict]) -> dict:
     }
 
 
+def results_arm(data: dict) -> str:
+    """The one v3 arm of a results.json (its jobs of other arms are not read)."""
+    arms = [r["arm"] for r in data["results"] if r["arm"] in ARM_BY_JOKER_LAYER.values()]
+    if not arms:
+        raise SystemExit(f"no {' or '.join(ARM_BY_JOKER_LAYER.values())} results")
+    return one_arm(arms)
+
+
 def summarize(data: dict) -> dict:
-    """Per copy and pooled readouts of a results.json (module docstring): no deal twice in a copy, every copy on the
-    requested range (seed_offset, n) when the file records it, and the copies on one deal set."""
-    per = {r["agent"]: game_records(r) for r in data["results"] if r["arm"] == ARM}
-    if not per:
-        raise SystemExit(f"no {ARM} results")
+    """Per copy and pooled readouts of a results.json (module docstring): one v3 arm, no deal twice in a copy, every
+    copy on the requested range (seed_offset, n) when the file records it, and the copies on one deal set."""
+    arm = results_arm(data)
+    per = {r["agent"]: game_records(r) for r in data["results"] if r["arm"] == arm}
     deals = {name: sorted(g) for name, g in per.items()}
     if data.get("seed_offset") is not None and data.get("n") is not None:    # each copy covers the requested range
         want = list(range(int(data["seed_offset"]), int(data["seed_offset"]) + int(data["n"])))
@@ -470,8 +526,8 @@ def _round(x):
     return x
 
 
-def report(summary: dict) -> None:
-    print(f"block {summary['block']} deals {summary['seed_offset']}..+{summary['n']} arm {ARM}")
+def report(summary: dict, arm: str) -> None:
+    print(f"block {summary['block']} deals {summary['seed_offset']}..+{summary['n']} arm {arm}")
     for name, c in summary["copies"].items():
         print(json.dumps({"copy": name, **_round(c)}))
     print(json.dumps({"copy": "pooled", **_round(summary["pooled"])}))
@@ -479,8 +535,9 @@ def report(summary: dict) -> None:
 
 def summary_only(out: Path) -> dict:
     from raw_files import read_bytes
-    s = summarize(json.loads(read_bytes(out / "results.json")))
-    report(s)
+    data = json.loads(read_bytes(out / "results.json"))
+    s = summarize(data)
+    report(s, results_arm(data))
     return s
 
 
@@ -505,7 +562,7 @@ def main(argv: list[str] | None = None) -> None:
     data = play(specs, a.block, a.n, a.out, resolve_workers(a.workers), a.worker_threads, a.chunks)
     s = summarize(data)
     (a.out / "summary.json").write_text(json.dumps(_round(s), indent=2))
-    report(s)
+    report(s, results_arm(data))
 
 
 if __name__ == "__main__":
