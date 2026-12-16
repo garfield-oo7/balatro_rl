@@ -33,21 +33,24 @@ separation test in `../deep_dive/training/data/separation.csv`, and the curve su
 ### What did not hold
 
 1. **"Nothing is urgent" was the wrong call.** It is correct that no recipe change could be made to a live
-   pre-registered run. What was urgent was a measurement, and the note did not ask for one. v3.1 went on to spend
-   about 21 hours of process time per copy reaching 30M (launch log row B14) for a result its logs had already
-   started to show.
+   pre-registered run. What was urgent was a measurement. Section 5 named the right one, the V3_DEV curve points at
+   5M and 10M, and then left it to the supervisor's end-of-run schedule. v3.1 went on to spend about 21 hours per
+   copy reaching 30M (launch log row B14) for a result its logs had already started to show.
 2. **The watch item was right, then disarmed by its own condition.** The note recorded the rising approx_kl, then
    wrote "it is not a problem while blinds keep rising". That rise went on to 0.034 at 10M and 15M against A2's 0.012
    and 0.010, with clip fraction 0.151 against 0.084 at 10M. It is now the deep dive's leading suspect: the same
-   parameter step moves v3.1's policy about 3 times as far, because the unnormalised latent grows from 30 at 1M to 96
-   at 20M while A2's stays at 17 to 19 (`../deep_dive/OPUS_REPORT.md` sections 2 and 4). Under the strict test, approx_kl and
-   clip fraction are the first metrics to separate, at 2M, and they stay apart for all 30 bins. The watch item named
-   the right risk and attached it to the wrong condition.
+   parameter step moves v3.1's policy about 3 times as far. The deep dive ties that to the unnormalised latent, which
+   grows from 30 at 1M to 96 at 20M while A2's stays at 17 to 19 (`../deep_dive/OPUS_REPORT.md` sections 2 and 4).
+   (measured: the KL ratio and the latent; inferred: the link) Under the strict test, approx_kl and clip fraction are
+   the first metrics to separate with v3.1 higher, at 2M, and they never overlap again. The watch item named the
+   right risk and attached it to the wrong condition.
 3. **Blinds beaten cannot compare two runs that skip at different rates.** A skipped blind is not a beaten blind, so
-   the run that skips less beats more blinds per game at equal strength. v3.1's s2 never skipped a blind at all, and
-   A2 skipped 2 to 5 times as often as v3.1 throughout (`actions/SkipBlind` 0.02 against 0.04 per step from 3M on).
-   Sections 1 and 5 read v3.1's training-blinds lead from 1M as the early gap closing. On ante reached, which skips
-   do not inflate, the two runs cross back at 2.5M and v3.1 is behind from 4M:
+   the run that skips less beats more blinds per game at equal strength. From 3M on, A2 skipped 2 to 4 times as often
+   as v3.1 as a share of its actions: 0.023 against 0.008 at 3M, 0.046 against 0.018 at 10M, 0.040 against 0.023 at
+   30M (`actions/SkipBlind`, 3-copy means). The two runs skip alike only in the first 2M. In evaluation v3.1's s2
+   never skipped at all, in any of its 1,000 games. Sections 1 and 5 read v3.1's training-blinds lead from 1M as the
+   early gap closing. On ante reached, which skips do not inflate, the two runs cross back at 2.5M and v3.1 is behind
+   from 4M:
 
    | Step | v3.1 blinds beaten | A2 blinds beaten | v3.1 ante reached | A2 ante reached |
    |---|---|---|---|---|
@@ -56,33 +59,35 @@ separation test in `../deep_dive/training/data/separation.csv`, and the curve su
    | 10M | 8.12 | 7.05 | 3.71 | 4.05 |
    | 13M | 8.59 | 8.73 | 3.92 | 4.62 |
 
-   Blinds beaten kept v3.1 ahead until about 12M. Under the strict test, ante reached separates at 4M and stays apart
-   for 29 of 30 bins, while blinds beaten never separates: 1 bin of 30 over the whole run. A2's own curve shows the
-   same trap inside one run. Its blinds beaten sat at 7.0 to 7.5 from 4M to 10M while its ante reached rose from 3.62
-   to 4.05, because it was skipping more. (measured)
-4. **"While blinds keep rising" stopped holding at about 4M.** v3.1's training blinds beaten went flat the day after
-   this note was written: 8.06 at 4M, 8.00 at 5M, 7.98 at 6M, 8.12 at 10M. The mean stayed between 8.0 and 8.4 from 4M
-   to 11M, then rose slowly to 12.0 at 30M. So the note's own condition failed within hours, and nobody re-read it.
-   (measured)
+   Blinds beaten kept v3.1 ahead until about 12M. Under the strict test, ante reached separates with v3.1 lower from
+   4M on, while blinds beaten never separates: 1 bin of 30 over the whole run. A2's own curve shows the same trap
+   inside one run. Its blinds beaten sat at 7.0 to 7.5 from 4M to 10M while its ante reached rose from 3.62 to 4.05,
+   over the same steps where its skip share rose from 0.028 to 0.046. (measured: the three series; inferred: that the
+   skips explain the flat blinds)
+4. **"While blinds keep rising" stopped holding within hours.** v3.1's training blinds beaten went flat at about 4M:
+   8.06 at 4M, 8.00 at 5M, 7.98 at 6M, 8.12 at 10M. The copies were at 2.25M when this note read the logs on the
+   afternoon of 15 Dec, and at 7.4M by 20:43 SGT the same evening (launch log row B12), so the condition failed that
+   evening. The mean stayed between 8.0 and 8.4 from 4M to 11M, then rose slowly to 12.0 at 30M. Nobody re-read the
+   condition. (measured)
 5. **The trigger could not fire, and would not have fired.** The trigger was "if the 5M curve point disappoints".
    `../supervisor_v31.sh` runs every curve point after the final 30M evaluation, at lines 108 to 124, so the 5M point
-   was computed on 16 Dec at 04:16Z, more than 15 hours after the copies passed 5M steps on 15 Dec (launch log rows
-   B12 and B15). Even on time it would have said nothing: v3.1 won 1 of 600 curve games at 5M against A2's 2, a gap
-   this note itself calls noise, and 10M gave 2 against 8. A trigger needs a measure whose gap at that step is larger
-   than its noise.
+   was computed at 12:16 SGT on 16 Dec, more than 15 hours after the copies passed 5M steps on the evening of 15 Dec
+   (launch log rows B12 and B15). Even on time it would have said nothing: v3.1 won 1 of 600 curve games at 5M
+   against A2's 2, a gap this note itself calls noise, and 10M gave 2 against 8. A trigger needs a measure whose gap
+   at that step is larger than its noise.
 
 ### What to do differently
 
 1. **Compare runs that skip at different rates on ante reached or on wins, never on blinds beaten.** This is now the
    bar for the single-change arms L and S: training mean ante reached in the 0.5M window ending at 5M, which splits
-   every v3.1 copy (3.42 to 3.46) from every A2 copy (3.75 to 3.89), plus the share of 600 curve games beating the
+   every v3.1 copy (3.42 to 3.47) from every A2 copy (3.75 to 3.89), plus the share of 600 curve games beating the
    Ante 5 Boss, 24% for v3.1 against 35% for A2 (`../../v31_tests/hypothesis.md`,
    `../../v31_tests/gate_5m.py`).
 2. **Run the curve point during the run, as a script with a number, a step and an action.** `../../v31_tests/gate_5m.py`
    is that gate for arms L and S. A watch item written as prose, with its condition resting on a second metric that
    nobody re-reads, is not a check.
 3. **Pick the measure that separates at the step the trigger names.** Judge a trigger before the run by checking the
-   gap it needs against the spread it will see. Curve wins at 5M are 0 to 2 of 600 in every recipe so far, so they
+   gap it needs against the spread it will see. At 5M both A2 and v3.1 won 1 or 2 of 600 curve games, so curve wins
    cannot carry a 5M decision. Ante reached and the Ante 5 Boss share can.
 4. **State a rule's scope with the rule.** "Do not compare approx_kl across architectures as a learning-speed meter"
    was right for the first 700k steps, where A2's large approx_kl came from its per-slot rows. The later rise has
