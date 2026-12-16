@@ -16,3 +16,9 @@ Recorded verbatim in substance, for the build plan. Times SGT.
 Agent's correction (16 Dec): the earlier reply said hand order matters only for Death and played-card scoring order.
 Held-card order also matters when held-in-hand effects mix +Mult and xMult (for example Shoot the Moon's Queens and
 Baron's Kings are scored left to right) (inferred from the game's left-to-right scoring; not checked in jackdaw).
+
+## Joker order learned, not scripted (owner, 16 Dec, about 18:55 SGT)
+
+The aim is for the network to learn, by itself, the expert habit seen in the Balatro University transcripts: reordering
+jokers several times during a blind, depending on the hand or discard about to be made. The owner accepts a possible
+drop in win rate from removing AO and making these changes: "this is something that needs to be done".
