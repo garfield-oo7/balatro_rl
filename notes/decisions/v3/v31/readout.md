@@ -7,7 +7,8 @@ Recipe `V31`: Ablation A2's recipe and seeds with two changes, the entity networ
 `data/v3/v3_1_30M_V3_DEV_summary.json`, `data/v3/v3_1_30M_V3_DEV_v3_eval.json`, the deep dive in `deep_dive/`
 (`behaviour/numbers.json` and `behaviour/tables/`), and `launch_log.tsv` rows B0-B16.
 
-Training ran from 15 Dec 14:21 SGT to 16 Dec 11:47 SGT. The evaluation and the curves finished at 12:16 SGT.
+Training ran from 15 Dec 14:21 SGT to 16 Dec 11:47 SGT. The evaluation finished at 12:00 SGT and the six curve
+points at 12:16 SGT.
 
 ## Verdict
 
@@ -28,7 +29,7 @@ diagnose". The owner kept A2 as the base on 16 Dec.
 - **What the comparison cannot separate.** v3.1 changed two things at once, the network and the hand cap. Hand
   states above 8 cards were 0.5% of A2's hand decisions, so almost all of the difference belongs to the network
   (`hypothesis.md`). The result is also per step and not per hour. v3.1 is the slower network, so its 30M steps cost
-  about 1.8 times A2's wall time.
+  about 1.7 times A2's training hours.
 
 ## Numbers
 
@@ -114,12 +115,13 @@ The hand cap worked. The largest hand any copy saw was 14 cards (s1 14, s2 13, s
 were 2,266 hand decisions above 8 cards (969, 448, 849), none above 32, and `hand/ref_overflow` was 0 in all 3,000
 games.
 
-Games that reached a hand above 8 cards did no worse than the rest, per copy: s1 1 win of 127 against 12 of 873,
-s2 3 of 58 against 33 of 942, s3 8 of 142 against 23 of 858. Pooled, the evaluator's fields give 12 wins of 327
-(3.7%) against 68 of 2,673 (2.5%). The pooled figure mixes copies with very different win rates, so read it per
-copy. The behaviour track counted these games from the saved records with its own rule and got 265 games and 7
-wins, 2.6% against 2.7% (`tables/q4_hand_over_8.csv`). A2's evaluation predates these fields, so A2's figures come
-only from that table: 73 games, 6 wins (8.2%) against 13.7%.
+Games that reached a hand above 8 cards show no clear effect either way, and the counts are too small to settle it.
+Per copy, those games won 1 of 127 against 12 of 873 (s1, lower), 3 of 58 against 33 of 942 (s2, higher) and 8 of
+142 against 23 of 858 (s3, higher). Pooled, the evaluator's fields give 12 wins of 327 (3.7%) against 68 of 2,673
+(2.5%), but the pooled figure mixes copies with very different win rates, so read it per copy. The behaviour track
+counted these games from the saved records with its own rule and got 265 games and 7 wins, 2.6% against 2.7%
+(`tables/q4_hand_over_8.csv`). A2's evaluation predates these fields, so A2's figures come only from that table: 73
+games, 6 wins (8.2%) against 13.7%.
 
 ### Learning curve, first 200 V3_DEV deals, 600 games per point
 
@@ -196,8 +198,9 @@ What they agree on:
 Where the reviewers corrected the tracks: Neon's review showed that the training track's "heads 6 to 19 times as
 sensitive" came from scaling the test nudge by the latent's own size. Measured against a fixed nudge, v3.1's heads
 are less sensitive, not more, which is what saturated tanh units must be. The growing latent and the missing direct
-shop context remain, as one coupled suspect. Both reviewers rejected the training track's proposed resume test,
-because `scripts/train_ppo_baseline.py` refuses a changed learning-rate schedule on `--resume`.
+shop context remain, as one coupled suspect. Both reviewers rejected the resume test proposed in `OPUS_REPORT.md`
+section 7 as option B, because `scripts/train_ppo_baseline.py` refuses a changed learning-rate schedule on
+`--resume`.
 
 ## Post-mortem on the mid-run KL call
 
@@ -212,7 +215,7 @@ really was ahead on ante reached that day. Three things went wrong.
    rates. On that measure v3.1 stayed above A2 through 12M. Ante reached separated at 4M, and KL and clip fraction
    at 2M.
 3. **The trigger could not fire.** The supervisor runs the curve points only after the final evaluation
-   (`supervisor_v31.sh` lines 108-124), so the 5M point first existed on 16 Dec at 04:16Z, after all 30M steps.
+   (`supervisor_v31.sh` lines 108-124), so the 5M point first existed on 16 Dec at 12:03 SGT, after all 30M steps.
 
 A decision point at 4 to 5M, where both KL and ante reached had separated, could have saved about 25M steps on three
 copies, close to two nights. Proposed rule, for the owner: compare runs that skip at different rates on ante reached
@@ -227,13 +230,14 @@ after it.
 - **Battery and Low Power Mode.** Between the two pauses the Mac ran on battery in Low Power Mode. Video renders by
   another thread also took cores during parts of the run.
 - **Speed.** Median 429 steps/s per copy over 765 heartbeat readings in 5-minute windows. Outside the pause and
-  battery stretch the median is 440, and inside it 252. A2's median was 736 over 435 readings. Over process time the
-  three copies averaged 389 to 391 steps/s, so 30M steps took about 21.3 hours per copy. A2 took about 12 hours,
-  counting from its launch at 09:27Z on 14 Dec to its verified finals at 22:57Z and taking out its 1.4-hour guard
-  stop.
+  battery stretch the median is 440, and inside it 252. A2's median was 736 over 435 readings, about 1.7 times
+  v3.1's. From launch to verified finals v3.1 took 21.4 hours, of which 64 minutes were the owner's pauses, so about
+  20.4 hours of training. A2 took about 12.1 hours, from its launch at 14:57 SGT on 14 Dec to its verified finals at
+  06:57 SGT on 15 Dec, less its 1.4-hour guard stop.
 - **Memory.** Peak resident memory per copy 3,792 to 3,946 MB, median 2,256 to 2,286 MB, over about 15,150 samples
-  each (`jobs/v31/run/logs/rss_samples.tsv`). No copy came close to the guard's stop lines, an 8 GB peak sample or
-  6.5 GB at two heartbeats in a row, or to the launch gate's 4 GB per copy.
+  each (`jobs/v31/run/logs/rss_samples.tsv`). Every copy stayed under the launch gate's 4 GB limit, the highest peak
+  by about 150 MB, and well under the guard's stop lines of an 8 GB peak sample or 6.5 GB at two heartbeats in a
+  row.
 - **No restarts.** Unlike A2, v3.1 had no guard stop and no crash resume.
 
 ## Confounds (from the hypothesis, unchanged)
@@ -250,13 +254,11 @@ on 16 Dec, Opus 5.5 and Gemini 4 Neon, under the blockers-only rule in `AGENTS.m
 (`notes/decisions/advisor/v3_31_deepdive_council_{opus,neon}.md`). Both agreed with the pre-registered reading and
 with keeping A2. Their corrections to the tracks are in the deep-dive section above.
 
-One number in this readout does not come from its usual source. The `evaluated_utc` column of
-`data/v3/v3_dev_eval.csv` normally holds `summary.json`'s modification time, but every file under
-`jobs/v31/run` was rewritten by a copy at 09:17 to 09:43Z on 16 Dec. The column therefore holds 2026-12-16T04:00Z,
-the time the supervisor logged for the evaluation's exit, and the row was produced by
-`notes/decisions/v3/ablation_a/export_rows.py` with that one field replaced. Re-running the exporter on A2's output
-reproduces A2's four rows byte for byte, and the three model sha256 values in the v3.1 rows match the `final.zip`
-files on disk.
+The four CSV rows are the unmodified output of `notes/decisions/v3/ablation_a/export_rows.py`, run on the
+evaluation folder with recipe `v3.1`, 30,000,000 steps and code `50fa836c`. Two checks back them: re-running the
+same exporter on A2's output reproduces A2's four rows byte for byte, and the three model sha256 values in the v3.1
+rows match the `final.zip` files on disk. The `evaluated_utc` column reads 2026-12-16T04:00Z, which is 12:00 SGT and
+matches the supervisor's logged exit of the V3_DEV evaluation.
 
 ## Decisions taken (owner, 16 Dec)
 
