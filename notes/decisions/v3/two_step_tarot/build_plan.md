@@ -299,7 +299,12 @@ Evaluation tooling, from `joker_survey.md` section 3:
 - `v3_eval.py`: `ARM = "V3AO1"` is hard-coded (`:57`), and `ENV_ARGS` (`:187-188`) ignores `joker_layer`, so a no-AO
   copy would be evaluated with AO1 without warning. Pick the arm from the manifest, and refuse a mismatch.
 - `ao_check.py` and `finalize_panel.py`: a no-AO arm fails with "zero AO firing rows" (`ao_check.py:78-79`), and
-  finalize refuses it (`finalize_panel.py:148`). Add a no-AO exemption.
+  finalize refuses it (`finalize_panel.py:148`). Built (16 Dec): a `V3` output is checked for the opposite, no AO
+  firing and no scripted swap, so a no-AO arm is held to its own rule rather than exempted.
+- Built (16 Dec, `0ba35a90`): every v3 run writes the `artifacts.jsonl` ledger, joker layer or not. Before, only a run
+  with `--joker-layer` wrote it, and A2's supervisor needs it to verify checkpoints, resume and start the evaluation.
+- Known gap: a No-AO manifest has no first-deal record (`train_ppo_baseline.py:1188` needs the joker layer). The
+  hypothesis either accepts that or adds a small callback.
 - Tests that pin `V3AO1` are updated: `test_ao_rule.py:72,77,87`, `test_v3_ao1.py:287-288`,
   `test_shop26c_eval.py:193`, `test_v3_eval.py:35,86,384-391` and `test_v3_integration.py:74`. AGENTS.md "Joker
   order" says the build that retires AO updates these tools and tests.

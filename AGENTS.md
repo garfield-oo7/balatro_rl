@@ -158,8 +158,11 @@ runs with no reorder, and the network orders the jokers itself through its own m
 - Results trained or evaluated with AO (every round before 16 Dec, v3.0, A, A2, v3.1, the L and S tests) stay as they
   are; their write-ups say AO was on. A comparison with one of them changes AO and the treatment together unless the
   plan adds a no-AO baseline.
-- `tests/test_ao_rule.py`, `scripts/ao_check.py` and `scripts/finalize_panel.py` still enforce the old rule; the build
-  that retires AO updates them, and until then they guard only the old routes.
+- `scripts/ao_check.py`, also run by `scripts/finalize_panel.py`, checks each arm by its own rule (No-AO baseline
+  build, 16 Dec). A no-reorder arm (`ao_check.NO_REORDER_ARMS`, now `V3`, the arm `scripts/v3_eval.py` plays when the
+  training manifest has no joker layer) must show no AO firing and no scripted swap. An AO arm (`V3AO1` for a manifest
+  with `--joker-layer ao1`, and every older AO arm) must still show that AO ran. `tests/test_ao_rule.py` freezes the AO
+  arms as of 16 Dec 2026, so a new arm with `ao` or `ao2` fails.
 
 ## After every training run
 
