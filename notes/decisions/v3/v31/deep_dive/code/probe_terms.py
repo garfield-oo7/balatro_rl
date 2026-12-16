@@ -164,7 +164,13 @@ def trunk_mix(pol, obs, kind: str) -> dict:
     for nm, v in parts.items():
         g = nm.split(".")[0] if kind == "v31" else ("menu*" if nm in MENU_KEYS else nm)
         group[g] = group.get(g, 0.0) + v / tot
+    units = lin.weight.shape[0]
+    absg = {}
+    for nm, v in parts.items():
+        g = nm.split(".")[0] if kind == "v31" else ("menu*" if nm in MENU_KEYS else nm)
+        absg[g] = absg.get(g, 0.0) + v
     return {"share": {k: round(v, 4) for k, v in sorted(group.items(), key=lambda kv: -kv[1])},
+            "abs_rms_per_unit": {k: round((v / units) ** 0.5, 4) for k, v in sorted(absg.items(), key=lambda kv: -kv[1])},
             "raw_rms": {k: round(v, 4) for k, v in raw.items()}, "ln_input_std_mean": float(feats.std(1).mean()),
             "ln_gain_mean": float(ln.weight.mean()), "ln_gain_std": float(ln.weight.std())}
 

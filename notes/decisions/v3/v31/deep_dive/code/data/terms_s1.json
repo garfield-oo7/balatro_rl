@@ -90,6 +90,17 @@
     "consumable": 0.0049,
     "v3": 0.004
    },
+   "abs_rms_per_unit": {
+    "global": 0.8032,
+    "joker": 0.6788,
+    "hand_card": 0.6113,
+    "shop_item": 0.5096,
+    "pack_card": 0.3882,
+    "entity_counts": 0.1554,
+    "hand_summary": 0.111,
+    "consumable": 0.0977,
+    "v3": 0.0878
+   },
    "raw_rms": {
     "global": 1.944,
     "v3": 0.154,
@@ -262,6 +273,17 @@
     "hand_summary": 0.0046,
     "consumable": 0.0037,
     "v3": 0.0028
+   },
+   "abs_rms_per_unit": {
+    "joker": 1.2092,
+    "global": 1.1467,
+    "hand_card": 0.9942,
+    "pack_card": 0.7688,
+    "shop_item": 0.7265,
+    "entity_counts": 0.1739,
+    "hand_summary": 0.1505,
+    "consumable": 0.136,
+    "v3": 0.117
    },
    "raw_rms": {
     "global": 1.944,
@@ -436,6 +458,17 @@
     "entity_counts": 0.0033,
     "v3": 0.0021
    },
+   "abs_rms_per_unit": {
+    "joker": 2.3334,
+    "global": 1.8694,
+    "pack_card": 1.7759,
+    "hand_card": 1.32,
+    "shop_item": 1.2664,
+    "hand_summary": 0.5508,
+    "consumable": 0.2431,
+    "entity_counts": 0.2288,
+    "v3": 0.1815
+   },
    "raw_rms": {
     "global": 1.944,
     "v3": 0.154,
@@ -609,6 +642,17 @@
     "entity_counts": 0.0028,
     "v3": 0.0019
    },
+   "abs_rms_per_unit": {
+    "joker": 2.6207,
+    "global": 2.1753,
+    "pack_card": 1.8245,
+    "shop_item": 1.5816,
+    "hand_card": 1.5629,
+    "hand_summary": 0.6525,
+    "consumable": 0.3166,
+    "entity_counts": 0.2383,
+    "v3": 0.1953
+   },
    "raw_rms": {
     "global": 1.944,
     "v3": 0.154,
@@ -770,6 +814,18 @@
     "pack_card": 0.0009,
     "consumable": 0.0001
    },
+   "abs_rms_per_unit": {
+    "global": 1.1695,
+    "joker": 0.3486,
+    "entity_counts": 0.2963,
+    "hand_summary": 0.1906,
+    "shop_item": 0.1871,
+    "menu*": 0.1295,
+    "hand_card": 0.1052,
+    "v3": 0.0872,
+    "pack_card": 0.039,
+    "consumable": 0.0102
+   },
    "raw_rms": {
     "consumable": 0.0435,
     "entity_counts": 3.0163,
@@ -876,6 +932,18 @@
     "v3": 0.0019,
     "pack_card": 0.0016,
     "consumable": 0.0001
+   },
+   "abs_rms_per_unit": {
+    "global": 3.5681,
+    "joker": 1.6662,
+    "hand_summary": 0.788,
+    "shop_item": 0.6746,
+    "menu*": 0.6125,
+    "entity_counts": 0.5201,
+    "hand_card": 0.3433,
+    "v3": 0.1835,
+    "pack_card": 0.1644,
+    "consumable": 0.0356
    },
    "raw_rms": {
     "consumable": 0.0435,
@@ -984,6 +1052,18 @@
     "pack_card": 0.0028,
     "consumable": 0.0002
    },
+   "abs_rms_per_unit": {
+    "global": 5.6136,
+    "joker": 3.0543,
+    "shop_item": 1.4899,
+    "hand_summary": 1.4619,
+    "menu*": 0.9825,
+    "entity_counts": 0.7868,
+    "hand_card": 0.6244,
+    "v3": 0.4859,
+    "pack_card": 0.366,
+    "consumable": 0.0875
+   },
    "raw_rms": {
     "consumable": 0.0435,
     "entity_counts": 3.0163,
@@ -1090,6 +1170,18 @@
     "v3": 0.006,
     "pack_card": 0.0033,
     "consumable": 0.0002
+   },
+   "abs_rms_per_unit": {
+    "global": 6.0621,
+    "joker": 3.3362,
+    "shop_item": 1.8,
+    "hand_summary": 1.7211,
+    "menu*": 1.1604,
+    "entity_counts": 0.8235,
+    "hand_card": 0.7861,
+    "v3": 0.586,
+    "pack_card": 0.4358,
+    "consumable": 0.0982
    },
    "raw_rms": {
     "consumable": 0.0435,
