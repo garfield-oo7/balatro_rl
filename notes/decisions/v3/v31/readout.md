@@ -281,10 +281,11 @@ after it.
   no checkpoint was taken.
 - **Battery and Low Power Mode.** Between the two pauses, 18:58 to 20:43 SGT on 15 Dec, the Mac ran on battery in
   Low Power Mode at about 220-310 steps/s (launch log B12). A second, shorter battery stretch on 16 Dec, 05:11 to
-  05:26 SGT, ran at 244-307 steps/s, after one slow 5-minute window at 04:36 SGT (60-73 steps/s,
+  05:26 SGT, ran at 244-307 steps/s, after one slow 5-minute window at 04:36 SGT (59-73 steps/s,
   `jobs/v31/run/logs/heartbeats.tsv`). Video renders by another thread also took cores during parts of the run.
-- **Speed.** Median 429 steps/s per copy over 765 heartbeat readings in 5-minute windows. Outside the pause and
-  battery stretch the median is 440, and inside it 252. A2's median was 736 over 435 readings, about 1.7 times
+- **Speed.** Median 429 steps/s per copy over 765 heartbeat readings in 5-minute windows. Outside the 15 Dec
+  evening window of both pauses and the battery stretch between them (18:35 to 21:29 SGT) the median is 440, and
+  inside it 252. A2's median was 736 over 435 readings, about 1.7 times
   v3.1's. From launch to verified finals v3.1 took 21.4 hours, of which 64 minutes were the owner's pauses, so about
   20.4 hours of training. A2 took about 12.1 hours: it launched at 17:27 SGT on 14 Dec (09:27:02Z) and its finals
   were verified at 06:57 SGT on 15 Dec (22:57:41Z), which is 13.5 hours, less its 1.39-hour guard stop (17:36:50Z to
