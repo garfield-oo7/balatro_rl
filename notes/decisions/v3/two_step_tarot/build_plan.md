@@ -251,7 +251,8 @@ the pooled rows of the cards already picked, and the latent. It writes into the 
   try without being able to return to orders it already left. Four rules are being simulated (`move_rule_sim/`):
   (a) block a move straight back; (b) block every order already tried, the starting order always allowed; (c) no
   repeated order at all; (d) undo allowed back along the current path, an undone order blocked for the rest of the
-  decision. Until the owner picks, rule (a) as written below stands.
+  decision. Owner, 21:20 SGT: rule (d) is locked for Joker moves (`move_rule_sim/README.md`); for Hand moves (d) is
+  recommended and open, and rule (a) below stands until the owner answers.
 - Moving straight back is blocked (owner, 16 Dec, about 19:15 SGT). The guard stores the order before the last move and masks every
   `To` that would recreate it. This also catches the other card's reverse drag: after moving A right past B, moving B
   right past A restores the order too. A sort that would recreate that order is masked as well (proposed). The stored
