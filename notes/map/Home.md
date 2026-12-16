@@ -12,9 +12,9 @@ The aim is an agent that wins Balatro on Red Deck, White Stake. A win means beat
 ## Where things stand (16 Dec 2026)
 
 - The project reset its approach on 12 Dec. New networks learn every decision from scratch. The only scripted move is the joker reorder. See [[notes/map/Owner decisions|Owner decisions]] and [[notes/map/Joker reorder AO1|Joker reorder AO1]].
-- Four v3 runs have finished. Each was evaluated on the same 1,000 development deals, 3,000 games per run with 3 copies ([[notes/map/Evaluation blocks|Evaluation blocks]]). [[notes/map/v3-0|v3.0]] won 8.3%. [[notes/map/Ablation A|Ablation A]] won 11.6%. [[notes/map/Ablation A2|Ablation A2]] won 13.6%. [[notes/map/v3-1|v3.1]] won 2.7%. Source: `data/v3/v3_dev_eval.csv` and [[notes/decisions/v3/ablation_a2/readout|the A2 readout]].
+- Four v3 runs have finished. Each was evaluated on the same 1,000 development deals, 3,000 games per run with 3 copies ([[notes/map/Evaluation blocks|Evaluation blocks]]). [[notes/map/v3-0|v3.0]] won 8.3%. [[notes/map/Ablation A|Ablation A]] won 11.6%. [[notes/map/Ablation A2|Ablation A2]] won 13.6%. [[notes/map/v3-1|v3.1]] won 2.7%. Source: `data/v3/v3_dev_eval.csv`, [[notes/decisions/v3/ablation_a2/readout|the A2 readout]] and [[notes/decisions/v3/v31/readout|the v3.1 readout]].
 - **A2 is the base.** v3.1's entity network lost to its A2 twin on every copy, so the pre-registered rule keeps A2 and diagnoses v3.1. Four investigations found no bug and two design suspects ([[notes/map/v3-1 deep dive|v3.1 deep dive]]).
-- Paused: [[notes/map/v3-1 tests L and S|v3.1 tests L and S]], one 5M run per suspect. Arm L launched at 17:14 SGT on 16 Dec and the owner paused it at 17:57 SGT. As of 18:45 SGT on 16 Dec its three copies are still stopped and wait on the owner's word to resume. Arm S follows it.
+- Paused: [[notes/map/v3-1 tests L and S|v3.1 tests L and S]], one 5M run per suspect. Arm L started at 17:14:53 SGT on 16 Dec and the owner paused it at 17:57 SGT at about 0.97M steps; as of 19:00 SGT on 16 Dec its three copies are still paused and wait on the owner's word to resume. Arm S follows it.
 - [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]] moved onto A2 on 16 Dec, in its own thread. Then come [[notes/map/v3-2 late-ante curriculum|v3.2]] and the [[notes/map/January confirmatory run|January confirmatory run]].
 
 ## Hubs

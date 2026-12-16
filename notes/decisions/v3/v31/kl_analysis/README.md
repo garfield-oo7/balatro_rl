@@ -70,15 +70,16 @@ separation test in `../deep_dive/training/data/separation.csv`, and the curve su
 4. **"While blinds keep rising" stopped holding within hours.** v3.1's training blinds beaten went flat at about 4M:
    8.06 at 4M, 8.00 at 5M, 7.98 at 6M, 8.12 at 10M. The copies were at 2.25M when this note read the logs on the
    afternoon of 15 Dec, and at 7.4M by 20:43 SGT the same evening (launch log row B12), so the condition failed that
-   evening. The mean stayed between 8.0 and 8.4 from 4M to 11M, then rose slowly to 12.0 at 30M. Nobody re-read the
+   evening. The mean stayed between 8.0 and 8.3 from 4M to 11M, then rose slowly to 12.0 at 30M. Nobody re-read the
    condition. (measured)
 5. **The trigger could not fire, and would not have fired.** The trigger was "if the 5M curve point disappoints".
    `../supervisor_v31.sh` runs every curve point after the final 30M evaluation, at lines 108 to 124, so the 5M point
    was computed at 12:03 SGT on 16 Dec (`jobs/v31/run/eval/curves/v3_1_5013504_dev200/summary.json`, written
-   2026-12-16T04:03:41Z; all six points were done by 12:16), more than 15 hours after the copies passed 5M steps on
-   the evening of 15 Dec
-   (launch log rows B12 and B15). Even on time it would have said nothing: v3.1 won 1 of 600 curve games at 5M
-   against A2's 2, a gap this note itself calls noise, and 10M gave 2 against 8. A trigger needs a measure whose gap
+   2026-12-16T04:03:41Z; all six points were done by 12:16), about 18 hours after the copies passed 5M steps at about
+   18:05 SGT on 15 Dec (first heartbeat above 5M at 18:07 SGT, `jobs/v31/run/logs/heartbeats.tsv`; launch log row
+   B15). Even on time its wins would have said nothing: v3.1 won 1 of 600 curve games at 5M against A2's 2, a gap
+   this note itself calls noise, and 10M gave 2 against 8. Its Ante 5 Boss share would have: 24.3% against A2's
+   35.3% (`../../v31_tests/launch_log.tsv` row T4). A trigger needs a measure whose gap
    at that step is larger than its noise.
 
 ### What to do differently
@@ -96,8 +97,9 @@ separation test in `../deep_dive/training/data/separation.csv`, and the curve su
    cannot carry a 5M decision. Ante reached and the Ante 5 Boss share can.
 4. **State a rule's scope with the rule.** "Do not compare approx_kl across architectures as a learning-speed meter"
    was right for the first 700k steps, where A2's large approx_kl came from its per-slot rows. The later rise has
-   another cause, and reusing the rule hid it. Arm L, launched at 17:14 SGT on 16 Dec, puts a LayerNorm on the trunk
-   output and tests that rise directly.
+   another cause, and reusing the rule hid it. Arm L puts a LayerNorm on the trunk output and tests that rise
+   directly. Arm L started at 17:14:53 SGT on 16 Dec and the owner paused it at 17:57 SGT at about 0.97M steps; as
+   of 19:00 SGT on 16 Dec its three copies are still paused and wait on the owner's word to resume.
 
 The original note follows, unchanged.
 

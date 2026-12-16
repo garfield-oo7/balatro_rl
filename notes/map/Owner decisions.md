@@ -3,7 +3,7 @@ tags: [hub]
 ---
 # Owner decisions (v3 reset, 12-16 Dec 2026)
 
-Each bullet up to 15 Dec is one row of [[notes/decisions/v3/decisions|decisions.md]], in its order, with the pages it affected. Quotes are the owner's words as recorded there. The 16 Dec decisions are not in decisions.md yet, so they are cited from the files that record them. Back to [[notes/map/Home|Home]].
+Each bullet up to 15 Dec is one row of [[notes/decisions/v3/decisions|decisions.md]], in its order, with the pages it affected. Quotes are the owner's words as recorded there. The 16 Dec decisions are one row of decisions.md, "v3.1 result, deep dive and what follows"; the bullets below also cite the files that record them. Back to [[notes/map/Home|Home]].
 
 ## 12 Dec: the reset
 

@@ -35,7 +35,8 @@ The v3.1 row comes from `notes/decisions/v3/v31/deep_dive/behaviour/skip_watch_c
 `q5_skip_watch_v31_pooled.txt` for the pooled run with its per-tag breakdown. Both evaluations are 1,000 V3_DEV
 deals per copy, greedy, arm V3AO1. Counts behind the v3.1 row: 173 late edition-tag skips in the 2,382 games that
 reached Ante 5 (s1 66, s2 0, s3 107), the board full at 159 of them, and the free joker never taken after 111
-(s1 57, s3 54).
+(s1 57, s3 54). A2 s2's skips per game are exactly 5.015 (`summary.json`, 5,015 skips in 1,000 games). This table's
+script rounds the stored float to 5.01; the v3.1 readout and entry 78 round it to 5.02.
 
 ## Reading of the v3.1 row
 
@@ -45,8 +46,9 @@ reached Ante 5 (s1 66, s2 0, s3 107), the board full at 159 of them, and the fre
   is only usable if the agent sells a joker to make room. s1 took no free joker after a sale in any of its 756 early
   edition-tag skips either, while s3 sold a joker first after 95 of its 810. s3's wasted late tags need another
   reason, which these records do not give. The habit is specific to the shop: in Antes 4-6 shops s1 sold 1 joker in
-  5,300 visits, while selling jokers mid-blind freely (the Neon review counts
-  138 and 154 for s1 in two places), so "s1 never sells" is wrong as a general statement
+  5,300 visits, while selling jokers mid-blind freely (138 times in Antes 4-6 and 154 over
+  all antes, counted from `jobs/v31/run/eval/v3_1_30M_dev/results.json`), so "s1 never sells" is wrong as a general
+  statement
   (`notes/decisions/advisor/v3_31_deepdive_council_neon.md` section 2).
 - **The other two flags are clear by a wide margin.** v3.1 skips far fewer late Small blinds than A2 (8% against
   37%), and it made one Ante 8 skip in 3,000 games, whose tag could still pay off. A2 made 27 that could not,

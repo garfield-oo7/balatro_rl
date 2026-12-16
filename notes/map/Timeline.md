@@ -32,18 +32,19 @@ Neon's plan, [[notes/decisions/v3/ADVICE|ADVICE.md]], was written on 6 Dec. It p
   - About 09:00: the owner adopts gamma 0.99 and GAE lambda 0.95 for v3.1, starts a thread to watch skips, and asks for v3.1 to launch as soon as it is ready.
   - About 13:50: the owner sets v3.1's scope. v3.1 takes hands of up to 32 cards, and [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]] built next, alongside v3.1.
   - 14:21: [[notes/map/v3-1|v3.1]] launches, with no stop time. Ten minutes later the speed check passes at 401-443 steps per second per copy. A study explains its small early updates ([[notes/map/KL and PPO update size|KL and PPO update size]]).
-  - 18:35 and 20:43: the owner pauses v3.1, and resumes at 18:58 and 21:24. The run spends part of the night on battery in Low Power Mode, at 220-310 steps per second.
+  - 18:35 and 20:43: the owner pauses v3.1, and resumes at 18:58 and 21:24. Between the pauses, 18:58 to 20:43, the run is on battery in Low Power Mode, at 220-310 steps per second.
 - 16 Dec:
+  - 05:11 to 05:26: a second, shorter battery stretch at 244-307 steps per second, after one slow 5-minute window at 04:36.
   - 11:47: v3.1 finishes 30M steps on all three copies, at 389-391 steps per second over the run. By 12:16 its evaluation, joker-reorder check and learning curves are done. It wins 2.7% (80 of 3,000) against A2's 13.6%, and every copy loses to its twin. The pre-registered reading is to keep A2's network and diagnose.
   - 14:10: a correction to the launch log. Row B15 had listed A2's twins in the wrong order; the files give s1 133, s2 149, s3 126 ([[notes/map/Where sources disagree|Where sources disagree]], item 11).
   - Through the day: four read-only investigations and two council reviews ([[notes/map/v3-1 deep dive|v3.1 deep dive]]). They find no bug and two design suspects, [[notes/map/Shop context|Shop context]] and [[notes/map/Latent growth|Latent growth]].
   - About 16:55: the owner keeps A2 as the base, approves two single-change 5M tests, and moves [[notes/map/Two-step Tarot targeting|Two-step Tarot targeting]] onto A2 in its own thread ([[notes/map/Owner decisions|Owner decisions]]).
   - 17:14: arm L of [[notes/map/v3-1 tests L and S|v3.1 tests L and S]] launches, 3 copies to 5M steps. Arm S follows when L finishes.
-  - 17:57: the owner pauses arm L, after asking at about 17:53. Its three copies are still stopped.
+  - 17:57: the owner pauses arm L at about 0.97M steps, after asking at about 17:53. As of 19:00 SGT its three copies are still paused.
 
 ## Planned (late December 2026 to January 2027)
 
-- From 16 Dec: the two 5M arms read against their bars, then the owner's choice. Two-step Tarot targeting is built against A2, starting with a count of the targeting chances in A2's games.
+- From 16 Dec: the two 5M arms read against their bars, then the owner's choice. Two-step Tarot targeting moves onto A2 in its own thread, which is counting the targeting chances in A2's games and has not reported yet. The Neon reviewer's earlier count found 405 Arcana packs opened and 560 targeting Tarots picked or used in A2's 3,000 games.
 - 3 Jan: the plan's halfway checkpoint, with an interim notebook entry and a choice of the next step. Its target of 5-10% wins was already met by v3.0 and passed by A and A2.
 - 4-17 Jan (plan weeks 5 and 6): the [[notes/map/v3-2 late-ante curriculum|v3.2 late-ante curriculum]], which starts 40% of training games at Antes 4-7, then a failure audit and a frozen January recipe.
 - 18-31 Jan (plan weeks 7 and 8): the [[notes/map/January confirmatory run|January confirmatory run]]. Six fresh copies are judged on the untouched V3_CONF_2 deals and the 300-seed panel. The plan hopes for 15-30% wins. To pass, the lower end of the win rate's 95% interval, and each of the 6 copies, must be above 3.50%.

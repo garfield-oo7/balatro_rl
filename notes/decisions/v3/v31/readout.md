@@ -190,28 +190,22 @@ What they agree on:
 - **No bug.** `hand_refs` matched in 2.34M rows, no legal action was masked, every one of the network's 84
   parameter tensors sits in the optimizer group and gets updated, and the actor and critic gradients stay separate.
   The critic is healthy. The early lag of the zero-initialised hand head closed by about 800k steps.
-- **No mechanism is yet linked to wins.** Every cause below is measured as a mechanism and inferred as a cause.
-  Nobody ran a training test.
 - **The shop head sees the game only through the trunk latent.** A2's shop head also reads money, ante, hands and
   discards left, boss effects, tags, the joker and consumable rows and the offer pool directly. The trunk's share of
   one update therefore moves v3.1's shop choices about 9 times as much as A2's at 10M, and shop and pack decisions
   make 62-71% of the KL gap from 5M on.
-- **The latent is not normalised and grows.** On hand decisions v3.1's actor latent measures 30 at 1M, 49 at 5M, 74
-  at 10M and 96 at 20M, a growth of about 3.2 times, while A2's stays at 17 to 19, so v3.1's ends about 5 times A2's
-  (`deep_dive/training/README.md`; the training track's hypothesis line says "grows 3-5 times"). The same parameter
-  step then moves the policy about 3 times as far: `approx_kl` 0.034 against 0.012 and clip fraction 0.151 against
-  0.084 at 10M.
+- **The latent is not normalised and grows.** On hand decisions the length (norm) of v3.1's actor latent is 30 at
+  1M, 49 at 5M, 74 at 10M and 96 at 20M, a growth of about 3.2 times, while A2's stays at 17 to 19, so v3.1's ends
+  about 5 times A2's (`deep_dive/training/README.md`; the training track's hypothesis line says "grows 3-5 times").
+  The same parameter step then moves the policy about 3 times as far: `approx_kl` 0.034 against 0.012 and clip
+  fraction 0.151 against 0.084 at 10M. Both runs' raw parameter steps are about equal (0.53 against 0.51 at 10M), so
+  this is the KL ratio itself, not a second finding.
 - **Habits freeze early, one per copy.** s1 almost never sells a joker in the shop, s2 never skips, and both
   habits are in place by 10M. These explain the spread between copies more than the gap to A2. The shop is the
-  scope that matters: in Antes 4-6 shops s1 sold 1 joker in 5,300 visits, while it sold jokers mid-blind freely. The Neon review
-  counts 138 mid-blind sells for s1 in one place and 154 in another, and 154 to 182 per v3.1 copy against A2's 10 to
-  39, so all three copies sell mid-blind far more often than A2. The earlier figure of 0.07 sells per game per ante
-  pooled shop sells with mid-blind sells.
-- **In play, v3.1 loses at the shared Bosses earlier**, and fits its discards to the Boss rule worse. At Antes 4-6,
-  before The Needle's single hand, it discards 0.25 times against A2's 1.34 (`tables/q4_boss_discards_A4_6.csv`);
-  averaged over all antes it is about 0.27 against 1.02 (`tables/q4_needle.csv`, weighted by
-  encounters: Antes 1-3 0.31 against 0.36, Antes 4-5 0.23 against 1.17, Antes 6-8 0.28 against 1.91). It dies there with 3.7 discards unused in 99% of
-  its Needle deaths. From the same eight cards it plays the same first hand type as A2 in 565 of 601 deals.
+  scope that matters: in Antes 4-6 shops s1 sold 1 joker in 5,300 visits, while it sold jokers mid-blind freely,
+  138 times in Antes 4-6 and 154 times over all antes. Over all antes the three v3.1 copies sold 154 to 182 jokers
+  mid-blind against A2's 10 to 39, so all three sell mid-blind far more often than A2 (counted from the two
+  `results.json` files). The earlier figure of 0.07 sells per game per ante pooled shop sells with mid-blind sells.
 - **Ruled out:** a code bug, a weak critic, larger parameter steps, weights blowing up, gradient starvation in the
   saturated heads, clipping or advantage scale, hands above 8 cards, matched-state hand-type choice, new ways to
   die, one bad copy, and voucher or planet use. Hand-type choice as a whole is not ruled out: over the 2,244
@@ -219,12 +213,43 @@ What they agree on:
   and the behaviour track names "a Two Pair habit that The Eye punishes" among the reasons v3.1 dies
   (`behaviour/numbers.json` `q4_ante1_small_paired`, `behaviour/README.md` section 4).
 
-Where the reviewers corrected the tracks: Neon's review showed that the training track's "heads 6 to 19 times as
-sensitive" came from scaling the test nudge by the latent's own size. Measured against a fixed nudge, v3.1's heads
-are less sensitive, not more, which is what saturated tanh units must be. The growing latent and the missing direct
-shop context remain, as one coupled suspect. Both reviewers rejected the resume test proposed in `OPUS_REPORT.md`
-section 7 as option B, because `scripts/train_ppo_baseline.py` refuses a changed learning-rate schedule on
-`--resume`.
+**No mechanism is linked to wins by a training run.** Nobody ran one. Every cause below is measured as a mechanism
+and inferred as a cause. The Opus reviewer says so in its verdict. The Neon reviewer still ranks its coupled cause
+(below) as primary at 85-90% confidence, without a training test.
+
+Where they disagree:
+
+- **Hand play.** Neon's track report ruled hand play out ("v3.1 did not fail at playing poker hands", from Ante 1
+  play with no jokers, where both clear 97-99%). Opus track B found a late deficit at Boss rules, and both reviewers
+  backed Opus. At Antes 4-6, before The Needle's single hand, v3.1 discards 0.25 times against A2's 1.34
+  (`tables/q4_boss_discards_A4_6.csv`); averaged over all antes it is about 0.27 against 1.02 (`tables/q4_needle.csv`,
+  weighted by encounters: Antes 1-3 0.31 against 0.36, Antes 4-5 0.23 against 1.17, Antes 6-8 0.28 against 1.91). It
+  dies there with 3.7 discards unused in 99% of its Needle deaths. Before The Serpent it discards 2.04 times against
+  A2's 0.92 at Antes 4-6, and The Serpent kills 45% of its Ante 5-7 encounters against A2's 17%. The Neon reviewer ran the check Opus had proposed: A2 at 10M, weaker overall, already discards
+  0.95 times before The Needle against v3.1's 0.28 at 30M. From the same eight cards v3.1 plays the same first hand
+  type as A2 in 565 of 601 deals, so the deficit is in Boss-specific play, not in choosing the hand type.
+- **Saturation: cause or symptom.** Most units of v3.1's shop head sit at the flat ends of tanh, the squashing
+  function the heads use. Opus track C called that a symptom with "no consequence found". Neon's track report called
+  it the primary cause, through gradient starvation. Both reviewers ruled out gradient starvation: the learning signal
+  reaching the item rows is as large as A2's. Then they split. The Opus reviewer called saturation a side effect of
+  the growing latent, while noting that "no consequence" is too strong, because only 7-9 of 64 units carry the
+  signal against A2's 17-24. The Neon reviewer called it a real loss of capacity (7-8 of 64 units) that halves how
+  far v3.1's shop head separates strong jokers from weak ones (+4.9 to +9.0 against A2's +13.1 to +16.8, ranking
+  accuracy 72.9% against 85.9%).
+- **One cause or two.** The Neon reviewer treats the growing latent and the missing direct shop context as one
+  coupled cause, ranked first at 85-90%, and proposed one bundle of four fixes behind a hard 15M gate. The Opus
+  reviewer keeps them apart, the shop context first at about 45% and latent growth second at about 35%, with
+  Boss-specific hand play third at about 25%, and proposed two single-change 5M arms, L and S. The owner chose L and S.
+- **"Heads 6 to 19 times as sensitive."** The Neon reviewer showed that the training track's figure came from
+  scaling the test nudge by the latent's own size. Measured against a fixed nudge, v3.1's heads are 1.7 to 6.6
+  times less sensitive than A2's, not more, which is what saturated tanh units must be. The Neon reviewer's
+  explanation of the larger KL is a larger change in the latent per update, about 3.8 times A2's. The Opus reviewer
+  did not test the figure. Its remark that a figure is "close to the KL ratio restated" was about another training
+  track figure, the "effective step 3x" (KL per squared parameter step).
+
+Both reviewers rejected the resume test proposed in `OPUS_REPORT.md` section 7 as option B, because at the time
+`scripts/train_ppo_baseline.py` refused a changed learning-rate schedule on `--resume`. The opt-in flag
+`--resume-new-schedule` landed later on 16 Dec (`notes/decisions/v3/resume_new_schedule.md`). No run has used it.
 
 ## Post-mortem on the mid-run KL call
 
@@ -239,7 +264,10 @@ really was ahead on ante reached that day. Three things went wrong.
    rates. On that measure v3.1 stayed above A2 through 12M. Ante reached separated at 4M, and KL and clip fraction
    at 2M.
 3. **The trigger could not fire.** The supervisor runs the curve points only after the final evaluation
-   (`supervisor_v31.sh` lines 108-124), so the 5M point first existed on 16 Dec at 12:03 SGT, after all 30M steps.
+   (`supervisor_v31.sh` lines 108-124), so the 5M point first existed on 16 Dec at 12:03 SGT, after all 30M steps. The copies had passed 5M at about
+   18:05 SGT on 15 Dec (`jobs/v31/run/logs/heartbeats.tsv`), so the checkpoint waited about 18 hours. Its wins would
+   not have shown much (1 against 2 of 600 is noise), but its Ante 5 Boss share, 24.3% against A2's 35.3%, would
+   have.
 
 A decision point at 4 to 5M, where both KL and ante reached had separated, could have saved about 25M steps on three
 copies, close to two nights. Proposed rule, for the owner: compare runs that skip at different rates on ante reached
@@ -251,8 +279,10 @@ after it.
 - **Two owner pauses.** The owner paused the run at 15 Dec 18:35 SGT for 23 minutes and again at 20:43 SGT for 41
   minutes (launch log B10-B13). Each pause was a stop signal to the copy process groups, so no steps were lost and
   no checkpoint was taken.
-- **Battery and Low Power Mode.** Between the two pauses the Mac ran on battery in Low Power Mode. Video renders by
-  another thread also took cores during parts of the run.
+- **Battery and Low Power Mode.** Between the two pauses, 18:58 to 20:43 SGT on 15 Dec, the Mac ran on battery in
+  Low Power Mode at about 220-310 steps/s (launch log B12). A second, shorter battery stretch on 16 Dec, 05:11 to
+  05:26 SGT, ran at 244-307 steps/s, after one slow 5-minute window at 04:36 SGT (60-73 steps/s,
+  `jobs/v31/run/logs/heartbeats.tsv`). Video renders by another thread also took cores during parts of the run.
 - **Speed.** Median 429 steps/s per copy over 765 heartbeat readings in 5-minute windows. Outside the pause and
   battery stretch the median is 440, and inside it 252. A2's median was 736 over 435 readings, about 1.7 times
   v3.1's. From launch to verified finals v3.1 took 21.4 hours, of which 64 minutes were the owner's pauses, so about
@@ -276,10 +306,15 @@ provenance. The result is per step, not per hour.
 
 ## Reviews
 
-No separate review round was run on this readout. The deep dive it summarises was reviewed by two fresh reviewers
-on 16 Dec, Opus 5.5 and Gemini 4 Neon, under the blockers-only rule in `AGENTS.md`
-(`notes/decisions/advisor/v3_31_deepdive_council_{opus,neon}.md`). Both agreed with the pre-registered reading and
-with keeping A2. Their corrections to the tracks are in the deep-dive section above.
+The deep dive this readout summarises was reviewed by two fresh reviewers on 16 Dec, Opus 5.5 and Gemini 4 Neon,
+under the blockers-only rule in `AGENTS.md` (`notes/decisions/advisor/v3_31_deepdive_council_{opus,neon}.md`). Both
+agreed with the pre-registered reading and with keeping A2. Where they agree and disagree is in the deep-dive
+section above.
+
+A fresh Gemini 4 Neon review of the whole write-up (this readout, entry 78, the map pages and the explainer page)
+returned FIX FIRST on 16 Dec (`notes/decisions/advisor/v31_writeup_neon.md`). Its fixes are in this version: the
+council disagreements are reported as disagreements, the 138 and 154 mid-blind sells carry their scopes, the
+resume flag and arm L have their current status, and the 5M timing reads about 18 hours.
 
 A fact-check on 16 Dec then read this readout against its sources and corrected what follows: A2's launch time in
 SGT; the Boss list; the latent's growth; the scope of s1's missing sells, of the Needle discard figures and of the
@@ -300,6 +335,8 @@ matches the supervisor's logged exit of the V3_DEV evaluation.
    trunk output, arm S gives the shop head A2's direct context. Both are read at 5M against bars fixed before the
    code was written (`notes/decisions/v3/v31_tests/hypothesis.md`). Arm L started at 17:14:53 SGT on 16 Dec and the
    owner paused it at 17:57 SGT, on a request made at about 17:53 (`notes/decisions/v3/v31_tests/launch_log.tsv` rows
-   T7 and T8). As of 18:45 SGT on 16 Dec its three copies are still stopped and wait on the owner's word to resume.
+   T7 and T8). Its three copies stopped at about 0.97M steps and, as of 19:00 SGT on 16 Dec, are still paused and
+   wait on the owner's word to resume.
 3. **Move two-step Tarot targeting onto A2**, in its own thread.
-4. **An opt-in resume with a new schedule** is being built. v3.1 did not use it.
+4. **An opt-in resume with a new schedule.** It landed on 16 Dec as `--resume-new-schedule`
+   (`notes/decisions/v3/resume_new_schedule.md`). No run has used it, v3.1 included.
