@@ -33,13 +33,32 @@ function; it does not restart at the resume step. So `--schedule-steps` stays th
 `linear` or `cosine` schedule resumed at step T starts at the fraction `T / schedule_steps` of its path, not at its
 start value.
 
-Two consequences worth stating:
+A moving schedule therefore needs arithmetic, because `--lr` is the value at step 0, not the value at the resume
+step. For a `linear` schedule that must hold V at step T and reach F at step T+N, pass `--schedule-steps T+N`,
+`--lr-final F`, and
 
-- To decay over N more steps from step T, pass `--schedule-steps T+N`. Example: a run at 5,000,000 steps that should
-  fall from lr 1e-4 to 1e-5 over the next 10,000,000 steps takes `--lr 1e-4 --lr-schedule linear --lr-final 1e-5
-  --schedule-steps 15000000`.
-- A `--schedule-steps` below the current step pins the schedule at its final value from the first update on, because
-  `v3_train._value` clamps the fraction at 1.0.
+    --lr = V + (V - F) * T / N
+
+Example, measured with `v3_train.Schedules(...).lr_at`: a run at 5,000,000 steps that should sit at lr 1e-4 now and
+fall to 1e-5 over the next 10,000,000 steps takes `--lr 1.45e-4 --lr-schedule linear --lr-final 1e-5
+--schedule-steps 15000000`, which gives 1e-4 at 5M, 5.5e-5 at 10M and 1e-5 at 15M. Passing `--lr 1e-4` with the same
+`--schedule-steps` would start the next update at 7e-5, a third of the way down the new line. The same arithmetic
+applies to `--ent-coef` with `--ent-schedule linear`.
+
+Check the numbers before a launch rather than trusting the formula:
+
+```bash
+.venvs/py-v31run/bin/python -c "import sys; sys.path.insert(0, 'scripts'); import v3_train as v3t; \
+  s = v3t.Schedules(lr=1.45e-4, lr_kind='linear', lr_final=1e-5, ent=0.005, ent_kind='constant', ent_final=None, \
+  steps=15_000_000); print(s.lr_at(5_000_000), s.lr_at(15_000_000))"
+```
+
+For `cosine` there is no such closed form worth writing down. Read the value off `lr_at` at the resume step and
+adjust `--lr` until it is what you want.
+
+A constant schedule needs none of this: `--lr V --ent-coef E` with no `--lr-schedule` or `--ent-schedule` trains at V
+and E from the resume on. A `--schedule-steps` below the current step pins a moving schedule at its final value from
+the first update, because `v3_train._value` clamps the fraction at 1.0.
 
 A resume-relative anchor was considered and rejected. It needs an offset inside `Schedules`, which changes
 `Schedules.config()`, which breaks dict equality with every bundle already on disk, the running job's included, and
@@ -90,6 +109,10 @@ the first launch's. So a run whose manifest records a schedule change drops the 
 first-launch comparison on every later resume, and lets the bundle gate decide. The next night's plain `--resume`
 with the new flags then continues, and records no second entry. A later resume with the old flags is refused by the
 bundle gate, as it should be.
+
+One case appends a second entry at the same step: a launch that changed the schedule and then died before writing its
+first checkpoint. Its last checkpoint still carries the old schedules, so the next attempt needs the flag again and
+records the change again. Two entries with the same `at_step` mean a crashed attempt, not two changes.
 
 ## Checks
 
