@@ -214,6 +214,7 @@ def test_old_argument_lists_gain_no_keys():
     (["--lr-schedule", "linear"], "--lr-final goes with"),
     (["--stop-at", "7:30"], "HH:MM"),
     (["--resume-lr", "1e-4", "--resume", "x.zip"], "not combined with --resume-lr"),
+    (["--resume-new-schedule"], "--resume-new-schedule changes the schedule of a run already on disk"),
     (["--am-rule"], "not combined with --am-rule"),
     (["--obs-version", "v1"], "--obs-version v2 or v3"),
 ])
@@ -231,6 +232,7 @@ def test_v3_refusals(change, match, capsys):
     (["--policy", "v3", "--native", "--discard-menu", "--obs-version", "v2"], "--shop-actions"),
     (["--policy", "v3", "--native", "--discard-menu", "--shop-actions", "--obs-version", "v2"], "--seed-in-prefix"),
     (["--discard-menu", "--reward", "v3"], "need --native"),
+    (["--native", "--discard-menu", "--resume-new-schedule", "--resume", "x.zip"], "need --policy v3"),
 ])
 def test_flag_dependencies(argv, match, capsys):
     with pytest.raises(SystemExit):
@@ -687,3 +689,102 @@ def test_windowed_throughput_logged_every_rollout_after_the_first():
     for row in logged[1:]:
         assert 0 < row["time/steps_per_second_window"] < 8192 / 0.01
         assert row["time/steps_per_second"] > row["time/steps_per_second_window"]
+
+
+# ------------------------------------------- --resume-new-schedule (notes/decisions/v3/resume_new_schedule.md)
+
+def const_argv(lr: str, ent: str) -> list[str]:
+    """BASE with constant lr and entropy schedules at these values, so the lr a post-resume update used is a literal."""
+    drop = {"--lr", "--lr-schedule", "--lr-final", "--ent-coef", "--ent-schedule", "--ent-final", "--schedule-steps"}
+    out, it = [], iter(BASE)
+    for a in it:
+        if a in drop:
+            next(it)                                         # each dropped flag takes exactly one value
+            continue
+        out.append(a)
+    return [*out, "--lr", lr, "--ent-coef", ent]
+
+
+def optimizer_lr(zip_path: Path) -> float:
+    """The lr the last train() wrote into the optimizer (SB3 sets it from lr_schedule at every update)."""
+    return zip_params(zip_path)["optimizer"]["param_groups"][0]["lr"]
+
+
+def test_resume_new_schedule_trains_with_the_new_lr_and_records_it(monkeypatch, tmp_path, episode_setter, capsys):
+    """A run trained at lr 3e-4 / ent 0.03, stopped, then resumed with --resume-new-schedule at lr 1e-4 / ent 0.005:
+    the post-resume update runs at the new values, the manifest records the change, and the next night's plain
+    --resume of the same flags continues without a second entry."""
+    old, new = const_argv("3e-4", "0.03"), const_argv("1e-4", "0.005")
+    n = ["--n-steps", "128"]                                 # rollout 2 x 128 = 256: one update per 256 steps
+    run_main(monkeypatch, tmp_path, [*old, *n, "--timesteps", "512", "--run-name", "ns"])
+    out = run_folder(tmp_path, "ns")
+    ckpt = out / "ckpt/ppo_512_steps.zip"
+    assert optimizer_lr(ckpt) == pytest.approx(3e-4) and zip_params(ckpt)["ent_coef"] == pytest.approx(0.03)
+
+    run_main(monkeypatch, tmp_path, [*new, *n, "--timesteps", "768", "--run-name", "ns", "--resume", str(ckpt),
+                                     "--resume-new-schedule"])
+    final = zip_params(out / "final.zip")
+    assert final["num_timesteps"] == 768
+    assert final["optimizer"]["param_groups"][0]["lr"] == pytest.approx(1e-4)
+    assert final["ent_coef"] == pytest.approx(0.005)
+    man = json.loads((out / "manifest.json").read_text())
+    (change,) = man["schedule_changes"]
+    assert change["at_step"] == 512 and change["checkpoint"] == str(ckpt)
+    assert (change["from"]["lr"], change["from"]["ent"]) == pytest.approx((3e-4, 0.03))
+    assert (change["to"]["lr"], change["to"]["ent"]) == pytest.approx((1e-4, 0.005))
+    assert "--resume-new-schedule" in change["command"] and change["utc"].endswith("Z")
+    eff = man["recoveries"][-1]["effective"]["v3"]           # the checked values, after the schedules are applied
+    assert (eff["learning_rate"], eff["ent_coef"]) == pytest.approx((1e-4, 0.005))
+    assert man["args"]["lr"] == pytest.approx(3e-4), "the first launch's record is kept as it was"
+
+    # the old flags no longer resume this run: after a change the bundle, not the first launch, is the reference
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, tmp_path, [*old, *n, "--timesteps", "1024", "--run-name", "ns",
+                                         "--resume", str(out / "ckpt/ppo_768_steps.zip")])
+    assert "are not this command's" in capsys.readouterr().err
+
+    # the night after: a plain --resume with the new flags continues against the bundle, and records no second change
+    run_main(monkeypatch, tmp_path, [*new, *n, "--timesteps", "1024", "--run-name", "ns",
+                                     "--resume", str(out / "ckpt/ppo_768_steps.zip")])
+    man = json.loads((out / "manifest.json").read_text())
+    assert len(man["schedule_changes"]) == 1
+    assert zip_params(out / "final.zip")["num_timesteps"] == 1024
+    assert optimizer_lr(out / "final.zip") == pytest.approx(1e-4)
+
+
+def test_resume_new_schedule_refusals_happen_before_any_write(monkeypatch, tmp_path, capsys):
+    """Without the flag a changed lr is still refused, and with it a command that changes nothing is refused too;
+    neither attempt writes a byte into the run folder."""
+    run_main(monkeypatch, tmp_path, [*const_argv("3e-4", "0.03"), "--n-steps", "32", "--timesteps", "64",
+                                     "--run-name", "nf"])
+    out = run_folder(tmp_path, "nf")
+    files = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    ckpt = str(out / "ckpt/ppo_64_steps.zip")
+    tail = ["--n-steps", "32", "--timesteps", "128", "--run-name", "nf", "--resume", ckpt]
+
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, tmp_path, [*const_argv("1e-4", "0.03"), *tail])
+    err = capsys.readouterr().err
+    assert "flags differ from the first launch" in err and "'lr': (0.0003, 0.0001)" in err
+    assert "--resume-new-schedule continues under this command's schedule on purpose" in err
+
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, tmp_path, [*const_argv("3e-4", "0.03"), *tail, "--resume-new-schedule"])
+    assert "are already the checkpoint's" in capsys.readouterr().err
+    assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
+
+
+def test_resume_new_schedule_still_refuses_a_changed_gamma(monkeypatch, tmp_path, capsys):
+    """The flag relaxes the seven schedule flags and nothing else: gamma is still checked against the first launch."""
+    run_main(monkeypatch, tmp_path, [*const_argv("3e-4", "0.03"), "--n-steps", "32", "--timesteps", "64",
+                                     "--run-name", "gm"])
+    out = run_folder(tmp_path, "gm")
+    files = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    argv = [a if a != "0.998" else "0.99" for a in const_argv("1e-4", "0.03")]
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, tmp_path, [*argv, "--n-steps", "32", "--timesteps", "128", "--run-name", "gm",
+                                         "--resume", str(out / "ckpt/ppo_64_steps.zip"), "--resume-new-schedule"])
+    err = capsys.readouterr().err
+    assert "flags differ from the first launch" in err and "'gamma': (0.998, 0.99)" in err
+    assert "'lr'" not in err, "the schedule flags are left to the bundle check"
+    assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files

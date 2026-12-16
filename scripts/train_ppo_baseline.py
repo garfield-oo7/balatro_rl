@@ -561,6 +561,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ent-final", type=float, default=argparse.SUPPRESS)
     p.add_argument("--schedule-steps", type=int, default=argparse.SUPPRESS, help="v3: the planned total the schedules "
                    "run over, the same on every nightly resume")
+    # owner, 16 Dec 2026: continue a v3/v31 run under a new lr or entropy schedule (notes/decisions/v3/resume_new_schedule.md)
+    p.add_argument("--resume-new-schedule", action="store_true", default=argparse.SUPPRESS,
+                   help="v3, with --resume only: continue the run under THIS command's lr and entropy schedule "
+                        "(--lr, --lr-schedule, --lr-final, --ent-coef, --ent-schedule, --ent-final, --schedule-steps) "
+                        "instead of refusing the mismatch with the first launch and the checkpoint's bundle. Off by "
+                        "default, because a resume is otherwise an exact continuation of one recipe. The new schedule "
+                        "is still keyed on the run's absolute num_timesteps, so --schedule-steps stays the planned "
+                        "total: to decay over N more steps from step T, pass --schedule-steps T+N. Every other fixed "
+                        "flag (gamma, gae_lambda, n_steps, batch_size, n_epochs, policy, obs, reward, caps, the v31 "
+                        "arm flags) is still checked and refused on mismatch, a flag that changes nothing is refused, "
+                        "and the run's manifest gains a schedule_changes entry with the step, the old and new schedule "
+                        "configs, the command line and a UTC time. See notes/decisions/v3/resume_new_schedule.md")
     p.add_argument("--norm-reward", action="store_true", default=argparse.SUPPRESS, help="v3: VecNormalize(norm_obs="
                    "False, norm_reward=True, clip_reward=10, gamma=--gamma) outside the joker layer")
     p.add_argument("--reward", choices=("legacy", "v3"), default=argparse.SUPPRESS, help="build plan 2.5: the native "
@@ -577,7 +589,9 @@ def build_parser() -> argparse.ArgumentParser:
 V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "linear")
 V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "norm_reward", "stop_at", "ckpt_updates",
-           "hand_cap")
+           "hand_cap", "resume_new_schedule")
+# the flags v3_train.schedules_of reads, and the only ones --resume-new-schedule lets a resume change
+V3_SCHEDULE_FLAGS = frozenset({"lr", "lr_schedule", "lr_final", "ent_coef", "ent_schedule", "ent_final", "schedule_steps"})
 V31_OPTIONS = {"v31_latent_norm": "latent_norm", "v31_shop_direct": "shop_direct"}   # flag -> V31Policy kwarg
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
@@ -585,7 +599,7 @@ V3_REFUSED = ("raw", "legacy_encoding", "hand_features", "scored_menu", "shop_sw
               "late_starts", "teacher_labels", "shop_teacher")
 # a --resume of a v3 run may change only these; every other flag must equal the first launch's (build plan 2.7)
 V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "stop_at", "torch_threads", "native_threads", "keep_ckpt",
-                               "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates"})
+                               "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates", "resume_new_schedule"})
 
 
 def is_v3(args) -> bool:
@@ -636,6 +650,8 @@ def check_v3_args(p, args) -> None:
             p.error(f"--{final.replace('_', '-')} goes with a non-constant --{kind.replace('_', '-')} (and only then)")
         if moving and getattr(args, "schedule_steps", 0) <= 0:
             p.error(f"--{kind.replace('_', '-')} {getattr(args, kind)} needs --schedule-steps > 0")
+    if hasattr(args, "resume_new_schedule") and not args.resume:
+        p.error("--resume-new-schedule changes the schedule of a run already on disk: it needs --resume")
     if getattr(args, "ckpt_updates", 1) < 1:
         p.error("--ckpt-updates needs N >= 1")
     if hasattr(args, "stop_at"):
@@ -648,12 +664,21 @@ def check_v3_args(p, args) -> None:
 
 def check_resume_v3(p, args, old_manifest: dict) -> None:
     """v3: every flag the first launch fixed equals this command's (V3_RESUME_VARYING may differ); refused before
-    the env is built or anything is written."""
+    the env is built or anything is written.
+
+    The seven V3_SCHEDULE_FLAGS leave this check for the checkpoint bundle's own schedule check (in `main`) under
+    --resume-new-schedule, and on every later resume of a run whose manifest already records a schedule change: after
+    a change the first launch's schedule is no longer the run's, so the bundle is the only honest reference."""
     was = old_manifest.get("args") or {}
     now = json.loads(json.dumps(vars(args)))
-    bad = {k: (was.get(k), now.get(k)) for k in sorted((set(was) | set(now)) - V3_RESUME_VARYING) if was.get(k) != now.get(k)}
+    varying = V3_RESUME_VARYING
+    if hasattr(args, "resume_new_schedule") or old_manifest.get("schedule_changes"):
+        varying = varying | V3_SCHEDULE_FLAGS
+    bad = {k: (was.get(k), now.get(k)) for k in sorted((set(was) | set(now)) - varying) if was.get(k) != now.get(k)}
     if bad:
-        p.error(f"--resume: flags differ from the first launch (first, now): {bad}")
+        hint = ("; --resume-new-schedule continues under this command's schedule on purpose"
+                if set(bad) <= V3_SCHEDULE_FLAGS else "")
+        p.error(f"--resume: flags differ from the first launch (first, now): {bad}{hint}")
 
 
 def check_effective_v3(model, args, sched) -> dict:
@@ -1012,6 +1037,7 @@ def main() -> None:
     if args.discard_menu:
         args.honest_menu = True
     bundle = None
+    schedule_change = None                         # --resume-new-schedule: the manifest row written once the run starts
     first = out / "manifest.json"
     was_policy = (json.loads(first.read_text()).get("args") or {}).get("policy") if args.resume and first.exists() else None
     if was_policy in V3_POLICIES and not is_v3(args):
@@ -1024,8 +1050,19 @@ def main() -> None:
                 p.error(f"--resume of a --policy v3 run needs its first manifest {out / 'manifest.json'}")
             check_resume_v3(p, args, json.loads((out / "manifest.json").read_text()))
             bundle = v3t.load_bundle(args.resume)
+            new_sched = getattr(args, "resume_new_schedule", False)
             if bundle["schedules"] != sched.config():
-                p.error(f"--resume: the bundle's schedules {bundle['schedules']} are not this command's {sched.config()}")
+                if not new_sched:
+                    p.error(f"--resume: the bundle's schedules {bundle['schedules']} are not this command's "
+                            f"{sched.config()}; --resume-new-schedule continues under this command's schedule on purpose")
+                import shlex
+                from datetime import datetime, timezone
+                schedule_change = {"at_step": int(bundle["num_timesteps"]), "checkpoint": str(args.resume),
+                                   "from": bundle["schedules"], "to": sched.config(), "command": shlex.join(sys.argv),
+                                   "utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+            elif new_sched:
+                p.error(f"--resume-new-schedule: this command's schedules {sched.config()} are already the "
+                        "checkpoint's; drop the flag to resume the run unchanged")
     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
                     scored_menu=args.scored_menu, honest_menu=args.honest_menu, shop=args.shop, shop_pool=args.shop_pool,
                     discard_menu=args.discard_menu, discard_draws=args.discard_draws, actions=args.actions,
@@ -1136,6 +1173,8 @@ def main() -> None:
             manifest["checkpoint"] = {"path": args.resume, "sha256": zip_sha256(args.resume), "num_timesteps": model.num_timesteps}
             old_manifest.setdefault("recoveries", []).append(manifest)
             manifest = old_manifest
+            if schedule_change is not None:       # --resume-new-schedule: where the run's schedule changed, and to what
+                manifest.setdefault("schedule_changes", []).append(schedule_change)
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
         print(f"{'resuming' if args.resume else 'warm start'} from {start} at {model.num_timesteps} steps; {remaining} to go; lr {model.lr_schedule(1.0)}, "
               f"ent {model.ent_coef}, frozen trunk {args.freeze_trunk}")
