@@ -5,7 +5,9 @@
 
 Read-only; no engine, no model. The record holds the agent's shop and pack actions (`events`), its in-hand
 consumable uses (`hand_events`) and per-game mechanics (`mech` in ckpt/*.jsonl). It holds no shop offers
-(`offer_log` False), so offers are estimated from booster weights, never counted.
+(`offer_log` False), so offers are estimated from booster weights, never counted. Consumables used or sold at
+blind select or round end are in neither stream (`events` keeps shop and pack_opening, `hand_events` keeps
+selecting_hand), so 26 Tarot uses and 4 sales that `mech` counts are missing here; no targeting use is legal there.
 
 Targeting consumables (need hand cards picked): the centers with `max_highlighted` in jackdaw's
 `jackdaw-data/src/generated.rs`, plus Aura (`legal.rs` `selection_size`). A targeting use is only legal in
@@ -32,6 +34,25 @@ def pack_size(key):
     return key.split("_")[2]                      # normal / jumbo / mega
 
 
+def family(e):
+    """What kind of pack a pick comes from. Black Hole (Spectral) also turns up in Celestial packs."""
+    if e["set"] == "Planet" or e["key"] == "c_black_hole":
+        return "Planet"
+    return "Standard" if e["set"] in ("Default", "Enhanced") else e["set"]
+
+
+def tag_pack_ended(p, e):
+    """Skip-tag packs follow each other with no shop event between them (Small and Big Blind both skipped, or a
+    Double tag copying a pack tag), so the event stream does not mark where one ends. One ends at a SkipPack, at
+    its second pick (every pack tag gives a Mega pack, choose 2, except Ethereal: a Spectral pack, choose 1), or
+    when the next pick comes from another kind of pack."""
+    if p["skip"] or len(p["picks"]) >= 2:
+        return True
+    if p["fams"] == {"Spectral"} and p["picks"]:
+        return True
+    return e["action"] == "PickPackCard" and bool(p["fams"]) and family(e) not in p["fams"]
+
+
 def main(path):
     d = json.load(open(path))
     out = C.defaultdict(C.Counter)                 # section -> counter
@@ -52,24 +73,27 @@ def main(path):
                 if ph == "shop" and act == "OpenBooster":
                     if open_pack is not None:
                         close(open_pack, out, per_kind, cc)
-                    open_pack = {"key": key, "picks": [], "skip": 0, "use_held": [], "ante": e["ante"], "sets": set()}
+                    open_pack = {"key": key, "picks": [], "skip": 0, "use_held": [], "ante": e["ante"], "sets": set(), "fams": set()}
                     out["open"][pack_kind(key)] += 1
                     continue
                 if ph == "pack_opening":
+                    if open_pack is not None and open_pack["key"].startswith("p_tag") and tag_pack_ended(open_pack, e):
+                        close(open_pack, out, per_kind, cc)
+                        open_pack = None
                     if open_pack is None:              # a pack from a tag: no OpenBooster before it
                         open_pack = {"key": "p_tag_unknown_0", "picks": [], "skip": 0, "use_held": [], "ante": e["ante"],
-                                     "sets": set()}
+                                     "sets": set(), "fams": set()}
                         out["open"]["from_skip_tag"] += 1
                     if act == "PickPackCard":
                         open_pack["picks"].append(key)
                         open_pack["sets"].add(st)
+                        open_pack["fams"].add(family(e))
                     elif act == "SkipPack":
                         open_pack["skip"] += 1
                     elif act == "UseConsumable":
                         open_pack["use_held"].append(key)
-                        if key in TARGETING:
-                            per_kind[key]["used_in_pack"] += 1
-                    elif act == "SellConsumable" and key in TARGETING:
+                        per_kind[key]["used_in_pack"] += 1
+                    elif act == "SellConsumable":
                         per_kind[key]["sold"] += 1
                     continue
                 if open_pack is not None:          # back in the shop: close the pack
@@ -78,17 +102,17 @@ def main(path):
                 if act == "BuyCard" and st in ("Tarot", "Spectral"):
                     per_kind[key]["bought"] += 1
                     cc["bought_targeting" if key in TARGETING else "bought_other_tarot"] += 1
-                elif act == "SellConsumable" and key in TARGETING:
+                elif act == "SellConsumable":
                     per_kind[key]["sold"] += 1
-                    cc["sold_targeting"] += 1
+                    cc["sold_targeting"] += key in TARGETING
                 elif act == "UseConsumable" and key in TARGETING:
                     cc["shop_targeting_use_IMPOSSIBLE"] += 1
             if open_pack is not None:
                 close(open_pack, out, per_kind, cc)
         for e in res["hand_events"]:
             if e["action"] == "UseConsumable":
+                per_kind[e["key"]]["used_in_hand"] += 1
                 if e["key"] in TARGETING:
-                    per_kind[e["key"]]["used_in_hand"] += 1
                     cc["hand_targeting_use"] += 1
                     out["hand_use_ante"][e["ante"]] += 1
                 else:
