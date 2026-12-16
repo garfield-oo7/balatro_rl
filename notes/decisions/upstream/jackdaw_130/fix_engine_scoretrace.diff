@@ -1,0 +1,11 @@
+--- /Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/native/crates/balatro_native/src/engine.rs	2026-12-16 14:31:34
++++ crates/balatro_native/src/engine.rs	2026-12-16 18:25:25
+@@ -106,7 +106,7 @@
+     }
+     let mut rt = old.rt.clone();
+     rt.highlighted = highlighted;
+-    let trace = jackdaw_core::trace::ScoreTrace { enabled: old.trace.enabled, play: None };
++    let trace = jackdaw_core::trace::ScoreTrace { enabled: old.trace.enabled, ..Default::default() };
+     *game = Game { gs: fresh.gs, rt, trace };
+     Ok(())
+ }

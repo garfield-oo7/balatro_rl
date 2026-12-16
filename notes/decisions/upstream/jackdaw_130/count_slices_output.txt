@@ -1,0 +1,16 @@
+blinds                                        42423
+games                                         3000
+games with Dagger                             23
+games with Madness                            24
+games with a hand-size slice                  4
+bl_final_bell entered                         157
+bl_final_acorn entered                        190
+blinds with Madness at entry                  217
+blinds with a slice                           236
+blinds with Dagger at entry                   153
+slices whose victim changes hand size         4
+hsize 4
+   ('v3_0_short_s1', 1100859, 5, 'Big', 'bl_big', ['j_stuntman'])
+   ('v3_0_short_s2', 1100859, 5, 'Big', 'bl_big', ['j_stuntman'])
+   ('v3_0_short_s3', 1100120, 4, 'Boss', 'bl_window', ['j_stuntman'])
+   ('v3_0_short_s3', 1100859, 5, 'Big', 'bl_big', ['j_stuntman'])
