@@ -9,7 +9,8 @@ v3_0_short_sK, and all played the same 1,000 V3_DEV deals. All three are re-summ
 Per twin pair and pooled: wins, discordant deals and an exact two-sided sign (McNemar) test; the pooled win-rate
 difference with a deal-clustered 95% bootstrap interval (resample the 1,000 deals, all copies of a deal together);
 (A2 - v3.0) / (A - v3.0). Per copy: the hypothesis's secondary readouts. Curves: pooled win rate at each 200-deal
-point for the three recipes.
+point for the three recipes. `load` and `compare` take the arm per recipe, so the No-AO baseline's readout
+(noao_baseline/paired_noao.py: arm V3 against A2's V3AO1) reuses them; run as a script, this file prints A2's readout.
 """
 import json
 import math
@@ -21,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, "scripts")
 from v3_eval import game_records, readout  # noqa: E402
 
-ARM = "V3AO1"                                           # A2 and v3.0 were evaluated with AO1
+ARM = "V3AO1"                                           # A2, A and v3.0 were evaluated with AO1
 
 JOBS = Path.cwd().resolve().parent.parent
 RECIPES = {  # name: (results folder, copy prefix, curves folder, curve prefix)
@@ -31,9 +32,9 @@ RECIPES = {  # name: (results folder, copy prefix, curves folder, curve prefix)
 }
 
 
-def load(d, prefix):
+def load(d, prefix, arm=ARM):
     data = json.loads((Path(d) / "results.json").read_text())
-    recs = {r["agent"]: game_records(r) for r in data["results"] if r["arm"] == ARM}
+    recs = {r["agent"]: game_records(r) for r in data["results"] if r["arm"] == arm}
     return {K: recs[f"{prefix}{K}"] for K in (1, 2, 3)}
 
 
@@ -99,24 +100,30 @@ def secondary(games):
             "truncations": r["truncations"], "forced_exits": r["forced_exits"]}
 
 
-data = {name: load(d, p) for name, (d, p, _, _) in RECIPES.items()}
-out = {"A2_vs_v3.0": compare(data["v3.0"], data["A2"]), "A2_vs_A": compare(data["A"], data["A2"])}
-w = {n: {K: sum(map(won, data[n][K].values())) for K in (1, 2, 3)} for n in data}
-out["share_of_A_gain"] = {f"s{K}": round((w["A2"][K] - w["v3.0"][K]) / (w["A"][K] - w["v3.0"][K]), 3)
-                          for K in (1, 2, 3) if w["A"][K] != w["v3.0"][K]}
-tot = {n: sum(w[n].values()) for n in w}
-out["share_of_A_gain"]["pooled"] = round((tot["A2"] - tot["v3.0"]) / (tot["A"] - tot["v3.0"]), 3)
-out["secondary"] = {n: {**{f"s{K}": secondary(data[n][K]) for K in (1, 2, 3)},
-                        "pooled": secondary({(K, s): g for K in (1, 2, 3) for s, g in data[n][K].items()})}
-                    for n in data}
-curves = {}
-for n, (_, _, cdir, cp) in RECIPES.items():
-    for d in sorted(Path(cdir).glob(f"{cp}*_dev200")):
-        step = d.name[len(cp):-len("_dev200")]
-        if not (step.isdigit() or step == "final"):
-            continue
-        p = json.loads((d / "summary.json").read_text())["pooled"]
-        curves.setdefault(n, {})[step] = {"wins": p["wins"], "games": p["games"], "win_rate": round(p["win_rate"], 4),
-                                          "skips_per_game": round(p["mechanics_per_game"].get("SkipBlind", 0), 3)}
-out["curves_pooled_dev200"] = curves
-print(json.dumps(out, indent=1, default=str))
+def main():
+    data = {name: load(d, p) for name, (d, p, _, _) in RECIPES.items()}
+    out = {"A2_vs_v3.0": compare(data["v3.0"], data["A2"]), "A2_vs_A": compare(data["A"], data["A2"])}
+    w = {n: {K: sum(map(won, data[n][K].values())) for K in (1, 2, 3)} for n in data}
+    out["share_of_A_gain"] = {f"s{K}": round((w["A2"][K] - w["v3.0"][K]) / (w["A"][K] - w["v3.0"][K]), 3)
+                              for K in (1, 2, 3) if w["A"][K] != w["v3.0"][K]}
+    tot = {n: sum(w[n].values()) for n in w}
+    out["share_of_A_gain"]["pooled"] = round((tot["A2"] - tot["v3.0"]) / (tot["A"] - tot["v3.0"]), 3)
+    out["secondary"] = {n: {**{f"s{K}": secondary(data[n][K]) for K in (1, 2, 3)},
+                            "pooled": secondary({(K, s): g for K in (1, 2, 3) for s, g in data[n][K].items()})}
+                        for n in data}
+    curves = {}
+    for n, (_, _, cdir, cp) in RECIPES.items():
+        for d in sorted(Path(cdir).glob(f"{cp}*_dev200")):
+            step = d.name[len(cp):-len("_dev200")]
+            if not (step.isdigit() or step == "final"):
+                continue
+            p = json.loads((d / "summary.json").read_text())["pooled"]
+            curves.setdefault(n, {})[step] = {"wins": p["wins"], "games": p["games"],
+                                              "win_rate": round(p["win_rate"], 4),
+                                              "skips_per_game": round(p["mechanics_per_game"].get("SkipBlind", 0), 3)}
+    out["curves_pooled_dev200"] = curves
+    print(json.dumps(out, indent=1, default=str))
+
+
+if __name__ == "__main__":
+    main()

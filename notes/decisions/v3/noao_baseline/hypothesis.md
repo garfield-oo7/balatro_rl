@@ -64,19 +64,32 @@ deal with A2's games. The evaluator is the native `scripts/v3_eval.py`:
 - the joker-order check on;
 - `ao_check.py` must pass: no AO firing and no scripted swap. The supervisor runs it right after the evaluation.
 
-**Primary number.** Pooled wins out of 3,000 with a Wilson 95% interval. Beside it, each copy's wins out of 1,000,
-and the copy-level mean and sample sd. A recipe is judged across its copies.
+**Primary number.** Pooled wins out of 3,000. Beside it, each copy's wins out of 1,000, and the copy-level mean and
+sample sd. A recipe is judged across its copies. The pooled Wilson 95% interval is descriptive only: it treats 3,000
+games as independent and leaves out copy-to-copy variance.
 
 **Usable as the reference** when both hold:
-- the panel is valid: 1,000 deals per copy once each, no masked action taken, no dead end, no truncation, identity
-  as pinned (minimum tests item 4);
-- no copy collapses. A2's rule: a copy collapses below 33 of 1,000 wins.
+- **The panel is valid.** `scripts/panel_valid.py` checks it, and `ablation_a/export_rows.py` runs it before it
+  writes any row, so an invalid panel cannot be recorded. It needs:
+  - exactly the copies `v3_noao_s1`, `_s2` and `_s3`, each model its run folder's `final.zip`, with the sha256 the
+    evaluation pinned and the run folder's `artifacts.jsonl` line;
+  - 1,000 V3_DEV deals per copy, each played once;
+  - no masked action taken, no dead end and no truncation (minimum tests item 4);
+  - `ao_check` passes. The supervisor also runs it on each curve point before that point is reported.
+
+  A2, A and v3.0 had no masked action, dead end or truncation in all 9,000 of their V3_DEV games
+  (`ablation_a2/readout.json`). So a nonzero count makes the panel invalid. It is not read as normal.
+- **No copy collapses.** A copy collapses below 33 of 1,000 wins. This is A2's floor: half of v3.0's weakest copy
+  (65 wins). It is kept as a floor for a policy that did not learn, because the baseline's own mean is unknown.
 
 Otherwise the baseline is not a reference, and the owner decides what follows.
 
+**Outlier flag (owner review, not a stop rule).** A copy below 63 of 1,000 wins (half of A2's weakest copy, 126), or
+below half the mean of the other two copies, is flagged in the readout. The owner decides whether the baseline stands.
+
 **Reading against A2: descriptive only.** **Owner:** confirm. The difference from A2 is not a one-change test,
 because four things differ between them:
-- **AO.** A2 had AO1 in training and in evaluation (arm V3AO1). This is the change being measured.
+- **AO.** A2 had AO1 in training and in evaluation (arm V3AO1). The baseline has neither (arm V3).
 - **Engine.** jackdaw 0.2.3 against 1.3.0. On A2's record, the engine change touches about 0.13% of game-copies
   through the #84 first-hand slices (measured). It also touches under 0.1% of decisions through the boss-round
   inputs (estimated; upper bound 3,036 decisions) (`upstream/jackdaw_130/plan.md` section 5). Small, but not
@@ -89,12 +102,28 @@ because four things differ between them:
   A2 had a guard stop near 19M. The baseline is cut by the backstop near 21-23M and resumes the next night. A resume
   restores the training state but does not replay exactly.
 
-So the report gives the difference (baseline minus A2) per training seed and pooled, with A2's deal-clustered
-interval method (`ablation_a2/paired.py`). **Owner:** a gap under 3 points is read as "no measurable cost of
-switching AO off". A2's pre-registration put the standard error of a difference of two 3-copy means at 2.2 to 2.5
-points (`ablation_a2/hypothesis.md`), so 3 points is about 1.2 to 1.4 standard errors. A larger gap is reported with
-its direction and the four caveats. It is never read as "AO is worth X". The 3-point line and the collapse line
-above are this draft's proposals.
+None of the gap can be assigned to any one of the four.
+
+**What the report gives.** `paired_noao.py` computes each number below. It reuses `ablation_a2/paired.py`, which
+now takes each recipe's own arm (V3 for the baseline, V3AO1 for A2).
+1. **The signed gap:** the baseline's pooled win rate minus A2's, in points, with a deal-clustered 95% bootstrap
+   interval (all copies of a deal resampled together). This interval covers the deal sample for these six models
+   only. It does not cover new training seeds.
+2. **The three paired training-seed differences:** copy sK minus A2's copy sK, in points, with their mean and a
+   t interval on 2 degrees of freedom. With 3 copies this interval is wide. For A2 against A, the three differences
+   were +3.9, +2.0 and +0.2 points, and their interval was -2.6 to +6.6. The deal-clustered interval for the same six
+   models was +0.2 to +3.9 (`ablation_a2/readout.md`).
+3. **The noise line (practical, not a test).** A gap under 3 points either way is reported as "within 3-copy
+   noise; unresolved from win rates alone". The copy sd of the win rate was 3.03 points for v3.0, 1.89 for A and
+   1.18 for A2, 2.17 pooled. So the standard error of a difference of two 3-copy means is about 1.8 points, and
+   3 points is about 1.7 standard errors. A gap of 3 to 5 points is still within about 3 standard errors, so it is
+   reported with the same caution. The direct cost of bad joker orders comes from the joker-order check (Readout),
+   not from this gap.
+4. Every gap, of any size or sign, is reported with its direction and the four differences above. It is never read
+   as "AO is worth X".
+
+The collapse floor, the outlier flag and the noise line are this draft's proposals. **Owner:** confirm or change
+them.
 
 ## Readout
 
@@ -104,8 +133,10 @@ These are pre-registered from build plan "Readout". Each is reported per copy an
 - **Wins**, with a Wilson 95% interval (primary, above).
 - **Mean blinds**, and mean distinct blinds.
 - **Ante 5 Boss rate**: the share of games that beat Ante 5's Boss. Every ante's Boss rate is listed beside it.
-- **Games played per 30M steps**: the `deals.jsonl` rows per copy. A2 had about 320,000-330,000 per copy (324,113,
-  319,638 and 330,340 rows, which include the 8 resets of each launch).
+- **Games played per 30M steps**: the `deals.jsonl` rows per copy, and the distinct deal IDs counted apart. A deal
+  started again after a resume repeats its ID. A2 had 324,113, 319,638 and 330,340 rows, but 323,762, 319,548 and
+  330,046 distinct IDs: 351, 90 and 294 IDs were started more than once. `paired_noao.py --runs` counts both, and
+  checks that each copy's first 8 rows are the resets `TRAIN<K>x0_0` to `TRAIN<K>x7_0`.
 - **Steps/s**: the median over the heartbeat lines, and the gate A6 windows. A2: 688 steps/s per copy on average over
   30M, with a median 736 in 5-minute windows.
 - **Truncations** (`game_end` stream), **dead ends**, and **visit-cap exits** (`run/forced_exits`).
@@ -149,7 +180,13 @@ accept, or ask for the callback.
 ## Stop rules and monitoring
 
 A2's, unchanged (`guard_v3noao.sh`, `gate_a6.sh`, `night_plan.md`):
-- **Smoke.** It runs first, at 23:00. A failed smoke means nothing trains that night.
+- **Night modes.** Each night runs only the jobs its approval lists (`night_plan.md`):
+  - **Night 1** (`night1`): the smoke at 23:00, then the three copies fresh. A failed smoke means nothing trains that
+    night. It runs no evaluation, and it refuses to start if any copy's run folder already exists.
+  - **Night 2** (`night2`): resume only. No smoke: if the smoke PASS does not name the job copy's head and module,
+    nothing is launched. A copy with no checkpoint whose zip and resume bundle both match `artifacts.jsonl` is
+    reported and not started. Night 2 never starts a copy fresh. `night2_check.sh` finds these cases by day, and
+    `install_night.sh night2` refuses the night when the check fails.
 - **Guard stops.** The guard stops the copies, and the next night refuses to install until a human reads
   `logs/guard.log`, on any of:
   - 5-second RSS above 8 GB;
@@ -165,7 +202,8 @@ A2's, unchanged (`guard_v3noao.sh`, `gate_a6.sh`, `night_plan.md`):
 - **ao_check.** If it fails after the evaluation, the evaluation is not a result, and no curve runs.
 - **Seeds.** No seed is dropped or replaced quietly. A stopped seed is reported and counts against robustness.
 
-Monitoring: a T3 heartbeat at 23:15 (gate A6), then every 2 hours until 07:55. Tell the owner at once when the
+Monitoring: a T3 heartbeat at 23:25 (gate A6: the copies start about 23:08, the gate runs 10 minutes later and
+samples for 2 minutes), then every 2 hours until 07:55. Tell the owner at once when the
 guard stops the run. On 14-15 Dec a guard stop went unreported for 75 minutes.
 
 ## Cost
@@ -198,8 +236,11 @@ copy is made (`make_job_copy.md`).
 - `smoke.sh` has never run. The dry run uses a fake smoke. `smoke_check.py` has run only on a smoke-shaped folder
   built around the unit 6 driver model and a 2-deal test evaluation (`tests/test_noao_smoke_check.py`). The first
   real smoke is night 1's, with the owner's approval (`night_plan.md`).
-- `install_night.sh`, `guard_v3noao.sh`, `hb.sh`, `gate_a6.sh` and `rss_sampler.sh` got `bash -n` only. They are
-  A2's scripts with new names, and those ran A2 without a script fault.
+- `install_night.sh`, `hb.sh`, `gate_a6.sh` and `rss_sampler.sh` got `bash -n` only. They are A2's scripts with new
+  names and the night modes, and A2's ran without a script fault. The guard's deadline and `night2_check.sh` ran in
+  the dry run only; the guard's resource rules are A2's, unrun here.
+- `panel_valid.py` ran on the tiny test panel (`tests/test_v3_eval.py`) and on A2's, A's and v3.0's recorded panels
+  (all valid). It has not seen a real No-AO panel.
 - `make_job_copy.md` has never been run.
 - Speed on 1.3.0 is not measured. The native crate changed little in the hot path, and gate A6 reports it 10
   minutes in.

@@ -833,10 +833,75 @@ def test_mechanics_wrapper_counts_hand_sizes_on_obs_v3():
     assert mech.hand["max_hand_len"] == n
 
 
-def test_tiny_run_rows_are_filed_and_shown_under_their_engine(tiny_run_v3, tmp_path, monkeypatch):
+@pytest.fixture
+def valid_tiny(tiny_run_v3, tmp_path, monkeypatch):
+    """A writable copy of the tiny run as a valid panel for scripts/panel_valid.py: its block, 2 deals and 2 copies
+    patched in, and each driver copy's final.zip on an artifacts.jsonl line (the trainer writes one; driver_copy
+    does not)."""
+    import hashlib
+    import shutil
+
+    import panel_valid
+    monkeypatch.setattr(panel_valid, "BLOCK", "S4B_TEST")
+    monkeypatch.setattr(panel_valid, "N_DEALS", 2)
+    monkeypatch.setattr(panel_valid, "SEEDS", (1, 2))
+    for s in tiny_run_v3["specs"]:
+        m = Path(s["model"])
+        (m.parent / "artifacts.jsonl").write_text(json.dumps(
+            {"file": "final.zip", "run": m.parent.name, "sha256": hashlib.sha256(m.read_bytes()).hexdigest()}) + "\n")
+    return panel_valid, shutil.copytree(tiny_run_v3["out"], tmp_path / "out")
+
+
+def _edit_results(out: Path, change) -> None:
+    d = json.loads((out / "results.json").read_text())
+    change(d["results"])
+    (out / "results.json").write_text(json.dumps(d))
+
+
+@pytest.mark.parametrize("what, change, says", [
+    ("masked action", lambda r: r[0]["rows"][0].update(masked_taken=1), "masked_taken 1"),
+    ("dead end", lambda r: r[0]["rows"][0].update(dead_end=1), "dead_ends 1"),
+    ("truncation", lambda r: r[1]["game_end"][0].update(outcome="truncated"), "truncations 1"),
+    ("a game without game_end", lambda r: r[0]["game_end"].pop(0), "game_end"),
+    ("a deal not played", lambda r: r[0]["rows"].pop(0), "games:"),
+    ("a deal played twice", lambda r: r[0]["rows"].append(r[0]["rows"][0]), "more than once"),
+    ("an AO firing", lambda r: r[0]["rows"][0].update(ao_firings=1), "ao_check:"),
+    ("a fourth result", lambda r: r.append({**r[0], "agent": "other_s9"}), "one result per pinned copy"),
+])
+def test_panel_valid_refuses_each_broken_panel(valid_tiny, what, change, says):
+    """Checkpoint 3 (Astra blocker 2): the panel validity gate passes the tiny run and refuses, naming the cause, a
+    masked action, a dead end, a truncation, a missing game_end row, a gap, a repeat, an AO firing or a stray result."""
+    pv, out = valid_tiny
+    assert pv.problems(out) == []
+    _edit_results(out, change)
+    bad = pv.problems(out)
+    assert bad and any(says in x for x in bad), (what, bad)
+
+
+def test_panel_valid_refuses_wrong_models_and_deals(valid_tiny, tiny_run_v3, monkeypatch):
+    """The expected copies, the deal count and each model's identity against the pin and its run folder's ledger."""
+    pv, out = valid_tiny
+    monkeypatch.setattr(pv, "SEEDS", (1, 2, 3))
+    assert any(x.startswith("copies:") for x in pv.problems(out))
+    monkeypatch.setattr(pv, "SEEDS", (1, 2))
+    monkeypatch.setattr(pv, "N_DEALS", 1000)
+    assert any(x.startswith("deals:") for x in pv.problems(out))
+    monkeypatch.setattr(pv, "N_DEALS", 2)
+    ledger = Path(tiny_run_v3["specs"][0]["model"]).parent / "artifacts.jsonl"
+    good = ledger.read_text()
+    try:
+        ledger.write_text(good.replace('"sha256": "', '"sha256": "0'))
+        assert any("artifacts.jsonl final.zip line" in x for x in pv.problems(out))
+    finally:
+        ledger.write_text(good)
+    assert pv.problems(out) == []
+
+
+def test_tiny_run_rows_are_filed_and_shown_under_their_engine(valid_tiny, tmp_path, monkeypatch):
     """Unit 7 (1.3.0 plan section 4): an evaluation's rows go to its engine's file (build_results_page.V3_ROW_FILES),
     read from the pin's engine block, and the results page labels every v3 row with that version. A pin with no
-    engine block (before unit 6.3) is 0.2.3; the recorded 0.2.3 rows stay in data/v3/."""
+    engine block (before unit 6.3) is 0.2.3; the recorded 0.2.3 rows stay in data/v3/. No row of an invalid panel
+    is exported (checkpoint 3)."""
     import importlib.util
     import shutil
 
@@ -844,7 +909,7 @@ def test_tiny_run_rows_are_filed_and_shown_under_their_engine(tiny_run_v3, tmp_p
     spec = importlib.util.spec_from_file_location("export_rows", ROOT / "notes/decisions/v3/ablation_a/export_rows.py")
     er = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(er)
-    out = shutil.copytree(tiny_run_v3["out"], tmp_path / "out")
+    out = valid_tiny[1]
     (out / "summary.json").write_text(json.dumps(ve._round(ve.summarize(json.loads((out / "results.json").read_text())))))
     assert er.engine_of(json.loads((out / "v3_eval.json").read_text())) == "1.3.0"
     assert er.engine_of(json.loads((ROOT / "data/v3/v3_0_short_30M_V3_DEV_v3_eval.json").read_text())) == "0.2.3"
@@ -865,3 +930,6 @@ def test_tiny_run_rows_are_filed_and_shown_under_their_engine(tiny_run_v3, tmp_p
     table = brp.v3_table()
     assert "<td>tiny</td><td>unit6drv_s1</td><td>jackdaw 1.3.0</td><td>V3</td>" in table
     assert "<td>v3.0-short</td><td>v3_0_short_s1</td><td>jackdaw 0.2.3</td><td>V3AO1</td>" in table
+    _edit_results(out, lambda r: r[0]["rows"][0].update(masked_taken=1))
+    with pytest.raises(SystemExit, match="the panel is not valid"):
+        er.rows(out, "tiny", 0, "test")

@@ -1,7 +1,9 @@
 """Turn a finished scripts/v3_eval.py output into data/v3/v3_dev_eval.csv rows (one per copy, then pooled).
 
 Usage: python3 -I export_rows.py EVAL_OUT RECIPE TRAIN_STEPS CODE [--append data/v3/v3_dev_eval.csv]
-Without --append, prints the rows. The rows go to the file of the jackdaw version they were played on
+Without --append, prints the rows. Neither happens unless `scripts/panel_valid.py` finds the panel valid (three
+expected models with pinned identities, 1,000 V3_DEV deals each, no masked action, dead end or truncation, the
+joker-order rule): `rows` refuses an invalid panel. The rows go to the file of the jackdaw version they were played on
 (build_results_page.V3_ROW_FILES: 0.2.3 in data/v3/, 1.3.0 in data/jackdaw_1.3.0/), read from v3_eval.json's engine
 block (`engine_of`); --append to another engine's file is refused, and a new file starts with the header.
 Columns follow the CSV's header; evaluated_utc is summary.json's mtime (UTC, minutes) and lines end in CRLF (csv
@@ -17,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "scripts"))
+import panel_valid  # noqa: E402
 from build_results_page import DATA, V3_ROW_FILES  # noqa: E402
 
 #: jackdaw source commit of a native evaluation (v3_eval.json `engine`) -> the version its rows are filed under
@@ -29,6 +32,8 @@ HEADER = ("recipe,copy,train_steps,block,deal_first,n,arm,wins,win_rate,win_lo95
 
 
 def rows(out: Path, recipe: str, steps: int, code: str) -> list[list]:
+    if bad := panel_valid.problems(out):
+        raise SystemExit(f"{out}: the panel is not valid, so no row is exported:\n  " + "\n  ".join(bad))
     s = json.loads((out / "summary.json").read_text())
     meta = json.loads((out / "v3_eval.json").read_text())
     when = dt.datetime.fromtimestamp((out / "summary.json").stat().st_mtime, dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")

@@ -47,6 +47,20 @@ recipe_args() {
     --torch-threads 2 --native-threads 3 --run-name ${RUN}_s$K --keep-ckpt-at 15000000
 }
 
+# The run folders' ledger (artifacts.jsonl), shared by the supervisor and night2_check.sh. A file is verified when its
+# sha256 matches its newest ledger line. newest_bundle DIR prints "cut STEP" for each newer checkpoint whose zip or
+# .resume.pkl is not verified (a save cut by a kill), then "ok STEP" for the newest checkpoint with both verified, if any.
+sha() { shasum -a 256 "$1" | cut -d" " -f1; }
+ledger() { grep "\"file\": \"$2\"" "$1/artifacts.jsonl" 2>/dev/null | tail -1 | sed 's/.*"sha256": "\([0-9a-f]*\)".*/\1/'; }
+verified() { local w; w=$(ledger "$1" "$2"); [ -n "$w" ] && [ -f "$1/$2" ] && [ "$w" = "$(sha "$1/$2")" ]; }
+newest_bundle() {
+  local z
+  for z in $(ls "$1"/ckpt/ppo_*_steps.zip 2>/dev/null | sed 's/.*ppo_\([0-9]*\)_steps.zip/\1/' | sort -rn); do
+    if verified "$1" ckpt/ppo_${z}_steps.zip && verified "$1" ckpt/ppo_${z}_steps.resume.pkl; then echo "ok $z"; return; fi
+    echo "cut $z"
+  done
+}
+
 # The clock, the power source, the build identity and the commands; dryrun.sh replaces them. now() is a Unix time.
 # ident() names the code a smoke passed on: the job copy's head and its native module's sha256 (logs/smoke.PASS).
 if [ -n "$DRY" ]; then
@@ -54,11 +68,11 @@ if [ -n "$DRY" ]; then
   on_ac() { [ ! -f "$DRY/battery" ]; }
   ident() { cat "$DRY/ident"; }
   TRAIN="bash $DRY/fake_train.sh"; EVAL="bash $DRY/fake_eval.sh"; AOCHECK="bash $DRY/fake_aocheck.sh"
-  SMOKE="bash $DRY/fake_smoke.sh"
+  SMOKE="bash $DRY/fake_smoke.sh"; PANEL="bash $DRY/fake_panel.sh"
 else
   now() { date +%s; }
   on_ac() { [ "$(pmset -g batt | grep -c "'AC Power'")" -gt 0 ]; }
   ident() { echo "head=$(git rev-parse HEAD) module=$($PY -c 'import hashlib, balatro_native._native as m; print(hashlib.sha256(open(m.__file__, "rb").read()).hexdigest())')"; }
   TRAIN="$PY scripts/train_ppo_baseline.py"; EVAL="nice $PY scripts/v3_eval.py"; AOCHECK="$PY scripts/ao_check.py"
-  SMOKE="bash $(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/smoke.sh"
+  SMOKE="bash $(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/smoke.sh"; PANEL="$PY scripts/panel_valid.py"
 fi

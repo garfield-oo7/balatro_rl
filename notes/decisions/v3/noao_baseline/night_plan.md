@@ -11,31 +11,42 @@ another project's memory use.
 
 | File | What it does | Change from A2 |
 |---|---|---|
-| `env.sh` | Names, paths, pins, the night's absolute times, the copies' process pattern, the recipe (`recipe_args K`), and the build identity (`ident`) | `NO_AO` recipe with no stop time and `--keep-ckpt-at 15000000`; run root `runs/jackdaw_1.3.0`; venv `py-v3noao`; the pins (wheel, `JACKDAW_SHA`, digest, golden) |
-| `supervisor_v3noao.sh YYYY-MM-DD` | The launchd job for one night, inside `caffeinate -i` | The smoke runs first. Night 1 ends at the backstop. `ao_check` runs after the evaluation. Curves are unchanged |
-| `smoke.sh`, `smoke_check.py` | The smoke (`notes/minimum_tests.md` item 2) and its pass predicate | New. A2's smoke was run by hand, by day. Now it runs at the start of the night, so no training command starts from an agent's shell |
-| `guard_v3noao.sh`, `rss_sampler.sh`, `hb.sh` | The stop rules and their samples | Names only |
+| `env.sh` | Names, paths, pins, the night's absolute times, the copies' process pattern, the recipe (`recipe_args K`), the build identity (`ident`), and the ledger rule (`verified`, `newest_bundle`) | `NO_AO` recipe with no stop time and `--keep-ckpt-at 15000000`; run root `runs/jackdaw_1.3.0`; venv `py-v3noao`; the pins (wheel, `JACKDAW_SHA`, digest, golden); the ledger rule shared with `night2_check.sh` |
+| `supervisor_v3noao.sh MODE YYYY-MM-DD` | The launchd job for one night, inside `caffeinate -i`. The mode (`night1` or `night2`) runs exactly that night's approved jobs (below) | Night modes. The smoke runs first on night 1. Night 1 ends at the backstop. `ao_check` after the evaluation and after each curve point; the panel gate after the evaluation |
+| `smoke.sh`, `smoke_check.py` | The smoke (`notes/minimum_tests.md` item 2) and its pass predicate | New. A2's smoke was run by hand, by day. Now it runs at the start of night 1, so no training command starts from an agent's shell |
+| `guard_v3noao.sh YYYY-MM-DD`, `rss_sampler.sh`, `hb.sh` | The stop rules and their samples | Names; the guard's own copy of the deadline; SIGKILL to a copy still alive 60 s after a rule stop's SIGTERM |
 | `gate_a6.sh` | Gate A6, 10 minutes after the first launch | A comment only |
-| `install_night.sh YYYY-MM-DD` | Runs `prelaunch_check.sh`, copies the scripts, writes the plist, boots out the old job, bootstraps the new one | Refuses unless the prelaunch check passes; copies the smoke scripts |
+| `install_night.sh MODE YYYY-MM-DD` | Runs the mode's check and `prelaunch_check.sh`, copies the scripts, writes the plist, boots out the old job, bootstraps the new one | Refuses unless the prelaunch check passes. `night1` refuses if a copy's run folder exists. `night2` refuses unless `night2_check.sh` passes |
+| `night2_check.sh` | The day check before night 2: per unfinished copy its newest verified bundle and any Traceback; the smoke PASS; no guard stop | New |
 | `prelaunch_check.sh` | Every check before a night (below); exits 1 on any failure | Adds the engine, build, golden-record and resume checks |
-| `dryrun.sh`, `fake_*.sh` | The supervisor against a fake trainer, evaluator, smoke, `ao_check`, clock, power source and build identity: 12 scenarios, 43 checks | Night 1 ends at the backstop. New scenarios: smoke fails, smoke not rerun on night 2, a stale smoke PASS, `ao_check` fails. Output: `dryrun_2026-12-17.txt` |
+| `paired_noao.py` | The readout against A2 (`hypothesis.md` "What the report gives") | New; reuses `../ablation_a2/paired.py` |
+| `dryrun.sh`, `fake_*.sh` | The supervisor, `night2_check.sh` and the guard's deadline against a fake trainer, evaluator, smoke, `ao_check`, panel gate, clock, power source and build identity: 18 scenarios | Night modes; night 1 ends at the backstop. Output: `dryrun_2026-12-17_cp3.txt` (`dryrun_2026-12-17.txt` is the run before the checkpoint 3 fixes) |
+
+`scripts/panel_valid.py` (in `scripts/`, not copied) is the panel gate. `ablation_a/export_rows.py` runs it before
+it writes any row.
 
 **The supervisor, every 60 s from 23:00.** All times are absolute for the approved night.
 
-- **The smoke first.** It runs unless `logs/smoke.PASS` names this job copy's head and module sha256.
+- **The smoke, night 1 only.** It runs unless `logs/smoke.PASS` names this job copy's head and module sha256.
   1. Train copy 1's recipe under a new run name to 65,536 steps.
   2. Resume from the 49,152-step checkpoint to 65,536.
   3. Run `v3_eval` on 10 `V3_SMOKE` deals (1400000-1400009), then `ao_check`.
   4. Run `smoke_check.py`.
 
-  A failed smoke ends the night with nothing launched. Night 2 finds night 1's PASS and skips the smoke.
-- **Launches.** Copies launch on AC power only. A copy with no run folder starts fresh. A copy that is gone without a
-  verified `final.zip` resumes from its newest checkpoint whose zip and `.resume.pkl` both match their
-  `artifacts.jsonl` lines. A copy whose newest log has a Traceback is not restarted. A copy gets at most 4 launches a
-  night.
+  A failed smoke ends the night with nothing launched. Night 2 runs no smoke: it needs night 1's PASS for the same
+  head and module, or it launches nothing.
+- **Launches.** Copies launch on AC power only. A copy that is gone without a verified `final.zip` resumes from its
+  newest checkpoint whose zip and `.resume.pkl` both match their `artifacts.jsonl` lines. A copy whose newest log
+  has a Traceback is not restarted. A copy gets at most 4 launches a night.
+  - **Night 1** starts each copy fresh. It refuses the night if any copy's run folder already exists. A copy that
+    dies before its first checkpoint has its folder (made that night) renamed `*_dead_<time>` and starts fresh
+    again.
+  - **Night 2** never starts a copy fresh. A copy with no run folder, or with no verified bundle, is logged with
+    `REPORT` and stays stopped. Its folder is left as it is.
 - **The deadline.** Nothing starts from 07:30. From 07:50, every copy and evaluation still running gets SIGTERM by
-  process group, and SIGKILL 5 minutes later. This is how night 1 ends, because the recipe has no stop time
-  (owner, 14 Dec).
+  process group, and SIGKILL from 07:55. This is how night 1 ends, because the recipe has no stop time
+  (owner, 14 Dec). The guard holds its own copy of this deadline for the copies, so they stop at 07:50 even if the
+  supervisor is gone (dry-run scenario 15). The evaluation and the smoke have only the supervisor's deadline.
   - The trainer has no SIGTERM handler: the copy stops at once.
   - A v3 run saves a checkpoint and its resume bundle at every 6th update, which is every 49,152 steps, or about 70 s
     at 700 steps/s. So a copy loses at most 49,152 steps, about 70 s of training.
@@ -43,13 +54,22 @@ another project's memory use.
     before it (dry-run scenario 7).
 - **Guards.** The guard and the sampler run while a copy runs. A guard stop writes `logs/guard.STOPPED`. The supervisor
   stops what still runs and exits.
-- **When all three `final.zip` are verified** (night 2):
+- **When all three `final.zip` are verified**, on night 2 only (night 1 exits and leaves them for night 2):
   1. The V3_DEV evaluation: 1,000 deals per copy, arm V3 from the manifests, joker-order check on, 12 workers,
      12 chunks.
-  2. `ao_check.py` on its output. A failure means the evaluation is not a result, and no curve runs.
-  3. A2's curve points: the first checkpoint at or past 5, 10, 15, 20 and 25M, and the finals, on 200 deals each.
+  2. `ao_check.py` on its output. A failure means the evaluation is not a result, and nothing more runs.
+  3. The panel gate, `scripts/panel_valid.py` (`hypothesis.md` "Usable as the reference"). A failure means the
+     evaluation is not a result, and no curve runs.
+  4. A2's curve points: the first checkpoint at or past 5, 10, 15, 20 and 25M, and the finals, on 200 deals each.
+     `ao_check.py` runs on each point. A point that fails it is not a result.
 
   `finalize_panel.py` is not run here. It removes files, so it belongs to the close-out (campaign protocol step 7).
+- **A torn evaluation line.** If the backstop kills the evaluation, a later night resumes it from the same `--out`.
+  But if the kill cut a line of `eval/v3_noao_30M_dev/ckpt/*.jsonl`, `rust_shop_panel.py` refuses to resume
+  ("is not a whole JSON line"), and the supervisor logs `EVALUATION INCOMPLETE`. Recovery, by day, with the owner's
+  approval: rename the output aside (`mv eval/v3_noao_30M_dev eval/v3_noao_30M_dev_torn_<date>`, never delete it),
+  so the next approved night starts the evaluation again in a new `eval/v3_noao_30M_dev`. Record the rename in the
+  launch log.
 - **Power.** On battery, the Mac sleeps after 1 minute idle, and the guard stops the run below 20%. Keep the Mac on
   AC with the lid open from install to 08:00. Keep other heavy jobs off it. A2's guard stop came from another
   project's Whisper job.
@@ -96,41 +116,63 @@ The whole card-order programme's night count, the baseline plus four versions pa
 ## Before night 1
 
 1. **Checkpoint 3 reviews** (owner, 17 Dec): Gemini Neon and Astra 6.3 review this folder and the unit 7 and 8
-   commits. One fresh round each, blockers first, notes under `notes/decisions/advisor/`.
+   commits. One fresh round each, blockers first, notes under `notes/decisions/advisor/`. Done; the fixes are in the
+   commit "No-AO baseline: checkpoint 3 fixes".
 2. **The owner approves the pre-registration** (`hypothesis.md`, then frozen with sha256 and commit in a launch-log
    row), and **approves pushing** the branch.
 3. **Job copy and `py-v3noao`**, by day: `make_job_copy.md`, then its checks. `prelaunch_check.sh` passes in the copy.
-4. **The owner approves night 1's jobs.** The request includes the `pmset -g batt` line. Then run
-   `install_night.sh <date>` from the job copy's `notes/decisions/v3/noao_baseline/`, between 08:00 that day and
-   07:30 the next morning. Add a launch-log row with the scripts' sha256 and the prelaunch output.
-5. **Arm the heartbeat**: a T3 scheduled task bound to the run's thread, at 23:15 (smoke result, gate A6) and then
-   every 2 h to 07:55.
+4. **The owner approves night 1's jobs** (the list below). The request includes the `pmset -g batt` line. Then run
+   `install_night.sh night1 <date>` from the job copy's `notes/decisions/v3/noao_baseline/`, between 08:00 that day
+   and 07:30 the next morning. Add a launch-log row with the scripts' sha256 and the prelaunch output.
+5. **Arm the heartbeat**: a T3 scheduled task bound to the run's thread, at 23:25 (smoke result and gate A6: the
+   copies start about 23:08, the gate runs 10 minutes later and samples for 2 minutes), then every 2 h to 07:55.
 
 ## Night 1 job list (for the approval request)
 
+Mode `night1`. Nothing else runs.
+
 | Job | Runs | Ends |
 |---|---|---|
-| Smoke: copy 1's recipe to 65,536 steps, a resume, `v3_eval` on 10 V3_SMOKE deals, `ao_check`, `smoke_check.py` | 23:00 | about 23:08; on FAIL the night ends with nothing launched |
-| No-AO baseline training, 3 copies × 30M schedule, seeds 1-3, `NO_AO` | after the smoke passes, fresh start | 07:50 backstop (SIGTERM; SIGKILL 07:55) |
-| Guard, RSS sampler, heartbeat lines | with the copies | when no copy is left |
+| Smoke: copy 1's recipe to 65,536 steps under a new run name, a resume to 65,536, `v3_eval` on 10 V3_SMOKE deals, `ao_check`, `smoke_check.py` | 23:00 (skipped if `logs/smoke.PASS` names this head and module) | about 23:08; on FAIL the night ends with nothing launched |
+| No-AO baseline training, 3 copies × 30M schedule, seeds 1-3, `NO_AO`, fresh starts | after the smoke passes | 07:50 backstop (SIGTERM; SIGKILL from 07:55) |
+| Conditional: a copy that dies without a Traceback resumes from its newest verified checkpoint; one that dies before its first checkpoint starts fresh again (its folder renamed `*_dead_<time>`) | at once, before 07:30 | at most 4 launches per copy |
+| Guard (with its own 07:50 deadline), RSS sampler, heartbeat lines | with the copies | when no copy is left |
 | Gate A6 | 10 min after the first launch | 2 min |
+
+No evaluation on night 1, even if all three copies finish.
 
 ## Night 2 job list
 
+Mode `night2`. Nothing else runs. The same list serves a later night if one is needed (`TWO-NIGHT AT RISK`).
+
 | Job | Runs | Ends |
 |---|---|---|
-| Training, 3 copies resumed from their newest verified checkpoints | 23:00 | about 01:40-02:30 (30M); backstop 07:50 |
-| V3_DEV evaluation, 1,000 deals per copy, arm V3, joker-order check on, then `ao_check` | after the three finals | about 15-20 min |
-| A2's curve points, 6 × 200 deals | after the evaluation | about 15 min; none started after 07:30 |
+| Training, each unfinished copy resumed from its newest verified checkpoint (the one `night2_check.sh` printed, or an older one if that save is cut) | 23:00 | about 01:40-02:30 (30M); backstop 07:50 |
+| Conditional: a copy that dies without a Traceback resumes again from its newest verified checkpoint | at once, before 07:30 | at most 4 launches per copy |
+| Guard (with its own 07:50 deadline), RSS sampler, heartbeat lines | with the copies | when no copy is left |
+| Gate A6 | 10 min after the first launch | 2 min |
+| Conditional on all three `final.zip` verified: V3_DEV evaluation, 1,000 deals per copy, arm V3, joker-order check on, then `ao_check` and the panel gate | after the three finals | about 15-20 min |
+| Conditional on the evaluation passing both checks: A2's curve points, 6 × 200 deals, each followed by `ao_check` | after the evaluation | about 15 min; none started after 07:30 |
 
-Before night 2: read night 1's logs, the smoke log, the gate and the guard, then the advisor. Add a launch-log row,
-get the owner's approval, and run `install_night.sh <date>`.
+Night 2 runs no smoke and never starts a copy fresh. A copy with no verified bundle or a Traceback is reported and
+stays stopped; the owner decides what follows.
+
+**Before night 2**, by day:
+1. Read night 1's logs, the smoke log, the gate and the guard.
+2. Run `night2_check.sh` in the job copy. Its output goes in the approval request: per unfinished copy the step it
+   resumes from with both sha256, any cut save, any Traceback, and the smoke PASS. A FAIL goes to the owner with the
+   output; `install_night.sh night2` refuses while it fails.
+3. The advisor, a launch-log row, the owner's approval, then `install_night.sh night2 <date>` (it runs the check
+   again).
 
 ## After night 2
 
 1. `ablation_a/export_rows.py eval/v3_noao_30M_dev v3.0-noao 30000000 <head> --append data/jackdaw_1.3.0/v3_dev_eval.csv`.
-   The rows go to the 1.3.0 file, and the exporter refuses another engine's file.
-2. The readout against `hypothesis.md`, then the advisor round (campaign protocol step 6), the lab-notebook entry,
-   the README row, and the results page (its v3 card labels each row's engine).
+   It runs `scripts/panel_valid.py` first and refuses an invalid panel. The rows go to the 1.3.0 file, and the
+   exporter refuses another engine's file.
+2. The readout: `paired_noao.py eval/v3_noao_30M_dev v3_noao_s --runs runs/jackdaw_1.3.0 --ref
+   ../../v3a2/run/eval/v3_0_short_30M_dev v3_0_short_s` from `jobs/v3noao/run`, read against `hypothesis.md`. Then
+   the advisor round (campaign protocol step 6), the lab-notebook entry, the README row, and the results page (its v3
+   card labels each row's engine).
 3. Close-out (protocol step 7): `finalize_panel.py` on the evaluation and the curves, the retention note, and
    `disk_report.py`.

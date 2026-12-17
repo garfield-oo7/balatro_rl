@@ -6,6 +6,7 @@
 #   early     no checkpoint, exit 1        finish  checkpoints to 30M, final.zip and its ledger line, exit 0
 #   partial   a verified checkpoint, then a newer zip with no ledger line (a cut save), exit 1
 #   stopguard checkpoint, write logs/guard.STOPPED (as the guard would), exit 1
+#   stubborn  checkpoint, then train until SIGKILL (ignores SIGTERM)
 while [ $# -gt 0 ]; do case $1 in --run-name) name=$2; shift;; --resume) res=$2; shift;; esac; shift; done
 echo "$(cat "$FAKE_NOW") $name ${res:-fresh}" >> "$DRY/calls.log"
 d=runs/jackdaw_1.3.0/$name
@@ -21,6 +22,7 @@ esac
 ck $(( $(ls $d/ckpt | wc -l) * 1000 + 49152 ))
 case $m in
   run)       while :; do sleep 0.2; done;;
+  stubborn)  trap '' TERM; while :; do sleep 0.2; done;;
   die)       exit 1;;
   partial)   echo cut > $d/ckpt/ppo_99999999_steps.zip; echo cut > $d/ckpt/ppo_99999999_steps.resume.pkl; exit 1;;
   stopguard) echo "STOPPED dry: test" > logs/guard.STOPPED; exit 1;;

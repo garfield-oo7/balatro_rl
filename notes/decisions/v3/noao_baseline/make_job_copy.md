@@ -17,6 +17,10 @@ What it makes:
 
 Do not touch `py-j130`, `py-v3co`, `py-v3a2`, `py-v31run` or any other job copy.
 
+Keep `jobs/v3a2` until the baseline is closed out. The prelaunch tests read A2 copy 1's `final.zip` and manifest
+(`tests/unit6_support.py`, `test_v3_eval.driver_copy`) every night, and the readout reads A2's V3_DEV evaluation
+(`paired_noao.py --ref`). Without them, `prelaunch_check.sh` fails and the night is refused.
+
 ## Commands
 
 Set the variables. `SHA` is the head you pushed: the commit that holds this folder and the scripts.

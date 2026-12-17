@@ -97,6 +97,11 @@ def test_a_smoke_shaped_run_passes(case):
     ("evaluation: arm V3", lambda run, ev: edit(ev / "v3_eval.json", lambda p: p.update(arm="V3AO1"))),
     ("evaluation: 2 games", lambda run, ev: edit(ev / "summary.json", lambda s: s["pooled"].update(masked_taken=1))),
     ("joker-order readout", lambda run, ev: edit(ev / "summary.json", lambda s: s["pooled"].update(joker_order=None))),
+    ("joker-order readout", lambda run, ev: edit(ev / "summary.json", lambda s: s["pooled"]["joker_order"].update(hands=0))),
+    ("joker-order readout", lambda run, ev: edit(ev / "summary.json",
+                                                 lambda s: s["pooled"]["joker_order"].update(order_errors=1))),
+    ("joker-order readout", lambda run, ev: edit(ev / "summary.json",
+                                                 lambda s: s["pooled"]["joker_order"].update(premise_fail=1))),
 ])
 def test_each_broken_input_fails_its_line(case, label, breaks):
     run, ev, check = case

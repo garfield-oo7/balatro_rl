@@ -11,7 +11,9 @@ PASS needs every line below; exit 0 = PASS, 1 = FAIL. What it reads:
 - deals.jsonl: the first deal of each of the 8 envs is TRAIN1x<i>_0 (the first-deal record the joker layer used to
   write into the manifest, which a run without the layer does not get);
 - the evaluation: arm V3 on the native route and the pinned engine, the smoke model, 10 V3_SMOKE deals, no masked
-  action, no AO firing, and a joker-order readout (its streams complete, no self-check mismatch).
+  action, no AO firing, and a joker-order readout with hands in it, its streams complete, and no self-check mismatch,
+  no order that raised and no premise_fail (the shortcut's premise held on all 154 live hands of unit 6.4,
+  upstream/jackdaw_130/adapter_design.md; a failure there makes the night's headline readout incomplete).
 Truncations, dead ends and forced exits are printed, not judged: a 65,536-step policy is not a result.
 """
 from __future__ import annotations
@@ -87,7 +89,9 @@ def checks(run: Path, ev: Path, digest: str, jackdaw: str, live: dict) -> list[t
          [c["model_sha256"] for c in pin["copies"].values()] == [sha(run / "final.zip")]),
         (f"evaluation: {N_DEALS} games, no masked action, no AO firing",
          (s["games"], s["masked_taken"], s["ao1_firings"]) == (N_DEALS, 0, 0)),
-        ("joker-order readout complete, no self-check mismatch", bool(jo) and jo.get("selfcheck_mismatch") == 0),
+        ("joker-order readout complete: hands > 0, no self-check mismatch, order error or premise_fail",
+         bool(jo) and (jo.get("hands") or 0) > 0
+         and (jo.get("selfcheck_mismatch"), jo.get("order_errors"), jo.get("premise_fail")) == (0, 0, 0)),
     ]
     return out
 

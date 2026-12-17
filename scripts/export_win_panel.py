@@ -80,6 +80,7 @@ def main() -> None:
     if args.print_only:
         return
     path = Path(args.data)
+    path.parent.mkdir(parents=True, exist_ok=True)   # data/jackdaw_1.3.0/ may not exist yet (checkpoint 3, Neon)
     keep = [r for r in csv.DictReader(open(path)) if (r["agent"], r["arm"]) not in new] if path.exists() else []
     rows = keep + [{"agent": a, "arm": arm, "seed": s, "blinds": x["blinds"], "won": x["won"]}
                    for (a, arm), g in sorted(new.items()) for s, x in sorted(g.items())]
