@@ -16,6 +16,7 @@ scripted swaps at a forced NextRound are free on the training route (`JokerOrder
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -304,78 +305,40 @@ def test_no_cap_counts_nothing():
     assert (b.run()["visit_actions"], b.run()["forced_exits"]) == (0, 0) and NEXT_ROUND in b.legal_types()
 
 
-# ------------------------------------------------------------------------------------------------ AO1 at a forced exit
-def test_ao1_swaps_are_free_at_a_forced_exit():
-    """Cap 2: two rerolls, then the only legal move is NextRound; AO1 fires there (three scripted moves) on the training
-    route (`JokerOrderLayer` over a NativeVecEnv) and the evaluation route (`joker_order_rule.fire`, then NextRound
-    re-indexed), with the same end state. The swaps check the base mask, and add no agent step, no visit count, no
-    action count and no reward; the live step cap rises by one per swap while the configured one stays."""
-    import joker_order_layer as jol
-    import joker_order_rule as jor
-    from native_vec_env import NativeVecEnv
-    from test_shop26c_native import board_text
-    flags = dict(S3_FLAGS, shop_visit_cap=2)
-    py = PyR(flags)
-    vec = NativeVecEnv(["AOFX"], threads=1, **flags)
-    L = jol.JokerOrderLayer(vec, "ao1", exposure=False)
-    py.reset(DEAL)
-    vec.seed(DEAL)
-    L.reset()
+# ------------------------------------------------------------------------------------------------ reward code pins
+#: T4 pins: the native reward unit (`obscompat.rs` reward tables and the reward terms of `after_step_from`) and the
+#: evaluation route's `RunWrapper.step` (its reward). Taken at the pre-Stage-C base 9db93b3e6; re-pinned deliberately at
+#: v3 S3 (build plan 2.5), which moved the R_* constants into one table per mode (legacy values unchanged) and added the
+#: v3 ladder, the visit counter's reset and the AO-free visit count. Legacy rewards are unchanged: golden_v12 (natural
+#: games on both routes, v1/v2 legacy, per-step reward bytes) is identical to c9893ee78's output (sha256 36003d0b...).
+REWARD_UNIT_SHA256 = "cd97822960a92f6c3be5c3a6f9e0bcfc005b0419654f2caa228525105357297d"
+#: Re-pinned 15 Dec 2026 (v3.1 integration): bd5fff26 (owner, 13 Dec: a dead end is a loss under the v3 reward) changed
+#: RunWrapper.step's dead-end branch for reward v3 only and left this pin stale; legacy behaviour unchanged.
+RUNWRAPPER_STEP_SHA256 = "7682f7125c8ab5b1bc50f313d34c5a23711f66bb08b2f2bd30fb835d79ae6081"
 
-    def same(where: str) -> None:
-        assert py.game._g.state_hash() == vec._vec.state_hash(0), where  # noqa: SLF001
-        assert py.table() == [[int(t), e, None if c is None else list(c)] for t, e, c in vec.table_of(0)], where
-        assert np.array_equal(py.mask(), vec.mask_of(0)), where
 
-    def act(t: int) -> None:
-        a = [i for i, e in enumerate(py.table()) if e[0] == t and py.mask()[i]][0]
-        r_p = py.env.step(a)[1]
-        L.step_async(np.array([a]))
-        r_L = L.step_wait()[1]
-        assert float(r_p) == float(r_L[0])
-        same(f"after type {t}")
+def reward_unit(src: str) -> str:
+    """The reward tables (legacy and v3) and the reward terms (blind, ante, win/loss, truncation) of the step's reward."""
+    consts = src[src.index("pub const REWARD_LEGACY"):src.index("\n\n", src.index("pub const REWARD_V3"))]
+    i = src.index('if self.prev_phase == "selecting_hand"', src.index("fn after_step_from("))
+    return consts + "\n" + src[i:src.index("Ok((reward, terminated, truncated))", i)]
 
-    def inject(text: str) -> None:                # both generators stay where their resets left them
-        py.inject(text, table_seed=None)
-        vec.inject_snapshot_of(0, text)
-        same("after the injection")
 
-    same("reset")
-    act(SELECT)
-    d = py.snap()
-    d["game"]["chips"] = d["blind"]["chips"] - 1
-    inject(json.dumps(d))
-    a = max((i for i, e in enumerate(py.table()) if e[0] == PLAY and py.mask()[i]), key=lambda i: len(py.table()[i][2]))
-    r_p = py.env.step(a)[1]
-    L.step_async(np.array([a]))
-    assert float(L.step_wait()[1][0]) == float(r_p) == 1.0
-    same("after the win")
-    act(CASH_OUT)
-    assert vec.phase_of(0) == "shop"
-    inject(board_text("a1_copier_3moves", hand_size=9, dollars=100))
-    act(REROLL)
-    act(REROLL)
-    legal = {py.table()[i][0] for i in np.flatnonzero(py.mask())}
-    assert legal == {NEXT_ROUND} and np.asarray(py.base.action_masks(), dtype=bool).sum() > 1
-    assert len(jor.decide(jol.snapshot_of(vec, 0)).moves) == 3
-    pre = json.loads(vec._vec.wrapper_state_json(0))["wrapper"]["run"]  # noqa: SLF001
-    nr = [i for i, e in enumerate(py.table()) if e[0] == NEXT_ROUND][0]
-    L.step_async(np.array([nr]))                  # training route: three step_one_scripted moves, then NextRound
-    _, r_L, d_L, _ = L.step_wait()
-    rw, env = py.rw, py.env                       # evaluation route: AO1's exit, then the re-indexed NextRound
-    fired = jor.fire(env, rw, DEAL, 0, 0)
-    assert fired.swaps == 3 and fired.changed
-    assert (rw._visit_actions, rw._agent_steps) == (2, pre["agent_steps"])   # noqa: SLF001 (the swaps counted nothing)
-    _, r_p, te_p, tr_p, _ = env.step(jor.next_round_index(rw.action_table, env.action_masks()))
-    assert py.game._g.state_hash() == vec._vec.state_hash(0) and vec.phase_of(0) == "blind_select"  # noqa: SLF001
-    assert (float(r_L[0]), float(r_p), bool(d_L[0]), te_p, tr_p) == (0.0, 0.0, False, False, False)
-    nat = json.loads(vec._vec.wrapper_state_json(0))["wrapper"]["run"]  # noqa: SLF001
-    assert [nat[f] for f in RUN_FIELDS] == [getattr(rw, f) for f in PY_RUN_FIELDS]
-    assert nat["agent_steps"] == pre["agent_steps"] + 1 and pre["visit_actions"] == 2
-    assert (nat["forced_exits"], nat["visit_actions"], nat["credited_slot"]) == (1, 0, 1)
-    assert "SwapJokersLeft" not in dict(nat["action_counts"]) and "SwapJokersLeft" not in rw._action_counts  # noqa: SLF001
-    assert (vec.max_steps_of(0), vec._vec.configured_max_steps(0)) == (1003, 1000)  # noqa: SLF001
-    L.close()
+def test_reward_code_unchanged():
+    """No new reward term (moved from test_shop26c_native T4 in the AO cut, 18 Dec 2026). The native reward unit is
+    pinned (re-pinned at v3 S3, see the pins), its only two callers start from the mode's step term (an agent step) and
+    0.0 (a scripted step; native `step_scripted` stays in the crate), and the evaluation route's RunWrapper.step is
+    pinned."""
+    import hashlib
+    import inspect
+    import re
+
+    import balatro_wrappers as bw
+    root = Path(__file__).resolve().parents[1]
+    src = (root / "native/crates/balatro_native/src/obscompat.rs").read_text()
+    assert hashlib.sha256(reward_unit(src).encode()).hexdigest() == REWARD_UNIT_SHA256
+    assert sorted(re.findall(r"self\.after_step_from\(([^,]+),", src)) == ["0.0", "rules.reward.table().step"]
+    assert hashlib.sha256(inspect.getsource(bw.RunWrapper.step).encode()).hexdigest() == RUNWRAPPER_STEP_SHA256
 
 
 # ------------------------------------------------------------------------------------------------ trainer readback
@@ -395,7 +358,7 @@ def test_trainer_reads_back_reward_cap_and_max_steps():
         rec = v3t.RecordingNativeVecEnv(["RB0", "RB1"], **env_kw)
         try:
             model = MaskablePPO(V3Policy, rec, n_steps=32, batch_size=64, n_epochs=2, device="cpu")
-            with pytest.raises(SystemExit) as e:   # gamma and the layers differ anyway: the message lists every key
+            with pytest.raises(SystemExit) as e:   # gamma differs anyway: the message lists every key
                 tpb.check_effective_v3(model, args, v3t.schedules_of(args))
             msg = str(e.value)
             assert {k for k in ("reward_mode", "shop_visit_cap", "max_steps") if f"'{k}'" in msg} == named, msg

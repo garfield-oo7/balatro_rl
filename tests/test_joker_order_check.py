@@ -1,7 +1,7 @@
 """Unit 6.4 (`notes/decisions/upstream/jackdaw_130/adapter_design.md` sections 3 and 5): the joker-order check
 (`scripts/joker_order_check.py`), its `joker_order` stream, its readout, and the Ceremonial Dagger count.
 
-- T3 on/off: the same driver deals through run_job's reader stack (`rust_shop_panel.reader_stack`) with the check on
+- T3 on/off: the same driver deals through the evaluation's reader stack (`v3_play.reader_stack`) with the check on
   and off give identical game rows, streams (all but `joker_order`), mechanics rows, hand events, per-step
   `(step, action, state_hash)` traces, final `wrapper_state_json()` and `np_rng_state`. Prints the time the check adds.
 - T5 self-check: every recorded hand lands on the live post-step hash, total and phase; one row per `hands` row, at
@@ -20,7 +20,6 @@ import ast
 import json
 import time
 from collections import Counter, defaultdict
-from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -43,19 +42,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # ------------------------------------------------------------------------------------------------- T3, T5 games
 def play_games(deals, check: bool, full_max: int = joc.FULL_MAX) -> dict:
-    """Driver games through run_job's reader stack on the native face, the check on or off."""
-    import rust_scripted_shop as rss
-    import rust_shop_panel as rsp
+    """Driver games through the evaluation's reader stack on the native face, the check on or off."""
+    import v3_play
     face = ne.make_env(**u.scoring_flags())
-    env, rec, mech, jo = rsp.reader_stack(face, "test_joker_order_check", "V3", joker_order=check)
+    env, rec, mech, jo = v3_play.reader_stack(face, "test_joker_order_check", joker_order=check)
     if jo is not None:
         jo.full_max = full_max
-    ctrl = rss.ShopController("V3", rss.Thresholds(**asdict(rss.THRESHOLDS)), agent="unit6_driver")
     model, games = u.driver(), []
     t0 = time.perf_counter()
     for deal in deals:
         env.events, trace, ev = [], [], []
-        row = rss.play_seed(env, model, ctrl, deal, ev, trace=trace)
+        row = v3_play.play_game(env, model, deal, ev, trace=trace)
         games.append({"deal": deal, "row": json.dumps(row, sort_keys=True), "events": ev, "trace": trace,
                       "streams": rec.streams(), "mech": mech.game_row(deal), "hand_events": list(env.events),
                       "wrapper_state": face.native.wrapper_state_json(), "rng": face.native.np_rng_state,
@@ -131,9 +128,9 @@ def test_t5_beat_on_the_final_boss_hand(case):
     clone in round_eval (agent_beat 1; BlindRecorder: beaten through run/won); a losing last hand leaves it in game_over
     (agent_beat 0; BlindRecorder: lost), though the engine's raw `won` flag is set then too (end_round sets it before
     its game-over check)."""
-    import rust_shop_panel as rsp
+    import v3_play
     face = ne.make_env(**u.scoring_flags())
-    env, rec, _, jo = rsp.reader_stack(face, "t5", "V3", joker_order=True)
+    env, rec, _, jo = v3_play.reader_stack(face, "t5", joker_order=True)
     env.reset(seed=WIN_DEAL)
     for t in (3, 3, u.SELECT_BLIND):                     # skip Small, skip Big, select the Boss
         env.step(next(i for i, f in enumerate(face.action_table) if f.action_type == t))
@@ -360,11 +357,11 @@ def test_orders_and_rules():
 
 # ------------------------------------------------------------------------------------------------------------ T8
 def test_t8_dagger_counts_its_right_neighbour_only():
-    import rust_shop_panel as rsp
+    import v3_play
     got = {}
     for name, board in (("right", ["j_ceremonial", "j_joker"]), ("rightmost", ["j_joker", "j_ceremonial"])):
         face = ne.make_env(**u.scoring_flags())
-        env, _, mech, _ = rsp.reader_stack(face, "t8", "V3")
+        env, _, mech, _ = v3_play.reader_stack(face, "t8", joker_order=False)
         env.reset(seed=DAGGER_DEAL)
         face.native.inject_snapshot(bn._native._jo_board(face.native.snapshot(), json.dumps(
             [{"op": "add", "key": k} for k in board])))
@@ -377,9 +374,9 @@ def test_t8_dagger_counts_its_right_neighbour_only():
 
 
 def test_t8_a_sold_foil_jokers_edition_is_foil():
-    import rust_shop_panel as rsp
+    import v3_play
     face = ne.make_env(**u.scoring_flags())
-    env, _, _, _ = rsp.reader_stack(face, "t8", "V3", joker_order=True)
+    env, _, _, _ = v3_play.reader_stack(face, "t8", joker_order=True)
     env.reset(seed=FOIL_DEAL)
     env.step(next(i for i, f in enumerate(face.action_table) if f.action_type == u.SELECT_BLIND))
     face.native.inject_snapshot(bn._native._jo_board(face.native.snapshot(), json.dumps(
@@ -396,14 +393,12 @@ def test_t8_a_sold_foil_jokers_edition_is_foil():
 def test_run_job_with_the_check_off_writes_an_empty_stream(tmp_path):
     """A source with `joker_order` False: the identity says off, the stream is empty, the summary has no readout;
     on, the stream has one row per hand and the readout reads it."""
-    import rust_scripted_shop as rss
-    import rust_shop_panel as rsp
     import v3_eval as ve
-    th = asdict(rss.THRESHOLDS)
-    src = {"model": str(u.DRIVER), "flags": u.scoring_flags(), "trained_obs_version": "v3", "route": "native"}
+    import v3_play
+    src = {"model": str(u.DRIVER), "flags": u.scoring_flags(), "trained_obs_version": "v3"}
     res = {}
     for on in (False, True):
-        r = rsp.run_job(("unit6drv_s1", "V3", 1, OFF_DEAL, th), source={**src, "joker_order": on})
+        r = v3_play.run_job(("unit6drv_s1", 1, OFF_DEAL), None, "", {**src, "joker_order": on})
         assert r["identity"]["joker_order"] == {"on": on, **joc.config()}
         assert r["identity"]["mech"] == {"version": ve.MECH_VERSION} and "joker_order_check.py" in r["identity"]["code"]
         assert (len(r["joker_order"]) == len(r["hands"]) > 0) if on else r["joker_order"] == []

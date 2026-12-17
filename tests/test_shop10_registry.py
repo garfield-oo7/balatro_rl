@@ -93,7 +93,8 @@ def test_manifest_bound_paths():
 
 
 def test_manifest_version_reads_args_and_engine(tmp_path):
-    p = rsp()
+    import v3_play as p                                                # the reader v3_eval uses (AO cut, 18 Dec 2026)
+    assert p.training_run_dir(f"{RUNS}/shop10v_s3/ckpt/ppo_1_steps.zip", Path("/r")) == Path("/r") / RUNS / "shop10v_s3"
     path = f"{RUNS}/shop10v_s1/final.zip"
     put(tmp_path, "shop10v_s1", manifest("v2"))
     assert p.manifest_obs_version(path, tmp_path) == "v2"

@@ -9,7 +9,6 @@ import copy
 import json
 import sys
 from collections import Counter
-from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -216,16 +215,13 @@ def test_copy_spec_records_every_entrys_training_module(tmp_path):
 
 def test_the_smoke_block_is_its_own():
     """V3_SMOKE (checkpoint 2 review, Astra): a block for the smoke of a real job, apart from the other v3 blocks, the
-    300-deal panel and the tests' deals (1097000-1099999), and admitted for arm V3 by every reserved-block rule."""
-    import rust_scripted_shop as rss
+    300-deal panel and the tests' deals (1097000-1099999)."""
     lo = ve.BLOCKS["V3_SMOKE"]
     smoke = range(lo, lo + ve.BLOCK_SIZE)
     assert lo == 1_400_000
     taken = [range(o, o + ve.BLOCK_SIZE) for b, o in ve.BLOCKS.items() if b != "V3_SMOKE"]
     taken += [range(100_000, 100_300), range(1_097_000, 1_100_000)]
     assert not any(set(smoke) & set(r) for r in taken)
-    for d in smoke:
-        rss.admit_deal(d, "V3", "smoke_s1")
 
 
 @pytest.mark.parametrize("case, match", [
@@ -428,48 +424,35 @@ def shop_head_copy(root: Path, name: str, sell_rule: str | None) -> Path:
 def test_sell_rule_copies_refused_before_any_game(tmp_path, rule):
     """copy_spec reads the rule from the zip; the worker refuses the loaded policy before a game or a cached row."""
     pytest.importorskip("jackdaw._core")
-    import rust_scripted_shop as rss
-    import rust_shop_panel as rsp
+    import v3_play
     p = shop_head_copy(tmp_path, "sellrule_s1", rule)
     assert ve.saved_sell_rule(p) == rule
     with pytest.raises(SystemExit, match=f"sell_rule '{rule}'"):
         ve.copy_spec(p)
     ckpt = tmp_path / "ckpt"
     ckpt.mkdir()
-    for arm, src in (("V3", {"model": str(p), "flags": ve.env_flags(V3_ARGS), "trained_obs_version": "v3",
-                             "route": "native"}),                      # the v3_eval route
-                     ("V3AO1", {"model": str(p), "flags": ve.env_flags(V2_ARGS), "trained_obs_version": "v2"})):
-        job = ("sellrule_s1" + ("+ov2" if arm == "V3AO1" else ""), arm, 1, 1098052, asdict(rss.THRESHOLDS))
-        (ckpt / f"{job[0]}_{arm}.jsonl").write_text("")          # an (empty) cache the worker must not reach
-        with pytest.raises(SystemExit, match=f"sell_rule '{rule}'"):
-            rsp.run_job(job, str(ckpt), source=src)
-        assert (ckpt / f"{job[0]}_{arm}.jsonl").read_text() == ""
+    src = {"model": str(p), "flags": ve.env_flags(V3_ARGS), "trained_obs_version": "v3"}
+    (ckpt / "sellrule_s1_V3.jsonl").write_text("")                # an (empty) cache the worker must not reach
+    with pytest.raises(SystemExit, match=f"sell_rule '{rule}'"):
+        v3_play.run_job(("sellrule_s1", 1, 1098052), str(ckpt), "", src)
+    assert (ckpt / "sellrule_s1_V3.jsonl").read_text() == ""
 
 
-def test_ordinary_shop_head_copy_accepted_and_plays(tmp_path):
+def test_ordinary_shop_head_copy_accepted(tmp_path):
     pytest.importorskip("jackdaw._core")
-    import rust_scripted_shop as rss
-    import rust_shop_panel as rsp
     p = shop_head_copy(tmp_path, "plain_s1", None)
     spec = ve.copy_spec(p)
     assert ve.saved_sell_rule(p) is None and spec["name"] == "plain_s1"
-    src = {"model": spec["model"], "flags": ve.env_flags(V2_ARGS), "trained_obs_version": "v2"}   # its own v2 flags
-    r = rsp.run_job(("plain_s1+ov2", "V3AO1", 1, 1098052, asdict(rss.THRESHOLDS)), source=src)    # Python route
-    assert [x["seed"] for x in r["rows"]] == [1098052]
 
 
-def test_sell_rule_refusal_is_for_v3_arms_only():
+def test_a_loaded_policy_with_a_sell_rule_is_refused():
     from types import SimpleNamespace
 
-    import rust_shop_panel as rsp
-    for arm in ("C", "AO"):                                          # the model is not even looked at
-        rsp.refuse_scripted_policy(arm, SimpleNamespace(policy=SimpleNamespace(sell_rule="ln3")), "historical")
-        rsp.refuse_scripted_policy(arm, object(), "historical")
-    rsp.refuse_scripted_policy("V3AO1", SimpleNamespace(policy=SimpleNamespace(sell_rule=None)), "plain")
-    rsp.refuse_scripted_policy("V3AO1", SimpleNamespace(policy=SimpleNamespace()), "no attribute")
-    for arm in ("V3AO1", "V3"):
-        with pytest.raises(SystemExit, match="sell_rule 'mass'"):
-            rsp.refuse_scripted_policy(arm, SimpleNamespace(policy=SimpleNamespace(sell_rule="mass")), "v3")
+    import v3_play
+    v3_play.refuse_scripted_policy(SimpleNamespace(policy=SimpleNamespace(sell_rule=None)), "plain")
+    v3_play.refuse_scripted_policy(SimpleNamespace(policy=SimpleNamespace()), "no attribute")
+    with pytest.raises(SystemExit, match="sell_rule 'mass'"):
+        v3_play.refuse_scripted_policy(SimpleNamespace(policy=SimpleNamespace(sell_rule="mass")), "v3")
 
 
 def test_unreadable_model_zip_refused(tmp_path):
@@ -605,14 +588,12 @@ def test_an_ao1_copy_is_refused_before_any_game(tmp_path):
 def test_cached_lines_from_another_engine_or_route_are_refused(tmp_path):
     """A checkpoint line whose identity names another engine block (the Python route's wheel, another module build),
     another joker-order check setting or configuration, or another mechanics version (unit 6.4) is refused before the
-    model loads; arm V3 off the native route, the native route for another arm and an obs v2 copy on the native route
-    are refused before anything."""
-    import rust_scripted_shop as rss
-    import rust_shop_panel as rsp
+    model loads; an obs v2 copy is refused before anything."""
+    import v3_play
     spec = ve.copy_spec(driver_copy(tmp_path / "runs", "unit6drv_s1"))
-    th = asdict(rss.THRESHOLDS)
-    src = {k: spec[k] for k in ("model", "flags", "trained_obs_version", "route")}
-    ident = rsp.identity(spec["model"], spec["flags"], "V3", trained="v3", route="native")
+    th = v3_play.THRESHOLDS
+    src = {k: spec[k] for k in ("model", "flags", "trained_obs_version")}
+    ident = v3_play.identity(spec["model"], spec["flags"], "v3")
     assert ident["engine"]["route"] == "native" and "code" in ident
     assert ident["joker_order"]["on"] is True and ident["mech"] == {"version": ve.MECH_VERSION}
     engines = ({"route": "python"}, {"module_sha256": "1" * 64},
@@ -624,16 +605,12 @@ def test_cached_lines_from_another_engine_or_route_are_refused(tmp_path):
         ckpt = tmp_path / f"ckpt{k}"
         ckpt.mkdir()
         line = {"thresholds": th, "identity": other, "row": {"seed": 1098530}, "events": [], "hand_events": [],
-                **{s: [] for s in rsp.arm_streams("V3", spec["flags"])}, "seconds": 1.0}
+                **{s: [] for s in v3_play.GAME_STREAMS}, "seconds": 1.0}
         (ckpt / f"{spec['name']}_V3.jsonl").write_text(json.dumps(line) + "\n")
         with pytest.raises(SystemExit, match="cached games from another model, engine"):
-            rsp.run_job((spec["name"], "V3", 1, 1098530, th), str(ckpt), source=src)
-    with pytest.raises(SystemExit, match="arm V3 is scored on the native route only"):
-        rsp.run_job((spec["name"], "V3", 1, 1098530, th), source={**src, "route": "python"})
-    with pytest.raises(SystemExit, match="arm V3 is scored on the native route only"):
-        rsp.run_job((spec["name"], "V3AO1", 1, 1098530, th), source=src)
+            v3_play.run_job((spec["name"], 1, 1098530), str(ckpt), "", src)
     with pytest.raises(SystemExit, match="obs v3 copies only"):
-        rsp.run_job((spec["name"], "V3", 1, 1098530, th), source={**src, "flags": ve.env_flags(V2_ARGS)})
+        v3_play.run_job((spec["name"], 1, 1098530), None, "", {**src, "flags": ve.env_flags(V2_ARGS)})
 
 
 @pytest.mark.parametrize("change", ["engine", "code", "mech", "training_module"])
@@ -671,7 +648,7 @@ def test_t7_v3_eval_runs_with_the_python_route_cut_off(tmp_path, monkeypatch):
     import balatro_wrappers as bw
 
     import ao_check
-    code = ("import sys; sys.path.insert(0, 'scripts'); import v3_eval, rust_shop_panel, rust_scripted_shop, "
+    code = ("import sys; sys.path.insert(0, 'scripts'); import v3_eval, v3_play, "
             "native_env, native_eval, blind_recorder, crash_capture; "
             "print(sorted(m for m in ('evaluate', 'compat_env', 'balatro_wrappers') if m in sys.modules))")
     got = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
@@ -710,25 +687,23 @@ def test_t7_v3_eval_runs_with_the_python_route_cut_off(tmp_path, monkeypatch):
 
 # ------------------------------------------------------------------------------------------- readout on real games
 def test_readout_on_real_games():
-    """About 20 driver games on the evaluation route through run_job's stack (BlindRecorder, MechanicsWrapper,
-    HandEventWrapper), summarised: blinds stream agrees with run/blinds_beaten, kinds come out as named kinds, the
+    """About 20 driver games on the native face through v3_play's play loop and readers (BlindRecorder,
+    MechanicsWrapper, HandEventWrapper), summarised: blinds stream agrees with run/blinds_beaten, kinds come out as named kinds, the
     mechanics count every agent step, each recorded skip names the blind the step skipped and a tag, each redemption
     a voucher key. Deals 1098060-1098079."""
     pytest.importorskip("jackdaw._core")
     import numpy as np
 
-    import rust_scripted_shop as rss
     import rust_shop_state as rs3
+    import v3_play
     sys.path.insert(0, str(ROOT / "tests"))
     import shop09_support as S
-    from balatro_wrappers import run_wrapper_of
     from blind_recorder import BlindRecorder
-    from evaluate import make_env
-    from rust_shop_panel import HandEventWrapper
-    rec = BlindRecorder(make_env(**ve.env_flags(V2_ARGS)))
+    from native_eval import make_env, run_of
+    rec = BlindRecorder(make_env(**ve.env_flags(V3_ARGS)))
     mech = ve.MechanicsWrapper(rec)
-    env = HandEventWrapper(mech)
-    rw, rng = run_wrapper_of(env), np.random.default_rng(1098060)
+    env = v3_play.HandEventWrapper(mech)
+    rw, rng = run_of(env), np.random.default_rng(1098060)
     after = []                                      # (ante, blind_states) at the decision after each skip
 
     class Driver:                                   # natural play that shops, opens packs, redeems, uses, skips
@@ -752,9 +727,9 @@ def test_readout_on_real_games():
             elif by(11) and rng.random() < 0.3:
                 return np.array(int(rng.choice(by(11)))), None
             return np.array(S.menu_driver(rng, m, t, obs)), None
-    res = {"agent": "drv", "arm": "V3AO1", "rows": [], "blinds": [], "game_end": [], "mech": []}
+    res = {"agent": "drv", "arm": "V3", "rows": [], "blinds": [], "game_end": [], "mech": []}
     for seed in range(1098060, 1098080):
-        row = rss.play_seed(env, Driver(), rss.ShopController("V3AO1"), seed)
+        row = v3_play.play_game(env, Driver(), seed, [])
         res["rows"].append(row)
         for k, v in rec.streams().items():
             if k in res:
@@ -781,7 +756,7 @@ def test_readout_on_real_games():
     assert abs(sum(v for k, v in mg.items() if k.startswith("SkipBlind/")) - mg["SkipBlind"]) < 1e-9
     assert abs(sum(v for k, v in mg.items() if k.startswith("RedeemVoucher/")) - mg["RedeemVoucher"]) < 1e-9
     assert sum(b["games"] for b in s["win_rate_by_skips"].values()) == 20 and s["mean_blinds_distinct"] > 0
-    assert s["ante_boss_beaten"][1] > 0 and s["ao1_firings"] > 0 and s["mean_blinds"] > 0
+    assert s["ante_boss_beaten"][1] > 0 and s["ao1_firings"] == 0 and s["mean_blinds"] > 0
 
 
 # ------------------------------------------------------------------------------------ v3.1 hand sizes (amendment 2)

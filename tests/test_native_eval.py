@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 import math
 from collections import Counter
-from dataclasses import asdict
 
 import gymnasium as gym
 import numpy as np
@@ -112,22 +111,20 @@ class Tap(gym.Wrapper):
 
 @pytest.fixture(scope="module")
 def driver_games():
-    """20 driver games through run_job's reader stack on the native face, with play_seed's trace."""
-    import rust_scripted_shop as rss
+    """20 driver games through v3_play's readers on the native face, with play_game's trace."""
+    import v3_play
     from blind_recorder import BlindRecorder
     from crash_capture import CrashCaptureWrapper
-    from rust_shop_panel import HandEventWrapper
     from v3_eval import MechanicsWrapper
     face = ne.make_env(**u.scoring_flags())
     tap = Tap(face)
     rec = BlindRecorder(CrashCaptureWrapper(tap, source="test_native_eval"))
     mech = MechanicsWrapper(rec)
-    env = HandEventWrapper(mech)
-    ctrl = rss.ShopController("V3", rss.Thresholds(**asdict(rss.THRESHOLDS)), agent="unit6_driver")
+    env = v3_play.HandEventWrapper(mech)
     model, games = u.driver(), []
     for deal in T1_DEALS:
         env.events, trace, ev = [], [], []
-        row = rss.play_seed(env, model, ctrl, deal, ev, trace=trace)
+        row = v3_play.play_game(env, model, deal, ev, trace=trace)
         games.append({"deal": deal, "row": row, "trace": trace, "tap": list(tap.log), "mech": mech.game_row(deal),
                       "streams": rec.streams(), "hand_events": list(env.events), "phase": face._phase(),
                       "hash": face.cache.game.state_hash(), "jokers": len(face.cache.game.to_dict()["areas"]["jokers"])})

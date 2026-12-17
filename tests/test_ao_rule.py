@@ -14,8 +14,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import ao_check  # noqa: E402
+import arm_records  # noqa: E402
 import finalize_panel as fp  # noqa: E402
-import rust_scripted_shop as rss  # noqa: E402
 
 # The pinned legacy no-reorder arms: arms from before AO (shop07), plus LH, LH2 and OH, which tested a rule without AO.
 # They exist only to re-check old results. Changing this set needs the owner's explicit sign-off (owner, 22 Nov 2026).
@@ -31,81 +31,32 @@ AO_ARMS_16DEC = {"AO", "AO1C", "AO1SC", "AO2", "AO26", "AOS", "AOV", "FAO", "FSA
                  "LHF2RR78LDAOa4", "LHF2RR78LDsAOa4", "LHK", "OHAO", "OSAO", "PAO", "RAO", "RAO1C", "RBAO", "RR78AO1C",
                  "RRAO", "SHAO1C", "V3AO1", "XAO"}
 
-# Route constants that must keep existing (a rename must not drop them from the scan below).
-PINNED_ROUTES = ("SHOP20_ARMS", "SHOP21_ARMS", "SHOP22_ARMS", "SHOP25_ARMS", "ROUND27_ARMS", "ROUND28_ARMS",
-                 "ROUND29_ARMS", "ROUND29_ROUTE_ARMS", "ROUND30_ARMS", "ROUND30_ROUTE_ARMS", "ROUND31_ARMS",
-                 "ROUND31_ROUTE_ARMS", "ROUND32_ARMS", "ROUND32_ROUTE_ARMS", "ROUND33_ARMS")
-
-
-def _flatten(v) -> list[str]:
-    if isinstance(v, str):
-        return [v]
-    if isinstance(v, dict):
-        return [a for x in v.values() for a in _flatten(x)]
-    return [a for x in v for a in _flatten(x)]
-
-
-def route_arms() -> dict[str, list[str]]:
-    """Every arm a current route names: each `*_ARMS` constant of rust_scripted_shop (shop20 onward, the Rust-engine
-    reorder era) and the control / treatment names of the round and shop checks and records from shop20 on. The older
-    shop10-shop16 check tuples name A and OH; they only re-check old results and are not routes under the rule."""
-    import round24_replay
-    import round27_check
-    import round27_record
-    import round28_check
-    import round29_check
-    import round30_check
-    import rust_shop_panel
-    import shop20_check
-    import shop21_record
-    import shop25_check
-    import shop25_record
-    import shop26_check
-    import shop26_expected_identity
-    got = {f"rust_scripted_shop.{k}": _flatten(v) for k, v in vars(rss).items() if k.endswith("_ARMS")}
-    got.update({
-        "round24_replay.ARM": [round24_replay.ARM],
-        "round27_check.CTRL/TREAT": [round27_check.CTRL, round27_check.TREAT],
-        "round27_record.ARMS": list(round27_record.ARMS),
-        "round28_check.CTRL/TREAT": [round28_check.CTRL, round28_check.TREAT],
-        "round29_check.CTRL/TREAT/R27_CTRL": [round29_check.CTRL, round29_check.TREAT, round29_check.R27_CTRL],
-        "rust_shop_panel.ROUND29_A_LIST": list(rust_shop_panel.ROUND29_A_LIST),
-        "round30_check.CTRL/TREAT/R29_CTRL": [round30_check.CTRL, round30_check.TREAT, round30_check.R29_CTRL],
-        "rust_shop_panel.ROUND30_A_LIST": list(rust_shop_panel.ROUND30_A_LIST),
-        "shop20_check.ARMS": list(shop20_check.ARMS),
-        "shop21_record.ARMS": list(shop21_record.ARMS),
-        "shop25_check.RR_ARMS": list(shop25_check.RR_ARMS),
-        "shop25_record.ARMS": list(shop25_record.ARMS),
-        "shop26_check.FAMILY": _flatten(shop26_check.FAMILY),
-        "shop26_expected_identity.ARMS": list(shop26_expected_identity.ARMS)})
-    return got
-
 
 def test_legacy_and_no_reorder_sets_are_pinned_and_owner_signed():
     assert ao_check.LEGACY_NO_REORDER_ARMS == LEGACY and len(LEGACY) == 16
     assert ao_check.NO_REORDER_ARMS == NO_REORDER and not NO_REORDER & LEGACY
 
 
-def test_no_new_ao_arm_and_no_reorder_arms_play_nothing_scripted():
-    """16 Dec 2026: the AO arms are the frozen set; every other arm is legacy or a no-reorder arm, and a no-reorder arm
-    carries no scripted flag at all (only the network plays)."""
-    reorder = {a for a, f in rss.ARMS.items() if ao_check.reorder_flags(f)}
-    assert reorder == AO_ARMS_16DEC, f"AO arms added after 16 Dec 2026: {sorted(reorder - AO_ARMS_16DEC)}"
-    assert set(rss.ARMS) - reorder == LEGACY | NO_REORDER, f"unlisted no-reorder arms {sorted(set(rss.ARMS) - reorder - LEGACY - NO_REORDER)}"
-    for arm in NO_REORDER:
-        assert rss.ARMS[arm] == dict(scripted=False, money=False), arm
+def test_no_new_ao_arm_and_the_three_sets_are_disjoint():
+    """16 Dec 2026: the AO arms are the frozen set, and an arm is in at most one of AO, legacy and no-reorder. The
+    scripted arm table left the tree in the AO cut (18 Dec 2026); the recorded names stay in arm_records."""
+    assert arm_records.AO_ARMS == AO_ARMS_16DEC, f"AO arms changed after 16 Dec 2026: {sorted(arm_records.AO_ARMS ^ AO_ARMS_16DEC)}"
+    assert arm_records.LEGACY_NO_REORDER_ARMS == LEGACY and arm_records.NO_REORDER_ARMS == NO_REORDER
+    assert not AO_ARMS_16DEC & LEGACY and not AO_ARMS_16DEC & NO_REORDER
 
 
-def test_every_current_route_names_only_reorder_or_no_reorder_arms():
-    """Old routes keep their AO arms; a route may name a no-reorder arm (16 Dec 2026), never a legacy one."""
-    routes = route_arms()
-    assert set(PINNED_ROUTES) <= {k.split(".", 1)[1] for k in routes}
-    for name, arms in routes.items():
-        assert arms, name
-        for arm in arms:
-            assert arm in rss.ARMS, f"{name}: {arm} is not an arm"
-            assert ao_check.reorder_flags(rss.ARMS[arm]) or arm in NO_REORDER, f"{name}: {arm} has neither ao nor ao2"
-    assert "V3" in routes["rust_scripted_shop.V3_ARMS"]
+def test_every_route_plays_only_the_no_reorder_arm():
+    """The one evaluation route left plays V3, a no-reorder arm; the training manifest's joker layer maps only to the
+    no-reorder arm or to a frozen AO arm (read from old results, never played); the trainer refuses the joker layer."""
+    import train_ppo_baseline as tpb
+    import v3_play
+    assert v3_play.ARM in NO_REORDER
+    assert set(arm_records.ARM_BY_JOKER_LAYER.values()) <= AO_ARMS_16DEC | NO_REORDER
+    assert arm_records.ARM_BY_JOKER_LAYER[None] in NO_REORDER
+    p = tpb.build_parser()
+    for mode in ("ao1", "record"):
+        with pytest.raises(SystemExit):
+            tpb.check_args(p, p.parse_args(["--native", "--joker-layer", mode]))
 
 
 # ------------------------------------------------------------------------------------------------ the output check
@@ -166,15 +117,10 @@ def test_finalize_passes_a_reorder_arm_and_a_legacy_arm(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------------ shop26 Stage C
-def test_stage_c_arms_reorder_with_the_ao1_scope_and_are_scanned():
-    """shop26 Stage C (stageC_prereg.md section 6): every Stage C arm sets `ao` with the AO1 scope (Antes 1-8), none
-    joins the legacy set, and SHOP26C_ARMS is one of the route constants the scan above reads."""
-    import joker_order_rule as jor
-    assert "rust_scripted_shop.SHOP26C_ARMS" in route_arms()
-    assert set(rss.SHOP26C_ARMS + rss.ROUND33_ARMS) == {a for a in rss.ARMS if rss.stage_c_arm(a)}   # Round 33 Step 1
-    for arm in rss.SHOP26C_ARMS + rss.ROUND33_ARMS:
-        assert rss.ARMS[arm].get("ao") and tuple(rss.ARMS[arm]["ao_antes"]) == jor.ANTES_AO1
-        assert arm not in ao_check.LEGACY_NO_REORDER_ARMS
+def test_stage_c_arms_are_ao_arms():
+    """shop26 Stage C (stageC_prereg.md section 6) and Round 33 Step 1: every Stage C arm reordered (AO1, Antes 1-8) and
+    none joins the legacy set."""
+    assert arm_records.STAGE_C_ARMS <= AO_ARMS_16DEC and not arm_records.STAGE_C_ARMS & LEGACY
 
 
 def test_ao_check_and_finalize_on_a_stage_c_output(tmp_path):
@@ -188,7 +134,7 @@ def test_ao_check_and_finalize_on_a_stage_c_output(tmp_path):
 
 # ------------------------------------------------------------------------------------------------ no-reorder arms
 def test_a_no_reorder_output_passes_with_its_empty_ao_log():
-    """run_job writes an empty ao_log for every job; a V3 output with no firing and no scripted swap passes, with or
+    """v3_play.run_job writes an empty ao_log for every job; a V3 output with no firing and no scripted swap passes, with or
     without the legacy exempt set (the CLI passes none)."""
     data = {"results": [_job("V3", ao=[]), _job("V3", agent="s2", ao=[], row={"ao_firings": 0, "rule_swaps": 0}),
                         _job("V3", agent="s3")]}

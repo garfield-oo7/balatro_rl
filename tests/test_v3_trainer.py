@@ -24,7 +24,6 @@ import torch as th  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-import joker_order_rule as jor  # noqa: E402
 import train_ppo_baseline as tpb  # noqa: E402
 import v3_train as v3t  # noqa: E402
 from native_vec_env import NativeVecEnv  # noqa: E402
@@ -36,8 +35,7 @@ ENV = dict(honest_menu=True, discard_menu=True, actions=640, max_steps=1000, thr
 BASE = ["--policy", "v3", "--native", "--discard-menu", "--shop-actions", "--obs-version", "v2", "--actions", "640",
         "--max-steps", "1000", "--n-envs", "2", "--batch-size", "64", "--n-epochs", "2", "--gamma", "0.998",
         "--gae-lambda", "0.98", "--lr-schedule", "linear", "--lr-final", "3e-5", "--ent-coef", "0.03", "--ent-schedule",
-        "linear", "--ent-final", "0.005", "--schedule-steps", "2048", "--norm-reward", "--joker-layer", "ao1",
-        "--seed-in-prefix", "--seed", "7", "--torch-threads", "1", "--native-threads", "1", "--ckpt-updates", "1"]
+        "linear", "--ent-final", "0.005", "--schedule-steps", "2048", "--norm-reward", "--seed-in-prefix", "--seed", "7", "--torch-threads", "1", "--native-threads", "1", "--ckpt-updates", "1"]
 HAS_SETTER = hasattr(NativeVecEnv, "set_episode_count")
 
 
@@ -59,8 +57,7 @@ def has_obs_v3() -> bool:
 
 @pytest.fixture(params=["v2", "v3"])
 def obs(request):
-    """The obs version the env-level tests run on: v3 once the S0 module builds it (JokerOrderLayer must then accept
-    v3 shop rows too, build plan 2.8)."""
+    """The obs version the env-level tests run on: v3 once the S0 module builds it."""
     if request.param == "v3" and not has_obs_v3():
         pytest.skip("this balatro_native has no obs v3 (S0, build plan 4.1)")
     env = env_of(request.param)
@@ -271,12 +268,25 @@ ABLATION_A[ABLATION_A.index("--reward") + 1] = "legacy"
 ABLATION_A2 = [{"0.998": "0.99", "0.98": "0.95", "v3_0_s1": "v3_0_short_s1"}.get(a, a) for a in RECIPE]   # v3 reward
 
 
+def parse_recorded(argv: list[str]):
+    """A recorded command line of a run before 16 Dec 2026, by the parser alone (check_args refuses its joker layer)."""
+    return tpb.build_parser().parse_args(argv)
+
+
+def test_the_recorded_ao_recipes_are_refused_now(capsys):
+    """v3.0, A, A2 and v3.1 trained with the AO joker layer; the trainer refuses that flag since 16 Dec 2026."""
+    for argv in (RECIPE, ABLATION_A, ABLATION_A2, V31):
+        with pytest.raises(SystemExit):
+            parse(argv)
+        assert "--joker-layer (the scripted AO joker reorder) was retired" in capsys.readouterr().err
+
+
 def test_recipe_command_lines_parse():
-    v3, a = parse(RECIPE), parse(ABLATION_A)
+    v3, a = parse_recorded(RECIPE), parse_recorded(ABLATION_A)
     assert (v3.gamma, v3.gae_lambda, v3.reward, a.gamma, a.gae_lambda, a.reward) == (0.998, 0.98, "v3", 0.99, 0.95, "legacy")
     assert v3.n_envs * v3.n_steps % v3.batch_size == 0 and v3.schedule_steps == 30_000_000
     assert {k for k in vars(v3) if vars(v3)[k] != vars(a)[k]} == {"gamma", "gae_lambda", "reward", "run_name"}
-    a2 = parse(ABLATION_A2)
+    a2 = parse_recorded(ABLATION_A2)
     assert (a2.gamma, a2.gae_lambda, a2.reward, a2.run_name) == (0.99, 0.95, "v3", "v3_0_short_s1")
     assert {k for k in vars(v3) if vars(v3)[k] != vars(a2)[k]} == {"gamma", "gae_lambda", "run_name"}
 
@@ -288,7 +298,7 @@ NO_AO[NO_AO.index("v3_0_short_s1")] = "v3_noao_s1"
 
 
 def test_no_ao_recipe_is_a2_without_the_joker_layer():
-    a2, no_ao = vars(parse(ABLATION_A2)), vars(parse(NO_AO))
+    a2, no_ao = vars(parse_recorded(ABLATION_A2)), vars(parse(NO_AO))
     assert ABLATION_A2[ABLATION_A2.index("--joker-layer") + 1] == "ao1" and "--joker-layer" not in NO_AO
     assert (no_ao["run_name"], no_ao["seed"], "joker_layer" in no_ao) == ("v3_noao_s1", 1, False)
     assert {k for k in a2.keys() | no_ao.keys() if a2.get(k) != no_ao.get(k)} == {"joker_layer", "run_name"}
@@ -300,7 +310,7 @@ V31[V31.index("v3_0_short_s1")] = "v3_1_s1"
 
 
 def test_v31_recipe_is_a2_with_the_policy_and_hand_cap():
-    a2, v31 = vars(parse(ABLATION_A2)), vars(parse(V31))
+    a2, v31 = vars(parse_recorded(ABLATION_A2)), vars(parse_recorded(V31))
     assert (v31["policy"], v31["hand_cap"], v31["run_name"]) == ("v31", 32, "v3_1_s1")
     assert {k for k in a2.keys() | v31.keys() if a2.get(k) != v31.get(k)} == {"policy", "hand_cap", "run_name"}
 
@@ -380,8 +390,7 @@ def test_resume_of_a_v3_run_without_policy_v3_is_refused(monkeypatch, tmp_path, 
     files = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
     with pytest.raises(SystemExit):
         run_main(monkeypatch, tmp_path, ["--native", "--discard-menu", "--shop-actions", "--obs-version", "v2", "--actions",
-                                         "640", "--n-envs", "2", "--seed-in-prefix", "--seed", "7", "--joker-layer", "ao1",
-                                         "--run-name", "nv", "--timesteps", "128", "--resume",
+                                         "640", "--n-envs", "2", "--seed-in-prefix", "--seed", "7", "--run-name", "nv", "--timesteps", "128", "--resume",
                                          str(out / "ckpt/ppo_64_steps.zip")])
     assert "launched with --policy v3" in capsys.readouterr().err
     assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
@@ -414,48 +423,7 @@ def test_effective_mismatch_stops():
         rec.close()
 
 
-# --------------------------------------------------------------------------- the recorder's replay, AO1 swaps included
-
-def test_replay_restores_a_game_with_scripted_swaps(episode_setter, obs):
-    """A greedy scripted player (best menu hand, buys shop jokers) until a shop holding two jokers; one scripted
-    SwapJokersLeft there (what AO1 plays), a few more moves, then a fresh vector replays the record exactly."""
-    import joker_order_layer as jol
-    rec = v3t.RecordingNativeVecEnv(["AOP0"], **obs["env"])
-    o = rec.reset()
-    swapped = False
-    while not swapped:
-        assert rec._vec.episode_count(0) <= 20, "no shop with two jokers in 20 greedy games"
-        m, types = rec.action_masks()[0], rec._vec.table_types_one(0)
-        a = None
-        if rec.phase_of(0) == "shop":
-            d = jol.snapshot_of(rec, 0)
-            if len(d["areas"]["jokers"]) >= 2:
-                (idx,) = [x for x, (t, e, _) in enumerate(rec.table_of(0)) if t == jor.SWAP_LEFT and e == 1]
-                rec.step_one_scripted(0, idx, int(d["areas"]["jokers"][1]["sort_id"]))
-                swapped = True
-                continue
-            a = next((int(i) for i in np.flatnonzero(m) if types[i] == 8
-                      and str(d["areas"]["shop_jokers"][rec.table_of(0)[i][1]]["center"]).startswith("j_")), None)
-        if a is None:
-            legal = np.flatnonzero(m)
-            a = int(legal[np.argmax(o["menu"][0][legal])])
-        o, _r, done, _ = rec.step(np.array([a]))
-    deal = rec.game_seed_of(0)
-    for _ in range(3):
-        legal = np.flatnonzero(rec.action_masks()[0])
-        o, _r, done, _ = rec.step(np.array([int(legal[0])]))
-    assert not done[0] and rec.game_seed_of(0) == deal
-    record = rec.env_record(0)
-    assert sum(isinstance(m, list) for m in record["moves"]) == 1 and len(record["moves"]) > 10
-    fresh = v3t.RecordingNativeVecEnv(["AOP0"], **obs["env"])
-    got = fresh.replay(0, record)
-    assert fresh.env_record(0) == record
-    assert v3t.digest(got) == v3t.digest({k: v[0] for k, v in o.items()})
-    with pytest.raises(SystemExit, match="hash"):
-        v3t.RecordingNativeVecEnv(["AOP0"], **obs["env"]).replay(0, {**record, "hash": "0"})
-    rec.close()
-    fresh.close()
-
+# --------------------------------------------------------------------------- the recorder's replay
 
 def test_replay_restores_the_v3_episode_rules_mid_shop():
     """The v3 recipe's episode rules (v3 reward, visit cap 30): a greedy player beats blinds into a shop and takes
@@ -502,13 +470,12 @@ def test_a1_fresh_v3_trains_saves_and_reloads(monkeypatch, tmp_path, obs):
     from sb3_contrib import MaskablePPO
     from stable_baselines3.common.vec_env import VecNormalize
 
-    import joker_order_layer as jol
     run_main(monkeypatch, tmp_path, [*obs["argv"], "--n-steps", "64", "--timesteps", "128", "--run-name", "a1"])
     out = run_folder(tmp_path, "a1")
     man = json.loads((out / "manifest.json").read_text())
     eff = man["effective"]["v3"]
     assert eff["policy"] == "V3Policy" and eff["gae_lambda"] == 0.98 and eff["gamma"] == 0.998
-    assert eff["joker_layer"] == "ao1" and eff["norm_reward"] == [False, True, 10.0, 0.998]
+    assert eff["joker_layer"] is None and eff["norm_reward"] == [False, True, 10.0, 0.998]
     assert [json.loads(r)["deal"] for r in open(out / "deals.jsonl")][:2] == ["TRAIN7x0_0", "TRAIN7x1_0"]
     load = ("import sys; sys.path.insert(0, sys.argv[1]); from sb3_contrib import MaskablePPO; "
             "print(type(MaskablePPO.load(sys.argv[2], device='cpu').policy).__name__)")
@@ -518,7 +485,7 @@ def test_a1_fresh_v3_trains_saves_and_reloads(monkeypatch, tmp_path, obs):
 
     # one update on the trainer's stack changes the actor, the shop head and the critic
     rec = v3t.RecordingNativeVecEnv(["A1X0", "A1X1"], **obs["env"])
-    env = VecNormalize(jol.JokerOrderLayer(rec, "ao1"), norm_obs=False, norm_reward=True, clip_reward=10.0, gamma=0.998)
+    env = VecNormalize(rec, norm_obs=False, norm_reward=True, clip_reward=10.0, gamma=0.998)
     model = MaskablePPO(V3Policy, env, n_steps=128, batch_size=64, n_epochs=2, gamma=0.998, gae_lambda=0.98, seed=3,
                         device="cpu")
     rec._reset_seeds()
@@ -612,7 +579,7 @@ def test_n4_no_ao_with_the_v3_episode_rules(monkeypatch, tmp_path):
     recorder and the resume bundle run with no layer, and the manifest records none."""
     if not (HAS_SETTER and has_obs_v3()):
         pytest.skip("needs S0's obs v3 module with set_episode_count")
-    argv = [a if a != "v2" else "v3" for a in BASE if a not in ("--joker-layer", "ao1")]
+    argv = [a if a != "v2" else "v3" for a in BASE]
     argv[argv.index("--actions") + 1] = str(env_of("v3")["actions"])
     B = n4_stop_and_resume(monkeypatch, tmp_path, [*argv, *S3_ARGS])
     man = json.loads((B / "manifest.json").read_text())
@@ -662,7 +629,6 @@ def n4_stop_and_resume(monkeypatch, tmp_path, argv: list[str]) -> Path:
     assert (a["vecnorm"]["ret_rms"].mean, a["vecnorm"]["ret_rms"].var, a["vecnorm"]["ret_rms"].count) == \
            (b["vecnorm"]["ret_rms"].mean, b["vecnorm"]["ret_rms"].var, b["vecnorm"]["ret_rms"].count)
     assert th.equal(a["rng"]["torch"], b["rng"]["torch"]) and str(a["rng"]["numpy"]) == str(b["rng"]["numpy"])
-    assert a["joker_layer"] == b["joker_layer"]
     assert_tensors_equal(zip_params(A / "ckpt/ppo_512_steps.zip"), zip_params(B / "ckpt/ppo_512_steps.zip"), "512")
 
     monkeypatch.setattr(v3t, "deadline_passed", lambda d: False)

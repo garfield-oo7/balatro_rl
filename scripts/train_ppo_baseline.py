@@ -75,11 +75,6 @@ ACTION_SHARE_TYPES += ("SwapJokersLeft", "SwapJokersRight")
 SWAP_TYPE_NAMES = ("SwapJokersLeft", "SwapJokersRight")
 SHOP_KEYS += ("run/agent_swaps", "run/agent_steps_noswap", "swap/agent_swaps", "swap/visits_with_swaps", "swap/visits_at_cap",
               "swap/undos", "swap/over_cap")
-# shop26 Stage C (scripts/joker_order_layer.READOUT_KEYS): AO1 in training and copier exposure, present only with the layer
-SHOP_KEYS += ("jl/exits", "jl/firings", "jl/changing", "jl/swaps", "jl/would_change", "jl/noop_lt2", "jl/noop_gt6",
-              "jl/noop_pinned", "jl/noop_dagger", "jl/noop_baseball", "jl/buy_blueprint", "jl/buy_brainstorm",
-              "jl/sell_blueprint", "jl/sell_brainstorm", "jl/pick_blueprint", "jl/pick_brainstorm",
-              "jl/exits_holding_copier", "jl/game_held_copier")
 # v3 (night-1 gate A6, build plan 2.2 and 2.4): states left without a shop reference, subsampled tables, forced shop exits
 SHOP_KEYS += ("shop/ref_overflow", "table/subsampled", "run/forced_exits")
 # ... and the two that must stay 0 as per-process totals (Astra r2 B3; a 200-episode mean can hide one event)
@@ -534,10 +529,10 @@ def build_parser() -> argparse.ArgumentParser:
     # given (legacy argument lists, manifests and trajectories unchanged).
     p.add_argument("--reseed", action="store_true", default=argparse.SUPPRESS, help="shop19: with --init-from/--resume, "
                    "seed the loaded model (torch, numpy, the vector env) from --seed, not from the zip's saved seed")
-    # shop26 Stage C (scripts/joker_order_layer.py): AO1 at every sampled shop exit of Antes 1-8 as a free scripted move
-    # (ao1, arms O and OT) or its counters only (record, arm P). Absent from args unless given (manifests unchanged).
-    p.add_argument("--joker-layer", choices=("ao1", "record"), default=argparse.SUPPRESS, help="shop26 Stage C: the "
-                   "joker reorder layer around the native vector (needs --native; not with the other layers)")
+    # shop26 Stage C to A2: the scripted AO joker reorder at shop exits. Retired on 16 Dec 2026 (owner: no scripts in
+    # the game); check_args refuses it. Kept as an option so the old runs' recorded command lines still parse.
+    p.add_argument("--joker-layer", choices=("ao1", "record"), default=argparse.SUPPRESS, help="retired 16 Dec 2026 "
+                   "(the scripted AO joker reorder); refused")
     # v3.0 (notes/decisions/v3/build_plan.md 2.7). Absent from args unless given, so every earlier manifest and argument
     # list is unchanged.
     p.add_argument("--policy", choices=tuple(V3_POLICIES), default=argparse.SUPPRESS, help="v3: V3Policy (scripts/v3_policy.py); "
@@ -556,7 +551,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--schedule-steps", type=int, default=argparse.SUPPRESS, help="v3: the planned total the schedules "
                    "run over, the same on every nightly resume")
     p.add_argument("--norm-reward", action="store_true", default=argparse.SUPPRESS, help="v3: VecNormalize(norm_obs="
-                   "False, norm_reward=True, clip_reward=10, gamma=--gamma) outside the joker layer")
+                   "False, norm_reward=True, clip_reward=10, gamma=--gamma)")
     p.add_argument("--reward", choices=("legacy", "v3"), default=argparse.SUPPRESS, help="build plan 2.5: the native "
                    "reward mode (needs --native and a module with reward_mode)")
     p.add_argument("--shop-visit-cap", type=int, default=argparse.SUPPRESS, help="build plan 2.4: agent actions per "
@@ -662,18 +657,17 @@ def check_effective_v3(model, args, sched) -> dict:
     """v3: what the built or loaded model and env will actually use, against the flags (which a --resume has already
     matched to the first manifest); any difference stops the run. Returns the effective values for the manifest."""
     import v3_train as v3t
-    from joker_order_layer import JokerOrderLayer
     from stable_baselines3.common.vec_env import VecNormalize
     net_arch = importlib.import_module(V3_POLICIES[args.policy][0]).NET_ARCH
     arch = lambda a: {"pi": list(a["pi"]), "vf": list(a["vf"])} if isinstance(a, dict) else {"pi": list(a), "vf": list(a)}  # noqa: E731
     env = model.get_env()
-    vn, jl = v3t.layer_of(env, VecNormalize), v3t.layer_of(env, JokerOrderLayer)
+    vn = v3t.layer_of(env, VecNormalize)
     t = int(model.num_timesteps)
     vec, n = v3t.base_of(env)._vec, model.n_envs  # noqa: SLF001 (the native env's own settings, per env)
     have = {"policy": type(model.policy).__name__, "gamma": model.gamma, "gae_lambda": model.gae_lambda,
             "n_steps": model.n_steps, "batch_size": model.batch_size, "n_epochs": model.n_epochs, "n_envs": model.n_envs,
             "learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "obs_version": v3t.base_of(env).obs_version,
-            "joker_layer": None if jl is None else jl.mode, "joker_exposure": None if jl is None else jl.exposure,
+            "joker_layer": None, "joker_exposure": None,          # the AO layer, retired 16 Dec 2026 (keys kept)
             "net_arch": arch(model.policy.net_arch), "hand_cap": env.observation_space["hand_card"].shape[0],
             "norm_reward": None if vn is None else [vn.norm_obs, vn.norm_reward, vn.clip_reward, vn.gamma],
             "reward_mode": [vec.reward_mode(i) for i in range(n)], "shop_visit_cap": [vec.shop_visit_cap(i) for i in range(n)],
@@ -681,8 +675,6 @@ def check_effective_v3(model, args, sched) -> dict:
     want = {"policy": V3_POLICIES[args.policy][1], "gamma": args.gamma, "gae_lambda": getattr(args, "gae_lambda", 0.95),
             "n_steps": args.n_steps, "batch_size": args.batch_size, "n_epochs": args.n_epochs, "n_envs": args.n_envs,
             "learning_rate": sched.lr_at(t), "ent_coef": sched.ent_at(t), "obs_version": obs_version(args),
-            "joker_layer": getattr(args, "joker_layer", None),
-            "joker_exposure": False if getattr(args, "joker_layer", None) else None,      # v3: trimmed AO1 (build_plan 2.8)
             "net_arch": arch(policy_kwargs_of(args).get("net_arch", net_arch)), "hand_cap": hand_cap(args),
             "norm_reward": [False, True, V3_CLIP_REWARD, args.gamma] if getattr(args, "norm_reward", False) else None,
             "reward_mode": [getattr(args, "reward", "legacy")] * n, "shop_visit_cap": [getattr(args, "shop_visit_cap", None)] * n,
@@ -691,13 +683,6 @@ def check_effective_v3(model, args, sched) -> dict:
     if bad:
         raise SystemExit(f"--policy {args.policy}: the model or env differs from the flags and manifest (want, have): {bad}")
     return {**have, "num_timesteps": t}
-
-
-def check_resume_joker_layer(p, args, old_manifest: dict) -> None:
-    """shop26 Stage C: a --resume keeps the first launch's --joker-layer (the same mode, or absent in both)."""
-    was, now = (old_manifest.get("args") or {}).get("joker_layer"), getattr(args, "joker_layer", None)
-    if was != now:
-        p.error(f"--resume: the run was launched with joker layer {was} (None = absent); this command has {now}")
 
 
 def reseeded(args) -> bool:
@@ -755,10 +740,8 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
         if not 0.0 < getattr(args, "late_frac", 0.5) <= 1.0:
             p.error("--late-frac is a probability in (0, 1]")
     if hasattr(args, "joker_layer"):
-        if not args.native:
-            p.error("--joker-layer wraps the native vector: it needs --native")
-        if args.spectral_nudge or args.pack_rules or args.am_rule or args.shop_swaps or hasattr(args, "late_starts"):
-            p.error("--joker-layer is not combined with the Spectral layer, --am-rule, --shop-swaps or --late-starts")
+        p.error("--joker-layer (the scripted AO joker reorder) was retired on 16 Dec 2026: the network orders the jokers "
+                "itself")
     teacher = [f for f in ("teacher_coef", "teacher_steps", "teacher_batch", "teacher_target") if hasattr(args, f)]
     if teacher and not hasattr(args, "teacher_labels"):
         p.error("--teacher-coef/-steps/-batch/-target need --teacher-labels")
@@ -1036,7 +1019,7 @@ def main() -> None:
         p.error("--shop-pool needs --subproc (one pool per env worker)")
     layer = None
     if args.native:                                # the whole env in Rust (build.md); fns above are never called
-        if is_v3(args):                            # every move of the live games recorded, below the joker layer
+        if is_v3(args):                            # every move of the live games recorded
             env = native_vec_env(args, deal_prefix(args), cls=v3t.RecordingNativeVecEnv, deal_log=out / "deals.jsonl")
         else:
             env = native_vec_env(args, deal_prefix(args))
@@ -1056,11 +1039,7 @@ def main() -> None:
             import late_starts as ls
             env = ls.LateStartLayer(env, args.late_starts, getattr(args, "late_frac", 0.5), args.seed,
                                     out / "late_starts.jsonl", env_flags=ls.env_flags_of(args))
-        if hasattr(args, "joker_layer"):            # shop26 Stage C: AO1 in training (per-episode counters, no sidecar)
-            import joker_order_layer as jol
-            env = joker = jol.JokerOrderLayer(env, args.joker_layer, out / "joker_layer.jsonl",
-                                              exposure=not is_v3(args))   # v3: no copier-exposure decode (build_plan 2.8)
-        if getattr(args, "norm_reward", False):    # v3: return normalisation outside AO1 (build plan 2.7)
+        if getattr(args, "norm_reward", False):    # v3: return normalisation (build plan 2.7)
             from stable_baselines3.common.vec_env import VecNormalize
             env = VecNormalize(env, norm_obs=False, norm_reward=True, clip_reward=V3_CLIP_REWARD, gamma=args.gamma)
     elif args.subproc:
@@ -1082,8 +1061,6 @@ def main() -> None:
                                   "native_swap_rule_version": int(bn.SWAP_RULE_VERSION), "native_max_index": int(bn.SWAP_MAX_INDEX)}
     if hasattr(args, "late_starts"):
         manifest["late_starts"] = env.config()
-    if hasattr(args, "joker_layer"):
-        manifest["joker_layer"] = joker.config()
     if is_v3(args):
         policy_modules = sorted({"v3_policy", V3_POLICIES[args.policy][0]})   # v31_policy builds on v3_policy
         rollout = args.n_envs * args.n_steps
@@ -1101,7 +1078,6 @@ def main() -> None:
         check_resume_teacher(p, args, old_manifest)
         check_resume_deal_seed(p, args, old_manifest)
         check_resume_reseed(p, args, old_manifest)
-        check_resume_joker_layer(p, args, old_manifest)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if args.shop != "none" and not manifest["git_commit"]:
@@ -1120,7 +1096,7 @@ def main() -> None:
         manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
                                  "trainable": [n for n, q in model.policy.named_parameters() if q.requires_grad]}
         if is_v3(args):
-            if bundle is not None:                 # the live games, VecNormalize, the joker layer, _last_obs
+            if bundle is not None:                 # the live games, VecNormalize, _last_obs
                 v3t.restore(model, bundle)
             v3t.base_of(env)._reset_seeds()        # load's set_random_seed queued numeric deals (VecEnv.seed)
             v3t.apply_schedules(model, sched)
@@ -1196,14 +1172,12 @@ def main() -> None:
         stats_callback(dead_end_log=out / "dead_ends.jsonl"),
     ]
     import os
-    if hasattr(args, "joker_layer"):                         # each env's first deal, after learn()'s first reset
-        callbacks.append(jol.first_deals_callback(joker, out / "manifest.json"))
     if os.environ.get(DEAL_LOG_ENV):                         # shop19 smoke only: the deals played, beside the run
         callbacks.append(deal_log_callback(out / "deal_names.txt", int(os.environ[DEAL_LOG_ENV])))
     anchor = manifest.get("milestone_anchor")                # set by --init-from, kept through recoveries
-    # artifacts.jsonl (record_artifact): shop26 Stage C, and every v3 run, layer or not (the supervisors resume from
-    # and evaluate only ledger-verified files)
-    ledger = out.name if hasattr(args, "joker_layer") or is_v3(args) else None
+    # artifacts.jsonl (record_artifact): every v3 run (the supervisors resume from and evaluate only ledger-verified
+    # files)
+    ledger = out.name if is_v3(args) else None
 
     def ledger_bundle(t: int) -> None:
         if ledger is not None:

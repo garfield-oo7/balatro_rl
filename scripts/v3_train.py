@@ -1,11 +1,10 @@
-"""v3.0 trainer pieces (notes/decisions/v3/build_plan.md 2.7): step-keyed schedules, the move recorder under AO1, the
-resume bundle saved at update boundaries, the exact replay on --resume, and the --stop-at deadline.
+"""v3.0 trainer pieces (notes/decisions/v3/build_plan.md 2.7): step-keyed schedules, the move recorder, the resume
+bundle saved at update boundaries, the exact replay on --resume, and the --stop-at deadline.
 
 Data shapes:
 
     Schedules(lr, lr_kind, lr_final, ent, ent_kind, ent_final, steps)   lr and ent_coef as functions of num_timesteps
-    moves[i]: list[int | [int, int]]   env i's in-flight game since its reset: an agent action (the index the vector
-                                       stepped, after AO1's NextRound re-index) or [index, sort_id] for an AO1 swap
+    moves[i]: list[int]                env i's in-flight game since its reset: the agent's actions, in order
     bundle (ppo_<T>_steps.resume.pkl beside ppo_<T>_steps.zip): see `save_bundle`
 
 A bundle is written only at an update boundary (rollout start, or after learn() returns), so nothing of a rollout is
@@ -100,9 +99,8 @@ def deadline_passed(deadline: float) -> bool:
 # --------------------------------------------------------------------------- the recorder
 
 class RecordingNativeVecEnv(NativeVecEnv):
-    """NativeVecEnv that records every move of each env's in-flight game, in the order the vector executed them: the
-    batch step's action (what AO1's layer passed down) and every `step_one_scripted` swap. A subclass, not a wrapper,
-    because JokerOrderLayer wraps a NativeVecEnv directly. With `deal_log`, one JSONL row per deal started."""
+    """NativeVecEnv that records every move of each env's in-flight game, in the order the vector executed them. With
+    `deal_log`, one JSONL row per deal started."""
 
     def __init__(self, seed_prefixes, *args, deal_log: str | Path | None = None, **kwargs) -> None:
         super().__init__(seed_prefixes, *args, **kwargs)
@@ -133,19 +131,14 @@ class RecordingNativeVecEnv(NativeVecEnv):
                 self.moves[i].append(acts[i])
         return obs, rewards, dones, infos
 
-    def step_one_scripted(self, i: int, a: int, sort_id: int, context: dict | None = None):
-        out = super().step_one_scripted(i, a, sort_id, context)
-        self.moves[i].append([int(a), int(sort_id)])
-        return out
-
     # ---- the bundle's per-env record and its replay
     def env_record(self, i: int) -> dict:
         return {"prefix": self.prefixes[i], "episode_count": int(self._vec.episode_count(i)), "deal": self.game_seed_of(i),
-                "moves": [m if isinstance(m, int) else list(m) for m in self.moves[i]], **self._live(i)}
+                "moves": list(self.moves[i]), **self._live(i)}
 
     def _live(self, i: int) -> dict:
         """What the replay must reproduce beyond the moves: the game's state hash, the wrapper state (reward
-        bookkeeping, counters), the table RNG and the step cap (AO1 swaps raise it)."""
+        bookkeeping, counters), the table RNG and the step cap."""
         return {"hash": self._vec.state_hash(i), "wrapper": self._vec.wrapper_state_json(i),
                 "np_rng": list(self._vec.np_rng_state(i)), "max_steps": self.max_steps_of(i)}
 
@@ -164,11 +157,8 @@ class RecordingNativeVecEnv(NativeVecEnv):
         self.moves[i] = []
         for n, m in enumerate(rec["moves"]):
             ctx = {"resume_replay": rec["deal"], "replay_step": n}
-            if isinstance(m, int):
-                obs, _r, term, trunc, _ = self.step_one_arrays(i, m, context=ctx)
-                self.moves[i].append(m)
-            else:
-                obs, _r, term, trunc, _ = self.step_one_scripted(i, m[0], m[1], context=ctx)
+            obs, _r, term, trunc, _ = self.step_one_arrays(i, m, context=ctx)
+            self.moves[i].append(m)
             if term or trunc:
                 raise SystemExit(f"--resume: env {i} deal {rec['deal']} ended at replay move {n}")
         got = {**self._live(i), "episode_count": int(self._vec.episode_count(i))}
@@ -225,12 +215,10 @@ def _space_rng(space):
 def capture(model, sched: Schedules) -> dict:
     """Everything an exact continuation needs that the zip does not hold. Call at an update boundary."""
     import torch as th
-    from joker_order_layer import JokerOrderLayer
     from stable_baselines3.common.vec_env import VecNormalize
     env = model.get_env()
     rec = base_of(env)
     vn = layer_of(env, VecNormalize)
-    jl = layer_of(env, JokerOrderLayer)
     return {
         "version": BUNDLE_VERSION,
         "num_timesteps": int(model.num_timesteps),
@@ -244,8 +232,7 @@ def capture(model, sched: Schedules) -> dict:
         "envs": [rec.env_record(i) for i in range(rec.num_envs)],
         "vecnorm": None if vn is None else {"ret_rms": vn.ret_rms, "returns": vn.returns.copy(), "gamma": vn.gamma,
                                             "clip_reward": vn.clip_reward, "epsilon": vn.epsilon},
-        "joker_layer": None if jl is None else {"counts": [dict(c) for c in jl._counts], "deal": list(jl._deal),
-                                                "episode": list(jl._episode), "first_deals": jl.first_deals},
+        "joker_layer": None,                         # the AO layer's state before 16 Dec 2026; no layer since
     }
 
 
@@ -270,9 +257,10 @@ def load_bundle(zip_path: str | Path) -> dict:
 
 
 def restore(model, bundle: dict) -> None:
-    """The live games, VecNormalize, the joker layer and _last_obs from the bundle (RNG states: `restore_rng`, last)."""
-    from joker_order_layer import JokerOrderLayer
+    """The live games, VecNormalize and _last_obs from the bundle (RNG states: `restore_rng`, last)."""
     from stable_baselines3.common.vec_env import VecNormalize
+    if bundle["joker_layer"] is not None:
+        raise SystemExit("--resume: this bundle was written with the AO joker layer, retired on 16 Dec 2026")
     if int(model.num_timesteps) != bundle["num_timesteps"]:
         raise SystemExit(f"--resume: the zip is at {model.num_timesteps} steps, its bundle at {bundle['num_timesteps']}")
     env = model.get_env()
@@ -283,19 +271,15 @@ def restore(model, bundle: dict) -> None:
     obs = rec.stack([rec.replay(i, r) for i, r in enumerate(bundle["envs"])])
     if digest(obs) != bundle["obs_sha256"] or digest([rec.action_masks()]) != bundle["masks_sha256"]:
         raise SystemExit("--resume: the replayed observations or masks differ from the bundle's")
-    vn, jl = layer_of(env, VecNormalize), layer_of(env, JokerOrderLayer)
-    if (vn is None) != (bundle["vecnorm"] is None) or (jl is None) != (bundle["joker_layer"] is None):
-        raise SystemExit("--resume: --norm-reward or --joker-layer differs from the bundle's")
+    vn = layer_of(env, VecNormalize)
+    if (vn is None) != (bundle["vecnorm"] is None):
+        raise SystemExit("--resume: --norm-reward differs from the bundle's")
     if vn is not None:
         b = bundle["vecnorm"]
         if (vn.gamma, vn.clip_reward, vn.epsilon) != (b["gamma"], b["clip_reward"], b["epsilon"]):
             raise SystemExit(f"--resume: VecNormalize settings differ from the bundle's {b}")
         vn.ret_rms = b["ret_rms"]
         vn.returns = np.array(b["returns"], dtype=np.float64)
-    if jl is not None:
-        b = bundle["joker_layer"]
-        jl._counts, jl._deal, jl._episode, jl.first_deals = ([dict(c) for c in b["counts"]], list(b["deal"]),
-                                                              list(b["episode"]), b["first_deals"])
     model._last_obs = obs
     model._last_episode_starts = np.array(bundle["last_episode_starts"], dtype=bool)
     if vn is not None:

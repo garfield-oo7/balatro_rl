@@ -1,7 +1,7 @@
 """v3.0 integration (build_plan 3, A1 + A7 + 2.9 end to end): a tiny v3 run trained by the real trainer with the
 recipe's flags (small sizes only), then played by scripts/v3_eval.py, on the native route since unit 6.3
-(notes/decisions/upstream/jackdaw_130/adapter_design.md): the No-AO model plays arm V3; the AO1 recipe's model is
-refused (AO is a script the native route does not run).
+(notes/decisions/upstream/jackdaw_130/adapter_design.md): the No-AO model plays arm V3; a model whose manifest records
+the AO1 joker layer (every v3 run before 16 Dec 2026) is refused (AO is a script the native route does not run).
 
 Deals 1098090-1098091 (a fresh test block; never a V3 evaluation block). Linux-sized: 2 envs, 2 updates, 2 games."""
 from __future__ import annotations
@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 pytest.importorskip("jackdaw._core")
 pytest.importorskip("balatro_native")
 
-from test_v3_trainer import NO_AO, RECIPE, assert_ledger_covers, run_folder, run_main  # noqa: E402
+from test_v3_trainer import NO_AO, assert_ledger_covers, run_folder, run_main  # noqa: E402
 
 import v3_eval as ve  # noqa: E402
 
@@ -27,7 +27,7 @@ SMALL = {"--n-envs": "2", "--n-steps": "64", "--batch-size": "64", "--n-epochs":
 DROP = ("--stop-at", "--keep-ckpt")
 
 
-def tiny_recipe(name: str, recipe: list[str] = RECIPE) -> list[str]:
+def tiny_recipe(name: str, recipe: list[str] = NO_AO) -> list[str]:
     argv, i = [], 0
     while i < len(recipe):
         a = recipe[i]
@@ -63,7 +63,7 @@ def play_tiny(run: Path, out: Path) -> dict:
 
 @pytest.fixture(scope="module")
 def trained(tmp_path_factory):
-    return train_tiny(tmp_path_factory.mktemp("v3int"), "v3int_s1", RECIPE)
+    return train_tiny(tmp_path_factory.mktemp("v3int"), "v3noao_s1", NO_AO)
 
 
 def test_tiny_v3_run_records_the_v3_recipe(trained):
@@ -72,26 +72,31 @@ def test_tiny_v3_run_records_the_v3_recipe(trained):
     assert (a["obs_version"], a["reward"], a["shop_visit_cap"], a["max_steps"], a["actions"]) == ("v3", "v3", 30, 1000, 2304)
     assert m["engine"]["obs_version"] == "v3"
     eff = m["effective"]["v3"]
-    assert eff["policy"] == "V3Policy" and eff["joker_layer"] == "ao1" and eff["joker_exposure"] is False
+    assert eff["policy"] == "V3Policy" and eff["joker_layer"] is None and eff["joker_exposure"] is None
     assert eff["reward_mode"] == ["v3", "v3"] and eff["shop_visit_cap"] == [30, 30] and eff["max_steps"] == [1000, 1000]
     assert (trained / "final.zip").is_file()
     assert_ledger_covers(trained)
 
 
-def test_v3_eval_refuses_the_ao1_recipes_model(trained, tmp_path):
-    """Unit 6.3 (decision 3): the recipe trains with --joker-layer ao1, so v3_eval on this checkout refuses its model
-    before any game; it scored on the Python route before."""
+def test_v3_eval_refuses_a_model_trained_with_the_ao1_layer(trained, tmp_path):
+    """Unit 6.3 (decision 3): a manifest that records --joker-layer ao1 (v3.0, A, A2, v3.1; the trainer refuses the flag
+    since 16 Dec 2026) makes v3_eval refuse the model before any game. The tiny run's folder with that one arg added."""
+    import shutil
+    run = tmp_path / "v3ao1_s1"
+    shutil.copytree(trained, run)
+    m = json.loads((run / "manifest.json").read_text())
+    m["args"]["joker_layer"] = "ao1"
+    (run / "manifest.json").write_text(json.dumps(m))
     with pytest.raises(SystemExit, match=r"joker layer 'ao1' \(arm V3AO1\).*no-reorder \(V3\) copies only"):
-        play_tiny(trained, tmp_path / "out")
+        play_tiny(run, tmp_path / "out")
     assert not (tmp_path / "out").exists()
 
 
-def test_no_ao_baseline_trains_without_a_layer_and_evaluates_with_arm_v3(tmp_path_factory):
+def test_no_ao_baseline_trains_without_a_layer_and_evaluates_with_arm_v3(trained, tmp_path):
     """The No-AO baseline end to end at unit size: the real trainer with NO_AO's flags records no joker layer, and
     v3_eval plays its model with arm V3, which ao_check accepts as a no-reorder arm."""
     import ao_check
-    root = tmp_path_factory.mktemp("v3int_noao")
-    run = train_tiny(root, "v3noao_s1", NO_AO)
+    root, run = tmp_path, trained
     m = json.loads((run / "manifest.json").read_text())
     assert "joker_layer" not in m["args"] and "joker_layer" not in m and m["effective"]["v3"]["joker_layer"] is None
     assert_ledger_covers(run)                                    # what the A2 supervisor resumes and evaluates from
