@@ -1,0 +1,28 @@
+--- a/notes/campaign_protocol.md
++++ b/notes/campaign_protocol.md
+@@ -30,12 +30,10 @@
+ - Training and evaluation run on the MacBook only, 23:00-08:00 SGT, after the owner approves that night's launches
+   (AGENTS.md "Compute", owner, 12 Dec 2026). No Linux fallback.
+ - Size from `scripts/machine.py`.
+-- Launch every long job (training, panels, readouts) as a **systemd user unit** (`systemd-run --user --unit=NAME
+-  --same-dir ...`), so T3 or agent restarts cannot kill it. Give a panel `--out` so it resumes per game.
+-- Seed queues: `scripts/run10_lanes.sh` is the pattern (skip if `final.zip` exists, `mkdir` lock per seed).
+-- Evaluate each seed when it finishes with a queue unit (pattern: `logs/run10_eval_queue.sh`): plain rows
+-  (`reevaluate.py --agents`), then the shop C panel (`scripted_shop.py --run R --models R_sK --arms A C --versus
+-  run07 --record --out runs/R_sK_shopC_panel`), 2 workers beside training.
++- Launch every long job (training, panels, readouts) under **launchd** from its job copy, outside any agent session,
++  so T3 or agent restarts cannot kill it (pattern: `jobs/v3a2/supervisor_v3a2.sh` and its plist). Give a panel
++  `--out` so it resumes per game.
++- Evaluate each copy as the pre-registration says, with `scripts/v3_eval.py`.
+ - Arm a **heartbeat** before the first unit starts: a T3 `schedule_task` bound to this thread
+   (`bindToCurrentThread: true`, interval about 2 h). Its prompt says: check the units, logs and campaign log; take the
+   next protocol step; end the turn at once if nothing changed. Log its id. An agent-side wait stops after 2 hours
+@@ -46,7 +44,7 @@
+   seed, keep its folder renamed `*_stopped_<step>`, diagnose, and bring the owner a recommendation.
+ - Early-warning signs at 300k (monitoring only, not stop rules): pack openings above 2% of actions, rerolls under
+   1%, card buys under 4%, or training blinds under half of a healthy seed's.
+-- Agent-side waits time out after 2 hours; let systemd units do the work and the heartbeat (step 3) wake the thread.
++- Agent-side waits time out after 2 hours; let the launchd jobs do the work and the heartbeat (step 3) wake the thread.
+ 
+ ### 5. Recover
+ A reboot kills all units. Resume each unfinished seed from its last 50k checkpoint with `--resume` into the same
