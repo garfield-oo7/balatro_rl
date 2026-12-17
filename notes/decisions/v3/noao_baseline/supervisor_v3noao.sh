@@ -55,16 +55,25 @@ bounded() {   # bounded NAME LOG CMD...: one job in its own process group; SIGTE
   on_ac || { log "$name: not started, on battery ($(batt))"; return 1; }
   [ -f $STOPPED ] && { log "$name: not started, guard stopped ($(cat $STOPPED))"; return 1; }
   nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i "$@" > $lg 2>&1 < /dev/null &
-  local p=$! g; g=$p
-  # the leader (its group may not exist yet); after the SIGTERM, the whole group, so a survivor still gets the SIGKILL
-  while kill -0 $p 2>/dev/null || { [ -n "$termed" ] && kill -0 -- -$g 2>/dev/null; }; do
+  local p=$! g orphan="" t_orphan=0; g=$p
+  # the leader (alive before setpgrp, when its group may not exist yet) or any process of its group: a job is over only
+  # when its whole group is gone, so a worker that outlives a dead leader is stopped here, never left running
+  while kill -0 $p 2>/dev/null || kill -0 -- -$g 2>/dev/null; do
     if [ "$(now)" -ge $backstop ]; then
       [ -z "$termed" ] && { termed=1; log "$name: SIGTERM at the backstop, pgid $g"; kill -TERM -- -$g; }
       [ "$(now)" -ge $((backstop + 300)) ] && { log "$name: SIGKILL 5 min after the backstop, pgid $g"; kill -KILL -- -$g 2>/dev/null; }
+    elif ! kill -0 $p 2>/dev/null; then
+      if [ -z "$orphan" ]; then
+        orphan=1; t_orphan=$(now); log "$name: leader exited with survivors in pgid $g: SIGTERM"; kill -TERM -- -$g 2>/dev/null
+      elif [ "$(now)" -ge $((t_orphan + 60)) ]; then
+        log "$name: survivors 60 s after the SIGTERM: SIGKILL pgid $g"; kill -KILL -- -$g 2>/dev/null
+      fi
     fi
     sleep 5
   done
-  wait $p; local rc=$?; log "$name: exit $rc"; return $rc
+  wait $p; local rc=$?
+  [ -n "$orphan" ] && [ $rc -eq 0 ] && rc=1   # survivors mean the job did not end cleanly: never a pass
+  log "$name: exit $rc"; return $rc
 }
 launch() {   # launch K [--resume ZIP]: one copy in its own process group
   local K=$1; shift

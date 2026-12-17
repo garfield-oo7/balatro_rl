@@ -5,12 +5,16 @@ export_rows.py` runs it before it prints or appends a row, and the No-AO supervi
     python scripts/panel_valid.py EVAL_OUT [--run RUN]        # exit 0 = VALID
 
 It reads EVAL_OUT/v3_eval.json and EVAL_OUT/results.json (or its finalized .gz), never summary.json alone:
-- the pin: block `BLOCK` and the first `N_DEALS` deals, the deals every v3 recipe is recorded on;
+- the deals: the pin and results.json both on block `BLOCK`, its offset (`v3_eval.BLOCKS`) and `N_DEALS` deals, the
+  deals every v3 recipe is recorded on;
 - the copies: exactly `<run>_s1`, `_s2`, `_s3` (`SEEDS`; with --run, that run), the same in the pin and in
   results.json, one result each; each model is its own run folder's final.zip (`<run>_sK/final.zip`), and the file's
-  sha256 equals the pin's model_sha256 and the final.zip line of that run folder's artifacts.jsonl;
+  sha256 equals the pin's model_sha256 and the final.zip line of that run folder's artifacts.jsonl; each result
+  played its own pinned copy (model path and sha256) on the pin's arm (checkpoint 3 re-check,
+  notes/decisions/advisor/upgrade130_cp3b_astra.md);
 - the identity, for a native pin (one with an engine block, unit 6.3 on): the native route, the joker-order check
-  on, and every result's identity engine and scoring code equal to the pin's (`v3_eval` refuses a mixed restart; this
+  on, and every result's identity engine and scoring code equal to the pin's, its joker-order check on and its
+  stream present (`v3_eval` refuses a mixed restart; this
   checks the finished file). Older pins (Python route, 0.2.3) have no engine block and skip this;
 - the games (`v3_eval.summarize`, the readout's own rules): every copy played each deal once and nothing else, and per
   copy no masked action was taken, no game hit a dead end, every game has its game_end row and none was truncated.
@@ -18,6 +22,9 @@ It reads EVAL_OUT/v3_eval.json and EVAL_OUT/results.json (or its finalized .gz),
   (ablation_a2/readout.json), so any nonzero count is refused, never read as normal;
 - the joker-order rule (`ao_check.failures`, the CLI rule): a no-reorder arm shows no AO firing or scripted swap, an
   AO arm shows that AO ran.
+
+`validated_summary` returns the readout recomputed from results.json, rounded and keyed as summary.json; the exporter
+records that, never the saved summary.json.
 """
 from __future__ import annotations
 
@@ -67,6 +74,20 @@ def model_problems(name: str, copy: dict) -> list[str]:
 def problems(out: Path, run: str | None = None) -> list[str]:
     """Every reason the panel at `out` is not a result (module docstring); empty when it is valid. `run`: the run
     whose copies the panel must hold (any one run when None)."""
+    return check(out, run)[0]
+
+
+def validated_summary(out: Path, run: str | None = None) -> dict:
+    """The readout recomputed from results.json, rounded and keyed as v3_eval writes summary.json; refuses an invalid
+    panel. Exports read this, never the saved summary.json, which a later or stale write could have changed."""
+    bad, s = check(out, run)
+    if bad:
+        raise SystemExit(f"{out}: the panel is not valid, so no row is exported:\n  " + "\n  ".join(bad))
+    return s
+
+
+def check(out: Path, run: str | None = None) -> tuple[list[str], dict | None]:
+    """(problems, the rounded readout or None) for the panel at `out`."""
     import ao_check
     import v3_eval as ve
     from raw_files import read_bytes
@@ -74,9 +95,11 @@ def problems(out: Path, run: str | None = None) -> list[str]:
     pin = json.loads((out / "v3_eval.json").read_text())
     data = json.loads(read_bytes(out / "results.json"))
     bad = []
-    if (pin["block"], pin["n"], data.get("block"), data.get("n")) != (BLOCK, N_DEALS, BLOCK, N_DEALS):
-        bad.append(f"deals: pin {pin['block']} n={pin['n']}, results {data.get('block')} n={data.get('n')}; "
-                   f"want {BLOCK} n={N_DEALS}")
+    want_deals = (BLOCK, ve.BLOCKS[BLOCK], N_DEALS)
+    for where, d in (("pin", pin), ("results", data)):
+        if (d.get("block"), d.get("seed_offset"), d.get("n")) != want_deals:
+            bad.append(f"deals: {where} {d.get('block')} offset {d.get('seed_offset')} n={d.get('n')}; "
+                       f"want {BLOCK} offset {ve.BLOCKS[BLOCK]} n={N_DEALS}")
     names = sorted(pin["copies"])
     runs = {n.rsplit("_s", 1)[0] for n in names}
     agents = sorted(r["agent"] for r in data["results"])
@@ -87,6 +110,14 @@ def problems(out: Path, run: str | None = None) -> list[str]:
         bad.append(f"results.json holds {agents}, the pin {names}: one result per pinned copy")
     for name in names:
         bad += model_problems(name, pin["copies"][name])
+    for r in data["results"]:     # each result played its own pinned copy, on the pinned arm
+        c = pin["copies"].get(r["agent"])
+        if c is None:
+            continue
+        played = ((r.get("identity") or {}).get("model_sha256"), r.get("model"), r.get("arm"))
+        if played != (c["model_sha256"], c["model"], pin["arm"]):
+            bad.append(f"{r['agent']}: played model {str(played[0])[:8]} {played[1]} arm {played[2]}, the pin "
+                       f"{c['model_sha256'][:8]} {c['model']} arm {pin['arm']}")
     if "engine" in pin:
         got = (pin.get("route"), (pin.get("joker_order") or {}).get("on"))
         if got != ("native", True):
@@ -95,10 +126,12 @@ def problems(out: Path, run: str | None = None) -> list[str]:
             ident = r.get("identity") or {}
             if (ident.get("engine"), ident.get("code")) != (pin["engine"], pin["code"]):
                 bad.append(f"identity: {r['agent']} was played on another engine or scoring code than the pin's")
+            if (ident.get("joker_order") or {}).get("on") is not True or not isinstance(r.get("joker_order"), list):
+                bad.append(f"identity: {r['agent']} ran without the joker-order check or its stream; the pin has it on")
     try:
         s = ve.summarize(data)
     except SystemExit as e:
-        return bad + [f"games: {e}"]
+        return bad + [f"games: {e}"], None
     for name, c in s["copies"].items():
         counts = {k: c[k] for k in ("masked_taken", "dead_ends", "truncations")}
         if c["games"] != N_DEALS or any(counts.values()):
@@ -108,7 +141,7 @@ def problems(out: Path, run: str | None = None) -> list[str]:
         if r["arm"] == arm and (gone := [s for s, g in ve.game_records(r).items() if g["outcome"] is None]):
             bad.append(f"{r['agent']}: {len(gone)} games without a game_end row (deals {gone[:5]})")
     bad += [f"ao_check: {x}" for x in ao_check.failures(data)]
-    return bad
+    return bad, json.loads(json.dumps(ve._round(s)))   # noqa: SLF001; summary.json's own rounding and key format
 
 
 def main() -> int:

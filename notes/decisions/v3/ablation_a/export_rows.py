@@ -33,9 +33,7 @@ HEADER = ("recipe,copy,train_steps,block,deal_first,n,arm,wins,win_rate,win_lo95
 
 
 def rows(out: Path, recipe: str, steps: int, code: str) -> list[list]:
-    if bad := panel_valid.problems(out):
-        raise SystemExit(f"{out}: the panel is not valid, so no row is exported:\n  " + "\n  ".join(bad))
-    s = json.loads((out / "summary.json").read_text())
+    s = panel_valid.validated_summary(out)   # recomputed from results.json; a stale summary.json is never read
     meta = json.loads((out / "v3_eval.json").read_text())
     when = dt.datetime.fromtimestamp((out / "summary.json").stat().st_mtime, dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     res = []

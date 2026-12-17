@@ -842,6 +842,7 @@ def valid_tiny(tiny_run_v3, tmp_path, monkeypatch):
     import shutil
 
     import panel_valid
+    monkeypatch.setitem(ve.BLOCKS, "S4B_TEST", 1098050)    # tiny_eval's block, removed again after it played
     monkeypatch.setattr(panel_valid, "BLOCK", "S4B_TEST")
     monkeypatch.setattr(panel_valid, "N_DEALS", 2)
     monkeypatch.setattr(panel_valid, "SEEDS", (1, 2))
@@ -867,6 +868,11 @@ def _edit_results(out: Path, change) -> None:
     ("a deal played twice", lambda r: r[0]["rows"].append(r[0]["rows"][0]), "more than once"),
     ("an AO firing", lambda r: r[0]["rows"][0].update(ao_firings=1), "ao_check:"),
     ("a fourth result", lambda r: r.append({**r[0], "agent": "other_s9"}), "one result per pinned copy"),
+    ("another copy's model", lambda r: r[0].update(model=r[1]["model"], identity={
+        **r[0]["identity"], "model_sha256": r[1]["identity"]["model_sha256"]}), "played model"),
+    ("another arm", lambda r: r[0].update(arm="V3AO1"), "arm V3AO1"),
+    ("the joker-order check off", lambda r: (r[0]["identity"].update(joker_order={"on": False}), r[0].pop("joker_order")),
+     "without the joker-order check"),
 ])
 def test_panel_valid_refuses_each_broken_panel(valid_tiny, what, change, says):
     """Checkpoint 3 (Astra blocker 2): the panel validity gate passes the tiny run and refuses, naming the cause, a
@@ -896,6 +902,35 @@ def test_panel_valid_refuses_wrong_models_and_deals(valid_tiny, tiny_run_v3, mon
     finally:
         ledger.write_text(good)
     assert pv.problems(out) == []
+
+
+def test_panel_valid_refuses_another_deal_range(valid_tiny):
+    """Checkpoint 3 re-check (Astra 2): a results.json or pin on other deals than the block's is refused, even when
+    the deals inside match its own offset."""
+    pv, out = valid_tiny
+    for f in ("results.json", "v3_eval.json"):
+        good = (out / f).read_text()
+        (out / f).write_text(json.dumps({**json.loads(good), "seed_offset": 1200000}))
+        assert any(x.startswith("deals:") and "offset 1200000" in x for x in pv.problems(out)), f
+        (out / f).write_text(good)
+    assert pv.problems(out) == []
+
+
+def test_export_reads_the_validated_summary_not_a_stale_file(valid_tiny):
+    """Checkpoint 3 re-check (Astra 3): the exported wins come from results.json, never from an edited summary.json."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("export_rows", ROOT / "notes/decisions/v3/ablation_a/export_rows.py")
+    er = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(er)
+    pv, out = valid_tiny
+    s = pv.validated_summary(out)
+    stale = json.loads(json.dumps(s))
+    for c in [*stale["copies"].values(), stale["pooled"]]:
+        c["wins"] = c["wins"] + 42
+    (out / "summary.json").write_text(json.dumps(stale))
+    rows = er.rows(out, "r", 1, "c")
+    wins = er.HEADER.index("wins")
+    assert [r[wins] for r in rows] == [c["wins"] for c in [*s["copies"].values(), s["pooled"]]]
 
 
 def test_panel_valid_refuses_another_identity(valid_tiny):

@@ -177,5 +177,15 @@ nocheck "no SIGKILL before 07:55" "SIGKILL 5 min after the backstop"
 at "2026-12-20 07:56"; wait $p; show "evaluation hangs"
 check "SIGKILL from 07:55" "V3_DEV evaluation: SIGKILL 5 min after the backstop"; check "incomplete" "EVALUATION INCOMPLETE"; calls "no ao_check" " aocheck" 0
 
+echo "=== 17. night 2: the evaluation's leader exits 0 with a worker still in its group: SIGTERM, SIGKILL after 60 s, no ao_check"
+setup n17 finish finish finish; finish_night1; touch "$DRY/evalorphan"
+sup night2 2026-12-19 & p=$!; wait_log "leader exited with survivors"; sleep 7
+o=$(cat "$DRY/orphan.pid"); kill -0 $o 2>/dev/null && echo "CHECK ok: the worker ignores SIGTERM" || { echo "CHECK FAIL: the worker died early"; fails=1; }
+nocheck "no SIGKILL before 60 s" "survivors 60 s after the SIGTERM"
+at "2026-12-19 23:02"; wait $p; show "orphaned worker"
+check "SIGKILL after 60 s" "V3_DEV evaluation: survivors 60 s after the SIGTERM: SIGKILL"; check "not a pass" "V3_DEV evaluation: exit 1"
+check "incomplete" "EVALUATION INCOMPLETE"; calls "no ao_check" " aocheck" 0
+kill -0 $o 2>/dev/null && { echo "CHECK FAIL: the worker outlived the supervisor"; kill -9 $o; fails=1; } || echo "CHECK ok: no worker left"
+
 pgrep -f "run-name dry_noao_s[123]( |$)" >/dev/null && { echo "LEFTOVER COPIES"; fails=1; } || echo "no copies left running"
 echo "DRYRUN $([ $fails = 0 ] && echo PASS || echo FAIL)"; exit $fails
