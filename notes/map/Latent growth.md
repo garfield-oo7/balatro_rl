@@ -5,6 +5,8 @@ tags: [concept]
 
 **Suspect in:** [[notes/map/v3-1|v3.1]]. **Tested by:** arm L of [[notes/map/v3-1 tests L and S|v3.1 tests L and S]]. Hub: [[notes/map/Concepts|Concepts]].
 
+**Result:** arm L bounded the latent with a LayerNorm and passed its 5M gate, level with A2 (training ante 3.82 / 3.95 / 3.81; Ante 5 Boss 34.0% against A2's 35.3% and v3.1's 24.3%). approx_kl fell from v3.1's 0.029 to 0.022 but stayed above A2's 0.013. Keep the LayerNorm in any future entity network.
+
 Both v3 networks have a shared middle, the trunk, which reads the whole game state and turns it into one list of numbers. That list is the latent. Every decision head then works from it: the hand head, the shop head and the move scorer. A2's latent holds 128 numbers and v3.1's holds 256.
 
 Nothing in v3.1 keeps the latent to a fixed size. A2's trunk has no such control either. The Neon reviewer's explanation for why A2 stays put is that A2 also feeds each head raw inputs, and that its move scorer is a plain linear layer, which anchors the scale. In v3.1 the latent grew as training went on. On hand decisions its length rose from about 30 at 1M steps to 96 at 20M, while A2's stayed at 17 to 19. The wider layer accounts for only a factor of 1.4 of that.

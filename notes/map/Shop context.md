@@ -5,6 +5,8 @@ tags: [concept]
 
 **Suspect in:** [[notes/map/v3-1|v3.1]]. **Tested by:** arm S of [[notes/map/v3-1 tests L and S|v3.1 tests L and S]]. Hub: [[notes/map/Concepts|Concepts]].
 
+**Result:** arm S gave the shop head A2's direct context and failed its 5M gate (training ante 3.46 / 3.54 / 3.54; Ante 5 Boss 24.2%), no different from plain v3.1. On its own, the missing shop context was not what held v3.1 back; the growing latent was.
+
 A shop decision needs the money, the ante, the jokers already held and the items on offer. In [[notes/map/Ablation A2|Ablation A2]] the shop head reads those straight from the observation, 423 numbers, alongside the trunk's 128-number output. In v3.1 the shop head reads the trunk's output and nothing else, so every fact about the shop reaches it through one shared middle layer ([[notes/map/Entity network|Entity network]]).
 
 That matters because the same middle layer also weakens those facts. v3.1 puts one LayerNorm across its whole input, where 960 of the 1,446 numbers are pooled card and item summaries. Those are large, so the rescaling shrinks the small blocks. Money and ante fall to 12% of the first layer's energy, against A2's 36%, and the skip tags fall to 0.1% against 0.6%. By the end of training v3.1's trunk responds to the money and ante block about 2.8 times more weakly than A2's. That last figure comes from copy s1 only.
