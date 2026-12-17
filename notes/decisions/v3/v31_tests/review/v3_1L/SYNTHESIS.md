@@ -31,7 +31,11 @@ from `../council_brief.md`). Who wrote which file: `../REVIEWERS.md` (revealed a
    15M bar.
 4. **The shop still under-spends** (seat b; checked by me from the three `results.json` files). Entry cash at Ante 4-6
    shops: L median $30 (copies $29 / $32 / $30), v3.1 $19, A2 $15; visits at $60 or more: L 16.1%, v3.1 11.3%, A2 7.6%.
-   This holds in the best copy too. In Balatro, interest stops growing at $25, so cash held above that buys nothing.
+   This holds in the best copy too. Whether that cash is wasted depends on the interest cap: on Red Deck, White Stake
+   interest stops at $25 held, unless the run owns Seed Money (cap $50) or Money Tree (cap $100), or a joker such as
+   To the Moon. In L's 600 curve games Seed Money was redeemed in 11, Money Tree in none and To the Moon held at the end
+   of none (owner's correction, 17 Dec; counts from `eval/v3_1L_5M_dev200/results.json`), so in most games cash
+   above $25 earned nothing extra.
 5. Skipping still treats all 24 tags almost alike (tag entropy 3.11-3.15 against A2's 2.81-3.03).
 6. Not judgeable at 5M: wins (L 1, A2 2, v3.1 1 of 600), and the 5M-10M stretch where A2 pulled away from v3.1.
 
