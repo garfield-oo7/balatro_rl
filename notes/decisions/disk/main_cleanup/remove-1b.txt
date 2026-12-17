@@ -1,0 +1,12 @@
+scripts/panel_compare.py
+scripts/round30_block_scan.py
+scripts/shop20_board_facts.py
+scripts/shop20_facts.py
+tests/test_panel_compare.py
+tests/test_round29.py
+tests/test_shop06_af.py
+tests/test_shop06_check.py
+tests/test_shop07_ao.py
+tests/test_shop09_check.py
+tests/test_shop10_check.py
+tests/test_shop26c_close.py
