@@ -9,9 +9,10 @@ or what keeps recorded results readable.
 | Step | What | List |
 |---|---|---|
 | 1a | Remove 172 files (71 scripts, 101 tests) of closed experiments | `remove-1a.txt` |
-| 1b | Remove 12 files (4 scripts, 8 tests) with their 40 rows in `notes/decisions/data_csv_gz/reader_audit.tsv`. In the same commit, add the row for `scripts/branch_inventory.py`. Minimum test 6 already fails on `main` without that row. | `remove-1b.txt` |
+| Fix | Add the `reader_audit.tsv` row for `scripts/branch_inventory.py`. Minimum test 6 already fails on `main` without it; needed whatever else is approved | |
+| 1b | Remove 12 files (4 scripts, 8 tests) with their 40 rows in `notes/decisions/data_csv_gz/reader_audit.tsv`. Independent of 1a: with 1b kept, the closure gives the same 1a list | `remove-1b.txt` |
 | 1c | 60 tests of code that stays, retired by judgement. Recommended: defer to the second pass | `remove-1c.txt` |
-| Text | Edits to AGENTS.md, README.md, `notes/campaign_protocol.md`, `notes/decisions/handoff.md` and `site/index.html` | `proposed_text/*.patch` |
+| Text | Edits to AGENTS.md, README.md, `notes/campaign_protocol.md`, `notes/decisions/handoff.md` and `site/index.html`; remove `requirements.txt` (retired Python-engine pins; only the README section being replaced cites it) | `proposed_text/*.patch`, `proposed_text/remove_with_text.txt` |
 | Branches | `main` becomes the only trunk (needs the owner's word to push). Sequence below. | |
 | Later | Second pass after `a2-two-step-tarot` merges: 73 retired files that the v3 code still imports, plus 1c | `decisions.tsv` rows `second-pass` |
 

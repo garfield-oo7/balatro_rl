@@ -15,6 +15,9 @@ Run on throwaway worktrees of the proposal commits, never on `main`. Tool versio
 | `git merge-tree` with `a2-two-step-tarot` | | clean for 1a+1b and for 1a+1b+1c |
 | Text patches, three-way merge with a2's versions | | clean (a2 does not touch `campaign_protocol.md`, `handoff.md`, `site/index.html`) |
 | Removed names in the files a2 adds or changes (one ref, `git grep`) | | code mentions are comments only. The two tests a2's Play-order plan cites (`test_pure_score.py`, `test_rs_c2_inplay.py`) were taken off 1c and are kept |
+| The exact proposed tree (HEAD 63e2fbc1 + 1a + 1b + allowlist edits + all six patches + `requirements.txt` removed) | | `gzip_data_csv.py audit` 0 lines and `check` passes; the 14 test files that read docs, the allowlist or the branch tools: 52 passed, 13 skipped; 1,237 collected; `branch_inventory.py --help` runs; `git merge-tree` with a2 clean |
+| 1a independent of 1b | | with 1b kept, `consolidate.py`'s closure gives the same `remove-1a.txt` |
+| Batch 1c | | collected only (851), no per-test comparison: deferred |
 
 Logs: `check_pytest_*.txt`. The 20 failures in the untouched tree are the same tests before and after; they are
 known failures on `main`, outside this clean-up.
