@@ -39,7 +39,7 @@ the smoke, training and evaluation need the night window and the owner's approva
 | 5 | G4 re-pin, G5 tests, G7 identity. Tests that compare against the Python lane (lockstep parity) skip with a reason naming the 17 Dec decision; no test file is deleted without a path list | all listed tests pass or skip with a reason |
 | 6 | The scoring adapter: `v3_eval` plays on the native route, and the same recorders read the native game through the adapter. Then the joker-order check, on the native route. **Both land before the baseline trains**: the code digest hashes every native `.rs` file and 12 Python files (`public_view.py:617-640`), and `v3_eval` refuses a model whose digest differs (`v3_eval.py:294-301`), so a later change to any of them would lock out the baseline's models | unit tests for the adapter (recorder rows against the native game's own state: blinds beaten, hands, game end) and for the joker-order check (on/off gives identical games; the shortcut equals the full search up to 6 jokers) |
 | 7 | Checklist leftovers (section 4): tests and scripts that assert 0.2.3, data folders, results page | Done 17 Dec (2523f31f): each item ticked with its commit; the run-root item waits for the smoke |
-| 8 | The baseline's job copy, venv and launch scripts (section 7, scoring on the native route); one fresh blocker-only review | `prelaunch_check.sh` and the dry run pass |
+| 8 | The baseline's job copy, venv and launch scripts (section 7, scoring on the native route); one fresh blocker-only review | Scripts, draft pre-registration and dry run done 17 Dec (`notes/decisions/v3/noao_baseline/`); `prelaunch_check.sh` passes on this worktree. The job copy and `py-v3noao` wait for the push (`make_job_copy.md`); the review is checkpoint 3 |
 | 9 | **Smoke (owner's approval, night)**: short training and a panel on about 10 non-panel deals | manifest shows `runs/jackdaw_1.3.0`, the new digest, `JACKDAW_SHA` 8a26e59a; the panel runs end to end on the adapter |
 | 10 | **Train the No-AO baseline to 30M (owner's approval each night)**; 2 nights | 3 finals verified in `artifacts.jsonl` |
 | 11 | **Evaluate on the native route (owner's approval)**: V3_DEV, 1,000 deals per copy, arm V3, joker-order check on | panel validity; `ao_check` shows no AO; this is the baseline's result |
@@ -440,6 +440,13 @@ They depend on what the upgrade changes, so write them only after the gates pass
   `official: True` for the 1.3.0 wheel;
 - the supervisor's evaluation step scores arm V3 on the Python lane with the score route set to "dict" in every
   worker (section 4), and its readout refuses any job whose recorded route is not "dict".
+
+**Built 17 Dec (unit 8): `notes/decisions/v3/noao_baseline/`.** Two items above changed with the Rust-lane decision
+and the checkpoint reviews. The native manifest has no `official` key, so the wheel is checked live in
+`prelaunch_check.sh`, and the smoke checks the manifest's `engine` block (Neon, checkpoint 1). The evaluation runs on
+the native route through `v3_eval` (unit 6), followed by `ao_check`. There is no score route to pin.
+`night_plan.md` has the scripts and the two nights, `hypothesis.md` the draft pre-registration, and
+`make_job_copy.md` the job copy.
 
 ## 8. Night cost
 

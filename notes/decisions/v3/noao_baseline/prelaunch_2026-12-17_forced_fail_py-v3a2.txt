@@ -1,0 +1,15 @@
+pmset: Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; AC attached; not charging present: true 
+head: 598c20ad64aecaae401ae2be0a54d7f337d8e838
+recipe: env.sh = NO_AO without --stop-at 07:40, plus --keep-ckpt-at 15000000
+module: /Users/garfield007/personal_projects/balatro_rl/jobs/v3a2/run/native/python/balatro_native/_native.abi3.so sha256 2b80ad25b188f5b8139bc232fba1911b448bbda3cc22a010ce39e02707990a7a
+FAIL jackdaw wheel 1.3.0, official, sha256 8c0598e5
+FAIL module is this copy's build (under /Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/native/python)
+FAIL JACKDAW_SHA 8a26e59a
+ok   public_view.digest() ba50e1b7
+ok   jackdaw clone at 8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975, clean
+ok   native/ and the tracked files clean
+FAIL golden record 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' (/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/tmp.9noclAs3N9/golden.log)
+FAIL tests: 1 failed, 22 passed, 13 errors in 2.13s
+ok   dry run: DRYRUN PASS (/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/tmp.9noclAs3N9/dryrun.out)
+PRELAUNCH FAIL
+rc=1
