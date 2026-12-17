@@ -73,3 +73,6 @@ when	batch	kind	branch	tip	action	result
 2026-12-17 19:51 SGT	3b	remote	t3/ops-rules	a8f4e2179339986a08ab3a2a7ac7225c662df18f	tag+delete	deleted
 2026-12-17 19:52 SGT	4	remote	v3-skip-census	992de1ba6820462110ec94ee965502322b3cc786	delete	deleted
 2026-12-17 20:14 SGT	5	remote	v3-night2	2dea02ce72a8ea0cd8c16cf17fd40765500ff195	delete	deleted
+2026-12-17 20:14 SGT	5	local	v3-night2	2dea02ce72a8ea0cd8c16cf17fd40765500ff195	delete	deleted by hand (git worktree remove, git branch -d)
+2026-12-17 after 20:14 SGT	close-out	remote	t3/prune-git-branches	eb4c1814f420d75fd71cca282ad89485ba0555b5	delete	deleted by hand after merge into main (c90b0aac), pinned with --force-with-lease
+2026-12-17 after this commit	close-out	local	t3/prune-git-branches	(final tip, on main)	delete	removed last with its worktree

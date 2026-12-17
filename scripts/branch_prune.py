@@ -27,7 +27,7 @@ from pathlib import Path
 HERE = Path("notes/decisions/disk/branches")
 PLAN = HERE / "batches_2026-12-17.tsv"
 LOG = HERE / "prune_log.tsv"
-DURABLE = ("origin/main", "origin/jackdaw-rust-upgrade")
+DURABLE = ("refs/remotes/origin/main", "refs/remotes/origin/jackdaw-rust-upgrade")
 PROTECTED = {"main", "jackdaw-rust-upgrade", "a2-two-step-tarot"}
 TAG_MESSAGE = "Archived 17 Dec 2026: branch {b} deleted from origin. See notes/decisions/disk/branches/README.md."
 
@@ -86,7 +86,10 @@ def main():
         if r["action"] == "delete" and not on_durable(tip):
             problems.append(f"{b}: tip {tip[:9]} is not on a durable branch")
         elif now is None:
-            done.append(b)
+            if r["action"] == "tag+delete" and tags_before.get(f"refs/tags/archive/{b}") != tip:
+                problems.append(f"{b}: already gone, but origin has no archive/{b} tag at {tip[:9]}")
+            else:
+                done.append(b)
         elif now != tip:
             problems.append(f"{b}: moved since the inventory ({tip[:9]} -> {now[:9]})")
         else:
@@ -101,6 +104,11 @@ def main():
         if git("rev-parse", "-q", "--verify", f"refs/tags/archive/{r['branch']}", check=False).returncode:
             if a.apply:
                 git("tag", "-a", f"archive/{r['branch']}", r["tip"], "-m", TAG_MESSAGE.format(b=r["branch"]))
+    for r in missing if a.apply else []:
+        ref = f"refs/tags/archive/{r['branch']}"
+        if (git("cat-file", "-t", ref).stdout.strip() != "tag"
+                or git("rev-parse", f"{ref}^{{commit}}").stdout.strip() != r["tip"]):
+            sys.exit(f"local {ref} is not an annotated tag at {r['tip'][:9]}; nothing pushed or deleted")
     if missing:
         tag_refs = [f"refs/tags/archive/{r['branch']}" for r in missing]
         if a.apply:
@@ -125,7 +133,7 @@ def main():
         if r["kind"] == "local":
             print(("deleting" if a.apply else "would delete") + f" local branch {r['branch']}")
             if a.apply:
-                git("branch", "-d", r["branch"])
+                git("update-ref", "-d", f"refs/heads/{r['branch']}", r["tip"])  # refuses if it moved
     if not a.apply:
         return
 
@@ -138,8 +146,9 @@ def main():
         "every other origin branch unchanged or fast-forwarded": heads_after.keys() == heads_before.keys() - gone and all(
             git("merge-base", "--is-ancestor", v, heads_after[k], check=False).returncode == 0
             for k, v in heads_before.items() if k not in gone),
-        "durable branches unchanged": all(heads_after.get(f"refs/heads/{d.split('/', 1)[1]}") == heads_before.get(
-            f"refs/heads/{d.split('/', 1)[1]}") for d in DURABLE),
+        "durable branches unchanged": all(
+            heads_before.get(h) is not None and heads_after.get(h) == heads_before.get(h)
+            for h in (f"refs/heads/{d.removeprefix('refs/remotes/origin/')}" for d in DURABLE)),
         "worktree branches unchanged": all(git("rev-parse", f"refs/heads/{b}").stdout.strip() == s
                                            for b, s in worktrees_before.items()),
         "a2-two-step-tarot still tracks origin": git("rev-parse", "a2-two-step-tarot@{upstream}", check=False).returncode == 0,
