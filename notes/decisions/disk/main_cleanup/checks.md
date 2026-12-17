@@ -21,3 +21,26 @@ Run on throwaway worktrees of the proposal commits, never on `main`. Tool versio
 
 Logs: `check_pytest_*.txt`. The 20 failures in the untouched tree are the same tests before and after; they are
 known failures on `main`, outside this clean-up.
+
+## Applied (17 Dec 2026, 23:44 to 23:57 SGT, after the owner's approval)
+
+Each commit was checked in a throwaway detached worktree (`.venvs/py-rust023`, 1 to 2 cores, about 1 GB each).
+The per-test comparison is against the untouched run of the same 1,265 kept tests (`junit_base_ab.xml`).
+
+| Commit | Fingerprint | Results page | `gzip_data_csv.py` | Kept tests, one by one |
+|---|---|---|---|---|
+| `61a54feb` (fix + 1a) | `72f24886…bbc`, unchanged | builds; the only change is the "updated" date line, the same as a build of `main` today | check passes, audit 0 lines | 675 passed, 571 skipped, 19 failed; one change, minimum test 6 `test_repo_has_no_unaudited_stream_csv_lines` failed → passed |
+| `a6d8d3e5` (+ 1b) | unchanged | the same | check passes, audit 0 | the same, one change |
+| `286ca01f` (+ text, `jackdaw-rust-upgrade` merge, branch tools) | unchanged | the same | check passes, audit 0 | the same, one change; `test_ao_rule` 13 passed, `test_data_csv_gz` 33 passed; `branch_inventory.py` and `branch_prune.py --help` run |
+
+Other checks at `286ca01f`:
+- `git diff proposal/main-cleanup-11db0fa 286ca01f -- scripts tests notes/decisions/data_csv_gz` shows only the two
+  branch-tool files.
+- `git diff --name-status main 286ca01f`: 185 deletions (1a, 1b, `requirements.txt`). Nothing under `native/` or in
+  the 12 `V2_SOURCES` files changed.
+- `git merge-tree` is clean with `a2-two-step-tarot` at 2262b705. None of a2's 496 changed paths is removed.
+- The merge of `jackdaw-rust-upgrade` brought only its 12 `notes/decisions/disk/mac_cleanup/` files.
+- No removed file name appears in AGENTS.md, README.md, `minimum_tests.md` or `campaign_protocol.md`.
+
+Minimum test 2 (the smoke of the real job) was not run: this pass changes no job code, and the owner's brief rules
+out smoke runs. Log: `check_pytest_applied_final.txt`.
