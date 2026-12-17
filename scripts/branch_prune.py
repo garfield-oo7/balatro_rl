@@ -6,7 +6,7 @@ Usage:
 
 The plan is notes/decisions/disk/branches/batches_2026-12-17.tsv (one row per branch:
 batch, kind, branch, tip, action, restore_from). Actions:
-  delete      the tip is on origin/main or origin/jackdaw-rust-upgrade; restore with
+  delete      the tip is on origin/main; restore with
               git push origin <tip>:refs/heads/<branch>
   tag+delete  push an annotated tag archive/<branch> at the tip first, check it on the
               remote, then delete; restore with
@@ -27,8 +27,8 @@ from pathlib import Path
 HERE = Path("notes/decisions/disk/branches")
 PLAN = HERE / "batches_2026-12-17.tsv"
 LOG = HERE / "prune_log.tsv"
-DURABLE = ("refs/remotes/origin/main", "refs/remotes/origin/jackdaw-rust-upgrade")
-PROTECTED = {"main", "jackdaw-rust-upgrade", "a2-two-step-tarot"}
+DURABLE = ("refs/remotes/origin/main",)
+PROTECTED = {"main", "a2-two-step-tarot"}
 TAG_MESSAGE = "Archived 17 Dec 2026: branch {b} deleted from origin. See notes/decisions/disk/branches/README.md."
 
 
