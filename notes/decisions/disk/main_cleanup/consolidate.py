@@ -29,6 +29,10 @@ BATCH_1B = {"scripts/panel_compare.py", "tests/test_panel_compare.py", "scripts/
             "tests/test_shop10_check.py", "tests/test_shop26c_close.py",
             "tests/test_shop06_af.py"}  # test_shop06_af: held by test_shop07_ao, so it goes only with 1b
 
+# Files that planned work on a2-two-step-tarot cites by name (found by grepping every file a2 adds or changes).
+PLANNED = {"tests/test_pure_score.py": "a2 notes/decisions/v3/two_step_tarot/build_plan.md:233 (Play order) requires it",
+           "tests/test_rs_c2_inplay.py": "a2 notes/decisions/v3/two_step_tarot/build_plan.md:233 (Play order) requires it"}
+
 
 def gz_pinned():
     """(paths frozen.tsv lists, paths reader_audit.tsv names)."""
@@ -76,7 +80,8 @@ def main() -> None:
     remove = {p for p, r in rows.items() if r["class"] == "retired" and r["verdict"] == "retired-confirmed"
               and r["batch"] != "B4-kept-code" and p in inv}
     remove |= {p for p in BATCH_1B if p in inv}
-    why = {}
+    why = dict(PLANNED)
+    remove -= set(PLANNED)
     for p in remove & frozen:
         why[p] = "notes/decisions/data_csv_gz/frozen.tsv lists it; minimum test 6 asserts every frozen path exists"
     remove -= frozen
@@ -100,7 +105,7 @@ def main() -> None:
             return "remove-1b" if p in BATCH_1B else "remove-1c" if r["batch"] == "B3-tests-kept-code" else "remove-1a"
         if r["batch"] == "B4-kept-code" and r["class"] == "retired":
             return "second-pass"
-        return "keep-pinned" if r["class"] == "retired" else r["class"]
+        return "keep-pinned" if r["class"] == "retired" or p in PLANNED else r["class"]
 
     with open(HERE / "decisions.tsv", "w", newline="") as f:
         w = csv.writer(f, delimiter="\t", lineterminator="\n")

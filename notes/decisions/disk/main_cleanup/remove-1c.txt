@@ -1,4 +1,3 @@
-tests/golden.py
 tests/parity/check_convert.py
 tests/parity/convert.py
 tests/parity/exporter.py
@@ -12,12 +11,10 @@ tests/test_hand_pool.py
 tests/test_honest_view.py
 tests/test_lookahead_shop_panel.py
 tests/test_native_F_bench.py
-tests/test_pure_score.py
 tests/test_rs_allowlist.py
 tests/test_rs_aura.py
 tests/test_rs_baselines.py
 tests/test_rs_board_sequence.py
-tests/test_rs_c2_inplay.py
 tests/test_rs_convert.py
 tests/test_rs_convert_data.py
 tests/test_rs_convert_g12.py
