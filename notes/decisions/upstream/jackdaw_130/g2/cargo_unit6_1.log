@@ -1,0 +1,175 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (target/release/deps/balatro_native-10e0a1f5b56526f7)
+
+running 38 tests
+test combos::tests::empty_and_single ... ok
+test combos::tests::ties_keep_lower_index ... ok
+test discard::tests::keep_sets_small_cases ... ok
+test nprng::tests::wrappers_md_vectors ... ok
+test obscompat::tests::action_counts_first_seen_order ... ok
+test discard::tests::repr_quotes_as_python ... ok
+test discard::tests::seed_vector_from_the_spec ... ok
+test combos::tests::v2_equals_v1_without_stones_and_fills_with_stones ... ok
+test obscompat::tests::base_score_at_levels ... ok
+test obscompat::tests::hand_base_order_is_handtype_all ... ok
+test obscompat::tests::log_scale_branches ... ok
+test obscompat::tests::new_episode_is_the_run_start_record ... ok
+test obscompat::tests::py_min_max_first_argument_semantics ... ok
+test obscompat::tests::base_score_at_huge_level_is_exact ... ok
+test obscompat::tests::visit_counter_and_forced_exits ... ok
+test pool::tests::a_late_worker_holds_nothing_up ... ok
+test obscompat::tests::ladder_slot_reads_the_pre_step_blind ... ok
+test obscompat::tests::scored_lookup_keeps_the_last_value ... ok
+test obscompat::tests::score_info_order_and_types ... ok
+test pool::tests::worker_dies_outside_a_job ... ok
+test pool::tests::the_spin_is_capped ... ok
+test public::tests::float_repr_as_python ... ok
+test public::tests::v3_key_orders_follow_jackdaw ... ok
+test public::tests::version_parse ... ok
+test pyint::tests::small_and_large ... ok
+test shop::tests::centers_table ... ok
+test shop::tests::combinations_match_itertools_order ... ok
+test shop::tests::log_scale_signs ... ok
+test table::tests::combos_match_itertools ... ok
+test table::tests::subsample_draws_only_over_budget ... ok
+test table::tests::swap_mask_rules ... ok
+test table::tests::visit_cap_mask_keeps_only_the_exit ... ok
+test table::tests::wrapper_mask_rules ... ok
+test pool::tests::a_worker_panic_reaches_the_caller_after_the_job ... ok
+test pool::tests::every_item_is_done_once_whoever_joins ... ok
+test pool::tests::a_worker_dying_outside_a_job_aborts ... ok
+test pool::tests::workers_join_jobs ... ok
+test pool::tests::workers_keep_running_jobs_after_a_long_spin ... ok
+
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/D_discard.rs (target/release/deps/D_discard-fe144205afa0277d)
+
+running 3 tests
+test keep_sets_python_vectors ... ok
+test g1_d_fixtures ... ok
+test memo_replay ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.33s
+
+     Running tests/E_fixtures.rs (target/release/deps/E_fixtures-cc4bcbf79c50dcb3)
+
+running 2 tests
+test speed_enumerate_8_cards ... ok
+test g1_e_table_rng_masks ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.13s
+
+     Running tests/E_inject.rs (target/release/deps/E_inject-3d4da2e6a34731fa)
+
+running 1 test
+test g1_e_injected_branches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/F_vector.rs (target/release/deps/F_vector-5f6837f75ecef627)
+
+running 2 tests
+test F_speed_rust_only ... ignored
+test F_vector_equals_independent_envs ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.99s
+
+     Running tests/O_fixtures.rs (target/release/deps/O_fixtures-d61bfe42cb5ec527)
+
+running 1 test
+test g1_o_fixture_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.19s
+
+     Running tests/S_fixtures.rs (target/release/deps/S_fixtures-1bd3417d286d23b0)
+
+running 1 test
+test s_fixture_shop_actions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/V2_public.rs (target/release/deps/V2_public-3370f63ba0a5b66a)
+
+running 3 tests
+test s9_at_every_reset ... ok
+test s9_at_vector_autoreset ... ok
+test v2_natural_games_run ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/W2_pyint.rs (target/release/deps/W2_pyint-118af4eea9c26047)
+
+running 1 test
+test pyint_w2_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/W3_not_ported.rs (target/release/deps/W3_not_ported-9058b2ee18d62cff)
+
+running 3 tests
+test every_tag_type_and_name_has_an_arm ... ok
+test every_joker_center_has_a_ported_dispatch ... ok
+test every_tag_awarded_by_a_skip_steps_without_unported ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/b_fixtures.rs (target/release/deps/b_fixtures-a7364bfb72819130)
+
+running 2 tests
+test b_fixture_hand_summary ... ok
+test b_face_down_variants ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.56s
+
+     Running tests/base_fixtures.rs (target/release/deps/base_fixtures-ec3a8d0ecc48a930)
+
+running 3 tests
+test fixture_reader_accessors ... ok
+test a_fixture_base_encoder ... ok
+test a_replay_states ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.98s
+
+     Running tests/base_g0.rs (target/release/deps/base_g0-8702b727ceb18bc2)
+
+running 2 tests
+test pyint_vectors ... ok
+test g0_new_run_digest ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/c_combos.rs (target/release/deps/c_combos-faca245158d657dd)
+
+running 1 test
+test c_combos_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/c_fixtures.rs (target/release/deps/c_fixtures-4c877ec868e64ac1)
+
+running 1 test
+test g1_c_bounds_and_menus ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.25s
+
+     Running tests/c_injected.rs (target/release/deps/c_injected-8c127708bdc67b24)
+
+running 1 test
+test c_injected_branches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.61s
+
+     Running tests/nprng_vectors.rs (target/release/deps/nprng_vectors-a2f332bc54c38edf)
+
+running 1 test
+test numpy_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests balatro_native
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

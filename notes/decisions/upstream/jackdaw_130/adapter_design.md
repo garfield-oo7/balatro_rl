@@ -236,3 +236,46 @@ Order: the Rust change first, so the module is rebuilt once and every later test
 4. **Check on by default** in every `v3_eval` run, with a `--no-joker-order` switch for timing. Recommended: yes.
 
 Nothing in this design changes what the agent does or the reward, and it removes no file.
+
+## Unit 6.1 as built (17 Dec)
+
+**Interface, two details the design left open.**
+- `replay_play_orders(a, orders, record_first=False)` returns one `(total, phase, error)` per order. When a clone's
+  play fails (NotPorted or Illegal), `total` and `phase` are None and `error` holds the engine's message. The call
+  does not raise, because the live step would only truncate there. It raises ValueError for a bad `a` (outside the
+  table, not a PlayHand) or a bad order (`orders[0]` not the identity, not a permutation), and RuntimeError when a
+  reorder swap fails. The base moves to each order from its current order, so orders one adjacent swap apart cost
+  one swap, and any other list of orders is still correct. `first_play` is `PlayTrace::to_json(last_score)` text.
+- `_jo_board(snapshot, ops)` takes a JSON list of jackdaw's parity setup ops (`Game::apply_setup_op`: `add` with
+  key and edition, `set`, `action`, `force_boss`), not a joker list, so one function builds every 6.4 corpus board.
+
+**Checks.** `cargo test --release` (with `NOBS_FX_DIR`): 18 of 18 result lines ok (`g2/cargo_unit6_1.log`).
+`py.rs` and `py_w2.rs` sit behind the `python` feature, so cargo does not compile the new code: it is a
+no-regression check, and `cargo clippy --release --features python` compiled it with no new warning. After the
+`maturin` rebuild (`g2/maturin_unit6_1.log`), `golden_v123.py` with `BALATRO_SCORE_ROUTE=dict RAYON_NUM_THREADS=2`
+gives sha256 6a502b05c26f..., equal to `g2/golden_130.jsonl`. `tests/test_native_replay.py`:
+- self-check on 206 driver hands (deals 1098400-1098406; 183 with 2 or more jokers, 103 with the recorder on): the
+  agent's-order replay ends on the live post-step state hash, total and phase; the live hash, table RNG, wrapper
+  state, phase and step count are unchanged by the call; a swap and its undo give the agent's result again;
+- on a 4-joker `_jo_board` board, each of the 24 orders scores what the same jokers added in that order score;
+- the refusals.
+
+**Cost (measured, `g2/replay_cost.py`, `g2/replay_cost_output.txt`).** MacBook (arm64), one process held to 2
+threads. The method is single-threaded. Every order of a 5-card play on `_jo_board` boards, best of 3:
+
+| Jokers | Orders | Per hand | Per scored play | Per play without the swap | Swap share |
+|---|---|---|---|---|---|
+| 5 | 120 | 0.8 ms | 6.7 us | 6.1 us | 8% |
+| 6 | 720 | 3.3 ms | 4.6 us | 4.0 us | 12% |
+| 7 | 5,040 | 22.5 ms | 4.5 us | 3.9 us | 12% |
+| 8 | 40,320 | 0.20 s | 5.0 us | 4.4 us | 12% |
+
+A scored play (one clone and one play) costs about 4 to 5 microseconds, half the plan's 10.
+
+**What full search adds to a game.** Measured on 20 driver games (deals 1098480-1098499, an A2 model that mostly
+loses early): play took 0.10 s a game, and a full search of every hand with up to 8 jokers took 0.24 s more
+(+240%). Hands by joker count: 5 jokers 318, 6 jokers 83, 7 jokers 58, 8 jokers 13. From the per-hand costs, the
+5- and 6-joker hands alone add about 26%, the 7-joker ones about 65% and the 8-joker ones about 130%. The design
+raises `FULL_MAX` to 8 only below about 15%, so it stays 6 and the shortcut carries 7 and 8 jokers. Even at 6 the
+check adds about a quarter to these games' play time (model calls included, process start and model load not). A
+stronger model holds more jokers for longer, so these shares are a floor. Unit 6.4 decides the rule.
