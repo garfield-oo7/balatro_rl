@@ -34,3 +34,7 @@ A2: PANEL VALID
 v3_1: PANEL VALID
 
 export_rows vs data/v3/v3_dev_eval.csv, columns 1-29: 12 of 12 rows (v3.0, v3.0-myopic, v3.0-short x 4 copies) found identical.
+
+Repeated 2026-12-18 06:02 SGT from the deletion rehearsal (a scratch copy of the branch with the 155-file list removed and the kept-file
+edits applied; diagnose_hand_play.py was kept afterwards, which only adds a file back): all 11 outputs byte-identical to
+the 50f606de readings, every exit 0, all four PANEL VALID.
