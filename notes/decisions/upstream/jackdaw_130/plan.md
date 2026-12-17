@@ -16,6 +16,15 @@ Sections and units below that upgrade or use the Python lane are superseded; rew
 ## Build order, Rust lane only (current, 17 Dec)
 
 The owner's go came at about 10:20 SGT on 17 Dec, after the L and S tests finished. This list replaces section 9.
+
+**Status, 17 Dec about 12:00 SGT: checkpoint 1 (units 0 to 5) done**, reviewed by Neon and Astra 6.3 with no
+blockers (`notes/decisions/advisor/upgrade130_cp1_{neon,astra}.md`). Commits da28e623 (unit 0), ab384f1d (unit 2),
+074ff32e (units 3-4), c2b89b54 (unit 5: pytest 907 passed, 0 failed; cargo 18 of 18). Left from units 4-5 for after
+unit 6: the digest re-pin in `tests/closed_round_digest.py` and G7. Review findings carried into unit 6: the panel
+cache identity must name the route, module sha256, jackdaw commit and the joker-order check (Astra); `v3_eval` must
+refuse a manifest with no digest (Astra); `BlindRecorder` reads `view("last_score")` (Neon); never regenerate
+`E_inject.json` on 1.3.0. Into unit 8: the native manifest has no `official` key, so the smoke checks
+`jackdaw_source_commit`, `v2_digest`, the module sha256 and a clean `native/` instead (Neon).
 The Python lane is retired (owner, 03:05 SGT): G3, G6, the Aura guard in `compat_env.py` and the score-route work
 in the evaluation workers are dropped. G1, G2 (native lane), G4, G5 and G7 stay. Builds and tests run in the day;
 the smoke, training and evaluation need the night window and the owner's approval.
