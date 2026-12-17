@@ -108,6 +108,10 @@ Their stale docstring mentions stay.
    - Legs: one chunk; four chunks; a cross-path resume (the old path's output with its last ten checkpoint lines
      and `results.json` removed, finished by the new path, must equal the old path's straight run).
    - Budget: 2 cores, about 10 minutes.
+   - After review: the export holds `scripts/` and `native/` (the digest reads the Rust sources next to `scripts/`),
+     and spawn workers were measured to load the old export's modules (`advisor/ao_cut_design_response.md`).
+     Planet buys are reported, not required: the network buys shop Planets with BuyAndUse, never BuyCard (251 to 0
+     on the 50 deals); a unit test covers the BuyCard count. Result: `proof/equivalence_cp2.txt`.
 2. **Old results still read.** For v3.0, A, A2 and v3.1 (`jobs/{v3,v3a,v3a2,v31}/run/eval/*_30M_dev`, read only), the
    readings taken with the old code before any edit (`proof/old_panels.sh`) are repeated with the new code and must be
    identical: the `--summary-only` output, the `panel_valid` verdict, and the `export_rows.py` rows of v3.0, A and A2,
