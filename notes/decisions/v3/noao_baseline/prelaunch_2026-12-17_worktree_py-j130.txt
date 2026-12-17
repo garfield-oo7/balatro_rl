@@ -1,6 +1,7 @@
 pmset: Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; AC attached; not charging present: true 
-head: 9e71156b81deb617fcfe26b6409927b5f987bec3
+head: caedc45956503adf51e4ac54d2ae7725de777fd7
 recipe: env.sh = NO_AO without --stop-at 07:40, plus --keep-ckpt-at 15000000
+ok   test_v3_trainer recipe and NO_AO tests
 module: /Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/native/python/balatro_native/_native.abi3.so sha256 e27ded40c7ed4fdc87f1a59f3acb40b68029bd20c8c2e34f61dce4d3ba252278
 ok   jackdaw wheel 1.3.0, official, sha256 8c0598e5
 ok   module is this copy's build (under /Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/native/python)
@@ -9,6 +10,6 @@ ok   public_view.digest() ba50e1b7
 ok   jackdaw clone at 8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975, clean
 ok   native/ and the tracked files clean
 ok   golden record 6a502b05c26fc526368a55fabadfa83b2e9ace3bffe0272cc9dee7386e043a77 (2361)
-ok   tests: 36 passed in 2.95s
-ok   dry run: DRYRUN PASS (/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/tmp.JitwNmwfKA/dryrun.out)
+ok   tests: 36 passed in 3.11s
+ok   dry run: DRYRUN PASS (/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/tmp.qOPkwHy3bD/dryrun.out)
 PRELAUNCH PASS
