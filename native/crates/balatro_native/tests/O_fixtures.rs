@@ -195,6 +195,7 @@ struct Tally {
     steps: u64,
     global_cols: u64,
     diffs: Vec<String>,
+    v130_diffs: BTreeMap<usize, u64>,
     classes: BTreeMap<String, u64>,
     chips: (f64, f64),
     bc: (f64, f64),
@@ -221,6 +222,14 @@ struct GameReplay {
     sc: ScoreCheck,
     prev: Option<(FxRecord, Game)>,
     last_base: [f32; D_GLOBAL],
+}
+
+/// The v1 `global` features jackdaw 1.3.0's player view changed (upgrade 17 Dec 2026,
+/// notes/decisions/upstream/jackdaw_130/repin.md; jackdaw-env `observation.rs` module doc, "Player view"). The fx1
+/// fixtures were recorded on 0.2.3, so these differ by design: the discard histogram `[159:211]`, the draw proximity
+/// `[227:229]` and the draw outs `[230:232]`.
+fn changed_in_130(col: usize) -> bool {
+    matches!(col, 159..=210 | 227 | 228 | 230 | 231)
 }
 
 fn base_global(enc: &mut Encoder, game: &Game) -> [f32; D_GLOBAL] {
@@ -399,7 +408,11 @@ fn replay_record(
     for (i, (ours, theirs)) in out.iter().zip(&rec_global).enumerate() {
         t.global_cols += 1;
         if ours.to_bits() != theirs.to_bits() {
-            t.diff(format!("{where_} global[{i}] recorded={theirs:?} ours={ours:?}"));
+            if changed_in_130(i) {
+                *t.v130_diffs.entry(i).or_default() += 1;
+            } else {
+                t.diff(format!("{where_} global[{i}] recorded={theirs:?} ours={ours:?}"));
+            }
         }
     }
     let st = g.as_mut().unwrap();
@@ -541,6 +554,11 @@ fn g1_o_fixture_replay() {
         t.steps,
         t.global_cols,
         t.diffs.len()
+    );
+    println!(
+        "G1-O: differences in the global features jackdaw 1.3.0 changed (informational, {} in all): {:?}",
+        t.v130_diffs.values().sum::<u64>(),
+        t.v130_diffs
     );
     assert!(t.diffs.is_empty(), "{} differences", t.diffs.len());
 }

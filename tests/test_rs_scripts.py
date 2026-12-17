@@ -91,7 +91,7 @@ def test_sim_smoke_prints_two_labelled_lines():
                          text=True, env=env, timeout=300)
     assert res.returncode == 0, res.stderr[-3000:]
     out = res.stdout
-    assert "jackdaw 0.2.3" in out
+    assert "jackdaw 1.3.0 (ACTION_VERSION 3)" in out
     compat = [ln for ln in out.splitlines() if ln.startswith("compat env")]
     fast = [ln for ln in out.splitlines() if ln.startswith("fast path")]
     assert len(compat) == 1 and len(fast) == 1, out
@@ -112,14 +112,15 @@ def test_sim_smoke_measure_survives_an_empty_table():
 
 
 # ---------------------------------------------------------------- versioned run folders, version label
-# the official wheel is "0.2.3"; the score API build is "0.2.3+scoreapi.<commit>" (score_api/plan.md; folded in 82d8c86)
-WHEEL_VERSION = re.compile(r"0\.2\.3(\+scoreapi\.[0-9a-f]+)?")
+# the official 1.3.0 wheel (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/repin.md); it carries the score
+# API upstream, so there is no "+scoreapi" build any more
+WHEEL_VERSION = re.compile(r"1\.3\.0")
 
 
 def test_version_label_from_metadata_and_the_commit_reader_names_the_wheel_version():
     v = bw.jackdaw_version()
     assert WHEEL_VERSION.fullmatch(v), v
-    assert bw.engine_label() == f"jackdaw {v} (ACTION_VERSION 2)"
+    assert bw.engine_label() == f"jackdaw {v} (ACTION_VERSION 3)"
     sys.path.insert(0, str(ROOT / "scripts"))
     import reevaluate
     # the wheel's direct_url.json has no vcs_info: the reader gives the package version (first Rust campaign, 9a990be;

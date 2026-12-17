@@ -13,8 +13,10 @@ the branch it names. Seeds: 785201-785299 (the native-obs range).
 """
 from __future__ import annotations
 
+import functools
 import json
 import sys
+from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
@@ -141,6 +143,7 @@ CASES = [
 ]
 
 
+@functools.lru_cache(maxsize=None)
 def build() -> list[dict]:
     return [_record(*c) for c in CASES]
 
@@ -169,16 +172,24 @@ def _check_branches(recs: list[dict]) -> None:
     assert by["idle_only_bell"]["forced_card"] is not None
 
 
-def test_inject_reference_current():
-    recs = build()
-    _check_branches(recs)
+def test_inject_branches():
+    _check_branches(build())
+
+
+@pytest.mark.parametrize("name", [c[0] for c in CASES])
+def test_inject_reference_current(name):
+    _imports()
+    if name == "aura_hand" and tuple(int(x) for x in version("jackdaw").split("+")[0].split(".")[:2]) >= (1, 3):
+        # The native table has the guard (table.rs; the Rust test E_inject replays this case and passes).
+        pytest.skip("jackdaw >= 1.3.0: the Python lane offers Aura on editioned cards (compat_env.py:347 has no Aura "
+                    "guard); Python lane retired (owner, 17 Dec 2026)")
     if not REF.exists():
         pytest.skip(f"no reference at {REF}; write it with: python {Path(__file__).name} {REF}")
-    ref = json.loads(REF.read_text())
-    assert [r["name"] for r in ref] == [r["name"] for r in recs]
-    for a, b in zip(ref, recs):
-        for k in ("table", "np_rng", "forced_card", "wrapper_mask", "snap"):
-            assert a[k] == b[k], (a["name"], k)
+    ref = {r["name"]: r for r in json.loads(REF.read_text())}
+    assert list(ref) == [c[0] for c in CASES]
+    a, b = ref[name], next(r for r in build() if r["name"] == name)
+    for k in ("table", "np_rng", "forced_card", "wrapper_mask", "snap"):
+        assert a[k] == b[k], (name, k)
 
 
 if __name__ == "__main__":

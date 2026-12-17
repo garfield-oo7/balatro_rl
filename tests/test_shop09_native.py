@@ -19,6 +19,7 @@ from __future__ import annotations
 import functools
 import json
 import zlib
+from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
@@ -52,12 +53,26 @@ def _nat(version: str) -> S.NatRoute:
 
 
 # ------------------------------------------------------------------------------------------------ H1 on native
+JACKDAW_130 = tuple(int(x) for x in version("jackdaw").split("+")[0].split(".")[:2]) >= (1, 3)
+#: (fixture, key) leaks of jackdaw's base encoder that 1.3.0's player view closed upstream (discard histogram, Stone
+#: card rows, times played): on 1.3.0 the v1 pair no longer differs on that key, by design.
+FIXED_IN_130 = {("L4_house_discard_exchange", "global"), ("L4_house_discard_after_luchador", "global"),
+                ("L5_stone_hand_single", "hand_card"), ("L5_stone_hand_several", "hand_card"),
+                ("L5_stone_hand_all", "hand_card"), ("L5_stone_discard", "global"), ("L5_stone_vampire", "hand_card"),
+                ("L5_stone_midas_pareidolia_hand", "hand_card"), ("L6_twin_play_counters", "hand_card"),
+                ("L5_stone_discarded_face_down_vampire", "global")}
+
+
 @pytest.mark.parametrize("name", NAMES)
 def test_native_v1_pair_differs(name):
     """Red evidence on the native route: at v1 the pair differs on the keys the fixture names."""
     fx = H1.fixtures()[name]
+    expect = [k for k in fx.expect_v1 if not (JACKDAW_130 and (name, k) in FIXED_IN_130)]
+    if not expect:
+        pytest.skip("jackdaw >= 1.3.0: v1 leak fixed upstream (upgrade 17 Dec 2026, "
+                    "notes/decisions/upstream/jackdaw_130/repin.md)")
     d = S.diff(*S.pair(_nat("v1"), fx))
-    missing = [k for k in fx.expect_v1 if k not in d]
+    missing = [k for k in expect if k not in d]
     assert not missing, f"{name}: native v1 pair does not differ on {missing}; diff {d}"
 
 

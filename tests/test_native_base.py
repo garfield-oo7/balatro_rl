@@ -10,6 +10,7 @@ import gzip
 import json
 import os
 import sys
+from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
@@ -116,6 +117,22 @@ def _fx_files():
     return sorted(d.glob("*.jsonl.gz")) if d.is_dir() else []
 
 
+#: jackdaw >= 1.3.0's player view changed two v1 card-row features, so the 0.2.3 fixtures differ there by design
+#: (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/repin.md): times played (column 11) on every row, and a
+#: Stone card's rank, suit, rank chips and face flag (columns 0, 1, 2, 8). The Rust test base_fixtures scopes the same.
+JACKDAW_130 = tuple(int(x) for x in version("jackdaw").split("+")[0].split(".")[:2]) >= (1, 3)
+CARD_AREA = {"hand_card": "hand", "pack_card": "pack_cards"}
+
+
+def _without_130_changes(rows: np.ndarray, cards: list) -> np.ndarray:
+    out = rows.copy()
+    out[:, 11] = 0
+    for i, c in enumerate(cards[: len(out)]):
+        if c["center"] == "m_stone":
+            out[i, [0, 1, 2, 8]] = 0
+    return out
+
+
 @pytest.mark.skipif(not _fx_files(), reason="no fixture files")
 def test_fixture_base_keys_via_python():
     """A-fixture through the Python binding on a sample (the full check is the Rust test base_fixtures)."""
@@ -130,10 +147,15 @@ def test_fixture_base_keys_via_python():
                 r = json.loads(line)
                 env.set_from_snapshot(r["fx"]["snap"])
                 ours = bn.as_arrays(env.obs(), bn.BASE_SHAPES)
+                areas = json.loads(r["fx"]["snap"])["areas"]
                 for key in ("hand_card", "joker", "consumable", "shop_item", "pack_card", "entity_counts"):
                     dt, shape, b64 = r["raw"][key]
                     rec = np.frombuffer(base64.b64decode(b64), dtype=dt).reshape(shape)
-                    assert ours[key].tobytes() == rec.tobytes(), (path.name, r["k"], r["t"], key)
+                    got = ours[key]
+                    if JACKDAW_130 and key in CARD_AREA:
+                        got = _without_130_changes(got, areas[CARD_AREA[key]])
+                        rec = _without_130_changes(rec, areas[CARD_AREA[key]])
+                    assert got.tobytes() == rec.tobytes(), (path.name, r["k"], r["t"], key)
                 n += 1
     assert n > 0
 
