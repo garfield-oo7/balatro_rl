@@ -1,8 +1,8 @@
 # Scoring on the native route: adapter and joker-order check (unit 6 design, 17 Dec 2026)
 
-Goal: `scripts/v3_eval.py` scores trained models on our Rust crate only, the same code the models trained on. It keeps
-every output it writes today (game rows, the `blinds`, `hands`, `game_end` and `mech` streams, the checkpoint lines,
-`results.json`, `summary.json`), and adds the joker-order check and the Ceremonial Dagger count. The Python route
+Goal: `scripts/v3_eval.py` scores models on the Rust crate they trained on. It keeps every output it writes today
+(game rows, the `blinds`, `hands`, `game_end` and `mech` streams, checkpoint lines, `results.json`, `summary.json`)
+and adds the joker-order check and the Ceremonial Dagger count. The Python route
 (official wheel, `CompatGymEnv`, `RunWrapper`) is cut off from `v3_eval`. No file is deleted. Line numbers are at
 head b6c41aaa.
 
@@ -63,19 +63,20 @@ Changes outside the new modules:
 - `HandEventWrapper` reads the snapshot dict instead of Python card objects.
 - `play_seed` and `CrashCaptureWrapper` read `_inner` with `getattr`.
 
-**Rust addition (needed).** One evaluation-only method on `PyNativeEnv`, `&self`:
-`replay_play_orders(a, orders, record_first) -> (results, first_hash, first_play)`. Table entry `a` must be a
-PlayHand. For each order it clones the live `Game`, puts the jokers in that order with `SwapJokersLeft` steps (as
-`move_rule_sim/sim.py:81-89`), builds the play with `engine_action` and `engine_action_roundtrip` (the live path,
-`env.rs:246-247`), steps it in place (the `bounds.rs:193-204` pattern), and returns `(total, phase after)`.
-`orders[0]` is the agent's order. For it the method also returns the post-play state hash and, with
-`record_first`, the scoring trace (`set_record_scoring`, `last_play`, `trace.rs:557`, `:570`). A test-only module
-function `_jo_board(snapshot, jokers)` builds boards with `Game::debug_add` (`debug.rs:118`). No `view` method is
-added: `sim.last_score` in the snapshot is the same value.
+**Rust addition (needed).** One evaluation-only `&self` method on `PyNativeEnv`:
+`replay_play_orders(a, orders, record_first) -> (results, first_hash, first_play)`. Entry `a` must be a PlayHand.
+It keeps one reorder base, a clone of the live `Game`. For each order it moves the base there with in-place
+`SwapJokersLeft` steps (as `move_rule_sim/sim.py:81-89`), clones it, builds the play with `engine_action` and
+`engine_action_roundtrip` (the live path, `env.rs:246-247`), steps it in place (`bounds.rs:193-204`), and returns
+`(total, phase after)`. Full-search orders arrive in Steinhaus-Johnson-Trotter order, one adjacent swap apart.
+`orders[0]` is the agent's order; for it the method also returns the post-play state hash and, with `record_first`,
+the scoring trace (`trace.rs:557`, `:570`). A test-only function `_jo_board(snapshot, jokers)` in `py_w2.rs` builds
+boards with `Game::debug_add` (`debug.rs:118`). No `view` method is needed: the snapshot's `sim.last_score` is the
+same value. Unit 6.1 never regenerates `E_inject.json` (carried finding, `plan.md:26`).
 
-**Hashed files touched:** `native/crates/balatro_native/src/py.rs` (two exports) and a new
-`native/crates/balatro_native/src/py_jo.rs`. The digest reads every `.rs` file in that folder
-(`public_view.py:619-640`). None of the 12 hashed Python files changes. The digest is re-pinned once, after unit 6.5.
+**Hashed files touched:** `native/crates/balatro_native/src/py.rs` and `native/crates/balatro_native/src/py_w2.rs`.
+No new `.rs` file, so `lib.rs` keeps its module list (`lib.rs:43-47`). The digest reads every `.rs` file there
+(`public_view.py:619-640`). None of the 12 hashed Python files changes. The digest is re-pinned once, in unit 6.5.
 
 ## 3. Joker-order check
 
@@ -88,49 +89,47 @@ counted, never dropped.
 
 **Row per hand** (stream `joker_order`): seed, step, ante, slot, n_jokers, the agent's keys in order, method (`one`,
 `full`, `block`, `skipped`), orders scored, agent_total, best_total, points_lost, agent_best, agent_beat, best_beat,
-rescue (best_beat and not agent_beat), one best order, selfcheck. "Beat" is the `BlindRecorder` predicate on the
+rescue (best_beat and not agent_beat), one best order, selfcheck, premise_fail. "Beat" is the `BlindRecorder` predicate on the
 clone's phase after the play: it left `selecting_hand` for anything but `game_over` (`blind_recorder.py:155`).
 Non-finite totals are written as `{"$f": ...}`.
 
-**Self-check, every hand.** The agent's-order clone must end on the state hash the live game has after its step, and
-its total must equal that hand's `hands` row. A mismatch is counted in the row, and `v3_eval` refuses to summarise a
-copy with any.
+**Self-check, every hand.** The agent's-order clone must end on the live game's post-step state hash, with the total
+of that hand's `hands` row. `v3_eval` refuses to summarise a copy with any mismatch.
 
 **Shortcut.** A joker is free when all of these hold, else it is sensitive:
 1. no Blueprint or Brainstorm is held (with one, every joker can become the copied one, so the search is full);
-2. its key is on an allowlist of jokers whose only scoring effect is chips or money; an unlisted key is sensitive;
+2. its key is on an allowlist of jokers whose only scoring effect is chips, or that have none; an unlisted key is
+   sensitive (Bull and Bootstraps read money, so they and every money joker stay off the list);
 3. its key is not in `CHANCE_JOKERS` (`rust_score.py:264`);
 4. its edition is not Holographic or Polychrome;
-5. in the agent's-order trace, no event names it (as card or target) with mult, x mult, a level, a swap, or a
-   retrigger.
+5. in the agent's-order trace, no event names it (as card or target) with mult, x mult, money, a level, a swap, or
+   a retrigger.
 
-The free jokers stay in the agent's relative order as one block, and the search permutes the sensitive jokers plus
-the block: (s+1)! orders. Why it holds: the score is chips times mult, a free joker only adds chips, and addition
-commutes. Moving the whole block still lets each sensitive joker act before or after it (for example Vampire before
-or after Midas Mask). The rule lives in unhashed Python, so a later fix does not move the digest.
+Premise: the score is chips times mult, a free joker only adds chips, and addition commutes, so the score depends
+only on the relative order of the s sensitive jokers. s! orders would suffice. The search instead permutes the
+sensitive jokers plus the free jokers as one block, (s+1)! orders, a superset. The extra orders test the premise on
+every shortcut hand: orders with the same sensitive relative order must score the same, and a hand where they do not
+is counted as `premise_fail`. The rule lives in unhashed Python, so a later fix does not move the digest.
 
-**Proof up to 6 jokers.** A test runs the full search and the shortcut on every hand with 2 to 6 jokers in its corpus
-and requires equal best_total, agent_best, agent_beat and best_beat. It also checks the premise itself: every full-search
-order scores the same as its block representative. The corpus is the hands of smoke games on non-panel deals, plus
-`_jo_board` boards for each interaction: copiers, Holographic and Polychrome jokers, chance jokers, Midas Mask with
-Vampire, Baseball Card with an uncommon chips joker, retriggers, and held-card jokers. Above 6 jokers the shortcut rests
-on this argument and the same classifier, not on a search.
+**Proof up to 6 jokers.** On every corpus hand with 2 to 6 jokers, a test runs both searches and requires equal
+best_total, agent_best, agent_beat and best_beat. It also checks the premise directly: full-search orders with the
+same sensitive relative order score the same. The corpus is the driver's games (section 5) plus `_jo_board` boards for
+copiers, Holographic and Polychrome jokers, chance jokers, Midas Mask with Vampire, Baseball Card with an uncommon
+chips joker, Bull with a money joker, retriggers and held-card jokers. Above 6 jokers only the argument and the
+runtime `premise_fail` count stand.
 
-**Cost (estimate, not a timing).** The build plan's 10 microseconds per scored play gives 7 ms per hand at 6 jokers
-and 0.4 s at 8. Unit 6.1 measures the real cost on 2 cores. If a full search at 8 jokers adds less than about 15% to a
-panel, `FULL_MAX` goes to 8 and the shortcut is used only for 9 or more jokers.
+**Cost (estimate, not a timing).** At the build plan's 10 microseconds per play, plus one swap and one clone per
+order, a hand costs about 7 ms at 6 jokers and 0.4 s at 8. Unit 6.1 times it on 2 cores. If a full search at 8 jokers
+adds under about 15% to a panel, `FULL_MAX` becomes 8.
 
 **Clone and RNG.** The clone copies the whole game state, its RNG included. The method takes `&self`, so the live
-game, the table RNG and the wrapper state cannot change.
+game, table RNG and wrapper state cannot change. The on/off test checks this: the same deals with the check on and
+off give identical rows and streams (except `joker_order`), per-step `(step, action, state_hash)` traces
+(`play_seed`'s `trace`), final `wrapper_state_json()` and `np_rng_state`.
 
-**On/off test.** The same deals with the check on and off must give identical rows and streams (except
-`joker_order`), an identical per-step `(step, action, state_hash)` trace (`play_seed`'s `trace`), and an identical final
-`wrapper_state_json()` and `np_rng_state`.
-
-**Ceremonial Dagger readout.** `MechanicsWrapper` records the right neighbour of each Dagger before a SelectBlind
-step. If that neighbour is gone after the step, it adds the neighbour's key to `dagger_destroyed` (key to count) in the
-`mech` row. Madness can also destroy a joker at blind select, so a joker removed there that sat right of a Dagger
-counts as the Dagger's.
+**Ceremonial Dagger readout.** `MechanicsWrapper` notes each Dagger's right neighbour before a SelectBlind step. A
+neighbour gone after the step adds its key to `dagger_destroyed` (key to count) in the `mech` row. A Madness kill of
+that same joker would count as the Dagger's.
 
 ## 4. Identity and refusals
 
@@ -150,16 +149,16 @@ before any worker starts.
 `jackdaw_source_commit` equal to `balatro_native.JACKDAW_SHA` (G7). A training module sha256 different from the
 loaded one is recorded, not refused (decision 2 below).
 
-**Cut-off.** `check_make_env` checks the flags against `native_env.NativeEnv.__init__` instead of `make_env`
-(`v3_eval.py:249-256`). `run_job` builds the native stack when the source says `route: native`. It refuses arm V3 on
-any other route and the native route for any other arm. An `ao1` manifest is refused in `copy_spec` because AO is a
-script and the native route does not run it (decision 3). The Python files stay and their old results keep their
-route.
+**Cut-off.** `check_make_env` checks flags against `native_env.NativeEnv.__init__`, not `make_env`
+(`v3_eval.py:249-256`). `run_job` builds the native stack when the source says `route: native`, refuses arm V3 on any
+other route, and refuses the native route for any other arm. `copy_spec` refuses an `ao1` manifest: AO is a script the
+native route does not run (decision 3). The Python files stay; old results keep their route.
 
 ## 5. Correctness without a second lane
 
 | Test | Checks |
 |---|---|
+| Driver | T1 to T5 need games that reach later antes with jokers. A random legal policy lost in 8 steps in the probe, and no 1.3.0 model exists before unit 10. The driver is an archived obs v3 final (for example `jobs/v3a2/run/runs/jackdaw_0.2.3/v3_0_short_s1/final.zip`) loaded with `MaskablePPO.load`, outside `v3_eval`; the tests skip when it is absent. Its play is a driver, never a result |
 | T0 no drift | `NativeEnv` and a one-env `NativeVecEnv` give equal observations and masks on the same seeded deal |
 | T1 face against the game | on 20 non-panel deals: `beaten` rows in `blinds` equal the crate's `run/blinds_beaten`; `hands` rows equal `run/action_counts["PlayHand"]`; `game_end` outcome matches the end flags, `run/won` and the final phase; `mech` action counts equal `run/action_counts` |
 | T2 committed actions | one `hands` row per executed PlayHand, one `joker_order` row per hand, one mech count per action |
@@ -167,8 +166,8 @@ route.
 | T4 shortcut | section 3 |
 | T5 self-check | zero mismatches on every T1 hand |
 | T6 refusals | missing digest, other jackdaw commit, non-native route, `ao1`, cache line with another route, module or check setting; a matching restart reuses its games |
-| T7 cut-off | a tiny `v3_eval` run with `evaluate` and `compat_env` made unimportable passes |
-| T8 Dagger | a `_jo_board` board: Dagger with a right neighbour counts 1, Dagger rightmost counts 0 |
+| T7 cut-off | a tiny `v3_eval` run passes with `evaluate` and `compat_env` made unimportable and `RunWrapper.__init__` raising. Importing `v3_eval`, `rust_shop_panel`, `rust_scripted_shop` and `native_env` today loads neither module (measured) |
+| T8 Dagger, edition | a `_jo_board` board: Dagger with a right neighbour counts 1, Dagger rightmost 0; a sold Foil joker's `hand_events` edition is `foil` |
 
 Still required to pass: `tests/test_v3_eval.py`, where the `make_env` tests at `:225-266` are rewritten for the
 native constructor and the V3AO1 tiny run becomes a refusal test; `test_ao_rule.py`; `test_v3_integration.py`;
@@ -180,7 +179,7 @@ native constructor and the V3AO1 tiny run becomes a refusal test; `test_ao_rule.
 
 | Unit | Work | Files | Size | Check |
 |---|---|---|---|---|
-| 6.1 | Rust: `replay_play_orders`, `_jo_board`; one rebuild into `py-j130`; cost timing | `src/py_jo.rs` (new), `src/py.rs` | about 120 lines Rust | cargo tests pass; T5 on 200 hands; per-play cost measured on 2 cores |
+| 6.1 | Rust: `replay_play_orders`, `_jo_board`; one rebuild into `py-j130`; cost timing | `src/py.rs`, `src/py_w2.rs` | about 120 lines Rust | cargo tests pass; T5 on 200 hands; per-play cost measured on 2 cores |
 | 6.2 | `native_eval.py`: `RunFace`, `make_env`, `run_of`, engine block; seven call sites; `HandEventWrapper`; two `getattr`s | `scripts/native_eval.py` (new), `blind_recorder.py`, `v3_eval.py`, `rust_shop_panel.py`, `rust_scripted_shop.py`, `crash_capture.py` | about 150 new lines and 30 edited | T0, T1, T2 |
 | 6.3 | identity, pin, refusals, cut-off, `run_job` route | `rust_shop_panel.py`, `v3_eval.py`, `tests/test_v3_eval.py` | about 80 lines | T6, T7; tiny V3 run end to end; `ao_check` and `finalize_panel` pass |
 | 6.4 | `joker_order_check.py`, the stream, the readout in `summary.json`, Dagger | `scripts/joker_order_check.py` (new), `v3_eval.py`, `rust_shop_panel.py` (`STREAMS`, `arm_streams`) | about 250 lines | T3, T4, T8 |
@@ -190,8 +189,9 @@ Order: the Rust change first, so the module is rebuilt once and every later test
 
 **Stays unproven:**
 - The shortcut above 6 jokers (argued, not searched).
-- Equality with the retired Python route. There is no second lane; for example the `edition` text in `hand_events`
-  for an editioned card is checked against no recorded game.
+- Equality with the retired Python route. There is no second lane. One form is pinned: the Python route wrote
+  `edition` `foil` for a Foil joker (`jobs/v3/run/eval/v3_0_30M_dev`, deal 1100032), and T8 asserts the same text
+  for a `_jo_board` Foil joker.
 - Native state equal to Python state was shown on 18 steps on 0.2.3 only (`council_verification.json:107`).
 - The 10 microsecond cost until 6.1 measures it.
 - Bit-identical module builds across job copies.
