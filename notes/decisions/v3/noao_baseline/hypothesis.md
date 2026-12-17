@@ -1,7 +1,8 @@
-# No-AO baseline: pre-registration (DRAFT for the owner, 17 Dec 2026)
+# No-AO baseline: pre-registration (approved by the owner, 17 Dec 2026)
 
-**DRAFT.** Not frozen. The owner approves it or changes it. Then it is frozen: its sha256 and commit go in a
-`launch_log.tsv` row (campaign protocol step 2). The items marked **Owner** are open decisions.
+**Approved, 17 Dec about 20:10 SGT** (owner: "I accept all T1 to T4"; T1 and T2 on
+`~/scratch/visuals/balatro_rl/week-plan-and-night1.html`). It is frozen at launch: its sha256 and commit go in the
+night-1 `launch_log.tsv` row (campaign protocol step 2). The items marked **Owner** record the owner's answers.
 
 ## Question
 
@@ -90,7 +91,7 @@ Otherwise the baseline is not a reference, and the owner decides what follows.
 **Outlier flag (owner review, not a stop rule).** A copy below 63 of 1,000 wins (half of A2's weakest copy, 126), or
 below half the mean of the other two copies, is flagged in the readout. The owner decides whether the baseline stands.
 
-**Reading against A2: descriptive only.** **Owner:** confirm. The difference from A2 is not a one-change test,
+**Reading against A2: descriptive only.** **Owner, 17 Dec:** confirmed (T1). The difference from A2 is not a one-change test,
 because four things differ between them:
 - **AO.** A2 had AO1 in training and in evaluation (arm V3AO1). The baseline has neither (arm V3).
 - **Engine.** jackdaw 0.2.3 against 1.3.0. On A2's record, the engine change touches about 0.13% of game-copies
@@ -125,8 +126,7 @@ now takes each recipe's own arm (V3 for the baseline, V3AO1 for A2).
 4. Every gap, of any size or sign, is reported with its direction and the four differences above. It is never read
    as "AO is worth X".
 
-The collapse floor, the outlier flag and the noise line are this draft's proposals. **Owner:** confirm or change
-them.
+**Owner, 17 Dec:** the collapse floor, the outlier flag, the noise line and the truncation rule are accepted as written (T1).
 
 ## Readout
 
@@ -167,8 +167,8 @@ These are pre-registered from build plan "Readout". Each is reported per copy an
 
 **The 15M look.** The 15M curve point (checkpoint 15,040,512, first 200 deals, 600 games) is reported beside A2's
 15M point (6.2%). It is a look, not a stop rule. A2 was still rising at 30M (15.7% at 30M on the same 200 deals), so
-small differences at 15M say little. **Owner:** an earlier look, during night 1 or the day between the nights, would
-be an extra evaluation run. That needs its own approval. This draft has none.
+small differences at 15M say little. An earlier look, during night 1 or the day between the nights, would
+be an extra evaluation run. That needs its own approval. None is planned.
 
 ## The first-deal record: accept the gap (recommended)
 
@@ -177,8 +177,8 @@ A run with the joker layer wrote each env's first deal into its manifest (`train
 callback.** Every v3 run already writes the same fact to `deals.jsonl`. It gets one row per deal started, with the
 8 `reset` rows of a launch first (`v3_train.RecordingNativeVecEnv._started`). A2's `v3_0_short_s1/deals.jsonl`
 starts with `TRAIN1x0_0` to `TRAIN1x7_0`. The smoke checks those 8 rows (`smoke_check.py`, "first deals"). A callback
-would change the trainer for a record that already exists on disk, and it would need its own review. **Owner:**
-accept, or ask for the callback.
+would change the trainer for a record that already exists on disk, and it would need its own review. **Owner, 17 Dec:**
+accepted, no callback (T2).
 
 ## Stop rules and monitoring
 
