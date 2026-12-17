@@ -174,3 +174,26 @@ The decision page lists each group with its reason and today's importers, and as
   `round29_record` and `round31_closeout` as reproduction steps; `data/` does not change, so those READMEs stay as
   they are and git history keeps the scripts.
 - E. Text edits: README script table, AGENTS.md, `notes/minimum_tests.md` if a named test moves.
+
+### 5.1 After the rehearsal (18 Dec 2026)
+
+The deletion was rehearsed on a scratch copy of the branch (`deletion/`: the path lists, the scripts that made the
+kept-file edits, `kept_edits.patch`, and the per-test comparison). It changed the plan above in these places:
+
+- **Trainer flags (new owner question).** `train_ppo_baseline.py` imports six of the deleted modules inside functions,
+  behind shop-era flags (`--shop C`, `--shop-pool`, `--spectral-nudge`, `--pack-rules`, `--am-rule`, `--teacher-*`,
+  `--shop-teacher`). Keeping them working would keep 43 of the listed files. Proposed: the options stay in the parser
+  with their defaults, so recorded manifests read the same; `check_args` refuses them; their code goes; a resume of a
+  run that trained with one of them is refused. The v3 recipe already refused all of them.
+- **Group C2 (15 files):** `test_rs_players_support`, `test_rs_shop_panel`, `test_shop06_recorder`, `test_shop_view`,
+  the orphaned `tests/s3_records.py`, and the shop26 Stage C fixtures that only deleted tests read.
+- **Group D gains two scripts:** `record_shop_labels.py` and `record_teacher.py` record scripted shop C as a teacher.
+- **Kept, not deleted:** `diagnose_hand_play.py`, which `test_pure_score.py` imports; `test_pure_score.py` stays
+  untouched, so the A2 plan's reference to its line 281 stays right. The 12 `scripts/*_lanes.sh` stay:
+  `test_rs_first_campaign` dry-runs the shop03 lane.
+- **Tests:** `test_shop19` keeps its 4 trainer-flag tests and retires 12 (the readout statistics and the two lane
+  tests), not 11. `test_shop01b` retires one test that used `test_shop_head._shop_obs`. 30 test functions retire in
+  all; a new `test_v3_trainer` test checks the refusals.
+- **Subcommands:** `round28_record.py build` and `shop06_check.py exposure` go with `round28_check.py` and
+  `fading_ban_rule.py`; `round28_record.py check` still passes on the committed pairs.
+- **`reader_audit.tsv`:** 30 rows whose line is gone (`deletion/prune_audit.py`).

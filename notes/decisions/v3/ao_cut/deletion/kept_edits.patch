@@ -12,10 +12,10 @@ index 538138d..d575991 100644
    `data/**/shop_baseline/<cell>/` folder is stored as `<name>.csv.gz`; the tables outside those folders stay plain.
    Code names the logical `<name>.csv` and reads and writes through `scripts/raw_files.py` (`open_text`, `exists`,
 diff --git a/README.md b/README.md
-index 8787a1c..9159f08 100644
+index 8787a1c..282e197 100644
 --- a/README.md
 +++ b/README.md
-@@ -121,19 +121,12 @@ Source data in `data/`; reproduce with the scripts above.
+@@ -121,19 +121,13 @@ Source data in `data/`; reproduce with the scripts above.
  
  | Script | What it does |
  |---|---|
@@ -27,7 +27,7 @@ index 8787a1c..9159f08 100644
  | `scripts/v3_train.py`, `scripts/v3_eval.py` | The current v3 recipe: training (through `train_ppo_baseline.py`) and V3_DEV / panel evaluation; their usage lines are in the docstrings |
  | `scripts/build_results_page.py` | Rebuilds `site/results_dashboard.html` from `data/*.csv` |
 -| `scripts/baselines.py --policy {greedy,greedy-discard,lookahead} --seeds 300 --workers 8` | Scripted hand-play baselines on the panel (no shop); `record_baselines.py` copies them into the data CSVs (entry 15) |
--| `scripts/diagnose_hand_play.py --model runs/NAME/final.zip --seeds 50` | Scores every playable combo at each PlayHand decision; how often the agent played the best hand it held (notebook entry 14) |
+ | `scripts/diagnose_hand_play.py --model runs/NAME/final.zip --seeds 50` | Scores every playable combo at each PlayHand decision; how often the agent played the best hand it held (notebook entry 14) |
 -| `scripts/scripted_shop.py --arms A B C D --workers 12 --record` | Scripted shop baseline: rule-based shop and pack phases (joker value = score with minus without, on hands dealt from the current deck) with a model's hand play; arms A–D, arm A must reproduce the model's recorded rows; `--pilot` for firing rates on non-panel seeds (entry 24); `--run run08 --versus run07` for other recipes' models and the paired comparison (entry 27) |
 -| `scripts/failure_analysis.py --run run07 --workers 12` | Why scripted-shop runs end: replays each recorded shop C game and, at the blind it died on, tests other hand players from the same position and the board's ceiling; per-ante-band readouts (entry 27) |
 -| `scripts/board_matched.py --fatal run07 --players run08 run07 --workers 6` | Board-matched hand play (run08 readout 2b): other models replay the blind each recorded shop C game died on, from its first hand with the same deck order; share cleared greedy and sampled, paired per blind (entry 27) |
@@ -794,128 +794,6 @@ index c255de8..c11fc9a 100644
  def test_flags_absent_leave_args_unchanged():
      args = build_parser().parse_args([])
      assert not any(k.startswith("keep_ckpt") for k in vars(args))
-diff --git a/tests/test_pure_score.py b/tests/test_pure_score.py
-index b6f31a7..587ef65 100644
---- a/tests/test_pure_score.py
-+++ b/tests/test_pure_score.py
-@@ -13,7 +13,6 @@ import subprocess
- import sys
- from collections import Counter
- from enum import Enum
--from itertools import combinations
- from pathlib import Path
- 
- import numpy as np
-@@ -23,14 +22,13 @@ ROOT = Path(__file__).resolve().parent.parent
- sys.path.insert(0, str(ROOT / "scripts"))
- from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
- from hand_features import HandSummaryWrapper  # noqa: E402
--from jackdaw.engine.blind import Blind  # noqa: E402
- from jackdaw.engine.card import Card  # noqa: E402
- from jackdaw.engine.card_factory import create_joker  # noqa: E402
- from jackdaw.engine.hand_levels import HandLevels  # noqa: E402
- from jackdaw.engine.rng import PseudoRandom  # noqa: E402
- from jackdaw.engine.scoring import ScoreResult  # noqa: E402
- from jackdaw.env import ActionType  # noqa: E402
--from pure_score import ScoreGuardError, score_guard, scoring_view, set_guard  # noqa: E402
-+from pure_score import ScoreGuardError, score_guard, scoring_view  # noqa: E402
- 
- sys.path.insert(0, str(ROOT / "tests"))
- from golden import golden_path, require  # noqa: E402
-@@ -156,39 +154,6 @@ def _changed(a: dict, b: dict) -> list[str]:
- 
- 
- # --- the guard -------------------------------------------------------------------------------
--def test_guard_is_clean_for_writing_jokers_bosses_and_enhanced_cards():
--    """Every joker in the pool, each boss that writes during scoring, and lucky / glass / steel /
--    gold / sealed / holo cards in hand: scoring through the wrapper's own path and the exhaustive
--    diagnostic path leaves the guard quiet, and a full-state signature is equal afterwards."""
--    from diagnose_hand_play import score_combo
--    from hand_features import compute_features, compute_menu, score_structural
--    prev = set_guard(True)
--    try:
--        chunks = [JOKER_POOL[i:i + 6] for i in range(0, len(JOKER_POOL), 6)]
--        for k, boss in enumerate(BOSSES):
--            env = HandSummaryWrapper(RunWrapper(make_base_env(seed_prefix="GUARD")), scored_menu=True)
--            env.reset(seed=100_010 + k)
--            _to_hand(env)
--            raw = env.raw_state
--            raw["jokers"] = [create_joker(key) for key in chunks[k % len(chunks)]]
--            _enhance(raw["hand"])
--            raw["blind"] = Blind.create(boss, ante=1)
--            before = signature(raw)
--            for _ in range(2):
--                sc = score_structural(raw, env._phase())  # noqa: SLF001
--                assert sc and len(sc[1]) >= 2
--                compute_features(raw, env._phase(), sc)  # noqa: SLF001
--                compute_menu(env.action_table, sc)
--            view = scoring_view(raw)                                  # live objects, exhaustive combos
--            hand_n = len(raw["hand"])
--            for combo in [c for n in (1, 2, 5) for c in combinations(range(hand_n), n)][:60]:
--                score_combo(view, combo)
--            after = signature(raw)
--            assert after == before, (boss, _changed(before, after))
--    finally:
--        set_guard(prev)
--
--
- def test_guard_fires_when_the_scorer_sees_live_objects():
-     from jackdaw.engine.scoring import score_hand
-     env = HandSummaryWrapper(RunWrapper(make_base_env(seed_prefix="GUARD")), scored_menu=True)
-@@ -210,53 +175,6 @@ def test_guard_fires_when_the_scorer_sees_live_objects():
- 
- 
- # --- lockstep with jokers --------------------------------------------------------------------
--def _greedy_action(env) -> int:
--    """Play the best structural combo in hand play (masks respected), else the first legal
--    non-idle action. Decided from the env's own state, which must be identical in both envs."""
--    from diagnose_hand_play import prepare_state, score_combo
--    from hand_features import structural_combos
--    mask, table, raw = env.action_masks(), _table(env), env.raw_state
--    plays = {tuple(fa.card_target): i for i, fa in enumerate(table) if fa.action_type == ActionType.PlayHand and mask[i]}
--    if plays:
--        gs = prepare_state(raw)
--        best = max((c for c in structural_combos(raw["hand"]) if c in plays), key=lambda c: (score_combo(gs, c), c), default=None)
--        if best is not None:
--            return plays[best]
--    return int(np.flatnonzero(mask)[0])
--
--
--def test_game_is_identical_with_and_without_the_summary_under_jokers():
--    """Lockstep (entry 19): the same actions in a bare env and a HandSummaryWrapper env, jokers that
--    write during scoring held from the start, greedy play so blinds fall and shops and bosses are
--    reached; the full state signature (cards, hand levels with play counts, jokers, blind, rng
--    streams, dollars, chips, phase) is equal after every step. The guard is on throughout."""
--    prev = set_guard(True)
--    try:
--        decisions, plays = 0, 0
--        for k in range(6):
--            bare = RunWrapper(make_base_env(seed_prefix="LOCK"))
--            wrapped = HandSummaryWrapper(RunWrapper(make_base_env(seed_prefix="LOCK")), scored_menu=True)
--            for env in (bare, wrapped):
--                env.reset(seed=100_030 + k)
--                env.raw_state["jokers"] = [create_joker(key) for key in jokers_for(k, 4)]
--                _enhance(env.raw_state["deck"][:16])
--            assert signature(bare.raw_state) == signature(wrapped.raw_state)
--            for _ in range(300):
--                a = _greedy_action(bare)
--                assert a == _greedy_action(wrapped)
--                outs = [bare.step(a), wrapped.step(a)]
--                decisions += 1
--                sb, sw = signature(bare.raw_state), signature(wrapped.raw_state)
--                assert sb == sw, (k, _changed(sb, sw))
--                assert outs[0][1] == outs[1][1] and outs[0][2:4] == outs[1][2:4]
--                if outs[0][2] or outs[0][3]:
--                    break
--            plays += int(bare.raw_state["hands_played"])
--        assert decisions >= 150 and plays >= 30, (decisions, plays)
--    finally:
--        set_guard(prev)
--
--
- # --- the score check -------------------------------------------------------------------------
- def test_score_check_counts_played_combos_and_explains_every_mismatch():
-     """Half the hand plays take the menu's argmax (a scored combo), the rest are random; every
 diff --git a/tests/test_rs_first_campaign.py b/tests/test_rs_first_campaign.py
 index ce15131..41bd4c2 100644
 --- a/tests/test_rs_first_campaign.py

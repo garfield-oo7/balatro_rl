@@ -3,7 +3,6 @@ scripts/boss_list.py
 scripts/copier_trade_rule.py
 scripts/dc_rule.py
 scripts/deck_value.py
-scripts/diagnose_hand_play.py
 scripts/fading_ban_rule.py
 scripts/hand_drift.py
 scripts/hand_pool.py
