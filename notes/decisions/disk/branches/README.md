@@ -68,7 +68,8 @@ git push origin "<tip>:refs/heads/<branch>"
 git push origin "archive/<branch>^{commit}:refs/heads/<branch>"
 ```
 
-In zsh, quote the refspec. An unquoted `$tip:refs/...` is read as the zsh `:r` modifier.
+With a shell variable, write `"${tip}:refs/heads/<branch>"` with braces. In zsh, `$tip:refs/...` is read as the `:r`
+modifier even inside double quotes (it turns into `<tip>efs/...`); this broke one push during the run.
 
 ## Memory: what the cleanup does and does not fix
 
@@ -127,4 +128,6 @@ Noticed while building this plan, not acted on:
   `origin/*` tracking refs are left.
 - Records. The log equals the plan row for row; no kept branch was touched; the tags are exactly the 3a and 3b set.
   The SHAs that notes on `main` cite (76f9fa441, ee4a5dd9, b3ec2d187 and the others) all resolve through the tags.
-  It also found this README stale before this update, and the log not yet committed; both are fixed in this commit.
+  It also found this README stale and the log uncommitted; this commit fixes both. Still open: the record lives on
+  `t3/prune-git-branches`, not on `main`, so the README path named in the tag messages exists only there until that
+  branch is merged.
