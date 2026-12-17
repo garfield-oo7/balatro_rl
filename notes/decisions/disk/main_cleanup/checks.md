@@ -44,3 +44,34 @@ Other checks at `286ca01f`:
 
 Minimum test 2 (the smoke of the real job) was not run: this pass changes no job code, and the owner's brief rules
 out smoke runs. Log: `check_pytest_applied_final.txt`.
+
+## History rewrite before the push (18 Dec 2026, about 00:10 SGT)
+
+Astra's verification found that one failing test's assertion output had printed a subprocess environment into
+`check_pytest_applied_final.txt` (line 419): it held this session's `CLAUDE_CODE_MESSAGING_TOKEN`. Three older logs
+held the same dump without the token but with a T3 host id. None of these commits had been pushed. The local branch
+`main-cleanup` was rewritten with `git filter-branch --tree-filter` over `main..main-cleanup`: every `'env': {...}`
+dump in `notes/decisions/disk/main_cleanup/*.txt` became `'env': {<environment removed>}`. Nothing else changed:
+`git diff 8c9daa96 caad0d4e` touches those four lines only, and the seven `jackdaw-rust-upgrade` commits kept their
+ids (`b751e99e` is the merge's second parent). The reviews written before the rewrite name the old ids:
+
+| Old | New | Commit |
+|---|---|---|
+| 545ba982 | d0b6fb64 | proposal: consolidated decisions, pool output |
+| aeecaabd | 0f1908b5 | batches as path lists |
+| 99b22ced | ad48ad2c | keep the two tests a2's Play-order plan cites |
+| 878af117 | a01e2e13 | proposed text patches and the review brief |
+| 335a7576 | 6e89d08a | fixes for the Neon and Astra blockers |
+| bea76c71 | 7f0789e1 | Astra re-check fixes |
+| 63e2fbc1 | b5a61799 | Neon re-check and Astra final check |
+| 3262c92b | 4e563f58 | exact-tree check |
+| 515322f2 | fde45e93 | allowlist fix |
+| 61a54feb | d284b28d | batch 1a |
+| a6d8d3e5 | c0767ecc | batch 1b |
+| f5c22758 | 694c8217 | text |
+| 8587f40f | b96498c0 | merge of `jackdaw-rust-upgrade` |
+| 286ca01f | e3997a94 | branch tools |
+| 8c9daa96 | caad0d4e | applied checks and verification brief |
+
+`b5ac2f67` (the inventory) had no log and kept its id. The local `proposal/main-cleanup-*` tags still point at
+pre-rewrite commits; they stay local and are never pushed.

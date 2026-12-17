@@ -1,0 +1,14 @@
+BLOCKERS
+
+I reviewed the proposed push of `main-cleanup` at `8c9daa96` against `main` at `2bd9b28b`.
+
+1. **Step 5 would publish a token.** `notes/decisions/disk/main_cleanup/check_pytest_applied_final.txt:419` contains a value for `CLAUDE_CODE_MESSAGING_TOKEN` in the subprocess environment. `git log -S CLAUDE_CODE_MESSAGING_TOKEN main..8c9daa96 -- notes/decisions/disk/main_cleanup` identifies `8c9daa96`. A later edit leaves that commit in the push. Keep it local. From `286ca01f`, make a clean commit with the same three files after redacting the environment in the log. Include the reviews on that clean line of history. Merge that tip and verify that `8c9daa96` is absent from its ancestry and the outgoing history contains no token value. Revoke the token if still valid.
+2. **Step 12 would drop the last refs to four commits.** The proposal describes these as temporary test trees, but the brief protects unique commits (`verify_brief.md:5-7,55`). `git for-each-ref --contains=97f4f3f7` and the same command for `cc0f4660` each return only the corresponding proposal tag. Their first parents are `11db0fa0` and `f721e53f`. Neither pair is on any local or remote-tracking branch. The trees are reproducible, but the four commits would become unreachable and eligible for garbage collection. Keep the two local merge tags ending in `97f4f3f` and `cc0f466` to retain all four commits without publishing them.
+
+## Checked and fine
+
+- The 185 deletions match 1a, 1b and `requirements.txt` exactly. The audit gained the branch inventory row and lost exactly the 40 approved rows. All 60 deferred tests, 73 second-pass paths, both site pages, data, jobs, native code and 12 V2 sources are unchanged.
+- Replaying the approved patches in memory from `3262c92b` reproduced all five text files at `f5c22758` and both branch tools at `286ca01f` byte for byte. Only those tools differ from the tested proposal within the three requested paths.
+- The merge added only the 12 matching Mac clean-up files. All of `origin/jackdaw-rust-upgrade` is reachable. The home checkout was clean at `b751e99e` with no ignored path collisions. The pre-cleanup tag peels to `2bd9b28b`. The archive verification and leased branch deletion are in safe order, subject to the planned idle check.
+- `git merge-tree --write-tree` succeeded with a2 at `680be479`, `2262b705` and the newer local `e2bfe7bb`. All 496 changed paths survive. No import in the changed Python files or retained scripts and tests refers to a removed module.
+- The V2 digest matches at all three applied checkpoints. The final log shows 675 passes, 571 skips, 18 failures and the existing collection error. The comparison counts that error among the 19 failures. Only the CSV audit failure cleared. I compared the committed logs without running tests. The page rebuild and intermediate test results are recorded in `checks.md` without separate applied logs in this tree.
