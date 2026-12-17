@@ -162,7 +162,7 @@ def check_fail_closed(game, hand, f_on: bool) -> None:
 
 def _play_area(game) -> list:
     """The play area's cards (jackdaw Game._view; native reads areas.play()). No fallback: a failed read raises."""
-    return list(game._view("play") or [])  # noqa: SLF001
+    return list(game.view("play") or [])
 
 
 def owns_stone(game, hand) -> bool:

@@ -115,7 +115,7 @@ class BlindRecorder(gym.Wrapper):
 
     # ---- streams
     def _hand(self, rw) -> None:
-        ls = rw.cache.game._view("last_score")  # noqa: SLF001  (jackdaw's decoded section: non-finite numbers as floats)
+        ls = rw.cache.game.view("last_score")  # (jackdaw's decoded section: non-finite numbers as floats)
         o = self._open or {}
         self._hand_no += 1
         self.hands.append({"seed": self.seed, "blind_no": o.get("blind_no", 0), "ante": o.get("ante", ""),

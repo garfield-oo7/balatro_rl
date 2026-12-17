@@ -1,0 +1,24 @@
+nat v1: 133 of 448 records differ (first: nat v1 1098000 7 0)
+    obs: 133
+    obs.hand_card: 133
+nat v2: 0 of 448 records differ
+nat v3: 0 of 440 records differ
+py v1: 43 of 149 records differ (first: py v1 1098000 7 0)
+    obs: 43
+    obs.hand_card: 43
+py v2: 0 of 149 records differ
+py v3: 0 of 136 records differ
+unseeded: 19 of 141 records differ (first: unseeded v1 0 7)
+    obs: 19
+    obs.hand_card: 19
+vec: 75 of 450 records differ (first: vec v1 7)
+    infos: 11
+    obs: 69
+    obs.hand_card: 68
+    obs.pack_card: 1
+
+nat v1 obs.hand_card: positions 11, 26, 41, 56, 71, 86, 101, 116
+py v1 obs.hand_card: positions 11, 26, 41, 56, 71, 86, 101, 116
+unseeded obs.hand_card: positions 11, 26, 41, 56, 71, 86, 101, 116
+vec obs.hand_card: positions 11, 26, 41, 56, 71, 86, 101, 116, 131, 146, 161, 176, 191, 206, 221, 236
+vec obs.pack_card: positions 15-17, 23
