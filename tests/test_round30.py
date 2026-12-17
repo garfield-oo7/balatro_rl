@@ -165,7 +165,7 @@ def test_d1_no_diff_to_native_v2_or_baseline_files_since_the_freeze_and_digests_
     for f in recorders:
         same = [subprocess.run(["git", "diff", "--quiet", c, "--", f], cwd=ROOT).returncode == 0 for c in (FREEZE, rev)]
         assert any(same), f"{f} is neither the freeze {FREEZE} nor the 1.3.0 revision {rev}"
-    v3s0 = crd.v2_sources_are_v3_s0()      # the v3 build's S0 transition (tests/closed_round_digest.py), exact commit
+    v3s0 = crd.v3_transition()             # the v3 S0 or jackdaw 1.3.0 transition (tests/closed_round_digest.py), exact
     out = subprocess.run(["git", "diff", "--stat", FREEZE, "--", *v2_files], cwd=ROOT, capture_output=True, text=True)
     assert out.returncode == 0 and (out.stdout.strip() == "" or v3s0), out.stdout + out.stderr
     nat = subprocess.run(["git", "diff", "--stat", FREEZE, "--", "native/"], cwd=ROOT, capture_output=True, text=True)

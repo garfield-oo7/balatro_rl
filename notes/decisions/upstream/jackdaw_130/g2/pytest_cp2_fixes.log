@@ -1,0 +1,526 @@
+# checkpoint 2 fixes + unit 6.5 re-pin, at the final code (bd351f0a + the 6.5 edits); py-j130, OMP/RAYON/MKL_NUM_THREADS=2
+# NOBS_FX_DIR=~/personal_projects/balatro_rl/archive/jru/native_obs/data/fx1 JRU_S2DATA=~/personal_projects/balatro_rl/archive/step4_unique/tmpdata/stage2_testdata JRU_S54DATA=~/personal_projects/balatro_rl/archive/step4_unique/tmpdata/stage2_54
+# python -m pytest -q -rs tests/test_crash_capture.py tests/test_native_E_live.py tests/test_native_F.py tests/test_native_W2.py tests/test_native_base.py tests/test_native_spaces.py tests/test_shop05_bell_guard.py tests/test_shop05_search_layer.py tests/test_shop08_a5.py tests/test_shop08_layer.py tests/test_shop08_parity.py tests/test_shop08_rule.py tests/test_shop09_aura_boundary.py tests/test_shop09_h6_chunking.py tests/test_shop09_native.py tests/test_shop09_stone_frozen.py tests/test_shop09_stone_sweep.py tests/test_shop10_lanes.py tests/test_shop13.py tests/test_shop26c_native.py tests/test_spectral_layer.py tests/test_v31_hand_cap.py tests/test_v31_launch_e1.py tests/test_v31_policy.py tests/test_v31_policy_real.py tests/test_v3_actions.py tests/test_v3_ao1.py tests/test_v3_completeness.py tests/test_v3_integration.py tests/test_v3_parity.py tests/test_v3_policy_refs.py tests/test_v3_public.py tests/test_v3_reward.py tests/test_v3_slot_gate.py tests/test_v3_stuck_pack.py tests/test_v3_trainer.py  tests/test_v3_eval.py tests/test_ao_rule.py tests/test_rs_shop_panel.py tests/test_native_eval.py tests/test_native_replay.py tests/test_joker_order_check.py tests/closed_round_digest.py tests/test_round31.py tests/test_shop26.py tests/test_shop16.py tests/test_shop22.py tests/test_round30.py tests/test_round31_dispatch.py tests/test_round29.py tests/test_round33_shadow.py tests/test_round28.py tests/test_round27.py tests/test_shop14.py tests/test_shop25.py tests/test_round33_run.py tests/test_shop21.py tests/test_shop11.py
+..........ss.............................ssss........................... [  3%]
+..........................................................ssssssssssssss [  7%]
+ssssssssss......ssssssssssssssssssssssssssssssssssssssssss.sssssss...... [ 11%]
+..........s.s.s..........sssss.sss.s.................................... [ 15%]
+.............................sssssss.................................... [ 19%]
+..................................................ssssssssssssssssssss.. [ 22%]
+............................................sss......................... [ 26%]
+........................................................................ [ 30%]
+........................................................................ [ 34%]
+........................................................................ [ 38%]
+........................................................................ [ 41%]
+......................................s.........s....................... [ 45%]
+........................................................................ [ 49%]
+.......ss............................................................... [ 53%]
+.................................................................ssssss. [ 57%]
+.ssssssssssssssssss..ssssssssss....s.ss................................. [ 60%]
+....................................sssssssss.ss..Fss..............s..s. [ 64%]
+..........s.................F.ss...........s............................ [ 68%]
+........................................................................ [ 72%]
+sss..s............F....s................................................ [ 76%]
+.......................................sss........................FF.ssF [ 80%]
+..F...Fsss...........................sss............F................... [ 83%]
+.............Fsssss.....ss.............................................. [ 87%]
+........................................................................ [ 91%]
+........s....ssss...........ss.............s...................ss....... [ 95%]
+..................................................sssssssssss........s.. [ 99%]
+.................                                                        [100%]
+=================================== FAILURES ===================================
+_______________________ test_run_job_refuses_builder_off _______________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x110aa1cc0>
+
+    def test_run_job_refuses_builder_off(monkeypatch):
+        import rust_shop_panel as rsp
+        monkeypatch.setattr(rao, "RB_BUILDER", False)
+>       with pytest.raises(SystemExit, match="RB_BUILDER False is not the frozen RB"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'RB_BUILDER False is not the frozen RB'
+E         Actual message: 'runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip: no training manifest /Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/manifest.json (shop10: a shop10v identity is bound to it)'
+
+tests/test_shop22.py:534: AssertionError
+_______ test_worker_checks_admission_before_reset_and_before_cached_rows _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x110aa1f60>
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-496/test_worker_checks_admission_b0')
+
+    def test_worker_checks_admission_before_reset_and_before_cached_rows(monkeypatch, tmp_path):
+        """Review r1 finding 8: an inadmissible worker job (the DC arm on spent deal 980010 without an admission; no
+        reserved deal is touched) is refused before env.reset and before any cached row is accepted. Stubs only: no game."""
+        import balatro_wrappers as bw
+        monkeypatch.delenv(rss.ROUND30_ADMISSION_ENV, raising=False)
+        calls = []
+    
+        class Env:
+            def reset(self, seed=None):
+                calls.append(seed)
+                raise AssertionError("reset reached")
+    
+        inner = type("I", (), {"_max_steps": 600})()
+        monkeypatch.setattr(bw, "run_wrapper_of", lambda e: type("R", (), {"env": type("C", (), {"_inner": inner})()})())
+        ctrl = rss.ShopController(TREAT, agent="shop13c_s1+ov2")
+        with pytest.raises(SystemExit):
+            rss.play_seed(Env(), None, ctrl, 980010)
+        assert calls == []
+        # a cached line for the same inadmissible game is refused before it is accepted (and before the model loads)
+        a1 = "shop13c_s1+ov2"
+        model_path, flags = rsp.agent_row(a1)
+        th = asdict(rss.THRESHOLDS)
+>       line = {"row": {"seed": 980010}, "thresholds": th, "identity": rsp.identity(model_path, flags, TREAT),
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                **{k: [] for k in rsp.arm_streams(TREAT, flags)}, "events": [], "seconds": 1.0}
+
+tests/test_round30.py:669: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/rust_shop_panel.py:314: in identity
+    check_trained_version(model_path)
+scripts/rust_shop_panel.py:295: in check_trained_version
+    got = manifest_obs_version(model_path, root)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+model_path = 'runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip'
+root = None
+
+    def manifest_obs_version(model_path: str, root: Path | None = None) -> str:
+        """The obs version the training manifest beside the model records: `args.obs_version` (v1 by absence, as the trainer
+        writes it) and `engine.obs_version` (native provenance, v1 by absence) must agree, in the first launch and in every
+        recovery entry; a missing or unreadable manifest refuses (SystemExit)."""
+        mp = training_run_dir(model_path, root) / "manifest.json"
+        if not mp.exists():
+>           raise SystemExit(f"{model_path}: no training manifest {mp} (shop10: a shop10v identity is bound to it)")
+E           SystemExit: runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip: no training manifest /Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/manifest.json (shop10: a shop10v identity is bound to it)
+
+scripts/rust_shop_panel.py:268: SystemExit
+___________________ test_checker_reference_worlds_and_lists ____________________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-496/test_checker_reference_worlds_0')
+
+    def test_checker_reference_worlds_and_lists(tmp_path):
+        """Against the pinned Round 27 archive (read only): the Stage A world is 1,800 pairs, each once, provenance equal
+        to fill.csv; 697 eligible (310 played, 387 fills) = the committed pairs.tsv; lists 727 / 36; smoke 7 / 7 / 6 plus 4
+        LHF-ineligible Round 27 skip pairs (of 30), extension 7 / 7 / 6."""
+        import round29_check as C
+        if not (C.ARCHIVE / "sha256.txt").exists():
+            pytest.skip("Round 27 archive absent")
+        pins = tmp_path / "pins.sha256"
+>       assert C.main(["pin-archive", "--out", str(pins)]) == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = <function main at 0x11c8911c0>(['pin-archive', '--out', '/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-496/test_checker_reference_worlds_0/pins.sha256'])
+E        +    where <function main at 0x11c8911c0> = <module 'round29_check' from '/Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/scripts/round29_check.py'>.main
+
+tests/test_round29.py:2107: AssertionError
+----------------------------- Captured stdout call -----------------------------
+from_mac/B01_control/results.json: file None, archive list None
+from_mac/B01_treatment/results.json: file None, archive list None
+from_mac/B02_control/results.json: file None, archive list None
+from_mac/B02_treatment/results.json: file None, archive list None
+from_mac/B03_control/results.json: file None, archive list None
+from_mac/B03_treatment/results.json: file None, archive list None
+from_mac/B04_control/results.json: file None, archive list None
+from_mac/B04_treatment/results.json: file None, archive list None
+from_mac/B05_control/results.json: file None, archive list None
+from_mac/B05_treatment/results.json: file None, archive list None
+from_mac/B06_control/results.json: file None, archive list None
+from_mac/B06_treatment/results.json: file None, archive list None
+from_mac/B07_control/results.json: file None, archive list None
+from_mac/B07_treatment/results.json: file None, archive list None
+from_mac/B08_control/results.json: file None, archive list None
+from_mac/B08_treatment/results.json: file None, archive list None
+from_mac/B09_control/results.json: file None, archive list None
+from_mac/B09_treatment/results.json: file None, archive list None
+from_mac/B10_control/results.json: file None, archive list None
+from_mac/B10_treatment/results.json: file None, archive list None
+from_mac/B11_control/results.json: file None, archive list None
+from_mac/B11_treatment/results.json: file None, archive list None
+from_mac/B12_control/results.json: file None, archive list None
+from_mac/B12_treatment/results.json: file None, archive list None
+from_mac/stageA_treatment/results.json: file None, archive list None
+pin-archive: FAIL (nothing written)
+_________________________ test_lists_1_on_the_archive __________________________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-496/test_lists_1_on_the_archive0')
+
+    def test_lists_1_on_the_archive(tmp_path):
+        """The Stage 1 pool from the pinned raw outs equals the two TSVs: 353 + 35 = 388 pairs (130 / 116 / 142)."""
+        if not (ARCHIVE / "sha256.txt").exists():
+            pytest.skip("Round 27 archive absent")
+>       assert r28.main(["lists-1", "--out", str(tmp_path)]) == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = <function main at 0x111254d60>(['lists-1', '--out', '/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-496/test_lists_1_on_the_archive0'])
+E        +    where <function main at 0x111254d60> = r28.main
+
+tests/test_round28.py:1299: AssertionError
+----------------------------- Captured stdout call -----------------------------
+from_mac/B01_treatment/results.json: file None, archive list None
+from_mac/B02_treatment/results.json: file None, archive list None
+from_mac/B03_treatment/results.json: file None, archive list None
+from_mac/B04_treatment/results.json: file None, archive list None
+from_mac/B05_treatment/results.json: file None, archive list None
+from_mac/B06_treatment/results.json: file None, archive list None
+from_mac/B07_treatment/results.json: file None, archive list None
+from_mac/B08_treatment/results.json: file None, archive list None
+from_mac/B09_treatment/results.json: file None, archive list None
+from_mac/B10_treatment/results.json: file None, archive list None
+from_mac/B11_treatment/results.json: file None, archive list None
+from_mac/B12_treatment/results.json: file None, archive list None
+from_mac/stageA_treatment/results.json: file None, archive list None
+from_mac/smoke_treatment/results.json: file None, archive list None
+from_mac/smoke_control/results.json.gz: file None, archive list None
+lists-1: FAIL (archive files differ from archive/round27/sha256.txt; nothing written)
+___________________ test_smoke1_references_pinned_and_split ____________________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-496/test_smoke1_references_pinned_0')
+
+    def test_smoke1_references_pinned_and_split(tmp_path):
+        """Sol code review MUST-FIX 4: both Mac smoke references pass their own pins and stream presence with the 11 / 9
+        split; a changed model pin or a missing stream on the RR control fails."""
+        if not (ARCHIVE / "sha256.txt").exists():
+            pytest.skip("Round 27 archive absent")
+>       arch = _smoke_archive(tmp_path)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_round28.py:1328: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_round28.py:1312: in _smoke_archive
+    doc, raw = c22.read_results_file(ARCHIVE / p)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/shop22_check.py:196: in read_results_file
+    raw = Path(p).read_bytes()
+          ^^^^^^^^^^^^^^^^^^^^
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/pathlib/_abc.py:625: in read_bytes
+    with self.open(mode='rb') as f:
+         ^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/Users/garfield007/personal_projects/balatro_rl/archive/round27/from_mac/smoke_treatment/results.json')
+mode = 'rb', buffering = -1, encoding = None, errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/Users/garfield007/personal_projects/balatro_rl/archive/round27/from_mac/smoke_treatment/results.json'
+
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+________________________ test_smoke1_is_the_linux_smoke ________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x11129dbe0>
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-496/test_smoke1_is_the_linux_smoke0')
+
+    def test_smoke1_is_the_linux_smoke(monkeypatch, tmp_path):
+        """Sol r2 finding 1: Mac games under a Mac manifest pass every smoke-1 gate, so `smoke1 --platform mac` is refused
+        and the same out fails pins under the default Linux platform: no receipt either way. A Linux PASS receipt binds the
+        platform and the smoke 1 out's sha256."""
+        if not (ARCHIVE / "sha256.txt").exists():
+            pytest.skip("Round 27 archive absent")
+>       o = _mac_smoke_out()
+            ^^^^^^^^^^^^^^^^
+
+tests/test_round28.py:1458: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_round28.py:1432: in _mac_smoke_out
+    t, _ = c22.read_results_file(ARCHIVE / r28.SMOKE_TREATMENT)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/shop22_check.py:196: in read_results_file
+    raw = Path(p).read_bytes()
+          ^^^^^^^^^^^^^^^^^^^^
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/pathlib/_abc.py:625: in read_bytes
+    with self.open(mode='rb') as f:
+         ^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/Users/garfield007/personal_projects/balatro_rl/archive/round27/from_mac/smoke_treatment/results.json')
+mode = 'rb', buffering = -1, encoding = None, errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/Users/garfield007/personal_projects/balatro_rl/archive/round27/from_mac/smoke_treatment/results.json'
+
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+______________ test_rr_firings_anchor_to_ao_and_cash_joker_holds _______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x110814980>
+
+    def test_rr_firings_anchor_to_ao_and_cash_joker_holds(monkeypatch):
+        """Sol r2 finding 3 on an archived game: it passes every per-game gate; moving its exit-23 firing to step 165 with
+        22 blinds, or relabelling its floor stop cash_joker with the run counters, removes the pair from the Stage 2 list
+        and must fail the exits gate (RR's entry + its steps is AO's entry at the same visit; a cash_joker stop holds Bull
+        or Bootstraps on its last look)."""
+        if not (ARCHIVE / "sha256.txt").exists():
+            pytest.skip("Round 27 archive absent")
+>       g = _archived_trigger()
+            ^^^^^^^^^^^^^^^^^^^
+
+tests/test_round28.py:1579: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_round28.py:1567: in _archived_trigger
+    doc, _ = c22.read_results_file(ARCHIVE / "from_mac/B01_treatment/results.json")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/shop22_check.py:196: in read_results_file
+    raw = Path(p).read_bytes()
+          ^^^^^^^^^^^^^^^^^^^^
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/pathlib/_abc.py:625: in read_bytes
+    with self.open(mode='rb') as f:
+         ^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/Users/garfield007/personal_projects/balatro_rl/archive/round27/from_mac/B01_treatment/results.json')
+mode = 'rb', buffering = -1, encoding = None, errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/Users/garfield007/personal_projects/balatro_rl/archive/round27/from_mac/B01_treatment/results.json'
+
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+_____________________ test_run_job_refuses_a_changed_rr78 ______________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x11129cc90>
+
+    def test_run_job_refuses_a_changed_rr78(monkeypatch):
+        import rust_shop_panel as rsp
+        monkeypatch.setattr(rao, "RR_ACTIVE", rao.RRConfig(max_rerolls=0))
+>       with pytest.raises(SystemExit, match="not the frozen RR"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'not the frozen RR'
+E         Actual message: 'runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip: no training manifest /Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/manifest.json (shop10: a shop10v identity is bound to it)'
+
+tests/test_round27.py:64: AssertionError
+_____________________ test_stage_a_lists_from_the_archive ______________________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-496/test_stage_a_lists_from_the_ar0')
+
+    def test_stage_a_lists_from_the_archive(tmp_path):
+        """The Stage A lists on the real archive: 1,148 eligible pairs equal to stageA_pairs.tsv, 48 reruns, 30 skips."""
+        if not (ARCHIVE / "sha256.txt").exists():
+            pytest.skip("shop25 archive absent")
+        pins = tmp_path / "pins.sha256"
+>       assert rc.main(["pin-archive", "--set", "stageA", "--archive", str(ARCHIVE), "--out", str(pins)]) == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = <function main at 0x111261080>(['pin-archive', '--set', 'stageA', '--archive', '/Users/garfield007/personal_projects/balatro_rl/archive/shop25', '--out', ...])
+E        +    where <function main at 0x111261080> = rc.main
+
+tests/test_round27.py:500: AssertionError
+----------------------------- Captured stdout call -----------------------------
+from_mac/B01_mac_964000/results.json.gz: file None, recorded 2b19c6ec6f33e21d716104da3f8a328626d69ebbd4d9679df8746808091d5424, archive list None
+from_mac/B02_mac_964050/results.json.gz: file None, recorded d6e01bcbcb06e065166426d14c255eccf0b628ed45ac71d4cfb0ff515eda22bf, archive list None
+from_mac/B03_mac_964100/results.json.gz: file None, recorded 5c578ce385f743069032ab036b55ee9905e759e081c90dde2c2baab0183266e2, archive list None
+from_mac/B04_mac_964150/results.json.gz: file None, recorded 6083f673cba8d9d5588c8a1721f058ea4520d31c4ae200604e9877b365f29bce, archive list None
+from_mac/B05_mac_964200/results.json.gz: file None, recorded 0d9309a777a8470c2b07b8dfba77d54fdf96a700113fae33919990f9feee3786, archive list None
+from_mac/B06_mac_964250/results.json.gz: file None, recorded f4597dd00bf5035896d892fab2499a95832ae64f2fb2180ee2da577a38d4dc68, archive list None
+from_mac/B07_mac_964300/results.json.gz: file None, recorded 36bb3eb21aabaa2c6722fba0ce50dd4c9c9cfc418765f26c081ab7f27c5aa9e6, archive list None
+from_mac/B08_mac_964350/results.json.gz: file None, recorded d71f03114c29957bee263b0d457aca462e811225b53d7e5c61c2fc1300a39ed3, archive list None
+from_mac/B09_mac_964400/results.json.gz: file None, recorded 41203e55902afa95656ecd1e67607a010c0e5623b17fd4a42136db512fae06e8, archive list None
+from_mac/B10_mac_964410/results.json.gz: file None, recorded c2592b215e8331b8763679e8572063067ffd08109b38023863ac3fcb2ab52c69, archive list None
+from_mac/B11_mac_964420/results.json.gz: file None, recorded 855b5cd049535aab5fb823c1a44eec47eeb81d2502ae170472096e337fbe85fa, archive list None
+from_mac/B12_mac_964500/results.json.gz: file None, recorded cf3effe67967a68993e8a095532867ff3e9e441dcf0c1ff43a7d3f9fc15d8f00, archive list None
+from_mac/B13_mac_964550/results.json.gz: file None, recorded f05379eb565083e1f15324ab7c89cf8195870c7455a5ef40404d5667edeeea98, archive list None
+from_mac/B14_mac_964600/results.json.gz: file None, recorded d3ae43933e47255eefce9432b3ed9a31bd3b0b27768baf0cb5a1ceedeb84c57a, archive list None
+from_mac/B15_mac_964650/results.json.gz: file None, recorded 3a84e1cd9599fd31f668291ab5a6cc034cc8e8fed321620d4281031a7c70a9b9, archive list None
+from_mac/B16_mac_964700/results.json.gz: file None, recorded 55561e21a9617c0680f739089476dbf9b012d938bec798b6ac883a52c9ef86f3, archive list None
+from_mac/B17_mac_964750/results.json.gz: file None, recorded 99d8f3167446039b7e1670a81536fccad3dabe68a7ad37b8b62b3a790429952f, archive list None
+from_mac/B18_mac_964800/results.json.gz: file None, recorded 39a8a6909a0723ed3e9b635259dc4afc1bdee3f1fbbe03b9cea9e56d81b2e706, archive list None
+from_mac/B19_mac_964850/results.json.gz: file None, recorded 059321091b232c3f2ee3f554835a19d711ab0ce00dd353a0bf345f67905bd147, archive list None
+from_mac/B20_mac_964900/results.json.gz: file None, recorded f605e842f51c66e7b0c41d29d24883228c20dfc650a538f23259cc0d33d0205d, archive list None
+from_mac/B21_mac_964950/results.json.gz: file None, recorded d25ef7bede94ab7707aff98b123c5ffb04b2f9d040ea718e693d077246809192, archive list None
+from_mac/B22_mac_965000/results.json.gz: file None, recorded 9ee92b9af433e87ffff1b5268767afa529b0e20dee96f02f5f81559649c3362f, archive list None
+out/B23_linux_965050/results.json.gz: file None, recorded ce9fe951b315582510b5221e7ff4886e77113c8a610d568ebb01e0306afc71b8, archive list None
+out/B24_linux_965100/results.json.gz: file None, recorded 71ea1d706709dc1203d16a7a935dc66d2841c5a299d5c9f938527ca1872c0482, archive list None
+out/B25_linux2_965150/results.json.gz: file None, recorded 66e53d97e16cfa9e5fcdde347706b6b14b29e04ecb386b1db08d8d2e22e28e80, archive list None
+out/B26_linux_965200/results.json.gz: file None, recorded 5184ddfbcc6023aa8a2dec94dfe3f644b442f7a8e2030160f71e8907e6810cbf, archive list None
+pin-archive: FAIL (26 files; nothing written)
+______________________ test_run_job_refuses_a_changed_rr _______________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x110744830>
+
+    def test_run_job_refuses_a_changed_rr(monkeypatch):
+        import rust_shop_panel as rsp
+        monkeypatch.setattr(rao, "RR_ACTIVE", rao.RRConfig(max_rerolls=0))
+>       with pytest.raises(SystemExit, match="not the frozen RR"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'not the frozen RR'
+E         Actual message: 'runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip: no training manifest /Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/manifest.json (shop10: a shop10v identity is bound to it)'
+
+tests/test_shop25.py:198: AssertionError
+=============================== warnings summary ===============================
+tests/test_native_W2.py::test_obscompat_rebuild_with_huge_ints
+  /Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/scripts/obs_compat.py:259: RuntimeWarning: overflow encountered in cast
+    v[13] = r.hands_left / 10.0                                  # H
+
+tests/test_shop05_search_layer.py::test_layer_masks_counts_per_env_and_resets_at_episode_end
+tests/test_shop05_search_layer.py::test_env_method_indices_and_plain_methods_pass_through
+tests/test_shop05_search_layer.py::test_taking_nextround_while_bound_fails_loudly
+tests/test_shop05_search_layer.py::test_pack_and_new_visit_semantics_match_the_counter
+  /Users/garfield007/personal_projects/balatro_rl/.venvs/py-j130/lib/python3.13/site-packages/stable_baselines3/common/vec_env/base_vec_env.py:78: UserWarning: The `render_mode` attribute is not defined in your environment. It will be set to None.
+    warnings.warn("The `render_mode` attribute is not defined in your environment. It will be set to None.")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [2] tests/test_native_E_live.py:102: NOBS_E_CKPT_DIR not set
+SKIPPED [2] tests/test_native_F.py:331: no checkpoint in /Users/garfield007/jru/stage2_1113/ckpt
+SKIPPED [2] tests/test_native_F.py:338: no checkpoint in /Users/garfield007/jru/stage2_1113/ckpt
+SKIPPED [1] tests/test_shop05_search_layer.py:133: runs/shop02_s1/final.zip not in this checkout
+SKIPPED [14] tests/test_shop08_a5.py:333: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:385: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:399: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:419: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:433: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:493: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [4] tests/test_shop08_a5.py:501: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [6] tests/test_shop08_a5.py:590: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:617: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [16] tests/test_shop08_a5.py:705: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [16] tests/test_shop08_a5.py:719: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:727: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_layer.py:279: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_layer.py:292: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [3] tests/test_shop08_parity.py:119: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [3] tests/test_shop08_parity.py:125: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_parity.py:131: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [2] tests/test_shop09_aura_boundary.py:163: jackdaw >= 1.3.0: the Python lane offers Aura on editioned cards (compat_env.py:347 has no Aura guard); Python lane retired (owner, 17 Dec 2026)
+SKIPPED [1] tests/test_shop09_aura_boundary.py:179: jackdaw >= 1.3.0: the Python lane offers Aura on editioned cards (compat_env.py:347 has no Aura guard); Python lane retired (owner, 17 Dec 2026)
+SKIPPED [9] tests/test_shop09_native.py:72: jackdaw >= 1.3.0: v1 leak fixed upstream (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/repin.md)
+SKIPPED [7] tests/test_shop09_native.py:208: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop10_lanes.py:481: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [2] tests/test_shop10_lanes.py:494: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:509: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:527: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [6] tests/test_shop10_lanes.py:534: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:547: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:560: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:582: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:590: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:598: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:604: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:611: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:618: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:625: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [2] tests/test_spectral_layer.py:581: runs/shop02_s1/final.zip not in this checkout
+SKIPPED [1] tests/test_spectral_layer.py:627: model not in this checkout
+SKIPPED [1] tests/test_v3_trainer.py:254: this NativeVecEnv has reward_mode (S0 merged)
+SKIPPED [1] tests/test_v3_trainer.py:336: this NativeVecEnv has hand_cap (Track N merged)
+SKIPPED [1] tests/test_rs_shop_panel.py:59: runs/shop02_s1/final.zip not copied into this checkout
+SKIPPED [1] tests/test_rs_shop_panel.py:76: runs/shop02_s1/final.zip not copied into this checkout
+SKIPPED [1] tests/test_shop26.py:83: model absent
+SKIPPED [1] tests/test_shop26.py:91: model absent
+SKIPPED [1] tests/test_shop26.py:107: model absent
+SKIPPED [1] tests/test_shop26.py:114: model absent
+SKIPPED [1] tests/test_shop26.py:127: model absent
+SKIPPED [1] tests/test_shop26.py:160: engine source absent
+SKIPPED [1] tests/test_shop26.py:190: model absent
+SKIPPED [1] tests/test_shop26.py:201: model absent
+SKIPPED [1] tests/test_shop26.py:209: model absent
+SKIPPED [1] tests/test_shop26.py:218: model absent
+SKIPPED [1] tests/test_shop26.py:225: model absent
+SKIPPED [1] tests/test_shop26.py:231: model absent
+SKIPPED [1] tests/test_shop26.py:239: model absent
+SKIPPED [1] tests/test_shop26.py:246: model absent
+SKIPPED [1] tests/test_shop26.py:258: model absent
+SKIPPED [1] tests/test_shop26.py:278: model absent
+SKIPPED [1] tests/test_shop26.py:288: model absent
+SKIPPED [1] tests/test_shop26.py:299: model absent
+SKIPPED [1] tests/test_shop26.py:334: model absent
+SKIPPED [1] tests/test_shop26.py:343: model absent
+SKIPPED [1] tests/test_shop26.py:353: model absent
+SKIPPED [1] tests/test_shop26.py:360: model absent
+SKIPPED [1] tests/test_shop26.py:366: model absent
+SKIPPED [1] tests/test_shop26.py:372: model absent
+SKIPPED [1] tests/test_shop26.py:424: model absent
+SKIPPED [1] tests/test_shop26.py:460: model absent
+SKIPPED [1] tests/test_shop26.py:478: model absent
+SKIPPED [1] tests/test_shop26.py:511: model absent
+SKIPPED [1] tests/test_shop26.py:520: model absent
+SKIPPED [1] tests/test_shop26.py:531: model absent
+SKIPPED [1] tests/test_shop26.py:550: model absent
+SKIPPED [1] tests/test_shop26.py:556: model absent
+SKIPPED [1] tests/test_shop26.py:582: model absent
+SKIPPED [1] tests/test_shop26.py:607: model absent
+SKIPPED [1] tests/test_shop26.py:763: jackdaw >= 1.3.0 (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/): Stage B's frozen CODE_FILES predate native_eval.py, which run_job now imports; closed round, pinned list kept
+SKIPPED [1] tests/test_shop26.py:810: model absent
+SKIPPED [1] tests/test_shop26.py:834: model absent
+SKIPPED [1] tests/test_shop22.py:281: model absent
+SKIPPED [1] tests/test_shop22.py:303: model absent
+SKIPPED [1] tests/test_shop22.py:337: model absent
+SKIPPED [6] tests/test_shop22.py:343: model absent
+SKIPPED [1] tests/test_shop22.py:413: model absent
+SKIPPED [1] tests/test_shop22.py:445: model absent
+SKIPPED [1] tests/test_shop22.py:556: model absent
+SKIPPED [1] tests/test_shop22.py:575: model absent
+SKIPPED [1] tests/test_shop22.py:998: model absent
+SKIPPED [1] tests/test_round30.py:183: the frozen shop13c finals are not in runs/ on this machine
+SKIPPED [1] tests/test_round30.py:349: the frozen shop13c finals are not in runs/ on this machine
+SKIPPED [1] tests/test_round30.py:685: the frozen shop13c finals are not in runs/ on this machine
+SKIPPED [1] tests/test_round30.py:749: the frozen shop13c finals are not in runs/ on this machine
+SKIPPED [1] tests/test_round31_dispatch.py:288: jackdaw >= 1.3.0 (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/): Round 31 pinned the official 0.2.3 wheel without the score API; closed round, pins kept
+SKIPPED [1] tests/test_round29.py:1162: model absent (the manifest hashes it)
+SKIPPED [1] tests/test_round29.py:1355: model absent (the manifest hashes it)
+SKIPPED [1] tests/test_round29.py:1399: model absent (the manifest hashes it)
+SKIPPED [1] tests/test_round29.py:1564: archived Round 28 smoke control absent
+SKIPPED [1] tests/test_round29.py:2347: model absent
+SKIPPED [1] tests/test_round28.py:721: model absent (the manifest hashes it)
+SKIPPED [1] tests/test_round28.py:808: model absent (the manifest hashes it)
+SKIPPED [1] tests/test_round28.py:832: model absent (identity reads it)
+SKIPPED [2] tests/test_round28.py:1410: plays B1: runs only in smoke 2 (ROUND28_SMOKE2=1), after smoke 1
+SKIPPED [1] tests/test_round27.py:100: model absent
+SKIPPED [1] tests/test_round27.py:115: model absent
+SKIPPED [1] tests/test_round27.py:125: model absent
+SKIPPED [1] tests/test_round27.py:221: model absent (the manifest hashes it)
+SKIPPED [1] tests/test_round27.py:264: model absent (the manifest hashes it)
+SKIPPED [1] tests/test_round27.py:285: model absent (the manifest hashes it)
+SKIPPED [1] tests/test_shop25.py:258: model absent
+SKIPPED [1] tests/test_shop25.py:279: model absent
+SKIPPED [1] tests/test_shop25.py:297: model absent
+SKIPPED [1] tests/test_shop25.py:338: model absent
+SKIPPED [1] tests/test_shop25.py:354: model absent
+SKIPPED [1] tests/test_round33_run.py:111: needs shop26c2p1_s1's final.zip in runs/
+SKIPPED [1] tests/test_round33_run.py:125: needs shop26c2p1_s1's final.zip in runs/
+SKIPPED [1] tests/test_round33_run.py:801: the synthetic run_job reaches the workers by fork only
+SKIPPED [1] tests/test_round33_run.py:871: needs shop26c2p1_s1's final.zip in runs/
+SKIPPED [2] tests/test_round33_run.py:920: the synthetic run_job reaches the workers by fork only
+SKIPPED [1] tests/test_round33_run.py:955: the synthetic run_job reaches the workers by fork only
+SKIPPED [1] tests/test_round33_run.py:1255: needs shop26c2p1_s1's final.zip in runs/
+SKIPPED [1] tests/test_round33_run.py:1270: needs shop26c2p1_s1's final.zip in runs/
+SKIPPED [1] tests/test_round33_run.py:1470: the Linux host rule reads CLOCK_BOOTTIME and /proc boot_id; it runs on Linux only (round33_watchdog.MAC follows the platform)
+SKIPPED [1] tests/test_round33_run.py:1728: the Linux host rule reads CLOCK_BOOTTIME and /proc boot_id; it runs on Linux only (round33_watchdog.MAC follows the platform)
+SKIPPED [1] tests/test_round33_run.py:1742: the Linux host rule reads CLOCK_BOOTTIME and /proc boot_id; it runs on Linux only (round33_watchdog.MAC follows the platform)
+SKIPPED [1] tests/test_shop21.py:158: model absent
+SKIPPED [1] tests/test_shop21.py:188: model absent
+SKIPPED [1] tests/test_shop21.py:214: model absent
+SKIPPED [1] tests/test_shop21.py:230: model absent
+SKIPPED [1] tests/test_shop21.py:242: model absent
+SKIPPED [1] tests/test_shop21.py:252: model absent
+SKIPPED [1] tests/test_shop21.py:280: model absent
+SKIPPED [1] tests/test_shop21.py:315: model absent
+SKIPPED [1] tests/test_shop21.py:324: model absent
+SKIPPED [1] tests/test_shop21.py:338: model absent
+SKIPPED [1] tests/test_shop21.py:375: model absent
+SKIPPED [1] tests/test_shop21.py:592: model absent
+10 failed, 1653 passed, 226 skipped, 5 warnings in 346.30s (0:05:46)
