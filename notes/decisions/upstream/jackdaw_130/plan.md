@@ -13,6 +13,29 @@ engine." The Python lane (official wheel plus our Python wrappers) is not upgrad
 No-AO baseline included. The game-for-game check is dropped. Upgrade work starts only when the owner says so.
 Sections and units below that upgrade or use the Python lane are superseded; rewrite them when work starts.
 
+## Build order, Rust lane only (current, 17 Dec)
+
+The owner's go came at about 10:20 SGT on 17 Dec, after the L and S tests finished. This list replaces section 9.
+The Python lane is retired (owner, 03:05 SGT): G3, G6, the Aura guard in `compat_env.py` and the score-route work
+in the evaluation workers are dropped. G1, G2 (native lane), G4, G5 and G7 stay. Builds and tests run in the day;
+the smoke, training and evaluation need the night window and the owner's approval.
+
+| Unit | Work | Check at the end |
+|---|---|---|
+| 0 | G1 references on 0.2.3, on this head, in `py-v3co`, before any rebuild | Done 17 Dec: golden 2,361 records, sha256 2246e65b, identical to the base; lossless dump `archive/upstream_jackdaw/g1/lossless_023.jsonl.gz` (sha256 236e874e); `base_fixtures` 0 differences outside the excluded columns, `O_fixtures` 0 of 866,680 values; `cargo test --release` 18 of 18 binaries pass; Python tests in `g1/pytest_023.log`. Files in `g1/` |
+| 1 | Create `py-j130` (section 2) with the 1.3.0 wheel from `.venvs/wheels/` | wheel sha256 8c0598e5; `import balatro_wrappers` works (the trainer imports `jackdaw.env.*` at `balatro_wrappers.py:63,74-75`, so the wheel stays installed as a library even though no game is played through it) |
+| 2 | Native lane: move `native/third_party/jackdaw` aside to `native/third_party/jackdaw-cb107f4` (nothing deleted; its removal goes to the owner as a path list); clone v1.3.0 from `archive/upstream_jackdaw/jackdaw_v1.3.0_8a26e59a.bundle`; `fetch_jackdaw.sh` SHA; `JACKDAW_SHA`; the two one-line fixes; `Cargo.lock`; build into `py-j130` | `cargo check --all-targets` with both feature sets; `cargo test --release` against unit 0 (expected red: `base_fixtures`, `O_fixtures`, from the v1 encoder); E_inject 8 of 8; module sha256 recorded. From here `py-v3co` loads the 1.3.0 module and is not used again |
+| 3 | Python code the Rust lane still runs: `_view` to `view` at the sites on the trainer, scoring and recorder paths (`rust_score.py:609-628`, `public_view.py:165`, `blind_recorder.py:118`); `OFFICIAL_WHEELS` gains 1.3.0; `requirements-rust.txt` | the unit 5 tests pass on 1.3.0 |
+| 4 | G2 on the native lane: golden and lossless dump on 1.3.0, every difference explained in `repin.md`. Python-route records in the golden script are informational only | only the expected v1 columns and the v3 boss-round inputs differ |
+| 5 | G4 re-pin, G5 tests, G7 identity. Tests that compare against the Python lane (lockstep parity) skip with a reason naming the 17 Dec decision; no test file is deleted without a path list | all listed tests pass or skip with a reason |
+| 6 | The scoring adapter: `v3_eval` plays on the native route, and the same recorders read the native game through the adapter. Then the joker-order check, on the native route. **Both land before the baseline trains**: the code digest hashes every native `.rs` file and 12 Python files (`public_view.py:617-640`), and `v3_eval` refuses a model whose digest differs (`v3_eval.py:294-301`), so a later change to any of them would lock out the baseline's models | unit tests for the adapter (recorder rows against the native game's own state: blinds beaten, hands, game end) and for the joker-order check (on/off gives identical games; the shortcut equals the full search up to 6 jokers) |
+| 7 | Checklist leftovers (section 4): tests and scripts that assert 0.2.3, data folders, results page | each item ticked with its commit |
+| 8 | The baseline's job copy, venv and launch scripts (section 7, scoring on the native route); one fresh blocker-only review | `prelaunch_check.sh` and the dry run pass |
+| 9 | **Smoke (owner's approval, night)**: short training and a panel on about 10 non-panel deals | manifest shows `runs/jackdaw_1.3.0`, the new digest, `JACKDAW_SHA` 8a26e59a; the panel runs end to end on the adapter |
+| 10 | **Train the No-AO baseline to 30M (owner's approval each night)**; 2 nights | 3 finals verified in `artifacts.jsonl` |
+| 11 | **Evaluate on the native route (owner's approval)**: V3_DEV, 1,000 deals per copy, arm V3, joker-order check on | panel validity; `ao_check` shows no AO; this is the baseline's result |
+| 12 | The 10-minute speed trial (owner's approval) before deciding on pairs (decision 3) | steps/s per copy with 6 copies, memory |
+
 ## Decision needed
 
 Owner, 17 Dec about 00:30 SGT: items 1 to 4 accepted as recommended. Item 5 waits until the L and S analysis is
@@ -443,7 +466,7 @@ Notes:
   - Joker moves: 61% at 0.25, 29% at 1.
 - The speed of the move versions themselves is not measured.
 
-## 9. Build order, with a check at the end of each unit
+## 9. Build order, with a check at the end of each unit (superseded by "Build order, Rust lane only" above)
 
 The build starts on 17 Dec, after L and S (`decisions.md:43`). Builds and tests run in the day. Training and
 evaluation run only with your approval (AGENTS.md, Compute).

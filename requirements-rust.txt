@@ -1,14 +1,11 @@
-# Candidate environment for jackdaw 0.2.3 (Rust), the first Rust campaign's training env (plan Stage 4, minimal;
-# notes/decisions/rust_port/first_campaign/plan.md). requirements.txt stays the 42404f6 pin until Stage 6.
+# Environment for jackdaw 1.3.0 (Rust), from the 1.3.0 upgrade (notes/decisions/upstream/jackdaw_130/plan.md, 17 Dec
+# 2026). The 0.2.3 setup is in requirements-rust-023.txt, for re-checking older results on an older checkout.
 # Install (uv checks the #sha256 fragment and refuses a wheel with another hash):
-#   uv venv py-rust023 --python 3.13 && uv pip install --python py-rust023/bin/python -r requirements-rust.txt
-# Linux CPU-only torch as in requirements.txt:
-#   uv pip install --python py-rust023/bin/python --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1+cpu"
-# The wheels are the official v0.2.3 release; the release publishes no digests, so the hashes are the files downloaded
-# independently on both machines (mac_setup.md). balatro_wrappers.OFFICIAL_WHEELS holds the same two hashes and every
-# training manifest records the installed wheel's (engine.official).
-jackdaw @ https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.2.3/jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl#sha256=07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8 ; sys_platform == "linux" and platform_machine == "x86_64"
-jackdaw @ https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.2.3/jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl#sha256=cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1 ; sys_platform == "darwin" and platform_machine == "arm64"
+#   uv venv .venvs/py-j130 --python 3.13 && uv pip install --python .venvs/py-j130/bin/python -r requirements-rust.txt
+# The wheel is the official v1.3.0 release; a copy is kept in .venvs/wheels/. Only the macOS arm64 wheel is listed:
+# the Linux box is retired (AGENTS.md). Games are played on our own crate (native/), not through this wheel; it is
+# installed because the trainer imports jackdaw.env, and balatro_wrappers.OFFICIAL_WHEELS records its hash.
+jackdaw @ https://github.com/TylerFlar/jackdaw-balatro/releases/download/v1.3.0/jackdaw-1.3.0-cp312-abi3-macosx_11_0_arm64.whl#sha256=8c0598e549dbee37f31d2147766fd49477d9bb070279ed052d84d6e5458f4b3e ; sys_platform == "darwin" and platform_machine == "arm64"
 balatrobot==1.5.2
 gymnasium==1.4.0
 stable-baselines3==2.9.0
