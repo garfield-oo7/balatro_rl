@@ -379,8 +379,9 @@ same cards under every joker order (scored the way `move_rule_sim/sim.py` does: 
 `last_score`). Per hand it records:
 - whether the agent's order was a best order for that hand;
 - the points lost against the best order;
-- whether a best order would have beaten the blind when the agent's order did not. This is the headline, because
-  points beyond the blind's target change nothing.
+- whether a best order would have beaten the blind when the agent's order did not. The headline (owner, 17 Dec)
+  counts the blinds the agent then lost after such a hand; every such hand is reported beside it. Points beyond the
+  blind's target change nothing.
 
 It runs on the No-AO baseline's evaluation, where joker order is purchase order and nothing can fix it, and on the
 Joker moves version's. The difference measures how much of the cost of a bad order the network learned to win back.

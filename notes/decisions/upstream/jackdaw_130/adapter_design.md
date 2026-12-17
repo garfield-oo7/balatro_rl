@@ -222,7 +222,8 @@ Order: the Rust change first, so the module is rebuilt once and every later test
 - Decision 3: a consequence of retiring AO (owner, 16 Dec), not a question. `v3_eval` on this checkout scores
   no-reorder (V3) models only.
 - Decision 4: the check is on by default, with `--no-joker-order` for timing.
-- Decision 1 goes to the owner. Both counts are recorded either way, so it does not block the build.
+- Decision 1, decided by the owner (17 Dec, about 12:40 SGT): (b) is the headline (blinds lost after a hand a best
+  order would have won), (a) beside it.
 
 ## Owner decisions
 
