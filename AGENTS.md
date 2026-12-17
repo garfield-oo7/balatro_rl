@@ -39,12 +39,17 @@ explain what changes for Blue Deck before training on it.
 
 Training runs in the `jackdaw` simulator with MaskablePPO; the real game (via balatrobot) is
 for validation later. Problem levels: **L1** hand play only, **L2** antes with a scripted shop,
-**L3** the full run including the economy. The agents now play the full run with their own
-shop (L3: shop02 and shop03 on the Rust engine, entry 43). Wins are still rare, about 1% of
-panel games, and the agent's own shop now wins about as often as the scripted shop C: shop03
-won 8 of 900 own-shop games on 6 deals (100060, 100065, 100154, 100230, 100236, 100261),
-shop03 + C 10 of 900 (`notes/decisions/rust_port/first_campaign/results/per_ante.txt`).
-A steady win rate needs a better learned shop and economy.
+**L3** the full run including the economy. Since the v3 reset (12 Dec 2026) the agents play L3 with networks
+trained from scratch on the Rust engine. Up to 16 Dec they made every in-game decision except the joker order at shop
+exits, which the scripted reorder AO1 set; A2, the recipe the next work builds on, trained and was scored that way on
+jackdaw 0.2.3 and won 408 of 3,000 V3_DEV games (13.6%; `notes/decisions/v3/ablation_a2/readout.md`, on
+`a2-two-step-tarot` until it merges). From 16 Dec no script plays any part of the game (owner, "No scripted play
+anywhere"): every new arm, baseline and evaluation route runs without AO, and any instruction in this file or in the
+notes that keeps AO applies only to runs before 16 Dec 2026. The No-AO baseline (A2's recipe without AO, on jackdaw
+1.3.0) is the next run. Earlier work (rounds 24-34, shop01-shop26,
+scripted shops, teachers, lookahead play) is closed. Its results stay in `data/`, the lab notebook and
+`notes/decisions/`. Its code is leaving `main` (clean-up of 17 Dec 2026, `notes/decisions/disk/main_cleanup/`); the
+tree before the clean-up is the tag `archive/main-pre-cleanup-2026-12-17`.
 
 ## Setup
 
@@ -74,10 +79,8 @@ Before a run or a panel, print `scripts/machine.py` and size `--workers` and con
 process games in proportion to its workers, so all of them finish together** (owner, 25 Nov 2026). Example: 60,000
 games on the Mac's 15 workers as 4 + 4 + 4 + 3 workers is 16,000 + 16,000 + 16,000 + 12,000 games. Shop26 Stage C2-O
 split them 16,000 / 16,000 / 14,000 / 14,000, and its 3-worker batch finished last. Code, data and notes move through git (commit, push,
-pull). Files git cannot carry (models, raw results) move over ssh with rsync from an explicit file list, never a
-whole-folder or deleting sync, and are checked by sha256 on arrival. No bundles. Never copy a Python setup between
-machines. Details and measurements: `README.md` "Python environment and
-the two machines" and `notes/decisions/linux_dev_box_audit.md`.
+pull). Models and raw results stay on the Mac (see "Storage and housekeeping"). No bundles. The 19 Oct 2026
+measurements of both machines are in `notes/decisions/linux_dev_box_audit.md`.
 
 **The Linux dev box is retired (owner, 13 Dec 2026, final).** Everything runs natively on the MacBook: edits, tests,
 builds, training, evaluation, scripts, notes and agent threads. Never start work on the Linux box, never `ssh devbox`
@@ -90,11 +93,10 @@ nothing more there. The rules below that mention Linux or "both machines" descri
 Decided in the disk-space review (`notes/decisions/disk/`: reviews, `synthesis.md`, each step's path list and
 manifest). It found the same data copied many times over in throwaway folders and git bundles on the Mac. The rules
 that came out of it:
-- **One home, same path on both machines:** `~/personal_projects/balatro_rl`. The old Mac folder `~/jru` is retired;
-  nothing new goes there. On Linux, work happens in T3 worktrees of that repository; the main checkout stays on `main`
-  and serves `site/` (`balatro-site.service`, system Python, 127.0.0.1:8090, tailnet http :8080).
-- **Branches:** `jackdaw-rust-upgrade` was merged into `main` on 18 Nov 2026. Work still lands on
-  `jackdaw-rust-upgrade`; merge it into `main` (a plain merge, never a rewrite) when `main` should catch up.
+- **One home:** `~/personal_projects/balatro_rl` on the MacBook. The old Mac folder `~/jru` is retired; nothing new
+  goes there.
+- **Branches** (owner, 17 Dec 2026): `main` is the trunk. Each piece of work runs on its own branch in a T3 worktree
+  and lands on `main` by a plain merge, never a rewrite. `jackdaw-rust-upgrade` is retired as the landing branch.
 - **Engine:** the Rust engine only. The Python engine is retired; its setups are gone, and the rebuild recipe for
   re-checking an old result is `notes/decisions/disk/python_engine/README.md`. Tests that need it skip with a reason.
 - **Job copies:** `jobs/<experiment>/{build,run}` inside the home, made as APFS clones of a committed, pushed head
@@ -110,14 +112,14 @@ that came out of it:
   `read_bytes`, `content_sha256`, `csv_files`, `csv_tree`, `write_csv_gz`); `tests/test_data_csv_gz.py` fails on a new
   line that bypasses it. From the Round 33 conversion on, `scripts/gzip_data_csv.py check` passes on the committed tree.
 - **Close-out storage step** (`notes/campaign_protocol.md` step 7): finalize panels, write
-  `notes/decisions/<experiment>/retention.md`, copy what git cannot carry to the other machine, move kept files to
+  `notes/decisions/<experiment>/retention.md`, move kept files to
   `archive/<experiment>/`, remove the job copies, print `scripts/disk_report.py`. Pre-registrations estimate disk use.
 - **Finished worktrees** (owner, 24 Nov 2026: "when a thread's work is committed, pushed, and merged or absorbed into
   another pushed branch, and no agent or job is running in it, remove its worktree with `git worktree remove` and
   delete its local branch"). Each is a full checkout. When a thread settles, or at close-out, remove its worktree once
   all of these hold:
   1. After `git fetch`, `git branch -r --contains $(git -C <path> rev-parse HEAD)` lists a durable branch: `main`,
-     `jackdaw-rust-upgrade`, or the branch the hand-off names. The worktree's own branch on the remote does not count.
+     or the branch the hand-off names. The worktree's own branch on the remote does not count.
   2. `git -C <path> status --short` is empty, and `git -C <path> status --short --untracked-files=all
      --ignored=traditional` lists only `__pycache__/`, `.pytest_cache/` and a `.venvs` that `test -L` shows is a
      symlink. Anything else (`runs/`, `jobs/`, logs, models) goes through the retention step first, or to the owner as
@@ -187,7 +189,7 @@ runs with no reorder, and the network orders the jokers itself through its own m
 ## Running an experiment campaign
 
 Each experiment (a pre-registered recipe and its seeds) runs in its own thread, Claude Code or Codex alike,
-following `notes/campaign_protocol.md`: pick-up, pre-registration, systemd launches, stop rules, crash recovery,
+following `notes/campaign_protocol.md`: pick-up, pre-registration, launchd launches, stop rules, crash recovery,
 an advisor round after every finished run and evaluation, and the hand-off to the next thread. Read it before
 starting or continuing any training campaign; the current state is in `notes/decisions/handoff.md`.
 
@@ -199,7 +201,7 @@ medium effort for this project.
 **No Sol reviews (owner, 12 Dec 2026; replaces the 19 Nov Sol + Opus council).** Do not use GPT-6.2-Sol as a
 reviewer or council member: its reviews fixated on edge cases and pushed the project the wrong way. Reviews now follow
 Gemini Neon's process (`notes/decisions/v3/ADVICE.md`): the automated invariant checks before every launch, then one
-fresh review round by Opus 5.5 or Gemini Neon that reports blockers only (a problem that would waste a night of compute
+fresh review each from Gemini 4 Neon and GPT-6.3-Astra (owner, 17 Dec 2026; effort high, read-only) that reports blockers only (a problem that would waste a night of compute
 or make a result untrustworthy), plus the advisor tool. A second round only when a fix rewrites core logic. Plan
 decisions go to the owner. Still the owner's alone: removing or deleting any file (path list first), launches (see
 Compute), and moving to Blue Deck (tell the owner first).

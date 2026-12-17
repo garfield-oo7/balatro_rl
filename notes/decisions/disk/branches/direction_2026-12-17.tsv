@@ -1,0 +1,22 @@
+branch	what_it_holds	direction	cited_on_main_by_sha	proposal
+move-to-mac	Record of the move to the Mac and the Linux retirement (13 Dec): facts, deleted-file lists, the table of linux-rescue refs. 11.6 MB, mostly gz manifests.	off: Linux retired 13 Dec; a finished record	no	archive tag
+v3-skip-census	v3 skip census (13 Dec): which tags the 30M copies skip for, by ante. Answers an owner question.	on: v3 work	yes: v3_curves_council_neon.md cites 992de1ba	unknown: land on main, then delete as merged
+linux-rescue/round34-698c39afa3637f3f	Round 34 work rescued from Linux plus a failed decomposition output (13 Dec).	off: Round 34 closed (D5), Linux retired	no	archive tag
+linux-rescue/tree	39 Linux review-probe files rescued before the Mac move.	off: Linux retired	no	archive tag
+linux-rescue/round32	620 untracked Round 32 review outputs rescued from Linux.	off: Round 32 shop work, Linux retired	no	archive tag
+linux-rescue/main	Linux main's last commit (12 Dec): AGENTS.md and campaign_protocol.md say GPT-6.3 Astra runs the blockers-only review rounds, Neon sparingly.	unclear: this owner rule never reached main, whose AGENTS.md still names Opus 5.5 or Neon; decisions.md records Astra for v3 build reviews	no	unknown: archive tag recommended; settle the review rule in the main cleanup
+linux-rescue/reflog-e46e7154	shop26 Stage C2-O readout, recovered from the Linux reflog.	off: shop26 closed	no	archive tag
+linux-rescue/reflog-ae2a1e02	Round 32 Phase 2 review tests (red), from the Linux reflog.	off: Round 32 closed	no	archive tag
+linux-rescue/reflog-1176ea58	Round 32 Phase 2 review tests (red), from the Linux reflog.	off: Round 32 closed	no	archive tag
+linux-rescue/reflog-e7088d8f	shop26 Stage C1 readout script, from the Linux reflog.	off: shop26 closed	no	archive tag
+linux-rescue/reflog-8d0ac011	One shop26 campaign-log row, from the Linux reflog.	off: shop26 closed	no	archive tag
+linux-rescue/reflog-f113e262	31 Oct AGENTS.md wording of the aim, from the Linux reflog.	off: the same aim wording is already in main's AGENTS.md	no	archive tag
+round34	Round 34 pre-registration and hand-off (27 Nov). Its tip is inside linux-rescue/round34-... and round34-run.	off: Round 34 closed by D5 (a script lever)	no	archive tag
+round34-run	Round 34 build and fix rounds, paused at the owner's word (27 Nov). 92 commits.	off: Round 34 closed by D5	no	archive tag
+t3/ops-rules	Ops rules from Sol review rounds, 'pending the owner', never merged (26 Nov). Contains ops-audit.	off: Sol reviews ended 12 Dec; rules replaced	yes: via ops-audit's 76f9fa441	unknown: archive tag recommended
+ops-audit	Ops audit of 25-26 Nov and the owner's answers (owner_answers.md).	off: Nov ops work	yes: data_csv_gz/landing/README.md and the campaign TSV cite 76f9fa441 'on branch ops-audit'	unknown: archive tag recommended
+shop26-stageC-build	shop26 Stage C storage close-out log, paused (26 Nov).	off: shop26 scripted-shop campaign closed	yes: campaign TSV cites b3ec2d187	unknown: archive tag recommended
+backup/linux-stale-shop21-start-2026-11-16	A shop21 start row that was dropped, plus a merge. Changes no files.	off: nothing to keep	yes: disk/review_A.md cites 4b2ee5219, ebaed8697	unknown: archive tag recommended
+rust-native-obs	One Sol review note (10 Nov). The same file content is already on a durable branch.	off: content already landed	yes: disk/review_A.md cites b832f488c	unknown: archive tag recommended
+analysis/strategy-review-2026-11-09	Strategy review of 9 Nov (Sol and Opus reviews, synthesis).	off: superseded by the v3 reset (12 Dec)	yes: 3 notes cite 8c3e3cd / 39a975b06	unknown: archive tag recommended
+backup-2026-11-08	Backup of Linux logs (logs/, *.log) from lostcase, 8 Nov. 5.5 MB.	off: Linux retired; old-run provenance	yes: disk/review_C.md cites ee4a5dd9; round28 data_facts names it	unknown: archive tag recommended

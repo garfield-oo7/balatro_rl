@@ -1,0 +1,530 @@
+.................sss.................................................... [  5%]
+..FF..F.....s.F.....F.sF.s...........s.................F.ss............. [ 11%]
+...................................................sssssssssssssss..ssss [ 17%]
+sssssssssssssssssssss.....sss...ssssssssssssssssssssssssssssssssssssssss [ 23%]
+sssssssssssssssssssssssssssssssss..............ss....................... [ 29%]
+..............s.....F....sssss.sssss...s.sssssssssFsssssssssss.....sssss [ 34%]
+sssssssssssssssssssssss.s...s.sssssssssssssssssssssFFssssssss.sss..s...s [ 40%]
+ssssss..s.ssssssssssss..........................sss.ssssss.s.FFFss..ssss [ 46%]
+sssssssssssssssssssssssssssss..sss....ssssssssssssssssssssssssssssssssss [ 52%]
+sssssssssssssssssssss.s...............ssssssssssssss.......sss.s...ss..s [ 58%]
+ssssssss.ssssssssssssssssssssssss...ssssssss.......sssssssss..s.s....... [ 64%]
+...........................ssssssssssssssssssssssssssssssssssssssss..... [ 69%]
+s..s.s.s.s.............................................................. [ 75%]
+.................s.........................................ssssss.....s. [ 81%]
+...........................Fsssssss.s...........F....................... [ 87%]
+.................ssssss..ssssssssssssssssss..ssssssssss....F.ss..sssssss [ 93%]
+ss.sss.ssss.ss.sss..................sssssss............................. [ 98%]
+...........sF                                                            [100%]
+==================================== ERRORS ====================================
+___________________ ERROR collecting tests/test_native_W2.py ___________________
+ImportError while importing test module '/private/tmp/claude-501/-Users-garfield007--t3-worktrees-balatro-rl-main-cleanup-7a393836c3df22e7/0d67eba4-8e22-45ab-b61e-ea42a6933c64/scratchpad/p_ab/tests/test_native_W2.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_native_W2.py:35: in <module>
+    from balatro_native import _native  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   ModuleNotFoundError: No module named 'balatro_native'
+=================================== FAILURES ===================================
+_______________ test_mask_keeps_only_combos_with_the_forced_card _______________
+
+    def test_mask_keeps_only_combos_with_the_forced_card():
+        env = RunWrapper(make_base_env(seed_prefix="BELL"))
+        env.reset(seed=100001)
+        table = env.env._action_table  # noqa: SLF001
+        env.step(next(i for i, a in enumerate(table) if a.action_type == ActionType.SelectBlind))
+>       hand = env.raw_state["hand"]
+               ^^^^^^^^^^^^^
+E       AttributeError: 'RunWrapper' object has no attribute 'raw_state'
+
+tests/test_forced_card.py:15: AttributeError
+__________ test_table_built_under_the_bell_keeps_every_combo_in_order __________
+
+    def test_table_built_under_the_bell_keeps_every_combo_in_order():
+        """jackdaw 42404f6 (issue #31) drops combos without the forced card from the action table itself, which moves every
+        later index; our networks and the slot head read index k as the k-th combo of the hand. The wrapper keeps the full
+        table (install_full_card_table) and leaves legality to the mask. The table is rebuilt from the engine's mask with
+        the flag set (a SortHandRank step), the path a real Bell round takes."""
+        from itertools import combinations
+        env = RunWrapper(make_base_env(seed_prefix="BELL"))
+        env.reset(seed=100001)
+        base = env.env
+        base.step(next(i for i, a in enumerate(base._action_table) if a.action_type == ActionType.SelectBlind))  # noqa: SLF001
+>       assert len(env.raw_state["hand"]) == 8
+                   ^^^^^^^^^^^^^
+E       AttributeError: 'RunWrapper' object has no attribute 'raw_state'
+
+tests/test_forced_card.py:37: AttributeError
+________________ test_game_outcome_identical_under_both_tables _________________
+
+    def test_game_outcome_identical_under_both_tables():
+        """Lockstep: the same card choices in both envs give the same chips, dollars and phases."""
+        for seed in (100000, 100001, 100002, 100003):
+            envs = [RunWrapper(make_base_env(seed_prefix="T", full_combos=f)) for f in (True, False)]
+            for e in envs:
+                e.reset(seed=seed)
+            decisions = 0
+            for _ in range(40):
+                tables = [e.env._action_table for e in envs]  # noqa: SLF001
+                if not all(tables):
+                    break
+                plays = [{tuple(a.card_target): i for i, a in enumerate(t) if a.action_type == ActionType.PlayHand} for t in tables]
+                if plays[0]:
+                    hand = envs[0].raw_state["hand"]
+                    want = tuple(sorted(sorted(range(len(hand)), key=lambda k: -hand[k].get_nominal())[:5]))
+                    if want not in plays[1]:  # dropped by the legacy table: take the first combo both offer
+                        want = next(c for c in plays[0] if c in plays[1])
+                    idx = [plays[0][want], plays[1][want]]
+                    decisions += 1
+                else:
+                    idx = [next(i for i, a in enumerate(t) if a.action_type not in (15, 16, 17, 18, 19, 20)) for t in tables]
+                outs = [e.step(i) for e, i in zip(envs, idx)]
+>               states = [(e.raw_state.get("chips"), e.raw_state.get("dollars"), e._phase()) for e in envs]  # noqa: SLF001
+                           ^^^^^^^^^^^
+E               AttributeError: 'RunWrapper' object has no attribute 'raw_state'
+
+tests/test_full_combo_table.py:60: AttributeError
+________________________ test_inject_reference_current _________________________
+
+    def test_inject_reference_current():
+>       recs = build()
+               ^^^^^^^
+
+tests/test_native_E_inject.py:173: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_native_E_inject.py:145: in build
+    return [_record(*c) for c in CASES]
+            ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'aura_tarot_10cards', actions = 640, seed = 785202
+ops = [('step', 2), ('add', 'c_aura'), ('add', 'c_magician'), ('hand_plus_deck', 2)]
+rng_seed = 785202
+
+    def _record(name: str, actions: int, seed: int, ops, rng_seed: int) -> dict:
+        bw, _rust_view, _action_mask_to_game = _imports()
+        env = bw.make_env(seed_prefix="NOBSE", actions=actions)       # RunWrapper(make_base_env(...)), mask_idle=True
+        rw = bw.run_wrapper_of(env)
+        base = rw.env
+        env.reset(seed=seed)
+        game = base.live_game
+        for op in ops:
+            kind = op[0]
+            if kind == "boss":
+                game._g.apply_setup(json.dumps({"op": "force_boss", "key": op[1]}))  # noqa: SLF001
+            elif kind == "step":
+                _step_type(env, base, op[1])
+                game = base.live_game
+            elif kind == "add":
+                game._g.debug_add(op[1], None, op[2] if len(op) > 2 else None)  # noqa: SLF001
+            elif kind == "set":
+                game._g.debug_set(op[1], float(op[2]))  # noqa: SLF001
+            elif kind == "hand_plus_deck":            # the hand plus the deck's last n cards (drawn from the end)
+                hand = [c.sort_id for c in game.hand]
+                deck = [c.sort_id for c in game.deck]
+>               game._g.debug_set_hand(hand + deck[-op[1]:][::-1])  # noqa: SLF001
+                ^^^^^^^^^^^^^^^^^^^^^^
+E               AttributeError: 'jackdaw._core.Game' object has no attribute 'debug_set_hand'
+
+tests/test_native_E_inject.py:72: AttributeError
+______________ test_agents_without_modes_selects_only_greedy_rows ______________
+
+    def test_agents_without_modes_selects_only_greedy_rows():
+        picked = rv.select_rows(["run10_s1", "run10_s1@2M"], None)
+        assert {(r[0], r[2]) for r in picked} == {("run10_s1", "greedy"), ("run10_s1@2M", "greedy")}
+        picked = rv.select_rows(["run10_s1"], ["sampled"])
+        assert {(r[0], r[2]) for r in picked} == {("run10_s1", "sampled")}
+        assert {(r[0], r[2]) for r in rv.select_rows(["run01"], None)} == {("run01", "greedy")}   # run01's sampled row needs --modes
+>       assert len(rv.select_rows(None, None)) == len(rv.ROWS)                      # a full re-evaluation plays every row
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 249 == 396
+E        +  where 249 = len([('random', None, 'n/a', {}), ('run01', 'runs/run01/final.zip', 'greedy', {'legacy_encoding': True, 'allow_idle': True...ampled', {'legacy_encoding': True}), ('run02_s1', 'runs/run02_s1/final.zip', 'greedy', {'legacy_encoding': True}), ...])
+E        +    where [('random', None, 'n/a', {}), ('run01', 'runs/run01/final.zip', 'greedy', {'legacy_encoding': True, 'allow_idle': True...ampled', {'legacy_encoding': True}), ('run02_s1', 'runs/run02_s1/final.zip', 'greedy', {'legacy_encoding': True}), ...] = <function select_rows at 0x10f618ae0>(None, None)
+E        +      where <function select_rows at 0x10f618ae0> = rv.select_rows
+E        +  and   396 = len([('random', None, 'n/a', {}), ('run01', 'runs/run01/final.zip', 'greedy', {'legacy_encoding': True, 'allow_idle': True...ampled', {'legacy_encoding': True}), ('run02_s1', 'runs/run02_s1/final.zip', 'greedy', {'legacy_encoding': True}), ...])
+E        +    where [('random', None, 'n/a', {}), ('run01', 'runs/run01/final.zip', 'greedy', {'legacy_encoding': True, 'allow_idle': True...ampled', {'legacy_encoding': True}), ('run02_s1', 'runs/run02_s1/final.zip', 'greedy', {'legacy_encoding': True}), ...] = rv.ROWS
+
+tests/test_reevaluate_modes.py:34: AssertionError
+_ test_d1_no_diff_to_native_v2_or_baseline_files_since_the_freeze_and_digests_hold _
+
+    def test_d1_no_diff_to_native_v2_or_baseline_files_since_the_freeze_and_digests_hold():
+        """Round 30's integrity pins, with the one approved native change (tests/closed_round_digest.py): the v2 Python
+        sources and the baseline files equal the freeze; native/ equals the freeze or, exactly, shop26 Stage C's native
+        commit, and the v2 digest is the frozen one or Stage C's accordingly."""
+        import closed_round_digest as crd
+        import lhf_rule
+        import public_view as pv
+        import replacement_rule as rao
+        v2_files = [f"scripts/{f}" for f in pv.V2_SOURCES]
+        files = [f"scripts/{f}" for f in ("lookahead_hand_rule.py", "lhf_rule.py", "rust_baselines.py", "obs_compat.py",
+                                          "blind_recorder.py", "crash_capture.py")]
+        out = subprocess.run(["git", "diff", "--stat", FREEZE, "--", *files], cwd=ROOT, capture_output=True, text=True)
+        assert out.returncode == 0 and out.stdout.strip() == "", out.stdout + out.stderr
+        v3s0 = crd.v2_sources_are_v3_s0()      # the v3 build's S0 transition (tests/closed_round_digest.py), exact commit
+        out = subprocess.run(["git", "diff", "--stat", FREEZE, "--", *v2_files], cwd=ROOT, capture_output=True, text=True)
+>       assert out.returncode == 0 and (out.stdout.strip() == "" or v3s0), out.stdout + out.stderr
+E       AssertionError:  scripts/balatro_wrappers.py | 127 +++++++++++++++++++++++++++++-----
+E          scripts/compat_env.py       |  56 +++++++++++++--
+E          scripts/evaluate.py         |  25 +++++--
+E          scripts/hand_features.py    |  33 ++++++---
+E          scripts/public_view.py      | 162 +++++++++++++++++++++++++++++++++++++++++++-
+E          scripts/rust_shop_view.py   | 143 ++++++++++++++++++++++++++++----------
+E          6 files changed, 474 insertions(+), 72 deletions(-)
+E         
+E       assert (0 == 0 and ('scripts/bala... deletions(-)' == ''
+E        +  where 0 = CompletedProcess(args=['git', 'diff', '--stat', 'f6b0baa46', '--', 'scripts/public_view.py', 'scripts/hand_features.py....py   | 143 ++++++++++++++++++++++++++++----------\n 6 files changed, 474 insertions(+), 72 deletions(-)\n', stderr='').returncode
+E         
+E         + scripts/balatro_wrappers.py | 127 +++++++++++++++++++++++++++++-----
+E         +  scripts/compat_env.py       |  56 +++++++++++++--
+E         +  scripts/evaluate.py         |  25 +++++--
+E         +  scripts/hand_features.py    |  33 ++++++---
+E         +  scripts/public_view.py      | 162 +++++++++++++++++++++++++++++++++++++++++++-
+E         +  scripts/rust_shop_view.py   | 143 ++++++++++++++++++++++++++++----------
+E         +  6 files changed, 474 insertions(+), 72 deletions(-) or False))
+
+tests/test_round30.py:162: AssertionError
+_______ test_worker_checks_admission_before_reset_and_before_cached_rows _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10f674c20>
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-541/test_worker_checks_admission_b0')
+
+    def test_worker_checks_admission_before_reset_and_before_cached_rows(monkeypatch, tmp_path):
+        """Review r1 finding 8: an inadmissible worker job (the DC arm on spent deal 980010 without an admission; no
+        reserved deal is touched) is refused before env.reset and before any cached row is accepted. Stubs only: no game."""
+        import balatro_wrappers as bw
+        monkeypatch.delenv(rss.ROUND30_ADMISSION_ENV, raising=False)
+        calls = []
+    
+        class Env:
+            def reset(self, seed=None):
+                calls.append(seed)
+                raise AssertionError("reset reached")
+    
+        inner = type("I", (), {"_max_steps": 600})()
+        monkeypatch.setattr(bw, "run_wrapper_of", lambda e: type("R", (), {"env": type("C", (), {"_inner": inner})()})())
+        ctrl = rss.ShopController(TREAT, agent="shop13c_s1+ov2")
+        with pytest.raises(SystemExit):
+            rss.play_seed(Env(), None, ctrl, 980010)
+        assert calls == []
+        # a cached line for the same inadmissible game is refused before it is accepted (and before the model loads)
+        a1 = "shop13c_s1+ov2"
+        model_path, flags = rsp.agent_row(a1)
+        th = asdict(rss.THRESHOLDS)
+>       line = {"row": {"seed": 980010}, "thresholds": th, "identity": rsp.identity(model_path, flags, TREAT),
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                **{k: [] for k in rsp.arm_streams(TREAT, flags)}, "events": [], "seconds": 1.0}
+
+tests/test_round30.py:661: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/rust_shop_panel.py:287: in identity
+    check_trained_version(model_path)
+scripts/rust_shop_panel.py:273: in check_trained_version
+    got = manifest_obs_version(model_path, root)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+model_path = 'runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip'
+root = None
+
+    def manifest_obs_version(model_path: str, root: Path | None = None) -> str:
+        """The obs version the training manifest beside the model records: `args.obs_version` (v1 by absence, as the trainer
+        writes it) and `engine.obs_version` (native provenance, v1 by absence) must agree, in the first launch and in every
+        recovery entry; a missing or unreadable manifest refuses (SystemExit)."""
+        mp = training_run_dir(model_path, root) / "manifest.json"
+        if not mp.exists():
+>           raise SystemExit(f"{model_path}: no training manifest {mp} (shop10: a shop10v identity is bound to it)")
+E           SystemExit: runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip: no training manifest /private/tmp/claude-501/-Users-garfield007--t3-worktrees-balatro-rl-main-cleanup-7a393836c3df22e7/0d67eba4-8e22-45ab-b61e-ea42a6933c64/scratchpad/p_ab/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/manifest.json (shop10: a shop10v identity is bound to it)
+
+scripts/rust_shop_panel.py:246: SystemExit
+_________ test_lane_fails_closed_when_a_required_milestone_is_missing __________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-541/test_lane_fails_closed_when_a_0')
+
+    def test_lane_fails_closed_when_a_required_milestone_is_missing(tmp_path):
+        """Sol r2 finding 1: a folder with final.zip but no 500k sidecar must not be marked done; with every milestone
+        present and every check passing, it is."""
+        for case, have in (("missing", (1251472, 1751472)), ("complete", (1251472, 1501472, 1751472))):
+            root, run = _lane(tmp_path / case, "shop03", "1", DRY="")
+            d = root / "runs" / "jackdaw_0.2.3" / "shop03_s1"
+            (d / "ckpt").mkdir(parents=True)
+            (d / "final.zip").write_bytes(b"z")
+            for n in have:
+                (d / "ckpt" / f"ppo_{n}_steps.zip").write_bytes(b"z")
+                (d / "ckpt" / f"ppo_{n}_steps.json").write_text("{}")
+            r = run()
+            log = (root / "logs" / "first_campaign" / "shop03_lanes.log").read_text()
+            done = (root / "runs" / "jackdaw_0.2.3" / "shop03_s1.gates" / "lane_done").exists()
+            if case == "missing":
+>               assert r.returncode == 1 and not done and "required milestone 1501472" in log, log
+E               AssertionError: 2026-12-17T13:31:06Z [shop03 76685] check untrunk_s1_1251472 broken (exit 127): 
+E                 
+E               assert (1 == 1 and not False and 'required milestone 1501472' in '2026-12-17T13:31:06Z [shop03 76685] check untrunk_s1_1251472 broken (exit 127): \n')
+E                +  where 1 = CompletedProcess(args=['bash', '/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-...lane_fails_closed_when_a_0/missing/wt/scripts/shop03_mac_lanes.sh', 'shop03', '1'], returncode=1, stdout='', stderr='').returncode
+
+tests/test_rs_first_campaign.py:370: AssertionError
+_____ test_round_eval_shop_and_blind_select_hold_no_hand_in_either_engine ______
+
+    def test_round_eval_shop_and_blind_select_hold_no_hand_in_either_engine():
+        """No face-down card to count there: the 2.1 honest records and the step 11 walks hold an empty hand in these
+        phases (42404f6 snapshot), and so does the transferred Rust game."""
+        env = F.stack("honest")
+        n = 0
+        for rec in F.golden_all("honest"):
+            if rec["phase"] in NO_HAND_PHASES:
+                assert rec["snap"]["areas"]["hand"] == [], (rec["seed"], rec["step"])
+                F.transfer(env, rec)
+                assert len(env.cache.game.hand) == 0 and F.py_obs(rec, "hand_summary")[60] == 0
+                n += 1
+>       assert n == 757
+E       assert 0 == 757
+
+tests/test_rs_honest_facedown.py:126: AssertionError
+_________ test_converter_refuses_the_orbital_skip_transfer_and_logs_it _________
+
+    def test_converter_refuses_the_orbital_skip_transfer_and_logs_it():
+        """Decision 8: on 42404f6, convert(gs, hist, next_action=SkipBlind) on a blind-select state whose skip awards the
+        Orbital Tag raises RefusedTransfer with one REFUSED entry (tape form and action object). Controls: SelectBlind, no
+        next action, an Economy Tag on the blind, and the hand-play state after SelectBlind all convert, nothing logged."""
+>       assert os.path.exists(PY42), f"py-42404f6 is required: {PY42}"
+E       AssertionError: py-42404f6 is required: /Users/garfield007/.cache/jdvenvs/py-42404f6/bin/python
+E       assert False
+E        +  where False = <function exists at 0x108353100>('/Users/garfield007/.cache/jdvenvs/py-42404f6/bin/python')
+E        +    where <function exists at 0x108353100> = <module 'posixpath' (frozen)>.exists
+E        +      where <module 'posixpath' (frozen)> = os.path
+
+tests/test_rs_rulefix_g40.py:69: AssertionError
+________________ test_stage2_data_hold_no_orbital_skip_transfer ________________
+
+    def test_stage2_data_hold_no_orbital_skip_transfer():
+        """The Stage 2 re-exports (every walk sidecar row with its next action): 15 rows offer the Orbital Tag on the blind
+        on deck; none is followed by SkipBlind, so the refusal removes nothing from the Stage 2 data."""
+        files = glob.glob(os.path.join(RS.S.S2DATA, "s1plain", "*", "w*.jsonl.gz")) + \
+            glob.glob(os.path.join(RS.S.S2DATA, "classes", "w*.jsonl.gz"))
+>       assert len(files) == 360 + 43, len(files)
+E       AssertionError: 0
+E       assert 0 == (360 + 43)
+E        +  where 0 = len([])
+
+tests/test_rs_rulefix_g40.py:86: AssertionError
+_ test_helper_bodies_byte_identical_to_42404f6[structural_combos-hand_features.py] _
+
+name = 'structural_combos', home = 'hand_features.py'
+
+    @pytest.mark.parametrize("name, home", [("structural_combos", "hand_features.py"), ("draw_gaps", "hand_features.py"),
+                                            ("keep_sets", "baselines.py")])
+    def test_helper_bodies_byte_identical_to_42404f6(name, home):
+        """The ported helpers' source, def line to end, is byte-identical to the 42404f6 versions in the frozen checkout
+        (this worktree's hand_features.py is itself ported in step 6, so it is not the reference); only the card they read
+        is the adapter. The frozen checkout is a required evidence dependency: absent, the test fails rather than skips."""
+        frozen_ck = Path.home() / ".t3/worktrees/balatro_rl/pre-rust-port/scripts" / home
+>       assert frozen_ck.exists(), f"frozen 42404f6 checkout missing: {frozen_ck}"
+E       AssertionError: frozen 42404f6 checkout missing: /Users/garfield007/.t3/worktrees/balatro_rl/pre-rust-port/scripts/hand_features.py
+E       assert False
+E        +  where False = exists()
+E        +    where exists = PosixPath('/Users/garfield007/.t3/worktrees/balatro_rl/pre-rust-port/scripts/hand_features.py').exists
+
+tests/test_rs_score_cards.py:152: AssertionError
+___ test_helper_bodies_byte_identical_to_42404f6[draw_gaps-hand_features.py] ___
+
+name = 'draw_gaps', home = 'hand_features.py'
+
+    @pytest.mark.parametrize("name, home", [("structural_combos", "hand_features.py"), ("draw_gaps", "hand_features.py"),
+                                            ("keep_sets", "baselines.py")])
+    def test_helper_bodies_byte_identical_to_42404f6(name, home):
+        """The ported helpers' source, def line to end, is byte-identical to the 42404f6 versions in the frozen checkout
+        (this worktree's hand_features.py is itself ported in step 6, so it is not the reference); only the card they read
+        is the adapter. The frozen checkout is a required evidence dependency: absent, the test fails rather than skips."""
+        frozen_ck = Path.home() / ".t3/worktrees/balatro_rl/pre-rust-port/scripts" / home
+>       assert frozen_ck.exists(), f"frozen 42404f6 checkout missing: {frozen_ck}"
+E       AssertionError: frozen 42404f6 checkout missing: /Users/garfield007/.t3/worktrees/balatro_rl/pre-rust-port/scripts/hand_features.py
+E       assert False
+E        +  where False = exists()
+E        +    where exists = PosixPath('/Users/garfield007/.t3/worktrees/balatro_rl/pre-rust-port/scripts/hand_features.py').exists
+
+tests/test_rs_score_cards.py:152: AssertionError
+_____ test_helper_bodies_byte_identical_to_42404f6[keep_sets-baselines.py] _____
+
+name = 'keep_sets', home = 'baselines.py'
+
+    @pytest.mark.parametrize("name, home", [("structural_combos", "hand_features.py"), ("draw_gaps", "hand_features.py"),
+                                            ("keep_sets", "baselines.py")])
+    def test_helper_bodies_byte_identical_to_42404f6(name, home):
+        """The ported helpers' source, def line to end, is byte-identical to the 42404f6 versions in the frozen checkout
+        (this worktree's hand_features.py is itself ported in step 6, so it is not the reference); only the card they read
+        is the adapter. The frozen checkout is a required evidence dependency: absent, the test fails rather than skips."""
+        frozen_ck = Path.home() / ".t3/worktrees/balatro_rl/pre-rust-port/scripts" / home
+>       assert frozen_ck.exists(), f"frozen 42404f6 checkout missing: {frozen_ck}"
+E       AssertionError: frozen 42404f6 checkout missing: /Users/garfield007/.t3/worktrees/balatro_rl/pre-rust-port/scripts/baselines.py
+E       assert False
+E        +  where False = exists()
+E        +    where exists = PosixPath('/Users/garfield007/.t3/worktrees/balatro_rl/pre-rust-port/scripts/baselines.py').exists
+
+tests/test_rs_score_cards.py:152: AssertionError
+_______________ test_trained_version_registry_covers_ov2_models ________________
+
+    def test_trained_version_registry_covers_ov2_models():
+        for agent, path, _m, flags in reevaluate.ROWS:
+            if flags.get("obs_version") == "v2":
+                # shop10 (plan section 3): the shop10v continuations were trained on v2; every other model on v1
+>               assert reevaluate.TRAINED_OBS_VERSION[path] == ("v2" if agent.startswith("shop10v_") else "v1"), agent
+E               AssertionError: shop12t_s1+ov2
+E               assert 'v2' == 'v1'
+E                 
+E                 - v1
+E                 + v2
+
+tests/test_shop09_versioning.py:71: AssertionError
+________________________ test_trained_version_registry _________________________
+
+    def test_trained_version_registry():
+        t = reevaluate.TRAINED_OBS_VERSION
+        for k in (1, 2, 3):
+            assert t[f"{RUNS}/shop04c_s{k}/final.zip"] == "v1"
+            assert t[f"{RUNS}/shop08c_s{k}/final.zip"] == "v1"
+            assert t[f"{RUNS}/shop10v_s{k}/final.zip"] == "v2"
+>       assert len(t) == 9
+E       AssertionError: assert 147 == 9
+E        +  where 147 = len({'runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip': 'v1', 'runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s2/fin....3+scoreapi.597d581/shop04c_s3/final.zip': 'v1', 'runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s1/final.zip': 'v2', ...})
+
+tests/test_shop10_registry.py:51: AssertionError
+_____________________ test_code_files_cover_a_played_game ______________________
+
+    def test_code_files_cover_a_played_game():
+        """Advisor (build review): every project module a Stage B game imports, in a fresh process that plays one KkAO2
+        game through run_job, is pinned in `shop26_stage_b.CODE_FILES`."""
+        import json
+        import os
+        import subprocess
+        import shop26_stage_b as s26
+        code = (
+            "import sys, json; from pathlib import Path; from dataclasses import asdict\n"
+            f"sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
+            "import rust_scripted_shop as rss\n"
+            "from rust_shop_panel import run_job\n"
+            f"run_job(({AGENT!r}, 'KkAO2', 1, (972018,), asdict(rss.THRESHOLDS)))\n"
+            f"here = Path({str(ROOT / 'scripts')!r}).resolve()\n"
+            "print(json.dumps(sorted({Path(m.__file__).name for m in list(sys.modules.values())\n"
+            "      if getattr(m, '__file__', None) and Path(m.__file__).resolve().parent == here})))\n")
+>       out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                             env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+
+tests/test_shop26.py:773: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+input = None, capture_output = True, timeout = None, check = True
+popenargs = (['/Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/bin/python', '-c', "import sys, json; from pathli...st(sys.modules.values())\n      if getattr(m, '__file__', None) and Path(m.__file__).resolve().parent == here})))\n"],)
+kwargs = {'text': True, 'env': {<environment removed>}, 'stdout': -1, 'stderr': -1}
+
+    def run(*popenargs,
+            input=None, capture_output=False, timeout=None, check=False, **kwargs):
+        """Run command with arguments and return a CompletedProcess instance.
+    
+        The returned instance will have attributes args, returncode, stdout and
+        stderr. By default, stdout and stderr are not captured, and those attributes
+        will be None. Pass stdout=PIPE and/or stderr=PIPE in order to capture them,
+        or pass capture_output=True to capture both.
+    
+        If check is True and the exit code was non-zero, it raises a
+        CalledProcessError. The CalledProcessError object will have the return code
+        in the returncode attribute, and output & stderr attributes if those streams
+        were captured.
+    
+        If timeout (seconds) is given and the process takes too long,
+         a TimeoutExpired exception will be raised.
+    
+        There is an optional argument "input", allowing you to
+        pass bytes or a string to the subprocess's stdin.  If you use this argument
+        you may not also use the Popen constructor's "stdin" argument, as
+        it will be used internally.
+    
+        By default, all communication is in bytes, and therefore any "input" should
+        be bytes, and the stdout and stderr will be bytes. If in text mode, any
+        "input" should be a string, and stdout and stderr will be strings decoded
+        according to locale encoding, or by "encoding" if set. Text mode is
+        triggered by setting any of text, encoding, errors or universal_newlines.
+    
+        The other arguments are the same as for the Popen constructor.
+        """
+        if input is not None:
+            if kwargs.get('stdin') is not None:
+                raise ValueError('stdin and input arguments may not both be used.')
+            kwargs['stdin'] = PIPE
+    
+        if capture_output:
+            if kwargs.get('stdout') is not None or kwargs.get('stderr') is not None:
+                raise ValueError('stdout and stderr arguments may not be used '
+                                 'with capture_output.')
+            kwargs['stdout'] = PIPE
+            kwargs['stderr'] = PIPE
+    
+        with Popen(*popenargs, **kwargs) as process:
+            try:
+                stdout, stderr = process.communicate(input, timeout=timeout)
+            except TimeoutExpired as exc:
+                process.kill()
+                if _mswindows:
+                    # Windows accumulates the output in a single blocking
+                    # read() call run on child threads, with the timeout
+                    # being done in a join() on those threads.  communicate()
+                    # _after_ kill() is required to collect that and add it
+                    # to the exception.
+                    exc.stdout, exc.stderr = process.communicate()
+                else:
+                    # POSIX _communicate already populated the output so
+                    # far into the TimeoutExpired exception.
+                    process.wait()
+                raise
+            except:  # Including KeyboardInterrupt, communicate handled that.
+                process.kill()
+                # We don't call process.wait() as .__exit__ does that for us.
+                raise
+            retcode = process.poll()
+            if check and retcode:
+>               raise CalledProcessError(retcode, process.args,
+                                         output=stdout, stderr=stderr)
+E               subprocess.CalledProcessError: Command '['/Users/garfield007/personal_projects/balatro_rl/.venvs/py-rust023/bin/python', '-c', "import sys, json; from pathlib import Path; from dataclasses import asdict\nsys.path.insert(0, '/private/tmp/claude-501/-Users-garfield007--t3-worktrees-balatro-rl-main-cleanup-7a393836c3df22e7/0d67eba4-8e22-45ab-b61e-ea42a6933c64/scratchpad/p_ab/scripts')\nimport rust_scripted_shop as rss\nfrom rust_shop_panel import run_job\nrun_job(('shop13c_s1+ov2', 'KkAO2', 1, (972018,), asdict(rss.THRESHOLDS)))\nhere = Path('/private/tmp/claude-501/-Users-garfield007--t3-worktrees-balatro-rl-main-cleanup-7a393836c3df22e7/0d67eba4-8e22-45ab-b61e-ea42a6933c64/scratchpad/p_ab/scripts').resolve()\nprint(json.dumps(sorted({Path(m.__file__).name for m in list(sys.modules.values())\n      if getattr(m, '__file__', None) and Path(m.__file__).resolve().parent == here})))\n"]' returned non-zero exit status 1.
+
+/Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/subprocess.py:577: CalledProcessError
+______________ test_won_flag_ends_the_episode_with_the_win_reward ______________
+
+    def test_won_flag_ends_the_episode_with_the_win_reward():
+        env = RunWrapper(make_base_env(seed_prefix="WIN"))
+        env.reset(seed=100001)
+        table = env.env._action_table  # noqa: SLF001
+        env.step(next(i for i, a in enumerate(table) if a.action_type == ActionType.SelectBlind))
+>       env.raw_state["won"] = True                      # what the engine does when the Ante 8 boss falls
+        ^^^^^^^^^^^^^
+E       AttributeError: 'RunWrapper' object has no attribute 'raw_state'
+
+tests/test_win_terminates.py:15: AttributeError
+=============================== warnings summary ===============================
+tests/test_rs_feat_ported.py::test_policy_trains_the_menu_weight_and_survives_save_load
+  /private/tmp/claude-501/-Users-garfield007--t3-worktrees-balatro-rl-main-cleanup-7a393836c3df22e7/0d67eba4-8e22-45ab-b61e-ea42a6933c64/scratchpad/p_ab/tests/test_rs_feat_ported.py:160: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at /Users/runner/work/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:821.)
+    w0 = float(model.policy.menu_weight)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_forced_card.py::test_mask_keeps_only_combos_with_the_forced_card
+FAILED tests/test_forced_card.py::test_table_built_under_the_bell_keeps_every_combo_in_order
+FAILED tests/test_full_combo_table.py::test_game_outcome_identical_under_both_tables
+FAILED tests/test_native_E_inject.py::test_inject_reference_current - Attribu...
+FAILED tests/test_reevaluate_modes.py::test_agents_without_modes_selects_only_greedy_rows
+FAILED tests/test_round30.py::test_d1_no_diff_to_native_v2_or_baseline_files_since_the_freeze_and_digests_hold
+FAILED tests/test_round30.py::test_worker_checks_admission_before_reset_and_before_cached_rows
+FAILED tests/test_rs_first_campaign.py::test_lane_fails_closed_when_a_required_milestone_is_missing
+FAILED tests/test_rs_honest_facedown.py::test_round_eval_shop_and_blind_select_hold_no_hand_in_either_engine
+FAILED tests/test_rs_rulefix_g40.py::test_converter_refuses_the_orbital_skip_transfer_and_logs_it
+FAILED tests/test_rs_rulefix_g40.py::test_stage2_data_hold_no_orbital_skip_transfer
+FAILED tests/test_rs_score_cards.py::test_helper_bodies_byte_identical_to_42404f6[structural_combos-hand_features.py]
+FAILED tests/test_rs_score_cards.py::test_helper_bodies_byte_identical_to_42404f6[draw_gaps-hand_features.py]
+FAILED tests/test_rs_score_cards.py::test_helper_bodies_byte_identical_to_42404f6[keep_sets-baselines.py]
+FAILED tests/test_shop09_versioning.py::test_trained_version_registry_covers_ov2_models
+FAILED tests/test_shop10_registry.py::test_trained_version_registry - Asserti...
+FAILED tests/test_shop26.py::test_code_files_cover_a_played_game - subprocess...
+FAILED tests/test_win_terminates.py::test_won_flag_ends_the_episode_with_the_win_reward
+ERROR tests/test_native_W2.py
+18 failed, 675 passed, 571 skipped, 1 warning, 1 error in 317.89s (0:05:17)
