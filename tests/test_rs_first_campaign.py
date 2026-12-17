@@ -73,6 +73,17 @@ def test_jackdaw_commit_names_the_wheel_version_and_the_data_folder():
     assert reevaluate.previous_versions("0.2.3")[0] == "42404f6"
 
 
+def test_previous_versions_of_1_3_0_are_the_older_ones_nearest_first():
+    import reevaluate
+    assert reevaluate.previous_versions("1.3.0") == ["0.2.3", "42404f6", "ca0c061", "e66de78"]
+    assert reevaluate.previous_versions("0.2.3") == ["42404f6", "ca0c061", "e66de78"]
+
+
+def test_win_panel_export_defaults_to_the_installed_engine_folder():
+    import export_win_panel
+    assert export_win_panel.default_data() == ROOT / "data" / "jackdaw_1.3.0" / "win_panel.csv"
+
+
 def test_engine_provenance_names_a_known_official_wheel():
     from balatro_wrappers import OFFICIAL_WHEELS, engine_provenance
     p = engine_provenance()

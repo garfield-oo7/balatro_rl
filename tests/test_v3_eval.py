@@ -831,3 +831,37 @@ def test_mechanics_wrapper_counts_hand_sizes_on_obs_v3():
     mech.hand["max_hand_len"] = 0
     mech._hand_size(run_wrapper_of(mech))                                  # noqa: SLF001
     assert mech.hand["max_hand_len"] == n
+
+
+def test_tiny_run_rows_are_filed_and_shown_under_their_engine(tiny_run_v3, tmp_path, monkeypatch):
+    """Unit 7 (1.3.0 plan section 4): an evaluation's rows go to its engine's file (build_results_page.V3_ROW_FILES),
+    read from the pin's engine block, and the results page labels every v3 row with that version. A pin with no
+    engine block (before unit 6.3) is 0.2.3; the recorded 0.2.3 rows stay in data/v3/."""
+    import importlib.util
+    import shutil
+
+    import build_results_page as brp
+    spec = importlib.util.spec_from_file_location("export_rows", ROOT / "notes/decisions/v3/ablation_a/export_rows.py")
+    er = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(er)
+    out = shutil.copytree(tiny_run_v3["out"], tmp_path / "out")
+    (out / "summary.json").write_text(json.dumps(ve._round(ve.summarize(json.loads((out / "results.json").read_text())))))
+    assert er.engine_of(json.loads((out / "v3_eval.json").read_text())) == "1.3.0"
+    assert er.engine_of(json.loads((ROOT / "data/v3/v3_0_short_30M_V3_DEV_v3_eval.json").read_text())) == "0.2.3"
+    rows = er.rows(out, "tiny", 0, "test")
+    assert [r[1] for r in rows] == ["unit6drv_s1", "unit6drv_s2", "pooled"] and {r[6] for r in rows} == {"V3"}
+    assert [r[er.HEADER.index("ao1_firings")] for r in rows] == [0, 0, 0]
+    data = tmp_path / "data"
+    shutil.copytree(ROOT / "data/v3", data / "v3")
+    monkeypatch.setattr(er, "DATA", data)
+    with pytest.raises(SystemExit, match="jackdaw 1.3.0"):
+        er.append_rows(out, data / "v3/v3_dev_eval.csv", rows)
+    new = data / "jackdaw_1.3.0/v3_dev_eval.csv"
+    er.append_rows(out, new, rows)
+    lines = new.read_text().splitlines()
+    assert lines[0].split(",") == er.HEADER and len(lines) == 4
+    assert (data / "v3/v3_dev_eval.csv").read_bytes() == (ROOT / "data/v3/v3_dev_eval.csv").read_bytes()
+    monkeypatch.setattr(brp, "DATA", data)
+    table = brp.v3_table()
+    assert "<td>tiny</td><td>unit6drv_s1</td><td>jackdaw 1.3.0</td><td>V3</td>" in table
+    assert "<td>v3.0-short</td><td>v3_0_short_s1</td><td>jackdaw 0.2.3</td><td>V3AO1</td>" in table
