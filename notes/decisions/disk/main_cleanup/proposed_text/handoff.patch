@@ -1,6 +1,6 @@
 --- a/notes/decisions/handoff.md
 +++ b/notes/decisions/handoff.md
-@@ -1,6 +1,21 @@
+@@ -1,6 +1,24 @@
 -# Handoff (updated 27 Nov 2026 about 03:45 SGT by the Round 33 Step 1 build-and-runs thread; Round 33 CLOSED; next: Round 34 lever council)
 +# Handoff (updated 17 Dec 2026 by the main clean-up thread)
  
@@ -16,6 +16,9 @@
 +  `notes/decisions/v3/noao_baseline/`). Training waits for a new go from the owner.
 +- **Keep `jobs/v3a2`** until the No-AO baseline closes: its prelaunch tests and readout read A2's models and
 +  V3_DEV evaluation (`noao_baseline/make_job_copy.md` on a2).
++- **When `a2-two-step-tarot` merges:** its AGENTS.md "Setup" still names `.venvs/py-rust023/` (jackdaw 0.2.3). The
++  baseline needs 1.3.0: the tests run in `py-j130` and the job in `py-v3noao` (`noao_baseline/make_job_copy.md` and
++  `night_plan.md` on a2). Update "Setup" in the merge.
 +- **Next work after the baseline:** the card-order versions (Hand moves, Joker moves, Tarot targets, Play order),
 +  `notes/decisions/v3/two_step_tarot/build_plan.md` on a2.
 +

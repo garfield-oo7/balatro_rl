@@ -11,9 +11,17 @@ or what keeps recorded results readable.
 | 1a | Remove 172 files (71 scripts, 101 tests) of closed experiments | `remove-1a.txt` |
 | 1b | Remove 12 files (4 scripts, 8 tests) with their 40 rows in `notes/decisions/data_csv_gz/reader_audit.tsv`. In the same commit, add the row for `scripts/branch_inventory.py`. Minimum test 6 already fails on `main` without that row. | `remove-1b.txt` |
 | 1c | 60 tests of code that stays, retired by judgement. Recommended: defer to the second pass | `remove-1c.txt` |
-| Text | Edits to AGENTS.md, README.md, `notes/campaign_protocol.md` and `notes/decisions/handoff.md` | `proposed_text/*.patch` |
-| Branches | `main` becomes the only trunk. Merge `jackdaw-rust-upgrade`'s 7 record commits into `main`, push, check that `origin/main` contains them, tag `archive/jackdaw-rust-upgrade`, then retire the branch. In the same change, apply `proposed_text/branch_tools_after_topology.patch`. | |
+| Text | Edits to AGENTS.md, README.md, `notes/campaign_protocol.md`, `notes/decisions/handoff.md` and `site/index.html` | `proposed_text/*.patch` |
+| Branches | `main` becomes the only trunk (needs the owner's word to push). Sequence below. | |
 | Later | Second pass after `a2-two-step-tarot` merges: 73 retired files that the v3 code still imports, plus 1c | `decisions.tsv` rows `second-pass` |
+
+Branch sequence, in order: (1) plain-merge `jackdaw-rust-upgrade` (b751e99e) into `main` and push; (2) check that
+`origin/main` contains b751e99e; (3) create and push the annotated tag `archive/jackdaw-rust-upgrade` on b751e99e and
+check that the remote tag peels to it; (4) check that the home checkout `~/personal_projects/balatro_rl` is clean and
+idle (`git status`, `lsof +D`), switch it to `main` and fast-forward it; (5) apply
+`proposed_text/branch_tools_after_topology.patch` and commit it on `main`; (6) delete the remote branch with
+`git push --force-with-lease=jackdaw-rust-upgrade:b751e99e origin :jackdaw-rust-upgrade`, then the local branch with
+`git branch -d`.
 
 Before any removal, tag the `main` tip as `archive/main-pre-cleanup-2026-12-17`. Merge with a plain merge. Push only
 when the owner says.
