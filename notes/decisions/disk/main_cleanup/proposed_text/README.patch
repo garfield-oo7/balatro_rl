@@ -1,6 +1,44 @@
 --- a/README.md
 +++ b/README.md
-@@ -134,69 +134,27 @@
+@@ -11,12 +11,12 @@
+ | [04_game_interface_and_platforms.md](04_game_interface_and_platforms.md) | How to connect code to the game; what your Mac / Windows / iOS devices can and cannot do | Before setup |
+ | [05_recommended_roadmap.md](05_recommended_roadmap.md) | End goal, phased plan with exit criteria, timeline, how to contribute | Before starting |
+ 
+-| [site/project_overview.html](site/project_overview.html) | Visual project map: system diagram, phase ladder with status, decisions, folder map, next steps | To see where things stand |
++| [site/project_overview.html](site/project_overview.html) | Visual project map: system diagram, phase ladder with status, decisions, folder map, next steps | The October 2026 plan (historical; current state: `notes/decisions/handoff.md`) |
+ | [site/training_loop.html](site/training_loop.html) | How a training run works: the command, the rollout/update loop, what the network sees, one episode with its rewards, seeds, the log, the outputs | When you want to see what a run is doing |
+ | [site/results_dashboard.html](site/results_dashboard.html) | Results page: learning curves, diagnostics, 300-seed evaluation; regenerate with `scripts/build_results_page.py` | After each run |
+ | [site/step1_simulator.html](site/step1_simulator.html) | The jackdaw simulator explained visually (observations, 21 actions, masks, reward, validation) and the Level-1 experiment step by step | Before writing Phase 1 code |
+ 
+-Published copies: the tailnet pages below are the published copies from 24 Oct 2026 (owner's call). The claude.ai copies here were last updated on 20 Oct 2026 and are kept as an archive:
++Published copies: since 15 Dec 2026 the lab notebook and the results page are republished as private claude.ai artifacts after each run (`notes/decisions/v3/decisions.md`). The claude.ai copies below were last updated on 20 Oct 2026 and are kept as an archive:
+ - RL primer: https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA
+ - Project map: https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE
+ - First step (simulator): https://claude.ai/artifact/5aUU7ijLe33RNwtnhG39AH
+@@ -24,16 +24,7 @@
+ - Results page (training curves, diagnostics, evaluation on the 300-seed panel): https://claude.ai/artifact/BRBSgGnNmdxBeMDYm3ystj
+ - The training loop (how a run works, visually): https://claude.ai/artifact/VGnRMZzW6zseoua4rcxjed
+ 
+-Live copies on the tailnet, the published copies (the Linux box serves `site/` as it is on disk, so these show the
+-latest rebuild without a republish; reachable from any device signed into the Tailscale account):
+-- Index of all pages: http://lostcase.taile462c1.ts.net:8080/
+-- Results page: http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+-- Lab notebook: http://lostcase.taile462c1.ts.net:8080/lab_notebook.html
+-- How it is served: a user-level systemd service `balatro-site` runs `python -m http.server 8090`
+-  bound to localhost on `site/`, and `tailscale serve --bg --http=8080 http://127.0.0.1:8090`
+-  exposes it to the tailnet only. Both survive reboots (linger is on). Tailscale 1.104's own
+-  directory handler returned 404 for every file, hence the proxy. To stop:
+-  `tailscale serve --http=8080 off` and `systemctl --user disable --now balatro-site`.
++The tailnet copies, which the Linux box served from `site/`, stopped when that box was retired on 13 Dec 2026.
+ 
+ ## Results so far (Red Deck, White Stake, 300 held-out seeds)
+ 
+@@ -130,73 +121,31 @@
+ | Script | What it does |
+ |---|---|
+ | `scripts/sim_smoke.py [seconds]` | Random agent in jackdaw; prints steps/s and the observation/action spaces |
+-| `scripts/train_ppo_baseline.py --timesteps N --run-name NAME` | MaskablePPO on jackdaw's env (RunWrapper reward and the full 218-combo table by default; `--hand-features` adds the hand-summary observation; `--legacy-encoding` for runs 01–03's table, `--raw` for jackdaw's reward); logs to `runs/NAME/tb`; `--subproc` for one process per env (twice the steps/s of the default on the Linux box); the learner runs on the CPU on both machines (`--device cpu`, the default) |
++| `scripts/train_ppo_baseline.py --timesteps N --run-name NAME` | MaskablePPO on jackdaw's env (RunWrapper reward and the full 218-combo table by default; `--hand-features` adds the hand-summary observation; `--legacy-encoding` for runs 01–03's table, `--raw` for jackdaw's reward); logs to `runs/NAME/tb`; `--subproc` for one process per env; the learner runs on the CPU (`--device cpu`, the default) |
  | `scripts/evaluate.py --seeds N [--model runs/NAME/final.zip]` | Fixed-seed panel: random vs trained model, with confidence intervals and a dead-end count |
  | `scripts/train_ppo_baseline.py ... --resume runs/NAME/ckpt/ppo_K_steps.zip` | Continues a run from a checkpoint up to `--timesteps` total, same folder and TensorBoard log |
  | `scripts/export_tb_curves.py NAME [NAME ...]` | Exports a run's TensorBoard scalars into `data/training_curves.csv` (replaces that run's rows) |
@@ -22,7 +60,7 @@
  | `scripts/machine.py` | Prints what this machine can run: physical cores, available memory and the `--workers` default the panel scripts use (audit note of 19 Oct 2026) |
 -| `scripts/sync_machines.sh pull|push user@host [--go]` | Moves the git-ignored artefacts (`runs/`, `logs/`, `runs_*.log`, `.claude/skills/`) between the MacBook and the Linux box; dry run unless `--go`; never the venv |
 -| `.balatro/bin/python -m pytest tests/` | Wrapper regression tests (dead-end guard) |
-+| `.venvs/py-rust023/bin/python -m pytest -q` | The test suite |
++| `.venvs/<env>/bin/python -m pytest -q` | The test suite, in the environment AGENTS.md "Setup" names for the current engine |
  
 -TensorBoard: `.balatro/bin/tensorboard --logdir runs` then open http://localhost:6006.
 -

@@ -1,0 +1,26 @@
+--- a/notes/decisions/handoff.md
++++ b/notes/decisions/handoff.md
+@@ -1,6 +1,21 @@
+-# Handoff (updated 27 Nov 2026 about 03:45 SGT by the Round 33 Step 1 build-and-runs thread; Round 33 CLOSED; next: Round 34 lever council)
++# Handoff (updated 17 Dec 2026 by the main clean-up thread)
+ 
+-## Current: Round 33 closed (Step 1: the R teacher stops); next, the Round 34 lever council
++## Current
++The Round 33 / Round 34 handoff further down is historical: the project reset to v3 on 12 Dec 2026, and the rounds,
++the shop experiments and scripted play are closed.
++- **Decisions:** `notes/decisions/v3/decisions.md`, newest at the bottom. Its newest rows are on
++  `a2-two-step-tarot` until that branch merges into `main`.
++- **Order the owner set on 17 Dec 2026:** (1) GitHub branch clean-up (done, `notes/decisions/disk/branches/`);
++  (2) the `main` clean-up (`notes/decisions/disk/main_cleanup/`); (3) a performance pass on training and evaluation
++  speed and memory, with Gemini 4 Neon; (4) the No-AO baseline's night 1 (plan on `a2-two-step-tarot`:
++  `notes/decisions/v3/noao_baseline/`). Training waits for a new go from the owner.
++- **Keep `jobs/v3a2`** until the No-AO baseline closes: its prelaunch tests and readout read A2's models and
++  V3_DEV evaluation (`noao_baseline/make_job_copy.md` on a2).
++- **Next work after the baseline:** the card-order versions (Hand moves, Joker moves, Tarot targets, Play order),
++  `notes/decisions/v3/two_step_tarot/build_plan.md` on a2.
++
++
++## Historical (27 Nov 2026, before the v3 reset): Round 33 closed (Step 1: the R teacher stops); next, the Round 34 lever council
+ - **Experiment:** Round 33 Step 1, `rust_port/round33/step1_prereg.md` v3 (frozen), amendment A1, build notes
+   `round33/build_design.md`. Campaign log `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (Round 33 rows from
+   2026-11-25T18:04Z). Notebook entry 74.

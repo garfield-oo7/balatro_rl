@@ -1,0 +1,83 @@
+.....................s............................s..............s...... [  9%]
+....F...................s...........s.................F.ss...........s.. [ 18%]
+.................................................................s...... [ 27%]
+.....s........s.s.s.......sssss.sss.s................................... [ 36%]
+..............................sssssss.......................ssssss..ssss [ 45%]
+ssssssssssssss..ssssssssss....s.ss..sssssssss.sss.ssss.................. [ 55%]
+........................................................................ [ 64%]
+........................................................................ [ 73%]
+........................................................................ [ 82%]
+........................................................................ [ 91%]
+.............................s.........s........................         [100%]
+=================================== FAILURES ===================================
+________________________ test_a_smoke_shaped_run_passes ________________________
+
+case = (PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-540/test_a_smoke_sha...est-of-garfield007/pytest-540/test_a_smoke_shaped_run_passes0/eval'), <function case.<locals>.<lambda> at 0x11b2411c0>)
+
+    def test_a_smoke_shaped_run_passes(case):
+        res = case[2]()
+>       assert all(res.values()), [k for k, ok in res.items() if not ok]
+E       AssertionError: ["loaded module is this job copy's build (native/python under the cwd)"]
+E       assert False
+E        +  where False = all(dict_values([True, True, True, True, False, True, True, True, True, True, True, True, True, True, True]))
+E        +    where dict_values([True, True, True, True, False, True, True, True, True, True, True, True, True, True, True]) = <built-in method values of dict object at 0x11af947c0>()
+E        +      where <built-in method values of dict object at 0x11af947c0> = {'run root runs/jackdaw_1.3.0': True, 'recipe: no joker layer, no stop time, 15M kept, seed 1': True, 'a resume ran (one recovery entry)': True, 'pins: live digest and jackdaw commit': True, ...}.values
+
+tests/test_noao_smoke_check.py:83: AssertionError
+_______ test_worker_checks_admission_before_reset_and_before_cached_rows _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10f8f97f0>
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-540/test_worker_checks_admission_b0')
+
+    def test_worker_checks_admission_before_reset_and_before_cached_rows(monkeypatch, tmp_path):
+        """Review r1 finding 8: an inadmissible worker job (the DC arm on spent deal 980010 without an admission; no
+        reserved deal is touched) is refused before env.reset and before any cached row is accepted. Stubs only: no game."""
+        import balatro_wrappers as bw
+        monkeypatch.delenv(rss.ROUND30_ADMISSION_ENV, raising=False)
+        calls = []
+    
+        class Env:
+            def reset(self, seed=None):
+                calls.append(seed)
+                raise AssertionError("reset reached")
+    
+        inner = type("I", (), {"_max_steps": 600})()
+        monkeypatch.setattr(bw, "run_wrapper_of", lambda e: type("R", (), {"env": type("C", (), {"_inner": inner})()})())
+        ctrl = rss.ShopController(TREAT, agent="shop13c_s1+ov2")
+        with pytest.raises(SystemExit):
+            rss.play_seed(Env(), None, ctrl, 980010)
+        assert calls == []
+        # a cached line for the same inadmissible game is refused before it is accepted (and before the model loads)
+        a1 = "shop13c_s1+ov2"
+        model_path, flags = rsp.agent_row(a1)
+        th = asdict(rss.THRESHOLDS)
+>       line = {"row": {"seed": 980010}, "thresholds": th, "identity": rsp.identity(model_path, flags, TREAT),
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                **{k: [] for k in rsp.arm_streams(TREAT, flags)}, "events": [], "seconds": 1.0}
+
+tests/test_round30.py:669: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/rust_shop_panel.py:314: in identity
+    check_trained_version(model_path)
+scripts/rust_shop_panel.py:295: in check_trained_version
+    got = manifest_obs_version(model_path, root)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+model_path = 'runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip'
+root = None
+
+    def manifest_obs_version(model_path: str, root: Path | None = None) -> str:
+        """The obs version the training manifest beside the model records: `args.obs_version` (v1 by absence, as the trainer
+        writes it) and `engine.obs_version` (native provenance, v1 by absence) must agree, in the first launch and in every
+        recovery entry; a missing or unreadable manifest refuses (SystemExit)."""
+        mp = training_run_dir(model_path, root) / "manifest.json"
+        if not mp.exists():
+>           raise SystemExit(f"{model_path}: no training manifest {mp} (shop10: a shop10v identity is bound to it)")
+E           SystemExit: runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip: no training manifest /private/tmp/claude-501/-Users-garfield007--t3-worktrees-balatro-rl-main-cleanup-7a393836c3df22e7/0d67eba4-8e22-45ab-b61e-ea42a6933c64/scratchpad/m_ab/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/manifest.json (shop10: a shop10v identity is bound to it)
+
+scripts/rust_shop_panel.py:268: SystemExit
+=========================== short test summary info ============================
+FAILED tests/test_noao_smoke_check.py::test_a_smoke_shaped_run_passes - Asser...
+FAILED tests/test_round30.py::test_worker_checks_admission_before_reset_and_before_cached_rows
+2 failed, 698 passed, 84 skipped in 162.05s (0:02:42)

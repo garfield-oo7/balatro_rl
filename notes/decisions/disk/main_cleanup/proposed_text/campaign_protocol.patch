@@ -1,5 +1,17 @@
 --- a/notes/campaign_protocol.md
 +++ b/notes/campaign_protocol.md
+@@ -8,9 +8,9 @@
+ 
+ ### 1. Pick up
+ 1. Read `notes/decisions/handoff.md`, then the last 30 rows of the campaign log it names, then the experiment's
+-   pre-registration. Run `git log --oneline -15` and `systemctl --user list-units 'run*' 'balatro*' --no-pager`.
++   pre-registration. Run `git log --oneline -15` and `launchctl list | grep balatro`.
+ 2. Check the box against the handoff: what is training (`pgrep -af train_ppo_baseline`), how far each run's log
+-   has got, what finished. `uptime -s` after any gap: a reboot kills every job (step 5).
++   has got, what finished. `sysctl -n kern.boottime` after any gap: a reboot kills every job (step 5).
+ 3. Write the log's `start` row (show-me-your-work skill). **Done when** the state you see matches the handoff, or
+    each difference has its own log row.
+ 
 @@ -30,12 +30,10 @@
  - Training and evaluation run on the MacBook only, 23:00-08:00 SGT, after the owner approves that night's launches
    (AGENTS.md "Compute", owner, 12 Dec 2026). No Linux fallback.
@@ -26,3 +38,32 @@
  
  ### 5. Recover
  A reboot kills all units. Resume each unfinished seed from its last 50k checkpoint with `--resume` into the same
+@@ -58,7 +56,7 @@
+    the lab-notebook entry and rebuild the results page (AGENTS.md "After every training run"); interim entries
+    are fine and say they are interim. The notebook is the owner's view; the log is the agents'.
+ 2. Send it to the **advisor** (owner, 12 Dec 2026: no Sol reviews): the advisor tool, plus, for a fresh view, one
+-   review round by Opus 5.5 or Gemini Neon that reports blockers only (AGENTS.md "No Sol reviews"). Brief it with
++   review each from Gemini 4 Neon and GPT-6.3-Astra that reports blockers only (AGENTS.md "No Sol reviews"). Brief it with
+    file paths, the question, its limits (no code edits, no runs, at most 2 cores of small diagnostics) and an
+    output path `notes/decisions/advisor/<topic>.md`.
+ 3. Check every claim the advisor makes against the data before relaying it; a wrong claim, including your own
+@@ -72,7 +70,7 @@
+ README row, failure analysis, next hypothesis); the show-me-your-work audit and independent trail review with an
+ "Attention" section. Then the **storage step**: `scripts/finalize_panel.py` on every recorded panel `--out`; write
+ `notes/decisions/<experiment>/retention.md` (finals, milestones, raw record, their sha256, where each lives); copy
+-what git cannot carry to the other machine over ssh (explicit file list, sha256 checked); move the kept files to
++move the kept files to
+ `archive/<experiment>/`; remove the `jobs/<experiment>/` copies; run `scripts/gzip_data_csv.py check` (a recording
+ from an old job copy can still leave plain CSVs in `shop_baseline`: commit them plain, then convert them with
+ `gzip_data_csv.py inventory|convert --git|verify --inventory notes/decisions/<experiment>/csv_gz_inventory.tsv.gz`); print `scripts/disk_report.py` into the close-out row. Then remove each finished worktree
+@@ -94,9 +92,7 @@
+ 
+ **Pitfalls seen in this campaign.**
+ - `pkill -f` and `pgrep -f` match the agent's own shell when the pattern appears in its command text: split the
+-  pattern (`"campaign_lau""nch.sh"`) and never kill by a pattern the current command contains.
+-- A unit started with `systemd-run` and stopped kills its whole cgroup, trainer included; pause a launcher's shell
+-  with `kill -STOP <pid>` instead when only the launcher must stop.
++  pattern (`"train_ppo_""baseline"`) and never kill by a pattern the current command contains.
+ - A running bash script reads its file lazily: replace a launcher with write-new-then-`mv`, never edit in place.
+ - A file-pattern check that greps a log before the log exists prints an error, not a zero.
+ 
