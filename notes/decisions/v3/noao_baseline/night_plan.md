@@ -18,7 +18,7 @@ another project's memory use.
 | `gate_a6.sh` | Gate A6, 10 minutes after the first launch | A comment only |
 | `install_night.sh YYYY-MM-DD` | Runs `prelaunch_check.sh`, copies the scripts, writes the plist, boots out the old job, bootstraps the new one | Refuses unless the prelaunch check passes; copies the smoke scripts |
 | `prelaunch_check.sh` | Every check before a night (below); exits 1 on any failure | Adds the engine, build, golden-record and resume checks |
-| `dryrun.sh`, `fake_*.sh` | The supervisor against a fake trainer, evaluator, smoke, `ao_check`, clock, power source and build identity: 12 scenarios, 44 checks | Night 1 ends at the backstop. New scenarios: smoke fails, smoke not rerun on night 2, a stale smoke PASS, `ao_check` fails. Output: `dryrun_2026-12-17.txt` |
+| `dryrun.sh`, `fake_*.sh` | The supervisor against a fake trainer, evaluator, smoke, `ao_check`, clock, power source and build identity: 12 scenarios, 43 checks | Night 1 ends at the backstop. New scenarios: smoke fails, smoke not rerun on night 2, a stale smoke PASS, `ao_check` fails. Output: `dryrun_2026-12-17.txt` |
 
 **The supervisor, every 60 s from 23:00.** All times are absolute for the approved night.
 

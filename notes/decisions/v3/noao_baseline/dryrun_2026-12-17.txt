@@ -1,0 +1,327 @@
+=== 1. night 1: waits for 23:00; smoke first; s2 crashes (never restarted); s3 dies once (resumed); s1 and s3 train until the 07:50 backstop
+CHECK ok: no smoke before 23:00
+/Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/notes/decisions/v3/noao_baseline/supervisor_v3noao.sh: line 28:  1975 Terminated: 15          nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i $TRAIN $(recipe_args $K) "$@" > $lg 2>&1 < /dev/null
+/Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/notes/decisions/v3/noao_baseline/supervisor_v3noao.sh: line 28:  2155 Terminated: 15          nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i $TRAIN $(recipe_args $K) "$@" > $lg 2>&1 < /dev/null
+--- night 1: supervisor log
+supervisor start pid 1866 night 2026-12-18 (opens 2026-12-18T15:00:00Z) Now drawing from 'AC Power'
+smoke: exit 0
+smoke PASS (dry_smoke 2026-12-17T05:53:21Z)
+s1: launch 1 fresh pid 1975 log logs/dry_noao_s1.1218_230021.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 2021 log logs/dry_noao_s2.1218_230021.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 2055 log logs/dry_noao_s3.1218_230021.n1.log (Now drawing from 'AC Power')
+s2: Traceback in logs/dry_noao_s2.1218_230021.n1.log; not restarted
+s3: launch 2 --resume runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_49152_steps.zip pid 2155 log logs/dry_noao_s3.1218_230021.n2.log (Now drawing from 'AC Power')
+s3: resumed from step 49152 (zip sha256 7faec2cd712154de86e4bb94b169fb4c760142ef3ce289e64f789c24f366c6a0)
+backstop: SIGTERM pgid 1975
+backstop: SIGTERM pgid 2155
+outside the window, nothing running: exit without evaluation
+--- calls
+smoke
+dry_noao_s1 fresh
+dry_noao_s2 fresh
+dry_noao_s3 fresh
+dry_noao_s3 runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_49152_steps.zip
+
+CHECK ok: one smoke
+CHECK ok: no launch before 23:00
+CHECK ok: smoke passed before any launch
+CHECK ok: crashed copy not restarted
+CHECK ok: backstop SIGTERM
+CHECK ok: no evaluation
+CHECK ok: smoke before the first launch
+=== 2. night 2 on night 1's folders: smoke not rerun; s2 still blocked by its Traceback; s1, s3 resume and finish; no evaluation
+CHECK ok: yesterday's night refused
+--- night 2, one copy crashed: supervisor log
+supervisor start pid 2399 night 2026-12-18 (opens 2026-12-18T15:00:00Z) Now drawing from 'AC Power'
+not the night of 2026-12-18: exit
+supervisor start pid 2428 night 2026-12-19 (opens 2026-12-19T15:00:00Z) Now drawing from 'AC Power'
+smoke: logs/smoke.PASS names this head and module (dry_smoke 2026-12-17T05:53:21Z); not rerun
+s1: launch 1 --resume runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_49152_steps.zip pid 2501 log logs/dry_noao_s1.1219_230035.n1.log (Now drawing from 'AC Power')
+s1: resumed from step 49152 (zip sha256 342f2b14dc65796e319406da4468d534856eeba44d06022b1f5e23141ebd2436)
+s2: Traceback in logs/dry_noao_s2.1218_230021.n1.log; not restarted
+s3: launch 1 --resume runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_51152_steps.zip pid 2609 log logs/dry_noao_s3.1219_230035.n1.log (Now drawing from 'AC Power')
+s3: resumed from step 51152 (zip sha256 04543ad45038296e5b69134e3fedb10c7e1fb8596bb59fcd17ab912449448585)
+no copy left to launch (2 of 3 final): exit without evaluation
+--- calls
+dry_noao_s1 runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_49152_steps.zip
+dry_noao_s3 runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_51152_steps.zip
+
+CHECK ok: smoke not rerun
+CHECK ok: PASS on record
+CHECK ok: s2 still blocked
+CHECK ok: stops without evaluation
+=== 3. all three finish: smoke, evaluation, ao_check, then curves
+--- all finish: supervisor log
+supervisor start pid 2742 night 2026-12-19 (opens 2026-12-19T15:00:00Z) Now drawing from 'AC Power'
+smoke: exit 0
+smoke PASS (dry_smoke 2026-12-17T05:53:37Z)
+s1: launch 1 fresh pid 2815 log logs/dry_noao_s1.1219_230037.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 2863 log logs/dry_noao_s2.1219_230037.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 2921 log logs/dry_noao_s3.1219_230037.n1.log (Now drawing from 'AC Power')
+all three final.zip verified; V3_DEV evaluation (Now drawing from 'AC Power')
+V3_DEV evaluation: exit 0
+ao_check PASS: no AO firing and no scripted swap in eval/dry_noao_30M_dev
+curve 5013504: exit 0
+curve 10027008: exit 0
+curve 15040512: exit 0
+curve 20004864: exit 0
+curve 25018368: exit 0
+curve final: exit 0
+curves complete
+supervisor done
+--- calls
+smoke
+dry_noao_s1 fresh
+dry_noao_s2 fresh
+dry_noao_s3 fresh
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/final.zip runs/jackdaw_1.3.0/dry_noao_s2/final.zip runs/jackdaw_1.3.0/dry_noao_s3/final.zip --block V3_DEV --n 1000 --out eval/dry_noao_30M_dev --workers 12 --chunks 12
+aocheck eval/dry_noao_30M_dev
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_5013504_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_5013504_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_5013504_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_5013504_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_10027008_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_10027008_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_10027008_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_10027008_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_15040512_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_15040512_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_15040512_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_15040512_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_20004864_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_20004864_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_20004864_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_20004864_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_25018368_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_25018368_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_25018368_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_25018368_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/final.zip runs/jackdaw_1.3.0/dry_noao_s2/final.zip runs/jackdaw_1.3.0/dry_noao_s3/final.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_final_dev200 --workers 12 --chunks 12
+
+CHECK ok: evaluation and 6 curve points
+CHECK ok: ao_check once, on the evaluation
+CHECK ok: ao_check pass logged
+CHECK ok: done
+=== 4. evaluation fails: no ao_check, no curves
+--- evaluation fails: supervisor log
+supervisor start pid 3409 night 2026-12-19 (opens 2026-12-19T15:00:00Z) Now drawing from 'AC Power'
+smoke: exit 0
+smoke PASS (dry_smoke 2026-12-17T05:54:19Z)
+s1: launch 1 fresh pid 3482 log logs/dry_noao_s1.1219_230019.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 3530 log logs/dry_noao_s2.1219_230019.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 3588 log logs/dry_noao_s3.1219_230019.n1.log (Now drawing from 'AC Power')
+all three final.zip verified; V3_DEV evaluation (Now drawing from 'AC Power')
+V3_DEV evaluation: exit 1
+EVALUATION INCOMPLETE: no curves; it resumes from its --out next night
+--- calls
+smoke
+dry_noao_s1 fresh
+dry_noao_s2 fresh
+dry_noao_s3 fresh
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/final.zip runs/jackdaw_1.3.0/dry_noao_s2/final.zip runs/jackdaw_1.3.0/dry_noao_s3/final.zip --block V3_DEV --n 1000 --out eval/dry_noao_30M_dev --workers 12 --chunks 12
+
+CHECK ok: evaluation only
+CHECK ok: no ao_check
+CHECK ok: incomplete status
+=== 5. ao_check fails: the evaluation is not a result, no curves
+--- ao_check fails: supervisor log
+supervisor start pid 3784 night 2026-12-19 (opens 2026-12-19T15:00:00Z) Now drawing from 'AC Power'
+smoke: exit 0
+smoke PASS (dry_smoke 2026-12-17T05:54:30Z)
+s1: launch 1 fresh pid 3859 log logs/dry_noao_s1.1219_230030.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 3907 log logs/dry_noao_s2.1219_230030.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 3965 log logs/dry_noao_s3.1219_230030.n1.log (Now drawing from 'AC Power')
+all three final.zip verified; V3_DEV evaluation (Now drawing from 'AC Power')
+V3_DEV evaluation: exit 0
+AO CHECK FAILED (logs/dry_noao_30M_dev_ao_check.txt): the evaluation is not a result; no curves
+--- calls
+smoke
+dry_noao_s1 fresh
+dry_noao_s2 fresh
+dry_noao_s3 fresh
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/final.zip runs/jackdaw_1.3.0/dry_noao_s2/final.zip runs/jackdaw_1.3.0/dry_noao_s3/final.zip --block V3_DEV --n 1000 --out eval/dry_noao_30M_dev --workers 12 --chunks 12
+aocheck eval/dry_noao_30M_dev
+
+CHECK ok: evaluation only
+CHECK ok: ao_check failure logged
+=== 6. the guard stops the run while s2 would be resumed: nothing more is launched, the copies are stopped
+--- guard stop: supervisor log
+supervisor start pid 4175 night 2026-12-19 (opens 2026-12-19T15:00:00Z) Now drawing from 'AC Power'
+smoke: exit 0
+smoke PASS (dry_smoke 2026-12-17T05:54:42Z)
+s1: launch 1 fresh pid 4248 log logs/dry_noao_s1.1219_230042.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 4294 log logs/dry_noao_s2.1219_230042.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 4337 log logs/dry_noao_s3.1219_230042.n1.log (Now drawing from 'AC Power')
+guard STOPPED: SIGTERM pgid 4248
+guard STOPPED: SIGTERM pgid 4337
+guard STOPPED (STOPPED dry: test): exit, no launch and no evaluation
+--- calls
+smoke
+dry_noao_s1 fresh
+dry_noao_s2 fresh
+dry_noao_s3 fresh
+
+CHECK ok: s2 not relaunched
+CHECK ok: copies stopped
+CHECK ok: no copy left after the guard stop
+=== 7. a cut save falls back to the older checkpoint; a copy that died before its first checkpoint starts fresh
+--- fallbacks: supervisor log
+supervisor start pid 4415 night 2026-12-19 (opens 2026-12-19T15:00:00Z) Now drawing from 'AC Power'
+smoke: exit 0
+smoke PASS (dry_smoke 2026-12-17T05:54:48Z)
+s1: launch 1 fresh pid 4627 log logs/dry_noao_s1.1219_230048.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 4672 log logs/dry_noao_s2.1219_230048.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 4706 log logs/dry_noao_s3.1219_230048.n1.log (Now drawing from 'AC Power')
+s1: checkpoint 99999999 not verified against artifacts.jsonl (save cut?); trying an older one
+s1: launch 2 --resume runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_49152_steps.zip pid 4822 log logs/dry_noao_s1.1219_230048.n2.log (Now drawing from 'AC Power')
+s1: resumed from step 49152 (zip sha256 af04cfd4076cc8804b515622bf51938e8b9f47031671754d431facece73baa44)
+s2: no verified checkpoint; run folder moved to runs/jackdaw_1.3.0/dry_noao_s2_dead_1219_230048; fresh start
+s2: launch 2 fresh pid 4892 log logs/dry_noao_s2.1219_230048.n2.log (Now drawing from 'AC Power')
+all three final.zip verified; V3_DEV evaluation (Now drawing from 'AC Power')
+V3_DEV evaluation: exit 0
+ao_check PASS: no AO firing and no scripted swap in eval/dry_noao_30M_dev
+curve 5013504: exit 0
+curve 10027008: exit 0
+curve 15040512: exit 0
+curve 20004864: exit 0
+curve 25018368: exit 0
+curve final: exit 0
+curves complete
+supervisor done
+--- calls
+smoke
+dry_noao_s1 fresh
+dry_noao_s2 fresh
+dry_noao_s3 fresh
+dry_noao_s1 runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_49152_steps.zip
+dry_noao_s2 fresh
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/final.zip runs/jackdaw_1.3.0/dry_noao_s2/final.zip runs/jackdaw_1.3.0/dry_noao_s3/final.zip --block V3_DEV --n 1000 --out eval/dry_noao_30M_dev --workers 12 --chunks 12
+aocheck eval/dry_noao_30M_dev
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_5013504_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_5013504_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_5013504_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_5013504_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_10027008_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_10027008_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_10027008_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_10027008_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_15040512_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_15040512_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_15040512_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_15040512_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_20004864_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_20004864_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_20004864_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_20004864_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_25018368_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_25018368_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_25018368_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_25018368_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/final.zip runs/jackdaw_1.3.0/dry_noao_s2/final.zip runs/jackdaw_1.3.0/dry_noao_s3/final.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_final_dev200 --workers 12 --chunks 12
+
+CHECK ok: cut save skipped
+CHECK ok: older checkpoint used
+CHECK ok: dead folder moved
+CHECK ok: evaluation after recovery
+=== 8. on battery at 23:00: no smoke and no launch; both start when AC returns
+CHECK ok: no smoke on battery
+CHECK ok: nothing launched on battery
+--- battery: supervisor log
+supervisor start pid 5376 night 2026-12-19 (opens 2026-12-19T15:00:00Z) Now drawing from 'AC Power'
+on battery: no smoke and no launch until AC power (Now drawing from 'AC Power')
+smoke: exit 0
+smoke PASS (dry_smoke 2026-12-17T05:55:34Z)
+s1: launch 1 fresh pid 5513 log logs/dry_noao_s1.1219_230031.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 5561 log logs/dry_noao_s2.1219_230031.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 5617 log logs/dry_noao_s3.1219_230031.n1.log (Now drawing from 'AC Power')
+all three final.zip verified; V3_DEV evaluation (Now drawing from 'AC Power')
+V3_DEV evaluation: exit 0
+ao_check PASS: no AO firing and no scripted swap in eval/dry_noao_30M_dev
+curve 5013504: exit 0
+curve 10027008: exit 0
+curve 15040512: exit 0
+curve 20004864: exit 0
+curve 25018368: exit 0
+curve final: exit 0
+curves complete
+supervisor done
+--- calls
+smoke
+dry_noao_s1 fresh
+dry_noao_s2 fresh
+dry_noao_s3 fresh
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/final.zip runs/jackdaw_1.3.0/dry_noao_s2/final.zip runs/jackdaw_1.3.0/dry_noao_s3/final.zip --block V3_DEV --n 1000 --out eval/dry_noao_30M_dev --workers 12 --chunks 12
+aocheck eval/dry_noao_30M_dev
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_5013504_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_5013504_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_5013504_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_5013504_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_10027008_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_10027008_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_10027008_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_10027008_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_15040512_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_15040512_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_15040512_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_15040512_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_20004864_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_20004864_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_20004864_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_20004864_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_25018368_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_25018368_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_25018368_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_25018368_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/final.zip runs/jackdaw_1.3.0/dry_noao_s2/final.zip runs/jackdaw_1.3.0/dry_noao_s3/final.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_final_dev200 --workers 12 --chunks 12
+
+CHECK ok: smoke on AC
+CHECK ok: launched on AC
+=== 9. wrong night, and a supervisor that slept through its night
+--- wrong night: supervisor log
+supervisor start pid 6149 night 2026-12-19 (opens 2026-12-19T15:00:00Z) Now drawing from 'AC Power'
+not the night of 2026-12-19: exit
+supervisor start pid 6177 night 2026-12-19 (opens 2026-12-19T15:00:00Z) Now drawing from 'AC Power'
+not the night of 2026-12-19: exit
+--- calls
+
+CHECK ok: nothing run
+=== 10. an owner-approved early start (17:30) runs to the end in one go
+CHECK ok: nothing before 17:30
+--- early start: supervisor log
+supervisor start pid 6220 night 2026-12-18 (opens 2026-12-18T09:30:00Z) Now drawing from 'AC Power'
+smoke: exit 0
+smoke PASS (dry_smoke 2026-12-17T05:56:19Z)
+s1: launch 1 fresh pid 6320 log logs/dry_noao_s1.1218_173019.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 6368 log logs/dry_noao_s2.1218_173019.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 6426 log logs/dry_noao_s3.1218_173019.n1.log (Now drawing from 'AC Power')
+all three final.zip verified; V3_DEV evaluation (Now drawing from 'AC Power')
+V3_DEV evaluation: exit 0
+ao_check PASS: no AO firing and no scripted swap in eval/dry_noao_30M_dev
+curve 5013504: exit 0
+curve 10027008: exit 0
+curve 15040512: exit 0
+curve 20004864: exit 0
+curve 25018368: exit 0
+curve final: exit 0
+curves complete
+supervisor done
+--- calls
+smoke
+dry_noao_s1 fresh
+dry_noao_s2 fresh
+dry_noao_s3 fresh
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/final.zip runs/jackdaw_1.3.0/dry_noao_s2/final.zip runs/jackdaw_1.3.0/dry_noao_s3/final.zip --block V3_DEV --n 1000 --out eval/dry_noao_30M_dev --workers 12 --chunks 12
+aocheck eval/dry_noao_30M_dev
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_5013504_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_5013504_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_5013504_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_5013504_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_10027008_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_10027008_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_10027008_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_10027008_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_15040512_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_15040512_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_15040512_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_15040512_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_20004864_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_20004864_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_20004864_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_20004864_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_25018368_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_25018368_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_25018368_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_25018368_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/final.zip runs/jackdaw_1.3.0/dry_noao_s2/final.zip runs/jackdaw_1.3.0/dry_noao_s3/final.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_final_dev200 --workers 12 --chunks 12
+
+CHECK ok: three fresh starts
+CHECK ok: done
+=== 11. the smoke fails: nothing is launched, the night ends
+--- smoke fails: supervisor log
+supervisor start pid 6980 night 2026-12-18 (opens 2026-12-18T15:00:00Z) Now drawing from 'AC Power'
+smoke: exit 1
+SMOKE FAILED (logs/smoke.out, logs/v3noao_smoke*.log): no launch tonight
+--- calls
+smoke
+
+CHECK ok: one smoke
+CHECK ok: no copy launched
+CHECK ok: failure logged
+CHECK ok: no run folder after a failed smoke
+=== 12. a PASS for another head or module does not count: the smoke runs again
+--- stale PASS: supervisor log
+supervisor start pid 7055 night 2026-12-19 (opens 2026-12-19T15:00:00Z) Now drawing from 'AC Power'
+smoke: exit 0
+smoke PASS (dry_smoke 2026-12-17T05:57:06Z)
+s1: launch 1 fresh pid 7135 log logs/dry_noao_s1.1219_230006.n1.log (Now drawing from 'AC Power')
+s2: launch 1 fresh pid 7183 log logs/dry_noao_s2.1219_230006.n1.log (Now drawing from 'AC Power')
+s3: launch 1 fresh pid 7239 log logs/dry_noao_s3.1219_230006.n1.log (Now drawing from 'AC Power')
+all three final.zip verified; V3_DEV evaluation (Now drawing from 'AC Power')
+V3_DEV evaluation: exit 0
+ao_check PASS: no AO firing and no scripted swap in eval/dry_noao_30M_dev
+curve 5013504: exit 0
+curve 10027008: exit 0
+curve 15040512: exit 0
+curve 20004864: exit 0
+curve 25018368: exit 0
+curve final: exit 0
+curves complete
+supervisor done
+--- calls
+smoke
+dry_noao_s1 fresh
+dry_noao_s2 fresh
+dry_noao_s3 fresh
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/final.zip runs/jackdaw_1.3.0/dry_noao_s2/final.zip runs/jackdaw_1.3.0/dry_noao_s3/final.zip --block V3_DEV --n 1000 --out eval/dry_noao_30M_dev --workers 12 --chunks 12
+aocheck eval/dry_noao_30M_dev
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_5013504_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_5013504_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_5013504_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_5013504_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_10027008_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_10027008_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_10027008_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_10027008_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_15040512_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_15040512_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_15040512_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_15040512_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_20004864_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_20004864_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_20004864_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_20004864_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/ckpt/ppo_25018368_steps.zip runs/jackdaw_1.3.0/dry_noao_s2/ckpt/ppo_25018368_steps.zip runs/jackdaw_1.3.0/dry_noao_s3/ckpt/ppo_25018368_steps.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_25018368_dev200 --workers 12 --chunks 12
+eval --models runs/jackdaw_1.3.0/dry_noao_s1/final.zip runs/jackdaw_1.3.0/dry_noao_s2/final.zip runs/jackdaw_1.3.0/dry_noao_s3/final.zip --block V3_DEV --n 200 --out eval/curves/dry_noao_final_dev200 --workers 12 --chunks 12
+
+CHECK ok: smoke rerun
+CHECK ok: done
+no copies left running
+DRYRUN PASS
