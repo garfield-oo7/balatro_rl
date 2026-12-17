@@ -58,8 +58,8 @@ it writes any row.
   1. The V3_DEV evaluation: 1,000 deals per copy, arm V3 from the manifests, joker-order check on, 12 workers,
      12 chunks.
   2. `ao_check.py` on its output. A failure means the evaluation is not a result, and nothing more runs.
-  3. The panel gate, `scripts/panel_valid.py` (`hypothesis.md` "Usable as the reference"). A failure means the
-     evaluation is not a result, and no curve runs.
+  3. The panel gate, `scripts/panel_valid.py --run v3_noao` (`hypothesis.md` "Usable as the reference"). A failure
+     means the evaluation is not a result, and no curve runs.
   4. A2's curve points: the first checkpoint at or past 5, 10, 15, 20 and 25M, and the finals, on 200 deals each.
      `ao_check.py` runs on each point. A point that fails it is not a result.
 
@@ -167,11 +167,13 @@ stays stopped; the owner decides what follows.
 
 ## After night 2
 
-1. `ablation_a/export_rows.py eval/v3_noao_30M_dev v3.0-noao 30000000 <head> --append data/jackdaw_1.3.0/v3_dev_eval.csv`.
+1. From `jobs/v3noao/run`: `.venvs/py-v3noao/bin/python -I notes/decisions/v3/ablation_a/export_rows.py
+   eval/v3_noao_30M_dev v3.0-noao 30000000 <head> --append data/jackdaw_1.3.0/v3_dev_eval.csv`.
    It runs `scripts/panel_valid.py` first and refuses an invalid panel. The rows go to the 1.3.0 file, and the
    exporter refuses another engine's file.
-2. The readout: `paired_noao.py eval/v3_noao_30M_dev v3_noao_s --runs runs/jackdaw_1.3.0 --ref
-   ../../v3a2/run/eval/v3_0_short_30M_dev v3_0_short_s` from `jobs/v3noao/run`, read against `hypothesis.md`. Then
+2. The readout, from `jobs/v3noao/run`: `.venvs/py-v3noao/bin/python notes/decisions/v3/noao_baseline/paired_noao.py
+   eval/v3_noao_30M_dev v3_noao_s --runs runs/jackdaw_1.3.0 --ref ../../v3a2/run/eval/v3_0_short_30M_dev
+   v3_0_short_s > eval/v3_noao_readout.json`, read against `hypothesis.md`. Then
    the advisor round (campaign protocol step 6), the lab-notebook entry, the README row, and the results page (its v3
    card labels each row's engine).
 3. Close-out (protocol step 7): `finalize_panel.py` on the evaluation and the curves, the retention note, and

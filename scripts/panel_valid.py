@@ -2,13 +2,16 @@
 and 5; checkpoint 3 review, notes/decisions/advisor/upgrade130_cp3_astra.md). `notes/decisions/v3/ablation_a/
 export_rows.py` runs it before it prints or appends a row, and the No-AO supervisor runs it after the evaluation:
 
-    python scripts/panel_valid.py EVAL_OUT        # exit 0 = VALID
+    python scripts/panel_valid.py EVAL_OUT [--run RUN]        # exit 0 = VALID
 
 It reads EVAL_OUT/v3_eval.json and EVAL_OUT/results.json (or its finalized .gz), never summary.json alone:
 - the pin: block `BLOCK` and the first `N_DEALS` deals, the deals every v3 recipe is recorded on;
-- the copies: exactly `<run>_s1`, `_s2`, `_s3` (`SEEDS`), the same in the pin and in results.json, one result each;
-  each model is its own run folder's final.zip (`<run>_sK/final.zip`), and the file's sha256 equals the pin's
-  model_sha256 and the final.zip line of that run folder's artifacts.jsonl;
+- the copies: exactly `<run>_s1`, `_s2`, `_s3` (`SEEDS`; with --run, that run), the same in the pin and in
+  results.json, one result each; each model is its own run folder's final.zip (`<run>_sK/final.zip`), and the file's
+  sha256 equals the pin's model_sha256 and the final.zip line of that run folder's artifacts.jsonl;
+- the identity, for a native pin (one with an engine block, unit 6.3 on): the native route, the joker-order check
+  on, and every result's identity engine and scoring code equal to the pin's (`v3_eval` refuses a mixed restart; this
+  checks the finished file). Older pins (Python route, 0.2.3) have no engine block and skip this;
 - the games (`v3_eval.summarize`, the readout's own rules): every copy played each deal once and nothing else, and per
   copy no masked action was taken, no game hit a dead end, every game has its game_end row and none was truncated.
   A2, v3.0 and Ablation A had 0 masked actions, dead ends and truncations in all 9,000 V3_DEV games
@@ -61,8 +64,9 @@ def model_problems(name: str, copy: dict) -> list[str]:
     return out
 
 
-def problems(out: Path) -> list[str]:
-    """Every reason the panel at `out` is not a result (module docstring); empty when it is valid."""
+def problems(out: Path, run: str | None = None) -> list[str]:
+    """Every reason the panel at `out` is not a result (module docstring); empty when it is valid. `run`: the run
+    whose copies the panel must hold (any one run when None)."""
     import ao_check
     import v3_eval as ve
     from raw_files import read_bytes
@@ -76,12 +80,21 @@ def problems(out: Path) -> list[str]:
     names = sorted(pin["copies"])
     runs = {n.rsplit("_s", 1)[0] for n in names}
     agents = sorted(r["agent"] for r in data["results"])
-    if len(runs) != 1 or names != [f"{next(iter(runs))}_s{k}" for k in SEEDS]:
-        bad.append(f"copies: {names}; want one run's _s{', _s'.join(map(str, SEEDS))}")
+    want = run or (next(iter(runs)) if len(runs) == 1 else None)
+    if want is None or names != [f"{want}_s{k}" for k in SEEDS]:
+        bad.append(f"copies: {names}; want {want or 'one run'}'s _s{', _s'.join(map(str, SEEDS))}")
     if agents != names:
         bad.append(f"results.json holds {agents}, the pin {names}: one result per pinned copy")
     for name in names:
         bad += model_problems(name, pin["copies"][name])
+    if "engine" in pin:
+        got = (pin.get("route"), (pin.get("joker_order") or {}).get("on"))
+        if got != ("native", True):
+            bad.append(f"identity: route and joker-order check {got}; want ('native', True)")
+        for r in data["results"]:
+            ident = r.get("identity") or {}
+            if (ident.get("engine"), ident.get("code")) != (pin["engine"], pin["code"]):
+                bad.append(f"identity: {r['agent']} was played on another engine or scoring code than the pin's")
     try:
         s = ve.summarize(data)
     except SystemExit as e:
@@ -99,8 +112,13 @@ def problems(out: Path) -> list[str]:
 
 
 def main() -> int:
-    out = Path(sys.argv[1])
-    bad = problems(out)
+    import argparse
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("out", type=Path)
+    p.add_argument("--run", help="the run whose copies the panel must hold, e.g. v3_noao")
+    a = p.parse_args()
+    out = a.out
+    bad = problems(out, a.run)
     for line in bad:
         print(f"FAIL {line}")
     print(f"{out}: PANEL {'VALID' if not bad else 'INVALID'}")

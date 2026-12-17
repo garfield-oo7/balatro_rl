@@ -887,6 +887,7 @@ def test_panel_valid_refuses_wrong_models_and_deals(valid_tiny, tiny_run_v3, mon
     monkeypatch.setattr(pv, "N_DEALS", 1000)
     assert any(x.startswith("deals:") for x in pv.problems(out))
     monkeypatch.setattr(pv, "N_DEALS", 2)
+    assert any(x.startswith("copies:") for x in pv.problems(out, run="v3_noao")) and pv.problems(out, run="unit6drv") == []
     ledger = Path(tiny_run_v3["specs"][0]["model"]).parent / "artifacts.jsonl"
     good = ledger.read_text()
     try:
@@ -895,6 +896,17 @@ def test_panel_valid_refuses_wrong_models_and_deals(valid_tiny, tiny_run_v3, mon
     finally:
         ledger.write_text(good)
     assert pv.problems(out) == []
+
+
+def test_panel_valid_refuses_another_identity(valid_tiny):
+    """A native pin: the route, the joker-order check and each result's engine and scoring code must be the pin's."""
+    pv, out = valid_tiny
+    pin = json.loads((out / "v3_eval.json").read_text())
+    (out / "v3_eval.json").write_text(json.dumps({**pin, "joker_order": {**pin["joker_order"], "on": False}}))
+    assert any(x.startswith("identity: route") for x in pv.problems(out))
+    (out / "v3_eval.json").write_text(json.dumps(pin))
+    _edit_results(out, lambda r: r[1]["identity"]["engine"].update(module_sha256="0" * 64))
+    assert any("unit6drv_s2 was played on another engine" in x for x in pv.problems(out))
 
 
 def test_tiny_run_rows_are_filed_and_shown_under_their_engine(valid_tiny, tmp_path, monkeypatch):

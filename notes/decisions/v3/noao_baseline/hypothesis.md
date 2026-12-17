@@ -72,7 +72,10 @@ games as independent and leaves out copy-to-copy variance.
 - **The panel is valid.** `scripts/panel_valid.py` checks it, and `ablation_a/export_rows.py` runs it before it
   writes any row, so an invalid panel cannot be recorded. It needs:
   - exactly the copies `v3_noao_s1`, `_s2` and `_s3`, each model its run folder's `final.zip`, with the sha256 the
-    evaluation pinned and the run folder's `artifacts.jsonl` line;
+    evaluation pinned and the run folder's `artifacts.jsonl` line (the exporter checks for one run's `_s1` to `_s3`;
+    the supervisor's run of the gate names `v3_noao`);
+  - the pinned identity: the native route, the joker-order check on, and every copy's engine and scoring code equal
+    to the pin's;
   - 1,000 V3_DEV deals per copy, each played once;
   - no masked action taken, no dead end and no truncation (minimum tests item 4);
   - `ao_check` passes. The supervisor also runs it on each curve point before that point is reported.
@@ -130,7 +133,7 @@ them.
 These are pre-registered from build plan "Readout". Each is reported per copy and pooled, from
 `v3_eval --summary-only` and the run folders:
 
-- **Wins**, with a Wilson 95% interval (primary, above).
+- **Wins** (primary, above), with a Wilson 95% interval that is descriptive only.
 - **Mean blinds**, and mean distinct blinds.
 - **Ante 5 Boss rate**: the share of games that beat Ante 5's Boss. Every ante's Boss rate is listed beside it.
 - **Games played per 30M steps**: the `deals.jsonl` rows per copy, and the distinct deal IDs counted apart. A deal
@@ -199,7 +202,8 @@ A2's, unchanged (`guard_v3noao.sh`, `gate_a6.sh`, `night_plan.md`):
 - **Tracebacks.** A copy whose newest log holds a Traceback is not restarted. A copy gets at most 4 launches a night.
 - **Gate A6** is a report only. 450 steps/s per copy passes the gate. Below 500 steps/s, the run is at risk of
   needing a third night.
-- **ao_check.** If it fails after the evaluation, the evaluation is not a result, and no curve runs.
+- **ao_check and the panel gate.** If `ao_check` or `panel_valid.py` fails after the evaluation, the evaluation is
+  not a result, and no curve runs. `ao_check` also runs on each curve point; a point that fails it is not a result.
 - **Seeds.** No seed is dropped or replaced quietly. A stopped seed is reported and counts against robustness.
 
 Monitoring: a T3 heartbeat at 23:25 (gate A6: the copies start about 23:08, the gate runs 10 minutes later and

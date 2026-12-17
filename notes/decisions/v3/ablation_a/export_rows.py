@@ -1,6 +1,7 @@
 """Turn a finished scripts/v3_eval.py output into data/v3/v3_dev_eval.csv rows (one per copy, then pooled).
 
-Usage: python3 -I export_rows.py EVAL_OUT RECIPE TRAIN_STEPS CODE [--append data/v3/v3_dev_eval.csv]
+Usage: PY -I export_rows.py EVAL_OUT RECIPE TRAIN_STEPS CODE [--append data/v3/v3_dev_eval.csv], with PY the job
+copy's Python (the panel gate imports v3_eval, which needs the job's packages; a bare python3 has none).
 Without --append, prints the rows. Neither happens unless `scripts/panel_valid.py` finds the panel valid (three
 expected models with pinned identities, 1,000 V3_DEV deals each, no masked action, dead end or truncation, the
 joker-order rule): `rows` refuses an invalid panel. The rows go to the file of the jackdaw version they were played on

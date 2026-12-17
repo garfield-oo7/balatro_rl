@@ -56,8 +56,8 @@ bounded() {   # bounded NAME LOG CMD...: one job in its own process group; SIGTE
   [ -f $STOPPED ] && { log "$name: not started, guard stopped ($(cat $STOPPED))"; return 1; }
   nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i "$@" > $lg 2>&1 < /dev/null &
   local p=$! g; g=$p
-  # the leader (its group may not exist yet), then the whole group: a worker that outlives the leader still counts
-  while kill -0 $p 2>/dev/null || kill -0 -- -$g 2>/dev/null; do
+  # the leader (its group may not exist yet); after the SIGTERM, the whole group, so a survivor still gets the SIGKILL
+  while kill -0 $p 2>/dev/null || { [ -n "$termed" ] && kill -0 -- -$g 2>/dev/null; }; do
     if [ "$(now)" -ge $backstop ]; then
       [ -z "$termed" ] && { termed=1; log "$name: SIGTERM at the backstop, pgid $g"; kill -TERM -- -$g; }
       [ "$(now)" -ge $((backstop + 300)) ] && { log "$name: SIGKILL 5 min after the backstop, pgid $g"; kill -KILL -- -$g 2>/dev/null; }

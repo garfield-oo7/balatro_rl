@@ -74,5 +74,5 @@ else
   on_ac() { [ "$(pmset -g batt | grep -c "'AC Power'")" -gt 0 ]; }
   ident() { echo "head=$(git rev-parse HEAD) module=$($PY -c 'import hashlib, balatro_native._native as m; print(hashlib.sha256(open(m.__file__, "rb").read()).hexdigest())')"; }
   TRAIN="$PY scripts/train_ppo_baseline.py"; EVAL="nice $PY scripts/v3_eval.py"; AOCHECK="$PY scripts/ao_check.py"
-  SMOKE="bash $(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/smoke.sh"; PANEL="$PY scripts/panel_valid.py"
+  SMOKE="bash $(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/smoke.sh"; PANEL="$PY scripts/panel_valid.py --run $RUN"
 fi
