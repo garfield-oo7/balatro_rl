@@ -214,7 +214,7 @@ fn enumerate_with(
                 // game._g.consumable_target_info(area, e): ValueError ("no card") skips the entity.
                 let Some(card) = cards.get(e) else { continue };
                 let (min_cards, max_cards, needs) = consumable_target_info(card);
-                if needs {
+                if needs && card.center.key() != AURA_KEY {
                     let legal = legal_cards.get_or_insert_with(|| legal_of(mask));
                     let v = card_actions(t, Some(e as u32), legal, min_cards, max_cards, rng);
                     actions.extend(v);

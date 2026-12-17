@@ -1,7 +1,7 @@
 [project]
 name = "balatro_native"
 version = "0.1.0"
-description = "balatro_rl's run07/run10 env in Rust on jackdaw cb107f4 (native observation, decision 21)"
+description = "balatro_rl's run07/run10 env in Rust on jackdaw 1.3.0, 8a26e59a (native observation, decision 21)"
 requires-python = ">=3.12"
 dependencies = ["numpy>=1.24", "gymnasium>=1.0"]
 

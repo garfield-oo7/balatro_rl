@@ -1,0 +1,67 @@
+868 passed, 139 skipped, 5 warnings in 294.26s (0:04:54)
+   1 tests/test_v3_trainer.py:336: this NativeVecEnv has hand_cap (Track N merged)
+   1 tests/test_v3_trainer.py:254: this NativeVecEnv has reward_mode (S0 merged)
+   1 tests/test_spectral_layer.py:627: model not in this checkout
+   1 tests/test_spectral_layer.py:581: runs/shop02_s1/final.zip not in this checkout
+   1 tests/test_shop26c_eval.py:575: model absent
+   1 tests/test_shop26c_eval.py:550: model absent
+   1 tests/test_shop26c_eval.py:513: model absent
+   1 tests/test_shop26c_eval.py:466: model absent
+   1 tests/test_shop26c_eval.py:431: model absent
+   1 tests/test_shop26c_eval.py:400: model absent
+   1 tests/test_shop26c_eval.py:389: model absent
+   1 tests/test_shop26c_eval.py:365: model absent
+   1 tests/test_shop26c_eval.py:323: model absent
+   1 tests/test_shop26c_eval.py:315: model absent
+   1 tests/test_shop26c_eval.py:307: model absent
+   1 tests/test_shop26c_eval.py:293: model absent
+   1 tests/test_shop26c_eval.py:249: model absent
+   1 tests/test_shop26c_eval.py:222: model absent
+   1 tests/test_shop26c_eval.py:207: model absent
+   1 tests/test_shop26c_eval.py:197: model absent
+   1 tests/test_shop10_lanes.py:625: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:618: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:611: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:604: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:598: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:590: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:582: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:560: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:547: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:534: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:527: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:509: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:494: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop10_lanes.py:481: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+   1 tests/test_shop09_native.py:193: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_parity.py:131: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_parity.py:125: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_parity.py:119: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_layer.py:292: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_layer.py:279: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_a5.py:727: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_a5.py:719: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_a5.py:705: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_a5.py:617: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_a5.py:590: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_a5.py:501: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_a5.py:493: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_a5.py:433: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_a5.py:419: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_a5.py:399: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_a5.py:385: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop08_a5.py:333: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+   1 tests/test_shop05_search_layer.py:133: runs/shop02_s1/final.zip not in this checkout
+   1 tests/test_rs_score_api.py:90: this jackdaw wheel has no score API (official 0.2.3)
+   1 tests/test_rs_score_api.py:287: this jackdaw wheel has no score API (official 0.2.3)
+   1 tests/test_rs_score_api.py:276: this jackdaw wheel has no score API (official 0.2.3)
+   1 tests/test_rs_score_api.py:262: this jackdaw wheel has no score API (official 0.2.3)
+   1 tests/test_rs_score_api.py:249: this jackdaw wheel has no score API (official 0.2.3)
+   1 tests/test_rs_score_api.py:227: this jackdaw wheel has no score API (official 0.2.3)
+   1 tests/test_rs_score_api.py:200: this jackdaw wheel has no score API (official 0.2.3)
+   1 tests/test_rs_score_api.py:185: this jackdaw wheel has no score API (official 0.2.3)
+   1 tests/test_rs_score_api.py:175: this jackdaw wheel has no score API (official 0.2.3)
+   1 tests/test_rs_score_api.py:132: this jackdaw wheel has no score API (official 0.2.3)
+   1 tests/test_native_F.py:338: no checkpoint in /Users/garfield007/jru/stage2_1113/ckpt
+   1 tests/test_native_F.py:331: no checkpoint in /Users/garfield007/jru/stage2_1113/ckpt
+   1 tests/test_native_E_live.py:102: NOBS_E_CKPT_DIR not set

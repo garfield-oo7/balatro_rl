@@ -106,7 +106,7 @@ pub fn replace_state(game: &mut Game, snapshot: &Value) -> Result<(), ObsError> 
     }
     let mut rt = old.rt.clone();
     rt.highlighted = highlighted;
-    let trace = jackdaw_core::trace::ScoreTrace { enabled: old.trace.enabled, play: None };
+    let trace = jackdaw_core::trace::ScoreTrace { enabled: old.trace.enabled, ..Default::default() };
     *game = Game { gs: fresh.gs, rt, trace };
     Ok(())
 }

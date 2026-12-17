@@ -1,13 +1,15 @@
 #!/bin/bash
-# Make native/third_party/jackdaw: a clone of jackdaw at cb107f4 (v0.2.3 + score API 597d581 + pyproject label),
-# the crate revision the balatro_native crate is built against. Refuses any other sha. Never edits the source.
+# Make native/third_party/jackdaw: a clone of jackdaw at 8a26e59a (the v1.3.0 release commit; the tag object is
+# 4712615b, so the commit is pinned, not the tag), the crate revision
+# the balatro_native crate is built against. Refuses any other sha. Never edits the source.
 #
 # Usage: native/fetch_jackdaw.sh SOURCE
-#   SOURCE: a jackdaw git checkout or bare repo (e.g. ~/jru/native_obs/jackdaw-src on the Mac,
-#           ~/personal_projects/jackdaw-wt/score-api-023 on Linux, read-only), or a git bundle (*.bundle).
+#   SOURCE: a jackdaw git checkout or bare repo, read only, or a git bundle (*.bundle), e.g.
+#           ~/personal_projects/balatro_rl/archive/upstream_jackdaw/jackdaw_v1.3.0_8a26e59a.bundle.
+#   The 0.2.3 revision (cb107f4) is in archive/jru/native_obs/jd_cb107f4.bundle, for older checkouts.
 # The source is only read (git clone --no-hardlinks); nothing is written into it.
 set -euo pipefail
-SHA=cb107f4d17a10c8e098233678f9c6dae4c020a44
+SHA=8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975
 src="${1:?usage: fetch_jackdaw.sh SOURCE (jackdaw checkout or .bundle)}"
 here="$(cd "$(dirname "$0")" && pwd)"
 dst="$here/third_party/jackdaw"

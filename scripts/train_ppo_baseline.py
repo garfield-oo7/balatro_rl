@@ -922,7 +922,7 @@ def native_vec_env(args, prefix: str, cls=None, **extra):
 def native_provenance(args) -> dict:
     """--native: what the env ran on: the balatro_native module (its file sha256), the repository commit and the tree
     hash of native/ it was built from (and whether native/ has local changes), and the jackdaw source commit the crate
-    is pinned to (cb107f4 = v0.2.3 + score API 597d581, native/fetch_jackdaw.sh)."""
+    is pinned to (8a26e59a = v1.3.0 since 17 Dec 2026; cb107f4 = v0.2.3 + score API 597d581 before; native/fetch_jackdaw.sh)."""
     import hashlib
     import subprocess
 

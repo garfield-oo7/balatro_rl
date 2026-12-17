@@ -11,7 +11,7 @@ name = "balatro_native"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# jackdaw cb107f4 (v0.2.3 + score API 597d581), fetched by native/fetch_jackdaw.sh. Never edited.
+# jackdaw 8a26e59a (v1.3.0, which includes the score API since 0.2.4), fetched by native/fetch_jackdaw.sh. Never edited.
 jackdaw-core = { path = "../../third_party/jackdaw/crates/jackdaw-core" }
 jackdaw-data = { path = "../../third_party/jackdaw/crates/jackdaw-data" }
 jackdaw-env = { path = "../../third_party/jackdaw/crates/jackdaw-env" }

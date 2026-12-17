@@ -570,7 +570,7 @@ mod _native {
     /// jackdaw revision the crate is built against.
     #[allow(non_upper_case_globals)]
     #[pymodule_export]
-    const JACKDAW_SHA: &str = "cb107f4d17a10c8e098233678f9c6dae4c020a44";
+    const JACKDAW_SHA: &str = "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975";
 
     /// shop05 crash guard version applied by `action_masks` (`table::wrapper_mask`); 0 would mean no guard.
     #[pymodule_export]
