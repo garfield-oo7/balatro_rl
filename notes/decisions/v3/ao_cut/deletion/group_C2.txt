@@ -1,0 +1,15 @@
+tests/test_rs_players_support.py
+tests/test_rs_shop_panel.py
+tests/test_shop06_recorder.py
+tests/test_shop_view.py
+tests/s3_records.py
+tests/fixtures/shop26c_boards.json.gz
+tests/fixtures/shop26c/flags.json
+tests/fixtures/shop26c/out/KkAO2_rest/results.json
+tests/fixtures/shop26c/out/KkAO2_rest/side/shop13c_s1+ov2_KkAO2/925551.json.gz
+tests/fixtures/shop26c/out/KkAO2_rest/side/shop13c_s1+ov2_KkAO2/925554.json.gz
+tests/fixtures/shop26c/out/KkAO2_rest/side/shop13c_s1+ov2_KkAO2/926803.json.gz
+tests/fixtures/shop26c/out/KkAO2_tranche/results.json
+tests/fixtures/shop26c/out/KkAO2_tranche/side/shop13c_s1+ov2_KkAO2/922025.json.gz
+tests/fixtures/shop26c/t8_golden.json
+tests/fixtures/shop26c/weak_boards.json.gz

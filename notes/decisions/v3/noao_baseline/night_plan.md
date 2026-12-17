@@ -65,7 +65,7 @@ it writes any row.
 
   `finalize_panel.py` is not run here. It removes files, so it belongs to the close-out (campaign protocol step 7).
 - **A torn evaluation line.** If the backstop kills the evaluation, a later night resumes it from the same `--out`.
-  But if the kill cut a line of `eval/v3_noao_30M_dev/ckpt/*.jsonl`, `rust_shop_panel.py` refuses to resume
+  But if the kill cut a line of `eval/v3_noao_30M_dev/ckpt/*.jsonl`, the evaluation (`v3_play.py`, since the AO cut) refuses to resume
   ("is not a whole JSON line"), and the supervisor logs `EVALUATION INCOMPLETE`. Recovery, by day, with the owner's
   approval: rename the output aside (`mv eval/v3_noao_30M_dev eval/v3_noao_30M_dev_torn_<date>`, never delete it),
   so the next approved night starts the evaluation again in a new `eval/v3_noao_30M_dev`. Record the rename in the

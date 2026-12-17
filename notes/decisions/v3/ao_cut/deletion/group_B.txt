@@ -1,0 +1,2 @@
+scripts/rust_shop_panel.py
+scripts/rust_scripted_shop.py

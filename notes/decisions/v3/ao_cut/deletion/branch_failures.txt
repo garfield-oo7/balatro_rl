@@ -1,0 +1,42 @@
+FAILED tests/test_forced_card.py::test_mask_keeps_only_combos_with_the_forced_card
+FAILED tests/test_forced_card.py::test_table_built_under_the_bell_keeps_every_combo_in_order
+FAILED tests/test_full_combo_table.py::test_game_outcome_identical_under_both_tables
+FAILED tests/test_noao_smoke_check.py::test_a_smoke_shaped_run_passes - Asser...
+FAILED tests/test_reevaluate_modes.py::test_agents_without_modes_selects_only_greedy_rows
+FAILED tests/test_round30.py::test_worker_checks_admission_before_reset_and_before_cached_rows
+FAILED tests/test_rs_honest_facedown.py::test_round_eval_shop_and_blind_select_hold_no_hand_in_either_engine
+FAILED tests/test_rs_honest_ported.py::test_a_face_down_cards_properties_never_reach_the_observation
+FAILED tests/test_rs_rulefix_g40.py::test_converter_refuses_the_orbital_skip_transfer_and_logs_it
+FAILED tests/test_rs_rulefix_g40.py::test_stage2_data_hold_no_orbital_skip_transfer
+FAILED tests/test_rs_score_cards.py::test_helper_bodies_byte_identical_to_42404f6[structural_combos-hand_features.py]
+FAILED tests/test_rs_score_cards.py::test_helper_bodies_byte_identical_to_42404f6[draw_gaps-hand_features.py]
+FAILED tests/test_rs_score_cards.py::test_helper_bodies_byte_identical_to_42404f6[keep_sets-baselines.py]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L4_house_discard_exchange]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L4_house_discard_after_luchador]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_hand_single] - ...
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_hand_several]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_hand_all] - Ass...
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_discard] - Asse...
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_vampire] - Asse...
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_midas_pareidolia_hand]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L6_twin_play_counters]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_discarded_face_down_vampire]
+FAILED tests/test_shop09_versioning.py::test_trained_version_registry_covers_ov2_models
+FAILED tests/test_shop10_registry.py::test_trained_version_registry - Asserti...
+FAILED tests/test_shop26c_native.py::test_t1_no_step_penalty - AttributeError...
+FAILED tests/test_shop26c_native.py::test_t4_reward_trace_with_the_layer_on
+FAILED tests/test_shop26c_native.py::test_t5_same_as_evaluation[a1_copier_3moves-9]
+FAILED tests/test_shop26c_native.py::test_t5_same_as_evaluation[a38_plain_moves-None]
+FAILED tests/test_shop26c_native.py::test_t5_same_as_evaluation[a38_copier_multi-10]
+FAILED tests/test_shop26c_native.py::test_t2_not_counted_toward_the_cap[598]
+FAILED tests/test_shop26c_native.py::test_t2_not_counted_toward_the_cap[599]
+FAILED tests/test_shop26c_native.py::test_t3_not_in_ppos_rollout - AttributeE...
+FAILED tests/test_shop26c_native.py::test_t3_layer_never_writes_the_callers_actions
+FAILED tests/test_shop26c_native.py::test_t9_illegal_and_stale_requests_fail_closed
+FAILED tests/test_shop26c_native.py::test_t9_nextround_missing_or_masked_after_the_swaps_fails_closed
+FAILED tests/test_shop26c_native.py::test_t9_settled_order_equals_target_on_every_moving_board
+FAILED tests/test_shop26c_native.py::test_copier_exposure_counters - Attribut...
+FAILED tests/test_shop26c_native.py::test_t6_trainer_flag_absent_changes_nothing
+FAILED tests/test_win_terminates.py::test_won_flag_ends_the_episode_with_the_win_reward
+ERROR tests/test_v3_ao1.py::test_trimmed_layer_plays_as_the_full_decode_v3 - ...
+ERROR tests/test_v3_ao1.py::test_a7_training_route_replaces_only_nextround - ...

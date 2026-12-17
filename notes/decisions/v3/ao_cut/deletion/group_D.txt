@@ -1,0 +1,8 @@
+scripts/board_matched.py
+scripts/failure_analysis.py
+scripts/shop_sample_size.py
+scripts/round30_closeout.py
+scripts/round31_closeout.py
+scripts/shop19_check.py
+scripts/record_shop_labels.py
+scripts/record_teacher.py
