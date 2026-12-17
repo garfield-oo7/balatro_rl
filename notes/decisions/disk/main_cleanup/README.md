@@ -1,10 +1,29 @@
-# Main clean-up, 17 Dec 2026: proposal (nothing removed yet)
+# Main clean-up, 17 Dec 2026: done (landed on `main` 18 Dec 2026, about 00:05 SGT)
 
 The owner set this order on 17 Dec, about 20:20 SGT: the GitHub branch clean-up, then this `main` clean-up, then a
 performance pass, then the No-AO baseline. The goal is a `main` that holds only what current and planned work needs,
 or what keeps recorded results readable.
 
-## Proposal (waits for the owner's approval of each path list)
+## Result
+
+The owner approved every recommendation on 17 Dec at about 23:40 SGT ("yes I agree with all your recommendation go
+ahead"). What landed on `main` (merge `22a97ba1`, pushed):
+- Batches 1a (172 files) and 1b (12 files, 40 allowlist rows), the allowlist fix for `scripts/branch_inventory.py`,
+  the five text patches and the removal of `requirements.txt`: 185 files removed in all.
+- `jackdaw-rust-upgrade` (b751e99e) merged; the branch is deleted on GitHub and locally, and kept as the pushed
+  annotated tag `archive/jackdaw-rust-upgrade`. The tree before the clean-up is the pushed tag
+  `archive/main-pre-cleanup-2026-12-17` (2bd9b28b). The home checkout is on `main` and tracks `origin/main`.
+- The branch tools now treat `main` as the only durable branch.
+- Not done, as decided: batch 1c and the second pass (after a2 merges; the AO and scripted-shop cut, decided on a2 at
+  23:40), and the stale worktree `wt-a2` (after a2 merges). `site/project_overview.html` and
+  `site/step1_simulator.html` stay.
+
+Checks after each batch and the history rewrite that removed an environment dump from the test logs before the push:
+`checks.md`. Reviews of the applied work: `notes/decisions/advisor/main_cleanup_applied_{neon,astra}.md` (Neon PASS;
+Astra two blockers, both fixed, then PASS in `main_cleanup_applied_recheck_astra.md`). The local `proposal/` tags stay
+local; two of them are the only refs to their test merges.
+
+## Proposal (as approved)
 
 | Step | What | List |
 |---|---|---|
