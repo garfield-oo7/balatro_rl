@@ -70,6 +70,7 @@ notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for g in rows(
 notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for o in rows(d / "c_opp.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
 notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for r in rows(d / "c_acq.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
 scripts/rust_shop_panel.py	f = baseline_folder(root / sample, r["agent"], r["arm"]) / "runs.csv"	path into rf.exists / rf.open_text on the next line (Round 33 landing: Stage C record route)
+scripts/branch_inventory.py	TEXT_GLOBS = ("notes/*.md", "notes/*.tsv", "notes/*.txt", "notes/*.json", "data/*.csv", "data/*.tsv",	git grep globs that find text citing a branch name (17 Dec 2026 branch clean-up); reads no stream CSV
 tests/test_shop26c_close.py	assert {int(x["seed"]) for x in _rows(folder / "ao_firings.csv")} == set(B1 + B2)	path into _rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C tests)
 tests/test_shop26c_close.py	assert {int(x["seed"]) for x in _rows(folder / "blinds.csv")} == set(B1 + B2)	path into _rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C tests)
 tests/test_shop26c_close.py	assert {int(x["seed"]) for x in _rows(folder / "game_end.csv")} == set(B1 + B2)	path into _rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C tests)
