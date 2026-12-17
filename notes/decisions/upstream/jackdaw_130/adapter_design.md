@@ -196,6 +196,34 @@ Order: the Rust change first, so the module is rebuilt once and every later test
 - The 10 microsecond cost until 6.1 measures it.
 - Bit-identical module builds across job copies.
 
+## Amendments before the build (17 Dec, after an advisor review)
+
+- **T0 is stronger.** Step the scoring `NativeEnv` and the trainer's `NativeVecEnv` (one env) together with the
+  No-AO baseline's real flags (obs v3, reward v3, shop visit cap 30, max_steps 1000, 2,304 actions), built from one
+  flags builder, on the same seeded deals and the same actions from the driver. Compare observation, mask, reward,
+  end flags and state hash at every step. The golden record's vector games are v1 only, so nothing else shows that
+  scoring sees what training saw.
+- **`last_score` from the snapshot.** `facts.md:121` lists it as unchecked on non-finite numbers. 6.2 adds a test
+  that the face's `view("last_score")` decodes a non-finite total (a `_jo_board` board that overflows) the way
+  `BlindRecorder` expects.
+- **Skips count as failures** in the unit checks (`pytest -rs`): a test skipped for a missing driver model proves
+  nothing.
+- **Cut-off scope.** It sits in `v3_eval` only; `run_job` still serves closed-round tests on the Python route.
+- **AO.** Refusing `ao1` manifests changes the AGENTS.md "Joker order" bullet (V3AO1 is now unscorable on this
+  checkout) and the V3AO1 tests; update or skip them in the same commit, deleting nothing.
+- **After the 6.1 rebuild,** rerun the golden record: it must still be `6a502b05` (the Rust addition is read-only).
+- **Digest re-pin (6.5) waits** for the checkpoint 2 fixes from Neon and Astra 6.3, so it happens once.
+- **The "tiny V3 run" of 6.3** stays inside pytest, on non-panel deals, with the test driver; no CLI panel in the day.
+
+## Engineering calls made (17 Dec, Opus with the advisor)
+
+- Decision 2: record the module sha256, do not refuse on it (precedent: `v31/launch_log.tsv:9`, a job-copy build
+  differs from the worktree build only by build path).
+- Decision 3: a consequence of retiring AO (owner, 16 Dec), not a question. `v3_eval` on this checkout scores
+  no-reorder (V3) models only.
+- Decision 4: the check is on by default, with `--no-joker-order` for timing.
+- Decision 1 goes to the owner. Both counts are recorded either way, so it does not block the build.
+
 ## Owner decisions
 
 1. **Headline of the joker-order check.** Count (a) every hand where a best order beats the blind and the agent's
