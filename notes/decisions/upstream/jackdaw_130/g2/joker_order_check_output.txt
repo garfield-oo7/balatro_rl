@@ -1,0 +1,40 @@
+# python -m pytest -q -rs -s tests/test_joker_order_check.py (py-j130, OMP/RAYON/MKL_NUM_THREADS=2, MacBook)
+T3: 16 games, 1809 steps, 460 hands identical on and off (and the rows repeat); best of 2: play 0.282 s a game off, 0.317 s on (+0.034 s, +12%); replay time 0.022 s a game
+T3: hands by joker count {0: 34, 1: 19, 2: 17, 3: 35, 4: 43, 5: 297, 6: 15}
+.T5: 460 hands, zero self-check mismatches
+.T5 shortcut: 154 hands, methods {'one': 20, 'full': 24, 'block': 110}
+...T4 driver: full      2 jokers   24 hands, 0.36 ms a hand
+T4 driver: shortcut  2 jokers   24 hands, 0.71 ms a hand
+T4 driver: full      3 jokers   24 hands, 0.38 ms a hand
+T4 driver: shortcut  3 jokers   24 hands, 0.74 ms a hand
+T4 driver: full      4 jokers   47 hands, 0.46 ms a hand
+T4 driver: shortcut  4 jokers   47 hands, 0.83 ms a hand
+T4 driver: full      5 jokers  236 hands, 0.82 ms a hand
+T4 driver: shortcut  5 jokers  236 hands, 1.05 ms a hand
+T4 driver: full      6 jokers    6 hands, 3.37 ms a hand
+T4 driver: shortcut  6 jokers    6 hands, 2.59 ms a hand
+T4 driver: 337 hands with 2-6 jokers equal; 266 with a free joker; by joker count {2: 24, 3: 24, 4: 47, 5: 236, 6: 6}
+.T4 boards: full      5 jokers   54 hands, 0.83 ms a hand
+T4 boards: shortcut  5 jokers   54 hands, 0.94 ms a hand
+T4 boards: full      6 jokers  180 hands, 3.39 ms a hand
+T4 boards: shortcut  6 jokers  180 hands, 2.75 ms a hand
+T4 boards: 234 hands equal; (board, method, free jokers): {('baseball', 'block', 2): 18, ('blueprint', 'full', 0): 18, ('brainstorm', 'full', 0): 18, ('bull_money', 'block', 1): 18, ('cards_change', 'block', 3): 18, ('chance', 'full', 0): 18, ('chance_parking', 'block', 2): 18, ('free_heavy', 'block', 4): 18, ('held', 'block', 1): 18, ('held_moon', 'block', 1): 18, ('holo_poly', 'block', 2): 18, ('midas_vampire', 'block', 2): 18, ('retriggers', 'block', 1): 18}
+T4 board blueprint: 18 of 18 hands depend on the order; jokers that acted ['j_banner', 'j_blueprint', 'j_greedy_joker', 'j_joker', 'j_scary_face', 'j_sly']; silent []
+T4 board brainstorm: 18 of 18 hands depend on the order; jokers that acted ['j_brainstorm', 'j_joker', 'j_odd_todd', 'j_scary_face', 'j_stuntman']; silent []
+T4 board holo_poly: 18 of 18 hands depend on the order; jokers that acted ['j_arrowhead', 'j_banner', 'j_cavendish', 'j_joker', 'j_odd_todd', 'j_sly']; silent []
+T4 board chance: 18 of 18 hands depend on the order; jokers that acted ['j_bloodstone', 'j_business', 'j_cavendish', 'j_misprint', 'j_space']; silent ['j_8_ball']
+T4 board chance_parking: 18 of 18 hands depend on the order; jokers that acted ['j_cavendish', 'j_misprint', 'j_reserved_parking', 'j_scary_face', 'j_sly']; silent []
+T4 board midas_vampire: 12 of 18 hands depend on the order; jokers that acted ['j_banner', 'j_joker', 'j_scary_face', 'j_vampire']; silent ['j_midas_mask']
+T4 board baseball: 18 of 18 hands depend on the order; jokers that acted ['j_arrowhead', 'j_banner', 'j_baseball', 'j_castle', 'j_joker', 'j_odd_todd']; silent []
+T4 board bull_money: 18 of 18 hands depend on the order; jokers that acted ['j_bootstraps', 'j_bull', 'j_business', 'j_cavendish', 'j_rough_gem', 'j_sly']; silent []
+T4 board retriggers: 12 of 18 hands depend on the order; jokers that acted ['j_hack', 'j_hanging_chad', 'j_photograph', 'j_scary_face', 'j_smiley', 'j_sock_and_buskin']; silent []
+T4 board held: 18 of 18 hands depend on the order; jokers that acted ['j_banner', 'j_baron', 'j_cavendish', 'j_joker', 'j_mime', 'j_raised_fist']; silent []
+T4 board held_moon: 18 of 18 hands depend on the order; jokers that acted ['j_baron', 'j_cavendish', 'j_joker', 'j_mime', 'j_shoot_the_moon', 'j_sly']; silent []
+T4 board free_heavy: 18 of 18 hands depend on the order; jokers that acted ['j_banner', 'j_cavendish', 'j_joker', 'j_scary_face', 'j_sly']; silent ['j_wily']
+T4 board cards_change: 18 of 18 hands depend on the order; jokers that acted ['j_cavendish', 'j_joker', 'j_scary_face', 'j_square', 'j_wee']; silent ['j_hiker']
+.T4 7-8 jokers: full      7 jokers    2 hands, 23.70 ms a hand
+T4 7-8 jokers: shortcut  7 jokers    2 hands, 0.79 ms a hand
+T4 7-8 jokers: full      8 jokers    2 hands, 217.93 ms a hand
+T4 7-8 jokers: shortcut  8 jokers    2 hands, 1.45 ms a hand
+.........
+16 passed in 29.76s

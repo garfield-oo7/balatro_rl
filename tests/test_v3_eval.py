@@ -493,6 +493,8 @@ def tiny_eval(root: Path) -> dict:
         assert {p.name: p.read_text() for p in (out / "ckpt").iterdir()} == lines   # T6: a matching restart reuses
         with pytest.raises(SystemExit, match="pins another evaluation"):
             ve.play(specs, "S4B_TEST", 1, out, workers=1)
+        with pytest.raises(SystemExit, match="pins another evaluation"):    # unit 6.4: the check setting is pinned
+            ve.play(specs, "S4B_TEST", 2, out, workers=1, chunks=2, joker_order=False)
     finally:
         ve.BLOCKS.clear()
         ve.BLOCKS.update(saved)
@@ -521,9 +523,13 @@ def test_tiny_v3_run_plays_arm_v3_and_passes_the_no_reorder_check(tiny_run_v3, c
         assert r["arm"] == "V3" and [x["seed"] for x in r["rows"]] == [1098050, 1098051] and len(r["mech"]) == 2
         assert r["ao_log"] == [] and not any("ao_firings" in x or "rule_swaps" in x for x in r["rows"])
         assert r["identity"]["engine"] == ne.engine_block() and r["identity"]["code"] == ne.code_pins()
+        assert r["identity"]["joker_order"]["on"] and len(r["joker_order"]) == len(r["hands"]) > 0   # unit 6.4
+    assert pin["joker_order"]["on"] is True
     assert ao_check.failures(on_disk) == []
     s = ve.summary_only(out)
     assert (s["pooled"]["ao1_firings"], s["pooled"]["games"]) == (0, 4)
+    jo = s["pooled"]["joker_order"]
+    assert jo["hands"] == sum(len(r["hands"]) for r in on_disk["results"]) and jo["selfcheck_mismatch"] == 0
     assert "arm V3\n" in capsys.readouterr().out
     import shutil
     done = shutil.copytree(out, out.parent / "finalized")          # finalize compresses: keep the fixture's output
@@ -576,9 +582,10 @@ def test_an_ao1_copy_is_refused_before_any_game(tmp_path):
 
 # ----------------------------------------------------------------------------------- T6 cache and route refusals
 def test_cached_lines_from_another_engine_or_route_are_refused(tmp_path):
-    """A checkpoint line whose identity names another engine block (the Python route's wheel, another module build)
-    is refused before the model loads; arm V3 off the native route, the native route for another arm and an obs v2
-    copy on the native route are refused before anything."""
+    """A checkpoint line whose identity names another engine block (the Python route's wheel, another module build),
+    another joker-order check setting or configuration, or another mechanics version (unit 6.4) is refused before the
+    model loads; arm V3 off the native route, the native route for another arm and an obs v2 copy on the native route
+    are refused before anything."""
     import rust_scripted_shop as rss
     import rust_shop_panel as rsp
     spec = ve.copy_spec(driver_copy(tmp_path / "runs", "unit6drv_s1"))
@@ -586,11 +593,15 @@ def test_cached_lines_from_another_engine_or_route_are_refused(tmp_path):
     src = {k: spec[k] for k in ("model", "flags", "trained_obs_version", "route")}
     ident = rsp.identity(spec["model"], spec["flags"], "V3", trained="v3", route="native")
     assert ident["engine"]["route"] == "native" and "code" in ident
-    for k, change in enumerate(({"route": "python"}, {"module_sha256": "1" * 64},
-                                {"version": "1.3.0", "wheel": "jackdaw", "wheel_sha256": "2" * 64})):
+    assert ident["joker_order"]["on"] is True and ident["mech"] == {"version": ve.MECH_VERSION}
+    engines = ({"route": "python"}, {"module_sha256": "1" * 64},
+               {"version": "1.3.0", "wheel": "jackdaw", "wheel_sha256": "2" * 64})
+    others = [*({**ident, "engine": {**ident["engine"], **change}} for change in engines),
+        {**ident, "joker_order": {**ident["joker_order"], "on": False}},
+        {**ident, "joker_order": {**ident["joker_order"], "full_max": 8}}, {**ident, "mech": {"version": 1}}]
+    for k, other in enumerate(others):
         ckpt = tmp_path / f"ckpt{k}"
         ckpt.mkdir()
-        other = {**ident, "engine": {**ident["engine"], **change}}
         line = {"thresholds": th, "identity": other, "row": {"seed": 1098530}, "events": [], "hand_events": [],
                 **{s: [] for s in rsp.arm_streams("V3", spec["flags"])}, "seconds": 1.0}
         (ckpt / f"{spec['name']}_V3.jsonl").write_text(json.dumps(line) + "\n")

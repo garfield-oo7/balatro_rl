@@ -52,23 +52,10 @@ def scoring_flags(args=None) -> dict:
 
 
 def sjt_orders(n: int) -> Iterator[list[int]]:
-    """Every permutation of range(n) in Steinhaus-Johnson-Trotter order (Even's speedup): identity first, each next
-    one an adjacent swap of the last."""
-    perm, dirs = list(range(n)), [-1] * n                 # dirs[v]: where value v moves
-    yield list(perm)
-    while True:
-        mobile, at = -1, -1
-        for i, v in enumerate(perm):
-            j = i + dirs[v]
-            if 0 <= j < n and perm[j] < v and v > mobile:
-                mobile, at = v, i
-        if mobile < 0:
-            return
-        j = at + dirs[mobile]
-        perm[at], perm[j] = perm[j], perm[at]
-        for v in range(mobile + 1, n):
-            dirs[v] = -dirs[v]
-        yield list(perm)
+    """Every permutation of range(n) in Steinhaus-Johnson-Trotter order (`joker_order_check.sjt_orders`): identity
+    first, each next one an adjacent swap of the last."""
+    import joker_order_check as joc
+    return iter([list(o) for o in joc.sjt_orders(n)])
 
 
 def decode_f(x):

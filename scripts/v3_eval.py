@@ -45,6 +45,14 @@ route and the engine block (module version and sha256, jackdaw commit).
   `hand/ref_overflow` total ("absent" until the env reports it), and the win rate of the games with and without a hand
   above 8 cards (descriptive). Pooled adds the copy-level mean and sample sd of mean blinds
   and win rate (a recipe is judged across its copies) and the deal-paired counts (each deal played by every copy).
+  Unit 6.4: Ceremonial Dagger kills (`dagger_destroyed`, key to count, from the mechanics rows; "absent" before the
+  field), and the joker-order check (`joker_order_check.readout`, "absent" when the output has no `joker_order` stream
+  or ran with `--no-joker-order`): the headline, blinds lost after a hand where a best joker order would have beaten
+  the blind and the agent's did not, then every such hand, the share of searched hands on a best order, mean and total
+  points lost, and the skipped, premise_fail and self-check mismatch counts. A copy with any self-check mismatch is
+  refused, not summarised (adapter_design.md section 3).
+- Joker-order check (unit 6.4, adapter_design.md section 3): on by default; `--no-joker-order` turns it off (for
+  timing). The setting is in every game's identity and in the pin.
 """
 from __future__ import annotations
 
@@ -70,7 +78,9 @@ from v3_shapes import V3_HAND  # noqa: E402
 ARM_BY_JOKER_LAYER = {"ao1": "V3AO1", None: "V3"}
 BLOCKS = {"V3_DEV": 1_100_000, "V3_CONF_1": 1_200_000, "V3_CONF_2": 1_300_000}
 BLOCK_SIZE = 1000
-SKIP_BLIND, OPEN_BOOSTER, USE_CONSUMABLE, BUY_AND_USE, REDEEM_VOUCHER = 3, 13, 11, 22, 12
+SKIP_BLIND, OPEN_BOOSTER, USE_CONSUMABLE, BUY_AND_USE, REDEEM_VOUCHER, SELECT_BLIND = 3, 13, 11, 22, 12, 2
+DAGGER = "j_ceremonial"
+MECH_VERSION = 2                                        # 2: the Ceremonial Dagger field (unit 6.4)
 MECHANICS = ("RedeemVoucher", "OpenBooster", "BuyAndUse", "RerollBoss", "SkipBlind", "UseConsumable", "PickPackCard")
 PACK_KINDS = ("arcana", "celestial", "spectral", "standard", "buffoon")
 CONSUMABLE_SETS = ("Tarot", "Planet", "Spectral")
@@ -87,8 +97,10 @@ class MechanicsWrapper(gym.Wrapper):
     truncated). Scripted steps (AO1's swaps, `RunWrapper.scripted`) are not counted. Under obs v3 it also keeps the
     v3.1 hand sizes (`hand`): the longest hand at an agent hand-play decision (`v3[V3_HAND]` * 16, read from the
     snapshot at 16 or more, where that clips) and the decisions with more than 8 and more than 32 cards; the game's
-    `hand/ref_overflow` is read from its last step's info, as the trainer's gate reads it. Every call passes through
-    unchanged."""
+    `hand/ref_overflow` is read from its last step's info, as the trainer's gate reads it. Ceremonial Dagger (unit
+    6.4): before an agent's SelectBlind it notes each Dagger's right neighbour (by sort id); a neighbour gone after the
+    step adds its key to `dagger_destroyed` (a Madness kill of that same joker counts as the Dagger's). Every call
+    passes through unchanged."""
 
     def __init__(self, env: gym.Env) -> None:
         super().__init__(env)
@@ -103,6 +115,7 @@ class MechanicsWrapper(gym.Wrapper):
         self.skips: list[dict] = []
         self.end: dict = {}
         self.hand: dict = {"max_hand_len": None, "hand_over_8": None, "hand_over_32": None}
+        self.dagger: Counter = Counter()
         self._obs: dict | None = None
 
     def action_masks(self):
@@ -117,15 +130,31 @@ class MechanicsWrapper(gym.Wrapper):
     def step(self, action):
         from native_eval import run_of
         rw = run_of(self.env)
+        watch = None
         if not rw.scripted:
             self._count(rw, int(action))
             self._hand_size(rw)
+            watch = self._dagger_watch(rw, int(action))
         obs, r, term, trunc, info = self.env.step(action)
+        if watch:
+            import rust_shop_state as rs3
+            held = {j.get("sort_id") for j in rs3.snapshot_of(rw.cache).d["areas"]["jokers"]}
+            self.dagger.update(key for sid, key in watch.items() if sid not in held)
         self._obs = obs
         if term or trunc:
             self.end = {"forced_exits": info.get("run/forced_exits"), "truncated": int(bool(trunc and not term)),
                         "agent_steps": info.get("run/agent_steps"), "hand_ref_overflow": info.get("hand/ref_overflow")}
         return obs, r, term, trunc, info
+
+    def _dagger_watch(self, rw, a: int) -> dict:
+        """Before a SelectBlind: each Ceremonial Dagger's right neighbour, sort id to key (empty: nothing to watch)."""
+        table = rw.action_table
+        if a >= len(table) or int(table[a].action_type) != SELECT_BLIND:
+            return {}
+        import rust_shop_state as rs3
+        jokers = rs3.snapshot_of(rw.cache).d["areas"]["jokers"]
+        return {jokers[i + 1].get("sort_id"): str(jokers[i + 1].get("center") or "")
+                for i, j in enumerate(jokers[:-1]) if j.get("center") == DAGGER}
 
     def _hand_size(self, rw) -> None:
         o = self._obs
@@ -182,7 +211,7 @@ class MechanicsWrapper(gym.Wrapper):
     def game_row(self, seed: int) -> dict:
         return {"seed": seed, "actions": dict(self.actions), "packs": dict(self.packs),
                 "consumables": dict(self.consumables), "buy_use": dict(self.buy_use), "skips": list(self.skips),
-                "vouchers": dict(self.vouchers), **self.end, **self.hand}
+                "vouchers": dict(self.vouchers), "dagger_destroyed": dict(self.dagger), **self.end, **self.hand}
 
 
 def pack_kind(key: str) -> str:
@@ -373,7 +402,8 @@ def pin(out: Path, doc: dict) -> None:
 
 
 def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_threads: int = 1, chunks: int = 1,
-         mp_context=None) -> dict:
+         mp_context=None, joker_order: bool = True) -> dict:
+    import joker_order_check as joc
     import native_eval as ne
     import rust_scripted_shop as rss
     from machine import cap_torch_threads
@@ -384,12 +414,14 @@ def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_
     offset = BLOCKS[block]
     arm = one_arm(s["arm"] for s in specs)
     pin(out, {"block": block, "seed_offset": offset, "n": n, "arm": arm, "route": "native", "engine": ne.engine_block(),
+              "joker_order": {"on": bool(joker_order), **joc.config()},
               "copies": {s["name"]: {k: s[k] for k in ("model", "model_sha256", "manifest_sha256", "flags",
                                                        "trained_obs_version", "training_module_sha256")}
                          for s in specs}})
     th = asdict(rss.THRESHOLDS)
     jobs = [(s["name"], arm, n, offset, th) for s in specs]
-    src = {s["name"]: {k: s[k] for k in ("model", "flags", "trained_obs_version", "route")} for s in specs}
+    src = {s["name"]: {**{k: s[k] for k in ("model", "flags", "trained_obs_version", "route")},
+                       "joker_order": bool(joker_order)} for s in specs}
     ckpt = str(out / "ckpt")
     tasks = [(j, ckpt, t, False, False, None, src[j[0]]) for j, t in rsp.chunk_jobs(jobs, chunks)]
     with ProcessPoolExecutor(workers, mp_context=mp_context, initializer=cap_torch_threads,
@@ -451,7 +483,7 @@ def readout(games: list[dict]) -> dict:
     mech = [g["mech"] for g in games if g["mech"] is not None]
     nm = max(1, len(mech))
     act = Counter()
-    packs, cons, buy_use, tags, vouchers = Counter(), Counter(), Counter(), Counter(), Counter()
+    packs, cons, buy_use, tags, vouchers, dagger = Counter(), Counter(), Counter(), Counter(), Counter(), Counter()
     by_skips = {b: [0, 0] for b in SKIP_BUCKETS}
     for g in games:
         if (m := g["mech"]) is None:
@@ -462,6 +494,7 @@ def readout(games: list[dict]) -> dict:
         buy_use.update(m.get("buy_use") or {})
         tags.update(s["tag"] for s in m.get("skips") or [])
         vouchers.update(m.get("vouchers") or {})
+        dagger.update(m.get("dagger_destroyed") or {})
         bucket = by_skips[SKIP_BUCKETS[min(int((m.get("actions") or {}).get("SkipBlind", 0)), 3)]]
         bucket[0] += 1
         bucket[1] += int(g["row"]["won"])
@@ -505,6 +538,8 @@ def readout(games: list[dict]) -> dict:
         # the job moves each row's ao_log into its own stream; the row keeps the counts (joker_order_rule.Tracker)
         "ao1_firings": sum(int(r.get("ao_firings", 0)) for r in rows),
         "ao1_changed": sum(int(r.get("ao_changing_firings", 0)) for r in rows),
+        "dagger_destroyed": (dict(sorted(dagger.items())) if mech and all("dagger_destroyed" in m for m in mech)
+                             else None),
     }
 
 
@@ -534,6 +569,11 @@ def summarize(data: dict) -> dict:
         raise SystemExit("the copies played different deals: the readout is paired by deal")
     copies = {name: readout(list(g[s] for s in first)) for name, g in per.items()}
     pooled = readout([per[name][s] for name in per for s in first])
+    jo = {r["agent"]: joker_order_group(r, set(first)) for r in data["results"] if r["arm"] == arm}
+    for name, group in jo.items():
+        copies[name]["joker_order"] = None if group is None else check_readout(name, [group])
+    pooled["joker_order"] = (None if not jo or any(g is None for g in jo.values())
+                             else check_readout("pooled", list(jo.values())))
     k = len(copies)
     mb = [c["mean_blinds"] for c in copies.values()]
     wr = [c["win_rate"] for c in copies.values()]
@@ -549,6 +589,27 @@ def summarize(data: dict) -> dict:
             "copies": copies, "pooled": pooled}
 
 
+def joker_order_group(res: dict, deals: set) -> tuple | None:
+    """One copy's (name, joker_order, hands, blinds) rows on the summary's deals; None when the output has no
+    `joker_order` stream or its games ran with the check off."""
+    if "joker_order" not in res or not ((res.get("identity") or {}).get("joker_order") or {}).get("on", True):
+        return None
+    rows = res["joker_order"]
+    if stray := sorted({r["seed"] for r in rows} - deals):
+        raise SystemExit(f"{res['agent']}: joker_order rows for deals {stray[:5]} without their game rows")
+    return (res["agent"], rows, res.get("hands", []), res.get("blinds", []))
+
+
+def check_readout(name: str, groups: list[tuple]) -> dict:
+    """The joker-order readout of one copy (or pooled); a self-check mismatch refuses the summary (section 3)."""
+    import joker_order_check as joc
+    out = joc.readout(groups)
+    if out["selfcheck_mismatch"]:
+        raise SystemExit(f"{name}: {out['selfcheck_mismatch']} joker-order self-check mismatches (the agent's-order "
+                         f"replay did not land on the live game); this copy is not summarised")
+    return out
+
+
 def _round(x):
     if isinstance(x, float):
         return round(x, 4)
@@ -561,9 +622,13 @@ def _round(x):
 
 def report(summary: dict, arm: str) -> None:
     print(f"block {summary['block']} deals {summary['seed_offset']}..+{summary['n']} arm {arm}")
+    import joker_order_check as joc
     for name, c in summary["copies"].items():
         print(json.dumps({"copy": name, **_round(c)}))
     print(json.dumps({"copy": "pooled", **_round(summary["pooled"])}))
+    for name, c in (*summary["copies"].items(), ("pooled", summary["pooled"])):
+        if c.get("joker_order") is not None:
+            print(joc.headline(name, c["joker_order"]))
 
 
 def summary_only(out: Path) -> dict:
@@ -584,6 +649,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--worker-threads", type=int, default=1, help="torch threads per worker (0: torch's default)")
     p.add_argument("--chunks", type=int, default=1, help="split each copy's deals into K jobs")
     p.add_argument("--summary-only", type=Path, metavar="OUT", help="re-read a finished output and print its readout")
+    p.add_argument("--no-joker-order", action="store_true", help="turn the joker-order check off (for timing)")
     a = p.parse_args(argv)
     if a.summary_only:
         summary_only(a.summary_only)
@@ -592,7 +658,8 @@ def main(argv: list[str] | None = None) -> None:
         p.error("--models, --block and --out are required (or --summary-only OUT)")
     from machine import resolve_workers
     specs = copy_specs(a.models)
-    data = play(specs, a.block, a.n, a.out, resolve_workers(a.workers), a.worker_threads, a.chunks)
+    data = play(specs, a.block, a.n, a.out, resolve_workers(a.workers), a.worker_threads, a.chunks,
+                joker_order=not a.no_joker_order)
     s = summarize(data)
     (a.out / "summary.json").write_text(json.dumps(_round(s), indent=2))
     report(s, results_arm(data))

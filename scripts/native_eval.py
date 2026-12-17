@@ -154,8 +154,8 @@ def engine_block() -> dict:
             "jackdaw_source_commit": bn.JACKDAW_SHA}
 
 
-#: The native scoring modules a cached game depends on beyond the engine (unit 6.4 adds the joker-order check's).
-CODE_MODULES = ("native_eval.py",)
+#: The native scoring modules a cached game depends on beyond the engine (unit 6.4: the joker-order check).
+CODE_MODULES = ("native_eval.py", "joker_order_check.py")
 
 
 def code_pins() -> dict[str, str]:

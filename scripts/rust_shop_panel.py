@@ -206,9 +206,10 @@ LD_STREAMS = ("ld_log",)                                # Round 31 LD only: LD a
 C26_STREAMS = ("c_acq", "c_sales", "c_removed", "c_entries", "c_shop", "c_opp", "c_visits", "c_packs")   # Stage C AO1C
 R33_STREAMS = ("r33_log",)                              # Round 33 Step 1 shadow only (the r33sh-flag arm)
 V3_STREAMS = ("mech",)                                  # v3.0 arms only: one mechanics row per game (scripts/v3_eval.py)
+JO_STREAMS = ("joker_order",)                           # unit 6.4: arm V3 (the native route) only (joker_order_check.py)
 STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
            *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS,
-           *R30_STREAMS, *DC_STREAMS, *LD_STREAMS, *C26_STREAMS, *R33_STREAMS, *V3_STREAMS)
+           *R30_STREAMS, *DC_STREAMS, *LD_STREAMS, *C26_STREAMS, *R33_STREAMS, *V3_STREAMS, *JO_STREAMS)
 
 
 def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
@@ -225,7 +226,8 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
             *(R30_STREAMS if (rss.dc_arm(arm) or rss.round30_admission() is not None) else ()),
             *(DC_STREAMS if rss.dc_arm(arm) else ()), *(LD_STREAMS if rss.ld_arm(arm) else ()),
             *(stage_c_streams(arm) if rss.stage_c_arm(arm) else ()),
-            *(R33_STREAMS if rss.ARMS[arm].get("r33sh") else ()), *(V3_STREAMS if arm in rss.V3_ARMS else ()))
+            *(R33_STREAMS if rss.ARMS[arm].get("r33sh") else ()), *(V3_STREAMS if arm in rss.V3_ARMS else ()),
+            *(JO_STREAMS if arm == "V3" else ()))
 
 
 def stage_c_streams(arm: str) -> tuple[str, ...]:
@@ -295,7 +297,8 @@ def check_trained_version(model_path: str, root: Path | None = None) -> None:
         raise SystemExit(f"{model_path}: the registry says trained on obs {want} but the training manifest says {got}")
 
 
-def identity(model_path: str, flags: dict, arm: str = "A", trained: str | None = None, route: str = "python") -> dict:
+def identity(model_path: str, flags: dict, arm: str = "A", trained: str | None = None, route: str = "python",
+             joker_order: bool = True) -> dict:
     """What a cached game depends on besides the seed and the thresholds: the model file's sha256, the engine (wheel
     and hash) and the evaluate.make_env flags; for an arm with pack rules (shop04's AS) also the rules' version and
     configuration (shop04 plan R4). A checkpoint line is reused only when it matches (Sol r2 finding 3). shop10: a
@@ -303,7 +306,9 @@ def identity(model_path: str, flags: dict, arm: str = "A", trained: str | None =
     nothing is added to the identity. v3.0 (`trained`, scripts/v3_eval.py): the trained obs version read from the
     model's training manifest, for models outside reevaluate's registry. Unit 6.3 (`route="native"`, v3_eval's arm V3;
     adapter_design.md section 4): the engine is the native module's block (`native_eval.engine_block`), the bell guard
-    the crate's `BELL_GUARD_VERSION`, and `code` pins the native scoring modules."""
+    the crate's `BELL_GUARD_VERSION`, and `code` pins the native scoring modules. Unit 6.4 (native route): the
+    joker-order check's setting and configuration (`joker_order`, on or off) and the mechanics row's version (`mech`,
+    the Ceremonial Dagger field)."""
     import hashlib
 
     check_trained_version(model_path)
@@ -325,6 +330,10 @@ def identity(model_path: str, flags: dict, arm: str = "A", trained: str | None =
         import balatro_native as bn
         out["bell_guard"] = int(bn.BELL_GUARD_VERSION)
         out["code"] = ne.code_pins()
+        import joker_order_check as joc
+        import v3_eval as ve
+        out["joker_order"] = {"on": bool(joker_order), **joc.config()}
+        out["mech"] = {"version": ve.MECH_VERSION}
     else:
         import balatro_wrappers as bw
         out["bell_guard"] = bw.BELL_GUARD_VERSION if bw.BELL_GUARD else 0     # shop05 crash guard, every arm
@@ -459,7 +468,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     copy's model path, make_env flags and trained obs version (from its training manifest) instead of reevaluate.ROWS;
     a V3_ARMS game also carries its `mech` row (v3_eval.MechanicsWrapper). Unit 6.3: `source["route"] == "native"`
     plays on the native face (`native_eval.make_env`); arm V3 is scored on that route only, the route scores arm V3 on
-    obs v3 only, and every other arm keeps the Python route (closed rounds)."""
+    obs v3 only, and every other arm keeps the Python route (closed rounds). Unit 6.4: on the native route the
+    joker-order check runs unless `source["joker_order"]` is False; its rows are the `joker_order` stream."""
     agent, arm, n_seeds, offset, th = job
     route = (source or {}).get("route", "python")
     if (route == "native") != (arm == "V3"):
@@ -469,7 +479,6 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     import rust_scripted_shop as rss
     if capture and rss.round32_admission() is None:
         raise SystemExit(f"{agent} {arm}: the Round 32 capture runs on route S only")
-    from crash_capture import CrashCaptureWrapper
     from sb3_contrib import MaskablePPO
     if source is None:
         model_path, flags = agent_row(agent)
@@ -479,7 +488,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         if route == "native" and flags.get("obs_version") != "v3":
             raise SystemExit(f"{agent} {arm}: the native route scores obs v3 copies only (obs "
                              f"{flags.get('obs_version', 'v1')}: its exposure counters are Python-route code)")
-        ident = identity(model_path, flags, arm, trained=source["trained_obs_version"], route=route)
+        ident = identity(model_path, flags, arm, trained=source["trained_obs_version"], route=route,
+                         joker_order=route == "native" and bool(source.get("joker_order", True)))
     strict = bool(rss.ARMS[arm].get("s26") or rss.stage_c_arm(arm))   # shop26 Stage B and C: fail-closed cache
     if rss.ARMS[arm].get("rao") or rss.ARMS[arm].get("r33sh"):   # shop21: R plays (Round 33: or decides) only its
                                                                     # frozen config (tests may change it)
@@ -572,7 +582,6 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                 raise SystemExit(f"{f}: side record does not match the cached game (deal, arm, snapshot or label count)")
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
     refuse_scripted_policy(arm, model, f"{agent} {arm} {model_path}")
-    from blind_recorder import BlindRecorder
     if route == "native":
         import native_eval as ne
         base_env = ne.make_env(**flags)
@@ -583,12 +592,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     if flags.get("obs_version") == "v2":                 # shop09: exposure counters and the shadow v1 (descriptive;
         from obs_exposure import ExposureWrapper        # defined on obs v2 only, so v3 copies play without it)
         base_env = exposure = ExposureWrapper(base_env)
-    rec = BlindRecorder(CrashCaptureWrapper(base_env, source=f"rust_shop_panel {agent} {arm}"))
-    mech = None
-    if arm in rss.V3_ARMS:                               # v3.0: mechanics counts and end flags per game
-        from v3_eval import MechanicsWrapper
-        mech = MechanicsWrapper(rec)
-    env = HandEventWrapper(rec if mech is None else mech)
+    env, rec, mech, jo = reader_stack(base_env, f"rust_shop_panel {agent} {arm}", arm,
+                                      joker_order=route == "native" and bool(source.get("joker_order", True)))
     env.record_step = r29_steps                          # Round 29 (plan section 5): hand events carry their step
     r30 = "dc_exec" in arm_streams(arm, flags)           # Round 30 routes: the executed-action stream (plan 3.6)
     ctrl = rss.ShopController(arm, rss.Thresholds(**th), agent=agent)
@@ -635,6 +640,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
             row.update(exposure.game_fields())
         if mech is not None:
             row["mech"] = [mech.game_row(seed)]
+        if "joker_order" in extra:                       # unit 6.4 (arm V3): empty with the check off
+            row["joker_order"] = [] if jo is None else list(jo.rows)
         got = {**rec.streams(), **{k: row.pop(k, []) for k in arm_streams(arm, flags) if k not in RECORDER_STREAMS}}
         rows.append(row)
         events += ev
@@ -651,6 +658,26 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     return {"agent": agent, "arm": arm, "model": model_path, "identity": ident, "rows": rows, "events": events, "hand_events": hand_events,
             "offers": offers, "offer_log": offer_log,
             **{k: [] for k in (*AO_STREAMS, *LH_STREAMS)}, **extra, "seconds": seconds + time.perf_counter() - t0}
+
+
+def reader_stack(base_env: gym.Env, source: str, arm: str, joker_order: bool = False) -> tuple:
+    """run_job's readers over a base env: `HandEventWrapper(MechanicsWrapper(BlindRecorder(JokerOrderRecorder(
+    CrashCaptureWrapper(base_env)))))`, with the mechanics wrapper for V3_ARMS only and the joker-order recorder (unit
+    6.4) only with `joker_order`. Returns (env, recorder, mechanics or None, joker-order recorder or None)."""
+    import rust_scripted_shop as rss
+    from blind_recorder import BlindRecorder
+    from crash_capture import CrashCaptureWrapper
+    inner = CrashCaptureWrapper(base_env, source=source)
+    jo = None
+    if joker_order:
+        import joker_order_check as joc
+        inner = jo = joc.JokerOrderRecorder(inner)
+    rec = BlindRecorder(inner)
+    mech = None
+    if arm in rss.V3_ARMS:                               # v3.0: mechanics counts and end flags per game
+        from v3_eval import MechanicsWrapper
+        mech = MechanicsWrapper(rec)
+    return HandEventWrapper(rec if mech is None else mech), rec, mech, jo
 
 
 def _run_job_ckpt(args: tuple) -> dict:
@@ -681,7 +708,7 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS, *R30_STREAMS, *DC_STREAMS, *C26_STREAMS, *R33_STREAMS, *V3_STREAMS)}}
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS, *R30_STREAMS, *DC_STREAMS, *C26_STREAMS, *R33_STREAMS, *V3_STREAMS, *JO_STREAMS)}}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):

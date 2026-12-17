@@ -348,3 +348,115 @@ test plays the board in the engine (`_jo_board` with an `action` op) and reads t
   `compat_env` are set to None in `sys.modules`, and `RunWrapper.__init__` raises. A fresh interpreter that imports
   `v3_eval`, `rust_shop_panel`, `rust_scripted_shop`, `native_env`, `native_eval`, `blind_recorder` and
   `crash_capture` loads none of `evaluate`, `compat_env` and `balatro_wrappers`.
+
+## Unit 6.4 as built (17 Dec)
+
+`scripts/joker_order_check.py`: the order planner (`search`), the free-joker rules (`free_flags`), the row
+(`outcome_fields`, `COLUMNS`), `JokerOrderRecorder` and the readout (`readout`, `headline`). `rust_shop_panel`:
+the `joker_order` stream (arm V3 only), `reader_stack` (run_job's readers, so the tests build the same stack),
+and on the native route the identity's `joker_order` (`{"on", version, full_max, max_orders, allowlist_sha256}`) and
+`mech` (`{"version": 2}`) blocks. `native_eval.CODE_MODULES` pins the new module. `v3_eval`: the Dagger field,
+`--no-joker-order`, the check setting in the pin and the sources, and the readout.
+
+**Choices the design left open.**
+- **Join.** A row's `step` is the step count after the play, the same number as its `hands` row. The readout goes
+  from the row to `hands`, then to `blind_no`, then to the `blinds` outcome. It does not use (ante, slot), which
+  repeats after Hieroglyph. A row is written only when a `hands` row is (no row on a dead end).
+- **The headline counts blinds, not hands.** A blind with two rescue hands that the agent then lost counts once.
+  "Lost" is the `blinds` outcome `lost`; a truncated blind does not count.
+- **Best and beat.** `best_beat` is true when any scored order beats the blind. `best_total` is the highest total,
+  with nan ranked lowest. `points_lost` is 0 on a best order, otherwise best minus the agent's total. The mean and
+  total use finite values only; non-finite ones are counted apart.
+- **Shortcut above `FULL_MAX`.** The recorder replays the agent's order once with the trace on, to get rule 5, then
+  plays the orders. With no free joker (a copier, or every joker sensitive) it searches every order, n!, and the
+  method is `full`. A block search would be larger. `skipped` applies only past 40,320 orders.
+- **Allowlist** (`FREE_KEYS`), taken from jackdaw's `joker/` sources:
+  - Chips only in a play: the five `t_chips` jokers (Sly, Wily, Clever, Devious, Crafty), Banner, Scary Face,
+    Odd Todd, Arrowhead, Blue Joker, Ice Cream, Square, Runner, Stone, Castle, Wee and Stuntman.
+  - No effect on a play's score: the `PASSIVE` hand-evaluation and hand-size jokers (Juggler, Drunkard, Merry Andy,
+    Troubadour, Four Fingers, Shortcut, Smeared, Pareidolia, Splash, Showman, Chaos the Clown, Astronomer).
+  - Off the list: money jokers, Oops, and every joker that changes cards (Midas Mask, Vampire, Hiker).
+- **Dagger.** The neighbour is tracked by `sort_id`. The count runs on both routes, but only the native identity
+  carries the `mech` version.
+- **`CHANCE_JOKERS`** is copied from `rust_score`, which imports the jackdaw wheel at load. A test parses
+  `rust_score.py` and keeps the two sets equal.
+
+**Checks** (`tests/test_joker_order_check.py`, 16 passed, no skip; MacBook, 2 threads; printed output in
+`g2/joker_order_check_output.txt`):
+- **T3**, deals 1098600-1098615: 16 games, 1,809 steps and 460 hands, identical with the check on and off. The
+  comparison covers game rows, every stream but `joker_order`, the mechanics rows, hand events, `(step, action,
+  state_hash)` traces, the final `wrapper_state_json()` and `np_rng_state`. A second pass with the check on gives the
+  same `joker_order` rows.
+- **T5:** all 460 hands land on the live post-step hash, total and phase. Each has one row at its `hands` step, and
+  `agent_beat` agrees with the `blinds` stream. The recorder with `FULL_MAX` 1 on deals 1098616-1098621 takes the
+  shortcut on live games: 154 hands (110 `block`, 24 `full`, 20 `one`), no mismatch and no `premise_fail`.
+- **Winning hand:** at the win-ante Boss (`win_ante` set to 1 in the snapshot), a winning hand leaves the clone in
+  `round_eval` (`agent_beat` 1; the `blinds` row is `beaten` through `run/won`). A losing last hand leaves it in
+  `game_over` (`agent_beat` 0; the row is `lost`). The engine's raw `run.won` flag is set in both cases, because
+  `end_round` sets it before its game-over check; `run/won` is false on the loss. The predicate does not need
+  `run/won`.
+- **T4, driver hands** (deals 1098616-1098629): the shortcut and the full search agree on all 337 hands with 2 to 6
+  jokers, 266 of them with a free joker. Best total, agent_best, agent_beat and best_beat are equal, and so is the
+  direct premise check.
+- **T4, boards:** 13 `_jo_board` boards with 3 deals each. Each board-deal uses the 6 plays whose trace names the
+  most board jokers, so 234 hands; all agree.
+  - The boards cover Blueprint, Brainstorm, Holographic and Polychrome, chance jokers, Midas Mask with Vampire,
+    Baseball Card with Arrowhead and Castle, Bull and Bootstraps with Rough Gem and Business Card, retriggers
+    (Hanging Chad, Sock and Buskin, Hack with Smiley Face and Photograph), held-card jokers (Baron, Raised Fist,
+    Shoot the Moon, Mime), and Hiker with chips jokers.
+  - Each board pairs a + mult with an x mult in the same scoring pass, so the order changes some totals: 12 to 18 of
+    the 18 hands on every board. On the first board set this held on only 4 of 12 boards, because those boards' x mult
+    and + mult acted in different passes, which always run in the same sequence. The test now requires it on every
+    board.
+  - The jokers each board is for must act on a compared hand. 8 Ball and Wily never acted on the chosen plays. Midas
+    Mask and Hiker have no trace event; Midas shows through Vampire, which has no enhanced card to eat on these deals
+    unless Midas made one.
+  - On the copier boards and the all-sensitive chance board the shortcut searches every order.
+- **Beyond the design:** a 7-joker and an 8-joker board, 2 plays each, agree with every order.
+- **T8:** a Dagger's right neighbour counts 1 and a rightmost Dagger counts 0. A sold Foil joker's hand event has
+  edition `foil`.
+- **T6 additions** (`tests/test_v3_eval.py`): a cached line with the check off, another `full_max` or another
+  `mech` version is refused. A restart of the tiny run with `--no-joker-order` is refused by the pin. The tiny run
+  carries the stream, the pin's check setting and a readout with no mismatch.
+- **Readout:** the headline join, a self-check mismatch refusing the summary, and old outputs without the stream.
+- **Regression:** 6.3's set plus the new file, with `NOBS_FX_DIR` set as in 6.3. 840 passed, 125 skipped (the
+  same skips as 6.3), 0 failed (`g2/pytest_unit6_4.log`).
+- **Closed rounds:** the 15 test files that read `arm_streams`, `STREAMS` or `merge_chunks` gave 793 passed, 99
+  skipped and 14 failed (`g2/pytest_unit6_4_closed_rounds.log`). Each failure stops on the environment, read from
+  its message, not rerun on the base:
+  - a `shop13c` training manifest missing under `runs/` in this worktree (5 tests);
+  - Round 27 and shop25 archive files missing (6);
+  - the `py-j130` wheel is not the official one;
+  - the obs v2 digest that 6.5 re-pins (`closed_round_digest`);
+  - `blind_recorder.py` and `crash_capture.py` differ from the Round 30 freeze. Unit 6.2 changed them; 6.4 does not
+    touch them.
+
+**`FULL_MAX` stays 6** (measured per hand on the driver games and boards above):
+
+| Jokers | Full search | Shortcut |
+|---|---|---|
+| 2 to 4 | 0.36 to 0.46 ms | 0.71 to 0.83 ms |
+| 5 | 0.82 ms | 1.05 ms |
+| 6 | 3.4 ms | 2.6 ms |
+| 7 (board) | 22.7 ms | 0.8 ms |
+| 8 (board) | 193 to 218 ms | 1.5 ms |
+
+Up to 5 jokers the full search is cheaper than the shortcut, because the shortcut makes two calls. At 6 the shortcut
+saves 0.8 ms on a hand, and these games had 15 such hands in 460. The full search is exact, so a `FULL_MAX` below 6
+buys nothing measurable. A `FULL_MAX` above 6 would only add cost.
+
+**Time added per game** (T3, best of two passes per mode, run on, off, on, off): play takes 0.282 s a game with the
+check off and 0.317 s with it on, +0.034 s or +12%. The replays take 0.022 s of that. The rest (0.012 s) is inferred
+to be the snapshot reads and the row building; it was not profiled.
+
+6.1 estimated about +26%, but with a different base: 0.10 s a game of bare play on A2 games, against 0.28 s here with
+the whole reader stack and `play_seed`. The added time is similar in seconds: 6.1's 5- and 6-joker hands came to
+about 0.026 s a game; here the replays take 0.022 s.
+
+The driver never held more than 6 jokers, so these games do not measure the shortcut at 7 or 8 jokers. Its cost
+there depends on how many jokers are free, and the 40,320-order cap bounds it, not `FULL_MAX`. With no free joker,
+an 8-joker hand costs about 0.2 s. On 6.1's A2 games, with 58 seven-joker and 13 eight-joker hands per 20 games, that
+worst case would add about 0.2 s a game.
+
+**Still unproven:** the shortcut above 6 jokers on real games. It is checked only on the two boards above and,
+at run time, by the `premise_fail` count.
