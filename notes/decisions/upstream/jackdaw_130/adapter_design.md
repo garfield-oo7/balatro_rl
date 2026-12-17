@@ -308,3 +308,42 @@ test plays the board in the engine (`_jo_board` with an `action` op) and reads t
 - T2: one `hands` row per executed PlayHand, at its step. One mechanics count per executed action. `play_seed`'s
   trace has one entry per step and ends on the live hash.
 - The non-finite `last_score` and face tests.
+
+## Unit 6.3 as built (17 Dec)
+
+- **`rust_shop_panel.identity(..., route="native")`.** `engine` is `native_eval.engine_block()` and `bell_guard` is
+  the crate's `BELL_GUARD_VERSION`. `code` is `native_eval.code_pins()`: today the sha256 of `native_eval.py`, and
+  6.4 adds its module to `CODE_MODULES`. `joker_order` and the `mech` version come with 6.4.
+- **`run_job`.** It takes the route from `source["route"]`. It refuses arm V3 off the native route and the native
+  route for any other arm, and it builds the native stack with `native_eval.make_env`. `evaluate` is imported only on
+  the Python route.
+- **`v3_eval`.** `check_make_env` reads `native_env.NativeEnv.__init__`. `copy_spec` refuses, in this order:
+  - an `ao1` copy (after the recovery-consistency check, so a recovery that changes the layer is still named);
+  - any manifest entry without `engine.route == "native"`, without a v2 digest or with another one, or with a
+    jackdaw commit other than `balatro_native.JACKDAW_SHA`.
+  It records the training module's sha256 as `training_module_sha256` and does not refuse on it (decision 2). The
+  pin `v3_eval.json` adds `route` and `engine`, and the source passes `route` to the workers.
+- **One refusal the design did not list: obs v3 only.** `copy_spec` refuses a copy trained on another obs version,
+  and `run_job` refuses one on the native route. Obs v2 rows carry `ExposureWrapper`'s counters, which are
+  Python-route code. Scoring v2 natively without them would write rows of another shape without saying so. Every
+  V3 copy is obs v3, so this costs nothing today.
+- **AO consequence.** These tests became refusal tests and delete nothing:
+  - in `tests/test_v3_eval.py`: the V3AO1 tiny run, `test_the_arm_follows...` and
+    `test_copies_with_different_arms...`;
+  - in `tests/test_v3_integration.py`: the AO1 recipe's v3_eval test.
+  Launch check E1 (`tests/test_v31_launch_e1.py`) now trains its tiny v3.1 copy without `--joker-layer ao1` and
+  plays the test block 1098540-1098543 on the native route. It used to play the first 4 V3_DEV deals. `run_job`
+  still plays V3AO1 on the Python route for closed rounds (the sell-rule and shop-head tests). The AGENTS.md
+  "Joker order" section now says `v3_eval` on this checkout scores no-reorder models only. Consequence for
+  operations: a supervisor that sends A2 or v3.1 (ao1) copies to `v3_eval` on this checkout is now refused.
+- **The tiny V3 run** (`test_v3_eval.py`, fixture `tiny_run_v3`) uses two copies of the driver model under a
+  synthetic manifest. The manifest is the driver's launch args without `joker_layer`, with this checkout's route,
+  digest and jackdaw commit. The driver trained with AO1 on 0.2.3, so its own manifest is refused. It plays deals
+  1098050-1098051 with 2 spawn workers and 2 chunks, then resumes and reuses every checkpoint line unchanged. A
+  changed restart is refused. `ao_check` finds no failure, and `finalize_panel` passes on a copy of the output.
+  Results compare through JSON text, because the shop visit fields `best_vpd`, `best_value` and `best_swap_delta`
+  are NaN and NaN is not equal to itself.
+- **T7** runs `v3_eval.play` in-process: the process pool is replaced by an in-process map, `evaluate` and
+  `compat_env` are set to None in `sys.modules`, and `RunWrapper.__init__` raises. A fresh interpreter that imports
+  `v3_eval`, `rust_shop_panel`, `rust_scripted_shop`, `native_env`, `native_eval`, `blind_recorder` and
+  `crash_capture` loads none of `evaluate`, `compat_env` and `balatro_wrappers`.

@@ -152,3 +152,13 @@ def engine_block() -> dict:
     return {"route": "native", "module_version": bn.__version__,
             "module_sha256": hashlib.sha256(Path(_native.__file__).read_bytes()).hexdigest(),
             "jackdaw_source_commit": bn.JACKDAW_SHA}
+
+
+#: The native scoring modules a cached game depends on beyond the engine (unit 6.4 adds the joker-order check's).
+CODE_MODULES = ("native_eval.py",)
+
+
+def code_pins() -> dict[str, str]:
+    """sha256 of each native scoring module, by file name (the identity's `code`)."""
+    here = Path(__file__).resolve().parent
+    return {name: hashlib.sha256((here / name).read_bytes()).hexdigest() for name in CODE_MODULES}

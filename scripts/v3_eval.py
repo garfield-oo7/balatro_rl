@@ -3,6 +3,13 @@ readout. The arm follows the training manifest's `joker_layer` (`ARM_BY_JOKER_LA
 makes every decision but the joker order; AO1 reorders the jokers at the shop exits of Antes 1-8; every run before
 16 Dec 2026), absent -> V3 (the network makes every decision, joker order included; owner, 16 Dec 2026).
 
+Route (unit 6.3, notes/decisions/upstream/jackdaw_130/adapter_design.md): copies are scored on the native route only,
+the Rust crate they trained on (`native_eval.make_env`); the Python route (`evaluate.make_env`, `RunWrapper`) is cut
+off from v3_eval. So only no-reorder (V3) obs v3 copies are scored: an `ao1` copy is refused (AO is a script the native
+route does not run); its old results keep their route and still read (`--summary-only`). Every manifest entry must
+record the native route, this checkout's v2 digest and the module's jackdaw commit; `DIR/v3_eval.json` also pins the
+route and the engine block (module version and sha256, jackdaw commit).
+
     .venvs/py-rust023/bin/python scripts/v3_eval.py --models runs/<run>_s1/final.zip runs/<run>_s2/final.zip ...
         --block V3_DEV [--n 200] --out DIR [--workers W] [--worker-threads 1] [--chunks K]
     .venvs/py-rust023/bin/python scripts/v3_eval.py --summary-only DIR
@@ -17,7 +24,7 @@ makes every decision but the joker order; AO1 reorders the jokers at the shop ex
   joker layer with no arm, a non-native run, launch and recovery entries that disagree on a flag, a fixed arg, the
   joker layer or the obs version (rust_shop_panel.manifest_obs_version), a v2 digest that is not this checkout's
   (`public_view.digest`), an obs v3 run without its reward or visit cap, copies with different arms or flags, two
-  copies with one name, a flag `evaluate.make_env` does not take, and a model zip that is unreadable or saved with a
+  copies with one name, a flag `native_env.NativeEnv` does not take, and a model zip that is unreadable or saved with a
   sell rule (A7: the worker refuses a loaded policy with one too, `rust_shop_panel.refuse_scripted_policy`).
 - Deals. V3_DEV 1100000-1100999, V3_CONF_1 1200000-1200999, V3_CONF_2 1300000-1300999; `--n N` plays the first N.
 - Games. rust_shop_panel.run_job with the copy as its `source` (the job, checkpoint, resume and identity code of every
@@ -247,12 +254,36 @@ def env_flags(args: dict) -> dict:
 
 
 def check_make_env(flags: dict) -> None:
-    """Refuse a flag evaluate.make_env does not take yet (the v3 env flags land with S0)."""
-    from evaluate import make_env
-    missing = sorted(set(flags) - set(inspect.signature(make_env).parameters))
+    """Refuse a flag the native scoring env does not take (`native_env.NativeEnv`, what `native_eval.make_env` builds;
+    unit 6.3: `evaluate.make_env`, the Python route, is cut off from v3_eval)."""
+    from native_env import NativeEnv
+    missing = sorted(set(flags) - set(inspect.signature(NativeEnv.__init__).parameters))
     if missing:
-        raise SystemExit(f"evaluate.make_env takes no {missing}: this checkout cannot play these copies on the "
-                         f"evaluation route (the v3 env flags land with the S0 scaffold)")
+        raise SystemExit(f"native_env.NativeEnv takes no {missing}: this checkout cannot score these copies on the "
+                         f"native route")
+
+
+def check_engine(model: Path, entries: list[dict]) -> None:
+    """Unit 6.3 (adapter_design.md section 4): every manifest entry (launch and recoveries) trained on the native route,
+    with this checkout's v2 digest and the jackdaw commit this balatro_native module is built against (G7). A module
+    sha256 different from the loaded one is recorded, not refused (engineering call, decision 2)."""
+    import balatro_native as bn
+    import public_view as pv
+    for i, entry in enumerate(entries):
+        where = f"{model}: training manifest {'launch' if i == 0 else f'recovery {i}'}"
+        eng = entry.get("engine") or {}
+        if eng.get("route") != "native":
+            raise SystemExit(f"{where} engine route {eng.get('route')!r} is not 'native' (v3_eval scores on the native "
+                             f"route only)")
+        dig = eng.get("v2_digest")
+        if dig is None:
+            raise SystemExit(f"{where} has no v2 digest (the obs code it trained on is unknown)")
+        if dig != pv.digest():
+            raise SystemExit(f"{where} v2 digest {dig[:12]} is not this checkout's {pv.digest()[:12]} (the obs code "
+                             f"changed)")
+        if eng.get("jackdaw_source_commit") != bn.JACKDAW_SHA:
+            raise SystemExit(f"{where} jackdaw commit {str(eng.get('jackdaw_source_commit'))[:12]} is not this "
+                             f"module's {bn.JACKDAW_SHA[:12]} (G7: score on the engine the copy trained on)")
 
 
 def saved_sell_rule(model: Path) -> str | None:
@@ -291,19 +322,19 @@ def copy_spec(model: Path) -> dict:
             raise SystemExit(f"{model}: training manifest recovery {i} changes env flags {diff}")
     if not first["native"]:
         raise SystemExit(f"{model}: not a native training run (v3_eval reads native-route manifests only)")
+    if arm != "V3":                                         # unit 6.3, decision 3: a consequence of retiring AO
+        raise SystemExit(f"{model}: joker layer {first[ARM_ARG]!r} (arm {arm}): AO is a script the native scoring route "
+                         f"does not run; v3_eval on this checkout scores no-reorder (V3) copies only (owner, 16 Dec 2026)")
     trained = rsp.manifest_obs_version(str(model))         # args and engine agree in every entry, one version
-    for i, entry in enumerate(entries):
-        dig = (entry.get("engine") or {}).get("v2_digest")
-        if dig is not None:
-            import public_view as pv
-            if dig != pv.digest():
-                raise SystemExit(f"{model}: training manifest {'launch' if i == 0 else f'recovery {i}'} v2 digest "
-                                 f"{dig[:12]} is not this checkout's {pv.digest()[:12]} (the obs code changed)")
+    check_engine(model, entries)
+    if trained != "v3":
+        raise SystemExit(f"{model}: trained on obs {trained}; the native scoring route scores obs v3 copies only")
     flags = env_flags(m["args"])
     check_make_env(flags)
     if (rule := saved_sell_rule(model)) is not None:       # A7; rust_shop_panel.run_job checks the loaded policy too
         raise SystemExit(f"{model}: arm {arm} plays the network's own choices; this policy has sell_rule {rule!r}")
     return {"name": copy_name(model, trained), "arm": arm, "model": str(model), "flags": flags, "trained_obs_version": trained,
+            "route": "native", "training_module_sha256": (m.get("engine") or {}).get("module_sha256"),
             "model_sha256": hashlib.sha256(model.read_bytes()).hexdigest(),
             "manifest_sha256": hashlib.sha256(mp.read_bytes()).hexdigest()}
 
@@ -343,6 +374,7 @@ def pin(out: Path, doc: dict) -> None:
 
 def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_threads: int = 1, chunks: int = 1,
          mp_context=None) -> dict:
+    import native_eval as ne
     import rust_scripted_shop as rss
     from machine import cap_torch_threads
     if block not in BLOCKS:
@@ -351,12 +383,13 @@ def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_
         raise SystemExit(f"--n {n} outside 1..{BLOCK_SIZE}")
     offset = BLOCKS[block]
     arm = one_arm(s["arm"] for s in specs)
-    pin(out, {"block": block, "seed_offset": offset, "n": n, "arm": arm,
+    pin(out, {"block": block, "seed_offset": offset, "n": n, "arm": arm, "route": "native", "engine": ne.engine_block(),
               "copies": {s["name"]: {k: s[k] for k in ("model", "model_sha256", "manifest_sha256", "flags",
-                                                       "trained_obs_version")} for s in specs}})
+                                                       "trained_obs_version", "training_module_sha256")}
+                         for s in specs}})
     th = asdict(rss.THRESHOLDS)
     jobs = [(s["name"], arm, n, offset, th) for s in specs]
-    src = {s["name"]: {k: s[k] for k in ("model", "flags", "trained_obs_version")} for s in specs}
+    src = {s["name"]: {k: s[k] for k in ("model", "flags", "trained_obs_version", "route")} for s in specs}
     ckpt = str(out / "ckpt")
     tasks = [(j, ckpt, t, False, False, None, src[j[0]]) for j, t in rsp.chunk_jobs(jobs, chunks)]
     with ProcessPoolExecutor(workers, mp_context=mp_context, initializer=cap_torch_threads,

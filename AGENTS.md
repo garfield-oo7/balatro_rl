@@ -163,6 +163,10 @@ runs with no reorder, and the network orders the jokers itself through its own m
   training manifest has no joker layer) must show no AO firing and no scripted swap. An AO arm (`V3AO1` for a manifest
   with `--joker-layer ao1`, and every older AO arm) must still show that AO ran. `tests/test_ao_rule.py` freezes the AO
   arms as of 16 Dec 2026, so a new arm with `ao` or `ao2` fails.
+- `scripts/v3_eval.py` scores no-reorder (V3) models only, on the native route (jackdaw 1.3.0 upgrade, unit 6.3,
+  `notes/decisions/upstream/jackdaw_130/adapter_design.md`). It refuses a copy whose manifest has
+  `--joker-layer ao1`, because AO is a script the native route does not run. So V3AO1 models (A2, v3.1) can no
+  longer be scored on this checkout. Their old results keep their route and still read with `--summary-only`.
 
 ## After every training run
 

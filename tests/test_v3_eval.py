@@ -1,11 +1,14 @@
-"""scripts/v3_eval.py (v3 build plan 2.9): the readout math on a hand-made results.json, the manifest refusals, and one
-tiny end-to-end run (2 untrained copies, 2 fresh deals each, 2 spawn workers) that ao_check, finalize_panel and
---summary-only read. Deals 1098050-1098051: outside the v3 blocks; the v3 blocks are never played here."""
+"""scripts/v3_eval.py (v3 build plan 2.9; native route since unit 6.3, notes/decisions/upstream/jackdaw_130/
+adapter_design.md): the readout math on a hand-made results.json, the manifest refusals (T6), the cut-off from the
+Python route (T7), and one tiny end-to-end run on the native route (2 copies of the unit 6 driver model under a
+synthetic no-AO manifest, 2 fresh deals each, 2 spawn workers) that ao_check, finalize_panel and --summary-only read.
+Deals 1098050-1098051 and 1098530-1098531: outside the v3 blocks; the v3 blocks are never played here."""
 from __future__ import annotations
 
 import copy
 import json
 import sys
+from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
@@ -16,9 +19,20 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import v3_eval as ve  # noqa: E402
 
+V3_ARGS = {"native": True, "obs_version": "v3", "actions": 2304, "discard_menu": True, "shop_actions": True,
+           "shop_swaps": False, "max_steps": 1000, "discard_draws": 6, "reward": "v3", "shop_visit_cap": 30}   # a V3 copy
+AO1_ARGS = {**V3_ARGS, "joker_layer": "ao1"}            # a V3AO1 copy: refused on this checkout (unit 6.3, decision 3)
+# obs v2 flags of the Python route's V3AO1 runs (run_job still serves them; v3_eval does not)
 V2_ARGS = {"native": True, "obs_version": "v2", "actions": 640, "discard_menu": True, "shop_actions": True,
-           "shop_swaps": False, "max_steps": 600, "discard_draws": 6, "joker_layer": "ao1"}      # a V3AO1 copy
-NO_AO_ARGS = {k: v for k, v in V2_ARGS.items() if k != "joker_layer"}                         # a V3 copy (16 Dec 2026)
+           "shop_swaps": False, "max_steps": 600, "discard_draws": 6, "joker_layer": "ao1"}
+
+
+def native_engine(**change) -> dict:
+    """A training manifest's engine block as this checkout's trainer writes it (route, digest, jackdaw commit)."""
+    import balatro_native as bn
+    import public_view as pv
+    return {"route": "native", "obs_version": "v3", "v2_digest": pv.digest(), "jackdaw_source_commit": bn.JACKDAW_SHA,
+            "module_sha256": "0" * 64, **change}
 
 
 # ------------------------------------------------------------------------------------------------- readout math
@@ -171,11 +185,10 @@ def test_pack_kind():
 # ------------------------------------------------------------------------------------------------ manifests
 def write_run(root: Path, name: str, args: dict | None = None, engine: dict | None = None, recoveries=None,
               model: bool = True) -> Path:
-    import public_view as pv
     d = root / name
     d.mkdir(parents=True)
-    eng = {"obs_version": (args or V2_ARGS).get("obs_version", "v1"), "v2_digest": pv.digest()} if engine is None else engine
-    m = {"args": dict(V2_ARGS if args is None else args), "engine": eng}
+    eng = native_engine(obs_version=(args or V3_ARGS).get("obs_version", "v1")) if engine is None else engine
+    m = {"args": dict(V3_ARGS if args is None else args), "engine": eng}
     if recoveries is not None:
         m["recoveries"] = recoveries
     (d / "manifest.json").write_text(json.dumps(m))
@@ -188,9 +201,10 @@ def write_run(root: Path, name: str, args: dict | None = None, engine: dict | No
 
 def test_copy_spec_reads_the_manifest(tmp_path):
     s = ve.copy_spec(write_run(tmp_path, "s4b_s1"))
-    assert s["name"] == "s4b_s1+ov2" and s["trained_obs_version"] == "v2"
-    assert s["flags"] == {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True,
-                          "max_steps": 600, "obs_version": "v2"}
+    assert s["name"] == "s4b_s1" and s["trained_obs_version"] == "v3" and s["arm"] == "V3"
+    assert s["flags"] == {"honest_menu": True, "discard_menu": True, "actions": 2304, "shop_actions": True,
+                          "max_steps": 1000, "obs_version": "v3", "reward_mode": "v3", "shop_visit_cap": 30}
+    assert s["route"] == "native" and s["training_module_sha256"] == "0" * 64   # recorded, not refused (decision 2)
 
 
 @pytest.mark.parametrize("case, match", [
@@ -200,46 +214,66 @@ def test_copy_spec_reads_the_manifest(tmp_path):
     ("engine_version", "engine.obs_version"),
     ("digest", "v2 digest"),
     ("v3_no_reward", "must record --reward"),
+    # T6 (unit 6.3, adapter_design.md section 4)
+    ("no_digest", "launch has no v2 digest"),
+    ("jackdaw", "jackdaw commit 000000000000 is not this module's"),
+    ("route", "engine route None is not 'native'"),
+    ("recovery_route", "recovery 1 engine route 'python' is not 'native'"),
+    ("ao1", r"joker layer 'ao1' \(arm V3AO1\): AO is a script .* no-reorder \(V3\) copies only"),
+    ("obs_v2", "trained on obs v2; the native scoring route scores obs v3 copies only"),
 ])
 def test_copy_spec_refusals(tmp_path, case, match):
-    import public_view as pv
-    eng = {"obs_version": "v2", "v2_digest": pv.digest()}
+    eng = native_engine()
     if case == "missing":
         p = tmp_path / "s4b_s1" / "final.zip"
         p.parent.mkdir()
         p.write_bytes(b"x")
     elif case == "not_native":
-        p = write_run(tmp_path, "s4b_s1", {**V2_ARGS, "native": False})
+        p = write_run(tmp_path, "s4b_s1", {**V3_ARGS, "native": False})
     elif case == "recovery_flag":
-        p = write_run(tmp_path, "s4b_s1", recoveries=[{"args": {**V2_ARGS, "max_steps": 1000}, "engine": eng}])
+        p = write_run(tmp_path, "s4b_s1", recoveries=[{"args": {**V3_ARGS, "max_steps": 700}, "engine": eng}])
     elif case == "engine_version":
         p = write_run(tmp_path, "s4b_s1", engine={**eng, "obs_version": "v1"})
     elif case == "digest":
         p = write_run(tmp_path, "s4b_s1", engine={**eng, "v2_digest": "0" * 64})
+    elif case == "v3_no_reward":
+        p = write_run(tmp_path, "s4b_s1", {k: v for k, v in V3_ARGS.items() if k != "reward"})
+    elif case == "no_digest":
+        p = write_run(tmp_path, "s4b_s1", engine={k: v for k, v in eng.items() if k != "v2_digest"})
+    elif case == "jackdaw":
+        p = write_run(tmp_path, "s4b_s1", engine={**eng, "jackdaw_source_commit": "0" * 40})
+    elif case == "route":
+        p = write_run(tmp_path, "s4b_s1", engine={k: v for k, v in eng.items() if k != "route"})
+    elif case == "recovery_route":
+        p = write_run(tmp_path, "s4b_s1", recoveries=[{"args": V3_ARGS, "engine": {**eng, "route": "python"}}])
+    elif case == "ao1":
+        p = write_run(tmp_path, "s4b_s1", AO1_ARGS)
     else:
-        p = write_run(tmp_path, "s4b_s1", {**V2_ARGS, "obs_version": "v3"}, engine={"obs_version": "v3"})
+        p = write_run(tmp_path, "s4b_s1", {**V3_ARGS, "obs_version": "v2", "actions": 640},
+                      engine=native_engine(obs_version="v2"))
     with pytest.raises(SystemExit, match=match):
         ve.copy_spec(p)
 
 
-def test_v3_flags_refused_until_make_env_takes_them(tmp_path, monkeypatch):
-    """The v3 env flags pass through to make_env; a make_env without them refuses loudly (S0 adds them)."""
-    import evaluate
-    args = {**V2_ARGS, "obs_version": "v3", "reward": "v3", "shop_visit_cap": 30, "max_steps": 1000}
-    flags = ve.env_flags(args)
+def test_flags_are_checked_against_the_native_env(monkeypatch):
+    """The v3 env flags pass through to the native scoring env; one without a flag refuses loudly (unit 6.3: the check
+    reads native_env.NativeEnv, not evaluate.make_env)."""
+    import native_env
+    flags = ve.env_flags(V3_ARGS)
     assert {k: flags[k] for k in ("obs_version", "reward_mode", "shop_visit_cap", "max_steps")} == \
         {"obs_version": "v3", "reward_mode": "v3", "shop_visit_cap": 30, "max_steps": 1000}
+    ve.check_make_env(flags)                                   # this checkout's NativeEnv takes every flag
 
-    def old_make_env(max_steps=600, honest_menu=False, discard_menu=False, actions=500, shop_actions=False, *,
-                     obs_version="v1"):
-        raise AssertionError("never called")
-    monkeypatch.setattr(evaluate, "make_env", old_make_env)
-    with pytest.raises(SystemExit, match=r"make_env takes no \['reward_mode', 'shop_visit_cap'\]"):
+    class OldNativeEnv:
+        def __init__(self, seed_prefix="EVAL", honest_menu=True, discard_menu=False, actions=500, max_steps=600,
+                     shop_actions=False, *, obs_version="v1"):
+            raise AssertionError("never called")
+    monkeypatch.setattr(native_env, "NativeEnv", OldNativeEnv)
+    with pytest.raises(SystemExit, match=r"NativeEnv takes no \['reward_mode', 'shop_visit_cap'\]"):
         ve.check_make_env(flags)
 
 
-V31_ARGS = {**V2_ARGS, "obs_version": "v3", "reward": "v3", "shop_visit_cap": 30, "max_steps": 1000, "actions": 2304,
-            "policy": "v31", "hand_cap": 32}
+V31_ARGS = {**V3_ARGS, "policy": "v31", "hand_cap": 32}
 
 
 def test_hand_cap_from_the_manifest_into_the_flags(tmp_path):
@@ -248,22 +282,16 @@ def test_hand_cap_from_the_manifest_into_the_flags(tmp_path):
     assert ve.env_flags(V31_ARGS)["hand_cap"] == 32
     assert ve.env_flags({**V31_ARGS, "hand_cap": 8}) == ve.env_flags({k: v for k, v in V31_ARGS.items() if k != "hand_cap"})
     assert "hand_cap" not in ve.env_flags({**V31_ARGS, "hand_cap": 8})
-    eng = {"obs_version": "v3"}
+    eng = native_engine()
     p = write_run(tmp_path, "v3_1_s1", V31_ARGS, engine=eng, recoveries=[{"args": {**V31_ARGS, "hand_cap": 8}, "engine": eng}])
     with pytest.raises(SystemExit, match="recovery 1 changes env flags {'hand_cap': \\(32, 8\\)}"):
         ve.copy_spec(p)
 
 
-def test_hand_cap_copy_refused_until_make_env_takes_it():
-    import inspect
-
-    import evaluate
+def test_hand_cap_copy_accepted_by_the_native_env():
     flags = ve.env_flags(V31_ARGS)
-    if "hand_cap" in inspect.signature(evaluate.make_env).parameters:
-        ve.check_make_env(flags)                             # Track N merged: accepted
-    else:
-        with pytest.raises(SystemExit, match=r"make_env takes no \['hand_cap'\]"):
-            ve.check_make_env(flags)
+    assert flags["hand_cap"] == 32
+    ve.check_make_env(flags)                                 # Track N: native_env.NativeEnv takes hand_cap
 
 
 def test_duplicate_names_and_mixed_flags_refused(tmp_path):
@@ -271,7 +299,7 @@ def test_duplicate_names_and_mixed_flags_refused(tmp_path):
     b = write_run(tmp_path / "y", "s4b_s1")
     with pytest.raises(SystemExit, match="share a name"):
         ve.copy_specs([a, b])
-    c = write_run(tmp_path / "z", "s4b_s2", {**V2_ARGS, "max_steps": 700})
+    c = write_run(tmp_path / "z", "s4b_s2", {**V3_ARGS, "max_steps": 700})
     with pytest.raises(SystemExit, match="different env flags"):
         ve.copy_specs([a, c])
 
@@ -294,13 +322,15 @@ A2_ARGS = {"timesteps": 30000000, "n_envs": 8, "n_steps": 1024, "batch_size": 20
 
 def test_the_arm_follows_the_manifest_joker_layer(tmp_path):
     """ao1 -> V3AO1 (every run before 16 Dec 2026, A2 and v3.1 included); absent or None -> V3; the env flags do not
-    depend on it."""
+    depend on it. Unit 6.3: copy_spec refuses a V3AO1 copy (AO is a script the native route does not run), so
+    v3_eval on this checkout scores V3 copies only; old V3AO1 results still read (test_a_v3_results_file_reads_as_v3)."""
     no_ao = {k: v for k, v in A2_ARGS.items() if k != "joker_layer"}
     assert ve.manifest_arm(A2_ARGS, "a2") == "V3AO1" and ve.manifest_arm({**V31_ARGS, **A2_ARGS}, "v31") == "V3AO1"
     assert ve.manifest_arm(no_ao, "noao") == ve.manifest_arm({**no_ao, "joker_layer": None}, "none") == "V3"
     assert ve.env_flags(no_ao) == ve.env_flags(A2_ARGS)
-    assert ve.copy_spec(write_run(tmp_path, "a_s1"))["arm"] == "V3AO1"
-    assert ve.copy_spec(write_run(tmp_path, "b_s1", NO_AO_ARGS))["arm"] == "V3"
+    with pytest.raises(SystemExit, match=r"no-reorder \(V3\) copies only"):
+        ve.copy_spec(write_run(tmp_path, "a_s1", AO1_ARGS))
+    assert ve.copy_spec(write_run(tmp_path, "b_s1", V3_ARGS))["arm"] == "V3"
 
 
 @pytest.mark.parametrize("change, match", [
@@ -318,32 +348,33 @@ def test_unknown_keys_fixed_values_and_joker_layers_are_refused(tmp_path, change
     with pytest.raises(SystemExit, match=match):
         ve.manifest_arm({**A2_ARGS, **change}, "x")
     with pytest.raises(SystemExit, match=match):
-        ve.copy_spec(write_run(tmp_path / "launch", "x_s1", {**V2_ARGS, **change}))
-    import public_view as pv
-    eng = {"obs_version": "v2", "v2_digest": pv.digest()}
+        ve.copy_spec(write_run(tmp_path / "launch", "x_s1", {**V3_ARGS, **change}))
+    eng = native_engine()
     with pytest.raises(SystemExit, match=f"recovery 1: .*{match}"):
-        ve.copy_spec(write_run(tmp_path / "rec", "x_s1", recoveries=[{"args": {**V2_ARGS, **change}, "engine": eng}]))
+        ve.copy_spec(write_run(tmp_path / "rec", "x_s1", recoveries=[{"args": {**V3_ARGS, **change}, "engine": eng}]))
 
 
 def test_training_only_keys_are_ignored_and_absent_fixed_keys_pass():
     assert ve.manifest_arm({**A2_ARGS, "lr": 1.0, "seed": 9, "run_name": "z", "keep_ckpt_every": 0, "deal_seed": 3,
                             "ckpt_updates": 5, "reseed": True}, "x") == "V3AO1"
-    assert ve.manifest_arm(NO_AO_ARGS, "x") == "V3"                # no fixed key present
+    assert ve.manifest_arm(V3_ARGS, "x") == "V3"                # no fixed key present
 
 
 def test_a_recovery_that_changes_the_joker_layer_is_refused(tmp_path):
-    import public_view as pv
-    eng = {"obs_version": "v2", "v2_digest": pv.digest()}
-    p = write_run(tmp_path, "s4b_s1", recoveries=[{"args": NO_AO_ARGS, "engine": eng}])
+    p = write_run(tmp_path, "s4b_s1", AO1_ARGS, recoveries=[{"args": V3_ARGS, "engine": native_engine()}])
     with pytest.raises(SystemExit, match=r"recovery 1 changes env flags \{'joker_layer': \('ao1', None\)\}"):
         ve.copy_spec(p)
 
 
 def test_copies_with_different_arms_are_refused(tmp_path):
-    a = write_run(tmp_path / "x", "s4b_s1")
-    b = write_run(tmp_path / "y", "s4b_s2", NO_AO_ARGS)
-    with pytest.raises(SystemExit, match=r"arms \['V3', 'V3AO1'\]"):
+    """One arm per evaluation. Unit 6.3: an ao1 copy is refused by itself first, so mixed copies cannot reach the
+    arm check through copy_specs; the check still guards the arm list and the readout of old results."""
+    a = write_run(tmp_path / "x", "s4b_s1", AO1_ARGS)
+    b = write_run(tmp_path / "y", "s4b_s2", V3_ARGS)
+    with pytest.raises(SystemExit, match=r"no-reorder \(V3\) copies only"):
         ve.copy_specs([a, b])
+    with pytest.raises(SystemExit, match=r"arms \['V3', 'V3AO1'\]"):
+        ve.one_arm(["V3", "V3AO1"])
     mixed = copy.deepcopy(DATA)
     mixed["results"][1]["arm"] = "V3"
     with pytest.raises(SystemExit, match=r"arms \['V3', 'V3AO1'\]"):
@@ -359,8 +390,8 @@ def test_a_v3_results_file_reads_as_v3():
 
 # ------------------------------------------------------------------------------- A7: no sell rule (fix1 B2)
 def shop_head_copy(root: Path, name: str, sell_rule: str | None) -> Path:
-    """A fresh ShopHeadPolicy copy on the obs v2 flags, saved with `sell_rule` in its policy_kwargs (as
-    derive_sell_rule.py saves one), beside its manifest."""
+    """A fresh ShopHeadPolicy copy on the obs v2 flags (the Python route), saved with `sell_rule` in its policy_kwargs
+    (as derive_sell_rule.py saves one), beside a V3 manifest (copy_spec reads only the zip's saved kwargs)."""
     from evaluate import make_env
     from sb3_contrib import MaskablePPO
     from shop_head import ShopHeadPolicy
@@ -382,14 +413,16 @@ def test_sell_rule_copies_refused_before_any_game(tmp_path, rule):
     assert ve.saved_sell_rule(p) == rule
     with pytest.raises(SystemExit, match=f"sell_rule '{rule}'"):
         ve.copy_spec(p)
-    src = {"model": str(p), "flags": ve.env_flags(V2_ARGS), "trained_obs_version": "v2"}
     ckpt = tmp_path / "ckpt"
     ckpt.mkdir()
-    job = ("sellrule_s1+ov2", "V3AO1", 1, 1098052, asdict(rss.THRESHOLDS))
-    (ckpt / f"{job[0]}_V3AO1.jsonl").write_text("")              # an (empty) cache the worker must not reach
-    with pytest.raises(SystemExit, match=f"sell_rule '{rule}'"):
-        rsp.run_job(job, str(ckpt), source=src)
-    assert (ckpt / f"{job[0]}_V3AO1.jsonl").read_text() == ""
+    for arm, src in (("V3", {"model": str(p), "flags": ve.env_flags(V3_ARGS), "trained_obs_version": "v3",
+                             "route": "native"}),                      # the v3_eval route
+                     ("V3AO1", {"model": str(p), "flags": ve.env_flags(V2_ARGS), "trained_obs_version": "v2"})):
+        job = ("sellrule_s1" + ("+ov2" if arm == "V3AO1" else ""), arm, 1, 1098052, asdict(rss.THRESHOLDS))
+        (ckpt / f"{job[0]}_{arm}.jsonl").write_text("")          # an (empty) cache the worker must not reach
+        with pytest.raises(SystemExit, match=f"sell_rule '{rule}'"):
+            rsp.run_job(job, str(ckpt), source=src)
+        assert (ckpt / f"{job[0]}_{arm}.jsonl").read_text() == ""
 
 
 def test_ordinary_shop_head_copy_accepted_and_plays(tmp_path):
@@ -398,9 +431,9 @@ def test_ordinary_shop_head_copy_accepted_and_plays(tmp_path):
     import rust_shop_panel as rsp
     p = shop_head_copy(tmp_path, "plain_s1", None)
     spec = ve.copy_spec(p)
-    assert ve.saved_sell_rule(p) is None and spec["name"] == "plain_s1+ov2"
-    src = {k: spec[k] for k in ("model", "flags", "trained_obs_version")}
-    r = rsp.run_job((spec["name"], "V3AO1", 1, 1098052, asdict(rss.THRESHOLDS)), source=src)
+    assert ve.saved_sell_rule(p) is None and spec["name"] == "plain_s1"
+    src = {"model": spec["model"], "flags": ve.env_flags(V2_ARGS), "trained_obs_version": "v2"}   # its own v2 flags
+    r = rsp.run_job(("plain_s1+ov2", "V3AO1", 1, 1098052, asdict(rss.THRESHOLDS)), source=src)    # Python route
     assert [x["seed"] for x in r["rows"]] == [1098052]
 
 
@@ -426,26 +459,38 @@ def test_unreadable_model_zip_refused(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------- end to end (tiny)
-def tiny_eval(root: Path, args: dict) -> dict:
-    """2 untrained copies with these manifest args, 2 fresh deals each, played, resumed, and a changed restart refused."""
-    pytest.importorskip("jackdaw._core")
-    import multiprocessing as mp
+def driver_copy(root: Path, name: str) -> Path:
+    """A copy of the unit 6 driver model (tests/unit6_support.py, read only) under a SYNTHETIC training manifest: the
+    driver's launch args without its joker layer (it trained with AO1, so its own manifest is refused), and its engine
+    block with this checkout's route, v2 digest and jackdaw commit (it trained on 0.2.3). Its play only drives the
+    games; it is never a result."""
+    import shutil
 
-    from evaluate import make_env
-    from sb3_contrib import MaskablePPO
-    models = []
-    for k in (1, 2):
-        p = write_run(root / "runs", f"s4btiny_s{k}", args, model=False)
-        env = make_env(**ve.env_flags(args))
-        MaskablePPO("MultiInputPolicy", env, n_steps=64, batch_size=64, seed=k, device="cpu").save(str(p))
-        models.append(p)
+    import unit6_support as u
+    u.driver()                                                # fails (not skips) when the model is missing
+    m = json.loads((u.DRIVER.parent / "manifest.json").read_text())
+    args = {k: v for k, v in m["args"].items() if k != "joker_layer"}
+    d = root / name
+    d.mkdir(parents=True)
+    shutil.copyfile(u.DRIVER, d / "final.zip")
+    (d / "manifest.json").write_text(json.dumps({"args": args, "engine": {**m["engine"], **native_engine(
+        module_sha256=m["engine"]["module_sha256"])}, "synthetic": "unit 6.3 test manifest over the A2 driver model"}))
+    return d / "final.zip"
+
+
+def tiny_eval(root: Path) -> dict:
+    """2 driver copies, 2 fresh deals each, played on the native route, resumed, and a changed restart refused."""
+    import multiprocessing as mp
+    models = [driver_copy(root / "runs", f"unit6drv_s{k}") for k in (1, 2)]
     specs = ve.copy_specs(models)
     saved = dict(ve.BLOCKS)
     ve.BLOCKS["S4B_TEST"] = 1098050                       # fresh deals; never a v3 block on this machine
     try:
         out = root / "out"
         data = ve.play(specs, "S4B_TEST", 2, out, workers=2, chunks=2, mp_context=mp.get_context("spawn"))
+        lines = {p.name: p.read_text() for p in (out / "ckpt").iterdir()}
         again = ve.play(specs, "S4B_TEST", 2, out, workers=1, chunks=2)          # resumed from the checkpoints
+        assert {p.name: p.read_text() for p in (out / "ckpt").iterdir()} == lines   # T6: a matching restart reuses
         with pytest.raises(SystemExit, match="pins another evaluation"):
             ve.play(specs, "S4B_TEST", 1, out, workers=1)
     finally:
@@ -455,71 +500,172 @@ def tiny_eval(root: Path, args: dict) -> dict:
 
 
 @pytest.fixture(scope="module")
-def tiny_run(tmp_path_factory):
-    return tiny_eval(tmp_path_factory.mktemp("v3e"), V2_ARGS)
-
-
-@pytest.fixture(scope="module")
 def tiny_run_v3(tmp_path_factory):
-    return tiny_eval(tmp_path_factory.mktemp("v3e_noao"), NO_AO_ARGS)
+    return tiny_eval(tmp_path_factory.mktemp("v3e_native"))
 
 
 def test_tiny_v3_run_plays_arm_v3_and_passes_the_no_reorder_check(tiny_run_v3, capsys):
-    """A copy whose manifest has no joker layer plays arm V3: its checkpoints and jobs are named V3, the pin records
-    V3, no game fires AO or makes a scripted swap, and ao_check (CLI rule, no exempt set) and finalize_panel pass."""
+    """A copy whose manifest has no joker layer plays arm V3 on the native route: its checkpoints and jobs are named
+    V3, the pin records V3, the route and the engine block, no game fires AO or makes a scripted swap, and ao_check
+    (CLI rule, no exempt set) and finalize_panel pass."""
     import ao_check
     import finalize_panel as fp
+    import native_eval as ne
     out = tiny_run_v3["out"]
-    assert json.loads((out / "v3_eval.json").read_text())["arm"] == "V3"
+    pin = json.loads((out / "v3_eval.json").read_text())
+    assert pin["arm"] == "V3" and pin["route"] == "native" and pin["engine"] == ne.engine_block()
     assert sorted(p.name for p in (out / "ckpt").iterdir()) == sorted(
         f"{s['name']}_V3_part{c}of2.jsonl" for s in tiny_run_v3["specs"] for c in (0, 1))
     on_disk = json.loads((out / "results.json").read_text())
     for r in on_disk["results"]:
         assert r["arm"] == "V3" and [x["seed"] for x in r["rows"]] == [1098050, 1098051] and len(r["mech"]) == 2
         assert r["ao_log"] == [] and not any("ao_firings" in x or "rule_swaps" in x for x in r["rows"])
+        assert r["identity"]["engine"] == ne.engine_block() and r["identity"]["code"] == ne.code_pins()
     assert ao_check.failures(on_disk) == []
     s = ve.summary_only(out)
     assert (s["pooled"]["ao1_firings"], s["pooled"]["games"]) == (0, 4)
     assert "arm V3\n" in capsys.readouterr().out
-    assert "results.json" in fp.finalize(out)
+    import shutil
+    done = shutil.copytree(out, out.parent / "finalized")          # finalize compresses: keep the fixture's output
+    assert "results.json" in fp.finalize(done)
 
 
-def test_tiny_run_output_is_a_standard_panel_output(tiny_run):
-    import ao_check
-    import finalize_panel as fp
-    out, data = tiny_run["out"], tiny_run["data"]
+def test_tiny_run_output_is_a_standard_panel_output(tiny_run_v3):
+    out, data = tiny_run_v3["out"], tiny_run_v3["data"]
     on_disk = json.loads((out / "results.json").read_text())         # written by the resumed (second) play
-    assert on_disk == json.loads(json.dumps(tiny_run["again"]))
+    assert on_disk == json.loads(json.dumps(tiny_run_v3["again"]))
     assert (on_disk["seed_offset"], on_disk["n"]) == (1098050, 2)
+    import finalize_panel as fp
     fp.check_complete(on_disk, "tiny")                        # every job covers 1098050..1098051 once
-    assert sorted(p.name for p in (out / "ckpt").iterdir()) == sorted(
-        f"{s['name']}_V3AO1_part{c}of2.jsonl" for s in tiny_run["specs"] for c in (0, 1))
     for r in on_disk["results"]:
-        assert r["arm"] == "V3AO1" and [x["seed"] for x in r["rows"]] == [1098050, 1098051]
-        assert "ao_log" in r and len(r["mech"]) == 2
-        assert all(sum(m["actions"].values()) == m["agent_steps"] > 0 for m in r["mech"])   # RunWrapper's own count
-        assert r["identity"]["obs"]["trained_obs_version"] == "v2"
-    assert not any("no ao_log stream" in x for x in ao_check.failures(on_disk))
-    s, ao = ve.summarize(on_disk)["pooled"], ao_check.arm_counts(on_disk)["V3AO1"]
-    assert (s["ao1_firings"], s["ao1_changed"]) == (ao["firings"], ao["events"])
+        assert all(sum(m["actions"].values()) == m["agent_steps"] > 0 for m in r["mech"])   # the crate's own count
+        assert r["identity"]["obs"]["trained_obs_version"] == "v3"
+        assert all(x["masked_taken"] == 0 and not x["dead_end"] for x in r["rows"])
+        beaten = Counter(b["seed"] for b in r["blinds"] if b["outcome"] == "beaten")
+        assert all(x["blinds"] == beaten[x["seed"]] for x in r["rows"])
+    first, second = on_disk["results"]                         # two copies of one model play the same games
+    assert [x["blinds"] for x in first["rows"]] == [x["blinds"] for x in second["rows"]]
     timeless = lambda res: [{k: v for k, v in r.items() if k != "seconds"} for r in res]   # noqa: E731
-    assert timeless(tiny_run["again"]["results"]) == timeless(data["results"])
+    same = lambda res: json.dumps(timeless(res), sort_keys=True)   # noqa: E731 (NaN visit fields != themselves)
+    assert same(tiny_run_v3["again"]["results"]) == same(data["results"])
 
 
-def test_tiny_run_summary_only_reads_plain_and_gz(tiny_run, tmp_path, capsys):
+def test_tiny_run_summary_only_reads_plain_and_gz(tiny_run_v3, tmp_path, capsys):
     import gzip
     import shutil
-    s = ve.summary_only(tiny_run["out"])
+    s = ve.summary_only(tiny_run_v3["out"])
     assert s["pooled"]["games"] == 4 and s["pooled"]["copies"] == 2
     assert s["pooled"]["mechanics_games"] == 4 and s["pooled"]["masked_taken"] == 0
     gz = tmp_path / "gz"
     gz.mkdir()
-    shutil.copy(tiny_run["out"] / "results.json", gz / "results.json")
+    shutil.copy(tiny_run_v3["out"] / "results.json", gz / "results.json")
     with open(gz / "results.json", "rb") as f, gzip.open(gz / "results.json.gz", "wb") as g:
         g.write(f.read())
     (gz / "results.json").unlink()
     assert ve.summary_only(gz) == s
     assert "pooled" in capsys.readouterr().out
+
+
+def test_an_ao1_copy_is_refused_before_any_game(tmp_path):
+    """The V3AO1 tiny run of before unit 6.3 becomes a refusal: an ao1 copy stops in copy_specs, before any output."""
+    p = write_run(tmp_path / "runs", "a2tiny_s1", AO1_ARGS)
+    with pytest.raises(SystemExit, match=r"no-reorder \(V3\) copies only"):
+        ve.copy_specs([p])
+    assert not (tmp_path / "out").exists()
+
+
+# ----------------------------------------------------------------------------------- T6 cache and route refusals
+def test_cached_lines_from_another_engine_or_route_are_refused(tmp_path):
+    """A checkpoint line whose identity names another engine block (the Python route's wheel, another module build)
+    is refused before the model loads; arm V3 off the native route, the native route for another arm and an obs v2
+    copy on the native route are refused before anything."""
+    import rust_scripted_shop as rss
+    import rust_shop_panel as rsp
+    spec = ve.copy_spec(driver_copy(tmp_path / "runs", "unit6drv_s1"))
+    th = asdict(rss.THRESHOLDS)
+    src = {k: spec[k] for k in ("model", "flags", "trained_obs_version", "route")}
+    ident = rsp.identity(spec["model"], spec["flags"], "V3", trained="v3", route="native")
+    assert ident["engine"]["route"] == "native" and "code" in ident
+    for k, change in enumerate(({"route": "python"}, {"module_sha256": "1" * 64},
+                                {"version": "1.3.0", "wheel": "jackdaw", "wheel_sha256": "2" * 64})):
+        ckpt = tmp_path / f"ckpt{k}"
+        ckpt.mkdir()
+        other = {**ident, "engine": {**ident["engine"], **change}}
+        line = {"thresholds": th, "identity": other, "row": {"seed": 1098530}, "events": [], "hand_events": [],
+                **{s: [] for s in rsp.arm_streams("V3", spec["flags"])}, "seconds": 1.0}
+        (ckpt / f"{spec['name']}_V3.jsonl").write_text(json.dumps(line) + "\n")
+        with pytest.raises(SystemExit, match="cached games from another model, engine"):
+            rsp.run_job((spec["name"], "V3", 1, 1098530, th), str(ckpt), source=src)
+    with pytest.raises(SystemExit, match="arm V3 is scored on the native route only"):
+        rsp.run_job((spec["name"], "V3", 1, 1098530, th), source={**src, "route": "python"})
+    with pytest.raises(SystemExit, match="arm V3 is scored on the native route only"):
+        rsp.run_job((spec["name"], "V3AO1", 1, 1098530, th), source=src)
+    with pytest.raises(SystemExit, match="obs v3 copies only"):
+        rsp.run_job((spec["name"], "V3", 1, 1098530, th), source={**src, "flags": ve.env_flags(V2_ARGS)})
+
+
+def test_a_restart_with_another_engine_block_is_refused(tmp_path):
+    """DIR/v3_eval.json pins the route and the engine block: a restart on another module build is refused."""
+    import native_eval as ne
+    out = tmp_path / "out"
+    out.mkdir()
+    spec = ve.copy_spec(driver_copy(tmp_path / "runs", "unit6drv_s1"))
+    doc = {"block": "V3_DEV", "seed_offset": ve.BLOCKS["V3_DEV"], "n": 1, "arm": "V3", "route": "native",
+           "engine": {**ne.engine_block(), "module_sha256": "3" * 64},
+           "copies": {spec["name"]: {k: spec[k] for k in ("model", "model_sha256", "manifest_sha256", "flags",
+                                                          "trained_obs_version", "training_module_sha256")}}}
+    (out / "v3_eval.json").write_text(json.dumps(doc))
+    with pytest.raises(SystemExit, match="pins another evaluation"):
+        ve.play([spec], "V3_DEV", 1, out, workers=1)
+
+
+# ------------------------------------------------------------------------------------- T7 cut-off (in process)
+def test_t7_v3_eval_runs_with_the_python_route_cut_off(tmp_path, monkeypatch):
+    """A tiny v3_eval run, in process (the pool replaced by an in-process map, so the cut-off reaches the worker
+    code): `evaluate` and `compat_env` unimportable and `RunWrapper.__init__` raising. Importing v3_eval and the
+    native scoring modules in a fresh interpreter loads neither module."""
+    import subprocess
+
+    import torch
+
+    import balatro_wrappers as bw
+
+    import ao_check
+    code = ("import sys; sys.path.insert(0, 'scripts'); import v3_eval, rust_shop_panel, rust_scripted_shop, "
+            "native_env, native_eval, blind_recorder, crash_capture; "
+            "print(sorted(m for m in ('evaluate', 'compat_env', 'balatro_wrappers') if m in sys.modules))")
+    got = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
+    assert got.stdout.strip() == "[]", got.stdout + got.stderr
+
+    def refuse(*a, **k):
+        raise AssertionError("RunWrapper built on the native route")
+
+    class InProcess:
+        def __init__(self, workers, mp_context=None, initializer=None, initargs=()):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def map(self, fn, tasks):
+            return [fn(t) for t in tasks]
+    monkeypatch.setattr(bw.RunWrapper, "__init__", refuse)
+    monkeypatch.setitem(sys.modules, "evaluate", None)
+    monkeypatch.setitem(sys.modules, "compat_env", None)
+    monkeypatch.setattr(ve, "ProcessPoolExecutor", InProcess)
+    monkeypatch.setitem(ve.BLOCKS, "T7_TEST", 1098530)
+    threads = torch.get_num_threads()
+    try:
+        specs = ve.copy_specs([driver_copy(tmp_path / "runs", "unit6drv_s1")])
+        data = ve.play(specs, "T7_TEST", 2, tmp_path / "out", workers=1)
+    finally:
+        torch.set_num_threads(threads)
+    (r,) = data["results"]
+    assert r["arm"] == "V3" and [x["seed"] for x in r["rows"]] == [1098530, 1098531] and len(r["mech"]) == 2
+    assert ao_check.failures(data) == [] and ve.summarize(data)["pooled"]["games"] == 2
 
 
 # ------------------------------------------------------------------------------------------- readout on real games
@@ -617,15 +763,15 @@ def test_readout_hand_sizes_and_wins_by_a_hand_above_8():
 
 
 def test_mechanics_wrapper_counts_hand_sizes_on_obs_v3():
-    """Natural obs v3 play: every agent hand-play decision is seen, the longest hand is at least 8 and at most the
-    snapshot's; at a clipped reading (v3[V3_HAND] = 1) the snapshot's hand length is used."""
+    """Natural obs v3 play on the native face (the v3_eval route since unit 6.3): every agent hand-play decision is
+    seen, the longest hand is at least 8 and at most the snapshot's; at a clipped reading (v3[V3_HAND] = 1) the
+    snapshot's hand length is used."""
     import numpy as np
 
-    from balatro_wrappers import run_wrapper_of
-    from evaluate import make_env
+    from native_eval import make_env
+    from native_eval import run_of as run_wrapper_of
     from v3_shapes import V3_HAND
-    args = {**V2_ARGS, "obs_version": "v3", "reward": "v3", "shop_visit_cap": 30, "max_steps": 1000, "actions": 2304}
-    mech = ve.MechanicsWrapper(make_env(**ve.env_flags(args)))
+    mech = ve.MechanicsWrapper(make_env(**ve.env_flags(V3_ARGS)))
     obs, _ = mech.reset(seed=1098070)
     rng, decisions = np.random.default_rng(0), 0
     for _ in range(300):

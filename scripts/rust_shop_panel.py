@@ -295,26 +295,39 @@ def check_trained_version(model_path: str, root: Path | None = None) -> None:
         raise SystemExit(f"{model_path}: the registry says trained on obs {want} but the training manifest says {got}")
 
 
-def identity(model_path: str, flags: dict, arm: str = "A", trained: str | None = None) -> dict:
+def identity(model_path: str, flags: dict, arm: str = "A", trained: str | None = None, route: str = "python") -> dict:
     """What a cached game depends on besides the seed and the thresholds: the model file's sha256, the engine (wheel
     and hash) and the evaluate.make_env flags; for an arm with pack rules (shop04's AS) also the rules' version and
     configuration (shop04 plan R4). A checkpoint line is reused only when it matches (Sol r2 finding 3). shop10: a
     shop10v model is refused unless its registry entry agrees with its training manifest (`check_trained_version`);
     nothing is added to the identity. v3.0 (`trained`, scripts/v3_eval.py): the trained obs version read from the
-    model's training manifest, for models outside reevaluate's registry."""
+    model's training manifest, for models outside reevaluate's registry. Unit 6.3 (`route="native"`, v3_eval's arm V3;
+    adapter_design.md section 4): the engine is the native module's block (`native_eval.engine_block`), the bell guard
+    the crate's `BELL_GUARD_VERSION`, and `code` pins the native scoring modules."""
     import hashlib
 
     check_trained_version(model_path)
     import rust_scripted_shop as rss
-    from balatro_wrappers import engine_provenance
-    eng = engine_provenance()
+    native = route == "native"
+    if native:
+        import native_eval as ne
+        engine = ne.engine_block()
+    else:
+        from balatro_wrappers import engine_provenance
+        eng = engine_provenance()
+        engine = {k: eng[k] for k in ("version", "wheel", "wheel_sha256")}
     out = {"model_sha256": hashlib.sha256((ROOT / model_path).read_bytes()).hexdigest(),
-           "engine": {k: eng[k] for k in ("version", "wheel", "wheel_sha256")}, "flags": dict(sorted(flags.items()))}
+           "engine": engine, "flags": dict(sorted(flags.items()))}
     if rss.ARMS[arm].get("pack_rules"):
         import spectral_layer as sl
         out["pack_rules"] = sl.RULES_CONFIG
-    import balatro_wrappers as bw
-    out["bell_guard"] = bw.BELL_GUARD_VERSION if bw.BELL_GUARD else 0     # shop05 crash guard, every arm
+    if native:                                                          # the crate's guard (table::wrapper_mask)
+        import balatro_native as bn
+        out["bell_guard"] = int(bn.BELL_GUARD_VERSION)
+        out["code"] = ne.code_pins()
+    else:
+        import balatro_wrappers as bw
+        out["bell_guard"] = bw.BELL_GUARD_VERSION if bw.BELL_GUARD else 0     # shop05 crash guard, every arm
     if rss.ARMS[arm].get("search"):
         import shop_search_rule as sr
         out["search"] = {"form": rss.ARMS[arm]["search"], **sr.CONFIG}
@@ -444,21 +457,29 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     under `capture_dir` (default <ckpt>/../capture) before its line; the line carries the post-reset hash and a
     `round32` block (the capture flag and each part's file and sha256). v3.0 (scripts/v3_eval.py): `source` gives the
     copy's model path, make_env flags and trained obs version (from its training manifest) instead of reevaluate.ROWS;
-    a V3_ARMS game also carries its `mech` row (v3_eval.MechanicsWrapper)."""
+    a V3_ARMS game also carries its `mech` row (v3_eval.MechanicsWrapper). Unit 6.3: `source["route"] == "native"`
+    plays on the native face (`native_eval.make_env`); arm V3 is scored on that route only, the route scores arm V3 on
+    obs v3 only, and every other arm keeps the Python route (closed rounds)."""
     agent, arm, n_seeds, offset, th = job
+    route = (source or {}).get("route", "python")
+    if (route == "native") != (arm == "V3"):
+        raise SystemExit(f"{agent} {arm}: route {route!r}; arm V3 is scored on the native route only and the native "
+                         f"route scores arm V3 only (adapter_design.md section 4)")
     deals = list(offset) if isinstance(offset, (list, tuple)) else list(range(offset, offset + n_seeds))   # shop26 lists
     import rust_scripted_shop as rss
     if capture and rss.round32_admission() is None:
         raise SystemExit(f"{agent} {arm}: the Round 32 capture runs on route S only")
     from crash_capture import CrashCaptureWrapper
-    from evaluate import make_env
     from sb3_contrib import MaskablePPO
     if source is None:
         model_path, flags = agent_row(agent)
         ident = identity(model_path, flags, arm)
     else:
         model_path, flags = source["model"], dict(source["flags"])
-        ident = identity(model_path, flags, arm, trained=source["trained_obs_version"])
+        if route == "native" and flags.get("obs_version") != "v3":
+            raise SystemExit(f"{agent} {arm}: the native route scores obs v3 copies only (obs "
+                             f"{flags.get('obs_version', 'v1')}: its exposure counters are Python-route code)")
+        ident = identity(model_path, flags, arm, trained=source["trained_obs_version"], route=route)
     strict = bool(rss.ARMS[arm].get("s26") or rss.stage_c_arm(arm))   # shop26 Stage B and C: fail-closed cache
     if rss.ARMS[arm].get("rao") or rss.ARMS[arm].get("r33sh"):   # shop21: R plays (Round 33: or decides) only its
                                                                     # frozen config (tests may change it)
@@ -552,7 +573,12 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
     refuse_scripted_policy(arm, model, f"{agent} {arm} {model_path}")
     from blind_recorder import BlindRecorder
-    base_env = make_env(**flags)
+    if route == "native":
+        import native_eval as ne
+        base_env = ne.make_env(**flags)
+    else:
+        from evaluate import make_env
+        base_env = make_env(**flags)
     exposure = None
     if flags.get("obs_version") == "v2":                 # shop09: exposure counters and the shadow v1 (descriptive;
         from obs_exposure import ExposureWrapper        # defined on obs v2 only, so v3 copies play without it)

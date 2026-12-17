@@ -1,5 +1,7 @@
 """v3.0 integration (build_plan 3, A1 + A7 + 2.9 end to end): a tiny v3 run trained by the real trainer with the
-recipe's flags (small sizes only), then played by scripts/v3_eval.py on the Python evaluation route.
+recipe's flags (small sizes only), then played by scripts/v3_eval.py, on the native route since unit 6.3
+(notes/decisions/upstream/jackdaw_130/adapter_design.md): the No-AO model plays arm V3; the AO1 recipe's model is
+refused (AO is a script the native route does not run).
 
 Deals 1098090-1098091 (a fresh test block; never a V3 evaluation block). Linux-sized: 2 envs, 2 updates, 2 games."""
 from __future__ import annotations
@@ -76,14 +78,12 @@ def test_tiny_v3_run_records_the_v3_recipe(trained):
     assert_ledger_covers(trained)
 
 
-def test_v3_eval_plays_the_v3_model_on_the_python_route(trained, tmp_path):
-    data = play_tiny(trained, tmp_path / "out")
-    (r,) = data["results"]
-    assert r["arm"] == "V3AO1" and [x["seed"] for x in r["rows"]] == [1098090, 1098091]
-    assert r["identity"]["obs"]["trained_obs_version"] == "v3"
-    assert all(x["masked_taken"] == 0 and not x["dead_end"] for x in r["rows"])
-    assert all(sum(m["actions"].values()) == m["agent_steps"] > 0 for m in r["mech"])
-    assert "ao_log" in r
+def test_v3_eval_refuses_the_ao1_recipes_model(trained, tmp_path):
+    """Unit 6.3 (decision 3): the recipe trains with --joker-layer ao1, so v3_eval on this checkout refuses its model
+    before any game; it scored on the Python route before."""
+    with pytest.raises(SystemExit, match=r"joker layer 'ao1' \(arm V3AO1\).*no-reorder \(V3\) copies only"):
+        play_tiny(trained, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
 
 
 def test_no_ao_baseline_trains_without_a_layer_and_evaluates_with_arm_v3(tmp_path_factory):
@@ -100,6 +100,8 @@ def test_no_ao_baseline_trains_without_a_layer_and_evaluates_with_arm_v3(tmp_pat
     assert r["arm"] == "V3" and [x["seed"] for x in r["rows"]] == [1098090, 1098091]
     assert all(x["masked_taken"] == 0 and not x["dead_end"] for x in r["rows"])
     assert (root / "out/ckpt/v3noao_s1_V3.jsonl").is_file() and ao_check.failures(data) == []
+    assert r["identity"]["engine"]["route"] == "native" and r["identity"]["obs"]["trained_obs_version"] == "v3"
+    assert all(sum(m["actions"].values()) == m["agent_steps"] > 0 for m in r["mech"])
 
 
 def test_the_trainer_logs_the_v3_gate_counters():
