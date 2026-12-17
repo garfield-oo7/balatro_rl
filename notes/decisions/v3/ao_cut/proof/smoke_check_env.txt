@@ -1,0 +1,12 @@
+tests/test_noao_smoke_check.py::test_a_smoke_shaped_run_passes outside a jobs/ copy (2026-12-18 05:22 SGT)
+
+Fails on one line in this worktree: "loaded module is this job copy's build (native/python under the cwd)".
+Cause: the shared venv's site-packages/balatro_native.pth points at
+/Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/native/python, so the loaded
+balatro_native is not under this checkout. The check (notes/decisions/v3/noao_baseline/smoke_check.py:71) is meant
+for a jobs/ copy whose own native build is loaded.
+
+Same result at the pre-cut code: a git archive of 50f606de (scripts tests notes/decisions/v3 native pytest.ini) in a
+scratch folder, same venv, fails on the same single line. Every other line of the check passes at both commits.
+So the failure does not come from the AO cut. It is not in the 25-failure baseline because that baseline was
+measured in the a2 worktree, where the .pth points at that checkout's own native/python.
