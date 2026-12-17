@@ -66,8 +66,10 @@ SHA=<the pushed head>
    git -C $J/native/third_party/jackdaw rev-parse HEAD   # 8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975
    ```
 
-5. Make the Python setup with `py-j130`'s packages. The jackdaw wheel goes in from `.venvs/wheels/`, after its sha256
-   is checked. The crate is built from the job copy:
+5. Make the Python setup with `py-j130`'s packages. `py-j130` was built from `requirements-rust.txt`, which pins only
+   the direct packages. Its `uv pip freeze` also pins the packages those pull in, so `py-v3noao` gets the exact
+   versions every 1.3.0 test ran on. This is how A2's `py-v3a2` was made from `py-v3`. The jackdaw wheel goes in from
+   `.venvs/wheels/`, after its sha256 is checked. The crate is built from the job copy:
 
    ```bash
    uv venv $V --python 3.13.14
@@ -111,6 +113,6 @@ bash notes/decisions/v3/noao_baseline/prelaunch_check.sh       # PRELAUNCH PASS
 
 ## Disk
 
-The copy shares disk blocks with the worktree until a file changes. A2's job folder ended at about 7.5 GB, of which
-the `.git` clone was about 0.7 GB (`du` counts shared blocks too). The native build adds about 0.2 GB. The baseline's
-runs and evaluations add the amounts in `hypothesis.md`, "Disk".
+The copy shares disk blocks with the worktree until a file changes. A2's job folder measured 5.9 GB with `du` on
+17 Dec. Of that, the `.git` clone was 0.72 GB and the native build 0.19 GB (`du` counts shared blocks too). The
+baseline's runs and evaluations add the amounts in `hypothesis.md`, "Disk".

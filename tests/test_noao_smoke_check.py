@@ -1,6 +1,7 @@
 """The No-AO baseline smoke's pass predicate (notes/decisions/v3/noao_baseline/smoke_check.py) on a smoke-shaped run
-folder around the unit 6 driver model (tests/unit6_support.py, read only), evaluated on the native route on 2 V3_SMOKE
-deals: it passes, and each broken input fails its own line."""
+folder around the unit 6 driver model (tests/unit6_support.py, read only), evaluated on the native route on 2 fresh
+test deals (1098070-1098071, a test block injected as test_v3_eval.tiny_eval does; never V3_SMOKE or a v3 block): it
+passes, and each broken input fails its own line."""
 from __future__ import annotations
 
 import hashlib
@@ -49,7 +50,13 @@ def smoke(tmp_path_factory):
         json.dumps({"env": i, "deal": f"TRAIN1x{i}_0", "episode_count": 1, "event": "reset"}) + "\n" for i in range(8))
         + json.dumps({"env": 3, "deal": "TRAIN1x3_1", "episode_count": 2, "event": "autoreset"}) + "\n")
     ev = root / "eval"
-    data = ve.play(ve.copy_specs([model]), "V3_SMOKE", 2, ev, workers=1)
+    saved = dict(ve.BLOCKS)
+    ve.BLOCKS["NOAO_SMOKE_TEST"] = 1098070
+    try:
+        data = ve.play(ve.copy_specs([model]), "NOAO_SMOKE_TEST", 2, ev, workers=1)
+    finally:
+        ve.BLOCKS.clear()
+        ve.BLOCKS.update(saved)
     (ev / "summary.json").write_text(json.dumps(ve._round(ve.summarize(data))))
     return run, ev
 
@@ -59,6 +66,7 @@ def case(smoke, tmp_path, monkeypatch):
     """A writable copy of the smoke (run folder under runs/jackdaw_1.3.0, evaluation), checked from the checkout."""
     monkeypatch.chdir(ROOT)
     monkeypatch.setattr(sc, "N_DEALS", 2)
+    monkeypatch.setattr(sc, "BLOCK", "NOAO_SMOKE_TEST")
     run = shutil.copytree(smoke[0], tmp_path / "runs" / "jackdaw_1.3.0" / smoke[0].name)
     ev = shutil.copytree(smoke[1], tmp_path / "eval")
     return run, ev, lambda: dict(sc.checks(run, ev, PIN_DIGEST, PIN_JACKDAW, sc.live_engine()))

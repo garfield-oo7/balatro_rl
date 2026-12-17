@@ -15,7 +15,7 @@ BACKSTOP=0750                  # SGT HHMM next morning: SIGTERM to anything stil
 # resumes on night 2 from its newest verified checkpoint (one every 49,152 steps). An owner-approved change of these
 # times for one run lives in $J/window.env (outside git, written by hand, logged in launch_log.tsv).
 [ -f "$J/window.env" ] && . "$J/window.env"
-DISK_KB_MAX=10485760           # guard: jobs/v3noao over 10 GB stops the run (A2's job folder: about 7.5 GB)
+DISK_KB_MAX=10485760           # guard: jobs/v3noao over 10 GB stops the run (A2's job folder ended at 5.9 GB)
 SEEDS="1 2 3"
 
 # Pins checked by prelaunch_check.sh and smoke_check.py (notes/decisions/upstream/jackdaw_130/: plan.md, repin.md)

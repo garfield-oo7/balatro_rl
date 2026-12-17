@@ -24,6 +24,7 @@ from pathlib import Path
 
 N_ENVS = 8
 N_DEALS = 10                  # V3_SMOKE deals the smoke plays (smoke.sh --n)
+BLOCK = "V3_SMOKE"            # the smoke's deal block (smoke.sh --block)
 
 
 def sha(p: Path) -> str:
@@ -78,10 +79,10 @@ def checks(run: Path, ev: Path, digest: str, jackdaw: str, live: dict) -> list[t
     out += [
         ("first deals TRAIN1x<i>_0 in deals.jsonl",
          [(r["env"], r["deal"], r["event"]) for r in resets] == [(i, f"TRAIN1x{i}_0", "reset") for i in range(N_ENVS)]),
-        (f"evaluation: arm V3, native, pinned engine, joker-order check on, V3_SMOKE {N_DEALS}",
+        (f"evaluation: arm V3, native, pinned engine, joker-order check on, {BLOCK} {N_DEALS}",
          (pin["arm"], pin["route"], pin["engine"]["jackdaw_source_commit"], pin["engine"]["module_sha256"],
           pin["joker_order"]["on"], pin["block"], pin["n"]) == ("V3", "native", jackdaw, live["module_sha256"], True,
-                                                                "V3_SMOKE", N_DEALS)),
+                                                                BLOCK, N_DEALS)),
         ("evaluation: the smoke's final.zip, one copy",
          [c["model_sha256"] for c in pin["copies"].values()] == [sha(run / "final.zip")]),
         (f"evaluation: {N_DEALS} games, no masked action, no AO firing",

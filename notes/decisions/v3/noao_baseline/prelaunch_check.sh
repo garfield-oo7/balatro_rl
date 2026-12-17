@@ -18,7 +18,8 @@ echo "pmset: $(pmset -g batt | tr '\n' ' ')"
 echo "head: $(git rev-parse HEAD)"
 diff <(recipe_args 1) <($PY -c "import sys; sys.path[:0]=['tests','scripts']; from test_v3_trainer import NO_AO; a = list(NO_AO); i = a.index('--stop-at'); del a[i:i + 2]; print('\n'.join(a + ['--keep-ckpt-at', '15000000']))") \
   && echo "recipe: env.sh = NO_AO without --stop-at 07:40, plus --keep-ckpt-at 15000000" || bad "recipe differs"
-$PY -m pytest -q -p no:cacheprovider tests/test_v3_trainer.py -k "recipe_command_lines or no_ao" | tail -1 | grep -q " passed" || bad "test_v3_trainer NO_AO tests"
+$PY -m pytest -q -p no:cacheprovider tests/test_v3_trainer.py -k "recipe_command_lines or no_ao" > /dev/null 2>&1 \
+  && echo "ok   test_v3_trainer recipe and NO_AO tests" || bad "test_v3_trainer recipe and NO_AO tests"
 $PY - "$PIN_WHEEL" "$PIN_JACKDAW" "$PIN_DIGEST" <<'PYEOF' || fail=1
 import hashlib, sys
 from pathlib import Path
@@ -61,7 +62,8 @@ for i, e in enumerate([m, *m.get("recoveries", [])]):
 sys.exit(0 if ok else 1)
 PYEOF
 done
-$PY -m pytest -q -p no:cacheprovider tests/test_jackdaw_pin.py tests/test_ao_rule.py tests/test_noao_smoke_check.py | tail -1 | tee $t/tests.txt | grep -q "passed" && ! grep -qE "failed|error" $t/tests.txt && echo "ok   tests: $(cat $t/tests.txt)" || bad "tests: $(cat $t/tests.txt)"
+$PY -m pytest -q -p no:cacheprovider tests/test_jackdaw_pin.py tests/test_ao_rule.py tests/test_noao_smoke_check.py > $t/tests.txt 2>&1 \
+  && echo "ok   tests: $(tail -1 $t/tests.txt)" || bad "tests: $(tail -1 $t/tests.txt)"
 grep -nwE "v3a2|v3_0_short|jackdaw_0\.2\.3|ao1|500000|STOP_AT|stop-at|07:40|py-v3a2" $(ls "$here"/*.sh "$here"/*.py | grep -v prelaunch_check) && bad "A2 leftovers above"
 for f in "$here"/*.sh; do bash -n "$f" || bad "syntax $f"; done
 bash "$here/dryrun.sh" "$t/dry" > "$t/dryrun.out" 2>&1 && echo "ok   dry run: $(tail -1 $t/dryrun.out) ($t/dryrun.out)" || bad "dry run: $t/dryrun.out"

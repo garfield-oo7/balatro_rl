@@ -23,8 +23,10 @@ run names are `v3_noao_s1`, `v3_noao_s2` and `v3_noao_s3`. The trainer test chec
 in the joker layer and the run name. `env.sh` `recipe_args` is the exact command. `prelaunch_check.sh` compares it
 with `NO_AO` every night.
 
-Compared with A2's own manifests (`jobs/v3a2/run/runs/jackdaw_0.2.3/v3_0_short_sK/manifest.json`), parsed with the
-trainer's own parser, four arguments differ. Every other argument is equal.
+Compared with A2's own manifests (`jobs/v3a2/run/runs/jackdaw_0.2.3/v3_0_short_sK/manifest.json`), four arguments
+differ. Every other argument is equal. The check parsed `recipe_args K` with the trainer's own parser. The parser
+also shows `honest_menu` False against A2's True, but the trainer sets it to True after parsing whenever
+`--discard-menu` is given (`train_ppo_baseline.py:1011-1012`). Both manifests therefore record True.
 
 | Argument | A2 | No-AO baseline | Why |
 |---|---|---|---|
@@ -88,9 +90,11 @@ because four things differ between them:
   restores the training state but does not replay exactly.
 
 So the report gives the difference (baseline minus A2) per training seed and pooled, with A2's deal-clustered
-interval method. A gap under about 3 points is read as "no measurable cost of switching AO off". About 3 points is
-the standard error of a difference of two 3-copy means, 2.2 to 2.5 points (`ablation_a2/hypothesis.md`). A larger
-gap is reported with its direction and the four caveats. It is never read as "AO is worth X".
+interval method (`ablation_a2/paired.py`). **Owner:** a gap under 3 points is read as "no measurable cost of
+switching AO off". A2's pre-registration put the standard error of a difference of two 3-copy means at 2.2 to 2.5
+points (`ablation_a2/hypothesis.md`), so 3 points is about 1.2 to 1.4 standard errors. A larger gap is reported with
+its direction and the four caveats. It is never read as "AO is worth X". The 3-point line and the collapse line
+above are this draft's proposals.
 
 ## Readout
 
@@ -191,7 +195,12 @@ copy is made (`make_job_copy.md`).
 
 ## Not proven before launch
 
-- The smoke has never run on this code. It needs the owner's approval for night 1 (`night_plan.md`).
+- `smoke.sh` has never run. The dry run uses a fake smoke. `smoke_check.py` has run only on a smoke-shaped folder
+  built around the unit 6 driver model and a 2-deal test evaluation (`tests/test_noao_smoke_check.py`). The first
+  real smoke is night 1's, with the owner's approval (`night_plan.md`).
+- `install_night.sh`, `guard_v3noao.sh`, `hb.sh`, `gate_a6.sh` and `rss_sampler.sh` got `bash -n` only. They are
+  A2's scripts with new names, and those ran A2 without a script fault.
+- `make_job_copy.md` has never been run.
 - Speed on 1.3.0 is not measured. The native crate changed little in the hot path, and gate A6 reports it 10
   minutes in.
 - The job copy, `py-v3noao` and its module do not exist yet (`make_job_copy.md`). `prelaunch_check.sh` passed on
