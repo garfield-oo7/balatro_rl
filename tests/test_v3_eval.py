@@ -204,7 +204,28 @@ def test_copy_spec_reads_the_manifest(tmp_path):
     assert s["name"] == "s4b_s1" and s["trained_obs_version"] == "v3" and s["arm"] == "V3"
     assert s["flags"] == {"honest_menu": True, "discard_menu": True, "actions": 2304, "shop_actions": True,
                           "max_steps": 1000, "obs_version": "v3", "reward_mode": "v3", "shop_visit_cap": 30}
-    assert s["route"] == "native" and s["training_module_sha256"] == "0" * 64   # recorded, not refused (decision 2)
+    assert s["route"] == "native" and s["training_module_sha256s"] == ["0" * 64]   # recorded, not refused (decision 2)
+
+
+def test_copy_spec_records_every_entrys_training_module(tmp_path):
+    """Checkpoint 2 review (Neon): a recovery on a rebuilt module is recorded beside the launch's, not lost."""
+    rec = {"args": dict(V3_ARGS), "engine": {**native_engine(obs_version="v3"), "module_sha256": "1" * 64}}
+    s = ve.copy_spec(write_run(tmp_path, "s4b_s1", recoveries=[rec, {**rec, "engine": native_engine(obs_version="v3")}]))
+    assert s["training_module_sha256s"] == ["0" * 64, "1" * 64, "0" * 64]
+
+
+def test_the_smoke_block_is_its_own():
+    """V3_SMOKE (checkpoint 2 review, Astra): a block for the smoke of a real job, apart from the other v3 blocks, the
+    300-deal panel and the tests' deals (1097000-1099999), and admitted for arm V3 by every reserved-block rule."""
+    import rust_scripted_shop as rss
+    lo = ve.BLOCKS["V3_SMOKE"]
+    smoke = range(lo, lo + ve.BLOCK_SIZE)
+    assert lo == 1_400_000
+    taken = [range(o, o + ve.BLOCK_SIZE) for b, o in ve.BLOCKS.items() if b != "V3_SMOKE"]
+    taken += [range(100_000, 100_300), range(1_097_000, 1_100_000)]
+    assert not any(set(smoke) & set(r) for r in taken)
+    for d in smoke:
+        rss.admit_deal(d, "V3", "smoke_s1")
 
 
 @pytest.mark.parametrize("case, match", [
@@ -615,16 +636,24 @@ def test_cached_lines_from_another_engine_or_route_are_refused(tmp_path):
         rsp.run_job((spec["name"], "V3", 1, 1098530, th), source={**src, "flags": ve.env_flags(V2_ARGS)})
 
 
-def test_a_restart_with_another_engine_block_is_refused(tmp_path):
-    """DIR/v3_eval.json pins the route and the engine block: a restart on another module build is refused."""
-    import native_eval as ne
+@pytest.mark.parametrize("change", ["engine", "code", "mech", "training_module"])
+def test_a_restart_with_another_engine_or_code_is_refused(tmp_path, change):
+    """DIR/v3_eval.json pins the route, the engine block, the scoring code and the mechanics version (checkpoint 2
+    review, Neon) and each copy's training modules: a restart on another module build, after an edit to the recorder
+    or the joker-order check, or with a copy retrained on another module is refused before any worker starts."""
     out = tmp_path / "out"
     out.mkdir()
     spec = ve.copy_spec(driver_copy(tmp_path / "runs", "unit6drv_s1"))
-    doc = {"block": "V3_DEV", "seed_offset": ve.BLOCKS["V3_DEV"], "n": 1, "arm": "V3", "route": "native",
-           "engine": {**ne.engine_block(), "module_sha256": "3" * 64},
-           "copies": {spec["name"]: {k: spec[k] for k in ("model", "model_sha256", "manifest_sha256", "flags",
-                                                          "trained_obs_version", "training_module_sha256")}}}
+    doc = ve.pin_doc([spec], "V3_DEV", 1)
+    assert set(doc["code"]) == {"native_eval.py", "joker_order_check.py"} and doc["mech"] == {"version": ve.MECH_VERSION}
+    if change == "engine":
+        doc["engine"]["module_sha256"] = "3" * 64
+    elif change == "code":
+        doc["code"]["joker_order_check.py"] = "3" * 64
+    elif change == "mech":
+        doc["mech"]["version"] = ve.MECH_VERSION - 1
+    else:
+        doc["copies"][spec["name"]]["training_module_sha256s"] = ["3" * 64]
     (out / "v3_eval.json").write_text(json.dumps(doc))
     with pytest.raises(SystemExit, match="pins another evaluation"):
         ve.play([spec], "V3_DEV", 1, out, workers=1)

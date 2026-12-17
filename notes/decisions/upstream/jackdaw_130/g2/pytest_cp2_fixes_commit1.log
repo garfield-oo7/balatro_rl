@@ -1,0 +1,149 @@
+# checkpoint 2 fixes, commit 1, unit tests of the changed files (py-j130, OMP/RAYON/MKL_NUM_THREADS=2, NOBS_FX_DIR, JRU_S2DATA, JRU_S54DATA set)
+# python -m pytest -q -rs tests/test_joker_order_check.py tests/test_v3_eval.py tests/test_v3_trainer.py tests/test_round30.py tests/test_round31_dispatch.py tests/test_shop26.py
+........................................................................ [ 25%]
+.......................s.........s........................F.s........... [ 51%]
+s.................F.ss...........s...................................... [ 77%]
+................ssssss..ssssssssssssssssss..ssssssssss....s.ss.          [100%]
+=================================== FAILURES ===================================
+_ test_d1_no_diff_to_native_v2_or_baseline_files_since_the_freeze_and_digests_hold _
+
+    def test_d1_no_diff_to_native_v2_or_baseline_files_since_the_freeze_and_digests_hold():
+        """Round 30's integrity pins, with the one approved native change (tests/closed_round_digest.py): the v2 Python
+        sources and the baseline files equal the freeze; native/ equals the freeze or, exactly, shop26 Stage C's native
+        commit, and the v2 digest is the frozen one or Stage C's accordingly."""
+        import closed_round_digest as crd
+        import lhf_rule
+        import public_view as pv
+        import replacement_rule as rao
+        v2_files = [f"scripts/{f}" for f in pv.V2_SOURCES]
+        files = [f"scripts/{f}" for f in ("lookahead_hand_rule.py", "lhf_rule.py", "rust_baselines.py", "obs_compat.py")]
+        out = subprocess.run(["git", "diff", "--stat", FREEZE, "--", *files], cwd=ROOT, capture_output=True, text=True)
+        assert out.returncode == 0 and out.stdout.strip() == "", out.stdout + out.stderr
+        rev, recorders = RECORDERS_130                  # the freeze, or exactly the reviewed 1.3.0 revision
+        for f in recorders:
+            same = [subprocess.run(["git", "diff", "--quiet", c, "--", f], cwd=ROOT).returncode == 0 for c in (FREEZE, rev)]
+            assert any(same), f"{f} is neither the freeze {FREEZE} nor the 1.3.0 revision {rev}"
+        v3s0 = crd.v2_sources_are_v3_s0()      # the v3 build's S0 transition (tests/closed_round_digest.py), exact commit
+        out = subprocess.run(["git", "diff", "--stat", FREEZE, "--", *v2_files], cwd=ROOT, capture_output=True, text=True)
+>       assert out.returncode == 0 and (out.stdout.strip() == "" or v3s0), out.stdout + out.stderr
+E       AssertionError:  scripts/balatro_wrappers.py | 132 +++++++++++++++++++++++++++----
+E          scripts/compat_env.py       |  61 ++++++++++++--
+E          scripts/evaluate.py         |  33 ++++++--
+E          scripts/hand_features.py    |  50 +++++++++---
+E          scripts/public_view.py      | 189 +++++++++++++++++++++++++++++++++++++++++++-
+E          scripts/rust_score.py       |  10 +--
+E          scripts/rust_shop_view.py   | 143 +++++++++++++++++++++++++--------
+E          7 files changed, 535 insertions(+), 83 deletions(-)
+E         
+E       assert (0 == 0 and ('scripts/bala... deletions(-)' == ''
+E        +  where 0 = CompletedProcess(args=['git', 'diff', '--stat', 'f6b0baa46', '--', 'scripts/public_view.py', 'scripts/hand_features.py..._view.py   | 143 +++++++++++++++++++++++++--------\n 7 files changed, 535 insertions(+), 83 deletions(-)\n', stderr='').returncode
+E         
+E         + scripts/balatro_wrappers.py | 132 +++++++++++++++++++++++++++----
+E         +  scripts/compat_env.py       |  61 ++++++++++++--
+E         +  scripts/evaluate.py         |  33 ++++++--
+E         +  scripts/hand_features.py    |  50 +++++++++---
+E         +  scripts/public_view.py      | 189 +++++++++++++++++++++++++++++++++++++++++++-
+E         +  scripts/rust_score.py       |  10 +--
+E         +  scripts/rust_shop_view.py   | 143 +++++++++++++++++++++++++--------
+E         +  7 files changed, 535 insertions(+), 83 deletions(-) or False))
+
+tests/test_round30.py:170: AssertionError
+_______ test_worker_checks_admission_before_reset_and_before_cached_rows _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10e6ac590>
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-495/test_worker_checks_admission_b0')
+
+    def test_worker_checks_admission_before_reset_and_before_cached_rows(monkeypatch, tmp_path):
+        """Review r1 finding 8: an inadmissible worker job (the DC arm on spent deal 980010 without an admission; no
+        reserved deal is touched) is refused before env.reset and before any cached row is accepted. Stubs only: no game."""
+        import balatro_wrappers as bw
+        monkeypatch.delenv(rss.ROUND30_ADMISSION_ENV, raising=False)
+        calls = []
+    
+        class Env:
+            def reset(self, seed=None):
+                calls.append(seed)
+                raise AssertionError("reset reached")
+    
+        inner = type("I", (), {"_max_steps": 600})()
+        monkeypatch.setattr(bw, "run_wrapper_of", lambda e: type("R", (), {"env": type("C", (), {"_inner": inner})()})())
+        ctrl = rss.ShopController(TREAT, agent="shop13c_s1+ov2")
+        with pytest.raises(SystemExit):
+            rss.play_seed(Env(), None, ctrl, 980010)
+        assert calls == []
+        # a cached line for the same inadmissible game is refused before it is accepted (and before the model loads)
+        a1 = "shop13c_s1+ov2"
+        model_path, flags = rsp.agent_row(a1)
+        th = asdict(rss.THRESHOLDS)
+>       line = {"row": {"seed": 980010}, "thresholds": th, "identity": rsp.identity(model_path, flags, TREAT),
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                **{k: [] for k in rsp.arm_streams(TREAT, flags)}, "events": [], "seconds": 1.0}
+
+tests/test_round30.py:669: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/rust_shop_panel.py:314: in identity
+    check_trained_version(model_path)
+scripts/rust_shop_panel.py:295: in check_trained_version
+    got = manifest_obs_version(model_path, root)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+model_path = 'runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip'
+root = None
+
+    def manifest_obs_version(model_path: str, root: Path | None = None) -> str:
+        """The obs version the training manifest beside the model records: `args.obs_version` (v1 by absence, as the trainer
+        writes it) and `engine.obs_version` (native provenance, v1 by absence) must agree, in the first launch and in every
+        recovery entry; a missing or unreadable manifest refuses (SystemExit)."""
+        mp = training_run_dir(model_path, root) / "manifest.json"
+        if not mp.exists():
+>           raise SystemExit(f"{model_path}: no training manifest {mp} (shop10: a shop10v identity is bound to it)")
+E           SystemExit: runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip: no training manifest /Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/manifest.json (shop10: a shop10v identity is bound to it)
+
+scripts/rust_shop_panel.py:268: SystemExit
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_v3_trainer.py:254: this NativeVecEnv has reward_mode (S0 merged)
+SKIPPED [1] tests/test_v3_trainer.py:336: this NativeVecEnv has hand_cap (Track N merged)
+SKIPPED [1] tests/test_round30.py:183: the frozen shop13c finals are not in runs/ on this machine
+SKIPPED [1] tests/test_round30.py:349: the frozen shop13c finals are not in runs/ on this machine
+SKIPPED [1] tests/test_round30.py:685: the frozen shop13c finals are not in runs/ on this machine
+SKIPPED [1] tests/test_round30.py:749: the frozen shop13c finals are not in runs/ on this machine
+SKIPPED [1] tests/test_round31_dispatch.py:288: jackdaw >= 1.3.0 (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/): Round 31 pinned the official 0.2.3 wheel without the score API; closed round, pins kept
+SKIPPED [1] tests/test_shop26.py:83: model absent
+SKIPPED [1] tests/test_shop26.py:91: model absent
+SKIPPED [1] tests/test_shop26.py:107: model absent
+SKIPPED [1] tests/test_shop26.py:114: model absent
+SKIPPED [1] tests/test_shop26.py:127: model absent
+SKIPPED [1] tests/test_shop26.py:160: engine source absent
+SKIPPED [1] tests/test_shop26.py:190: model absent
+SKIPPED [1] tests/test_shop26.py:201: model absent
+SKIPPED [1] tests/test_shop26.py:209: model absent
+SKIPPED [1] tests/test_shop26.py:218: model absent
+SKIPPED [1] tests/test_shop26.py:225: model absent
+SKIPPED [1] tests/test_shop26.py:231: model absent
+SKIPPED [1] tests/test_shop26.py:239: model absent
+SKIPPED [1] tests/test_shop26.py:246: model absent
+SKIPPED [1] tests/test_shop26.py:258: model absent
+SKIPPED [1] tests/test_shop26.py:278: model absent
+SKIPPED [1] tests/test_shop26.py:288: model absent
+SKIPPED [1] tests/test_shop26.py:299: model absent
+SKIPPED [1] tests/test_shop26.py:334: model absent
+SKIPPED [1] tests/test_shop26.py:343: model absent
+SKIPPED [1] tests/test_shop26.py:353: model absent
+SKIPPED [1] tests/test_shop26.py:360: model absent
+SKIPPED [1] tests/test_shop26.py:366: model absent
+SKIPPED [1] tests/test_shop26.py:372: model absent
+SKIPPED [1] tests/test_shop26.py:424: model absent
+SKIPPED [1] tests/test_shop26.py:460: model absent
+SKIPPED [1] tests/test_shop26.py:478: model absent
+SKIPPED [1] tests/test_shop26.py:511: model absent
+SKIPPED [1] tests/test_shop26.py:520: model absent
+SKIPPED [1] tests/test_shop26.py:531: model absent
+SKIPPED [1] tests/test_shop26.py:550: model absent
+SKIPPED [1] tests/test_shop26.py:556: model absent
+SKIPPED [1] tests/test_shop26.py:582: model absent
+SKIPPED [1] tests/test_shop26.py:607: model absent
+SKIPPED [1] tests/test_shop26.py:763: jackdaw >= 1.3.0 (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/): Stage B's frozen CODE_FILES predate native_eval.py, which run_job now imports; closed round, pinned list kept
+SKIPPED [1] tests/test_shop26.py:810: model absent
+SKIPPED [1] tests/test_shop26.py:834: model absent
+2 failed, 233 passed, 44 skipped in 75.98s (0:01:15)

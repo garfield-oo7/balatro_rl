@@ -8,7 +8,8 @@ the Rust crate they trained on (`native_eval.make_env`); the Python route (`eval
 off from v3_eval. So only no-reorder (V3) obs v3 copies are scored: an `ao1` copy is refused (AO is a script the native
 route does not run); its old results keep their route and still read (`--summary-only`). Every manifest entry must
 record the native route, this checkout's v2 digest and the module's jackdaw commit; `DIR/v3_eval.json` also pins the
-route and the engine block (module version and sha256, jackdaw commit).
+route, the engine block (module version and sha256, jackdaw commit), the scoring code (`native_eval.code_pins`) and the
+mechanics row's version, so a restart after an edit to the recorder is refused before any worker starts.
 
     .venvs/py-rust023/bin/python scripts/v3_eval.py --models runs/<run>_s1/final.zip runs/<run>_s2/final.zip ...
         --block V3_DEV [--n 200] --out DIR [--workers W] [--worker-threads 1] [--chunks K]
@@ -27,10 +28,15 @@ route and the engine block (module version and sha256, jackdaw commit).
   copies with one name, a flag `native_env.NativeEnv` does not take, and a model zip that is unreadable or saved with a
   sell rule (A7: the worker refuses a loaded policy with one too, `rust_shop_panel.refuse_scripted_policy`).
 - Deals. V3_DEV 1100000-1100999, V3_CONF_1 1200000-1200999, V3_CONF_2 1300000-1300999; `--n N` plays the first N.
+  V3_SMOKE 1400000-1400999 is for the smoke of a real job (`notes/minimum_tests.md` item 2, about 10 deals with
+  `--n 10`), never a result: no panel, test, training stream or data file names a deal in it (checked 17 Dec 2026
+  against the code, notes, `data/` and `runs/`; the tests' own deals are 1097000-1099031 and training deals are named
+  `TRAIN<K>x<worker>_<episode>`).
 - Games. rust_shop_panel.run_job with the copy as its `source` (the job, checkpoint, resume and identity code of every
   panel): `DIR/ckpt/<copy>_<arm>[_partKofM].jsonl`, then `DIR/results.json` (thresholds, seed_offset, n, results), so
   ao_check.py and finalize_panel.py read it as any panel output. `DIR/v3_eval.json` pins the block, n and the copies'
-  model sha256s; a restart with anything else is refused.
+  model sha256s and the training module sha256 of every manifest entry (launch, then each recovery); a restart with
+  anything else is refused.
 - Readout (printed, and written to DIR/summary.json): per copy and pooled, games, wins and win rate from `run/won`
   with a Wilson 95% interval, mean blinds (`run/blinds_beaten`, which counts a blind replayed after Hieroglyph or
   Petroglyph twice), mean distinct blinds (the (ante, slot) pairs of Antes 1-8 beaten in the `blinds` stream), the
@@ -50,7 +56,11 @@ route and the engine block (module version and sha256, jackdaw commit).
   or ran with `--no-joker-order`): the headline, blinds lost after a hand where a best joker order would have beaten
   the blind and the agent's did not, then every such hand, the share of searched hands on a best order, mean and total
   points lost, and the skipped, premise_fail and self-check mismatch counts. A copy with any self-check mismatch is
-  refused, not summarised (adapter_design.md section 3).
+  refused, not summarised (adapter_design.md section 3). With the check pinned on in a copy's identity, its streams
+  must be complete (`joker_order_check.check_complete`: a missing `joker_order` stream, a hand without its row or
+  blind, a repeated row, a deal without one game_end and one mechanics row, or a hands count unequal to the PlayHand
+  count refuses the summary); hands whose search failed are counted as incomplete, outside the headline. An output
+  whose identity has no `joker_order` block (written before unit 6.4) reads without the readout.
 - Joker-order check (unit 6.4, adapter_design.md section 3): on by default; `--no-joker-order` turns it off (for
   timing). The setting is in every game's identity and in the pin.
 """
@@ -76,7 +86,8 @@ from v3_shapes import V3_HAND  # noqa: E402
 
 # The training manifest's --joker-layer -> the evaluation arm (rust_scripted_shop.V3_ARMS). Any other value is refused.
 ARM_BY_JOKER_LAYER = {"ao1": "V3AO1", None: "V3"}
-BLOCKS = {"V3_DEV": 1_100_000, "V3_CONF_1": 1_200_000, "V3_CONF_2": 1_300_000}
+BLOCKS = {"V3_DEV": 1_100_000, "V3_CONF_1": 1_200_000, "V3_CONF_2": 1_300_000,
+          "V3_SMOKE": 1_400_000}                       # smoke runs only (module docstring), never a result
 BLOCK_SIZE = 1000
 SKIP_BLIND, OPEN_BOOSTER, USE_CONSUMABLE, BUY_AND_USE, REDEEM_VOUCHER, SELECT_BLIND = 3, 13, 11, 22, 12, 2
 DAGGER = "j_ceremonial"
@@ -363,7 +374,7 @@ def copy_spec(model: Path) -> dict:
     if (rule := saved_sell_rule(model)) is not None:       # A7; rust_shop_panel.run_job checks the loaded policy too
         raise SystemExit(f"{model}: arm {arm} plays the network's own choices; this policy has sell_rule {rule!r}")
     return {"name": copy_name(model, trained), "arm": arm, "model": str(model), "flags": flags, "trained_obs_version": trained,
-            "route": "native", "training_module_sha256": (m.get("engine") or {}).get("module_sha256"),
+            "route": "native", "training_module_sha256s": [(e.get("engine") or {}).get("module_sha256") for e in entries],
             "model_sha256": hashlib.sha256(model.read_bytes()).hexdigest(),
             "manifest_sha256": hashlib.sha256(mp.read_bytes()).hexdigest()}
 
@@ -401,10 +412,22 @@ def pin(out: Path, doc: dict) -> None:
     path.write_text(json.dumps(doc, indent=2, sort_keys=True))
 
 
-def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_threads: int = 1, chunks: int = 1,
-         mp_context=None, joker_order: bool = True) -> dict:
+def pin_doc(specs: list[dict], block: str, n: int, joker_order: bool = True) -> dict:
+    """What DIR/v3_eval.json pins (module docstring): block, deals, arm, route, the engine block, the scoring code's
+    sha256s, the mechanics row's version, the joker-order check's setting, and per copy its model, manifest, flags and
+    the training module sha256 of every manifest entry."""
     import joker_order_check as joc
     import native_eval as ne
+    return {"block": block, "seed_offset": BLOCKS[block], "n": n, "arm": one_arm(s["arm"] for s in specs),
+            "route": "native", "engine": ne.engine_block(), "code": ne.code_pins(), "mech": {"version": MECH_VERSION},
+            "joker_order": {"on": bool(joker_order), **joc.config()},
+            "copies": {s["name"]: {k: s[k] for k in ("model", "model_sha256", "manifest_sha256", "flags",
+                                                     "trained_obs_version", "training_module_sha256s")}
+                       for s in specs}}
+
+
+def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_threads: int = 1, chunks: int = 1,
+         mp_context=None, joker_order: bool = True) -> dict:
     import rust_scripted_shop as rss
     from machine import cap_torch_threads
     if block not in BLOCKS:
@@ -413,11 +436,7 @@ def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_
         raise SystemExit(f"--n {n} outside 1..{BLOCK_SIZE}")
     offset = BLOCKS[block]
     arm = one_arm(s["arm"] for s in specs)
-    pin(out, {"block": block, "seed_offset": offset, "n": n, "arm": arm, "route": "native", "engine": ne.engine_block(),
-              "joker_order": {"on": bool(joker_order), **joc.config()},
-              "copies": {s["name"]: {k: s[k] for k in ("model", "model_sha256", "manifest_sha256", "flags",
-                                                       "trained_obs_version", "training_module_sha256")}
-                         for s in specs}})
+    pin(out, pin_doc(specs, block, n, joker_order))
     th = asdict(rss.THRESHOLDS)
     jobs = [(s["name"], arm, n, offset, th) for s in specs]
     src = {s["name"]: {**{k: s[k] for k in ("model", "flags", "trained_obs_version", "route")},
@@ -590,14 +609,23 @@ def summarize(data: dict) -> dict:
 
 
 def joker_order_group(res: dict, deals: set) -> tuple | None:
-    """One copy's (name, joker_order, hands, blinds) rows on the summary's deals; None when the output has no
-    `joker_order` stream or its games ran with the check off."""
-    if "joker_order" not in res or not ((res.get("identity") or {}).get("joker_order") or {}).get("on", True):
+    """One copy's (name, joker_order, hands, blinds) rows on the summary's deals, after
+    `joker_order_check.check_complete`; None when its identity does not pin the check on (off, or an output written
+    before unit 6.4). Pinned on, a missing stream is refused, never read as no data."""
+    import joker_order_check as joc
+    if ((res.get("identity") or {}).get("joker_order") or {}).get("on") is not True:
         return None
+    name = res["agent"]
+    if not isinstance(res.get("joker_order"), list):
+        raise SystemExit(f"{name}: the joker-order check is pinned on but the output has no joker_order stream; the "
+                         f"joker-order readout is withheld (incomplete data)")
     rows = res["joker_order"]
     if stray := sorted({r["seed"] for r in rows} - deals):
-        raise SystemExit(f"{res['agent']}: joker_order rows for deals {stray[:5]} without their game rows")
-    return (res["agent"], rows, res.get("hands", []), res.get("blinds", []))
+        raise SystemExit(f"{name}: joker_order rows for deals {stray[:5]} without their game rows")
+    pick = lambda k: [x for x in res.get(k, []) if x["seed"] in deals]   # noqa: E731
+    hands, blinds = pick("hands"), pick("blinds")
+    joc.check_complete(name, deals, rows, hands, blinds, pick("game_end"), pick("mech"))
+    return (name, rows, hands, blinds)
 
 
 def check_readout(name: str, groups: list[tuple]) -> dict:

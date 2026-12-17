@@ -756,7 +756,12 @@ def test_readout_refuses_incomplete_inputs(monkeypatch):
 
 def test_code_files_cover_a_played_game():
     """Advisor (build review): every project module a Stage B game imports, in a fresh process that plays one KkAO2
-    game through run_job, is pinned in `shop26_stage_b.CODE_FILES`."""
+    game through run_job, is pinned in `shop26_stage_b.CODE_FILES`. Closed with Stage B: on jackdaw >= 1.3.0 the
+    played game also imports `native_eval.py` (unit 6.2's `run_of`), which Stage B's frozen list predates."""
+    from importlib.metadata import version
+    if tuple(int(x) for x in version("jackdaw").split("+")[0].split(".")[:2]) >= (1, 3):
+        pytest.skip("jackdaw >= 1.3.0 (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/): Stage B's frozen "
+                    "CODE_FILES predate native_eval.py, which run_job now imports; closed round, pinned list kept")
     import json
     import os
     import subprocess

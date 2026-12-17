@@ -638,13 +638,24 @@ def check_v3_args(p, args) -> None:
 
 
 def check_resume_v3(p, args, old_manifest: dict) -> None:
-    """v3: every flag the first launch fixed equals this command's (V3_RESUME_VARYING may differ); refused before
-    the env is built or anything is written."""
+    """v3: every flag the first launch fixed equals this command's (V3_RESUME_VARYING may differ), and on the native
+    route the code it trains on is the first launch's: this checkout's v2 digest (`public_view.digest`, the obs code)
+    and the loaded module's `JACKDAW_SHA` equal the first manifest's `engine` block (checkpoint 2 review, Astra:
+    v3_eval refuses a copy whose entries disagree, so a resume on other code would cost a night). The module's own
+    sha256 is recorded, not compared (decision 2). Refused before the env is built or anything is written."""
     was = old_manifest.get("args") or {}
     now = json.loads(json.dumps(vars(args)))
     bad = {k: (was.get(k), now.get(k)) for k in sorted((set(was) | set(now)) - V3_RESUME_VARYING) if was.get(k) != now.get(k)}
     if bad:
         p.error(f"--resume: flags differ from the first launch (first, now): {bad}")
+    if args.native:
+        import balatro_native as bn
+        import public_view as pv
+        eng = old_manifest.get("engine") or {}
+        here = {"v2_digest": pv.digest(), "jackdaw_source_commit": bn.JACKDAW_SHA}
+        if bad := {k: (eng.get(k), v) for k, v in here.items() if eng.get(k) != v}:
+            p.error(f"--resume: this checkout's code differs from the first launch's (first, now): {bad}; resume on the "
+                    f"commit and module the run started on")
 
 
 def check_effective_v3(model, args, sched) -> dict:

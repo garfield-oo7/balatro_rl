@@ -460,3 +460,36 @@ worst case would add about 0.2 s a game.
 
 **Still unproven:** the shortcut above 6 jokers on real games. It is checked only on the two boards above and,
 at run time, by the `premise_fail` count.
+
+## Checkpoint 2 fixes (17 Dec)
+
+From the two checkpoint 2 reviews (`notes/decisions/advisor/upgrade130_cp2_{astra,neon}.md`, no blockers). No hashed
+file changed: the v2 digest stays `ba50e1b7` until 6.5 pins it.
+- **Readout completeness** (`joker_order_check.check_complete`, called by `v3_eval.joker_order_group`). A copy's
+  joker-order readout is published only when its identity pins the check on and its streams are whole:
+  - unique (deal, step) keys in `hands` and `joker_order`, and the same key set in both;
+  - a `blinds` row for each hand's blind;
+  - one `game_end` and one mechanics row per deal;
+  - per deal, as many `hands` rows as PlayHand actions. The mechanics row's `actions` give the PlayHand count; T1
+    holds them equal to the engine's `run/action_counts`. A dead end is an out-of-table action, so it adds no PlayHand.
+
+  A missing stream with the check pinned on is refused. An output whose identity has no `joker_order` block (written
+  before 6.4), or one with the check off, reads without the readout.
+- **Incomplete hands.** A hand that was `skipped`, or that had an order error or a `premise_fail`, is `incomplete`.
+  It is counted apart and left out of the headline, the rescues, the best-order share and the points lost. The
+  readout also counts the lost blinds that hold an incomplete hand and no counted rescue
+  (`lost_blinds_with_incomplete`), so the headline reads as a lower bound.
+- **Order cap.** `order_count` adds the agent's own order when its free jokers are not side by side. A hand is
+  `skipped` when that count is above `MAX_ORDERS`. Before this fix, 7 sensitive jokers with 2 separated free ones
+  played 40,321 orders. With s = 0, the row's `premise_fail` is None, which means not tested. The readout counts those
+  rows as `premise_untested`. `VERSION` is now 2.
+- **Pin.** `DIR/v3_eval.json` (`v3_eval.pin_doc`) also pins `code` (`native_eval.code_pins`) and `mech`. Per copy it
+  records `training_module_sha256s`: launch first, then each recovery.
+- **Smoke block.** `V3_SMOKE` 1400000-1400999. It is not a result. On 17 Dec the code, notes, `data/` and `runs/` named
+  no deal in it. The tests' own deals are 1097000-1099031; 1099000-1099031 is test_v3_parity's.
+- **Resume.** `check_resume_v3` refuses a native `--resume` when this checkout's `public_view.digest()` or the module's
+  `JACKDAW_SHA` is not the first manifest's. The check runs before the env is built. The module sha256 is still only
+  recorded (decision 2).
+- **Closed rounds.** Round 30's D1 test lets `blind_recorder.py` and `crash_capture.py` equal the freeze or, exactly,
+  58a17386, the reviewed 1.3.0 revision. shop26's `test_code_files_cover_a_played_game` skips on jackdaw >= 1.3.0.
+  Round 31's host-pin test also skips there. Its admission half is a separate test and still runs.

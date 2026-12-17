@@ -557,6 +557,30 @@ def test_resume_with_a_changed_fixed_flag_is_refused_before_any_write(monkeypatc
     assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
 
 
+@pytest.mark.parametrize("key", ["v2_digest", "jackdaw_source_commit"])
+def test_resume_on_other_code_is_refused_before_any_write(monkeypatch, tmp_path, capsys, key):
+    """Checkpoint 2 review (Astra): a --resume whose checkout has another v2 digest, or whose module another
+    JACKDAW_SHA, than the first launch's manifest is refused before the env is built (the manifest is edited to
+    stand for the other code)."""
+    run_main(monkeypatch, tmp_path, [*BASE, "--n-steps", "32", "--timesteps", "64", "--run-name", "cd"])
+    out = run_folder(tmp_path, "cd")
+    mp = out / "manifest.json"
+    m = json.loads(mp.read_text())
+    assert m["engine"][key]
+    m["engine"][key] = "f" * 40
+    mp.write_text(json.dumps(m))
+    files = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    built = []
+    monkeypatch.setattr(tpb, "native_vec_env", lambda *a, **k: built.append(1))
+    argv = [*BASE, "--n-steps", "32", "--timesteps", "128", "--run-name", "cd", "--resume",
+            str(out / "ckpt/ppo_64_steps.zip")]
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, tmp_path, argv)
+    err = capsys.readouterr().err
+    assert "this checkout's code differs from the first launch's" in err and f"'{key}': ('{'f' * 40}'" in err
+    assert built == [] and {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
+
+
 # --------------------------------------------------------------------------- N4: interrupted + resumed == straight
 
 def deal_rows(out: Path) -> list[tuple]:

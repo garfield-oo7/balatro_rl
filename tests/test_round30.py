@@ -26,6 +26,11 @@ import rust_shop_panel as rsp  # noqa: E402
 
 CTRL, TREAT = "LHF2RR78AOa4", "LHF2RR78DCAOa4"
 FREEZE = "f6b0baa46"
+#: The one allowed revision of the two recorders since the freeze (jackdaw 1.3.0 upgrade, units 3 and 6.2, reviewed at
+#: checkpoints 1 and 2, notes/decisions/advisor/upgrade130_cp{1,2}_*.md): `_view` -> `view` and the native face's
+#: `run_of` / `getattr(rw.env, "_inner", None)`. On the Python route `run_of` falls back to `run_wrapper_of`, so the
+#: closed rounds' rows are unchanged. Kept apart from the freeze: each file equals the freeze or this commit exactly.
+RECORDERS_130 = ("58a17386", ("scripts/blind_recorder.py", "scripts/crash_capture.py"))
 V2 = "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
 RR78 = "8c0bc92821719df69b17738d8aaf4d7aa9944d9427b3f1ab2ac4622df79e99ee"     # Round 29 archive identity (rr78 digest)
 LHF = "36fd7ed3ad7c33bcd19d0e533bace586345e07b4b47cebe956b9d63b8d4560fe"      # Round 29 archive identity (lhf module)
@@ -153,10 +158,13 @@ def test_d1_no_diff_to_native_v2_or_baseline_files_since_the_freeze_and_digests_
     import public_view as pv
     import replacement_rule as rao
     v2_files = [f"scripts/{f}" for f in pv.V2_SOURCES]
-    files = [f"scripts/{f}" for f in ("lookahead_hand_rule.py", "lhf_rule.py", "rust_baselines.py", "obs_compat.py",
-                                      "blind_recorder.py", "crash_capture.py")]
+    files = [f"scripts/{f}" for f in ("lookahead_hand_rule.py", "lhf_rule.py", "rust_baselines.py", "obs_compat.py")]
     out = subprocess.run(["git", "diff", "--stat", FREEZE, "--", *files], cwd=ROOT, capture_output=True, text=True)
     assert out.returncode == 0 and out.stdout.strip() == "", out.stdout + out.stderr
+    rev, recorders = RECORDERS_130                  # the freeze, or exactly the reviewed 1.3.0 revision
+    for f in recorders:
+        same = [subprocess.run(["git", "diff", "--quiet", c, "--", f], cwd=ROOT).returncode == 0 for c in (FREEZE, rev)]
+        assert any(same), f"{f} is neither the freeze {FREEZE} nor the 1.3.0 revision {rev}"
     v3s0 = crd.v2_sources_are_v3_s0()      # the v3 build's S0 transition (tests/closed_round_digest.py), exact commit
     out = subprocess.run(["git", "diff", "--stat", FREEZE, "--", *v2_files], cwd=ROOT, capture_output=True, text=True)
     assert out.returncode == 0 and (out.stdout.strip() == "" or v3s0), out.stdout + out.stderr

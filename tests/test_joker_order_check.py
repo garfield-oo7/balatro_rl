@@ -424,8 +424,10 @@ def jrow(seed, step, rescue, **kw):
 
 
 def readout_data(rows2=None) -> dict:
-    """Two copies on deals 7 and 8. Copy a: a rescue in a lost blind (deal 7 blind 2) and one in a beaten blind
-    (deal 8 blind 1). Copy b: one skipped hand and a non-finite loss."""
+    """Two copies on deals 7 and 8, complete streams (one game_end and mechanics row per deal, PlayHand counts equal to
+    the hands). Copy a: a rescue in a lost blind (deal 7 blind 2) and one in a beaten blind (deal 8 blind 1). Copy b: a
+    non-finite loss on a complete hand, then two incomplete hands: one skipped (in the lost blind) and one premise_fail
+    rescue."""
     def res(name, rows):
         hands = [{"seed": s, "step": st, "blind_no": b} for s, st, b in ((7, 3, 1), (7, 9, 2), (7, 10, 2), (8, 4, 1))]
         blinds = [{"seed": 7, "blind_no": 1, "ante": 1, "slot": "Small", "outcome": "beaten"},
@@ -433,12 +435,15 @@ def readout_data(rows2=None) -> dict:
                   {"seed": 8, "blind_no": 1, "ante": 1, "slot": "Small", "outcome": "beaten"}]
         return {"agent": name, "arm": "V3", "rows": [{"seed": 7, "won": 0, "blinds": 1}, {"seed": 8, "won": 0,
                                                                                          "blinds": 1}],
-                "blinds": blinds, "hands": hands, "game_end": [], "mech": [], "joker_order": rows,
+                "blinds": blinds, "hands": hands, "joker_order": rows,
+                "game_end": [{"seed": 7, "outcome": "lost"}, {"seed": 8, "outcome": "truncated"}],
+                "mech": [{"seed": 7, "actions": {"PlayHand": 3}}, {"seed": 8, "actions": {"PlayHand": 1}}],
                 "identity": {"joker_order": {"on": True}}}
     a = [jrow(7, 3, 0), jrow(7, 9, 1), jrow(7, 10, 1), jrow(8, 4, 1)]
-    b = rows2 if rows2 is not None else [jrow(7, 3, 0, method="one", agent_best=1), jrow(7, 9, 0),
+    b = rows2 if rows2 is not None else [jrow(7, 3, 0, method="one", agent_best=1),
+                                         jrow(7, 9, 0, agent_best=0, points_lost={"$f": "inf"}),
                                          jrow(7, 10, 0, method="skipped", agent_best=None, points_lost=None),
-                                         jrow(8, 4, 1, points_lost={"$f": "inf"}, premise_fail=1)]
+                                         jrow(8, 4, 1, premise_fail=1)]
     return {"seed_offset": 7, "n": 2, "results": [res("a_s1", a), res("b_s2", b)]}
 
 
@@ -446,32 +451,127 @@ def test_readout_headline_and_its_neighbours(capsys):
     import v3_eval as ve
     s = ve.summarize(readout_data())
     a, b, p = s["copies"]["a_s1"]["joker_order"], s["copies"]["b_s2"]["joker_order"], s["pooled"]["joker_order"]
-    assert (a["blinds_lost_after_rescue"], a["rescues"], a["searched"]) == (1, 3, 4)
+    assert (a["blinds_lost_after_rescue"], a["rescues"], a["searched"], a["incomplete"]) == (1, 3, 4, 0)
     assert a["on_best_order_share"] == 0.25 and a["points_lost_total"] == 300.0 and a["points_lost_mean"] == 75.0
-    assert (b["blinds_lost_after_rescue"], b["rescues"], b["skipped"], b["premise_fail"]) == (0, 1, 1, 1)
-    assert (b["searched"], b["points_lost_non_finite"], b["methods"]) == (2, 1, {"full": 2, "one": 1, "skipped": 1})
-    assert (p["blinds_lost_after_rescue"], p["rescues"], p["hands"], p["searched"]) == (1, 4, 8, 6)
+    # b: the skipped hand and the premise_fail rescue are incomplete, outside the headline and its neighbours; the lost
+    # blind holding the skipped hand is counted apart, not as a blind with no rescue
+    assert (b["blinds_lost_after_rescue"], b["rescues"], b["skipped"], b["premise_fail"]) == (0, 0, 1, 1)
+    assert (b["incomplete"], b["lost_blinds_with_incomplete"], b["searched"], b["points_lost_non_finite"]) == (2, 1, 1, 1)
+    assert b["methods"] == {"full": 2, "one": 1, "skipped": 1} and b["premise_untested"] == 0
+    assert (p["blinds_lost_after_rescue"], p["rescues"], p["hands"], p["searched"], p["incomplete"]) == (1, 3, 8, 5, 2)
     ve.report(s, "V3")
     out = capsys.readouterr().out
-    assert "joker order pooled: 1 blinds lost after a hand a best order would have won; 4 such hands" in out
+    assert "joker order pooled: 1 blinds lost after a hand a best order would have won; 3 such hands" in out
+    assert "2 incomplete hands, left out (skipped 1, premise_fail 1, orders that raised 0); 1 more lost blinds" in out
 
 
 def test_a_self_check_mismatch_refuses_the_summary():
     import v3_eval as ve
-    bad = [jrow(7, 3, 0), jrow(7, 9, 0, selfcheck=0)]
+    bad = [jrow(7, 3, 0), jrow(7, 9, 0, selfcheck=0), jrow(7, 10, 0), jrow(8, 4, 0)]
     with pytest.raises(SystemExit, match="b_s2: 1 joker-order self-check mismatches"):
         ve.summarize(readout_data(bad))
-    with pytest.raises(SystemExit, match="has no hands row"):
-        ve.summarize(readout_data([jrow(7, 5, 0)]))
+    with pytest.raises(SystemExit, match=r"joker_order rows at \(deal, step\) \[\(7, 5\)\] have no hands row"):
+        ve.summarize(readout_data([jrow(7, 3, 0), jrow(7, 5, 0), jrow(7, 9, 0), jrow(7, 10, 0), jrow(8, 4, 0)]))
     with pytest.raises(SystemExit, match="joker_order rows for deals"):
         ve.summarize(readout_data([jrow(9, 3, 0)]))
 
 
+def _copy_a(d: dict) -> dict:
+    return d["results"][0]
+
+
+@pytest.mark.parametrize("case", ["blind_row_removed", "stream_emptied", "rescue_row_duplicated", "stream_missing",
+                                  "hand_row_duplicated", "playhand_count", "game_end_missing", "mech_doubled"])
+def test_incomplete_streams_refuse_the_summary(case):
+    """Checkpoint 2 review (Astra): each of these used to pass and change the headline (0 lost blinds, or 4 rescues);
+    now the summary refuses the copy's joker-order readout."""
+    import v3_eval as ve
+    d = readout_data()
+    a = _copy_a(d)
+    match = {"blind_row_removed": r"a_s1: hands in \(deal, blind\) \[\(7, 2\)\] have no blinds row",
+             "stream_emptied": r"a_s1: hands at \(deal, step\) .* have no joker_order row",
+             "rescue_row_duplicated": r"a_s1: joker_order rows repeat \(deal, step\) \[\(7, 9\)\]",
+             "stream_missing": "a_s1: the joker-order check is pinned on but the output has no joker_order stream",
+             "hand_row_duplicated": r"a_s1: hands rows repeat \(deal, step\) \[\(7, 3\)\]",
+             "playhand_count": r"a_s1: deals \[7\] have \[3\] hands rows against \[4\] PlayHand actions",
+             "game_end_missing": r"a_s1: deals \[8\] have \[0\] game_end rows, not one",
+             "mech_doubled": r"a_s1: deals \[7\] have \[2\] mechanics rows, not one"}[case]
+    if case == "blind_row_removed":
+        a["blinds"] = [b for b in a["blinds"] if (b["seed"], b["blind_no"]) != (7, 2)]
+    elif case == "stream_emptied":
+        a["joker_order"] = []
+    elif case == "rescue_row_duplicated":
+        a["joker_order"].insert(2, dict(a["joker_order"][1]))
+    elif case == "stream_missing":
+        del a["joker_order"]
+    elif case == "hand_row_duplicated":
+        a["hands"].insert(1, dict(a["hands"][0]))
+    elif case == "playhand_count":
+        a["mech"][0]["actions"]["PlayHand"] = 4
+    elif case == "game_end_missing":
+        a["game_end"] = a["game_end"][:1]
+    else:
+        a["mech"].insert(1, dict(a["mech"][0]))
+    with pytest.raises(SystemExit, match=match):
+        ve.summarize(d)
+
+
 def test_outputs_without_the_stream_still_read():
+    """An output written before unit 6.4 (no joker_order stream, no identity block), or one with the check pinned off,
+    reads without the readout."""
     import v3_eval as ve
     d = readout_data()
     for r in d["results"]:
         del r["joker_order"]
+        del r["identity"]["joker_order"]
     s = ve.summarize(d)
     assert s["pooled"]["joker_order"] is None and s["copies"]["a_s1"]["joker_order"] is None
     assert s["pooled"]["dagger_destroyed"] is None
+    d = readout_data()
+    for r in d["results"]:
+        r["identity"]["joker_order"]["on"] = False
+        r["joker_order"] = []
+    assert ve.summarize(d)["pooled"]["joker_order"] is None
+
+
+class FakeNative:
+    """`replay_play_orders` of a game where every order scores 100 and stays in the blind; the trace names no joker."""
+
+    def __init__(self) -> None:
+        self.calls: list[int] = []
+
+    def replay_play_orders(self, a, orders, trace=False):
+        self.calls.append(len(orders))
+        return [(100.0, joc.PLAYING, None)] * len(orders), "h", json.dumps({"events": []}) if trace else None
+
+
+def test_the_order_cap_counts_the_agents_own_order():
+    """Checkpoint 2 review (both): 7 sensitive jokers with 2 free ones apart need 8! block orders plus the agent's own,
+    40,321: skipped, never played. Side by side, the agent's order is one of the 8! = MAX_ORDERS: searched."""
+    S, F = {"center": "j_joker"}, {"center": "j_sly"}
+    apart = [F, *[S] * 7, F]
+    side = [F, F, *[S] * 7]
+    jokers = lambda board: [{**j, "sort_id": i} for i, j in enumerate(board)]   # noqa: E731
+    assert joc.order_count([j is F for j in apart]) == joc.MAX_ORDERS + 1
+    assert joc.order_count([j is F for j in side]) == joc.MAX_ORDERS
+    nat = FakeNative()
+    res = joc.search(nat, 0, jokers(apart))
+    assert res["method"] == "skipped" and res["orders"] == [list(range(9))] and nat.calls == [1]
+    nat = FakeNative()
+    res = joc.search(nat, 0, jokers(side))
+    assert res["method"] == "block" and len(res["orders"]) == joc.MAX_ORDERS == nat.calls[-1]
+    for free in ([True, False, True, False], [False, True, True, False], [True, True, False], [False, False, True]):
+        assert len(joc.block_orders(free)) == joc.order_count(free)
+
+
+def test_no_sensitive_joker_leaves_the_premise_untested():
+    """Checkpoint 2 review (Neon): with every joker free (s = 0) the block search plays one order, so its row says the
+    premise was not tested (premise_fail None, counted as `premise_untested`), not that it held."""
+    board = [{"center": "j_sly", "sort_id": i} for i in range(7)]
+    res = joc.search(FakeNative(), 0, board)
+    assert res["method"] == "block" and len(res["orders"]) == 1
+    f = joc.outcome_fields(res, [j["center"] for j in board])
+    assert f["premise_fail"] is None and f["n_sensitive"] == 0
+    row = {"seed": 1, "step": 2, **f, "selfcheck": 1}
+    out = joc.readout([("x", [row], [{"seed": 1, "step": 2, "blind_no": 1}], [])])
+    assert (out["premise_untested"], out["premise_fail"], out["incomplete"], out["searched"]) == (1, 0, 0, 1)

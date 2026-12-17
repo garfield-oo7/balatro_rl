@@ -279,16 +279,24 @@ def test_a_checker_exception_is_a_failed_game_and_closes_dispatch():
     assert recs == out["records"]
 
 
-def test_host_pins_and_admission_on_this_host():
-    """F7 on the host running the tests (the pinned official wheel for its platform passes, the other platform is
-    refused), and route P admits every job of every mode in its own arm only (a shadow game is refused in the LD arm)."""
-    import json
-    import os
+def test_host_pins_on_this_host():
+    """F7 on the host running the tests: the pinned official 0.2.3 wheel for its platform, with no score API, passes;
+    the other platform is refused. Closed with Round 31: jackdaw 1.3.0 is official and carries the score API."""
+    from importlib.metadata import version
     import platform as pf
-    import rust_scripted_shop as rss
+    if tuple(int(x) for x in version("jackdaw").split("+")[0].split(".")[:2]) >= (1, 3):
+        pytest.skip("jackdaw >= 1.3.0 (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/): Round 31 pinned "
+                    "the official 0.2.3 wheel without the score API; closed round, pins kept")
     here, other = ("mac", "linux") if pf.system() == "Darwin" else ("linux", "mac")
     assert D.host_failures(here) == []
     assert D.host_failures(other)
+
+
+def test_admission_on_this_host():
+    """Route P admits every job of every mode in its own arm only (a shadow game is refused in the LD arm)."""
+    import json
+    import os
+    import rust_scripted_shop as rss
     old = os.environ.get(rss.ROUND31_ADMISSION_ENV)
     try:
         for mode, n_jobs in (("shadow", 467), ("smoke", 36), ("pilot", 1305)):
