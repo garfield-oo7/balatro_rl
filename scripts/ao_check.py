@@ -4,12 +4,12 @@
   new arm, baseline and evaluation route; the network orders the jokers itself. `NO_REORDER_ARMS` lists these arms
   (V3, the No-AO baseline's evaluation arm). Their outputs must show no reorder: no AO or AO2 firing row, and no game
   row with an AO firing or a scripted swap (`ao_firings`, `rule_swaps`). An empty `ao_log` is normal
-  (`rust_shop_panel.run_job` writes one for every job).
-- **AO arms** (the never-drop rule, owner, 22 Nov 2026, now kept for old routes only): an arm with AO (`ao=True`) or
-  AO2 (`ao2=True`) in `rust_scripted_shop.ARMS` must show that its reorder ran. AO is worth +0.31 blinds per game
+  (`v3_play.run_job` writes one for every job).
+- **AO arms** (the never-drop rule, owner, 22 Nov 2026, now kept for old results only): an arm whose AO or AO2 flag
+  reordered the jokers (`arm_records.AO_ARMS`) must show that its reorder ran. AO is worth +0.31 blinds per game
   (lab notebook entry 47). Results trained or evaluated with AO stay as recorded, so this check is unchanged.
 
-This module checks a finished panel output (`rust_shop_panel.py --out OUT`):
+This module checks a finished panel output (`v3_eval.py --out OUT`, or an old panel's output folder):
 
     .venvs/py-rust023/bin/python scripts/ao_check.py OUT [OUT ...]
 
@@ -35,23 +35,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from arm_records import LEGACY_NO_REORDER_ARMS, NO_REORDER_ARMS  # noqa: E402
 from raw_files import read_bytes  # noqa: E402
 
-# The arms of rust_scripted_shop.ARMS with neither `ao` nor `ao2`: the arms from before AO (shop07), plus LH (shop07),
-# LH2 (shop09) and OH (shop14), which tested a rule without AO. Adding an arm here needs the owner's explicit sign-off (owner, 22 Nov 2026); the test pins
-# this exact set.
-LEGACY_NO_REORDER_ARMS = frozenset({"A", "B", "C", "D", "C2", "D2", "E2", "C2s", "C3", "AS", "AM", "AR", "AF", "LH",
-                                    "LH2", "OH"})
-# The no-reorder arms (owner, 16 Dec 2026): checked for the absence of any reorder; tests/test_ao_rule.py pins the set.
-NO_REORDER_ARMS = frozenset({"V3"})
-REORDER_FLAGS = ("ao", "ao2")
 SCRIPTED_ROW_COUNTS = ("ao_firings", "rule_swaps")     # a game row's AO firings and scripted (rule) swaps
 LOGS = ("ao_log", "ao2_log")
-
-
-def reorder_flags(flags: dict) -> bool:
-    """An arm's flag dict (rust_scripted_shop.ARMS[arm]) turns on a joker reorder."""
-    return any(flags.get(f) for f in REORDER_FLAGS)
 
 
 def _changed(row: dict) -> bool:

@@ -1,0 +1,387 @@
+"""The games of a v3 evaluation (`v3_eval.py`): the network plays every decision on the native route and the readers
+record it. No script acts in the game, there is no arm table, and no rule module is imported (AO cut, 18 Dec 2026,
+notes/decisions/v3/ao_cut/design.md). The one arm played is `V3`.
+
+Before the cut these games ran through `rust_shop_panel.run_job` and `rust_scripted_shop.play_seed` with every rule
+switched off. This module keeps exactly what that path wrote for arm V3, so outputs, checkpoints and resume are
+unchanged (proof: notes/decisions/v3/ao_cut/proof/):
+- Readers, outermost first: `HandEventWrapper` > `v3_eval.MechanicsWrapper` > `BlindRecorder` > `JokerOrderRecorder`
+  (with the joker-order check on) > `CrashCaptureWrapper` > the native face (`native_eval.make_env`).
+- Per game (`play_game`): one greedy `model.predict(obs, action_masks=mask, deterministic=True)` and one `env.step`
+  per decision on the env's own mask; the 22-key row (`ROW` order), its shop `visits` (`VISIT` fields), `interest`
+  at each CashOut and one `events` row per action in the shop phases. Fields the old shop controller filled only for
+  its scripted arms keep their empty values (0, 0.0, NaN) so rows stay byte-identical.
+- Per job (`run_job`): `<ckpt>/<agent>_V3<tag>.jsonl`, one JSON line per finished game; a restart reuses the lines
+  whose `thresholds` and `identity` match, stops on a torn line or on a line with the same thresholds and another
+  identity, and skips lines with other thresholds. `THRESHOLDS` is the old shop controller's default, kept as a
+  constant because every line and `results.json` carry it.
+- `chunk_jobs` / `merge_chunks`: contiguous deal ranges per copy (larger first) and their merge, sorted by deal.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from pathlib import Path
+
+import gymnasium as gym
+
+ROOT = Path(__file__).resolve().parents[1]
+ARM = "V3"
+THRESHOLDS = {"buy_bar": 0.01, "swap_margin": 0.3, "econ_discount": 0.5}
+SHOP_PHASES = ("shop", "pack_opening")
+SNAPSHOT_PHASES = (*SHOP_PHASES, "round_eval")
+CASH_OUT, REROLL, BUY, SELL_JOKER, USE_CONSUMABLE, OPEN, PICK = 4, 5, 8, 9, 11, 13, 14
+HAND_PHASE_TYPES = {SELL_JOKER: "SellJoker", USE_CONSUMABLE: "UseConsumable"}
+TARGET_LIST = {"BuyCard": "shop_cards", "RedeemVoucher": "shop_vouchers", "OpenBooster": "shop_boosters",
+               "SellJoker": "jokers", "SellConsumable": "consumables", "UseConsumable": "consumables",
+               "PickPackCard": "pack_cards"}
+SCORE_CHECK = ("checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained")
+VISIT = {"ante": 0, "dollars_in": 0, "reserve": 0, "joker_buys": 0, "planet_buys": 0, "pack_picks": 0,
+         "packs_opened": 0, "swaps": 0, "exceptions": 0, "pack_estimates": 0, "packs_declined": 0, "rerolls": 0,
+         "reroll_spend": 0, "valuations": 0, "valuation_seconds": 0.0, "decision_seconds": 0.0, "decisions": 0,
+         "best_vpd": float("nan"), "best_swap_delta": float("nan"), "best_value": float("nan"), "econ_buys": 0,
+         "rule_actions": 0}
+RECORDER_STREAMS = ("blinds", "hands", "game_end")
+GAME_STREAMS = (*RECORDER_STREAMS, "af_changes", "af_sales", "mech", "joker_order")   # every checkpoint line
+STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, "af_changes", "af_sales", "ao_log", "lh_log",
+           "ld_log", "mech", "joker_order")                                          # merged per copy
+
+
+# ------------------------------------------------------------------------------------------------------- per game
+def item(card) -> tuple[str, str]:
+    """(key, set) of a snapshot card (`rust_shop_state` raw): its center key, and its set from jackdaw's centers."""
+    ability = getattr(card, "ability", None) or {}
+    key = getattr(card, "center_key", None) or ability.get("name") or type(card).__name__
+    kind = ability.get("set") or ("Booster" if str(key).startswith("p_") else "Voucher" if str(key).startswith("v_") else "?")
+    return str(key), str(kind)
+
+
+def _set(card) -> str:
+    return str((getattr(card, "ability", None) or {}).get("set", ""))
+
+
+def event(raw: dict, phase: str, fa, seed: int) -> dict:
+    """One shop-phase row: the action, its target's key, set and cost, and the dollars before it."""
+    from jackdaw.env import ActionType
+    name = ActionType(fa.action_type).name
+    key, kind, cost = "", "", ""
+    lst = TARGET_LIST.get(name)
+    if lst is not None and fa.entity_target is not None:
+        pool = raw.get(lst) or []
+        if fa.entity_target < len(pool):
+            key, kind = item(pool[fa.entity_target])
+            cost = getattr(pool[fa.entity_target], "cost", "")
+    if name == "Reroll":
+        cr = raw.get("current_round", {})
+        cost = 0 if cr.get("free_rerolls", 0) > 0 else cr.get("reroll_cost", 5)
+    return {"seed": seed, "ante": int(raw.get("round_resets", {}).get("ante", 0) or 0), "phase": phase, "action": name,
+            "key": key, "set": kind, "cost": cost, "dollars": int(raw.get("dollars", 0)), "rule": ""}
+
+
+def count_action(raw: dict, phase: str, fa, visits: list[dict], interest: list) -> None:
+    """A CashOut's interest; in the shop phases, the open visit's rerolls, reroll spend, Joker and Planet buys, Joker
+    picks from packs and packs opened (a pack opened from a tag counts on the last shop visit)."""
+    import rust_shop_state as rs3
+    t = int(fa.action_type)
+    if t == CASH_OUT:
+        interest.append(rs3.round_interest(raw, rental_paid=True))
+    if phase not in SHOP_PHASES or not visits:
+        return
+    v = visits[-1]
+    if t == REROLL:
+        cr = raw.get("current_round", {}) or {}
+        v["rerolls"] += 1
+        v["reroll_spend"] += 0 if cr.get("free_rerolls", 0) > 0 else int(cr.get("reroll_cost", 5))
+    elif t == BUY and fa.entity_target is not None:
+        kind = _set(raw["shop_cards"][fa.entity_target])
+        if kind == "Joker":
+            v["joker_buys"] += 1
+        elif kind == "Planet":
+            v["planet_buys"] += 1
+    elif t == PICK and fa.entity_target is not None and _set(raw["pack_cards"][fa.entity_target]) == "Joker":
+        v["pack_picks"] += 1
+    elif t == OPEN:
+        v["packs_opened"] += 1
+
+
+def play_game(env, model, seed: int, events: list, trace: list | None = None) -> dict:
+    """One greedy game on `env` (a `reader_stack` env): its row; shop-phase rows go to `events`, and with `trace` a
+    (step, action, state hash after the step) per step."""
+    import rust_shop_state as rs3
+    from native_eval import run_of
+    rw = run_of(env)
+    obs, info = env.reset(seed=seed)
+    visits: list[dict] = []
+    interest: list = []
+    last_phase = None
+    done = False
+    steps = masked_taken = hand_decisions = hand_over_8 = cards_over_8 = table_full = 0
+    while not done:
+        phase = rw._phase()  # noqa: SLF001
+        table = rw.action_table
+        raw = rs3.snapshot_of(rw.cache).raw if phase in SNAPSHOT_PHASES else None
+        if phase == "shop" and last_phase not in SHOP_PHASES:
+            visits.append({**VISIT, "ante": int(raw["round_resets"]["ante"]), "dollars_in": int(raw.get("dollars", 0))})
+        last_phase = phase
+        mask = env.action_masks()
+        a = int(model.predict(obs, action_masks=mask, deterministic=True)[0])
+        masked_taken += int(not mask[a])
+        if phase == "selecting_hand":
+            hand = rs3.snapshot_of(rw.cache).raw.get("hand") or []
+            size = round(float(obs["global"][15]) * 15)
+            hand_decisions += 1
+            hand_over_8 += int(size > 8)
+            cards_over_8 += int(size <= 8 and len(hand) > 8)
+            table_full += int(len(table) >= len(mask))
+        fa = table[a] if a < len(table) else None
+        if fa is not None and raw is not None:
+            if phase in SHOP_PHASES:
+                events.append(event(raw, phase, fa, seed))
+            count_action(raw, phase, fa, visits, interest)
+        obs, _, term, trunc, info = env.step(a)
+        if trace is not None:
+            trace.append((steps, a, rw.cache.game.state_hash()))
+        steps += 1
+        done = term or trunc
+    jokers = [item(j)[0] for j in rs3.snapshot_of(rw.cache).raw.get("jokers") or []]
+    return {"seed": seed, "blinds": int(info.get("run/blinds_beaten", 0)), "ante": int(info.get("run/ante", 1)),
+            "won": int(bool(info.get("run/won", False))), "steps": steps, "dead_end": int("run/dead_end" in info),
+            "masked_taken": masked_taken, "hand_decisions": hand_decisions, "hand_size_over_8": hand_over_8,
+            "hand_cards_over_8": cards_over_8, "hand_table_full": table_full, "jokers_at_end": " ".join(jokers),
+            "n_jokers_at_end": len(jokers), "shop_visits": len(visits),
+            "dollars_at_shops": " ".join(str(v["dollars_in"]) for v in visits),
+            "interest": " ".join(map(str, interest)),
+            **{f"score_{k}": int(info.get(f"score/{k}", 0)) for k in SCORE_CHECK},
+            "visits": visits}
+
+
+class HandEventWrapper(gym.Wrapper):
+    """Logs SellJoker and UseConsumable taken in `selecting_hand` into `self.events` (a list the caller resets per
+    game); every call passes through unchanged."""
+
+    def __init__(self, env: gym.Env) -> None:
+        super().__init__(env)
+        self.events: list[dict] = []
+        self.seed = None
+
+    def action_masks(self):
+        return self.env.action_masks()
+
+    def reset(self, **kw):
+        self.seed = kw.get("seed")
+        return self.env.reset(**kw)
+
+    def step(self, action):
+        from native_eval import run_of
+        rw = run_of(self.env)
+        if rw._phase() == "selecting_hand":  # noqa: SLF001
+            table = rw.action_table
+            fa = table[int(action)] if int(action) < len(table) else None
+            t = int(fa.action_type) if fa is not None else -1
+            if t in HAND_PHASE_TYPES:
+                self.events.append({"seed": self.seed, **hand_event(rw, t, fa.entity_target)})
+        return self.env.step(action)
+
+
+def hand_event(rw, t: int, e: int | None) -> dict:
+    """A hand-phase sale or use, read from the decision's snapshot: the card's `center` and edition type."""
+    import blind_recorder as br
+    import rust_shop_state as rs3
+    d = rs3.snapshot_of(rw.cache).d
+    pool = d["areas"]["jokers"] if t == SELL_JOKER else d["areas"]["consumables"]
+    card = pool[e] if e is not None and e < len(pool) else {}
+    return {"ante": int(d["round_resets"]["ante"]), "phase": "selecting_hand", "action": HAND_PHASE_TYPES[t],
+            "key": str(card.get("center") or ""), "edition": br._edition(card.get("edition")),  # noqa: SLF001
+            "dollars": int(d["game"]["dollars"]), "boss": bool((d.get("blind") or {}).get("boss", False))}
+
+
+def reader_stack(base_env: gym.Env, source: str, joker_order: bool = True) -> tuple:
+    """(env, BlindRecorder, MechanicsWrapper, JokerOrderRecorder or None) over a native face."""
+    from blind_recorder import BlindRecorder
+    from crash_capture import CrashCaptureWrapper
+    from v3_eval import MechanicsWrapper
+    inner = CrashCaptureWrapper(base_env, source=source)
+    jo = None
+    if joker_order:
+        import joker_order_check as joc
+        inner = jo = joc.JokerOrderRecorder(inner)
+    rec = BlindRecorder(inner)
+    mech = MechanicsWrapper(rec)
+    return HandEventWrapper(mech), rec, mech, jo
+
+
+# ------------------------------------------------------------------------------------------------------- per copy
+def training_run_dir(model_path: str, root: Path | None = None) -> Path:
+    """The training run folder of a model path: the zip's folder, or its parent for a `ckpt/` milestone checkpoint."""
+    p = Path(ROOT if root is None else root) / model_path
+    return p.parent.parent if p.parent.name == "ckpt" else p.parent
+
+
+def manifest_obs_version(model_path: str, root: Path | None = None) -> str:
+    """The obs version the training manifest beside the model records: `args.obs_version` (v1 by absence) and
+    `engine.obs_version` (v1 by absence) must agree in the launch and in every recovery entry, on one version; a
+    missing or unreadable manifest refuses (SystemExit)."""
+    mp = training_run_dir(model_path, root) / "manifest.json"
+    if not mp.exists():
+        raise SystemExit(f"{model_path}: no training manifest {mp}")
+    try:
+        m = json.loads(mp.read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        raise SystemExit(f"{model_path}: training manifest {mp} unreadable ({e})") from None
+    seen = set()
+    for i, entry in enumerate([m, *(m.get("recoveries") or [])]):
+        a = (entry.get("args") or {}).get("obs_version", "v1")
+        e = (entry.get("engine") or {}).get("obs_version", "v1")
+        if a != e:
+            raise SystemExit(f"{model_path}: training manifest {'launch' if i == 0 else f'recovery {i}'} records "
+                             f"args.obs_version {a!r} but engine.obs_version {e!r}")
+        seen.add(a)
+    if len(seen) != 1:
+        raise SystemExit(f"{model_path}: training manifest records several obs versions {sorted(seen)}")
+    return seen.pop()
+
+
+def identity(model_path: str, flags: dict, trained: str, joker_order: bool = True) -> dict:
+    """What a cached game depends on besides its deal and the thresholds: the model's sha256, the native engine block,
+    the env flags, the crate's bell guard, the scoring code's sha256s (`native_eval.code_pins`), the joker-order
+    check's setting and configuration, the mechanics row's version, the blind recorder's configuration and the obs
+    versions with this checkout's v2 digest."""
+    import balatro_native as bn
+    import blind_recorder as br
+    import joker_order_check as joc
+    import native_eval as ne
+    import public_view as pv
+    import v3_eval as ve
+    return {"model_sha256": hashlib.sha256((ROOT / model_path).read_bytes()).hexdigest(),
+            "engine": ne.engine_block(), "flags": dict(sorted(flags.items())),
+            "bell_guard": int(bn.BELL_GUARD_VERSION), "code": ne.code_pins(),
+            "joker_order": {"on": bool(joker_order), **joc.config()}, "mech": {"version": ve.MECH_VERSION},
+            "recorder": br.CONFIG,
+            "obs": {"eval_obs_version": flags["obs_version"], "trained_obs_version": trained,
+                    "v2_digest": pv.digest(), "exposure": False}}
+
+
+def refuse_scripted_policy(model, where: str) -> None:
+    """The network plays its own greedy choice everywhere: a loaded policy with a sell rule
+    (`shop_head.ShopHeadPolicy.sell_rule`) is refused before any game is played or any cached row is used."""
+    rule = getattr(model.policy, "sell_rule", None)
+    if rule is not None:
+        raise SystemExit(f"{where}: arm {ARM} plays the network's own choices; this policy has sell_rule {rule!r}")
+
+
+def cached_games(path: Path, ident: dict) -> dict[int, dict]:
+    """The reusable lines of a checkpoint file, by deal (a repeated deal keeps its last line)."""
+    done: dict[int, dict] = {}
+    if not path.exists():
+        return done
+    for i, line in enumerate(open(path)):
+        if not line.strip():
+            continue
+        try:
+            d = json.loads(line)
+        except json.JSONDecodeError as e:
+            raise SystemExit(f"{path} line {i + 1} is not a whole JSON line ({e}); the cell cannot be resumed: restart "
+                             f"the whole --out from its deal list into a new --out") from None
+        if d.get("thresholds") == THRESHOLDS and d.get("identity") == ident:
+            if any(k not in d for k in GAME_STREAMS):
+                raise SystemExit(f"{path}: cached games without the recorder streams; use a new --out")
+            done[d["row"]["seed"]] = d
+        elif d.get("thresholds") == THRESHOLDS:
+            raise SystemExit(f"{path}: cached games from another model, engine, flags or thresholds; use a new --out")
+    return done
+
+
+def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
+    """One copy over a deal range, in order, on one env. `job` is (agent, n, offset); `source` gives the model path,
+    the env flags, the trained obs version and the joker-order setting. With `ckpt`, each finished game is appended to
+    <ckpt>/<agent>_V3<tag>.jsonl and a restart skips the deals already there."""
+    from sb3_contrib import MaskablePPO
+
+    import native_eval as ne
+    agent, n, offset = job
+    model_path, flags = source["model"], dict(source["flags"])
+    if flags.get("obs_version") != "v3":
+        raise SystemExit(f"{agent}: the native route scores obs v3 copies only (obs {flags.get('obs_version', 'v1')})")
+    joker_order = bool(source.get("joker_order", True))
+    ident = identity(model_path, flags, source["trained_obs_version"], joker_order)
+    path = None if not ckpt else Path(ckpt) / f"{agent}_{ARM}{tag}.jsonl"
+    done: dict[int, dict] = {}
+    if path is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        done = cached_games(path, ident)
+    model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
+    refuse_scripted_policy(model, f"{agent} {ARM} {model_path}")
+    env, rec, mech, jo = reader_stack(ne.make_env(**flags), f"v3_play {agent} {ARM}", joker_order)
+    rows, events, hand_events = [], [], []
+    extra: dict[str, list] = {k: [] for k in GAME_STREAMS}
+    t0 = time.perf_counter()
+    seconds = sum(d.get("seconds", 0.0) for d in done.values())
+    for seed in range(offset, offset + n):
+        if seed in done:
+            rows.append(done[seed]["row"])
+            events += done[seed]["events"]
+            hand_events += done[seed].get("hand_events", [])
+            for k in extra:
+                extra[k] += done[seed][k]
+            continue
+        t1, ev = time.perf_counter(), []
+        env.events = []
+        row = play_game(env, model, seed, ev)
+        got = {**rec.streams(), "af_changes": [], "af_sales": [], "mech": [mech.game_row(seed)],
+               "joker_order": [] if jo is None else list(jo.rows)}
+        rows.append(row)
+        events += ev
+        hand_events += env.events
+        for k in extra:
+            extra[k] += got[k]
+        if path is not None:
+            with open(path, "a") as f:
+                f.write(json.dumps({"thresholds": THRESHOLDS, "identity": ident, "row": row, "events": ev,
+                                    "hand_events": env.events, **got, "seconds": time.perf_counter() - t1}) + "\n")
+    return {"agent": agent, "arm": ARM, "model": model_path, "identity": ident, "rows": rows, "events": events,
+            "hand_events": hand_events, "offers": [], "offer_log": False, "ao_log": [], "lh_log": [], **extra,
+            "seconds": seconds + time.perf_counter() - t0}
+
+
+def _run_job_ckpt(args: tuple) -> dict:
+    return run_job(*args)
+
+
+def chunk_jobs(jobs: list[tuple], chunks: int) -> list[tuple[tuple, str]]:
+    """(job, tag) pairs: each (agent, n, offset) split into `chunks` contiguous deal ranges (larger first); 1 keeps it
+    whole and untagged."""
+    out = []
+    for agent, n, offset in jobs:
+        k = max(1, min(chunks, n))
+        if k == 1:
+            out.append(((agent, n, offset), ""))
+            continue
+        start = 0
+        for c in range(k):
+            size = n // k + (1 if c < n % k else 0)
+            out.append(((agent, size, offset + start), f"_part{c}of{k}"))
+            start += size
+    return out
+
+
+def merge_chunks(results: list[dict]) -> list[dict]:
+    """One result per copy, in first-seen order: rows sorted by deal, each stream in its games' deal order (stable)."""
+    merged: dict[str, dict] = {}
+    for r in results:
+        if r["agent"] not in merged:
+            merged[r["agent"]] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS}}
+            continue
+        m = merged[r["agent"]]
+        if m["identity"] != r["identity"]:
+            raise SystemExit(f"{r['agent']}: chunks played by different models, engines or flags")
+        m["rows"] += r["rows"]
+        for k in STREAMS:
+            m[k] += r.get(k, [])
+        m["seconds"] += r["seconds"]
+    for m in merged.values():
+        order = {x["seed"]: i for i, x in enumerate(sorted(m["rows"], key=lambda x: x["seed"]))}
+        m["rows"].sort(key=lambda x: x["seed"])
+        for k in STREAMS:
+            m[k].sort(key=lambda e: order.get(e["seed"], 0))
+    return list(merged.values())

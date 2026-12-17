@@ -1,0 +1,28 @@
+# run 2026-12-18 05:10 SGT; old = git archive 50f606de (scripts/, native/), new = this worktree
+## old_c1 vs new_c1
+same ckpt/a2drv_s1_V3.jsonl (5541477 chars)
+same results.json (5476667 chars)
+same summary.json (7678 chars)
+same v3_eval.json (1352 chars)
+coverage {"games": 50, "shop_visits": 731, "rerolls": 545, "joker_buys": 385, "planet_buys": 0, "pack_picks": 143, "packs_opened": 421, "interest": 731, "events": 3170, "hand_events": 2, "joker_order": 1812, "hands": 1812, "blinds": 781}
+IDENTICAL
+## old_c4 vs new_c4
+same ckpt/a2drv_s1_V3_part0of4.jsonl (1415207 chars)
+same ckpt/a2drv_s1_V3_part1of4.jsonl (1398688 chars)
+same ckpt/a2drv_s1_V3_part2of4.jsonl (1329897 chars)
+same ckpt/a2drv_s1_V3_part3of4.jsonl (1397682 chars)
+same results.json (5476667 chars)
+same summary.json (7678 chars)
+same v3_eval.json (1352 chars)
+coverage {"games": 50, "shop_visits": 731, "rerolls": 545, "joker_buys": 385, "planet_buys": 0, "pack_picks": 143, "packs_opened": 421, "interest": 731, "events": 3170, "hand_events": 2, "joker_order": 1812, "hands": 1812, "blinds": 781}
+IDENTICAL
+## old_c4 vs resume (old_c4 with its last 6 lines per checkpoint file cut, finished by the new path)
+same ckpt/a2drv_s1_V3_part0of4.jsonl (1415207 chars)
+same ckpt/a2drv_s1_V3_part1of4.jsonl (1398688 chars)
+same ckpt/a2drv_s1_V3_part2of4.jsonl (1329897 chars)
+same ckpt/a2drv_s1_V3_part3of4.jsonl (1397682 chars)
+same results.json (5476667 chars)
+same summary.json (7678 chars)
+same v3_eval.json (1352 chars)
+coverage {"games": 50, "shop_visits": 731, "rerolls": 545, "joker_buys": 385, "planet_buys": 0, "pack_picks": 143, "packs_opened": 421, "interest": 731, "events": 3170, "hand_events": 2, "joker_order": 1812, "hands": 1812, "blinds": 781}
+IDENTICAL

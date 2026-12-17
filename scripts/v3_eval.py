@@ -23,17 +23,17 @@ mechanics row's version, so a restart after an edit to the recorder is refused b
   reproduce, accepted at one value only), `ARM_ARG` (the arm) and `TRAIN_ARGS` (training-only, knowingly ignored).
   Refused: a missing or unreadable manifest, a manifest arg in none of the tables or a fixed arg at another value, a
   joker layer with no arm, a non-native run, launch and recovery entries that disagree on a flag, a fixed arg, the
-  joker layer or the obs version (rust_shop_panel.manifest_obs_version), a v2 digest that is not this checkout's
+  joker layer or the obs version (v3_play.manifest_obs_version), a v2 digest that is not this checkout's
   (`public_view.digest`), an obs v3 run without its reward or visit cap, copies with different arms or flags, two
   copies with one name, a flag `native_env.NativeEnv` does not take, and a model zip that is unreadable or saved with a
-  sell rule (A7: the worker refuses a loaded policy with one too, `rust_shop_panel.refuse_scripted_policy`).
+  sell rule (A7: the worker refuses a loaded policy with one too, `v3_play.refuse_scripted_policy`).
 - Deals. V3_DEV 1100000-1100999, V3_CONF_1 1200000-1200999, V3_CONF_2 1300000-1300999; `--n N` plays the first N.
   V3_SMOKE 1400000-1400999 is for the smoke of a real job (`notes/minimum_tests.md` item 2, about 10 deals with
   `--n 10`), never a result: no panel, test, training stream or data file names a deal in it (checked 17 Dec 2026
   against the code, notes, `data/` and `runs/`; the tests' own deals are 1097000-1099031 and training deals are named
   `TRAIN<K>x<worker>_<episode>`).
-- Games. rust_shop_panel.run_job with the copy as its `source` (the job, checkpoint, resume and identity code of every
-  panel): `DIR/ckpt/<copy>_<arm>[_partKofM].jsonl`, then `DIR/results.json` (thresholds, seed_offset, n, results), so
+- Games. v3_play.run_job with the copy as its `source` (the play loop, checkpoint, resume and identity; no script
+  acts in the game): `DIR/ckpt/<copy>_<arm>[_partKofM].jsonl`, then `DIR/results.json` (thresholds, seed_offset, n, results), so
   ao_check.py and finalize_panel.py read it as any panel output. `DIR/v3_eval.json` pins the block, n and the copies'
   model sha256s and the training module sha256 of every manifest entry (launch, then each recovery); a restart with
   anything else is refused.
@@ -75,17 +75,15 @@ import statistics
 import sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import asdict
 from pathlib import Path
 
 import gymnasium as gym
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import rust_shop_panel as rsp  # noqa: E402
+import v3_play  # noqa: E402
+from arm_records import ARM_BY_JOKER_LAYER  # noqa: E402
 from v3_shapes import V3_HAND  # noqa: E402
 
-# The training manifest's --joker-layer -> the evaluation arm (rust_scripted_shop.V3_ARMS). Any other value is refused.
-ARM_BY_JOKER_LAYER = {"ao1": "V3AO1", None: "V3"}
 BLOCKS = {"V3_DEV": 1_100_000, "V3_CONF_1": 1_200_000, "V3_CONF_2": 1_300_000,
           "V3_SMOKE": 1_400_000}                       # smoke runs only (module docstring), never a result
 BLOCK_SIZE = 1000
@@ -187,7 +185,6 @@ class MechanicsWrapper(gym.Wrapper):
     def _count(self, rw, a: int) -> None:
         from jackdaw.env import ActionType
 
-        import rust_scripted_shop as rss
         import rust_shop_state as rs3
         table = rw.action_table
         if a >= len(table):
@@ -209,7 +206,7 @@ class MechanicsWrapper(gym.Wrapper):
             return
         pool = rs3.snapshot_of(rw.cache).raw.get(area) or []
         e = fa.entity_target
-        key, kind = rss.item(pool[e]) if e is not None and e < len(pool) else ("", "")
+        key, kind = v3_play.item(pool[e]) if e is not None and e < len(pool) else ("", "")
         if t == OPEN_BOOSTER:
             self.packs[pack_kind(key)] += 1
         elif t == USE_CONSUMABLE:
@@ -233,7 +230,7 @@ def pack_kind(key: str) -> str:
 
 # ------------------------------------------------------------------------------------------------------- copies
 def copy_name(model: Path, obs_version: str) -> str:
-    run = rsp.training_run_dir(str(model), Path("/")).name
+    run = v3_play.training_run_dir(str(model), Path("/")).name
     return f"{run}+ov2" if obs_version == "v2" else run
 
 
@@ -344,7 +341,7 @@ def copy_spec(model: Path) -> dict:
     model = model.resolve()
     if not model.is_file():
         raise SystemExit(f"{model}: no such model file")
-    mp = rsp.training_run_dir(str(model), Path("/")) / "manifest.json"
+    mp = v3_play.training_run_dir(str(model), Path("/")) / "manifest.json"
     if not mp.is_file():
         raise SystemExit(f"{model}: no training manifest {mp}")
     try:
@@ -365,13 +362,13 @@ def copy_spec(model: Path) -> dict:
     if arm != "V3":                                         # unit 6.3, decision 3: a consequence of retiring AO
         raise SystemExit(f"{model}: joker layer {first[ARM_ARG]!r} (arm {arm}): AO is a script the native scoring route "
                          f"does not run; v3_eval on this checkout scores no-reorder (V3) copies only (owner, 16 Dec 2026)")
-    trained = rsp.manifest_obs_version(str(model))         # args and engine agree in every entry, one version
+    trained = v3_play.manifest_obs_version(str(model))     # args and engine agree in every entry, one version
     check_engine(model, entries)
     if trained != "v3":
         raise SystemExit(f"{model}: trained on obs {trained}; the native scoring route scores obs v3 copies only")
     flags = env_flags(m["args"])
     check_make_env(flags)
-    if (rule := saved_sell_rule(model)) is not None:       # A7; rust_shop_panel.run_job checks the loaded policy too
+    if (rule := saved_sell_rule(model)) is not None:       # A7; v3_play.run_job checks the loaded policy too
         raise SystemExit(f"{model}: arm {arm} plays the network's own choices; this policy has sell_rule {rule!r}")
     return {"name": copy_name(model, trained), "arm": arm, "model": str(model), "flags": flags, "trained_obs_version": trained,
             "route": "native", "training_module_sha256s": [(e.get("engine") or {}).get("module_sha256") for e in entries],
@@ -428,7 +425,6 @@ def pin_doc(specs: list[dict], block: str, n: int, joker_order: bool = True) -> 
 
 def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_threads: int = 1, chunks: int = 1,
          mp_context=None, joker_order: bool = True) -> dict:
-    import rust_scripted_shop as rss
     from machine import cap_torch_threads
     if block not in BLOCKS:
         raise SystemExit(f"block {block} not in {sorted(BLOCKS)}")
@@ -437,16 +433,15 @@ def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_
     offset = BLOCKS[block]
     arm = one_arm(s["arm"] for s in specs)
     pin(out, pin_doc(specs, block, n, joker_order))
-    th = asdict(rss.THRESHOLDS)
-    jobs = [(s["name"], arm, n, offset, th) for s in specs]
-    src = {s["name"]: {**{k: s[k] for k in ("model", "flags", "trained_obs_version", "route")},
-                       "joker_order": bool(joker_order)} for s in specs}
+    jobs = [(s["name"], n, offset) for s in specs]
+    src = {s["name"]: {**{k: s[k] for k in ("model", "flags", "trained_obs_version")}, "joker_order": bool(joker_order)}
+           for s in specs}
     ckpt = str(out / "ckpt")
-    tasks = [(j, ckpt, t, False, False, None, src[j[0]]) for j, t in rsp.chunk_jobs(jobs, chunks)]
+    tasks = [(j, ckpt, t, src[j[0]]) for j, t in v3_play.chunk_jobs(jobs, chunks)]
     with ProcessPoolExecutor(workers, mp_context=mp_context, initializer=cap_torch_threads,
                              initargs=(worker_threads,)) as pool:
-        results = rsp.merge_chunks(list(pool.map(rsp._run_job_ckpt, tasks)))   # noqa: SLF001
-    data = {"thresholds": th, "seed_offset": offset, "n": n, "block": block, "results": results}
+        results = v3_play.merge_chunks(list(pool.map(v3_play._run_job_ckpt, tasks)))   # noqa: SLF001
+    data = {"thresholds": v3_play.THRESHOLDS, "seed_offset": offset, "n": n, "block": block, "results": results}
     tmp = out / ".results.json.tmp"
     tmp.write_text(json.dumps(data))
     tmp.replace(out / "results.json")
