@@ -1,7 +1,7 @@
 # Branch cleanup (17 Dec 2026)
 
-Status: **done, 17 Dec 2026, 19:49-19:53 SGT.** The owner approved every recommendation ("agree with all your
-recommendations, proceed"). Origin went from 80 branches to 9. Results and checks are at the end.
+Status: **done, 17 Dec 2026, 19:49-20:25 SGT.** The owner approved every recommendation ("agree with all your
+recommendations, proceed"). Origin went from 80 branches to 7. Results and checks are at the end.
 
 ## Why
 
@@ -131,3 +131,20 @@ Noticed while building this plan, not acted on:
   It also found this README stale and the log uncommitted; this commit fixes both. Still open: the record lives on
   `t3/prune-git-branches`, not on `main`, so the README path named in the tag messages exists only there until that
   branch is merged.
+
+### Close-out (owner: "ok do that", about 20:15 SGT)
+
+- **Batch 5, `v3-night2`.** It passed the finished-worktree rule: its tip is on `main`, its checkout (an old session's
+  scratch folder under `/private/tmp`) had only `__pycache__`, nothing had it open, and its owning thread (the Mac
+  home thread) was settled first. Worktree, local branch and origin branch removed; all six checks passed.
+- **This record lands on `main`** as a plain merge of `t3/prune-git-branches`. Then that branch is deleted from
+  origin, and its worktree and local branch are removed last, so the README path named in the archive tags exists on
+  `main`.
+- **Still on origin (7):** `main`, `jackdaw-rust-upgrade`, `a2-two-step-tarot`, `v3.1-build`, plus three that fail
+  the finished-worktree rule's first condition and stay until their commits land:
+  - `v3-a2`: 2 commits not on `main` (the A2 recipe test, skip tags in `v3_eval`). Both are inside
+    `a2-two-step-tarot`, so it can go once that branch merges into `main`. Its checkout is in the same `/private/tmp`
+    scratch folder.
+  - `v3-a2-run`: 2 commits on no other branch (README and lab-notebook links to the private claude.ai pages, 15 Dec).
+  - `v3-skip-watch`: 2 commits on no other branch (the skip watch of A2's blind skips, 15 Dec).
+  Their threads (A2 build, skip-tag watch) are finished but not settled.
