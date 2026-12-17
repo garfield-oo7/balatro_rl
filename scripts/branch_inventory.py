@@ -27,8 +27,9 @@ from datetime import datetime, timedelta, timezone
 DURABLE = ("main", "jackdaw-rust-upgrade")
 DURABLE_REMOTE = tuple(f"origin/{b}" for b in DURABLE)
 SGT = timezone(timedelta(hours=8))
-TEXT_GLOBS = ("notes/**/*.md", "notes/**/*.tsv", "notes/**/*.txt", "notes/**/*.json",
-              "data/*.csv", "data/*.tsv", "README.md", "AGENTS.md")
+# git pathspec "*" also matches "/", so "notes/*.md" covers every depth; "notes/**/*.md" would skip notes/x.md.
+TEXT_GLOBS = ("notes/*.md", "notes/*.tsv", "notes/*.txt", "notes/*.json", "data/*.csv", "data/*.tsv",
+              "data/*.json", "site/*.html", "site/*.md", "README.md", "AGENTS.md")
 
 
 def git(*args):
