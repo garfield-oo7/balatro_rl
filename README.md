@@ -11,12 +11,12 @@ plus a from-zero RL primer. Start with this file, then read in order.
 | [04_game_interface_and_platforms.md](04_game_interface_and_platforms.md) | How to connect code to the game; what your Mac / Windows / iOS devices can and cannot do | Before setup |
 | [05_recommended_roadmap.md](05_recommended_roadmap.md) | End goal, phased plan with exit criteria, timeline, how to contribute | Before starting |
 
-| [site/project_overview.html](site/project_overview.html) | Visual project map: system diagram, phase ladder with status, decisions, folder map, next steps | To see where things stand |
+| [site/project_overview.html](site/project_overview.html) | Visual project map: system diagram, phase ladder with status, decisions, folder map, next steps | The October 2026 plan (historical; current state: `notes/decisions/handoff.md`) |
 | [site/training_loop.html](site/training_loop.html) | How a training run works: the command, the rollout/update loop, what the network sees, one episode with its rewards, seeds, the log, the outputs | When you want to see what a run is doing |
 | [site/results_dashboard.html](site/results_dashboard.html) | Results page: learning curves, diagnostics, 300-seed evaluation; regenerate with `scripts/build_results_page.py` | After each run |
 | [site/step1_simulator.html](site/step1_simulator.html) | The jackdaw simulator explained visually (observations, 21 actions, masks, reward, validation) and the Level-1 experiment step by step | Before writing Phase 1 code |
 
-Published copies: the tailnet pages below are the published copies from 24 Oct 2026 (owner's call). The claude.ai copies here were last updated on 20 Oct 2026 and are kept as an archive:
+Published copies: since 15 Dec 2026 the lab notebook and the results page are republished as private claude.ai artifacts after each run (`notes/decisions/v3/decisions.md`). The claude.ai copies below were last updated on 20 Oct 2026 and are kept as an archive:
 - RL primer: https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA
 - Project map: https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE
 - First step (simulator): https://claude.ai/artifact/5aUU7ijLe33RNwtnhG39AH
@@ -24,16 +24,7 @@ Published copies: the tailnet pages below are the published copies from 24 Oct 2
 - Results page (training curves, diagnostics, evaluation on the 300-seed panel): https://claude.ai/artifact/BRBSgGnNmdxBeMDYm3ystj
 - The training loop (how a run works, visually): https://claude.ai/artifact/VGnRMZzW6zseoua4rcxjed
 
-Live copies on the tailnet, the published copies (the Linux box serves `site/` as it is on disk, so these show the
-latest rebuild without a republish; reachable from any device signed into the Tailscale account):
-- Index of all pages: http://lostcase.taile462c1.ts.net:8080/
-- Results page: http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
-- Lab notebook: http://lostcase.taile462c1.ts.net:8080/lab_notebook.html
-- How it is served: a user-level systemd service `balatro-site` runs `python -m http.server 8090`
-  bound to localhost on `site/`, and `tailscale serve --bg --http=8080 http://127.0.0.1:8090`
-  exposes it to the tailnet only. Both survive reboots (linger is on). Tailscale 1.104's own
-  directory handler returned 404 for every file, hence the proxy. To stop:
-  `tailscale serve --http=8080 off` and `systemctl --user disable --now balatro-site`.
+The tailnet copies, which the Linux box served from `site/`, stopped when that box was retired on 13 Dec 2026.
 
 ## Results so far (Red Deck, White Stake, 300 held-out seeds)
 
@@ -130,72 +121,30 @@ Source data in `data/`; reproduce with the scripts above.
 | Script | What it does |
 |---|---|
 | `scripts/sim_smoke.py [seconds]` | Random agent in jackdaw; prints steps/s and the observation/action spaces |
-| `scripts/train_ppo_baseline.py --timesteps N --run-name NAME` | MaskablePPO on jackdaw's env (RunWrapper reward and the full 218-combo table by default; `--hand-features` adds the hand-summary observation; `--legacy-encoding` for runs 01–03's table, `--raw` for jackdaw's reward); logs to `runs/NAME/tb`; `--subproc` for one process per env (twice the steps/s of the default on the Linux box); the learner runs on the CPU on both machines (`--device cpu`, the default) |
+| `scripts/train_ppo_baseline.py --timesteps N --run-name NAME` | MaskablePPO on jackdaw's env (RunWrapper reward and the full 218-combo table by default; `--hand-features` adds the hand-summary observation; `--legacy-encoding` for runs 01–03's table, `--raw` for jackdaw's reward); logs to `runs/NAME/tb`; `--subproc` for one process per env; the learner runs on the CPU (`--device cpu`, the default) |
 | `scripts/evaluate.py --seeds N [--model runs/NAME/final.zip]` | Fixed-seed panel: random vs trained model, with confidence intervals and a dead-end count |
 | `scripts/train_ppo_baseline.py ... --resume runs/NAME/ckpt/ppo_K_steps.zip` | Continues a run from a checkpoint up to `--timesteps` total, same folder and TensorBoard log |
 | `scripts/export_tb_curves.py NAME [NAME ...]` | Exports a run's TensorBoard scalars into `data/training_curves.csv` (replaces that run's rows) |
+| `scripts/v3_train.py`, `scripts/v3_eval.py` | The current v3 recipe: training (through `train_ppo_baseline.py`) and V3_DEV / panel evaluation; their usage lines are in the docstrings |
 | `scripts/build_results_page.py` | Rebuilds `site/results_dashboard.html` from `data/*.csv` |
 | `scripts/baselines.py --policy {greedy,greedy-discard,lookahead} --seeds 300 --workers 8` | Scripted hand-play baselines on the panel (no shop); `record_baselines.py` copies them into the data CSVs (entry 15) |
-| `scripts/diagnose_shop.py --model runs/NAME/final.zip --seeds 50` | What the policy does between blinds: purchases by card set, rerolls, money kept, jokers held per ante |
 | `scripts/diagnose_hand_play.py --model runs/NAME/final.zip --seeds 50` | Scores every playable combo at each PlayHand decision; how often the agent played the best hand it held (notebook entry 14) |
-| `scripts/nopeek_check.py runs/NAME/final.zip --scored-menu --out data/nopeek/NAME.csv` | Plays the panel with the observation scored on the game's rng copy (as trained) and on an independent rng; measures how much a model relies on seeing random rolls early (notebook entry 20) |
-| `scripts/run_endings.py runs/NAME/final.zip --honest-menu --out CSV` | Which blind each panel run ends on (face-down bosses vs the rest) and which shop/pack actions the model uses (entry 22) |
-| `scripts/facedown_play.py runs/NAME/final.zip --honest-menu` | With face-down cards in hand: how often the model plays one, by boss (entry 22) |
 | `scripts/scripted_shop.py --arms A B C D --workers 12 --record` | Scripted shop baseline: rule-based shop and pack phases (joker value = score with minus without, on hands dealt from the current deck) with a model's hand play; arms A–D, arm A must reproduce the model's recorded rows; `--pilot` for firing rates on non-panel seeds (entry 24); `--run run08 --versus run07` for other recipes' models and the paired comparison (entry 27) |
 | `scripts/failure_analysis.py --run run07 --workers 12` | Why scripted-shop runs end: replays each recorded shop C game and, at the blind it died on, tests other hand players from the same position and the board's ceiling; per-ante-band readouts (entry 27) |
 | `scripts/board_matched.py --fatal run07 --players run08 run07 --workers 6` | Board-matched hand play (run08 readout 2b): other models replay the blind each recorded shop C game died on, from its first hand with the same deck order; share cleared greedy and sampled, paired per blind (entry 27) |
 | `scripts/lookahead_shop_panel.py --players lookahead greedy --arms A C --out DIR [--record]` | Step 0 of the run09 campaign: a scripted hand player (lookahead, greedy, greedy-discard) with scripted shop C on the panel, paired against the recorded run07/run08 + C rows; greedy + A is the harness check; `--pilot` for timing; `--record-from DIR` writes the rows (entry 30) |
-| `scripts/campaign_launch.sh` | The run09/run10 campaign launcher: trains the pre-registered seeds one after the other on the Linux box (arm B, then arm A as amended, then run10; notes/decisions/run09_preregistration.md, run10_preregistration.md, amendments in run09_campaign.tsv) |
 | `scripts/reevaluate.py --workers 12` | Replays every recorded agent on the installed jackdaw with its recorded flags; writes `data/jackdaw_<commit>/` (summary, histogram, per-seed blinds) and leaves the old rows alone (entry 21) |
-| `scripts/bounds_field_check.py runs/NAME/final.zip --scored-menu --seeds 300` | On a model's own panel games, checks the engine's score for each play against the honest lower/upper bounds (run07, `--honest-menu`); any unexplained play is a bug |
 | `scripts/machine.py` | Prints what this machine can run: physical cores, available memory and the `--workers` default the panel scripts use (audit note of 19 Oct 2026) |
-| `scripts/sync_machines.sh pull|push user@host [--go]` | Moves the git-ignored artefacts (`runs/`, `logs/`, `runs_*.log`, `.claude/skills/`) between the MacBook and the Linux box; dry run unless `--go`; never the venv |
-| `.balatro/bin/python -m pytest tests/` | Wrapper regression tests (dead-end guard) |
-
-TensorBoard: `.balatro/bin/tensorboard --logdir runs` then open http://localhost:6006.
+| `.venvs/<env>/bin/python -m pytest -q` | The test suite, in the environment AGENTS.md "Setup" names for the current engine |
 
 GitHub (private): https://github.com/garfield-oo7/balatro_rl
 
-## Python environment and the two machines
+## Python environment
 
-A Python 3.13 virtual environment lives at `.balatro/` (created with uv; every package pinned in
-[requirements.txt](requirements.txt), the same versions on both machines).
-
-```bash
-source .balatro/bin/activate
-```
-
-Re-create from scratch (either machine):
-
-```bash
-uv venv .balatro --python 3.13 && uv pip install --python .balatro/bin/python -r requirements.txt
-.balatro/bin/python scripts/machine.py            # cores, memory, the --workers default here
-```
-
-The project runs on two machines and hands off between them: the MacBook (M5 Pro, 15 cores, 24 GB,
-runs 01–08 trained there) and a Linux box (Ryzen 7 5825U, 8 cores / 16 threads, 14 GB usable, an
-RTX 3050 that the project does not use). What is the same and what differs, measured on 19 Oct 2026
-(`notes/decisions/linux_dev_box_audit.md`):
-
-- **Results are the same.** Models trained on one machine replay identically on the other (900 of 900
-  shop C games, entry 27). Everything runs on the CPU on both: the learner's device is `cpu` by default
-  (SB3's `auto` would pick the Linux GPU, which measured no faster for this network and would split the
-  history between CPU and CUDA numerics); evaluation scripts load models with `device="cpu"`.
-- **Code, data and notes travel through git.** Commit on one machine, push, pull on the other. The
-  git-ignored artefacts (`runs/`, `logs/`, `runs_*.log`, `.claude/skills/`) travel with
-  `scripts/sync_machines.sh` (rsync, dry run by default). The venv never travels: rebuild it.
-- **Throughput.** One process per env (`--subproc`) runs run07's recipe at about 1,300 steps/s on the
-  Linux box after the action-table cache of 19 Oct (1,050 before; the Mac trained run07 at 1,150 in one
-  process); the single-process default (`DummyVecEnv`) runs at about 650 there.
-  Two runs side by side each drop to about 475 steps/s on the Linux box (its 8 physical cores are
-  already busy with one run's 8 env workers) and three at once to about 160 each, less than one run
-  alone, so a seed sweep there runs the seeds one after the other; on the Mac three at once cost about 10%.
-- **Memory.** The training script preloads SB3's worker module into the forkserver, so the env workers
-  share one copy of torch: a run08-style run peaks at 2.0 GB instead of 3.8 GB, bit-identical model.
-  Panel scripts take their `--workers` default from `scripts/machine.py` (8 here, where 12 swapped).
-- Linux only: PyPI's torch for Linux is the CUDA build (4.3 GB of unused libraries). The Linux box runs
-  the CPU-only build instead (`torch==2.14.1+cpu`, installed 19 Oct 2026, venv 5.4 GB → 0.96 GB, same
-  numbers on the CPU); the command is in `requirements.txt`.
+The setup is in `AGENTS.md` ("Setup"): one git-ignored Python 3.13 environment per engine version under `.venvs/`,
+built from `requirements-rust.txt`, on the MacBook only. The Linux box is retired (13 Dec 2026); the measurements of
+both machines from 19 Oct 2026 are in `notes/decisions/linux_dev_box_audit.md`. The retired Python engine's setup can
+be rebuilt from `notes/decisions/disk/python_engine/README.md`.
 
 ## Direct answers to the questions you asked
 

@@ -12,9 +12,9 @@ two threads, to find which branch names and unmerged commit SHAs they cite. Run 
 does not). Branches checked out in a worktree are found from `git worktree list`.
 
 Classes:
-  keep            durable (main, jackdaw-rust-upgrade), in a worktree, named by --in-use,
+  keep            durable (main; jackdaw-rust-upgrade too until it was retired on 17 Dec 2026), in a worktree, named by --in-use,
                   or a local branch with commits its upstream lacks
-  merged          every commit is on origin/main or origin/jackdaw-rust-upgrade
+  merged          every commit is on origin/main
   covered         has commits outside the durable branches, but its tip is inside a
                   kept branch, so deleting it loses nothing while that branch stays
   stale-unmerged  has commits no kept branch holds: needs a decision
@@ -24,7 +24,7 @@ import argparse
 import subprocess
 from datetime import datetime, timedelta, timezone
 
-DURABLE = ("main", "jackdaw-rust-upgrade")
+DURABLE = ("main",)
 DURABLE_REMOTE = tuple(f"origin/{b}" for b in DURABLE)
 SGT = timezone(timedelta(hours=8))
 # git pathspec "*" also matches "/", so "notes/*.md" covers every depth; "notes/**/*.md" would skip notes/x.md.
@@ -114,7 +114,6 @@ def main():
     for r in rows:
         r["date_sgt"] = datetime.fromtimestamp(r["ts"], SGT).strftime("%Y-%m-%d %H:%M")
         r["ahead_main"] = count(r["tip"], "--not", "origin/main")
-        r["ahead_jru"] = count(r["tip"], "--not", "origin/jackdaw-rust-upgrade")
         r["unique"] = count(r["tip"], "--not", *DURABLE_REMOTE)
         r["worktree"] = wt.get(r["branch"], "")  # a remote branch counts when its local copy is checked out
         r["in_use"] = "yes" if r["branch"] in a.in_use else ""
@@ -152,7 +151,7 @@ def main():
         r["inside"] = ",".join(o["branch"] for o in stale
                                if r in stale and o is not r and o["kind"] == "remote" and ancestor(r["tip"], o["tip"]))
 
-    cols = ["class", "kind", "branch", "tip", "date_sgt", "author", "ahead_main", "ahead_jru", "unique",
+    cols = ["class", "kind", "branch", "tip", "date_sgt", "author", "ahead_main", "unique",
             "in_durable", "covered_by", "inside", "sha_cited_in", "named_in", "worktree", "in_use",
             "upstream", "track", "subject"]
     order = {"keep": 0, "stale-unmerged": 1, "covered": 2, "merged": 3}
