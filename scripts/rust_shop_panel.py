@@ -105,8 +105,8 @@ class HandEventWrapper(gym.Wrapper):
         return self.env.reset(**kw)
 
     def step(self, action):
-        from balatro_wrappers import run_wrapper_of
-        rw = run_wrapper_of(self.env)
+        from native_eval import RunFace, run_of
+        rw = run_of(self.env)
         if self.exec_log is not None:                # Round 30 (plan 3.6): the executed-action stream
             self.exec_log.append(exec_row(rw, int(action), self.seed, self.n_steps, self.exec_label))
         if rw._phase() == "selecting_hand":  # noqa: SLF001
@@ -114,17 +114,37 @@ class HandEventWrapper(gym.Wrapper):
             fa = table[int(action)] if int(action) < len(table) else None
             t = int(fa.action_type) if fa is not None else -1
             if t in HAND_PHASE_TYPES:
-                g = rw.cache.game
-                pool = list(g.jokers) if t == SELL_JOKER else list(g.consumables)
                 e = fa.entity_target
-                card = pool[e] if e is not None and e < len(pool) else None
-                self.events.append({"seed": self.seed, "ante": int(g.ante), "phase": "selecting_hand",
-                                    "action": HAND_PHASE_TYPES[t], "key": getattr(card, "key", "") or getattr(card, "center_key", ""),
-                                    "edition": str(getattr(card, "edition", "") or ""), "dollars": int(g.dollars),
-                                    "boss": bool(g.blind.boss) if g.blind is not None else False,
+                fields = (snapshot_hand_event if isinstance(rw, RunFace) else game_hand_event)(rw, t, e)
+                self.events.append({"seed": self.seed, "ante": fields["ante"], "phase": "selecting_hand",
+                                    "action": HAND_PHASE_TYPES[t], "key": fields["key"], "edition": fields["edition"],
+                                    "dollars": fields["dollars"], "boss": fields["boss"],
                                     **({"step": self.n_steps} if self.record_step else {})})
         self.n_steps += 1
         return self.env.step(action)
+
+
+def game_hand_event(rw, t: int, e: int | None) -> dict:
+    """A hand event's fields from the Python route's game objects (the RunWrapper's `cache.game`)."""
+    g = rw.cache.game
+    pool = list(g.jokers) if t == SELL_JOKER else list(g.consumables)
+    card = pool[e] if e is not None and e < len(pool) else None
+    return {"ante": int(g.ante), "key": getattr(card, "key", "") or getattr(card, "center_key", ""),
+            "edition": str(getattr(card, "edition", "") or ""), "dollars": int(g.dollars),
+            "boss": bool(g.blind.boss) if g.blind is not None else False}
+
+
+def snapshot_hand_event(rw, t: int, e: int | None) -> dict:
+    """The same fields from the decision's snapshot dict (the native face, adapter_design.md section 1): the card's
+    `center` and its edition's type as `blind_recorder` writes it."""
+    import blind_recorder as br
+    import rust_shop_state as rs3
+    d = rs3.snapshot_of(rw.cache).d
+    pool = d["areas"]["jokers"] if t == SELL_JOKER else d["areas"]["consumables"]
+    card = pool[e] if e is not None and e < len(pool) else {}
+    return {"ante": int(d["round_resets"]["ante"]), "key": str(card.get("center") or ""),
+            "edition": br._edition(card.get("edition")), "dollars": int(d["game"]["dollars"]),  # noqa: SLF001
+            "boss": bool((d.get("blind") or {}).get("boss", False))}
 
 
 SKIP_BLIND, REDEEM_VOUCHER = 3, 12

@@ -279,3 +279,32 @@ loses early): play took 0.10 s a game, and a full search of every hand with up t
 raises `FULL_MAX` to 8 only below about 15%, so it stays 6 and the shortcut carries 7 and 8 jokers. Even at 6 the
 check adds about a quarter to these games' play time (model calls included, process start and model load not). A
 stronger model holds more jokers for longer, so these shares are a floor. Unit 6.4 decides the rule.
+
+## Unit 6.2 as built (17 Dec)
+
+`scripts/native_eval.py`: `RunFace`, `FaceGame`, `FaceCache`, `make_env`, `run_of`, `engine_block`. The seven call
+sites call `native_eval.run_of`, and `play_seed` and `CrashCaptureWrapper` read `_inner` with `getattr`.
+
+**Two choices the design left open.**
+- **`run_of` on the Python route.** When no face is in the stack, it calls `balatro_wrappers.run_wrapper_of(env)` at
+  call time, so closed-round code and the tests that stub or patch `run_wrapper_of` behave as before
+  (`test_round29.py:1667`, `test_round30.py:652`). On the native route it imports no Python-route module.
+- **`HandEventWrapper` on two routes.** It reads the snapshot dict under the face (`snapshot_hand_event`: `center`,
+  `blind_recorder._edition`, `round_resets.ante`, `game.dollars`, `blind.boss`). It keeps the old game-object reads
+  on the Python route (`game_hand_event`), so old routes write the same rows.
+
+**What the live env cannot show.** An overflowing board cannot be played in a live env: the observation refresh
+raises OverflowError on the infinite score, as the Python route's `int()` does. So the non-finite `last_score`
+test plays the board in the engine (`_jo_board` with an `action` op) and reads that snapshot through `FaceGame`.
+
+**Checks** (`tests/test_native_eval.py`, 6 passed, no skip):
+- T0: 423 steps on deals 1098520-1098522. Observation, mask, reward, end flags, end info and state hash are equal
+  at every step between `native_eval.make_env` and the trainer's one-env `NativeVecEnv`
+  (`train_ppo_baseline.native_vec_env`). Both are built from one parse of the No-AO launch list.
+- T1: 20 driver games (deals 1098500-1098519; 323 blinds beaten, 756 hands, up to Ante 3 or later) through run_job's
+  reader stack and `play_seed`. `beaten` blinds equal `run/blinds_beaten`, and `hands` rows equal
+  `run/action_counts["PlayHand"]`. `game_end` matches `run/won` and the final phase. The mechanics counts and
+  `agent_steps` equal the crate's.
+- T2: one `hands` row per executed PlayHand, at its step. One mechanics count per executed action. `play_seed`'s
+  trace has one entry per step and ends on the live hash.
+- The non-finite `last_score` and face tests.

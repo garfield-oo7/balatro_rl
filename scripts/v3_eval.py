@@ -108,8 +108,8 @@ class MechanicsWrapper(gym.Wrapper):
         return obs, info
 
     def step(self, action):
-        from balatro_wrappers import run_wrapper_of
-        rw = run_wrapper_of(self.env)
+        from native_eval import run_of
+        rw = run_of(self.env)
         if not rw.scripted:
             self._count(rw, int(action))
             self._hand_size(rw)

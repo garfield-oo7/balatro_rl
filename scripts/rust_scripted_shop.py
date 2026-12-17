@@ -1935,14 +1935,15 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
     AO firing points swap joker 0 right then back left instead of the rule (the blast-radius identity check).
     Round 32: `capture` (a `round32_capture.Capture`) watches the shop and pack decision points; `reset_hash` gets the
     engine hash right after the reset (a route record, kept with the capture on or off)."""
-    from balatro_wrappers import run_wrapper_of
-    inner = run_wrapper_of(env).env._inner  # noqa: SLF001
-    cap = inner._max_steps  # noqa: SLF001
+    from native_eval import run_of
+    inner = getattr(run_of(env).env, "_inner", None)   # the Python route's cap; the native face has none to raise
+    cap = None if inner is None else inner._max_steps  # noqa: SLF001
     try:
         return _play_seed(env, model, ctrl, seed, events, decisions, offers, trace, offer_log, ao_null, lh_sink,
                           capture, reset_hash)
     finally:
-        inner._max_steps = cap  # noqa: SLF001
+        if inner is not None:
+            inner._max_steps = cap  # noqa: SLF001
 
 
 # Round 32: the arm flags the capture's hooks cover (every helper that steps the engine in such an arm is hooked).
@@ -1969,8 +1970,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
     and never acts; rows go to `offers` (plus one "bought" row per joker the player buys, by sort_id), with the live
     game and every generator asserted unchanged around each valuation. `trace` (tests): (step, action, state hash after
     the step) of every step, for the logging on / off identity check."""
-    from balatro_wrappers import run_wrapper_of
-    rw = run_wrapper_of(env)
+    from native_eval import run_of
+    rw = run_of(env)
     ctrl.admit(seed)                                 # Round 30 r1 finding 8: no reset of a deal outside the admission
     if capture is not None:                          # Round 32: only arms whose engine-stepping helpers are hooked
         flags = {k for k, v in ARMS[ctrl.arm].items() if v}
