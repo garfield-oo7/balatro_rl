@@ -154,3 +154,32 @@ Per the owner's decision ("let's go with this approach and then see what happens
   - `4w jo=True` (`n=200`): Default `8.17 g/s e2e` (`10.10` steady) vs `--fast-amx` **`10.56 g/s e2e` (`13.27` steady, `+31%` steady-state even before `rust-sim-turbo`)**.
   - `4w jo=False` (`n=200`): Default `12.09 g/s e2e` (`15.59` steady) vs `--fast-amx` **`13.51 g/s e2e` (`17.30` steady)**.
 - **Test suite & pins:** `115 passed, 1 skipped` (`test_v3_eval_perf.py`, `test_v3_eval.py`, `test_v3_play.py`, `test_ao_rule.py`, `test_jackdaw_pin.py`, `test_native_eval.py`); `gzip_data_csv.py check` PASS; `native_eval.code_pins()` and `public_view.digest()` unchanged.
+
+---
+
+## 7. Combined Results After `rust-sim-turbo` Merged to `main` (`23de550f`, 2026-12-18 23:16 SGT)
+
+Merged `main` (`23de550f`, containing both `m5-train-turbo` and `rust-sim-turbo` on jackdaw `02635fb9`) into `eval-turbo` with zero conflicts. Post-merge profiling also surfaced and eliminated 1,140 redundant 47 KB JSON expansions per 40 deals caused by `bool(d.get("areas"))` in `blind_recorder.board` falling through to `_LazyAreasDict.__len__()` (fixed via `__bool__` on `_LazyAreasDict` and `_LazySnapDict`).
+
+### Apples-to-Apples Throughput (`v3_0_short_s1`, AC Power, idle load `2.4–2.9`, capped `<= 4` cores)
+
+| Mode | Original Baseline `692c4959` | `main` (`rust-sim-turbo` only) | `rust-sim-turbo` + `eval-turbo` Default | `rust-sim-turbo` + `eval-turbo --fast-amx` | Total Speedup vs. `692c4959` |
+|---|---:|---:|---:|---:|---:|
+| **`1w`, `jo=True` (`n=40`, steady / e2e)** | 4.56 / 3.86 g/s | 5.72 / 4.96 g/s | **9.50 / 7.47 g/s** (`1.66×` over `main`) | **13.12 / 9.70 g/s** (`2.29×` over `main`) | **2.88×** steady / **2.51×** e2e |
+| **`1w`, `jo=False` (`n=40`, steady / e2e)** | 5.65 / 5.18 g/s | 8.02 / 6.64 g/s | **18.08 / 12.19 g/s** (`2.25×` over `main`) | **23.95 / 14.54 g/s** (`2.99×` over `main`) | **4.24×** steady / **2.81×** e2e |
+| **`4w`, `jo=True` (`n=200`, steady / e2e)** | ~13.0 / 11.05 g/s | 19.73 / 16.38 g/s | **34.59 / 25.81 g/s** (`1.75×` over `main`) | **44.17 / 31.09 g/s** (`2.24×` over `main`) | **3.40×** steady / **2.81×** e2e |
+| **`4w`, `jo=False` (`n=200`, steady / e2e)** | ~18.0 / 14.01 g/s | 25.33 / 20.37 g/s | **52.29 / 37.23 g/s** (`2.06×` over `main`) | **81.31 / 50.12 g/s** (`3.21×` over `main`) | **4.52×** steady / **3.58×** e2e |
+
+### 3-Way 200-Deal Parity & Post-Combined Profile (`40` deals, `1w`, `--fast-amx`, `jo=True`)
+- **200-deal 3-way parity (`main` vs `eval-turbo Default` vs `eval-turbo --fast-amx`):** `results.json` and `summary.json` are **100% byte-for-byte identical** across all three (`ao_check` PASS on every run).
+- **Where the remaining `3.363s` / 40 deals goes (`jo=True`, down from `8.78s` at `692c4959`):**
+  - Rust `replay_play_orders`: `1.029s` (**30.6%**) — joker-order check only (`0.00s` when `--no-joker-order`)
+  - Rust `snapshot` (4,726 calls): `0.696s` (**20.7%**)
+  - `--fast-amx` neural inference (5,403 steps): `0.359s` (**10.7%**, down from `1.80s` baseline)
+  - Rust `state_hash` (1,371 calls): `0.254s` (**7.6%**)
+  - Rust `step` (5,403 steps): `0.185s` (**5.5%**, **6.9× faster** than baseline `1.28s`!)
+  - Python `json.raw_decode` (4,728 calls): `0.106s` (**3.2%**, down from `1.92s` `json.loads` + `from_json` — **18× faster**!)
+- **Projected M5 Pro 12-worker overnight panel times (`--workers 12 --chunks 4`):**
+  - **Baseline `4w` (`10.24–11.05 g/s`):** 3,000-game `V3_DEV` in **~4.5–4.9 min** (`V3_CONF` 9,000 games in **~14–15 min**).
+  - **`rust-sim-turbo` + `eval-turbo` Default (`12w`):** ~90–95 g/s (`jo=True`) → `V3_DEV` in **~32 s** (**~8.8× faster** than baseline `4w`); ~135–145 g/s (`jo=False`) → **~21 s**.
+  - **`rust-sim-turbo` + `eval-turbo --fast-amx` (`12w`):** ~115–120 g/s (`jo=True`) → `V3_DEV` in **~25 s** (**~11× faster** than baseline `4w`, `V3_CONF` 9,000 games in **~75 s**!); ~210–225 g/s (`jo=False`) → **~14 s** (**~20× faster** than baseline `4w`!).

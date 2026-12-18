@@ -458,3 +458,17 @@ def test_fast_amx_end_to_end_play_parity(tmp_path, monkeypatch):
     assert json.dumps(_strip_seconds(fast), sort_keys=True) == json.dumps(_strip_seconds(ref), sort_keys=True)
     assert json.dumps(ve.summarize(fast), sort_keys=True) == json.dumps(ve.summarize(ref), sort_keys=True)
     assert ao_check.failures(fast) == []
+
+
+def test_lazy_snap_dict_bool_avoids_expand():
+    """bool(d['areas']) (used by blind_recorder.board) must not trigger full 47 KB JSON expansion when kept keys exist."""
+    raw = json.dumps({"game": {"dollars": 4}, "areas": {"jokers": [], "deck": [1, 2, 3]}})
+    d = eval_amx._LazySnapDict({"game": {"dollars": 4}, "areas": {"jokers": []}}, raw)  # noqa: SLF001
+    assert bool(d) is True
+    assert bool(d["areas"]) is True
+    assert d._expanded is False  # noqa: SLF001
+    # Empty kept areas dict must still expand to check for stripped area keys like deck
+    raw_only_deck = json.dumps({"game": {"dollars": 4}, "areas": {"deck": [1]}})
+    d2 = eval_amx._LazySnapDict({"game": {"dollars": 4}, "areas": {}}, raw_only_deck)  # noqa: SLF001
+    assert bool(d2["areas"]) is True
+    assert d2._expanded is True  # noqa: SLF001

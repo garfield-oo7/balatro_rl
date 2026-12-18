@@ -678,6 +678,13 @@ class _LazyAreasDict(dict):
             self._parent._expand()
         return super().__iter__()
 
+    def __bool__(self) -> bool:
+        if super().__len__() > 0:
+            return True
+        if not self._parent._expanded:
+            self._parent._expand()
+        return super().__len__() > 0
+
     def __len__(self) -> int:
         if not self._parent._expanded:
             self._parent._expand()
@@ -758,6 +765,13 @@ class _LazySnapDict(dict):
         if not self._expanded:
             self._expand()
         return super().__iter__()
+
+    def __bool__(self) -> bool:
+        if super().__len__() > 0:
+            return True
+        if not self._expanded:
+            self._expand()
+        return super().__len__() > 0
 
     def __len__(self) -> int:
         if not self._expanded:
