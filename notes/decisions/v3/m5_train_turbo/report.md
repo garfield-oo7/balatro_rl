@@ -141,3 +141,13 @@ Measured in isolated scratch (`proto_lever4_accelerators.py`, AC Power, `.venvs/
   - Round 2 (`notes/decisions/advisor/m5_train_turbo_astra_r2.md`): 3 blockers found — all fixed with regression tests (mid-rollout instance mask override recheck on existing getter, `FastCPURolloutActor` `finfo.min` empty-shop mask fill, `float_to_u8_exact` read-only `dst` rejection).
   - Round 3 (`notes/decisions/advisor/m5_train_turbo_astra_r3.md`): 1 remaining blocker found — fixed with unit + end-to-end `collect_rollouts` regression tests (capture original unbound methods at import time and recheck wrapper/base classes and wrapper chain on every step).
   - Round 4 (`notes/decisions/advisor/m5_train_turbo_astra_r4.md`): **`VERDICT: NO BLOCKERS`**.
+
+---
+
+## 6. Owner Decisions (18 Dec 2026)
+
+Approved all four recommendations:
+1. **Merge & push `m5-train-turbo` into `main` now** (exact float32, zero `NO_AO` recipe change, plain merge).
+2. **Drop M5 GPU `fp16` / `bf16` `AMP` and half-precision `h_out`**; stay 100% exact float32 (faster and zero drift).
+3. **Keep `NO_AO` rollout geometry at `8 × 1,024`**; evaluate `16 × 512` only as a separate future recipe after the `NO_AO` baseline completes.
+4. **Overnight multi-copy concurrency:** use **3 copies (`--native-threads 3`)** now (`11,445 st/s` steady, `5.64 GiB`, `0` swap), and re-measure 4 copies once `rust-sim-turbo` lands.
