@@ -1,7 +1,7 @@
 From f03ddd91b0d6ac3a05a741f2db9598ab774e3bd2 Mon Sep 17 00:00:00 2001
 From: garfield-oo7 <agamjyot01@gmail.com>
 Date: Fri, 18 Dec 2026 11:37:11 +0530
-Subject: [PATCH 2/5] perf(core): cut allocations in snapshot::import,
+Subject: [PATCH 02/10] perf(core): cut allocations in snapshot::import,
  canon::digest, and Base::front_for
 
 ---

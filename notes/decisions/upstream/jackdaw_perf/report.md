@@ -1,11 +1,13 @@
-# Upstream `jackdaw` 1.3.0 Performance Audit & Proposed Patches
+# Upstream `jackdaw` 1.3.0 Performance Audit & Proposed Patches (Round 1 + Round 2)
 
 **Date:** 2026-12-18 (SGT)
 **Target upstream repo:** `https://github.com/TylerFlar/jackdaw-balatro`
 **Pinned version / base commit:** `v1.3.0` (`8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975`, 5 Dec 2026)
 **Worktree / branch:** `jackdaw-perf` (from `origin/main` `f1009eb2`)
-**Local jackdaw patch branch:** `perf` (head `34476d3`, 5 commits on top of `8a26e59a`)
-**Review:** Audited by GPT-6.3-Astra (`notes/decisions/advisor/jackdaw_perf_astra_r1.md`); all 3 code blockers and all 4 report/benchmark blockers resolved below.
+**Local jackdaw patch branch:** `perf` (head `1e5b245`, 10 commits on top of `8a26e59a`: Round 1 Patches 1–5 + Round 2 Patches 6–10)
+**Reviews:**
+- Round 1 (Patches 1–5) audited by GPT-6.3-Astra (`notes/decisions/advisor/jackdaw_perf_astra_r1.md`); all 3 code blockers and all 4 report/methodology blockers fixed before Round 2.
+- Round 2 (Patches 6–10) audited by GPT-6.3-Astra (`notes/decisions/advisor/jackdaw_perf_astra_r2.md`); all 7 code blockers and all 4 report/PR-draft discrepancies fixed, replayed cleanly into their owning commits (`5eaf51c`–`1e5b245`), and re-verified in `bench_raw.txt`.
 
 ---
 
@@ -21,192 +23,197 @@ Nothing faster has landed upstream since our pinned 1.3.0 bundle. Per upstream `
 
 ---
 
-## 2. Where `balatro_native` Calls `jackdaw` (and Where Time Actually Goes)
+## 2. Where `balatro_native` Calls `jackdaw` (and Where Time Goes)
 
 Auditing `native/crates/balatro_native/src/` (read-only; untouched here) shows five hot call patterns into `jackdaw`:
 
-1. **V3 shop observation (`shop::shop_refs_v3`, `shop.rs:844-855`)**: called from `NativeEnv::augment_shop` on every step when `shop_actions` is enabled. On non-shop phases (`SelectingHand`, `BlindSelect`, `RoundEval`), it allocates its output vectors and returns early **without** snapshotting. On `Shop` and `PackOpening` steps (**33.2%** of steps in our 25,000-step heuristic V3 rollout), it calls `game.snapshot()`, serializing the entire `GameState` to a `serde_json::Value` tree and dropping it right after reading.
-2. **Discard-menu rollouts (`discard::compute_discard_menu_v2`, `discard.rs:398-413`)**: runs on `SelectingHand` steps when discards remain and no cards are hidden (`g.allowed && open`; skipped on hidden hands and when `discards_left == 0`). For each candidate discard action and simulated draw (`discard_draws=6`), it calls `game.clone()` → `game.debug_set_hand(&ids)` → `bounds::score_bounds_v2(...)`.
-3. **Play-hand scoring bounds (`bounds::score_bounds_v2` / `Scorer::play`, `bounds.rs:194-204`)**: runs on `SelectingHand` steps (and inside every discard-menu draw). For each candidate hand combo, it clones `board`, parses a JSON `Action::PlayHand(...)`, and runs `step_in_place(&action)`.
-4. **Main stepping (`engine::step_in_place`, `engine::reset_game`)**: `Game::new_run`, `Game::step_in_place` (PlayHand, Discard, Shop buy/sell/reroll/pack), `ActionMask::compute`, `Encoder::encode`, `StateSummary::of`.
+1. **V3 shop observation (`shop::shop_refs_v3`, `shop.rs:844-855`)**: called from `NativeEnv::augment_shop` on every step when `shop_actions` is enabled. On `Shop` and `PackOpening` steps (**33.2%** of steps in our 25,000-step heuristic V3 rollout), it calls `game.snapshot()`, serializing the entire `GameState` to a `serde_json::Value` tree and dropping it immediately after reading.
+2. **Discard-menu rollouts (`discard::compute_discard_menu_v2`, `discard.rs:398-413`)**: runs on `SelectingHand` steps when discards remain and no cards are hidden (`g.allowed && open`). For each candidate discard action and simulated draw (`discard_draws=6`), it calls `game.clone()` → `game.debug_set_hand(&ids)` → `bounds::score_bounds_v2(...)`.
+3. **Play-hand scoring bounds (`bounds::score_bounds_v2` / `Scorer::play`, `bounds.rs:194-204`)**: runs on `SelectingHand` steps and inside every discard-menu draw. For each candidate combo, it clones `board`, parses a JSON `Action::PlayHand(...)`, and runs `step_in_place(&action)`.
+4. **Main stepping (`engine::step_in_place`, `engine::reset_game`)**: `Game::new_run`, `Game::step_in_place`, `ActionMask::compute`, `Encoder::encode`, `StateSummary::of`.
 5. **Fixture/golden checks (`engine::state_hash`, `Game::from_snapshot`)**: calls `canon::digest(&game.snapshot())` and `Game::from_snapshot(&val)` during fixture replay, golden verification, and upstream `rollout --verify`.
 
-### CPU Sample Profile of a Realistic V3 Rollout (macOS `sample` at 1 ms)
+### Qualitative Hotspot Split at P10 (1 ms macOS `sample`)
 
-Using our deterministic heuristic V3 driver (`harness/src/bin/profile_v3.rs`, untouched `balatro_native`, V3 config: `honest_menu=true`, `discard_menu=true`, `discard_draws=6`, `shop_actions=true`, `obs_version=V3`, `shop_visit_cap=20`, `hand_cap=32`), we took 1 ms stack profiles on baseline (`8a26e59a`, 3,089 samples) and after all 5 patches (2,247 samples):
+Using 1 ms macOS `sample` profiles on our V3 rollout driver (`harness/src/bin/profile_v3.rs`, untouched `balatro_native`, V3 config: `honest_menu=true`, `discard_menu=true`, `discard_draws=6`, `shop_actions=true`, `obs_version=V3`, `shop_visit_cap=20`, `hand_cap=32`), the remaining wall time at P10 (~99.6 µs/step in the 25k A/B run) sits in three buckets:
+- **Untouched `balatro_native` + rollout driver**: `structural_combos_v2`, `compute_discard_menu_v2` `HashMap`/RNG, `compute_honest_menus`, `NativeEnv::enumerate`, and loop driver.
+- **`serde_json::Value` construction and drop during `augment_shop`**: `Game::snapshot()` must build and return a `serde_json::Value` (`BTreeMap<String, Value>`) on every `Shop`/`PackOpening` step because `balatro_native::shop::shop_refs_v3` reads JSON rather than `GameState` directly.
+- **Remaining `jackdaw` simulation work**: `Scorer::play` (`PlayHand` evaluation, hand sorting, sparse CoW card copies, end-of-round settle) and `Scorer::new` (`debug_set_hand` materialization).
 
-| Call-tree bucket (sampled, 1 ms) | Baseline (`8a26e59a`) | Post-patches | Notes |
-| --- | ---: | ---: | --- |
-| `NativeEnv::augment` total (menu/bounds/discard) | **59.9%** (1,849/3,089) | **72.1%** (1,621/2,247) | `compute_discard_menu_v2` is 52.6% → 64.0% (1,626 → 1,439 samples); `Scorer::bounds` is 1.7% → 2.6% |
-| `NativeEnv::augment_shop` total (`shop_refs_v3`) | **35.9%** (1,108/3,089) | **21.6%** (485/2,247) | Snapshotting runs only on `Shop`/`PackOpening` steps (33.2% of steps) |
-| &nbsp;&nbsp;↳ `snapshot::export` (building `Value` tree) | 32.3% (997/3,089) | 16.0% (359/2,247) | Cut by Patch 1 (`2.76×` faster export) |
-| &nbsp;&nbsp;↳ Dropping `serde_json::Value` tree | 3.0% (92/3,089) | 4.7% (106/2,247) | Combined snapshot build+drop = 35.3% baseline → **20.7%** post |
-| &nbsp;&nbsp;↳ Shop feature encoding & output buffer allocs | 0.6% (19/3,089) | 0.9% (20/2,247) | Remains even if `balatro_native` reads `GameState` directly |
-| Main step / masks / encode / other | **4.2%** (132/3,089) | **6.3%** (141/2,247) | `ActionMask::compute` (22 ns), `Encoder::encode` (177 ns), `StateSummary::of` (2.1 ns) are already 0-alloc |
+Because `balatro_native` is untouched here, further large end-to-end gains (e.g. `3×+` overall) are easiest to unlock by combining these upstream `jackdaw` patches with `balatro_native`-side changes (the other Neon thread's area: reading `GameState` directly in `shop_refs_v3` instead of calling `game.snapshot()`, and reusing a single `Game` via `clone_from` in `Scorer::play`).
 
-*Note on sampling vs timing:* Stack profiles (`sample`) are used only to locate hotspots; all speed numbers below come from separate **unprofiled**, pre-built, repeated/interleaved release runs (`bench_raw.txt`).
+*Note on sampling vs timing:* Stack profiles (`sample`) were used only to locate hotspots; all speed numbers below come from separate **unprofiled**, pre-built, interleaved release runs built from the same committed harness (`notes/decisions/upstream/jackdaw_perf/harness`, `lto = "fat"`, `codegen-units = 1`, logged in `bench_raw.txt`).
 
 ---
 
-## 3. Summary of the 5 Proposed Upstream Patches
+## 3. Summary of All 10 Proposed Upstream Patches
 
-All 5 patches live in `notes/decisions/upstream/jackdaw_perf/patches/` (`git format-patch 8a26e59a..perf`), keep `#![forbid(unsafe_code)]`, and preserve all public APIs, field types, error semantics, and bit-exact float behavior.
+All 10 patches live in `notes/decisions/upstream/jackdaw_perf/patches/` (`git format-patch 8a26e59a..1e5b245`), keep `#![forbid(unsafe_code)]`, and preserve all public APIs, struct construction/update syntax, field types, error semantics, and bit-exact float behavior.
 
 ### End-to-End V3 `NativeEnv` Rollout Throughput (Untouched `balatro_native`)
 
-Measured with pre-built release binaries (no compilation between runs, 1 timing core, `< 2 GB` RAM; raw log in `bench_raw.txt`, `uptime` load averages `1.45–1.69`).
+Measured with pre-built release binaries from `notes/decisions/upstream/jackdaw_perf/harness` (no compilation between runs, 1 timing core, `< 2 GB` RAM; full raw log in `bench_raw.txt`, `2026-12-18 17:02:43–17:09:24 SGT`, host 1-minute `uptime` load averages `2.31–6.52`).
 
-#### A. 6-way interleaved commit sweep (10,000 steps × 5 interleaved rounds, `base → P1 → P2 → P3 → P4 → P5`)
-Every commit ran once per round in the same load window (319 episodes, 868 blinds, max ante 3, 3,338 post-step `Shop`/`PackOpening` snapshots = 33.4%, identical reward checksum `f280e4b3dab22b1a`):
+#### A. 11-way interleaved commit sweep (10,000 steps × 5 interleaved rounds, `base → P1..P10`)
+Every commit ran once per round (`--repeats 1` after a 200-step warmup) in the same load window (319 episodes, 868 blinds, max ante 3, 3,338 post-step `Shop`/`PackOpening` snapshots = 33.4%, identical reward checksum `f280e4b3dab22b1a`):
 
-| Revision | Commit | Summary | Median steps/s | [Min, Max] | Step Δ (vs prev) | Cumulative (vs base) |
-| --- | --- | --- | ---: | --- | ---: | ---: |
-| `base` | `8a26e59a` | Upstream `v1.3.0` | **4,982.4** | [4,876.0, 5,024.2] | baseline | 1.00× |
-| `P1` | `273f78e` | Direct `Map` build in `snapshot::export` | **6,490.3** | [6,248.5, 6,559.1] | **+30.3%** | **1.30×** (+30.3%) |
-| `P2` | `f03ddd9` | `snapshot::import` / `canon::digest` / `Base::front_for` | **6,483.4** | [6,323.2, 6,584.8] | -0.1% *(unused in V3 step)* | **1.30×** (+30.1%) |
-| `P3` | `32efe00` | In-place `Areas::set_hand_from_deck` for `debug_set_hand` | **7,304.2** | [7,181.2, 7,524.4] | **+12.7%** | **1.47×** (+46.6%) |
-| `P4` | `4158542` | CoW `Arc` in `Rng` + bit-exact skip in `GameState::clone_from` | **7,792.1** | [7,524.9, 7,836.6] | **+6.7%** | **1.56×** (+56.4%) |
-| `P5` | `34476d3` | `PlayHand` scoring hooks, `hand_eval`, `draw_cards_flipped`, `sort_hand` | **8,444.1** | [8,318.4, 8,461.2] | **+8.4%** | **1.69×** (+69.5%) |
+| Revision | Commit | Summary | Median steps/s | [Min, Max] | Paired ratio vs `base` |
+| --- | --- | --- | ---: | --- | ---: |
+| `base` | `8a26e59a` | Upstream `v1.3.0` | **4,520.8** | [3,572.5, 4,742.8] | 1.000× |
+| `P1` | `273f78e` | Direct `Map` build in `snapshot::export` | **5,404.5** | [5,217.1, 6,303.0] | **1.323×** [1.195, 1.460] |
+| `P2` | `f03ddd9` | `snapshot::import` / `canon::digest` / `Base::front_for` | **5,390.0** | [4,525.6, 6,036.9] | **1.241×** *(unused in V3 step)* |
+| `P3` | `32efe00` | In-place `Areas::set_hand_from_deck` for `debug_set_hand` | **6,253.8** | [4,870.6, 7,034.7] | **1.483×** [1.216, 1.675] |
+| `P4` | `4158542` | CoW `Arc` in `Rng` + bit-exact `GameState::clone_from` | **6,282.0** | [6,035.5, 7,384.3] | **1.543×** [1.325, 1.689] |
+| `P5` | `34476d3` | `PlayHand` scoring hooks, `hand_eval`, `draw_cards_flipped`, `sort_hand` | **7,021.9** | [6,437.0, 7,895.7] | **1.671×** [1.538, 1.802] |
+| `P6` | `5eaf51c` | Direct `play_hand_fast`, inline `sort_hand_small`, `u64` masks | **7,581.9** | [5,883.2, 8,712.8] | **1.787×** [1.647, 1.926] |
+| `P7` | `96ed96b` | Hybrid `obj_sorted!` (`<=11` insert / `>=12` bulk) + 4 KB `HashSink` | **7,759.0** | [6,282.5, 9,131.1] | **1.839×** [1.716, 2.019] |
+| `P8` | `525c903` | CoW `Areas` (`Arc<Vec<Card>>` + SoA overlay, `AreaList`, `HomeVec`) + `BossCounts` | **8,259.0** | [7,620.2, 9,741.3] | **1.965×** [1.809, 2.312] |
+| `P9` | `ec56761` | Direct `discard_fast`, `HOOK_DISCARD`, `play_hand_fast` `needs_update` guard | **9,055.8** | [7,227.0, 9,814.6] | **2.069×** [1.714, 2.535] |
+| `P10` | `1e5b245` | Compact `HandSummary`, single-pass round picks, 64-bit `truncate13`, `ActionTable::actions` | **9,781.3** | [7,657.1, 10,153.5] | **2.141×** [1.808, 2.738] |
 
-#### B. Alternating A/B headline check (25,000 steps × 5 alternating pairs `base` vs `P5`)
+*(Note: host load fluctuated between `4.0` and `6.5` during the 11-way sweep due to concurrent MacBook activity, which widened single-round `[min, max]` ranges; paired per-round ratios and the calmer alternating 25k A/B pairs below show the consistent progression.)*
+
+#### B. Alternating A/B headline check (25,000 steps × 5 alternating pairs `base` vs `P10`)
 800 episodes, 2,181 blinds, max ante 3, 8,292 post-step `Shop`/`PackOpening` snapshots (33.2%), identical reward checksum `75111d90732dfbfc`:
-- `base (8a26e59a)`: median **4,897.0 steps/s** [4,735.7, 4,909.7]
-- `P5 (34476d3)`: median **8,281.8 steps/s** [8,190.6, 8,315.5]
-- **Speedup: 1.69× (+69.1%)**; paired ratios across all 5 pairs: `1.672×, 1.690×, 1.691×, 1.697×, 1.756×` (median **1.691×**).
-- `--verify` mode (300 steps, hashing full obs, masks, rewards, and `state_hash` every 20 steps): `base` and `P5` produce identical checksum `ebd4fc0efe325fab`.
+- `base (8a26e59a)`: median **4,676.9 steps/s** [4,094.3, 4,754.7]
+- `P10 (1e5b245)`: median **10,038.1 steps/s** [9,746.3, 10,105.9]
+- **Headline speedup: 2.156× paired median (+115.6%)**; paired ratios across all 5 pairs: `[2.077×, 2.452×]` (ratio of raw medians: `2.146×`).
+- `--verify` mode (300 steps, `--repeats 1`, logged in `bench_raw.txt` Section 5): `base` (`4,039.8 steps/s`) and `P10` (`8,204.9 steps/s`) produce identical checksum `ebd4fc0efe325fab`.
 
 ### Upstream `jackdaw-env` `rollout` Example (No `balatro_native` Wrapper)
 
-#### A. Normal rollout (`rollout 100000 --deep`, 5 interleaved rounds across `base, P3, P4, P5`)
-6,113 episodes, best ante 7, identical checksum `96532` (note: `rollout.rs:116` drops cut reasons and sums reward + `obs[0]` + `mask[0]`, so this checksum is a smoke check, not full-state parity):
-- `base (8a26e59a)`: median **264,876 steps/s** [251,476, 268,115]
-- `P3 (32efe00)`: median **266,859 steps/s** [254,039, 269,131] (paired `base → P3`: +0.58% [+0.38%, +1.65%])
-- `P4 (4158542)`: median **269,899 steps/s** [259,728, 270,611] (paired `P3 → P4`: **+1.15%** [+0.55%, +2.24%])
-- `P5 (34476d3)`: median **282,861 steps/s** [267,362, 284,414] (paired `P4 → P5`: **+4.53%** [+2.94%, +5.41%]; paired `base → P5`: **+6.32%** [+5.50%, +7.84%])
+#### A. Normal rollout (`rollout 100000 --deep`, 5 interleaved rounds across `base, P5, P10`)
+6,113 episodes, best ante 7, identical checksum `96532`:
+- `base (8a26e59a)`: median **269,756 steps/s** [264,818, 272,900]
+- `P5 (34476d3)`: median **291,605 steps/s** [283,285, 292,214] (paired median **+8.0%** [+3.8%, +10.1%])
+- `P10 (1e5b245)`: median **306,273 steps/s** [304,253, 307,062] (paired median **+12.8%** [+12.3%, +15.5%])
 
-#### B. Verification stress check (`rollout 10000 --deep --verify`, 3 alternating pairs `base` vs `P5`)
-Upstream marks `--verify` as a correctness check that round-trips `snapshot -> from_snapshot -> canon::digest` on non-terminal steps (628 episodes, best ante 5, identical verify hash `9f6829b17cda0fff`, checksum `9603`):
-- `base (8a26e59a)`: median **40,350 steps/s** [39,884, 40,542]
-- `P5 (34476d3)`: median **53,612 steps/s** [53,339, 53,622] (paired median **+32.9%** [+32.2%, +33.7%])
+*(Note: `examples/rollout.rs`'s `heuristic()` itself calls `ActionTable::actions`, which P10 optimizes alongside `jackdaw-core`, so this measures the full `rollout --deep` binary end-to-end.)*
 
----
-
-## 4. Detailed Patch Breakdown (Per-Commit Timing & Allocations)
-
-All micro-benchmarks below use `harness/src/bin/micro_bench.rs --repeats 5` on a single harvested mid-game `SelectingHand` state (`ante=2, jokers=4, hand=8, deck=44, rng_streams=35`; median [min, max] in ns/op). All heap allocation counts use `harness/src/bin/alloc_stats.rs` on an early `SelectingHand` state (`seed="ALLOC01"`, 0 jokers, no Lucky cards; `[isolated]` counts strictly inside the target operation after setup).
-
-**Allocation scope caveat:** `alloc_stats` measures a clean early-blind hand with 0 jokers and no Lucky cards. On a fresh `Game::clone()`, area vectors are always allocated; on the first `PlayHand` of a fresh `Game`, `Runtime::queue` reserves capacity once; a triggering joker allocates into `joker_effects`; and a Lucky Card (or any RNG-advancing effect) detaches the CoW `Arc<StreamMap>` on first mutation.
-
-### Patch 1 — `0001-perf-core-avoid-re-serializing-serde_json-Value-subt.patch` (`8a26e59a → 273f78e`)
-- **What changed (`crates/jackdaw-core/src/snapshot.rs`)**:
-  - Replaced `serde_json::json!({ ... })` (which serialized every nested `Value` back through `serde::Serialize` and rebuilt every `Map`/`Vec`) with a local `obj! { "k" => v, ... }` macro that moves `Value` directly into `serde_json::Map::new()`.
-  - Added `card_json_with(c, force_front)` so face-down areas export `facing: "front"` directly without cloning a `Card` and patching its JSON map afterward.
-- **Measured impact (`base 8a26e59a → P1 273f78e`)**:
-  - `Game::snapshot()`: **212.3 µs** [212.0, 215.4] → **77.0 µs** [76.7, 77.6] (**2.76× faster**, -63.7%)
-  - `Game::snapshot()` allocs (`ALLOC01`): **8,893 → 3,548 allocs/op** (-60.1%), **895,175 → 372,231 bytes/op** (-58.4%)
-  - `canon::digest(&hand_game.snapshot())`: **334.4 µs → 195.3 µs** (**1.71× faster**)
-  - V3 10k interleaved rollout: **4,982.4 → 6,490.3 steps/s (+30.3%)**
-
-### Patch 2 — `0002-perf-core-cut-allocations-in-snapshot-import-canon-d.patch` (`273f78e → f03ddd9`)
-- **What changed (`snapshot.rs`, `card.rs`, `canon.rs`)**:
-  - `snapshot.rs`: Replaced eager `format!("{path}.{key}")` allocations in `Obj` readers with a zero-alloc linked `Path<'a>` enum formatted lazily on error (note: `modifiers` and `orbital_choices` still format error paths during import). Replaced `Obj::seen: Vec<&'static str>` + linear `done()` scan with a 48-slot inline array + `seen_count` O(1) unknown-key check (spilling to `Vec` only if an object has >48 distinct keys). Added early return in `extra_from` when the `extra` object is empty.
-  - `card.rs`: Replaced `format!("{suit}_{rank}")` + hash lookup in `Base::front_for` with a static `[[Option<CardId>; 13]; 4]` lookup table (`FRONT_BY_SUIT_RANK`).
-  - `canon.rs`: Added a sorted-key fast path (`is_sorted`) skipping `Vec` allocation/sort on already-sorted `BTreeMap`-backed `serde_json::Map`s, and a stack-buffered streaming `HashSink` for `canon::digest`.
-- **Measured impact (`P1 273f78e → P2 f03ddd9`)**:
-  - `Game::from_snapshot(&val)`: **278.8 µs** [277.6, 279.9] → **75.2 µs** [75.0, 76.1] (**3.71× faster**, -73.0%)
-  - `Game::from_snapshot(&val)` allocs (`ALLOC01`): **7,145 → 45 allocs/op** (-99.4%), **372,973 → 54,060 bytes/op** (-85.5%)
-  - `canon::digest(&snap)` [isolated on pre-built snapshot]: allocs **335 → 1 alloc/op** (-99.7%), heap **158,192 → 64 bytes/op** (-99.96%), with an isolated wall-time trade-off of **117.6 µs** [116.4, 118.6] → **130.3 µs** [130.0, 130.7] (+10.8% / +12.7 µs) because streaming small chunks into SHA-256 trades ~13 µs for eliminating 158 KB of temporary serialization buffers. Combined `canon::digest(&hand_game.snapshot())` from `base → P2` still drops **334.4 → 208.7 µs (1.60× faster)**, and `rollout --verify` improves **+32.9%** across the stack.
-
-### Patch 3 — `0003-perf-core-move-cards-in-place-in-Game-debug_set_hand.patch` (`f03ddd9 → 32efe00`)
-- **What changed (`area.rs`, `debug.rs`)**:
-  - Previously `Game::debug_set_hand` removed every hand and deck card one by one into temporary `Vec<Card>`s and pushed them back, allocating ~66 KB and rebuilding `Areas`'s arena/index maps.
-  - Added `Areas::set_hand_from_deck(&mut self, ids: &[u32])` which validates every ID first (zero state mutation on error) and then updates `hand`/`deck` slot lists and card area/facing flags directly in place, keeping existing arena slots and sort IDs intact.
-- **Measured impact (`P2 f03ddd9 → P3 32efe00`)**:
-  - `clone_from + debug_set_hand(8)` (warmed): **2,543.5 ns** [2,507.9, 2,553.9] → **557.5 ns** [540.1, 577.8] (**4.56× faster**)
-  - `clone + debug_set_hand(8)` (fresh): **2,861.0 ns** [2,829.7, 2,878.2] → **691.4 ns** [684.0, 700.8] (**4.14× faster**)
-  - `debug_set_hand(8)` [isolated allocs, `ALLOC01`]: **8.0 allocs / 66,240 B → 0.0 allocs / 0 B**
-  - `balatro_native::discard::compute_discard_menu_v2 (draws=6)`: **396.9 µs** [392.5, 400.3] → **335.0 µs** [328.6, 343.6] (**1.18× faster**, -15.6%)
-  - V3 10k interleaved rollout: **6,483.4 → 7,304.2 steps/s (+12.7%)**
-
-### Patch 4 — `0004-perf-core-share-Rng-seed-cache-and-stream-map-CoW-an.patch` (`32efe00 → 4158542`)
-- **What changed (`rng.rs`, `state.rs`)**:
-  - Wrapped `Rng`'s immutable seed+tail cache in `Arc<SeedCache>` and its `HashMap<String, f64>` stream map in `Arc<StreamMap>` with `Arc::make_mut` copy-on-write on stream mutation. `PartialEq for Rng` compares `*self.streams == *other.streams` by value (no pointer shortcut) so `NaN` stream states preserve Rust `PartialEq` semantics (`r != r.clone()`), verified by new unit test `rng::tests::cloned_nan_stream_remains_unequal`.
-  - In `GameState::clone_from`, `Sets::clone_from`, and `ConsumeableUsage::clone_from`: skip `BTreeMap`/`BTreeSet` `clone_from` when source and destination are already equal — using exact equality for float-free maps (`orbital_choices`, `banned_keys`) and **bit-exact** `f64::to_bits()` comparison (`btree_eq_by` / `LuaValue::bits_eq`) for float-bearing maps (`by_key`, `totals`, `pool_flags`, `modifiers`), so `-0.0` vs `+0.0` sign bits are never lost, verified by new unit test `state::tests::clone_from_preserves_signed_zero_bits_in_maps`.
-- **Measured impact (`P3 32efe00 → P4 4158542`)**:
-  - Struct sizes: `size_of::<Rng>()` **352 B → 56 B** (-84.1%); `size_of::<Game>()` **3,288 B → 2,992 B** (-9.0%)
-  - `Game::clone` (fresh): **493.1 ns** [470.3, 524.8] → **378.7 ns** [373.9, 411.1] (**1.30× faster**, -23.2%); allocs (`ALLOC01`): **9 → 7** (22,144 → 19,505 B)
-  - `Game::clone_from` (warmed): **359.1 ns** [353.4, 363.1] → **293.4 ns** [279.1, 296.3] (**1.22× faster**, -18.3%); allocs (`ALLOC01`): **2 → 0** (313 → 0 B)
-  - `clone + Game::step(PlayHand 5)` (transactional): **2,428.1 ns → 2,135.2 ns** (-12.1%)
-  - `clone + step_in_place(Discard 3)`: **1,102.3 ns → 959.9 ns** (-12.9%)
-  - `score_bounds_v2`: **15.73 µs → 14.62 µs** (-7.1%); `compute_discard_menu_v2`: **335.0 µs → 312.7 µs** (-6.6%)
-  - V3 10k interleaved rollout: **7,304.2 → 7,792.1 steps/s (+6.7%)**
-  - Upstream `rollout 100000 --deep` (5 interleaved rounds, paired `P3 → P4`): **+1.15%** [+0.55%, +2.24%] (**266,859 → 269,899 steps/s**)
-  - Trade-off: `Game::new_run` adds 2 `Arc` allocations (`11 → 13` allocs, 23,848 → 24,192 B; timing unchanged at 2,634 → 2,652 ns).
-- **Rejected experiment (not included)**: We also tested replacing `Vec` inside `Areas` (`SlotList` / `HomeVec` inline enum wrappers + `Arc<Vec<u32>>` `by_sort`). That cut `Game::clone` from 7 to 4 allocs, but enum dispatch on every `card(id)` lookup slowed `step_in_place(PlayHand 5)` by ~160 ns and regressed both V3 rollout and upstream `rollout`. Reverted.
-
-### Patch 5 — `0005-perf-core-optimize-PlayHand-scoring-dispatch-hand_ev.patch` (`4158542 → 34476d3`)
-- **What changed (`joker/mod.rs`, `scoring.rs`, `hand_eval.rs`, `action.rs`, `area.rs`, `flow.rs`)**:
-  - `joker/mod.rs`: Added a static `u16` scoring-hook bitmask (`HOOK_*`) to every `DISPATCH` table entry (`center_score_hooks(center)`), checked for all 150 joker keys by `joker::tests::score_hooks_match_all_joker_keys`.
-  - `scoring.rs`:
-    - Combined joker passive flags (`Four Fingers`, `Shortcut`, `Smeared Joker`, `Splash`) and `hooks` into a single pass over `areas.jokers()`, plus a pass over `areas.consumables()` for the 4 passive flags only so accepted snapshots with jokers in `areas.consumables` still match `Game::has_joker_center` (verified by new unit test `scoring::tests::passive_joker_in_consumables_area_still_applies`).
-    - Gate empty scoring hook phases (`Before`, `Repetition` play/hand, `Individual` play/hand, `DestroyingCard`, `OtherJoker`, `RemovePlayingCards`, `After`, `DebuffedHand`) on `hooks & HOOK_* != 0`.
-    - Keep each card's own `Effect` on the stack and allocate `joker_effects: Vec<Effect>` lazily (0 allocs when no joker triggers).
-    - Use a stack `[bool; 16]` for `card_effects` (spilling to `Vec` only when `hand.len() > 16`) and skip held-card loops when neither the card nor any joker hook can trigger on held cards.
-  - `action.rs`: Validate `PlayHand`/`Discard` indices into stack `Ids` first (leaving `rt.highlighted` untouched on error) and reuse `rt.highlighted`'s buffer.
-  - `hand_eval.rs`: Bitwise-AND flush check, bitmask straight early-rejection (checked by Astra across all 34,272 five-card rank multisets including rankless cards across both `Four Fingers` and `Shortcut` flags with 0 false rejections), and rank-mask `get_x_same_all`.
-  - `area.rs`: Slice/truncate fast path in `draw_cards_flipped` for `Draw::Next`.
-  - `flow.rs`: 16-card stack fast path in `sort_hand` (stable sort matching exact tie order; falls back to `Vec` when `hand.len() > 16`).
-- **Measured impact (`P4 4158542 → P5 34476d3`)**:
-  - `clone_from + step_in_place(PlayHand 5)` (warmed): **1,584.4 ns** [1,572.6, 1,627.4] → **1,013.4 ns** [995.6, 1,063.0] (**1.56× faster**, -36.0%; cumulative vs `base` 1,656.7 ns: **1.63×**)
-  - `clone + step_in_place(PlayHand 5)` (fresh): **1,728.9 ns** [1,706.1, 1,753.3] → **1,173.5 ns** [1,141.7, 1,176.3] (**1.47× faster**, -32.1%; cumulative vs `base` 1,829.8 ns: **1.56×**)
-  - `clone + Game::step(PlayHand 5)` (tx): **2,135.2 ns → 1,590.8 ns** (**1.34× faster**, -25.5%; cumulative vs `base` 2,450.4 ns: **1.54×**)
-  - Isolated allocs (`ALLOC01`, early hand, 0 jokers, no Lucky cards): `step_in_place(PlayHand 5)` **2 → 0 allocs** (332 → 0 B); `step_in_place(Discard 3)` **1 → 0 allocs** (12 → 0 B); `clone_from + step_in_place(PlayHand 5)` **2 → 0 allocs** (vs `base` **4 → 0**). Fresh `clone + step_in_place(PlayHand 5)` is **12 → 11 allocs** (vs `base` **14 → 11**).
-  - `balatro_native::bounds::score_bounds_v2`: **14.62 µs → 10.28 µs** (**1.42× faster** from P4; **1.55×** from `base` 15.90 µs)
-  - `balatro_native::discard::compute_discard_menu_v2`: **312.7 µs → 228.5 µs** (**1.37× faster** from P4; **1.73×** from `base` 396.0 µs)
-  - V3 10k interleaved rollout: **7,792.1 → 8,444.1 steps/s (+8.4%)**
-  - Upstream `rollout 100000 --deep` (5 interleaved rounds, paired `P4 → P5`): **+4.53%** [+2.94%, +5.41%] (**269,899 → 282,861 steps/s**; cumulative `base → P5` paired **+6.32%** [+5.50%, +7.84%])
+#### B. Verification stress check (`rollout 10000 --deep --verify`, 3 alternating pairs `base` vs `P10`)
+628 episodes, best ante 5, identical `verify hash 9f6829b17cda0fff`, checksum `9603`:
+- `base (8a26e59a)`: median **41,501 steps/s** [41,425, 41,629]
+- `P10 (1e5b245)`: median **57,455 steps/s** [57,400, 57,820] (**1.39× faster** paired median, `[1.38×, 1.39×]`)
 
 ---
 
-## 5. Verification & Parity Evidence
+## 4. Micro-Benchmark & Allocation Comparison (`base` → `P5` → `P10`)
 
-| Check | Scope & what it verifies | Result on `perf` (`34476d3`) |
-| --- | --- | --- |
-| `jackdaw` formatting & lint | `cargo fmt --all --check` and `cargo clippy --all-targets -- -D warnings` (default workspace members, `#![forbid(unsafe_code)]`) | **PASS** (0 warnings) |
-| `jackdaw` test suite | `cargo test --release -- --test-threads=2` across `jackdaw-core`, `jackdaw-data`, `jackdaw-env`, `jackdaw-bot`, `xtask` (183 upstream tests + 2 new tests in P4 + 2 new tests in P5) | **187 passed, 0 failed, 1 ignored** (`jackdaw-core/tests/perf.rs`) |
-| `balatro_native` test suite | `cd native && cargo test --release -- --test-threads=2` across 17 test binaries + 1 empty doctest runner (all fixture replays, injected branches, vector parity, combos, discard, shop, pyint, nprng) | **65 passed, 0 failed, 1 ignored** (`F_speed_rust_only`) |
-| Golden record replay (`golden_130.jsonl`, sha256 `6a502b05`) | `harness/src/bin/verify_golden.rs` replays all **1,330** `nat v1/v2/v3` rows (**72 resets + 1,258 steps**), checking every observation tensor's 24-hex SHA-256 hash, action mask 24-hex SHA-256 hash, full canonical state hash `sh`, bit-exact `f64::to_bits` reward, `te/tr`, `seed`, `ep` | **1,330 / 1,330 matched, 0 mismatches** |
-| Upstream `rollout 10000 --deep --verify` | Snapshot → `from_snapshot` → canonical digest roundtrip across non-terminal steps of 628 episodes (best ante 5) | Verify hash `9f6829b17cda0fff` & checksum `9603` **identical** to `8a26e59a` |
-| `profile_v3 300 --verify` & `25000` | 300-step full obs/mask/reward/`state_hash` hash + 25,000-step (800-episode) reward-bits hash | Checksums `ebd4fc0efe325fab` & `75111d90732dfbfc` **identical** to `8a26e59a` |
-| Targeted edge-case unit tests + Astra static audit | Signed-zero `-0.0` vs `+0.0` `clone_from`, `NaN` `Rng::eq`, passive jokers in `areas.consumables`, all 150 joker hook keys, plus Astra's 34,272-case enumeration of 5-card rank multisets for `hand_eval` | **All pass**; 0 remaining code blockers |
+All micro-benchmarks come from `harness/src/bin/micro_bench.rs --repeats 5` on the same harvested mid-game `SelectingHand` state (`ante=2, jokers=4, hand=8, deck=44, rng_streams=35`; median in ns/op, full `[min, max]` in `bench_raw.txt` Section 10). All allocation counts come from `harness/src/bin/alloc_stats.rs` on an early `SelectingHand` state (`ALLOC01`, 0 jokers, no Lucky cards). Because `micro_bench` and `alloc_stats` are measured at the three endpoints (`base`, `P5`, `P10`), differences between `P5` and `P10` reflect the combined Round 2 stack (`P6`–`P10`).
 
-**Scope limits (honest accounting):** Automated replay covers 1,330 golden records, 65 `balatro_native` fixture tests, 187 `jackdaw` tests, and 10,000 `--verify` steps — it does not exhaustively simulate every possible joker/boss/edition combination in Balatro. Confidence on uncovered edge cases rests on preserving exact floating-point operation order in `scoring.rs`, static verification of all 150 joker dispatches and 34,272 hand-eval rank multisets, and targeted regression tests for the edge cases Astra identified.
+| Operation | `base` (`8a26e59a`) | `P5` (`34476d3`) | `P10` (`1e5b245`) | Total speedup (`base → P10`) |
+| --- | ---: | ---: | ---: | ---: |
+| `Game::clone` (fresh) | 474.2 ns (9 allocs, 22,144 B) | 384.8 ns (7 allocs, 19,505 B) | **153.2 ns** (2 allocs, 313 B) | **3.10×** (-98.6% B) |
+| `Game::clone_from` (warmed) | 350.5 ns (2 allocs, 313 B) | 254.4 ns (0 allocs) | **69.1 ns** (0 allocs) | **5.07×** |
+| `clone + step_in_place(PlayHand 5)` | 1,827.6 ns (14 allocs, 23,028 B) | 1,170.6 ns (11 allocs, 20,077 B) | **661.3 ns** (3 allocs, 3,913 B) | **2.76×** (-83.0% B) |
+| `clone_from + step_in_place(PlayHand 5)` | 1,655.0 ns (4 allocs, 645 B) | 1,022.8 ns (0 allocs) | **545.9 ns** (0 allocs) | **3.03×** |
+| `clone + Game::step(PlayHand 5)` (tx) | 2,413.9 ns | 1,615.7 ns | **854.1 ns** | **2.83×** |
+| `clone + step_in_place(Discard 3)` | 1,079.4 ns | 962.0 ns | **775.0 ns** | **1.39×** |
+| `clone + debug_set_hand(8)` | 2,804.2 ns (22 allocs, 88,880 B) | 578.4 ns (7 allocs, 19,505 B) | **687.9 ns** (6 allocs, 19,321 B) | **4.08×** *(see trade-off below)* |
+| `clone_from + debug_set_hand(8)` | 2,482.0 ns (10 allocs, 66,553 B) | 519.3 ns (0 allocs) | **600.7 ns** (4 allocs, 19,008 B) | **4.13×** *(see trade-off below)* |
+| `Game::snapshot()` | 209.5 µs (8,893 allocs, 895 KB) | 78.7 µs (3,548 allocs, 372 KB) | **70.8 µs** (3,653 allocs, 456 KB) | **2.96×** *(see trade-off below)* |
+| `Game::from_snapshot(&val)` | 275.6 µs (7,145 allocs, 373 KB) | 74.7 µs (47 allocs, 54 KB) | **73.6 µs** (48 allocs, 54 KB) | **3.74×** |
+| `canon::digest(&hand_game.snapshot())` | 326.4 µs (9,228 allocs) | 206.1 µs (3,549 allocs) | **196.3 µs** (3,654 allocs) | **1.66×** |
+| `canon::digest(&snap)` [isolated] | 116.6 µs (335 allocs, 158 KB) | 126.7 µs (1 alloc, 64 B) | **126.9 µs** (1 alloc, 64 B) | **0.92×** (-99.96% B) |
+| `score_bounds_v2` (full) | 15.56 µs | 10.29 µs | **6.10 µs** | **2.55×** |
+| `compute_discard_menu_v2` (draws=6) | 390.0 µs | 234.5 µs | **159.7 µs** | **2.44×** |
+| `ActionMask::compute` (hand) | 21.1 ns (0 allocs) | 21.9 ns (0 allocs) | **26.7 ns** (0 allocs) | 0.79× (+5.6 ns) |
+| `Encoder::encode` (hand) | 180.0 ns (0 allocs) | 176.8 ns (0 allocs) | **183.4 ns** (0 allocs) | 0.98× (+3.4 ns) |
+| `Game::new_run` | 2,576.9 ns (11 allocs, 23.8 KB) | 2,661.4 ns (13 allocs, 24.2 KB) | **2,731.0 ns** (17 allocs, 24.3 KB) | 0.94× (+154.1 ns) |
+| `size_of::<Game>()` | 3,288 B | 2,992 B | **3,040 B** | **-248 B** (-7.5%) |
+
+### Explicit Trade-Offs (Reported Honestly)
+1. **Patch 2 (`HashSink`)**: isolated `canon::digest(&snap)` is +8.8% slower (`116.6 → 126.9 µs`) while cutting allocations `335 → 1` (`158 KB → 64 B`). Combined `canon::digest(&game.snapshot())` is still **1.66× faster**.
+2. **Patch 7 (hybrid `obj_sorted!`)**: between `P5` and `P10`, `Game::snapshot()` net heap allocations rise by `+105` (`3,548 → 3,653` allocs, `372 KB → 456 KB` transient bytes in `alloc_stats`) while wall time drops **-10.1%** (`78.7 → 70.8 µs`, **2.96× faster than `base`**) and dense `BTreeMap` leaves reduce drop cost.
+3. **Patch 8 (CoW `Areas`)**:
+   - `set_hand_from_deck` intentionally materializes `self.cards` once (`clone + debug_set_hand(8)` is `687.9 ns` at P10 vs `578.4 ns` at P5, still **4.08×** faster than `base`) so that every downstream `Scorer::play` clone starts with `ov_mask == 0`.
+   - `Cards<'a>` carries `ov_mask` / `ov_slots` / `ov`, adding `+5.6 ns` to `ActionMask::compute (hand)` (`21.1 → 26.7 ns`) and `+3.4 ns` to `Encoder::encode (hand)` (`180.0 → 183.4 ns`), while contributing to **3.10×** faster `Game::clone`, **2.55×** faster `score_bounds_v2`, and **2.44×** faster `compute_discard_menu_v2`.
+   - `Areas` grows `336 → 616 B` (`+280 B` for inline `AreaList`, `HomeVec`, `ov_slots`), offset by `Rng` (`352 → 56 B`, `-296 B`) and `BossCounts` (`Option<f64>` array → `u64` presence bitmap + `[f64; 30]`, `-232 B`), leaving `Game` **-248 B smaller** overall (`3,288 → 3,040 B`).
 
 ---
 
-## 6. Observations for the `balatro_native` Performance Thread (Informational Only)
+## 5. Patch-by-Patch Summary (Round 1: Patches 1–5; Round 2: Patches 6–10)
 
-We did **not** edit `native/crates/balatro_native`. Two caller-side opportunities remain visible in our post-patch profile:
-1. **`shop::shop_refs_v3`** (`shop.rs:854`): on `Shop` and `PackOpening` steps (33.2% of steps in our V3 rollout), `snapshot::export` + `Value` drop still accounts for **20.7%** of post-patch CPU samples even after Patch 1 sped export up 2.76×. Reading `GameState` fields directly instead of building/dropping a JSON `Value` tree would avoid that work (the remaining ~0.9% feature encoding and output-buffer allocation stays).
-2. **`bounds::Scorer::play`** (`bounds.rs:194-204`): clones and drops `board` per candidate hand (`11` allocs on a fresh `clone + PlayHand 5` even after Patch 5, plus JSON `Action::from_json` and owned result construction). Reusing a scratch `Game` via `clone_from` (0 allocs on warmed reuse after Patch 4) and passing a typed `Action::PlayHand` directly avoids fresh-clone allocations and JSON parsing.
+### Round 1 (Patches 1–5)
+1. **`0001-perf-core-avoid-re-serializing-serde_json-Value-subt.patch`** (`273f78e`): Direct `obj!` `Map` construction + `card_json_with(c, force_front)` in `snapshot::export`.
+2. **`0002-perf-core-cut-allocations-in-snapshot-import-canon-d.patch`** (`f03ddd9`): Lazy `Path<'a>`, 48-slot inline `Obj::seen`, `FRONT_BY_SUIT_RANK`, streaming `HashSink` in `canon::digest`.
+3. **`0003-perf-core-move-cards-in-place-in-Game-debug_set_hand.patch`** (`32efe00`): In-place `Areas::set_hand_from_deck`.
+4. **`0004-perf-core-share-Rng-seed-cache-and-stream-map-CoW-an.patch`** (`4158542`): CoW `Arc<SeedCache>` + `Arc<StreamMap>` (`NaN`-safe `PartialEq`), bit-exact `GameState::clone_from` (`-0.0` preserved).
+5. **`0005-perf-core-optimize-PlayHand-scoring-dispatch-hand_ev.patch`** (`34476d3`): `DISPATCH` `score_hooks` bitmask, single-pass joker+consumable passive-flag scan, `hand_eval` bitmasks, `draw_cards_flipped` stack/bitmask, `sort_hand` inline fast paths.
+
+### Round 2 (Patches 6–10, including all 7 Astra R2 blocker fixes)
+6. **`0006-perf-core-add-direct-PlayHand-fast-path-inline-sort_.patch`** (`5eaf51c`):
+   - Direct `play_hand_fast` for non-boss/standard blinds with no pending events, modifiers, or tags, and `hand_limit() >= 1.0`: refreshes `deck_limit` before drawing even without tally-bearing cards, executes `Hand -> Play`, `evaluate_play_inner(defer_set_chips = true)`, `Play -> Discard`, `Deck -> Hand`, and `sort_hand` directly without populating `rt.highlighted` or `rt.queue` (falling back cleanly with exact queue order `[AfterPlay, StateIncomplete, ...]` whenever any event is queued or a card shatters/is destroyed).
+   - Stack `sort_hand_small` (2–16 cards) with finite-nominal panic check (`assert!(!key.is_nan(), "nominals are finite")`) and the original 1-card-prefix `partition_point` tie rule, `u64` visited bitmasks in `permute` and `draw_cards_flipped`, stack `sells` buffer and `has_update_cards` pre-check in `cards.rs`.
+   - Adds unit tests for `sort_hand_small` prefix tie ordering and `NaN` panic.
+7. **`0007-perf-core-hybrid-sorted-Map-building-in-snapshot-exp.patch`** (`96ed96b`):
+   - Hybrid `obj_sorted!` macro in `snapshot.rs` (`debug_assert!` verified key order): direct `Map::insert` for `<= 11` keys and `Map::from_iter` bulk builder for `>= 12` keys; `num(0.0)` fast path; 4 KB `HashSink` buffer and single-call tag+length writes in `canon.rs`.
+8. **`0008-perf-core-copy-on-write-Areas-card-arena-inline-Area.patch`** (`525c903`):
+   - Copy-on-write `Areas`: `cards: Arc<Vec<Card>>` with cache-line-packed SoA sparse overlay (`ov_mask: u64`, `ov_slots: [u16; 20]`, `ov: Vec<Card>`, `OV_HIGH` bit 63 for slots `>= 63`, automatic materialization above `OV_LIMIT = 20` and in `set_hand_from_deck`), `flush_if_unique()` after transactional `Game::step`, inline-8 / CoW `AreaList`, inline-64 `HomeVec`, `by_sort: Arc<Vec<u32>>`, and sound `maybe_forced` flag (marked on any `PLAYING` mutable borrow AND on bulk `draw_cards_flipped` moves crossing from non-playing into playing areas).
+   - Read-only pre-checks in `eval_played_card` (non-Lucky cards), `lucky_trigger` clear, `settle_juice`, `end_round_body`, `end_round_final`, `set_debuff_at`, `update_cards`, and `load_card_passes`.
+   - Compact `BossCounts { present: u64, vals: [f64; BLINDS.len()] }` (248 B vs 480 B; preserves every `f64` bit pattern including `-0.0` and all NaN payloads including sNaN `0x7FF4_0000_0000_0001`, with exact `PartialEq`).
+   - Adds unit tests `area::tests::cow_overlay_high_slots_overflow_and_forced_selection` (covering `PackCards -> Hand` forced selection and `sort_hand_small` `1e30` ties) and `state::tests::boss_counts_preserves_signed_zero_and_nan_eq` (covering `-0.0`, qNaN, and sNaN).
+9. **`0009-perf-core-add-direct-Discard-fast-path-HOOK_DISCARD-.patch`** (`ec56761`):
+   - `HOOK_DISCARD` bit in `joker/mod.rs` (all 9 discard-reactive jokers + Blueprint/Brainstorm), `Areas::discard_from_hand_positions`, `can_fast_discard` (rejects non-Small/Big active blinds by `BlindId`, discard jokers, Purple Seals, cards with `base.is_none()`, `hand_limit() < 1.0` / `NaN`, `NaN`/negative counters, and `discard().len() + n > 500`), and `discard_fast` (calling `update_deck_limit()` before drawing).
+   - `play_hand_fast` `needs_update` guard (calls `update_deck_limit()` pre-draw when `!had_update`, and checks `had_update`, `next_sort_id`, and joker+consumable count before skipping the second `NOT_PLAYING` tally scan) + `discard().len() + 5 <= 500` guard.
+   - Adds unit test `action::tests::fast_play_and_discard_match_queued_path_and_edited_boss_snapshot` covering fast-vs-queued parity, `bl_eye` + `boss: false`, `replace_state` deck-limit refresh, fractional `hand_size = 0.5`, and missing `base`.
+10. **`0010-perf-core-env-compact-HandSummary-single-pass-round-.patch`** (`1e5b245`):
+    - Compact `HandSummary` (`get_poker_hand_summary_from_cards`, avoiding `EvalCards` and `PokerHands` stack construction in `evaluate_play_inner` while still checking `c.base.as_ref().expect("get_nominal on a playing card")` on every card so accepted missing-base snapshots match original panic behavior), `HOOK_USES_HANDS` bit in `DISPATCH` so `Scoring` builds `Option<PokerHands>` only when a held joker inspects `ctx.poker_hands` (keeping `pub struct Ctx<'a>` fields 100% unchanged and public), `blind_debuff_hand` fast path for `BL_SMALL | BL_BIG | None`, and branchless `Card::flush_suits`.
+    - Single-pass `reset_round_picks` (builds the non-stone sort-id bitmap once for `idol`, `mail`, `ancient`, and `castle` in exact RNG order).
+    - Bit-exact 64-bit fast path in `lua::truncate13` for `shift <= 63`.
+    - Tight bit-loop in `jackdaw-env::ActionTable::actions`.
+    - Adds sampled parity tests `hand_eval::tests::summary_from_cards_matches_get_poker_hand_info`, `hand_eval::tests::summary_from_cards_panics_on_missing_base_even_with_pair`, and `lua::tests::truncate13_fast_path_is_bit_exact`.
+
+### Astra R2 Blockers Resolved
+All 7 code blockers raised in `notes/decisions/advisor/jackdaw_perf_astra_r2.md` were fixed inside their owning commits (`P6`, `P8`, `P9`, `P10`) with dedicated regression tests:
+1. `deck_limit` refreshed before drawing on both `play_hand_fast` (`P6`/`P9`) and `discard_fast` (`P9`).
+2. `sort_hand_small` (`P6`) checks `!key.is_nan()` and preserves the exact 1-card prefix `partition_point` tie rule.
+3. Fractional `hand_limit() < 1.0` (and `NaN`) routed through the original queued path on both `can_fast_play_hand` (`P6`) and `can_fast_discard` (`P9`).
+4. `draw_cards_flipped` (`P8`) raises `maybe_forced` when moving any `forced_selection` card from a non-playing area into a playing area.
+5. `BossCounts` (`P8`) uses `{ present: u64, vals: [f64; BLINDS.len()] }` so every `f64` bit pattern (including sNaN `0x7FF4_0000_0000_0001`) is preserved.
+6. `pub struct Ctx<'a>` (`P10`) keeps its original all-public fields (`HOOK_USES_HANDS` + `Option<PokerHands>` in `Scoring` instead of a private field on `Ctx`).
+7. Missing-`base` cards bypass `can_fast_discard` (`P9`) and trigger the original `"get_nominal on a playing card"` panic in `get_poker_hand_summary_from_cards` (`P10`).
 
 ---
 
-## 7. Reproducing Every Measurement
+## 6. Verification & Exact Parity Proof
 
-All standalone benchmark and verification drivers are committed under `notes/decisions/upstream/jackdaw_perf/harness/` (`Cargo.toml`, `src/bin/{alloc_stats,micro_bench,profile_v3,verify_golden}.rs`), and the full raw output log is committed at `notes/decisions/upstream/jackdaw_perf/bench_raw.txt`. Example commands (2 build cores, separate `CARGO_TARGET_DIR` so the repo stays clean):
+All checks run at final patch `P10` (`1e5b245`), `CARGO_BUILD_JOBS=2`, `--test-threads=2`, and logged verbatim in `bench_raw.txt`:
 
-```bash
-export PATH="$HOME/.cargo/bin:$PATH"
-CARGO_TARGET_DIR=/tmp/jd_perf_target CARGO_BUILD_JOBS=2 cargo run --release \
-  --manifest-path notes/decisions/upstream/jackdaw_perf/harness/Cargo.toml \
-  --bin verify_golden -- notes/decisions/upstream/jackdaw_130/g2/golden_130.jsonl
+1. **Formatting & lint** (`bench_raw.txt` Section 1):
+   - `cargo fmt --all --check` in `native/third_party/jackdaw`: **PASS**
+   - `cargo clippy --all-targets -- -D warnings` in `native/third_party/jackdaw`: **PASS** (0 warnings)
+2. **Upstream `jackdaw` test suite (`cargo test --release -- --test-threads=2`)** (`bench_raw.txt` Section 2):
+   - **194 passed, 0 failed, 1 ignored**:
+     - `jackdaw-core`: 70 unit + 30 integration (11 `rebuild`, 9 `rng_luajit`, 6 `score_events`, 2 `hand_eval_luajit`, 1 `rng_luajit_bulk`, 1 `replace_views`; plus 1 ignored `perf` test)
+     - `jackdaw-bot`: 22 unit + 8 integration (`session`)
+     - `jackdaw-data`: 5 unit
+     - `jackdaw-env`: 53 unit
+     - `xtask`: 6 unit
+   - Includes **11** new unit/regression/sampled-parity tests added across Patches 4, 5, 6, 8, 9, and 10.
+3. **`balatro_native` test suite (`cargo test --manifest-path native/Cargo.toml --release -- --test-threads=2`)** (`bench_raw.txt` Section 3):
+   - **65 passed, 0 failed, 1 ignored** (38 unit + 27 integration + 1 ignored `F_speed_rust_only`) — built against patched `jackdaw` (`1e5b245`), with `native/crates/balatro_native` completely untouched.
+4. **Golden record check (`verify_golden` against `notes/decisions/upstream/jackdaw_130/g2/golden_130.jsonl`)** (`bench_raw.txt` Section 4):
+   - **1,330 / 1,330 records checked (72 resets, 1,258 steps), 0 mismatches**.
+5. **Upstream `rollout --deep --verify` (10,000 steps, 628 episodes, best ante 5)** (`bench_raw.txt` Section 9):
+   - Hashes rewards, observations, action masks, chosen actions, and `canon::digest(&env.game().snapshot())` on active episodes whenever `step % 16 == 0` (does not call `from_snapshot`).
+   - `base` and `P10`: identical `verify hash 9f6829b17cda0fff`, `checksum 9603`.
+6. **`profile_v3 --verify` (300 steps, `--repeats 1`)** (`bench_raw.txt` Section 5):
+   - Hashes `reward`, `terminated`, `truncated`, `obs.base.global`, `obs.hand_summary`, `obs.menu`, `obs.menu_discard`, `obs.v3`, `mask`, and `balatro_native::engine::state_hash(g)` every 20 steps (does not hash `obs.base` entity arrays/counts, high/hidden menus, discard ratios, or shop references).
+   - `base` (`4,039.8 steps/s`) and `P10` (`8,204.9 steps/s`): identical checksum `ebd4fc0efe325fab`.
+7. **25,000-step V3 rollout reward checksum** (`bench_raw.txt` Section 7):
+   - `base` and `P10`: identical `episodes=800 blinds=2181 max_ante=3 checksum=75111d90732dfbfc`.
 
-CARGO_TARGET_DIR=/tmp/jd_perf_target CARGO_BUILD_JOBS=2 cargo run --release \
-  --manifest-path notes/decisions/upstream/jackdaw_perf/harness/Cargo.toml \
-  --bin micro_bench -- --repeats 5
+---
 
-CARGO_TARGET_DIR=/tmp/jd_perf_target CARGO_BUILD_JOBS=2 cargo run --release \
-  --manifest-path notes/decisions/upstream/jackdaw_perf/harness/Cargo.toml \
-  --bin profile_v3 -- 25000 --repeats 5
-```
+## 7. Recommendations
+
+1. **Upstream PRs (`TylerFlar/jackdaw-balatro`, targeting `dev`)**:
+   - All 10 patches are cleanly split in `notes/decisions/upstream/jackdaw_perf/patches/` with draft PR descriptions in `pr_drafts.md`.
+   - **Recommended order for upstream review**:
+     - Tier 1 (smallest, cleanest, highest value per line): **PR 1** (`snapshot::export`), **PR 2** (`snapshot::import` 3.74×), **PR 3** (`debug_set_hand` 4×+), **PR 4** (`Rng` CoW), **PR 10** (`HandSummary`, `truncate13`, `reset_round_picks`, `ActionTable::actions` — directly speeds up upstream `rollout`).
+     - Tier 2 (engine hot paths): **PR 5** (`score_hooks` + `hand_eval`), **PR 6** (`play_hand_fast`), **PR 7** (hybrid `obj_sorted!`), **PR 9** (`discard_fast`).
+     - Tier 3 (larger internal refactor, huge win for search/lookahead callers like `balatro_native`): **PR 8** (CoW `Areas` + `BossCounts`).
+2. **Adopting in `balatro_rl` training**:
+   - **Wait until the No-AO baseline finishes (or explicitly decide to rebase it)** — changing the vendored `jackdaw` wheel changes engine provenance (`official: False` if built from a local patched tree). Once upstream merges these PRs into a new release (e.g. `v1.3.1` / `v1.4.0`), upgrading gives **`~2.15×` faster V3 stepping** on untouched `balatro_native` (and stacks cleanly with the other thread's `balatro_native` optimizations) while keeping `official: True`.
+   - If the owner wants to test the patched engine locally before upstream merges, it should be a deliberate decision with a fresh venv approved by the owner.

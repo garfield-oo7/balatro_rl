@@ -1,7 +1,7 @@
 From 32efe00317f14c7f9c61075248b848cb195b9b8c Mon Sep 17 00:00:00 2001
 From: garfield-oo7 <agamjyot01@gmail.com>
 Date: Fri, 18 Dec 2026 11:39:41 +0530
-Subject: [PATCH 3/5] perf(core): move cards in place in Game::debug_set_hand
+Subject: [PATCH 03/10] perf(core): move cards in place in Game::debug_set_hand
 
 ---
  crates/jackdaw-core/src/area.rs  | 61 +++++++++++++++++++++++++++++++
