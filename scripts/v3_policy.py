@@ -103,6 +103,13 @@ class V3ActorExtractor(CombinedExtractor):
 
     def __init__(self, observation_space: gym.spaces.Dict, **kwargs: Any) -> None:
         super().__init__(gym.spaces.Dict({k: v for k, v in observation_space.spaces.items() if k not in ROW_KEYS}), **kwargs)
+        self._flat_only = all(isinstance(m, th.nn.Flatten) for m in self.extractors.values())
+        self._keys = tuple(self.extractors.keys())
+
+    def forward(self, observations: dict[str, th.Tensor]) -> th.Tensor:
+        if self._flat_only:
+            return th.cat([observations[k].flatten(1) for k in self._keys], dim=1)
+        return super().forward(observations)
 
 
 class V3CriticExtractor(BaseFeaturesExtractor):
@@ -118,11 +125,14 @@ class V3CriticExtractor(BaseFeaturesExtractor):
         self.n_keys = NUM_CENTER_KEYS
         self.vf_key_emb = th.nn.Embedding(NUM_CENTER_KEYS + 1, EMB, padding_idx=0)
         self.vf_shop_row = th.nn.Linear(row_shape(observation_space)[1] - 1 + EMB, VF_ROW)
+        self._precomputed_rows: tuple[th.Tensor, th.Tensor, th.Tensor] | None = None
 
     def pool_rows(self, obs: dict, n: int) -> tuple[th.Tensor, th.Tensor]:
         """(n, VF_ROW) sum and max of the encoded populated rows per decision; zeros where a decision has none
         (SiLU dips below 0, so an empty max is zero by construction, not by clamping)."""
-        b, _, rows = shop_rows(obs)
+        rows_tuple = self._precomputed_rows
+        self._precomputed_rows = None
+        b, _, rows = shop_rows(obs) if rows_tuple is None else rows_tuple
         h = F.silu(self.vf_shop_row(key_inputs(rows, self.vf_key_emb)))
         zero = h.new_zeros(n, VF_ROW)
         total = zero.index_add(0, b, h)
@@ -182,6 +192,8 @@ class V3Policy(ShopHeadPolicy):
         if self.swaps:
             raise ValueError("V3Policy has no shop08 swap column (shop_actions width 63)")
         self._mode_synced: bool | None = None
+        self._cache_shop_rows: bool = False
+        self._cached_shop_rows: tuple[th.Tensor, th.Tensor, th.Tensor] | None = None
 
     def train(self, mode: bool = True):
         self._mode_synced = mode
@@ -191,6 +203,32 @@ class V3Policy(ShopHeadPolicy):
         if self._mode_synced is mode and self.training is mode:
             return
         self.train(mode)
+
+    def _bias_inputs(self, obs) -> th.Tensor:
+        self._cached_shop_rows = None
+        return super()._bias_inputs(obs)
+
+    def forward(self, obs, deterministic: bool = False, action_masks=None):
+        self._cache_shop_rows = True
+        self._cached_shop_rows = None
+        self.vf_features_extractor._precomputed_rows = None
+        try:
+            return super().forward(obs, deterministic=deterministic, action_masks=action_masks)
+        finally:
+            self._cache_shop_rows = False
+            self._cached_shop_rows = None
+            self.vf_features_extractor._precomputed_rows = None
+
+    def evaluate_actions(self, obs, actions, action_masks=None):
+        self._cache_shop_rows = True
+        self._cached_shop_rows = None
+        self.vf_features_extractor._precomputed_rows = None
+        try:
+            return super().evaluate_actions(obs, actions, action_masks=action_masks)
+        finally:
+            self._cache_shop_rows = False
+            self._cached_shop_rows = None
+            self.vf_features_extractor._precomputed_rows = None
 
     def _shop_row_shape(self) -> tuple[int, int]:
         return row_shape(self.observation_space)
@@ -204,6 +242,10 @@ class V3Policy(ShopHeadPolicy):
     def extract_features(self, obs, features_extractor=None) -> tuple[th.Tensor, th.Tensor]:
         # sb3-contrib's version preprocesses the observation once per extractor; one pass feeds both
         pre = preprocess_obs(obs, self.observation_space, normalize_images=self.normalize_images)
+        if self._cache_shop_rows and self.reference:
+            rows = shop_rows(pre)
+            self._cached_shop_rows = rows
+            self.vf_features_extractor._precomputed_rows = rows
         return self.pi_features_extractor(pre), self.vf_features_extractor(pre)
 
     def extract_latent(self, obs) -> th.Tensor:
@@ -215,12 +257,14 @@ class V3Policy(ShopHeadPolicy):
             return super()._logits_from_latent(latent_pi)
         obs = self._shop_obs
         self._shop_obs = None
+        cached_rows = self._cached_shop_rows
+        self._cached_shop_rows = None
         logits = SlotHeadPolicy._logits_from_latent(self, latent_pi)
         if obs is None:
             return logits
         shop = shop_phase(obs)
         if not shop.any():
             return logits
-        b, a, rows = shop_rows(obs)
+        b, a, rows = shop_rows(obs) if cached_rows is None else cached_rows
         z = self.score_rows(rows, self.shop_context(obs, latent_pi)[b])
         return th.where(shop.unsqueeze(1), NEG, logits).index_put((b, a), z)

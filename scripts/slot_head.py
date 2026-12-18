@@ -60,18 +60,60 @@ def layout_tables() -> tuple[th.Tensor, th.Tensor]:
     return sel, kind
 
 
+@functools.lru_cache(maxsize=1)
+def _fast_layout_tables() -> tuple[th.Tensor, th.Tensor, th.Tensor]:
+    """Derived tables from `layout_tables()` for fast 0-ULP slot_features:
+    - card_idx (36, 436, 5) int64: up to 5 selected card positions 0..7, 8 = zero pad row
+    - sel_cnt  (36, 436, 1) float32: number of selected cards per slot
+    - kind_oh  (36, 436, 2) float32: one-hot (play, discard) per slot."""
+    sel, kind = layout_tables()
+    card_idx = th.full((sel.shape[0], N_SLOTS, 5), N_CARDS, dtype=th.long)
+    for lay in range(sel.shape[0]):
+        for sl in range(N_SLOTS):
+            nz = th.nonzero(sel[lay, sl]).squeeze(1)
+            if len(nz):
+                card_idx[lay, sl, : len(nz)] = nz
+    sel_cnt = sel.sum(-1, keepdim=True)
+    kind_oh = F.one_hot(kind, 3)[..., 1:].float()
+    return card_idx, sel_cnt, kind_oh
+
+
+def _slot_layout_idx(obs: dict) -> tuple[th.Tensor, th.Tensor]:
+    """(lay, on) for each decision in obs, without materializing full (B, N_SLOTS, 8) tables for off decisions."""
+    g = obs["global"]
+    h = th.round(obs["entity_counts"][:, 0]).long().clamp(0, N_CARDS)
+    lay = h * 4 + (g[:, G_HANDS] > 0).long() * 2 + (g[:, G_DISCARDS] > 0).long()
+    on = (g[:, G_PHASE_HAND] > 0.5) & (th.round(g[:, G_HAND_SIZE] * 15) <= 8) & (h > 0)
+    if "v3" in obs:                 # obs v3 also gives the actual hand length (The Serpent can leave 10 cards in hand)
+        on = on & (th.round(obs["v3"][:, V3_HAND] * 16) <= N_CARDS)
+    return lay, on
+
+
 def slot_layout(obs: dict) -> tuple[th.Tensor, th.Tensor, th.Tensor]:
     """kind (B, N_SLOTS), sel (B, N_SLOTS, 8) for each decision's hand, and on (B,): hand play, a hand-size setting of
     8 or less, at least one card and, under obs v3, at most 8 cards actually in hand. kind and sel are filled whether
     or not the head is on."""
-    g = obs["global"]
-    h = th.round(obs["entity_counts"][:, 0]).long().clamp(0, N_CARDS)
-    lay = h * 4 + (g[:, G_HANDS] > 0).long() * 2 + (g[:, G_DISCARDS] > 0).long()
+    lay, on = _slot_layout_idx(obs)
     sel, kind = layout_tables()
-    on = (g[:, G_PHASE_HAND] > 0.5) & (th.round(g[:, G_HAND_SIZE] * 15) <= 8) & (h > 0)
-    if "v3" in obs:                 # obs v3 also gives the actual hand length (The Serpent can leave 10 cards in hand)
-        on = on & (th.round(obs["v3"][:, V3_HAND] * 16) <= N_CARDS)
     return kind[lay], sel[lay], on
+
+
+def _slot_features_fast(hc: th.Tensor, sel: th.Tensor, in_hand: th.Tensor, lay: th.Tensor) -> th.Tensor:
+    """Bit-identical (0 ULP) version of `slot_features` that avoids the (B, 436, 8, 15) 4D broadcast tensor."""
+    card_idx, sel_cnt, _ = _fast_layout_tables()
+    hc_pad = F.pad(hc, (0, 0, 0, 1))
+    idx_b = card_idx[lay]
+    b_ix = th.arange(hc.shape[0], device=hc.device).unsqueeze(1)
+    pooled_max = hc_pad[b_ix, idx_b[:, :, 0]]
+    for k in range(1, 5):
+        pooled_max = th.maximum(pooled_max, hc_pad[b_ix, idx_b[:, :, k]])
+    rank = th.round(hc[..., 0] * 14).long()
+    visible = ((rank >= 2) & (hc[..., 7] < 0.5)).float() * in_hand
+    onehot = th.cat([F.one_hot((rank - 2).clamp(0, 12), 13), F.one_hot(th.round(hc[..., 1] * 3).long().clamp(0, 3), 4)], -1)
+    onehot = onehot.float() * visible.unsqueeze(-1)
+    sel_oh = sel @ onehot
+    kept_oh = onehot.sum(1, keepdim=True) - sel_oh
+    return th.cat([sel @ hc, pooled_max, sel_oh, kept_oh, sel_cnt[lay]], -1)
 
 
 def slot_features(hc: th.Tensor, sel: th.Tensor, in_hand: th.Tensor) -> th.Tensor:
@@ -119,14 +161,17 @@ class SlotHeadPolicy(ScoredMenuPolicy):
         """The head's extra logit per action slot, (B, n_actions); zero wherever the head is off."""
         if menu is None:
             menu = ScoredMenuPolicy._bias_inputs(self, obs)
-        kind, sel, on = slot_layout(obs)
+        lay, on = _slot_layout_idx(obs)
         out = latent_pi.new_zeros(latent_pi.shape[0], int(self.action_space.n))
         idx = th.nonzero(on).squeeze(1)
         if len(idx) == 0:
             return out
-        kind, sel = kind[idx], sel[idx]
-        in_hand = (th.arange(N_CARDS) < th.round(obs["entity_counts"][idx, 0]).unsqueeze(1)).float()
-        x = th.cat([slot_features(obs["hand_card"][idx].float(), sel, in_hand), F.one_hot(kind, 3)[..., 1:].float(),
-                    menu[idx, :N_SLOTS], latent_pi[idx].unsqueeze(1).expand(-1, N_SLOTS, -1)], -1)
+        lay_i = lay[idx]
+        sel_t, kind_t = layout_tables()
+        _, _, kind_oh_t = _fast_layout_tables()
+        kind, sel = kind_t[lay_i], sel_t[lay_i]
+        in_hand = (th.arange(N_CARDS, device=latent_pi.device) < th.round(obs["entity_counts"][idx, 0]).unsqueeze(1)).float()
+        sf = _slot_features_fast(obs["hand_card"][idx].float(), sel, in_hand, lay_i)
+        x = th.cat([sf, kind_oh_t[lay_i], menu[idx, :N_SLOTS], latent_pi[idx].unsqueeze(1).expand(-1, N_SLOTS, -1)], -1)
         term = self.slot_head(x).squeeze(-1) * (kind > 0).float()
         return out.index_copy(0, idx, F.pad(term, (0, out.shape[1] - N_SLOTS)))
