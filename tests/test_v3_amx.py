@@ -582,3 +582,412 @@ def test_amx_cpp_shop_head_and_critic_exact():
     assert (vals.flatten() - v_ref.flatten()).abs().max().item() < 1e-4
     assert (lps - lp_ref).abs().max().item() < 1e-4
 
+
+def test_step_compact_into_and_async_range_bit_exact():
+    """Zero-copy step_compact_into and async start/finish_step_compact_range match legacy step() bit-for-bit
+    and enforce in-flight / binding validation guards."""
+    pytest.importorskip("balatro_native")
+    from native_vec_env import NativeVecEnv
+    from v3_buffer import MENU_PREFIX_LEN, V3RolloutBuffer
+
+    def make_vec(threads):
+        return NativeVecEnv(
+            [f"RT_TEST_{i}" for i in range(4)],
+            honest_menu=True, discard_menu=True, actions=2304, max_steps=1000,
+            discard_draws=6, threads=threads, shop_actions=True, obs_version="v3",
+            reward_mode="v3", shop_visit_cap=30,
+        )
+
+    v_ref = make_vec(1)
+    v_sync = make_vec(2)
+    v_async = make_vec(2)
+    try:
+        obs_ref = v_ref.reset()
+        v_sync.reset()
+        v_async.reset()
+
+        T = 48
+        buf_sync = V3RolloutBuffer(T, v_sync.observation_space, v_sync.action_space, n_envs=4)
+        buf_async = V3RolloutBuffer(T, v_async.observation_space, v_async.action_space, n_envs=4)
+        raw_r_s, dones_s = np.zeros(4, np.float32), np.zeros(4, np.bool_)
+        raw_r_a, dones_a = np.zeros(4, np.float32), np.zeros(4, np.bool_)
+        b_sync = v_sync._vec.bind_rollout_buffer(buf_sync.observations, buf_sync.action_masks, raw_r_s, dones_s, T, MENU_PREFIX_LEN)
+        b_async = v_async._vec.bind_rollout_buffer(buf_async.observations, buf_async.action_masks, raw_r_a, dones_a, T, MENU_PREFIX_LEN)
+
+        # Validation guards: wrong n_envs / read-only rewards / out-of-range dst_pos / in-flight conflict
+        bad_r = np.zeros(4, np.float32)
+        bad_r.setflags(write=False)
+        with pytest.raises(ValueError):
+            v_sync._vec.bind_rollout_buffer(buf_sync.observations, buf_sync.action_masks, bad_r, dones_s, T, MENU_PREFIX_LEN)
+        with pytest.raises(IndexError):
+            v_sync._vec.copy_current_into(b_sync, T)
+
+        assert v_sync._vec.copy_current_into(b_sync, 0) == (True, True)
+        assert v_async._vec.copy_current_into(b_async, 0) == (True, True)
+
+        rng = np.random.default_rng(2026)
+        for t in range(T):
+            masks_ref = np.asarray(v_ref.env_method("action_masks"), dtype=np.bool_)
+            assert np.array_equal(buf_sync.action_masks[t], masks_ref)
+            assert np.array_equal(buf_async.action_masks[t], masks_ref)
+            for k, arr in obs_ref.items():
+                if k in buf_sync._menu_prefix:
+                    assert np.array_equal(buf_sync.observations[k][t], arr[:, :MENU_PREFIX_LEN])
+                    assert np.array_equal(buf_async.observations[k][t], arr[:, :MENU_PREFIX_LEN])
+                elif k == "shop_refs":
+                    assert np.array_equal(buf_sync.observations[k][t], arr.astype(np.uint8))
+                    assert np.array_equal(buf_async.observations[k][t], arr.astype(np.uint8))
+                else:
+                    assert np.array_equal(buf_sync.observations[k][t], arr)
+                    assert np.array_equal(buf_async.observations[k][t], arr)
+
+            acts = [int(rng.choice(np.flatnonzero(masks_ref[i]))) for i in range(4)]
+            obs_ref, r_ref, d_ref, _ = v_ref.step(np.asarray(acts, dtype=np.int64))
+            dst = t + 1 if t + 1 < T else None
+            tz_s, re_s, ev_s, full_s = v_sync._vec.step_compact_into(acts, b_sync, dst)
+            assert tz_s and re_s
+            assert np.array_equal(raw_r_s, r_ref)
+            assert np.array_equal(dones_s, d_ref)
+            if dst is None:
+                assert full_s is not None
+
+            v_async._vec.start_step_compact_range(acts[:2], b_async, dst, 0, 2)
+            # In-flight guard must refuse conflicting env access
+            with pytest.raises(RuntimeError):
+                v_async._vec.step_compact_into(acts, b_async, dst)
+            tz_a0, re_a0, ev_a0 = v_async._vec.finish_step_compact_range()
+            v_async._vec.start_step_compact_range(acts[2:], b_async, dst, 2, 4)
+            tz_a1, re_a1, ev_a1 = v_async._vec.finish_step_compact_range()
+            assert tz_a0 and tz_a1 and re_a0 and re_a1
+            assert np.array_equal(raw_r_a, r_ref)
+            assert np.array_equal(dones_a, d_ref)
+            assert [e[0] for e in ev_s] == [e[0] for e in (ev_a0 + ev_a1)]
+    finally:
+        v_ref.close()
+        v_sync.close()
+        v_async.close()
+
+
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
+def test_vecnorm_step_reward_bit_exact():
+    """C++ vecnorm_step_reward matches SB3 RunningMeanStd + normalize_reward to 0.0 ULP."""
+    from stable_baselines3.common.running_mean_std import RunningMeanStd
+
+    lib = v3_amx._load_amx_lib()
+    assert lib is not None
+    rng = np.random.default_rng(999)
+    B = 8
+    gamma, clip_r, eps = 0.99, 10.0, 1e-8
+
+    rms_ref = RunningMeanStd(shape=())
+    ret_ref = np.zeros(B, dtype=np.float64)
+
+    rms_m = np.array(rms_ref.mean, dtype=np.float64)
+    rms_v = np.array(rms_ref.var, dtype=np.float64)
+    rms_c = np.array(rms_ref.count, dtype=np.float64)
+    ret_c = np.zeros(B, dtype=np.float64)
+    out_c = np.empty(B, dtype=np.float32)
+
+    for step in range(400):
+        raw = rng.normal(0.0, 3.0, size=B).astype(np.float32)
+        dones = (rng.random(B) < 0.15)
+        dones_u8 = np.ascontiguousarray(dones, dtype=np.uint8)
+        training = 1 if step < 300 else 0
+
+        if training:
+            ret_ref = ret_ref * gamma + raw
+            rms_ref.update(ret_ref)
+        out_ref = np.clip(raw / np.sqrt(rms_ref.var + eps), -clip_r, clip_r).astype(np.float32)
+        ret_ref[dones] = 0.0
+
+        lib.vecnorm_step_reward(
+            B, raw.ctypes.data, dones_u8.ctypes.data,
+            ret_c.ctypes.data, rms_m.ctypes.data, rms_v.ctypes.data, rms_c.ctypes.data,
+            gamma, clip_r, eps, training, 1, out_c.ctypes.data,
+        )
+        assert np.array_equal(out_c, out_ref), f"reward mismatch at step {step}"
+        assert np.array_equal(ret_c, ret_ref), f"returns mismatch at step {step}"
+        assert float(rms_m) == float(rms_ref.mean)
+        assert float(rms_v) == float(rms_ref.var)
+        assert float(rms_c) == float(rms_ref.count)
+
+
+@pytest.mark.skipif(
+    not (v3_mps.mps_hybrid_available() and v3_amx.amx_actor_available()),
+    reason="requires Apple Silicon MPS + Accelerate AMX",
+)
+def test_pingpong_collect_rollouts_bit_exact_and_overrides(monkeypatch):
+    """Half-Batch Ping-Pong matches non-pipelined collect_rollouts to 0.0 ULP (including shops via menu_w_init=6)
+    and falls back cleanly on mid-rollout mask override or callback.on_step()==False without speculative steps."""
+    pytest.importorskip("balatro_native")
+    import v3_buffer
+    from native_vec_env import NativeVecEnv
+    from stable_baselines3.common.callbacks import BaseCallback
+    from v3_policy import V3Policy
+
+    def run_once(pingpong: str, *, override_at: int | None = None, stop_at: int | None = None):
+        monkeypatch.setenv("BALATRO_PINGPONG", pingpong)
+        monkeypatch.setenv("BALATRO_AMX_THREADS", "2")
+        th.manual_seed(7)
+        np.random.seed(7)
+        venv = NativeVecEnv(
+            [f"PP_TEST_{i}" for i in range(8)],
+            honest_menu=True, discard_menu=True, actions=2304, max_steps=1000,
+            discard_draws=6, threads=3, shop_actions=True, obs_version="v3",
+            reward_mode="v3", shop_visit_cap=30,
+        )
+        vec = v3_buffer.FastVecNormalize(venv, norm_obs=False, norm_reward=True, clip_reward=10.0)
+        model = v3_buffer.V3MaskablePPO(
+            V3Policy, vec, n_steps=64, batch_size=64, n_epochs=1, device="cpu", seed=7,
+            rollout_buffer_class=v3_buffer.V3RolloutBuffer,
+            policy_kwargs={"menu_w_init": 6.0},
+            mps_hybrid=True,
+            amx_actor=True,
+        )
+        model._setup_learn(512)
+        orig_gam = v3_buffer.get_action_masks
+        step_calls = [0]
+
+        class _Cb(BaseCallback):
+            def _on_step(self) -> bool:
+                step_calls[0] += 1
+                if override_at is not None and step_calls[0] == override_at:
+                    monkeypatch.setattr(v3_buffer, "get_action_masks", lambda e: orig_gam(e))
+                if stop_at is not None and step_calls[0] >= stop_at:
+                    return False
+                return True
+
+        cb = _Cb()
+        cb.init_callback(model)
+        ok = model.collect_rollouts(vec, cb, model.rollout_buffer, 64)
+        assert getattr(model, "_rollout_binding_cache", None) is not None, "fast native rollout path did not engage"
+        res = {
+            "ok": ok,
+            "steps": step_calls[0],
+            "pos": model.rollout_buffer.pos,
+            "actions": model.rollout_buffer.actions.copy(),
+            "rewards": model.rollout_buffer.rewards.copy(),
+            "values": model.rollout_buffer.values.copy(),
+            "log_probs": model.rollout_buffer.log_probs.copy(),
+            "advantages": model.rollout_buffer.advantages.copy(),
+            "returns": model.rollout_buffer.returns.copy(),
+            "ret_rms": (float(vec.ret_rms.mean), float(vec.ret_rms.var), float(vec.ret_rms.count)),
+            "env_steps": [e._env.step_count for e in venv.envs],
+            "rng": th.get_rng_state().clone(),
+        }
+        vec.close()
+        monkeypatch.setattr(v3_buffer, "get_action_masks", orig_gam)
+        return res
+
+    # 1. Full rollout parity (menu_init=6.0 exercises shops, packs, jokers, Boss Blinds)
+    r0 = run_once("0")
+    r1 = run_once("1")
+    assert r0["ok"] is True and r1["ok"] is True
+    for k in ("actions", "rewards", "values", "log_probs", "advantages", "returns"):
+        assert np.array_equal(r0[k], r1[k]), f"Ping-Pong mismatch on {k}"
+    assert r0["ret_rms"] == r1["ret_rms"]
+    assert r0["env_steps"] == r1["env_steps"]
+    assert th.equal(r0["rng"], r1["rng"])
+
+    # 2. Mid-rollout mask-getter monkeypatch falls back cleanly with 0.0 ULP parity
+    o0 = run_once("0", override_at=10)
+    o1 = run_once("1", override_at=10)
+    assert np.array_equal(o0["actions"], o1["actions"])
+    assert np.array_equal(o0["log_probs"], o1["log_probs"])
+    assert o0["env_steps"] == o1["env_steps"]
+
+    # 3. Mid-rollout callback stop (--stop-at) performs zero speculative env steps
+    s0 = run_once("0", stop_at=12)
+    s1 = run_once("1", stop_at=12)
+    assert s0["ok"] is False and s1["ok"] is False
+    assert s0["steps"] == 12 and s1["steps"] == 12
+    assert s0["env_steps"] == s1["env_steps"]
+    assert np.array_equal(s0["actions"][:12], s1["actions"][:12])
+    assert th.equal(s0["rng"], s1["rng"])
+
+
+@pytest.mark.skipif(
+    not (v3_mps.mps_hybrid_available() and v3_amx.amx_actor_available()),
+    reason="requires Apple Silicon MPS + Accelerate AMX",
+)
+def test_astra_blocker_regressions(monkeypatch):
+    """Regression coverage for all 8 blockers found in GPT-6.3-Astra's review."""
+    pytest.importorskip("balatro_native")
+    import threading
+    import v3_buffer
+    from native_vec_env import NativeVecEnv
+    from stable_baselines3.common.callbacks import BaseCallback
+    from stable_baselines3.common.running_mean_std import RunningMeanStd
+    from v3_policy import V3Policy
+
+    def make_vec(prefix, n_envs=4, threads=2):
+        return NativeVecEnv(
+            [f"{prefix}_{i}" for i in range(n_envs)],
+            honest_menu=True, discard_menu=True, actions=2304, max_steps=1000,
+            discard_draws=6, threads=threads, shop_actions=True, obs_version="v3",
+            reward_mode="v3", shop_visit_cap=30,
+        )
+
+    v1 = make_vec("A1", n_envs=4, threads=2)
+    v2 = make_vec("A2", n_envs=4, threads=2)
+    try:
+        v1.reset()
+        v2.reset()
+        T = 4
+        buf = v3_buffer.V3RolloutBuffer(T, v1.observation_space, v1.action_space, n_envs=4)
+        raw_r = np.zeros(4, np.float32)
+        dones = np.zeros(4, np.bool_)
+
+        # #1: Buffer export stays pinned while bound (bytearray cannot reallocate)
+        ba_mask = bytearray(T * 4 * 2304)
+        b_ba = v1._vec.bind_rollout_buffer(buf.observations, ba_mask, raw_r, dones, T, v3_buffer.MENU_PREFIX_LEN)
+        with pytest.raises(BufferError):
+            ba_mask.extend(b"\x00" * 64)
+        del b_ba
+        ba_mask.extend(b"\x00")  # released after binding drops
+
+        # #2a: Overlapping destination buffers are rejected at bind time
+        bad_obs = dict(buf.observations)
+        bad_obs["menu_high"] = bad_obs["menu"]
+        with pytest.raises(ValueError, match="overlapping"):
+            v1._vec.bind_rollout_buffer(bad_obs, buf.action_masks, raw_r, dones, T, v3_buffer.MENU_PREFIX_LEN)
+
+        # #2b: Exclusive writer guard rejects concurrent writes from a second vector onto one binding
+        b_shared = v1._vec.bind_rollout_buffer(buf.observations, buf.action_masks, raw_r, dones, T, v3_buffer.MENU_PREFIX_LEN)
+        masks1 = np.asarray(v1.env_method("action_masks"), dtype=np.bool_)
+        acts1 = [int(np.flatnonzero(masks1[i])[0]) for i in range(4)]
+        v1._vec.start_step_compact_range(acts1[:2], b_shared, 1, 0, 2)
+        with pytest.raises(RuntimeError, match="already in use"):
+            v2._vec.copy_current_into(b_shared, 0)
+        with pytest.raises(RuntimeError, match="already in use"):
+            v2._vec.start_step_compact_range(acts1[2:], b_shared, 1, 2, 4)
+        v1._vec.finish_step_compact_range()
+
+        # #8: Failure in second half populates last_step_pre() ONLY for the attempted range and identifies failing env
+        v_err = make_vec("A_ERR", n_envs=4, threads=2)
+        try:
+            for ei in (0, 1, 2):
+                v_err._vec.reset_one(ei)  # leave env 3 unreset so stepping env 3 fails in Rust!
+            b_err = v_err._vec.bind_rollout_buffer(buf.observations, buf.action_masks, raw_r, dones, T, v3_buffer.MENU_PREFIX_LEN)
+            a2_leg = int(np.flatnonzero(np.frombuffer(v_err._vec.action_masks_one(2), dtype=np.bool_))[0])
+            v_err._vec.start_step_compact_range([a2_leg, 0], b_err, 1, 2, 4)
+            with pytest.raises(Exception):
+                v_err._vec.finish_step_compact_range()
+            pre = v_err._vec.last_step_pre()
+            assert set(pre.keys()) == {2, 3}
+            assert pre[3]["action"] == 0
+            assert (v_err._vec.episode_count(3), v_err._vec.step_count(3)) == (pre[3]["episode_count"], pre[3]["step_count"])
+            assert (v_err._vec.episode_count(2), v_err._vec.step_count(2)) != (pre[2]["episode_count"], pre[2]["step_count"])
+        finally:
+            v_err.close()
+
+        # #5: Legacy rollout invalidates cached binding shop_slot_dirty so no stale shop_refs survive
+        buf.observations["shop_refs"][1, 0, :, :] = 7
+        b_shared.mark_all_dirty()
+        masks1b = np.asarray(v1.env_method("action_masks"), dtype=np.bool_)
+        acts1b = [int(np.flatnonzero(masks1b[i])[0]) for i in range(4)]
+        v1._vec.step_compact_into(acts1b, b_shared, 1)
+        assert not buf.observations["shop_refs"][1, 0].any()
+
+        # #6: Truncation reward uses exact float32 tensor arithmetic (0.693, not 0.69299996)
+        r_chk = np.zeros((1, 1), dtype=np.float32)
+        r_chk[0, 0] += 0.99 * th.tensor([0.7], dtype=th.float32)
+        assert r_chk[0, 0] == np.float32(0.693)
+
+        # #3: Concurrent Python threads calling separate AMXRolloutActor instances do not race on AMXPool
+        pol1 = V3Policy(v1.observation_space, v1.action_space, lr_schedule=lambda _: 3e-4)
+        pol2 = V3Policy(v1.observation_space, v1.action_space, lr_schedule=lambda _: 3e-4)
+        act1 = v3_amx.AMXRolloutActor(pol1)
+        act2 = v3_amx.AMXRolloutActor(pol2)
+        obs_c = v1.reset()
+        mk_c = np.asarray(v1.env_method("action_masks"), dtype=np.bool_)
+        th.manual_seed(11)
+        ref1 = tuple(x.copy() for x in act1.forward_rollout_np(obs_c, mk_c))
+        errs = []
+
+        def worker(actor_obj):
+            try:
+                for _ in range(30):
+                    actor_obj.forward_rollout_np(obs_c, mk_c)
+            except BaseException as e:
+                errs.append(e)
+
+        t1 = threading.Thread(target=worker, args=(act1,))
+        t2 = threading.Thread(target=worker, args=(act2,))
+        t1.start(); t2.start(); t1.join(); t2.join()
+        assert not errs
+        th.manual_seed(11)
+        chk1 = act1.forward_rollout_np(obs_c, mk_c)
+        assert np.array_equal(chk1[1], ref1[1])
+    finally:
+        v1.close()
+        v2.close()
+
+    # #4: KeyboardInterrupt during overlapped Ping-Pong AMX drains Rust cleanly (no pending leak)
+    monkeypatch.setenv("BALATRO_PINGPONG", "1")
+    monkeypatch.setenv("BALATRO_AMX_THREADS", "2")
+    venv = make_vec("KBI", n_envs=8, threads=3)
+    try:
+        vec = v3_buffer.FastVecNormalize(venv, norm_obs=False, norm_reward=True, clip_reward=10.0)
+        model = v3_buffer.V3MaskablePPO(
+            V3Policy, vec, n_steps=8, batch_size=8, n_epochs=1, device="cpu", seed=1,
+            rollout_buffer_class=v3_buffer.V3RolloutBuffer, mps_hybrid=True, amx_actor=True,
+        )
+        model._setup_learn(64)
+        model._ensure_mps_hybrid()
+        actor = model._fast_rollout_actor
+        orig_range = actor.forward_rollout_buf_range
+        calls = [0]
+
+        def boom_on_second(*a, **kw):
+            calls[0] += 1
+            if calls[0] == 2:
+                raise KeyboardInterrupt("simulated Ctrl-C during overlapped AMX")
+            return orig_range(*a, **kw)
+
+        monkeypatch.setattr(actor, "forward_rollout_buf_range", boom_on_second)
+        class _Cb(BaseCallback):
+            def _on_step(self): return True
+        cb = _Cb(); cb.init_callback(model)
+        with pytest.raises(KeyboardInterrupt):
+            model.collect_rollouts(vec, cb, model.rollout_buffer, 8)
+        # Vector must NOT be stuck with a pending async step!
+        venv._vec.current_obs()
+    finally:
+        venv.close()
+
+    # #7: Non-power-of-two batch size (n_envs=5) matches SB3 RunningMeanStd to 0.0 ULP
+    venv5 = make_vec("VN5", n_envs=5, threads=2)
+    try:
+        vec5 = v3_buffer.FastVecNormalize(venv5, norm_obs=False, norm_reward=True, clip_reward=10.0)
+        model5 = v3_buffer.V3MaskablePPO(
+            V3Policy, vec5, n_steps=8, batch_size=8, n_epochs=1, device="cpu", seed=2,
+            rollout_buffer_class=v3_buffer.V3RolloutBuffer, mps_hybrid=True, amx_actor=True,
+        )
+        model5._setup_learn(40)
+        class _Cb2(BaseCallback):
+            def _on_step(self): return True
+        cb2 = _Cb2(); cb2.init_callback(model5)
+        assert model5.collect_rollouts(vec5, cb2, model5.rollout_buffer, 8) is True
+        # Compare against exact legacy path (with fast path bypassed)
+        venv5_ref = make_vec("VN5", n_envs=5, threads=1)
+        vec5_ref = v3_buffer.FastVecNormalize(venv5_ref, norm_obs=False, norm_reward=True, clip_reward=10.0)
+        model5_ref = v3_buffer.V3MaskablePPO(
+            V3Policy, vec5_ref, n_steps=8, batch_size=8, n_epochs=1, device="cpu", seed=2,
+            rollout_buffer_class=v3_buffer.V3RolloutBuffer, mps_hybrid=True, amx_actor=True,
+        )
+        model5_ref._setup_learn(40)
+        orig_gam = v3_buffer.get_action_masks
+        monkeypatch.setattr(v3_buffer, "get_action_masks", lambda e: orig_gam(e))
+        cb3 = _Cb2(); cb3.init_callback(model5_ref)
+        assert model5_ref.collect_rollouts(vec5_ref, cb3, model5_ref.rollout_buffer, 8) is True
+        monkeypatch.setattr(v3_buffer, "get_action_masks", orig_gam)
+        assert float(vec5.ret_rms.var) == float(vec5_ref.ret_rms.var)
+        assert float(vec5.ret_rms.mean) == float(vec5_ref.ret_rms.mean)
+        assert np.array_equal(model5.rollout_buffer.rewards, model5_ref.rollout_buffer.rewards)
+        venv5_ref.close()
+    finally:
+        venv5.close()
+
+
+

@@ -190,6 +190,11 @@ impl BaseEnv {
         self.game.as_ref().ok_or_else(|| ObsError::State("BalatroEnvironment: call reset() first".into()))
     }
 
+    /// Mutable borrow of the live game (only for bit-exact read-only/undo scoring fast paths).
+    pub fn game_mut(&mut self) -> Result<&mut Game, ObsError> {
+        self.game.as_mut().ok_or_else(|| ObsError::State("BalatroEnvironment: call reset() first".into()))
+    }
+
     /// The game, its mask and the table RNG at once (the table builder's inputs).
     pub fn table_inputs(&mut self) -> Result<(&Game, &ActionMask, &mut NpRng), ObsError> {
         let game = self.game.as_ref().ok_or_else(|| ObsError::State("call reset() first".into()))?;
@@ -242,10 +247,24 @@ impl BaseEnv {
     /// (`compat_env.py:225-260`, `jd env/balatro_env.py:190-261`). An `Err` leaves everything unchanged
     /// (Illegal: the engine refused; Value: no engine form).
     pub fn step(&mut self, entry: &TableEntry) -> Result<BaseStep, ObsError> {
+        self.step_impl(entry, false)
+    }
+
+    /// Training fast path: [`BaseEnv::step`] using [`engine::step_live_in_place`] (zero `Game::clone()`).
+    pub fn step_in_place(&mut self, entry: &TableEntry) -> Result<BaseStep, ObsError> {
+        self.step_impl(entry, true)
+    }
+
+    fn step_impl(&mut self, entry: &TableEntry, in_place: bool) -> Result<BaseStep, ObsError> {
         let game = self.game.as_mut().ok_or_else(|| ObsError::State("BalatroEnvironment: call reset() first".into()))?;
         let action = engine::engine_action(entry, game)?;
         let action = engine::engine_action_roundtrip(&action)?;
-        let not_ported = match engine::step_live(game, &action)? {
+        let live_res = if in_place {
+            engine::step_live_in_place(game, &action)?
+        } else {
+            engine::step_live(game, &action)?
+        };
+        let not_ported = match live_res {
             LiveStep::Done => None,
             LiveStep::NotPorted(m) => Some(m),
         };
@@ -285,6 +304,21 @@ impl BaseEnv {
     /// no `vetoed` key: no LiveAdapter).
     pub fn step_info(&self, st: &BaseStep, base_mask: Vec<bool>) -> Info {
         let mut info: Info = vec![("action_mask".into(), InfoValue::BoolArray(base_mask))];
+        if let Some(m) = &st.not_ported {
+            info.push(("not_ported".into(), InfoValue::Str(m.clone())));
+        }
+        if st.terminated || st.truncated {
+            info.push(("balatro/ante_reached".into(), num_info(self.ep_max_ante)));
+            info.push(("balatro/rounds_beaten".into(), InfoValue::int(self.ep_blinds)));
+            info.push(("balatro/won".into(), InfoValue::Bool(self.episode_won)));
+        }
+        info
+    }
+
+    /// Training fast path: `step_info` without allocating the unused `action_mask` bool vec.
+    /// Returns an empty `Info` (zero allocations) on non-terminal, non-`not_ported` steps.
+    pub fn step_info_fast(&self, st: &BaseStep) -> Info {
+        let mut info: Info = Vec::new();
         if let Some(m) = &st.not_ported {
             info.push(("not_ported".into(), InfoValue::Str(m.clone())));
         }

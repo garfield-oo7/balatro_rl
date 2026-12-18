@@ -81,12 +81,26 @@ struct Shared {
     stall: Mutex<Option<(usize, Duration)>>,
 }
 
+/// An in-flight background job started by [`Pool::start_bg`] and completed by [`Pool::finish_bg`].
+struct BgJob {
+    job_box: Box<Job<'static>>,
+    raw_closure: *mut (dyn Fn(usize) + Send + Sync),
+}
+
+// SAFETY: `BgJob` is uniquely owned by `Pool` (accessed only via `&mut self`). Workers read
+// `job_box`/`raw_closure` only while `shared.open == g && shared.active > 0`, and `finish_bg`
+// closes `open = 0` and waits for `active == 0` before freeing either allocation.
+unsafe impl Send for BgJob {}
+unsafe impl Sync for BgJob {}
+
 /// `threads` threads to run jobs on: the caller and `threads - 1` workers.
 pub struct Pool {
     shared: Arc<Shared>,
     workers: Vec<(Thread, JoinHandle<()>)>,
     /// The last job's generation.
     generation: u64,
+    /// Active background job between `start_bg` and `finish_bg`.
+    bg: Option<BgJob>,
 }
 
 impl Pool {
@@ -108,6 +122,7 @@ impl Pool {
             shared,
             workers: Vec::new(),
             generation: 0,
+            bg: None,
         };
         for k in 1..threads.max(1) {
             let shared = Arc::clone(&pool.shared);
@@ -130,11 +145,73 @@ impl Pool {
         self.shared.spin_ns.store(ns, Ordering::Relaxed);
     }
 
+    pub fn has_bg(&self) -> bool {
+        self.bg.is_some()
+    }
+
+    /// Start a job on the existing background workers without blocking the caller; call
+    /// [`Pool::finish_bg`] to help drain any remaining work and synchronize completion.
+    pub fn start_bg(&mut self, f: Box<dyn Fn(usize) + Send + Sync>) {
+        assert!(self.bg.is_none(), "Pool::start_bg called while a background job is already active");
+        let raw_closure = Box::into_raw(f);
+        // SAFETY: `raw_closure` stays valid until `finish_bg` closes `open = 0` and drains `active == 0`.
+        let f_ref: &'static (dyn Fn(usize) + Sync) = unsafe { &*(raw_closure as *const (dyn Fn(usize) + Sync)) };
+        let mut job_box = Box::new(Job { f: f_ref });
+        let ptr: *mut Job<'static> = &mut *job_box;
+        self.bg = Some(BgJob { job_box, raw_closure });
+        if self.workers.is_empty() {
+            return;
+        }
+        let shared = &*self.shared;
+        shared.job.store(ptr, Ordering::Relaxed);
+        self.generation += 1;
+        shared.open.0.store(self.generation, Ordering::SeqCst);
+        for (t, _) in &self.workers {
+            t.unpark();
+        }
+    }
+
+    /// Help drain any unfinished work from [`Pool::start_bg`], close the job, wait for all
+    /// workers to exit it, free the closure, and propagate any panic.
+    pub fn finish_bg(&mut self) {
+        let Some(bg) = self.bg.take() else {
+            return;
+        };
+        let mine = catch_unwind(AssertUnwindSafe(|| (bg.job_box.f)(0)));
+        let shared = &*self.shared;
+        if !self.workers.is_empty() {
+            shared.open.0.store(0, Ordering::SeqCst);
+            if shared.active.0.load(Ordering::SeqCst) != 0 {
+                wait_until(CALLER_SPIN, || shared.active.0.load(Ordering::Acquire) == 0);
+            }
+            shared.job.store(std::ptr::null_mut(), Ordering::Relaxed);
+        }
+        drop(bg.job_box);
+        // SAFETY: `open == 0` and `active == 0`, so no worker can dereference `raw_closure`.
+        unsafe {
+            drop(Box::from_raw(bg.raw_closure));
+        }
+        let theirs = shared
+            .panic
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Err(p) = mine {
+            resume_unwind(p);
+        }
+        if let Some(p) = theirs {
+            resume_unwind(p);
+        }
+    }
+
     /// Call `f(0)` on this thread and `f(k)` on each worker `k` (in `1..threads()`) that joins
     /// the job before `f(0)` returns, and return when all those calls have returned. `f(0)`
     /// must do the whole job if need be: the workers only help. A panic in any of them is
     /// resumed here, after all have returned.
     pub fn run(&mut self, f: &(dyn Fn(usize) + Sync)) {
+        if self.bg.is_some() {
+            self.finish_bg();
+        }
         if self.workers.is_empty() {
             f(0);
             return;
@@ -180,6 +257,9 @@ impl Pool {
 
 impl Drop for Pool {
     fn drop(&mut self) {
+        if self.bg.is_some() {
+            let _ = catch_unwind(AssertUnwindSafe(|| self.finish_bg()));
+        }
         self.shared.quit.store(true, Ordering::Release);
         for (t, _) in &self.workers {
             t.unpark();

@@ -5,6 +5,10 @@
 //! native-endian, env-major), the terminal observations and per-index results as `py.rs`'s fresh per-env
 //! bytearrays: nothing returned is ever written again (plan amendment 1).
 
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use pyo3::buffer::{PyBuffer, PyUntypedBuffer};
 use pyo3::exceptions::{PyIndexError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyDict, PyList};
@@ -12,7 +16,7 @@ use pyo3::types::{PyByteArray, PyDict, PyList};
 use crate::native::{EnvConfig, NativeEnv, Obs, RewardMode};
 use crate::py::{RngTuple, bool_bytes, err, f32_as_ne_bytes, info_dict, make_base, obs_dict, rng_from_tuple, rng_tuple, table_list};
 use crate::public::ObsVersion;
-use crate::types::{ENTITY_KEYS, ObsError};
+use crate::types::{D_GLOBAL, D_V3, ENTITY_KEYS, N_HONEST, ObsError, SHOP_BASE_ROWS_V3, SHOP_BASE_WIDTH_V3, SHOP_CARD_ROWS_V3, SHOP_REF_WIDTH_V3};
 use crate::vector::NativeVecEnv;
 
 /// All envs' rows of one key as one fresh bytearray (bulk native-endian memcpy).
@@ -148,18 +152,516 @@ fn first_err<T>(results: Vec<Result<T, ObsError>>) -> PyResult<Vec<T>> {
     results.into_iter().collect::<Result<Vec<T>, ObsError>>().map_err(err)
 }
 
+#[derive(Clone, Copy)]
+struct SlabPtr {
+    addr: usize,
+    row_bytes: usize,
+}
+
+impl SlabPtr {
+    #[inline]
+    unsafe fn env_slice_mut(&self, pos: usize, env_i: usize, n_envs: usize) -> &mut [u8] {
+        let offset = (pos * n_envs + env_i) * self.row_bytes;
+        unsafe { std::slice::from_raw_parts_mut((self.addr + offset) as *mut u8, self.row_bytes) }
+    }
+}
+
+struct V3Slabs {
+    global: SlabPtr,
+    hand_card: SlabPtr,
+    joker: SlabPtr,
+    consumable: SlabPtr,
+    shop_item: SlabPtr,
+    pack_card: SlabPtr,
+    entity_counts: SlabPtr,
+    hand_summary: SlabPtr,
+    menu: SlabPtr,
+    menu_high: SlabPtr,
+    menu_hidden: SlabPtr,
+    menu_discard: SlabPtr,
+    menu_discard_ratio: SlabPtr,
+    shop_base: SlabPtr,
+    shop_cards: SlabPtr,
+    shop_refs: SlabPtr,
+    v3: SlabPtr,
+    action_masks: SlabPtr,
+    rewards_addr: usize,
+    dones_addr: usize,
+}
+
+struct BindingInner {
+    buffer_size: usize,
+    n_envs: usize,
+    actions: usize,
+    menu_len: usize,
+    slabs: V3Slabs,
+    /// Per `(pos * n_envs + i)` flag: 1 means the buffer slot may hold non-zero shop arrays and must be cleared
+    /// when a non-shop step writes to it; 0 means all three shop arrays (`shop_base`, `shop_cards`, `shop_refs`)
+    /// are already identically zero in that slot.
+    shop_slot_dirty: Vec<AtomicU8>,
+    /// Exclusive writer lock across `copy_current_into`, `step_compact_into`, and
+    /// `start_step_compact_range`..`finish_step_compact_range` so two vectors cannot write concurrently.
+    writer_active: AtomicBool,
+}
+
+/// RAII exclusive writer guard for [`BindingInner::writer_active`] (releases on normal exit or unwind).
+struct BindingWriteGuard {
+    inner: Arc<BindingInner>,
+}
+
+impl BindingWriteGuard {
+    fn acquire(inner: &Arc<BindingInner>) -> PyResult<Self> {
+        if inner
+            .writer_active
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            return Err(PyRuntimeError::new_err(
+                "RolloutBufferBinding is already in use by an active copy/step",
+            ));
+        }
+        Ok(Self { inner: Arc::clone(inner) })
+    }
+}
+
+impl Drop for BindingWriteGuard {
+    fn drop(&mut self) {
+        self.inner.writer_active.store(false, Ordering::Release);
+    }
+}
+
+/// Keeps each validated Python buffer export (`Py_buffer`) pinned so resizable buffers (e.g. `bytearray`,
+/// `ndarray.resize`) cannot reallocate while bound.
+#[allow(dead_code)]
+enum HeldBuffer {
+    F32(PyBuffer<f32>),
+    U8(PyBuffer<u8>),
+    Untyped(PyUntypedBuffer),
+}
+
+/// Validated zero-copy binding to a `V3RolloutBuffer`'s pre-allocated NumPy slabs.
+/// Keeps every Python buffer export pinned for the lifetime of the binding so pointers cannot dangle.
+#[pyclass(name = "RolloutBufferBinding", module = "balatro_native._native")]
+pub struct PyRolloutBinding {
+    _held_buffers: Vec<HeldBuffer>,
+    inner: Arc<BindingInner>,
+}
+
+#[pymethods]
+impl PyRolloutBinding {
+    /// Mark all `(pos, env)` shop slots dirty so the next non-shop write zeroes them unconditionally.
+    fn mark_all_dirty(&self) {
+        for flag in &self.inner.shop_slot_dirty {
+            flag.store(1, Ordering::Relaxed);
+        }
+    }
+
+    #[getter]
+    fn buffer_size(&self) -> usize {
+        self.inner.buffer_size
+    }
+
+    #[getter]
+    fn n_envs(&self) -> usize {
+        self.inner.n_envs
+    }
+
+    #[getter]
+    fn menu_len(&self) -> usize {
+        self.inner.menu_len
+    }
+}
+
+struct FastDoneEvent {
+    env_idx: usize,
+    terminated: bool,
+    truncated: bool,
+    info: crate::types::Info,
+    terminal_obs: Option<Obs>,
+    new_game_seed: String,
+    new_episode_count: u64,
+}
+
+#[derive(Clone, Copy)]
+struct PreStepMeta {
+    env_idx: usize,
+    action: usize,
+    episode_count: u64,
+    step_count: u64,
+    phase: Option<&'static str>,
+}
+
+struct LastStepPreEntry {
+    env_idx: usize,
+    action: usize,
+    episode_count: u64,
+    step_count: u64,
+    phase: Option<&'static str>,
+    game_seed: String,
+    wrapper_state: String,
+}
+
+struct PendingRangeState {
+    results: Vec<Mutex<Option<(PreStepMeta, Result<Option<FastDoneEvent>, ObsError>)>>>,
+    all_tail_zero: AtomicBool,
+    all_refs_exact: AtomicBool,
+}
+
+struct PendingRangeStep {
+    _write_guard: BindingWriteGuard,
+    _binding_keepalive: Py<PyRolloutBinding>,
+    state: Arc<PendingRangeState>,
+}
+
+fn validate_f32_slab<'py>(
+    obs_dict: &Bound<'py, PyDict>,
+    key: &str,
+    buffer_size: usize,
+    n_envs: usize,
+    row_elems: usize,
+    held: &mut Vec<HeldBuffer>,
+    ranges: &mut Vec<(usize, usize)>,
+) -> PyResult<SlabPtr> {
+    let obj = obs_dict
+        .get_item(key)?
+        .ok_or_else(|| PyValueError::new_err(format!("bind_rollout_buffer: missing obs key {key:?}")))?;
+    let buf: PyBuffer<f32> = PyBuffer::get(&obj)?;
+    if buf.readonly() {
+        return Err(PyValueError::new_err(format!("bind_rollout_buffer: obs[{key:?}] is read-only")));
+    }
+    if !buf.is_c_contiguous() {
+        return Err(PyValueError::new_err(format!("bind_rollout_buffer: obs[{key:?}] is not C-contiguous")));
+    }
+    let row_bytes = row_elems * 4;
+    let expected_bytes = buffer_size * n_envs * row_bytes;
+    if buf.len_bytes() != expected_bytes {
+        return Err(PyValueError::new_err(format!(
+            "bind_rollout_buffer: obs[{key:?}] nbytes {} != expected {expected_bytes}",
+            buf.len_bytes()
+        )));
+    }
+    let shape = buf.shape();
+    if shape.len() < 2 || shape[0] as usize != buffer_size || shape[1] as usize != n_envs {
+        return Err(PyValueError::new_err(format!(
+            "bind_rollout_buffer: obs[{key:?}] shape {shape:?} does not start with ({buffer_size}, {n_envs})"
+        )));
+    }
+    let addr = buf.buf_ptr() as usize;
+    ranges.push((addr, addr.saturating_add(expected_bytes)));
+    held.push(HeldBuffer::F32(buf));
+    Ok(SlabPtr { addr, row_bytes })
+}
+
+fn validate_u8_slab<'py>(
+    obs_dict: &Bound<'py, PyDict>,
+    key: &str,
+    buffer_size: usize,
+    n_envs: usize,
+    row_elems: usize,
+    held: &mut Vec<HeldBuffer>,
+    ranges: &mut Vec<(usize, usize)>,
+) -> PyResult<SlabPtr> {
+    let obj = obs_dict
+        .get_item(key)?
+        .ok_or_else(|| PyValueError::new_err(format!("bind_rollout_buffer: missing obs key {key:?}")))?;
+    let buf: PyBuffer<u8> = PyBuffer::get(&obj)?;
+    if buf.readonly() {
+        return Err(PyValueError::new_err(format!("bind_rollout_buffer: obs[{key:?}] is read-only")));
+    }
+    if !buf.is_c_contiguous() {
+        return Err(PyValueError::new_err(format!("bind_rollout_buffer: obs[{key:?}] is not C-contiguous")));
+    }
+    let expected_bytes = buffer_size * n_envs * row_elems;
+    if buf.len_bytes() != expected_bytes {
+        return Err(PyValueError::new_err(format!(
+            "bind_rollout_buffer: obs[{key:?}] nbytes {} != expected {expected_bytes}",
+            buf.len_bytes()
+        )));
+    }
+    let shape = buf.shape();
+    if shape.len() < 2 || shape[0] as usize != buffer_size || shape[1] as usize != n_envs {
+        return Err(PyValueError::new_err(format!(
+            "bind_rollout_buffer: obs[{key:?}] shape {shape:?} does not start with ({buffer_size}, {n_envs})"
+        )));
+    }
+    let addr = buf.buf_ptr() as usize;
+    ranges.push((addr, addr.saturating_add(expected_bytes)));
+    held.push(HeldBuffer::U8(buf));
+    Ok(SlabPtr { addr, row_bytes: row_elems })
+}
+
+fn validate_bool_or_u8_buf<'py>(
+    obj: &Bound<'py, PyAny>,
+    name: &str,
+    expected_bytes: usize,
+    held: &mut Vec<HeldBuffer>,
+    ranges: &mut Vec<(usize, usize)>,
+) -> PyResult<usize> {
+    let buf = PyUntypedBuffer::get(obj)?;
+    let fmt = buf.format().to_bytes();
+    if buf.readonly()
+        || !buf.is_c_contiguous()
+        || buf.item_size() != 1
+        || buf.len_bytes() != expected_bytes
+        || (fmt != b"?" && fmt != b"B")
+    {
+        return Err(PyValueError::new_err(format!("bind_rollout_buffer: invalid {name} buffer")));
+    }
+    let addr = buf.buf_ptr() as usize;
+    ranges.push((addr, addr.saturating_add(expected_bytes)));
+    held.push(HeldBuffer::Untyped(buf));
+    Ok(addr)
+}
+
+/// Write env `i`'s current `Obs` and `action_masks` directly into `binding` at row `pos`.
+/// SAFETY: caller must guarantee `pos < binding.buffer_size`, `env_i < binding.n_envs`, and exclusive access to `(pos, env_i)`.
+unsafe fn write_env_into_binding(
+    env: &NativeEnv,
+    binding: &BindingInner,
+    pos: usize,
+    env_i: usize,
+) -> Result<(bool, bool), ObsError> {
+    let n_envs = binding.n_envs;
+    let menu_len = binding.menu_len;
+    let obs = env.last_obs();
+    let s = &binding.slabs;
+
+    unsafe {
+        s.global.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&obs.base.global));
+        s.hand_card.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(obs.base.entity(0)));
+        s.joker.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(obs.base.entity(1)));
+        s.consumable.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(obs.base.entity(2)));
+        s.shop_item.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(obs.base.entity(3)));
+        s.pack_card.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(obs.base.entity(4)));
+        s.entity_counts.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&obs.base.entity_counts));
+        s.hand_summary.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&obs.hand_summary));
+
+        s.menu.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&obs.menu[..menu_len]));
+        s.menu_high.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&obs.menu_high[..menu_len]));
+        s.menu_hidden.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&obs.menu_hidden[..menu_len]));
+        let md = obs.menu_discard.as_deref().expect("v3 discard menu");
+        let mdr = obs.menu_discard_ratio.as_deref().expect("v3 discard menu");
+        s.menu_discard.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&md[..menu_len]));
+        s.menu_discard_ratio.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&mdr[..menu_len]));
+
+        let v3 = obs.v3.as_deref().expect("v3 key");
+        s.v3.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(v3));
+
+        // Shop arrays: skip writing 27 KB/env when both source and destination slot are known zero.
+        let slot_idx = pos * n_envs + env_i;
+        let (db, dc, dr) = env.shop_dirty_counts();
+        let mut refs_exact = true;
+        if db == 0 && dc == 0 && dr == 0 {
+            if binding.shop_slot_dirty[slot_idx].load(Ordering::Relaxed) != 0 {
+                s.shop_base.env_slice_mut(pos, env_i, n_envs).fill(0);
+                s.shop_cards.env_slice_mut(pos, env_i, n_envs).fill(0);
+                s.shop_refs.env_slice_mut(pos, env_i, n_envs).fill(0);
+                binding.shop_slot_dirty[slot_idx].store(0, Ordering::Relaxed);
+            }
+        } else {
+            let sr = obs.shop_refs.as_ref().expect("v3 shop_refs");
+            let was_dirty = binding.shop_slot_dirty[slot_idx].load(Ordering::Relaxed) != 0;
+            let dst_base = s.shop_base.env_slice_mut(pos, env_i, n_envs);
+            let base_bytes = db * SHOP_BASE_WIDTH_V3 * 4;
+            dst_base[..base_bytes].copy_from_slice(f32_as_ne_bytes(&sr.base[..db * SHOP_BASE_WIDTH_V3]));
+            if was_dirty && base_bytes < dst_base.len() {
+                dst_base[base_bytes..].fill(0);
+            }
+            let dst_cards = s.shop_cards.env_slice_mut(pos, env_i, n_envs);
+            let cards_bytes = dc * 15 * 4;
+            dst_cards[..cards_bytes].copy_from_slice(f32_as_ne_bytes(&sr.cards[..dc * 15]));
+            if was_dirty && cards_bytes < dst_cards.len() {
+                dst_cards[cards_bytes..].fill(0);
+            }
+            let dst_refs = s.shop_refs.env_slice_mut(pos, env_i, n_envs);
+            let refs_elems = dr * SHOP_REF_WIDTH_V3;
+            for (d, &x) in dst_refs[..refs_elems].iter_mut().zip(&sr.refs[..refs_elems]) {
+                if (0.0..=255.0).contains(&x) {
+                    let u = x as u8;
+                    if f32::from(u) == x {
+                        *d = u;
+                    } else {
+                        refs_exact = false;
+                        *d = u;
+                    }
+                } else {
+                    refs_exact = false;
+                    *d = 0;
+                }
+            }
+            if was_dirty && refs_elems < dst_refs.len() {
+                dst_refs[refs_elems..].fill(0);
+            }
+            binding.shop_slot_dirty[slot_idx].store(1, Ordering::Relaxed);
+        }
+
+        let dst_mask = s.action_masks.env_slice_mut(pos, env_i, n_envs);
+        env.action_masks_u8_into(dst_mask)?;
+        let tail_zero = env.menu_tail_all_zero(menu_len);
+        Ok((tail_zero, refs_exact))
+    }
+}
+
+fn step_one_compact_into(
+    env: &mut NativeEnv,
+    env_i: usize,
+    action: usize,
+    bi: &BindingInner,
+    dst_pos: Option<usize>,
+    all_tail_zero: &AtomicBool,
+    all_refs_exact: &AtomicBool,
+) -> (PreStepMeta, Result<Option<FastDoneEvent>, ObsError>) {
+    let mut pre = PreStepMeta {
+        env_idx: env_i,
+        action,
+        episode_count: env.base.episode_count,
+        step_count: env.base.step_count,
+        phase: env.base.phase().ok().map(|p| p.name()),
+    };
+    let (obs_ref, meta) = match env.step_ref_fast(action) {
+        Ok(v) => v,
+        Err(e) => return (pre, Err(e)),
+    };
+    let done = meta.terminated || meta.truncated;
+    unsafe {
+        *((bi.slabs.rewards_addr as *mut f32).add(env_i)) = meta.reward as f32;
+        *((bi.slabs.dones_addr as *mut u8).add(env_i)) = u8::from(done);
+    }
+    let ev = if done {
+        let term_obs = if meta.truncated && !meta.terminated {
+            Some(obs_ref.clone())
+        } else {
+            None
+        };
+        if let Err(e) = env.reset_ref_fast(None) {
+            pre.episode_count = env.base.episode_count;
+            pre.step_count = env.base.step_count;
+            pre.phase = env.base.phase().ok().map(|p| p.name());
+            return (pre, Err(e));
+        }
+        Some(FastDoneEvent {
+            env_idx: env_i,
+            terminated: meta.terminated,
+            truncated: meta.truncated,
+            info: meta.info,
+            terminal_obs: term_obs,
+            new_game_seed: env.base.game_seed.clone(),
+            new_episode_count: env.base.episode_count,
+        })
+    } else if !meta.info.is_empty() {
+        Some(FastDoneEvent {
+            env_idx: env_i,
+            terminated: false,
+            truncated: false,
+            info: meta.info,
+            terminal_obs: None,
+            new_game_seed: String::new(),
+            new_episode_count: 0,
+        })
+    } else {
+        None
+    };
+    if let Some(pos) = dst_pos {
+        match unsafe { write_env_into_binding(env, bi, pos, env_i) } {
+            Ok((tz, re)) => {
+                if !tz {
+                    all_tail_zero.store(false, Ordering::Relaxed);
+                }
+                if !re {
+                    all_refs_exact.store(false, Ordering::Relaxed);
+                }
+            }
+            Err(e) => {
+                pre.episode_count = env.base.episode_count;
+                pre.step_count = env.base.step_count;
+                pre.phase = env.base.phase().ok().map(|p| p.name());
+                return (pre, Err(e));
+            }
+        }
+    }
+    (pre, Ok(ev))
+}
+
+fn snapshot_last_step_pre(v: &NativeVecEnv, metas: &[PreStepMeta]) -> Vec<LastStepPreEntry> {
+    metas
+        .iter()
+        .map(|m| {
+            let e = v.env(m.env_idx);
+            LastStepPreEntry {
+                env_idx: m.env_idx,
+                action: m.action,
+                episode_count: m.episode_count,
+                step_count: m.step_count,
+                phase: m.phase,
+                game_seed: e.base.game_seed.clone(),
+                wrapper_state: crate::state::state_json(&e.base, &e.ws),
+            }
+        })
+        .collect()
+}
+
+fn events_to_py_list<'py>(py: Python<'py>, events_raw: Vec<Option<FastDoneEvent>>) -> PyResult<Bound<'py, PyList>> {
+    let mut py_events = Vec::new();
+    for ev_opt in events_raw {
+        if let Some(ev) = ev_opt {
+            let info_d = info_dict(py, &ev.info)?;
+            let tobs_py = match &ev.terminal_obs {
+                Some(tobs) => obs_dict(py, tobs)?.into_any(),
+                None => py.None().into_bound(py),
+            };
+            py_events.push(
+                (
+                    ev.env_idx,
+                    ev.terminated,
+                    ev.truncated,
+                    info_d,
+                    tobs_py,
+                    ev.new_game_seed,
+                    ev.new_episode_count,
+                )
+                    .into_pyobject(py)?
+                    .into_any(),
+            );
+        }
+    }
+    PyList::new(py, py_events)
+}
+
 /// N native envs stepped in parallel (`scripts/native_vec_env.py` is the SB3 `VecEnv`).
 #[pyclass(name = "NativeVecEnv", module = "balatro_native._native")]
 pub struct PyNativeVecEnv {
     inner: Option<NativeVecEnv>,
+    pending: Option<PendingRangeStep>,
+    last_step_pre: Vec<LastStepPreEntry>,
+}
+
+impl Drop for PyNativeVecEnv {
+    fn drop(&mut self) {
+        if let Some(v) = &mut self.inner
+            && v.has_bg()
+        {
+            v.finish_bg();
+        }
+        self.pending = None;
+    }
 }
 
 impl PyNativeVecEnv {
     fn vec(&self) -> PyResult<&NativeVecEnv> {
+        if self.pending.is_some() {
+            return Err(PyRuntimeError::new_err(
+                "NativeVecEnv: async step in flight; call finish_step_compact_range() first",
+            ));
+        }
         self.inner.as_ref().ok_or_else(|| PyRuntimeError::new_err("NativeVecEnv is closed"))
     }
 
     fn vec_mut(&mut self) -> PyResult<&mut NativeVecEnv> {
+        if self.pending.is_some() {
+            return Err(PyRuntimeError::new_err(
+                "NativeVecEnv: async step in flight; call finish_step_compact_range() first",
+            ));
+        }
         self.inner.as_mut().ok_or_else(|| PyRuntimeError::new_err("NativeVecEnv is closed"))
     }
 
@@ -229,7 +731,7 @@ impl PyNativeVecEnv {
             })
             .collect::<PyResult<Vec<_>>>()?;
         let inner = NativeVecEnv::new(envs, threads).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
-        Ok(PyNativeVecEnv { inner: Some(inner) })
+        Ok(PyNativeVecEnv { inner: Some(inner), pending: None, last_step_pre: Vec::new() })
     }
 
     #[getter]
@@ -404,8 +906,386 @@ impl PyNativeVecEnv {
         Ok(masks_all_bytes(py, &masks))
     }
 
+    /// Validate and bind a `V3RolloutBuffer`'s pre-allocated NumPy slabs for zero-copy `step_compact_into`.
+    #[pyo3(signature = (obs_dict, action_masks, rewards_out, dones_out, buffer_size, menu_len=436))]
+    fn bind_rollout_buffer<'py>(
+        &self,
+        obs_dict: &Bound<'py, PyDict>,
+        action_masks: &Bound<'py, PyAny>,
+        rewards_out: &Bound<'py, PyAny>,
+        dones_out: &Bound<'py, PyAny>,
+        buffer_size: usize,
+        menu_len: usize,
+    ) -> PyResult<PyRolloutBinding> {
+        let v = self.vec()?;
+        let n_envs = v.len();
+        let e0 = v.env(0);
+        if e0.cfg.obs_version != ObsVersion::V3
+            || !e0.cfg.shop_actions
+            || !e0.cfg.discard_menu
+            || e0.cfg.hand_cap != 8
+        {
+            return Err(PyValueError::new_err(
+                "bind_rollout_buffer requires obs_version='v3', shop_actions=True, discard_menu=True, hand_cap=8",
+            ));
+        }
+        let actions = e0.cfg.actions;
+        if menu_len == 0 || menu_len > actions {
+            return Err(PyValueError::new_err(format!("bind_rollout_buffer: invalid menu_len {menu_len}")));
+        }
+        drop(e0);
+        if buffer_size == 0 {
+            return Err(PyValueError::new_err("bind_rollout_buffer: buffer_size must be > 0"));
+        }
+
+        let mut held = Vec::with_capacity(20);
+        let mut ranges: Vec<(usize, usize)> = Vec::with_capacity(20);
+        let global = validate_f32_slab(obs_dict, "global", buffer_size, n_envs, D_GLOBAL, &mut held, &mut ranges)?;
+        let hand_card = validate_f32_slab(obs_dict, "hand_card", buffer_size, n_envs, 8 * 15, &mut held, &mut ranges)?;
+        let joker = validate_f32_slab(obs_dict, "joker", buffer_size, n_envs, 8 * 15, &mut held, &mut ranges)?;
+        let consumable = validate_f32_slab(obs_dict, "consumable", buffer_size, n_envs, 4 * 7, &mut held, &mut ranges)?;
+        let shop_item = validate_f32_slab(obs_dict, "shop_item", buffer_size, n_envs, 10 * 9, &mut held, &mut ranges)?;
+        let pack_card = validate_f32_slab(obs_dict, "pack_card", buffer_size, n_envs, 5 * 15, &mut held, &mut ranges)?;
+        let entity_counts = validate_f32_slab(obs_dict, "entity_counts", buffer_size, n_envs, 5, &mut held, &mut ranges)?;
+        let hand_summary = validate_f32_slab(obs_dict, "hand_summary", buffer_size, n_envs, N_HONEST, &mut held, &mut ranges)?;
+        let menu = validate_f32_slab(obs_dict, "menu", buffer_size, n_envs, menu_len, &mut held, &mut ranges)?;
+        let menu_high = validate_f32_slab(obs_dict, "menu_high", buffer_size, n_envs, menu_len, &mut held, &mut ranges)?;
+        let menu_hidden = validate_f32_slab(obs_dict, "menu_hidden", buffer_size, n_envs, menu_len, &mut held, &mut ranges)?;
+        let menu_discard = validate_f32_slab(obs_dict, "menu_discard", buffer_size, n_envs, menu_len, &mut held, &mut ranges)?;
+        let menu_discard_ratio = validate_f32_slab(obs_dict, "menu_discard_ratio", buffer_size, n_envs, menu_len, &mut held, &mut ranges)?;
+        let shop_base = validate_f32_slab(
+            obs_dict, "shop_base", buffer_size, n_envs, SHOP_BASE_ROWS_V3 * SHOP_BASE_WIDTH_V3, &mut held, &mut ranges,
+        )?;
+        let shop_cards = validate_f32_slab(
+            obs_dict, "shop_cards", buffer_size, n_envs, SHOP_CARD_ROWS_V3 * 15, &mut held, &mut ranges,
+        )?;
+        let shop_refs = validate_u8_slab(
+            obs_dict, "shop_refs", buffer_size, n_envs, actions * SHOP_REF_WIDTH_V3, &mut held, &mut ranges,
+        )?;
+        let v3 = validate_f32_slab(obs_dict, "v3", buffer_size, n_envs, D_V3, &mut held, &mut ranges)?;
+
+        let mk_addr = validate_bool_or_u8_buf(action_masks, "action_masks", buffer_size * n_envs * actions, &mut held, &mut ranges)?;
+        let mk_slab = SlabPtr { addr: mk_addr, row_bytes: actions };
+
+        let rew_buf: PyBuffer<f32> = PyBuffer::get(rewards_out)?;
+        if rew_buf.readonly() || !rew_buf.is_c_contiguous() || rew_buf.len_bytes() != n_envs * 4 {
+            return Err(PyValueError::new_err("bind_rollout_buffer: invalid rewards_out buffer"));
+        }
+        let rewards_addr = rew_buf.buf_ptr() as usize;
+        ranges.push((rewards_addr, rewards_addr.saturating_add(n_envs * 4)));
+        held.push(HeldBuffer::F32(rew_buf));
+
+        let dones_addr = validate_bool_or_u8_buf(dones_out, "dones_out", n_envs, &mut held, &mut ranges)?;
+
+        // Reject any overlapping destination storage across the 20 bound slabs.
+        ranges.sort_unstable_by_key(|&(start, _)| start);
+        for w in ranges.windows(2) {
+            if w[0].1 > w[1].0 {
+                return Err(PyValueError::new_err("bind_rollout_buffer: overlapping destination buffers"));
+            }
+        }
+
+        let shop_slot_dirty = (0..buffer_size * n_envs).map(|_| AtomicU8::new(1)).collect();
+        Ok(PyRolloutBinding {
+            _held_buffers: held,
+            inner: Arc::new(BindingInner {
+                buffer_size,
+                n_envs,
+                actions,
+                menu_len,
+                slabs: V3Slabs {
+                    global,
+                    hand_card,
+                    joker,
+                    consumable,
+                    shop_item,
+                    pack_card,
+                    entity_counts,
+                    hand_summary,
+                    menu,
+                    menu_high,
+                    menu_hidden,
+                    menu_discard,
+                    menu_discard_ratio,
+                    shop_base,
+                    shop_cards,
+                    shop_refs,
+                    v3,
+                    action_masks: mk_slab,
+                    rewards_addr,
+                    dones_addr,
+                },
+                shop_slot_dirty,
+                writer_active: AtomicBool::new(false),
+            }),
+        })
+    }
+
+    /// Return pre-step metadata captured for the attempted env range on the most recent failed compact step.
+    fn last_step_pre<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let out = PyDict::new(py);
+        for entry in &self.last_step_pre {
+            let row = PyDict::new(py);
+            row.set_item("action", entry.action)?;
+            row.set_item("episode_count", entry.episode_count)?;
+            row.set_item("step_count", entry.step_count)?;
+            row.set_item("game_seed", &entry.game_seed)?;
+            row.set_item("phase", entry.phase)?;
+            row.set_item("wrapper_state", &entry.wrapper_state)?;
+            out.set_item(entry.env_idx, row)?;
+        }
+        Ok(out)
+    }
+
+    /// Return all envs' current full-width `last_obs()` as a stacked dict of fresh bytearrays (used on fallback).
+    fn current_obs<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let v = self.vec()?;
+        let n = v.len();
+        let guards: Vec<_> = (0..n).map(|i| v.env(i)).collect();
+        let rows: Vec<&Obs> = guards.iter().map(|g| g.last_obs()).collect();
+        stacked_obs(py, &rows)
+    }
+
+    /// Copy every env's current `last_obs()` and `action_masks()` directly into `binding` row `pos`.
+    /// Returns `(menu_tail_zero, shop_refs_exact)`.
+    fn copy_current_into(&self, py: Python<'_>, binding: &PyRolloutBinding, pos: usize) -> PyResult<(bool, bool)> {
+        let v = self.vec()?;
+        let n = v.len();
+        let bi = &binding.inner;
+        if n != bi.n_envs {
+            return Err(PyValueError::new_err("copy_current_into: binding n_envs mismatch"));
+        }
+        if pos >= bi.buffer_size {
+            return Err(PyIndexError::new_err("copy_current_into: pos out of range"));
+        }
+        let _write_guard = BindingWriteGuard::acquire(bi)?;
+        let (tail_zero, refs_exact) = py.detach(|| -> Result<(bool, bool), ObsError> {
+            let mut all_tail_zero = true;
+            let mut all_refs_exact = true;
+            for i in 0..n {
+                let env = v.env(i);
+                let (tz, re) = unsafe { write_env_into_binding(&env, bi, pos, i)? };
+                all_tail_zero &= tz;
+                all_refs_exact &= re;
+            }
+            Ok((all_tail_zero, all_refs_exact))
+        }).map_err(err)?;
+        Ok((tail_zero, refs_exact))
+    }
+
+    /// Zero-copy parallel vector step writing next-step compact obs + uint8 `shop_refs` + `action_masks`
+    /// directly into `binding` at row `dst_pos` (or returning full-width `last_obs` when `dst_pos` is `None`).
+    ///
+    /// Writes `rewards` (`f32`) and `dones` (`u8`) directly into `binding`'s `rewards_out`/`dones_out`.
+    /// Returns `(menu_tail_zero, shop_refs_exact, done_events, full_obs_opt)` where `done_events` only holds
+    /// entries for envs that terminated, truncated, or hit `not_ported`:
+    /// `(env_idx, terminated, truncated, info_dict, term_obs_dict_or_None, new_game_seed, new_episode_count)`.
+    #[pyo3(signature = (actions, binding, dst_pos=None))]
+    #[allow(clippy::type_complexity)]
+    fn step_compact_into<'py>(
+        &mut self,
+        py: Python<'py>,
+        actions: Vec<usize>,
+        binding: &PyRolloutBinding,
+        dst_pos: Option<usize>,
+    ) -> PyResult<(bool, bool, Bound<'py, PyList>, Option<Bound<'py, PyDict>>)> {
+        let v = self.vec_mut()?;
+        let n = v.len();
+        let bi = &binding.inner;
+        if actions.len() != n {
+            return Err(PyValueError::new_err("one action per env"));
+        }
+        if n != bi.n_envs {
+            return Err(PyValueError::new_err("step_compact_into: binding n_envs mismatch"));
+        }
+        if bi.actions == 0 {
+            return Err(PyValueError::new_err("step_compact_into: invalid binding actions"));
+        }
+        if let Some(pos) = dst_pos
+            && pos >= bi.buffer_size
+        {
+            return Err(PyIndexError::new_err("step_compact_into: dst_pos out of range"));
+        }
+        let _write_guard = BindingWriteGuard::acquire(bi)?;
+
+        let all_tail_zero = AtomicBool::new(true);
+        let all_refs_exact = AtomicBool::new(true);
+
+        let pairs = py.detach(|| {
+            v.map(&|i, env| -> (PreStepMeta, Result<Option<FastDoneEvent>, ObsError>) {
+                step_one_compact_into(env, i, actions[i], bi, dst_pos, &all_tail_zero, &all_refs_exact)
+            })
+        });
+        let mut metas = Vec::with_capacity(n);
+        let mut step_results = Vec::with_capacity(n);
+        let mut had_err = false;
+        for (m, r) in pairs {
+            if r.is_err() {
+                had_err = true;
+            }
+            metas.push(m);
+            step_results.push(r);
+        }
+        if had_err {
+            self.last_step_pre = snapshot_last_step_pre(self.inner.as_ref().unwrap(), &metas);
+        } else {
+            self.last_step_pre.clear();
+        }
+        let events_raw = first_err(step_results)?;
+        let py_events = events_to_py_list(py, events_raw)?;
+
+        let full_obs_opt = if dst_pos.is_none() {
+            let v = self.inner.as_ref().unwrap();
+            let guards: Vec<_> = (0..n).map(|i| v.env(i)).collect();
+            let rows: Vec<&Obs> = guards.iter().map(|g| g.last_obs()).collect();
+            let d = stacked_obs(py, &rows)?;
+            drop(guards);
+            Some(d)
+        } else {
+            None
+        };
+
+        Ok((
+            all_tail_zero.load(Ordering::Relaxed),
+            all_refs_exact.load(Ordering::Relaxed),
+            py_events,
+            full_obs_opt,
+        ))
+    }
+
+    /// Launch an asynchronous half-batch step over envs `[env_start, env_end)` on the existing Rust worker
+    /// threads, writing compact obs/masks into `binding` row `dst_pos` (if `Some`) and `rewards`/`dones`
+    /// into slots `[env_start, env_end)`. Returns immediately so the main thread can run AMX inference on
+    /// the disjoint half; call `finish_step_compact_range()` before touching the env or reading the outputs.
+    #[pyo3(signature = (actions, binding, dst_pos, env_start, env_end))]
+    fn start_step_compact_range(
+        &mut self,
+        py: Python<'_>,
+        actions: Vec<usize>,
+        binding: Py<PyRolloutBinding>,
+        dst_pos: Option<usize>,
+        env_start: usize,
+        env_end: usize,
+    ) -> PyResult<()> {
+        let v = self.vec_mut()?;
+        let n = v.len();
+        if env_start >= env_end || env_end > n {
+            return Err(PyValueError::new_err("start_step_compact_range: invalid [env_start, env_end) range"));
+        }
+        let count = env_end - env_start;
+        if actions.len() != count {
+            return Err(PyValueError::new_err("start_step_compact_range: actions.len() != env_end - env_start"));
+        }
+        let (bi, write_guard) = {
+            let b_ref = binding.borrow(py);
+            if n != b_ref.inner.n_envs {
+                return Err(PyValueError::new_err("start_step_compact_range: binding n_envs mismatch"));
+            }
+            if b_ref.inner.actions == 0 {
+                return Err(PyValueError::new_err("start_step_compact_range: invalid binding actions"));
+            }
+            if let Some(pos) = dst_pos
+                && pos >= b_ref.inner.buffer_size
+            {
+                return Err(PyIndexError::new_err("start_step_compact_range: dst_pos out of range"));
+            }
+            let wg = BindingWriteGuard::acquire(&b_ref.inner)?;
+            (Arc::clone(&b_ref.inner), wg)
+        };
+
+        let state = Arc::new(PendingRangeState {
+            results: (0..count).map(|_| Mutex::new(None)).collect(),
+            all_tail_zero: AtomicBool::new(true),
+            all_refs_exact: AtomicBool::new(true),
+        });
+        let envs = v.envs_arc();
+        let next = Arc::new(AtomicUsize::new(0));
+        let st_bg = Arc::clone(&state);
+
+        v.start_bg(Box::new(move |_k| {
+            loop {
+                let local_i = next.fetch_add(1, Ordering::Relaxed);
+                if local_i >= count {
+                    break;
+                }
+                let env_i = env_start + local_i;
+                let mut env = envs[env_i].lock().unwrap_or_else(PoisonError::into_inner);
+                let pair = step_one_compact_into(
+                    &mut env,
+                    env_i,
+                    actions[local_i],
+                    &bi,
+                    dst_pos,
+                    &st_bg.all_tail_zero,
+                    &st_bg.all_refs_exact,
+                );
+                *st_bg.results[local_i].lock().unwrap_or_else(PoisonError::into_inner) = Some(pair);
+            }
+        }));
+        self.pending = Some(PendingRangeStep {
+            _write_guard: write_guard,
+            _binding_keepalive: binding,
+            state,
+        });
+        Ok(())
+    }
+
+    /// Synchronize and collect the result of the active `start_step_compact_range()` call.
+    /// The calling thread helps drain any remaining envs in the range before waiting for workers.
+    /// Returns `(menu_tail_zero, shop_refs_exact, done_events)`.
+    #[allow(clippy::type_complexity)]
+    fn finish_step_compact_range<'py>(&mut self, py: Python<'py>) -> PyResult<(bool, bool, Bound<'py, PyList>)> {
+        let Some(pending) = self.pending.take() else {
+            return Err(PyRuntimeError::new_err("finish_step_compact_range: no async step in flight"));
+        };
+        let Some(v) = self.inner.as_mut() else {
+            return Err(PyRuntimeError::new_err("NativeVecEnv is closed"));
+        };
+        py.detach(|| {
+            v.finish_bg();
+        });
+        let state = pending.state;
+        // Release writer lock and binding keepalive only AFTER finish_bg() guarantees zero active workers.
+        drop(pending._write_guard);
+        drop(pending._binding_keepalive);
+
+        let mut metas = Vec::with_capacity(state.results.len());
+        let mut step_results = Vec::with_capacity(state.results.len());
+        let mut had_err = false;
+        for m in &state.results {
+            let (meta, res) = m
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take()
+                .expect("every env in range was visited");
+            if res.is_err() {
+                had_err = true;
+            }
+            metas.push(meta);
+            step_results.push(res);
+        }
+        if had_err {
+            self.last_step_pre = snapshot_last_step_pre(self.inner.as_ref().unwrap(), &metas);
+        } else {
+            self.last_step_pre.clear();
+        }
+        let events_raw = first_err(step_results)?;
+        let py_events = events_to_py_list(py, events_raw)?;
+        Ok((
+            state.all_tail_zero.load(Ordering::Relaxed),
+            state.all_refs_exact.load(Ordering::Relaxed),
+            py_events,
+        ))
+    }
+
     /// Drop the envs and stop the pool's threads. Arrays returned earlier stay valid (they are Python-owned).
     fn close(&mut self) {
+        if let Some(v) = &mut self.inner
+            && v.has_bg()
+        {
+            v.finish_bg();
+        }
+        self.pending = None;
         self.inner = None;
     }
 

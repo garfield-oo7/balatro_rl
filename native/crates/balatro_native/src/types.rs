@@ -54,6 +54,93 @@ pub const D_GLOBAL: usize = jackdaw_env::observation::D_GLOBAL;
 pub const N_HONEST: usize = 61;
 
 
+/// Compact inline card-index list for [`TableEntry::cards`]: up to 5 cards stored inline (zero heap
+/// allocations for 100% of Balatro PlayHand/Discard/Consumable/Pack actions), spilling to `Vec<u32>` only
+/// if a synthetic test passes >5 cards.
+#[derive(Clone, Debug)]
+pub enum TableCards {
+    Inline([u32; 5], u8),
+    Heap(Vec<u32>),
+}
+
+impl TableCards {
+    #[inline]
+    pub fn from_slice(s: &[u32]) -> TableCards {
+        if s.len() <= 5 {
+            let mut buf = [0u32; 5];
+            buf[..s.len()].copy_from_slice(s);
+            TableCards::Inline(buf, s.len() as u8)
+        } else {
+            TableCards::Heap(s.to_vec())
+        }
+    }
+
+    #[inline]
+    pub fn from_vec(v: Vec<u32>) -> TableCards {
+        if v.len() <= 5 {
+            TableCards::from_slice(&v)
+        } else {
+            TableCards::Heap(v)
+        }
+    }
+
+    #[inline]
+    pub fn as_slice(&self) -> &[u32] {
+        match self {
+            TableCards::Inline(buf, len) => &buf[..usize::from(*len)],
+            TableCards::Heap(v) => v.as_slice(),
+        }
+    }
+
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.as_slice().len()
+    }
+
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+impl std::ops::Deref for TableCards {
+    type Target = [u32];
+
+    #[inline]
+    fn deref(&self) -> &[u32] {
+        self.as_slice()
+    }
+}
+
+impl PartialEq for TableCards {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        self.as_slice() == other.as_slice()
+    }
+}
+
+impl Eq for TableCards {}
+
+impl std::hash::Hash for TableCards {
+    #[inline]
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.as_slice().hash(state);
+    }
+}
+
+impl serde::Serialize for TableCards {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.as_slice().serialize(serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for TableCards {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let v = Vec::<u32>::deserialize(deserializer)?;
+        Ok(TableCards::from_vec(v))
+    }
+}
+
 /// One entry of the project's action table: Python's `FactoredAction(action_type, entity_target,
 /// card_target)` as `compat_env._enumerate_actions` builds it (`scripts/compat_env.py:263-325`). `cards` are
 /// hand (or pack) indices in the order Python holds them.
@@ -61,12 +148,17 @@ pub const N_HONEST: usize = 61;
 pub struct TableEntry {
     pub action_type: u8,
     pub entity: Option<u32>,
-    pub cards: Option<Vec<u32>>,
+    pub cards: Option<TableCards>,
 }
 
 impl TableEntry {
     pub fn new(action_type: u8, entity: Option<u32>, cards: Option<Vec<u32>>) -> TableEntry {
-        TableEntry { action_type, entity, cards }
+        TableEntry { action_type, entity, cards: cards.map(TableCards::from_vec) }
+    }
+
+    #[inline]
+    pub fn with_cards_slice(action_type: u8, entity: Option<u32>, cards: &[u32]) -> TableEntry {
+        TableEntry { action_type, entity, cards: Some(TableCards::from_slice(cards)) }
     }
 
     /// The jackdaw-env factored action (`jd crates/jackdaw-py/src/env.rs` `factored_from_py`): an unknown type

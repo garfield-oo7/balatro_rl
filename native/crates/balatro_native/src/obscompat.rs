@@ -812,6 +812,25 @@ pub fn record_check(pending: &PendingCheck, game: &Game, sc: &mut ScoreCheck, in
     Ok(())
 }
 
+/// Update `ScoreCheck` counters identically to [`record_check`] without pushing `score/last` into `info`
+/// (training fast path on non-terminal steps).
+pub fn record_check_counters_only(pending: &PendingCheck, game: &Game, sc: &mut ScoreCheck) -> Result<(), ObsError> {
+    let Some(result) = &game.gs.sim.last_score else {
+        return Ok(());
+    };
+    sc.checks += 1;
+    let actual = PyInt::from_f64(result.total)?;
+    let (low, high) = &pending.predicted;
+    if *low <= actual && actual <= *high {
+        sc.matches += 1;
+    } else if !pending.reasons.is_empty() {
+        sc.mismatch_view += 1;
+    } else {
+        sc.mismatch_unexplained += 1;
+    }
+    Ok(())
+}
+
 /// The five `score/*` counters into `info` in `SCORE_KEYS` order (`hand_features.py:301-302`, `:325-327`).
 pub fn score_counters_info(sc: &ScoreCheck, info: &mut Info) {
     for (k, v) in SCORE_KEYS.iter().zip(sc.values()) {
