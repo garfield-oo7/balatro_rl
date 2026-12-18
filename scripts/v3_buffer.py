@@ -20,12 +20,15 @@ from collections.abc import Generator
 import numpy as np
 import torch as th
 from gymnasium import spaces
+from sb3_contrib import MaskablePPO
 from sb3_contrib.common.maskable.buffers import MaskableDictRolloutBuffer, MaskableDictRolloutBufferSamples
+from stable_baselines3.common.utils import explained_variance
 from stable_baselines3.common.vec_env import VecNormalize
 
 MENU_PREFIX_KEYS = frozenset({"menu", "menu_high", "menu_hidden", "menu_discard", "menu_discard_ratio"})
 MENU_PREFIX_LEN = 436
 UINT8_CANDIDATE_KEYS = frozenset({"shop_refs"})
+V3_MICROBATCH_SIZE = 256
 
 
 class FastVecNormalize(VecNormalize):
@@ -120,6 +123,8 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
         pos = self.pos
         if action_masks is not None:
             self.action_masks[pos] = np.asarray(action_masks, dtype=bool).reshape((self.n_envs, self.mask_dims))
+        else:
+            self.action_masks[pos] = True
 
         for key in self.observations:
             arr = np.asarray(obs[key])
@@ -195,3 +200,144 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
             returns=self.to_torch(self.returns[batch_inds].flatten()),
             action_masks=self.to_torch(flat_masks[flat_idx]),
         )
+
+
+class V3MaskablePPO(MaskablePPO):
+    """MaskablePPO with exact microbatch gradient accumulation over V3RolloutBuffer.
+
+    Splits each PPO minibatch of `batch_size` (e.g. 2,048) into chunks of `microbatch_size` (e.g. 256) to keep
+    peak activation memory small and L2-cache resident. Advantage normalization, `target_kl` early stopping, and
+    all logged losses are reduced over the full minibatch in sample order, and `clip_grad_norm_` + `optimizer.step()`
+    run once per `batch_size` minibatch.
+
+    `microbatch_size <= 0` disables microbatching and also turns off `_fast_slot_head` on `SlotHeadPolicy` so a
+    pre-Package-B checkpoint resumed under `V3MaskablePPO` keeps its exact pre-B update arithmetic.
+    """
+
+    def __init__(self, *args, microbatch_size: int | None = None, **kwargs) -> None:
+        init_setup = kwargs.get("_init_setup_model", True)
+        self.microbatch_size = int((V3_MICROBATCH_SIZE if init_setup else 0) if microbatch_size is None else microbatch_size)
+        super().__init__(*args, **kwargs)
+
+    def _setup_model(self) -> None:
+        super()._setup_model()
+        # Leave rollout_buffer_class unset on the model after creating self.rollout_buffer so saved zips do not
+        # require `v3_buffer` to be importable on older checkouts.
+        if self.rollout_buffer_class is V3RolloutBuffer:
+            self.rollout_buffer_class = None
+        if hasattr(self.policy, "_fast_slot_head"):
+            self.policy._fast_slot_head = self.microbatch_size > 0
+
+    def train(self) -> None:
+        buf = self.rollout_buffer
+        if (
+            self.microbatch_size <= 0
+            or self.batch_size is None
+            or self.batch_size <= self.microbatch_size
+            or not isinstance(buf, V3RolloutBuffer)
+        ):
+            return super().train()
+
+        self.policy.set_training_mode(True)
+        self._update_learning_rate(self.policy.optimizer)
+        clip_range = self.clip_range(self._current_progress_remaining)
+        clip_range_vf = self.clip_range_vf(self._current_progress_remaining) if self.clip_range_vf is not None else None
+
+        entropy_losses, pg_losses, value_losses, clip_fractions = [], [], [], []
+        continue_training = True
+        assert buf.full
+        if not buf.generator_ready:
+            for tensor in ("actions", "values", "log_probs", "advantages", "returns"):
+                buf.__dict__[tensor] = buf.swap_and_flatten(buf.__dict__[tensor])
+            buf.generator_ready = True
+
+        total = buf.buffer_size * buf.n_envs
+        mb_sz = self.microbatch_size
+        loss_val = 0.0
+
+        for epoch in range(self.n_epochs):
+            approx_kl_divs = []
+            indices = np.random.permutation(total)
+            for start in range(0, total, self.batch_size):
+                batch_inds = indices[start : start + self.batch_size]
+                bs = len(batch_inds)
+                full_adv = buf.to_torch(buf.advantages[batch_inds].flatten())
+                if self.normalize_advantage and bs > 1:
+                    full_adv = (full_adv - full_adv.mean()) / (full_adv.std() + 1e-8)
+
+                self.policy.optimizer.zero_grad()
+                log_ratios, ratios_det, pg_terms, vf_terms, ent_terms = [], [], [], [], []
+
+                for m_start in range(0, bs, mb_sz):
+                    m_end = min(m_start + mb_sz, bs)
+                    rd = buf._get_samples(batch_inds[m_start:m_end])
+                    actions = rd.actions.long().flatten() if isinstance(self.action_space, spaces.Discrete) else rd.actions
+                    values, log_prob, entropy = self.policy.evaluate_actions(
+                        rd.observations, actions, action_masks=rd.action_masks,
+                    )
+                    values = values.flatten()
+                    adv = full_adv[m_start:m_end]
+
+                    log_ratio = log_prob - rd.old_log_prob
+                    ratio = th.exp(log_ratio)
+                    pl1 = adv * ratio
+                    pl2 = adv * th.clamp(ratio, 1 - clip_range, 1 + clip_range)
+                    pg_per = -th.min(pl1, pl2)
+
+                    if clip_range_vf is None:
+                        v_pred = values
+                    else:
+                        v_pred = rd.old_values + th.clamp(values - rd.old_values, -clip_range_vf, clip_range_vf)
+                    vf_per = (rd.returns - v_pred) ** 2
+                    ent_per = log_prob if entropy is None else -entropy
+
+                    mb_loss = (pg_per.sum() + self.ent_coef * ent_per.sum() + self.vf_coef * vf_per.sum()) / bs
+                    mb_loss.backward()
+
+                    with th.no_grad():
+                        log_ratios.append(log_ratio.detach())
+                        ratios_det.append(ratio.detach())
+                        pg_terms.append(pg_per.detach())
+                        vf_terms.append(vf_per.detach())
+                        ent_terms.append(ent_per.detach())
+
+                with th.no_grad():
+                    all_lr = th.cat(log_ratios)
+                    all_r = th.cat(ratios_det)
+                    pg_loss_val = th.cat(pg_terms).mean().item()
+                    vf_loss_val = th.cat(vf_terms).mean().item()
+                    ent_loss_val = th.cat(ent_terms).mean().item()
+                    loss_val = pg_loss_val + self.ent_coef * ent_loss_val + self.vf_coef * vf_loss_val
+                    pg_losses.append(pg_loss_val)
+                    value_losses.append(vf_loss_val)
+                    entropy_losses.append(ent_loss_val)
+                    clip_fractions.append((th.abs(all_r - 1) > clip_range).float().mean().item())
+                    approx_kl_div = th.mean((th.exp(all_lr) - 1) - all_lr).cpu().numpy()
+                    approx_kl_divs.append(approx_kl_div)
+
+                if self.target_kl is not None and approx_kl_div > 1.5 * self.target_kl:
+                    self.policy.optimizer.zero_grad(set_to_none=True)
+                    continue_training = False
+                    if self.verbose >= 1:
+                        print(f"Early stopping at step {epoch} due to reaching max kl: {approx_kl_div:.2f}")
+                    break
+
+                th.nn.utils.clip_grad_norm_(self.policy.parameters(), self.max_grad_norm)
+                self.policy.optimizer.step()
+
+            self._n_updates += 1
+            if not continue_training:
+                break
+
+        explained_var = explained_variance(buf.values.flatten(), buf.returns.flatten())
+        self.logger.record("train/entropy_loss", np.mean(entropy_losses))
+        self.logger.record("train/policy_gradient_loss", np.mean(pg_losses))
+        self.logger.record("train/value_loss", np.mean(value_losses))
+        self.logger.record("train/approx_kl", np.mean(approx_kl_divs))
+        self.logger.record("train/clip_fraction", np.mean(clip_fractions))
+        self.logger.record("train/loss", loss_val)
+        self.logger.record("train/explained_variance", explained_var)
+        self.logger.record("train/n_updates", self._n_updates, exclude="tensorboard")
+        self.logger.record("train/clip_range", clip_range)
+        if clip_range_vf is not None:
+            self.logger.record("train/clip_range_vf", clip_range_vf)

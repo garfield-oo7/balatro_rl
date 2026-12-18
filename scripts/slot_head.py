@@ -78,6 +78,104 @@ def _fast_layout_tables() -> tuple[th.Tensor, th.Tensor, th.Tensor]:
     return card_idx, sel_cnt, kind_oh
 
 
+@functools.lru_cache(maxsize=1)
+def _dense_preproj_tables() -> tuple[th.Tensor, th.Tensor]:
+    """Static layout tensors for `_DensePreProjSlotHead`: lay_static (36, 436, 3) and valid_mask (36, 436)."""
+    _, kind = layout_tables()
+    _, sel_cnt, kind_oh = _fast_layout_tables()
+    return th.cat([sel_cnt, kind_oh], -1), (kind > 0).float()
+
+
+class _DensePreProjSlotHead(th.autograd.Function):
+    """Algebraically exact pre-projected forward and backward for `SlotHeadPolicy.slot_head` during training.
+
+    Computes the same function as `Linear(200, 64) -> Tanh -> Linear(64, 1)` masked by `(kind > 0)` without
+    allocating the `(B_hand, 436, 200)` concatenated input or its backward gradient tensor. Differs from the dense
+    path only by float32 BLAS reduction order (`< 1e-13` relative error in float64).
+    """
+
+    @staticmethod
+    def forward(ctx, hc, lay_i, in_hand, menu, latent, w1, b1, w2, b2):
+        dtype, device = w1.dtype, w1.device
+        n = hc.shape[0]
+        sel_t, _ = layout_tables()
+        card_idx_t, _, _ = _fast_layout_tables()
+        lay_static_t, valid_mask_t = _dense_preproj_tables()
+
+        s_c = sel_t[lay_i].to(device=device, dtype=dtype)
+        m_valid = valid_mask_t[lay_i].to(device=device, dtype=dtype)
+        lay_static = lay_static_t.to(device=device, dtype=dtype)
+
+        w_sum, w_max, w_sel, w_kept, w_lay, w_menu, w_lat = (
+            w1[:, 0:15], w1[:, 15:30], w1[:, 30:47], w1[:, 47:64], w1[:, 64:67], w1[:, 67:72], w1[:, 72:],
+        )
+        rank = th.round(hc[..., 0] * 14).long()
+        vis = ((rank >= 2) & (hc[..., 7] < 0.5)).to(dtype=dtype) * in_hand
+        oh = th.cat(
+            [F.one_hot((rank - 2).clamp(0, 12), 13), F.one_hot(th.round(hc[..., 1] * 3).long().clamp(0, 3), 4)],
+            dim=-1,
+        ).to(dtype=dtype) * vis.unsqueeze(-1)
+        oh_sum = oh.sum(1)
+
+        card_proj = F.linear(hc, w_sum) + F.linear(oh, w_sel - w_kept)
+        dec_proj = F.linear(latent, w_lat) + F.linear(oh_sum, w_kept)
+        lay_proj = F.linear(lay_static, w_lay, b1)
+
+        hc_pad = F.pad(hc, (0, 0, 0, 1))
+        idx_c = card_idx_t[lay_i].to(device=device)
+        b_ix = th.arange(n, device=device).unsqueeze(1)
+        pm = hc_pad[b_ix, idx_c[:, :, 0]]
+        for k in range(1, 5):
+            pm = th.maximum(pm, hc_pad[b_ix, idx_c[:, :, k]])
+
+        h = th.bmm(s_c, card_proj)
+        h.add_(dec_proj.unsqueeze(1))
+        h.add_(lay_proj[lay_i])
+        h.add_(F.linear(pm, w_max))
+        h.add_(F.linear(menu, w_menu))
+        h.tanh_()
+        out = F.linear(h, w2, b2).squeeze(-1) * m_valid
+        ctx.save_for_backward(hc, oh, oh_sum, pm, menu, lay_i, latent, h, w1, w2)
+        return out
+
+    @staticmethod
+    def backward(ctx, grad_out):
+        hc, oh, oh_sum, pm, menu, lay_i, latent, h, w1, w2 = ctx.saved_tensors
+        dtype, device = w1.dtype, w1.device
+        n = hc.shape[0]
+        hidden = h.shape[-1]
+        sel_t, _ = layout_tables()
+        lay_static_t, valid_mask_t = _dense_preproj_tables()
+
+        s_c = sel_t[lay_i].to(device=device, dtype=dtype)
+        m_valid = valid_mask_t[lay_i].to(device=device, dtype=dtype)
+        go = (grad_out * m_valid).reshape(-1, 1)
+        h_flat = h.reshape(-1, hidden)
+        gw2 = go.t() @ h_flat
+        gb2 = go.sum(0)
+        dh = go @ w2
+        dh.mul_(h_flat.mul(h_flat).neg_().add_(1.0))
+        dh3 = dh.view(n, N_SLOTS, hidden)
+
+        g_dec = dh3.sum(1)
+        w_lat = w1[:, 72:]
+        g_lat = g_dec @ w_lat
+        gw_lat = g_dec.t() @ latent
+
+        g_card = th.bmm(s_c.transpose(1, 2), dh3)
+        gc_flat = g_card.reshape(-1, hidden)
+        gw_sum = gc_flat.t() @ hc.reshape(-1, 15)
+        gw_sel = gc_flat.t() @ oh.reshape(-1, 17)
+        gw_kept = g_dec.t() @ oh_sum - gw_sel
+
+        gw_max = dh.t() @ pm.reshape(-1, 15)
+        gw_menu = dh.t() @ menu.reshape(-1, 5)
+        gw_lay = dh.t() @ lay_static_t[lay_i].to(device=device, dtype=dtype).reshape(-1, 3)
+        gb1 = dh.sum(0)
+        gw1 = th.cat([gw_sum, gw_max, gw_sel, gw_kept, gw_lay, gw_menu, gw_lat], dim=1)
+        return None, None, None, None, g_lat, gw1, gb1, gw2, gb2
+
+
 def _slot_layout_idx(obs: dict) -> tuple[th.Tensor, th.Tensor]:
     """(lay, on) for each decision in obs, without materializing full (B, N_SLOTS, 8) tables for off decisions."""
     g = obs["global"]
@@ -140,6 +238,7 @@ class SlotHeadPolicy(ScoredMenuPolicy):
         th.nn.init.zeros_(self.slot_head[-1].weight)
         th.nn.init.zeros_(self.slot_head[-1].bias)
         self._slot_obs: dict | None = None
+        self._fast_slot_head: bool = True
         self.optimizer = self.optimizer_class(self.parameters(), lr=self.optimizer.param_groups[0]["lr"], **self.optimizer_kwargs)
 
     def _bias_inputs(self, obs) -> th.Tensor:
@@ -167,6 +266,22 @@ class SlotHeadPolicy(ScoredMenuPolicy):
         if len(idx) == 0:
             return out
         lay_i = lay[idx]
+        if getattr(self, "_fast_slot_head", True) and self.training and th.is_grad_enabled():
+            lin1, lin2 = self.slot_head[0], self.slot_head[2]
+            dtype = lin1.weight.dtype
+            in_hand = (th.arange(N_CARDS, device=latent_pi.device) < th.round(obs["entity_counts"][idx, 0]).unsqueeze(1)).to(dtype=dtype)
+            term = _DensePreProjSlotHead.apply(
+                obs["hand_card"][idx].to(dtype=dtype),
+                lay_i,
+                in_hand,
+                menu[idx, :N_SLOTS].to(dtype=dtype),
+                latent_pi[idx],
+                lin1.weight,
+                lin1.bias,
+                lin2.weight,
+                lin2.bias,
+            )
+            return out.index_copy(0, idx, F.pad(term, (0, out.shape[1] - N_SLOTS)))
         sel_t, kind_t = layout_tables()
         _, _, kind_oh_t = _fast_layout_tables()
         kind, sel = kind_t[lay_i], sel_t[lay_i]
