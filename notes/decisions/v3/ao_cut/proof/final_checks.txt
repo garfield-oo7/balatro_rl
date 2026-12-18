@@ -71,3 +71,12 @@ cause as proof/smoke_check_env.txt), and native/third_party/jackdaw is git-ignor
 the a2 worktree). The same script passed with no FAIL on 17 Dec in the a2 worktree, whose build the venv loads
 (notes/decisions/v3/noao_baseline/prelaunch_2026-12-17_worktree_py-j130.txt). The job copy builds its own engine.
 Recipe line, NO_AO tests, jackdaw wheel, JACKDAW_SHA, digest, golden record, tracked files and the dry run: ok.
+
+The prelaunch's one skip (17 Dec in the a2 worktree: 36 passed, no skip) is
+"SKIPPED tests/test_jackdaw_pin.py:28: no jackdaw clone at <worktree>/native/third_party/jackdaw (native/fetch_jackdaw.sh
+makes it)". It has the same cause as the jackdaw-clone FAIL line.
+Other readers of frozen.tsv: only gzip_data_csv.py, tests/test_data_csv_gz.py and the one-off 17 Dec clean-up tool
+notes/decisions/disk/main_cleanup/consolidate.py (not a test). So rerunning tests/test_data_csv_gz.py covers the
+a5adcef5 fix.
+The first clean prelaunch of the post-cut code will be install_night.sh in the job copy, which refuses the night on any
+FAIL. Until then, the claim that it passes there is a prediction.
