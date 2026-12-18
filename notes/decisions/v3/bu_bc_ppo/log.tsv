@@ -6,3 +6,4 @@ time_utc	unit	decision	why	evidence	result
 2026-12-18T23:10Z	owner	ask the owner how to proceed with Gates 1 and 2	teacher far below 30%; BC clone cannot reach 10% from a 2.8% teacher	teacher_dev.md	waiting
 2026-12-18T20:15Z	owner	option A chosen; decision 2 skipped	explainer page and two reviews	decisions.md row 19 Dec 04:15 SGT	re-pin launcher; launch waits for a named night
 2026-12-18T20:31Z	launch	No-AO control (pure PPO) night 1 installed and running: 3 copies x 30M	owner yes to both; PRELAUNCH PASS; SMOKE PASS	noao_baseline/launch_log.tsv row N1	training; evaluation waits for a later approved night (owner: stop once training finishes)
+2026-12-18T21:20Z	incident	No-AO control s1 NaN; evaluation incomplete	s1 log NaN from the block after 22,683,648; weight check	noao_baseline/nan_s1_2026-12-19.md	stopped for the day; next step is the owner's
