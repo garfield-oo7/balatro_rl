@@ -24,12 +24,25 @@ from sb3_contrib import MaskablePPO
 from sb3_contrib.common.maskable.buffers import MaskableDictRolloutBuffer, MaskableDictRolloutBufferSamples
 from sb3_contrib.common.maskable.utils import get_action_masks, is_masking_supported
 from stable_baselines3.common.utils import explained_variance, obs_as_tensor
-from stable_baselines3.common.vec_env import VecNormalize
+from stable_baselines3.common.vec_env import VecEnvWrapper, VecNormalize
 
 MENU_PREFIX_KEYS = frozenset({"menu", "menu_high", "menu_hidden", "menu_discard", "menu_discard_ratio"})
 MENU_PREFIX_LEN = 436
 UINT8_CANDIDATE_KEYS = frozenset({"shop_refs"})
 V3_MICROBATCH_SIZE = 256
+
+_ORIG_GET_ACTION_MASKS = get_action_masks
+_ORIG_VEC_ENV_WRAPPER_ENV_METHOD = VecEnvWrapper.env_method
+try:
+    from native_vec_env import NativeVecEnv as _NATIVE_VEC_ENV_CLS
+    _ORIG_NATIVE_ENV_METHOD = _NATIVE_VEC_ENV_CLS.env_method
+    _ORIG_NATIVE_ACTION_MASKS = _NATIVE_VEC_ENV_CLS.action_masks
+    _ORIG_NATIVE_GET_INDICES = _NATIVE_VEC_ENV_CLS._get_indices
+except ImportError:
+    _NATIVE_VEC_ENV_CLS = None
+    _ORIG_NATIVE_ENV_METHOD = None
+    _ORIG_NATIVE_ACTION_MASKS = None
+    _ORIG_NATIVE_GET_INDICES = None
 
 
 class FastVecNormalize(VecNormalize):
@@ -39,6 +52,71 @@ class FastVecNormalize(VecNormalize):
         if not self.norm_obs:
             return obs
         return super().normalize_obs(obs)
+
+
+def _fast_native_mask_getter(env):
+    """If `env` is a plain (Fast)VecNormalize stack over unmodified NativeVecEnv/RecordingNativeVecEnv, return a
+    zero-copy uint8 `(n_envs, A)` mask reader that rechecks class/instance overrides on every call against the
+    original unbound methods captured at import time and falls back to SB3 `get_action_masks(env)` immediately
+    if any restriction is installed mid-rollout."""
+    if _NATIVE_VEC_ENV_CLS is None or get_action_masks is not _ORIG_GET_ACTION_MASKS:
+        return None
+    wrappers = []
+    cur = env
+    while type(cur) in (FastVecNormalize, VecNormalize):
+        wrappers.append(cur)
+        cur = cur.venv
+    if not (
+        isinstance(cur, _NATIVE_VEC_ENV_CLS)
+        and hasattr(cur, "_vec")
+        and hasattr(cur._vec, "action_masks_all")
+        and hasattr(cur, "_n_actions")
+    ):
+        return None
+    base = cur
+    vec = base._vec
+    n_envs = base.num_envs
+    n_act = base._n_actions
+    all_idx = list(range(n_envs))
+    chain = tuple((wrappers[i], wrappers[i + 1] if i + 1 < len(wrappers) else base) for i in range(len(wrappers)))
+
+    def _is_unmodified() -> bool:
+        if get_action_masks is not _ORIG_GET_ACTION_MASKS:
+            return False
+        for w, expected_next in chain:
+            wt = type(w)
+            if (
+                wt not in (FastVecNormalize, VecNormalize)
+                or wt.env_method is not _ORIG_VEC_ENV_WRAPPER_ENV_METHOD
+                or "env_method" in w.__dict__
+                or w.venv is not expected_next
+            ):
+                return False
+        bt = type(base)
+        bd = base.__dict__
+        if (
+            "env_method" in bd
+            or "action_masks" in bd
+            or "_get_indices" in bd
+            or bt.env_method is not _ORIG_NATIVE_ENV_METHOD
+            or bt.action_masks is not _ORIG_NATIVE_ACTION_MASKS
+            or bt._get_indices is not _ORIG_NATIVE_GET_INDICES
+            or base._vec is not vec
+            or base.num_envs != n_envs
+            or base._n_actions != n_act
+        ):
+            return False
+        return True
+
+    if not _is_unmodified():
+        return None
+
+    def _get() -> np.ndarray:
+        if not _is_unmodified():
+            return get_action_masks(env)
+        return np.frombuffer(vec.action_masks_all(all_idx), dtype=np.uint8).reshape(n_envs, n_act)
+
+    return _get
 
 
 def _float_to_u8_into(arr: np.ndarray, dst: np.ndarray) -> bool:
@@ -90,6 +168,36 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
             else:
                 self.observations[key] = np.zeros((self.buffer_size, self.n_envs, *shape), dtype=sp.dtype)
         self._large_allocated = True
+        self._rebuild_fast_add_plan()
+
+    def _rebuild_fast_add_plan(self) -> None:
+        self._plain_keys = tuple(
+            k for k in self.observations
+            if k not in self._menu_prefix and k not in self._uint8_keys
+            and not isinstance(self.observation_space.spaces[k], spaces.Discrete)
+        )
+        self._menu_keys_list = tuple(self._menu_prefix.keys())
+        self._uint8_keys_list = tuple(self._uint8_keys)
+        self._plain_srcs = np.empty(len(self._plain_keys), dtype=np.uint64)
+        self._plain_dsts = np.empty(len(self._plain_keys), dtype=np.uint64)
+        self._plain_bytes = np.array(
+            [self.observations[k][0].nbytes for k in self._plain_keys], dtype=np.int64
+        )
+        self._plain_dtypes = tuple(self.observations[k].dtype for k in self._plain_keys)
+        self._plain_shapes = tuple(self.observations[k].shape[1:] for k in self._plain_keys)
+        self._menu_srcs = np.empty(len(self._menu_keys_list), dtype=np.uint64)
+        self._menu_dsts = np.empty(len(self._menu_keys_list), dtype=np.uint64)
+        self._menu_step_bytes = tuple(int(self.observations[k][0].nbytes) for k in self._menu_keys_list)
+        self._masks_step_bytes = int(self.action_masks[0].nbytes)
+        if self._menu_keys_list:
+            p0, w0 = self._menu_prefix[self._menu_keys_list[0]]
+            same_menu = all(self._menu_prefix[k] == (p0, w0) for k in self._menu_keys_list)
+            self._menu_fast_pw = (p0, w0) if same_menu else None
+        else:
+            self._menu_fast_pw = (0, 0)
+        self._has_discrete_obs = any(
+            isinstance(self.observation_space.spaces[k], spaces.Discrete) for k in self.observations
+        )
 
     def reset(self) -> None:
         if not getattr(self, "_large_allocated", False):
@@ -112,6 +220,7 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
         if self.pos > 0:
             wide[: self.pos, :, :prefix] = old[: self.pos]
         self.observations[key] = wide
+        self._rebuild_fast_add_plan()
 
     def _widen_uint8_key(self, key: str) -> None:
         self._uint8_keys.remove(key)
@@ -120,6 +229,117 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
         if self.pos > 0:
             wide[: self.pos] = old[: self.pos]
         self.observations[key] = wide
+        self._rebuild_fast_add_plan()
+
+    def _try_add_obs_fast_c(self, obs: dict[str, np.ndarray], pos: int, action_masks: np.ndarray | None) -> bool:
+        if pos < 0 or pos >= self.buffer_size or self._has_discrete_obs or self._menu_fast_pw is None:
+            return False
+        try:
+            import v3_amx
+        except ImportError:
+            return False
+        lib = v3_amx._load_amx_lib()
+        if lib is None:
+            return False
+
+        # Derive destination pointers live from current buffer arrays (safe across deepcopy, replacement, or read-only views!)
+        p_srcs = self._plain_srcs
+        p_dsts = self._plain_dsts
+        p_bytes = self._plain_bytes
+        for i, k in enumerate(self._plain_keys):
+            arr = obs[k]
+            dst_buf = self.observations[k]
+            exp_shape = self._plain_shapes[i]
+            exp_dtype = self._plain_dtypes[i]
+            if not (
+                isinstance(arr, np.ndarray) and arr.dtype == exp_dtype and arr.shape == exp_shape and arr.flags.c_contiguous
+                and isinstance(dst_buf, np.ndarray) and dst_buf.dtype == exp_dtype
+                and dst_buf.shape == (self.buffer_size, *exp_shape)
+                and dst_buf.flags.c_contiguous and dst_buf.flags.writeable
+            ):
+                return False
+            p_srcs[i] = arr.ctypes.data
+            p_dsts[i] = dst_buf.ctypes.data + pos * int(p_bytes[i])
+
+        m_prefix, m_full = self._menu_fast_pw
+        m_srcs = self._menu_srcs
+        m_dsts = self._menu_dsts
+        m_sbytes = self._menu_step_bytes
+        for i, k in enumerate(self._menu_keys_list):
+            arr = obs[k]
+            dst_buf = self.observations[k]
+            if not (
+                isinstance(arr, np.ndarray) and arr.dtype == np.float32 and arr.shape == (self.n_envs, m_full) and arr.flags.c_contiguous
+                and isinstance(dst_buf, np.ndarray) and dst_buf.dtype == np.float32
+                and dst_buf.shape == (self.buffer_size, self.n_envs, m_prefix)
+                and dst_buf.flags.c_contiguous and dst_buf.flags.writeable
+            ):
+                return False
+            m_srcs[i] = arr.ctypes.data
+            m_dsts[i] = dst_buf.ctypes.data + pos * m_sbytes[i]
+
+        mk_src_ptr = 0
+        mk_dst_ptr = 0
+        mk_len = 0
+        mk_buf = self.action_masks
+        if not (
+            isinstance(mk_buf, np.ndarray) and mk_buf.dtype == np.bool_
+            and mk_buf.shape == (self.buffer_size, self.n_envs, self.mask_dims)
+            and mk_buf.flags.c_contiguous and mk_buf.flags.writeable
+        ):
+            return False
+        if action_masks is not None:
+            if not (
+                isinstance(action_masks, np.ndarray)
+                and action_masks.dtype in (np.bool_, np.uint8)
+                and action_masks.size == self.n_envs * self.mask_dims
+                and action_masks.flags.c_contiguous
+            ):
+                return False
+            mk_src_ptr = action_masks.ctypes.data
+            mk_dst_ptr = mk_buf.ctypes.data + pos * self._masks_step_bytes
+            mk_len = self.n_envs * self.mask_dims
+        else:
+            mk_buf[pos] = True
+
+        # Pre-check uint8 destination buffers before doing any writes
+        for k in self._uint8_keys_list:
+            dst_buf = self.observations[k]
+            if not (
+                isinstance(dst_buf, np.ndarray) and dst_buf.dtype == np.uint8
+                and dst_buf.shape == (self.buffer_size, self.n_envs, *self.obs_shape[k])
+                and dst_buf.flags.c_contiguous and dst_buf.flags.writeable
+            ):
+                return False
+
+        lib.buf_copy_obs_and_masks(
+            self.n_envs,
+            len(self._plain_keys),
+            p_srcs.ctypes.data if len(self._plain_keys) else 0,
+            p_dsts.ctypes.data if len(self._plain_keys) else 0,
+            self._plain_bytes.ctypes.data if len(self._plain_keys) else 0,
+            len(self._menu_keys_list),
+            m_srcs.ctypes.data if len(self._menu_keys_list) else 0,
+            m_dsts.ctypes.data if len(self._menu_keys_list) else 0,
+            m_prefix,
+            m_full,
+            mk_src_ptr,
+            mk_dst_ptr,
+            mk_len,
+        )
+
+        # NEON exact float32->uint8 for shop_refs (widening cleanly if needed)
+        for k in list(self._uint8_keys_list):
+            arr = np.asarray(obs[k])
+            dst = self.observations[k][pos]
+            if arr.dtype == np.float32 and arr.shape == dst.shape and arr.flags.c_contiguous and dst.flags.c_contiguous and dst.flags.writeable:
+                ok = bool(lib.float_to_u8_exact(arr.ctypes.data, dst.ctypes.data, int(arr.size)))
+            else:
+                ok = _float_to_u8_into(arr, dst)
+            if not ok:
+                self._widen_uint8_key(k)
+                self.observations[k][pos] = arr
+        return True
 
     def add(  # type: ignore[override]
         self,
@@ -127,8 +347,8 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
         action: np.ndarray,
         reward: np.ndarray,
         episode_start: np.ndarray,
-        value: th.Tensor,
-        log_prob: th.Tensor,
+        value: th.Tensor | np.ndarray,
+        log_prob: th.Tensor | np.ndarray,
         action_masks: np.ndarray | None = None,
         _menu_tail_zero: bool = False,
     ) -> None:
@@ -136,34 +356,41 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
             log_prob = log_prob.reshape(-1, 1)
 
         pos = self.pos
-        if action_masks is not None:
-            self.action_masks[pos] = np.asarray(action_masks, dtype=bool).reshape((self.n_envs, self.mask_dims))
-        else:
-            self.action_masks[pos] = True
-
-        for key in self.observations:
-            arr = np.asarray(obs[key])
-            if key in self._menu_prefix:
-                prefix, _ = self._menu_prefix[key]
-                if (not _menu_tail_zero) and arr[:, prefix:].any():
-                    self._widen_menu_key(key)
-                    self.observations[key][pos] = arr
-                else:
-                    self.observations[key][pos] = arr[:, :prefix]
-            elif key in self._uint8_keys:
-                if not _float_to_u8_into(arr, self.observations[key][pos]):
-                    self._widen_uint8_key(key)
-                    self.observations[key][pos] = arr
+        if not (_menu_tail_zero and self._try_add_obs_fast_c(obs, pos, action_masks)):
+            if action_masks is not None:
+                self.action_masks[pos] = np.asarray(action_masks, dtype=bool).reshape((self.n_envs, self.mask_dims))
             else:
-                if isinstance(self.observation_space.spaces[key], spaces.Discrete):
-                    arr = arr.reshape((self.n_envs,) + self.obs_shape[key])
-                self.observations[key][pos] = arr
+                self.action_masks[pos] = True
+
+            for key in self.observations:
+                arr = np.asarray(obs[key])
+                if key in self._menu_prefix:
+                    prefix, _ = self._menu_prefix[key]
+                    if (not _menu_tail_zero) and arr[:, prefix:].any():
+                        self._widen_menu_key(key)
+                        self.observations[key][pos] = arr
+                    else:
+                        self.observations[key][pos] = arr[:, :prefix]
+                elif key in self._uint8_keys:
+                    if not _float_to_u8_into(arr, self.observations[key][pos]):
+                        self._widen_uint8_key(key)
+                        self.observations[key][pos] = arr
+                else:
+                    if isinstance(self.observation_space.spaces[key], spaces.Discrete):
+                        arr = arr.reshape((self.n_envs,) + self.obs_shape[key])
+                    self.observations[key][pos] = arr
 
         self.actions[pos] = np.asarray(action).reshape((self.n_envs, self.action_dim))
         self.rewards[pos] = np.asarray(reward)
         self.episode_starts[pos] = np.asarray(episode_start)
-        self.values[pos] = value.detach().cpu().numpy().flatten()
-        self.log_probs[pos] = log_prob.detach().cpu().numpy()
+        if isinstance(value, np.ndarray):
+            self.values[pos] = value.reshape(-1)
+        else:
+            self.values[pos] = value.detach().cpu().numpy().flatten()
+        if isinstance(log_prob, np.ndarray):
+            self.log_probs[pos] = log_prob.reshape(-1)
+        else:
+            self.log_probs[pos] = log_prob.detach().cpu().numpy()
         self.pos = pos + 1
         if self.pos == self.buffer_size:
             self.full = True
@@ -348,20 +575,38 @@ class V3MaskablePPO(MaskablePPO):
         prev_threads = th.get_num_threads()
         if prev_threads > 1:
             th.set_num_threads(1)
+        fast_masks_fn = _fast_native_mask_getter(env)
+        use_fast_np = hasattr(actor, "forward_rollout_np")
+        menu_keys = tuple(self.policy.menu_keys)
+        n_menu_keys = len(menu_keys)
+        try:
+            import v3_amx as _v3_amx
+            check_tails_fn = _v3_amx.check_menu_tails_zero
+        except ImportError:
+            check_tails_fn = None
+        is_discrete = isinstance(self.action_space, spaces.Discrete)
         try:
             while n_steps < n_rollout_steps:
                 with th.no_grad():
-                    action_masks = get_action_masks(env)
-                    menu_tail_zero = len(rollout_buffer._menu_prefix) == len(self.policy.menu_keys) and not any(
-                        self._last_obs[k][:, MENU_PREFIX_LEN:].any() for k in self.policy.menu_keys
-                    )
+                    action_masks = fast_masks_fn() if fast_masks_fn is not None else get_action_masks(env)
+                    if len(rollout_buffer._menu_prefix) == n_menu_keys:
+                        if check_tails_fn is not None:
+                            menu_tail_zero = check_tails_fn(self._last_obs, menu_keys, MENU_PREFIX_LEN)
+                        else:
+                            menu_tail_zero = not any(self._last_obs[k][:, MENU_PREFIX_LEN:].any() for k in menu_keys)
+                    else:
+                        menu_tail_zero = False
                     if menu_tail_zero:
-                        actions_t, values, log_probs = actor.forward_rollout(self._last_obs, action_masks)
+                        if use_fast_np:
+                            actions, values, log_probs = actor.forward_rollout_np(self._last_obs, action_masks)
+                        else:
+                            actions_t, values, log_probs = actor.forward_rollout(self._last_obs, action_masks)
+                            actions = actions_t.cpu().numpy()
                     else:
                         obs_tensor = obs_as_tensor(self._last_obs, self.device)
-                        actions_t, values, log_probs = self.policy(obs_tensor, action_masks=action_masks)
+                        actions_t, values, log_probs = self.policy(obs_tensor, action_masks=np.asarray(action_masks, dtype=bool))
+                        actions = actions_t.cpu().numpy()
 
-                actions = actions_t.cpu().numpy()
                 new_obs, rewards, dones, infos = env.step(actions)
                 self.num_timesteps += env.num_envs
 
@@ -372,7 +617,7 @@ class V3MaskablePPO(MaskablePPO):
                 self._update_info_buffer(infos, dones)
                 n_steps += 1
 
-                if isinstance(self.action_space, spaces.Discrete):
+                if is_discrete:
                     actions = actions.reshape(-1, 1)
 
                 for idx, done in enumerate(dones):

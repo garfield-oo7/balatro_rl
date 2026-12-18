@@ -288,7 +288,7 @@ kernel void masked_cat_fwd(
 
     float vals[9];
     uchar mks[9];
-    float local_max = -1e30f;
+    float local_max = -INFINITY;
 
     #pragma unroll
     for (int i = 0; i < 9; i++) {
@@ -297,7 +297,7 @@ kernel void masked_cat_fwd(
         float v = m ? lg[a] : -1e8f;
         mks[i] = m;
         vals[i] = v;
-        local_max = max(local_max, v);
+        if (m) local_max = max(local_max, v);
     }
 
     threadgroup float tg_max[8];
@@ -308,16 +308,20 @@ kernel void masked_cat_fwd(
     if (lane == 0) tg_max[sid] = smax;
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (sid == 0) {
-        float x = (lane < 8) ? tg_max[lane] : -1e30f;
+        float x = (lane < 8) ? tg_max[lane] : -INFINITY;
         x = simd_max(x);
         if (lane == 0) tg_max[0] = x;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     float max_v = tg_max[0];
+    bool any_legal = isfinite(max_v);
+    if (!any_legal) max_v = -1e8f;
 
     float local_se = 0.0f;
     #pragma unroll
-    for (int i = 0; i < 9; i++) local_se += exp(vals[i] - max_v);
+    for (int i = 0; i < 9; i++) {
+        if (mks[i] || !any_legal) local_se += exp(vals[i] - max_v);
+    }
 
     float sse = simd_sum(local_se);
     if (lane == 0) tg_sum[sid] = sse;
@@ -328,13 +332,13 @@ kernel void masked_cat_fwd(
         if (lane == 0) tg_sum[0] = x;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    float lse = max_v + log(tg_sum[0]);
+    float log_sum = log(tg_sum[0]);
 
     float local_ent = 0.0f;
     #pragma unroll
     for (int i = 0; i < 9; i++) {
         if (mks[i]) {
-            float lsm = vals[i] - lse;
+            float lsm = (vals[i] - max_v) - log_sum;
             local_ent -= exp(lsm) * lsm;
         }
     }
@@ -346,10 +350,11 @@ kernel void masked_cat_fwd(
         x = simd_sum(x);
         if (lane == 0) {
             out_ent[b] = x;
-            out_lse[b] = lse;
+            out_lse[2 * b + 0] = max_v;
+            out_lse[2 * b + 1] = log_sum;
             long act = actions[b];
             float va = mk[act] ? lg[act] : -1e8f;
-            out_lp[b] = va - lse;
+            out_lp[b] = (va - max_v) - log_sum;
         }
     }
 }
@@ -358,7 +363,7 @@ kernel void masked_cat_bwd(
     device const float* logits   [[buffer(0)]], // (B, 2304)
     device const uchar* masks    [[buffer(1)]], // (B, 2304)
     device const long*  actions  [[buffer(2)]], // (B,)
-    device const float* lse_in   [[buffer(3)]], // (B,)
+    device const float* lse_in   [[buffer(3)]], // (B, 2) = (max_v, log_sum)
     device const float* ent_in   [[buffer(4)]], // (B,)
     device const float* g_lp_in  [[buffer(5)]], // (B,)
     device const float* g_ent_in [[buffer(6)]], // (B,)
@@ -372,7 +377,8 @@ kernel void masked_cat_bwd(
     const device uchar* mk = masks + (size_t)b * A_DIM;
     device float* gl = g_logits + (size_t)b * A_DIM;
 
-    float lse = lse_in[b];
+    float max_v = lse_in[2 * b + 0];
+    float log_sum = lse_in[2 * b + 1];
     float H = ent_in[b];
     float g_lp = g_lp_in[b];
     float g_ent = g_ent_in[b];
@@ -389,7 +395,7 @@ kernel void masked_cat_bwd(
         uchar m = mk[a];
         mks[i] = m;
         if (m) {
-            float lsm = lg[a] - lse;
+            float lsm = (lg[a] - max_v) - log_sum;
             float p = exp(lsm);
             lsm_v[i] = lsm;
             p_v[i] = p;
@@ -474,6 +480,856 @@ kernel void det_emb8_bwd(
     if (tid < 8) gw[row * 8 + tid] = tg[0][tid] + tg[1][tid];
 }
 """
+
+_METAL_TURBO_SRC = r"""
+#include <metal_stdlib>
+using namespace metal;
+
+constant int N_SLOTS = 436;
+constant int A_DIM = 2304;
+
+// 1. Fused Gather + Exact Sparse LayerNorm forward (1 read of x_all[bi[b]], separate tg_sum/tg_var -> zero WAR race).
+kernel void sparse_ln_gather_fwd(
+    device const float* x_all   [[buffer(0)]], // (Total, D_act)
+    device const int*   bi      [[buffer(1)]], // (B,)
+    device const float* ln_w    [[buffer(2)]], // (D_act,)
+    device const float* ln_b    [[buffer(3)]], // (D_act,)
+    device float*       xhat_o  [[buffer(4)]], // (B, D_act)
+    device float*       y_o     [[buffer(5)]], // (B, D_act)
+    device float*       zscale  [[buffer(6)]], // (B,)
+    constant int&       D_act   [[buffer(7)]],
+    constant int&       D       [[buffer(8)]],
+    constant float&     eps     [[buffer(9)]],
+    uint b [[threadgroup_position_in_grid]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint sid [[simdgroup_index_in_threadgroup]])
+{
+    int src_row = bi[b];
+    const device float* x = x_all + (size_t)src_row * D_act;
+    device float* xh = xhat_o + (size_t)b * D_act;
+    device float* yo = y_o + (size_t)b * D_act;
+
+    threadgroup float tg_sum[8];
+    threadgroup float tg_var[8];
+
+    float lsum = 0.0f;
+    for (int d = (int)tid; d < D_act; d += 256) lsum += x[d];
+    float ss = simd_sum(lsum);
+    if (lane == 0) tg_sum[sid] = ss;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float v = (lane < 8) ? tg_sum[lane] : 0.0f;
+        v = simd_sum(v);
+        if (lane == 0) tg_sum[0] = v / (float)D;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float mean = tg_sum[0];
+
+    float lvar = 0.0f;
+    for (int d = (int)tid; d < D_act; d += 256) {
+        float df = x[d] - mean;
+        lvar = fma(df, df, lvar);
+    }
+    float sv = simd_sum(lvar);
+    if (lane == 0) tg_var[sid] = sv;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float v = (lane < 8) ? tg_var[lane] : 0.0f;
+        v = simd_sum(v);
+        if (lane == 0) {
+            float d_zero = (float)(D - D_act);
+            float var = (v + d_zero * mean * mean) / (float)D;
+            float rstd = rsqrt(var + eps);
+            tg_var[0] = rstd;
+            zscale[b] = -mean * rstd;
+        }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float rstd = tg_var[0];
+
+    for (int d = (int)tid; d < D_act; d += 256) {
+        float xhd = (x[d] - mean) * rstd;
+        xh[d] = xhd;
+        yo[d] = fma(xhd, ln_w[d], ln_b[d]);
+    }
+}
+
+// 2. Fused Sparse Linear weight grad assembly (arbitrary hidden width H, zero th.cat allocation).
+kernel void sparse_lin_gw_assemble(
+    device const float* M       [[buffer(0)]], // (H, D_act) = grad_out.T @ xhat_act
+    device const float* g_go_z  [[buffer(1)]], // (H,)
+    device const float* g_lin_b [[buffer(2)]], // (H,)
+    device const float* ln_w    [[buffer(3)]], // (D,)
+    device const float* ln_b    [[buffer(4)]], // (D,)
+    device float*       g_lin_w [[buffer(5)]], // (H, D)
+    constant int&       H       [[buffer(6)]],
+    constant int&       D_act   [[buffer(7)]],
+    constant int&       D       [[buffer(8)]],
+    uint2 gid [[thread_position_in_grid]])
+{
+    int d = (int)gid.x;
+    int h = (int)gid.y;
+    if (d >= D || h >= H) return;
+    if (d < D_act) {
+        g_lin_w[(size_t)h * D + d] = fma(M[(size_t)h * D_act + d], ln_w[d], g_lin_b[h] * ln_b[d]);
+    } else {
+        g_lin_w[(size_t)h * D + d] = fma(g_go_z[h], ln_w[d], g_lin_b[h] * ln_b[d]);
+    }
+}
+
+// 3. Fused Slot Head one-hot prep (zero F.one_hot MPSGraph overhead; zeros padded rows [n_real..n_pad) cleanly).
+kernel void slot_oh_prep(
+    device const float* hc_all   [[buffer(0)]], // (Total, 8, 15)
+    device const float* inh_all  [[buffer(1)]], // (Total, 8)
+    device const int*   bi_hand  [[buffer(2)]], // (N_pad,)
+    device float*       hc_out   [[buffer(3)]], // (N_pad, 8, 15)
+    device float*       oh_out   [[buffer(4)]], // (N_pad, 8, 17)
+    device float*       oh_sum   [[buffer(5)]], // (N_pad, 17)
+    constant int&       n_real   [[buffer(6)]],
+    uint n_idx [[threadgroup_position_in_grid]],
+    uint c     [[thread_index_in_threadgroup]])
+{
+    device float* h_dst = hc_out + (size_t)n_idx * 120 + c * 15;
+    device float* od = oh_out + (size_t)n_idx * 136 + c * 17;
+    if ((int)n_idx >= n_real) {
+        for (int k = 0; k < 15; k++) h_dst[k] = 0.0f;
+        for (int k = 0; k < 17; k++) od[k] = 0.0f;
+        for (int k = (int)c; k < 17; k += 8) oh_sum[(size_t)n_idx * 17 + k] = 0.0f;
+        return;
+    }
+    int b = bi_hand[n_idx];
+    const device float* h_src = hc_all + (size_t)b * 120 + c * 15;
+    for (int k = 0; k < 15; k++) h_dst[k] = h_src[k];
+
+    float inh = inh_all[(size_t)b * 8 + c];
+    int rank = (int)rint(h_src[0] * 14.0f);
+    float vis = (rank >= 2 && h_src[7] < 0.5f) ? inh : 0.0f;
+
+    for (int k = 0; k < 17; k++) od[k] = 0.0f;
+    int r_idx = clamp(rank - 2, 0, 12);
+    int s_idx = clamp((int)rint(h_src[1] * 3.0f), 0, 3);
+    if (vis != 0.0f) {
+        od[r_idx] = vis;
+        od[13 + s_idx] = vis;
+    }
+
+    threadgroup float tg_oh[8 * 17];
+    for (int k = 0; k < 17; k++) tg_oh[c * 17 + k] = od[k];
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (int k = (int)c; k < 17; k += 8) {
+        float s = 0.0f;
+        for (int cc = 0; cc < 8; cc++) s += tg_oh[cc * 17 + k];
+        oh_sum[(size_t)n_idx * 17 + k] = s;
+    }
+}
+
+// 4. Barrier-free 32-lane SIMDgroup Slot Forward (2 hidden dims/lane, simd_shuffle for pm/menu, 0 barriers in loop!).
+kernel void slot_fwd_simd(
+    device const float* hc_all       [[buffer(0)]],  // (Total, 8, 15)
+    device const float* card_proj    [[buffer(1)]],  // (N_pad, 8, 64)
+    device const float* dec_proj     [[buffer(2)]],  // (N_pad, 64)
+    device const float* lay_proj     [[buffer(3)]],  // (36, 436, 64)
+    device const float* menu_all     [[buffer(4)]],  // (Total, 436, 5)
+    device const uchar* card_idx     [[buffer(5)]],  // (36, 436, 5)
+    device const uchar* card_cnt     [[buffer(6)]],  // (36, 436)
+    device const int*   lay_all      [[buffer(7)]],  // (Total,)
+    device const int*   lay_nslots   [[buffer(8)]],  // (36,)
+    device const int*   bi_hand      [[buffer(9)]],  // (N_pad,)
+    device const float* w_max        [[buffer(10)]], // (64, 15)
+    device const float* w_menu       [[buffer(11)]], // (64, 5)
+    device const float* w2           [[buffer(12)]], // (64,)
+    device const float* b2           [[buffer(13)]], // (1,)
+    device float*       h_out        [[buffer(14)]], // (N_pad, 436, 64)
+    device float*       out          [[buffer(15)]], // (N_pad, 436)
+    constant int&       chunks       [[buffer(16)]],
+    uint2 tgp [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]])
+{
+    int n_idx = (int)tgp.y;
+    int chunk = (int)tgp.x;
+    int j0 = (int)lane;
+    int j1 = j0 + 32;
+
+    int b_orig = bi_hand[n_idx];
+    int lay = lay_all[b_orig];
+    int n_valid = lay_nslots[lay];
+
+    int slots_per_chunk = (N_SLOTS + chunks - 1) / chunks;
+    int s_start = chunk * slots_per_chunk;
+    int s_end = min(s_start + slots_per_chunk, N_SLOTS);
+
+    threadgroup float tg_hc[9 * 15];
+    threadgroup float tg_cp[8 * 64];
+
+    for (int idx = j0; idx < 120; idx += 32) tg_hc[idx] = hc_all[(size_t)b_orig * 120 + idx];
+    if (j0 < 15) tg_hc[120 + j0] = 0.0f;
+    for (int idx = j0; idx < 512; idx += 32) tg_cp[idx] = card_proj[(size_t)n_idx * 512 + idx];
+    simdgroup_barrier(mem_flags::mem_threadgroup);
+
+    float dec0 = dec_proj[(size_t)n_idx * 64 + j0];
+    float dec1 = dec_proj[(size_t)n_idx * 64 + j1];
+    float w2_0 = w2[j0];
+    float w2_1 = w2[j1];
+    float b2_val = b2[0];
+
+    float wm0[15], wm1[15];
+    for (int k = 0; k < 15; k++) {
+        wm0[k] = w_max[j0 * 15 + k];
+        wm1[k] = w_max[j1 * 15 + k];
+    }
+    float wmn0[5], wmn1[5];
+    for (int k = 0; k < 5; k++) {
+        wmn0[k] = w_menu[j0 * 5 + k];
+        wmn1[k] = w_menu[j1 * 5 + k];
+    }
+
+    int lay_base_proj = lay * N_SLOTS * 64;
+    int lay_base_idx = lay * N_SLOTS * 5;
+    int lay_base_cnt = lay * N_SLOTS;
+    size_t b_base_h = (size_t)n_idx * N_SLOTS * 64;
+    size_t b_base_out = (size_t)n_idx * N_SLOTS;
+    size_t b_base_menu = (size_t)b_orig * N_SLOTS * 5;
+
+    for (int s = s_start; s < s_end; s++) {
+        if (s >= n_valid) {
+            if (j0 == 0) out[b_base_out + s] = 0.0f;
+            continue;
+        }
+        int cnt = (int)card_cnt[lay_base_cnt + s];
+        int c0 = (int)card_idx[lay_base_idx + s * 5 + 0];
+        int c1 = (int)card_idx[lay_base_idx + s * 5 + 1];
+        int c2 = (int)card_idx[lay_base_idx + s * 5 + 2];
+        int c3 = (int)card_idx[lay_base_idx + s * 5 + 3];
+        int c4 = (int)card_idx[lay_base_idx + s * 5 + 4];
+
+        float my_val = 0.0f;
+        if (j0 < 15) {
+            float m = tg_hc[c0 * 15 + j0];
+            m = max(m, tg_hc[c1 * 15 + j0]);
+            m = max(m, tg_hc[c2 * 15 + j0]);
+            m = max(m, tg_hc[c3 * 15 + j0]);
+            m = max(m, tg_hc[c4 * 15 + j0]);
+            my_val = m;
+        } else if (j0 < 20) {
+            my_val = menu_all[b_base_menu + s * 5 + (j0 - 15)];
+        }
+
+        float acc0 = dec0 + lay_proj[lay_base_proj + s * 64 + j0] + tg_cp[c0 * 64 + j0];
+        float acc1 = dec1 + lay_proj[lay_base_proj + s * 64 + j1] + tg_cp[c0 * 64 + j1];
+        if (cnt > 1) { acc0 += tg_cp[c1 * 64 + j0]; acc1 += tg_cp[c1 * 64 + j1]; }
+        if (cnt > 2) { acc0 += tg_cp[c2 * 64 + j0]; acc1 += tg_cp[c2 * 64 + j1]; }
+        if (cnt > 3) { acc0 += tg_cp[c3 * 64 + j0]; acc1 += tg_cp[c3 * 64 + j1]; }
+        if (cnt > 4) { acc0 += tg_cp[c4 * 64 + j0]; acc1 += tg_cp[c4 * 64 + j1]; }
+
+        #pragma unroll
+        for (int k = 0; k < 15; k++) {
+            float pmk = simd_shuffle(my_val, (ushort)k);
+            acc0 = fma(pmk, wm0[k], acc0);
+            acc1 = fma(pmk, wm1[k], acc1);
+        }
+        #pragma unroll
+        for (int k = 0; k < 5; k++) {
+            float mnk = simd_shuffle(my_val, (ushort)(15 + k));
+            acc0 = fma(mnk, wmn0[k], acc0);
+            acc1 = fma(mnk, wmn1[k], acc1);
+        }
+
+        float h0 = tanh(acc0);
+        float h1 = tanh(acc1);
+        h_out[b_base_h + s * 64 + j0] = h0;
+        h_out[b_base_h + s * 64 + j1] = h1;
+
+        float ssum = simd_sum(fma(h0, w2_0, h1 * w2_1));
+        if (j0 == 0) out[b_base_out + s] = ssum + b2_val;
+    }
+}
+
+// 5. Barrier-free 32-lane SIMDgroup Slot Backward (2 hidden dims/lane, deterministic bucketed reduction).
+kernel void slot_bwd_simd(
+    device const float* grad_out     [[buffer(0)]],  // (N_pad, 436)
+    device const float* h_in         [[buffer(1)]],  // (N_pad, 436, 64)
+    device const float* hc_all       [[buffer(2)]],  // (Total, 8, 15)
+    device const float* menu_all     [[buffer(3)]],  // (Total, 436, 5)
+    device const float* lay_static   [[buffer(4)]],  // (36, 436, 3)
+    device const uchar* card_idx     [[buffer(5)]],  // (36, 436, 5)
+    device const uchar* card_cnt     [[buffer(6)]],  // (36, 436)
+    device const int*   lay_all      [[buffer(7)]],  // (Total,)
+    device const int*   lay_nslots   [[buffer(8)]],  // (36,)
+    device const int*   bi_hand      [[buffer(9)]],  // (N_pad,)
+    device const float* w2           [[buffer(10)]], // (64,)
+    device float*       g_dec_out    [[buffer(11)]], // (N_pad, 64)
+    device float*       g_card_out   [[buffer(12)]], // (N_pad, 8, 64)
+    device float*       part_gw      [[buffer(13)]], // (NUM_BUCKETS, 64, 25)
+    device float*       part_gb2     [[buffer(14)]], // (NUM_BUCKETS,)
+    constant int&       N_real       [[buffer(15)]],
+    constant int&       n_buckets    [[buffer(16)]],
+    uint tgp_x [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]])
+{
+    int bucket = (int)tgp_x;
+    int j0 = (int)lane;
+    int j1 = j0 + 32;
+    float w2_0 = w2[j0];
+    float w2_1 = w2[j1];
+
+    float acc_wmax0[15], acc_wmax1[15];
+    for (int k = 0; k < 15; k++) { acc_wmax0[k] = 0.0f; acc_wmax1[k] = 0.0f; }
+    float acc_wmenu0[5], acc_wmenu1[5];
+    for (int k = 0; k < 5; k++) { acc_wmenu0[k] = 0.0f; acc_wmenu1[k] = 0.0f; }
+    float acc_wlay0[3] = {0,0,0}, acc_wlay1[3] = {0,0,0};
+    float acc_w2_0 = 0.0f, acc_w2_1 = 0.0f;
+    float acc_b1_0 = 0.0f, acc_b1_1 = 0.0f;
+    float acc_b2 = 0.0f;
+
+    threadgroup float tg_hc[9 * 15];
+    if (j0 < 15) tg_hc[120 + j0] = 0.0f;
+
+    for (int n_idx = bucket; n_idx < N_real; n_idx += n_buckets) {
+        int b_orig = bi_hand[n_idx];
+        int lay = lay_all[b_orig];
+        int n_valid = lay_nslots[lay];
+
+        for (int idx = j0; idx < 120; idx += 32) tg_hc[idx] = hc_all[(size_t)b_orig * 120 + idx];
+        simdgroup_barrier(mem_flags::mem_threadgroup);
+
+        float g_dec0 = 0.0f, g_dec1 = 0.0f;
+        float g_card0[8] = {0,0,0,0,0,0,0,0};
+        float g_card1[8] = {0,0,0,0,0,0,0,0};
+
+        int lay_base_idx = lay * N_SLOTS * 5;
+        int lay_base_cnt = lay * N_SLOTS;
+        int lay_base_stat = lay * N_SLOTS * 3;
+        size_t b_base_h = (size_t)n_idx * N_SLOTS * 64;
+        size_t b_base_go = (size_t)n_idx * N_SLOTS;
+        size_t b_base_menu = (size_t)b_orig * N_SLOTS * 5;
+
+        for (int s = 0; s < n_valid; s++) {
+            float go_s = grad_out[b_base_go + s];
+            if (j0 == 0) acc_b2 += go_s;
+
+            int cnt = (int)card_cnt[lay_base_cnt + s];
+            int c0 = (int)card_idx[lay_base_idx + s * 5 + 0];
+            int c1 = (int)card_idx[lay_base_idx + s * 5 + 1];
+            int c2 = (int)card_idx[lay_base_idx + s * 5 + 2];
+            int c3 = (int)card_idx[lay_base_idx + s * 5 + 3];
+            int c4 = (int)card_idx[lay_base_idx + s * 5 + 4];
+
+            float my_val = 0.0f;
+            if (j0 < 15) {
+                float m = tg_hc[c0 * 15 + j0];
+                m = max(m, tg_hc[c1 * 15 + j0]);
+                m = max(m, tg_hc[c2 * 15 + j0]);
+                m = max(m, tg_hc[c3 * 15 + j0]);
+                m = max(m, tg_hc[c4 * 15 + j0]);
+                my_val = m;
+            } else if (j0 < 20) {
+                my_val = menu_all[b_base_menu + s * 5 + (j0 - 15)];
+            } else if (j0 < 23) {
+                my_val = lay_static[lay_base_stat + s * 3 + (j0 - 20)];
+            }
+
+            float h0 = h_in[b_base_h + s * 64 + j0];
+            float h1 = h_in[b_base_h + s * 64 + j1];
+            acc_w2_0 = fma(go_s, h0, acc_w2_0);
+            acc_w2_1 = fma(go_s, h1, acc_w2_1);
+            float dh0 = go_s * w2_0 * (1.0f - h0 * h0);
+            float dh1 = go_s * w2_1 * (1.0f - h1 * h1);
+
+            g_dec0 += dh0; g_dec1 += dh1;
+            acc_b1_0 += dh0; acc_b1_1 += dh1;
+            g_card0[c0] += dh0; g_card1[c0] += dh1;
+            if (cnt > 1) { g_card0[c1] += dh0; g_card1[c1] += dh1; }
+            if (cnt > 2) { g_card0[c2] += dh0; g_card1[c2] += dh1; }
+            if (cnt > 3) { g_card0[c3] += dh0; g_card1[c3] += dh1; }
+            if (cnt > 4) { g_card0[c4] += dh0; g_card1[c4] += dh1; }
+
+            #pragma unroll
+            for (int k = 0; k < 15; k++) {
+                float pmk = simd_shuffle(my_val, (ushort)k);
+                acc_wmax0[k] = fma(dh0, pmk, acc_wmax0[k]);
+                acc_wmax1[k] = fma(dh1, pmk, acc_wmax1[k]);
+            }
+            #pragma unroll
+            for (int k = 0; k < 5; k++) {
+                float mnk = simd_shuffle(my_val, (ushort)(15 + k));
+                acc_wmenu0[k] = fma(dh0, mnk, acc_wmenu0[k]);
+                acc_wmenu1[k] = fma(dh1, mnk, acc_wmenu1[k]);
+            }
+            float ls0 = simd_shuffle(my_val, 20);
+            float ls1 = simd_shuffle(my_val, 21);
+            float ls2 = simd_shuffle(my_val, 22);
+            acc_wlay0[0] = fma(dh0, ls0, acc_wlay0[0]); acc_wlay1[0] = fma(dh1, ls0, acc_wlay1[0]);
+            acc_wlay0[1] = fma(dh0, ls1, acc_wlay0[1]); acc_wlay1[1] = fma(dh1, ls1, acc_wlay1[1]);
+            acc_wlay0[2] = fma(dh0, ls2, acc_wlay0[2]); acc_wlay1[2] = fma(dh1, ls2, acc_wlay1[2]);
+        }
+
+        g_dec_out[(size_t)n_idx * 64 + j0] = g_dec0;
+        g_dec_out[(size_t)n_idx * 64 + j1] = g_dec1;
+        for (int c = 0; c < 8; c++) {
+            g_card_out[(size_t)n_idx * 512 + c * 64 + j0] = g_card0[c];
+            g_card_out[(size_t)n_idx * 512 + c * 64 + j1] = g_card1[c];
+        }
+    }
+
+    int base0 = (bucket * 64 + j0) * 25;
+    int base1 = (bucket * 64 + j1) * 25;
+    for (int k = 0; k < 15; k++) { part_gw[base0 + k] = acc_wmax0[k]; part_gw[base1 + k] = acc_wmax1[k]; }
+    for (int k = 0; k < 5; k++)  { part_gw[base0 + 15 + k] = acc_wmenu0[k]; part_gw[base1 + 15 + k] = acc_wmenu1[k]; }
+    for (int k = 0; k < 3; k++)  { part_gw[base0 + 20 + k] = acc_wlay0[k]; part_gw[base1 + 20 + k] = acc_wlay1[k]; }
+    part_gw[base0 + 23] = acc_w2_0; part_gw[base1 + 23] = acc_w2_1;
+    part_gw[base0 + 24] = acc_b1_0; part_gw[base1 + 24] = acc_b1_1;
+    if (j0 == 0) part_gb2[bucket] = acc_b2;
+}
+
+// 6. Deterministic Fused CSR Segment Sum + Max (replaces _DetCSRSegSum + scatter_reduce("amax")).
+kernel void csr_seg_sum_max_fwd(
+    device const float* h       [[buffer(0)]], // (P_pad, D)
+    device const int*   offs    [[buffer(1)]], // (B + 1,)
+    device float*       out_sum [[buffer(2)]], // (B, D)
+    device float*       out_max [[buffer(3)]], // (B, D)
+    constant int&       D       [[buffer(4)]],
+    uint2 gid [[thread_position_in_grid]])
+{
+    int j = (int)gid.x;
+    int b = (int)gid.y;
+    if (j >= D) return;
+    int s = offs[b];
+    int e = offs[b + 1];
+    if (s == e) {
+        out_sum[(size_t)b * D + j] = 0.0f;
+        out_max[(size_t)b * D + j] = 0.0f;
+        return;
+    }
+    float acc = h[(size_t)s * D + j];
+    float mx = acc;
+    for (int r = s + 1; r < e; r++) {
+        float v = h[(size_t)r * D + j];
+        acc += v;
+        if (v > mx) mx = v;
+    }
+    out_sum[(size_t)b * D + j] = acc;
+    out_max[(size_t)b * D + j] = mx;
+}
+
+kernel void csr_seg_sum_max_bwd(
+    device const float* h       [[buffer(0)]], // (P_pad, D)
+    device const int*   offs    [[buffer(1)]], // (B + 1,)
+    device const float* out_max [[buffer(2)]], // (B, D)
+    device const float* g_sum   [[buffer(3)]], // (B, D)
+    device const float* g_max   [[buffer(4)]], // (B, D)
+    device float*       g_h     [[buffer(5)]], // (P_pad, D)
+    constant int&       D       [[buffer(6)]],
+    uint2 gid [[thread_position_in_grid]])
+{
+    int j = (int)gid.x;
+    int b = (int)gid.y;
+    if (j >= D) return;
+    int s = offs[b];
+    int e = offs[b + 1];
+    if (s == e) return;
+    float gs = g_sum[(size_t)b * D + j];
+    float gm = g_max[(size_t)b * D + j];
+    float mx = out_max[(size_t)b * D + j];
+    int n_ties = 0;
+    for (int r = s; r < e; r++) {
+        if (h[(size_t)r * D + j] == mx) n_ties++;
+    }
+    float gm_each = (n_ties > 0) ? (gm / (float)n_ties) : 0.0f;
+    for (int r = s; r < e; r++) {
+        g_h[(size_t)r * D + j] = gs + ((h[(size_t)r * D + j] == mx) ? gm_each : 0.0f);
+    }
+}
+
+// 7. Fused Logits Assembly + Masked Categorical Forward & Backward (separate tg_max/tg_sum/tg_ent -> zero WAR race).
+kernel void fused_logits_cat_fwd(
+    device const float* base_lg   [[buffer(0)]],  // (B, 2304)
+    device const float* menu_all  [[buffer(1)]],  // (Total, 436, 5)
+    device const float* menu_w    [[buffer(2)]],  // (5,)
+    device const float* slot_out  [[buffer(3)]],  // (N_h_pad, 436)
+    device const int*   hand_row  [[buffer(4)]],  // (B,) -1 if not hand, else 0..N_h_real-1
+    device const uchar* shop_b    [[buffer(5)]],  // (B,)
+    device const int*   sh_offs   [[buffer(6)]],  // (B+1,)
+    device const int*   sh_a      [[buffer(7)]],  // (P_pad,)
+    device const float* z_shop    [[buffer(8)]],  // (P_pad,)
+    device const uchar* masks_all [[buffer(9)]],  // (Total, 2304)
+    device const int*   bi        [[buffer(10)]], // (B,)
+    device const long*  actions   [[buffer(11)]], // (B,)
+    device float*       eff_lg    [[buffer(12)]], // (B, 2304)
+    device float*       out_lp    [[buffer(13)]], // (B,)
+    device float*       out_ent   [[buffer(14)]], // (B,)
+    device float*       out_lse   [[buffer(15)]], // (B,)
+    uint b [[threadgroup_position_in_grid]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint sid [[simdgroup_index_in_threadgroup]])
+{
+    int b_orig = bi[b];
+    const device float* blg = base_lg + (size_t)b * A_DIM;
+    const device uchar* mk = masks_all + (size_t)b_orig * A_DIM;
+    device float* elg = eff_lg + (size_t)b * A_DIM;
+
+    uchar is_shop = shop_b[b];
+    int hrow = hand_row[b];
+    float mw0 = menu_w[0], mw1 = menu_w[1], mw2 = menu_w[2], mw3 = menu_w[3], mw4 = menu_w[4];
+    const device float* mn = menu_all + (size_t)b_orig * N_SLOTS * 5;
+    const device float* so = (hrow >= 0) ? (slot_out + (size_t)hrow * N_SLOTS) : nullptr;
+
+    float vals[9];
+    uchar mks[9];
+
+    if (!is_shop) {
+        #pragma unroll
+        for (int i = 0; i < 9; i++) {
+            int a = i * 256 + (int)tid;
+            float v = blg[a];
+            if (a < N_SLOTS) {
+                const device float* mna = mn + a * 5;
+                v += mw0 * mna[0] + mw1 * mna[1] + mw2 * mna[2] + mw3 * mna[3] + mw4 * mna[4];
+                if (hrow >= 0) v += so[a];
+            }
+            elg[a] = v;
+            uchar m = mk[a];
+            mks[i] = m;
+            vals[i] = m ? v : -1e8f;
+        }
+    } else {
+        #pragma unroll
+        for (int i = 0; i < 9; i++) {
+            int a = i * 256 + (int)tid;
+            elg[a] = -1e8f;
+        }
+        threadgroup_barrier(mem_flags::mem_device);
+        int s = sh_offs[b];
+        int e = sh_offs[b + 1];
+        for (int r = s + (int)tid; r < e; r += 256) {
+            elg[sh_a[r]] = z_shop[r];
+        }
+        threadgroup_barrier(mem_flags::mem_device);
+        #pragma unroll
+        for (int i = 0; i < 9; i++) {
+            int a = i * 256 + (int)tid;
+            uchar m = mk[a];
+            mks[i] = m;
+            vals[i] = m ? elg[a] : -1e8f;
+        }
+    }
+
+    int act = (int)actions[b];
+    float local_max = -INFINITY;
+    threadgroup float tg_act_val;
+    if (tid == 0) tg_act_val = -1e8f;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    #pragma unroll
+    for (int i = 0; i < 9; i++) {
+        int a = i * 256 + (int)tid;
+        if (mks[i]) local_max = max(local_max, vals[i]);
+        if (a == act) tg_act_val = vals[i];
+    }
+
+    threadgroup float tg_max[8];
+    threadgroup float tg_sum[8];
+    threadgroup float tg_ent[8];
+
+    float smax = simd_max(local_max);
+    if (lane == 0) tg_max[sid] = smax;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float x = (lane < 8) ? tg_max[lane] : -INFINITY;
+        x = simd_max(x);
+        if (lane == 0) tg_max[0] = x;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float max_v = tg_max[0];
+    bool any_legal = isfinite(max_v);
+    if (!any_legal) max_v = -1e8f;
+
+    float local_se = 0.0f;
+    #pragma unroll
+    for (int i = 0; i < 9; i++) {
+        if (mks[i] || !any_legal) local_se += exp(vals[i] - max_v);
+    }
+    float sse = simd_sum(local_se);
+    if (lane == 0) tg_sum[sid] = sse;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float x = (lane < 8) ? tg_sum[lane] : 0.0f;
+        x = simd_sum(x);
+        if (lane == 0) tg_sum[0] = x;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float log_sum = log(tg_sum[0]);
+
+    float local_ent = 0.0f;
+    #pragma unroll
+    for (int i = 0; i < 9; i++) {
+        if (mks[i]) {
+            float lsm = (vals[i] - max_v) - log_sum;
+            local_ent -= exp(lsm) * lsm;
+        }
+    }
+    float sent = simd_sum(local_ent);
+    if (lane == 0) tg_ent[sid] = sent;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float x = (lane < 8) ? tg_ent[lane] : 0.0f;
+        x = simd_sum(x);
+        if (lane == 0) {
+            out_ent[b] = x;
+            out_lse[2 * b + 0] = max_v;
+            out_lse[2 * b + 1] = log_sum;
+            out_lp[b] = (tg_act_val - max_v) - log_sum;
+        }
+    }
+}
+
+kernel void fused_logits_cat_bwd(
+    device const float* eff_lg     [[buffer(0)]],  // (B, 2304)
+    device const float* menu_all   [[buffer(1)]],  // (Total, 436, 5)
+    device const int*   hand_row   [[buffer(2)]],  // (B,)
+    device const uchar* shop_b     [[buffer(3)]],  // (B,)
+    device const int*   sh_offs    [[buffer(4)]],  // (B+1,)
+    device const int*   sh_a       [[buffer(5)]],  // (P_pad,)
+    device const uchar* masks_all  [[buffer(6)]],  // (Total, 2304)
+    device const int*   bi         [[buffer(7)]],  // (B,)
+    device const long*  actions    [[buffer(8)]],  // (B,)
+    device const float* lse_in     [[buffer(9)]],  // (B, 2) = (max_v, log_sum)
+    device const float* ent_in     [[buffer(10)]], // (B,)
+    device const float* g_lp_in    [[buffer(11)]], // (B,)
+    device const float* g_ent_in   [[buffer(12)]], // (B,)
+    device float*       g_base_lg  [[buffer(13)]], // (B, 2304)
+    device float*       g_slot_out [[buffer(14)]], // (N_h_pad, 436)
+    device float*       g_z_shop   [[buffer(15)]], // (P_pad,)
+    device float*       part_gmw   [[buffer(16)]], // (B, 5)
+    uint b [[threadgroup_position_in_grid]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint sid [[simdgroup_index_in_threadgroup]])
+{
+    int b_orig = bi[b];
+    const device float* elg = eff_lg + (size_t)b * A_DIM;
+    const device uchar* mk = masks_all + (size_t)b_orig * A_DIM;
+    device float* gblg = g_base_lg + (size_t)b * A_DIM;
+
+    float max_v = lse_in[2 * b + 0];
+    float log_sum = lse_in[2 * b + 1];
+    float H = ent_in[b];
+    float g_lp = g_lp_in[b];
+    float g_ent = g_ent_in[b];
+    int act = (int)actions[b];
+
+    float lsm_v[9];
+    float p_v[9];
+    uchar mks[9];
+    float local_mp = 0.0f;
+
+    #pragma unroll
+    for (int i = 0; i < 9; i++) {
+        int a = i * 256 + (int)tid;
+        uchar m = mk[a];
+        mks[i] = m;
+        if (m) {
+            float lsm = (elg[a] - max_v) - log_sum;
+            float p = exp(lsm);
+            lsm_v[i] = lsm;
+            p_v[i] = p;
+            local_mp += p;
+        }
+    }
+
+    threadgroup float tg_red[8];
+    float smp = simd_sum(local_mp);
+    if (lane == 0) tg_red[sid] = smp;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float x = (lane < 8) ? tg_red[lane] : 0.0f;
+        x = simd_sum(x);
+        if (lane == 0) tg_red[0] = x;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float sum_mp = tg_red[0];
+
+    uchar is_shop = shop_b[b];
+    int hrow = hand_row[b];
+    const device float* mn = menu_all + (size_t)b_orig * N_SLOTS * 5;
+    device float* gso = (hrow >= 0) ? (g_slot_out + (size_t)hrow * N_SLOTS) : nullptr;
+
+    float l_gmw[5] = {0,0,0,0,0};
+
+    if (!is_shop) {
+        #pragma unroll
+        for (int i = 0; i < 9; i++) {
+            int a = i * 256 + (int)tid;
+            float gl = 0.0f;
+            if (mks[i]) {
+                float p = p_v[i];
+                float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
+                float d_ent = -p * ((lsm_v[i] + 1.0f) + H - sum_mp);
+                gl = g_lp * d_lp + g_ent * d_ent;
+            }
+            gblg[a] = gl;
+            if (a < N_SLOTS) {
+                if (hrow >= 0) gso[a] = gl;
+                const device float* mna = mn + a * 5;
+                l_gmw[0] = fma(gl, mna[0], l_gmw[0]);
+                l_gmw[1] = fma(gl, mna[1], l_gmw[1]);
+                l_gmw[2] = fma(gl, mna[2], l_gmw[2]);
+                l_gmw[3] = fma(gl, mna[3], l_gmw[3]);
+                l_gmw[4] = fma(gl, mna[4], l_gmw[4]);
+            }
+        }
+        threadgroup float tg_mw[8][5];
+        for (int k = 0; k < 5; k++) {
+            float sk = simd_sum(l_gmw[k]);
+            if (lane == 0) tg_mw[sid][k] = sk;
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if (sid == 0 && lane < 5) {
+            float s = 0.0f;
+            for (int r = 0; r < 8; r++) s += tg_mw[r][lane];
+            part_gmw[b * 5 + lane] = s;
+        }
+    } else {
+        #pragma unroll
+        for (int i = 0; i < 9; i++) {
+            int a = i * 256 + (int)tid;
+            gblg[a] = 0.0f;
+            if (hrow >= 0 && a < N_SLOTS) gso[a] = 0.0f;
+        }
+        if (tid < 5) part_gmw[b * 5 + tid] = 0.0f;
+        int s = sh_offs[b];
+        int e = sh_offs[b + 1];
+        for (int r = s + (int)tid; r < e; r += 256) {
+            int a = sh_a[r];
+            float gl = 0.0f;
+            if (mk[a]) {
+                float lsm = (elg[a] - max_v) - log_sum;
+                float p = exp(lsm);
+                float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
+                float d_ent = -p * ((lsm + 1.0f) + H - sum_mp);
+                gl = g_lp * d_lp + g_ent * d_ent;
+            }
+            g_z_shop[r] = gl;
+        }
+    }
+}
+
+// 8. Fused Multi-Tensor Gradient Clipping (replaces ~50ms PyTorch clip_grad_norm_ with ~2.7ms Metal kernels).
+kernel void grad_norm_sq_8(
+    device const float* g0 [[buffer(0)]], constant int& n0 [[buffer(1)]],
+    device const float* g1 [[buffer(2)]], constant int& n1 [[buffer(3)]],
+    device const float* g2 [[buffer(4)]], constant int& n2 [[buffer(5)]],
+    device const float* g3 [[buffer(6)]], constant int& n3 [[buffer(7)]],
+    device const float* g4 [[buffer(8)]], constant int& n4 [[buffer(9)]],
+    device const float* g5 [[buffer(10)]], constant int& n5 [[buffer(11)]],
+    device const float* g6 [[buffer(12)]], constant int& n6 [[buffer(13)]],
+    device const float* g7 [[buffer(14)]], constant int& n7 [[buffer(15)]],
+    device float*       out_sq [[buffer(16)]],
+    constant int&       tgs_per_t [[buffer(17)]],
+    constant int&       out_offset [[buffer(18)]],
+    uint2 tgp [[threadgroup_position_in_grid]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint sid [[simdgroup_index_in_threadgroup]])
+{
+    int which = (int)tgp.y;
+    int blk = (int)tgp.x;
+    const device float* ptr = nullptr;
+    int n = 0;
+    if (which == 0) { ptr = g0; n = n0; }
+    else if (which == 1) { ptr = g1; n = n1; }
+    else if (which == 2) { ptr = g2; n = n2; }
+    else if (which == 3) { ptr = g3; n = n3; }
+    else if (which == 4) { ptr = g4; n = n4; }
+    else if (which == 5) { ptr = g5; n = n5; }
+    else if (which == 6) { ptr = g6; n = n6; }
+    else { ptr = g7; n = n7; }
+
+    float acc = 0.0f;
+    int stride = tgs_per_t * 256;
+    for (int i = blk * 256 + (int)tid; i < n; i += stride) {
+        float v = ptr[i];
+        acc = fma(v, v, acc);
+    }
+    threadgroup float tg[8];
+    float s = simd_sum(acc);
+    if (lane == 0) tg[sid] = s;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float v = (lane < 8) ? tg[lane] : 0.0f;
+        v = simd_sum(v);
+        if (lane == 0) out_sq[out_offset + which * tgs_per_t + blk] = v;
+    }
+}
+
+kernel void grad_clip_scale_reduce(
+    device const float* part_sq [[buffer(0)]],
+    device float*       scale_o [[buffer(1)]],
+    constant int&       count   [[buffer(2)]],
+    constant float&     max_n   [[buffer(3)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint sid [[simdgroup_index_in_threadgroup]])
+{
+    float acc = 0.0f;
+    for (int i = (int)tid; i < count; i += 256) acc += part_sq[i];
+    threadgroup float tg[8];
+    float s = simd_sum(acc);
+    if (lane == 0) tg[sid] = s;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float v = (lane < 8) ? tg[lane] : 0.0f;
+        v = simd_sum(v);
+        if (lane == 0) {
+            float norm = sqrt(v);
+            float coef = max_n / (norm + 1e-6f);
+            // IEEE-754: NaN >= 1.0f is false, so NaN propagates faithfully like torch.clamp(..., max=1.0).
+            scale_o[0] = (coef >= 1.0f) ? 1.0f : coef;
+        }
+    }
+}
+
+kernel void grad_scale_8_strided(
+    device float* g0 [[buffer(0)]], constant int& n0 [[buffer(1)]],
+    device float* g1 [[buffer(2)]], constant int& n1 [[buffer(3)]],
+    device float* g2 [[buffer(4)]], constant int& n2 [[buffer(5)]],
+    device float* g3 [[buffer(6)]], constant int& n3 [[buffer(7)]],
+    device float* g4 [[buffer(8)]], constant int& n4 [[buffer(9)]],
+    device float* g5 [[buffer(10)]], constant int& n5 [[buffer(11)]],
+    device float* g6 [[buffer(12)]], constant int& n6 [[buffer(13)]],
+    device float* g7 [[buffer(14)]], constant int& n7 [[buffer(15)]],
+    device const float* scale_in [[buffer(16)]],
+    constant int& tgs_per_t [[buffer(17)]],
+    uint2 tgp [[threadgroup_position_in_grid]],
+    uint tid [[thread_index_in_threadgroup]])
+{
+    float sc = scale_in[0];
+    if (sc == 1.0f) return;
+    int which = (int)tgp.y;
+    int blk = (int)tgp.x;
+    device float* ptr = nullptr;
+    int n = 0;
+    if (which == 0) { ptr = g0; n = n0; }
+    else if (which == 1) { ptr = g1; n = n1; }
+    else if (which == 2) { ptr = g2; n = n2; }
+    else if (which == 3) { ptr = g3; n = n3; }
+    else if (which == 4) { ptr = g4; n = n4; }
+    else if (which == 5) { ptr = g5; n = n5; }
+    else if (which == 6) { ptr = g6; n = n6; }
+    else { ptr = g7; n = n7; }
+
+    int stride = tgs_per_t * 256;
+    for (int i = blk * 256 + (int)tid; i < n; i += stride) {
+        ptr[i] *= sc;
+    }
+}
+"""
+
+
+@functools.lru_cache(maxsize=1)
+def _turbo_shader_lib():
+    return th.mps.compile_shader(_METAL_TURBO_SRC)
 
 
 @functools.lru_cache(maxsize=1)
@@ -637,10 +1493,14 @@ class ContigSparseLNLinear(th.autograd.Function):
 class _SlotScratch:
     """Fixed-capacity MPS scratch buffers so variable hand counts `n` never trigger MPSAllocator misses."""
 
-    def __init__(self, max_n: int = 2048) -> None:
+    def __init__(self, max_n: int = 2048, d_pi_act: int = 3099) -> None:
         self.max_n = 0
+        self.d_pi_act = d_pi_act
         self.part_gw = th.empty((256, 64, 25), dtype=th.float32, device="mps")
         self.part_gb2 = th.empty((256,), dtype=th.float32, device="mps")
+        self.dummy_f1 = th.zeros((1,), dtype=th.float32, device="mps")
+        self.dummy_i1 = th.zeros((1,), dtype=th.int32, device="mps")
+        self.dummy_slot1 = th.zeros((1, slot_head.N_SLOTS), dtype=th.float32, device="mps")
         self.ensure(max(max_n, 256))
 
     def ensure(self, n: int) -> None:
@@ -651,6 +1511,233 @@ class _SlotScratch:
         self.out = th.empty((n, slot_head.N_SLOTS), dtype=th.float32, device="mps")
         self.g_dec = th.empty((n, 64), dtype=th.float32, device="mps")
         self.g_card = th.empty((n, 8, 64), dtype=th.float32, device="mps")
+        self.hc_h = th.empty((n, 8, 15), dtype=th.float32, device="mps")
+        self.oh_h = th.empty((n, 8, 17), dtype=th.float32, device="mps")
+        self.oh_sum = th.empty((n, 17), dtype=th.float32, device="mps")
+        self.xhat = th.empty((n, self.d_pi_act), dtype=th.float32, device="mps")
+        self.y_ln = th.empty((n, self.d_pi_act), dtype=th.float32, device="mps")
+        self.zscale = th.empty((n,), dtype=th.float32, device="mps")
+        self.eff_lg = th.empty((n, 2304), dtype=th.float32, device="mps")
+        self.part_gmw = th.empty((n, 5), dtype=th.float32, device="mps")
+
+
+class _TurboSparseLNLinear(th.autograd.Function):
+    """Fused Metal 4 gather + exact sparse LayerNorm(D) -> Linear(D, H) for constant input `x_all[bi]`."""
+
+    @staticmethod
+    def forward(ctx, x_all, bi_i32, ln_w, ln_b, lin_w, lin_b, D: int, eps: float, scratch: _SlotScratch):
+        lib = _turbo_shader_lib()
+        b_sz = bi_i32.shape[0]
+        d_a = x_all.shape[1]
+        scratch.ensure(b_sz)
+        xh = scratch.xhat[:b_sz]
+        y = scratch.y_ln[:b_sz]
+        zs = scratch.zscale[:b_sz]
+        lib.sparse_ln_gather_fwd(
+            x_all, bi_i32, ln_w[:d_a].contiguous(), ln_b[:d_a].contiguous(),
+            xh, y, zs, d_a, D, float(eps),
+            threads=(b_sz * 256, 1, 1), group_size=(256, 1, 1),
+        )
+        lin_w_act, lin_w_zero = lin_w[:, :d_a], lin_w[:, d_a:]
+        wz_gamma = lin_w_zero @ ln_w[d_a:]
+        wz_beta = lin_w_zero @ ln_b[d_a:]
+        out = F.linear(y, lin_w_act, lin_b + wz_beta) + zs.unsqueeze(1) * wz_gamma
+        ctx.save_for_backward(xh, zs, ln_w, ln_b, lin_w)
+        ctx.D = D
+        ctx.d_a = d_a
+        return out
+
+    @staticmethod
+    def backward(ctx, grad_out):
+        xh, zs, ln_w, ln_b, lin_w = ctx.saved_tensors
+        d_a, D = ctx.d_a, ctx.D
+        H = lin_w.shape[0]
+        lin_w_act, lin_w_zero = lin_w[:, :d_a], lin_w[:, d_a:]
+        g_lin_b = grad_out.sum(0)
+        g_go_z = (grad_out * zs.unsqueeze(1)).sum(0)
+        M = grad_out.t() @ xh
+        g_lin_w = th.empty_like(lin_w)
+        lib = _turbo_shader_lib()
+        lib.sparse_lin_gw_assemble(
+            M.contiguous(), g_go_z.contiguous(), g_lin_b.contiguous(),
+            ln_w.contiguous(), ln_b.contiguous(), g_lin_w, H, d_a, D,
+            threads=(D, H, 1), group_size=(min(D, 256), 1, 1),
+        )
+        g_ln_b = th.cat([g_lin_b @ lin_w_act, g_lin_b @ lin_w_zero], dim=0)
+        g_ln_w = th.cat([(lin_w_act * M).sum(0), g_go_z @ lin_w_zero], dim=0)
+        return None, None, g_ln_w, g_ln_b, g_lin_w, g_lin_b, None, None, None
+
+
+class _TurboSlotHead(th.autograd.Function):
+    """Barrier-free 32-lane SIMDgroup Metal 4 slot head reading `hc_all`/`menu_all` directly via `bi_hand`."""
+
+    @staticmethod
+    def forward(ctx, hc_a, inh_a, lay_a, menu_a, bi_hand_i32, latent_h, w1, b1, w2, b2, scratch: _SlotScratch, n_real: int):
+        lib = _turbo_shader_lib()
+        tbl = _mps_slot_tables()
+        n_pad = bi_hand_i32.shape[0]
+        scratch.ensure(n_pad)
+        hc_h = scratch.hc_h[:n_pad]
+        oh = scratch.oh_h[:n_pad]
+        oh_sum = scratch.oh_sum[:n_pad]
+        lib.slot_oh_prep(
+            hc_a, inh_a, bi_hand_i32, hc_h, oh, oh_sum, n_real,
+            threads=(n_pad * 8, 1, 1), group_size=(8, 1, 1),
+        )
+        w_sum, w_max, w_sel, w_kept, w_lay, w_menu, w_lat = (
+            w1[:, 0:15], w1[:, 15:30], w1[:, 30:47], w1[:, 47:64], w1[:, 64:67], w1[:, 67:72], w1[:, 72:],
+        )
+        card_proj = (F.linear(hc_h, w_sum) + F.linear(oh, w_sel - w_kept)).contiguous()
+        dec_proj = (F.linear(latent_h, w_lat) + F.linear(oh_sum, w_kept)).contiguous()
+        lay_proj = F.linear(tbl["lay_static"], w_lay, b1).contiguous()
+        h_out = scratch.h_out[:n_pad]
+        out = scratch.out[:n_pad]
+        chunks = 8
+        lib.slot_fwd_simd(
+            hc_a, card_proj, dec_proj, lay_proj, menu_a,
+            tbl["card_idx_u8"], tbl["card_cnt_u8"], lay_a, tbl["lay_nslots"], bi_hand_i32,
+            w_max.contiguous(), w_menu.contiguous(), w2.reshape(-1).contiguous(), b2.reshape(-1).contiguous(),
+            h_out, out, chunks,
+            threads=(chunks * 32, n_real, 1), group_size=(32, 1, 1),
+        )
+        ctx.save_for_backward(hc_a, menu_a, lay_a, bi_hand_i32, hc_h, oh, oh_sum, latent_h, h_out, w1, w2)
+        ctx.scratch = scratch
+        ctx.n_real = n_real
+        return out
+
+    @staticmethod
+    def backward(ctx, grad_out):
+        hc_a, menu_a, lay_a, bi_hand_i32, hc_h, oh, oh_sum, latent_h, h_out, w1, w2 = ctx.saved_tensors
+        scratch = ctx.scratch
+        lib = _turbo_shader_lib()
+        tbl = _mps_slot_tables()
+        n_pad = bi_hand_i32.shape[0]
+        n_real = ctx.n_real
+        n_buckets = min(256, n_real)
+
+        g_dec = scratch.g_dec[:n_pad]
+        g_card = scratch.g_card[:n_pad]
+        if n_pad > n_real:
+            g_dec[n_real:].zero_()
+            g_card[n_real:].zero_()
+        part_gw = scratch.part_gw[:n_buckets]
+        part_gb2 = scratch.part_gb2[:n_buckets]
+        lib.slot_bwd_simd(
+            grad_out.contiguous(), h_out, hc_a, menu_a, tbl["lay_static"],
+            tbl["card_idx_u8"], tbl["card_cnt_u8"], lay_a, tbl["lay_nslots"], bi_hand_i32,
+            w2.reshape(-1).contiguous(), g_dec, g_card, part_gw, part_gb2, n_real, n_buckets,
+            threads=(n_buckets * 32, 1, 1), group_size=(32, 1, 1),
+        )
+        sum_gw = part_gw.sum(dim=0)
+        gw_max, gw_menu, gw_lay = sum_gw[:, 0:15], sum_gw[:, 15:20], sum_gw[:, 20:23]
+        gw2 = sum_gw[:, 23:24].t()
+        gb1 = sum_gw[:, 24]
+        gb2 = part_gb2.sum().reshape(1)
+
+        w_lat = w1[:, 72:]
+        g_lat = g_dec @ w_lat
+        gw_lat = g_dec.t() @ latent_h
+        gc_flat = g_card.reshape(-1, 64)
+        gw_sum = gc_flat.t() @ hc_h.reshape(-1, 15)
+        gw_sel = gc_flat.t() @ oh.reshape(-1, 17)
+        gw_kept = g_dec.t() @ oh_sum - gw_sel
+        gw1 = th.cat([gw_sum, gw_max, gw_sel, gw_kept, gw_lay, gw_menu, gw_lat], dim=1)
+        return None, None, None, None, None, g_lat, gw1, gb1, gw2, gb2, None, None
+
+
+class _DetCSRSegSumMax(th.autograd.Function):
+    """Bit-deterministic fused CSR segment sum + amax on MPS (replaces `_DetCSRSegSum` + `scatter_reduce("amax")`)."""
+
+    @staticmethod
+    def forward(ctx, h, offs_i32, B: int):
+        D = h.shape[1]
+        out_s = th.empty((B, D), dtype=h.dtype, device=h.device)
+        out_m = th.empty((B, D), dtype=h.dtype, device=h.device)
+        if h.shape[0] == 0:
+            out_s.zero_()
+            out_m.zero_()
+        else:
+            lib = _turbo_shader_lib()
+            lib.csr_seg_sum_max_fwd(
+                h.contiguous(), offs_i32, out_s, out_m, D,
+                threads=(D, B, 1), group_size=(min(D, 64), 1, 1),
+            )
+        ctx.save_for_backward(h, offs_i32, out_m)
+        ctx.B = B
+        return out_s, out_m
+
+    @staticmethod
+    def backward(ctx, g_sum, g_max):
+        h, offs_i32, out_m = ctx.saved_tensors
+        if h.shape[0] == 0:
+            return th.empty_like(h), None, None
+        D = h.shape[1]
+        gh = th.zeros_like(h)
+        lib = _turbo_shader_lib()
+        lib.csr_seg_sum_max_bwd(
+            h.contiguous(), offs_i32, out_m, g_sum.contiguous(), g_max.contiguous(), gh, D,
+            threads=(D, ctx.B, 1), group_size=(min(D, 64), 1, 1),
+        )
+        return gh, None, None
+
+
+class _FusedLogitsMaskedCat(th.autograd.Function):
+    """Fused Metal 4 logits assembly (menu bias + slot head + shop scatter) + masked categorical `log_prob`/`entropy`."""
+
+    @staticmethod
+    def forward(
+        ctx, base_lg, menu_w, slot_out, z_shop,
+        menu_a, hand_row_i32, shop_u8, sh_offs, sh_a_i32, masks_u8, bi_i32, actions,
+        scratch: _SlotScratch, has_hand: bool, has_shop_rows: bool,
+    ):
+        lib = _turbo_shader_lib()
+        b_sz = base_lg.shape[0]
+        scratch.ensure(b_sz)
+        eff_lg = scratch.eff_lg[:b_sz]
+        out_lp = th.empty(b_sz, dtype=th.float32, device=base_lg.device)
+        out_ent = th.empty(b_sz, dtype=th.float32, device=base_lg.device)
+        out_lse = th.empty((b_sz, 2), dtype=th.float32, device=base_lg.device)
+        so_buf = slot_out.contiguous() if has_hand else scratch.dummy_slot1
+        z_buf = z_shop.contiguous() if has_shop_rows else scratch.dummy_f1
+        a_buf = sh_a_i32 if has_shop_rows else scratch.dummy_i1
+        lib.fused_logits_cat_fwd(
+            base_lg.contiguous(), menu_a, menu_w.contiguous(),
+            so_buf, hand_row_i32, shop_u8, sh_offs, a_buf, z_buf,
+            masks_u8, bi_i32, actions.contiguous(), eff_lg, out_lp, out_ent, out_lse,
+            threads=(b_sz * 256, 1, 1), group_size=(256, 1, 1),
+        )
+        ctx.save_for_backward(eff_lg, menu_a, hand_row_i32, shop_u8, sh_offs, a_buf, masks_u8, bi_i32, actions, out_lse, out_ent)
+        ctx.scratch = scratch
+        ctx.has_hand = has_hand
+        ctx.has_shop_rows = has_shop_rows
+        ctx.n_h = slot_out.shape[0] if has_hand else 0
+        ctx.n_s = z_shop.shape[0] if has_shop_rows else 0
+        return out_lp, out_ent
+
+    @staticmethod
+    def backward(ctx, g_lp, g_ent):
+        eff_lg, menu_a, hand_row_i32, shop_u8, sh_offs, a_buf, masks_u8, bi_i32, actions, out_lse, out_ent = ctx.saved_tensors
+        scratch = ctx.scratch
+        lib = _turbo_shader_lib()
+        b_sz = eff_lg.shape[0]
+        g_base = th.empty_like(eff_lg)
+        g_slot = th.zeros((ctx.n_h, slot_head.N_SLOTS), dtype=th.float32, device=eff_lg.device) if ctx.has_hand else scratch.dummy_slot1
+        g_z = th.zeros((ctx.n_s,), dtype=th.float32, device=eff_lg.device) if ctx.has_shop_rows else scratch.dummy_f1
+        part_gmw = scratch.part_gmw[:b_sz]
+        lib.fused_logits_cat_bwd(
+            eff_lg, menu_a, hand_row_i32, shop_u8, sh_offs, a_buf, masks_u8, bi_i32, actions,
+            out_lse, out_ent, g_lp.contiguous(), g_ent.contiguous(),
+            g_base, g_slot, g_z, part_gmw,
+            threads=(b_sz * 256, 1, 1), group_size=(256, 1, 1),
+        )
+        g_mw = part_gmw.sum(dim=0)
+        return (
+            g_base,
+            g_mw,
+            g_slot if ctx.has_hand else None,
+            g_z if ctx.has_shop_rows else None,
+            None, None, None, None, None, None, None, None, None, None, None,
+        )
 
 
 class PooledMetalSlotHead(th.autograd.Function):
@@ -750,7 +1837,7 @@ class MetalMaskedCat(th.autograd.Function):
         act_c = actions.contiguous()
         out_lp = th.empty(B, dtype=th.float32, device=logits.device)
         out_ent = th.empty(B, dtype=th.float32, device=logits.device)
-        out_lse = th.empty(B, dtype=th.float32, device=logits.device)
+        out_lse = th.empty((B, 2), dtype=th.float32, device=logits.device)
         lib.masked_cat_fwd(
             lg_c, mk_c, act_c, out_lp, out_ent, out_lse,
             threads=(B * 256, 1, 1), group_size=(256, 1, 1),
@@ -1044,9 +2131,11 @@ class FastCPURolloutActor:
             z = pol.score_rows(rows_sh, ctx[b_sh])
             logits = th.where(shop.unsqueeze(1), -1e8, logits).index_put((b_sh, a_sh), z)
 
-        # 6. Single-pass masked log_softmax + PyTorch multinomial sample (preserves exact PyTorch RNG!)
-        masks_t = th.from_numpy(masks_np[:, : slot_head.N_SLOTS] if head_only else masks_np)
-        ml = th.where(masks_t, logits, -1e8)
+        # 6. Single-pass masked log_softmax + PyTorch multinomial sample (preserves exact PyTorch RNG!).
+        #    Use finfo(float32).min (matching SB3 MaskableCategorical) so even empty-shop -1e8 legal logits
+        #    never mix with illegal actions.
+        masks_t = th.from_numpy(masks_np[:, : slot_head.N_SLOTS] if head_only else masks_np).bool()
+        ml = th.where(masks_t, logits, th.finfo(logits.dtype).min)
         lsm = F.log_softmax(ml, dim=-1)
         probs = lsm.exp()
         actions = th.multinomial(probs, num_samples=1).squeeze(1)
@@ -1105,6 +2194,7 @@ class V3MPSHybridTrainer:
             self.mps_optimizer = th.optim.Adam(self.mps_policy.parameters(), foreach=True, **opt_kw)
 
         self.d_pi = cpu_policy.pi_features_extractor.features_dim
+        self.d_pi_act = len(act_idx)
         self.pi_keys = cpu_policy.pi_features_extractor._keys
         self.menu_keys = cpu_policy.menu_keys
         self.menu_set = set(self.menu_keys)
@@ -1113,9 +2203,15 @@ class V3MPSHybridTrainer:
         self.arange8_mps = th.arange(8, device="mps")
         self.arange10_mps = th.arange(10, device="mps")
 
-        self.scratch = _SlotScratch(batch_size)
+        self.scratch = _SlotScratch(batch_size, d_pi_act=self.d_pi_act)
+        self._mps_params = list(self.mps_policy.parameters())
+        self._clip_tgs = 32
+        n_clip_groups = (len(self._mps_params) + 7) // 8
+        self._clip_part_sq = th.empty(n_clip_groups * 8 * self._clip_tgs, dtype=th.float32, device="mps")
+        self._clip_scale = th.empty(1, dtype=th.float32, device="mps")
         _slot_shader_lib()
         _cat_shader_lib()
+        _turbo_shader_lib()
         _mps_slot_tables()
 
         # Copy initial (or resumed!) weights and Adam optimizer state from CPU to MPS
@@ -1197,6 +2293,89 @@ class V3MPSHybridTrainer:
         for g in self.mps_optimizer.param_groups:
             g["lr"] = lr
 
+    def _clip_grad_norm_metal(self, max_grad_norm: float) -> None:
+        """Exact L2 gradient clipping via fused Metal 4 shaders (~2.7ms/rollout vs ~50ms PyTorch clip_grad_norm_)."""
+        grads = [p.grad for p in self._mps_params if p.grad is not None]
+        if not grads:
+            return
+        if any((g.dtype != th.float32 or not g.is_contiguous()) for g in grads):
+            th.nn.utils.clip_grad_norm_(self._mps_params, max_grad_norm)
+            return
+        lib = _turbo_shader_lib()
+        ng = len(grads)
+        tgs = self._clip_tgs
+        groups = (ng + 7) // 8
+        dummy = self.scratch.dummy_f1
+        for g_idx in range(groups):
+            args: list[Any] = []
+            for j in range(8):
+                k = g_idx * 8 + j
+                args.extend((grads[k], grads[k].numel()) if k < ng else (dummy, 0))
+            lib.grad_norm_sq_8(
+                *args, self._clip_part_sq, tgs, g_idx * 8 * tgs,
+                threads=(tgs * 256, 8, 1), group_size=(256, 1, 1),
+            )
+        lib.grad_clip_scale_reduce(
+            self._clip_part_sq, self._clip_scale, groups * 8 * tgs, float(max_grad_norm),
+            threads=(256, 1, 1), group_size=(256, 1, 1),
+        )
+        for g_idx in range(groups):
+            args = []
+            for j in range(8):
+                k = g_idx * 8 + j
+                args.extend((grads[k], grads[k].numel()) if k < ng else (dummy, 0))
+            lib.grad_scale_8_strided(
+                *args, self._clip_scale, tgs,
+                threads=(tgs * 256, 8, 1), group_size=(256, 1, 1),
+            )
+
+    def _fast_shop_rows_cpu(self, buf: Any, total: int) -> tuple[th.Tensor, th.Tensor, th.Tensor]:
+        """Shop-phase-filtered CPU extraction of populated shop rows (~3ms vs ~20ms full-rollout scan)."""
+        obs = buf.observations
+        if "shop_refs" not in obs:
+            cpu_obs_flat = {k: th.from_numpy(arr.reshape(total, *arr.shape[2:])) for k, arr in obs.items()}
+            return v3_policy.shop_rows(cpu_obs_flat)
+        g_np = obs["global"].reshape(total, obs["global"].shape[-1])
+        sh_mask = (g_np[:, v3_policy.G_PHASE_SHOP] > 0.5) | (g_np[:, v3_policy.G_PHASE_PACK] > 0.5)
+        sh_idx = np.flatnonzero(sh_mask)
+        base_shape = obs["shop_base"].shape[2:]
+        cards_shape = obs["shop_cards"].shape[2:]
+        refs_shape = obs["shop_refs"].shape[2:]
+        row_w = base_shape[1] + (refs_shape[1] - 1) * cards_shape[1]
+        if len(sh_idx) == 0:
+            return (
+                th.empty(0, dtype=th.long),
+                th.empty(0, dtype=th.long),
+                th.empty((0, row_w), dtype=th.float32),
+            )
+        refs_flat = obs["shop_refs"].reshape(total, *refs_shape)
+        refs_sub = refs_flat[sh_idx]
+        b_sub, a_sub = np.nonzero(refs_sub[..., 0] > 0.5)
+        if len(b_sub) == 0:
+            return (
+                th.empty(0, dtype=th.long),
+                th.empty(0, dtype=th.long),
+                th.empty((0, row_w), dtype=th.float32),
+            )
+        b_orig_np = sh_idx[b_sub]
+        r_raw = refs_sub[b_sub, a_sub]
+        r_sub = np.rint(r_raw).astype(np.int64) if np.issubdtype(r_raw.dtype, np.floating) else r_raw.astype(np.int64)
+        base_flat = obs["shop_base"].reshape(total, *base_shape)
+        cards_flat = obs["shop_cards"].reshape(total, *cards_shape)
+        base_sel = base_flat[b_orig_np, r_sub[:, 0] - 1]
+        c_pad = np.zeros((len(sh_idx), cards_shape[0] + 1, cards_shape[1]), dtype=base_sel.dtype)
+        c_pad[:, 1:, :] = cards_flat[sh_idx]
+        cards_sel = c_pad[b_sub[:, None], r_sub[:, 1:]].reshape(len(b_orig_np), -1)
+        n_tgt = (r_sub[:, 1:] > 0).sum(axis=1, keepdims=True).astype(base_sel.dtype) / 5.0
+        rows_np = np.empty((len(b_orig_np), row_w), dtype=base_sel.dtype)
+        nc = v3_policy.NCARDS
+        bw = base_shape[1]
+        rows_np[:, :nc] = base_sel[:, :nc]
+        rows_np[:, nc : nc + 1] = n_tgt
+        rows_np[:, nc + 1 : bw] = base_sel[:, nc + 1 :]
+        rows_np[:, bw:] = cards_sel
+        return th.from_numpy(b_orig_np.astype(np.int64)), th.from_numpy(a_sub.astype(np.int64)), th.from_numpy(rows_np)
+
     def _precompute_rollout_gpu(self, buf: Any) -> dict[str, Any]:
         """Transfer compact rollout tensors once to MPS and precompute CSR `shop_rows` & flat feature tensors."""
         bs_steps = buf.buffer_size
@@ -1206,9 +2385,10 @@ class V3MPSHybridTrainer:
         cpu_obs_flat = {k: th.from_numpy(arr.reshape(total, *arr.shape[2:])) for k, arr in buf.observations.items()}
         bi_all = th.arange(total, dtype=th.long)
         fi_all = (bi_all % bs_steps) * n_envs + (bi_all // bs_steps)
+        fi_np = fi_all.numpy()
 
-        # Precompute shop_rows once on CPU in env-major order (drops transferring 222 MB of shop_refs/shop_base!)
-        b_orig, a_sh_cpu, rows_sh_cpu = v3_policy.shop_rows(cpu_obs_flat)
+        # Precompute shop_rows once on CPU (filtered by shop_phase -> ~3ms, drops transferring 222 MB of shop_refs/base!)
+        b_orig, a_sh_cpu, rows_sh_cpu = self._fast_shop_rows_cpu(buf, total)
         b_bi_cpu = (b_orig % n_envs) * bs_steps + (b_orig // n_envs)
         if len(b_bi_cpu) > 0:
             order = th.argsort(b_bi_cpu, stable=True)
@@ -1221,6 +2401,20 @@ class V3MPSHybridTrainer:
         else:
             sh_off = th.zeros(total + 1, dtype=th.long)
 
+        # Compute on_hand_np and shop_phase_np on CPU (eliminates 2 GPU->CPU syncs per rollout!)
+        g_env = buf.observations["global"].reshape(total, -1)[fi_np]
+        ec_env = buf.observations["entity_counts"].reshape(total, -1)[fi_np]
+        h_env = np.clip(np.rint(ec_env[:, 0]).astype(np.int64), 0, slot_head.N_CARDS)
+        on_hand_np = (
+            (g_env[:, slot_head.G_PHASE_HAND] > 0.5)
+            & (np.rint(g_env[:, slot_head.G_HAND_SIZE] * 15.0) <= 8.0)
+            & (h_env > 0)
+        )
+        if "v3" in buf.observations:
+            v3_env = buf.observations["v3"].reshape(total, -1)[fi_np]
+            on_hand_np = on_hand_np & (np.rint(v3_env[:, slot_head.V3_HAND] * 16.0) <= slot_head.N_CARDS)
+        shop_phase_np = (g_env[:, v3_policy.G_PHASE_SHOP] > 0.5) | (g_env[:, v3_policy.G_PHASE_PACK] > 0.5)
+
         fi_mps = fi_all.to("mps")
         needed_keys = (
             set(self.pi_keys) | set(self.flat_vf_keys)
@@ -1228,15 +2422,16 @@ class V3MPSHybridTrainer:
         ) - {"shop_base", "shop_cards", "shop_refs"}
         g_obs = {k: cpu_obs_flat[k].to("mps")[fi_mps] for k in needed_keys}
 
-        x_pi_act = th.cat([g_obs[k] if k in self.menu_set else g_obs[k].flatten(1) for k in self.pi_keys], dim=1)
+        x_pi_act = th.cat([g_obs[k] if k in self.menu_set else g_obs[k].flatten(1) for k in self.pi_keys], dim=1).contiguous()
         vf_flat = th.cat([g_obs[k].flatten(1) for k in self.flat_vf_keys], dim=1)
-        menu_stack = th.stack([g_obs[k] for k in self.menu_keys], dim=-1)
-        lay_all, on_all = slot_head._slot_layout_idx(g_obs)
-        shop_all = v3_policy.shop_phase(g_obs)
+        menu_stack = th.stack([g_obs[k] for k in self.menu_keys], dim=-1).contiguous()
+        lay_all, _ = slot_head._slot_layout_idx(g_obs)
+        lay_i32_all = lay_all.to(th.int32).contiguous()
+        shop_u8_all = th.from_numpy(shop_phase_np.astype(np.uint8)).to("mps")
 
         jk_all = th.round(g_obs["joker"][..., 0] * self.n_keys).long().clamp(0, self.n_keys)
         held_j_all = (self.arange8_mps < th.round(g_obs["entity_counts"][:, 1]).unsqueeze(1)).float()
-        in_hand_all = (self.arange8_mps < th.round(g_obs["entity_counts"][:, 0]).unsqueeze(1)).float()
+        in_hand_all = (self.arange8_mps < th.round(g_obs["entity_counts"][:, 0]).unsqueeze(1)).float().contiguous()
         it_key_all = th.round(g_obs["shop_item"][..., 0] * self.n_keys).long().clamp(0, self.n_keys)
         it_rest_all = g_obs["shop_item"][..., 1:].contiguous()
         n_it_all = th.round(g_obs["entity_counts"][:, 3])
@@ -1247,12 +2442,12 @@ class V3MPSHybridTrainer:
             "x_pi_act": x_pi_act,
             "vf_flat": vf_flat,
             "menu_stack": menu_stack,
-            "hand_card": g_obs["hand_card"],
-            "lay": lay_all,
-            "on_hand_np": on_all.cpu().numpy(),
+            "hand_card": g_obs["hand_card"].contiguous(),
+            "lay_i32": lay_i32_all,
+            "on_hand_np": on_hand_np,
             "in_hand": in_hand_all,
-            "shop_phase": shop_all,
-            "shop_phase_np": shop_all.cpu().numpy(),
+            "shop_u8": shop_u8_all,
+            "shop_phase_np": shop_phase_np,
             "jk": jk_all,
             "held_j": held_j_all,
             "it_key": it_key_all,
@@ -1260,41 +2455,55 @@ class V3MPSHybridTrainer:
             "n_it": n_it_all,
             "val_it": val_it_all,
             "shop_ctx_flat": shop_ctx_flat_all,
-            "masks": th.from_numpy(buf.action_masks.reshape(total, buf.mask_dims)).to("mps")[fi_mps],
+            "masks_u8": th.from_numpy(buf.action_masks.reshape(total, buf.mask_dims).view(np.uint8)).to("mps")[fi_mps].contiguous(),
             "actions": th.from_numpy(buf.actions.reshape(total)).long().to("mps"),
             "old_values": th.from_numpy(buf.values.reshape(total)).to("mps"),
             "advantages": th.from_numpy(buf.advantages.reshape(total)).to("mps"),
             "returns": th.from_numpy(buf.returns.reshape(total)).to("mps"),
             "old_log_probs": th.from_numpy(buf.log_probs.reshape(total)).to("mps"),
             "sh_off_np": sh_off.numpy(),
-            "sh_a_mps": a_sh_cpu.to("mps"),
+            "sh_a_i32_mps": a_sh_cpu.to(th.int32).to("mps"),
             "sh_rows_mps": rows_sh_cpu.to("mps"),
         }
 
     def _gather_shop_rows_for_batch(
-        self, cache: dict[str, Any], bi_np: np.ndarray
-    ) -> tuple[th.Tensor, th.Tensor, th.Tensor, th.Tensor]:
+        self, cache: dict[str, Any], bi_np: np.ndarray, pad_ns: int = 0
+    ) -> tuple[th.Tensor, th.Tensor, th.Tensor, th.Tensor, int]:
         sh_off = cache["sh_off_np"]
         starts = sh_off[bi_np]
         lens = sh_off[bi_np + 1] - starts
         B = len(bi_np)
         batch_offs = np.zeros(B + 1, dtype=np.int32)
         np.cumsum(lens, out=batch_offs[1:])
-        total_rows = int(batch_offs[-1])
+        n_s_real = int(batch_offs[-1])
         offs_mps = th.from_numpy(batch_offs).to("mps")
-        if total_rows == 0:
+        if n_s_real == 0:
             empty_l = th.empty(0, dtype=th.long, device="mps")
+            empty_i32 = th.empty(0, dtype=th.int32, device="mps")
             empty_r = th.empty((0, cache["sh_rows_mps"].shape[1]), dtype=th.float32, device="mps")
-            return empty_l, empty_l, empty_r, offs_mps
+            return empty_l, empty_i32, empty_r, offs_mps, 0
         nz = np.flatnonzero(lens)
         nz_starts = starts[nz]
         nz_lens = lens[nz]
         b_local = np.repeat(nz, nz_lens)
         cum = np.cumsum(nz_lens)
         base = np.repeat(nz_starts - (cum - nz_lens), nz_lens)
-        row_idx = base + np.arange(total_rows)
+        row_idx = base + np.arange(n_s_real)
+        n_s_pad = ((n_s_real + pad_ns - 1) // pad_ns) * pad_ns if pad_ns > 0 else n_s_real
+        if n_s_pad > n_s_real:
+            b_pad = np.zeros(n_s_pad, dtype=np.int64)
+            b_pad[:n_s_real] = b_local
+            r_pad = np.zeros(n_s_pad, dtype=np.int64)
+            r_pad[:n_s_real] = row_idx
+            b_local, row_idx = b_pad, r_pad
         row_idx_mps = th.from_numpy(row_idx).to("mps")
-        return th.from_numpy(b_local).to("mps"), cache["sh_a_mps"][row_idx_mps], cache["sh_rows_mps"][row_idx_mps], offs_mps
+        return (
+            th.from_numpy(b_local).to("mps"),
+            cache["sh_a_i32_mps"][row_idx_mps],
+            cache["sh_rows_mps"][row_idx_mps],
+            offs_mps,
+            n_s_real,
+        )
 
     def train_epochs(
         self,
@@ -1310,12 +2519,16 @@ class V3MPSHybridTrainer:
         normalize_advantage: bool,
         target_kl: float | None,
         verbose: int = 0,
+        _pad_nh: int | None = None,
+        _pad_ns: int | None = None,
     ) -> dict[str, Any]:
         """Run full PPO `n_epochs` on MPS and return SB3-compatible logging aggregates."""
         cache = self._precompute_rollout_gpu(buf)
         on_np = cache["on_hand_np"]
         sh_np = cache["shop_phase_np"]
         total = buf.buffer_size * buf.n_envs
+        pad_nh = (256 if batch_size >= 512 else 0) if _pad_nh is None else int(_pad_nh)
+        pad_ns = (512 if batch_size >= 512 else 0) if _pad_ns is None else int(_pad_ns)
 
         pol = self.mps_policy
         pol.train(True)
@@ -1324,6 +2537,13 @@ class V3MPSHybridTrainer:
         pnet_tail = pnet[2:]
         vf_ext = pol.vf_features_extractor
         lin1_s, lin2_s = pol.slot_head[0], pol.slot_head[2]
+
+        x_pi_all = cache["x_pi_act"]
+        hc_all = cache["hand_card"]
+        inh_all = cache["in_hand"]
+        lay_i32_all = cache["lay_i32"]
+        menu_all = cache["menu_stack"]
+        masks_u8_all = cache["masks_u8"]
 
         entropy_losses: list[th.Tensor] = []
         pg_losses: list[th.Tensor] = []
@@ -1341,15 +2561,19 @@ class V3MPSHybridTrainer:
                 bi_np = perm_np[start : start + batch_size]
                 B = len(bi_np)
                 bi = th.from_numpy(bi_np).to("mps")
+                bi_i32 = th.from_numpy(bi_np.astype(np.int32)).to("mps")
 
-                b_sh, a_sh, rows_sh, sh_offs = self._gather_shop_rows_for_batch(cache, bi_np)
+                b_sh, a_sh_i32, rows_sh, sh_offs, n_s_real = self._gather_shop_rows_for_batch(cache, bi_np, pad_ns=pad_ns)
+                has_shop_phase = bool(sh_np[bi_np].any())
                 idx_np = np.flatnonzero(on_np[bi_np])
-                has_shop = bool(sh_np[bi_np].any())
+                n_h_real = len(idx_np)
+                hand_row_np = np.full(B, -1, dtype=np.int32)
+                if n_h_real > 0:
+                    hand_row_np[idx_np] = np.arange(n_h_real, dtype=np.int32)
+                hand_row_i32 = th.from_numpy(hand_row_np).to("mps")
 
-                x_pi_act = cache["x_pi_act"][bi]
                 vf_flat = cache["vf_flat"][bi]
-                menu_b = cache["menu_stack"][bi]
-                masks_b = cache["masks"][bi]
+                shop_u8 = cache["shop_u8"][bi]
                 act_b = cache["actions"][bi]
                 olp_b = cache["old_log_probs"][bi]
                 ret_b = cache["returns"][bi]
@@ -1359,49 +2583,65 @@ class V3MPSHybridTrainer:
 
                 self.mps_optimizer.zero_grad(set_to_none=True)
 
-                # 1. Actor trunk (exact ContigSparseLNLinear + full remaining actor tail)
-                latent_pi = ContigSparseLNLinear.apply(x_pi_act, ln0.weight, ln0.bias, lin1.weight, lin1.bias, self.d_pi, ln0.eps)
+                # 1. Actor trunk (fused Metal gather + exact sparse LayerNorm + algebraic backward)
+                latent_pi = _TurboSparseLNLinear.apply(
+                    x_pi_all, bi_i32, ln0.weight, ln0.bias, lin1.weight, lin1.bias, self.d_pi, ln0.eps, self.scratch,
+                )
                 for layer in pnet_tail:
                     latent_pi = layer(latent_pi)
 
-                # 2. Critic (bit-deterministic CSR segment sum + deterministic 300x8 embedding backward)
+                # 2. Critic: always run vf_shop_row (even on empty rows_sh) so zero grads match CPU Adam step parity!
                 h_sh = F.silu(vf_ext.vf_shop_row(_det_key_inputs(rows_sh, vf_ext.vf_key_emb)))
-                sh_tot = _DetCSRSegSum.apply(h_sh, sh_offs, b_sh, B)
-                zero = h_sh.new_zeros(B, v3_policy.VF_ROW)
-                sh_top = zero.scatter_reduce(0, b_sh.unsqueeze(1).expand_as(h_sh), h_sh, "amax", include_self=False)
+                sh_tot, sh_top = _DetCSRSegSumMax.apply(h_sh, sh_offs, B)
                 jk_b = cache["jk"][bi]
                 held_j_b = cache["held_j"][bi]
                 vf_feat = th.cat([vf_flat, sh_tot, sh_top, (_det_emb(vf_ext.vf_key_emb, jk_b) * held_j_b.unsqueeze(-1)).sum(1)], dim=1)
                 values = pol.value_net(pol.mlp_extractor.forward_critic(vf_feat)).flatten()
 
-                # 3. Logits + compact menu bias + PooledMetalSlotHead
-                logits = pol.action_net(latent_pi)
-                logits_head = logits[:, :436] + (menu_b * pol.menu_weights).sum(-1)
-                if len(idx_np) > 0:
-                    idx = th.from_numpy(idx_np).to("mps")
-                    bi_hand = th.from_numpy(bi_np[idx_np]).to("mps")
-                    slot_out = PooledMetalSlotHead.apply(
-                        cache["hand_card"][bi_hand], cache["lay"][bi_hand], cache["in_hand"][bi_hand],
-                        menu_b[idx], latent_pi[idx],
-                        lin1_s.weight, lin1_s.bias, lin2_s.weight, lin2_s.bias, self.scratch,
+                # 3. Action net + barrier-free SIMDgroup SlotHead (bucket-padded to avoid MPSGraph recompiles)
+                base_logits = pol.action_net(latent_pi)
+                if n_h_real > 0:
+                    n_h_pad = ((n_h_real + pad_nh - 1) // pad_nh) * pad_nh if pad_nh > 0 else n_h_real
+                    if n_h_pad > n_h_real:
+                        idx_p = np.zeros(n_h_pad, dtype=np.int64)
+                        idx_p[:n_h_real] = idx_np
+                        bih_p = np.zeros(n_h_pad, dtype=np.int32)
+                        bih_p[:n_h_real] = bi_np[idx_np]
+                        idx_m = th.from_numpy(idx_p).to("mps")
+                        bi_hand_i32 = th.from_numpy(bih_p).to("mps")
+                    else:
+                        idx_m = th.from_numpy(idx_np).to("mps")
+                        bi_hand_i32 = th.from_numpy(bi_np[idx_np].astype(np.int32)).to("mps")
+                    slot_out = _TurboSlotHead.apply(
+                        hc_all, inh_all, lay_i32_all, menu_all, bi_hand_i32, latent_pi[idx_m],
+                        lin1_s.weight, lin1_s.bias, lin2_s.weight, lin2_s.bias, self.scratch, n_h_real,
                     )
-                    logits_head = logits_head.index_add(0, idx, slot_out)
-                logits = th.cat([logits_head, logits[:, 436:]], dim=1)
+                else:
+                    slot_out = self.scratch.dummy_slot1
 
-                # 4. Shop head
-                if has_shop:
-                    shop_b = cache["shop_phase"][bi]
+                # 4. Shop head: run whenever any shop decision exists (even with 0 rows -> matches CPU zero grads;
+                #    keep disconnected when !has_shop_phase -> matches CPU `if not shop.any(): return logits`).
+                empty_shop_touch = None
+                if has_shop_phase:
                     pooled_a = (_det_emb(pol.key_emb, jk_b) * held_j_b.unsqueeze(-1)).sum(1)
                     e_it = th.tanh(pol.shop_offer(th.cat([_det_emb(pol.key_emb, cache["it_key"][bi]), cache["it_rest"][bi]], -1)))
                     val_it = cache["val_it"][bi]
                     off_tot = (e_it * val_it).sum(1)
                     off_top = e_it.masked_fill(~val_it, -2.0).amax(1) * (cache["n_it"][bi] > 0).unsqueeze(1)
                     ctx_in = th.cat([latent_pi, cache["shop_ctx_flat"][bi], pooled_a, off_tot, off_top], -1)
-                    z = _det_score_rows(pol, rows_sh, _DetCSRGather.apply(pol.shop_ctx(ctx_in), sh_offs, b_sh))
-                    logits = th.where(shop_b.unsqueeze(1), -1e8, logits).index_put((b_sh, a_sh), z)
+                    z_shop = _det_score_rows(pol, rows_sh, _DetCSRGather.apply(pol.shop_ctx(ctx_in), sh_offs, b_sh))
+                    if n_s_real == 0:
+                        empty_shop_touch = z_shop.sum() * 0.0
+                        z_shop = self.scratch.dummy_f1
+                else:
+                    z_shop = self.scratch.dummy_f1
 
-                # 5. Fused Metal 4 masked log_prob & entropy
-                log_prob, entropy = MetalMaskedCat.apply(logits, masks_b, act_b)
+                # 5. Fused Metal 4 logits assembly (menu + slot + shop scatter) + masked log_prob & entropy
+                log_prob, entropy = _FusedLogitsMaskedCat.apply(
+                    base_logits, pol.menu_weights, slot_out, z_shop,
+                    menu_all, hand_row_i32, shop_u8, sh_offs, a_sh_i32, masks_u8_all, bi_i32, act_b,
+                    self.scratch, n_h_real > 0, n_s_real > 0,
+                )
 
                 log_ratio = log_prob - olp_b
                 ratio = th.exp(log_ratio)
@@ -1415,6 +2655,8 @@ class V3MPSHybridTrainer:
                 vf_loss = F.mse_loss(ret_b, v_pred)
                 ent_loss = -entropy.mean()
                 loss = pg_loss + ent_coef * ent_loss + vf_coef * vf_loss
+                if empty_shop_touch is not None:
+                    loss = loss + empty_shop_touch
 
                 with th.no_grad():
                     kl_t = th.mean((ratio - 1) - log_ratio)
@@ -1436,7 +2678,7 @@ class V3MPSHybridTrainer:
                         break
 
                 loss.backward()
-                th.nn.utils.clip_grad_norm_(pol.parameters(), max_grad_norm)
+                self._clip_grad_norm_metal(max_grad_norm)
                 self.mps_optimizer.step()
 
             n_epochs_ran += 1
