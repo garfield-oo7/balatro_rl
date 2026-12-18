@@ -42,8 +42,8 @@ Environment: Darwin arm64, 15 physical cores, 24.0 GB RAM, `torch 2.14.1`, `sb3 
 2. **No checkpoint or bundle breakage:** `final.zip` weights/keys, `V3Policy` / `SlotHeadPolicy` parameter names/shapes, and `v3_train` `.resume.pkl` (`BUNDLE_VERSION = 1`) remain 100% compatible with existing checkpoints and `--resume` exact replay (`obs_sha256` / `masks_sha256`).
 3. **Evaluation byte-identity:** `equiv.py compare` on 50 test deals (`results.json`, every `ckpt/*.jsonl` line, `v3_eval.json`, `summary.json`, stripping `seconds` only) must print `IDENTICAL`.
 4. **Training numerical-identity boundary (owner rule):**
-   - **Package A** must produce **bit-for-bit identical weights** (`max_abs_diff == 0.0`, `weights_exact: True`) and identical `deals.jsonl` on a 16,384-step seeded run (`NO_AO`, seed 1).
-   - **Package B** changes ONLY float32 BLAS GEMM reduction order (`~1e-7` to `~1e-5` rounding difference; algebraically identical). Per the owner's rule (*"If a speed-up changes numbers at all ... stop and ask the owner before keeping it"*), Package B is **NOT kept** unless the owner explicitly approves it after seeing measured Package A vs Package A+B numbers.
+   - **Package A** (`3e800431..2c1b9b97`) produces **bit-for-bit identical weights** (`max_abs_diff == 0.0`, `weights_exact: True`) and identical `deals.jsonl` on a 16,384-step and 49,152-step seeded run (`NO_AO`, seed 1).
+   - **Package B** (`8ab6b9fb`, approved conditionally by the owner on 18 Dec 2026 after both independent verifications passed) is **algebraically exact** (`float64` forward/backward relative error `≤ 8e-15`, `torch.autograd.gradcheck == True`, full `train()` update within `2.2e-16` of SB3 in `float64`). In `float32`, BLAS matrix-multiplication and gradient-accumulation summation-order rounding (`~1e-7` after 1 rollout / 20 updates) can occasionally nudge a stochastic action draw or clip boundary in later rollouts (`max_abs_diff = 1.26e-4` observed at 16,384 steps with `mb=512`, and reproduced identically on untouched Package A by nudging initial weights by ±1 float32 ULP; `1.2e-7` with `mb=256`). Over a long run, an A run and an A+B run from the same seed are two equally valid trajectories. Evaluation stays 100% byte-identical because `_DensePreProjSlotHead` only runs when `self._fast_slot_head and self.training and th.is_grad_enabled()`.
 
 ---
 
@@ -98,29 +98,24 @@ Environment: Darwin arm64, 15 physical cores, 24.0 GB RAM, `torch 2.14.1`, `sb3 
 
 ---
 
-## 4. Package B — Algebraically Exact Float32-Reassociation + Microbatching (OWNER APPROVAL REQUIRED)
+## 4. Package B — Algebraically Exact Pre-Projected Slot Head + Microbatching (Landed)
 
-Because Package A still runs the dense `(B_hand, 436, 200)` `slot_head[0]` layer on `batch_size = 2048` in one shot, `slot_term` remains ~50% of training time and ~2.5–3 GB of peak RSS under Package A alone. Package B removes that bottleneck completely using exact linear algebra and gradient accumulation:
+Because Package A still runs the dense `(B_hand, 436, 200)` `slot_head[0]` layer on `batch_size = 2048` in one shot, `slot_term` remained ~50% of training time and ~3.5 GiB of peak RSS under Package A alone. Package B removes that bottleneck using exact linear algebra and microbatch gradient accumulation:
 
-### B1. Pre-Projected Valid-Only `SlotHeadPolicy.slot_term` (`scripts/slot_head.py`)
-- Decompose `self.slot_head[0]` (`Linear(200, 64)`, keeping the exact same `nn.Linear` parameter tensors so `state_dict()` and `final.zip` are 100% unchanged):
-  - `W_sum = W[:, 0:15]`, `W_max = W[:, 15:30]`, `W_sel = W[:, 30:47]`, `W_kept = W[:, 47:64]`, `W_lay = W[:, 64:67]`, `W_menu = W[:, 67:72]`, `W_lat = W[:, 72:200]`.
-  - Compute per-card projection `(B_h, 8, 64)` = `hc @ W_sum.T + oh @ (W_sel - W_kept).T` (54× smaller than projecting 436 slots!).
-  - Compute per-decision projection `(B_h, 64)` = `latent_pi @ W_lat.T + oh.sum(1) @ W_kept.T` (436× smaller!).
-  - Compute layout bias `(36, 436, 64)` = `lay_static @ W_lay.T + b1` once per call.
-  - Gather only valid slots `(vb, vs) = nonzero(kind > 0)`:
-    `h_v = tanh((sel @ card_proj)[vb, vs] + dec_proj[vb] + lay_proj[lay[vb], vs] + [pm_v, menu_v] @ [W_max, W_menu].T)`
-    `term_v = self.slot_head[2](h_v).squeeze(-1)`.
-- **Microbenchmark result (`B=1600`, 2 threads):** `402.2 ms -> 83.5 ms` (**4.82× faster** forward+backward; `out` diff `~3e-7`, `lat_grad` rel diff `4.9e-7`, `w1_grad` rel diff `7.3e-5`).
-- **Evaluation safety:** Even if enabled in training, inference (`not self.training`) can either use B1 (verify 0 decision flips on 50 test deals) or keep the exact original dense path for `B <= 16` where `slot_term` is `<0.1 ms`!
+### B1. Dense Pre-Projected `SlotHeadPolicy.slot_term` (`_DensePreProjSlotHead` in `scripts/slot_head.py`)
+- Decomposes `self.slot_head[0]` (`Linear(200, 64)`, keeping the exact same `nn.Linear` parameter tensors so `state_dict()` and `final.zip` are 100% unchanged):
+  - `W_sum = W[:, 0:15]`, `W_max = W[:, 15:30]`, `W_sel = W[:, 30:47]`, `W_kept = W[:, 47:64]`, `W_lay = W[:, 64:67]`, `W_menu = W[:, 67:72]`, `W_lat = W[:, 72:]`.
+  - Computes per-card projection `(B_h, 8, 64)` = `hc @ W_sum.T + oh @ (W_sel - W_kept).T` (54× smaller than projecting 436 slots) and per-decision projection `(B_h, 64)` = `latent_pi @ W_lat.T + oh.sum(1) @ W_kept.T` (436× smaller).
+  - Keeps dense contiguous `(B_h, 436, 64)` layout via `torch.bmm(sel, card_proj)` + in-place broadcast adds (`dec_proj`, `lay_proj`, `F.linear(pm, W_max)`, `F.linear(menu, W_menu)`) + in-place `tanh_()`, avoiding the fancy-index gather/scatter overhead that slowed an earlier valid-only gather prototype on 91.4%-valid hands.
+  - Custom `autograd.Function` backward uses contiguous BLAS GEMMs and `dh *= (1 - h^2)` without ever allocating `(B_h, 436, 200)` or its backward gradient tensor.
+  - **Evaluation safety:** Gated strictly on `self._fast_slot_head and self.training and th.is_grad_enabled()`. Evaluation, `v3_play.py`, `agreement_readout.py`, `collect_rollouts`, and any `no_grad` call always run the exact untouched dense path.
 
-### B2. Exact Microbatched PPO Update (`microbatch_size = 512` inside `batch_size = 2048`)
-- Subclass `MaskablePPO` (e.g., `V3MaskablePPO` in `scripts/v3_buffer.py`) overriding `train()` ONLY for microbatch gradient accumulation when `batch_size > microbatch_size` (and `batch_size % microbatch_size == 0`, here `2048 = 4 × 512`):
-  - For each 2,048-sample minibatch `batch_inds`:
-    - Compute `advantages` normalization (`mean`, `std`) across all 2,048 samples ONCE (exact same normalized advantages as SB3!).
-    - Loop over 4 microbatches of 512 samples: fetch only 512 observations from `V3RolloutBuffer`, run `evaluate_actions`, compute `(policy_loss + ent_coef * entropy_loss + vf_coef * value_loss) * (len(mb) / len(batch))`, call `.backward()` (accumulating exact gradients across all 2,048 samples), and accumulate minibatch mean `pg_loss`, `value_loss`, `entropy_loss`, `clip_fraction`, `approx_kl`.
-    - Run `clip_grad_norm_` and `optimizer.step()` ONCE per 2,048-sample minibatch (exact same update cadence, exact same `target_kl` check, exact same TensorBoard scalars!).
-  - Caps peak minibatch + activation memory to `<100 MB` (fixed chunk size 512 -> zero macOS `libmalloc` arena creep -> projected total copy peak RSS **`~800–950 MB`** vs **`5,425 MB`**!).
+### B2. Exact Microbatched PPO Update (`V3MaskablePPO` in `scripts/v3_buffer.py`, `V3_MICROBATCH_SIZE = 256`)
+- Subclasses `MaskablePPO` (`V3MaskablePPO`), used by `train_ppo_baseline.py` on both fresh v3 starts and `--resume`:
+  - Splits each `batch_size = 2048` PPO minibatch into 8 microbatches of `microbatch_size = 256` (keeps `h` L2-cache resident and caps peak per-copy RSS at `~1.0–1.3 GiB`).
+  - Computes advantage normalization ONCE across all 2,048 samples; accumulates gradients across microbatches scaled by `1 / bs`; reduces detached per-sample `log_ratio`, `ratio`, `pg`, `vf`, `ent` ONCE across the full 2,048 minibatch in sample order before `target_kl` checking and logging; clears grads on `target_kl` early stop; runs `clip_grad_norm_` and `optimizer.step()` ONCE per 2,048 minibatch.
+  - Records `manifest["v3"]["microbatch_size"]` (`256` for fresh runs). Resuming a pre-B run (no `"microbatch_size"` in its first manifest) sets `microbatch_size = 0` and `_fast_slot_head = False`, preserving pre-B arithmetic without silently switching modes.
+  - Sets `model.rollout_buffer_class = None` after `_setup_model()` so saved `final.zip` checkpoints load cleanly with plain `MaskablePPO.load` even on older checkouts without `v3_buffer.py`.
 
 ---
 

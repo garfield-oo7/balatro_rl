@@ -896,7 +896,7 @@ def main() -> None:
 
     if args.torch_threads:
         os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
-        os.environ.setdefault("OMP_NUM_THREADS", str(args.torch_threads))
+        os.environ.setdefault("OMP_NUM_THREADS", "1")
 
     from sb3_contrib import MaskablePPO
     from stable_baselines3.common.callbacks import CheckpointCallback
